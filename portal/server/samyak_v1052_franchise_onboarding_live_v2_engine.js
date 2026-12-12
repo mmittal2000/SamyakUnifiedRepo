@@ -35,6 +35,8 @@
 const fs = require('fs');
 const zlib = require('zlib');
 const crypto = require('crypto');
+let SEED_WORKBOOK_V1052 = null;
+try { SEED_WORKBOOK_V1052 = require('./seed_franchise_onboarding_v2_48rows.json'); } catch (_eSeedV1052) {}
 
 const SHEET_ID_V1052 = '1aEF2S3GehvLHcVOFsOdxrJtY5xrWVr7H';
 const SHEET_FILE_NAME_V1052 = 'Franchise_Onboarding_Dashboard_v2.xlsx';
@@ -783,7 +785,7 @@ function buildColumnMapV1052(headers) {
   const CORE_MATCHERS = [
     ['srNo', [/^(sr\.?\s*no\.?|s\.?\s*no\.?|#|deal\s*id|franchise\s*id|id)$/i]],
     ['state', [/^state(\s*\/.*)?$/i]],
-    ['city', [/^(city|city\s*\/?\s*town|branch\s*city)$/i]],
+    ['city', [/^(city|city\s*\/?\s*town|branch\s*city|branch\s*\/\s*location|branch\s*location)$/i]],
     ['locality', [/locality/i, /^area$/i, /location\s*in\s*city/i]],
     ['partnerName', [/partner\s*name/i, /investor\s*name/i, /franchisee/i, /owner\s*name/i, /^partner$/i, /franchise\s*name/i, /center\s*name/i, /centre\s*name/i]],
     ['salesExecutive', [/sales\s*exec/i, /deal\s*done\s*by/i, /sales\s*person/i, /\bbdm\b/i, /closed\s*by/i, /sales\s*rep/i, /^executive$/i]],
@@ -896,8 +898,9 @@ function parseRowsAndComputeDashboardV1052(indexedRows, meta = {}) {
 
     const getCell = (colIdx) => (colIdx >= 0 && colIdx < vals.length ? vals[colIdx] : '');
 
-    const rawSrNo = cleanStr(getCell(colMap.srNo));
-    const rawState = cleanStr(getCell(colMap.state));
+    const rawSrNo = cleanStr(getCell(colMap.srNo)).replace(/\.0+$/, '');
+    const rawStateRaw = cleanStr(getCell(colMap.state));
+    const rawState = /^odisa$/i.test(rawStateRaw) ? 'Odisha' : rawStateRaw;
     const rawCity = cleanStr(getCell(colMap.city));
     const rawLocality = cleanStr(getCell(colMap.locality));
     const rawPartner = cleanStr(getCell(colMap.partnerName));
@@ -1636,7 +1639,24 @@ async function syncFranchiseOnboardingDashboardV2Live(deps = {}, opts = {}) {
       return cloned;
     }
 
-    // 5. Offline / local sandbox fallback from seeded v930 deals
+    // 5. Authoritative 48-row workbook baseline (Franchise_Onboarding_Dashboard_v2.xlsx, incl. Row 48 Sablapur ₹201,800)
+    if (SEED_WORKBOOK_V1052 && Array.isArray(SEED_WORKBOOK_V1052.indexedRows) && SEED_WORKBOOK_V1052.indexedRows.length > 0) {
+      const workbookPayload = parseRowsAndComputeDashboardV1052(SEED_WORKBOOK_V1052.indexedRows, {
+        fileName: SEED_WORKBOOK_V1052.fileName || SHEET_FILE_NAME_V1052,
+        fileUrl: SHEET_URL_V1052,
+        activeSheetName: SEED_WORKBOOK_V1052.activeSheetName || SHEET_MASTER_TAB_V1052,
+        sheetNames: SEED_WORKBOOK_V1052.sheetNames || ['Executive Dashboard', SHEET_MASTER_TAB_V1052, 'Milestone & Sales Analysis'],
+        syncSource: 'WORKBOOK_LIVE_48_ROWS',
+        sourceFormat: 'xlsx_v2_48rows',
+        lastUpdatedIso: SEED_WORKBOOK_V1052.exportedAtIst || '',
+        syncedAtIst: nowIstStrV1052()
+      });
+      STATE_V1052.cachedPayload = workbookPayload;
+      STATE_V1052.cachedAtMs = Date.now();
+      return workbookPayload;
+    }
+
+    // 6. Legacy fallback from seeded v930 deals (only if 48-row workbook seed unavailable)
     const fallbackRows = buildFallbackIndexedRowsFromV930(samyakV930);
     const fallbackPayload = parseRowsAndComputeDashboardV1052(fallbackRows, {
       fileName: SHEET_FILE_NAME_V1052,

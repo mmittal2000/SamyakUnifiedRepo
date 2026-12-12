@@ -110,6 +110,8 @@ jobs:
             --source ./portal \
             --region "$GCP_REGION" \
             --project "$GCP_PROJECT" \
+            --min-instances=1 \
+            --cpu-boost \
             --quiet
 
           # Route 100% traffic to the newly deployed revision (also unpins after any prior rollback)

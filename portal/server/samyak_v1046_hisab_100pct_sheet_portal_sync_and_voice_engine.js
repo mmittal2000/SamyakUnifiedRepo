@@ -325,14 +325,24 @@ function applyCustodiansEverywhereSyncV1046(custMap, deps = {}) {
       }
     }
   }
+  const getCustSub = typeof global.__SAMYAK_GET_CUSTODIAN_SUBTOTALS_V1047 === 'function'
+    ? global.__SAMYAK_GET_CUSTODIAN_SUBTOTALS_V1047
+    : null;
   if (samyakV735 && samyakV735.seedCertsFormsV735) {
     samyakV735.seedCertsFormsV735.totalHisabCashInHandDec07Rs = totalRs;
-    samyakV735.seedCertsFormsV735.hisabCustodiansDec07 = Object.entries(clamped).map(([name, bal]) => ({
-      custodian: name,
-      custodianName: name,
-      liveCashInHandRs: bal,
-      verifiedAtIst: nowIstV1046()
-    }));
+    samyakV735.seedCertsFormsV735.hisabCustodiansDec07 = Object.entries(clamped).map(([name, bal]) => {
+      const sub = getCustSub ? getCustSub(name) : null;
+      return {
+        custodian: name,
+        custodianName: name,
+        liveCashInHandRs: bal,
+        totalRecdRs: sub ? sub.totalRecdRs : 0,
+        totalSettledRs: sub ? sub.totalSettledRs : 0,
+        entryCount: sub ? sub.entryCount : 0,
+        pendingAuditCount: sub ? sub.pendingAuditCount : 0,
+        verifiedAtIst: nowIstV1046()
+      };
+    });
   }
   return totalRs;
 }
@@ -775,6 +785,19 @@ function harmonizeLiveCustodianAndPassbookPayloadV1046(reqPath, body) {
     }
   }
 
+  const getCustSubFn = typeof global.__SAMYAK_GET_CUSTODIAN_SUBTOTALS_V1047 === 'function'
+    ? global.__SAMYAK_GET_CUSTODIAN_SUBTOTALS_V1047
+    : null;
+  const applySubtotalsToCustObj = (obj, nm) => {
+    if (!getCustSubFn || !obj || typeof obj !== 'object') return;
+    const sub = getCustSubFn(nm);
+    if (!sub) return;
+    obj.totalRecdRs = sub.totalRecdRs;
+    obj.totalSettledRs = sub.totalSettledRs;
+    obj.entryCount = sub.entryCount;
+    obj.pendingAuditCount = sub.pendingAuditCount;
+  };
+
   if (reqPath === '/api/v70/hisab' && Array.isArray(body.custodians)) {
     for (const c of body.custodians) {
       if (!c || typeof c !== 'object') continue;
@@ -784,7 +807,8 @@ function harmonizeLiveCustodianAndPassbookPayloadV1046(reqPath, body) {
         c.balanceRs = liveBal;
         if (c.liveBalanceRs !== undefined) c.liveBalanceRs = liveBal;
         if (c.liveCashInHandRs !== undefined) c.liveCashInHandRs = liveBal;
-        const outRs = Math.max(0, Number(c.totalOutRs || 0));
+        applySubtotalsToCustObj(c, nm);
+        const outRs = Math.max(0, Number(c.totalOutRs || c.totalSettledRs || 0));
         if (outRs > 0 || liveBal > 0) {
           c.totalInRs = Number((outRs + liveBal).toFixed(2));
         }
@@ -803,6 +827,7 @@ function harmonizeLiveCustodianAndPassbookPayloadV1046(reqPath, body) {
       if (Object.prototype.hasOwnProperty.call(custMap, nm)) {
         c.liveCashInHandRs = custMap[nm];
         if (c.balanceRs !== undefined) c.balanceRs = custMap[nm];
+        applySubtotalsToCustObj(c, nm);
       }
     }
   }
@@ -813,6 +838,7 @@ function harmonizeLiveCustodianAndPassbookPayloadV1046(reqPath, body) {
       const nm = cleanStr(c.sheetTab || c.name || c.custodian).split('(')[0].trim();
       if (Object.prototype.hasOwnProperty.call(custMap, nm)) {
         c.liveCashInHandRs = custMap[nm];
+        applySubtotalsToCustObj(c, nm);
       }
     }
   }

@@ -45,6 +45,8 @@
 const crypto = require('crypto');
 const seedHk30d = require('./seed_hisab_kitab_30d_v1047.json');
 const seedAccessV445 = require('./seed_portal_access_and_staff_v445.json');
+let seedHiring2026MasterV1060 = null;
+try { seedHiring2026MasterV1060 = require('./seed_hiring_2026_master_archive_v1060.json'); } catch (_eHir1060) {}
 
 function cleanStr(v) { return String(v == null ? '' : v).trim(); }
 function cleanLow(v) { return cleanStr(v).toLowerCase(); }
@@ -291,6 +293,37 @@ const STATE_V1047 = {
     }
   }
 })();
+
+function normalizeCustodianCanonicalV1047(name) {
+  const tok = cleanStr(name).split('(')[0].trim().toLowerCase();
+  return CUSTODIAN_NAMES_10_V1047.find(c => c.toLowerCase() === tok) || '';
+}
+
+function getLiveCustodianRecdSettledTotalsV1047(custodianName) {
+  const canonical = normalizeCustodianCanonicalV1047(custodianName);
+  const arr = canonical ? (STATE_V1047.custodianRows30d[canonical] || []) : [];
+  let totalRecdRs = 0;
+  let totalSettledRs = 0;
+  let entryCount = 0;
+  let pendingAuditCount = 0;
+  for (const r of arr) {
+    if (!r) continue;
+    const st = cleanStr(r.checkedStatus || '').toUpperCase();
+    if (st === 'VOID' || st === 'REJECTED') continue;
+    totalRecdRs += Number(r.amountReceivedRs || 0);
+    totalSettledRs += Number(r.amountSpentRs || 0);
+    entryCount++;
+    if (st === 'PENDING') pendingAuditCount++;
+  }
+  return {
+    custodian: canonical || cleanStr(custodianName),
+    totalRecdRs: Number(totalRecdRs.toFixed(2)),
+    totalSettledRs: Number(totalSettledRs.toFixed(2)),
+    entryCount,
+    pendingAuditCount
+  };
+}
+global.__SAMYAK_GET_CUSTODIAN_SUBTOTALS_V1047 = getLiveCustodianRecdSettledTotalsV1047;
 
 function resolveViewerV1047(req) {
   const qEm = cleanLow((req.query && (req.query.email || req.query.userEmail)) || '');
@@ -1063,28 +1096,31 @@ function mountSamyakV1047Routes(app, deps = {}) {
   // ==========================================================================
   app.get('/api/v1047/hisab-kitab/custodian-ledger-30d', (req, res) => {
     const viewer = resolveViewerV1047(req);
-    if (!viewer.isCmd && !viewer.isAccounts && !viewer.isCustodian) {
+    const canViewAllCustodians = Boolean(viewer.isCmd || viewer.isShankar || viewer.isAccounts || viewer.isAudit || viewer.isSubAdmin);
+    if (!canViewAllCustodians && !viewer.isCustodian) {
       return res.status(403).json({
         ok: false,
         code: 'CUSTODIAN_OR_CMD_ACCOUNTS_ONLY',
-        error: 'Locked Hisab Kitab 30-Day Ledger is restricted to the 10 HQ Custodians (own rows only), Accounts (Shankar), and CMD.'
+        error: 'Locked Hisab Kitab 30-Day Ledger is restricted to the 10 HQ Custodians (own rows only), Accounts/Audit, Sub-Admin, and CMD.'
       });
     }
 
-    const liveCustMap = (samyakV1046Sync && samyakV1046Sync.STATE_V1046 && samyakV1046Sync.STATE_V1046.custodians10) || seedHk30d.custodians10;
+    const liveCustMap = (samyakV1046Sync && samyakV1046Sync.STATE_V1046 && samyakV1046Sync.STATE_V1046.custodians10) || seedHk30d.custodianBalancesRs || seedHk30d.custodians10 || {};
     const cutoffYmd = cutoff30DaysYmdIstV1047();
 
-    // Non-CMD / Non-Accounts custodians are STRICTLY locked to their own custodian tab & max 30 days!
+    // Non-CMD / Non-Accounts/Audit/Sub-Admin custodians are STRICTLY locked to their own custodian tab & max 30 days!
     let targetCustodians = [];
-    if (viewer.isCmd || viewer.isShankar) {
-      const reqCust = cleanStr(req.query.custodian || 'ALL');
-      targetCustodians = (reqCust && reqCust.toUpperCase() !== 'ALL' && CUSTODIAN_NAMES_10_V1047.includes(reqCust))
-        ? [reqCust]
+    if (canViewAllCustodians) {
+      const reqCustRaw = cleanStr(req.query.custodian || 'ALL');
+      const reqCustCanon = normalizeCustodianCanonicalV1047(reqCustRaw);
+      targetCustodians = (reqCustRaw && reqCustRaw.toUpperCase() !== 'ALL' && reqCustCanon)
+        ? [reqCustCanon]
         : CUSTODIAN_NAMES_10_V1047.slice();
     } else {
       const own = viewer.custodianName;
-      const reqCust = cleanStr(req.query.custodian || '');
-      if (reqCust && cleanLow(reqCust) !== cleanLow(own)) {
+      const reqCustRaw = cleanStr(req.query.custodian || '');
+      const reqCustCanon = normalizeCustodianCanonicalV1047(reqCustRaw) || reqCustRaw;
+      if (reqCustCanon && cleanLow(reqCustCanon) !== cleanLow(own)) {
         return res.status(403).json({
           ok: false,
           code: 'CROSS_CUSTODIAN_VIEW_FORBIDDEN',
@@ -1096,8 +1132,10 @@ function mountSamyakV1047Routes(app, deps = {}) {
 
     const rows = [];
     const balances = {};
+    const custodianSubtotals = {};
     for (const c of targetCustodians) {
       balances[c] = Math.max(0, Number(liveCustMap[c] || 0));
+      custodianSubtotals[c] = getLiveCustodianRecdSettledTotalsV1047(c);
       const cRows = STATE_V1047.custodianRows30d[c] || [];
       for (const r of cRows) {
         if (r && cleanStr(r.dateYmd) >= cutoffYmd && r.checkedStatus !== 'VOID') {
@@ -1126,6 +1164,8 @@ function mountSamyakV1047Routes(app, deps = {}) {
       directSheetLinkAllowed: Boolean(viewer.isCmd || viewer.isShankar),
       viewerScope: (viewer.isCmd || viewer.isShankar) ? 'ALL_10_CUSTODIANS_AND_AUDIT' : `OWN_CUSTODIAN_30D_ONLY:${viewer.custodianName}`,
       custodianBalancesRs: balances,
+      custodianSubtotals,
+      canAuditApprove: Boolean(viewer.isCmd || viewer.isShankar || viewer.isAccounts),
       totalVisibleBalanceRs: Number(Object.values(balances).reduce((s, v) => s + Math.max(0, v), 0).toFixed(2)),
       validEntryTypes: Array.from(VALID_HISAB_ENTRY_TYPES_V1047),
       validCategories: VALID_HISAB_CATEGORIES_V1047,
@@ -1217,7 +1257,7 @@ function mountSamyakV1047Routes(app, deps = {}) {
     }
 
     // Strict Zero-Negative Balance Lock!
-    const liveCustMap = (samyakV1046Sync && samyakV1046Sync.STATE_V1046 && samyakV1046Sync.STATE_V1046.custodians10) || seedHk30d.custodians10;
+    const liveCustMap = (samyakV1046Sync && samyakV1046Sync.STATE_V1046 && samyakV1046Sync.STATE_V1046.custodians10) || seedHk30d.custodianBalancesRs || seedHk30d.custodians10 || {};
     const currentBalRs = Math.max(0, Number(liveCustMap[custodian] || 0));
     const isOutflow = entryType !== 'CASH_IN_RECEIVED';
     if (isOutflow && amountRs > currentBalRs + 0.001) {
@@ -1361,18 +1401,20 @@ function mountSamyakV1047Routes(app, deps = {}) {
   // Shankar (Accounts) & CMD Audit Queue Sign-Off (`Checked = YES` or `VOID`)
   app.post('/api/v1047/hisab-kitab/audit-check', async (req, res) => {
     const viewer = resolveViewerV1047(req);
-    if (!viewer.isCmd && !viewer.isShankar) {
+    if (!viewer.isCmd && !viewer.isShankar && !viewer.isAccounts) {
       return res.status(403).json({
         ok: false,
         code: 'SHANKAR_OR_CMD_AUDIT_ONLY',
-        error: 'Only Shankar (Accounts Lead) and CMD can mark locked Hisab Kitab entries as Checked (YES) or VOID.'
+        error: 'Only Shankar (Accounts Lead), Accounts Team, and CMD can mark locked Hisab Kitab entries as Checked (YES) or VOID.'
       });
     }
     const b = req.body || {};
     const entryId = cleanStr(b.entryId);
-    const decision = cleanStr(b.decision || 'YES').toUpperCase();
+    let decision = cleanStr(b.decision || 'YES').toUpperCase();
+    if (decision === 'APPROVE' || decision === 'APPROVED') decision = 'YES';
+    if (decision === 'REJECT' || decision === 'REJECTED') decision = 'VOID';
     if (!entryId || !['YES', 'VOID'].includes(decision)) {
-      return res.status(400).json({ ok: false, error: 'Provide valid entryId and decision (YES or VOID).' });
+      return res.status(400).json({ ok: false, error: 'Provide valid entryId and decision (YES/APPROVE or VOID/REJECT).' });
     }
     if (viewer.isDryRun) {
       return res.json({ ok: true, sanityDryRun: true, entryId, decision, auditedBy: viewer.email });
@@ -1385,7 +1427,7 @@ function mountSamyakV1047Routes(app, deps = {}) {
     }
     if (!found) return res.status(404).json({ ok: false, error: `Entry ${entryId} not found in 30-day ledger.` });
 
-    const liveCustMap = (samyakV1046Sync && samyakV1046Sync.STATE_V1046 && samyakV1046Sync.STATE_V1046.custodians10) || seedHk30d.custodians10;
+    const liveCustMap = (samyakV1046Sync && samyakV1046Sync.STATE_V1046 && samyakV1046Sync.STATE_V1046.custodians10) || seedHk30d.custodianBalancesRs || seedHk30d.custodians10 || {};
     if (decision === 'VOID' && found.checkedStatus !== 'VOID') {
       const cur = Math.max(0, Number(liveCustMap[found.custodian] || 0));
       const restored = Math.max(0, Number((cur + Number(found.amountSpentRs || 0) - Number(found.amountReceivedRs || 0)).toFixed(2)));
@@ -1543,20 +1585,81 @@ function mountSamyakV1047Routes(app, deps = {}) {
     });
   });
 
-  app.get('/api/v1047/hiring/candidate-archive-master', (req, res) => {
+  function handleHiringCandidateArchiveMasterV1060(req, res) {
     const viewer = resolveViewerV1047(req);
     if (!viewer.isHiringTeam && !viewer.isSubAdmin) {
       return res.status(403).json({ ok: false, error: 'Candidate Archive Master is restricted to Hiring Team, Girish Goyal, Sub-Admin & CMD.' });
     }
-    const q = cleanLow(req.query.q || '');
-    const items = STATE_V1047.candidateArchiveMaster.filter(c => !q || cleanLow(`${c.fullName} ${c.domain} ${c.city} ${c.priorStatus}`).includes(q));
+    const masterRows = (seedHiring2026MasterV1060 && Array.isArray(seedHiring2026MasterV1060.items) && seedHiring2026MasterV1060.items.length)
+      ? seedHiring2026MasterV1060.items
+      : STATE_V1047.candidateArchiveMaster;
+    const q = cleanLow(req.query.q || req.query.search || '');
+    const statusF = cleanLow(req.query.status || '');
+    const profileF = cleanLow(req.query.profile || '');
+    const calledByF = cleanLow(req.query.calledBy || req.query.recruiter || '');
+    const locationF = cleanLow(req.query.location || '');
+    const page = Math.max(1, parseInt(req.query.page || '1', 10) || 1);
+    const limit = Math.min(200, Math.max(10, parseInt(req.query.limit || '50', 10) || 50));
+
+    const statusCounts = {};
+    const profileCounts = {};
+    const recruiterCounts = {};
+    for (const c of masterRows) {
+      const st = cleanStr(c.status || c.priorStatus || 'Pending');
+      const pf = cleanStr(c.profile || c.domain || 'General');
+      const cb = cleanStr(c.calledBy || '');
+      if (st) statusCounts[st] = (statusCounts[st] || 0) + 1;
+      if (pf) profileCounts[pf] = (profileCounts[pf] || 0) + 1;
+      if (cb) recruiterCounts[cb] = (recruiterCounts[cb] || 0) + 1;
+    }
+
+    const filtered = masterRows.filter(c => {
+      const st = cleanLow(c.status || c.priorStatus || '');
+      const pf = cleanLow(c.profile || c.domain || '');
+      const cb = cleanLow(c.calledBy || '');
+      const loc = cleanLow(`${c.location || c.city || ''} ${c.subLocation || ''}`);
+      if (statusF && statusF !== 'all' && st !== statusF) return false;
+      if (profileF && profileF !== 'all' && pf !== profileF) return false;
+      if (calledByF && calledByF !== 'all' && cb !== calledByF) return false;
+      if (locationF && locationF !== 'all' && !loc.includes(locationF)) return false;
+      if (q) {
+        const hay = cleanLow(`${c.fullName || ''} ${c.mobile || ''} ${c.profile || c.domain || ''} ${c.course || ''} ${c.location || c.city || ''} ${c.subLocation || ''} ${c.calledBy || ''} ${c.status || c.priorStatus || ''} ${c.remarks || ''} ${c.date || ''}`);
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    const totalCandidates = filtered.length;
+    const totalPages = Math.max(1, Math.ceil(totalCandidates / limit));
+    const safePage = Math.min(page, totalPages);
+    const startIdx = (safePage - 1) * limit;
+    const pageItems = filtered.slice(startIdx, startIdx + limit);
+
     return res.json({
       ok: true,
+      sheetMeta: {
+        sheetId: '1CjusmvH6UtIlWwl6OWEoJ68_6bLVkxXjTUl4Q9QDD28',
+        gid: '254821211',
+        tabName: '2026 Master Sheet',
+        exportedAtIst: (seedHiring2026MasterV1060 && seedHiring2026MasterV1060.exportedAtIst) || nowIstV1047()
+      },
       hiringStatusesCanonical: ['Open', 'In Progress', 'L1 Demo Scheduled', 'Selected', 'On Hold', 'Closed', 'No More Need'],
-      totalCandidates: items.length,
-      items
+      totalMasterRows: masterRows.length,
+      totalCandidates,
+      page: safePage,
+      limit,
+      totalPages,
+      facets: {
+        statuses: Object.entries(statusCounts).sort((a, b) => b[1] - a[1]).map(([label, count]) => ({ label, count })),
+        profiles: Object.entries(profileCounts).sort((a, b) => b[1] - a[1]).slice(0, 25).map(([label, count]) => ({ label, count })),
+        recruiters: Object.entries(recruiterCounts).sort((a, b) => b[1] - a[1]).slice(0, 30).map(([label, count]) => ({ label, count }))
+      },
+      items: pageItems
     });
-  });
+  }
+
+  app.get('/api/v1047/hiring/candidate-archive-master', handleHiringCandidateArchiveMasterV1060);
+  app.get('/api/v1060/hiring/archive-2026', handleHiringCandidateArchiveMasterV1060);
 
   app.get('/api/v1047/partner-support/partners-directory', (req, res) => {
     const viewer = resolveViewerV1047(req);

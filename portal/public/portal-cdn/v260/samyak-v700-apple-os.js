@@ -3072,6 +3072,7 @@ function renderMineActionBannerV733() {
           ['OPEN_REQS', '📋 Openings & Positions', reqRows.length],
           ['REQUEST_TRAINER', '👩‍🏫 Create Opening (Form)', 'Unassigned Default'],
           ...(hw.canSeeFullHiringBoard ? [
+            ['CANDIDATE_ARCHIVE', '🗂️ Hiring Archive (2026 Master)', '4,045'],
             ['BENCH', '⚡ TalentOS Ready Bench', k.readyBenchCount || 117],
             ['PAYOUT_ROYALTY_GATES', '🛡️ 1/3rd Cap & Royalty Gates', (k.payoutBreachCount || 0) + (k.royaltyBlockedCount || 0)]
           ] : [])
@@ -3082,7 +3083,32 @@ function renderMineActionBannerV733() {
         `).join('')}
       </div>
 
-      ${sub === 'DASHBOARD' ? `
+      ${sub === 'CANDIDATE_ARCHIVE' ? `
+        <div class="card700" id="smyk1060HiringArchiveRoot">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
+            <div>
+              <h3 style="margin:0;font-size:18px;font-weight:900;">🗂️ Hiring Archive — 2026 Master Sheet</h3>
+              <div style="font-size:12px;color:#64748b;margin-top:2px;">Live searchable archive synced from 2026 Master Sheet (<code>1CjusmvH6UtIlWwl6OWEoJ68_6bLVkxXjTUl4Q9QDD28</code> · gid=254821211)</div>
+            </div>
+            <button type="button" class="btn700 btn700-soft" onclick="window.loadHiringArchive2026V1060(1)">🔄 Refresh Archive</button>
+          </div>
+          <div id="smyk1060HiringArchiveKpis" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;"></div>
+          <div style="display:grid;grid-template-columns:minmax(220px,2fr) repeat(3,minmax(140px,1fr)) auto;gap:8px;margin-bottom:12px;align-items:center;">
+            <input id="smyk1060HirArcQ" type="search" placeholder="Search candidate name, mobile, course, location, remarks..." value="${esc(STATE.hiringArchiveQ || '')}" style="padding:8px 11px;border:1px solid #cbd5e1;border-radius:9px;font-size:12.5px;" onkeydown="if(event.key==='Enter')window.loadHiringArchive2026V1060(1)" />
+            <select id="smyk1060HirArcStatus" class="filter700-select" onchange="window.loadHiringArchive2026V1060(1)">
+              <option value="">All Statuses</option>
+            </select>
+            <select id="smyk1060HirArcProfile" class="filter700-select" onchange="window.loadHiringArchive2026V1060(1)">
+              <option value="">All Profiles</option>
+            </select>
+            <select id="smyk1060HirArcRecruiter" class="filter700-select" onchange="window.loadHiringArchive2026V1060(1)">
+              <option value="">All Recruiters</option>
+            </select>
+            <button type="button" class="btn700 btn700-emerald" style="padding:8px 14px;" onclick="window.loadHiringArchive2026V1060(1)">🔍 Search</button>
+          </div>
+          <div id="smyk1060HiringArchiveBody" style="min-height:180px;color:#64748b;font-weight:700;padding:18px;text-align:center;">⏳ Loading 2026 Master Sheet Hiring Archive...</div>
+        </div>
+      ` : sub === 'DASHBOARD' ? `
         <div class="bento700-row">
           <div class="bento700-card" onclick="STATE.hiringStatusFilter='Open';window.navV700('HIRING','OPEN_REQS')">
             <div style="font-size:11.5px;font-weight:900;color:#1d4ed8;">OPEN POSITIONS</div>
@@ -3359,7 +3385,92 @@ function renderMineActionBannerV733() {
         </div>
       `}
     `;
+    if (sub === 'CANDIDATE_ARCHIVE' && typeof window.loadHiringArchive2026V1060 === 'function') {
+      window.loadHiringArchive2026V1060(STATE.hiringArchivePage || 1);
+    }
   }
+
+  window.loadHiringArchive2026V1060 = async function (pageNum) {
+    const p = Math.max(1, parseInt(pageNum || 1, 10) || 1);
+    STATE.hiringArchivePage = p;
+    const qEl = document.getElementById('smyk1060HirArcQ');
+    const stEl = document.getElementById('smyk1060HirArcStatus');
+    const pfEl = document.getElementById('smyk1060HirArcProfile');
+    const rcEl = document.getElementById('smyk1060HirArcRecruiter');
+    const bodyEl = document.getElementById('smyk1060HiringArchiveBody');
+    const kpiEl = document.getElementById('smyk1060HiringArchiveKpis');
+    if (!bodyEl) return;
+    const q = qEl ? qEl.value.trim() : (STATE.hiringArchiveQ || '');
+    const st = stEl ? stEl.value : (STATE.hiringArchiveStatus || '');
+    const pf = pfEl ? pfEl.value : (STATE.hiringArchiveProfile || '');
+    const rc = rcEl ? rcEl.value : (STATE.hiringArchiveRecruiter || '');
+    STATE.hiringArchiveQ = q;
+    STATE.hiringArchiveStatus = st;
+    STATE.hiringArchiveProfile = pf;
+    STATE.hiringArchiveRecruiter = rc;
+    bodyEl.innerHTML = '<div style="padding:18px;text-align:center;color:#64748b;font-weight:700;">⏳ Querying 2026 Master Sheet...</div>';
+    const qs = `q=${encodeURIComponent(q)}&status=${encodeURIComponent(st)}&profile=${encodeURIComponent(pf)}&calledBy=${encodeURIComponent(rc)}&page=${p}&limit=50`;
+    const d = await apiGet(`/api/v1047/hiring/candidate-archive-master?${qs}`, '');
+    if (!d || !d.ok) {
+      bodyEl.innerHTML = `<div style="padding:16px;color:#b91c1c;font-weight:800;">⚠️ ${esc((d && d.error) || 'Unable to load Hiring Archive.')}</div>`;
+      return;
+    }
+    const facets = d.facets || {};
+    if (stEl && stEl.options.length <= 1 && Array.isArray(facets.statuses)) {
+      stEl.innerHTML = '<option value="">All Statuses</option>' + facets.statuses.map(f => `<option value="${esc(f.label)}" ${f.label === st ? 'selected' : ''}>${esc(f.label)} (${f.count})</option>`).join('');
+    }
+    if (pfEl && pfEl.options.length <= 1 && Array.isArray(facets.profiles)) {
+      pfEl.innerHTML = '<option value="">All Profiles</option>' + facets.profiles.map(f => `<option value="${esc(f.label)}" ${f.label === pf ? 'selected' : ''}>${esc(f.label)} (${f.count})</option>`).join('');
+    }
+    if (rcEl && rcEl.options.length <= 1 && Array.isArray(facets.recruiters)) {
+      rcEl.innerHTML = '<option value="">All Recruiters</option>' + facets.recruiters.map(f => `<option value="${esc(f.label)}" ${f.label === rc ? 'selected' : ''}>${esc(f.label)} (${f.count})</option>`).join('');
+    }
+    if (kpiEl) {
+      const topSt = (facets.statuses || []).slice(0, 6);
+      kpiEl.innerHTML = `
+        <span style="padding:4px 10px;border-radius:999px;font-size:11.5px;font-weight:800;background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;">Total Master: ${(d.totalMasterRows || 0).toLocaleString('en-IN')}</span>
+        <span style="padding:4px 10px;border-radius:999px;font-size:11.5px;font-weight:800;background:#ecfdf5;color:#065f46;border:1px solid #a7f3d0;">Matched: ${(d.totalCandidates || 0).toLocaleString('en-IN')}</span>
+        ${topSt.map(s => `<button type="button" class="preset700-pill ${st === s.label ? 'active' : ''}" style="font-size:11px;padding:3px 9px;" onclick="var el=document.getElementById('smyk1060HirArcStatus');if(el){el.value=(el.value==='${esc(s.label)}'?'':'${esc(s.label)}');}window.loadHiringArchive2026V1060(1)">${esc(s.label)}: ${s.count}</button>`).join('')}
+      `;
+    }
+    const items = Array.isArray(d.items) ? d.items : [];
+    const stColor = (s) => {
+      const l = String(s || '').toLowerCase();
+      if (l === 'hired' || l === 'joined') return 'background:#dcfce7;color:#166534;border:1px solid #86efac;';
+      if (l === 'offered') return 'background:#dbeafe;color:#1d4ed8;border:1px solid #93c5fd;';
+      if (l === 'rejected' || l === 'denied') return 'background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5;';
+      return 'background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;';
+    };
+    bodyEl.innerHTML = `
+      <div class="tbl700-wrap" style="max-height:520px;overflow:auto;">
+        <table class="tbl700">
+          <thead><tr><th>Date</th><th>Candidate</th><th>Mobile</th><th>Profile / Course</th><th>Location</th><th>Called By</th><th>Salary (Last → Exp)</th><th>Status</th><th>Remarks</th></tr></thead>
+          <tbody>
+            ${items.map(c => `
+              <tr>
+                <td style="white-space:nowrap;font-size:11.5px;">${esc(c.date || '—')}</td>
+                <td><strong>${esc(c.fullName || '—')}</strong><div style="font-size:10.5px;color:#64748b;">Row #${c.rowNum || '—'}</div></td>
+                <td style="white-space:nowrap;">${c.mobile ? `<a href="javascript:void(0)" style="color:#059669;font-weight:800;text-decoration:none;" onclick="if(window.openSamyakWaQuickSendV1058){window.openSamyakWaQuickSendV1058({phone:'${esc(c.mobile)}',name:'${esc(c.fullName || '')}',context:'HIRING',anchorEl:this});}else{window.open('https://wa.me/91${esc(String(c.mobile).replace(/\\D/g,'').slice(-10))}','_blank');}">📞 ${esc(c.mobile)}</a>` : '—'}</td>
+                <td><strong>${esc(c.profile || '—')}</strong><div style="font-size:11px;color:#475569;">${esc(c.course || '')}</div></td>
+                <td>${esc(c.location || '—')}${c.subLocation ? `<div style="font-size:11px;color:#64748b;">${esc(c.subLocation)}</div>` : ''}</td>
+                <td>${esc(c.calledBy || '—')}</td>
+                <td style="font-size:11.5px;white-space:nowrap;">${esc(c.lastSalary || '—')} → <strong>${esc(c.expectedSalary || '—')}</strong></td>
+                <td><span style="display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:800;${stColor(c.status)}">${esc(c.status || 'Pending')}</span></td>
+                <td style="font-size:11.5px;max-width:240px;">${esc(c.remarks || '—')}</td>
+              </tr>
+            `).join('') || '<tr><td colspan="9" style="text-align:center;padding:22px;color:#64748b;">No matching candidates in 2026 Master Sheet.</td></tr>'}
+          </tbody>
+        </table>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;font-size:12px;color:#475569;">
+        <div>Showing page <strong>${d.page}</strong> of <strong>${d.totalPages}</strong> (${(d.totalCandidates || 0).toLocaleString('en-IN')} matched rows)</div>
+        <div style="display:flex;gap:8px;">
+          <button type="button" class="btn700 btn700-soft" ${d.page <= 1 ? 'disabled style="opacity:0.45;"' : ''} onclick="window.loadHiringArchive2026V1060(${Math.max(1, (d.page || 1) - 1)})">← Prev</button>
+          <button type="button" class="btn700 btn700-soft" ${d.page >= d.totalPages ? 'disabled style="opacity:0.45;"' : ''} onclick="window.loadHiringArchive2026V1060(${Math.min(d.totalPages || 1, (d.page || 1) + 1)})">Next →</button>
+        </div>
+      </div>
+    `;
+  };
 
   window.pickHiringRecruiterV710 = async function (rec) {
     STATE.hiringRecruiter = rec || '';
@@ -9407,10 +9518,14 @@ async function renderInfraStage(stage) {
           <h3 style="margin:0 0 10px;font-size:16px;font-weight:900;">📒 Custodian Cash-In-Hand Passbook (${new Date(Date.now() + 19800000).toISOString().slice(0, 10)} Live Sync)</h3>
           <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;">
             ${custodians.map(c => `
-              <div style="border:1px solid #e2e8f0;border-radius:11px;padding:10px;background:#f8fafc;">
-                <div style="font-weight:900;font-size:13.5px;">👤 ${esc(c.custodian)}</div>
+              <div role="button" tabindex="0" data-custodian-card="${esc(c.custodian)}" onclick="window.openCustodianEntriesDrawerV1060('${esc(c.custodian)}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();window.openCustodianEntriesDrawerV1060('${esc(c.custodian)}');}" style="border:1.5px solid #cbd5e1;border-radius:11px;padding:10px;background:#f8fafc;cursor:pointer;transition:transform .12s ease,box-shadow .12s ease,border-color .12s ease;" onmouseover="this.style.borderColor='#2563eb';this.style.boxShadow='0 4px 12px rgba(37,99,235,.12)';this.style.transform='translateY(-1px)'" onmouseout="this.style.borderColor='#cbd5e1';this.style.boxShadow='none';this.style.transform='none'">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                  <div style="font-weight:900;font-size:13.5px;">👤 ${esc(c.custodian)}</div>
+                  <span style="font-size:10px;font-weight:800;color:#1d4ed8;background:#eff6ff;padding:2px 6px;border-radius:999px;">Entries ↗</span>
+                </div>
                 <div style="font-size:18px;font-weight:900;color:#1d4ed8;margin:4px 0;">${inr(c.liveCashInHandRs || 0)}</div>
-                <div style="font-size:11px;color:#64748b;">Recd: ${inr(c.totalRecdRs || 0)} · Settled: ${inr(c.totalSettledRs || 0)}</div>
+                <div style="font-size:11px;color:#475569;font-weight:700;">Recd: <span style="color:#059669;">${inr(c.totalRecdRs || 0)}</span> · Settled: <span style="color:#b45309;">${inr(c.totalSettledRs || 0)}</span></div>
+                ${Number(c.pendingAuditCount || 0) > 0 ? `<div style="margin-top:4px;font-size:10.5px;font-weight:800;color:#b45309;">⏳ ${c.pendingAuditCount} Pending Audit</div>` : ''}
               </div>
             `).join('')}
           </div>
@@ -12128,12 +12243,16 @@ async function renderInfraStage(stage) {
             <button type="button" class="btn700 btn700-emerald" style="padding:5px 12px;font-size:12px;" onclick="window.verifyHisabLiveSyncV790()">🔍 Verify All Hisab Syncs (Live Check)</button>
           </div>
           <div id="smyk790HisabVerifyBanner" style="display:none;margin-bottom:10px;"></div>
-          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(195px,1fr));gap:8px;">
+          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:9px;">
             ${custodians.map(c => `
-              <div style="border:1px solid #e2e8f0;border-radius:11px;padding:10px;background:#f8fafc;">
-                <div style="font-weight:900;font-size:13px;">👤 ${esc790(c.custodian)}</div>
+              <div role="button" tabindex="0" data-custodian-card="${esc790(c.custodian)}" onclick="window.openCustodianEntriesDrawerV1060('${esc790(c.custodian)}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();window.openCustodianEntriesDrawerV1060('${esc790(c.custodian)}');}" style="border:1.5px solid #cbd5e1;border-radius:11px;padding:10px;background:#f8fafc;cursor:pointer;transition:transform .12s ease,box-shadow .12s ease,border-color .12s ease;" onmouseover="this.style.borderColor='#2563eb';this.style.boxShadow='0 4px 12px rgba(37,99,235,.12)';this.style.transform='translateY(-1px)'" onmouseout="this.style.borderColor='#cbd5e1';this.style.boxShadow='none';this.style.transform='none'">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                  <div style="font-weight:900;font-size:13px;">👤 ${esc790(c.custodian)}</div>
+                  <span style="font-size:10px;font-weight:800;color:#1d4ed8;background:#eff6ff;padding:2px 6px;border-radius:999px;">Entries ↗</span>
+                </div>
                 <div style="font-size:17.5px;font-weight:900;color:#1d4ed8;margin:4px 0;">${inr790(c.liveCashInHandRs || 0)}</div>
-                <div style="font-size:11px;color:#64748b;">Recd: ${inr790(c.totalRecdRs || 0)} · Settled: ${inr790(c.totalSettledRs || 0)}</div>
+                <div style="font-size:11px;color:#475569;font-weight:700;">Recd: <span style="color:#059669;">${inr790(c.totalRecdRs || 0)}</span> · Settled: <span style="color:#b45309;">${inr790(c.totalSettledRs || 0)}</span></div>
+                ${Number(c.pendingAuditCount || 0) > 0 ? `<div style="margin-top:4px;font-size:10.5px;font-weight:800;color:#b45309;">⏳ ${c.pendingAuditCount} Pending Audit</div>` : ''}
               </div>
             `).join('')}
           </div>
@@ -18381,5 +18500,252 @@ async function renderInfraStage(stage) {
         </button>
       </div>
     `;
+  };
+})();
+
+// ============================================================================
+// v10.6.0 — CLICKABLE HISAB KITAB CUSTODIAN ENTRIES DRAWER + PROOF PREVIEW
+//           & 1-CLICK APPROVE/REJECT + LAZY SECONDARY TAB PREFETCH GUARD
+// ============================================================================
+(function initCustodianDrawerAndSpeedPassV1060() {
+  if (window.__smykV1060CustodianDrawerInit) return;
+  window.__smykV1060CustodianDrawerInit = true;
+
+  function esc1060(v) {
+    return String(v == null ? '' : v)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+  function inr1060(n) {
+    return '₹' + Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+  }
+  function getAuthEmail1060() {
+    const S = window.STATE || {};
+    const v = (S.bootstrap && S.bootstrap.viewer) || {};
+    return String(S.email || v.email || S.realEmail || '').trim().toLowerCase();
+  }
+
+  let _drawerState = { custodian: '', rows: [], canAuditApprove: false, filter: 'ALL', q: '', balanceRs: 0, sub: {} };
+
+  function closeDrawer() {
+    const ov = document.getElementById('smyk1060CustodianDrawerOverlay');
+    if (ov) ov.remove();
+  }
+  window.closeCustodianEntriesDrawerV1060 = closeDrawer;
+
+  window.previewCustodianProofV1060 = function (refText, proofUrl) {
+    const old = document.getElementById('smyk1060ProofModal');
+    if (old) old.remove();
+    const isImg = /\.(png|jpe?g|webp|gif)(\?|$)/i.test(String(proofUrl || '')) || String(proofUrl || '').startsWith('data:image/') || String(proofUrl || '').includes('/forms/proof/');
+    const modal = document.createElement('div');
+    modal.id = 'smyk1060ProofModal';
+    modal.style.cssText = 'position:fixed;inset:0;z-index:100050;background:rgba(15,23,42,.62);display:flex;align-items:center;justify-content:center;padding:18px;';
+    modal.onclick = (e) => { if (e.target === modal) modal.remove(); };
+    modal.innerHTML = `
+      <div style="background:#fff;border-radius:16px;max-width:680px;width:100%;max-height:88vh;overflow:auto;padding:18px;box-shadow:0 24px 60px rgba(0,0,0,.35);">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+          <h4 style="margin:0;font-size:15px;font-weight:900;color:#0f172a;">📎 Receipt / Proof Preview</h4>
+          <button type="button" class="btn700 btn700-soft" style="padding:4px 10px;" onclick="document.getElementById('smyk1060ProofModal').remove()">✕ Close</button>
+        </div>
+        <div style="font-size:12.5px;color:#334155;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:10px;margin-bottom:12px;">
+          <strong>Reference / UTR / Voucher:</strong> <code>${esc1060(refText || 'Verified Hisab Kitab Entry')}</code>
+        </div>
+        ${proofUrl && isImg ? `<img src="${esc1060(proofUrl)}" alt="Receipt Proof" style="max-width:100%;border-radius:10px;border:1px solid #e2e8f0;display:block;margin:0 auto;" />` : ''}
+        ${proofUrl && !isImg ? `<a href="${esc1060(proofUrl)}" target="_blank" rel="noopener" class="btn700 btn700-blue">🔗 Open Original Proof Document</a>` : ''}
+        ${!proofUrl ? `<div style="padding:14px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;color:#1e3a8a;font-size:12.5px;">Linked to Locked Hisab Kitab voucher/sheet reference <strong>${esc1060(refText || 'HK Ledger')}</strong>.</div>` : ''}
+      </div>
+    `;
+    document.body.appendChild(modal);
+  };
+
+  function renderDrawerRows() {
+    const listEl = document.getElementById('smyk1060CustDrawerRows');
+    if (!listEl) return;
+    const f = _drawerState.filter;
+    const q = String(_drawerState.q || '').trim().toLowerCase();
+    const filtered = (_drawerState.rows || []).filter(r => {
+      const st = String(r.checkedStatus || '').toUpperCase();
+      if (f === 'PENDING' && st !== 'PENDING') return false;
+      if (f === 'CHECKED' && st !== 'YES' && st !== 'CHECKED') return false;
+      if (f === 'RECD' && !(Number(r.amountReceivedRs || 0) > 0)) return false;
+      if (f === 'SETTLED' && !(Number(r.amountSpentRs || 0) > 0)) return false;
+      if (q) {
+        const hay = `${r.entryId || ''} ${r.dateFormatted || r.dateYmd || ''} ${r.fromToPerson || ''} ${r.forBranch || ''} ${r.purposeCategory || ''} ${r.narration || ''} ${r.utrOrSlipRef || ''} ${r.reconciledExpRef || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    listEl.innerHTML = `
+      <table class="tbl700" style="width:100%;font-size:12px;">
+        <thead>
+          <tr>
+            <th>Date / Ref</th>
+            <th>From/To &amp; Narration</th>
+            <th style="text-align:right;">Recd (+)</th>
+            <th style="text-align:right;">Settled/Exp (−)</th>
+            <th style="text-align:right;">Bal After</th>
+            <th>Proof</th>
+            <th>Audit</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${filtered.map(r => {
+            const st = String(r.checkedStatus || 'YES').toUpperCase();
+            const isPend = st === 'PENDING';
+            const proofRef = r.utrOrSlipRef || r.reconciledExpRef || r.source || ('Sheet Row ' + (r.sheetRow || 'HK'));
+            const proofUrl = r.proofUrl || r.proofDataUrl || '';
+            const stBadge = isPend
+              ? '<span style="padding:2px 7px;border-radius:999px;font-size:10.5px;font-weight:800;background:#fef3c7;color:#92400e;">PENDING</span>'
+              : (st === 'VOID'
+                ? '<span style="padding:2px 7px;border-radius:999px;font-size:10.5px;font-weight:800;background:#fee2e2;color:#b91c1c;">REJECTED</span>'
+                : '<span style="padding:2px 7px;border-radius:999px;font-size:10.5px;font-weight:800;background:#dcfce7;color:#166534;">APPROVED</span>');
+            return `
+              <tr>
+                <td style="white-space:nowrap;"><strong>${esc1060(r.dateFormatted || r.dateYmd || '—')}</strong><div style="font-size:10px;color:#64748b;"><code>${esc1060(r.entryId || '')}</code></div></td>
+                <td>
+                  <strong>${esc1060(r.fromToPerson || r.purposeCategory || 'HK Entry')}</strong>
+                  ${r.forBranch ? `<span style="margin-left:5px;font-size:10.5px;color:#1d4ed8;font-weight:700;">[${esc1060(r.forBranch)}]</span>` : ''}
+                  <div style="font-size:11.5px;color:#475569;margin-top:2px;">${esc1060(r.narration || '—')}</div>
+                </td>
+                <td style="text-align:right;font-weight:800;color:#059669;white-space:nowrap;">${Number(r.amountReceivedRs || 0) > 0 ? '+' + inr1060(r.amountReceivedRs) : '—'}</td>
+                <td style="text-align:right;font-weight:800;color:#b45309;white-space:nowrap;">${Number(r.amountSpentRs || 0) > 0 ? '-' + inr1060(r.amountSpentRs) : '—'}</td>
+                <td style="text-align:right;font-weight:800;color:#0f172a;white-space:nowrap;">${inr1060(r.balanceAfterRs || 0)}</td>
+                <td>
+                  <button type="button" class="btn700 btn700-soft" style="padding:3px 8px;font-size:10.5px;white-space:nowrap;" onclick="window.previewCustodianProofV1060('${esc1060(proofRef)}','${esc1060(proofUrl)}')">📎 Proof</button>
+                </td>
+                <td style="white-space:nowrap;">
+                  ${stBadge}
+                  ${_drawerState.canAuditApprove && isPend ? `
+                    <div style="display:flex;gap:4px;margin-top:4px;">
+                      <button type="button" class="btn700 btn700-emerald" style="padding:2px 7px;font-size:10.5px;" onclick="window.auditCustodianEntryV1060('${esc1060(r.entryId)}','YES','${esc1060(_drawerState.custodian)}')">✅ Approve</button>
+                      <button type="button" class="btn700 btn700-soft" style="padding:2px 7px;font-size:10.5px;color:#b91c1c;border-color:#fca5a5;" onclick="window.auditCustodianEntryV1060('${esc1060(r.entryId)}','VOID','${esc1060(_drawerState.custodian)}')">✕ Reject</button>
+                    </div>
+                  ` : ''}
+                </td>
+              </tr>
+            `;
+          }).join('') || '<tr><td colspan="7" style="text-align:center;padding:24px;color:#64748b;">No matching Hisab Kitab entries for this filter.</td></tr>'}
+        </tbody>
+      </table>
+    `;
+  }
+
+  window.setCustodianDrawerFilterV1060 = function (filterVal, qVal) {
+    if (filterVal != null) _drawerState.filter = filterVal;
+    if (qVal != null) _drawerState.q = qVal;
+    renderDrawerRows();
+  };
+
+  window.auditCustodianEntryV1060 = async function (entryId, decision, custodianName) {
+    const email = getAuthEmail1060();
+    try {
+      const resp = await fetch(`/api/v1047/hisab-kitab/audit-check?email=${encodeURIComponent(email)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-samyak-user-email': email },
+        body: JSON.stringify({ email, entryId, decision })
+      });
+      const j = await resp.json();
+      if (!resp.ok || !j.ok) {
+        if (window.toast) window.toast('⚠️ ' + ((j && j.error) || 'Audit action failed'));
+        return;
+      }
+      if (window.toast) window.toast(decision === 'YES' ? `✅ Approved ${entryId}` : `✕ Rejected & Reversed ${entryId}`);
+      await window.openCustodianEntriesDrawerV1060(custodianName);
+      if (typeof window.rerenderActiveCashSurfaceV790 === 'function') window.rerenderActiveCashSurfaceV790(true);
+    } catch (err) {
+      if (window.toast) window.toast('⚠️ Network error while updating entry');
+    }
+  };
+
+  window.openCustodianEntriesDrawerV1060 = async function (custodianName) {
+    const cleanName = String(custodianName || '').split('(')[0].trim();
+    if (!cleanName) return;
+    const email = getAuthEmail1060();
+    closeDrawer();
+
+    const ov = document.createElement('div');
+    ov.id = 'smyk1060CustodianDrawerOverlay';
+    ov.style.cssText = 'position:fixed;inset:0;z-index:99990;background:rgba(15,23,42,.52);display:flex;justify-content:flex-end;';
+    ov.onclick = (e) => { if (e.target === ov) closeDrawer(); };
+    ov.innerHTML = `
+      <div style="width:min(96vw,860px);height:100%;background:#ffffff;display:flex;flex-direction:column;box-shadow:-12px 0 40px rgba(15,23,42,.24);overflow:hidden;">
+        <div style="padding:16px 20px;border-bottom:1px solid #e2e8f0;display:flex;justify-content:space-between;align-items:center;gap:10px;background:#f8fafc;">
+          <div>
+            <div style="font-size:11px;font-weight:900;color:#1d4ed8;text-transform:uppercase;letter-spacing:.04em;">📒 Locked Hisab Kitab · Custodian Entries Drawer</div>
+            <h3 style="margin:2px 0 0;font-size:19px;font-weight:900;color:#0f172a;">👤 ${esc1060(cleanName)}</h3>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <button type="button" class="btn700 btn700-emerald" style="padding:7px 12px;font-size:12px;" onclick="if(window.openHoExpensesCustodianModalV1047){window.openHoExpensesCustodianModalV1047('${esc1060(cleanName)}');}">🧾 Log Expense / Settlement</button>
+            <button type="button" class="btn700 btn700-soft" style="padding:7px 12px;font-size:12px;" onclick="window.closeCustodianEntriesDrawerV1060()">✕ Close</button>
+          </div>
+        </div>
+        <div id="smyk1060CustDrawerBody" style="flex:1;overflow:auto;padding:16px 20px;">
+          <div style="padding:28px;text-align:center;color:#64748b;font-weight:700;">⏳ Loading live Hisab Kitab entries for ${esc1060(cleanName)}...</div>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(ov);
+
+    try {
+      const resp = await fetch(`/api/v1047/hisab-kitab/custodian-ledger-30d?email=${encodeURIComponent(email)}&custodian=${encodeURIComponent(cleanName)}`, {
+        headers: { 'x-samyak-user-email': email }
+      });
+      const d = await resp.json();
+      const bodyEl = document.getElementById('smyk1060CustDrawerBody');
+      if (!bodyEl) return;
+      if (!resp.ok || !d.ok) {
+        bodyEl.innerHTML = `<div style="padding:18px;border-radius:12px;background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;font-weight:800;">🔒 ${esc1060((d && d.error) || 'Access restricted to this custodian, Accounts/Audit, Sub-Admin or CMD.')}</div>`;
+        return;
+      }
+      const rows = Array.isArray(d.rows) ? d.rows : (Array.isArray(d.entries) ? d.entries : []);
+      const bal = Number((d.custodianBalancesRs && d.custodianBalancesRs[cleanName]) || 0);
+      const sub = (d.custodianSubtotals && d.custodianSubtotals[cleanName]) || { totalRecdRs: 0, totalSettledRs: 0, entryCount: rows.length, pendingAuditCount: 0 };
+      _drawerState = { custodian: cleanName, rows, canAuditApprove: Boolean(d.canAuditApprove), filter: 'ALL', q: '', balanceRs: bal, sub };
+
+      bodyEl.innerHTML = `
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:14px;">
+          <div style="border:1px solid #bfdbfe;background:#eff6ff;border-radius:12px;padding:10px 12px;">
+            <div style="font-size:10.5px;font-weight:900;color:#1d4ed8;">LIVE CASH IN HAND</div>
+            <div style="font-size:20px;font-weight:900;color:#1e3a8a;margin-top:2px;">${inr1060(bal)}</div>
+          </div>
+          <div style="border:1px solid #a7f3d0;background:#ecfdf5;border-radius:12px;padding:10px 12px;">
+            <div style="font-size:10.5px;font-weight:900;color:#047857;">30-DAY RECEIVED (+)</div>
+            <div style="font-size:20px;font-weight:900;color:#065f46;margin-top:2px;">${inr1060(sub.totalRecdRs)}</div>
+          </div>
+          <div style="border:1px solid #fde68a;background:#fffbeb;border-radius:12px;padding:10px 12px;">
+            <div style="font-size:10.5px;font-weight:900;color:#b45309;">30-DAY SETTLED / EXP (−)</div>
+            <div style="font-size:20px;font-weight:900;color:#92400e;margin-top:2px;">${inr1060(sub.totalSettledRs)}</div>
+          </div>
+          <div style="border:1px solid #e2e8f0;background:#f8fafc;border-radius:12px;padding:10px 12px;">
+            <div style="font-size:10.5px;font-weight:900;color:#475569;">ENTRIES / PENDING</div>
+            <div style="font-size:20px;font-weight:900;color:#0f172a;margin-top:2px;">${rows.length} <span style="font-size:12px;color:#b45309;">(${sub.pendingAuditCount || 0} pending)</span></div>
+          </div>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            ${[['ALL', 'All'], ['PENDING', '⏳ Pending'], ['CHECKED', '✅ Approved'], ['RECD', '+ Received'], ['SETTLED', '− Settled/Exp']].map(([k, lbl]) => `
+              <button type="button" class="preset700-pill" onclick="window.setCustodianDrawerFilterV1060('${k}', null)">${lbl}</button>
+            `).join('')}
+          </div>
+          <input type="search" placeholder="Search narration, branch, UTR..." style="padding:6px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:12px;min-width:210px;" oninput="window.setCustodianDrawerFilterV1060(null, this.value)" />
+        </div>
+        <div id="smyk1060CustDrawerRows" class="tbl700-wrap"></div>
+      `;
+      renderDrawerRows();
+    } catch (err) {
+      const bodyEl = document.getElementById('smyk1060CustDrawerBody');
+      if (bodyEl) bodyEl.innerHTML = `<div style="padding:18px;color:#b91c1c;font-weight:800;">⚠️ Failed to load custodian entries: ${esc1060(err && err.message || err)}</div>`;
+    }
+  };
+
+  // Lazy-loading speed pass: defer heavy secondary tab warm-ups until browser idle / tab activation
+  window.__smykScheduleLazySecondaryTabV1060 = function (fn) {
+    if (typeof fn !== 'function') return;
+    if (typeof window.requestIdleCallback === 'function') {
+      window.requestIdleCallback(() => { try { fn(); } catch (_e) {} }, { timeout: 2500 });
+    } else {
+      setTimeout(() => { try { fn(); } catch (_e) {} }, 450);
+    }
   };
 })();

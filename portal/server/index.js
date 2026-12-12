@@ -41,6 +41,7 @@ try {
 
 const express = require('express');
 const compression = require('compression');
+const zlib = require('zlib');
 const cors = require('cors');
 const { Pool } = require('pg');
 const { Storage } = require('@google-cloud/storage');
@@ -117,12 +118,44 @@ const V1059_PRODUCTION_GOVERNANCE_LOCK = Object.freeze({
   fallbackRevisionTag: 'v1057-fallback',
   rollbackSlaSec: 10
 });
+const V1060_SPEED_PASS_TELEMETRY = Object.freeze({
+  active: true,
+  cloudRunMinInstances: 1,
+  brotliApiJsonAndCdnQ11: true,
+  immutableCdnCaching: true,
+  pgHotIndexesCount: 7,
+  lazySecondaryTabs: true
+});
 const app = express();
 mountSamyakV891LiveSplitHealer(app);
 app.disable('x-powered-by');
 crestFaviconsV651.mountCrestFaviconRoutesV651(app);
 samyakV990.mountV990PreHostSubdomainRouter(app);
 app.use(cleanCoreV670.createCleanCoreStaticMiddlewareV670(require('path').join(__dirname, '..', 'public')));
+// [v10.6.0 Speed Pass] Fast Brotli-q4 compression for JSON APIs (>=2KB) when client supports `br`, with gzip fallback
+app.use((req, res, next) => {
+  const ae = String(req.headers['accept-encoding'] || '').toLowerCase();
+  if (!/\bbr\b/.test(ae) || !req.path.startsWith('/api/')) return next();
+  const origJson = res.json.bind(res);
+  res.json = function brotliJsonV1060(payload) {
+    if (res.headersSent || res.getHeader('Content-Encoding')) return origJson(payload);
+    try {
+      const raw = Buffer.from(JSON.stringify(payload));
+      if (raw.length < 2048) return origJson(payload);
+      const br = zlib.brotliCompressSync(raw, {
+        params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 4, [zlib.constants.BROTLI_PARAM_MODE]: zlib.constants.BROTLI_MODE_TEXT }
+      });
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.setHeader('Content-Encoding', 'br');
+      res.setHeader('Vary', 'Accept-Encoding');
+      res.setHeader('Content-Length', String(br.length));
+      return res.send(br);
+    } catch (_eBr) {
+      return origJson(payload);
+    }
+  };
+  return next();
+});
 app.use(compression());
 app.use(cors({
   origin: function (origin, cb) {
@@ -230,6 +263,8 @@ const V33_DDL_STATEMENTS = [
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
   )`,
   `CREATE INDEX IF NOT EXISTS idx_leads_crm_branch_stage ON leads_crm (branch_code, lead_stage, updated_at DESC)`,
+  `CREATE INDEX IF NOT EXISTS idx_leads_crm_mobile_updated ON leads_crm (mobile_e164, updated_at DESC)`,
+  `CREATE INDEX IF NOT EXISTS idx_leads_crm_counselor_stage ON leads_crm (counselor_email, lead_stage, updated_at DESC)`,
   `CREATE TABLE IF NOT EXISTS accounts_issue_reviews (
     issue_id VARCHAR(64) PRIMARY KEY,
     category_tab VARCHAR(64) NOT NULL,
@@ -568,6 +603,7 @@ app.get('/health', async (_req, res) => { const _bypassHcV1051 = Boolean(_req &&
       razorpayAutoFeeV693: { active: true, webhookPath: '/api/webhooks/razorpay' },
       cleanCoreV670: cleanCoreV670.buildPublicCleanCoreSummaryV670().telemetry,
       v1059ProductionGovernanceLock: V1059_PRODUCTION_GOVERNANCE_LOCK,
+      speedPassV1060: V1060_SPEED_PASS_TELEMETRY,
       service: 'samyak-portal-v3-parallel',
       mumbaiSqlFastModules: { feesCatalogCourses: mumbaiFeesCourses, certificatesIndexed: mumbaiCertsV34, admissionsIndexed: liveRowCounts.admissions || 0 },
       region: 'asia-south1',
@@ -623,7 +659,7 @@ app.get('/health', async (_req, res) => { const _bypassHcV1051 = Boolean(_req &&
       brandOwnedCounselorQrV871: { active: true, brandOwnedOnlyStrict: true, zeroPromptStudentAutoFill: true, inlineModalAndDueFormIntegrated: true, mbsess540BootstrapAuth: true },
       accountingNavEmiV860: { active: true, noCostEmiFields: 19, mmRemovedFromCashGivenTo: true, paymentByRemovedFromExpense: true, discrepancyDeepLinkAutoOpen: true, postActionQueueSplitAndRemind: true },
       forensic72hParityV860: { active: true, zeroStudentSheetPolicy: true, all15WorkbooksSynced: true },
-      franchiseMerittoB2bV854: { active: true, oneToOneMapperV855: true, timelineStitcherV855: true, xlsxZipCsvNative: true, deduplicatedLeads: samyakV854.STATE_V854.leadsOrdered.length, webhooks: ['/api/v854/franchise-leads/webhooks/meritto-b2b', '/api/v854/franchise-leads/webhooks/direct-ad-intake'] }, v1059ProductionGovernanceLock: V1059_PRODUCTION_GOVERNANCE_LOCK, cleanCoreV670: cleanCoreV670.buildPublicCleanCoreSummaryV670().telemetry, error: err.message, schemaV3: schemaBootStatus });
+      franchiseMerittoB2bV854: { active: true, oneToOneMapperV855: true, timelineStitcherV855: true, xlsxZipCsvNative: true, deduplicatedLeads: samyakV854.STATE_V854.leadsOrdered.length, webhooks: ['/api/v854/franchise-leads/webhooks/meritto-b2b', '/api/v854/franchise-leads/webhooks/direct-ad-intake'] }, v1059ProductionGovernanceLock: V1059_PRODUCTION_GOVERNANCE_LOCK, speedPassV1060: V1060_SPEED_PASS_TELEMETRY, cleanCoreV670: cleanCoreV670.buildPublicCleanCoreSummaryV670().telemetry, error: err.message, schemaV3: schemaBootStatus });
   }
 });
 
@@ -707,6 +743,13 @@ const httpServer = app.listen(PORT, HOST, () => {
       .then(() => Promise.all([razorpayAutoFeeV693.ensureRazorpayAutoFeeTablesV693(pool), samyakV710.ensureV710Tables(pool), samyakV720.ensureV720StatutoryTables(pool), samyakV1050Engine.ensureV1050Tables(pool), samyakV1051Engine.ensureV1051TablesAndBootSync(pool, { samyakV760, samyakV1046Sync }), samyakV1052FranOnb.ensureV1052Tables(pool), V1057_MODULES_ENABLED ? samyakV10777Chat.ensureV10777Tables(pool) : Promise.resolve(), V1057_MODULES_ENABLED ? samyakV1057HisabBatchC.ensureV1057Tables(pool) : Promise.resolve(), samyakV735.ensureV735Tables(pool), samyakV760.ensureV760Tables(pool), samyakV780.ensureV780Tables(pool), samyakV800.ensureV800Tables(pool), samyakV820.ensureV820HrTables(pool), samyakV830.ensureV830Tables(pool), samyakV840.ensureV840Tables(pool), samyakV854.ensureV854FranchiseB2bTables(pool).then(() => samyakV930.ensureV930FranchiseTables(pool, samyakV854)), samyakV930.purgeSanityProbesV930(pool), samyakV860.ensureV860Tables(pool), samyakV880.ensureV880Tables(pool), samyakV912.ensureV912TamperAuditTables(pool), samyakV940.ensureV940Tables(pool, { samyakV700, samyakV735 }).then(() => samyakV943.ensureV943CombinedTruthBootSql(pool, { samyakV700, samyakV735, samyakV880, samyakV913 }).then(() => samyakV950.ensureV950BootReconciliation(pool, { samyakV700, samyakV710, samyakV735, samyakV800, samyakV830, samyakV880, samyakV900, samyakV930, samyakV940 }).then(() => samyakV960.ensureV960BootSqlReconciliation(pool, { samyakV700, samyakV710, samyakV735, samyakV830, samyakV913 })).then(() => samyakV970Mm.ensureV970MmTables(pool)).then(() => samyakV999MmHealth.ensureV999MmHealthTables(pool)).then(() => samyakV1002MmLifeOs.ensureV1002MmLifeOsTables(pool)).then(() => samyakV1042GuidedDm.ensureV1040Tables(pool)).then(() => samyakV999Master.runPgBootHealerV999(pool, { samyakV700, samyakV710, samyakV735, v760Engine: samyakV760, samyakV940 }).then(() => samyakV1001SyncLock.ensureViceVersaRowsAndSqlPersistenceV1001(pool, { samyakV735 }))).then(() => samyakV982.hydrateCmdIntegrationKeysOnBootV982(pool)).then(() => samyakV990.ensureV990JobsTables(pool)).then(() => samyakV990Quality.ensureV990Tables(pool)).then(() => samyakV982Buddy.ensureV982Tables(pool)).then(() => samyakV997Growth.ensureV997GrowthTables(pool)).then(() => samyakV1010NightBuild.ensureV1010Tables(pool)).then(() => samyakV1013ZeroDrift.ensureV1013Tables(pool)).then(() => samyakV1030Unified.ensureV1030Tables(pool, { samyakV700, samyakV710, samyakV735 })).then(() => samyakV1040AllInOne.ensureV1040TablesAndHygiene(pool, { samyakV700, samyakV710, samyakV735 }).then(() => samyakV1044Parity.ensureV1044TablesAndInitialHeal(pool, { samyakV700, samyakV735, samyakV950 })).then(() => samyakV1045Unified.ensureV1045PortalIssuesAndWishesMerged(pool, { samyakV700, samyakV710, samyakV735 })).then(() => samyakV1046Sync.persistAuthoritativeTruthToSqlV1046(pool, { samyakV700, samyakV735, samyakV790, samyakV880, samyakV950, samyakV1001SyncLock })).then(() => samyakV1047Engine.ensureV1047TablesAndBootSync(pool, { samyakV1046Sync, samyakV735, samyakV760, samyakV820 }).then(() => samyakV1048Engine.ensureV1048TablesAndBootSync(pool, { getPool: () => pool, samyakV1046Sync, samyakV1047Engine, samyakV710, samyakV735, samyakV760, samyakV820 }).then(() => samyakV1049Engine.ensureV1049TablesAndBootSync(pool, { getPool: () => pool, samyakV1046Sync, samyakV1047Engine, samyakV1048Engine, samyakV710, samyakV735, samyakV1001SyncLock }))))))), samyakV854.purgeSanityProbesV854(pool), samyakV710.purgeProbeWishesV830(pool), samyakV760.repair46kAndMdrFeesInPgOnBootV760(pool)]).catch(() => {}))
       .then(() => samyakV800.purgeAllSanityProbesEverywhereV800(pool, { samyakV700, samyakV735, v760Engine: samyakV760, v770Engine: samyakV770 }).catch(() => {}))
       .then(() => mumbaiV34.initV34TablesAndSeed().catch(err => console.warn('[v3.4 seed warn]', err.message)))
+      .then(() => Promise.all([
+        pool.query(`CREATE INDEX IF NOT EXISTS idx_v854_franchise_leads_owner_stage ON franchise_b2b_leads_v854 (owner_email, stage, updated_at DESC)`).catch(() => {}),
+        pool.query(`CREATE INDEX IF NOT EXISTS idx_v854_franchise_leads_date_desc ON franchise_b2b_leads_v854 (lead_date DESC, updated_at DESC)`).catch(() => {}),
+        pool.query(`CREATE INDEX IF NOT EXISTS idx_v1047_hisab_custodian_date ON samyak_hisab_kitab_entries_v1047 (custodian, date_ymd DESC, checked_status)`).catch(() => {}),
+        pool.query(`CREATE INDEX IF NOT EXISTS idx_branch_settlements_branch_at ON branch_accounting_settlements (branch, settled_at DESC)`).catch(() => {}),
+        pool.query(`CREATE INDEX IF NOT EXISTS idx_v800_outbox_status_updated ON samyak_sheets_sync_outbox_v800 (sync_status, updated_at DESC)`).catch(() => {})
+      ]))
       .catch(err => console.warn('[schema boot warn]', err.message));
   });
 });

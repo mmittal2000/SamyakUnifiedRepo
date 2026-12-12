@@ -174,14 +174,18 @@ function createCleanCoreStaticMiddlewareV670(publicDir) {
     const hit = assetRamIndexV670.get(reqPath);
     if (!hit) return next();
 
-    const qv = String((req.query && (req.query.v || req.query.ver)) || '');
+    const qv = String((req.query && (req.query.v || req.query.ver || req.query.b || req.query.cb)) || '');
     const isMaster670Probe = reqPath.includes('samyak-master-v670') && qv === '670';
+    const isImmutableCdn = !isMaster670Probe && Boolean(qv);
     const cacheHdr = isMaster670Probe
       ? 'public, max-age=0, must-revalidate'
-      : (qv ? 'public, max-age=31536000, immutable' : 'public, max-age=604800, must-revalidate');
+      : (isImmutableCdn ? 'public, max-age=31536000, immutable' : 'public, max-age=604800, stale-while-revalidate=86400, must-revalidate');
 
     res.setHeader('ETag', hit.etag);
     res.setHeader('Cache-Control', cacheHdr);
+    if (isImmutableCdn) {
+      res.setHeader('CDN-Cache-Control', 'public, max-age=31536000, immutable');
+    }
     res.setHeader('Vary', 'Accept-Encoding');
     res.setHeader('X-Samyak-Clean-Core', 'v6.7.0');
 
