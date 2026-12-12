@@ -114,25 +114,43 @@
     const activeTab = String((window.STATE && window.STATE.activeTab) || 'HOME').toUpperCase();
     const isPartner = isPartnerViewer910();
     const showHr = !isPartner && isHr4Authorized910();
+    const bootV910 = (window.STATE && window.STATE.bootstrap && window.STATE.bootstrap.viewer) || {};
+    const isCmd910 = Boolean(bootV910.isEffectiveCmd || bootV910.isCmd);
+    const isFranTeamOnly910 = Boolean(
+      !isCmd910 && !isPartner && (
+        bootV910.isFranchiseTeamMember ||
+        bootV910.isFranchiseTeam ||
+        (typeof window.isFranchiseTeamMemberUi === 'function' && window.isFranchiseTeamMemberUi(bootV910))
+      )
+    );
+    const show10777Chat910 = Boolean(
+      typeof window.isV10777ChatPermittedUi === 'function'
+        ? window.isV10777ChatPermittedUi(bootV910)
+        : (isCmd910 || bootV910.isSubAdmin || isFranTeamOnly910 || isPartner)
+    );
 
-    const pills = [
-      { id: 'LEADS', label: 'Leads' },
-      { id: 'STUDENTS', label: 'Students' },
-      { id: 'FRANCHISE', label: isPartner ? 'Partner 360' : 'Franchise' }
-    ];
+    const pills = [];
+    if (!isFranTeamOnly910) {
+      pills.push({ id: 'LEADS', label: 'Leads' });
+      pills.push({ id: 'STUDENTS', label: 'Students' });
+    }
+    pills.push({ id: 'FRANCHISE', label: isPartner ? 'Partner 360' : 'Franchise' });
     if (showHr) pills.push({ id: 'HR', label: 'HR' });
-    if (!isPartner) pills.push({ id: 'HIRING', label: 'Hiring' });
+    if (!isPartner && !isFranTeamOnly910) pills.push({ id: 'HIRING', label: 'Hiring' });
     const effEm970 = String((window.STATE && window.STATE.previewEmail) || getViewerEmail910() || '').trim().toLowerCase();
     const showMm970 = !isPartner && (typeof window.canViewerSeeMmTabV970 === 'function' ? window.canViewerSeeMmTabV970() : ['mmittal2000@gmail.com','m.mittal2000@gmail.com','manish.mittal@samyakinfotech.com','vault.admin@samyakinfotech.com','vault.admin@samyakportal.com','slsharma365@gmail.com','khanmdzahid@gmail.com','rklodi95@gmail.com'].includes(effEm970));
     const isMmOwn970 = ['mmittal2000@gmail.com','m.mittal2000@gmail.com','manish.mittal@samyakinfotech.com','vault.admin@samyakinfotech.com','vault.admin@samyakportal.com'].includes(effEm970);
     if (showMm970) pills.push({ id: 'MM', label: isMmOwn970 ? '👑 MM' : 'MM', mmSpecial: true });
 
-    const desiredSig = pills.map((p) => `${p.id}:${activeTab === p.id ? '1' : '0'}`).join('|');
+    const desiredSig = pills.map((p) => `${p.id}:${activeTab === p.id ? '1' : '0'}`).join('|') + `|CHAT:${show10777Chat910 ? '1' : '0'}`;
     if (nav.getAttribute('data-v910-pills-sig') !== desiredSig) {
       nav.setAttribute('data-v910-pills-sig', desiredSig);
+      const chatPinHtml = show10777Chat910
+        ? `<button type="button" id="smyk10777TopNavBtn" class="smyk700-dock-item smyk910-top-pill smyk1050-wa-pill" data-tab="CHAT_10777" data-tab-id="CHAT_10777" title="10777 WhatsApp Chat Inbox (+91 74138 10777)" style="background:#ecfdf5;color:#065f46;border:1px solid #6ee7b7;font-weight:800;" onclick="if(window.open10777ChatInboxV10777)window.open10777ChatInboxV10777()">&#128172; 10777 Chat</button>`
+        : '';
       nav.innerHTML = pills.map((p) => (
         `<button type="button" class="smyk700-dock-item smyk910-top-pill ${p.mmSpecial ? 'smyk970-mm-top-pill ' : ''}${activeTab === p.id ? 'active' : ''}" data-tab="${p.id}" data-tab-id="${p.id}" onclick="if(window.navV700)window.navV700('${p.id}')">${esc(p.label)}</button>`
-      )).join('') +
+      )).join('') + chatPinHtml +
       `<button type="button" id="smyk710MenuBtn" class="smyk700-dock-item smyk910-top-pill ${['LEADS','STUDENTS','FRANCHISE','HR','HIRING','MM','HOME'].indexOf(activeTab) === -1 ? 'active' : ''}" data-tab="MENU" onclick="if(window.toggleMenuDrawerV710)window.toggleMenuDrawerV710(event)">Menu ▾</button>`;
     }
 

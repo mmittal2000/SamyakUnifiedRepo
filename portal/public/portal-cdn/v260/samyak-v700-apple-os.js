@@ -724,24 +724,40 @@
         ${(() => {
           const act960 = String(STATE.activeTab || 'HOME').toUpperCase();
           const isPart960 = Boolean(viewer && viewer.isPartner);
+          const isCmd960 = Boolean(viewer && (viewer.isEffectiveCmd || viewer.isCmd));
+          const isFranTeamOnly960 = Boolean(
+            !isCmd960 && !isPart960 && (
+              (viewer && (viewer.isFranchiseTeamMember || viewer.isFranchiseTeam)) ||
+              (typeof window.isFranchiseTeamMemberUi === 'function' && window.isFranchiseTeamMemberUi(viewer))
+            )
+          );
+          const show10777Chat960 = Boolean(
+            typeof window.isV10777ChatPermittedUi === 'function'
+              ? window.isV10777ChatPermittedUi(viewer)
+              : (isCmd960 || (viewer && viewer.isSubAdmin) || isFranTeamOnly960 || isPart960)
+          );
           const vEm960 = String((viewer && (viewer.realEmail || viewer.email)) || '').trim().toLowerCase();
           const showHr960 = !isPart960 && ['mmittal2000@gmail.com','m.mittal2000@gmail.com','manish.mittal@samyakinfotech.com','rklodi95@gmail.com','smilewithmahak@gmail.com','slsharma365@gmail.com'].includes(vEm960);
-          const cleanPills960 = [
-            { id: 'LEADS', label: 'Leads' },
-            { id: 'STUDENTS', label: 'Students' },
-            { id: 'FRANCHISE', label: isPart960 ? 'Partner 360' : 'Franchise' }
-          ];
+          const cleanPills960 = [];
+          if (!isFranTeamOnly960) {
+            cleanPills960.push({ id: 'LEADS', label: 'Leads' });
+            cleanPills960.push({ id: 'STUDENTS', label: 'Students' });
+          }
+          cleanPills960.push({ id: 'FRANCHISE', label: isPart960 ? 'Partner 360' : 'Franchise' });
           if (showHr960) cleanPills960.push({ id: 'HR', label: 'HR' });
-          if (!isPart960) cleanPills960.push({ id: 'HIRING', label: 'Hiring' });
+          if (!isPart960 && !isFranTeamOnly960) cleanPills960.push({ id: 'HIRING', label: 'Hiring' });
           const effEm970 = String(STATE.previewEmail || (viewer && viewer.email) || STATE.email || vEm960 || '').trim().toLowerCase();
           const showMm970 = !isPart960 && (typeof window.canViewerSeeMmTabV970 === 'function' ? window.canViewerSeeMmTabV970() : ['mmittal2000@gmail.com','m.mittal2000@gmail.com','manish.mittal@samyakinfotech.com','vault.admin@samyakinfotech.com','vault.admin@samyakportal.com','slsharma365@gmail.com','khanmdzahid@gmail.com','rklodi95@gmail.com'].includes(effEm970));
           const isMmOwn970 = ['mmittal2000@gmail.com','m.mittal2000@gmail.com','manish.mittal@samyakinfotech.com','vault.admin@samyakinfotech.com','vault.admin@samyakportal.com'].includes(effEm970);
           if (showMm970) cleanPills960.push({ id: 'MM', label: isMmOwn970 ? '👑 MM' : 'MM', mmSpecial: true });
-          const sig960 = cleanPills960.map(p => p.id + ':' + (act960 === p.id ? '1' : '0')).join('|');
+          const sig960 = cleanPills960.map(p => p.id + ':' + (act960 === p.id ? '1' : '0')).join('|') + '|CHAT:' + (show10777Chat960 ? '1' : '0');
           const menuActive960 = ['LEADS','STUDENTS','FRANCHISE','HR','HIRING','MM','HOME'].indexOf(act960) === -1 || STATE.menuOpen;
+          const chatBtn960 = show10777Chat960
+            ? `<button type="button" id="smyk10777TopNavBtn" data-tab="CHAT_10777" data-tab-id="CHAT_10777" class="smyk700-dock-item smyk910-top-pill smyk1050-wa-pill" style="background:#ecfdf5;color:#065f46;border:1px solid #6ee7b7;font-weight:800;" title="10777 WhatsApp Chat Inbox (+91 74138 10777)" onclick="if(window.open10777ChatInboxV10777)window.open10777ChatInboxV10777()">💬 10777 Chat</button>`
+            : '';
           return cleanPills960.map(p =>
             `<button type="button" data-tab="${p.id}" data-tab-id="${p.id}" class="smyk700-dock-item smyk910-top-pill ${p.mmSpecial ? 'smyk970-mm-top-pill ' : ''}${act960 === p.id ? 'active' : ''}" onclick="window.navV700('${p.id}')">${esc(p.label)}</button>`
-          ).join('') +
+          ).join('') + chatBtn960 +
           `<button type="button" id="smyk710MenuBtn" data-v910-pills-sig="${sig960}" data-tab="MENU" class="smyk700-dock-item smyk910-top-pill ${menuActive960 ? 'active' : ''}" onclick="window.toggleMenuDrawerV710(event)">Menu ▾</button>`;
         })()}
       </nav>
@@ -796,6 +812,10 @@
     STATE.menuOpen = false;
     const pop = document.getElementById('smyk710MenuDrawer');
     if (pop) pop.remove();
+    if (itemId === 'CHAT_10777') {
+      if (typeof window.open10777ChatInboxV10777 === 'function') window.open10777ChatInboxV10777();
+      return;
+    }
     if (itemId === 'STUDENT_PORTAL_PREVIEW') {
       return await window.navV700('FACULTY_LMS', 'STUDENT_CAREER_PORTAL');
     }
@@ -826,7 +846,13 @@
     const menuAllow840 = new Set(Array.isArray(viewer.allowedMenuModulesV840) ? viewer.allowedMenuModulesV840 : []);
     const isAdmin840 = Boolean(viewer.isCmd || viewer.isSubAdmin);
     const hasMenuMod = (id) => isAdmin840 || allAllowedIds.has(id) || menuAllow840.has(id);
+    const showChat10777Menu = Boolean(
+      typeof window.isV10777ChatPermittedUi === 'function'
+        ? window.isV10777ChatPermittedUi(viewer)
+        : (isAdmin840 || viewer.isFranchiseTeam || viewer.isPartner)
+    );
     const items = [
+      { id: 'CHAT_10777',             icon: '💬', title: '10777 WhatsApp Chat Inbox', sub: 'Live +91 74138 10777 Inbox · Templates, Assign & Branch/B2B Scope', color: '#0f766e', show: showChat10777Menu },
       { id: 'FACULTY_LMS',            icon: '📚', title: 'Faculty, Free-Slots & LMS', sub: 'Free-faculty finder, attendance, office pulse, 177 courses & MCQs', color: '#0f766e', show: hasMenuMod('FACULTY_LMS') },
       { id: 'STUDENT_PORTAL_PREVIEW', icon: '🎓', title: 'Student Portal & Career Lab', sub: 'Student fees, verifiable cert, mock tests, YouTube & interviewer role-play', color: '#0066cc', show: true },
       { id: 'HR',                     icon: '🪪', title: 'HR, Payroll & Attendance', sub: 'Staff onboarding, Dec-26 payroll & PF/ESIC', color: '#e11d48', show: !dis760.has('HR') && !viewer.isPartner && hasMenuMod('HR') },
@@ -2482,12 +2508,87 @@ function renderMineActionBannerV733() {
         return true;
       });
 
+      if (!document.getElementById('smyk1058CourseGridStyle')) {
+        const st1058 = document.createElement('style');
+        st1058.id = 'smyk1058CourseGridStyle';
+        st1058.textContent = [
+          '.smyk1058-course-grid{display:grid;grid-template-columns:repeat(1,minmax(0,1fr));gap:20px;width:100%;box-sizing:border-box;}',
+          '@media (min-width:768px){.smyk1058-course-grid{grid-template-columns:repeat(2,minmax(0,1fr));}}',
+          '@media (min-width:1280px){.smyk1058-course-grid{grid-template-columns:repeat(3,minmax(0,1fr));}}',
+          '.smyk1058-course-card{display:flex;flex-direction:column;height:100%;overflow:hidden;min-width:0;box-sizing:border-box;border-radius:14px;padding:15px 16px;border:1px solid #dbe3ef;background:#ffffff;box-shadow:0 2px 10px rgba(15,23,42,0.04);transition:box-shadow 0.15s ease,transform 0.15s ease;}',
+          '.smyk1058-course-card:hover{box-shadow:0 10px 24px rgba(15,23,42,0.08);transform:translateY(-1px);}',
+          '.smyk1058-z1{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;min-width:0;}',
+          '.smyk1058-cat-pill{font-size:11px;font-weight:800;color:#334155;background:#f1f5f9;padding:3px 9px;border-radius:999px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1;}',
+          '.smyk1058-batch-dot{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:800;color:#047857;white-space:nowrap;flex-shrink:0;}',
+          '.smyk1058-batch-dot::before{content:"";width:7px;height:7px;border-radius:50%;background:#10b981;display:inline-block;}',
+          '.smyk1058-title{font-size:15.5px;font-weight:900;color:#0f172a;line-height:1.3;margin:0;word-break:break-word;}',
+          '.smyk1058-pitch{font-size:12.2px;color:#475569;line-height:1.42;margin-top:6px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}',
+          '.smyk1058-cert-strip{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:10px 0 12px;}',
+          '.smyk1058-cert-chip{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:800;padding:3px 8px;border-radius:8px;background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}',
+          '.smyk1058-cert-extra{display:inline-flex;align-items:center;font-size:10.8px;font-weight:800;padding:3px 8px;border-radius:8px;background:#fffbeb;color:#92400e;border:1px solid #fcd34d;white-space:nowrap;}',
+          '.smyk1058-footer{margin-top:auto;padding-top:10px;border-top:1px solid #f1f5f9;display:flex;flex-direction:column;gap:9px;}',
+          '.smyk1058-fee-row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:7px 10px;border-radius:10px;background:#f8fafc;border:1px solid #e2e8f0;font-size:12.2px;}',
+          '.smyk1058-act-row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;min-width:0;}',
+          '.smyk1058-act-row .btn700{padding:6px 9px;font-size:11.5px;line-height:1.2;min-height:34px;white-space:nowrap;flex:1 1 auto;text-align:center;box-sizing:border-box;}'
+        ].join('');
+        document.head.appendChild(st1058);
+      }
+
+      const feeMode1058 = STATE.courseFeeModeV1058 || 'BOTH';
+      window.setCourseFeeModeV1058 = function (m) {
+        STATE.courseFeeModeV1058 = m || 'BOTH';
+        renderStudentsStage(document.getElementById('smyk700AppleOsStage'));
+      };
+      window.__smyk1058CoursesByCode = {};
+      filtered.forEach(c => { window.__smyk1058CoursesByCode[String(c.code || c.name)] = c; });
+      window.openCourseDetailsExpandedV1058 = function (codeKey) {
+        const c = (window.__smyk1058CoursesByCode && window.__smyk1058CoursesByCode[codeKey]) || null;
+        if (!c) return;
+        const old = document.getElementById('smyk1058CourseDetailModal');
+        if (old) old.remove();
+        const wrap = document.createElement('div');
+        wrap.id = 'smyk1058CourseDetailModal';
+        wrap.style.cssText = 'position:fixed;inset:0;z-index:10065;background:rgba(15,23,42,0.62);display:flex;align-items:center;justify-content:center;padding:16px;';
+        wrap.onclick = (e) => { if (e.target === wrap) wrap.remove(); };
+        wrap.innerHTML = `
+          <div style="background:#ffffff;border-radius:16px;max-width:620px;width:100%;max-height:86vh;overflow:auto;padding:18px;box-shadow:0 24px 64px rgba(15,23,42,0.34);">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;border-bottom:1px solid #e2e8f0;padding-bottom:10px;margin-bottom:12px;">
+              <div>
+                <div style="font-size:11.5px;font-weight:800;color:#0284c7;">${esc(c.domain)} &bull; ${esc(c.duration)} &bull; ${esc(c.batchBadge || 'Batch Ready')}</div>
+                <h3 style="margin:4px 0 0;font-size:18px;font-weight:900;color:#0f172a;">${esc(c.name)}</h3>
+              </div>
+              <button type="button" class="btn700 btn700-soft" onclick="document.getElementById('smyk1058CourseDetailModal').remove()">✕ Close</button>
+            </div>
+            ${c.pitchHindi ? `<p style="font-size:13px;color:#334155;line-height:1.5;margin:0 0 12px;">${esc(c.pitchHindi)}</p>` : ''}
+            <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:10px 12px;margin-bottom:10px;font-size:12.5px;color:#1e3a8a;">
+              <strong>🏅 Certification Included:</strong> ${esc(c.certBadge || 'Samyak Internationally Valid Certificate (Web-Verifiable + NSDC)')}
+            </div>
+            ${c.hasOptionalCertFee ? `
+              <div style="background:#fffbeb;border:1px solid #fcd34d;border-radius:10px;padding:10px 12px;margin-bottom:10px;font-size:12.5px;color:#92400e;">
+                <strong>🏅 Optional Extra Certification (+${inr(c.certificationFeeRs)}):</strong><br/>
+                ${esc(c.certificationFeeLabel || 'Optional Brand / Govt Exam')} — With Cert Total: <strong>${inr(Number(c.nonMetroFeeRs||0)+Number(c.certificationFeeRs||0))}</strong> Non-Metro / <strong>${inr(Number(c.metroFeeRs||0)+Number(c.certificationFeeRs||0))}</strong> Metro.
+              </div>` : ''}
+            ${c.optionalClassPackageText ? `<div style="background:#f0f9ff;border:1px solid #bae6fd;border-radius:10px;padding:9px 12px;margin-bottom:10px;font-size:12.2px;color:#0c4a6e;">📘 ${esc(c.optionalClassPackageText)}</div>` : ''}
+            <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 12px;border-radius:10px;background:#f8fafc;border:1px solid #e2e8f0;margin-bottom:14px;font-size:13px;">
+              <span>Non-Metro Fee: <strong style="color:#059669;">${inr(c.nonMetroFeeRs)}</strong></span>
+              <span>Metro Fee: <strong>${inr(c.metroFeeRs)}</strong></span>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <a class="btn700 btn700-blue" href="${esc(c.directDownloadUrl)}" download style="text-decoration:none;">⬇ 4-Page PDF</a>
+              <button type="button" class="btn700 btn700-violet" onclick="window.addCourseToBuilderV700('${esc(c.code)}','${esc(c.name)}');document.getElementById('smyk1058CourseDetailModal').remove();">➕ Add to Builder</button>
+              <button type="button" class="btn700 btn700-emerald" data-wa-phone="" data-wa-context="STUDENT" data-wa-template="STU_COURSE_PDF" data-wa-course="${esc(c.name)}" data-wa-pdf="${esc(c.directDownloadUrl)}" onclick="if(window.openWhatsAppQuickSendPopoverV1058)window.openWhatsAppQuickSendPopoverV1058({context:'STUDENT',templateId:'STU_COURSE_PDF',course:'${esc(c.name)}',pdfUrl:'${esc(c.directDownloadUrl)}'})">💬 Share Brochure on WA</button>
+            </div>
+          </div>
+        `;
+        document.body.appendChild(wrap);
+      };
+
       body.innerHTML = `
         <div class="card700" style="margin-bottom:14px;">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
             <div>
-              <h2 style="margin:0;font-size:19px;font-weight:900;">📚 Smart Courses & Fee Master (${fees.totalCourses} Authorized 2026 Programs)</h2>
-              <div style="font-size:12.5px;color:#475569;">Subtags: Active · Red Category · Archived · Official 2026 Metro & Non-Metro Fees · 1-Click 4-Page Brochure PDF</div>
+              <h2 style="margin:0;font-size:19px;font-weight:900;">📚 Smart Courses &amp; Fee Master (${fees.totalCourses} Authorized 2026 Programs)</h2>
+              <div style="font-size:12.5px;color:#475569;">Subtags: Active · Red Category · Archived · Official 2026 Non-Metro &amp; Metro Fees · 1-Click 4-Page PDF &amp; WA Share</div>
             </div>
             <div style="display:flex;gap:7px;flex-wrap:wrap;">
               <button type="button" data-course-subtag="ACTIVE" class="btn700 ${subCat === 'ACTIVE' ? 'btn700-emerald' : 'btn700-soft'}" onclick="window.setFeeSubCatV760('ACTIVE')">🟢🟡 Active Regular (${subCounts.ACTIVE || 133})</button>
@@ -2498,49 +2599,53 @@ function renderMineActionBannerV733() {
               <button type="button" class="btn700 btn700-violet" onclick="window.navV700('STUDENTS', 'COURSE_BUILDER')">✨ Smart Course Suggester</button>
             </div>
           </div>
-          <div class="filter700-bar" style="margin-bottom:0;">
-            <input id="feeSearchInput" class="filter700-input" placeholder="Search Course Name, Skill, Job Role (type 3+ chars, e.g. Tally, Excel, Python, AutoCAD)..." value="${esc(ff.q)}" oninput="window.updateFeeSearchV700(this.value, this, false)" onkeydown="if(event.key==='Enter')window.updateFeeSearchV700(this.value, this, true)" />
-            <select class="filter700-select" onchange="window.setFeeDomainV700(this.value)">
+          <div class="filter700-bar" style="margin-bottom:0;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <input id="feeSearchInput" class="filter700-input" style="flex:1;min-width:210px;" placeholder="Search Course Name, Skill, Job Role (e.g. Tally, Excel, Python, AutoCAD)..." value="${esc(ff.q)}" oninput="window.updateFeeSearchV700(this.value, this, false)" onkeydown="if(event.key==='Enter')window.updateFeeSearchV700(this.value, this, true)" />
+            <select class="filter700-select" style="min-width:170px;" onchange="window.setFeeDomainV700(this.value)">
               <option value="ALL">All 10 Career Domains</option>
               ${domains.map(d => `<option value="${esc(d)}" ${ff.domain === d ? 'selected' : ''}>${esc(d)}</option>`).join('')}
             </select>
+            <div id="smyk1058FeeToggleBar" style="display:inline-flex;border:1px solid #cbd5e1;border-radius:10px;overflow:hidden;background:#f8fafc;flex-shrink:0;" role="group" aria-label="Fee Tier Toggle">
+              <button type="button" onclick="window.setCourseFeeModeV1058('NON_METRO')" style="padding:6px 10px;border:none;font-size:11.5px;font-weight:800;cursor:pointer;background:${feeMode1058 === 'NON_METRO' ? '#059669;color:#fff' : 'transparent;color:#334155'};">Non-Metro</button>
+              <button type="button" onclick="window.setCourseFeeModeV1058('METRO')" style="padding:6px 10px;border:none;border-left:1px solid #cbd5e1;font-size:11.5px;font-weight:800;cursor:pointer;background:${feeMode1058 === 'METRO' ? '#0284c7;color:#fff' : 'transparent;color:#334155'};">Metro</button>
+              <button type="button" onclick="window.setCourseFeeModeV1058('BOTH')" style="padding:6px 10px;border:none;border-left:1px solid #cbd5e1;font-size:11.5px;font-weight:800;cursor:pointer;background:${feeMode1058 === 'BOTH' ? '#0f172a;color:#fff' : 'transparent;color:#334155'};">Both</button>
+            </div>
           </div>
         </div>
 
-        <div class="grid700-cards">
-          ${filtered.map(c => `
-            <div class="course700-card tone-${c.cardTone}">
-              <div>
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:8px;">
-                  <span style="font-size:11px;font-weight:800;padding:3px 8px;border-radius:999px;background:rgba(15,23,42,0.07);">${esc(c.domain)} · ${esc(c.duration)}</span>
-                  <span style="font-size:11px;font-weight:800;">${esc(c.batchBadge)}</span>
-                </div>
-                <div class="course700-title">${esc(c.name)}</div>
-                ${c.pitchHindi ? `<div style="font-size:12.5px;color:#334155;margin-top:6px;line-height:1.42;">${esc(c.pitchHindi.slice(0, 145))}</div>` : ''}
-                <div style="margin-top:8px;"><span class="cert700-badge">🏅 ${esc(c.certBadge || 'Samyak Internationally Valid Certificate (Web-Verifiable)')}</span></div>
+        <div class="smyk1058-course-grid">
+          ${filtered.map(c => {
+            const cKey = esc(String(c.code || c.name));
+            const shortCertExtra = c.hasOptionalCertFee ? `+${inr(c.certificationFeeRs)} ${/mos/i.test(String(c.certificationFeeLabel || '')) ? 'MOS' : 'Cert'}` : '';
+            return `
+            <article class="smyk1058-course-card tone-${c.cardTone}">
+              <div class="smyk1058-z1">
+                <span class="smyk1058-cat-pill" title="${esc(c.domain)} • ${esc(c.duration)}">${esc(c.domain)} &bull; ${esc(c.duration)}</span>
+                <span class="smyk1058-batch-dot">${esc(String(c.batchBadge || 'Batch Ready').replace(/^[^\w]+/, '').slice(0, 14) || 'Batch Ready')}</span>
               </div>
               <div>
-                ${c.hasOptionalCertFee ? `
-                  <div style="margin:6px 0 8px;padding:7px 10px;border-radius:9px;background:#fffbeb;border:1px solid #fcd34d;font-size:11.5px;line-height:1.38;color:#92400e;">
-                    <strong>🏅 Certification Fee (Optional Extra): +${inr(c.certificationFeeRs)}</strong>
-                    <div style="color:#78350f;font-weight:600;">${esc(c.certificationFeeLabel)} — extra only if student wants this certificate (With Cert: <strong>${inr(Number(c.nonMetroFeeRs||0)+Number(c.certificationFeeRs||0))}</strong> NM / <strong>${inr(Number(c.metroFeeRs||0)+Number(c.certificationFeeRs||0))}</strong> M)</div>
-                  </div>
-                ` : (c.optionalClassPackageText ? `
-                  <div style="margin:6px 0 8px;padding:6px 10px;border-radius:9px;background:#f0f9ff;border:1px solid #bae6fd;font-size:11.3px;color:#0c4a6e;font-weight:700;">
-                    📘 ${esc(c.optionalClassPackageText)}
-                  </div>
-                ` : '')}
-                <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,0.88);border:1px solid #dbe3ef;margin-bottom:10px;">
-                  <span style="font-size:12.5px;font-weight:800;">Metro: <strong>${inr(c.metroFeeRs)}</strong></span>
-                  <span style="font-size:12.5px;font-weight:900;color:#059669;">Non-Metro: ${inr(c.nonMetroFeeRs)}</span>
+                <h3 class="smyk1058-title">${esc(c.name)}</h3>
+                ${c.pitchHindi ? `<div class="smyk1058-pitch">${esc(c.pitchHindi)}</div>` : ''}
+              </div>
+              <div class="smyk1058-cert-strip">
+                <span class="smyk1058-cert-chip">🏅 Samyak Intl + NSDC</span>
+                ${shortCertExtra ? `<span class="smyk1058-cert-extra">${esc(shortCertExtra)}</span>` : ''}
+              </div>
+              <div class="smyk1058-footer">
+                <div class="smyk1058-fee-row">
+                  ${feeMode1058 !== 'METRO' ? `<span style="color:#047857;font-weight:900;">Non-Metro: ${inr(c.nonMetroFeeRs)}</span>` : ''}
+                  ${feeMode1058 === 'BOTH' ? `<span style="color:#cbd5e1;">|</span>` : ''}
+                  ${feeMode1058 !== 'NON_METRO' ? `<span style="color:#0f172a;font-weight:800;">Metro: ${inr(c.metroFeeRs)}</span>` : ''}
                 </div>
-                <div style="display:flex;gap:8px;">
-                  <a class="btn700 btn700-blue" style="flex:1;" href="${esc(c.directDownloadUrl)}" download>⬇ Download 4-Page PDF</a>
+                <div class="smyk1058-act-row">
+                  <a class="btn700 btn700-blue" style="text-decoration:none;" href="${esc(c.directDownloadUrl)}" download>4-Page PDF</a>
                   <button type="button" class="btn700 btn700-violet" onclick="window.addCourseToBuilderV700('${esc(c.code)}', '${esc(c.name)}')">+ Builder</button>
+                  <button type="button" class="btn700 btn700-soft" onclick="window.openCourseDetailsExpandedV1058('${cKey}')">Details</button>
+                  <button type="button" class="btn700 btn700-emerald" title="Share 4-Page Brochure on WhatsApp" style="flex:0 0 auto;padding:6px 8px;" data-wa-phone="" data-wa-context="STUDENT" data-wa-template="STU_COURSE_PDF" data-wa-course="${esc(c.name)}" data-wa-pdf="${esc(c.directDownloadUrl)}" onclick="if(window.openWhatsAppQuickSendPopoverV1058)window.openWhatsAppQuickSendPopoverV1058({context:'STUDENT',templateId:'STU_COURSE_PDF',course:'${esc(c.name)}',pdfUrl:'${esc(c.directDownloadUrl)}'})">💬</button>
                 </div>
               </div>
-            </div>
-          `).join('')}
+            </article>`;
+          }).join('')}
         </div>
       `;
       return;
@@ -5807,40 +5912,27 @@ async function renderInfraStage(stage) {
     const viewer854 = (STATE.bootstrap && STATE.bootstrap.viewer) || STATE.viewer || {};
     const isCmd854 = Boolean(viewer854.isEffectiveCmd || viewer854.isCmd);
     const isFranTeamOnly854 = Boolean(!isCmd854 && (viewer854.isFranchiseTeamMember || viewer854.isFranchiseTeam || (typeof window.isFranchiseTeamMemberUi === 'function' && window.isFranchiseTeamMemberUi(viewer854))));
-    const canSeeFranB2b854 = !viewer854.isPartner && typeof window.canViewerSeeFranchiseB2bLeadsV854 === 'function' && window.canViewerSeeFranchiseB2bLeadsV854(viewer854);
-    const sub = isFranTeamOnly854 ? 'FRANCHISE_B2B_CRM' : (STATE.leadsSubTab || 'QUEUE');
-
-    // Direction A Hard Isolation: Franchise Team NEVER sees Student Leads — render ONLY Franchise B2B Leads!
-    if (sub === 'FRANCHISE_B2B_CRM' && canSeeFranB2b854) {
-      stage.innerHTML = `
-        ${renderAdminBranchScopeBarV733()}
-        <div class="smyk700-subtab-tray">
-          ${!isFranTeamOnly854 ? `<button class="smyk700-subtab-btn" onclick="STATE.leadsSubTab='QUEUE';renderActiveStage()">🔥 Student Leads &amp; 360° Workbench</button>` : ''}
-          <button class="smyk700-subtab-btn active" onclick="STATE.leadsSubTab='FRANCHISE_B2B_CRM';renderActiveStage()">🤝 Franchise B2B Leads (Team-Wide) <span class="smyk700-subtab-cnt">9,429</span></button>
-          ${!isFranTeamOnly854 ? `<button class="smyk700-subtab-btn" onclick="STATE.leadsSubTab='MERITTO_SCORECARD';renderActiveStage()">📊 Student Meritto 1.32L Intel</button>` : ''}
-          ${!isFranTeamOnly854 ? `<button class="smyk700-subtab-btn" onclick="STATE.leadsSubTab='VOICE_STUDIO';renderActiveStage()">🎙️ Live 2-Way Human Voice AI Studio</button>` : ''}
-          <button class="smyk700-subtab-btn" onclick="if(window.smyk854OpenQuickAddModal)window.smyk854OpenQuickAddModal();else window.navV700('FRANCHISE')">➕ New Franchise B2B Lead</button>
-        </div>
-        <div id="smyk854LeadsStageHost"></div>
-      `;
-      if (typeof window.renderFranchiseMerittoB2bWorkspaceV854 === 'function') {
-        return window.renderFranchiseMerittoB2bWorkspaceV854('smyk854LeadsStageHost');
-      }
-      return;
-    }
+    // Leads tab is STRICTLY Student Leads ONLY! Franchise Team members are redirected directly to Franchise -> Franchise Leads CRM.
     if (isFranTeamOnly854) {
-      stage.innerHTML = `<div class="card700" style="border-top:4px solid #dc2626;"><h3>🔒 Student Leads Isolated (Franchise Team Policy)</h3><p>Franchise Team accounts only access Franchise B2B Leads &amp; Franchise 10777 WhatsApp Threads.</p></div>`;
+      STATE.activeTab = 'FRANCHISE';
+      STATE.franchiseSubTab = 'FRANCHISE_LEADS_CRM';
+      if (STATE.subTab) STATE.subTab.FRANCHISE = 'FRANCHISE_LEADS_CRM';
+      if (typeof window.renderFranchiseStageV780 === 'function') {
+        renderHeaderAndDock();
+        return window.renderFranchiseStageV780(stage);
+      }
+      stage.innerHTML = `<div class="card700" style="border-top:4px solid #0f766e;"><h3>🤝 Redirecting to Franchise Leads CRM</h3><p>All Franchise / B2B Leads live exclusively inside the <strong>Franchise</strong> tab.</p></div>`;
       return;
     }
+    const sub = (STATE.leadsSubTab === 'FRANCHISE_B2B_CRM' ? 'QUEUE' : (STATE.leadsSubTab || 'QUEUE'));
     if (sub === 'VOICE_STUDIO') {
       stage.innerHTML = `
         ${renderAdminBranchScopeBarV733()}
         <div class="smyk700-subtab-tray">
           <button class="smyk700-subtab-btn" onclick="STATE.leadsSubTab='QUEUE';renderActiveStage()">🔥 Student Leads &amp; 360° Workbench</button>
-          ${canSeeFranB2b854 ? `<button class="smyk700-subtab-btn" onclick="STATE.leadsSubTab='FRANCHISE_B2B_CRM';renderActiveStage()">🤝 Franchise B2B Leads (Meritto) <span class="smyk700-subtab-cnt">9,429</span></button>` : ''}
           <button class="smyk700-subtab-btn" onclick="STATE.leadsSubTab='MERITTO_SCORECARD';renderActiveStage()">📊 Student Meritto 1.32L Intel</button>
           <button class="smyk700-subtab-btn active" onclick="STATE.leadsSubTab='VOICE_STUDIO';renderActiveStage()">🎙️ Live 2-Way Human Voice AI Studio</button>
-          <button class="smyk700-subtab-btn" onclick="if(window.openInlineNewLeadEnquiryV970)window.openInlineNewLeadEnquiryV970();else window.navV700('LEADS','QUEUE')">➕ New Lead / Enquiry</button>
+          <button class="smyk700-subtab-btn" onclick="if(window.openInlineNewLeadEnquiryV970)window.openInlineNewLeadEnquiryV970();else window.navV700('LEADS','QUEUE')">➕ New Student Lead</button>
         </div>
         <div id="smyk731VoiceSubHost"></div>
       `;
@@ -5941,7 +6033,6 @@ async function renderInfraStage(stage) {
       ${renderAdminBranchScopeBarV733()}
       <div class="smyk700-subtab-tray">
         <button class="smyk700-subtab-btn ${sub === 'QUEUE' ? 'active' : ''}" onclick="STATE.leadsSubTab='QUEUE';renderActiveStage()">🔥 Active Calling & 360° Leads Workbench <span class="smyk700-subtab-cnt">${(qCounts.ALL || 550).toLocaleString('en-IN')}</span></button>
-        ${canSeeFranB2b854 ? `<button class="smyk700-subtab-btn ${sub === 'FRANCHISE_B2B_CRM' ? 'active' : ''}" onclick="STATE.leadsSubTab='FRANCHISE_B2B_CRM';renderActiveStage()">🤝 Franchise B2B Leads (Meritto) <span class="smyk700-subtab-cnt">9,429</span></button>` : ''}
         <button class="smyk700-subtab-btn ${sub === 'MERITTO_SCORECARD' ? 'active' : ''}" onclick="STATE.leadsSubTab='MERITTO_SCORECARD';renderActiveStage()">📊 Meritto 1.32L Intel & 32 Branch Scorecards</button>
         <button class="smyk700-subtab-btn" onclick="STATE.leadsSubTab='VOICE_STUDIO';renderActiveStage()">🎙️ Live 2-Way Human Voice AI Studio</button>
         ${!((STATE.bootstrap && STATE.bootstrap.viewer && STATE.bootstrap.viewer.isPartner) || (STATE.viewer && STATE.viewer.isPartner)) ? `<button class="smyk700-subtab-btn ${SHADOW_LEARN_STATE_V740.active ? 'active' : ''}" onclick="window.toggleCounselorShadowLearnMicV740()">${SHADOW_LEARN_STATE_V740.active ? '🔴 Shift Shadow-Learn Mic ON (' + SHADOW_LEARN_STATE_V740.segmentsLearnedToday + ')' : '👂 Keep Shadow-Learn Mic ON Today'}</button>` : ''}
@@ -7140,7 +7231,15 @@ async function renderInfraStage(stage) {
     ]);
     STATE.bootstrap = bs;
     if (gam) STATE.gamification = gam;
-    STATE.activeTab = 'HOME';
+    const swV = (bs && bs.viewer) || {};
+    const swFranOnly = Boolean(!swV.isEffectiveCmd && !swV.isCmd && !swV.isPartner && (swV.isFranchiseTeamMember || swV.isFranchiseTeam));
+    if (swFranOnly) {
+      STATE.activeTab = 'FRANCHISE';
+      STATE.franchiseSubTab = 'FRANCHISE_LEADS_CRM';
+      if (STATE.subTab) STATE.subTab.FRANCHISE = 'FRANCHISE_LEADS_CRM';
+    } else {
+      STATE.activeTab = 'HOME';
+    }
     syncBodyModuleThemeV710();
     renderHeaderAndDock();
     await renderActiveStage();
@@ -7763,6 +7862,13 @@ async function renderInfraStage(stage) {
       STATE.bootstrap = bs;
       clearStaleSingleBranchCacheForMultiBranchV1053(bs);
       if (gam) STATE.gamification = gam;
+      const bootV1058 = (bs && bs.viewer) || {};
+      const bootFranOnly1058 = Boolean(!bootV1058.isEffectiveCmd && !bootV1058.isCmd && !bootV1058.isPartner && (bootV1058.isFranchiseTeamMember || bootV1058.isFranchiseTeam));
+      if (bootFranOnly1058) {
+        STATE.activeTab = 'FRANCHISE';
+        STATE.franchiseSubTab = 'FRANCHISE_LEADS_CRM';
+        if (STATE.subTab) STATE.subTab.FRANCHISE = 'FRANCHISE_LEADS_CRM';
+      }
       apiGet('/api/v70/fees', 'fees_177').catch(() => {});
     } catch (_e) {
       STATE.bootstrap = STATE.cache.bootstrap || { viewer: { displayName: 'Manish Mittal', role: 'Superadmin', isCmd: true } };

@@ -63,14 +63,17 @@ const FRANCHISE_TEAM_CORE_5_EMAILS_V1056 = new Set([
   'komalkumawat96728@gmail.com',
   // Karan (Karan Singh)
   'karansin6563@gmail.com',
+  'karan@samyakinfotech.com',
   // Gautam (Gautam Jain)
   'speedwapen@gmail.com',
   'gautamjain.prince@gmail.com',
   'gautamjain.samyak@gmail.com',
+  'gautam@samyakinfotech.com',
   // Shilpa (Shilpa Goyal)
   'shilpagoyal511@gmail.com',
   'shilpagoyal.samyak@gmail.com',
-  'goyalshilpa859@gmail.com'
+  'goyalshilpa859@gmail.com',
+  'shilpa@samyakinfotech.com'
 ]);
 
 const FRANCHISE_TEAM_EMAILS_V760 = new Set([

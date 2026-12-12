@@ -424,7 +424,12 @@
           }
           cfg.allowedTopTabs.forEach(function (t) { allowedSet[String(t).toUpperCase()] = true; });
           var roleLow = String(getActiveRoleV1047() || '').toLowerCase();
-          if (/(counselor|counsellor|branch|center\s*head|centre\s*head|franchise|partner|sub-?admin|admin|cmd|due|operation|telecaller|front\s*desk)/.test(roleLow)) {
+          var isFranTeam1047 = typeof window.isFranchiseTeamMemberUi === 'function' && window.isFranchiseTeamMemberUi();
+          if (isFranTeam1047) {
+            delete allowedSet.LEADS;
+            delete allowedSet.STUDENTS;
+            allowedSet.FRANCHISE = true;
+          } else if (/(counselor|counsellor|branch|center\s*head|centre\s*head|partner|sub-?admin|admin|cmd|due|operation|telecaller|front\s*desk)/.test(roleLow)) {
             allowedSet.STUDENTS = true;
           }
           document.querySelectorAll('#smyk700TopNavBar [data-tab]').forEach(function (btn) {

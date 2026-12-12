@@ -457,7 +457,7 @@ function classifyViewerAccessV700(rawEmail, overrideRole, rawRealEmail) {
     ['LEADS', 'STUDENTS', 'FRANCHISE', 'ACCOUNTS', 'HR', 'HIRING', 'FACULTY_LMS', 'OPERATIONS', 'INFRA', 'PROJECTS', 'DM', 'TASKS', 'HISAB', 'ADMIN'].forEach(t => tabSet.add(t));
   } else {
     if (isPartner) ['LEADS', 'STUDENTS', 'FRANCHISE', 'FACULTY_LMS', 'HIRING', 'OPERATIONS', 'DM', 'TASKS'].forEach(t => tabSet.add(t));
-    if (isFranchiseTeam) ['FRANCHISE', 'STUDENTS', 'FACULTY_LMS', 'OPERATIONS', 'DM', 'TASKS'].forEach(t => tabSet.add(t));
+    if (isFranchiseTeam) ['FRANCHISE', 'FACULTY_LMS', 'OPERATIONS', 'DM', 'TASKS'].forEach(t => tabSet.add(t));
     if (isAccounts) ['STUDENTS', 'ACCOUNTS', 'FRANCHISE', 'HR', 'OPERATIONS', 'HISAB', 'TASKS'].forEach(t => tabSet.add(t));
     if (isHrHead) ['HR', 'HIRING', 'STUDENTS', 'FACULTY_LMS', 'OPERATIONS', 'TASKS'].forEach(t => tabSet.add(t));
     if (isAudit) ['STUDENTS', 'ACCOUNTS', 'FACULTY_LMS', 'OPERATIONS', 'DM', 'TASKS'].forEach(t => tabSet.add(t));
@@ -556,11 +556,11 @@ function classifyViewerAccessV700(rawEmail, overrideRole, rawRealEmail) {
   if (!_outViewer880.allowedTabs.includes('TASKS')) _outViewer880.allowedTabs.push('TASKS');
   const _isStrictFranchiseIsolatedV1056 = Boolean(!isEffectiveCmd && (isFranchiseTeam || v760Engine.FRANCHISE_TEAM_CORE_5_EMAILS_V1056.has(email)));
   if (_isStrictFranchiseIsolatedV1056) {
-    _outViewer880.allowedTabs = _outViewer880.allowedTabs.filter(t => t !== 'LEADS');
+    _outViewer880.allowedTabs = _outViewer880.allowedTabs.filter(t => t !== 'LEADS' && t !== 'STUDENTS');
   } else if ((isPartner || isNewLeadsIvr || /counselor|counsellor|branch|center\s*head|centre\s*head|manager|telecaller|ivr/i.test(cleanStr(rawRole) + ' ' + cleanStr(rawRoleFromRecord))) && !_outViewer880.allowedTabs.includes('LEADS')) {
     _outViewer880.allowedTabs.push('LEADS');
   }
-  if ((_outViewer880.isAdmissionFormsEligibleV1053 || isCmd || isSubAdmin || isPartner || /counselor|counsellor|branch|center\s*head|centre\s*head|manager|franchise|partner|admin|cmd|due/i.test(cleanStr(rawRole) + ' ' + cleanStr(rawRoleFromRecord))) && !_outViewer880.allowedTabs.includes('STUDENTS')) {
+  if (!_isStrictFranchiseIsolatedV1056 && (_outViewer880.isAdmissionFormsEligibleV1053 || isCmd || isSubAdmin || isPartner || /counselor|counsellor|branch|center\s*head|centre\s*head|manager|partner|admin|cmd|due/i.test(cleanStr(rawRole) + ' ' + cleanStr(rawRoleFromRecord))) && !_outViewer880.allowedTabs.includes('STUDENTS')) {
     _outViewer880.allowedTabs.push('STUDENTS');
   }
   if (samyakV890.AFROZ_DM_HEAD_EMAILS_V890.has(email) && !_outViewer880.allowedTabs.includes('DM')) {

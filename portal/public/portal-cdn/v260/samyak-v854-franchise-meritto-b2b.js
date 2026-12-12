@@ -146,9 +146,9 @@
   const FRANCHISE_TEAM_CORE_5_EMAILS_V1056 = new Set([
     'rathoredev136@gmail.com', 'dev@samyakinfotech.com', 'partner@samyakinfotech.com',
     'kanishkakanwar1122@gmail.com', 'komal@samyakinfotech.com', 'komalkumawat96728@gmail.com',
-    'karansin6563@gmail.com',
-    'speedwapen@gmail.com', 'gautamjain.prince@gmail.com', 'gautamjain.samyak@gmail.com',
-    'shilpagoyal511@gmail.com', 'shilpagoyal.samyak@gmail.com', 'goyalshilpa859@gmail.com'
+    'karansin6563@gmail.com', 'karan@samyakinfotech.com',
+    'speedwapen@gmail.com', 'gautamjain.prince@gmail.com', 'gautamjain.samyak@gmail.com', 'gautam@samyakinfotech.com',
+    'shilpagoyal511@gmail.com', 'shilpagoyal.samyak@gmail.com', 'goyalshilpa859@gmail.com', 'shilpa@samyakinfotech.com'
   ]);
 
   // Two-Way Hard Isolation (Direction B): Strictly CMD & Franchise Team (Dev, Komal, Karan, Gautam, Shilpa) ONLY!
@@ -2117,8 +2117,25 @@
   window.smyk930ShareLeadCollateral = async function (leadId, collateralType) {
     const r = await apiPost854('/api/v93/franchise/share-collateral', { leadId, collateralType });
     if (!r || !r.ok) return notify854((r && r.error) || 'Share failed.', true);
-    notify854(`Shared ${r.title} & logged in client Timeline!`);
-    if (r.waUrl) window.open(r.waUrl, '_blank', 'noopener');
+    notify854(`Ready to send ${r.title} via WhatsApp!`);
+    const curLead = (ST854.activeDrawerLeadRes && ST854.activeDrawerLeadRes.lead && ST854.activeDrawerLeadRes.lead.leadId === leadId)
+      ? ST854.activeDrawerLeadRes.lead
+      : ((ST854.lastData && Array.isArray(ST854.lastData.items) ? ST854.lastData.items.find(x => x.leadId === leadId) : null) || {});
+    const phoneRaw = r.mobile10 || r.phone || curLead.mobile10 || curLead.mobile || (ST854.unmaskedMap[leadId] && ST854.unmaskedMap[leadId].mobile10) || '';
+    const tplMap = { BOOKLET: 'FRAN_BOOKLET', PARTNER_VIDEO: 'FRAN_PARTNER_VIDEO', ONB_WORKFLOW: 'FRAN_UNIT_VS_MASTER' };
+    if (typeof window.openWhatsAppQuickSendPopoverV1058 === 'function') {
+      window.openWhatsAppQuickSendPopoverV1058({
+        phone: phoneRaw,
+        name: curLead.name || r.leadName || 'Investor',
+        city: curLead.city || curLead.state || '',
+        leadId,
+        context: 'FRANCHISE',
+        templateId: tplMap[collateralType] || 'FRAN_BOOKLET',
+        text: r.message || ''
+      });
+    } else if (r.waUrl) {
+      window.open(r.waUrl, '_blank', 'noopener');
+    }
     if (ST854.activeDrawerLeadRes && ST854.activeDrawerLeadRes.lead && ST854.activeDrawerLeadRes.lead.leadId === leadId) {
       await window.openFranchiseLead360V854(leadId, true);
     } else {

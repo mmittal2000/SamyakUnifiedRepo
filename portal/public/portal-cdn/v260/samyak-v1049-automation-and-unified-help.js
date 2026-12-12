@@ -439,12 +439,15 @@
     'komal@samyakinfotech.com': 1,
     'komalkumawat96728@gmail.com': 1,
     'karansin6563@gmail.com': 1,
+    'karan@samyakinfotech.com': 1,
     'speedwapen@gmail.com': 1,
     'gautamjain.prince@gmail.com': 1,
     'gautamjain.samyak@gmail.com': 1,
+    'gautam@samyakinfotech.com': 1,
     'shilpagoyal511@gmail.com': 1,
     'shilpagoyal.samyak@gmail.com': 1,
-    'goyalshilpa859@gmail.com': 1
+    'goyalshilpa859@gmail.com': 1,
+    'shilpa@samyakinfotech.com': 1
   };
 
   window.isFranchiseTeamMemberUi = function (optViewer) {
@@ -729,7 +732,7 @@
   };
 
   function updateV10777NavUnreadBadge(count) {
-    var btn = document.getElementById('smyk1050Wa10777Btn');
+    var btn = document.getElementById('smyk10777TopNavBtn') || document.getElementById('smyk1050Wa10777Btn');
     if (!btn) return;
     var n = Number(count || 0);
     var badge = btn.querySelector('.smyk10777-nav-badge');
@@ -1231,25 +1234,348 @@
   function mountWa10777TopPillV1050() {
     var nav = findTopNavBar();
     if (!nav) return;
-    var existing = document.getElementById('smyk1050Wa10777Btn');
+    var oldDup = document.getElementById('smyk1050Wa10777Btn');
+    var existing = document.getElementById('smyk10777TopNavBtn');
+    if (oldDup && existing && oldDup !== existing) oldDup.remove();
+    if (!existing && oldDup) {
+      oldDup.id = 'smyk10777TopNavBtn';
+      existing = oldDup;
+    }
     if (window.isV10777ChatPermittedUi()) {
       if (!existing) {
         var btn = document.createElement('button');
         btn.type = 'button';
-        btn.id = 'smyk1050Wa10777Btn';
-        btn.className = 'smyk1049-nav-pill smyk1050-wa-pill';
+        btn.id = 'smyk10777TopNavBtn';
+        btn.className = 'smyk700-dock-item smyk910-top-pill smyk1050-wa-pill';
         btn.setAttribute('data-tab', 'CHAT_10777');
+        btn.setAttribute('data-tab-id', 'CHAT_10777');
+        btn.style.cssText = 'background:#ecfdf5;color:#065f46;border:1px solid #6ee7b7;font-weight:800;';
         btn.title = '10777 WhatsApp Chat Inbox (+91 74138 10777) — Branch-Scoped Live Inbox';
         btn.innerHTML = '&#128172; 10777 Chat';
         btn.onclick = function () { window.open10777ChatInboxV10777(); };
-        nav.appendChild(btn);
+        var menuBtn = document.getElementById('smyk710MenuBtn');
+        if (menuBtn && menuBtn.parentNode === nav) {
+          nav.insertBefore(btn, menuBtn);
+        } else {
+          nav.appendChild(btn);
+        }
       } else {
         if (existing.getAttribute('data-tab') !== 'CHAT_10777') existing.setAttribute('data-tab', 'CHAT_10777');
-        if (existing.style.display !== '') existing.style.display = '';
+        if (existing.style.display === 'none') existing.style.display = '';
       }
     } else if (existing && existing.style.display !== 'none') {
       existing.style.display = 'none';
     }
+  }
+
+  // ==========================================================================
+  // v10.5.8 CLICK-TO-WHATSAPP QUICK-SEND POPOVER + CONTEXT TEMPLATES + LOGGING
+  // ==========================================================================
+  function normalizePhone10V1058(raw) {
+    var digits = String(raw == null ? '' : raw).replace(/\D/g, '');
+    if (digits.length === 12 && digits.indexOf('91') === 0) digits = digits.slice(2);
+    else if (digits.length === 11 && digits.indexOf('0') === 0) digits = digits.slice(1);
+    else if (digits.length > 10) digits = digits.slice(-10);
+    return /^[6-9]\d{9}$/.test(digits) ? digits : '';
+  }
+
+  function getContextTemplatesV1058(ctxType, meta) {
+    var nm = String((meta && meta.name) || 'Sir/Ma\'am').trim();
+    var course = String((meta && meta.course) || 'your selected career course').trim();
+    var branch = String((meta && meta.branch) || 'Samyak Computer Classes').trim();
+    var city = String((meta && meta.city) || branch || 'your city').trim();
+    var pdfUrl = String((meta && meta.pdfUrl) || (window.location.origin + '/api/v70/fees')).trim();
+    var bookletUrl = window.location.origin + '/api/v93/franchise/public-doc/franchise-booklet';
+    var videoUrl = 'https://www.youtube.com/@SamyakComputerClasses';
+    var v = getActiveViewerObjV10777();
+    var canFranchiseTpl = Boolean(v.isEffectiveCmd || v.isCmd || window.isFranchiseTeamMemberUi(v));
+
+    if (ctxType === 'FRANCHISE' && canFranchiseTpl) {
+      return [
+        {
+          id: 'FRAN_BOOKLET',
+          label: '📘 Official Franchise Booklet',
+          text: 'Namaste ' + nm + ' Ji! Thank you for connecting with Samyak Franchise Expansion Desk (150+ Branches Across India, ISO 9001:2015). Here is our Official 24-Page Samyak Franchise Booklet for ' + city + ': ' + bookletUrl + ' — Helpline: 74138.50777 & 74138.10777.'
+        },
+        {
+          id: 'FRAN_PARTNER_VIDEO',
+          label: '🎬 Partner Success Video',
+          text: 'Namaste ' + nm + ' Ji! Watch verified Samyak Franchise Partner Success Stories & Branch Reviews here: ' + videoUrl + ' — Connect with our Franchise Desk anytime at 74138.50777 & 74138.10777.'
+        },
+        {
+          id: 'FRAN_UNIT_VS_MASTER',
+          label: '🏢 Unit vs. Master Franchise Intro',
+          text: 'Namaste ' + nm + ' Ji! Quick comparison for ' + city + ' — Unit Franchise (FOFO): ₹13–15L total setup (₹5L one-time fee, 600–900 sq.ft); Regional/Master Franchise: ₹75L (1,200–1,800 sq.ft + expansion overrides). Let\'s schedule your 1:30 PM Zoom walkthrough! Helpline: 74138.50777 & 74138.10777.'
+        },
+        {
+          id: 'FRAN_FOLLOWUP',
+          label: '📞 Franchise Follow-Up',
+          text: 'Namaste ' + nm + ' Ji! Following up from Samyak Computer Classes Franchise Desk regarding your ' + city + ' territory inquiry. Please share a convenient time for a quick call or 1:30 PM ROI Zoom. Direct Desk: 74138.50777 & 74138.10777.'
+        }
+      ];
+    }
+
+    var studentTpls = [
+      {
+        id: 'STU_COUNSEL_CONSULT',
+        label: '🎓 Expert Career Counselling',
+        text: 'Namaste ' + nm + '! Welcome to Samyak Computer Classes (' + branch + '). We invite you for a 1-on-1 Expert Career Counselling & Technical Team Consultation for ' + course + ' (8 AM – 8 PM). Student Helpline: 9.105.106.105.'
+      },
+      {
+        id: 'STU_COURSE_PDF',
+        label: '📄 Share Course 4-Page PDF',
+        text: 'Namaste ' + nm + '! Here is the Official 4-Page 150+ Branches Brochure PDF for ' + course + ': ' + pdfUrl + ' — Visit ' + branch + ' for customized career & certification mapping. Helpline: 9.105.106.105.'
+      },
+      {
+        id: 'STU_WELCOME_BATCH',
+        label: '🗓️ Welcome / Batch Info',
+        text: 'Namaste ' + nm + '! Welcome to Samyak Computer Classes (' + branch + '). Your batch & lab schedule for ' + course + ' is ready. Please arrive 10 minutes before your slot or reach us on 9.105.106.105.'
+      }
+    ];
+    if (ctxType === 'STUDENT' || ctxType === 'STUDENT_LEAD') {
+      studentTpls.push({
+        id: 'STU_FEE_CONFIRM_BO',
+        label: '🧾 Brand-Owned Fee Confirmation',
+        isFeeReceipt: true,
+        text: 'Payment received: Rs. ' + Number((meta && meta.amountRs) || 0).toLocaleString('en-IN') + ' via ' + String((meta && meta.mode) || 'UPI') + ' on ' + new Date(Date.now() + 19800000).toISOString().slice(0, 10) + ' (' + branch + ').'
+      });
+    }
+    return studentTpls;
+  }
+
+  window.openWhatsAppQuickSendPopoverV1058 = function (opts) {
+    var o = opts || {};
+    var phone10 = normalizePhone10V1058(o.phone || o.mobile || o.mobile10 || '');
+    var rawDisplay = phone10 ? ('+91 ' + phone10) : String(o.phone || 'Enter 10-digit mobile');
+    var v = getActiveViewerObjV10777();
+    var isFranViewer = Boolean(!v.isEffectiveCmd && !v.isCmd && window.isFranchiseTeamMemberUi(v));
+    var ctxType = String(o.context || (isFranViewer ? 'FRANCHISE' : 'STUDENT')).toUpperCase();
+    if (ctxType === 'FRANCHISE' && !v.isEffectiveCmd && !v.isCmd && !window.isFranchiseTeamMemberUi(v)) {
+      ctxType = 'STUDENT';
+    }
+    if (ctxType !== 'FRANCHISE' && isFranViewer) {
+      ctxType = 'FRANCHISE';
+    }
+
+    var tpls = getContextTemplatesV1058(ctxType, o);
+    var activeTpl = tpls.find(function (t) { return o.templateId && t.id === o.templateId; }) || tpls[0];
+    var initialText = String(o.text || (activeTpl && activeTpl.text) || '').trim();
+    var canSend10777 = Boolean(
+      window.isV10777ChatPermittedUi(v) &&
+      ((ctxType === 'FRANCHISE' && (v.isEffectiveCmd || v.isCmd || isFranViewer)) ||
+       (ctxType !== 'FRANCHISE' && !isFranViewer))
+    );
+
+    var old = document.getElementById('smyk1058WaQuickPopover');
+    if (old) old.remove();
+
+    var wrap = document.createElement('div');
+    wrap.id = 'smyk1058WaQuickPopover';
+    wrap.style.cssText = 'position:fixed;inset:0;z-index:10070;background:rgba(15,23,42,0.58);backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;padding:14px;box-sizing:border-box;';
+    wrap.onclick = function (ev) { if (ev.target === wrap) wrap.remove(); };
+
+    var card = document.createElement('div');
+    card.style.cssText = 'background:#ffffff;border-radius:16px;width:min(540px,100%);max-height:90vh;overflow:auto;box-shadow:0 24px 64px rgba(15,23,42,0.34);font-family:inherit;box-sizing:border-box;';
+    card.innerHTML =
+      '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:13px 16px;background:linear-gradient(135deg,#075e54,#128c7e);color:#fff;">' +
+        '<div style="min-width:0;">' +
+          '<strong style="font-size:14.5px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">&#128172; WhatsApp Quick-Send &middot; ' + esc(o.name || 'Contact') + '</strong>' +
+          '<div style="font-size:11.5px;opacity:0.92;">' + esc(rawDisplay) + (o.branch ? (' &middot; ' + esc(o.branch)) : '') + ' &middot; ' + esc(ctxType === 'FRANCHISE' ? 'Franchise Desk (74138.50777)' : 'Student Desk (9.105.106.105)') + '</div>' +
+        '</div>' +
+        '<button type="button" onclick="document.getElementById(\'smyk1058WaQuickPopover\').remove()" style="min-width:36px;min-height:36px;border-radius:9px;border:none;background:rgba(255,255,255,0.2);color:#fff;font-weight:800;cursor:pointer;">&#10005;</button>' +
+      '</div>' +
+      '<div style="padding:14px 16px;display:flex;flex-direction:column;gap:10px;">' +
+        (!phone10 ? '<div style="display:flex;gap:6px;align-items:center;"><label style="font-size:12px;font-weight:800;white-space:nowrap;">Mobile (91+10):</label><input id="smyk1058PhoneInp" type="tel" placeholder="10-digit Indian mobile..." style="flex:1;padding:7px 10px;border:1px solid #cbd5e1;border-radius:9px;font-size:13px;" /></div>' : '') +
+        '<div>' +
+          '<div style="font-size:11px;font-weight:800;color:#475569;margin-bottom:5px;text-transform:uppercase;">Context Templates (' + esc(ctxType) + ')</div>' +
+          '<div id="smyk1058TplPills" style="display:flex;gap:6px;flex-wrap:wrap;"></div>' +
+        '</div>' +
+        '<div>' +
+          '<label style="font-size:11px;font-weight:800;color:#475569;display:block;margin-bottom:4px;">Editable WhatsApp Message</label>' +
+          '<textarea id="smyk1058WaMsgBox" rows="4" style="width:100%;box-sizing:border-box;padding:9px 11px;border:1px solid #cbd5e1;border-radius:10px;font-size:13px;line-height:1.42;color:#0f172a;resize:vertical;"></textarea>' +
+        '</div>' +
+        '<div id="smyk1058WaErr" style="display:none;padding:8px 10px;border-radius:9px;background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;font-size:12px;font-weight:700;"></div>' +
+        '<div style="display:flex;gap:7px;flex-wrap:wrap;">' +
+          '<button id="smyk1058OpenWaBtn" type="button" style="flex:1;min-width:170px;min-height:42px;padding:8px 12px;border-radius:10px;border:none;background:#16a34a;color:#fff;font-weight:900;font-size:12.8px;cursor:pointer;">&#128172; Open in WhatsApp Web / App</button>' +
+          (canSend10777 ? '<button id="smyk1058Send10777Btn" type="button" style="min-height:42px;padding:8px 12px;border-radius:10px;border:none;background:#0f766e;color:#fff;font-weight:800;font-size:12.5px;cursor:pointer;">&#9889; Send via 10777</button>' : '') +
+          '<button id="smyk1058CopyBtn" type="button" style="min-height:42px;padding:8px 11px;border-radius:10px;border:1px solid #cbd5e1;background:#f8fafc;color:#0f172a;font-weight:800;font-size:12.5px;cursor:pointer;">&#128203; Copy</button>' +
+          '<button id="smyk1058CallBtn" type="button" style="min-height:42px;padding:8px 11px;border-radius:10px;border:1px solid #cbd5e1;background:#eff6ff;color:#1d4ed8;font-weight:800;font-size:12.5px;cursor:pointer;">&#128222; Call</button>' +
+        '</div>' +
+      '</div>';
+
+    wrap.appendChild(card);
+    document.body.appendChild(wrap);
+
+    var msgBox = document.getElementById('smyk1058WaMsgBox');
+    var errBox = document.getElementById('smyk1058WaErr');
+    var pillsHost = document.getElementById('smyk1058TplPills');
+    var selectedTplObj = activeTpl;
+    if (msgBox) msgBox.value = initialText;
+
+    function getResolvedPhone10() {
+      if (phone10) return phone10;
+      var inp = document.getElementById('smyk1058PhoneInp');
+      return normalizePhone10V1058(inp ? inp.value : '');
+    }
+    function showErr1058(msg) {
+      if (!errBox) return;
+      errBox.style.display = msg ? 'block' : 'none';
+      errBox.textContent = msg || '';
+    }
+
+    tpls.forEach(function (tpl) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.style.cssText = 'padding:6px 10px;border-radius:9px;border:1px solid #99f6e4;background:#f0fdfa;color:#0f766e;font-size:11.5px;font-weight:800;cursor:pointer;';
+      b.textContent = tpl.label;
+      b.onclick = function () {
+        selectedTplObj = tpl;
+        showErr1058('');
+        if (msgBox) msgBox.value = tpl.text;
+      };
+      if (pillsHost) pillsHost.appendChild(b);
+    });
+
+    var openWaBtn = document.getElementById('smyk1058OpenWaBtn');
+    if (openWaBtn) {
+      openWaBtn.onclick = function () {
+        var p10 = getResolvedPhone10();
+        var txt = String((msgBox && msgBox.value) || '').trim();
+        if (!p10) { showErr1058('Please enter a valid 10-digit Indian mobile number.'); return; }
+        showErr1058('');
+        var isFeeTpl = Boolean((selectedTplObj && selectedTplObj.isFeeReceipt) || /\b(fee\s+receipt|payment\s+received|receipt\s+no|tax\s+invoice)\b/i.test(txt));
+        var proceedLaunch = function (finalText) {
+          var cleanTxt = String(finalText || txt).replace(/\bfree\s+demo(\s+class|\s+session)?\b/gi, '1-on-1 Expert Career Counselling & Technical Team Consultation');
+          var waUrl = 'https://wa.me/91' + p10 + '?text=' + encodeURIComponent(cleanTxt);
+          window.open(waUrl, '_blank', 'noopener,noreferrer');
+          fetch('/api/v10777/wa-launch-log', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              email: getViewerEmail(),
+              phone: p10,
+              context: ctxType,
+              templateId: (selectedTplObj && selectedTplObj.id) || 'CUSTOM',
+              branch: o.branch || '',
+              entityId: o.studentId || o.leadId || '',
+              channel: 'WA_ME'
+            })
+          }).catch(function () {});
+        };
+        if (isFeeTpl) {
+          fetch('/api/v10777/wa-template-check', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              email: getViewerEmail(),
+              branch: o.branch || '',
+              templateId: (selectedTplObj && selectedTplObj.id) || 'STU_FEE_CONFIRM_BO',
+              isFeeReceipt: true,
+              amountRs: o.amountRs || 0,
+              mode: o.mode || 'UPI',
+              text: txt
+            })
+          })
+            .then(function (r) { return r.json().then(function (d) { return { status: r.status, data: d }; }); })
+            .then(function (res) {
+              if (!res.data || !res.data.ok) {
+                showErr1058('⛔ ' + ((res.data && res.data.error) || 'Blocked by Fee Acknowledgement Compliance Gate (Brand-Owned only).'));
+                return;
+              }
+              proceedLaunch(res.data.text || txt);
+            })
+            .catch(function () { showErr1058('Compliance check failed. Please retry.'); });
+        } else {
+          proceedLaunch(txt);
+        }
+      };
+    }
+
+    var send10777Btn = document.getElementById('smyk1058Send10777Btn');
+    if (send10777Btn) {
+      send10777Btn.onclick = function () {
+        var p10 = getResolvedPhone10();
+        wrap.remove();
+        window.open10777ChatForEntityV10777({
+          studentId: o.studentId || '',
+          leadId: o.leadId || '',
+          leadType: ctxType === 'FRANCHISE' ? 'FRANCHISE' : 'STUDENT',
+          name: o.name || 'Contact',
+          branch: o.branch || '',
+          mobile: p10
+        });
+      };
+    }
+
+    var copyBtn = document.getElementById('smyk1058CopyBtn');
+    if (copyBtn) {
+      copyBtn.onclick = function () {
+        var p10 = getResolvedPhone10();
+        var clip = (p10 ? ('+91 ' + p10 + '\n') : '') + String((msgBox && msgBox.value) || '');
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(clip).then(function () { copyBtn.textContent = '✓ Copied'; setTimeout(function () { copyBtn.textContent = '📋 Copy'; }, 1800); });
+        }
+      };
+    }
+
+    var callBtn = document.getElementById('smyk1058CallBtn');
+    if (callBtn) {
+      callBtn.onclick = function () {
+        var p10 = getResolvedPhone10();
+        if (!p10) { showErr1058('Enter a valid 10-digit Indian mobile number to call.'); return; }
+        window.location.href = 'tel:+91' + p10;
+      };
+    }
+  };
+
+  // Delegated click handler: clicking any [data-wa-phone], tel: link, or 10-digit Indian phone cell opens WhatsApp Quick-Send Popover
+  if (!window.__smyk1058PhoneClickBound) {
+    window.__smyk1058PhoneClickBound = true;
+    document.addEventListener('click', function (ev) {
+      var target = ev.target;
+      if (!target || (target.closest && target.closest('#smyk1058WaQuickPopover'))) return;
+      var waEl = target.closest ? target.closest('[data-wa-phone]') : null;
+      if (waEl) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        window.openWhatsAppQuickSendPopoverV1058({
+          phone: waEl.getAttribute('data-wa-phone'),
+          name: waEl.getAttribute('data-wa-name') || '',
+          branch: waEl.getAttribute('data-wa-branch') || '',
+          course: waEl.getAttribute('data-wa-course') || '',
+          city: waEl.getAttribute('data-wa-city') || '',
+          context: waEl.getAttribute('data-wa-context') || '',
+          templateId: waEl.getAttribute('data-wa-template') || '',
+          pdfUrl: waEl.getAttribute('data-wa-pdf') || '',
+          studentId: waEl.getAttribute('data-student-id') || '',
+          leadId: waEl.getAttribute('data-lead-id') || ''
+        });
+        return;
+      }
+      var telEl = target.closest ? target.closest('a[href^="tel:"]') : null;
+      if (telEl) {
+        var p10 = normalizePhone10V1058(telEl.getAttribute('href'));
+        if (p10) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          window.openWhatsAppQuickSendPopoverV1058({ phone: p10, name: telEl.getAttribute('title') || '' });
+        }
+        return;
+      }
+      if (target.tagName === 'TD' || target.tagName === 'SPAN' || target.tagName === 'CODE') {
+        var txt = String(target.textContent || '').trim();
+        if (/^(\+?91[\s-]?)?[6-9]\d{9}$/.test(txt)) {
+          var norm10 = normalizePhone10V1058(txt);
+          if (norm10) {
+            var activeTabLow = String((window.STATE && window.STATE.activeTab) || '').toUpperCase();
+            window.openWhatsAppQuickSendPopoverV1058({
+              phone: norm10,
+              context: activeTabLow === 'FRANCHISE' ? 'FRANCHISE' : (activeTabLow === 'HIRING' || activeTabLow === 'HR' ? 'STAFF' : 'STUDENT')
+            });
+          }
+        }
+      }
+    }, false);
   }
 
   function syncNavPillsV1049() {

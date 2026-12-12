@@ -1218,6 +1218,56 @@ function mountV10777WhatsappChatInboxRoutes(app, deps = {}) {
     }
     return res.json({ ok: true, thread: summarizeThreadV10777(hit), messages: hit.messages || [] });
   });
+
+  // 6. POST /api/v10777/wa-template-check — Compliance-gated message check for Brand-Owned Minimal Fee Confirmation
+  app.post('/api/v10777/wa-template-check', async (req, res) => {
+    const viewer = await resolveViewer(req);
+    if (!viewer) return res.status(401).json({ ok: false, error: 'Login required.' });
+    const b = req.body || {};
+    const branch = cleanStr(b.branch || '');
+    const text = cleanStr(b.text || '');
+    const gateRes = feeAckGate.evaluateOutboundFeeAckCompliance({
+      channel: 'WHATSAPP_QUICK_SEND',
+      branch,
+      templateId: cleanStr(b.templateId || ''),
+      amountRs: b.amountRs || 0,
+      mode: b.mode || '',
+      date: b.date || '',
+      isFeeReceipt: Boolean(b.isFeeReceipt || b.templateId === 'STU_FEE_CONFIRM_BO'),
+      body: text
+    });
+    if (gateRes.isFeeAck && !gateRes.allowed) {
+      return res.status(403).json({
+        ok: false,
+        blocked: true,
+        code: gateRes.code,
+        error: gateRes.error
+      });
+    }
+    const cleanText = (gateRes.isFeeAck ? gateRes.text : text).replace(/\bfree\s+demo(\s+class|\s+session)?\b/gi, '1-on-1 Expert Career Counselling & Technical Team Consultation');
+    return res.json({ ok: true, text: cleanText, complianceChecked: true, isFeeAck: Boolean(gateRes.isFeeAck) });
+  });
+
+  // 7. POST /api/v10777/wa-launch-log — Audit log for every outbound wa.me / Share Booklet / Partner Video / Brochure launch
+  app.post('/api/v10777/wa-launch-log', async (req, res) => {
+    const viewer = await resolveViewer(req);
+    const b = req.body || {};
+    const phone10 = cleanStr(b.phone || b.mobile10 || '').replace(/\D/g, '').slice(-10);
+    const context = cleanStr(b.context || 'GENERAL').toUpperCase();
+    const templateId = cleanStr(b.templateId || 'CUSTOM');
+    const branch = cleanStr(b.branch || '');
+    const entityId = cleanStr(b.entityId || b.studentId || b.leadId || '');
+    const pool = typeof getPool === 'function' ? getPool() : null;
+    await writeChatAuditV10777(pool, {
+      threadId: entityId || ('WAME-' + (phone10 || Date.now())),
+      branch: branch || 'PORTAL_WA_LAUNCH',
+      action: 'WA_WEB_LAUNCH_' + context,
+      actorEmail: (viewer && viewer.email) || cleanLow(b.email || 'staff'),
+      actorName: (viewer && viewer.displayName) || cleanStr(b.email || 'Staff'),
+      details: { phone10, context, templateId, entityId, channel: cleanStr(b.channel || 'WA_ME') }
+    });
+    return res.json({ ok: true, loggedAtIst: nowIstStamp(), phone10, context, templateId });
+  });
 }
 
 module.exports = {

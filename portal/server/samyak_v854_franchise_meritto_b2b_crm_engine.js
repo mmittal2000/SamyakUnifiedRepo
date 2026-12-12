@@ -1105,12 +1105,15 @@ const MANAGER_EMAILS_V854 = new Set([
   'komal@samyakinfotech.com',
   'komalkumawat96728@gmail.com',
   'karansin6563@gmail.com',
+  'karan@samyakinfotech.com',
   'speedwapen@gmail.com',
   'gautamjain.prince@gmail.com',
   'gautamjain.samyak@gmail.com',
+  'gautam@samyakinfotech.com',
   'shilpagoyal511@gmail.com',
   'shilpagoyal.samyak@gmail.com',
-  'goyalshilpa859@gmail.com'
+  'goyalshilpa859@gmail.com',
+  'shilpa@samyakinfotech.com'
 ]);
 
 const EXPORT_ALLOWED_EMAILS_V854 = new Set([
@@ -1135,12 +1138,15 @@ const BDM_CALLER_EMAILS_V854 = new Set([
   'komal@samyakinfotech.com',
   'komalkumawat96728@gmail.com',
   'karansin6563@gmail.com',
+  'karan@samyakinfotech.com',
   'speedwapen@gmail.com',
   'gautamjain.prince@gmail.com',
   'gautamjain.samyak@gmail.com',
+  'gautam@samyakinfotech.com',
   'shilpagoyal511@gmail.com',
   'shilpagoyal.samyak@gmail.com',
-  'goyalshilpa859@gmail.com'
+  'goyalshilpa859@gmail.com',
+  'shilpa@samyakinfotech.com'
 ]);
 
 /**
