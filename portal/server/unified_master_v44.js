@@ -2041,7 +2041,12 @@ const V490_CANON_BRANCH_MAP = {
   "up - ghaziabad - surya nagar": "UP - Ghaziabad - Surya Nagar",
   "rj - udaipur -hm sec 4": "RJ - Udaipur - HM Sec 4",
   "rj - udaipur - hm sec 4": "RJ - Udaipur - HM Sec 4",
-  "mh - satara - kesarkar peth": "MH - Satara - Kesarkar Peth"
+  "mh - satara - kesarkar peth": "MH - Satara - Kesarkar Peth",
+  "dl - delhi - laxmi nagar": "DL - New Delhi - Shakarpur",
+  "dl - new delhi - laxmi nagar": "DL - New Delhi - Shakarpur",
+  "dl - delhi - shakarpur": "DL - New Delhi - Shakarpur",
+  "dl - new delhi - shakkarpur": "DL - New Delhi - Shakarpur",
+  "dl - new delhi - shakarpur": "DL - New Delhi - Shakarpur"
 };
 
 function canonicalizeSamyakBranchV490(rawVal) {

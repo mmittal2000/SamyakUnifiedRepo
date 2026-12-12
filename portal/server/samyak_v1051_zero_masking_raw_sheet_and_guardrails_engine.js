@@ -574,9 +574,61 @@ function installSqlPersistingGasPullHookV1051(deps) {
   };
 }
 
+async function migrateLaxmiNagarToShakarpurInSqlV1051(pool) {
+  if (!pool) return { ok: false, updatedTables: 0, updatedRows: 0 };
+  const OLD_BR = 'DL - Delhi - Laxmi Nagar';
+  const NEW_BR = 'DL - New Delhi - Shakarpur';
+  let updatedTables = 0;
+  let updatedRows = 0;
+  try {
+    const colRes = await pool.query(
+      `SELECT table_name, column_name, data_type
+         FROM information_schema.columns
+        WHERE table_schema = 'public'
+          AND column_name IN ('branch', 'branch_code', 'branch_name', 'branch_canon', 'target_branch', 'home_branch', 'allowed_branches_json', 'row_json', 'payload_json')`
+    );
+    const seen = new Set();
+    for (const row of (colRes && colRes.rows) || []) {
+      const tbl = String(row.table_name || '').trim();
+      const col = String(row.column_name || '').trim();
+      const dt = String(row.data_type || '').toLowerCase();
+      if (!/^[a-z0-9_]+$/i.test(tbl) || !/^[a-z0-9_]+$/i.test(col)) continue;
+      const key = tbl + '.' + col;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      try {
+        let r = null;
+        if (dt.includes('json')) {
+          r = await pool.query(
+            `UPDATE "${tbl}"
+                SET "${col}" = REPLACE("${col}"::text, $1, $2)::jsonb
+              WHERE "${col}"::text LIKE '%' || $1 || '%'`,
+            [OLD_BR, NEW_BR]
+          );
+        } else {
+          r = await pool.query(
+            `UPDATE "${tbl}"
+                SET "${col}" = $2
+              WHERE LOWER(TRIM(COALESCE("${col}", ''))) = LOWER($1)`,
+            [OLD_BR, NEW_BR]
+          );
+        }
+        if (r && r.rowCount > 0) {
+          updatedTables++;
+          updatedRows += r.rowCount;
+        }
+      } catch (_eTbl) {}
+    }
+  } catch (_eMig) {}
+  return { ok: true, updatedTables, updatedRows };
+}
+
 async function ensureV1051TablesAndBootSync(pool, deps) {
   syncPortalAccessOverridesInMemoryV1051(deps);
   harmonizePostV333InMemoryBaselineV1051(deps);
+  if (pool) {
+    await migrateLaxmiNagarToShakarpurInSqlV1051(pool).catch(() => {});
+  }
   installSqlPersistingGasPullHookV1051(deps);
   installSqlPersistingGasPullHookV1051(deps);
   installPostV943ReconcileHookV1051(deps);
