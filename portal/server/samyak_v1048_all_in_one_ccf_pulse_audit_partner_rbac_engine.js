@@ -962,10 +962,26 @@ function mountSamyakV1048Routes(app, deps = {}) {
     };
   }
 
+  // HR!R15 Strict RBAC: Samyak-Pulse is accessible ONLY to HR, Sub-Admin, and CMD!
+  function isSamyakPulseAuthorizedV1057(viewer) {
+    if (!viewer || !viewer.email || viewer.isPartner) return false;
+    if (viewer.isCmd || viewer.isSubAdmin || viewer.isRakesh || viewer.isMonika || viewer.isMeghna) return true;
+    const rLow = cleanLow(viewer.role || '');
+    if (/\b(hr|human[\s_-]*resource|hiring|sub[\s_-]*admin|superadmin|cmd)\b/.test(rLow)) return true;
+    return false;
+  }
+
   app.post('/api/v1048/pulse/punch', async (req, res) => {
     const b = req.body || {};
     const viewer = resolveViewerV1048(req, b);
     if (!viewer.email) return res.status(401).json({ ok: false, error: 'Employee login required for Samyak Pulse attendance.' });
+    if (!isSamyakPulseAuthorizedV1057(viewer)) {
+      return res.status(403).json({
+        ok: false,
+        code: 'SAMYAK_PULSE_HR_SUBADMIN_CMD_ONLY_R15',
+        error: 'Samyak-Pulse is strictly restricted to HR, Sub-Admin, and CMD (HR!R15).'
+      });
+    }
     const punchType = cleanStr(b.punchType || 'PUNCH_IN').toUpperCase();
     if (!['PUNCH_IN', 'PUNCH_OUT'].includes(punchType)) {
       return res.status(400).json({ ok: false, error: 'punchType must be PUNCH_IN or PUNCH_OUT.' });
@@ -1063,6 +1079,13 @@ function mountSamyakV1048Routes(app, deps = {}) {
   app.get('/api/v1048/pulse/my-attendance', (req, res) => {
     const viewer = resolveViewerV1048(req);
     if (!viewer.email) return res.status(401).json({ ok: false, error: 'Login required.' });
+    if (!isSamyakPulseAuthorizedV1057(viewer)) {
+      return res.status(403).json({
+        ok: false,
+        code: 'SAMYAK_PULSE_HR_SUBADMIN_CMD_ONLY_R15',
+        error: 'Samyak-Pulse is strictly restricted to HR, Sub-Admin, and CMD (HR!R15).'
+      });
+    }
     const targetEm = cleanLow(req.query.targetEmail || viewer.email);
     if (targetEm !== viewer.email && !viewer.isHrAuthorized4) {
       return res.status(403).json({
@@ -1072,7 +1095,9 @@ function mountSamyakV1048Routes(app, deps = {}) {
       });
     }
     const targetUser = lookupAccessUserV1048(targetEm);
-    if (viewer.isRakesh && targetUser && !isBrandOwnedBranchV1048(targetUser.branch || (Array.isArray(targetUser.allowedBranches) && targetUser.allowedBranches[0]) || '', deps)) {
+    const targetBranchStr = String((targetUser && (targetUser.branch || (Array.isArray(targetUser.allowedBranches) && targetUser.allowedBranches[0]))) || '');
+    const isTargetHq = /head\s*office|corporate\s*office/i.test(targetBranchStr);
+    if (viewer.isRakesh && targetEm !== viewer.email && targetUser && !isTargetHq && !isBrandOwnedBranchV1048(targetBranchStr, deps)) {
       return res.status(403).json({ ok: false, error: 'Rakesh HR scope is strictly Brand-Owned & HQ staff only.' });
     }
 
@@ -1132,8 +1157,12 @@ function mountSamyakV1048Routes(app, deps = {}) {
   app.post('/api/v1048/pulse/shifts/assign', (req, res) => {
     const b = req.body || {};
     const viewer = resolveViewerV1048(req, b);
-    if (!viewer.isCmd && !viewer.isRakesh && !viewer.isMeghna) {
-      return res.status(403).json({ ok: false, error: 'Only HR/Admin (CMD, Rakesh for Brand-Owned, Meghna) can assign or update employee shifts.' });
+    if (!isSamyakPulseAuthorizedV1057(viewer)) {
+      return res.status(403).json({
+        ok: false,
+        code: 'SAMYAK_PULSE_HR_SUBADMIN_CMD_ONLY_R15',
+        error: 'Only HR, Sub-Admin, and CMD can assign or update employee shifts in Samyak-Pulse (HR!R15).'
+      });
     }
     const targetEmail = cleanLow(b.targetEmail);
     if (!targetEmail) return res.status(400).json({ ok: false, error: 'targetEmail is required.' });
@@ -1158,11 +1187,11 @@ function mountSamyakV1048Routes(app, deps = {}) {
 
   app.get('/api/v1048/pulse/hr-dashboard', (req, res) => {
     const viewer = resolveViewerV1048(req);
-    if (!viewer.isHrAuthorized4) {
+    if (!isSamyakPulseAuthorizedV1057(viewer)) {
       return res.status(403).json({
         ok: false,
-        code: 'HR_ATTENDANCE_DASHBOARD_RESTRICTED',
-        error: 'HR Staff Attendance Monitoring Dashboard is restricted strictly to the 4 authorized HR officials.'
+        code: 'SAMYAK_PULSE_HR_SUBADMIN_CMD_ONLY_R15',
+        error: 'Samyak-Pulse HR Attendance Dashboard is strictly restricted to HR, Sub-Admin, and CMD (HR!R15).'
       });
     }
     if (cleanStr(req.query.format).toLowerCase() === 'csv' || cleanStr(req.query.export).toLowerCase() === 'excel') {

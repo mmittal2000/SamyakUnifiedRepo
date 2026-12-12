@@ -14651,7 +14651,8 @@ async function renderInfraStage(stage) {
               <code style="font-weight:900;font-size:13px;color:#1d4ed8;">${esc830(s.enrolmentId)}</code>
               <span style="font-size:12px;color:#475569;">📍 ${esc830(s.branch)} · Enrolled ${esc830(s.admissionDate)}</span>
             </div>
-            <h3 style="margin:6px 0 2px;font-size:20px;font-weight:900;color:#0f172a;">${esc830(s.studentName)} — <span style="color:#0071e3;">${esc830(s.course)}</span></h3>
+            <h3 style="margin:6px 0 2px;font-size:20px;font-weight:900;color:#0f172a;">${esc830(s.studentName)} — <span style="color:#0071e3;">${esc830(s.course)}</span> ${d.isRedZoneCourse ? `<span style="display:inline-block;margin-left:6px;padding:2px 8px;border-radius:999px;background:#fef2f2;border:1px solid #fca5a5;color:#b91c1c;font-size:11px;font-weight:900;vertical-align:middle;">🔴 RED ZONE COURSE</span>` : ''}</h3>
+            ${d.redZoneCourse ? `<div style="margin:4px 0 6px;padding:6px 10px;border-radius:8px;background:#fef2f2;border:1px solid #fecaca;color:#991b1b;font-size:11.5px;font-weight:700;">🔴 Red Zone Policy (${esc830(d.redZoneCourse.courseCode)}): ${esc830(d.redZoneCourse.flagReason)} · Min Fee: ${inr830(d.redZoneCourse.minApprovedFeeRs)}</div>` : ''}
             <div style="font-size:12.5px;color:#475569;">Trainer: <strong>${esc830(s.faculty)}</strong> · Batch: <strong>${esc830(s.batchSlot)}</strong> · Counselor: <strong>${esc830(s.counselor)}</strong></div>
           </div>
           <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
@@ -14659,6 +14660,7 @@ async function renderInfraStage(stage) {
               Total: ${inr830(s.totalFeeRs)} · Paid: <span style="color:#059669;">${inr830(s.paidFeeRs)} (${s.paidPct}%)</span> · Due: <span style="color:${s.balanceDueRs > 0 ? '#d97706' : '#059669'};">${s.balanceDueRs > 0 ? inr830(s.balanceDueRs) : '✓ ₹0'}</span>
             </div>
             <button type="button" class="btn700 btn700-blue" style="padding:6px 11px;font-size:12px;" onclick="window.openUnifiedStudentTimelineV833('${esc830(s.enrolmentId)}','smyk833S360TimelineBox')">🕒 Full Timeline</button>
+            ${d.canAdminRevert ? `<button type="button" class="btn700 btn700-amber" style="padding:6px 11px;font-size:12px;" data-enrol-id="${esc830(s.enrolmentId)}" data-branch="${esc830(s.branch)}" onclick="window.openAdminRevertRecorrectModalV1057(this)">↩️ Admin Revert / Re-correct</button>` : ''}
             ${(typeof window.isV10777ChatPermittedUi === 'function' && window.isV10777ChatPermittedUi() && !(typeof window.isFranchiseTeamMemberUi === 'function' && window.isFranchiseTeamMemberUi())) ? `<button type="button" class="btn700 btn700-emerald" style="padding:6px 11px;font-size:12px;background:#0f766e;" data-student-id="${esc830(s.enrolmentId)}" data-contact-name="${esc830(s.studentName)}" data-branch="${esc830(s.branch)}" data-mobile="${esc830(s.mobileFull || s.mobile || s.mobileMasked || '')}" onclick="window.open10777ChatForEntityV10777(this)">💬 Chat on 10777</button>` : ''}
             <button type="button" class="btn700 btn700-soft" onclick="window.closeStudent360DrawerV830()">✕ Close 360°</button>
           </div>
@@ -14693,7 +14695,12 @@ async function renderInfraStage(stage) {
                       <td><code>${esc830(rc.receiptNo)}</code></td>
                       <td>${esc830(rc.type)} · <span style="color:#64748b;">${esc830(rc.mode)}</span></td>
                       <td><strong style="color:#059669;">${inr830(rc.amountRs)}</strong></td>
-                      <td><button type="button" class="btn700 btn700-soft" style="padding:3px 8px;font-size:11px;" onclick="window.openOfficialFeeReceiptV830('${esc830(rc.receiptRef)}')">🧾 A4 PDF</button></td>
+                      <td>
+                        <div style="display:flex;gap:5px;flex-wrap:wrap;">
+                          ${rc.hasOriginalCounselorReceipt && rc.originalCounselorProofUrl ? `<button type="button" class="btn700 btn700-emerald" style="padding:3px 8px;font-size:11px;" data-proof-url="${esc830(rc.originalCounselorProofUrl)}" data-receipt-no="${esc830(rc.receiptNo)}" data-collected-by="${esc830(rc.collectedBy)}" onclick="window.openOriginalCounselorReceiptPreviewV1057(this)">📎 Original Receipt</button>` : ''}
+                          <button type="button" class="btn700 btn700-soft" style="padding:3px 8px;font-size:11px;" onclick="window.openOfficialFeeReceiptV830('${esc830(rc.receiptRef)}')">🧾 Confirmation</button>
+                        </div>
+                      </td>
                     </tr>
                   `).join('') || '<tr><td colspan="5" style="text-align:center;color:#64748b;">No fee receipts recorded yet.</td></tr>'}
                 </tbody>
@@ -14976,9 +14983,373 @@ async function renderInfraStage(stage) {
         `;
         container.prepend(bar);
       }
+      // v10.5.7: Mount Point-in-Time Branch Settlement ("Mark Settled Till Now") + Live Discrepancy Detector Bar (CMD & Authorized Accounts/Audit)
+      if (container && !container.querySelector('#smyk1057SettlementReconcileBar')) {
+        const vObj = viewer || (STATE.bootstrap && STATE.bootstrap.viewer) || {};
+        const vEm = String(vObj.email || '').trim().toLowerCase();
+        const canSettle1057 = Boolean(
+          !vObj.isPartner && (
+            vObj.isEffectiveCmd || vObj.isCmd || vObj.isAccounts || vObj.isAudit ||
+            ['slsharma365@gmail.com', 'sham9549813971@gmail.com', 'ajitsingh7023@gmail.com', 'mamtayadav.lords@gmail.com'].includes(vEm)
+          )
+        );
+        const canReconcile1057 = canSettle1057 || Boolean(vObj.isSubAdmin);
+        if (canReconcile1057) {
+          const panel = document.createElement('div');
+          panel.id = 'smyk1057SettlementReconcileBar';
+          panel.className = 'card700';
+          panel.style.cssText = 'padding:12px 14px;margin-bottom:12px;border-top:4px solid #0f766e;background:linear-gradient(180deg,#f0fdfa 0%,#ffffff 100%);';
+          panel.innerHTML = `
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+              <div>
+                <strong style="font-size:13.5px;color:#0f172a;">✅ Point-in-Time Branch Settlement &amp; Live Sheet ₹ Reconciliation (IST)</strong>
+                <div id="smyk1057SettleStatusRow" style="margin-top:4px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;">
+                  <select id="smyk1057BranchSel" class="filter700-select" style="padding:5px 8px;font-size:12px;max-width:250px;" onchange="window.refreshBranchSettlementStatusV1057(this.value)">
+                    <option value="RJ - Jaipur - Vaishali Nagar">Loading 34 Branches...</option>
+                  </select>
+                  <span id="smyk1057StatusPill" style="display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;font-weight:800;font-size:11.5px;background:#e2e8f0;color:#334155;">Checking checkpoint...</span>
+                </div>
+              </div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+                ${canSettle1057 ? `<button type="button" id="smyk1057MarkSettledBtn" class="btn700 btn700-emerald" style="padding:6px 11px;font-size:11.5px;" onclick="window.markBranchSettledTillNowV1057()">✓ Mark Settled (Till Now)</button>` : ''}
+                ${canSettle1057 ? `<button type="button" class="btn700 btn700-soft" style="padding:6px 10px;font-size:11.5px;" onclick="window.reopenBranchSettlementV1057()">↺ Reopen</button>` : ''}
+                <button type="button" class="btn700 btn700-soft" style="padding:6px 10px;font-size:11.5px;" onclick="window.openBranchSettlementHistoryPopoverV1057()">📜 Settlement History</button>
+                <button type="button" class="btn700 btn700-blue" style="padding:6px 11px;font-size:11.5px;" onclick="window.reconcileAndSyncBranchNowV1057()">🔄 Reconcile &amp; Sync Branch Now</button>
+                <button type="button" class="btn700 btn700-amber" style="padding:6px 10px;font-size:11.5px;" onclick="window.openHisabDiscrepancyDetectorV1057()">🔍 Discrepancy Detector</button>
+                <button type="button" class="btn700 btn700-soft" style="padding:6px 10px;font-size:11.5px;" onclick="window.openRedZoneFeeSheetModalV1057()">🔴 Red Zone Courses</button>
+                <button type="button" class="btn700 btn700-soft" style="padding:6px 10px;font-size:11.5px;" onclick="window.openBrandCertExamFormsModalV1057()">🏅 Brand Cert &amp; Exam Forms</button>
+              </div>
+            </div>
+            <div id="smyk1057DiscrepancyHost" style="margin-top:8px;"></div>
+          `;
+          container.prepend(panel);
+          if (typeof window.initBranchSettlementBarV1057 === 'function') {
+            window.initBranchSettlementBarV1057();
+          }
+        }
+      }
       return res;
     };
   }
+
+  // v10.5.7 Global Handlers: Original Counselor Receipt Preview, Admin Revert/Re-correct, Settlement Checkpoints & Discrepancy Detector
+  window.openOriginalCounselorReceiptPreviewV1057 = function (btn) {
+    const url = (btn && btn.dataset && btn.dataset.proofUrl) || '';
+    const rno = (btn && btn.dataset && btn.dataset.receiptNo) || 'Counselor Receipt';
+    const by = (btn && btn.dataset && btn.dataset.collectedBy) || '';
+    if (!url) return;
+    const old = document.getElementById('smyk1057ModalBackdrop');
+    if (old) old.remove();
+    const isImg = /^data:image\/|\.(png|jpe?g|webp|gif)(\?|$)/i.test(url) || /\/api\/v76\/forms\/proof\//i.test(url);
+    const wrap = document.createElement('div');
+    wrap.id = 'smyk1057ModalBackdrop';
+    wrap.style.cssText = 'position:fixed;inset:0;z-index:10060;background:rgba(15,23,42,0.68);display:flex;align-items:center;justify-content:center;padding:16px;';
+    wrap.onclick = (e) => { if (e.target === wrap) wrap.remove(); };
+    wrap.innerHTML = `
+      <div style="background:#ffffff;border-radius:14px;max-width:780px;width:100%;max-height:88vh;overflow:auto;padding:16px;box-shadow:0 24px 64px rgba(15,23,42,0.35);">
+        <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #e2e8f0;padding-bottom:10px;margin-bottom:12px;">
+          <div>
+            <strong style="font-size:15px;color:#0f172a;">📎 Original Counselor-Attached Receipt — ${esc830(rno)}</strong>
+            <div style="font-size:11.5px;color:#475569;">Uploaded by: ${esc830(by || 'Branch Counselor')} · Original Proof (Not Auto-Generated)</div>
+          </div>
+          <div style="display:flex;gap:6px;">
+            <a href="${esc830(url)}" target="_blank" rel="noopener noreferrer" class="btn700 btn700-blue" style="padding:5px 10px;font-size:12px;text-decoration:none;">↗️ Open Full Tab</a>
+            <button type="button" class="btn700 btn700-soft" onclick="document.getElementById('smyk1057ModalBackdrop').remove()">✕ Close</button>
+          </div>
+        </div>
+        ${isImg
+          ? `<div style="text-align:center;background:#f8fafc;padding:10px;border-radius:10px;border:1px solid #e2e8f0;"><img src="${esc830(url)}" alt="Original Counselor Receipt" style="max-width:100%;max-height:66vh;border-radius:8px;object-fit:contain;" /></div>`
+          : `<div style="padding:18px;background:#f8fafc;border-radius:10px;text-align:center;"><a href="${esc830(url)}" target="_blank" rel="noopener noreferrer" style="font-weight:800;color:#0284c7;">📄 View Original Uploaded Receipt File ↗</a></div>`}
+      </div>
+    `;
+    document.body.appendChild(wrap);
+  };
+
+  window.openAdminRevertRecorrectModalV1057 = function (btn) {
+    const eid = (btn && btn.dataset && btn.dataset.enrolId) || '';
+    const br = (btn && btn.dataset && btn.dataset.branch) || '';
+    const old = document.getElementById('smyk1057ModalBackdrop');
+    if (old) old.remove();
+    const wrap = document.createElement('div');
+    wrap.id = 'smyk1057ModalBackdrop';
+    wrap.style.cssText = 'position:fixed;inset:0;z-index:10060;background:rgba(15,23,42,0.68);display:flex;align-items:center;justify-content:center;padding:16px;';
+    wrap.onclick = (e) => { if (e.target === wrap) wrap.remove(); };
+    wrap.innerHTML = `
+      <div style="background:#ffffff;border-radius:14px;max-width:560px;width:100%;padding:16px;box-shadow:0 24px 64px rgba(15,23,42,0.35);">
+        <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #e2e8f0;padding-bottom:10px;margin-bottom:12px;">
+          <strong style="font-size:15px;">↩️ Admin Revert / Re-correct — ${esc830(eid)}</strong>
+          <button type="button" class="btn700 btn700-soft" onclick="document.getElementById('smyk1057ModalBackdrop').remove()">✕ Close</button>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:9px;font-size:12.5px;">
+          <label><strong>Action</strong>
+            <select id="smyk1057RevAct" class="filter700-select" style="width:100%;margin-top:4px;">
+              <option value="REVERT_DECISION">Revert Auto-Approved / Auto-Rejected Decision</option>
+              <option value="RECORRECT_RECORD">Re-correct Student / Fee / Branch Record</option>
+            </select>
+          </label>
+          <label><strong>Correction Category (incl. Branch Name Correction)</strong>
+            <select id="smyk1057RevCat" class="filter700-select" style="width:100%;margin-top:4px;">
+              <option value="Branch Name Correction">Branch Name Correction</option>
+              <option value="Certification Correction">Certification Correction</option>
+              <option value="Fee / Receipt Re-correction">Fee / Receipt Re-correction</option>
+              <option value="Course / Batch / Profile Re-correction">Course / Batch / Profile Re-correction</option>
+            </select>
+          </label>
+          <label><strong>Correction Request ID (optional)</strong>
+            <input id="smyk1057RevReqId" class="filter700-input" style="width:100%;margin-top:4px;" placeholder="e.g. CR-261212-1234 (optional)" />
+          </label>
+          <label><strong>New / Corrected Value</strong>
+            <input id="smyk1057RevNewVal" class="filter700-input" style="width:100%;margin-top:4px;" placeholder="Enter corrected value (e.g. RJ - Jaipur - Jagatpura)" />
+          </label>
+          <label><strong>Admin Review Remarks *</strong>
+            <textarea id="smyk1057RevReason" class="filter700-input" rows="2" style="width:100%;margin-top:4px;" placeholder="Reason for reverting or re-correcting..."></textarea>
+          </label>
+          <button type="button" class="btn700 btn700-amber" style="padding:8px 14px;font-weight:800;" onclick="window.submitAdminRevertRecorrectV1057('${esc830(eid)}','${esc830(br)}')">✓ Apply Admin Revert / Re-correct</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(wrap);
+  };
+
+  window.submitAdminRevertRecorrectV1057 = async function (eid, br) {
+    const viewer = (STATE.bootstrap && STATE.bootstrap.viewer) || {};
+    const actionType = (document.getElementById('smyk1057RevAct') || {}).value || 'REVERT_DECISION';
+    const fieldLabel = (document.getElementById('smyk1057RevCat') || {}).value || 'Branch Name Correction';
+    const requestId = (document.getElementById('smyk1057RevReqId') || {}).value || '';
+    const newValue = (document.getElementById('smyk1057RevNewVal') || {}).value || '';
+    const reason = (document.getElementById('smyk1057RevReason') || {}).value || '';
+    const r = await fetch('/api/v1057/student-360/revert-or-recorrect', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: viewer.email, enrolmentId: eid, branch: br, requestId, actionType, fieldLabel, newValue, reason })
+    }).then(x => x.json()).catch(() => ({ ok: false, error: 'Network error' }));
+    if (!r || !r.ok) {
+      alert((r && r.error) || 'Failed to apply revert/re-correct.');
+      return;
+    }
+    const m = document.getElementById('smyk1057ModalBackdrop');
+    if (m) m.remove();
+    if (typeof window.showToastV700 === 'function') window.showToastV700(`✓ ${actionType} logged for ${eid}`, 'success');
+    if (typeof window.openStudent360DrawerV830 === 'function') window.openStudent360DrawerV830(eid);
+  };
+
+  window.__v1057SettlementCache = { branches: [], activeBranch: '', lastData: null };
+
+  window.initBranchSettlementBarV1057 = async function () {
+    const viewer = (STATE.bootstrap && STATE.bootstrap.viewer) || {};
+    const r = await fetch('/api/accounts/branch-settlements?email=' + encodeURIComponent(viewer.email || '')).then(x => x.json()).catch(() => null);
+    if (!r || !r.ok) return;
+    window.__v1057SettlementCache.branches = r.branches || [];
+    const sel = document.getElementById('smyk1057BranchSel');
+    if (sel && Array.isArray(r.branches) && r.branches.length) {
+      sel.innerHTML = r.branches.map(b => `<option value="${esc830(b.branch)}">${esc830(b.branch)} — ${b.status === 'SETTLED' ? '✓ Settled' : (b.status === 'NEEDS_REVIEW' ? '⚠️ Needs Review' : 'Open')}</option>`).join('');
+      const firstBr = window.__v1057SettlementCache.activeBranch || r.branches[0].branch;
+      sel.value = firstBr;
+      window.refreshBranchSettlementStatusV1057(firstBr);
+    }
+  };
+
+  window.refreshBranchSettlementStatusV1057 = async function (branch) {
+    if (!branch) return;
+    window.__v1057SettlementCache.activeBranch = branch;
+    const viewer = (STATE.bootstrap && STATE.bootstrap.viewer) || {};
+    const r = await fetch('/api/accounts/branch-settlements?email=' + encodeURIComponent(viewer.email || '') + '&branch=' + encodeURIComponent(branch)).then(x => x.json()).catch(() => null);
+    const pill = document.getElementById('smyk1057StatusPill');
+    if (!pill || !r || !r.ok) return;
+    window.__v1057SettlementCache.lastData = r;
+    if (r.status === 'SETTLED') {
+      pill.style.cssText = 'display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;font-weight:800;font-size:11.5px;background:#dcfce7;color:#166534;border:1px solid #86efac;';
+      pill.textContent = '✓ ' + r.statusPillLabel;
+    } else if (r.status === 'NEEDS_REVIEW') {
+      pill.style.cssText = 'display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;font-weight:800;font-size:11.5px;background:#fef3c7;color:#92400e;border:1px solid #fcd34d;';
+      pill.textContent = '⚠️ ' + r.statusPillLabel;
+    } else {
+      pill.style.cssText = 'display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;font-weight:800;font-size:11.5px;background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;';
+      pill.textContent = '○ ' + (r.statusPillLabel || 'Not yet checkpointed');
+    }
+  };
+
+  window.markBranchSettledTillNowV1057 = async function () {
+    const sel = document.getElementById('smyk1057BranchSel');
+    const branch = (sel && sel.value) || window.__v1057SettlementCache.activeBranch;
+    if (!branch) return;
+    const note = prompt(`Mark "${branch}" Settled (Till Now)? Optional audit note:`, 'Verified cash, fees & expenses till now');
+    if (note === null) return;
+    const viewer = (STATE.bootstrap && STATE.bootstrap.viewer) || {};
+    const r = await fetch('/api/accounts/branch-settlement', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: viewer.email, branch, note })
+    }).then(x => x.json()).catch(() => null);
+    if (!r || !r.ok) { alert((r && r.error) || 'Failed to mark branch settled.'); return; }
+    window.refreshBranchSettlementStatusV1057(branch);
+    if (typeof window.showToastV700 === 'function') window.showToastV700(`✓ ${branch}: ${r.statusPillLabel}`, 'success');
+  };
+
+  window.reopenBranchSettlementV1057 = async function () {
+    const sel = document.getElementById('smyk1057BranchSel');
+    const branch = (sel && sel.value) || window.__v1057SettlementCache.activeBranch;
+    if (!branch) return;
+    const note = prompt(`Reopen settlement checkpoint for "${branch}"? Reason:`, 'Manual audit re-check requested');
+    if (note === null) return;
+    const viewer = (STATE.bootstrap && STATE.bootstrap.viewer) || {};
+    const r = await fetch('/api/accounts/branch-settlement/reopen', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: viewer.email, branch, note })
+    }).then(x => x.json()).catch(() => null);
+    if (!r || !r.ok) { alert((r && r.error) || 'Failed to reopen settlement.'); return; }
+    window.refreshBranchSettlementStatusV1057(branch);
+  };
+
+  window.openBranchSettlementHistoryPopoverV1057 = async function () {
+    const sel = document.getElementById('smyk1057BranchSel');
+    const branch = (sel && sel.value) || window.__v1057SettlementCache.activeBranch;
+    const viewer = (STATE.bootstrap && STATE.bootstrap.viewer) || {};
+    const r = await fetch('/api/accounts/branch-settlements?email=' + encodeURIComponent(viewer.email || '') + '&branch=' + encodeURIComponent(branch || 'ALL')).then(x => x.json()).catch(() => null);
+    if (!r || !r.ok) { alert((r && r.error) || 'Restricted to CMD & authorized Accounts/Audit.'); return; }
+    const hist = r.history || [];
+    const old = document.getElementById('smyk1057ModalBackdrop');
+    if (old) old.remove();
+    const wrap = document.createElement('div');
+    wrap.id = 'smyk1057ModalBackdrop';
+    wrap.style.cssText = 'position:fixed;inset:0;z-index:10060;background:rgba(15,23,42,0.62);display:flex;align-items:center;justify-content:center;padding:16px;';
+    wrap.onclick = (e) => { if (e.target === wrap) wrap.remove(); };
+    wrap.innerHTML = `
+      <div style="background:#ffffff;border-radius:14px;max-width:760px;width:100%;max-height:84vh;overflow:auto;padding:16px;box-shadow:0 24px 64px rgba(15,23,42,0.35);">
+        <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #e2e8f0;padding-bottom:10px;margin-bottom:12px;">
+          <div><strong style="font-size:15px;">📜 Settlement History — ${esc830(branch || 'All Branches')}</strong><div style="font-size:11.5px;color:#475569;">Append-only audit trail (Status: <strong>${esc830(r.status)}</strong> · ${esc830(r.statusPillLabel || '')})</div></div>
+          <button type="button" class="btn700 btn700-soft" onclick="document.getElementById('smyk1057ModalBackdrop').remove()">✕ Close</button>
+        </div>
+        <div class="tbl700-wrap">
+          <table class="tbl700" style="font-size:12px;">
+            <thead><tr><th>When (IST)</th><th>Action</th><th>By</th><th>Fees</th><th>Expenses</th><th>Cash-in-Hand</th><th>Note</th></tr></thead>
+            <tbody>
+              ${hist.map(h => `<tr>
+                <td><strong>${esc830(h.settledAtDisplayIst)}</strong></td>
+                <td><span style="padding:2px 7px;border-radius:999px;font-weight:800;font-size:10.5px;background:${h.actionType === 'SETTLED' ? '#dcfce7;color:#166534' : '#fef3c7;color:#92400e'};">${esc830(h.actionType)}</span></td>
+                <td>${esc830(h.settledBy)}</td>
+                <td>${inr830(h.snapshotFees)}</td>
+                <td>${inr830(h.snapshotExpenses)}</td>
+                <td><strong>${inr830(h.snapshotCashInHand)}</strong></td>
+                <td>${esc830(h.note || '—')}</td>
+              </tr>`).join('') || '<tr><td colspan="7" style="text-align:center;color:#64748b;padding:18px;">No settlement checkpoints recorded for this branch yet. Click "Mark Settled (Till Now)" to create the first checkpoint.</td></tr>'}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(wrap);
+  };
+
+  window.openHisabDiscrepancyDetectorV1057 = async function () {
+    const host = document.getElementById('smyk1057DiscrepancyHost');
+    if (!host) return;
+    host.innerHTML = '<div style="font-size:12px;color:#475569;padding:6px 0;">⏳ Running live PostgreSQL vs Google Sheets IST reconciliation across all 34 branches...</div>';
+    const viewer = (STATE.bootstrap && STATE.bootstrap.viewer) || {};
+    const d = await fetch('/api/accounts/reconciliation/discrepancies?email=' + encodeURIComponent(viewer.email || '')).then(x => x.json()).catch(() => null);
+    if (!d || !d.ok) {
+      host.innerHTML = `<div style="color:#dc2626;font-size:12px;font-weight:700;">${esc830((d && d.error) || 'Unable to load reconciliation report.')}</div>`;
+      return;
+    }
+    const s = d.summary || {};
+    const disc = d.discrepancies || [];
+    host.innerHTML = `
+      <div style="border:1px solid ${disc.length === 0 ? '#86efac' : '#fcd34d'};background:${disc.length === 0 ? '#f0fdf4' : '#fffbeb'};border-radius:10px;padding:10px 12px;font-size:12px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+          <strong>${disc.length === 0 ? '✅ 100% Reconciled — 0 Mismatches Across All ' + s.totalBranchesChecked + ' Branches (' + esc830(d.currentMonthIst) + ' IST)' : '⚠️ ' + disc.length + ' Discrepancy Item(s) Detected'}</strong>
+          <span>Sheet NEW: <strong>${inr830(s.sheetTotals && s.sheetTotals.newCashRs)}</strong> · DUE: <strong>${inr830(s.sheetTotals && s.sheetTotals.dueCashRs)}</strong> · EXP: <strong>${inr830(s.sheetTotals && s.sheetTotals.expensesRs)}</strong> · BAL: <strong>${inr830(s.sheetTotals && s.sheetTotals.balanceRs)}</strong> · Custodians: <strong>${inr830(s.custodianTotalRs)}</strong></span>
+        </div>
+        ${disc.length ? `<ul style="margin:6px 0 0;padding-left:18px;">${disc.map(x => `<li><strong>${esc830(x.branch)}</strong> [${esc830(x.type)}]: ${esc830(x.detail)}</li>`).join('')}</ul>` : ''}
+      </div>
+    `;
+  };
+
+  window.reconcileAndSyncBranchNowV1057 = async function () {
+    const sel = document.getElementById('smyk1057BranchSel');
+    const branch = (sel && sel.value) || 'ALL';
+    const viewer = (STATE.bootstrap && STATE.bootstrap.viewer) || {};
+    const r = await fetch('/api/accounts/reconciliation/sync-branch', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: viewer.email, branch })
+    }).then(x => x.json()).catch(() => null);
+    if (!r || !r.ok) { alert((r && r.error) || 'Reconciliation sync failed.'); return; }
+    if (typeof window.showToastV700 === 'function') window.showToastV700(`✓ Reconciled ${branch} (${r.repairedBranches} drift repaired)`, 'success');
+    window.openHisabDiscrepancyDetectorV1057();
+    if (branch && branch !== 'ALL') window.refreshBranchSettlementStatusV1057(branch);
+  };
+
+  window.openRedZoneFeeSheetModalV1057 = async function () {
+    const d = await fetch('/api/v1057/red-zone-courses').then(x => x.json()).catch(() => null);
+    const list = (d && d.courses) || [];
+    const old = document.getElementById('smyk1057ModalBackdrop');
+    if (old) old.remove();
+    const wrap = document.createElement('div');
+    wrap.id = 'smyk1057ModalBackdrop';
+    wrap.style.cssText = 'position:fixed;inset:0;z-index:10060;background:rgba(15,23,42,0.62);display:flex;align-items:center;justify-content:center;padding:16px;';
+    wrap.onclick = (e) => { if (e.target === wrap) wrap.remove(); };
+    wrap.innerHTML = `
+      <div style="background:#ffffff;border-radius:14px;max-width:780px;width:100%;max-height:84vh;overflow:auto;padding:16px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #e2e8f0;padding-bottom:10px;margin-bottom:12px;">
+          <strong style="font-size:15px;color:#b91c1c;">🔴 Red Zone Courses — Official Portal Fee Sheet &amp; Compliance Flags (Students!R111)</strong>
+          <button type="button" class="btn700 btn700-soft" onclick="document.getElementById('smyk1057ModalBackdrop').remove()">✕ Close</button>
+        </div>
+        <div class="tbl700-wrap">
+          <table class="tbl700" style="font-size:12px;">
+            <thead><tr><th>Code</th><th>Red Zone Course</th><th>Standard Fee</th><th>Min Approved</th><th>Duration</th><th>Compliance Flag</th></tr></thead>
+            <tbody>
+              ${list.map(c => `<tr>
+                <td><code>${esc830(c.courseCode)}</code></td>
+                <td><strong>${esc830(c.courseName)}</strong><div style="font-size:10.5px;color:#64748b;">${esc830(c.category)}</div></td>
+                <td><strong>${inr830(c.standardFeeRs)}</strong></td>
+                <td style="color:#b91c1c;font-weight:800;">${inr830(c.minApprovedFeeRs)}</td>
+                <td>${esc830(c.durationMonths)} mo</td>
+                <td style="font-size:11px;color:#991b1b;">${esc830(c.flagReason)}</td>
+              </tr>`).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(wrap);
+  };
+
+  window.openBrandCertExamFormsModalV1057 = async function () {
+    const viewer = (STATE.bootstrap && STATE.bootstrap.viewer) || {};
+    const d = await fetch('/api/v1057/submitted-forms/brand-cert-exams?email=' + encodeURIComponent(viewer.email || '')).then(x => x.json()).catch(() => null);
+    const forms = (d && d.forms) || [];
+    const corrs = (d && d.certificationCorrections) || [];
+    const old = document.getElementById('smyk1057ModalBackdrop');
+    if (old) old.remove();
+    const wrap = document.createElement('div');
+    wrap.id = 'smyk1057ModalBackdrop';
+    wrap.style.cssText = 'position:fixed;inset:0;z-index:10060;background:rgba(15,23,42,0.62);display:flex;align-items:center;justify-content:center;padding:16px;';
+    wrap.onclick = (e) => { if (e.target === wrap) wrap.remove(); };
+    wrap.innerHTML = `
+      <div style="background:#ffffff;border-radius:14px;max-width:820px;width:100%;max-height:86vh;overflow:auto;padding:16px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #e2e8f0;padding-bottom:10px;margin-bottom:12px;">
+          <strong style="font-size:15px;">🏅 Submitted Brand Certificate, Exam Forms &amp; Certification Corrections (Students!R108 &amp; R119)</strong>
+          <button type="button" class="btn700 btn700-soft" onclick="document.getElementById('smyk1057ModalBackdrop').remove()">✕ Close</button>
+        </div>
+        <div style="font-size:12.5px;font-weight:800;margin-bottom:6px;">Brand Certificate &amp; Exam Forms (${forms.length})</div>
+        <div class="tbl700-wrap" style="margin-bottom:14px;">
+          <table class="tbl700" style="font-size:12px;">
+            <thead><tr><th>Date</th><th>Form ID</th><th>Type</th><th>Student / ID</th><th>Branch</th><th>Status</th></tr></thead>
+            <tbody>${forms.map(f => `<tr><td>${esc830(f.submittedDate || '')}</td><td><code>${esc830(f.formId)}</code></td><td>${esc830(f.formType)}</td><td>${esc830(f.studentOrTitle || f.enrolmentId)}</td><td>${esc830(f.branch)}</td><td>${esc830(f.status || 'SUBMITTED')}</td></tr>`).join('') || '<tr><td colspan="6" style="text-align:center;color:#64748b;">No Brand Certificate or Exam forms submitted in current view.</td></tr>'}</tbody>
+          </table>
+        </div>
+        <div style="font-size:12.5px;font-weight:800;margin-bottom:6px;">Certification &amp; Branch Name Corrections Queue (${corrs.length})</div>
+        <div class="tbl700-wrap">
+          <table class="tbl700" style="font-size:12px;">
+            <thead><tr><th>Req ID</th><th>Student</th><th>Category</th><th>Field</th><th>Status</th></tr></thead>
+            <tbody>${corrs.map(c => `<tr><td><code>${esc830(c.requestId)}</code></td><td>${esc830(c.studentName || c.enrolmentId)}</td><td>${esc830(c.category)}</td><td>${esc830(c.fieldLabel)}</td><td>${esc830(c.status)}</td></tr>`).join('') || '<tr><td colspan="5" style="text-align:center;color:#64748b;">No pending certification/branch-name corrections.</td></tr>'}</tbody>
+          </table>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(wrap);
+  };
 
   // ---------------------------------------------------------------------------
   // 7. Bookings, Dropout & Cancellation Waterfall Workspace (Bookings_Dropout_2026)

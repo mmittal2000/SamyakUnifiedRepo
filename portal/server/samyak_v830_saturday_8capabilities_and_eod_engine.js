@@ -3,6 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 const feeAckComplianceGate = require('./samyak_fee_ack_compliance_gate');
+const samyakV1057 = require('./samyak_v1057_hisab_reconcile_settlement_batchc_engine');
 
 function loadJsonSafeV830(fn, fallback) {
   try {
@@ -725,19 +726,34 @@ function buildStudent360ProfileV830(enrolmentId, viewer, deps) {
   }
 
   const liveFormsMap = (samyakV735 && samyakV735.LIVE_STATE_V735 && samyakV735.LIVE_STATE_V735.submittedFormsById) || null;
+  const originalCounselorReceipts = [];
   if (liveFormsMap) {
     for (const frm of liveFormsMap.values()) {
       if (cleanLow(frm.enrolmentId) === cleanLow(stu.enrolmentId) && Number(frm.amountRs || 0) > 0) {
-        receipts.push({
+        const pay = (frm && frm.payload && typeof frm.payload === 'object') ? frm.payload : {};
+        const receiptScanUrl = cleanStr(
+          pay.receiptScanDataUrl || pay.existingReceiptScanUrl || pay.colouredReceiptDataUrl ||
+          frm.proofUrl || (Array.isArray(frm.attachments) && frm.attachments[0] && (frm.attachments[0].url || frm.attachments[0].dataUrl)) || ''
+        );
+        const paymentSsUrl = cleanStr(pay.paymentScreenshotDataUrl || pay.paymentSsUrl || '');
+        const driveReceiptUrl = /^https?:\/\//i.test(cleanStr(frm.receiptNo || '')) ? cleanStr(frm.receiptNo) : '';
+        const originalUrl = receiptScanUrl || driveReceiptUrl || paymentSsUrl;
+        const rItem = {
           receiptRef: cleanStr(frm.formId),
-          receiptNo: cleanStr((frm.payload && (frm.payload.receiptOrUtr || frm.payload.utrOrRef || frm.payload.receiptNo)) || frm.formId),
+          receiptNo: cleanStr((pay.receiptOrUtr || pay.utrOrRef || pay.receiptNo) || frm.formId),
           date: cleanStr(frm.submittedDate || frm.submittedAtIst || todayIstYmdV830()),
           type: cleanStr(frm.formType || 'PORTAL_RECEIPT'),
-          mode: cleanStr((frm.payload && frm.payload.paymentMode) || 'UPI / Portal'),
+          mode: cleanStr(frm.mode || pay.paymentMode || 'UPI / Portal'),
           amountRs: Number(frm.amountRs || 0),
           verifiedStatus: cleanStr(frm.auditStatus || frm.status || 'SUBMITTED_PORTAL'),
-          collectedBy: cleanStr(frm.submittedBy || '')
-        });
+          collectedBy: cleanStr(frm.submittedBy || ''),
+          hasOriginalCounselorReceipt: Boolean(originalUrl),
+          originalCounselorProofUrl: originalUrl,
+          receiptScanUrl: receiptScanUrl || driveReceiptUrl,
+          paymentScreenshotUrl: paymentSsUrl
+        };
+        receipts.push(rItem);
+        if (originalUrl) originalCounselorReceipts.push(rItem);
       }
     }
   }
@@ -796,9 +812,17 @@ function buildStudent360ProfileV830(enrolmentId, viewer, deps) {
   ];
 
   const actionHistory = STATE_V830.studentAddOnLogsByEnrol.get(cleanLow(stu.enrolmentId)) || [];
+  const redZoneCourse = samyakV1057 && typeof samyakV1057.isRedZoneCourseV1057 === 'function'
+    ? samyakV1057.isRedZoneCourseV1057(stu.course)
+    : null;
+  const canAdminRevert = Boolean(viewer && (viewer.isEffectiveCmd || viewer.isCmd || viewer.isSubAdmin));
 
   return {
     ok: true,
+    redZoneCourse,
+    isRedZoneCourse: Boolean(redZoneCourse),
+    canAdminRevert,
+    originalCounselorReceipts,
     student: {
       enrolmentId: stu.enrolmentId,
       studentName: cleanStr(stu.studentName),

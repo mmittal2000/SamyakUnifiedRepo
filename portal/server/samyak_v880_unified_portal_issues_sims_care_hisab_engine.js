@@ -527,16 +527,19 @@ function validateFormPolicyAndCrossFormDedupV880({ formType, payload, branch, vi
     isArpitaJvBranchV880(branch)
   );
 
-  if (isFeeForm && p.enforceUiAttachments && isBoOrArpita && !isRzpAutoVerified) {
-    const hasColouredReceipt = Boolean(cleanStr(p.receiptScanDataUrl) || cleanStr(p.existingReceiptScanUrl));
+  // 4. A1 & Accounts!R30: Brand-Owned & Arpita JV Mandatory Physical Coloured Receipt Copy for BOTH Cash AND Online/UPI/Razorpay receipts!
+  // (Auto-verified Razorpay webhook orders still require physical coloured receipt alignment; only Payment SS is auto-verified by UTR webhook.)
+  // Compliance Gate (`samyak_fee_ack_compliance_gate.js`) stays 100% locked (403 on all Franchise/Partner/JV/blank branches; minimal plain-text only for Brand-Owned).
+  if (isFeeForm && p.enforceUiAttachments && isBoOrArpita) {
+    const hasColouredReceipt = Boolean(cleanStr(p.receiptScanDataUrl) || cleanStr(p.existingReceiptScanUrl) || cleanStr(p.colouredReceiptDataUrl));
     if (!hasColouredReceipt) {
       return {
         ok: false,
         code: 'COLOURED_RECEIPT_MANDATORY_BO_ARPITA',
-        error: 'Scanned Coloured Receipt Copy is mandatory at submission for Brand-Owned and Arpita centers.'
+        error: 'Physical Scanned Coloured Receipt Copy is mandatory at submission for Brand-Owned and Arpita centers (Cash & Online/UPI/Razorpay aligned per Accounts!R30).'
       };
     }
-    if (!isCash) {
+    if (!isCash && !isRzpAutoVerified) {
       const hasPaySs = Boolean(cleanStr(p.paymentScreenshotDataUrl) || cleanStr(p.proofUrl));
       if (!hasPaySs) {
         return {

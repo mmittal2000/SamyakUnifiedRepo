@@ -1120,7 +1120,8 @@ function mountV760Routes(app, getPool, deps = {}) {
       canOpenProofLightbox: canViewProof && Boolean(c.proofUrl),
       canApproveDataNow: Boolean(!c.isMoneyMutation && (viewer.isEffectiveCmd || viewer.isSubAdmin || viewer.isAudit)),
       canVerifyAccountsMoney: Boolean(c.isMoneyMutation && (viewer.isAccounts || viewer.isEffectiveCmd)),
-      canApproveCmdMoneyNow: Boolean(c.isMoneyMutation && viewer.isEffectiveCmd)
+      canApproveCmdMoneyNow: Boolean(c.isMoneyMutation && viewer.isEffectiveCmd),
+      canRevertDecision: Boolean(viewer.isEffectiveCmd || viewer.isCmd || viewer.isSubAdmin)
     }));
 
     return res.json({
@@ -1140,11 +1141,18 @@ function mountV760Routes(app, getPool, deps = {}) {
     const pool = typeof getPool === 'function' ? getPool() : null;
 
     if (action === 'RAISE_NEW') {
-      const newId = `CR-261207-${Math.floor(1000 + Math.random() * 9000)}`;
+      const yymmddIst = new Date(Date.now() + 19800000).toISOString().slice(2, 10).replace(/-/g, '');
+      const newId = `CR-${yymmddIst}-${Math.floor(1000 + Math.random() * 9000)}`;
       const fl = cleanStr(body.fieldLabel || 'Student Record Field');
+      const rawCat = cleanStr(body.category || '');
       const rsn = cleanStr(body.reason || 'Correction requested from Portal');
-      const clsNew = classifyCorrectionAutoApproveV793({ fieldLabel: fl, category: body.category || '', reason: rsn, oldValue: body.oldValue, newValue: body.newValue });
+      const clsNew = classifyCorrectionAutoApproveV793({ fieldLabel: fl, category: rawCat, reason: rsn, oldValue: body.oldValue, newValue: body.newValue });
       const isMoney = clsNew.isMoneyMutation;
+      const resolvedCategory = /branch\s*name/i.test(rawCat + ' ' + fl)
+        ? 'Branch Name Correction'
+        : (/cert|ccf|exam/i.test(rawCat + ' ' + fl)
+          ? 'Certification Correction'
+          : (isMoney ? 'Fee / Financial Adjustment' : (rawCat || 'Profile / Batch / UTR Fix')));
       let proofUrl = cleanStr(body.proofUrl || '');
       if (body.proofDataUrl) {
         proofUrl = (await saveAttachmentDataUrlV760(pool, {
@@ -1161,7 +1169,7 @@ function mountV760Routes(app, getPool, deps = {}) {
         enrolmentId: cleanStr(body.enrolmentId).toUpperCase(),
         studentName: cleanStr(body.studentName || 'Student'),
         sourceTab: 'Portal_Live_V760',
-        category: isMoney ? 'Fee / Financial Adjustment' : 'Profile / Batch / UTR Fix',
+        category: resolvedCategory,
         riskTier: isMoney ? 'HIGH' : 'SAFE',
         isMoneyMutation: isMoney,
         approvalGate: isMoney ? 'ACCOUNTS_THEN_CMD' : (clsNew.autoApprove ? 'AUTO_APPROVED_SAFE_POLICY' : 'AUDIT_OR_SUBADMIN'),

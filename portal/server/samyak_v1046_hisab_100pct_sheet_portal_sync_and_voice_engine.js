@@ -247,6 +247,7 @@ function computeLiveHisab34TotalsV1046(deps = {}) {
   if (fmap && fmap.size > 0) {
     for (const f of fmap.values()) {
       if (!f || f.settled) continue;
+      if (/cancel|reject|delete|duplicate|void/i.test(String(f.status || f.auditStatus || ''))) continue;
       const bLow = cleanLow(f.branch);
       if (!byBr.has(bLow)) continue;
       const bkt = getCashFormSubBucketV1046(f);
@@ -254,6 +255,15 @@ function computeLiveHisab34TotalsV1046(deps = {}) {
       if (bkt === 'NEW') byBr.get(bLow).n += amt;
       else if (bkt === 'DUE') byBr.get(bLow).d += amt;
       else if (bkt === 'EXP') byBr.get(bLow).e += amt;
+    }
+    // Preserve Sheet-verified settled expenses on zero-cash branches (e.g., RJ - Ajmer - Vaishali Nagar Rs.57,700)
+    for (const [bLow, meta] of STATE_V1046.hisab34BranchesMeta.entries()) {
+      if (!byBr.has(bLow)) continue;
+      const slot = byBr.get(bLow);
+      const sheetExp = Math.max(0, Number(meta.expensesSettledRs != null ? meta.expensesSettledRs : (meta.expCashRs || 0)));
+      if (sheetExp > slot.e && slot.n === 0 && slot.d === 0) {
+        slot.e = sheetExp;
+      }
     }
   } else {
     for (const [bLow, meta] of STATE_V1046.hisab34BranchesMeta.entries()) {
@@ -502,6 +512,7 @@ function reconcileAuthoritativeFormsMapSyncV1046(deps = {}) {
     }
     for (const fv of fmap.values()) {
       if (!fv || fv.settled) continue;
+      if (/cancel|reject|delete|duplicate|void/i.test(String(fv.status || fv.auditStatus || ''))) continue;
       const bLow = cleanLow(fv.branch);
       if (!liveBrCalc.has(bLow)) continue;
       const bkt = getCashFormSubBucketV1046(fv);
@@ -513,6 +524,8 @@ function reconcileAuthoritativeFormsMapSyncV1046(deps = {}) {
     for (const [bLow, meta] of STATE_V1046.hisab34BranchesMeta.entries()) {
       const cur = samyakV880.STATE_V880.hisabByBranch.get(bLow) || {};
       const calc = liveBrCalc.get(bLow) || { n: 0, d: 0, e: 0 };
+      const sheetExp = Math.max(0, Number(meta.expensesSettledRs != null ? meta.expensesSettledRs : (meta.expCashRs || 0)));
+      if (sheetExp > calc.e && calc.n === 0 && calc.d === 0) calc.e = sheetExp;
       const posBal = Math.max(0, Math.round(calc.n + calc.d - calc.e));
       samyakV880.STATE_V880.hisabByBranch.set(bLow, Object.assign({}, cur, {
         sheetRow: meta.sheetRow,

@@ -39,6 +39,12 @@
         if (el.style.display !== 'none') el.style.display = 'none';
       });
     }
+    // HR!R15: Hide any Samyak-Pulse UI controls for non-HR / non-Sub-Admin / non-CMD users
+    if (!window.isSamyakPulseAuthorizedUiV1057()) {
+      document.querySelectorAll('[data-tab*="PULSE"], [data-subtab*="PULSE"], [onclick*="openSamyakPulse"]').forEach(function (el) {
+        if (el.style.display !== 'none') el.style.display = 'none';
+      });
+    }
   }
 
   // 2. Franchise!R79: Hydrate 812-City All-India Datalist / Dropdown on New Franchise B2B Lead Inputs
@@ -84,8 +90,30 @@
     document.body.appendChild(wrap);
   }
 
-  // 4. Samyak Pulse Selfie + GPS Geofencing + Monthly Calendar + Shift Modal (HR!R14)
+  // HR!R15 Strict RBAC: Samyak-Pulse is restricted strictly to HR, Sub-Admin, and CMD (and HR Module only!)
+  window.isSamyakPulseAuthorizedUiV1057 = function (optViewer) {
+    try {
+      const b = (window.STATE && window.STATE.bootstrap) || window.__SAMYAK_BOOT_V700__ || window.BOOT_DATA || {};
+      const v = (optViewer && typeof optViewer === 'object') ? optViewer : ((b && b.viewer) || {});
+      const em = String((v && v.email) || getActiveViewerEmail() || '').trim().toLowerCase();
+      if (!em || v.isPartner) return false;
+      if (v.isEffectiveCmd || v.isCmd || v.isSubAdmin || v.isHiringTeam) return true;
+      if (['mmittal2000@gmail.com', 'm.mittal2000@gmail.com', 'manish.mittal@samyakinfotech.com', 'rklodi95@gmail.com', 'monikasain223@gmail.com', 'smilewithmahak@gmail.com'].includes(em)) {
+        return true;
+      }
+      const rLow = String((v && v.role) || getActiveViewerRole() || '').toLowerCase();
+      return /\b(hr|human[\s_-]*resource|hiring|sub[\s_-]*admin|superadmin|cmd)\b/.test(rLow);
+    } catch (_e) {
+      return false;
+    }
+  };
+
+  // 4. Samyak Pulse Selfie + GPS Geofencing + Monthly Calendar + Shift Modal (HR!R14 & HR!R15)
   window.openSamyakPulseAttendanceV1048 = function () {
+    if (!window.isSamyakPulseAuthorizedUiV1057()) {
+      alert('Samyak-Pulse is strictly restricted to HR, Sub-Admin, and CMD inside the HR Module (HR!R15).');
+      return;
+    }
     const em = getActiveViewerEmail();
     openModalV1048('Samyak Pulse — Selfie + GPS Geofence Attendance, Calendar & Shifts', '<div>Loading your attendance calendar &amp; shift...</div>');
     fetch('/api/v1048/pulse/my-attendance?email=' + encodeURIComponent(em))

@@ -251,8 +251,24 @@
   // ==========================================================================
   // 5. UNIFIED STAGE LAUNCHER: PULSE · BATCHES · INFRA · HIRING · 177-COURSE AI LMS
   // ==========================================================================
+  function isPulseAllowedV680() {
+    if (typeof window.isSamyakPulseAuthorizedUiV1057 === 'function') {
+      return window.isSamyakPulseAuthorizedUiV1057();
+    }
+    var b = (window.STATE && window.STATE.bootstrap) || window.__SAMYAK_BOOT_V700__ || {};
+    var v = b.viewer || {};
+    var em = String(v.email || '').toLowerCase();
+    var r = String(v.role || '').toLowerCase();
+    if (v.isPartner) return false;
+    return Boolean(v.isEffectiveCmd || v.isCmd || v.isSubAdmin || v.isHiringTeam || ['mmittal2000@gmail.com', 'rklodi95@gmail.com', 'monikasain223@gmail.com', 'smilewithmahak@gmail.com'].indexOf(em) !== -1 || /\b(hr|hiring|sub[\s_-]*admin|cmd|superadmin)\b/.test(r));
+  }
+
   window.openSamyakPulseAndLmsHubV680 = function (tabKey) {
-    V680.activeTab = tabKey || 'PULSE';
+    var requestedTab = tabKey || (isPulseAllowedV680() ? 'PULSE' : 'BATCHES');
+    if (requestedTab === 'PULSE' && !isPulseAllowedV680()) {
+      requestedTab = 'BATCHES';
+    }
+    V680.activeTab = requestedTab;
     if (window.V71_CHROME_BAR_IDS) window.V71_CHROME_BAR_IDS.smyk680UnifiedStage = 1;
     var stage = typeof window.activateCustomStageV670 === 'function'
       ? window.activateCustomStageV670('smyk680UnifiedStage', 'V680_STAGE', tabKey === 'CLASSROOM_LMS' ? 'CLASSROOM_LMS' : 'PULSE')
@@ -297,13 +313,19 @@
     var pb = V680.pulseBoot || { geofences: [], batches: [], punchesToday: [], staffCount: 307 };
     var eco = V680.ecosystemData || { infraTickets: [], batches: pb.batches || [], absenteeCareQueue: [], hiringBench: [] };
 
-    var tabs = [
-      ['PULSE', '📍 Samyak Pulse (Offline Attendance)'],
+    var tabs = [];
+    if (isPulseAllowedV680()) {
+      tabs.push(['PULSE', '📍 Samyak Pulse (HR Only)']);
+    }
+    tabs.push(
       ['BATCHES', '🗓️ Batch Maker & Roll-Call'],
       ['INFRA', '🖥️ Infra, Lab PCs & Books'],
       ['HIRING', '💼 72h Hiring & Care Rescue'],
       ['CLASSROOM_LMS', '📚 177-Course AI Classroom / LMS']
-    ];
+    );
+    if (V680.activeTab === 'PULSE' && !isPulseAllowedV680()) {
+      V680.activeTab = 'BATCHES';
+    }
 
     var bodyHtml = '';
     if (V680.activeTab === 'PULSE') {
