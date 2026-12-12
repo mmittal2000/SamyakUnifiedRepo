@@ -1628,7 +1628,9 @@ async function tryHandleLeadOsRpcV530({ fnName, args, pool, resolveVerifiedUser,
   if (fnName === 'createOrUpdateLeadV530') {
     const p = (args && args[1]) || {};
     if (!scope.canSeeAll && scope.allowedBranches.length) {
-      p.branch = scope.allowedBranches[0];
+      const reqBrLow = String(p.branch || '').trim().toLowerCase();
+      const matchedBr = reqBrLow ? scope.allowedBranches.find(b => String(b || '').trim().toLowerCase() === reqBrLow) : null;
+      p.branch = matchedBr || scope.allowedBranches[0];
     }
     return createOrUpdateLeadWithTimelineV530(pool, p, { name: scope.name, email: scope.email });
   }
@@ -1776,9 +1778,11 @@ async function tryHandleLeadOsRpcV530({ fnName, args, pool, resolveVerifiedUser,
       const mob = cols.map(cleanMob10V530).find(Boolean);
       if (!mob) continue;
       const nm = sanitizeNoDemoV530(cols[0] && !cleanMob10V530(cols[0]) ? cols[0] : 'Seminar Prospect');
+      const reqBrLow530 = String(p.branch || '').trim().toLowerCase();
+      const matchedScopedBr530 = reqBrLow530 ? scope.allowedBranches.find(b => String(b || '').trim().toLowerCase() === reqBrLow530) : null;
       const br = scope.canSeeAll
         ? routeLeadBranchV530({ branchHint: p.branch || '', cityOrPin: cols[2] || '' })
-        : (scope.allowedBranches[0] || 'RJ - Jaipur - Corporate Office (Sodala)');
+        : (matchedScopedBr530 || scope.allowedBranches[0] || 'RJ - Jaipur - Corporate Office (Sodala)');
       const rawId = 'RAW-' + Date.now() + '-' + added;
       await pool.query(
         `INSERT INTO mumbai_leados_raw_pool_v530

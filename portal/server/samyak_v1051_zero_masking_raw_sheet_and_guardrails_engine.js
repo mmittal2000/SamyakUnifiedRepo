@@ -103,6 +103,14 @@ const CANONICAL_PORTAL_ACCESS_OVERRIDES_V1051 = [
     allowedBranches: ['ALL'],
     active: true,
     notes: 'Audit Role Across ALL Branches (Zero Student Delete Permission)'
+  },
+  {
+    email: 'gangwalkarishma59@gmail.com',
+    staffName: 'JP - Karishma Gangwal',
+    role: 'Counselor',
+    allowedBranches: ['RJ - Jaipur - Jagatpura', 'RJ - Jaipur - Sanganer'],
+    active: true,
+    notes: 'Students!R123: Shifted primary branch to RJ - Jaipur - Jagatpura with dual-branch visibility (Jagatpura + Sanganer)'
   }
 ];
 
@@ -770,6 +778,13 @@ async function ensureV1051TablesAndBootSync(pool, deps) {
           'v10.5.1-PortalAccess-SingleMaster'
         ]
       );
+      if (item.active && Array.isArray(item.allowedBranches) && item.allowedBranches.length > 0) {
+        const joinedBr = item.allowedBranches.join(', ').slice(0, 240);
+        await pool.query(
+          `UPDATE staff_users SET branch_code = $1, full_name = $2 WHERE LOWER(TRIM(email)) = $3`,
+          [joinedBr, item.staffName, item.email]
+        ).catch(() => {});
+      }
     }
   } catch (_ePg) {}
 }

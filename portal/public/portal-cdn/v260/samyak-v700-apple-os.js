@@ -164,7 +164,21 @@
   function renderAdminBranchScopeBarV733() {
     const bs = STATE.bootstrap || {};
     const viewer = bs.viewer || {};
-    if (!viewer.isEffectiveCmd && !viewer.isSubAdmin) return '';
+    if (!viewer.isEffectiveCmd && !viewer.isSubAdmin) {
+      const assigned = Array.isArray(viewer.allowedBranches) ? viewer.allowedBranches.filter(Boolean) : [];
+      if (viewer.canViewAllBranches || assigned.length <= 1) return '';
+      const sc = STATE.adminBranchScope || 'ALL';
+      return `
+        <div class="adm733-branch-bar" id="smyk733MultiBranchBar">
+          <div class="adm733-seg-pills">
+            <span style="font-size:12px;font-weight:900;color:#1e293b;margin-right:4px;">📍 Assigned Branches:</span>
+            <button type="button" class="adm733-seg-btn ${sc === 'ALL' ? 'active' : ''}" onclick="window.setAdminBranchScopeV733('ALL')">🌐 All Assigned Branches (${assigned.length})</button>
+            ${assigned.map(b => `<button type="button" class="adm733-seg-btn ${sc === b ? 'active' : ''}" onclick="window.setAdminBranchScopeV733('${esc(b).replace(/'/g, "\\'")}')">🏢 ${esc(b)}</button>`).join('')}
+          </div>
+          ${sc !== 'ALL' ? `<button type="button" class="btn700 btn700-soft" style="padding:5px 9px;font-size:11.5px;" onclick="window.setAdminBranchScopeV733('ALL')">✕ Show All Assigned</button>` : ''}
+        </div>
+      `;
+    }
     const det = bs.allBranchesDetailed || [];
     const boList = det.filter(x => x.isBrandOwned);
     const prList = det.filter(x => !x.isBrandOwned);
@@ -200,6 +214,11 @@
     STATE.adminBranchScope = v;
     if (v === 'ALL') {
       STATE.studentFilters.branch = 'ALL';
+      if (STATE.v751 && STATE.v751.subFormsFilter) STATE.v751.subFormsFilter.branch = 'ALL';
+      if (STATE.v751 && STATE.v751.certFilter) STATE.v751.certFilter.branch = 'ALL';
+      if (STATE.v760) STATE.v760.cashBranch = 'ALL';
+      if (STATE.v790) STATE.v790.cashBranch = 'ALL';
+      if (STATE.v800) STATE.v800.deskBranch = 'ALL';
       STATE.dmSegment = 'ALL';
       STATE.dmSelectedBranch = '';
     } else if (v === 'BRAND_OWNED') {
@@ -212,11 +231,44 @@
       STATE.dmSelectedBranch = '';
     } else {
       STATE.studentFilters.branch = v;
+      if (STATE.v751 && STATE.v751.subFormsFilter) STATE.v751.subFormsFilter.branch = v;
+      if (STATE.v751 && STATE.v751.certFilter) STATE.v751.certFilter.branch = v;
+      if (STATE.v760) STATE.v760.cashBranch = v;
+      if (STATE.v790) STATE.v790.cashBranch = v;
+      if (STATE.v800) STATE.v800.deskBranch = v;
       STATE.dmSegment = 'ALL';
       STATE.dmSelectedBranch = v;
     }
     renderActiveStage();
   };
+
+  function clearStaleSingleBranchCacheForMultiBranchV1053(bs) {
+    try {
+      const v = (bs && bs.viewer) || {};
+      const brs = Array.isArray(v.allowedBranches) ? v.allowedBranches.filter(Boolean) : [];
+      if (!v.canViewAllBranches && brs.length > 1) {
+        const em = String(v.email || '').trim().toLowerCase();
+        const sigKey = 'smyk_multi_br_sig_v1053_' + em;
+        const curSig = brs.join('|');
+        const prevSig = localStorage.getItem(sigKey) || '';
+        if (prevSig !== curSig) {
+          // Clear any cached single-branch default lock in localStorage/sessionStorage
+          ['smyk_selected_branch', 'smyk_active_branch', 'smyk_branch_filter', 'smyk700_branch_scope'].forEach(k => {
+            try { localStorage.removeItem(k); } catch (_e) {}
+            try { sessionStorage.removeItem(k); } catch (_e) {}
+          });
+          STATE.adminBranchScope = 'ALL';
+          if (STATE.studentFilters) STATE.studentFilters.branch = 'ALL';
+          if (STATE.v751 && STATE.v751.subFormsFilter) STATE.v751.subFormsFilter.branch = 'ALL';
+          if (STATE.v751 && STATE.v751.certFilter) STATE.v751.certFilter.branch = 'ALL';
+          if (STATE.v760) STATE.v760.cashBranch = 'ALL';
+          if (STATE.v790) STATE.v790.cashBranch = 'ALL';
+          if (STATE.v800) STATE.v800.deskBranch = 'ALL';
+          try { localStorage.setItem(sigKey, curSig); } catch (_e) {}
+        }
+      }
+    } catch (_eClr) {}
+  }
 
   async function apiGet(path, cacheKey) {
     const effectiveEm = STATE.previewEmail || STATE.realEmail || STATE.email;
@@ -7598,6 +7650,7 @@ async function renderInfraStage(stage) {
         apiGet('/api/v71/gamification', 'gam_v71').catch(() => null)
       ]);
       STATE.bootstrap = bs;
+      clearStaleSingleBranchCacheForMultiBranchV1053(bs);
       if (gam) STATE.gamification = gam;
       apiGet('/api/v70/fees', 'fees_177').catch(() => {});
     } catch (_e) {
@@ -9047,7 +9100,7 @@ async function renderInfraStage(stage) {
         <div class="smyk751-field-grid">
           <label style="font-size:12px;font-weight:800;">Branch
             <select id="smyk760CashBrSel" class="filter700-select" style="width:100%;margin-top:3px;" onchange="STATE.v760.cashBranch=this.value;renderActiveStage()">
-              ${viewer.canViewAllBranches ? `<option value="ALL">🌐 Select / Filter Branch</option>` : ''}
+              ${(viewer.canViewAllBranches || branches.length > 1) ? `<option value="ALL">${viewer.canViewAllBranches ? '🌐 Select / Filter Branch' : `📍 All Assigned Branches (${branches.length})`}</option>` : ''}
               ${branches.map(b => `<option value="${esc(b)}" ${brF === b ? 'selected' : ''}>${esc(b)}</option>`).join('')}
             </select>
           </label>
@@ -11809,7 +11862,7 @@ async function renderInfraStage(stage) {
       <div class="card700" style="margin-bottom:14px;">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
           <h3 style="margin:0;font-size:16px;font-weight:900;">🏢 Branch-Wise Cash in Hand Passbook (+Cash New + Cash Due − Cash Exp = Balance)</h3>
-          ${brF !== 'ALL' && viewer.canViewAllBranches ? `<button type="button" class="btn700 btn700-soft" style="font-size:11.5px;" onclick="window.STATE.v790.cashBranch='ALL';window.rerenderActiveCashSurfaceV790(true)">🌐 Show All Branches</button>` : ''}
+          ${brF !== 'ALL' && (viewer.canViewAllBranches || allowedBranches.length > 1) ? `<button type="button" class="btn700 btn700-soft" style="font-size:11.5px;" onclick="window.STATE.v790.cashBranch='ALL';window.rerenderActiveCashSurfaceV790(true)">🌐 Show All ${viewer.canViewAllBranches ? 'Branches' : 'Assigned Branches'}</button>` : ''}
         </div>
         <div class="tbl700-wrap" style="max-height:320px;overflow-y:auto;">
           <table class="tbl700">

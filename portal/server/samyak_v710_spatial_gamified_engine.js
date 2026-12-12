@@ -846,7 +846,7 @@ function buildCompleteHiringCockpitV710(viewer, query = {}, allStudentsSample = 
     ? allReqs
     : allReqs.filter(r =>
         (r.requestedByEmail && r.requestedByEmail.toLowerCase() === cleanStr(viewer.email).toLowerCase()) ||
-        (Array.isArray(viewer.allowedBranches) && viewer.allowedBranches.includes(r.branch))
+        (Array.isArray(viewer.allowedBranches) && (samyakV700 && typeof samyakV700.branchMatchesAllowedV733 === 'function' ? samyakV700.branchMatchesAllowedV733(r.branch, viewer.allowedBranches) : viewer.allowedBranches.includes(r.branch)))
       );
 
   if (canSeeFull && requestedRecruiter && requestedRecruiter.toUpperCase() !== 'ALL') {
@@ -1436,7 +1436,7 @@ function mountV710Routes(app, getPool, samyakV700, razorpayAutoFeeV693) {
       await pool.query(
         `INSERT INTO staff_users (email, full_name, role, branch_code) VALUES ($1,$2,$3,$4)
          ON CONFLICT (email) DO UPDATE SET role = EXCLUDED.role, branch_code = EXCLUDED.branch_code`,
-        [targetEm, newRec.staffName, newRec.role, newRec.allowedBranches[0].slice(0, 120)]
+        [targetEm, newRec.staffName, newRec.role, (Array.isArray(newRec.allowedBranches) ? newRec.allowedBranches.join(', ') : String(newRec.allowedBranches || '')).slice(0, 240)]
       ).catch(() => {});
     }
     awardXpInternal(viewer.email, 25, 'STAFF_ONBOARDING_APPROVED');

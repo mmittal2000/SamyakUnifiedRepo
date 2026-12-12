@@ -261,11 +261,52 @@ const MEM_STORE_V700 = {
 // ----------------------------------------------------------------------------
 // 2. ROLE & PERMISSION CLASSIFIER ("People See Only What Matters To Them")
 // ----------------------------------------------------------------------------
+function normalizeMultiAllowedBranchesV1053(rawVal) {
+  const rawArr = Array.isArray(rawVal) ? rawVal : (rawVal ? [rawVal] : []);
+  const out = [];
+  const seen = new Set();
+  for (const item of rawArr) {
+    const parts = String(item == null ? '' : item).split(/[,;|\n]+/);
+    for (const p of parts) {
+      const cleaned = cleanStr(p);
+      if (!cleaned) continue;
+      if (/^all$/i.test(cleaned)) continue;
+      const canon = humanizeBranchV734(cleaned) || cleaned;
+      const k = cleanLow(canon);
+      if (!seen.has(k)) {
+        seen.add(k);
+        out.push(canon);
+      }
+    }
+  }
+  return out;
+}
+
+function resolveEffectiveUserRecordV1053(userList, emLow) {
+  const base = userList.find(u => u && u.active !== false && cleanLow(u.email) === emLow) || null;
+  const ovMap = v760Engine && v760Engine.STATE_V760 && v760Engine.STATE_V760.userOverridesByEmail;
+  const ov = (ovMap && typeof ovMap.get === 'function') ? ovMap.get(emLow) : null;
+  if (ov) {
+    if (ov.active === false) return null;
+    const merged = Object.assign({}, base || {}, ov);
+    if (Array.isArray(ov.allowedBranches) && ov.allowedBranches.length > 0) {
+      if (ov.allowedBranches.some(b => /^all$/i.test(cleanStr(b)))) {
+        merged.canViewAllBranches = true;
+        merged.allowedBranches = [];
+      } else {
+        merged.allowedBranches = normalizeMultiAllowedBranchesV1053(ov.allowedBranches);
+      }
+    }
+    return merged;
+  }
+  return base;
+}
+
 function classifyViewerAccessV700(rawEmail, overrideRole, rawRealEmail) {
   const userList = Array.isArray(seedAccessV445.users) ? seedAccessV445.users : [];
   const requestedEmail = cleanLow(rawEmail || 'mmittal2000@gmail.com');
   const realEmail = cleanLow(rawRealEmail || requestedEmail || 'mmittal2000@gmail.com');
-  const realMatched = userList.find(u => u && u.active !== false && cleanLow(u.email) === realEmail) || null;
+  const realMatched = resolveEffectiveUserRecordV1053(userList, realEmail);
 
   const isRealAuthCmd = CMD_EMAILS_V700.has(realEmail);
   const isRealAuthSubAdmin = !isRealAuthCmd && (SUBADMIN_EMAILS_V700.has(realEmail) || (realMatched && cleanLow(realMatched.role).includes('sub-admin')));
@@ -283,7 +324,7 @@ function classifyViewerAccessV700(rawEmail, overrideRole, rawRealEmail) {
     email = requestedEmail;
     safeOverrideRole = cleanStr(overrideRole || '');
   } else if (canUseViewAs) {
-    const candTarget = userList.find(u => u && u.active !== false && cleanLow(u.email) === requestedEmail) || null;
+    const candTarget = resolveEffectiveUserRecordV1053(userList, requestedEmail);
     const candRoleLow = cleanLow((candTarget && candTarget.role) || overrideRole || '');
     const isBranchLevelCand =
       /^(branch|counselor|partner|branch-manager)$/i.test(candRoleLow.trim()) &&
@@ -303,7 +344,7 @@ function classifyViewerAccessV700(rawEmail, overrideRole, rawRealEmail) {
     }
   }
 
-  const matched = userList.find(u => u && u.active !== false && cleanLow(u.email) === email) || null;
+  const matched = resolveEffectiveUserRecordV1053(userList, email);
   const rawRoleFromRecord = safeOverrideRole || (matched ? cleanStr(matched.role) : 'Counselor');
   const rolesArray = v760Engine.parseCompoundRolesV760(rawRoleFromRecord, safeOverrideRole ? '' : email);
 
@@ -373,7 +414,7 @@ function classifyViewerAccessV700(rawEmail, overrideRole, rawRealEmail) {
     ? 'HEAD_SALES_AND_SUPPORT'
     : (isFranchiseSupportOnly ? 'SUPPORT_ONLY' : (isFranchisePartnerScoped ? 'SALES_AND_SUPPORT' : ''));
 
-  let allowedBranches = matched && Array.isArray(matched.allowedBranches) ? matched.allowedBranches.slice() : [];
+  let allowedBranches = matched ? normalizeMultiAllowedBranchesV1053(matched.allowedBranches || matched.branches || []) : [];
   if (isArpita) allowedBranches = ARPITA_BRANCH_BENCHMARKS_V700.map(x => x.branch);
   if (isMamta && allowedBranches.length === 0) allowedBranches = MAMTA_BRANCH_BENCHMARKS_V700.map(x => x.branch);
 
@@ -2307,7 +2348,7 @@ function buildSmartHiringWorkspaceV700(viewer) {
     ? allReqs
     : allReqs.filter(r =>
         cleanLow(r.raisedByEmail || '') === viewer.email ||
-        (viewer.allowedBranches || []).includes(cleanStr(r.branch || r.Branch))
+        branchMatchesAllowedV733(cleanStr(r.branch || r.Branch), viewer.allowedBranches || [])
       );
 
   return {
@@ -2442,7 +2483,7 @@ function buildDmAndReviewsWorkspaceV700(viewer, selectedBranch, segmentFilter = 
     : ['RJ - Jaipur - Vaishali Nagar'];
   let visibleBranches = viewer.canSeeAllReviewsAndNegativeQueue
     ? allEntries
-    : allEntries.filter(b => ownFallback.includes(b.branch));
+    : allEntries.filter(b => branchMatchesAllowedV733(b.branch, ownFallback));
   if (visibleBranches.length === 0 && !viewer.canSeeAllReviewsAndNegativeQueue) {
     visibleBranches = allEntries.slice(0, 1);
   }
@@ -2718,7 +2759,7 @@ function buildLeadsMerittoWorkspaceV700(viewer) {
     { id: 'LD-9085', name: 'Amanpreet Kaur', course: 'AutoCAD & Revit Interior', branch: 'HR - Gurugram - Sector-14', source: 'Justdial', stage: 'FOLLOW_UP_DUE', ageMin: 29, aiCoach: 'Share Architecture Capstone portfolio & invite with parent for Technical Team Consultation.' }
   ];
   const visible = (!viewer.canViewAllBranches && viewer.allowedBranches.length > 0)
-    ? leadsList.filter(l => viewer.allowedBranches.includes(l.branch || l.center))
+    ? leadsList.filter(l => branchMatchesAllowedV733(l.branch || l.center, viewer.allowedBranches))
     : leadsList;
   return {
     merittoIntelSummary: {
@@ -2925,7 +2966,7 @@ function mountV700Routes(app, getPool) {
       allBranchesList: viewer.canViewAllBranches ? allBrUnion : (viewer.allowedBranches.length ? viewer.allowedBranches : allBrUnion),
       allBranchesDetailed: (viewer.isEffectiveCmd || viewer.isSubAdmin || viewer.isAfrozOrDm || viewer.isFranchiseTeam || viewer.canViewAllBranches)
         ? allBranchesDetailed
-        : allBranchesDetailed.filter(x => viewer.allowedBranches.includes(x.branch)),
+        : allBranchesDetailed.filter(x => branchMatchesAllowedV733(x.branch, viewer.allowedBranches)),
       adminBranchCounts: {
         total: allBranchesDetailed.length,
         brandOwned: allBranchesDetailed.filter(x => x.isBrandOwned).length,
@@ -2965,9 +3006,9 @@ function mountV700Routes(app, getPool) {
         if (!bc || /^(all|hq|hq_default|head_office)$/i.test(bc) || ['cmd', 'sub-admin', 'hq', 'accounts', 'audit'].includes(rl)) {
           viewer.canViewAllBranches = true;
         } else {
-          const canon = humanizeBranchV734(bc);
-          if (canon) {
-            viewer.allowedBranches = [canon];
+          const parsedBrs = normalizeMultiAllowedBranchesV1053(bc);
+          if (parsedBrs.length > 0) {
+            viewer.allowedBranches = parsedBrs;
             /* v7.5.1: keep deactivated accounts inactive unless explicitly approved */
           }
         }
@@ -3692,8 +3733,7 @@ function mountV700Routes(app, getPool) {
 
     // Enforce branch RBAC for branch-scoped staff / franchise partners
     if (!viewer.canViewAllBranches && Array.isArray(viewer.allowedBranches) && viewer.allowedBranches.length > 0) {
-      const allowedLow = new Set(viewer.allowedBranches.map(b => cleanLow(b)));
-      allPool = allPool.filter(l => l.isVoiceCaptured || allowedLow.has(cleanLow(l.branch)));
+      allPool = allPool.filter(l => l.isVoiceCaptured || branchMatchesAllowedV733(l.branch, viewer.allowedBranches));
     }
 
     const classifyLeadQueue = (l) => {

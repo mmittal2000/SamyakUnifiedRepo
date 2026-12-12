@@ -4562,18 +4562,26 @@ async function tryHandleVoiceAiRpcV510({ fnName, args, pool, resolveVerifiedUser
     if (dept === 'FRANCHISE' && !scope.canSeeAll && !scope.isFranchiseAcl) {
       return { ok: false, error: 'Only HQ Franchise Leadership can launch Franchise campaigns.' };
     }
-    const targetBranch = scope.canSeeAll ? String(p.targetBranch || 'ALL') : scope.allowedBranches[0];
+    const reqBrV510 = String(p.targetBranch || '').trim();
+    const matchedScopedBrV510 = reqBrV510 && reqBrV510 !== 'ALL'
+      ? scope.allowedBranches.find(b => String(b || '').trim().toLowerCase() === reqBrV510.toLowerCase())
+      : null;
+    const targetBranch = scope.canSeeAll
+      ? String(p.targetBranch || 'ALL')
+      : (matchedScopedBrV510 || (scope.allowedBranches.length > 1 && (!reqBrV510 || reqBrV510 === 'ALL') ? 'ALL_ASSIGNED' : scope.allowedBranches[0]));
     const dailyCap = Math.min(10000, Math.max(25, parseInt(p.dailyCap || '500', 10) || 500));
     const campId = 'VCAMP-' + Date.now();
-    const title = String(p.title || `${wf} — ${targetBranch}`).slice(0, 140);
+    const title = String(p.title || `${wf} — ${targetBranch === 'ALL_ASSIGNED' ? scope.allowedBranches.join(' + ') : targetBranch}`).slice(0, 140);
 
     let estTargets = dailyCap;
     if (pool && wf === 'STUDENT_FEE_WALKIN') {
       const q = await pool.query(
         targetBranch === 'ALL'
           ? `SELECT COUNT(*)::int AS c FROM admissions WHERE COALESCE(gross_booked_fee, 0) - COALESCE(total_paid, 0) > 100`
-          : `SELECT COUNT(*)::int AS c FROM admissions WHERE LOWER(TRIM(branch)) = LOWER(TRIM($1)) AND COALESCE(gross_booked_fee, 0) - COALESCE(total_paid, 0) > 100`,
-        targetBranch === 'ALL' ? [] : [targetBranch]
+          : (targetBranch === 'ALL_ASSIGNED'
+            ? `SELECT COUNT(*)::int AS c FROM admissions WHERE LOWER(TRIM(branch)) = ANY($1::text[]) AND COALESCE(gross_booked_fee, 0) - COALESCE(total_paid, 0) > 100`
+            : `SELECT COUNT(*)::int AS c FROM admissions WHERE LOWER(TRIM(branch)) = LOWER(TRIM($1)) AND COALESCE(gross_booked_fee, 0) - COALESCE(total_paid, 0) > 100`),
+        targetBranch === 'ALL' ? [] : (targetBranch === 'ALL_ASSIGNED' ? [scope.allowedBranches.map(b => String(b || '').trim().toLowerCase())] : [targetBranch])
       ).catch(() => ({ rows: [{ c: dailyCap }] }));
       estTargets = Math.min(dailyCap, Math.max(1, (q.rows[0] && q.rows[0].c) || dailyCap));
     }

@@ -768,17 +768,45 @@ async function ensureV760Tables(pool) {
     `);
     STATE_V760.tablesReady = true;
 
-    // Hydrate persisted user overrides & corrections
+    // Hydrate persisted user overrides & corrections (sync multi-branch overrides into seedAccessV445.users too!)
     const uRes = await pool.query(`SELECT * FROM samyak_portal_users_override_v760`);
+    const seedUsersArr = Array.isArray(seedAccessV445.users) ? seedAccessV445.users : [];
     for (const r of (uRes.rows || [])) {
-      STATE_V760.userOverridesByEmail.set(cleanLow(r.email), {
-        email: cleanLow(r.email),
+      const emLow = cleanLow(r.email);
+      const rawBrs = Array.isArray(r.allowed_branches_json) ? r.allowed_branches_json : [];
+      const flatBrs = [];
+      const seenB = new Set();
+      for (const bItem of rawBrs) {
+        for (const part of String(bItem == null ? '' : bItem).split(/[,;|\n]+/)) {
+          const t = cleanStr(part);
+          if (t && !seenB.has(t.toLowerCase())) { seenB.add(t.toLowerCase()); flatBrs.push(t); }
+        }
+      }
+      const ovObj = {
+        email: emLow,
         staffName: cleanStr(r.staff_name),
         role: cleanStr(r.role),
-        allowedBranches: Array.isArray(r.allowed_branches_json) ? r.allowed_branches_json : [],
+        allowedBranches: flatBrs,
         permissions: r.permissions_json || {},
         active: r.active !== false
-      });
+      };
+      STATE_V760.userOverridesByEmail.set(emLow, ovObj);
+      const hitSeed = seedUsersArr.find(u => u && cleanLow(u.email) === emLow);
+      if (hitSeed) {
+        if (ovObj.staffName) { hitSeed.staffName = ovObj.staffName; hitSeed.name = ovObj.staffName; }
+        if (ovObj.role) hitSeed.role = ovObj.role;
+        if (flatBrs.length > 0) {
+          if (flatBrs.some(x => /^all$/i.test(x))) {
+            hitSeed.canViewAllBranches = true;
+            hitSeed.allowedBranches = [];
+            hitSeed.branches = [];
+          } else {
+            hitSeed.allowedBranches = flatBrs.slice();
+            hitSeed.branches = flatBrs.slice();
+          }
+        }
+        hitSeed.active = ovObj.active;
+      }
     }
     const cRes = await pool.query(`SELECT * FROM samyak_corrections_queue_v760`);
     for (const r of (cRes.rows || [])) {
@@ -1260,7 +1288,8 @@ function mountV760Routes(app, getPool, deps = {}) {
       const allowed = (viewer.allowedBranches && viewer.allowedBranches.length) ? viewer.allowedBranches : [];
       unsettledCash = unsettledCash.filter(f => v700Api.branchMatchesAllowedV733(f.branch, allowed));
       settledHistory = settledHistory.filter(f => v700Api.branchMatchesAllowedV733(f.branch, allowed));
-    } else if (branchFilter && branchFilter !== 'ALL') {
+    }
+    if (branchFilter && branchFilter !== 'ALL') {
       unsettledCash = unsettledCash.filter(f => v700Api.branchMatchesAllowedV733(f.branch, [branchFilter]));
       settledHistory = settledHistory.filter(f => v700Api.branchMatchesAllowedV733(f.branch, [branchFilter]));
     }

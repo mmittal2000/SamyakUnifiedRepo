@@ -15014,6 +15014,14 @@ row8[7] = 'RJ-AjayNagar';
 row8[2] = 'Audit';
 row8[3] = 'ALL';
 row8[5] = 'YES';
+} else if (emLow === 'gangwalkarishma59@gmail.com') {
+row8[1] = 'JP - Karishma Gangwal';
+row8[2] = 'Counselor';
+row8[3] = 'RJ - Jaipur - Jagatpura, RJ - Jaipur - Sanganer';
+row8[5] = 'YES';
+if (row8[6].indexOf('Students!R123') === -1) {
+row8[6] = (row8[6] ? row8[6] + ' | ' : '') + 'Students!R123: Shifted to Jagatpura (Dual Branch: Jagatpura + Sanganer)';
+}
 }
 canonMatrix.push(row8);
 }

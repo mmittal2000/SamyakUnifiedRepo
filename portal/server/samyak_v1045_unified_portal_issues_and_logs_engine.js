@@ -752,21 +752,30 @@ function mountSamyakV1045Routes(app, deps) {
     const branchFilter = cleanStr((req.query && req.query.branch) || 'ALL');
 
     let viewer = { canViewAllBranches: true, allowedBranches: [], isPartner: false };
-    if (samyakV700 && typeof samyakV700.resolveViewerFromReqV700 === 'function') {
+    if (samyakV700 && typeof samyakV700.classifyViewerAccessV700 === 'function') {
+      const qEm = cleanStr((req.query && req.query.email) || req.headers['x-samyak-user'] || req.headers['x-samyak-email'] || 'mmittal2000@gmail.com');
+      const qReal = cleanStr((req.query && req.query.realEmail) || req.headers['x-samyak-real-user'] || qEm);
+      const qRole = cleanStr((req.query && req.query.viewAsRole) || req.headers['x-samyak-view-as-role'] || '');
+      try { viewer = samyakV700.classifyViewerAccessV700(qEm, qRole, qReal); } catch (_eV) {}
+    } else if (samyakV700 && typeof samyakV700.resolveViewerFromReqV700 === 'function') {
       try { viewer = await samyakV700.resolveViewerFromReqV700(req); } catch (_eV) {}
     }
+    const matchesAllowedBr1045 = (brVal, list) => (
+      samyakV700 && typeof samyakV700.branchMatchesAllowedV733 === 'function'
+        ? samyakV700.branchMatchesAllowedV733(brVal, list)
+        : (list || []).some(ab => cleanLow(ab) === cleanLow(brVal))
+    );
 
     const rows = [];
     for (const f of fmap.values()) {
       if (!f || cleanStr(f.formType).toUpperCase() !== 'BRAND_GOVT_EXAM') continue;
       if (!viewer.canViewAllBranches && Array.isArray(viewer.allowedBranches) && viewer.allowedBranches.length > 0) {
-        const bLow = cleanLow(f.branch);
-        if (!viewer.allowedBranches.some(ab => cleanLow(ab) === bLow)) continue;
+        if (!matchesAllowedBr1045(f.branch, viewer.allowedBranches)) continue;
       }
       const p = (f.payload && typeof f.payload === 'object') ? f.payload : {};
       const examBody = cleanStr(p.examBody || f.examBody || 'NSDC (Skill India)');
       if (bodyFilter && bodyFilter !== 'all' && !cleanLow(examBody).includes(bodyFilter)) continue;
-      if (branchFilter && branchFilter !== 'ALL' && cleanLow(f.branch) !== cleanLow(branchFilter)) continue;
+      if (branchFilter && branchFilter !== 'ALL' && !matchesAllowedBr1045(f.branch, [branchFilter])) continue;
 
       const row = {
         formId: cleanStr(f.formId),
@@ -807,9 +816,12 @@ function mountSamyakV1045Routes(app, deps) {
       const seenEids = new Set(rows.map(r => cleanLow(r.enrolmentId + '|' + r.examBody)));
       for (const b of live735.brandExamsById.values()) {
         if (!b) continue;
+        if (!viewer.canViewAllBranches && Array.isArray(viewer.allowedBranches) && viewer.allowedBranches.length > 0) {
+          if (!matchesAllowedBr1045(b.branch, viewer.allowedBranches)) continue;
+        }
         const key = cleanLow(cleanStr(b.enrolmentId) + '|' + cleanStr(b.examBody));
         if (seenEids.has(key)) continue;
-        if (branchFilter && branchFilter !== 'ALL' && cleanLow(b.branch) !== cleanLow(branchFilter)) continue;
+        if (branchFilter && branchFilter !== 'ALL' && !matchesAllowedBr1045(b.branch, [branchFilter])) continue;
         rows.push({
           formId: cleanStr(b.appId),
           submittedDate: cleanStr(b.submittedDate),
