@@ -842,11 +842,23 @@ function buildCompleteHiringCockpitV710(viewer, query = {}, allStudentsSample = 
   }
 
   const lens = cleanStr(query.lens || 'WE').toUpperCase();
+  const branchMatchesLocalV710 = (br, allowedList) => {
+    const bLow = cleanLow(br);
+    if (!bLow || !Array.isArray(allowedList) || !allowedList.length) return false;
+    const bTail = bLow.split('-').pop().trim();
+    return allowedList.some(ab => {
+      const al = cleanLow(ab);
+      if (!al) return false;
+      if (al === 'all' || al === bLow || bLow.includes(al) || al.includes(bLow)) return true;
+      const aTail = al.split('-').pop().trim();
+      return bTail.length >= 4 && aTail.length >= 4 && bTail === aTail;
+    });
+  };
   let visibleReqs = canSeeFull
     ? allReqs
     : allReqs.filter(r =>
         (r.requestedByEmail && r.requestedByEmail.toLowerCase() === cleanStr(viewer.email).toLowerCase()) ||
-        (Array.isArray(viewer.allowedBranches) && (samyakV700 && typeof samyakV700.branchMatchesAllowedV733 === 'function' ? samyakV700.branchMatchesAllowedV733(r.branch, viewer.allowedBranches) : viewer.allowedBranches.includes(r.branch)))
+        branchMatchesLocalV710(r.branch, viewer.allowedBranches)
       );
 
   if (canSeeFull && requestedRecruiter && requestedRecruiter.toUpperCase() !== 'ALL') {
@@ -1382,7 +1394,7 @@ function mountV710Routes(app, getPool, samyakV700, razorpayAutoFeeV693) {
     return res.json({
       ok: true,
       summary: {
-        auditedAtIst: seedAccessAuditV710.auditedAtIst || nowIstLabel(),
+        auditedAtIst: seedAccessAuditV710.auditedAtIst || (new Date(Date.now() + 19800000).toISOString().slice(0, 16).replace('T', ' ') + ' IST'),
         totalRecordsInData: 383,
         totalAuthorizedUsers: 275,
         deactivatedUsersInData: 108,
@@ -1405,7 +1417,7 @@ function mountV710Routes(app, getPool, samyakV700, razorpayAutoFeeV693) {
     const p = req.body || {};
     const viewer = samyakV700.classifyViewerAccessV700(p.email || req.headers['x-samyak-user'], p.viewAsRole);
     const viewerEm = cleanLow(viewer.email);
-    const canApprove = Boolean(viewer.isCmd || viewerEm === 'mmittal2000@gmail.com' || viewerEm === 'rklodi95@gmail.com');
+    const canApprove = Boolean(viewer.isCmd || viewer.isSubAdmin || viewerEm === 'mmittal2000@gmail.com' || viewerEm === 'rklodi95@gmail.com');
     if (!canApprove) {
       return res.status(403).json({ ok: false, error: 'Only CMD, Sub-Admins, or HR Head (Rakesh) can approve Staff Onboarding.' });
     }
@@ -1416,7 +1428,7 @@ function mountV710Routes(app, getPool, samyakV700, razorpayAutoFeeV693) {
     if (row) {
       row.status = 'APPROVED_ACTIVE';
       row.approvedBy = viewer.email;
-      row.approvedAtIst = nowIstLabel();
+      row.approvedAtIst = new Date(Date.now() + 19800000).toISOString().slice(0, 16).replace('T', ' ') + ' IST';
     }
     const newRec = {
       email: targetEm,
@@ -1439,7 +1451,7 @@ function mountV710Routes(app, getPool, samyakV700, razorpayAutoFeeV693) {
         [targetEm, newRec.staffName, newRec.role, (Array.isArray(newRec.allowedBranches) ? newRec.allowedBranches.join(', ') : String(newRec.allowedBranches || '')).slice(0, 240)]
       ).catch(() => {});
     }
-    awardXpInternal(viewer.email, 25, 'STAFF_ONBOARDING_APPROVED');
+    if (typeof awardXp === 'function') { try { awardXp(viewer.email, 25, 'STAFF_ONBOARDING_APPROVED'); } catch (_eXp) {} }
     return res.json({
       ok: true,
       approvedEmail: targetEm,

@@ -8448,7 +8448,13 @@ async function renderInfraStage(stage) {
       const r = await apiPost('/api/v735/forms/submit', { formType: formId, idempotencyKey, payload }, 'SUBMIT_FORM_' + formId);
 
       if (!r || !r.ok) {
-        return toast((r && r.error) || 'Please check the entered details and try again', 'warn');
+        const errMsg = (r && r.error) || 'Please check the entered details and try again.';
+        toast(`⚠️ ${errMsg}`, 'warn');
+        const errBox = document.getElementById('smyk751FormResultBox');
+        if (errBox) {
+          errBox.innerHTML = `<div style="background:#fef2f2;border:1.5px solid #fca5a5;border-radius:12px;padding:11px 14px;color:#991b1b;font-size:13px;font-weight:800;">⚠️ Submission Not Saved: ${esc(errMsg)}</div>`;
+        }
+        return;
       }
 
       submitSucceeded = true;
@@ -8623,7 +8629,7 @@ async function renderInfraStage(stage) {
             <label style="font-size:12px;font-weight:700;">Student Name<input id="smyk751EditName" class="filter700-input" style="width:100%;min-width:0;margin-top:3px;" value="${esc(editingItem.studentName)}"/></label>
             <label style="font-size:12px;font-weight:700;">Official Course Title<input id="smyk751EditCourse" class="filter700-input" style="width:100%;min-width:0;margin-top:3px;" value="${esc(editingItem.officialCertCourse || editingItem.course)}"/></label>
             <label style="font-size:12px;font-weight:700;">Start Date<input id="smyk751EditStart" type="date" class="filter700-input" style="width:100%;min-width:0;margin-top:3px;" value="${esc(String(editingItem.startDate || '').slice(0,10))}"/></label>
-            <label style="font-size:12px;font-weight:700;">Completion Date<input id="smyk751EditEnd" type="date" class="filter700-input" style="width:100%;min-width:0;margin-top:3px;" value="${esc(String(editingItem.endDate || '2026-12-07').slice(0,10))}"/></label>
+            <label style="font-size:12px;font-weight:700;">Completion Date<input id="smyk751EditEnd" type="date" class="filter700-input" style="width:100%;min-width:0;margin-top:3px;" value="${esc(String(editingItem.endDate || new Date(Date.now() + 19800000).toISOString().slice(0, 10)).slice(0,10))}"/></label>
             <label style="font-size:12px;font-weight:700;">Canonical Onboarded Trainer<input id="smyk751EditFac" class="filter700-input" style="width:100%;min-width:0;margin-top:3px;" value="${esc(editingItem.faculty || '')}"/></label>
             <label style="font-size:12px;font-weight:700;">Student Email (Zoho Auto-Mail)<input id="smyk751EditEmail" class="filter700-input" style="width:100%;min-width:0;margin-top:3px;" value="${esc(editingItem.studentEmail || '')}"/></label>
           </div>
@@ -9283,7 +9289,7 @@ async function renderInfraStage(stage) {
 
       ${custodians.length > 0 ? `
         <div class="card700" style="margin-bottom:14px;">
-          <h3 style="margin:0 0 10px;font-size:16px;font-weight:900;">📒 Custodian Cash-In-Hand Passbook (07-Dec-2026 Live Sync)</h3>
+          <h3 style="margin:0 0 10px;font-size:16px;font-weight:900;">📒 Custodian Cash-In-Hand Passbook (${new Date(Date.now() + 19800000).toISOString().slice(0, 10)} Live Sync)</h3>
           <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;">
             ${custodians.map(c => `
               <div style="border:1px solid #e2e8f0;border-radius:11px;padding:10px;background:#f8fafc;">
@@ -10235,6 +10241,11 @@ async function renderInfraStage(stage) {
     const defaultFranSub = (canSeeB2bLeads && viewer.isFranchiseTeam && !viewer.isEffectiveCmd && !viewer.isSubAdmin) ? 'FRANCHISE_LEADS_CRM' : 'PARTNER_360';
     const sub = STATE.subTab.FRANCHISE || STATE.franchiseSubTab || defaultFranSub;
     const certQ = STATE.franCertLookupQ780 || '';
+    const canAccessFranSuite = Boolean(viewer.isEffectiveCmd || viewer.isCmd || viewer.isSubAdmin || viewer.isFranchiseTeam || viewer.isPartner || viewer.isAccounts || viewer.isAudit);
+    if (!canAccessFranSuite) {
+      stage.innerHTML = `<div class="card700"><h3>Franchise Suite Restricted</h3><p>This module is available to Franchise Team, Partners, Accounts, Sub-Admins, and CMD.</p></div>`;
+      return;
+    }
     const data = await apiGet(`/api/v78/franchise-suite${certQ ? `?certLookupQ=${encodeURIComponent(certQ)}` : ''}`, 'fran_v780');
     if (!data || data.ok === false) {
       stage.innerHTML = `<div class="card700"><h3>Access Restricted</h3><p>${esc((data && data.error) || 'Franchise Suite is restricted for your role.')}</p></div>`;
@@ -12275,14 +12286,19 @@ async function renderInfraStage(stage) {
         </div>
 
         <div class="preset700-strip" style="gap:6px;margin-bottom:9px;">
-          ${[
-            ['LAST_30D_AND_UNSETTLED', '🔥 Last 30 Days + All Unsettled'],
-            ['TODAY', '📅 Today (07 Dec)'],
-            ['LAST_7D', '🗓️ Last 7 Days'],
-            ['LAST_30D', '📆 Last 30 Days'],
-            ['LAST_90D', '🗓️ 90 Days'],
-            ['UNSETTLED_ONLY', `⚠️ Unsettled Only (${k.allUnsettledCount || 0})`]
-          ].map(([wid, wlbl]) => `
+          ${(() => {
+            const _istDt = new Date(Date.now() + 19800000);
+            const _mNames = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+            const _todayLbl = String(_istDt.getUTCDate()).padStart(2, '0') + ' ' + _mNames[_istDt.getUTCMonth()];
+            return [
+              ['LAST_30D_AND_UNSETTLED', '🔥 Last 30 Days + All Unsettled'],
+              ['TODAY', `📅 Today (${_todayLbl})`],
+              ['LAST_7D', '🗓️ Last 7 Days'],
+              ['LAST_30D', '📆 Last 30 Days'],
+              ['LAST_90D', '🗓️ 90 Days'],
+              ['UNSETTLED_ONLY', `⚠️ Unsettled Only (${k.allUnsettledCount || 0})`]
+            ];
+          })().map(([wid, wlbl]) => `
             <button type="button" data-sf-window="${wid}" class="preset700-pill ${sf.window === wid ? 'active' : ''}" onclick="window.setSubFormsWindowV751('${wid}')">${wlbl}</button>
           `).join('')}
         </div>
@@ -14472,6 +14488,13 @@ async function renderInfraStage(stage) {
   }
 
   window.renderHrStageV820 = async function (stage) {
+    const vHr = (window.STATE && window.STATE.bootstrap && window.STATE.bootstrap.viewer) || {};
+    const hrEm = String(vHr.email || '').trim().toLowerCase();
+    const canSeeHr4 = Boolean(vHr.isEffectiveCmd || ['mmittal2000@gmail.com', 'rklodi95@gmail.com', 'smilewithmahak@gmail.com', 'slsharma365@gmail.com'].includes(hrEm));
+    if (!canSeeHr4) {
+      stage.innerHTML = `<div class="card700"><h3>HR &amp; Payroll Restricted</h3><p>Corporate HR &amp; Payroll is strictly restricted to authorized HR &amp; Executive leadership.</p></div>`;
+      return;
+    }
     const d = await apiGet820('/api/v82/hr-master-suite');
     if (!d || d.ok === false) {
       stage.innerHTML = `<div class="card700"><h3>HR &amp; Payroll Restricted</h3><p>${esc((d && d.error) || 'Corporate HR & Payroll is isolated from external Partner accounts.')}</p></div>`;

@@ -469,8 +469,9 @@ function evaluateStrict5CertificateGatesV760(cert, studentObj) {
   const maxDays = matchedRule ? Math.max(minDays, Number(matchedRule.maxDays || 365)) : 365;
   const officialCertCourse = (matchedRule && cleanStr(matchedRule.officialCertCourse)) || cleanStr(cert.course || (studentObj && studentObj.course) || 'Basic Computers');
 
+  const todayIstYmd760 = new Date(Date.now() + 19800000).toISOString().slice(0, 10);
   const startStr = cleanStr(cert.startDate || (studentObj && studentObj.admissionDate) || '2026-09-01').slice(0, 10);
-  const endStr = cleanStr(cert.endDate || '2026-12-07').slice(0, 10);
+  const endStr = cleanStr(cert.endDate || todayIstYmd760).slice(0, 10);
   let actualDays = 45;
   const d1 = Date.parse(startStr);
   const d2 = Date.parse(endStr);
@@ -492,8 +493,8 @@ function evaluateStrict5CertificateGatesV760(cert, studentObj) {
     facRaw.length >= 4
   );
 
-  // Gate 1: ₹0 Pending Fee + Course Over (endDate <= today 2026-12-07)
-  const gate1FeeAndOver = isIssued || (dueRs <= 0 && endStr <= '2026-12-07');
+  // Gate 1: ₹0 Pending Fee + Course Over (endDate <= live IST today — zero hardcoded Dec-07 freeze!)
+  const gate1FeeAndOver = isIssued || (dueRs <= 0 && endStr <= todayIstYmd760);
   // Gate 2: Minimum Course Duration from Course_Master_Ref
   const gate2Duration = isIssued || (actualDays >= minDays);
   // Gate 3: Student Form #1 / CCF Submitted (never true on unqueued ZERO_DUE_ELIGIBLE rows!)
@@ -1124,7 +1125,7 @@ function mountV760Routes(app, getPool, deps = {}) {
       }
       const item = {
         requestId: newId,
-        timestampIst: '2026-12-07 ' + new Date(Date.now() + 19800000).toISOString().slice(11, 16),
+        timestampIst: new Date(Date.now() + 19800000).toISOString().slice(0, 16).replace('T', ' '),
         requesterEmail: viewer.email,
         requesterName: viewer.displayName,
         branch: cleanStr(body.branch || (viewer.allowedBranches && viewer.allowedBranches[0]) || 'RJ - Jaipur - Corporate Office'),

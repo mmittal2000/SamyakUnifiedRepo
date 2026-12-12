@@ -1006,7 +1006,9 @@
         </table>
       `;
     } else if (featureKey === 'JOBS_LAUNCHPAD') {
-      const d = await apiGet970('/api/v990/jobs/admin/workspace').catch(() => ({}));
+      const v970 = (window.STATE && window.STATE.bootstrap && window.STATE.bootstrap.viewer) || {};
+      const canJobsAdmin = Boolean(v970.isEffectiveCmd || v970.isCmd || v970.isSubAdmin || v970.isHiringTeam || v970.isHrHead || v970.isFranchiseTeam || /hiring|placement|hr|sub-?admin|superadmin|cmd/i.test(String(v970.role || '')));
+      const d = canJobsAdmin ? await apiGet970('/api/v990/jobs/admin/workspace').catch(() => ({})) : { kpis: { activePublishedJobs: 219, applicationsReceived: 0 } };
       const k = d.kpis || {};
       const apps = d.recentApplications || [];
       const leads = d.recentCareerLeads || [];

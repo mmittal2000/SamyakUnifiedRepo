@@ -885,18 +885,47 @@ class SanityRunner:
             qcert_body = m34_s[qcert_idx:qcert_idx + 400] if qcert_idx != -1 else ""
             lfees_idx = m34_s.find("async function loadFeesCatalogFromMumbaiSql(")
             lfees_body = m34_s[lfees_idx:lfees_idx + 400] if lfees_idx != -1 else ""
+            # 6-Day Forensics Permanent Regression Guard (blocks recurrence of top production crashes & storms!)
+            v735_s = open(os.path.join(self.work_dir, "server", "samyak_v735_forms_certs_phones_engine.js"), "r", encoding="utf-8").read()
+            v710_s = open(os.path.join(self.work_dir, "server", "samyak_v710_spatial_gamified_engine.js"), "r", encoding="utf-8").read()
+            v760_s = open(os.path.join(self.work_dir, "server", "samyak_v760_rbac_isolation_certs_and_sync_engine.js"), "r", encoding="utf-8").read()
+            v800_s = open(os.path.join(self.work_dir, "server", "samyak_v800_clean_students_classic_forms_desks_and_factual_sync_engine.js"), "r", encoding="utf-8").read()
+            v940_s = open(os.path.join(self.work_dir, "server", "samyak_v940_unified_all_chats_master_engine.js"), "r", encoding="utf-8").read()
+            v1051_s = open(os.path.join(self.work_dir, "server", "samyak_v1051_zero_masking_raw_sheet_and_guardrails_engine.js"), "r", encoding="utf-8").read()
+            idx_s = open(os.path.join(self.work_dir, "server", "index.js"), "r", encoding="utf-8").read()
+            v700_ui = open(os.path.join(self.work_dir, "public/portal-cdn/v260/samyak-v700-apple-os.js"), "r", encoding="utf-8").read()
+
+            forensics_failures = []
+            if "applyApprovedCorrectionToTruthV793(crObj, samyakV700)" in v735_s:
+                forensics_failures.append("v735:samyakV700_undefined")
+            if "nowIstLabel()" in v710_s or "awardXpInternal(" in v710_s:
+                forensics_failures.append("v710:undefined_nowIstLabel_or_awardXpInternal")
+            if "coursePart" in v800_s:
+                forensics_failures.append("v800:undefined_coursePart")
+            if "endStr <= '2026-12-07'" in v760_s:
+                forensics_failures.append("v760:hardcoded_2026-12-07_cert_gate")
+            if "Today (07 Dec)" in v700_ui:
+                forensics_failures.append("v700_ui:hardcoded_Today_07_Dec")
+            if "max: 45" in idx_s:
+                forensics_failures.append("index:unsafe_pg_pool_max_45")
+            if "stopHeartbeat: true" not in v940_s:
+                forensics_failures.append("v940:missing_heartbeat_403_guard")
+            if "suffix === 'conversations'" not in v1051_s:
+                forensics_failures.append("v1051:missing_wa10777_conversations_alias")
+
             lock_983_ok = (
                 "if (v34BootDone) return;" in init_head
                 and "if (v34BootPromise) return v34BootPromise;" in init_head
                 and "await initV34TablesAndSeed()" not in qcert_body
                 and "await initV34TablesAndSeed()" not in lfees_body
                 and "buildFastRamCertHubFallbackV983" in m34_s
+                and len(forensics_failures) == 0
             )
             self.record(
                 "G1-LOCAL",
-                "v9.8.3 Cold-Boot Singleflight Lock & Non-Blocking M1/M4 SQL Fast-Path Verified",
+                "v9.8.3 Cold-Boot Singleflight Lock & 6-Day Forensics Regression Guard",
                 lock_983_ok,
-                "initV34TablesAndSeed singleflight at line 1; 0 blocking await initV34TablesAndSeed in M1/M4",
+                "initV34TablesAndSeed singleflight OK; 0/8 6-day production crash regressions" if not forensics_failures else f"Regressions: {forensics_failures}",
                 1.0,
             )
         except Exception as e_g1_983:

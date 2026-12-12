@@ -1305,8 +1305,11 @@
     }
   }, { passive: true });
 
-  setInterval(() => {
+  const __hbTimerV900 = setInterval(() => {
     const hidden = document.visibilityState === 'hidden';
+    if (hidden || window.__smyk900HeartbeatStopped) return;
+    const emNow = viewerEmail900();
+    if (!emNow || emNow === 'guest@samyakinfotech.com') return;
     const idleSecNow = (Date.now() - FOCUS_900.lastInteractionTs) / 1000;
     const isActivelyWorking = !hidden && idleSecNow <= 90; // Strict 90s idle cutoff!
     const acts = FOCUS_900.verifiedActionsSinceFlush;
@@ -1316,6 +1319,11 @@
       idleDeltaSec: isActivelyWorking ? 0 : 30,
       verifiedActionsDelta: acts,
       activeTab: (window.STATE && window.STATE.activeTab) || 'HOME'
+    }).then((res) => {
+      if (res && (res.stopHeartbeat || res.code === 'ACCOUNT_DEACTIVATED_BY_ADMIN')) {
+        window.__smyk900HeartbeatStopped = true;
+        clearInterval(__hbTimerV900);
+      }
     }).catch(() => {});
   }, 30000);
 

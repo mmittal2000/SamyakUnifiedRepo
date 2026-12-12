@@ -127,7 +127,7 @@ app.use(samyakV51.createSecurityShieldMiddlewareV51((cat, sum, team, det) => sam
 
 function buildPgConfig() {
   if (process.env.DATABASE_URL) {
-    return { connectionString: process.env.DATABASE_URL, max: 45, idleTimeoutMillis: 30000, connectionTimeoutMillis: 4000, query_timeout: 6500, statement_timeout: 6500 };
+    return { connectionString: process.env.DATABASE_URL, max: Number(process.env.PG_POOL_MAX || 12), idleTimeoutMillis: 20000, connectionTimeoutMillis: 4000, query_timeout: 6500, statement_timeout: 6500 };
   }
   const inst = process.env.INSTANCE_CONNECTION_NAME || process.env.CLOUD_SQL_CONNECTION_NAME || 'samyak-one-portal:asia-south1:samyak-postgres-mumbai';
   const host = process.env.DB_HOST || ('/cloudsql/' + inst);
@@ -136,8 +136,8 @@ function buildPgConfig() {
     password: process.env.DB_PASSWORD || process.env.DB_PASS || process.env.PGPASSWORD || '',
     database: process.env.DB_NAME || process.env.PGDATABASE || 'samyak_portal',
     host,
-    max: 45,
-    idleTimeoutMillis: 30000,
+    max: Number(process.env.PG_POOL_MAX || 12),
+    idleTimeoutMillis: 20000,
     connectionTimeoutMillis: 8000,
     query_timeout: 12000
   };

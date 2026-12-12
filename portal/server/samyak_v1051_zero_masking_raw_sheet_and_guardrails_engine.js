@@ -978,9 +978,10 @@ function mountSamyakV1051Routes(app, deps) {
         .catch(() => next());
     }
 
-    // Gap 6 Fix: Alias /api/v1048/whatsapp-10777/* and /api/v1051/whatsapp-10777/* -> /api/v1050/whatsapp-10777/*
+    // Gap 6 Fix + 6-Day Forensics Fix: Alias /api/v1048/whatsapp-10777/* and /api/v1051/whatsapp-10777/* -> /api/v1050/whatsapp-10777/* (mapping /conversations -> /inbox!)
     if (p.startsWith('/api/v1048/whatsapp-10777/') || p.startsWith('/api/v1051/whatsapp-10777/')) {
-      const suffix = p.replace(/^\/api\/v10(?:48|51)\/whatsapp-10777\//, '');
+      let suffix = p.replace(/^\/api\/v10(?:48|51)\/whatsapp-10777\//, '');
+      if (suffix === 'conversations' || suffix.startsWith('conversations/')) suffix = 'inbox';
       const qs = req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : '';
       req.url = '/api/v1050/whatsapp-10777/' + suffix + qs;
       return next();

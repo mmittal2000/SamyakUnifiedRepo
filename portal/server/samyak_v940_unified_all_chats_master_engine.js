@@ -771,13 +771,16 @@ function mountV940PreMiddlewares(app, deps) {
       const method = (req.method || 'GET').toUpperCase();
       ensureActiveStudentAliasesIndexedV940(samyakV700);
 
-      // 0A) Enforce Live Admin Deactivation across Auth / OTP / Form Submit endpoints (Multi-Instance PostgreSQL Sync V998)!
+      // 0A) Enforce Live Admin Deactivation across Auth / OTP / Form Submit endpoints (Multi-Instance PostgreSQL Sync V998 + 60s RAM cache to avoid PG connection churn)!
       const actorCheckEm = cleanLow((req.body && req.body.email) || (req.query && req.query.email) || req.headers['x-samyak-user'] || '');
       if (actorCheckEm && (p.includes('/auth/') || method === 'POST')) {
         let isDeactNow = isUserDeactivatedV940(actorCheckEm);
-        if (!isDeactNow && typeof getPool === 'function') {
+        global.__SAMYAK_DEACT_PG_CHECK_CACHE_V1054 = global.__SAMYAK_DEACT_PG_CHECK_CACHE_V1054 || new Map();
+        const lastPgChk = global.__SAMYAK_DEACT_PG_CHECK_CACHE_V1054.get(actorCheckEm) || 0;
+        if (!isDeactNow && (Date.now() - lastPgChk) > 60000 && typeof getPool === 'function') {
           const livePgPool = getPool();
           if (livePgPool && actorCheckEm !== 'mmittal2000@gmail.com') {
+            global.__SAMYAK_DEACT_PG_CHECK_CACHE_V1054.set(actorCheckEm, Date.now());
             try {
               const pgOv = await livePgPool.query(
                 `SELECT active, staff_name, role, allowed_branches_json, permissions_json
@@ -803,6 +806,10 @@ function mountV940PreMiddlewares(app, deps) {
           }
         }
         if (isDeactNow) {
+          // Do not generate 403 error storms on passive background telemetry heartbeats — return clean stop signal!
+          if (p === '/api/v90/telemetry/heartbeat') {
+            return res.status(200).json({ ok: true, recorded: false, stopHeartbeat: true, code: 'ACCOUNT_DEACTIVATED_BY_ADMIN' });
+          }
           return res.status(403).json({
             ok: false,
             code: 'ACCOUNT_DEACTIVATED_BY_ADMIN',
