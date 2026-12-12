@@ -18968,3 +18968,263 @@ async function renderInfraStage(stage) {
     syncSecurityOverlay1062();
   }
 })();
+
+// ============================================================================
+// v10.6.3 — ROLE-FIRST "MY TODAY" 3-CARD LANDING STRIP (CLS=0),
+//           CONTEXTUAL `🎬 60s Guide` + 3-STEP CHECKLIST (`SamyakAudioBusV950`),
+//           MUSE 60s EYE-REST / 90s "SAMYAK EDGE" (MAX 2 NUDGES/DAY + MUTE),
+//           & ALUMNI CAREER PASSPORT PREVIEW
+// ============================================================================
+(function initMyTodayGuidesEdgeAlumniUiV1063() {
+  if (window.__smykV1063UiInit) return;
+  window.__smykV1063UiInit = true;
+
+  function esc1063(v) {
+    return String(v == null ? '' : v)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+  function getEmail1063() {
+    const S = window.STATE || {};
+    const v = (S.bootstrap && S.bootstrap.viewer) || {};
+    return String(S.previewEmail || S.email || v.email || S.realEmail || '').trim().toLowerCase();
+  }
+  function todayIst1063() {
+    return new Date(Date.now() + 19800000).toISOString().slice(0, 10);
+  }
+  function mapScreenKey1063(tab) {
+    const t = String(tab || '').toUpperCase();
+    if (t === 'LEADS') return 'LEADS';
+    if (t === 'STUDENTS') return 'STUDENTS';
+    if (t === 'FRANCHISE') return 'FRANCHISE';
+    if (t === 'ACCOUNTS' || t === 'HISAB' || t === 'BRANCH_CASH' || t === 'FINANCIALS') return 'ACCOUNTS';
+    if (t === 'HIRING') return 'HIRING';
+    if (t === 'CHAT_10777') return 'CHAT_10777';
+    return '';
+  }
+
+  let _cachedMyToday = { email: '', data: null, fetchedAt: 0 };
+
+  function handleQuickAction1063(act) {
+    if (act === 'OPEN_FORM_NEW_ADMISSION') {
+      if (typeof window.openOperationalFormV751 === 'function') window.openOperationalFormV751('NEW_ADMISSION');
+      else if (typeof window.navV700 === 'function') window.navV700('STUDENTS');
+    } else if (act === 'OPEN_FORM_DUE_RECEIPT') {
+      if (typeof window.openOperationalFormV751 === 'function') window.openOperationalFormV751('DUE_RECEIPT');
+      else if (typeof window.navV700 === 'function') window.navV700('STUDENTS');
+    } else if (act === 'OPEN_10777_CHAT') {
+      if (typeof window.open10777ChatInboxV10777 === 'function') window.open10777ChatInboxV10777();
+    } else if (act === 'OPEN_FRAN_QUICK_ADD') {
+      if (typeof window.smyk854OpenQuickAddModal === 'function') window.smyk854OpenQuickAddModal();
+      else if (typeof window.navV700 === 'function') window.navV700('FRANCHISE', 'FRANCHISE_LEADS_CRM');
+    } else if (act === 'OPEN_HO_EXPENSE_MODAL') {
+      if (typeof window.openHoExpensesCustodianModalV1047 === 'function') window.openHoExpensesCustodianModalV1047('FORM');
+    } else if (act === 'JUMP_FRAN_ONB') {
+      if (typeof window.navV700 === 'function') window.navV700('FRANCHISE', 'ONBOARDING_EXCEL_30');
+    }
+  }
+  window.handleMyTodayQuickActionV1063 = handleQuickAction1063;
+
+  async function mountMyTodayStripV1063() {
+    const stage = document.getElementById('smyk700AppleOsStage');
+    const em = getEmail1063();
+    if (!stage || !em) return;
+    const activeTab = String((window.STATE && window.STATE.activeTab) || 'HOME').toUpperCase();
+    const screenKey = mapScreenKey1063(activeTab);
+
+    let strip = document.getElementById('smyk1063MyTodayStrip');
+    if (!strip) {
+      strip = document.createElement('div');
+      strip.id = 'smyk1063MyTodayStrip';
+      strip.style.cssText = 'min-height:92px;margin-bottom:12px;border:1px solid #e2e8f0;border-radius:14px;background:#ffffff;padding:10px 14px;box-sizing:border-box;contain:layout style;';
+      stage.insertBefore(strip, stage.firstChild);
+    }
+
+    if (!_cachedMyToday.data || _cachedMyToday.email !== em || (Date.now() - _cachedMyToday.fetchedAt) > 90000) {
+      try {
+        const r = await fetch('/api/v1063/my-today?email=' + encodeURIComponent(em), { headers: { 'x-samyak-user-email': em } });
+        const j = await r.json();
+        if (j && j.ok) _cachedMyToday = { email: em, data: j, fetchedAt: Date.now() };
+      } catch (_e) {}
+    }
+    const d = _cachedMyToday.data;
+    if (!d || !Array.isArray(d.cards)) return;
+
+    const sig = `${em}|${activeTab}|${d.persona}|${d.cards.map(c => c.count).join(',')}`;
+    if (strip.getAttribute('data-v1063-sig') === sig) return;
+    strip.setAttribute('data-v1063-sig', sig);
+
+    const guideBtnHtml = screenKey
+      ? `<button type="button" id="smyk1063GuideBtn" class="btn700 btn700-soft" style="padding:5px 10px;font-size:11.5px;font-weight:800;border-color:#93c5fd;color:#1d4ed8;" onclick="window.open60sGuideDrawerV1063('${esc1063(screenKey)}')">🎬 60s Guide</button>`
+      : '';
+    const edgeBtnHtml = `<button type="button" id="smyk1063EdgeBtn" class="btn700 btn700-soft" style="padding:5px 10px;font-size:11.5px;font-weight:800;border-color:#a7f3d0;color:#065f46;" onclick="window.openMuseSamyakEdgeV1063()">⚡ 90s Edge &amp; Eye-Rest</button>`;
+
+    strip.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span style="font-size:12px;font-weight:900;color:#0f172a;">🎯 My Today (${esc1063(d.persona.replace('_', ' '))})</span>
+          <span style="font-size:11px;color:#64748b;">3 focus priorities · ${esc1063(d.istDate)}</span>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+          ${(d.quickActions || []).map(qa => `<button type="button" class="btn700 btn700-emerald" style="padding:5px 10px;font-size:11.5px;font-weight:800;" onclick="window.handleMyTodayQuickActionV1063('${esc1063(qa.action)}')">${esc1063(qa.label)}</button>`).join('')}
+          ${guideBtnHtml}
+          ${edgeBtnHtml}
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;">
+        ${d.cards.slice(0, 3).map(c => `
+          <div role="button" tabindex="0" onclick="if(window.navV700)window.navV700('${esc1063(c.jumpTab)}', ${c.jumpSubTab ? `'${esc1063(c.jumpSubTab)}'` : 'undefined'})" style="border:1px solid #e2e8f0;border-left:4px solid ${esc1063(c.accent || '#2563eb')};border-radius:10px;padding:8px 11px;background:#f8fafc;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:50px;">
+            <div style="min-width:0;">
+              <div style="font-size:11.5px;font-weight:900;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${c.step}. ${esc1063(c.title)}</div>
+              <div style="font-size:10.5px;color:#64748b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc1063(c.subtitle || '')}</div>
+            </div>
+            <div style="font-size:18px;font-weight:900;color:${esc1063(c.accent || '#2563eb')};white-space:nowrap;">${esc1063(c.displayValue != null ? c.displayValue : Number(c.count || 0).toLocaleString('en-IN'))}</div>
+          </div>
+        `).join('')}
+      </div>
+    `;
+  }
+
+  // Contextual `🎬 60s Guide` Drawer with 3-Step Do / Don't Checklist + SamyakAudioBusV950 non-overlapping playback
+  window.open60sGuideDrawerV1063 = async function (screenKey) {
+    const key = mapScreenKey1063(screenKey) || 'STUDENTS';
+    const old = document.getElementById('smyk1063GuideDrawer');
+    if (old) old.remove();
+    const ov = document.createElement('div');
+    ov.id = 'smyk1063GuideDrawer';
+    ov.style.cssText = 'position:fixed;inset:0;z-index:99992;background:rgba(15,23,42,.5);display:flex;justify-content:flex-end;';
+    ov.onclick = (e) => { if (e.target === ov) { if (window.SamyakAudioBusV950 && window.SamyakAudioBusV950.stopAll) window.SamyakAudioBusV950.stopAll(); ov.remove(); } };
+    ov.innerHTML = `<div style="width:min(94vw,520px);height:100%;background:#fff;padding:18px 20px;overflow:auto;box-shadow:-12px 0 36px rgba(15,23,42,.22);"><div style="color:#64748b;font-weight:700;padding:24px;text-align:center;">⏳ Loading 60s Guide...</div></div>`;
+    document.body.appendChild(ov);
+
+    try {
+      const r = await fetch('/api/v1063/guides/' + encodeURIComponent(key));
+      const j = await r.json();
+      const g = j && j.guide;
+      if (!g) { ov.remove(); return; }
+      ov.firstElementChild.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #e2e8f0;padding-bottom:12px;margin-bottom:14px;">
+          <div>
+            <div style="font-size:11px;font-weight:900;color:#1d4ed8;">🎬 CONTEXTUAL 60-SECOND WALKTHROUGH</div>
+            <h3 style="margin:2px 0 0;font-size:18px;font-weight:900;color:#0f172a;">${esc1063(g.title)}</h3>
+          </div>
+          <button type="button" class="btn700 btn700-soft" onclick="if(window.SamyakAudioBusV950&&window.SamyakAudioBusV950.stopAll)window.SamyakAudioBusV950.stopAll();document.getElementById('smyk1063GuideDrawer').remove()">✕ Close</button>
+        </div>
+        <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;padding:12px 14px;margin-bottom:14px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+            <strong style="font-size:12.5px;color:#1e3a8a;">🔊 Hinglish Audio Walkthrough (60s · Single Audio Bus)</strong>
+            <div style="display:flex;gap:6px;">
+              <button type="button" class="btn700 btn700-blue" style="padding:4px 10px;font-size:11.5px;" onclick="window.play60sGuideAudioV1063(${JSON.stringify(g.hinglishScript)})">▶ Play</button>
+              <button type="button" class="btn700 btn700-soft" style="padding:4px 10px;font-size:11.5px;" onclick="if(window.SamyakAudioBusV950&&window.SamyakAudioBusV950.stopAll)window.SamyakAudioBusV950.stopAll();if(window.speechSynthesis)window.speechSynthesis.cancel();">⏹ Stop</button>
+            </div>
+          </div>
+          <div style="font-size:12.5px;color:#334155;line-height:1.5;">${esc1063(g.hinglishScript)}</div>
+        </div>
+        <h4 style="margin:0 0 10px;font-size:14px;font-weight:900;color:#0f172a;">✅ 3-Step Do / Don't Checklist</h4>
+        <div style="display:flex;flex-direction:column;gap:10px;">
+          ${(g.checklist || []).map(item => `
+            <div style="border:1px solid #e2e8f0;border-radius:12px;padding:11px 13px;background:#f8fafc;">
+              <div style="font-size:11px;font-weight:900;color:#1d4ed8;margin-bottom:5px;">STEP ${item.stepNo}</div>
+              <div style="font-size:12.5px;color:#065f46;font-weight:700;margin-bottom:4px;">✅ DO: ${esc1063(item.doText)}</div>
+              <div style="font-size:12px;color:#b91c1c;font-weight:700;">⛔ DON'T: ${esc1063(item.dontText)}</div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    } catch (_e) {
+      ov.remove();
+    }
+  };
+
+  window.play60sGuideAudioV1063 = function (scriptText) {
+    try {
+      if (window.SamyakAudioBusV950 && typeof window.SamyakAudioBusV950.stopAll === 'function') {
+        window.SamyakAudioBusV950.stopAll();
+      }
+      if (window.SamyakAudioBusV950 && typeof window.SamyakAudioBusV950.speak === 'function') {
+        window.SamyakAudioBusV950.speak(scriptText, { lang: 'en-IN', source: 'V1063_60S_GUIDE' });
+      } else if (typeof window.playSamyakVoiceTtsV730 === 'function') {
+        window.playSamyakVoiceTtsV730(scriptText);
+      }
+    } catch (_e) {}
+  };
+
+  // Muse Staff Health (60s Eye-Rest & Desk Stretch) + Daily 90s "Samyak Edge" Modal (Max 2 nudges/day + Mute for Today)
+  window.openMuseSamyakEdgeV1063 = async function () {
+    const em = getEmail1063();
+    const old = document.getElementById('smyk1063EdgeModal');
+    if (old) old.remove();
+    const modal = document.createElement('div');
+    modal.id = 'smyk1063EdgeModal';
+    modal.style.cssText = 'position:fixed;inset:0;z-index:99994;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:16px;';
+    modal.onclick = (e) => { if (e.target === modal) modal.remove(); };
+    modal.innerHTML = `<div style="background:#fff;border-radius:16px;max-width:600px;width:100%;padding:20px;box-shadow:0 24px 60px rgba(0,0,0,.28);">⏳ Loading Samyak Edge &amp; Wellbeing...</div>`;
+    document.body.appendChild(modal);
+
+    try {
+      const r = await fetch('/api/v1063/samyak-edge?email=' + encodeURIComponent(em));
+      const d = await r.json();
+      const wb = (d && d.wellbeing) || {};
+      const ls = (d && d.dailyEdgeLesson) || {};
+      modal.firstElementChild.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+          <div>
+            <div style="font-size:11px;font-weight:900;color:#059669;">🌿 MUSE WELLBEING &amp; DAILY 90s SAMYAK EDGE</div>
+            <h3 style="margin:2px 0 0;font-size:18px;font-weight:900;color:#0f172a;">Daily Reset &amp; Skill Edge (${esc1063(d.persona || 'Staff')})</h3>
+          </div>
+          <button type="button" class="btn700 btn700-soft" onclick="document.getElementById('smyk1063EdgeModal').remove()">✕ Close</button>
+        </div>
+        <div style="border:1px solid #a7f3d0;background:#ecfdf5;border-radius:12px;padding:13px 15px;margin-bottom:12px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
+            <strong style="font-size:13.5px;color:#065f46;">👀 60s Eye-Rest &amp; Desk Stretch Reset</strong>
+            <span style="font-size:11.5px;font-weight:800;color:#047857;">🔥 ${wb.streakDays || 1}d Streak · ${wb.totalXp || 15} XP</span>
+          </div>
+          <div style="font-size:12.5px;color:#1e293b;margin-bottom:6px;">${esc1063(wb.eyeRestRule || '20-20-20 Eye Rest + Desk Stretch')}</div>
+          <div style="font-size:12px;color:#047857;margin-bottom:10px;">💧 ${esc1063(wb.hydrationPrompt || 'Take a sip of water now.')}</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <button type="button" id="smyk1063TimerBtn" class="btn700 btn700-emerald" style="padding:6px 12px;font-size:12px;" onclick="window.completeSamyakEdgeResetV1063('COMPLETE_RESET')">✅ Complete 60s Reset (+15 XP)</button>
+            <button type="button" class="btn700 btn700-soft" style="padding:6px 12px;font-size:12px;" onclick="window.completeSamyakEdgeResetV1063('MUTE_TODAY')">🔕 Mute Nudges for Today</button>
+          </div>
+        </div>
+        <div style="border:1px solid #bfdbfe;background:#eff6ff;border-radius:12px;padding:13px 15px;">
+          <div style="font-size:11px;font-weight:900;color:#1d4ed8;margin-bottom:4px;">⚡ DAILY 90s SAMYAK EDGE MICRO-LESSON (${esc1063(ls.role || 'Staff')})</div>
+          <div style="font-size:14.5px;font-weight:900;color:#0f172a;margin-bottom:6px;">${esc1063(ls.title || '')}</div>
+          <div style="font-size:12.8px;color:#1e293b;line-height:1.5;background:#fff;border:1px solid #dbeafe;border-radius:9px;padding:10px;margin-bottom:8px;">"${esc1063(ls.script || '')}"</div>
+          <div style="font-size:12px;font-weight:700;color:#1e40af;">💡 Takeaway: ${esc1063(ls.keyTakeaway || '')}</div>
+        </div>
+      `;
+    } catch (_e) {
+      modal.remove();
+    }
+  };
+
+  window.completeSamyakEdgeResetV1063 = async function (action) {
+    const em = getEmail1063();
+    if (action === 'MUTE_TODAY') {
+      try { window.localStorage.setItem('smyk1063_muse_muted_ymd', todayIst1063()); } catch (_e) {}
+    }
+    try {
+      const r = await fetch('/api/v1063/samyak-edge/complete?email=' + encodeURIComponent(em), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-samyak-user-email': em },
+        body: JSON.stringify({ email: em, action })
+      });
+      const j = await r.json();
+      if (j && j.ok && window.toast) {
+        window.toast(action === 'MUTE_TODAY' ? '🔕 Muse wellbeing nudges muted for today.' : `✅ 60s Eye-Rest Complete! (+15 XP · ${j.wellbeing.streakDays}d Streak)`);
+      }
+    } catch (_e) {}
+    const m = document.getElementById('smyk1063EdgeModal');
+    if (m) m.remove();
+  };
+
+  window.openAlumniCareerPassportV1063 = function (studentId) {
+    const sid = String(studentId || '').trim();
+    if (!sid) return;
+    window.open('/alumni/' + encodeURIComponent(sid), '_blank', 'noopener');
+  };
+
+  window.addEventListener('samyak:stage-rendered', function () {
+    requestAnimationFrame(function () { mountMyTodayStripV1063(); });
+  });
+})();
