@@ -17324,6 +17324,7 @@ class SanityRunner:
                 self.run_gate_102_v1130_zen_focus()
                 self.run_gate_104b_v1145()
                 self.run_gate_105_v1160()
+                self.run_gate_96_v1099()
 
         _par_tasks = [_parallel_gate_task_0, _parallel_gate_task_1, _parallel_gate_task_2, _parallel_gate_task_3, _parallel_gate_task_4, _parallel_gate_task_5, _parallel_gate_task_6, _parallel_gate_task_7, _parallel_gate_task_8, _parallel_gate_task_9, _parallel_gate_task_10, _parallel_gate_task_11, _parallel_gate_task_12, _parallel_gate_task_13, _parallel_gate_task_14, _parallel_gate_task_15, _parallel_gate_task_17, _parallel_gate_task_18, _parallel_gate_task_19, _parallel_gate_task_20, _parallel_gate_task_21, _parallel_gate_task_22, _parallel_gate_task_23, _parallel_gate_task_24, _parallel_gate_task_25, _parallel_gate_task_26, _parallel_gate_task_27, _parallel_gate_task_28, _parallel_gate_task_29, _parallel_gate_task_31, _parallel_gate_task_32, _parallel_gate_task_34, _parallel_gate_task_35, _parallel_gate_task_36, _parallel_gate_task_37, _parallel_gate_task_38, _parallel_gate_task_39, _parallel_gate_task_40, _parallel_gate_task_41, _parallel_gate_task_42, _parallel_gate_task_43, _parallel_gate_task_44, _parallel_gate_task_45, _parallel_gate_task_46, _parallel_gate_task_47, _parallel_gate_task_48, _parallel_gate_task_49, _parallel_gate_task_50, _parallel_gate_task_51, _parallel_gate_task_52, _parallel_gate_task_53, _parallel_gate_task_54, _parallel_gate_task_55, _parallel_gate_task_56, _parallel_gate_task_57, _parallel_gate_task_58, _parallel_gate_task_59, _parallel_gate_task_60, _parallel_gate_task_61, _parallel_gate_task_62, _parallel_gate_task_63, _parallel_gate_task_64, _parallel_gate_task_65, _parallel_gate_task_66, _parallel_gate_task_67, _parallel_gate_task_68, _parallel_gate_task_69, _parallel_gate_task_70, _parallel_gate_task_71, _parallel_gate_task_72, _parallel_gate_task_73, _parallel_gate_task_74, _parallel_gate_task_75, _parallel_gate_task_76, _parallel_gate_task_77, _parallel_gate_task_78, _parallel_gate_task_79, _parallel_gate_task_80, _parallel_gate_task_81, _parallel_gate_task_82, _parallel_gate_task_83, _parallel_gate_task_84, _parallel_gate_task_85, _parallel_gate_task_86, _parallel_gate_task_89]
         _seq_tasks = [_parallel_gate_task_16, _parallel_gate_task_30, _parallel_gate_task_33, _parallel_gate_task_87, _parallel_gate_task_88, _parallel_gate_task_90]
@@ -18537,6 +18538,94 @@ class SanityRunner:
         except Exception as e105:
             self.record("G105-V1160-IMMUTABLE-LEDGER-ACID-SCALE", "Gate 105 v11.6.0 Suite", False, str(e105))
 
+    def run_gate_96_v1099(self):
+        print("\n=== GATE 96: v10.9.9 Phase-1 Deep Hygiene, Zero-404 Assets, RPC Coalescing, Image Optimization & GAS <700KB ===")
+
+        # 96.1 Zero 404s across ALL active SSR-referenced scripts, styles & images + optimized WebP assets
+        st_h, _, body_h, _ = self.http_get("/")
+        html = body_h.decode("utf-8", errors="ignore") if body_h else ""
+        asset_paths = sorted(set(re.findall(r'(?:src|href|content)="(/[^"?]+(?:\.js|\.css|\.webp|\.png|\.jpg|\.svg|\.ico))', html)))
+        for webp_p in [
+            "/portal-cdn/v260/samyak-cert-course-bg-official.webp",
+            "/portal-cdn/v260/dm-daily/creative-1-tally-gst.webp",
+            "/portal-cdn/v260/dm-daily/creative-3-datascience-ai.webp",
+            "/portal-cdn/v260/dm-daily/creative-4-cyber-security.webp",
+            "/portal-cdn/v260/dm-daily/creative-5-graphic-uiux.webp",
+            "/portal-cdn/v260/samyak-v1099-hygiene-boot.js",
+        ]:
+            if webp_p not in asset_paths:
+                asset_paths.append(webp_p)
+        missing_assets = []
+        for ap_url in asset_paths:
+            st_a, _, b_a, _ = self.http_get(ap_url)
+            if st_a != 200 or not b_a:
+                missing_assets.append(f"{ap_url}:{st_a}")
+        self.record(
+            "G96-LIVE",
+            "Zero 404s Across All Active Scripts, Styles & Optimized WebP Images",
+            st_h == 200 and len(asset_paths) >= 40 and len(missing_assets) == 0,
+            f"checked={len(asset_paths)}, missing={missing_assets[:5]}",
+        )
+
+        # 96.2 Boot RPC Coalescing (__samyakFetchOnce) & Visibility-Aware Polling Governor
+        st_b, _, b_js, _ = self.http_get("/portal-cdn/v260/samyak-v1099-hygiene-boot.js")
+        boot_txt = b_js.decode("utf-8", errors="ignore") if b_js else ""
+        boot_ok = (
+            st_b == 200
+            and "samyak-v1099-hygiene-boot.js" in html
+            and "window.__samyakFetchOnce" in boot_txt
+            and "visibilitychange" in boot_txt
+            and "document.hidden" in boot_txt
+            and "FINANCIAL_NO_STORE_RE" in boot_txt
+            and "__samyakBootRpcTelemetry" in boot_txt
+        )
+        self.record(
+            "G96-LIVE",
+            "Global window.__samyakFetchOnce (3s TTL), Visibility-Aware Pollers & Financial no-store Bypass Active",
+            boot_ok,
+            f"status={st_b}, bytes={len(b_js or b'')}, inHtml={'samyak-v1099-hygiene-boot.js' in html}",
+        )
+
+        # 96.3 Live Hygiene Scorecard + GAS < 700 KB (Target < 650 KB) & 0 Backticks & 0 .bak files
+        st_sc, _, b_sc, _ = self.http_get("/api/v1099/hygiene/scorecard")
+        sc_j = {}
+        try:
+            sc_j = json.loads(b_sc.decode("utf-8", errors="ignore")) if b_sc else {}
+        except Exception:
+            sc_j = {}
+        local_gas_p = os.path.join(self.work_dir, "gas", "SamyakUnifiedMasterService.js")
+        local_gas_ok = True
+        local_gas_bytes = 0
+        if os.path.isfile(local_gas_p):
+            raw_g = open(local_gas_p, "r", encoding="utf-8", errors="ignore").read()
+            local_gas_bytes = len(raw_g.encode("utf-8"))
+            local_gas_ok = (local_gas_bytes < 700000 and "`" not in raw_g)
+        sc_ok = (
+            st_sc == 200
+            and sc_j.get("ok") is True
+            and int(sc_j.get("gasMasterBytes") or 9999999) < 700000
+            and int(sc_j.get("gasMasterBackticks") if sc_j.get("gasMasterBackticks") is not None else 1) == 0
+            and int(sc_j.get("bakFilesCount") if sc_j.get("bakFilesCount") is not None else 1) == 0
+            and int(sc_j.get("webpAssetsCount") or 0) >= 5
+            and local_gas_ok
+        )
+        self.record(
+            "G96-LIVE",
+            "GAS Master < 700 KB (Target < 650 KB), 0 Backticks, 0 .bak Files & WebP Assets Live",
+            sc_ok,
+            f"status={st_sc}, liveGasBytes={sc_j.get('gasMasterBytes')}, localGasBytes={local_gas_bytes}, backticks={sc_j.get('gasMasterBackticks')}, bak={sc_j.get('bakFilesCount')}, webp={sc_j.get('webpAssetsCount')}",
+        )
+
+        # 96.4 v11.6.0 Financial no-store preserved alongside v10.9.9 RPC coalescer
+        st_fn, hdrs_fn, _, _ = self.http_get("/api/v1160/ledger/status")
+        cc_fn = str((hdrs_fn or {}).get("cache-control") or (hdrs_fn or {}).get("Cache-Control") or "").lower()
+        self.record(
+            "G96-LIVE",
+            "v11.6.0 Cache-Control: no-store Strictly Preserved on Financial Ledger Endpoints",
+            st_fn == 200 and "no-store" in cc_fn,
+            f"status={st_fn}, cacheControl={cc_fn}",
+        )
+
 
     def print_summary_and_exit(self):
         total = len(self.results)
@@ -18574,13 +18663,14 @@ def main():
     ap.add_argument("--gate90-only", action="store_true", help="Run Gate 90 live checks only")
     ap.add_argument("--gate91-only", action="store_true", help="Run Gate 91 live checks only")
     ap.add_argument("--gate92-only", action="store_true", help="Run Gate 92 live checks only")
+    ap.add_argument("--gate96-only", action="store_true", help="Run Gate 96 (v10.9.9 Deep Hygiene & Optimization) live checks only")
     ap.add_argument("--gate102-only", action="store_true", help="Run Gate 102 (v11.3.0 Zen & Focus) live checks only")
     ap.add_argument("--gate104b-only", action="store_true", help="Run Gate 104B (v11.4.5 Eye-Comfort & 4-Channel WATI Hub) live checks only")
     ap.add_argument("--gate105-only", action="store_true", help="Run Gate 105 (v11.6.0 Immutable Financial Ledger & 20-Parallel Burst) live checks only")
     args = ap.parse_args()
 
     run_local = args.local or args.all
-    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate102_only) and (not args.gate104b_only) and (not args.gate105_only)
+    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate96_only) and (not args.gate102_only) and (not args.gate104b_only) and (not args.gate105_only)
 
     runner = SanityRunner(base_url=args.url, work_dir=args.dir, fail_fast=args.fail_fast, max_request_timeout_s=args.max_timeout, parallel_workers=args.workers)
     if run_local:
@@ -18595,6 +18685,8 @@ def main():
         runner.run_gate_91_v1052()
     elif args.gate92_only:
         runner.run_gate_92_v1070()
+    elif args.gate96_only:
+        runner.run_gate_96_v1099()
     elif args.gate102_only:
         runner.run_gate_102_v1130_zen_focus()
     elif args.gate104b_only:

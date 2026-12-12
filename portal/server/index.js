@@ -108,6 +108,7 @@ const samyakV1063MyToday = require('./samyak_v1063_my_today_guides_edge_alumni_e
 const samyakV1070Engine = require('./samyak_v1070_leads_kit_ai_onboarding_parity_engine');
 const samyakV1145WaHub = require('./samyak_v1145_wa_4channel_wati_hub_engine');
 const samyakV1160Ledger = require('./samyak_v1160_immutable_financial_ledger_engine');
+const samyakV1099Hygiene = require('./samyak_v1099_hygiene_engine');
 const samyakV1020DynamicTruth = require('./samyak_v1020_zero_static_dynamic_truth_engine');
 const samyakV1030Unified = require('./samyak_v1030_unified_transport_switch_and_queue_hygiene');
 const samyakV1040AllInOne = require('./samyak_v1040_all_in_one_intel_vault_ux_engine');
@@ -724,6 +725,7 @@ samyakV1160Ledger.mountV1160ImmutableFinancialLedgerRoutes(app, {
   samyakV700,
   pgPoolConfig: { max: Number(process.env.PG_POOL_MAX || 25), idleTimeoutMillis: 30000, connectionTimeoutMillis: 5000, statement_timeout: 10000 }
 });
+samyakV1099Hygiene.mountV1099HygieneRoutes(app);
 if (V1057_MODULES_ENABLED) {
   samyakV10777Chat.mountV10777WhatsappChatInboxRoutes(app, { getPool: () => pool, samyakV700, samyakV1050: samyakV1050Engine });
   samyakV1057HisabBatchC.mountV1057HisabReconcileSettlementBatchCRoutes(app, { getPool: () => pool, samyakV700, samyakV735, samyakV760, samyakV830, samyakV880, samyakV1046Sync });

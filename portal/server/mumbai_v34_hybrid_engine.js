@@ -3521,13 +3521,14 @@ input,select,textarea{width:100%;box-sizing:border-box;padding:10px 12px;border:
 <meta name="samyak-cdn-manifest" href="/portal-cdn/v260/samyak-studio-v680.js?v=9700&b=9998">
 <meta name="samyak-cdn-manifest" href="/portal-cdn/v260/samyak-v840-ecosystem-lms-student.js?v=9700&b=9998">
 ${HEAD_ANTI_FLICKER_V532}
+<script src="/portal-cdn/v260/samyak-v1099-hygiene-boot.js?v=10990&b=9998"></script>
 <script id="smykMumbaiHybridV34">${CLIENT_HYBRID_HEAD_JS}</script>
 </head>
 <body data-smyk-otp-fallback="all-authorized" data-v700-clean-os="1" data-v710-spatial-dock="1" data-mod-theme="HOME" data-sso-auth-url="${ssoUrl}" data-google-client-id="${escHtmlSafe(GOOGLE_OAUTH_CLIENT_ID)}">
 <header id="smyk700AppleHeader">
   <div class="smyk700-hdr-left">
     <button type="button" class="smyk700-brand-btn" onclick="if(window.navV700)window.navV700('HOME')" title="Go to Samyak One Home">
-      <img class="smyk700-brand-crest" src="/favicon-32x32.png?v=9700" alt="Samyak" />
+      <img class="smyk700-brand-crest" src="/favicon-32x32.png?v=9700" width="28" height="28" decoding="async" alt="Samyak" />
       <span class="smyk700-brand-title">Samyak One</span>
       <span class="smyk700-live-dot"></span>
     </button>

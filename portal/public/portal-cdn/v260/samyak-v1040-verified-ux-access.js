@@ -413,7 +413,7 @@
                 <div>
                   <div style="font-size:11px;font-weight:900;color:#047857;margin-bottom:4px;">${esc1040(pk.badge)}</div>
                   <div style="font-size:13.2px;font-weight:900;color:#0f172a;margin-bottom:6px;">${esc1040(pk.title)}</div>
-                  ${pk.previewUrl ? `<a href="${esc1040(pk.previewUrl)}" target="_blank" rel="noopener"><img src="${esc1040(pk.previewUrl)}" alt="${esc1040(pk.title)}" style="width:100%;max-height:190px;object-fit:cover;border-radius:10px;border:1px solid #cbd5e1;margin-bottom:8px;" onerror="this.style.display='none'" /></a>` : ''}
+                  ${pk.previewUrl ? `<a href="${esc1040(pk.previewUrl)}" target="_blank" rel="noopener"><img src="${esc1040(pk.previewUrl)}" width="${pk.width || 880}" height="${pk.height || 1100}" loading="lazy" decoding="async" alt="${esc1040(pk.title)}" style="width:100%;max-height:190px;object-fit:cover;border-radius:10px;border:1px solid #cbd5e1;margin-bottom:8px;" onerror="this.style.display='none'" /></a>` : ''}
                   ${pk.reelShotPlan ? `<ul style="margin:0 0 8px 16px;padding:0;font-size:11.4px;color:#334155;">${pk.reelShotPlan.map(s => `<li style="margin-bottom:3px;">${esc1040(s)}</li>`).join('')}</ul>` : ''}
                   <div style="font-size:11.2px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:7px;color:#334155;white-space:pre-line;max-height:88px;overflow-y:auto;">${esc1040(pk.readyCaption)}\n${esc1040(pk.localizedHashtags)}</div>
                 </div>
