@@ -111,6 +111,10 @@ jobs:
             --region "$GCP_REGION" \
             --project "$GCP_PROJECT" \
             --min-instances=1 \
+            --max-instances=20 \
+            --concurrency=80 \
+            --memory=2Gi \
+            --cpu=2 \
             --cpu-boost \
             --quiet
 

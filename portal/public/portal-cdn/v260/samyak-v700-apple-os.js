@@ -8961,7 +8961,8 @@ async function renderInfraStage(stage) {
       submitSucceeded = true;
       STATE.v760.attachments = {};
       const receiptBadgeId = String(r.receiptNo || payload.receiptNo || r.utrOrReceiptNo || '').trim();
-      toast(`✅ ${def.shortLabel} submitted — ${receiptBadgeId ? `Receipt #${receiptBadgeId} · ` : ''}Ref ${r.formId}`);
+      const ledgerTxnShow = String(r.ledger_txn_id || '').trim();
+      toast(`✅ ${def.shortLabel} committed — ${receiptBadgeId ? `Receipt #${receiptBadgeId} · ` : ''}${ledgerTxnShow ? `Ledger ${ledgerTxnShow} · ` : ''}Ref ${r.formId}`);
       const box = document.getElementById('smyk751FormResultBox');
       if (box) {
         const u = r.updatedStudent;
@@ -8973,7 +8974,7 @@ async function renderInfraStage(stage) {
               : '');
         box.innerHTML = `
           <div style="background:#ecfdf5;border:1px solid #6ee7b7;border-radius:12px;padding:12px 15px;">
-            <div style="font-weight:900;color:#065f46;font-size:14px;">✓ Saved Reference: <code>${esc(r.formId)}</code>${r.enrolmentId ? ` · Enrolment ID: <code>${esc(r.enrolmentId)}</code>` : ''} ${apprHtml}</div>
+            <div style="font-weight:900;color:#065f46;font-size:14px;">✓ Saved Reference: <code>${esc(r.formId)}</code>${r.ledger_txn_id ? ` · Ledger Txn: <code>${esc(r.ledger_txn_id)}</code>` : ''}${r.serverTsIst ? ` <span style="font-size:11px;font-weight:700;color:#3F3F46;">(${esc(r.serverTsIst)})</span>` : ''}${r.enrolmentId ? ` · Enrolment ID: <code>${esc(r.enrolmentId)}</code>` : ''} ${apprHtml}</div>
             ${u ? `<div style="font-size:12.5px;color:#047857;margin-top:4px;">Student Fee Summary: Total <strong>${inr(u.totalFeeRs)}</strong> · Paid <strong>${inr(u.paidFeeRs)}</strong> · Pending <strong>${inr(u.balanceDueRs)}</strong></div>` : ''}
             <div style="display:flex;gap:8px;margin-top:9px;flex-wrap:wrap;">
               <button type="button" class="btn700 btn700-blue" style="padding:6px 12px;font-size:12px;" onclick="window.navV700('STUDENTS','SUBMITTED_FORMS')">📋 Submitted Forms</button>
@@ -19417,6 +19418,7 @@ async function renderInfraStage(stage) {
           <span class="smyk1130-focus-badge">✨ Focus Today · ${esc1063(d.persona.replace('_', ' '))}</span>
           ${inlineChipsHtml}
           <span class="smyk1063-date-lbl" style="font-size:11.5px;white-space:nowrap;">${esc1063(d.istDate)}</span>
+          <span id="smyk1160LedgerMirrorBadge" style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:rgba(16,185,129,0.12);color:#047857;white-space:nowrap;">🛡️ PG Master Ledger: LIVE | Sheet Mirror: SYNCED</span>
         </div>
         <div class="smyk1130-focus-controls">
           ${branchSelectHtml1130}

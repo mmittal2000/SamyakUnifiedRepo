@@ -17323,6 +17323,7 @@ class SanityRunner:
                 self.run_gate_92_v1070()
                 self.run_gate_102_v1130_zen_focus()
                 self.run_gate_104b_v1145()
+                self.run_gate_105_v1160()
 
         _par_tasks = [_parallel_gate_task_0, _parallel_gate_task_1, _parallel_gate_task_2, _parallel_gate_task_3, _parallel_gate_task_4, _parallel_gate_task_5, _parallel_gate_task_6, _parallel_gate_task_7, _parallel_gate_task_8, _parallel_gate_task_9, _parallel_gate_task_10, _parallel_gate_task_11, _parallel_gate_task_12, _parallel_gate_task_13, _parallel_gate_task_14, _parallel_gate_task_15, _parallel_gate_task_17, _parallel_gate_task_18, _parallel_gate_task_19, _parallel_gate_task_20, _parallel_gate_task_21, _parallel_gate_task_22, _parallel_gate_task_23, _parallel_gate_task_24, _parallel_gate_task_25, _parallel_gate_task_26, _parallel_gate_task_27, _parallel_gate_task_28, _parallel_gate_task_29, _parallel_gate_task_31, _parallel_gate_task_32, _parallel_gate_task_34, _parallel_gate_task_35, _parallel_gate_task_36, _parallel_gate_task_37, _parallel_gate_task_38, _parallel_gate_task_39, _parallel_gate_task_40, _parallel_gate_task_41, _parallel_gate_task_42, _parallel_gate_task_43, _parallel_gate_task_44, _parallel_gate_task_45, _parallel_gate_task_46, _parallel_gate_task_47, _parallel_gate_task_48, _parallel_gate_task_49, _parallel_gate_task_50, _parallel_gate_task_51, _parallel_gate_task_52, _parallel_gate_task_53, _parallel_gate_task_54, _parallel_gate_task_55, _parallel_gate_task_56, _parallel_gate_task_57, _parallel_gate_task_58, _parallel_gate_task_59, _parallel_gate_task_60, _parallel_gate_task_61, _parallel_gate_task_62, _parallel_gate_task_63, _parallel_gate_task_64, _parallel_gate_task_65, _parallel_gate_task_66, _parallel_gate_task_67, _parallel_gate_task_68, _parallel_gate_task_69, _parallel_gate_task_70, _parallel_gate_task_71, _parallel_gate_task_72, _parallel_gate_task_73, _parallel_gate_task_74, _parallel_gate_task_75, _parallel_gate_task_76, _parallel_gate_task_77, _parallel_gate_task_78, _parallel_gate_task_79, _parallel_gate_task_80, _parallel_gate_task_81, _parallel_gate_task_82, _parallel_gate_task_83, _parallel_gate_task_84, _parallel_gate_task_85, _parallel_gate_task_86, _parallel_gate_task_89]
         _seq_tasks = [_parallel_gate_task_16, _parallel_gate_task_30, _parallel_gate_task_33, _parallel_gate_task_87, _parallel_gate_task_88, _parallel_gate_task_90]
@@ -18456,6 +18457,86 @@ class SanityRunner:
         except Exception as e104b:
             self.record("G104B-V1145-EYE-COMFORT-WA-4CHANNEL-WATI", "Gate 104B v11.4.5 Suite", False, str(e104b))
 
+    def run_gate_105_v1160(self):
+        print("\n=== GATE 105: Samyak v11.6.0 (ACID Immutable Financial Ledger, Trigger UPDATE/DELETE Block, no-store, 1-Way Sheet Mirror & 20-Parallel Burst) ===")
+        try:
+            # 105.1 Status + PG Pool Tuning + no-store Cache-Control + 1-Way Mirror Badge
+            t1 = time.time()
+            st_s, hdr_s, sb, _ = self.http_get("/api/v1160/ledger/status")
+            sj = json.loads(sb.decode("utf-8")) if st_s == 200 else {}
+            cc = str(hdr_s.get("Cache-Control") or hdr_s.get("cache-control") or "").lower()
+            pool_cfg = sj.get("pgPoolTuning") or {}
+            self.record(
+                "G105-V1160-IMMUTABLE-LEDGER-ACID-SCALE",
+                "v11.6.0 Ledger Status, Cache-Control: no-store, 1-Way Mirror & pg.Pool Tuning (max=25, stmt=10000ms)",
+                st_s == 200 and sj.get("version") == "v11.6.0" and sj.get("oneWaySheetMirrorOnly") is True
+                and "no-store" in cc and int(pool_cfg.get("max") or 0) >= 25,
+                f"http={st_s}, storage={sj.get('storageMode')}, cc={cc}, poolMax={pool_cfg.get('max')}",
+                (time.time() - t1) * 1000.0,
+            )
+
+            # 105.2 Live DB Trigger Proof (Blocks UPDATE & DELETE on financial_ledger_immutable) + Sheet Overwrite 403
+            t2 = time.time()
+            st_im, _, im_b, _ = self.http_post_json("/api/v1160/ledger/verify-immutability", {"email": "mmittal2000@gmail.com"})
+            im_j = json.loads(im_b.decode("utf-8")) if st_im == 200 else {}
+            st_sg, _, _, _ = self.http_post_json("/api/v1160/ledger/sheet-sync-guard", {"source": "GOOGLE_SHEETS"}, allow_http_error=True)
+            self.record(
+                "G105-V1160-IMMUTABLE-LEDGER-ACID-SCALE",
+                "PostgreSQL Trigger Hard-Blocks UPDATE & DELETE on financial_ledger_immutable & Blocks Sheet->PG Overwrite (403)",
+                st_im == 200 and im_j.get("updateBlocked") is True and im_j.get("deleteBlocked") is True and st_sg == 403,
+                f"mode={im_j.get('mode')}, updBlk={im_j.get('updateBlocked')}, delBlk={im_j.get('deleteBlocked')}, sheetBlk={st_sg}",
+                (time.time() - t2) * 1000.0,
+            )
+
+            # 105.3 ACID Commit + 0ms Read-After-Write + Idempotency Key Dedup
+            t3 = time.time()
+            idem105 = f"G105-LIVE-{int(time.time()*1000)}"
+            st_c1, hdr_c1, c1_b, _ = self.http_post_json("/api/v1160/ledger/commit", {
+                "email": "mmittal2000@gmail.com", "entity_type": "CORRECTION", "branch_code": "RJ - Jaipur - Corporate Office",
+                "amount_inr": 0, "direction": "CREDIT", "idempotency_key": idem105, "payload": {"sanityGate105": True}
+            })
+            c1_j = json.loads(c1_b.decode("utf-8")) if st_c1 == 200 else {}
+            lid = c1_j.get("ledger_txn_id") or ""
+            st_r, hdr_r, r_b, _ = self.http_get(f"/api/v1160/ledger/txn/{lid}") if lid else (404, {}, b"{}", 0)
+            r_j = json.loads(r_b.decode("utf-8")) if st_r == 200 else {}
+            st_c2, _, c2_b, _ = self.http_post_json("/api/v1160/ledger/commit", {
+                "email": "mmittal2000@gmail.com", "entity_type": "CORRECTION", "branch_code": "RJ - Jaipur - Corporate Office",
+                "amount_inr": 0, "direction": "CREDIT", "idempotency_key": idem105
+            })
+            c2_j = json.loads(c2_b.decode("utf-8")) if st_c2 == 200 else {}
+            self.record(
+                "G105-V1160-IMMUTABLE-LEDGER-ACID-SCALE",
+                "ACID Commit, 0ms Read-After-Write (no-store) & Idempotency Key Dedup Replay",
+                st_c1 == 200 and bool(lid) and st_r == 200 and (r_j.get("entry") or {}).get("ledger_txn_id") == lid
+                and st_c2 == 200 and c2_j.get("idempotentReplay") is True and c2_j.get("ledger_txn_id") == lid,
+                f"txn={lid}, raw={st_r}, replay={c2_j.get('idempotentReplay')}",
+                (time.time() - t3) * 1000.0,
+            )
+
+            # 105.4 20-Parallel-Write Burst (0 Errors, 20 Unique Committed Txns)
+            t4 = time.time()
+            burst_ts = int(time.time() * 1000)
+            def _one_write(idx):
+                st_b, _, bb, _ = self.http_post_json("/api/v1160/ledger/commit", {
+                    "email": "mmittal2000@gmail.com", "entity_type": "CORRECTION", "branch_code": "RJ - Jaipur - Corporate Office",
+                    "amount_inr": 0, "direction": "CREDIT", "idempotency_key": f"G105-BURST-{burst_ts}-{idx}"
+                })
+                bj = json.loads(bb.decode("utf-8")) if st_b == 200 else {}
+                return st_b == 200 and bj.get("ok") is True and bool(bj.get("ledger_txn_id")), bj.get("ledger_txn_id")
+            with concurrent.futures.ThreadPoolExecutor(max_workers=20) as ex105:
+                burst_res = list(ex105.map(_one_write, range(20)))
+            ok_cnt = sum(1 for ok, _ in burst_res if ok)
+            uniq_cnt = len({lid_b for ok, lid_b in burst_res if ok and lid_b})
+            self.record(
+                "G105-V1160-IMMUTABLE-LEDGER-ACID-SCALE",
+                "20-Parallel-Write Burst Completes with 0 Errors & 20 Unique ACID Ledger Transactions",
+                ok_cnt == 20 and uniq_cnt == 20,
+                f"ok={ok_cnt}/20, uniqueTxns={uniq_cnt}/20",
+                (time.time() - t4) * 1000.0,
+            )
+        except Exception as e105:
+            self.record("G105-V1160-IMMUTABLE-LEDGER-ACID-SCALE", "Gate 105 v11.6.0 Suite", False, str(e105))
+
 
     def print_summary_and_exit(self):
         total = len(self.results)
@@ -18495,10 +18576,11 @@ def main():
     ap.add_argument("--gate92-only", action="store_true", help="Run Gate 92 live checks only")
     ap.add_argument("--gate102-only", action="store_true", help="Run Gate 102 (v11.3.0 Zen & Focus) live checks only")
     ap.add_argument("--gate104b-only", action="store_true", help="Run Gate 104B (v11.4.5 Eye-Comfort & 4-Channel WATI Hub) live checks only")
+    ap.add_argument("--gate105-only", action="store_true", help="Run Gate 105 (v11.6.0 Immutable Financial Ledger & 20-Parallel Burst) live checks only")
     args = ap.parse_args()
 
     run_local = args.local or args.all
-    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate102_only) and (not args.gate104b_only)
+    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate102_only) and (not args.gate104b_only) and (not args.gate105_only)
 
     runner = SanityRunner(base_url=args.url, work_dir=args.dir, fail_fast=args.fail_fast, max_request_timeout_s=args.max_timeout, parallel_workers=args.workers)
     if run_local:
@@ -18517,6 +18599,8 @@ def main():
         runner.run_gate_102_v1130_zen_focus()
     elif args.gate104b_only:
         runner.run_gate_104b_v1145()
+    elif args.gate105_only:
+        runner.run_gate_105_v1160()
     elif run_live:
         runner.run_live_checks(save_baseline=args.save_baseline, check_baseline=args.check_baseline)
     runner.print_summary_and_exit()

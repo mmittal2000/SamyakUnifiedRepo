@@ -107,6 +107,7 @@ const samyakV1062Security = require('./samyak_v1062_security_antipoaching_lock_e
 const samyakV1063MyToday = require('./samyak_v1063_my_today_guides_edge_alumni_engine');
 const samyakV1070Engine = require('./samyak_v1070_leads_kit_ai_onboarding_parity_engine');
 const samyakV1145WaHub = require('./samyak_v1145_wa_4channel_wati_hub_engine');
+const samyakV1160Ledger = require('./samyak_v1160_immutable_financial_ledger_engine');
 const samyakV1020DynamicTruth = require('./samyak_v1020_zero_static_dynamic_truth_engine');
 const samyakV1030Unified = require('./samyak_v1030_unified_transport_switch_and_queue_hygiene');
 const samyakV1040AllInOne = require('./samyak_v1040_all_in_one_intel_vault_ux_engine');
@@ -174,12 +175,20 @@ app.use(cors({
   credentials: true
 }));
 app.use(express.json({ limit: '45mb', verify: (req, _res, buf) => { if (buf && buf.length) req.rawBody = Buffer.from(buf); } }));
+app.use(samyakV1160Ledger.createFinancialNoStoreMiddlewareV1160());
 app.use(samyakV51.createSecurityShieldMiddlewareV51((cat, sum, team, det) => samyakV51.logAutonomousResolution(pool, cat, sum, team, det)));
 app.use(samyakV1062Security.createSecurityAntiPoachingMiddlewareV1062({ getPool: () => pool, samyakV854 }));
 
 function buildPgConfig() {
   if (process.env.DATABASE_URL) {
-    return { connectionString: process.env.DATABASE_URL, max: Number(process.env.PG_POOL_MAX || 12), idleTimeoutMillis: 20000, connectionTimeoutMillis: 4000, query_timeout: 6500, statement_timeout: 6500 };
+    return {
+      connectionString: process.env.DATABASE_URL,
+      max: Number(process.env.PG_POOL_MAX || 25),
+      idleTimeoutMillis: 30000,
+      connectionTimeoutMillis: 5000,
+      query_timeout: 10000,
+      statement_timeout: 10000
+    };
   }
   const inst = process.env.INSTANCE_CONNECTION_NAME || process.env.CLOUD_SQL_CONNECTION_NAME || 'samyak-one-portal:asia-south1:samyak-postgres-mumbai';
   const host = process.env.DB_HOST || ('/cloudsql/' + inst);
@@ -188,10 +197,11 @@ function buildPgConfig() {
     password: process.env.DB_PASSWORD || process.env.DB_PASS || process.env.PGPASSWORD || '',
     database: process.env.DB_NAME || process.env.PGDATABASE || 'samyak_portal',
     host,
-    max: Number(process.env.PG_POOL_MAX || 12),
-    idleTimeoutMillis: 20000,
-    connectionTimeoutMillis: 8000,
-    query_timeout: 12000
+    max: Number(process.env.PG_POOL_MAX || 25),
+    idleTimeoutMillis: 30000,
+    connectionTimeoutMillis: 5000,
+    query_timeout: 10000,
+    statement_timeout: 10000
   };
 }
 
@@ -709,6 +719,11 @@ samyakV1062Security.mountV1062SecurityAntiPoachingRoutes(app, { getPool: () => p
 samyakV1063MyToday.mountV1063MyTodayGuidesEdgeAlumniRoutes(app, { getPool: () => pool, samyakV700, samyakV735, samyakV854, samyakV1046Sync, samyakV1047Engine, samyakV1052FranOnb, samyakV1057HisabBatchC, samyakV1062Security });
 samyakV1070Engine.mountV1070LeadsKitAiOnboardingParityRoutes(app, { getPool: () => pool, samyakV700, samyakV710, samyakV735, samyakV880, samyakV940, samyakV950, samyakV1046Sync, samyakV1047Engine, samyakV1057HisabBatchC, samyakV10777Chat });
 samyakV1145WaHub.mountV1145Wa4ChannelWatiHubRoutes(app, { getPool: () => pool, samyakV700 });
+samyakV1160Ledger.mountV1160ImmutableFinancialLedgerRoutes(app, {
+  getPool: () => pool,
+  samyakV700,
+  pgPoolConfig: { max: Number(process.env.PG_POOL_MAX || 25), idleTimeoutMillis: 30000, connectionTimeoutMillis: 5000, statement_timeout: 10000 }
+});
 if (V1057_MODULES_ENABLED) {
   samyakV10777Chat.mountV10777WhatsappChatInboxRoutes(app, { getPool: () => pool, samyakV700, samyakV1050: samyakV1050Engine });
   samyakV1057HisabBatchC.mountV1057HisabReconcileSettlementBatchCRoutes(app, { getPool: () => pool, samyakV700, samyakV735, samyakV760, samyakV830, samyakV880, samyakV1046Sync });

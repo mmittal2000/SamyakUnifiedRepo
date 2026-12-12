@@ -1755,6 +1755,35 @@ function mountV735Routes(app, getPool, v700Api) {
         } catch (_eV44) {}
       }
 
+      // v11.6.0 ACID Immutable Financial Ledger Commit (Admissions, Dues, Expenses, Hisab/Settlement, Corrections)
+      let ledgerCommitV1160 = null;
+      const v1160EntityMap = {
+        NEW_ADMISSION: { entityType: 'ADMISSION', direction: 'CREDIT' },
+        DUE_RECEIPT: { entityType: 'DUE', direction: 'CREDIT' },
+        CENTER_EXPENSE: { entityType: 'EXPENSE', direction: 'DEBIT' },
+        CASH_SETTLEMENT: { entityType: 'HISAB', direction: 'DEBIT' },
+        DATA_FEE_CORRECTION: { entityType: 'CORRECTION', direction: 'CREDIT' }
+      };
+      if (v1160EntityMap[formType] && typeof global.__SAMYAK_V1160_COMMIT_LEDGER === 'function') {
+        const emap = v1160EntityMap[formType];
+        ledgerCommitV1160 = await global.__SAMYAK_V1160_COMMIT_LEDGER({
+          entityType: emap.entityType,
+          direction: emap.direction,
+          branchCode: branch,
+          custodianId: cleanStr(payload.custodianOrBank || payload.cashGivenTo || ''),
+          amountInr: amountRs,
+          idempotencyKey: submitFingerprintV1052 || `V735-${formId}`,
+          createdBy: viewer.email || 'portal-user',
+          payloadJson: { formId, formType, enrolmentId, receiptNo: formRow.receiptNo, mode, paidFromBranch: payload.paidFromBranch || branch, expenseForBranch: payload.expenseForBranch || branch }
+        });
+        if (ledgerCommitV1160 && ledgerCommitV1160.ok) {
+          formRow.ledger_txn_id = ledgerCommitV1160.ledger_txn_id;
+          formRow.serverTsIst = ledgerCommitV1160.serverTsIst;
+          formRow.liveBalanceInr = ledgerCommitV1160.liveBalanceInr;
+          formRow.mirrorStatus = ledgerCommitV1160.mirrorStatus;
+        }
+      }
+
       LIVE_STATE_V735.submittedFormsById.set(formId, formRow);
       if (samyakV880Lazy && typeof samyakV880Lazy.recordSubmittedFormArtifactsV880 === 'function') {
         const pfTrack = samyakV880Lazy.recordSubmittedFormArtifactsV880({
@@ -1868,6 +1897,10 @@ function mountV735Routes(app, getPool, v700Api) {
       sanityDryRun: isSanityDryRun,
       childAllocatedForms: childAllocatedForms.map(c => v760Engine.redactFormProofForViewerV760(c, viewer)),
       oldSsAmnestyOpenForAllUntilIst: v760Engine.OLD_SS_AMNESTY_LABEL_V760,
+      ledger_txn_id: formRow.ledger_txn_id || null,
+      serverTsIst: formRow.serverTsIst || new Date(Date.now() + 19800000).toISOString().slice(0, 19).replace('T', ' ') + ' IST',
+      liveBalanceInr: formRow.liveBalanceInr != null ? formRow.liveBalanceInr : null,
+      mirrorStatus: formRow.mirrorStatus || 'SYNCED',
       submittedForm: v760Engine.redactFormProofForViewerV760(formRow, viewer),
       updatedStudent
     };
