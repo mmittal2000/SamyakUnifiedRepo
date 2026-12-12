@@ -17327,6 +17327,7 @@ class SanityRunner:
                 self.run_gate_105_v1160()
                 self.run_gate_96_v1099()
                 self.run_gate_97_v1098()
+                self.run_gate_95_v1095()
 
         _par_tasks = [_parallel_gate_task_0, _parallel_gate_task_1, _parallel_gate_task_2, _parallel_gate_task_3, _parallel_gate_task_4, _parallel_gate_task_5, _parallel_gate_task_6, _parallel_gate_task_7, _parallel_gate_task_8, _parallel_gate_task_9, _parallel_gate_task_10, _parallel_gate_task_11, _parallel_gate_task_12, _parallel_gate_task_13, _parallel_gate_task_14, _parallel_gate_task_15, _parallel_gate_task_17, _parallel_gate_task_18, _parallel_gate_task_19, _parallel_gate_task_20, _parallel_gate_task_21, _parallel_gate_task_22, _parallel_gate_task_23, _parallel_gate_task_24, _parallel_gate_task_25, _parallel_gate_task_26, _parallel_gate_task_27, _parallel_gate_task_28, _parallel_gate_task_29, _parallel_gate_task_31, _parallel_gate_task_32, _parallel_gate_task_34, _parallel_gate_task_35, _parallel_gate_task_36, _parallel_gate_task_37, _parallel_gate_task_38, _parallel_gate_task_39, _parallel_gate_task_40, _parallel_gate_task_41, _parallel_gate_task_42, _parallel_gate_task_43, _parallel_gate_task_44, _parallel_gate_task_45, _parallel_gate_task_46, _parallel_gate_task_47, _parallel_gate_task_48, _parallel_gate_task_49, _parallel_gate_task_50, _parallel_gate_task_51, _parallel_gate_task_52, _parallel_gate_task_53, _parallel_gate_task_54, _parallel_gate_task_55, _parallel_gate_task_56, _parallel_gate_task_57, _parallel_gate_task_58, _parallel_gate_task_59, _parallel_gate_task_60, _parallel_gate_task_61, _parallel_gate_task_62, _parallel_gate_task_63, _parallel_gate_task_64, _parallel_gate_task_65, _parallel_gate_task_66, _parallel_gate_task_67, _parallel_gate_task_68, _parallel_gate_task_69, _parallel_gate_task_70, _parallel_gate_task_71, _parallel_gate_task_72, _parallel_gate_task_73, _parallel_gate_task_74, _parallel_gate_task_75, _parallel_gate_task_76, _parallel_gate_task_77, _parallel_gate_task_78, _parallel_gate_task_79, _parallel_gate_task_80, _parallel_gate_task_81, _parallel_gate_task_82, _parallel_gate_task_83, _parallel_gate_task_84, _parallel_gate_task_85, _parallel_gate_task_86, _parallel_gate_task_89]
         _seq_tasks = [_parallel_gate_task_16, _parallel_gate_task_30, _parallel_gate_task_33, _parallel_gate_task_87, _parallel_gate_task_88, _parallel_gate_task_90]
@@ -18774,6 +18775,79 @@ class SanityRunner:
             f"status={st_ui}, bytes={len(b_ui or b'')}",
         )
 
+    def run_gate_95_v1095(self):
+        print("\n=== GATE 95: v10.9.5 Zero-Trust Self-Attendance, Anti-Excuse Uptime Ledger, Split-Shift Sessionizer & Precision Payroll % ===")
+
+        # 95.1 /kiosk tablet mode + samyak_presence_kiosk_v1095.js + /api/v1095/attendance/status
+        st_k, _, b_k, _ = self.http_get("/kiosk")
+        k_html = b_k.decode("utf-8", errors="ignore") if b_k else ""
+        st_js, _, b_js, _ = self.http_get("/portal-cdn/v260/samyak_presence_kiosk_v1095.js")
+        js_txt = b_js.decode("utf-8", errors="ignore") if b_js else ""
+        st_st, _, b_st, _ = self.http_get("/api/v1095/attendance/status")
+        sj = json.loads(b_st.decode("utf-8", errors="ignore")) if (st_st == 200 and b_st) else {}
+        self.record(
+            "G95-V1095-ATTENDANCE",
+            "Zero-Trust /kiosk Tablet Shell, Kiosk JS (HMAC IndexedDB + Webcam Liveness) & Status Live",
+            st_k == 200 and "samyak_presence_kiosk_v1095.js" in k_html and st_js == 200 and "indexedDB" in js_txt and "HMAC" in js_txt and st_st == 200 and sj.get("zeroOtpZeroReception") is True,
+            f"kiosk={st_k}, js={st_js} ({len(b_js or b'')}B), status={st_st}, tables={len(sj.get('tables') or [])}",
+        )
+
+        # 95.2 Zero-Trust IP/Liveness Guard: reject missing liveness (403) & untrusted IP (403)
+        st_nolive, _, b_nl, _ = self.http_post_json("/api/v1095/attendance/check-in", {
+            "staff_email": "gangwalkarishma59@gmail.com",
+            "branch_code": "RJ - Jaipur - Vaishali Nagar",
+            "event_type": "CHECK_IN",
+            "client_ip": "103.21.58.11",
+            "liveness_verified": False,
+            "blink_count": 0,
+            "liveness_score": 0.0
+        })
+        st_badip, _, b_bi, _ = self.http_post_json("/api/v1095/attendance/check-in", {
+            "staff_email": "gangwalkarishma59@gmail.com",
+            "branch_code": "RJ - Jaipur - Vaishali Nagar",
+            "event_type": "CHECK_IN",
+            "client_ip": "203.0.113.99",
+            "kiosk_fingerprint": "UNTRUSTED-HOME-PC",
+            "liveness_verified": True,
+            "blink_count": 2,
+            "liveness_score": 0.45
+        })
+        self.record(
+            "G95-V1095-ATTENDANCE",
+            "Zero-Trust Guard Blocks Missing Webcam Liveness (403) & Untrusted Branch IP/Kiosk (403)",
+            st_nolive == 403 and st_badip == 403,
+            f"missingLiveness={st_nolive}, untrustedIp={st_badip}",
+        )
+
+        # 95.3 Anti-Excuse Uptime Truth Ledger auto-rejects false "server was down" claim
+        st_exc, _, b_exc, _ = self.http_post_json("/api/v1095/attendance/excuse-claim", {
+            "staff_email": "gangwalkarishma59@gmail.com",
+            "branch_code": "RJ - Jaipur - Vaishali Nagar",
+            "claim_type": "PORTAL_DOWN",
+            "reason_text": "Gate 95 probe: portal server was down during check-in"
+        })
+        ej = json.loads(b_exc.decode("utf-8", errors="ignore")) if (st_exc == 200 and b_exc) else {}
+        verdict = (ej.get("claim") or {}).get("verdict")
+        self.record(
+            "G95-V1095-ATTENDANCE",
+            "Anti-Excuse 60s Uptime Truth Ledger Auto-Flags False Outage Claim as AUTO_REJECTED_PORTAL_WAS_UP",
+            st_exc == 200 and verdict == "AUTO_REJECTED_PORTAL_WAS_UP",
+            f"status={st_exc}, verdict={verdict}",
+        )
+
+        # 95.4 Strict 403 RBAC on CMD Command -> Precision Payroll % (CMD & HR-Admin=200; Counselor/Partner/Franchise=403)
+        st_cmd, _, _, _ = self.http_get("/api/v1095/payroll/precision-payable?email=mmittal2000@gmail.com")
+        st_hr, _, _, _ = self.http_get("/api/v1095/payroll/precision-payable?email=rklodi95@gmail.com")
+        st_cns, _, _, _ = self.http_get("/api/v1095/payroll/precision-payable?email=gangwalkarishma59@gmail.com")
+        st_prt, _, _, _ = self.http_get("/api/v1095/payroll/precision-payable?email=shital.shailendraw@gmail.com&role=PARTNER")
+        st_frn, _, _, _ = self.http_get("/api/v1095/payroll/precision-payable?email=speedwapen@gmail.com&role=FRANCHISE_TEAM")
+        self.record(
+            "G95-V1095-ATTENDANCE",
+            "CMD Command -> Precision Payroll % Enforces Strict CMD/HR-Admin Only RBAC (403 for Others)",
+            st_cmd == 200 and st_hr == 200 and st_cns == 403 and st_prt == 403 and st_frn == 403,
+            f"cmd={st_cmd}, hr={st_hr}, counselor={st_cns}, partner={st_prt}, franchise={st_frn}",
+        )
+
 
     def print_summary_and_exit(self):
         total = len(self.results)
@@ -18812,6 +18886,7 @@ def main():
     ap.add_argument("--gate91-only", action="store_true", help="Run Gate 91 live checks only")
     ap.add_argument("--gate92-only", action="store_true", help="Run Gate 92 live checks only")
     ap.add_argument("--gate93-only", action="store_true", help="Run Gate 93 (v10.8.0 Samyak Muse Companion) live checks only")
+    ap.add_argument("--gate95-only", action="store_true", help="Run Gate 95 (v10.9.5 Zero-Trust Attendance & Precision Payroll Pct) live checks only")
     ap.add_argument("--gate96-only", action="store_true", help="Run Gate 96 (v10.9.9 Deep Hygiene & Optimization) live checks only")
     ap.add_argument("--gate97-only", action="store_true", help="Run Gate 97 (v10.9.8 Rules, Automations & Policy Control Center) live checks only")
     ap.add_argument("--gate102-only", action="store_true", help="Run Gate 102 (v11.3.0 Zen & Focus) live checks only")
@@ -18820,7 +18895,7 @@ def main():
     args = ap.parse_args()
 
     run_local = args.local or args.all
-    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate93_only) and (not args.gate96_only) and (not args.gate97_only) and (not args.gate102_only) and (not args.gate104b_only) and (not args.gate105_only)
+    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate93_only) and (not args.gate95_only) and (not args.gate96_only) and (not args.gate97_only) and (not args.gate102_only) and (not args.gate104b_only) and (not args.gate105_only)
 
     runner = SanityRunner(base_url=args.url, work_dir=args.dir, fail_fast=args.fail_fast, max_request_timeout_s=args.max_timeout, parallel_workers=args.workers)
     if run_local:
@@ -18837,6 +18912,8 @@ def main():
         runner.run_gate_92_v1070()
     elif args.gate93_only:
         runner.run_gate_93_v1080()
+    elif args.gate95_only:
+        runner.run_gate_95_v1095()
     elif args.gate96_only:
         runner.run_gate_96_v1099()
     elif args.gate97_only:

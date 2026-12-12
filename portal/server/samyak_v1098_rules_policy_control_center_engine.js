@@ -206,6 +206,54 @@ const SEEDED_PORTAL_RULES_V1098 = [
     config_json: { firstCallSlaMinutes: 15, autoEscalateMinutes: 45 },
     relax_until_ts: null,
     is_cmd_locked: false
+  },
+  {
+    rule_key: 'ATTENDANCE_ZERO_TRUST_LIVENESS_IP_LOCK',
+    title: 'Zero-Trust Self-Attendance Liveness & Branch Network Lock',
+    category: 'RBAC_SECURITY',
+    what_it_does: 'Enforces live webcam blink/motion liveness plus trusted branch IP/CIDR or registered kiosk fingerprint for self check-in with zero OTP and zero reception desk.',
+    why_created: 'Eliminates buddy-punching, proxy attendance, and remote fake check-ins while keeping check-in effortless for honest staff (v10.9.5).',
+    affected_scope: '/kiosk Tablet Mode & Portal Self-Attendance Widget',
+    mode: 'STRICT',
+    config_json: { requireWebcamLiveness: true, minBlinkCount: 1, minMotionScore: 0.12, requireTrustedBranchIpOrKiosk: true, zeroOtpZeroReception: true },
+    relax_until_ts: null,
+    is_cmd_locked: true
+  },
+  {
+    rule_key: 'ATTENDANCE_HEARTBEAT_GAP_CLOSER',
+    title: '5-Min Presence Heartbeat & >15-Min Auto-Interval Closer',
+    category: 'AUTOMATIONS_SYNC',
+    what_it_does: 'Logs passive 5-minute activity heartbeats and auto-closes an active work interval whenever silence exceeds 15 minutes so 8 AM IN + 9 AM exit never counts as 12 hours.',
+    why_created: 'Prevents inflated attendance hours from unattended check-ins while supporting HMAC-SHA256 signed IndexedDB offline replay during genuine internet drops.',
+    affected_scope: 'staff_presence_events -> staff_presence_sessions',
+    mode: 'STRICT',
+    config_json: { heartbeatIntervalMinutes: 5, maxIdleGapMinutes: 15, offlineQueueMaxHours: 24, requireHmacSignature: true },
+    relax_until_ts: null,
+    is_cmd_locked: false
+  },
+  {
+    rule_key: 'ATTENDANCE_SPLIT_SHIFT_LUNCH_TRANSIT',
+    title: 'Split-Shift, Lunch, Inter-Branch Transit & Grace Thresholds',
+    category: 'AUTOMATIONS_SYNC',
+    what_it_does: 'Defines standard shift duration (540m), paid lunch (30m), max paid inter-branch transit (45m), and grace (10m) for exact Precision Payable Salary % calculation.',
+    why_created: 'Credits genuine lunch and multi-branch travel fairly while deducting unapproved mid-day disappearances (90% effort = 90% payable salary).',
+    affected_scope: 'Split-Shift Sessionizer & CMD Command -> Precision Payroll %',
+    mode: 'STRICT',
+    config_json: { standardShiftMinutes: 540, paidLunchMinutes: 30, maxPaidInterBranchTransitMinutes: 45, graceMinutes: 10, deductUnapprovedMidDayGaps: true },
+    relax_until_ts: null,
+    is_cmd_locked: false
+  },
+  {
+    rule_key: 'ATTENDANCE_UPTIME_TRUTH_ANTI_EXCUSE',
+    title: '60s System Uptime Truth Ledger & Anti-Excuse Auto-Reject',
+    category: 'RBAC_SECURITY',
+    what_it_does: 'Records Portal health every 60 seconds in system_uptime_truth_ledger and auto-flags false "server/portal was down" excuse claims as AUTO_REJECTED_PORTAL_WAS_UP.',
+    why_created: 'Provides objective, timestamped proof of portal availability so managers never waste time debating false system-outage excuses.',
+    affected_scope: 'system_uptime_truth_ledger & staff_excuse_claims',
+    mode: 'STRICT',
+    config_json: { uptimePingSeconds: 60, autoRejectExcuseWhenPortalUp: true, minHealthyRatioPct: 95 },
+    relax_until_ts: null,
+    is_cmd_locked: true
   }
 ];
 
