@@ -14558,8 +14558,9 @@ async function renderInfraStage(stage) {
         .replace(/\{enrolId\}/gi, c.enrolmentId || 'Verified')
         .replace(/\{due\}/gi, Number(c.dueRs || 0).toLocaleString('en-IN'))
         .replace(/\{paid\}/gi, Number(c.paidRs || 0).toLocaleString('en-IN'))
+        .replace(/\{mode\}/gi, c.mode || c.paymentMode || 'Recorded Payment Mode')
         .replace(/\{receiptNo\}/gi, c.receiptNo || c.enrolmentId || 'Verified')
-        .replace(/\{date\}/gi, new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10));
+        .replace(/\{date\}/gi, c.date || new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10));
     }
     window.__smyk830FillWaBody = fillBody;
 
@@ -14611,6 +14612,9 @@ async function renderInfraStage(stage) {
     const ctx = window.__smyk830WaCtx || {};
     const idx = parseInt((document.getElementById('smyk830WaTplSel') || {}).value || '0', 10) || 0;
     const tpl = (ctx.templates || [])[idx] || { templateId: 'TPL_DUE_1' };
+    if (/^TPL_RCPT/i.test(String(tpl.templateId || '')) && _waCatalogCache830 && _waCatalogCache830.feeAckAllowedForContext === false) {
+      return notify830('Compliance Lock: Fee acknowledgements are blocked for Franchise, Partner, and JV centers.', 'warn');
+    }
     const msg = (document.getElementById('smyk830WaMsgBox') || {}).value || '';
     const rawPh = ((document.getElementById('smyk830WaPhoneIn') || {}).value || '').replace(/\D/g, '');
     const ph = rawPh.length === 10 ? ('91' + rawPh) : rawPh;
@@ -14618,7 +14622,10 @@ async function renderInfraStage(stage) {
       templateId: tpl.templateId,
       enrolmentId: ctx.enrolmentId || '',
       recipientName: ctx.name || '',
-      branch: ctx.branch || ''
+      branch: ctx.branch || '',
+      paidRs: ctx.paidRs || 0,
+      mode: ctx.mode || '',
+      message: msg
     }).catch(() => {});
     const waUrl = ph.length >= 11
       ? `https://wa.me/${ph}?text=${encodeURIComponent(msg)}`

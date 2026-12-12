@@ -452,6 +452,8 @@ var __SMYK_FMS_API_V268__ = (function (root) {
         if (meta.newBalance !== undefined) setCellSafe_(rSh, matchedReceiptRow, 19, meta.newBalance);
         if (meta.collectedBy) setCellSafe_(rSh, matchedReceiptRow, 21, meta.collectedBy);
       } else if (meta.action === 'SYNC_NEW' &&
+                 typeof root.isStrictBrandOwnedFeeEntityV1053_ === 'function' &&
+                 root.isStrictBrandOwnedFeeEntityV1053_(meta.branch) &&
                  typeof root.shouldGenerateAutoReceiptForBranchV175_ === 'function' &&
                  root.shouldGenerateAutoReceiptForBranchV175_(meta.branch) &&
                  typeof root.dispatchBrandOwnedPaymentAndWelcomeV175_ === 'function') {

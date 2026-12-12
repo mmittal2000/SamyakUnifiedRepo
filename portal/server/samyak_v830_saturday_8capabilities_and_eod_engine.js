@@ -2,6 +2,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const feeAckComplianceGate = require('./samyak_fee_ack_compliance_gate');
 
 function loadJsonSafeV830(fn, fallback) {
   try {
@@ -781,8 +782,9 @@ function buildStudent360ProfileV830(enrolmentId, viewer, deps) {
     { step: 7, key: 'CERT_ISSUED', label: 'Certificate Ready', done: isCertIssued || (isZeroDue && Boolean(certRecord)), detail: certRecord ? cleanStr(certRecord.certUid || certRecord.status || 'Tracked') : (isZeroDue ? 'Eligible for CCF' : 'Clears on ₹0 Due') }
   ];
 
+  const isStrictBoBranch = feeAckComplianceGate.isStrictBrandOwnedFeeEntity(stu.branch);
   const addOns9 = [
-    { id: 'PRINT_FEE_RECEIPT', icon: '🧾', label: 'Official Fee Receipt (A4 PDF)' },
+    { id: 'PRINT_FEE_RECEIPT', icon: '🧾', label: isStrictBoBranch ? 'Payment Confirmation (Plain Text)' : 'Payment Confirmation (Brand-Owned Only)', disabled: !isStrictBoBranch, brandOwnedOnly: true },
     { id: 'SEND_WA_TEMPLATE', icon: '💬', label: '1-Click WhatsApp (19 Templates)' },
     { id: 'PAY_DUE_FORM', icon: '💰', label: 'Collect Due Fee' },
     { id: 'SEND_UPI_QR', icon: '⚡', label: 'Send Auto-Verified UPI QR' },
@@ -830,7 +832,10 @@ function buildStudent360ProfileV830(enrolmentId, viewer, deps) {
 }
 
 // ==============================================================================
-// CAPABILITY 3: Official Printable / A4 PDF Course Fee Receipt (Zero-Separate-GST)
+// CAPABILITY 3: Strict Compliance Payment Confirmation (Brand-Owned Only, Plain Text)
+// - Hard-blocks 100% of Franchise, Partner, and JV centers (HTTP 403).
+// - Pauses unapproved formatted A4 PDF / HTML receipt templates until cleared.
+// - Emits ONLY minimal plain-text factual confirmation: Amount + Mode + Date/Branch.
 // ==============================================================================
 function renderOfficialFeeReceiptHtmlV830(receiptRef, viewer, deps) {
   const rawRef = cleanStr(receiptRef);
@@ -863,7 +868,7 @@ function renderOfficialFeeReceiptHtmlV830(receiptRef, viewer, deps) {
       student: {
         enrolmentId: cleanStr(matchedForm.enrolmentId || matchedForm.formId),
         studentName: cleanStr(pay.studentName || matchedForm.studentOrTitle || 'Samyak Student'),
-        branch: cleanStr(matchedForm.branch || 'Samyak Campus'),
+        branch: cleanStr(matchedForm.branch || ''),
         course: cleanStr(pay.course || 'Professional Course'),
         admissionDate: cleanStr(matchedForm.submittedDate || todayIstYmdV830()),
         counselor: cleanStr(matchedForm.submittedBy || 'Branch Desk'),
@@ -876,16 +881,16 @@ function renderOfficialFeeReceiptHtmlV830(receiptRef, viewer, deps) {
         receiptNo: cleanStr(pay.receiptOrUtr || pay.utrOrRef || matchedForm.formId),
         date: cleanStr(matchedForm.submittedDate || todayIstYmdV830()),
         type: cleanStr(matchedForm.formType || 'FEE_RECEIPT'),
-        mode: cleanStr(pay.paymentMode || 'Verified Payment'),
+        mode: cleanStr(matchedForm.mode || pay.mode || pay.paymentMode || 'Recorded Payment Mode'),
         amountRs: pd,
-        verifiedStatus: 'VERIFIED_PORTAL',
+        verifiedStatus: 'RECORDED',
         collectedBy: cleanStr(matchedForm.submittedBy || 'Branch Desk')
       }]
     };
   }
 
   if (!p360 || !p360.ok) {
-    return p360 || { ok: false, status: 404, error: 'Receipt or Student record not found.' };
+    return p360 || { ok: false, status: 404, error: 'Payment record not found.' };
   }
 
   const s = p360.student;
@@ -893,128 +898,42 @@ function renderOfficialFeeReceiptHtmlV830(receiptRef, viewer, deps) {
   const rc = matchedForm
     ? (rcList.find(x => x.receiptRef === matchedForm.formId) || rcList[rcList.length - 1])
     : (rcList[rcptIdx - 1] || rcList[0] || {
-        receiptNo: `RCPT-${s.enrolmentId}`,
+        receiptNo: `CONF-${s.enrolmentId}`,
         date: s.admissionDate || todayIstYmdV830(),
-        type: 'OFFICIAL_FEE_RECEIPT',
-        mode: 'Verified Fee Ledger',
+        type: 'PAYMENT_CONFIRMATION',
+        mode: 'Recorded Payment Mode',
         amountRs: s.paidFeeRs,
-        verifiedStatus: 'VERIFIED',
+        verifiedStatus: 'RECORDED',
         collectedBy: s.counselor
       });
 
-  const html = `<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Samyak Official Fee Receipt — ${escHtml(s.studentName)} (${escHtml(s.enrolmentId)})</title>
-<style>
-  :root { color-scheme: light; }
-  * { box-sizing: border-box; }
-  body { margin: 0; padding: 24px; background: #f1f5f9; color: #0f172a; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-  .toolbar { max-width: 780px; margin: 0 auto 14px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-  .btn { border: 0; border-radius: 10px; padding: 10px 18px; font-weight: 800; font-size: 13.5px; cursor: pointer; }
-  .btn-print { background: #0071e3; color: #fff; }
-  .btn-close { background: #e2e8f0; color: #0f172a; }
-  .sheet { max-width: 780px; margin: 0 auto; background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 16px; padding: 28px 32px; box-shadow: 0 12px 32px rgba(15,23,42,0.07); }
-  .hdr { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; border-bottom: 2px solid #0071e3; padding-bottom: 16px; margin-bottom: 18px; }
-  .brand-title { font-size: 22px; font-weight: 900; color: #0f172a; letter-spacing: -0.3px; margin: 0; }
-  .brand-sub { font-size: 12.5px; color: #475569; margin-top: 4px; font-weight: 600; }
-  .badge-title { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; padding: 6px 14px; border-radius: 999px; font-size: 12px; font-weight: 900; letter-spacing: 0.4px; text-transform: uppercase; }
-  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 20px; margin-bottom: 18px; }
-  .fld { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 13px; }
-  .fld-lbl { font-size: 10.5px; font-weight: 800; color: #64748b; text-transform: uppercase; letter-spacing: 0.4px; }
-  .fld-val { font-size: 14px; font-weight: 800; color: #0f172a; margin-top: 3px; }
-  table.fee-tbl { width: 100%; border-collapse: collapse; margin-bottom: 18px; }
-  table.fee-tbl th { background: #f1f5f9; color: #334155; font-size: 11.5px; text-transform: uppercase; padding: 10px 12px; text-align: left; border-bottom: 1.5px solid #cbd5e1; }
-  table.fee-tbl td { padding: 12px; border-bottom: 1px solid #e2e8f0; font-size: 13.5px; font-weight: 700; }
-  .num { text-align: right !important; font-variant-numeric: tabular-nums; }
-  .sum-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 18px; }
-  .sum-box { border-radius: 12px; padding: 12px 14px; border: 1px solid #e2e8f0; }
-  .ftr { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; padding-top: 14px; border-top: 1px dashed #cbd5e1; font-size: 11.5px; color: #475569; }
-  @media print {
-    body { background: #fff; padding: 0; }
-    .toolbar { display: none !important; }
-    .sheet { box-shadow: none; border: 1px solid #94a3b8; border-radius: 0; max-width: 100%; padding: 20px; }
+  // STRICT BRAND-OWNED ENTITY GATE + MINIMAL PLAIN-TEXT FACTUAL CONFIRMATION ONLY
+  const gate = feeAckComplianceGate.buildMinimalFactualFeeConfirmation({
+    branch: s.branch,
+    amountRs: rc.amountRs,
+    mode: rc.mode,
+    date: rc.date || todayIstYmdV830()
+  });
+  if (!gate.allowed) {
+    return {
+      ok: false,
+      blocked: true,
+      status: 403,
+      code: gate.code,
+      branch: s.branch,
+      error: gate.error
+    };
   }
-</style>
-</head>
-<body>
-  <div class="toolbar">
-    <div style="font-size:13px;font-weight:800;color:#334155;">🧾 Samyak Official Course Fee Receipt · Ready for A4 Print or Save as PDF</div>
-    <div style="display:flex;gap:8px;">
-      <button class="btn btn-print" onclick="window.print()">🖨️ Print / Save as PDF</button>
-      <button class="btn btn-close" onclick="window.close()">Close</button>
-    </div>
-  </div>
-  <div class="sheet">
-    <div class="hdr">
-      <div>
-        <h1 class="brand-title">SAMYAK COMPUTER CLASSES</h1>
-        <div class="brand-sub">ISO 9001:2015 Certified · 124+ Centers Across India · Helpline: 9.105.106.105</div>
-        <div class="brand-sub">Campus / Center: <strong>${escHtml(s.branch)}</strong></div>
-      </div>
-      <div style="text-align:right;">
-        <div class="badge-title">OFFICIAL COURSE FEE RECEIPT</div>
-        <div style="font-size:12.5px;font-weight:800;margin-top:8px;">Receipt Ref: <code>${escHtml(rc.receiptNo)}</code></div>
-        <div style="font-size:11.5px;color:#64748b;margin-top:2px;">Date: ${escHtml(rc.date)}</div>
-      </div>
-    </div>
 
-    <div class="grid">
-      <div class="fld"><div class="fld-lbl">Student Full Name</div><div class="fld-val">${escHtml(s.studentName)}</div></div>
-      <div class="fld"><div class="fld-lbl">Student Enrolment ID</div><div class="fld-val">${escHtml(s.enrolmentId)}</div></div>
-      <div class="fld"><div class="fld-lbl">Enrolled Course / Program</div><div class="fld-val">${escHtml(s.course)}</div></div>
-      <div class="fld"><div class="fld-lbl">Payment Mode &amp; Verification</div><div class="fld-val">${escHtml(rc.mode)} · ${escHtml(rc.verifiedStatus)}</div></div>
-    </div>
-
-    <table class="fee-tbl">
-      <thead>
-        <tr>
-          <th>Description</th>
-          <th>Receipt / Reference</th>
-          <th>Logged By</th>
-          <th class="num">Amount Received (₹)</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr>
-          <td>Course Fee Payment — ${escHtml(s.course)} (${escHtml(rc.type.replace(/_/g, ' '))})</td>
-          <td><code>${escHtml(rc.receiptNo)}</code></td>
-          <td>${escHtml(rc.collectedBy || s.counselor || 'Branch Desk')}</td>
-          <td class="num" style="font-size:15px;font-weight:900;color:#059669;">₹${Number(rc.amountRs || 0).toLocaleString('en-IN')}</td>
-        </tr>
-      </tbody>
-    </table>
-
-    <div class="sum-strip">
-      <div class="sum-box" style="background:#f8fafc;">
-        <div class="fld-lbl">Net Agreed Course Fee</div>
-        <div class="fld-val" style="font-size:16px;">₹${Number(s.totalFeeRs || 0).toLocaleString('en-IN')}</div>
-      </div>
-      <div class="sum-box" style="background:#ecfdf5;border-color:#a7f3d0;">
-        <div class="fld-lbl" style="color:#047857;">Total Cumulative Fee Paid</div>
-        <div class="fld-val" style="font-size:16px;color:#059669;">₹${Number(s.paidFeeRs || 0).toLocaleString('en-IN')}</div>
-      </div>
-      <div class="sum-box" style="background:${s.balanceDueRs > 0 ? '#fffbeb' : '#ecfdf5'};border-color:${s.balanceDueRs > 0 ? '#fde68a' : '#a7f3d0'};">
-        <div class="fld-lbl" style="color:${s.balanceDueRs > 0 ? '#b45309' : '#047857'};">Remaining Balance Due</div>
-        <div class="fld-val" style="font-size:16px;color:${s.balanceDueRs > 0 ? '#d97706' : '#059669'};">${s.balanceDueRs > 0 ? '₹' + Number(s.balanceDueRs).toLocaleString('en-IN') : '✓ ₹0 (Fully Cleared)'}</div>
-      </div>
-    </div>
-
-    <div class="ftr">
-      <div style="max-width:520px;line-height:1.45;">
-        <strong>Terms &amp; Verification:</strong> Consolidated official course fee receipt generated electronically from Samyak One Portal. Fees once paid are non-refundable and non-transferable as per institute enrollment policy. Verify anytime via Enrolment ID <strong>${escHtml(s.enrolmentId)}</strong> at Samyak Student Desk (9.105.106.105).
-      </div>
-      <div style="text-align:right;">
-        <div style="font-weight:900;color:#0f172a;">Authorized Signatory</div>
-        <div style="margin-top:2px;">Samyak Computer Classes</div>
-      </div>
-    </div>
-  </div>
-</body>
-</html>`;
-  return { ok: true, html };
+  return {
+    ok: true,
+    plainTextOnly: true,
+    formattedTemplatePaused: true,
+    pdfBlocked: true,
+    entityGate: gate.entityGate,
+    text: gate.text,
+    html: gate.text
+  };
 }
 
 // ==============================================================================
@@ -1306,33 +1225,59 @@ function mountV830Routes(app, deps) {
     return res.json({ ok: true, action: entry });
   });
 
-  // 3. Official Printable / A4 PDF Fee Receipt (Zero-Separate-GST Policy)
+  // 3. Strict Compliance Payment Confirmation (Brand-Owned Only, Plain-Text Factual Only — Zero PDFs/HTML)
   app.get('/api/v83/receipts/render/:receiptRef', (req, res) => {
     const viewer = resolveViewerV830(req, null, samyakV700);
     const out = renderOfficialFeeReceiptHtmlV830(req.params.receiptRef, viewer, { samyakV700, samyakV735, v760Engine, samyakV800, s360V610 });
     if (!out.ok) return res.status(out.status || 404).json(out);
-    res.setHeader('Content-Type', 'text/html; charset=utf-8');
-    return res.send(out.html);
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    res.setHeader('X-Samyak-Fee-Ack-Mode', 'BRAND_OWNED_PLAIN_TEXT_FACTUAL_ONLY');
+    return res.send(out.text);
   });
 
-  // 4. 1-Click WhatsApp Reminders & 19 Official WA_Templates Picker
+  // 4. 1-Click WhatsApp Reminders & WA_Templates Picker (Strict Brand-Owned Fee Ack Gate)
   app.get('/api/v83/whatsapp/templates', (req, res) => {
     const viewer = resolveViewerV830(req, null, samyakV700);
     const eid = cleanStr(req.query.enrolmentId || '');
     let resolvedPhone10 = '';
+    let resolvedBranch = cleanStr(req.query.branch || '');
     if (eid && samyakV735 && typeof samyakV735.resolveRealPhoneForStudentV735 === 'function') {
       const check = buildStudent360ProfileV830(eid, viewer, { samyakV700, samyakV735, v760Engine, samyakV800 });
       if (check.ok) {
+        if (check.student && check.student.branch) resolvedBranch = check.student.branch;
         const phObj = samyakV735.resolveRealPhoneForStudentV735(eid);
         const rawPh = typeof phObj === 'string' ? phObj : cleanStr((phObj && (phObj.full || phObj.phone || phObj.mobile)) || '');
         const ph = rawPh.replace(/\D/g, '').slice(-10);
         if (ph.length === 10) resolvedPhone10 = ph;
       }
     }
-    const templates = (seedSatV830.waTemplates || []).filter(t => t.active !== false);
+    if (!resolvedBranch && !viewer.canViewAllBranches && Array.isArray(viewer.allowedBranches) && viewer.allowedBranches.length > 0) {
+      resolvedBranch = cleanStr(viewer.allowedBranches[0]);
+    }
+    const allowMinimalFeeAck = !viewer.isPartner && (!resolvedBranch || feeAckComplianceGate.isStrictBrandOwnedFeeEntity(resolvedBranch));
+    const templates = (seedSatV830.waTemplates || [])
+      .filter(t => t.active !== false)
+      .filter(t => {
+        const isFeeTpl = feeAckComplianceGate.isFeeAcknowledgementOrReceiptPayload({ templateId: t.templateId, category: t.category, body: t.body });
+        if (isFeeTpl && !allowMinimalFeeAck) return false; // Hard-block for Partner / Franchise / JV
+        return true;
+      })
+      .map(t => {
+        const isFeeTpl = feeAckComplianceGate.isFeeAcknowledgementOrReceiptPayload({ templateId: t.templateId, category: t.category, body: t.body });
+        if (!isFeeTpl) return t;
+        return Object.assign({}, t, {
+          title: 'Payment Confirmation (Minimal Plain Text — Brand-Owned Only)',
+          body: 'Payment received: Rs. {paid} via {mode} on {date} ({branch}).',
+          compliancePlainTextOnly: true,
+          formattedTemplatePaused: true,
+          brandOwnedOnly: true
+        });
+      });
     return res.json({
       ok: true,
       zeroDemoPolicyEnforced: true,
+      feeAckCompliancePolicy: feeAckComplianceGate.COMPLIANCE_POLICY_META,
+      feeAckAllowedForContext: allowMinimalFeeAck,
       studentHelpline: '9.105.106.105',
       partnerHelpline: '74138.50777',
       resolvedWhatsappE164: resolvedPhone10 ? ('91' + resolvedPhone10) : '',
@@ -1344,12 +1289,31 @@ function mountV830Routes(app, deps) {
   app.post('/api/v83/whatsapp/log-dispatch', async (req, res) => {
     const body = req.body || {};
     const viewer = resolveViewerV830(req, body, samyakV700);
+    const tplId = cleanStr(body.templateId || 'TPL_DUE_1');
+    const dispBranch = cleanStr(body.branch || '');
+    const gate = feeAckComplianceGate.evaluateOutboundFeeAckCompliance({
+      channel: 'WHATSAPP',
+      templateId: tplId,
+      branch: dispBranch,
+      amountRs: body.amountRs || body.paidRs || 0,
+      mode: body.mode || body.paymentMode || '',
+      date: body.date || '',
+      body: body.message || ''
+    });
+    if (gate.isFeeAck && (!gate.allowed || viewer.isPartner)) {
+      return res.status(403).json({
+        ok: false,
+        blocked: true,
+        code: 'NON_BRAND_OWNED_FEE_ACK_BLOCKED',
+        error: gate.error || 'Compliance Lock: Fee acknowledgement WhatsApp dispatch is blocked for Franchise, Partner, and JV centers.'
+      });
+    }
     const rec = {
       dispatchId: 'WA-' + Date.now(),
-      templateId: cleanStr(body.templateId || 'TPL_DUE_1'),
+      templateId: tplId,
       enrolmentId: cleanStr(body.enrolmentId || ''),
       recipientName: cleanStr(body.recipientName || ''),
-      branch: cleanStr(body.branch || ''),
+      branch: dispBranch,
       actorEmail: viewer.email,
       createdAtIst: nowIstStampV830()
     };

@@ -583,21 +583,21 @@ function buildSamyakWhatsAppPaymentTemplateV693({
       `Once paid via UPI / NetBanking / Card on this link, your Partner Ledger reconciles automatically in real time with zero screenshot upload needed.\n` +
       `Franchise Support Helpline: *74138.50777 & 74138.10777* | partner@samyakinfotech.com`;
   } else if (flowType === 'NEW_ADMISSION') {
+    const gateBo = require('./samyak_fee_ack_compliance_gate').isStrictBrandOwnedFeeEntity(branch);
+    if (!gateBo) {
+      return { blocked: true, code: 'NON_BRAND_OWNED_FEE_ACK_BLOCKED', whatsappMessage: '', whatsappShareUrl: '' };
+    }
     msg =
-      `Namaste *${cleanStr(studentName || 'Student')}*,\n\n` +
-      `Welcome to *Samyak Computer Classes* (${cleanStr(branch)})! Following your Expert Career Counselling session for *${cleanStr(course || 'Career Program')}*, please complete your official fee payment securely here:\n` +
-      `• *Locked Fee Amount:* ${amtFmt}\n` +
-      `• *Official Samyak Payment Link:* ${shortUrl}\n\n` +
-      `Your admission & tax-inclusive official Samyak receipt are verified automatically the instant you pay (no payment screenshot required).\n` +
-      `Student Support Helpline: *9.105.106.105*`;
+      `Payment link for ${cleanStr(branch)} (${cleanStr(course || 'Course')}): ${amtFmt}\n` +
+      `Link: ${shortUrl}`;
   } else {
+    const gateBo = require('./samyak_fee_ack_compliance_gate').isStrictBrandOwnedFeeEntity(branch);
+    if (!gateBo) {
+      return { blocked: true, code: 'NON_BRAND_OWNED_FEE_ACK_BLOCKED', whatsappMessage: '', whatsappShareUrl: '' };
+    }
     msg =
-      `Namaste *${cleanStr(studentName || 'Student')}*${enrolId ? ' (ID: *' + enrolId + '*)' : ''},\n\n` +
-      `Here is your official *Samyak Computer Classes* (${cleanStr(branch)}) installment payment link for *${cleanStr(course || 'Course Fee')}*:\n` +
-      `• *Installment Amount:* ${amtFmt}\n` +
-      `• *Official Auto-Verify Payment Link:* ${shortUrl}\n\n` +
-      `Paying via this link updates your Student Ledger & Official Receipt automatically in real time — no screenshot needed.\n` +
-      `Student Support Helpline: *9.105.106.105*`;
+      `Payment link for ${cleanStr(branch)}${enrolId ? ' (' + enrolId + ')' : ''}: ${amtFmt}\n` +
+      `Link: ${shortUrl}`;
   }
   const waTarget = mobile10 && mobile10.length === 10 ? `https://wa.me/91${mobile10}?text=${encodeURIComponent(msg)}` : `https://wa.me/?text=${encodeURIComponent(msg)}`;
   return { whatsappMessage: msg, whatsappShareUrl: waTarget };

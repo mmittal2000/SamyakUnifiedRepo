@@ -1033,7 +1033,29 @@ function mountSamyakV997PhasedGrowthRoutes(app, deps = {}) {
       ? `Namaste ${leadName}, explore Samyak 24-Page Official Franchise Booklet (600-900 sq. ft., ₹13-15 Lakhs Unit / ₹75L Master, 0% Renewal). Connect with Franchise Desk: ${FRANCHISE_HELPLINES_DOT_V997}`
       : `नमस्ते ${leadName} जी, सम्यक ${branch} पर 1-on-1 एक्सपर्ट करियर काउंसलिंग और टेक्निकल टीम कंसल्टेशन एवं 4-पेज कोर्स ब्रोशर के लिए स्वागत है। सहायता: ${STUDENT_HELPLINE_DOT_V997}`));
 
-    const sanitized = enforceSamyakBrandComplianceV997(rawMsg, pipeline);
+    const feeGate997 = require('./samyak_fee_ack_compliance_gate').evaluateOutboundFeeAckCompliance({
+      channel: cleanStr(b.channel || 'WHATSAPP_SMS'),
+      branch,
+      amountRs: b.amountRs || b.paidRs || 0,
+      mode: b.mode || b.paymentMode || '',
+      date: b.date || '',
+      templateId: b.templateId || '',
+      isFeeReceipt: Boolean(b.isFeeReceipt || b.isFeeAck),
+      body: rawMsg
+    });
+    if (feeGate997.isFeeAck) {
+      if (!feeGate997.allowed) {
+        return res.status(403).json({
+          ok: false,
+          blocked: true,
+          code: feeGate997.code,
+          error: feeGate997.error
+        });
+      }
+    }
+    const sanitized = feeGate997.isFeeAck
+      ? { text: feeGate997.text, officialHelpline: STUDENT_HELPLINE_DOT_V997 }
+      : enforceSamyakBrandComplianceV997(rawMsg, pipeline);
     const waBridgeUrl = createMaskedWaBridgeUrlV997(m10, sanitized.text);
 
     // Provider cascade: MSG91 -> WATI -> Meta Cloud -> Masked 1-Click WA Bridge + DLT SMS Failover Ready

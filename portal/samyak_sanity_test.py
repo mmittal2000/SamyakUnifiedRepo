@@ -6984,15 +6984,18 @@ class SanityRunner:
                     ms_360,
                 )
 
-                # 31.3 Cap 3: 1-Click Official Printable / A4 PDF Fee Receipt (Strict Zero-Separate-GST Policy)
+                # 31.3 Cap 3: Strict Compliance Payment Confirmation (Brand-Owned Only, Plain-Text Factual Only)
                 st_rcp, _, rcp_b, ms_rcp = self.http_get(f"/api/v83/receipts/render/{sample_eid}?email=mmittal2000@gmail.com")
-                rcp_html = rcp_b.decode("utf-8", errors="ignore")
+                rcp_txt = rcp_b.decode("utf-8", errors="ignore")
                 self.record(
                     "G31-V830-SATURDAY-8CAPS",
-                    "Cap 3: 1-Click Official Printable A4 Course Fee Receipt (`@media print` & Zero-Separate-GST Policy)",
-                    st_rcp == 200 and "OFFICIAL COURSE FEE RECEIPT" in rcp_html and "@media print" in rcp_html
-                    and "GST TAX INVOICE" not in rcp_html.upper(),
-                    f"bytes={len(rcp_b)}, hasPrintCss={'@media print' in rcp_html}",
+                    "Cap 3: Strict Brand-Owned Plain-Text Payment Confirmation (Zero PDF/HTML Receipt, Zero Pvt Ltd/Tax Claims)",
+                    (st_rcp == 200 and rcp_txt.startswith("Payment received: Rs.") and "via " in rcp_txt
+                     and "OFFICIAL COURSE FEE RECEIPT" not in rcp_txt.upper()
+                     and "PVT LTD" not in rcp_txt.upper()
+                     and "GST TAX INVOICE" not in rcp_txt.upper())
+                    or (st_rcp == 403 and "NON_BRAND_OWNED_FEE_ACK_BLOCKED" in rcp_txt),
+                    f"status={st_rcp}, bytes={len(rcp_b)}, preview={rcp_txt[:90]}",
                     ms_rcp,
                 )
 

@@ -1642,6 +1642,22 @@ function mountSamyakV1050Routes(app, deps = {}) {
       return res.status(403).json({ ok: false, code: 'CROSS_BDM_ISOLATION_R80', error: 'Cannot reply to another BDM thread.' });
     }
 
+    const feeGate1050 = require('./samyak_fee_ack_compliance_gate').evaluateOutboundFeeAckCompliance({
+      channel: 'WHATSAPP_10777',
+      branch: cleanStr(b.branch || (existing && existing.branch) || ''),
+      amountRs: b.amountRs || b.paidRs || 0,
+      mode: b.mode || b.paymentMode || '',
+      date: b.date || '',
+      templateId: b.templateId || '',
+      isFeeReceipt: Boolean(b.isFeeReceipt || b.isFeeAck),
+      body: replyText
+    });
+    if (feeGate1050.isFeeAck) {
+      if (!feeGate1050.allowed) {
+        return res.status(403).json({ ok: false, blocked: true, code: feeGate1050.code, error: feeGate1050.error });
+      }
+      replyText = feeGate1050.text;
+    }
     const metaGraphPayload = {
       messaging_product: 'whatsapp',
       messaging_account_id: WA_10777_DIRECT_CONFIG_V1050.wabaMessagingAccountId,

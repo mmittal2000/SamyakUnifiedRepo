@@ -227,9 +227,11 @@ const STATE_V1010 = {
       displayNumber: '9772271081',
       pipelineScope: 'STUDENT_LEADS_ADMISSIONS_FEES',
       provider: 'Meta Cloud WABA / Interakt Bridge',
-      autoWelcomeEnabled: true,
-      feeReceiptAutoSend: true,
-      status: 'CONNECTED_LIVE'
+      autoWelcomeEnabled: false,
+      feeReceiptAutoSend: false,
+      feeReceiptTemplatesPaused: true,
+      brandOwnedOnlyMinimalFactualMode: true,
+      status: 'CONNECTED_LIVE_TEMPLATES_PAUSED'
     },
     franchiseB2bWhatsApp: {
       label: 'Franchise B2B Investor Deck & ROI WhatsApp',

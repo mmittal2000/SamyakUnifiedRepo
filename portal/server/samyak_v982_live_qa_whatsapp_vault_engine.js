@@ -378,6 +378,28 @@ function mountSamyakV982Routes(app, { getPool, samyakV970Unified, voiceAiV510 } 
     const metaToken = cleanStr(process.env.WHATSAPP_CLOUD_TOKEN || STATE_V982.ramVaultFallback.get('WHATSAPP_CLOUD_TOKEN'));
     const metaPhoneId = cleanStr(process.env.WHATSAPP_PHONE_NUMBER_ID || STATE_V982.ramVaultFallback.get('WHATSAPP_PHONE_NUMBER_ID'));
 
+    const feeGate982 = require('./samyak_fee_ack_compliance_gate').evaluateOutboundFeeAckCompliance({
+      channel: 'WHATSAPP',
+      branch: matchedActiveBranch || cleanStr(b.branch || ''),
+      amountRs: b.amountRs || b.paidRs || 0,
+      mode: b.mode || b.paymentMode || '',
+      date: b.date || '',
+      templateId: b.templateId || '',
+      isFeeReceipt: Boolean(b.isFeeReceipt || b.isFeeAck),
+      body: messageBody
+    });
+    if (feeGate982.isFeeAck) {
+      if (!feeGate982.allowed) {
+        return res.status(403).json({
+          ok: false,
+          blocked: true,
+          code: feeGate982.code,
+          error: feeGate982.error
+        });
+      }
+      messageBody = feeGate982.text;
+    }
+
     let providerMode = 'INSTANT_WAME_TOKENIZED_READY';
     let liveApiDispatched = false;
     let providerStatus = 'READY_AWAITING_WATI_OR_CLOUD_KEY';

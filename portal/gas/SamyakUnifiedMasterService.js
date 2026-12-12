@@ -15335,3 +15335,259 @@ disrepencyVerifiedStamps: receiptStamps,
 postRepairSummary: fastSummary
 };
 }
+var STRICT_NON_BO_JV_BRANCHES_V1053 = {
+'hr - gurugram - sector-14': true,
+'dl - delhi - dwarka': true,
+'hr - gurugram - badshahpur': true,
+'uk - dehradun - dharampur chowk': true,
+'rj - sikar - piprali road': true,
+'rj - alwar - manu marg': true,
+'rj - alwar - scheme 3': true,
+'rj - udaipur - university road': true,
+'rj - udaipur - hm sec 4': true
+};
+var VERIFIED_BRAND_OWNED_BRANCHES_V1053 = {
+'rj - jaipur - gopalpura': true,
+'rj - jaipur - pratap nagar': true,
+'rj - jaipur - vidhyadhar nagar': true,
+'rj - jaipur - vaishali nagar': true,
+'rj - kota - talwandi': true,
+'rj - jaipur - raja park': true,
+'dl - delhi - kalkaji': true,
+'rj - jaipur - jagatpura': true,
+'rj - jaipur - jhotwara': true,
+'rj - jaipur - mansarovar': true,
+'rj - jaipur - brahmpuri': true,
+'rj - kota - borkheda': true,
+'rj - kota - gumanpura': true,
+'rj - jaipur - niwaru road': true,
+'rj - jaipur - sodala': true,
+'gj - ahmedabad - south bopal': true,
+'rj - jaipur - muhana': true,
+'rj - jaipur - malviya nagar': true,
+'rj - jaipur - murlipura': true,
+'rj - jaipur - banipark': true,
+'rj - jaipur - sirsi road': true,
+'rj - jaipur - hathoj': true,
+'mh - pune - lohegaon': true,
+'rj - kota - station road': true,
+'rj - jaipur - sanganer': true,
+'rj - jaipur - bhankrota': true,
+'rj - dausa - agra road': true,
+'rj - jaipur - c scheme': true,
+'rj - jaipur - dcm ajmer rd': true,
+'rj - jaipur - patrakar': true,
+'rj - jaipur - vatika': true,
+'rj - jaipur - vatika road': true,
+'rj - jaipur - tonk phatak': true,
+'rj - jaipur - ambabari': true,
+'rj - jodhpur - ratanada': true,
+'mh - mumbai - mira road': true,
+'rj - jaipur - corporate office': true,
+'rj - jaipur - corporate office (sodala)': true,
+'head office': true
+};
+function isStrictBrandOwnedFeeEntityV1053_(branchName) {
+var raw = String(branchName == null ? '' : branchName).trim();
+if (!raw) return false;
+var low = raw.toLowerCase();
+var stripped = low.replace(/\s*\([^)]*\)\s*$/g, '').trim();
+if (/\b(partner|franchise|jv|joint\s*venture)\b/i.test(low)) return false;
+if (STRICT_NON_BO_JV_BRANCHES_V1053[low] || STRICT_NON_BO_JV_BRANCHES_V1053[stripped]) return false;
+if (/gurugram.*(sector[\s-]*14|badshahpur)|delhi.*dwarka|dehradun.*dharampur|sikar.*piprali|alwar.*(manu\s*marg|scheme\s*3)|udaipur.*(university\s*road|hm\s*sec\s*4)/i.test(low)) {
+return false;
+}
+if (low === 'rj - jaipur - corporate office' || low.indexOf('rj - jaipur - corporate office (') === 0) return true;
+return Boolean(VERIFIED_BRAND_OWNED_BRANCHES_V1053[low] || VERIFIED_BRAND_OWNED_BRANCHES_V1053[stripped]);
+}
+function normalizeFactualPaymentModeV1053_(mode) {
+var m = String(mode == null ? '' : mode).trim()
+.replace(/samyak\s+it\s+solutions\s+pvt\.?\s*ltd\.?/gi, '')
+.replace(/official\s+tax[\s-]*inclusive/gi, '')
+.replace(/\s+/g, ' ').trim();
+return m || 'Recorded Payment Mode';
+}
+function buildMinimalFactualFeeTextV1053_(amountRs, mode, dateStr, branch) {
+var amtNum = Math.max(0, Math.round(Number(amountRs || 0) || 0));
+var amtStr = amtNum.toLocaleString ? amtNum.toLocaleString('en-IN') : String(amtNum);
+var modeStr = normalizeFactualPaymentModeV1053_(mode);
+var dtStr = String(dateStr || '').trim();
+if (!dtStr) {
+try { dtStr = Utilities.formatDate(new Date(), 'Asia/Kolkata', 'yyyy-MM-dd'); }
+catch (_eDt) { dtStr = new Date(Date.now() + 19800000).toISOString().slice(0, 10); }
+}
+var brStr = String(branch || '').trim();
+return 'Payment received: Rs. ' + amtStr + ' via ' + modeStr + ' on ' + dtStr + ' (' + brStr + ').';
+}
+function isFeeAckOutboundPayloadV1053_(opts) {
+if (!opts || typeof opts !== 'object') return false;
+if (opts.isFeeReceipt === true || opts.isFeeAck === true) return true;
+var ctx = String(opts.contextLabel || opts.category || opts.templateId || '').toLowerCase();
+if (/welcome\s*receipt|due\s*receipt|fee\s*receipt|payment\s*receipt|fee\s*ack|tpl_rcpt|partner_welcome_1hr|receipt_comm/.test(ctx)) return true;
+var blob = String(opts.subject || '') + ' ' + String(opts.body || '') + ' ' + String(opts.htmlBody || '') + ' ' + String(opts.messageText || '');
+if (/official\s+(course\s+)?fee\s+receipt|tax-inclusive\s+official\s+samyak\s+receipt|computer[\s-]*generated\s+receipt|paid\s+today:\s*rs\.|fee\s+payment\s+acknowledg|samyak\s+it\s+solutions\s+pvt\.?\s*ltd.*receipt/i.test(blob)) {
+return true;
+}
+return false;
+}
+function evaluateOutboundFeeAckComplianceV1053_(opts) {
+var o = opts || {};
+var br = String(o.branch || '').trim();
+if (!isStrictBrandOwnedFeeEntityV1053_(br)) {
+return {
+allowed: false,
+blocked: true,
+code: 'NON_BRAND_OWNED_FEE_ACK_BLOCKED',
+reason: 'Outbound fee acknowledgements and receipts are strictly blocked for Franchise, Partner, and JV centers.'
+};
+}
+var txt = buildMinimalFactualFeeTextV1053_(o.amountRs != null ? o.amountRs : o.paidNow, o.mode || o.paymentMode, o.date || o.dateFmt, br);
+return {
+allowed: true,
+blocked: false,
+plainTextOnly: true,
+formattedTemplatePaused: true,
+pdfBlocked: true,
+subject: 'Payment Confirmation',
+text: txt,
+htmlBody: '',
+attachments: []
+};
+}
+function installOutboundFeeAckComplianceGateV1053_() {
+var g = (typeof globalThis !== 'undefined') ? globalThis : this;
+if (g.__SMYK_FEE_ACK_COMPLIANCE_V1053_INSTALLED) return;
+g.__SMYK_FEE_ACK_COMPLIANCE_V1053_INSTALLED = true;
+if (typeof smykUm280_trapFn_ === 'function') {
+smykUm280_trapFn_('shouldGenerateAutoReceiptForBranchV175_', 'feeAckBoGate1053', function() {
+return function(branch) { return isStrictBrandOwnedFeeEntityV1053_(branch); };
+});
+smykUm280_trapFn_('getV175AutomationConfig_', 'feeAckPauseTemplates1053', function(origCfgFn) {
+return function() {
+var cfg = typeof origCfgFn === 'function' ? (origCfgFn.apply(this, arguments) || {}) : {};
+cfg.brandOwnedOnlyReceipts = true;
+cfg.attachPdfOnEmail = false;
+cfg.formattedFeeTemplatesPaused = true;
+return cfg;
+};
+});
+smykUm280_trapFn_('buildOfficialComputerReceiptHtmlV175_', 'feeAckNoPdfHtml1053', function() {
+return function(e) {
+var ev = e || {};
+var chk = evaluateOutboundFeeAckComplianceV1053_({ branch: ev.branch, amountRs: ev.paidNow, mode: ev.paymentMode, date: ev.dateFmt });
+if (!chk.allowed) return 'BLOCKED: ' + chk.reason;
+return chk.text;
+};
+});
+smykUm280_trapFn_('sendDirectSmsIfConfiguredV175_', 'feeAckPauseSms1053', function() {
+return function() {
+return { sent: false, paused: true, code: 'UNAPPROVED_SMS_TEMPLATE_PAUSED', reason: 'Unapproved SMS fee receipt templates are paused pending compliance clearance.' };
+};
+});
+smykUm280_trapFn_('sendDirectWhatsAppIfConfiguredV175_', 'feeAckWaGate1053', function(origWaFn) {
+return function(opts) {
+var o = opts || {};
+if (isFeeAckOutboundPayloadV1053_(o)) {
+var chk = evaluateOutboundFeeAckComplianceV1053_({ branch: o.branch, amountRs: o.amountRs || o.paidNow, mode: o.mode || o.paymentMode, date: o.date || o.dateFmt });
+if (!chk.allowed) return { sent: false, blocked: true, code: chk.code, reason: chk.reason };
+o = Object.assign({}, o, { messageText: chk.text, templateName: '', mediaUrl: '' });
+}
+return typeof origWaFn === 'function' ? origWaFn.call(this, o) : { sent: false };
+};
+});
+smykUm280_trapFn_('dispatchBrandOwnedPaymentAndWelcomeV175_', 'feeAckStrictDispatch1053', function() {
+return function(e) {
+var ev = e || {};
+var chk = evaluateOutboundFeeAckComplianceV1053_({ branch: ev.branch, amountRs: ev.paidNow != null ? ev.paidNow : ev.amountRs, mode: ev.paymentMode || ev.mode, date: ev.dateFmt || ev.date });
+if (!chk.allowed) {
+return { sent: false, blocked: true, isBrandOwnedReceipt: false, code: chk.code, reason: chk.reason };
+}
+var channels = [];
+var toEmail = String(ev.studentEmail || '').trim();
+if (toEmail && toEmail.indexOf('@') !== -1 && typeof g.safeCompliantSendMailV142_ === 'function') {
+var mr = g.safeCompliantSendMailV142_({
+to: toEmail,
+subject: chk.subject,
+body: chk.text,
+htmlBody: '',
+attachments: [],
+branch: ev.branch,
+amountRs: ev.paidNow != null ? ev.paidNow : ev.amountRs,
+mode: ev.paymentMode || ev.mode,
+date: ev.dateFmt || ev.date,
+isFeeAck: true,
+__smykMinimalFactualFeeAckV1053: true,
+category: 'STUDENT_TRANSACTIONAL',
+contextLabel: 'Minimal Factual Payment Confirmation'
+});
+if (mr && mr.sent) channels.push('EMAIL_PLAIN_TEXT');
+}
+return {
+ok: true,
+isBrandOwnedReceipt: true,
+plainTextOnly: true,
+formattedTemplatePaused: true,
+pdfBlocked: true,
+channelsDispatched: channels,
+confirmationText: chk.text
+};
+};
+});
+smykUm280_trapFn_('dispatchStudentWelcomeOnAdmissionV165_', 'feeAckWelcomeGate1053', function() {
+return function(e) {
+var ev = e || {};
+var chk = evaluateOutboundFeeAckComplianceV1053_({ branch: ev.branch, amountRs: ev.paidNow || ev.feesReceived || ev.amountRs, mode: ev.paymentMode || ev.mode, date: ev.dateFmt || ev.date });
+if (!chk.allowed) return { sent: false, blocked: true, code: chk.code, reason: chk.reason };
+return { sent: false, paused: true, plainTextOnly: true, confirmationText: chk.text };
+};
+});
+smykUm280_trapFn_('executeHeldPartnerWelcomeV218_', 'feeAckBlockPartnerHold1053', function() {
+return function() {
+return { sent: false, suppressed: true, blocked: true, code: 'NON_BRAND_OWNED_FEE_ACK_BLOCKED' };
+};
+});
+smykUm280_trapFn_('enqueueFeeAckWithOneHourHoldV218_', 'feeAckBlockEnqueue1053', function(origEnqFn) {
+return function(type, payload, meta) {
+if (String(type || '') === 'PARTNER_WELCOME_1HR') {
+return { queued: false, blocked: true, code: 'NON_BRAND_OWNED_FEE_ACK_BLOCKED' };
+}
+var br = (payload && payload.recObj && payload.recObj.branch) || (payload && payload.branch) || '';
+if (!isStrictBrandOwnedFeeEntityV1053_(br)) {
+return { queued: false, blocked: true, code: 'NON_BRAND_OWNED_FEE_ACK_BLOCKED' };
+}
+return typeof origEnqFn === 'function' ? origEnqFn.apply(this, arguments) : { queued: false };
+};
+});
+smykUm280_trapFn_('safeCompliantSendMailV142_', 'feeAckMailNet1053', function(origMailFn) {
+return function(opts) {
+var o = opts || {};
+if (isFeeAckOutboundPayloadV1053_(o)) {
+if (o.__smykMinimalFactualFeeAckV1053 && isStrictBrandOwnedFeeEntityV1053_(o.branch)) {
+var cleanO = Object.assign({}, o, { htmlBody: '', attachments: [] });
+return typeof origMailFn === 'function' ? origMailFn.call(this, cleanO) : { sent: false };
+}
+var chk = evaluateOutboundFeeAckComplianceV1053_({ branch: o.branch, amountRs: o.amountRs || o.paidNow, mode: o.mode || o.paymentMode, date: o.date });
+if (!chk.allowed) return { sent: false, blocked: true, code: chk.code, reason: chk.reason };
+var safeO = Object.assign({}, o, { subject: chk.subject, body: chk.text, htmlBody: '', attachments: [] });
+return typeof origMailFn === 'function' ? origMailFn.call(this, safeO) : { sent: false };
+}
+return typeof origMailFn === 'function' ? origMailFn.apply(this, arguments) : { sent: false };
+};
+});
+}
+if (typeof MailApp !== 'undefined' && MailApp && typeof MailApp.sendEmail === 'function' && !MailApp.sendEmail.__smykFeeAckGate1053) {
+var prevMaSend1053 = MailApp.sendEmail;
+var gatedMa1053 = function(a, b, c, d) {
+var optsObj = (a && typeof a === 'object') ? a : { to: a, subject: b, body: c, htmlBody: (d && d.htmlBody) || '' };
+if (isFeeAckOutboundPayloadV1053_(optsObj)) {
+var chk = evaluateOutboundFeeAckComplianceV1053_({ branch: optsObj.branch, amountRs: optsObj.amountRs || optsObj.paidNow, mode: optsObj.mode || optsObj.paymentMode, date: optsObj.date });
+if (!chk.allowed) return { sent: false, blocked: true, code: chk.code };
+return prevMaSend1053.call(MailApp, { to: optsObj.to, subject: chk.subject, body: chk.text });
+}
+return prevMaSend1053.apply(MailApp, arguments);
+};
+gatedMa1053.__smykFeeAckGate1053 = true;
+try { MailApp.sendEmail = gatedMa1053; } catch (_eMa1053) {}
+}
+}
+try { installOutboundFeeAckComplianceGateV1053_(); } catch (_eFee1053) {}
