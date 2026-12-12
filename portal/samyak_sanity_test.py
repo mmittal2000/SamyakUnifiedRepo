@@ -17326,6 +17326,7 @@ class SanityRunner:
                 self.run_gate_104b_v1145()
                 self.run_gate_105_v1160()
                 self.run_gate_96_v1099()
+                self.run_gate_97_v1098()
 
         _par_tasks = [_parallel_gate_task_0, _parallel_gate_task_1, _parallel_gate_task_2, _parallel_gate_task_3, _parallel_gate_task_4, _parallel_gate_task_5, _parallel_gate_task_6, _parallel_gate_task_7, _parallel_gate_task_8, _parallel_gate_task_9, _parallel_gate_task_10, _parallel_gate_task_11, _parallel_gate_task_12, _parallel_gate_task_13, _parallel_gate_task_14, _parallel_gate_task_15, _parallel_gate_task_17, _parallel_gate_task_18, _parallel_gate_task_19, _parallel_gate_task_20, _parallel_gate_task_21, _parallel_gate_task_22, _parallel_gate_task_23, _parallel_gate_task_24, _parallel_gate_task_25, _parallel_gate_task_26, _parallel_gate_task_27, _parallel_gate_task_28, _parallel_gate_task_29, _parallel_gate_task_31, _parallel_gate_task_32, _parallel_gate_task_34, _parallel_gate_task_35, _parallel_gate_task_36, _parallel_gate_task_37, _parallel_gate_task_38, _parallel_gate_task_39, _parallel_gate_task_40, _parallel_gate_task_41, _parallel_gate_task_42, _parallel_gate_task_43, _parallel_gate_task_44, _parallel_gate_task_45, _parallel_gate_task_46, _parallel_gate_task_47, _parallel_gate_task_48, _parallel_gate_task_49, _parallel_gate_task_50, _parallel_gate_task_51, _parallel_gate_task_52, _parallel_gate_task_53, _parallel_gate_task_54, _parallel_gate_task_55, _parallel_gate_task_56, _parallel_gate_task_57, _parallel_gate_task_58, _parallel_gate_task_59, _parallel_gate_task_60, _parallel_gate_task_61, _parallel_gate_task_62, _parallel_gate_task_63, _parallel_gate_task_64, _parallel_gate_task_65, _parallel_gate_task_66, _parallel_gate_task_67, _parallel_gate_task_68, _parallel_gate_task_69, _parallel_gate_task_70, _parallel_gate_task_71, _parallel_gate_task_72, _parallel_gate_task_73, _parallel_gate_task_74, _parallel_gate_task_75, _parallel_gate_task_76, _parallel_gate_task_77, _parallel_gate_task_78, _parallel_gate_task_79, _parallel_gate_task_80, _parallel_gate_task_81, _parallel_gate_task_82, _parallel_gate_task_83, _parallel_gate_task_84, _parallel_gate_task_85, _parallel_gate_task_86, _parallel_gate_task_89]
         _seq_tasks = [_parallel_gate_task_16, _parallel_gate_task_30, _parallel_gate_task_33, _parallel_gate_task_87, _parallel_gate_task_88, _parallel_gate_task_90]
@@ -18678,6 +18679,101 @@ class SanityRunner:
             f"spotlightsStatus={st_sp}, bytes={len(b_sp or b'')}",
         )
 
+    def run_gate_97_v1098(self):
+        print("\n=== GATE 97: v10.9.8 Admin/Manager Rules, Automations & Policy Control Center ===")
+
+        # 97.1 Status + seeded metadata verification (14 active rules, CMD locks, _Portal_Hardening_Rules_Config)
+        st_s, hdr_s, b_s, _ = self.http_get("/api/v1098/rules/status")
+        sj = json.loads(b_s.decode("utf-8", errors="ignore")) if (st_s == 200 and b_s) else {}
+        cc_s = str((hdr_s or {}).get("cache-control") or (hdr_s or {}).get("Cache-Control") or "").lower()
+        self.record(
+            "G97-V1098-RULES",
+            "Rules Control Center Status Live (portal_rules_registry + portal_rules_audit_log + no-store)",
+            st_s == 200 and sj.get("ok") is True and int(sj.get("totalRules") or 0) >= 14 and int(sj.get("cmdLockedRules") or 0) >= 6 and "no-store" in cc_s,
+            f"status={st_s}, totalRules={sj.get('totalRules')}, cmdLocked={sj.get('cmdLockedRules')}, sheet={sj.get('hardeningSheetTab')}",
+        )
+
+        # 97.2 Seeded metadata check as CMD (what_it_does, why_created, affected_scope, v11.4.0 is_cmd_locked=true)
+        st_l, _, b_l, _ = self.http_get("/api/v1098/rules?email=mmittal2000@gmail.com")
+        lj = json.loads(b_l.decode("utf-8", errors="ignore")) if (st_l == 200 and b_l) else {}
+        rules = lj.get("rules") or []
+        by_key = {r.get("rule_key"): r for r in rules}
+        req_keys = [
+            "FORM_DUE_HIDE_CREDIT_FIELDS_R128", "FORM_CASH_ADMISSION_OPTIONAL_SS_R129", "FORM_COLORED_PHYSICAL_RECEIPT_R130",
+            "PAYMENT_DEDUP_IDEMPOTENCY_LOCK", "COMMS_NON_BRAND_OWNED_LOCK_V1140", "COMMS_B2B_10777_FRANCHISE_LOCK",
+            "AUTOMATION_DAYTIME_WINDOW_LOCK_IST", "HISAB_RUPEE_PARITY_WATCHDOG", "SHEETS_OUTBOX_AUTO_RETRY_MIRROR",
+            "RBAC_ZERO_LEAKAGE_ISOLATION"
+        ]
+        meta_ok = (
+            st_l == 200
+            and all(k in by_key for k in req_keys)
+            and all(bool(by_key[k].get("what_it_does")) and bool(by_key[k].get("why_created")) and bool(by_key[k].get("affected_scope")) for k in req_keys)
+            and by_key.get("COMMS_NON_BRAND_OWNED_LOCK_V1140", {}).get("is_cmd_locked") is True
+        )
+        self.record(
+            "G97-V1098-RULES",
+            "All Active Portal Rules Seeded with Plain-English Metadata & v11.4.0 Non-Brand-Owned CMD Lock",
+            meta_ok,
+            f"status={st_l}, count={len(rules)}, v1140Locked={by_key.get('COMMS_NON_BRAND_OWNED_LOCK_V1140', {}).get('is_cmd_locked')}",
+        )
+
+        # 97.3 RBAC 403 Enforcement: Non-CMD Manager (Monika) & Counselor (Karishma) blocked 403 on is_cmd_locked=true rules!
+        st_m_lock, _, b_m_lock, _ = self.http_post_json(
+            "/api/v1098/rules/COMMS_NON_BRAND_OWNED_LOCK_V1140/relax",
+            {"email": "monikasain223@gmail.com", "relaxHours": 2, "change_reason": "Gate 97 non-CMD lock test"}
+        )
+        st_c_lock, _, b_c_lock, _ = self.http_post_json(
+            "/api/v1098/rules/COMMS_NON_BRAND_OWNED_LOCK_V1140/update",
+            {"email": "gangwalkarishma59@gmail.com", "mode": "OFF", "change_reason": "Gate 97 counselor block test"}
+        )
+        st_c_view, _, _, _ = self.http_get("/api/v1098/rules?email=gangwalkarishma59@gmail.com")
+        self.record(
+            "G97-V1098-RULES",
+            "CMD Security Lock Enforces HTTP 403 on Locked Rules for Non-CMD Managers & Counselors",
+            st_m_lock == 403 and st_c_lock == 403 and st_c_view == 403,
+            f"managerLocked403={st_m_lock}, counselorLocked403={st_c_lock}, counselorView403={st_c_view}",
+        )
+
+        # 97.4 Live Temporary Relaxation (2h) + Audit Log Entry + Immediate Restore to STRICT
+        st_rel, _, b_rel, _ = self.http_post_json(
+            "/api/v1098/rules/LEADS_15MIN_SLA_WATCHDOG/relax",
+            {"email": "monikasain223@gmail.com", "relaxHours": 2, "change_reason": "Gate 97 live 2h relaxation verification"}
+        )
+        rj = json.loads(b_rel.decode("utf-8", errors="ignore")) if (st_rel == 200 and b_rel) else {}
+        st_aud, _, b_aud, _ = self.http_get("/api/v1098/rules/audit?email=mmittal2000@gmail.com&rule_key=LEADS_15MIN_SLA_WATCHDOG&limit=5")
+        aj = json.loads(b_aud.decode("utf-8", errors="ignore")) if (st_aud == 200 and b_aud) else {}
+        # Restore immediately to STRICT so live portal stays strictly enforced
+        st_rst, _, _, _ = self.http_post_json(
+            "/api/v1098/rules/LEADS_15MIN_SLA_WATCHDOG/update",
+            {"email": "mmittal2000@gmail.com", "mode": "STRICT", "change_reason": "Gate 97 post-test restore to STRICT"}
+        )
+        aud_entries = aj.get("entries") or []
+        rel_ok = (
+            st_rel == 200
+            and rj.get("ok") is True
+            and (rj.get("rule") or {}).get("mode") == "RELAXED"
+            and bool((rj.get("rule") or {}).get("relax_until_ts"))
+            and st_aud == 200
+            and len(aud_entries) >= 1
+            and st_rst == 200
+        )
+        self.record(
+            "G97-V1098-RULES",
+            "Live 2h Temporary Relaxation + portal_rules_audit_log Entry + Restore to STRICT Verified",
+            rel_ok,
+            f"relaxStatus={st_rel}, auditStatus={st_aud}, auditEntries={len(aud_entries)}, restoreStatus={st_rst}",
+        )
+
+        # 97.5 Eye-Comfort Control Center UI Bundle Live
+        st_ui, _, b_ui, _ = self.http_get("/portal-cdn/v260/samyak-v1098-rules-control-center.js")
+        ui_txt = b_ui.decode("utf-8", errors="ignore") if b_ui else ""
+        self.record(
+            "G97-V1098-RULES",
+            "Admin -> Rules & Automations Eye-Comfort UI Bundle Serving HTTP 200",
+            st_ui == 200 and "openRulesControlCenterV1098" in ui_txt and "CMD Security Lock" in ui_txt and "smyk1098AuditDrawer" in ui_txt,
+            f"status={st_ui}, bytes={len(b_ui or b'')}",
+        )
+
 
     def print_summary_and_exit(self):
         total = len(self.results)
@@ -18717,13 +18813,14 @@ def main():
     ap.add_argument("--gate92-only", action="store_true", help="Run Gate 92 live checks only")
     ap.add_argument("--gate93-only", action="store_true", help="Run Gate 93 (v10.8.0 Samyak Muse Companion) live checks only")
     ap.add_argument("--gate96-only", action="store_true", help="Run Gate 96 (v10.9.9 Deep Hygiene & Optimization) live checks only")
+    ap.add_argument("--gate97-only", action="store_true", help="Run Gate 97 (v10.9.8 Rules, Automations & Policy Control Center) live checks only")
     ap.add_argument("--gate102-only", action="store_true", help="Run Gate 102 (v11.3.0 Zen & Focus) live checks only")
     ap.add_argument("--gate104b-only", action="store_true", help="Run Gate 104B (v11.4.5 Eye-Comfort & 4-Channel WATI Hub) live checks only")
     ap.add_argument("--gate105-only", action="store_true", help="Run Gate 105 (v11.6.0 Immutable Financial Ledger & 20-Parallel Burst) live checks only")
     args = ap.parse_args()
 
     run_local = args.local or args.all
-    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate93_only) and (not args.gate96_only) and (not args.gate102_only) and (not args.gate104b_only) and (not args.gate105_only)
+    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate93_only) and (not args.gate96_only) and (not args.gate97_only) and (not args.gate102_only) and (not args.gate104b_only) and (not args.gate105_only)
 
     runner = SanityRunner(base_url=args.url, work_dir=args.dir, fail_fast=args.fail_fast, max_request_timeout_s=args.max_timeout, parallel_workers=args.workers)
     if run_local:
@@ -18742,6 +18839,8 @@ def main():
         runner.run_gate_93_v1080()
     elif args.gate96_only:
         runner.run_gate_96_v1099()
+    elif args.gate97_only:
+        runner.run_gate_97_v1098()
     elif args.gate102_only:
         runner.run_gate_102_v1130_zen_focus()
     elif args.gate104b_only:

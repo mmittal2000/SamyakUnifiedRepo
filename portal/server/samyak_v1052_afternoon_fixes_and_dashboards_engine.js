@@ -18,6 +18,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { getRule: getPortalRuleV1098 } = require('./samyak_v1098_rules_policy_control_center_engine');
 
 function cleanStr(v) { return String(v == null ? '' : v).trim(); }
 function cleanLow(v) { return cleanStr(v).toLowerCase(); }
@@ -242,14 +243,24 @@ function mountV1052AfternoonFixesAndDashboardsRoutes(app, deps = {}) {
     if (!enrolmentId || amountRs <= 0) {
       return res.status(400).json({ ok: false, error: 'Valid enrolmentId and positive amountRs are required.' });
     }
-    // Enforce R130 Colored Physical Receipt Number on live Brand-Owned captures when requested
-    if (!isDryRun && b.enforceR130ReceiptGate && isBrandOwnedBranchSafeV1052(branch, deps) && !receiptNo) {
+    // Enforce R130 Colored Physical Receipt Number via cached getRule() on live Brand-Owned captures when requested
+    const r130Rule = getPortalRuleV1098('FORM_COLORED_PHYSICAL_RECEIPT_R130');
+    const r130Active = !r130Rule || r130Rule.mode === 'STRICT';
+    const r129Rule = getPortalRuleV1098('FORM_CASH_ADMISSION_OPTIONAL_SS_R129');
+    const dedupRule = getPortalRuleV1098('PAYMENT_DEDUP_IDEMPOTENCY_LOCK');
+    const dedupWindowMs = Math.max(0, Number((dedupRule && dedupRule.config_json && dedupRule.config_json.dedupWindowSeconds) || 120)) * 1000;
+    const dedupActive = !dedupRule || dedupRule.mode !== 'OFF';
+
+    if (!isDryRun && r130Active && b.enforceR130ReceiptGate && isBrandOwnedBranchSafeV1052(branch, deps) && !receiptNo) {
       return res.status(400).json({ ok: false, code: 'COLORED_RECEIPT_NO_MANDATORY_R130', error: 'Colored Physical Receipt Number is mandatory for Brand-Owned branches (Students!R130).' });
     }
     const idemKey = cleanStr(b.idempotencyKey || `${viewer.email}|${enrolmentId}|${amountRs}|${mode}|${receiptNo}`);
-    if (!isDryRun && STATE_V1052_AF.capturedPaymentsByIdem.has(idemKey)) {
+    if (!isDryRun && dedupActive && STATE_V1052_AF.capturedPaymentsByIdem.has(idemKey)) {
       const prev = STATE_V1052_AF.capturedPaymentsByIdem.get(idemKey);
-      return res.json(Object.assign({}, prev, { deduplicated: true }));
+      const ageMs = prev && prev._capturedAtMs ? (Date.now() - prev._capturedAtMs) : 0;
+      if (dedupWindowMs === 0 || ageMs <= dedupWindowMs) {
+        return res.json(Object.assign({}, prev, { deduplicated: true, dedupWindowSeconds: Math.round(dedupWindowMs / 1000) }));
+      }
     }
     const captureId = `CAP-${Date.now().toString().slice(-6)}-${Math.floor(1000 + Math.random() * 9000)}`;
     const resp = {
@@ -260,10 +271,11 @@ function mountV1052AfternoonFixesAndDashboardsRoutes(app, deps = {}) {
       branch,
       amountRs,
       mode,
-      cashScreenshotOptionalR129: isCash,
+      cashScreenshotOptionalR129: isCash && (!r129Rule || r129Rule.mode !== 'OFF'),
       receiptNo,
       capturedBy: viewer.email,
       capturedAtIst: nowIstStampV1052(),
+      _capturedAtMs: Date.now(),
       sanityDryRun: isDryRun
     };
     if (!isDryRun) {

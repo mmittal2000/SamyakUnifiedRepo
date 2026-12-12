@@ -3556,6 +3556,7 @@ ${HEAD_ANTI_FLICKER_V532}
 <meta name="samyak-v880-unified-bundle" content="/portal-cdn/v260/samyak-v880-unified-care-videos-sims.js?v=9700&b=9998" />
 <script defer src="/portal-cdn/v260/samyak-v860-accounting-nav-emi.js?v=9700&b=9998&r=10640"></script>
 <script defer src="/portal-cdn/v260/samyak_muse_companion_v1080.js?v=10801&b=9998"></script>
+<script defer src="/portal-cdn/v260/samyak-v1098-rules-control-center.js?v=10980&b=9998"></script>
 </body>
 </html>`;
 

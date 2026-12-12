@@ -1,4 +1,5 @@
 'use strict';
+const { getRule: getPortalRuleV1098 } = require('./samyak_v1098_rules_policy_control_center_engine');
 /**
  * ============================================================================
  * SAMYAK ALL-IN-ONE UNIFIED MASTER v10.4.9 + GAS v33.1 (88 GATES / FAIL-FAST)
@@ -541,8 +542,13 @@ function isDaytimeDisturbanceTimeV1049(hhmmStr) {
   const mm = parseInt(m[2], 10);
   if (hh < 0 || hh > 23 || mm < 0 || mm > 59) return true;
   const mins = hh * 60 + mm;
-  // Operational quiet window: 09:00 (540) through 20:14 (1214) IST is protected from heavy automations!
-  return mins >= 540 && mins < 1215;
+  const rule = getPortalRuleV1098('AUTOMATION_DAYTIME_WINDOW_LOCK_IST');
+  if (rule && rule.mode === 'OFF') return false;
+  const cfg = (rule && rule.config_json) || {};
+  const startMins = Number(cfg.blockedStartHourIst != null ? cfg.blockedStartHourIst : 9) * 60;
+  const endMins = Number(cfg.blockedEndHourIst != null ? cfg.blockedEndHourIst : 20) * 60 + Number(cfg.blockedEndMinuteIst != null ? cfg.blockedEndMinuteIst : 15);
+  // Operational quiet window (default 09:00 through 20:14 IST) is protected from heavy automations!
+  return mins >= startMins && mins < endMins;
 }
 
 function buildAutomationHubPayloadV1049() {
