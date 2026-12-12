@@ -891,7 +891,8 @@ function run30DayDuplicateParitySweepV1070(samyakV735, samyakV1046Sync, samyakV8
     const amt = Math.max(0, Number(f.amountRs || 0));
     if (amt <= 0) continue;
     scannedCount += 1;
-    const fp = [dt, cleanLow(f.enrolmentId || f.studentOrTitle || ''), cleanLow(f.branch || ''), amt, cleanLow(f.mode || '')].join('|');
+    const expDisambig = (!cleanStr(f.enrolmentId) && f.authoritativeUnsettledSheetV1046 && f.sheetRow) ? `expRow:${f.sheetRow}` : '';
+    const fp = [dt, cleanLow(f.enrolmentId || f.studentOrTitle || ''), cleanLow(f.branch || ''), amt, cleanLow(f.mode || ''), expDisambig].join('|');
     if (!groups.has(fp)) groups.set(fp, []);
     groups.get(fp).push(f);
   }
@@ -941,7 +942,8 @@ function run30DayDuplicateParitySweepV1070(samyakV735, samyakV1046Sync, samyakV8
     if (dt && !dt.startsWith(curMonthIst)) continue;
     const amt = Math.max(0, Number(f.amountRs || 0));
     if (amt <= 0) continue;
-    const fp = [dt, cleanLow(f.enrolmentId || f.studentOrTitle || ''), cleanLow(f.branch || ''), amt, cleanLow(f.mode || '')].join('|');
+    const expDisambig = (!cleanStr(f.enrolmentId) && f.authoritativeUnsettledSheetV1046 && f.sheetRow) ? `expRow:${f.sheetRow}` : '';
+    const fp = [dt, cleanLow(f.enrolmentId || f.studentOrTitle || ''), cleanLow(f.branch || ''), amt, cleanLow(f.mode || ''), expDisambig].join('|');
     if (verifySeen.has(fp)) remainingDuplicatesCount += 1;
     else verifySeen.add(fp);
   }

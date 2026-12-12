@@ -740,7 +740,8 @@ function mountV1057HisabReconcileSettlementBatchCRoutes(app, deps = {}) {
       if (dt && !dt.startsWith(curMonthIst)) continue;
       const amt = Math.max(0, Number(f.amountRs || 0));
       if (amt <= 0) continue;
-      const fp = [dt, cleanLow(f.enrolmentId || f.studentOrTitle || ''), cleanLow(f.branch || ''), amt, cleanLow(f.mode || '')].join('|');
+      const expDisambig = (!cleanStr(f.enrolmentId) && f.authoritativeUnsettledSheetV1046 && f.sheetRow) ? `expRow:${f.sheetRow}` : '';
+      const fp = [dt, cleanLow(f.enrolmentId || f.studentOrTitle || ''), cleanLow(f.branch || ''), amt, cleanLow(f.mode || ''), expDisambig].join('|');
       if (dupFingerprints.has(fp)) {
         duplicateRows.push({
           branch: cleanStr(f.branch),
