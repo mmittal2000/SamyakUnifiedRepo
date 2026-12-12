@@ -863,7 +863,8 @@ function isExcludedLedgerStatusV1070(status) {
 function scoreCanonicalFormIdV1070(f) {
   const fid = cleanStr(f && f.formId);
   let score = 0;
-  // Prefer canonical primary sheet/portal IDs over SH1046-* shadow re-hydration copies or synthetic NEW_-*
+  // Always prioritize authoritative live Sheet unsettled rows over stale/shadow copies so HISAB parity stays ₹0.00
+  if (f && f.authoritativeUnsettledSheetV1046 && !f.settled) score += 500;
   if (!/^SH1046-/i.test(fid)) score += 100;
   if (/^(NEW|DUE|EXP)-\d+$/i.test(fid)) score += 50;
   if (!/^NEW_-/i.test(fid)) score += 20;
@@ -891,7 +892,7 @@ function run30DayDuplicateParitySweepV1070(samyakV735, samyakV1046Sync, samyakV8
     const amt = Math.max(0, Number(f.amountRs || 0));
     if (amt <= 0) continue;
     scannedCount += 1;
-    const expDisambig = (!cleanStr(f.enrolmentId) && f.authoritativeUnsettledSheetV1046 && f.sheetRow) ? `expRow:${f.sheetRow}` : '';
+    const expDisambig = (f.authoritativeUnsettledSheetV1046 && f.sheetRow && !cleanStr(f.enrolmentId)) ? `expRow:${f.sheetRow}` : '';
     const fp = [dt, cleanLow(f.enrolmentId || f.studentOrTitle || ''), cleanLow(f.branch || ''), amt, cleanLow(f.mode || ''), expDisambig].join('|');
     if (!groups.has(fp)) groups.set(fp, []);
     groups.get(fp).push(f);
@@ -910,6 +911,9 @@ function run30DayDuplicateParitySweepV1070(samyakV735, samyakV1046Sync, samyakV8
     const canonical = rows[0];
     for (let i = 1; i < rows.length; i++) {
       const dup = rows[i];
+      if (dup.authoritativeUnsettledSheetV1046 && !dup.settled && canonical.sheetRow && dup.sheetRow && dup.sheetRow !== canonical.sheetRow) {
+        continue;
+      }
       dup.status = 'DUPLICATE';
       dup.auditStatus = 'DUPLICATE_VOIDED_V1070';
       dup.voidedDuplicateOf = cleanStr(canonical.formId);
@@ -942,7 +946,7 @@ function run30DayDuplicateParitySweepV1070(samyakV735, samyakV1046Sync, samyakV8
     if (dt && !dt.startsWith(curMonthIst)) continue;
     const amt = Math.max(0, Number(f.amountRs || 0));
     if (amt <= 0) continue;
-    const expDisambig = (!cleanStr(f.enrolmentId) && f.authoritativeUnsettledSheetV1046 && f.sheetRow) ? `expRow:${f.sheetRow}` : '';
+    const expDisambig = (f.authoritativeUnsettledSheetV1046 && f.sheetRow && !cleanStr(f.enrolmentId)) ? `expRow:${f.sheetRow}` : '';
     const fp = [dt, cleanLow(f.enrolmentId || f.studentOrTitle || ''), cleanLow(f.branch || ''), amt, cleanLow(f.mode || ''), expDisambig].join('|');
     if (verifySeen.has(fp)) remainingDuplicatesCount += 1;
     else verifySeen.add(fp);
