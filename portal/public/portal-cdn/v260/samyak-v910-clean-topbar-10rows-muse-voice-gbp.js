@@ -129,41 +129,48 @@
         : (isCmd910 || bootV910.isSubAdmin || isFranTeamOnly910 || isPartner)
     );
 
+    // v11.3.0 Zen & Focus: Strictly MAX 5 visible top-bar links per role (including Menu ▾ + optional 10777 Chat)
+    const maxCoreSlots910 = show10777Chat910 ? 3 : 4;
+    const isSub910 = Boolean(bootV910.isSubAdmin);
+    const isAccOnly910 = Boolean(!isCmd910 && !isSub910 && !isPartner && !isFranTeamOnly910 && (bootV910.isAccounts || bootV910.isAudit));
     const pills = [];
-    if (!isFranTeamOnly910) {
+    if (isFranTeamOnly910) {
+      pills.push({ id: 'FRANCHISE', label: 'Franchise' });
+    } else if (isPartner) {
+      pills.push({ id: 'FRANCHISE', label: 'Partner 360' });
+      pills.push({ id: 'STUDENTS', label: 'Students' });
+    } else if (isAccOnly910) {
+      pills.push({ id: 'ACCOUNTS', label: 'Accounts' });
+      pills.push({ id: 'STUDENTS', label: 'Students' });
+      pills.push({ id: 'HISAB', label: 'Hisab' });
+    } else {
       pills.push({ id: 'LEADS', label: 'Leads' });
       pills.push({ id: 'STUDENTS', label: 'Students' });
+      if (isCmd910 || isSub910) pills.push({ id: 'FRANCHISE', label: 'Franchise' });
     }
-    pills.push({ id: 'FRANCHISE', label: isPartner ? 'Partner 360' : 'Franchise' });
-    if (showHr) pills.push({ id: 'HR', label: 'HR' });
-    if (!isPartner && !isFranTeamOnly910) pills.push({ id: 'HIRING', label: 'Hiring' });
-    const effEm970 = String((window.STATE && window.STATE.previewEmail) || getViewerEmail910() || '').trim().toLowerCase();
-    const showMm970 = !isPartner && (typeof window.canViewerSeeMmTabV970 === 'function' ? window.canViewerSeeMmTabV970() : ['mmittal2000@gmail.com','m.mittal2000@gmail.com','manish.mittal@samyakinfotech.com','vault.admin@samyakinfotech.com','vault.admin@samyakportal.com','slsharma365@gmail.com','khanmdzahid@gmail.com','rklodi95@gmail.com'].includes(effEm970));
-    const isMmOwn970 = ['mmittal2000@gmail.com','m.mittal2000@gmail.com','manish.mittal@samyakinfotech.com','vault.admin@samyakinfotech.com','vault.admin@samyakportal.com'].includes(effEm970);
-    if (showMm970) pills.push({ id: 'MM', label: isMmOwn970 ? '👑 MM' : 'MM', mmSpecial: true });
+    const finalPills910 = pills.slice(0, maxCoreSlots910);
 
-    const desiredSig = pills.map((p) => `${p.id}:${activeTab === p.id ? '1' : '0'}`).join('|') + `|CHAT:${show10777Chat910 ? '1' : '0'}`;
+    const desiredSig = finalPills910.map((p) => `${p.id}:${activeTab === p.id ? '1' : '0'}`).join('|') + `|CHAT:${show10777Chat910 ? '1' : '0'}`;
     if (nav.getAttribute('data-v910-pills-sig') !== desiredSig) {
       nav.setAttribute('data-v910-pills-sig', desiredSig);
       const chatPinHtml = show10777Chat910
         ? `<button type="button" id="smyk10777TopNavBtn" class="smyk700-dock-item smyk910-top-pill smyk1050-wa-pill" data-tab="CHAT_10777" data-tab-id="CHAT_10777" title="10777 WhatsApp Chat Inbox (+91 74138 10777)" onclick="if(window.open10777ChatInboxV10777)window.open10777ChatInboxV10777()">&#128172; 10777 Chat</button>`
         : '';
-      nav.innerHTML = pills.map((p) => (
-        `<button type="button" class="smyk700-dock-item smyk910-top-pill ${p.mmSpecial ? 'smyk970-mm-top-pill ' : ''}${activeTab === p.id ? 'active' : ''}" data-tab="${p.id}" data-tab-id="${p.id}" onclick="if(window.navV700)window.navV700('${p.id}')">${esc(p.label)}</button>`
+      const topIds910 = finalPills910.map((p) => p.id);
+      nav.innerHTML = finalPills910.map((p) => (
+        `<button type="button" class="smyk700-dock-item smyk910-top-pill ${activeTab === p.id ? 'active' : ''}" data-tab="${p.id}" data-tab-id="${p.id}" onclick="if(window.navV700)window.navV700('${p.id}')">${esc(p.label)}</button>`
       )).join('') + chatPinHtml +
-      `<button type="button" id="smyk710MenuBtn" class="smyk700-dock-item smyk910-top-pill ${['LEADS','STUDENTS','FRANCHISE','HR','HIRING','MM','HOME'].indexOf(activeTab) === -1 ? 'active' : ''}" data-tab="MENU" onclick="if(window.toggleMenuDrawerV710)window.toggleMenuDrawerV710(event)">Menu ▾</button>`;
+      `<button type="button" id="smyk710MenuBtn" class="smyk700-dock-item smyk910-top-pill ${(topIds910.indexOf(activeTab) === -1 && activeTab !== 'HOME') ? 'active' : ''}" data-tab="MENU" onclick="if(window.toggleMenuDrawerV710)window.toggleMenuDrawerV710(event)">Menu ▾</button>`;
     }
 
-    // Upgrade Right Header Utility Buttons to Clean Compact Pills (Actions badge + Cash + Find + Guide + Admin)
+    // Upgrade Right Header Utility Buttons to Compact 3-Item Zen Cluster (Search ⌘K, Actions, Profile)
     const hdrRight = header.querySelector('.smyk700-hdr-right');
     if (hdrRight) {
-      // Remove duplicate guide/care/streak buttons
-      ['smyk880HinglishVideoBtn', 'smyk880GuideTopBtn', 'smyk880CareTopBtn', 'smyk890CareTopBtn', 'smyk710StreakPill'].forEach((id) => {
+      ['smyk880HinglishVideoBtn', 'smyk880GuideTopBtn', 'smyk880CareTopBtn', 'smyk890CareTopBtn', 'smyk710StreakPill', 'smyk890RupeeCashBtn', 'smyk890VideoTopBtn'].forEach((id) => {
         const el = document.getElementById(id);
         if (el) el.remove();
       });
 
-      // Ensure compact "Actions" quick-pill with live badge sits on right header
       let actQuick = document.getElementById('smyk910HdrActionsPill');
       if (!actQuick) {
         actQuick = document.createElement('button');
@@ -172,37 +179,21 @@
         actQuick.className = 'smyk910-hdr-util-pill actions-pill';
         actQuick.title = 'My Actions — Priority Items Depending on Me';
         actQuick.onclick = () => { if (window.navV700) window.navV700('TASKS'); };
-        hdrRight.insertBefore(actQuick, hdrRight.firstChild);
+        const spotEl = document.getElementById('smyk760SpotlightBtn');
+        if (spotEl && spotEl.parentNode === hdrRight && spotEl.nextSibling) {
+          hdrRight.insertBefore(actQuick, spotEl.nextSibling);
+        } else {
+          hdrRight.insertBefore(actQuick, hdrRight.firstChild);
+        }
       }
-      const cnt = Number((window.__SMYK_LAST_ACTION_CNT_910__ != null ? window.__SMYK_LAST_ACTION_CNT_910__ : 12));
-      actQuick.innerHTML = `<span>✓ Actions</span>${cnt > 0 ? `<span style="background:#ef4444;color:#fff;border-radius:999px;padding:1px 6px;font-size:10.5px;font-weight:900;">${cnt}</span>` : ''}`;
+      const cnt = Number((window.__SMYK_LAST_ACTION_CNT_910__ != null ? window.__SMYK_LAST_ACTION_CNT_910__ : 0));
+      actQuick.innerHTML = `<span>✓ Actions</span>${cnt > 0 ? `<span style="background:#E0569C;color:#fff;border-radius:999px;padding:1px 6px;font-size:10.5px;font-weight:800;">${cnt}</span>` : ''}`;
 
-      const utilCleanMap = [
-        { id: 'smyk890RupeeCashBtn', cls: 'smyk910-hdr-util-pill cash-pill', html: '₹', tip: 'Branch Cash & Saturday HISAB Settlement' },
-        { id: 'smyk760SpotlightBtn', cls: 'smyk910-hdr-util-pill', html: '🔍', tip: 'Quick Search Portal (Ctrl+K)' },
-        { id: 'smyk890VideoTopBtn', cls: 'smyk910-hdr-util-pill', html: '🎬 Guide', tip: 'Context Video & Interactive Guide', onClick: () => window.openContextVoiceVideoGuideV900 && window.openContextVoiceVideoGuideV900() }
-      ];
-      utilCleanMap.forEach((u) => {
-        const el = document.getElementById(u.id);
-        if (el) {
-          el.className = u.cls;
-          el.removeAttribute('data-dock-tip');
-          el.title = u.tip;
-          if (el.getAttribute('data-v910-clean') !== '1') {
-            el.setAttribute('data-v910-clean', '1');
-            el.innerHTML = u.html;
-          }
-          if (u.onClick) el.onclick = (e) => { if (e) e.stopPropagation(); u.onClick(); };
-        }
-      });
-
-      const admBtn = hdrRight.querySelector('.smyk700-admin-top-btn');
-      if (admBtn) {
-        admBtn.className = 'smyk700-admin-top-btn smyk910-hdr-util-pill';
-        if (admBtn.getAttribute('data-v910-clean') !== '1') {
-          admBtn.setAttribute('data-v910-clean', '1');
-          admBtn.innerHTML = '🛡️ Admin';
-        }
+      const spotBtn = document.getElementById('smyk760SpotlightBtn');
+      if (spotBtn && spotBtn.getAttribute('data-v1130-zen') !== '1') {
+        spotBtn.setAttribute('data-v1130-zen', '1');
+        spotBtn.className = 'smyk910-hdr-util-pill';
+        spotBtn.innerHTML = '<span>🔍</span><span class="zen-kbd-lbl">Search ⌘K</span>';
       }
     }
   }

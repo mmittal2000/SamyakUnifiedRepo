@@ -1,0 +1,688 @@
+/* ============================================================================
+ * SAMYAK ONE PORTAL v11.3.0 — "ZEN & FOCUS" UI/UX OVERHAUL
+ * - Warm Porcelain Canvas (#FAF8F6), Crisp White Cards (#FFFFFF, 16px radius)
+ * - Soft Indigo-Rose Accents (#6D5DFB / #E0569C), Mint-Sage Positives (#10B981)
+ * - Zero Header Bounding-Box Collisions (Flex Layout, Max 5 Top Nav Links)
+ * - Single Sleek Focus Header (Kills 4-Row Clutter Stack Above the Fold)
+ * - Mobile-Native <=768px Sticky 4-Tab Bottom Thumb Bar & Stacked Card Tables
+ * ============================================================================ */
+
+:root {
+  --zen-bg: #FAF8F6;
+  --zen-surface: #FFFFFF;
+  --zen-border: rgba(15, 23, 42, 0.06);
+  --zen-border-strong: rgba(15, 23, 42, 0.11);
+  --zen-indigo: #6D5DFB;
+  --zen-rose: #E0569C;
+  --zen-mint: #10B981;
+  --zen-ink: #18181B;
+  --zen-muted: #64748B;
+  --zen-radius-card: 16px;
+  --zen-shadow-card: 0 4px 20px rgba(15, 23, 42, 0.035), 0 1px 2px rgba(15, 23, 42, 0.04);
+  --smyk-bg: #FAF8F6;
+  --smyk-surface: #FFFFFF;
+  --smyk-ink: #18181B;
+  --smyk-muted: #64748B;
+  --smyk-blue: #6D5DFB;
+  --smyk-emerald: #10B981;
+  --smyk-rose: #E0569C;
+}
+
+/* 1. WARM PORCELAIN CANVAS & PLUS JAKARTA SANS / INTER TYPOGRAPHY */
+html, body {
+  background: var(--zen-bg) !important;
+  color: var(--zen-ink) !important;
+  font-family: "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif !important;
+  max-width: 100vw !important;
+  overflow-x: hidden !important;
+  -webkit-font-smoothing: antialiased;
+}
+
+html[data-theme="dark"], html[data-theme="dark"] body {
+  background: #0B1120 !important;
+  color: #F8FAFC !important;
+}
+
+/* 2. ZERO-COLLISION FLEX TOP HEADER (1440px, 1280px & MOBILE) */
+#smyk700AppleHeader,
+#smyk700TopHeader,
+.smyk700-top-header {
+  position: sticky !important;
+  top: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  z-index: 9500 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  flex-wrap: nowrap !important;
+  gap: 12px !important;
+  height: 60px !important;
+  min-height: 60px !important;
+  max-height: 60px !important;
+  width: 100% !important;
+  max-width: 100vw !important;
+  padding: 0 18px !important;
+  box-sizing: border-box !important;
+  background: rgba(250, 248, 246, 0.94) !important;
+  backdrop-filter: blur(18px) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(160%) !important;
+  border-bottom: 1px solid var(--zen-border) !important;
+  box-shadow: 0 2px 14px rgba(15, 23, 42, 0.03) !important;
+  overflow: hidden !important;
+}
+
+html[data-theme="dark"] #smyk700AppleHeader {
+  background: rgba(15, 23, 42, 0.94) !important;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.16) !important;
+}
+
+/* Left Brand Cluster — Zero Deals/Status Overlap */
+#smyk700AppleHeader .smyk700-hdr-left {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  flex: 0 0 auto !important;
+  min-width: 0 !important;
+  max-width: 260px !important;
+  overflow: hidden !important;
+  white-space: nowrap !important;
+}
+
+#smyk700AppleHeader .smyk700-brand-btn {
+  position: relative !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  padding: 6px 12px 6px 8px !important;
+  border-radius: 14px !important;
+  border: 1px solid var(--zen-border) !important;
+  background: var(--zen-surface) !important;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04) !important;
+  color: var(--zen-ink) !important;
+  font-size: 14.5px !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.02em !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  flex-shrink: 0 !important;
+  transform: none !important;
+}
+
+#smyk700AppleHeader .smyk700-brand-crest {
+  width: 26px !important;
+  height: 26px !important;
+  border-radius: 8px !important;
+  flex-shrink: 0 !important;
+}
+
+#smyk700AppleHeader .smyk700-brand-title {
+  display: inline-block !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  line-height: 1.15 !important;
+}
+
+#smyk700AppleHeader .smyk700-live-dot {
+  position: static !important;
+  width: 7px !important;
+  height: 7px !important;
+  flex-shrink: 0 !important;
+  border-radius: 999px !important;
+  background: var(--zen-mint) !important;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2) !important;
+}
+
+/* Hide any legacy stray Deals/Back badge that collided with Brand Pill */
+#smyk700AppleHeader .smyk700-hdr-left .smyk910-back-clean,
+#smyk700AppleHeader #smyk890BackBtn {
+  position: static !important;
+  flex-shrink: 0 !important;
+}
+
+/* Clean Mine/Team Switch */
+#smyk700AppleHeader .smyk700-iwe-pill {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 2px !important;
+  padding: 3px !important;
+  border-radius: 999px !important;
+  background: rgba(15, 23, 42, 0.05) !important;
+  border: 1px solid var(--zen-border) !important;
+  box-shadow: none !important;
+  flex-shrink: 0 !important;
+}
+
+#smyk700AppleHeader .smyk700-iwe-btn {
+  padding: 4px 9px !important;
+  border-radius: 999px !important;
+  font-size: 11.5px !important;
+  font-weight: 700 !important;
+  color: var(--zen-muted) !important;
+  white-space: nowrap !important;
+}
+
+#smyk700AppleHeader .smyk700-iwe-btn.active {
+  background: linear-gradient(135deg, var(--zen-indigo) 0%, var(--zen-rose) 100%) !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 2px 8px rgba(109, 93, 251, 0.28) !important;
+}
+
+/* Center Primary Navigation — MAX 5 Clean Visible Links, Zero Spill */
+#smyk700TopNavBar,
+#smyk700TopNavBar.smyk910-clean-pill-bar,
+html body #smyk700TopNavBar.smyk910-clean-pill-bar {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex-wrap: nowrap !important;
+  gap: 4px !important;
+  padding: 4px 5px !important;
+  height: 42px !important;
+  min-height: 42px !important;
+  max-height: 42px !important;
+  flex: 0 1 auto !important;
+  min-width: 0 !important;
+  max-width: calc(100vw - 520px) !important;
+  overflow: hidden !important;
+  border-radius: 999px !important;
+  background: var(--zen-surface) !important;
+  border: 1px solid var(--zen-border) !important;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04) !important;
+}
+
+html[data-theme="dark"] #smyk700TopNavBar {
+  background: #1E293B !important;
+  border-color: rgba(148, 163, 184, 0.18) !important;
+}
+
+#smyk700TopNavBar > button,
+#smyk700TopNavBar .smyk910-top-pill,
+#smyk700TopNavBar .smyk700-dock-item {
+  height: 32px !important;
+  min-height: 32px !important;
+  padding: 0 13px !important;
+  border-radius: 999px !important;
+  border: 1px solid transparent !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: #334155 !important;
+  font-size: 12.8px !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.01em !important;
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 5px !important;
+  transition: background 0.15s ease, color 0.15s ease !important;
+}
+
+#smyk700TopNavBar > button:hover,
+#smyk700TopNavBar .smyk910-top-pill:hover {
+  background: rgba(109, 93, 251, 0.08) !important;
+  color: var(--zen-indigo) !important;
+  transform: none !important;
+}
+
+#smyk700TopNavBar > button.active,
+#smyk700TopNavBar .smyk910-top-pill.active {
+  background: linear-gradient(135deg, var(--zen-indigo) 0%, var(--zen-rose) 100%) !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 3px 10px rgba(109, 93, 251, 0.28) !important;
+}
+
+/* Single Clean 10777 Chat Pill (if shown in nav) — Zen Mint-Sage Accent */
+#smyk700TopNavBar #smyk10777TopNavBtn {
+  background: rgba(16, 185, 129, 0.10) !important;
+  color: #047857 !important;
+  border-color: rgba(16, 185, 129, 0.25) !important;
+}
+#smyk700TopNavBar #smyk10777TopNavBtn:hover {
+  background: var(--zen-mint) !important;
+  color: #FFFFFF !important;
+}
+
+/* Move Help, Automation & extra clutter OUT of top bar into Menu ▾ drawer so nav stays <= 5 links */
+#smyk700TopNavBar #smyk1049UnifiedHelpTabBtn,
+#smyk700TopNavBar #smyk1049AutomationTabBtn,
+#smyk700TopNavBar #smyk1050Wa10777Btn {
+  display: none !important;
+}
+
+/* Right Utility Cluster — Strictly 3 Clean Items (Search ⌘K, Actions, Profile) */
+#smyk700AppleHeader .smyk700-hdr-right {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: flex-end !important;
+  gap: 8px !important;
+  flex: 0 0 auto !important;
+  min-width: 0 !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+}
+
+/* Move secondary right-bar items (🔥6d XP, Admin pill, Rupee Cash, Video Guide) cleanly into Menu ▾ / Profile */
+#smyk700AppleHeader .smyk700-hdr-right .smyk710-xp-pill,
+#smyk700AppleHeader .smyk700-hdr-right .smyk700-admin-top-btn,
+#smyk700AppleHeader .smyk700-hdr-right #smyk890RupeeCashBtn,
+#smyk700AppleHeader .smyk700-hdr-right #smyk890VideoTopBtn,
+#smyk700AppleHeader .smyk700-hdr-right #smyk970QuickLeadPlusBtn {
+  display: none !important;
+}
+
+#smyk700AppleHeader #smyk760SpotlightBtn,
+#smyk700AppleHeader #smyk910HdrActionsPill,
+#smyk700AppleHeader .smyk700-profile-pill {
+  height: 36px !important;
+  min-height: 36px !important;
+  padding: 0 12px !important;
+  border-radius: 999px !important;
+  border: 1px solid var(--zen-border) !important;
+  background: var(--zen-surface) !important;
+  color: var(--zen-ink) !important;
+  font-size: 12.2px !important;
+  font-weight: 700 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04) !important;
+  cursor: pointer !important;
+  transform: none !important;
+}
+
+#smyk700AppleHeader #smyk760SpotlightBtn:hover,
+#smyk700AppleHeader #smyk910HdrActionsPill:hover,
+#smyk700AppleHeader .smyk700-profile-pill:hover {
+  border-color: rgba(109, 93, 251, 0.32) !important;
+  background: #FFFFFF !important;
+  color: var(--zen-indigo) !important;
+}
+
+#smyk700AppleHeader .smyk700-profile-pill {
+  padding: 3px 11px 3px 4px !important;
+}
+
+#smyk700AppleHeader .smyk700-avatar-circle {
+  width: 28px !important;
+  height: 28px !important;
+  border-radius: 999px !important;
+  background: linear-gradient(135deg, var(--zen-indigo) 0%, var(--zen-rose) 100%) !important;
+  color: #FFFFFF !important;
+  font-size: 11px !important;
+  font-weight: 800 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex-shrink: 0 !important;
+}
+
+/* 3. KILL 4-ROW TOOLBAR STACK ABOVE THE FOLD -> SINGLE SLEEK ZEN FOCUS HEADER */
+#smyk1061StaticRibbonHost,
+#smyk1047PriorityBar,
+#smyk1047PriorityBar.smyk1064-collapsed {
+  display: none !important;
+  height: 0 !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
+}
+
+#smyk700AppleOsStage {
+  max-width: 1440px !important;
+  margin: 0 auto !important;
+  padding: 18px 22px 88px !important;
+  background: transparent !important;
+}
+
+/* Unified Zen Focus Header (My Today + Branch Filter + Max 3 Airy Metric Cards) */
+#smyk1063MyTodayStrip.smyk1130-zen-focus-hdr {
+  margin: 0 0 18px !important;
+  padding: 16px 20px !important;
+  background: var(--zen-surface) !important;
+  border: 1px solid var(--zen-border) !important;
+  border-radius: var(--zen-radius-card) !important;
+  box-shadow: var(--zen-shadow-card) !important;
+}
+
+.smyk1130-focus-top {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  flex-wrap: wrap !important;
+  gap: 10px 14px !important;
+}
+
+.smyk1130-focus-title-group {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  flex-wrap: wrap !important;
+  min-width: 0 !important;
+}
+
+.smyk1130-focus-badge {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  font-size: 14px !important;
+  font-weight: 800 !important;
+  color: var(--zen-ink) !important;
+  letter-spacing: -0.015em !important;
+}
+
+.smyk1130-focus-controls {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  flex-wrap: wrap !important;
+}
+
+#smyk1130FocusBranchSelect {
+  height: 36px !important;
+  min-width: 175px !important;
+  max-width: 240px !important;
+  padding: 0 12px !important;
+  border-radius: 10px !important;
+  border: 1px solid var(--zen-border-strong) !important;
+  background: var(--zen-bg) !important;
+  color: var(--zen-ink) !important;
+  font-size: 12.5px !important;
+  font-weight: 700 !important;
+  cursor: pointer !important;
+}
+
+#smyk1063MyTodayStrip.is-expanded .smyk1130-focus-top {
+  margin-bottom: 14px !important;
+}
+
+#smyk1063MyTodayStrip .smyk1063-today-grid {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 14px !important;
+}
+
+.smyk1130-metric-card {
+  background: var(--zen-bg) !important;
+  border: 1px solid var(--zen-border) !important;
+  border-radius: 14px !important;
+  padding: 13px 16px !important;
+  cursor: pointer !important;
+  display: flex !important;
+  justify-content: space-between !important;
+  align-items: center !important;
+  gap: 12px !important;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease !important;
+}
+
+.smyk1130-metric-card:hover {
+  background: #FFFFFF !important;
+  border-color: rgba(109, 93, 251, 0.28) !important;
+  box-shadow: 0 6px 18px rgba(109, 93, 251, 0.08) !important;
+  transform: translateY(-1px) !important;
+}
+
+.smyk1130-metric-val {
+  font-size: 20px !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.02em !important;
+  white-space: nowrap !important;
+}
+
+/* Crisp White Zen Cards Everywhere */
+.card700,
+.bento700-card {
+  background: var(--zen-surface) !important;
+  border: 1px solid var(--zen-border) !important;
+  border-radius: var(--zen-radius-card) !important;
+  box-shadow: var(--zen-shadow-card) !important;
+}
+
+.btn700-blue,
+.btn700-primary {
+  background: linear-gradient(135deg, var(--zen-indigo) 0%, #5B4CF0 100%) !important;
+  border-color: transparent !important;
+  color: #FFFFFF !important;
+}
+
+.btn700-emerald {
+  background: linear-gradient(135deg, var(--zen-mint) 0%, #059669 100%) !important;
+  border-color: transparent !important;
+  color: #FFFFFF !important;
+}
+
+/* Zen Sub-Tab Bar */
+.smyk700-subtab-tray {
+  background: var(--zen-surface) !important;
+  border: 1px solid var(--zen-border) !important;
+  border-radius: 14px !important;
+  padding: 6px 8px !important;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03) !important;
+}
+
+.smyk700-subtab-btn.active {
+  background: linear-gradient(135deg, var(--zen-indigo) 0%, var(--zen-rose) 100%) !important;
+  color: #FFFFFF !important;
+  border-color: transparent !important;
+}
+
+/* 4. STICKY 4-TAB MOBILE BOTTOM THUMB BAR (HIDDEN ON DESKTOP) */
+#smyk1130MobileBottomNav {
+  display: none !important;
+}
+
+/* 5. LAPTOP <= 1280px COMPACT SPACING */
+@media (max-width: 1280px) {
+  #smyk700AppleHeader {
+    padding: 0 12px !important;
+    gap: 8px !important;
+  }
+  #smyk700TopNavBar {
+    max-width: calc(100vw - 440px) !important;
+  }
+  #smyk700TopNavBar > button,
+  #smyk700TopNavBar .smyk910-top-pill {
+    padding: 0 10px !important;
+    font-size: 12.2px !important;
+  }
+}
+
+/* 6. MOBILE-NATIVE LAYOUT (<= 768px — 390x844 & 375x812) */
+@media (max-width: 768px) {
+  #smyk700AppleHeader,
+  #smyk700TopHeader,
+  .smyk700-top-header {
+    height: 58px !important;
+    min-height: 58px !important;
+    max-height: 58px !important;
+    flex-wrap: nowrap !important;
+    padding: 0 10px !important;
+    gap: 8px !important;
+  }
+
+  #smyk700AppleHeader .smyk700-iwe-pill {
+    display: none !important;
+  }
+
+  #smyk700AppleHeader .smyk700-brand-btn {
+    padding: 5px 9px 5px 6px !important;
+    gap: 7px !important;
+    font-size: 13.5px !important;
+  }
+
+  #smyk700AppleHeader .smyk700-brand-title {
+    display: inline-block !important;
+    font-size: 13.5px !important;
+  }
+
+  /* On mobile <=768px, primary nav lives in the sticky 4-tab bottom thumb bar */
+  #smyk700TopNavBar,
+  html body #smyk700TopNavBar.smyk910-clean-pill-bar {
+    display: none !important;
+  }
+
+  #smyk700AppleHeader .smyk700-hdr-right {
+    gap: 6px !important;
+  }
+
+  #smyk700AppleHeader #smyk760SpotlightBtn,
+  #smyk700AppleHeader #smyk910HdrActionsPill,
+  #smyk700AppleHeader .smyk700-profile-pill {
+    min-width: 44px !important;
+    min-height: 44px !important;
+    height: 44px !important;
+    padding: 0 10px !important;
+    font-size: 12px !important;
+  }
+
+  #smyk700AppleHeader #smyk760SpotlightBtn .zen-kbd-lbl,
+  #smyk700AppleHeader .smyk700-profile-pill .zen-prof-name {
+    display: none !important;
+  }
+
+  #smyk700AppleOsStage {
+    padding: 12px 12px 96px !important;
+    max-width: 100vw !important;
+    overflow-x: hidden !important;
+  }
+
+  #smyk1063MyTodayStrip.smyk1130-zen-focus-hdr {
+    padding: 12px 14px !important;
+    margin-bottom: 14px !important;
+  }
+
+  #smyk1063MyTodayStrip .smyk1063-today-grid {
+    grid-template-columns: 1fr !important;
+    gap: 10px !important;
+  }
+
+  #smyk1130FocusBranchSelect {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-height: 44px !important;
+    height: 44px !important;
+  }
+
+  /* >=44px Tap Targets on Mobile */
+  .btn700,
+  .smyk700-subtab-btn,
+  .filter700-input,
+  .filter700-select {
+    min-height: 44px !important;
+  }
+
+  /* Wide Tables Converted to Clean Stacked Cards on Mobile */
+  .tbl700-wrap {
+    overflow-x: hidden !important;
+    border: none !important;
+    background: transparent !important;
+  }
+
+  .tbl700,
+  .tbl700 tbody,
+  .tbl700 tr,
+  .tbl700 td {
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+  }
+
+  .tbl700 thead {
+    display: none !important;
+  }
+
+  .tbl700 tr {
+    background: var(--zen-surface) !important;
+    border: 1px solid var(--zen-border) !important;
+    border-radius: 14px !important;
+    padding: 10px 12px !important;
+    margin-bottom: 10px !important;
+    box-shadow: var(--zen-shadow-card) !important;
+  }
+
+  .tbl700 td {
+    display: flex !important;
+    justify-content: space-between !important;
+    align-items: flex-start !important;
+    gap: 10px !important;
+    padding: 6px 0 !important;
+    border: none !important;
+    border-bottom: 1px solid rgba(15, 23, 42, 0.05) !important;
+    text-align: right !important;
+    word-break: break-word !important;
+  }
+
+  .tbl700 td:last-child {
+    border-bottom: none !important;
+  }
+
+  .tbl700 td::before {
+    content: attr(data-zen-label);
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--zen-muted);
+    text-align: left;
+    flex-shrink: 0;
+    max-width: 44%;
+  }
+
+  /* Sticky 4-Tab Bottom Thumb Bar */
+  #smyk1130MobileBottomNav {
+    display: grid !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    align-items: center !important;
+    position: fixed !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    height: calc(64px + env(safe-area-inset-bottom, 0px)) !important;
+    padding: 4px 8px env(safe-area-inset-bottom, 4px) !important;
+    background: rgba(255, 255, 255, 0.96) !important;
+    backdrop-filter: blur(18px) !important;
+    -webkit-backdrop-filter: blur(18px) !important;
+    border-top: 1px solid rgba(15, 23, 42, 0.08) !important;
+    box-shadow: 0 -4px 20px rgba(15, 23, 42, 0.06) !important;
+    z-index: 99980 !important;
+    box-sizing: border-box !important;
+  }
+
+  #smyk1130MobileBottomNav .zen-mob-tab {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 2px !important;
+    min-height: 48px !important;
+    border: none !important;
+    border-radius: 12px !important;
+    background: transparent !important;
+    color: var(--zen-muted) !important;
+    font-size: 11px !important;
+    font-weight: 700 !important;
+    cursor: pointer !important;
+  }
+
+  #smyk1130MobileBottomNav .zen-mob-tab .zen-mob-ico {
+    font-size: 18px !important;
+    line-height: 1 !important;
+  }
+
+  #smyk1130MobileBottomNav .zen-mob-tab.active {
+    color: var(--zen-indigo) !important;
+    background: rgba(109, 93, 251, 0.09) !important;
+  }
+
+  #smyk970Muse3dDock {
+    bottom: 74px !important;
+    right: 8px !important;
+    transform: scale(0.76);
+    transform-origin: bottom right;
+  }
+}

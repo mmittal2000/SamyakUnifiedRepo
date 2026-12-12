@@ -17321,6 +17321,7 @@ class SanityRunner:
                 self.run_gate_90_v1051()
                 self.run_gate_91_v1052()
                 self.run_gate_92_v1070()
+                self.run_gate_102_v1130_zen_focus()
 
         _par_tasks = [_parallel_gate_task_0, _parallel_gate_task_1, _parallel_gate_task_2, _parallel_gate_task_3, _parallel_gate_task_4, _parallel_gate_task_5, _parallel_gate_task_6, _parallel_gate_task_7, _parallel_gate_task_8, _parallel_gate_task_9, _parallel_gate_task_10, _parallel_gate_task_11, _parallel_gate_task_12, _parallel_gate_task_13, _parallel_gate_task_14, _parallel_gate_task_15, _parallel_gate_task_17, _parallel_gate_task_18, _parallel_gate_task_19, _parallel_gate_task_20, _parallel_gate_task_21, _parallel_gate_task_22, _parallel_gate_task_23, _parallel_gate_task_24, _parallel_gate_task_25, _parallel_gate_task_26, _parallel_gate_task_27, _parallel_gate_task_28, _parallel_gate_task_29, _parallel_gate_task_31, _parallel_gate_task_32, _parallel_gate_task_34, _parallel_gate_task_35, _parallel_gate_task_36, _parallel_gate_task_37, _parallel_gate_task_38, _parallel_gate_task_39, _parallel_gate_task_40, _parallel_gate_task_41, _parallel_gate_task_42, _parallel_gate_task_43, _parallel_gate_task_44, _parallel_gate_task_45, _parallel_gate_task_46, _parallel_gate_task_47, _parallel_gate_task_48, _parallel_gate_task_49, _parallel_gate_task_50, _parallel_gate_task_51, _parallel_gate_task_52, _parallel_gate_task_53, _parallel_gate_task_54, _parallel_gate_task_55, _parallel_gate_task_56, _parallel_gate_task_57, _parallel_gate_task_58, _parallel_gate_task_59, _parallel_gate_task_60, _parallel_gate_task_61, _parallel_gate_task_62, _parallel_gate_task_63, _parallel_gate_task_64, _parallel_gate_task_65, _parallel_gate_task_66, _parallel_gate_task_67, _parallel_gate_task_68, _parallel_gate_task_69, _parallel_gate_task_70, _parallel_gate_task_71, _parallel_gate_task_72, _parallel_gate_task_73, _parallel_gate_task_74, _parallel_gate_task_75, _parallel_gate_task_76, _parallel_gate_task_77, _parallel_gate_task_78, _parallel_gate_task_79, _parallel_gate_task_80, _parallel_gate_task_81, _parallel_gate_task_82, _parallel_gate_task_83, _parallel_gate_task_84, _parallel_gate_task_85, _parallel_gate_task_86, _parallel_gate_task_89]
         _seq_tasks = [_parallel_gate_task_16, _parallel_gate_task_30, _parallel_gate_task_33, _parallel_gate_task_87, _parallel_gate_task_88, _parallel_gate_task_90]
@@ -18333,6 +18334,59 @@ class SanityRunner:
         except Exception as e92:
             self.record("G92-V1070-LEADS-KIT-SPOTLIGHTS-AI-COMMS-PARITY", "Gate 92 v10.7.0 Suite", False, str(e92))
 
+    def run_gate_102_v1130_zen_focus(self):
+        print("\n=== GATE 102: Samyak v11.3.0 Zen & Focus UI/UX Overhaul (Zero Header Overlaps, <=5 Nav, Focus Header & Mobile 4-Tab Bar) ===")
+        try:
+            # 102.1 Live SSR HTML includes v11.3.0 Zen CSS, Plus Jakarta Sans & <=5 clean top nav buttons
+            t102_1 = time.time()
+            st_html, _, html_b, _ = self.http_get("/")
+            html_s = html_b.decode("utf-8", errors="ignore") if st_html == 200 else ""
+            nav_m = re.search(r'<nav[^>]*id="smyk700TopNavBar"[^>]*>(.*?)</nav>', html_s, re.S)
+            nav_btn_cnt = len(re.findall(r'<button\b', nav_m.group(1))) if nav_m else 99
+            self.record(
+                "G102-V1130-ZEN-FOCUS-UI-ZERO-OVERLAP",
+                "Live SSR Shell Loads v11.3.0 Zen CSS, Plus Jakarta Sans & <=5 Primary Top-Nav Links",
+                st_html == 200 and "samyak-v1130-zen-focus.css" in html_s and "Plus+Jakarta+Sans" in html_s and nav_btn_cnt <= 5,
+                f"html={st_html}, navBtns={nav_btn_cnt}",
+                (time.time() - t102_1) * 1000.0,
+            )
+
+            # 102.2 Live Zen CSS serves Warm Porcelain #FAF8F6, Indigo-Rose #6D5DFB/#E0569C, Mint #10B981, Header Flex Lock & Mobile 4-Tab Bar
+            t102_2 = time.time()
+            st_css, _, css_b, _ = self.http_get("/portal-cdn/v260/samyak-v1130-zen-focus.css?v=11300")
+            css_s = css_b.decode("utf-8", errors="ignore") if st_css == 200 else ""
+            css_ok = all(tok in css_s for tok in ("#FAF8F6", "#6D5DFB", "#E0569C", "#10B981", "#smyk1130MobileBottomNav", "data-zen-label", "min-height: 44px"))
+            self.record(
+                "G102-V1130-ZEN-FOCUS-UI-ZERO-OVERLAP",
+                "Live v11.3.0 Zen CSS Serves Warm Porcelain Palette, Zero-Collision Flex Header & Mobile 4-Tab Thumb Bar",
+                st_css == 200 and css_ok,
+                f"css={st_css}, bytes={len(css_b)}, tokensOk={css_ok}",
+                (time.time() - t102_2) * 1000.0,
+            )
+
+            # 102.3 Live v700 & v910 JS Enforce <=5 Top Nav, Focus Header + Branch Filter, Zero Dup 10777 & No Leads Kit on CMD Home
+            t102_3 = time.time()
+            st_j7, _, j7_b, _ = self.http_get("/portal-cdn/v260/samyak-v700-apple-os.js?v=9700&b=9998&z=1001&r=11300")
+            j7_s = j7_b.decode("utf-8", errors="ignore") if st_j7 == 200 else ""
+            st_j9, _, j9_b, _ = self.http_get("/portal-cdn/v260/samyak-v910-clean-topbar-10rows-muse-voice-gbp.js?v=9700&b=9998&r=11300")
+            j9_s = j9_b.decode("utf-8", errors="ignore") if st_j9 == 200 else ""
+            js_ok = (
+                "data-v1130-zen-max5" in j7_s
+                and "smyk1130FocusBranchSelect" in j7_s
+                and "isExecOrBackoffice" in j7_s
+                and "mountMobileThumbBarAndTableCardsV1130" in j7_s
+                and "maxCoreSlots910" in j9_s
+            )
+            self.record(
+                "G102-V1130-ZEN-FOCUS-UI-ZERO-OVERLAP",
+                "Live v700/v910 Bundles Enforce <=5 Nav Cap, Single Focus Header, Exec Home Declutter & Mobile Cards",
+                st_j7 == 200 and st_j9 == 200 and js_ok,
+                f"v700={st_j7}, v910={st_j9}, jsOk={js_ok}",
+                (time.time() - t102_3) * 1000.0,
+            )
+        except Exception as e102:
+            self.record("G102-V1130-ZEN-FOCUS-UI-ZERO-OVERLAP", "Gate 102 v11.3.0 Zen & Focus Suite", False, str(e102))
+
 
     def print_summary_and_exit(self):
         total = len(self.results)
@@ -18370,10 +18424,11 @@ def main():
     ap.add_argument("--gate90-only", action="store_true", help="Run Gate 90 live checks only")
     ap.add_argument("--gate91-only", action="store_true", help="Run Gate 91 live checks only")
     ap.add_argument("--gate92-only", action="store_true", help="Run Gate 92 live checks only")
+    ap.add_argument("--gate102-only", action="store_true", help="Run Gate 102 (v11.3.0 Zen & Focus) live checks only")
     args = ap.parse_args()
 
     run_local = args.local or args.all
-    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only)
+    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate102_only)
 
     runner = SanityRunner(base_url=args.url, work_dir=args.dir, fail_fast=args.fail_fast, max_request_timeout_s=args.max_timeout, parallel_workers=args.workers)
     if run_local:
@@ -18388,6 +18443,8 @@ def main():
         runner.run_gate_91_v1052()
     elif args.gate92_only:
         runner.run_gate_92_v1070()
+    elif args.gate102_only:
+        runner.run_gate_102_v1130_zen_focus()
     elif run_live:
         runner.run_live_checks(save_baseline=args.save_baseline, check_baseline=args.check_baseline)
     runner.print_summary_and_exit()

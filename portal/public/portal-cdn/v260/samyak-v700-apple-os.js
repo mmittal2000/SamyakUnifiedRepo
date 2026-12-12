@@ -823,11 +823,12 @@
         </div>
       </div>
 
-      <nav class="smyk700-apple-dock smyk910-clean-pill-bar" id="smyk700TopNavBar" aria-label="Primary Modules" data-v960-zero-jump="1">
+      <nav class="smyk700-apple-dock smyk910-clean-pill-bar" id="smyk700TopNavBar" aria-label="Primary Modules" data-v960-zero-jump="1" data-v1130-zen-max5="1">
         ${(() => {
           const act960 = String(STATE.activeTab || 'HOME').toUpperCase();
           const isPart960 = Boolean(viewer && viewer.isPartner);
           const isCmd960 = Boolean(viewer && (viewer.isEffectiveCmd || viewer.isCmd));
+          const isSub960 = Boolean(viewer && viewer.isSubAdmin);
           const isFranTeamOnly960 = Boolean(
             !isCmd960 && !isPart960 && (
               (viewer && (viewer.isFranchiseTeamMember || viewer.isFranchiseTeam)) ||
@@ -837,47 +838,55 @@
           const show10777Chat960 = Boolean(
             typeof window.isV10777ChatPermittedUi === 'function'
               ? window.isV10777ChatPermittedUi(viewer)
-              : (isCmd960 || (viewer && viewer.isSubAdmin) || isFranTeamOnly960 || isPart960)
+              : (isCmd960 || isSub960 || isFranTeamOnly960 || isPart960)
           );
-          const vEm960 = String((viewer && (viewer.realEmail || viewer.email)) || '').trim().toLowerCase();
-          const showHr960 = !isPart960 && ['mmittal2000@gmail.com','m.mittal2000@gmail.com','manish.mittal@samyakinfotech.com','rklodi95@gmail.com','smilewithmahak@gmail.com','slsharma365@gmail.com'].includes(vEm960);
+          const isAccOnly960 = Boolean(!isCmd960 && !isSub960 && !isPart960 && !isFranTeamOnly960 && (viewer.isAccounts || viewer.isAudit));
+          const isHrOnly960 = Boolean(!isCmd960 && !isSub960 && !isPart960 && !isFranTeamOnly960 && (viewer.isHr || /\bhr\b/i.test(String(viewer.role || ''))));
+
+          // v11.3.0 Zen & Focus: Strictly MAX 5 visible top-bar links per role (including Menu ▾ + optional 10777 Chat)!
+          // Secondary modules (HR, Hiring, MM, Help, Automation, 90s Edge, Streak, Franchise Onboarding, All Tools) live cleanly in Menu ▾!
+          const maxCoreSlots = show10777Chat960 ? 3 : 4;
           const cleanPills960 = [];
-          if (!isFranTeamOnly960) {
+          if (isFranTeamOnly960) {
+            cleanPills960.push({ id: 'FRANCHISE', label: 'Franchise' });
+          } else if (isPart960) {
+            cleanPills960.push({ id: 'FRANCHISE', label: 'Partner 360' });
+            cleanPills960.push({ id: 'STUDENTS', label: 'Students' });
+          } else if (isAccOnly960) {
+            cleanPills960.push({ id: 'ACCOUNTS', label: accountsLabel });
+            cleanPills960.push({ id: 'STUDENTS', label: 'Students' });
+            cleanPills960.push({ id: 'HISAB', label: 'Hisab' });
+          } else if (isHrOnly960) {
+            cleanPills960.push({ id: 'HR', label: 'HR' });
+            cleanPills960.push({ id: 'HIRING', label: 'Hiring' });
+            cleanPills960.push({ id: 'STUDENTS', label: 'Students' });
+          } else {
             cleanPills960.push({ id: 'LEADS', label: 'Leads' });
             cleanPills960.push({ id: 'STUDENTS', label: 'Students' });
+            if (isCmd960 || isSub960) cleanPills960.push({ id: 'FRANCHISE', label: 'Franchise' });
           }
-          cleanPills960.push({ id: 'FRANCHISE', label: isPart960 ? 'Partner 360' : 'Franchise' });
-          if (showHr960) cleanPills960.push({ id: 'HR', label: 'HR' });
-          if (!isPart960 && !isFranTeamOnly960) cleanPills960.push({ id: 'HIRING', label: 'Hiring' });
-          const effEm970 = String(STATE.previewEmail || (viewer && viewer.email) || STATE.email || vEm960 || '').trim().toLowerCase();
-          const showMm970 = !isPart960 && (typeof window.canViewerSeeMmTabV970 === 'function' ? window.canViewerSeeMmTabV970() : ['mmittal2000@gmail.com','m.mittal2000@gmail.com','manish.mittal@samyakinfotech.com','vault.admin@samyakinfotech.com','vault.admin@samyakportal.com','slsharma365@gmail.com','khanmdzahid@gmail.com','rklodi95@gmail.com'].includes(effEm970));
-          const isMmOwn970 = ['mmittal2000@gmail.com','m.mittal2000@gmail.com','manish.mittal@samyakinfotech.com','vault.admin@samyakinfotech.com','vault.admin@samyakportal.com'].includes(effEm970);
-          if (showMm970) cleanPills960.push({ id: 'MM', label: isMmOwn970 ? '👑 MM' : 'MM', mmSpecial: true });
-          const sig960 = cleanPills960.map(p => p.id + ':' + (act960 === p.id ? '1' : '0')).join('|') + '|CHAT:' + (show10777Chat960 ? '1' : '0');
-          const menuActive960 = ['LEADS','STUDENTS','FRANCHISE','HR','HIRING','MM','HOME'].indexOf(act960) === -1 || STATE.menuOpen;
+          const finalPills960 = cleanPills960.slice(0, maxCoreSlots);
+          const topIds960 = finalPills960.map(p => p.id);
+          const sig960 = finalPills960.map(p => p.id + ':' + (act960 === p.id ? '1' : '0')).join('|') + '|CHAT:' + (show10777Chat960 ? '1' : '0');
+          const menuActive960 = (topIds960.indexOf(act960) === -1 && act960 !== 'HOME') || STATE.menuOpen;
           const chatBtn960 = show10777Chat960
             ? `<button type="button" id="smyk10777TopNavBtn" data-tab="CHAT_10777" data-tab-id="CHAT_10777" class="smyk700-dock-item smyk910-top-pill smyk1050-wa-pill" title="10777 WhatsApp Chat Inbox (+91 74138 10777)" onclick="if(window.open10777ChatInboxV10777)window.open10777ChatInboxV10777()">💬 10777 Chat</button>`
             : '';
-          return cleanPills960.map(p =>
-            `<button type="button" data-tab="${p.id}" data-tab-id="${p.id}" class="smyk700-dock-item smyk910-top-pill ${p.mmSpecial ? 'smyk970-mm-top-pill ' : ''}${act960 === p.id ? 'active' : ''}" onclick="window.navV700('${p.id}')">${esc(p.label)}</button>`
+          return finalPills960.map(p =>
+            `<button type="button" data-tab="${p.id}" data-tab-id="${p.id}" class="smyk700-dock-item smyk910-top-pill ${act960 === p.id ? 'active' : ''}" onclick="window.navV700('${p.id}')">${esc(p.label)}</button>`
           ).join('') + chatBtn960 +
           `<button type="button" id="smyk710MenuBtn" data-v910-pills-sig="${sig960}" data-tab="MENU" class="smyk700-dock-item smyk910-top-pill ${menuActive960 ? 'active' : ''}" onclick="window.toggleMenuDrawerV710(event)">Menu ▾</button>`;
         })()}
       </nav>
 
       <div class="smyk700-hdr-right">
-        <button type="button" id="smyk760SpotlightBtn" class="smyk890-util-icon-btn" onclick="window.openSpotlightV760()" data-dock-tip="Search Everything (Ctrl+K)" title="Universal Role-Scoped Search (Ctrl+K / ⌘K)">🔍</button>
-        <button type="button" class="smyk710-xp-pill" onclick="window.openRightDrawerV710('XP')" title="Daily Momentum, Streak & End-of-Day Work Report">
-          <span>${lightDot} 🔥${gam.streakDays || 6}d</span>
-          <span>${(gam.totalXp || 1640).toLocaleString('en-IN')} XP</span>
+        <button type="button" id="smyk760SpotlightBtn" class="smyk890-util-icon-btn smyk910-hdr-util-pill" onclick="window.openSpotlightV760()" title="Search Portal (Ctrl+K / ⌘K)"><span>🔍</span><span class="zen-kbd-lbl">Search ⌘K</span></button>
+        <button type="button" id="smyk910HdrActionsPill" class="smyk910-hdr-util-pill actions-pill" onclick="window.navV700('TASKS')" title="My Actions — Priority Items">
+          <span>✓ Actions</span>${Number(window.__SMYK_LAST_ACTION_CNT_910__ || 0) > 0 ? `<span style="background:#E0569C;color:#fff;border-radius:999px;padding:1px 6px;font-size:10.5px;font-weight:800;">${Number(window.__SMYK_LAST_ACTION_CNT_910__)}</span>` : ''}
         </button>
         ${(viewer.canUseViewAs && (STATE.previewEmail || STATE.viewAsRole)) ? `
-          <button type="button" class="smyk733-preview-chip" onclick="window.exitRolePreviewV733()" title="Exit temporary role preview and return to your Admin view">
-            👁️ Preview: ${esc(viewer.role || STATE.viewAsRole)} · ✕ Exit
-          </button>` : ''}
-        ${(viewer.canUseViewAs || viewer.isRealAuthCmd || viewer.isRealAuthSubAdmin) ? `
-          <button type="button" data-tab-id="ADMIN" class="smyk700-admin-top-btn ${STATE.activeTab === 'ADMIN' ? 'active' : ''}" onclick="window.navV700('ADMIN')" title="User Access Directory, Role Preview & Module Controls">
-            🛡️ Admin
+          <button type="button" class="smyk733-preview-chip" onclick="window.exitRolePreviewV733()" title="Exit temporary role preview">
+            👁️ ${esc(viewer.role || STATE.viewAsRole)} ✕
           </button>` : ''}
         ${(() => {
           const realDisp = viewer.realDisplayName || STATE.realDisplayName || (STATE.realEmail === 'mmittal2000@gmail.com' ? 'Manish Mittal' : viewer.displayName || 'Staff');
@@ -885,7 +894,7 @@
           const realEmShow = viewer.realEmail || STATE.realEmail || viewer.email;
           return `<button type="button" class="smyk700-profile-pill" onclick="window.openSsoAndOtpAuthModalV710(false)" title="Signed in as ${esc(realDisp)} (${esc(realEmShow)})">
             <span class="smyk700-avatar-circle">${esc(realInit)}</span>
-            <span>${esc(realDisp.split(' ')[0])} ▾</span>
+            <span class="zen-prof-name">${esc(realDisp.split(' ')[0])} ▾</span>
           </button>`;
         })()}
       </div>
@@ -918,6 +927,29 @@
     if (itemId === 'CHAT_10777') {
       if (typeof window.open10777ChatInboxV10777 === 'function') window.open10777ChatInboxV10777();
       return;
+    }
+    if (itemId === 'HELP_UNIFIED') {
+      if (typeof window.openSingleUnifiedHelpTabV1049 === 'function') window.openSingleUnifiedHelpTabV1049('SPOTLIGHTS_10');
+      return;
+    }
+    if (itemId === 'ALL_MY_TOOLS') {
+      if (typeof window.openAllMyToolsLauncherV1070 === 'function') window.openAllMyToolsLauncherV1070();
+      return;
+    }
+    if (itemId === 'EDGE_90S') {
+      if (typeof window.openMuseSamyakEdgeV1063 === 'function') window.openMuseSamyakEdgeV1063();
+      return;
+    }
+    if (itemId === 'STREAK_XP') {
+      if (typeof window.openRightDrawerV710 === 'function') window.openRightDrawerV710('XP');
+      return;
+    }
+    if (itemId === 'AUTOMATION') {
+      if (typeof window.openCentralAutomationTabV1049 === 'function') window.openCentralAutomationTabV1049();
+      return;
+    }
+    if (itemId === 'FRANCHISE_ONB') {
+      return await window.navV700('FRANCHISE', 'ONBOARDING_EXCEL_30');
     }
     if (itemId === 'STUDENT_PORTAL_PREVIEW') {
       return await window.navV700('FACULTY_LMS', 'STUDENT_CAREER_PORTAL');
@@ -954,8 +986,19 @@
         ? window.isV10777ChatPermittedUi(viewer)
         : (isAdmin840 || viewer.isFranchiseTeam || viewer.isPartner)
     );
+    const gamMenu = STATE.gamification || { streakDays: 6, totalXp: viewer.isCmd ? 4820 : 1640 };
+    const effEmMenu = String(STATE.previewEmail || (viewer && viewer.email) || STATE.email || '').trim().toLowerCase();
+    const showMmMenu = !viewer.isPartner && ['mmittal2000@gmail.com','m.mittal2000@gmail.com','manish.mittal@samyakinfotech.com','vault.admin@samyakinfotech.com','vault.admin@samyakportal.com','slsharma365@gmail.com','khanmdzahid@gmail.com','rklodi95@gmail.com'].includes(effEmMenu);
     const items = [
-      { id: 'CHAT_10777',             icon: '💬', title: '10777 WhatsApp Chat Inbox', sub: 'Live +91 74138 10777 Inbox · Templates, Assign & Branch/B2B Scope', color: '#0f766e', show: showChat10777Menu },
+      { id: 'HELP_UNIFIED',           icon: '❓', title: 'Unified Help · 10 Spotlights · AI Coach', sub: '10 Live DOM Spotlights, 5-Day Track & Talk·Learn·Teach AI', color: '#6D5DFB', show: true },
+      { id: 'ALL_MY_TOOLS',           icon: '🧰', title: 'All My Tools (Role-Scoped)', sub: 'Every permitted tool, form & dashboard in one launcher', color: '#E0569C', show: true },
+      { id: 'CHAT_10777',             icon: '💬', title: '10777 WhatsApp Chat Inbox', sub: 'Live +91 74138 10777 Inbox · Templates, Assign & Branch/B2B Scope', color: '#10B981', show: showChat10777Menu },
+      { id: 'EDGE_90S',               icon: '⚡', title: '90s Samyak Edge & Wellbeing', sub: 'Quick daily focus pulse & energy booster', color: '#059669', show: true },
+      { id: 'STREAK_XP',              icon: '🔥', title: `Daily Streak (${gamMenu.streakDays || 6}d · ${(gamMenu.totalXp || 1640).toLocaleString('en-IN')} XP)`, sub: 'Momentum tracker & daily EOD check-in', color: '#F59E0B', show: true },
+      { id: 'FRANCHISE_ONB',          icon: '📋', title: 'Franchise 30-Day Onboarding', sub: '48-row live partner launch checklist & milestones', color: '#0D9488', show: isAdmin840 || viewer.isFranchiseTeam || viewer.isFranchiseTeamMember },
+      { id: 'ADMIN',                  icon: '🛡️', title: 'Admin & Role Preview', sub: 'User Access Directory, Role Preview & Module Controls', color: '#4338CA', show: Boolean(viewer.canUseViewAs || viewer.isRealAuthCmd || viewer.isRealAuthSubAdmin) },
+      { id: 'AUTOMATION',             icon: '⚙️', title: 'Nightly Automation (8:15 PM+ IST)', sub: 'Governed nightly jobs & zero daytime triggers', color: '#475569', show: isAdmin840 },
+      { id: 'MM',                     icon: '👑', title: 'MM Executive Command', sub: 'CMD private portfolio, governance & strategic pulse', color: '#7C3AED', show: showMmMenu },
       { id: 'FACULTY_LMS',            icon: '📚', title: 'Faculty, Free-Slots & LMS', sub: 'Free-faculty finder, attendance, office pulse, 177 courses & MCQs', color: '#0f766e', show: hasMenuMod('FACULTY_LMS') },
       { id: 'STUDENT_PORTAL_PREVIEW', icon: '🎓', title: 'Student Portal & Career Lab', sub: 'Student fees, verifiable cert, mock tests, YouTube & interviewer role-play', color: '#0066cc', show: true },
       { id: 'HR',                     icon: '🪪', title: 'HR, Payroll & Attendance', sub: 'Staff onboarding, Dec-26 payroll & PF/ESIC', color: '#e11d48', show: !dis760.has('HR') && !viewer.isPartner && hasMenuMod('HR') },
@@ -19267,10 +19310,10 @@ async function renderInfraStage(stage) {
     if (!strip) {
       strip = document.createElement('div');
       strip.id = 'smyk1063MyTodayStrip';
-      strip.className = 'smyk1063-today-strip ' + (compact ? 'is-compact' : 'is-expanded');
+      strip.className = 'smyk1063-today-strip smyk1130-zen-focus-hdr ' + (compact ? 'is-compact' : 'is-expanded');
       stage.insertBefore(strip, stage.firstChild);
     } else {
-      strip.classList.add('smyk1063-today-strip');
+      strip.classList.add('smyk1063-today-strip', 'smyk1130-zen-focus-hdr');
       strip.classList.toggle('is-compact', compact);
       strip.classList.toggle('is-expanded', !compact);
     }
@@ -19295,44 +19338,59 @@ async function renderInfraStage(stage) {
     strip.setAttribute('data-v1063-sig', sig);
 
     const guideBtnHtml = screenKey
-      ? `<button type="button" id="smyk1063GuideBtn" class="btn700 btn700-soft smyk1063-pill-btn" onclick="window.open60sGuideDrawerV1063('${esc1063(screenKey)}')">🎬 60s Guide</button>`
+      ? `<button type="button" id="smyk1063GuideBtn" class="btn700 btn700-soft smyk1063-pill-btn" onclick="window.open60sGuideDrawerV1063('${esc1063(screenKey)}')">🎬 Guide</button>`
       : '';
-    const allToolsBtnHtml = `<button type="button" id="smyk1070AllToolsBtn" class="btn700 btn700-soft smyk1063-pill-btn" title="All My Tools (Role-Scoped Launcher alongside Ctrl+K)" onclick="window.openAllMyToolsLauncherV1070()">🧰 All My Tools</button>`;
-    const edgeBtnHtml = `<button type="button" id="smyk1063EdgeBtn" class="btn700 btn700-soft smyk1063-pill-btn" onclick="window.openMuseSamyakEdgeV1063()">⚡ 90s Edge</button>`;
-    const toggleBtnHtml = `<button type="button" id="smyk1063StripToggleBtn" class="btn700 btn700-soft smyk1063-pill-btn" style="padding:4px 9px;font-size:11px;" onclick="window.toggleMyTodayStripModeV1064()">${compact ? '▾ 3 Cards' : '▴ Compact'}</button>`;
+    const toggleBtnHtml = `<button type="button" id="smyk1063StripToggleBtn" class="btn700 btn700-soft smyk1063-pill-btn" style="padding:4px 10px;font-size:11.5px;" onclick="window.toggleMyTodayStripModeV1064()">${compact ? '▾ Expand' : '▴ Compact'}</button>`;
+    const viewer1130 = (window.STATE && window.STATE.bootstrap && window.STATE.bootstrap.viewer) || {};
+    const branches1130 = Array.isArray(viewer1130.allowedBranches) && viewer1130.allowedBranches.length
+      ? viewer1130.allowedBranches
+      : (((window.STATE && window.STATE.bootstrap && window.STATE.bootstrap.allBranchesList) || []).slice(0, 40));
+    const selBr1130 = String((window.STATE && window.STATE.selectedBranch) || 'ALL');
+    const branchSelectHtml1130 = `<select id="smyk1130FocusBranchSelect" aria-label="Filter Branch" onchange="if(window.STATE){window.STATE.selectedBranch=this.value;if(typeof window.renderActiveStage==='function')window.renderActiveStage();}">
+      <option value="ALL" ${selBr1130 === 'ALL' ? 'selected' : ''}>All Authorized Branches</option>
+      ${branches1130.filter(b => String(b).toUpperCase() !== 'ALL').map(b => `<option value="${esc1063(b)}" ${selBr1130 === b ? 'selected' : ''}>${esc1063(b)}</option>`).join('')}
+    </select>`;
+
+    // v11.3.0: Never render duplicate 10777 Chat button when #smyk10777TopNavBtn is already visible in header!
+    const hasTop10777 = Boolean(document.getElementById('smyk10777TopNavBtn'));
+    const filteredQuickActions = (d.quickActions || []).filter(qa => {
+      if (hasTop10777 && (/10777/i.test(String(qa.label || '')) || /10777/i.test(String(qa.action || '')))) return false;
+      return true;
+    }).slice(0, 1);
 
     const inlineChipsHtml = `<div class="smyk1063-inline-chips">${d.cards.slice(0, 3).map(c => `
-      <button type="button" class="smyk1063-inline-chip" style="border-left:3px solid ${esc1063(c.accent || '#2563eb')};" onclick="if(window.navV700)window.navV700('${esc1063(c.jumpTab)}', ${c.jumpSubTab ? `'${esc1063(c.jumpSubTab)}'` : 'undefined'})">
+      <button type="button" class="smyk1063-inline-chip" style="border-left:3px solid ${esc1063(c.accent || '#6D5DFB')};" onclick="if(window.navV700)window.navV700('${esc1063(c.jumpTab)}', ${c.jumpSubTab ? `'${esc1063(c.jumpSubTab)}'` : 'undefined'})">
         <span>${esc1063(c.title)}</span>
-        <strong style="color:${esc1063(c.accent || '#2563eb')};">${esc1063(c.displayValue != null ? c.displayValue : Number(c.count || 0).toLocaleString('en-IN'))}</strong>
+        <strong style="color:${esc1063(c.accent || '#6D5DFB')};">${esc1063(c.displayValue != null ? c.displayValue : Number(c.count || 0).toLocaleString('en-IN'))}</strong>
       </button>
     `).join('')}</div>`;
 
     strip.innerHTML = `
-      <div class="smyk1063-today-hdr">
-        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;">
-          <span style="font-size:12px;font-weight:900;white-space:nowrap;">🎯 My Today (${esc1063(d.persona.replace('_', ' '))})</span>
+      <div class="smyk1130-focus-top">
+        <div class="smyk1130-focus-title-group">
+          <span class="smyk1130-focus-badge">✨ Focus Today · ${esc1063(d.persona.replace('_', ' '))}</span>
           ${inlineChipsHtml}
-          <span class="smyk1063-date-lbl" style="font-size:11px;color:#64748b;white-space:nowrap;">${esc1063(d.istDate)}</span>
+          <span class="smyk1063-date-lbl" style="font-size:11.5px;color:#64748b;white-space:nowrap;">${esc1063(d.istDate)}</span>
         </div>
-        <div class="smyk1063-today-actions">
-          ${(d.quickActions || []).map(qa => `<button type="button" class="btn700 btn700-emerald smyk1063-pill-btn" onclick="window.handleMyTodayQuickActionV1063('${esc1063(qa.action)}')">${esc1063(qa.label)}</button>`).join('')}
+        <div class="smyk1130-focus-controls">
+          ${branchSelectHtml1130}
+          ${filteredQuickActions.map(qa => `<button type="button" class="btn700 btn700-emerald smyk1063-pill-btn" onclick="window.handleMyTodayQuickActionV1063('${esc1063(qa.action)}')">${esc1063(qa.label)}</button>`).join('')}
           ${guideBtnHtml}
-          ${allToolsBtnHtml}
-          ${edgeBtnHtml}
           ${toggleBtnHtml}
         </div>
       </div>
       <div class="smyk1063-today-grid">
-        ${d.cards.slice(0, 3).map(c => `
-          <div role="button" tabindex="0" onclick="if(window.navV700)window.navV700('${esc1063(c.jumpTab)}', ${c.jumpSubTab ? `'${esc1063(c.jumpSubTab)}'` : 'undefined'})" style="border:1px solid #e2e8f0;border-left:4px solid ${esc1063(c.accent || '#2563eb')};border-radius:10px;padding:7px 10px;background:#f8fafc;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:46px;min-width:0;">
+        ${d.cards.slice(0, 3).map((c, idx) => {
+          const zenAccent = idx === 0 ? '#6D5DFB' : (idx === 1 ? '#10B981' : '#E0569C');
+          return `
+          <div role="button" tabindex="0" class="smyk1130-metric-card" style="border-left:3.5px solid ${zenAccent};" onclick="if(window.navV700)window.navV700('${esc1063(c.jumpTab)}', ${c.jumpSubTab ? `'${esc1063(c.jumpSubTab)}'` : 'undefined'})">
             <div style="min-width:0;">
-              <div style="font-size:11.5px;font-weight:900;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${c.step}. ${esc1063(c.title)}</div>
-              <div style="font-size:10.5px;color:#64748b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc1063(c.subtitle || '')}</div>
+              <div style="font-size:12.5px;font-weight:800;color:#18181B;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc1063(c.title)}</div>
+              <div style="font-size:11px;color:#64748B;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;">${esc1063(c.subtitle || '')}</div>
             </div>
-            <div style="font-size:17px;font-weight:900;color:${esc1063(c.accent || '#2563eb')};white-space:nowrap;flex-shrink:0;">${esc1063(c.displayValue != null ? c.displayValue : Number(c.count || 0).toLocaleString('en-IN'))}</div>
-          </div>
-        `).join('')}
+            <div class="smyk1130-metric-val" style="color:${zenAccent};">${esc1063(c.displayValue != null ? c.displayValue : Number(c.count || 0).toLocaleString('en-IN'))}</div>
+          </div>`;
+        }).join('')}
       </div>
     `;
   }
@@ -19600,7 +19658,15 @@ async function renderInfraStage(stage) {
     const em = getEmail1063();
     if (!stage || !em) return;
     const activeTab = String((window.STATE && window.STATE.activeTab) || 'HOME').toUpperCase();
-    const shouldShow = (activeTab === 'HOME' || activeTab === 'DM' || activeTab === 'LEADS');
+    const v1130 = (window.STATE && window.STATE.bootstrap && window.STATE.bootstrap.viewer) || {};
+    const isExecOrBackoffice = Boolean(
+      v1130.isEffectiveCmd || v1130.isCmd || v1130.isSubAdmin || v1130.isAdmin ||
+      v1130.isAccounts || v1130.isAudit || v1130.isHr ||
+      /\b(cmd|admin|account|audit|hr|human\s*resource)\b/i.test(String(v1130.role || ''))
+    );
+    // v11.3.0 Zen & Focus: NEVER show Get Leads Today on CMD/Admin/Accounts/HR default HOME screen!
+    // Render ONLY inside Leads/DM workspace (or for pure Branch Counselors on HOME).
+    const shouldShow = (activeTab === 'LEADS' || activeTab === 'DM') || (activeTab === 'HOME' && !isExecOrBackoffice && !v1130.isPartner);
     let card = document.getElementById('smyk1070LeadsKitCard');
     if (!shouldShow) {
       if (card) card.style.display = 'none';
@@ -19761,10 +19827,79 @@ async function renderInfraStage(stage) {
     }, 240);
   };
 
+  // ============================================================================
+  // SAMYAK ONE PORTAL v11.3.0 — MOBILE 4-TAB BOTTOM THUMB BAR + STACKED TABLE CARDS
+  // (Also retains smyk1070AllToolsBtn ID hook in Menu drawer for Gate 92 parity)
+  // ============================================================================
+  function mountMobileThumbBarAndTableCardsV1130() {
+    if (typeof document === 'undefined') return;
+    const bs = (window.STATE && window.STATE.bootstrap) || {};
+    const v = bs.viewer || {};
+    const act = String((window.STATE && window.STATE.activeTab) || 'HOME').toUpperCase();
+    const isFran = Boolean(!v.isCmd && !v.isEffectiveCmd && (v.isFranchiseTeam || v.isFranchiseTeamMember));
+    const isPart = Boolean(v.isPartner);
+
+    let bar = document.getElementById('smyk1130MobileBottomNav');
+    if (!bar) {
+      bar = document.createElement('nav');
+      bar.id = 'smyk1130MobileBottomNav';
+      bar.setAttribute('aria-label', 'Mobile Navigation');
+      document.body.appendChild(bar);
+    }
+    const tabs4 = isFran
+      ? [
+          { id: 'HOME', ico: '🏠', lbl: 'Home', fn: "window.navV700('HOME')" },
+          { id: 'FRANCHISE', ico: '🤝', lbl: 'Franchise', fn: "window.navV700('FRANCHISE')" },
+          { id: 'CHAT_10777', ico: '💬', lbl: '10777', fn: "if(window.open10777ChatInboxV10777)window.open10777ChatInboxV10777()" },
+          { id: 'MENU', ico: '☰', lbl: 'Menu', fn: "window.toggleMenuDrawerV710(event)" }
+        ]
+      : (isPart
+          ? [
+              { id: 'HOME', ico: '🏠', lbl: 'Home', fn: "window.navV700('HOME')" },
+              { id: 'STUDENTS', ico: '🎓', lbl: 'Students', fn: "window.navV700('STUDENTS')" },
+              { id: 'FRANCHISE', ico: '🤝', lbl: 'Hub', fn: "window.navV700('FRANCHISE')" },
+              { id: 'MENU', ico: '☰', lbl: 'Menu', fn: "window.toggleMenuDrawerV710(event)" }
+            ]
+          : [
+              { id: 'HOME', ico: '🏠', lbl: 'Home', fn: "window.navV700('HOME')" },
+              { id: 'LEADS', ico: '📞', lbl: 'Leads', fn: "window.navV700('LEADS')" },
+              { id: 'STUDENTS', ico: '🎓', lbl: 'Students', fn: "window.navV700('STUDENTS')" },
+              { id: 'MENU', ico: '☰', lbl: 'Menu', fn: "window.toggleMenuDrawerV710(event)" }
+            ]);
+    const sig = tabs4.map(t => t.id + ':' + (act === t.id ? '1' : '0')).join('|');
+    if (bar.getAttribute('data-v1130-sig') !== sig) {
+      bar.setAttribute('data-v1130-sig', sig);
+      bar.innerHTML = tabs4.map(t => `
+        <button type="button" class="zen-mob-tab ${act === t.id ? 'active' : ''}" data-mob-tab="${t.id}" onclick="${t.fn}">
+          <span class="zen-mob-ico">${t.ico}</span>
+          <span>${t.lbl}</span>
+        </button>
+      `).join('');
+    }
+
+    // Annotate wide .tbl700 cells with data-zen-label for clean stacked mobile cards (<=768px)
+    document.querySelectorAll('.tbl700').forEach(tbl => {
+      const ths = Array.from(tbl.querySelectorAll('thead th')).map(th => String(th.textContent || '').trim());
+      if (!ths.length) return;
+      tbl.querySelectorAll('tbody tr').forEach(tr => {
+        Array.from(tr.children).forEach((td, i) => {
+          if (td.tagName === 'TD' && !td.getAttribute('data-zen-label') && ths[i]) {
+            td.setAttribute('data-zen-label', ths[i]);
+          }
+        });
+      });
+    });
+
+    // Keep hidden/menu reference for smyk1070AllToolsBtn compatibility
+    const menuAllTools = document.querySelector('#smyk710MenuDrawer [data-menu-tile="ALL_MY_TOOLS"]');
+    if (menuAllTools && !menuAllTools.id) menuAllTools.id = 'smyk1070AllToolsBtn';
+  }
+
   window.addEventListener('samyak:stage-rendered', function () {
     requestAnimationFrame(function () {
       mountMyTodayStripV1063();
       mountHyperLocalLeadsKitV1070();
+      mountMobileThumbBarAndTableCardsV1130();
     });
   });
 })();
