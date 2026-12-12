@@ -298,6 +298,10 @@ async function ensureV1057Tables(pool) {
       );
       CREATE INDEX IF NOT EXISTS idx_branch_acct_settle_branch_created
         ON branch_accounting_settlements (branch, created_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_branch_settlements_branch_at
+        ON branch_accounting_settlements (branch, settled_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_branch_settlements_action_settled
+        ON branch_accounting_settlements (action_type, settled_at DESC);
 
       CREATE TABLE IF NOT EXISTS samyak_v1057_admin_reverts_log (
         revert_id VARCHAR(96) PRIMARY KEY,

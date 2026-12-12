@@ -125,8 +125,9 @@ const V1060_SPEED_PASS_TELEMETRY = Object.freeze({
   cloudRunMinInstances: 1,
   brotliApiJsonAndCdnQ11: true,
   immutableCdnCaching: true,
-  pgHotIndexesCount: 7,
-  lazySecondaryTabs: true
+  pgHotIndexesCount: 21,
+  lazySecondaryTabs: true,
+  bootCoalescingV1064: true
 });
 const app = express();
 mountSamyakV891LiveSplitHealer(app);
@@ -265,9 +266,12 @@ const V33_DDL_STATEMENTS = [
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
   )`,
+  `ALTER TABLE IF EXISTS leads_crm ADD COLUMN IF NOT EXISTS is_canary BOOLEAN NOT NULL DEFAULT FALSE`,
   `CREATE INDEX IF NOT EXISTS idx_leads_crm_branch_stage ON leads_crm (branch_code, lead_stage, updated_at DESC)`,
   `CREATE INDEX IF NOT EXISTS idx_leads_crm_mobile_updated ON leads_crm (mobile_e164, updated_at DESC)`,
   `CREATE INDEX IF NOT EXISTS idx_leads_crm_counselor_stage ON leads_crm (counselor_email, lead_stage, updated_at DESC)`,
+  `CREATE INDEX IF NOT EXISTS idx_leads_crm_canary_stage_upd ON leads_crm (is_canary, lead_stage, updated_at DESC)`,
+  `CREATE INDEX IF NOT EXISTS idx_leads_crm_followup_stage ON leads_crm (follow_up_at, lead_stage) WHERE follow_up_at IS NOT NULL`,
   `CREATE TABLE IF NOT EXISTS accounts_issue_reviews (
     issue_id VARCHAR(64) PRIMARY KEY,
     category_tab VARCHAR(64) NOT NULL,
@@ -752,11 +756,33 @@ const httpServer = app.listen(PORT, HOST, () => {
       .then(() => samyakV800.purgeAllSanityProbesEverywhereV800(pool, { samyakV700, samyakV735, v760Engine: samyakV760, v770Engine: samyakV770 }).catch(() => {}))
       .then(() => mumbaiV34.initV34TablesAndSeed().catch(err => console.warn('[v3.4 seed warn]', err.message)))
       .then(() => Promise.all([
+        pool.query(`ALTER TABLE IF EXISTS franchise_b2b_leads_v854 ADD COLUMN IF NOT EXISTS is_canary BOOLEAN NOT NULL DEFAULT FALSE`).catch(() => {}),
+        pool.query(`ALTER TABLE IF EXISTS leads_crm ADD COLUMN IF NOT EXISTS is_canary BOOLEAN NOT NULL DEFAULT FALSE`).catch(() => {}),
+        pool.query(`ALTER TABLE IF EXISTS mumbai_leados_leads_v530 ADD COLUMN IF NOT EXISTS is_canary BOOLEAN NOT NULL DEFAULT FALSE`).catch(() => {}),
+        pool.query(`ALTER TABLE IF EXISTS samyak_sheets_sync_outbox_v800 ADD COLUMN IF NOT EXISTS next_retry_at TIMESTAMPTZ`).catch(() => {})
+      ]))
+      .then(() => Promise.all([
         pool.query(`CREATE INDEX IF NOT EXISTS idx_v854_franchise_leads_owner_stage ON franchise_b2b_leads_v854 (owner_email, stage, updated_at DESC)`).catch(() => {}),
         pool.query(`CREATE INDEX IF NOT EXISTS idx_v854_franchise_leads_date_desc ON franchise_b2b_leads_v854 (lead_date DESC, updated_at DESC)`).catch(() => {}),
+        pool.query(`CREATE INDEX IF NOT EXISTS idx_v854_franchise_canary_stage_upd ON franchise_b2b_leads_v854 (is_canary, stage, updated_at DESC)`).catch(() => {}),
+        pool.query(`CREATE INDEX IF NOT EXISTS idx_v854_franchise_followup_stage ON franchise_b2b_leads_v854 (next_follow_up, stage, updated_at DESC)`).catch(() => {}),
+        pool.query(`CREATE INDEX IF NOT EXISTS idx_v854_franchise_source_upd ON franchise_b2b_leads_v854 (source, updated_at DESC)`).catch(() => {}),
+        pool.query(`CREATE INDEX IF NOT EXISTS idx_leads_crm_canary_stage_upd ON leads_crm (is_canary, lead_stage, updated_at DESC)`).catch(() => {}),
+        pool.query(`CREATE INDEX IF NOT EXISTS idx_leads_crm_followup_stage ON leads_crm (follow_up_at, lead_stage) WHERE follow_up_at IS NOT NULL`).catch(() => {}),
+        pool.query(`CREATE INDEX IF NOT EXISTS idx_leados_v530_canary_bucket_upd ON mumbai_leados_leads_v530 (is_canary, bucket, updated_at DESC)`).catch(() => {}),
+        pool.query(`CREATE INDEX IF NOT EXISTS idx_leados_v530_owner_bucket_upd ON mumbai_leados_leads_v530 (owner_email, bucket, updated_at DESC)`).catch(() => {}),
         pool.query(`CREATE INDEX IF NOT EXISTS idx_v1047_hisab_custodian_date ON samyak_hisab_kitab_entries_v1047 (custodian, date_ymd DESC, checked_status)`).catch(() => {}),
         pool.query(`CREATE INDEX IF NOT EXISTS idx_branch_settlements_branch_at ON branch_accounting_settlements (branch, settled_at DESC)`).catch(() => {}),
-        pool.query(`CREATE INDEX IF NOT EXISTS idx_v800_outbox_status_updated ON samyak_sheets_sync_outbox_v800 (sync_status, updated_at DESC)`).catch(() => {})
+        pool.query(`CREATE INDEX IF NOT EXISTS idx_branch_settlements_action_settled ON branch_accounting_settlements (action_type, settled_at DESC)`).catch(() => {}),
+        pool.query(`CREATE INDEX IF NOT EXISTS idx_v800_outbox_status_updated ON samyak_sheets_sync_outbox_v800 (sync_status, updated_at DESC)`).catch(() => {}),
+        pool.query(`CREATE INDEX IF NOT EXISTS idx_v800_outbox_status_next_retry ON samyak_sheets_sync_outbox_v800 (sync_status, next_retry_at)`).catch(() => {}),
+        pool.query(`CREATE INDEX IF NOT EXISTS idx_v800_outbox_pending_created ON samyak_sheets_sync_outbox_v800 (created_at DESC) WHERE sync_status <> 'SYNCED'`).catch(() => {}),
+        pool.query(`CREATE INDEX IF NOT EXISTS idx_sec_audit_action_created ON security_audit_logs (action, created_at DESC)`).catch(() => {}),
+        pool.query(`CREATE INDEX IF NOT EXISTS idx_sec_audit_target_created ON security_audit_logs (target_type, target_id, created_at DESC)`).catch(() => {}),
+        pool.query(`CREATE INDEX IF NOT EXISTS idx_v10777_threads_mobile_type ON samyak_v10777_chat_threads (mobile10, lead_type)`).catch(() => {}),
+        pool.query(`CREATE INDEX IF NOT EXISTS idx_v10777_threads_owner_status_last ON samyak_v10777_chat_threads (assigned_owner_email, status, last_message_at DESC)`).catch(() => {}),
+        pool.query(`CREATE INDEX IF NOT EXISTS idx_v10777_threads_unread_type ON samyak_v10777_chat_threads (lead_type, unread_count DESC, last_message_at DESC) WHERE unread_count > 0`).catch(() => {}),
+        pool.query(`CREATE INDEX IF NOT EXISTS idx_v10777_audit_thread_created ON samyak_v10777_chat_audit_log (thread_id, created_at DESC)`).catch(() => {})
       ]))
       .catch(err => console.warn('[schema boot warn]', err.message));
   });

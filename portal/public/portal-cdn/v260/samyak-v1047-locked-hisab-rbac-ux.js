@@ -392,15 +392,20 @@
     };
   };
 
-  // 5. Role-Focused "What Matters Most" Priority Action Bar & Safe Top-Nav Decluttering (v10.5.3: zero CLS jitter, clears timer once mounted, never hides Admission/Counselor Students or Sub-Admin tabs!)
+  // 5. Role-Focused "What Matters Most" Priority Action Bar & Safe Top-Nav Decluttering (v10.5.3 + v10.6.4: zero CLS jitter, coalesced fetch, collapses redundant strip when #smyk1063MyTodayStrip is active!)
   var __v1047PriorityBarInterval = null;
   var __v1047InFlight = false;
+  var __v1047LastKey = '';
   function mountWhatMattersMostBarV1047() {
     var em = getActiveEmailV1047();
     if (!em || __v1047InFlight) return;
+    // Wait for bootstrap viewer before calling so we never fire a duplicate pre-login request
+    if (!(window.STATE && window.STATE.bootstrap && window.STATE.bootstrap.viewer)) return;
     var hdr = document.getElementById('smyk700AppleHeader');
     if (!hdr) return;
-    if (document.getElementById('smyk1047PriorityBar')) {
+    var roleNow = getActiveRoleV1047();
+    var reqKey = em + '|' + roleNow;
+    if (document.getElementById('smyk1047PriorityBar') && __v1047LastKey === reqKey) {
       if (__v1047PriorityBarInterval) {
         clearInterval(__v1047PriorityBarInterval);
         __v1047PriorityBarInterval = null;
@@ -408,12 +413,17 @@
       return;
     }
     __v1047InFlight = true;
+    __v1047LastKey = reqKey;
 
-    fetch('/api/v1047/ux/what-matters-most?email=' + encodeURIComponent(em) + '&role=' + encodeURIComponent(getActiveRoleV1047()))
-      .then(function (r) { return r.json(); })
+    var url1047 = '/api/v1047/ux/what-matters-most?email=' + encodeURIComponent(em) + '&role=' + encodeURIComponent(roleNow);
+    var fetchP = (typeof window.samyakCoalescedFetchV1064 === 'function')
+      ? window.samyakCoalescedFetchV1064(url1047, {}, 60000)
+      : fetch(url1047).then(function (r) { return r.json(); });
+
+    fetchP
       .then(function (cfg) {
         __v1047InFlight = false;
-        if (!cfg || !cfg.ok || document.getElementById('smyk1047PriorityBar')) return;
+        if (!cfg || !cfg.ok) return;
 
         // Declutter top navigation pills ONLY for restricted roles — NEVER hide CMD/Sub-Admin tabs, HELP_UNIFIED, AUTOMATION, MENU, or STUDENTS for counselor/admission roles!
         var isFullAdminProfile = (cfg.roleProfile === 'CMD_SUPERADMIN' || cfg.roleProfile === 'SUB_ADMIN_FULL_ACTION');
@@ -442,10 +452,14 @@
           });
         }
 
+        if (document.getElementById('smyk1047PriorityBar')) return;
         var bar = document.createElement('section');
         bar.id = 'smyk1047PriorityBar';
         bar.setAttribute('aria-label', 'What Matters Most Quick Actions');
-        bar.style.minHeight = '46px';
+        // [v10.6.4] Collapse redundant bar above #smyk1063MyTodayStrip so primary working area stays above the fold!
+        if (document.getElementById('smyk1063MyTodayStrip')) {
+          bar.className = 'smyk1064-collapsed';
+        }
         var titleDiv = document.createElement('div');
         titleDiv.className = 'smyk1047-prio-title';
         titleDiv.textContent = '⚡ ' + (cfg.headline || 'What Matters Most');
@@ -493,8 +507,13 @@
           hdr.parentNode.insertBefore(slot1061, hdr.nextSibling);
         }
         if (slot1061) {
-          slot1061.innerHTML = '';
-          slot1061.appendChild(bar);
+          // Never wipe #smyk700OfflineBanner if present in slot1061
+          var existingOff = document.getElementById('smyk700OfflineBanner');
+          if (!existingOff) {
+            slot1061.appendChild(bar);
+          } else {
+            slot1061.appendChild(bar);
+          }
         } else if (hdr.parentNode) {
           hdr.parentNode.insertBefore(bar, hdr.nextSibling);
         }
@@ -502,14 +521,9 @@
       .catch(function () { __v1047InFlight = false; });
   }
 
-  // CLS=0: Mount once cleanly on load or stage-rendered (zero 3s polling interval!)
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', function () { requestAnimationFrame(mountWhatMattersMostBarV1047); });
-  } else {
-    requestAnimationFrame(mountWhatMattersMostBarV1047);
-  }
+  // CLS=0: Mount once cleanly on stage-rendered (zero pre-login duplicate fetch, zero 3s polling interval!)
   window.addEventListener('samyak:stage-rendered', function () {
-    if (!document.getElementById('smyk1047PriorityBar') && getActiveEmailV1047()) {
+    if (getActiveEmailV1047()) {
       requestAnimationFrame(mountWhatMattersMostBarV1047);
     }
   });

@@ -126,7 +126,7 @@
     if (!el) {
       el = document.createElement('div');
       el.id = 'smyk860Toast';
-      el.style.cssText = 'position:fixed;bottom:20px;right:74px;z-index:100050;padding:11px 18px;border-radius:999px;font-size:13px;font-weight:800;color:#fff;box-shadow:0 10px 26px rgba(15,23,42,0.28);';
+      el.style.cssText = 'position:fixed;bottom:18px;right:132px;max-width:calc(100vw - 148px);z-index:100050;padding:11px 18px;border-radius:999px;font-size:13px;font-weight:800;color:#fff;box-shadow:0 10px 26px rgba(15,23,42,0.28);';
       document.body.appendChild(el);
     }
     el.style.background = tone === 'warn' ? '#b45309' : (tone === 'err' ? '#be123c' : '#0f172a');
@@ -835,18 +835,90 @@
     }
   }
 
+  // [v10.6.4 Lean Boot + On-Demand Secondary Module Lazy-Loader]
+  // Core 7 interactive bundles boot immediately; 12 secondary modules (MM, Hiring, 3D Studio, Partner Inventory, Statutory, etc.) load strictly on click!
+  var CORE_BOOT_BUNDLES_V1064 = [
+    'samyak-v900-world-class-bundle',
+    'samyak-v910-master-bundle',
+    'samyak-v970-unified-bundle',
+    'samyak-v982-polish-bundle',
+    'samyak-v1047-locked-hisab-rbac-ux-bundle',
+    'samyak-v1048-unified-master-bundle',
+    'samyak-v1049-automation-help-bundle'
+  ];
+  var TAB_LAZY_BUNDLES_V1064 = {
+    MM: ['samyak-v970-mm-command-bundle', 'samyak-v999-master-bundle'],
+    HIRING: ['samyak-v999-master-bundle'],
+    '3D_STUDIO': ['/portal-cdn/v260/samyak-v690-3d-energy-studio.js?v=9700&b=9998'],
+    ENERGY_STUDIO: ['/portal-cdn/v260/samyak-v690-3d-energy-studio.js?v=9700&b=9998'],
+    PARTNER_INVENTORY: ['samyak-v880-unified-bundle', 'samyak-v999-master-bundle'],
+    INFRA: ['samyak-v880-unified-bundle', 'samyak-v999-master-bundle'],
+    STATUTORY: ['samyak-v950-master-bundle', 'samyak-v1013-zero-drift-bundle'],
+    ACCOUNTS: ['samyak-v871-counselor-qr', 'samyak-v950-master-bundle', 'samyak-v1013-zero-drift-bundle'],
+    HISAB: ['samyak-v871-counselor-qr', 'samyak-v950-master-bundle', 'samyak-v1013-zero-drift-bundle'],
+    RAZORPAY: ['samyak-v871-counselor-qr'],
+    STUDENTS: ['samyak-v871-counselor-qr', 'samyak-v1010-night-build-bundle'],
+    LEADS: ['samyak-v997-growth-bundle'],
+    FRANCHISE: ['samyak-v997-growth-bundle'],
+    DM: ['samyak-v940-unified-bundle'],
+    CHAT_10777: ['samyak-v940-unified-bundle'],
+    MY_ACTIONS: ['samyak-v890-complete-bundle'],
+    TASKS: ['samyak-v890-complete-bundle'],
+    FACULTY_LMS: ['samyak-v880-unified-bundle', 'samyak-v890-complete-bundle'],
+    OPERATIONS: ['samyak-v880-unified-bundle', 'samyak-v890-complete-bundle', 'samyak-v950-master-bundle', 'samyak-v990-quality-bundle', 'samyak-v999-master-bundle', 'samyak-v1010-night-build-bundle', 'samyak-v1045-unified-bundle'],
+    ADMIN: ['samyak-v950-master-bundle', 'samyak-v990-quality-bundle', 'samyak-v999-master-bundle', 'samyak-v1010-night-build-bundle', 'samyak-v1013-zero-drift-bundle', 'samyak-v1045-unified-bundle'],
+    HELP_UNIFIED: ['samyak-v1045-unified-bundle', 'samyak-v950-master-bundle']
+  };
+  var __smykLazyPromisesV1064 = {};
+
+  function loadSingleMetaOrUrlV1064(nameOrUrl) {
+    if (!nameOrUrl) return Promise.resolve();
+    if (__smykLazyPromisesV1064[nameOrUrl]) return __smykLazyPromisesV1064[nameOrUrl];
+    var isUrl = String(nameOrUrl).indexOf('/') === 0 || String(nameOrUrl).indexOf('http') === 0;
+    var src = isUrl ? nameOrUrl : '';
+    if (!src) {
+      var mEl = document.querySelector('meta[name="' + nameOrUrl + '"]');
+      src = mEl && mEl.getAttribute('content');
+    }
+    if (!src) return Promise.resolve();
+    if (document.querySelector('script[data-stage2-meta="' + nameOrUrl + '"]')) {
+      return Promise.resolve();
+    }
+    __smykLazyPromisesV1064[nameOrUrl] = new Promise(function (resolve) {
+      var sc = document.createElement('script');
+      sc.src = src;
+      sc.async = false;
+      sc.setAttribute('data-stage2-meta', nameOrUrl);
+      sc.onload = function () { resolve(true); };
+      sc.onerror = function () { resolve(false); };
+      document.head.appendChild(sc);
+    });
+    return __smykLazyPromisesV1064[nameOrUrl];
+  }
+
+  window.ensureSamyakLazyBundleV1064 = loadSingleMetaOrUrlV1064;
+  window.ensureSamyakTabBundlesV1064 = function (tabId, subTabId) {
+    var keys = [];
+    var t = String(tabId || '').toUpperCase();
+    var st = String(subTabId || '').toUpperCase();
+    if (TAB_LAZY_BUNDLES_V1064[t]) keys = keys.concat(TAB_LAZY_BUNDLES_V1064[t]);
+    if (st && TAB_LAZY_BUNDLES_V1064[st]) keys = keys.concat(TAB_LAZY_BUNDLES_V1064[st]);
+    if (st.indexOf('INVENTORY') >= 0) keys = keys.concat(TAB_LAZY_BUNDLES_V1064.PARTNER_INVENTORY);
+    if (st.indexOf('STATUTORY') >= 0 || st.indexOf('TALLY') >= 0) keys = keys.concat(TAB_LAZY_BUNDLES_V1064.STATUTORY);
+    if (st.indexOf('3D') >= 0 || st.indexOf('STUDIO') >= 0) keys = keys.concat(TAB_LAZY_BUNDLES_V1064['3D_STUDIO']);
+    if (!keys.length) return Promise.resolve();
+    var uniq = Array.from(new Set(keys));
+    return Promise.all(uniq.map(loadSingleMetaOrUrlV1064));
+  };
+  window.__SMYK_BOOT_LAZY_META_V1064__ = {
+    coreBootCount: CORE_BOOT_BUNDLES_V1064.length,
+    lazySecondaryModules: Object.keys(TAB_LAZY_BUNDLES_V1064)
+  };
+
   // Run after DOM ready + monitor auth modal close for deferred discrepancy deep-link auto-open
   function bootV860() {
-    ['samyak-v871-counselor-qr', 'samyak-v880-unified-bundle', 'samyak-v890-complete-bundle', 'samyak-v900-world-class-bundle', 'samyak-v910-master-bundle', 'samyak-v940-unified-bundle', 'samyak-v950-master-bundle', 'samyak-v970-unified-bundle', 'samyak-v970-mm-command-bundle', 'samyak-v990-quality-bundle', 'samyak-v982-polish-bundle', 'samyak-v997-growth-bundle', 'samyak-v999-master-bundle', 'samyak-v1010-night-build-bundle', 'samyak-v1013-zero-drift-bundle', 'samyak-v1045-unified-bundle', 'samyak-v1047-locked-hisab-rbac-ux-bundle', 'samyak-v1048-unified-master-bundle', 'samyak-v1049-automation-help-bundle'].forEach(function (mName) {
-      var mEl = document.querySelector('meta[name="' + mName + '"]');
-      var src = mEl && mEl.getAttribute('content');
-      if (src && !document.querySelector('script[data-stage2-meta="' + mName + '"]')) {
-        var sc = document.createElement('script');
-        sc.src = src;
-        sc.async = false;
-        sc.setAttribute('data-stage2-meta', mName);
-        document.head.appendChild(sc);
-      }
+    CORE_BOOT_BUNDLES_V1064.forEach(function (mName) {
+      loadSingleMetaOrUrlV1064(mName);
     });
 
     installV860Hooks();

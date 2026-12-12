@@ -146,7 +146,7 @@
     if (nav.getAttribute('data-v910-pills-sig') !== desiredSig) {
       nav.setAttribute('data-v910-pills-sig', desiredSig);
       const chatPinHtml = show10777Chat910
-        ? `<button type="button" id="smyk10777TopNavBtn" class="smyk700-dock-item smyk910-top-pill smyk1050-wa-pill" data-tab="CHAT_10777" data-tab-id="CHAT_10777" title="10777 WhatsApp Chat Inbox (+91 74138 10777)" style="background:#ecfdf5;color:#065f46;border:1px solid #6ee7b7;font-weight:800;" onclick="if(window.open10777ChatInboxV10777)window.open10777ChatInboxV10777()">&#128172; 10777 Chat</button>`
+        ? `<button type="button" id="smyk10777TopNavBtn" class="smyk700-dock-item smyk910-top-pill smyk1050-wa-pill" data-tab="CHAT_10777" data-tab-id="CHAT_10777" title="10777 WhatsApp Chat Inbox (+91 74138 10777)" onclick="if(window.open10777ChatInboxV10777)window.open10777ChatInboxV10777()">&#128172; 10777 Chat</button>`
         : '';
       nav.innerHTML = pills.map((p) => (
         `<button type="button" class="smyk700-dock-item smyk910-top-pill ${p.mmSpecial ? 'smyk970-mm-top-pill ' : ''}${activeTab === p.id ? 'active' : ''}" data-tab="${p.id}" data-tab-id="${p.id}" onclick="if(window.navV700)window.navV700('${p.id}')">${esc(p.label)}</button>`
@@ -207,10 +207,17 @@
     }
   }
 
-  // Fetch accurate My Actions badge count once post-boot
+  // Fetch accurate My Actions badge count once post-bootstrap (coalesced & 45s TTL)
+  let __lastActFetch910 = 0;
   function refreshActionsCountV910() {
-    fetch(`/api/v89/my-actions?email=${encodeURIComponent(getViewerEmail910())}`, { credentials: 'same-origin' })
-      .then((r) => r.json())
+    if (!(window.STATE && window.STATE.bootstrap && window.STATE.bootstrap.viewer)) return;
+    if ((Date.now() - __lastActFetch910) < 45000) return;
+    __lastActFetch910 = Date.now();
+    const u = `/api/v89/my-actions?email=${encodeURIComponent(getViewerEmail910())}`;
+    const p = (typeof window.samyakCoalescedFetchV1064 === 'function')
+      ? window.samyakCoalescedFetchV1064(u, { credentials: 'same-origin' }, 45000)
+      : fetch(u, { credentials: 'same-origin' }).then((r) => r.json());
+    p
       .then((d) => {
         if (d && Array.isArray(d.items)) {
           window.__SMYK_LAST_ACTION_CNT_910__ = d.items.filter((x) => x.severity !== 'GREEN').length;
@@ -2302,7 +2309,10 @@
     // CLS=0: Zero MutationObserver DOM thrashing — apply deterministically once per stage-rendered frame
     window.addEventListener('samyak:stage-rendered', () => {
       if (raf910) cancelAnimationFrame(raf910);
-      raf910 = requestAnimationFrame(run910);
+      raf910 = requestAnimationFrame(() => {
+        run910();
+        refreshActionsCountV910();
+      });
     });
   }
 

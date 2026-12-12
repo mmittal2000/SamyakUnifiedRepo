@@ -354,8 +354,11 @@ async function initLeadOsTablesV530(pool) {
     )
   `);
 
+  await pool.query(`ALTER TABLE IF EXISTS mumbai_leados_leads_v530 ADD COLUMN IF NOT EXISTS is_canary BOOLEAN NOT NULL DEFAULT FALSE`).catch(() => {});
   await pool.query(`CREATE INDEX IF NOT EXISTS idx_leados_v530_mob ON mumbai_leados_leads_v530 (mobile_10)`).catch(() => {});
   await pool.query(`CREATE INDEX IF NOT EXISTS idx_leados_v530_branch_stg ON mumbai_leados_leads_v530 (LOWER(branch_canon), stage, updated_at DESC)`).catch(() => {});
+  await pool.query(`CREATE INDEX IF NOT EXISTS idx_leados_v530_canary_bucket_upd ON mumbai_leados_leads_v530 (is_canary, bucket, updated_at DESC)`).catch(() => {});
+  await pool.query(`CREATE INDEX IF NOT EXISTS idx_leados_v530_owner_bucket_upd ON mumbai_leados_leads_v530 (owner_email, bucket, updated_at DESC)`).catch(() => {});
 
   // Dedicated Per-Lead Chronological 360° Timeline Table
   await pool.query(`

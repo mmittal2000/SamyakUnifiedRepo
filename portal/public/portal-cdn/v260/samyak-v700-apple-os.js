@@ -8,21 +8,58 @@
   if (window.__SMYK_V700_BOOTED__) return;
   window.__SMYK_V700_BOOTED__ = true;
 
-  // [v10.6.1 CLS=0 Rock-Solid Static Layout Lock]
+  // [v10.6.1 + v10.6.4 CLS=0 Rock-Solid Static Layout, Zero-Overlap & 375px/1280px Polish Lock]
   (function injectStaticClsLockCssV1061() {
     if (typeof document === 'undefined' || document.getElementById('smyk1061StaticClsLockCss')) return;
     const st = document.createElement('style');
     st.id = 'smyk1061StaticClsLockCss';
     st.textContent = [
-      '#smyk700AppleHeader, .smyk700-top-header { min-height: 54px; height: 54px; box-sizing: border-box; contain: layout style; }',
-      '#smyk700TopNavBar { min-height: 40px; height: 40px; max-height: 40px; display: flex; align-items: center; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; gap: 4px; }',
+      'html, body { max-width: 100vw; overflow-x: hidden; }',
+      '#smyk700AppleHeader, .smyk700-top-header { min-height: 54px; height: 54px; box-sizing: border-box; contain: layout style; max-width: 100vw; }',
+      '#smyk700TopNavBar { min-height: 40px; height: 40px; max-height: 40px; display: flex; align-items: center; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; gap: 5px; }',
       '#smyk700TopNavBar::-webkit-scrollbar { display: none; }',
       '#smyk1061StaticRibbonHost { width: 100%; contain: layout style; }',
       '#smyk1061StaticRibbonHost > *:not(:first-child) { display: none !important; }',
-      '.smyk700-subtab-tray { min-height: 44px; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; contain: layout style; }',
-      '#smyk700AppleOsStage, #smyk700Stage { min-height: 74vh; contain: layout style; }',
+      '#smyk1061StaticRibbonHost #smyk1047PriorityBar.smyk1064-collapsed { display: none !important; min-height: 0 !important; padding: 0 !important; border: 0 !important; }',
+      '.smyk700-subtab-tray { min-height: 40px; display: flex; align-items: center; flex-wrap: nowrap; overflow-x: auto; gap: 6px; contain: layout style; max-width: 100%; }',
+      '#smyk700AppleOsStage, #smyk700Stage { min-height: 74vh; contain: layout style; max-width: 100%; overflow-x: clip; box-sizing: border-box; }',
       '.bento700-row { min-height: 108px; }',
-      '.tbl700-wrap { min-height: 160px; }'
+      '.tbl700-wrap, .smyk854-table-wrap, .smyk1050-wa-layout { min-height: 140px; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }',
+      /* v10.6.4 Above-the-fold My Today Strip + Responsive 1/2/3-col Grid */
+      '.smyk1063-today-strip { margin-bottom: 10px; border: 1px solid #e2e8f0; border-radius: 14px; background: #ffffff; padding: 9px 13px; box-sizing: border-box; contain: layout style; max-width: 100%; }',
+      '.smyk1063-today-hdr { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px 10px; }',
+      '.smyk1063-today-strip.is-expanded .smyk1063-today-hdr { margin-bottom: 8px; }',
+      '.smyk1063-today-actions { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }',
+      '.smyk1063-today-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }',
+      '.smyk1063-today-strip.is-compact .smyk1063-today-grid { display: none; }',
+      '.smyk1063-inline-chips { display: none; align-items: center; gap: 6px; flex-wrap: wrap; }',
+      '.smyk1063-today-strip.is-compact .smyk1063-inline-chips { display: inline-flex; }',
+      '.smyk1063-inline-chip { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px; border: 1px solid #e2e8f0; background: #f8fafc; font-size: 11.5px; font-weight: 800; color: #0f172a; cursor: pointer; white-space: nowrap; transition: background 0.14s ease, border-color 0.14s ease; }',
+      '.smyk1063-inline-chip:hover { background: #eff6ff; border-color: #93c5fd; }',
+      /* v10.6.4 Crisp Theme-Aligned Action Pills (10777 Chat, WA, 60s Guide, 90s Edge) */
+      '#smyk10777TopNavBtn, .smyk1050-wa-pill { display: inline-flex !important; align-items: center !important; justify-content: center !important; gap: 5px !important; line-height: 1.15 !important; padding: 6px 12px !important; border-radius: 999px !important; font-size: 12.2px !important; font-weight: 800 !important; white-space: nowrap !important; flex-shrink: 0 !important; }',
+      '.smyk854-wa-row-btn, [data-wa-row-btn="1"] { display: inline-flex !important; align-items: center !important; justify-content: center !important; gap: 4px !important; line-height: 1.15 !important; padding: 5px 10px !important; border-radius: 999px !important; font-size: 11.5px !important; font-weight: 800 !important; white-space: nowrap !important; background: linear-gradient(135deg, #16a34a 0%, #15803d 100%) !important; color: #ffffff !important; border: 1px solid #15803d !important; box-shadow: 0 1px 2px rgba(21,128,61,0.18); }',
+      '.smyk854-wa-row-btn:hover, [data-wa-row-btn="1"]:hover { filter: brightness(1.06); transform: translateY(-0.5px); }',
+      '#smyk1063GuideBtn, #smyk1063EdgeBtn, .smyk1063-pill-btn { display: inline-flex !important; align-items: center !important; justify-content: center !important; gap: 4px !important; line-height: 1.15 !important; padding: 5px 10px !important; border-radius: 999px !important; font-size: 11.5px !important; font-weight: 800 !important; white-space: nowrap !important; flex-shrink: 0 !important; }',
+      '#smyk1063GuideBtn { background: #eff6ff !important; border: 1px solid #93c5fd !important; color: #1d4ed8 !important; }',
+      '#smyk1063GuideBtn:hover { background: #dbeafe !important; border-color: #60a5fa !important; }',
+      '#smyk1063EdgeBtn { background: #ecfdf5 !important; border: 1px solid #6ee7b7 !important; color: #065f46 !important; }',
+      '#smyk1063EdgeBtn:hover { background: #d1fae5 !important; }',
+      /* Dark Theme Polish for My Today Strip & Unified Buttons */
+      'html[data-theme="dark"] .smyk1063-today-strip { background: #0f172a !important; border-color: #334155 !important; color: #f8fafc !important; }',
+      'html[data-theme="dark"] .smyk1063-inline-chip { background: #1e293b !important; border-color: #334155 !important; color: #e2e8f0 !important; }',
+      'html[data-theme="dark"] #smyk1063GuideBtn { background: #1e3a8a !important; border-color: #3b82f6 !important; color: #dbeafe !important; }',
+      'html[data-theme="dark"] #smyk1063EdgeBtn { background: #064e3b !important; border-color: #10b981 !important; color: #d1fae5 !important; }',
+      'html[data-theme="dark"] #smyk10777TopNavBtn, html[data-theme="dark"] .smyk1050-wa-pill { background: linear-gradient(135deg, #15803d 0%, #166534 100%) !important; color: #ffffff !important; border-color: #4ade80 !important; }',
+      /* Zero Bottom-Right Toast / Wellness / Buddy Overlap Zone */
+      '#smyk700ToastHost, #smyk840FloatToast, #smyk860Toast { right: 132px !important; bottom: 18px !important; max-width: calc(100vw - 148px) !important; }',
+      '#smyk713CareWhisperPill, #smyk713WellnessModal { right: 132px !important; }',
+      /* Desktop 1280px Clean Spacing */
+      '@media (max-width: 1280px) { #smyk700AppleHeader { padding-left: 10px !important; padding-right: 10px !important; gap: 6px !important; } #smyk700TopNavBar .smyk910-top-pill, #smyk10777TopNavBtn { padding: 5px 10px !important; font-size: 11.8px !important; } .smyk700-hdr-right { gap: 5px !important; } }',
+      /* Tablet 640px-899px */
+      '@media (max-width: 899px) { .smyk1063-today-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }',
+      /* Mobile 375px-768px Zero Overlap & Zero Overflow */
+      '@media (max-width: 768px) { #smyk700AppleHeader { height: auto !important; min-height: 50px !important; flex-wrap: wrap !important; padding: 6px 8px !important; gap: 5px !important; } .smyk700-brand-title { font-size: 13.5px !important; } #smyk700TopNavBar { order: 3; width: 100% !important; max-width: 100% !important; height: 36px !important; min-height: 36px !important; } .smyk700-hdr-right { gap: 4px !important; } .smyk710-xp-pill { display: none !important; } .smyk1063-today-strip { padding: 8px 10px !important; } .smyk1063-today-grid { grid-template-columns: 1fr !important; } .smyk1063-today-actions { width: 100%; } #smyk700ToastHost, #smyk840FloatToast, #smyk860Toast { right: 12px !important; left: 12px !important; bottom: 146px !important; max-width: none !important; } #smyk713CareWhisperPill, #smyk713WellnessModal { right: 12px !important; left: 12px !important; bottom: 146px !important; max-width: none !important; } }'
     ].join('\n');
     (document.head || document.documentElement).appendChild(st);
   })();
@@ -289,32 +326,71 @@
     } catch (_eClr) {}
   }
 
-  async function apiGet(path, cacheKey) {
+  // [v10.6.4 Singleflight + Short-TTL Request Coalescer — Zero Duplicate Boot API Calls]
+  const __smykInFlightV1064 = new Map();
+  const __smykShortTtlCacheV1064 = new Map();
+  window.samyakCoalescedFetchV1064 = function (url, opts, ttlMs) {
+    const method = String((opts && opts.method) || 'GET').toUpperCase();
+    if (method !== 'GET') return fetch(url, opts).then(r => r.json());
+    const key = String(url || '');
+    const ttl = Number(ttlMs || 8000);
+    const hit = __smykShortTtlCacheV1064.get(key);
+    if (hit && (Date.now() - hit.ts) < ttl) return Promise.resolve(hit.data);
+    if (__smykInFlightV1064.has(key)) return __smykInFlightV1064.get(key);
+    const p = fetch(url, opts)
+      .then(r => {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      })
+      .then(data => {
+        __smykShortTtlCacheV1064.set(key, { ts: Date.now(), data });
+        return data;
+      })
+      .finally(() => { __smykInFlightV1064.delete(key); });
+    __smykInFlightV1064.set(key, p);
+    return p;
+  };
+
+  async function apiGet(path, cacheKey, opts) {
     const effectiveEm = STATE.previewEmail || STATE.realEmail || STATE.email;
     const realEm = STATE.realEmail || STATE.email;
     const sep = path.includes('?') ? '&' : '?';
     const full = `${path}${sep}email=${encodeURIComponent(effectiveEm)}&realEmail=${encodeURIComponent(realEm)}&viewAsRole=${encodeURIComponent(STATE.viewAsRole)}&lens=${encodeURIComponent(STATE.lens)}&branchScope=${encodeURIComponent(STATE.adminBranchScope || 'ALL')}`;
-    try {
-      const r = await fetch(full, {
-        headers: {
-          'x-samyak-user': effectiveEm,
-          'x-samyak-real-user': realEm,
-          'x-samyak-session-token': STATE.sessionToken || ''
-        }
-      });
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      const j = await r.json();
-      if (cacheKey) {
-        STATE.cache[cacheKey] = j;
-        try { safeLsSet('smyk700_offline_cache', JSON.stringify(STATE.cache)); } catch (_e) {}
-      }
-      updateOfflineRibbon(false);
-      return j;
-    } catch (err) {
-      updateOfflineRibbon(true);
-      if (cacheKey && STATE.cache[cacheKey]) return STATE.cache[cacheKey];
-      throw err;
+    const bypassTtl = Boolean(opts && opts.fresh);
+    const ttlMs = (opts && typeof opts.ttlMs === 'number') ? opts.ttlMs : 6000;
+    if (!bypassTtl) {
+      const hit = __smykShortTtlCacheV1064.get(full);
+      if (hit && (Date.now() - hit.ts) < ttlMs) return hit.data;
+      if (__smykInFlightV1064.has(full)) return __smykInFlightV1064.get(full);
     }
+    const reqPromise = (async () => {
+      try {
+        const r = await fetch(full, {
+          headers: {
+            'x-samyak-user': effectiveEm,
+            'x-samyak-real-user': realEm,
+            'x-samyak-session-token': STATE.sessionToken || ''
+          }
+        });
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        const j = await r.json();
+        __smykShortTtlCacheV1064.set(full, { ts: Date.now(), data: j });
+        if (cacheKey) {
+          STATE.cache[cacheKey] = j;
+          try { safeLsSet('smyk700_offline_cache', JSON.stringify(STATE.cache)); } catch (_e) {}
+        }
+        updateOfflineRibbon(false);
+        return j;
+      } catch (err) {
+        updateOfflineRibbon(true);
+        if (cacheKey && STATE.cache[cacheKey]) return STATE.cache[cacheKey];
+        throw err;
+      } finally {
+        __smykInFlightV1064.delete(full);
+      }
+    })();
+    __smykInFlightV1064.set(full, reqPromise);
+    return reqPromise;
   }
 
   async function apiPost(path, payload, offlineFallbackKind) {
@@ -780,7 +856,7 @@
           const sig960 = cleanPills960.map(p => p.id + ':' + (act960 === p.id ? '1' : '0')).join('|') + '|CHAT:' + (show10777Chat960 ? '1' : '0');
           const menuActive960 = ['LEADS','STUDENTS','FRANCHISE','HR','HIRING','MM','HOME'].indexOf(act960) === -1 || STATE.menuOpen;
           const chatBtn960 = show10777Chat960
-            ? `<button type="button" id="smyk10777TopNavBtn" data-tab="CHAT_10777" data-tab-id="CHAT_10777" class="smyk700-dock-item smyk910-top-pill smyk1050-wa-pill" style="background:#ecfdf5;color:#065f46;border:1px solid #6ee7b7;font-weight:800;" title="10777 WhatsApp Chat Inbox (+91 74138 10777)" onclick="if(window.open10777ChatInboxV10777)window.open10777ChatInboxV10777()">💬 10777 Chat</button>`
+            ? `<button type="button" id="smyk10777TopNavBtn" data-tab="CHAT_10777" data-tab-id="CHAT_10777" class="smyk700-dock-item smyk910-top-pill smyk1050-wa-pill" title="10777 WhatsApp Chat Inbox (+91 74138 10777)" onclick="if(window.open10777ChatInboxV10777)window.open10777ChatInboxV10777()">💬 10777 Chat</button>`
             : '';
           return cleanPills960.map(p =>
             `<button type="button" data-tab="${p.id}" data-tab-id="${p.id}" class="smyk700-dock-item smyk910-top-pill ${p.mmSpecial ? 'smyk970-mm-top-pill ' : ''}${act960 === p.id ? 'active' : ''}" onclick="window.navV700('${p.id}')">${esc(p.label)}</button>`
@@ -1470,6 +1546,10 @@
     syncBodyModuleThemeV710();
     renderHeaderAndDock();
     window.scrollTo({ top: 0, behavior: 'instant' });
+    // [v10.6.4 Lazy-Load Secondary Module Bundles Strictly on Click]
+    if (typeof window.ensureSamyakTabBundlesV1064 === 'function') {
+      try { await window.ensureSamyakTabBundlesV1064(STATE.activeTab, optSubTab); } catch (_eLz) {}
+    }
     await (window.renderActiveStage || renderActiveStage)();
   };
 function renderMineActionBannerV733() {
@@ -7959,8 +8039,21 @@ async function renderInfraStage(stage) {
 
   async function bootV700() {
     await consumeGoogleSsoFragmentIfPresentV710();
+    if ('serviceWorker' in navigator) {
+      try {
+        if ('caches' in window) {
+          caches.keys().then(keys => keys.forEach(k => { if (!k.includes('v7341')) caches.delete(k); })).catch(() => {});
+        }
+        navigator.serviceWorker.register('/pulse-sw.js?v=9401').catch(() => {});
+      } catch (_e) {}
+    }
+
+    syncBodyModuleThemeV710();
+    renderHeaderAndDock();
+    // [v10.6.4 Parallel Boot Coalescing] Run whoami + bootstrap + gamification in parallel (no serial waterfall!)
+    const initialBootEmail = STATE.realEmail;
     try {
-      const who = await fetch('/api/v73/auth/whoami', {
+      const whoPromise = fetch('/api/v73/auth/whoami', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -7968,8 +8061,17 @@ async function renderInfraStage(stage) {
           storedEmail: STATE.rawStoredEmailBoot || STATE.realEmail,
           hadLegacyViewAs: STATE.hadLegacyViewAsBoot
         })
-      }).then(r => r.json());
+      }).then(r => r.json()).catch(() => null);
+
+      const [who, bsInitial, gam] = await Promise.all([
+        whoPromise,
+        apiGet(`/api/v70/bootstrap?period=${encodeURIComponent(STATE.period)}`, 'bootstrap'),
+        apiGet('/api/v71/gamification', 'gam_v71').catch(() => null)
+      ]);
+
+      let bs = bsInitial;
       if (who && who.ok && who.realEmail) {
+        const healedChanged = String(who.realEmail).trim().toLowerCase() !== String(initialBootEmail || '').trim().toLowerCase();
         STATE.realEmail = who.realEmail;
         STATE.realDisplayName = who.displayName || STATE.realDisplayName;
         if (!STATE.previewEmail) STATE.email = who.realEmail;
@@ -7979,25 +8081,11 @@ async function renderInfraStage(stage) {
           safeLsSet('smyk733_real_auth_email', who.realEmail);
           STATE.hasSavedSession = true;
         }
-      }
-    } catch (_eWho) {}
-    if ('serviceWorker' in navigator) {
-      try {
-        if ('caches' in window) {
-          const keys = await caches.keys();
-          keys.forEach(k => { if (!k.includes('v7341')) caches.delete(k); });
+        if (healedChanged) {
+          bs = await apiGet(`/api/v70/bootstrap?period=${encodeURIComponent(STATE.period)}`, 'bootstrap', { fresh: true }).catch(() => bsInitial);
         }
-        navigator.serviceWorker.register('/pulse-sw.js?v=9401').catch(() => {});
-      } catch (_e) {}
-    }
+      }
 
-    syncBodyModuleThemeV710();
-    renderHeaderAndDock();
-    try {
-      const [bs, gam] = await Promise.all([
-        apiGet(`/api/v70/bootstrap?period=${encodeURIComponent(STATE.period)}`, 'bootstrap'),
-        apiGet('/api/v71/gamification', 'gam_v71').catch(() => null)
-      ]);
       STATE.bootstrap = bs;
       clearStaleSingleBranchCacheForMultiBranchV1053(bs);
       if (gam) STATE.gamification = gam;
@@ -8008,7 +8096,7 @@ async function renderInfraStage(stage) {
         STATE.franchiseSubTab = 'FRANCHISE_LEADS_CRM';
         if (STATE.subTab) STATE.subTab.FRANCHISE = 'FRANCHISE_LEADS_CRM';
       }
-      apiGet('/api/v70/fees', 'fees_177').catch(() => {});
+      // [v10.6.4] /api/v70/fees deferred out of critical boot waterfall (fetched lazily on Courses/Fees/Students Forms)
     } catch (_e) {
       STATE.bootstrap = STATE.cache.bootstrap || { viewer: { displayName: 'Manish Mittal', role: 'Superadmin', isCmd: true } };
     }
@@ -11759,7 +11847,7 @@ async function renderInfraStage(stage) {
     if (!box) {
       box = document.createElement('div');
       box.id = 'smyk700ToastHost';
-      box.style.cssText = 'position:fixed;bottom:20px;right:20px;z-index:99999;display:flex;flex-direction:column;gap:8px;';
+      box.style.cssText = 'position:fixed;bottom:18px;right:132px;max-width:calc(100vw - 148px);z-index:99999;display:flex;flex-direction:column;gap:8px;';
       document.body.appendChild(box);
     }
     const el = document.createElement('div');
@@ -12980,7 +13068,7 @@ async function renderInfraStage(stage) {
     if (!box) {
       box = document.createElement('div');
       box.id = 'smyk700ToastHost';
-      box.style.cssText = 'position:fixed;bottom:20px;right:20px;z-index:99999;display:flex;flex-direction:column;gap:8px;';
+      box.style.cssText = 'position:fixed;bottom:18px;right:132px;max-width:calc(100vw - 148px);z-index:99999;display:flex;flex-direction:column;gap:8px;';
       document.body.appendChild(box);
     }
     const el = document.createElement('div');
@@ -13792,7 +13880,7 @@ async function renderInfraStage(stage) {
     if (!host) {
       host = document.createElement('div');
       host.id = 'smyk700ToastHost';
-      host.style.cssText = 'position:fixed;bottom:20px;right:20px;z-index:99999;display:flex;flex-direction:column;gap:8px;';
+      host.style.cssText = 'position:fixed;bottom:18px;right:132px;max-width:calc(100vw - 148px);z-index:99999;display:flex;flex-direction:column;gap:8px;';
       document.body.appendChild(host);
     }
     const el = document.createElement('div');
@@ -16215,7 +16303,7 @@ async function renderInfraStage(stage) {
     if (!el) {
       el = document.createElement('div');
       el.id = 'smyk840FloatToast';
-      el.style.cssText = 'position:fixed;bottom:20px;right:20px;z-index:99999;padding:11px 16px;border-radius:12px;font-weight:800;font-size:13px;color:#fff;box-shadow:0 10px 28px rgba(15,23,42,0.22);transition:opacity .2s;';
+      el.style.cssText = 'position:fixed;bottom:18px;right:132px;max-width:calc(100vw - 148px);z-index:99999;padding:11px 16px;border-radius:12px;font-weight:800;font-size:13px;color:#fff;box-shadow:0 10px 28px rgba(15,23,42,0.22);transition:opacity .2s;';
       document.body.appendChild(el);
     }
     el.style.background = kind === 'err' || kind === 'warn' ? '#dc2626' : '#059669';
@@ -18815,33 +18903,39 @@ async function renderInfraStage(stage) {
     return new Date(Date.now() + 19800000).toISOString().slice(0, 16).replace('T', ' ') + ' IST';
   }
 
+  let _wmInFlight1062 = null;
   async function refreshWatermarkContext1062() {
     const em = getActiveEmail1062();
     if (!em) return;
     if (wmCtx.email === em && (Date.now() - wmCtx.fetchedAt) < 240000) return;
-    try {
-      const r = await fetch('/api/security/watermark-context?email=' + encodeURIComponent(em), {
-        headers: { 'x-samyak-user-email': em }
-      });
-      const j = await r.json();
-      if (j && j.ok) {
+    if (_wmInFlight1062) return _wmInFlight1062;
+    _wmInFlight1062 = (async () => {
+      try {
+        const j = typeof window.samyakCoalescedFetchV1064 === 'function'
+          ? await window.samyakCoalescedFetchV1064('/api/security/watermark-context?email=' + encodeURIComponent(em), { headers: { 'x-samyak-user-email': em } }, 240000)
+          : await fetch('/api/security/watermark-context?email=' + encodeURIComponent(em), { headers: { 'x-samyak-user-email': em } }).then(r => r.json());
+        if (j && j.ok) {
+          wmCtx = {
+            email: j.email || em,
+            staffId: j.staffId || ('SMYK-' + em.split('@')[0].slice(0, 8).toUpperCase()),
+            ipAddress: j.ipAddress || 'PORTAL-IP',
+            isCmd: Boolean(j.isCmd),
+            fetchedAt: Date.now()
+          };
+        }
+      } catch (_e) {
         wmCtx = {
-          email: j.email || em,
-          staffId: j.staffId || ('SMYK-' + em.split('@')[0].slice(0, 8).toUpperCase()),
-          ipAddress: j.ipAddress || 'PORTAL-IP',
-          isCmd: Boolean(j.isCmd),
+          email: em,
+          staffId: 'SMYK-' + em.split('@')[0].slice(0, 8).toUpperCase(),
+          ipAddress: 'LIVE',
+          isCmd: isCmdViewer1062(),
           fetchedAt: Date.now()
         };
+      } finally {
+        _wmInFlight1062 = null;
       }
-    } catch (_e) {
-      wmCtx = {
-        email: em,
-        staffId: 'SMYK-' + em.split('@')[0].slice(0, 8).toUpperCase(),
-        ipAddress: 'LIVE',
-        isCmd: isCmdViewer1062(),
-        fetchedAt: Date.now()
-      };
-    }
+    })();
+    return _wmInFlight1062;
   }
 
   function renderForensicWatermark1062() {
@@ -18951,7 +19045,11 @@ async function renderInfraStage(stage) {
   };
 
   async function syncSecurityOverlay1062() {
-    await refreshWatermarkContext1062();
+    const activeTab = String((window.STATE && window.STATE.activeTab) || 'HOME').toUpperCase();
+    // [v10.6.4] Only fetch watermark-context when viewing a watermarked workspace tab (saves boot request on HOME)
+    if (WATERMARK_TABS.has(activeTab)) {
+      await refreshWatermarkContext1062();
+    }
     renderForensicWatermark1062();
     applyAntiScrapingDomShield1062();
   }
@@ -18962,11 +19060,6 @@ async function renderInfraStage(stage) {
   setInterval(function () {
     if (!document.hidden) renderForensicWatermark1062();
   }, 5 * 60 * 1000);
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', function () { syncSecurityOverlay1062(); });
-  } else {
-    syncSecurityOverlay1062();
-  }
 })();
 
 // ============================================================================
@@ -19004,6 +19097,28 @@ async function renderInfraStage(stage) {
   }
 
   let _cachedMyToday = { email: '', data: null, fetchedAt: 0 };
+  let _myTodayInFlight = null;
+
+  function isCompactWorkingTab1063(activeTab) {
+    try {
+      const pref = window.sessionStorage && window.sessionStorage.getItem('smyk1063_strip_mode');
+      if (pref === 'EXPANDED') return false;
+      if (pref === 'COMPACT') return true;
+    } catch (_e) {}
+    return activeTab !== 'HOME';
+  }
+
+  window.toggleMyTodayStripModeV1064 = function () {
+    const strip = document.getElementById('smyk1063MyTodayStrip');
+    if (!strip) return;
+    const nowCompact = strip.classList.contains('is-compact');
+    const nextCompact = !nowCompact;
+    strip.classList.toggle('is-compact', nextCompact);
+    strip.classList.toggle('is-expanded', !nextCompact);
+    try { window.sessionStorage && window.sessionStorage.setItem('smyk1063_strip_mode', nextCompact ? 'COMPACT' : 'EXPANDED'); } catch (_e) {}
+    const tgl = document.getElementById('smyk1063StripToggleBtn');
+    if (tgl) tgl.textContent = nextCompact ? '▾ 3 Cards' : '▴ Compact';
+  };
 
   function handleQuickAction1063(act) {
     if (act === 'OPEN_FORM_NEW_ADMISSION') {
@@ -19031,54 +19146,78 @@ async function renderInfraStage(stage) {
     if (!stage || !em) return;
     const activeTab = String((window.STATE && window.STATE.activeTab) || 'HOME').toUpperCase();
     const screenKey = mapScreenKey1063(activeTab);
+    const compact = isCompactWorkingTab1063(activeTab);
+
+    // [v10.6.4] Collapse redundant non-critical v1047 Priority Bar above #smyk1063MyTodayStrip so primary data tables appear above the fold
+    const pBar1047 = document.getElementById('smyk1047PriorityBar');
+    if (pBar1047) pBar1047.classList.add('smyk1064-collapsed');
 
     let strip = document.getElementById('smyk1063MyTodayStrip');
     if (!strip) {
       strip = document.createElement('div');
       strip.id = 'smyk1063MyTodayStrip';
-      strip.style.cssText = 'min-height:92px;margin-bottom:12px;border:1px solid #e2e8f0;border-radius:14px;background:#ffffff;padding:10px 14px;box-sizing:border-box;contain:layout style;';
+      strip.className = 'smyk1063-today-strip ' + (compact ? 'is-compact' : 'is-expanded');
       stage.insertBefore(strip, stage.firstChild);
+    } else {
+      strip.classList.add('smyk1063-today-strip');
+      strip.classList.toggle('is-compact', compact);
+      strip.classList.toggle('is-expanded', !compact);
     }
 
     if (!_cachedMyToday.data || _cachedMyToday.email !== em || (Date.now() - _cachedMyToday.fetchedAt) > 90000) {
-      try {
-        const r = await fetch('/api/v1063/my-today?email=' + encodeURIComponent(em), { headers: { 'x-samyak-user-email': em } });
-        const j = await r.json();
-        if (j && j.ok) _cachedMyToday = { email: em, data: j, fetchedAt: Date.now() };
-      } catch (_e) {}
+      if (!_myTodayInFlight) {
+        _myTodayInFlight = (typeof window.samyakCoalescedFetchV1064 === 'function'
+          ? window.samyakCoalescedFetchV1064('/api/v1063/my-today?email=' + encodeURIComponent(em), { headers: { 'x-samyak-user-email': em } }, 90000)
+          : fetch('/api/v1063/my-today?email=' + encodeURIComponent(em), { headers: { 'x-samyak-user-email': em } }).then(r => r.json())
+        ).then(j => {
+          if (j && j.ok) _cachedMyToday = { email: em, data: j, fetchedAt: Date.now() };
+          return j;
+        }).catch(() => null).finally(() => { _myTodayInFlight = null; });
+      }
+      await _myTodayInFlight;
     }
     const d = _cachedMyToday.data;
     if (!d || !Array.isArray(d.cards)) return;
 
-    const sig = `${em}|${activeTab}|${d.persona}|${d.cards.map(c => c.count).join(',')}`;
+    const sig = `${em}|${activeTab}|${compact ? 'C' : 'E'}|${d.persona}|${d.cards.map(c => c.count).join(',')}`;
     if (strip.getAttribute('data-v1063-sig') === sig) return;
     strip.setAttribute('data-v1063-sig', sig);
 
     const guideBtnHtml = screenKey
-      ? `<button type="button" id="smyk1063GuideBtn" class="btn700 btn700-soft" style="padding:5px 10px;font-size:11.5px;font-weight:800;border-color:#93c5fd;color:#1d4ed8;" onclick="window.open60sGuideDrawerV1063('${esc1063(screenKey)}')">🎬 60s Guide</button>`
+      ? `<button type="button" id="smyk1063GuideBtn" class="btn700 btn700-soft smyk1063-pill-btn" onclick="window.open60sGuideDrawerV1063('${esc1063(screenKey)}')">🎬 60s Guide</button>`
       : '';
-    const edgeBtnHtml = `<button type="button" id="smyk1063EdgeBtn" class="btn700 btn700-soft" style="padding:5px 10px;font-size:11.5px;font-weight:800;border-color:#a7f3d0;color:#065f46;" onclick="window.openMuseSamyakEdgeV1063()">⚡ 90s Edge &amp; Eye-Rest</button>`;
+    const edgeBtnHtml = `<button type="button" id="smyk1063EdgeBtn" class="btn700 btn700-soft smyk1063-pill-btn" onclick="window.openMuseSamyakEdgeV1063()">⚡ 90s Edge</button>`;
+    const toggleBtnHtml = `<button type="button" id="smyk1063StripToggleBtn" class="btn700 btn700-soft smyk1063-pill-btn" style="padding:4px 9px;font-size:11px;" onclick="window.toggleMyTodayStripModeV1064()">${compact ? '▾ 3 Cards' : '▴ Compact'}</button>`;
+
+    const inlineChipsHtml = `<div class="smyk1063-inline-chips">${d.cards.slice(0, 3).map(c => `
+      <button type="button" class="smyk1063-inline-chip" style="border-left:3px solid ${esc1063(c.accent || '#2563eb')};" onclick="if(window.navV700)window.navV700('${esc1063(c.jumpTab)}', ${c.jumpSubTab ? `'${esc1063(c.jumpSubTab)}'` : 'undefined'})">
+        <span>${esc1063(c.title)}</span>
+        <strong style="color:${esc1063(c.accent || '#2563eb')};">${esc1063(c.displayValue != null ? c.displayValue : Number(c.count || 0).toLocaleString('en-IN'))}</strong>
+      </button>
+    `).join('')}</div>`;
 
     strip.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
-        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-          <span style="font-size:12px;font-weight:900;color:#0f172a;">🎯 My Today (${esc1063(d.persona.replace('_', ' '))})</span>
-          <span style="font-size:11px;color:#64748b;">3 focus priorities · ${esc1063(d.istDate)}</span>
+      <div class="smyk1063-today-hdr">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;">
+          <span style="font-size:12px;font-weight:900;white-space:nowrap;">🎯 My Today (${esc1063(d.persona.replace('_', ' '))})</span>
+          ${inlineChipsHtml}
+          <span class="smyk1063-date-lbl" style="font-size:11px;color:#64748b;white-space:nowrap;">${esc1063(d.istDate)}</span>
         </div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-          ${(d.quickActions || []).map(qa => `<button type="button" class="btn700 btn700-emerald" style="padding:5px 10px;font-size:11.5px;font-weight:800;" onclick="window.handleMyTodayQuickActionV1063('${esc1063(qa.action)}')">${esc1063(qa.label)}</button>`).join('')}
+        <div class="smyk1063-today-actions">
+          ${(d.quickActions || []).map(qa => `<button type="button" class="btn700 btn700-emerald smyk1063-pill-btn" onclick="window.handleMyTodayQuickActionV1063('${esc1063(qa.action)}')">${esc1063(qa.label)}</button>`).join('')}
           ${guideBtnHtml}
           ${edgeBtnHtml}
+          ${toggleBtnHtml}
         </div>
       </div>
-      <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;">
+      <div class="smyk1063-today-grid">
         ${d.cards.slice(0, 3).map(c => `
-          <div role="button" tabindex="0" onclick="if(window.navV700)window.navV700('${esc1063(c.jumpTab)}', ${c.jumpSubTab ? `'${esc1063(c.jumpSubTab)}'` : 'undefined'})" style="border:1px solid #e2e8f0;border-left:4px solid ${esc1063(c.accent || '#2563eb')};border-radius:10px;padding:8px 11px;background:#f8fafc;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:50px;">
+          <div role="button" tabindex="0" onclick="if(window.navV700)window.navV700('${esc1063(c.jumpTab)}', ${c.jumpSubTab ? `'${esc1063(c.jumpSubTab)}'` : 'undefined'})" style="border:1px solid #e2e8f0;border-left:4px solid ${esc1063(c.accent || '#2563eb')};border-radius:10px;padding:7px 10px;background:#f8fafc;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:46px;min-width:0;">
             <div style="min-width:0;">
               <div style="font-size:11.5px;font-weight:900;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${c.step}. ${esc1063(c.title)}</div>
               <div style="font-size:10.5px;color:#64748b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc1063(c.subtitle || '')}</div>
             </div>
-            <div style="font-size:18px;font-weight:900;color:${esc1063(c.accent || '#2563eb')};white-space:nowrap;">${esc1063(c.displayValue != null ? c.displayValue : Number(c.count || 0).toLocaleString('en-IN'))}</div>
+            <div style="font-size:17px;font-weight:900;color:${esc1063(c.accent || '#2563eb')};white-space:nowrap;flex-shrink:0;">${esc1063(c.displayValue != null ? c.displayValue : Number(c.count || 0).toLocaleString('en-IN'))}</div>
           </div>
         `).join('')}
       </div>
@@ -19087,6 +19226,9 @@ async function renderInfraStage(stage) {
 
   // Contextual `🎬 60s Guide` Drawer with 3-Step Do / Don't Checklist + SamyakAudioBusV950 non-overlapping playback
   window.open60sGuideDrawerV1063 = async function (screenKey) {
+    if (typeof window.ensureSamyakLazyBundleV1064 === 'function' && !window.SamyakAudioBusV950) {
+      window.ensureSamyakLazyBundleV1064('samyak-v950-master-bundle').catch(() => {});
+    }
     const key = mapScreenKey1063(screenKey) || 'STUDENTS';
     const old = document.getElementById('smyk1063GuideDrawer');
     if (old) old.remove();

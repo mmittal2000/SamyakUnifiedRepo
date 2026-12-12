@@ -1249,7 +1249,6 @@
         btn.className = 'smyk700-dock-item smyk910-top-pill smyk1050-wa-pill';
         btn.setAttribute('data-tab', 'CHAT_10777');
         btn.setAttribute('data-tab-id', 'CHAT_10777');
-        btn.style.cssText = 'background:#ecfdf5;color:#065f46;border:1px solid #6ee7b7;font-weight:800;';
         btn.title = '10777 WhatsApp Chat Inbox (+91 74138 10777) — Branch-Scoped Live Inbox';
         btn.innerHTML = '&#128172; 10777 Chat';
         btn.onclick = function () { window.open10777ChatInboxV10777(); };

@@ -615,6 +615,9 @@ async function ensureV10777Tables(pool) {
       ALTER TABLE samyak_v10777_chat_threads ADD COLUMN IF NOT EXISTS lead_type VARCHAR(32) DEFAULT 'STUDENT';
       CREATE INDEX IF NOT EXISTS idx_v10777_threads_branch_last ON samyak_v10777_chat_threads (branch, last_message_at DESC);
       CREATE INDEX IF NOT EXISTS idx_v10777_threads_lead_type_last ON samyak_v10777_chat_threads (lead_type, last_message_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_v10777_threads_mobile_type ON samyak_v10777_chat_threads (mobile10, lead_type);
+      CREATE INDEX IF NOT EXISTS idx_v10777_threads_owner_status_last ON samyak_v10777_chat_threads (assigned_owner_email, status, last_message_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_v10777_threads_unread_type ON samyak_v10777_chat_threads (lead_type, unread_count DESC, last_message_at DESC) WHERE unread_count > 0;
 
       CREATE TABLE IF NOT EXISTS samyak_v10777_chat_messages (
         msg_id VARCHAR(96) PRIMARY KEY,

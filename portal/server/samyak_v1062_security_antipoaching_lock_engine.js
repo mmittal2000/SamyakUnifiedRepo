@@ -258,6 +258,8 @@ async function ensureV1062SecurityTables(pool) {
       )`,
       `CREATE INDEX IF NOT EXISTS idx_sec_audit_email_action_ts ON security_audit_logs (user_email, action, created_at DESC)`,
       `CREATE INDEX IF NOT EXISTS idx_sec_audit_canary_ts ON security_audit_logs (is_canary, created_at DESC)`,
+      `CREATE INDEX IF NOT EXISTS idx_sec_audit_action_created ON security_audit_logs (action, created_at DESC)`,
+      `CREATE INDEX IF NOT EXISTS idx_sec_audit_target_created ON security_audit_logs (target_type, target_id, created_at DESC)`,
       `CREATE TABLE IF NOT EXISTS security_canary_leads (
         canary_id VARCHAR(80) PRIMARY KEY,
         lead_type VARCHAR(32) NOT NULL DEFAULT 'FRANCHISE_LEAD',

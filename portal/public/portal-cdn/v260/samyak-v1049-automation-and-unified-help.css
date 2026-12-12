@@ -185,12 +185,28 @@
 }
 
 
-/* v10.5.0 Mobile-Friendly Live 10777 WhatsApp-Bubble Franchise Chat Inbox */
+/* v10.5.0 + v10.6.4 Mobile-Friendly Live 10777 WhatsApp-Bubble Chat Inbox & Cross-Theme Action Alignment */
 .smyk1050-wa-pill {
   background: linear-gradient(135deg, #16a34a 0%, #15803d 100%) !important;
   color: #ffffff !important;
-  border: 1px solid rgba(255,255,255,0.22) !important;
-  font-weight: 700 !important;
+  border: 1px solid rgba(255,255,255,0.28) !important;
+  font-weight: 800 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 5px !important;
+  line-height: 1.15 !important;
+  white-space: nowrap !important;
+  box-shadow: 0 1px 4px rgba(21, 128, 61, 0.24) !important;
+  transition: filter 0.14s ease, transform 0.14s ease !important;
+}
+.smyk1050-wa-pill:hover {
+  filter: brightness(1.06);
+}
+html[data-theme="dark"] .smyk1050-wa-pill {
+  background: linear-gradient(135deg, #15803d 0%, #166534 100%) !important;
+  border-color: rgba(74, 222, 128, 0.5) !important;
+  color: #ffffff !important;
 }
 .smyk1050-wa-unread-dot {
   display: inline-flex; align-items: center; justify-content: center;
@@ -201,9 +217,12 @@
 .smyk1050-wa-layout {
   display: grid; grid-template-columns: 310px 1fr; min-height: 510px;
   border: 1px solid #e2e8f0; border-radius: 16px; overflow: hidden; background: #f8fafc;
+  max-width: 100%; box-sizing: border-box;
 }
 @media (max-width: 780px) {
-  .smyk1050-wa-layout { grid-template-columns: 1fr; }
+  .smyk1050-wa-layout { grid-template-columns: 1fr; min-height: 420px; }
+  .smyk1050-wa-bubble { max-width: 88%; }
+  .smyk1049-panel { width: 98vw; padding: 12px 12px; border-radius: 14px; }
 }
 .smyk1050-wa-list {
   background: #ffffff; border-right: 1px solid #e2e8f0; overflow-y: auto; max-height: 540px;

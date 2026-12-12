@@ -32,12 +32,23 @@ const MIME_MAP = {
   '.json': 'application/json; charset=utf-8',
   '.html': 'text/html; charset=utf-8',
   '.png': 'image/png',
+  '.webp': 'image/webp',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.gif': 'image/gif',
   '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2',
+  '.woff': 'font/woff',
+  '.ttf': 'font/ttf',
   '.mp3': 'audio/mpeg',
   '.wav': 'audio/wav'
 };
 
 const CRITICAL_BOOT_SCRIPTS_V670 = [
+  '/portal-cdn/v260/samyak-v700-apple-os.js',
+  '/portal-cdn/v260/samyak-v854-franchise-meritto-b2b.js',
+  '/portal-cdn/v260/samyak-v860-accounting-nav-emi.js',
+  '/portal-cdn/v260/samyak-v1049-automation-and-unified-help.js',
   '/portal-cdn/v260/unified-master.v440.js',
   '/portal-cdn/v260/perf-this-month-clean.v482.js',
   '/portal-cdn/v260/voice-ai-console.v510.js',
@@ -105,16 +116,16 @@ function indexPublicAssetsV670(publicDir) {
         const rawMtime = fs.statSync(full).mtimeMs;
         if (fs.existsSync(brPath) && fs.statSync(brPath).mtimeMs + 1000 >= rawMtime) {
           brBuf = fs.readFileSync(brPath);
-        } else if (rawBuf.length <= 2000000) {
+        } else if (rawBuf.length <= 3000000) {
           const isCritBoot = CRITICAL_BOOT_SCRIPTS_V670.includes(relUrl) || ext === '.css';
           brBuf = zlib.brotliCompressSync(rawBuf, {
-            params: { [zlib.constants.BROTLI_PARAM_QUALITY]: isCritBoot ? 11 : 5 }
+            params: { [zlib.constants.BROTLI_PARAM_QUALITY]: isCritBoot ? 9 : 5 }
           });
         }
         if (fs.existsSync(gzPath) && fs.statSync(gzPath).mtimeMs + 1000 >= rawMtime) {
           gzBuf = fs.readFileSync(gzPath);
-        } else if (rawBuf.length <= 2000000) {
-          gzBuf = zlib.gzipSync(rawBuf, { level: 4 });
+        } else if (rawBuf.length <= 3000000) {
+          gzBuf = zlib.gzipSync(rawBuf, { level: 6 });
         }
       }
 
@@ -174,7 +185,7 @@ function createCleanCoreStaticMiddlewareV670(publicDir) {
     const hit = assetRamIndexV670.get(reqPath);
     if (!hit) return next();
 
-    const qv = String((req.query && (req.query.v || req.query.ver || req.query.b || req.query.cb)) || '');
+    const qv = String((req.query && (req.query.v || req.query.ver || req.query.b || req.query.cb || req.query.r)) || '');
     const isMaster670Probe = reqPath.includes('samyak-master-v670') && qv === '670';
     const isImmutableCdn = !isMaster670Probe && Boolean(qv);
     const cacheHdr = isMaster670Probe
@@ -185,6 +196,7 @@ function createCleanCoreStaticMiddlewareV670(publicDir) {
     res.setHeader('Cache-Control', cacheHdr);
     if (isImmutableCdn) {
       res.setHeader('CDN-Cache-Control', 'public, max-age=31536000, immutable');
+      res.setHeader('Cloudflare-CDN-Cache-Control', 'public, max-age=31536000, immutable');
     }
     res.setHeader('Vary', 'Accept-Encoding');
     res.setHeader('X-Samyak-Clean-Core', 'v6.7.0');

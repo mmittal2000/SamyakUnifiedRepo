@@ -779,11 +779,15 @@ async function ensureV854FranchiseB2bTables(pool) {
       `ALTER TABLE IF EXISTS franchise_b2b_leads_v854 ADD COLUMN IF NOT EXISTS outbound_calls INT DEFAULT 0`,
       `ALTER TABLE IF EXISTS franchise_b2b_leads_v854 ADD COLUMN IF NOT EXISTS inbound_calls INT DEFAULT 0`,
       `ALTER TABLE IF EXISTS franchise_b2b_leads_v854 ADD COLUMN IF NOT EXISTS follow_up_status VARCHAR(64)`,
-      `ALTER TABLE IF EXISTS franchise_b2b_leads_v854 ADD COLUMN IF NOT EXISTS custom_fields_json JSONB DEFAULT '{}'::jsonb`
+      `ALTER TABLE IF EXISTS franchise_b2b_leads_v854 ADD COLUMN IF NOT EXISTS custom_fields_json JSONB DEFAULT '{}'::jsonb`,
+      `ALTER TABLE IF EXISTS franchise_b2b_leads_v854 ADD COLUMN IF NOT EXISTS is_canary BOOLEAN NOT NULL DEFAULT FALSE`
     ]) {
       await pool.query(colStmt).catch(() => {});
     }
     await pool.query(`CREATE INDEX IF NOT EXISTS idx_fran_b2b_stage_owner_v854 ON franchise_b2b_leads_v854 (stage, owner_email, updated_at DESC)`);
+    await pool.query(`CREATE INDEX IF NOT EXISTS idx_v854_franchise_canary_stage_upd ON franchise_b2b_leads_v854 (is_canary, stage, updated_at DESC)`).catch(() => {});
+    await pool.query(`CREATE INDEX IF NOT EXISTS idx_v854_franchise_followup_stage ON franchise_b2b_leads_v854 (next_follow_up, stage, updated_at DESC)`).catch(() => {});
+    await pool.query(`CREATE INDEX IF NOT EXISTS idx_v854_franchise_source_upd ON franchise_b2b_leads_v854 (source, updated_at DESC)`).catch(() => {});
     await pool.query(`
       CREATE TABLE IF NOT EXISTS franchise_b2b_meritto_config_v854 (
         config_key VARCHAR(32) PRIMARY KEY,

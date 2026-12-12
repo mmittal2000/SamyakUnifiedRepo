@@ -292,6 +292,7 @@ async function ensureV800Tables(pool) {
       );
       ALTER TABLE samyak_sheets_sync_outbox_v800 ADD COLUMN IF NOT EXISTS sheet_row INT DEFAULT 0;
       ALTER TABLE samyak_sheets_sync_outbox_v800 ADD COLUMN IF NOT EXISTS idempotency_key VARCHAR(160) DEFAULT '';
+      ALTER TABLE samyak_sheets_sync_outbox_v800 ADD COLUMN IF NOT EXISTS next_retry_at TIMESTAMPTZ;
     `);
     STATE_V800.tablesReady = true;
 
@@ -330,6 +331,9 @@ async function ensureV800Tables(pool) {
       STATE_V800.deptLogs = mergedLogs;
     }
     await pool.query(`CREATE INDEX IF NOT EXISTS idx_v800_outbox_fid_status ON samyak_sheets_sync_outbox_v800(form_id, sync_status)`).catch(() => {});
+    await pool.query(`CREATE INDEX IF NOT EXISTS idx_v800_outbox_status_next_retry ON samyak_sheets_sync_outbox_v800(sync_status, next_retry_at)`).catch(() => {});
+    await pool.query(`CREATE INDEX IF NOT EXISTS idx_v800_outbox_pending_created ON samyak_sheets_sync_outbox_v800(created_at DESC) WHERE sync_status <> 'SYNCED'`).catch(() => {});
+    await pool.query(`CREATE INDEX IF NOT EXISTS idx_v800_outbox_idempotency ON samyak_sheets_sync_outbox_v800(idempotency_key) WHERE idempotency_key <> ''`).catch(() => {});
     await pool.query(`CREATE INDEX IF NOT EXISTS idx_v760_attach_fid ON samyak_form_attachments_v760(form_id)`).catch(() => {});
     await pool.query(`CREATE INDEX IF NOT EXISTS idx_v791_proofs_fid ON samyak_form_proofs_v791(form_id)`).catch(() => {});
     const outRes = await pool.query(`
