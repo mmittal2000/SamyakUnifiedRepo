@@ -17322,6 +17322,7 @@ class SanityRunner:
                 self.run_gate_91_v1052()
                 self.run_gate_92_v1070()
                 self.run_gate_93_v1080()
+                self.run_gate_94_v1090_academics_networth()
                 self.run_gate_102_v1130_zen_focus()
                 self.run_gate_104b_v1145()
                 self.run_gate_105_v1160()
@@ -18944,6 +18945,61 @@ class SanityRunner:
             f"status={st_ui}, bytes={len(b_ui or b'')}",
         )
 
+    def run_gate_94_v1090_academics_networth(self):
+        print("\n=== GATE 94: v10.9.0 Academic Intelligence, Transcript QA, 2-Way Smart Match & CMD-Only Staff Net-Worth Matrix ===")
+
+        # 94.1 Academics status & 6 PG tables
+        st_s, _, b_s, _ = self.http_get("/api/v109/academics/status")
+        sj = json.loads(b_s.decode("utf-8", errors="ignore")) if (st_s == 200 and b_s) else {}
+        self.record(
+            "G94-V1090-ACADEMICS",
+            "Academic Intelligence Engine Live (6 PG Tables, Micro-Syllabus, 2-Way Smart Matcher)",
+            st_s == 200 and len(sj.get("tables") or []) == 6 and sj.get("netWorthCmdHrOnly") is True,
+            f"status={st_s}, tables={len(sj.get('tables') or [])}, batches={sj.get('activeBatchesCount')}",
+        )
+
+        # 94.2 Strict 403 RBAC on CMD-Only Staff Net-Worth Matrix (CMD & HR-Admin=200; Counselor/Faculty/BranchHead/Partner=403)
+        st_cmd, _, b_cmd, _ = self.http_get("/api/v109/cmd/staff-net-worth?period=30d&role=ALL&email=mmittal2000@gmail.com")
+        st_hr, _, _, _ = self.http_get("/api/v109/cmd/staff-net-worth?period=90d&role=FACULTY&email=rklodi95@gmail.com")
+        st_cns, _, _, _ = self.http_get("/api/v109/cmd/staff-net-worth?email=gangwalkarishma59@gmail.com")
+        st_fac, _, _, _ = self.http_get("/api/v109/cmd/staff-net-worth?email=rahul.faculty@samyakinfotech.com&role=FACULTY")
+        st_bh, _, _, _ = self.http_get("/api/v109/cmd/staff-net-worth?email=monikasain223@gmail.com&role=BRANCH_HEAD")
+        st_prt, _, _, _ = self.http_get("/api/v109/cmd/staff-net-worth?email=shital.shailendraw@gmail.com&role=PARTNER")
+        cj = json.loads(b_cmd.decode("utf-8", errors="ignore")) if (st_cmd == 200 and b_cmd) else {}
+        tiers = {r.get("tier") for r in (cj.get("staffMatrix") or [])}
+        self.record(
+            "G94-V1090-ACADEMICS",
+            "CMD-Only Staff Net-Worth Matrix RBAC (CMD/HR=200; Counselor/Faculty/BranchHead/Partner=403) & Deterministic Tiers",
+            st_cmd == 200 and st_hr == 200 and st_cns == 403 and st_fac == 403 and st_bh == 403 and st_prt == 403 and "TOP_HIKE" in tiers and "EXIT_REVIEW" in tiers,
+            f"cmd={st_cmd}, hr={st_hr}, cns={st_cns}, fac={st_fac}, bh={st_bh}, prt={st_prt}, tiers={sorted(tiers)}",
+        )
+
+        # 94.3 Recorded Class Transcript QA Alert when overall_score < 65 or syllabus_coverage_pct < 70%
+        st_qa, _, b_qa, _ = self.http_post_json("/api/v109/classes/analyze-recording", {
+            "email": "mmittal2000@gmail.com",
+            "course_code": "PYTHON_DS",
+            "faculty_staff_code": "SMYK203",
+            "spoken_transcript_override": "[00:10] We are running late so skip slides.\n[05:00] Silence and off-topic phone call.\n[12:00] No time left, we will skip rest."
+        })
+        qj = json.loads(b_qa.decode("utf-8", errors="ignore")) if (st_qa == 200 and b_qa) else {}
+        qa = qj.get("qa") or {}
+        self.record(
+            "G94-V1090-ACADEMICS",
+            "Recorded Class Transcript QA Triggers Alert When overall_score < 65 or syllabus_coverage_pct < 70%",
+            st_qa == 200 and qa.get("qa_alert_triggered") is True and float(qa.get("overall_score") or 99) < 65,
+            f"status={st_qa}, score={qa.get('overall_score')}, cov={qa.get('syllabus_coverage_pct')}%, alert={qa.get('qa_alert_triggered')}",
+        )
+
+        # 94.4 Eye-Comfort Academics & Staff ROI UI Bundle Live
+        st_ui, _, b_ui, _ = self.http_get("/portal-cdn/v260/samyak-v1090-academic-intelligence.js")
+        ui_txt = b_ui.decode("utf-8", errors="ignore") if b_ui else ""
+        self.record(
+            "G94-V1090-ACADEMICS",
+            "Academics & Batches + CMD Staff ROI Eye-Comfort UI Bundle Serving HTTP 200",
+            st_ui == 200 and "openAcademicsHubV1090" in ui_txt and "openCmdStaffNetWorthMatrixV1090" in ui_txt,
+            f"status={st_ui}, bytes={len(b_ui or b'')}",
+        )
+
 
     def print_summary_and_exit(self):
         total = len(self.results)
@@ -18982,6 +19038,7 @@ def main():
     ap.add_argument("--gate91-only", action="store_true", help="Run Gate 91 live checks only")
     ap.add_argument("--gate92-only", action="store_true", help="Run Gate 92 live checks only")
     ap.add_argument("--gate93-only", action="store_true", help="Run Gate 93 (v10.8.0 Samyak Muse Companion) live checks only")
+    ap.add_argument("--gate94-only", action="store_true", help="Run Gate 94 (v10.9.0 Academic Intelligence & CMD Staff Net-Worth Matrix) live checks only")
     ap.add_argument("--gate95-only", action="store_true", help="Run Gate 95 (v10.9.5 Zero-Trust Attendance & Precision Payroll Pct) live checks only")
     ap.add_argument("--gate96-only", action="store_true", help="Run Gate 96 (v10.9.9 Deep Hygiene & Optimization) live checks only")
     ap.add_argument("--gate97-only", action="store_true", help="Run Gate 97 (v10.9.8 Rules, Automations & Policy Control Center) live checks only")
@@ -18993,7 +19050,7 @@ def main():
     args = ap.parse_args()
 
     run_local = args.local or args.all
-    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate93_only) and (not args.gate95_only) and (not args.gate96_only) and (not args.gate97_only) and (not args.gate98_only) and (not args.gate99_only) and (not args.gate102_only) and (not args.gate104b_only) and (not args.gate105_only)
+    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate93_only) and (not args.gate94_only) and (not args.gate95_only) and (not args.gate96_only) and (not args.gate97_only) and (not args.gate98_only) and (not args.gate99_only) and (not args.gate102_only) and (not args.gate104b_only) and (not args.gate105_only)
 
     runner = SanityRunner(base_url=args.url, work_dir=args.dir, fail_fast=args.fail_fast, max_request_timeout_s=args.max_timeout, parallel_workers=args.workers)
     if run_local:
@@ -19010,6 +19067,8 @@ def main():
         runner.run_gate_92_v1070()
     elif args.gate93_only:
         runner.run_gate_93_v1080()
+    elif args.gate94_only:
+        runner.run_gate_94_v1090_academics_networth()
     elif args.gate95_only:
         runner.run_gate_95_v1095()
     elif args.gate96_only:
