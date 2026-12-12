@@ -1341,18 +1341,45 @@ function mountSamyakV1050Routes(app, deps = {}) {
     zeroBspMarkup: true
   };
 
+  // Two-Way Hard Isolation (Direction A + B):
+  // ALL 5 Franchise Team Members (Dev, Komal, Karan, Gautam, Shilpa) + CMD get 100% team-wide visibility
+  // across ALL Franchise 10777 WhatsApp threads. Everyone outside Franchise Team & CMD is blocked (HTTP 403).
   const WA_10777_FULL_ADMIN_EMAILS_V1050 = new Set([
     ...CMD_EMAILS_V1050,
+    // Dev (Dev Rathore)
+    'rathoredev136@gmail.com',
+    'dev@samyakinfotech.com',
+    'partner@samyakinfotech.com',
+    // Komal (Komal Rathore)
     'kanishkakanwar1122@gmail.com',
-    'rathoredev136@gmail.com'
+    'komal@samyakinfotech.com',
+    'komalkumawat96728@gmail.com',
+    // Karan (Karan Singh)
+    'karansin6563@gmail.com',
+    // Gautam (Gautam Jain)
+    'speedwapen@gmail.com',
+    'gautamjain.prince@gmail.com',
+    'gautamjain.samyak@gmail.com',
+    // Shilpa (Shilpa Goyal)
+    'shilpagoyal511@gmail.com',
+    'shilpagoyal.samyak@gmail.com',
+    'goyalshilpa859@gmail.com'
   ]);
 
-  const WA_10777_SCOPED_BDM_BY_EMAIL_V1050 = {
-    'shilpagoyal.samyak@gmail.com': 'JP - Shilpa Goyal',
-    'goyalshilpa859@gmail.com': 'JP - Shilpa Goyal',
+  const WA_10777_TEAM_LABEL_BY_EMAIL_V1050 = {
+    'rathoredev136@gmail.com': 'JP - Dev Rathore',
+    'dev@samyakinfotech.com': 'JP - Dev Rathore',
+    'partner@samyakinfotech.com': 'JP - Dev Rathore',
+    'kanishkakanwar1122@gmail.com': 'JP - Komal Rathore',
+    'komal@samyakinfotech.com': 'JP - Komal Rathore',
+    'komalkumawat96728@gmail.com': 'JP - Komal Rathore',
+    'karansin6563@gmail.com': 'JP - Karan Singh',
+    'speedwapen@gmail.com': 'JP - Gautam Jain',
+    'gautamjain.prince@gmail.com': 'JP - Gautam Jain',
     'gautamjain.samyak@gmail.com': 'JP - Gautam Jain',
-    'jpriyanka8561@gmail.com': 'JP - Priyanka Joshi',
-    'priyankajoshi.samyak@gmail.com': 'JP - Priyanka Joshi'
+    'shilpagoyal511@gmail.com': 'JP - Shilpa Goyal',
+    'shilpagoyal.samyak@gmail.com': 'JP - Shilpa Goyal',
+    'goyalshilpa859@gmail.com': 'JP - Shilpa Goyal'
   };
 
   if (!STATE_V1050.wa10777ThreadsByMobile) {
@@ -1453,12 +1480,14 @@ function mountSamyakV1050Routes(app, deps = {}) {
       return { allowed: false, code: 'FRANCHISE_R80_GIRISH_B2B_ISOLATED', email: em };
     }
     if (WA_10777_FULL_ADMIN_EMAILS_V1050.has(em)) {
-      return { allowed: true, scope: 'ALL_10777_THREADS', bdmLabel: em.includes('kanishka') ? 'JP - Komal Rathore' : (em.includes('rathoredev') ? 'JP - Dev Rathore' : 'CMD Office'), email: em };
+      return {
+        allowed: true,
+        scope: 'ALL_10777_THREADS',
+        bdmLabel: WA_10777_TEAM_LABEL_BY_EMAIL_V1050[em] || 'CMD Office',
+        email: em
+      };
     }
-    if (Object.prototype.hasOwnProperty.call(WA_10777_SCOPED_BDM_BY_EMAIL_V1050, em)) {
-      return { allowed: true, scope: 'SELF_ASSIGNED_ONLY', bdmLabel: WA_10777_SCOPED_BDM_BY_EMAIL_V1050[em], email: em };
-    }
-    return { allowed: false, code: 'WA_10777_RBAC_RESTRICTED', email: em };
+    return { allowed: false, code: 'NON_FRANCHISE_TEAM_10777_B2B_ISOLATED', email: em };
   }
 
   app.use('/api/v1047/whatsapp/meta-franchise-10777', (req, _res, next) => {

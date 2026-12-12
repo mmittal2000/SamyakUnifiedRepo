@@ -1253,6 +1253,26 @@ function mountSamyakV982Engine(app, deps = {}) {
     const dry = isDryRun982(req);
     const mech = cleanStr(b.leadMechanism || 'STUDENT_COURSE').toUpperCase();
 
+    // Two-Way Hard Isolation:
+    // - FRANCHISE_B2B: ONLY CMD or Franchise Team (Dev, Komal, Karan, Gautam, Shilpa)
+    // - STUDENT_COURSE: HARD-BLOCKED for Franchise Team (except CMD)
+    const isCmd982 = Boolean(viewer && (viewer.isEffectiveCmd || viewer.isCmd));
+    const isFranTeam982 = Boolean(viewer && !isCmd982 && (viewer.isFranchiseTeamMember || viewer.isFranchiseTeam));
+    if (mech === 'FRANCHISE_B2B' && !isCmd982 && !isFranTeam982) {
+      return res.status(403).json({
+        ok: false,
+        code: 'NON_FRANCHISE_TEAM_B2B_ISOLATED',
+        error: 'Two-Way Hard Isolation: Only Franchise Team and CMD can create Franchise B2B Leads.'
+      });
+    }
+    if (mech !== 'FRANCHISE_B2B' && isFranTeam982) {
+      return res.status(403).json({
+        ok: false,
+        code: 'FRANCHISE_TEAM_STUDENT_LEADS_ISOLATED',
+        error: 'Two-Way Hard Isolation: Franchise Team accounts cannot create Student Course Leads.'
+      });
+    }
+
     const reqDigits = Number((STATE_V982.constraints.mobileDigitsExact || {}).value || 10);
     const mob = cleanStr(b.mobile10 || b.mobile || b.phone).replace(/\D/g, '').slice(-reqDigits);
     if (mob.length !== reqDigits || (reqDigits === 10 && !/^[6-9]\d{9}$/.test(mob))) {

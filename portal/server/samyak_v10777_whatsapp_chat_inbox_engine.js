@@ -24,6 +24,17 @@
  */
 
 const feeAckGate = require('./samyak_fee_ack_compliance_gate');
+const v760Engine = require('./samyak_v760_rbac_isolation_certs_and_sync_engine');
+
+function isFranchiseThreadV10777(thread) {
+  if (!thread) return false;
+  const lt = cleanStr(thread.leadType || thread.lead_type || '').toUpperCase();
+  if (lt === 'FRANCHISE') return true;
+  if (lt === 'STUDENT') return false;
+  const et = cleanStr(thread.entityType || thread.entity_type || '').toUpperCase();
+  if (et === 'FRANCHISE_LEAD' || et === 'FRANCHISE') return true;
+  return cleanStr(thread.threadId || thread.thread_id || '').startsWith('WA10777-');
+}
 
 function cleanStr(v) { return String(v == null ? '' : v).trim(); }
 function cleanLow(v) { return cleanStr(v).toLowerCase(); }
@@ -109,35 +120,70 @@ function classifyV10777ChatRbac(viewer) {
   const rolesJoined = (Array.isArray(viewer.rolesArray) ? viewer.rolesArray.join(' ') : '') + ' ' + roleStr;
   const rLow = cleanLow(rolesJoined);
 
-  // 1. CMD / Admin / Sub-Admin (including Monika Sain & Meghna Agarwal) -> ALL branches
-  const isCmdOrSubAdmin = Boolean(
-    viewer.isEffectiveCmd ||
-    viewer.isCmd ||
-    viewer.isSubAdmin ||
-    em === 'monikasain223@gmail.com' ||
-    em === 'smilewithmahak@gmail.com' ||
-    /\b(superadmin|cmd|sub[\s_-]*admin|subadmin|admin)\b/i.test(rLow)
-  );
-  if (isCmdOrSubAdmin) {
+  // 1. CMD (Executive Oversight ONLY) -> ALL branches & BOTH Student + Franchise threads
+  const isEffectiveCmd = Boolean(viewer.isEffectiveCmd || viewer.isCmd || /\b(superadmin|cmd)\b/i.test(rLow));
+  if (isEffectiveCmd) {
     return {
       allowed: true,
       scope: 'ALL_BRANCHES',
-      roleLabel: viewer.isEffectiveCmd || viewer.isCmd ? 'CMD' : 'Sub-Admin',
+      leadTypeScope: 'ALL',
+      roleLabel: 'CMD',
       allowedBranches: ['ALL'],
       canAssign: true,
       canReply: true
     };
   }
 
-  // 2. Explicitly detect restricted roles (Faculty / Accounts / Audit / HR / Hiring / Infra)
-  const hasCounselorOrMgrRole = /\b(counselor|counsellor|branch[\s_-]*counselor|branch[\s_-]*manager|center[\s_-]*head|centre[\s_-]*head|front[\s_-]*desk|telecaller|ivr)\b/i.test(rLow);
-  const hasFranchiseDeskRole = Boolean(viewer.isFranchiseTeam || /\bfranchise[\s_-]*(team|bdm|head|desk|sales)\b/i.test(rLow));
-  const hasPartnerRole = Boolean(!hasFranchiseDeskRole && (viewer.isPartner || /\b(partner|franchisee?|equal[\s_-]*partner)\b/i.test(rLow)));
+  // 2. Direction A — Franchise Team (Dev, Komal, Karan, Gautam, Shilpa + Franchise Team role):
+  //    Full team-wide visibility into ALL Franchise 10777 threads; ZERO Student threads!
+  const isFranchiseTeamMember = Boolean(
+    !viewer.isPartner &&
+    (
+      v760Engine.FRANCHISE_TEAM_CORE_5_EMAILS_V1056.has(em) ||
+      viewer.isFranchiseTeamMember ||
+      viewer.isFranchiseTeam ||
+      /\bfranchise[\s_-]*(team|bdm|head|desk|sales)\b/i.test(rLow)
+    )
+  );
+  if (isFranchiseTeamMember) {
+    return {
+      allowed: true,
+      scope: 'FRANCHISE_TEAM_ALL',
+      leadTypeScope: 'FRANCHISE_ONLY',
+      roleLabel: 'Franchise Team',
+      allowedBranches: ['FRANCHISE_ALL'],
+      canAssign: true,
+      canReply: true
+    };
+  }
 
+  // 3. Direction B — Sub-Admin (Monika, Meghna) -> ALL branches' STUDENT threads ONLY (ZERO Franchise 10777 threads!)
+  const isSubAdmin = Boolean(
+    viewer.isSubAdmin ||
+    em === 'monikasain223@gmail.com' ||
+    em === 'smilewithmahak@gmail.com' ||
+    /\b(sub[\s_-]*admin|subadmin|admin)\b/i.test(rLow)
+  );
+  if (isSubAdmin) {
+    return {
+      allowed: true,
+      scope: 'ALL_BRANCHES',
+      leadTypeScope: 'STUDENT_ONLY',
+      roleLabel: 'Sub-Admin',
+      allowedBranches: ['ALL'],
+      canAssign: true,
+      canReply: true
+    };
+  }
+
+  // 4. Explicitly detect restricted roles (Faculty / Accounts / Audit / HR / Hiring / Infra) -> HTTP 403
+  // Check primary roleStr FIRST so fallback rolesArray=['COUNSELOR'] on HR/Hiring/Accounts never leaks chat access!
+  const roleStrLow = cleanLow(roleStr);
+  const explicitCounselorInPrimaryRole = /\b(counselor|counsellor|branch[\s_-]*counselor|branch[\s_-]*manager|center[\s_-]*head|centre[\s_-]*head|front[\s_-]*desk|telecaller|ivr)\b/i.test(roleStrLow);
+  const hasPartnerRole = Boolean(viewer.isPartner || /\b(partner|franchisee?|equal[\s_-]*partner)\b/i.test(rLow));
   const isStrictlyRestrictedRole = Boolean(
-    !hasCounselorOrMgrRole &&
+    !explicitCounselorInPrimaryRole &&
     !hasPartnerRole &&
-    !hasFranchiseDeskRole &&
     (
       viewer.isAccounts ||
       viewer.isAudit ||
@@ -145,15 +191,19 @@ function classifyV10777ChatRbac(viewer) {
       viewer.isAfrozOrDm ||
       viewer.isDueTeam ||
       viewer.isExamsDesk ||
-      /\b(accounts?|audit|faculty|trainer|teacher|hr|hr[\s_-]*head|hiring|recruiter|infra|technical[\s_-]*support|due|exams?|dm[\s_-]*lead)\b/i.test(rLow)
+      /\b(accounts?|audit|faculty|trainer|teacher|hr|hr[\s_-]*head|hiring|recruiter|infra|technical[\s_-]*support|due|exams?|dm[\s_-]*lead)\b/i.test(roleStrLow)
     )
+  );
+  const hasCounselorOrMgrRole = !isStrictlyRestrictedRole && (
+    explicitCounselorInPrimaryRole ||
+    /\b(counselor|counsellor|branch[\s_-]*counselor|branch[\s_-]*manager|center[\s_-]*head|centre[\s_-]*head|front[\s_-]*desk|telecaller|ivr)\b/i.test(rLow)
   );
   if (isStrictlyRestrictedRole) {
     return {
       allowed: false,
       status: 403,
       code: 'V10777_CHAT_RBAC_FORBIDDEN',
-      error: `10777 WhatsApp Chat Inbox is restricted to CMD, Sub-Admin, Branch Counselors/Managers, and Franchise/Partners (blocked for ${roleStr || 'your role'}).`
+      error: `10777 WhatsApp Chat Inbox is restricted to CMD, Sub-Admin, Franchise Team, Branch Counselors/Managers, and Partners (blocked for ${roleStr || 'your role'}).`
     };
   }
 
@@ -161,7 +211,7 @@ function classifyV10777ChatRbac(viewer) {
     ? viewer.allowedBranches.map(cleanStr).filter(Boolean)
     : (viewer.branch ? [cleanStr(viewer.branch)] : []);
 
-  // 3. Franchise / Partner -> strictly own Franchise branch only (never ALL)
+  // 5. Franchise / Partner -> strictly own Franchise branch STUDENT threads ONLY (ZERO Franchise B2B threads!)
   if (hasPartnerRole) {
     const partnerBrs = allowedBrs.filter(b => cleanLow(b) !== 'all');
     if (partnerBrs.length === 0 && viewer.branch && cleanLow(viewer.branch) !== 'all') {
@@ -178,6 +228,7 @@ function classifyV10777ChatRbac(viewer) {
     return {
       allowed: true,
       scope: 'OWN_FRANCHISE_BRANCH',
+      leadTypeScope: 'STUDENT_ONLY',
       roleLabel: 'Partner',
       allowedBranches: partnerBrs.slice(0, 1),
       canAssign: true,
@@ -185,18 +236,8 @@ function classifyV10777ChatRbac(viewer) {
     };
   }
 
-  // 4. Branch Counselor / Branch Manager / Franchise Team -> allowed_branches (multi-branch supported!)
-  if (hasCounselorOrMgrRole || hasFranchiseDeskRole) {
-    if (hasFranchiseDeskRole && viewer.canViewAllBranches) {
-      return {
-        allowed: true,
-        scope: 'ALL_BRANCHES',
-        roleLabel: 'Franchise Team',
-        allowedBranches: ['ALL'],
-        canAssign: true,
-        canReply: true
-      };
-    }
+  // 6. Branch Counselor / Branch Manager -> allowed_branches STUDENT threads ONLY (ZERO Franchise B2B threads!)
+  if (hasCounselorOrMgrRole) {
     if (allowedBrs.length === 0) {
       return {
         allowed: false,
@@ -208,6 +249,7 @@ function classifyV10777ChatRbac(viewer) {
     return {
       allowed: true,
       scope: 'ALLOWED_BRANCHES',
+      leadTypeScope: 'STUDENT_ONLY',
       roleLabel: roleStr || 'Branch Counselor',
       allowedBranches: allowedBrs,
       canAssign: true,
@@ -419,6 +461,93 @@ function seedBaselineThreadsV10777(deps = {}) {
           atIst: nowIstStamp()
         }
       ]
+    },
+    // Franchise B2B 10777 WhatsApp Threads (leadType: 'FRANCHISE' — visible ONLY to Franchise Team & CMD!)
+    {
+      threadId: 'WA10777-9829044112',
+      mobile10: '9829044112',
+      contactName: 'Rajeshwar Singh (Patna Franchise Investor)',
+      branch: 'FRANCHISE_B2B - Patna, Bihar',
+      entityType: 'FRANCHISE_LEAD',
+      leadType: 'FRANCHISE',
+      matchedStudentId: '',
+      matchedLeadId: 'FRAN-B2B-9829044112',
+      assignedOwnerName: 'JP - Shilpa Goyal',
+      assignedOwnerEmail: 'shilpagoyal511@gmail.com',
+      status: 'OPEN',
+      unreadCount: 1,
+      lastMessageAtMs: nowMs - 10 * 60000,
+      lastUpdatedAtIst: nowIstStamp(),
+      messages: [
+        {
+          msgId: 'M10777-FRAN-1',
+          dir: 'INBOUND',
+          sender: 'Rajeshwar Singh',
+          text: 'Interested in Samyak Franchise for Patna Boring Road. Please share 24-page booklet & ROI sheet.',
+          deliveryStatus: 'RECEIVED',
+          atIst: nowIstStamp()
+        }
+      ]
+    },
+    {
+      threadId: 'WA10777-9811455820',
+      mobile10: '9811455820',
+      contactName: 'Vikramaditya Mehta (Indore Franchise Investor)',
+      branch: 'FRANCHISE_B2B - Indore, MP',
+      entityType: 'FRANCHISE_LEAD',
+      leadType: 'FRANCHISE',
+      matchedStudentId: '',
+      matchedLeadId: 'FRAN-B2B-9811455820',
+      assignedOwnerName: 'JP - Gautam Jain',
+      assignedOwnerEmail: 'speedwapen@gmail.com',
+      status: 'OPEN',
+      unreadCount: 0,
+      lastMessageAtMs: nowMs - 18 * 60000,
+      lastUpdatedAtIst: nowIstStamp(),
+      messages: [
+        {
+          msgId: 'M10777-FRAN-2',
+          dir: 'INBOUND',
+          sender: 'Vikramaditya Mehta',
+          text: '📄 24-Page Booklet — ready to join tomorrow 1:30 PM Franchise Zoom.',
+          deliveryStatus: 'RECEIVED',
+          atIst: nowIstStamp()
+        },
+        {
+          msgId: 'M10777-FRAN-3',
+          dir: 'OUTBOUND',
+          sender: 'JP - Dev Rathore',
+          text: 'Shared Official 24-Page Samyak Franchise Booklet PDF (Rs.13-15L CAPEX). See you on tomorrow 1:30 PM Zoom!',
+          deliveryStatus: 'READ',
+          atIst: nowIstStamp()
+        }
+      ]
+    },
+    {
+      threadId: 'WA10777-9414077889',
+      mobile10: '9414077889',
+      contactName: 'Sandeep Kulkarni (Nashik Franchise Lead)',
+      branch: 'FRANCHISE_B2B - Nashik, MH',
+      entityType: 'FRANCHISE_LEAD',
+      leadType: 'FRANCHISE',
+      matchedStudentId: '',
+      matchedLeadId: 'FRAN-B2B-9414077889',
+      assignedOwnerName: 'JP - Karan Singh',
+      assignedOwnerEmail: 'karansin6563@gmail.com',
+      status: 'OPEN',
+      unreadCount: 1,
+      lastMessageAtMs: nowMs - 26 * 60000,
+      lastUpdatedAtIst: nowIstStamp(),
+      messages: [
+        {
+          msgId: 'M10777-FRAN-4',
+          dir: 'INBOUND',
+          sender: 'Sandeep Kulkarni',
+          text: 'We have 950 sq.ft space on College Road Nashik. Want details for Samyak FOFO franchise.',
+          deliveryStatus: 'RECEIVED',
+          atIst: nowIstStamp()
+        }
+      ]
     }
   ];
 
@@ -440,6 +569,7 @@ function seedBaselineThreadsV10777(deps = {}) {
           contactName: cleanStr(t50.investorName || 'Franchise Investor'),
           branch: cleanStr(t50.branch || 'RJ - Jaipur - Corporate Office'),
           entityType: 'FRANCHISE_LEAD',
+          leadType: 'FRANCHISE',
           matchedStudentId: '',
           matchedLeadId: tid,
           assignedOwnerName: cleanStr(t50.assignedBdm || 'JP - Komal Rathore'),
@@ -472,6 +602,7 @@ async function ensureV10777Tables(pool) {
         contact_name VARCHAR(180) NOT NULL,
         branch VARCHAR(180) NOT NULL,
         entity_type VARCHAR(40) DEFAULT 'STUDENT',
+        lead_type VARCHAR(32) DEFAULT 'STUDENT',
         matched_student_id VARCHAR(64) DEFAULT '',
         matched_lead_id VARCHAR(64) DEFAULT '',
         assigned_owner_name VARCHAR(160) DEFAULT '',
@@ -481,7 +612,9 @@ async function ensureV10777Tables(pool) {
         last_message_at TIMESTAMPTZ DEFAULT NOW(),
         updated_at TIMESTAMPTZ DEFAULT NOW()
       );
+      ALTER TABLE samyak_v10777_chat_threads ADD COLUMN IF NOT EXISTS lead_type VARCHAR(32) DEFAULT 'STUDENT';
       CREATE INDEX IF NOT EXISTS idx_v10777_threads_branch_last ON samyak_v10777_chat_threads (branch, last_message_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_v10777_threads_lead_type_last ON samyak_v10777_chat_threads (lead_type, last_message_at DESC);
 
       CREATE TABLE IF NOT EXISTS samyak_v10777_chat_messages (
         msg_id VARCHAR(96) PRIMARY KEY,
@@ -542,6 +675,7 @@ function summarizeThreadV10777(t) {
     contactName: t.contactName,
     branch: t.branch,
     entityType: t.entityType || 'STUDENT',
+    leadType: isFranchiseThreadV10777(t) ? 'FRANCHISE' : 'STUDENT',
     matchedStudentId: t.matchedStudentId || '',
     matchedLeadId: t.matchedLeadId || '',
     assignedOwnerName: t.assignedOwnerName || 'Unassigned',
@@ -575,18 +709,55 @@ function mountV10777WhatsappChatInboxRoutes(app, deps = {}) {
   }
 
   function assertThreadAccess(rbac, thread) {
-    if (!rbac || !rbac.allowed) return false;
+    if (!rbac || !rbac.allowed || !thread) return false;
+    const isFran = isFranchiseThreadV10777(thread);
+    // Two-Way Hard Isolation on leadType:
+    // - Franchise Team (FRANCHISE_ONLY): ONLY Franchise threads (team-wide across all 5 members), ZERO Student threads!
+    // - Everyone outside Franchise Team & CMD (STUDENT_ONLY): ZERO Franchise threads!
+    if (rbac.leadTypeScope === 'FRANCHISE_ONLY') {
+      return isFran;
+    }
+    if (rbac.leadTypeScope === 'STUDENT_ONLY' && isFran) {
+      return false;
+    }
     if (rbac.scope === 'ALL_BRANCHES') return true;
     return branchMatchesAllowedV10777(thread.branch, rbac.allowedBranches, samyakV700);
   }
 
+  function getDeniedThreadPayloadV10777(rbac, thread) {
+    const isFran = isFranchiseThreadV10777(thread);
+    if (rbac.leadTypeScope === 'FRANCHISE_ONLY' && !isFran) {
+      return {
+        code: 'FRANCHISE_TEAM_STUDENT_CHAT_ISOLATED',
+        error: 'Two-Way Hard Isolation: Franchise Team accounts cannot access Student 10777 WhatsApp threads.'
+      };
+    }
+    if (rbac.leadTypeScope === 'STUDENT_ONLY' && isFran) {
+      return {
+        code: 'NON_FRANCHISE_TEAM_B2B_CHAT_ISOLATED',
+        error: 'Two-Way Hard Isolation: Franchise B2B 10777 WhatsApp threads are strictly isolated to Franchise Team & CMD.'
+      };
+    }
+    return {
+      code: 'V10777_CROSS_BRANCH_FORBIDDEN',
+      error: `Branch isolation: Thread belongs to ${thread.branch}, outside your allowed branches.`
+    };
+  }
+
   function getAssignableOwnersList(rbac) {
+    if (rbac.leadTypeScope === 'FRANCHISE_ONLY') {
+      return [
+        { name: 'JP - Dev Rathore (Franchise Team)', email: 'rathoredev136@gmail.com' },
+        { name: 'JP - Komal Rathore (Franchise Team)', email: 'kanishkakanwar1122@gmail.com' },
+        { name: 'JP - Karan Singh (Franchise Team)', email: 'karansin6563@gmail.com' },
+        { name: 'JP - Gautam Jain (Franchise Team)', email: 'speedwapen@gmail.com' },
+        { name: 'JP - Shilpa Goyal (Franchise Team)', email: 'shilpagoyal511@gmail.com' }
+      ];
+    }
     const owners = [
       { name: 'JP - Monika Sain (Sub-Admin)', email: 'monikasain223@gmail.com' },
       { name: 'JP - Karishma Gangwal (Jagatpura / Sanganer)', email: 'gangwalkarishma59@gmail.com' },
-      { name: 'JP - Komal Rathore (Franchise Desk)', email: 'kanishkakanwar1122@gmail.com' },
-      { name: 'JP - Dev Rathore (Franchise Desk)', email: 'rathoredev136@gmail.com' },
-      { name: 'PN - Shital Shailendra (Partner)', email: 'shital.shailendraw@gmail.com' },
+      { name: 'PN - Shital Waray (Partner)', email: 'shital.shailendraw@gmail.com' },
       { name: 'Branch Desk (Unassigned)', email: '' }
     ];
     return rbac.scope === 'OWN_FRANCHISE_BRANCH' ? owners.slice(-2) : owners;
@@ -608,12 +779,19 @@ function mountV10777WhatsappChatInboxRoutes(app, deps = {}) {
     const branchFilter = cleanStr(req.query.branch || 'ALL');
     const unreadOnly = String(req.query.unreadOnly || '') === '1' || cleanLow(req.query.status) === 'unread';
 
-    // Sync any DB-persisted threads using strict SQL branch = ANY($1) for branch-scoped roles
+    // Sync any DB-persisted threads using strict SQL two-way lead_type + branch = ANY($1) isolation
     if (pool) {
       try {
-        const sqlRes = rbac.scope === 'ALL_BRANCHES'
-          ? await pool.query(`SELECT * FROM samyak_v10777_chat_threads ORDER BY last_message_at DESC LIMIT 200`)
-          : await pool.query(`SELECT * FROM samyak_v10777_chat_threads WHERE branch = ANY($1::text[]) ORDER BY last_message_at DESC LIMIT 200`, [rbac.allowedBranches]);
+        let sqlRes;
+        if (rbac.leadTypeScope === 'FRANCHISE_ONLY') {
+          sqlRes = await pool.query(`SELECT * FROM samyak_v10777_chat_threads WHERE lead_type = 'FRANCHISE' ORDER BY last_message_at DESC LIMIT 200`);
+        } else if (rbac.scope === 'ALL_BRANCHES' && rbac.leadTypeScope === 'ALL') {
+          sqlRes = await pool.query(`SELECT * FROM samyak_v10777_chat_threads ORDER BY last_message_at DESC LIMIT 200`);
+        } else if (rbac.scope === 'ALL_BRANCHES') {
+          sqlRes = await pool.query(`SELECT * FROM samyak_v10777_chat_threads WHERE COALESCE(lead_type, 'STUDENT') <> 'FRANCHISE' ORDER BY last_message_at DESC LIMIT 200`);
+        } else {
+          sqlRes = await pool.query(`SELECT * FROM samyak_v10777_chat_threads WHERE COALESCE(lead_type, 'STUDENT') <> 'FRANCHISE' AND branch = ANY($1::text[]) ORDER BY last_message_at DESC LIMIT 200`, [rbac.allowedBranches]);
+        }
         for (const r of (sqlRes.rows || [])) {
           if (!STATE_V10777.threadsById.has(r.thread_id)) {
             STATE_V10777.threadsById.set(r.thread_id, {
@@ -622,6 +800,7 @@ function mountV10777WhatsappChatInboxRoutes(app, deps = {}) {
               contactName: cleanStr(r.contact_name),
               branch: cleanStr(r.branch),
               entityType: cleanStr(r.entity_type || 'STUDENT'),
+              leadType: cleanStr(r.lead_type || (cleanStr(r.entity_type).toUpperCase() === 'FRANCHISE_LEAD' ? 'FRANCHISE' : 'STUDENT')),
               matchedStudentId: cleanStr(r.matched_student_id || ''),
               matchedLeadId: cleanStr(r.matched_lead_id || ''),
               assignedOwnerName: cleanStr(r.assigned_owner_name || ''),
@@ -666,6 +845,7 @@ function mountV10777WhatsappChatInboxRoutes(app, deps = {}) {
       allowedBranches: rbac.allowedBranches,
       rbac: {
         scope: rbac.scope,
+        leadTypeScope: rbac.leadTypeScope || 'STUDENT_ONLY',
         roleLabel: rbac.roleLabel,
         allowedBranches: rbac.allowedBranches,
         canAssign: rbac.canAssign,
@@ -701,10 +881,11 @@ function mountV10777WhatsappChatInboxRoutes(app, deps = {}) {
       return res.status(404).json({ ok: false, error: `10777 Chat thread ${tid} not found.` });
     }
     if (!assertThreadAccess(rbac, thread)) {
+      const denied = getDeniedThreadPayloadV10777(rbac, thread);
       return res.status(403).json({
         ok: false,
-        code: 'V10777_CROSS_BRANCH_FORBIDDEN',
-        error: `Branch isolation: Thread belongs to ${thread.branch}, outside your allowed branches.`
+        code: denied.code,
+        error: denied.error
       });
     }
 
@@ -757,10 +938,11 @@ function mountV10777WhatsappChatInboxRoutes(app, deps = {}) {
       return res.status(404).json({ ok: false, error: `10777 Chat thread ${tid} not found.` });
     }
     if (!assertThreadAccess(rbac, thread)) {
+      const denied = getDeniedThreadPayloadV10777(rbac, thread);
       return res.status(403).json({
         ok: false,
-        code: 'V10777_CROSS_BRANCH_FORBIDDEN',
-        error: `Branch isolation: Cannot reply to ${thread.branch} thread outside your authorized branches.`
+        code: denied.code,
+        error: denied.error
       });
     }
 
@@ -855,10 +1037,10 @@ function mountV10777WhatsappChatInboxRoutes(app, deps = {}) {
       if (pool) {
         pool.query(
           `INSERT INTO samyak_v10777_chat_threads
-             (thread_id, mobile10, contact_name, branch, entity_type, matched_student_id, matched_lead_id, assigned_owner_name, assigned_owner_email, status, unread_count, last_message_at, updated_at)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,0,NOW(),NOW())
-           ON CONFLICT (thread_id) DO UPDATE SET unread_count = 0, last_message_at = NOW(), updated_at = NOW()`,
-          [thread.threadId, thread.mobile10, thread.contactName, thread.branch, thread.entityType || 'STUDENT', thread.matchedStudentId || '', thread.matchedLeadId || '', thread.assignedOwnerName || '', thread.assignedOwnerEmail || '', thread.status || 'OPEN']
+             (thread_id, mobile10, contact_name, branch, entity_type, lead_type, matched_student_id, matched_lead_id, assigned_owner_name, assigned_owner_email, status, unread_count, last_message_at, updated_at)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,0,NOW(),NOW())
+           ON CONFLICT (thread_id) DO UPDATE SET lead_type = EXCLUDED.lead_type, unread_count = 0, last_message_at = NOW(), updated_at = NOW()`,
+          [thread.threadId, thread.mobile10, thread.contactName, thread.branch, thread.entityType || 'STUDENT', isFranchiseThreadV10777(thread) ? 'FRANCHISE' : 'STUDENT', thread.matchedStudentId || '', thread.matchedLeadId || '', thread.assignedOwnerName || '', thread.assignedOwnerEmail || '', thread.status || 'OPEN']
         ).catch(() => {});
         pool.query(
           `INSERT INTO samyak_v10777_chat_messages (msg_id, thread_id, direction, sender, body, template_id, delivery_status, created_at_ist)
@@ -902,10 +1084,11 @@ function mountV10777WhatsappChatInboxRoutes(app, deps = {}) {
       return res.status(404).json({ ok: false, error: `10777 Chat thread ${tid} not found.` });
     }
     if (!assertThreadAccess(rbac, thread)) {
+      const denied = getDeniedThreadPayloadV10777(rbac, thread);
       return res.status(403).json({
         ok: false,
-        code: 'V10777_CROSS_BRANCH_FORBIDDEN',
-        error: `Branch isolation: Cannot assign thread for ${thread.branch}.`
+        code: denied.code,
+        error: denied.error
       });
     }
     const b = req.body || {};
@@ -964,11 +1147,29 @@ function mountV10777WhatsappChatInboxRoutes(app, deps = {}) {
     const b = req.body || {};
     const studentId = cleanStr(b.studentId || b.enrolmentId || '');
     const leadId = cleanStr(b.leadId || '');
+    const requestedLeadType = cleanStr(b.leadType || b.entityType || '').toUpperCase();
+    const isFranReq = requestedLeadType === 'FRANCHISE' || requestedLeadType === 'FRANCHISE_LEAD' || /^FRAN-B2B-/i.test(leadId);
     const mobile10 = cleanStr(b.mobile || b.mobile10 || '').replace(/\D/g, '').slice(-10);
     const contactName = cleanStr(b.name || b.studentName || b.contactName || 'Samyak Contact');
-    const branch = cleanStr(b.branch || (rbac.allowedBranches[0] !== 'ALL' ? rbac.allowedBranches[0] : 'RJ - Jaipur - Corporate Office'));
+    const branch = cleanStr(b.branch || (rbac.allowedBranches[0] !== 'ALL' && rbac.allowedBranches[0] !== 'FRANCHISE_ALL' ? rbac.allowedBranches[0] : 'RJ - Jaipur - Corporate Office'));
 
-    if (rbac.scope !== 'ALL_BRANCHES' && !branchMatchesAllowedV10777(branch, rbac.allowedBranches, samyakV700)) {
+    // Two-Way Hard Isolation on ensure:
+    if (rbac.leadTypeScope === 'FRANCHISE_ONLY' && !isFranReq) {
+      return res.status(403).json({
+        ok: false,
+        code: 'FRANCHISE_TEAM_STUDENT_CHAT_ISOLATED',
+        error: 'Two-Way Hard Isolation: Franchise Team cannot open Student 10777 WhatsApp threads.'
+      });
+    }
+    if (rbac.leadTypeScope === 'STUDENT_ONLY' && isFranReq) {
+      return res.status(403).json({
+        ok: false,
+        code: 'NON_FRANCHISE_TEAM_B2B_CHAT_ISOLATED',
+        error: 'Two-Way Hard Isolation: Non-Franchise Team accounts cannot open Franchise B2B 10777 threads.'
+      });
+    }
+
+    if (rbac.scope !== 'ALL_BRANCHES' && rbac.scope !== 'FRANCHISE_TEAM_ALL' && !branchMatchesAllowedV10777(branch, rbac.allowedBranches, samyakV700)) {
       return res.status(403).json({
         ok: false,
         code: 'V10777_CROSS_BRANCH_FORBIDDEN',
@@ -992,8 +1193,9 @@ function mountV10777WhatsappChatInboxRoutes(app, deps = {}) {
         mobile10: mobile10 || '9000000000',
         contactName,
         branch,
-        entityType: studentId ? 'STUDENT' : 'LEAD',
-        matchedStudentId: studentId,
+        entityType: isFranReq ? 'FRANCHISE_LEAD' : (studentId ? 'STUDENT' : 'LEAD'),
+        leadType: isFranReq ? 'FRANCHISE' : 'STUDENT',
+        matchedStudentId: isFranReq ? '' : studentId,
         matchedLeadId: leadId,
         assignedOwnerName: cleanStr(viewer.displayName || viewer.email),
         assignedOwnerEmail: cleanLow(viewer.email),

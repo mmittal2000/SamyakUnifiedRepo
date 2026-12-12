@@ -489,12 +489,21 @@ function mountSamyakV1040AllInOneEngine(app, deps) {
       } catch (_e2) {}
     }
 
+    const viewerFull = (samyakV700 && typeof samyakV700.classifyViewerAccessV700 === 'function')
+      ? samyakV700.classifyViewerAccessV700(id.email, '', id.email)
+      : {};
+    const isCmd1040 = Boolean(id.isRealCmd || viewerFull.isEffectiveCmd || viewerFull.isCmd);
+    const isFranTeam1040 = Boolean(!isCmd1040 && (viewerFull.isFranchiseTeamMember || viewerFull.isFranchiseTeam));
+    const allowStudentIntel = isCmd1040 || !isFranTeam1040;
+    const allowFranchiseIntel = isCmd1040 || isFranTeam1040;
+
     return res.json({
       ok: true,
       version: 'v10.4.1',
       generatedAtIst: nowIstV1040(),
       sixMonthArchiveCutoffYmd: cutoff6Mo,
-      studentLeadsIntel: {
+      isolationMode: isCmd1040 ? 'CMD_ALL' : (isFranTeam1040 ? 'FRANCHISE_ONLY' : 'STUDENT_ONLY'),
+      studentLeadsIntel: allowStudentIntel ? {
         helplineWhatsApp: '9.105.106.105',
         activePipelineCount: stuTotalActive,
         callNowHotUnder15mQueue: stuHotSla,
@@ -510,8 +519,8 @@ function mountSamyakV1040AllInOneEngine(app, deps) {
           { touchDay: 'Day 2', channel: 'WA 9.105.106.105', action: 'Share City-Matched Verified Placement Hall-of-Fame Story & 1-on-1 Lab Slot Invite' },
           { touchDay: 'Day 5', channel: 'Senior Counselor Call', action: 'Parent + Student Career Roadmap Call + No-Cost EMI Seat Confirmation' }
         ]
-      },
-      franchiseLeadsIntel: {
+      } : null,
+      franchiseLeadsIntel: allowFranchiseIntel ? {
         investorWhatsApp: '74138.50777',
         activeInvestorPipelineCount: franTotalActive,
         hotLoiAndVisitStageCount: franHotLoiStage,
@@ -525,7 +534,7 @@ function mountSamyakV1040AllInOneEngine(app, deps) {
           { stage: '3. Zoom ROI Walkthrough & Flagship Visit', action: 'Live Samyak One Portal Demo showing automated zero-leakage partner governance' },
           { stage: '4. LOI & Token Closure', action: 'Lock 6-digit PIN territory & launch 38-point Onboarding Checklist' }
         ]
-      }
+      } : null
     });
   });
 

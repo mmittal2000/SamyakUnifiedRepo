@@ -1350,12 +1350,22 @@
 
   function canCreateFranchiseB2bLeadV982() {
     const v = getViewer982();
-    const rLow = String(v.role || '').toLowerCase();
-    if (v.isPartner && !v.canViewAllBranches) return false;
-    if (v.isEffectiveCmd || v.isSubAdmin || v.isCmd || v.isRealAuthCmd) return true;
-    if (rLow.includes('franchise') || rLow.includes('bdm')) return true;
-    if (typeof window.canViewerSeeFranchiseB2bLeadsV854 === 'function' && window.canViewerSeeFranchiseB2bLeadsV854(v)) return true;
-    return false;
+    if (!v || v.isPartner) return false;
+    if (v.isEffectiveCmd || v.isCmd || v.isRealAuthCmd) return true;
+    if (typeof window.canViewerSeeFranchiseB2bLeadsV854 === 'function') {
+      return Boolean(window.canViewerSeeFranchiseB2bLeadsV854(v));
+    }
+    return Boolean(v.isFranchiseTeamMember || v.isFranchiseTeam);
+  }
+
+  function canCreateStudentLeadV982() {
+    const v = getViewer982();
+    if (!v) return false;
+    if (v.isEffectiveCmd || v.isCmd || v.isRealAuthCmd) return true;
+    if (v.isFranchiseTeamMember || v.isFranchiseTeam || (typeof window.isFranchiseTeamMemberUi === 'function' && window.isFranchiseTeamMemberUi(v))) {
+      return false;
+    }
+    return true;
   }
 
   function buildScopedBranchesHtmlV982(selectedBranch) {
@@ -1392,9 +1402,12 @@
     await ensureMasterDropdownsLoadedV982(false);
     const activeTab = String((window.STATE && window.STATE.activeTab) || '').toUpperCase();
     const canFran = canCreateFranchiseB2bLeadV982();
+    const canStu = canCreateStudentLeadV982();
 
-    if (preferredMechanism === 'FRANCHISE_B2B' && canFran) activeLeadMechanismModal982 = 'FRANCHISE_B2B';
-    else if (preferredMechanism === 'STUDENT_COURSE') activeLeadMechanismModal982 = 'STUDENT_COURSE';
+    if (canFran && !canStu) activeLeadMechanismModal982 = 'FRANCHISE_B2B';
+    else if (canStu && !canFran) activeLeadMechanismModal982 = 'STUDENT_COURSE';
+    else if (preferredMechanism === 'FRANCHISE_B2B' && canFran) activeLeadMechanismModal982 = 'FRANCHISE_B2B';
+    else if (preferredMechanism === 'STUDENT_COURSE' && canStu) activeLeadMechanismModal982 = 'STUDENT_COURSE';
     else activeLeadMechanismModal982 = (activeTab === 'FRANCHISE' && canFran) ? 'FRANCHISE_B2B' : 'STUDENT_COURSE';
 
     renderUnifiedStandardLeadModalDomV982();
@@ -1403,6 +1416,8 @@
   window.openInlineNewLeadEnquiryV970 = function () { return window.openUnifiedStandardLeadModalV982(); };
   window.smyk854OpenQuickAddModal = function () { return window.openUnifiedStandardLeadModalV982('FRANCHISE_B2B'); };
   window.switchLeadMechanismModalV982 = function (mech) {
+    if (mech === 'FRANCHISE_B2B' && !canCreateFranchiseB2bLeadV982()) return;
+    if (mech !== 'FRANCHISE_B2B' && !canCreateStudentLeadV982()) return;
     activeLeadMechanismModal982 = mech;
     renderUnifiedStandardLeadModalDomV982();
   };

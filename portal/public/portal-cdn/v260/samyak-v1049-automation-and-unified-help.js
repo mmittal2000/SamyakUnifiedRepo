@@ -431,11 +431,39 @@
     }
   }
 
+  var FRANCHISE_TEAM_CORE_5_EMAILS_UI = {
+    'rathoredev136@gmail.com': 1,
+    'dev@samyakinfotech.com': 1,
+    'partner@samyakinfotech.com': 1,
+    'kanishkakanwar1122@gmail.com': 1,
+    'komal@samyakinfotech.com': 1,
+    'komalkumawat96728@gmail.com': 1,
+    'karansin6563@gmail.com': 1,
+    'speedwapen@gmail.com': 1,
+    'gautamjain.prince@gmail.com': 1,
+    'gautamjain.samyak@gmail.com': 1,
+    'shilpagoyal511@gmail.com': 1,
+    'shilpagoyal.samyak@gmail.com': 1,
+    'goyalshilpa859@gmail.com': 1
+  };
+
+  window.isFranchiseTeamMemberUi = function (optViewer) {
+    var v = getActiveViewerObjV10777(optViewer);
+    var em = String((v && v.email) || getViewerEmail() || '').trim().toLowerCase();
+    if (!em || v.isEffectiveCmd || v.isCmd || v.isPartner) return false;
+    if (FRANCHISE_TEAM_CORE_5_EMAILS_UI[em]) return true;
+    if (v.isFranchiseTeamMember || v.isFranchiseTeam) return true;
+    var rLow = ((Array.isArray(v.rolesArray) ? v.rolesArray.join(' ') : '') + ' ' + String(v.effectiveRole || v.role || '')).toLowerCase();
+    return /\bfranchise[\s_-]*(team|bdm|head|desk|sales)\b/.test(rLow);
+  };
+
   /**
    * Strict Frontend RBAC Gate (mirrors server classifyV10777ChatRbac):
-   * - CMD / Admin / Sub-Admin (incl. Monika): TRUE (all branches)
-   * - Branch Counselor / Branch Manager / Center Head (incl. multi-branch Karishma): TRUE
-   * - Franchise / Partner / Franchise Team: TRUE
+   * - CMD: TRUE (all branches + both Franchise & Student threads)
+   * - Franchise Team (Dev, Komal, Karan, Gautam, Shilpa + role): TRUE (FRANCHISE_ONLY team-wide threads)
+   * - Sub-Admin (incl. Monika): TRUE (STUDENT_ONLY all branches)
+   * - Branch Counselor / Branch Manager / Center Head (incl. Karishma): TRUE (STUDENT_ONLY allowed_branches)
+   * - Partner: TRUE (STUDENT_ONLY own Franchise branch)
    * - Faculty / Accounts / Audit / HR / Hiring / Due / Exams / others: FALSE (hidden completely!)
    */
   window.isV10777ChatPermittedUi = function (optViewer) {
@@ -444,6 +472,7 @@
     if (!em) return false;
     if (CMD_OR_SUBADMIN_EMAILS[em] || em === 'monikasain223@gmail.com' || em === 'smilewithmahak@gmail.com') return true;
     if (v.isEffectiveCmd || v.isCmd || v.isSubAdmin) return true;
+    if (window.isFranchiseTeamMemberUi(v)) return true;
 
     var rolesJoined = (Array.isArray(v.rolesArray) ? v.rolesArray.join(' ') : '') + ' ' + String(v.effectiveRole || v.role || '');
     var rLow = rolesJoined.toLowerCase();
@@ -453,10 +482,9 @@
       v.isCounselor ||
       /\b(counselor|counsellor|branch[\s_-]*counselor|branch[\s_-]*manager|center[\s_-]*head|centre[\s_-]*head|front[\s_-]*desk|telecaller|ivr)\b/i.test(rLow)
     );
-    var hasFranchiseDesk = Boolean(v.isFranchiseTeam || /\bfranchise[\s_-]*(team|bdm|head|desk|sales)\b/i.test(rLow));
-    var hasPartner = Boolean(!hasFranchiseDesk && (v.isPartner || /\b(partner|franchisee?|equal[\s_-]*partner)\b/i.test(rLow)));
+    var hasPartner = Boolean(v.isPartner || /\b(partner|franchisee?|equal[\s_-]*partner)\b/i.test(rLow));
 
-    if (!hasCounselorOrMgr && !hasPartner && !hasFranchiseDesk) {
+    if (!hasCounselorOrMgr && !hasPartner) {
       return false;
     }
     if (em === 'slsharma365@gmail.com' && !hasCounselorOrMgr && !hasPartner) return false;
@@ -812,7 +840,7 @@
     subEl.textContent = thread.branch + (thread.matchedStudentId ? ' · Student ' + thread.matchedStudentId : (thread.matchedLeadId ? ' · Lead ' + thread.matchedLeadId : ''));
 
     actEl.innerHTML = '';
-    if (thread.matchedStudentId) {
+    if (thread.matchedStudentId && (!__v10777State.rbac || __v10777State.rbac.leadTypeScope !== 'FRANCHISE_ONLY')) {
       var s360Btn = document.createElement('button');
       s360Btn.type = 'button';
       s360Btn.className = 'smyk10777-btn-360';
@@ -953,9 +981,11 @@
 
         var sub = document.getElementById('smyk10777ScopeSub');
         if (sub && d.rbac) {
-          var scopeTxt = d.rbac.scope === 'ALL_BRANCHES'
-            ? 'All Branches (' + d.rbac.roleLabel + ')'
-            : (d.rbac.allowedBranches || []).join(', ');
+          var scopeTxt = d.rbac.leadTypeScope === 'FRANCHISE_ONLY'
+            ? 'Franchise Team B2B Inbox (All Team Threads · Zero Student Leads)'
+            : (d.rbac.scope === 'ALL_BRANCHES'
+              ? (d.rbac.leadTypeScope === 'ALL' ? 'CMD Executive Oversight (All Threads)' : 'All Branches · Student Inbox (' + d.rbac.roleLabel + ')')
+              : (d.rbac.allowedBranches || []).join(', ') + ' · Student Inbox');
           sub.textContent = 'Scope: ' + scopeTxt + ' · Unread: ' + __v10777State.unreadTotal + ' · Compliance Gate Active';
         }
         updateV10777NavUnreadBadge(__v10777State.unreadTotal);
@@ -1503,12 +1533,24 @@
     {
       id: 'LEADS_QUEUE',
       icon: '📞',
-      title: 'Leads & Enquiries Queue (Hot Follow-Ups)',
-      subtitle: 'Leads → Meritto / Walk-in / Voice AI Enquiries',
-      badge: 'Leads',
+      title: 'Student Leads & Enquiries Queue (Hot Follow-Ups)',
+      subtitle: 'Leads → Meritto / Walk-in / Voice AI Student Enquiries',
+      badge: 'Student Leads',
       requiredTab: 'LEADS',
-      keywords: 'leads enquiry inquiries follow up calling meritto hot lead walkin',
+      canAccess: function (ctx) { return ctx.isCmd || !window.isFranchiseTeamMemberUi(); },
+      keywords: 'leads enquiry inquiries follow up calling meritto hot lead walkin student',
       run: function () { jumpToTabSubtabV1051('LEADS'); }
+    },
+    {
+      id: 'FRANCHISE_B2B_LEADS_CRM',
+      icon: '🤝',
+      title: 'Franchise B2B Leads CRM (Team-Wide Pipeline)',
+      subtitle: 'Franchise → All Franchise / Investor B2B Inquiries & Meritto Pipeline',
+      badge: 'Franchise Leads',
+      allowAlways: true,
+      canAccess: function (ctx) { return ctx.isCmd || window.isFranchiseTeamMemberUi(); },
+      keywords: 'franchise b2b leads investor inquiry meritto territory dev komal karan gautam shilpa',
+      run: function () { jumpToTabSubtabV1051('FRANCHISE', 'FRANCHISE_LEADS_CRM'); }
     },
     {
       id: 'MY_ACTIONS_TASKS',

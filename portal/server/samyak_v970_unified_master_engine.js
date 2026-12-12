@@ -821,6 +821,13 @@ function registerSamyakV970UnifiedMasterEngine(app, deps = {}) {
   const handleInlineLeadCreateV970 = async (req, res) => {
     const b = req.body || {};
     const viewer = resolveViewer(req, b);
+    if (viewer && !viewer.isEffectiveCmd && (viewer.isFranchiseTeamMember || viewer.isFranchiseTeam)) {
+      return res.status(403).json({
+        ok: false,
+        code: 'FRANCHISE_TEAM_STUDENT_LEADS_ISOLATED',
+        error: 'Two-Way Hard Isolation: Franchise Team accounts cannot create Student Course Leads.'
+      });
+    }
     const studentName = cleanStr(b.studentName || b.name);
     const mobile10 = cleanStr(b.mobile || b.mobile10).replace(/\D+/g, '').slice(-10);
     const gmailId = cleanLow(b.gmailId || b.emailId || b.studentEmail || '');

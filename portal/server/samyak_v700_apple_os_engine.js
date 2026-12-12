@@ -457,7 +457,7 @@ function classifyViewerAccessV700(rawEmail, overrideRole, rawRealEmail) {
     ['LEADS', 'STUDENTS', 'FRANCHISE', 'ACCOUNTS', 'HR', 'HIRING', 'FACULTY_LMS', 'OPERATIONS', 'INFRA', 'PROJECTS', 'DM', 'TASKS', 'HISAB', 'ADMIN'].forEach(t => tabSet.add(t));
   } else {
     if (isPartner) ['LEADS', 'STUDENTS', 'FRANCHISE', 'FACULTY_LMS', 'HIRING', 'OPERATIONS', 'DM', 'TASKS'].forEach(t => tabSet.add(t));
-    if (isFranchiseTeam) ['FRANCHISE', 'STUDENTS', 'LEADS', 'FACULTY_LMS', 'OPERATIONS', 'DM', 'TASKS'].forEach(t => tabSet.add(t));
+    if (isFranchiseTeam) ['FRANCHISE', 'STUDENTS', 'FACULTY_LMS', 'OPERATIONS', 'DM', 'TASKS'].forEach(t => tabSet.add(t));
     if (isAccounts) ['STUDENTS', 'ACCOUNTS', 'FRANCHISE', 'HR', 'OPERATIONS', 'HISAB', 'TASKS'].forEach(t => tabSet.add(t));
     if (isHrHead) ['HR', 'HIRING', 'STUDENTS', 'FACULTY_LMS', 'OPERATIONS', 'TASKS'].forEach(t => tabSet.add(t));
     if (isAudit) ['STUDENTS', 'ACCOUNTS', 'FACULTY_LMS', 'OPERATIONS', 'DM', 'TASKS'].forEach(t => tabSet.add(t));
@@ -511,6 +511,9 @@ function classifyViewerAccessV700(rawEmail, overrideRole, rawRealEmail) {
     isAccounts,
     isAudit,
     isFranchiseTeam,
+    isFranchiseTeamMember: Boolean(!isEffectiveCmd && (isFranchiseTeam || v760Engine.FRANCHISE_TEAM_CORE_5_EMAILS_V1056.has(email))),
+    canSeeFranchiseB2bLeads: Boolean(isEffectiveCmd || ((isFranchiseTeam || v760Engine.FRANCHISE_TEAM_CORE_5_EMAILS_V1056.has(email)) && !isFranchiseSupportOnly)),
+    canSeeStudentLeads: Boolean(isEffectiveCmd || !(isFranchiseTeam || v760Engine.FRANCHISE_TEAM_CORE_5_EMAILS_V1056.has(email))),
     isFranchisePartnerScoped,
     isFranchiseHead,
     isFranchiseSupportOnly,
@@ -551,7 +554,10 @@ function classifyViewerAccessV700(rawEmail, overrideRole, rawRealEmail) {
   if (!Array.isArray(_outViewer880.allowedTabs)) _outViewer880.allowedTabs = ['HOME', 'TASKS'];
   // Every user gets My Actions (TASKS); every active branch user gets LEADS; Afroz gets DM; Ankit & Zahid get OPERATIONS!
   if (!_outViewer880.allowedTabs.includes('TASKS')) _outViewer880.allowedTabs.push('TASKS');
-  if ((isPartner || isNewLeadsIvr || /counselor|counsellor|branch|center\s*head|centre\s*head|manager|telecaller|franchise|ivr/i.test(cleanStr(rawRole) + ' ' + cleanStr(rawRoleFromRecord))) && !_outViewer880.allowedTabs.includes('LEADS')) {
+  const _isStrictFranchiseIsolatedV1056 = Boolean(!isEffectiveCmd && (isFranchiseTeam || v760Engine.FRANCHISE_TEAM_CORE_5_EMAILS_V1056.has(email)));
+  if (_isStrictFranchiseIsolatedV1056) {
+    _outViewer880.allowedTabs = _outViewer880.allowedTabs.filter(t => t !== 'LEADS');
+  } else if ((isPartner || isNewLeadsIvr || /counselor|counsellor|branch|center\s*head|centre\s*head|manager|telecaller|ivr/i.test(cleanStr(rawRole) + ' ' + cleanStr(rawRoleFromRecord))) && !_outViewer880.allowedTabs.includes('LEADS')) {
     _outViewer880.allowedTabs.push('LEADS');
   }
   if ((_outViewer880.isAdmissionFormsEligibleV1053 || isCmd || isSubAdmin || isPartner || /counselor|counsellor|branch|center\s*head|centre\s*head|manager|franchise|partner|admin|cmd|due/i.test(cleanStr(rawRole) + ' ' + cleanStr(rawRoleFromRecord))) && !_outViewer880.allowedTabs.includes('STUDENTS')) {
@@ -2759,6 +2765,28 @@ function buildInfraAndOpsWorkspaceV700() {
 }
 
 function buildLeadsMerittoWorkspaceV700(viewer) {
+  // Two-Way Hard Isolation (Direction A): Franchise Team sees ZERO Student Leads!
+  if (viewer && !viewer.isEffectiveCmd && (viewer.isFranchiseTeamMember || viewer.isFranchiseTeam || v760Engine.isFranchiseTeamMemberV1056(viewer))) {
+    return {
+      isolated: true,
+      code: 'FRANCHISE_TEAM_STUDENT_LEADS_ISOLATED',
+      merittoIntelSummary: {
+        indexedVaultLeads: 0,
+        verifiedHistoricalConversions: 0,
+        liveActiveCrmLeads: 0,
+        liveHotCallNowQueue: 0,
+        liveFollowUpsQueue: 0,
+        liveRevivalQueue: 0,
+        liveQuotedPipelineRs: 0,
+        minedWinningPatterns: 0,
+        feeQuoteConversionLift: '—',
+        branchVisitConversionLift: '—',
+        slaTargetMinutes: 15,
+        coldLostReactivationPool: 0
+      },
+      items: []
+    };
+  }
   const leadsList = Array.isArray(seedHiringHrV690.liveLeads) ? seedHiringHrV690.liveLeads : [
     { id: 'LD-9081', name: 'kartik sharma', course: 'ADDA — Data Analytics & AI', branch: 'RJ - Jaipur - Vaishali Nagar', source: 'Meritto Web Inquiry', stage: 'HOT_VISIT_TODAY', ageMin: 6, aiCoach: 'Quote Metro Fee ₹38,500 + NSDC/QR Cert upfront (4.4x conversion lift) & lock 5 PM counseling slot (6.7x lift)!' },
     { id: 'LD-9082', name: 'Neha Rathore', course: 'TallyPrime with GST', branch: 'RJ - Jaipur - Pratap Nagar', source: 'Google Maps Call', stage: 'FEE_QUOTED', ageMin: 11, aiCoach: 'Send 4-Page TallyPrime Brochure PDF on WhatsApp & invite for Expert Career Counselling today.' },
@@ -3473,6 +3501,15 @@ function mountV700Routes(app, getPool) {
 
   app.get('/api/v70/leads', async (req, res) => {
     const viewer = classifyViewerAccessV700(req.query.email || req.headers['x-samyak-user'], req.query.viewAsRole);
+    if (!viewer.isEffectiveCmd && (viewer.isFranchiseTeamMember || viewer.isFranchiseTeam || v760Engine.isFranchiseTeamMemberV1056(viewer))) {
+      return res.status(403).json({
+        ok: false,
+        code: 'FRANCHISE_TEAM_STUDENT_LEADS_ISOLATED',
+        error: 'Two-Way Hard Isolation: Franchise Team accounts cannot access Student Leads or Student Inquiries.',
+        items: [],
+        totalMatched: 0
+      });
+    }
     const base = buildLeadsMerittoWorkspaceV700(viewer);
     const dbPool = typeof getPool === 'function' ? getPool() : null;
 
@@ -3873,6 +3910,13 @@ function mountV700Routes(app, getPool) {
   app.post('/api/v70/leads/quick-update', async (req, res) => {
     const b = req.body || {};
     const viewer = classifyViewerAccessV700(b.email || req.query.email || req.headers['x-samyak-user']);
+    if (!viewer.isEffectiveCmd && (viewer.isFranchiseTeamMember || viewer.isFranchiseTeam || v760Engine.isFranchiseTeamMemberV1056(viewer))) {
+      return res.status(403).json({
+        ok: false,
+        code: 'FRANCHISE_TEAM_STUDENT_LEADS_ISOLATED',
+        error: 'Two-Way Hard Isolation: Franchise Team accounts cannot modify Student Leads.'
+      });
+    }
     const leadId = cleanStr(b.leadId || b.id);
     if (!leadId) return res.status(400).json({ ok: false, error: 'leadId is required' });
 
@@ -3948,6 +3992,14 @@ function mountV700Routes(app, getPool) {
 
   app.get('/api/v73/leads/:leadId/timeline', async (req, res) => {
     const viewer = classifyViewerAccessV700(req.query.email || req.headers['x-samyak-user'], req.query.viewAsRole);
+    if (!viewer.isEffectiveCmd && (viewer.isFranchiseTeamMember || viewer.isFranchiseTeam || v760Engine.isFranchiseTeamMemberV1056(viewer))) {
+      return res.status(403).json({
+        ok: false,
+        code: 'FRANCHISE_TEAM_STUDENT_LEADS_ISOLATED',
+        error: 'Two-Way Hard Isolation: Franchise Team accounts cannot view Student Lead timelines.',
+        events: []
+      });
+    }
     const lid = String(req.params.leadId || '').trim();
     const base = buildLeadsMerittoWorkspaceV700(viewer);
     const found = (base.items || []).find(x => String(x.id || x.leadId) === lid) || {
@@ -3993,6 +4045,13 @@ function mountV700Routes(app, getPool) {
 
   app.post('/api/v73/leads/:leadId/timeline', express.json(), async (req, res) => {
     const viewer = classifyViewerAccessV700((req.body && req.body.email) || req.headers['x-samyak-user'], '');
+    if (!viewer.isEffectiveCmd && (viewer.isFranchiseTeamMember || viewer.isFranchiseTeam || v760Engine.isFranchiseTeamMemberV1056(viewer))) {
+      return res.status(403).json({
+        ok: false,
+        code: 'FRANCHISE_TEAM_STUDENT_LEADS_ISOLATED',
+        error: 'Two-Way Hard Isolation: Franchise Team accounts cannot post to Student Lead timelines.'
+      });
+    }
     const lid = String(req.params.leadId || '').trim();
     const note = String((req.body && req.body.summary) || '').trim().slice(0, 600);
     const evType = String((req.body && req.body.type) || 'COUNSELOR_FOLLOWUP').trim().toUpperCase();

@@ -5805,23 +5805,31 @@ async function renderInfraStage(stage) {
 
   async function renderLeadsStage(stage) {
     const viewer854 = (STATE.bootstrap && STATE.bootstrap.viewer) || STATE.viewer || {};
+    const isCmd854 = Boolean(viewer854.isEffectiveCmd || viewer854.isCmd);
+    const isFranTeamOnly854 = Boolean(!isCmd854 && (viewer854.isFranchiseTeamMember || viewer854.isFranchiseTeam || (typeof window.isFranchiseTeamMemberUi === 'function' && window.isFranchiseTeamMemberUi(viewer854))));
     const canSeeFranB2b854 = !viewer854.isPartner && typeof window.canViewerSeeFranchiseB2bLeadsV854 === 'function' && window.canViewerSeeFranchiseB2bLeadsV854(viewer854);
-    const sub = STATE.leadsSubTab || 'QUEUE';
+    const sub = isFranTeamOnly854 ? 'FRANCHISE_B2B_CRM' : (STATE.leadsSubTab || 'QUEUE');
+
+    // Direction A Hard Isolation: Franchise Team NEVER sees Student Leads — render ONLY Franchise B2B Leads!
     if (sub === 'FRANCHISE_B2B_CRM' && canSeeFranB2b854) {
       stage.innerHTML = `
         ${renderAdminBranchScopeBarV733()}
         <div class="smyk700-subtab-tray">
-          <button class="smyk700-subtab-btn" onclick="STATE.leadsSubTab='QUEUE';renderActiveStage()">🔥 Student Leads &amp; 360° Workbench</button>
-          <button class="smyk700-subtab-btn active" onclick="STATE.leadsSubTab='FRANCHISE_B2B_CRM';renderActiveStage()">🤝 Franchise B2B Leads (Meritto) <span class="smyk700-subtab-cnt">9,429</span></button>
-          <button class="smyk700-subtab-btn" onclick="STATE.leadsSubTab='MERITTO_SCORECARD';renderActiveStage()">📊 Student Meritto 1.32L Intel</button>
-          <button class="smyk700-subtab-btn" onclick="STATE.leadsSubTab='VOICE_STUDIO';renderActiveStage()">🎙️ Live 2-Way Human Voice AI Studio</button>
-          <button class="smyk700-subtab-btn" onclick="if(window.openInlineNewLeadEnquiryV970)window.openInlineNewLeadEnquiryV970();else window.navV700('LEADS','QUEUE')">➕ New Lead / Enquiry</button>
+          ${!isFranTeamOnly854 ? `<button class="smyk700-subtab-btn" onclick="STATE.leadsSubTab='QUEUE';renderActiveStage()">🔥 Student Leads &amp; 360° Workbench</button>` : ''}
+          <button class="smyk700-subtab-btn active" onclick="STATE.leadsSubTab='FRANCHISE_B2B_CRM';renderActiveStage()">🤝 Franchise B2B Leads (Team-Wide) <span class="smyk700-subtab-cnt">9,429</span></button>
+          ${!isFranTeamOnly854 ? `<button class="smyk700-subtab-btn" onclick="STATE.leadsSubTab='MERITTO_SCORECARD';renderActiveStage()">📊 Student Meritto 1.32L Intel</button>` : ''}
+          ${!isFranTeamOnly854 ? `<button class="smyk700-subtab-btn" onclick="STATE.leadsSubTab='VOICE_STUDIO';renderActiveStage()">🎙️ Live 2-Way Human Voice AI Studio</button>` : ''}
+          <button class="smyk700-subtab-btn" onclick="if(window.smyk854OpenQuickAddModal)window.smyk854OpenQuickAddModal();else window.navV700('FRANCHISE')">➕ New Franchise B2B Lead</button>
         </div>
         <div id="smyk854LeadsStageHost"></div>
       `;
       if (typeof window.renderFranchiseMerittoB2bWorkspaceV854 === 'function') {
         return window.renderFranchiseMerittoB2bWorkspaceV854('smyk854LeadsStageHost');
       }
+      return;
+    }
+    if (isFranTeamOnly854) {
+      stage.innerHTML = `<div class="card700" style="border-top:4px solid #dc2626;"><h3>🔒 Student Leads Isolated (Franchise Team Policy)</h3><p>Franchise Team accounts only access Franchise B2B Leads &amp; Franchise 10777 WhatsApp Threads.</p></div>`;
       return;
     }
     if (sub === 'VOICE_STUDIO') {
@@ -6135,7 +6143,7 @@ async function renderInfraStage(stage) {
                         <button type="button" class="btn700 btn700-blue" style="padding:4px 8px;font-size:11.2px;" onclick="window.openLead360TimelineDrawerV730('${esc(lid)}','${esc(nm)}','${esc(crs)}','${esc(br)}')">🕒 Timeline (${l.timelineCount || 3})</button>
                         <button type="button" class="btn700 btn700-violet" style="padding:4px 8px;font-size:11.2px;" onclick="window.launchLeadAiVoiceCallV730('${esc(lid)}','${esc(nm)}','${esc(crs)}','${esc(br)}')">🎙️ AI Call</button>
                         <button type="button" class="btn700 btn700-emerald" style="padding:4px 8px;font-size:11.2px;" onclick="window.dialLeadViaTelephonyV730('${esc(lid)}','${esc(nm)}','${esc(br)}')">📞 Dial</button>
-                        ${(typeof window.isV10777ChatPermittedUi === 'function' && window.isV10777ChatPermittedUi()) ? `<button type="button" class="btn700 btn700-emerald" style="padding:4px 8px;font-size:11.2px;background:#0f766e;" data-lead-id="${esc(lid)}" data-contact-name="${esc(nm)}" data-branch="${esc(br)}" data-mobile="${esc(l.mobileFull || l.mobile || l.phone || '')}" onclick="window.open10777ChatForEntityV10777(this)">💬 Chat on 10777</button>` : ''}
+                        ${(typeof window.isV10777ChatPermittedUi === 'function' && window.isV10777ChatPermittedUi() && !(typeof window.isFranchiseTeamMemberUi === 'function' && window.isFranchiseTeamMemberUi())) ? `<button type="button" class="btn700 btn700-emerald" style="padding:4px 8px;font-size:11.2px;background:#0f766e;" data-lead-id="${esc(lid)}" data-contact-name="${esc(nm)}" data-branch="${esc(br)}" data-mobile="${esc(l.mobileFull || l.mobile || l.phone || '')}" onclick="window.open10777ChatForEntityV10777(this)">💬 Chat on 10777</button>` : ''}
                         <button type="button" class="btn700 btn700-soft" style="padding:4px 8px;font-size:11.2px;" onclick="window.openLeadInlineNoteEditorV833('${esc(lid)}','${esc(nm)}','${esc(l.counselor || '')}')">✏️ Note</button>
                         <button type="button" class="btn700 btn700-amber" style="padding:4px 8px;font-size:11.2px;" onclick="window.convertLeadToAdmissionV833('${esc(lid)}','${esc(nm)}','${esc(crs)}','${esc(br)}')">➕ Admit</button>
                       </div>
@@ -14651,7 +14659,7 @@ async function renderInfraStage(stage) {
               Total: ${inr830(s.totalFeeRs)} · Paid: <span style="color:#059669;">${inr830(s.paidFeeRs)} (${s.paidPct}%)</span> · Due: <span style="color:${s.balanceDueRs > 0 ? '#d97706' : '#059669'};">${s.balanceDueRs > 0 ? inr830(s.balanceDueRs) : '✓ ₹0'}</span>
             </div>
             <button type="button" class="btn700 btn700-blue" style="padding:6px 11px;font-size:12px;" onclick="window.openUnifiedStudentTimelineV833('${esc830(s.enrolmentId)}','smyk833S360TimelineBox')">🕒 Full Timeline</button>
-            ${(typeof window.isV10777ChatPermittedUi === 'function' && window.isV10777ChatPermittedUi()) ? `<button type="button" class="btn700 btn700-emerald" style="padding:6px 11px;font-size:12px;background:#0f766e;" data-student-id="${esc830(s.enrolmentId)}" data-contact-name="${esc830(s.studentName)}" data-branch="${esc830(s.branch)}" data-mobile="${esc830(s.mobileFull || s.mobile || s.mobileMasked || '')}" onclick="window.open10777ChatForEntityV10777(this)">💬 Chat on 10777</button>` : ''}
+            ${(typeof window.isV10777ChatPermittedUi === 'function' && window.isV10777ChatPermittedUi() && !(typeof window.isFranchiseTeamMemberUi === 'function' && window.isFranchiseTeamMemberUi())) ? `<button type="button" class="btn700 btn700-emerald" style="padding:6px 11px;font-size:12px;background:#0f766e;" data-student-id="${esc830(s.enrolmentId)}" data-contact-name="${esc830(s.studentName)}" data-branch="${esc830(s.branch)}" data-mobile="${esc830(s.mobileFull || s.mobile || s.mobileMasked || '')}" onclick="window.open10777ChatForEntityV10777(this)">💬 Chat on 10777</button>` : ''}
             <button type="button" class="btn700 btn700-soft" onclick="window.closeStudent360DrawerV830()">✕ Close 360°</button>
           </div>
         </div>

@@ -143,20 +143,30 @@
     t._tm = setTimeout(() => { t.style.display = 'none'; }, 4500);
   }
 
+  const FRANCHISE_TEAM_CORE_5_EMAILS_V1056 = new Set([
+    'rathoredev136@gmail.com', 'dev@samyakinfotech.com', 'partner@samyakinfotech.com',
+    'kanishkakanwar1122@gmail.com', 'komal@samyakinfotech.com', 'komalkumawat96728@gmail.com',
+    'karansin6563@gmail.com',
+    'speedwapen@gmail.com', 'gautamjain.prince@gmail.com', 'gautamjain.samyak@gmail.com',
+    'shilpagoyal511@gmail.com', 'shilpagoyal.samyak@gmail.com', 'goyalshilpa859@gmail.com'
+  ]);
+
+  // Two-Way Hard Isolation (Direction B): Strictly CMD & Franchise Team (Dev, Komal, Karan, Gautam, Shilpa) ONLY!
+  // Hidden from Counselors, Branch Managers, Sub-Admins outside Franchise Team, HR, Accounts, Faculty, Partners.
   window.canViewerSeeFranchiseB2bLeadsV854 = function (viewerObj) {
     const v = viewerObj || getAuthParams854().viewer || {};
     if (!v || v.isPartner) return false;
+    const emLow = String(v.email || '').trim().toLowerCase();
     const rLow = String(v.role || '').toLowerCase();
-    const emLow = String(v.email || '').toLowerCase();
-    if (v.isFranchiseSupportOnly || ['pkg70431@gmail.com','priyankajoshi.samyak@gmail.com','priyanka.joshi@samyakinfotech.com'].includes(emLow)) return false;
-    if (v.isCmd || v.isEffectiveCmd || v.isSubAdmin || v.isFranchiseTeam) return true;
-    if (rLow.includes('franchise') || rLow.includes('superadmin') || rLow.includes('sub-admin') || rLow.includes('project-manager')) return true;
-    return [
-      'mmittal2000@gmail.com', 'ggoyal75top@gmail.com', 'girish.goyal@samyakinfotech.com',
-      'monikasain223@gmail.com', 'smilewithmahak@gmail.com', 'mahiprathore444@gmail.com',
-      'rathoredev136@gmail.com', 'shilpagoyal511@gmail.com', 'speedwapen@gmail.com',
-      'kanishkakanwar1122@gmail.com', 'karansin6563@gmail.com'
-    ].includes(emLow);
+    if (v.isEffectiveCmd || v.isCmd || ['mmittal2000@gmail.com', 'm.mittal2000@gmail.com', 'manish.mittal@samyakinfotech.com', 'cmd@samyakinfotech.com'].includes(emLow)) {
+      return true;
+    }
+    if (v.isFranchiseSupportOnly || ['pkg70431@gmail.com', 'priyankajoshi.samyak@gmail.com', 'priyanka.joshi@samyakinfotech.com', 'jpriyanka8561@gmail.com'].includes(emLow)) {
+      return false;
+    }
+    if (FRANCHISE_TEAM_CORE_5_EMAILS_V1056.has(emLow) || v.isFranchiseTeamMember || v.isFranchiseTeam) return true;
+    if (/\bfranchise[\s_-]*team\b/.test(rLow)) return true;
+    return ['ggoyal75top@gmail.com', 'girish.goyal@samyakinfotech.com'].includes(emLow);
   };
 
   function stageClass854(stg) {

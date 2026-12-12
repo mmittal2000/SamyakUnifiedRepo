@@ -757,7 +757,16 @@ function mountSamyakV999Routes(app, deps) {
     next();
   });
 
-  app.get('/api/v854/franchise-leads/meta-round-robin-status', (_req, res) => {
+  app.get('/api/v854/franchise-leads/meta-round-robin-status', (req, res) => {
+    const viewer = resolveViewer999(req);
+    const allowedFran = Boolean(viewer && (viewer.isEffectiveCmd || viewer.isCmd || viewer.isFranchiseTeamMember || viewer.isFranchiseTeam));
+    if (!allowedFran) {
+      return res.status(403).json({
+        ok: false,
+        code: 'NON_FRANCHISE_TEAM_B2B_ISOLATED',
+        error: 'Two-Way Hard Isolation: Franchise B2B Round-Robin status is restricted strictly to Franchise Team & CMD.'
+      });
+    }
     let metaSync = {};
     try {
       const b2b = JSON.parse(fs.readFileSync(path.join(__dirname, 'seed_franchise_meritto_b2b_v854.json'), 'utf8'));
@@ -772,8 +781,13 @@ function mountSamyakV999Routes(app, deps) {
 
   app.post('/api/v854/franchise-leads/sync-meta-sheet', (req, res) => {
     const viewer = resolveViewer999(req);
-    if (viewer.isPartner) {
-      return res.status(403).json({ ok: false, error: 'Restricted to HQ Franchise Team & CMD.' });
+    const allowedFran = Boolean(viewer && (viewer.isEffectiveCmd || viewer.isCmd || viewer.isFranchiseTeamMember || viewer.isFranchiseTeam));
+    if (!allowedFran) {
+      return res.status(403).json({
+        ok: false,
+        code: 'NON_FRANCHISE_TEAM_B2B_ISOLATED',
+        error: 'Two-Way Hard Isolation: Restricted strictly to Franchise Team & CMD.'
+      });
     }
     let metaSync = {};
     try {

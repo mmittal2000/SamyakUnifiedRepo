@@ -51,21 +51,40 @@ const TRUE_SUBADMIN_EMAILS_V760 = new Set([
   'monikasain223@gmail.com'
 ]);
 
+// Authoritative 5-Member Franchise Sales Team (Dev, Komal, Karan, Gautam, Shilpa) — primary + all alias emails
+const FRANCHISE_TEAM_CORE_5_EMAILS_V1056 = new Set([
+  // Dev (Dev Rathore)
+  'rathoredev136@gmail.com',
+  'dev@samyakinfotech.com',
+  'partner@samyakinfotech.com',
+  // Komal (Komal Rathore)
+  'kanishkakanwar1122@gmail.com',
+  'komal@samyakinfotech.com',
+  'komalkumawat96728@gmail.com',
+  // Karan (Karan Singh)
+  'karansin6563@gmail.com',
+  // Gautam (Gautam Jain)
+  'speedwapen@gmail.com',
+  'gautamjain.prince@gmail.com',
+  'gautamjain.samyak@gmail.com',
+  // Shilpa (Shilpa Goyal)
+  'shilpagoyal511@gmail.com',
+  'shilpagoyal.samyak@gmail.com',
+  'goyalshilpa859@gmail.com'
+]);
+
 const FRANCHISE_TEAM_EMAILS_V760 = new Set([
   'ggoyal75top@gmail.com',
+  'girish.goyal@samyakinfotech.com',
   'pkg70431@gmail.com',
   'priyankajoshi.samyak@gmail.com',
   'priyanka.joshi@samyakinfotech.com',
-  'shilpagoyal511@gmail.com',
-  'rathoredev136@gmail.com',
-  'speedwapen@gmail.com',
-  'kanishkakanwar1122@gmail.com',
-  'komalkumawat96728@gmail.com',
-  'karansin6563@gmail.com',
-  'mahiprathore444@gmail.com'
+  'jpriyanka8561@gmail.com',
+  'mahiprathore444@gmail.com',
+  ...FRANCHISE_TEAM_CORE_5_EMAILS_V1056
 ]);
 
-// v8.7.2 CMD Lock: All 7 Franchise Sales & Support members see ALL Partner branches
+// v8.7.2 CMD Lock: All Franchise Sales & Support members see ALL Partner branches
 // EXCEPT the 27 Brand-Owned branches and Arpita Johary's 4 Equal-Partner (50:50 JV) centers.
 const FRANCHISE_PARTNER_SCOPE_EMAILS_V872 = new Set([
   'ggoyal75top@gmail.com',
@@ -74,14 +93,24 @@ const FRANCHISE_PARTNER_SCOPE_EMAILS_V872 = new Set([
   'priyankajoshi.samyak@gmail.com',
   'priyanka.joshi@samyakinfotech.com',
   'priyanka@samyakinfotech.com',
-  'shilpagoyal511@gmail.com',
-  'rathoredev136@gmail.com',
-  'dev@samyakinfotech.com',
-  'speedwapen@gmail.com',
-  'kanishkakanwar1122@gmail.com',
-  'komal@samyakinfotech.com',
-  'karansin6563@gmail.com'
+  'jpriyanka8561@gmail.com',
+  ...FRANCHISE_TEAM_CORE_5_EMAILS_V1056
 ]);
+
+function isFranchiseTeamMemberV1056(viewerOrEmail) {
+  if (!viewerOrEmail) return false;
+  if (typeof viewerOrEmail === 'string') {
+    const em = viewerOrEmail.trim().toLowerCase();
+    return FRANCHISE_TEAM_CORE_5_EMAILS_V1056.has(em) || FRANCHISE_TEAM_EMAILS_V760.has(em);
+  }
+  if (viewerOrEmail.isEffectiveCmd || viewerOrEmail.isCmd) return false;
+  if (viewerOrEmail.isPartner) return false;
+  const em = String(viewerOrEmail.email || '').trim().toLowerCase();
+  if (FRANCHISE_TEAM_CORE_5_EMAILS_V1056.has(em)) return true;
+  if (viewerOrEmail.isFranchiseTeam) return true;
+  const roleJoined = ((Array.isArray(viewerOrEmail.rolesArray) ? viewerOrEmail.rolesArray.join(' ') : '') + ' ' + String(viewerOrEmail.role || '')).toLowerCase();
+  return /\bfranchise[\s_-]*team\b/.test(roleJoined);
+}
 
 const FRANCHISE_HEAD_EMAILS_V872 = new Set([
   'ggoyal75top@gmail.com',
@@ -1819,7 +1848,9 @@ module.exports = {
   OLD_SS_AMNESTY_LABEL_V760,
   TRUE_CMD_EMAILS_V760,
   TRUE_SUBADMIN_EMAILS_V760,
+  FRANCHISE_TEAM_CORE_5_EMAILS_V1056,
   FRANCHISE_TEAM_EMAILS_V760,
+  isFranchiseTeamMemberV1056,
   FRANCHISE_PARTNER_SCOPE_EMAILS_V872,
   FRANCHISE_HEAD_EMAILS_V872,
   FRANCHISE_SUPPORT_ONLY_EMAILS_V872,

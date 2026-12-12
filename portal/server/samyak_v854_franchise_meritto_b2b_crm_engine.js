@@ -205,7 +205,13 @@ for (const m of ACTIVE_TEAM_LIST_V854) {
 EMAIL_TO_OWNER_MAP_V854.set('girish.goyal@samyakinfotech.com', 'JP - Girish Goyal');
 EMAIL_TO_OWNER_MAP_V854.set('projects@samyakinfotech.com', 'JP - Mahip Rathore');
 EMAIL_TO_OWNER_MAP_V854.set('dev@samyakinfotech.com', 'JP - Dev Rathore');
+EMAIL_TO_OWNER_MAP_V854.set('partner@samyakinfotech.com', 'JP - Dev Rathore');
 EMAIL_TO_OWNER_MAP_V854.set('komal@samyakinfotech.com', 'JP - Komal Rathore');
+EMAIL_TO_OWNER_MAP_V854.set('komalkumawat96728@gmail.com', 'JP - Komal Rathore');
+EMAIL_TO_OWNER_MAP_V854.set('gautamjain.prince@gmail.com', 'JP - Gautam Jain');
+EMAIL_TO_OWNER_MAP_V854.set('gautamjain.samyak@gmail.com', 'JP - Gautam Jain');
+EMAIL_TO_OWNER_MAP_V854.set('shilpagoyal.samyak@gmail.com', 'JP - Shilpa Goyal');
+EMAIL_TO_OWNER_MAP_V854.set('goyalshilpa859@gmail.com', 'JP - Shilpa Goyal');
 OWNER_TO_EMAIL_MAP_V854.set('komal kanwar', 'kanishkakanwar1122@gmail.com');
 OWNER_TO_EMAIL_MAP_V854.set('kanishka', 'kanishkakanwar1122@gmail.com');
 
@@ -1092,14 +1098,19 @@ const MANAGER_EMAILS_V854 = new Set([
   'vault.admin@samyakportal.com',
   'ggoyal75top@gmail.com',
   'girish.goyal@samyakinfotech.com',
-  'monikasain223@gmail.com',
-  'smilewithmahak@gmail.com',
-  'mahiprathore444@gmail.com',
-  'projects@samyakinfotech.com',
   'rathoredev136@gmail.com',
   'dev@samyakinfotech.com',
+  'partner@samyakinfotech.com',
   'kanishkakanwar1122@gmail.com',
-  'komal@samyakinfotech.com'
+  'komal@samyakinfotech.com',
+  'komalkumawat96728@gmail.com',
+  'karansin6563@gmail.com',
+  'speedwapen@gmail.com',
+  'gautamjain.prince@gmail.com',
+  'gautamjain.samyak@gmail.com',
+  'shilpagoyal511@gmail.com',
+  'shilpagoyal.samyak@gmail.com',
+  'goyalshilpa859@gmail.com'
 ]);
 
 const EXPORT_ALLOWED_EMAILS_V854 = new Set([
@@ -1111,46 +1122,82 @@ const EXPORT_ALLOWED_EMAILS_V854 = new Set([
   'vault.admin@samyakportal.com',
   'ggoyal75top@gmail.com',
   'girish.goyal@samyakinfotech.com',
-  'monikasain223@gmail.com'
+  'rathoredev136@gmail.com',
+  'kanishkakanwar1122@gmail.com'
 ]);
 
+// All 5 Franchise Team Members (Dev, Komal, Karan, Gautam, Shilpa) — Full Team-Wide Visibility!
 const BDM_CALLER_EMAILS_V854 = new Set([
   'rathoredev136@gmail.com',
   'dev@samyakinfotech.com',
-  'shilpagoyal511@gmail.com',
-  'speedwapen@gmail.com',
+  'partner@samyakinfotech.com',
   'kanishkakanwar1122@gmail.com',
   'komal@samyakinfotech.com',
-  'karansin6563@gmail.com'
+  'komalkumawat96728@gmail.com',
+  'karansin6563@gmail.com',
+  'speedwapen@gmail.com',
+  'gautamjain.prince@gmail.com',
+  'gautamjain.samyak@gmail.com',
+  'shilpagoyal511@gmail.com',
+  'shilpagoyal.samyak@gmail.com',
+  'goyalshilpa859@gmail.com'
 ]);
 
+/**
+ * Two-Way Hard Isolation ACL for Franchise B2B Leads:
+ * - Direction A: Dev, Komal, Karan, Gautam, Shilpa (+ Franchise Team role) get FULL TEAM-WIDE visibility into ALL Franchise B2B leads (defaultBucket: 'ALL_ACTIVE').
+ * - Direction B: Everyone outside Franchise Team (Counselors, Branch Managers, HR, Accounts, Faculty, Partners, Sub-Admins outside Franchise Team) -> BLOCKED (HTTP 403).
+ * - Only CMD retains executive oversight across both worlds.
+ */
 function resolveFranchiseB2bAclV854(viewer) {
   if (!viewer || viewer.isPartner) {
     return { allowed: false, mode: 'BLOCKED_PARTNER', canBulkManage: false, canExportCsv: false, defaultBucket: 'NONE' };
   }
   const em = cleanLow(viewer.email);
-  if (viewer.isFranchiseSupportOnly || ['pkg70431@gmail.com', 'priyankajoshi.samyak@gmail.com', 'priyanka.joshi@samyakinfotech.com'].includes(em)) {
+  const isCmd = Boolean(viewer.isEffectiveCmd || viewer.isCmd);
+  if (isCmd) {
+    return {
+      allowed: true,
+      mode: 'MANAGER_FULL',
+      teamWideAccess: true,
+      isCmd: true,
+      isManager: true,
+      canBulkManage: true,
+      canImportMeritto: true,
+      canExportCsv: true,
+      defaultBucket: 'ALL_ACTIVE',
+      ownerCanonicalName: EMAIL_TO_OWNER_MAP_V854.get(em) || cleanStr(viewer.displayName || viewer.staffName || em)
+    };
+  }
+  if (viewer.isFranchiseSupportOnly || ['pkg70431@gmail.com', 'priyankajoshi.samyak@gmail.com', 'priyanka.joshi@samyakinfotech.com', 'jpriyanka8561@gmail.com'].includes(em)) {
     return { allowed: false, mode: 'BLOCKED_SUPPORT_ONLY', canBulkManage: false, canExportCsv: false, defaultBucket: 'NONE' };
   }
   const roleLow = cleanLow(viewer.role);
-  const isCmd = Boolean(viewer.isEffectiveCmd || viewer.isCmd);
-  const isMgr = isCmd || Boolean(viewer.isSubAdmin) || MANAGER_EMAILS_V854.has(em) || roleLow.includes('project-manager');
-  const isBdm = Boolean(viewer.isFranchiseTeam) || BDM_CALLER_EMAILS_V854.has(em) || roleLow.includes('franchise');
+  const isCoreFranchiseTeam = Boolean(
+    BDM_CALLER_EMAILS_V854.has(em) ||
+    viewer.isFranchiseTeamMember ||
+    viewer.isFranchiseTeam ||
+    /\bfranchise[\s_-]*team\b/.test(roleLow)
+  );
 
-  if (!isMgr && !isBdm) {
+  // Direction B Hard Isolation: Sub-Admins, Counselors, HR, Accounts, Faculty, Partners, etc. are BLOCKED!
+  if (!isCoreFranchiseTeam) {
     return { allowed: false, mode: 'BLOCKED_NON_FRANCHISE', canBulkManage: false, canExportCsv: false, defaultBucket: 'NONE' };
   }
 
-  const isDedicatedBdm = BDM_CALLER_EMAILS_V854.has(em) && !isCmd && !viewer.isSubAdmin && em !== 'ggoyal75top@gmail.com' && em !== 'girish.goyal@samyakinfotech.com';
+  const isLeadMgr = Boolean(
+    ['ggoyal75top@gmail.com', 'girish.goyal@samyakinfotech.com', 'rathoredev136@gmail.com', 'dev@samyakinfotech.com', 'kanishkakanwar1122@gmail.com', 'komal@samyakinfotech.com'].includes(em)
+  );
   return {
     allowed: true,
-    mode: isMgr ? 'MANAGER_FULL' : 'BDM_ACTION',
-    isCmd,
-    isManager: isMgr,
-    canBulkManage: isMgr,
-    canImportMeritto: isMgr,
-    canExportCsv: isCmd || EXPORT_ALLOWED_EMAILS_V854.has(em),
-    defaultBucket: isDedicatedBdm ? 'MINE' : 'ALL_ACTIVE',
+    mode: isLeadMgr ? 'MANAGER_FULL' : 'FRANCHISE_TEAM_FULL',
+    teamWideAccess: true,
+    isCmd: false,
+    isManager: isLeadMgr,
+    canBulkManage: isLeadMgr,
+    canImportMeritto: isLeadMgr,
+    canExportCsv: EXPORT_ALLOWED_EMAILS_V854.has(em),
+    defaultBucket: 'ALL_ACTIVE',
     ownerCanonicalName: EMAIL_TO_OWNER_MAP_V854.get(em) || cleanStr(viewer.displayName || viewer.staffName || em)
   };
 }
@@ -2244,9 +2291,8 @@ function mountV854FranchiseB2bRoutes(app, { getPool, samyakV700, samyakV780 }) {
     if (!acl.allowed) {
       return res.status(403).json({
         ok: false,
-        error: viewer && viewer.isPartner
-          ? 'Franchise B2B Lead Pipeline is strictly isolated from Partner accounts.'
-          : 'Franchise B2B Leads CRM is restricted to Franchise Sales Team, Sub-Admin, and CMD.'
+        code: 'NON_FRANCHISE_TEAM_B2B_ISOLATED',
+        error: 'Two-Way Hard Isolation: Franchise B2B Leads CRM is strictly restricted to the Franchise Team (Dev, Komal, Karan, Gautam, Shilpa) and CMD.'
       });
     }
 

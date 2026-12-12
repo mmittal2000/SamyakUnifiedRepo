@@ -1287,6 +1287,14 @@ function registerSamyakV890Routes(app, deps = {}) {
   // 3. Active-Branches Slimmed Leads Feed (12m Default + Never/NA Cold-Lead Payload Slimming!)
   app.get('/api/v89/leads/active-slim', (req, res) => {
     const viewer = resolveViewerV890(req);
+    if (viewer && !viewer.isEffectiveCmd && (viewer.isFranchiseTeamMember || viewer.isFranchiseTeam)) {
+      return res.status(403).json({
+        ok: false,
+        code: 'FRANCHISE_TEAM_STUDENT_LEADS_ISOLATED',
+        error: 'Two-Way Hard Isolation: Franchise Team accounts cannot access Student Leads.',
+        leads: []
+      });
+    }
     const windowMode = cleanLow(req.query.window || '12m');
     const cutoff12m = '2025-12-01';
     const rawLeads = Array.isArray(seedLeadsV530.leads) ? seedLeadsV530.leads : [];
