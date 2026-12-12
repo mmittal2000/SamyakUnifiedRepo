@@ -28,6 +28,8 @@ const path = require('path');
 const https = require('https');
 const merittoMapperV855 = require('./meritto_xlsx_zip_mapper_v855');
 const samyakV930 = require('./samyak_v930_franchise_complete_portal_issues_engine');
+let seedAfrozMetaDec2026V1061 = null;
+try { seedAfrozMetaDec2026V1061 = require('./seed_afroz_meta_dec2026_v1061.json'); } catch (_eAfMeta) {}
 
 function cleanStr(v) {
   return String(v == null ? '' : v).trim();
@@ -667,9 +669,37 @@ function pickMergedFranchiseStageV870(existingStage, dbStage, timelineArr) {
   return rDb >= rEx ? db : ex;
 }
 
+let v854AfrozMetaSeedHydratedV1061 = false;
+function hydrateAfrozMetaDec2026SeedV1061() {
+  if (v854AfrozMetaSeedHydratedV1061) return;
+  v854AfrozMetaSeedHydratedV1061 = true;
+  if (seedAfrozMetaDec2026V1061 && Array.isArray(seedAfrozMetaDec2026V1061.leads)) {
+    for (const ml of seedAfrozMetaDec2026V1061.leads) {
+      if (!ml || !ml.phone) continue;
+      if (STATE_V854.leadsByMob.has(ml.phone)) continue;
+      applyMappedMerittoLeadRowV855({
+        'Registered Name': ml.full_name || 'Franchise Prospect',
+        'Registered Mobile': ml.phone,
+        'Registered Email': ml.email || '',
+        City: ml.city || '',
+        Locality: ml.locality || '',
+        'Lead Date': ml.lead_date || '2026-12-12',
+        'Lead Stage': 'Untouched',
+        'Lead Sub Stage': 'Fresh 0-Call Queue',
+        'Primary Traffic Source': 'Meta Ads',
+        'Lead Medium': ml.platform || 'Facebook Ads',
+        'Lead Campaign': ml.campaign || '3 Franchisee Leads Campaign',
+        Space: ml.has_500_sqft || '',
+        Notes: 'Afroz Meta Sheet (1gasrXB) ID ' + (ml.lead_id || '')
+      }, { autoAssignIfEmpty: true, sourceFallback: 'Meta Ads', actorLabel: 'Afroz Meta Sheet', dry: false });
+    }
+  }
+}
+
 let v854TablesEnsured = false;
 let v854EnsureInFlightPromise = null;
 async function ensureV854FranchiseB2bTables(pool) {
+  hydrateAfrozMetaDec2026SeedV1061();
   if (!pool) {
     await samyakV930.healFranchiseTimelinesAndAttributionOnBootV930(null, { STATE_V854 }).catch(() => {});
     return;
@@ -802,7 +832,7 @@ async function ensureV854FranchiseB2bTables(pool) {
           STATE_V854.savedMappings = Object.assign(STATE_V854.savedMappings, c.saved_mappings_json);
         }
       }
-      const dbLeads = await pool.query(`SELECT * FROM franchise_b2b_leads_v854 ORDER BY updated_at DESC LIMIT 50000`).catch(() => ({ rows: [] }));
+      const dbLeads = await pool.query(`SELECT * FROM franchise_b2b_leads_v854 ORDER BY updated_at DESC LIMIT 3000`).catch(() => ({ rows: [] }));
       for (const r of (dbLeads.rows || [])) {
         const mob = cleanMob10V854(r.mobile_10);
         if (!mob) continue;
@@ -931,6 +961,7 @@ async function ensureV854FranchiseB2bTables(pool) {
       STATE_V854.dbHydrated = true;
     }
     v854TablesEnsured = true;
+    hydrateAfrozMetaDec2026SeedV1061();
     await samyakV930.healFranchiseTimelinesAndAttributionOnBootV930(pool, { STATE_V854, forceRehealAfterPg: true }).catch(() => {});
   } catch (_e) {
   } finally {

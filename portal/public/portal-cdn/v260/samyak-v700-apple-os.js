@@ -8,6 +8,25 @@
   if (window.__SMYK_V700_BOOTED__) return;
   window.__SMYK_V700_BOOTED__ = true;
 
+  // [v10.6.1 CLS=0 Rock-Solid Static Layout Lock]
+  (function injectStaticClsLockCssV1061() {
+    if (typeof document === 'undefined' || document.getElementById('smyk1061StaticClsLockCss')) return;
+    const st = document.createElement('style');
+    st.id = 'smyk1061StaticClsLockCss';
+    st.textContent = [
+      '#smyk700AppleHeader, .smyk700-top-header { min-height: 54px; height: 54px; box-sizing: border-box; contain: layout style; }',
+      '#smyk700TopNavBar { min-height: 40px; height: 40px; max-height: 40px; display: flex; align-items: center; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; gap: 4px; }',
+      '#smyk700TopNavBar::-webkit-scrollbar { display: none; }',
+      '#smyk1061StaticRibbonHost { width: 100%; contain: layout style; }',
+      '#smyk1061StaticRibbonHost > *:not(:first-child) { display: none !important; }',
+      '.smyk700-subtab-tray { min-height: 44px; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; contain: layout style; }',
+      '#smyk700AppleOsStage, #smyk700Stage { min-height: 74vh; contain: layout style; }',
+      '.bento700-row { min-height: 108px; }',
+      '.tbl700-wrap { min-height: 160px; }'
+    ].join('\n');
+    (document.head || document.documentElement).appendChild(st);
+  })();
+
   const GOOGLE_G_SVG = '<svg width="15" height="15" viewBox="0 0 48 48" style="vertical-align:-2px;flex-shrink:0;"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
 
   function safeLsGet(k, fb) { try { const v = window.localStorage.getItem(k); return v == null ? fb : v; } catch (_e) { return fb; } }
@@ -334,8 +353,16 @@
     if (!b) {
       b = document.createElement('div');
       b.id = 'smyk700OfflineBanner';
+      b.style.cssText = 'display:none;align-items:center;justify-content:space-between;gap:10px;padding:4px 14px;min-height:34px;max-height:38px;background:#fffbeb;border-bottom:1px solid #fde68a;font-size:12px;font-weight:700;color:#92400e;';
       const hdr = document.getElementById('smyk700AppleHeader');
-      if (hdr && hdr.parentNode) hdr.parentNode.insertBefore(b, hdr.nextSibling);
+      let slot = document.getElementById('smyk1061StaticRibbonHost');
+      if (!slot && hdr && hdr.parentNode) {
+        slot = document.createElement('div');
+        slot.id = 'smyk1061StaticRibbonHost';
+        hdr.parentNode.insertBefore(slot, hdr.nextSibling);
+      }
+      if (slot) slot.insertBefore(b, slot.firstChild);
+      else if (hdr && hdr.parentNode) hdr.parentNode.insertBefore(b, hdr.nextSibling);
     }
     const qLen = STATE.offlineQueue.length;
     if (isOffline || qLen > 0) {

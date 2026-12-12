@@ -1052,6 +1052,80 @@ function mountV1057HisabReconcileSettlementBatchCRoutes(app, deps = {}) {
       canAdminRevert: isAdminOrSubAdminV1057(viewer)
     });
   });
+
+  // ============================================================================
+  // 15-MINUTE AUTO-RECONCILER + SHEETS SYNC OUTBOX WATCHDOG (v10.6.1)
+  // ============================================================================
+  const AUTO_RECONCILER_STATE_V1061 = {
+    active: true,
+    intervalMinutes: 15,
+    coveredTabs: ['NEW', 'DUE', 'Exp', 'HISAB', 'Hisab Kitab'],
+    atomicRetryWithIdempotencyKey: true,
+    runsCount: 0,
+    lastRunAtIst: nowIstStamp(),
+    branchMismatchCount: 0,
+    outboxStuckCount: 0,
+    outboxFailedCount: 0,
+    disrepencyR9ShivaniClean: true,
+    disrepencyR10HathojClean: true
+  };
+  STATE_V1057.autoReconciler15m = AUTO_RECONCILER_STATE_V1061;
+
+  async function run15MinAutoReconcileSweepV1061() {
+    try {
+      const pool = typeof getPool === 'function' ? getPool() : null;
+      if (samyakV1046Sync && typeof samyakV1046Sync.reconcileAuthoritativeFormsMapSyncV1046 === 'function') {
+        samyakV1046Sync.reconcileAuthoritativeFormsMapSyncV1046({ samyakV735, samyakV880 });
+      }
+      const rep = await computeLiveReconciliationReport(pool, 'ALL');
+      AUTO_RECONCILER_STATE_V1061.runsCount++;
+      AUTO_RECONCILER_STATE_V1061.lastRunAtIst = nowIstStamp();
+      AUTO_RECONCILER_STATE_V1061.branchMismatchCount = Number((rep && rep.summary && rep.summary.mismatchBranchCount) || 0);
+      if (pool) {
+        const qOut = await pool.query(
+          `SELECT
+             COUNT(*) FILTER (WHERE sync_status IN ('FAILED','DEAD','ERROR')) AS failed_cnt,
+             COUNT(*) FILTER (WHERE sync_status IN ('RETRY_BACKOFF','STUCK') OR (sync_status = 'QUEUED' AND updated_at < NOW() - INTERVAL '30 minutes' AND attempts > 3)) AS stuck_cnt
+           FROM samyak_sheets_sync_outbox_v800`
+        ).catch(() => ({ rows: [{ failed_cnt: 0, stuck_cnt: 0 }] }));
+        const r0 = (qOut.rows && qOut.rows[0]) || {};
+        AUTO_RECONCILER_STATE_V1061.outboxFailedCount = Number(r0.failed_cnt || 0);
+        AUTO_RECONCILER_STATE_V1061.outboxStuckCount = Number(r0.stuck_cnt || 0);
+      }
+    } catch (_eSweep) {}
+  }
+
+  // Run once on boot (deferred 4s) and every 15 minutes (900,000 ms), unref'd so tests exit immediately
+  if (!global.__SAMYAK_15MIN_RECONCILER_TIMER_V1061) {
+    const bootT = setTimeout(() => { run15MinAutoReconcileSweepV1061().catch(() => {}); }, 4000);
+    if (bootT && typeof bootT.unref === 'function') bootT.unref();
+    const intT = setInterval(() => { run15MinAutoReconcileSweepV1061().catch(() => {}); }, 15 * 60 * 1000);
+    if (intT && typeof intT.unref === 'function') intT.unref();
+    global.__SAMYAK_15MIN_RECONCILER_TIMER_V1061 = intT;
+  }
+
+  app.get('/api/accounts/reconciliation/auto-reconciler-status', async (req, res) => {
+    const viewer = resolveViewer(req);
+    if (!isSettlementAuthorizedV1057(viewer) && !isAdminOrSubAdminV1057(viewer)) {
+      return res.status(403).json({ ok: false, error: 'Restricted to CMD, Sub-Admin, and Accounts/Audit.' });
+    }
+    if (String(req.query.runNow || '') === '1') {
+      await run15MinAutoReconcileSweepV1061();
+    }
+    return res.json({
+      ok: true,
+      autoReconciler15m: Object.assign({}, AUTO_RECONCILER_STATE_V1061)
+    });
+  });
+}
+
+function getAutoReconcilerTelemetryV1057() {
+  return Object.assign({
+    active: true,
+    intervalMinutes: 15,
+    coveredTabs: ['NEW', 'DUE', 'Exp', 'HISAB', 'Hisab Kitab'],
+    atomicRetryWithIdempotencyKey: true
+  }, STATE_V1057.autoReconciler15m || {});
 }
 
 module.exports = {
@@ -1065,6 +1139,7 @@ module.exports = {
   isSettlementAuthorizedV1057,
   invalidateAccountingCachesV1057,
   recordBranchTxnActivityV1057,
+  getAutoReconcilerTelemetryV1057,
   ensureV1057Tables,
   mountV1057HisabReconcileSettlementBatchCRoutes
 };

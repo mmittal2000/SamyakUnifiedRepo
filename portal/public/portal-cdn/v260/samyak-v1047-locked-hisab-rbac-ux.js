@@ -484,24 +484,33 @@
 
         bar.appendChild(titleDiv);
         bar.appendChild(actsDiv);
-        if (hdr.parentNode) {
-          hdr.parentNode.insertBefore(bar, hdr.nextSibling);
+        bar.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 14px;min-height:34px;max-height:38px;overflow-x:auto;overflow-y:hidden;white-space:nowrap;border-bottom:1px solid #e2e8f0;background:#f8fafc;contain:layout style;';
+        var slot1061 = document.getElementById('smyk1061StaticRibbonHost');
+        if (!slot1061 && hdr.parentNode) {
+          slot1061 = document.createElement('div');
+          slot1061.id = 'smyk1061StaticRibbonHost';
+          slot1061.style.cssText = 'width:100%;contain:layout style;';
+          hdr.parentNode.insertBefore(slot1061, hdr.nextSibling);
         }
-        if (__v1047PriorityBarInterval) {
-          clearInterval(__v1047PriorityBarInterval);
-          __v1047PriorityBarInterval = null;
+        if (slot1061) {
+          slot1061.innerHTML = '';
+          slot1061.appendChild(bar);
+        } else if (hdr.parentNode) {
+          hdr.parentNode.insertBefore(bar, hdr.nextSibling);
         }
       })
       .catch(function () { __v1047InFlight = false; });
   }
 
-  setTimeout(mountWhatMattersMostBarV1047, 250);
-  __v1047PriorityBarInterval = setInterval(function () {
-    if (document.getElementById('smyk1047PriorityBar')) {
-      clearInterval(__v1047PriorityBarInterval);
-      __v1047PriorityBarInterval = null;
-      return;
+  // CLS=0: Mount once cleanly on load or stage-rendered (zero 3s polling interval!)
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', function () { requestAnimationFrame(mountWhatMattersMostBarV1047); });
+  } else {
+    requestAnimationFrame(mountWhatMattersMostBarV1047);
+  }
+  window.addEventListener('samyak:stage-rendered', function () {
+    if (!document.getElementById('smyk1047PriorityBar') && getActiveEmailV1047()) {
+      requestAnimationFrame(mountWhatMattersMostBarV1047);
     }
-    if (getActiveEmailV1047()) mountWhatMattersMostBarV1047();
-  }, 3000);
+  });
 })();

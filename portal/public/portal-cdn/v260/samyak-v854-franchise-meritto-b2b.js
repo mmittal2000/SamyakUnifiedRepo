@@ -277,6 +277,7 @@
             <button type="button" class="smyk854-mode-btn ${ST854.viewMode === 'TERRITORY' ? 'active' : ''}" onclick="window.smyk854SetMode('TERRITORY')">🗺️ Territory &amp; Battlecard</button>
             <button type="button" class="smyk854-mode-btn ${ST854.viewMode === 'AUTOMATIONS_WA' ? 'active' : ''}" onclick="window.smyk854SetMode('AUTOMATIONS_WA')">⚡ 5-Stage Automations &amp; WA Templates</button>
             <button type="button" class="smyk854-mode-btn ${ST854.viewMode === 'MERITTO_SYNC' ? 'active' : ''}" onclick="window.smyk854SetMode('MERITTO_SYNC')">🔌 Import &amp; Map Meritto B2B</button>
+            <button type="button" id="smyk854FranchiseWaChatBtn" class="smyk854-btn" style="background:#059669;color:#ffffff;border-color:#047857;font-weight:800;" title="Open 10777 Franchise WhatsApp Inbox (+91 74138 10777)" onclick="if(window.open10777ChatInboxV10777){window.open10777ChatInboxV10777();}else if(window.openLive10777WhatsappInboxV1050){window.openLive10777WhatsappInboxV1050();}">💬 10777 WA Chat</button>
             <button type="button" class="smyk854-btn smyk854-btn-primary" onclick="window.smyk854OpenQuickAddModal()">➕ Add Franchise Lead</button>
           </div>
         </div>
@@ -479,7 +480,10 @@
                   </td>
                   <td style="white-space:nowrap;">
                     <div style="display:flex;flex-direction:column;gap:4px;">
-                      <button type="button" class="smyk854-btn smyk854-btn-primary" onclick="window.openFranchiseLead360V854('${esc(ld.leadId)}')">📜 Timeline &amp; 360°</button>
+                      <div style="display:flex;gap:4px;">
+                        <button type="button" class="smyk854-btn smyk854-btn-primary" onclick="window.openFranchiseLead360V854('${esc(ld.leadId)}')">📜 Timeline &amp; 360°</button>
+                        <button type="button" class="smyk854-btn smyk854-wa-row-btn" data-wa-row-btn="1" style="background:#16a34a;color:#ffffff;border-color:#15803d;font-weight:800;display:inline-flex !important;visibility:visible !important;opacity:1 !important;" title="WhatsApp Franchise Prospect (Open in WA Web/App or 10777)" onclick="window.smyk854OpenLeadWaQuickSend('${esc(ld.leadId)}', this)">💬 WA</button>
+                      </div>
                       <div style="display:flex;gap:4px;">
                         <button type="button" class="smyk854-btn smyk854-btn-green" title="Share Official 24-Page Booklet" onclick="window.smyk930ShareLeadCollateral('${esc(ld.leadId)}','BOOKLET')">📘 Booklet</button>
                         <button type="button" class="smyk854-btn" title="Share Partner Review Video" onclick="window.smyk930ShareLeadCollateral('${esc(ld.leadId)}','PARTNER_VIDEO')">🎬 Video</button>
@@ -1857,6 +1861,38 @@
       if (box) box.innerHTML = `<a href="tel:+91${esc(mob)}" class="smyk854-btn smyk854-btn-green">📞 Call +91 ${esc(mob)}</a> <button type="button" class="smyk854-btn" style="background:#dcfce7;color:#166534;border-color:#86efac;" onclick="window.smyk854CopyLeadPhone('${esc(leadId)}', true)">✓ Copied ${esc(mob)}</button>`;
     } else {
       refreshHost854();
+    }
+  };
+
+  window.smyk854OpenLeadWaQuickSend = async function (leadId, anchorEl) {
+    let mob = ST854.unmaskedMap[leadId] && ST854.unmaskedMap[leadId].expiresAt > Date.now()
+      ? ST854.unmaskedMap[leadId].mobile10
+      : '';
+    if (!mob) {
+      const r = await apiPost854('/api/v854/franchise-leads/unmask', { leadId, purpose: 'FRANCHISE_BDM_WHATSAPP_SEND' });
+      if (!r || !r.ok || !r.mobile10) {
+        notify854((r && r.error) || 'Could not resolve lead phone for WhatsApp.', true);
+        return;
+      }
+      mob = String(r.mobile10).replace(/\D/g, '').slice(-10);
+      ST854.unmaskedMap[leadId] = { mobile10: mob, expiresAt: Date.now() + 45000 };
+    }
+    const items = (ST854.lastData && Array.isArray(ST854.lastData.items)) ? ST854.lastData.items : [];
+    const lead = items.find(x => x.leadId === leadId) || {};
+    const name = lead.investorName || 'Franchise Partner';
+    const city = lead.city || '';
+    if (typeof window.openSamyakWaQuickSendV1058 === 'function') {
+      window.openSamyakWaQuickSendV1058({
+        phone: mob,
+        name,
+        city,
+        leadId,
+        context: 'FRANCHISE_LEAD',
+        anchorEl: anchorEl || null
+      });
+    } else {
+      const msg = encodeURIComponent(`Namaste ${name} Ji! Greetings from Samyak Computer Classes Franchise Desk (74138.50777 & 74138.10777) regarding Samyak Franchise opportunity${city ? ' in ' + city : ''}.`);
+      window.open(`https://wa.me/91${mob}?text=${msg}`, '_blank', 'noopener');
     }
   };
 

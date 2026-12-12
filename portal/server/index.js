@@ -604,6 +604,7 @@ app.get('/health', async (_req, res) => { const _bypassHcV1051 = Boolean(_req &&
       cleanCoreV670: cleanCoreV670.buildPublicCleanCoreSummaryV670().telemetry,
       v1059ProductionGovernanceLock: V1059_PRODUCTION_GOVERNANCE_LOCK,
       speedPassV1060: V1060_SPEED_PASS_TELEMETRY,
+      autoReconciler15m: samyakV1057HisabBatchC.getAutoReconcilerTelemetryV1057(),
       service: 'samyak-portal-v3-parallel',
       mumbaiSqlFastModules: { feesCatalogCourses: mumbaiFeesCourses, certificatesIndexed: mumbaiCertsV34, admissionsIndexed: liveRowCounts.admissions || 0 },
       region: 'asia-south1',
@@ -659,7 +660,7 @@ app.get('/health', async (_req, res) => { const _bypassHcV1051 = Boolean(_req &&
       brandOwnedCounselorQrV871: { active: true, brandOwnedOnlyStrict: true, zeroPromptStudentAutoFill: true, inlineModalAndDueFormIntegrated: true, mbsess540BootstrapAuth: true },
       accountingNavEmiV860: { active: true, noCostEmiFields: 19, mmRemovedFromCashGivenTo: true, paymentByRemovedFromExpense: true, discrepancyDeepLinkAutoOpen: true, postActionQueueSplitAndRemind: true },
       forensic72hParityV860: { active: true, zeroStudentSheetPolicy: true, all15WorkbooksSynced: true },
-      franchiseMerittoB2bV854: { active: true, oneToOneMapperV855: true, timelineStitcherV855: true, xlsxZipCsvNative: true, deduplicatedLeads: samyakV854.STATE_V854.leadsOrdered.length, webhooks: ['/api/v854/franchise-leads/webhooks/meritto-b2b', '/api/v854/franchise-leads/webhooks/direct-ad-intake'] }, v1059ProductionGovernanceLock: V1059_PRODUCTION_GOVERNANCE_LOCK, speedPassV1060: V1060_SPEED_PASS_TELEMETRY, cleanCoreV670: cleanCoreV670.buildPublicCleanCoreSummaryV670().telemetry, error: err.message, schemaV3: schemaBootStatus });
+      franchiseMerittoB2bV854: { active: true, oneToOneMapperV855: true, timelineStitcherV855: true, xlsxZipCsvNative: true, deduplicatedLeads: samyakV854.STATE_V854.leadsOrdered.length, webhooks: ['/api/v854/franchise-leads/webhooks/meritto-b2b', '/api/v854/franchise-leads/webhooks/direct-ad-intake'] }, v1059ProductionGovernanceLock: V1059_PRODUCTION_GOVERNANCE_LOCK, speedPassV1060: V1060_SPEED_PASS_TELEMETRY, autoReconciler15m: samyakV1057HisabBatchC.getAutoReconcilerTelemetryV1057(), cleanCoreV670: cleanCoreV670.buildPublicCleanCoreSummaryV670().telemetry, error: err.message, schemaV3: schemaBootStatus });
   }
 });
 

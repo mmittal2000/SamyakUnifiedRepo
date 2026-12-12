@@ -2292,23 +2292,17 @@
       refreshActionsCountV910();
     }, 550);
 
-    let t910 = null;
+    let raf910 = null;
     let applying910 = false;
     const run910 = () => {
       if (applying910 || (typeof document !== 'undefined' && document.hidden)) return;
       applying910 = true;
-      try { applyAllV910Upgrades(); } finally { setTimeout(() => { applying910 = false; }, 80); }
+      try { applyAllV910Upgrades(); } finally { setTimeout(() => { applying910 = false; }, 60); }
     };
-    const obs = new MutationObserver(() => {
-      if (applying910 || (typeof document !== 'undefined' && document.hidden)) return;
-      clearTimeout(t910);
-      t910 = setTimeout(run910, 350);
-    });
-    const stageRoot910 = document.getElementById('smyk700AppleOsStage') || document.body;
-    if (stageRoot910) obs.observe(stageRoot910, { childList: true, subtree: false });
+    // CLS=0: Zero MutationObserver DOM thrashing — apply deterministically once per stage-rendered frame
     window.addEventListener('samyak:stage-rendered', () => {
-      clearTimeout(t910);
-      t910 = setTimeout(run910, 80);
+      if (raf910) cancelAnimationFrame(raf910);
+      raf910 = requestAnimationFrame(run910);
     });
   }
 

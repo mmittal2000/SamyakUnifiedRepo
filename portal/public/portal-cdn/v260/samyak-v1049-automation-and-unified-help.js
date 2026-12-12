@@ -1589,8 +1589,12 @@
     try { mountTabsAndCollapseScatteredHelpV1049(); } catch (_e1) {}
     try { mountWa10777TopPillV1050(); } catch (_e2) {}
     try { wireGlobalActionLauncherV1051(); } catch (_e3) {}
-    window.addEventListener('samyak:stage-rendered', function () { setTimeout(syncNavPillsV1049, 60); });
-    setInterval(syncNavPillsV1049, 8000);
+    // CLS=0: Event-driven sync on stage-rendered frame only (zero 8s polling interval DOM mutations)
+    var raf1049 = null;
+    window.addEventListener('samyak:stage-rendered', function () {
+      if (raf1049) cancelAnimationFrame(raf1049);
+      raf1049 = requestAnimationFrame(syncNavPillsV1049);
+    });
   }
 
   // ==========================================================================
