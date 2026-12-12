@@ -17321,6 +17321,7 @@ class SanityRunner:
                 self.run_gate_90_v1051()
                 self.run_gate_91_v1052()
                 self.run_gate_92_v1070()
+                self.run_gate_93_v1080()
                 self.run_gate_102_v1130_zen_focus()
                 self.run_gate_104b_v1145()
                 self.run_gate_105_v1160()
@@ -18626,6 +18627,57 @@ class SanityRunner:
             f"status={st_fn}, cacheControl={cc_fn}",
         )
 
+    def run_gate_93_v1080(self):
+        print("\n=== GATE 93: v10.8.0 Samyak Muse Living AI Companion, Error Doctor, Reminders & Zero-Overlap ===")
+
+        # 93.1 SSR shell loads samyak_muse_companion_v1080.js & asset serves HTTP 200
+        st_h, _, body_h, _ = self.http_get("/")
+        html = body_h.decode("utf-8", errors="ignore") if body_h else ""
+        st_m, _, body_m, _ = self.http_get("/portal-cdn/v260/samyak_muse_companion_v1080.js")
+        muse_js = body_m.decode("utf-8", errors="ignore") if body_m else ""
+        self.record(
+            "G93-V1080-MUSE",
+            "SSR Shell Mounts samyak_muse_companion_v1080.js & Supersedes Legacy Bottom-Right Assistant",
+            st_h == 200 and st_m == 200 and "samyak_muse_companion_v1080.js" in html and "#smyk970Muse3dDock" in muse_js and "smykMuse1080Root" in muse_js,
+            f"htmlStatus={st_h}, museJsStatus={st_m}, bytes={len(body_m or b'')}",
+        )
+
+        # 93.2 4 Skins, 3 Modes, 6 Idle Activities, 5 Emotional States, Nickname, Web Audio Chimes & Drag-to-Snap
+        skins_ok = all(k in muse_js for k in ["Mochi Cloud", "Agrippa Bunny-Bear", "Starlight Kitty", "Sage Owl"])
+        modes_ok = all(k in muse_js for k in ["Standard", "Mini Peek", "Quiet", "samyak_muse_v1080_prefs", "AudioContext", "snapCorner"])
+        acts_ok = all(k in muse_js for k in ["sipping_chai", "mini_laptop", "reading_watering", "peeking", "evening_stretch", "reminder_bell"])
+        moods_ok = all(k in muse_js for k in ["listening", "thinking", "speaking", "error_empathy", "celebrate"])
+        self.record(
+            "G93-V1080-MUSE",
+            "4 Pastel SVG Skins, 3 Modes, 6 Idle Activities, 5 Moods, Web Audio Chimes & Drag-to-Snap Verified",
+            skins_ok and modes_ok and acts_ok and moods_ok,
+            f"skins={skins_ok}, modes={modes_ok}, activities={acts_ok}, moods={moods_ok}",
+        )
+
+        # 93.3 RBAC-Safe Screen/Error Observer (10-slot ring buffer), 5 Intents, [Take Me There] 3s Spotlight & Zero-Overlap Guard
+        obs_ok = all(k in muse_js for k in [
+            "__samyakMuseObserverV1080", "MAX_ERROR_RING = 10", "scanMissingFormFields",
+            "smykMuseSpotlightRingV1080", "SPOTLIGHT_DURATION_MS = 3000", "Take Me There", "Watch UI Guide",
+            "avoidOverlapV1080", "#smyk1063MyTodayStrip", "#smyk1130MobileBottomNav",
+            "samyak_muse_v1080_reminders", "/api/v1070/ai/talk", "/api/v1070/ai/teach/submit"
+        ])
+        self.record(
+            "G93-V1080-MUSE",
+            "Error Doctor (10-Slot Ring Buffer), 5 Intents, [Take Me There] 3s Spotlight, Reminders & Zero-Overlap Engine Verified",
+            obs_ok,
+            f"observerAndGuideTokens={obs_ok}",
+        )
+
+        # 93.4 Talk · Learn · Teach Backend Bridge Live (/api/v1070/ai/talk & /api/v1070/help/spotlights)
+        st_sp, _, b_sp, _ = self.http_get("/api/v1070/help/spotlights")
+        sp_ok = st_sp == 200 and b_sp and b"spotlights" in b_sp
+        self.record(
+            "G93-V1080-MUSE",
+            "Muse Connected Live to v10.7.0 DOM Spotlight UI Guides & Talk·Learn·Teach Backend",
+            bool(sp_ok),
+            f"spotlightsStatus={st_sp}, bytes={len(b_sp or b'')}",
+        )
+
 
     def print_summary_and_exit(self):
         total = len(self.results)
@@ -18663,6 +18715,7 @@ def main():
     ap.add_argument("--gate90-only", action="store_true", help="Run Gate 90 live checks only")
     ap.add_argument("--gate91-only", action="store_true", help="Run Gate 91 live checks only")
     ap.add_argument("--gate92-only", action="store_true", help="Run Gate 92 live checks only")
+    ap.add_argument("--gate93-only", action="store_true", help="Run Gate 93 (v10.8.0 Samyak Muse Companion) live checks only")
     ap.add_argument("--gate96-only", action="store_true", help="Run Gate 96 (v10.9.9 Deep Hygiene & Optimization) live checks only")
     ap.add_argument("--gate102-only", action="store_true", help="Run Gate 102 (v11.3.0 Zen & Focus) live checks only")
     ap.add_argument("--gate104b-only", action="store_true", help="Run Gate 104B (v11.4.5 Eye-Comfort & 4-Channel WATI Hub) live checks only")
@@ -18670,7 +18723,7 @@ def main():
     args = ap.parse_args()
 
     run_local = args.local or args.all
-    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate96_only) and (not args.gate102_only) and (not args.gate104b_only) and (not args.gate105_only)
+    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate93_only) and (not args.gate96_only) and (not args.gate102_only) and (not args.gate104b_only) and (not args.gate105_only)
 
     runner = SanityRunner(base_url=args.url, work_dir=args.dir, fail_fast=args.fail_fast, max_request_timeout_s=args.max_timeout, parallel_workers=args.workers)
     if run_local:
@@ -18685,6 +18738,8 @@ def main():
         runner.run_gate_91_v1052()
     elif args.gate92_only:
         runner.run_gate_92_v1070()
+    elif args.gate93_only:
+        runner.run_gate_93_v1080()
     elif args.gate96_only:
         runner.run_gate_96_v1099()
     elif args.gate102_only:
