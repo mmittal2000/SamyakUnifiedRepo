@@ -1,0 +1,59 @@
+/* Samyak v4.7.3 — Native Onboarding HQ, 5-Tab HR Review & Rakesh/CMD Control Desk */
+
+  .smyk264-xchk-box { margin-top:6px; padding:8px 10px; border-radius:9px; background:#f8fafc; border:1px solid #cbd5e1; font-size:11.3px; line-height:1.42; color:#1e293b; }
+  .smyk264-xchk-box.has-warn { background:#fffbeb; border-color:#fcd34d; }
+  .smyk264-xchk-pill { display:inline-flex; align-items:center; gap:4px; padding:2px 7px; border-radius:999px; font-size:10.5px; font-weight:800; margin:2px 4px 2px 0; }
+  .smyk264-p-sal { background:#dcfce7; color:#166534; border:1px solid #86efac; }
+  .smyk264-p-att { background:#dbeafe; color:#1e40af; border:1px solid #93c5fd; }
+  .smyk264-p-bug { background:#fee2e2; color:#991b1b; border:1px solid #fca5a5; cursor:pointer; }
+  .smyk264-miss-wrap { background:#ffffff; border:1.5px solid #cbd5e1; border-radius:14px; padding:16px 18px; margin:12px 0; box-shadow:0 6px 20px rgba(15,23,42,0.05); }
+  .smyk264-miss-kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(175px,1fr)); gap:10px; margin:12px 0; }
+  .smyk264-miss-kpi { background:#f8fafc; border:1px solid #e2e8f0; border-radius:11px; padding:10px 13px; cursor:pointer; transition:all .14s; }
+  .smyk264-miss-kpi.active { border-color:#2563eb; background:#eff6ff; box-shadow:0 0 0 2px rgba(37,99,235,0.12); }
+  .smyk264-miss-kpi .k-lbl { font-size:10.8px; font-weight:800; text-transform:uppercase; color:#64748b; }
+  .smyk264-miss-kpi .k-val { font-size:21px; font-weight:900; color:#0f172a; margin-top:2px; }
+  .smyk264-tbl { width:100%; border-collapse:collapse; font-size:12px; }
+  .smyk264-tbl th { background:#f1f5f9; color:#334155; font-weight:800; text-align:left; padding:9px 10px; border-bottom:1.5px solid #cbd5e1; font-size:11px; text-transform:uppercase; }
+  .smyk264-tbl td { padding:9px 10px; border-bottom:1px solid #e2e8f0; vertical-align:top; }
+  .smyk264-act-btn { border:1px solid #cbd5e1; background:#ffffff; color:#0f172a; border-radius:7px; padding:5px 9px; font-size:11.2px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; gap:4px; }
+  .smyk264-act-btn.pri { background:#1d4ed8; border-color:#1e40af; color:#ffffff; }
+  .smyk264-act-btn.ok { background:#15803d; border-color:#166534; color:#ffffff; }
+
+
+  .smyk278-lock-bar { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; padding:10px 14px; border-radius:11px; margin:8px 0 12px; font-size:12.2px; font-weight:700; line-height:1.4; }
+  .smyk278-lock-bar.mint { background:#ecfdf5; border:1px solid #6ee7b7; color:#065f46; }
+  .smyk278-lock-bar.amber { background:#fffbeb; border:1px solid #fcd34d; color:#92400e; }
+  .smyk278-lock-bar.sky { background:#eff6ff; border:1px solid #93c5fd; color:#1e40af; }
+  .smyk278-card { background:linear-gradient(135deg,#f8fafc 0%,#eff6ff 55%,#ecfdf5 100%); border:1.5px solid #bae6fd; border-radius:14px; padding:14px 16px; margin:10px 0 14px; box-shadow:0 4px 14px rgba(15,23,42,0.05); }
+  .smyk278-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(255px,1fr)); gap:10px; margin-top:10px; }
+  .smyk278-step { background:#ffffff; border:1px solid #cbd5e1; border-left:4px solid #0284c7; border-radius:11px; padding:10px 12px; display:flex; flex-direction:column; justify-content:space-between; gap:8px; }
+  .smyk278-step.done { border-left-color:#059669; background:#f0fdf4; }
+  .smyk278-btn { border:1px solid #cbd5e1; background:#ffffff; color:#0f172a; border-radius:8px; padding:5px 10px; font-size:11.3px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; gap:5px; }
+  .smyk278-btn.pri { background:#0284c7; border-color:#0369a1; color:#ffffff; }
+  .smyk278-btn.mint { background:#059669; border-color:#047857; color:#ffffff; }
+  .smyk278-readonly-btn { opacity:0.46 !important; cursor:not-allowed !important; }
+
+.smyk44-hdr-chip.smyk473-onb-chip {
+  background: linear-gradient(135deg, #ecfdf5 0%, #e0f2fe 100%) !important;
+  border: 1.5px solid #34d399 !important;
+  color: #065f46 !important;
+  font-weight: 800 !important;
+}
+.smyk44-hdr-chip.smyk473-onb-chip.active {
+  background: linear-gradient(135deg, #059669 0%, #0284c7 100%) !important;
+  border-color: #047857 !important;
+  color: #ffffff !important;
+}
+#smyk473VaultOnbBridge {
+  background: linear-gradient(135deg, #ecfdf5 0%, #eff6ff 100%);
+  border: 1.5px solid #6ee7b7;
+  border-radius: 14px;
+  padding: 13px 18px;
+  margin: 0 0 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  box-shadow: 0 4px 14px rgba(5, 150, 105, 0.08);
+}

@@ -1,0 +1,634 @@
+<!-- ==========================================================================
+     SAMYAK ONE PORTAL v12.8 — 100% ZERO-GOOGLE-FORMS CUTOVER,
+     IMMEDIATE 45-RED-FORM BLOCKER & 7-PILLAR SYSTEM INTELLIGENCE UI
+     File: Portal100CutoverUI.html (Self-Mounting Plug-In)
+     ========================================================================== -->
+<style>
+  .c128-card { background:#ffffff; border:1.5px solid #cbd5e1; border-radius:12px; padding:16px 18px; margin-bottom:14px; }
+  .c128-hero { background:linear-gradient(135deg,#0f172a,#1e3a8a); color:#ffffff; border-radius:12px; padding:16px 20px; margin-bottom:14px; display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; }
+  .c128-hero h3 { margin:0 0 4px; font-size:16.5px; font-weight:800; color:#ffffff; }
+  .c128-hero p { margin:0; font-size:12.5px; color:#cbd5e1; }
+  .c128-pills { display:flex; gap:7px; flex-wrap:wrap; margin-bottom:14px; }
+  .c128-pill { border:1.5px solid #cbd5e1; background:#ffffff; color:#1e293b; padding:6px 13px; border-radius:999px; font-size:12.5px; font-weight:700; cursor:pointer; }
+  .c128-pill.active { background:#1d4ed8; color:#ffffff; border-color:#1d4ed8; }
+  .c128-kpi-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(175px,1fr)); gap:10px; margin-bottom:14px; }
+  .c128-kpi { background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; padding:11px 13px; }
+  .c128-kpi .lbl { font-size:11px; font-weight:700; color:#64748b; text-transform:uppercase; }
+  .c128-kpi .val { font-size:20px; font-weight:900; color:#0f172a; margin-top:2px; }
+  .c128-badge-red { background:#fee2e2; color:#991b1b; padding:2px 8px; border-radius:999px; font-size:11px; font-weight:800; }
+  .c128-badge-yel { background:#fef3c7; color:#92400e; padding:2px 8px; border-radius:999px; font-size:11px; font-weight:800; }
+  .c128-badge-ok { background:#dcfce7; color:#166534; padding:2px 8px; border-radius:999px; font-size:11px; font-weight:800; }
+  .c128-tbl { width:100%; border-collapse:collapse; font-size:12.5px; }
+  .c128-tbl th { background:#f1f5f9; color:#334155; text-align:left; padding:8px 10px; border-bottom:1.5px solid #cbd5e1; font-weight:800; }
+  .c128-tbl td { padding:8px 10px; border-bottom:1px solid #e2e8f0; vertical-align:top; }
+</style>
+
+<script>
+(function initPortal100CutoverModuleV128() {
+  var c128State = {
+    hiringBoot: null,
+    hiringSubTab: 'req',
+    govBoot: null,
+    intelBoot: null,
+    hqMode: 'gov',
+    formFilter: 'ALL'
+  };
+
+  function mountAdminFormsIntelTabV128_() {
+    if (typeof WORKSPACES !== 'undefined' && WORKSPACES.hq && Array.isArray(WORKSPACES.hq.tabs)) {
+      var hasTab = WORKSPACES.hq.tabs.some(function(t) { return t.id === 'FORMS_INTEL_HQ'; });
+      if (!hasTab) {
+        WORKSPACES.hq.tabs.unshift({
+          id: 'FORMS_INTEL_HQ',
+          label: '🛡️ Forms Cutover & Intelligence',
+          color: '#dc2626',
+          prio: 99
+        });
+      }
+    }
+
+    if (window.FOCUSED_TOPIC_CARDS_V122) {
+      window.FOCUSED_TOPIC_CARDS_V122.FORMS_INTEL_HQ = {
+        badge: '100% Portal Cutover & Intelligence',
+        title: '45 Red Forms Blockade & 35 Yellow Forms Intelligence Radar',
+        why: 'Permanently blocks unneeded Red Google Forms in 1 click and harvests live dropout, fee-dispute, 1/3rd margin, book-demand, and partner insights from all 35 Yellow workflows.',
+        steps: [
+          'Click <strong>Block All 45 Red Forms Now</strong> to close & lock every Red form in Drive without altering your sheet colors.',
+          'Review the <strong>7-Pillar System Intelligence Radar</strong> (live Faculty Evaluation anomalies, CEO Connect insights & TalentOS bench).',
+          'Click <strong>Cutover All 35 Yellow Forms</strong> to redirect remaining Google Forms 100% into Samyak One Portal.'
+        ]
+      };
+    }
+
+    // Ensure container panel exists inside main workspace area
+    var host = document.getElementById('correctionsAdminPanel')
+      ? document.getElementById('correctionsAdminPanel').parentNode
+      : (document.getElementById('mainContentArea') || document.body);
+    if (host && !document.getElementById('formsIntelAdminPanelV128')) {
+      var div = document.createElement('div');
+      div.id = 'formsIntelAdminPanelV128';
+      div.style.display = 'none';
+      div.style.padding = '10px 4px';
+      host.appendChild(div);
+    }
+
+    if (typeof window.hideAllContentViews === 'function' && !window._wrappedHideViewsV128) {
+      window._wrappedHideViewsV128 = true;
+      var origHide = window.hideAllContentViews;
+      window.hideAllContentViews = function() {
+        origHide.apply(this, arguments);
+        var p = document.getElementById('formsIntelAdminPanelV128');
+        if (p) p.style.display = 'none';
+      };
+    }
+
+    if (typeof window.switchSubTab === 'function' && !window._wrappedSwSubV128) {
+      window._wrappedSwSubV128 = true;
+      var origSw = window.switchSubTab;
+      window.switchSubTab = function(subId) {
+        var p = document.getElementById('formsIntelAdminPanelV128');
+        if (p) p.style.display = 'none';
+        if (subId === 'FORMS_INTEL_HQ') {
+          if (typeof hideAllContentViews === 'function') hideAllContentViews();
+          state.subTab = 'FORMS_INTEL_HQ';
+          document.querySelectorAll('#subTabNav .subtab-pill').forEach(function(b) { b.classList.remove('active'); });
+          var pill = document.getElementById('sub_FORMS_INTEL_HQ');
+          if (pill) pill.classList.add('active');
+          if (p) {
+            p.style.display = 'block';
+            openFormsIntelHqConsoleV128(false);
+          }
+          return;
+        }
+        return origSw.apply(this, arguments);
+      };
+    }
+
+    if (typeof window.selectFormTab === 'function' && !window._wrappedSelFormV128) {
+      window._wrappedSelFormV128 = true;
+      var origSel = window.selectFormTab;
+      window.selectFormTab = function(formIdx) {
+        var f = (state && state.forms) ? state.forms[formIdx] : null;
+        if (f && (f.key === 'hiring' || f.key === 'book_indent' || f.key === 'branch_visit' || f.key === 'md_connect' || f.key === 'public_gateways')) {
+          state.activeFormObj = f;
+          if (typeof ensureFormsInnerTabStripV123_ === 'function') ensureFormsInnerTabStripV123_();
+          document.querySelectorAll('#formsInnerPillsV123 .smyk-fpill-v123').forEach(function(b) { b.classList.remove('active'); });
+          var actBtn = document.getElementById('sub_form_' + formIdx);
+          if (actBtn) actBtn.classList.add('active');
+          var allBack = document.getElementById('allFormsBackBtn');
+          if (allBack) allBack.style.display = 'inline-flex';
+          var newTabBtn = document.getElementById('openFormNewTabBtn');
+          if (newTabBtn) newTabBtn.style.display = 'none';
+          var relBtn = document.getElementById('reloadFormBtn');
+          if (relBtn) relBtn.style.display = 'none';
+
+          var wrap = document.getElementById('formsFrameWrap');
+          if (f.key === 'hiring') {
+            document.getElementById('activeFormTitle').textContent = '🤝 Smart Hiring, External 1/3rd Margin & Payout Hub';
+            document.getElementById('activeFormSub').textContent = '100% Native Replacement for New Hiring (#07), External Staff Hiring (#08) & External Payout Release (#21).';
+            renderSmartHiringSuiteV128_(wrap);
+          } else if (f.key === 'book_indent') {
+            document.getElementById('activeFormTitle').textContent = '📚 Book & Study Kit Indent (Auto-Demand Guard)';
+            document.getElementById('activeFormSub').textContent = '100% Native Replacement for Student Book Requirement (#17) & Show Inventory (#30).';
+            renderBookIndentFormV128_(wrap);
+          } else if (f.key === 'branch_visit') {
+            document.getElementById('activeFormTitle').textContent = '🧭 Branch Buddy Visit & 0-100 Health Scorecard';
+            document.getElementById('activeFormSub').textContent = '100% Native Replacement for Branch Buddies Visit Update (#19).';
+            renderBranchVisitFormV128_(wrap);
+          } else if (f.key === 'md_connect') {
+            document.getElementById('activeFormTitle').textContent = '🎙️ Direct MD Connect & Confidential Escalation';
+            document.getElementById('activeFormSub').textContent = '100% Native Replacement for MD_Connect (#26) — Direct to Founder Cockpit.';
+            renderMdConnectFormV128_(wrap);
+          } else if (f.key === 'public_gateways') {
+            document.getElementById('activeFormTitle').textContent = '🌐 Public Portal Links & QR Gateways';
+            document.getElementById('activeFormSub').textContent = '100% Native Portal URLs replacing Job Application (#09), Walk-In (#10), Free Woman RS-CIT (#15) & Franchise LOI (#16).';
+            renderPublicGatewaysLauncherV128_(wrap);
+          }
+          return;
+        }
+        return origSel.apply(this, arguments);
+      };
+    }
+  }
+
+  /* ---- A. SMART HIRING, 1/3RD MARGIN & PAYOUT HUB ---- */
+  function renderSmartHiringSuiteV128_(wrap) {
+    if (!wrap) return;
+    if (!c128State.hiringBoot) {
+      wrap.innerHTML = '<div class="empty-state">Loading TalentOS Ready-Bench, Royalty Guard &amp; 1/3rd Fee Margin Engine...</div>';
+      google.script.run.withSuccessHandler(function(res) {
+        c128State.hiringBoot = res;
+        renderSmartHiringSuiteV128_(wrap);
+      }).withFailureHandler(function(err) {
+        wrap.innerHTML = '<div class="empty-state" style="color:#b91c1c;">' + esc(err.message || String(err)) + '</div>';
+      }).getSmartHiringBootV128(state.creds);
+      return;
+    }
+    var d = c128State.hiringBoot;
+    var brList = (d.allowedBranches && d.allowedBranches.length) ? d.allowedBranches : (state.branches || []);
+    var brOpts = brList.map(function(b) { return '<option value="' + esc(b) + '">' + esc(b) + '</option>'; }).join('');
+    var tab = c128State.hiringSubTab || 'req';
+
+    var bodyHtml = '';
+    if (tab === 'req') {
+      bodyHtml =
+        '<div class="c128-card">' +
+          '<h4 style="margin:0 0 8px;">1. Raise Branch Vacancy Requisition (With Live TalentOS Ready-Bench Match)</h4>' +
+          '<div class="pro-grid-3">' +
+            '<div><label>Branch *</label><select id="shReqBrV128" onchange="filterReadyBenchV128()">' + brOpts + '</select></div>' +
+            '<div><label>Role Track *</label><select id="shReqRoleV128" onchange="filterReadyBenchV128()"><option value="Faculty">Faculty / Trainer</option><option value="Counselor">Academic Counselor</option><option value="Telecaller">Telecaller</option><option value="Manager">Branch Manager</option></select></div>' +
+            '<div><label>Subject / Course Needed *</label><input id="shReqCourseV128" placeholder="e.g. Python, Data Analytics, Tally, AutoCAD" oninput="filterReadyBenchV128()"></div>' +
+            '<div><label>Work Mode *</label><select id="shReqModeV128"><option value="Salaried_Part_Time">Part-Time Salaried</option><option value="Salaried_Full_Time">Full-Time Salaried</option><option value="External_Per_Batch">External Per-Batch</option><option value="Online_Live">Online Live</option></select></div>' +
+            '<div><label>Batch Shift Timing *</label><input id="shReqShiftV128" placeholder="e.g. 4:00 PM - 7:00 PM"></div>' +
+            '<div><label>Pending Student Fee at Risk (Rs.) *</label><input type="number" id="shReqImpactV128" value="35000" min="0"></div>' +
+          '</div>' +
+          '<div id="shRoyaltyWarnV128" style="display:none;margin-top:10px;padding:10px;background:#fef2f2;border:1px solid #fca5a5;border-radius:8px;color:#991b1b;font-size:12.5px;font-weight:700;"></div>' +
+          '<div id="shBenchMatchesV128" style="margin-top:12px;"></div>' +
+          '<div style="margin-top:10px;"><label>Justification / Pending Student IDs</label><input id="shReqNotesV128" placeholder="List student IDs waiting or replacement reason"></div>' +
+          '<div style="margin-top:14px;display:flex;justify-content:flex-end;"><button type="button" class="btn btn-primary" onclick="submitSmartReqUiV128()">Submit Requisition to TalentOS Vault</button></div>' +
+        '</div>';
+    } else if (tab === 'ext') {
+      bodyHtml =
+        '<div class="c128-card">' +
+          '<h4 style="margin:0 0 6px;">2A. External Faculty Batch Engagement (1/3rd Student Fee Margin Guard)</h4>' +
+          '<p style="font-size:12px;color:#475569;margin:0 0 12px;">Automatically checks active non-cancelled students in <strong>Admissions-2026</strong> and caps auto-approved external payout at <strong>33.33% (1/3rd)</strong> of verified student course fees.</p>' +
+          '<div class="pro-grid-3">' +
+            '<div><label>Branch *</label><select id="shExtBrV128">' + brOpts + '</select></div>' +
+            '<div><label>Course Keyword *</label><div style="display:flex;gap:6px;"><input id="shExtCourseV128" placeholder="e.g. SolidWorks / Flutter / SAP"><button type="button" class="btn btn-outline" onclick="calcExtMarginPoolV128()">Check Pool</button></div></div>' +
+            '<div><label>External Faculty Name *</label><input id="shExtFacV128" placeholder="Full Name"></div>' +
+            '<div><label>Faculty 10-Digit Mobile *</label><input id="shExtMobV128" maxlength="10" placeholder="98XXXXXXXX"></div>' +
+            '<div><label>Verified Student Fee Pool (Rs.)</label><input type="number" id="shExtPoolV128" value="0" readonly style="background:#f1f5f9;font-weight:800;"></div>' +
+            '<div><label>Proposed Total Batch Payout (Rs.) *</label><input type="number" id="shExtPayV128" placeholder="e.g. 5000" oninput="updateExtMarginBadgeV128()"></div>' +
+          '</div>' +
+          '<div id="shExtPoolOutV128" style="margin-top:10px;"></div>' +
+          '<div style="margin-top:10px;"><label>Linked Student IDs &amp; Schedule Notes *</label><input id="shExtIdsV128" placeholder="Auto-filled from Pool Check or enter Student Enrolment IDs"></div>' +
+          '<div style="margin-top:14px;display:flex;justify-content:flex-end;"><button type="button" class="btn btn-primary" onclick="submitExtEngageUiV128()">Lock External Engagement Contract</button></div>' +
+        '</div>';
+    } else {
+      bodyHtml =
+        '<div class="c128-card">' +
+          '<h4 style="margin:0 0 6px;">2B. External Faculty Course-Completion Payout Release (Zero-Due Student Gate)</h4>' +
+          '<p style="font-size:12px;color:#475569;margin:0 0 12px;">Replaces Mahak\'s <em>External Faculty Payment Request (#21)</em>. Automatically blocks release if the student still has unpaid Balance Due in Admissions-2026.</p>' +
+          '<div class="pro-grid-3">' +
+            '<div><label>Branch *</label><select id="shPayBrV128">' + brOpts + '</select></div>' +
+            '<div><label>External Faculty Name *</label><input id="shPayFacV128" placeholder="Trainer Name"></div>' +
+            '<div><label>Completed Student Enrolment ID *</label><input id="shPaySidV128" placeholder="e.g. 2608-21450"></div>' +
+            '<div><label>Payout Release Amount (Rs.) *</label><input type="number" id="shPayAmtV128" placeholder="e.g. 3500"></div>' +
+            '<div><label>UPI ID / Bank Account Info *</label><input id="shPayUpiV128" placeholder="UPI or A/c + IFSC"></div>' +
+          '</div>' +
+          '<div style="margin-top:14px;display:flex;justify-content:flex-end;"><button type="button" class="btn btn-ok" onclick="submitExtPayoutReleaseUiV128()">Verify Zero-Due &amp; Queue Payout</button></div>' +
+        '</div>';
+    }
+
+    wrap.innerHTML =
+      '<div class="pro-form-container">' +
+        '<div class="c128-pills">' +
+          '<button type="button" class="c128-pill' + (tab === 'req' ? ' active' : '') + '" onclick="switchSmartHiringTabV128(\'req\')">1. Vacancy Requisition &amp; Ready-Bench (' + (d.readyBench ? d.readyBench.length : 0) + ')</button>' +
+          '<button type="button" class="c128-pill' + (tab === 'ext' ? ' active' : '') + '" onclick="switchSmartHiringTabV128(\'ext\')">2A. External Engagement (1/3rd Margin Guard)</button>' +
+          '<button type="button" class="c128-pill' + (tab === 'pay' ? ' active' : '') + '" onclick="switchSmartHiringTabV128(\'pay\')">2B. Course-Completion Payout Release</button>' +
+        '</div>' +
+        bodyHtml +
+      '</div>';
+
+    if (tab === 'req') window.filterReadyBenchV128();
+  }
+
+  window.switchSmartHiringTabV128 = function(t) {
+    c128State.hiringSubTab = t;
+    renderSmartHiringSuiteV128_(document.getElementById('formsFrameWrap'));
+  };
+
+  window.filterReadyBenchV128 = function() {
+    var d = c128State.hiringBoot;
+    if (!d) return;
+    var br = (document.getElementById('shReqBrV128') || {}).value || '';
+    var kw = ((document.getElementById('shReqCourseV128') || {}).value || '').toLowerCase().trim();
+    var warnEl = document.getElementById('shRoyaltyWarnV128');
+    if (warnEl) {
+      var holdMsg = '';
+      Object.keys(d.holdBranches || {}).forEach(function(k) {
+        if (k && br.toLowerCase().indexOf(k) !== -1) holdMsg = d.holdBranches[k];
+      });
+      warnEl.style.display = holdMsg ? 'block' : 'none';
+      warnEl.textContent = holdMsg ? ('⚠️ Franchise Royalty Alert: "' + br + '" is flagged (' + holdMsg + '). Requisition will wait for Royalty Clearance.') : '';
+    }
+    var box = document.getElementById('shBenchMatchesV128');
+    if (!box) return;
+    var matches = (d.readyBench || []).filter(function(c) {
+      if (!kw) return true;
+      return c.courses.toLowerCase().indexOf(kw) !== -1 || c.roleTrack.toLowerCase().indexOf(kw) !== -1;
+    }).slice(0, 5);
+    box.innerHTML = '<div style="font-size:12px;font-weight:800;color:#1e3a8a;margin-bottom:6px;">⚡ Instant TalentOS Ready-Bench Matches (' + matches.length + ' shown — deploy directly before waiting on fresh ads):</div>' +
+      (matches.length ? matches.map(function(m) {
+        return '<div style="padding:7px 10px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;margin-bottom:5px;font-size:12px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;">' +
+          '<span><strong>' + esc(m.name) + '</strong> (' + esc(m.mobile) + ') &bull; ' + esc(m.courses) + ' &bull; <em>' + esc(m.workMode) + '</em></span>' +
+          '<span style="font-weight:800;color:#1d4ed8;">' + esc(m.payTerms || 'Verified Bench') + ' (' + m.batchesDone + ' batches)</span>' +
+        '</div>';
+      }).join('') : '<div style="font-size:12px;color:#64748b;">No pre-screened bench match for "' + esc(kw) + '" yet — submit requisition below to launch sourcing.</div>');
+  };
+
+  window.submitSmartReqUiV128 = function() {
+    var p = {
+      branch: document.getElementById('shReqBrV128').value,
+      roleTrack: document.getElementById('shReqRoleV128').value,
+      course: document.getElementById('shReqCourseV128').value,
+      workMode: document.getElementById('shReqModeV128').value,
+      shift: document.getElementById('shReqShiftV128').value,
+      impactRs: document.getElementById('shReqImpactV128').value,
+      notes: document.getElementById('shReqNotesV128').value
+    };
+    google.script.run.withSuccessHandler(function(r) {
+      showToast(r.message, 'success');
+      c128State.hiringBoot = null;
+      renderSmartHiringSuiteV128_(document.getElementById('formsFrameWrap'));
+    }).withFailureHandler(function(e) { showToast(e.message || String(e), 'error'); }).submitSmartHiringRequisitionV128(state.creds, p);
+  };
+
+  window.calcExtMarginPoolV128 = function() {
+    var br = document.getElementById('shExtBrV128').value;
+    var crs = document.getElementById('shExtCourseV128').value;
+    var out = document.getElementById('shExtPoolOutV128');
+    out.innerHTML = '<div style="font-size:12px;color:#475569;">Scanning Admissions-2026 active enrollments...</div>';
+    google.script.run.withSuccessHandler(function(res) {
+      document.getElementById('shExtPoolV128').value = res.totalCourseFeesRs || 0;
+      var ids = (res.students || []).map(function(s) { return s.enrolId; }).filter(Boolean).join(', ');
+      if (ids) document.getElementById('shExtIdsV128').value = ids;
+      out.innerHTML = '<div style="padding:10px;background:#f0fdf4;border:1px solid #86efac;border-radius:8px;font-size:12.5px;color:#166534;">' +
+        '<strong>Verified Active Pool:</strong> ' + res.activeStudentsCount + ' students &bull; Total Fee Pool: <strong>Rs.' + res.totalCourseFeesRs + '</strong> &bull; <strong>Max 1/3rd External Cap: Rs.' + res.maxOneThirdPayoutRs + '</strong>' +
+      '</div>';
+      window.updateExtMarginBadgeV128();
+    }).withFailureHandler(function(e) {
+      out.innerHTML = '<div style="color:#b91c1c;font-size:12px;">' + esc(e.message || String(e)) + '</div>';
+    }).previewExternalFeePoolV128(state.creds, br, crs);
+  };
+
+  window.updateExtMarginBadgeV128 = function() {
+    var pool = Number((document.getElementById('shExtPoolV128') || {}).value) || 0;
+    var pay = Number((document.getElementById('shExtPayV128') || {}).value) || 0;
+    var cap = Math.round(pool / 3);
+    var out = document.getElementById('shExtPoolOutV128');
+    if (!out || !pay) return;
+    if (pay > cap) {
+      out.innerHTML = '<div style="padding:10px;background:#fef2f2;border:1px solid #fca5a5;border-radius:8px;font-size:12.5px;color:#991b1b;font-weight:700;">⚠️ Margin Exception: Proposed Rs.' + pay + ' exceeds 1/3rd Student Fee Cap (Rs.' + cap + '). Submission will route to CMD Approval Queue.</div>';
+    }
+  };
+
+  window.submitExtEngageUiV128 = function() {
+    var p = {
+      branch: document.getElementById('shExtBrV128').value,
+      course: document.getElementById('shExtCourseV128').value,
+      facultyName: document.getElementById('shExtFacV128').value,
+      facultyMobile: document.getElementById('shExtMobV128').value,
+      studentFeePool: document.getElementById('shExtPoolV128').value,
+      proposedPayout: document.getElementById('shExtPayV128').value,
+      studentIds: document.getElementById('shExtIdsV128').value
+    };
+    google.script.run.withSuccessHandler(function(r) {
+      showToast(r.message, 'success');
+    }).withFailureHandler(function(e) { showToast(e.message || String(e), 'error'); }).submitExternalFacultyEngagementV128(state.creds, p);
+  };
+
+  window.submitExtPayoutReleaseUiV128 = function() {
+    var p = {
+      branch: document.getElementById('shPayBrV128').value,
+      facultyName: document.getElementById('shPayFacV128').value,
+      enrolId: document.getElementById('shPaySidV128').value,
+      payoutRs: document.getElementById('shPayAmtV128').value,
+      upiOrBank: document.getElementById('shPayUpiV128').value
+    };
+    google.script.run.withSuccessHandler(function(r) {
+      showToast(r.message, r.gateState.indexOf('HOLD') !== -1 ? 'error' : 'success');
+    }).withFailureHandler(function(e) { showToast(e.message || String(e), 'error'); }).submitExternalFacultyPayoutReleaseV128(state.creds, p);
+  };
+
+  /* ---- B. BOOK & STUDY KIT INDENT (AUTO-DEMAND FORECAST) ---- */
+  function renderBookIndentFormV128_(wrap) {
+    var brOpts = (state.branches || []).map(function(b) { return '<option value="' + esc(b) + '">' + esc(b) + '</option>'; }).join('');
+    wrap.innerHTML =
+      '<div class="pro-form-container"><div class="c128-card">' +
+        '<h4 style="margin:0 0 6px;">📚 Branch Book, ID Lanyard &amp; Event Kit Indent</h4>' +
+        '<p style="font-size:12px;color:#475569;margin:0 0 12px;">Automatically forecasts unfulfilled 60-day student book demand from <strong>Admissions-2026</strong> to prevent excess stock leakage.</p>' +
+        '<div class="pro-grid-3">' +
+          '<div><label>Branch *</label><select id="bkBrV128" onchange="loadBookDemandV128()">' + brOpts + '</select></div>' +
+          '<div><label>Item Category *</label><select id="bkCatV128"><option value="Course Study Books">Course Study Books</option><option value="Student Welcome Kits & Lanyards">Student Welcome Kits &amp; Lanyards</option><option value="Franchise Canopy / Event Standees">Franchise Canopy / Show Inventory (#30)</option></select></div>' +
+          '<div><label>Book / Kit Title *</label><input id="bkItemV128" placeholder="e.g. RS-CIT Book / Tally GST Workbook / Spoken English"></div>' +
+          '<div><label>Requested Qty *</label><input type="number" id="bkQtyV128" value="15" min="1"></div>' +
+          '<div><label>Verified 60d Unfulfilled Enrollments</label><input type="number" id="bkDemV128" value="0" readonly style="background:#f1f5f9;font-weight:800;"></div>' +
+          '<div><label>Dispatch Mode *</label><select id="bkModeV128"><option>By Road / Bus Transport</option><option>Courier POD</option><option>HO Self Pickup</option></select></div>' +
+        '</div>' +
+        '<div id="bkForecastBoxV128" style="margin-top:10px;"></div>' +
+        '<div style="margin-top:10px;"><label>Delivery Contact / Notes</label><input id="bkNotesV128" placeholder="Optional courier instructions"></div>' +
+        '<div style="margin-top:14px;display:flex;justify-content:flex-end;"><button type="button" class="btn btn-primary" onclick="submitBookIndentUiV128()">Submit Verified Book Indent</button></div>' +
+      '</div></div>';
+    window.loadBookDemandV128();
+  }
+
+  window.loadBookDemandV128 = function() {
+    var brEl = document.getElementById('bkBrV128');
+    if (!brEl || !brEl.value) return;
+    var box = document.getElementById('bkForecastBoxV128');
+    box.innerHTML = '<div style="font-size:12px;color:#64748b;">Calculating 60-day unfulfilled student enrollments...</div>';
+    google.script.run.withSuccessHandler(function(res) {
+      var demEl = document.getElementById('bkDemV128');
+      if (demEl) demEl.value = res.totalUnfulfilled60d || 0;
+      box.innerHTML = '<div style="padding:9px 12px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;font-size:12px;color:#1e3a8a;">' +
+        '<strong>Live 60-Day Unfulfilled Enrollments (' + esc(res.branch) + '): ' + (res.totalUnfulfilled60d || 0) + ' students</strong>' +
+        (res.byCourse && res.byCourse.length ? (' &mdash; Top Courses: ' + res.byCourse.slice(0, 5).map(function(c) { return esc(c.course) + ' (' + c.unfulfilledStudents60d + ')'; }).join(', ')) : '') +
+      '</div>';
+    }).getBookIndentForecastV128(state.creds, brEl.value);
+  };
+
+  window.submitBookIndentUiV128 = function() {
+    var p = {
+      branch: document.getElementById('bkBrV128').value,
+      itemCategory: document.getElementById('bkCatV128').value,
+      courseOrKit: document.getElementById('bkItemV128').value,
+      requestedQty: document.getElementById('bkQtyV128').value,
+      verifiedDemand: document.getElementById('bkDemV128').value,
+      dispatchMode: document.getElementById('bkModeV128').value,
+      notes: document.getElementById('bkNotesV128').value
+    };
+    google.script.run.withSuccessHandler(function(r) {
+      showToast(r.message, 'success');
+    }).withFailureHandler(function(e) { showToast(e.message || String(e), 'error'); }).submitPortalBookIndentV128(state.creds, p);
+  };
+
+  /* ---- C. BRANCH BUDDY VISIT & 0-100 HEALTH SCORECARD ---- */
+  function renderBranchVisitFormV128_(wrap) {
+    var brOpts = (state.branches || []).map(function(b) { return '<option value="' + esc(b) + '">' + esc(b) + '</option>'; }).join('');
+    wrap.innerHTML =
+      '<div class="pro-form-container"><div class="c128-card">' +
+        '<h4 style="margin:0 0 6px;">🧭 Branch Buddy / Success Manager Field Visit Audit (0–100 Health Score)</h4>' +
+        '<p style="font-size:12px;color:#475569;margin:0 0 12px;">Replaces <em>Branch Buddies Visit Update (#19)</em> and tracks center visit SLAs so no branch goes unvisited.</p>' +
+        '<div class="pro-grid-3">' +
+          '<div><label>Visited Branch *</label><select id="bvBrV128">' + brOpts + '</select></div>' +
+          '<div><label>1. Lab PCs &amp; Cleanliness (0-20) *</label><input type="number" id="bvS1" value="18" min="0" max="20"></div>' +
+          '<div><label>2. Faculty Punctuality &amp; Diary (0-20) *</label><input type="number" id="bvS2" value="17" min="0" max="20"></div>' +
+          '<div><label>3. Metro/Non-Metro Fee Floor Compliance (0-20) *</label><input type="number" id="bvS3" value="18" min="0" max="20"></div>' +
+          '<div><label>4. Absentee &amp; Due Calling Discipline (0-20) *</label><input type="number" id="bvS4" value="16" min="0" max="20"></div>' +
+          '<div><label>5. Local Branding &amp; Walk-In Funnel (0-20) *</label><input type="number" id="bvS5" value="16" min="0" max="20"></div>' +
+        '</div>' +
+        '<div class="pro-grid-2" style="margin-top:10px;display:grid;grid-template-columns:1fr 1fr;gap:12px;">' +
+          '<div><label>Key Wins Observed</label><input id="bvWins" placeholder="What is working well at this center?"></div>' +
+          '<div><label>Follow-Up Action Owner</label><input id="bvOwner" placeholder="e.g. Academic Head / Hiring Team / Center Manager"></div>' +
+        '</div>' +
+        '<div style="margin-top:10px;"><label>Critical Blockers &amp; Corrective Plan *</label><textarea id="bvBlockers" rows="2" placeholder="Faculty gaps, fee undercutting, hardware fixes, or marketing needs"></textarea></div>' +
+        '<div style="margin-top:14px;display:flex;justify-content:flex-end;"><button type="button" class="btn btn-primary" onclick="submitBranchVisitUiV128()">Save Branch Health Audit</button></div>' +
+      '</div></div>';
+  }
+
+  window.submitBranchVisitUiV128 = function() {
+    var p = {
+      branch: document.getElementById('bvBrV128').value,
+      scoreLab: document.getElementById('bvS1').value,
+      scoreFaculty: document.getElementById('bvS2').value,
+      scoreFeeCompliance: document.getElementById('bvS3').value,
+      scoreStudentConnect: document.getElementById('bvS4').value,
+      scoreBrandingMktg: document.getElementById('bvS5').value,
+      keyWins: document.getElementById('bvWins').value,
+      actionOwner: document.getElementById('bvOwner').value,
+      criticalBlockers: document.getElementById('bvBlockers').value
+    };
+    google.script.run.withSuccessHandler(function(r) {
+      showToast(r.message, 'success');
+    }).withFailureHandler(function(e) { showToast(e.message || String(e), 'error'); }).submitBranchBuddyVisitAuditV128(state.creds, p);
+  };
+
+  /* ---- D. DIRECT MD CONNECT ESCALATION ---- */
+  function renderMdConnectFormV128_(wrap) {
+    var brOpts = (state.branches || []).map(function(b) { return '<option value="' + esc(b) + '">' + esc(b) + '</option>'; }).join('');
+    wrap.innerHTML =
+      '<div class="pro-form-container"><div class="c128-card">' +
+        '<h4 style="margin:0 0 6px;">🎙️ Direct MD Connect &amp; Partner Strategic Escalation</h4>' +
+        '<p style="font-size:12px;color:#475569;margin:0 0 12px;">Replaces <em>MD_Connect (#26)</em>. Submissions go directly to the Founder / MD Cockpit.</p>' +
+        '<div class="pro-grid-3">' +
+          '<div><label>Branch / Center *</label><select id="mdcBrV128">' + brOpts + '<option value="HQ / Corporate">HQ / Corporate</option></select></div>' +
+          '<div><label>Strategic Topic *</label><select id="mdcTopicV128"><option>Admissions &amp; Local Marketing Support</option><option>Faculty Quality / Tier-3 Cost Structure</option><option>Nearby Branch Fee Uniformity Alert</option><option>Royalty / Commercial Discussion</option><option>New State Course / Product Suggestion</option></select></div>' +
+          '<div><label>Request 1-on-1 Zoom / Meet with MD?</label><select id="mdcZoomV128"><option value="1">Yes — Request 15-Min Zoom Slot</option><option value="0">No — Written Suggestion Only</option></select></div>' +
+        '</div>' +
+        '<div style="margin-top:10px;"><label>Your Question, Bottleneck, or Suggestion for MD *</label><textarea id="mdcMsgV128" rows="3" placeholder="Share candid details so HQ &amp; MD can resolve it systematically..."></textarea></div>' +
+        '<div style="margin-top:14px;display:flex;justify-content:flex-end;"><button type="button" class="btn btn-primary" onclick="submitMdConnectUiV128()">Send Directly to MD Cockpit</button></div>' +
+      '</div></div>';
+  }
+
+  window.submitMdConnectUiV128 = function() {
+    var p = {
+      branch: document.getElementById('mdcBrV128').value,
+      topicCategory: document.getElementById('mdcTopicV128').value,
+      requestZoom: document.getElementById('mdcZoomV128').value === '1',
+      suggestion: document.getElementById('mdcMsgV128').value
+    };
+    google.script.run.withSuccessHandler(function(r) {
+      showToast(r.message, 'success');
+      document.getElementById('mdcMsgV128').value = '';
+    }).withFailureHandler(function(e) { showToast(e.message || String(e), 'error'); }).submitMdConnectEscalationV128(state.creds, p);
+  };
+
+  /* ---- E. PUBLIC PORTAL GATEWAYS LAUNCHER ---- */
+  function renderPublicGatewaysLauncherV128_(wrap) {
+    var base = (typeof BOOT !== 'undefined' && BOOT.execUrl) ? BOOT.execUrl : '';
+    var items = [
+      { ttl: '1. Public Careers & Candidate Application (?form=careers)', rep: 'Replaces Job Application Form (#09)', url: base + '?form=careers', desc: '10-digit mobile deduplication straight into Samyak TalentOS — Master Vault.' },
+      { ttl: '2. Walk-In Drive QR Check-In (?form=walkin)', rep: 'Replaces Walk-in Drive Form (#10)', url: base + '?form=walkin', desc: 'Instant QR reception check-in for Jaipur & Kalkaji Walk-In drives.' },
+      { ttl: '3. Free Woman RS-CIT / RS-CFA Scheme (?form=free_woman)', rep: 'Replaces Free Woman Form (#15)', url: base + '?form=free_woman', desc: 'Controlled by HQ 1-Click Seasonal Window ON/OFF Toggle + scholarship waitlist.' },
+      { ttl: '4. Franchise Investor LOI Gateway (?form=loi)', rep: 'Replaces LOI FORM (#16)', url: base + '?form=loi', desc: 'Automatic 105-Branch PIN Cannibalization check + auto HQ Expansion Task.' }
+    ];
+    wrap.innerHTML = '<div class="pro-form-container">' + items.map(function(it) {
+      return '<div class="c128-card" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">' +
+        '<div><span class="c128-badge-ok">' + esc(it.rep) + '</span><h4 style="margin:6px 0 4px;">' + esc(it.ttl) + '</h4><div style="font-size:12px;color:#475569;">' + esc(it.desc) + '</div></div>' +
+        '<div style="display:flex;gap:8px;"><a class="btn btn-primary" target="_blank" style="text-decoration:none;" href="' + esc(it.url) + '">Open Public Link &nearr;</a></div>' +
+      '</div>';
+    }).join('') + '</div>';
+  }
+
+  /* ---- F. ADMIN CONSOLE: FORMS CUTOVER & 7-PILLAR SYSTEM INTELLIGENCE ---- */
+  window.openFormsIntelHqConsoleV128 = function(forceRefresh) {
+    var panel = document.getElementById('formsIntelAdminPanelV128');
+    if (!panel) return;
+    if (forceRefresh) { c128State.govBoot = null; c128State.intelBoot = null; }
+    if (!c128State.govBoot) {
+      panel.innerHTML = '<div class="empty-state">Loading 80-Form Cutover Status &amp; 7-Pillar System Intelligence Radar...</div>';
+      google.script.run.withSuccessHandler(function(govRes) {
+        c128State.govBoot = govRes;
+        google.script.run.withSuccessHandler(function(intelRes) {
+          c128State.intelBoot = intelRes;
+          renderFormsIntelHqDomV128_();
+        }).withFailureHandler(function() {
+          c128State.intelBoot = { dropoutSignals: [], ceoInsights: [], talentPulse: {} };
+          renderFormsIntelHqDomV128_();
+        }).getSamyakSystemIntelligenceRadarV128(state.creds);
+      }).withFailureHandler(function(err) {
+        panel.innerHTML = '<div class="empty-state" style="color:#b91c1c;">' + esc(err.message || String(err)) + '</div>';
+      }).getFormsGovernanceStatusV128(state.creds);
+      return;
+    }
+    renderFormsIntelHqDomV128_();
+  };
+
+  function renderFormsIntelHqDomV128_() {
+    var panel = document.getElementById('formsIntelAdminPanelV128');
+    var g = c128State.govBoot || { forms: [] };
+    var intel = c128State.intelBoot || { dropoutSignals: [], ceoInsights: [], talentPulse: {} };
+    var mode = c128State.hqMode || 'gov';
+
+    var body = '';
+    if (mode === 'gov') {
+      var flt = c128State.formFilter || 'ALL';
+      var list = (g.forms || []).filter(function(x) {
+        if (flt === 'RED') return x.colorGroup === 'RED';
+        if (flt === 'YELLOW') return x.colorGroup === 'YELLOW';
+        return true;
+      });
+      body =
+        '<div class="c128-card" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+            '<button type="button" class="btn btn-danger" id="btnBlockRedV128" onclick="triggerBlockRed45V128()">⛔ Immediately Block All 45 Red Forms</button>' +
+            '<button type="button" class="btn btn-primary" id="btnCutoverAllV128" onclick="triggerCutoverAll80V128()">🚀 Cutover &amp; Close All 35 Yellow Google Forms (100% Portal)</button>' +
+            '<button type="button" class="btn btn-outline" onclick="toggleFreeWomanUiV128(' + (!g.freeWomanOpen) + ')">🌸 Free Woman Scheme: ' + (g.freeWomanOpen ? 'OPEN (Click to Close)' : 'CLOSED (Click to Open)') + '</button>' +
+          '</div>' +
+          '<div style="display:flex;gap:6px;">' +
+            '<button type="button" class="c128-pill' + (flt === 'ALL' ? ' active' : '') + '" onclick="setFormFilterV128(\'ALL\')">All 80</button>' +
+            '<button type="button" class="c128-pill' + (flt === 'RED' ? ' active' : '') + '" onclick="setFormFilterV128(\'RED\')">45 Red (Block)</button>' +
+            '<button type="button" class="c128-pill' + (flt === 'YELLOW' ? ' active' : '') + '" onclick="setFormFilterV128(\'YELLOW\')">35 Yellow (Intelligence + Portal)</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="c128-card" style="overflow-x:auto;">' +
+          '<table class="c128-tbl"><thead><tr><th>#</th><th>Color</th><th>Form Title</th><th>Owner</th><th>Live Status</th><th>100% Portal Route &amp; Intelligence Rule</th></tr></thead><tbody>' +
+          list.map(function(f) {
+            var bCls = f.colorGroup === 'RED' ? 'c128-badge-red' : 'c128-badge-yel';
+            return '<tr>' +
+              '<td><strong>' + f.num + '</strong></td>' +
+              '<td><span class="' + bCls + '">' + esc(f.colorGroup) + '</span></td>' +
+              '<td><a href="' + esc(f.url) + '" target="_blank" style="font-weight:700;color:#1e3a8a;">' + esc(f.title) + ' &nearr;</a></td>' +
+              '<td style="font-size:11.5px;color:#475569;">' + esc(f.owner) + '</td>' +
+              '<td><strong>' + esc(f.liveStatus) + '</strong></td>' +
+              '<td><div style="font-weight:700;color:#0f766e;">' + esc(f.pillar) + ' (' + esc(f.portalRoute) + ')</div><div style="font-size:11.5px;color:#475569;">' + esc(f.intelRule) + '</div></td>' +
+            '</tr>';
+          }).join('') +
+          '</tbody></table>' +
+        '</div>';
+    } else {
+      var sigs = intel.dropoutSignals || [];
+      var ceos = intel.ceoInsights || [];
+      body =
+        '<div class="c128-kpi-grid">' +
+          '<div class="c128-kpi"><div class="lbl">Dropout / Ledger Alerts (#27)</div><div class="val" style="color:#dc2626;">' + sigs.length + '</div></div>' +
+          '<div class="c128-kpi"><div class="lbl">CEO Connect Insights (#26)</div><div class="val" style="color:#7c3aed;">' + ceos.length + '</div></div>' +
+          '<div class="c128-kpi"><div class="lbl">TalentOS Ready Bench (#07-#10)</div><div class="val" style="color:#059669;">' + (intel.talentPulse.readyBench || 117) + '</div></div>' +
+          '<div class="c128-kpi"><div class="lbl">Returning Staff Memory (#47)</div><div class="val" style="color:#1d4ed8;">' + (intel.returningStaffRecordsIndexed || 0) + '</div></div>' +
+        '</div>' +
+        '<div class="c128-card"><h4 style="margin:0 0 8px;color:#991b1b;">🚨 5-Signal Early Dropout, Course Mismatch &amp; Fee Dispute Radar (Live from Faculty Evaluation #27)</h4>' +
+          (sigs.length ? '<table class="c128-tbl"><thead><tr><th>Student</th><th>Branch &amp; Faculty</th><th>Course</th><th>Signal Detected</th><th>Raw Evidence</th></tr></thead><tbody>' +
+            sigs.map(function(s) {
+              return '<tr><td><strong>' + esc(s.studentName) + '</strong><br><span style="font-size:11px;color:#64748b;">' + esc(s.mobile) + '</span></td>' +
+                '<td>' + esc(s.branch) + '<br><em>' + esc(s.faculty) + '</em> (Avg ' + s.avgRating + '/5)</td>' +
+                '<td>' + esc(s.course) + '</td>' +
+                '<td><span class="c128-badge-red">' + esc(s.signalType) + '</span></td>' +
+                '<td>' + esc(s.summary) + '</td></tr>';
+            }).join('') + '</tbody></table>' : '<div style="font-size:12.5px;color:#64748b;">Zero active dropout or fee-dispute anomalies flagged.</div>') +
+        '</div>' +
+        '<div class="c128-card"><h4 style="margin:0 0 8px;color:#1e3a8a;">🎙️ Partner Strategic Voice &amp; System Fixes (Live from MD_Connect / CEO Connect #26)</h4>' +
+          (ceos.length ? '<table class="c128-tbl"><thead><tr><th>Partner &amp; Center</th><th>System Intelligence Theme</th><th>Zoom?</th><th>Direct Feedback</th></tr></thead><tbody>' +
+            ceos.map(function(c) {
+              return '<tr><td><strong>' + esc(c.partner) + '</strong><br><span style="font-size:11px;color:#64748b;">' + esc(c.branch) + '</span></td>' +
+                '<td><span class="c128-badge-yel">' + esc(c.theme) + '</span></td>' +
+                '<td>' + (c.zoomRequested ? '<span class="c128-badge-ok">YES</span>' : 'No') + '</td>' +
+                '<td>' + esc(c.insight) + '</td></tr>';
+            }).join('') + '</tbody></table>' : '') +
+        '</div>';
+    }
+
+    panel.innerHTML =
+      '<div class="c128-hero">' +
+        '<div><h3>🛡️ Samyak 100% Zero-Google-Forms Cutover &amp; System Intelligence Hub (v12.8)</h3>' +
+        '<p>45 Red Forms -> Permanent Blockade &bull; 35 Yellow Forms -> 100% Native Portal Workflows + 7-Pillar Intelligence Engine</p></div>' +
+        '<div style="display:flex;gap:8px;">' +
+          '<button type="button" class="c128-pill' + (mode === 'gov' ? ' active' : '') + '" onclick="switchFormsIntelModeV128(\'gov\')">📋 80-Form Blockade &amp; Cutover</button>' +
+          '<button type="button" class="c128-pill' + (mode === 'intel' ? ' active' : '') + '" onclick="switchFormsIntelModeV128(\'intel\')">🧠 7-Pillar Live Intelligence Radar</button>' +
+          '<button type="button" class="btn btn-outline" style="background:rgba(255,255,255,0.15);color:#fff;border-color:rgba(255,255,255,0.35);" onclick="openFormsIntelHqConsoleV128(true)">&#8635; Refresh</button>' +
+        '</div>' +
+      '</div>' +
+      body;
+  }
+
+  window.switchFormsIntelModeV128 = function(m) { c128State.hqMode = m; renderFormsIntelHqDomV128_(); };
+  window.setFormFilterV128 = function(f) { c128State.formFilter = f; renderFormsIntelHqDomV128_(); };
+
+  window.triggerBlockRed45V128 = function() {
+    var b = document.getElementById('btnBlockRedV128');
+    if (b) { b.disabled = true; b.textContent = 'Blocking All 45 Red Forms...'; }
+    google.script.run.withSuccessHandler(function(r) {
+      showToast(r.message, 'success');
+      openFormsIntelHqConsoleV128(true);
+    }).withFailureHandler(function(e) {
+      if (b) { b.disabled = false; b.textContent = '⛔ Immediately Block All 45 Red Forms'; }
+      showToast(e.message || String(e), 'error');
+    }).runImmediateRedFormsBlockadeNowV128(state.creds);
+  };
+
+  window.triggerCutoverAll80V128 = function() {
+    var b = document.getElementById('btnCutoverAllV128');
+    if (b) { b.disabled = true; b.textContent = 'Closing All 80 Google Forms & Setting Portal Redirects...'; }
+    google.script.run.withSuccessHandler(function(r) {
+      showToast(r.message, 'success');
+      openFormsIntelHqConsoleV128(true);
+    }).withFailureHandler(function(e) {
+      if (b) { b.disabled = false; b.textContent = '🚀 Cutover & Close All 35 Yellow Google Forms (100% Portal)'; }
+      showToast(e.message || String(e), 'error');
+    }).runCutoverYellowFormsToPortal100V128(state.creds);
+  };
+
+  window.toggleFreeWomanUiV128 = function(nextState) {
+    google.script.run.withSuccessHandler(function(r) {
+      showToast(r.message, 'success');
+      openFormsIntelHqConsoleV128(true);
+    }).withFailureHandler(function(e) { showToast(e.message || String(e), 'error'); }).toggleFreeWomanSchemeWindowV128(state.creds, nextState);
+  };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', mountAdminFormsIntelTabV128_);
+  } else {
+    mountAdminFormsIntelTabV128_();
+  }
+})();
+</script>

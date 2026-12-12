@@ -1,0 +1,136 @@
+/* ==========================================================================
+ * SAMYAK UNIFIED MASTER v6.9.3 — RAZORPAY DYNAMIC QR, WHATSAPP LINKS &
+ * ZERO-SCREENSHOT WEBHOOK AUTO-RECONCILIATION STYLES
+ * ========================================================================== */
+.smyk693-rzp-bar {
+  margin: 12px 0 14px 0;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #f0fdf4 0%, #eff6ff 100%);
+  border: 1px solid #86efac;
+  box-shadow: 0 6px 18px rgba(5, 150, 105, 0.07);
+}
+.smyk693-rzp-bar-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.smyk693-rzp-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  background: #dcfce7;
+  color: #166534;
+}
+.smyk693-rzp-badge.pending {
+  background: #fef3c7;
+  color: #92400e;
+}
+.smyk693-rzp-badge.live {
+  background: #059669;
+  color: #ffffff;
+}
+.smyk693-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+  text-decoration: none;
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+.smyk693-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 14px rgba(15, 23, 42, 0.09);
+}
+.smyk693-btn.emerald {
+  background: linear-gradient(135deg, #059669, #10b981);
+  border-color: #059669;
+  color: #ffffff;
+}
+.smyk693-btn.royal {
+  background: linear-gradient(135deg, #0284c7, #2563eb);
+  border-color: #0284c7;
+  color: #ffffff;
+}
+.smyk693-btn.whatsapp {
+  background: linear-gradient(135deg, #16a34a, #22c55e);
+  border-color: #15803d;
+  color: #ffffff;
+}
+.smyk693-btn.mini {
+  padding: 5px 10px;
+  font-size: 11.5px;
+  border-radius: 8px;
+}
+.smyk693-qr-stage {
+  margin-top: 12px;
+  padding: 14px;
+  border-radius: 14px;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  gap: 16px;
+  align-items: center;
+}
+@media (max-width: 680px) {
+  .smyk693-qr-stage {
+    grid-template-columns: 1fr;
+    text-align: center;
+  }
+}
+.smyk693-qr-img {
+  width: 208px;
+  height: auto;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+  display: block;
+  margin: 0 auto;
+}
+.smyk693-verified-banner {
+  margin-top: 12px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: #ecfdf5;
+  border: 2px solid #10b981;
+  color: #065f46;
+}
+.smyk693-cmd-vault {
+  padding: 18px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+  color: #f8fafc;
+  margin-bottom: 16px;
+  border: 1px solid #334155;
+}
+.smyk693-cmd-vault input {
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid #475569;
+  background: #0f172a;
+  color: #ffffff;
+  font-size: 12.5px;
+  box-sizing: border-box;
+}
+.smyk693-inline-drawer {
+  margin: 12px 0;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: #f8fafc;
+  border: 1px solid #93c5fd;
+  box-shadow: 0 8px 22px rgba(2, 132, 199, 0.08);
+}

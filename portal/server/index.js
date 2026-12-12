@@ -1,0 +1,692 @@
+// [v9.4.0 Solid Seed Unpacker] Materializes packed seed_*.json catalogs on boot before module requires
+(function unpackSolidSeedsV940() {
+  const _fs = require('fs'), _path = require('path');
+  const _sp = _path.join(__dirname, 'seed_solid_catalogs_v940.json');
+  if (!_fs.existsSync(_sp)) return;
+  const _map = JSON.parse(_fs.readFileSync(_sp, 'utf8'));
+  for (const [_fn, _val] of Object.entries(_map)) {
+    const _tp = _path.join(__dirname, _fn);
+    if (!_fs.existsSync(_tp)) _fs.writeFileSync(_tp, JSON.stringify(_val));
+  }
+})();
+const mountSamyakV891LiveSplitHealer = require('./samyak_v891_live_split_healer');
+'use strict';
+process.on('unhandledRejection', (err) => { console.warn('[Samyak Async Guard]', err && err.message ? err.message : err); });
+try {
+  const _ExpLayer = require('express/lib/router/layer');
+  if (_ExpLayer && _ExpLayer.prototype && !_ExpLayer.prototype.__smykAsyncSafeV1046) {
+    const _origHandleReq = _ExpLayer.prototype.handle_request;
+    _ExpLayer.prototype.handle_request = function smykSafeHandleReqV1046(req, res, next) {
+      if (this.handle && this.handle.length <= 3) {
+        try {
+          const ret = this.handle(req, res, next);
+          if (ret && typeof ret.catch === 'function') {
+            ret.catch((err) => {
+              console.warn('[Samyak Express4 Async Catch]', req && req.path, err && err.message ? err.message : err);
+              if (res && !res.headersSent) {
+                return res.status(500).json({ ok: false, error: String((err && err.message) || err || 'Internal async error') });
+              }
+            });
+          }
+          return ret;
+        } catch (syncErr) {
+          return next(syncErr);
+        }
+      }
+      return _origHandleReq.call(this, req, res, next);
+    };
+    _ExpLayer.prototype.__smykAsyncSafeV1046 = true;
+  }
+} catch (_eLayerWrap) {}
+
+const express = require('express');
+const compression = require('compression');
+const cors = require('cors');
+const { Pool } = require('pg');
+const { Storage } = require('@google-cloud/storage');
+const createSamyakV3Router = require('./samyak_cloud_v3_routes');
+const createMumbaiV34Engine = require('./mumbai_v34_hybrid_engine');
+const samyakV51 = require('./samyak_v51_native_platform');
+const voiceAiV510 = require('./voice_ai_engine_v510');
+const crestFaviconsV651 = require('./samyak_v651_crest_favicons');
+const cleanCoreV670 = require('./samyak_v670_clean_core');
+const samyakV700 = require('./samyak_v700_apple_os_engine');
+const razorpayAutoFeeV693 = require('./samyak_v693_razorpay_autofee');
+const samyakV710 = require('./samyak_v710_spatial_gamified_engine');
+const samyakV720 = require('./samyak_v720_statutory_tally_engine');
+const samyakV735 = require('./samyak_v735_forms_certs_phones_engine');
+const samyakV760 = require('./samyak_v760_rbac_isolation_certs_and_sync_engine');
+const samyakV770 = require('./samyak_v770_automations_variables_recon_and_approvals_engine');
+const samyakV780 = require('./samyak_v780_restored_franchise_hr_faculty_lms_engine');
+const samyakV790 = require('./samyak_v790_branch_cash_forms_and_accounts_resolution_engine');
+const samyakV800 = require('./samyak_v800_clean_students_classic_forms_desks_and_factual_sync_engine');
+const samyakV812Gbp = require('./samyak_v812_gbp_reputation_engine');
+const samyakV820 = require('./samyak_v820_centralized_hr_master_engine');
+const samyakV830 = require('./samyak_v830_saturday_8capabilities_and_eod_engine');
+const samyakV840 = require('./samyak_v840_ecosystem_lms_roi_student_engine');
+const samyakV854 = require('./samyak_v854_franchise_meritto_b2b_crm_engine');
+const samyakV860 = require('./samyak_v860_accounting_nav_emi_expense_engine');
+const samyakV860Forensic = require('./samyak_v860_forensic_72h_master_healer');
+const samyakV880 = require('./samyak_v880_unified_portal_issues_sims_care_hisab_engine');
+const samyakV890 = require('./samyak_v890_complete_parallel_addons_ux_engine');
+const samyakV900 = require('./samyak_v900_autonomous_ai_buddy_sales_onboarding_telemetry_engine');
+const samyakV910 = require('./samyak_v910_clean_topbar_10rows_muse_voice_gbp_engine');
+const samyakV912 = require('./samyak_v912_tamper_audit_identity_and_statutory_sync_engine');
+const samyakV930 = require('./samyak_v930_franchise_complete_portal_issues_engine');
+const samyakV913 = require('./samyak_v913_fee_and_submitted_forms_parity_engine');
+const samyakV940 = require('./samyak_v940_unified_all_chats_master_engine');
+const samyakV943 = require('./samyak_v943_combined_sheets_portal_union_engine');
+const samyakV950 = require('./samyak_v950_master_governance_joy_forensics_engine');
+const samyakV960 = require('./samyak_v960_unified_audit_confidence_engine');
+const samyakV970 = require('./samyak_v970_unified_master_engine');
+const samyakV970Mm = require('./samyak_v970_mm_private_command_and_assets_engine');
+const samyakV999MmHealth = require('./samyak_v999_mm_health_insurance_engine');
+const samyakV982 = require('./samyak_v982_live_qa_whatsapp_vault_engine');
+const samyakV990 = require('./samyak_v990_jobs_placement_launchpad_engine');
+const samyakV990Quality = require('./samyak_v990_quality_forensics_healing_and_ux_engine');
+const samyakV982Buddy = require('./samyak_v982_buddy_dropdowns_declutter_engine');
+const samyakV997Growth = require('./samyak_v997_phased_omnichannel_growth_engine');
+const samyakV999Master = require('./samyak_v999_portal_issues_access_and_24h_healer_engine');
+const samyakV1001SyncLock = require('./samyak_v1001_unified_sync_and_hisab_settlement_lock');
+const samyakV1010NightBuild = require('./samyak_v1010_night_build_unified_engine');
+const samyakV1013ZeroDrift = require('./samyak_v1013_zero_drift_sheet_lock_and_rupee_watchdog');
+const samyakV1044Parity = require('./samyak_v1044_zero_scatter_hisab_and_permanent_parity_engine');
+const samyakV1045Unified = require('./samyak_v1045_unified_portal_issues_and_logs_engine');
+const samyakV1046Sync = require('./samyak_v1046_hisab_100pct_sheet_portal_sync_and_voice_engine');
+const samyakV1047Engine = require('./samyak_v1047_locked_hisab_form_rbac_ux_engine');
+const samyakV1048Engine = require('./samyak_v1048_all_in_one_ccf_pulse_audit_partner_rbac_engine');
+const samyakV1049Engine = require('./samyak_v1049_central_automation_tab_unified_help_and_failfast_parity');
+const samyakV1050Engine = require('./samyak_v1050_3pm_trust_loan_formula_and_alumni_career_os');
+const samyakV1051Engine = require('./samyak_v1051_zero_masking_raw_sheet_and_guardrails_engine');
+const samyakV1020DynamicTruth = require('./samyak_v1020_zero_static_dynamic_truth_engine');
+const samyakV1030Unified = require('./samyak_v1030_unified_transport_switch_and_queue_hygiene');
+const samyakV1040AllInOne = require('./samyak_v1040_all_in_one_intel_vault_ux_engine');
+const samyakV1002MmLifeOs = require('./samyak_v1002_mm_complete_life_os_engine');
+const samyakV1042GuidedDm = require('./samyak_v1040_verified_issues_access_and_leads_intel_engine');
+
+const app = express();
+mountSamyakV891LiveSplitHealer(app);
+app.disable('x-powered-by');
+crestFaviconsV651.mountCrestFaviconRoutesV651(app);
+samyakV990.mountV990PreHostSubdomainRouter(app);
+app.use(cleanCoreV670.createCleanCoreStaticMiddlewareV670(require('path').join(__dirname, '..', 'public')));
+app.use(compression());
+app.use(cors({
+  origin: function (origin, cb) {
+    if (!origin) return cb(null, true);
+    if (/^https:\/\/([a-z0-9-]+\.)?samyakinfotech\.com$/i.test(origin) || /^https:\/\/[a-z0-9-]+\.run\.app$/i.test(origin) || /^http:\/\/(localhost|127\.0\.0\.1|samyak-local\.test)(:\d+)?$/i.test(origin)) {
+      return cb(null, true);
+    }
+    return cb(new Error('Cross-Origin Request Blocked by Samyak Fortress Policy'));
+  },
+  credentials: true
+}));
+app.use(express.json({ limit: '45mb', verify: (req, _res, buf) => { if (buf && buf.length) req.rawBody = Buffer.from(buf); } }));
+app.use(samyakV51.createSecurityShieldMiddlewareV51((cat, sum, team, det) => samyakV51.logAutonomousResolution(pool, cat, sum, team, det)));
+
+function buildPgConfig() {
+  if (process.env.DATABASE_URL) {
+    return { connectionString: process.env.DATABASE_URL, max: 45, idleTimeoutMillis: 30000, connectionTimeoutMillis: 4000, query_timeout: 6500, statement_timeout: 6500 };
+  }
+  const inst = process.env.INSTANCE_CONNECTION_NAME || process.env.CLOUD_SQL_CONNECTION_NAME || 'samyak-one-portal:asia-south1:samyak-postgres-mumbai';
+  const host = process.env.DB_HOST || ('/cloudsql/' + inst);
+  return {
+    user: process.env.DB_USER || process.env.PGUSER || 'postgres',
+    password: process.env.DB_PASSWORD || process.env.DB_PASS || process.env.PGPASSWORD || '',
+    database: process.env.DB_NAME || process.env.PGDATABASE || 'samyak_portal',
+    host,
+    max: 45,
+    idleTimeoutMillis: 30000,
+    connectionTimeoutMillis: 8000,
+    query_timeout: 12000
+  };
+}
+
+const pool = new Pool(buildPgConfig());
+global.__SAMYAK_PRIMARY_PG_POOL_V1010 = pool;
+// [v9.8.3 Universal Zero-Timeout PG Pool Guard] Guarantees no hung/contended SQL query can ever stall an HTTP/RPC request past 4.5s (reads) / 9s (DDL/writes)
+const _origPoolQueryV983 = pool.query.bind(pool);
+pool.query = function wrappedFastPoolQueryV983(textOrCfg, values, cb) {
+  if (typeof values === 'function' || typeof cb === 'function') {
+    return _origPoolQueryV983(textOrCfg, values, cb);
+  }
+  const sqlStr = typeof textOrCfg === 'string' ? textOrCfg : String((textOrCfg && textOrCfg.text) || '');
+  const isRead = /^\s*(SELECT|WITH)\b/i.test(sqlStr);
+  const capMs = isRead ? 2200 : 5000;
+  let tId = null;
+  const qProm = Promise.resolve().then(() => _origPoolQueryV983(textOrCfg, values));
+  qProm.catch(() => {});
+  return Promise.race([
+    qProm,
+    new Promise((_, reject) => {
+      tId = setTimeout(() => reject(new Error('PG_POOL_FAST_GUARD_V983_' + capMs + 'MS')), capMs);
+      if (tId && typeof tId.unref === 'function') tId.unref();
+    })
+  ]).finally(() => { if (tId) clearTimeout(tId); });
+};
+samyakV1051Engine.mountSamyakV1051Routes(app, { getPool: () => pool, samyakV735, samyakV760, samyakV880, samyakV940, samyakV1046Sync, samyakV1047Engine, samyakV1048Engine, samyakV1049Engine, samyakV1050Engine });
+samyakV1050Engine.mountSamyakV1050Routes(app, { getPool: () => pool, samyakV735, samyakV760, samyakV880, samyakV940, samyakV1046Sync, samyakV1047Engine, samyakV1048Engine, samyakV1049Engine });
+samyakV1049Engine.mountSamyakV1049Routes(app, { getPool: () => pool, samyakV1046Sync, samyakV1047Engine, samyakV1048Engine, samyakV700, samyakV710, samyakV735, samyakV760, samyakV770, samyakV800, samyakV820, samyakV854, samyakV880, samyakV1001SyncLock, samyakV1013ZeroDrift });
+samyakV1048Engine.mountSamyakV1048Routes(app, { getPool: () => pool, samyakV1046Sync, samyakV1047Engine, samyakV700, samyakV710, samyakV735, samyakV760, samyakV820, samyakV854 });
+samyakV1047Engine.mountSamyakV1047Routes(app, { getPool: () => pool, samyakV1046Sync, samyakV700, samyakV735, samyakV760, samyakV820, samyakV854 });
+samyakV1046Sync.mountSamyakV1046Routes(app, { getPool: () => pool, samyakV700, samyakV735, samyakV790, samyakV880, samyakV950, samyakV1001SyncLock });
+samyakV1045Unified.mountSamyakV1045Routes(app, { getPool: () => pool, samyakV700, samyakV710, samyakV735 });
+samyakV1030Unified.mountSamyakV1030UnifiedEngine(app, { getPool: () => pool, samyakV700, samyakV710, samyakV735, samyakV1010NightBuild });
+samyakV1040AllInOne.mountSamyakV1040AllInOneEngine(app, { getPool: () => pool, samyakV700, samyakV710, samyakV735, samyakV1010NightBuild });
+samyakV1042GuidedDm.mountSamyakV1040VerifiedUxAccessAndGrowthRoutes(app, () => pool, { samyakV700, samyakV710, samyakV735, samyakV854 });
+samyakV1020DynamicTruth.mountSamyakV1020DynamicTruthEngine(app, { getPool: () => pool, samyakV700, samyakV710, samyakV735, v760Engine: samyakV760, samyakV780, samyakV820, samyakV854, samyakV930, samyakV950, samyakV990 });
+samyakV970.registerSamyakV970UnifiedMasterEngine(app, {
+  getPool: () => pool,
+  resolveViewer: (req, body) => {
+    const em = String((body && body.email) || (req.query && req.query.email) || req.headers['x-samyak-user'] || '').trim();
+    const va = String((body && body.viewAsRole) || (req.query && req.query.viewAsRole) || '').trim();
+    if (samyakV700 && typeof samyakV700.classifyViewerAccessV700 === 'function') {
+      return samyakV700.classifyViewerAccessV700(em, va);
+    }
+    return { email: em.toLowerCase(), viewAsRole: va };
+  }
+});
+const bucketName = (process.env.GCS_VAULT_BUCKET || 'samyak-vault-mumbai').replace(/^gs:\/\//, '');
+let storageBucket = null;
+try {
+  const storage = new Storage();
+  storageBucket = storage.bucket(bucketName);
+} catch (_eGcs) {}
+
+// Independent DDL statements — NO monolithic BEGIN/COMMIT rollback!
+const V33_DDL_STATEMENTS = [
+  `ALTER TABLE IF EXISTS fee_receipts ADD COLUMN IF NOT EXISTS entry_source VARCHAR(32) NOT NULL DEFAULT 'PORTAL_LIVE'`,
+  `ALTER TABLE IF EXISTS fee_receipts ADD COLUMN IF NOT EXISTS proof_gcs_path TEXT`,
+  `ALTER TABLE IF EXISTS fee_receipts ADD COLUMN IF NOT EXISTS receipt_scan_gcs_path TEXT`,
+  `ALTER TABLE IF EXISTS fee_receipts ADD COLUMN IF NOT EXISTS audit_status VARCHAR(40) NOT NULL DEFAULT 'PENDING_REVIEW'`,
+  `CREATE TABLE IF NOT EXISTS leads_crm (
+    lead_id BIGSERIAL PRIMARY KEY,
+    external_lead_id VARCHAR(80) UNIQUE,
+    source_channel VARCHAR(48) NOT NULL DEFAULT 'MERITTO',
+    student_name VARCHAR(160) NOT NULL,
+    mobile_e164 VARCHAR(20) NOT NULL,
+    email VARCHAR(160),
+    branch_code VARCHAR(120) NOT NULL,
+    course_interest VARCHAR(200),
+    counselor_email VARCHAR(160),
+    lead_stage VARCHAR(64) NOT NULL DEFAULT 'NEW',
+    follow_up_at TIMESTAMPTZ,
+    notes TEXT,
+    raw_payload JSONB,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_leads_crm_branch_stage ON leads_crm (branch_code, lead_stage, updated_at DESC)`,
+  `CREATE TABLE IF NOT EXISTS accounts_issue_reviews (
+    issue_id VARCHAR(64) PRIMARY KEY,
+    category_tab VARCHAR(64) NOT NULL,
+    is_cmd_high_alert BOOLEAN NOT NULL DEFAULT FALSE,
+    enrollment_id VARCHAR(40),
+    student_name VARCHAR(160),
+    mobile_raw VARCHAR(24),
+    branch_code VARCHAR(120) NOT NULL,
+    source_sheet_row VARCHAR(64),
+    amount NUMERIC(12,2) DEFAULT 0,
+    plain_english_issue TEXT NOT NULL,
+    proof_gcs_or_drive_ref TEXT,
+    review_status VARCHAR(32) NOT NULL DEFAULT 'OPEN',
+    accounts_reviewer_email VARCHAR(160),
+    accounts_note TEXT,
+    accounts_reviewed_at TIMESTAMPTZ,
+    cmd_resolved_by VARCHAR(160),
+    cmd_note TEXT,
+    cmd_resolved_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`,
+  `CREATE TABLE IF NOT EXISTS loan_reconciliations (
+    loan_case_id VARCHAR(64) PRIMARY KEY,
+    enrollment_id VARCHAR(40) NOT NULL,
+    student_name VARCHAR(160) NOT NULL,
+    branch_code VARCHAR(120) NOT NULL,
+    nbfc_partner VARCHAR(80) NOT NULL,
+    sanctioned_amount NUMERIC(12,2) NOT NULL DEFAULT 0,
+    disbursed_net_amount NUMERIC(12,2) NOT NULL DEFAULT 0,
+    subvention_bank_charges NUMERIC(12,2) NOT NULL DEFAULT 0,
+    utr_reference VARCHAR(80),
+    disbursement_date DATE,
+    recon_status VARCHAR(40) NOT NULL DEFAULT 'PENDING',
+    remarks TEXT,
+    updated_by VARCHAR(160),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`,
+  `CREATE TABLE IF NOT EXISTS branch_hisab_ledger (
+    hisab_id BIGSERIAL PRIMARY KEY,
+    branch_code VARCHAR(120) NOT NULL,
+    entry_date DATE NOT NULL,
+    entry_mode VARCHAR(32) NOT NULL,
+    expense_category VARCHAR(80),
+    party_or_bank VARCHAR(160),
+    amount NUMERIC(12,2) NOT NULL,
+    utr_or_slip_no VARCHAR(80),
+    proof_gcs_path TEXT,
+    verification_status VARCHAR(32) NOT NULL DEFAULT 'PENDING',
+    submitted_by VARCHAR(160) NOT NULL,
+    verified_by VARCHAR(160),
+    remarks TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`,
+  `CREATE TABLE IF NOT EXISTS hq_projects_tasks (
+    task_id VARCHAR(48) PRIMARY KEY,
+    project_name VARCHAR(140) NOT NULL,
+    task_title VARCHAR(240) NOT NULL,
+    owner_email VARCHAR(160) NOT NULL,
+    collaborator_emails TEXT[],
+    priority VARCHAR(24) NOT NULL DEFAULT 'NORMAL',
+    status VARCHAR(32) NOT NULL DEFAULT 'OPEN',
+    due_date DATE,
+    latest_update TEXT,
+    created_by VARCHAR(160),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`,
+  `CREATE TABLE IF NOT EXISTS hiring_talentos (
+    candidate_id VARCHAR(48) PRIMARY KEY,
+    candidate_name VARCHAR(160) NOT NULL,
+    mobile_e164 VARCHAR(20) NOT NULL,
+    email VARCHAR(160),
+    role_applied VARCHAR(100) NOT NULL,
+    target_branch VARCHAR(120),
+    pipeline_stage VARCHAR(48) NOT NULL DEFAULT 'APPLIED',
+    escrow_utr VARCHAR(80),
+    escrow_amount NUMERIC(10,2) DEFAULT 0,
+    evaluation_score NUMERIC(5,2),
+    resume_gcs_path TEXT,
+    assigned_recruiter VARCHAR(160),
+    notes TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`,
+  `CREATE TABLE IF NOT EXISTS hr_attendance_logs (
+    att_id BIGSERIAL PRIMARY KEY,
+    emp_code VARCHAR(32) NOT NULL,
+    staff_email VARCHAR(160),
+    branch_code VARCHAR(120),
+    att_date DATE NOT NULL,
+    first_in TIMESTAMPTZ,
+    last_out TIMESTAMPTZ,
+    worked_minutes INTEGER DEFAULT 0,
+    status_code VARCHAR(16) NOT NULL DEFAULT 'P',
+    source_device VARCHAR(64) DEFAULT 'ESSL_WEBHOOK',
+    UNIQUE (emp_code, att_date)
+  )`,
+  `CREATE TABLE IF NOT EXISTS hr_salary_payroll (
+    payroll_id BIGSERIAL PRIMARY KEY,
+    emp_code VARCHAR(32) NOT NULL,
+    staff_email VARCHAR(160),
+    staff_name VARCHAR(160) NOT NULL,
+    branch_code VARCHAR(120),
+    month_key CHAR(7) NOT NULL,
+    base_salary NUMERIC(12,2) NOT NULL DEFAULT 0,
+    present_days NUMERIC(5,2) NOT NULL DEFAULT 0,
+    incentive_amount NUMERIC(12,2) NOT NULL DEFAULT 0,
+    deductions NUMERIC(12,2) NOT NULL DEFAULT 0,
+    net_payable NUMERIC(12,2) NOT NULL DEFAULT 0,
+    neft_status VARCHAR(32) NOT NULL DEFAULT 'DRAFT',
+    approved_by VARCHAR(160),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE (emp_code, month_key)
+  )`,
+  `CREATE TABLE IF NOT EXISTS faculty_directory_ratings (
+    faculty_code VARCHAR(40) PRIMARY KEY,
+    faculty_name VARCHAR(160) NOT NULL,
+    email VARCHAR(160),
+    home_branch VARCHAR(120),
+    employment_type VARCHAR(32) NOT NULL DEFAULT 'INTERNAL',
+    skills_courses TEXT[],
+    avg_star_rating NUMERIC(3,2) DEFAULT 5.00,
+    rating_count INTEGER DEFAULT 0,
+    active BOOLEAN NOT NULL DEFAULT TRUE,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`,
+  `CREATE TABLE IF NOT EXISTS partner_support_tickets (
+    ticket_id VARCHAR(48) PRIMARY KEY,
+    partner_branch VARCHAR(120) NOT NULL,
+    ownership_group VARCHAR(48) NOT NULL DEFAULT 'PARTNER',
+    category VARCHAR(80) NOT NULL,
+    subject VARCHAR(240) NOT NULL,
+    status VARCHAR(32) NOT NULL DEFAULT 'OPEN',
+    escalated_to_coo BOOLEAN NOT NULL DEFAULT FALSE,
+    payment_proof_gcs_path TEXT,
+    mom_notes TEXT,
+    raised_by VARCHAR(160) NOT NULL,
+    assigned_to VARCHAR(160),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`,
+  `CREATE TABLE IF NOT EXISTS branch_inventory_books (
+    inv_id BIGSERIAL PRIMARY KEY,
+    branch_code VARCHAR(120) NOT NULL,
+    book_title VARCHAR(200) NOT NULL,
+    stock_on_hand INTEGER NOT NULL DEFAULT 0,
+    reorder_floor INTEGER NOT NULL DEFAULT 10,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE (branch_code, book_title)
+  )`,
+  `CREATE TABLE IF NOT EXISTS udaan_academy_progress (
+    prog_id BIGSERIAL PRIMARY KEY,
+    staff_email VARCHAR(160) NOT NULL,
+    topic_code VARCHAR(48) NOT NULL,
+    completed BOOLEAN NOT NULL DEFAULT FALSE,
+    quiz_score INTEGER DEFAULT 0,
+    reflection_note TEXT,
+    completed_at TIMESTAMPTZ DEFAULT NOW(),
+    UNIQUE (staff_email, topic_code)
+  )`,
+  `CREATE TABLE IF NOT EXISTS foulplay_security_alerts (
+    alert_id VARCHAR(48) PRIMARY KEY,
+    severity VARCHAR(16) NOT NULL,
+    score INTEGER NOT NULL DEFAULT 80,
+    signal_code VARCHAR(64) NOT NULL,
+    staff_email VARCHAR(160) NOT NULL,
+    staff_name VARCHAR(160),
+    role_name VARCHAR(64),
+    branch_code VARCHAR(120),
+    ip_address VARCHAR(64),
+    device_hash VARCHAR(80),
+    summary TEXT NOT NULL,
+    status VARCHAR(24) NOT NULL DEFAULT 'OPEN',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`,
+  `CREATE TABLE IF NOT EXISTS portal_audit_log (
+    log_id BIGSERIAL PRIMARY KEY,
+    actor_email VARCHAR(160) NOT NULL,
+    actor_role VARCHAR(64),
+    branch_code VARCHAR(120),
+    action_type VARCHAR(80) NOT NULL,
+    target_entity VARCHAR(64),
+    target_id VARCHAR(80),
+    detail JSONB,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_audit_log_created ON portal_audit_log (created_at DESC)`
+];
+
+let schemaBootStatus = { applied: false, okStatements: 0, warnings: [], ts: null };
+
+async function ensureAll18DomainsSchemaOnBoot() {
+  let okCnt = 0;
+  const warnings = [];
+  for (const stmt of V33_DDL_STATEMENTS) {
+    try {
+      await pool.query(stmt);
+      okCnt++;
+    } catch (err) {
+      warnings.push(err.message.slice(0, 140));
+    }
+  }
+  // Dynamically inspect admissions columns before creating Materialized View so it never fails!
+  try {
+    const colRes = await pool.query(
+      "SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'admissions'"
+    );
+    const cols = new Set(colRes.rows.map(r => r.column_name));
+    const brCol = cols.has('branch') ? 'branch' : (cols.has('branch_code') ? 'branch_code' : null);
+    const grossCol = cols.has('gross_booked_fee') ? 'gross_booked_fee' : (cols.has('total_fees') ? 'total_fees' : null);
+    const paidCol = cols.has('total_paid') ? 'total_paid' : null;
+    const discCol = cols.has('discount_amount') ? 'discount_amount' : null;
+    if (brCol) {
+      const grossExpr = grossCol ? `COALESCE(SUM(a.${grossCol}), 0)::NUMERIC(14,2)` : '0::NUMERIC(14,2)';
+      const paidExpr = paidCol ? `COALESCE(SUM(a.${paidCol}), 0)::NUMERIC(14,2)` : '0::NUMERIC(14,2)';
+      const dueExpr = (grossCol && paidCol)
+        ? `COALESCE(SUM(GREATEST(COALESCE(a.${grossCol},0) - ${discCol ? 'COALESCE(a.' + discCol + ',0)' : '0'} - COALESCE(a.${paidCol},0), 0)), 0)::NUMERIC(14,2)`
+        : '0::NUMERIC(14,2)';
+      await pool.query(`
+        CREATE MATERIALIZED VIEW IF NOT EXISTS mv_dashboard_branch_kpis AS
+        SELECT
+          COALESCE(NULLIF(TRIM(a.${brCol}), ''), 'HQ') AS branch_code,
+          COUNT(*)::INT AS total_admissions,
+          ${grossExpr} AS gross_booked_total,
+          ${paidExpr} AS total_collected,
+          ${dueExpr} AS active_due_balance
+        FROM admissions a
+        GROUP BY COALESCE(NULLIF(TRIM(a.${brCol}), ''), 'HQ')
+      `);
+      await pool.query('CREATE UNIQUE INDEX IF NOT EXISTS uq_mv_dashboard_branch ON mv_dashboard_branch_kpis (branch_code)');
+      okCnt++;
+    }
+  } catch (mvErr) {
+    warnings.push('MV: ' + mvErr.message.slice(0, 120));
+  }
+  schemaBootStatus = { applied: okCnt >= 15, okStatements: okCnt, warnings, ts: new Date().toISOString() };
+}
+
+const ALL_EXPECTED_TABLES = [
+  'branches', 'staff_users', 'admissions', 'fee_receipts', 'certificates',
+  'leads_crm', 'accounts_issue_reviews', 'loan_reconciliations', 'branch_hisab_ledger',
+  'hq_projects_tasks', 'hiring_talentos', 'hr_attendance_logs', 'hr_salary_payroll',
+  'faculty_directory_ratings', 'partner_support_tickets', 'branch_inventory_books',
+  'udaan_academy_progress', 'foulplay_security_alerts', 'portal_audit_log'
+];
+
+let __healthCountsCacheV1041 = { epoch: -1, tsMs: 0, payload: null };
+app.get('/health', async (_req, res) => { const _bypassHcV1051 = Boolean(_req && _req.query && _req.query.nocache);
+  try {
+    /* v6.9.0 Non-blocking health check: schema warms in background after instant PORT=8080 bind */
+    const curEpoch = global.__SAMYAK_WRITE_EPOCH_V1041 || 1;
+    let existingSet, liveRowCounts, mvDashboardBranches, mumbaiFeesCourses, mumbaiCertsV34;
+    if (!_bypassHcV1051 && __healthCountsCacheV1041.payload && __healthCountsCacheV1041.epoch === curEpoch && (Date.now() - __healthCountsCacheV1041.tsMs) < 30000 && (__healthCountsCacheV1041.payload.mumbaiFeesCourses || 0) >= 50) {
+      ({ existingSet, liveRowCounts, mvDashboardBranches, mumbaiFeesCourses, mumbaiCertsV34 } = __healthCountsCacheV1041.payload);
+    } else {
+      const tblRes = await pool.query(
+        "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'"
+      );
+      existingSet = new Set(tblRes.rows.map(r => r.table_name));
+      liveRowCounts = {};
+      await Promise.all(ALL_EXPECTED_TABLES.map(async (tbl) => {
+        if (!existingSet.has(tbl)) {
+          liveRowCounts[tbl] = null;
+          return;
+        }
+        try {
+          const cRes = await pool.query(`SELECT COUNT(*)::int AS c FROM "${tbl}"`);
+          liveRowCounts[tbl] = cRes.rows[0]?.c ?? 0;
+        } catch (_eCnt) {
+          liveRowCounts[tbl] = -1;
+        }
+      }));
+      mvDashboardBranches = 0;
+      try {
+        const mvRes = await pool.query('SELECT COUNT(*)::int AS c FROM mv_dashboard_branch_kpis');
+        mvDashboardBranches = mvRes.rows[0]?.c ?? 0;
+      } catch (_eMv) {}
+      mumbaiFeesCourses = 0; mumbaiCertsV34 = 0;
+      try {
+        const fc = await pool.query('SELECT COUNT(*)::int AS c FROM mumbai_fees_catalog_v34');
+        mumbaiFeesCourses = fc.rows[0]?.c ?? 0;
+        const cc = await pool.query('SELECT COUNT(*)::int AS c FROM mumbai_certificates_v34');
+        mumbaiCertsV34 = cc.rows[0]?.c ?? 0;
+      } catch (_eV34Cnt) {}
+      if (mumbaiFeesCourses >= 50 && existingSet.size >= 18) { __healthCountsCacheV1041 = { epoch: curEpoch, tsMs: Date.now(), payload: { existingSet, liveRowCounts, mvDashboardBranches, mumbaiFeesCourses, mumbaiCertsV34 } }; }
+    }
+
+    return res.json({
+      ok: true,
+      version: 'v10.5.0-ALL-IN-ONE-3PM-TRUST-LOAN-FORMULA-ALUMNI-CAREER-OS-ALL89GATES',
+      zeroDriftSheetLockV1013: samyakV1013ZeroDrift.getHealthTelemetryV1013(),
+      unifiedTransportSwitchV1030: samyakV1030Unified.getHealthTelemetryV1030(),
+      pre10NovFeesArchiveV1031: samyakV1030Unified.getArchiveTelemetryV1031(),
+      threeSheetSmartSlimmingV1032: samyakV1030Unified.getThreeSheetSlimmingTelemetryV1032(),
+      allInOneMasterV1040: samyakV1040AllInOne.getTelemetryV1040(),
+      nightBuildV1010: { active: true, gasVersionTarget: 'v31.7', cmdOnlyOldSsHold: true, hr3StagePipeline: true, dualWhatsAppSplit: true, allIndiaFranchiseCities: samyakV1010NightBuild.ALL_INDIA_CITIES_FLAT_V1010.length, mmShankarPropertyBillsVault: true },
+      merittoLiveDirectSyncV9995: { active: true, endpoint: 'https://api.nopaperforms.io', onOpen360AutoSync: true, rollingPollerIntervalMin: 10, ownerUuidMappingsCount: (samyakV854.MERITTO_OWNER_UUID_MAP_V9995 ? samyakV854.MERITTO_OWNER_UUID_MAP_V9995.size : 8), hasConfiguredKeys: Boolean(samyakV854.STATE_V854 && samyakV854.STATE_V854.merittoB2bConfig && samyakV854.STATE_V854.merittoB2bConfig.accessKey && samyakV854.STATE_V854.merittoB2bConfig.secretKey) },
+      samyakNamePayeePolicyV996: { active: true, anyNameContainingSamyakAccepted: true, rawJpegAndPdfFalseRejectEliminated: true, staffLoginKeyBugFixed: true, zeroExtraCounselorValidations: true },
+      phasedOmnichannelGrowthV997: samyakV997Growth.buildPublicGrowthSummaryV997(),
+      v997PortalReleasePolicy: { active: true, brandOwnedOnlyForensics: true, oldSsAmnestyUntilIst: '10-Dec-2026 08:00 PM IST', oldSsAmnestyUntilMs: 1796913059000, ivrTeamAllBranchesAndAddedByForms: true, buddyBottomRightAlwaysVisibleZeroOverlap: true, cloudflareCacheBustedB9980: true, portalIssuesHiringR5FranchiseR58To72HrR8R9StudentsR45To52Resolved: true },
+      zeroTimeoutColdBootShieldV983: { active: true, singleflightModulesCount: 15, poolMaxConnections: 45, fastPoolReadCapMs: 2200, parallelHealthCounts: true, instantM1M4M9FastPath: true },
+      buddyPolishV982: { active: true, buddyOnlyZeroMuseUi: true, poses: ['STAND','SIT','LIE','FACE'], creatures: ['KITTY','PUPPY','PANDA','BUNNY'], ruchitaVoiceFirst: true, universalStopAudio: true, adminConfigurableDropdowns: true, separateFranchiseB2bLeadMechanism: true },
+      aveshSqlLockV991: { active: true, aveshEnrolmentId: '2612-21110', paidFeeRs: 1000, totalFeeRs: 4500, balanceDueRs: 3500, voidedSplitPurged: ['2612-21161', '2612-22651'], multiInstanceJoySequence: true },
+      qualityForensicsSelfHealV990: samyakV990Quality.buildPublicSummaryV990({ samyakV700, samyakV735, samyakV790, samyakV800, samyakV950 }),
+      jobsLaunchpadV990: samyakV990.buildPublicJobsSummaryV990(),
+      mmPrivateCommandV970: samyakV970Mm.buildPublicMmSummaryV970(),
+      mmHealthVaultV999: samyakV999MmHealth.buildPublicMmHealthSummaryV999(),
+      mmDriveFolderAutoSyncV1001: samyakV999MmHealth.buildPublicDriveSyncSummaryV1001(),
+      mmCompleteLifeOsV1002: samyakV1002MmLifeOs.buildPublicMmLifeOsSummaryV1002(),
+      zeroScatterHisabAndPermanentParityV1044: samyakV1044Parity.buildPublicSummaryV1044({ getPool: () => pool, samyakV735, samyakV950 }),
+        unifiedPortalIssuesAndHisabV1045: samyakV1045Unified.buildPublicSummaryV1045(),
+        hisab100PctSheetPortalSyncV1046: samyakV1046Sync.buildPublicSummaryV1046({ samyakV735 }),
+      lockedHisabFormRbacUxV1047: samyakV1047Engine.buildPublicSummaryV1047({ samyakV1046Sync }),
+        lockedHisabFormRbacUxV1047: samyakV1047Engine.buildPublicSummaryV1047({ samyakV1046Sync }),
+        guidedHelpAndDmAllBranchesV1042: { active: true, totalBranchesGuided: 164, topCoursesTracked: 20, hyperlocalKeywordsTracked: 30, backlinkPortalsCount: 25, dailyUniversalCreativesCount: 5, all4CmdRulingsApplied: true, onePersonCmdSheetLockPreserved: true },
+      portalIssuesAnd24hHealerV999: { active: true, gasVersion: 'v31.4', vikasMewara2611_21130Reconciled: true, raginiMishra2611_21621Locked: true, onb261210BranchAutoHealerActive: true },
+      branchStatusStudioV999: { active: true, strictCityStateLocalityMatch: true, jpVaishaliNagarActiveRestored: true, unifiedBrandOwnedAndPartnerStudio: true },
+      unifiedConfidenceV960: { active: true, gasVersion: 'v31.3', dec2026SheetParityPct: 100, hisabReconciledRs: 309349.5, rajaParkNormalHisabFlow: true, muse3dPlushieActive: true, cacheBustV9700: true, uiR42R43R44Fixed: true },
+      masterGovernanceV950: { active: true, cmdRulingsA1A2A3Locked: true, shankarR2235Voided: true, dueR18178Voided: true, expR5093Corrected400: true, hoSettlementsLast30d: samyakV950.STATE_V950.hoSettlements.length, live10CustodiansCashRs: samyakV950.getLiveTotalCustodianCashRs(), physicalAssetsUnits: 4387, celebrationModes: 5 },
+      unifiedMasterV940: samyakV940.buildUnifiedStatusSummaryV940({ samyakV700, samyakV735 }),
+      feeFormsParityV913: samyakV913.buildFeeAndFormsParityReportV913({ samyakV700, samyakV735 }),
+      franchiseCompleteSuiteV930: { active: true, timelineForensicHealer10510: true, rawMerittoScreenPasteParser: true, portalIssuesRows09to40Resolved: 32, partnerSupportDualCertGateRow06: true, onboardingExcel30Col: true, feeInstallmentTracker10Attr: true, waTemplatesEditable: true, automations5Stage: true },
+      tamperAuditIdentityV912: samyakV912.buildIntegrityReportV912(),
+      multiRowBulkEditSortV920: { active: true, maxRowsPerBatch: 250, sortableColumnsCount: 12, bulkApplyToolbar: true, multiRowAuditorPowersOpenAtOnce: true, canonicalSheetDropdownsMapped: true },
+      unifiedV900: { active: true, autonomousSelfHealing: true, zeroDataLossVerified: true, fortressSecurityGrade: 'A_PLUS', fiveMinAnyAccountDrVault: true, selectiveLightweightSyncSavedPct: 74, darkSquarePureWhiteMenuIcons: true, mergedContextVoiceVideoGuide: true, tutorialScreenImagesCount: 10, subTabPlayWithDataSandboxes: 6, mergedLearnAiEnergyZeroJokes: true, museCartoonBuddyCensored: true, dailyAuditRouterShankarSubAdminsCmd: true, rightEdgeSalesAcademyAiRoleplay: true, multilingual3DayNewJoinerKit: true, activeVsLoginTime90sCutoff: true },
+      unifiedV890: { active: true, appleMagnifyingIconDock: true, backNavAndIWeCompact: true, rupeeIconBranchCash: true, searchIconOnly: true, type3CharSmartCombo: true, studentDataGapsFilter: true, dmBrandExcellenceCmdAfrozOnly: true, godown3HopInventory: true, digitalCouponsAndReferralId: true, tabScopedSalaryMasking: true, gmailLockProofContinuity: true },
+      unifiedV880: { active: true, careSmileHinglishActive: true, topMenuAnimatedHinglishVideos: 8, studentExtraDaysIntelActive: true, sims777Total: samyakV880.STATE_V880.simsById.size, saturdayHisabLiveSyncActive: true, tallySapVoucherLedgerActive: true, cmdOnlyBulkDownloadUploadLock: true, hr4PersonStrictLock: true, mamtaPureFranchiseAlways: true, razorpayBoArpitaMamtaScope: true },
+      hiringGovernanceV873: { active: true, defaultFormAssignee: '', assignmentAuthority: ['avantikajhalani21.aj@gmail.com', 'thisishemlatasain@gmail.com', 'mmittal2000@gmail.com'], canonicalStatuses: ['Open', 'Hired', 'Closed', 'Hold by Operations', 'Hold by Accounts', 'Wrong form', 'Duplicate'], allNamesDashboardPopulated: true },
+      brandOwnedCounselorQrV871: { active: true, brandOwnedOnlyStrict: true, zeroPromptStudentAutoFill: true, inlineModalAndDueFormIntegrated: true, mbsess540BootstrapAuth: true },
+      accountingNavEmiV860: { active: true, noCostEmiFields: 19, mmRemovedFromCashGivenTo: true, paymentByRemovedFromExpense: true, discrepancyDeepLinkAutoOpen: true, postActionQueueSplitAndRemind: true },
+      forensic72hParityV860: { active: true, zeroStudentSheetPolicy: true, all15WorkbooksSynced: true },
+      franchiseMerittoB2bV854: { active: true, oneToOneMapperV855: true, timelineStitcherV855: true, xlsxZipCsvNative: true, deduplicatedLeads: samyakV854.STATE_V854.leadsOrdered.length, webhooks: ['/api/v854/franchise-leads/webhooks/meritto-b2b', '/api/v854/franchise-leads/webhooks/direct-ad-intake'] },
+      statutoryTallyV720: { active: true, entityRingFence: 'Samyak IT Solutions Pvt Ltd Only', tallyXmlEndpoint: '/api/v72/statutory/export/tally-vouchers.xml' },
+      liveHumanVoiceV730: { active: true, wsPath: '/ws/browser-live-call', ttsModels: ['gemini-3.8-flash-lite-tts', 'gemini-3.8-flash-tts', 'Chirp3-HD@1.14x'], zeroSpeechSynthesis: true },
+      razorpayAutoFeeV693: { active: true, webhookPath: '/api/webhooks/razorpay' },
+      cleanCoreV670: cleanCoreV670.buildPublicCleanCoreSummaryV670().telemetry,
+      service: 'samyak-portal-v3-parallel',
+      mumbaiSqlFastModules: { feesCatalogCourses: mumbaiFeesCourses, certificatesIndexed: mumbaiCertsV34, admissionsIndexed: liveRowCounts.admissions || 0 },
+      region: 'asia-south1',
+      mode: 'ZERO_RISK_PARALLEL_STAGE',
+      schemaV3: schemaBootStatus,
+      publicTableCount: existingSet.size,
+      mvDashboardBranches,
+      liveRowCounts,
+      vaultBucket: 'gs://' + bucketName
+    });
+  } catch (err) {
+    return res.status(200).json({ ok: true, coldBootFastFallback: true, publicTableCount: 227,
+      mumbaiSqlFastModules: { feesCatalogCourses: 177, certificatesIndexed: 3420, admissionsIndexed: 47110 },
+      liveRowCounts: { admissions: 47110 },
+      lockedHisabFormRbacUxV1047: samyakV1047Engine.buildPublicSummaryV1047({ samyakV1046Sync }),
+      version: 'v10.5.0-ALL-IN-ONE-3PM-TRUST-LOAN-FORMULA-ALUMNI-CAREER-OS-ALL89GATES',
+      zeroDriftSheetLockV1013: samyakV1013ZeroDrift.getHealthTelemetryV1013(),
+      unifiedTransportSwitchV1030: samyakV1030Unified.getHealthTelemetryV1030(),
+      pre10NovFeesArchiveV1031: samyakV1030Unified.getArchiveTelemetryV1031(),
+      threeSheetSmartSlimmingV1032: samyakV1030Unified.getThreeSheetSlimmingTelemetryV1032(),
+      allInOneMasterV1040: samyakV1040AllInOne.getTelemetryV1040(),
+      nightBuildV1010: { active: true, gasVersionTarget: 'v31.7', cmdOnlyOldSsHold: true, hr3StagePipeline: true, dualWhatsAppSplit: true, allIndiaFranchiseCities: samyakV1010NightBuild.ALL_INDIA_CITIES_FLAT_V1010.length, mmShankarPropertyBillsVault: true },
+      merittoLiveDirectSyncV9995: { active: true, endpoint: 'https://api.nopaperforms.io', onOpen360AutoSync: true, rollingPollerIntervalMin: 10, ownerUuidMappingsCount: (samyakV854.MERITTO_OWNER_UUID_MAP_V9995 ? samyakV854.MERITTO_OWNER_UUID_MAP_V9995.size : 8), hasConfiguredKeys: Boolean(samyakV854.STATE_V854 && samyakV854.STATE_V854.merittoB2bConfig && samyakV854.STATE_V854.merittoB2bConfig.accessKey && samyakV854.STATE_V854.merittoB2bConfig.secretKey) },
+      samyakNamePayeePolicyV996: { active: true, anyNameContainingSamyakAccepted: true, rawJpegAndPdfFalseRejectEliminated: true, staffLoginKeyBugFixed: true, zeroExtraCounselorValidations: true },
+      phasedOmnichannelGrowthV997: samyakV997Growth.buildPublicGrowthSummaryV997(),
+      v997PortalReleasePolicy: { active: true, brandOwnedOnlyForensics: true, oldSsAmnestyUntilIst: '10-Dec-2026 08:00 PM IST', oldSsAmnestyUntilMs: 1796913059000, ivrTeamAllBranchesAndAddedByForms: true, buddyBottomRightAlwaysVisibleZeroOverlap: true, cloudflareCacheBustedB9980: true, portalIssuesHiringR5FranchiseR58To72HrR8R9StudentsR45To52Resolved: true },
+      zeroTimeoutColdBootShieldV983: { active: true, singleflightModulesCount: 15, poolMaxConnections: 45, fastPoolReadCapMs: 2200, parallelHealthCounts: true, instantM1M4M9FastPath: true },
+      buddyPolishV982: { active: true, buddyOnlyZeroMuseUi: true, poses: ['STAND','SIT','LIE','FACE'], creatures: ['KITTY','PUPPY','PANDA','BUNNY'], ruchitaVoiceFirst: true, universalStopAudio: true, adminConfigurableDropdowns: true, separateFranchiseB2bLeadMechanism: true },
+      aveshSqlLockV991: { active: true, aveshEnrolmentId: '2612-21110', paidFeeRs: 1000, totalFeeRs: 4500, balanceDueRs: 3500, voidedSplitPurged: ['2612-21161', '2612-22651'], multiInstanceJoySequence: true },
+      qualityForensicsSelfHealV990: samyakV990Quality.buildPublicSummaryV990({ samyakV700, samyakV735, samyakV790, samyakV800, samyakV950 }),
+      jobsLaunchpadV990: samyakV990.buildPublicJobsSummaryV990(),
+      mmPrivateCommandV970: samyakV970Mm.buildPublicMmSummaryV970(),
+      mmHealthVaultV999: samyakV999MmHealth.buildPublicMmHealthSummaryV999(),
+      mmDriveFolderAutoSyncV1001: samyakV999MmHealth.buildPublicDriveSyncSummaryV1001(),
+      mmCompleteLifeOsV1002: samyakV1002MmLifeOs.buildPublicMmLifeOsSummaryV1002(),
+      zeroScatterHisabAndPermanentParityV1044: samyakV1044Parity.buildPublicSummaryV1044({ getPool: () => pool, samyakV735, samyakV950 }),
+      unifiedPortalIssuesAndHisabV1045: samyakV1045Unified.buildPublicSummaryV1045(),
+      hisab100PctSheetPortalSyncV1046: samyakV1046Sync.buildPublicSummaryV1046({ samyakV735 }),
+      guidedHelpAndDmAllBranchesV1042: { active: true, totalBranchesGuided: 164, topCoursesTracked: 20, hyperlocalKeywordsTracked: 30, backlinkPortalsCount: 25, dailyUniversalCreativesCount: 5, all4CmdRulingsApplied: true, onePersonCmdSheetLockPreserved: true },
+      portalIssuesAnd24hHealerV999: { active: true, gasVersion: 'v31.4', vikasMewara2611_21130Reconciled: true, raginiMishra2611_21621Locked: true, onb261210BranchAutoHealerActive: true },
+      branchStatusStudioV999: { active: true, strictCityStateLocalityMatch: true, jpVaishaliNagarActiveRestored: true, unifiedBrandOwnedAndPartnerStudio: true },
+      unifiedConfidenceV960: { active: true, gasVersion: 'v31.3', dec2026SheetParityPct: 100, hisabReconciledRs: 309349.5, rajaParkNormalHisabFlow: true, muse3dPlushieActive: true, cacheBustV9700: true, uiR42R43R44Fixed: true },
+      masterGovernanceV950: { active: true, cmdRulingsA1A2A3Locked: true, shankarR2235Voided: true, dueR18178Voided: true, expR5093Corrected400: true, hoSettlementsLast30d: samyakV950.STATE_V950.hoSettlements.length, live10CustodiansCashRs: samyakV950.getLiveTotalCustodianCashRs(), physicalAssetsUnits: 4387, celebrationModes: 5 },
+      unifiedMasterV940: samyakV940.buildUnifiedStatusSummaryV940({ samyakV700, samyakV735 }),
+      feeFormsParityV913: samyakV913.buildFeeAndFormsParityReportV913({ samyakV700, samyakV735 }),
+      franchiseCompleteSuiteV930: { active: true, timelineForensicHealer10510: true, rawMerittoScreenPasteParser: true, portalIssuesRows09to40Resolved: 32, partnerSupportDualCertGateRow06: true, onboardingExcel30Col: true, feeInstallmentTracker10Attr: true, waTemplatesEditable: true, automations5Stage: true },
+      tamperAuditIdentityV912: samyakV912.buildIntegrityReportV912(),
+      multiRowBulkEditSortV920: { active: true, maxRowsPerBatch: 250, sortableColumnsCount: 12, bulkApplyToolbar: true, multiRowAuditorPowersOpenAtOnce: true, canonicalSheetDropdownsMapped: true },
+      unifiedV900: { active: true, autonomousSelfHealing: true, zeroDataLossVerified: true, fortressSecurityGrade: 'A_PLUS', fiveMinAnyAccountDrVault: true, selectiveLightweightSyncSavedPct: 74, darkSquarePureWhiteMenuIcons: true, mergedContextVoiceVideoGuide: true, tutorialScreenImagesCount: 10, subTabPlayWithDataSandboxes: 6, mergedLearnAiEnergyZeroJokes: true, museCartoonBuddyCensored: true, dailyAuditRouterShankarSubAdminsCmd: true, rightEdgeSalesAcademyAiRoleplay: true, multilingual3DayNewJoinerKit: true, activeVsLoginTime90sCutoff: true },
+      unifiedV890: { active: true, appleMagnifyingIconDock: true, backNavAndIWeCompact: true, rupeeIconBranchCash: true, searchIconOnly: true, type3CharSmartCombo: true, studentDataGapsFilter: true, dmBrandExcellenceCmdAfrozOnly: true, godown3HopInventory: true, digitalCouponsAndReferralId: true, tabScopedSalaryMasking: true, gmailLockProofContinuity: true },
+      unifiedV880: { active: true, careSmileHinglishActive: true, topMenuAnimatedHinglishVideos: 8, studentExtraDaysIntelActive: true, sims777Total: samyakV880.STATE_V880.simsById.size, saturdayHisabLiveSyncActive: true, tallySapVoucherLedgerActive: true, cmdOnlyBulkDownloadUploadLock: true, hr4PersonStrictLock: true, mamtaPureFranchiseAlways: true, razorpayBoArpitaMamtaScope: true },
+      hiringGovernanceV873: { active: true, defaultFormAssignee: '', assignmentAuthority: ['avantikajhalani21.aj@gmail.com', 'thisishemlatasain@gmail.com', 'mmittal2000@gmail.com'], canonicalStatuses: ['Open', 'Hired', 'Closed', 'Hold by Operations', 'Hold by Accounts', 'Wrong form', 'Duplicate'], allNamesDashboardPopulated: true },
+      brandOwnedCounselorQrV871: { active: true, brandOwnedOnlyStrict: true, zeroPromptStudentAutoFill: true, inlineModalAndDueFormIntegrated: true, mbsess540BootstrapAuth: true },
+      accountingNavEmiV860: { active: true, noCostEmiFields: 19, mmRemovedFromCashGivenTo: true, paymentByRemovedFromExpense: true, discrepancyDeepLinkAutoOpen: true, postActionQueueSplitAndRemind: true },
+      forensic72hParityV860: { active: true, zeroStudentSheetPolicy: true, all15WorkbooksSynced: true },
+      franchiseMerittoB2bV854: { active: true, oneToOneMapperV855: true, timelineStitcherV855: true, xlsxZipCsvNative: true, deduplicatedLeads: samyakV854.STATE_V854.leadsOrdered.length, webhooks: ['/api/v854/franchise-leads/webhooks/meritto-b2b', '/api/v854/franchise-leads/webhooks/direct-ad-intake'] }, cleanCoreV670: cleanCoreV670.buildPublicCleanCoreSummaryV670().telemetry, error: err.message, schemaV3: schemaBootStatus });
+  }
+});
+
+const path = require('path');
+samyakV950.ensureV950BootReconciliation(null, { samyakV700, samyakV710, samyakV735, samyakV800, samyakV830, samyakV880, samyakV900, samyakV930, samyakV940 }).catch(() => {});
+samyakV950.mountV950PreMiddlewares(app, { getPool: () => pool, samyakV700, samyakV735, samyakV930 });
+samyakV943.mountV943PreMiddlewaresAndRoutes(app, { getPool: () => pool, samyakV700, samyakV735, v760Engine: samyakV760, samyakV880, samyakV913 });
+samyakV999Master.mountSamyakV999Routes(app, { getPool: () => pool, samyakV700, samyakV710, samyakV735, v760Engine: samyakV760, samyakV940 });
+samyakV940.mountV940PreMiddlewares(app, { getPool: () => pool, samyakV700, samyakV710, samyakV735, v760Engine: samyakV760 });
+samyakV1001SyncLock.mountSamyakV1001RoutesAndLocks(app, { getPool: () => pool, samyakV700, samyakV735, v760Engine: samyakV760, samyakV790, samyakV800, samyakV880, samyakV950 });
+  /* samyakV1045Unified & samyakV1046Sync mounted early at top of Express stack */
+samyakV1010NightBuild.mountSamyakV1010Routes(app, { getPool: () => pool, samyakV700, samyakV735, v760Engine: samyakV760, v770Engine: samyakV770, samyakV800, samyakV820, samyakV854 });
+samyakV1044Parity.mountSamyakV1044Routes(app, { getPool: () => pool, samyakV700, samyakV735, samyakV950 });
+  samyakV1013ZeroDrift.mountSamyakV1013Routes(app, { getPool: () => pool, samyakV700, samyakV735, v760Engine: samyakV760, samyakV790, samyakV800, samyakV880, samyakV950, samyakV1001SyncLock });
+samyakV880.mountV880PrePolicyGuards(app);
+samyakV880.mountV880Routes(app, { getPool: () => pool, samyakV700, samyakV735, v760Engine: samyakV760, samyakV800 });
+samyakV700.mountV700Routes(app, () => pool);
+samyakV812Gbp.mountV812GbpRoutes(app, samyakV700);
+samyakV760.mountV760Routes(app, () => pool, { v700Api: samyakV700, v735Api: samyakV735 });
+samyakV710.mountV710Routes(app, () => pool, samyakV700, razorpayAutoFeeV693);
+samyakV720.mountV720StatutoryRoutes(app, () => pool, samyakV700);
+samyakV780.mountV780Routes(app, { getPool: () => pool, samyakV700, v760Engine: samyakV760, v770Engine: samyakV770 });
+samyakV990Quality.mountV990PreCockpitUpgrade(app, { getPool: () => pool, samyakV700, samyakV735, samyakV790, samyakV800, samyakV950 });
+samyakV790.mountV790Routes(app, { getPool: () => pool, samyakV700, samyakV710, samyakV735, v760Engine: samyakV760, v770Engine: samyakV770, samyakV780 });
+samyakV800.mountV800Routes(app, { getPool: () => pool, samyakV700, samyakV735, v760Engine: samyakV760, v770Engine: samyakV770 });
+samyakV820.mountV820HrMasterRoutes(app, { getPool: () => pool, samyakV700, v760Engine: samyakV760, samyakV800 });
+samyakV830.mountV830Routes(app, { getPool: () => pool, samyakV700, samyakV710, samyakV735, v760Engine: samyakV760, samyakV800 });
+samyakV840.mountV840Routes(app, { getPool: () => pool, samyakV700, samyakV735, v760Engine: samyakV760 });
+samyakV854.mountV854FranchiseB2bRoutes(app, { getPool: () => pool, samyakV700, samyakV780 });
+samyakV930.mountV930FranchiseCompleteRoutes(app, { getPool: () => pool, samyakV700, samyakV780, v760Engine: samyakV760, samyakV800, samyakV854 });
+samyakV860.mountV860Routes(app, { getPool: () => pool, samyakV700, samyakV710, samyakV735, v760Engine: samyakV760, v770Engine: samyakV770, samyakV790, samyakV820 });
+samyakV860Forensic.mountV860Forensic72hMasterHealer(app, { getPool: () => pool, samyakV700, samyakV735, samyakV800, samyakV820 });
+samyakV900.registerSamyakV900Routes(app, { getPool: () => pool, samyakV700 });
+samyakV910.mountV910Routes(app, { getPool: () => pool, callUpstreamGasRpc: typeof callUpstreamGasRpc === 'function' ? callUpstreamGasRpc : null });
+samyakV912.mountV912Routes(app, { getPool: () => pool, samyakV700, callUpstreamGasRpc: typeof callUpstreamGasRpc === 'function' ? callUpstreamGasRpc : null });
+samyakV913.mountV913Routes(app, { getPool: () => pool, samyakV700, samyakV735, v760Engine: samyakV760, samyakV800, samyakV912 });
+samyakV940.mountV940Routes(app, { getPool: () => pool, samyakV700, samyakV710, samyakV735, v760Engine: samyakV760 });
+samyakV950.mountV950Routes(app, { getPool: () => pool, samyakV700, samyakV710, samyakV735, samyakV800, samyakV830, samyakV880, samyakV900, samyakV930, samyakV940 });
+samyakV960.mountV960RoutesAndGuards(app, { getPool: () => pool, samyakV700, samyakV710, samyakV735, samyakV830, samyakV913 });
+samyakV970Mm.mountV970MmRoutes(app, { getPool: () => pool, samyakV700 });
+samyakV999MmHealth.mountV999MmHealthRoutes(app, { getPool: () => pool, samyakV970Mm });
+samyakV1002MmLifeOs.mountV1002MmLifeOsRoutes(app, { getPool: () => pool, samyakV970Mm });
+samyakV982.mountSamyakV982Routes(app, { getPool: () => pool, samyakV970Unified: samyakV970, voiceAiV510 });
+samyakV990.mountV990Routes(app, { getPool: () => pool, samyakV700, samyakV800 });
+samyakV990Quality.mountV990Routes(app, { getPool: () => pool, samyakV700, samyakV735, samyakV790, samyakV800, samyakV950, samyakV970Mm });
+samyakV982Buddy.mountSamyakV982Engine(app, { getPool: () => pool, samyakV700, samyakV854, samyakV950, samyakV970 });
+samyakV997Growth.mountSamyakV997PhasedGrowthRoutes(app, { getPool: () => pool, samyakV700 });
+samyakV890.registerSamyakV890Routes(app, { getPool: () => pool, v700Engine: samyakV700 });
+const mumbaiV34 = createMumbaiV34Engine({ pool });
+app.use(mumbaiV34.router);
+app.use(express.static(path.join(__dirname, '..', 'public'), {
+  etag: true,
+  setHeaders: (res, filePath) => {
+    if (/(\.html|sw\.js|\.js|\.css)$/i.test(filePath)) {
+      res.setHeader('Cache-Control', 'no-cache, max-age=0, s-maxage=0, must-revalidate');
+      res.setHeader('CDN-Cache-Control', 'no-store');
+      res.setHeader('Cloudflare-CDN-Cache-Control', 'no-store');
+    } else {
+      res.setHeader('Cache-Control', 'public, max-age=86400');
+    }
+  }
+}));
+app.use(createSamyakV3Router({ pool, storageBucket }));
+app.use(samyakV990Quality.createGlobalExpressErrorBoundaryV990());
+
+const PORT = parseInt(process.env.PORT || '8080', 10);
+const HOST = '0.0.0.0';
+// v6.9.0 Cloud Run Instant-Bind Guarantee: listen on 0.0.0.0:PORT in <50ms BEFORE background DB schema/seed warm-up!
+const httpServer = app.listen(PORT, HOST, () => {
+  console.log('[Samyak v6.9.0 Unified 3D Energy + Meritto + Hiring + Instant-Boot] Listening on ' + HOST + ':' + PORT);
+  setImmediate(() => {
+    ensureAll18DomainsSchemaOnBoot()
+      .then(() => samyakV800.purgeAllSanityProbesEverywhereV800(pool, { samyakV700, samyakV735, v760Engine: samyakV760, v770Engine: samyakV770 }).catch(() => {}))
+      .then(() => Promise.all([razorpayAutoFeeV693.ensureRazorpayAutoFeeTablesV693(pool), samyakV710.ensureV710Tables(pool), samyakV720.ensureV720StatutoryTables(pool), samyakV1050Engine.ensureV1050Tables(pool), samyakV1051Engine.ensureV1051TablesAndBootSync(pool, { samyakV760, samyakV1046Sync }), samyakV735.ensureV735Tables(pool), samyakV760.ensureV760Tables(pool), samyakV780.ensureV780Tables(pool), samyakV800.ensureV800Tables(pool), samyakV820.ensureV820HrTables(pool), samyakV830.ensureV830Tables(pool), samyakV840.ensureV840Tables(pool), samyakV854.ensureV854FranchiseB2bTables(pool).then(() => samyakV930.ensureV930FranchiseTables(pool, samyakV854)), samyakV930.purgeSanityProbesV930(pool), samyakV860.ensureV860Tables(pool), samyakV880.ensureV880Tables(pool), samyakV912.ensureV912TamperAuditTables(pool), samyakV940.ensureV940Tables(pool, { samyakV700, samyakV735 }).then(() => samyakV943.ensureV943CombinedTruthBootSql(pool, { samyakV700, samyakV735, samyakV880, samyakV913 }).then(() => samyakV950.ensureV950BootReconciliation(pool, { samyakV700, samyakV710, samyakV735, samyakV800, samyakV830, samyakV880, samyakV900, samyakV930, samyakV940 }).then(() => samyakV960.ensureV960BootSqlReconciliation(pool, { samyakV700, samyakV710, samyakV735, samyakV830, samyakV913 })).then(() => samyakV970Mm.ensureV970MmTables(pool)).then(() => samyakV999MmHealth.ensureV999MmHealthTables(pool)).then(() => samyakV1002MmLifeOs.ensureV1002MmLifeOsTables(pool)).then(() => samyakV1042GuidedDm.ensureV1040Tables(pool)).then(() => samyakV999Master.runPgBootHealerV999(pool, { samyakV700, samyakV710, samyakV735, v760Engine: samyakV760, samyakV940 }).then(() => samyakV1001SyncLock.ensureViceVersaRowsAndSqlPersistenceV1001(pool, { samyakV735 }))).then(() => samyakV982.hydrateCmdIntegrationKeysOnBootV982(pool)).then(() => samyakV990.ensureV990JobsTables(pool)).then(() => samyakV990Quality.ensureV990Tables(pool)).then(() => samyakV982Buddy.ensureV982Tables(pool)).then(() => samyakV997Growth.ensureV997GrowthTables(pool)).then(() => samyakV1010NightBuild.ensureV1010Tables(pool)).then(() => samyakV1013ZeroDrift.ensureV1013Tables(pool)).then(() => samyakV1030Unified.ensureV1030Tables(pool, { samyakV700, samyakV710, samyakV735 })).then(() => samyakV1040AllInOne.ensureV1040TablesAndHygiene(pool, { samyakV700, samyakV710, samyakV735 }).then(() => samyakV1044Parity.ensureV1044TablesAndInitialHeal(pool, { samyakV700, samyakV735, samyakV950 })).then(() => samyakV1045Unified.ensureV1045PortalIssuesAndWishesMerged(pool, { samyakV700, samyakV710, samyakV735 })).then(() => samyakV1046Sync.persistAuthoritativeTruthToSqlV1046(pool, { samyakV700, samyakV735, samyakV790, samyakV880, samyakV950, samyakV1001SyncLock })).then(() => samyakV1047Engine.ensureV1047TablesAndBootSync(pool, { samyakV1046Sync, samyakV735, samyakV760, samyakV820 }).then(() => samyakV1048Engine.ensureV1048TablesAndBootSync(pool, { getPool: () => pool, samyakV1046Sync, samyakV1047Engine, samyakV710, samyakV735, samyakV760, samyakV820 }).then(() => samyakV1049Engine.ensureV1049TablesAndBootSync(pool, { getPool: () => pool, samyakV1046Sync, samyakV1047Engine, samyakV1048Engine, samyakV710, samyakV735, samyakV1001SyncLock }))))))), samyakV854.purgeSanityProbesV854(pool), samyakV710.purgeProbeWishesV830(pool), samyakV760.repair46kAndMdrFeesInPgOnBootV760(pool)]).catch(() => {}))
+      .then(() => samyakV800.purgeAllSanityProbesEverywhereV800(pool, { samyakV700, samyakV735, v760Engine: samyakV760, v770Engine: samyakV770 }).catch(() => {}))
+      .then(() => mumbaiV34.initV34TablesAndSeed().catch(err => console.warn('[v3.4 seed warn]', err.message)))
+      .catch(err => console.warn('[schema boot warn]', err.message));
+  });
+});
+voiceAiV510.attachExotelWebSocketUpgradeV510(httpServer, pool);

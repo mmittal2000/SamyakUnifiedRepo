@@ -1,0 +1,200 @@
+/* ============================================================================
+ * Samyak Unified Master v10.4.7 — Role-Focused "What Matters Most" Priority
+ * Action Bar, Locked Hisab Kitab "HO Expenses / Custodians Settlement Form",
+ * Last-30-Days View-Only Custodian Ledger, Inline Attachment Preview,
+ * Prominent Form Submission Banner & Zero-Bounce / Compact Modal UX
+ * ============================================================================ */
+
+#smyk1047PriorityBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 8px 16px;
+  margin: 0;
+  background: linear-gradient(90deg, #f8fafc 0%, #eff6ff 55%, #ecfdf5 100%);
+  border-bottom: 1px solid #dbeafe;
+  font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+  z-index: 40;
+}
+
+.smyk1047-prio-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #0f172a;
+  letter-spacing: -0.01em;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.smyk1047-prio-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.smyk1047-prio-btn {
+  appearance: none;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  padding: 6px 13px;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+
+.smyk1047-prio-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(15, 23, 42, 0.12);
+}
+
+.smyk1047-prio-btn[data-hl="emerald"] { background: #059669; color: #ffffff; }
+.smyk1047-prio-btn[data-hl="blue"]    { background: #2563eb; color: #ffffff; }
+.smyk1047-prio-btn[data-hl="indigo"]  { background: #4f46e5; color: #ffffff; }
+.smyk1047-prio-btn[data-hl="amber"]   { background: #d97706; color: #ffffff; }
+.smyk1047-prio-btn[data-hl="slate"]   { background: #ffffff; color: #1e293b; border-color: #cbd5e1; }
+
+.smyk1047-prio-badge {
+  background: rgba(255, 255, 255, 0.22);
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+/* Compact Laptop-Friendly Form Modals (WISH-913091: 1280x551 - 1366x633) & Zero Layer Overlap (WISH-765397) */
+.smyk1047-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.52);
+  backdrop-filter: blur(3px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  z-index: 99920;
+}
+
+.smyk1047-modal-card {
+  background: #ffffff;
+  color: #0f172a;
+  width: min(860px, 96vw);
+  max-height: 86vh;
+  overflow-y: auto;
+  border-radius: 14px;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 20px 45px rgba(15, 23, 42, 0.24);
+  padding: 16px 20px;
+  font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+}
+
+.smyk1047-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 10px 14px;
+  margin-top: 10px;
+}
+
+.smyk1047-field label {
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+  color: #334155;
+  margin-bottom: 4px;
+}
+
+.smyk1047-field input,
+.smyk1047-field select,
+.smyk1047-field textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 7px 10px;
+  font-size: 13px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #0f172a;
+}
+
+/* Inline Attachment Preview Card (Students R97 / WISH-282000) */
+.smyk1047-attach-preview {
+  margin-top: 6px;
+  padding: 7px 10px;
+  background: #f8fafc;
+  border: 1px dashed #94a3b8;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  color: #1e293b;
+}
+
+.smyk1047-attach-preview img {
+  width: 54px;
+  height: 54px;
+  object-fit: cover;
+  border-radius: 6px;
+  border: 1px solid #cbd5e1;
+  cursor: zoom-in;
+}
+
+/* Prominent Submission Confirmation Banner (Students R96 / WISH-987673) */
+#smyk1047SubmitBanner {
+  position: fixed;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  min-width: min(540px, 92vw);
+  max-width: 94vw;
+  padding: 12px 18px;
+  border-radius: 12px;
+  font-size: 13.5px;
+  font-weight: 700;
+  box-shadow: 0 14px 32px rgba(15, 23, 42, 0.25);
+  z-index: 99995;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+#smyk1047SubmitBanner[data-tone="ok"] {
+  background: #065f46;
+  color: #ecfdf5;
+  border: 1px solid #10b981;
+}
+
+#smyk1047SubmitBanner[data-tone="err"] {
+  background: #991b1b;
+  color: #fef2f2;
+  border: 1px solid #f87171;
+}
+
+.smyk1047-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+  margin-top: 10px;
+}
+
+.smyk1047-table th {
+  background: #f1f5f9;
+  color: #334155;
+  text-align: left;
+  padding: 7px 9px;
+  border-bottom: 1px solid #cbd5e1;
+}
+
+.smyk1047-table td {
+  padding: 7px 9px;
+  border-bottom: 1px solid #e2e8f0;
+}

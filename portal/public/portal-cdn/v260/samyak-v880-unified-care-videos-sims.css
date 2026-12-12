@@ -1,0 +1,168 @@
+/* ============================================================================
+ * SAMYAK UNIFIED MASTER v8.8.0 — CARE & SMILE HINGLISH COACH, TOP-MENU
+ * ANIMATED HINGLISH PROJECT VIDEOS, ADMIN 777 SIM MANAGEMENT (192 SIMs),
+ * SATURDAY HISAB INTEL, TALLY/SAP VOUCHERS & ROYALTY QUEUE STYLES
+ * ============================================================================ */
+
+.smyk880-top-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  border: 1px solid #bfdbfe;
+  background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%);
+  color: #1d4ed8;
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+  white-space: nowrap;
+}
+.smyk880-top-pill:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(29, 78, 216, 0.16);
+}
+.smyk880-top-pill.care {
+  border-color: #a7f3d0;
+  background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%);
+  color: #047857;
+}
+
+.smyk880-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 99950;
+  background: rgba(15, 23, 42, 0.54);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.smyk880-modal-card {
+  width: min(980px, 96vw);
+  max-height: 90vh;
+  overflow-y: auto;
+  background: #ffffff;
+  border-radius: 18px;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.25);
+  padding: 20px 22px;
+  color: #0f172a;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+}
+
+/* Animated Motion-Graphics Video Stage */
+.smyk880-video-stage {
+  background: radial-gradient(circle at 20% 20%, #1e3a8a 0%, #0f172a 75%);
+  color: #f8fafc;
+  border-radius: 14px;
+  padding: 18px 20px;
+  position: relative;
+  overflow: hidden;
+  margin-top: 12px;
+}
+.smyk880-scene-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+  margin-top: 14px;
+}
+.smyk880-scene-box {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 12px;
+  padding: 12px 14px;
+  transition: transform 0.3s ease, border-color 0.3s ease, background 0.3s ease;
+}
+.smyk880-scene-box.active-scene {
+  background: rgba(59, 130, 246, 0.26);
+  border-color: #60a5fa;
+  transform: translateY(-3px) scale(1.01);
+  box-shadow: 0 10px 24px rgba(37, 99, 235, 0.28);
+}
+.smyk880-progress-track {
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+  overflow: hidden;
+  margin-top: 14px;
+}
+.smyk880-progress-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #38bdf8, #34d399);
+  transition: width 0.25s linear;
+}
+
+/* Care & Smile Animated Breathing Ring */
+@keyframes smyk880BreathePulse {
+  0%, 100% { transform: scale(0.92); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.35); }
+  50% { transform: scale(1.08); box-shadow: 0 0 0 18px rgba(16, 185, 129, 0); }
+}
+@keyframes smyk880FloatBob {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-5px); }
+}
+.smyk880-care-avatar {
+  width: 112px;
+  height: 112px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #d1fae5 0%, #6ee7b7 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto;
+  animation: smyk880BreathePulse 4.5s ease-in-out infinite;
+}
+.smyk880-care-svg {
+  animation: smyk880FloatBob 2.6s ease-in-out infinite;
+}
+.smyk880-joke-card {
+  background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+  border: 1px solid #fcd34d;
+  border-radius: 14px;
+  padding: 14px 16px;
+  margin-top: 14px;
+}
+
+/* 777 SIM Management & Sub-Module Toolbar */
+.smyk880-strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 9px 12px;
+  margin-bottom: 10px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+}
+.smyk880-tbl {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.2px;
+}
+.smyk880-tbl th {
+  background: #f1f5f9;
+  color: #1e293b;
+  font-weight: 800;
+  text-align: left;
+  padding: 8px 10px;
+  border-bottom: 1px solid #cbd5e1;
+  cursor: pointer;
+  user-select: none;
+}
+.smyk880-tbl td {
+  padding: 7px 10px;
+  border-bottom: 1px solid #e2e8f0;
+  vertical-align: middle;
+}
+.smyk880-in {
+  padding: 5px 8px;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  font-size: 12px;
+  width: 100%;
+}

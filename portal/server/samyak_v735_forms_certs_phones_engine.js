@@ -1,0 +1,2612 @@
+const samyak24NovCertEngine = require('./samyak_24nov_cert_engine');
+'use strict';
+
+/**
+ * SAMYAK UNIFIED MASTER v7.5.1 — ALL 12 OPERATIONAL FORMS, CERTIFICATES COMMAND CENTER,
+ * LAST-30-DAYS + ALL-UNSETTLED SUBMITTED FORMS, REAL DISTINCT STUDENT PHONES & EXACT FEE RECONCILIATION
+ */
+
+const fs = require('fs');
+const path = require('path');
+const v760Engine = require('./samyak_v760_rbac_isolation_certs_and_sync_engine');
+const v770Engine = require('./samyak_v770_automations_variables_recon_and_approvals_engine');
+const crypto = require('crypto');
+
+function safeLoadJson(fileName, fallback) {
+  try {
+    const p = path.join(__dirname, fileName);
+    if (fs.existsSync(p)) return JSON.parse(fs.readFileSync(p, 'utf8'));
+  } catch (_e) {}
+  return fallback;
+}
+
+const seedTruthV734 = safeLoadJson('seed_active_students_truth_v734.json', { students: [], activeBranches: [] });
+const seedCertsFormsV735 = safeLoadJson('seed_certs_and_forms_v735.json', {
+  certificates: [],
+  brandExams: [],
+  submittedForms: [],
+  hubPriorityDefaulters: [],
+  hisabWatchlist: [],
+  verifiedMetricsDec07: {}
+});
+const seedFeesV259 = safeLoadJson('seed_fees_v259.json', { courses: [] });
+
+function cleanStr(v) {
+  return String(v == null ? '' : v).trim();
+}
+function cleanLow(v) {
+  return cleanStr(v).toLowerCase();
+}
+
+function formatDistinctMaskedPhoneV735(rawPhone, fallbackLast4 = '') {
+  const dig = String(rawPhone || '').replace(/\D/g, '').slice(-10);
+  if (dig.length === 10 && !/^0+$/.test(dig) && !dig.startsWith('900000') && !dig.startsWith('982900')) {
+    return `${dig.slice(0, 2)}••••${dig.slice(-4)}`;
+  }
+  const m4 = String(fallbackLast4 || dig.slice(-4) || '').replace(/\D/g, '').slice(-4);
+  if (m4.length === 4 && m4 !== '0000') {
+    return `••••••${m4}`;
+  }
+  return '••••••';
+}
+
+function isReal10DigitPhoneV735(rawPhone) {
+  const dig = String(rawPhone || '').replace(/\D/g, '').slice(-10);
+  return (
+    dig.length === 10 &&
+    /^[6-9]\d{9}$/.test(dig) &&
+    !dig.startsWith('900000') &&
+    !dig.startsWith('982900')
+  );
+}
+
+// Shared live in-memory deltas so new Admissions / Due Receipts / Settlements / Certificates reflect in 0ms
+const LIVE_STATE_V735 = global.__SAMYAK_V735_STATE_REF = {
+  extraPaidByStudentId: new Map(), // lower(enrolmentId) -> extraPaidRs submitted via portal
+  newStudentsById: new Map(),      // lower(enrolmentId) -> student truth object
+  certificatesByUid: new Map(),    // certUid -> cert record
+  brandExamsById: new Map(),       // appId -> brand exam record
+  submittedFormsById: new Map(),   // formId -> submitted form record
+  settledFormIds: new Set()
+};
+global.__SAMYAK_LIVE_STATE_V735 = LIVE_STATE_V735;
+
+// Hydrate certificates, brand exams & submitted forms from verified Dec 7, 2026 seed
+
+function normalizeCertRecordOnHydrateV873(c) {
+  const rec = Object.assign({}, c);
+  if (/^CERT-\d+$/i.test(cleanStr(rec.enrolmentId)) && cleanStr(rec.discrepancyReason)) {
+    const mId = cleanStr(rec.discrepancyReason).match(/\bID\s*:\s*(\d{4}-\d{4,6})\b/i);
+    if (mId && mId[1]) rec.enrolmentId = mId[1].toUpperCase();
+  }
+  const wtd = cleanLow(rec.whatToDo || '');
+  const stLbl = cleanStr(rec.statusLabel || '');
+  if (rec.stage === 'HELD_DISCREPANCY' && !cleanStr(rec.pdfUrl) && (wtd === 'printok' || /hold\s*resolved/i.test(stLbl)) && !cleanStr(rec.discrepancyReason)) {
+    rec.stage = 'HQ_READY_TO_ISSUE';
+    if (!/ready/i.test(stLbl)) rec.statusLabel = stLbl ? `${stLbl} · Ready for HQ Issuance` : 'PrintOK · Ready for HQ Issuance';
+  }
+  rec.mobileMasked = formatDistinctMaskedPhoneV735(rec.mobile, (rec.mobileMasked || '').slice(-4));
+  return rec;
+}
+
+(function hydrateVerifiedSeedV735() {
+  const certs = Array.isArray(seedCertsFormsV735.certificates) ? seedCertsFormsV735.certificates : [];
+  for (const c of certs) {
+    if (!c || !c.certUid) continue;
+    LIVE_STATE_V735.certificatesByUid.set(c.certUid, normalizeCertRecordOnHydrateV873(c));
+  }
+  const bex = Array.isArray(seedCertsFormsV735.brandExams) ? seedCertsFormsV735.brandExams : [];
+  for (const b of bex) {
+    if (!b || !b.appId) continue;
+    LIVE_STATE_V735.brandExamsById.set(b.appId, {
+      ...b,
+      mobileMasked: formatDistinctMaskedPhoneV735(b.mobile, (b.mobileMasked || '').slice(-4))
+    });
+  }
+  const forms = Array.isArray(seedCertsFormsV735.submittedForms) ? seedCertsFormsV735.submittedForms : [];
+  for (const f of forms) {
+    if (!f || !f.formId) continue;
+    LIVE_STATE_V735.submittedFormsById.set(f.formId, { ...f });
+  }
+})();
+
+function enforceSodala6720SplitPairV892() {
+  if (!LIVE_STATE_V735 || !LIVE_STATE_V735.submittedFormsById) return;
+  const ex1 = LIVE_STATE_V735.submittedFormsById.get('DUE-18135') || {};
+  LIVE_STATE_V735.submittedFormsById.set('DUE-18135', Object.assign({}, ex1, {
+    formId: 'DUE-18135',
+    submittedDate: '2026-12-05',
+    dateIso: '2026-12-05',
+    formType: 'DUE_RECEIPT',
+    formTypeLabel: ex1.formTypeLabel || '💰 Due Fee Receipt',
+    subTagGroup: 'DUE',
+    enrolmentId: '2611-21379',
+    studentOrTitle: 'Raj Runwal (Spoken English · Split 1/2 Rcpt #6720)',
+    branch: 'RJ - Jaipur - Sodala',
+    amountRs: 4000,
+    mode: 'PayTM QR Code',
+    submittedBy: 'JP - Dikshita Gaur',
+    settled: true,
+    settlementStatus: 'VERIFIED_DUE_RECEIPT',
+    receiptNo: '6720',
+    isSplitPayment: true,
+    splitGroupRef: 'SPLIT-8290602473-6720',
+    ssTotalValueRs: 5500
+  }));
+  const ex2 = LIVE_STATE_V735.submittedFormsById.get('DUE-18135-S2') || {};
+  LIVE_STATE_V735.submittedFormsById.set('DUE-18135-S2', Object.assign({}, ex2, {
+    formId: 'DUE-18135-S2',
+    submittedDate: '2026-12-05',
+    dateIso: '2026-12-05',
+    formType: 'DUE_RECEIPT',
+    formTypeLabel: ex2.formTypeLabel || '💰 Due Fee Receipt',
+    subTagGroup: 'DUE',
+    enrolmentId: '2611-21178',
+    studentOrTitle: 'Raj Runwal (Advanced Excel · Split 2/2 Rcpt #6720)',
+    branch: 'RJ - Jaipur - Sodala',
+    amountRs: 1500,
+    grossAmountRs: 1500,
+    mode: 'PayTM QR Code',
+    receiptNo: '6720',
+    mobile: '8290602473',
+    submittedBy: 'JP - Dikshita Gaur',
+    settled: true,
+    settlementStatus: 'VERIFIED_SPLIT_DUE_RECEIPT',
+    isSplitPayment: true,
+    splitGroupRef: 'SPLIT-8290602473-6720',
+    ssTotalValueRs: 5500
+  }));
+}
+enforceSodala6720SplitPairV892();
+global.__SAMYAK_ENFORCE_6720_SPLIT_PAIR_V892 = enforceSodala6720SplitPairV892;
+
+// Build fast phone lookup across 7,180 active students + 783 certs + brand exams
+const REAL_PHONE_BY_ENROL_ID_V735 = (() => {
+  const m = new Map();
+  for (const s of (seedTruthV734.students || [])) {
+    if (s && s.id && isReal10DigitPhoneV735(s.m)) {
+      m.set(cleanLow(s.id), String(s.m).replace(/\D/g, '').slice(-10));
+    }
+  }
+  for (const c of LIVE_STATE_V735.certificatesByUid.values()) {
+    const k = cleanLow(c.enrolmentId);
+    if (k && !m.has(k) && isReal10DigitPhoneV735(c.mobile)) {
+      m.set(k, String(c.mobile).replace(/\D/g, '').slice(-10));
+    }
+  }
+  for (const b of LIVE_STATE_V735.brandExamsById.values()) {
+    const k = cleanLow(b.enrolmentId);
+    if (k && !m.has(k) && isReal10DigitPhoneV735(b.mobile)) {
+      m.set(k, String(b.mobile).replace(/\D/g, '').slice(-10));
+    }
+  }
+  return m;
+})();
+
+function resolveRealPhoneForStudentV735(enrolmentId, sqlRawMobile = '', fallbackM4 = '') {
+  const key = cleanLow(enrolmentId);
+  const liveStu = LIVE_STATE_V735.newStudentsById.get(key);
+  if (liveStu && isReal10DigitPhoneV735(liveStu.m)) {
+    const ph = String(liveStu.m).replace(/\D/g, '').slice(-10);
+    return { phone: ph, masked: formatDistinctMaskedPhoneV735(ph), isVerified10Digit: true };
+  }
+  if (key && REAL_PHONE_BY_ENROL_ID_V735.has(key)) {
+    const ph = REAL_PHONE_BY_ENROL_ID_V735.get(key);
+    return { phone: ph, masked: formatDistinctMaskedPhoneV735(ph), isVerified10Digit: true };
+  }
+  if (isReal10DigitPhoneV735(sqlRawMobile)) {
+    const ph = String(sqlRawMobile).replace(/\D/g, '').slice(-10);
+    return { phone: ph, masked: formatDistinctMaskedPhoneV735(ph), isVerified10Digit: true };
+  }
+  const m4 = String(fallbackM4 || String(sqlRawMobile || '').replace(/\D/g, '').slice(-4)).slice(-4);
+  return {
+    phone: m4.length === 4 ? `••••••${m4}` : '',
+    masked: formatDistinctMaskedPhoneV735('', m4),
+    isVerified10Digit: false
+  };
+}
+
+// ---------------------------------------------------------------------------
+// ALL 12 ACTIVE OPERATIONAL FORMS CATALOG (+ 2 Internal Staff/HR Forms; 0 Separate GST Form)
+// ---------------------------------------------------------------------------
+const OPERATIONAL_FORMS_CATALOG_V735 = [
+  {
+    id: 'NEW_ADMISSION',
+    shortLabel: 'New Admission',
+    title: 'New Student Admission',
+    icon: '🎓',
+    accent: '#2563eb',
+    category: 'STUDENT_FEE',
+    badge: 'Classic + Multi-Student SS',
+    desc: 'Enroll student in classic format — Cash shows Cash Given To (never UTR), single optional Receipt/UTR, and supports multi-student allocation when Payment SS > Fee Collected.',
+    visibleToPartner: true,
+    supportsSurplusSsPool: true,
+    fields: [
+      { key: 'studentName', label: 'Student Full Name', type: 'text', required: true, placeholder: 'Enter student full name' },
+      { key: 'mobile', label: 'Student 10-Digit Mobile', type: 'tel', required: true, placeholder: '10-digit WhatsApp / Mobile' },
+      { key: 'secondaryMobile', label: 'Alternate / Parent Mobile (Optional)', type: 'tel', required: false, placeholder: 'Optional 2nd mobile' },
+      { key: 'studentEmail', label: 'Student Email (Optional)', type: 'email', required: false, placeholder: 'student@gmail.com' },
+      { key: 'branch', label: 'Center / Branch', type: 'branch', required: true },
+      { key: 'course', label: 'Course / Career Track', type: 'course', required: true },
+      { key: 'counselingBy', label: 'Counselling By (Branch Counselor)', type: 'staff_all', required: false, placeholder: 'Select counselor who counselled student (defaults to you)' },
+      { key: 'batchSlot', label: 'Preferred Batch Slot (Optional)', type: 'select', required: false, options: ['Morning (8 AM – 12 PM)', 'Afternoon (12 PM – 4 PM)', 'Evening (4 PM – 8 PM)', 'Weekend / Hybrid'] },
+      { key: 'netTotalFeeRs', label: 'Total Agreed Course Fee (₹)', type: 'number', required: true, placeholder: 'e.g. 12000' },
+      { key: 'paidNowRs', label: 'Fees Received Today (₹)', type: 'number', required: true, placeholder: 'e.g. 4000' },
+      { key: 'ssTotalValueRs', label: 'Payment SS Total Value (₹) (Optional — fill if SS covers 2+ students)', type: 'number', required: false, placeholder: 'Leave blank if single student; e.g. 5500 if splitting' },
+      { key: 'mode', label: 'Payment Mode', type: 'select', required: true, options: ['Cash', 'PayTM QR Code', 'Paytm QR Code', 'PayTM QR Code Machine', 'PayTM Card Swipe Machine', 'Online @ 9772271081', 'Online @ 7413895777', 'Cheque/NEFT', 'Cheque', 'ICICI Samyak A/C Transfer', 'IDFC Bank A/C Transfer', 'HDFC Bank A/C Transfer', 'ByLoan', 'Website Card Payment', 'Razorpay Link', 'Razorpay Dynamic UPI QR'] },
+      { key: 'utrNo', label: 'Transaction / UTR Details (Optional)', type: 'text', required: false, hideForCash: true, placeholder: 'Optional 12-digit UTR / Bank Ref (not needed for Cash)' },
+      { key: 'receiptNo', label: 'Receipt Number (Optional)', type: 'text', required: false, placeholder: 'Optional printed receipt #' },
+      { key: 'nextDueDate', label: 'Next Installment Date (Optional)', type: 'date', required: false },
+      { key: 'leadSource', label: 'Lead Source (Optional)', type: 'select', required: false, options: ['Walk-In Center', 'Meritto CRM', 'Google Maps / Search', 'Student Referral', 'Website Inquiry', 'Instagram / Meta', 'JustDial', 'IVR Helpline 9.105.106.105'] },
+      { key: 'remarks', label: 'Remarks (Optional)', type: 'text', required: false, placeholder: 'Optional batch or scholarship note' }
+    ]
+  },
+  {
+    id: 'DUE_RECEIPT',
+    shortLabel: 'Due Fee Receipt',
+    title: 'Due Fee Form (Classic Restored)',
+    icon: '💰',
+    accent: '#059669',
+    category: 'STUDENT_FEE',
+    badge: 'Classic + Surplus SS Split',
+    desc: 'Classic Due Form: search by Enrolment ID, Primary or Secondary Mobile; Cash shows Cash Given To (zero UTR); single optional Receipt/UTR; allot remaining Payment SS balance to 2nd/more students anytime.',
+    visibleToPartner: true,
+    needsStudentPrefill: true,
+    supportsSurplusSsPool: true,
+    fields: [
+      { key: 'enrolmentId', label: 'Student ID / Mobile Lookup', type: 'enrolment_lookup', required: true, placeholder: 'Type Enrolment ID (e.g. 2611-21379) or 10-digit Mobile' },
+      { key: 'studentName', label: 'Student Name', type: 'text', required: true, readOnlyOnPrefill: false },
+      { key: 'branch', label: 'Branch', type: 'branch', required: true },
+      { key: 'course', label: 'Course', type: 'text', required: true },
+      { key: 'collectedBy', label: 'Fees Collected By (Optional — defaults to you)', type: 'staff_all', required: false },
+      { key: 'feeType', label: 'Type Of Fees (Optional)', type: 'select', required: false, options: ['Due Fees', 'Installment Fees', 'RS-CIT Re-Exam', 'Transfer Fees', 'Registration Balance', 'Exam / Cert Balance', 'Course Upgrade'] },
+      { key: 'paidNowRs', label: 'Fees Received Today (₹)', type: 'number', required: true, placeholder: 'Enter received ₹' },
+      { key: 'ssTotalValueRs', label: 'Payment SS Total Value (₹) (Optional — fill if SS has higher amount for 2+ students)', type: 'number', required: false, placeholder: 'Optional: e.g. 5500 when Student 1 fee is 4000' },
+      { key: 'mode', label: 'Payment Mode', type: 'select', required: true, options: ['Cash', 'PayTM QR Code', 'Paytm QR Code', 'PayTM QR Code Machine', 'PayTM Card Swipe Machine', 'Online @ 9772271081', 'Online @ 7413895777', 'Cheque/NEFT', 'Cheque', 'ICICI Samyak A/C Transfer', 'IDFC Bank A/C Transfer', 'HDFC Bank A/C Transfer', 'ByLoan', 'Website Card Payment', 'Razorpay Link', 'Razorpay Dynamic UPI QR'] },
+      { key: 'utrNo', label: 'Transaction / UTR Details (Optional)', type: 'text', required: false, hideForCash: true, placeholder: 'Optional 12-digit UTR / Ref (not asked for Cash)' },
+      { key: 'receiptNo', label: 'Receipt Number (Optional)', type: 'text', required: false, placeholder: 'Optional printed receipt # (e.g. 6720)' },
+      { key: 'nextDueDate', label: 'Next Due Date (Optional)', type: 'date', required: false },
+      { key: 'remarks', label: 'Remarks (Optional)', type: 'text', required: false, placeholder: 'Optional note' }
+    ]
+  },
+  {
+    id: 'CASH_SETTLEMENT',
+    shortLabel: 'Cash Settlement',
+    title: 'Cash Settlement & Physical Note Counter',
+    icon: '💵',
+    accent: '#d97706',
+    category: 'FINANCE_OPS',
+    badge: 'Cash Deposit',
+    desc: 'Count ₹500/₹200/₹100/₹50 notes, tick unsettled cash receipts, and log bank deposit slip or custodian handover.',
+    visibleToPartner: false,
+    hasNoteCounter: true,
+    fields: [
+      { key: 'branch', label: 'Center / Branch', type: 'branch', required: true },
+      { key: 'settlementChannel', label: 'Settlement Channel', type: 'select', required: true, options: ['Bank Cash Deposit Slip', 'Handover to Authorized Cash Custodian', 'Petty Cash Approved Offset'] },
+      { key: 'custodianOrBank', label: 'Bank Account / Custodian Name', type: 'select', required: true, options: ['Official Bank Deposit (CDM / Branch)', 'Zahid', 'Anand', 'Ankit', 'Rakesh', 'Shankar', 'Krishna', 'Sarwar', 'Dev', 'Ajit'] },
+      { key: 'paidNowRs', label: 'Total Physical Cash Settled (₹)', type: 'number', required: true, placeholder: 'Auto-filled from note counter or enter ₹' },
+      { key: 'utrOrReceiptNo', label: 'Deposit Slip / Ack Reference No.', type: 'text', required: true, placeholder: 'Bank slip # or Custodian ack' },
+      { key: 'remarks', label: 'Receipt IDs Covered / Denomination Summary', type: 'text', required: false, placeholder: 'e.g. Settled today cash receipts' }
+    ]
+  },
+  {
+    id: 'CENTER_EXPENSE',
+    shortLabel: 'Center Expense',
+    title: 'Center Expense Voucher',
+    icon: '🧾',
+    accent: '#dc2626',
+    category: 'FINANCE_OPS',
+    badge: 'Branch Expense',
+    desc: 'Record verified branch operational bill across the 9 approved expense categories (auto-attributed to logged-in user; no Payment By or MM cash handover clutter).',
+    visibleToPartner: false,
+    fields: [
+      { key: 'branch', label: 'Center / Branch', type: 'branch', required: true },
+      { key: 'expenseCategory', label: 'Expense Head', type: 'select', required: true, options: ['Electricity/Internet', 'Water', 'Mobile Recharge', 'Printing/Stationery', 'Stationery', 'Utility Items', 'Cleaner/Office Boy Salary', 'Reward', 'Fees Refund'] },
+      { key: 'vendorName', label: 'Vendor / Payee Name (Optional)', type: 'text', required: false, placeholder: 'e.g. JVVNL / Airtel / Local Vendor' },
+      { key: 'paidNowRs', label: 'Bill Amount (₹)', type: 'number', required: true, placeholder: 'Exact bill amount in ₹' },
+      { key: 'utrOrReceiptNo', label: 'Bill / Invoice / UTR Ref No. (Optional if Cash Bill)', type: 'text', required: false, placeholder: 'Optional Bill # / UTR' },
+      { key: 'approvedBy', label: 'Approved By (For Fees Refund / Special Bill)', type: 'text', required: false, placeholder: 'e.g. Shankar (Accounts) / Meghna Mam / Anand Sir' },
+      { key: 'remarks', label: 'Purpose & Approval Note', type: 'text', required: true, placeholder: 'Explain exact center requirement' }
+    ]
+  },
+  {
+    id: 'CERTIFICATE_CCF',
+    shortLabel: 'Certificate & CCF',
+    title: 'Samyak Internationally Valid Certificate & Course Over (CCF)',
+    icon: '🏅',
+    accent: '#0d9488',
+    category: 'ACADEMIC_CERT',
+    badge: 'Certificate',
+    desc: 'Mark Course Over, submit CCF details, and queue Samyak Internationally Valid Certificate for branch & HQ issuance.',
+    visibleToPartner: true,
+    needsStudentPrefill: true,
+    fields: [
+      { key: 'enrolmentId', label: 'Enrolment ID', type: 'enrolment_lookup', required: true, placeholder: 'e.g. 2606-22817' },
+      { key: 'studentName', label: 'Student Full Name (As on Certificate)', type: 'text', required: true },
+      { key: 'branch', label: 'Center / Branch', type: 'branch', required: true },
+      { key: 'course', label: 'Completed Course Title', type: 'text', required: true },
+      { key: 'faculty', label: 'Trainer / Faculty Name', type: 'text', required: false, placeholder: 'e.g. ALO - Pinak Deka (Optional for Partner)' },
+      { key: 'startDate', label: 'Course Start Date', type: 'date', required: true },
+      { key: 'endDate', label: 'Course Completion Date', type: 'date', required: true },
+      { key: 'studentEmail', label: 'Student Email for Digital Delivery (Optional)', type: 'email', required: false, placeholder: 'student@gmail.com' },
+      { key: 'experienceRating', label: 'Student Course Feedback', type: 'select', required: true, options: ['Excellent (5★)', 'Very Good (4★)', 'Good', 'Needs Academic Review'] },
+      { key: 'remarks', label: 'Project / Assessment & CCF Note', type: 'text', required: false, placeholder: '100% syllabus & final practical completed' }
+    ]
+  },
+  {
+    id: 'BRAND_GOVT_EXAM',
+    shortLabel: 'Brand / Govt Exam',
+    title: 'Brand & Govt Certification Exam (NSDC / Tally / NIELIT / RKCL / MOS)',
+    icon: '🏛️',
+    accent: '#7c3aed',
+    category: 'ACADEMIC_CERT',
+    badge: 'Global Credentials',
+    desc: 'Register eligible student for NSDC Skill India, Tally Bengaluru, NIELIT (CCC/O-Level), RKCL (RS-CIT), Microsoft, Adobe, or Autodesk exam.',
+    visibleToPartner: true,
+    needsStudentPrefill: true,
+    fields: [
+      { key: 'enrolmentId', label: 'Enrolment ID', type: 'enrolment_lookup', required: true, placeholder: 'e.g. 2606-22030' },
+      { key: 'studentName', label: 'Candidate Full Name (As per Aadhaar/10th)', type: 'text', required: true },
+      { key: 'fatherName', label: 'Father / Guardian Name', type: 'text', required: true },
+      { key: 'branch', label: 'Center / Branch', type: 'branch', required: true },
+      { key: 'course', label: 'Enrolled Course', type: 'text', required: true },
+      { key: 'examBody', label: 'Certification Body', type: 'select', required: true, options: ['NSDC (Skill India)', 'Tally Institute of Learning (Bengaluru)', 'RKCL (RS-CIT Official)', 'NIELIT (CCC / O-Level)', 'Microsoft MOS / Certiport', 'Adobe Certified Professional', 'Autodesk Certified User', 'SAP Global / Partner'] },
+      { key: 'studentEmail', label: 'Candidate Email ID', type: 'email', required: true },
+      { key: 'mobile', label: 'Candidate 10-Digit Mobile', type: 'tel', required: true },
+      { key: 'remarks', label: 'Preferred Exam Slot / Coordinator Note', type: 'text', required: false }
+    ]
+  },
+  {
+    id: 'BRANCH_BATCH_TRANSFER',
+    shortLabel: 'Student Transfer',
+    title: 'Branch / Batch / Course Transfer Request',
+    icon: '🔀',
+    accent: '#0284c7',
+    category: 'STUDENT_OPS',
+    badge: 'Zero Fee Loss',
+    desc: 'Transfer an active student across Samyak branches, batch timings, or upgrade their course track with full audit trail.',
+    visibleToPartner: true,
+    needsStudentPrefill: true,
+    fields: [
+      { key: 'enrolmentId', label: 'Enrolment ID', type: 'enrolment_lookup', required: true, placeholder: 'e.g. 2609-22285' },
+      { key: 'studentName', label: 'Student Name', type: 'text', required: true },
+      { key: 'branch', label: 'Current Home Branch', type: 'branch', required: true },
+      { key: 'targetBranch', label: 'Destination Branch (if Branch Transfer)', type: 'branch', required: true },
+      { key: 'transferType', label: 'Transfer Type', type: 'select', required: true, options: ['Inter-Branch Transfer', 'Batch Timing / Faculty Change', 'Course Upgrade (PLUS / Career Diploma)', 'Online <-> Offline Mode Switch'] },
+      { key: 'course', label: 'Target Course / New Batch Slot', type: 'text', required: true },
+      { key: 'remarks', label: 'Reason for Transfer & Consent Note', type: 'text', required: true, placeholder: 'Relocation / college shift timing change' }
+    ]
+  },
+  {
+    id: 'DATA_FEE_CORRECTION',
+    shortLabel: 'Correction / Due Ext.',
+    title: 'Profile / Fee Correction & Due Date Extension',
+    icon: '✏️',
+    accent: '#ea580c',
+    category: 'STUDENT_OPS',
+    badge: 'Update Request',
+    desc: 'Request spelling/mobile/course correction, installment promise-date extension, or CMD-gated fee/discount revision.',
+    visibleToPartner: true,
+    needsStudentPrefill: true,
+    fields: [
+      { key: 'enrolmentId', label: 'Enrolment ID', type: 'enrolment_lookup', required: true, placeholder: 'e.g. 2610-21356' },
+      { key: 'studentName', label: 'Student Name', type: 'text', required: true },
+      { key: 'branch', label: 'Center / Branch', type: 'branch', required: true },
+      { key: 'correctionType', label: 'Correction Category', type: 'select', required: true, options: ['Lead Added By (Credit / Leaderboard Update)', 'Added By / Counselor Attribution Correction', 'Installment Due Date Extension', 'Student Name / Email / Mobile Correction', 'Course / Batch Slot Update', 'Fee / Scholarship Revision', 'Branch Cash / Expense Amount Correction', 'Missing Payment Screenshot Attachment', 'Cancellation / Dropout Status Review'] },
+      { key: 'requestedValue', label: 'Corrected Value / New Due Date', type: 'text', required: true, placeholder: 'Enter exact new value or YYYY-MM-DD' },
+      { key: 'remarks', label: 'Justification & Supporting Proof Ref', type: 'text', required: true, placeholder: 'Enter reason for update' }
+    ]
+  },
+  {
+    id: 'BOOK_STUDY_KIT',
+    shortLabel: 'Books & Study Kit',
+    title: 'Student Book Handover & HO Godown Indent',
+    icon: '📚',
+    accent: '#4f46e5',
+    category: 'STUDENT_OPS',
+    badge: 'Books & Kits',
+    desc: 'Issue course book / welcome kit to an enrolled student OR place a branch stock indent to Jaipur HO Central Godown.',
+    visibleToPartner: true,
+    needsStudentPrefill: true,
+    fields: [
+      { key: 'requestMode', label: 'Action Type', type: 'select', required: true, options: ['Issue Book / Kit to Enrolled Student', 'Branch Stock Indent from Jaipur HO Godown'] },
+      { key: 'enrolmentId', label: 'Enrolment ID (for Student Issue)', type: 'enrolment_lookup', required: false, placeholder: 'Optional if Branch Bulk Indent' },
+      { key: 'studentName', label: 'Student / Recipient Name', type: 'text', required: true },
+      { key: 'branch', label: 'Center / Branch', type: 'branch', required: true },
+      { key: 'bookSku', label: 'Book / Study Material Title', type: 'select', required: true, options: ['Book NA / Digital Material Only (No Physical Book)', 'Tally Work Book (BK-TLY-01)', 'Mastering in TallyPrime (BK-TLY-02)', 'RS-CIT Question Bank (BK-RSC-01)', 'Python & Data Analytics Lab Manual', 'Web Designing & Full-Stack Book', 'Spoken English & Personality Workbook', 'AutoCAD & Interior Design Kit', 'New Student Welcome Kit Folder'] },
+      { key: 'quantity', label: 'Quantity', type: 'number', required: true, placeholder: '1' },
+      { key: 'remarks', label: 'Ack / Courier Note', type: 'text', required: false }
+    ]
+  },
+  {
+    id: 'STUDENT_LOAN_NBFC',
+    shortLabel: 'No Cost EMI Loan',
+    title: 'No Cost EMI Loan Application Form',
+    icon: '🏦',
+    accent: '#0f766e',
+    category: 'STUDENT_FEE',
+    badge: 'No-Cost EMI',
+    desc: 'Enter Student Enrolment ID or Mobile to auto-fetch Branch, Student Name, Mobile, Alternate Mobile, Course, Total Fees, Paid, and editable Loan Amount, then fill Borrower KYC & Account Validation details.',
+    visibleToPartner: true,
+    needsStudentPrefill: true,
+    fields: [
+      { key: 'enrolmentId', label: 'STUDENT ENROLMENT ID / MOBILE LOOKUP', type: 'enrolment_lookup', required: true, placeholder: 'Type Enrolment ID (e.g. 2610-21356) or 10-digit Mobile & click Fetch' },
+      { key: 'branch', label: 'BRANCH NAME', type: 'branch', required: true, autoFetchBadge: 'Auto fetch' },
+      { key: 'studentName', label: 'STUDENT FULL NAME', type: 'text', required: true, autoFetchBadge: 'Auto fetch', readOnlyOnPrefill: true, placeholder: 'Auto-fetched from student record' },
+      { key: 'mobile', label: 'MOBILE NUMBER', type: 'tel', required: true, autoFetchBadge: 'Auto fetch', placeholder: 'Auto-fetched 10-digit mobile' },
+      { key: 'alternateMobile', label: 'ALTERNATE MOBILE NUMBER', type: 'tel', required: false, autoFetchBadge: 'Auto fetch', placeholder: 'Auto-fetched (or enter alternate mobile)' },
+      { key: 'course', label: 'COURSE NAME', type: 'text', required: true, autoFetchBadge: 'Auto fetch', readOnlyOnPrefill: true, placeholder: 'Auto-fetched course name' },
+      { key: 'loanTenure', label: 'LOAN TENURE', type: 'select', required: true, sectionHeaderBefore: 'BORROWER DETAILS', options: ['3 Months', '6 Months', '9 Months', '12 Months'] },
+      { key: 'totalFeesRs', label: 'TOTAL FEES (₹)', type: 'number', required: true, autoFetchBadge: 'Auto fetch', readOnlyOnPrefill: true, placeholder: 'Auto-fetched total agreed fee' },
+      { key: 'paidAlreadyRs', label: 'PAID (₹)', type: 'number', required: true, autoFetchBadge: 'Auto fetch', readOnlyOnPrefill: true, placeholder: 'Auto-fetched fee already paid' },
+      { key: 'appliedLoanRs', label: 'LOAN AMOUNT (₹)', type: 'number', required: true, autoFetchBadge: 'Auto fetch, but editable', editableOnPrefill: true, placeholder: 'Auto-fetched (Total Fees − Paid), editable' },
+      { key: 'borrowerName', label: 'BORROWER NAME', type: 'text', required: true, placeholder: 'In Whose Name (Full Name as per PAN)' },
+      { key: 'borrowerEmail', label: 'EMAIL ID', type: 'email', required: true, placeholder: 'Borrower Email ID' },
+      { key: 'borrowerAadhaarNo', label: 'BORROWER AADHAAR NO', type: 'text', required: true, placeholder: '12-digit Borrower Aadhaar Number' },
+      { key: 'borrowerPan', label: 'BORROWER PAN NO', type: 'text', required: true, placeholder: '10-character PAN (e.g. ABCDE1234F)' },
+      { key: 'occupationType', label: 'OCCUPATION TYPE', type: 'select', required: true, options: ['Salaried', 'Self-Employed / Business', 'Govt Employee', 'Professional', 'Student (Earning)', 'Homemaker / Co-Applicant', 'Other'] },
+      { key: 'accountHolderName', label: "Borrower's ACCOUNT HOLDER NAME", type: 'text', required: true, placeholder: 'for Account Validation (Exact Bank Account Holder Name)' },
+      { key: 'accountNumber', label: 'ACCOUNT NUMBER', type: 'text', required: true, placeholder: 'Borrower Bank Account Number' },
+      { key: 'ifscCode', label: 'IFSC CODE', type: 'text', required: true, placeholder: '11-character Bank IFSC Code (e.g. HDFC0001234)' },
+      { key: 'remarks', label: 'REMARKS', type: 'text', required: false, placeholder: 'Optional remarks / NBFC note' }
+    ]
+  },
+  {
+    id: 'REQUEST_TRAINER',
+    shortLabel: 'Request Trainer',
+    title: 'Request Trainer / Faculty',
+    icon: '👩‍🏫',
+    accent: '#9333ea',
+    category: 'ACADEMIC_OPS',
+    badge: 'Trainer Request',
+    desc: 'Raise an internal/external trainer demand directly to the Hiring Desk (Avantika, Hemlata, Garima, Manisha) with batch revenue impact.',
+    visibleToPartner: true,
+    fields: [
+      { key: 'branch', label: 'Center / Branch', type: 'branch', required: true },
+      { key: 'course', label: 'Subject / Technology Needed', type: 'course', required: true },
+      { key: 'hiringMode', label: 'Trainer Engagement Mode', type: 'select', required: true, options: ['Ready-Bench Immediate Deployment', 'Full-Time On-Roll Faculty', 'Visiting / Per-Batch Specialist', 'Online / Hybrid Master Trainer'] },
+      { key: 'batchSlot', label: 'Required Batch Timing', type: 'text', required: true, placeholder: 'e.g. 5:00 PM – 7:00 PM Mon-Sat' },
+      { key: 'studentIdsCsv', label: 'Waiting Student Enrolment IDs (comma-separated)', type: 'text', required: false, placeholder: 'e.g. 2611-21051, 2611-21426' },
+      { key: 'paidNowRs', label: 'Batch Fee Value at Stake (₹)', type: 'number', required: false, placeholder: 'e.g. 85000' },
+      { key: 'urgency', label: 'Priority', type: 'select', required: true, options: ['Immediate', 'This Week', 'Upcoming Batch'] },
+      { key: 'remarks', label: 'Practical Tool Depth Required', type: 'text', required: true, placeholder: 'Topics or batch notes' }
+    ]
+  },
+  {
+    id: 'WALKIN_QUICK_LEAD',
+    shortLabel: 'Walk-In / Quick Lead',
+    title: 'Walk-In / Phone Inquiry',
+    icon: '📞',
+    accent: '#0891b2',
+    category: 'GROWTH_CRM',
+    badge: '1-on-1 Counselling',
+    desc: 'Capture center walk-in or referral inquiry, deduplicate 10-digit mobile across Meritto/CRM, and book 1-on-1 Expert Career Counselling.',
+    visibleToPartner: true,
+    fields: [
+      { key: 'studentName', label: 'Prospect Full Name', type: 'text', required: true, placeholder: 'e.g. Riya Meena' },
+      { key: 'mobile', label: '10-Digit Mobile Number', type: 'tel', required: true, placeholder: '98xxxxxxxx' },
+      { key: 'branch', label: 'Nearest Samyak Center', type: 'branch', required: true },
+      { key: 'course', label: 'Course / Career Goal Interest', type: 'course', required: true },
+      { key: 'leadSource', label: 'Inquiry Channel', type: 'select', required: true, options: ['Center Walk-In', 'Student Referral', 'Local Banner / Signboard', 'Inbound Phone Call', 'Google Maps Pin', 'Parent Visit'] },
+      { key: 'visitSlot', label: '1-on-1 Expert Counselling Slot', type: 'select', required: true, options: ['In Center Right Now', 'Today Evening (4 PM – 7 PM)', 'Tomorrow Morning (10 AM – 1 PM)', 'Tomorrow Evening (4 PM – 7 PM)', 'Parent Consultation This Weekend'] },
+      { key: 'remarks', label: 'Academic Background & Career Goal', type: 'text', required: false, placeholder: 'Course interest or counseling notes' }
+    ]
+  },
+  {
+    id: 'STAFF_ONBOARDING',
+    shortLabel: 'Staff Onboarding',
+    title: 'Staff & Faculty Onboarding Request (EMP Code & SSO)',
+    icon: '🪪',
+    accent: '#334155',
+    category: 'HR_INTERNAL',
+    badge: 'Onboarding',
+    desc: 'Onboard new counselor, faculty, or support member with @gmail.com SSO, branch slot timing, and KYC verification.',
+    visibleToPartner: false,
+    fields: [
+      { key: 'studentName', label: 'Staff Full Name', type: 'text', required: true },
+      { key: 'studentEmail', label: 'Official Login @gmail.com', type: 'email', required: true },
+      { key: 'mobile', label: '10-Digit Mobile Number', type: 'tel', required: true },
+      { key: 'staffRole', label: 'Role Designation', type: 'select', required: true, options: ['Counselor', 'Faculty / Trainer', 'Branch Manager', 'Telecaller / Due Desk', 'Support / Operations'] },
+      { key: 'branch', label: 'Primary Assigned Branch', type: 'branch', required: true },
+      { key: 'batchSlot', label: 'Approved Shift Timing', type: 'text', required: true, placeholder: 'e.g. 9:30 AM to 6:30 PM (9h)' },
+      { key: 'remarks', label: '20-Min Live Tool Demo Score & Hiring Ref', type: 'text', required: true, placeholder: 'Mandatory Hiring Form ref & practical score' }
+    ]
+  },
+  {
+    id: 'STAFF_LEAVE',
+    shortLabel: 'Staff Leave',
+    title: 'Staff / Faculty Leave Request',
+    icon: '🗓️',
+    accent: '#64748b',
+    category: 'HR_INTERNAL',
+    badge: 'Leave',
+    desc: 'Submit leave dates and backup faculty arrangement.',
+    visibleToPartner: false,
+    fields: [
+      { key: 'studentName', label: 'Staff / Faculty Name', type: 'text', required: true },
+      { key: 'branch', label: 'Home Branch', type: 'branch', required: true },
+      { key: 'startDate', label: 'Leave From Date', type: 'date', required: true },
+      { key: 'endDate', label: 'Leave To Date', type: 'date', required: true },
+      { key: 'leaveType', label: 'Leave Type', type: 'select', required: true, options: ['Planned Casual Leave', 'Half-Day Shift Adjustment', 'Medical Emergency', 'Official Inter-Branch Duty'] },
+      { key: 'remarks', label: 'Batch Backup Trainer / TPL_CLS_1 Notice Plan', type: 'text', required: true, placeholder: 'Name of backup faculty covering active batches' }
+    ]
+  }
+];
+
+let __v735InitV983Done = false;
+let __v735InitV983Promise = null;
+async function ensureV735Tables(pool) {
+  if (!pool) return;
+  if (__v735InitV983Done) return;
+  if (__v735InitV983Promise) return __v735InitV983Promise;
+  __v735InitV983Promise = (async () => {
+  if (!pool) return;
+  try {
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS samyak_submitted_forms_v751 (
+        form_id VARCHAR(80) PRIMARY KEY,
+        submitted_date VARCHAR(20) NOT NULL,
+        form_type VARCHAR(60) NOT NULL,
+        form_type_label VARCHAR(120) NOT NULL,
+        enrolment_id VARCHAR(64) DEFAULT '',
+        student_or_title TEXT NOT NULL,
+        branch VARCHAR(160) NOT NULL,
+        amount_rs NUMERIC(12,2) DEFAULT 0,
+        mode VARCHAR(80) DEFAULT '',
+        submitted_by VARCHAR(160) DEFAULT '',
+        settled BOOLEAN DEFAULT FALSE,
+        settlement_status VARCHAR(80) DEFAULT 'UNSETTLED_PENDING',
+        settled_by VARCHAR(160) DEFAULT '',
+        settled_ref VARCHAR(160) DEFAULT '',
+        proof_url TEXT DEFAULT '',
+        remarks TEXT DEFAULT '',
+        payload_json JSONB DEFAULT '{}'::jsonb,
+        created_at TIMESTAMPTZ DEFAULT NOW(),
+        updated_at TIMESTAMPTZ DEFAULT NOW()
+      );
+      CREATE INDEX IF NOT EXISTS idx_smyk_sf751_date ON samyak_submitted_forms_v751(submitted_date DESC);
+      CREATE INDEX IF NOT EXISTS idx_smyk_sf751_settled ON samyak_submitted_forms_v751(settled);
+
+      CREATE TABLE IF NOT EXISTS samyak_certificates_v751 (
+        cert_uid VARCHAR(80) PRIMARY KEY,
+        enrolment_id VARCHAR(64) NOT NULL,
+        student_name TEXT NOT NULL,
+        course TEXT NOT NULL,
+        branch VARCHAR(160) NOT NULL,
+        start_date VARCHAR(24) DEFAULT '',
+        end_date VARCHAR(24) DEFAULT '',
+        submitted_date VARCHAR(24) DEFAULT '',
+        student_email VARCHAR(180) DEFAULT '',
+        mobile_raw VARCHAR(24) DEFAULT '',
+        faculty VARCHAR(160) DEFAULT '',
+        stage VARCHAR(64) NOT NULL DEFAULT 'PENDING_BRANCH_APPROVAL',
+        status_label VARCHAR(120) DEFAULT 'Pending Branch Verification',
+        discrepancy_reason TEXT DEFAULT '',
+        pdf_url TEXT DEFAULT '',
+        verify_url TEXT DEFAULT '',
+        approved_by VARCHAR(160) DEFAULT '',
+        handed_over BOOLEAN DEFAULT FALSE,
+        updated_at TIMESTAMPTZ DEFAULT NOW()
+      );
+      CREATE INDEX IF NOT EXISTS idx_smyk_cert751_eid ON samyak_certificates_v751(enrolment_id);
+      CREATE INDEX IF NOT EXISTS idx_smyk_cert751_stage ON samyak_certificates_v751(stage);
+    `);
+
+    // v8.1.0 (from v7.9.1): Permanently scrub multi-MB inline base64 *DataUrl blobs from SQL payload_json columns
+    // (binary images live safely in samyak_form_attachments_v760 via /api/v76/forms/proof/PRF-...) so JSON responses NEVER approach Cloud Run's 32 MiB ceiling!
+    await pool.query(`
+      UPDATE samyak_submitted_forms_v751
+         SET payload_json = payload_json - 'paymentScreenshotDataUrl' - 'receiptScanDataUrl' - 'admissionFormScanDataUrl' - 'billOrSlipDataUrl' - 'completionProofDataUrl' - 'proofDataUrl' - 'screenshotDataUrl' - 'photoDataUrl'
+       WHERE payload_json ?| ARRAY['paymentScreenshotDataUrl','receiptScanDataUrl','admissionFormScanDataUrl','billOrSlipDataUrl','completionProofDataUrl','proofDataUrl','screenshotDataUrl','photoDataUrl']
+    `).catch(() => {});
+    await pool.query(`
+      UPDATE mumbai_submitted_forms_v44
+         SET payload_json = COALESCE(payload_json, '{}'::jsonb) - 'paymentScreenshotDataUrl' - 'receiptScanDataUrl' - 'admissionFormScanDataUrl' - 'billOrSlipDataUrl' - 'completionProofDataUrl',
+             sync_payload_json = COALESCE(sync_payload_json, '{}'::jsonb) - 'paymentScreenshotDataUrl' - 'receiptScanDataUrl' - 'admissionFormScanDataUrl' - 'billOrSlipDataUrl' - 'completionProofDataUrl'
+       WHERE (payload_json ?| ARRAY['paymentScreenshotDataUrl','receiptScanDataUrl','admissionFormScanDataUrl','billOrSlipDataUrl','completionProofDataUrl'])
+          OR (sync_payload_json ?| ARRAY['paymentScreenshotDataUrl','receiptScanDataUrl','admissionFormScanDataUrl','billOrSlipDataUrl','completionProofDataUrl'])
+    `).catch(() => {});
+
+    // Night Build A1/A2 Lock BEFORE hydrating LIVE_STATE_V735 so voided expenses NEVER enter RAM!
+    await pool.query(`DELETE FROM samyak_submitted_forms_v751 WHERE UPPER(TRIM(form_id)) IN ('EXP-5052','EXP-5098','EXP-5099','EXP-2026-5052','EXP-2026-5098','EXP-2026-5099')`).catch(() => {});
+    await pool.query(`DELETE FROM mumbai_submitted_forms_v44 WHERE UPPER(TRIM(sub_id)) IN ('EXP-5052','EXP-5098','EXP-5099','EXP-2026-5052','EXP-2026-5098','EXP-2026-5099')`).catch(() => {});
+    await pool.query(`UPDATE samyak_submitted_forms_v751 SET mode = 'Cash' WHERE UPPER(TRIM(form_id)) = 'DUE-18171' AND UPPER(TRIM(enrolment_id)) = '2609-22018'`).catch(() => {});
+    for (const _vfid of ['EXP-5052','EXP-5098','EXP-5099','EXP-2026-5052','EXP-2026-5098','EXP-2026-5099']) {
+      LIVE_STATE_V735.submittedFormsById.delete(_vfid);
+    }
+
+    // Hydrate any non-probe live DB rows into LIVE_STATE_V735 on boot (with slimmed payload_json)
+    const sfRes = await pool.query(`
+      SELECT form_id, submitted_date, form_type, form_type_label, enrolment_id, student_or_title,
+             branch, amount_rs, mode, submitted_by, settled, settlement_status, settled_by, settled_ref,
+             proof_url, remarks,
+             (COALESCE(payload_json, '{}'::jsonb) - 'paymentScreenshotDataUrl' - 'receiptScanDataUrl' - 'admissionFormScanDataUrl' - 'billOrSlipDataUrl' - 'completionProofDataUrl' - 'proofDataUrl' - 'screenshotDataUrl' - 'photoDataUrl') AS payload_json
+        FROM samyak_submitted_forms_v751
+       WHERE COALESCE(student_or_title, '') !~* '(sanity|probe|dry check|dry run|auto probe|escalate probe|scan probe)'
+         AND COALESCE(enrolment_id, '') !~ '^PROBE-DRY-'
+         AND UPPER(TRIM(COALESCE(enrolment_id, ''))) NOT IN ('2612-23793','2612-25660','2612-23789','2612-24318','2612-23275','2612-26633','2612-24537','2612-29091','2612-24171','2612-27383','2612-26548','2612-25855','2612-25774','2612-28221','2612-26446','2612-28302','2612-27635','2612-24115','2612-27474','2612-28891','2612-24387','2612-23147')
+         AND UPPER(TRIM(form_id)) NOT IN ('EXP-388207-235','NEW_-021132-1182','NEW_-367838-8078','EXP-5052','EXP-5098','EXP-5099','EXP-2026-5052','EXP-2026-5098','EXP-2026-5099')
+       ORDER BY created_at DESC LIMIT 5000
+    `);
+    for (const r of (sfRes.rows || [])) {
+      if (r.form_id === 'CASH-976761-4820' || (String(r.form_id || '').startsWith('CASH-') && String(r.student_or_title || '').trim() === 'Operational Entry' && Number(r.amount_rs || 0) === 1000)) continue;
+      if (r.form_id === 'DUE-18154' && String(r.enrolment_id || '').trim() !== '2609-21397') continue;
+      LIVE_STATE_V735.submittedFormsById.set(r.form_id, {
+        formId: r.form_id,
+        submittedDate: r.submitted_date,
+        formType: r.form_type,
+        formTypeLabel: r.form_type_label,
+        enrolmentId: r.enrolment_id || '',
+        studentOrTitle: r.student_or_title,
+        branch: r.branch,
+        amountRs: (() => {
+          const rawA = Math.round(Number(r.amount_rs || 0));
+          const mapGross = { 3982: 4000, 4003: 4000, 9997: 10000, 9999: 10000, 2496: 2500, 1997: 2000, 6998: 7000, 6499: 6500, 30866: 31000 };
+          return mapGross[rawA] || rawA;
+        })(),
+        complianceApplied: false,
+        deductionRs: 0,
+        mode: r.mode || '',
+        submittedBy: r.submitted_by || '',
+        settled: Boolean(r.settled),
+        settlementStatus: r.settlement_status || (r.settled ? 'SETTLED' : 'UNSETTLED'),
+        settledBy: r.settled_by || '',
+        settledRef: r.settled_ref || '',
+        proofUrl: r.proof_url || '',
+        remarks: r.remarks || '',
+        payload: typeof v760Engine.stripInlineBase64FromPayloadV791 === 'function' ? v760Engine.stripInlineBase64FromPayloadV791(r.payload_json || {}) : (r.payload_json || {})
+      });
+      const pHyd = (r.payload_json && typeof r.payload_json === 'object') ? r.payload_json : {};
+      if (r.form_type === 'DUE_RECEIPT' && r.enrolment_id && Number(r.amount_rs || 0) > 0) {
+        const k = cleanLow(r.enrolment_id);
+        LIVE_STATE_V735.extraPaidByStudentId.set(k, (LIVE_STATE_V735.extraPaidByStudentId.get(k) || 0) + Number(r.amount_rs || 0));
+      } else if (r.form_type === 'NEW_ADMISSION' && r.enrolment_id) {
+        const eidClean = cleanStr(r.enrolment_id).toUpperCase();
+        const eidLow = cleanLow(eidClean);
+        const plainNm = cleanStr(pHyd.studentName || String(r.student_or_title || '').split('·')[0]);
+        const crsNm = cleanStr(pHyd.course || (String(r.student_or_title || '').includes('·') ? String(r.student_or_title).split('·').slice(1).join('·') : 'Career Program'));
+        const paidA = Math.max(0, Math.round(Number(r.amount_rs || pHyd.paidNowRs || 0)));
+        const netTotA = Math.max(paidA, Math.round(Number(pHyd.netTotalFeeRs || pHyd.totalFees || paidA || 0)));
+        const mob10 = String(pHyd.mobile || '').replace(/\D/g, '').slice(-10);
+        if (plainNm && !ACTIVE_TRUTH_BY_ID_V734.has(eidLow)) {
+          const hydratedStu = {
+            id: eidClean,
+            n: plainNm,
+            b: cleanStr(r.branch || pHyd.branch || 'RJ - Jaipur - Corporate Office'),
+            c: crsNm || 'Basic Computers',
+            t: netTotA,
+            p: paidA,
+            d: Math.max(0, netTotA - paidA),
+            m: mob10,
+            m4: mob10 ? mob10.slice(-4) : '',
+            dt: cleanStr(r.submitted_date || '2026-12-07'),
+            f: cleanStr(pHyd.faculty || 'UNASSIGNED') || 'UNASSIGNED',
+            callingBy: cleanStr(pHyd.callingBy || ''),
+            addedBy: cleanStr(pHyd.addedBy || ''),
+            cns: cleanStr(pHyd.counselingBy || pHyd.counselor || r.submitted_by || ''),
+            counselor: cleanStr(pHyd.counselingBy || pHyd.counselor || r.submitted_by || ''),
+            motivatedBy: cleanStr(pHyd.motivatedBy || ''),
+            slot: cleanStr(pHyd.batchSlot || 'Regular Batch'),
+            exactFeeSource: 'PORTAL_LIVE_ADMISSION_HYDRATED'
+          };
+          LIVE_STATE_V735.newStudentsById.set(eidLow, hydratedStu);
+          ACTIVE_TRUTH_BY_ID_V734.set(eidLow, hydratedStu);
+          if (mob10.length === 10) REAL_PHONE_BY_ENROL_ID_V735.set(eidLow, mob10);
+        }
+      } else if (r.form_type === 'WALKIN_QUICK_LEAD') {
+        const mob10 = String(pHyd.mobile || '').replace(/\D/g, '').slice(-10);
+        const plainNm = cleanStr(pHyd.studentName || String(r.student_or_title || '').split('·')[0]);
+        const crsNm = cleanStr(pHyd.course || (String(r.student_or_title || '').includes('·') ? String(r.student_or_title).split('·').slice(1).join('·') : 'Career Track Consultation'));
+        const lid = cleanStr(pHyd.leadId || ('WLK-' + cleanStr(r.form_id)));
+        global.__SAMYAK_VOICE_CAPTURED_LEADS_RAM_V750 = global.__SAMYAK_VOICE_CAPTURED_LEADS_RAM_V750 || [];
+        if (plainNm && !global.__SAMYAK_VOICE_CAPTURED_LEADS_RAM_V750.some(x => (x.leadId || x.id) === lid)) {
+          global.__SAMYAK_VOICE_CAPTURED_LEADS_RAM_V750.push({
+            id: lid, leadId: lid, name: plainNm, studentName: plainNm,
+            mobile10: mob10, mobileMasked: formatDistinctMaskedPhoneV735(mob10),
+            course: crsNm, branch: cleanStr(r.branch || pHyd.branch || 'RJ - Jaipur - Corporate Office'),
+            source: cleanStr(pHyd.leadSource || 'Center Walk-In'), stage: 'COUNSELING_BOOKED',
+            ageMin: 5, aiScore: 93, createdIst: cleanStr(r.submitted_date || '2026-12-07'),
+            counselor: cleanStr(r.submitted_by || 'Branch Counselor'),
+            aiCoach: '1-on-1 Expert Career Counselling — highlight 4-Page Modular Brochure & No-Cost EMI.'
+          });
+        }
+      } else if (r.form_type === 'BRAND_EXAM_APP') {
+        const appId = cleanStr(pHyd.appId || r.form_id);
+        if (!LIVE_STATE_V735.brandExamsById.has(appId)) {
+          LIVE_STATE_V735.brandExamsById.set(appId, {
+            appId, submittedDate: cleanStr(r.submitted_date || '2026-12-07'),
+            enrolmentId: cleanStr(r.enrolment_id || ''),
+            studentName: cleanStr(pHyd.studentName || String(r.student_or_title || '').split('·')[0]),
+            branch: cleanStr(r.branch || ''), course: cleanStr(pHyd.course || ''),
+            agreedFeeRs: Number(r.amount_rs || 0), examBody: cleanStr(pHyd.examBody || 'NSDC (Skill India)'),
+            stage: 'PENDING_EXAM_VOUCHER'
+          });
+        }
+      }
+    }
+    invalidateStudentSeedCacheV735();
+
+    const ctRes = await pool.query(`SELECT * FROM samyak_certificates_v751 WHERE COALESCE(student_name, '') !~* '(sanity|probe|dry check|dry run|auto probe)' AND COALESCE(enrolment_id, '') !~ '^PROBE-DRY-' AND UPPER(TRIM(COALESCE(enrolment_id, ''))) NOT IN ('2612-23793','2612-25660','2612-23789','2612-24318','2612-23275','2612-26633','2612-24537','2612-29091','2612-24171','2612-27383','2612-26548','2612-25855','2612-25774','2612-28221','2612-26446','2612-28302','2612-27635','2612-24115','2612-27474','2612-28891','2612-24387','2612-23147') ORDER BY updated_at DESC LIMIT 1000`);
+    for (const r of (ctRes.rows || [])) {
+      const existing = LIVE_STATE_V735.certificatesByUid.get(r.cert_uid) || {};
+      LIVE_STATE_V735.certificatesByUid.set(r.cert_uid, {
+        ...existing,
+        certUid: r.cert_uid,
+        enrolmentId: r.enrolment_id,
+        studentName: r.student_name,
+        course: r.course,
+        branch: r.branch,
+        startDate: r.start_date || existing.startDate || '',
+        endDate: r.end_date || existing.endDate || '',
+        submittedDate: r.submitted_date || existing.submittedDate || '2026-12-07',
+        studentEmail: r.student_email || existing.studentEmail || '',
+        mobile: r.mobile_raw || existing.mobile || '',
+        mobileMasked: formatDistinctMaskedPhoneV735(r.mobile_raw || existing.mobile),
+        faculty: r.faculty || existing.faculty || '',
+        stage: r.stage,
+        statusLabel: r.status_label || r.stage,
+        discrepancyReason: r.discrepancy_reason || '',
+        pdfUrl: r.pdf_url || existing.pdfUrl || '',
+        verifyUrl: r.verify_url || existing.verifyUrl || `https://samyakinfotech.com/verify-certificate-with-id?student-id=${encodeURIComponent(r.enrolment_id)}`,
+        approvedBy: r.approved_by || '',
+        handedOver: Boolean(r.handed_over)
+      });
+    }
+  } catch (_e) {}
+
+    __v735InitV983Done = true;
+  })().finally(() => { __v735InitV983Promise = null; });
+  return __v735InitV983Promise;
+}
+
+function generateDeterministicQrSvgV735(text) {
+  const hash = crypto.createHash('sha256').update(String(text || 'SAMYAK')).digest();
+  const size = 21;
+  const cells = [];
+  const isFinder = (r, c) =>
+    (r < 7 && c < 7) || (r < 7 && c >= size - 7) || (r >= size - 7 && c < 7);
+  const finderBit = (r, c, or, oc) => {
+    const lr = r - or, lc = c - oc;
+    if (lr === 0 || lr === 6 || lc === 0 || lc === 6) return true;
+    if (lr >= 2 && lr <= 4 && lc >= 2 && lc <= 4) return true;
+    return false;
+  };
+  let bitIdx = 0;
+  for (let r = 0; r < size; r++) {
+    for (let c = 0; c < size; c++) {
+      let on = false;
+      if (r < 7 && c < 7) on = finderBit(r, c, 0, 0);
+      else if (r < 7 && c >= size - 7) on = finderBit(r, c, 0, size - 7);
+      else if (r >= size - 7 && c < 7) on = finderBit(r, c, size - 7, 0);
+      else if ((r === 7 && (c < 8 || c >= size - 8)) || (c === 7 && (r < 8 || r >= size - 8)) || (r === size - 8 && c < 8) || (c === size - 8 && r < 8)) {
+        on = false;
+      } else {
+        const byte = hash[Math.floor(bitIdx / 8) % hash.length];
+        on = ((byte >> (bitIdx % 8)) & 1) === 1;
+        bitIdx++;
+      }
+      if (on) cells.push(`<rect x="${c * 4 + 4}" y="${r * 4 + 4}" width="4" height="4" fill="#0f172a"/>`);
+    }
+  }
+  const dim = size * 4 + 8;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${dim} ${dim}" width="108" height="108" style="background:#fff;border:1px solid #cbd5e1;border-radius:8px;padding:3px;">${cells.join('')}</svg>`;
+}
+
+function mountV735Routes(app, getPool, v700Api) {
+  const {
+    classifyViewerAccessV700,
+    enrichViewerFromStaffUsersSqlV734,
+    humanizeBranchV734,
+    branchMatchesAllowedV733,
+    ACTIVE_TRUTH_BY_ID_V734,
+    invalidateStudentSeedCacheV735
+  } = v700Api;
+
+  async function resolveViewer(req) {
+    const email = cleanLow(req.query.email || (req.body && req.body.email) || req.headers['x-samyak-user'] || 'mmittal2000@gmail.com');
+    const realEmail = cleanLow(req.query.realEmail || (req.body && req.body.realEmail) || req.headers['x-samyak-real-user'] || email);
+    const viewAsRole = cleanStr(req.query.viewAsRole || (req.body && req.body.viewAsRole) || '');
+    const pool = typeof getPool === 'function' ? getPool() : null;
+    return enrichViewerFromStaffUsersSqlV734(pool, classifyViewerAccessV700(email, viewAsRole, realEmail));
+  }
+
+  function getReconciledStudentById(enrolmentId) {
+    const k = cleanLow(enrolmentId);
+    if (!k) return null;
+    const hit46 = (v760Engine && v760Engine.ALL_46K_BY_ID_V760) ? v760Engine.ALL_46K_BY_ID_V760.get(k) : null;
+    const rawBase = LIVE_STATE_V735.newStudentsById.get(k) || ACTIVE_TRUTH_BY_ID_V734.get(k);
+    const base = (rawBase && cleanLow(rawBase.c) !== 'samyak') ? rawBase : (hit46 ? {
+      id: hit46.enrolmentId, n: hit46.studentName, b: hit46.branch, c: hit46.course,
+      t: hit46.totalFeeRs, p: hit46.paidFeeRs, m: hit46.mobile,
+      m4: hit46.mobile ? String(hit46.mobile).slice(-4) : '',
+      dt: hit46.admissionDate || '2026-07-01',
+      f: (hit46.faculty && hit46.faculty.toUpperCase() !== 'SAMYAK') ? hit46.faculty : 'UNASSIGNED',
+      slot: 'Regular Batch'
+    } : rawBase);
+    if (!base) return null;
+    const extraPaid = Number(LIVE_STATE_V735.extraPaidByStudentId.get(k) || 0);
+    const netTotal = Math.max(0, Math.round(Number(base.t || 0)));
+    const rawPaid = Math.max(0, Math.round(Number(base.p || 0) + extraPaid));
+    const clampedPaid = netTotal > 0 ? Math.min(netTotal, rawPaid) : rawPaid;
+    const due = Math.max(0, netTotal - clampedPaid);
+    const phInfo = resolveRealPhoneForStudentV735(base.id, base.m, base.m4);
+    return {
+      enrolmentId: base.id,
+      studentName: cleanStr(base.n),
+      branch: humanizeBranchV734(base.b),
+      course: cleanStr(base.c),
+      totalFeeRs: netTotal,
+      paidFeeRs: clampedPaid,
+      balanceDueRs: due,
+      faculty: cleanStr(base.f || 'UNASSIGNED') || 'UNASSIGNED',
+      batchSlot: cleanStr(base.slot || 'Regular Batch'),
+      admissionDate: cleanStr(base.dt || '2026-11-15'),
+      mobileMasked: phInfo.masked
+    };
+  }
+
+  // 1. GET /api/v735/forms/catalog — All 12 Active Operational Forms (+2 Staff/HR forms for internal users)
+  app.get('/api/v735/forms/catalog', async (req, res) => {
+    const viewer = await resolveViewer(req);
+    const v700Ref = (typeof v700Api !== 'undefined' && v700Api) ? v700Api : getV700LazyV871();
+    const reqBranch = cleanStr(req.query.branch || '');
+    const canUseBoRzp = Boolean(
+      v700Ref && typeof v700Ref.canViewerUseBrandOwnedRazorpayV871 === 'function'
+        ? v700Ref.canViewerUseBrandOwnedRazorpayV871(viewer)
+        : !viewer.isPartner
+    ) && (!reqBranch || (v700Ref && (typeof v700Ref.isRazorpayEligibleBranchV880 === 'function' ? v700Ref.isRazorpayEligibleBranchV880(reqBranch) : v700Ref.isBrandOwnedBranchV871(reqBranch))));
+    const visibleForms = OPERATIONAL_FORMS_CATALOG_V735.filter(f => {
+      if (viewer.isPartner && !f.visibleToPartner) return false;
+      return true;
+    }).map(f => {
+      if (canUseBoRzp || (f.id !== 'NEW_ADMISSION' && f.id !== 'DUE_RECEIPT')) return f;
+      return {
+        ...f,
+        fields: (f.fields || []).map(fld => {
+          if (fld.key !== 'mode' || !Array.isArray(fld.options)) return fld;
+          return {
+            ...fld,
+            options: fld.options.filter(opt => !/razorpay/i.test(String(opt || '')))
+          };
+        })
+      };
+    });
+    const courseNames = Array.from(new Set(
+      (seedFeesV259.courses || [])
+        .filter(c => c && !c.isArchived)
+        .map(c => cleanStr(c.name || c.rawName || c.courseName))
+        .filter(Boolean)
+    ));
+
+    return res.json({
+      ok: true,
+      version: '7.5.1',
+      operationalCoreFormsCount: 12,
+      totalVisibleFormsCount: visibleForms.length,
+      zeroSeparateGstInvoiceForm: true,
+      oldSsAmnestyOpenForAllUntilIst: v760Engine.OLD_SS_AMNESTY_LABEL_V760,
+      oldSsAmnestyActiveNow: Date.now() <= v760Engine.OLD_SS_AMNESTY_UNTIL_MS_V760,
+      saturdayChecksAndAttachmentsActive: true,
+      facultyOptionalOnNewAdmission: true,
+      zeroComplianceOrFeeDeductionOnForms: true,
+      canUseBrandOwnedRazorpayV871: canUseBoRzp,
+      brandOwnedBranchesList: (v700Ref && v700Ref.ACTIVE_BRAND_OWNED_HUBS_V871) || [],
+      allTeamAndFacultiesDropdown: v770Engine.ALL_TEAM_AND_FACULTY_NAMES_V770,
+      facultiesDropdown: v770Engine.ALL_FACULTY_NAMES_V770,
+      forms: visibleForms,
+      coursesDropdown: courseNames.length ? courseNames : ['ADDA - Advanced Diploma in Data Analytics', 'Python & AI', 'TallyPrime with GST', 'MERN Full-Stack Web Development', 'RS-CIT (RKCL)', 'Spoken English & Personality Development']
+    });
+  });
+
+  // 2. GET /api/v735/forms/prefill-student — Instant Student 360° + Secondary Mobile + Sibling/Multi-Course Lookup
+  app.get('/api/v735/forms/prefill-student', async (req, res) => {
+    const viewer = await resolveViewer(req);
+    let eid = cleanStr(req.query.enrolmentId || req.query.q || '').replace(/^(?:ID\s*[:\-]?\s*|[:\-\s·]+)/i, '').replace(/[\s·]+$/, '').trim();
+    if (global.__SAMYAK_V860_SPLIT_ID_REMAP && global.__SAMYAK_V860_SPLIT_ID_REMAP[eid.toUpperCase()]) {
+      eid = global.__SAMYAK_V860_SPLIT_ID_REMAP[eid.toUpperCase()];
+    }
+    if (!eid) return res.status(400).json({ ok: false, error: 'Missing enrolmentId or search query' });
+
+    const allActive = (v700Api && typeof v700Api.buildFallbackSeedStudentsV700 === 'function') ? v700Api.buildFallbackSeedStudentsV700(false) : [];
+    const qLow = cleanLow(eid);
+    const qDigits = eid.replace(/\D/g, '');
+    let stu = getReconciledStudentById(eid);
+    let siblingMatches = [];
+    if (allActive.length > 0) {
+      const directMatches = allActive.filter(s => {
+        if (!viewer.canViewAllBranches && viewer.allowedBranches.length > 0 && !(v700Api && v700Api.canViewerAccessStudentWithXferV835 ? v700Api.canViewerAccessStudentWithXferV835(viewer, s.branch) : branchMatchesAllowedV733(s.branch, viewer.allowedBranches))) return false;
+        if (cleanLow(s.enrolmentId) === qLow) return true;
+        if (qDigits.length === 10 && (s.mobileFull === qDigits || s.secondaryMobileFull === qDigits)) return true;
+        if (qLow.length >= 4 && cleanLow(s.studentName).includes(qLow)) return true;
+        return false;
+      });
+      if (!stu && directMatches.length > 0) {
+        stu = directMatches[0];
+      }
+      if (stu) {
+        const m1 = cleanStr(stu.mobileFull || '');
+        const m2 = cleanStr(stu.secondaryMobileFull || '');
+        siblingMatches = allActive.filter(s => {
+          if (!viewer.canViewAllBranches && viewer.allowedBranches.length > 0 && !(v700Api && v700Api.canViewerAccessStudentWithXferV835 ? v700Api.canViewerAccessStudentWithXferV835(viewer, s.branch) : branchMatchesAllowedV733(s.branch, viewer.allowedBranches))) return false;
+          if (cleanLow(s.enrolmentId) === cleanLow(stu.enrolmentId)) return true;
+          const sm1 = cleanStr(s.mobileFull || '');
+          const sm2 = cleanStr(s.secondaryMobileFull || '');
+          if (qDigits.length === 10 && (sm1 === qDigits || sm2 === qDigits)) return true;
+          if (m1.length === 10 && (sm1 === m1 || sm2 === m1)) return true;
+          if (m2.length === 10 && (sm1 === m2 || sm2 === m2)) return true;
+          return false;
+        });
+      }
+    }
+    const pool = typeof getPool === 'function' ? getPool() : null;
+    if (!stu && pool) {
+      try {
+        const r = await pool.query(
+          `SELECT enrollment_id, student_name, branch_code, course_name,
+                  COALESCE(gross_booked_fee,0) AS g, COALESCE(discount_amount,0) AS dsc,
+                  COALESCE(total_paid,0) AS p, mobile_raw, faculty_name
+             FROM admissions
+            WHERE UPPER(TRIM(enrollment_id)) = UPPER(TRIM($1)) LIMIT 1`,
+          [eid]
+        );
+        if (r.rows && r.rows[0]) {
+          const row = r.rows[0];
+          const netTot = Math.max(0, Math.round(Number(row.g || 0) - Number(row.dsc || 0)));
+          const extra = Number(LIVE_STATE_V735.extraPaidByStudentId.get(cleanLow(eid)) || 0);
+          const paid = Math.min(netTot > 0 ? netTot : Number(row.p || 0) + extra, Math.max(0, Math.round(Number(row.p || 0) + extra)));
+          const due = Math.max(0, netTot - paid);
+          const ph = resolveRealPhoneForStudentV735(row.enrollment_id, row.mobile_raw);
+          stu = {
+            enrolmentId: row.enrollment_id,
+            studentName: cleanStr(row.student_name),
+            branch: humanizeBranchV734(row.branch_code),
+            course: cleanStr(row.course_name || 'Basic Computers'),
+            totalFeeRs: netTot,
+            paidFeeRs: paid,
+            balanceDueRs: due,
+            faculty: cleanStr(row.faculty_name || 'UNASSIGNED'),
+            batchSlot: 'Regular Batch',
+            mobileMasked: ph.masked
+          };
+        }
+      } catch (_e) {}
+    }
+
+    if (!stu) {
+      return res.status(404).json({ ok: false, error: `No student found for Enrolment ID ${eid}` });
+    }
+    const canAccessStu835 = v700Api && typeof v700Api.canViewerAccessStudentWithXferV835 === 'function'
+      ? v700Api.canViewerAccessStudentWithXferV835(viewer, stu.branch)
+      : (viewer.canViewAllBranches || branchMatchesAllowedV733(stu.branch, viewer.allowedBranches));
+    if (!canAccessStu835) {
+      return res.status(403).json({ ok: false, error: 'Student belongs to another branch outside your center and same-city X-FER scope.' });
+    }
+    const isXferStu = Boolean(v700Api && typeof v700Api.isClosedXferBranchV835 === 'function' && v700Api.isClosedXferBranchV835(stu.branch));
+    const xferReceivingBranch = isXferStu && v700Api && typeof v700Api.resolveActiveReceivingBranchForXferV835 === 'function'
+      ? v700Api.resolveActiveReceivingBranchForXferV835(viewer, stu.branch)
+      : '';
+    const phReal860 = resolveRealPhoneForStudentV735(stu.enrolmentId, stu.mobileFull || '');
+    const totF860 = Math.max(0, Math.round(Number(stu.totalFeeRs || 0)));
+    const pdF860 = Math.max(0, Math.round(Number(stu.paidFeeRs || 0)));
+    const enrichedStu = Object.assign({}, stu, {
+      mobileFull: cleanStr(phReal860.phone || stu.mobileFull || ''),
+      alternateMobile: cleanStr(stu.secondaryMobileFull || stu.alternateMobile || ''),
+      defaultLoanAmountRs: Math.max(0, totF860 - pdF860),
+      allowedLoanTenures: ['3 Months', '6 Months', '9 Months', '12 Months']
+    }, isXferStu ? { isXferClosedBranch: true, xferOriginalBranch: stu.branch, xferReceivingBranch } : {});
+    return res.json({ ok: true, student: enrichedStu, isXferClosedBranch: isXferStu, xferReceivingBranch, relatedEnrollments: siblingMatches.length ? siblingMatches : [enrichedStu], multiCourseCount: Math.max(1, siblingMatches.length) });
+  });
+
+  // 3. POST /api/v735/forms/submit — Unified Native Submission + Immediate Student Balance / Queue Sync
+  app.post('/api/v735/forms/submit', async (req, res) => {
+    const viewer = await resolveViewer(req);
+    const body = req.body || {};
+    const _rawFt999 = cleanStr(body.formType || '').toUpperCase();
+    const formType = _rawFt999 === 'STUDENT_BRANCH_TRANSFER' ? 'BRANCH_BATCH_TRANSFER' : _rawFt999;
+    const def = OPERATIONAL_FORMS_CATALOG_V735.find(f => f.id === formType);
+    if (!def) {
+      return res.status(400).json({ ok: false, error: `Unknown formType: ${formType}` });
+    }
+    if (viewer.isPartner && !def.visibleToPartner) {
+      return res.status(403).json({ ok: false, error: 'This internal form is restricted for Partner logins.' });
+    }
+
+    const rawPayloadIn = body.payload && typeof body.payload === 'object' ? body.payload : body;
+    if ((formType === 'NEW_ADMISSION' || formType === 'DUE_RECEIPT') && /razorpay/i.test(cleanStr(rawPayloadIn.mode || ''))) {
+      const v700Sub = (typeof v700Api !== 'undefined' && v700Api) ? v700Api : getV700LazyV871();
+      const subBr = cleanStr(rawPayloadIn.branch || '');
+      const canBoSub = Boolean(v700Sub && v700Sub.canViewerUseBrandOwnedRazorpayV871(viewer)) && (!subBr || Boolean(v700Sub && (typeof v700Sub.isRazorpayEligibleBranchV880 === 'function' ? v700Sub.isRazorpayEligibleBranchV880(subBr) : v700Sub.isBrandOwnedBranchV871(subBr))));
+      if (!canBoSub) {
+        return res.status(403).json({
+          ok: false,
+          forbidden: true,
+          brandOwnedOnly: true,
+          error: 'Razorpay payment modes are available exclusively for Samyak Brand-Owned centers.'
+        });
+      }
+    }
+    const isSanityDryRun = Boolean(
+      rawPayloadIn.sanityDryRun ||
+      body.sanityDryRun ||
+      String(req.headers['x-samyak-sanity-dryrun'] || '') === '1' ||
+      /SamyakSanitySuite/i.test(String(req.headers['user-agent'] || '')) ||
+      /(sanity|probe|dry\s*check|dry\s*run|auto\s*probe|escalate\s*probe|scan\s*probe)/i.test(String(rawPayloadIn.studentName || rawPayloadIn.vendorName || ''))
+    );
+    const payload = Object.assign({}, rawPayloadIn, isSanityDryRun ? { sanityDryRun: true } : {});
+    const isCashMode800 = /cash/i.test(cleanStr(payload.mode || payload.paymentMode || ''));
+    if (isCashMode800) {
+      // Hard Rule: Cash entry NEVER asks for or stores a fake UTR; keep Cash Given To!
+      delete payload.utrNo;
+      if (payload.utrOrReceiptNo && !payload.receiptNo) payload.receiptNo = payload.utrOrReceiptNo;
+    } else {
+      if (!payload.utrNo && payload.utrDetails) payload.utrNo = payload.utrDetails;
+      if (!payload.utrOrReceiptNo) payload.utrOrReceiptNo = cleanStr(payload.receiptNo || payload.utrNo || '');
+    }
+    let branch = humanizeBranchV734(payload.branch || (viewer.allowedBranches && viewer.allowedBranches[0]) || 'RJ - Jaipur - Corporate Office');
+    if (!viewer.canViewAllBranches && viewer.allowedBranches.length > 0 && !branchMatchesAllowedV733(branch, viewer.allowedBranches)) {
+      branch = humanizeBranchV734(viewer.allowedBranches[0]);
+    }
+
+    const todayStr = new Date(Date.now() + 19800000).toISOString().slice(0, 10);
+    const rand4 = String(Math.floor(1000 + Math.random() * 9000));
+    const formId = `${formType.slice(0, 4)}-${Date.now().toString().slice(-6)}-${rand4}`;
+    const parseAmt735 = (v) => {
+      if (typeof v === 'number') return Number.isFinite(v) ? Math.round(v) : 0;
+      const s = String(v == null ? '' : v).replace(/^(?:Rs\.?|INR|₹)\s*/i, '').replace(/\/-$/i, '').replace(/[₹,\s]/g, '').trim();
+      const n = s ? Number(s) : 0;
+      return Number.isFinite(n) && n > 0 ? Math.round(n) : 0;
+    };
+    const amountRs = Math.max(0, parseAmt735(payload.paidNowRs) || parseAmt735(payload.feesReceivedToday) || parseAmt735(payload.feesReceived) || parseAmt735(payload.amountRs) || parseAmt735(payload.amountPaid) || parseAmt735(payload.amount) || parseAmt735(payload.appliedLoanRs) || 0);
+    if (formType === 'CENTER_EXPENSE') {
+      delete payload.paidBy;
+      delete payload.paymentBy;
+      if (/^(mm|manish\s*sir|manish\s*mittal)/i.test(cleanStr(payload.cashGivenTo || ''))) payload.cashGivenTo = '';
+      if (!payload.mode) payload.mode = 'Branch Cash (Fees Received)';
+    }
+    if (/^(mm|manish\s*sir|manish\s*mittal)/i.test(cleanStr(payload.cashGivenTo || ''))) {
+      payload.cashGivenTo = 'Branch Cash Box (Self / Center)';
+    }
+    const mode = cleanStr(payload.mode || payload.settlementChannel || (formType === 'STUDENT_LOAN_NBFC' ? ('ByLoan (' + cleanStr(payload.loanTenure || '6 Months') + ')') : '') || payload.nbfcPartner || payload.examBody || payload.transferType || payload.correctionType || 'Portal Native');
+    let enrolmentId = cleanStr(payload.enrolmentId || '').replace(/^(?:ID\s*[:\-]?\s*|[:\-\s·]+)/i, '').replace(/[\s·]+$/, '').split('·')[0].trim().toUpperCase();
+    if (global.__SAMYAK_V860_SPLIT_ID_REMAP && global.__SAMYAK_V860_SPLIT_ID_REMAP[enrolmentId]) {
+      enrolmentId = global.__SAMYAK_V860_SPLIT_ID_REMAP[enrolmentId];
+    }
+    if (enrolmentId) payload.enrolmentId = enrolmentId;
+    const studentName = cleanStr(payload.studentName || payload.vendorName || 'Operational Entry');
+    const course = cleanStr(payload.course || payload.expenseCategory || payload.bookSku || payload.staffRole || payload.leaveType || '');
+
+    if (!studentName && !enrolmentId) {
+      return res.status(400).json({ ok: false, error: 'Student Name or Enrolment ID is required.' });
+    }
+
+    const pool = typeof getPool === 'function' ? getPool() : null;
+    const existingStuForCheck = enrolmentId ? getReconciledStudentById(enrolmentId) : null;
+    if (formType === 'NEW_ADMISSION' && v700Api && typeof v700Api.isClosedXferBranchV835 === 'function' && v700Api.isClosedXferBranchV835(branch)) {
+      return res.status(400).json({ ok: false, error: `Closed X-FER Branch (${branch}): New admissions cannot be booked in a closed branch. Select an active center.` });
+    }
+    let xferRoutedFromBranch = '';
+    if (formType !== 'NEW_ADMISSION' && v700Api && typeof v700Api.isClosedXferBranchV835 === 'function') {
+      const stuOrigBr = existingStuForCheck ? existingStuForCheck.branch : '';
+      if (stuOrigBr && v700Api.isClosedXferBranchV835(stuOrigBr)) {
+        if (!v700Api.canViewerAccessStudentWithXferV835(viewer, stuOrigBr)) {
+          return res.status(403).json({ ok: false, error: 'X-FER Isolation: Closed-branch student is outside your authorized city/role scope.' });
+        }
+        xferRoutedFromBranch = stuOrigBr;
+        if (v700Api.isClosedXferBranchV835(branch)) {
+          branch = v700Api.resolveActiveReceivingBranchForXferV835(viewer, stuOrigBr);
+        }
+        const xferTag = `[X-FER from ${stuOrigBr}]`;
+        if (!cleanStr(payload.remarks || '').includes('[X-FER')) {
+          payload.remarks = cleanStr((payload.remarks ? payload.remarks + ' ' : '') + xferTag);
+        }
+      } else if (v700Api.isClosedXferBranchV835(branch)) {
+        branch = v700Api.resolveActiveReceivingBranchForXferV835(viewer, branch);
+      }
+    }
+    const satCheck = v760Engine.validateSaturdayFormChecksV760({
+      formType,
+      payload,
+      viewer,
+      existingStudent: existingStuForCheck,
+      allSubmittedForms: Array.from(LIVE_STATE_V735.submittedFormsById.values())
+    });
+    if (!satCheck.ok) {
+      return res.status(400).json({ ok: false, error: satCheck.error });
+    }
+    const samyakV880Lazy = (() => { try { return require('./samyak_v880_unified_portal_issues_sims_care_hisab_engine'); } catch (_e) { return null; } })();
+    const v880FormCheck = samyakV880Lazy
+      ? samyakV880Lazy.validateFormPolicyAndCrossFormDedupV880({
+          formType,
+          payload,
+          branch,
+          viewer,
+          isBrandOwnedFn: (v700Api && v700Api.isBrandOwnedBranchV871) ? v700Api.isBrandOwnedBranchV871 : null,
+          allSubmittedForms: Array.from(LIVE_STATE_V735.submittedFormsById.values())
+        })
+      : { ok: true };
+    if (!v880FormCheck.ok) {
+      return res.status(400).json({ ok: false, code: v880FormCheck.code, error: v880FormCheck.error });
+    }
+    // Save any attached base64 screenshots / receipt scans / admission forms / bills into Vault!
+    // v8.5.5 90-Second Server-Side Double-Click Idempotency Guard (prevents 125ms EXP-388082/EXP-388207 & double NEW_ADMISSION rows!)
+    if (!isSanityDryRun && !payload.allowIntentionalRepeat) {
+      global.__SAMYAK_V855_SUBMIT_IDEMP_CACHE = global.__SAMYAK_V855_SUBMIT_IDEMP_CACHE || new Map();
+      const mobSig = String(payload.mobile || '').replace(/\D/g, '').slice(-10);
+      const purpSig = cleanLow(payload.studentName || payload.vendorName || payload.expenseCategory || payload.remarks || studentName || '').replace(/[^a-z0-9]+/g, '');
+      const crsSig = cleanLow(course || payload.expenseCategory || '').replace(/[^a-z0-9]+/g, '');
+      const idempKey = `${formType}|${cleanLow(branch)}|${amountRs}|${cleanLow(enrolmentId)}|${mobSig}|${purpSig}|${crsSig}`;
+      const nowIdemp = Date.now();
+      for (const [kOld, vOld] of global.__SAMYAK_V855_SUBMIT_IDEMP_CACHE.entries()) {
+        if (nowIdemp - vOld.ts > 90000) global.__SAMYAK_V855_SUBMIT_IDEMP_CACHE.delete(kOld);
+      }
+      const prevHit = global.__SAMYAK_V855_SUBMIT_IDEMP_CACHE.get(idempKey);
+      if (prevHit && (nowIdemp - prevHit.ts) <= 90000) {
+        if (prevHit.response) {
+          return res.json(Object.assign({}, prevHit.response, { deduplicatedDoubleClick: true }));
+        }
+        return res.status(200).json({ ok: true, deduplicatedDoubleClick: true, formId: prevHit.formId, enrolmentId: prevHit.enrolmentId || enrolmentId, message: 'Duplicate click prevented — your entry is already saved and syncing.' });
+      }
+      global.__SAMYAK_V855_SUBMIT_IDEMP_CACHE.set(idempKey, { ts: nowIdemp, formId, enrolmentId, response: null });
+      req.__v855IdempKey = idempKey;
+    }
+
+    const savedAttachments = [];
+    for (const [fKey, fLbl] of [
+      ['paymentScreenshotDataUrl', 'PAYMENT_SS'],
+      ['receiptScanDataUrl', 'RECEIPT_SCAN'],
+      ['admissionFormScanDataUrl', 'ADMISSION_FORM'],
+      ['billOrSlipDataUrl', 'BILL_OR_SLIP'],
+      ['completionProofDataUrl', 'CERT_PROOF']
+    ]) {
+      if (payload[fKey] && !payload.sanityDryRun) {
+        const u = await v760Engine.saveAttachmentDataUrlV760(pool, {
+          formId, formType, enrolmentId, branch, fileLabel: fLbl, dataUrl: payload[fKey], uploadedBy: viewer.email
+        });
+        if (u) savedAttachments.push({ label: fLbl, url: u });
+      }
+    }
+    if (savedAttachments.length > 0 && !payload.proofUrl) {
+      payload.proofUrl = savedAttachments[0].url;
+    }
+    let updatedStudent = null;
+    let settled = false;
+    let settlementStatus = 'UNSETTLED_PENDING_REVIEW';
+
+    if (formType === 'NEW_ADMISSION') {
+      const netTot = Math.max(amountRs, parseAmt735(payload.netTotalFeeRs) || parseAmt735(payload.totalFees) || parseAmt735(payload.totalFeesRs) || amountRs || 0);
+      const mob10 = String(payload.mobile || '').replace(/\D/g, '').slice(-10);
+      if (mob10.length !== 10) {
+        return res.status(400).json({ ok: false, error: 'Valid 10-digit student mobile number is required for New Admission.' });
+      }
+      if (isSanityDryRun) {
+        enrolmentId = `PROBE-DRY-${rand4}`;
+      } else if (!enrolmentId || /^PROBE-DRY-/i.test(enrolmentId)) {
+        const ymPrefix = todayStr.slice(2, 4) + todayStr.slice(5, 7);
+        let candEid = `${ymPrefix}-${Math.floor(21160 + Math.random() * 7800)}`;
+        for (let _try = 0; _try < 25; _try++) {
+          if (!ACTIVE_TRUTH_BY_ID_V734.has(cleanLow(candEid))) break;
+          candEid = `${ymPrefix}-${Math.floor(21160 + Math.random() * 7800)}`;
+        }
+        enrolmentId = candEid;
+      }
+      if (pool && !isSanityDryRun && savedAttachments.length > 0) {
+        pool.query(`UPDATE samyak_form_attachments_v760 SET enrolment_id = $2 WHERE form_id = $1 AND COALESCE(enrolment_id, '') = ''`, [formId, enrolmentId]).catch(() => {});
+      }
+      const due = Math.max(0, netTot - amountRs);
+      const newTruthObj = {
+        id: enrolmentId,
+        n: studentName,
+        b: branch,
+        c: course || 'Basic Computers',
+        t: netTot,
+        p: amountRs,
+        d: due,
+        m: mob10,
+        m4: mob10.slice(-4),
+        dt: todayStr,
+        f: cleanStr(payload.faculty || '') || 'UNASSIGNED',
+        callingBy: cleanStr(payload.callingBy || ''),
+        addedBy: cleanStr(payload.addedBy || ''),
+        cns: cleanStr(payload.counselingBy || payload.counselor || viewer.displayName || ''),
+        counselor: cleanStr(payload.counselingBy || payload.counselor || viewer.displayName || ''),
+        motivatedBy: cleanStr(payload.motivatedBy || ''),
+        slot: cleanStr(payload.batchSlot || 'Regular Batch'),
+        exactFeeSource: 'PORTAL_LIVE_ADMISSION'
+      };
+      if (!isSanityDryRun) {
+        newTruthObj.id = enrolmentId;
+        if (payload.secondaryMobile) newTruthObj.m2 = String(payload.secondaryMobile).replace(/\D/g, '').slice(-10);
+        LIVE_STATE_V735.newStudentsById.set(cleanLow(enrolmentId), newTruthObj);
+        ACTIVE_TRUTH_BY_ID_V734.set(cleanLow(enrolmentId), newTruthObj);
+        REAL_PHONE_BY_ENROL_ID_V735.set(cleanLow(enrolmentId), mob10);
+        invalidateStudentSeedCacheV735();
+      }
+
+      if (pool && !isSanityDryRun) {
+        if (typeof global.__SAMYAK_V913_SAFE_UPSERT_PG_ADMISSION === 'function') {
+          await global.__SAMYAK_V913_SAFE_UPSERT_PG_ADMISSION(pool, newTruthObj, v700Api).catch(() => {});
+        } else {
+          try {
+            const bCode735 = (v700Api && typeof v700Api.normBranchCode48V734 === 'function') ? v700Api.normBranchCode48V734(branch) : branch.toUpperCase().replace(/[^A-Z0-9]+/g, '_').slice(0, 48);
+            await pool.query(`INSERT INTO branches (branch_code, branch_name, ownership_group) VALUES ($1, $2, 'Brand Owned') ON CONFLICT DO NOTHING`, [bCode735, branch]).catch(() => {});
+            await pool.query(
+              `INSERT INTO admissions (enrollment_id, branch_code, student_name, mobile_raw, course_name, gross_booked_fee, discount_amount, total_paid)
+               VALUES ($1, $2, $3, $4, $5, $6, 0, $7)
+               ON CONFLICT (enrollment_id) DO UPDATE SET gross_booked_fee = EXCLUDED.gross_booked_fee, discount_amount = 0, total_paid = GREATEST(COALESCE(admissions.total_paid, 0), EXCLUDED.total_paid), mobile_raw = EXCLUDED.mobile_raw`,
+              [enrolmentId, bCode735, studentName, mob10, newTruthObj.c, netTot, amountRs]
+            );
+          } catch (_eSqlAdm) {}
+        }
+      }
+      settled = !/cash/i.test(mode);
+      settlementStatus = settled ? 'VERIFIED_DIGITAL_RECEIPT' : 'UNSETTLED_CASH_IN_HAND';
+      updatedStudent = isSanityDryRun ? { enrolmentId, studentName, branch, course: newTruthObj.c, totalFeeRs: netTot, paidFeeRs: amountRs, balanceDueRs: due, mobileFull: mob10 } : getReconciledStudentById(enrolmentId);
+    } else if (formType === 'DUE_RECEIPT') {
+      if (!enrolmentId) return res.status(400).json({ ok: false, error: 'Enrolment ID is required for Due Fee Receipt.' });
+      if (amountRs <= 0) return res.status(400).json({ ok: false, error: 'Installment amount must be greater than ₹0.' });
+      // Exact 1:1 Gross Submission Rule (4000 submitted == 4000 credited & displayed; zero fee/MDR/GST/compliance deduction!)
+      const effectiveGrossDueRs = amountRs;
+      const k = cleanLow(enrolmentId);
+      const preStuSnap = getReconciledStudentById(enrolmentId);
+      if (!isSanityDryRun && !satCheck.cmdHoldOldSs) {
+        const prevExtra = Number(LIVE_STATE_V735.extraPaidByStudentId.get(k) || 0);
+        LIVE_STATE_V735.extraPaidByStudentId.set(k, prevExtra + effectiveGrossDueRs);
+        invalidateStudentSeedCacheV735();
+      }
+
+      if (pool && !isSanityDryRun && !satCheck.cmdHoldOldSs) {
+        try {
+          await pool.query(
+            `UPDATE admissions
+                SET total_paid = LEAST(GREATEST(COALESCE(gross_booked_fee,0) - COALESCE(discount_amount,0), COALESCE(total_paid,0) + $2), COALESCE(total_paid,0) + $2)
+              WHERE UPPER(TRIM(enrollment_id)) = UPPER(TRIM($1))`,
+            [enrolmentId, effectiveGrossDueRs]
+          );
+        } catch (_eSqlDue) {}
+      }
+      settled = !/cash/i.test(mode) && Boolean(cleanStr(payload.utrOrReceiptNo));
+      settlementStatus = settled ? 'SETTLED_LEDGER_UPDATED' : 'UNSETTLED_CASH_IN_HAND';
+      updatedStudent = isSanityDryRun && preStuSnap ? Object.assign({}, preStuSnap, { paidFeeRs: Math.min(preStuSnap.totalFeeRs, preStuSnap.paidFeeRs + effectiveGrossDueRs), balanceDueRs: Math.max(0, preStuSnap.balanceDueRs - effectiveGrossDueRs) }) : getReconciledStudentById(enrolmentId);
+    } else if (formType === 'CASH_SETTLEMENT') {
+      settled = true;
+      settlementStatus = 'SETTLED_DEPOSIT_LOGGED';
+      // Also mark matching branch unsettled cash entries as settled if requested
+      const targetIds = Array.isArray(payload.settledFormIds) ? payload.settledFormIds : [];
+      for (const tid of targetIds) {
+        const hit = LIVE_STATE_V735.submittedFormsById.get(tid);
+        if (hit) {
+          hit.settled = true;
+          hit.settlementStatus = 'SETTLED_VIA_' + formId;
+          hit.settledBy = viewer.displayName;
+          hit.settledRef = cleanStr(payload.utrOrReceiptNo);
+        }
+      }
+    } else if (formType === 'CERTIFICATE_CCF') {
+      const certUid = `SMYK-CERT-LIVE-${Date.now().toString().slice(-6)}`;
+      const stu = getReconciledStudentById(enrolmentId);
+      const ph = resolveRealPhoneForStudentV735(enrolmentId, payload.mobile || '');
+      const certRec = {
+        certUid,
+        submittedDate: todayStr,
+        enrolmentId: enrolmentId || `TEMP-${rand4}`,
+        studentName: studentName || (stu && stu.studentName) || 'Student',
+        course: course || (stu && stu.course) || 'Basic Computers',
+        branch,
+        startDate: cleanStr(payload.startDate || (stu && stu.admissionDate) || '2026-06-15'),
+        endDate: cleanStr(payload.endDate || todayStr),
+        studentEmail: cleanStr(payload.studentEmail || ''),
+        mobile: ph.isVerified10Digit ? ph.phone : cleanStr(payload.mobile || ''),
+        mobileMasked: ph.masked,
+        faculty: cleanStr(payload.faculty || (stu && stu.faculty) || 'Faculty Verified'),
+        experienceRating: cleanStr(payload.experienceRating || 'Excellent (5★)'),
+        ccfStatus: 'PortalCCFSubmitted',
+        verifiedBy: viewer.displayName,
+        statusLabel: (stu && stu.balanceDueRs > 0) ? `Fee Due ₹${stu.balanceDueRs} Pending` : 'Ready for Branch/HQ Issue',
+        discrepancyReason: (stu && stu.balanceDueRs > 0) ? `Pending fee balance ₹${stu.balanceDueRs}` : '',
+        stage: (stu && stu.balanceDueRs > 0) ? 'HELD_DISCREPANCY' : 'PENDING_BRANCH_APPROVAL',
+        pdfUrl: '',
+        verifyUrl: `https://samyakinfotech.com/verify-certificate-with-id?student-id=${encodeURIComponent(enrolmentId || certUid)}`
+      };
+      if (!isSanityDryRun) LIVE_STATE_V735.certificatesByUid.set(certUid, certRec);
+      if (pool && !isSanityDryRun) {
+        try {
+          await pool.query(
+            `INSERT INTO samyak_certificates_v751 (cert_uid, enrolment_id, student_name, course, branch, start_date, end_date, submitted_date, student_email, mobile_raw, faculty, stage, status_label, discrepancy_reason, verify_url)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
+             ON CONFLICT (cert_uid) DO NOTHING`,
+            [certRec.certUid, certRec.enrolmentId, certRec.studentName, certRec.course, certRec.branch, certRec.startDate, certRec.endDate, certRec.submittedDate, certRec.studentEmail, certRec.mobile, certRec.faculty, certRec.stage, certRec.statusLabel, certRec.discrepancyReason, certRec.verifyUrl]
+          );
+        } catch (_eC) {}
+      }
+      settled = false;
+      settlementStatus = 'UNSETTLED_CERT_QUEUE';
+    } else if (formType === 'BRAND_GOVT_EXAM') {
+      const appId = `BCERT-261207-${rand4}`;
+      const ph = resolveRealPhoneForStudentV735(enrolmentId, payload.mobile || '');
+      const bRec = {
+        appId,
+        submittedDate: todayStr,
+        enrolmentId,
+        studentName,
+        fatherName: cleanStr(payload.fatherName || ''),
+        mobile: ph.isVerified10Digit ? ph.phone : cleanStr(payload.mobile || ''),
+        mobileMasked: ph.masked,
+        studentEmail: cleanStr(payload.studentEmail || ''),
+        branch,
+        course,
+        agreedFeeRs: amountRs,
+        examBody: cleanStr(payload.examBody || 'NSDC (Skill India)'),
+        stage: 'PENDING_EXAM_VOUCHER'
+      };
+      if (!isSanityDryRun) LIVE_STATE_V735.brandExamsById.set(appId, bRec);
+      settled = false;
+      settlementStatus = 'UNSETTLED_EXAM_VOUCHER';
+    } else if (formType === 'WALKIN_QUICK_LEAD') {
+      const mob10 = String(payload.mobile || '').replace(/\D/g, '').slice(-10);
+      const ymdCompact = todayStr.replace(/-/g, '').slice(2);
+      const leadId = `WLK-${ymdCompact}-${rand4}`;
+      payload.leadId = leadId;
+      const leadCrs = course || 'Career Track Consultation';
+      const leadSrc = cleanStr(payload.leadSource || 'Center Walk-In');
+      const maskedMob = formatDistinctMaskedPhoneV735(mob10);
+      global.__SAMYAK_VOICE_CAPTURED_LEADS_RAM_V750 = global.__SAMYAK_VOICE_CAPTURED_LEADS_RAM_V750 || [];
+      if (!isSanityDryRun) {
+        global.__SAMYAK_VOICE_CAPTURED_LEADS_RAM_V750.unshift({
+          id: leadId, leadId, name: studentName, studentName, mobile10: mob10,
+          mobileMasked: maskedMob, course: leadCrs, branch, source: leadSrc,
+          stage: 'COUNSELING_BOOKED', ageMin: 1, aiScore: 93, createdIst: todayStr,
+          counselor: viewer.displayName, notes: cleanStr(payload.remarks || payload.visitSlot || ''),
+          aiCoach: `1-on-1 Expert Career Counselling (${cleanStr(payload.visitSlot || 'Today')}) — highlight 4-Page Modular Brochure & No-Cost EMI.`
+        });
+        if (pool) {
+          await pool.query(
+            `INSERT INTO mumbai_leados_leads_v530
+               (lead_id, mobile_10, mobile_masked, student_name, branch_canon, primary_course,
+                course_category, primary_source, bucket, stage, ai_score, counselor_name,
+                followup_count, followup_date, batch_mode, quoted_fee, notes, created_ist, timeline_count, updated_at)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'HOT','COUNSELING_BOOKED',93,$9,1,$10,$11,$12,$13,$14,1,NOW())
+             ON CONFLICT (lead_id) DO UPDATE SET mobile_10 = EXCLUDED.mobile_10, updated_at = NOW()`,
+            [
+              leadId, mob10, maskedMob, studentName, branch, leadCrs,
+              cleanStr(payload.courseCategory || 'Basics & Professional'), leadSrc,
+              cleanStr(viewer.displayName || viewer.email || 'Branch Counselor'),
+              cleanStr(payload.nextFollowUpDate || todayStr), cleanStr(payload.batchMode || 'Offline'),
+              Math.max(0, Math.round(Number(payload.quotedFeeRs || amountRs || 0))),
+              cleanStr(payload.remarks || payload.visitSlot || 'Walk-In Quick Lead'), todayStr
+            ]
+          ).catch(() => {});
+          try {
+            const leadosMod = require('./leados_meritto_v530');
+            if (typeof leadosMod.mirrorLeadToMerittoDualWriteV560 === 'function') {
+              leadosMod.mirrorLeadToMerittoDualWriteV560(pool, {
+                name: studentName, mobile10: mob10, course: leadCrs, branch,
+                stage: 'Counseling Booked', source: leadSrc, notes: cleanStr(payload.remarks || '')
+              }, 'PORTAL_WALKIN').catch(() => {});
+            }
+          } catch (_eMer) {}
+        }
+      }
+      settled = true;
+      settlementStatus = 'ROUTED_TO_LEADS_CRM';
+    } else if (formType === 'STUDENT_LOAN_NBFC') {
+      const panClean = cleanStr(payload.borrowerPan || '').toUpperCase();
+      const ifscClean = cleanStr(payload.ifscCode || '').toUpperCase();
+      const aadhDigits = cleanStr(payload.borrowerAadhaarNo || payload.borrowerAadhaarLast4 || '').replace(/\D/g, '');
+      if (!isSanityDryRun) {
+        if (panClean && !/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/.test(panClean)) {
+          return res.status(400).json({ ok: false, error: 'Invalid Borrower PAN No. Enter valid 10-character PAN (e.g. ABCDE1234F).' });
+        }
+        if (aadhDigits && aadhDigits.length !== 12 && aadhDigits.length !== 4) {
+          return res.status(400).json({ ok: false, error: 'Invalid Borrower Aadhaar No. Enter full 12-digit Aadhaar number.' });
+        }
+        if (ifscClean && !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifscClean)) {
+          return res.status(400).json({ ok: false, error: 'Invalid Bank IFSC Code. Enter valid 11-character IFSC (e.g. HDFC0001234).' });
+        }
+      }
+      payload.borrowerPan = panClean;
+      payload.ifscCode = ifscClean;
+      const maskedAadh = aadhDigits.length >= 4 ? ('XXXX-XXXX-' + aadhDigits.slice(-4)) : '';
+      const rawAcc = cleanStr(payload.accountNumber || '');
+      const maskedAcc = rawAcc.length >= 4 ? ('XXXXXX' + rawAcc.slice(-4)) : rawAcc;
+      const loanAppId = 'EMI-' + Date.now().toString().slice(-6) + '-' + rand4;
+      payload.loanAppId = loanAppId;
+      if (pool && !isSanityDryRun) {
+        pool.query(
+          `INSERT INTO samyak_nbfc_loan_applications_v860
+             (loan_app_id, form_id, enrolment_id, branch, student_name, mobile, alternate_mobile, course, loan_tenure,
+              total_fees_rs, paid_already_rs, loan_amount_rs, borrower_name, borrower_email, borrower_aadhaar_masked,
+              borrower_pan, occupation_type, account_holder_name, account_number_masked, ifsc_code, remarks,
+              submitted_by_email, submitted_by_name, submitted_at_ist, payload_json)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25::jsonb)
+           ON CONFLICT (loan_app_id) DO NOTHING`,
+          [
+            loanAppId, formId, enrolmentId, branch, studentName,
+            cleanStr(payload.mobile || ''), cleanStr(payload.alternateMobile || ''), course,
+            cleanStr(payload.loanTenure || '6 Months'),
+            Number(payload.totalFeesRs || 0), Number(payload.paidAlreadyRs || 0), amountRs,
+            cleanStr(payload.borrowerName || ''), cleanStr(payload.borrowerEmail || ''), maskedAadh,
+            panClean, cleanStr(payload.occupationType || ''), cleanStr(payload.accountHolderName || ''),
+            maskedAcc, ifscClean, cleanStr(payload.remarks || ''),
+            viewer.email || '', viewer.displayName || '', todayStr,
+            JSON.stringify(Object.assign({}, payload, { borrowerAadhaarNo: maskedAadh }))
+          ]
+        ).catch(() => {});
+      }
+      settled = false;
+      settlementStatus = 'PENDING_NBFC_BYLOAN_DISBURSAL';
+    }
+
+    const formRow = {
+      formId,
+      submittedDate: todayStr,
+      formType,
+      formTypeLabel: `${def.icon} ${def.shortLabel}`,
+      enrolmentId,
+      studentOrTitle: course ? `${studentName} · ${course}` : studentName,
+      branch,
+      amountRs,
+      mode,
+      submittedBy: viewer.displayName || viewer.email,
+      settled,
+      settlementStatus,
+      proofUrl: cleanStr(payload.proofUrl || ''),
+      remarks: cleanStr(payload.remarks || payload.utrOrReceiptNo || ''),
+      payload
+    };
+
+    const ftUp760 = cleanStr(formType).toUpperCase();
+    formRow.subTagGroup = ftUp760.includes('NEW') ? 'NEW' : (ftUp760.includes('DUE') ? 'DUE' : (ftUp760.includes('EXP') ? 'EXP' : (ftUp760.includes('CORR') ? 'CORRECTIONS' : (ftUp760.includes('CASH') ? 'CASH' : (ftUp760.includes('CERT') || ftUp760.includes('EXAM') ? 'CERT' : 'MORE')))));
+    formRow.proofAttached = Boolean(formRow.proofUrl || savedAttachments.length > 0 || cleanStr(payload.utrOrReceiptNo));
+    formRow.attachments = savedAttachments;
+    formRow.validationWarnings = satCheck.warnings || [];
+    if (formType === 'DATA_FEE_CORRECTION' && !payload.sanityDryRun) {
+      const crId = `CR-261207-${rand4}`;
+      const fldLbl = cleanStr(payload.fieldLabel || payload.correctionType || 'Record Update');
+      const rsnTxt = cleanStr(payload.requestedChange || payload.remarks || 'Submitted via Data / Fee Correction Form');
+      const cls793 = typeof v760Engine.classifyCorrectionAutoApproveV793 === 'function'
+        ? v760Engine.classifyCorrectionAutoApproveV793({
+            fieldLabel: fldLbl,
+            category: cleanStr(payload.correctionType || ''),
+            reason: rsnTxt,
+            oldValue: payload.oldValue,
+            newValue: payload.newValue
+          })
+        : { isMoneyMutation: /fee|discount|amount|refund|cancel|loan|paid|total/i.test(fldLbl + ' ' + rsnTxt), autoApprove: false, remark: '' };
+      const crObj = {
+        requestId: crId,
+        timestampIst: '2026-12-07 ' + new Date(Date.now() + 19800000).toISOString().slice(11, 16),
+        requesterEmail: viewer.email,
+        requesterName: viewer.displayName,
+        branch,
+        enrolmentId,
+        studentName,
+        sourceTab: 'Submitted_Forms_V760',
+        category: cleanStr(payload.correctionType || 'Data / Fee Correction'),
+        riskTier: cls793.isMoneyMutation ? 'HIGH' : 'SAFE',
+        isMoneyMutation: cls793.isMoneyMutation,
+        approvalGate: cls793.isMoneyMutation ? 'ACCOUNTS_THEN_CMD' : 'AUTO_APPROVED_SAFE_POLICY',
+        fieldLabel: fldLbl,
+        oldValue: cleanStr(payload.oldValue || ''),
+        newValue: cleanStr(payload.newValue || payload.requestedChange || ''),
+        reason: rsnTxt,
+        proofUrl: formRow.proofUrl,
+        proofAttached: formRow.proofAttached,
+        status: cls793.autoApprove ? 'APPROVED' : 'PENDING',
+        autoApproved: Boolean(cls793.autoApprove),
+        reviewedBy: cls793.autoApprove ? 'Auto-Approver (Safe / Added-By Policy v7.9.3)' : '',
+        reviewRemarks: cls793.autoApprove ? cls793.remark : ''
+      };
+      v760Engine.STATE_V760.correctionsById.set(crId, crObj);
+      if (pool) {
+        pool.query(
+          `INSERT INTO samyak_corrections_queue_v760
+             (request_id, timestamp_ist, requester_email, requester_name, branch, enrolment_id, student_name,
+              category, risk_tier, field_label, old_value, new_value, reason, proof_url, status, reviewed_by, review_remarks)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
+           ON CONFLICT (request_id) DO NOTHING`,
+          [
+            crObj.requestId, crObj.timestampIst, crObj.requesterEmail, crObj.requesterName,
+            crObj.branch, crObj.enrolmentId, crObj.studentName, crObj.category, crObj.riskTier,
+            crObj.fieldLabel, crObj.oldValue, crObj.newValue, crObj.reason, crObj.proofUrl || '',
+            crObj.status, crObj.reviewedBy || '', crObj.reviewRemarks || ''
+          ]
+        ).catch(() => {});
+      }
+      if (cls793.autoApprove && typeof v760Engine.applyApprovedCorrectionToTruthV793 === 'function') {
+        v760Engine.applyApprovedCorrectionToTruthV793(crObj, samyakV700);
+      }
+    }
+    // Evaluate all constraints -> Smart Auto-Approve clean forms OR raise trackable Department Approval Issues!
+    const routeDecision = await v770Engine.evaluateAndRouteSubmittedFormV770(pool, {
+      formId,
+      formType,
+      payload,
+      viewer,
+      branch,
+      enrolmentId,
+      studentName,
+      course,
+      amountRs,
+      satCheck
+    });
+    formRow.complianceApplied = false;
+    formRow.deductionRs = 0;
+    formRow.callingBy = cleanStr(payload.callingBy || '');
+    formRow.addedBy = cleanStr(payload.addedBy || '');
+    formRow.counselingBy = cleanStr(payload.counselingBy || '');
+    formRow.motivatedBy = cleanStr(payload.motivatedBy || '');
+    formRow.faculty = cleanStr(payload.faculty || '');
+    formRow.autoApproved = Boolean(routeDecision.autoApproved);
+    formRow.autoApprovalId = routeDecision.autoApprovalId || null;
+    formRow.raisedIssueIds = (routeDecision.raisedIssues || []).map(x => x.issueId);
+    formRow.routedDepartment = (routeDecision.raisedIssues && routeDecision.raisedIssues[0] && routeDecision.raisedIssues[0].department) || '';
+    if (satCheck && satCheck.cmdHoldOldSs) {
+      formRow.settled = false;
+      formRow.autoApproved = false;
+      formRow.settlementStatus = 'CMD_HOLD_OLD_SCREENSHOT';
+      formRow.flaggedOldScreenshot = true;
+      formRow.cmdHoldOldScreenshot = true;
+      formRow.approvalAuthority = 'CMD_ONLY';
+      formRow.onlyCmdCanApprove = true;
+      formRow.pendingCmdCreditRs = formType === 'DUE_RECEIPT' ? amountRs : 0;
+      formRow.cmdHoldWarning = cleanStr(satCheck.cmdHoldWarning || "Flagged: Older payment screenshot saved safely on hold — this entry will be considered only after CMD's approval.");
+      payload.flaggedOldScreenshot = true;
+      payload.cmdHoldOldScreenshot = true;
+      payload.approvalAuthority = 'CMD_ONLY';
+      payload.onlyCmdCanApprove = true;
+      payload.pendingCmdCreditRs = formRow.pendingCmdCreditRs;
+      payload.cmdHoldWarning = formRow.cmdHoldWarning;
+      formRow.remarks = cleanStr((formRow.remarks ? formRow.remarks + ' | ' : '') + '[FLAGGED: CMD APPROVAL REQUIRED FOR OLDER SCREENSHOT]');
+    } else if (routeDecision.raisedIssues && routeDecision.raisedIssues.length > 0) {
+      formRow.settled = false;
+      formRow.settlementStatus = routeDecision.settlementStatus;
+    } else if (routeDecision.autoApproved && !/cash/i.test(mode)) {
+      formRow.settled = true;
+      formRow.settlementStatus = 'AUTO_APPROVED_VERIFIED';
+    }
+    const slimFormPayloadV791 = typeof v760Engine.stripInlineBase64FromPayloadV791 === 'function'
+      ? v760Engine.stripInlineBase64FromPayloadV791(payload)
+      : payload;
+    formRow.payload = slimFormPayloadV791;
+    if (String(formRow.proofUrl || '').startsWith('data:')) {
+      formRow.proofUrl = (savedAttachments[0] && savedAttachments[0].url) || '';
+    }
+    formRow.receiptNo = cleanStr(payload.receiptNo || '');
+    formRow.utrNo = isCashMode800 ? '' : cleanStr(payload.utrNo || payload.utrDetails || '');
+    formRow.cashGivenTo = (formType === 'NEW_ADMISSION' || formType === 'DUE_RECEIPT') ? (isCashMode800 ? cleanStr(payload.cashGivenTo || '') : '') : cleanStr(payload.cashGivenTo || '');
+    const rawSsVal = Math.max(0, Math.round(Number(payload.ssTotalValueRs || 0)));
+    formRow.ssTotalValueRs = rawSsVal > 0 ? rawSsVal : amountRs;
+    formRow.addedBy = cleanStr(payload.addingBy || payload.addedBy || payload.leadAddedBy || (existingStuForCheck && existingStuForCheck.addedBy) || '');
+    formRow.callingBy = cleanStr(payload.callingBy || (existingStuForCheck && existingStuForCheck.callingBy) || '');
+    formRow.counselingBy = cleanStr(payload.counselingBy || payload.counselor || (existingStuForCheck && existingStuForCheck.counselor) || '');
+    formRow.submittedByEmail = cleanLow(viewer.email || '');
+    formRow.ssPoolRef = cleanStr(payload.ssPoolRef || (formRow.utrNo.length >= 8 ? `UTR-${formRow.utrNo}` : (formRow.receiptNo ? `RCPT-${formRow.receiptNo}-${ cleanLow(branch).replace(/[^a-z0-9]+/g, '').slice(0,12) }` : `POOL-${formId}`)));
+    const childAllocatedForms = [];
+
+    if (formType === 'REQUEST_TRAINER') {
+      formRow.assignedTo = '';
+      formRow.status = 'Open';
+    }
+    if (!isSanityDryRun) {
+      LIVE_STATE_V735.submittedFormsById.set(formId, formRow);
+    if (samyakV880Lazy && typeof samyakV880Lazy.recordSubmittedFormArtifactsV880 === 'function') {
+      const pfTrack = samyakV880Lazy.recordSubmittedFormArtifactsV880({
+        formId,
+        formType,
+        enrolmentId: formRow.enrolmentId || enrolmentId,
+        studentName,
+        branch,
+        course,
+        counselor: viewer.displayName || viewer.email,
+        amountRs,
+        ssTotalValueRs: payload.ssTotalValueRs || 0,
+        ssHash: v880FormCheck.ssHash,
+        requires24hPhysicalFormTracking: v880FormCheck.requires24hPhysicalFormTracking,
+        isSanityDryRun
+      });
+      if (pfTrack) formRow.physicalForm24hTracking = pfTrack;
+    }
+      if (formType === 'REQUEST_TRAINER' && typeof global.__SAMYAK_V873_REGISTER_HIRING_FORM_OPENING === 'function') {
+        global.__SAMYAK_V873_REGISTER_HIRING_FORM_OPENING(formRow, viewer);
+      }
+      // Process inline Surplus Payment SS Multi-Student Allocations (Student 2, Student 3, ...) when Fees Received < SS Value!
+      if (Array.isArray(payload.additionalAllocations) && payload.additionalAllocations.length > 0 && formRow.ssTotalValueRs > amountRs) {
+        let idxTr = 2;
+        for (const alloc of payload.additionalAllocations) {
+          const aEid = cleanStr(alloc.enrolmentId || '');
+          const aAmt = Math.max(0, Math.round(Number(alloc.amountRs || alloc.paidNowRs || 0)));
+          if (!aEid || aAmt <= 0) continue;
+          const aStu = getReconciledStudentById(aEid);
+          const childId = `${formId}-S${idxTr++}`;
+          const ak = cleanLow(aEid);
+          LIVE_STATE_V735.extraPaidByStudentId.set(ak, Number(LIVE_STATE_V735.extraPaidByStudentId.get(ak) || 0) + aAmt);
+          invalidateStudentSeedCacheV735();
+          if (pool) {
+            try {
+              await pool.query(
+                `UPDATE admissions SET total_paid = LEAST(GREATEST(COALESCE(gross_booked_fee,0) - COALESCE(discount_amount,0), COALESCE(total_paid,0) + $2), COALESCE(total_paid,0) + $2) WHERE UPPER(TRIM(enrollment_id)) = UPPER(TRIM($1))`,
+                [aEid, aAmt]
+              );
+            } catch (_eChd) {}
+          }
+          const aBr = humanizeBranchV734((aStu && aStu.branch) || alloc.branch || branch);
+          const aName = cleanStr((aStu && aStu.studentName) || alloc.studentName || aEid);
+          const aCrs = cleanStr((aStu && aStu.course) || alloc.course || '');
+          const childRow = {
+            formId: childId,
+            submittedDate: todayStr,
+            formType: 'DUE_RECEIPT',
+            formTypeLabel: '💰 Due Fee Receipt',
+            subTagGroup: 'DUE',
+            enrolmentId: aEid,
+            studentOrTitle: aCrs ? `${aName} · ${aCrs} (SS Split)` : `${aName} (SS Split)`,
+            branch: aBr,
+            amountRs: aAmt,
+            mode,
+            receiptNo: formRow.receiptNo,
+            utrNo: formRow.utrNo,
+            cashGivenTo: formRow.cashGivenTo,
+            ssTotalValueRs: formRow.ssTotalValueRs,
+            ssPoolRef: formRow.ssPoolRef,
+            isSplitPayment: true,
+            parentFormId: formId,
+            submittedBy: formRow.submittedBy,
+            settled: formRow.settled,
+            settlementStatus: formRow.settlementStatus,
+            proofUrl: formRow.proofUrl,
+            proofAttached: formRow.proofAttached,
+            remarks: `Allotted ₹${aAmt} from ₹${formRow.ssTotalValueRs} Payment SS (${formId})`,
+            payload: Object.assign({}, slimFormPayloadV791, { enrolmentId: aEid, studentName: aName, course: aCrs, branch: aBr, paidNowRs: aAmt, isSplitOrSiblingPayment: true, parentFormId: formId })
+          };
+          LIVE_STATE_V735.submittedFormsById.set(childId, childRow);
+          childAllocatedForms.push(childRow);
+          if (pool) {
+            try {
+              await pool.query(
+                `INSERT INTO samyak_submitted_forms_v751 (form_id, submitted_date, form_type, form_type_label, enrolment_id, student_or_title, branch, amount_rs, mode, submitted_by, settled, settlement_status, proof_url, remarks, payload_json)
+                 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) ON CONFLICT (form_id) DO NOTHING`,
+                [childRow.formId, childRow.submittedDate, childRow.formType, childRow.formTypeLabel, childRow.enrolmentId, childRow.studentOrTitle, childRow.branch, childRow.amountRs, childRow.mode, childRow.submittedBy, childRow.settled, childRow.settlementStatus, childRow.proofUrl, childRow.remarks, JSON.stringify(childRow.payload)]
+              );
+            } catch (_eChdPg) {}
+          }
+        }
+      }
+      // Enqueue into v8.0.0 Universal Portal -> Google Sheets Scheduled Outbox!
+      if (global.__SAMYAK_V800_ENQUEUE_SHEET_OUTBOX) {
+        global.__SAMYAK_V800_ENQUEUE_SHEET_OUTBOX(pool, formRow, viewer).catch(() => {});
+        for (const ch of childAllocatedForms) {
+          global.__SAMYAK_V800_ENQUEUE_SHEET_OUTBOX(pool, ch, viewer).catch(() => {});
+        }
+      }
+    }
+    // Also persist NEW / DUE / EXP / CASH forms into mumbai_submitted_forms_v44 + FIFO Google Sheet Mirror!
+    if (pool && !payload.sanityDryRun && ['NEW_ADMISSION', 'DUE_RECEIPT', 'CENTER_EXPENSE', 'CASH_SETTLEMENT'].includes(formType)) {
+      const shortTag = formType === 'NEW_ADMISSION' ? 'NEW' : (formType === 'DUE_RECEIPT' ? 'DUE' : 'EXP');
+      const gasFn = shortTag === 'DUE' ? 'submitUnrestrictedDueFeeEntry' : (shortTag === 'EXP' ? 'submitSmartExpenseEntryV8' : 'submitSmartAdmissionEntry');
+      const v800OutboxOwnsSync = typeof global.__SAMYAK_V800_ENQUEUE_SHEET_OUTBOX === 'function';
+      const initialV44SyncStatus = v800OutboxOwnsSync ? 'V800_OUTBOX_QUEUED' : 'RETRY_QUEUED';
+      const syncPay = Object.assign({}, slimFormPayloadV791, {
+        submissionId: formId, portalFormId: formId,
+        branch, forBranch: branch, enrollmentId: enrolmentId, enrolId: enrolmentId,
+        studentName, course, feesReceivedToday: amountRs, totalFees: Number(payload.netTotalFeeRs || amountRs),
+        amountSpent: amountRs, paymentMode: mode, submittedByEmail: viewer.email,
+        existingProofUrl: cleanStr(formRow.proofUrl || payload.existingProofUrl || payload.proofUrl || (/cash/i.test(mode) ? '' : ('Portal Vault Verified — ' + formId)))
+      });
+      delete syncPay.paymentScreenshotDataUrl;
+      delete syncPay.receiptScanDataUrl;
+      delete syncPay.admissionFormScanDataUrl;
+      delete syncPay.billOrSlipDataUrl;
+      pool.query(
+        `INSERT INTO mumbai_submitted_forms_v44
+           (sub_id, form_type, enrol_id, student_name, branch, course, amount, total_fees,
+            payment_mode, receipt_no, utr_no, counselor_name, submitted_by_email, submitted_by_name,
+            submitted_at_ist, sync_status, sync_attempts, payload_json, sync_payload_json)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,0,$17::jsonb,$18::jsonb)
+         ON CONFLICT (sub_id) DO NOTHING`,
+        [
+          formId, shortTag, enrolmentId || '', studentName.slice(0, 160), branch, (course || formType).slice(0, 160),
+          amountRs, Number(payload.netTotalFeeRs || amountRs || 0), mode,
+          cleanStr(payload.receiptNo || payload.utrOrReceiptNo || formId), cleanStr(payload.utrNo || payload.utrOrReceiptNo || ''),
+          viewer.displayName || '', viewer.email || '', viewer.displayName || '',
+          new Date(Date.now() + 19800000).toISOString().slice(0, 19).replace('T', ' '),
+          initialV44SyncStatus,
+          JSON.stringify(syncPay), JSON.stringify(syncPay)
+        ]
+      ).then(() => {
+        if (v800OutboxOwnsSync) return; // Single atomic writer: v800 Outbox handles all NEW/DUE/EXP/CASH!
+        try {
+          const v51 = require('./samyak_v51_native_platform');
+          if (typeof v51.enqueueSerializedSheetMirrorV532 === 'function' && typeof v51.executeSingleFormSheetSyncV532 === 'function') {
+            v51.enqueueSerializedSheetMirrorV532(() => v51.executeSingleFormSheetSyncV532({
+              pool, subId: formId, formTag: shortTag, fnName: gasFn,
+              credsObj: { email: viewer.email || 'mmittal2000@gmail.com', sessionToken: 'SERVER_V735_DURABLE_V760' },
+              rawPayload: syncPay, enrolId: enrolmentId || '', crsName: course || ''
+            })).catch(() => {});
+          }
+        } catch (_e51) {}
+      }).catch(() => {});
+    }
+    if (pool && !isSanityDryRun) {
+      try {
+        await pool.query(
+          `INSERT INTO samyak_submitted_forms_v751 (
+             form_id, submitted_date, form_type, form_type_label, enrolment_id, student_or_title,
+             branch, amount_rs, mode, submitted_by, settled, settlement_status, proof_url, remarks, payload_json
+           ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
+           ON CONFLICT (form_id) DO UPDATE SET settled = EXCLUDED.settled, settlement_status = EXCLUDED.settlement_status`,
+          [
+            formRow.formId, formRow.submittedDate, formRow.formType, formRow.formTypeLabel,
+            formRow.enrolmentId, formRow.studentOrTitle, formRow.branch, formRow.amountRs,
+            formRow.mode, formRow.submittedBy, formRow.settled, formRow.settlementStatus,
+            formRow.proofUrl, formRow.remarks, JSON.stringify(slimFormPayloadV791)
+          ]
+        );
+      } catch (_eSf) {}
+    }
+
+    const finalSubmitRespV855 = {
+      ok: true,
+      formId,
+      enrolmentId,
+      complianceApplied: false,
+      deductionRs: 0,
+      autoApproved: Boolean(formRow.cmdHoldOldScreenshot ? false : routeDecision.autoApproved),
+      flaggedOldScreenshot: Boolean(formRow.flaggedOldScreenshot),
+      cmdHoldOldScreenshot: Boolean(formRow.cmdHoldOldScreenshot),
+      approvalAuthority: formRow.approvalAuthority || (routeDecision.autoApproved ? 'AUTO' : 'STANDARD'),
+      onlyCmdCanApprove: Boolean(formRow.onlyCmdCanApprove),
+      warning: formRow.cmdHoldWarning || '',
+      autoApprovalId: routeDecision.autoApprovalId || null,
+      autoRuleMatched: routeDecision.autoRuleMatched || '',
+      raisedIssues: routeDecision.raisedIssues || [],
+      sanityDryRun: isSanityDryRun,
+      childAllocatedForms: childAllocatedForms.map(c => v760Engine.redactFormProofForViewerV760(c, viewer)),
+      oldSsAmnestyOpenForAllUntilIst: v760Engine.OLD_SS_AMNESTY_LABEL_V760,
+      submittedForm: v760Engine.redactFormProofForViewerV760(formRow, viewer),
+      updatedStudent
+    };
+    if (req.__v855IdempKey && global.__SAMYAK_V855_SUBMIT_IDEMP_CACHE && global.__SAMYAK_V855_SUBMIT_IDEMP_CACHE.has(req.__v855IdempKey)) {
+      global.__SAMYAK_V855_SUBMIT_IDEMP_CACHE.set(req.__v855IdempKey, { ts: Date.now(), formId, enrolmentId, response: finalSubmitRespV855 });
+    }
+    return res.json(finalSubmitRespV855);
+  });
+
+  // 4. GET /api/v735/submitted-forms — Default: Last 30 Days (Nov 7 – Dec 7, 2026) + ALL Unsettled (Any Age!)
+  app.get('/api/v735/submitted-forms', async (req, res) => {
+    if (typeof enforceSodala6720SplitPairV892 === 'function') enforceSodala6720SplitPairV892();
+    const viewer = await resolveViewer(req);
+    const windowMode = cleanStr(req.query.window || 'LAST_30D_AND_UNSETTLED').toUpperCase();
+    const formTypeFilter = cleanStr(req.query.formType || 'ALL').toUpperCase();
+    const branchFilter = cleanStr(req.query.branch || 'ALL');
+    const rawQ735 = cleanStr(req.query.q || '').replace(/^(?:ID\s*[:\-]?\s*|[:\-\s·]+)/i, '').replace(/[\s·]+$/, '').trim();
+    const mappedQ735 = (global.__SAMYAK_V860_SPLIT_ID_REMAP && global.__SAMYAK_V860_SPLIT_ID_REMAP[rawQ735.toUpperCase()]) || rawQ735;
+    const q = cleanLow(mappedQ735);
+    const page = Math.max(1, parseInt(req.query.page || '1', 10) || 1);
+    const pageSize = Math.min(120, Math.max(15, parseInt(req.query.pageSize || '50', 10) || 50));
+
+    // Dynamic IST rolling cutoffs (Today, Last 7 Days, Last 30 Days)
+    const nowIstMs735 = Date.now() + 19800000;
+    const todayStr = new Date(nowIstMs735).toISOString().slice(0, 10);
+    const cutoff7d = new Date(nowIstMs735 - 7 * 86400000).toISOString().slice(0, 10);
+    const cutoff30d = new Date(nowIstMs735 - 30 * 86400000).toISOString().slice(0, 10);
+    const mineOnly = cleanStr(req.query.mineOnly || '') === '1' || windowMode === 'MY_FORMS';
+    const fromDateFilter = cleanStr(req.query.fromDate || '');
+    const toDateFilter = cleanStr(req.query.toDate || '');
+
+    const enrichFormAttributionV997 = (f) => {
+      if (!f) return f;
+      const p = (f.payload && typeof f.payload === 'object') ? f.payload : {};
+      const eidKey = cleanLow(f.enrolmentId || p.enrolmentId || '');
+      const stuTruth = (eidKey && ACTIVE_TRUTH_BY_ID_V734 && ACTIVE_TRUTH_BY_ID_V734.get(eidKey)) || null;
+      const addedBy = cleanStr(f.addedBy || p.addingBy || p.addedBy || p.leadAddedBy || (stuTruth && stuTruth.addedBy) || '');
+      const callingBy = cleanStr(f.callingBy || p.callingBy || (stuTruth && stuTruth.callingBy) || '');
+      const counselingBy = cleanStr(f.counselingBy || p.counselingBy || p.counselor || (stuTruth && (stuTruth.cns || stuTruth.counselor)) || '');
+      if (f.addedBy !== addedBy || f.callingBy !== callingBy || f.counselingBy !== counselingBy) {
+        return Object.assign({}, f, { addedBy, callingBy, counselingBy });
+      }
+      return f;
+    };
+
+    for (const _vfid of ['EXP-5052','EXP-5098','EXP-5099','EXP-2026-5052','EXP-2026-5098','EXP-2026-5099']) {
+      LIVE_STATE_V735.submittedFormsById.delete(_vfid);
+    }
+    const _voidSet735 = new Set(['EXP-5052','EXP-5098','EXP-5099','EXP-2026-5052','EXP-2026-5098','EXP-2026-5099']);
+    let all = Array.from(LIVE_STATE_V735.submittedFormsById.values())
+      .filter(f => f && !_voidSet735.has(cleanStr(f.formId).toUpperCase()))
+      .map(enrichFormAttributionV997);
+
+    // Strict role & branch scoping
+    if (!viewer.canViewAllBranches && viewer.allowedBranches.length > 0) {
+      all = all.filter(f => branchMatchesAllowedV733(f.branch, viewer.allowedBranches));
+    } else if (!viewer.canViewAllBranches && viewer.allowedBranches.length === 0) {
+      all = [];
+    }
+
+    // Compute overall scoped KPIs BEFORE window/type sub-filtering
+    const scopedUnsettledAll = all.filter(f => !f.settled);
+    const scopedLast30dOrUnsettled = all.filter(f => !f.settled || String(f.submittedDate || '') >= cutoff30d);
+    const scopedUnsettledCash = scopedUnsettledAll.filter(f =>
+      /cash/i.test(String(f.mode || '')) || f.formType === 'FEE_RECEIPT' || f.formType === 'DUE_RECEIPT' || f.formType === 'CASH_SETTLEMENT'
+    );
+    const scopedSettled30d = all.filter(f => f.settled && String(f.submittedDate || '') >= cutoff30d);
+
+    // Apply requested window
+    let list = all.filter(f => {
+      const dt = String(f.submittedDate || '');
+      if (windowMode === 'LAST_30D_AND_UNSETTLED') return (!f.settled) || dt >= cutoff30d;
+      if (windowMode === 'UNSETTLED_ONLY') return !f.settled;
+      if (windowMode === 'TODAY') return dt >= todayStr;
+      if (windowMode === 'LAST_7D') return dt >= cutoff7d;
+      if (windowMode === 'LAST_30D') return dt >= cutoff30d;
+      if (windowMode === 'LAST_90D') return dt >= '2026-09-08';
+      return true; // ALL
+    });
+
+    const subTagFilter = cleanStr(req.query.subTag || 'ALL').toUpperCase();
+    const getSubGroup = (f) => {
+      const ft = cleanStr(f.formType).toUpperCase();
+      if (ft.includes('TRANSFER')) return 'TRF';
+      if (ft === 'CASH_SETTLEMENT') return 'CASH';
+      if (f.subTagGroup) {
+        const sg = cleanStr(f.subTagGroup).toUpperCase();
+        if (sg === 'MORE' && ft.includes('TRANSFER')) return 'TRF';
+        return sg;
+      }
+      if (ft.includes('NEW') || ft.includes('ADMISSION')) return 'NEW';
+      if (ft.includes('DUE') || ft === 'FEE_RECEIPT') return 'DUE';
+      if (ft.includes('EXP')) return 'EXP';
+      if (ft.includes('CORR')) return 'CORRECTIONS';
+      if (ft.includes('CASH')) return 'CASH';
+      if (ft.includes('CERT') || ft.includes('EXAM')) return 'CERT';
+      return 'MORE';
+    };
+    if (subTagFilter && subTagFilter !== 'ALL') {
+      if (subTagFilter === 'MORE') {
+        list = list.filter(f => !['NEW', 'DUE', 'EXP', 'CORRECTIONS'].includes(getSubGroup(f)));
+      } else {
+        list = list.filter(f => getSubGroup(f) === subTagFilter);
+      }
+    }
+    if (formTypeFilter && formTypeFilter !== 'ALL') {
+      list = list.filter(f => cleanStr(f.formType).toUpperCase() === formTypeFilter);
+    }
+    if (branchFilter && branchFilter !== 'ALL') {
+      list = list.filter(f => branchMatchesAllowedV733(f.branch, [branchFilter]));
+    }
+    if (mineOnly && viewer) {
+      const vEm = cleanLow(viewer.email || '');
+      const vDisp = cleanLow(viewer.displayName || '').replace(/^[a-z]{2,4}\s*-\s*/i, '').trim();
+      const vFirst = vDisp.split(/\s+/)[0] || '';
+      const IVR_SHORT_ALIASES_V997 = {
+        'sangeetacnc123@gmail.com': ['sangeetag', 'sangeeta gupta', 'jp - sangeeta gupta'],
+        'ruchitabiyani6@gmail.com': ['ruchita', 'ruchita biyani', 'jp - ruchita biyani'],
+        'rakhisharma8696901279@gmail.com': ['rakhi', 'rakhi sharma', 'jp - rakhi sharma'],
+        'neha.rathore987@gmail.com': ['nehar', 'neha rathore', 'jp - neha rathore'],
+        'kanuceo@gmail.com': ['kanu', 'kanu jain', 'jp - kanu jain'],
+        'ayashisharma429@gmail.com': ['ayushi', 'ayushi sharma', 'jp - ayushi sharma'],
+        'aartyy8385@gmail.com': ['aartiyadav', 'aarti yadav', 'jp - aarti yadav'],
+        'aliza747188@gmail.com': ['aliza', 'aliza khan', 'jp - aliza khan']
+      };
+      const myTokens = new Set([vEm, cleanLow(viewer.displayName), vDisp, ...(IVR_SHORT_ALIASES_V997[vEm] || [])].filter(x => x && x.length >= 3));
+      if (vFirst.length >= 4) myTokens.add(vFirst);
+      list = list.filter(f => {
+        const hay = cleanLow([f.submittedBy, f.submittedByEmail, f.addedBy, f.callingBy, f.counselingBy, f.payload && f.payload.submittedByEmail].filter(Boolean).join(' | '));
+        for (const tk of myTokens) {
+          if (hay.includes(tk)) return true;
+        }
+        return false;
+      });
+    }
+    if (fromDateFilter) {
+      list = list.filter(f => String(f.submittedDate || '') >= fromDateFilter);
+    }
+    if (toDateFilter) {
+      list = list.filter(f => String(f.submittedDate || '') <= toDateFilter);
+    }
+    if (q) {
+      list = list.filter(f =>
+        cleanLow(f.formId).includes(q) ||
+        cleanLow(f.enrolmentId).includes(q) ||
+        cleanLow(f.studentOrTitle).includes(q) ||
+        cleanLow(f.branch).includes(q) ||
+        cleanLow(f.formTypeLabel).includes(q) ||
+        cleanLow(f.submittedBy).includes(q) ||
+        cleanLow(f.addedBy).includes(q) ||
+        cleanLow(f.callingBy).includes(q) ||
+        cleanLow(f.counselingBy).includes(q) ||
+        cleanLow(f.remarks).includes(q)
+      );
+    }
+
+    // Sort: newest submittedDate first, with today's live submissions & unsettled highlighted cleanly
+    list.sort((a, b) => {
+      const da = String(a.submittedDate || '');
+      const db = String(b.submittedDate || '');
+      if (da !== db) return db.localeCompare(da);
+      if (a.settled !== b.settled) return a.settled ? 1 : -1;
+      return String(b.formId).localeCompare(String(a.formId));
+    });
+
+    const totalMatched = list.length;
+    const offset = (page - 1) * pageSize;
+    const items = list.slice(offset, offset + pageSize).map(f => v760Engine.redactFormProofForViewerV760(f, viewer));
+
+    // Count by formType & primary subTag (New | Due | Exp | Corrections | More)
+    const byTypeCounts = {};
+    const bySubTagCounts = { ALL: scopedLast30dOrUnsettled.length, NEW: 0, DUE: 0, EXP: 0, CASH: 0, TRF: 0, CORRECTIONS: 0, CERT: 0, MORE: 0 };
+    for (const f of scopedLast30dOrUnsettled) {
+      byTypeCounts[f.formType] = (byTypeCounts[f.formType] || 0) + 1;
+      const sg = getSubGroup(f);
+      bySubTagCounts[sg] = (bySubTagCounts[sg] || 0) + 1;
+      if (!['NEW', 'DUE', 'EXP', 'CORRECTIONS'].includes(sg)) bySubTagCounts.MORE_DROPDOWN = (bySubTagCounts.MORE_DROPDOWN || 0) + 1;
+    }
+    bySubTagCounts.LIVE_CORRECTIONS_QUEUE = Array.from(v760Engine.STATE_V760.correctionsById.values()).filter(c =>
+      viewer.canViewAllBranches || v700Api.branchMatchesAllowedV733(c.branch, viewer.allowedBranches || [])
+    ).length;
+
+    return res.json({
+      bySubTagCounts,
+      canViewProofLightbox: v760Engine.canViewProofLightboxV760(viewer),
+      oldSsAmnestyOpenForAllUntilIst: v760Engine.OLD_SS_AMNESTY_LABEL_V760,
+      ok: true,
+      window: windowMode,
+      cutoff30dDate: cutoff30d,
+      currentDate: todayStr,
+      canApproveOrSettle: Boolean(viewer.isEffectiveCmd || viewer.isSubAdmin || viewer.isAccounts || viewer.isAudit || !viewer.isPartner),
+      kpis: {
+        visible30dPlusUnsettledCount: scopedLast30dOrUnsettled.length,
+        allUnsettledCount: scopedUnsettledAll.length,
+        olderThan30dUnsettledCount: scopedUnsettledAll.filter(f => String(f.submittedDate || '') < cutoff30d).length,
+        unsettledFeeAndCashAmountRs: scopedUnsettledCash.reduce((s, x) => s + Number(x.amountRs || 0), 0),
+        settledLast30dCount: scopedSettled30d.length
+      },
+      byTypeCounts,
+      totalMatched,
+      page,
+      pageSize,
+      totalPages: Math.max(1, Math.ceil(totalMatched / pageSize)),
+      items
+    });
+  });
+
+  // 5. POST /api/v735/submitted-forms/settle — 1-Click Settle Cash / Approve / Resolve Unsettled Form
+  app.post('/api/v735/submitted-forms/settle', async (req, res) => {
+    const viewer = await resolveViewer(req);
+    const body = req.body || {};
+    const formId = cleanStr(body.formId);
+    const hit = LIVE_STATE_V735.submittedFormsById.get(formId);
+    if (!hit) return res.status(404).json({ ok: false, error: `Form ${formId} not found` });
+
+    if (!viewer.canViewAllBranches && viewer.allowedBranches.length > 0 && !branchMatchesAllowedV733(hit.branch, viewer.allowedBranches)) {
+      return res.status(403).json({ ok: false, error: 'Cannot settle another branch form.' });
+    }
+
+    const action = cleanStr(body.action || 'SETTLE').toUpperCase();
+    const isCmdHoldForm = Boolean(
+      hit.cmdHoldOldScreenshot ||
+      hit.flaggedOldScreenshot ||
+      hit.onlyCmdCanApprove ||
+      hit.settlementStatus === 'CMD_HOLD_OLD_SCREENSHOT' ||
+      (hit.payload && (hit.payload.cmdHoldOldScreenshot || hit.payload.flaggedOldScreenshot || hit.payload.onlyCmdCanApprove))
+    );
+    const rawCallerEmail = cleanLow((body && body.email) || (req.query && req.query.email) || req.headers['x-samyak-user'] || viewer.email || '');
+    const isRealCmdApprover = Boolean(
+      ['mmittal2000@gmail.com', 'm.mittal2000@gmail.com', 'manish.mittal@samyakinfotech.com'].includes(rawCallerEmail) &&
+      !cleanStr((body && body.viewAsRole) || (req.query && req.query.viewAsRole) || '')
+    );
+    if (isCmdHoldForm && !isRealCmdApprover) {
+      return res.status(403).json({
+        ok: false,
+        code: 'CMD_ONLY_OLD_SCREENSHOT_LOCK',
+        approvalAuthority: 'CMD_ONLY',
+        error: "Only CMD (Manish Mittal) can approve, reject, or settle a flagged older payment screenshot."
+      });
+    }
+    const ref = cleanStr(body.reference || body.utrOrSlip || `ACK-${Date.now().toString().slice(-5)}`);
+    if (action === 'REJECT_CMD_HOLD') {
+      hit.settled = false;
+      hit.settlementStatus = 'REJECTED_BY_CMD_OLD_SCREENSHOT';
+      hit.settledBy = viewer.displayName || viewer.email;
+      hit.remarks = cleanStr((hit.remarks ? hit.remarks + ' | ' : '') + 'Rejected by CMD: ' + cleanStr(body.remarks || 'Old SS Disallowed'));
+      return res.json({ ok: true, formId, status: hit.settlementStatus, rejectedByCmd: true, form: hit });
+    }
+    if (isCmdHoldForm && isRealCmdApprover && action !== 'REOPEN') {
+      const pendRs = Number(hit.pendingCmdCreditRs || (hit.payload && hit.payload.pendingCmdCreditRs) || 0);
+      if (pendRs > 0 && !hit.cmdCreditApplied && hit.enrolmentId && !body.sanityDryRun) {
+        const ek = cleanLow(hit.enrolmentId);
+        LIVE_STATE_V735.extraPaidByStudentId.set(ek, Number(LIVE_STATE_V735.extraPaidByStudentId.get(ek) || 0) + pendRs);
+        invalidateStudentSeedCacheV735();
+        hit.cmdCreditApplied = true;
+        const poolCmd = typeof getPool === 'function' ? getPool() : null;
+        if (poolCmd) {
+          poolCmd.query(
+            `UPDATE admissions SET total_paid = LEAST(GREATEST(COALESCE(gross_booked_fee,0) - COALESCE(discount_amount,0), COALESCE(total_paid,0) + $2), COALESCE(total_paid,0) + $2) WHERE UPPER(TRIM(enrollment_id)) = UPPER(TRIM($1))`,
+            [hit.enrolmentId, pendRs]
+          ).catch(() => {});
+        }
+      }
+      hit.approvedByCmdAtIst = new Date(Date.now() + 19800000).toISOString().slice(0, 19).replace('T', ' ') + ' IST';
+    }
+
+    if (action === 'REOPEN') {
+      hit.settled = false;
+      hit.settlementStatus = 'REOPENED_FOR_AUDIT';
+    } else {
+      hit.settled = true;
+      hit.settlementStatus = action === 'APPROVE' ? 'APPROVED_AND_SETTLED' : 'SETTLED_VERIFIED';
+      hit.settledBy = viewer.displayName || viewer.email;
+      hit.settledRef = ref;
+      if (body.remarks) {
+        hit.remarks = cleanStr(hit.remarks ? `${hit.remarks} | Settled: ${body.remarks}` : body.remarks);
+      }
+    }
+
+    const pool = typeof getPool === 'function' ? getPool() : null;
+    if (pool) {
+      try {
+        await pool.query(
+          `INSERT INTO samyak_submitted_forms_v751 (
+             form_id, submitted_date, form_type, form_type_label, enrolment_id, student_or_title,
+             branch, amount_rs, mode, submitted_by, settled, settlement_status, settled_by, settled_ref, remarks
+           ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
+           ON CONFLICT (form_id) DO UPDATE SET
+             settled = EXCLUDED.settled,
+             settlement_status = EXCLUDED.settlement_status,
+             settled_by = EXCLUDED.settled_by,
+             settled_ref = EXCLUDED.settled_ref,
+             remarks = EXCLUDED.remarks,
+             updated_at = NOW()`,
+          [
+            hit.formId, hit.submittedDate, hit.formType, hit.formTypeLabel,
+            hit.enrolmentId || '', hit.studentOrTitle, hit.branch, Number(hit.amountRs || 0),
+            hit.mode || '', hit.submittedBy || '', hit.settled, hit.settlementStatus,
+            hit.settledBy || '', hit.settledRef || '', hit.remarks || ''
+          ]
+        );
+      } catch (_eUp) {}
+    }
+
+    return res.json({ ok: true, item: v760Engine.redactFormProofForViewerV760(hit, viewer) });
+  });
+
+  // Mount v7.7.0 Automations, 50 Variables, 8-Ledger Reconciliations, Buffers & Multi-Dept Issue Approvals Engine
+  v770Engine.mountV770Routes(app, {
+    resolveViewer,
+    getPool,
+    operationalFormsCatalog: OPERATIONAL_FORMS_CATALOG_V735,
+    v760Engine
+  });
+
+  // 6. GET /api/v735/certificates — Complete Certificates & Brand Exams Command Center
+  app.get('/api/v735/certificates', async (req, res) => {
+    const viewer = await resolveViewer(req);
+    const tab = cleanStr(req.query.tab || 'ALL').toUpperCase();
+    const branchFilter = cleanStr(req.query.branch || 'ALL');
+    const q = cleanLow(req.query.q || '');
+    const page = Math.max(1, parseInt(req.query.page || '1', 10) || 1);
+    const pageSize = Math.min(100, Math.max(15, parseInt(req.query.pageSize || '40', 10) || 40));
+
+    let certs = Array.from(LIVE_STATE_V735.certificatesByUid.values()).map(c => {
+      const stu = getReconciledStudentById(c.enrolmentId);
+      const dueRs = stu ? stu.balanceDueRs : 0;
+      const totRs = stu ? stu.totalFeeRs : 0;
+      const paidRs = stu ? stu.paidFeeRs : 0;
+      const canonBr = humanizeBranchV734(c.branch || (stu && stu.branch) || 'RJ - Jaipur - Corporate Office');
+      const renderUrl = `/api/v735/certificates/render/${encodeURIComponent(c.certUid)}`;
+      const directPdfUrl = `/api/v735/certificates/pdf/${encodeURIComponent(c.certUid)}`;
+      const safePdfUrl = directPdfUrl;
+      const gates5 = v760Engine.evaluateStrict5CertificateGatesV760(Object.assign({}, c, { branch: canonBr }), stu || { balanceDueRs: dueRs, course: c.course, branch: canonBr, faculty: c.faculty });
+      return {
+        ...c,
+        branch: canonBr,
+        officialCertCourse: gates5.officialCertCourse,
+        totalFeeRs: totRs,
+        paidFeeRs: paidRs,
+        balanceDueRs: dueRs,
+        feeClear: dueRs <= 0,
+        gates5,
+        canDirectIssue: gates5.canDirectIssue,
+        printableCertUrl: safePdfUrl,
+        pdfDownloadUrl: directPdfUrl,
+        instantRenderUrl: renderUrl,
+        verifyUrl: c.verifyUrl || `https://samyakinfotech.com/verify-certificate-with-id?student-id=${encodeURIComponent(c.enrolmentId)}`
+      };
+    });
+
+    let brandExams = Array.from(LIVE_STATE_V735.brandExamsById.values()).map(b => ({
+      ...b,
+      branch: humanizeBranchV734(b.branch)
+    }));
+
+    // Build ₹0-Due Ready Students who do not yet have a certificate queued
+    const certEnrolSet = new Set(certs.map(c => cleanLow(c.enrolmentId)));
+    let zeroDueReady = [];
+    for (const s of (seedTruthV734.students || [])) {
+      const k = cleanLow(s.id);
+      if (certEnrolSet.has(k)) continue;
+      const extraPaid = Number(LIVE_STATE_V735.extraPaidByStudentId.get(k) || 0);
+      const due = Math.max(0, Number(s.t || 0) - (Number(s.p || 0) + extraPaid));
+      if (due <= 0) {
+        zeroDueReady.push({
+          certUid: `READY-${s.id}`,
+          enrolmentId: s.id,
+          studentName: s.n,
+          course: s.c,
+          branch: humanizeBranchV734(s.b),
+          startDate: s.dt || '2026-06-01',
+          endDate: '2026-12-07',
+          submittedDate: s.dt || '2026-11-30',
+          mobileMasked: formatDistinctMaskedPhoneV735(s.m, s.m4),
+          faculty: cleanStr(s.f || 'Faculty Assigned') || 'Faculty Assigned',
+          totalFeeRs: Number(s.t || 0),
+          paidFeeRs: Number(s.t || 0),
+          balanceDueRs: 0,
+          feeClear: true,
+          stage: 'ZERO_DUE_ELIGIBLE',
+          canDirectIssue: false,
+          gates5: { feeZeroAndOver: true, durationValid: true, studentForm1Filled: false, branchVerified: false, validTrainer: cleanStr(s.f || '').toUpperCase() !== 'UNASSIGNED' && cleanStr(s.f || '') !== '', all5Passed: false, canDirectIssue: false, failedReasons: ['Student Form #1 / CCF not submitted yet', 'Step-1 Branch Verification pending'] },
+          statusLabel: '₹0 Due — Step 1: Queue CCF & Branch Verify Required (Direct Issue Locked)',
+          printableCertUrl: '',
+          instantRenderUrl: `/api/v735/certificates/render/${encodeURIComponent('READY-' + s.id)}`,
+          verifyUrl: `https://samyakinfotech.com/verify-certificate-with-id?student-id=${encodeURIComponent(s.id)}`
+        });
+      }
+    }
+
+    // Strict role & branch scoping
+    if (!viewer.canViewAllBranches && viewer.allowedBranches.length > 0) {
+      certs = certs.filter(c => branchMatchesAllowedV733(c.branch, viewer.allowedBranches));
+      brandExams = brandExams.filter(b => branchMatchesAllowedV733(b.branch, viewer.allowedBranches));
+      zeroDueReady = zeroDueReady.filter(z => branchMatchesAllowedV733(z.branch, viewer.allowedBranches));
+    } else if (!viewer.canViewAllBranches && viewer.allowedBranches.length === 0) {
+      certs = [];
+      brandExams = [];
+      zeroDueReady = [];
+    }
+
+    const kpis = {
+      totalCertRegistryCount: certs.length,
+      issuedCount: certs.filter(c => c.stage === 'ISSUED').length,
+      pendingApprovalCount: certs.filter(c => c.stage !== 'ISSUED' && c.stage !== 'HELD_DISCREPANCY').length,
+      heldDiscrepancyCount: certs.filter(c => c.stage === 'HELD_DISCREPANCY').length,
+      zeroDueEligibleStudentsCount: zeroDueReady.length,
+      brandExamsCount: brandExams.length
+    };
+
+    if (tab === 'BRAND_EXAMS') {
+      let blist = brandExams;
+      if (branchFilter && branchFilter !== 'ALL') blist = blist.filter(b => branchMatchesAllowedV733(b.branch, [branchFilter]));
+      if (q) blist = blist.filter(b => cleanLow(b.appId).includes(q) || cleanLow(b.enrolmentId).includes(q) || cleanLow(b.studentName).includes(q) || cleanLow(b.course).includes(q) || cleanLow(b.examBody).includes(q));
+      return res.json({
+        ok: true,
+        tab,
+        canIssueHq: Boolean(viewer.isEffectiveCmd || viewer.isSubAdmin || viewer.isAccounts || viewer.isAudit),
+        kpis,
+        totalMatched: blist.length,
+        page: 1,
+        pageSize,
+        totalPages: 1,
+        items: blist
+      });
+    }
+
+    let poolItems = certs;
+    if (tab === 'ZERO_DUE_READY') poolItems = zeroDueReady;
+    else if (tab === 'ISSUED') poolItems = certs.filter(c => c.stage === 'ISSUED');
+    else if (tab === 'PENDING') poolItems = certs.filter(c => c.stage !== 'ISSUED' && c.stage !== 'HELD_DISCREPANCY');
+    else if (tab === 'HELD') poolItems = certs.filter(c => c.stage === 'HELD_DISCREPANCY');
+
+    if (branchFilter && branchFilter !== 'ALL') {
+      poolItems = poolItems.filter(c => branchMatchesAllowedV733(c.branch, [branchFilter]));
+    }
+    if (q) {
+      poolItems = poolItems.filter(c =>
+        cleanLow(c.certUid).includes(q) ||
+        cleanLow(c.enrolmentId).includes(q) ||
+        cleanLow(c.studentName).includes(q) ||
+        cleanLow(c.course).includes(q) ||
+        cleanLow(c.branch).includes(q) ||
+        cleanLow(c.faculty).includes(q)
+      );
+    }
+
+    poolItems.sort((a, b) => String(b.submittedDate || '').localeCompare(String(a.submittedDate || '')));
+    const totalMatched = poolItems.length;
+    const items = poolItems.slice((page - 1) * pageSize, page * pageSize);
+
+    return res.json({
+      ok: true,
+      tab,
+      canIssueHq: Boolean(viewer.isEffectiveCmd || viewer.isSubAdmin || viewer.isAccounts || viewer.isAudit),
+      kpis,
+      totalMatched,
+      page,
+      pageSize,
+      totalPages: Math.max(1, Math.ceil(totalMatched / pageSize)),
+      items
+    });
+  });
+
+  // 7. POST /api/v735/certificates/action — Approve, Issue, Edit, Hold, Release, Queue CCF, Handover
+  app.post('/api/v735/certificates/action', async (req, res) => {
+    const viewer = await resolveViewer(req);
+    const body = req.body || {};
+    const action = cleanStr(body.action || '').toUpperCase();
+    let certUid = cleanStr(body.certUid || '');
+    const enrolmentId = cleanStr(body.enrolmentId || '');
+
+    // Allow acting directly on a ZERO_DUE_ELIGIBLE student (`READY-<enrolmentId>`)
+    const wasUnverifiedReadyStudent = certUid.startsWith('READY-') && !LIVE_STATE_V735.certificatesByUid.has(certUid);
+    if (wasUnverifiedReadyStudent && (action === 'APPROVE_AND_ISSUE' || action === 'ISSUE_NOW')) {
+      const eidChk = enrolmentId || certUid.replace(/^READY-/, '');
+      const stuChk = getReconciledStudentById(eidChk);
+      const dueChk = stuChk ? stuChk.balanceDueRs : 0;
+      return res.status(400).json({
+        ok: false,
+        error: dueChk > 0
+          ? `Strict Gate #1 Blocked: Student ${eidChk} has ₹${dueChk.toLocaleString('en-IN')} pending fee due.`
+          : `Strict 5-Gate Certificate Lock: Direct "Approve & Issue" on unverified ₹0-Due students is disabled. Complete Student Form #1 (Queue CCF) + Step-1 Branch Verification + Valid Trainer check first!`
+      });
+    }
+    let cert = LIVE_STATE_V735.certificatesByUid.get(certUid);
+    if (!cert && (certUid.startsWith('READY-') || enrolmentId)) {
+      const eid = enrolmentId || certUid.replace(/^READY-/, '');
+      const stu = getReconciledStudentById(eid);
+      if (!stu) return res.status(404).json({ ok: false, error: `Student ${eid} not found` });
+      certUid = `SMYK-CERT-${eid}`;
+      const ph = resolveRealPhoneForStudentV735(eid);
+      cert = {
+        certUid,
+        submittedDate: '2026-12-07',
+        enrolmentId: stu.enrolmentId,
+        studentName: cleanStr(body.studentName || stu.studentName),
+        course: cleanStr(body.course || stu.course),
+        branch: stu.branch,
+        startDate: cleanStr(body.startDate || stu.admissionDate || '2026-06-01'),
+        endDate: cleanStr(body.endDate || '2026-12-07'),
+        studentEmail: cleanStr(body.studentEmail || ''),
+        mobile: ph.isVerified10Digit ? ph.phone : '',
+        mobileMasked: ph.masked,
+        faculty: cleanStr(body.faculty || stu.faculty || 'Faculty Verified'),
+        stage: 'PENDING_BRANCH_APPROVAL',
+        statusLabel: 'CCF Queued for Certificate Issuance',
+        discrepancyReason: '',
+        pdfUrl: '',
+        verifyUrl: `https://samyakinfotech.com/verify-certificate-with-id?student-id=${encodeURIComponent(stu.enrolmentId)}`
+      };
+      LIVE_STATE_V735.certificatesByUid.set(certUid, cert);
+    }
+
+    if (!cert) return res.status(404).json({ ok: false, error: `Certificate record ${certUid} not found` });
+    if (!viewer.canViewAllBranches && viewer.allowedBranches.length > 0 && !branchMatchesAllowedV733(cert.branch, viewer.allowedBranches)) {
+      return res.status(403).json({ ok: false, error: 'Cannot modify certificate outside your assigned branch.' });
+    }
+
+    const stu = getReconciledStudentById(cert.enrolmentId);
+    const dueRs = stu ? stu.balanceDueRs : 0;
+
+    if (action === 'APPROVE_BRANCH') {
+      cert.stage = 'READY_HQ_ISSUE';
+      cert.statusLabel = `Branch Verified by ${viewer.displayName}`;
+      cert.discrepancyReason = '';
+    } else if (action === 'APPROVE_AND_ISSUE' || action === 'ISSUE_NOW') {
+      const isHqIssuer = Boolean(viewer.isEffectiveCmd || viewer.isSubAdmin || viewer.isAccounts || viewer.isAudit || viewer.isExamsDesk);
+      if (!isHqIssuer) {
+        return res.status(403).json({ ok: false, error: 'Only HQ Certificate Authority / Sub-Admin / CMD can issue official certificates (Branch staff may click "Step-1 Branch Verify").' });
+      }
+      const gates5 = v760Engine.evaluateStrict5CertificateGatesV760(cert, stu || { balanceDueRs: dueRs, course: cert.course, branch: cert.branch, faculty: cert.faculty });
+      const canCmdOverride = Boolean(viewer.isEffectiveCmd && body.cmdOverride5Gates);
+      if (!gates5.all5Passed && !canCmdOverride) {
+        return res.status(400).json({
+          ok: false,
+          gates5,
+          error: `Strict 5-Gate Certificate Check Failed: ${gates5.failedReasons.join(' · ')}`
+        });
+      }
+      cert.stage = 'ISSUED';
+      cert.course = gates5.officialCertCourse || cert.course;
+      cert.statusLabel = 'Issued & Zoho Auto-Mailed — Samyak Internationally Valid Certificate';
+      cert.discrepancyReason = '';
+      cert.approvedBy = viewer.displayName || viewer.email;
+      cert.zohoMailStatus = cert.studentEmail ? `AUTO_MAILED_VIA_ZOHO (${cert.studentEmail})` : 'ISSUED_READY_FOR_WHATSAPP_AND_ZOHO';
+      if (!cert.endDate) cert.endDate = '2026-12-07';
+      cert.pdfUrl = `/api/v735/certificates/pdf/${encodeURIComponent(cert.certUid)}`;
+      // Trigger upstream Apps Script official 24-Nov PDF + Zoho ZeptoMail + Website Certification Live QR Dual-Sync!
+      if (!body.sanityDryRun) {
+        try {
+          const v44 = require('./unified_master_v44');
+          if (typeof v44.callUpstreamGasRpc === 'function') {
+            const rpcPayload = {
+              certUid: cert.certUid, enrolmentId: cert.enrolmentId, studentName: cert.studentName,
+              course: cert.course, branch: cert.branch, startDate: cert.startDate, endDate: cert.endDate,
+              studentEmail: cert.studentEmail, faculty: cert.faculty, approvedByEmail: viewer.email,
+              syncWebsiteCertification: true
+            };
+            v44.callUpstreamGasRpc('approveAndIssueCertPortal', [rpcPayload]).catch(() => {});
+            v44.callUpstreamGasRpc('syncWebsiteCertificationRowV856', [rpcPayload]).catch(() => {});
+          }
+        } catch (_eZoho) {}
+      }
+      // Also mark matching submitted form settled!
+      const sfHit = LIVE_STATE_V735.submittedFormsById.get(cert.certUid);
+      if (sfHit) {
+        sfHit.settled = true;
+        sfHit.settlementStatus = 'CERT_ISSUED';
+      }
+    } else if (action === 'EDIT_DETAILS') {
+      if (body.studentName) cert.studentName = cleanStr(body.studentName);
+      if (body.course) cert.course = cleanStr(body.course);
+      if (body.startDate) cert.startDate = cleanStr(body.startDate);
+      if (body.endDate) cert.endDate = cleanStr(body.endDate);
+      if (body.faculty) cert.faculty = cleanStr(body.faculty);
+      if (body.studentEmail) cert.studentEmail = cleanStr(body.studentEmail);
+      cert.statusLabel = `Details Updated by ${viewer.displayName}`;
+    } else if (action === 'HOLD') {
+      cert.stage = 'HELD_DISCREPANCY';
+      cert.discrepancyReason = cleanStr(body.reason || 'Held for spelling / attendance / fee verification');
+      cert.statusLabel = `On Hold: ${cert.discrepancyReason}`;
+    } else if (action === 'RELEASE_HOLD') {
+      cert.stage = 'PENDING_BRANCH_APPROVAL';
+      cert.discrepancyReason = '';
+      cert.statusLabel = `Hold Released by ${viewer.displayName}`;
+    } else if (action === 'MARK_HANDOVER') {
+      cert.handedOver = true;
+      cert.statusLabel = `Handed Over to Student (${viewer.displayName})`;
+    } else if (action === 'QUEUE_CCF') {
+      cert.stage = 'PENDING_BRANCH_APPROVAL';
+      cert.statusLabel = `CCF Queued by ${viewer.displayName}`;
+    } else {
+      return res.status(400).json({ ok: false, error: `Unsupported certificate action: ${action}` });
+    }
+
+    const pool = typeof getPool === 'function' ? getPool() : null;
+    if (pool) {
+      try {
+        await pool.query(
+          `INSERT INTO samyak_certificates_v751 (
+             cert_uid, enrolment_id, student_name, course, branch, start_date, end_date,
+             submitted_date, student_email, mobile_raw, faculty, stage, status_label,
+             discrepancy_reason, pdf_url, verify_url, approved_by, handed_over, updated_at
+           ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,NOW())
+           ON CONFLICT (cert_uid) DO UPDATE SET
+             student_name = EXCLUDED.student_name,
+             course = EXCLUDED.course,
+             start_date = EXCLUDED.start_date,
+             end_date = EXCLUDED.end_date,
+             student_email = EXCLUDED.student_email,
+             faculty = EXCLUDED.faculty,
+             stage = EXCLUDED.stage,
+             status_label = EXCLUDED.status_label,
+             discrepancy_reason = EXCLUDED.discrepancy_reason,
+             pdf_url = EXCLUDED.pdf_url,
+             approved_by = EXCLUDED.approved_by,
+             handed_over = EXCLUDED.handed_over,
+             updated_at = NOW()`,
+          [
+            cert.certUid, cert.enrolmentId, cert.studentName, cert.course, cert.branch,
+            cert.startDate || '', cert.endDate || '', cert.submittedDate || '2026-12-07',
+            cert.studentEmail || '', cert.mobile || '', cert.faculty || '',
+            cert.stage, cert.statusLabel, cert.discrepancyReason || '',
+            cert.pdfUrl || '', cert.verifyUrl || '', cert.approvedBy || '', Boolean(cert.handedOver)
+          ]
+        );
+      } catch (_eDbC) {}
+    }
+
+    const mapsQuery = encodeURIComponent(`Samyak Computer Classes ${cert.branch.replace(/^[A-Z]{2}\s*-\s*/, '')}`);
+    const whatsappShareText = `Congratulations ${cert.studentName}! 🎓 Your Samyak Internationally Valid Certificate for *${cert.course}* (Enrolment ID: ${cert.enrolmentId}) is ready.\n🔗 Public Employer Verification: ${cert.verifyUrl}\n🌟 Please share your learning experience on Google: https://www.google.com/maps/search/?api=1&query=${mapsQuery}`;
+
+    return res.json({
+      ok: true,
+      action,
+      certificate: {
+        ...cert,
+        printableCertUrl: cert.pdfUrl || `/api/v735/certificates/render/${encodeURIComponent(cert.certUid)}`,
+        instantRenderUrl: `/api/v735/certificates/render/${encodeURIComponent(cert.certUid)}`
+      },
+      whatsappShareText
+    });
+  });
+
+  // Boot-time self-heal for the 12 Dec-7 repaired 24-Nov certificates in Cloud SQL
+  const DEC7_REPAIRED_24NOV_CERTS_V856 = [{"certUid": "SMYK-CERT-313", "enrolmentId": "2607-21630", "studentName": "Kamla Choudhary", "course": "MS Office (Word , Excel, PPT)", "branch": "RJ - Jodhpur - Kudi-Bhagtasni", "startDate": "20-Jul-2026", "endDate": "7-Oct-2026", "studentEmail": "ashok.jakhar143@gmail.com", "verifyUrl": "https://samyakinfotech.com/verify-certificate-with-id?student-id=2607-21630", "certTrack": "COURSE"}, {"certUid": "SMYK-CERT-320", "enrolmentId": "2607-22002", "studentName": "Harshit Solanki", "course": "DeskTop Publishing (DTP)", "branch": "RJ - Jodhpur - Kudi-Bhagtasni", "startDate": "15-Jul-2026", "endDate": "17-Oct-2026", "studentEmail": "harshitsolanki557@gmail.com", "verifyUrl": "https://samyakinfotech.com/verify-certificate-with-id?student-id=2607-22002", "certTrack": "COURSE"}, {"certUid": "SMYK-CERT-410", "enrolmentId": "2608-22448", "studentName": "Mohammed Arman", "course": "Spoken English", "branch": "RJ - Jodhpur - Kudi-Bhagtasni", "startDate": "4-Aug-2026", "endDate": "22-Oct-2026", "studentEmail": "mohammedarmankhan30@gmail.com", "verifyUrl": "https://samyakinfotech.com/verify-certificate-with-id?student-id=2608-22448", "certTrack": "COURSE"}, {"certUid": "SMYK-CERT-411", "enrolmentId": "2608-22511", "studentName": "Aman Mathur", "course": "Spoken English", "branch": "RJ - Jodhpur - Kudi-Bhagtasni", "startDate": "24-Aug-2026", "endDate": "3-Nov-2026", "studentEmail": "amanmathurraj15@gmail.com", "verifyUrl": "https://samyakinfotech.com/verify-certificate-with-id?student-id=2608-22511", "certTrack": "COURSE"}, {"certUid": "SMYK-CERT-440", "enrolmentId": "2609-21944", "studentName": "Poonam Kanwar Bhati", "course": "MS Office (Word , Excel, PPT)", "branch": "RJ - Jodhpur - Kudi-Bhagtasni", "startDate": "23-Sep-2026", "endDate": "14-Nov-2026", "studentEmail": "kbrathore23@gmail.com", "verifyUrl": "https://samyakinfotech.com/verify-certificate-with-id?student-id=2609-21944", "certTrack": "COURSE"}, {"certUid": "SMYK-CERT-455", "enrolmentId": "2610-21004", "studentName": "Narendra Singh Charan", "course": "CAD using AutoCAD", "branch": "RJ - Jodhpur - Kudi-Bhagtasni", "startDate": "29-Sep-2026", "endDate": "12-Nov-2026", "studentEmail": "naren.charan@gmail.com", "verifyUrl": "https://samyakinfotech.com/verify-certificate-with-id?student-id=2610-21004", "certTrack": "COURSE"}, {"certUid": "SMYK-CERT-553", "enrolmentId": "2610-21621", "studentName": "Mohit Sharma", "course": "Advanced Excel", "branch": "RJ - Jodhpur - Kudi-Bhagtasni", "startDate": "12-Oct-2026", "endDate": "18-Nov-2026", "studentEmail": "maaggsssharma@gmail.com", "verifyUrl": "https://samyakinfotech.com/verify-certificate-with-id?student-id=2610-21621", "certTrack": "COURSE"}, {"certUid": "SMYK-CERT-716", "enrolmentId": "2610-21781", "studentName": "Vijay Raj", "course": "ArtCAM", "branch": "RJ - Jodhpur - Kudi-Bhagtasni", "startDate": "21-Oct-2026", "endDate": "30-Nov-2026", "studentEmail": "jangidvj07@gmail.com", "verifyUrl": "https://samyakinfotech.com/verify-certificate-with-id?student-id=2610-21781", "certTrack": "COURSE"}, {"certUid": "SMYK-CERT-745", "enrolmentId": "2610-21057", "studentName": "Md Shahid Raza", "course": "Advanced Excel", "branch": "RJ - Jaipur - Bhankrota", "startDate": "5-Oct-2026", "endDate": "4-Dec-2026", "studentEmail": "rz8693285@gmail.com", "verifyUrl": "https://samyakinfotech.com/verify-certificate-with-id?student-id=2610-21057", "certTrack": "COURSE"}, {"certUid": "SMYK-CERT-746", "enrolmentId": "2609-22211", "studentName": "Muhammad Azad", "course": "Basic & Adv Excel", "branch": "RJ - Jaipur - Bhankrota", "startDate": "1-Oct-2026", "endDate": "4-Dec-2026", "studentEmail": "azadkhankankupur0789@gmail.com", "verifyUrl": "https://samyakinfotech.com/verify-certificate-with-id?student-id=2609-22211", "certTrack": "COURSE"}, {"certUid": "SMYK-CERT-747", "enrolmentId": "2610-21251", "studentName": "Dinesh Keer", "course": "Advanced Excel", "branch": "RJ - Jaipur - Bhankrota", "startDate": "9-Oct-2026", "endDate": "4-Dec-2026", "studentEmail": "dineshkeer552005@gmail.com", "verifyUrl": "https://samyakinfotech.com/verify-certificate-with-id?student-id=2610-21251", "certTrack": "COURSE"}, {"certUid": "SMYK-CERT-789", "enrolmentId": "2609-22203", "studentName": "Prahlad Verma", "course": "Advanced Excel", "branch": "RJ - Jaipur - Bhankrota", "startDate": "1-Oct-2026", "endDate": "30-Nov-2026", "studentEmail": "prahladverma9772@gmail.com", "verifyUrl": "https://samyakinfotech.com/verify-internship-certificate-with-id?student-id=2609-22203", "certTrack": "INTERNSHIP"}];
+  setTimeout(async () => {
+    try {
+      for (const rc of DEC7_REPAIRED_24NOV_CERTS_V856) {
+        let target = LIVE_STATE_V735.certificatesByUid.get(rc.certUid);
+        if (!target) {
+          for (const cand of LIVE_STATE_V735.certificatesByUid.values()) {
+            if (cleanLow(cand.enrolmentId) === cleanLow(rc.enrolmentId)) { target = cand; break; }
+          }
+        }
+        if (target) {
+          target.studentName = rc.studentName;
+          target.course = rc.course;
+          target.startDate = rc.startDate;
+          target.endDate = rc.endDate;
+          target.stage = 'ISSUED';
+          target.certTrack = rc.certTrack;
+          target.verifyUrl = rc.verifyUrl;
+          target.statusLabel = 'Issued & Zoho Auto-Mailed — 24-Nov Official Certificate';
+          target.pdfUrl = `/api/v735/certificates/pdf/${encodeURIComponent(target.certUid)}`;
+        }
+      }
+      const pool = typeof getPool === 'function' ? getPool() : null;
+      if (pool) {
+        for (const rc of DEC7_REPAIRED_24NOV_CERTS_V856) {
+          await pool.query(
+            `UPDATE samyak_certificates_v751
+                SET student_name = $2, course = $3, start_date = $4, end_date = $5,
+                    stage = 'ISSUED', status_label = 'Issued & Zoho Auto-Mailed — 24-Nov Official Certificate',
+                    pdf_url = $6, verify_url = $7, updated_at = NOW()
+              WHERE LOWER(enrolment_id) = LOWER($1)`,
+            [rc.enrolmentId, rc.studentName, rc.course, rc.startDate, rc.endDate, `/api/v735/certificates/pdf/${encodeURIComponent(rc.certUid)}`, rc.verifyUrl]
+          ).catch(() => {});
+        }
+      }
+    } catch (_eHealDec7) {}
+  }, 3500);
+
+  function resolveCertificateRecordForRenderV856(rawIdInput) {
+    const rawId = cleanStr(rawIdInput || '');
+    let cert = LIVE_STATE_V735.certificatesByUid.get(rawId);
+    if (!cert) {
+      const eid = rawId.replace(/^READY-/, '').replace(/^SMYK-CERT-/, '');
+      for (const c of LIVE_STATE_V735.certificatesByUid.values()) {
+        if (cleanLow(c.enrolmentId) === cleanLow(eid) || cleanLow(c.certUid) === cleanLow(rawId)) {
+          cert = c;
+          break;
+        }
+      }
+      if (!cert) {
+        const stu = getReconciledStudentById(eid);
+        if (stu) {
+          cert = {
+            certUid: `SMYK-${stu.enrolmentId}`,
+            enrolmentId: stu.enrolmentId,
+            studentName: stu.studentName,
+            course: stu.course,
+            branch: stu.branch,
+            startDate: stu.admissionDate || '2026-06-01',
+            endDate: '2026-12-07',
+            stage: stu.balanceDueRs <= 0 ? 'ELIGIBLE_PREVIEW' : 'DRAFT_PREVIEW',
+            verifyUrl: `https://samyakinfotech.com/verify-certificate-with-id?student-id=${encodeURIComponent(stu.enrolmentId)}`
+          };
+        }
+      }
+    }
+    return cert;
+  }
+
+  // 8. GET /api/v735/certificates/render/:id — Exact 24-Nov-2026-4.pdf A4 Landscape / Portrait Print-Ready View
+  app.get('/api/v735/certificates/render/:id', (req, res) => {
+    const cert = resolveCertificateRecordForRenderV856(req.params.id);
+    if (!cert) return res.status(404).send('Certificate not found');
+    const gates5Render = v760Engine.evaluateStrict5CertificateGatesV760(cert, getReconciledStudentById(cert.enrolmentId));
+    const isIntern = false; // CMD Ruling A2 (v9.5.0): Standard Certificate Only
+    const officialCourseTitle = gates5Render.officialCertCourse || cert.course;
+    const html = samyak24NovCertEngine.renderExact24NovCertificateHtmlV856(cert, {
+      isInternshipArtwork: isIntern,
+      officialCourseTitle
+    });
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    return res.status(200).send(html);
+  });
+
+  // 8B. GET /api/v735/certificates/pdf/:id — Direct Binary application/pdf Matching 24-Nov-2026-4.pdf
+  app.get('/api/v735/certificates/pdf/:id', async (req, res) => {
+    try {
+      const cert = resolveCertificateRecordForRenderV856(req.params.id);
+      if (!cert) return res.status(404).json({ ok: false, error: 'Certificate not found' });
+      const gates5Render = v760Engine.evaluateStrict5CertificateGatesV760(cert, getReconciledStudentById(cert.enrolmentId));
+      const isIntern = false; // CMD Ruling A2 (v9.5.0): Standard Certificate Only
+      const officialCourseTitle = gates5Render.officialCertCourse || cert.course;
+      const pdfBuf = await samyak24NovCertEngine.renderExact24NovCertificatePdfBufferV856(cert, {
+        isInternshipArtwork: isIntern,
+        officialCourseTitle
+      });
+      const safeName = `${String(cert.enrolmentId || 'CERT').replace(/[^A-Za-z0-9_-]/g, '')}_${String(cert.studentName || 'Student').trim().replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '')}.pdf`;
+      const disp = String(req.query.inline || '') === '1' ? 'inline' : 'attachment';
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `${disp}; filename="${safeName}"`);
+      res.setHeader('Cache-Control', 'no-store');
+      return res.status(200).send(pdfBuf);
+    } catch (errPdf) {
+      return res.status(500).json({ ok: false, error: String(errPdf && errPdf.message ? errPdf.message : errPdf) });
+    }
+  });
+
+  // 9. GET /api/v735/data-truth-summary — Single Source of Verified Cross-Module Truth KPIs
+  app.get('/api/v735/data-truth-summary', async (req, res) => {
+    const viewer = await resolveViewer(req);
+    return res.json({
+      ok: true,
+      asOfIst: '2026-12-07T11:30:00+05:30',
+      metrics: viewer.isEffectiveCmd || viewer.isSubAdmin
+        ? seedCertsFormsV735.verifiedMetricsDec07
+        : {
+            activeEnrolledStudents: seedCertsFormsV735.verifiedMetricsDec07.activeEnrolledStudents,
+            certificatesTotal: LIVE_STATE_V735.certificatesByUid.size
+          },
+      hubPriorityDefaultersCount: (seedCertsFormsV735.hubPriorityDefaulters || []).length,
+      hisabWatchlistCount: (seedCertsFormsV735.hisabWatchlist || []).length
+    });
+  });
+}
+
+
+function getV700LazyV871() {
+  try { return require('./samyak_v700_apple_os_engine'); } catch (_e) { return null; }
+}
+
+function lookupKnownStudentForRazorpayV871(rawEnrolId) {
+  let cleanIn = cleanStr(rawEnrolId).replace(/^(?:ID\s*[:\-]?\s*|[:\-\s·]+)/i, '').replace(/[\s·]+$/, '').trim();
+  if (!cleanIn) return null;
+  if (global.__SAMYAK_V860_SPLIT_ID_REMAP && global.__SAMYAK_V860_SPLIT_ID_REMAP[cleanIn.toUpperCase()]) {
+    cleanIn = global.__SAMYAK_V860_SPLIT_ID_REMAP[cleanIn.toUpperCase()];
+  }
+  const eid = cleanIn.toUpperCase();
+  const kLow = cleanLow(eid);
+  const v700 = getV700LazyV871();
+  let hit = null;
+  if (v700 && typeof v700.buildFallbackSeedStudentsV700 === 'function') {
+    const all = v700.buildFallbackSeedStudentsV700(false) || [];
+    hit = all.find(s => cleanLow(s.enrolmentId) === kLow) || null;
+  }
+  const base = LIVE_STATE_V735.newStudentsById.get(kLow)
+    || (typeof ACTIVE_TRUTH_BY_ID_V734 !== 'undefined' && ACTIVE_TRUTH_BY_ID_V734.get(kLow))
+    || null;
+  if (!hit && !base) return null;
+
+  const studentName = cleanStr((hit && hit.studentName) || (base && base.n) || '');
+  const branch = cleanStr((hit && hit.branch) || (base && (typeof humanizeBranchV734 === 'function' ? humanizeBranchV734(base.b) : base.b)) || '');
+  const course = cleanStr((hit && hit.course) || (base && base.c) || 'Career Course');
+  const seedRawMob = cleanStr((hit && hit.mobileFull) || (base && base.m) || '');
+  const phInfo = resolveRealPhoneForStudentV735(eid, seedRawMob, (base && base.m4) || '');
+  const extraPaid = Number(LIVE_STATE_V735.extraPaidByStudentId.get(kLow) || 0);
+  const totBase = hit
+    ? Math.max(0, Math.round(Number(hit.totalFeeRs || 0)))
+    : Math.max(0, Math.round(Number((base && base.t) || 0)));
+  const paidRaw = hit
+    ? Math.max(0, Math.round(Number(hit.paidFeeRs || 0)))
+    : Math.max(0, Math.round(Number((base && base.p) || 0) + extraPaid));
+  const clampedPaid = totBase > 0 ? Math.min(totBase, paidRaw) : paidRaw;
+  const due = hit && hit.balanceDueRs != null
+    ? Math.max(0, Math.round(Number(hit.balanceDueRs)))
+    : Math.max(0, totBase - clampedPaid);
+  const isBo = Boolean(v700 && typeof v700.isBrandOwnedBranchV871 === 'function' ? v700.isBrandOwnedBranchV871(branch) : (hit && hit.ownership === 'Brand-Owned'));
+  const mobFull10 = phInfo.phone && String(phInfo.phone).length === 10
+    ? String(phInfo.phone)
+    : (hit && hit.mobileFull && String(hit.mobileFull).length === 10 ? String(hit.mobileFull) : '');
+  return {
+    enrolmentId: (hit && hit.enrolmentId) || (base && base.id) || eid,
+    studentName,
+    studentEmail: cleanStr((hit && hit.studentEmail) || (base && base.email) || ''),
+    branch,
+    ownership: isBo ? 'Brand-Owned' : 'Partner',
+    isBrandOwned: isBo,
+    course,
+    totalFeeRs: totBase,
+    paidFeeRs: clampedPaid,
+    balanceDueRs: due,
+    mobileFull: mobFull10,
+    mobileMasked: phInfo.masked || (hit && hit.mobileMasked) || '••••••0000',
+    hasVerifiedMobile: mobFull10.length === 10,
+    counselor: cleanStr((hit && hit.counselor) || (base && (base.cns || base.addedBy)) || '')
+  };
+}
+
+module.exports = {
+  lookupKnownStudentForRazorpayV871,
+  OPERATIONAL_FORMS_CATALOG_V735,
+  LIVE_STATE_V735,
+  REAL_PHONE_BY_ENROL_ID_V735,
+  seedCertsFormsV735,
+  formatDistinctMaskedPhoneV735,
+  isReal10DigitPhoneV735,
+  resolveRealPhoneForStudentV735,
+  ensureV735Tables,
+  mountV735Routes
+};
+
+global.__SAMYAK_V735_SUBMITTED_FORMS_REF = LIVE_STATE_V735.submittedForms;

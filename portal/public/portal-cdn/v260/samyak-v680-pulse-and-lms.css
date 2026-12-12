@@ -1,0 +1,129 @@
+/* ==========================================================================
+ * Samyak Unified Master v6.8.0 — Mobile Card-View (<=768px), Photo-Compress
+ * Badge, Self-Healing Recheck Toast, Offline-First Pulse & 177-Course AI LMS
+ * ========================================================================== */
+#smyk680UnifiedStage {
+  max-width: 1320px;
+  margin: 16px auto 40px auto;
+  padding: 0 16px;
+  font-family: -apple-system, BlinkMacSystemFont, "Inter", sans-serif;
+}
+.smyk680-shell-card {
+  background: #ffffff;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  border-radius: 22px;
+  padding: 22px 24px;
+  box-shadow: 0 8px 30px rgba(15, 23, 42, 0.05);
+}
+.smyk680-seg-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 6px;
+  background: #f1f5f9;
+  border-radius: 14px;
+  margin: 14px 0 18px 0;
+}
+.smyk680-seg-btn {
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: none;
+  background: transparent;
+  color: #334155;
+  font-size: 13px;
+  font-weight: 750;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+.smyk680-seg-btn.active {
+  background: #ffffff;
+  color: #0f172a;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.09);
+}
+.smyk680-bento-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(265px, 1fr));
+  gap: 14px;
+}
+.smyk680-bento-item {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  padding: 16px;
+}
+.smyk680-photo-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #ecfdf5;
+  border: 1px solid #86efac;
+  color: #065f46;
+  font-size: 11.5px;
+  font-weight: 750;
+}
+
+/* Mobile Card-View Automatic Responsive Table -> Thumb-Friendly Card Transform */
+@media (max-width: 768px) {
+  body table.smyk-mobile-cards-v680,
+  #portalApp table,
+  #smyk660UnifiedPageStage table,
+  #smyk680UnifiedStage table {
+    display: block !important;
+    width: 100% !important;
+    overflow-x: visible !important;
+    border: none !important;
+  }
+  #portalApp table thead,
+  #smyk660UnifiedPageStage table thead,
+  #smyk680UnifiedStage table thead {
+    display: none !important;
+  }
+  #portalApp table tbody,
+  #smyk660UnifiedPageStage table tbody,
+  #smyk680UnifiedStage table tbody {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 10px !important;
+    width: 100% !important;
+  }
+  #portalApp table tbody tr,
+  #smyk660UnifiedPageStage table tbody tr,
+  #smyk680UnifiedStage table tbody tr {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 6px !important;
+    background: #ffffff !important;
+    border: 1px solid #cbd5e1 !important;
+    border-radius: 16px !important;
+    padding: 13px 15px !important;
+    box-shadow: 0 3px 10px rgba(15, 23, 42, 0.05) !important;
+  }
+  #portalApp table tbody td,
+  #smyk660UnifiedPageStage table tbody td,
+  #smyk680UnifiedStage table tbody td {
+    display: flex !important;
+    justify-content: space-between !important;
+    align-items: center !important;
+    gap: 10px !important;
+    padding: 4px 0 !important;
+    border: none !important;
+    border-bottom: 1px dashed #f1f5f9 !important;
+    font-size: 13.5px !important;
+    text-align: right !important;
+    width: 100% !important;
+  }
+  #portalApp table tbody td::before,
+  #smyk660UnifiedPageStage table tbody td::before,
+  #smyk680UnifiedStage table tbody td::before {
+    content: attr(data-col-label);
+    font-weight: 700;
+    color: #64748b;
+    font-size: 11.5px;
+    text-transform: uppercase;
+    text-align: left;
+    flex-shrink: 0;
+  }
+}

@@ -1,0 +1,576 @@
+/* ==========================================================================
+ * Samyak One Portal — v6.6.0 Apple macOS Sonoma / iPadOS Full-Page ERP System
+ * - Crisp SF Pro Typography, Frosted Translucent Dock & Segmented Controls
+ * - Full-Page Stage (#smyk660UnifiedPageStage) for Students, Student 360°,
+ *   Hisab, Leads & Live Voice Studio, HR, Payroll & Hiring (Zero Pop-Ups!)
+ * - CMD & Sub-Admin Benchmark Analytics + Instant ⌘K / Ctrl+K Spotlight
+ * ========================================================================== */
+
+:root {
+  --apple-bg: #f5f5f7;
+  --apple-card: #ffffff;
+  --apple-ink: #1d1d1f;
+  --apple-muted: #6e6e73;
+  --apple-blue: #0071e3;
+  --apple-blue-hover: #0077ed;
+  --apple-green: #1d8348;
+  --apple-amber: #b45309;
+  --apple-red: #d93025;
+  --apple-border: rgba(0, 0, 0, 0.075);
+  --apple-shadow: 0 4px 20px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.03);
+}
+
+html body {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Inter", "Segoe UI", Roboto, sans-serif !important;
+  background-color: var(--apple-bg) !important;
+  color: var(--apple-ink) !important;
+  -webkit-font-smoothing: antialiased !important;
+}
+
+/* Upgraded Apple macOS Frosted Glass Top Bar & Dock */
+html body header.top-bar,
+html body .top-bar {
+  background: rgba(255, 255, 255, 0.86) !important;
+  backdrop-filter: saturate(180%) blur(20px) !important;
+  -webkit-backdrop-filter: saturate(180%) blur(20px) !important;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.07) !important;
+  box-shadow: 0 1px 8px rgba(0, 0, 0, 0.03) !important;
+  padding: 8px 18px !important;
+}
+
+html body #smyk510AppleDock {
+  background: rgba(242, 242, 247, 0.92) !important;
+  border: 1px solid rgba(0, 0, 0, 0.07) !important;
+  border-radius: 14px !important;
+  padding: 3.5px 4.5px !important;
+  gap: 2px !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
+}
+
+html body #smyk510AppleDock .smyk510-dock-btn {
+  border-radius: 10px !important;
+  padding: 6.5px 12px !important;
+  font-size: 13px !important;
+  font-weight: 590 !important;
+  letter-spacing: -0.01em !important;
+  color: #1d1d1f !important;
+  transition: background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease !important;
+}
+html body #smyk510AppleDock .smyk510-dock-btn:hover {
+  background: rgba(255, 255, 255, 0.82) !important;
+  color: var(--apple-blue) !important;
+  transform: none !important;
+}
+html body #smyk510AppleDock .smyk510-dock-btn.active {
+  background: #ffffff !important;
+  color: #1d1d1f !important;
+  font-weight: 650 !important;
+  border: 1px solid rgba(0, 0, 0, 0.06) !important;
+  box-shadow: 0 2px 7px rgba(0, 0, 0, 0.08), 0 0.5px 1px rgba(0, 0, 0, 0.05) !important;
+}
+
+/* Full-Page Unified Apple Stage */
+#smyk660UnifiedPageStage {
+  max-width: 1420px;
+  margin: 14px auto 36px auto;
+  padding: 0 16px;
+  box-sizing: border-box;
+}
+
+.smyk660-page-card {
+  background: var(--apple-card);
+  border: 1px solid var(--apple-border);
+  border-radius: 20px;
+  box-shadow: var(--apple-shadow);
+  padding: 20px 22px;
+  margin-bottom: 16px;
+}
+
+.smyk660-page-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.smyk660-page-title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  color: #1d1d1f;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.smyk660-page-sub {
+  font-size: 13px;
+  color: #6e6e73;
+  margin-top: 3px;
+}
+
+/* Apple iOS/macOS Segmented Control */
+.smyk660-seg-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3.5px;
+  border-radius: 12px;
+  background: #f0f0f5;
+  border: 1px solid rgba(0, 0, 0, 0.05);
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.smyk660-seg-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  padding: 6.5px 14px;
+  border-radius: 9px;
+  font-size: 12.8px;
+  font-weight: 600;
+  color: #48484a;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+.smyk660-seg-btn:hover {
+  color: #1d1d1f;
+}
+.smyk660-seg-btn.active {
+  background: #ffffff;
+  color: #1d1d1f;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.09);
+}
+
+/* KPI Strip */
+.smyk660-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.smyk660-kpi {
+  background: #fbfbfd;
+  border: 1px solid rgba(0, 0, 0, 0.065);
+  border-radius: 15px;
+  padding: 13px 15px;
+  font-variant-numeric: tabular-nums;
+}
+.smyk660-kpi-lbl {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #6e6e73;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.smyk660-kpi-val {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: #1d1d1f;
+  margin-top: 4px;
+}
+.smyk660-kpi-sub {
+  font-size: 11.8px;
+  color: #6e6e73;
+  margin-top: 3px;
+}
+
+/* Buttons & Inputs */
+.smyk660-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(0, 0, 0, 0.11);
+  background: #ffffff;
+  color: #1d1d1f;
+  font-size: 12.8px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.14s ease;
+  white-space: nowrap;
+}
+.smyk660-btn:hover {
+  background: #f5f5f7;
+  border-color: rgba(0, 0, 0, 0.18);
+}
+.smyk660-btn.primary {
+  background: var(--apple-blue);
+  border-color: var(--apple-blue);
+  color: #ffffff;
+}
+.smyk660-btn.primary:hover {
+  background: var(--apple-blue-hover);
+}
+.smyk660-btn.emerald {
+  background: #1d8348;
+  border-color: #1d8348;
+  color: #ffffff;
+}
+.smyk660-btn.sm {
+  padding: 4.5px 10px;
+  font-size: 11.8px;
+  border-radius: 8px;
+}
+
+.smyk660-input,
+.smyk660-select {
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid #d2d2d7;
+  background: #ffffff;
+  font-size: 13px;
+  color: #1d1d1f;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.smyk660-input:focus,
+.smyk660-select:focus {
+  border-color: var(--apple-blue);
+  box-shadow: 0 0 0 3px rgba(0, 113, 227, 0.15);
+}
+
+/* Clean Apple Data Table */
+.smyk660-table-wrap {
+  border: 1px solid rgba(0, 0, 0, 0.07);
+  border-radius: 14px;
+  overflow: auto;
+  background: #ffffff;
+  max-height: 620px;
+}
+.smyk660-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.8px;
+  font-variant-numeric: tabular-nums;
+}
+.smyk660-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #f8f8fa;
+  color: #515154;
+  font-size: 11.2px;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  text-align: left;
+  padding: 10px 12px;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+  white-space: nowrap;
+}
+.smyk660-table tbody td {
+  padding: 10px 12px;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+  color: #1d1d1f;
+  vertical-align: middle;
+}
+.smyk660-table tbody tr:hover {
+  background: #f5f9ff;
+}
+
+.smyk660-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2.5px 9px;
+  border-radius: 999px;
+  font-size: 11.2px;
+  font-weight: 600;
+}
+.smyk660-pill.green { background: #e8f8ee; color: #137333; }
+.smyk660-pill.amber { background: #fef7e0; color: #b06000; }
+.smyk660-pill.red { background: #fce8e6; color: #c5221f; }
+.smyk660-pill.blue { background: #e8f0fe; color: #1967d2; }
+
+/* Apple Spotlight ⌘K / Ctrl+K Palette */
+#smyk660SpotlightBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 45000 !important;
+  background: rgba(15, 23, 42, 0.32);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  display: none;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 9vh;
+}
+#smyk660SpotlightBackdrop.open {
+  display: flex !important;
+}
+.smyk660-spotlight-card {
+  width: min(680px, 94vw);
+  background: rgba(255, 255, 255, 0.97);
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  border-radius: 18px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.22);
+  overflow: hidden;
+}
+.smyk660-spotlight-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 18px;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.07);
+}
+.smyk660-spotlight-in {
+  flex: 1;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-size: 16px;
+  font-weight: 500;
+  color: #1d1d1f;
+}
+.smyk660-spotlight-list {
+  max-height: 430px;
+  overflow-y: auto;
+  padding: 8px;
+}
+.smyk660-spot-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 12px;
+  border: none;
+  background: transparent;
+  border-radius: 11px;
+  cursor: pointer;
+  text-align: left;
+}
+.smyk660-spot-item:hover,
+.smyk660-spot-item.active {
+  background: #0071e3;
+  color: #ffffff;
+}
+.smyk660-spot-item:hover .smyk660-spot-sub,
+.smyk660-spot-item.active .smyk660-spot-sub {
+  color: rgba(255, 255, 255, 0.85) !important;
+}
+.smyk660-spot-sub {
+  font-size: 11.8px;
+  color: #6e6e73;
+}
+
+/* Live Conversational Voice AI Siri Orb */
+.smyk660-voice-orb-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 18px;
+  border-radius: 20px;
+  background: linear-gradient(180deg, #0f172a 0%, #1e293b 100%);
+  color: #ffffff;
+  text-align: center;
+}
+.smyk660-voice-orb {
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  border: none;
+  cursor: pointer;
+  color: #ffffff;
+  font-size: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 30% 30%, #38bdf8, #0071e3 60%, #4f46e5 100%);
+  box-shadow: 0 0 0 8px rgba(56, 189, 248, 0.14), 0 12px 32px rgba(0, 113, 227, 0.45);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+.smyk660-voice-orb:hover {
+  transform: scale(1.04);
+}
+.smyk660-voice-orb.listening {
+  background: radial-gradient(circle at 30% 30%, #fb7185, #e11d48 65%, #9f1239 100%);
+  animation: smyk660PulseOrb 1.35s infinite ease-in-out;
+}
+.smyk660-voice-orb.speaking {
+  background: radial-gradient(circle at 30% 30%, #34d399, #059669 65%, #065f46 100%);
+  animation: smyk660PulseOrb 1.6s infinite ease-in-out;
+}
+@keyframes smyk660PulseOrb {
+  0% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.45), 0 12px 30px rgba(0, 0, 0, 0.35); transform: scale(1); }
+  50% { box-shadow: 0 0 0 18px rgba(56, 189, 248, 0), 0 16px 36px rgba(0, 0, 0, 0.45); transform: scale(1.06); }
+  100% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0), 0 12px 30px rgba(0, 0, 0, 0.35); transform: scale(1); }
+}
+
+.smyk660-chat-stream {
+  max-height: 390px;
+  overflow-y: auto;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: #f8fafc;
+  border-radius: 16px;
+  border: 1px solid rgba(0, 0, 0, 0.06);
+}
+.smyk660-bubble {
+  max-width: 84%;
+  padding: 10px 14px;
+  border-radius: 15px;
+  font-size: 13.4px;
+  line-height: 1.48;
+}
+.smyk660-bubble.caller {
+  align-self: flex-end;
+  background: #0071e3;
+  color: #ffffff;
+  border-bottom-right-radius: 4px;
+}
+.smyk660-bubble.agent {
+  align-self: flex-start;
+  background: #ffffff;
+  color: #1d1d1f;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-bottom-left-radius: 4px;
+}
+
+/* Dashboard CMD & Sub-Admin Benchmark Analytics Card */
+#smyk660BenchmarkAnalyticsPanel {
+  margin-top: 16px;
+  padding: 18px 20px;
+  border-radius: 18px;
+  background: #fbfbfd;
+  border: 1px solid rgba(0, 0, 0, 0.075);
+}
+
+/* ==========================================================================
+ * PICTORIAL "PIZZA-TRACKER / FLIGHT-TRACKER" LIVE JOURNEY SYSTEM (v6.6.0)
+ * ========================================================================== */
+.smyk660-journey-card {
+  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+  border: 1px solid rgba(0, 113, 227, 0.14);
+  border-radius: 18px;
+  padding: 16px 18px;
+  margin-bottom: 14px;
+  box-shadow: 0 4px 18px rgba(15, 23, 42, 0.04);
+}
+
+.smyk660-pizza-track {
+  position: relative;
+  padding: 10px 4px 4px 4px;
+}
+
+.smyk660-pizza-bar-bg {
+  position: absolute;
+  top: 33px;
+  left: 48px;
+  right: 48px;
+  height: 5px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  z-index: 1;
+  overflow: hidden;
+}
+
+.smyk660-pizza-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #10b981 0%, #0071e3 70%, #6366f1 100%);
+  transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.smyk660-pizza-nodes {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(92px, 1fr));
+  gap: 6px;
+  overflow-x: auto;
+}
+
+.smyk660-pizza-node {
+  appearance: none;
+  border: none;
+  background: transparent;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  cursor: pointer;
+  padding: 4px;
+  border-radius: 12px;
+  transition: transform 0.16s ease, background 0.16s ease;
+}
+.smyk660-pizza-node:hover {
+  background: rgba(0, 113, 227, 0.05);
+  transform: translateY(-2px);
+}
+
+.smyk660-pizza-circle {
+  position: relative;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 2.5px solid #cbd5e1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.06);
+  transition: all 0.2s ease;
+}
+
+.smyk660-pizza-node.done .smyk660-pizza-circle {
+  border-color: #10b981;
+  background: #ecfdf5;
+}
+
+.smyk660-pizza-node.active .smyk660-pizza-circle {
+  border-color: #0071e3;
+  background: #eff6ff;
+  box-shadow: 0 0 0 6px rgba(0, 113, 227, 0.15), 0 6px 16px rgba(0, 113, 227, 0.22);
+  animation: smyk660StepPulse 1.8s infinite ease-in-out;
+}
+
+@keyframes smyk660StepPulse {
+  0%, 100% { box-shadow: 0 0 0 4px rgba(0, 113, 227, 0.14), 0 4px 12px rgba(0, 113, 227, 0.2); }
+  50% { box-shadow: 0 0 0 9px rgba(0, 113, 227, 0.04), 0 6px 18px rgba(0, 113, 227, 0.3); }
+}
+
+.smyk660-pizza-chk {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: #10b981;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #ffffff;
+}
+
+.smyk660-pizza-lbl {
+  margin-top: 7px;
+  font-size: 11.8px;
+  font-weight: 700;
+  color: #1d1d1f;
+  line-height: 1.25;
+}
+
+.smyk660-pizza-sub {
+  margin-top: 2px;
+  font-size: 10.6px;
+  color: #6e6e73;
+  line-height: 1.2;
+}

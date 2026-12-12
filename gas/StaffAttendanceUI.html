@@ -1,0 +1,496 @@
+<!-- ==========================================================================
+     SAMYAK ONE PORTAL — SELF-MOUNTING STAFF ATTENDANCE, LIVE PASSBOOK,
+     BRANCH RECEPTION QR KIOSK & INSTANT HQ PAYROLL CONSOLE (StaffAttendanceUI.html v1.0)
+     Plug-in: Add includeHtml_('StaffAttendanceUI') scriptlet tag before </body> in SamyakPortalUI.html
+     ========================================================================== -->
+<style>
+  .ws-btn.att-pay-btn { border-color: rgba(110,231,183,0.55); color: #ecfdf5; background: rgba(5,150,105,0.26); }
+  .ws-btn.att-pay-btn.active { background: #059669 !important; color: #ffffff !important; border-color: #a7f3d0 !important; box-shadow: 0 2px 8px rgba(5,150,105,0.35); }
+
+  .hrp-wrap { padding: 14px 16px 36px; max-width: 1440px; margin: 0 auto; }
+  .hrp-hero { background: linear-gradient(135deg, #0b1f44 0%, #065f46 100%); color: #ffffff; border-radius: 14px; padding: 16px 20px; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .hrp-hero h2 { margin: 0 0 4px; font-size: 18px; font-weight: 800; }
+  .hrp-hero p { margin: 0; font-size: 12.5px; color: #d1fae5; }
+
+  .hrp-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; border-bottom: 1.5px solid #e2e8f0; padding-bottom: 10px; }
+  .hrp-tab { border: 1.5px solid #cbd5e1; background: #ffffff; color: #1e293b; font-weight: 700; font-size: 12.5px; padding: 7px 14px; border-radius: 999px; cursor: pointer; }
+  .hrp-tab.active { background: #0b1f44; color: #ffffff; border-color: #0b1f44; }
+
+  .hrp-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .hrp-kpi { background: #ffffff; border: 1.5px solid #e2e8f0; border-radius: 12px; padding: 12px 14px; }
+  .hrp-kpi-lbl { font-size: 11px; font-weight: 700; text-transform: uppercase; color: #64748b; letter-spacing: 0.03em; }
+  .hrp-kpi-val { font-size: 21px; font-weight: 800; color: #0b1f44; margin-top: 3px; }
+  .hrp-kpi-sub { font-size: 11.5px; color: #475569; margin-top: 2px; }
+
+  .hrp-card { background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 12px; padding: 14px 16px; margin-bottom: 14px; }
+  .hrp-slot-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 12px; }
+  .hrp-slot-box { border: 1.5px solid #cbd5e1; border-radius: 12px; padding: 13px 15px; background: #f8fafc; display: flex; flex-direction: column; justify-content: space-between; gap: 10px; }
+  .hrp-pin-display { font-family: monospace; font-size: 38px; font-weight: 900; letter-spacing: 8px; color: #065f46; background: #ecfdf5; border: 2px dashed #10b981; border-radius: 12px; padding: 14px 22px; text-align: center; display: inline-block; }
+  .hrp-badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 800; }
+  .hrp-b-ok { background: #dcfce7; color: #166534; }
+  .hrp-b-warn { background: #fef3c7; color: #92400e; }
+  .hrp-b-hold { background: #fee2e2; color: #991b1b; }
+</style>
+
+<script>
+(function() {
+  var hrState = {
+    mounted: false,
+    loaded: false,
+    activeTab: 'my_punch',
+    monthTag: '',
+    boot: null,
+    qrTimer: null,
+    qrData: null,
+    hqPayrollPreview: null,
+    hqFilter: 'ALL',
+    hqSearch: ''
+  };
+
+  function hrEsc(s) {
+    return String(s === null || s === undefined ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function hrToast(msg, kind) {
+    if (typeof showToast === 'function') { showToast(msg, kind || 'success'); return; }
+    console.log('[' + (kind || 'info') + '] ' + msg);
+  }
+
+  function ensureMountedInPortal() {
+    if (hrState.mounted) return;
+    var wsNav = document.getElementById('wsNav');
+    var appEl = document.getElementById('portalApp');
+    if (!wsNav || !appEl) return;
+
+    /* 1. Inject Top-Bar "Attendance & Pay" button for ALL roles (including Pure Faculty!) */
+    if (!document.getElementById('wsAttendance')) {
+      var btn = document.createElement('button');
+      btn.id = 'wsAttendance';
+      btn.className = 'ws-btn att-pay-btn';
+      btn.innerHTML = '&#9201; Attendance &amp; Pay';
+      btn.onclick = function() { window.switchWorkspace('attendance'); };
+      wsNav.appendChild(btn);
+    }
+
+    /* 2. Inject HQ Sub-Tab "HR & Instant Payroll" for HQ Admins */
+    if (typeof WORKSPACES !== 'undefined' && WORKSPACES.hq && Array.isArray(WORKSPACES.hq.tabs)) {
+      var exists = WORKSPACES.hq.tabs.some(function(t) { return t.id === 'HR_PAYROLL'; });
+      if (!exists) {
+        WORKSPACES.hq.tabs.unshift({ id: 'HR_PAYROLL', label: 'Instant Payroll & Staff HR', color: '#059669' });
+      }
+    }
+
+    /* 3. Create Content Container inside #portalApp */
+    if (!document.getElementById('staffAttPayrollPanel')) {
+      var panel = document.createElement('div');
+      panel.id = 'staffAttPayrollPanel';
+      panel.style.display = 'none';
+      appEl.appendChild(panel);
+    }
+
+    /* 4. Wrap switchWorkspace & switchSubTab cleanly without touching core files */
+    var origSwitchWs = window.switchWorkspace;
+    if (typeof origSwitchWs === 'function' && !origSwitchWs._hrWrapped) {
+      var wrappedWs = function(ws) {
+        if (hrState.qrTimer) { clearInterval(hrState.qrTimer); hrState.qrTimer = null; }
+        if (ws === 'attendance') {
+          state.workspace = 'attendance';
+          state.subTab = 'my_attendance';
+          if (typeof bumpNavSeqAndClearReadHudV71 === 'function') bumpNavSeqAndClearReadHudV71();
+          if (typeof hideAllContentViews === 'function') hideAllContentViews();
+          document.querySelectorAll('#wsNav .ws-btn').forEach(function(b) { b.classList.remove('active'); });
+          var wBtn = document.getElementById('wsAttendance');
+          if (wBtn) wBtn.classList.add('active');
+          var subBar = document.getElementById('subTabBar');
+          if (subBar) subBar.style.display = 'none';
+          var kpi = document.getElementById('kpiStrip');
+          if (kpi) kpi.style.display = 'none';
+          var fBar = document.getElementById('formulaBar');
+          if (fBar) fBar.style.display = 'none';
+          openStaffAttendanceConsole(false, false);
+          return;
+        }
+        var wBtnOff = document.getElementById('wsAttendance');
+        if (wBtnOff) wBtnOff.classList.remove('active');
+        var subBarOn = document.getElementById('subTabBar');
+        if (subBarOn) subBarOn.style.display = '';
+        return origSwitchWs.apply(this, arguments);
+      };
+      wrappedWs._hrWrapped = true;
+      window.switchWorkspace = wrappedWs;
+    }
+
+    var origSwitchSub = window.switchSubTab;
+    if (typeof origSwitchSub === 'function' && !origSwitchSub._hrWrapped) {
+      var wrappedSub = function(subId) {
+        if (hrState.qrTimer) { clearInterval(hrState.qrTimer); hrState.qrTimer = null; }
+        if (subId === 'HR_PAYROLL') {
+          state.subTab = 'HR_PAYROLL';
+          document.querySelectorAll('#subTabsList .subtab-pill').forEach(function(b) { b.classList.remove('active'); });
+          var act = document.getElementById('sub_HR_PAYROLL');
+          if (act) act.classList.add('active');
+          if (typeof hideAllContentViews === 'function') hideAllContentViews();
+          var kpi = document.getElementById('kpiStrip');
+          if (kpi) kpi.style.display = 'none';
+          var fBar = document.getElementById('formulaBar');
+          if (fBar) fBar.style.display = 'none';
+          hrState.activeTab = 'hq_payroll';
+          openStaffAttendanceConsole(false, true);
+          return;
+        }
+        return origSwitchSub.apply(this, arguments);
+      };
+      wrappedSub._hrWrapped = true;
+      window.switchSubTab = wrappedSub;
+    }
+
+    hrState.mounted = true;
+  }
+
+  function openStaffAttendanceConsole(forceReload, forceHqTab) {
+    var panel = document.getElementById('staffAttPayrollPanel');
+    if (!panel) return;
+    panel.style.display = 'block';
+    if (forceHqTab) hrState.activeTab = 'hq_payroll';
+    if (!hrState.loaded || forceReload) {
+      panel.innerHTML = '<div class="hrp-wrap"><div class="hrp-card">Loading live Samyak Attendance &amp; Salary Passbook...</div></div>';
+      google.script.run
+        .withSuccessHandler(function(res) {
+          hrState.loaded = true;
+          hrState.boot = res;
+          hrState.monthTag = res.monthTag;
+          if (forceHqTab && res.user && res.user.isAdmin) hrState.activeTab = 'hq_payroll';
+          renderHrConsoleDom();
+        })
+        .withFailureHandler(function(err) {
+          panel.innerHTML = '<div class="hrp-wrap"><div class="hrp-card" style="color:#991b1b;">Error loading Attendance &amp; Payroll: ' + hrEsc(err && err.message ? err.message : err) + '</div></div>';
+        })
+        .getStaffAttendancePortalBootstrap(state.creds, hrState.monthTag);
+    } else {
+      renderHrConsoleDom();
+    }
+  }
+
+  function renderHrConsoleDom() {
+    var panel = document.getElementById('staffAttPayrollPanel');
+    var b = hrState.boot;
+    if (!panel || !b) return;
+
+    var monthOpts = (b.availableMonths || [b.monthTag]).map(function(m) {
+      return '<option value="' + hrEsc(m) + '"' + (m === hrState.monthTag ? ' selected' : '') + '>' + hrEsc(m) + '</option>';
+    }).join('');
+
+    var html = '<div class="hrp-wrap">' +
+      '<div class="hrp-hero">' +
+        '<div>' +
+          '<h2>&#9201; Samyak Attendance, Live Passbook &amp; Instant Payroll</h2>' +
+          '<p>Policy Active: <strong>5 Lates = 1 Absent</strong> &bull; Earned Sunday Paid Offs: <strong>INT(Present / 4.5)</strong> &bull; Multi-Branch Hour-Weighted Auto-Rollup</p>' +
+        '</div>' +
+        '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">' +
+          '<select id="hrpMonthSel" style="padding:6px 10px;border-radius:8px;font-weight:800;border:none;color:#0b1f44;" onchange="window._hrpChangeMonth(this.value)">' + monthOpts + '</select>' +
+          '<button type="button" class="btn btn-outline" style="background:rgba(255,255,255,0.16);color:#fff;border-color:rgba(255,255,255,0.4);" onclick="window._hrpRefresh()">&#8635; Sync Live</button>' +
+        '</div>' +
+      '</div>' +
+
+      '<div class="hrp-tabs">' +
+        '<button type="button" class="hrp-tab' + (hrState.activeTab === 'my_punch' ? ' active' : '') + '" onclick="window._hrpSwitchTab(\'my_punch\')">&#128205; My Slots &amp; Live Passbook</button>' +
+        (b.user.isReception ? '<button type="button" class="hrp-tab' + (hrState.activeTab === 'qr_kiosk' ? ' active' : '') + '" onclick="window._hrpSwitchTab(\'qr_kiosk\')">&#128273; Branch Reception 60s PIN Kiosk</button>' : '') +
+        '<button type="button" class="hrp-tab' + (hrState.activeTab === 'shift_rev' ? ' active' : '') + '" onclick="window._hrpSwitchTab(\'shift_rev\')">&#128338; Mid-Month Timing / Rate Change</button>' +
+        (b.user.isAdmin ? '<button type="button" class="hrp-tab' + (hrState.activeTab === 'hq_payroll' ? ' active' : '') + '" onclick="window._hrpSwitchTab(\'hq_payroll\')">&#128176; HQ Instant Payroll &amp; Partner PF/ESI</button>' : '') +
+      '</div>' +
+
+      '<div id="hrpSubViewBody"></div>' +
+    '</div>';
+
+    panel.innerHTML = html;
+    renderHrSubViewBody();
+  }
+
+  function renderHrSubViewBody() {
+    var body = document.getElementById('hrpSubViewBody');
+    var b = hrState.boot;
+    if (!body || !b) return;
+
+    if (hrState.activeTab === 'my_punch') {
+      var pb = b.passbook;
+      var kpiHtml = pb ? (
+        '<div class="hrp-kpis">' +
+          '<div class="hrp-kpi"><div class="hrp-kpi-lbl">Earned Till Today (' + hrEsc(b.monthTag) + ')</div><div class="hrp-kpi-val" style="color:#059669;">&#8377;' + Number(pb.earnedTillToday || 0).toLocaleString('en-IN') + '</div><div class="hrp-kpi-sub">Base: &#8377;' + Number(pb.baseSalary || 0).toLocaleString('en-IN') + (pb.petrolAllowance > 0 ? (' + &#8377;' + pb.petrolAllowance + ' Petrol') : '') + '</div></div>' +
+          '<div class="hrp-kpi"><div class="hrp-kpi-lbl">Payable Days Credited</div><div class="hrp-kpi-val">' + pb.payableDays + ' / ' + pb.daysInMonth + '</div><div class="hrp-kpi-sub">' + pb.weightedPresent + ' Weighted P + ' + pb.earnedPaidOffs + ' Paid Offs</div></div>' +
+          '<div class="hrp-kpi"><div class="hrp-kpi-lbl">Lates Meter (5 Lates = 1 A)</div><div class="hrp-kpi-val" style="color:' + (pb.lateAbsentDays > 0 ? '#dc2626' : '#d97706') + ';">' + pb.totalLates + ' Lates</div><div class="hrp-kpi-sub">' + pb.lateAbsentDays + ' Absent Deducted &bull; ' + pb.latesToNextAbsent + ' buffer left</div></div>' +
+          '<div class="hrp-kpi"><div class="hrp-kpi-lbl">Assigned Branch Slots</div><div class="hrp-kpi-val">' + pb.slotCount + ' Slots (' + pb.totalDailyHrs + ' hrs/day)</div><div class="hrp-kpi-sub">Emp Code: ' + hrEsc(pb.empCode || 'Pending') + '</div></div>' +
+        '</div>'
+      ) : '';
+
+      var slotsHtml = '';
+      if (!b.mySlots || !b.mySlots.length) {
+        slotsHtml = '<div class="hrp-card">No attendance rows matched your name (<strong>' + hrEsc(b.user.staffName) + '</strong>) in <strong>' + hrEsc(b.monthTag) + '</strong>. Ask HQ Admin to check your Full Name / SMYK Emp Code in Samyak Staff Attendance.</div>';
+      } else {
+        slotsHtml = '<div class="hrp-slot-grid">' + b.mySlots.map(function(sl, idx) {
+          var statusBadge = sl.todayCode
+            ? '<span class="hrp-badge hrp-b-ok">Today Marked: ' + hrEsc(sl.todayCode) + '</span>'
+            : '<span class="hrp-badge hrp-b-warn">Not Punched Today</span>';
+          return '<div class="hrp-slot-box">' +
+            '<div>' +
+              '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;">' +
+                '<strong>' + hrEsc(sl.branch) + '</strong>' + statusBadge +
+              '</div>' +
+              '<div style="font-size:12px;color:#334155;font-weight:700;">' + hrEsc(sl.timing) + ' &bull; ' + sl.hrs + ' hrs (' + hrEsc(sl.role) + ')</div>' +
+              '<div style="font-size:11.5px;color:#64748b;margin-top:4px;">Month Stats: <strong>' + sl.present + ' P</strong> &bull; ' + sl.absent + ' A &bull; ' + sl.lates + ' Lates</div>' +
+            '</div>' +
+            '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">' +
+              '<input type="text" id="hrpPin_' + idx + '" maxlength="6" placeholder="6-digit Branch PIN (if indoor)" style="flex:1;min-width:155px;padding:6px 9px;border:1px solid #cbd5e1;border-radius:8px;font-size:12px;">' +
+              '<button type="button" class="btn btn-primary" style="background:#059669;padding:7px 12px;font-size:12px;" onclick="window._hrpPunchSlot(' + idx + ')">&#128205; Punch Slot Now</button>' +
+            '</div>' +
+          '</div>';
+        }).join('') + '</div>';
+      }
+      body.innerHTML = kpiHtml + slotsHtml;
+      return;
+    }
+
+    if (hrState.activeTab === 'qr_kiosk') {
+      var brOpts = (b.branches || []).map(function(br) {
+        var sel = (br === (hrState.qrBranch || b.user.branch)) ? ' selected' : '';
+        return '<option value="' + hrEsc(br) + '"' + sel + '>' + hrEsc(br) + '</option>';
+      }).join('');
+      body.innerHTML = '<div class="hrp-card" style="text-align:center;padding:24px;">' +
+        '<h3 style="margin:0 0 8px;color:#0b1f44;">Branch Reception Live 60-Second Presence PIN</h3>' +
+        '<p style="font-size:12.5px;color:#475569;max-width:560px;margin:0 auto 14px;">Keep this open on the Branch Reception screen when faculty arrive. When indoor GPS drifts, visiting faculty enter this 6-digit code to prove physical branch presence.</p>' +
+        '<div style="margin-bottom:14px;"><select id="hrpQrBranchSel" style="padding:7px 12px;border-radius:8px;border:1.5px solid #cbd5e1;font-weight:700;" onchange="window._hrpLoadQrPin(this.value)">' + brOpts + '</select></div>' +
+        '<div id="hrpQrPinBox" class="hrp-pin-display">------</div>' +
+        '<div id="hrpQrCountdown" style="font-size:12px;font-weight:700;color:#059669;margin-top:8px;">Generating live code...</div>' +
+      '</div>';
+      var selEl = document.getElementById('hrpQrBranchSel');
+      window._hrpLoadQrPin(selEl ? selEl.value : b.user.branch);
+      return;
+    }
+
+    if (hrState.activeTab === 'shift_rev') {
+      body.innerHTML = '<div class="hrp-card" style="max-width:680px;">' +
+        '<h3 style="margin:0 0 6px;color:#0b1f44;">Structured Mid-Month Timing &amp; Salary Revision</h3>' +
+        '<p style="font-size:12px;color:#475569;margin:0 0 14px;">Replaces free-text Time Change notes. Once approved, the payroll engine automatically prorates days before and after the Effective Date.</p>' +
+        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">' +
+          '<div><label style="font-size:11.5px;font-weight:700;">SMYK Emp Code *</label><input id="revCode" type="text" placeholder="SMYK00165" value="' + hrEsc((b.passbook && b.passbook.empCode) || '') + '" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:8px;"></div>' +
+          '<div><label style="font-size:11.5px;font-weight:700;">Staff Full Name *</label><input id="revName" type="text" value="' + hrEsc(b.user.staffName || '') + '" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:8px;"></div>' +
+          '<div><label style="font-size:11.5px;font-weight:700;">Branch *</label><input id="revBranch" type="text" value="' + hrEsc(b.user.branch || '') + '" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:8px;"></div>' +
+          '<div><label style="font-size:11.5px;font-weight:700;">Effective From Date *</label><input id="revDate" type="date" value="' + hrEsc(b.todayIst.isoDate) + '" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:8px;"></div>' +
+          '<div><label style="font-size:11.5px;font-weight:700;">Earlier Timing &amp; Hrs</label><input id="revOldT" type="text" placeholder="10 AM to 12 PM" style="width:68%;padding:7px;border:1px solid #cbd5e1;border-radius:8px;"> <input id="revOldH" type="number" step="0.5" placeholder="2" style="width:28%;padding:7px;border:1px solid #cbd5e1;border-radius:8px;"></div>' +
+          '<div><label style="font-size:11.5px;font-weight:700;">New Timing &amp; Hrs</label><input id="revNewT" type="text" placeholder="10 AM to 2 PM" style="width:68%;padding:7px;border:1px solid #cbd5e1;border-radius:8px;"> <input id="revNewH" type="number" step="0.5" placeholder="4" style="width:28%;padding:7px;border:1px solid #cbd5e1;border-radius:8px;"></div>' +
+          '<div><label style="font-size:11.5px;font-weight:700;">Earlier Monthly Salary (&#8377;)</label><input id="revOldSal" type="number" placeholder="8000" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:8px;"></div>' +
+          '<div><label style="font-size:11.5px;font-weight:700;">New Monthly Salary (&#8377;)</label><input id="revNewSal" type="number" placeholder="16000" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:8px;"></div>' +
+        '</div>' +
+        '<div style="margin-top:14px;"><button type="button" class="btn btn-primary" style="background:#059669;" onclick="window._hrpSubmitRevision()">Save Prorated Revision</button></div>' +
+      '</div>';
+      return;
+    }
+
+    if (hrState.activeTab === 'hq_payroll') {
+      body.innerHTML = '<div class="hrp-card">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;">' +
+          '<div>' +
+            '<h3 style="margin:0;color:#0b1f44;">HQ 1-Click Payroll Command (' + hrEsc(hrState.monthTag) + ')</h3>' +
+            '<div style="font-size:12px;color:#475569;">Step 1 cleans drag-fill bugs &amp; SUM ranges &rarr; Step 2 previews/writes single-row rolled-up Salary tab &rarr; Step 3 downloads PF/ESI Partner CSV &amp; Bank NEFT CSV.</div>' +
+          '</div>' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+            '<button type="button" class="btn btn-outline" style="border-color:#059669;color:#065f46;font-weight:800;" onclick="window._hrpSyncGoogleMaps()">&#128205; Sync 39 Google Maps (100m)</button>' +
+            '<button type="button" class="btn btn-outline" onclick="window._hrpRunSanitize()">1. Clean Sheet &amp; Lock Dropdowns</button>' +
+            '<button type="button" class="btn btn-primary" style="background:#0284c7;" onclick="window._hrpRunPayroll(false)">2A. Preview Rollup</button>' +
+            '<button type="button" class="btn btn-primary" style="background:#059669;" onclick="window._hrpRunPayroll(true)">2B. Write ' + hrEsc(hrState.monthTag) + ' to Salary - 2026</button>' +
+            '<button type="button" class="btn btn-primary" style="background:#4f46e5;" onclick="window._hrpExportPfCsv()">3A. Export PF/ESI Partner CSV</button>' +
+            '<button type="button" class="btn btn-outline" style="border-color:#0b1f44;font-weight:800;" onclick="window._hrpExportBankCsv()">3B. Export Bank NEFT CSV</button>' +
+          '</div>' +
+        '</div>' +
+        '<div id="hrpHqResultWrap"><div style="font-size:12.5px;color:#64748b;padding:12px 0;">Click <strong>2A. Preview Rollup</strong> to compute instant hour-weighted salaries across all branches in ~4 seconds.</div></div>' +
+      '</div>';
+      if (hrState.hqPayrollPreview && hrState.hqPayrollPreview.monthTag === hrState.monthTag) {
+        renderHqPayrollTableDom(hrState.hqPayrollPreview);
+      }
+    }
+  }
+
+  function renderHqPayrollTableDom(res) {
+    var wrap = document.getElementById('hrpHqResultWrap');
+    if (!wrap || !res) return;
+    var rows = res.rows || [];
+    var html = '<div class="hrp-kpis">' +
+      '<div class="hrp-kpi"><div class="hrp-kpi-lbl">Unique Staff (Zero Duplicates)</div><div class="hrp-kpi-val">' + res.uniqueStaff + '</div><div class="hrp-kpi-sub">From ' + res.rawRows + ' rows (' + res.duplicatesEliminated + ' duplicates merged)</div></div>' +
+      '<div class="hrp-kpi"><div class="hrp-kpi-lbl">Gross Payable (Pre-PF)</div><div class="hrp-kpi-val" style="color:#059669;">&#8377;' + Math.round(res.totalGrossPayable).toLocaleString('en-IN') + '</div><div class="hrp-kpi-sub">Includes &#8377;' + Math.round(res.totalPetrol).toLocaleString('en-IN') + ' Conveyance</div></div>' +
+      '<div class="hrp-kpi"><div class="hrp-kpi-lbl">Partner PF &amp; ESI Total</div><div class="hrp-kpi-val" style="color:#4f46e5;">&#8377;' + Math.round(res.totalPfEsi).toLocaleString('en-IN') + '</div><div class="hrp-kpi-sub">Ready for PF/ESI Consultant CSV</div></div>' +
+      '<div class="hrp-kpi"><div class="hrp-kpi-lbl">Net Bank Payout</div><div class="hrp-kpi-val">&#8377;' + Math.round(res.totalNetAfterPf).toLocaleString('en-IN') + '</div><div class="hrp-kpi-sub">Target Tab: ' + hrEsc(res.salaryTabName) + '</div></div>' +
+    '</div>' +
+    '<div style="overflow-x:auto;max-height:58vh;border:1px solid #e2e8f0;border-radius:10px;">' +
+      '<table style="width:100%;border-collapse:collapse;font-size:12px;">' +
+        '<thead><tr style="background:#0b1f44;color:#fff;text-align:left;">' +
+          '<th style="padding:8px;">Status</th><th style="padding:8px;">Code</th><th style="padding:8px;">Name &amp; Primary Branch</th>' +
+          '<th style="padding:8px;">Slots / Hrs</th><th style="padding:8px;">Wtd P + Off</th><th style="padding:8px;">Lates (-Days)</th>' +
+          '<th style="padding:8px;">Pay Days</th><th style="padding:8px;">Base + Petrol</th><th style="padding:8px;">PF/ESI</th><th style="padding:8px;">Net Bank</th>' +
+        '</tr></thead><tbody>';
+
+    for (var i = 0; i < rows.length; i++) {
+      var r = rows[i];
+      var bCls = r.payStatus === 'Pay' ? 'hrp-b-ok' : (r.payStatus.indexOf('HOLD') === 0 ? 'hrp-b-hold' : 'hrp-b-warn');
+      html += '<tr style="border-bottom:1px solid #e2e8f0;">' +
+        '<td style="padding:7px 8px;"><span class="hrp-badge ' + bCls + '">' + hrEsc(r.payStatus) + '</span></td>' +
+        '<td style="padding:7px 8px;font-weight:700;">' + hrEsc(r.empCode || '—') + '</td>' +
+        '<td style="padding:7px 8px;"><strong>' + hrEsc(r.fullName) + '</strong><div style="font-size:11px;color:#64748b;">' + hrEsc(r.branch) + ' &bull; ' + hrEsc(r.role) + '</div>' + (r.remark ? ('<div style="font-size:10.5px;color:#0369a1;">' + hrEsc(r.remark) + '</div>') : '') + '</td>' +
+        '<td style="padding:7px 8px;">' + r.slotCount + ' (' + r.totalHrs + 'h)</td>' +
+        '<td style="padding:7px 8px;">' + r.weightedPresent + ' + ' + r.paidOffs + '</td>' +
+        '<td style="padding:7px 8px;">' + r.totalLates + (r.lateAbsentDays > 0 ? (' <strong style="color:#dc2626;">(-' + r.lateAbsentDays + 'd)</strong>') : '') + '</td>' +
+        '<td style="padding:7px 8px;font-weight:800;">' + r.payableDays + '</td>' +
+        '<td style="padding:7px 8px;">&#8377;' + Math.round(r.baseSalary).toLocaleString('en-IN') + (r.petrol > 0 ? (' + ' + r.petrol) : '') + '</td>' +
+        '<td style="padding:7px 8px;color:#4f46e5;">' + (r.pfDeduction > 0 ? ('&#8377;' + Math.round(r.pfDeduction).toLocaleString('en-IN')) : '—') + '</td>' +
+        '<td style="padding:7px 8px;font-weight:800;color:#059669;">&#8377;' + Math.round(r.finalBankNet).toLocaleString('en-IN') + '</td>' +
+      '</tr>';
+    }
+    html += '</tbody></table></div>';
+    wrap.innerHTML = html;
+  }
+
+  function triggerCsvDownload(filename, csvText) {
+    if (typeof showToast === 'function') showToast('Security Policy (v18.4): Bulk CSV downloads are disabled.', 'error');
+  }
+
+  /* Global Window Handlers */
+  window._hrpSwitchTab = function(t) {
+    if (hrState.qrTimer) { clearInterval(hrState.qrTimer); hrState.qrTimer = null; }
+    hrState.activeTab = t;
+    renderHrConsoleDom();
+  };
+  window._hrpChangeMonth = function(m) {
+    hrState.monthTag = m;
+    openStaffAttendanceConsole(true, false);
+  };
+  window._hrpRefresh = function() {
+    openStaffAttendanceConsole(true, false);
+  };
+  window._hrpPunchSlot = function(idx) {
+    var sl = hrState.boot && hrState.boot.mySlots ? hrState.boot.mySlots[idx] : null;
+    if (!sl) return;
+    var pinEl = document.getElementById('hrpPin_' + idx);
+    var pin = pinEl ? pinEl.value.trim() : '';
+    var sendRpc = function(lat, lng) {
+      google.script.run
+        .withSuccessHandler(function(res) {
+          hrToast(res.message || 'Attendance marked!', 'success');
+          openStaffAttendanceConsole(true, false);
+        })
+        .withFailureHandler(function(err) {
+          hrToast(err && err.message ? err.message : String(err), 'error');
+        })
+        .submitStaffSlotPunch(state.creds, { sheetRow: sl.sheetRow, lat: lat, lng: lng, branchPin: pin });
+    };
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        function(pos) { sendRpc(pos.coords.latitude, pos.coords.longitude); },
+        function() { sendRpc(null, null); },
+        { enableHighAccuracy: true, timeout: 6000, maximumAge: 0 }
+      );
+    } else {
+      sendRpc(null, null);
+    }
+  };
+  window._hrpLoadQrPin = function(branch) {
+    hrState.qrBranch = branch;
+    if (hrState.qrTimer) { clearInterval(hrState.qrTimer); hrState.qrTimer = null; }
+    var fetchPin = function() {
+      google.script.run
+        .withSuccessHandler(function(res) {
+          var box = document.getElementById('hrpQrPinBox');
+          var cd = document.getElementById('hrpQrCountdown');
+          if (box) box.textContent = res.pin;
+          var secs = res.secondsLeft || 60;
+          if (hrState.qrTimer) clearInterval(hrState.qrTimer);
+          hrState.qrTimer = setInterval(function() {
+            secs--;
+            if (secs <= 0) {
+              clearInterval(hrState.qrTimer);
+              hrState.qrTimer = null;
+              fetchPin();
+              return;
+            }
+            var cdNow = document.getElementById('hrpQrCountdown');
+            if (cdNow) cdNow.textContent = 'Rotates automatically in ' + secs + 's (' + res.branch + ')';
+          }, 1000);
+        })
+        .hrGetBranchLiveQrCode(state.creds, branch);
+    };
+    fetchPin();
+  };
+  window._hrpSubmitRevision = function() {
+    var payload = {
+      empCode: document.getElementById('revCode').value,
+      staffName: document.getElementById('revName').value,
+      branch: document.getElementById('revBranch').value,
+      effectiveDate: document.getElementById('revDate').value,
+      oldTiming: document.getElementById('revOldT').value,
+      oldHrs: document.getElementById('revOldH').value,
+      newTiming: document.getElementById('revNewT').value,
+      newHrs: document.getElementById('revNewH').value,
+      oldSalary: document.getElementById('revOldSal').value,
+      newSalary: document.getElementById('revNewSal').value
+    };
+    google.script.run
+      .withSuccessHandler(function(res) { hrToast(res.message, 'success'); })
+      .withFailureHandler(function(err) { hrToast(err && err.message ? err.message : String(err), 'error'); })
+      .submitStructuredShiftRevisionRpc(state.creds, payload);
+  };
+  window._hrpSyncGoogleMaps = function() {
+    hrToast('Syncing all 39 Jaipur, Kota, Kalkaji, Dausa & outstation Google Maps pins (100m radius)...', 'info');
+    google.script.run
+      .withSuccessHandler(function(res) {
+        hrToast(res.message || 'Synced 39 Google Maps pins at 100m radius!', 'success');
+      })
+      .withFailureHandler(function(err) { hrToast(err && err.message ? err.message : String(err), 'error'); })
+      .syncHqGoogleMapsLocationsRpc(state.creds);
+  };
+  window._hrpRunSanitize = function() {
+    hrToast('Cleaning drag-fill codes & locking dropdowns for ' + hrState.monthTag + '...', 'info');
+    google.script.run
+      .withSuccessHandler(function(res) {
+        hrToast('Repaired ' + res.repairedCells + ' dirty cells & fixed Row-1 SUM formulas across ' + res.activeRows + ' rows!', 'success');
+      })
+      .withFailureHandler(function(err) { hrToast(err && err.message ? err.message : String(err), 'error'); })
+      .runHqAttendanceSanitizerRpc(state.creds, hrState.monthTag);
+  };
+  window._hrpRunPayroll = function(writeFlag) {
+    var wrap = document.getElementById('hrpHqResultWrap');
+    if (wrap) wrap.innerHTML = '<div style="padding:14px;font-weight:700;color:#0284c7;">Computing multi-branch hour-weighted rollup &amp; 5-Lates rule for ' + hrEsc(hrState.monthTag) + '...</div>';
+    google.script.run
+      .withSuccessHandler(function(res) {
+        hrState.hqPayrollPreview = res;
+        renderHqPayrollTableDom(res);
+        if (writeFlag) hrToast('Wrote ' + res.uniqueStaff + ' clean payout rows to Salary - 2026 -> ' + res.salaryTabName + '!', 'success');
+      })
+      .withFailureHandler(function(err) { hrToast(err && err.message ? err.message : String(err), 'error'); })
+      .runHqInstantPayrollRpc(state.creds, hrState.monthTag, writeFlag);
+  };
+  window._hrpExportPfCsv = function() {
+    google.script.run
+      .withSuccessHandler(function(res) {
+        triggerCsvDownload(res.filename, res.csvContent);
+        hrToast('Exported ' + res.rowCount + ' PF/ESI Partner rows (+ saved tab ' + res.partnerTabName + ')!', 'success');
+      })
+      .withFailureHandler(function(err) { hrToast(err && err.message ? err.message : String(err), 'error'); })
+      .exportHqPfEsiPartnerPackRpc(state.creds, hrState.monthTag);
+  };
+  window._hrpExportBankCsv = function() {
+    google.script.run
+      .withSuccessHandler(function(res) {
+        triggerCsvDownload(res.filename, res.csvContent);
+        hrToast('Downloaded Bank NEFT CSV for ' + res.readyCount + ' verified payouts!', 'success');
+      })
+      .withFailureHandler(function(err) { hrToast(err && err.message ? err.message : String(err), 'error'); })
+      .exportHqBankNeftCsvRpc(state.creds, hrState.monthTag);
+  };
+
+  /* Auto-mount as soon as SamyakPortalUI DOM is ready */
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', ensureMountedInPortal);
+  } else {
+    ensureMountedInPortal();
+  }
+  setInterval(ensureMountedInPortal, 1500);
+})();
+</script>

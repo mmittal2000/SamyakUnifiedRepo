@@ -1,0 +1,649 @@
+<!DOCTYPE html><html><head>
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png?v=652">
+<link rel="shortcut icon" type="image/x-icon" href="/favicon.ico?v=652">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=652">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg?v=652">
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Samyak Staff Hiring Requisition Form</title><style>body{font-family:Inter,system-ui,sans-serif;background:#f8fafc;color:#0f172a;margin:0;padding:20px}.card{max-width:680px;margin:0 auto;background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:24px;box-shadow:0 6px 24px rgba(15,23,42,.06)}h1{margin:0 0 6px;font-size:20px}p.sub{margin:0 0 18px;color:#475569;font-size:13px}label{display:block;font-size:12px;font-weight:700;margin:12px 0 4px;color:#334155}input,select,textarea{width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #cbd5e1;border-radius:10px;font-size:14px}.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:600px){.row{grid-template-columns:1fr}}button{margin-top:16px;width:100%;padding:12px;border:0;border-radius:10px;background:#0f172a;color:#fff;font-weight:700;font-size:14px;cursor:pointer}.msg{margin-top:14px;padding:12px;border-radius:10px;font-size:13px;display:none}.ok{background:#ecfdf5;color:#065f46;border:1px solid #a7f3d0}.err{background:#fef2f2;color:#991b1b;border:1px solid #fecaca}</style><script id="smykThemeBootV712">
+(function(){
+  function resolveThemeV712(pref){
+    var p = String(pref || 'SYSTEM').toUpperCase();
+    if (p === 'DARK') return 'dark';
+    if (p === 'LIGHT') return 'light';
+    if (p === 'AUTO_TIME') {
+      var mins = new Date().getHours() * 60 + new Date().getMinutes();
+      return (mins >= 18 * 60 + 30 || mins < 6 * 60 + 30) ? 'dark' : 'light';
+    }
+    try {
+      if (window.matchMedia) {
+        var mqDark = window.matchMedia('(prefers-color-scheme: dark)');
+        var mqLight = window.matchMedia('(prefers-color-scheme: light)');
+        if (mqDark && mqDark.matches) return 'dark';
+        if (mqLight && mqLight.matches) return 'light';
+      }
+    } catch (_e) {}
+    var m2 = new Date().getHours() * 60 + new Date().getMinutes();
+    return (m2 >= 18 * 60 + 30 || m2 < 6 * 60 + 30) ? 'dark' : 'light';
+  }
+  window.__resolveSamyakThemeV712 = resolveThemeV712;
+  var saved = 'SYSTEM';
+  try { saved = window.localStorage.getItem('smyk_theme_pref') || 'SYSTEM'; } catch (_eLs) {}
+  var active = resolveThemeV712(saved);
+  document.documentElement.setAttribute('data-theme', active);
+  document.documentElement.setAttribute('data-theme-pref', saved);
+  document.documentElement.style.colorScheme = active;
+})();
+</script>
+<style id="smykGatewayDarkV712">
+html[data-theme="dark"] body { background: #0b1120 !important; color: #f1f5f9 !important; }
+html[data-theme="dark"] .card, html[data-theme="dark"] form, html[data-theme="dark"] [style*="background:#fff"], html[data-theme="dark"] [style*="background: #fff"] {
+  background: #131d31 !important; color: #f1f5f9 !important; border-color: #293548 !important;
+}
+html[data-theme="dark"] input, html[data-theme="dark"] select, html[data-theme="dark"] textarea {
+  background: #0f172a !important; color: #f8fafc !important; border-color: #334155 !important;
+}
+</style>
+</head><body><div class="card"><h1>Samyak Staff Hiring Requisition</h1><p class="sub">Submit a confidential hiring request directly to HR &amp; Leadership. Existing requisitions remain private.</p><div class="row"><div><label>Your Portal Gmail *</label><input id="hEmail" type="email" placeholder="yourname@gmail.com"></div><div><label>Branch *</label><input id="hBranch" placeholder="e.g. RJ - Jaipur - Vaishali Nagar"></div></div><div class="row"><div><label>Role / Position Needed *</label><input id="hRole" placeholder="e.g. Python Trainer / Counselor"></div><div><label>Openings *</label><input id="hCount" type="number" min="1" max="20" value="1"></div></div><div class="row"><div><label>Employment Type</label><select id="hType"><option value="Full-Time">Full-Time</option><option value="Part-Time / Visiting">Part-Time / Visiting</option><option value="Internship">Internship</option></select></div><div><label>Urgency</label><select id="hUrgency"><option value="Urgent (Within 7 Days)">Urgent (Within 7 Days)</option><option value="Normal (15-30 Days)">Normal (15-30 Days)</option></select></div></div><label>Skills / Remarks</label><textarea id="hNotes" rows="3" placeholder="Required skills, shift timing, or replacement note"></textarea><button id="hSubmitBtn" type="button" onclick="submitHiringV273()">Submit Hiring Requisition</button><div id="hMsg" class="msg"></div><p style="margin-top:14px;font-size:12px;color:#64748b">Need the full portal? <a href="__SMYK_EXEC_BRIDGE_URL__">Open Samyak One Portal</a></p></div><script>var EXEC_URL="__SMYK_EXEC_BRIDGE_URL__";function showHMsg(t,ok){var m=document.getElementById("hMsg");m.className="msg "+(ok?"ok":"err");m.textContent=t;m.style.display="block";}function submitHiringV273(){var b=document.getElementById("hSubmitBtn");var email=(document.getElementById("hEmail").value||"").trim();var branch=(document.getElementById("hBranch").value||"").trim();var role=(document.getElementById("hRole").value||"").trim();if(!email||!branch||!role){showHMsg("Please enter your Gmail, Branch, and Role Needed.",false);return;}var sessTok="";try{var raw=localStorage.getItem("samyak_one_session_v59");if(raw){var o=JSON.parse(raw);sessTok=o.sessionToken||o.token||"";}}catch(e){}var payload={branch:branch,roleTitle:role,positionTitle:role,openings:Number(document.getElementById("hCount").value)||1,employmentType:document.getElementById("hType").value,urgency:document.getElementById("hUrgency").value,notes:document.getElementById("hNotes").value,submittedByEmail:email};var creds={email:email,sessionToken:sessTok};b.disabled=true;b.textContent="Submitting...";if(window.google&&google.script&&google.script.run){google.script.run.withSuccessHandler(function(r){b.disabled=false;b.textContent="Submit Hiring Requisition";if(r&&r.ok){showHMsg(r.message||"Hiring requisition submitted cleanly to HR.",true);}else{showHMsg((r&&(r.error||r.message))||"Could not submit requisition.",false);}}).withFailureHandler(function(err){b.disabled=false;b.textContent="Submit Hiring Requisition";showHMsg(err&&err.message?err.message:"Submission failed.",false);}).submitBlindHiringRequisitionV271(creds,payload);return;}fetch(EXEC_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({workerAction:"V205_UNIVERSAL_RPC_FALLBACK",fnName:"submitBlindHiringRequisitionV271",args:[creds,payload]})}).then(function(r){return r.json();}).then(function(j){b.disabled=false;b.textContent="Submit Hiring Requisition";var res=j&&j.rpcResult?j.rpcResult:j;if(j&&j.ok&&res&&res.ok){showHMsg(res.message||"Hiring requisition submitted cleanly to HR.",true);}else{showHMsg((j&&j.rpcError)||(res&&(res.error||res.message))||"Could not submit requisition.",false);}}).catch(function(){b.disabled=false;b.textContent="Submit Hiring Requisition";showHMsg("Network error. Please retry.",false);});}</script><style id="smykHrPayPrivV268Css">
+body.smyk-hr-money-locked-v268 [data-hr-money-only="1"],
+body.smyk-hr-money-locked-v268 [data-tab-key="Main_Data_Sync_2026_12_04"],
+body.smyk-hr-money-locked-v268 [data-tab-key="_Missing_Portal_Staff_Sync"],
+body.smyk-hr-money-locked-v268 [data-tab-key="_Onboarding_Salary_Audit_V231"],
+body.smyk-hr-money-locked-v268 [data-subtab="Hiring"],
+body.smyk-hr-money-locked-v268 [data-worksheet="Hiring"],
+body.smyk-hr-money-locked-v268 .smyk-v268-hidden-col,
+body.smyk-hr-money-locked-v268 .smyk-v268-hidden-row,
+body.smyk-hr-money-locked-v268 .smyk-v268-hidden-pill {
+  display: none !important;
+}
+.smyk-v268-blind-note {
+  font-size: 12px;
+  color: #475569;
+  margin-top: 4px;
+  line-height: 1.35;
+}
+</style>
+<script id="smykHrPayPrivV268Js">
+window.__SMYK_KEEP_INLINE_V268_HRPRIV__ = 1;
+(function(){
+  if (window.__SMYK_HR_PRIV_CLIENT_V268__) return;
+  window.__SMYK_HR_PRIV_CLIENT_V268__ = true;
+  var CACHE_EPOCH_KEY = "SMYK_HR_PRIV_PURGE_V268_1";
+  var PRIV_TOKENS = {
+    "superadmin":1,"super-admin":1,"super admin":1,"cmd":1,"owner":1,"founder":1,
+    "admin":1,"administrator":1,"sub-admin":1,"subadmin":1,"sub admin":1,
+    "hr":1,"human resources":1,"hr head":1,"hr admin":1,"hr manager":1,"hr operations":1,
+    "payroll":1,"payroll admin":1,"payroll head":1,"payroll manager":1,
+    "account":1,"accounts":1,"accountant":1,"accounts head":1,"finance":1
+  };
+  function hasPrivRole(rRaw) {
+    var s = String(rRaw || "").toLowerCase().trim();
+    if (!s) return false;
+    var parts = s.split(/[+,\/|;&]+/);
+    for (var i = 0; i < parts.length; i++) {
+      var t = parts[i].replace(/\s+/g, " ").trim();
+      if (!t) continue;
+      if (PRIV_TOKENS[t]) return true;
+      if (t.indexOf("superadmin") !== -1 || t.indexOf("sub-admin") !== -1 || t.indexOf("subadmin") !== -1) return true;
+      if (t === "hr" || /^hr\b/.test(t) || /\bhr$/.test(t)) return true;
+      if (t.indexOf("payroll") !== -1 || t.indexOf("account") !== -1 || t === "finance") return true;
+    }
+    return false;
+  }
+  function getActiveEffectiveRole() {
+    try {
+      var va = window.viewAsRole || window.__viewAsRole || (window.state && window.state.viewAsRole) || (window.appState && window.appState.viewAsRole);
+      if (va) return String(va);
+      var vaSel = document.getElementById("viewAsSelect") || document.getElementById("adminViewAsRole");
+      if (vaSel && vaSel.value && vaSel.value !== "SELF" && vaSel.value !== "") return String(vaSel.value);
+      var u = window.currentUser || (window.state && window.state.user) || (window.appState && window.appState.user) || window.__SMYK_USER__;
+      if (u) {
+        if (u.canViewHrPayrollMoney === true && !va) return String(u.roleDisplay || u.role || "HR");
+        if (u.canViewHrPayrollMoney === false) return String(u.viewAsRole || u.roleDisplay || u.role || "Branch");
+        return String(u.viewAsRole || u.roleDisplay || u.rawRole || u.role || "");
+      }
+      var lsU = localStorage.getItem("smyk_user") || localStorage.getItem("SMYK_USER_SESSION");
+      if (lsU) {
+        var pu = JSON.parse(lsU);
+        if (pu) return String(pu.viewAsRole || pu.roleDisplay || pu.role || "");
+      }
+    } catch (_e) {}
+    return "";
+  }
+  function isViewerAuthorized() {
+    return hasPrivRole(getActiveEffectiveRole());
+  }
+  function purgeStaleClientCachesOnce() {
+    try {
+      if (localStorage.getItem(CACHE_EPOCH_KEY) === "1") return;
+      var rm = [];
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i) || "";
+        if (/(Hiring|Main_Data_Sync|Missing_Portal|TimeSalary|Onboarding|HrOps|ExtFaculty|INFO_GRIDS|HUB_GRIDS|SMYK_TURBO)/i.test(k)) {
+          rm.push(k);
+        }
+      }
+      for (var j = 0; j < rm.length; j++) localStorage.removeItem(rm[j]);
+      if (window.indexedDB && indexedDB.deleteDatabase) {
+        try { indexedDB.deleteDatabase("SMYK_TURBO_IDB_V245"); } catch (_e2) {}
+      }
+      localStorage.setItem(CACHE_EPOCH_KEY, "1");
+    } catch (_e) {}
+  }
+  var RESTRICTED_PILL_TEXT_RE = /^(Hiring|Main Data Sync.*|Missing on Portal.*|Salary Audit.*|Payroll.*|Salary Revisions.*|NEFT Staging.*|Hisab Kitab.*)$/i;
+  var HR_CONTAINER_HINT_RE = /(Time & Salary|Staff Onboarding|Onboarding HQ|HR & Payroll|Attendance & Pay|External Faculty|Smart Hiring|Candidate Bank|Samyak Information)/i;
+  var MONEY_COL_HDR_RE = /^(Salary|Monthly Salary.*|Base Salary.*|Net Salary.*|Old Salary.*|Master Salary.*|Current Salary.*|Approved Pay.*|Expected Pay.*|Hourly Rate.*|Per[- ]Hour.*|Faculty Payout.*|Payout.*|Fee Share.*|TDS.*|PF & ESI.*|Diff \(Rs\.?\))$/i;
+  var UNCOMMITTED_CELL_RE = /\b(Pending Approval|Pending Update|Under Process|Under Review|Unverified|Discrepancy|RATE_MISSING|COMPLETELY_MISSING_FROM_PORTAL|ONBOARDED_DB_ONLY|PENDING_SUBADMIN|PENDING_QR_ADVANCE|On Hold)\b/i;
+  function enforceBlindSalaryForms(root) {
+    var inputs = (root || document).querySelectorAll("input, select, textarea");
+    for (var i = 0; i < inputs.length; i++) {
+      var el = inputs[i];
+      var idNm = String((el.id || "") + " " + (el.name || "") + " " + (el.getAttribute("data-field") || ""));
+      if (/(oldSalary|currentSalary|masterSalary|existingSalary|perHourSalary|hourlyRate)/i.test(idNm)) {
+        el.value = "";
+        var wrapOld = el.closest(".form-group, .field-wrap, .ts231-field, label, div");
+        if (wrapOld && wrapOld.querySelectorAll("input,select,textarea").length === 1) {
+          wrapOld.classList.add("smyk-v268-hidden-pill");
+        } else {
+          el.classList.add("smyk-v268-hidden-pill");
+        }
+        continue;
+      }
+      if (/(salary|expectedPay|newSalary|monthlyPay)/i.test(idNm) && el.tagName === "INPUT" && el.type !== "hidden" && el.type !== "checkbox" && el.type !== "radio") {
+        if (el.readOnly || el.disabled) {
+          el.value = "";
+        }
+        if (!el.getAttribute("data-v268-blind-bound")) {
+          el.setAttribute("data-v268-blind-bound", "1");
+          if (el.value && !el.matches(":focus")) el.value = "";
+          el.setAttribute("autocomplete", "off");
+          el.setAttribute("placeholder", "Enter monthly amount for HR / Accounts verification");
+          var noteId = (el.id || "sal") + "_v268Note";
+          if (!document.getElementById(noteId) && el.parentNode) {
+            var note = document.createElement("div");
+            note.id = noteId;
+            note.className = "smyk-v268-blind-note";
+            note.textContent = "Confidential — visible only to HR, Payroll, Accounts, and Admins.";
+            el.parentNode.appendChild(note);
+          }
+        }
+      }
+    }
+  }
+  function scrubLockedDom() {
+    if (!document.body) return;
+    var auth = isViewerAuthorized();
+    if (auth) {
+      document.body.classList.remove("smyk-hr-money-locked-v268");
+      var prevHidden = document.querySelectorAll(".smyk-v268-hidden-col, .smyk-v268-hidden-row, .smyk-v268-hidden-pill");
+      for (var p = 0; p < prevHidden.length; p++) {
+        prevHidden[p].classList.remove("smyk-v268-hidden-col", "smyk-v268-hidden-row", "smyk-v268-hidden-pill");
+      }
+      return;
+    }
+    document.body.classList.add("smyk-hr-money-locked-v268");
+    var pills = document.querySelectorAll("#subTabsBar button, #subTabsBar .sub-tab, #smykMegaMenuPopV231 button, #smykMegaMenuPopV231 a, .nav-pill, .tab-pill, [role=tab]");
+    for (var b = 0; b < pills.length; b++) {
+      var txt = String(pills[b].textContent || "").replace(/\s+/g, " ").trim();
+      if (RESTRICTED_PILL_TEXT_RE.test(txt)) {
+        pills[b].classList.add("smyk-v268-hidden-pill");
+      }
+    }
+    enforceBlindSalaryForms(document);
+    var tables = document.querySelectorAll("#portalApp table, .modal table, .drawer table");
+    for (var t = 0; t < tables.length; t++) {
+      var tbl = tables[t];
+      var ctxNode = tbl.closest("section, .card, .panel, .modal-content, #portalApp") || tbl.parentElement;
+      var ctxHead = ctxNode ? String((ctxNode.querySelector("h1,h2,h3,h4,.card-title,.section-title") || {}).textContent || "") : "";
+      var ths = tbl.querySelectorAll("thead th, tr:first-child th");
+      if (!ths.length) continue;
+      var hdrJoined = "";
+      for (var h0 = 0; h0 < ths.length; h0++) hdrJoined += " " + String(ths[h0].textContent || "");
+      var isHrTable = HR_CONTAINER_HINT_RE.test(ctxHead) || /(Emp[ _-]*Code|Shift[ _-]*Timing|Payroll|Base[ _-]*Salary|Per[ _-]*Hour|Faculty[ _-]*Payout|Portal[ _-]*Gap|Master[ _-]*Salary)/i.test(hdrJoined);
+      if (!isHrTable) continue;
+      var hideIdx = {};
+      for (var h = 0; h < ths.length; h++) {
+        var hTxt = String(ths[h].textContent || "").replace(/\s+/g, " ").trim();
+        if (MONEY_COL_HDR_RE.test(hTxt) || /(Salary|Per[- ]Hour|Hourly Rate|Payout|Expected Pay|Approved Pay|PF & ESI|194J|TDS)/i.test(hTxt)) {
+          hideIdx[h] = true;
+          ths[h].classList.add("smyk-v268-hidden-col");
+        }
+      }
+      var rows = tbl.querySelectorAll("tbody tr");
+      for (var r = 0; r < rows.length; r++) {
+        var tr = rows[r];
+        var rTxt = String(tr.textContent || "");
+        if (UNCOMMITTED_CELL_RE.test(rTxt)) {
+          tr.classList.add("smyk-v268-hidden-row");
+          continue;
+        }
+        var tds = tr.children;
+        for (var cIdx in hideIdx) {
+          if (tds[cIdx]) tds[cIdx].classList.add("smyk-v268-hidden-col");
+        }
+      }
+    }
+  }
+  var rafId = 0;
+  function scheduleScrub() {
+    if (document.hidden || rafId) return;
+    rafId = (window.requestAnimationFrame || setTimeout)(function(){
+      rafId = 0;
+      scrubLockedDom();
+    }, 16);
+  }
+  purgeStaleClientCachesOnce();
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", function(){ scrubLockedDom(); });
+  } else {
+    scrubLockedDom();
+  }
+  if (typeof MutationObserver !== "undefined") {
+    var mo = new MutationObserver(function(){ scheduleScrub(); });
+    var attachMo = function(){
+      if (document.body) mo.observe(document.body, { childList: true, subtree: true });
+    };
+    if (document.body) attachMo(); else document.addEventListener("DOMContentLoaded", attachMo);
+  }
+  document.addEventListener("change", function(ev){
+    var t = ev && ev.target;
+    if (t && (t.id === "viewAsSelect" || t.id === "adminViewAsRole")) scrubLockedDom();
+  }, true);
+})();
+</script>
+
+<style id="smykHiringFormServiceV271Css">
+.hf271-wrap{max-width:980px;margin:0 auto;padding:6px 2px 24px;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:#0f172a;}
+.hf271-hero{background:linear-gradient(135deg,#0f172a 0%,#1e3a8a 100%);color:#fff;border-radius:14px;padding:16px 20px;margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;}
+.hf271-hero h3{margin:0 0 4px;font-size:17px;font-weight:800;color:#fff;}
+.hf271-hero p{margin:0;font-size:12.5px;color:#dbeafe;}
+.hf271-tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;}
+.hf271-tab{border:1.5px solid #cbd5e1;background:#fff;color:#1e293b;padding:8px 15px;border-radius:999px;font-size:12.5px;font-weight:700;cursor:pointer;transition:all .15s;}
+.hf271-tab.active{background:#1d4ed8;color:#fff;border-color:#1d4ed8;box-shadow:0 2px 8px rgba(29,78,216,.22);}
+.hf271-card{background:#fff;border:1.5px solid #cbd5e1;border-radius:14px;padding:18px;margin-bottom:14px;box-shadow:0 1px 3px rgba(15,23,42,.04);}
+.hf271-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;}
+.hf271-field label{display:block;font-size:12px;font-weight:700;color:#334155;margin-bottom:5px;}
+.hf271-field input,.hf271-field select,.hf271-field textarea{width:100%;box-sizing:border-box;padding:9px 11px;border:1.5px solid #cbd5e1;border-radius:9px;font-size:13px;color:#0f172a;background:#fff;}
+.hf271-field input:focus,.hf271-field select:focus,.hf271-field textarea:focus{outline:none;border-color:#2563eb;box-shadow:0 0 0 3px rgba(37,99,235,.12);}
+.hf271-hint{font-size:11px;color:#64748b;margin-top:3px;}
+.hf271-btn-primary{background:#1d4ed8;color:#fff;border:none;padding:10px 20px;border-radius:10px;font-size:13px;font-weight:800;cursor:pointer;}
+.hf271-btn-primary:hover{background:#1e40af;}
+.hf271-btn-primary:disabled{opacity:.6;cursor:not-allowed;}
+.hf271-btn-ghost{background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.32);padding:7px 13px;border-radius:9px;font-size:12px;font-weight:700;cursor:pointer;}
+.hf271-msg{padding:11px 14px;border-radius:10px;font-size:12.5px;font-weight:700;margin-bottom:12px;display:none;}
+.hf271-msg.ok{display:block;background:#dcfce7;border:1px solid #86efac;color:#166534;}
+.hf271-msg.err{display:block;background:#fee2e2;border:1px solid #fca5a5;color:#991b1b;}
+.hf271-tbl{width:100%;border-collapse:collapse;font-size:12.5px;}
+.hf271-tbl th{background:#f8fafc;color:#475569;text-align:left;padding:8px 10px;border-bottom:1.5px solid #e2e8f0;font-weight:800;}
+.hf271-tbl td{padding:8px 10px;border-bottom:1px solid #f1f5f9;}
+.hf271-pill{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;background:#dbeafe;color:#1e40af;}
+</style>
+<script id="smykHiringFormServiceV271Js">
+window.__SMYK_HF271_KEEP_INLINE__ = 1; void (function(){
+  if (window.__SMYK_HF271_BOOTED__) return;
+  window.__SMYK_HF271_BOOTED__ = true;
+
+  var HF271 = { boot: null, loading: false, activeTab: "REQ", submitting: false, bannerMsg: "", bannerKind: "" };
+
+  function esc271_(v) {
+    return String(v === null || v === undefined ? "" : v)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  }
+
+  function isPublicOrStudentView271_() {
+    var qs = String((window.location && window.location.search) || "").toLowerCase();
+    if (/form=(certificate|pulse|admission|paydue|online_due|due_fee|walkin|free_woman|loi)|classroom=1|alumni=/.test(qs)) return true;
+    if (typeof state !== "undefined" && state && state.user) {
+      var rl = String(state.user.role || "").toUpperCase();
+      if (/\b(STUDENT|ALUMNI|GUEST)\b/.test(rl)) return true;
+    }
+    return false;
+  }
+
+  function ensureHiringInFormsList271_() {
+    if (typeof state === "undefined" || !state || !Array.isArray(state.forms) || isPublicOrStudentView271_()) return -1;
+    for (var i = 0; i < state.forms.length; i++) {
+      if (state.forms[i] && state.forms[i].key === "hiring") {
+        state.forms[i].label = "Hiring Form";
+        state.forms[i].brandOwnedOnly = false;
+        state.forms[i].embeddable = true;
+        return i;
+      }
+    }
+    state.forms.push({ key: "hiring", label: "Hiring Form", url: "#in-portal-hiring", brandOwnedOnly: false, embeddable: true });
+    return state.forms.length - 1;
+  }
+
+  window.openInPortalHiringFormV271 = function(optSubTab, optFormIdx) {
+    if (optSubTab === "EXT" || optSubTab === "REQ") HF271.activeTab = optSubTab;
+    var idx = (typeof optFormIdx === "number" && optFormIdx >= 0) ? optFormIdx : ensureHiringInFormsList271_();
+    if (typeof state !== "undefined" && state) {
+      if (state.workspace !== "ops" && typeof window.switchWorkspace === "function") {
+        try { window.switchWorkspace("ops"); } catch (_eWs) {}
+      }
+      if (state.subTab !== "forms_suite" && typeof window.switchSubTab === "function") {
+        try { window.switchSubTab("forms_suite"); } catch (_eSt) {}
+      }
+      if (idx >= 0 && state.forms && state.forms[idx]) {
+        state.activeFormObj = state.forms[idx];
+      }
+    }
+    if (typeof window.ensureFormsInnerTabStripV123_ === "function") {
+      try { window.ensureFormsInnerTabStripV123_(); } catch (_eStrip) {}
+    }
+    document.querySelectorAll("#formsInnerPillsV123 .smyk-fpill-v123").forEach(function(b) { b.classList.remove("active"); });
+    if (idx >= 0) {
+      var pill = document.getElementById("sub_form_" + idx);
+      if (pill) pill.classList.add("active");
+    }
+    var fhb = document.getElementById("formsHeaderBar"); if (fhb) fhb.style.display = "flex";
+    var backB = document.getElementById("allFormsBackBtn"); if (backB) backB.style.display = "inline-flex";
+    var newTB = document.getElementById("openFormNewTabBtn"); if (newTB) newTB.style.display = "none";
+    var relB = document.getElementById("reloadFormBtn"); if (relB) relB.style.display = "none";
+    var ttl = document.getElementById("activeFormTitle"); if (ttl) ttl.textContent = "Staff & Trainer Hiring Form";
+    var sub = document.getElementById("activeFormSub"); if (sub) sub.textContent = "Submit a new branch staff or trainer requirement, or log an external trainer batch.";
+    var wrap = document.getElementById("formsFrameWrap");
+    if (wrap) renderHiringFormDom271_(wrap);
+  };
+
+  function loadHiringBootstrap271_(forceReload) {
+    if (HF271.loading) return;
+    HF271.loading = true;
+    var wrap = document.getElementById("formsFrameWrap");
+    if (wrap && !HF271.boot) {
+      wrap.innerHTML = "<div class=\"hf271-wrap\"><div class=\"hf271-card\" style=\"text-align:center;padding:28px;color:#475569;font-weight:600;\">Loading Hiring Form...</div></div>";
+    }
+    var creds = (typeof state !== "undefined" && state && state.creds) ? state.creds : {};
+    if (!(window.google && google.script && google.script.run)) {
+      HF271.loading = false;
+      HF271.boot = { branches: (typeof state !== "undefined" && state && state.branches) || [], courses: [], recentRequests: [], isHrOrAdmin: false };
+      if (wrap) renderHiringFormDom271_(wrap);
+      return;
+    }
+    google.script.run
+      .withSuccessHandler(function(res) {
+        HF271.loading = false;
+        HF271.boot = res || { branches: [], courses: [], recentRequests: [] };
+        var w2 = document.getElementById("formsFrameWrap");
+        if (w2 && state && state.activeFormObj && state.activeFormObj.key === "hiring") renderHiringFormDom271_(w2);
+      })
+      .withFailureHandler(function(err) {
+        HF271.loading = false;
+        HF271.boot = { branches: (typeof state !== "undefined" && state && state.branches) || [], courses: [], recentRequests: [], isHrOrAdmin: false };
+        HF271.bannerKind = "err";
+        HF271.bannerMsg = (err && err.message) ? err.message : String(err);
+        var w2 = document.getElementById("formsFrameWrap");
+        if (w2) renderHiringFormDom271_(w2);
+      })
+      .getBlindHiringFormBootstrapV271(creds);
+  }
+
+  function renderHiringFormDom271_(wrap) {
+    if (!HF271.boot) {
+      loadHiringBootstrap271_(false);
+      return;
+    }
+    var b = HF271.boot;
+    var brList = (b.branches && b.branches.length) ? b.branches : ((typeof state !== "undefined" && state && state.branches) || []);
+    var brOpts = brList.length
+      ? brList.map(function(x) { return "<option value=\"" + esc271_(x) + "\">" + esc271_(x) + "</option>"; }).join("")
+      : "<option value=\"\">Select Branch</option>";
+    var crsList = (b.courses && b.courses.length) ? b.courses : [];
+    var dlHtml = "<datalist id=\"hf271CourseList\">" + crsList.map(function(c) { return "<option value=\"" + esc271_(c) + "\">"; }).join("") + "</datalist>";
+
+    var hrBtnHtml = (b.isHrOrAdmin && typeof window.openSamyakSuperSuiteV140 === "function")
+      ? "<button type=\"button\" class=\"hf271-btn-ghost\" onclick=\"window.openSamyakSuperSuiteV140('HIRING')\">Open HR Hiring Board &rarr;</button>"
+      : "";
+
+    var msgCls = HF271.bannerMsg ? ("hf271-msg " + (HF271.bannerKind === "err" ? "err" : "ok")) : "hf271-msg";
+    var formHtml = "";
+    if (HF271.activeTab === "REQ") {
+      formHtml =
+        "<div class=\"hf271-card\">" +
+          "<div class=\"hf271-grid\">" +
+            "<div class=\"hf271-field\"><label>Branch *</label><select id=\"hf271ReqBranch\">" + brOpts + "</select></div>" +
+            "<div class=\"hf271-field\"><label>Role Needed *</label><select id=\"hf271ReqRole\"><option value=\"Faculty / Trainer\">Faculty / Trainer</option><option value=\"Academic Counselor\">Academic Counselor</option><option value=\"Telecaller\">Telecaller</option><option value=\"Branch Manager\">Branch Manager</option><option value=\"Support / Admin Staff\">Support / Admin Staff</option></select></div>" +
+            "<div class=\"hf271-field\"><label>Employment Type *</label><select id=\"hf271ReqType\"><option value=\"Salaried Part Time\">Part-Time Salaried</option><option value=\"Salaried Full Time\">Full-Time Salaried</option><option value=\"External\">External Trainer (Per Batch)</option><option value=\"Online Live\">Online Live Trainer</option></select></div>" +
+            "<div class=\"hf271-field\"><label>Course / Subject or Role Details *</label><input id=\"hf271ReqCourse\" list=\"hf271CourseList\" autocomplete=\"off\" placeholder=\"e.g. Python, Tally + GST, AutoCAD, Counselor\"></div>" +
+            "<div class=\"hf271-field\"><label>Required Batch Time / Shift *</label><input id=\"hf271ReqShift\" autocomplete=\"off\" placeholder=\"e.g. 4:00 PM - 7:00 PM or 10 AM - 6 PM\"></div>" +
+            "<div class=\"hf271-field\"><label>How Urgent Is This Requirement? *</label><select id=\"hf271ReqUrg\"><option value=\"3 Days is OK\">Within 3 Days</option><option value=\"Immediate\">Immediate (1-2 Days)</option><option value=\"One Week\">Within 1 Week</option></select></div>" +
+            "<div class=\"hf271-field\"><label>Waiting Student Fee Value (&#8377;)</label><input type=\"number\" id=\"hf271ReqImpact\" min=\"0\" step=\"500\" placeholder=\"e.g. 25000 (0 if non-teaching role)\"></div>" +
+            "<div class=\"hf271-field\"><label>Proposed Monthly / Batch Budget (&#8377;)</label><input type=\"number\" id=\"hf271ReqPay\" min=\"0\" step=\"500\" autocomplete=\"off\" placeholder=\"Optional — visible only to HR & Accounts\"><div class=\"hf271-hint\">Kept strictly confidential with HR &amp; Accounts.</div></div>" +
+            "<div class=\"hf271-field\"><label>Waiting Student Names / Count</label><input id=\"hf271ReqStudents\" autocomplete=\"off\" placeholder=\"e.g. 4 students waiting for evening batch\"></div>" +
+          "</div>" +
+          "<div class=\"hf271-grid\" style=\"margin-top:12px;\">" +
+            "<div class=\"hf271-field\"><label>If Replacement, Why Previous Person Left (Optional)</label><input id=\"hf271ReqWhy\" autocomplete=\"off\" placeholder=\"New batch demand or replacement reason\"></div>" +
+            "<div class=\"hf271-field\"><label>Key Skills &amp; Expectations *</label><input id=\"hf271ReqNotes\" autocomplete=\"off\" placeholder=\"Practical topics, language comfort, or interview availability\"></div>" +
+          "</div>" +
+          "<div style=\"margin-top:16px;display:flex;justify-content:flex-end;gap:10px;\">" +
+            "<button type=\"button\" id=\"hf271SubmitBtn\" class=\"hf271-btn-primary\" onclick=\"window.submitHiringFormV271('REQ')\">Submit Hiring Request</button>" +
+          "</div>" +
+        "</div>";
+    } else {
+      formHtml =
+        "<div class=\"hf271-card\">" +
+          "<div class=\"hf271-grid\">" +
+            "<div class=\"hf271-field\"><label>Branch *</label><select id=\"hf271ExtBranch\">" + brOpts + "</select></div>" +
+            "<div class=\"hf271-field\"><label>Course / Module Name *</label><input id=\"hf271ExtCourse\" list=\"hf271CourseList\" autocomplete=\"off\" placeholder=\"e.g. SolidWorks, ZBrush, ADID 3ds Max\"></div>" +
+            "<div class=\"hf271-field\"><label>External Trainer Full Name *</label><input id=\"hf271ExtName\" autocomplete=\"off\" placeholder=\"Trainer Full Name\"></div>" +
+            "<div class=\"hf271-field\"><label>Trainer 10-Digit Mobile *</label><input id=\"hf271ExtMob\" maxlength=\"10\" inputmode=\"numeric\" autocomplete=\"off\" placeholder=\"10-digit mobile number\"></div>" +
+            "<div class=\"hf271-field\"><label>Expected Course Duration (Days) *</label><input type=\"number\" id=\"hf271ExtDays\" value=\"30\" min=\"3\" max=\"365\"></div>" +
+            "<div class=\"hf271-field\"><label>Number of Students in Batch *</label><input type=\"number\" id=\"hf271ExtCnt\" value=\"1\" min=\"1\" max=\"200\"></div>" +
+            "<div class=\"hf271-field\"><label>Total Student Course Fees for Batch (&#8377;) *</label><input type=\"number\" id=\"hf271ExtPool\" min=\"0\" step=\"500\" placeholder=\"e.g. 30000\"></div>" +
+            "<div class=\"hf271-field\"><label>Agreed Trainer Total Batch Fee (&#8377;) *</label><input type=\"number\" id=\"hf271ExtPay\" min=\"0\" step=\"500\" autocomplete=\"off\" placeholder=\"e.g. 9000\"><div class=\"hf271-hint\">Sent privately for HR &amp; Accounts verification.</div></div>" +
+            "<div class=\"hf271-field\"><label>Arranged Through *</label><select id=\"hf271ExtChan\"><option value=\"HIRING_TEAM\">Central Hiring Team</option><option value=\"BRANCH_LOCAL\">Branch Local Trainer</option></select></div>" +
+          "</div>" +
+          "<div class=\"hf271-grid\" style=\"margin-top:12px;\">" +
+            "<div class=\"hf271-field\"><label>Student Names &amp; Enrolment IDs *</label><input id=\"hf271ExtStu\" autocomplete=\"off\" placeholder=\"e.g. Rahul Sharma (2612-21045)\"></div>" +
+            "<div class=\"hf271-field\"><label>Schedule &amp; Notes</label><input id=\"hf271ExtNotes\" autocomplete=\"off\" placeholder=\"Batch start date, class timing, or advance UTR if any\"></div>" +
+          "</div>" +
+          "<div style=\"margin-top:16px;display:flex;justify-content:flex-end;gap:10px;\">" +
+            "<button type=\"button\" id=\"hf271SubmitBtn\" class=\"hf271-btn-primary\" onclick=\"window.submitHiringFormV271('EXT')\">Submit External Trainer Batch</button>" +
+          "</div>" +
+        "</div>";
+    }
+
+    var recRows = b.recentRequests || [];
+    var recHtml = recRows.length ? (
+      "<div class=\"hf271-card\">" +
+        "<div style=\"display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;\"><strong style=\"font-size:13.5px;\">Recent Hiring Requests for Your Branch</strong><button type=\"button\" style=\"border:1px solid #cbd5e1;background:#f8fafc;border-radius:7px;padding:4px 10px;font-size:11.5px;font-weight:700;cursor:pointer;\" onclick=\"window.refreshHiringFormV271()\">Refresh</button></div>" +
+        "<div style=\"overflow-x:auto;\"><table class=\"hf271-tbl\"><thead><tr><th>Date</th><th>Branch</th><th>Course / Role</th><th>Type</th><th>Shift</th><th>Assigned Desk</th><th>Status</th></tr></thead><tbody>" +
+        recRows.map(function(r) {
+          return "<tr><td>" + esc271_(r.date) + "</td><td>" + esc271_(r.branch) + "</td><td><strong>" + esc271_(r.courseOrRole) + "</strong></td><td>" + esc271_(r.hiringType) + "</td><td>" + esc271_(r.shift) + "</td><td>" + esc271_(r.assignedTo || "Unassigned") + "</td><td><span class=\"hf271-pill\">" + esc271_(r.status || "Open") + "</span></td></tr>";
+        }).join("") +
+        "</tbody></table></div></div>"
+    ) : "";
+
+    wrap.innerHTML =
+      "<div class=\"hf271-wrap\">" +
+        dlHtml +
+        "<div class=\"hf271-hero\">" +
+          "<div><h3>Staff &amp; Trainer Hiring Request Form</h3><p>Raise a salaried staff/faculty requirement or register an external trainer batch for your branch.</p></div>" +
+          hrBtnHtml +
+        "</div>" +
+        "<div class=\"hf271-tabs\">" +
+          "<button type=\"button\" class=\"hf271-tab" + (HF271.activeTab === "REQ" ? " active" : "") + "\" onclick=\"window.switchHiringFormModeV271('REQ')\">1. Request Salaried / Batch Staff or Trainer</button>" +
+          "<button type=\"button\" class=\"hf271-tab" + (HF271.activeTab === "EXT" ? " active" : "") + "\" onclick=\"window.switchHiringFormModeV271('EXT')\">2. Log External Trainer Batch Assignment</button>" +
+        "</div>" +
+        "<div id=\"hf271Banner\" class=\"" + msgCls + "\">" + esc271_(HF271.bannerMsg) + "</div>" +
+        formHtml +
+        recHtml +
+      "</div>";
+  }
+
+  window.switchHiringFormModeV271 = function(mode) {
+    HF271.activeTab = mode === "EXT" ? "EXT" : "REQ";
+    HF271.bannerMsg = "";
+    var wrap = document.getElementById("formsFrameWrap");
+    if (wrap) renderHiringFormDom271_(wrap);
+  };
+
+  window.refreshHiringFormV271 = function() {
+    HF271.boot = null;
+    loadHiringBootstrap271_(true);
+  };
+
+  window.submitHiringFormV271 = function(mode) {
+    if (HF271.submitting) return;
+    var payload = {};
+    if (mode === "EXT") {
+      payload = {
+        mode: "EXTERNAL_BATCH",
+        branch: (document.getElementById("hf271ExtBranch") || {}).value || "",
+        course: (document.getElementById("hf271ExtCourse") || {}).value || "",
+        trainerName: (document.getElementById("hf271ExtName") || {}).value || "",
+        trainerMobile: (document.getElementById("hf271ExtMob") || {}).value || "",
+        durationDays: (document.getElementById("hf271ExtDays") || {}).value || "30",
+        studentCount: (document.getElementById("hf271ExtCnt") || {}).value || "1",
+        studentFeePoolRs: (document.getElementById("hf271ExtPool") || {}).value || "0",
+        proposedPayRs: (document.getElementById("hf271ExtPay") || {}).value || "0",
+        hireChannel: (document.getElementById("hf271ExtChan") || {}).value || "HIRING_TEAM",
+        studentNames: (document.getElementById("hf271ExtStu") || {}).value || "",
+        notes: (document.getElementById("hf271ExtNotes") || {}).value || ""
+      };
+      if (!payload.branch || !payload.course || !payload.trainerName || String(payload.trainerMobile).replace(/\D/g, "").length !== 10) {
+        HF271.bannerKind = "err";
+        HF271.bannerMsg = "Please fill Branch, Course, Trainer Full Name, and a valid 10-digit Mobile Number.";
+        var wErr = document.getElementById("formsFrameWrap"); if (wErr) renderHiringFormDom271_(wErr);
+        return;
+      }
+    } else {
+      payload = {
+        mode: "REQUISITION",
+        branch: (document.getElementById("hf271ReqBranch") || {}).value || "",
+        roleNeeded: (document.getElementById("hf271ReqRole") || {}).value || "Faculty / Trainer",
+        hiringType: (document.getElementById("hf271ReqType") || {}).value || "Salaried Part Time",
+        course: (document.getElementById("hf271ReqCourse") || {}).value || "",
+        shift: (document.getElementById("hf271ReqShift") || {}).value || "",
+        urgency: (document.getElementById("hf271ReqUrg") || {}).value || "3 Days is OK",
+        impactRs: (document.getElementById("hf271ReqImpact") || {}).value || "0",
+        proposedPayRs: (document.getElementById("hf271ReqPay") || {}).value || "0",
+        studentNames: (document.getElementById("hf271ReqStudents") || {}).value || "",
+        whyLeft: (document.getElementById("hf271ReqWhy") || {}).value || "",
+        notes: (document.getElementById("hf271ReqNotes") || {}).value || ""
+      };
+      if (!payload.branch || !payload.course || !payload.shift) {
+        HF271.bannerKind = "err";
+        HF271.bannerMsg = "Please select Branch, enter Course / Role Details, and fill Required Batch Time / Shift.";
+        var bEl = document.getElementById("hf271Banner");
+        if (bEl) { bEl.className = "hf271-msg err"; bEl.textContent = HF271.bannerMsg; }
+        return;
+      }
+    }
+
+    HF271.submitting = true;
+    var btn = document.getElementById("hf271SubmitBtn");
+    if (btn) { btn.disabled = true; btn.textContent = "Submitting..."; }
+    var creds = (typeof state !== "undefined" && state && state.creds) ? state.creds : {};
+    google.script.run
+      .withSuccessHandler(function(res) {
+        HF271.submitting = false;
+        HF271.bannerKind = "ok";
+        HF271.bannerMsg = (res && res.message) ? res.message : "Hiring request submitted.";
+        if (typeof window.showToast === "function") window.showToast(HF271.bannerMsg, "success");
+        HF271.boot = null;
+        loadHiringBootstrap271_(true);
+      })
+      .withFailureHandler(function(err) {
+        HF271.submitting = false;
+        if (btn) { btn.disabled = false; btn.textContent = mode === "EXT" ? "Submit External Trainer Batch" : "Submit Hiring Request"; }
+        var msg = (err && err.message) ? err.message : String(err);
+        HF271.bannerKind = "err";
+        HF271.bannerMsg = msg;
+        var bEl2 = document.getElementById("hf271Banner");
+        if (bEl2) { bEl2.className = "hf271-msg err"; bEl2.textContent = msg; }
+        if (typeof window.showToast === "function") window.showToast(msg, "error");
+      })
+      .submitBlindHiringRequisitionV271(creds, payload);
+  };
+
+  function wrapFormSelectorFn271_(fn) {
+    if (typeof fn !== "function") return fn;
+    if (fn.__hf271Wrapped) return fn;
+    var wrapped = function(formIdx) {
+      ensureHiringInFormsList271_();
+      var f = (typeof state !== "undefined" && state && state.forms) ? state.forms[formIdx] : null;
+      if (f && f.key === "hiring") {
+        window.openInPortalHiringFormV271("REQ", formIdx);
+        return;
+      }
+      return fn.apply(this, arguments);
+    };
+    wrapped.__hf271Wrapped = true;
+    return wrapped;
+  }
+
+  function installOrderIndependentFormSelectorLocks271_() {
+    ["selectFormTab", "selectFormItem"].forEach(function(prop) {
+      try {
+        var current = window[prop];
+        var desc = Object.getOwnPropertyDescriptor(window, prop);
+        if (desc && !desc.configurable) {
+          if (typeof current === "function") window[prop] = wrapFormSelectorFn271_(current);
+          return;
+        }
+        var internalVal = wrapFormSelectorFn271_(current);
+        Object.defineProperty(window, prop, {
+          configurable: true,
+          enumerable: true,
+          get: function() { return internalVal; },
+          set: function(newFn) { internalVal = wrapFormSelectorFn271_(newFn); }
+        });
+      } catch (_eDef) {
+        if (typeof window[prop] === "function") window[prop] = wrapFormSelectorFn271_(window[prop]);
+      }
+    });
+
+    try {
+      var curMeta = window.getFormMeta;
+      var dMeta = Object.getOwnPropertyDescriptor(window, "getFormMeta");
+      if (!dMeta || dMeta.configurable) {
+        var wrapMeta = function(fn) {
+          if (typeof fn !== "function" || fn.__hf271Meta) return fn;
+          var wm = function(f) {
+            if (f && f.key === "hiring") {
+              return {
+                ico: "&#129309;",
+                tag: "Staff & Trainer Hiring",
+                desc: "Raise a salaried faculty/counselor requirement or log an external trainer batch for your branch."
+              };
+            }
+            return fn.apply(this, arguments);
+          };
+          wm.__hf271Meta = true;
+          return wm;
+        };
+        var metaVal = wrapMeta(curMeta);
+        Object.defineProperty(window, "getFormMeta", {
+          configurable: true,
+          enumerable: true,
+          get: function() { return metaVal; },
+          set: function(nf) { metaVal = wrapMeta(nf); }
+        });
+      }
+    } catch (_eMeta) {}
+  }
+
+  installOrderIndependentFormSelectorLocks271_();
+
+  function checkDeepLinkOrSync271_() {
+    if (isPublicOrStudentView271_()) return;
+    ensureHiringInFormsList271_();
+    try {
+      var sp = new URLSearchParams(window.location.search || "");
+      var pr = String(sp.get("portal") || "").toLowerCase();
+      if (!window.__hf271DeepLinked && typeof state !== "undefined" && state && state.user && (pr === "hiring_req" || pr === "hiring_ext")) {
+        window.__hf271DeepLinked = true;
+        window.openInPortalHiringFormV271(pr === "hiring_ext" ? "EXT" : "REQ");
+      }
+    } catch (_eDl) {}
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", checkDeepLinkOrSync271_);
+  } else {
+    checkDeepLinkOrSync271_();
+  }
+  setTimeout(checkDeepLinkOrSync271_, 900);
+})();
+</script>
+</body></html>

@@ -1,0 +1,342 @@
+/* ============================================================================
+ * SAMYAK ONE PORTAL v8.5.5 — FRANCHISE LEADS CRM (1-TO-1 MERITTO MAPPER + TIMELINE)
+ * Clean Apple Light-Glass Design System
+ * ============================================================================ */
+.smyk854-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", sans-serif;
+  color: #0f172a;
+}
+.smyk854-top-banner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #eff6ff 0%, #f0fdf4 100%);
+  border: 1px solid #bfdbfe;
+}
+.smyk854-mode-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.smyk854-mode-btn {
+  padding: 7px 13px;
+  border-radius: 10px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #1e293b;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.smyk854-mode-btn:hover {
+  border-color: #2563eb;
+  background: #f8fafc;
+}
+.smyk854-mode-btn.active {
+  background: #0f172a;
+  color: #ffffff;
+  border-color: #0f172a;
+}
+.smyk854-subtabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 10px;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+}
+.smyk854-subtab-btn {
+  padding: 8px 14px;
+  border-radius: 9px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #334155;
+  font-size: 12.4px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.smyk854-subtab-btn:hover {
+  border-color: #3b82f6;
+  background: #eff6ff;
+}
+.smyk854-subtab-btn.active {
+  background: #2563eb;
+  color: #ffffff;
+  border-color: #1d4ed8;
+  box-shadow: 0 3px 10px rgba(37, 99, 235, 0.22);
+}
+.smyk854-buckets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px 12px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+}
+.smyk854-bucket-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #334155;
+  font-size: 11.8px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.smyk854-bucket-chip:hover {
+  border-color: #94a3b8;
+  background: #f1f5f9;
+}
+.smyk854-bucket-chip.active {
+  background: #1d4ed8;
+  color: #ffffff;
+  border-color: #1d4ed8;
+}
+.smyk854-bucket-cnt {
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10.8px;
+  font-weight: 800;
+  background: rgba(15, 23, 42, 0.08);
+}
+.smyk854-bucket-chip.active .smyk854-bucket-cnt {
+  background: rgba(255, 255, 255, 0.24);
+  color: #ffffff;
+}
+.smyk854-filter-bar {
+  display: grid;
+  grid-template-columns: minmax(210px, 1.8fr) repeat(6, minmax(120px, 1fr)) auto;
+  gap: 8px;
+  padding: 10px 12px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  align-items: center;
+}
+@media (max-width: 1180px) {
+  .smyk854-filter-bar {
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  }
+}
+.smyk854-inp, .smyk854-sel {
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 9px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 12.2px;
+  font-weight: 600;
+  box-sizing: border-box;
+}
+.smyk854-bulk-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 9px 14px;
+  border-radius: 11px;
+  background: #fefce8;
+  border: 1px solid #fde047;
+  font-size: 12.2px;
+}
+.smyk854-table-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  overflow-x: auto;
+}
+.smyk854-tbl {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.2px;
+}
+.smyk854-tbl th {
+  text-align: left;
+  padding: 10px 10px;
+  background: #f8fafc;
+  color: #475569;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  border-bottom: 1px solid #e2e8f0;
+  white-space: nowrap;
+}
+.smyk854-tbl td {
+  padding: 9px 10px;
+  border-bottom: 1px solid #f1f5f9;
+  vertical-align: top;
+}
+.smyk854-tbl tr:hover td {
+  background: #f8fafc;
+}
+.smyk854-pill {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10.8px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.smyk854-stg-HighInterest { background: #fee2e2; color: #b91c1c; }
+.smyk854-stg-Interested, .smyk854-stg-Good { background: #dcfce7; color: #15803d; }
+.smyk854-stg-DealDone { background: #059669; color: #ffffff; }
+.smyk854-stg-Untouched { background: #dbeafe; color: #1d4ed8; }
+.smyk854-stg-Average, .smyk854-stg-Later { background: #fef3c7; color: #b45309; }
+.smyk854-stg-NotPicked { background: #f3e8ff; color: #6d28d9; }
+.smyk854-stg-Misrouted { background: #ffedd5; color: #c2410c; }
+.smyk854-stg-Never, .smyk854-stg-NumberIssue { background: #f1f5f9; color: #64748b; }
+
+.smyk854-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: none;
+}
+.smyk854-btn:hover { background: #f1f5f9; }
+.smyk854-btn-primary { background: #2563eb; color: #ffffff; border-color: #2563eb; }
+.smyk854-btn-primary:hover { background: #1d4ed8; }
+.smyk854-btn-green { background: #059669; color: #ffffff; border-color: #059669; }
+.smyk854-btn-green:hover { background: #047857; }
+.smyk854-btn-amber { background: #d97706; color: #ffffff; border-color: #d97706; }
+
+.smyk854-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.52);
+  backdrop-filter: blur(4px);
+  z-index: 99980;
+  display: flex;
+  justify-content: flex-end;
+}
+.smyk854-drawer {
+  width: min(880px, 96vw);
+  height: 100vh;
+  background: #ffffff;
+  box-shadow: -12px 0 36px rgba(15, 23, 42, 0.22);
+  overflow-y: auto;
+  padding: 18px 22px 44px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.smyk854-card {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+.smyk854-dropzone {
+  border: 2px dashed #3b82f6;
+  border-radius: 14px;
+  padding: 18px;
+  text-align: center;
+  background: #eff6ff;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.smyk854-dropzone:hover {
+  background: #dbeafe;
+  border-color: #1d4ed8;
+}
+.smyk854-mapper-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  gap: 12px;
+}
+.smyk854-kv-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+  gap: 7px;
+}
+.smyk854-kv-item {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 6px 9px;
+}
+.smyk854-kv-lbl {
+  font-size: 10.3px;
+  font-weight: 800;
+  text-transform: uppercase;
+  color: #64748b;
+  letter-spacing: 0.02em;
+}
+.smyk854-kv-val {
+  font-size: 12px;
+  font-weight: 700;
+  color: #0f172a;
+  margin-top: 2px;
+  word-break: break-word;
+}
+.smyk854-tl-item {
+  padding: 9px 12px;
+  border-left: 4px solid #2563eb;
+  background: #f8fafc;
+  border-radius: 0 10px 10px 0;
+  font-size: 11.9px;
+  border-top: 1px solid #f1f5f9;
+  border-right: 1px solid #f1f5f9;
+  border-bottom: 1px solid #f1f5f9;
+}
+.smyk854-tl-call { border-left-color: #059669; background: #f0fdf4; }
+.smyk854-tl-inbound { border-left-color: #0284c7; background: #f0f9ff; }
+.smyk854-tl-origin { border-left-color: #7c3aed; background: #faf5ff; }
+.smyk854-tl-assign { border-left-color: #d97706; background: #fffbeb; }
+.smyk854-tl-prop { border-left-color: #16a34a; background: #f0fdf4; }
+
+
+/* === v9.9.9 Franchise R76: Readable Larger Typography Across Franchise CRM & Dashboards === */
+.smyk854-wrap,
+.smyk854-wrap table,
+.smyk854-wrap td,
+.smyk854-wrap th,
+.smyk930-wrap,
+.smyk930-wrap table,
+.smyk930-wrap td,
+.smyk930-wrap th {
+  font-size: 14px !important;
+  line-height: 1.48 !important;
+}
+.smyk854-mode-btn,
+.smyk854-subtab-btn {
+  font-size: 13.8px !important;
+  padding: 9px 15px !important;
+}
+.smyk854-bucket-chip {
+  font-size: 13px !important;
+  padding: 6px 12px !important;
+}
+.smyk854-wrap input,
+.smyk854-wrap select,
+.smyk854-wrap button,
+.smyk930-wrap input,
+.smyk930-wrap select,
+.smyk930-wrap button {
+  font-size: 13.5px !important;
+}

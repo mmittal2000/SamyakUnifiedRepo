@@ -1,0 +1,351 @@
+/* ============================================================================
+ * SAMYAK UNIFIED MASTER v9.0.0 — UNIFIED RIGHT-EDGE-STYLE TOP MENU (DARK
+ * COLORED SQUARE BOXES + PURE #FFFFFF WHITE SVG ICONS + HORIZONTAL AUTO-FIT),
+ * MERGED CONTEXT-SENSITIVE AUTO-PLAY VOICE/SCREEN VIDEO GUIDE & DATA SANDBOX,
+ * MERGED LEARN-AI & ENERGY STUDIO (ZERO JOKES), MUSE-STYLE LIVE CARTOON BUDDY,
+ * RIGHT-EDGE SALES ACADEMY & 2-WAY AI ROLEPLAY, 3-DAY NEW-JOINER KIT
+ * ============================================================================ */
+
+/* 1. Permanently hide duplicate legacy top-bar guide & care buttons (Merged!) */
+#smyk880HinglishVideoBtn,
+#smyk880GuideTopBtn,
+#smyk880CareTopBtn,
+#smyk890CareTopBtn {
+  display: none !important;
+}
+
+/* 2. Make Top Menu & Top Utility Icons Match Right-Edge Menu Card Language! */
+#smyk700TopNavBar,
+#smyk700TopNavBar.smyk890-icon-dock {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  padding: 5px 8px !important;
+  border-radius: 18px !important;
+  background: rgba(255, 255, 255, 0.94) !important;
+  border: 1.5px solid #dbe5f2 !important;
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.09), 0 2.5px 0 rgba(148, 163, 184, 0.28) !important;
+  flex: 0 1 auto !important;
+  min-width: 0 !important;
+  overflow: visible !important;
+}
+
+#smyk700TopNavBar .smyk700-dock-item,
+#smyk700TopNavBar.smyk890-icon-dock .smyk700-dock-item,
+.smyk890-util-icon-btn,
+.smyk700-admin-top-btn.smyk890-util-icon-btn {
+  position: relative !important;
+  width: 52px !important;
+  min-width: 50px !important;
+  height: 50px !important;
+  padding: 4px 3px 3px !important;
+  border-radius: 13px !important;
+  border: 1.5px solid #dbe5f2 !important;
+  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%) !important;
+  color: #0f172a !important;
+  display: inline-flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 2px !important;
+  cursor: pointer !important;
+  box-shadow: 0 2.5px 0 #cbd5e1 !important;
+  transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.16s ease, border-color 0.15s ease !important;
+  overflow: visible !important;
+}
+
+#smyk700TopNavBar .smyk700-dock-item.smyk900-hidden-overflow {
+  display: none !important;
+}
+
+#smyk700TopNavBar .smyk700-dock-item:hover,
+.smyk890-util-icon-btn:hover,
+.edge700-btn:hover {
+  transform: translateY(-3px) scale(1.12) !important;
+  z-index: 9999 !important;
+  border-color: #2563eb !important;
+  box-shadow: 0 6px 16px rgba(37, 99, 235, 0.22) !important;
+}
+
+/* Active Tile: Crisp glowing border + subtle tint, keeping dark square + PURE WHITE icon 100% outstanding! */
+#smyk700TopNavBar .smyk700-dock-item.active,
+.smyk890-util-icon-btn.active,
+.smyk700-admin-top-btn.active {
+  background: linear-gradient(180deg, #eff6ff 0%, #dbeafe 100%) !important;
+  border: 2px solid var(--smyk900-sq-bg, #1d4ed8) !important;
+  box-shadow: 0 3px 0 var(--smyk900-sq-bg, #1d4ed8), 0 8px 18px rgba(37, 99, 235, 0.18) !important;
+}
+
+/* Dark Colored Square Box inside BOTH Top Menu & Right-Edge Menu — Icon ALWAYS Pure White! */
+.smyk900-dark-sq {
+  width: 27px !important;
+  height: 25px !important;
+  border-radius: 7.5px !important;
+  background: var(--smyk900-sq-bg, #1e40af) !important;
+  color: #ffffff !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  box-shadow: 0 2px 5px rgba(15, 23, 42, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.28) !important;
+  flex-shrink: 0 !important;
+}
+
+.smyk900-dark-sq svg {
+  width: 15.5px !important;
+  height: 15.5px !important;
+  stroke: #ffffff !important;
+  color: #ffffff !important;
+  display: block !important;
+}
+
+.smyk900-tile-lbl {
+  font-size: 9.4px !important;
+  font-weight: 800 !important;
+  color: #1e293b !important;
+  line-height: 1.05 !important;
+  letter-spacing: -0.01em !important;
+  max-width: 48px !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+  display: block !important;
+}
+
+/* Hide legacy inner spans when upgraded to v900 dark-square white-icon structure */
+.smyk900-upgraded-tile > .dock710-ico,
+.smyk900-upgraded-tile > .dock710-txt,
+.smyk900-upgraded-tile > .dock710-lbl {
+  display: none !important;
+}
+
+/* Back Button also gets matching Dark Square + Pure White Arrow */
+.smyk890-back-btn.smyk900-back-dark {
+  width: 38px !important;
+  height: 44px !important;
+  border-radius: 12px !important;
+  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%) !important;
+  border: 1.5px solid #dbe5f2 !important;
+  box-shadow: 0 2.5px 0 #cbd5e1 !important;
+  padding: 3px !important;
+  display: inline-flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 2px !important;
+}
+
+/* Right-Edge Dock matched 1-to-1 with Top Menu Dark Square + Pure White Icon */
+#smyk700RightEdgeDock .edge700-btn {
+  width: 52px !important;
+  padding: 5px 3px 4px !important;
+  border-radius: 13px !important;
+  border: 1.5px solid #dbe5f2 !important;
+  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%) !important;
+  color: #0f172a !important;
+  box-shadow: 0 2.5px 0 #cbd5e1 !important;
+  gap: 2.5px !important;
+}
+#smyk700RightEdgeDock .edge700-btn .lbl {
+  color: #1e293b !important;
+  font-size: 9.5px !important;
+  font-weight: 800 !important;
+}
+
+/* 3. Live Spotlight Callout Banner & Pulsing Target Ring for "Ask & Show Where/How" */
+.smyk900-live-spotlight-target {
+  outline: 3.5px solid #f59e0b !important;
+  outline-offset: 4px !important;
+  box-shadow: 0 0 0 8px rgba(245, 158, 11, 0.34), 0 12px 28px rgba(217, 119, 6, 0.35) !important;
+  animation: smyk900PulseRing 1.15s infinite alternate ease-in-out !important;
+  z-index: 10020 !important;
+}
+@keyframes smyk900PulseRing {
+  0% { transform: scale(1.04); }
+  100% { transform: scale(1.18); }
+}
+
+#smyk900FloatingPointerBanner {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 100095;
+  background: #0f172a;
+  color: #ffffff;
+  border: 2px solid #38bdf8;
+  border-radius: 16px;
+  padding: 10px 16px;
+  box-shadow: 0 20px 45px rgba(15, 23, 42, 0.42);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: min(760px, 94vw);
+  font-size: 12.5px;
+  font-weight: 800;
+}
+
+/* 4. Muse-Style Live Animated Cartoon Companion ("Ask Samyak Buddy") */
+#smyk900BuddyLauncher {
+  position: fixed;
+  left: 14px;
+  bottom: 14px;
+  z-index: 99975;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+  color: #ffffff;
+  border: 2px solid #38bdf8;
+  border-radius: 999px;
+  padding: 5px 13px 5px 6px;
+  cursor: pointer;
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.28);
+  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease;
+}
+#smyk900BuddyLauncher:hover {
+  transform: translateY(-3px) scale(1.05);
+  box-shadow: 0 16px 34px rgba(2, 132, 199, 0.38);
+}
+.smyk900-buddy-float {
+  animation: smyk900BuddyBreathe 2.6s ease-in-out infinite;
+  transform-origin: center bottom;
+}
+@keyframes smyk900BuddyBreathe {
+  0%, 100% { transform: translateY(0px) rotate(0deg); }
+  50% { transform: translateY(-3px) rotate(1.5deg); }
+}
+.smyk900-buddy-eye {
+  animation: smyk900BuddyBlink 3.8s infinite;
+  transform-origin: center;
+}
+@keyframes smyk900BuddyBlink {
+  0%, 92%, 100% { transform: scaleY(1); }
+  95% { transform: scaleY(0.12); }
+}
+.smyk900-buddy-hand {
+  animation: smyk900BuddyType 0.9s ease-in-out infinite alternate;
+}
+@keyframes smyk900BuddyType {
+  0% { transform: translateY(0px); }
+  100% { transform: translateY(-2.2px); }
+}
+
+#smyk900BuddyPanel {
+  position: fixed;
+  left: 14px;
+  bottom: 74px;
+  width: min(390px, 93vw);
+  max-height: min(540px, 80vh);
+  background: #ffffff;
+  border: 2px solid #0284c7;
+  border-radius: 20px;
+  box-shadow: 0 26px 60px rgba(15, 23, 42, 0.32);
+  z-index: 100060;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* 5. Elaborate Context-Sensitive Video & Sub-Tab Sandbox Modal (v9.1.1 Always-Closeable Above All Layers) */
+#smyk900VideoStudioModal {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 2147483646 !important;
+  background: rgba(15, 23, 42, 0.72) !important;
+  backdrop-filter: blur(5px);
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+  cursor: pointer;
+}
+.smyk900-video-shell {
+  position: relative;
+  cursor: default;
+  background: #0f172a;
+  color: #ffffff;
+  width: min(1040px, 95vw);
+  max-height: 89vh;
+  overflow-y: auto;
+  border-radius: 22px;
+  border: 1.5px solid #475569;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.62);
+  padding: 0 18px 16px 18px;
+}
+.smyk911-video-sticky-hdr {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: rgba(15, 23, 42, 0.98);
+  backdrop-filter: blur(8px);
+  padding: 14px 0 10px 0;
+  margin-bottom: 10px;
+  border-bottom: 1px solid #334155;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.smyk911-video-close-btn {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 16px !important;
+  min-width: 96px;
+  border-radius: 999px !important;
+  border: 1.5px solid #fecaca !important;
+  background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%) !important;
+  color: #ffffff !important;
+  font-size: 12.5px !important;
+  font-weight: 900 !important;
+  cursor: pointer !important;
+  pointer-events: auto !important;
+  box-shadow: 0 6px 16px rgba(239, 68, 68, 0.42);
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+.smyk911-video-close-btn:hover {
+  transform: scale(1.04);
+  filter: brightness(1.08);
+}
+.smyk900-screen-frame {
+  position: relative;
+  background: #f1f5f9;
+  border-radius: 14px;
+  border: 2px solid #38bdf8;
+  overflow: hidden;
+  aspect-ratio: 960 / 440;
+  width: 100%;
+}
+.smyk900-screen-frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+.smyk900-cursor-dot {
+  position: absolute;
+  width: 32px;
+  height: 32px;
+  margin-left: -16px;
+  margin-top: -16px;
+  border-radius: 50%;
+  background: rgba(245, 158, 11, 0.36);
+  border: 3px solid #f59e0b;
+  box-shadow: 0 0 0 6px rgba(245, 158, 11, 0.22), 0 6px 14px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+  transition: left 0.65s cubic-bezier(0.22, 1, 0.36, 1), top 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.smyk900-cursor-dot::after {
+  content: '';
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 2px solid #d97706;
+}

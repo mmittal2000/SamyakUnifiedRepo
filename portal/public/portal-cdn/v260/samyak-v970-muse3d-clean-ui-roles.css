@@ -1,0 +1,291 @@
+/* ==========================================================================
+   SAMYAK ONE PORTAL v9.7.0 — DASHING ZERO-OVERLAP CLEAN UI, STYLIZED 3D
+   SOFT-PLUSHIE MUSE (META), INLINE LEAD BAR (+ FAB), & ROLE+MODULES+BRANCHES
+   ========================================================================== */
+
+/* 1. Permanently hide competing legacy 2D SVG launchers & cluttered banners */
+#smyk900BuddyLauncher,
+#smyk910MuseBuddyLauncher,
+#smyk713CareWhisperPill,
+#smyk880CareTopBtn {
+  display: none !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+/* 2. Dashing Clean Zero-Overlap Top Header & Right Rail */
+#smyk700AppleHeader {
+  height: 54px !important;
+  min-height: 54px !important;
+  padding: 0 14px !important;
+  gap: 10px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  background: rgba(255, 255, 255, 0.96) !important;
+  backdrop-filter: blur(18px) saturate(180%) !important;
+  border-bottom: 1px solid #e2e8f0 !important;
+  box-shadow: 0 2px 12px rgba(15, 23, 42, 0.04) !important;
+  z-index: 9500 !important;
+  overflow: visible !important;
+}
+
+#smyk700TopNavBar {
+  display: flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  flex-wrap: nowrap !important;
+  overflow-x: auto !important;
+  scrollbar-width: none !important;
+  max-width: calc(100vw - 410px) !important;
+}
+#smyk700TopNavBar::-webkit-scrollbar { display: none !important; }
+
+/* Hide any legacy SSR emoji icon inside top nav pills to prevent R42 icon jump */
+#smyk700TopNavBar .dock710-ico {
+  display: none !important;
+}
+
+#smyk700AppleOsStage {
+  padding-bottom: 92px !important; /* Clean clearance above bottom-right Muse dock */
+  padding-right: 58px !important;  /* Clean clearance from slim right-edge quick rail */
+}
+@media (max-width: 960px) {
+  #smyk700AppleOsStage { padding-right: 12px !important; }
+  #smyk700RightEdgeDock { display: none !important; }
+}
+
+/* Slim non-overlapping Right-Edge Rail (centered vertically, well above bottom-right Muse & +Lead) */
+#smyk700RightEdgeDock {
+  top: 38% !important;
+  bottom: auto !important;
+  right: 8px !important;
+  transform: translateY(-50%) !important;
+  z-index: 9100 !important;
+  gap: 6px !important;
+  max-height: 52vh !important;
+}
+
+/* 3. Prominent `+` Quick-Add Lead Pill (Students R48 — auto-hides inside Leads!) */
+#smyk970QuickLeadPlusBtn {
+  position: relative;
+  right: auto;
+  bottom: auto;
+  z-index: 9510;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(255, 255, 255, 0.75);
+  background: linear-gradient(135deg, #059669 0%, #0d9488 100%);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.01em;
+  box-shadow: 0 10px 24px rgba(5, 150, 105, 0.30);
+  cursor: pointer;
+  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease;
+}
+#smyk970QuickLeadPlusBtn:hover {
+  transform: translateY(-2px) scale(1.04);
+  box-shadow: 0 14px 30px rgba(5, 150, 105, 0.40);
+}
+#smyk970QuickLeadPlusBtn .plus-circle {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.24);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 17px;
+  font-weight: 900;
+  line-height: 1;
+}
+
+/* 4. Stylized 3D Soft-Plushie MUSE (Meta) Stage — Warm Studio Lighting & Hop-Tap-ThumbsUp */
+#smyk970Muse3dDock {
+  position: fixed;
+  right: 12px;
+  bottom: 10px;
+  z-index: 9460;
+  width: 96px;
+  height: 94px;
+  pointer-events: auto;
+  user-select: none;
+  cursor: pointer;
+  perspective: 600px;
+}
+
+#smyk970Muse3dStudioStage {
+  position: relative;
+  width: 96px;
+  height: 94px;
+  border-radius: 24px;
+  background: radial-gradient(circle at 50% 34%, rgba(255, 247, 237, 0.95) 0%, rgba(224, 242, 254, 0.88) 65%, rgba(255, 255, 255, 0.92) 100%);
+  border: 1.5px solid rgba(14, 165, 233, 0.28);
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14), inset 0 2px 8px rgba(255, 255, 255, 0.9);
+  overflow: visible;
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+#smyk970Muse3dDock:hover #smyk970Muse3dStudioStage {
+  transform: translateY(-2px);
+  box-shadow: 0 16px 34px rgba(14, 165, 233, 0.24), inset 0 2px 10px rgba(255, 255, 255, 0.95);
+}
+
+/* Warm floor studio shadow under plushie */
+.smyk970-muse-shadow {
+  position: absolute;
+  bottom: 8px;
+  left: 22px;
+  width: 44px;
+  height: 9px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(15, 23, 42, 0.24) 0%, rgba(15, 23, 42, 0) 75%);
+  transition: transform 0.3s ease;
+}
+
+/* 3D Plushie Character Sprite */
+#smyk970MusePlushImg {
+  position: absolute;
+  bottom: 9px;
+  left: 4px;
+  width: 68px;
+  height: 76px;
+  object-fit: contain;
+  filter: drop-shadow(0 5px 8px rgba(15, 23, 42, 0.16));
+  transform-origin: 50% 92%;
+  animation: smyk970MuseGentleBreathe 3.8s ease-in-out infinite;
+}
+
+/* Glowing Floating 3D Calendar Icon */
+#smyk970MuseCalImg {
+  position: absolute;
+  top: 6px;
+  right: 2px;
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+  filter: drop-shadow(0 0 8px rgba(251, 191, 36, 0.65));
+  animation: smyk970CalFloatGlow 2.8s ease-in-out infinite;
+}
+
+/* Sparkle Tap Ring on Calendar when Muse hops & taps it! */
+#smyk970MuseCalTapBurst {
+  position: absolute;
+  top: 8px;
+  right: 4px;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 2.5px solid #fbbf24;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Muse Pill Badge */
+.smyk970-muse-pill-lbl {
+  position: absolute;
+  bottom: -4px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: linear-gradient(135deg, #0f172a 0%, #0369a1 100%);
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 900;
+  padding: 2px 9px;
+  border-radius: 999px;
+  white-space: nowrap;
+  letter-spacing: 0.04em;
+  box-shadow: 0 3px 8px rgba(15, 23, 42, 0.22);
+}
+
+/* Pending Reminder Counter Dot on Floating Calendar */
+#smyk970MuseTodoBadge {
+  position: absolute;
+  top: 1px;
+  right: 0;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #ef4444;
+  color: #fff;
+  font-size: 9.5px;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid #fff;
+}
+
+@keyframes smyk970MuseGentleBreathe {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-2.5px) scale(1.015); }
+}
+
+@keyframes smyk970CalFloatGlow {
+  0%, 100% { transform: translateY(0) rotate(-3deg); filter: drop-shadow(0 0 7px rgba(251, 191, 36, 0.58)); }
+  50% { transform: translateY(-4px) rotate(3deg); filter: drop-shadow(0 0 13px rgba(56, 189, 248, 0.82)); }
+}
+
+/* Exact Choreography: Hop Eagerly Left-to-Right -> Tap Floating Calendar -> Cheerful Thumbs-Up! */
+#smyk970Muse3dDock.smyk970-hopping #smyk970MusePlushImg {
+  animation: smyk970HopLeftToRightTapThumbsUp 1.55s cubic-bezier(0.34, 1.45, 0.64, 1) forwards !important;
+}
+#smyk970Muse3dDock.smyk970-hopping #smyk970MuseCalImg {
+  animation: smyk970CalTappedPop 1.55s ease forwards !important;
+}
+#smyk970Muse3dDock.smyk970-hopping #smyk970MuseCalTapBurst {
+  animation: smyk970CalSparkleRing 1.55s ease forwards !important;
+}
+
+@keyframes smyk970HopLeftToRightTapThumbsUp {
+  0%   { transform: translateX(-14px) translateY(0) scale(0.96, 1.04) rotate(-5deg); }
+  22%  { transform: translateX(-3px) translateY(-16px) scale(1.04, 0.97) rotate(4deg); }
+  42%  { transform: translateX(7px) translateY(-2px) scale(1.05, 0.94) rotate(0deg); }
+  62%  { transform: translateX(14px) translateY(-14px) scale(1.07, 1.03) rotate(7deg); } /* Taps glowing calendar! */
+  80%  { transform: translateX(6px) translateY(0) scale(1.08, 0.95) rotate(-3deg); }
+  100% { transform: translateX(2px) translateY(0) scale(1.03) rotate(0deg); } /* Cheerful thumbs-up hold! */
+}
+
+@keyframes smyk970CalTappedPop {
+  0%, 52% { transform: scale(1) rotate(0deg); }
+  63%     { transform: scale(1.34) rotate(12deg); filter: drop-shadow(0 0 18px rgba(251, 191, 36, 1)); }
+  80%     { transform: scale(0.95) rotate(-5deg); }
+  100%    { transform: scale(1.05) rotate(0deg); }
+}
+
+@keyframes smyk970CalSparkleRing {
+  0%, 55% { opacity: 0; transform: scale(0.5); }
+  65%     { opacity: 1; transform: scale(1.15); }
+  100%    { opacity: 0; transform: scale(2.1); }
+}
+
+/* Muse Interactive Glass Panel (Non-Disturbing Bottom-Right Card) */
+#smyk970MusePanel {
+  position: fixed;
+  right: 16px;
+  bottom: 114px;
+  z-index: 9850;
+  width: 380px;
+  max-width: calc(100vw - 28px);
+  max-height: 76vh;
+  display: flex;
+  flex-direction: column;
+  background: rgba(255, 255, 255, 0.98);
+  backdrop-filter: blur(20px);
+  border: 1.5px solid #bae6fd;
+  border-radius: 22px;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.22);
+  overflow: hidden;
+  font-family: inherit;
+}
+
+/* Hide floating widgets cleanly whenever a full-screen modal is open so zero overlap ever occurs */
+body.smyk970-modal-open #smyk970QuickLeadPlusBtn {
+  opacity: 0;
+  pointer-events: none;
+}

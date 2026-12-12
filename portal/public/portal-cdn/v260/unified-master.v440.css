@@ -1,0 +1,725 @@
+/* Samyak One Portal — v4.5.0 Plain-English & Full Visibility Styles */
+
+/* Hide technical internal server badge completely */
+#smykMumbaiLiveBadge34 {
+  display: none !important;
+  visibility: hidden !important;
+  opacity: 0 !important;
+}
+
+/* Restore ALL sub-tabs on Home & Admin directly on screen — NEVER hide Submitted Forms or tuck tabs! */
+#subTabsList > button:not(#smyk41SubMoreBtn),
+#sub_branch_forms_v8,
+.subtab-pill.smyk-tucked-other207,
+.subtab-pill.smyk41-tucked-sub {
+  display: inline-flex !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+}
+#smyk41SubMoreBtn, #smyk41SubMoreMenu {
+  display: none !important;
+}
+
+.smyk44-dock-btn {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+  border: 1.5px solid #bae6fd;
+  background: linear-gradient(180deg, #ffffff 0%, #f0f9ff 100%);
+  color: #0f295c;
+  box-shadow: 0 2px 6px rgba(15, 41, 92, 0.07);
+  white-space: nowrap;
+}
+.smyk44-dock-btn.active {
+  background: linear-gradient(135deg, #0f295c 0%, #0284c7 100%) !important;
+  color: #ffffff !important;
+  border-color: #0284c7 !important;
+}
+.smyk44-dock-btn.partner-tone {
+  border-color: #a7f3d0;
+  background: linear-gradient(180deg, #ffffff 0%, #ecfdf5 100%);
+  color: #065f46;
+}
+.smyk44-dock-btn.partner-tone.active {
+  background: linear-gradient(135deg, #065f46 0%, #059669 100%) !important;
+  color: #ffffff !important;
+}
+
+.smyk44-hdr-chip {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 800;
+  border: 1.5px solid #cbd5e1;
+  background: #ffffff;
+  color: #0f295c;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.smyk44-badge-cnt {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #d97706;
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 900;
+}
+
+#smyk44AdminQuickBar {
+  background: linear-gradient(90deg, #f0f9ff 0%, #ecfdf5 55%, #fffbeb 100%);
+  border: 1.5px solid #bae6fd;
+  border-radius: 14px;
+  padding: 10px 14px;
+  margin: 8px 0 14px;
+}
+.smyk44-qj-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 7px;
+}
+.smyk44-qj-btn {
+  padding: 6px 11px;
+  border-radius: 9px;
+  border: 1px solid #93c5fd;
+  background: #ffffff;
+  color: #0f295c;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.smyk44-qj-btn:hover, .smyk44-qj-btn.active {
+  background: #0284c7;
+  color: #ffffff;
+  border-color: #0284c7;
+}
+
+/* Unmistakable Simple Outcome Banner: Saving / Saved Successfully / Failed */
+.smyk44-submit-feedback {
+  margin: 10px 0;
+  padding: 13px 15px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.45;
+  display: none;
+}
+.smyk44-submit-feedback.is-busy {
+  display: block;
+  background: #eff6ff;
+  border: 2px solid #60a5fa;
+  color: #1e3a8a;
+}
+.smyk44-submit-feedback.is-ok {
+  display: block;
+  background: #ecfdf5;
+  border: 2px solid #10b981;
+  color: #065f46;
+}
+.smyk44-submit-feedback.is-err {
+  display: block;
+  background: #fef2f2;
+  border: 2px solid #ef4444;
+  color: #991b1b;
+}
+
+.smyk44-form-top-track-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 12px;
+  margin-bottom: 10px;
+  border-radius: 10px;
+  background: #f0f9ff;
+  border: 1px solid #bae6fd;
+  font-size: 12.5px;
+  color: #0f295c;
+}
+
+#ws-partner-v44 {
+  padding: 14px 18px 36px;
+  max-width: 1360px;
+  margin: 0 auto;
+}
+.smyk44-pt-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 12px 0 16px;
+}
+.smyk44-pt-tab {
+  padding: 8px 13px;
+  border-radius: 10px;
+  border: 1.5px solid #cbd5e1;
+  background: #ffffff;
+  color: #0f295c;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.smyk44-pt-tab.active {
+  background: linear-gradient(135deg, #065f46 0%, #059669 100%);
+  color: #ffffff;
+  border-color: #059669;
+}
+.smyk44-card {
+  background: #ffffff;
+  border: 1.5px solid #dbeafe;
+  border-radius: 14px;
+  padding: 16px 18px;
+  box-shadow: 0 4px 14px rgba(15, 41, 92, 0.04);
+}
+
+#smyk44ComplianceDrawer, #smyk45ReadOnlySubmittedModal {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.46);
+  z-index: 99990;
+  display: none;
+  justify-content: flex-end;
+}
+#smyk44ComplianceDrawer.open, #smyk45ReadOnlySubmittedModal.open {
+  display: flex;
+}
+.smyk44-drawer-sheet {
+  width: min(980px, 96vw);
+  height: 100%;
+  background: #f8fbff;
+  display: flex;
+  flex-direction: column;
+  box-shadow: -8px 0 32px rgba(15, 23, 42, 0.22);
+}
+.smyk44-tbl {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+  background: #ffffff;
+}
+.smyk44-tbl th {
+  background: #f0f9ff;
+  color: #0f295c;
+  font-weight: 800;
+  text-align: left;
+  padding: 8px 10px;
+  border-bottom: 1.5px solid #bae6fd;
+}
+.smyk44-tbl td {
+  padding: 8px 10px;
+  border-bottom: 1px solid #e2e8f0;
+  vertical-align: top;
+}
+.smyk44-pill-status {
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+}
+.smyk44-pill-status.st-open, .smyk44-pill-status.st-pending {
+  background: #fef3c7;
+  color: #92400e;
+}
+.smyk44-pill-status.st-ok {
+  background: #d1fae5;
+  color: #065f46;
+}
+.smyk44-pill-status.st-rej {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+/* v4.6.1 Canonical Form Grid & Zero-Compromise Field Integrity */
+.smyk-idg-filter223 { display: none !important; }
+#admStepPane2 .pro-grid-3 > div { display: block !important; min-width: 0 !important; }
+#admStepPane2 .pro-grid-3 select { width: 100% !important; min-height: 40px !important; }
+/* v4.6.2: Silence noisy bottom-right Watchdog popup ribbon; show Self-Correction Coach to each user himself! */
+#smyk250WatchdogRibbon {
+  display: none !important;
+}
+
+#smyk462SelfAlertBar {
+  margin: 8px auto 10px;
+  max-width: 1340px;
+  padding: 0 14px;
+  display: none;
+  z-index: 9500;
+}
+#smyk462SelfAlertBar.visible {
+  display: block;
+}
+.smyk462-self-box {
+  background: linear-gradient(90deg, #fffbeb 0%, #fef2f2 100%);
+  border: 2px solid #f59e0b;
+  border-radius: 14px;
+  padding: 12px 16px;
+  box-shadow: 0 8px 24px rgba(180, 83, 9, 0.12);
+  color: #0f172a;
+}
+.smyk462-self-item {
+  background: #ffffff;
+  border: 1.5px solid #fde68a;
+  border-radius: 11px;
+  padding: 10px 13px;
+  margin-top: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.smyk462-self-item.is-crit {
+  border-color: #fca5a5;
+  background: #fffafa;
+}
+.smyk462-self-note {
+  padding: 6px 10px;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 8px;
+  font-size: 12px;
+  min-width: 210px;
+}
+.smyk462-self-btn {
+  padding: 7px 13px;
+  border-radius: 9px;
+  border: none;
+  background: linear-gradient(135deg, #059669 0%, #047857 100%);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.smyk462-self-btn:hover {
+  filter: brightness(1.05);
+}
+
+/* === v4.6.1 PERMANENT ZERO-FLICKER & ANTI-JUMP LOCK === */
+/* 1. Prevent scroll-tuck height oscillation that hides & unhides bars mid-scroll */
+html body.smyk-scroll-tucked .top-subtabs-bar,
+html body.smyk-scroll-tucked #subTabBar,
+html body.smyk-scroll-tucked #smyk432SubTabDeck,
+html body.smyk-scroll-tucked .kpi-strip,
+html body.smyk-scroll-tucked .filter-toolbar {
+  display: flex !important;
+}
+html body.smyk-scroll-tucked #filtersStudents[style*="display: block"],
+html body.smyk-scroll-tucked #filtersCerts[style*="display: block"],
+html body.smyk-scroll-tucked #filtersGeneric[style*="display: block"] {
+  display: block !important;
+}
+
+/* 2. Eliminate opacity-0 blink/flash on view & dashboard re-renders */
+.smyk-view-enter {
+  animation: none !important;
+  opacity: 1 !important;
+  transform: none !important;
+}
+
+/* 3. Suppress legacy overlapping Admin 4-card banner (#smyk37AdminCommandHub) & hidden More button */
+#smyk37AdminCommandHub,
+#smyk41SubMoreBtn,
+#smyk41SubMoreMenu {
+  display: none !important;
+}
+
+/* 4. Stable horizontal sub-tab bar — never wraps/jumps height or hides Submitted Forms */
+#subTabBar {
+  min-height: 42px !important;
+  contain: layout style;
+}
+#subTabsList {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  scrollbar-width: thin;
+  align-items: center !important;
+  gap: 6px !important;
+}
+#subTabsList > button.subtab-pill {
+  flex: 0 0 auto !important;
+  white-space: nowrap !important;
+  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease !important;
+  transform: none !important;
+}
+
+
+/* === v4.6.2 FORM LAYOUT LOCK, BYLOAN CLARITY & 1366px LAPTOP HEADER FIT === */
+/* 1. Stop horizontal overflow & crushed 150px skinny error columns inside Forms! */
+#formsPanel,
+#formsFrameWrap,
+.forms-frame-wrap,
+#portalDueFormEl,
+#portalAdmFormEl,
+.pro-form-container,
+.wiz-card {
+  overflow-x: hidden !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+}
+
+.wiz-nav {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 10px !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+}
+
+/* Force any error/feedback box (whether above or inside .wiz-nav) to be 100% full-width & normal wrapping text! */
+.smyk44-submit-feedback,
+.smyk247-inline-err,
+[id^="sda239NearBtnErr_"],
+#dueFriendlyAlert,
+#admAlert,
+#expFriendlyAlert {
+  flex: 0 0 100% !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  white-space: normal !important;
+  word-wrap: break-word !important;
+  overflow-wrap: anywhere !important;
+  box-sizing: border-box !important;
+}
+
+/* Suppress duplicate Z6 technical multi-bullet box when our plain-English banner is active */
+[id^="sda239NearBtnErr_"] {
+  display: none !important;
+}
+
+/* 2. Remove redundant bottom-left overlapping floating strips seen on Windows laptops */
+#smyk39GreenTieBtn,
+#smyk39ActionDrawer,
+#smyk38TopSmartBar,
+#smykRightEdgeTieV239 {
+  display: none !important;
+}
+
+/* 3. Responsive 1366px-1520px Dell/HP Laptop Header Fit (zero right-edge clipping!) */
+@media (max-width: 1560px) {
+  html body .top-bar {
+    padding-left: 8px !important;
+    padding-right: 8px !important;
+    gap: 6px !important;
+  }
+  .smyk44-hdr-chip {
+    padding: 5px 9px !important;
+    font-size: 11.5px !important;
+    gap: 4px !important;
+  }
+  #smyk461StableRightNav {
+    gap: 4px !important;
+  }
+  #smyk423IconDock {
+    gap: 4px !important;
+    padding: 3px 6px !important;
+  }
+}
+/* =========================================================================
+ * v4.9.0 SIMPLIFIED I-VS-WE, ROLE-TABIFIED ADMIN, COMPACT/MAXIMISE VIEW,
+ *        ALWAYS-VISIBLE TABS & ACCOUNT (VIEW AS), AND PARTNER 360 WORKSPACE
+ * ========================================================================= */
+
+/* 1. Never let .top-bar clip Account Info / View As or overflow off-screen! */
+.top-bar {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 6px 10px !important;
+  padding: 5px 12px !important;
+  min-height: 46px !important;
+  height: auto !important;
+  overflow: visible !important;
+}
+.top-bar .header-right {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  justify-content: flex-end !important;
+  gap: 5px !important;
+  min-width: 0 !important;
+  overflow: visible !important;
+}
+#topAccountMenuWrap {
+  display: inline-flex !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  flex-shrink: 0 !important;
+  position: relative !important;
+}
+#userCompactBtn {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  padding: 4px 10px !important;
+  border-radius: 999px !important;
+  border: 1.5px solid #93c5fd !important;
+  background: #eff6ff !important;
+  color: #0f295c !important;
+  font-size: 11.5px !important;
+  font-weight: 800 !important;
+  cursor: pointer !important;
+  width: auto !important;
+  height: 30px !important;
+}
+#userShortLabel {
+  display: inline !important;
+  font-size: 11.5px !important;
+  font-weight: 800 !important;
+  color: #0f295c !important;
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#topAccountPopover {
+  right: 0 !important;
+  left: auto !important;
+  top: calc(100% + 6px) !important;
+  min-width: 320px !important;
+  max-width: min(380px, 94vw) !important;
+  max-height: 84vh !important;
+  overflow-y: auto !important;
+  z-index: 99995 !important;
+}
+
+/* 2. Make ALL Sub-Tabs wrap cleanly on screen so ZERO tabs are ever cut off! */
+#subTabBar, #smyk432SubTabDeck {
+  height: auto !important;
+  min-height: 38px !important;
+  padding: 4px 10px !important;
+  overflow: visible !important;
+}
+#subTabsList {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: 4px 5px !important;
+  overflow: visible !important;
+}
+#subTabsList > button.smyk490-role-filtered-out {
+  display: none !important;
+}
+
+/* 3. Unified I-vs-We + Role Lens + Compact/Maximise Bar (#smyk490CommandBar) */
+#smyk490CommandBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 7px 14px;
+  background: linear-gradient(90deg, #f8fafc 0%, #f0f9ff 55%, #ecfdf5 100%);
+  border-bottom: 1.5px solid #cbd5e1;
+  font-family: Inter, system-ui, sans-serif;
+}
+.smyk490-ive-seg {
+  display: inline-flex;
+  background: #e2e8f0;
+  padding: 3px;
+  border-radius: 10px;
+  gap: 3px;
+  flex-shrink: 0;
+}
+.smyk490-ive-btn {
+  border: none;
+  background: transparent;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 800;
+  padding: 5px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+.smyk490-ive-btn.active {
+  background: #0f295c;
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(15, 41, 92, 0.22);
+}
+.smyk490-role-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  flex: 1;
+  min-width: 240px;
+}
+.smyk490-role-pill {
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #1e293b;
+  font-size: 11.5px;
+  font-weight: 800;
+  padding: 4px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.12s ease;
+}
+.smyk490-role-pill:hover {
+  border-color: #0284c7;
+  color: #0284c7;
+}
+.smyk490-role-pill.active {
+  background: #0284c7;
+  border-color: #0284c7;
+  color: #ffffff;
+}
+.smyk490-view-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+.smyk490-tool-btn {
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #0f295c;
+  font-size: 11.5px;
+  font-weight: 800;
+  padding: 4px 9px;
+  border-radius: 8px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.smyk490-tool-btn.active {
+  background: #059669;
+  border-color: #059669;
+  color: #ffffff;
+}
+
+/* 4. COMPACT VIEW MODE (body.smyk490-compact-ui) — Fits Everything Above the Fold! */
+body.smyk490-compact-ui .top-bar {
+  padding: 3px 10px !important;
+  min-height: 38px !important;
+}
+body.smyk490-compact-ui .smyk44-hdr-chip {
+  padding: 3px 8px !important;
+  font-size: 11px !important;
+  border-radius: 8px !important;
+}
+body.smyk490-compact-ui #smyk47OwnershipStrip {
+  display: none !important;
+}
+body.smyk490-compact-ui #kpiStrip {
+  padding: 4px 10px !important;
+  gap: 6px !important;
+}
+body.smyk490-compact-ui #kpiStrip .kpi-card {
+  padding: 5px 10px !important;
+  min-height: 0 !important;
+  display: flex !important;
+  align-items: center !important;
+}
+body.smyk490-compact-ui #kpiStrip .kpi-lbl {
+  font-size: 10.5px !important;
+}
+body.smyk490-compact-ui #kpiStrip .kpi-val {
+  font-size: 14px !important;
+  margin-top: 0 !important;
+}
+body.smyk490-compact-ui #subTabsList > button,
+body.smyk490-compact-ui .subtab-pill {
+  padding: 3px 8px !important;
+  font-size: 11px !important;
+  min-height: 26px !important;
+}
+body.smyk490-compact-ui table td,
+body.smyk490-compact-ui table th {
+  padding-top: 4px !important;
+  padding-bottom: 4px !important;
+  font-size: 11.5px !important;
+}
+
+/* 5. Default "I — Depends on Me" Workspace (#smyk490DependsOnMePanel) */
+#smyk490DependsOnMePanel {
+  padding: 12px 16px 28px;
+  max-width: 1380px;
+  margin: 0 auto;
+  display: none;
+}
+.smyk490-dom-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.smyk490-stat-card {
+  background: #ffffff;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 12px;
+  padding: 10px 14px;
+  cursor: pointer;
+  transition: all 0.12s ease;
+}
+.smyk490-stat-card.active {
+  border-color: #0284c7;
+  background: #f0f9ff;
+  box-shadow: 0 4px 12px rgba(2, 132, 199, 0.12);
+}
+
+/* 6. View As / My Account Quick Modal (#smyk490AccountViewAsModal) */
+#smyk490AccountViewAsModal {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.5);
+  z-index: 99996;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+}
+#smyk490AccountViewAsModal.open {
+  display: flex;
+}
+
+/* === V490_CSS_START === */
+.smyk490-ctrl-chip { background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%) !important; color: #fff !important; border-color: #1e40af !important; }
+.smyk490-ctrl-chip:hover { filter: brightness(1.08); }
+#smyk490ControlModal { position: fixed; inset: 0; z-index: 99985; background: rgba(15, 23, 42, 0.58); backdrop-filter: blur(4px); display: none; align-items: center; justify-content: center; padding: 16px; }
+#smyk490ControlModal.open { display: flex; }
+.smyk490-card { width: min(1160px, 97vw); max-height: 91vh; background: #ffffff; border-radius: 18px; box-shadow: 0 24px 60px rgba(15, 23, 42, 0.28); display: flex; flex-direction: column; overflow: hidden; border: 1px solid #dbeafe; font-family: Inter, system-ui, sans-serif; }
+.smyk490-hdr { padding: 14px 20px; background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%); color: #fff; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.smyk490-tabs { display: flex; gap: 6px; padding: 10px 20px; background: #f8fafc; border-bottom: 1px solid #e2e8f0; flex-wrap: wrap; }
+.smyk490-tab { padding: 7px 14px; border-radius: 999px; border: 1px solid #cbd5e1; background: #fff; color: #334155; font-size: 12.5px; font-weight: 700; cursor: pointer; }
+.smyk490-tab.active { background: #1d4ed8; color: #fff; border-color: #1d4ed8; }
+.smyk490-body { padding: 16px 20px; overflow-y: auto; flex: 1; background: #f8fafc; }
+.smyk490-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.smyk490-kpi { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 11px 13px; }
+.smyk490-kpi-lbl { font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.03em; }
+.smyk490-kpi-val { font-size: 20px; font-weight: 800; color: #0f172a; margin-top: 3px; }
+.smyk490-kpi-sub { font-size: 11px; color: #475569; margin-top: 2px; }
+.smyk490-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.smyk490-act-btn { text-align: left; background: #fff; border: 1px solid #cbd5e1; border-radius: 12px; padding: 12px 14px; cursor: pointer; transition: all 0.15s ease; }
+.smyk490-act-btn:hover { border-color: #2563eb; background: #eff6ff; transform: translateY(-1px); }
+.smyk490-act-t { font-size: 13px; font-weight: 800; color: #0f172a; }
+.smyk490-act-d { font-size: 11.5px; color: #475569; margin-top: 3px; line-height: 1.35; }
+.smyk490-rule-row { background: #fff; border: 1px solid #e2e8f0; border-radius: 11px; padding: 10px 13px; margin-bottom: 8px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.smyk490-pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 700; background: #dbeafe; color: #1e40af; }
+.smyk490-link-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 10px; }
+.smyk490-link-card { display: block; text-decoration: none; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px 14px; color: #0f172a; }
+.smyk490-link-card:hover { border-color: #2563eb; background: #f0f9ff; }
+/* === V490_CSS_END === */

@@ -1,0 +1,40 @@
+name: Samyak One Portal Deploy
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+    inputs:
+      target:
+        description: 'What to deploy'
+        required: true
+        default: 'all'
+        type: choice
+        options: [ all, gas-only, portal-only ]
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Push Apps Script (clasp)
+        if: inputs.target != 'portal-only'
+        run: |
+          npm install -g @google/clasp
+          echo '${{ secrets.CLASPRC_JSON }}' > ~/.clasprc.json
+          cd gas && clasp push --force
+
+      - name: Auth Google Cloud
+        if: inputs.target != 'gas-only'
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+
+      - name: Deploy samyak-portal-v3 (Mumbai)
+        if: inputs.target != 'gas-only'
+        run: |
+          gcloud run deploy samyak-portal-v3 \
+            --source ./portal \
+            --region asia-south1 \
+            --project samyak-one-portal \
+            --quiet

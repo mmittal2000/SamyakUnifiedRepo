@@ -1,0 +1,299 @@
+/* ==========================================================================
+ * Samyak One Portal — v6.5.0 International Executive Bento Design System
+ * - Single Serene Top Bar (⌘K Quick Search + Green Tie + Single Profile Pill)
+ * - Soft Alabaster-Sapphire Ambient Canvas & Layered Bento Cards
+ * - Unified 4-Dashboard `Franchise & Partners` Suite + CMD Private Unit Economics
+ * ========================================================================== */
+
+:root {
+  --smyk650-canvas: #f6f8fb;
+  --smyk650-card: #ffffff;
+  --smyk650-border: rgba(15, 23, 42, 0.07);
+  --smyk650-shadow: 0 1px 2px rgba(15, 23, 42, 0.03), 0 10px 28px -6px rgba(15, 23, 42, 0.055);
+  --smyk650-shadow-hover: 0 4px 12px rgba(15, 23, 42, 0.05), 0 18px 36px -8px rgba(15, 23, 42, 0.085);
+  --smyk650-ink: #0f172a;
+  --smyk650-muted: #64748b;
+  --smyk650-blue: #0066cc;
+  --smyk650-indigo: #4f46e5;
+  --smyk650-emerald: #059669;
+  --smyk650-amber: #d97706;
+}
+
+html body {
+  background: radial-gradient(1200px 420px at 50% -60px, rgba(219, 234, 254, 0.55) 0%, rgba(246, 248, 251, 0.96) 55%, #f4f6fa 100%) !important;
+  color: var(--smyk650-ink) !important;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Eliminate duplicate second launchpad ribbon below top-bar — keep ONE clean top bar! */
+html body #smyk600EnergyRibbon,
+html body .smyk540-joy-banner {
+  display: none !important;
+}
+
+/* Whitelist ⌘K Search Button alongside Green Tie & Profile Pill in .header-right */
+html body .top-bar > .header-right > *:not(#smyk650TopCmdKBtn):not(#smyk600QuickFindBtn):not(#smyk531GreenTiePill):not(#smyk530AppleProfilePill):not(#topAccountMenuWrap) {
+  display: none !important;
+}
+
+#smyk650TopCmdKBtn {
+  appearance: none;
+  border: 1px solid rgba(15, 23, 42, 0.10);
+  background: rgba(248, 250, 252, 0.92);
+  color: #334155;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", sans-serif;
+  font-size: 12.2px;
+  font-weight: 600;
+  padding: 6px 11px;
+  border-radius: 999px;
+  cursor: pointer;
+  display: inline-flex !important;
+  visibility: visible !important;
+  pointer-events: auto !important;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.15s ease;
+}
+#smyk650TopCmdKBtn:hover {
+  background: #ffffff;
+  border-color: rgba(0, 102, 204, 0.35);
+  color: #0066cc;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+}
+#smyk650TopCmdKBtn kbd {
+  font-family: inherit;
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: #e2e8f0;
+  color: #475569;
+}
+
+/* Clean Single-Stage Visibility for Unified Franchise & Partners Workspace (#smyk650FranchisePartnerWorkspace) */
+html body[data-smyk-active-view="PARTNER_360"] #portalApp > *:not(#smyk650FranchisePartnerWorkspace):not(#ws-partner-v44):not(#toast),
+html body[data-smyk-pillar="PARTNER_360"] #portalApp > *:not(#smyk650FranchisePartnerWorkspace):not(#ws-partner-v44):not(#toast) {
+  display: none !important;
+}
+html body[data-smyk-active-view="PARTNER_360"] #smyk650FranchisePartnerWorkspace,
+html body[data-smyk-pillar="PARTNER_360"] #smyk650FranchisePartnerWorkspace {
+  display: block !important;
+}
+
+/* Executive Bento KPI Strip on Dashboard */
+#smyk650ExecBentoTop {
+  margin: 0 0 18px 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(265px, 1fr));
+  gap: 14px;
+}
+
+.smyk650-bento-card {
+  background: var(--smyk650-card);
+  border: 1px solid var(--smyk650-border);
+  border-radius: 20px;
+  padding: 18px 20px;
+  box-shadow: var(--smyk650-shadow);
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease;
+  font-variant-numeric: tabular-nums;
+}
+.smyk650-bento-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--smyk650-shadow-hover);
+}
+.smyk650-bento-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, #0066cc, #38bdf8);
+  opacity: 0.9;
+}
+.smyk650-bento-card.emerald::before { background: linear-gradient(90deg, #059669, #34d399); }
+.smyk650-bento-card.royal::before { background: linear-gradient(90deg, #4f46e5, #a855f7, #ec4899); }
+.smyk650-bento-card.amber::before { background: linear-gradient(90deg, #d97706, #fbbf24); }
+
+.smyk650-eyebrow {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--smyk650-muted);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.smyk650-big-num {
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: var(--smyk650-ink);
+  margin: 6px 0 4px;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.smyk650-sub-row {
+  font-size: 12.2px;
+  color: #475569;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+/* Polished Dashboard Hero Container */
+html body #smyk510ExecSalesHero {
+  max-width: 1420px;
+  margin: 14px auto 22px auto !important;
+  padding: 20px 22px !important;
+  border-radius: 24px !important;
+  background: rgba(255, 255, 255, 0.82) !important;
+  backdrop-filter: blur(18px);
+  border: 1px solid rgba(15, 23, 42, 0.065) !important;
+  box-shadow: 0 12px 36px -10px rgba(15, 23, 42, 0.06) !important;
+}
+html body .smyk510-sales-card {
+  border-radius: 20px !important;
+  border: 1px solid rgba(15, 23, 42, 0.07) !important;
+  box-shadow: var(--smyk650-shadow) !important;
+  padding: 20px !important;
+}
+
+/* Unified Franchise & Partners Workspace (#smyk650FranchisePartnerWorkspace) */
+#smyk650FranchisePartnerWorkspace {
+  max-width: 1420px;
+  margin: 16px auto 36px auto;
+  padding: 0 18px;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+.smyk650-fp-shell {
+  background: #ffffff;
+  border: 1px solid var(--smyk650-border);
+  border-radius: 24px;
+  padding: 22px 24px 28px;
+  box-shadow: var(--smyk650-shadow);
+}
+
+.smyk650-fp-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #eef2f6;
+  margin-bottom: 18px;
+}
+
+.smyk650-tabs-bar {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 14px;
+  background: #f1f5f9;
+  border: 1px solid rgba(15, 23, 42, 0.05);
+  margin-bottom: 18px;
+}
+
+.smyk650-tab-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: #475569;
+  font-size: 12.8px;
+  font-weight: 600;
+  padding: 8px 15px;
+  border-radius: 10px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  transition: all 0.15s ease;
+}
+.smyk650-tab-btn:hover {
+  color: #0f172a;
+}
+.smyk650-tab-btn.active {
+  background: #ffffff;
+  color: #0066cc;
+  font-weight: 700;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+}
+.smyk650-tab-btn.cmd-private.active {
+  background: linear-gradient(135deg, #1e1b4b 0%, #312e81 100%);
+  color: #ffffff;
+}
+.smyk650-tab-btn.cmd-private {
+  color: #4338ca;
+  font-weight: 700;
+}
+
+.smyk650-pnl-split {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+  gap: 18px;
+  margin-top: 16px;
+}
+@media (max-width: 920px) {
+  .smyk650-pnl-split { grid-template-columns: 1fr; }
+  #smyk650TopCmdKBtn span { display: none; }
+}
+
+.smyk650-pnl-panel {
+  border: 1px solid #e2e8f0;
+  border-radius: 20px;
+  padding: 20px;
+  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+}
+.smyk650-pnl-panel.sales { border-top: 4px solid #4f46e5; }
+.smyk650-pnl-panel.support { border-top: 4px solid #059669; }
+
+.smyk650-cost-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1px solid #eef2f6;
+  margin-bottom: 8px;
+  font-size: 12.5px;
+}
+
+.smyk650-pill-btn {
+  appearance: none;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #1e293b;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 6px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: all 0.14s ease;
+}
+.smyk650-pill-btn:hover {
+  border-color: #0066cc;
+  color: #0066cc;
+}
+.smyk650-pill-btn.primary {
+  background: #0066cc;
+  border-color: #0066cc;
+  color: #ffffff;
+}
+.smyk650-pill-btn.primary:hover {
+  background: #0052a3;
+}

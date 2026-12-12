@@ -1,0 +1,990 @@
+<!-- SAMYAK ONE PORTAL — MODULAR DATA CORRECTIONS SUITE (CorrectionsUI.html) -->
+<style>
+  /* STAFF CORRECTION FORM */
+  .cf-policy-bar {
+    background: #fef2f2; border: 1.5px solid #fca5a5; border-left: 6px solid #b91c1c;
+    border-radius: 10px; padding: 11px 15px; margin-bottom: 16px;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    font-size: 13px; color: #7f1d1d; font-weight: 700;
+  }
+  .cf-snap-box {
+    background: #f8fafc; border: 1.5px solid #cbd5e1; border-radius: 10px;
+    padding: 12px 15px; margin-bottom: 16px; display: none;
+  }
+  .cf-snap-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 8px;
+  }
+  .cf-snap-item { background: #fff; border: 1px solid #e2e8f0; border-radius: 7px; padding: 7px 10px; }
+  .cf-snap-lbl { font-size: 10px; font-weight: 800; color: #64748b; text-transform: uppercase; }
+  .cf-snap-val { font-size: 13px; font-weight: 800; color: #0b1f44; margin-top: 2px; word-break: break-word; }
+
+  /* STRICT TYPE-TO-SEARCH OFFICIAL DROPDOWN PICKER */
+  .cf-ac-wrap { position: relative; }
+  .cf-ac-list {
+    display: none; position: absolute; left: 0; right: 0; top: calc(100% + 4px);
+    max-height: 220px; overflow-y: auto; background: #fff;
+    border: 1.5px solid #2563eb; border-radius: 9px;
+    box-shadow: 0 10px 26px rgba(11, 31, 68, 0.18); z-index: 700;
+  }
+  .cf-ac-list.open { display: block; }
+  .cf-ac-opt {
+    padding: 8px 12px; font-size: 13.5px; font-weight: 700; color: #0f172a;
+    cursor: pointer; border-bottom: 1px solid #f1f5f9;
+  }
+  .cf-ac-opt:hover { background: #eff6ff; color: #1d4ed8; }
+  .cf-ac-empty { padding: 10px 12px; font-size: 12.5px; color: #b91c1c; font-weight: 700; }
+  .cf-match-ok { font-size: 11.5px; font-weight: 800; color: #15803d; margin-top: 4px; }
+  .cf-match-warn { font-size: 11.5px; font-weight: 800; color: #b45309; margin-top: 4px; }
+
+  .cf-tier-pill {
+    display: inline-flex; align-items: center; gap: 5px; padding: 4px 11px;
+    border-radius: 999px; font-size: 11.5px; font-weight: 800; text-transform: uppercase;
+  }
+  .cf-tier-safe { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+  .cf-tier-critical { background: #ffedd5; color: #9a3412; border: 1px solid #fdba74; }
+  .cf-tier-reject { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+
+  /* ADMIN CORRECTIONS REVIEW DASHBOARD */
+  .ca-tabs { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+  .ca-tab {
+    border: 2px solid #cbd5e1; background: #fff; color: #334155;
+    padding: 9px 15px; border-radius: 10px; font-size: 13px; font-weight: 800;
+    cursor: pointer; display: inline-flex; align-items: center; gap: 8px;
+  }
+  .ca-tab:hover { filter: brightness(0.97); }
+  .ca-cnt {
+    background: rgba(15, 23, 42, 0.12); color: inherit;
+    padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 900;
+  }
+  .ca-tab.safe { border-color: #86efac; color: #166534; background: #f0fdf4; }
+  .ca-tab.safe.active { background: #15803d; border-color: #15803d; color: #fff; }
+  .ca-tab.critical { border-color: #fdba74; color: #9a3412; background: #fff7ed; }
+  .ca-tab.critical.active { background: #ea580c; border-color: #ea580c; color: #fff; }
+  .ca-tab.must_reject { border-color: #fca5a5; color: #991b1b; background: #fef2f2; }
+  .ca-tab.must_reject.active { background: #b91c1c; border-color: #b91c1c; color: #fff; }
+  .ca-tab.history.active { background: #0b1f44; border-color: #0b1f44; color: #fff; }
+  .ca-tab.active .ca-cnt { background: rgba(255, 255, 255, 0.25); color: #fff; }
+
+  .ca-list { display: flex; flex-direction: column; gap: 12px; }
+  .ca-card {
+    background: #fff; border: 1.5px solid #cbd5e1; border-left: 6px solid #15803d;
+    border-radius: 12px; padding: 15px 18px; box-shadow: 0 4px 12px rgba(11, 31, 68, 0.05);
+  }
+  .ca-card.tier-CRITICAL { border-left-color: #ea580c; background: #fffdfb; }
+  .ca-card.tier-MUST_REJECT { border-left-color: #b91c1c; background: #fffafa; }
+  .ca-card.tier-HISTORY { border-left-color: #475569; }
+
+  .ca-card-top {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 10px; flex-wrap: wrap; margin-bottom: 10px; padding-bottom: 8px;
+    border-bottom: 1px solid #e2e8f0;
+  }
+  .ca-diff-bar {
+    display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; align-items: center;
+    background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 9px;
+    padding: 10px 14px; margin-bottom: 10px;
+  }
+  @media (max-width: 680px) { .ca-diff-bar { grid-template-columns: 1fr; } }
+  .ca-diff-old { color: #991b1b; font-weight: 800; font-size: 13.5px; text-decoration: line-through; }
+  .ca-diff-new { color: #15803d; font-weight: 900; font-size: 14.5px; }
+  .ca-clar-box {
+    background: #f1f5f9; border-radius: 8px; padding: 9px 12px;
+    font-size: 13px; color: #1e293b; line-height: 1.5; margin-bottom: 10px;
+  }
+  .ca-risk-box {
+    background: #fee2e2; border: 1px solid #fca5a5; color: #991b1b;
+    border-radius: 8px; padding: 8px 12px; font-size: 12.5px; font-weight: 800; margin-bottom: 10px;
+  }
+  .ca-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .ca-btn-group { display: flex; gap: 8px; flex-wrap: wrap; }
+  .btn-danger { background: #b91c1c; color: #fff; }
+  .btn-danger:hover { background: #991b1b; }
+</style>
+
+<!-- ADMIN DECISION CONFIRMATION MODAL -->
+<div id="corrDecisionModal" class="modal-backdrop">
+  <div class="modal" style="max-width:560px;">
+    <div class="modal-header" id="cdmHeader">
+      <h3 id="cdmTitle">Confirm Decision</h3>
+      <button class="modal-close" onclick="closeModal('corrDecisionModal')">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div id="cdmSummary" style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:9px;padding:12px 14px;font-size:13px;line-height:1.55;margin-bottom:12px;"></div>
+      <div id="cdmQuickPresets" style="display:none;margin-bottom:10px;">
+        <label>Quick Rejection Reason (Optional)</label>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-outline" style="padding:4px 9px;font-size:11.5px;" onclick="setCorrRemark('Received fees cannot be updated directly. Please fill the Due Fees Form.')">Use Due Fees Form</button>
+          <button type="button" class="btn btn-outline" style="padding:4px 9px;font-size:11.5px;" onclick="setCorrRemark('Supporting screenshot/proof is missing. Please resubmit with proof.')">Missing Proof</button>
+          <button type="button" class="btn btn-outline" style="padding:4px 9px;font-size:11.5px;" onclick="setCorrRemark('Please inform the colleague whose name is being changed and confirm before resubmitting.')">Inform Colleague First</button>
+        </div>
+      </div>
+      <div class="field">
+        <label for="cdmRemarks" id="cdmRemarkLbl">Admin Remarks</label>
+        <textarea id="cdmRemarks" rows="3" placeholder="Enter approval note or rejection guidance for the staff member..." onblur="this.value=cleanText(this.value)"></textarea>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-outline" onclick="closeModal('corrDecisionModal')">Cancel</button>
+      <button type="button" id="cdmConfirmBtn" class="btn btn-primary" onclick="executeCorrDecision()">Confirm</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  var corrState = {
+    schema: null,
+    lookupMatches: [],
+    selectedStudent: null,
+    activeFieldDef: null,
+    activeMasterOptions: [],
+    adminTab: 'SAFE', // SAFE | CRITICAL | MUST_REJECT | HISTORY
+    adminRows: [],
+    pendingDecision: null
+  };
+
+  /* ===================== 1. NON-DESTRUCTIVE PORTAL INTEGRATION ===================== */
+  (function initCorrectionsModuleHooks() {
+    // 1. Add "Corrections" tab at top of HQ Command workspace
+    if (typeof WORKSPACES !== 'undefined' && WORKSPACES.hq && Array.isArray(WORKSPACES.hq.tabs)) {
+      var exists = WORKSPACES.hq.tabs.some(function(t) { return t.id === 'CORRECTIONS'; });
+      if (!exists) {
+        WORKSPACES.hq.tabs.unshift({ id: 'CORRECTIONS', label: '✏️ Corrections', color: '#ea580c' });
+      }
+    }
+
+    // 2. Wrap hideAllContentViews to also hide #correctionsAdminPanel
+    var _origHide = window.hideAllContentViews;
+    window.hideAllContentViews = function() {
+      if (typeof _origHide === 'function') _origHide.apply(this, arguments);
+      var p = document.getElementById('correctionsAdminPanel');
+      if (p) p.style.display = 'none';
+    };
+
+    // 3. Wrap switchSubTab to mount & load HQ Command -> Corrections
+    var _origSwitchSub = window.switchSubTab;
+    window.switchSubTab = function(subId) {
+      if (subId === 'CORRECTIONS') {
+        state.subTab = 'CORRECTIONS';
+        document.querySelectorAll('#subTabsList .subtab-pill').forEach(function(b) { b.classList.remove('active'); });
+        var btn = document.getElementById('sub_CORRECTIONS');
+        if (btn) btn.classList.add('active');
+        hideAllContentViews();
+        document.getElementById('formulaBar').style.display = 'none';
+        document.getElementById('sheetFooter').style.display = 'none';
+        ensureCorrectionsAdminPanel();
+        document.getElementById('correctionsAdminPanel').style.display = 'block';
+        loadCorrectionsAdminQueue();
+        return;
+      }
+      if (typeof _origSwitchSub === 'function') _origSwitchSub.apply(this, arguments);
+    };
+
+    // 4. Wrap selectFormTab to render the Smart Maker Correction Form inside Forms -> Data Correction Form
+    var _origSelectForm = window.selectFormTab;
+    window.selectFormTab = function(formIdx) {
+      var f = state.forms && state.forms[formIdx];
+      if (f && f.key === 'correction') {
+        state.activeFormObj = f;
+        document.querySelectorAll('#subTabsList .subtab-pill').forEach(function(b) { b.classList.remove('active'); });
+        var activeBtn = document.getElementById('sub_form_' + formIdx);
+        if (activeBtn) activeBtn.classList.add('active');
+        document.getElementById('allFormsBackBtn').style.display = 'inline-flex';
+        document.getElementById('openFormNewTabBtn').style.display = 'none';
+        document.getElementById('reloadFormBtn').style.display = 'none';
+        document.getElementById('activeFormTitle').textContent = 'Data & Receipt Correction Form';
+        document.getElementById('activeFormSub').textContent = 'Purpose: Fix a student profile field or revise a higher-by-mistake fee receipt.';
+        openSmartCorrectionForm();
+        return;
+      }
+      if (typeof _origSelectForm === 'function') _origSelectForm.apply(this, arguments);
+    };
+
+    // Close custom autocomplete menu on outside click
+    document.addEventListener('click', function(e) {
+      if (!e.target.closest('.cf-ac-wrap')) {
+        var list = document.getElementById('cfAcList');
+        if (list) list.classList.remove('open');
+      }
+    });
+  })();
+
+  function jumpToPortalDueForm() {
+    if (!state.forms) return;
+    for (var i = 0; i < state.forms.length; i++) {
+      if (state.forms[i].key === 'due_fee') {
+        selectFormTab(i);
+        return;
+      }
+    }
+    showToast('Open Forms -> Due Fees Form to record any payment adjustment.', 'error');
+  }
+
+  /* ===================== 2. STAFF MAKER: DATA CORRECTION FORM ===================== */
+
+  function openSmartCorrectionForm() {
+    var wrap = document.getElementById('formsFrameWrap');
+    if (!corrState.schema) {
+      wrap.innerHTML = '<div class="empty-state">Loading Official Dropdown Lists &amp; Correction Rules...</div>';
+      google.script.run
+        .withSuccessHandler(function(res) {
+          corrState.schema = res;
+          renderCorrectionFormFresh();
+        })
+        .withFailureHandler(function(err) {
+          wrap.innerHTML = '<div class="empty-state" style="color:#b91c1c;">' + esc(friendlyErrorMessage(err)) + '</div>';
+        })
+        .getCorrectionFormSchema(state.creds);
+      return;
+    }
+    renderCorrectionFormFresh();
+  }
+
+  function renderCorrectionFormFresh() {
+    corrState.selectedStudent = null;
+    corrState.activeFieldDef = null;
+    corrState.lookupMatches = [];
+
+    var fields = (corrState.schema && corrState.schema.fields) || [];
+    var safeOpts = fields.filter(function(f) { return f.tier === 'SAFE'; }).map(function(f) {
+      return '<option value="' + esc(f.key) + '">&#128994; ' + esc(f.label) + '</option>';
+    }).join('');
+    var critOpts = fields.filter(function(f) { return f.tier === 'CRITICAL'; }).map(function(f) {
+      return '<option value="' + esc(f.key) + '">&#128992; ' + esc(f.label) + '</option>';
+    }).join('');
+
+    document.getElementById('formsFrameWrap').innerHTML =
+      '<div class="pro-form-container">' +
+        '<div id="cfSuccessWrap" style="display:none;"></div>' +
+        '<div id="cfMainCard" class="pro-form-card">' +
+          '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:8px 12px;margin-bottom:12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:9px;font-size:12.5px;color:#334155;">' +
+            '<span><strong>Purpose:</strong> Update student profile details or lower an excess receipt entry. Need to add a new fee installment?</span>' +
+            '<button type="button" class="btn btn-outline" style="padding:4px 10px;font-size:12px;font-weight:800;" onclick="jumpToPortalDueForm()">Open Due Fees Form &rarr;</button>' +
+          '</div>' +
+
+          '<div id="cfErrAlert" class="dup-orange-alert" style="display:none;"></div>' +
+
+          '<h3>Step 1 — Locate Student in Samyak Student Registry</h3>' +
+          '<div style="display:flex;gap:10px;margin-bottom:12px;flex-wrap:wrap;">' +
+            '<input type="text" id="cfLookupIn" style="flex:1;min-width:240px;" placeholder="Enter Student Enrolment ID (e.g. 2611-21398), Mobile, or Name..." onkeydown="if(event.key===\'Enter\'){event.preventDefault();runCorrStudentLookup();}">' +
+            '<button type="button" id="cfLookupBtn" class="btn btn-primary" style="padding:10px 20px;font-size:13.5px;" onclick="runCorrStudentLookup()">&#128269; Fetch Live Record</button>' +
+          '</div>' +
+          '<div id="cfLookupResults" style="margin-bottom:12px;"></div>' +
+
+          '<div id="cfStudentSnap" class="cf-snap-box"></div>' +
+
+          '<form id="cfRequestForm" style="display:none;" onsubmit="submitCorrectionRequestUi(event)">' +
+            '<h3>Step 2 — Choose Field &amp; Enter Verified Correction</h3>' +
+            '<div class="pro-grid-2" style="margin-bottom:14px;">' +
+              '<div>' +
+                '<label for="cfFieldSel">Field Requiring Correction *</label>' +
+                '<select id="cfFieldSel" required onchange="onCorrFieldChange()">' +
+                  '<option value="">-- Select Exact Field --</option>' +
+                  '<optgroup label="Safe (Non-Financial — Sub-Admin / CMD Approval)">' + safeOpts + '</optgroup>' +
+                  '<optgroup label="Critical (Financial / Incentives / Transfer — CMD Approval)">' + critOpts + '</optgroup>' +
+                '</select>' +
+                '<div id="cfTierBadgeWrap" style="margin-top:6px;"></div>' +
+              '</div>' +
+              '<div>' +
+                '<label for="cfUrgency">Urgency *</label>' +
+                '<select id="cfUrgency"><option value="Medium">Medium</option><option value="High">High</option><option value="Low">Low</option></select>' +
+              '</div>' +
+            '</div>' +
+
+            '<div id="cfValueRow" class="pro-grid-2" style="display:none;margin-bottom:14px;">' +
+              '<div>' +
+                '<label>Current Live Value (in Student Registry)</label>' +
+                '<input type="text" id="cfCurrentVal" readonly style="background:#f8fafc;color:#475569;">' +
+              '</div>' +
+              '<div id="cfNewValContainer"></div>' +
+            '</div>' +
+
+            '<div id="cfFeeImpactBox" style="display:none;margin-bottom:14px;padding:11px 14px;border-radius:9px;font-size:13px;font-weight:800;"></div>' +
+
+            '<div id="cfColleagueWrap" style="display:none;margin-bottom:14px;background:#fff7ed;border:1.5px solid #fdba74;border-radius:10px;padding:12px 14px;">' +
+              '<label style="display:flex;align-items:flex-start;gap:10px;text-transform:none;font-size:13px;color:#9a3412;margin:0;cursor:pointer;">' +
+                '<input type="checkbox" id="cfColleagueChk" style="width:18px;height:18px;margin-top:2px;">' +
+                '<span><strong>Incentive / Staff Change Rule:</strong> जिसका नाम हटाना या बदलना है, मैंने पहले उनसे बात कर ली है और वे सहमत हैं (I have discussed and confirmed this change with the colleague whose name is being updated).</span>' +
+              '</label>' +
+            '</div>' +
+
+            '<div class="pro-grid-2" style="margin-bottom:14px;">' +
+              '<div>' +
+                '<label for="cfClarification">Mandatory Proper Clarification / Justification (Min 15 Chars) *</label>' +
+                '<textarea id="cfClarification" rows="3" required placeholder="Explain clearly WHY this correction is needed (e.g., typo in admission form, fee discount approved by CMD, faculty reassigned)..." oninput="updateClarCount()" onblur="this.value=cleanText(this.value)"></textarea>' +
+                '<div id="cfClarCount" class="date-fmt-hint">0 / 15 minimum characters</div>' +
+              '</div>' +
+              '<div>' +
+                '<label>Supporting Proof / Screenshot (Upload or Camera — Recommended / Required for Financial &amp; Incentives)</label>' +
+                renderAttachControl('cfProofFile', 'cfProofStatus') +
+              '</div>' +
+            '</div>' +
+
+            '<div class="wiz-nav">' +
+              '<button type="button" class="btn btn-outline" onclick="renderCorrectionFormFresh()">Reset Form</button>' +
+              '<button type="submit" id="cfSubmitBtn" class="btn btn-primary" style="background:#15803d;padding:12px 26px;font-size:14.5px;">&#9989; Submit Correction Request for Approval</button>' +
+            '</div>' +
+          '</form>' +
+        '</div>' +
+      '</div>';
+  }
+
+  function showCfErr(msg) {
+    var el = document.getElementById('cfErrAlert');
+    if (!el) return;
+    if (!msg) { el.style.display = 'none'; return; }
+    el.style.display = 'block';
+    el.textContent = msg;
+  }
+
+  function updateClarCount() {
+    var len = cleanText(document.getElementById('cfClarification').value).length;
+    var el = document.getElementById('cfClarCount');
+    if (!el) return;
+    el.style.color = len >= 15 ? '#15803d' : '#b45309';
+    el.textContent = len >= 15 ? ('✓ Proper clarification entered (' + len + ' chars)') : (len + ' / 15 minimum characters required');
+  }
+
+  function runCorrStudentLookup() {
+    showCfErr('');
+    var q = cleanText(document.getElementById('cfLookupIn').value);
+    if (q.length < 3) return showCfErr('Enter at least 3 characters of Student Enrolment ID, Mobile, or Name.');
+    var btn = document.getElementById('cfLookupBtn'), box = document.getElementById('cfLookupResults');
+    btn.disabled = true; btn.textContent = 'Searching...';
+    box.innerHTML = '<div style="font-size:12.5px;color:#1d4ed8;font-weight:700;">Searching Samyak Student Registry...</div>';
+
+    google.script.run
+      .withSuccessHandler(function(res) {
+        btn.disabled = false; btn.innerHTML = '&#128269; Fetch Live Record';
+        corrState.lookupMatches = (res && res.matches) || [];
+        if (!corrState.lookupMatches.length) {
+          box.innerHTML = '<div style="color:#b91c1c;font-weight:700;font-size:13px;">No matching student found in Samyak Student Registry for your branch access.</div>';
+          return;
+        }
+        if (corrState.lookupMatches.length === 1) {
+          selectCorrStudent(0);
+          return;
+        }
+        box.innerHTML = corrState.lookupMatches.map(function(m, i) {
+          return '<div style="padding:9px 12px;border:1.5px solid #cbd5e1;border-radius:8px;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;gap:8px;background:#f8fafc;font-size:13px;">' +
+            '<span><span class="badge badge-warn">' + esc(m.sourceTab) + '</span> <strong>' + esc(m.studentId) + '</strong> &bull; ' + esc(m.studentName) + ' (' + esc(m.branch) + ' | ' + esc(m.course) + ' | Total: ' + esc(m.totalFees) + ' | Recd: ' + esc(m.totalRecdFees) + ')</span>' +
+            '<button type="button" class="btn btn-primary" style="padding:5px 12px;" onclick="selectCorrStudent(' + i + ')">Select</button></div>';
+        }).join('');
+      })
+      .withFailureHandler(function(err) {
+        btn.disabled = false; btn.innerHTML = '&#128269; Fetch Live Record';
+        box.innerHTML = '';
+        showCfErr(friendlyErrorMessage(err));
+      })
+      .lookupStudentForCorrection(state.creds, q);
+  }
+
+  function selectCorrStudent(idx) {
+    var m = corrState.lookupMatches[idx];
+    if (!m) return;
+    corrState.selectedStudent = m;
+    document.getElementById('cfLookupResults').innerHTML = '';
+
+    var snap = document.getElementById('cfStudentSnap');
+    snap.style.display = 'block';
+    snap.innerHTML =
+      '<div style="font-size:12px;font-weight:800;color:#15803d;margin-bottom:8px;">&#9989; LIVE ADMISSIONS-2026 RECORD LOADED (' + esc(m.sourceTab) + ' TAB)</div>' +
+      '<div class="cf-snap-grid">' +
+        '<div class="cf-snap-item"><div class="cf-snap-lbl">Student ID</div><div class="cf-snap-val">' + renderIdChip(m.studentId) + '</div></div>' +
+        '<div class="cf-snap-item"><div class="cf-snap-lbl">Student Name</div><div class="cf-snap-val">' + esc(m.studentName) + '</div></div>' +
+        '<div class="cf-snap-item"><div class="cf-snap-lbl">Branch</div><div class="cf-snap-val">' + esc(m.branch) + '</div></div>' +
+        '<div class="cf-snap-item"><div class="cf-snap-lbl">Course</div><div class="cf-snap-val">' + esc(m.course) + '</div></div>' +
+        '<div class="cf-snap-item"><div class="cf-snap-lbl">Total Fees / Recd / Bal</div><div class="cf-snap-val">₹' + esc(m.totalFees) + ' / ₹' + esc(m.totalRecdFees) + ' / ₹' + esc(m.balanceAmount) + '</div></div>' +
+        '<div class="cf-snap-item"><div class="cf-snap-lbl">Faculty / Source</div><div class="cf-snap-val">' + esc(m.faculty || '—') + ' | ' + esc(m.source || '—') + '</div></div>' +
+      '</div>';
+
+    document.getElementById('cfRequestForm').style.display = 'block';
+    document.getElementById('cfFieldSel').value = '';
+    onCorrFieldChange();
+  }
+
+  function getMasterListForInputType(inputType) {
+    var l = (corrState.schema && corrState.schema.lists) || {};
+    if (inputType === 'master_faculty') return l.faculties || [];
+    if (inputType === 'master_source') return l.sources || [];
+    if (inputType === 'master_branch') return l.branches || [];
+    if (inputType === 'master_staff') return l.staff || [];
+    if (inputType === 'master_course') return l.courses || [];
+    if (inputType === 'select_batch') return l.batches || [];
+    if (inputType === 'select_gender') return l.genders || [];
+    if (inputType === 'select_category') return l.categories || [];
+    if (inputType === 'select_status') return l.statuses || [];
+    return [];
+  }
+
+  function onCorrFieldChange() {
+    showCfErr('');
+    var key = document.getElementById('cfFieldSel').value;
+    var row = document.getElementById('cfValueRow');
+    var badgeWrap = document.getElementById('cfTierBadgeWrap');
+    var colWrap = document.getElementById('cfColleagueWrap');
+    var feeBox = document.getElementById('cfFeeImpactBox');
+    feeBox.style.display = 'none';
+
+    if (!key || !corrState.selectedStudent) {
+      row.style.display = 'none';
+      badgeWrap.innerHTML = '';
+      colWrap.style.display = 'none';
+      corrState.activeFieldDef = null;
+      return;
+    }
+
+    var def = null;
+    ((corrState.schema && corrState.schema.fields) || []).forEach(function(f) { if (f.key === key) def = f; });
+    corrState.activeFieldDef = def;
+    if (!def) return;
+
+    badgeWrap.innerHTML = def.tier === 'SAFE'
+      ? '<span class="cf-tier-pill cf-tier-safe">&#128994; Safe (Sub-Admin / CMD Approval)</span>'
+      : '<span class="cf-tier-pill cf-tier-critical">&#128992; Critical (CMD Verification Required)</span>';
+
+    colWrap.style.display = def.incentive ? 'block' : 'none';
+    document.getElementById('cfColleagueChk').checked = false;
+    document.getElementById('cfCurrentVal').value = corrState.selectedStudent[key] || '(empty)';
+
+    var cont = document.getElementById('cfNewValContainer');
+    var opts = getMasterListForInputType(def.inputType);
+    corrState.activeMasterOptions = opts;
+
+    if (def.inputType.indexOf('master_') === 0) {
+      // Strict searchable official dropdown picker (type to filter, zero spelling variants!)
+      cont.innerHTML =
+        '<label for="cfNewVal">Select Exact Official ' + esc(def.label) + ' *</label>' +
+        '<div class="cf-ac-wrap">' +
+          '<input type="text" id="cfNewVal" autocomplete="off" placeholder="Start typing to filter official dropdown..." onfocus="renderCfAcList(this.value)" oninput="renderCfAcList(this.value)">' +
+          '<div id="cfAcList" class="cf-ac-list"></div>' +
+        '</div>' +
+        '<div id="cfMatchStatus" class="cf-match-warn">Must select an exact value from the dropdown list above.</div>';
+    } else if (def.inputType.indexOf('select_') === 0) {
+      cont.innerHTML =
+        '<label for="cfNewVal">Requested New ' + esc(def.label) + ' *</label>' +
+        '<select id="cfNewVal" required><option value="">-- Select Option --</option>' +
+        opts.map(function(o) { return '<option value="' + esc(o) + '">' + esc(o) + '</option>'; }).join('') +
+        '</select>';
+    } else if (def.inputType === 'date') {
+      cont.innerHTML =
+        '<label for="cfNewVal">Requested New Date (DD-MMM-YYYY) *</label>' +
+        '<input type="date" id="cfNewVal" required onchange="showDatePreview(this,\'cfNewDateHint\')">' +
+        '<div id="cfNewDateHint" class="date-fmt-hint"></div>';
+    } else if (def.inputType === 'fee_receipt_revision') {
+      document.getElementById('cfCurrentVal').value = 'Total Recd: Rs.' + (corrState.selectedStudent.totalRecdFees || '0') + ' (Loading receipts...)';
+      cont.innerHTML =
+        '<label for="cfReceiptRowSelV12">1. Select Exact Wrong NEW / DUE Payment Receipt *</label>' +
+        '<select id="cfReceiptRowSelV12" required onchange="onFeeReceiptRowSelectV12()"><option value="">Loading student payment receipts...</option></select>' +
+        '<label for="cfNewVal" style="margin-top:10px;display:block;">2. Actual Correct Receipt Amount (Rs.) *</label>' +
+        '<input type="number" id="cfNewVal" min="0" step="any" required placeholder="Enter actual lower amount received (e.g. 1500)" oninput="previewFeeReceiptRevisionImpactV12()">';
+      loadStudentFeeReceiptsForCorrUiV12(corrState.selectedStudent.studentId);
+    } else if (def.inputType === 'brand_discount_unlock') {
+      document.getElementById('cfCurrentVal').value = corrState.selectedStudent.brandCertDiscountSummary || ('Course: ' + (corrState.selectedStudent.course || '') + ' • Fee: Rs.' + (corrState.selectedStudent.totalFees || '0'));
+      cont.innerHTML =
+        '<label for="cfNewVal">Select Brand Certificate Scope to Unlock *</label>' +
+        '<select id="cfNewVal" required>' +
+          '<option value="Unlock ALL Eligible Brand Certificates">Unlock ALL Course-Eligible Brand Certificates</option>' +
+          '<option value="Unlock Microsoft (MOS)">Unlock Microsoft (MOS — Certiport)</option>' +
+          '<option value="Unlock Tally (Level 1)">Unlock Tally Official Assessment</option>' +
+          '<option value="Unlock Adobe">Unlock Adobe Certified Professional</option>' +
+          '<option value="Unlock Autodesk">Unlock Autodesk Certified User</option>' +
+          '<option value="Unlock SAP">Unlock SAP S/4HANA Global Exam</option>' +
+          '<option value="Unlock NIELIT">Unlock NIELIT Official Certification</option>' +
+        '</select>' +
+        '<div style="margin-top:6px;padding:8px 10px;background:#fffbeb;border:1px solid #fcd34d;border-radius:8px;font-size:11.5px;color:#78350f;">' +
+          '<strong>Policy Rule (&gt;15% Fee Discount):</strong> Below in Clarification/Reason, state the exact approved scholarship/combo/campaign reason (attach CMD/Manager approval chat if available).' +
+        '</div>';
+    } else if (def.inputType === 'currency') {
+      cont.innerHTML =
+        '<label for="cfNewVal">Requested New Total Course Fees (Rs.) *</label>' +
+        '<input type="number" id="cfNewVal" min="1" step="any" required placeholder="e.g. 14000" oninput="previewTotalFeeImpact()">';
+    } else if (def.inputType === 'mobile') {
+      cont.innerHTML =
+        '<label for="cfNewVal">Requested 10-Digit Mobile Number *</label>' +
+        '<input type="text" id="cfNewVal" maxlength="10" required placeholder="10 Digits Only" oninput="this.value=this.value.replace(/\\D/g,\'\').slice(0,10)">';
+    } else if (def.inputType === 'email') {
+      cont.innerHTML =
+        '<label for="cfNewVal">Requested Email Address *</label>' +
+        '<input type="email" id="cfNewVal" required placeholder="student@gmail.com" onblur="this.value=cleanText(this.value).toLowerCase()">';
+    } else if (def.inputType === 'proper') {
+      cont.innerHTML =
+        '<label for="cfNewVal">Requested New ' + esc(def.label) + ' *</label>' +
+        '<input type="text" id="cfNewVal" required placeholder="Auto formats to PROPER Case" onblur="this.value=toProperCase(this.value)">';
+    } else {
+      cont.innerHTML =
+        '<label for="cfNewVal">Requested New ' + esc(def.label) + ' *</label>' +
+        '<input type="text" id="cfNewVal" required onblur="this.value=cleanText(this.value)">';
+    }
+
+    row.style.display = 'grid';
+  }
+
+  function renderCfAcList(query) {
+    var listEl = document.getElementById('cfAcList');
+    var statusEl = document.getElementById('cfMatchStatus');
+    if (!listEl) return;
+    var q = cleanText(query).toLowerCase();
+    var compactQ = q.replace(/\s+/g, '');
+    var exactMatch = '';
+    var matches = [];
+
+    corrState.activeMasterOptions.forEach(function(opt) {
+      var low = opt.toLowerCase();
+      if (low === q || low.replace(/\s+/g, '') === compactQ) exactMatch = opt;
+      if (!q || low.indexOf(q) !== -1 || low.replace(/\s+/g, '').indexOf(compactQ) !== -1) {
+        matches.push(opt);
+      }
+    });
+
+    if (exactMatch) {
+      statusEl.className = 'cf-match-ok';
+      statusEl.textContent = '✓ Verified official option: ' + exactMatch;
+    } else {
+      statusEl.className = 'cf-match-warn';
+      statusEl.textContent = 'Select an exact matching option from the list (' + matches.length + ' available).';
+    }
+
+    if (!matches.length) {
+      listEl.innerHTML = '<div class="cf-ac-empty">No matching official entry found. Free-text variations are not allowed.</div>';
+    } else {
+      listEl.innerHTML = matches.slice(0, 60).map(function(opt) {
+        return '<div class="cf-ac-opt" onmousedown="pickCfAcOption(\'' + esc(opt).replace(/'/g, '&#39;') + '\')">' + esc(opt) + '</div>';
+      }).join('');
+    }
+    listEl.classList.add('open');
+  }
+
+  function pickCfAcOption(val) {
+    var inp = document.getElementById('cfNewVal');
+    var listEl = document.getElementById('cfAcList');
+    var statusEl = document.getElementById('cfMatchStatus');
+    var decoded = val.replace(/&#39;/g, "'");
+    if (inp) inp.value = decoded;
+    if (listEl) listEl.classList.remove('open');
+    if (statusEl) {
+      statusEl.className = 'cf-match-ok';
+      statusEl.textContent = '✓ Verified official option: ' + decoded;
+    }
+  }
+
+  function previewTotalFeeImpact() {
+    var box = document.getElementById('cfFeeImpactBox');
+    var m = corrState.selectedStudent;
+    var newFee = parseFloat(document.getElementById('cfNewVal').value) || 0;
+    if (!m || !newFee) { box.style.display = 'none'; return; }
+    var recd = parseFloat(String(m.totalRecdFees || '0').replace(/[^0-9.-]/g, '')) || 0;
+    box.style.display = 'block';
+    if (newFee < recd) {
+      box.style.background = '#fee2e2'; box.style.border = '1.5px solid #fca5a5'; box.style.color = '#991b1b';
+      box.textContent = '⚠ Warning: Requested Total Fees (' + formatRs(newFee) + ') is less than Received Fees (' + formatRs(recd) + '). This will be auto-flagged in the Must Reject tab for CMD review.';
+    } else {
+      var newBal = Math.max(0, newFee - recd);
+      var newPct = Math.round((recd / newFee) * 100);
+      box.style.background = '#eff6ff'; box.style.border = '1.5px solid #93c5fd'; box.style.color = '#1e3a8a';
+      box.textContent = 'Live Preview After CMD Approval: Total Fees = ' + formatRs(newFee) + ' | Received Fees (Unchanged) = ' + formatRs(recd) + ' | New Balance = ' + formatRs(newBal) + ' (' + newPct + '% Paid)';
+    }
+  }
+
+  function submitCorrectionRequestUi(e) {
+    e.preventDefault();
+    showCfErr('');
+    var m = corrState.selectedStudent, def = corrState.activeFieldDef;
+    if (!m || !def) return showCfErr('Please select a student and field to correct.');
+
+    var newValEl = document.getElementById('cfNewVal');
+    var newVal = newValEl ? cleanText(newValEl.value) : '';
+    if (!newVal) return showCfErr('Please enter or select the requested corrected value.');
+
+    // Strict client-side verification for official master dropdowns
+    if (def.inputType.indexOf('master_') === 0) {
+      var compactIn = newVal.replace(/\s+/g, '').toLowerCase();
+      var canonical = '';
+      for (var i = 0; i < corrState.activeMasterOptions.length; i++) {
+        var opt = corrState.activeMasterOptions[i];
+        if (opt.toLowerCase() === newVal.toLowerCase() || opt.replace(/\s+/g, '').toLowerCase() === compactIn) {
+          canonical = opt; break;
+        }
+      }
+      if (!canonical) {
+        return showCfErr('"' + newVal + '" is not in the official ' + def.label + ' list. Please select an exact option from the dropdown.');
+      }
+      newVal = canonical;
+      newValEl.value = canonical;
+    }
+
+    var clar = cleanText(document.getElementById('cfClarification').value);
+    if (clar.length < 15) return showCfErr('Please provide a proper clarification of at least 15 characters.');
+
+    var btn = document.getElementById('cfSubmitBtn');
+    btn.disabled = true; btn.textContent = 'Submitting for Approval...';
+
+    readOptionalFileAsB64('cfProofFile').then(function(pf) {
+      var selRcptKey = '';
+      if (def.key === 'feeReceiptDownward') {
+        var rSelEl = document.getElementById('cfReceiptRowSelV12');
+        selRcptKey = rSelEl ? cleanText(rSelEl.value) : '';
+        if (!selRcptKey) {
+          btn.disabled = false; btn.innerHTML = '&#9989; Submit Correction Request for Approval';
+          return showCfErr('Please select the exact NEW or DUE payment receipt row that was entered wrong.');
+        }
+        if (!pf.b64) {
+          btn.disabled = false; btn.innerHTML = '&#9989; Submit Correction Request for Approval';
+          return showCfErr('Supporting Proof Screenshot (physical receipt copy / bank statement) is mandatory for downward fee receipt corrections.');
+        }
+        if (!document.getElementById('cfColleagueChk').checked) {
+          btn.disabled = false; btn.innerHTML = '&#9989; Submit Correction Request for Approval';
+          return showCfErr('Please inform the concerned Counselor / Fee Collector first and tick the confirmation box.');
+        }
+      }
+      var payload = {
+        studentId: m.studentId,
+        fieldKey: def.key,
+        receiptKey: selRcptKey,
+        requestedValue: newVal,
+        clarification: clar,
+        urgency: document.getElementById('cfUrgency').value,
+        colleagueInformed: document.getElementById('cfColleagueChk').checked ? 'YES' : 'NO',
+        proofBase64: pf.b64, proofName: pf.name, proofMime: pf.mime
+      };
+
+      google.script.run
+        .withSuccessHandler(function(res) {
+          document.getElementById('cfMainCard').style.display = 'none';
+          var sBox = document.getElementById('cfSuccessWrap');
+          sBox.style.display = 'block';
+          var tierCls = res.tier === 'SAFE' ? 'cf-tier-safe' : (res.tier === 'CRITICAL' ? 'cf-tier-critical' : 'cf-tier-reject');
+          sBox.innerHTML =
+            '<div class="congrats-hero-card">' +
+              '<div style="font-size:44px;margin-bottom:8px;">&#128203;&#9989;</div>' +
+              '<h2 style="margin:0 0 8px;color:#0b1f44;font-size:21px;font-weight:900;">Correction Request Submitted!</h2>' +
+              '<div style="margin-bottom:10px;"><span class="cf-tier-pill ' + tierCls + '">Category: ' + esc(res.tier) + '</span></div>' +
+              '<p style="font-size:14px;font-weight:700;color:#1e293b;margin:0 0 16px;">' + esc(res.message) + '</p>' +
+              '<button type="button" class="btn btn-primary" style="padding:11px 22px;font-size:14px;" onclick="renderCorrectionFormFresh()">+ Submit Another Correction Request</button>' +
+            '</div>';
+          showToast('Correction Request ' + res.requestId + ' queued!', 'success');
+        })
+        .withFailureHandler(function(err) {
+          btn.disabled = false;
+          btn.innerHTML = '&#9989; Submit Correction Request for Approval';
+          showCfErr(friendlyErrorMessage(err));
+        })
+        .submitCorrectionRequest(state.creds, payload);
+    });
+  }
+
+  /* ===================== 3. ADMIN CORRECTIONS REVIEW DASHBOARD ===================== */
+
+  function ensureCorrectionsAdminPanel() {
+    if (document.getElementById('correctionsAdminPanel')) return;
+    var footer = document.getElementById('sheetFooter');
+    if (!footer || !footer.parentNode) return;
+    var panel = document.createElement('div');
+    panel.id = 'correctionsAdminPanel';
+    panel.className = 'founder-wrap';
+    panel.innerHTML =
+      '<div class="founder-inner">' +
+        '<div class="founder-banner" style="background:linear-gradient(135deg,#0b1f44 0%,#9a3412 58%,#b91c1c 100%);">' +
+          '<div><h2>&#128737; Corrections Approval Center (Maker-Checker)</h2><p>Safe = Sub-Admin &amp; CMD • Critical = CMD Only • Must Reject = Policy Review (with Accept Override &amp; Reject) • Received Fees Never Editable</p></div>' +
+          '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">' +
+            '<input type="text" id="caSearchIn" placeholder="Filter ID, Student, Staff, Field..." style="width:220px;" oninput="filterCorrectionsAdminLocal()">' +
+            '<button type="button" class="btn btn-orange" onclick="loadCorrectionsAdminQueue()">&#8635; Refresh</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="ca-tabs">' +
+          '<button type="button" id="caTab_SAFE" class="ca-tab safe active" onclick="setCorrAdminTab(\'SAFE\')">&#128994; Safe (Sub-Admin OK) <span id="caCnt_SAFE" class="ca-cnt">0</span></button>' +
+          '<button type="button" id="caTab_CRITICAL" class="ca-tab critical" onclick="setCorrAdminTab(\'CRITICAL\')">&#128992; Critical (CMD Only) <span id="caCnt_CRITICAL" class="ca-cnt">0</span></button>' +
+          '<button type="button" id="caTab_MUST_REJECT" class="ca-tab must_reject" onclick="setCorrAdminTab(\'MUST_REJECT\')">&#128308; Must Reject (Policy Risk) <span id="caCnt_MUST_REJECT" class="ca-cnt">0</span></button>' +
+          '<button type="button" id="caTab_HISTORY" class="ca-tab history" onclick="setCorrAdminTab(\'HISTORY\')">&#128203; Processed History <span id="caCnt_HISTORY" class="ca-cnt">0</span></button>' +
+        '</div>' +
+        '<div id="caListWrap" class="ca-list"><div class="empty-state">Loading Correction Queue...</div></div>' +
+      '</div>';
+    footer.parentNode.insertBefore(panel, footer);
+  }
+
+  function setCorrAdminTab(tabMode) {
+    corrState.adminTab = tabMode;
+    ['SAFE', 'CRITICAL', 'MUST_REJECT', 'HISTORY'].forEach(function(t) {
+      var el = document.getElementById('caTab_' + t);
+      if (el) el.classList.toggle('active', t === tabMode);
+    });
+    loadCorrectionsAdminQueue();
+  }
+
+  function filterCorrectionsAdminLocal() {
+    renderCorrectionsAdminCards(Boolean(corrState.isCmd), Boolean(corrState.isSubAdmin));
+  }
+
+  function loadCorrectionsAdminQueue() {
+    var wrap = document.getElementById('caListWrap');
+    if (!wrap) return;
+    var myNav = (typeof state !== 'undefined' && state.navSeq) ? state.navSeq : 0;
+    var reqTab = corrState.adminTab;
+    wrap.innerHTML = '<div class="empty-state">Loading ' + esc(reqTab) + ' corrections...</div>';
+
+    google.script.run
+      .withSuccessHandler(function(res) {
+        if ((typeof state !== 'undefined' && (state.navSeq || 0) !== myNav) || corrState.adminTab !== reqTab) return;
+        var c = (res && res.counts) || {};
+        ['SAFE', 'CRITICAL', 'MUST_REJECT', 'HISTORY'].forEach(function(t) {
+          var el = document.getElementById('caCnt_' + t);
+          if (el) el.textContent = c[t] || 0;
+        });
+        corrState.isCmd = Boolean(res && res.isCmd);
+        corrState.isSubAdmin = Boolean(res && res.isSubAdmin);
+        corrState.adminRows = (res && res.rows) || [];
+        renderCorrectionsAdminCards(corrState.isCmd, corrState.isSubAdmin);
+      })
+      .withFailureHandler(function(err) {
+        if ((typeof state !== 'undefined' && (state.navSeq || 0) !== myNav)) return;
+        wrap.innerHTML = '<div class="empty-state" style="color:#b91c1c;">' + esc(friendlyErrorMessage(err)) + '</div>';
+      })
+      .getCorrectionRequestsQueue(state.creds, { tabMode: reqTab, query: '' });
+  }
+
+  function renderCorrectionsAdminCards(isCmd, isSubAdmin) {
+    var wrap = document.getElementById('caListWrap');
+    var q = document.getElementById('caSearchIn') ? cleanText(document.getElementById('caSearchIn').value).toLowerCase() : '';
+    var allRows = corrState.adminRows || [];
+    var rows = q ? allRows.filter(function(r) {
+      return (String(r.requestId || '') + ' ' + String(r.studentId || '') + ' ' + String(r.studentName || '') + ' ' + String(r.branch || '') + ' ' + String(r.submittedBy || '') + ' ' + String(r.fieldLabel || '') + ' ' + String(r.requestedValue || '')).toLowerCase().indexOf(q) !== -1;
+    }) : allRows;
+    if (!rows.length) {
+      wrap.innerHTML = '<div class="founder-card"><div class="empty-state" style="padding:26px;">No requests in the <strong>' + esc(corrState.adminTab.replace('_', ' ')) + '</strong> tab right now.</div></div>';
+      return;
+    }
+
+    wrap.innerHTML = rows.map(function(r, idx) {
+      var isHist = (corrState.adminTab === 'HISTORY');
+      var cardCls = isHist ? 'tier-HISTORY' : ('tier-' + r.tier);
+      var tierPillCls = r.tier === 'SAFE' ? 'cf-tier-safe' : (r.tier === 'CRITICAL' ? 'cf-tier-critical' : 'cf-tier-reject');
+      var urgBadge = r.urgency === 'High' ? '<span class="badge badge-due">High Urgency</span>' : '<span class="badge badge-warn">' + esc(r.urgency) + '</span>';
+
+      var actionHtml = '';
+      if (isHist) {
+        var stCls = r.status.indexOf('APPROVED') !== -1 ? 'badge-ok' : 'badge-due';
+        actionHtml = '<span class="badge ' + stCls + '">' + esc(r.status) + '</span> <span style="font-size:12px;color:#475569;font-weight:700;">by ' + esc(r.reviewedBy) + ' on ' + esc(r.reviewedDate) + (r.adminRemarks ? (' — "' + esc(r.adminRemarks) + '"') : '') + '</span>';
+      } else {
+        var canApprove = (r.tier === 'SAFE' && (isCmd || isSubAdmin)) || (r.tier !== 'SAFE' && isCmd);
+        var btns = '';
+        if (canApprove) {
+          var lbl = r.tier === 'MUST_REJECT' ? '&#9989; Accept (CMD Override)' : '&#9989; Approve &amp; Apply Live';
+          var bStyle = r.tier === 'MUST_REJECT' ? 'background:#b45309;' : 'background:#15803d;';
+          btns += '<button type="button" class="btn btn-primary" style="' + bStyle + '" onclick="openCorrDecisionModal(' + r.rowNumber + ',\'APPROVE\')">' + lbl + '</button>';
+        } else {
+          btns += '<span class="badge badge-warn">&#128274; CMD Approval Only</span>';
+        }
+        if (r.tier !== 'MUST_REJECT') {
+          btns += '<button type="button" class="btn btn-outline" onclick="openCorrDecisionModal(' + r.rowNumber + ',\'MOVE_MUST_REJECT\')">&#128681; Flag to Must Reject</button>';
+        }
+        btns += '<button type="button" class="btn btn-danger" onclick="openCorrDecisionModal(' + r.rowNumber + ',\'REJECT\')">&#10060; Reject</button>';
+        actionHtml = '<div class="ca-btn-group">' + btns + '</div>';
+      }
+
+      return '<div class="ca-card ' + cardCls + '">' +
+        '<div class="ca-card-top">' +
+          '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
+            '<span class="cf-tier-pill ' + tierPillCls + '">' + esc(r.tier.replace('_', ' ')) + '</span>' +
+            '<strong>' + esc(r.requestId) + '</strong>' +
+            renderIdChip(r.studentId) +
+            '<strong>' + esc(r.studentName) + '</strong>' +
+            '<span style="color:#475569;font-size:12px;">(' + esc(r.branch) + ' &bull; ' + esc(r.admissionsTab) + ')</span>' +
+          '</div>' +
+          '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
+            urgBadge +
+            '<span style="font-size:12px;color:#475569;font-weight:700;">Requested by ' + esc(r.submittedBy) + ' on ' + esc(r.submittedDate) + '</span>' +
+          '</div>' +
+        '</div>' +
+
+        '<div class="ca-diff-bar">' +
+          '<div><div style="font-size:10.5px;font-weight:800;color:#64748b;text-transform:uppercase;">' + esc(r.fieldLabel) + ' (Current)</div><div class="ca-diff-old">' + esc(r.currentValue || '(empty)') + '</div></div>' +
+          '<div style="font-size:18px;font-weight:900;color:#1d4ed8;text-align:center;">&rarr;</div>' +
+          '<div><div style="font-size:10.5px;font-weight:800;color:#15803d;text-transform:uppercase;">Requested New Value</div><div class="ca-diff-new">' + esc(r.requestedValue) + '</div></div>' +
+        '</div>' +
+
+        (r.riskReason ? '<div class="ca-risk-box">&#9888; Policy Flag: ' + esc(r.riskReason) + '</div>' : '') +
+
+        '<div class="ca-clar-box"><strong>Clarification:</strong> ' + esc(r.clarification) + '</div>' +
+
+        '<div class="ca-actions">' +
+          '<div style="display:flex;align-items:center;gap:12px;font-size:12px;font-weight:700;color:#475569;flex-wrap:wrap;">' +
+            (r.proofUrl ? '<a href="' + esc(r.proofUrl) + '" target="_blank" class="ch-file-link">&#128206; View Proof Screenshot</a>' : '<span>No Proof Attached</span>') +
+            (r.colleagueInformed === 'YES' ? '<span style="color:#15803d;">&#9989; Colleague Confirmed</span>' : '') +
+          '</div>' +
+          actionHtml +
+        '</div>' +
+      '</div>';
+    }).join('');
+  }
+
+  function openCorrDecisionModal(rowNum, decision) {
+    var r = (corrState.adminRows || []).filter(function(item) { return item.rowNumber === rowNum; })[0];
+    if (!r) return;
+    corrState.pendingDecision = { row: r, decision: decision };
+
+    var hdr = document.getElementById('cdmHeader');
+    var title = document.getElementById('cdmTitle');
+    var btn = document.getElementById('cdmConfirmBtn');
+    var presets = document.getElementById('cdmQuickPresets');
+    document.getElementById('cdmRemarks').value = '';
+
+    if (decision === 'APPROVE') {
+      hdr.style.background = r.tier === 'MUST_REJECT' ? '#b45309' : '#15803d';
+      title.textContent = r.tier === 'MUST_REJECT' ? 'Confirm Accept (CMD Policy Override)' : 'Confirm Approve & Apply to Live Sheets';
+      btn.textContent = r.tier === 'MUST_REJECT' ? 'Accept Override & Update Live' : 'Approve & Update Live';
+      btn.style.background = r.tier === 'MUST_REJECT' ? '#b45309' : '#15803d';
+      presets.style.display = 'none';
+    } else if (decision === 'MOVE_MUST_REJECT') {
+      hdr.style.background = '#ea580c';
+      title.textContent = 'Flag Request to Must Reject Tab';
+      btn.textContent = 'Move to Must Reject';
+      btn.style.background = '#ea580c';
+      presets.style.display = 'block';
+    } else {
+      hdr.style.background = '#b91c1c';
+      title.textContent = 'Confirm Reject Correction Request';
+      btn.textContent = 'Reject & Notify Staff';
+      btn.style.background = '#b91c1c';
+      presets.style.display = 'block';
+    }
+
+    document.getElementById('cdmSummary').innerHTML =
+      '<strong>' + esc(r.requestId) + '</strong> &bull; ' + esc(r.studentName) + ' (' + esc(r.studentId) + ')<br>' +
+      '<strong>Field:</strong> ' + esc(r.fieldLabel) + '<br>' +
+      '<strong>Change:</strong> <span style="color:#991b1b;">' + esc(r.currentValue || '(empty)') + '</span> &rarr; <strong style="color:#15803d;">' + esc(r.requestedValue) + '</strong>';
+
+    document.getElementById('corrDecisionModal').style.display = 'flex';
+  }
+
+  function setCorrRemark(txt) {
+    document.getElementById('cdmRemarks').value = txt;
+  }
+
+  function executeCorrDecision() {
+    var pd = corrState.pendingDecision;
+    if (!pd) return;
+    var remarks = cleanText(document.getElementById('cdmRemarks').value);
+    if (pd.decision === 'REJECT' && !remarks) {
+      showToast('Please enter or pick a short rejection reason for the staff member.', 'error');
+      return;
+    }
+
+    var btn = document.getElementById('cdmConfirmBtn');
+    btn.disabled = true; btn.textContent = 'Processing...';
+
+    google.script.run
+      .withSuccessHandler(function(res) {
+        btn.disabled = false;
+        closeModal('corrDecisionModal');
+        showToast((res && res.message) || 'Decision saved!', 'success');
+        // Instant 0ms in-place UI update: remove processed card and update tab counters without a second full server reload or 8,500-row student resync!
+        corrState.adminRows = (corrState.adminRows || []).filter(function(item) { return item.rowNumber !== pd.row.rowNumber; });
+        var curCntEl = document.getElementById('caCnt_' + corrState.adminTab);
+        if (curCntEl) curCntEl.textContent = Math.max(0, (parseInt(curCntEl.textContent, 10) || 1) - 1);
+        if (pd.decision === 'MOVE_MUST_REJECT') {
+          var mrEl = document.getElementById('caCnt_MUST_REJECT');
+          if (mrEl) mrEl.textContent = (parseInt(mrEl.textContent, 10) || 0) + 1;
+        } else {
+          var histEl = document.getElementById('caCnt_HISTORY');
+          if (histEl) histEl.textContent = (parseInt(histEl.textContent, 10) || 0) + 1;
+        }
+        renderCorrectionsAdminCards(Boolean(corrState.isCmd), Boolean(corrState.isSubAdmin));
+      })
+      .withFailureHandler(function(err) {
+        btn.disabled = false; btn.textContent = 'Confirm';
+        showToast(friendlyErrorMessage(err), 'error');
+      })
+      .processCorrectionDecision(state.creds, {
+        rowNumber: pd.row.rowNumber,
+        decision: pd.decision,
+        adminRemarks: remarks
+      });
+  }
+
+
+  function loadStudentFeeReceiptsForCorrUiV12(stuId) {
+    corrState.receiptsListV12 = [];
+    corrState.branchUnsettledCashV12 = null;
+    google.script.run
+      .withSuccessHandler(function(res) {
+        var list = (res && res.receipts) || [];
+        corrState.receiptsListV12 = list;
+        corrState.branchUnsettledCashV12 = (res && typeof res.branchUnsettledCash === 'number') ? res.branchUnsettledCash : null;
+        var sel = document.getElementById('cfReceiptRowSelV12');
+        if (!sel) return;
+        if (!list.length) {
+          sel.innerHTML = '<option value="">No NEW or DUE receipt rows found for ' + esc(stuId) + '</option>';
+          return;
+        }
+        sel.innerHTML = '<option value="">-- Select Exact Receipt Row (' + list.length + ' found) --</option>' +
+          list.map(function(r) {
+            var stTag = r.isSettled ? ('Settled: ' + r.settledStamp) : 'Unsettled';
+            var lbl = r.receiptKey + ' | ' + r.date + ' | Rs.' + r.currentAmount + ' | ' + r.paymentMode + (r.receiptNo ? (' | Rcpt #' + r.receiptNo) : '') + ' (' + stTag + ')';
+            return '<option value="' + esc(r.receiptKey) + '">' + esc(lbl) + '</option>';
+          }).join('');
+      })
+      .withFailureHandler(function(err) {
+        var sel = document.getElementById('cfReceiptRowSelV12');
+        if (sel) sel.innerHTML = '<option value="">Error loading receipts: ' + esc(friendlyErrorMessage(err)) + '</option>';
+      })
+      .lookupStudentFeeReceiptsForRevisionV12(state.creds, stuId);
+  }
+
+  function onFeeReceiptRowSelectV12() {
+    var sel = document.getElementById('cfReceiptRowSelV12');
+    var key = sel ? sel.value : '';
+    var rec = null;
+    (corrState.receiptsListV12 || []).forEach(function(r) { if (r.receiptKey === key) rec = r; });
+    var curEl = document.getElementById('cfCurrentVal');
+    if (curEl) {
+      curEl.value = rec
+        ? (rec.receiptKey + ' | ' + rec.paymentMode + ' | Rs.' + rec.currentAmount + (rec.isSettled ? (' [Settled: ' + rec.settledStamp + ']') : ' [Unsettled]'))
+        : 'Select a receipt row';
+    }
+    previewFeeReceiptRevisionImpactV12();
+  }
+
+  function previewFeeReceiptRevisionImpactV12() {
+    var box = document.getElementById('cfFeeImpactBox');
+    var sel = document.getElementById('cfReceiptRowSelV12');
+    var newEl = document.getElementById('cfNewVal');
+    var m = corrState.selectedStudent;
+    if (!box || !sel || !newEl || !m) return;
+    var key = sel.value;
+    var rec = null;
+    (corrState.receiptsListV12 || []).forEach(function(r) { if (r.receiptKey === key) rec = r; });
+    if (!rec || newEl.value === '') { box.style.display = 'none'; return; }
+
+    var newAmt = parseFloat(newEl.value);
+    if (isNaN(newAmt) || newAmt < 0) { box.style.display = 'none'; return; }
+    box.style.display = 'block';
+
+    if (newAmt >= rec.currentAmount) {
+      box.style.background = '#fee2e2'; box.style.border = '1.5px solid #fca5a5'; box.style.color = '#991b1b';
+      box.innerHTML = '&#9888; Entered amount (' + formatRs(newAmt) + ') is not lower than current receipt (' + formatRs(rec.currentAmount) + '). To add a payment, use <strong>Due Fees Form</strong>.';
+      return;
+    }
+
+    var delta = Math.round((rec.currentAmount - newAmt) * 100) / 100;
+    var totFees = parseFloat(String(m.totalFees || '0').replace(/[^0-9.-]/g, '')) || 0;
+    var curRecd = parseFloat(String(m.totalRecdFees || '0').replace(/[^0-9.-]/g, '')) || 0;
+    var nextRecd = Math.max(0, curRecd - delta);
+    var nextBal = Math.max(0, totFees - nextRecd);
+    var cashWarn = '';
+    if (rec.isSettled) {
+      cashWarn = '<div style="margin-top:5px;color:#991b1b;">&#128680; <strong>HISAB Alert:</strong> This row was already marked Settled (' + esc(rec.settledStamp) + '). Request will route to CMD Policy Override for cash/bank verification.</div>';
+    } else if (String(rec.paymentMode || '').toLowerCase() === 'cash' && typeof corrState.branchUnsettledCashV12 === 'number' && corrState.branchUnsettledCashV12 < delta) {
+      cashWarn = '<div style="margin-top:5px;color:#991b1b;">&#128680; <strong>Cash Shortfall Check:</strong> Branch holds ' + formatRs(corrState.branchUnsettledCashV12) + ' unsettled cash vs -' + formatRs(delta) + ' reduction! CMD will verify physical cash recovery before override.</div>';
+    } else {
+      cashWarn = '<div style="margin-top:5px;color:#0f766e;">&#10003; <strong>HISAB &amp; Cash Impact:</strong> Adjusts ' + esc(rec.receiptKey) + ' by -' + formatRs(delta) + ' and logs automatic <strong>Incentive Clawback (-' + formatRs(delta) + ')</strong> on CMD approval.</div>';
+    }
+
+    box.style.background = '#fff7ed'; box.style.border = '1.5px solid #fdba74'; box.style.color = '#7c2d12';
+    box.innerHTML =
+      '<div><strong>4-Way Synchronized Impact Preview (Applied Only After CMD Approval):</strong></div>' +
+      '<div style="margin-top:4px;">&bull; <strong>' + esc(rec.sheetTab) + ' Receipt:</strong> ' + formatRs(rec.currentAmount) + ' &rarr; <strong>' + formatRs(newAmt) + '</strong> (-' + formatRs(delta) + ')</div>' +
+      '<div>&bull; <strong>Samyak Student Registry:</strong> Total Recd ' + formatRs(curRecd) + ' &rarr; <strong>' + formatRs(nextRecd) + '</strong> | New Balance Due: <strong>' + formatRs(nextBal) + '</strong></div>' +
+      cashWarn;
+  }
+
+</script>
+<!-- === END OF CorrectionsUI.html === -->

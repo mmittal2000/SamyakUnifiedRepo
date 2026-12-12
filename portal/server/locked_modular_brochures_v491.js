@@ -1,0 +1,663 @@
+'use strict';
+/**
+ * SAMYAK ONE PORTAL — IMMUTABLE LOCKED 132 MODULAR 4-PAGE COURSE BROCHURES (v4.9.1)
+ * 100% Additive Server Module for Mumbai Cloud Run (asia-south1)
+ */
+
+const TARGET_FEES_EPOCH_V491 = 'ep_locked_modular_v510_150branches_177';
+const MODULAR_FOLDER_URL_V491 = 'https://drive.google.com/drive/folders/10UjkpCL3mume2e6FgXSuTvnxc41-hNFE';
+const OWNER_PRIVATE_MASTER_BOOK_ID_V491 = '1tkRstX4s3i-s6Iwz9A3t7TRs5qIB2PLQ';
+const PURE_MODULAR_132_IDS_V491 = {
+  "ADCA": "14ATZ3SIsnqKyizlhzscCmxqSDRUW4mI3",
+  "ADCE": "1dIjx_I05sknoUNIILAPtKeXrCfBiZypD",
+  "ADCHN": "16lxv0fC9PyFytukEOqBhKe4oKQr8cDfv",
+  "ADDA": "1QWq__hdqI6mHlbHthRE9pVUu0FqvHWcc",
+  "ADDA-PLUS": "1YUo73IXGuawwqYYfd0buKLNDcvJYXDYx",
+  "ADEH": "1NEa-s1jC3V7VnE416QyJvh1UvOyTG8Xb",
+  "ADGD": "15evIu-cx0eR3Gvx7nxRppamUHd4Kpjk6",
+  "ADHRM": "1qsHw1GBhBRT33P16-jUjyTHeEB5tEhiE",
+  "ADID": "15dom-YjiZA1A_OAP891TvGlRGLdwjwhw",
+  "ADJD": "1c06ONXbm9K7U56Lp8ZxHVhLobFhhTUot",
+  "ADSMS": "1JH9-nLFbfPT1CbFqTzcKsB1UFovlDCrY",
+  "ADWDD": "1bTni1W6o-8kbfbIGWAfbislMdPlshX3t",
+  "APDS": "18YjJx4OLeUAr78x-WA3AQVSx4SCGAXWk",
+  "DAFA": "1t7nhOWWI-eFOZkU2Wec4W9QceJ3DU2GC",
+  "DAM 3D": "1Akz6ypdLda1_JAf3yVori58FGHx1NZCH",
+  "MDGAI": "17nb8IR0-oZGDwZ99noav4fp-0mP3K6U6",
+  "MPDM": "1R2nGCSXoACpnGD9X-4LW_aKtDkRrdMYz",
+  "SMYK-020": "1WL9yUYQ2qdx33UV5MiONPBGwYfCwvPNL",
+  "SMYK-021": "1DMKfr8IPwdqpg4L21NJ6wW_IZV_oq_PE",
+  "SMYK-021-PLUS": "1eKvs7hgv7XW05xymZr_j78ZhGo9onW5l",
+  "SMYK-022": "1RSPPmWk083rc9UbUwRwmdLJeAoTIu7c6",
+  "SMYK-024": "1MXyN0eTx3TcldqhGPAQyTz9TEPojox__",
+  "SMYK-025": "1azJjcXGpQpg2ulhlCp_DjBOo5qftIn6Z",
+  "SMYK-026": "1xXpAgZSVS2HqcvSNVeiWK11AqIm7lCwE",
+  "SMYK-027": "1SL6MVT8jN-9oWMRoOyVrli_jOrcNSVBq",
+  "SMYK-028": "13wwl5XPQSaQbdFnbH72VHeNiKHmq3k8f",
+  "SMYK-028-PLUS": "19WStTTqD8-6yQVGsARICElL6aPEdKLhl",
+  "SMYK-029": "1ux-DB-SWVtgFuYJbphIG8eFp1sTt9hsF",
+  "SMYK-029-PLUS": "1p6lRbeMfr4SVqD4Qgn1WjgzPJlDyEI2Q",
+  "SMYK-030": "1GF7i-qHA2E9RBDVxN91YAvGVqLtfrwso",
+  "SMYK-031": "1JbHj1LP1VLI7ca7fcXV-BMnudKkApw5l",
+  "SMYK-034": "1GRPBuZfqORA2cpaxM2Gy0OWVC5qe8yAm",
+  "SMYK-034-PLUS": "1O0v_U5_VU7DLYj70aYkFi61tHrgI3iOG",
+  "SMYK-035": "1QFmFdr4_YIXLbYNyNJo2uwOmHSOa1fij",
+  "SMYK-036": "16plF4VtkJjWakXJEftu83D-eBZ2arzwA",
+  "SMYK-038": "1mYiFxgy_tTqWcYpanKtXX3NYQFIqVEE9",
+  "SMYK-039": "14a2qZ4wbWimU3l6162OGHKpOxyDl_zWN",
+  "SMYK-040": "1dWdDSNkCOFBOJgX-ixzGNH3L8PjSVlD5",
+  "SMYK-042": "1Jx2Q3EVFJdi8fz5QNCe-rvhFcyh7zFc8",
+  "SMYK-042-PLUS": "1hPETnbv2lUu6K2jn4MTmqQdS01Xh4KtI",
+  "SMYK-043": "1Se8RCtAfk5d4QH6djPAC0ZFuTTqyk2PT",
+  "SMYK-043-PLUS": "1AO9S8JTW1B4zOZkAI79VMZ9--JQCh9ZZ",
+  "SMYK-044": "1LiRYK5OnTjcDmHvW9IoweYZ-RtoTZuUs",
+  "SMYK-044-PLUS": "1YaUAx8O41Z80nAkNE2h7euqY-ycaQkkn",
+  "SMYK-045": "1W3Ckh7SuB4gSbTpOEKFaCHNYn_m6jGcp",
+  "SMYK-047": "1U-jlP_-i0KzDcyiCvXUT4TpyUAO7xOwK",
+  "SMYK-047-PLUS": "1lrQpkBRJqR64t8DFQlxnJP9wEv7PrBl0",
+  "SMYK-048": "1hfMl4pEjmPBA-1ZMXZTnFELpSznsItvp",
+  "SMYK-049": "1JShXeO0AuJlghDOqTQBb1oxWsKBGFG8i",
+  "SMYK-050": "1YYmKr3pKkqfGN4xLLO8jDWpj3XyIqgBd",
+  "SMYK-051": "16qn3j_PTbGNUZOc1dyh-rCp0Pa5WcPKl",
+  "SMYK-053": "1hWgLcFiwhQ0osJOMgMaxGoulsMjGTpy1",
+  "SMYK-057": "1YcaBjSjcL9FMasECQc55MIRZO8wSGXrH",
+  "SMYK-058": "1A4k8z-Mma6JE1J9raduDbVun9ViNqTVg",
+  "SMYK-062": "1PqMvFzzFnvfLCtR-POFIEABkqE0PkqiL",
+  "SMYK-063": "134NusoB8snri2e88ggbOb0EpRLdjjL-w",
+  "SMYK-064": "1kIYAOzy0ZvsdTKpRkcgJLvAF0MCskKCi",
+  "SMYK-065": "1wUTcAdye1gJXB8dbbwFcrwci9p2EX1GK",
+  "SMYK-066": "1Moroxz2iDP80vV96Emjc8Zda6dFgL-of",
+  "SMYK-068": "1xaECA0z_m6uRNKc_dif7QSpfNOjcLqnx",
+  "SMYK-068-PLUS": "13o_U6noYEsHQFnNsioP0I0GrQc4O3sqq",
+  "SMYK-070": "1BH3-Vl76JzPC86lwgJ3NsEM-xaBM5-Js",
+  "SMYK-072": "1cuRzzaVLJ3tIgop69S9VejXWJ9qwqFOq",
+  "SMYK-073": "1loOo37H0TrIea-lm3wGN0qnvJ0UwHiY7",
+  "SMYK-074": "1fDcuVzuJUz24sMc84466u1Ymhq5PZi2H",
+  "SMYK-075": "1E2X-rqbZ9nwq4F46_EzTu2DRgJtYFCgB",
+  "SMYK-076": "1z7RnIPSZUkODi4nUg5nvufFLdc2ofxVH",
+  "SMYK-076-PLUS": "1A8oIRsfYKiuxl95ttB2V6aS410j8qhWT",
+  "SMYK-078": "1ER0_TWzWa9N_5J1vgSnxY29m-0WeUXaQ",
+  "SMYK-084": "1fju4yNumc_cq0YRBlSZ7SI1o-7hQgO8O",
+  "SMYK-085": "1ci1SG8WN5SH-raFCuEGItqzubg4froEM",
+  "SMYK-086": "14hspRclBGn_HaDiGoml6JMKxAcItqsdr",
+  "SMYK-087": "1u3_9B6UmoGj6XnmrXrBNtU28_BxQIYCg",
+  "SMYK-088": "1a_qvGFM9TBtg-k0v4MivfxFT87mFb7T_",
+  "SMYK-089": "1S5NjwKcnnQqvsiOdnRNBmMsvd3RZelKv",
+  "SMYK-090": "1-1S8k0tp9PdMziENYOAR7oNGqzu8MPPe",
+  "SMYK-091": "1jawQ-hLhPK57871CbeSF12RutzYAEUhF",
+  "SMYK-092": "126aKaVgu5L7DnK5X0HP8TO2iMk-Pr4C1",
+  "SMYK-093": "1cuzopRuq7SbsQaTnCYEsVE6LMSEgUMW1",
+  "SMYK-094": "1PnHDmtdVSs12tANDXT1IMUIK8H-uB_Z0",
+  "SMYK-095": "1EOxCA96xQYYtS0i6O2PxOiiFw8erM6Bm",
+  "SMYK-096": "1d_9AL8YKkSzOkLrSolYTg8OjM3l2gY-g",
+  "SMYK-097": "1Mv-PQhew-hS9NK23XPEzMbTbXcdcgh7o",
+  "SMYK-098": "1VD59BXb8h8DOA5HWVx8EdWqXafunryks",
+  "SMYK-099": "1keKUnZc7Gbv5XQffZELuIPBPmJehVtbl",
+  "SMYK-100": "1mfcO5BK1VRh6Il0fypzMZXJm77rMA2Fs",
+  "SMYK-101": "11w-xG_rP5ZfNYoc-p4dttXJxFny9ULF3",
+  "SMYK-107": "1LCApy1MGy3LqE3Bp966FKfhOzGHo_y1w",
+  "SMYK-107-PLUS": "1JCYhc59WElXB3rsw3W8JnF750h36FQLk",
+  "SMYK-108": "1uhYTJobWrqa2gnms9bZfHdVTc8Ef6RO_",
+  "SMYK-109": "1WRRd6DkIqsR6mXhAbBex2cELKN6AJWFg",
+  "SMYK-110-PLUS": "1UNWs07PR6GvypskSgt9BreffAvcU7Csn",
+  "SMYK-111": "17m5Kn09kjoio8tIT5FgNu4geEDxW_ZCo",
+  "SMYK-112": "1H0MOD1tNGqNYweb36kAkMIpZmtfGG2UY",
+  "SMYK-112-PLUS": "1-jUC6HF6Tfnn8keItFKEDPhbsFfuwRUH",
+  "SMYK-116": "19OG99TKNa6p9CIu90K-a6xenOzS5rWD7",
+  "SMYK-118": "1f0UoR2bI-eHys_SDp5Fmx_YZdJaszbR1",
+  "SMYK-119": "1AhcLOvKHD425FQH2PmYL4H_4Q0OdIweB",
+  "SMYK-124": "16zxtxkyNNSEZY_BdHAGJz6dseWC3Xngi",
+  "SMYK-124-PLUS": "1UidrEmqta1sp79FF7tfcBRm_aD2RM9Vb",
+  "SMYK-125": "1JqEUSsTEKvOMBmhA6nvF_bnLMXvMn13p",
+  "SMYK-126": "1IvVP4ouxOEZclq0bTkuOrUO5hsEqervA",
+  "SMYK-126-PLUS": "1Tp2e0JLcNTdEkJ0i_1yJecTYt7hi5jdZ",
+  "SMYK-144": "1xnHlv0O0qxNHqdUUrVZiSgPQFF_uJZrH",
+  "SMYK-151": "1WRh3WuUegKgxRjdVKbpS-oqdH3ZJdneT",
+  "SMYK-152": "1jZoRE3TzSsdfVoNO4KCiU1_RjXA7-rrK",
+  "SMYK-153": "1Eg5lDYZytRLKZkCgySr2TYMkB6eErNV1",
+  "SMYK-154": "1P7AFvSBYARJ3OkNlWYgLzF0OsBefxTWz",
+  "SMYK-156": "10UJSMNfy7qkuGc4-daAetJmQffO5p3-R",
+  "SMYK-163": "1fdLtIBywI5if4C_eeCL5xABHDtPj-Ss4",
+  "SMYK-171": "1sBKbDUIjTgUNnS3sU0mdpL-vmQuxpkUA",
+  "SMYK-190": "1iK4gsWCdJp8OzodY21nqSwzw8zQ7KoZJ",
+  "SMYK-221": "1bG6k4OPNplZa6cRVA2G9npF3IE6AcA-l",
+  "SMYK-223": "1a1falGOMsmrrr0K2xxIglDuj5Kr8ZV33",
+  "SMYK-231": "1Jf98V1eIJK5NMZVBq372_j7u-iebgapU",
+  "SMYK-235": "1CMKikE3980ntGzuBuMalEZ2fYBE0L36Q",
+  "SMYK-236": "1LvD-FViM_dYKJHlAd83LzaOmXGSgJSoK",
+  "SMYK-237": "1wSq5GYm3oOTjEW-nghU7rzgsdhTL6j1n",
+  "SMYK-238": "1VSSFC71v1fvRZLbgpetS5lCN4bU69pYl",
+  "SMYK-239": "1qGmlUCjk7E8Wa7TfT5qBQ90TgLGjR6XZ",
+  "SMYK-240": "1Ty0Cxdxhz6HUds3SiIN9CZc1rzmGEHt9",
+  "SMYK-241": "1RAMuVHa1k8y6KTxbhSFpXhRYjXc_nNBq",
+  "SMYK-243": "1DjBKJoU4qTKUx26XJbElzpKWKBInrVi1",
+  "SMYK-245": "11IqfTeJNqWmtH2l4S9orv0EyeQYkIMgJ",
+  "SMYK-246": "1I3K0MqjDSh8yOF68_yl8SVvVEBsfhGeK",
+  "SMYK-248": "1ERKbL7uaxFTmbHVGG4ErfAOlSYui8-ea",
+  "SMYK-253": "1nTrhJAF7bZw8PDWvw4aBPQPMv9heImkQ",
+  "UNI-V02": "1hjI4Jp7jaaATN1DulHShwDvNL0CLvEZU",
+  "UNI-V03": "1mwWJOqW24vGOdbua7MOEQ449sd6Yolpl",
+  "UNI-V04": "11K6q9TzmaImzr7x_7eLBoK3oRUOvmMwN",
+  "UNI-V05": "1_EBNtjhm0zLu_9d2j_Sr8uYvls2sQ1Xs",
+  "UNI-V06": "14YBLaJPydQTTaf-sptK8TuR9_Twepi-A"
+};
+const OD_REDIRECTS_V491 = {
+  "SMYK-037": "SMYK-036",
+  "SMYK-052": "SMYK-063",
+  "SMYK-054": "SMYK-047",
+  "SMYK-071": "SMYK-068",
+  "SMYK-077": "SMYK-084",
+  "SMYK-082": "SMYK-084",
+  "SMYK-103": "SMYK-144",
+  "SMYK-117": "SMYK-116",
+  "SMYK-120": "SMYK-044",
+  "SMYK-121": "SMYK-124",
+  "SMYK-123": "SMYK-124",
+  "SMYK-128": "SMYK-075",
+  "SMYK-131": "SMYK-068",
+  "SMYK-133": "SMYK-190",
+  "SMYK-140": "SMYK-044",
+  "SMYK-145": "SMYK-072",
+  "SMYK-147": "SMYK-093",
+  "SMYK-148": "SMYK-093",
+  "SMYK-150": "SMYK-221",
+  "SMYK-159": "SMYK-116",
+  "SMYK-160": "SMYK-116",
+  "SMYK-161": "SMYK-116",
+  "SMYK-162": "SMYK-116",
+  "SMYK-164": "SMYK-116",
+  "SMYK-165": "SMYK-028-PLUS",
+  "SMYK-166": "SMYK-034",
+  "SMYK-167": "SMYK-073",
+  "SMYK-168": "SMYK-073",
+  "SMYK-169": "SMYK-044",
+  "SMYK-170": "DAM 3D",
+  "SMYK-186": "SMYK-088",
+  "SMYK-187": "SMYK-088",
+  "SMYK-188": "SMYK-190",
+  "SMYK-191": "SMYK-190",
+  "SMYK-192": "SMYK-073",
+  "SMYK-210": "SMYK-144",
+  "SMYK-214": "SMYK-093",
+  "SMYK-219": "SMYK-221",
+  "SMYK-220": "SMYK-221",
+  "SMYK-222": "SMYK-190",
+  "SMYK-225": "SMYK-110-PLUS",
+  "SMYK-226": "SMYK-110-PLUS",
+  "SMYK-227": "SMYK-107-PLUS",
+  "SMYK-229": "SMYK-110-PLUS",
+  "SMYK-230": "SMYK-107",
+  "SMYK-232": "SMYK-107-PLUS",
+  "SMYK-244": "SMYK-245",
+  "SMYK-255": "SMYK-034"
+};
+const WEB_SLUGS_V491 = {
+  "ADCA": "adca-1-year-advanced-diploma-in-computer-applications-full-stack-it",
+  "ADCE": "adce-1-year-advanced-diploma-in-civil-cad-revit-bim-course",
+  "ADCHN": "adchn-1-year-advanced-diploma-in-hardware-ccna-course",
+  "ADDA": "adda-1-year-advanced-diploma-in-data-business-analytics",
+  "ADDA-PLUS": "adda-plus-1-year-data-business-analytics-diploma-with-genai-bootcamp",
+  "ADEH": "adeh-1-year-advanced-diploma-in-cyber-security-ethical-hacking",
+  "ADGD": "adgd-advanced-diploma-game-development",
+  "ADHRM": "adhrm-advanced-diploma-human-resource-management",
+  "ADID": "adid-1-year-advanced-diploma-in-interior-architecture-3d-visualization",
+  "ADJD": "adjd-1-year-advanced-diploma-in-jewellery-design-course",
+  "ADSMS": "adsms-advanced-diploma-sales-marketing-skills",
+  "ADWDD": "adwdd-advanced-diploma-in-web-development-course",
+  "APDS": "apds-1-year-advanced-programme-in-data-science-machine-learning-ai-course",
+  "DAFA": "dafa-1-year-diploma-in-corporate-finance-tallyprime-gst-sap-fico",
+  "DAM 3D": "dam-3d-1-year-diploma-in-3d-animation-vfx-multimedia-production",
+  "MDGAI": "mdgai-1-year-master-diploma-in-generative-ai-prompt-engineering-automation",
+  "MPDM": "mpdm-1-year-master-program-in-ai-powered-digital-performance-marketing-course",
+  "SMYK-020": "personality-development-confidence-executive-etiquette-course",
+  "SMYK-021": "spoken-english-public-speaking-workplace-fluency-course",
+  "SMYK-021-PLUS": "spoken-english-personality-dev-interview-mastery-plus-course",
+  "SMYK-022": "corporate-interview-mastery-gd-resume-building-course",
+  "SMYK-024": "high-speed-english-touch-typing-course",
+  "SMYK-025": "high-speed-hindi-krutidev-mangal-typing-course",
+  "SMYK-026": "computer-fundamentals-ms-office-digital-literacy-course",
+  "SMYK-027": "ms-excel-essentials-smart-spreadsheet-foundations-course",
+  "SMYK-028": "advanced-ms-excel-power-query-ai-formulas-macro-automation-course",
+  "SMYK-028-PLUS": "advanced-ms-excel-power-bi-ai-mis-dashboard-automation-plus-course",
+  "SMYK-029": "complete-ms-excel-mastery-combo",
+  "SMYK-029-PLUS": "complete-ms-excel-mastery-combo-plus",
+  "SMYK-030": "microsoft-office-365-specialist-course",
+  "SMYK-031": "high-court-ldc-computer-efficiency-test-mastery-course",
+  "SMYK-034": "tallyprime-with-complete-gst-return-filing-course",
+  "SMYK-034-PLUS": "tallyprime-gst-return-filing-plus-course",
+  "SMYK-035": "practical-gst-return-filing-e-invoicing-e-way-bill-course",
+  "SMYK-036": "sap-fico-course",
+  "SMYK-038": "microsoft-power-bi-dax-interactive-business-dashboards-course",
+  "SMYK-039": "professional-diploma-in-banking-bfsi-operations-finance",
+  "SMYK-040": "generative-ai-chatgpt-workplace-productivity-bootcamp",
+  "SMYK-042": "professional-diploma-in-mis-reporting-advanced-excel-sql",
+  "SMYK-042-PLUS": "professional-diploma-in-mis-excel-sql-plus",
+  "SMYK-043": "professional-diploma-in-data-analytics-power-bi-python",
+  "SMYK-043-PLUS": "professional-diploma-in-data-analytics-power-bi-python-plus",
+  "SMYK-044": "foundation-diploma-in-data-analytics-excel-sql",
+  "SMYK-044-PLUS": "foundation-diploma-in-data-analytics-plus",
+  "SMYK-045": "sql-database-querying-relational-data-analytics-course",
+  "SMYK-047": "professional-diploma-in-graphic-design",
+  "SMYK-047-PLUS": "professional-diploma-in-graphic-design-plus",
+  "SMYK-048": "desktop-publishing-coreldraw-photoshop-indesign-course",
+  "SMYK-049": "coreldraw-vector-illustration-print-packaging-design-course",
+  "SMYK-050": "adobe-photoshop-advanced-photo-retouching-creative-design-course",
+  "SMYK-051": "canva-pro-social-media-visual-branding-fast-track-course",
+  "SMYK-053": "adobe-illustrator-brand-identity-vector-graphic-design-course",
+  "SMYK-057": "doap-diploma-in-office-automation-tally-desktop-publishing",
+  "SMYK-058": "dca-6-month-diploma-in-computer-applications-office-it",
+  "SMYK-062": "responsive-website-design-with-live-portfolio-brand-logo-course",
+  "SMYK-063": "ui-ux-product-design-mastery-figma-wireframing-prototyping-design-systems-course",
+  "SMYK-064": "modern-javascript-interactive-dom-programming-course",
+  "SMYK-065": "professional-diploma-in-frontend-web-design-interactive-media",
+  "SMYK-066": "php-mysql-dynamic-backend-web-development-course",
+  "SMYK-068": "full-stack-python-web-development-course",
+  "SMYK-068-PLUS": "full-stack-python-django-react-generative-ai-developer-plus",
+  "SMYK-070": "mern-frontend-nosql-stack-course",
+  "SMYK-072": "full-stack-java-enterprise-web-development-course",
+  "SMYK-073": "ai-powered-digital-marketing-seo-meta-google-ads-affiliate-funnels-course",
+  "SMYK-074": "advanced-performance-marketing-ga4-seo-ai-automation-course",
+  "SMYK-075": "e-commerce-marketplace-management-course",
+  "SMYK-076": "wordpress-cms-business-website-design-course",
+  "SMYK-076-PLUS": "wordpress-business-website-plus-course",
+  "SMYK-078": "html5-semantic-web-structure-web-standards-course",
+  "SMYK-084": "mern-full-stack-software-engineering-course",
+  "SMYK-085": "comptia-network-enterprise-networking-foundations-course",
+  "SMYK-086": "comptia-a-pc-hardware-troubleshooting-os-support-course",
+  "SMYK-087": "diploma-in-hardware-networking-chne-course",
+  "SMYK-088": "certified-ethical-hacking-cyber-security-defense-course",
+  "SMYK-089": "cisco-ccna-enterprise-routing-switching-course",
+  "SMYK-090": "artificial-intelligence-neural-network-foundations-course",
+  "SMYK-091": "machine-learning-with-python-scikit-learn-predictive-models-course",
+  "SMYK-092": "professional-diploma-in-machine-learning-deep-learning-ai",
+  "SMYK-093": "python-programming-from-zero-to-automation-projects-course",
+  "SMYK-094": "advanced-python-django-backend-web-engineering-course",
+  "SMYK-095": "c-programming-structured-logic-building-course",
+  "SMYK-096": "c-object-oriented-programming-course",
+  "SMYK-097": "c-c-programming-logic-mastery-combo",
+  "SMYK-098": "data-structures-algorithms-for-coding-interviews-course",
+  "SMYK-099": "core-java-object-oriented-programming-course",
+  "SMYK-100": "advanced-java-course",
+  "SMYK-101": "complete-java-developer-combo",
+  "SMYK-107": "autocad-2d-drafting-3d-modeling-course",
+  "SMYK-107-PLUS": "autocad-2d-3d-revit-architecture-bim-complete-cad-plus-course",
+  "SMYK-108": "autodesk-3ds-max-interior-architectural-3d-modeling-course",
+  "SMYK-109": "chaos-v-ray-photorealistic-architectural-rendering-course",
+  "SMYK-110-PLUS": "autocad-3ds-max-chaos-v-ray-interior-visualization-plus-course",
+  "SMYK-111": "fast-track-diploma-in-interior-design-architectural-cad",
+  "SMYK-112": "professional-diploma-in-interior-design-3d-architecture",
+  "SMYK-112-PLUS": "professional-interior-design-3ds-max-v-ray-photorealistic-studio-plus-course",
+  "SMYK-116": "ielts-academic-general-8-band-preparation",
+  "SMYK-118": "stock-market-technical-analysis-trading-course",
+  "SMYK-119": "sap-mm-course",
+  "SMYK-124": "adobe-premiere-pro-cinematic-video-reels-editing-course",
+  "SMYK-124-PLUS": "adobe-premiere-pro-video-editing-plus-course",
+  "SMYK-125": "wondershare-filmora-youtube-video-editing-course",
+  "SMYK-126": "adobe-after-effects-motion-graphics-visual-effects-course",
+  "SMYK-126-PLUS": "pro-video-editing-motion-vfx-studio-plus-course",
+  "SMYK-144": "flutter-cross-platform-ios-android-app-development-course",
+  "SMYK-151": "cnc-turning-vmc-milling-g-code-programming-course",
+  "SMYK-152": "autodesk-revit-architecture-bim-course",
+  "SMYK-153": "staad-pro-structural-analysis-design-course",
+  "SMYK-154": "sketchup-3d-interior-architectural-space-modeling-course",
+  "SMYK-156": "3d-jewellery-cad-design-mastery-rhino-3d-gemvision-matrix-course",
+  "SMYK-163": "german-language-goethe-a1-beginner-course",
+  "SMYK-171": "pgdca-post-graduate-diploma-in-computer-applications",
+  "SMYK-190": "multi-cloud-devops-foundations-course",
+  "SMYK-221": "dassault-solidworks-3d-mechanical-part-sheet-metal-assembly-course",
+  "SMYK-223": "oracle-primavera-p6-epc-construction-project-scheduling-course",
+  "SMYK-231": "autodesk-artcam-2d-3d-wood-stone-cnc-router-relief-design-course",
+  "SMYK-235": "rs-cit-rajasthan-state-certificate-in-it-course",
+  "SMYK-236": "rs-cit-re-examination-slot-practice-prep",
+  "SMYK-237": "ms-cit-maharashtra-state-certificate-in-it-course",
+  "SMYK-238": "rs-cfa-rkcl-rajasthan-financial-accounting-course",
+  "SMYK-239": "cap-certified-accounts-tallyprime-gst-tax-professional-course",
+  "SMYK-240": "cia-certified-industrial-accountant-course",
+  "SMYK-241": "dfa-1-year-diploma-in-financial-accounting-taxation-erp",
+  "SMYK-243": "nielit-o-level-1-year-govt-of-india-it-foundation-diploma",
+  "SMYK-245": "nielit-ccc-course-on-computer-concepts",
+  "SMYK-246": "nielit-ccc-plus-advanced-office-e-governance-certificate-course",
+  "SMYK-248": "nielit-acc-awareness-in-computer-concepts-course",
+  "SMYK-253": "nios-10th-12th-open-school-admission-guidance",
+  "UNI-V02": "ugc-bba-bachelor-of-business-administration-degree",
+  "UNI-V03": "ugc-entitled-bca-vivekananda-global-university-course",
+  "UNI-V04": "ugc-bcom-bachelor-of-commerce-degree",
+  "UNI-V05": "ugc-mba-master-of-business-administration-degree",
+  "UNI-V06": "ugc-mca-master-of-computer-applications-degree"
+};
+const WEB_URLS_V491 = {
+  "ADCA": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/adca-1-year-advanced-diploma-in-computer-applications-full-stack-it",
+  "ADCE": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/adce-1-year-advanced-diploma-in-civil-cad-revit-bim-course",
+  "ADCHN": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/adchn-1-year-advanced-diploma-in-hardware-ccna-course",
+  "ADDA": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/adda-1-year-advanced-diploma-in-data-business-analytics",
+  "ADDA-PLUS": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/adda-plus-1-year-data-business-analytics-diploma-with-genai-bootcamp",
+  "ADEH": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/adeh-1-year-advanced-diploma-in-cyber-security-ethical-hacking",
+  "ADGD": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/adgd-advanced-diploma-game-development",
+  "ADHRM": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/adhrm-advanced-diploma-human-resource-management",
+  "ADID": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/adid-1-year-advanced-diploma-in-interior-architecture-3d-visualization",
+  "ADJD": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/adjd-1-year-advanced-diploma-in-jewellery-design-course",
+  "ADSMS": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/adsms-advanced-diploma-sales-marketing-skills",
+  "ADWDD": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/adwdd-advanced-diploma-in-web-development-course",
+  "APDS": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/apds-1-year-advanced-programme-in-data-science-machine-learning-ai-course",
+  "DAFA": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/dafa-1-year-diploma-in-corporate-finance-tallyprime-gst-sap-fico",
+  "DAM 3D": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/dam-3d-1-year-diploma-in-3d-animation-vfx-multimedia-production",
+  "MDGAI": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/mdgai-1-year-master-diploma-in-generative-ai-prompt-engineering-automation",
+  "MPDM": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/mpdm-1-year-master-program-in-ai-powered-digital-performance-marketing-course",
+  "SMYK-020": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/personality-development-confidence-executive-etiquette-course",
+  "SMYK-021": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/spoken-english-public-speaking-workplace-fluency-course",
+  "SMYK-021-PLUS": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/spoken-english-personality-dev-interview-mastery-plus-course",
+  "SMYK-022": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/corporate-interview-mastery-gd-resume-building-course",
+  "SMYK-024": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/high-speed-english-touch-typing-course",
+  "SMYK-025": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/high-speed-hindi-krutidev-mangal-typing-course",
+  "SMYK-026": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/computer-fundamentals-ms-office-digital-literacy-course",
+  "SMYK-027": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/ms-excel-essentials-smart-spreadsheet-foundations-course",
+  "SMYK-028": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/advanced-ms-excel-power-query-ai-formulas-macro-automation-course",
+  "SMYK-028-PLUS": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/advanced-ms-excel-power-bi-ai-mis-dashboard-automation-plus-course",
+  "SMYK-029": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/complete-ms-excel-mastery-combo",
+  "SMYK-029-PLUS": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/complete-ms-excel-mastery-combo-plus",
+  "SMYK-030": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/microsoft-office-365-specialist-course",
+  "SMYK-031": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/high-court-ldc-computer-efficiency-test-mastery-course",
+  "SMYK-034": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/tallyprime-with-complete-gst-return-filing-course",
+  "SMYK-034-PLUS": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/tallyprime-gst-return-filing-plus-course",
+  "SMYK-035": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/practical-gst-return-filing-e-invoicing-e-way-bill-course",
+  "SMYK-036": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/sap-fico-course",
+  "SMYK-038": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/microsoft-power-bi-dax-interactive-business-dashboards-course",
+  "SMYK-039": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/professional-diploma-in-banking-bfsi-operations-finance",
+  "SMYK-040": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/generative-ai-chatgpt-workplace-productivity-bootcamp",
+  "SMYK-042": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/professional-diploma-in-mis-reporting-advanced-excel-sql",
+  "SMYK-042-PLUS": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/professional-diploma-in-mis-excel-sql-plus",
+  "SMYK-043": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/professional-diploma-in-data-analytics-power-bi-python",
+  "SMYK-043-PLUS": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/professional-diploma-in-data-analytics-power-bi-python-plus",
+  "SMYK-044": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/foundation-diploma-in-data-analytics-excel-sql",
+  "SMYK-044-PLUS": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/foundation-diploma-in-data-analytics-plus",
+  "SMYK-045": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/sql-database-querying-relational-data-analytics-course",
+  "SMYK-047": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/professional-diploma-in-graphic-design",
+  "SMYK-047-PLUS": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/professional-diploma-in-graphic-design-plus",
+  "SMYK-048": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/desktop-publishing-coreldraw-photoshop-indesign-course",
+  "SMYK-049": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/coreldraw-vector-illustration-print-packaging-design-course",
+  "SMYK-050": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/adobe-photoshop-advanced-photo-retouching-creative-design-course",
+  "SMYK-051": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/canva-pro-social-media-visual-branding-fast-track-course",
+  "SMYK-053": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/adobe-illustrator-brand-identity-vector-graphic-design-course",
+  "SMYK-057": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/doap-diploma-in-office-automation-tally-desktop-publishing",
+  "SMYK-058": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/dca-6-month-diploma-in-computer-applications-office-it",
+  "SMYK-062": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/responsive-website-design-with-live-portfolio-brand-logo-course",
+  "SMYK-063": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/ui-ux-product-design-mastery-figma-wireframing-prototyping-design-systems-course",
+  "SMYK-064": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/modern-javascript-interactive-dom-programming-course",
+  "SMYK-065": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/professional-diploma-in-frontend-web-design-interactive-media",
+  "SMYK-066": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/php-mysql-dynamic-backend-web-development-course",
+  "SMYK-068": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/full-stack-python-web-development-course",
+  "SMYK-068-PLUS": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/full-stack-python-django-react-generative-ai-developer-plus",
+  "SMYK-070": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/mern-frontend-nosql-stack-course",
+  "SMYK-072": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/full-stack-java-enterprise-web-development-course",
+  "SMYK-073": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/ai-powered-digital-marketing-seo-meta-google-ads-affiliate-funnels-course",
+  "SMYK-074": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/advanced-performance-marketing-ga4-seo-ai-automation-course",
+  "SMYK-075": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/e-commerce-marketplace-management-course",
+  "SMYK-076": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/wordpress-cms-business-website-design-course",
+  "SMYK-076-PLUS": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/wordpress-business-website-plus-course",
+  "SMYK-078": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/html5-semantic-web-structure-web-standards-course",
+  "SMYK-084": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/mern-full-stack-software-engineering-course",
+  "SMYK-085": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/comptia-network-enterprise-networking-foundations-course",
+  "SMYK-086": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/comptia-a-pc-hardware-troubleshooting-os-support-course",
+  "SMYK-087": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/diploma-in-hardware-networking-chne-course",
+  "SMYK-088": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/certified-ethical-hacking-cyber-security-defense-course",
+  "SMYK-089": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/cisco-ccna-enterprise-routing-switching-course",
+  "SMYK-090": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/artificial-intelligence-neural-network-foundations-course",
+  "SMYK-091": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/machine-learning-with-python-scikit-learn-predictive-models-course",
+  "SMYK-092": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/professional-diploma-in-machine-learning-deep-learning-ai",
+  "SMYK-093": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/python-programming-from-zero-to-automation-projects-course",
+  "SMYK-094": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/advanced-python-django-backend-web-engineering-course",
+  "SMYK-095": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/c-programming-structured-logic-building-course",
+  "SMYK-096": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/c-object-oriented-programming-course",
+  "SMYK-097": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/c-c-programming-logic-mastery-combo",
+  "SMYK-098": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/data-structures-algorithms-for-coding-interviews-course",
+  "SMYK-099": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/core-java-object-oriented-programming-course",
+  "SMYK-100": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/advanced-java-course",
+  "SMYK-101": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/complete-java-developer-combo",
+  "SMYK-107": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/autocad-2d-drafting-3d-modeling-course",
+  "SMYK-107-PLUS": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/autocad-2d-3d-revit-architecture-bim-complete-cad-plus-course",
+  "SMYK-108": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/autodesk-3ds-max-interior-architectural-3d-modeling-course",
+  "SMYK-109": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/chaos-v-ray-photorealistic-architectural-rendering-course",
+  "SMYK-110-PLUS": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/autocad-3ds-max-chaos-v-ray-interior-visualization-plus-course",
+  "SMYK-111": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/fast-track-diploma-in-interior-design-architectural-cad",
+  "SMYK-112": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/professional-diploma-in-interior-design-3d-architecture",
+  "SMYK-112-PLUS": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/professional-interior-design-3ds-max-v-ray-photorealistic-studio-plus-course",
+  "SMYK-116": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/ielts-academic-general-8-band-preparation",
+  "SMYK-118": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/stock-market-technical-analysis-trading-course",
+  "SMYK-119": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/sap-mm-course",
+  "SMYK-124": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/adobe-premiere-pro-cinematic-video-reels-editing-course",
+  "SMYK-124-PLUS": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/adobe-premiere-pro-video-editing-plus-course",
+  "SMYK-125": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/wondershare-filmora-youtube-video-editing-course",
+  "SMYK-126": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/adobe-after-effects-motion-graphics-visual-effects-course",
+  "SMYK-126-PLUS": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/pro-video-editing-motion-vfx-studio-plus-course",
+  "SMYK-144": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/flutter-cross-platform-ios-android-app-development-course",
+  "SMYK-151": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/cnc-turning-vmc-milling-g-code-programming-course",
+  "SMYK-152": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/autodesk-revit-architecture-bim-course",
+  "SMYK-153": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/staad-pro-structural-analysis-design-course",
+  "SMYK-154": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/sketchup-3d-interior-architectural-space-modeling-course",
+  "SMYK-156": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/3d-jewellery-cad-design-mastery-rhino-3d-gemvision-matrix-course",
+  "SMYK-163": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/german-language-goethe-a1-beginner-course",
+  "SMYK-171": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/pgdca-post-graduate-diploma-in-computer-applications",
+  "SMYK-190": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/multi-cloud-devops-foundations-course",
+  "SMYK-221": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/dassault-solidworks-3d-mechanical-part-sheet-metal-assembly-course",
+  "SMYK-223": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/oracle-primavera-p6-epc-construction-project-scheduling-course",
+  "SMYK-231": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/autodesk-artcam-2d-3d-wood-stone-cnc-router-relief-design-course",
+  "SMYK-235": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/rs-cit-rajasthan-state-certificate-in-it-course",
+  "SMYK-236": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/rs-cit-re-examination-slot-practice-prep",
+  "SMYK-237": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/ms-cit-maharashtra-state-certificate-in-it-course",
+  "SMYK-238": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/rs-cfa-rkcl-rajasthan-financial-accounting-course",
+  "SMYK-239": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/cap-certified-accounts-tallyprime-gst-tax-professional-course",
+  "SMYK-240": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/cia-certified-industrial-accountant-course",
+  "SMYK-241": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/dfa-1-year-diploma-in-financial-accounting-taxation-erp",
+  "SMYK-243": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/nielit-o-level-1-year-govt-of-india-it-foundation-diploma",
+  "SMYK-245": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/nielit-ccc-course-on-computer-concepts",
+  "SMYK-246": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/nielit-ccc-plus-advanced-office-e-governance-certificate-course",
+  "SMYK-248": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/nielit-acc-awareness-in-computer-concepts-course",
+  "SMYK-253": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/nios-10th-12th-open-school-admission-guidance",
+  "UNI-V02": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/ugc-bba-bachelor-of-business-administration-degree",
+  "UNI-V03": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/ugc-entitled-bca-vivekananda-global-university-course",
+  "UNI-V04": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/ugc-bcom-bachelor-of-commerce-degree",
+  "UNI-V05": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/ugc-mba-master-of-business-administration-degree",
+  "UNI-V06": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/ugc-mca-master-of-computer-applications-degree",
+  "SMYK-037": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/sap-fico-course",
+  "SMYK-052": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/ui-ux-product-design-mastery-figma-wireframing-prototyping-design-systems-course",
+  "SMYK-054": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/professional-diploma-in-graphic-design",
+  "SMYK-071": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/full-stack-python-web-development-course",
+  "SMYK-077": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/mern-full-stack-software-engineering-course",
+  "SMYK-082": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/mern-full-stack-software-engineering-course",
+  "SMYK-103": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/flutter-cross-platform-ios-android-app-development-course",
+  "SMYK-117": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/ielts-academic-general-8-band-preparation",
+  "SMYK-120": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/foundation-diploma-in-data-analytics-excel-sql",
+  "SMYK-121": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/adobe-premiere-pro-cinematic-video-reels-editing-course",
+  "SMYK-123": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/adobe-premiere-pro-cinematic-video-reels-editing-course",
+  "SMYK-128": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/e-commerce-marketplace-management-course",
+  "SMYK-131": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/full-stack-python-web-development-course",
+  "SMYK-133": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/multi-cloud-devops-foundations-course",
+  "SMYK-140": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/foundation-diploma-in-data-analytics-excel-sql",
+  "SMYK-145": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/full-stack-java-enterprise-web-development-course",
+  "SMYK-147": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/python-programming-from-zero-to-automation-projects-course",
+  "SMYK-148": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/python-programming-from-zero-to-automation-projects-course",
+  "SMYK-150": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/dassault-solidworks-3d-mechanical-part-sheet-metal-assembly-course",
+  "SMYK-159": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/ielts-academic-general-8-band-preparation",
+  "SMYK-160": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/ielts-academic-general-8-band-preparation",
+  "SMYK-161": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/ielts-academic-general-8-band-preparation",
+  "SMYK-162": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/ielts-academic-general-8-band-preparation",
+  "SMYK-164": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/ielts-academic-general-8-band-preparation",
+  "SMYK-165": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/advanced-ms-excel-power-bi-ai-mis-dashboard-automation-plus-course",
+  "SMYK-166": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/tallyprime-with-complete-gst-return-filing-course",
+  "SMYK-167": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/ai-powered-digital-marketing-seo-meta-google-ads-affiliate-funnels-course",
+  "SMYK-168": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/ai-powered-digital-marketing-seo-meta-google-ads-affiliate-funnels-course",
+  "SMYK-169": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/foundation-diploma-in-data-analytics-excel-sql",
+  "SMYK-170": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/dam-3d-1-year-diploma-in-3d-animation-vfx-multimedia-production",
+  "SMYK-186": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/certified-ethical-hacking-cyber-security-defense-course",
+  "SMYK-187": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/certified-ethical-hacking-cyber-security-defense-course",
+  "SMYK-188": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/multi-cloud-devops-foundations-course",
+  "SMYK-191": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/multi-cloud-devops-foundations-course",
+  "SMYK-192": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/ai-powered-digital-marketing-seo-meta-google-ads-affiliate-funnels-course",
+  "SMYK-210": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/flutter-cross-platform-ios-android-app-development-course",
+  "SMYK-214": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/python-programming-from-zero-to-automation-projects-course",
+  "SMYK-219": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/dassault-solidworks-3d-mechanical-part-sheet-metal-assembly-course",
+  "SMYK-220": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/dassault-solidworks-3d-mechanical-part-sheet-metal-assembly-course",
+  "SMYK-222": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/multi-cloud-devops-foundations-course",
+  "SMYK-225": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/autocad-3ds-max-chaos-v-ray-interior-visualization-plus-course",
+  "SMYK-226": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/autocad-3ds-max-chaos-v-ray-interior-visualization-plus-course",
+  "SMYK-227": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/autocad-2d-3d-revit-architecture-bim-complete-cad-plus-course",
+  "SMYK-229": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/autocad-3ds-max-chaos-v-ray-interior-visualization-plus-course",
+  "SMYK-230": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/autocad-2d-drafting-3d-modeling-course",
+  "SMYK-232": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/autocad-2d-3d-revit-architecture-bim-complete-cad-plus-course",
+  "SMYK-244": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/nielit-ccc-course-on-computer-concepts",
+  "SMYK-255": "https://samyak-web--samyak-2027-website.asia-east1.hosted.app/courses/tallyprime-with-complete-gst-return-filing-course"
+};
+
+const LOCKED_PDF_WRITE_RPCS_V491 = new Set([
+  'portalRegenerateCourseBrochureV234',
+  'portalUpdateCourseAndRebuildPdfV234',
+  'portalBatchSyncChangedBrochuresV234',
+  'portalSyncChangedBrochuresNowV234',
+  'rebuildSingleCourseBrochurePdfV234',
+  'smyk234Build3PageBrochureHtml_',
+  'smyk234OverwriteDrivePdfInPlace_',
+  'smyk234CreateNewDrivePdfInVault_',
+  'regenerateSingleCourseBrochureInPlaceV234_'
+]);
+
+const LOCKED_PDF_STATUS_RPCS_V491 = new Set([
+  'portalGetBrochureSyncManagerStatusV234',
+  'AUTO_SYNC_CHANGED_BROCHURES_V234',
+  'INSTALL_AUTO_BROCHURE_SYNC_TRIGGER_V234'
+]);
+
+function cleanStr491(v) {
+  return String(v === null || v === undefined ? '' : v).trim();
+}
+
+function isStrictRealOwnerCmdV491(userObj, rawCreds) {
+  if (rawCreds && typeof rawCreds === 'object') {
+    const imp = cleanStr491(rawCreds.impersonateEmail || rawCreds.viewAsEmail || rawCreds.impersonatedEmail);
+    if (imp) return false;
+  }
+  if (!userObj || userObj.isImpersonating) return false;
+  const em = cleanStr491(userObj.realEmail || userObj.email).toLowerCase();
+  return em === 'mmittal2000@gmail.com';
+}
+
+function buildOwnerPrivateMasterBookV491() {
+  const bookObj = {
+    ok: true,
+    authorized: true,
+    title: 'Samyak Complete All-Courses Print Folder Master Book (130 Pages • 150+ Branches)',
+    fid: OWNER_PRIVATE_MASTER_BOOK_ID_V491,
+    fileId: OWNER_PRIVATE_MASTER_BOOK_ID_V491,
+    viewUrl: `https://drive.google.com/file/d/${OWNER_PRIVATE_MASTER_BOOK_ID_V491}/view`,
+    previewUrl: `https://drive.google.com/file/d/${OWNER_PRIVATE_MASTER_BOOK_ID_V491}/preview`,
+    downloadUrl: `https://drive.google.com/uc?export=download&id=${OWNER_PRIVATE_MASTER_BOOK_ID_V491}`,
+    campusesBadge: '150+ Branches (India & Overseas)',
+    visibility: 'PRIVATE_CMD_OWNER_ONLY'
+  };
+  return { ...bookObj, ownerPrivateMasterBook: bookObj };
+}
+
+function sanitizeSingleCourseV491(c) {
+  if (!c || typeof c !== 'object') return c;
+  const cu = cleanStr491(c.code).toUpperCase();
+  let fid = PURE_MODULAR_132_IDS_V491[cu] || '';
+  if (!fid) {
+    const red = OD_REDIRECTS_V491[cu] || cleanStr491(c.redirectCoreId || (Array.isArray(c.biggerIds) && c.biggerIds[0]) || '').toUpperCase();
+    if (red && PURE_MODULAR_132_IDS_V491[red]) {
+      fid = PURE_MODULAR_132_IDS_V491[red];
+      c.redirectCoreId = red;
+      if (!c.seoSlug && WEB_SLUGS_V491[red]) c.seoSlug = WEB_SLUGS_V491[red];
+    }
+  }
+  if (fid) {
+    c.coursePdfFileId = fid;
+    c.courseBrochureUrl = `https://drive.google.com/file/d/${fid}/view`;
+    c.pdfPreviewUrl = `https://drive.google.com/file/d/${fid}/preview`;
+    c.pdfDownloadUrl = `https://drive.google.com/uc?export=download&id=${fid}`;
+  }
+  c.streamBrochureUrl = '';
+  if (WEB_SLUGS_V491[cu]) c.seoSlug = WEB_SLUGS_V491[cu];
+  if (WEB_URLS_V491[cu]) c.websiteUrl = WEB_URLS_V491[cu];
+  const cleanNm = cleanStr491(c.name || cu).replace(/\s*\[PLUS[^\]]*\]/gi, ' PLUS').trim();
+  c.brochureLabel = `${cleanNm} — PDF`;
+  return c;
+}
+
+function sanitizeAndEnrichFeesCatalogV491(coreObj, optUser, optRawCreds) {
+  if (!coreObj || typeof coreObj !== 'object') return coreObj;
+  const list = Array.isArray(coreObj.courses) ? coreObj.courses : [];
+  for (let i = 0; i < list.length; i++) {
+    sanitizeSingleCourseV491(list[i]);
+  }
+  coreObj.courses = list;
+  coreObj.modularFolderUrl = MODULAR_FOLDER_URL_V491;
+  coreObj.masterVaultFolderUrl = '';
+  coreObj.masterFolderBookUrl = '';
+  coreObj.canManageBrochures = false;
+  if (coreObj.globalBrochureSettings && typeof coreObj.globalBrochureSettings === 'object') {
+    coreObj.globalBrochureSettings.Modular_Brochures_Folder_URL = MODULAR_FOLDER_URL_V491;
+    coreObj.globalBrochureSettings.Campuses_Count = '150+ Branches (India & Overseas)';
+    delete coreObj.globalBrochureSettings.Master_Vault_Folder_URL;
+    delete coreObj.globalBrochureSettings.Master_Folder_Book_URL;
+  }
+  if (optUser !== undefined) {
+    coreObj.ownerPrivateMasterBook = isStrictRealOwnerCmdV491(optUser, optRawCreds)
+      ? buildOwnerPrivateMasterBookV491()
+      : null;
+  }
+  return coreObj;
+}
+
+async function tryHandleLockedBrochureRpcV491({ fnName, args, resolveVerifiedUser }) {
+  if (LOCKED_PDF_WRITE_RPCS_V491.has(fnName)) {
+    throw new Error('Immutable PDF Lock (v23.6.1): All 132 official 4-page modular course brochures are locked read-only and cannot be overwritten without explicit owner approval.');
+  }
+  if (LOCKED_PDF_STATUS_RPCS_V491.has(fnName)) {
+    return {
+      ok: true,
+      locked: true,
+      immutableReadOnly: true,
+      autoTriggerInstalled: false,
+      version: 'v23.6.1-IMMUTABLE-LOCKED-PDFS',
+      feesEpochV259: TARGET_FEES_EPOCH_V491,
+    campusesFootprint: '150+ Branches (India & Overseas)',
+    zeroOldPdfVerified: true,
+      totalLockedModularPdfs: 132
+    };
+  }
+  if (fnName === 'portalGetOwnerPrivateMasterBookV234') {
+    const rawCreds = Array.isArray(args) ? args[0] : null;
+    const uOwner = typeof resolveVerifiedUser === 'function' ? await resolveVerifiedUser(rawCreds).catch(() => null) : null;
+    if (!isStrictRealOwnerCmdV491(uOwner, rawCreds)) {
+      return { ok: false, authorized: false };
+    }
+    return buildOwnerPrivateMasterBookV491();
+  }
+  return undefined;
+}
+
+function getBrochureLockStatusV491() {
+  return {
+    ok: true,
+    version: 'v4.9.1-LOCKED-MODULAR-PDFS-V291',
+    immutableReadOnly: true,
+    totalLockedModularPdfs: Object.keys(PURE_MODULAR_132_IDS_V491).length,
+    modularFolderUrl: MODULAR_FOLDER_URL_V491,
+    feesEpochV259: TARGET_FEES_EPOCH_V491,
+    campusesFootprint: '150+ Branches (India & Overseas)',
+    zeroOldPdfVerified: true,
+    ownerPrivateMasterBookGatedTo: 'mmittal2000@gmail.com (strict non-impersonated)'
+  };
+}
+
+module.exports = {
+  TARGET_FEES_EPOCH_V491,
+  MODULAR_FOLDER_URL_V491,
+  OWNER_PRIVATE_MASTER_BOOK_ID_V491,
+  PURE_MODULAR_132_IDS_V491,
+  isStrictRealOwnerCmdV491,
+  buildOwnerPrivateMasterBookV491,
+  sanitizeSingleCourseV491,
+  sanitizeAndEnrichFeesCatalogV491,
+  tryHandleLockedBrochureRpcV491,
+  getBrochureLockStatusV491
+};

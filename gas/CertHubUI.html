@@ -1,0 +1,1657 @@
+<!-- SAMYAK ONE PORTAL — MAKER-CHECKER & 1-CLICK QR CERTIFICATE HUB (CertHubUI.html v7.2) -->
+<style>
+  .ch-toolbar { display:flex; flex-direction:column; gap:5px; }
+  .ch-top-row { display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:nowrap; }
+  .ch-mode-pills { display:flex; align-items:center; gap:4px; flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; flex:1 1 auto; min-width:0; }
+  .ch-mode-pills::-webkit-scrollbar { display:none; }
+  .ch-pill {
+    border:1px solid #cbd5e1; background:#fff; color:#1e293b; padding:4px 9px;
+    border-radius:6px; font-size:11.5px; font-weight:800; cursor:pointer; white-space:nowrap; flex-shrink:0;
+    display:inline-flex; align-items:center; gap:5px; transition:all 0.14s ease;
+  }
+  .ch-pill:hover { background:#f8fafc; border-color:#64748b; }
+  .ch-pill.active { background:#0b1f44; color:#fff; border-color:#0b1f44; box-shadow:0 2px 8px rgba(11,31,68,0.22); }
+  .ch-pill.maker.active { background:linear-gradient(135deg,#1d4ed8,#2563eb); border-color:#1d4ed8; }
+  .ch-pill.checker.active { background:linear-gradient(135deg,#15803d,#16a34a); border-color:#15803d; }
+  .ch-pill.hold.active { background:linear-gradient(135deg,#b45309,#d97706); border-color:#b45309; }
+
+  .ch-cnt-badge {
+    background:rgba(15,23,42,0.1); color:inherit; border-radius:999px;
+    padding:1px 7px; font-size:11px; font-weight:900;
+  }
+  .ch-pill.active .ch-cnt-badge { background:rgba(255,255,255,0.24); color:#fff; }
+
+  .ch-admin-btns { display:none; align-items:center; gap:6px; flex-wrap:wrap; }
+  .ch-filter-grid { display:grid; grid-template-columns:2fr 1.3fr 1.4fr auto; gap:10px; align-items:end; }
+  @media (max-width:900px) { .ch-filter-grid { grid-template-columns:1fr 1fr; } }
+  @media (max-width:540px) { .ch-filter-grid { grid-template-columns:1fr; } }
+
+  .ch-stats-strip {
+    display:flex; align-items:center; gap:8px; flex-wrap:wrap;
+    font-size:12px; font-weight:700; color:#334155; padding-top:2px;
+  }
+  .ch-stat-chip {
+    background:#fff; border:1px solid #cbd5e1; border-radius:999px;
+    padding:3px 10px; display:inline-flex; align-items:center; gap:5px;
+  }
+  .ch-stat-chip strong { color:#0b1f44; }
+
+  .ch-batch-bar {
+    display:none; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;
+    background:#f0fdf4; border:1.5px solid #86efac; border-radius:10px; padding:8px 14px;
+  }
+
+  .ch-table { border-collapse:separate; border-spacing:0; width:100%; min-width:0; table-layout:auto; }
+  .ch-zone-sep { width:1.5px; height:20px; background:#cbd5e1; margin:0 3px; flex-shrink:0; }
+  .ch-pill.vault.active { background:linear-gradient(135deg,#0f766e,#0d9488); border-color:#0f766e; color:#fff; }
+  .ch-hygiene-bar {
+    display:none; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;
+    background:#fffbeb; border:1.5px solid #fcd34d; border-radius:10px; padding:7px 12px; font-size:12px; color:#78350f;
+  }
+  .ch-table thead th {
+    position:sticky; top:0; z-index:4; background:#0b1f44; color:#fff;
+    padding:5px 8px; font-size:11.5px; font-weight:800; text-align:left;
+    border-right:1px solid rgba(255,255,255,0.14); border-bottom:2px solid #f59e0b;
+    white-space:nowrap;
+  }
+  .ch-table tbody td {
+    padding:4px 8px; border-right:1px solid #e2e8f0; border-bottom:1px solid #e2e8f0;
+    font-size:12px; color:#0f172a; vertical-align:middle; background:#fff;
+  }
+  .ch-table tbody tr:nth-child(even) td { background:#f8fafc; }
+  .ch-table tbody tr:hover td { background:#eff6ff !important; }
+  body.compact .ch-table tbody td { padding:5px 8px; font-size:12px; }
+
+  .ch-act-wrap { display:flex; align-items:center; gap:5px; flex-wrap:nowrap; }
+  .btn-wa {
+    background:#15803d; color:#fff; border:none; border-radius:6px;
+    padding:5px 9px; font-size:11.5px; font-weight:800; cursor:pointer;
+    display:inline-flex; align-items:center; gap:4px; white-space:nowrap;
+  }
+  .btn-wa:hover { background:#166534; }
+  .btn-mail {
+    background:#1d4ed8; color:#fff; border:none; border-radius:6px;
+    padding:5px 9px; font-size:11.5px; font-weight:800; cursor:pointer;
+    display:inline-flex; align-items:center; gap:4px; white-space:nowrap;
+  }
+  .btn-mail:hover { background:#1e40af; }
+  .btn-pdf-wa {
+    background:#0d9488; color:#ffffff; border:none; border-radius:7px;
+    padding:4px 8px; font-size:11px; font-weight:800; cursor:pointer;
+    display:inline-flex; align-items:center; gap:4px; white-space:nowrap;
+  }
+  .btn-pdf-wa:hover { background:#0f766e; }
+  .btn-mail-paused-v150 {
+    background:#e2e8f0 !important; color:#94a3b8 !important; border:1px solid #cbd5e1 !important;
+    border-radius:7px; padding:4px 7px; font-size:10.5px; font-weight:800;
+    cursor:not-allowed !important; opacity:0.75 !important;
+    display:inline-flex; align-items:center; gap:3px; white-space:nowrap;
+  }
+  .btn-issue {
+    background:linear-gradient(135deg,#0b1f44,#1d4ed8); color:#fff; border:1px solid #f59e0b;
+    border-radius:6px; padding:5px 10px; font-size:11.5px; font-weight:800; cursor:pointer;
+    display:inline-flex; align-items:center; gap:4px; white-space:nowrap;
+  }
+  .btn-issue:hover { background:#1e3a8a; }
+  .btn-br-ok {
+    background:#2563eb; color:#fff; border:none; border-radius:6px;
+    padding:5px 10px; font-size:11.5px; font-weight:800; cursor:pointer;
+    display:inline-flex; align-items:center; gap:4px; white-space:nowrap;
+  }
+  .btn-br-ok:hover { background:#1d4ed8; }
+  .btn-hold {
+    background:#fffbeb; color:#b45309; border:1px solid #fcd34d; border-radius:6px;
+    padding:5px 8px; font-size:11.5px; font-weight:800; cursor:pointer; white-space:nowrap;
+  }
+  .btn-hold:hover { background:#fef3c7; }
+  .btn-wa:disabled, .btn-mail:disabled, .btn-issue:disabled, .btn-br-ok:disabled, .btn-hold:disabled { opacity:0.55; cursor:not-allowed; }
+
+  .ch-file-link {
+    display:inline-flex; align-items:center; gap:5px;
+    background:#eff6ff; color:#1d4ed8; border:1px solid #93c5fd;
+    padding:4px 9px; border-radius:7px; font-size:12px; font-weight:800;
+    text-decoration:none; max-width:205px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  }
+  .ch-file-link:hover { background:#dbeafe; border-color:#2563eb; }
+  .ch-qr-link {
+    display:inline-flex; align-items:center; gap:3px; font-size:11px; font-weight:700;
+    color:#15803d; text-decoration:none; margin-top:3px;
+  }
+  .ch-qr-link:hover { text-decoration:underline; }
+
+  .ch-stage-pill {
+    display:inline-block; padding:3px 8px; border-radius:999px; font-size:11px; font-weight:800;
+  }
+  .ch-stage-pill.br { background:#dbeafe; color:#1e40af; border:1px solid #93c5fd; }
+  .ch-stage-pill.hq { background:#dcfce7; color:#166534; border:1px solid #86efac; }
+  .ch-stage-pill.hold { background:#fef3c7; color:#92400e; border:1px solid #fcd34d; }
+
+  .ch-sheet-tag {
+    display:inline-block; font-size:10px; font-weight:800; padding:2px 6px;
+    border-radius:4px; background:#e2e8f0; color:#334155; text-transform:uppercase;
+  }
+  .ch-sheet-tag.smyk { background:#dcfce7; color:#166534; }
+  .ch-sheet-tag.old { background:#dbeafe; color:#1e40af; }
+  .ch-sheet-tag.oldest { background:#f3e8ff; color:#6b21a8; }
+
+  .ch-ref-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(205px,1fr)); gap:10px; margin-bottom:14px; }
+  .ch-ref-item { background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:8px 11px; }
+  .ch-ref-lbl { font-size:10.5px; font-weight:800; color:#64748b; text-transform:uppercase; margin-bottom:2px; }
+  .ch-ref-val { font-size:13px; font-weight:700; color:#0f172a; word-break:break-word; }
+</style>
+
+<!-- REVIEW, RECEIPT CHECK & MAKER-CHECKER MODAL -->
+<div id="certHubDetailModal" class="modal-backdrop">
+  <div class="modal" style="max-width:790px;">
+    <div class="modal-header">
+      <h3 id="chModalTitle">Certificate Review &amp; Maker-Checker Details</h3>
+      <button class="modal-close" onclick="closeModal('certHubDetailModal')">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div id="chRefGrid" class="ch-ref-grid"></div>
+
+      <div id="chEditSection" style="display:none;border-top:2px solid #e2e8f0;padding-top:12px;">
+        <div id="chStrictStatusBoxV199" style="display:none;margin-bottom:10px;padding:9px 12px;border-radius:9px;font-size:12.5px;font-weight:700;line-height:1.45;"></div>
+        <div style="font-size:12px;font-weight:800;color:#0b1f44;margin-bottom:8px;text-transform:uppercase;">Verify / Edit Printable Certificate &amp; Faculty Fields</div>
+        <div class="grid-2">
+          <div class="field" id="chEdStudentIdWrap">
+            <label for="chEdStudentId">Student Enrolment ID (Mandatory — Admin Edit)</label>
+            <input type="text" id="chEdStudentId" placeholder="e.g. 2611-21398" onblur="this.value=cleanText(this.value).toUpperCase()">
+          </div>
+          <div class="field">
+            <label for="chEdName">Full Name on Certificate (Proper Case)</label>
+            <input type="text" id="chEdName" onblur="this.value=cleanText(this.value)">
+          </div>
+          <div class="field">
+            <label for="chEdCourse">Certificate Course Name</label>
+            <input type="text" id="chEdCourse" onblur="this.value=cleanText(this.value)">
+          </div>
+          <div class="field">
+            <label for="chEdFaculty">Actual Trainer / Faculty Name (Col O) *</label>
+            <input type="text" id="chEdFaculty" placeholder="e.g. Laxman Singh (Never write Samyak / External)" onblur="this.value=cleanText(this.value)">
+            <div id="chEdFacultyHint" style="font-size:11px;font-weight:700;margin-top:3px;color:#64748b;">Required for strict check (not printed on PDF)</div>
+          </div>
+          <div class="field">
+            <label for="chEdStart">Start Date (DD-MMM-YYYY)</label>
+            <input type="text" id="chEdStart" placeholder="e.g. 30-Apr-2026" onblur="this.value=cleanText(this.value)">
+          </div>
+          <div class="field">
+            <label for="chEdEnd">Finish Date (DD-MMM-YYYY)</label>
+            <input type="text" id="chEdEnd" placeholder="e.g. 20-Aug-2026" onblur="this.value=cleanText(this.value)">
+          </div>
+          <div class="field">
+            <label for="chEdTrack">Certificate Template Track</label>
+            <select id="chEdTrack">
+              <option value="COURSE">Official Course Certificate (A4 Landscape + QR)</option>
+              <option value="INTERNSHIP">Internship Completion Letter (A4 Portrait + QR)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="chEdWhat">Workflow Stage (Col Z)</label>
+            <select id="chEdWhat">
+              <option value="PendingBranchApproval">PendingBranchApproval (Branch Queue)</option>
+              <option value="BranchApproved">BranchApproved (HQ Admin Queue)</option>
+              <option value="Hold">Hold (Needs Student / Branch Fix)</option>
+              <option value="Paid4Certificate">Paid4Certificate</option>
+              <option value="PrintOK">PrintOK (Admin Only)</option>
+              <option value="Issued">Issued (Admin Only)</option>
+              <option value="FakeCase">FakeCase</option>
+              <option value="Duplicate">Duplicate</option>
+            </select>
+          </div>
+        </div>
+        <div class="field" style="margin-top:8px;">
+          <label for="chEdDisc">Discrepancy / Hold Reason (Shown in Hold / Fix Tab)</label>
+          <input type="text" id="chEdDisc" placeholder="e.g. Upload clear final fee receipt or check course finish date..." onblur="this.value=cleanText(this.value)">
+        </div>
+        <label id="chAdminOverrideWrap" style="display:none;align-items:center;gap:8px;margin-top:9px;padding:8px 12px;background:#eff6ff;border:1.5px solid #93c5fd;border-radius:9px;font-size:12px;font-weight:800;color:#1e3a8a;cursor:pointer;">
+          <input type="checkbox" id="chEdAdminForceOk" style="width:16px;height:16px;margin:0;cursor:pointer;">
+          <span>Admin Verified Override &mdash; Force Issue / Approve even if legacy Trainer Name (&quot;Samyak&quot;) or duration rule differs</span>
+        </label>
+      </div>
+    </div>
+    <div class="modal-footer" style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <button type="button" id="chModalHoldBtn" class="btn-hold" style="display:none;padding:8px 13px;" onclick="submitModalBranchReview('HOLD')">&#128681; Mark Hold &amp; Alert Student</button>
+        <button type="button" id="chModalBrOkBtn" class="btn-br-ok" style="display:none;padding:8px 14px;" onclick="submitModalBranchReview('APPROVE')">&#9989; Branch Approve &rarr; HQ</button>
+        <button type="button" id="chModalAdminIssueBtn" class="btn-issue" style="display:none;padding:8px 15px;" onclick="submitModalAdminIssue()">&#9889; Admin Approve: Issue QR PDF + Mail</button>
+      </div>
+      <div style="display:flex;gap:6px;">
+        <button type="button" class="btn btn-outline" onclick="closeModal('certHubDetailModal')">Close</button>
+        <button type="button" id="chEdSaveBtn" class="btn btn-primary" style="display:none;" onclick="saveCertHubEdit()">Save Fields Only</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  var certHubState = {
+    mounted: false,
+    viewMode: '', // Auto-picks ADMIN_QUEUE for Admins or BRANCH_QUEUE for Branches on first load
+    isAdminApprover: false,
+    reqSeq: 0,
+    rows: [],
+    selectedRows: {},
+    activeRow: null
+  };
+
+  function getDefaultCertHubMode() {
+    return (typeof isCertApproverClient === 'function' && isCertApproverClient()) ? 'ADMIN_QUEUE' : 'BRANCH_QUEUE';
+  }
+
+  function ensureCertHubMounted() {
+    if (!certHubState.viewMode) {
+      certHubState.viewMode = getDefaultCertHubMode();
+    }
+    if (certHubState.mounted) {
+      syncCertHubBranchDropdown();
+      syncCertModePillVisuals();
+      return;
+    }
+    var filterBox = document.getElementById('filtersCerts');
+    if (!filterBox) return;
+
+    var oldRow = filterBox.querySelector('.filter-row');
+    if (oldRow) oldRow.style.display = 'none';
+
+    var hubBar = document.createElement('div');
+    hubBar.id = 'certHubToolbar';
+    hubBar.className = 'ch-toolbar';
+    hubBar.innerHTML =
+      '<div class="ch-top-row">' +
+        '<div class="ch-mode-pills">' +
+          '<button type="button" id="chMode_BRANCH_QUEUE" class="ch-pill maker" title="Blank / newly submitted applications awaiting Branch verification" onclick="setCertHubMode(\'BRANCH_QUEUE\')">1. Branch Verify <span id="chCnt_BRANCH" class="ch-cnt-badge">0</span></button>' +
+          '<button type="button" id="chMode_ADMIN_QUEUE" class="ch-pill checker" title="Branch-verified applications awaiting HQ PDF generation" onclick="setCertHubMode(\'ADMIN_QUEUE\')">2. HQ Issue <span id="chCnt_ADMIN" class="ch-cnt-badge">0</span></button>' +
+          '<button type="button" id="chMode_HOLD_QUEUE" class="ch-pill hold" title="All applications held for Date, Duration, Faculty, Course, Name, or Fee fix by Branch / Sub-Admin" onclick="setCertHubMode(\'HOLD_QUEUE\')">&#128681; Hold / Fix <span id="chCnt_HOLD" class="ch-cnt-badge">0</span></button>' +
+          '<button type="button" id="chMode_BRAND_EXAMS" class="ch-pill" style="border-color:#818cf8;color:#312e81;" title="Counselor Forms 2, 3 &amp; 4 Queue: Microsoft (MOS), Autodesk, Adobe, SAP, Tally &amp; NIELIT" onclick="setCertHubMode(\'BRAND_EXAMS\')">&#127891; 3. Brand Exams (2&bull;3&bull;4) <span id="chCnt_BRAND" class="ch-cnt-badge">0</span></button>' +
+          '<span class="ch-zone-sep" title="Left: Unissued Pending Queues | Right: 100% Issued PDF Vault"></span>' +
+          '<button type="button" id="chMode_LATEST" class="ch-pill vault" title="Issued PDFs created in the last 2 months (PDF-only)" onclick="setCertHubMode(\'LATEST\')">Latest (&lt;2M) <span id="chCnt_LATEST" class="ch-cnt-badge">0</span></button>' +
+          '<button type="button" id="chMode_OLD" class="ch-pill vault" title="Issued PDFs created 2 to 12 months ago (PDF-only)" onclick="setCertHubMode(\'OLD\')">OLD (2&ndash;12M) <span id="chCnt_OLD" class="ch-cnt-badge">0</span></button>' +
+          '<button type="button" id="chMode_OLDEST" class="ch-pill vault" title="Issued PDFs created over 12 months ago (PDF-only)" onclick="setCertHubMode(\'OLDEST\')">Oldest (&gt;12M) <span id="chCnt_OLDEST" class="ch-cnt-badge">0</span></button>' +
+          '<button type="button" id="chMode_ALL" class="ch-pill vault" title="Search across ALL Issued Certificate PDFs" onclick="setCertHubMode(\'ALL\')">All Issued</button>' +
+        '</div>' +
+        '<div class="smyk-onerow-controls">' +
+          '<input type="text" id="chSearchIn" class="smyk-slim-in" placeholder="Type ID, Name, Mobile..." oninput="debouncedCertSearchV154()" onkeydown="if(event.key===\'Enter\') runCertSearch(1)" style="width:168px;">' +
+          '<select id="chBranchSel" class="smyk-slim-in" onchange="runCertSearch(1)" style="width:145px;"><option value="">All Branches</option></select>' +
+          '<button type="button" id="chPartnerApplyBtnV195" class="btn btn-green smyk-slim-btn" style="display:inline-flex;" onclick="openPartnerBrandCertModalV195(2)" title="Counselor Certificate Forms: Form #2 (MOS/Autodesk/Adobe/SAP), Form #3 (Tally), Form #4 (NIELIT)">+ Counselor Forms (2&bull;3&bull;4)</button>' +
+          '<button type="button" id="chInlineDurRulesBtn174" class="btn btn-outline smyk-slim-btn" style="display:none;" onclick="switchSubTab(\'course_ref\')" title="Open Course Duration &amp; Official Certificate Rules">&#128207; Rules</button>' +
+          '<button type="button" id="chBrandAdminCfgBtnV195" class="btn btn-outline smyk-slim-btn" style="display:none;border-color:#6366f1;color:#312e81;" onclick="openBrandCertAdminCfgModalV195()" title="Configure Desk Owners, Re-Apply Fees, Gmail Cap &amp; 15% Discount Rule">&#9881; Routing &amp; Fees</button>' +
+          '<button type="button" id="chGoBtn" class="btn btn-primary smyk-slim-btn" onclick="runCertSearch(1)">Search</button>' +
+          '<button type="button" class="btn btn-outline smyk-slim-btn" onclick="resetCertFilters()">Reset</button>' +
+          '<div class="smyk-pop-wrap">' +
+            '<button type="button" id="chToolsPopBtn" class="btn btn-outline smyk-slim-btn" onclick="toggleSleekPopoverV83(\'chToolsPopover\', event)" title="Queue Stats &amp; Admin Sheet Hygiene Tools">&#9881; Tools &#9662;</button>' +
+            '<div id="chToolsPopover" class="smyk-pop-panel" style="width:340px;right:0;">' +
+              '<div class="ch-stats-strip" id="chStatsStrip" style="margin-bottom:8px;"><span class="ch-stat-chip">Ready</span></div>' +
+              '<div id="chAdminBtns" class="ch-admin-btns" style="display:none;flex-direction:column;align-items:stretch;gap:6px;">' +
+                '<button type="button" id="chAuditHoldSweepBtnV199" class="btn btn-primary" style="justify-content:center;background:#b45309;" onclick="runCertHubMaintUi(\'AUDIT_AND_HOLD_NON_OK_QUEUE\', this)" title="Checks every unissued row against Admissions-2026 Name, Course, DOJ, Official Min-Max Days, Today IST &amp; Real Faculty and moves all non-OK rows to Hold / Fix">&#128737; Sweep Non-OK Queue Rows to Hold/Fix</button>' +
+                '<button type="button" id="chCleanSheetsBtn" class="btn btn-primary" style="justify-content:center;background:#0f766e;" onclick="runCertHubMaintUi(\'CLEAN_AND_SEGREGATE_SHEETS\', this)" title="Removes all rows without PDF from OLD &amp; Oldest (with safe backup) and stamps Hold / Branch Verify in Smyk Certificate">&#129529; Clean &amp; Organize All 3 Cert Sheets</button>' +
+                '<button type="button" id="chImportLegacyBtn" class="btn btn-outline" style="justify-content:center;" onclick="runCertHubMaintUi(\'IMPORT_LEGACY_ARCHIVE\', this)" title="One-time import of 2019-23 historical records so Website Certification can be retired forever">&#128229; Import 2019-23 Legacy Archive (1-Time)</button>' +
+                '<button type="button" id="chFlushMailBtn" class="btn btn-primary" style="display:none;background:#0f766e;justify-content:center;" onclick="runCertHubMaintUi(\'FLUSH_EMAILS\', this)">&#128232; Send Queued Mails</button>' +
+                '<button type="button" class="btn btn-outline" style="justify-content:center;" onclick="runCertHubMaintUi(\'BUILD_SLIDES_MASTER\', this)">&#127912; Build / Refresh Slides Master</button>' +
+                '<button type="button" class="btn btn-outline" style="justify-content:center;" onclick="runCertHubMaintUi(\'INDEX_DRIVE\', this)">&#128260; Index Drive Folder</button>' +
+                '<button type="button" class="btn btn-orange" style="justify-content:center;" onclick="runCertHubMaintUi(\'LINK_SHEETS\', this)">&#128279; Link Column C Filenames</button>' +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+      '</div>' +
+      '<div id="chHygieneNoticeBar" class="ch-hygiene-bar">' +
+        '<div><strong>&#129529; Sheet Hygiene Available:</strong> <span id="chHygieneNoticeTxt">Non-PDF rows detected in legacy sheets.</span></div>' +
+        '<button type="button" class="btn btn-primary act-mini" style="background:#0f766e;border:none;" onclick="runCertHubMaintUi(\'CLEAN_AND_SEGREGATE_SHEETS\', this)">Clean &amp; Organize Sheets Now</button>' +
+      '</div>' +
+      '<div id="chBatchBar" class="ch-batch-bar">' +
+        '<div style="font-size:13px;font-weight:800;color:#166534;">Selected <span id="chSelCountLbl">0</span> candidate(s) for 1-Click Official QR Certificate PDF (WA-Only Safe Mode)</div>' +
+        '<div style="display:flex;gap:8px;align-items:center;">' +
+          '<button type="button" class="btn btn-outline" style="padding:5px 11px;font-size:12px;" onclick="clearCertBatchSelection()">Clear</button>' +
+          '<button type="button" id="chBulkIssueBtn" class="btn-issue" style="padding:7px 15px;font-size:12.5px;" onclick="runBulkAdminCertIssue()">&#9889; Approve &amp; Issue Selected (QR PDF)</button>' +
+        '</div>' +
+      '</div>';
+
+    filterBox.appendChild(hubBar);
+    certHubState.mounted = true;
+    syncCertHubBranchDropdown();
+    syncCertModePillVisuals();
+  }
+
+  function debouncedCertSearchV154() {
+    clearTimeout(window.__chDebT154);
+    window.__chDebT154 = setTimeout(function() { runCertSearch(1); }, 300);
+  }
+  window.debouncedCertSearchV154 = debouncedCertSearchV154;
+
+  function syncCertModePillVisuals() {
+    if (certHubState.viewMode === 'SMYK') certHubState.viewMode = 'LATEST';
+    if (certHubState.viewMode === 'NO_ID_HOLD') certHubState.viewMode = 'HOLD_QUEUE';
+    var modes = ['BRANCH_QUEUE', 'ADMIN_QUEUE', 'HOLD_QUEUE', 'BRAND_EXAMS', 'LATEST', 'OLD', 'OLDEST', 'ALL'];
+    for (var i = 0; i < modes.length; i++) {
+      var el = document.getElementById('chMode_' + modes[i]);
+      if (el) el.classList.toggle('active', modes[i] === certHubState.viewMode);
+    }
+  }
+
+  function syncCertHubBranchDropdown() {
+    var sel = document.getElementById('chBranchSel');
+    if (!sel || typeof state === 'undefined' || !state.user) return;
+    var cur = sel.value;
+    var list = state.branches || [];
+    if (!state.user.canViewAllBranches && list.length === 1) {
+      sel.innerHTML = '<option value="' + esc(list[0]) + '">' + esc(list[0]) + '</option>';
+      sel.disabled = true;
+    } else {
+      sel.disabled = false;
+      sel.innerHTML = '<option value="">All Authorized Branches</option>' +
+        list.map(function(b) { return '<option value="' + esc(b) + '"' + (b === cur ? ' selected' : '') + '>' + esc(b) + '</option>'; }).join('');
+    }
+  }
+
+  function setCertHubMode(mode) {
+    certHubState.viewMode = mode;
+    certHubState.selectedRows = {};
+    syncCertModePillVisuals();
+    updateCertBatchBar();
+    runCertSearch(1);
+  }
+
+  function resetCertFilters() {
+    ensureCertHubMounted();
+    var sIn = document.getElementById('chSearchIn');
+    if (sIn) sIn.value = '';
+    var bSel = document.getElementById('chBranchSel');
+    if (bSel && !bSel.disabled) bSel.value = '';
+    setCertHubMode(getDefaultCertHubMode());
+  }
+
+  function runCertSearch(page) {
+    if (certHubState.viewMode === 'BRAND_EXAMS') {
+      syncCertModePillVisuals();
+      return runBrandExamsHubSearchV195();
+    }
+    var bStrip = document.getElementById('chBrandSubFilterStripV195');
+    if (bStrip) bStrip.style.display = 'none';
+    ensureCertHubMounted();
+    if (page < 1) return;
+
+    if (typeof state !== 'undefined') state.navSeq = (state.navSeq || 0) + 1;
+    var myReqSeq = ++certHubState.reqSeq;
+    var reqMode = certHubState.viewMode;
+
+    var btn = document.getElementById('chGoBtn');
+    if (btn) { btn.disabled = true; btn.textContent = 'Loading...'; }
+    var gridWrap = document.getElementById('gridCerts');
+    gridWrap.innerHTML = '<div class="empty-state">Loading certificates (' + esc(reqMode) + ')...</div>';
+
+    var brVal = document.getElementById('chBranchSel') ? document.getElementById('chBranchSel').value : '';
+    var qVal = document.getElementById('chSearchIn') ? cleanText(document.getElementById('chSearchIn').value) : '';
+
+    google.script.run
+      .withSuccessHandler(function(res) {
+        if (myReqSeq !== certHubState.reqSeq) return;
+        if (btn) { btn.disabled = false; btn.textContent = 'Search'; }
+        certHubState.rows = (res && res.rows) ? res.rows : [];
+        certHubState.isAdminApprover = Boolean(res && res.isAdminApprover);
+        certHubState.selectedRows = {};
+        updateCertBatchBar();
+
+        state.cRows = certHubState.rows;
+        state.cPage = (res && res.page) || 1;
+        state.cTotalPages = (res && res.totalPages) || 1;
+        state.cNoPagination = false;
+
+        var bCnt = document.getElementById('chCnt_BRANCH');
+        var aCnt = document.getElementById('chCnt_ADMIN');
+        var hCnt = document.getElementById('chCnt_HOLD');
+        var brCntEl = document.getElementById('chCnt_BRAND');
+        if (brCntEl && res.brandPendingCount !== undefined) brCntEl.textContent = res.brandPendingCount;
+        var pBtn195 = document.getElementById('chPartnerApplyBtnV195');
+        if (pBtn195) pBtn195.style.display = (res.isPartnerCounselorOnly || res.isAdminApprover) ? 'inline-flex' : 'none';
+        var aBtn195 = document.getElementById('chBrandAdminCfgBtnV195');
+        if (aBtn195) aBtn195.style.display = res.isAdminApprover ? 'inline-flex' : 'none';
+        var noIdBtn = document.getElementById('chMode_NO_ID_HOLD');
+        var noIdCnt = document.getElementById('chCnt_NOID');
+        if (bCnt) bCnt.textContent = String((res && res.branchQueueCount) || 0);
+        if (aCnt) aCnt.textContent = String((res && res.adminQueueCount) || 0);
+        if (hCnt) hCnt.textContent = String((res && res.holdQueueCount) || 0);
+        var nHold = (res && res.noIdHoldCount) || 0;
+        if (noIdCnt) noIdCnt.textContent = String(nHold);
+        if (noIdBtn) noIdBtn.style.display = (certHubState.isAdminApprover && nHold > 0) ? 'inline-flex' : 'none';
+
+        var adminBar = document.getElementById('chAdminBtns');
+        if (adminBar) adminBar.style.display = (res && res.canManageIndex) ? 'flex' : 'none';
+
+        var flushBtn = document.getElementById('chFlushMailBtn');
+        if (flushBtn) {
+          var eq = (res && res.emailQueuedCount) || 0;
+          flushBtn.style.display = eq > 0 ? 'inline-flex' : 'none';
+          flushBtn.innerHTML = '&#128232; Send Queued Mails (' + eq + ')';
+        }
+
+        var strip = document.getElementById('chStatsStrip');
+        if (strip) {
+          strip.innerHTML =
+            '<span class="ch-stat-chip">Showing: <strong>' + (res.totalMatched || 0).toLocaleString('en-IN') + '</strong></span>' +
+            '<span class="ch-stat-chip" style="border-color:#93c5fd;background:#eff6ff;">Branch Pending: <strong style="color:#1e40af;">' + (res.branchQueueCount || 0) + '</strong></span>' +
+            '<span class="ch-stat-chip" style="border-color:#86efac;background:#f0fdf4;">HQ Ready: <strong style="color:#15803d;">' + (res.adminQueueCount || 0) + '</strong></span>';
+        }
+
+        state.statusText = 'Certificate Hub (' + certHubState.viewMode + '): showing ' + certHubState.rows.length + ' of ' + (res.totalMatched || 0);
+        updateFooter();
+        renderCertHubTable();
+      })
+      .withFailureHandler(function(err) {
+        if (myReqSeq !== certHubState.reqSeq) return;
+        if (btn) { btn.disabled = false; btn.textContent = 'Search'; }
+        gridWrap.innerHTML = '<div class="empty-state" style="color:#b91c1c;">' + esc(friendlyErrorMessage(err)) + '</div>';
+      })
+      .getCertHubData(state.creds, {
+        viewMode: certHubState.viewMode,
+        branch: brVal,
+        brandOwnedOnly: (state.subTab === 'brand_certs'),
+        query: qVal,
+        page: page,
+        pageSize: state.pageSize
+      });
+  }
+
+  function toggleCertRowSelect(rowNum, checked) {
+    if (checked) certHubState.selectedRows[rowNum] = true;
+    else delete certHubState.selectedRows[rowNum];
+    updateCertBatchBar();
+  }
+
+  function toggleCertSelectAllPage(masterEl) {
+    var want = Boolean(masterEl && masterEl.checked);
+    certHubState.selectedRows = {};
+    if (want) {
+      for (var i = 0; i < certHubState.rows.length; i++) {
+        var r = certHubState.rows[i];
+        if (r.sheetKey === 'SMYK' && !r.fileName && !r.fileUrl && r.studentId && r.queueStage !== 'NO_ID_HOLD') {
+          certHubState.selectedRows[r.rowNumber] = true;
+        }
+      }
+    }
+    var boxes = document.querySelectorAll('.ch-row-chk');
+    for (var b = 0; b < boxes.length; b++) boxes[b].checked = want;
+    updateCertBatchBar();
+  }
+
+  function clearCertBatchSelection() {
+    certHubState.selectedRows = {};
+    var boxes = document.querySelectorAll('.ch-row-chk');
+    for (var b = 0; b < boxes.length; b++) boxes[b].checked = false;
+    var m = document.getElementById('chSelectAllChk');
+    if (m) m.checked = false;
+    updateCertBatchBar();
+  }
+
+  function updateCertBatchBar() {
+    var bar = document.getElementById('chBatchBar');
+    var lbl = document.getElementById('chSelCountLbl');
+    if (!bar || !lbl) return;
+    var cnt = Object.keys(certHubState.selectedRows).length;
+    lbl.textContent = String(cnt);
+    bar.style.display = (certHubState.isAdminApprover && cnt > 0) ? 'flex' : 'none';
+  }
+
+  function renderCertHubTable() {
+    var gridWrap = document.getElementById('gridCerts');
+    var rows = certHubState.rows;
+    var isAdmin = certHubState.isAdminApprover;
+
+    if (!rows.length) {
+      gridWrap.innerHTML = '<div class="empty-state">No certificate records in <strong>' + esc(certHubState.viewMode) + '</strong> right now. Switch tabs above to inspect other queues or issued certificates.</div>';
+      return;
+    }
+
+    var showBatchChecks = isAdmin && (certHubState.viewMode === 'ADMIN_QUEUE' || certHubState.viewMode === 'BRANCH_QUEUE' || certHubState.viewMode === 'ELIGIBLE');
+    var html =
+      '<table class="ch-table">' +
+      '<thead><tr>' +
+      (showBatchChecks ? '<th style="width:36px;text-align:center;"><input type="checkbox" id="chSelectAllChk" onchange="toggleCertSelectAllPage(this)" title="Select all unissued rows on this page"></th>' : '') +
+      '<th style="width:50px;text-align:center;">Row</th>' +
+      '<th style="min-width:235px;">Maker-Checker / Share Actions</th>' +
+      '<th style="min-width:140px;">Student ID</th>' +
+      '<th style="min-width:185px;">Student Name &amp; Branch</th>' +
+      '<th style="min-width:128px;">Mobile</th>' +
+      '<th style="min-width:200px;">Certificate Course</th>' +
+      '<th style="min-width:155px;">Dates &amp; Days</th>' +
+      '<th style="min-width:185px;">PDF &amp; QR Verification</th>' +
+      '<th style="min-width:145px;">Stage / Verifier</th>' +
+      '</tr></thead><tbody>';
+
+    for (var i = 0; i < rows.length; i++) {
+      var c = rows[i];
+      var hasFile = Boolean(c.fileUrl || c.fileName);
+      var tagCls = c.sheetKey === 'SMYK' ? 'smyk' : (c.sheetKey === 'OLD' ? 'old' : 'oldest');
+
+      var actHtml = '<div class="ch-act-wrap">';
+      var mailOn = Boolean(certHubState.certMailEnabled);
+      if (hasFile) {
+        actHtml += '<button type="button" class="btn-wa" onclick="shareCertWhatsAppUi(' + i + ', this)" title="1-Click WhatsApp Message + Local Certificate PDF">&#128172; WA</button>';
+        if (mailOn) {
+          actHtml += '<button type="button" class="btn-mail" onclick="shareCertEmailUi(' + i + ', this)" title="Send Certificate PDF via Verified Domain Email">&#9993; Mail</button>';
+        } else {
+          actHtml += '<button type="button" class="btn-mail-paused-v150" disabled title="Certificate Mail is greyed out (WA-Only Safe Mode) — click WA">&#9993; Mail Off</button>';
+        }
+      } else if (c.sheetKey === 'SMYK') {
+        if (c.queueStage === 'BRANCH_QUEUE') {
+          actHtml += '<button type="button" class="btn-br-ok" onclick="quickBranchApproveUi(' + i + ', this)" title="Verify Receipt &amp; Forward to HQ Admin Queue">&#9989; Branch Approve</button>';
+          actHtml += '<button type="button" class="btn-hold" onclick="quickHoldPromptUi(' + i + ', this)" title="Flag Discrepancy &amp; Request Correction">&#128681; Hold</button>';
+          if (isAdmin) {
+            actHtml += '<button type="button" class="btn-issue" onclick="quickAdminIssueUi(' + i + ', this)" title="Direct Admin Override: Generate Official QR PDF">&#9889; Issue</button>';
+          }
+        } else if (c.queueStage === 'ADMIN_QUEUE') {
+          if (isAdmin) {
+            actHtml += '<button type="button" class="btn-issue" onclick="quickAdminIssueUi(' + i + ', this)" title="1-Click Generate Official QR PDF &amp; Save to Drive (Share via WA)">&#9889; Issue QR PDF</button>';
+            actHtml += '<button type="button" class="btn-hold" onclick="quickHoldPromptUi(' + i + ', this)" title="Return to Hold">&#128681; Hold</button>';
+          } else {
+            actHtml += '<span class="ch-stage-pill hq">&#10003; Awaiting HQ Admin</span>';
+          }
+        } else if (c.queueStage === 'HOLD') {
+          actHtml += '<button type="button" class="btn-br-ok" onclick="openCertHubDetail(' + i + ')" title="Review Fix &amp; Re-Approve">Review Fix</button>';
+        } else if (c.queueStage === 'NO_ID_HOLD') {
+          actHtml += '<button type="button" class="btn-hold" onclick="openCertHubDetail(' + i + ')" title="On Hold: Enter Verified Student ID to Initiate Step-1">+ Add Student ID</button>';
+        }
+      }
+      actHtml += '<button type="button" class="btn btn-outline" style="padding:4px 8px;font-size:11px;" onclick="openCertHubDetail(' + i + ')">' + (c.receiptUrl && !hasFile ? '&#129534; Receipt' : 'Details') + '</button>';
+      actHtml += '</div>';
+
+      var fileHtml = '';
+      if (c.fileUrl) {
+        fileHtml = '<div><a class="ch-file-link" href="' + esc(c.fileUrl) + '" target="_blank" title="' + esc(c.fileName) + '">&#128196; ' + esc(c.fileName || 'Open PDF') + '</a></div>';
+        if (c.verifyUrl) {
+          fileHtml += '<a class="ch-qr-link" href="' + esc(c.verifyUrl) + '" target="_blank">&#128279; Verify Live QR &nearr;</a>';
+        }
+      } else if (c.fileName) {
+        fileHtml = '<span style="font-size:12px;font-weight:700;color:#475569;">' + esc(c.fileName) + '</span>';
+      } else if (c.receiptUrl) {
+        fileHtml = '<a href="' + esc(c.receiptUrl) + '" target="_blank" style="font-size:12px;font-weight:700;color:#1d4ed8;">&#129534; View Fee Receipt &nearr;</a>';
+      } else {
+        fileHtml = '<span style="color:#94a3b8;font-size:12px;">Pending PDF</span>';
+      }
+
+      var stageBadge = '';
+      if (hasFile) {
+        stageBadge = '<span class="badge badge-ok">' + esc(c.status || 'Issued') + '</span>';
+      } else if (c.queueStage === 'ADMIN_QUEUE') {
+        stageBadge = '<span class="ch-stage-pill hq">Branch Approved</span>';
+      } else if (c.queueStage === 'HOLD') {
+        stageBadge = '<span class="ch-stage-pill hold" title="' + esc(c.discrepancy) + '">Hold: ' + esc((c.discrepancy || 'Fix').slice(0, 22)) + '</span>';
+      } else if (c.queueStage === 'NO_ID_HOLD') {
+        stageBadge = '<span class="ch-stage-pill hold">Hold: Missing Student ID</span>';
+      } else {
+        stageBadge = '<span class="ch-stage-pill br">Pending Branch</span>';
+      }
+
+      var dateSpan = (c.startDate || '—') + ' &rarr; ' + (c.endDate || '—');
+      var daysNote = c.totalDays ? ('<div style="font-size:11px;color:#475569;font-weight:700;">' + esc(c.totalDays) + ' Days' + (c.certTrack === 'INTERNSHIP' ? ' &bull; <span style="color:#7c3aed;">INTERNSHIP</span>' : '') + '</div>') : '';
+
+      html +=
+        '<tr>' +
+        (showBatchChecks ? ('<td style="text-align:center;">' + (!hasFile && c.sheetKey === 'SMYK' ? ('<input type="checkbox" class="ch-row-chk" ' + (certHubState.selectedRows[c.rowNumber] ? 'checked ' : '') + 'onchange="toggleCertRowSelect(' + c.rowNumber + ', this.checked)">') : '') + '</td>') : '') +
+        '<td style="text-align:center;font-weight:700;color:#64748b;background:#f1f5f9;">' + c.rowNumber + '</td>' +
+        '<td>' + actHtml + '</td>' +
+        '<td>' + renderIdChip(c.studentId) + '</td>' +
+        '<td><strong>' + esc(c.fullName) + '</strong><div style="font-size:11px;color:#64748b;">' + esc(c.branch) + '</div></td>' +
+        '<td>' + (typeof renderMobileWaChip === 'function' ? renderMobileWaChip(c.mobile, { name: c.fullName, enrolId: c.studentId, course: c.certCourse, branch: c.branch, due: '0', faculty: c.faculty }) : (c.mobile && String(c.mobile).length >= 4 ? ('••••••' + esc(String(c.mobile).slice(-4))) : '—')) + '</td>' +
+        '<td style="font-weight:700;color:#1e3a8a;">' + esc(c.certCourse) + (c.faculty ? ('<div style="font-size:11px;color:#64748b;font-weight:600;">Fac: ' + esc(c.faculty) + '</div>') : '') + '</td>' +
+        '<td style="font-size:12px;white-space:nowrap;">' + dateSpan + daysNote + '</td>' +
+        '<td>' + fileHtml + '</td>' +
+        '<td>' + stageBadge +
+          (c.verifiedBy && c.verifiedBy !== 'Student Gatekeeper' ? ('<div style="font-size:10.5px;color:#475569;margin-top:3px;">' + esc(c.verifiedBy.slice(0, 34)) + '</div>') : '<div style="margin-top:3px;"><span class="ch-sheet-tag ' + tagCls + '">' + esc(c.sheetName) + '</span></div>') +
+        '</td>' +
+        '</tr>';
+    }
+
+    gridWrap.innerHTML = html + '</tbody></table>';
+  }
+
+  function quickBranchApproveUi(idx, btnEl) {
+    var c = certHubState.rows[idx];
+    if (!c) return;
+    var orig = btnEl.innerHTML;
+    btnEl.disabled = true; btnEl.textContent = 'Approving...';
+
+    google.script.run
+      .withSuccessHandler(function(res) {
+        showToast((res && res.message) || ('Forwarded ' + c.fullName + ' to HQ Admin Queue!'), 'success');
+        runCertSearch(state.cPage);
+      })
+      .withFailureHandler(function(err) {
+        btnEl.disabled = false; btnEl.innerHTML = orig;
+        showToast(friendlyErrorMessage(err), 'error');
+      })
+      .branchReviewCertRecordV129(state.creds, {
+        rowNumber: c.rowNumber,
+        enrolId: c.studentId,
+        decision: 'APPROVE'
+      });
+  }
+
+  function quickHoldPromptUi(idx) {
+    openCertHubDetail(idx);
+    var discEl = document.getElementById('chEdDisc');
+    if (discEl) {
+      discEl.focus();
+      showToast('Type the Hold reason below and click "Mark Hold".', 'info');
+    }
+  }
+
+  function quickAdminIssueUi(idx, btnEl) {
+    var c = certHubState.rows[idx];
+    if (!c) return;
+    var orig = btnEl.innerHTML;
+    btnEl.disabled = true; btnEl.textContent = 'Rendering QR PDF...';
+
+    google.script.run
+      .withSuccessHandler(function(res) {
+        showToast((res && res.message) || ('Issued QR Certificate for ' + c.fullName + '!'), 'success');
+        runCertSearch(state.cPage);
+      })
+      .withFailureHandler(function(err) {
+        btnEl.disabled = false; btnEl.innerHTML = orig;
+        showToast(friendlyErrorMessage(err), 'error');
+      })
+      .approveAndIssueCertPortal(state.creds, {
+        rowNumber: c.rowNumber,
+        enrolId: c.studentId,
+        certTrack: c.certTrack
+      });
+  }
+
+  function runBulkAdminCertIssue() {
+    var allRowNums = Object.keys(certHubState.selectedRows).map(function(k) { return parseInt(k, 10); }).filter(Boolean);
+    if (!allRowNums.length) return;
+    if (allRowNums.length > 1) { if (typeof showToast === 'function') showToast('Security Policy (v18.4): Batch certificate issuance is disabled. Please issue one at a time.', 'error'); return; }
+
+    var btn = document.getElementById('chBulkIssueBtn');
+    var orig = btn.innerHTML;
+    btn.disabled = true;
+
+    var total = allRowNums.length;
+    var doneSoFar = 0;
+    var failSoFar = 0;
+    var chunkSize = 5;
+
+    function nextBatch(offset) {
+      if (offset >= total) {
+        btn.disabled = false;
+        btn.innerHTML = orig;
+        clearCertBatchSelection();
+        showToast('Bulk Issuance Finished: ' + doneSoFar + ' Official QR Certificate PDF(s) generated — ready to share on WhatsApp' + (failSoFar ? (' (' + failSoFar + ' skipped).') : '!'), failSoFar ? 'info' : 'success');
+        runCertSearch(state.cPage);
+        return;
+      }
+      var slice = allRowNums.slice(offset, offset + chunkSize);
+      btn.textContent = 'Issuing ' + (offset + 1) + '–' + Math.min(total, offset + slice.length) + ' of ' + total + '...';
+
+      google.script.run
+        .withSuccessHandler(function(res) {
+          doneSoFar += (res && res.issuedCount) || 0;
+          failSoFar += (res && res.failedCount) || 0;
+          nextBatch(offset + chunkSize);
+        })
+        .withFailureHandler(function(err) {
+          btn.disabled = false;
+          btn.innerHTML = orig;
+          showToast('Batch halted after ' + doneSoFar + ' issued: ' + friendlyErrorMessage(err), 'error');
+          runCertSearch(state.cPage);
+        })
+        .batchApproveAndIssueCerts(state.creds, { rowNumbers: slice });
+    }
+
+    nextBatch(0);
+  }
+
+  function b64ToPdfFileObjV150_(b64, fileName) {
+    var bin = atob(b64);
+    var len = bin.length;
+    var bytes = new Uint8Array(len);
+    for (var i = 0; i < len; i++) bytes[i] = bin.charCodeAt(i);
+    var blob = new Blob([bytes], { type: 'application/pdf' });
+    try {
+      return new File([blob], fileName, { type: 'application/pdf' });
+    } catch (eF) {
+      blob.name = fileName;
+      return blob;
+    }
+  }
+
+  function triggerLocalPdfDownloadV150_(b64, fileName, fallbackUrl) {
+    try {
+      var bin = atob(b64);
+      var bytes = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      var blob = new Blob([bytes], { type: 'application/pdf' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = fileName || 'Samyak_Certificate.pdf';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(function() { document.body.removeChild(a); URL.revokeObjectURL(url); }, 1500);
+      return true;
+    } catch (e) {
+      if (fallbackUrl) window.open(fallbackUrl, '_blank');
+      return false;
+    }
+  }
+
+  function shareCertWhatsAppUi(idx, btnEl) {
+    var c = certHubState.rows[idx];
+    if (!c) return;
+    if (!c.mobile || c.mobile.length !== 10) {
+      showToast('Registered 10-digit mobile number is missing for ' + c.fullName + '.', 'error');
+      return;
+    }
+
+    var origTxt = btnEl ? btnEl.innerHTML : '';
+    if (btnEl) { btnEl.disabled = true; btnEl.textContent = 'WA...'; }
+
+    var isMobileShare = Boolean(/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '') && navigator.share && navigator.canShare);
+    var waWin = null;
+    if (!isMobileShare) {
+      waWin = window.open('about:blank', '_blank');
+      if (waWin && waWin.document) {
+        try {
+          waWin.document.write('<!DOCTYPE html><html><body style="font-family:Inter,Arial,sans-serif;background:#0b1f44;color:#fff;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;"><div style="text-align:center;"><h3>Preparing Certificate PDF &amp; Opening WhatsApp...</h3><p style="color:#cbd5e1;font-size:13px;">Downloading local PDF &amp; generating message for ' + String(c.fullName || '').replace(/[<>&]/g, '') + '</p></div></body></html>');
+        } catch (eDoc) {}
+      }
+    }
+
+    google.script.run
+      .withSuccessHandler(function(res) {
+        if (btnEl) { btnEl.disabled = false; btnEl.innerHTML = origTxt; }
+        if (!res || !res.ok) {
+          if (waWin) waWin.close();
+          return;
+        }
+        if (res.fileUrl) c.fileUrl = res.fileUrl;
+        if (res.studentDownloadUrl) c.studentDownloadUrl = res.studentDownloadUrl;
+        var fn = res.fileName || ((c.studentId || 'Samyak_Certificate') + '.pdf');
+
+        // 1. Mobile native share: attaches actual local PDF file + generated message directly inside WhatsApp!
+        if (isMobileShare && res.pdfBase64) {
+          try {
+            var pdfFile = b64ToPdfFileObjV150_(res.pdfBase64, fn);
+            if (pdfFile instanceof File && navigator.canShare({ files: [pdfFile] })) {
+              navigator.share({
+                files: [pdfFile],
+                title: fn,
+                text: res.waText || ''
+              }).then(function() {
+                showToast('Shared Certificate PDF (' + fn + ') + message to WhatsApp!', 'success');
+              }).catch(function(errSh) {
+                if (errSh && errSh.name === 'AbortError') return;
+                triggerLocalPdfDownloadV150_(res.pdfBase64, fn, res.directDownloadUrl || res.fileUrl);
+                if (res.waUrl) window.open(res.waUrl, '_blank');
+              });
+              return;
+            }
+          } catch (eShare) {}
+        }
+
+        // 2. Desktop / fallback: auto-downloads the PDF locally AND opens the pre-filled WhatsApp message!
+        if (res.pdfBase64) {
+          triggerLocalPdfDownloadV150_(res.pdfBase64, fn, res.directDownloadUrl || res.fileUrl);
+        }
+        if (res.waUrl) {
+          if (waWin) waWin.location.href = res.waUrl;
+          else window.open(res.waUrl, '_blank');
+        } else if (waWin) {
+          waWin.close();
+        }
+        showToast('Downloaded ' + fn + ' locally & opened WhatsApp message!', 'success');
+      })
+      .withFailureHandler(function(err) {
+        if (waWin) waWin.close();
+        if (btnEl) { btnEl.disabled = false; btnEl.innerHTML = origTxt; }
+        showToast(friendlyErrorMessage(err), 'error');
+      })
+      .prepareCertWhatsAppShare(state.creds, {
+        sheetKey: c.sheetKey, rowNumber: c.rowNumber, fileId: c.fileId, fileName: c.fileName,
+        mobile: c.mobile, fullName: c.fullName, certCourse: c.certCourse, studentId: c.studentId || c.hintStudentId,
+        branch: c.branch, faculty: c.faculty, verifyUrl: c.verifyUrl,
+        includePdfBlob: true
+      });
+  }
+  window.shareCertWhatsAppUi = shareCertWhatsAppUi;
+
+  function shareCertEmailUi(idx, btnEl) {
+    if (!certHubState.certMailEnabled) {
+      showToast('Certificate Email is disabled right now (WA-Only Safe Mode). Please click the WA button!', 'info');
+      return;
+    }
+    var c = certHubState.rows[idx];
+    if (!c) return;
+    if (!c.email || c.email.indexOf('@') === -1) {
+      showToast('Registered email ID is missing for ' + c.fullName + '.', 'error');
+      return;
+    }
+
+    var origTxt = btnEl.innerHTML;
+    btnEl.disabled = true; btnEl.textContent = 'Sending...';
+
+    google.script.run
+      .withSuccessHandler(function(res) {
+        btnEl.disabled = false; btnEl.innerHTML = '&#9989; Sent';
+        if (res && res.fileUrl) c.fileUrl = res.fileUrl;
+        showToast((res && res.message) || ('Certificate emailed to ' + c.email), 'success');
+      })
+      .withFailureHandler(function(err) {
+        btnEl.disabled = false; btnEl.innerHTML = origTxt;
+        showToast(friendlyErrorMessage(err), 'error');
+      })
+      .sendCertByRegisteredEmail(state.creds, {
+        sheetKey: c.sheetKey, rowNumber: c.rowNumber, fileId: c.fileId, fileName: c.fileName,
+        email: c.email, fullName: c.fullName, certCourse: c.certCourse, studentId: c.studentId,
+        branch: c.branch, faculty: c.faculty, startDate: c.startDate, endDate: c.endDate, verifyUrl: c.verifyUrl
+      });
+  }
+
+  function shareCertOwnGmailUi(idx, btnEl) {
+    if (!certHubState.certMailEnabled) {
+      showToast('Gmail Compose for certificates is disabled in WA-Only Safe Mode. Please click the WA button!', 'info');
+      return;
+    }
+    var c = certHubState.rows[idx];
+    if (!c) return;
+    if (!c.email || c.email.indexOf('@') === -1) {
+      showToast('Registered email ID is missing for ' + c.fullName + '.', 'error');
+      return;
+    }
+    var origTxt = btnEl.innerHTML;
+    btnEl.disabled = true; btnEl.textContent = 'Opening...';
+    var mailWin = window.open('about:blank', '_blank');
+
+    google.script.run
+      .withSuccessHandler(function(res) {
+        btnEl.disabled = false; btnEl.innerHTML = '&#9989; Opened';
+        if (res && res.fileUrl) c.fileUrl = res.fileUrl;
+        if (res && res.gmailUrl) {
+          if (mailWin) mailWin.location.href = res.gmailUrl;
+          else window.open(res.gmailUrl, '_blank');
+          showToast((res && res.message) || 'Opened Gmail compose!', 'success');
+        } else if (mailWin) mailWin.close();
+      })
+      .withFailureHandler(function(err) {
+        if (mailWin) mailWin.close();
+        btnEl.disabled = false; btnEl.innerHTML = origTxt;
+        showToast(friendlyErrorMessage(err), 'error');
+      })
+      .prepareCertOwnGmailShare(state.creds, {
+        sheetKey: c.sheetKey, rowNumber: c.rowNumber, fileId: c.fileId, fileName: c.fileName,
+        email: c.email, fullName: c.fullName, certCourse: c.certCourse, studentId: c.studentId,
+        branch: c.branch, verifyUrl: c.verifyUrl
+      });
+  }
+
+  function openCertHubDetail(idx) {
+    var c = certHubState.rows[idx];
+    if (!c) return;
+    certHubState.activeRow = c;
+
+    document.getElementById('chModalTitle').textContent = c.fullName + ' (' + (c.studentId || 'Pending ID') + ')';
+    var items = [
+      { l: 'Student ID', v: c.studentId || '—' },
+      { l: 'Verified Gmail', v: c.email || '—' },
+      { l: 'Primary Mobile', v: c.mobile || '—', wa: true },
+      { l: 'Branch', v: c.branch || '—' },
+      { l: 'Applied On', v: c.timestamp || '—' },
+      { l: 'Duration (Days)', v: c.totalDays ? (c.totalDays + ' Days') : '—' },
+      { l: 'Enrolled Course (Col J)', v: c.rawCourse || '—' },
+      { l: 'Faculty & Rating', v: (c.faculty || '—') + (c.rating ? (' (' + c.rating + ')') : '') },
+      { l: 'Upsell Interest (Col P)', v: c.upsellInterest || '—' },
+      { l: 'Friend Referral (Col Q)', v: c.referralText || '—' },
+      { l: 'Verifier Chain (Col Y)', v: c.verifiedBy || '—' },
+      { l: 'Delivery Status (Col AE)', v: c.status || '—' }
+    ];
+    var gHtml = items.map(function(it) {
+      var valHtml = (it.wa && it.v && it.v !== '—' && typeof renderMobileWaChip === 'function')
+        ? renderMobileWaChip(it.v, { name: c.fullName, enrolId: c.studentId, course: c.certCourse, branch: c.branch, due: '0', faculty: c.faculty })
+        : esc(it.v);
+      return '<div class="ch-ref-item"><div class="ch-ref-lbl">' + esc(it.l) + '</div><div class="ch-ref-val">' + valHtml + '</div></div>';
+    }).join('');
+    if (c.receiptUrl) {
+      gHtml += '<div class="ch-ref-item" style="background:#eff6ff;border-color:#93c5fd;"><div class="ch-ref-lbl" style="color:#1e40af;">Uploaded Fee Receipt</div><div class="ch-ref-val"><a href="' + esc(c.receiptUrl) + '" target="_blank" style="color:#1d4ed8;">&#129534; Open Fee Receipt Proof &nearr;</a></div></div>';
+    }
+    if (c.fileUrl) {
+      gHtml += '<div class="ch-ref-item" style="background:#f0fdf4;border-color:#86efac;"><div class="ch-ref-lbl" style="color:#166534;">Issued Certificate PDF</div><div class="ch-ref-val"><a href="' + esc(c.fileUrl) + '" target="_blank" style="color:#15803d;">&#128196; Open Certificate PDF &nearr;</a></div></div>';
+    }
+    if (c.verifyUrl && c.fileUrl) {
+      gHtml += '<div class="ch-ref-item"><div class="ch-ref-lbl">Website QR Verification</div><div class="ch-ref-val"><a href="' + esc(c.verifyUrl) + '" target="_blank" style="color:#15803d;">&#128279; Test Live Verify Link &nearr;</a></div></div>';
+    }
+    document.getElementById('chRefGrid').innerHTML = gHtml;
+
+    var isSmyk = (c.sheetKey === 'SMYK');
+    var hasFile = Boolean(c.fileUrl || c.fileName);
+    var isAdmin = certHubState.isAdminApprover;
+
+    document.getElementById('chEditSection').style.display = isSmyk ? 'block' : 'none';
+    document.getElementById('chEdSaveBtn').style.display = isSmyk ? 'inline-flex' : 'none';
+    var hasIdNow = Boolean(c.studentId && c.queueStage !== 'NO_ID_HOLD');
+    document.getElementById('chModalHoldBtn').style.display = (isSmyk && !hasFile && hasIdNow) ? 'inline-flex' : 'none';
+    document.getElementById('chModalBrOkBtn').style.display = (isSmyk && !hasFile && hasIdNow && c.queueStage !== 'ADMIN_QUEUE') ? 'inline-flex' : 'none';
+    document.getElementById('chModalAdminIssueBtn').style.display = (isSmyk && !hasFile && isAdmin && hasIdNow) ? 'inline-flex' : 'none';
+
+    if (isSmyk) {
+      var sidIn = document.getElementById('chEdStudentId');
+      if (sidIn) {
+        sidIn.value = c.studentId || '';
+        sidIn.readOnly = !isAdmin;
+      }
+      document.getElementById('chEdName').value = c.fullName || '';
+      document.getElementById('chEdCourse').value = c.certCourse || '';
+      var facEl = document.getElementById('chEdFaculty');
+      var facHint = document.getElementById('chEdFacultyHint');
+      var rawFac = cleanText(c.faculty || '');
+      var badFacRe = /^(|na|n\/a|none|nil|null|not available|external|cancelled|nielet|nielit|samyak|samyak institute|samyak computer|samyak computer class|samyak computer classes|samyak it|samyak classes|computer classes|self|online|faculty|teacher|sir|mam|maam|good|excellent|yes|no)$/i;
+      var isBadFac = rawFac.replace(/[^a-zA-Z]/g, '').length < 3 || badFacRe.test(rawFac.replace(/\.+$/, ''));
+      if (facEl) {
+        facEl.value = rawFac;
+        facEl.style.borderColor = (!hasFile && isBadFac) ? '#dc2626' : '';
+        facEl.style.background = (!hasFile && isBadFac) ? '#fef2f2' : '';
+      }
+      if (facHint) {
+        if (!hasFile && isBadFac) {
+          facHint.style.color = '#b91c1c';
+          facHint.textContent = 'Placeholder "' + (rawFac || 'Blank') + '" blocks strict check — enter actual Teacher Name (or tick Admin Override below).';
+        } else {
+          facHint.style.color = '#64748b';
+          facHint.textContent = 'Verified Teacher Name in Col O (not printed on PDF).';
+        }
+      }
+      document.getElementById('chEdStart').value = c.startDate || '';
+      document.getElementById('chEdEnd').value = c.endDate || '';
+      document.getElementById('chEdTrack').value = c.certTrack || 'COURSE';
+      document.getElementById('chEdWhat').value = c.whatToDo || 'PendingBranchApproval';
+      document.getElementById('chEdDisc').value = c.discrepancy || '';
+
+      var ovWrap = document.getElementById('chAdminOverrideWrap');
+      var ovChk = document.getElementById('chEdAdminForceOk');
+      var alreadyOverride = String(c.checkVal || '').toUpperCase().indexOf('ADMIN_OVERRIDE_OK') !== -1;
+      if (ovWrap) ovWrap.style.display = (isAdmin && !hasFile) ? 'flex' : 'none';
+      if (ovChk) ovChk.checked = alreadyOverride;
+
+      var stBox = document.getElementById('chStrictStatusBoxV199');
+      if (stBox) {
+        if (hasFile) {
+          stBox.style.display = 'none';
+        } else if (c.strictOk || alreadyOverride) {
+          stBox.style.display = 'block';
+          stBox.style.background = '#f0fdf4';
+          stBox.style.border = '1.5px solid #86efac';
+          stBox.style.color = '#14532d';
+          stBox.innerHTML = '&#9989; <strong>Ready for Approval / QR Issuance:</strong> ' +
+            (alreadyOverride ? 'Admin Override active (<code>ADMIN_OVERRIDE_OK</code>).' : ('All strict checks passed (Allowed range: ' + (c.minDays || 25) + '&ndash;' + (c.maxDays || 180) + ' days).'));
+        } else {
+          stBox.style.display = 'block';
+          stBox.style.background = '#fffbeb';
+          stBox.style.border = '1.5px solid #fcd34d';
+          stBox.style.color = '#92400e';
+          stBox.innerHTML = '&#9888;&#65039; <strong>Action Needed Before Issue:</strong> ' + esc(c.strictReason || c.discrepancy || 'Check dates / trainer name') +
+            (isAdmin ? ' <span style="color:#1e40af;">(Fix the field(s) below or tick <strong>Admin Verified Override</strong> to issue immediately.)</span>' : '');
+        }
+      }
+    }
+    document.getElementById('certHubDetailModal').style.display = 'flex';
+  }
+
+  function submitModalBranchReview(decision) {
+    var c = certHubState.activeRow;
+    if (!c) return;
+    var disc = cleanText(document.getElementById('chEdDisc').value);
+    if (decision === 'HOLD' && !disc) {
+      showToast('Please enter a Discrepancy / Hold Reason before marking Hold.', 'error');
+      document.getElementById('chEdDisc').focus();
+      return;
+    }
+
+    var btn = document.getElementById(decision === 'APPROVE' ? 'chModalBrOkBtn' : 'chModalHoldBtn');
+    var orig = btn.innerHTML;
+    btn.disabled = true; btn.textContent = 'Saving...';
+
+    google.script.run
+      .withSuccessHandler(function(res) {
+        btn.disabled = false; btn.innerHTML = orig;
+        closeModal('certHubDetailModal');
+        showToast((res && res.message) || 'Saved review!', 'success');
+        runCertSearch(state.cPage);
+      })
+      .withFailureHandler(function(err) {
+        btn.disabled = false; btn.innerHTML = orig;
+        showToast(friendlyErrorMessage(err), 'error');
+      })
+      .branchReviewCertRecord(state.creds, {
+        rowNumber: c.rowNumber,
+        enrolId: cleanText(document.getElementById('chEdStudentId').value).toUpperCase() || c.studentId,
+        decision: decision,
+        discrepancy: disc,
+        certName: cleanText(document.getElementById('chEdName').value),
+        certCourse: cleanText(document.getElementById('chEdCourse').value),
+        faculty: document.getElementById('chEdFaculty') ? cleanText(document.getElementById('chEdFaculty').value) : '',
+        startDate: cleanText(document.getElementById('chEdStart').value),
+        endDate: cleanText(document.getElementById('chEdEnd').value),
+        adminForceVerified: Boolean(document.getElementById('chEdAdminForceOk') && document.getElementById('chEdAdminForceOk').checked)
+      });
+  }
+
+  function submitModalAdminIssue() {
+    var c = certHubState.activeRow;
+    if (!c) return;
+    var btn = document.getElementById('chModalAdminIssueBtn');
+    var orig = btn.innerHTML;
+    btn.disabled = true; btn.textContent = 'Generating Official QR PDF...';
+
+    google.script.run
+      .withSuccessHandler(function(res) {
+        btn.disabled = false; btn.innerHTML = orig;
+        closeModal('certHubDetailModal');
+        showToast((res && res.message) || 'Official QR Certificate PDF issued — ready to share on WhatsApp!', 'success');
+        runCertSearch(state.cPage);
+      })
+      .withFailureHandler(function(err) {
+        btn.disabled = false; btn.innerHTML = orig;
+        showToast(friendlyErrorMessage(err), 'error');
+      })
+      .approveAndIssueCertPortal(state.creds, {
+        rowNumber: c.rowNumber,
+        enrolId: cleanText(document.getElementById('chEdStudentId').value).toUpperCase() || c.studentId,
+        certName: cleanText(document.getElementById('chEdName').value),
+        certCourse: cleanText(document.getElementById('chEdCourse').value),
+        faculty: document.getElementById('chEdFaculty') ? cleanText(document.getElementById('chEdFaculty').value) : '',
+        startDate: cleanText(document.getElementById('chEdStart').value),
+        endDate: cleanText(document.getElementById('chEdEnd').value),
+        certTrack: document.getElementById('chEdTrack').value,
+        adminForceVerified: Boolean(document.getElementById('chEdAdminForceOk') && document.getElementById('chEdAdminForceOk').checked)
+      });
+  }
+
+  function saveCertHubEdit() {
+    var c = certHubState.activeRow;
+    if (!c) return;
+    var btn = document.getElementById('chEdSaveBtn');
+    btn.disabled = true; btn.textContent = 'Saving...';
+
+    google.script.run
+      .withSuccessHandler(function(res) {
+        btn.disabled = false; btn.textContent = 'Save Fields Only';
+        closeModal('certHubDetailModal');
+        showToast((res && res.message) || 'Updated certificate fields!', 'success');
+        runCertSearch(state.cPage);
+      })
+      .withFailureHandler(function(err) {
+        btn.disabled = false; btn.textContent = 'Save Fields Only';
+        showToast(friendlyErrorMessage(err), 'error');
+      })
+      .updateCertificateRecord(state.creds, {
+        rowNumber: c.rowNumber,
+        studentId: cleanText(document.getElementById('chEdStudentId').value).toUpperCase(),
+        enrolId: cleanText(document.getElementById('chEdStudentId').value).toUpperCase() || c.studentId,
+        certName: cleanText(document.getElementById('chEdName').value),
+        certCourse: cleanText(document.getElementById('chEdCourse').value),
+        faculty: document.getElementById('chEdFaculty') ? cleanText(document.getElementById('chEdFaculty').value) : '',
+        startDate: cleanText(document.getElementById('chEdStart').value),
+        endDate: cleanText(document.getElementById('chEdEnd').value),
+        certTrack: document.getElementById('chEdTrack').value,
+        whatToDo: cleanText(document.getElementById('chEdWhat').value),
+        discrepancy: cleanText(document.getElementById('chEdDisc').value),
+        adminForceVerified: Boolean(document.getElementById('chEdAdminForceOk') && document.getElementById('chEdAdminForceOk').checked)
+      });
+  }
+
+
+  /* ===================== v19.5 BRAND & GLOBAL EXAMS HUB + PARTNER FORM + ADMIN CONFIG ===================== */
+  var _brandHubStateV195 = {
+    subFilter: 'ALL',
+    certCategory: 'ALL',
+    data: null,
+    partnerBundle: null,
+    partnerSelectedKey: ''
+  };
+
+  function ensureBrandModalsDomV195_() {
+    if (document.getElementById('chBrandCoordModalV195')) return;
+    var wrap = document.createElement('div');
+    wrap.innerHTML =
+      '<div id="chBrandCoordModalV195" class="modal-backdrop" style="display:none;">' +
+        '<div class="modal-card" style="max-width:680px;width:96%;">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">' +
+            '<h3 id="chBcTitleV195" style="margin:0;color:#0b1f44;">Brand Exam Coordinator &amp; Credentials</h3>' +
+            '<button type="button" class="btn btn-outline act-mini" onclick="document.getElementById(\'chBrandCoordModalV195\').style.display=\'none\'">&#10005; Close</button>' +
+          '</div>' +
+          '<div id="chBcBodyV195"></div>' +
+        '</div>' +
+      '</div>' +
+      '<div id="chPartnerCertModalV195" class="modal-backdrop" style="display:none;">' +
+        '<div class="modal-card" style="max-width:780px;width:96%;max-height:90vh;overflow-y:auto;">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">' +
+            '<h3 id="chCounselorFormTitleV199" style="margin:0;color:#0b1f44;">&#127891; Counselor Certificate Forms &mdash; Group 2 / Group 3 / Group 4</h3>' +
+            '<button type="button" class="btn btn-outline act-mini" onclick="document.getElementById(\'chPartnerCertModalV195\').style.display=\'none\'">&#10005; Close</button>' +
+          '</div>' +
+          '<div id="chPartnerCertBodyV195"></div>' +
+        '</div>' +
+      '</div>' +
+      '<div id="chBrandAdminCfgModalV195" class="modal-backdrop" style="display:none;">' +
+        '<div class="modal-card" style="max-width:920px;width:97%;max-height:90vh;overflow-y:auto;">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">' +
+            '<h3 style="margin:0;color:#0b1f44;">&#9881; Brand Exam Routing Owners, Re-Apply Fees &amp; Policy Config</h3>' +
+            '<button type="button" class="btn btn-outline act-mini" onclick="document.getElementById(\'chBrandAdminCfgModalV195\').style.display=\'none\'">&#10005; Close</button>' +
+          '</div>' +
+          '<div id="chBrandAdminCfgBodyV195"></div>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(wrap);
+  }
+
+  window.setBrandHubSubFilterV195 = function(sf) {
+    _brandHubStateV195.subFilter = sf;
+    runBrandExamsHubSearchV195();
+  }
+
+  window.setBrandHubCatFilterV195 = function(cat) {
+    _brandHubStateV195.certCategory = cat;
+    runBrandExamsHubSearchV195();
+  }
+
+  window.runBrandExamsHubSearchV195 = function() {
+    ensureCertHubMounted();
+    ensureBrandModalsDomV195_();
+    var tb = document.getElementById('certHubToolbar');
+    var bStrip = document.getElementById('chBrandSubFilterStripV195');
+    if (!bStrip && tb) {
+      bStrip = document.createElement('div');
+      bStrip.id = 'chBrandSubFilterStripV195';
+      bStrip.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:6px 0 2px;';
+      tb.appendChild(bStrip);
+    }
+    if (bStrip) bStrip.style.display = 'flex';
+
+    var q = document.getElementById('chSearchIn') ? document.getElementById('chSearchIn').value.trim() : '';
+    var br = document.getElementById('chBranchSel') ? document.getElementById('chBranchSel').value : '';
+    var tblWrap = document.getElementById('gridCerts') || document.getElementById('certsTableWrap');
+    if (tblWrap) tblWrap.innerHTML = '<div style="padding:26px;text-align:center;font-weight:800;color:#475569;">Loading Brand &amp; Global Certification Queue...</div>';
+
+    google.script.run
+      .withSuccessHandler(function(res) {
+        _brandHubStateV195.data = res;
+        var brCntEl = document.getElementById('chCnt_BRAND');
+        if (brCntEl && res.counts) brCntEl.textContent = res.counts.PENDING_ENTRY || 0;
+        var pBtn195 = document.getElementById('chPartnerApplyBtnV195');
+        if (pBtn195) pBtn195.style.display = 'inline-flex';
+        var aBtn195 = document.getElementById('chBrandAdminCfgBtnV195');
+        if (aBtn195) aBtn195.style.display = res.isAdmin ? 'inline-flex' : 'none';
+        renderBrandExamsHubTableV195();
+      })
+      .withFailureHandler(function(err) {
+        if (tblWrap) tblWrap.innerHTML = '<div style="padding:20px;color:#b91c1c;font-weight:700;">' + esc(friendlyErrorMessage(err)) + '</div>';
+      })
+      .getBrandExamsHubDataV195(state.creds, {
+        query: q,
+        branch: br,
+        subFilter: _brandHubStateV195.subFilter,
+        certCategory: _brandHubStateV195.certCategory
+      });
+  }
+
+  function renderBrandExamsHubTableV195() {
+    var res = _brandHubStateV195.data;
+    if (!res) return;
+    var c = res.counts || {};
+    var sf = _brandHubStateV195.subFilter;
+    var cat = _brandHubStateV195.certCategory;
+
+    var bStrip = document.getElementById('chBrandSubFilterStripV195');
+    if (bStrip) {
+      var pills = [
+        { k: 'ALL', lbl: 'All Requests (' + (c.ALL || 0) + ')' },
+        { k: 'MY_DESK', lbl: 'My Assigned Desk (' + (c.MY_DESK || 0) + ')' },
+        { k: 'PENDING_ENTRY', lbl: 'Pending Site Entry (' + (c.PENDING_ENTRY || 0) + ')' },
+        { k: 'SCHEDULED', lbl: 'ID Ready / Scheduled (' + (c.SCHEDULED || 0) + ')' },
+        { k: 'PASSED', lbl: 'Certified / Passed (' + (c.PASSED || 0) + ')' },
+        { k: 'FAILED', lbl: 'Failed / Re-Apply (' + (c.FAILED || 0) + ')' }
+      ];
+      var catOpts = ['ALL', 'MOS', 'AUTODESK', 'ADOBE', 'SAP', 'TALLY', 'NIELIT'].map(function(k) {
+        return '<option value="' + k + '"' + (cat === k ? ' selected' : '') + '>' + (k === 'ALL' ? 'All Brands' : k) + '</option>';
+      }).join('');
+      bStrip.innerHTML = pills.map(function(p) {
+        return '<button type="button" class="ch-pill' + (sf === p.k ? ' active' : '') + '" onclick="setBrandHubSubFilterV195(\'' + p.k + '\')">' + p.lbl + '</button>';
+      }).join('') +
+      '<select class="smyk-slim-in" style="width:130px;margin-left:auto;" onchange="setBrandHubCatFilterV195(this.value)">' + catOpts + '</select>';
+    }
+
+    var tblWrap = document.getElementById('gridCerts') || document.getElementById('certsTableWrap');
+    var rows = res.rows || [];
+    if (!rows.length) {
+      tblWrap.innerHTML = '<div style="padding:28px;text-align:center;color:#64748b;font-weight:700;background:#fff;border-radius:12px;border:1px solid #e2e8f0;">No Brand / Global Certification applications match the current filter.</div>';
+      return;
+    }
+
+    var html = '<table class="ch-table"><thead><tr>' +
+      '<th>App ID &amp; Date</th>' +
+      '<th>Student &amp; Branch</th>' +
+      '<th>Brand &amp; Exam Track</th>' +
+      '<th>Payment / Discount</th>' +
+      '<th>Assigned Desk &amp; Stage</th>' +
+      '<th>Exam ID / Student Result</th>' +
+      '<th>Actions</th>' +
+    '</tr></thead><tbody>';
+
+    rows.forEach(function(r, idx) {
+      var resBadge = r.resultStatus === 'PASSED'
+        ? '<span style="background:#dcfce7;color:#166534;padding:2px 7px;border-radius:999px;font-weight:800;font-size:11px;">PASSED ' + (r.examScore ? '(' + esc(r.examScore) + ')' : '') + '</span>'
+        : (r.resultStatus === 'FAILED'
+            ? '<span style="background:#fee2e2;color:#991b1b;padding:2px 7px;border-radius:999px;font-weight:800;font-size:11px;">FAILED</span>'
+            : '<span style="background:#f1f5f9;color:#475569;padding:2px 7px;border-radius:999px;font-weight:700;font-size:11px;">Pending Exam</span>');
+
+      html += '<tr>' +
+        '<td><strong>' + esc(r.appId) + '</strong> <span style="font-size:10.5px;background:#eef2ff;color:#312e81;padding:1px 5px;border-radius:4px;font-weight:800;">#' + r.attemptNo + '</span><div style="font-size:11px;color:#64748b;">' + esc(r.submittedAt) + '</div></td>' +
+        '<td><strong>' + esc(r.studentName) + '</strong> (' + esc(r.studentId) + ')<div style="font-size:11px;color:#475569;">' + esc(r.branch) + ' &bull; ' + esc(r.ownership === 'PARTNER' ? 'Partner' : 'Brand-Owned') + '</div></td>' +
+        '<td><strong style="color:#1e3a8a;">' + esc(r.certCategory) + '</strong><div style="font-size:11px;color:#334155;">' + esc(r.examTrack) + '</div></td>' +
+        '<td>' + (r.feePaidRs > 0 ? ('<strong style="color:#15803d;">Rs.' + Number(r.feePaidRs).toLocaleString('en-IN') + '</strong> <span style="font-size:10.5px;color:#64748b;">(' + esc(r.utrCode) + ')</span>') : '<span style="color:#0f766e;font-weight:800;">1st Included (Rs.0)</span>') +
+          '<div style="font-size:10.5px;color:#64748b;">Disc: ' + r.discountPct + '%</div></td>' +
+        '<td><div style="font-weight:800;font-size:11.5px;">' + esc(r.deskOwner) + '</div><span style="font-size:11px;color:#1d4ed8;font-weight:800;">' + esc(r.vendorStage) + '</span></td>' +
+        '<td>' + (r.issuedLoginId ? ('<div style="font-size:11.5px;">ID: <code>' + esc(r.issuedLoginId) + '</code></div>') : '') + resBadge +
+          (r.certFileUrl ? (' <a href="' + esc(r.certFileUrl) + '" target="_blank" rel="noopener" style="font-size:11px;font-weight:800;color:#15803d;">Cert &nearr;</a>') : '') + '</td>' +
+        '<td><button type="button" class="btn-issue" style="padding:4px 9px;font-size:11px;" onclick="openBrandCoordModalV195(' + idx + ')">Manage / Update</button></td>' +
+      '</tr>';
+    });
+    html += '</tbody></table>';
+    tblWrap.innerHTML = html;
+  }
+
+  window.openBrandCoordModalV195 = function(idx) {
+    ensureBrandModalsDomV195_();
+    var res = _brandHubStateV195.data;
+    if (!res || !res.rows || !res.rows[idx]) return;
+    var r = res.rows[idx];
+    document.getElementById('chBcTitleV195').textContent = r.certCategory + ' Desk — ' + r.studentName + ' (' + r.appId + ')';
+
+    var docsHtml = [];
+    if (r.aadhaarFrontUrl) docsHtml.push('<a href="' + esc(r.aadhaarFrontUrl) + '" target="_blank" rel="noopener" class="btn btn-outline act-mini">Aadhaar Front &nearr;</a>');
+    if (r.aadhaarBackUrl) docsHtml.push('<a href="' + esc(r.aadhaarBackUrl) + '" target="_blank" rel="noopener" class="btn btn-outline act-mini">Aadhaar Back &nearr;</a>');
+    if (r.paymentProofUrl) docsHtml.push('<a href="' + esc(r.paymentProofUrl) + '" target="_blank" rel="noopener" class="btn btn-outline act-mini">Voucher / UPI Proof &nearr;</a>');
+    if (r.certFileUrl) docsHtml.push('<a href="' + esc(r.certFileUrl) + '" target="_blank" rel="noopener" class="btn btn-green act-mini">Student Uploaded Cert &nearr;</a>');
+    if (r.portalUrl) docsHtml.push('<a href="' + esc(r.portalUrl) + '" target="_blank" rel="noopener" class="btn btn-primary act-mini">Open Vendor Site &nearr;</a>');
+
+    var stages = ['Pending Desk Entry', 'Registered on Vendor Site', 'Exam Scheduled / ID Ready', 'Certified (Passed)', 'Exam Failed', 'On Hold'];
+    var stOpts = stages.map(function(s) {
+      return '<option value="' + esc(s) + '"' + (r.vendorStage === s ? ' selected' : '') + '>' + esc(s) + '</option>';
+    }).join('');
+
+    document.getElementById('chBcBodyV195').innerHTML =
+      '<div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:12px;margin-bottom:12px;font-size:12.5px;line-height:1.55;">' +
+        '<div><strong>Student:</strong> ' + esc(r.studentName) + ' (' + esc(r.studentId) + ') &bull; <strong>Father:</strong> ' + esc(r.fatherName || '-') + ' &bull; <strong>DOB:</strong> ' + esc(r.dob || '-') + '</div>' +
+        '<div><strong>Mobile:</strong> <button type="button" id="bcUnmaskBtn195" class="smyk-slim-btn" style="padding:1px 7px;font-size:11.5px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;cursor:pointer;font-weight:800;" onclick="unmaskBrandCertMobUiV195(\'' + esc(r.appId) + '\', \'' + esc(r.mobileMasked || '••••••') + '\')">' + esc(r.mobileMasked || '••••••') + ' &#128065;</button> &bull; <strong>Gmail:</strong> ' + esc(r.studentGmail) + ' &bull; <strong>Candidate Username:</strong> <code>' + esc(r.candidateUsername) + '</code></div>' +
+        '<div><strong>Aadhaar:</strong> ' + esc(r.aadhaarMasked) + ' &bull; <strong>State/PIN:</strong> ' + esc(r.statePin) + ' &bull; <strong>Qualification:</strong> ' + esc(r.qualification) + '</div>' +
+        '<div><strong>Course:</strong> ' + esc(r.course) + ' &bull; <strong>Track:</strong> ' + esc(r.examTrack) + (r.prefExamDate ? (' &bull; <strong>Pref Date:</strong> ' + esc(r.prefExamDate)) : '') + '</div>' +
+        '<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;">' + docsHtml.join('') + '</div>' +
+      '</div>' +
+      (res.canCoordinate
+        ? ('<div class="pro-grid-2" style="gap:10px;">' +
+             '<div><label style="font-size:12px;font-weight:800;">Vendor Registration Stage *</label><select id="bcStage195">' + stOpts + '</select></div>' +
+             '<div><label style="font-size:12px;font-weight:800;">Assigned Desk Person</label><input type="text" id="bcDesk195" value="' + esc(r.deskOwner) + '"></div>' +
+             '<div><label style="font-size:12px;font-weight:800;">Student / Candidate Login ID (on Vendor Site)</label><input type="text" id="bcLogin195" value="' + esc(r.issuedLoginId) + '" placeholder="e.g. EME_SMYK_LH_BE-104 or Tally ID"></div>' +
+             '<div><label style="font-size:12px;font-weight:800;">Temporary Password (Optional)</label><input type="text" id="bcPass195" value="' + esc(r.issuedTempPass) + '" placeholder="Optional"></div>' +
+           '</div>' +
+           '<div style="margin-top:10px;"><label style="font-size:12px;font-weight:800;">Exam Date, Center Instructions &amp; Notes (Shown to Student)</label>' +
+             '<textarea id="bcNotes195" rows="2" placeholder="e.g. Exam scheduled on 05-Dec-2026 11:00 AM at Sodala Lab. Carry original Aadhaar card.">' + esc(r.coordinatorNotes) + '</textarea>' +
+           '</div>' +
+           '<div style="margin-top:12px;display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;">' +
+             '<button type="button" class="btn btn-primary" onclick="saveBrandCoordUpdateV195(\'' + esc(r.appId) + '\', false, this)">Save Portal Update</button>' +
+             '<button type="button" class="btn-wa" style="padding:8px 14px;font-size:12.5px;" onclick="saveBrandCoordUpdateV195(\'' + esc(r.appId) + '\', true, this)">&#128172; Save &amp; Notify Student on WhatsApp</button>' +
+           '</div>')
+        : '<div style="font-size:12.5px;color:#64748b;">Read-only view: HQ Desk (' + esc(r.deskOwner) + ') updates vendor credentials here.</div>');
+
+    document.getElementById('chBrandCoordModalV195').style.display = 'flex';
+  };
+
+
+  window.unmaskBrandCertMobUiV195 = function(appId, maskedLabel) {
+    var btn = document.getElementById('bcUnmaskBtn195');
+    if (!btn) return;
+    btn.disabled = true; btn.textContent = 'Verifying...';
+    google.script.run
+      .withSuccessHandler(function(res) {
+        btn.disabled = false;
+        btn.textContent = res.mobile10;
+        clearTimeout(window._bcRemaskTimer195);
+        window._bcRemaskTimer195 = setTimeout(function() {
+          var b2 = document.getElementById('bcUnmaskBtn195');
+          if (b2) b2.innerHTML = esc(maskedLabel) + ' &#128065;';
+        }, (res.autoRemaskSec || 45) * 1000);
+      })
+      .withFailureHandler(function(err) {
+        btn.disabled = false;
+        btn.innerHTML = esc(maskedLabel) + ' &#128065;';
+        showToast(friendlyErrorMessage(err), 'error');
+      })
+      .unmaskBrandExamMobileV195(state.creds, appId);
+  };
+
+  window.saveBrandCoordUpdateV195 = function(appId, openWa, btnEl) {
+    var orig = btnEl.innerHTML;
+    btnEl.disabled = true; btnEl.textContent = 'Saving...';
+    google.script.run
+      .withSuccessHandler(function(res) {
+        btnEl.disabled = false; btnEl.innerHTML = orig;
+        document.getElementById('chBrandCoordModalV195').style.display = 'none';
+        showToast(res.message || 'Saved!', 'success');
+        if (openWa && res.waLink) window.open(res.waLink, '_blank');
+        runBrandExamsHubSearchV195();
+      })
+      .withFailureHandler(function(err) {
+        btnEl.disabled = false; btnEl.innerHTML = orig;
+        showToast(friendlyErrorMessage(err), 'error');
+      })
+      .updateBrandExamCoordinatorActionV195(state.creds, {
+        appId: appId,
+        vendorStage: document.getElementById('bcStage195').value,
+        deskOwner: document.getElementById('bcDesk195').value,
+        issuedLoginId: document.getElementById('bcLogin195').value,
+        issuedTempPass: document.getElementById('bcPass195').value,
+        coordinatorNotes: document.getElementById('bcNotes195').value
+      });
+  };
+
+  /* ---- COUNSELOR CERTIFICATE FORMS MODAL (GROUP 2: MOS+AUTODESK+ADOBE+SAP | GROUP 3: TALLY | GROUP 4: NIELIT) ---- */
+  window.selectCounselorFormGroupV199 = function(grpNum) {
+    _brandHubStateV195.activeCounselorGroup = grpNum;
+    var gMap = {
+      2: 'Form #2 (Combined Counselor Form) — Microsoft (MOS) • Autodesk • Adobe • SAP',
+      3: 'Form #3 (Counselor Form) — Tally Official Certification',
+      4: 'Form #4 (Counselor Form) — NIELIT Official Certification'
+    };
+    var ttlEl = document.getElementById('chCounselorFormTitleV199');
+    if (ttlEl) ttlEl.textContent = gMap[grpNum] || 'Counselor Certificate Forms (2 • 3 • 4)';
+    [2, 3, 4].forEach(function(g) {
+      var b = document.getElementById('cFormGrpTab_' + g);
+      if (b) b.classList.toggle('active', g === grpNum);
+    });
+    if (_brandHubStateV195.partnerBundle && document.getElementById('pCertStuIdIn195') && document.getElementById('pCertStuIdIn195').value.trim()) {
+      lookupPartnerCertStuV195();
+    } else {
+      var ws = document.getElementById('pCertFormWorkspace195');
+      if (ws) ws.innerHTML = '';
+    }
+  };
+
+  window.openPartnerBrandCertModalV195 = function(optGroupNum) {
+    ensureBrandModalsDomV195_();
+    var initGrp = (optGroupNum === 2 || optGroupNum === 3 || optGroupNum === 4) ? optGroupNum : (_brandHubStateV195.activeCounselorGroup || 2);
+    _brandHubStateV195.activeCounselorGroup = initGrp;
+    _brandHubStateV195.partnerBundle = null;
+    document.getElementById('chPartnerCertBodyV195').innerHTML =
+      '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">' +
+        '<button type="button" id="cFormGrpTab_2" class="ch-pill' + (initGrp === 2 ? ' active' : '') + '" onclick="selectCounselorFormGroupV199(2)">Form #2: MOS &bull; Autodesk &bull; Adobe &bull; SAP</button>' +
+        '<button type="button" id="cFormGrpTab_3" class="ch-pill' + (initGrp === 3 ? ' active' : '') + '" onclick="selectCounselorFormGroupV199(3)">Form #3: Tally Official</button>' +
+        '<button type="button" id="cFormGrpTab_4" class="ch-pill' + (initGrp === 4 ? ' active' : '') + '" onclick="selectCounselorFormGroupV199(4)">Form #4: NIELIT Official</button>' +
+      '</div>' +
+      '<div style="background:#eff6ff;border:1.5px solid #93c5fd;border-radius:10px;padding:10px 13px;margin-bottom:12px;font-size:12px;color:#1e3a8a;line-height:1.5;">' +
+        '<strong>Official Certificate Form Architecture:</strong><br>' +
+        '&bull; <strong>Form #1 (Student Only):</strong> Samyak (QR Verified) is applied <strong>only by the Student</strong> at <code>?form=certificate</code> (never combined here).<br>' +
+        '&bull; <strong>Forms #2, #3 &amp; #4 (Counselor Only):</strong> Filled here by the Branch Counselor for verified ₹0-due students (NSDC, RKCL, MKCL, Google &amp; University/NIOS = 0 / No Form Needed).' +
+      '</div>' +
+      '<div style="display:flex;gap:8px;margin-bottom:14px;">' +
+        '<input type="text" id="pCertStuIdIn195" placeholder="Enter Verified Student Enrolment ID (e.g. 2611-21398)..." style="flex:1;" onkeydown="if(event.key===\'Enter\') lookupPartnerCertStuV195()">' +
+        '<button type="button" id="pCertFindBtn195" class="btn btn-primary" onclick="lookupPartnerCertStuV195()">Verify Student &amp; Load Form &rarr;</button>' +
+      '</div>' +
+      '<div id="pCertFormWorkspace195"></div>';
+    selectCounselorFormGroupV199(initGrp);
+    document.getElementById('chPartnerCertModalV195').style.display = 'flex';
+  };
+
+  window.lookupPartnerCertStuV195 = function() {
+    var eid = String(document.getElementById('pCertStuIdIn195').value || '').trim().toUpperCase();
+    if (!eid) return showToast('Enter Student Enrolment ID first.', 'error');
+    var grp = _brandHubStateV195.activeCounselorGroup || 2;
+    var btn = document.getElementById('pCertFindBtn195');
+    btn.disabled = true; btn.textContent = 'Verifying...';
+    google.script.run
+      .withSuccessHandler(function(res) {
+        btn.disabled = false; btn.textContent = 'Verify Student & Load Form \u2192';
+        _brandHubStateV195.partnerBundle = res;
+        _brandHubStateV195.partnerSelectedKey = (res.subforms && res.subforms.length) ? res.subforms[0].key : '';
+        renderPartnerCertWorkspaceV195();
+      })
+      .withFailureHandler(function(err) {
+        btn.disabled = false; btn.textContent = 'Verify Student & Load Form \u2192';
+        document.getElementById('pCertFormWorkspace195').innerHTML =
+          '<div style="background:#fef2f2;border:1.5px solid #fca5a5;border-radius:10px;padding:14px;color:#991b1b;font-weight:700;font-size:13px;">' + esc(friendlyErrorMessage(err)) + '</div>';
+      })
+      .getPartnerStudentCertProfileV195(state.creds, eid, grp);
+  };
+
+  window.renderPartnerCertWorkspaceV195 = function() {
+    var b = _brandHubStateV195.partnerBundle;
+    var el = document.getElementById('pCertFormWorkspace195');
+    if (!b || !b.student) { el.innerHTML = ''; return; }
+    var s = b.student;
+    var subs = b.subforms || [];
+    var grp = _brandHubStateV195.activeCounselorGroup || 2;
+    var grpLabel = grp === 3 ? 'Form #3 (Tally)' : (grp === 4 ? 'Form #4 (NIELIT)' : 'Form #2 (MOS / Autodesk / Adobe / SAP)');
+    var selKey = _brandHubStateV195.partnerSelectedKey;
+    var sf = subs.filter(function(x) { return x.key === selKey; })[0] || subs[0];
+
+    var tabsHtml = subs.length > 1 ? ('<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;">' + subs.map(function(x) {
+      var active = sf && x.key === sf.key;
+      return '<button type="button" class="ch-pill' + (active ? ' active' : '') + '" onclick="_brandHubStateV195.partnerSelectedKey=\'' + esc(x.key) + '\';renderPartnerCertWorkspaceV195()">' +
+        esc(x.key) + (x.lockedByDiscount ? ' &#128274;' : (x.alreadyAppliedOnce ? ' &#9989;' : '')) +
+      '</button>';
+    }).join('') + '</div>') : '';
+
+    var bodyHtml = '';
+    if (!sf) {
+      bodyHtml = '<div style="background:#fffbeb;border:1.5px solid #fcd34d;border-radius:10px;padding:13px;color:#92400e;font-size:12.5px;font-weight:700;">' +
+        'Student <strong>' + esc(s.originalName) + '</strong> is enrolled in <strong>' + esc(s.rawCourse) + '</strong>, which is not mapped to <strong>' + esc(grpLabel) + '</strong>. Select the matching Counselor Form tab above (or share Form #1 <code>?form=certificate</code> with the student for their Samyak QR Certificate).' +
+      '</div>';
+    } else if (sf.lockedByDiscount) {
+      bodyHtml = '<div style="background:#fffbeb;border:1.5px solid #f59e0b;border-radius:10px;padding:14px;color:#92400e;font-size:13px;">' +
+        '<strong>&#128274; Locked (&gt;15% Course Fee Discount &mdash; ' + s.discountPct + '%):</strong> Please submit <em>"Brand Certificate &gt;15% Fee Discount Special Approval"</em> in <strong>Correction Form</strong> with a valid reason for CMD approval first.' +
+      '</div>';
+    } else if (sf.key === 'SAP' && sf.sapDaysRemaining > 0) {
+      bodyHtml = '<div style="background:#fef2f2;border:1.5px solid #fca5a5;border-radius:10px;padding:13px;color:#991b1b;font-size:13px;font-weight:700;">&#9203; SAP Exam Policy: Minimum 30 days training required (' + sf.sapDaysRemaining + ' day(s) left from verified DOJ ' + esc(s.dojDisp) + ').</div>';
+    } else {
+      var isPartner = !s.isBrandOwned;
+      var feeReq = sf.alreadyAppliedOnce ? sf.reapplyFeeRs : (isPartner ? sf.partnerFeeRs : 0);
+      var trackOpts = (sf.tracks || [sf.title]).map(function(t) { return '<option value="' + esc(t) + '">' + esc(t) + '</option>'; }).join('');
+      bodyHtml =
+        (sf.alreadyAppliedOnce ? '<div style="background:#fffbeb;border:1px solid #f59e0b;border-radius:8px;padding:9px 12px;margin-bottom:10px;font-size:12px;color:#92400e;font-weight:700;">Already applied once (Attempt #' + sf.attemptCount + '). Submitting again requires Re-Application Fee Payment (Rs. ' + Number(feeReq).toLocaleString('en-IN') + ') below!</div>' : '') +
+        '<div class="pro-grid-2" style="gap:10px;">' +
+          '<div><label style="font-size:11.5px;font-weight:800;">Exam / Certificate Track *</label><select id="pSfTrack195">' + trackOpts + '</select></div>' +
+          '<div><label style="font-size:11.5px;font-weight:800;">Student Personal @gmail.com ID *</label><input type="email" id="pSfEmail195" value="' + esc(s.email || '') + '" placeholder="student@gmail.com"></div>' +
+          '<div><label style="font-size:11.5px;font-weight:800;">Verified Student Name (Locked) *</label><input type="text" id="pSfName195" readonly style="background:#f1f5f9;font-weight:800;" value="' + esc(s.originalName) + '"></div>' +
+          '<div><label style="font-size:11.5px;font-weight:800;">Father\'s Name *</label><input type="text" id="pSfFather195" value="' + esc(s.fatherName || '') + '"></div>' +
+          '<div><label style="font-size:11.5px;font-weight:800;">Date of Birth *</label><input type="date" id="pSfDob195" value="' + esc(s.dobIso || '') + '"></div>' +
+          '<div><label style="font-size:11.5px;font-weight:800;">12-Digit Aadhaar Number *</label><input type="text" id="pSfAadhaar195" maxlength="12" placeholder="12-digit Aadhaar"></div>' +
+          (sf.key === 'MOS' || sf.key === 'ADOBE' || sf.key === 'AUTODESK'
+            ? '<div><label style="font-size:11.5px;font-weight:800;">Student Certiport Username *</label><input type="text" id="pSfCandUser195" placeholder="Certiport Username (Never password)"></div>'
+            : '<div><label style="font-size:11.5px;font-weight:800;">State &amp; 6-Digit PIN *</label><input type="text" id="pSfPin195" placeholder="e.g. 302019"></div>') +
+          '<div><label style="font-size:11.5px;font-weight:800;">Aadhaar Front Photo *</label><input type="file" id="pSfDoc1_195" accept="image/*,.pdf"></div>' +
+          (sf.key === 'TALLY' ? '<div><label style="font-size:11.5px;font-weight:800;">Aadhaar Back Photo *</label><input type="file" id="pSfDoc2_195" accept="image/*,.pdf"></div>' : '') +
+          (feeReq > 0
+            ? ('<div><label style="font-size:11.5px;font-weight:800;color:#b45309;">' + (isPartner && !sf.alreadyAppliedOnce ? 'Partner Voucher' : 'Re-Apply UPI') + ' / UTR Code (Rs. ' + Number(feeReq).toLocaleString('en-IN') + ') *</label><input type="text" id="pSfUtr195" placeholder="Voucher Code / 12-Digit UTR"></div>' +
+               '<div><label style="font-size:11.5px;font-weight:800;color:#b45309;">Payment Screenshot *</label><input type="file" id="pSfPayProof195" accept="image/*,.pdf"></div>')
+            : '') +
+        '</div>' +
+        '<button type="button" id="pSfSubBtn195" class="btn btn-green" style="width:100%;margin-top:12px;padding:11px;" onclick="submitPartnerCertSubformV195(\'' + esc(sf.key) + '\',' + Boolean(sf.alreadyAppliedOnce) + ')">&#9989; Submit Counselor Request (' + esc(sf.key) + ')</button>';
+    }
+
+    el.innerHTML =
+      '<div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:10px 12px;margin-bottom:10px;font-size:12.5px;">' +
+        '<strong>' + esc(s.originalName) + '</strong> (' + esc(s.enrolId) + ') &bull; <strong>Branch:</strong> ' + esc(s.branch) + ' (' + (s.isBrandOwned ? 'Brand-Owned' : 'Partner') + ') &bull; <strong>Enrolled:</strong> ' + esc(s.rawCourse) + ' &bull; <span style="color:#15803d;font-weight:800;">&#10003; Rs. 0 Due Verified</span>' +
+      '</div>' +
+      tabsHtml +
+      bodyHtml;
+  };
+
+  function readPortalFileB64LocalV195_(id) {
+    return new Promise(function(resolve) {
+      var el = document.getElementById(id);
+      if (!el || !el.files || !el.files[0]) return resolve({ b64: '', mime: '', name: '' });
+      var f = el.files[0];
+      var r = new FileReader();
+      r.onload = function(e) { resolve({ b64: String(e.target.result).split(',')[1] || '', mime: f.type || 'image/jpeg', name: f.name }); };
+      r.readAsDataURL(f);
+    });
+  }
+
+  window.submitPartnerCertSubformV195 = function(certKey, isPaidReapply) {
+    var b = _brandHubStateV195.partnerBundle;
+    if (!b || !b.student) return;
+    var btn = document.getElementById('pSfSubBtn195');
+    btn.disabled = true; btn.textContent = 'Uploading & Submitting...';
+
+    Promise.all([
+      readPortalFileB64LocalV195_('pSfDoc1_195'),
+      readPortalFileB64LocalV195_('pSfDoc2_195'),
+      readPortalFileB64LocalV195_('pSfPayProof195')
+    ]).then(function(arr) {
+      var d1 = arr[0], d2 = arr[1], pf = arr[2];
+      google.script.run
+        .withSuccessHandler(function(res) {
+          btn.disabled = false; btn.textContent = 'Submitted!';
+          showToast(res.message || 'Submitted!', 'success');
+          lookupPartnerCertStuV195();
+          if (certHubState.viewMode === 'BRAND_EXAMS') runBrandExamsHubSearchV195();
+        })
+        .withFailureHandler(function(err) {
+          btn.disabled = false; btn.innerHTML = '&#9989; Submit Partner Request';
+          showToast(friendlyErrorMessage(err), 'error');
+        })
+        .submitUnifiedCertSubformV195({
+          channelMode: 'PARTNER_COUNSELOR',
+          creds: state.creds,
+          enrolId: b.student.enrolId,
+          certCategory: certKey,
+          isPaidReapply: Boolean(isPaidReapply),
+          studentEmail: document.getElementById('pSfEmail195') ? document.getElementById('pSfEmail195').value.trim() : '',
+          fullName: document.getElementById('pSfName195') ? document.getElementById('pSfName195').value : '',
+          fatherName: document.getElementById('pSfFather195') ? document.getElementById('pSfFather195').value : '',
+          dob: document.getElementById('pSfDob195') ? document.getElementById('pSfDob195').value : '',
+          finishDate: document.getElementById('pSfFinish195') ? document.getElementById('pSfFinish195').value : '',
+          startDate: b.student.startDate || '',
+          aadhaarNumber: document.getElementById('pSfAadhaar195') ? document.getElementById('pSfAadhaar195').value : '',
+          candidateUsername: document.getElementById('pSfCandUser195') ? document.getElementById('pSfCandUser195').value : '',
+          pinCode: document.getElementById('pSfPin195') ? document.getElementById('pSfPin195').value : '',
+          examTrack: document.getElementById('pSfTrack195') ? document.getElementById('pSfTrack195').value : '',
+          utrOrVoucherCode: document.getElementById('pSfUtr195') ? document.getElementById('pSfUtr195').value.trim() : '',
+          receiptBase64: certKey === 'SAMYAK_QR' ? d1.b64 : '',
+          receiptMime: d1.mime,
+          receiptName: d1.name,
+          aadhaarFrontBase64: certKey !== 'SAMYAK_QR' ? d1.b64 : '',
+          aadhaarFrontMime: d1.mime,
+          aadhaarFrontName: d1.name,
+          aadhaarBackBase64: d2.b64,
+          aadhaarBackMime: d2.mime,
+          aadhaarBackName: d2.name,
+          paymentProofBase64: pf.b64,
+          paymentProofMime: pf.mime,
+          paymentProofName: pf.name
+        });
+    });
+  };
+
+  /* ---- PORTAL ADMIN ROUTING OWNERS & RE-APPLY FEE CONFIG MODAL ---- */
+  window.openBrandCertAdminCfgModalV195 = function() {
+    ensureBrandModalsDomV195_();
+    var body = document.getElementById('chBrandAdminCfgBodyV195');
+    body.innerHTML = '<div style="padding:20px;text-align:center;">Loading Admin Configuration...</div>';
+    document.getElementById('chBrandAdminCfgModalV195').style.display = 'flex';
+
+    google.script.run
+      .withSuccessHandler(function(res) {
+        var pol = res.policy || {};
+        var cats = res.categories || {};
+        var order = ['SAMYAK_QR', 'MOS', 'AUTODESK', 'ADOBE', 'SAP', 'TALLY', 'NIELIT'];
+        var rowsHtml = order.map(function(k) {
+          var c = cats[k] || { key: k, title: k, deskNames: '', deskEmails: '', firstFeeRs: 0, reapplyFeeRs: 1000, partnerFeeRs: 1000, portalUrl: '', tracks: [] };
+          return '<tr data-bkey="' + k + '">' +
+            '<td style="font-weight:900;color:#0b1f44;">' + k + '<div style="font-size:10.5px;color:#64748b;font-weight:600;">' + esc(c.title) + '</div></td>' +
+            '<td><input type="text" class="smyk-slim-in bc-adm-names" style="width:155px;" value="' + esc(c.deskNames) + '"></td>' +
+            '<td><input type="text" class="smyk-slim-in bc-adm-emails" style="width:175px;" value="' + esc(c.deskEmails) + '"></td>' +
+            '<td><input type="number" class="smyk-slim-in bc-adm-reapply" style="width:85px;" value="' + Number(c.reapplyFeeRs || 0) + '"></td>' +
+            '<td><input type="number" class="smyk-slim-in bc-adm-partner" style="width:85px;" value="' + Number(c.partnerFeeRs || 0) + '"></td>' +
+            '<td><input type="text" class="smyk-slim-in bc-adm-url" style="width:170px;" value="' + esc(c.portalUrl) + '"></td>' +
+          '</tr>';
+        }).join('');
+
+        body.innerHTML =
+          '<div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:12px;margin-bottom:12px;">' +
+            '<div class="pro-grid-2" style="gap:10px;">' +
+              '<div><label style="font-size:11.5px;font-weight:800;">Max Forms per Student Gmail ID</label><input type="number" id="bcPolMaxGmail195" value="' + (pol.maxFormsPerGmail || 5) + '"></div>' +
+              '<div><label style="font-size:11.5px;font-weight:800;">Max Course Fee Discount % Before Waiver Lock</label><input type="number" id="bcPolMaxDisc195" value="' + (pol.maxDiscountPct !== undefined ? pol.maxDiscountPct : 15) + '"></div>' +
+              '<div><label style="font-size:11.5px;font-weight:800;">Official Samyak UPI ID (for Instant Re-Apply QR)</label><input type="text" id="bcPolUpi195" value="' + esc(pol.officialUpiId || '') + '" placeholder="e.g. samyak@icici"></div>' +
+              '<div><label style="font-size:11.5px;font-weight:800;">Official UPI Payee Name</label><input type="text" id="bcPolPayee195" value="' + esc(pol.officialUpiPayee || 'Samyak IT Solutions Pvt Ltd') + '"></div>' +
+            '</div>' +
+          '</div>' +
+          '<div style="overflow-x:auto;">' +
+            '<table class="ch-table"><thead><tr><th>Brand Key</th><th>Assigned Desk Person(s)</th><th>Alert Email(s)</th><th>2nd/Re-Apply Fee (Rs)</th><th>Partner Voucher (Rs)</th><th>Designated Vendor URL</th></tr></thead><tbody>' + rowsHtml + '</tbody></table>' +
+          '</div>' +
+          '<div style="margin-top:12px;text-align:right;">' +
+            '<button type="button" class="btn btn-primary" onclick="saveBrandCertAdminCfgUiV195(this)">&#128190; Save All Routing &amp; Fee Rules</button>' +
+          '</div>';
+      })
+      .withFailureHandler(function(err) {
+        body.innerHTML = '<div style="color:#b91c1c;font-weight:700;">' + esc(friendlyErrorMessage(err)) + '</div>';
+      })
+      .getBrandCertAdminConfigUiV195(state.creds);
+  };
+
+  window.saveBrandCertAdminCfgUiV195 = function(btnEl) {
+    var trs = document.querySelectorAll('#chBrandAdminCfgBodyV195 tr[data-bkey]');
+    var list = [];
+    for (var i = 0; i < trs.length; i++) {
+      var tr = trs[i];
+      list.push({
+        key: tr.getAttribute('data-bkey'),
+        deskNames: tr.querySelector('.bc-adm-names').value,
+        deskEmails: tr.querySelector('.bc-adm-emails').value,
+        firstFeeRs: 0,
+        reapplyFeeRs: tr.querySelector('.bc-adm-reapply').value,
+        partnerFeeRs: tr.querySelector('.bc-adm-partner').value,
+        portalUrl: tr.querySelector('.bc-adm-url').value
+      });
+    }
+    btnEl.disabled = true; btnEl.textContent = 'Saving...';
+    google.script.run
+      .withSuccessHandler(function(res) {
+        btnEl.disabled = false; btnEl.textContent = 'Save All Routing & Fee Rules';
+        document.getElementById('chBrandAdminCfgModalV195').style.display = 'none';
+        showToast(res.message || 'Saved!', 'success');
+        if (certHubState.viewMode === 'BRAND_EXAMS') runBrandExamsHubSearchV195();
+      })
+      .withFailureHandler(function(err) {
+        btnEl.disabled = false; btnEl.textContent = 'Save All Routing & Fee Rules';
+        showToast(friendlyErrorMessage(err), 'error');
+      })
+      .saveBrandCertAdminConfigV195(state.creds, {
+        policy: {
+          maxFormsPerGmail: document.getElementById('bcPolMaxGmail195').value,
+          maxDiscountPct: document.getElementById('bcPolMaxDisc195').value,
+          officialUpiId: document.getElementById('bcPolUpi195').value,
+          officialUpiPayee: document.getElementById('bcPolPayee195').value
+        },
+        categoriesList: list
+      });
+  };
+
+  function runCertHubMaintUi(actionKey, btnEl) {
+    var orig = btnEl.innerHTML;
+    btnEl.disabled = true; btnEl.textContent = 'Working...';
+    google.script.run
+      .withSuccessHandler(function(res) {
+        btnEl.disabled = false; btnEl.innerHTML = orig;
+        showToast((res && res.message) || 'Completed!', 'success');
+        if (res && res.slidesUrl) {
+          window.open(res.slidesUrl, '_blank');
+        }
+        runCertSearch(state.cPage);
+      })
+      .withFailureHandler(function(err) {
+        btnEl.disabled = false; btnEl.innerHTML = orig;
+        showToast(friendlyErrorMessage(err), 'error');
+      })
+      .runCertHubMaintenance(state.creds, actionKey);
+  }
+</script>
+<!-- === END OF CertHubUI.html === -->

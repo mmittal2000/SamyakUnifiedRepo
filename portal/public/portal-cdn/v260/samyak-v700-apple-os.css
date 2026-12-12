@@ -1,0 +1,1873 @@
+/* ============================================================================
+ * SAMYAK UNIFIED MASTER v7.1.0 — SPATIAL 3D APPLE DOCK & COLOR-TONAL OS
+ * - True macOS Sonoma Dock Magnification + Responsive Menu Auto-Stacking
+ * - Per-Module Tonal Color Families (Blue / Teal / Emerald / Violet / Purple / Amber / Sky / Rose)
+ * - High-Contrast 3D Elevated Sub-Tab Keycaps (100% Readable at a Glance)
+ * - Virtual Section Boundaries + Alternating Zebra Rows + 3D Hover-Elevate Rows
+ * ============================================================================ */
+:root {
+  --smyk-bg: #eef3fa;
+  --smyk-surface: #ffffff;
+  --smyk-ink: #0f172a;
+  --smyk-muted: #475569;
+  --smyk-line: #cbd5e1;
+  --smyk-blue: #2563eb;
+  --smyk-blue-dark: #1d4ed8;
+  --smyk-indigo: #4338ca;
+  --smyk-emerald: #059669;
+  --smyk-amber: #d97706;
+  --smyk-rose: #e11d48;
+  --smyk-violet: #7c3aed;
+
+  /* Dynamic Active Module Tonal Family (updated automatically on tab switch) */
+  --mod-primary: #2563eb;
+  --mod-dark: #1e40af;
+  --mod-accent: #60a5fa;
+  --mod-surface: #eff6ff;
+  --mod-tint: #dbeafe;
+  --mod-border: #93c5fd;
+  --mod-zebra: #f3f8ff;
+  --mod-glow: rgba(37, 99, 235, 0.24);
+}
+
+/* Per-Module Tonal Overrides on body[data-smyk-mod="..."] */
+body[data-smyk-mod="HOME"]       { --mod-primary:#1d4ed8; --mod-dark:#1e3a8a; --mod-accent:#3b82f6; --mod-surface:#eff6ff; --mod-tint:#dbeafe; --mod-border:#93c5fd; --mod-zebra:#f4f8ff; --mod-glow:rgba(29,78,216,0.24); }
+body[data-smyk-mod="STUDENTS"]   { --mod-primary:#2563eb; --mod-dark:#1d4ed8; --mod-accent:#38bdf8; --mod-surface:#eff6ff; --mod-tint:#dbeafe; --mod-border:#93c5fd; --mod-zebra:#f2f7ff; --mod-glow:rgba(37,99,235,0.25); }
+body[data-smyk-mod="LEADS"]      { --mod-primary:#0d9488; --mod-dark:#0f766e; --mod-accent:#2dd4bf; --mod-surface:#f0fdfa; --mod-tint:#ccfbf1; --mod-border:#5eead4; --mod-zebra:#f1fbf9; --mod-glow:rgba(13,148,136,0.25); }
+body[data-smyk-mod="FRANCHISE"]  { --mod-primary:#059669; --mod-dark:#047857; --mod-accent:#34d399; --mod-surface:#ecfdf5; --mod-tint:#d1fae5; --mod-border:#6ee7b7; --mod-zebra:#f1fbf6; --mod-glow:rgba(5,150,105,0.25); }
+body[data-smyk-mod="ACCOUNTS"]   { --mod-primary:#4f46e5; --mod-dark:#3730a3; --mod-accent:#818cf8; --mod-surface:#eef2ff; --mod-tint:#e0e7ff; --mod-border:#a5b4fc; --mod-zebra:#f3f4ff; --mod-glow:rgba(79,70,229,0.25); }
+body[data-smyk-mod="HIRING"]     { --mod-primary:#7c3aed; --mod-dark:#5b21b6; --mod-accent:#a78bfa; --mod-surface:#f5f3ff; --mod-tint:#ede9fe; --mod-border:#c4b5fd; --mod-zebra:#f7f4ff; --mod-glow:rgba(124,58,237,0.25); }
+body[data-smyk-mod="PROJECTS"],
+body[data-smyk-mod="TASKS"]      { --mod-primary:#d97706; --mod-dark:#b45309; --mod-accent:#fbbf24; --mod-surface:#fffbeb; --mod-tint:#fef3c7; --mod-border:#fcd34d; --mod-zebra:#fffaf0; --mod-glow:rgba(217,119,6,0.25); }
+body[data-smyk-mod="OPERATIONS"] { --mod-primary:#0284c7; --mod-dark:#0369a1; --mod-accent:#38bdf8; --mod-surface:#f0f9ff; --mod-tint:#e0f2fe; --mod-border:#7dd3fc; --mod-zebra:#f2f9ff; --mod-glow:rgba(2,132,199,0.25); }
+body[data-smyk-mod="HR"]         { --mod-primary:#e11d48; --mod-dark:#be123c; --mod-accent:#fb7185; --mod-surface:#fff1f2; --mod-tint:#ffe4e6; --mod-border:#fda4af; --mod-zebra:#fff5f6; --mod-glow:rgba(225,29,72,0.24); }
+body[data-smyk-mod="DM"]         { --mod-primary:#dc2626; --mod-dark:#991b1b; --mod-accent:#f87171; --mod-surface:#fef2f2; --mod-tint:#fee2e2; --mod-border:#fca5a5; --mod-zebra:#fff5f5; --mod-glow:rgba(220,38,38,0.24); }
+body[data-smyk-mod="HISAB"]      { --mod-primary:#b45309; --mod-dark:#78350f; --mod-accent:#f59e0b; --mod-surface:#fffbeb; --mod-tint:#fde68a; --mod-border:#fbbf24; --mod-zebra:#fffbf0; --mod-glow:rgba(180,83,9,0.24); }
+body[data-smyk-mod="EOD"]        { --mod-primary:#0891b2; --mod-dark:#155e75; --mod-accent:#22d3ee; --mod-surface:#ecfeff; --mod-tint:#cffafe; --mod-border:#67e8f9; --mod-zebra:#f1fcfe; --mod-glow:rgba(8,145,178,0.24); }
+body[data-smyk-mod="RAZORPAY"]   { --mod-primary:#1d4ed8; --mod-dark:#1e3a8a; --mod-accent:#10b981; --mod-surface:#eff6ff; --mod-tint:#dbeafe; --mod-border:#93c5fd; --mod-zebra:#f2f7ff; --mod-glow:rgba(29,78,216,0.25); }
+body[data-smyk-mod="ADMIN"]      { --mod-primary:#4338ca; --mod-dark:#312e81; --mod-accent:#818cf8; --mod-surface:#eef2ff; --mod-tint:#e0e7ff; --mod-border:#a5b4fc; --mod-zebra:#f4f5ff; --mod-glow:rgba(67,56,202,0.25); }
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body {
+  margin: 0 !important;
+  padding: 0 !important;
+  background: radial-gradient(circle at 12% 0%, var(--mod-surface) 0%, #eef3fa 48%, #e8eef7 100%) !important;
+  color: var(--smyk-ink) !important;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", "Segoe UI", Roboto, sans-serif !important;
+  -webkit-font-smoothing: antialiased;
+  min-height: 100vh !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+}
+
+#portalApp, #gmailOtpLoginWrapV102:not([data-v700-open="1"]) {
+  display: none !important;
+}
+
+/* ============================================================================
+ * 1. TRUE APPLE MACOS 3D FROSTED MAGNIFYING DOCK HEADER (UNCLIPPED & STACKED)
+ * ============================================================================ */
+#smyk700AppleHeader {
+  position: sticky !important;
+  top: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  z-index: 99990 !important;
+  height: 66px !important;
+  padding: 0 18px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 10px !important;
+  background: linear-gradient(180deg, rgba(255,255,255,0.94) 0%, rgba(244,248,254,0.88) 100%) !important;
+  backdrop-filter: saturate(200%) blur(24px) !important;
+  -webkit-backdrop-filter: saturate(200%) blur(24px) !important;
+  border-bottom: 1.5px solid var(--mod-border) !important;
+  box-shadow: 0 8px 26px rgba(15, 23, 42, 0.08), inset 0 1px 0 #ffffff !important;
+}
+
+.smyk700-hdr-left, .smyk700-hdr-right {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  flex-shrink: 0 !important;
+}
+
+/* Clickable Brand Crest (No extra Home icon needed!) */
+.smyk700-brand-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 13px 6px 8px;
+  border-radius: 15px;
+  border: 1.5px solid rgba(37, 99, 235, 0.18);
+  background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%);
+  box-shadow: 0 3px 0 rgba(148, 163, 184, 0.35), 0 6px 14px rgba(15, 23, 42, 0.07), inset 0 1px 0 #ffffff;
+  cursor: pointer;
+  font-weight: 900;
+  font-size: 15px;
+  letter-spacing: -0.01em;
+  color: #0f172a;
+  transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.16s ease;
+}
+.smyk700-brand-btn:hover {
+  transform: translateY(-2px) scale(1.03);
+  box-shadow: 0 5px 0 rgba(37, 99, 235, 0.25), 0 10px 20px rgba(37, 99, 235, 0.16);
+}
+.smyk700-brand-crest { width: 28px; height: 28px; border-radius: 8px; object-fit: contain; }
+.smyk700-live-dot { width: 8px; height: 8px; border-radius: 999px; background: #10b981; box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.24); }
+
+/* Clear, Functional [ Mine | Team ] Scope Switch */
+.smyk700-iwe-pill {
+  display: inline-flex;
+  align-items: center;
+  background: linear-gradient(180deg, #e2e8f0 0%, #cbd5e1 100%);
+  padding: 3px;
+  border-radius: 12px;
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  box-shadow: inset 0 2px 4px rgba(15, 23, 42, 0.1);
+  gap: 2px;
+}
+.smyk700-iwe-btn {
+  border: none;
+  background: transparent;
+  padding: 5px 10px;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #334155;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.smyk700-iwe-btn.active {
+  background: linear-gradient(180deg, var(--mod-primary) 0%, var(--mod-dark) 100%);
+  color: #ffffff;
+  box-shadow: 0 2px 6px var(--mod-glow), inset 0 1px 0 rgba(255,255,255,0.35);
+}
+
+/* True Apple macOS Sonoma 3D Glass Dock */
+.smyk700-apple-dock {
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  padding: 5px 10px !important;
+  border-radius: 20px !important;
+  background: linear-gradient(180deg, rgba(255,255,255,0.88) 0%, rgba(226,232,240,0.72) 100%) !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.95) !important;
+  box-shadow: 0 8px 22px rgba(15, 23, 42, 0.10), 0 2px 0 rgba(148, 163, 184, 0.35), inset 0 1px 1px #ffffff !important;
+  flex-shrink: 1 !important;
+}
+
+.smyk700-dock-item {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px 6px 8px;
+  border-radius: 14px;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+  color: #0f172a;
+  font-size: 12.8px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 2.5px 0 rgba(148, 163, 184, 0.42), 0 4px 10px rgba(15, 23, 42, 0.05), inset 0 1px 0 #ffffff;
+  transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.18s ease, background 0.18s ease;
+  transform-origin: center bottom;
+}
+
+/* Apple Squircle Color Icon Badge inside Dock */
+.dock710-ico {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  color: #ffffff;
+  box-shadow: 0 2px 5px rgba(15, 23, 42, 0.18), inset 0 1px 0 rgba(255,255,255,0.45);
+  flex-shrink: 0;
+}
+
+/* macOS Fisheye Magnification on Hover + Neighbor Lift! */
+.smyk700-dock-item:hover {
+  transform: translateY(-4px) scale(1.13) !important;
+  z-index: 5;
+  border-color: var(--item-color, var(--mod-primary));
+  box-shadow: 0 5px 0 rgba(15, 23, 42, 0.14), 0 12px 24px rgba(15, 23, 42, 0.16);
+}
+.smyk700-dock-item:has(+ .smyk700-dock-item:hover),
+.smyk700-dock-item:hover + .smyk700-dock-item {
+  transform: translateY(-2px) scale(1.05);
+}
+
+.smyk700-dock-item.active {
+  background: linear-gradient(180deg, var(--item-color, var(--mod-primary)) 0%, var(--item-dark, var(--mod-dark)) 100%) !important;
+  color: #ffffff !important;
+  border-color: transparent !important;
+  transform: translateY(-2px) scale(1.05);
+  box-shadow: 0 4px 0 rgba(15, 23, 42, 0.22), 0 10px 22px var(--mod-glow), inset 0 1px 0 rgba(255,255,255,0.42) !important;
+}
+.smyk700-dock-item.active::after {
+  content: '';
+  position: absolute;
+  bottom: -6px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--item-color, var(--mod-primary));
+  box-shadow: 0 0 8px var(--item-color, var(--mod-primary));
+}
+
+/* Responsive Auto-Stacking into Menu ▾ when viewport narrows (Zero Clipping!) */
+@media (max-width: 1280px) {
+  .smyk700-dock-item[data-Collapse="md"] { display: none !important; }
+}
+@media (max-width: 1040px) {
+  .smyk700-dock-item[data-Collapse="sm"] { display: none !important; }
+}
+@media (max-width: 820px) {
+  .smyk700-iwe-pill { display: none !important; }
+  .smyk700-dock-item span.dock710-txt { display: none !important; }
+}
+
+/* 3D Menu Launcher Popover */
+#smyk710MenuDrawer {
+  position: fixed;
+  top: 72px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(760px, 94vw);
+  background: rgba(255, 255, 255, 0.97);
+  backdrop-filter: saturate(200%) blur(28px);
+  border: 2px solid var(--mod-border);
+  border-radius: 24px;
+  padding: 18px;
+  z-index: 99998;
+  box-shadow: 0 28px 60px rgba(15, 23, 42, 0.24), 0 4px 0 rgba(148, 163, 184, 0.3);
+}
+.menu710-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
+  gap: 10px;
+}
+.menu710-tile {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 11px 13px;
+  border-radius: 16px;
+  border: 1.5px solid #dbe5f2;
+  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+  box-shadow: 0 3px 0 #cbd5e1, 0 6px 14px rgba(15, 23, 42, 0.05);
+  cursor: pointer;
+  text-align: left;
+  transition: transform 0.15s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.15s ease, border-color 0.15s ease;
+}
+.menu710-tile:hover {
+  transform: translateY(-3px) scale(1.02);
+  border-color: var(--mod-primary);
+  box-shadow: 0 5px 0 var(--mod-border), 0 12px 24px rgba(15, 23, 42, 0.12);
+}
+
+/* Top-Right Gamification Trophy + Admin + Profile Pills */
+.smyk710-xp-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1.5px solid #86efac;
+  background: linear-gradient(180deg, #ecfdf5 0%, #d1fae5 100%);
+  color: #065f46;
+  font-size: 12px;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 2.5px 0 #6ee7b7, 0 4px 10px rgba(5, 150, 105, 0.14);
+  transition: transform 0.15s ease;
+}
+.smyk710-xp-pill:hover { transform: translateY(-2px) scale(1.04); }
+
+.smyk700-admin-top-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 12px;
+  border-radius: 12px;
+  border: 1.5px solid #c7d2fe;
+  background: linear-gradient(180deg, #eef2ff 0%, #e0e7ff 100%);
+  color: #312e81;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 2.5px 0 #a5b4fc;
+  transition: transform 0.14s ease;
+}
+.smyk700-admin-top-btn:hover, .smyk700-admin-top-btn.active {
+  background: linear-gradient(180deg, #4f46e5 0%, #3730a3 100%);
+  color: #ffffff;
+  border-color: #3730a3;
+  transform: translateY(-1.5px);
+}
+
+.smyk700-profile-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 11px 5px 5px;
+  border-radius: 999px;
+  border: 1.5px solid #cbd5e1;
+  background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%);
+  color: #0f172a;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 2.5px 0 #cbd5e1;
+}
+.smyk700-avatar-circle {
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, var(--mod-primary), var(--mod-dark));
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 900;
+}
+
+/* ============================================================================
+ * 2. MAIN WORKSPACE CONTAINER & 3D VIRTUAL BOUNDARY CARDS
+ * ============================================================================ */
+#smyk700AppleOsStage {
+  max-width: 1460px;
+  margin: 0 auto;
+  padding: 18px 76px 64px 20px;
+}
+@media (max-width: 900px) {
+  #smyk700AppleOsStage { padding: 14px 14px 80px 14px; }
+}
+
+.card700 {
+  background: linear-gradient(180deg, #ffffff 0%, #fcfdff 100%);
+  border: 1.5px solid var(--mod-border);
+  border-top: 4px solid var(--mod-primary);
+  border-radius: 20px;
+  padding: 18px 20px;
+  box-shadow:
+    0 4px 0 rgba(148, 163, 184, 0.25),
+    0 12px 28px rgba(15, 23, 42, 0.06),
+    inset 0 1px 0 #ffffff;
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+/* ============================================================================
+ * 3. HIGH-CONTRAST 3D TACTILE SUB-TAB TRAY & KEYCAPS (100% READABLE!)
+ * ============================================================================ */
+.smyk700-subtab-tray {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 12px;
+  margin-bottom: 16px;
+  border-radius: 18px;
+  background: linear-gradient(180deg, var(--mod-surface) 0%, var(--mod-tint) 100%);
+  border: 1.5px solid var(--mod-border);
+  box-shadow: inset 0 2px 5px rgba(15, 23, 42, 0.06), 0 4px 12px rgba(15, 23, 42, 0.04);
+}
+
+.smyk700-subtab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 15px;
+  border-radius: 13px;
+  border: 1.5px solid var(--mod-border) !important;
+  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%) !important;
+  color: #0f172a !important;
+  font-size: 13.5px !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.005em;
+  cursor: pointer;
+  box-shadow: 0 3px 0 var(--mod-border), 0 5px 10px rgba(15, 23, 42, 0.06), inset 0 1px 0 #ffffff;
+  transition: transform 0.15s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.15s ease, background 0.15s ease;
+}
+.smyk700-subtab-btn:hover {
+  transform: translateY(-2.5px) scale(1.03);
+  background: #ffffff !important;
+  border-color: var(--mod-primary) !important;
+  box-shadow: 0 5px 0 var(--mod-border), 0 10px 18px var(--mod-glow);
+}
+.smyk700-subtab-btn.active {
+  background: linear-gradient(180deg, var(--mod-primary) 0%, var(--mod-dark) 100%) !important;
+  color: #ffffff !important;
+  border-color: var(--mod-dark) !important;
+  transform: translateY(-2px);
+  box-shadow: 0 4px 0 rgba(15, 23, 42, 0.28), 0 10px 22px var(--mod-glow), inset 0 1px 0 rgba(255,255,255,0.4) !important;
+}
+.smyk700-subtab-cnt {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 900;
+  background: var(--mod-tint);
+  color: var(--mod-dark);
+}
+.smyk700-subtab-btn.active .smyk700-subtab-cnt {
+  background: rgba(255, 255, 255, 0.24);
+  color: #ffffff;
+}
+
+/* ============================================================================
+ * 4. ALTERNATING LIGHT-TINTED ZEBRA TABLES + 3D HOVER-ELEVATE ROWS!
+ * ============================================================================ */
+.tbl700-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border-radius: 16px;
+  border: 1.5px solid var(--mod-border);
+  background: #ffffff;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
+}
+
+.tbl700 {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13px;
+}
+
+.tbl700 thead th {
+  background: linear-gradient(180deg, var(--mod-dark) 0%, #0f172a 100%);
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 12px 14px;
+  text-align: left;
+  border-bottom: 2px solid var(--mod-primary);
+  white-space: nowrap;
+}
+
+.tbl700 tbody tr {
+  background: #ffffff;
+  transition: transform 0.14s ease, box-shadow 0.14s ease, background-color 0.14s ease;
+}
+
+/* Alternating Professional Light Module-Tinted Rows */
+.tbl700 tbody tr:nth-child(even) {
+  background: var(--mod-zebra);
+}
+
+.tbl700 tbody td {
+  padding: 12px 14px;
+  border-bottom: 1px solid #e2e8f0;
+  color: #0f172a;
+  vertical-align: middle;
+}
+
+/* 3D Row Elevate & Highlight on Hover */
+.tbl700 tbody tr:hover {
+  background: var(--mod-surface) !important;
+  transform: translateY(-1.5px);
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.10), inset 4px 0 0 var(--mod-primary);
+  position: relative;
+  z-index: 2;
+}
+
+/* ============================================================================
+ * 5. TACTILE 3D APPLE BUTTONS, FILTERS, KPI BENTO & RIGHT-EDGE DOCK
+ * ============================================================================ */
+.btn700 {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  border: 1.5px solid transparent;
+  font-family: inherit;
+  font-size: 12.8px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.14s ease;
+}
+.btn700:hover { transform: translateY(-2px); }
+.btn700:active { transform: translateY(0); }
+
+.btn700-blue    { background: linear-gradient(180deg,#3b82f6,#1d4ed8); color:#fff; box-shadow:0 3px 0 #1e3a8a, 0 6px 14px rgba(37,99,235,0.24); }
+.btn700-emerald { background: linear-gradient(180deg,#10b981,#047857); color:#fff; box-shadow:0 3px 0 #064e3b, 0 6px 14px rgba(5,150,105,0.24); }
+.btn700-violet  { background: linear-gradient(180deg,#8b5cf6,#6d28d9); color:#fff; box-shadow:0 3px 0 #4c1d95, 0 6px 14px rgba(124,58,237,0.24); }
+.btn700-amber   { background: linear-gradient(180deg,#f59e0b,#b45309); color:#fff; box-shadow:0 3px 0 #78350f, 0 6px 14px rgba(217,119,6,0.24); }
+.btn700-rose    { background: linear-gradient(180deg,#f43f5e,#be123c); color:#fff; box-shadow:0 3px 0 #881337, 0 6px 14px rgba(225,29,72,0.22); }
+.btn700-soft    { background: linear-gradient(180deg,#ffffff,#f1f5f9); color:#0f172a; border-color:#cbd5e1; box-shadow:0 2.5px 0 #cbd5e1; }
+.btn700-soft:hover { border-color: var(--mod-primary); background:#ffffff; }
+
+.filter700-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--mod-surface);
+  border: 1.5px solid var(--mod-border);
+  margin-bottom: 10px;
+}
+.filter700-input, .filter700-select {
+  padding: 9px 12px;
+  border-radius: 11px;
+  border: 1.5px solid #cbd5e1;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 13px;
+  font-weight: 600;
+  font-family: inherit;
+  box-shadow: inset 0 1px 2px rgba(15,23,42,0.04);
+}
+.filter700-input { flex: 1 1 240px; }
+.filter700-input:focus, .filter700-select:focus {
+  outline: none;
+  border-color: var(--mod-primary);
+  box-shadow: 0 0 0 3px var(--mod-glow);
+}
+
+.preset700-strip { display: flex; flex-wrap: wrap; gap: 7px; }
+.preset700-pill {
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1.5px solid #cbd5e1;
+  background: #ffffff;
+  color: #1e293b;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 2px 0 #dbe3ef;
+  transition: all 0.14s ease;
+}
+.preset700-pill:hover { transform: translateY(-1.5px); border-color: var(--mod-primary); }
+.preset700-pill.active {
+  background: var(--mod-primary);
+  color: #ffffff;
+  border-color: var(--mod-dark);
+  box-shadow: 0 2.5px 0 var(--mod-dark);
+}
+
+/* Bento & Grid Helpers */
+.bento700-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(245px, 1fr));
+  gap: 14px;
+  margin-bottom: 16px;
+}
+.bento700-card {
+  background: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
+  border: 1.5px solid #cbd5e1;
+  border-top: 4px solid var(--mod-primary);
+  border-radius: 18px;
+  padding: 15px 17px;
+  cursor: pointer;
+  box-shadow: 0 4px 0 rgba(148,163,184,0.28), 0 10px 22px rgba(15,23,42,0.06);
+  transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.16s ease;
+}
+.bento700-card:hover {
+  transform: translateY(-4px) scale(1.015);
+  box-shadow: 0 7px 0 var(--mod-border), 0 16px 30px rgba(15,23,42,0.12);
+}
+
+.grid700-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 14px;
+}
+.grid710-fees4 {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(265px, 1fr));
+  gap: 14px;
+}
+.sales700-split {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.cert700-badge {
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: linear-gradient(90deg, #fef3c7, #ecfdf5);
+  border: 1.5px solid #6ee7b7;
+  color: #065f46;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+/* Severity & Status Pills */
+.sev710-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+.sev710-crit { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+.sev710-warn { background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
+.sev710-info { background: #e0e7ff; color: #3730a3; border: 1px solid #a5b4fc; }
+.sev710-ok   { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+
+/* 4-Column Kanban Board for Projects */
+.kanban710-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(240px, 1fr));
+  gap: 12px;
+  overflow-x: auto;
+  padding-bottom: 6px;
+}
+.kanban710-col {
+  background: linear-gradient(180deg, var(--mod-surface) 0%, #f8fafc 100%);
+  border: 1.5px solid var(--mod-border);
+  border-radius: 16px;
+  padding: 12px;
+  min-height: 320px;
+}
+.kanban710-card {
+  background: #ffffff;
+  border: 1.5px solid #dbe5f2;
+  border-left: 4px solid var(--mod-primary);
+  border-radius: 14px;
+  padding: 12px;
+  margin-bottom: 10px;
+  box-shadow: 0 3px 0 rgba(148,163,184,0.25), 0 6px 14px rgba(15,23,42,0.05);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.kanban710-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 6px 0 var(--mod-border), 0 12px 22px rgba(15,23,42,0.10);
+}
+
+/* Right-Edge 3D Magnifying Action Dock (+ Forms | 💡 Fix/Wish | 🏆 XP & EOD | ⚡ Pay QR) */
+#smyk700RightEdgeDock {
+  position: fixed;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 99980;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 6px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: saturate(190%) blur(20px);
+  border: 1.5px solid var(--mod-border);
+  box-shadow: 0 14px 32px rgba(15, 23, 42, 0.14), 0 3px 0 rgba(148,163,184,0.3);
+}
+.edge700-btn {
+  width: 52px;
+  padding: 8px 4px;
+  border-radius: 14px;
+  border: 1.5px solid #dbe5f2;
+  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+  color: #0f172a;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  cursor: pointer;
+  font-size: 16px;
+  box-shadow: 0 2.5px 0 #cbd5e1;
+  transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.16s ease;
+}
+.edge700-btn .lbl { font-size: 10px; font-weight: 800; color: #334155; }
+.edge700-btn:hover {
+  transform: translateX(-4px) scale(1.12);
+  border-color: var(--mod-primary);
+  box-shadow: 0 5px 14px var(--mod-glow);
+}
+.edge700-btn.primary {
+  background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%);
+  border-color: #1e40af;
+  color: #ffffff;
+  box-shadow: 0 3px 0 #1e3a8a;
+}
+.edge700-btn.primary .lbl { color: #ffffff; }
+.edge700-btn.wish {
+  background: linear-gradient(180deg, #fef3c7 0%, #fde68a 100%);
+  border-color: #f59e0b;
+}
+
+@media (max-width: 900px) {
+  #smyk700RightEdgeDock {
+    top: auto;
+    bottom: 10px;
+    right: 50%;
+    transform: translateX(50%);
+    flex-direction: row;
+  }
+}
+
+/* Slide-Over Right Panel for 💡 Fix / Wish & 🏆 Gamification Coach */
+#smyk710SlideDrawer {
+  position: fixed;
+  top: 72px;
+  right: 72px;
+  width: min(460px, 92vw);
+  max-height: calc(100vh - 92px);
+  overflow-y: auto;
+  background: #ffffff;
+  border: 2px solid var(--mod-border);
+  border-top: 5px solid var(--mod-primary);
+  border-radius: 22px;
+  padding: 18px 20px;
+  z-index: 99995;
+  box-shadow: 0 28px 60px rgba(15, 23, 42, 0.24);
+}
+
+
+/* ============================================================================
+ * 7. GEMINI-STYLE APPEARANCE ENGINE: SYSTEM / AUTO DAY-NIGHT / LIGHT / DARK
+ * ============================================================================ */
+.smyk712-theme-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  border: 1.5px solid #cbd5e1;
+  background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%);
+  color: #0f172a;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 2.5px 0 #cbd5e1;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+.smyk712-theme-btn:hover {
+  transform: translateY(-1.5px);
+  border-color: var(--mod-primary);
+}
+.smyk712-theme-mode-tag {
+  font-size: 10px;
+  font-weight: 900;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: var(--mod-tint);
+  color: var(--mod-dark);
+}
+
+#smyk712ThemePopover {
+  position: fixed;
+  top: 70px;
+  right: 18px;
+  width: 288px;
+  padding: 14px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.98);
+  backdrop-filter: saturate(200%) blur(24px);
+  border: 1.5px solid var(--mod-border);
+  box-shadow: 0 24px 50px rgba(15, 23, 42, 0.24), 0 3px 0 rgba(148, 163, 184, 0.28);
+  z-index: 100002;
+}
+.theme712-opt {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 11px;
+  margin-bottom: 6px;
+  border-radius: 13px;
+  border: 1.5px solid #e2e8f0;
+  background: #f8fafc;
+  color: #0f172a;
+  cursor: pointer;
+  text-align: left;
+  font-family: inherit;
+  transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+}
+.theme712-opt:last-child { margin-bottom: 0; }
+.theme712-opt:hover { transform: translateX(2px); border-color: var(--mod-primary); }
+.theme712-opt.active {
+  background: linear-gradient(180deg, var(--mod-primary) 0%, var(--mod-dark) 100%);
+  color: #ffffff;
+  border-color: transparent;
+  box-shadow: 0 4px 12px var(--mod-glow);
+}
+.theme712-opt.active .sub { color: rgba(255, 255, 255, 0.84) !important; }
+
+/* ---------------- OBSIDIAN DARK MODE PALETTE (
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* Harmonize inline light backgrounds & dark text colors inside stages/modals */
+
+
+
+
+
+
+
+
+
+
+
+
+/* ============================================================================
+ * 8. SAMYAK SMILE & CARE — 2-MIN SEATED WELLNESS COACH (20-20-20, BREATH, WATER)
+ * ============================================================================ */
+.edge700-btn.care {
+  background: linear-gradient(180deg, #ecfdf5 0%, #d1fae5 100%);
+  border-color: #10b981;
+  color: #065f46;
+}
+.edge700-btn.care .lbl { color: #065f46; }
+.edge700-btn.care.due {
+  animation: smyk713CarePulse 2.4s ease-in-out infinite;
+}
+@keyframes smyk713CarePulse {
+  0%, 100% { box-shadow: 0 2.5px 0 #10b981, 0 0 0 0 rgba(16, 185, 129, 0.38); }
+  50% { box-shadow: 0 2.5px 0 #10b981, 0 0 0 7px rgba(16, 185, 129, 0); }
+}
+
+#smyk713CareWhisperPill {
+  position: fixed;
+  bottom: 18px;
+  left: 18px;
+  z-index: 100010;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #ecfdf5 0%, #ffffff 100%);
+  border: 1.5px solid #10b981;
+  color: #065f46;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 12px 28px rgba(5, 150, 105, 0.22), 0 3px 0 #6ee7b7;
+}
+
+#smyk713WellnessModal {
+  position: fixed;
+  bottom: 18px;
+  right: 74px;
+  width: min(620px, calc(100vw - 96px));
+  max-height: calc(100vh - 76px);
+  overflow-y: auto;
+  z-index: 100015;
+  border-radius: 22px;
+  padding: 14px 18px;
+  background: linear-gradient(180deg, #f0fdf4 0%, #ffffff 38%);
+  border: 2px solid #6ee7b7;
+  border-top: 5px solid #10b981;
+  box-shadow: 0 28px 64px rgba(15, 23, 42, 0.26), 0 4px 0 rgba(16, 185, 129, 0.28);
+}
+
+.smyk713-smile-banner {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 14px;
+  background: linear-gradient(90deg, #fef3c7 0%, #ecfdf5 100%);
+  border: 1.5px solid #6ee7b7;
+  color: #065f46;
+  font-size: 12.8px;
+  font-weight: 800;
+  line-height: 1.42;
+  margin-bottom: 9px;
+}
+
+.smyk713-breath-stage {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 12px 15px;
+  border-radius: 18px;
+  background: #ffffff;
+  border: 1.5px solid #bbf7d0;
+  margin-bottom: 9px;
+}
+
+.smyk713-breath-orb {
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 900;
+  color: #065f46;
+  background: radial-gradient(circle, #a7f3d0 0%, #34d399 70%, #10b981 100%);
+  box-shadow: 0 0 0 6px rgba(16, 185, 129, 0.16);
+  animation: smyk713BreathCycle 14s ease-in-out infinite;
+}
+@keyframes smyk713BreathCycle {
+  0%, 100% { transform: scale(0.86); box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.14); }
+  28% { transform: scale(1.14); box-shadow: 0 0 0 11px rgba(16, 185, 129, 0.24); }
+  57% { transform: scale(1.14); box-shadow: 0 0 0 13px rgba(56, 189, 248, 0.22); }
+}
+
+.smyk713-habits-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 9px;
+}
+@media (max-width: 640px) {
+  .smyk713-habits-grid { grid-template-columns: 1fr; }
+  #smyk713WellnessModal { right: 16px; bottom: 72px; }
+}
+.smyk713-habit-card {
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1.5px solid #dcfce7;
+  transition: transform 0.14s ease, border-color 0.14s ease;
+}
+.smyk713-habit-card.active {
+  border-color: #059669;
+  background: #ecfdf5;
+  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.16);
+  transform: translateY(-1.5px);
+}
+
+
+
+
+
+
+
+
+
+@media (max-width: 1520px) {
+  #smyk700AppleHeader { padding: 0 12px !important; gap: 6px !important; }
+  .smyk700-dock-item { padding: 5px 9px !important; font-size: 12.2px !important; }
+  .smyk700-hdr-right { gap: 5px !important; }
+  .smyk710-xp-pill, .smyk712-theme-btn, .smyk700-admin-top-btn, .smyk700-profile-pill { padding: 5px 9px !important; font-size: 11.8px !important; }
+}
+
+
+/* ============================================================================
+ * v7.2.2 PURE DAYLIGHT LOCK & COMPLETE MULTI-COLUMN GRID RESTORATION
+ * Fixes stacked 1-column Bento cards, restores Brand-Owned vs Franchise cards,
+ * 4-tile Course Catalog cards, Google Star badges, and unclipped 1280px Header
+ * ============================================================================ */
+html, body, html[data-theme="dark"], html[data-theme="dark"] body {
+  color-scheme: light !important;
+  background: #f3f6fb !important;
+  color: #0f172a !important;
+}
+
+/* Unclipped Single-Row Apple Header on 1280px–1920px Screens */
+#smyk700AppleHeader {
+  height: 60px !important;
+  padding: 0 12px !important;
+  gap: 8px !important;
+  background: rgba(255, 255, 255, 0.95) !important;
+  border-bottom: 1.5px solid #dbe3ef !important;
+  box-shadow: 0 4px 18px rgba(15, 23, 42, 0.06) !important;
+}
+.smyk700-hdr-left, .smyk700-hdr-right {
+  gap: 6px !important;
+  flex-shrink: 0 !important;
+}
+.smyk700-brand-btn {
+  padding: 5px 10px 5px 7px !important;
+  font-size: 14px !important;
+  gap: 7px !important;
+}
+.smyk700-brand-title {
+  font-weight: 900;
+  color: #0f172a;
+  letter-spacing: -0.01em;
+}
+.smyk700-apple-dock {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  max-width: calc(100vw - 470px) !important;
+  justify-content: center !important;
+  gap: 4px !important;
+  padding: 4px 6px !important;
+}
+.smyk700-dock-item {
+  padding: 5px 9px !important;
+  font-size: 12.2px !important;
+  gap: 6px !important;
+}
+.smyk710-xp-pill {
+  padding: 5px 9px !important;
+  font-size: 11.5px !important;
+}
+.smyk700-admin-top-btn {
+  padding: 5px 10px !important;
+  font-size: 12px !important;
+}
+.smyk700-profile-pill {
+  padding: 4px 9px 4px 5px !important;
+  font-size: 12px !important;
+  max-width: 145px !important;
+}
+@media (max-width: 1360px) {
+  .smyk700-dock-item[data-Collapse="md"] { display: inline-flex !important; }
+  .smyk700-dock-item { padding: 5px 7.5px !important; font-size: 11.8px !important; }
+  .smyk710-xp-pill span:last-child { display: none !important; }
+  .smyk700-apple-dock { max-width: calc(100vw - 390px) !important; }
+}
+@media (max-width: 1120px) {
+  .smyk700-dock-item[data-Collapse="md"] { display: none !important; }
+}
+@media (max-width: 960px) {
+  .smyk700-dock-item[data-Collapse="sm"] { display: none !important; }
+}
+
+/* Hide Night/Auto Theme Button Completely (Pure Daylight Always!) */
+#smyk712ThemeBtn, #smyk712ThemePopover {
+  display: none !important;
+}
+
+/* RESTORED 4-COLUMN HORIZONTAL BENTO KPI GRID ACROSS ALL 14 MODULES! */
+.bento700-grid, .bento700-row {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)) !important;
+  gap: 14px !important;
+  margin-bottom: 16px !important;
+  align-items: stretch !important;
+}
+.bento700-card {
+  background: #ffffff !important;
+  color: #0f172a !important;
+  border: 1.5px solid #dbe3ef !important;
+  border-top-width: 4px !important;
+  border-radius: 18px !important;
+  padding: 15px 17px !important;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05) !important;
+}
+
+/* RESTORED DISTINGUISHED BRAND-OWNED (ROYAL INDIGO) vs FRANCHISE (WARM EMERALD) SPLIT */
+.sales700-split {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 16px !important;
+  margin-bottom: 18px !important;
+}
+@media (max-width: 920px) {
+  .sales700-split { grid-template-columns: 1fr !important; }
+}
+.sales700-brand-owned {
+  background: linear-gradient(180deg, #f5f7ff 0%, #ffffff 130px) !important;
+  border: 2px solid #818cf8 !important;
+  border-top: 6px solid #312e81 !important;
+  border-radius: 20px !important;
+  padding: 18px !important;
+  box-shadow: 0 8px 24px rgba(49, 46, 129, 0.08) !important;
+}
+.sales700-franchise {
+  background: linear-gradient(180deg, #ecfdf5 0%, #ffffff 130px) !important;
+  border: 2px solid #34d399 !important;
+  border-top: 6px solid #047857 !important;
+  border-radius: 20px !important;
+  padding: 18px !important;
+  box-shadow: 0 8px 24px rgba(4, 120, 87, 0.08) !important;
+}
+
+/* RESTORED SPACIOUS 4-TILE COURSE & FEE CATALOG CARDS */
+.grid700-cards, .grid710-fees4 {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fill, minmax(262px, 1fr)) !important;
+  gap: 14px !important;
+}
+.course700-card {
+  border-radius: 16px !important;
+  padding: 16px !important;
+  border: 1.5px solid #cbd5e1 !important;
+  background: #ffffff !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: space-between !important;
+  gap: 10px !important;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05) !important;
+  transition: transform 0.14s ease, box-shadow 0.14s ease !important;
+}
+.course700-card:hover {
+  transform: translateY(-2px) !important;
+  box-shadow: 0 10px 22px rgba(15, 23, 42, 0.10) !important;
+}
+.course700-card.tone-emerald { background: linear-gradient(180deg, #ecfdf5 0%, #ffffff 95px) !important; border-color: #6ee7b7 !important; }
+.course700-card.tone-amber   { background: linear-gradient(180deg, #fffbeb 0%, #ffffff 95px) !important; border-color: #fcd34d !important; }
+.course700-card.tone-rose    { background: linear-gradient(180deg, #fff1f2 0%, #ffffff 95px) !important; border-color: #fda4af !important; }
+.course700-title {
+  font-size: 16.5px !important;
+  font-weight: 900 !important;
+  line-height: 1.3 !important;
+  color: #0f172a !important;
+  letter-spacing: -0.01em !important;
+}
+
+/* RESTORED GOOGLE RATING STAR PILL & OFFLINE RIBBON */
+.gbp700-star {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 3px !important;
+  padding: 2px 7px !important;
+  border-radius: 999px !important;
+  font-size: 11.5px !important;
+  font-weight: 800 !important;
+  background: #fef9c3 !important;
+  color: #854d0e !important;
+  border: 1px solid #fde047 !important;
+}
+.gbp700-star.low {
+  background: #ffe4e6 !important;
+  color: #9f1239 !important;
+  border-color: #fda4af !important;
+}
+#smyk700OfflineBanner {
+  background: #fef3c7;
+  color: #92400e;
+  border-bottom: 1px solid #fcd34d;
+  padding: 6px 16px;
+  font-size: 12.5px;
+  font-weight: 800;
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* 3-PILLAR RANKINGS GRID (Added By | Calling By | Counselled By) */
+.rank722-grid3 {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 14px !important;
+}
+@media (max-width: 980px) {
+  .rank722-grid3 { grid-template-columns: 1fr !important; }
+}
+.rank722-col {
+  background: #f8fafc;
+  border: 1.5px solid #dbe3ef;
+  border-radius: 16px;
+  padding: 14px;
+}
+
+/* V722_CERT_BADGE_POLISH */
+.cert700-badge {
+  display: inline-block !important;
+  line-height: 1.38 !important;
+  border-radius: 10px !important;
+  padding: 4px 9px !important;
+  max-width: 100% !important;
+}
+
+/* ============================================================================
+ * V7.3.2 CLEAR SELF-EXPLANATORY RIGHT-EDGE QUICK HELPER BAR & SLIDE DRAWER
+ * ============================================================================ */
+#smyk700RightEdgeDock {
+  right: 10px !important;
+  padding: 8px 7px !important;
+  gap: 8px !important;
+  border-radius: 20px !important;
+  background: rgba(255, 255, 255, 0.97) !important;
+  border: 1.5px solid #cbd5e1 !important;
+  box-shadow: 0 14px 34px rgba(15, 23, 42, 0.13) !important;
+}
+#smyk700RightEdgeDock .edge700-btn {
+  width: 78px !important;
+  padding: 8px 5px !important;
+  border-radius: 14px !important;
+  gap: 2px !important;
+  text-align: center !important;
+}
+#smyk700RightEdgeDock .edge732-ico {
+  font-size: 17px !important;
+  line-height: 1.1 !important;
+}
+#smyk700RightEdgeDock .edge700-btn .lbl {
+  font-size: 11px !important;
+  font-weight: 900 !important;
+  line-height: 1.15 !important;
+  letter-spacing: -0.01em !important;
+  color: #0f172a !important;
+}
+#smyk700RightEdgeDock .edge700-btn .sublbl {
+  font-size: 9.5px !important;
+  font-weight: 700 !important;
+  line-height: 1.1 !important;
+  color: #64748b !important;
+}
+#smyk700RightEdgeDock .edge700-btn.primary .lbl,
+#smyk700RightEdgeDock .edge700-btn.primary .sublbl {
+  color: #ffffff !important;
+}
+#smyk700RightEdgeDock .edge700-btn.wish {
+  background: linear-gradient(180deg, #fffbeb 0%, #fef3c7 100%) !important;
+  border-color: #f59e0b !important;
+}
+#smyk700RightEdgeDock .edge700-btn.wish .sublbl { color: #b45309 !important; }
+#smyk700RightEdgeDock .edge700-btn.guide {
+  background: linear-gradient(180deg, #eff6ff 0%, #dbeafe 100%) !important;
+  border-color: #60a5fa !important;
+}
+#smyk700RightEdgeDock .edge700-btn.guide .sublbl { color: #1d4ed8 !important; }
+#smyk710SlideDrawer {
+  right: 100px !important;
+  width: min(480px, calc(100vw - 120px)) !important;
+}
+@media (max-width: 900px) {
+  #smyk700RightEdgeDock .edge700-btn { width: 66px !important; }
+  #smyk700RightEdgeDock .edge700-btn .sublbl { display: none !important; }
+  #smyk710SlideDrawer { right: 4vw !important; width: 92vw !important; bottom: 78px !important; top: auto !important; max-height: 76vh !important; }
+}
+
+
+/* === v7.3.3 Universal Admin Branch Filter Bar, Preview Pill & DM Steps Studio === */
+.adm733-branch-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 9px 14px;
+  margin-bottom: 14px;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-left: 4px solid #2563eb;
+  border-radius: 14px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+}
+.adm733-seg-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.adm733-seg-btn {
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 800;
+  padding: 5px 11px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+.adm733-seg-btn.active {
+  background: #2563eb;
+  border-color: #1d4ed8;
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(37, 99, 235, 0.25);
+}
+.smyk733-preview-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #fffbeb;
+  border: 1.5px solid #f59e0b;
+  color: #92400e;
+  font-size: 11.5px;
+  font-weight: 900;
+  padding: 4px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.dm733-step-card {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 15px;
+  border-radius: 14px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  margin-bottom: 10px;
+  transition: all 0.15s ease;
+}
+.dm733-step-card.done {
+  background: #f0fdf4;
+  border-color: #86efac;
+}
+.mine733-strip {
+  background: linear-gradient(180deg, #eff6ff 0%, #ffffff 100%);
+  border: 1.5px solid #93c5fd;
+  border-left: 5px solid #2563eb;
+  border-radius: 16px;
+  padding: 14px 16px;
+  margin-bottom: 16px;
+}
+
+
+/* ============================================================================
+ * v7.3.3 ZERO-OVERLAP 3-ZONE HEADER, SLIM SUB-TABS & UNCLUTTERED LAPTOP LAYOUT
+ * Fixes image_671361.png (Leads overlapping Team) & image_670555.jpg clutter!
+ * ============================================================================ */
+#smyk700AppleHeader {
+  height: 56px !important;
+  min-height: 56px !important;
+  padding: 0 14px !important;
+  display: grid !important;
+  grid-template-columns: auto minmax(0, 1fr) auto !important;
+  align-items: center !important;
+  column-gap: 10px !important;
+  background: rgba(255, 255, 255, 0.97) !important;
+  border-bottom: 1.5px solid #dbe3ef !important;
+  box-shadow: 0 3px 14px rgba(15, 23, 42, 0.05) !important;
+}
+
+.smyk700-hdr-left {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 7px !important;
+  min-width: 0 !important;
+  justify-self: start !important;
+}
+
+.smyk700-hdr-right {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  min-width: 0 !important;
+  justify-self: end !important;
+}
+
+.smyk700-apple-dock {
+  justify-self: center !important;
+  width: fit-content !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  overflow: visible !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 4px !important;
+  padding: 4px 6px !important;
+  border-radius: 16px !important;
+  background: #f1f5f9 !important;
+  border: 1px solid #dbe3ef !important;
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+}
+
+.smyk700-dock-item {
+  padding: 5px 10px 5px 7px !important;
+  font-size: 12.2px !important;
+  gap: 5px !important;
+  border-radius: 11px !important;
+  flex-shrink: 0 !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05) !important;
+}
+.smyk700-dock-item:hover {
+  transform: translateY(-1px) !important;
+}
+.smyk700-dock-item.active {
+  transform: none !important;
+}
+.smyk700-dock-item.active::after {
+  display: none !important;
+}
+.dock710-ico {
+  width: 22px !important;
+  height: 22px !important;
+  border-radius: 6px !important;
+  font-size: 12.5px !important;
+}
+.smyk700-iwe-btn {
+  padding: 4px 9px !important;
+  font-size: 11.8px !important;
+}
+
+/* Progressive Auto-Collapse into Menu ▾ so ZERO overlap happens at ANY laptop width! */
+@media (max-width: 1580px) {
+  .smyk700-dock-item[data-Collapse="lg"] { display: none !important; }
+}
+@media (max-width: 1460px) {
+  .smyk710-xp-pill span:last-child { display: none !important; }
+}
+@media (max-width: 1380px) {
+  .smyk700-dock-item[data-Collapse="md"] { display: none !important; }
+}
+@media (max-width: 1220px) {
+  .smyk700-dock-item[data-Collapse="sm"] { display: none !important; }
+}
+@media (max-width: 1060px) {
+  .smyk700-dock-item[data-Collapse="xs"] { display: none !important; }
+  .smyk710-xp-pill { display: none !important; }
+}
+@media (max-width: 860px) {
+  .smyk700-brand-title { display: none !important; }
+  .smyk700-dock-item span.dock710-txt { display: none !important; }
+}
+
+/* Single-Row Uncluttered Sub-Tab Bar (Zero 2-Line Wrapping!) */
+.smyk700-subtab-tray.smyk733-slim-tray,
+.smyk700-subtab-tray {
+  flex-wrap: nowrap !important;
+  overflow-x: auto !important;
+  scrollbar-width: thin;
+  gap: 6px !important;
+  padding: 6px 8px !important;
+  margin-bottom: 12px !important;
+  border-radius: 14px !important;
+}
+.smyk700-subtab-btn {
+  padding: 6px 12px !important;
+  font-size: 12.5px !important;
+  border-radius: 10px !important;
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05) !important;
+}
+.smyk700-subtab-btn:hover,
+.smyk700-subtab-btn.active {
+  transform: none !important;
+}
+
+/* Sleek 56px Right-Edge Helper Rail — Never Overlaps Cards or Tables! */
+#smyk700AppleOsStage {
+  max-width: 1480px !important;
+  padding: 14px 82px 56px 18px !important;
+}
+#smyk700RightEdgeDock {
+  right: 8px !important;
+  padding: 6px 5px !important;
+  gap: 6px !important;
+  border-radius: 16px !important;
+}
+#smyk700RightEdgeDock .edge700-btn {
+  width: 50px !important;
+  padding: 6px 3px !important;
+  border-radius: 11px !important;
+  gap: 2px !important;
+}
+#smyk700RightEdgeDock .edge732-ico {
+  font-size: 15px !important;
+}
+#smyk700RightEdgeDock .edge700-btn .lbl {
+  font-size: 10px !important;
+}
+#smyk700RightEdgeDock .edge700-btn .sublbl {
+  display: none !important;
+}
+#smyk710SlideDrawer {
+  right: 70px !important;
+}
+@media (max-width: 900px) {
+  #smyk700AppleOsStage { padding: 12px 12px 78px 12px !important; }
+  #smyk700RightEdgeDock {
+    top: auto !important;
+    bottom: 8px !important;
+    right: 50% !important;
+    transform: translateX(50%) !important;
+    flex-direction: row !important;
+  }
+}
+
+
+/* === v7.5.1 All-12 Forms Right Flyout + Student Quick Bar + Certs + 30d Unsettled === */
+#smyk751RightFormsFlyout {
+  position: fixed;
+  top: 66px;
+  right: 64px;
+  width: min(440px, calc(100vw - 80px));
+  max-height: calc(100vh - 84px);
+  overflow-y: auto;
+  background: #ffffff;
+  color: #0f172a;
+  border: 1px solid #cbd5e1;
+  border-radius: 18px;
+  box-shadow: 0 20px 48px rgba(15, 23, 42, 0.18);
+  z-index: 9995;
+  padding: 14px;
+}
+.smyk751-flyout-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+.smyk751-form-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 11px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #0f172a;
+  cursor: pointer;
+  text-align: left;
+  transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+}
+.smyk751-form-chip:hover, .smyk751-form-chip.active {
+  background: #eff6ff;
+  border-color: #2563eb;
+  color: #1d4ed8;
+  transform: translateY(-1px);
+}
+.smyk751-student-forms-strip {
+  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+  border: 1px solid #dbeafe;
+  border-left: 4px solid #2563eb;
+  border-radius: 14px;
+  padding: 10px 13px;
+  margin-bottom: 11px;
+}
+.smyk751-strip-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 7px;
+}
+.smyk751-strip-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.smyk751-strip-btn:hover, .smyk751-strip-btn.active {
+  background: #2563eb;
+  border-color: #2563eb;
+  color: #ffffff;
+}
+.smyk751-forms-layout {
+  display: grid;
+  grid-template-columns: 290px minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+@media (max-width: 980px) {
+  .smyk751-forms-layout {
+    grid-template-columns: 1fr;
+  }
+}
+.smyk751-field-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(235px, 1fr));
+  gap: 11px;
+}
+.smyk751-kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.smyk751-kpi-box {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 11px 14px;
+}
+
+
+/* === SAMYAK v7.6.0 SPOTLIGHT, SATURDAY ATTACHMENTS, 5-GATE CERTS, CORRECTIONS & LIGHTBOX === */
+.smyk760-ctrlk-btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: #f8fafc; color: #334155; border: 1px solid #cbd5e1;
+  border-radius: 999px; padding: 5px 11px; font-size: 12px; font-weight: 700;
+  cursor: pointer; transition: all 0.16s ease; white-space: nowrap;
+}
+.smyk760-ctrlk-btn:hover { background: #eff6ff; border-color: #93c5fd; color: #1d4ed8; }
+.smyk760-kbd {
+  background: #e2e8f0; color: #0f172a; border-radius: 5px;
+  padding: 1px 5px; font-size: 10.5px; font-weight: 800; font-family: monospace;
+}
+#smyk760SpotlightModal, #smyk760LightboxModal, #smyk760UserEditModal {
+  position: fixed; inset: 0; background: rgba(15, 23, 42, 0.52);
+  backdrop-filter: blur(4px); z-index: 99990;
+  display: flex; align-items: flex-start; justify-content: center; padding: 54px 16px 24px;
+}
+.smyk760-modal-card {
+  width: 100%; max-width: 720px; background: #ffffff; border: 1px solid #cbd5e1;
+  border-radius: 18px; box-shadow: 0 24px 60px rgba(15, 23, 42, 0.24);
+  overflow: hidden; max-height: 84vh; display: flex; flex-direction: column;
+}
+.smyk760-spot-item {
+  display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  padding: 10px 14px; border-bottom: 1px solid #f1f5f9; cursor: pointer; text-align: left;
+  width: 100%; background: #ffffff; border-left: none; border-right: none; border-top: none;
+}
+.smyk760-spot-item:hover { background: #eff6ff; }
+.smyk760-upload-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px; margin: 12px 0; padding: 12px; background: #f8fafc;
+  border: 1.5px dashed #94a3b8; border-radius: 13px;
+}
+.smyk760-upload-slot {
+  background: #ffffff; border: 1px solid #dbe3ef; border-radius: 10px; padding: 10px;
+  display: flex; flex-direction: column; gap: 6px;
+}
+.smyk760-gate-strip { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.smyk760-gate-chip {
+  font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 6px;
+  display: inline-flex; align-items: center; gap: 3px;
+}
+.smyk760-gate-ok { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+.smyk760-gate-pend { background: #fef3c7; color: #92400e; border: 1px solid #fde68a; }
+.smyk760-amnesty-banner {
+  background: linear-gradient(90deg, #ecfdf5, #eff6ff);
+  border: 1px solid #6ee7b7; color: #065f46; border-radius: 12px;
+  padding: 9px 14px; margin-bottom: 12px; font-size: 12.5px; font-weight: 700;
+  display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
+}
+.smyk760-jump-highlight {
+  animation: smyk760PulseRow 2.4s ease-out 1;
+  outline: 2px solid #2563eb; background: #eff6ff !important;
+}
+@keyframes smyk760PulseRow {
+  0% { background: #dbeafe; }
+  100% { background: transparent; }
+}
+
+
+/* === SAMYAK v7.7.0 CONTROL PLANE, DEPT APPROVALS & LIVE SCREEN CAPTURE === */
+.smyk770-cp-shell {
+  background: #ffffff;
+  border: 1.5px solid #dbe5f2;
+  border-top: 4px solid #2563eb;
+  border-radius: 16px;
+  padding: 14px 16px;
+  margin-bottom: 16px;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.04);
+}
+.smyk770-cp-tabs {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 10px 0 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #e2e8f0;
+}
+.smyk770-cp-tab {
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: #334155;
+  font-size: 12.5px;
+  font-weight: 800;
+  padding: 7px 12px;
+  border-radius: 10px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.15s ease;
+}
+.smyk770-cp-tab.active {
+  background: #2563eb;
+  border-color: #2563eb;
+  color: #ffffff;
+}
+.smyk770-auto-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(265px, 1fr));
+  gap: 10px;
+}
+.smyk770-auto-card {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.smyk770-var-input {
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 5px 8px;
+  font-size: 12px;
+  font-weight: 700;
+  background: #ffffff;
+  color: #0f172a;
+  min-width: 110px;
+}
+.smyk770-dept-pills {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.smyk770-capture-btn {
+  background: linear-gradient(135deg, #2563eb, #1d4ed8);
+  color: #ffffff;
+  border: none;
+  border-radius: 9px;
+  padding: 6px 11px;
+  font-size: 11.8px;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.smyk770-capture-btn:hover {
+  filter: brightness(1.06);
+}
+
+
+.smyk751-field-grid input.filter700-input,
+.smyk751-field-grid select.filter700-select {
+  height: 38px !important;
+  min-height: 38px !important;
+  max-height: 40px !important;
+  flex: 0 0 auto !important;
+  padding: 7px 11px !important;
+  box-sizing: border-box !important;
+}
+
+/* Samyak v8.3.0 Saturday 8 Capabilities Daylight Responsive Rules */
+@media (max-width: 900px) { .smyk830-s360-cols { grid-template-columns: 1fr !important; } }
+
+/* ============================================================================
+ * v8.3.5 ROLE-PRIORITIZED TABS + "MORE ▾" OVERFLOW MENU + X-FER BADGE
+ * ============================================================================ */
+.smyk700-apple-dock {
+  overflow: visible !important;
+}
+.smyk700-subtab-tray.smyk733-slim-tray,
+.smyk700-subtab-tray {
+  flex-wrap: wrap !important;
+  overflow: visible !important;
+  position: relative !important;
+  gap: 6px !important;
+}
+.smyk835-more-wrap {
+  position: relative;
+  display: inline-flex;
+}
+.smyk835-more-popover {
+  position: absolute;
+  top: calc(100% + 7px);
+  right: 0;
+  min-width: 248px;
+  max-width: min(340px, 92vw);
+  max-height: 410px;
+  overflow-y: auto;
+  background: #ffffff;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 14px;
+  padding: 7px;
+  box-shadow: 0 18px 38px rgba(15, 23, 42, 0.18), 0 4px 10px rgba(15, 23, 42, 0.08);
+  z-index: 99990;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.smyk835-more-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: #0f172a;
+  font-size: 12.5px;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+.smyk835-more-item:hover {
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+.smyk835-more-item.active {
+  background: #1d4ed8;
+  color: #ffffff;
+}
+.smyk835-xfer-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 800;
+  background: #fef3c7;
+  color: #92400e;
+  border: 1px solid #f59e0b;
+}
+.smyk835-autostamp-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: #f1f5f9;
+  color: #334155;
+  font-size: 10.5px;
+  font-weight: 700;
+}

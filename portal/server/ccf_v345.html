@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png?v=652">
+<link rel="shortcut icon" type="image/x-icon" href="/favicon.ico?v=652">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=652">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg?v=652">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+  <title>Samyak Student CCF &amp; Certificate Application Gateway</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif; background: #f1f5f9; color: #0f172a; padding: 16px 12px 44px; }
+    .card { max-width: 640px; margin: 0 auto; background: #ffffff; border-radius: 20px; border: 1px solid #cbd5e1; box-shadow: 0 18px 40px rgba(15, 23, 42, 0.08); overflow: hidden; }
+    .hdr { background: linear-gradient(135deg, #0b132b 0%, #1d4ed8 100%); color: #ffffff; padding: 22px 22px 20px; border-bottom: 4px solid #f59e0b; }
+    .pill { display: inline-block; padding: 4px 10px; border-radius: 999px; background: rgba(253, 224, 71, 0.18); border: 1px solid rgba(253, 224, 71, 0.6); color: #fef08a; font-size: 11px; font-weight: 800; }
+    .hdr h1 { margin: 8px 0 5px; font-size: 20px; font-weight: 900; line-height: 1.25; }
+    .hdr p { margin: 0; font-size: 12.5px; color: #dbeafe; line-height: 1.45; }
+    .body { padding: 20px 22px 24px; }
+    label.lbl { display: block; font-size: 12.5px; font-weight: 800; color: #1e293b; margin: 13px 0 5px; }
+    input[type=text], input[type=tel], input[type=date], input[type=file], select, textarea { width: 100%; padding: 10px 12px; border: 1.5px solid #cbd5e1; border-radius: 10px; font-size: 14px; font-family: inherit; color: #0f172a; background: #fff; }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12); }
+    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    @media (max-width: 520px) { .row2 { grid-template-columns: 1fr; } }
+    .btn { width: 100%; padding: 12px 16px; border: none; border-radius: 11px; font-size: 14px; font-weight: 800; cursor: pointer; transition: opacity 0.15s; }
+    .btn-blue { background: #1d4ed8; color: #ffffff; margin-top: 12px; }
+    .btn-green { background: linear-gradient(135deg, #059669, #16a34a); color: #ffffff; margin-top: 16px; font-size: 15px; }
+    .btn:disabled { opacity: 0.6; cursor: wait; }
+    .stu-verified { background: #ecfdf5; border: 1.5px solid #6ee7b7; border-radius: 12px; padding: 12px 14px; margin: 14px 0; font-size: 13px; color: #064e3b; line-height: 1.55; }
+    .fee-box { border-radius: 12px; padding: 12px 14px; margin: 12px 0; font-size: 12.5px; line-height: 1.5; border: 1.5px solid #93c5fd; background: #eff6ff; color: #1e3a8a; }
+    .fee-box.warn { border-color: #fcd34d; background: #fffbeb; color: #92400e; }
+    .stage-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; }
+    .stage-opt { padding: 10px; border: 2px solid #e2e8f0; border-radius: 11px; cursor: pointer; background: #f8fafc; text-align: left; }
+    .stage-opt.act { border-color: #1d4ed8; background: #eff6ff; color: #1e3a8a; }
+    .stars { display: flex; gap: 5px; margin-top: 6px; }
+    .star-b { flex: 1; padding: 8px 4px; border: 1.5px solid #cbd5e1; border-radius: 9px; background: #ffffff; font-size: 12.5px; font-weight: 800; cursor: pointer; text-align: center; color: #475569; }
+    .star-b.act { background: #fef3c7; border-color: #f59e0b; color: #92400e; }
+    .pct-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+    .pct-b { flex: 1; min-width: 60px; padding: 7px 8px; border-radius: 999px; border: 1.5px solid #cbd5e1; background: #fff; font-size: 12px; font-weight: 800; cursor: pointer; text-align: center; }
+    .pct-b.act { background: #0f172a; color: #fff; border-color: #0f172a; }
+    .tr-card { background: #f8fafc; border: 1.5px solid #e2e8f0; border-radius: 13px; padding: 12px; margin-bottom: 9px; position: relative; }
+    .ac-wrap { position: relative; }
+    .ac-menu { position: absolute; left: 0; right: 0; top: 100%; margin-top: 4px; background: #ffffff; border: 1.5px solid #93c5fd; border-radius: 11px; box-shadow: 0 12px 28px rgba(15, 23, 42, 0.16); z-index: 60; max-height: 210px; overflow-y: auto; display: none; }
+    .ac-item { padding: 9px 12px; font-size: 13px; border-bottom: 1px solid #f1f5f9; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .ac-item:hover { background: #eff6ff; }
+    .add-mod-btn { width: 100%; padding: 9px 12px; border: 1.5px dashed #94a3b8; border-radius: 10px; background: #ffffff; color: #1d4ed8; font-size: 12.5px; font-weight: 800; cursor: pointer; margin-top: 2px; }
+    .upload-card { background: #f8fafc; border: 1.5px dashed #64748b; border-radius: 12px; padding: 12px; margin-top: 10px; }
+    .preview-box { margin-top: 8px; display: none; padding: 8px; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 10px; font-size: 12px; }
+    .preview-box img { max-height: 140px; max-width: 100%; border-radius: 8px; display: block; margin-top: 6px; }
+    .pipeline-bar { display: flex; gap: 6px; flex-wrap: wrap; margin: 10px 0 4px; font-size: 11px; font-weight: 800; }
+    .p-step { flex: 1; min-width: 120px; padding: 6px 8px; border-radius: 8px; background: #f1f5f9; color: #475569; text-align: center; border: 1px solid #cbd5e1; }
+    .p-step.now { background: #dbeafe; color: #1e40af; border-color: #60a5fa; }
+    .msg { padding: 12px 14px; border-radius: 11px; font-size: 13px; font-weight: 700; margin-top: 12px; display: none; }
+    .msg.err { display: block; background: #fef2f2; border: 1px solid #fca5a5; color: #991b1b; }
+    .msg.ok { display: block; background: #ecfdf5; border: 1.5px solid #34d399; color: #065f46; }
+  </style>
+<script id="smykThemeBootV712">
+(function(){
+  function resolveThemeV712(pref){
+    var p = String(pref || 'SYSTEM').toUpperCase();
+    if (p === 'DARK') return 'dark';
+    if (p === 'LIGHT') return 'light';
+    var m2 = new Date().getHours() * 60 + new Date().getMinutes();
+    return (m2 >= 18 * 60 + 30 || m2 < 6 * 60 + 30) ? 'dark' : 'light';
+  }
+  var saved = 'SYSTEM';
+  try { saved = window.localStorage.getItem('smyk_theme_pref') || 'SYSTEM'; } catch (_eLs) {}
+  var active = resolveThemeV712(saved);
+  document.documentElement.setAttribute('data-theme', active);
+})();
+</script>
+<style id="smykGatewayDarkV712">
+html[data-theme="dark"] body { background: #0b1120 !important; color: #f1f5f9 !important; }
+html[data-theme="dark"] .card { background: #131d31 !important; color: #f1f5f9 !important; border-color: #293548 !important; }
+html[data-theme="dark"] input, html[data-theme="dark"] select, html[data-theme="dark"] textarea { background: #0f172a !important; color: #f8fafc !important; border-color: #334155 !important; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="hdr">
+      <span class="pill">SAMYAK STUDENT DIRECT GATEWAY (EXTERNAL CCF)</span>
+      <h1>Course Completion (CCF) &amp; Certificate Apply</h1>
+      <p>To be filled directly by the Student using Student ID &bull; Counselors / Branch Managers cannot fill on a student's behalf &bull; Helpline: 9.105.106.105</p>
+    </div>
+    <div class="body" id="ccfMainBody">
+      <div class="pipeline-bar">
+        <div class="p-step now">1. Student CCF Apply</div>
+        <div class="p-step">2. Branch Verification</div>
+        <div class="p-step">3. Preparedness &amp; PrintOK</div>
+        <div class="p-step">4. QR Certificate Issued</div>
+      </div>
+
+      <div id="stepLookupBox">
+        <div class="row2">
+          <div>
+            <label class="lbl">Your Student Enrolment ID *</label>
+            <input type="text" id="inEnrolId" placeholder="e.g. 2609-21438" autocomplete="off">
+          </div>
+          <div>
+            <label class="lbl">Registered Mobile Number (Last 4 or Full 10 Digits) *</label>
+            <input type="tel" id="inMobVerify" maxlength="10" placeholder="Last 4 or 10-digit mobile">
+          </div>
+        </div>
+        <button type="button" id="btnVerifyStu" class="btn btn-blue" onclick="verifyStudentNow()">Verify Student ID &amp; Check Eligibility &rarr;</button>
+      </div>
+
+      <div id="stepFormBox" style="display:none;">
+        <div id="stuSummaryBox" class="stu-verified"></div>
+        <div id="stuFeeVerifyBox" class="fee-box"></div>
+
+        <label class="lbl">1. What would you like to submit? *</label>
+        <div class="stage-grid">
+          <button type="button" id="stOptPulse" class="stage-opt" onclick="pickStage('MID_50_PULSE')">
+            <div style="font-size:12.5px;font-weight:900;">&#128202; Ongoing Class Feedback</div>
+            <div style="font-size:11px;opacity:0.85;margin-top:2px;">Mid-course feedback pulse</div>
+          </button>
+          <button type="button" id="stOptCcf" class="stage-opt act" onclick="pickStage('100%_COMPLETION_CCF')">
+            <div style="font-size:12.5px;font-weight:900;">&#127891; 100% CCF &amp; Certificate Apply</div>
+            <div style="font-size:11px;opacity:0.85;margin-top:2px;">Mandatory signed CCF + Fee verification</div>
+          </button>
+        </div>
+
+        <div class="row2" style="margin-top:8px;">
+          <div>
+            <label class="lbl">Course Start Date *</label>
+            <input type="date" id="inStartDate">
+          </div>
+          <div>
+            <label class="lbl">Course Completion Date *</label>
+            <input type="date" id="inFinishDate">
+          </div>
+        </div>
+
+        <div style="margin-top:6px;">
+          <label class="lbl">2. How did you attend classes? *</label>
+          <select id="selBatchMode">
+            <option value="Branch Classroom Batch">Classroom at Center</option>
+            <option value="Online Live Batch">Online Live Classes</option>
+            <option value="Hybrid (Online + Branch Lab)">Online + Center Practice</option>
+            <option value="External Specialist Faculty">Specialist Trainer Batch</option>
+          </select>
+        </div>
+
+        <label class="lbl">3. Your Trainer(s) &amp; Rating *</label>
+        <div id="trainersListZone"></div>
+        <button type="button" class="add-mod-btn" onclick="addTrainerRow()">+ Add Another Module / Trainer</button>
+
+        <label class="lbl">4. Topics Completed So Far *</label>
+        <div class="pct-row" id="pctBtnRow">
+          <button type="button" class="pct-b" onclick="pickPct(25)">25%</button>
+          <button type="button" class="pct-b" onclick="pickPct(50)">50%</button>
+          <button type="button" class="pct-b" onclick="pickPct(75)">75%</button>
+          <button type="button" class="pct-b" onclick="pickPct(90)">Almost Done</button>
+          <button type="button" class="pct-b act" onclick="pickPct(100)">100% Completed</button>
+        </div>
+
+        <label class="lbl">5. Practical Exercises &amp; Class Clarity Rating *</label>
+        <div class="stars" id="starsLabRow">
+          <button type="button" class="star-b" onclick="pickLabStars(1)">1 &#9733;</button>
+          <button type="button" class="star-b" onclick="pickLabStars(2)">2 &#9733;</button>
+          <button type="button" class="star-b" onclick="pickLabStars(3)">3 &#9733;</button>
+          <button type="button" class="star-b" onclick="pickLabStars(4)">4 &#9733;</button>
+          <button type="button" class="star-b act" onclick="pickLabStars(5)">5 &#9733;</button>
+        </div>
+
+        <div id="ccfAttachmentsSection">
+          <div class="upload-card">
+            <label class="lbl" style="margin-top:0;">6. Mandatory Signed CCF Attachment (Signed by Student) *</label>
+            <div style="font-size:11.5px;color:#475569;margin-bottom:6px;">Upload clear photo or PDF of your signed Course Completion Form (CCF). Preview appears below for cross-verification.</div>
+            <input type="file" id="inSignedCcfFile" accept="image/*,.pdf" onchange="handleAttachmentPreview(this, 'ccfSigned')">
+            <div id="prev_ccfSigned" class="preview-box"></div>
+          </div>
+
+          <div class="upload-card" id="feeSsUploadCard">
+            <label class="lbl" style="margin-top:0;" id="feeSsLbl">7. Fee Payment Screenshot / Receipt Verification *</label>
+            <div style="font-size:11.5px;color:#475569;margin-bottom:6px;" id="feeSsHint">Auto-fetched receipts are shown above. Attach payment screenshot/receipt if any final payment proof is pending verification.</div>
+            <input type="file" id="inFeeSsFile" accept="image/*,.pdf" onchange="handleAttachmentPreview(this, 'feeSs')">
+            <div id="prev_feeSs" class="preview-box"></div>
+          </div>
+        </div>
+
+        <label class="lbl">8. Your Feedback on Classes &amp; Practical Projects *</label>
+        <textarea id="inComment" rows="3" placeholder="Share your learning experience and practical project highlights..."></textarea>
+
+        <label id="ccfDeclWrap" style="display:flex;align-items:flex-start;gap:9px;margin-top:13px;padding:10px 12px;border-radius:10px;background:#f0fdf4;border:1px solid #bbf7d0;font-size:12px;font-weight:700;color:#14532d;cursor:pointer;">
+          <input type="checkbox" id="chkCcfConfirm" checked style="width:17px;height:17px;margin-top:2px;">
+          <span>I am the enrolled student and confirm all syllabus modules &amp; practical exercises are 100% completed and signed on my attached CCF.</span>
+        </label>
+
+        <button type="button" id="btnSubmitCcf" class="btn btn-green" onclick="submitCcfNow()">Submit Signed CCF for Branch Verification &rarr;</button>
+      </div>
+      <div id="formStatusMsg" class="msg"></div>
+    </div>
+  </div>
+
+  <script>
+    var BOOT_CCF = __BOOT_CCF_JSON__;
+    var CCF_STATE = {
+      stu: null,
+      stage: BOOT_CCF.prefillStage === 'PULSE' ? 'MID_50_PULSE' : '100%_COMPLETION_CCF',
+      pct: BOOT_CCF.prefillStage === 'PULSE' ? 50 : 100,
+      labStars: 5,
+      directory: [],
+      trainers: [],
+      ccfSignedDataUrl: '',
+      ccfSignedName: '',
+      feeSsDataUrl: '',
+      feeSsName: '',
+      feeAutoFetchedOk: false
+    };
+
+    function escH(s) {
+      return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function showMsg(msg, isOk) {
+      var el = document.getElementById('formStatusMsg');
+      el.className = 'msg ' + (isOk ? 'ok' : 'err');
+      el.style.display = 'block';
+      el.innerHTML = msg;
+    }
+
+    function handleAttachmentPreview(inputEl, slotKey) {
+      var file = inputEl && inputEl.files && inputEl.files[0];
+      var prev = document.getElementById('prev_' + slotKey);
+      if (!file) {
+        if (slotKey === 'ccfSigned') { CCF_STATE.ccfSignedDataUrl = ''; CCF_STATE.ccfSignedName = ''; }
+        else { CCF_STATE.feeSsDataUrl = ''; CCF_STATE.feeSsName = ''; }
+        if (prev) prev.style.display = 'none';
+        return;
+      }
+      var reader = new FileReader();
+      reader.onload = function(ev) {
+        var dataUrl = String(ev.target.result || '');
+        if (slotKey === 'ccfSigned') {
+          CCF_STATE.ccfSignedDataUrl = dataUrl;
+          CCF_STATE.ccfSignedName = file.name;
+        } else {
+          CCF_STATE.feeSsDataUrl = dataUrl;
+          CCF_STATE.feeSsName = file.name;
+        }
+        if (prev) {
+          prev.style.display = 'block';
+          var isImg = /^data:image\//i.test(dataUrl);
+          prev.innerHTML = '<strong>&#9989; Preview Attached:</strong> ' + escH(file.name) + ' (' + Math.round(file.size / 1024) + ' KB)' +
+            (isImg ? '<img src="' + dataUrl + '" alt="Attachment Preview">' : '<div style="margin-top:4px;color:#059669;font-weight:700;">PDF Document Ready for Verification</div>');
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function pickStage(st) {
+      CCF_STATE.stage = st;
+      document.getElementById('stOptPulse').className = 'stage-opt' + (st !== '100%_COMPLETION_CCF' ? ' act' : '');
+      document.getElementById('stOptCcf').className = 'stage-opt' + (st === '100%_COMPLETION_CCF' ? ' act' : '');
+      document.getElementById('ccfDeclWrap').style.display = (st === '100%_COMPLETION_CCF') ? 'flex' : 'none';
+      document.getElementById('ccfAttachmentsSection').style.display = (st === '100%_COMPLETION_CCF') ? 'block' : 'none';
+      if (st === '100%_COMPLETION_CCF') pickPct(100);
+    }
+
+    function pickPct(p) {
+      CCF_STATE.pct = p;
+      var btns = document.querySelectorAll('#pctBtnRow .pct-b');
+      var vals = [25, 50, 75, 90, 100];
+      for (var i = 0; i < btns.length; i++) btns[i].className = 'pct-b' + (vals[i] === p ? ' act' : '');
+    }
+
+    function pickLabStars(n) {
+      CCF_STATE.labStars = n;
+      var btns = document.querySelectorAll('#starsLabRow .star-b');
+      for (var i = 0; i < btns.length; i++) btns[i].className = 'star-b' + ((i + 1) === n ? ' act' : '');
+    }
+
+    function renderTrainersList() {
+      var z = document.getElementById('trainersListZone');
+      var multi = CCF_STATE.trainers.length > 1;
+      z.innerHTML = CCF_STATE.trainers.map(function(tr, idx) {
+        var starBtns = [1,2,3,4,5].map(function(s) {
+          return '<button type="button" class="star-b' + (tr.stars === s ? ' act' : '') + '" onclick="setTrainerStars(' + idx + ',' + s + ')">' + s + ' &#9733;</button>';
+        }).join('');
+        return '<div class="tr-card">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">' +
+            '<span style="font-size:11.5px;font-weight:800;color:#334155;">' + (multi ? ('Module / Trainer #' + (idx + 1)) : 'Assigned Trainer &amp; Subject') + '</span>' +
+            (multi ? '<button type="button" onclick="removeTrainerRow(' + idx + ')" style="border:none;background:none;color:#dc2626;font-size:11.5px;font-weight:800;cursor:pointer;">Remove</button>' : '') +
+          '</div>' +
+          '<input type="text" id="trNameIn_' + idx + '" value="' + escH(tr.name) + '" placeholder="Trainer Name (e.g. JP-KapilChouhan)" oninput="CCF_STATE.trainers[' + idx + '].name=this.value">' +
+          '<div style="margin-top:8px;">' +
+            '<input type="text" value="' + escH(tr.module) + '" placeholder="Module / Subject taught" oninput="CCF_STATE.trainers[' + idx + '].module=this.value" style="font-size:13px;padding:8px 10px;">' +
+          '</div>' +
+          '<div class="stars">' + starBtns + '</div>' +
+        '</div>';
+      }).join('');
+    }
+
+    window.addTrainerRow = function() {
+      CCF_STATE.trainers.push({ name: '', module: '', stars: 5 });
+      renderTrainersList();
+    };
+    window.removeTrainerRow = function(idx) {
+      if (CCF_STATE.trainers.length <= 1) return;
+      CCF_STATE.trainers.splice(idx, 1);
+      renderTrainersList();
+    };
+    window.setTrainerStars = function(idx, s) {
+      CCF_STATE.trainers[idx].stars = s;
+      renderTrainersList();
+    };
+
+    function verifyStudentNow() {
+      var eid = String(document.getElementById('inEnrolId').value || '').trim().toUpperCase();
+      var mob = String(document.getElementById('inMobVerify').value || '').replace(/\D/g, '');
+      if (!eid || mob.length < 4) {
+        showMsg('Please enter your Student Enrolment ID and at least the last 4 digits of your registered mobile number.', false);
+        return;
+      }
+      var btn = document.getElementById('btnVerifyStu');
+      btn.disabled = true; btn.textContent = 'Validating Student ID, Fees & Course Eligibility...';
+      document.getElementById('formStatusMsg').style.display = 'none';
+
+      fetch('/api/v1048/ccf/student-lookup?enrolmentId=' + encodeURIComponent(eid) + '&mobileDigits=' + encodeURIComponent(mob))
+        .then(function(r) { return r.json(); })
+        .then(function(res) {
+          btn.disabled = false; btn.textContent = 'Verify Student ID & Check Eligibility →';
+          if (!res || !res.ok) {
+            showMsg((res && (res.error || res.message)) || 'Could not match Student ID and mobile number. Please check your fee receipt or call 9.105.106.105.', false);
+            return;
+          }
+          CCF_STATE.stu = res;
+          CCF_STATE.feeAutoFetchedOk = Boolean(res.feeAutoFetchedVerified);
+          document.getElementById('stepFormBox').style.display = 'block';
+          document.getElementById('stuSummaryBox').innerHTML =
+            '<strong>&#9989; Verified Student: ' + escH(res.studentName) + '</strong> (' + escH(res.enrolmentId) + ')<br>' +
+            'Branch: <strong>' + escH(res.branch) + '</strong> &bull; Course: <strong>' + escH(res.course) + '</strong>' +
+            (res.minDurationDays ? '<br>Min Course Duration Rule: <strong>' + res.minDurationDays + ' days</strong>' : '');
+
+          var fBox = document.getElementById('stuFeeVerifyBox');
+          var due = Number(res.balanceDueRs || 0);
+          var rcpts = res.autoFetchedReceipts || [];
+          if (due <= 0 && CCF_STATE.feeAutoFetchedOk) {
+            fBox.className = 'fee-box';
+            fBox.innerHTML = '<strong>&#9989; Fees Auto-Fetched &amp; Verified Clear:</strong> Paid ₹' + Number(res.paidFeeRs || 0).toLocaleString('en-IN') + ' / Total ₹' + Number(res.totalFeeRs || 0).toLocaleString('en-IN') + ' (Due: ₹0 &bull; ' + rcpts.length + ' verified receipt(s) fetched automatically). Optional additional Fee SS upload below.';
+            document.getElementById('feeSsLbl').innerHTML = '7. Fee Payment Screenshot / Receipt (Auto-Fetched &#9989; — Optional Extra Upload)';
+          } else {
+            fBox.className = 'fee-box warn';
+            fBox.innerHTML = '<strong>&#9888;&#65039; Fee Payment Proof Verification Required:</strong> Ledger shows Paid ₹' + Number(res.paidFeeRs || 0).toLocaleString('en-IN') + ' / Total ₹' + Number(res.totalFeeRs || 0).toLocaleString('en-IN') + ' (Open Balance: ₹' + due.toLocaleString('en-IN') + '). You MUST attach your Fee Payment Screenshot / Receipt below for verification!';
+            document.getElementById('feeSsLbl').innerHTML = '7. Mandatory Fee Payment Screenshot / Receipt Upload *';
+          }
+
+          if (res.suggestedStartDate) document.getElementById('inStartDate').value = res.suggestedStartDate;
+          if (res.suggestedFinishDate) document.getElementById('inFinishDate').value = res.suggestedFinishDate;
+
+          CCF_STATE.trainers = [{
+            name: res.faculty || '',
+            module: res.course || '',
+            stars: 5
+          }];
+          renderTrainersList();
+        })
+        .catch(function() {
+          btn.disabled = false; btn.textContent = 'Verify Student ID & Check Eligibility →';
+          showMsg('Network error while checking Student ID. Please try again.', false);
+        });
+    }
+
+    function submitCcfNow() {
+      if (!CCF_STATE.stu) return;
+      var cleanTrainers = [];
+      for (var i = 0; i < CCF_STATE.trainers.length; i++) {
+        var nm = String(CCF_STATE.trainers[i].name || '').trim();
+        var md = String(CCF_STATE.trainers[i].module || CCF_STATE.stu.course || '').trim();
+        if (nm) cleanTrainers.push({ facultyName: nm, moduleName: md, stars: CCF_STATE.trainers[i].stars || 5 });
+      }
+      if (!cleanTrainers.length && CCF_STATE.stu.isBrandOwned !== false) {
+        showMsg('Please enter your Trainer name before submitting.', false);
+        return;
+      }
+      var comment = String(document.getElementById('inComment').value || '').trim();
+      if (!comment || comment.length < 3) {
+        showMsg('Please write a brief feedback comment about your classes.', false);
+        return;
+      }
+      if (CCF_STATE.stage === '100%_COMPLETION_CCF') {
+        if (!document.getElementById('chkCcfConfirm').checked) {
+          showMsg('Please tick the student completion confirmation checkbox.', false);
+          return;
+        }
+        if (!CCF_STATE.ccfSignedDataUrl) {
+          showMsg('Mandatory Requirement (R100): Please upload your Signed CCF Form (signed by student) before submitting.', false);
+          return;
+        }
+        if (!CCF_STATE.feeAutoFetchedOk && !CCF_STATE.feeSsDataUrl) {
+          showMsg('Mandatory Requirement (R101): Fees SS could not be auto-verified clear; please attach your Fee Payment Screenshot / Receipt.', false);
+          return;
+        }
+      }
+
+      var b = document.getElementById('btnSubmitCcf');
+      b.disabled = true; b.textContent = 'Validating & Submitting CCF...';
+
+      fetch('/api/v1048/ccf/student-submit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          submittedViaPublicStudentGateway: true,
+          enrolmentId: CCF_STATE.stu.enrolmentId,
+          mobileDigits: String(document.getElementById('inMobVerify').value || '').replace(/\D/g, ''),
+          stage: CCF_STATE.stage,
+          startDate: document.getElementById('inStartDate').value,
+          finishDate: document.getElementById('inFinishDate').value,
+          batchMode: document.getElementById('selBatchMode').value,
+          trainers: cleanTrainers,
+          facultyName: cleanTrainers.map(function(t){ return t.facultyName; }).join(', '),
+          completionPct: CCF_STATE.pct,
+          labStars: CCF_STATE.labStars,
+          comment: comment,
+          ccfSignedAttachment: CCF_STATE.ccfSignedDataUrl,
+          ccfSignedFileName: CCF_STATE.ccfSignedName,
+          feePaymentSsAttachment: CCF_STATE.feeSsDataUrl,
+          feePaymentSsFileName: CCF_STATE.feeSsName
+        })
+      }).then(function(r) { return r.json().then(function(j){ return { status: r.status, body: j }; }); })
+        .then(function( out ) {
+          b.disabled = false; b.textContent = 'Submit Signed CCF for Branch Verification →';
+          var res = out.body;
+          if (!res || !res.ok) {
+            showMsg((res && (res.error || res.message)) || 'Submission blocked by validation rule.', false);
+            return;
+          }
+          document.getElementById('ccfMainBody').innerHTML =
+            '<div class="msg ok" style="display:block;font-size:14px;line-height:1.65;">' +
+              '<div style="font-size:17px;font-weight:900;margin-bottom:6px;">&#127881; CCF Submitted Successfully, ' + escH(CCF_STATE.stu.studentName) + '!</div>' +
+              'Application Reference: <strong>' + escH(res.certUid || res.applicationId) + '</strong><br>' +
+              'Current Pipeline Stage: <strong>' + escH(res.pipelineStage || 'BRANCH_VERIFICATION') + '</strong><br>' +
+              'Fee Verification: <strong>' + escH(res.feeVerificationMode || 'VERIFIED') + '</strong><br><br>' +
+              'Your signed CCF and payment verification have been routed to <strong>Branch Verification</strong>, followed by <strong>Academic Preparedness / PrintOK</strong> and QR Certificate Issuance.' +
+            '</div>';
+        })
+        .catch(function() {
+          b.disabled = false; b.textContent = 'Submit Signed CCF for Branch Verification →';
+          showMsg('Connection error while submitting. Please try again.', false);
+        });
+    }
+
+    try {
+      var sp = new URLSearchParams(window.location.search);
+      var qEid = sp.get('eid') || sp.get('enrolmentId') || (BOOT_CCF && BOOT_CCF.prefillEid) || '';
+      if (qEid) document.getElementById('inEnrolId').value = qEid;
+    } catch (_eQ) {}
+    pickStage(CCF_STATE.stage);
+  </script>
+</body>
+</html>

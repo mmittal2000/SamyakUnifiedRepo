@@ -1,0 +1,524 @@
+/* ==========================================================================
+ * Samyak One Portal — v6.1.0 Clean-Slate Apple Frosted Light-Glass UI Shell
+ * Deterministic Z-Index Ladder:
+ *   100  : Workspace Content Stage (isolated stacking context)
+ *   1000 : Single 64px Apple Shell Header (.top-bar)
+ *   2000 : Role Menu & Account Popovers (mutually exclusive)
+ *   3000 : Active Modal Dialogs (single-modal coordinator)
+ *   4000 : Celebrations & Toast Banners
+ * ========================================================================== */
+
+:root {
+  --v6-accent: #0071e3;
+  --v6-accent-dark: #0051a8;
+  --v6-accent-soft: rgba(0, 113, 227, 0.11);
+  --v6-header-bg: rgba(255, 255, 255, 0.94);
+  --v6-top-stripe: linear-gradient(90deg, #0071e3 0%, #38bdf8 55%, #0f172a 100%);
+  --v6-dock-bg: linear-gradient(180deg, rgba(244, 247, 252, 0.96) 0%, rgba(235, 240, 248, 0.96) 100%);
+  --v6-pill-bg: #eff6ff;
+  --v6-pill-ink: #1d4ed8;
+}
+
+/* 1. Hard Quarantine of ALL Legacy Competing Bars, Duplicate Banners & Floating FABs (incl. smyk267!) */
+html body #wsNav,
+html body #smykIvsWeSwitchV207,
+html body #smykAdminTopFormsBtnV232,
+html body #smyk490HdrAccountViewAsBtn,
+html body #smyk490CommandBar,
+html body #smyk47OwnershipStrip,
+html body #smyk423IconDock,
+html body #smyk39CenterIconDock,
+html body #smyk38TopSmartBar,
+html body #s237GlobalQuickStrip,
+html body #smyk44HdrFlagsBtn,
+html body #smyk44HdrSettingsBtn,
+html body #smyk44NavAdminBtn,
+html body #smyk44NavPartnerBtn,
+html body #smyk461HdrPartnerBtn,
+html body #smyk45HdrSubmittedBtn,
+html body #smyk473HdrOnboardingBtn,
+html body #smyk490HdrCompactBtn,
+html body #smyk490HdrControlBtn,
+html body #smyk510VoiceChip,
+html body #smykMumbaiLiveBadge34,
+html body #smykBottomMomentumDockV176,
+html body #smykRightEdgeTieV239,
+html body #smyk39GreenTieBtn,
+html body #smyk37AcademyEdgeBtn,
+html body #smyk39EdgeGuideBtn,
+html body #smyk48FranLauncherPill,
+html body #smykCompFab277,
+html body #smyk432SubTabDeck,
+html body #smyk41SubMoreBtn,
+html body [id*="smyk267"],
+html body [class*="smyk267"],
+html body .smyk267-pill,
+html body .smyk540-joy-banner,
+html body .smyk540-cheers-ticker,
+html body .top-bar #topHelpFaqBtn,
+html body .top-bar #topAskBuddyGlowBtnV146,
+html body .top-bar #onlinePill,
+html body .top-bar #topQuickMaxBtn,
+html body .top-bar #topAdminSettingsBtnV130 {
+  display: none !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+  opacity: 0 !important;
+  width: 0 !important;
+  height: 0 !important;
+  overflow: hidden !important;
+}
+
+/* 2. Single Clean 64px Grid Top Header — Physically Impossible for Children to Overlap! */
+html body .top-bar {
+  position: relative !important;
+  top: auto !important;
+  left: 0 !important;
+  right: 0 !important;
+  z-index: 1000 !important;
+  min-height: 62px !important;
+  padding: 7px 16px !important;
+  background: var(--v6-header-bg) !important;
+  backdrop-filter: blur(26px) saturate(190%) !important;
+  -webkit-backdrop-filter: blur(26px) saturate(190%) !important;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.08) !important;
+  box-shadow: 0 3px 16px rgba(15, 23, 42, 0.04) !important;
+  display: grid !important;
+  grid-template-columns: auto minmax(0, 1fr) auto !important;
+  align-items: center !important;
+  gap: 12px !important;
+  box-sizing: border-box !important;
+}
+
+html body .top-bar::before {
+  content: "" !important;
+  position: absolute !important;
+  top: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  height: 3px !important;
+  background: var(--v6-top-stripe) !important;
+  pointer-events: none !important;
+}
+
+/* Strict Top-Bar Child Whitelist: ONLY Brand, v6/Apple Dock & Right Controls */
+html body .top-bar > *:not(#topBrandGroupV123):not(#smyk510AppleDockWrap):not(.header-right) {
+  display: none !important;
+}
+html body .top-bar > .header-right {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: flex-end !important;
+  gap: 7px !important;
+  flex-shrink: 0 !important;
+  position: relative !important;
+  z-index: 1005 !important;
+}
+html body .top-bar > .header-right > *:not(#smyk600QuickFindBtn):not(#smyk531GreenTiePill):not(#smyk530AppleProfilePill):not(#topAccountMenuWrap) {
+  display: none !important;
+}
+
+/* Subtle Role-Defined Project Pill beside Brand Logo */
+#smyk600ProjectTag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  background: var(--v6-pill-bg);
+  color: var(--v6-pill-ink);
+  border: 1px solid var(--v6-accent-soft);
+  white-space: nowrap;
+  margin-left: 4px;
+}
+
+/* 3. Center Apple Frosted Light-Glass Role Dock (Zero Clipping, Pinned Unclipped Menu ▾) */
+html body #smyk510AppleDockWrap {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  overflow: visible !important;
+}
+
+html body #smyk510AppleDock {
+  display: inline-flex !important;
+  align-items: center !important;
+  background: var(--v6-dock-bg) !important;
+  border: 1px solid rgba(15, 23, 42, 0.09) !important;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.92) !important;
+  border-radius: 16px !important;
+  padding: 4px 5px !important;
+  gap: 3px !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+}
+
+html body #smyk510AppleDock .smyk610-dock-scroll {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 3px !important;
+  min-width: 0 !important;
+  overflow-x: auto !important;
+  scrollbar-width: none !important;
+}
+html body #smyk510AppleDock .smyk610-dock-scroll::-webkit-scrollbar {
+  display: none !important;
+}
+
+html body #smyk510AppleDock .smyk510-dock-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  flex-shrink: 0 !important;
+  white-space: nowrap !important;
+  background: transparent !important;
+  border: 1px solid transparent !important;
+  color: #1e293b !important;
+  border-radius: 11px !important;
+  padding: 6px 11px !important;
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+  cursor: pointer !important;
+  transition: transform 0.14s ease, background 0.14s ease, color 0.14s ease !important;
+}
+html body #smyk510AppleDock .smyk510-dock-btn:hover {
+  background: rgba(255, 255, 255, 0.88) !important;
+  color: var(--v6-accent) !important;
+  border-color: rgba(15, 23, 42, 0.07) !important;
+}
+html body #smyk510AppleDock .smyk510-dock-btn.active {
+  background: var(--v6-accent) !important;
+  color: #ffffff !important;
+  border-color: var(--v6-accent) !important;
+  box-shadow: 0 3px 10px var(--v6-accent-soft) !important;
+}
+html body #smyk510AppleDock #smyk510MenuBtn {
+  flex-shrink: 0 !important;
+  background: #ffffff !important;
+  border: 1px solid rgba(15, 23, 42, 0.10) !important;
+  color: #0f172a !important;
+  font-weight: 700 !important;
+}
+html body #smyk510AppleDock #smyk510MenuBtn:hover {
+  border-color: var(--v6-accent) !important;
+  color: var(--v6-accent) !important;
+}
+html body #smyk510AppleDock .smyk510-dock-sep {
+  width: 1px !important;
+  height: 20px !important;
+  background: rgba(15, 23, 42, 0.12) !important;
+  margin: 0 2px !important;
+  flex-shrink: 0 !important;
+}
+html body #smyk510AppleDock .smyk610-dock-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 800;
+  background: rgba(15, 23, 42, 0.09);
+  color: #0f172a;
+}
+html body #smyk510AppleDock .smyk510-dock-btn.active .smyk610-dock-badge {
+  background: rgba(255, 255, 255, 0.24);
+  color: #ffffff;
+}
+
+/* 4. Workspace Content Stage Isolation & Clean Executive Card Frame (Zero Heavy Outer Blue Frame!) */
+html body .main-content,
+html body #appWorkspace,
+html body #smyk510TeamActionsPanel,
+html body #smyk510Tasks4DPanel,
+html body #smyk510ExecSalesHero {
+  position: relative !important;
+  z-index: 100 !important;
+  isolation: isolate !important;
+}
+
+html body #smyk510ExecSalesHero {
+  border: 1px solid rgba(15, 23, 42, 0.08) !important;
+  border-top: 1px solid rgba(15, 23, 42, 0.08) !important;
+  border-radius: 18px !important;
+  background: #ffffff !important;
+  box-shadow: 0 6px 24px rgba(15, 23, 42, 0.05) !important;
+  padding: 16px 18px !important;
+  margin: 6px 0 14px 0 !important;
+}
+html body #portalApp,
+html body #genericRichWrap {
+  border-top: none !important;
+  box-shadow: none !important;
+}
+
+/* 5. Clean Popover Layer (z-index: 2000) & Modal Layer (z-index: 3000) */
+html body #smyk510MenuPopover,
+html body #topAccountPopover {
+  position: fixed !important;
+  top: 68px !important;
+  z-index: 2000 !important;
+  max-height: calc(100vh - 84px) !important;
+  overflow-y: auto !important;
+  border: 1px solid rgba(15, 23, 42, 0.10) !important;
+  box-shadow: 0 24px 64px rgba(15, 23, 42, 0.18) !important;
+}
+
+html body #smyk531GreenTieModalBackdrop,
+html body #smyk490AccountModalBackdrop,
+html body #smyk490Partner360Backdrop,
+html body #smyk510VoiceAiBackdrop,
+html body #smyk610Student360Backdrop,
+html body #smyk610EcosystemBackdrop,
+html body #smyk610CameraModalBackdrop,
+html body .smyk-modal-backdrop,
+html body .modal-overlay {
+  z-index: 3000 !important;
+}
+
+/* Role-Themed Subtle Active Accents across Buttons & Segmented Controls */
+html body .smyk510-seg-btn.active,
+html body .smyk510-dept-pill.active,
+html body #subTabsList .sub-tab.active {
+  background: var(--v6-accent) !important;
+  border-color: var(--v6-accent) !important;
+  color: #ffffff !important;
+}
+
+/* Responsive Clean Collapse on Narrow Laptops, Tablets & Phones (Zero Overlapping!) */
+@media (max-width: 1180px) {
+  #smyk600ProjectTag { display: none !important; }
+  html body .top-bar { gap: 8px !important; padding: 6px 10px !important; }
+  html body #smyk510AppleDock .smyk510-dock-btn { padding: 5px 9px !important; font-size: 12px !important; }
+}
+@media (max-width: 760px) {
+  html body .top-bar {
+    grid-template-columns: auto minmax(0, 1fr) auto !important;
+  }
+  html body #topBrandGroupV123 h1 { display: none !important; }
+}
+
+/* === V6.0.0 OPTIMIZATION-TAB JOYFUL UX LAYER === */
+html body .top-bar .header-right > #smyk600QuickFindBtn {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  height: 34px !important;
+  padding: 0 11px !important;
+  border-radius: 999px !important;
+  border: 1px solid rgba(15, 23, 42, 0.12) !important;
+  background: rgba(255, 255, 255, 0.96) !important;
+  color: #1e293b !important;
+  font-size: 12.3px !important;
+  font-weight: 600 !important;
+  cursor: pointer !important;
+  white-space: nowrap !important;
+  transition: all 0.15s ease !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+}
+html body .top-bar .header-right > #smyk600QuickFindBtn:hover {
+  border-color: var(--v6-accent) !important;
+  color: var(--v6-accent) !important;
+  background: #ffffff !important;
+  transform: translateY(-1px);
+}
+#smyk600QuickFindBtn kbd {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: rgba(15, 23, 42, 0.06);
+  color: #475569;
+}
+
+/* Compact Inline Single-Line Daily Energy & Did-You-Know Ribbon */
+#smyk600EnergyRibbon {
+  position: relative !important;
+  z-index: 120 !important;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 8px 16px 4px 16px;
+  padding: 7px 14px;
+  border-radius: 12px;
+  background: linear-gradient(90deg, var(--v6-accent-soft, #eef6ff) 0%, #ffffff 55%, #f8fafc 100%);
+  border: 1px solid rgba(15, 23, 42, 0.07);
+  border-left: 3.5px solid var(--v6-accent, #0071e3);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", sans-serif;
+  font-size: 12.5px;
+  color: #1e293b;
+}
+#smyk600EnergyRibbon.smyk600-collapsed {
+  display: none !important;
+}
+.smyk600-energy-left {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+  min-width: 0;
+  flex: 1 1 320px;
+}
+.smyk600-energy-greet {
+  font-weight: 700;
+  color: #0f172a;
+  white-space: nowrap;
+}
+.smyk600-energy-tip {
+  color: #334155;
+  line-height: 1.35;
+}
+.smyk600-energy-tip strong {
+  color: var(--v6-accent, #0071e3);
+}
+.smyk600-energy-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.smyk600-energy-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 11.8px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.14s ease;
+}
+.smyk600-energy-btn:hover {
+  border-color: var(--v6-accent, #0071e3);
+  color: var(--v6-accent, #0071e3);
+}
+.smyk600-energy-btn.pride {
+  background: var(--v6-accent, #0071e3);
+  border-color: var(--v6-accent, #0071e3);
+  color: #ffffff;
+}
+.smyk600-energy-close {
+  border: none;
+  background: transparent;
+  color: #64748b;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 2px 5px;
+  border-radius: 6px;
+}
+
+/* Spotlight Quick-Find Command Palette (Z-Index 3000 Single-Modal Coordinated) */
+#smyk600CmdPaletteBackdrop {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 3000 !important;
+  background: rgba(15, 23, 42, 0.42) !important;
+  backdrop-filter: blur(6px) !important;
+  -webkit-backdrop-filter: blur(6px) !important;
+  display: none;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 80px;
+}
+#smyk600CmdPaletteBackdrop.open {
+  display: flex !important;
+}
+#smyk600CmdPaletteModal {
+  width: min(580px, calc(100vw - 28px));
+  max-height: calc(100vh - 130px);
+  background: #ffffff;
+  border-radius: 18px;
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.22);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.smyk600-qf-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 13px 16px;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+}
+#smyk600QuickFindInput {
+  flex: 1;
+  border: none;
+  outline: none;
+  font-size: 15px;
+  font-weight: 500;
+  color: #0f172a;
+  background: transparent;
+}
+.smyk600-qf-list {
+  overflow-y: auto;
+  padding: 8px;
+  max-height: 380px;
+}
+.smyk600-qf-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: none;
+  border-radius: 11px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  color: #0f172a;
+  font-size: 13.5px;
+  font-weight: 600;
+  transition: background 0.12s ease;
+}
+.smyk600-qf-item:hover,
+.smyk600-qf-item:focus {
+  background: var(--v6-accent-soft, #eef6ff);
+  color: var(--v6-accent, #0071e3);
+  outline: none;
+}
+.smyk600-qf-cat {
+  font-size: 11px;
+  font-weight: 600;
+  color: #64748b;
+  background: rgba(15, 23, 42, 0.05);
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+.smyk600-qf-foot {
+  padding: 8px 16px;
+  font-size: 11.5px;
+  color: #64748b;
+  background: #f8fafc;
+  border-top: 1px solid rgba(15, 23, 42, 0.06);
+  display: flex;
+  justify-content: space-between;
+}
+
+/* Hard #toast Visibility & Z-Index 4000 Guarantee (Never Hidden Behind Modals!) */
+html body #toast,
+html body .toast-notification {
+  z-index: 4000 !important;
+  pointer-events: auto !important;
+}
+@media (max-width: 720px) {
+  #smyk600QuickFindBtn kbd { display: none !important; }
+  #smyk600EnergyRibbon { margin: 6px 10px 4px 10px; padding: 7px 10px; }
+}

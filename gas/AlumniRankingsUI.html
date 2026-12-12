@@ -1,0 +1,1274 @@
+<!-- SAMYAK ONE PORTAL — MODULAR ALUMNI RANKINGS LEADERBOARD (AlumniRankingsUI.html) -->
+<style>
+  .ar-wrap { margin-bottom: 16px; }
+  .ar-panel {
+    background: #fff;
+    border: 1.5px solid #cbd5e1;
+    border-top: 5px solid #f59e0b;
+    border-radius: 12px;
+    padding: 16px 18px;
+    box-shadow: 0 6px 18px rgba(11, 31, 68, 0.06);
+  }
+  .ar-head {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 10px; flex-wrap: wrap; margin-bottom: 12px;
+    border-bottom: 1.5px solid #e2e8f0; padding-bottom: 10px;
+  }
+  .ar-head h3 { margin: 0; font-size: 15px; font-weight: 800; color: #0b1f44; display: flex; align-items: center; gap: 7px; }
+  .ar-head-sub { font-size: 11.5px; color: #475569; font-weight: 600; margin-top: 2px; }
+  .ar-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .ar-search { width: 210px !important; padding: 5px 9px !important; font-size: 12px !important; }
+
+  .ar-kpis {
+    display: grid; grid-template-columns: repeat(5, 1fr); gap: 9px; margin-bottom: 14px;
+  }
+  @media (max-width: 960px) { .ar-kpis { grid-template-columns: repeat(3, 1fr); } }
+  @media (max-width: 600px) { .ar-kpis { grid-template-columns: repeat(2, 1fr); } }
+
+  .ar-kpi {
+    background: #f8fafc; border: 1px solid #cbd5e1; border-left: 4px solid #0b1f44;
+    border-radius: 8px; padding: 8px 11px;
+  }
+  .ar-kpi.nps { border-left-color: #15803d; background: #f0fdf4; }
+  .ar-kpi.pl { border-left-color: #1d4ed8; background: #eff6ff; }
+  .ar-kpi.up { border-left-color: #ea580c; background: #fff7ed; }
+  .ar-kpi.ref { border-left-color: #7c3aed; background: #f5f3ff; }
+  .ar-kpi-lbl { font-size: 10px; font-weight: 800; color: #475569; text-transform: uppercase; letter-spacing: 0.3px; }
+  .ar-kpi-val { font-size: 19px; font-weight: 900; color: #0b1f44; margin-top: 2px; }
+
+  .ar-boards {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px;
+  }
+  @media (max-width: 1040px) { .ar-boards { grid-template-columns: 1fr; } }
+
+  .ar-board {
+    border: 1px solid #cbd5e1; border-radius: 10px; overflow: hidden; background: #fff;
+    display: flex; flex-direction: column;
+  }
+  .ar-board-hdr {
+    padding: 9px 12px; font-size: 12.5px; font-weight: 800; color: #fff;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .ar-board-hdr.fac { background: linear-gradient(135deg, #0b1f44, #1d4ed8); }
+  .ar-board-hdr.br { background: linear-gradient(135deg, #0f766e, #15803d); }
+  .ar-board-hdr.crs { background: linear-gradient(135deg, #b45309, #ea580c); }
+
+  .ar-board-body { max-height: 310px; overflow-y: auto; }
+  .ar-row {
+    display: grid; grid-template-columns: 34px 1fr 94px; align-items: center; gap: 8px;
+    padding: 8px 10px; border-bottom: 1px solid #f1f5f9; font-size: 12px;
+  }
+  .ar-row:last-child { border-bottom: none; }
+  .ar-row:hover { background: #f8fafc; }
+
+  .ar-rank-badge {
+    width: 26px; height: 26px; border-radius: 50%; background: #e2e8f0; color: #334155;
+    display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 11.5px;
+  }
+  .ar-rank-badge.r1 { background: #fef3c7; color: #b45309; border: 1.5px solid #f59e0b; }
+  .ar-rank-badge.r2 { background: #f1f5f9; color: #475569; border: 1.5px solid #94a3b8; }
+  .ar-rank-badge.r3 { background: #ffedd5; color: #9a3412; border: 1.5px solid #fb923c; }
+
+  .ar-name { font-weight: 800; color: #0f172a; line-height: 1.25; }
+  .ar-sub { font-size: 10.5px; color: #64748b; margin-top: 1px; }
+  .ar-score-wrap { text-align: right; }
+  .ar-score { font-weight: 900; font-size: 13px; color: #0b1f44; }
+  .ar-stars { font-size: 11px; color: #f59e0b; letter-spacing: 0.5px; }
+  .ar-cnt { font-size: 10px; color: #64748b; font-weight: 700; }
+
+  .ar-empty {
+    padding: 20px 14px; text-align: center; color: #475569; font-size: 12.5px; line-height: 1.55;
+  }
+</style>
+
+<script>
+  var arState = {
+    cacheBySlot: {}
+  };
+
+  function ensureRankingsSlot(panelId, beforeElId, slotId) {
+    var slot = document.getElementById(slotId);
+    if (slot) return slot;
+    var panel = document.getElementById(panelId);
+    var beforeEl = document.getElementById(beforeElId);
+    if (!panel || !beforeEl || !beforeEl.parentNode) return null;
+    slot = document.createElement('div');
+    slot.id = slotId;
+    slot.className = 'ar-wrap';
+    beforeEl.parentNode.insertBefore(slot, beforeEl);
+    return slot;
+  }
+
+  function renderStarIcons(avgVal) {
+    var full = Math.round(Number(avgVal) || 0);
+    var out = '';
+    for (var i = 1; i <= 5; i++) out += (i <= full ? '&#9733;' : '&#9734;');
+    return out;
+  }
+
+  function renderRankRows(list, searchQuery, minReviews) {
+    var q = cleanText(searchQuery).toLowerCase();
+    var minC = parseInt(minReviews, 10) || 1;
+    var filtered = (list || []).filter(function(item) {
+      if (item.count < minC) return false;
+      if (q && (String(item.name || '') + ' ' + String(item.sub || '')).toLowerCase().indexOf(q) === -1) return false;
+      return true;
+    });
+
+    if (!filtered.length) {
+      return '<div class="ar-empty">No ratings match this filter yet.</div>';
+    }
+
+    return filtered.slice(0, 25).map(function(item, idx) {
+      var rankNum = idx + 1;
+      var medal = rankNum === 1 ? '&#129351;' : (rankNum === 2 ? '&#129352;' : (rankNum === 3 ? '&#129353;' : rankNum));
+      var rCls = rankNum <= 3 ? (' r' + rankNum) : '';
+      var scoreColor = item.avg >= 4.5 ? '#15803d' : (item.avg < 3.5 ? '#b91c1c' : '#0b1f44');
+      return '<div class="ar-row">' +
+        '<div class="ar-rank-badge' + rCls + '">' + medal + '</div>' +
+        '<div><div class="ar-name">' + esc(item.name) + '</div>' + (item.sub ? '<div class="ar-sub">' + esc(item.sub) + '</div>' : '') + '</div>' +
+        '<div class="ar-score-wrap"><div class="ar-score" style="color:' + scoreColor + ';">' + item.avg.toFixed(2) + ' / 5</div><div class="ar-stars">' + renderStarIcons(item.avg) + '</div><div class="ar-cnt">' + item.count + ' rating' + (item.count === 1 ? '' : 's') + '</div></div>' +
+        '</div>';
+    }).join('');
+  }
+
+  function renderRankingsCard(slotId, res, branchLabel) {
+    var slot = document.getElementById(slotId);
+    if (!slot) return;
+    arState.cacheBySlot[slotId] = { res: res, branchLabel: branchLabel };
+
+    var k = (res && res.kpis) || { responses: 0, nps: 0, placementReady: 0, upsells: 0, referrals: 0 };
+    var npsSign = k.nps > 0 ? '+' : '';
+    var npsColor = k.nps >= 50 ? '#15803d' : (k.nps < 0 ? '#b91c1c' : '#b45309');
+    var qId = slotId + '_q', mId = slotId + '_min';
+    var qVal = document.getElementById(qId) ? document.getElementById(qId).value : '';
+    var mVal = document.getElementById(mId) ? document.getElementById(mId).value : '1';
+    var previewUrl = BOOT.execUrl ? (BOOT.execUrl + '?alumni=SAMPLE') : '';
+
+    var bodyHtml = '';
+    if (!k.responses) {
+      bodyHtml =
+        '<div class="ar-empty">' +
+          '<strong>No Alumni Hub submissions recorded yet' + (branchLabel && branchLabel !== 'ALL' ? (' for ' + esc(branchLabel)) : '') + '.</strong><br>' +
+          'As soon as students click the Alumni Career &amp; Rewards link from your Certificate WhatsApp or Email, their Faculty, Branch, Course, NPS, Placement Consent, and Referral data will rank live here.' +
+          (previewUrl ? ('<div style="margin-top:10px;"><a class="btn btn-primary" style="text-decoration:none;padding:6px 14px;font-size:12px;" href="' + esc(previewUrl) + '" target="_blank">Preview Student Alumni Career Hub &nearr;</a></div>') : '') +
+        '</div>';
+    } else {
+      bodyHtml =
+        '<div class="ar-boards">' +
+          '<div class="ar-board">' +
+            '<div class="ar-board-hdr fac"><span>&#127942; Faculty Leaderboard</span><span>' + (res.facultyRanks || []).length + '</span></div>' +
+            '<div class="ar-board-body" id="' + slotId + '_fac">' + renderRankRows(res.facultyRanks, qVal, mVal) + '</div>' +
+          '</div>' +
+          '<div class="ar-board">' +
+            '<div class="ar-board-hdr br"><span>&#127970; Branch Leaderboard</span><span>' + (res.branchRanks || []).length + '</span></div>' +
+            '<div class="ar-board-body" id="' + slotId + '_br">' + renderRankRows(res.branchRanks, qVal, mVal) + '</div>' +
+          '</div>' +
+          '<div class="ar-board">' +
+            '<div class="ar-board-hdr crs"><span>&#128218; Course Satisfaction Rank</span><span>' + (res.courseRanks || []).length + '</span></div>' +
+            '<div class="ar-board-body" id="' + slotId + '_crs">' + renderRankRows(res.courseRanks, qVal, mVal) + '</div>' +
+          '</div>' +
+        '</div>';
+    }
+
+    slot.innerHTML =
+      '<div class="ar-panel">' +
+        '<div class="ar-head">' +
+          '<div>' +
+            '<h3>&#127942; Alumni Quality Rankings, NPS &amp; Placement Pulse</h3>' +
+            '<div class="ar-head-sub">Live Faculty, Branch &amp; Course Satisfaction Leaderboard from Alumni_Career_&amp;_Rankings' + (branchLabel && branchLabel !== 'ALL' ? (' &bull; Filtered: ' + esc(branchLabel)) : '') + '</div>' +
+          '</div>' +
+          '<div class="ar-controls">' +
+            '<input type="text" id="' + qId + '" class="ar-search" value="' + esc(qVal) + '" placeholder="Filter faculty, branch, course..." oninput="filterRankingsSlot(\'' + slotId + '\')">' +
+            '<select id="' + mId + '" style="width:auto;padding:5px 8px;font-size:12px;font-weight:700;" onchange="filterRankingsSlot(\'' + slotId + '\')">' +
+              '<option value="1"' + (mVal === '1' ? ' selected' : '') + '>All (1+ Ratings)</option>' +
+              '<option value="3"' + (mVal === '3' ? ' selected' : '') + '>Min 3 Ratings</option>' +
+              '<option value="5"' + (mVal === '5' ? ' selected' : '') + '>Min 5 Ratings</option>' +
+            '</select>' +
+          '</div>' +
+        '</div>' +
+        '<div class="ar-kpis">' +
+          '<div class="ar-kpi"><div class="ar-kpi-lbl">Alumni Responses</div><div class="ar-kpi-val">' + k.responses.toLocaleString('en-IN') + '</div></div>' +
+          '<div class="ar-kpi nps"><div class="ar-kpi-lbl">Net Promoter Score</div><div class="ar-kpi-val" style="color:' + npsColor + ';">' + npsSign + k.nps + '</div></div>' +
+          '<div class="ar-kpi pl"><div class="ar-kpi-lbl">Placement Consented</div><div class="ar-kpi-val" style="color:#1d4ed8;">' + k.placementReady.toLocaleString('en-IN') + '</div></div>' +
+          '<div class="ar-kpi up"><div class="ar-kpi-lbl">Upsell Enquiries</div><div class="ar-kpi-val" style="color:#ea580c;">' + k.upsells.toLocaleString('en-IN') + '</div></div>' +
+          '<div class="ar-kpi ref"><div class="ar-kpi-lbl">Friend Referrals</div><div class="ar-kpi-val" style="color:#7c3aed;">' + k.referrals.toLocaleString('en-IN') + '</div></div>' +
+        '</div>' +
+        bodyHtml +
+      '</div>';
+  }
+
+  function filterRankingsSlot(slotId) {
+    var saved = arState.cacheBySlot[slotId];
+    if (!saved || !saved.res) return;
+    var qVal = document.getElementById(slotId + '_q') ? document.getElementById(slotId + '_q').value : '';
+    var mVal = document.getElementById(slotId + '_min') ? document.getElementById(slotId + '_min').value : '1';
+    var fEl = document.getElementById(slotId + '_fac'), bEl = document.getElementById(slotId + '_br'), cEl = document.getElementById(slotId + '_crs');
+    if (fEl) fEl.innerHTML = renderRankRows(saved.res.facultyRanks, qVal, mVal);
+    if (bEl) bEl.innerHTML = renderRankRows(saved.res.branchRanks, qVal, mVal);
+    if (cEl) cEl.innerHTML = renderRankRows(saved.res.courseRanks, qVal, mVal);
+  }
+
+  function fetchAndRenderRankingsSlot(panelId, beforeElId, slotId, branchVal) {
+    var slot = ensureRankingsSlot(panelId, beforeElId, slotId);
+    if (!slot || !state.user) return;
+    slot.innerHTML = '<div class="ar-panel"><div class="ar-empty">Loading live Faculty, Branch &amp; Course Rankings...</div></div>';
+
+    google.script.run
+      .withSuccessHandler(function(res) {
+        renderRankingsCard(slotId, res, branchVal || 'ALL');
+      })
+      .withFailureHandler(function(err) {
+        slot.innerHTML = '<div class="ar-panel"><div class="ar-empty" style="color:#b91c1c;">' + esc(friendlyErrorMessage(err)) + '</div></div>';
+      })
+      .getAlumniRankingsSummary(state.creds, branchVal || 'ALL');
+  }
+
+  // Non-destructive hooks into Feedback Charts & Founder's View
+  (function() {
+    var _origFeedback = window.loadCertFeedbackStats;
+    window.loadCertFeedbackStats = function() {
+      if (typeof _origFeedback === 'function') _origFeedback.apply(this, arguments);
+      var br = document.getElementById('cfBranchSel') ? (document.getElementById('cfBranchSel').value || 'ALL') : 'ALL';
+      fetchAndRenderRankingsSlot('certFeedbackPanel', 'cfStatsBody', 'arSlotFeedback', br);
+    };
+
+    var _origFounder = window.loadFounderAnalytics;
+    window.loadFounderAnalytics = function(brOpt) {
+      if (typeof _origFounder === 'function') _origFounder.apply(this, arguments);
+      var sel = document.getElementById('founderBranchSelect');
+      var br = (brOpt !== undefined) ? brOpt : (sel ? (sel.value || 'ALL') : 'ALL');
+      fetchAndRenderRankingsSlot('founderPanel', 'founderBody', 'arSlotFounder', br);
+    };
+  })();
+</script>
+
+<!-- === SAMYAK PLACEMENT DRIVE MODULE (v13.0 — Student Sheet -> Placement Tab, QR Poster & 15s Expert Checklist) === -->
+<style>
+  .smyk-imode-pill-v99.placement-pill-v13 {
+    background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%);
+    border: 1.5px solid #2563eb;
+    color: #1e3a8a;
+    font-weight: 900;
+  }
+  .smyk-imode-pill-v99.placement-pill-v13.active {
+    background: linear-gradient(135deg, #0b1f44 0%, #1d4ed8 100%);
+    border-color: #0b1f44;
+    color: #ffffff;
+  }
+  .plv13-wrap {
+    padding: 12px 16px 40px;
+    overflow-y: auto;
+    flex: 1;
+    background: #f8fafc;
+  }
+  .plv13-topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 10px; flex-wrap: wrap; background: #ffffff; border: 1.5px solid #cbd5e1;
+    border-left: 5px solid #1d4ed8; border-radius: 12px; padding: 12px 15px; margin-bottom: 12px;
+  }
+  .plv13-kpis {
+    display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; margin-bottom: 12px;
+  }
+  @media (max-width: 1200px) { .plv13-kpis { grid-template-columns: repeat(4, 1fr); } }
+  @media (max-width: 680px) { .plv13-kpis { grid-template-columns: repeat(2, 1fr); } }
+  .plv13-kpi {
+    background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 10px; padding: 9px 11px;
+    cursor: pointer; transition: 0.14s;
+  }
+  .plv13-kpi:hover, .plv13-kpi.active {
+    border-color: #1d4ed8; box-shadow: 0 4px 12px rgba(29, 78, 216, 0.14); transform: translateY(-1px);
+  }
+  .plv13-kpi-lbl { font-size: 10px; font-weight: 800; color: #475569; text-transform: uppercase; }
+  .plv13-kpi-val { font-size: 20px; font-weight: 900; color: #0b1f44; margin-top: 2px; }
+  .plv13-seg-box {
+    background: #ffffff; border: 1px solid #cbd5e1; border-radius: 12px; padding: 10px 14px; margin-bottom: 12px;
+  }
+  .plv13-br-chips {
+    display: flex; gap: 7px; overflow-x: auto; padding-bottom: 4px;
+  }
+  .plv13-br-chip {
+    border: 1px solid #cbd5e1; background: #f8fafc; border-radius: 9px; padding: 6px 10px;
+    font-size: 11.5px; cursor: pointer; white-space: nowrap; font-weight: 700; color: #1e293b;
+  }
+  .plv13-br-chip.active { background: #0b1f44; color: #fff; border-color: #0b1f44; }
+  .plv13-table-wrap {
+    background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 12px; overflow: auto; max-height: 62vh;
+  }
+  .plv13-tbl { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .plv13-tbl th {
+    position: sticky; top: 0; z-index: 2; background: #0b1f44; color: #fff;
+    padding: 9px 10px; text-align: left; font-size: 11px; white-space: nowrap;
+  }
+  .plv13-tbl td { padding: 8px 10px; border-bottom: 1px solid #e2e8f0; vertical-align: middle; }
+  .plv13-tbl tr:hover td { background: #f8fafc; }
+  .plv13-chip-grid { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 6px; }
+  .plv13-chk-pill {
+    padding: 7px 12px; border-radius: 999px; border: 1.5px solid #cbd5e1; background: #f8fafc;
+    font-size: 12px; font-weight: 800; color: #334155; cursor: pointer; user-select: none;
+  }
+  .plv13-chk-pill.sel { background: #fef3c7; border-color: #d97706; color: #92400e; }
+  .plv13-out-pill {
+    padding: 8px 12px; border-radius: 10px; border: 1.5px solid #cbd5e1; background: #fff;
+    font-size: 12px; font-weight: 800; cursor: pointer;
+  }
+  .plv13-out-pill.sel { background: #0b1f44; color: #fff; border-color: #0b1f44; }
+  .plv132-login-banner {
+    background: linear-gradient(135deg, #0b1f44 0%, #1e3a8a 60%, #1d4ed8 100%);
+    color: #ffffff;
+    border-bottom: 3px solid #f59e0b;
+    padding: 9px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    flex-shrink: 0;
+    box-shadow: 0 4px 12px rgba(11, 31, 68, 0.16);
+  }
+  .plv132-banner-txt {
+    font-size: 12px;
+    line-height: 1.45;
+    color: #f8fafc;
+    flex: 1;
+    min-width: 260px;
+  }
+  .plv132-banner-badge {
+    display: inline-block;
+    background: #fbbf24;
+    color: #0f172a;
+    font-weight: 900;
+    font-size: 10.5px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    margin-right: 6px;
+    text-transform: uppercase;
+  }
+  .plv132-banner-actions {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex-wrap: wrap;
+  }
+
+</style>
+
+<script>
+  var plDriveStateV13 = {
+    data: null,
+    driveDate: '',
+    statusFilter: 'VISITED',
+    branchFilter: 'ALL',
+    search: '',
+    panelPin: '',
+    evalTarget: null,
+    selectedOutcome: 'Shortlisted (Round 2)',
+    selectedImprove: {},
+    selectedRating: 4,
+    fastBatchMode: false,
+    batchDrafts: {}
+  };
+
+  function ensurePlacementDriveDomV13_() {
+    var modeBar = document.getElementById('stuSheetModeBarV99');
+    if (modeBar) {
+      var pillBox = modeBar.querySelector('.smyk-inner-mode-pills-v99');
+      var existingPlPill = document.getElementById('stuMode_placement_drive');
+      if (existingPlPill && state && state.user) {
+        existingPlPill.style.display = isCurrentUserInJaipurDriveScopeV133_() ? 'inline-flex' : 'none';
+      }
+      if (pillBox && !existingPlPill) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.id = 'stuMode_placement_drive';
+        btn.className = 'smyk-imode-pill-v99 placement-pill-v13';
+        btn.setAttribute('onclick', "switchSubTab('placement_drive')");
+        btn.setAttribute('data-help-title', 'Placement Drive Live Tracker');
+        btn.setAttribute('data-help-body', 'QR Gate Check-In (Zero-Due + DOJ verified), Branch-Wise Turnout vs Absentees, 15-Sec Expert Quick Checklist & Final Interview Outcomes.');
+        btn.innerHTML = '&#128188; Placement <span id="plDriveLiveCntV13" style="background:#1d4ed8;color:#fff;border-radius:999px;padding:1px 6px;font-size:10px;margin-left:3px;">Live</span>';
+        var fbBtn = document.getElementById('stuMode_cert_feedback');
+        if (fbBtn && fbBtn.parentNode === pillBox) pillBox.insertBefore(btn, fbBtn);
+        else pillBox.appendChild(btn);
+      }
+    }
+
+    var appEl = document.getElementById('portalApp');
+    if (appEl && !document.getElementById('placementDrivePanelV13')) {
+      var panel = document.createElement('div');
+      panel.id = 'placementDrivePanelV13';
+      panel.className = 'plv13-wrap';
+      panel.style.display = 'none';
+      appEl.appendChild(panel);
+    }
+
+    if (!document.getElementById('plDriveEvalModalV13')) {
+      var mod = document.createElement('div');
+      mod.id = 'plDriveEvalModalV13';
+      mod.className = 'modal-backdrop';
+      mod.style.display = 'none';
+      mod.innerHTML = '<div class="modal" style="max-width:640px;width:95%;"><div id="plDriveEvalModalBodyV13"></div></div>';
+      document.body.appendChild(mod);
+    }
+  }
+
+  function installPlacementDrivePortalHooksV13_() {
+    if (window.__smykPlacementDriveV13Installed) return;
+    window.__smykPlacementDriveV13Installed = true;
+    ensurePlacementDriveDomV13_();
+
+    var _origSyncNested = window.syncNestedModeBarsV99_;
+    if (typeof _origSyncNested === 'function') {
+      window.syncNestedModeBarsV99_ = function(subId) {
+        ensurePlacementDriveDomV13_();
+        _origSyncNested.apply(this, arguments);
+        if (state.workspace === 'ops' && subId === 'placement_drive') {
+          var stuBar = document.getElementById('stuSheetModeBarV99');
+          if (stuBar) stuBar.style.display = 'flex';
+          var subBtn = document.getElementById('sub_students');
+          if (subBtn) subBtn.classList.add('active');
+        }
+        var plBtn = document.getElementById('stuMode_placement_drive');
+        if (plBtn) plBtn.classList.toggle('active', subId === 'placement_drive');
+      };
+    }
+
+    var _origLock = window.enforceSingleViewLockV71;
+    if (typeof _origLock === 'function') {
+      window.enforceSingleViewLockV71 = function() {
+        if (state.workspace === 'ops' && state.subTab === 'placement_drive') {
+          var stuBar = document.getElementById('stuSheetModeBarV99');
+          if (stuBar) stuBar.style.display = 'flex';
+          var pEl = document.getElementById('placementDrivePanelV13');
+          if (pEl) pEl.style.display = 'block';
+          return;
+        }
+        return _origLock.apply(this, arguments);
+      };
+    }
+
+    var _origSwitchSub = window.switchSubTab;
+    if (typeof _origSwitchSub === 'function') {
+      window.switchSubTab = function(subId) {
+        ensurePlacementDriveDomV13_();
+        if (subId === 'placement_drive') {
+          state.subTab = 'placement_drive';
+          if (typeof closeAllSleekPopoversV83 === 'function') closeAllSleekPopoversV83();
+          if (typeof syncSleekKpiStripVisibilityV83 === 'function') syncSleekKpiStripVisibilityV83(state.workspace, subId);
+          document.querySelectorAll('#subTabsList .subtab-pill').forEach(function(b) { b.classList.remove('active'); });
+          var sBtn = document.getElementById('sub_students');
+          if (sBtn) sBtn.classList.add('active');
+          if (typeof hideAllContentViews === 'function') hideAllContentViews();
+          if (typeof window.syncNestedModeBarsV99_ === 'function') window.syncNestedModeBarsV99_(subId);
+          var fBar = document.getElementById('formulaBar'); if (fBar) fBar.style.display = 'none';
+          var sFoot = document.getElementById('sheetFooter'); if (sFoot) sFoot.style.display = 'none';
+          var panel = document.getElementById('placementDrivePanelV13');
+          if (panel) panel.style.display = 'block';
+          loadPlacementDriveDashboardV13(false);
+          return;
+        }
+        return _origSwitchSub.apply(this, arguments);
+      };
+    }
+  }
+
+  installPlacementDrivePortalHooksV13_();
+  window.addEventListener('DOMContentLoaded', installPlacementDrivePortalHooksV13_);
+  setInterval(ensurePlacementDriveDomV13_, 2500);
+
+  function loadPlacementDriveDashboardV13(forceRefresh) {
+    var panel = document.getElementById('placementDrivePanelV13');
+    if (!panel || !state.user) return;
+    if (!plDriveStateV13.data || forceRefresh) {
+      panel.innerHTML = '<div style="padding:36px;text-align:center;font-weight:800;color:#0b1f44;">Loading Live Placement Drive Attendance, Zero-Due Eligibility &amp; Branch Segregation...</div>';
+    }
+    google.script.run
+      .withSuccessHandler(function(res) {
+        plDriveStateV13.data = res;
+        if (!plDriveStateV13.driveDate) plDriveStateV13.driveDate = res.activeDate || '';
+        var badge = document.getElementById('plDriveLiveCntV13');
+        if (badge && res.kpis) badge.textContent = String(res.kpis.visited || 0);
+        renderPlacementDrivePanelV13();
+      })
+      .withFailureHandler(function(err) {
+        panel.innerHTML = '<div style="padding:24px;color:#b91c1c;font-weight:800;">' + esc(friendlyErrorMessage(err)) + '</div>';
+      })
+      .getPlacementDriveDashboardV13(state.creds, {
+        driveDate: plDriveStateV13.driveDate,
+        panelPin: plDriveStateV13.panelPin,
+        forceRefresh: Boolean(forceRefresh)
+      });
+  }
+
+  function setPlStatusFilterV13(st) {
+    plDriveStateV13.statusFilter = st;
+    renderPlacementDrivePanelV13();
+  }
+
+  function setPlBranchFilterV13(br) {
+    plDriveStateV13.branchFilter = (plDriveStateV13.branchFilter === br) ? 'ALL' : br;
+    renderPlacementDrivePanelV13();
+  }
+
+  function renderPlacementDrivePanelV13() {
+    var panel = document.getElementById('placementDrivePanelV13');
+    var res = plDriveStateV13.data;
+    if (!panel || !res) return;
+    var k = res.kpis || {};
+    var sf = plDriveStateV13.statusFilter;
+    var bf = plDriveStateV13.branchFilter;
+    var qLow = cleanText(plDriveStateV13.search).toLowerCase();
+
+    var dateOpts = (res.availableDates || [res.activeDate]).map(function(d) {
+      return '<option value="' + esc(d) + '"' + (d === res.activeDate ? ' selected' : '') + '>' + esc(d) + '</option>';
+    }).join('') + '<option value="ALL"' + (res.activeDate === 'ALL' ? ' selected' : '') + '>All Drives</option>';
+
+    var filtered = (res.records || []).filter(function(r) {
+      if (bf !== 'ALL' && r.branch !== bf) return false;
+      if (sf === 'VISITED' && r.rowType !== 'VISITED') return false;
+      if (sf === 'ABSENT' && r.rowType !== 'ABSENT') return false;
+      if (sf === 'HOLD_DUE' && r.rowType !== 'HOLD_DUE') return false;
+      if (sf === 'PENDING_EVAL' && (r.rowType !== 'VISITED' || r.interviewOutcome.toLowerCase().indexOf('pending') === -1)) return false;
+      if (sf === 'SELECTED' && (r.interviewOutcome.toLowerCase().indexOf('selected') === -1 && r.interviewOutcome.toLowerCase().indexOf('shortlisted') === -1)) return false;
+      if (sf === 'IMPROVE' && (r.interviewOutcome.toLowerCase().indexOf('improve') === -1 && (!r.improveChecklist || !r.improveChecklist.length))) return false;
+      if (qLow) {
+        var hay = (r.tokenNo + ' ' + r.studentId + ' ' + r.studentName + ' ' + r.mobile + ' ' + r.branch + ' ' + r.course + ' ' + r.interviewOutcome + ' ' + r.interviewCompany + ' ' + (r.improveChecklist || []).join(' ')).toLowerCase();
+        if (hay.indexOf(qLow) === -1) return false;
+      }
+      return true;
+    });
+
+    var brHtml = (res.branchSegregation || []).map(function(b) {
+      var act = (bf === b.branch) ? ' active' : '';
+      return '<div class="plv13-br-chip' + act + '" onclick="setPlBranchFilterV13(\'' + esc(b.branch.replace(/'/g, "\\'")) + '\')">' +
+        '<span>' + esc(b.branch.replace(/^RJ - Jaipur - /i, '').replace(/^RJ - /i, '')) + '</span>: ' +
+        '<strong style="color:' + (act ? '#fde68a' : '#15803d') + ';">' + b.visited + ' Came</strong> / ' + b.eligible + ' Elig ' +
+        (b.positive ? ('&bull; &#127942;' + b.positive) : '') +
+        '</div>';
+    }).join('');
+
+    var rowsHtml = !filtered.length
+      ? '<tr><td colspan="10" style="padding:26px;text-align:center;color:#64748b;font-weight:700;">No student records match this filter right now.</td></tr>'
+      : filtered.slice(0, 250).map(function(r, idx) {
+          var outLow = (r.interviewOutcome || '').toLowerCase();
+          var outBg = '#f1f5f9', outCol = '#334155';
+          if (outLow.indexOf('selected') !== -1) { outBg = '#dcfce7'; outCol = '#166534'; }
+          else if (outLow.indexOf('shortlisted') !== -1) { outBg = '#dbeafe'; outCol = '#1e40af'; }
+          else if (outLow.indexOf('improve') !== -1) { outBg = '#fef3c7'; outCol = '#92400e'; }
+          else if (r.rowType === 'HOLD_DUE') { outBg = '#fee2e2'; outCol = '#991b1b'; }
+          else if (r.rowType === 'ABSENT') { outBg = '#f8fafc'; outCol = '#64748b'; }
+
+          var impTags = (r.improveChecklist || []).map(function(tag) {
+            return '<span style="display:inline-block;background:#fffbeb;border:1px solid #fcd34d;color:#92400e;border-radius:6px;padding:1px 6px;font-size:10.5px;font-weight:800;margin:1px;">' + esc(tag) + '</span>';
+          }).join(' ');
+
+          var waMsg = '';
+          if (r.rowType === 'ABSENT') {
+            waMsg = 'Hi ' + r.studentName + ', Samyak Placement Drive (' + res.activeDate + ') check-in is open! Your Zero-Due eligibility for ' + r.course + ' is verified. Reach the venue with your CV or message us if you need assistance.';
+          } else {
+            waMsg = 'Hi ' + r.studentName + ', thank you for attending Samyak Placement Drive (' + res.activeDate + ')! Status: ' + r.interviewOutcome + (r.interviewCompany ? (' (' + r.interviewCompany + ')') : '') + (r.improveChecklist && r.improveChecklist.length ? ('. Expert Focus Areas to Polish: ' + r.improveChecklist.join(', ')) : '') + (r.expertComment ? ('. Note: ' + r.expertComment) : '');
+          }
+          var waHref = r.mobile ? ('https://wa.me/91' + r.mobile.slice(-10) + '?text=' + encodeURIComponent(waMsg)) : '';
+
+          var actionBtn = '';
+          if (r.rowType === 'VISITED' && res.canEvaluate) {
+            actionBtn = '<button type="button" class="btn btn-primary" style="padding:5px 10px;font-size:11.5px;" onclick="openPlExpertEvalModalV13(' + idx + ')">&#9998; Update Remarks</button>';
+          } else if (r.rowType === 'ABSENT') {
+            actionBtn = '<button type="button" class="btn btn-outline" style="padding:4px 9px;font-size:11px;" onclick="promptPlCounselorFollowUpV13(\'' + esc(r.studentId) + '\')">+ Note</button>';
+          } else if (r.rowType === 'HOLD_DUE' && res.canViewAllBranches) {
+            actionBtn = '<button type="button" class="btn btn-orange" style="padding:4px 9px;font-size:11px;" onclick="overridePlDueHoldV13(\'' + esc(r.studentId) + '\')">Override In</button>';
+          } else {
+            actionBtn = '<button type="button" class="btn btn-outline" style="padding:4px 9px;font-size:11px;" onclick="promptPlCounselorFollowUpV13(\'' + esc(r.studentId) + '\')">+ Follow-Up</button>';
+          }
+
+          if (plDriveStateV13.fastBatchMode && r.rowType === 'VISITED' && res.canEvaluate) {
+            var dr = (plDriveStateV13.batchDrafts && plDriveStateV13.batchDrafts[r.studentId]) || {
+              studentId: r.studentId,
+              interviewOutcome: r.interviewOutcome || 'Pending Interview',
+              interviewCompany: r.interviewCompany || '',
+              improveMap: (function() { var m = {}; (r.improveChecklist || []).forEach(function(x) { m[x] = true; }); return m; })(),
+              expertComment: r.expertComment || ''
+            };
+            var shortChks = [
+              ['Resume / CV Format', 'Resume'],
+              ['Dressing & Grooming', 'Dressing'],
+              ['Presentation & Self-Intro', 'Intro'],
+              ['English & Communication', 'English'],
+              ['Technical Concepts', 'Tech'],
+              ['Practical / Machine Test', 'Practical'],
+              ['Confidence & Body Language', 'Confidence']
+            ];
+            var inlineChks = shortChks.map(function(pair) {
+              var fullLbl = pair[0], shortLbl = pair[1];
+              var on = Boolean(dr.improveMap[fullLbl]);
+              return '<span onclick="togglePlBatchChkV13(\'' + esc(r.studentId) + '\',\'' + esc(fullLbl) + '\')" style="display:inline-block;cursor:pointer;padding:2px 6px;margin:1px;border-radius:6px;font-size:10.5px;font-weight:800;border:1px solid ' + (on ? '#d97706' : '#cbd5e1') + ';background:' + (on ? '#fef3c7' : '#f8fafc') + ';color:' + (on ? '#92400e' : '#475569') + ';">' + (on ? '&#10003; ' : '') + shortLbl + '</span>';
+            }).join('');
+            var outSelHtml = '<select style="padding:4px 6px;font-size:11.5px;font-weight:800;margin-bottom:4px;width:155px;" onchange="setPlBatchFieldV13(\'' + esc(r.studentId) + '\',\'interviewOutcome\',this.value)">' +
+              ['Pending Interview', 'Selected (Final Offer)', 'Shortlisted (Round 2)', 'On Hold / Client Review', 'Needs Improvement', 'Absent in Room'].map(function(o) {
+                return '<option value="' + esc(o) + '"' + (dr.interviewOutcome === o ? ' selected' : '') + '>' + esc(o) + '</option>';
+              }).join('') + '</select>' +
+              '<input type="text" value="' + esc(dr.interviewCompany) + '" placeholder="Company(s)..." style="padding:4px 6px;font-size:11px;width:155px;" oninput="setPlBatchFieldV13(\'' + esc(r.studentId) + '\',\'interviewCompany\',this.value)">';
+
+            return '<tr style="background:#fffef7;">' +
+              '<td style="font-weight:900;color:#15803d;white-space:nowrap;">' + esc(r.tokenNo) + '</td>' +
+              '<td><div style="font-weight:800;color:#0f172a;">' + esc(r.studentName) + '</div><div style="font-size:10.5px;color:#475569;font-family:monospace;">' + esc(r.studentId) + '</div></td>' +
+              '<td style="font-weight:700;font-size:11px;">' + esc(r.branch.replace(/^RJ - Jaipur - /i, '')) + '</td>' +
+              '<td><div style="font-weight:800;color:#0b1f44;">' + esc(r.course) + '</div><div style="font-size:10px;color:#64748b;">' + esc(r.targetRole || '') + '</div></td>' +
+              '<td style="white-space:nowrap;font-size:11px;">' + esc(r.doj || '-') + '</td>' +
+              '<td style="white-space:nowrap;"><span style="background:#dcfce7;color:#166534;padding:2px 6px;border-radius:999px;font-weight:900;font-size:10.5px;">Rs. 0</span></td>' +
+              '<td>' + outSelHtml + '</td>' +
+              '<td style="min-width:190px;">' + inlineChks + '</td>' +
+              '<td style="min-width:190px;"><input type="text" value="' + esc(dr.expertComment) + '" placeholder="HR remark / Student guidance..." style="width:100%;padding:5px 7px;font-size:11.5px;" oninput="setPlBatchFieldV13(\'' + esc(r.studentId) + '\',\'expertComment\',this.value)"></td>' +
+              '<td style="white-space:nowrap;">' + (waHref ? ('<a href="' + esc(waHref) + '" target="_blank" class="btn btn-outline" style="padding:4px 8px;font-size:11px;text-decoration:none;color:#15803d;border-color:#86efac;">Guide WA</a>') : '') + '</td>' +
+            '</tr>';
+          }
+
+          return '<tr>' +
+            '<td style="font-weight:900;color:' + (r.rowType === 'VISITED' ? '#15803d' : (r.rowType === 'HOLD_DUE' ? '#dc2626' : '#64748b')) + ';white-space:nowrap;">' + esc(r.tokenNo) + (r.checkInTime ? ('<div style="font-size:10px;color:#64748b;font-weight:600;">' + esc(r.checkInTime.split(' ').slice(1).join(' ')) + '</div>') : '') + '</td>' +
+            '<td><div style="font-weight:800;color:#0f172a;display:flex;align-items:center;gap:5px;flex-wrap:wrap;"><span>' + esc(r.studentName) + '</span>' + (r.isWalkInUnverified ? '<span style="background:#fef3c7;color:#92400e;border:1px solid #fcd34d;padding:1px 6px;border-radius:999px;font-size:9.5px;font-weight:900;">Walk-In (Match Later)</span>' : (r.rowType === 'VISITED' ? '<span style="background:#dcfce7;color:#166534;padding:1px 6px;border-radius:999px;font-size:9.5px;font-weight:900;">&#10003; Verified</span>' : '')) + '</div><div style="font-size:10.5px;color:#475569;font-family:monospace;">' + esc(r.studentId) + (r.mobile ? (' &bull; ' + esc(r.mobile)) : '') + '</div></td>' +
+            '<td style="font-weight:700;color:#1e293b;">' + esc(r.branch) + '</td>' +
+            '<td><div style="font-weight:800;color:#0b1f44;">' + esc(r.course) + '</div><div style="font-size:10.5px;color:#64748b;">Trainer: ' + esc(r.faculty || '-') + ' | ' + esc(r.targetRole || '') + '</div></td>' +
+            '<td style="white-space:nowrap;"><div style="font-weight:900;color:#1d4ed8;">' + esc(r.courseProgress || '-') + '</div><div style="font-size:10px;color:#64748b;">DOJ: ' + esc(r.doj || 'Walk-In') + '</div></td>' +
+            '<td style="white-space:nowrap;">' + (r.dueAmount <= 0 ? '<span style="background:#dcfce7;color:#166534;padding:2px 7px;border-radius:999px;font-weight:900;font-size:11px;">Rs. 0 &#10003;</span>' : ('<span style="background:#fee2e2;color:#b91c1c;padding:2px 7px;border-radius:999px;font-weight:900;font-size:11px;">Rs. ' + Math.round(r.dueAmount).toLocaleString('en-IN') + '</span>')) + '</td>' +
+            '<td><span style="display:inline-block;background:' + outBg + ';color:' + outCol + ';padding:3px 9px;border-radius:999px;font-weight:800;font-size:11px;">' + esc(r.interviewOutcome) + '</span>' + (r.interviewCompany ? ('<div style="font-size:10.5px;font-weight:800;color:#0f172a;margin-top:2px;">&#127970; ' + esc(r.interviewCompany) + (r.offeredSalary ? (' (' + esc(r.offeredSalary) + ')') : '') + '</div>') : '') + '</td>' +
+            '<td style="max-width:220px;">' + (impTags || '<span style="color:#94a3b8;font-size:11px;">—</span>') + '</td>' +
+            '<td style="max-width:240px;font-size:11.5px;color:#334155;">' + (r.expertComment ? ('<div><strong>Guidance:</strong> ' + esc(r.expertComment) + '</div>') : '') + (r.evaluatedByTime ? ('<div style="font-size:10px;color:#64748b;">' + esc(r.evaluatedByTime) + '</div>') : '') + (r.counselorFollowUp ? ('<div style="color:#1d4ed8;margin-top:2px;"><strong>Counselor:</strong> ' + esc(r.counselorFollowUp) + '</div>') : '') + '</td>' +
+            '<td style="white-space:nowrap;"><div style="display:flex;gap:5px;align-items:center;">' + actionBtn + (waHref ? ('<a href="' + esc(waHref) + '" target="_blank" class="btn btn-outline" style="padding:4px 8px;font-size:11px;text-decoration:none;color:#15803d;border-color:#86efac;">WA</a>') : '') + '</div></td>' +
+          '</tr>';
+        }).join('');
+
+    plDriveStateV13._lastFiltered = filtered;
+
+    panel.innerHTML =
+      '<div class="plv13-topbar">' +
+        '<div>' +
+          '<div style="font-size:15px;font-weight:900;color:#0b1f44;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
+            '<span>&#128188; Jaipur Placement Drive @ Malviya Nagar — Coordinator &amp; Branch Tracker (Jaipur, Bagru &amp; Dausa)</span>' +
+            (res.adminPanelPin ? ('<span style="background:#fef3c7;color:#92400e;border:1px solid #f59e0b;padding:2px 9px;border-radius:999px;font-size:11px;">Today\'s Panelist PIN: <strong>' + esc(res.adminPanelPin) + '</strong></span>') : '') +
+          '</div>' +
+          '<div style="font-size:11.5px;color:#475569;margin-top:2px;">1. Gate QR verifies <strong>Zero Due + DOJ</strong> &rarr; 2. Print Clipboard Sheet for External HRs &rarr; 3. Coordinator updates Outcome &amp; Checklist &rarr; 4. Live for Branch Counselors.</div>' +
+        '</div>' +
+        '<div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap;">' +
+          '<select style="width:auto;padding:6px 10px;font-weight:800;font-size:12px;" onchange="plDriveStateV13.driveDate=this.value;loadPlacementDriveDashboardV13(true);">' + dateOpts + '</select>' +
+          '<button type="button" class="btn btn-orange" style="padding:6px 11px;font-size:12px;" onclick="openPlQrPosterModalV13()">&#128424; Flexible Gate QR</button>' +
+          '<button type="button" class="btn" style="padding:6px 12px;font-size:12px;background:#15803d;color:#fff;border:none;font-weight:900;" id="plExportSalesBtnV146" onclick="runExportDriveToSalesSheetV146()">&#128228; Export to Sales Sheet</button>' +
+          (res.canEvaluate ? '<button type="button" class="btn btn-outline" style="padding:6px 11px;font-size:12px;border-color:#0b1f44;color:#0b1f44;font-weight:800;" onclick="printExternalHrClipboardSheetV13()">&#128203; Print HR Sheet</button>' : '') +
+          (res.canEvaluate ? '<button type="button" class="btn ' + (plDriveStateV13.fastBatchMode ? 'btn-primary' : 'btn-outline') + '" style="padding:6px 11px;font-size:12px;font-weight:800;" onclick="togglePlFastBatchModeV13()">&#9889; ' + (plDriveStateV13.fastBatchMode ? 'Exit Batch Edit' : 'Fast Batch Update') + '</button>' : '') +
+          (res.canEvaluate && plDriveStateV13.fastBatchMode ? '<button type="button" class="btn btn-primary" id="plBatchSaveBtnV13" style="padding:6px 13px;font-size:12px;background:#15803d;border-color:#15803d;" onclick="savePlBatchChangesV13()">&#128190; Save All (' + Object.keys(plDriveStateV13.batchDrafts || {}).length + ')</button>' : '') +
+          '<button type="button" class="btn btn-primary" style="padding:6px 11px;font-size:12px;" onclick="openPlManualDeskModalV13()">+ Desk Check-In</button>' +
+          (!res.canViewAllBranches && !res.panelPinUnlocked ? '<button type="button" class="btn btn-outline" style="padding:6px 10px;font-size:11.5px;" onclick="unlockPlPanelistPinV13()">&#128273; Coordinator PIN</button>' : '') +
+          '<button type="button" class="btn btn-outline" style="padding:6px 10px;font-size:12px;" onclick="loadPlacementDriveDashboardV13(true)">&#8635; Refresh</button>' +
+        '</div>' +
+      '</div>' +
+
+      '<div class="plv13-kpis">' +
+        '<div class="plv13-kpi' + (sf === 'ALL' ? ' active' : '') + '" onclick="setPlStatusFilterV13(\'ALL\')"><div class="plv13-kpi-lbl">0-Due Eligible Pool</div><div class="plv13-kpi-val">' + (k.eligibleTotal || 0) + '</div></div>' +
+        '<div class="plv13-kpi' + (sf === 'VISITED' ? ' active' : '') + '" onclick="setPlStatusFilterV13(\'VISITED\')" style="border-left:4px solid #16a34a;"><div class="plv13-kpi-lbl">&#9989; Visited (Came)</div><div class="plv13-kpi-val" style="color:#15803d;">' + (k.visited || 0) + '</div></div>' +
+        '<div class="plv13-kpi' + (sf === 'ABSENT' ? ' active' : '') + '" onclick="setPlStatusFilterV13(\'ABSENT\')" style="border-left:4px solid #64748b;"><div class="plv13-kpi-lbl">&#10060; Did Not Attend</div><div class="plv13-kpi-val" style="color:#475569;">' + (k.didNotAttend || 0) + '</div></div>' +
+        '<div class="plv13-kpi' + (sf === 'PENDING_EVAL' ? ' active' : '') + '" onclick="setPlStatusFilterV13(\'PENDING_EVAL\')" style="border-left:4px solid #2563eb;"><div class="plv13-kpi-lbl">&#9203; Pending Outcome</div><div class="plv13-kpi-val" style="color:#1d4ed8;">' + (k.pendingEval || 0) + '</div></div>' +
+        '<div class="plv13-kpi' + (sf === 'SELECTED' ? ' active' : '') + '" onclick="setPlStatusFilterV13(\'SELECTED\')" style="border-left:4px solid #059669;"><div class="plv13-kpi-lbl">&#127942; Selected / Shortlist</div><div class="plv13-kpi-val" style="color:#047857;">' + (k.selectedOrShortlisted || 0) + '</div></div>' +
+        '<div class="plv13-kpi' + (sf === 'IMPROVE' ? ' active' : '') + '" onclick="setPlStatusFilterV13(\'IMPROVE\')" style="border-left:4px solid #d97706;"><div class="plv13-kpi-lbl">&#128736; Needs Prep</div><div class="plv13-kpi-val" style="color:#b45309;">' + (k.needsImprovement || 0) + '</div></div>' +
+        '<div class="plv13-kpi' + (sf === 'HOLD_DUE' ? ' active' : '') + '" onclick="setPlStatusFilterV13(\'HOLD_DUE\')" style="border-left:4px solid #dc2626;"><div class="plv13-kpi-lbl">&#128721; Gate Due Hold</div><div class="plv13-kpi-val" style="color:#dc2626;">' + (k.holdDue || 0) + '</div></div>' +
+      '</div>' +
+
+      '<div class="plv13-seg-box">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:8px;flex-wrap:wrap;">' +
+          '<strong style="font-size:12px;color:#0b1f44;">&#127970; Branch-Wise Segregation (Click any branch to filter' + (bf !== 'ALL' ? (' &mdash; Active: ' + esc(bf)) : '') + '):</strong>' +
+          '<input type="text" placeholder="Search Token #, Student Name, ID, Mobile, Skill, Outcome..." value="' + esc(plDriveStateV13.search) + '" style="width:290px;padding:5px 10px;font-size:12px;" oninput="plDriveStateV13.search=this.value;renderPlacementDrivePanelV13();">' +
+        '</div>' +
+        '<div class="plv13-br-chips">' + (brHtml || '<span style="font-size:12px;color:#64748b;">No branch data yet.</span>') + '</div>' +
+      '</div>' +
+
+      '<div class="plv13-table-wrap">' +
+        '<table class="plv13-tbl">' +
+          '<thead><tr><th>Token / Time</th><th>Student &amp; ID</th><th>Branch</th><th>Course &amp; Stream</th><th>% Completed &amp; DOJ</th><th>Due Gate</th><th>Outcome &amp; Company</th><th>What to Improve (Checklist)</th><th>HR Feedback / Coordinator Guidance</th><th>Action</th></tr></thead>' +
+          '<tbody>' + rowsHtml + '</tbody>' +
+        '</table>' +
+      '</div>';
+  }
+
+  function openPlExpertEvalModalV13(filteredIdx) {
+    var r = (plDriveStateV13._lastFiltered || [])[filteredIdx];
+    var res = plDriveStateV13.data;
+    if (!r || !res) return;
+    plDriveStateV13.evalTarget = r;
+    plDriveStateV13.selectedOutcome = (r.interviewOutcome && r.interviewOutcome !== 'Pending Interview') ? r.interviewOutcome : 'Shortlisted (Round 2)';
+    plDriveStateV13.selectedImprove = {};
+    (r.improveChecklist || []).forEach(function(k) { plDriveStateV13.selectedImprove[k] = true; });
+    plDriveStateV13.selectedRating = r.expertRating || 4;
+
+    var compListHtml = (res.companies || []).map(function(c) {
+      return '<option value="' + esc(c.company) + '">' + esc(c.company + (c.roles ? (' — ' + c.roles) : '')) + '</option>';
+    }).join('');
+
+    var mod = document.getElementById('plDriveEvalModalV13');
+    var body = document.getElementById('plDriveEvalModalBodyV13');
+    body.innerHTML =
+      '<div class="modal-header"><h3>&#9889; Coordinator Outcome, Checklist &amp; Student Guidance &mdash; ' + esc(r.tokenNo) + ' ' + esc(r.studentName) + '</h3>' +
+      '<button type="button" class="btn btn-outline" style="padding:4px 10px;" onclick="document.getElementById(\'plDriveEvalModalV13\').style.display=\'none\'">&times;</button></div>' +
+      '<div style="padding:14px 18px;max-height:78vh;overflow-y:auto;">' +
+        '<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:9px 12px;font-size:12px;margin-bottom:12px;">' +
+          '<strong>' + esc(r.studentId) + '</strong> &bull; ' + esc(r.branch) + ' &bull; <strong>' + esc(r.course) + '</strong> &bull; DOJ: ' + esc(r.doj) + ' &bull; Trainer: ' + esc(r.faculty) +
+        '</div>' +
+        '<div style="display:grid;grid-template-columns:2fr 1fr;gap:10px;margin-bottom:12px;">' +
+          '<div><label style="font-size:11.5px;font-weight:800;">Company / Panel Name</label>' +
+          '<input type="text" id="plEvComp" list="plEvCompList" value="' + esc(r.interviewCompany || '') + '" placeholder="Pick hiring company or type panel name...">' +
+          '<datalist id="plEvCompList">' + compListHtml + '</datalist></div>' +
+          '<div><label style="font-size:11.5px;font-weight:800;">Salary / Offer (if Selected)</label>' +
+          '<input type="text" id="plEvSal" value="' + esc(r.offeredSalary || '') + '" placeholder="e.g. 15,000/mo"></div>' +
+        '</div>' +
+        '<label style="font-size:11.5px;font-weight:800;">1. Final Interview Outcome (1-Tap) *</label>' +
+        '<div class="plv13-chip-grid" id="plEvOutcomeWrap" style="margin-bottom:12px;">' +
+          ['Selected (Final Offer)', 'Shortlisted (Round 2)', 'On Hold / Client Review', 'Needs Improvement', 'Absent in Room'].map(function(o) {
+            return '<button type="button" class="plv13-out-pill' + (plDriveStateV13.selectedOutcome === o ? ' sel' : '') + '" onclick="selectPlOutcomeChipV13(this,\'' + esc(o) + '\')">' + esc(o) + '</button>';
+          }).join('') +
+        '</div>' +
+        '<label style="font-size:11.5px;font-weight:800;">2. Quick Checklist — What Should Student Improve? (Tap all that apply)</label>' +
+        '<div class="plv13-chip-grid" id="plEvImproveWrap" style="margin-bottom:12px;">' +
+          (res.improveOptions || []).map(function(item) {
+            var isSel = Boolean(plDriveStateV13.selectedImprove[item]);
+            return '<span class="plv13-chk-pill' + (isSel ? ' sel' : '') + '" onclick="togglePlImproveChipV13(this,\'' + esc(item) + '\')">' + (isSel ? '&#10003; ' : '+ ') + esc(item) + '</span>';
+          }).join('') +
+        '</div>' +
+        '<label style="font-size:11.5px;font-weight:800;">3. Interview Feedback &amp; Expert\'s Final Comment</label>' +
+        '<div style="display:flex;gap:5px;flex-wrap:wrap;margin:4px 0 6px;">' +
+          ['Good practicals, polish spoken intro', 'Strong technicals — ready for client round', 'Needs 7-day practical & resume revision at branch'].map(function(p) {
+            return '<button type="button" class="btn btn-outline" style="padding:3px 8px;font-size:10.5px;" onclick="document.getElementById(\'plEvComment\').value=\'' + esc(p) + '\'">+ ' + esc(p) + '</button>';
+          }).join('') +
+        '</div>' +
+        '<textarea id="plEvComment" rows="2" style="width:100%;padding:8px 10px;font-size:12.5px;border:1.5px solid #cbd5e1;border-radius:8px;" placeholder="Expert remarks for Branch Counselor &amp; Placement Record...">' + esc(r.expertComment || '') + '</textarea>' +
+        '<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">' +
+          '<button type="button" class="btn btn-outline" onclick="document.getElementById(\'plDriveEvalModalV13\').style.display=\'none\'">Cancel</button>' +
+          '<button type="button" class="btn btn-primary" id="plEvSaveBtn" onclick="submitPlExpertEvalV13()">Save Outcome &amp; Sync to Branch &rarr;</button>' +
+        '</div>' +
+      '</div>';
+    mod.style.display = 'flex';
+  }
+
+  function selectPlOutcomeChipV13(el, val) {
+    plDriveStateV13.selectedOutcome = val;
+    document.querySelectorAll('#plEvOutcomeWrap .plv13-out-pill').forEach(function(b) { b.classList.remove('sel'); });
+    el.classList.add('sel');
+  }
+
+  function togglePlImproveChipV13(el, item) {
+    if (plDriveStateV13.selectedImprove[item]) {
+      delete plDriveStateV13.selectedImprove[item];
+      el.classList.remove('sel');
+      el.innerHTML = '+ ' + esc(item);
+    } else {
+      plDriveStateV13.selectedImprove[item] = true;
+      el.classList.add('sel');
+      el.innerHTML = '&#10003; ' + esc(item);
+    }
+  }
+
+  function submitPlExpertEvalV13() {
+    var t = plDriveStateV13.evalTarget;
+    if (!t) return;
+    var btn = document.getElementById('plEvSaveBtn');
+    btn.disabled = true; btn.textContent = 'Saving...';
+    var impList = Object.keys(plDriveStateV13.selectedImprove);
+    google.script.run
+      .withSuccessHandler(function(res) {
+        document.getElementById('plDriveEvalModalV13').style.display = 'none';
+        showToast(res.message || 'Evaluation saved!', 'success');
+        loadPlacementDriveDashboardV13(false);
+      })
+      .withFailureHandler(function(err) {
+        btn.disabled = false; btn.textContent = 'Save Outcome & Sync to Branch';
+        showToast(friendlyErrorMessage(err), 'error');
+      })
+      .savePlacementExpertEvaluationV13(state.creds, {
+        driveDate: t.driveDate,
+        studentId: t.studentId,
+        mobile: t.mobile,
+        interviewOutcome: plDriveStateV13.selectedOutcome,
+        interviewCompany: document.getElementById('plEvComp').value,
+        offeredSalary: document.getElementById('plEvSal').value,
+        improveChecklist: impList,
+        expertRating: plDriveStateV13.selectedRating,
+        expertComment: document.getElementById('plEvComment').value,
+        panelPin: plDriveStateV13.panelPin
+      });
+  }
+
+  function openPlQrPosterModalV13() {
+    var res = plDriveStateV13.data || {};
+    var url = res.qrGateUrl || (BOOT.execUrl ? (BOOT.execUrl + '?alumni=DRIVE') : '');
+    var qrImg = 'https://quickchart.io/qr?size=300&margin=2&text=' + encodeURIComponent(url);
+    var mod = document.getElementById('plDriveEvalModalV13');
+    var body = document.getElementById('plDriveEvalModalBodyV13');
+    body.innerHTML =
+      '<div class="modal-header"><h3>&#128424; Venue Gate QR Poster (' + esc(res.activeDate || '') + ')</h3>' +
+      '<button type="button" class="btn btn-outline" style="padding:4px 10px;" onclick="document.getElementById(\'plDriveEvalModalV13\').style.display=\'none\'">&times;</button></div>' +
+      '<div style="padding:20px;text-align:center;" id="plPrintableQrAreaV13">' +
+        '<div style="font-size:12px;font-weight:800;color:#1d4ed8;text-transform:uppercase;">Samyak Computer Classes &bull; Placement Cell</div>' +
+        '<h2 style="margin:6px 0;color:#0b1f44;font-size:22px;">Scan for Placement Drive Entry Pass</h2>' +
+        '<p style="font-size:13px;color:#475569;margin:0 0 14px;">1. Scan QR &rarr; 2. Fetch Details by Mobile/ID <strong>OR Fill Name, Branch, Course &amp; % Completed</strong> &rarr; 3. Show Green Token # at Desk</p>' +
+        '<img src="' + esc(qrImg) + '" alt="Placement Drive QR" style="width:240px;height:240px;border:4px solid #0b1f44;border-radius:16px;padding:8px;background:#fff;">' +
+        '<div style="margin-top:10px;font-size:11.5px;color:#334155;word-break:break-all;background:#f8fafc;padding:8px;border-radius:8px;border:1px solid #cbd5e1;">' + esc(url) + '</div>' +
+        '<div style="margin-top:14px;display:flex;gap:8px;justify-content:center;">' +
+          '<a href="' + esc(url) + '" target="_blank" class="btn btn-outline" style="text-decoration:none;">Open Check-In Link &nearr;</a>' +
+          '<button type="button" class="btn btn-primary" onclick="window.print()">Print Gate Poster</button>' +
+        '</div>' +
+      '</div>';
+    mod.style.display = 'flex';
+  }
+
+  function runExportDriveToSalesSheetV146() {
+    var btn = document.getElementById('plExportSalesBtnV146');
+    if (btn) { btn.disabled = true; btn.textContent = 'Syncing Sales Sheet...'; }
+    google.script.run
+      .withSuccessHandler(function(out) {
+        if (btn) { btn.disabled = false; btn.innerHTML = '&#128228; Export to Sales Sheet'; }
+        showToast(out.message || 'Exported to Samyak Sales Sheet!', 'success');
+        if (out && out.sheetUrl) {
+          var mod = document.getElementById('plDriveEvalModalV13');
+          var body = document.getElementById('plDriveEvalModalBodyV13');
+          body.innerHTML =
+            '<div class="modal-header"><h3>&#9989; Synced Live to Samyak Sales Sheet</h3>' +
+            '<button type="button" class="btn btn-outline" style="padding:4px 10px;" onclick="document.getElementById(\'plDriveEvalModalV13\').style.display=\'none\'">&times;</button></div>' +
+            '<div style="padding:20px;text-align:center;">' +
+              '<div style="font-size:15px;font-weight:900;color:#15803d;margin-bottom:6px;">' + esc(out.message) + '</div>' +
+              '<p style="font-size:12.5px;color:#475569;margin:0 0 14px;">Every QR scan &amp; Coordinator update also auto-syncs live into tab <strong>' + esc(out.tabName || 'Placement_Drive_Live') + '</strong>.</p>' +
+              '<a href="' + esc(out.sheetUrl) + '" target="_blank" rel="noopener" class="btn btn-primary" style="text-decoration:none;display:inline-flex;padding:10px 20px;">Open Samyak Sales Sheet &nearr;</a>' +
+            '</div>';
+          mod.style.display = 'flex';
+        }
+      })
+      .withFailureHandler(function(err) {
+        if (btn) { btn.disabled = false; btn.innerHTML = '&#128228; Export to Sales Sheet'; }
+        showToast(friendlyErrorMessage(err), 'error');
+      })
+      .exportPlacementDriveToSalesSheetV146(state.creds, {
+        driveDate: plDriveStateV13.driveDate || (plDriveStateV13.data && plDriveStateV13.data.activeDate)
+      });
+  }
+
+  function openPlManualDeskModalV13() {
+    var res = plDriveStateV13.data || {};
+    var brOpts = '<option value="">-- Select Branch (Jaipur/Bagru/Dausa/Alwar/Sikar/Ajmer) * --</option>' +
+      ((res.branchOptions || []).map(function(b) { return '<option value="' + esc(b) + '">' + esc(b) + '</option>'; }).join(''));
+    var crsOpts = '<option value="">-- Select Course (if Unverified / Walk-In) --</option>' +
+      ((res.courseOptions || []).map(function(c) { return '<option value="' + esc(c) + '">' + esc(c) + '</option>'; }).join(''));
+    var mod = document.getElementById('plDriveEvalModalV13');
+    var body = document.getElementById('plDriveEvalModalBodyV13');
+    body.innerHTML =
+      '<div class="modal-header"><h3>+ Flexible Registration Desk Check-In (Fetch or Add 4 Details)</h3>' +
+      '<button type="button" class="btn btn-outline" style="padding:4px 10px;" onclick="document.getElementById(\'plDriveEvalModalV13\').style.display=\'none\'">&times;</button></div>' +
+      '<div style="padding:18px;">' +
+        '<label style="font-size:12px;font-weight:800;">Option A: Student ID or 10-Digit Mobile (Auto-Fetches if Registered)</label>' +
+        '<input type="text" id="plDeskQueryV13" placeholder="e.g. 2605-21804 or 98290XXXXX" style="margin:5px 0 10px;">' +
+        '<div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:12px;margin-bottom:12px;">' +
+          '<div style="font-size:11.5px;font-weight:900;color:#0b1f44;margin-bottom:8px;">Option B: If Mobile Not Registered / No ID Yet — Fill 4 Fields to Issue Token Now:</div>' +
+          '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
+            '<div><label style="font-size:11px;font-weight:800;">1. Student Name</label><input type="text" id="plDeskNameV146" placeholder="Full Name"></div>' +
+            '<div><label style="font-size:11px;font-weight:800;">2. Branch Name</label><select id="plDeskBrV146">' + brOpts + '</select></div>' +
+            '<div><label style="font-size:11px;font-weight:800;">3. Course Name</label><input type="text" id="plDeskCrsV146" list="plDeskCrsList146" placeholder="Select or type course"><datalist id="plDeskCrsList146">' + crsOpts + '</datalist></div>' +
+            '<div><label style="font-size:11px;font-weight:800;">4. % Course Completed</label><select id="plDeskPctV146"><option value="100% (Course Completed)">100% (Course Completed)</option><option value="90%">90%</option><option value="80%" selected>80%</option><option value="70%">70%</option><option value="60%">60%</option><option value="50%">50%</option><option value="Below 50% (In Process)">Below 50%</option></select></div>' +
+          '</div>' +
+        '</div>' +
+        '<button type="button" class="btn btn-primary" id="plDeskBtnV13" style="width:100%;" onclick="runPlManualDeskCheckInV13()">Issue Green Entry Token &amp; Sync to Sales Sheet &rarr;</button>' +
+      '</div>';
+    mod.style.display = 'flex';
+  }
+
+  function runPlManualDeskCheckInV13() {
+    var q = cleanText(document.getElementById('plDeskQueryV13').value);
+    var nm = cleanText(document.getElementById('plDeskNameV146').value);
+    var br = cleanText(document.getElementById('plDeskBrV146').value);
+    var crs = cleanText(document.getElementById('plDeskCrsV146').value);
+    var pct = cleanText(document.getElementById('plDeskPctV146').value);
+    if (!q && (!nm || !br || !crs)) {
+      showToast('Enter Registered Mobile/ID OR fill Student Name, Branch & Course.', 'error');
+      return;
+    }
+    var btn = document.getElementById('plDeskBtnV13');
+    btn.disabled = true; btn.textContent = 'Issuing Token...';
+    google.script.run
+      .withSuccessHandler(function(out) {
+        document.getElementById('plDriveEvalModalV13').style.display = 'none';
+        showToast(out.message, 'success');
+        plDriveStateV13.statusFilter = 'VISITED';
+        loadPlacementDriveDashboardV13(false);
+      })
+      .withFailureHandler(function(err) {
+        btn.disabled = false; btn.textContent = 'Issue Green Entry Token & Sync to Sales Sheet';
+        showToast(friendlyErrorMessage(err), 'error');
+      })
+      .manualDeskCheckInV13(state.creds, {
+        query: q,
+        mobile: q,
+        studentName: nm,
+        branch: br,
+        course: crs,
+        courseCompletedPct: pct,
+        driveDate: plDriveStateV13.driveDate,
+        overrideDue: true,
+        panelPin: plDriveStateV13.panelPin
+      });
+  }
+
+  function overridePlDueHoldV13(studentId) {
+    google.script.run
+      .withSuccessHandler(function(out) {
+        showToast(out.message, 'success');
+        loadPlacementDriveDashboardV13(false);
+      })
+      .withFailureHandler(function(err) { showToast(friendlyErrorMessage(err), 'error'); })
+      .manualDeskCheckInV13(state.creds, {
+        query: studentId,
+        driveDate: plDriveStateV13.driveDate,
+        overrideDue: true,
+        overrideNote: 'Approved at Drive Gate'
+      });
+  }
+
+  function unlockPlPanelistPinV13() {
+    var mod = document.getElementById('plDriveEvalModalV13');
+    var body = document.getElementById('plDriveEvalModalBodyV13');
+    body.innerHTML =
+      '<div class="modal-header"><h3>&#128273; Unlock Venue Coordinator Mode (All Branches)</h3>' +
+      '<button type="button" class="btn btn-outline" style="padding:4px 10px;" onclick="document.getElementById(\'plDriveEvalModalV13\').style.display=\'none\'">&times;</button></div>' +
+      '<div style="padding:18px;">' +
+        '<p style="font-size:12.5px;color:#475569;margin-top:0;">Sitting on today\'s Placement Interview Panel? Enter Today\'s Panelist PIN (shown on HQ/Admin screen) to evaluate checked-in candidates across all branches.</p>' +
+        '<input type="text" id="plPinInpV13" placeholder="e.g. DRV-2811" value="' + esc(plDriveStateV13.panelPin) + '" style="margin-bottom:12px;">' +
+        '<button type="button" class="btn btn-primary" style="width:100%;" onclick="plDriveStateV13.panelPin=document.getElementById(\'plPinInpV13\').value.trim().toUpperCase();document.getElementById(\'plDriveEvalModalV13\').style.display=\'none\';loadPlacementDriveDashboardV13(false);">Unlock Coordinator Desk</button>' +
+      '</div>';
+    mod.style.display = 'flex';
+  }
+
+  function promptPlCounselorFollowUpV13(studentId) {
+    var mod = document.getElementById('plDriveEvalModalV13');
+    var body = document.getElementById('plDriveEvalModalBodyV13');
+    body.innerHTML =
+      '<div class="modal-header"><h3>Counselor Post-Drive Follow-Up (' + esc(studentId) + ')</h3>' +
+      '<button type="button" class="btn btn-outline" style="padding:4px 10px;" onclick="document.getElementById(\'plDriveEvalModalV13\').style.display=\'none\'">&times;</button></div>' +
+      '<div style="padding:18px;">' +
+        '<textarea id="plCnsNoteV13" rows="3" style="width:100%;padding:8px 10px;border:1.5px solid #cbd5e1;border-radius:8px;" placeholder="e.g. Spoke to student — attending extra practical revision batch Mon-Thu for next Saturday drive"></textarea>' +
+        '<button type="button" class="btn btn-primary" style="width:100%;margin-top:10px;" onclick="savePlCounselorNoteNowV13(\'' + esc(studentId) + '\')">Save Follow-Up Note</button>' +
+      '</div>';
+    mod.style.display = 'flex';
+  }
+
+  function savePlCounselorNoteNowV13(studentId) {
+    var note = cleanText(document.getElementById('plCnsNoteV13').value);
+    if (!note) return;
+    google.script.run
+      .withSuccessHandler(function(res) {
+        document.getElementById('plDriveEvalModalV13').style.display = 'none';
+        showToast(res.message, 'success');
+        loadPlacementDriveDashboardV13(false);
+      })
+      .withFailureHandler(function(err) { showToast(friendlyErrorMessage(err), 'error'); })
+      .savePlacementCounselorFollowUpV13(state.creds, {
+        studentId: studentId,
+        driveDate: plDriveStateV13.driveDate,
+        followUpNote: note
+      });
+  }
+
+  function ensureBatchDraftForStuV13_(stuId) {
+    if (!plDriveStateV13.batchDrafts) plDriveStateV13.batchDrafts = {};
+    if (!plDriveStateV13.batchDrafts[stuId]) {
+      var rec = ((plDriveStateV13.data && plDriveStateV13.data.records) || []).filter(function(x) { return x.studentId === stuId; })[0] || {};
+      var m = {};
+      (rec.improveChecklist || []).forEach(function(k) { m[k] = true; });
+      plDriveStateV13.batchDrafts[stuId] = {
+        studentId: stuId,
+        interviewOutcome: rec.interviewOutcome || 'Pending Interview',
+        interviewCompany: rec.interviewCompany || '',
+        offeredSalary: rec.offeredSalary || '',
+        improveMap: m,
+        expertComment: rec.expertComment || ''
+      };
+    }
+    return plDriveStateV13.batchDrafts[stuId];
+  }
+
+  function togglePlFastBatchModeV13() {
+    plDriveStateV13.fastBatchMode = !plDriveStateV13.fastBatchMode;
+    if (plDriveStateV13.fastBatchMode && plDriveStateV13.statusFilter === 'ABSENT') {
+      plDriveStateV13.statusFilter = 'VISITED';
+    }
+    renderPlacementDrivePanelV13();
+  }
+
+  function setPlBatchFieldV13(stuId, field, val) {
+    var dr = ensureBatchDraftForStuV13_(stuId);
+    dr[field] = val;
+    var saveBtn = document.getElementById('plBatchSaveBtnV13');
+    if (saveBtn) saveBtn.innerHTML = '&#128190; Save All (' + Object.keys(plDriveStateV13.batchDrafts).length + ')';
+  }
+
+  function togglePlBatchChkV13(stuId, fullLbl) {
+    var dr = ensureBatchDraftForStuV13_(stuId);
+    if (dr.improveMap[fullLbl]) delete dr.improveMap[fullLbl];
+    else dr.improveMap[fullLbl] = true;
+    renderPlacementDrivePanelV13();
+  }
+
+  function savePlBatchChangesV13() {
+    var keys = Object.keys(plDriveStateV13.batchDrafts || {});
+    if (!keys.length) { showToast('Edit any student row first, then click Save All.', 'info'); return; }
+    var btn = document.getElementById('plBatchSaveBtnV13');
+    if (btn) { btn.disabled = true; btn.textContent = 'Saving ' + keys.length + '...'; }
+    var items = keys.map(function(k) {
+      var d = plDriveStateV13.batchDrafts[k];
+      return {
+        studentId: d.studentId,
+        interviewOutcome: d.interviewOutcome,
+        interviewCompany: d.interviewCompany,
+        offeredSalary: d.offeredSalary,
+        improveChecklist: Object.keys(d.improveMap || {}),
+        expertComment: d.expertComment
+      };
+    });
+    google.script.run
+      .withSuccessHandler(function(res) {
+        plDriveStateV13.batchDrafts = {};
+        showToast(res.message || 'Saved all Coordinator updates!', 'success');
+        loadPlacementDriveDashboardV13(false);
+      })
+      .withFailureHandler(function(err) {
+        if (btn) { btn.disabled = false; btn.textContent = 'Save All (' + keys.length + ')'; }
+        showToast(friendlyErrorMessage(err), 'error');
+      })
+      .savePlacementCoordinatorBatchV13(state.creds, {
+        driveDate: plDriveStateV13.driveDate || (plDriveStateV13.data && plDriveStateV13.data.activeDate),
+        panelPin: plDriveStateV13.panelPin,
+        items: items
+      });
+  }
+
+  function printExternalHrClipboardSheetV13() {
+    var res = plDriveStateV13.data || {};
+    var visited = (res.records || []).filter(function(r) { return r.rowType === 'VISITED'; });
+    var win = window.open('', '_blank');
+    if (!win) { showToast('Allow pop-ups once to print the External HR Clipboard Sheet.', 'error'); return; }
+    var trs = visited.map(function(r) {
+      return '<tr>' +
+        '<td style="font-weight:800;">' + esc(r.tokenNo) + '</td>' +
+        '<td><strong>' + esc(r.studentName) + '</strong><br><span style="font-size:10px;color:#555;">' + esc(r.studentId) + ' | ' + esc(r.branch.replace(/^RJ - Jaipur - /i, '')) + '</span></td>' +
+        '<td>' + esc(r.course) + '<br><span style="font-size:10px;color:#555;">' + esc(r.targetRole || '') + '</span></td>' +
+        '<td style="font-size:11px;">[ ] Selected &nbsp; [ ] Shortlist<br>[ ] Hold &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; [ ] Reject</td>' +
+        '<td style="font-size:10.5px;">[ ] CV &nbsp; [ ] Dress &nbsp; [ ] Intro<br>[ ] English &nbsp; [ ] Tech &nbsp; [ ] Practical</td>' +
+        '<td></td>' +
+      '</tr>';
+    }).join('');
+    if (!trs) {
+      for (var b = 1; b <= 18; b++) {
+        trs += '<tr style="height:34px;"><td>#P-___</td><td></td><td></td><td style="font-size:10.5px;">[ ] Sel [ ] Short [ ] Rej</td><td style="font-size:10px;">[ ] CV [ ] Dress [ ] Intro [ ] Tech [ ] Prac</td><td></td></tr>';
+      }
+    }
+    win.document.write('<!DOCTYPE html><html><head><title>External HR Interview Sheet — Samyak Placement Drive</title>' +
+      '<style>body{font-family:Arial,sans-serif;padding:16px;color:#111;}h2{margin:0 0 4px;color:#0b1f44;}table{width:100%;border-collapse:collapse;margin-top:10px;font-size:12px;}th,td{border:1px solid #333;padding:6px 8px;text-align:left;vertical-align:top;}th{background:#f1f5f9;}</style></head><body>' +
+      '<h2>SAMYAK PLACEMENT DRIVE — EXTERNAL INTERVIEWER EVALUATION SHEET</h2>' +
+      '<div style="font-size:12.5px;margin-bottom:8px;"><strong>Date:</strong> ' + esc(res.activeDate || '') + ' &nbsp;&nbsp;|&nbsp;&nbsp; <strong>Company Name:</strong> ___________________________ &nbsp;&nbsp;|&nbsp;&nbsp; <strong>HR Name &amp; Sign:</strong> ______________________</div>' +
+      '<div style="font-size:11px;color:#444;">Kindly tick the Candidate Outcome &amp; any Improvement Areas below and hand this sheet back to the Samyak Placement Coordinator.</div>' +
+      '<table><thead><tr><th style="width:65px;">Token #</th><th style="width:170px;">Candidate Name</th><th style="width:140px;">Course / Stream</th><th style="width:155px;">HR Outcome (Tick 1)</th><th style="width:185px;">Needs Improvement (Tick)</th><th>HR Remark / Salary</th></tr></thead><tbody>' + trs + '</tbody></table>' +
+      '<script>window.onload=function(){window.print();};<\\/script></body></html>');
+    win.document.close();
+  }
+
+
+  /* === V13.2: SATURDAY 28-NOV-2026 (UNTIL 3:00 PM IST) COUNSELOR LOGIN BANNER & DEFAULT WA TEMPLATE === */
+  var PL_V132_FALLBACK_QR_TPL = {
+    rowNumber: 9902,
+    id: 'TPL_PLC_2',
+    title: 'Placement Drive Gate QR & Zero-Due Reminder',
+    category: 'Placement Drive',
+    body: 'Hello {name}! Samyak Placement Cell invites you to our *Placement Drive* on *{date}* at *{time}* (Venue: {venue}) for *{course}* students of {branch}. Mandatory Entry Checklist: (1) *Zero Pending Fee Due (Rs. 0)* for ID {enrolId}, (2) 2-3 Printed Copies of Updated Resume/CV, and (3) Formal Interview Attire. Pre-verify your eligibility & generate your Digital Gate Token here: https://script.google.com/macros/s/AKfycbyQsta7XulEuk-lzx7ZFUplqDMVuA2TUpES4_zOXHY44TeqAFfDfWJQabh13gKdujlx2g/exec?alumni=DRIVE — All the best!',
+    active: true
+  };
+
+
+  function isJaipurDausaBagruBranchClientV133_(branchName) {
+    var b = String(branchName || '').trim().toLowerCase();
+    if (!b) return false;
+    if (/ajmer|kota|alwar|jodhpur|sikar|bhilwara|churu|baran|hanumangarh|kuchaman|ladnun|bikaner|udaipur|pali|bharatpur|delhi|gurgaon|gurugram|noida|dehradun|ludhiana|ahmedabad|^dl\s*-|^hr\s*-|^up\s*-|^mp\s*-|^gj\s*-|^uk\s*-|^ar\s*-|^pb\s*-|^mh\s*-/.test(b)) {
+      return false;
+    }
+    if (b.indexOf('jaipur') !== -1 || b.indexOf('dausa') !== -1 || b.indexOf('bagru') !== -1) return true;
+    return /^(malviya nagar|mn|sodala|vaishali|vaishali nagar|gopalpura|gpl|raja park|rp|mansarovar|msrvr|pratap nagar|pn|jagatpura|jgtpura|sanganer|vidhyadhar nagar|vdn|jhotwara|jwara|banipark|bani park|chomu|murlipura|brahmpuri|brp|niwaru|niwaru road|niwaru rd|sirsi road|bhankrota|muhana|patrakar|vatika|hathoj|c scheme|c-scheme|dcm|dcm ajmer rd|corporate office)$/.test(b);
+  }
+
+  function isCurrentUserInJaipurDriveScopeV133_() {
+    if (typeof state === 'undefined' || !state || !state.user) return false;
+    if (state.user.canViewAllBranches) return true;
+    var list = state.user.allowedBranches || [];
+    for (var i = 0; i < list.length; i++) {
+      if (isJaipurDausaBagruBranchClientV133_(list[i])) return true;
+    }
+    return false;
+  }
+
+  function getNowIstPartsV132_() {
+    var istMs = Date.now() + (330 * 60 * 1000);
+    var d = new Date(istMs);
+    var yyyy = d.getUTCFullYear();
+    var mm = d.getUTCMonth() + 1;
+    var dd = d.getUTCDate();
+    var hh = d.getUTCHours();
+    var iso = yyyy + '-' + (mm < 10 ? '0' + mm : mm) + '-' + (dd < 10 ? '0' + dd : dd);
+    return { iso: iso, hour: hh };
+  }
+
+  function isTodayDriveWindowBefore3PmV132_() {
+    var p = getNowIstPartsV132_();
+    return (p.iso === '2026-11-28' && p.hour < 15);
+  }
+
+  function ensurePlacementWaTemplatePresentV132_() {
+    if (typeof state === 'undefined' || !state) return null;
+    if (!Array.isArray(state.waTemplates)) state.waTemplates = [];
+    for (var i = 0; i < state.waTemplates.length; i++) {
+      var t = state.waTemplates[i];
+      if (!t || t.active === false) continue;
+      if (t.id === 'TPL_PLC_2' || String(t.title || '').indexOf('Placement Drive Gate QR') !== -1) {
+        return t;
+      }
+    }
+    state.waTemplates.push(PL_V132_FALLBACK_QR_TPL);
+    return PL_V132_FALLBACK_QR_TPL;
+  }
+
+  function jumpToZeroDueStudentsForWaV132() {
+    if (typeof switchWorkspace === 'function') switchWorkspace('ops');
+    if (typeof switchSubTab === 'function') switchSubTab('students');
+    var qEl = document.getElementById('sQuick');
+    if (qEl) {
+      qEl.value = 'ZERO_DUE';
+      if (typeof syncStuFilterBadgeV83 === 'function') syncStuFilterBadgeV83();
+      if (typeof runStudentSearch === 'function') runStudentSearch(1);
+    }
+    if (typeof showToast === 'function') {
+      showToast('Filtered to Zero-Due students! Click any green WhatsApp mobile number — Today\'s Placement Drive message is pre-selected.', 'success');
+    }
+  }
+
+  function dismissPlMorningBannerV132() {
+    window.__plBannerDismissedV132 = true;
+    var el = document.getElementById('plDriveMorningBannerV132');
+    if (el) el.style.display = 'none';
+  }
+
+  function syncCounselorMorningDriveBannerV132_() {
+    if (typeof V71_CHROME_BAR_IDS !== 'undefined' && V71_CHROME_BAR_IDS) {
+      V71_CHROME_BAR_IDS.plDriveMorningBannerV132 = 1;
+    }
+    var existing = document.getElementById('plDriveMorningBannerV132');
+    var shouldShow = Boolean(
+      typeof state !== 'undefined' && state && state.user &&
+      isCurrentUserInJaipurDriveScopeV133_() &&
+      !window.__plBannerDismissedV132 &&
+      isTodayDriveWindowBefore3PmV132_()
+    );
+    if (!shouldShow) {
+      if (existing) existing.style.display = 'none';
+      return;
+    }
+    var appEl = document.getElementById('portalApp');
+    if (!appEl) return;
+    if (!existing) {
+      existing = document.createElement('div');
+      existing.id = 'plDriveMorningBannerV132';
+      existing.className = 'plv132-login-banner';
+      existing.innerHTML =
+        '<div class="plv132-banner-txt">' +
+          '<span class="plv132-banner-badge">&#128226; Today\'s Placement Drive (Active till 3:00 PM)</span>' +
+          '<strong>Counselor Morning Action:</strong> Inform &amp; update your branch\'s eligible <strong>Zero-Due</strong> students on WhatsApp! Click any student\'s WhatsApp button in Student Sheet &mdash; <strong>Today\'s Placement Drive Gate QR Reminder</strong> is pre-selected by default till 3:00 PM.' +
+        '</div>' +
+        '<div class="plv132-banner-actions">' +
+          '<button type="button" class="btn" style="background:#22c55e;color:#052e16;border:none;font-weight:900;padding:6px 12px;font-size:11.5px;" onclick="jumpToZeroDueStudentsForWaV132()">&#128242; Zero-Due Students (Send WA)</button>' +
+          '<button type="button" class="btn" style="background:#ffffff;color:#0b1f44;border:none;font-weight:900;padding:6px 12px;font-size:11.5px;" onclick="switchWorkspace(\'ops\');switchSubTab(\'placement_drive\');">&#128188; Live Attendance</button>' +
+          '<button type="button" class="btn" style="background:rgba(255,255,255,0.14);color:#ffffff;border:1px solid rgba(255,255,255,0.3);padding:5px 9px;font-size:11px;" onclick="dismissPlMorningBannerV132()">&times;</button>' +
+        '</div>';
+      var subBar = document.getElementById('subTabBar');
+      if (subBar && subBar.nextSibling) appEl.insertBefore(existing, subBar.nextSibling);
+      else appEl.insertBefore(existing, appEl.firstChild);
+    } else {
+      existing.style.display = 'flex';
+    }
+  }
+
+  function installWaDefaultDriveHookV132_() {
+    if (window.__smykWaDriveHookV132) return;
+    if (typeof window.openWhatsAppModal !== 'function' || typeof window.populateWaModalTemplateSelect !== 'function' || typeof window.onWaTemplateChosen !== 'function') return;
+    window.__smykWaDriveHookV132 = true;
+
+    var _origOpenWa = window.openWhatsAppModal;
+    window.openWhatsAppModal = function() {
+      if (isTodayDriveWindowBefore3PmV132_() && isCurrentUserInJaipurDriveScopeV133_()) {
+        ensurePlacementWaTemplatePresentV132_();
+        window.__plOpeningFreshWaModalV132 = true;
+      }
+      var res = _origOpenWa.apply(this, arguments);
+      window.__plOpeningFreshWaModalV132 = false;
+      return res;
+    };
+
+    var _origPopWa = window.populateWaModalTemplateSelect;
+    window.populateWaModalTemplateSelect = function() {
+      if (isTodayDriveWindowBefore3PmV132_()) {
+        ensurePlacementWaTemplatePresentV132_();
+      }
+      _origPopWa.apply(this, arguments);
+      if (window.__plOpeningFreshWaModalV132 && isTodayDriveWindowBefore3PmV132_() && isCurrentUserInJaipurDriveScopeV133_() && (!state.activeWaCtx || !state.activeWaCtx.branch || isJaipurDausaBagruBranchClientV133_(state.activeWaCtx.branch))) {
+        var targetTpl = ensurePlacementWaTemplatePresentV132_();
+        var sel = document.getElementById('waTplSelect');
+        if (targetTpl && sel) {
+          for (var i = 0; i < sel.options.length; i++) {
+            if (String(sel.options[i].value) === String(targetTpl.rowNumber)) {
+              sel.value = String(targetTpl.rowNumber);
+              window.onWaTemplateChosen();
+              break;
+            }
+          }
+        }
+      }
+    };
+
+    var _origOnChosen = window.onWaTemplateChosen;
+    window.onWaTemplateChosen = function() {
+      _origOnChosen.apply(this, arguments);
+      if (!isTodayDriveWindowBefore3PmV132_()) return;
+      var tpl = (typeof getSelectedWaTplObj === 'function') ? getSelectedWaTplObj() : null;
+      if (!tpl) return;
+      if (tpl.id === 'TPL_PLC_2' || String(tpl.title || '').indexOf('Placement Drive') !== -1) {
+        var savedTime = '';
+        var savedVenue = '';
+        try {
+          savedTime = sessionStorage.getItem('smyk_pl_wa_time_v132') || '';
+          savedVenue = sessionStorage.getItem('smyk_pl_wa_venue_v132') || '';
+        } catch (eS) {}
+        var dInp = document.getElementById('waVar_date');
+        var tInp = document.getElementById('waVar_time');
+        var vInp = document.getElementById('waVar_venue');
+        if (dInp && !dInp.value) dInp.value = 'Today, Saturday 28-Nov-2026';
+        if (tInp) {
+          if (!tInp.value) tInp.value = savedTime || '9:30 AM onwards';
+          tInp.addEventListener('input', function() { try { sessionStorage.setItem('smyk_pl_wa_time_v132', this.value); } catch (e1) {} });
+        }
+        if (vInp) {
+          if (savedVenue) vInp.value = savedVenue;
+          else if (!vInp.value || (state.activeWaCtx && vInp.value === state.activeWaCtx.branch)) vInp.value = 'Samyak Malviya Nagar Branch, Jaipur';
+          vInp.addEventListener('input', function() { try { sessionStorage.setItem('smyk_pl_wa_venue_v132', this.value); } catch (e2) {} });
+        }
+        if (typeof rebuildWaTemplatePreview === 'function') rebuildWaTemplatePreview();
+      }
+    };
+  }
+
+  installWaDefaultDriveHookV132_();
+  window.addEventListener('DOMContentLoaded', function() {
+    installWaDefaultDriveHookV132_();
+    syncCounselorMorningDriveBannerV132_();
+  });
+  setInterval(function() {
+    installWaDefaultDriveHookV132_();
+    syncCounselorMorningDriveBannerV132_();
+  }, 1800);
+
+</script>
+<!-- === END OF AlumniRankingsUI.html === -->

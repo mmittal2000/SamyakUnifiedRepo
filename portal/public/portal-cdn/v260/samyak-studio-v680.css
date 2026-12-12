@@ -1,0 +1,115 @@
+/* Samyak One Portal v6.8.0 — Personal Customization Studio & Happiness Wall */
+:root {
+  --smyk68-accent: #0071e3;
+  --smyk68-bg: #f5f5f7;
+  --smyk68-surface: #ffffff;
+  --smyk68-ink: #1d1d1f;
+  --smyk68-font-scale: 100%;
+}
+html[data-smyk-theme="emerald-growth"] { --smyk68-accent: #059669; --smyk68-bg: #f2fbf7; --smyk-apple-blue: #059669; }
+html[data-smyk-theme="royal-indigo"]   { --smyk68-accent: #4f46e5; --smyk68-bg: #f5f6ff; --smyk-apple-blue: #4f46e5; }
+html[data-smyk-theme="sunrise-amber"]  { --smyk68-accent: #d97706; --smyk68-bg: #fffbf2; --smyk-apple-blue: #d97706; }
+html[data-smyk-theme="rose-quartz"]    { --smyk68-accent: #e11d48; --smyk68-bg: #fff5f7; --smyk-apple-blue: #e11d48; }
+html[data-smyk-theme="calm-slate"]     { --smyk68-accent: #334155; --smyk68-bg: #f4f6f8; --smyk-apple-blue: #334155; }
+html[data-smyk-theme="high-contrast"]  { --smyk68-accent: #0040dd; --smyk68-bg: #ffffff; --smyk-apple-blue: #0040dd; }
+html[data-smyk-theme="midnight-dark"]  { --smyk68-accent: #38bdf8; --smyk68-bg: #0f172a; --smyk68-surface: #1e293b; --smyk68-ink: #f1f5f9; --smyk-apple-blue: #38bdf8; }
+
+html[data-smyk-theme] body {
+  background-color: var(--smyk68-bg) !important;
+  font-size: var(--smyk68-font-scale);
+}
+html[data-smyk-theme="midnight-dark"] body,
+html[data-smyk-theme="midnight-dark"] .smyk510-panel-card,
+html[data-smyk-theme="midnight-dark"] .smyk510-sales-card {
+  background: #1e293b !important;
+  color: #f1f5f9 !important;
+  border-color: rgba(148, 163, 184, 0.22) !important;
+}
+html[data-smyk-density="compact"] .smyk510-clean-table td,
+html[data-smyk-density="compact"] .smyk510-clean-table th { padding: 6px 8px !important; }
+html[data-smyk-density="comfort"] .smyk510-clean-table td,
+html[data-smyk-density="comfort"] .smyk510-clean-table th { padding: 13px 14px !important; }
+html[data-smyk-reduce-motion="1"] * { transition: none !important; animation: none !important; }
+
+#smyk680PersonalStrip {
+  max-width: 1360px;
+  margin: 10px auto 0;
+  padding: 8px 16px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.86);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", sans-serif;
+  font-size: 12.5px;
+}
+#smyk680StudioBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 33500;
+  background: rgba(15, 23, 42, 0.45);
+  backdrop-filter: blur(10px);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+}
+#smyk680StudioBackdrop.open { display: flex; }
+.smyk680-dialog {
+  width: 100%;
+  max-width: 960px;
+  max-height: 88vh;
+  background: #ffffff;
+  color: #0f172a;
+  border-radius: 24px;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  box-shadow: 0 28px 70px rgba(15, 23, 42, 0.24);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", sans-serif;
+}
+.smyk680-hdr {
+  padding: 18px 22px;
+  border-bottom: 1px solid #e2e8f0;
+  background: linear-gradient(135deg, #f8fafc 0%, #eff6ff 100%);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.smyk680-body { padding: 18px 22px 24px; overflow-y: auto; flex: 1 1 auto; }
+.smyk680-theme-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 10px;
+  margin-top: 8px;
+}
+.smyk680-theme-card {
+  border: 2px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 10px 12px;
+  background: #ffffff;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #1e293b;
+}
+.smyk680-theme-card.active {
+  border-color: var(--smyk68-accent, #0071e3);
+  background: #eff6ff;
+}
+.smyk680-swatch {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  flex-shrink: 0;
+  border: 2px solid rgba(0, 0, 0, 0.12);
+}

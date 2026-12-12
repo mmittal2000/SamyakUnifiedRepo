@@ -1,0 +1,272 @@
+/* ==========================================================================
+ * Samyak Unified Master v6.7.0 — Authoritative Stage Isolation, [I | We] Lens,
+ * Compact Icon-Only Dock Pills, Admin Command Hub & Right-Edge R/Y/G Coach
+ * ========================================================================== */
+
+/* 1. Clean Top-Right Header: ONLY Single Profile Pill (Coach lives on Right Edge, 🔍 lives in Dock!) */
+html body .top-bar > .header-right > *:not(#smyk530AppleProfilePill):not(#topAccountMenuWrap) {
+  display: none !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+/* Home Icon Badge on Top-Left Samyak Logo */
+#smyk670LogoHomeHint {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(0, 113, 227, 0.09);
+  color: #0071e3;
+  font-size: 11px;
+  font-weight: 700;
+  margin-left: 4px;
+}
+
+/* 2. [ 🙋 I | 👥 We ] Segmented Lens Toggle + Icon-Only Dock Buttons */
+.smyk670-ive-seg {
+  display: inline-flex;
+  align-items: center;
+  background: rgba(15, 23, 42, 0.06);
+  border-radius: 10px;
+  padding: 2px;
+  gap: 2px;
+  flex-shrink: 0;
+}
+.smyk670-ive-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: #475569;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 5px 9px;
+  border-radius: 8px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  transition: all 0.14s ease;
+}
+.smyk670-ive-btn.active {
+  background: #0071e3;
+  color: #ffffff;
+  box-shadow: 0 1px 4px rgba(0, 113, 227, 0.28);
+}
+.smyk670-mini-cnt {
+  padding: 0 5px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  background: rgba(255, 255, 255, 0.25);
+  color: inherit;
+}
+.smyk670-ive-btn:not(.active) .smyk670-mini-cnt {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.smyk670-icon-cluster {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+html body #smyk510AppleDock .smyk510-dock-btn.smyk670-ico-only {
+  padding: 6.5px 9px !important;
+  min-width: 34px !important;
+  justify-content: center !important;
+}
+
+/* 3. MATHEMATICAL SINGLE-STAGE ISOLATION (Fixes 100% of Stuck Dashboard / Blank Tab Bugs!) */
+html body[data-smyk-stage="CUSTOM"] #smyk510ExecSalesHero,
+html body[data-smyk-stage="CLASSIC"] #smyk510ExecSalesHero {
+  display: none !important;
+}
+
+html body[data-smyk-stage="CUSTOM"] #portalApp > *:not(.smyk-v670-active-stage):not(#toast) {
+  display: none !important;
+}
+html body[data-smyk-stage="CUSTOM"] #portalApp > .smyk-v670-active-stage {
+  display: block !important;
+}
+
+html body[data-smyk-stage="HOME"] #smyk660UnifiedPageStage,
+html body[data-smyk-stage="HOME"] #smyk650FranchisePartnerWorkspace,
+html body[data-smyk-stage="HOME"] #smyk510MyActionsPanel,
+html body[data-smyk-stage="HOME"] #smyk510TeamActionsPanel,
+html body[data-smyk-stage="HOME"] #smyk510Tasks4DPanel,
+html body[data-smyk-stage="HOME"] #smyk670AdminCommandStage,
+html body[data-smyk-stage="CLASSIC"] #smyk660UnifiedPageStage,
+html body[data-smyk-stage="CLASSIC"] #smyk650FranchisePartnerWorkspace,
+html body[data-smyk-stage="CLASSIC"] #smyk510MyActionsPanel,
+html body[data-smyk-stage="CLASSIC"] #smyk510TeamActionsPanel,
+html body[data-smyk-stage="CLASSIC"] #smyk510Tasks4DPanel,
+html body[data-smyk-stage="CLASSIC"] #smyk670AdminCommandStage {
+  display: none !important;
+}
+
+/* Restore #subTabBar & #kpiStrip cleanly whenever viewing Yesterday's Classic Grids! */
+html body[data-smyk-stage="CLASSIC"] #subTabBar {
+  display: flex !important;
+}
+html body[data-smyk-stage="CLASSIC"][data-smyk-classic-ws="students"] #kpiStrip {
+  display: grid !important;
+}
+
+/* 4. Admin Command Hub Stage (#smyk670AdminCommandStage) */
+#smyk670AdminCommandStage {
+  max-width: 1420px;
+  margin: 14px auto 36px auto;
+  padding: 0 16px;
+  box-sizing: border-box;
+}
+
+/* 5. RIGHT-EDGE RED / YELLOW / GREEN PERSONAL GAMIFICATION TAB & POPUP */
+#smyk670RightEdgeCoach {
+  position: fixed !important;
+  right: 0 !important;
+  top: 46% !important;
+  transform: translateY(-50%) !important;
+  z-index: 24500 !important;
+  border: none !important;
+  border-radius: 16px 0 0 16px !important;
+  padding: 12px 9px 12px 11px !important;
+  cursor: pointer !important;
+  display: flex !important;
+  visibility: visible !important;
+  pointer-events: auto !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  gap: 6px !important;
+  color: #ffffff !important;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", sans-serif !important;
+  box-shadow: -4px 8px 24px rgba(15, 23, 42, 0.22) !important;
+  transition: padding-right 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease !important;
+}
+#smyk670RightEdgeCoach:hover {
+  padding-right: 14px !important;
+  box-shadow: -6px 12px 30px rgba(15, 23, 42, 0.30) !important;
+}
+#smyk670RightEdgeCoach.color-RED {
+  background: linear-gradient(180deg, #ef4444 0%, #b91c1c 100%) !important;
+}
+#smyk670RightEdgeCoach.color-YELLOW {
+  background: linear-gradient(180deg, #f59e0b 0%, #b45309 100%) !important;
+}
+#smyk670RightEdgeCoach.color-GREEN {
+  background: linear-gradient(180deg, #10b981 0%, #047857 100%) !important;
+}
+.smyk670-edge-pct {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.22);
+  letter-spacing: -0.02em;
+}
+.smyk670-edge-vert {
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+  transform: rotate(180deg);
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.smyk670-edge-cnt {
+  min-width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 11px;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 5px;
+}
+
+#smyk670CoachBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 34000 !important;
+  background: rgba(15, 23, 42, 0.46);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  display: none;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 16px;
+}
+#smyk670CoachBackdrop.open {
+  display: flex;
+}
+.smyk670-coach-drawer {
+  width: 100%;
+  max-width: 560px;
+  height: calc(100vh - 32px);
+  max-height: 860px;
+  background: #ffffff;
+  border-radius: 24px;
+  box-shadow: -12px 24px 64px rgba(15, 23, 42, 0.28);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", sans-serif;
+}
+.smyk670-coach-top {
+  padding: 18px 20px;
+  color: #ffffff;
+}
+.smyk670-coach-top.color-RED { background: linear-gradient(135deg, #dc2626 0%, #991b1b 100%); }
+.smyk670-coach-top.color-YELLOW { background: linear-gradient(135deg, #d97706 0%, #92400e 100%); }
+.smyk670-coach-top.color-GREEN { background: linear-gradient(135deg, #059669 0%, #065f46 100%); }
+
+.smyk670-coach-body {
+  padding: 16px 20px 24px;
+  overflow-y: auto;
+  flex: 1;
+  background: #f8fafc;
+}
+.smyk670-step-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 15px;
+  padding: 12px 14px;
+  margin-bottom: 9px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  transition: all 0.14s ease;
+}
+.smyk670-step-card.done {
+  background: #f0fdf4;
+  border-color: #86efac;
+}
+.smyk670-step-card.urgent {
+  border-left: 4px solid #ef4444;
+}
+.smyk670-tick-circle {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  border: 2px solid #cbd5e1;
+  background: #ffffff;
+  color: #ffffff;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.smyk670-step-card.done .smyk670-tick-circle {
+  background: #059669;
+  border-color: #059669;
+}

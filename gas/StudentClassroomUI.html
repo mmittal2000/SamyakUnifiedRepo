@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <base target="_top">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Samyak Digital Classroom — Notes, Labs &amp; Practice Tests</title>
+  <style>
+    :root {
+      --navy: #0b1f44;
+      --violet: #6d28d9;
+      --orange: #ea580c;
+      --green: #15803d;
+      --red: #dc2626;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --border: #cbd5e1;
+      --muted: #64748b;
+    }
+    * { box-sizing: border-box; font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+    body { margin: 0; background: var(--bg); color: #0f172a; min-height: 100vh; }
+
+    .topbar { background: linear-gradient(135deg, #0b1f44 0%, #3b0764 100%); color: #fff; padding: 12px 20px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; position: sticky; top: 0; z-index: 50; box-shadow: 0 2px 10px rgba(0,0,0,0.18); }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-logo { background: #fff; border-radius: 8px; padding: 4px 8px; display: flex; align-items: center; }
+    .brand-logo img { height: 28px; display: block; }
+    .brand h1 { margin: 0; font-size: 16.5px; font-weight: 800; letter-spacing: -0.2px; }
+    .brand span { font-size: 11.5px; color: #ddd6fe; display: block; }
+
+    .container { max-width: 1060px; margin: 0 auto; padding: 18px 14px 48px; }
+
+    .login-card { max-width: 430px; margin: 44px auto; background: #fff; border-radius: 16px; padding: 28px 24px; border: 1px solid #e2e8f0; box-shadow: 0 12px 32px rgba(11,31,68,0.10); }
+    .login-card h2 { margin: 0 0 6px; color: var(--navy); font-size: 20px; text-align: center; }
+    .login-card p { margin: 0 0 18px; color: var(--muted); font-size: 13px; text-align: center; line-height: 1.45; }
+
+    .field { margin-bottom: 14px; }
+    .field label { display: block; font-size: 12px; font-weight: 700; color: #1e293b; margin-bottom: 5px; }
+    .field input, .field select { width: 100%; padding: 10px 12px; border: 1.5px solid var(--border); border-radius: 9px; font-size: 14px; outline: none; }
+    .field input:focus, .field select:focus { border-color: var(--violet); box-shadow: 0 0 0 3px rgba(109,40,217,0.12); }
+
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: none; border-radius: 9px; padding: 9px 16px; font-size: 13px; font-weight: 800; cursor: pointer; text-decoration: none; transition: all 0.15s; }
+    .btn-primary { background: var(--violet); color: #fff; }
+    .btn-primary:hover { background: #5b21b6; }
+    .btn-navy { background: var(--navy); color: #fff; }
+    .btn-green { background: var(--green); color: #fff; }
+    .btn-orange { background: var(--orange); color: #fff; }
+    .btn-outline { background: #fff; color: #1e293b; border: 1.5px solid var(--border); }
+    .btn-outline:hover { border-color: var(--violet); color: var(--violet); }
+    .btn-block { width: 100%; padding: 11px; font-size: 14px; }
+
+    .hero-strip { background: #fff; border: 1.5px solid #e2e8f0; border-radius: 14px; padding: 14px 18px; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .live-banner { background: linear-gradient(135deg, #ecfdf5 0%, #dcfce7 100%); border: 1.5px solid #4ade80; border-radius: 12px; padding: 12px 16px; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+    .nav-tabs { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 16px; }
+    .tab-pill { border: 1.5px solid var(--border); background: #fff; color: #334155; padding: 9px 15px; border-radius: 999px; font-size: 13px; font-weight: 800; cursor: pointer; white-space: nowrap; }
+    .tab-pill.active { background: var(--navy); color: #fff; border-color: var(--navy); }
+
+    .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 13px; padding: 16px 18px; margin-bottom: 12px; box-shadow: 0 2px 6px rgba(15,23,42,0.04); }
+    .card h3 { margin: 0 0 6px; font-size: 15.5px; color: var(--navy); }
+    .badge { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 800; }
+    .badge-violet { background: #ede9fe; color: #5b21b6; }
+    .badge-green { background: #dcfce7; color: #166534; }
+    .badge-amber { background: #fef3c7; color: #92400e; }
+    .badge-blue { background: #dbeafe; color: #1e40af; }
+
+    .code-box { background: #0f172a; color: #f8fafc; padding: 12px 14px; border-radius: 9px; font-family: 'JetBrains Mono', 'Fira Code', monospace; font-size: 12.5px; white-space: pre-wrap; overflow-x: auto; margin-top: 10px; line-height: 1.5; }
+    .hint-box { background: #fffbeb; border: 1px solid #fde68a; color: #92400e; padding: 9px 12px; border-radius: 8px; font-size: 12.5px; margin-top: 8px; }
+
+    .opt-label { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border: 1.5px solid #e2e8f0; border-radius: 10px; margin-bottom: 8px; cursor: pointer; transition: all 0.12s; font-size: 13.5px; }
+    .opt-label:hover { border-color: #a78bfa; background: #faf5ff; }
+    .opt-label input { margin-top: 3px; }
+
+    .wrong-card { background: #fff1f2; border: 1.5px solid #fda4af; border-radius: 11px; padding: 13px 15px; margin-bottom: 10px; }
+    .right-card { background: #f0fdf4; border: 1px solid #86efac; border-radius: 11px; padding: 12px 14px; margin-bottom: 8px; }
+
+    .toast { position: fixed; bottom: 18px; right: 18px; background: #0f172a; color: #fff; padding: 11px 16px; border-radius: 10px; font-size: 13px; font-weight: 700; display: none; z-index: 999; box-shadow: 0 8px 20px rgba(0,0,0,0.22); }
+  </style>
+</head>
+<body>
+
+<div id="clsBoot" data-logo="__SMYK_LOGO_URL__" data-exec="__SMYK_EXEC_URL__" data-pre-id="__SMYK_PREFILL_ID__" style="display:none;"></div>
+
+<div class="topbar">
+  <div class="brand">
+    <div class="brand-logo">
+      <img id="topLogo" src="https://samyakinfotech.com/wp-content/uploads/2026/01/Samyak-Logo.png" alt="Samyak" onerror="this.style.display='none'">
+    </div>
+    <div>
+      <h1>Samyak Digital Classroom</h1>
+      <span>Verified Notes, Practical Labs, Guided Faculty Tests &amp; Live Classes</span>
+    </div>
+  </div>
+  <div id="stuHeaderRight" style="display:none;align-items:center;gap:10px;flex-wrap:wrap;">
+    <span id="stuHeaderName" style="font-size:12.5px;font-weight:700;"></span>
+    <button type="button" class="btn btn-green" style="padding:5px 11px;font-size:12px;" onclick="openUnifiedCertPortalFromClassroomV195()">&#127891; Certificates &amp; Brand Exams &nearr;</button>
+    <button type="button" class="btn btn-orange" style="padding:5px 11px;font-size:12px;" onclick="openAlumniHubFromClassroom()">&#128188; Placement &amp; Alumni Hub &nearr;</button>
+    <button type="button" class="btn btn-outline" style="padding:5px 11px;font-size:12px;background:rgba(255,255,255,0.12);color:#fff;border-color:rgba(255,255,255,0.35);" onclick="doClassroomLogout()">Sign Out</button>
+  </div>
+</div>
+
+<div class="container">
+  <!-- STUDENT LOGIN VIEW -->
+  <div id="clsLoginView" class="login-card">
+    <h2>Student &amp; Alumni Sign In</h2>
+    <p>Enter your Samyak Enrolment ID and 10-digit registered mobile number to access approved course notes, click-to-reveal lab exercises, and guided tests.</p>
+    <div class="field">
+      <label for="inpEnrolId">Student Enrolment ID *</label>
+      <input type="text" id="inpEnrolId" placeholder="e.g. 2602-10234" autocomplete="off">
+    </div>
+    <div class="field">
+      <label for="inpMobile">Registered 10-Digit Mobile Number *</label>
+      <input type="tel" id="inpMobile" maxlength="10" placeholder="e.g. 9876543210" onkeydown="if(event.key==='Enter') doClassroomLogin()">
+    </div>
+    <button type="button" id="clsLoginBtn" class="btn btn-primary btn-block" onclick="doClassroomLogin()">Open My Classroom &rarr;</button>
+    <div id="clsLoginErr" style="color:#dc2626;font-size:12.5px;font-weight:700;margin-top:12px;text-align:center;"></div>
+  </div>
+
+  <!-- LOGGED-IN CLASSROOM APP -->
+  <div id="clsAppView" style="display:none;">
+    <div id="clsHero" class="hero-strip"></div>
+    <div id="clsLiveWrap"></div>
+
+    <div class="nav-tabs">
+      <button type="button" id="cTab_notes" class="tab-pill active" onclick="switchClsTab('notes')">&#128214; Notes &amp; Class Diary</button>
+      <button type="button" id="cTab_labs" class="tab-pill" onclick="switchClsTab('labs')">&#128187; Lab Exercises &amp; Projects</button>
+      <button type="button" id="cTab_tests" class="tab-pill" onclick="switchClsTab('tests')">&#128221; Guided &amp; Dynamic Tests</button>
+      <button type="button" id="cTab_upsell" class="tab-pill" onclick="switchClsTab('upsell')">&#128640; Next-Skill Free Preview</button>
+    </div>
+
+    <div id="clsTabBody"></div>
+  </div>
+</div>
+
+<div id="clsToast" class="toast"></div>
+
+<script>
+  var CLS_STORAGE_KEY = 'samyak_classroom_auth_v1';
+  var clsState = {
+    enrolId: '',
+    mobile: '',
+    token: '',
+    data: null,
+    tab: 'notes',
+    unlockedSolutions: {},
+    revealedHints: {},
+    activeTest: null,
+    testResult: null
+  };
+
+  function esc(s) { return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function toast(msg) {
+    var el = document.getElementById('clsToast');
+    el.textContent = msg; el.style.display = 'block';
+    clearTimeout(window._clsT);
+    window._clsT = setTimeout(function() { el.style.display = 'none'; }, 3400);
+  }
+
+  function isUnreplacedToken(val) {
+    return !val || String(val).indexOf('__SMYK_') !== -1;
+  }
+
+  (function initBoot() {
+    var boot = document.getElementById('clsBoot');
+    var preId = boot ? (boot.getAttribute('data-pre-id') || '') : '';
+    if (!isUnreplacedToken(preId)) document.getElementById('inpEnrolId').value = preId;
+    try {
+      var saved = JSON.parse(localStorage.getItem(CLS_STORAGE_KEY) || 'null');
+      if (saved && saved.enrolId && saved.mobile) {
+        document.getElementById('inpEnrolId').value = saved.enrolId;
+        document.getElementById('inpMobile').value = saved.mobile;
+        doClassroomLogin();
+      }
+    } catch (e) {}
+  })();
+
+  function doClassroomLogin() {
+    var eid = String(document.getElementById('inpEnrolId').value || '').trim().toUpperCase();
+    var mob = String(document.getElementById('inpMobile').value || '').replace(/\D/g, '').slice(-10);
+    var err = document.getElementById('clsLoginErr');
+    err.textContent = '';
+    if (!eid || mob.length !== 10) {
+      err.textContent = 'Please enter your Enrolment ID and 10-digit registered mobile number.';
+      return;
+    }
+    var btn = document.getElementById('clsLoginBtn');
+    btn.disabled = true; btn.textContent = 'Loading Your Classroom...';
+    google.script.run
+      .withSuccessHandler(function(res) {
+        btn.disabled = false; btn.textContent = 'Open My Classroom \u2192';
+        if (!res || !res.ok) {
+          err.textContent = (res && res.error) ? res.error : 'Sign-in failed.';
+          return;
+        }
+        clsState.enrolId = res.student.enrolId;
+        clsState.mobile = res.student.mobile;
+        clsState.token = res.token;
+        clsState.data = res;
+        try { localStorage.setItem(CLS_STORAGE_KEY, JSON.stringify({ enrolId: clsState.enrolId, mobile: clsState.mobile })); } catch (eS) {}
+
+        document.getElementById('clsLoginView').style.display = 'none';
+        document.getElementById('clsAppView').style.display = 'block';
+        document.getElementById('stuHeaderRight').style.display = 'flex';
+        document.getElementById('stuHeaderName').textContent = res.student.name + ' (' + res.student.enrolId + ')';
+        renderClassroomHeaderAndLiveBanner();
+        switchClsTab(clsState.tab || 'notes');
+      })
+      .withFailureHandler(function(e) {
+        btn.disabled = false; btn.textContent = 'Open My Classroom \u2192';
+        err.textContent = (e && e.message) ? e.message : 'Unable to connect right now.';
+      })
+      .studentClassroomLogin({ enrolId: eid, mobile: mob });
+  }
+
+  function openAlumniHubFromClassroom() {
+    var boot = document.getElementById('clsBoot');
+    var base = boot ? (boot.getAttribute('data-exec') || '') : '';
+    if (isUnreplacedToken(base)) base = window.location.origin + window.location.pathname;
+    window.open(base + '?alumni=' + encodeURIComponent(clsState.enrolId), '_blank');
+  }
+
+  function doClassroomLogout() {
+    try { localStorage.removeItem(CLS_STORAGE_KEY); } catch (e) {}
+    clsState.data = null; clsState.token = ''; clsState.activeTest = null; clsState.testResult = null;
+    document.getElementById('clsAppView').style.display = 'none';
+    document.getElementById('stuHeaderRight').style.display = 'none';
+    document.getElementById('clsLoginView').style.display = 'block';
+  }
+
+  function renderClassroomHeaderAndLiveBanner() {
+    var s = clsState.data.student;
+    var attHtml = s.attendancePct !== null
+      ? '<span class="badge ' + (s.attendancePct >= 75 ? 'badge-green' : 'badge-amber') + '" style="font-size:12.5px;padding:6px 12px;">Attendance: ' + s.attendancePct + '% (' + s.presentDays + '/' + s.totalClassDays + ' Classes)</span>'
+      : '<span class="badge badge-violet" style="font-size:12px;padding:5px 10px;">Self-Paced + Classroom Active</span>';
+
+    document.getElementById('clsHero').innerHTML =
+      '<div>' +
+        '<div style="font-size:18px;font-weight:900;color:#0b1f44;">Welcome, ' + esc(s.name) + '!</div>' +
+        '<div style="font-size:13px;color:#475569;margin-top:2px;"><strong>Course:</strong> ' + esc(s.course) + ' &bull; <strong>Branch:</strong> ' + esc(s.branch) + ' &bull; <strong>ID:</strong> ' + esc(s.enrolId) + '</div>' +
+      '</div>' +
+      '<div>' + attHtml + '</div>';
+
+    var liveBatches = (clsState.data.batches || []).filter(function(b) { return Boolean(b.liveMeetUrl); });
+    var lw = document.getElementById('clsLiveWrap');
+    if (!liveBatches.length) { lw.innerHTML = ''; return; }
+    lw.innerHTML = liveBatches.map(function(b) {
+      return '<div class="live-banner">' +
+        '<div><strong style="color:#14532d;font-size:14px;">&#127909; Online Live Batch: ' + esc(b.batchName) + ' (' + esc(b.courseSubject) + ')</strong><div style="font-size:12px;color:#166534;">Timing: ' + esc(b.timing || 'Scheduled Class') + '</div></div>' +
+        '<a class="btn btn-green" href="' + esc(b.liveMeetUrl) + '" target="_blank">Join Live Class Now &nearr;</a>' +
+      '</div>';
+    }).join('');
+  }
+
+  function switchClsTab(tab) {
+    clsState.tab = tab;
+    ['notes', 'labs', 'tests', 'upsell'].forEach(function(t) {
+      var b = document.getElementById('cTab_' + t);
+      if (b) b.classList.toggle('active', t === tab);
+    });
+    if (tab === 'notes') renderClsNotesTab();
+    else if (tab === 'labs') renderClsLabsTab();
+    else if (tab === 'tests') renderClsTestsTab();
+    else if (tab === 'upsell') renderClsUpsellTab();
+  }
+
+  /* ---- TAB 1: APPROVED NOTES & CLASS DIARY ---- */
+  function renderClsNotesTab() {
+    var body = document.getElementById('clsTabBody');
+    var notes = clsState.data.notes || [];
+    var diary = clsState.data.recentTopics || [];
+
+    var html = '<h3 style="margin:0 0 10px;color:#0b1f44;">Approved Study Notes &amp; Video Replays — Your Course + Related Skills (' + notes.length + ')</h3>';
+    if (!notes.length) {
+      html += '<div class="card" style="color:#64748b;">Approved module notes and class recordings for <strong>' + esc(clsState.data.student.course) + '</strong> will appear here shortly.</div>';
+    } else {
+      notes.forEach(function(n) {
+        var scopePill = n.matchScope === 'SIMILAR'
+          ? '<span class="badge badge-blue" style="margin-left:6px;">Related Skill Library</span>'
+          : '<span class="badge badge-green" style="margin-left:6px;">Core Course</span>';
+        html += '<div class="card">' +
+          '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;">' +
+            '<div>' +
+              '<div style="margin-bottom:6px;"><span class="badge badge-violet">' + esc(n.course) + ' &bull; Module ' + esc(n.moduleNo) + '</span>' + scopePill + '</div>' +
+              '<h3>' + esc(n.moduleTitle) + '</h3>' +
+              '<div style="font-size:13px;color:#475569;line-height:1.45;">' + esc(n.summary) + '</div>' +
+              (n.addedBy ? '<div style="font-size:11px;color:#64748b;margin-top:5px;">Prepared by: <strong>' + esc(n.addedBy) + '</strong></div>' : '') +
+            '</div>' +
+            '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+              (n.pdfUrl ? '<a class="btn btn-outline" href="' + esc(n.pdfUrl) + '" target="_blank">&#128196; Open PDF Notes &nearr;</a>' : '') +
+              (n.videoUrl ? '<a class="btn btn-orange" href="' + esc(n.videoUrl) + '" target="_blank">&#9654; Watch Video Lesson &nearr;</a>' : '') +
+              (n.liveLink ? '<a class="btn btn-green" href="' + esc(n.liveLink) + '" target="_blank">&#127909; Live Session &nearr;</a>' : '') +
+            '</div>' +
+          '</div>' +
+        '</div>';
+      });
+    }
+
+    html += '<h3 style="margin:22px 0 10px;color:#0b1f44;">Recent Classroom Diary (Topics Covered by Faculty)</h3>';
+    if (!diary.length) {
+      html += '<div class="card" style="color:#64748b;">Daily topics logged by your faculty during batch attendance will appear here.</div>';
+    } else {
+      diary.forEach(function(d) {
+        html += '<div class="card" style="padding:12px 16px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">' +
+          '<div><strong style="color:#0b1f44;">' + esc(d.dateDisp) + '</strong> &bull; <span class="badge badge-violet">' + esc(d.subject) + '</span> &bull; <span class="badge ' + (d.status === 'A' ? 'badge-amber' : 'badge-green') + '">' + (d.status === 'A' ? 'Absent' : 'Present') + '</span><div style="font-size:13.5px;font-weight:700;margin-top:4px;">' + esc(d.topicNote) + '</div></div>' +
+          (d.resourceUrl ? '<a class="btn btn-outline" href="' + esc(d.resourceUrl) + '" target="_blank">Class File / Board &nearr;</a>' : '') +
+        '</div>';
+      });
+    }
+    body.innerHTML = html;
+  }
+
+  /* ---- TAB 2: PRACTICAL LAB EXERCISES & MINI-PROJECTS (CLICK-TO-REVEAL SOLUTIONS) ---- */
+  function renderClsLabsTab() {
+    var body = document.getElementById('clsTabBody');
+    var labs = clsState.data.labs || [];
+    var html = '<div class="card" style="background:linear-gradient(135deg,#eff6ff 0%,#f5f3ff 100%);border-color:#c4b5fd;">' +
+      '<strong>Hands-On Practice Rule:</strong> Try solving each Lab Exercise or Mini-Project on your own computer first! Click <strong>"I Solved It Myself"</strong> to earn a Self-Solved Star, or click <strong>"Show Step-by-Step Solution"</strong> whenever you get stuck.' +
+    '</div>';
+
+    if (!labs.length) {
+      html += '<div class="card" style="color:#64748b;">Approved practical lab exercises for your course will appear here soon.</div>';
+      body.innerHTML = html;
+      return;
+    }
+
+    labs.forEach(function(lb) {
+      var sol = clsState.unlockedSolutions[lb.id];
+      var hintOpen = clsState.revealedHints[lb.id];
+      html += '<div class="card">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">' +
+          '<div><span class="badge badge-violet">' + esc(lb.course) + ' &bull; ' + esc(lb.moduleTitle) + '</span> <span class="badge badge-amber">' + esc(lb.difficulty) + '</span>' + (lb.matchScope === 'SIMILAR' ? ' <span class="badge badge-blue">Related Skill</span>' : '') + '</div>' +
+          (lb.selfSolved ? '<span class="badge badge-green">&#11088; Self-Solved Star Earned!</span>' : '') +
+        '</div>' +
+        '<h3>' + esc(lb.title) + '</h3>' +
+        '<div style="font-size:13.5px;color:#1e293b;line-height:1.55;margin-bottom:8px;">' + esc(lb.problem) + '</div>' +
+        (lb.addedBy ? '<div style="font-size:11px;color:#64748b;margin-bottom:10px;">Prepared by: <strong>' + esc(lb.addedBy) + '</strong></div>' : '') +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+          (lb.hint ? '<button type="button" class="btn btn-outline" onclick="toggleLabHint(\'' + esc(lb.id) + '\')">&#128161; ' + (hintOpen ? 'Hide Hint' : 'Show Hint') + '</button>' : '') +
+          (!lb.selfSolved && !sol ? '<button type="button" class="btn btn-green" onclick="markLabSelfSolvedUi(\'' + esc(lb.id) + '\')">&#11088; I Solved It Myself!</button>' : '') +
+          '<button type="button" id="solBtn_' + esc(lb.id) + '" class="btn btn-navy" onclick="revealLabSolutionUi(\'' + esc(lb.id) + '\')">' + (sol ? '&#128275; Hide Solution' : '&#128275; Show Step-by-Step Solution') + '</button>' +
+        '</div>' +
+        (hintOpen && lb.hint ? '<div class="hint-box"><strong>Hint:</strong> ' + esc(lb.hint) + '</div>' : '') +
+        (sol ? '<div class="code-box">' + esc(sol) + '</div>' : '') +
+      '</div>';
+    });
+    body.innerHTML = html;
+  }
+
+  function toggleLabHint(labId) {
+    clsState.revealedHints[labId] = !clsState.revealedHints[labId];
+    renderClsLabsTab();
+  }
+
+  function markLabSelfSolvedUi(labId) {
+    google.script.run
+      .withSuccessHandler(function(res) {
+        (clsState.data.labs || []).forEach(function(l) { if (l.id === labId) l.selfSolved = true; });
+        toast(res.message || 'Self-Solved Star recorded!');
+        renderClsLabsTab();
+      })
+      .studentLabAction({ enrolId: clsState.enrolId, mobile: clsState.mobile, token: clsState.token, labId: labId, action: 'SOLVED_SELF' });
+  }
+
+  function revealLabSolutionUi(labId) {
+    if (clsState.unlockedSolutions[labId]) {
+      delete clsState.unlockedSolutions[labId];
+      renderClsLabsTab();
+      return;
+    }
+    var btn = document.getElementById('solBtn_' + labId);
+    if (btn) { btn.disabled = true; btn.textContent = 'Unlocking Solution...'; }
+    google.script.run
+      .withSuccessHandler(function(res) {
+        if (res && res.ok) {
+          clsState.unlockedSolutions[labId] = res.solution || 'Solution verified by faculty.';
+          renderClsLabsTab();
+        }
+      })
+      .withFailureHandler(function(e) {
+        if (btn) { btn.disabled = false; btn.textContent = 'Show Step-by-Step Solution'; }
+        toast((e && e.message) ? e.message : 'Could not fetch solution.');
+      })
+      .studentLabAction({ enrolId: clsState.enrolId, mobile: clsState.mobile, token: clsState.token, labId: labId, action: 'REVEAL_SOLUTION' });
+  }
+
+  /* ---- TAB 3: GUIDED FACULTY TESTS & DYNAMIC PRACTICE TESTS ---- */
+  function renderClsTestsTab() {
+    var body = document.getElementById('clsTabBody');
+
+    if (clsState.activeTest) {
+      var t = clsState.activeTest;
+      var qHtml = '<div class="card" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">' +
+        '<div><h3 style="margin:0;">' + esc(t.testTitle) + '</h3><div style="font-size:12px;color:#64748b;">Answer all ' + t.questions.length + ' questions and click Submit to see your instant score &amp; explanations!</div></div>' +
+        '<button type="button" class="btn btn-outline" onclick="clsState.activeTest=null;renderClsTestsTab()">Cancel Test</button>' +
+      '</div>';
+
+      t.questions.forEach(function(q, idx) {
+        qHtml += '<div class="card">' +
+          '<div style="font-size:11.5px;font-weight:800;color:#6d28d9;margin-bottom:4px;">QUESTION ' + (idx + 1) + ' OF ' + t.questions.length + ' &bull; ' + esc(q.course) + ' (' + esc(q.moduleTitle) + ')' + (q.addedBy ? (' &bull; By ' + esc(q.addedBy)) : '') + '</div>' +
+          '<div style="font-size:14.5px;font-weight:800;color:#0f172a;margin-bottom:10px;">' + esc(q.question) + '</div>' +
+          q.options.map(function(opt) {
+            return '<label class="opt-label"><input type="radio" name="q_' + esc(q.qId) + '" value="' + esc(opt.key) + '"><span>' + esc(opt.text) + '</span></label>';
+          }).join('') +
+        '</div>';
+      });
+      qHtml += '<button type="button" id="submitQuizBtn" class="btn btn-green btn-block" onclick="submitDynamicTestUi()">&#10003; Submit Test &amp; View What Went Wrong</button>';
+      body.innerHTML = qHtml;
+      return;
+    }
+
+    var resHtml = '';
+    if (clsState.testResult) {
+      var r = clsState.testResult;
+      resHtml += '<div class="card" style="border:2px solid ' + (r.passed ? '#22c55e' : '#f97316') + ';background:' + (r.passed ? '#f0fdf4' : '#fff7ed') + ';">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">' +
+          '<div>' +
+            '<span class="badge ' + (r.passed ? 'badge-green' : 'badge-amber') + '">' + (r.passed ? 'GREAT JOB — PASSED!' : 'KEEP PRACTICING!') + '</span>' +
+            '<h3 style="font-size:22px;margin:6px 0 2px;">Your Score: ' + r.score + ' / ' + r.total + ' (' + r.pct + '%)</h3>' +
+            '<div style="font-size:13px;color:#475569;">Correct: ' + r.score + ' &bull; Needs Review: ' + (r.wrongItems || []).length + '</div>' +
+          '</div>' +
+          '<button type="button" class="btn btn-primary" onclick="clsState.testResult=null;startNewDynamicTestUi(\'\')">&#8635; Take Fresh Randomized Retest</button>' +
+        '</div>' +
+      '</div>';
+
+      if (r.wrongItems && r.wrongItems.length > 0) {
+        resHtml += '<h3 style="color:#991b1b;margin:16px 0 8px;">&#128269; What Went Wrong — Review Mistakes (' + r.wrongItems.length + ')</h3>';
+        r.wrongItems.forEach(function(w) {
+          resHtml += '<div class="wrong-card">' +
+            '<div style="font-weight:800;font-size:14px;color:#0f172a;margin-bottom:6px;">Q' + w.num + '. ' + esc(w.question) + '</div>' +
+            '<div style="font-size:12.5px;color:#b91c1c;font-weight:700;margin-bottom:3px;">&#10007; Your Answer: ' + esc(w.pickedText) + '</div>' +
+            '<div style="font-size:12.5px;color:#15803d;font-weight:800;margin-bottom:6px;">&#10003; Correct Answer: ' + esc(w.correctText) + '</div>' +
+            '<div style="font-size:12.5px;background:#ffffff;padding:8px 10px;border-radius:7px;border:1px solid #fecdd3;color:#334155;"><strong>Why:</strong> ' + esc(w.explanation) + '</div>' +
+          '</div>';
+        });
+      } else {
+        resHtml += '<div class="right-card"><strong>100% Perfect Score!</strong> You answered every question accurately!</div>';
+      }
+
+      if (r.rightItems && r.rightItems.length > 0) {
+        resHtml += '<h3 style="color:#166534;margin:16px 0 8px;">&#10003; Correctly Answered (' + r.rightItems.length + ')</h3>';
+        r.rightItems.forEach(function(ok) {
+          resHtml += '<div class="right-card"><div style="font-weight:700;font-size:13px;">Q' + ok.num + '. ' + esc(ok.question) + '</div><div style="font-size:12px;color:#166534;margin-top:3px;">&#10003; ' + esc(ok.correctText) + '</div></div>';
+        });
+      }
+    }
+
+    var guided = clsState.data.guidedTests || [];
+    var guidedHtml = '';
+    if (guided.length > 0) {
+      guidedHtml = '<h3 style="margin:0 0 8px;color:#0b1f44;">Faculty-Created Guided Test Papers (' + guided.length + ')</h3>' +
+        guided.map(function(gt) {
+          return '<div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 16px;">' +
+            '<div><span class="badge badge-violet">' + esc(gt.testType) + '</span> <span class="badge badge-green">' + esc(gt.course) + '</span>' +
+              '<div style="font-size:14.5px;font-weight:800;color:#0b1f44;margin-top:4px;">' + esc(gt.testTitle) + ' (' + gt.count + ' Qs)</div>' +
+              '<div style="font-size:11.5px;color:#64748b;">Prepared by: ' + esc(gt.addedBy) + '</div>' +
+            '</div>' +
+            '<button type="button" class="btn btn-navy" onclick="startNewDynamicTestUi(\'' + esc(gt.testTitle) + '\')">Start This Test &rarr;</button>' +
+          '</div>';
+        }).join('');
+    }
+
+    var mods = clsState.data.quizModules || [];
+    var launcherHtml = '<div class="card" style="margin-top:14px;">' +
+      '<h3>Or Generate Custom Dynamic Mix (' + (clsState.data.totalQuizPool || 0) + ' Approved Questions in Pool)</h3>' +
+      '<p style="font-size:13px;color:#475569;margin:0 0 12px;">Pulls fresh randomized questions and shuffles options across your course &amp; related skill library!</p>' +
+      '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;">' +
+        '<div class="field" style="flex:2;min-width:220px;margin:0;"><label>Choose Topic / Module</label><select id="clsQuizModuleSel"><option value="ALL">All Course Modules (Full Mix)</option>' +
+          mods.map(function(m) { return '<option value="' + esc(m.label) + '">' + esc(m.label + ' (' + m.count + ' Qs)') + '</option>'; }).join('') +
+        '</select></div>' +
+        '<div class="field" style="width:150px;margin:0;"><label>Questions</label><select id="clsQuizCountSel"><option value="5">5 Quick Qs</option><option value="10" selected>10 Standard Qs</option><option value="15">15 Deep Test</option></select></div>' +
+        '<button type="button" id="startQuizBtn" class="btn btn-primary" style="padding:11px 18px;" onclick="startNewDynamicTestUi(\'\')">&#128640; Start Dynamic Mix</button>' +
+      '</div>' +
+    '</div>';
+
+    var past = clsState.data.pastTests || [];
+    var histHtml = '<h3 style="margin:18px 0 8px;color:#0b1f44;">Recent Test Attempts</h3>';
+    if (!past.length) {
+      histHtml += '<div class="card" style="color:#64748b;">No test attempts recorded yet — pick any Guided Test or Dynamic Mix above!</div>';
+    } else {
+      histHtml += '<div class="card" style="padding:0;overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:13px;">' +
+        '<thead><tr style="background:#f8fafc;text-align:left;"><th style="padding:10px 12px;">Date</th><th style="padding:10px 12px;">Test / Module</th><th style="padding:10px 12px;">Score</th><th style="padding:10px 12px;">Percentage</th></tr></thead><tbody>' +
+        past.map(function(p) {
+          return '<tr style="border-top:1px solid #e2e8f0;"><td style="padding:9px 12px;">' + esc(p.date) + '</td><td style="padding:9px 12px;font-weight:700;">' + esc(p.title) + '</td><td style="padding:9px 12px;">' + p.score + ' / ' + p.total + '</td><td style="padding:9px 12px;"><span class="badge ' + (p.pct >= 50 ? 'badge-green' : 'badge-amber') + '">' + p.pct + '%</span></td></tr>';
+        }).join('') + '</tbody></table></div>';
+    }
+
+    body.innerHTML = resHtml + guidedHtml + launcherHtml + histHtml;
+  }
+
+  function startNewDynamicTestUi(specificTestTitle) {
+    var modEl = document.getElementById('clsQuizModuleSel');
+    var cntEl = document.getElementById('clsQuizCountSel');
+    var modVal = modEl ? modEl.value : 'ALL';
+    var cntVal = specificTestTitle ? 25 : (cntEl ? parseInt(cntEl.value, 10) : 10);
+    var btn = document.getElementById('startQuizBtn');
+    if (btn) { btn.disabled = true; btn.textContent = 'Building Test...'; }
+
+    google.script.run
+      .withSuccessHandler(function(res) {
+        if (btn) { btn.disabled = false; btn.textContent = 'Start Dynamic Mix'; }
+        if (!res || !res.ok) { toast('Could not start test.'); return; }
+        clsState.activeTest = res;
+        clsState.testResult = null;
+        renderClsTestsTab();
+        window.scrollTo(0, 0);
+      })
+      .withFailureHandler(function(e) {
+        if (btn) { btn.disabled = false; btn.textContent = 'Start Dynamic Mix'; }
+        toast((e && e.message) ? e.message : 'No questions available yet.');
+      })
+      .startStudentDynamicTest({
+        enrolId: clsState.enrolId,
+        mobile: clsState.mobile,
+        token: clsState.token,
+        moduleFilter: modVal,
+        testTitleFilter: specificTestTitle || '',
+        count: cntVal
+      });
+  }
+
+  function submitDynamicTestUi() {
+    var t = clsState.activeTest;
+    if (!t) return;
+    var answers = {}, qIds = [];
+    t.questions.forEach(function(q) {
+      qIds.push(q.qId);
+      var sel = document.querySelector('input[name="q_' + q.qId + '"]:checked');
+      if (sel) answers[q.qId] = sel.value;
+    });
+    var btn = document.getElementById('submitQuizBtn');
+    if (btn) { btn.disabled = true; btn.textContent = 'Grading & Preparing Explanations...'; }
+
+    google.script.run
+      .withSuccessHandler(function(res) {
+        clsState.activeTest = null;
+        clsState.testResult = res;
+        if (clsState.data && clsState.data.pastTests) {
+          clsState.data.pastTests.unshift({ date: 'Just Now', title: t.testTitle, score: res.score, total: res.total, pct: res.pct });
+        }
+        renderClsTestsTab();
+        window.scrollTo(0, 0);
+      })
+      .withFailureHandler(function(e) {
+        if (btn) { btn.disabled = false; btn.textContent = 'Submit Test & View What Went Wrong'; }
+        toast((e && e.message) ? e.message : 'Grading error.');
+      })
+      .submitStudentDynamicTest({
+        enrolId: clsState.enrolId,
+        mobile: clsState.mobile,
+        token: clsState.token,
+        testTitle: t.testTitle,
+        questionIds: qIds,
+        answers: answers
+      });
+  }
+
+  /* ---- TAB 4: FREE MODULE-1 NEXT-SKILL PREVIEW & ALUMNI SCHOLARSHIP ---- */
+  function renderClsUpsellTab() {
+    var body = document.getElementById('clsTabBody');
+    var ups = clsState.data.upsellCourses || [];
+    var previews = clsState.data.upsellPreviews || [];
+
+    var html = '<div class="card" style="background:linear-gradient(135deg,#0b1f44 0%,#4c1d95 100%);color:#fff;">' +
+      '<h3 style="color:#fff;font-size:17px;">&#127891; Recommended Next Career Tracks for ' + esc(clsState.data.student.course) + ' Students</h3>' +
+      '<p style="font-size:13px;color:#e0e7ff;margin:4px 0 12px;">Explore Module-1 lessons free and claim your Samyak Continuing-Student Priority Scholarship!</p>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+        ups.map(function(u) {
+          return '<button type="button" class="btn btn-orange" onclick="claimUpsellScholarshipUi(\'' + esc(u) + '\')">&#127942; Claim Priority Scholarship: ' + esc(u) + '</button>';
+        }).join('') +
+      '</div>' +
+    '</div>';
+
+    if (previews.length) {
+      html += '<h3 style="margin:16px 0 8px;color:#0b1f44;">Free Module-1 Preview Lessons</h3>';
+      previews.forEach(function(p) {
+        html += '<div class="card">' +
+          '<span class="badge badge-green">FREE MODULE 1 PREVIEW &bull; ' + esc(p.course) + '</span>' +
+          '<h3 style="margin-top:6px;">' + esc(p.moduleTitle) + '</h3>' +
+          '<div style="font-size:13px;color:#475569;margin-bottom:10px;">' + esc(p.summary) + '</div>' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+            (p.pdfUrl ? '<a class="btn btn-outline" href="' + esc(p.pdfUrl) + '" target="_blank">Preview PDF &nearr;</a>' : '') +
+            (p.videoUrl ? '<a class="btn btn-primary" href="' + esc(p.videoUrl) + '" target="_blank">Watch Free Lesson &nearr;</a>' : '') +
+            '<button type="button" class="btn btn-green" onclick="claimUpsellScholarshipUi(\'' + esc(p.course) + '\')">Book Free Demo Class</button>' +
+          '</div>' +
+        '</div>';
+      });
+    }
+    body.innerHTML = html;
+  }
+
+  function openUnifiedCertPortalFromClassroomV195() {
+    var boot = document.getElementById('clsBoot');
+    var exec = boot ? (boot.getAttribute('data-exec') || '') : '';
+    var eid = clsState.enrolId || '';
+    var target = (!isUnreplacedToken(exec) ? exec : window.location.pathname) + '?form=certificate' + (eid ? ('&eid=' + encodeURIComponent(eid)) : '');
+    window.open(target, '_blank');
+  }
+
+  function claimUpsellScholarshipUi(courseName) {
+    google.script.run
+      .withSuccessHandler(function(res) { toast(res.message || 'Scholarship claim sent to your branch counselor!'); })
+      .withFailureHandler(function(e) { toast((e && e.message) ? e.message : 'Could not submit request.'); })
+      .claimClassroomUpsellOffer({
+        enrolId: clsState.enrolId,
+        mobile: clsState.mobile,
+        token: clsState.token,
+        nextCourse: courseName
+      });
+  }
+</script>
+
+<style id="samyakStuClassroomMobileV143">
+  .stu-mob-bottom-nav-v143 { display: none; }
+  .stu-pwa-banner-v143 {
+    background: linear-gradient(135deg, #eff6ff 0%, #ede9fe 100%);
+    border: 1.5px solid #c4b5fd; border-radius: 12px; padding: 10px 14px;
+    margin-bottom: 14px; display: flex; justify-content: space-between;
+    align-items: center; gap: 10px; flex-wrap: wrap; font-size: 12.5px; color: #1e1b4b;
+  }
+  @media (max-width: 768px) {
+    html, body { overflow-x: hidden; -webkit-text-size-adjust: 100%; }
+    body.stu-logged-in-v143 {
+      padding-bottom: calc(70px + env(safe-area-inset-bottom, 0px)) !important;
+    }
+    .topbar { padding: 10px 12px !important; gap: 8px !important; }
+    .brand-logo img { height: 24px !important; }
+    .brand h1 { font-size: 14.5px !important; }
+    .brand span { font-size: 10.5px !important; }
+    .container { padding: 12px 10px 36px !important; }
+    .login-card { margin: 18px auto !important; padding: 22px 18px !important; border-radius: 14px !important; }
+    .field input, .field select, input, select, textarea {
+      font-size: 16px !important; min-height: 44px;
+    }
+    .btn { min-height: 42px; font-size: 13.5px !important; }
+    .hero-strip, .live-banner, .card { padding: 13px 14px !important; border-radius: 12px !important; }
+    .live-banner .btn { width: 100%; justify-content: center; }
+    .card div[style*="display:flex;gap:8px;flex-wrap:wrap;"] {
+      width: 100%;
+    }
+    .card div[style*="display:flex;gap:8px;flex-wrap:wrap;"] .btn {
+      flex: 1 1 100%;
+    }
+    .nav-tabs {
+      flex-wrap: nowrap !important; overflow-x: auto !important;
+      -webkit-overflow-scrolling: touch; scrollbar-width: none;
+      margin-bottom: 12px !important;
+    }
+    .nav-tabs::-webkit-scrollbar { display: none; }
+    .tab-pill { padding: 8px 13px !important; font-size: 12.5px !important; flex-shrink: 0; }
+    .opt-label { padding: 12px !important; font-size: 14px !important; }
+    .toast { left: 12px !important; right: 12px !important; bottom: calc(76px + env(safe-area-inset-bottom, 0px)) !important; text-align: center; }
+
+    body.stu-logged-in-v143 .stu-mob-bottom-nav-v143 {
+      display: flex !important; position: fixed; left: 0; right: 0; bottom: 0;
+      background: rgba(11, 31, 68, 0.98); border-top: 2px solid #f59e0b;
+      padding: 5px 6px calc(6px + env(safe-area-inset-bottom, 0px));
+      z-index: 900; justify-content: space-around; gap: 4px;
+      box-shadow: 0 -6px 20px rgba(11, 31, 68, 0.22);
+    }
+    .stu-mnav-btn-v143 {
+      flex: 1; border: none; background: transparent; color: #cbd5e1;
+      font-size: 10.5px; font-weight: 800; padding: 5px 2px; border-radius: 9px;
+      cursor: pointer; display: flex; flex-direction: column; align-items: center;
+      gap: 2px; min-height: 45px; justify-content: center;
+    }
+    .stu-mnav-btn-v143.active {
+      background: rgba(124, 58, 237, 0.38); color: #ffffff;
+      box-shadow: inset 0 0 0 1px rgba(196, 181, 253, 0.55);
+    }
+  }
+</style>
+
+<nav id="stuMobBottomNavV143" class="stu-mob-bottom-nav-v143">
+  <button type="button" id="stuMb_notes" class="stu-mnav-btn-v143 active" onclick="switchClsTab('notes')"><span style="font-size:16px;">&#128214;</span><span>Notes</span></button>
+  <button type="button" id="stuMb_labs" class="stu-mnav-btn-v143" onclick="switchClsTab('labs')"><span style="font-size:16px;">&#128187;</span><span>Labs</span></button>
+  <button type="button" id="stuMb_tests" class="stu-mnav-btn-v143" onclick="switchClsTab('tests')"><span style="font-size:16px;">&#128221;</span><span>Tests</span></button>
+  <button type="button" id="stuMb_upsell" class="stu-mnav-btn-v143" onclick="switchClsTab('upsell')"><span style="font-size:16px;">&#128640;</span><span>Next Skill</span></button>
+  <button type="button" class="stu-mnav-btn-v143" onclick="openAlumniHubFromClassroom()"><span style="font-size:16px;">&#128188;</span><span>Jobs</span></button>
+</nav>
+
+<script id="samyakStuClassroomMobileJsV143">
+(function() {
+  var mobIn = document.getElementById('inpMobile');
+  if (mobIn) mobIn.setAttribute('inputmode', 'numeric');
+
+  var appView = document.getElementById('clsAppView');
+  var isStandalone = (window.navigator && window.navigator.standalone) || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+  var hideTip = false;
+  try { hideTip = localStorage.getItem('SMYK_STU_PWA_HIDE_V143') === '1'; } catch (e0) {}
+  if (appView && !isStandalone && !hideTip) {
+    var b = document.createElement('div');
+    b.id = 'stuPwaTipV143';
+    b.className = 'stu-pwa-banner-v143';
+    var isIos = /iphone|ipad|ipod/i.test(navigator.userAgent || '');
+    b.innerHTML =
+      '<div><strong>&#128242; Pin Samyak Classroom to Your Phone:</strong> Tap <strong>' + (isIos ? 'Share &rarr; Add to Home Screen' : 'Chrome Menu (&vellip;) &rarr; Add to Home screen') + '</strong> for 1-tap access to Notes, Labs &amp; Tests!</div>' +
+      '<button type="button" class="btn btn-outline" style="padding:4px 10px;font-size:11.5px;min-height:32px;" onclick="try{localStorage.setItem(\'SMYK_STU_PWA_HIDE_V143\',\'1\');}catch(e){}this.parentNode.style.display=\'none\';">Got it</button>';
+    appView.insertBefore(b, appView.firstChild);
+  }
+
+  if (typeof window.switchClsTab === 'function') {
+    var origSw = window.switchClsTab;
+    window.switchClsTab = function(tab) {
+      document.body.classList.add('stu-logged-in-v143');
+      var r = origSw.apply(this, arguments);
+      ['notes', 'labs', 'tests', 'upsell'].forEach(function(k) {
+        var mb = document.getElementById('stuMb_' + k);
+        if (mb) mb.classList.toggle('active', k === tab);
+      });
+      return r;
+    };
+  }
+  if (typeof window.doClassroomLogout === 'function') {
+    var origOut = window.doClassroomLogout;
+    window.doClassroomLogout = function() {
+      document.body.classList.remove('stu-logged-in-v143');
+      return origOut.apply(this, arguments);
+    };
+  }
+})();
+</script>
+
+</body>
+</html>

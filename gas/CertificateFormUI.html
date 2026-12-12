@@ -1,0 +1,1191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Apply for Official Samyak &amp; Brand Certificates</title>
+  <style>
+    :root {
+      --navy: #0b1f44;
+      --blue: #1d4ed8;
+      --green: #15803d;
+      --amber: #b45309;
+      --red: #b91c1c;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --border: #cbd5e1;
+      --muted: #64748b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      background: var(--bg);
+      color: #0f172a;
+      line-height: 1.45;
+    }
+    .topbar {
+      background: linear-gradient(135deg, #0b1f44 0%, #1e3a8a 100%);
+      color: #fff;
+      padding: 14px 20px;
+      border-bottom: 3px solid #f59e0b;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-logo {
+      background: #fff;
+      padding: 5px 10px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+    }
+    .brand-logo img { height: 32px; width: auto; display: block; }
+    .brand h1 { margin: 0; font-size: 18px; font-weight: 900; letter-spacing: -0.2px; }
+    .brand p { margin: 2px 0 0; font-size: 12px; color: #cbd5e1; }
+    .shell { width: 96%; max-width: 980px; margin: 20px auto 48px; }
+
+    .steps-bar {
+      display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px;
+    }
+    .step-pill {
+      flex: 1; min-width: 190px; background: #e2e8f0; color: #475569;
+      border-radius: 12px; padding: 10px 14px; font-size: 12.5px; font-weight: 800;
+      display: flex; align-items: center; gap: 8px; border: 1.5px solid transparent;
+    }
+    .step-pill.active { background: #eff6ff; color: #1e3a8a; border-color: #3b82f6; }
+    .step-pill.done { background: #dcfce7; color: #166534; border-color: #86efac; }
+    .step-num {
+      width: 24px; height: 24px; border-radius: 999px; background: rgba(15,23,42,0.12);
+      display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 900;
+    }
+    .step-pill.active .step-num { background: #1d4ed8; color: #fff; }
+    .step-pill.done .step-num { background: #15803d; color: #fff; }
+
+    .card {
+      background: var(--card); border: 1.5px solid var(--border);
+      border-radius: 16px; padding: 20px 22px; margin-bottom: 16px;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.05);
+    }
+    .card h2 { margin: 0 0 6px; font-size: 18px; color: var(--navy); font-weight: 900; }
+    .card-sub { margin: 0 0 16px; font-size: 13px; color: var(--muted); }
+
+    .msg-box {
+      display: none; padding: 12px 15px; border-radius: 11px; margin-bottom: 14px;
+      font-size: 13px; font-weight: 700;
+    }
+    .msg-err { background: #fef2f2; color: #991b1b; border: 1.5px solid #fca5a5; }
+    .msg-ok { background: #f0fdf4; color: #166534; border: 1.5px solid #86efac; }
+    .msg-info { background: #eff6ff; color: #1e40af; border: 1.5px solid #93c5fd; }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 13px; }
+    @media (max-width: 680px) { .grid-2 { grid-template-columns: 1fr; } }
+
+    .field { margin-bottom: 12px; }
+    .field label { display: block; font-size: 12.5px; font-weight: 800; color: #1e293b; margin-bottom: 4px; }
+    .hint { font-size: 11.5px; color: #64748b; margin-top: 3px; }
+    input[type="text"], input[type="email"], input[type="tel"], input[type="date"], input[type="number"], select, textarea {
+      width: 100%; padding: 10px 12px; border: 1.5px solid #cbd5e1; border-radius: 10px;
+      font-size: 14px; color: #0f172a; background: #fff; outline: none; transition: border-color 0.15s;
+    }
+    input:focus, select:focus, textarea:focus { border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37,99,235,0.12); }
+    input[readonly] { background: #f8fafc; color: #334155; font-weight: 700; }
+
+    .btn {
+      border: none; border-radius: 10px; padding: 10px 18px; font-size: 13.5px; font-weight: 800;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      transition: all 0.15s ease; text-decoration: none;
+    }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-primary { background: #1d4ed8; color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: #1e40af; }
+    .btn-green { background: #15803d; color: #fff; }
+    .btn-green:hover:not(:disabled) { background: #166534; }
+    .btn-amber { background: #d97706; color: #fff; }
+    .btn-outline { background: #fff; color: #1e293b; border: 1.5px solid #cbd5e1; }
+    .btn-outline:hover:not(:disabled) { background: #f8fafc; border-color: #64748b; }
+
+    .stu-banner {
+      background: linear-gradient(135deg, #f8fafc 0%, #eff6ff 100%);
+      border: 1.5px solid #bfdbfe; border-radius: 14px; padding: 14px 16px; margin-bottom: 16px;
+      display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+    }
+    .pill {
+      display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px;
+      border-radius: 999px; font-size: 11.5px; font-weight: 800;
+    }
+    .pill-green { background: #dcfce7; color: #166534; }
+    .pill-blue { background: #dbeafe; color: #1e40af; }
+    .pill-amber { background: #fef3c7; color: #92400e; }
+    .pill-red { background: #fee2e2; color: #991b1b; }
+    .pill-slate { background: #e2e8f0; color: #334155; }
+
+    .subform-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; margin-bottom: 16px;
+    }
+    .sub-card {
+      background: #fff; border: 2px solid #e2e8f0; border-radius: 14px; padding: 14px;
+      cursor: pointer; transition: all 0.16s ease; display: flex; flex-direction: column;
+      justify-content: space-between; gap: 10px; position: relative;
+    }
+    .sub-card:hover { border-color: #93c5fd; transform: translateY(-1px); box-shadow: 0 6px 18px rgba(15,23,42,0.06); }
+    .sub-card.selected { border-color: #1d4ed8; background: #eff6ff; box-shadow: 0 6px 20px rgba(29,78,216,0.14); }
+    .sub-card.locked { background: #fffbeb; border-color: #fcd34d; }
+    .sub-card.passed { background: #f0fdf4; border-color: #86efac; }
+    .sub-head { display: flex; align-items: flex-start; gap: 10px; }
+    .brand-icon {
+      width: 40px; height: 40px; border-radius: 10px; background: #f8fafc; border: 1px solid #e2e8f0;
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+
+    .qr-pay-box {
+      background: #fffbeb; border: 2px solid #f59e0b; border-radius: 14px; padding: 16px; margin-bottom: 16px;
+    }
+    .cred-box {
+      background: #eff6ff; border: 1.5px solid #93c5fd; border-radius: 14px; padding: 16px; margin-bottom: 16px;
+    }
+    .result-box {
+      background: #f0fdf4; border: 2px solid #4ade80; border-radius: 14px; padding: 16px; margin-top: 14px;
+    }
+  </style>
+</head>
+<body>
+
+<div id="certBootV195" data-pre-eid="__SMYK_PREFILL_EID__" data-sso-cid="__SMYK_SSO_CLIENT_ID__" style="display:none;"></div>
+
+<div class="topbar">
+  <div class="brand">
+    <div class="brand-logo">
+      <img src="__SMYK_LOGO_URL__" alt="Samyak" onerror="this.style.display='none'">
+    </div>
+    <div>
+      <h1>Samyak Official Certificate &amp; Global Exam Portal</h1>
+      <p>Course Completion QR &bull; NSDC &bull; Microsoft MOS &bull; Tally &bull; Adobe &bull; Autodesk &bull; SAP &bull; Google</p>
+    </div>
+  </div>
+  <div style="font-size:12px;font-weight:800;background:rgba(255,255,255,0.14);padding:6px 12px;border-radius:999px;">
+    100% Verified Student Self-Service
+  </div>
+</div>
+
+<div class="shell">
+  <div class="steps-bar">
+    <div id="pill1" class="step-pill active"><span class="step-num">1</span><span>Verify Personal Gmail</span></div>
+    <div id="pill2" class="step-pill"><span class="step-num">2</span><span>Verify Student ID</span></div>
+    <div id="pill3" class="step-pill"><span class="step-num">3</span><span>Apply Eligible Certificates &amp; Update Results</span></div>
+  </div>
+
+  <div id="globalMsg" class="msg-box"></div>
+
+  <!-- STEP 1: GMAIL OTP -->
+  <div id="step1Card" class="card">
+    <h2>Step 1 of 3 &mdash; Verify Your Personal Gmail ID</h2>
+    <p class="card-sub">Apna personal <strong>@gmail.com</strong> verify karein (24 ghante tak auto-remember rehta hai &mdash; dobara OTP ki zaroorat nahi!).</p>
+    <div id="certGisWrapV200" style="display:none;margin-bottom:14px;padding:12px 14px;background:#eff6ff;border:1.5px solid #93c5fd;border-radius:12px;">
+      <div style="font-size:12px;font-weight:800;color:#1e3a8a;margin-bottom:8px;">&#9889; Instant 1-Tap Gmail Verification (0 Email OTP Wait):</div>
+      <div id="certGisBtnSlotV200"></div>
+      <div style="font-size:11px;color:#475569;margin-top:6px;">Or use 6-digit Gmail OTP below if using another device/account:</div>
+    </div>
+    <div class="grid-2" style="align-items:end;">
+      <div class="field" style="margin-bottom:0;">
+        <label for="inpEmail">Your Personal Gmail Address *</label>
+        <input type="email" id="inpEmail" placeholder="yourname@gmail.com" onkeydown="if(event.key==='Enter') requestOtpNow()">
+      </div>
+      <div>
+        <button type="button" id="btnSendOtp" class="btn btn-primary" onclick="requestOtpNow()">Send 6-Digit Verification Code &rarr;</button>
+      </div>
+    </div>
+
+    <div id="otpVerifyWrap" style="display:none;margin-top:16px;padding-top:16px;border-top:1px dashed #cbd5e1;">
+      <div class="grid-2" style="align-items:end;">
+        <div class="field" style="margin-bottom:0;">
+          <label for="inpOtpCode">Enter 6-Digit Code Sent to Your Gmail *</label>
+          <input type="text" id="inpOtpCode" maxlength="6" inputmode="numeric" placeholder="e.g. 482910" onkeydown="if(event.key==='Enter') verifyOtpNow()">
+        </div>
+        <div>
+          <button type="button" id="btnVerifyOtp" class="btn btn-green" onclick="verifyOtpNow()">&#9989; Verify Code &amp; Continue</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- STEP 2: STUDENT ID & MOBILE -->
+  <div id="step2Card" class="card" style="display:none;">
+    <h2>Step 2 of 3 &mdash; Enter Your Samyak Student ID &amp; Mobile</h2>
+    <p class="card-sub">Apni fee receipt par likha <strong>Student Enrolment ID</strong> aur <strong>10-digit Registered Mobile Number</strong> enter karein (100% fees clear hona zaroori hai).</p>
+    <div class="grid-2">
+      <div class="field">
+        <label for="inpEnrolId">Student Enrolment ID *</label>
+        <input type="text" id="inpEnrolId" placeholder="e.g. 2611-21398" onblur="this.value=this.value.trim().toUpperCase()">
+        <div class="hint">Format example: 2604-19820 (Check your fee receipt or Classroom app)</div>
+      </div>
+      <div class="field">
+        <label for="inpMobile">Registered 10-Digit Mobile Number *</label>
+        <input type="tel" id="inpMobile" maxlength="10" inputmode="numeric" placeholder="e.g. 9876543210" oninput="this.value=this.value.replace(/\D/g,'').slice(0,10)" onkeydown="if(event.key==='Enter') lookupStudentProfileNow()">
+        <div class="hint">Admission ke samay diya gaya mobile number</div>
+      </div>
+    </div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;">
+      <button type="button" id="btnLookupStu" class="btn btn-primary" onclick="lookupStudentProfileNow()">Check My Eligible Certificates &rarr;</button>
+      <button type="button" class="btn btn-outline" onclick="resetToStep1()">Change Gmail</button>
+    </div>
+  </div>
+
+  <!-- PARTNER REDIRECT NOTICE -->
+  <div id="partnerRedirectCard" class="card" style="display:none;background:#fffbeb;border-color:#f59e0b;">
+    <h2 style="color:#92400e;">&#127970; Partner Branch Student &mdash; Apply Through Your Branch Counselor</h2>
+    <p id="partnerRedirectText" style="font-size:14px;color:#78350f;font-weight:600;margin:8px 0 14px;"></p>
+    <button type="button" class="btn btn-outline" onclick="backToStep2()">Check Another Student ID</button>
+  </div>
+
+  <!-- STEP 3: UNIFIED ELIGIBLE SUBFORMS HUB -->
+  <div id="step3HubWrap" style="display:none;">
+    <div id="stuSummaryBanner" class="stu-banner"></div>
+
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px;">
+        <h2 style="margin:0;">Select Your Course-Eligible Certificate / Exam Subform</h2>
+        <button type="button" class="btn btn-outline" style="padding:6px 12px;font-size:12px;" onclick="lookupStudentProfileNow()">&#128260; Refresh Status</button>
+      </div>
+      <p class="card-sub" style="margin-bottom:12px;">Aapke course ke hisaab se jo official certificates available hain sirf wahi neeche dikh rahe hain. Har form <strong>sirf 1 baar free</strong> bhara ja sakta hai &mdash; exam ke baad apna <strong>Pass/Fail Result</strong> bhi yahin update karein!</p>
+
+      <div id="subformCardsGrid" class="subform-grid"></div>
+    </div>
+
+    <!-- ACTIVE SUBFORM WORKSPACE -->
+    <div id="activeSubformWorkspace"></div>
+  </div>
+</div>
+
+<script>
+  var BRAND_SVGS_V195 = {
+    SAMYAK_QR: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none"><rect x="2" y="2" width="20" height="20" rx="5" fill="#0b1f44"/><path d="M7 12l3 3 7-7" stroke="#f59e0b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    NSDC: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9.5" stroke="#1e3a8a" stroke-width="2"/><circle cx="12" cy="12" r="3" fill="#ea580c"/><path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4" stroke="#15803d" stroke-width="1.8"/></svg>',
+    MOS: '<svg width="24" height="24" viewBox="0 0 24 24"><rect x="2" y="2" width="9" height="9" fill="#f25022"/><rect x="13" y="2" width="9" height="9" fill="#7fba00"/><rect x="2" y="13" width="9" height="9" fill="#00a4ef"/><rect x="13" y="13" width="9" height="9" fill="#ffb900"/></svg>',
+    TALLY: '<svg width="26" height="26" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="20" rx="5" fill="#0f766e"/><text x="12" y="16.5" text-anchor="middle" fill="#fff" font-size="13" font-weight="900" font-family="Arial">T</text></svg>',
+    ADOBE: '<svg width="26" height="26" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="20" rx="5" fill="#fa0f00"/><path d="M12 6l5.5 12h-3.2l-1.1-2.7H9.9L8.8 18H5.8L12 6zm0 4.3l-1.3 3.3h2.6L12 10.3z" fill="#fff"/></svg>',
+    AUTODESK: '<svg width="26" height="26" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="20" rx="5" fill="#0696d7"/><path d="M6.5 17.5L11.5 6.5h2.2l4.3 11h-2.6l-1-2.7H9.6l-1.1 2.7H6.5z" fill="#fff"/></svg>',
+    SAP: '<svg width="28" height="24" viewBox="0 0 28 24"><path d="M2 4h24l-6 16H2V4z" fill="#008fd3"/><text x="11.5" y="15" text-anchor="middle" fill="#fff" font-size="8.5" font-weight="900" font-family="Arial">SAP</text></svg>',
+    GOOGLE: '<svg width="24" height="24" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="#fff" stroke="#cbd5e1"/><path d="M12 7.5c1.3 0 2.3.5 3 1.2l2.1-2.1C15.8 5.4 14 4.5 12 4.5A7.5 7.5 0 004.5 12c0 4.1 3.4 7.5 7.5 7.5 4.3 0 7.2-3 7.2-7.3 0-.5-.1-.9-.2-1.3H12v2.8h4c-.2 1.1-.9 2.1-2 2.7-1.9 1-4.4.3-5.4-1.6a4.5 4.5 0 014-6.3z" fill="#4285f4"/></svg>',
+    GOVT_UNIV: '<svg width="26" height="26" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="20" rx="5" fill="#4338ca"/><path d="M12 5l8 4-8 4-8-4 8-4zm-5 6.5v4c0 1.5 2.2 2.8 5 2.8s5-1.3 5-2.8v-4" stroke="#fff" stroke-width="1.8" fill="none"/></svg>'
+  };
+
+  var PIN_PREFIX_STATE_MAP = {
+    '11': 'Delhi', '12': 'Haryana', '13': 'Haryana', '14': 'Punjab', '15': 'Punjab', '16': 'Chandigarh',
+    '17': 'Himachal Pradesh', '18': 'Jammu & Kashmir', '20': 'Uttar Pradesh', '21': 'Uttar Pradesh',
+    '22': 'Uttar Pradesh', '24': 'Uttarakhand', '25': 'Uttar Pradesh', '28': 'Uttar Pradesh',
+    '30': 'Rajasthan', '31': 'Rajasthan', '32': 'Rajasthan', '33': 'Rajasthan', '34': 'Rajasthan',
+    '36': 'Gujarat', '37': 'Gujarat', '38': 'Gujarat', '39': 'Gujarat',
+    '40': 'Maharashtra', '41': 'Maharashtra', '42': 'Maharashtra', '44': 'Maharashtra',
+    '45': 'Madhya Pradesh', '46': 'Madhya Pradesh', '47': 'Madhya Pradesh', '48': 'Madhya Pradesh',
+    '49': 'Chhattisgarh', '50': 'Telangana', '56': 'Karnataka', '60': 'Tamil Nadu',
+    '68': 'Kerala', '70': 'West Bengal', '75': 'Odisha', '80': 'Bihar', '83': 'Jharkhand'
+  };
+
+  var appState = {
+    email: '',
+    emailToken: '',
+    enrolId: '',
+    mobile: '',
+    bundle: null,
+    selectedKey: '',
+    unlockReapplyForKey: {}
+  };
+
+  function esc(s) {
+    return String(s === null || s === undefined ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  function toProperCase(s) {
+    return String(s || '').trim().replace(/\s+/g, ' ').replace(/\w\S*/g, function(w) {
+      return w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
+    });
+  }
+
+  function showMsg(txt, kind) {
+    var el = document.getElementById('globalMsg');
+    if (!txt) { el.style.display = 'none'; return; }
+    el.className = 'msg-box ' + (kind === 'ok' ? 'msg-ok' : (kind === 'info' ? 'msg-info' : 'msg-err'));
+    el.innerHTML = txt;
+    el.style.display = 'block';
+    try { el.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) {}
+  }
+
+  function setStepPills(step) {
+    for (var i = 1; i <= 3; i++) {
+      var p = document.getElementById('pill' + i);
+      p.className = 'step-pill' + (i === step ? ' active' : (i < step ? ' done' : ''));
+    }
+  }
+
+  var CERT_SAVED_SESSION_KEY_V200 = 'samyak_cert_verified_gmail_v200';
+
+  function saveCertVerifiedGmailV200_(em, tok) {
+    try {
+      if (em && tok) {
+        localStorage.setItem(CERT_SAVED_SESSION_KEY_V200, JSON.stringify({ email: em, emailToken: tok, ts: Date.now() }));
+      }
+    } catch (eLs) {}
+  }
+
+  function clearCertVerifiedGmailV200_() {
+    try { localStorage.removeItem(CERT_SAVED_SESSION_KEY_V200); } catch (eLs) {}
+  }
+
+  function completeCertStep1VerifiedV200_(em, tok, viaLabel) {
+    appState.email = em;
+    appState.emailToken = tok;
+    saveCertVerifiedGmailV200_(em, tok);
+    document.getElementById('step1Card').style.display = 'none';
+    document.getElementById('step2Card').style.display = 'block';
+    setStepPills(2);
+    showMsg('Gmail verified (' + esc(em) + (viaLabel ? ' &bull; ' + viaLabel : '') + ')! Enter your Samyak Student ID &amp; 10-digit Mobile.', 'ok');
+  }
+
+  function mountCertGoogleGisV200_(cid) {
+    if (!cid || cid.indexOf('.apps.googleusercontent.com') === -1) return;
+    var wrap = document.getElementById('certGisWrapV200');
+    var slot = document.getElementById('certGisBtnSlotV200');
+    if (!wrap || !slot) return;
+    function renderNow_() {
+      try {
+        window.google.accounts.id.initialize({
+          client_id: cid,
+          callback: function(resp) {
+            if (!resp || !resp.credential) return;
+            showMsg('Verifying Google account...', 'info');
+            google.script.run
+              .withSuccessHandler(function(res) {
+                if (!res || !res.ok) return showMsg((res && res.error) || 'Google verification failed.', 'err');
+                completeCertStep1VerifiedV200_(res.email, res.emailToken, '1-Tap Google Sign-In');
+              })
+              .withFailureHandler(function(err) {
+                showMsg(err && err.message ? esc(err.message) : 'Google verification failed.', 'err');
+              })
+              .confirmStandaloneCertGoogleGisV200(resp.credential);
+          }
+        });
+        wrap.style.display = 'block';
+        window.google.accounts.id.renderButton(slot, { theme: 'outline', size: 'large', text: 'continue_with', shape: 'rectangular', width: 290 });
+      } catch (eG) {}
+    }
+    if (window.google && window.google.accounts && window.google.accounts.id) {
+      renderNow_();
+    } else {
+      var sc = document.createElement('script');
+      sc.src = 'https://accounts.google.com/gsi/client';
+      sc.async = true; sc.defer = true;
+      sc.onload = renderNow_;
+      document.head.appendChild(sc);
+    }
+  }
+
+  (function initPrefill() {
+    var b = document.getElementById('certBootV195');
+    var pre = b ? (b.getAttribute('data-pre-eid') || '') : '';
+    var ssoCid = b ? (b.getAttribute('data-sso-cid') || '') : '';
+    if (pre && pre.indexOf('__SMYK_') === -1) {
+      document.getElementById('inpEnrolId').value = pre.toUpperCase();
+    }
+    if (typeof google === 'undefined' || !google.script || !google.script.run) {
+      showMsg('Preview Mode: Open inside Samyak One Portal (?form=certificate) for live Gmail OTP &amp; Admissions-2026 verification.', 'info');
+      return;
+    }
+    if (ssoCid && ssoCid.indexOf('__SMYK_') === -1) {
+      mountCertGoogleGisV200_(ssoCid);
+    }
+    try {
+      var rawSaved = localStorage.getItem(CERT_SAVED_SESSION_KEY_V200);
+      if (rawSaved) {
+        var sv = JSON.parse(rawSaved);
+        if (sv && sv.email && sv.emailToken && sv.ts && (Date.now() - sv.ts) < 86400000) {
+          document.getElementById('inpEmail').value = sv.email;
+          google.script.run.withSuccessHandler(function(vr) {
+            if (vr && vr.ok && vr.emailToken) {
+              completeCertStep1VerifiedV200_(vr.email, vr.emailToken, 'Saved 24h Session');
+            }
+          }).verifySavedCertEmailSessionV200(sv.email, sv.emailToken);
+        }
+      }
+    } catch (eSv) {}
+  })();
+
+  function requestOtpNow() {
+    var em = String(document.getElementById('inpEmail').value || '').trim().toLowerCase();
+    if (!/^[a-z0-9._%+-]+@gmail\.com$/.test(em)) {
+      return showMsg('Please enter a valid personal @gmail.com email address.', 'err');
+    }
+    showMsg('', '');
+    var btn = document.getElementById('btnSendOtp');
+    btn.disabled = true; btn.textContent = 'Sending 6-Digit Code...';
+    google.script.run
+      .withSuccessHandler(function(res) {
+        btn.disabled = false; btn.textContent = 'Resend 6-Digit Code';
+        if (!res || !res.ok) return showMsg((res && res.error) || 'Could not send OTP.', 'err');
+        document.getElementById('otpVerifyWrap').style.display = 'block';
+        document.getElementById('inpOtpCode').focus();
+        showMsg('6-digit verification code sent to <strong>' + esc(em) + '</strong>! Check Inbox/Updates.', 'ok');
+      })
+      .withFailureHandler(function(err) {
+        btn.disabled = false; btn.textContent = 'Send 6-Digit Verification Code \u2192';
+        showMsg(err && err.message ? esc(err.message) : 'Network error sending OTP.', 'err');
+      })
+      .sendStandaloneCertOtp(em);
+  }
+
+  function verifyOtpNow() {
+    var em = String(document.getElementById('inpEmail').value || '').trim().toLowerCase();
+    var code = String(document.getElementById('inpOtpCode').value || '').trim();
+    if (code.length !== 6) return showMsg('Please enter the 6-digit verification code.', 'err');
+    var btn = document.getElementById('btnVerifyOtp');
+    btn.disabled = true; btn.textContent = 'Verifying...';
+    google.script.run
+      .withSuccessHandler(function(res) {
+        btn.disabled = false; btn.innerHTML = '&#9989; Verify Code &amp; Continue';
+        if (!res || !res.ok) return showMsg((res && res.error) || 'Invalid code.', 'err');
+        completeCertStep1VerifiedV200_(res.email, res.emailToken, 'OTP Verified');
+      })
+      .withFailureHandler(function(err) {
+        btn.disabled = false; btn.innerHTML = '&#9989; Verify Code &amp; Continue';
+        showMsg(err && err.message ? esc(err.message) : 'Verification failed.', 'err');
+      })
+      .confirmStandaloneCertOtp(em, code);
+  }
+
+  function resetToStep1() {
+    clearCertVerifiedGmailV200_();
+    appState.email = ''; appState.emailToken = ''; appState.bundle = null;
+    document.getElementById('step2Card').style.display = 'none';
+    document.getElementById('step3HubWrap').style.display = 'none';
+    document.getElementById('partnerRedirectCard').style.display = 'none';
+    document.getElementById('step1Card').style.display = 'block';
+    setStepPills(1);
+    showMsg('', '');
+  }
+
+  function backToStep2() {
+    document.getElementById('partnerRedirectCard').style.display = 'none';
+    document.getElementById('step3HubWrap').style.display = 'none';
+    document.getElementById('step2Card').style.display = 'block';
+    setStepPills(2);
+  }
+
+  function lookupStudentProfileNow() {
+    var eid = String(document.getElementById('inpEnrolId').value || '').trim().toUpperCase();
+    var mob = String(document.getElementById('inpMobile').value || '').replace(/\D/g, '').slice(-10);
+    if (!eid || mob.length !== 10) {
+      return showMsg('Please enter both your Student Enrolment ID and 10-digit Registered Mobile Number.', 'err');
+    }
+    appState.enrolId = eid;
+    appState.mobile = mob;
+    var btn = document.getElementById('btnLookupStu');
+    btn.disabled = true; btn.textContent = 'Checking Admissions & Eligibility...';
+    showMsg('', '');
+
+    google.script.run
+      .withSuccessHandler(function(res) {
+        btn.disabled = false; btn.textContent = 'Check My Eligible Certificates \u2192';
+        if (!res || !res.ok) return showMsg((res && res.error) || 'Lookup failed.', 'err');
+        document.getElementById('step2Card').style.display = 'none';
+
+        if (res.partnerBranchRedirectOnly) {
+          document.getElementById('partnerRedirectText').textContent = res.message;
+          document.getElementById('partnerRedirectCard').style.display = 'block';
+          return;
+        }
+
+        appState.bundle = res;
+        var subs = res.subforms || [];
+        if (!appState.selectedKey || !subs.some(function(x) { return x.key === appState.selectedKey; })) {
+          appState.selectedKey = subs.length ? subs[0].key : '';
+        }
+        setStepPills(3);
+        document.getElementById('step3HubWrap').style.display = 'block';
+        renderStudentHubV195();
+      })
+      .withFailureHandler(function(err) {
+        btn.disabled = false; btn.textContent = 'Check My Eligible Certificates \u2192';
+        showMsg(err && err.message ? esc(err.message) : 'Error looking up student profile.', 'err');
+      })
+      .getStudentUnifiedCertProfileV195({
+        email: appState.email || (document.getElementById('sfStudentGmailLink') ? document.getElementById('sfStudentGmailLink').value.trim() : '') || (document.getElementById('sfCandUser') ? document.getElementById('sfCandUser').value.trim() : ''),
+        studentEmail: appState.email || (document.getElementById('sfStudentGmailLink') ? document.getElementById('sfStudentGmailLink').value.trim() : '') || (document.getElementById('sfCandUser') ? document.getElementById('sfCandUser').value.trim() : ''),
+        emailToken: appState.emailToken,
+        enrolId: eid,
+        mobile: mob
+      });
+  }
+
+  function renderStudentHubV195() {
+    var b = appState.bundle;
+    if (!b || !b.student) return;
+    var s = b.student;
+    var q = b.gmailQuota || { usedCount: 0, maxForms: 5 };
+
+    var discBadge = '';
+    if (s.exceedsDiscountCap && !s.waiverApproved) {
+      discBadge = '<span class="pill pill-amber">&#128274; Fee Discount ' + s.discountPct + '% (&gt;' + s.maxDiscountPctAllowed + '% Cap &mdash; Brand Certs Need Counselor Waiver)</span>';
+    } else if (s.waiverApproved) {
+      discBadge = '<span class="pill pill-green">&#9989; Special Discount Waiver Approved</span>';
+    }
+
+    document.getElementById('stuSummaryBanner').innerHTML =
+      '<div>' +
+        '<div style="font-size:17px;font-weight:900;color:#0b1f44;">' + esc(s.originalName) + ' <span style="font-size:13px;color:#475569;font-weight:700;">(' + esc(s.enrolId) + ')</span></div>' +
+        '<div style="font-size:12.5px;color:#334155;margin-top:3px;"><strong>Course:</strong> ' + esc(s.rawCourse) + ' &bull; <strong>Branch:</strong> ' + esc(s.branch) + ' &bull; <strong>Joined:</strong> ' + esc(s.dojDisp || s.startDate) + '</div>' +
+        '<div style="margin-top:7px;display:flex;gap:6px;flex-wrap:wrap;">' +
+          '<span class="pill pill-green">&#9989; 100% Fee Paid (Rs. ' + Number(s.paidFeeRs || 0).toLocaleString('en-IN') + ')</span>' +
+          '<span class="pill pill-blue">&#128231; Gmail Forms Used: ' + q.usedCount + ' / ' + q.maxForms + '</span>' +
+          discBadge +
+        '</div>' +
+      '</div>' +
+      '<div><button type="button" class="btn btn-outline" style="padding:7px 12px;font-size:12px;" onclick="backToStep2()">Switch Student ID</button></div>';
+
+    var grid = document.getElementById('subformCardsGrid');
+    var subs = (b.subforms || []).filter(function(x) { return x.key === 'SAMYAK_QR'; });
+    appState.selectedKey = 'SAMYAK_QR';
+    if (subs.length <= 1) {
+      grid.style.display = 'none';
+      grid.innerHTML = '';
+      renderActiveSubformWorkspaceV195();
+      return;
+    }
+    grid.style.display = 'grid';
+    grid.innerHTML = subs.map(function(sf) {
+      var isSel = sf.key === appState.selectedKey;
+      var latest = sf.latestApplication;
+      var statusPill = '';
+      var extraCls = isSel ? ' selected' : '';
+
+      if (sf.lockedByDiscount) {
+        extraCls += ' locked';
+        statusPill = '<span class="pill pill-amber">&#128274; Locked (&gt;15% Fee Discount)</span>';
+      } else if (latest && (latest.resultStatus === 'PASSED' || latest.isIssued)) {
+        extraCls += ' passed';
+        statusPill = '<span class="pill pill-green">&#127942; Certified / Issued</span>';
+      } else if (sf.smykHoldRow > 0) {
+        statusPill = '<span class="pill pill-amber">&#9888; On Hold &mdash; Fix &amp; Resubmit</span>';
+      } else if (sf.alreadyAppliedOnce) {
+        if (sf.canUpdateResult) {
+          statusPill = '<span class="pill pill-blue">&#128221; Applied (#' + sf.attemptCount + ') &bull; Update Result</span>';
+        } else {
+          statusPill = '<span class="pill pill-slate">&#9989; Applied Once &bull; Locked</span>';
+        }
+      } else {
+        statusPill = '<span class="pill pill-green">&#128994; Eligible &bull; 1st Apply Free (Rs. 0)</span>';
+      }
+
+      var iconSvg = BRAND_SVGS_V195[sf.key] || BRAND_SVGS_V195.SAMYAK_QR;
+      return '<div class="sub-card' + extraCls + '" onclick="selectSubformCardV195(\'' + esc(sf.key) + '\')">' +
+        '<div class="sub-head">' +
+          '<div class="brand-icon">' + iconSvg + '</div>' +
+          '<div>' +
+            '<div style="font-size:13.5px;font-weight:900;color:#0f172a;line-height:1.25;">' + esc(sf.title) + '</div>' +
+            '<div style="font-size:11px;color:#64748b;margin-top:2px;">Desk: ' + esc(sf.deskNames) + '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">' +
+          statusPill +
+          '<span style="font-size:11.5px;font-weight:800;color:#1d4ed8;">Open &rarr;</span>' +
+        '</div>' +
+      '</div>';
+    }).join('');
+
+    renderActiveSubformWorkspaceV195();
+  }
+
+  function selectSubformCardV195(key) {
+    appState.selectedKey = key;
+    showMsg('', '');
+    renderStudentHubV195();
+  }
+
+  function autoDetectStateFromPin(pinVal) {
+    var clean = String(pinVal || '').replace(/\D/g, '').slice(0, 6);
+    var p2 = clean.slice(0, 2);
+    var stEl = document.getElementById('sfState');
+    if (clean.length >= 2 && PIN_PREFIX_STATE_MAP[p2] && stEl && !stEl.value) {
+      stEl.value = PIN_PREFIX_STATE_MAP[p2];
+    }
+  }
+
+  function buildUpiQrBlockHtmlV195(sf, stu) {
+    var pay = (appState.bundle && appState.bundle.paymentConfig) || {};
+    var fee = Number(sf.reapplyFeeRs || 0);
+    var upiId = pay.upiId || '';
+    var payee = pay.payeeName || 'Samyak IT Solutions Pvt Ltd';
+    var note = 'REAPPLY_' + stu.enrolId + '_' + sf.key;
+    var upiUri = upiId ? ('upi://pay?pa=' + encodeURIComponent(upiId) + '&pn=' + encodeURIComponent(payee) + '&am=' + fee + '&cu=INR&tn=' + encodeURIComponent(note)) : '';
+    var qrImg = upiUri ? ('https://quickchart.io/qr?size=180&margin=2&text=' + encodeURIComponent(upiUri)) : '';
+
+    return '<div class="qr-pay-box">' +
+      '<div style="font-size:15px;font-weight:900;color:#92400e;margin-bottom:4px;">&#128179; Re-Application Payment Required: Rs. ' + fee.toLocaleString('en-IN') + '</div>' +
+      '<div style="font-size:12.5px;color:#78350f;margin-bottom:12px;">Har certificate form sirf <strong>1 baar free</strong> bhara ja sakta hai. Dobara apply / re-exam ke liye neeche Samyak Official UPI par <strong>Rs. ' + fee.toLocaleString('en-IN') + '</strong> pay karke 12-digit UTR aur screenshot lagayein:</div>' +
+      (upiId
+        ? ('<div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap;background:#fff;padding:12px;border-radius:12px;border:1px solid #fde68a;margin-bottom:12px;">' +
+             '<img src="' + esc(qrImg) + '" width="132" height="132" alt="UPI QR" style="border-radius:8px;border:1px solid #e2e8f0;">' +
+             '<div style="flex:1;min-width:210px;">' +
+               '<div style="font-size:12px;color:#64748b;font-weight:700;">Official Samyak UPI ID</div>' +
+               '<div style="font-size:15px;font-weight:900;color:#0f172a;margin:2px 0 8px;">' + esc(upiId) + '</div>' +
+               '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+                 '<a href="' + esc(upiUri) + '" class="btn btn-green" style="padding:7px 13px;font-size:12px;">Pay Rs. ' + fee.toLocaleString('en-IN') + ' via UPI App &nearr;</a>' +
+               '</div>' +
+             '</div>' +
+           '</div>')
+        : '<div style="padding:10px 12px;background:#fff;border-radius:10px;border:1px solid #fde68a;margin-bottom:12px;font-size:12.5px;color:#78350f;">Pay <strong>Rs. ' + fee.toLocaleString('en-IN') + '</strong> on your branch\'s Official Samyak QR Code and attach the UPI UTR &amp; payment screenshot below.</div>') +
+      '<div class="grid-2">' +
+        '<div class="field" style="margin-bottom:0;">' +
+          '<label for="sfReapplyUtr">12-Digit UPI UTR / Reference Number *</label>' +
+          '<input type="text" id="sfReapplyUtr" placeholder="e.g. 433419283746">' +
+        '</div>' +
+        '<div class="field" style="margin-bottom:0;">' +
+          '<label for="sfReapplyProof">Upload Payment Screenshot *</label>' +
+          '<input type="file" id="sfReapplyProof" accept="image/*,.pdf">' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  }
+
+  function renderActiveSubformWorkspaceV195() {
+    var ws = document.getElementById('activeSubformWorkspace');
+    var b = appState.bundle;
+    if (!b || !appState.selectedKey) { ws.innerHTML = ''; return; }
+    var stu = b.student;
+    var sf = null;
+    for (var i = 0; i < b.subforms.length; i++) {
+      if (b.subforms[i].key === appState.selectedKey) { sf = b.subforms[i]; break; }
+    }
+    if (!sf) { ws.innerHTML = ''; return; }
+
+    // CASE 1: LOCKED BY >15% COURSE FEE DISCOUNT
+    if (sf.lockedByDiscount) {
+      ws.innerHTML = '<div class="card" style="background:#fffbeb;border-color:#f59e0b;">' +
+        '<h2 style="color:#92400e;">&#128274; ' + esc(sf.title) + ' &mdash; Special Approval Needed (&gt;15% Fee Discount)</h2>' +
+        '<p style="font-size:13.5px;color:#78350f;margin:8px 0 12px;">' +
+          'Aapke course ki Standard Fee <strong>Rs. ' + Number(stu.stdFeeRs).toLocaleString('en-IN') + '</strong> hai aur enrolled fee <strong>Rs. ' + Number(stu.agreedFeeRs).toLocaleString('en-IN') + '</strong> hai (<strong>' + stu.discountPct + '% Discount</strong>, jo 15% policy limit se zyada hai).' +
+        '</p>' +
+        (sf.pendingDiscountCorrId
+          ? '<div style="background:#fff;border:1.5px solid #fbbf24;border-radius:10px;padding:12px;font-size:13px;font-weight:700;color:#92400e;">&#9203; Request Already Submitted (' + esc(sf.pendingDiscountCorrId) + '): Aapke Counselor ne special approval bhej diya hai. HQ approval hote hi yeh form turant khul jayega!</div>'
+          : '<div style="background:#fff;border:1.5px solid #fbbf24;border-radius:10px;padding:12px;font-size:13px;color:#78350f;"><strong>Kaise Khulega?</strong> Apne Branch Counselor se kahein ki woh Samyak Portal ke <strong>Correction Form</strong> mein <em>"Brand Certificate &gt;15% Fee Discount Special Approval"</em> valid reason ke saath bhar dein. Approve hote hi aap yahin se apply kar sakenge!</div>') +
+      '</div>';
+      return;
+    }
+
+    var latest = sf.latestApplication;
+    var isReapplyOpen = Boolean(appState.unlockReapplyForKey[sf.key]);
+    var html = '<div class="card">';
+    html += '<h2>' + esc(sf.title) + '</h2>';
+    if (sf.note) html += '<p class="card-sub">' + esc(sf.note) + '</p>';
+
+    // IF ALREADY APPLIED ONCE: SHOW EXISTING STATUS + CREDENTIALS + RESULT UPDATER + PAY-TO-REAPPLY BUTTON
+    if (sf.alreadyAppliedOnce && latest && !isReapplyOpen) {
+      if (sf.key === 'SAMYAK_QR') {
+        html += '<div class="cred-box">' +
+          '<div style="font-size:15px;font-weight:900;color:#1e3a8a;margin-bottom:6px;">&#9989; Official Samyak Certificate Application Recorded</div>' +
+          '<div style="font-size:13px;color:#334155;">' +
+            '<strong>Course:</strong> ' + esc(latest.certCourse) + ' &bull; <strong>Submitted:</strong> ' + esc(latest.submittedAt) + '<br>' +
+            '<strong>Current Stage:</strong> <span class="pill pill-blue">' + esc(latest.status) + '</span>' +
+          '</div>' +
+          '<div style="margin-top:14px;padding-top:12px;border-top:1px dashed #93c5fd;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">' +
+            '<span style="font-size:12px;color:#475569;">Second free form is locked. Need a paid re-issue / duplicate?</span>' +
+            '<button type="button" class="btn btn-amber" style="padding:7px 14px;font-size:12px;" onclick="unlockPaidReapplyUi(\'' + esc(sf.key) + '\')">&#128179; Pay Rs. ' + Number(sf.reapplyFeeRs).toLocaleString('en-IN') + ' &amp; Fill Again</button>' +
+          '</div>' +
+        '</div></div>';
+        ws.innerHTML = html;
+        return;
+      }
+
+      // Brand / External Exam Existing Record
+      html += '<div class="cred-box">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">' +
+          '<div style="font-size:15px;font-weight:900;color:#1e3a8a;">Application #' + esc(latest.appId) + ' (Attempt #' + latest.attemptNo + ')</div>' +
+          '<span class="pill ' + (latest.resultStatus === 'PASSED' ? 'pill-green' : (latest.resultStatus === 'FAILED' ? 'pill-red' : 'pill-blue')) + '">' + esc(latest.vendorStage) + '</span>' +
+        '</div>' +
+        '<div style="font-size:13px;color:#1e293b;line-height:1.6;">' +
+          '<strong>Exam / Module:</strong> ' + esc(latest.examTrack) + ' &bull; <strong>Assigned Desk:</strong> ' + esc(latest.deskOwner) + '<br>' +
+          (latest.issuedLoginId ? ('<strong>Official Candidate / Student Login ID:</strong> <code style="background:#fff;padding:2px 8px;border-radius:6px;font-weight:900;color:#0f172a;">' + esc(latest.issuedLoginId) + '</code><br>') : '<em>HQ Exam Cell is registering your profile on the official portal. Your Exam ID &amp; schedule will appear here shortly.</em><br>') +
+          (latest.issuedTempPass ? ('<strong>Temporary Password:</strong> <code style="background:#fff;padding:2px 8px;border-radius:6px;font-weight:900;color:#b45309;">' + esc(latest.issuedTempPass) + '</code><br>') : '') +
+          (latest.coordinatorNotes ? ('<strong>Exam Schedule &amp; Instructions:</strong> ' + esc(latest.coordinatorNotes) + '<br>') : '') +
+          (sf.portalUrl ? ('<div style="margin-top:8px;"><a href="' + esc(sf.portalUrl) + '" target="_blank" rel="noopener" class="btn btn-outline" style="padding:6px 12px;font-size:12px;">Open Official Exam Website &nearr;</a></div>') : '') +
+        '</div>' +
+      '</div>';
+
+      // STUDENT DIRECT RESULT UPDATE BOX (Auto-Approved!)
+      if (latest.resultStatus === 'PASSED') {
+        html += '<div class="result-box">' +
+          '<div style="font-size:15.5px;font-weight:900;color:#166534;">&#127942; Exam Passed &amp; Certificate Saved!</div>' +
+          '<div style="font-size:13px;color:#14532d;margin-top:4px;">' +
+            (latest.examScore ? ('<strong>Score:</strong> ' + esc(latest.examScore) + ' &bull; ') : '') +
+            '<strong>Verified:</strong> ' + esc(latest.resultUpdatedAt || 'Auto-Approved') +
+          '</div>' +
+          (latest.certFileUrl ? '<div style="margin-top:10px;"><a href="' + esc(latest.certFileUrl) + '" target="_blank" rel="noopener" class="btn btn-green" style="font-size:12.5px;padding:7px 14px;">View Uploaded Certificate &nearr;</a></div>' : '') +
+        '</div>';
+      } else {
+        html += '<div class="result-box">' +
+          '<div style="font-size:15px;font-weight:900;color:#166534;margin-bottom:4px;">&#128221; Appeared in Exam? Update Your Result &amp; Upload Certificate Here</div>' +
+          '<div style="font-size:12.5px;color:#15803d;margin-bottom:12px;">Exam dene ke baad apna Pass/Fail result aur Provisional Certificate PDF/Screenshot neeche upload karein (Instant Auto-Update):</div>' +
+          '<div class="grid-2">' +
+            '<div class="field">' +
+              '<label for="resStatusSel">Exam Result *</label>' +
+              '<select id="resStatusSel"><option value="PASSED">PASSED &#9989;</option><option value="FAILED">FAILED &#10060;</option></select>' +
+            '</div>' +
+            '<div class="field">' +
+              '<label for="resScoreIn">Marks / Score / % (Optional)</label>' +
+              '<input type="text" id="resScoreIn" placeholder="e.g. 840/1000 or 84%" value="' + esc(latest.examScore || '') + '">' +
+            '</div>' +
+          '</div>' +
+          '<div class="field">' +
+            '<label for="resCertFile">Upload Provisional / Official Certificate PDF or Result Screenshot *</label>' +
+            '<input type="file" id="resCertFile" accept="image/*,.pdf">' +
+          '</div>' +
+          '<button type="button" id="btnSaveResult" class="btn btn-green" onclick="submitExamResultNowV195(\'' + esc(latest.appId) + '\')">&#9989; Save My Exam Result &amp; Certificate</button>' +
+        '</div>';
+      }
+
+      // PAY RIGHT HERE & RE-APPLY FOOTER
+      html += '<div style="margin-top:16px;padding-top:14px;border-top:1px dashed #cbd5e1;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">' +
+        '<span style="font-size:12.5px;color:#475569;font-weight:600;">Second free form is disabled. Need to re-appear or apply again for ' + esc(sf.title) + '?</span>' +
+        '<button type="button" class="btn btn-amber" style="padding:8px 15px;font-size:12.5px;" onclick="unlockPaidReapplyUi(\'' + esc(sf.key) + '\')">&#128179; Pay Rs. ' + Number(sf.reapplyFeeRs).toLocaleString('en-IN') + ' Right Here &amp; Fill Again</button>' +
+      '</div>';
+
+      html += '</div>';
+      ws.innerHTML = html;
+      return;
+    }
+
+    // CASE 2: RENDER CLEAN BEGINNER-FRIENDLY APPLICATION FORM (1st Time Free OR Paid Re-Apply!)
+    if (isReapplyOpen) {
+      html += '<div style="margin-bottom:12px;"><button type="button" class="btn btn-outline" style="padding:5px 11px;font-size:12px;" onclick="cancelPaidReapplyUi(\'' + esc(sf.key) + '\')">&larr; Back to Existing Application Status</button></div>';
+      if (sf.reapplyFeeRs > 0) {
+        html += buildUpiQrBlockHtmlV195(sf, stu);
+      }
+    }
+
+    if (sf.smykHoldRow > 0 && sf.key === 'SAMYAK_QR') {
+      html += '<div style="background:#fffbeb;border-left:4px solid #f59e0b;padding:12px 14px;border-radius:8px;margin-bottom:14px;font-size:13px;color:#92400e;">' +
+        '<strong>Action Needed (Hold Reason):</strong> ' + esc(sf.smykHoldReason || 'Please check details and re-submit.') +
+      '</div>';
+    }
+
+    if (sf.key === 'SAP' && sf.sapDaysRemaining > 0) {
+      html += '<div style="background:#fef2f2;border:1.5px solid #fca5a5;padding:14px;border-radius:12px;color:#991b1b;font-size:13px;font-weight:700;">' +
+        '&#9203; SAP Exam Eligibility: SAP S/4HANA exam requires minimum 30 days of active training (' + sf.sapDaysRemaining + ' day(s) left from your joining date ' + esc(stu.dojDisp) + ').' +
+      '</div></div>';
+      ws.innerHTML = html;
+      return;
+    }
+
+    if (sf.key === 'SAMYAK_QR') {
+      var crsOpts = (stu.officialCourses || [stu.rawCourse]).map(function(c) {
+        return '<option value="' + esc(c) + '">' + esc(c) + '</option>';
+      }).join('');
+      var todayIsoV199 = getTodayIsoIstClientV199();
+      var minStartIsoV199 = shiftIsoDaysV199(stu.startDate || '', -10);
+      var minDReq = Number(stu.minDays || 25);
+      var maxDReq = Number(stu.maxDays || 180);
+      var cleanFacInit = sanitizeFacultyPrefillClientV199(stu.faculty || '');
+      var minFinishInit = shiftIsoDaysV199(stu.startDate || '', minDReq);
+
+      html += '<div style="background:#f0fdf4;border:1.5px solid #86efac;border-radius:10px;padding:10px 13px;margin-bottom:14px;font-size:12.5px;color:#14532d;">' +
+        '<strong>&#128274; Verified Admission Details Locked:</strong> Name (<strong>' + esc(stu.originalName) + '</strong>), Enrolled Course (<strong>' + esc(stu.rawCourse) + '</strong>), and Joining Date (<strong>' + esc(stu.dojDisp || stu.startDate || 'Verified') + '</strong>) are verified from Samyak Admissions. Official duration range: <strong>' + minDReq + ' to ' + maxDReq + ' days</strong> (future dates disabled).' +
+      '</div>' +
+      '<form onsubmit="submitActiveSubformV195(event)">' +
+        '<div class="grid-2">' +
+          '<div class="field">' +
+            '<label for="sfCertTrack">Certificate Type *</label>' +
+            '<select id="sfCertTrack"><option value="COURSE">Official Course Completion Certificate (QR)</option><option value="INTERNSHIP">Internship Completion Certificate</option></select>' +
+          '</div>' +
+          '<div class="field">' +
+            '<label for="sfCertCourse">Verified Official Course Name *</label>' +
+            '<select id="sfCertCourse" onchange="recalcLiveSamyakDurationV199()">' + crsOpts + '</select>' +
+            '<div class="hint">&#128274; Locked to your verified enrolled course (' + esc(stu.rawCourse) + ')</div>' +
+          '</div>' +
+          '<div class="field">' +
+            '<label for="sfStudentGmailLink">Student\'s Personal @gmail.com ID *</label>' +
+            '<input type="email" id="sfStudentGmailLink" required ' + (appState.email ? 'readonly style="background:#f1f5f9;" ' : '') + 'value="' + esc(appState.email || stu.email || '') + '" placeholder="studentname@gmail.com">' +
+            '<div class="hint">&#128279; Linked to Enrolment ID ' + esc(stu.enrolId) + '</div>' +
+          '</div>' +
+          '<div class="field">' +
+            '<label for="sfFullName">Verified Student Name (From Admission) *</label>' +
+            '<input type="text" id="sfFullName" required readonly style="background:#f1f5f9;font-weight:800;color:#0f172a;cursor:not-allowed;" value="' + esc(stu.originalName) + '">' +
+            '<div class="hint">&#128274; Need spelling fix? Ask Branch to submit Data Correction first</div>' +
+          '</div>' +
+          '<div class="field">' +
+            '<label for="sfFaculty">Actual Trainer / Faculty Name *</label>' +
+            '<input type="text" id="sfFaculty" required value="' + esc(cleanFacInit) + '" placeholder="e.g. Rajesh Sharma (Never write Samyak)" oninput="recalcLiveSamyakDurationV199()" onblur="this.value=toProperCase(this.value);recalcLiveSamyakDurationV199()">' +
+            '<div class="hint">Enter actual Teacher\'s name ("Samyak" / "External" blocked)</div>' +
+          '</div>' +
+          '<div class="field">' +
+            '<label for="sfStartDate">Course Start Date *</label>' +
+            '<input type="date" id="sfStartDate" required value="' + esc(stu.startDate || '') + '"' + (minStartIsoV199 ? ' min="' + esc(minStartIsoV199) + '"' : '') + ' max="' + esc(todayIsoV199) + '" onchange="recalcLiveSamyakDurationV199()">' +
+            '<div class="hint">Verified Joining: ' + esc(stu.dojDisp || stu.startDate || '—') + '</div>' +
+          '</div>' +
+          '<div class="field">' +
+            '<label for="sfFinishDate">Course Completion Date (Up to Today Only) *</label>' +
+            '<input type="date" id="sfFinishDate" required' + (minFinishInit && minFinishInit <= todayIsoV199 ? ' min="' + esc(minFinishInit) + '"' : '') + ' max="' + esc(todayIsoV199) + '" onchange="recalcLiveSamyakDurationV199()">' +
+            '<div id="sfLiveDurPillV199" class="hint" style="font-weight:800;margin-top:4px;color:#1e3a8a;">Allowed: ' + minDReq + ' to ' + maxDReq + ' days (Max date: ' + esc(todayIsoV199) + ')</div>' +
+          '</div>' +
+          '<div class="field">' +
+            '<label for="sfRating">How Was Your Training Experience? *</label>' +
+            '<select id="sfRating"><option value="Excellent">Excellent &#11088;&#11088;&#11088;&#11088;&#11088;</option><option value="Good">Good &#11088;&#11088;&#11088;&#11088;</option><option value="Average">Average</option></select>' +
+          '</div>' +
+          '<div class="field">' +
+            '<label for="sfReceipt">Upload Final Fee Receipt Photo ' + (sf.smykHoldRow ? '(Optional if already attached)' : '*') + '</label>' +
+            '<input type="file" id="sfReceipt" accept="image/*,.pdf">' +
+            '<div class="hint">Saaf mobile photo khich kar upload karein</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="grid-2">' +
+          '<div class="field">' +
+            '<label for="sfNextCourse">Next Skill You Want to Learn (Optional)</label>' +
+            '<input type="text" id="sfNextCourse" placeholder="' + esc(stu.upsellHint || 'e.g. Data Analytics, SAP, Full Stack') + '">' +
+          '</div>' +
+          '<div class="field">' +
+            '<label for="sfReferrals">Refer a Friend for Scholarship (Name &amp; Mobile - Optional)</label>' +
+            '<input type="text" id="sfReferrals" placeholder="e.g. Aman Sharma - 9876543210">' +
+          '</div>' +
+        '</div>' +
+        '<button type="submit" id="btnSubUnified" class="btn btn-green" style="width:100%;padding:13px;font-size:15px;">&#9989; Submit Official Samyak Certificate Form</button>' +
+      '</form></div>';
+      ws.innerHTML = html;
+      return;
+    }
+
+    // BRAND / EXTERNAL CERTIFICATION SUBFORM (MOS / ADOBE / AUTODESK / TALLY / SAP / NSDC / GOOGLE / GOVT_UNIV)
+    var isCertiport = (sf.key === 'MOS' || sf.key === 'ADOBE' || sf.key === 'AUTODESK');
+    var isTally = (sf.key === 'TALLY');
+    var isGoogle = (sf.key === 'GOOGLE');
+
+    if (isCertiport) {
+      html += '<div style="background:#eff6ff;border:1.5px solid #93c5fd;border-radius:12px;padding:12px 14px;margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">' +
+        '<div style="font-size:12.5px;color:#1e3a8a;"><strong>Step 0 (Important):</strong> Pehle Certiport par apni free Student ID banayein, phir sirf apna <strong>Certiport Username</strong> neeche bharein (Apna password yahan kabhi mat likhein!).</div>' +
+        '<a href="https://app.certiport.com/portal/signup" target="_blank" rel="noopener" class="btn btn-primary" style="padding:7px 13px;font-size:12px;">1. Create Certiport ID &nearr;</a>' +
+      '</div>';
+    } else if (isGoogle) {
+      html += '<div style="background:#eff6ff;border:1.5px solid #93c5fd;border-radius:12px;padding:12px 14px;margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">' +
+        '<div style="font-size:12.5px;color:#1e3a8a;"><strong>Google Skillshop Guide:</strong> Apne personal Gmail (<strong>' + esc(appState.email) + '</strong>) se Google Skillshop par register karein. Branch faculty exam conduct karwayenge.</div>' +
+        '<a href="https://skillshop.withgoogle.com/" target="_blank" rel="noopener" class="btn btn-primary" style="padding:7px 13px;font-size:12px;">Open Google Skillshop &nearr;</a>' +
+      '</div>';
+    }
+
+    var trackOpts = (sf.tracks || [sf.title]).map(function(t) {
+      return '<option value="' + esc(t) + '">' + esc(t) + '</option>';
+    }).join('');
+
+    html += '<form onsubmit="submitActiveSubformV195(event)">' +
+      '<div class="grid-2">' +
+        '<div class="field">' +
+          '<label for="sfExamTrack">Select Exam / Module *</label>' +
+          '<select id="sfExamTrack">' + trackOpts + '</select>' +
+        '</div>' +
+        '<div class="field">' +
+          '<label for="sfFullName">Student Full Name (Same as Aadhaar Card) *</label>' +
+          '<input type="text" id="sfFullName" required value="' + esc(stu.originalName) + '" onblur="this.value=toProperCase(this.value)">' +
+        '</div>' +
+        '<div class="field">' +
+          '<label for="sfFatherName">Father\'s / Guardian Name *</label>' +
+          '<input type="text" id="sfFatherName" required value="' + esc(stu.fatherName || '') + '" placeholder="As per Aadhaar / 10th Marksheet" onblur="this.value=toProperCase(this.value)">' +
+        '</div>' +
+        '<div class="field">' +
+          '<label for="sfDob">Date of Birth *</label>' +
+          '<input type="date" id="sfDob" required value="' + esc(stu.dobIso || '') + '">' +
+        '</div>' +
+        '<div class="field">' +
+          '<label for="sfAadhaar">12-Digit Aadhaar Card Number *</label>' +
+          '<input type="text" id="sfAadhaar" maxlength="12" inputmode="numeric" required placeholder="12-digit Aadhaar (No spaces)" oninput="this.value=this.value.replace(/\\D/g,\'\').slice(0,12)">' +
+          '<div class="hint">Exam ke samay original Aadhaar saath laana zaroori hai</div>' +
+        '</div>' +
+        (isCertiport
+          ? ('<div class="field">' +
+               '<label for="sfCandUser">Your Certiport Username / Email *</label>' +
+               '<input type="text" id="sfCandUser" required placeholder="Enter Certiport Username (NEVER enter password)">' +
+             '</div>')
+          : ('<div class="field">' +
+               '<label for="sfCandUser">Student\'s Personal @gmail.com ID (Linked for Exam &amp; Future Login) *</label>' +
+               '<input type="email" id="sfCandUser" required ' + (appState.email ? 'readonly style="background:#f1f5f9;" ' : '') + 'value="' + esc(appState.email || stu.email || '') + '" placeholder="studentname@gmail.com">' +
+             '</div>')) +
+        '<div class="field">' +
+          '<label for="sfPin">6-Digit PIN Code *</label>' +
+          '<input type="text" id="sfPin" maxlength="6" inputmode="numeric" required placeholder="e.g. 302019" oninput="this.value=this.value.replace(/\\D/g,\'\').slice(0,6);autoDetectStateFromPin(this.value)">' +
+        '</div>' +
+        '<div class="field">' +
+          '<label for="sfState">State *</label>' +
+          '<input type="text" id="sfState" required value="Rajasthan" onblur="this.value=toProperCase(this.value)">' +
+        '</div>' +
+        '<div class="field">' +
+          '<label for="sfQual">Highest Qualification *</label>' +
+          '<select id="sfQual">' +
+            '<option value="12th Pass">12th Pass</option>' +
+            '<option value="Pursuing Graduation">Pursuing Graduation (B.Com / BA / B.Sc / BCA / B.Tech)</option>' +
+            '<option value="Graduate">Graduate</option>' +
+            '<option value="Post Graduate">Post Graduate (MBA / M.Com / MCA / MA)</option>' +
+            '<option value="10th Pass / Diploma">10th Pass / Polytechnic Diploma</option>' +
+          '</select>' +
+        '</div>' +
+        '<div class="field">' +
+          '<label for="sfPrefDate">Preferred Exam Date (Optional)</label>' +
+          '<input type="date" id="sfPrefDate">' +
+          '<div class="hint">Final slot HQ Exam Cell confirm karega</div>' +
+        '</div>' +
+        '<div class="field">' +
+          '<label for="sfAadhaarFront">Upload Front Photo of Aadhaar Card ' + (isGoogle ? '(Optional)' : '*') + '</label>' +
+          '<input type="file" id="sfAadhaarFront" accept="image/*,.pdf" ' + (isGoogle ? '' : 'required') + '>' +
+          '<div class="hint">Auto-compressed for fast mobile upload</div>' +
+        '</div>' +
+        '<div class="field">' +
+          '<label for="sfAadhaarBack">Upload Back Photo of Aadhaar Card ' + (isTally ? '*' : '(Optional)') + '</label>' +
+          '<input type="file" id="sfAadhaarBack" accept="image/*,.pdf" ' + (isTally ? 'required' : '') + '>' +
+        '</div>' +
+      '</div>' +
+      '<button type="submit" id="btnSubUnified" class="btn btn-green" style="width:100%;padding:13px;font-size:15px;">&#9989; Submit ' + esc(sf.title) + ' Application (One-Time)</button>' +
+    '</form></div>';
+
+    ws.innerHTML = html;
+  }
+
+  function unlockPaidReapplyUi(key) {
+    appState.unlockReapplyForKey[key] = true;
+    renderActiveSubformWorkspaceV195();
+  }
+
+  function cancelPaidReapplyUi(key) {
+    delete appState.unlockReapplyForKey[key];
+    renderActiveSubformWorkspaceV195();
+  }
+
+  function readAndCompressFileV195(inputId) {
+    return new Promise(function(resolve) {
+      var el = document.getElementById(inputId);
+      if (!el || !el.files || !el.files[0]) return resolve({ b64: '', mime: '', name: '' });
+      var file = el.files[0];
+      if (file.type.indexOf('image/') === 0 && file.size > 160000) {
+        var reader = new FileReader();
+        reader.onload = function(ev) {
+          var img = new Image();
+          img.onload = function() {
+            var maxW = 1280;
+            var w = img.width, h = img.height;
+            if (w > maxW) { h = Math.round(h * (maxW / w)); w = maxW; }
+            var c = document.createElement('canvas');
+            c.width = w; c.height = h;
+            c.getContext('2d').drawImage(img, 0, 0, w, h);
+            var dataUrl = c.toDataURL('image/jpeg', 0.78);
+            resolve({ b64: dataUrl.split(',')[1], mime: 'image/jpeg', name: file.name.replace(/\.[^.]+$/, '.jpg') });
+          };
+          img.onerror = function() {
+            resolve({ b64: String(ev.target.result).split(',')[1] || '', mime: file.type, name: file.name });
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+      } else {
+        var r2 = new FileReader();
+        r2.onload = function(ev2) {
+          resolve({ b64: String(ev2.target.result).split(',')[1] || '', mime: file.type || 'application/pdf', name: file.name });
+        };
+        r2.readAsDataURL(file);
+      }
+    });
+  }
+
+  function getTodayIsoIstClientV199() {
+    var now = new Date(Date.now() + (5.5 * 3600 * 1000));
+    return now.toISOString().slice(0, 10);
+  }
+
+  function shiftIsoDaysV199(isoStr, deltaDays) {
+    if (!isoStr || !/^\d{4}-\d{2}-\d{2}$/.test(isoStr)) return '';
+    var p = isoStr.split('-');
+    var ms = Date.UTC(parseInt(p[0], 10), parseInt(p[1], 10) - 1, parseInt(p[2], 10)) + (deltaDays * 86400000);
+    return new Date(ms).toISOString().slice(0, 10);
+  }
+
+  function sanitizeFacultyPrefillClientV199(raw) {
+    var f = String(raw || '').trim();
+    var fl = f.toLowerCase().replace(/\.+$/, '');
+    var bad = { '':1,'na':1,'n/a':1,'none':1,'external':1,'cancelled':1,'nielet':1,'nielit':1,'samyak':1,'samyak institute':1,'samyak computer':1,'samyak computer class':1,'samyak computer classes':1,'computer classes':1,'not available':1,'good':1,'sir':1,'mam':1 };
+    if (bad[fl] || f.replace(/[^a-zA-Z]/g, '').length < 3) return '';
+    return f;
+  }
+
+  function validateSamyakClientFieldsV199() {
+    var stu = (appState.bundle && appState.bundle.student) || {};
+    var sVal = document.getElementById('sfStartDate') ? document.getElementById('sfStartDate').value : '';
+    var eVal = document.getElementById('sfFinishDate') ? document.getElementById('sfFinishDate').value : '';
+    var facVal = document.getElementById('sfFaculty') ? document.getElementById('sfFaculty').value.trim() : '';
+    var todayIso = getTodayIsoIstClientV199();
+    var minD = Number(stu.minDays || 25);
+    var maxD = Number(stu.maxDays || 180);
+    var errs = [];
+
+    if (facVal && !sanitizeFacultyPrefillClientV199(facVal)) {
+      errs.push('Enter actual Teacher / Faculty Name (do not write "' + facVal + '")');
+    }
+    if (sVal && sVal > todayIso) errs.push('Start Date cannot be in the future (' + sVal + ')');
+    if (eVal && eVal > todayIso) errs.push('Completion Date cannot be in the future (' + eVal + ' > ' + todayIso + ')');
+    if (stu.startDate && sVal) {
+      var minAllowedStart = shiftIsoDaysV199(stu.startDate, -10);
+      if (minAllowedStart && sVal < minAllowedStart) {
+        errs.push('Start Date cannot be more than 10 days before your verified joining date (' + (stu.dojDisp || stu.startDate) + ')');
+      }
+    }
+    var days = null;
+    if (sVal && eVal) {
+      var sp = sVal.split('-'), ep = eVal.split('-');
+      var sMs = Date.UTC(+sp[0], +sp[1]-1, +sp[2]);
+      var eMs = Date.UTC(+ep[0], +ep[1]-1, +ep[2]);
+      days = Math.round((eMs - sMs) / 86400000);
+      if (days < 0) errs.push('Completion Date cannot be before Start Date');
+      else if (days < minD) errs.push('Duration is ' + days + ' days — minimum ' + minD + ' days required for ' + (stu.rawCourse || 'this course'));
+      else if (days > maxD) errs.push('Duration is ' + days + ' days — maximum ' + maxD + ' days allowed for ' + (stu.rawCourse || 'this course'));
+    }
+    return { ok: errs.length === 0, days: days, minD: minD, maxD: maxD, errors: errs };
+  }
+
+  function recalcLiveSamyakDurationV199() {
+    var pill = document.getElementById('sfLiveDurPillV199');
+    if (!pill) return;
+    var sEl = document.getElementById('sfStartDate');
+    var eEl = document.getElementById('sfFinishDate');
+    var stu = (appState.bundle && appState.bundle.student) || {};
+    if (sEl && eEl && sEl.value) {
+      var minFin = shiftIsoDaysV199(sEl.value, Number(stu.minDays || 25));
+      var maxFinIso = shiftIsoDaysV199(sEl.value, Number(stu.maxDays || 180));
+      var todayIso = getTodayIsoIstClientV199();
+      if (minFin && minFin <= todayIso) eEl.min = minFin;
+      eEl.max = (maxFinIso && maxFinIso < todayIso) ? maxFinIso : todayIso;
+    }
+    var chk = validateSamyakClientFieldsV199();
+    if (!chk.ok) {
+      pill.style.color = '#b91c1c';
+      pill.innerHTML = '&#9940; ' + esc(chk.errors[0]);
+    } else if (chk.days !== null) {
+      pill.style.color = '#15803d';
+      pill.innerHTML = '&#9989; ' + chk.days + ' Days &mdash; Verified Valid (Allowed: ' + chk.minD + '&ndash;' + chk.maxD + ' Days)';
+    }
+  }
+
+  function submitActiveSubformV195(e) {
+    e.preventDefault();
+    var key = 'SAMYAK_QR';
+    appState.selectedKey = 'SAMYAK_QR';
+    var cChk = validateSamyakClientFieldsV199();
+    if (!cChk.ok) {
+      recalcLiveSamyakDurationV199();
+      return showMsg('&#9940; Please fix before submitting: ' + esc(cChk.errors.join(' | ')), 'err');
+    }
+    var facEl = document.getElementById('sfFaculty');
+    if (!facEl || !sanitizeFacultyPrefillClientV199(facEl.value)) {
+      return showMsg('&#9940; Please enter your actual Trainer / Faculty Name (institute placeholders like Samyak are not allowed).', 'err');
+    }
+    var isPaidReapply = Boolean(appState.unlockReapplyForKey[key]);
+    var btn = document.getElementById('btnSubUnified');
+    btn.disabled = true; btn.textContent = 'Uploading & Submitting Safely...';
+    showMsg('', '');
+
+    Promise.all([
+      readAndCompressFileV195('sfReceipt'),
+      readAndCompressFileV195('sfAadhaarFront'),
+      readAndCompressFileV195('sfAadhaarBack'),
+      readAndCompressFileV195('sfReapplyProof')
+    ]).then(function(files) {
+      var rcpt = files[0], aFront = files[1], aBack = files[2], payProof = files[3];
+      var payload = {
+        channelMode: 'STUDENT_DIRECT',
+        email: appState.email,
+        emailToken: appState.emailToken,
+        enrolId: appState.enrolId,
+        mobile: appState.mobile,
+        certCategory: key,
+        isPaidReapply: isPaidReapply,
+        utrOrVoucherCode: document.getElementById('sfReapplyUtr') ? document.getElementById('sfReapplyUtr').value.trim() : '',
+        paymentProofBase64: payProof.b64,
+        paymentProofMime: payProof.mime,
+        paymentProofName: payProof.name,
+        fullName: document.getElementById('sfFullName') ? document.getElementById('sfFullName').value : '',
+        fatherName: document.getElementById('sfFatherName') ? document.getElementById('sfFatherName').value : '',
+        dob: document.getElementById('sfDob') ? document.getElementById('sfDob').value : '',
+        aadhaarNumber: document.getElementById('sfAadhaar') ? document.getElementById('sfAadhaar').value : '',
+        candidateUsername: document.getElementById('sfCandUser') ? document.getElementById('sfCandUser').value : '',
+        pinCode: document.getElementById('sfPin') ? document.getElementById('sfPin').value : '',
+        stateName: document.getElementById('sfState') ? document.getElementById('sfState').value : '',
+        qualification: document.getElementById('sfQual') ? document.getElementById('sfQual').value : '',
+        prefExamDate: document.getElementById('sfPrefDate') ? document.getElementById('sfPrefDate').value : '',
+        examTrack: document.getElementById('sfExamTrack') ? document.getElementById('sfExamTrack').value : '',
+        certTrack: document.getElementById('sfCertTrack') ? document.getElementById('sfCertTrack').value : 'COURSE',
+        certCourse: document.getElementById('sfCertCourse') ? document.getElementById('sfCertCourse').value : '',
+        faculty: document.getElementById('sfFaculty') ? document.getElementById('sfFaculty').value : '',
+        startDate: document.getElementById('sfStartDate') ? document.getElementById('sfStartDate').value : '',
+        finishDate: document.getElementById('sfFinishDate') ? document.getElementById('sfFinishDate').value : '',
+        rating: document.getElementById('sfRating') ? document.getElementById('sfRating').value : 'Excellent',
+        nextCourse: document.getElementById('sfNextCourse') ? document.getElementById('sfNextCourse').value : '',
+        referrals: document.getElementById('sfReferrals') ? document.getElementById('sfReferrals').value : '',
+        receiptBase64: rcpt.b64,
+        receiptMime: rcpt.mime,
+        receiptName: rcpt.name,
+        aadhaarFrontBase64: aFront.b64,
+        aadhaarFrontMime: aFront.mime,
+        aadhaarFrontName: aFront.name,
+        aadhaarBackBase64: aBack.b64,
+        aadhaarBackMime: aBack.mime,
+        aadhaarBackName: aBack.name
+      };
+
+      google.script.run
+        .withSuccessHandler(function(res) {
+          btn.disabled = false; btn.textContent = 'Submitted!';
+          delete appState.unlockReapplyForKey[key];
+          showMsg('&#9989; ' + esc(res.message || 'Application submitted!'), 'ok');
+          lookupStudentProfileNow();
+        })
+        .withFailureHandler(function(err) {
+          btn.disabled = false; btn.innerHTML = '&#9989; Submit Application';
+          showMsg(err && err.message ? esc(err.message) : 'Submission failed.', 'err');
+        })
+        .submitUnifiedCertSubformV195(payload);
+    });
+  }
+
+  function submitExamResultNowV195(appId) {
+    var st = document.getElementById('resStatusSel').value;
+    var sc = document.getElementById('resScoreIn').value.trim();
+    var btn = document.getElementById('btnSaveResult');
+    btn.disabled = true; btn.textContent = 'Uploading Result & Certificate...';
+    showMsg('', '');
+
+    readAndCompressFileV195('resCertFile').then(function(fObj) {
+      if (st === 'PASSED' && !fObj.b64) {
+        btn.disabled = false; btn.innerHTML = '&#9989; Save My Exam Result &amp; Certificate';
+        return showMsg('Please attach your Provisional / Official Certificate PDF or Result Screenshot to mark PASSED.', 'err');
+      }
+      google.script.run
+        .withSuccessHandler(function(res) {
+          btn.disabled = false; btn.innerHTML = '&#9989; Saved!';
+          showMsg('&#127881; ' + esc(res.message), 'ok');
+          lookupStudentProfileNow();
+        })
+        .withFailureHandler(function(err) {
+          btn.disabled = false; btn.innerHTML = '&#9989; Save My Exam Result &amp; Certificate';
+          showMsg(err && err.message ? esc(err.message) : 'Failed to update exam result.', 'err');
+        })
+        .submitStudentBrandExamResultV195({
+          channelMode: 'STUDENT_DIRECT',
+          email: appState.email,
+          emailToken: appState.emailToken,
+          enrolId: appState.enrolId,
+          appId: appId,
+          resultStatus: st,
+          examScore: sc,
+          certFileBase64: fObj.b64,
+          certFileMime: fObj.mime,
+          certFileName: fObj.name
+        });
+    });
+  }
+</script>
+</body>
+</html>

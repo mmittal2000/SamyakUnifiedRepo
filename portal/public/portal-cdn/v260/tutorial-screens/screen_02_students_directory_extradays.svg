@@ -1,0 +1,190 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 440" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">
+  <rect width="960" height="440" fill="#f1f5f9"/>
+  
+    <rect x="0" y="0" width="960" height="60" fill="#ffffff"/>
+    <line x1="0" y1="60" x2="960" y2="60" stroke="#e2e8f0" stroke-width="1.5"/>
+    <rect x="12" y="11" width="34" height="38" rx="10" fill="#0f172a"/>
+    <text x="29" y="35" text-anchor="middle" font-size="16" font-weight="900" fill="#ffffff">←</text>
+    <rect x="52" y="12" width="82" height="36" rx="10" fill="#eff6ff" stroke="#bfdbfe"/>
+    <text x="93" y="34" text-anchor="middle" font-size="11.5" font-weight="900" fill="#1e3a8a">Samyak One</text>
+    <rect x="140" y="14" width="56" height="32" rx="16" fill="#e2e8f0"/>
+    <rect x="142" y="16" width="25" height="28" rx="14" fill="#059669"/>
+    <text x="154" y="34" text-anchor="middle" font-size="10.5" font-weight="900" fill="#ffffff">I</text>
+    <text x="181" y="34" text-anchor="middle" font-size="10.5" font-weight="900" fill="#334155">We</text>
+    
+        <g>
+          <rect x="205" y="7" width="56" height="45" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+          <rect x="219" y="10" width="28" height="23" rx="7" fill="#065f46"/>
+          <text x="233" y="26" text-anchor="middle" font-size="13.5" font-weight="900" fill="#ffffff">✓</text>
+          <text x="233" y="45" text-anchor="middle" font-size="9.2" font-weight="800" fill="#1e293b">Actions</text>
+          
+        </g>
+        <g>
+          <rect x="267" y="7" width="56" height="45" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+          <rect x="281" y="10" width="28" height="23" rx="7" fill="#0369a1"/>
+          <text x="295" y="26" text-anchor="middle" font-size="13.5" font-weight="900" fill="#ffffff">✆</text>
+          <text x="295" y="45" text-anchor="middle" font-size="9.2" font-weight="800" fill="#1e293b">Leads</text>
+          
+        </g>
+        <g>
+          <rect x="329" y="7" width="56" height="45" rx="12" fill="#eff6ff" stroke="#1e40af" stroke-width="2.4"/>
+          <rect x="343" y="10" width="28" height="23" rx="7" fill="#1e40af"/>
+          <text x="357" y="26" text-anchor="middle" font-size="13.5" font-weight="900" fill="#ffffff">✦</text>
+          <text x="357" y="45" text-anchor="middle" font-size="9.2" font-weight="800" fill="#1e293b">Students</text>
+          <rect x="345" y="53" width="24" height="3.5" rx="1.7" fill="#1e40af"/>
+        </g>
+        <g>
+          <rect x="391" y="7" width="56" height="45" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+          <rect x="405" y="10" width="28" height="23" rx="7" fill="#0f766e"/>
+          <text x="419" y="26" text-anchor="middle" font-size="13.5" font-weight="900" fill="#ffffff">❖</text>
+          <text x="419" y="45" text-anchor="middle" font-size="9.2" font-weight="800" fill="#1e293b">Partners</text>
+          
+        </g>
+        <g>
+          <rect x="453" y="7" width="56" height="45" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+          <rect x="467" y="10" width="28" height="23" rx="7" fill="#3730a3"/>
+          <text x="481" y="26" text-anchor="middle" font-size="13.5" font-weight="900" fill="#ffffff">🏛</text>
+          <text x="481" y="45" text-anchor="middle" font-size="9.2" font-weight="800" fill="#1e293b">Accounts</text>
+          
+        </g>
+        <g>
+          <rect x="515" y="7" width="56" height="45" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+          <rect x="529" y="10" width="28" height="23" rx="7" fill="#6b21a8"/>
+          <text x="543" y="26" text-anchor="middle" font-size="13.5" font-weight="900" fill="#ffffff">▤</text>
+          <text x="543" y="45" text-anchor="middle" font-size="9.2" font-weight="800" fill="#1e293b">Analytics</text>
+          
+        </g>
+        <g>
+          <rect x="577" y="7" width="56" height="45" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+          <rect x="591" y="10" width="28" height="23" rx="7" fill="#be123c"/>
+          <text x="605" y="26" text-anchor="middle" font-size="13.5" font-weight="900" fill="#ffffff">G</text>
+          <text x="605" y="45" text-anchor="middle" font-size="9.2" font-weight="800" fill="#1e293b">Reviews</text>
+          
+        </g>
+        <g>
+          <rect x="639" y="7" width="56" height="45" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+          <rect x="653" y="10" width="28" height="23" rx="7" fill="#0f172a"/>
+          <text x="667" y="26" text-anchor="middle" font-size="13.5" font-weight="900" fill="#ffffff">⊞</text>
+          <text x="667" y="45" text-anchor="middle" font-size="9.2" font-weight="800" fill="#1e293b">More</text>
+          
+        </g>
+    
+        <g>
+          <rect x="730" y="7" width="48" height="45" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+          <rect x="741" y="10" width="26" height="23" rx="7" fill="#047857"/>
+          <text x="754" y="26" text-anchor="middle" font-size="13.5" font-weight="900" fill="#ffffff">₹</text>
+          <text x="754" y="45" text-anchor="middle" font-size="9" font-weight="800" fill="#1e293b">Cash</text>
+        </g>
+        <g>
+          <rect x="783" y="7" width="48" height="45" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+          <rect x="794" y="10" width="26" height="23" rx="7" fill="#b45309"/>
+          <text x="807" y="26" text-anchor="middle" font-size="13.5" font-weight="900" fill="#ffffff">⌕</text>
+          <text x="807" y="45" text-anchor="middle" font-size="9" font-weight="800" fill="#1e293b">Find</text>
+        </g>
+        <g>
+          <rect x="836" y="7" width="48" height="45" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+          <rect x="847" y="10" width="26" height="23" rx="7" fill="#0284c7"/>
+          <text x="860" y="26" text-anchor="middle" font-size="13.5" font-weight="900" fill="#ffffff">▶</text>
+          <text x="860" y="45" text-anchor="middle" font-size="9" font-weight="800" fill="#1e293b">Guide</text>
+        </g>
+        <g>
+          <rect x="889" y="7" width="48" height="45" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+          <rect x="900" y="10" width="26" height="23" rx="7" fill="#7c2d12"/>
+          <text x="913" y="26" text-anchor="middle" font-size="13.5" font-weight="900" fill="#ffffff">★</text>
+          <text x="913" y="45" text-anchor="middle" font-size="9" font-weight="800" fill="#1e293b">Admin</text>
+        </g>
+    <rect x="900" y="74" width="52" height="316" rx="16" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+        <g>
+          <rect x="905" y="82" width="42" height="44" rx="11" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+          <rect x="913" y="86" width="26" height="22" rx="6.5" fill="#1d4ed8"/>
+          <text x="926" y="101" text-anchor="middle" font-size="12.5" font-weight="900" fill="#ffffff">＋</text>
+          <text x="926" y="119" text-anchor="middle" font-size="8.5" font-weight="800" fill="#1e293b">Forms</text>
+        </g>
+        <g>
+          <rect x="905" y="132" width="42" height="44" rx="11" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+          <rect x="913" y="136" width="26" height="22" rx="6.5" fill="#b45309"/>
+          <text x="926" y="151" text-anchor="middle" font-size="12.5" font-weight="900" fill="#ffffff">⚑</text>
+          <text x="926" y="169" text-anchor="middle" font-size="8.5" font-weight="800" fill="#1e293b">Issue</text>
+        </g>
+        <g>
+          <rect x="905" y="182" width="42" height="44" rx="11" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+          <rect x="913" y="186" width="26" height="22" rx="6.5" fill="#0284c7"/>
+          <text x="926" y="201" text-anchor="middle" font-size="12.5" font-weight="900" fill="#ffffff">▶</text>
+          <text x="926" y="219" text-anchor="middle" font-size="8.5" font-weight="800" fill="#1e293b">Guide</text>
+        </g>
+        <g>
+          <rect x="905" y="232" width="42" height="44" rx="11" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+          <rect x="913" y="236" width="26" height="22" rx="6.5" fill="#86198f"/>
+          <text x="926" y="251" text-anchor="middle" font-size="12.5" font-weight="900" fill="#ffffff">◎</text>
+          <text x="926" y="269" text-anchor="middle" font-size="8.5" font-weight="800" fill="#1e293b">Sales</text>
+        </g>
+        <g>
+          <rect x="905" y="282" width="42" height="44" rx="11" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+          <rect x="913" y="286" width="26" height="22" rx="6.5" fill="#047857"/>
+          <text x="926" y="301" text-anchor="middle" font-size="12.5" font-weight="900" fill="#ffffff">★</text>
+          <text x="926" y="319" text-anchor="middle" font-size="8.5" font-weight="800" fill="#1e293b">Joiner</text>
+        </g>
+        <g>
+          <rect x="905" y="332" width="42" height="44" rx="11" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+          <rect x="913" y="336" width="26" height="22" rx="6.5" fill="#15803d"/>
+          <text x="926" y="351" text-anchor="middle" font-size="12.5" font-weight="900" fill="#ffffff">⚡</text>
+          <text x="926" y="369" text-anchor="middle" font-size="8.5" font-weight="800" fill="#1e293b">Energy</text>
+        </g>
+    
+  
+        <rect x="20" y="70" width="178" height="30" rx="15" fill="#1d4ed8" stroke="#1e40af" stroke-width="1.3"/>
+        <text x="109.0" y="89" text-anchor="middle" font-size="10.5" font-weight="800" fill="#ffffff">👥 Active Directory (7,180)</text>
+        
+        <rect x="206" y="70" width="106" height="30" rx="15" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3"/>
+        <text x="259.0" y="89" text-anchor="middle" font-size="10.5" font-weight="800" fill="#1e293b">📝 All 12 Forms</text>
+        
+        <rect x="320" y="70" width="136" height="30" rx="15" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3"/>
+        <text x="388.0" y="89" text-anchor="middle" font-size="10.5" font-weight="800" fill="#1e293b">📜 Certificates &amp; QR</text>
+        
+        <rect x="464" y="70" width="142" height="30" rx="15" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3"/>
+        <text x="535.0" y="89" text-anchor="middle" font-size="10.5" font-weight="800" fill="#1e293b">🧾 Submitted Receipts</text>
+        
+        <rect x="614" y="70" width="154" height="30" rx="15" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3"/>
+        <text x="691.0" y="89" text-anchor="middle" font-size="10.5" font-weight="800" fill="#1e293b">📚 177 Courses &amp; Combos</text>
+        
+        <rect x="776" y="70" width="88" height="30" rx="15" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3"/>
+        <text x="820.0" y="89" text-anchor="middle" font-size="10.5" font-weight="800" fill="#1e293b">🚨 Due Desk</text>
+        
+  <rect x="20" y="108" width="868" height="38" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="34" y="131" font-size="10.5" font-weight="900" fill="#475569">QUICK COMPLETENESS FILTERS:</text>
+  <rect x="210" y="115" width="132" height="24" rx="12" fill="#fee2e2" stroke="#fca5a5"/><text x="276" y="131" text-anchor="middle" font-size="10" font-weight="900" fill="#991b1b">⚠️ Missing Faculty (18)</text>
+  <rect x="350" y="115" width="124" height="24" rx="12" fill="#ffedd5" stroke="#fdba74"/><text x="412" y="131" text-anchor="middle" font-size="10" font-weight="900" fill="#9a3412">⏰ +Extra Days (42)</text>
+  <rect x="482" y="115" width="124" height="24" rx="12" fill="#e0f2fe" stroke="#7dd3fc"/><text x="544" y="131" text-anchor="middle" font-size="10" font-weight="900" fill="#075985">📋 Missing Batch (11)</text>
+  <rect x="614" y="115" width="136" height="24" rx="12" fill="#dcfce7" stroke="#86efac"/><text x="682" y="131" text-anchor="middle" font-size="10" font-weight="900" fill="#166534">📄 24h Physical Form</text>
+
+  <rect x="20" y="154" width="868" height="156" rx="12" fill="#ffffff" stroke="#cbd5e1"/>
+  <rect x="20" y="154" width="868" height="30" rx="12" fill="#f8fafc"/>
+  <text x="34" y="173" font-size="10.5" font-weight="900" fill="#334155">ENROL ID</text>
+  <text x="125" y="173" font-size="10.5" font-weight="900" fill="#334155">STUDENT &amp; BRANCH</text>
+  <text x="315" y="173" font-size="10.5" font-weight="900" fill="#334155">COURSE &amp; EXTRA DAYS</text>
+  <text x="515" y="173" font-size="10.5" font-weight="900" fill="#334155">MASKED MOBILE (45s)</text>
+  <text x="680" y="173" font-size="10.5" font-weight="900" fill="#334155">FACULTY (TYPE 3 CHARS)</text>
+
+  <line x1="20" y1="184" x2="888" y2="184" stroke="#e2e8f0"/>
+  <text x="34" y="210" font-size="11.5" font-weight="900" fill="#1d4ed8">2611-21379</text>
+  <text x="125" y="206" font-size="11.5" font-weight="800" fill="#0f172a">Raj Runwal</text>
+  <text x="125" y="221" font-size="9.5" font-weight="700" fill="#64748b">RJ - Jaipur - Sodala</text>
+  <text x="315" y="206" font-size="11" font-weight="800" fill="#0f172a">Data Analytics + Power BI</text>
+  <rect x="315" y="212" width="128" height="18" rx="9" fill="#fef3c7"/><text x="379" y="224" text-anchor="middle" font-size="9.5" font-weight="900" fill="#b45309">+14 Extra Days Came</text>
+  <rect x="515" y="195" width="136" height="24" rx="7" fill="#f1f5f9" stroke="#cbd5e1"/><text x="583" y="211" text-anchor="middle" font-size="10.5" font-weight="800" fill="#0f172a">••••••2473 · 👁️ 45s</text>
+  <rect x="676" y="193" width="198" height="28" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/><text x="688" y="211" font-size="11.5" font-weight="900" fill="#1e3a8a">raj|  (3 chars typed)</text>
+
+  <!-- Open Type-3-Chars Dropdown Popover -->
+  <rect x="650" y="225" width="232" height="106" rx="10" fill="#ffffff" stroke="#2563eb" stroke-width="2"/>
+  <rect x="650" y="225" width="232" height="22" rx="8" fill="#dbeafe"/><text x="660" y="240" font-size="9.5" font-weight="900" fill="#1e3a8a">⚡ TIER-1 OWN BRANCH FACULTY</text>
+  <text x="662" y="262" font-size="11" font-weight="800" fill="#065f46">✓ Rajesh Sharma (Sodala · Python/DA)</text>
+  <line x1="656" y1="271" x2="876" y2="271" stroke="#e2e8f0"/>
+  <text x="660" y="286" font-size="9.5" font-weight="900" fill="#64748b">TIER-2 NEARBY JAIPUR CLUSTER</text>
+  <text x="662" y="305" font-size="10.5" font-weight="700" fill="#334155">• Rajendra Verma (Vaishali Nagar)</text>
+  <text x="662" y="322" font-size="10.5" font-weight="700" fill="#334155">• Rajat Meena (Pratap Nagar)</text>
+
+  <rect x="20" y="344" width="868" height="68" rx="12" fill="#eff6ff" stroke="#93c5fd"/>
+  <text x="36" y="368" font-size="12" font-weight="900" fill="#1e3a8a">💡 SUB-TAB INTEL: Type any 3 alphabets in Faculty/Course/Branch dropdowns to filter instantly!</text>
+  <text x="36" y="390" font-size="11" font-weight="700" fill="#1e40af">Brand-Owned branches pick from verified Own/Nearby Faculty; Franchise Partners can also type Free-Text trainers.</text>
+
+</svg>

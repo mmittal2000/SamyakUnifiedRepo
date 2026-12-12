@@ -1,0 +1,357 @@
+/* ============================================================================
+ * SAMYAK UNIFIED MASTER v8.9.0 — APPLE MAGNIFYING ICON DOCK, ZERO-OVERLAP
+ * HEADER, TYPE-3-CHARS SMART COMBOBOX, RED->ORANGE->GREEN MY ACTIONS,
+ * YOY & EFFICIENCY SVG CHARTS, DM BRAND EXCELLENCE HQ & SYNCED VIDEO STAGE
+ * ============================================================================ */
+
+/* 1. Zero-Overlap Apple Magnifying Top Bar */
+#smyk700AppleHeader,
+#smyk700TopHeader,
+.smyk700-top-header {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  flex-wrap: nowrap !important;
+  gap: 8px !important;
+  padding: 6px 12px !important;
+  overflow: visible !important;
+  z-index: 9500 !important;
+}
+
+.smyk700-hdr-left {
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  flex: 0 0 auto !important;
+  min-width: 0 !important;
+}
+
+.smyk700-hdr-right {
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  flex: 0 0 auto !important;
+  min-width: 0 !important;
+}
+
+/* Hide old wide v880 text pills in header so they NEVER collide with tabs! */
+#smyk880GuideTopBtn,
+#smyk880CareTopBtn {
+  display: none !important;
+}
+
+/* Back Navigation Button */
+.smyk890-back-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 16px;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background 0.15s, box-shadow 0.15s;
+  position: relative;
+}
+.smyk890-back-btn:hover:not(:disabled) {
+  transform: translateY(-2px) scale(1.16);
+  background: #eff6ff;
+  border-color: #3b82f6;
+  box-shadow: 0 6px 16px rgba(37, 99, 235, 0.18);
+}
+.smyk890-back-btn:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+
+/* Ultra-Compact I | We Segmented Toggle */
+.smyk890-iwe-pill {
+  display: inline-flex;
+  align-items: center;
+  background: #e2e8f0;
+  border-radius: 999px;
+  padding: 2px;
+  border: 1px solid #cbd5e1;
+  gap: 1px;
+}
+.smyk890-iwe-btn {
+  border: none;
+  background: transparent;
+  color: #334155;
+  font-size: 11.5px;
+  font-weight: 900;
+  padding: 4px 9px;
+  border-radius: 999px;
+  cursor: pointer;
+  line-height: 1.1;
+  transition: all 0.15s ease;
+}
+.smyk890-iwe-btn.active {
+  background: #059669;
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(5, 150, 105, 0.3);
+}
+
+/* Center Apple Magnifying Icon-Only Dock */
+#smyk700TopNavBar.smyk890-icon-dock {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  flex: 0 1 auto !important;
+  min-width: 0 !important;
+  padding: 4px 8px !important;
+  background: rgba(248, 250, 252, 0.92) !important;
+  border: 1px solid rgba(203, 213, 225, 0.85) !important;
+  border-radius: 16px !important;
+  overflow: visible !important;
+}
+
+#smyk700TopNavBar.smyk890-icon-dock .smyk700-dock-item,
+.smyk890-util-icon-btn {
+  position: relative !important;
+  width: 38px !important;
+  height: 38px !important;
+  min-width: 38px !important;
+  padding: 0 !important;
+  border-radius: 11px !important;
+  border: 1px solid rgba(203, 213, 225, 0.8) !important;
+  background: #ffffff !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: pointer !important;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, border-color 0.15s ease !important;
+  overflow: visible !important;
+}
+
+/* Hide wide inline text inside dock items — reveal crisp floating label on magnify hover! */
+#smyk700TopNavBar.smyk890-icon-dock .smyk700-dock-item .dock710-txt {
+  display: none !important;
+}
+
+#smyk700TopNavBar.smyk890-icon-dock .smyk700-dock-item .dock710-ico {
+  width: 30px !important;
+  height: 30px !important;
+  border-radius: 8px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  font-size: 16px !important;
+  margin: 0 !important;
+}
+
+#smyk700TopNavBar.smyk890-icon-dock .smyk700-dock-item:hover,
+.smyk890-util-icon-btn:hover {
+  transform: translateY(-3px) scale(1.24) !important;
+  z-index: 9999 !important;
+  border-color: #2563eb !important;
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.18) !important;
+}
+
+#smyk700TopNavBar.smyk890-icon-dock .smyk700-dock-item.active {
+  border: 2px solid var(--item-color, #059669) !important;
+  background: #f0fdf4 !important;
+  box-shadow: 0 4px 12px rgba(5, 150, 105, 0.2) !important;
+}
+#smyk700TopNavBar.smyk890-icon-dock .smyk700-dock-item.active::after {
+  content: '';
+  position: absolute;
+  bottom: -5px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--item-color, #059669);
+}
+
+/* Floating Apple Dock Label Pill on Hover */
+[data-dock-tip]::before {
+  content: attr(data-dock-tip);
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%) scale(0.92);
+  background: #0f172a;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  padding: 4px 9px;
+  border-radius: 7px;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.28);
+  transition: opacity 0.14s ease, transform 0.14s ease;
+  z-index: 10005;
+}
+[data-dock-tip]:hover::before {
+  opacity: 1;
+  transform: translateX(-50%) scale(1);
+}
+
+/* Rupee Branch Cash Icon Highlight */
+.smyk890-rupee-btn {
+  background: linear-gradient(135deg, #ecfdf5, #d1fae5) !important;
+  border-color: #10b981 !important;
+  color: #065f46 !important;
+  font-size: 17px !important;
+  font-weight: 900 !important;
+}
+
+/* Action Count Dot on My Actions Icon */
+.smyk890-dock-badge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 900;
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid #ffffff;
+  pointer-events: none;
+}
+
+/* Video Guide Spotlight Pulse Ring on Real Top Bar Buttons */
+.smyk890-video-spotlight-ring {
+  outline: 3px solid #f59e0b !important;
+  outline-offset: 3px !important;
+  box-shadow: 0 0 0 6px rgba(245, 158, 11, 0.32) !important;
+  transform: scale(1.22) !important;
+  z-index: 10010 !important;
+}
+
+/* 2. Universal Type-3-Chars Smart Combobox Popover */
+.smyk890-combo-pop {
+  position: fixed;
+  z-index: 100050;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 14px;
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.24);
+  width: 340px;
+  max-width: 92vw;
+  overflow: hidden;
+  font-family: inherit;
+}
+.smyk890-combo-hdr {
+  padding: 8px 10px;
+  background: #f8fafc;
+  border-bottom: 1px solid #e2e8f0;
+}
+.smyk890-combo-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1.5px solid #3b82f6;
+  font-size: 12.5px;
+  font-weight: 700;
+  outline: none;
+}
+.smyk890-combo-hint {
+  font-size: 10.5px;
+  color: #475569;
+  margin-top: 4px;
+  font-weight: 700;
+}
+.smyk890-combo-list {
+  max-height: 250px;
+  overflow-y: auto;
+  padding: 4px;
+}
+.smyk890-combo-tier {
+  font-size: 10px;
+  font-weight: 900;
+  text-transform: uppercase;
+  color: #1d4ed8;
+  background: #eff6ff;
+  padding: 4px 8px;
+  border-radius: 6px;
+  margin: 4px 2px 2px;
+}
+.smyk890-combo-opt {
+  padding: 7px 9px;
+  border-radius: 8px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.smyk890-combo-opt:hover {
+  background: #f0fdf4;
+}
+.smyk890-combo-opt-main {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #0f172a;
+}
+.smyk890-combo-opt-sub {
+  font-size: 10.5px;
+  color: #64748b;
+}
+
+/* 3. Red -> Orange -> Green Guided My Actions Cards & Instant Feedback */
+.smyk890-action-card {
+  background: #ffffff;
+  border-radius: 14px;
+  border: 1px solid #e2e8f0;
+  border-left: 5px solid #ef4444;
+  padding: 13px 15px;
+  margin-bottom: 10px;
+  transition: all 0.25s ease;
+}
+.smyk890-action-card[data-sev="ORANGE"] { border-left-color: #f59e0b; }
+.smyk890-action-card[data-sev="GREEN"] { border-left-color: #10b981; background: #f0fdf4; }
+
+.smyk890-instant-feedback-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 900;
+  background: #dcfce7;
+  color: #166534;
+  border: 1px solid #86efac;
+  animation: smyk890Pop 0.24s ease-out;
+}
+.smyk890-instant-feedback-pill.rejected {
+  background: #fee2e2;
+  color: #991b1b;
+  border-color: #fca5a5;
+}
+@keyframes smyk890Pop {
+  0% { transform: scale(0.85); opacity: 0.3; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+/* 4. Contextual Positivity & Gamify Bar */
+.smyk890-vibe-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 7px 13px;
+  margin-bottom: 10px;
+  border-radius: 12px;
+  background: linear-gradient(90deg, #ecfdf5 0%, #eff6ff 55%, #fefce8 100%);
+  border: 1px solid #bbf7d0;
+  font-size: 12px;
+  font-weight: 700;
+  color: #0f172a;
+}

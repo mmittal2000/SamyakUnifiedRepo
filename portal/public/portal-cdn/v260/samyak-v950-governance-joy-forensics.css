@@ -1,0 +1,207 @@
+/* Samyak One Portal v9.5.0 — Above-the-Fold Compact UX, 3D Plushie Buddy (Muse) & 5-Mode Whole-Portal Happiness Engine */
+
+/* 1. Students Row 28: Top-Right My Actions & Header Buttons Always 100% Clickable */
+#smyk700AppleHeader,
+#smyk700AppleHeader .smyk700-hdr-right,
+#smyk700AppleHeader [data-tab="MY_ACTIONS"],
+#smyk700AppleHeader [onclick*="MY_ACTIONS"],
+.smyk-my-actions-pill,
+#smykTopMyActionsBtnV890 {
+  pointer-events: auto !important;
+  position: relative;
+  z-index: 2147482500 !important;
+}
+
+/* 2. Students Rows 34 & 35: Ultra-Compact Above-the-Fold Subtab & Filter Strip + Self-Explanatory Admin Action Banner */
+.smyk-v950-compact-workspace .smyk-subtab-bar,
+.smyk-v950-compact-workspace .v700-subtabs-row,
+.smyk-v950-compact-workspace .smyk-filter-toolbar {
+  padding-top: 4px !important;
+  padding-bottom: 4px !important;
+  margin-bottom: 6px !important;
+  gap: 5px !important;
+  min-height: 32px !important;
+}
+
+.smyk-v950-admin-explainer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 12px;
+  margin: 4px 0 8px 0;
+  border-radius: 9px;
+  background: linear-gradient(90deg, #eff6ff 0%, #f8fafc 100%);
+  border: 1px solid #bfdbfe;
+  font-size: 12px;
+  color: #1e3a8a;
+  line-height: 1.35;
+}
+
+/* 3. Students Row 40: Universal Clickable Student 360 & Partner 360 Links */
+.smyk-v950-360-link {
+  color: #1d4ed8;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+  border-bottom: 1px dashed rgba(29, 78, 216, 0.35);
+  transition: color 0.14s ease, border-color 0.14s ease;
+}
+.smyk-v950-360-link:hover {
+  color: #1e40af;
+  border-bottom-color: #1e40af;
+}
+
+/* 4. StudentsRows 12, 20, 21: Universal Branch Scope Quick-Filter Bar */
+.smyk-v950-branch-preset-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: #f1f5f9;
+  padding: 3px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  font-size: 11.5px;
+}
+.smyk-v950-branch-preset-pills button {
+  border: 0;
+  background: transparent;
+  color: #334155;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 11px;
+}
+.smyk-v950-branch-preset-pills button.active {
+  background: #2563eb;
+  color: #ffffff;
+  box-shadow: 0 1px 3px rgba(37, 99, 235, 0.25);
+}
+
+/* 5. Students Row 22: Stylized 3D Soft-Plushie Buddy (Muse) — Warm Studio Lighting, Hop + Calendar Tap + Thumbs-Up */
+.smyk-v950-plushie-stage {
+  position: fixed;
+  right: 16px;
+  bottom: 14px;
+  z-index: 2147482100;
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  pointer-events: none;
+}
+.smyk-v950-plushie-avatar {
+  width: 62px;
+  height: 62px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 28%, #fff7ed 0%, #fed7aa 42%, #fb923c 88%, #ea580c 100%);
+  box-shadow: 0 10px 24px rgba(234, 88, 12, 0.28), inset 0 3px 6px rgba(255, 255, 255, 0.85);
+  border: 2px solid #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  pointer-events: auto;
+  position: relative;
+  animation: smykPlushieGentleHopV950 4.6s ease-in-out infinite;
+  transition: transform 0.2s ease;
+}
+.smyk-v950-plushie-avatar:hover {
+  transform: scale(1.08) translateY(-3px);
+}
+.smyk-v950-plushie-cal-badge {
+  position: absolute;
+  top: -7px;
+  right: -6px;
+  width: 24px;
+  height: 24px;
+  border-radius: 8px;
+  background: linear-gradient(135deg, #3b82f6, #1d4ed8);
+  color: #ffffff;
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 10px rgba(37, 99, 235, 0.38);
+  border: 1.5px solid #ffffff;
+}
+@keyframes smykPlushieGentleHopV950 {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  14% { transform: translate3d(-5px, -7px, 0) rotate(-3deg); }
+  28% { transform: translate3d(4px, 0, 0) rotate(2deg); }
+  42% { transform: translate3d(0, -4px, 0); }
+}
+
+/* 6. Directive #13: Whole-Portal 5-Style Happiness & Celebration Overlay */
+#smykV950HappinessOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483600;
+  pointer-events: none;
+  overflow: hidden;
+}
+.smyk-v950-aurora-flash {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 35%, rgba(16, 185, 129, 0.26), rgba(59, 130, 246, 0.18), rgba(251, 191, 36, 0.14), transparent 76%);
+  animation: smykAuroraPulseV950 3.8s ease-out forwards;
+}
+@keyframes smykAuroraPulseV950 {
+  0% { opacity: 0; transform: scale(0.92); }
+  22% { opacity: 1; transform: scale(1.02); }
+  100% { opacity: 0; transform: scale(1.08); }
+}
+.smyk-v950-balloon {
+  position: absolute;
+  bottom: -90px;
+  width: 38px;
+  height: 48px;
+  border-radius: 50% 50% 48% 48%;
+  box-shadow: inset -5px -7px 12px rgba(0,0,0,0.16), inset 5px 6px 10px rgba(255,255,255,0.65), 0 8px 18px rgba(15,23,42,0.14);
+  animation: smykBalloonRiseV950 var(--dur, 4.2s) ease-in forwards;
+}
+.smyk-v950-balloon::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 47px;
+  width: 1.5px;
+  height: 26px;
+  background: rgba(100, 116, 139, 0.55);
+}
+@keyframes smykBalloonRiseV950 {
+  0% { transform: translate3d(0, 0, 0) rotate(0deg); opacity: 0.96; }
+  50% { transform: translate3d(var(--sway, 22px), -55vh, 0) rotate(5deg); opacity: 0.98; }
+  100% { transform: translate3d(calc(var(--sway, 22px) * -0.7), -118vh, 0) rotate(-4deg); opacity: 0; }
+}
+.smyk-v950-confetti {
+  position: absolute;
+  top: -24px;
+  width: 10px;
+  height: 15px;
+  border-radius: 2px;
+  animation: smykConfettiFallV950 var(--dur, 3.9s) cubic-bezier(.22,.61,.36,1) forwards;
+}
+@keyframes smykConfettiFallV950 {
+  0% { transform: translate3d(0, 0, 0) rotate(0deg); opacity: 1; }
+  100% { transform: translate3d(var(--drift, 45px), 108vh, 0) rotate(680deg); opacity: 0; }
+}
+.smyk-v950-joy-toast {
+  position: fixed;
+  top: 64px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(255, 255, 255, 0.97);
+  border: 1.5px solid #fcd34d;
+  box-shadow: 0 14px 36px rgba(15, 23, 42, 0.16);
+  border-radius: 999px;
+  padding: 9px 20px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #0f172a;
+  pointer-events: auto;
+  z-index: 2147483640;
+}

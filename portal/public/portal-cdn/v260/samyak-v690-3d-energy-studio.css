@@ -1,0 +1,480 @@
+/* ==========================================================================
+ * SAMYAK UNIFIED MASTER v6.9.0 — 3D FLOWING-ENERGY STUDIO, CLEAN TOP BAR
+ * (Leads | Students | Franchise | HR | Hiring | Menu), RIGHT-EDGE ➕ FORMS &
+ * ❓ PICTORIAL HELP, SPACIOUS 4-TILE FEES GRID, & ZERO-POPUP FULL-PAGE STAGE
+ * ========================================================================== */
+
+@keyframes smyk690EnergyFlow {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+@keyframes smyk690PulseBeam {
+  0% { transform: translateX(-100%); opacity: 0.25; }
+  50% { opacity: 0.85; }
+  100% { transform: translateX(220%); opacity: 0.15; }
+}
+
+@keyframes smyk690FloatOrb {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(8px, -6px, 0) scale(1.04); }
+}
+
+/* 0. Official Local Samyak Crest Logo Guard (Prevents 'SAMYASamyak One' Fallback Text Overlap!) */
+html body #headerLogoFallback {
+  display: none !important;
+}
+html body #topBrandGroupV123 .logo-box {
+  width: 34px !important;
+  height: 34px !important;
+  overflow: hidden !important;
+  border-radius: 9px !important;
+  flex-shrink: 0 !important;
+}
+html body #headerLogo {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: contain !important;
+  display: block !important;
+}
+
+/* 1. Authoritative Top Bar: Leads | Students | Franchise | HR | Hiring | Menu */
+html body #smyk510AppleDock,
+html body #smyk510AppleDockWrap {
+  display: none !important;
+}
+
+html body .top-bar > #smyk690TopNavBar#smyk690TopNavBar#smyk690TopNavBar,
+#smyk690TopNavBar#smyk690TopNavBar#smyk690TopNavBar {
+  display: inline-flex !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  pointer-events: auto !important;
+  align-items: center;
+  gap: 5px;
+  background: rgba(241, 245, 249, 0.92);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  border-radius: 999px;
+  padding: 4px 6px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.9), 0 4px 14px rgba(15, 23, 42, 0.06);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  z-index: 1200;
+  flex-shrink: 0;
+}
+
+.smyk690-nav-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: #1e293b;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 7px 13px;
+  border-radius: 999px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  transition: transform 0.16s cubic-bezier(0.2, 0.8, 0.2, 1), background 0.16s ease, box-shadow 0.16s ease, color 0.16s ease;
+}
+
+.smyk690-nav-btn:hover {
+  background: rgba(255, 255, 255, 0.9);
+  color: #0284c7;
+  transform: translateY(-1px);
+}
+
+.smyk690-nav-btn.active {
+  background: linear-gradient(135deg, #0071e3 0%, #2563eb 55%, #0ea5e9 100%);
+  background-size: 200% 200%;
+  animation: smyk690EnergyFlow 5s ease infinite;
+  color: #ffffff !important;
+  box-shadow: 0 5px 14px rgba(37, 99, 235, 0.32), inset 0 1px 0 rgba(255,255,255,0.35);
+}
+
+/* Menu Popover */
+#smyk690MenuDropdown {
+  position: fixed;
+  top: 62px;
+  right: 24px;
+  width: min(560px, calc(100vw - 24px));
+  max-height: calc(100vh - 84px);
+  overflow-y: auto;
+  background: rgba(255, 255, 255, 0.98);
+  border: 1px solid rgba(148, 163, 184, 0.32);
+  border-radius: 20px;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.22), 0 4px 16px rgba(15, 23, 42, 0.08);
+  padding: 16px;
+  z-index: 9800;
+  display: none;
+}
+#smyk690MenuDropdown.open {
+  display: block;
+}
+.smyk690-menu-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+@media (max-width: 640px) {
+  .smyk690-menu-grid { grid-template-columns: 1fr; }
+  #smyk690TopNavBar { overflow-x: auto; max-width: 68vw; }
+}
+.smyk690-menu-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 13px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  cursor: pointer;
+  text-align: left;
+  transition: all 0.15s ease;
+}
+.smyk690-menu-item:hover {
+  background: #eff6ff;
+  border-color: #93c5fd;
+  transform: translateY(-1px);
+}
+
+/* 2. Right-Edge Compact Icon Dock: ➕ Forms (Full-Page) + ❓ Pictorial Help + Coach */
+html body #smyk670RightEdgeCoach {
+  display: none !important;
+}
+
+#smyk690RightEdgeWidget {
+  position: fixed;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 7px 6px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  box-shadow: -6px 12px 30px rgba(15, 23, 42, 0.14), inset 0 1px 0 #ffffff;
+  backdrop-filter: blur(16px);
+  z-index: 9100;
+}
+
+.smyk690-edge-ico {
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%);
+  color: #0f172a;
+  font-size: 19px;
+  font-weight: 800;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  box-shadow: 0 3px 8px rgba(15, 23, 42, 0.08);
+  transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.18s ease;
+}
+.smyk690-edge-ico:hover {
+  transform: translateX(-3px) scale(1.06);
+  box-shadow: 0 8px 18px rgba(37, 99, 235, 0.24);
+}
+.smyk690-edge-ico.forms-primary {
+  background: linear-gradient(135deg, #0071e3 0%, #4f46e5 55%, #06b6d4 100%);
+  background-size: 200% 200%;
+  animation: smyk690EnergyFlow 4s ease infinite;
+  color: #ffffff;
+  border: none;
+}
+.smyk690-edge-ico.help-glow {
+  background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+  color: #38bdf8;
+  border: 1px solid rgba(56, 189, 248, 0.45);
+}
+.smyk690-edge-tip {
+  position: absolute;
+  right: 50px;
+  white-space: nowrap;
+  background: #0f172a;
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 5px 10px;
+  border-radius: 8px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.14s ease;
+}
+.smyk690-edge-ico:hover .smyk690-edge-tip {
+  opacity: 1;
+}
+
+/* Pictorial Help Drawer */
+#smyk690PictorialHelpDrawer {
+  position: fixed;
+  right: 64px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: min(430px, calc(100vw - 80px));
+  max-height: calc(100vh - 90px);
+  overflow-y: auto;
+  background: #ffffff;
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  border-radius: 22px;
+  box-shadow: 0 24px 64px rgba(15, 23, 42, 0.24);
+  z-index: 9500;
+  display: none;
+}
+#smyk690PictorialHelpDrawer.open {
+  display: block;
+}
+
+/* 3. Authoritative Same-UI Full-Page Stage (#smyk690MasterStage) */
+html body[data-smyk-stage="CUSTOM"] #portalApp > #smyk690MasterStage.smyk-v670-active-stage {
+  display: block !important;
+}
+
+#smyk690MasterStage {
+  width: 100%;
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 14px 20px 64px 20px;
+  box-sizing: border-box;
+}
+
+/* 4. 3D Flowing-Energy Hero & Tactile Depth Cards */
+.smyk690-energy-hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: 24px;
+  padding: 22px 26px;
+  background: linear-gradient(125deg, #090d16 0%, #0f172a 32%, #1d4ed8 72%, #0891b2 100%);
+  background-size: 220% 220%;
+  animation: smyk690EnergyFlow 8s ease infinite;
+  color: #ffffff;
+  box-shadow: 0 20px 44px -12px rgba(15, 23, 42, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  margin-bottom: 18px;
+}
+.smyk690-energy-hero::before {
+  content: "";
+  position: absolute;
+  top: 0; left: 0; width: 45%; height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(56, 189, 248, 0.22), transparent);
+  animation: smyk690PulseBeam 4.2s ease-in-out infinite;
+  pointer-events: none;
+}
+.smyk690-energy-orb {
+  position: absolute;
+  right: -30px;
+  top: -40px;
+  width: 190px;
+  height: 190px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(56, 189, 248, 0.36) 0%, rgba(99, 102, 241, 0.0) 70%);
+  animation: smyk690FloatOrb 6s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.smyk690-3d-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(205px, 1fr));
+  gap: 14px;
+  margin-bottom: 18px;
+  perspective: 1000px;
+}
+
+.smyk690-3d-card {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  border-radius: 20px;
+  padding: 16px 18px;
+  box-shadow: 0 10px 24px -6px rgba(15, 23, 42, 0.08), 0 2px 6px rgba(15, 23, 42, 0.04), inset 0 1px 0 #ffffff;
+  transform-style: preserve-3d;
+  transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.22s ease, border-color 0.22s ease;
+}
+.smyk690-3d-card:hover {
+  transform: translateY(-4px) rotateX(2deg);
+  border-color: rgba(37, 99, 235, 0.42);
+  box-shadow: 0 18px 36px -8px rgba(37, 99, 235, 0.18), 0 4px 10px rgba(15, 23, 42, 0.06);
+}
+.smyk690-3d-card::after {
+  content: "";
+  position: absolute;
+  left: 0; right: 0; bottom: 0; height: 3.5px;
+  background: linear-gradient(90deg, #0071e3, #06b6d4, #8b5cf6, #10b981);
+  background-size: 240% 100%;
+  animation: smyk690EnergyFlow 4.5s linear infinite;
+}
+
+/* Kinetic Flowing Energy Progress Bar */
+.smyk690-energy-bar-track {
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  overflow: hidden;
+  position: relative;
+}
+.smyk690-energy-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #2563eb 0%, #06b6d4 50%, #10b981 100%);
+  background-size: 200% 100%;
+  animation: smyk690EnergyFlow 3s linear infinite;
+}
+
+/* Sub-Tab Strip (Full-Page Same-UI Switcher) */
+.smyk690-subtabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  padding: 6px;
+  border-radius: 16px;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  margin-bottom: 16px;
+}
+.smyk690-subtab-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: #334155;
+  font-size: 12.5px;
+  font-weight: 700;
+  padding: 8px 14px;
+  border-radius: 11px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.15s ease;
+}
+.smyk690-subtab-btn:hover {
+  background: rgba(255, 255, 255, 0.78);
+  color: #0f172a;
+}
+.smyk690-subtab-btn.active {
+  background: #ffffff;
+  color: #0071e3;
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.09);
+}
+
+/* 5. Spacious 4-Tile Course & Fee Grid (Fixes Shrunk 2-Tile Issue Permanently!) */
+.smyk690-fees-4grid {
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 15px !important;
+}
+@media (max-width: 1220px) {
+  .smyk690-fees-4grid { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+}
+@media (max-width: 900px) {
+  .smyk690-fees-4grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+}
+@media (max-width: 580px) {
+  .smyk690-fees-4grid { grid-template-columns: 1fr !important; }
+}
+
+/* Clean Data Tables */
+.smyk690-table-wrap {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 18px;
+  overflow-x: auto;
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
+}
+.smyk690-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+.smyk690-table th {
+  background: #f8fafc;
+  color: #475569;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-size: 11px;
+  padding: 11px 13px;
+  text-align: left;
+  border-bottom: 1px solid #e2e8f0;
+}
+.smyk690-table td {
+  padding: 11px 13px;
+  border-bottom: 1px solid #f1f5f9;
+  color: #0f172a;
+  vertical-align: middle;
+}
+.smyk690-table tr:hover td {
+  background: #f8fafc;
+}
+
+.smyk690-btn {
+  appearance: none;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 7px 13px;
+  border-radius: 10px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  text-decoration: none;
+  transition: all 0.14s ease;
+}
+.smyk690-btn:hover {
+  border-color: #0071e3;
+  color: #0071e3;
+  transform: translateY(-1px);
+}
+.smyk690-btn.primary {
+  background: linear-gradient(135deg, #0071e3 0%, #2563eb 100%);
+  border-color: transparent;
+  color: #ffffff !important;
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
+}
+.smyk690-btn.emerald {
+  background: linear-gradient(135deg, #059669 0%, #10b981 100%);
+  border-color: transparent;
+  color: #ffffff !important;
+}
+.smyk690-btn.amber {
+  background: linear-gradient(135deg, #d97706 0%, #f59e0b 100%);
+  border-color: transparent;
+  color: #ffffff !important;
+}
+
+/* Home 3-Pillar Rankings Board */
+#smyk690ThreePillarBoard {
+  margin: 16px 0 20px 0;
+  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+  border: 1px solid rgba(148, 163, 184, 0.32);
+  border-radius: 22px;
+  padding: 18px 20px;
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.06);
+}
+.smyk690-rank-3col {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+@media (max-width: 960px) {
+  .smyk690-rank-3col { grid-template-columns: 1fr; }
+}
+.smyk690-rank-col {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  padding: 13px 14px;
+}

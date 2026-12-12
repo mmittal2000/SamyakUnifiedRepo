@@ -1,0 +1,128 @@
+/* ============================================================================
+ * SAMYAK ONE PORTAL v10.4.0 — VERIFIED UX, STABLE SATURDAY TOPBAR, ZERO OVERLAP,
+ * LEADS CONVERSION INTEL, GUIDED DM #1 RANK PROJECT & SAMYAK/MM VAULT CSS
+ * ============================================================================ */
+
+/* 1. Stable Saturday Single-Row Top Bar: ZERO vibrating, dancing, or scaling on click/hover (Students!R89, WISH-504905) */
+#smyk700AppleHeader #smyk700TopNavBar .smyk700-dock-item,
+#smyk700AppleHeader #smyk700TopNavBar .smyk910-top-pill,
+#smyk700AppleHeader .smyk700-brand-btn,
+#smyk700AppleHeader .smyk700-admin-top-btn,
+#smyk700AppleHeader button {
+  transform: none !important;
+  animation: none !important;
+  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease !important;
+  will-change: auto !important;
+}
+#smyk700AppleHeader #smyk700TopNavBar .smyk700-dock-item:hover,
+#smyk700AppleHeader #smyk700TopNavBar .smyk700-dock-item:active,
+#smyk700AppleHeader #smyk700TopNavBar .smyk700-dock-item.active {
+  transform: none !important;
+  scale: 1 !important;
+}
+
+/* 2. Zero UI Layer & Floating Button Overlap over Form Submit / Table Actions (Students!R88, WISH-765397, WISH-369035) */
+#smyk700AppleOsStage {
+  padding-bottom: 84px !important;
+}
+body[data-form-open-v1040="1"] .smyk-floating-add-lead-fab,
+body[data-form-open-v1040="1"] #smykFloatingAddLeadBtn,
+body[data-form-open-v1040="1"] [id*="FloatingLead"] {
+  display: none !important;
+}
+body[data-form-open-v1040="1"] #smyk910LivingMuseWrap,
+body[data-form-open-v1040="1"] #smyk982BuddyDockWrap {
+  bottom: 78px !important;
+  transform: scale(0.86) !important;
+  transform-origin: bottom right !important;
+}
+
+/* 3. Above-the-Fold Secondary Studio Collapse on LEADS & STUDENTS (WISH-543665, WISH-436464) */
+.smyk1040-collapsed-more {
+  display: none !important;
+}
+.smyk1040-more-tools-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  margin-bottom: 10px;
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+}
+
+/* 4. Intel, Trajectory & Guided DM Cards */
+.smyk1040-intel-strip {
+  background: linear-gradient(135deg, #ffffff 0%, #f0f9ff 100%);
+  border: 1.5px solid #93c5fd;
+  border-radius: 16px;
+  padding: 12px 15px;
+  margin-bottom: 12px;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.05);
+}
+.smyk1040-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+  gap: 9px;
+  margin-top: 9px;
+}
+.smyk1040-kpi-tile {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 9px 11px;
+}
+.smyk1040-kpi-lbl {
+  font-size: 10.8px;
+  font-weight: 800;
+  color: #475569;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.smyk1040-kpi-val {
+  font-size: 19px;
+  font-weight: 900;
+  color: #0f172a;
+  margin-top: 2px;
+}
+.smyk1040-risk-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 900;
+}
+.smyk1040-risk-SAFE { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+.smyk1040-risk-MODERATE { background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
+.smyk1040-risk-RISKY { background: #ffe4e6; color: #9f1239; border: 1px solid #fda4af; }
+
+.smyk1040-6pillar-bar {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+  padding: 9px 11px;
+  background: #ffffff;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 14px;
+  margin-bottom: 12px;
+}
+.smyk1040-pillar-btn {
+  padding: 7px 12px;
+  border-radius: 10px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: #0f172a;
+  font-size: 12.2px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.smyk1040-pillar-btn.active {
+  background: #1d4ed8;
+  color: #ffffff;
+  border-color: #1e40af;
+}

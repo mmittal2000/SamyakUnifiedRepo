@@ -1,0 +1,226 @@
+/* Samyak Voice AI 3-Department Console v5.1.0 Styles */
+#smyk510VoiceChip {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: rgba(255, 255, 255, 0.92);
+  color: #0f172a; border: 1px solid rgba(22, 163, 74, 0.32);
+  border-radius: 999px; padding: 5px 12px; font-size: 12px; font-weight: 700;
+  cursor: pointer; box-shadow: 0 1px 4px rgba(15, 23, 42, 0.06);
+  backdrop-filter: blur(10px); margin-right: 6px; white-space: nowrap;
+  transition: all 0.16s ease;
+}
+#smyk510VoiceChip:hover { background: #f0fdf4; border-color: #16a34a; color: #15803d; }
+#smyk510VoiceChip:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(30, 58, 138, 0.32);
+}
+#smyk510VoiceChip .smyk510-pulse {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #22c55e;
+  box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.25);
+}
+
+#smyk510VoiceModal {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 32600;
+  background: rgba(15, 23, 42, 0.62);
+  backdrop-filter: blur(4px);
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+#smyk510VoiceModal.open {
+  display: flex;
+}
+.smyk510-dialog {
+  width: min(1120px, 98vw);
+  max-height: 92vh;
+  background: #ffffff;
+  color: #0f172a;
+  border-radius: 18px;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.35);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid #e2e8f0;
+}
+.smyk510-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 20px;
+  background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+  color: #f8fafc;
+}
+.smyk510-hdr-title {
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+.smyk510-hdr-sub {
+  font-size: 12px;
+  color: #cbd5e1;
+  margin-top: 2px;
+}
+.smyk510-tabs {
+  display: flex;
+  gap: 8px;
+  padding: 10px 20px;
+  background: #f8fafc;
+  border-bottom: 1px solid #e2e8f0;
+  flex-wrap: wrap;
+}
+.smyk510-tab {
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.smyk510-tab.active {
+  background: #1d4ed8;
+  color: #ffffff;
+  border-color: #1d4ed8;
+}
+.smyk510-body {
+  padding: 18px 20px;
+  overflow-y: auto;
+  flex: 1;
+}
+.smyk510-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.smyk510-kpi {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+.smyk510-kpi-lbl {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #64748b;
+  text-transform: uppercase;
+}
+.smyk510-kpi-val {
+  font-size: 20px;
+  font-weight: 800;
+  color: #0f172a;
+  margin-top: 4px;
+}
+.smyk510-grid2 {
+  display: grid;
+  grid-template-columns: 340px 1fr;
+  gap: 16px;
+}
+@media (max-width: 820px) {
+  .smyk510-grid2 { grid-template-columns: 1fr; }
+}
+.smyk510-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 14px 16px;
+}
+.smyk510-field {
+  margin-bottom: 10px;
+}
+.smyk510-field label {
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+  color: #334155;
+  margin-bottom: 4px;
+}
+.smyk510-field input, .smyk510-field select, .smyk510-field textarea {
+  width: 100%;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 7px 10px;
+  font-size: 13px;
+  color: #0f172a;
+  background: #ffffff;
+}
+.smyk510-chat-box {
+  height: 270px;
+  overflow-y: auto;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.smyk510-msg {
+  max-width: 84%;
+  padding: 9px 12px;
+  border-radius: 12px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.smyk510-msg.agent {
+  align-self: flex-start;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: #1e3a8a;
+}
+.smyk510-msg.caller {
+  align-self: flex-end;
+  background: #0f172a;
+  color: #f8fafc;
+}
+.smyk510-btn {
+  border: none;
+  border-radius: 8px;
+  padding: 8px 14px;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  background: #1d4ed8;
+  color: #ffffff;
+}
+.smyk510-btn.sec {
+  background: #e2e8f0;
+  color: #1e293b;
+}
+.smyk510-btn.ok {
+  background: #15803d;
+  color: #ffffff;
+}
+.smyk510-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: #dbeafe;
+  color: #1e40af;
+}
+.smyk510-tbl {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+.smyk510-tbl th, .smyk510-tbl td {
+  padding: 8px 10px;
+  border-bottom: 1px solid #e2e8f0;
+  text-align: left;
+  vertical-align: top;
+}
+.smyk510-tbl th {
+  background: #f8fafc;
+  font-weight: 700;
+  color: #475569;
+}
