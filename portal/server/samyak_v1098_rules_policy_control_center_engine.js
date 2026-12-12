@@ -254,6 +254,49 @@ const SEEDED_PORTAL_RULES_V1098 = [
     config_json: { uptimePingSeconds: 60, autoRejectExcuseWhenPortalUp: true, minHealthyRatioPct: 95 },
     relax_until_ts: null,
     is_cmd_locked: true
+  },
+  {
+    rule_key: 'benchmark_weights_json',
+    title: 'Tunable Staff Benchmark Weights (v11.5.0)',
+    category: 'FINANCE_LEDGER',
+    what_it_does: 'Configures the 4 constructive growth pillar weights (Self Growth %, Target Attainment %, Per-Counselor Productivity, Collection Quality %) summing to 100% for the Encouraging Staff Growth Coach.',
+    why_created: 'Replaces rigid legacy benchmark weights with CMD-tunable growth weights aligned to modern branch goals.',
+    affected_scope: 'v11.5.0 My Growth & Incentives Coach & Admin -> Rules & Automations',
+    mode: 'STRICT',
+    config_json: { self_growth_pct: 30, target_attainment_pct: 35, per_counselor_productivity: 20, collection_quality_pct: 15 },
+    relax_until_ts: null,
+    is_cmd_locked: true
+  },
+  {
+    rule_key: 'incentive_slabs_json',
+    title: 'Tunable Staff Incentive Slabs — Bronze / Silver / Gold / Platinum (v11.5.0)',
+    category: 'FINANCE_LEDGER',
+    what_it_does: 'Defines monthly collection milestones and bonus payouts for Bronze, Silver, Gold, and Platinum tiers displayed in the Staff Next-Milestone Calculator.',
+    why_created: 'Lets CMD tune motivating incentive slabs centrally without code deploys while keeping payout rules transparent to counselors.',
+    affected_scope: 'v11.5.0 Staff Growth & Incentives Coach & CMD P&L Optimizer',
+    mode: 'STRICT',
+    config_json: {
+      slabs: [
+        { tier: 'BRONZE', label: 'Bronze Tier', minCollectionInr: 150000, bonusInr: 3000, accent: '#D97706' },
+        { tier: 'SILVER', label: 'Silver Tier', minCollectionInr: 300000, bonusInr: 7500, accent: '#64748B' },
+        { tier: 'GOLD', label: 'Gold Tier', minCollectionInr: 500000, bonusInr: 15000, accent: '#EAB308' },
+        { tier: 'PLATINUM', label: 'Platinum Tier', minCollectionInr: 800000, bonusInr: 28000, accent: '#6D5DFB' }
+      ]
+    },
+    relax_until_ts: null,
+    is_cmd_locked: true
+  },
+  {
+    rule_key: 'common_cost_allocation_mode',
+    title: 'CMD Dual-Layer P&L HQ Common Cost Allocation Mode (v11.5.0)',
+    category: 'FINANCE_LEDGER',
+    what_it_does: 'Selects how HQ Common Costs (Central Payroll, Tech/Cloud, Brand Marketing, Admin/Misc) are allocated across Brand-Owned branches in CMD Dual-Layer P&L (REVENUE_SHARE | HEADCOUNT | EQUAL).',
+    why_created: 'Prevents closing profitable branches that contribute positive Absolute Profit toward HQ overhead by cleanly separating direct branch economics from HQ common costs.',
+    affected_scope: 'CMD Command -> Branch P&L & Common Cost Optimizer (CMD-Only)',
+    mode: 'STRICT',
+    config_json: { mode: 'REVENUE_SHARE', allowed: ['REVENUE_SHARE', 'HEADCOUNT', 'EQUAL'] },
+    relax_until_ts: null,
+    is_cmd_locked: true
   }
 ];
 
@@ -276,7 +319,8 @@ function hydrateSeedMemoryIfEmpty() {
   if (STATE_V1098.rulesByKey.size > 0) return;
   const nowIso = new Date().toISOString();
   for (const r of SEEDED_PORTAL_RULES_V1098) {
-    STATE_V1098.rulesByKey.set(r.rule_key, Object.assign({}, cloneObj(r), {
+    const normKey = String(r.rule_key || '').trim().toUpperCase();
+    STATE_V1098.rulesByKey.set(normKey, Object.assign({}, cloneObj(r), {
       updated_by: 'system@samyakinfotech.com',
       updated_reason: 'Initial v10.9.8 auto-seed',
       sheet_sync_status: 'SYNCED',

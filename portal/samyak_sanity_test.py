@@ -17325,6 +17325,7 @@ class SanityRunner:
                 self.run_gate_94_v1090_academics_networth()
                 self.run_gate_102_v1130_zen_focus()
                 self.run_gate_102b_v1132_theme_engine()
+                self.run_gate_104_v1150_dual_pnl_coach()
                 self.run_gate_104b_v1145()
                 self.run_gate_105_v1160()
                 self.run_gate_96_v1099()
@@ -18444,6 +18445,59 @@ class SanityRunner:
         except Exception as e102b:
             self.record("G102B-V1132-3MODE-THEME-ORB-CHAT", "Gate 102B v11.3.2 Suite", False, str(e102b))
 
+    def run_gate_104_v1150_dual_pnl_coach(self):
+        print("\n=== GATE 104: Samyak v11.5.0 CMD Dual-Layer P&L (Absolute vs. Common Cost), Encouraging Staff Coach & Tunable Benchmarks ===")
+        try:
+            t1 = time.time()
+            st_s, _, bs, _ = self.http_get("/api/v1150/status")
+            sj = json.loads(bs.decode("utf-8", errors="ignore")) if (st_s == 200 and bs) else {}
+            self.record(
+                "G104-V1150-DUAL-PNL-COACH",
+                "v11.5.0 Dual-Layer P&L & Staff Coach Status Live",
+                st_s == 200 and sj.get("ok") is True and "benchmark_weights_json" in (sj.get("tunableRuleKeys") or []),
+                f"status={st_s}, mode={sj.get('allocationMode')}",
+                (time.time() - t1) * 1000.0,
+            )
+
+            # 104.2 Canonical Malviya Nagar Dual-Layer P&L + CMD-Only 403 RBAC
+            t2 = time.time()
+            st_cmd, _, b_cmd, _ = self.http_get("/api/v1150/cmd/dual-pnl?email=mmittal2000@gmail.com&allocation_mode=REVENUE_SHARE")
+            cmd_j = json.loads(b_cmd.decode("utf-8", errors="ignore")) if (st_cmd == 200 and b_cmd) else {}
+            branches = ((cmd_j.get("report") or {}).get("branches") or [])
+            mn = next((b for b in branches if "Malviya Nagar" in str(b.get("branch_code") or "")), None)
+            mn_ok = bool(
+                mn
+                and mn.get("absolute_branch_profit") == 100000
+                and mn.get("net_profit_after_common") == -50000
+                and mn.get("tag") == "KEEP_BRANCH_CUT_COMMON_COST"
+                and "Do NOT close branch" in str(mn.get("closure_warning") or "")
+            )
+            st_403, _, _, _ = self.http_get("/api/v1150/cmd/dual-pnl?email=gangwalkarishma59@gmail.com")
+            self.record(
+                "G104-V1150-DUAL-PNL-COACH",
+                "Malviya Nagar Dual-Layer Math (+₹1L Abs / -₹50K Net -> KEEP_BRANCH_CUT_COMMON_COST) & Non-CMD 403 Lock",
+                st_cmd == 200 and mn_ok and st_403 == 403,
+                f"cmdStatus={st_cmd}, mnOk={mn_ok}, counselorStatus={st_403}",
+                (time.time() - t2) * 1000.0,
+            )
+
+            # 104.3 Staff Coach payload has ZERO allocated_common_cost / corporate P&L fields
+            t3 = time.time()
+            st_c, _, bc, _ = self.http_get("/api/v1150/staff/growth-coach?email=gangwalkarishma59@gmail.com")
+            cs = bc.decode("utf-8", errors="ignore") if (st_c == 200 and bc) else ""
+            cj = json.loads(cs) if cs else {}
+            coach = cj.get("coach") or {}
+            no_leak = all(k not in cs for k in ("allocated_common_cost", "direct_branch_expense", "absolute_branch_profit", "net_profit_after_common"))
+            self.record(
+                "G104-V1150-DUAL-PNL-COACH",
+                "Encouraging Staff Coach Returns Next Milestone + 3 Nudges With ZERO Corporate Cost Leakage",
+                st_c == 200 and no_leak and len(coach.get("constructive_nudges") or []) == 3,
+                f"status={st_c}, noLeak={no_leak}, nudges={len(coach.get('constructive_nudges') or [])}",
+                (time.time() - t3) * 1000.0,
+            )
+        except Exception as e104:
+            self.record("G104-V1150-DUAL-PNL-COACH", "Gate 104 v11.5.0 Suite", False, str(e104))
+
     def run_gate_104b_v1145(self):
         print("\n=== GATE 104B: Samyak v11.4.5 (12-Hour Eye-Comfort, Lighter Watermark <=0.06, WA SVG 100dvh Mobile Chat & 4-Number WATI Hub) ===")
         try:
@@ -19094,12 +19148,13 @@ def main():
     ap.add_argument("--gate99-only", action="store_true", help="Run Gate 99 (v11.0.1 Legal Letter Vault & Acknowledgment) live checks only")
     ap.add_argument("--gate102-only", action="store_true", help="Run Gate 102 (v11.3.0 Zen & Focus) live checks only")
     ap.add_argument("--gate102b-only", action="store_true", help="Run Gate 102B (v11.3.2 3-Mode Theme Engine & Right-Edge Chat) live checks only")
+    ap.add_argument("--gate104-only", action="store_true", help="Run Gate 104 (v11.5.0 CMD Dual-Layer P&L, Staff Coach & Tunable Benchmarks) live checks only")
     ap.add_argument("--gate104b-only", action="store_true", help="Run Gate 104B (v11.4.5 Eye-Comfort & 4-Channel WATI Hub) live checks only")
     ap.add_argument("--gate105-only", action="store_true", help="Run Gate 105 (v11.6.0 Immutable Financial Ledger & 20-Parallel Burst) live checks only")
     args = ap.parse_args()
 
     run_local = args.local or args.all
-    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate93_only) and (not args.gate94_only) and (not args.gate95_only) and (not args.gate96_only) and (not args.gate97_only) and (not args.gate98_only) and (not args.gate99_only) and (not args.gate102_only) and (not args.gate102b_only) and (not args.gate104b_only) and (not args.gate105_only)
+    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate93_only) and (not args.gate94_only) and (not args.gate95_only) and (not args.gate96_only) and (not args.gate97_only) and (not args.gate98_only) and (not args.gate99_only) and (not args.gate102_only) and (not args.gate102b_only) and (not args.gate104_only) and (not args.gate104b_only) and (not args.gate105_only)
 
     runner = SanityRunner(base_url=args.url, work_dir=args.dir, fail_fast=args.fail_fast, max_request_timeout_s=args.max_timeout, parallel_workers=args.workers)
     if run_local:
@@ -19132,6 +19187,8 @@ def main():
         runner.run_gate_102_v1130_zen_focus()
     elif args.gate102b_only:
         runner.run_gate_102b_v1132_theme_engine()
+    elif args.gate104_only:
+        runner.run_gate_104_v1150_dual_pnl_coach()
     elif args.gate104b_only:
         runner.run_gate_104b_v1145()
     elif args.gate105_only:

@@ -1058,6 +1058,14 @@
     STATE.menuOpen = false;
     const pop = document.getElementById('smyk710MenuDrawer');
     if (pop) pop.remove();
+    if (itemId === 'CMD_DUAL_PNL') {
+      if (typeof window.openCmdDualLayerPnlV1150 === 'function') window.openCmdDualLayerPnlV1150();
+      return;
+    }
+    if (itemId === 'GROWTH_COACH') {
+      if (typeof window.openStaffGrowthCoachV1150 === 'function') window.openStaffGrowthCoachV1150();
+      return;
+    }
     if (itemId === 'EYE_COMFORT_DARK') {
       if (typeof window.toggleEyeComfortDarkV1145 === 'function') window.toggleEyeComfortDarkV1145();
       return;
@@ -1128,6 +1136,8 @@
     const effEmMenu = String(STATE.previewEmail || (viewer && viewer.email) || STATE.email || '').trim().toLowerCase();
     const showMmMenu = !viewer.isPartner && ['mmittal2000@gmail.com','m.mittal2000@gmail.com','manish.mittal@samyakinfotech.com','vault.admin@samyakinfotech.com','vault.admin@samyakportal.com','slsharma365@gmail.com','khanmdzahid@gmail.com','rklodi95@gmail.com'].includes(effEmMenu);
     const items = [
+      { id: 'CMD_DUAL_PNL',           icon: '📊', title: 'Branch P&L & Common Cost Optimizer', sub: 'CMD-Only Dual-Layer Absolute Profit vs HQ Overhead & Benchmarks', color: '#6D5DFB', show: Boolean(viewer.isEffectiveCmd || effEmMenu === 'mmittal2000@gmail.com') },
+      { id: 'GROWTH_COACH',           icon: '🌟', title: 'My Growth & Incentives Coach', sub: 'Live Tier Ring, Next Milestone Calculator & 3 Action Nudges', color: '#10B981', show: !viewer.isPartner },
       { id: 'EYE_COMFORT_DARK',       icon: '🌙', title: '12-Hour Eye-Comfort Dark Mode', sub: 'Toggle warm charcoal dark mode (#16171B) saved to device', color: '#3F3F46', show: true },
       { id: 'HELP_UNIFIED',           icon: '❓', title: 'Unified Help · 10 Spotlights · AI Coach', sub: '10 Live DOM Spotlights, 5-Day Track & Talk·Learn·Teach AI', color: '#6D5DFB', show: true },
       { id: 'ALL_MY_TOOLS',           icon: '🧰', title: 'All My Tools (Role-Scoped)', sub: 'Every permitted tool, form & dashboard in one launcher', color: '#E0569C', show: true },
