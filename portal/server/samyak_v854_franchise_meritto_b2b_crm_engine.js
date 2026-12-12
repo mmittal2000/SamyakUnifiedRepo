@@ -2386,7 +2386,7 @@ function mountV854FranchiseB2bRoutes(app, { getPool, samyakV700, samyakV780 }) {
       DEAL_DONE: 0,
       MISROUTED: 0,
       COLD_ARCHIVE: 0,
-      ALL_9429: STATE_V854.leadsOrdered.length
+      ALL_9429: STATE_V854.leadsOrdered.filter(x => !(x && (x.is_canary || x.isCanary))).length
     };
 
     const ownersSet = new Map();
@@ -2415,11 +2415,14 @@ function mountV854FranchiseB2bRoutes(app, { getPool, samyakV700, samyakV780 }) {
 
     const matched = [];
     for (const ld of STATE_V854.leadsOrdered) {
-      for (const bk of ['ALL_ACTIVE', 'MINE', 'HOT', 'INTERESTED', 'UNTOUCHED', 'TODAY_OVERDUE', 'PROPOSAL_ZOOM', 'NURTURE_LATER', 'LEGACY_REASSIGN', 'DEAL_DONE', 'MISROUTED', 'COLD_ARCHIVE']) {
-        if (matchesBucketV854(ld, bk, viewer.email, todayYmd)) bucketCounts[bk]++;
+      const isCanaryRow = Boolean(ld && (ld.is_canary || ld.isCanary));
+      if (!isCanaryRow) {
+        for (const bk of ['ALL_ACTIVE', 'MINE', 'HOT', 'INTERESTED', 'UNTOUCHED', 'TODAY_OVERDUE', 'PROPOSAL_ZOOM', 'NURTURE_LATER', 'LEGACY_REASSIGN', 'DEAL_DONE', 'MISROUTED', 'COLD_ARCHIVE']) {
+          if (matchesBucketV854(ld, bk, viewer.email, todayYmd)) bucketCounts[bk]++;
+        }
+        if (ld.nextFollowUp && ld.nextFollowUp <= todayYmd && ld.stage !== 'DealDone' && ld.stage !== 'Never') bucketCounts.DUE_FOLLOWUP++;
+        if (ld.nextFollowUp && ld.nextFollowUp >= todayYmd && ld.nextFollowUp <= next7Ymd && ld.stage !== 'DealDone' && ld.stage !== 'Never') bucketCounts.NEXT_7_DAYS_FU++;
       }
-      if (ld.nextFollowUp && ld.nextFollowUp <= todayYmd && ld.stage !== 'DealDone' && ld.stage !== 'Never') bucketCounts.DUE_FOLLOWUP++;
-      if (ld.nextFollowUp && ld.nextFollowUp >= todayYmd && ld.nextFollowUp <= next7Ymd && ld.stage !== 'DealDone' && ld.stage !== 'Never') bucketCounts.NEXT_7_DAYS_FU++;
 
       const isArch = ld.stage === 'Never' || ld.stage === 'NumberIssue';
       stagesSet.set(ld.stage, (stagesSet.get(ld.stage) || 0) + 1);
@@ -2427,7 +2430,7 @@ function mountV854FranchiseB2bRoutes(app, { getPool, samyakV700, samyakV780 }) {
       if (ld.source) sourcesSet.set(ld.source, (sourcesSet.get(ld.source) || 0) + 1);
       if (ld.state) statesSet.set(ld.state, (statesSet.get(ld.state) || 0) + 1);
 
-      if (!isArch) {
+      if (!isArch && !isCanaryRow) {
         const bKey = ld.ownerName || 'Unassigned';
         if (!bdmMatrixMap.has(bKey)) {
           bdmMatrixMap.set(bKey, {

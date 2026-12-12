@@ -125,7 +125,7 @@ function createSecurityShieldMiddlewareV51(logAutonomousEvent) {
     res.setHeader('Strict-Transport-Security', 'max-age=63072000; includeSubDomains; preload');
     res.setHeader('Content-Security-Policy', "frame-ancestors 'self' https://*.samyakinfotech.com");
     res.setHeader('X-Permitted-Cross-Domain-Policies', 'none');
-    res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+    res.setHeader('X-Frame-Options', 'DENY');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     res.setHeader('Permissions-Policy', 'camera=(self), microphone=(self), geolocation=(self)');
     res.setHeader('X-Samyak-Security-Shield', 'v5.1.0-ACTIVE');

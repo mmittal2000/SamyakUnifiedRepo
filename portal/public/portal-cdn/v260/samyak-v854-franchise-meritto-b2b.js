@@ -3741,7 +3741,7 @@
             </div>
             <div style="display:flex;gap:7px;flex-wrap:wrap;align-items:center;">
               <button type="button" class="smyk854-btn smyk854-btn-primary" onclick="window.smykOnbV2SyncLiveNow()">🔄 Sync Live Sheet</button>
-              <a href="/api/v1052/franchise-onboarding-dashboard/export.csv?${buildAuthQs854()}" class="smyk854-btn">⬇️ Export CSV</a>
+              ${/mmittal2000|manish\.mittal|vault\.admin/i.test(String(auth.email || '')) ? `<a href="/api/v1052/franchise-onboarding-dashboard/export.csv?${buildAuthQs854()}" data-bulk-export="1" class="smyk854-btn">⬇️ Export CSV</a>` : ''}
               <a href="${esc(meta.sheetUrl || 'https://docs.google.com/spreadsheets/d/1aEF2S3GehvLHcVOFsOdxrJtY5xrWVr7H/edit')}" target="_blank" rel="noopener noreferrer" class="smyk854-btn">↗️ Open Google Sheet</a>
             </div>
           </div>

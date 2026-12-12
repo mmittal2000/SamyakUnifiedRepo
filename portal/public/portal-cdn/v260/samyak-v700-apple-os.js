@@ -7304,9 +7304,10 @@ async function renderInfraStage(stage) {
                   <td style="font-size:11.5px;">${u.canViewAllBranches ? '<span class="sev710-pill sev710-info">🌐 All Network Branches</span>' : esc((u.allowedBranches || []).slice(0, 2).join(', ') || 'Scoped')}${(u.allowedBranches || []).length > 2 ? ' +' + ((u.allowedBranches || []).length - 2) : ''}</td>
                   <td>${u.active ? '<span class="sev710-pill sev710-ok">✓ Active (YES)</span>' : '<span class="sev710-pill sev710-crit">✕ Deactivated (NO)</span>'}</td>
                   <td>
-                    <div style="display:flex;gap:5px;">
+                    <div style="display:flex;gap:5px;flex-wrap:wrap;">
                       <button type="button" class="btn700 btn700-blue" style="padding:4px 9px;font-size:11.5px;" onclick="window.openEditUserModalV760('${esc(u.email)}')">✏️ Edit Role / Branches</button>
                       <button type="button" class="btn700 ${u.active ? 'btn700-rose' : 'btn700-emerald'}" style="padding:4px 9px;font-size:11.5px;" onclick="window.quickToggleUserActiveV760('${esc(u.email)}', ${u.active ? 'false' : 'true'})">${u.active ? 'Deactivate' : 'Activate'}</button>
+                      ${u.active && !/mmittal2000|manish\.mittal|vault\.admin/i.test(String(u.email || '')) ? `<button type="button" class="btn700" style="padding:4px 9px;font-size:11.5px;background:#991b1b;color:#ffffff;font-weight:800;border-radius:8px;" title="5-Second Instant Offboarding Kill-Switch: Invalidates JWTs, revokes 10777 WA & queues Drive/Sheet revoke" onclick="window.instantOffboardAndRevokeUserV1062('${esc(u.email)}','${esc(u.staffName || u.email)}')">🔒 Instant Offboard &amp; Revoke</button>` : ''}
                     </div>
                   </td>
                 </tr>
@@ -18775,4 +18776,195 @@ async function renderInfraStage(stage) {
       setTimeout(() => { try { fn(); } catch (_e) {} }, 450);
     }
   };
+})();
+
+// ============================================================================
+// v10.6.2 — SECURITY & ANTI-POACHING UI LOCK:
+//   1. Dynamic Forensic Diagonal Screen Watermark (Email • Staff ID • IST • IP)
+//   2. Anti-Copy / ContextMenu Lock + Hide Bulk Export Buttons for Non-CMD
+//   3. 5-Second Instant Offboarding Kill-Switch (`instantOffboardAndRevokeUserV1062`)
+// ============================================================================
+(function initSecurityAntiPoachingUiV1062() {
+  if (window.__smykV1062SecurityUiInit) return;
+  window.__smykV1062SecurityUiInit = true;
+
+  const CMD_SET = new Set([
+    'mmittal2000@gmail.com',
+    'm.mittal2000@gmail.com',
+    'manish.mittal@samyakinfotech.com',
+    'cmd@samyakinfotech.com',
+    'vault.admin@samyakinfotech.com',
+    'vault.admin@samyakportal.com'
+  ]);
+  const WATERMARK_TABS = new Set(['STUDENTS', 'LEADS', 'FRANCHISE', 'ACCOUNTS', 'HISAB', 'FINANCIALS', 'PNL', 'BRANCH_CASH', 'CHAT_10777']);
+
+  let wmCtx = { email: '', staffId: '', ipAddress: '', isCmd: false, fetchedAt: 0 };
+
+  function getActiveEmail1062() {
+    const S = window.STATE || {};
+    const v = (S.bootstrap && S.bootstrap.viewer) || {};
+    return String(S.previewEmail || S.email || v.email || S.realEmail || '').trim().toLowerCase();
+  }
+  function isCmdViewer1062() {
+    const S = window.STATE || {};
+    const v = (S.bootstrap && S.bootstrap.viewer) || {};
+    const em = getActiveEmail1062();
+    return Boolean(v.isCmd || v.isEffectiveCmd || CMD_SET.has(em));
+  }
+  function nowIstLabel1062() {
+    return new Date(Date.now() + 19800000).toISOString().slice(0, 16).replace('T', ' ') + ' IST';
+  }
+
+  async function refreshWatermarkContext1062() {
+    const em = getActiveEmail1062();
+    if (!em) return;
+    if (wmCtx.email === em && (Date.now() - wmCtx.fetchedAt) < 240000) return;
+    try {
+      const r = await fetch('/api/security/watermark-context?email=' + encodeURIComponent(em), {
+        headers: { 'x-samyak-user-email': em }
+      });
+      const j = await r.json();
+      if (j && j.ok) {
+        wmCtx = {
+          email: j.email || em,
+          staffId: j.staffId || ('SMYK-' + em.split('@')[0].slice(0, 8).toUpperCase()),
+          ipAddress: j.ipAddress || 'PORTAL-IP',
+          isCmd: Boolean(j.isCmd),
+          fetchedAt: Date.now()
+        };
+      }
+    } catch (_e) {
+      wmCtx = {
+        email: em,
+        staffId: 'SMYK-' + em.split('@')[0].slice(0, 8).toUpperCase(),
+        ipAddress: 'LIVE',
+        isCmd: isCmdViewer1062(),
+        fetchedAt: Date.now()
+      };
+    }
+  }
+
+  function renderForensicWatermark1062() {
+    if (typeof document === 'undefined' || !document.body) return;
+    const S = window.STATE || {};
+    const activeTab = String(S.activeTab || '').toUpperCase();
+    let layer = document.getElementById('smyk1062ForensicWatermark');
+    if (!WATERMARK_TABS.has(activeTab) || !getActiveEmail1062()) {
+      if (layer) layer.style.display = 'none';
+      return;
+    }
+    if (!layer) {
+      layer = document.createElement('div');
+      layer.id = 'smyk1062ForensicWatermark';
+      layer.setAttribute('aria-hidden', 'true');
+      layer.style.cssText = 'position:fixed;inset:0;pointer-events:none !important;z-index:99980;opacity:0.065;background-repeat:repeat;user-select:none;';
+      document.body.appendChild(layer);
+    }
+    const em = wmCtx.email || getActiveEmail1062();
+    const sid = wmCtx.staffId || ('SMYK-' + em.split('@')[0].slice(0, 8).toUpperCase());
+    const ip = wmCtx.ipAddress || 'LIVE';
+    const ts = nowIstLabel1062();
+    const label = `${em} • ${sid} • ${ts} • ${ip}`.replace(/[<>&"]/g, '');
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="460" height="220"><text x="20" y="120" fill="#0f172a" font-family="system-ui,-apple-system,sans-serif" font-size="13" font-weight="700" transform="rotate(-24 230 110)">${label}</text></svg>`;
+    layer.style.backgroundImage = `url("data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}")`;
+    layer.style.display = 'block';
+  }
+
+  function applyAntiScrapingDomShield1062() {
+    if (typeof document === 'undefined') return;
+    const isCmd = isCmdViewer1062();
+    let st = document.getElementById('smyk1062AntiScrapeCss');
+    if (!isCmd) {
+      if (!st) {
+        st = document.createElement('style');
+        st.id = 'smyk1062AntiScrapeCss';
+        st.textContent = [
+          'table.tbl700, table.smyk854-tbl, [data-anti-poach-table="1"] { user-select: none !important; -webkit-user-select: none !important; }',
+          'table.tbl700 input, table.tbl700 select, table.tbl700 textarea, table.smyk854-tbl input, table.smyk854-tbl select { user-select: text !important; -webkit-user-select: text !important; }'
+        ].join('\n');
+        (document.head || document.documentElement).appendChild(st);
+      }
+      // Hide bulk CSV/Excel export links/buttons for non-CMD users
+      document.querySelectorAll('a[href*="export.csv"], a[href*="export.xlsx"], button[data-bulk-export="1"]').forEach(el => {
+        el.style.display = 'none';
+      });
+    } else if (st) {
+      st.remove();
+    }
+  }
+
+  // Block bulk copy & right-click contextmenu on Lead/Student/Franchise directory tables for non-CMD (keeps WA/call & explicit 1-phone copy working)
+  document.addEventListener('copy', function (ev) {
+    if (isCmdViewer1062()) return;
+    const active = document.activeElement;
+    if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.getAttribute('data-smyk-safe-phone-copy') === '1')) return;
+    const target = ev.target && ev.target.closest ? ev.target.closest('table.tbl700, table.smyk854-tbl, [data-anti-poach-table="1"]') : null;
+    if (target) {
+      ev.preventDefault();
+      if (window.toast) window.toast('🔒 Bulk table copying is disabled by Samyak Anti-Poaching Policy. Use the Click-to-Call / WA button.', 'warn');
+    }
+  }, true);
+
+  document.addEventListener('contextmenu', function (ev) {
+    if (isCmdViewer1062()) return;
+    const target = ev.target && ev.target.closest ? ev.target.closest('table.tbl700, table.smyk854-tbl, [data-anti-poach-table="1"]') : null;
+    if (target && !(ev.target && (ev.target.tagName === 'INPUT' || ev.target.tagName === 'TEXTAREA'))) {
+      ev.preventDefault();
+    }
+  }, true);
+
+  window.instantOffboardAndRevokeUserV1062 = async function (targetEmail, displayName) {
+    const em = String(targetEmail || '').trim().toLowerCase();
+    if (!em) return;
+    const actorEmail = getActiveEmail1062();
+    const ok = window.confirm(
+      `🔒 5-SECOND INSTANT OFFBOARDING KILL-SWITCH\n\n` +
+      `Staff: ${displayName || em} (${em})\n\n` +
+      `This will IMMEDIATELY:\n` +
+      `1. Set account Inactive & increment token_version (rejecting all active sessions with HTTP 401)\n` +
+      `2. Revoke 10777 WhatsApp Inbox access\n` +
+      `3. Enqueue Drive & Google Sheet permission revocation\n\n` +
+      `Proceed with Instant Offboard & Revoke?`
+    );
+    if (!ok) return;
+    const reason = window.prompt('Offboarding reason (optional, logged in security_audit_logs):', 'Staff offboarded — instant access revocation') || 'Instant Offboarding Kill-Switch';
+    try {
+      const r = await fetch('/api/security/instant-revoke?email=' + encodeURIComponent(actorEmail), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-samyak-user-email': actorEmail },
+        body: JSON.stringify({ email: actorEmail, targetEmail: em, reason })
+      });
+      const j = await r.json();
+      if (!r.ok || !j.ok) {
+        if (window.toast) window.toast('⚠️ ' + ((j && j.error) || 'Revoke failed'), 'err');
+        return;
+      }
+      if (window.toast) window.toast(`🔒 Revoked ${em} immediately (token v${j.tokenVersion}, 10777 revoked, Drive/Sheet queued).`);
+      if (typeof window.quickToggleUserActiveV760 === 'function') {
+        try { await window.quickToggleUserActiveV760(em, false); } catch (_e) {}
+      } else if (typeof window.renderActiveStage === 'function') {
+        window.renderActiveStage();
+      }
+    } catch (err) {
+      if (window.toast) window.toast('⚠️ Network error executing instant revoke.', 'err');
+    }
+  };
+
+  async function syncSecurityOverlay1062() {
+    await refreshWatermarkContext1062();
+    renderForensicWatermark1062();
+    applyAntiScrapingDomShield1062();
+  }
+
+  window.addEventListener('samyak:stage-rendered', function () {
+    requestAnimationFrame(function () { syncSecurityOverlay1062(); });
+  });
+  setInterval(function () {
+    if (!document.hidden) renderForensicWatermark1062();
+  }, 5 * 60 * 1000);
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', function () { syncSecurityOverlay1062(); });
+  } else {
+    syncSecurityOverlay1062();
+  }
 })();
