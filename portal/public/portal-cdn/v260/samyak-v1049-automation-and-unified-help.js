@@ -1480,8 +1480,9 @@
 
   function mountWa10777TopPillV1050() {
     var nav = findTopNavBar();
-    var hdrRight = document.querySelector('#smyk700AppleHeader .smyk700-hdr-right');
-    if (!nav && !hdrRight) return;
+    var edgeDock = document.getElementById('smyk700RightEdgeDock');
+    var hdr = document.getElementById('smyk700AppleHeader');
+    if (!nav && !edgeDock) return;
     var oldDup = document.getElementById('smyk1050Wa10777Btn');
     var existing = document.getElementById('smyk10777TopNavBtn');
     if (oldDup && existing && oldDup !== existing) oldDup.remove();
@@ -1489,23 +1490,26 @@
       oldDup.id = 'smyk10777TopNavBtn';
       existing = oldDup;
     }
+    var waSvgNav1145 = '<svg class="smyk1145-wa-svg" viewBox="0 0 32 32" width="18" height="18" aria-hidden="true"><path fill="#25D366" d="M16 2.5C8.55 2.5 2.5 8.46 2.5 15.8c0 2.58.75 5.08 2.16 7.22L3 29.5l6.7-1.74A13.62 13.62 0 0 0 16 29.1c7.45 0 13.5-5.96 13.5-13.3C29.5 8.46 23.45 2.5 16 2.5z"/><path fill="#ffffff" d="M22.42 19.35c-.31-.16-1.85-.91-2.14-1.01-.29-.11-.5-.16-.71.16-.21.31-.81 1.01-.99 1.22-.18.21-.37.24-.68.08-.31-.16-1.32-.48-2.51-1.54-.93-.82-1.56-1.84-1.74-2.15-.18-.31-.02-.48.14-.64.14-.14.31-.37.47-.55.16-.18.21-.31.31-.52.1-.21.05-.39-.03-.55-.08-.16-.71-1.71-.97-2.34-.26-.62-.52-.54-.71-.55h-.6c-.21 0-.55.08-.84.39-.29.31-1.1 1.07-1.1 2.61s1.13 3.03 1.29 3.24c.16.21 2.22 3.39 5.38 4.75.75.32 1.34.52 1.8.66.76.24 1.44.21 1.99.13.61-.09 1.85-.76 2.11-1.49.26-.73.26-1.36.18-1.49-.08-.13-.29-.21-.6-.37z"/></svg>';
     if (window.isV10777ChatPermittedUi()) {
       if (!existing) {
         var btn = document.createElement('button');
         btn.type = 'button';
         btn.id = 'smyk10777TopNavBtn';
-        btn.className = hdrRight ? 'smyk910-hdr-util-pill smyk1050-wa-pill' : 'smyk700-dock-item smyk910-top-pill smyk1050-wa-pill';
+        btn.setAttribute('data-edge-btn', 'CHAT_10777');
         btn.setAttribute('data-tab', 'CHAT_10777');
         btn.setAttribute('data-tab-id', 'CHAT_10777');
-        btn.title = '10777 WhatsApp Chat Inbox (+91 74138 10777) — Branch-Scoped Live Inbox';
-        var waSvgNav1145 = '<svg class="smyk1145-wa-svg" viewBox="0 0 32 32" width="16" height="16" aria-hidden="true"><path fill="#25D366" d="M16 2.5C8.55 2.5 2.5 8.46 2.5 15.8c0 2.58.75 5.08 2.16 7.22L3 29.5l6.7-1.74A13.62 13.62 0 0 0 16 29.1c7.45 0 13.5-5.96 13.5-13.3C29.5 8.46 23.45 2.5 16 2.5z"/><path fill="#ffffff" d="M22.42 19.35c-.31-.16-1.85-.91-2.14-1.01-.29-.11-.5-.16-.71.16-.21.31-.81 1.01-.99 1.22-.18.21-.37.24-.68.08-.31-.16-1.32-.48-2.51-1.54-.93-.82-1.56-1.84-1.74-2.15-.18-.31-.02-.48.14-.64.14-.14.31-.37.47-.55.16-.18.21-.31.31-.52.1-.21.05-.39-.03-.55-.08-.16-.71-1.71-.97-2.34-.26-.62-.52-.54-.71-.55h-.6c-.21 0-.55.08-.84.39-.29.31-1.1 1.07-1.1 2.61s1.13 3.03 1.29 3.24c.16.21 2.22 3.39 5.38 4.75.75.32 1.34.52 1.8.66.76.24 1.44.21 1.99.13.61-.09 1.85-.76 2.11-1.49.26-.73.26-1.36.18-1.49-.08-.13-.29-.21-.6-.37z"/></svg>';
-        btn.innerHTML = waSvgNav1145 + '<span>10777 Chat</span>';
+        btn.title = 'WhatsApp Chat Inbox';
         btn.onclick = function () { window.open10777ChatInboxV10777(); };
-        if (hdrRight) {
-          var spotEl = document.getElementById('smyk760SpotlightBtn');
-          if (spotEl && spotEl.parentNode === hdrRight) hdrRight.insertBefore(btn, spotEl);
-          else hdrRight.insertBefore(btn, hdrRight.firstChild);
-        } else {
+        if (edgeDock) {
+          btn.className = 'edge700-btn smyk1132-edge-chat-btn';
+          btn.innerHTML = '<span class="edge732-ico">' + waSvgNav1145 + '</span><span class="lbl">Chat</span>';
+          var formsBtn = edgeDock.querySelector('[data-edge-btn="FILL_FORM"]');
+          if (formsBtn && formsBtn.nextSibling) edgeDock.insertBefore(btn, formsBtn.nextSibling);
+          else edgeDock.insertBefore(btn, edgeDock.firstChild);
+        } else if (nav) {
+          btn.className = 'smyk700-dock-item smyk910-top-pill smyk1050-wa-pill';
+          btn.innerHTML = waSvgNav1145 + '<span>Chat</span>';
           var menuBtn = document.getElementById('smyk710MenuBtn');
           if (menuBtn && menuBtn.parentNode === nav) {
             nav.insertBefore(btn, menuBtn);
@@ -1515,11 +1519,14 @@
         }
       } else {
         if (existing.getAttribute('data-tab') !== 'CHAT_10777') existing.setAttribute('data-tab', 'CHAT_10777');
-        if (hdrRight && existing.parentNode !== hdrRight) {
-          existing.className = 'smyk910-hdr-util-pill smyk1050-wa-pill';
-          var spotMove = document.getElementById('smyk760SpotlightBtn');
-          if (spotMove && spotMove.parentNode === hdrRight) hdrRight.insertBefore(existing, spotMove);
-          else hdrRight.insertBefore(existing, hdrRight.firstChild);
+        // v11.3.2: Ensure Chat button sits in Right-Edge Dock simply as "Chat", never in top header
+        if (edgeDock && (existing.parentNode !== edgeDock || (hdr && hdr.contains(existing)))) {
+          existing.className = 'edge700-btn smyk1132-edge-chat-btn';
+          existing.setAttribute('data-edge-btn', 'CHAT_10777');
+          existing.innerHTML = '<span class="edge732-ico">' + waSvgNav1145 + '</span><span class="lbl">Chat</span>';
+          var fMove = edgeDock.querySelector('[data-edge-btn="FILL_FORM"]');
+          if (fMove && fMove.nextSibling) edgeDock.insertBefore(existing, fMove.nextSibling);
+          else edgeDock.insertBefore(existing, edgeDock.firstChild);
         }
         if (existing.style.display === 'none') existing.style.display = '';
       }

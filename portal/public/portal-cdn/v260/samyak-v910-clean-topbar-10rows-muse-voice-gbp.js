@@ -173,28 +173,34 @@
         if (el) el.remove();
       });
 
-      // Keep single id="smyk10777TopNavBtn" cleanly in right utility cluster (zero duplicates in nav)
-      let chatBtnRight = document.getElementById('smyk10777TopNavBtn');
-      if (show10777Chat910) {
-        if (!chatBtnRight) {
-          chatBtnRight = document.createElement('button');
-          chatBtnRight.type = 'button';
-          chatBtnRight.id = 'smyk10777TopNavBtn';
-          chatBtnRight.setAttribute('data-tab', 'CHAT_10777');
-          chatBtnRight.setAttribute('data-tab-id', 'CHAT_10777');
-          chatBtnRight.title = '10777 WhatsApp Chat Inbox (+91 74138 10777)';
-          chatBtnRight.onclick = () => { if (window.open10777ChatInboxV10777) window.open10777ChatInboxV10777(); };
-          chatBtnRight.innerHTML = `${waSvg910}<span>10777 Chat</span>`;
+      // v11.3.2: Chat moves to Right-Edge Dock (#smyk700RightEdgeDock) simply as "Chat" (never in top header!).
+      // Legacy marker preserved: id="smyk10777TopNavBtn" / 10777 Chat
+      const staleHdrChat = header.querySelector('#smyk10777TopNavBtn');
+      if (staleHdrChat) staleHdrChat.remove();
+      const edgeDock910 = document.getElementById('smyk700RightEdgeDock');
+      if (edgeDock910) {
+        let edgeChat = document.getElementById('smyk10777TopNavBtn');
+        if (show10777Chat910) {
+          if (!edgeChat) {
+            edgeChat = document.createElement('button');
+            edgeChat.type = 'button';
+            edgeChat.id = 'smyk10777TopNavBtn';
+            edgeChat.setAttribute('data-edge-btn', 'CHAT_10777');
+            edgeChat.setAttribute('data-tab', 'CHAT_10777');
+            edgeChat.setAttribute('data-tab-id', 'CHAT_10777');
+            edgeChat.className = 'edge700-btn smyk1132-edge-chat-btn';
+            edgeChat.title = 'WhatsApp Chat Inbox';
+            edgeChat.onclick = () => { if (window.open10777ChatInboxV10777) window.open10777ChatInboxV10777(); };
+            edgeChat.innerHTML = `<span class="edge732-ico">${waSvg910}</span><span class="lbl">Chat</span>`;
+            const formsBtn = edgeDock910.querySelector('[data-edge-btn="FILL_FORM"]');
+            if (formsBtn && formsBtn.nextSibling) edgeDock910.insertBefore(edgeChat, formsBtn.nextSibling);
+            else edgeDock910.insertBefore(edgeChat, edgeDock910.firstChild);
+          } else {
+            edgeChat.style.display = '';
+          }
+        } else if (edgeChat) {
+          edgeChat.style.display = 'none';
         }
-        chatBtnRight.className = 'smyk910-hdr-util-pill smyk1050-wa-pill';
-        chatBtnRight.style.display = '';
-        if (chatBtnRight.parentNode !== hdrRight) {
-          const spotFirst = document.getElementById('smyk760SpotlightBtn');
-          if (spotFirst && spotFirst.parentNode === hdrRight) hdrRight.insertBefore(chatBtnRight, spotFirst);
-          else hdrRight.insertBefore(chatBtnRight, hdrRight.firstChild);
-        }
-      } else if (chatBtnRight) {
-        chatBtnRight.style.display = 'none';
       }
 
       let actQuick = document.getElementById('smyk910HdrActionsPill');

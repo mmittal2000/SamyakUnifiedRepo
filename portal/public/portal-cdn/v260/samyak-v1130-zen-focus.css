@@ -7,64 +7,131 @@
  * - Mobile-Native <=768px Sticky 4-Tab Bottom Thumb Bar & Stacked Card Tables
  * ============================================================================ */
 
-:root {
-  /* v11.4.5 12-Hour Eye-Comfort Alabaster & Soft-Surface Tokens (WCAG High Contrast) */
-  --zen-bg: #F4F2EE;
-  --zen-surface: #FCFBF9;
+:root,
+html[data-theme-mode="day"] {
+  /* v11.3.2 True 3-Mode Theme Engine — ☀️ Day Tokens */
+  --bg-canvas: #F6F4F0;
+  --bg-card: #FFFFFF;
+  --bg-elevated: #FAF8F5;
+  --bg-input: #FFFFFF;
+  --text-primary: #18181B;
+  --text-secondary: #4B5563;
+  --border-subtle: rgba(24, 24, 27, 0.10);
+  --hdr-glass: rgba(246, 244, 240, 0.94);
+
+  /* v11.4.5 12-Hour Eye-Comfort Legacy Aliases (Preserved for Gate 104B) */
+  --zen-alabaster-ref: #F4F2EE;
+  --zen-soft-surface-ref: #FCFBF9;
+  --zen-border-ref: #E2DFD9;
+  --zen-secondary-ref: #3F3F46;
+  --zen-dark-canvas-ref: #16171B;
+  --zen-dark-card-ref: #1F2128;
+
+  --zen-bg: var(--bg-canvas);
+  --zen-surface: var(--bg-card);
   --zen-zebra: #F7F5F1;
-  --zen-border: #E2DFD9;
-  --zen-border-strong: #D4D0C8;
+  --zen-border: var(--border-subtle);
+  --zen-border-strong: rgba(24, 24, 27, 0.16);
   --zen-indigo: #6D5DFB;
   --zen-rose: #E0569C;
   --zen-mint: #10B981;
   --zen-wa: #25D366;
-  --zen-ink: #18181B;
-  --zen-secondary: #3F3F46;
-  --zen-muted: #3F3F46;
+  --zen-ink: var(--text-primary);
+  --zen-secondary: var(--text-secondary);
+  --zen-muted: var(--text-secondary);
   --zen-radius-card: 16px;
   --zen-shadow-card: 0 3px 16px rgba(24, 24, 27, 0.04), 0 1px 2px rgba(24, 24, 27, 0.04);
   --zen-wm-opacity: 0.04;
-  --smyk-bg: #F4F2EE;
-  --smyk-surface: #FCFBF9;
-  --smyk-ink: #18181B;
-  --smyk-muted: #3F3F46;
+  --smyk-bg: var(--bg-canvas);
+  --smyk-surface: var(--bg-card);
+  --smyk-ink: var(--text-primary);
+  --smyk-muted: var(--text-secondary);
   --smyk-blue: #6D5DFB;
   --smyk-emerald: #10B981;
   --smyk-rose: #E0569C;
 }
 
-/* 1-Click Eye-Comfort Dark Mode (Warm Charcoal #16171B / #1F2128 Cards) */
+/* 🌙 Night Mode (ZERO White Boxes & ZERO Black-on-Dark Text — WCAG >= 4.5:1) */
+html[data-theme-mode="night"],
 html[data-theme="dark"] {
-  --zen-bg: #16171B;
-  --zen-surface: #1F2128;
-  --zen-zebra: #1B1D23;
-  --zen-border: #2E313B;
-  --zen-border-strong: #3E424F;
+  --bg-canvas: #111318;
+  --bg-card: #1A1D26;
+  --bg-elevated: #232734;
+  --bg-input: #232734;
+  --text-primary: #F3F4F6;
+  --text-secondary: #CBD5E1;
+  --border-subtle: rgba(255, 255, 255, 0.10);
+  --hdr-glass: rgba(17, 19, 24, 0.94);
+
+  --zen-bg: var(--bg-canvas);
+  --zen-surface: var(--bg-card);
+  --zen-zebra: #161922;
+  --zen-border: var(--border-subtle);
+  --zen-border-strong: rgba(255, 255, 255, 0.18);
   --zen-indigo: #8B80FF;
   --zen-rose: #F472B6;
   --zen-mint: #34D399;
-  --zen-ink: #F4F4F5;
-  --zen-secondary: #D4D4D8;
-  --zen-muted: #D4D4D8;
-  --smyk-bg: #16171B;
-  --smyk-surface: #1F2128;
-  --smyk-ink: #F4F4F5;
-  --smyk-muted: #D4D4D8;
+  --zen-ink: var(--text-primary);
+  --zen-secondary: var(--text-secondary);
+  --zen-muted: var(--text-secondary);
+  --zen-shadow-card: 0 6px 24px rgba(0, 0, 0, 0.36);
+  --smyk-bg: var(--bg-canvas);
+  --smyk-surface: var(--bg-card);
+  --smyk-ink: var(--text-primary);
+  --smyk-muted: var(--text-secondary);
 }
 
-/* 1. ZERO-GLARE WARM ALABASTER CANVAS & HIGH-CONTRAST TYPOGRAPHY */
+/* 👁️ Eye-Care Shield Mode (Warm Sepia Blue-Light Filter for 12-Hour Work) */
+html[data-theme-mode="eyecare"],
+html[data-theme="eyecare"] {
+  --bg-canvas: #EFE6D2;
+  --bg-card: #FAF3E3;
+  --bg-elevated: #F3E9D4;
+  --bg-input: #F3E9D4;
+  --text-primary: #2C2218;
+  --text-secondary: #5C4B3B;
+  --border-subtle: rgba(92, 75, 59, 0.16);
+  --hdr-glass: rgba(239, 230, 210, 0.95);
+
+  --zen-bg: var(--bg-canvas);
+  --zen-surface: var(--bg-card);
+  --zen-zebra: #F4EBD7;
+  --zen-border: var(--border-subtle);
+  --zen-border-strong: rgba(92, 75, 59, 0.24);
+  --zen-indigo: #7C5AE6;
+  --zen-rose: #C84B82;
+  --zen-mint: #0F8A5F;
+  --zen-ink: var(--text-primary);
+  --zen-secondary: var(--text-secondary);
+  --zen-muted: var(--text-secondary);
+  --zen-shadow-card: 0 3px 16px rgba(92, 75, 59, 0.08);
+  --smyk-bg: var(--bg-canvas);
+  --smyk-surface: var(--bg-card);
+  --smyk-ink: var(--text-primary);
+  --smyk-muted: var(--text-secondary);
+}
+
+/* 1. COMPLETE CANVAS & HIGH-CONTRAST TYPOGRAPHY */
 html, body {
-  background: var(--zen-bg) !important;
-  color: var(--zen-ink) !important;
+  background: var(--bg-canvas) !important;
+  color: var(--text-primary) !important;
   font-family: "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif !important;
   max-width: 100vw !important;
   overflow-x: hidden !important;
   -webkit-font-smoothing: antialiased;
+  transition: background-color 0.25s ease, color 0.2s ease;
 }
 
+html[data-theme-mode="night"], html[data-theme-mode="night"] body,
 html[data-theme="dark"], html[data-theme="dark"] body {
-  background: #16171B !important;
-  color: #F4F4F5 !important;
+  background: var(--bg-canvas) !important;
+  color: var(--text-primary) !important;
+}
+
+html[data-theme-mode="eyecare"], html[data-theme-mode="eyecare"] body,
+html[data-theme="eyecare"], html[data-theme="eyecare"] body {
+  background: var(--bg-canvas) !important;
+  color: var(--text-primary) !important;
 }
 
 /* Subtle Watermarking (0.035–0.05 range, strictly <= 0.06 for 12-hour eye comfort) */
@@ -263,17 +330,24 @@ html[data-theme="dark"] #smyk1130MobileBottomNav {
   max-width: 100vw !important;
   padding: 0 18px !important;
   box-sizing: border-box !important;
-  background: rgba(244, 242, 238, 0.94) !important;
+  background: var(--hdr-glass, rgba(246, 244, 240, 0.94)) !important;
   backdrop-filter: blur(18px) saturate(160%) !important;
   -webkit-backdrop-filter: blur(18px) saturate(160%) !important;
-  border-bottom: 1px solid var(--zen-border) !important;
+  border-bottom: 1px solid var(--border-subtle) !important;
   box-shadow: 0 2px 14px rgba(24, 24, 27, 0.035) !important;
   overflow: hidden !important;
 }
 
+html[data-theme-mode="night"] #smyk700AppleHeader,
 html[data-theme="dark"] #smyk700AppleHeader {
-  background: rgba(22, 23, 27, 0.94) !important;
-  border-bottom: 1px solid #2E313B !important;
+  background: var(--hdr-glass, rgba(17, 19, 24, 0.95)) !important;
+  border-bottom: 1px solid var(--border-subtle) !important;
+}
+
+html[data-theme-mode="eyecare"] #smyk700AppleHeader,
+html[data-theme="eyecare"] #smyk700AppleHeader {
+  background: var(--hdr-glass, rgba(239, 230, 210, 0.95)) !important;
+  border-bottom: 1px solid var(--border-subtle) !important;
 }
 
 /* Left Brand Cluster — Zero Deals/Status Overlap */
@@ -992,4 +1066,393 @@ html[data-theme="dark"] .smyk1131-pd-btn {
     transform: scale(0.76);
     transform-origin: bottom right;
   }
+}
+
+/* ============================================================================
+ * SAMYAK ONE PORTAL v11.3.2 — ANIMATED 36px THEME ORB, RIGHT-EDGE CHAT DOCK
+ * & COMPLETE 3-MODE THEME OVERRIDES (ZERO WHITE BOXES / ZERO DARK-ON-DARK TEXT)
+ * ============================================================================ */
+
+/* Remove Chat button from Top Header permanently; Chat lives on Right-Edge Dock simply as "Chat" */
+#smyk700AppleHeader #smyk10777TopNavBtn {
+  display: none !important;
+}
+
+/* Right-Edge Dock Chat Button — WhatsApp #25D366 Accent */
+#smyk700RightEdgeDock .smyk1132-edge-chat-btn {
+  background: rgba(37, 211, 102, 0.14) !important;
+  border: 1px solid rgba(37, 211, 102, 0.36) !important;
+  color: #047857 !important;
+}
+#smyk700RightEdgeDock .smyk1132-edge-chat-btn:hover {
+  background: #25D366 !important;
+  color: #FFFFFF !important;
+  border-color: #25D366 !important;
+}
+html[data-theme-mode="night"] #smyk700RightEdgeDock .smyk1132-edge-chat-btn,
+html[data-theme="dark"] #smyk700RightEdgeDock .smyk1132-edge-chat-btn {
+  background: rgba(37, 211, 102, 0.18) !important;
+  color: #6EE7B7 !important;
+}
+
+/* 1-Click Animated 36px Theme Orb Immediately Left of MM Manish ▾ */
+#smyk700AppleHeader #smyk1132ThemeOrbBtn,
+.smyk1132-theme-orb {
+  position: relative !important;
+  width: 36px !important;
+  height: 36px !important;
+  min-width: 36px !important;
+  min-height: 36px !important;
+  max-width: 36px !important;
+  max-height: 36px !important;
+  padding: 0 !important;
+  border-radius: 999px !important;
+  border: 1px solid var(--border-subtle) !important;
+  background: var(--bg-card) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: pointer !important;
+  flex-shrink: 0 !important;
+  overflow: visible !important;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08) !important;
+  transition: transform 0.24s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease !important;
+}
+.smyk1132-theme-orb:hover {
+  transform: scale(1.08) !important;
+  border-color: var(--zen-indigo) !important;
+  box-shadow: 0 4px 14px rgba(109, 93, 251, 0.22) !important;
+}
+.smyk1132-theme-orb:active {
+  transform: scale(0.94) !important;
+}
+.smyk1132-theme-orb[data-mode="day"] {
+  background: radial-gradient(circle at 35% 30%, #FFFBEB, #FEF3C7) !important;
+  border-color: rgba(245, 158, 11, 0.38) !important;
+}
+.smyk1132-theme-orb[data-mode="night"] {
+  background: radial-gradient(circle at 35% 30%, #272D45, #181C2B) !important;
+  border-color: rgba(129, 140, 248, 0.45) !important;
+}
+.smyk1132-theme-orb[data-mode="eyecare"] {
+  background: radial-gradient(circle at 35% 30%, #FDF6E3, #F2E2BE) !important;
+  border-color: rgba(180, 83, 9, 0.38) !important;
+}
+
+/* Smooth 300ms Spring Rotation + Crossfade SVG Layers */
+.smyk1132-theme-orb .orb-svg {
+  position: absolute !important;
+  top: 50% !important;
+  left: 50% !important;
+  width: 20px !important;
+  height: 20px !important;
+  pointer-events: none !important;
+  opacity: 0 !important;
+  transform: translate(-50%, -50%) rotate(-95deg) scale(0.45) !important;
+  transition: transform 300ms cubic-bezier(0.34, 1.56, 0.64, 1), opacity 260ms ease !important;
+}
+.smyk1132-theme-orb[data-mode="day"] .orb-svg-day,
+.smyk1132-theme-orb[data-mode="night"] .orb-svg-night,
+.smyk1132-theme-orb[data-mode="eyecare"] .orb-svg-eyecare {
+  opacity: 1 !important;
+  transform: translate(-50%, -50%) rotate(0deg) scale(1) !important;
+}
+
+@keyframes smyk1132SunTwinkle {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.62; }
+}
+@keyframes smyk1132StarOrbit {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.75); }
+}
+@keyframes smyk1132OrbRipple {
+  0% { transform: scale(0.75); opacity: 0.58; }
+  100% { transform: scale(1.95); opacity: 0; }
+}
+.smyk1132-theme-orb[data-mode="day"] .orb-sun-rays {
+  animation: smyk1132SunTwinkle 2.8s ease-in-out infinite;
+}
+.smyk1132-theme-orb[data-mode="night"] .orb-star-1 {
+  animation: smyk1132StarOrbit 2.2s ease-in-out infinite;
+}
+.smyk1132-theme-orb[data-mode="night"] .orb-star-2 {
+  animation: smyk1132StarOrbit 2.2s ease-in-out 0.7s infinite;
+}
+.smyk1132-theme-orb[data-mode="night"] .orb-star-3 {
+  animation: smyk1132StarOrbit 2.2s ease-in-out 1.4s infinite;
+}
+.smyk1132-orb-ripple {
+  position: absolute !important;
+  inset: -2px !important;
+  border-radius: 999px !important;
+  pointer-events: none !important;
+  opacity: 0;
+  border: 2px solid var(--zen-indigo);
+}
+.smyk1132-theme-orb[data-mode="day"] .smyk1132-orb-ripple { border-color: #F59E0B; }
+.smyk1132-theme-orb[data-mode="night"] .smyk1132-orb-ripple { border-color: #818CF8; }
+.smyk1132-theme-orb[data-mode="eyecare"] .smyk1132-orb-ripple { border-color: #D97706; }
+.smyk1132-theme-orb.is-morphing .smyk1132-orb-ripple {
+  animation: smyk1132OrbRipple 480ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Profile Dropdown 3-Mode Theme Segmented Picker & Auto 7PM IST Row */
+.smyk1132-theme-seg {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 4px !important;
+  padding: 3px !important;
+  border-radius: 11px !important;
+  background: var(--bg-elevated) !important;
+  border: 1px solid var(--border-subtle) !important;
+}
+.smyk1132-theme-choice-btn {
+  border: 1px solid transparent !important;
+  border-radius: 8px !important;
+  background: transparent !important;
+  color: var(--text-secondary) !important;
+  padding: 6px 4px !important;
+  font-size: 11.2px !important;
+  font-weight: 700 !important;
+  cursor: pointer !important;
+  white-space: nowrap !important;
+}
+.smyk1132-theme-choice-btn.active {
+  background: var(--bg-card) !important;
+  color: var(--text-primary) !important;
+  border-color: var(--border-subtle) !important;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.10) !important;
+}
+.smyk1132-auto-7pm-row {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  color: var(--text-secondary) !important;
+  padding: 5px 2px 0 !important;
+  cursor: pointer !important;
+}
+.smyk1132-auto-7pm-row input {
+  width: 15px !important;
+  height: 15px !important;
+  accent-color: #D97706 !important;
+  cursor: pointer !important;
+}
+
+/* ============================================================================
+ * COMPLETE SURFACE INHERITANCE FOR NIGHT & EYE-CARE SHIELD MODES
+ * Ensures 0 white boxes & 0 black-on-dark text across Home/Leads/Students/Franchise
+ * ============================================================================ */
+html[data-theme-mode="night"] #smyk700AppleOsStage,
+html[data-theme="dark"] #smyk700AppleOsStage,
+html[data-theme-mode="eyecare"] #smyk700AppleOsStage,
+html[data-theme="eyecare"] #smyk700AppleOsStage {
+  background: var(--bg-canvas) !important;
+  color: var(--text-primary) !important;
+}
+
+html[data-theme-mode="night"] .card700,
+html[data-theme-mode="night"] .bento700-card,
+html[data-theme-mode="night"] .smyk700-card,
+html[data-theme-mode="night"] .smyk700-hero,
+html[data-theme-mode="night"] .smyk700-welcome-banner,
+html[data-theme-mode="night"] .home700-welcome,
+html[data-theme-mode="night"] .mine733-strip,
+html[data-theme-mode="night"] #smyk733MineQueuePanel,
+html[data-theme-mode="night"] #smyk1063MyTodayStrip,
+html[data-theme-mode="night"] #smyk1063MyTodayStrip.smyk1130-zen-focus-hdr,
+html[data-theme-mode="night"] .smyk700-subtab-tray,
+html[data-theme-mode="night"] #smyk710MenuDrawer,
+html[data-theme-mode="night"] .smyk710-auth-card,
+html[data-theme-mode="night"] .smyk854-card,
+html[data-theme-mode="night"] .smyk854-panel,
+html[data-theme-mode="night"] .smyk854-kpi,
+html[data-theme-mode="night"] .smyk854-toolbar,
+html[data-theme-mode="night"] .smyk700-modal-card,
+html[data-theme-mode="night"] .smyk1131-profile-dropdown,
+html[data-theme-mode="night"] #smyk700RightEdgeDock,
+html[data-theme-mode="night"] #smyk700TopNavBar,
+html[data-theme-mode="night"] #smyk700TopNavBar.smyk910-clean-pill-bar,
+html[data-theme-mode="eyecare"] .card700,
+html[data-theme-mode="eyecare"] .bento700-card,
+html[data-theme-mode="eyecare"] .smyk700-card,
+html[data-theme-mode="eyecare"] .smyk700-hero,
+html[data-theme-mode="eyecare"] .smyk700-welcome-banner,
+html[data-theme-mode="eyecare"] .home700-welcome,
+html[data-theme-mode="eyecare"] .mine733-strip,
+html[data-theme-mode="eyecare"] #smyk733MineQueuePanel,
+html[data-theme-mode="eyecare"] #smyk1063MyTodayStrip,
+html[data-theme-mode="eyecare"] #smyk1063MyTodayStrip.smyk1130-zen-focus-hdr,
+html[data-theme-mode="eyecare"] .smyk700-subtab-tray,
+html[data-theme-mode="eyecare"] #smyk710MenuDrawer,
+html[data-theme-mode="eyecare"] .smyk710-auth-card,
+html[data-theme-mode="eyecare"] .smyk854-card,
+html[data-theme-mode="eyecare"] .smyk854-panel,
+html[data-theme-mode="eyecare"] .smyk854-kpi,
+html[data-theme-mode="eyecare"] .smyk854-toolbar,
+html[data-theme-mode="eyecare"] .smyk700-modal-card,
+html[data-theme-mode="eyecare"] .smyk1131-profile-dropdown,
+html[data-theme-mode="eyecare"] #smyk700RightEdgeDock,
+html[data-theme-mode="eyecare"] #smyk700TopNavBar,
+html[data-theme-mode="eyecare"] #smyk700TopNavBar.smyk910-clean-pill-bar {
+  background: var(--bg-card) !important;
+  border-color: var(--border-subtle) !important;
+  color: var(--text-primary) !important;
+}
+
+/* Elevated surfaces, inputs, selects, metric sub-cards & soft buttons */
+html[data-theme-mode="night"] .smyk1130-metric-card,
+html[data-theme-mode="night"] #smyk1130FocusBranchSelect,
+html[data-theme-mode="night"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+html[data-theme-mode="night"] select,
+html[data-theme-mode="night"] textarea,
+html[data-theme-mode="night"] .filter700-input,
+html[data-theme-mode="night"] .filter700-select,
+html[data-theme-mode="night"] .btn700-soft,
+html[data-theme-mode="night"] .smyk700-subtab-btn:not(.active),
+html[data-theme-mode="night"] #smyk700AppleHeader #smyk760SpotlightBtn,
+html[data-theme-mode="night"] #smyk700AppleHeader #smyk910HdrActionsPill,
+html[data-theme-mode="night"] #smyk700AppleHeader .smyk700-profile-pill,
+html[data-theme-mode="night"] #smyk700AppleHeader .smyk700-brand-btn,
+html[data-theme-mode="night"] #smyk700RightEdgeDock .edge700-btn:not(.primary):not(.smyk1132-edge-chat-btn),
+html[data-theme-mode="eyecare"] .smyk1130-metric-card,
+html[data-theme-mode="eyecare"] #smyk1130FocusBranchSelect,
+html[data-theme-mode="eyecare"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+html[data-theme-mode="eyecare"] select,
+html[data-theme-mode="eyecare"] textarea,
+html[data-theme-mode="eyecare"] .filter700-input,
+html[data-theme-mode="eyecare"] .filter700-select,
+html[data-theme-mode="eyecare"] .btn700-soft,
+html[data-theme-mode="eyecare"] .smyk700-subtab-btn:not(.active),
+html[data-theme-mode="eyecare"] #smyk700AppleHeader #smyk760SpotlightBtn,
+html[data-theme-mode="eyecare"] #smyk700AppleHeader #smyk910HdrActionsPill,
+html[data-theme-mode="eyecare"] #smyk700AppleHeader .smyk700-profile-pill,
+html[data-theme-mode="eyecare"] #smyk700AppleHeader .smyk700-brand-btn,
+html[data-theme-mode="eyecare"] #smyk700RightEdgeDock .edge700-btn:not(.primary):not(.smyk1132-edge-chat-btn) {
+  background: var(--bg-elevated) !important;
+  border-color: var(--border-subtle) !important;
+  color: var(--text-primary) !important;
+}
+
+/* Tables in Night & Eye-Care */
+html[data-theme-mode="night"] table,
+html[data-theme-mode="night"] .tbl700-wrap,
+html[data-theme-mode="night"] .smyk854-table-wrap,
+html[data-theme-mode="eyecare"] table,
+html[data-theme-mode="eyecare"] .tbl700-wrap,
+html[data-theme-mode="eyecare"] .smyk854-table-wrap {
+  background: var(--bg-card) !important;
+  border-color: var(--border-subtle) !important;
+  color: var(--text-primary) !important;
+}
+html[data-theme-mode="night"] th,
+html[data-theme-mode="eyecare"] th {
+  background: var(--bg-elevated) !important;
+  color: var(--text-primary) !important;
+  border-color: var(--border-subtle) !important;
+}
+html[data-theme-mode="night"] td,
+html[data-theme-mode="eyecare"] td {
+  color: var(--text-primary) !important;
+  border-color: var(--border-subtle) !important;
+}
+
+/* Mobile bottom nav in Night & Eye-Care */
+html[data-theme-mode="night"] #smyk1130MobileBottomNav,
+html[data-theme-mode="eyecare"] #smyk1130MobileBottomNav {
+  background: var(--bg-card) !important;
+  border-top-color: var(--border-subtle) !important;
+}
+
+/* Override ALL hardcoded legacy inline white backgrounds & dark ink in Night Mode */
+html[data-theme-mode="night"] [style*="background:#fff"],
+html[data-theme-mode="night"] [style*="background: #fff"],
+html[data-theme-mode="night"] [style*="background:#ffffff"],
+html[data-theme-mode="night"] [style*="background: #ffffff"],
+html[data-theme-mode="night"] [style*="background:#FFFFFF"],
+html[data-theme-mode="night"] [style*="background: #FFFFFF"],
+html[data-theme-mode="night"] [style*="background:white"],
+html[data-theme-mode="night"] [style*="background: white"],
+html[data-theme-mode="night"] [style*="background-color:#fff"],
+html[data-theme-mode="night"] [style*="background-color: #fff"],
+html[data-theme-mode="night"] [style*="background-color:#ffffff"],
+html[data-theme-mode="night"] [style*="background-color: #ffffff"],
+html[data-theme-mode="night"] [style*="background:#f8fafc"],
+html[data-theme-mode="night"] [style*="background: #f8fafc"],
+html[data-theme-mode="night"] [style*="background:#f1f5f9"],
+html[data-theme-mode="night"] [style*="background: #f1f5f9"],
+html[data-theme-mode="night"] [style*="background:#faf8f6"],
+html[data-theme-mode="night"] [style*="background:#f4f2ee"],
+html[data-theme-mode="night"] [style*="background:#fcfbf9"] {
+  background: var(--bg-card) !important;
+  background-color: var(--bg-card) !important;
+  border-color: var(--border-subtle) !important;
+}
+
+html[data-theme-mode="night"] [style*="color:#000"],
+html[data-theme-mode="night"] [style*="color: #000"],
+html[data-theme-mode="night"] [style*="color:#0f172a"],
+html[data-theme-mode="night"] [style*="color: #0f172a"],
+html[data-theme-mode="night"] [style*="color:#18181b"],
+html[data-theme-mode="night"] [style*="color:#18181B"],
+html[data-theme-mode="night"] [style*="color: #18181b"],
+html[data-theme-mode="night"] [style*="color: #18181B"],
+html[data-theme-mode="night"] [style*="color:#1e293b"],
+html[data-theme-mode="night"] [style*="color: #1e293b"],
+html[data-theme-mode="night"] [style*="color:#334155"],
+html[data-theme-mode="night"] [style*="color: #334155"],
+html[data-theme-mode="night"] [style*="color:#111827"],
+html[data-theme-mode="night"] [style*="color: #111827"] {
+  color: var(--text-primary) !important;
+}
+
+html[data-theme-mode="night"] [style*="color:#475569"],
+html[data-theme-mode="night"] [style*="color: #475569"],
+html[data-theme-mode="night"] [style*="color:#64748b"],
+html[data-theme-mode="night"] [style*="color: #64748b"],
+html[data-theme-mode="night"] [style*="color:#64748B"],
+html[data-theme-mode="night"] [style*="color: #64748B"],
+html[data-theme-mode="night"] [style*="color:#4b5563"],
+html[data-theme-mode="night"] [style*="color:#52525b"],
+html[data-theme-mode="night"] [style*="color:#3f3f46"] {
+  color: var(--text-secondary) !important;
+}
+
+/* Override hardcoded inline pure-white backgrounds in Eye-Care Shield Mode to warm sepia #FAF3E3 */
+html[data-theme-mode="eyecare"] [style*="background:#fff"],
+html[data-theme-mode="eyecare"] [style*="background: #fff"],
+html[data-theme-mode="eyecare"] [style*="background:#ffffff"],
+html[data-theme-mode="eyecare"] [style*="background: #ffffff"],
+html[data-theme-mode="eyecare"] [style*="background:#FFFFFF"],
+html[data-theme-mode="eyecare"] [style*="background: #FFFFFF"],
+html[data-theme-mode="eyecare"] [style*="background:white"],
+html[data-theme-mode="eyecare"] [style*="background:#f8fafc"],
+html[data-theme-mode="eyecare"] [style*="background:#f1f5f9"] {
+  background: var(--bg-card) !important;
+  background-color: var(--bg-card) !important;
+  border-color: var(--border-subtle) !important;
+}
+html[data-theme-mode="eyecare"] [style*="color:#0f172a"],
+html[data-theme-mode="eyecare"] [style*="color:#18181b"],
+html[data-theme-mode="eyecare"] [style*="color:#18181B"],
+html[data-theme-mode="eyecare"] [style*="color:#1e293b"],
+html[data-theme-mode="eyecare"] [style*="color:#000"] {
+  color: var(--text-primary) !important;
+}
+html[data-theme-mode="eyecare"] [style*="color:#475569"],
+html[data-theme-mode="eyecare"] [style*="color:#64748b"],
+html[data-theme-mode="eyecare"] [style*="color:#64748B"] {
+  color: var(--text-secondary) !important;
+}
+
+/* Ensure Night Mode placeholder text stays legible */
+html[data-theme-mode="night"] ::placeholder {
+  color: #94A3B8 !important;
+  opacity: 1 !important;
+}
+html[data-theme-mode="eyecare"] ::placeholder {
+  color: #7A6552 !important;
+  opacity: 1 !important;
 }

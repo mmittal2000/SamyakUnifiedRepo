@@ -17324,6 +17324,7 @@ class SanityRunner:
                 self.run_gate_93_v1080()
                 self.run_gate_94_v1090_academics_networth()
                 self.run_gate_102_v1130_zen_focus()
+                self.run_gate_102b_v1132_theme_engine()
                 self.run_gate_104b_v1145()
                 self.run_gate_105_v1160()
                 self.run_gate_96_v1099()
@@ -18354,12 +18355,12 @@ class SanityRunner:
             nav_btn_cnt = len(re.findall(r'<button\b', nav_m.group(1))) if nav_m else 99
             admin_in_nav = bool(nav_m and 'data-tab="ADMIN"' in nav_m.group(1))
             right_m = re.search(r'<div class="smyk700-hdr-right">(.*?)</div>', html_s, re.S)
-            chat_in_right = bool(right_m and 'smyk10777TopNavBtn' in right_m.group(1) and '#25D366' in right_m.group(1))
+            orb_in_right = bool(right_m and 'smyk1132ThemeOrbBtn' in right_m.group(1) and 'smyk10777TopNavBtn' not in right_m.group(1))
             self.record(
                 "G102-V1130-ZEN-FOCUS-UI-ZERO-OVERLAP",
-                "Live SSR Shell Loads v11.3.1 Zen CSS, Restores Admin in <=5 Top-Nav & Places 10777 Chat in Right Utility Cluster",
-                st_html == 200 and "samyak-v1130-zen-focus.css" in html_s and nav_btn_cnt <= 5 and admin_in_nav and chat_in_right,
-                f"html={st_html}, navBtns={nav_btn_cnt}, adminInNav={admin_in_nav}, chatInRight={chat_in_right}",
+                "Live SSR Shell Loads v11.3.2 Zen CSS, Restores Admin in <=5 Top-Nav & Places Animated Theme Orb in Right Cluster (No Top Chat)",
+                st_html == 200 and "samyak-v1130-zen-focus.css" in html_s and nav_btn_cnt <= 5 and admin_in_nav and orb_in_right,
+                f"html={st_html}, navBtns={nav_btn_cnt}, adminInNav={admin_in_nav}, orbInRight={orb_in_right}",
                 (time.time() - t102_1) * 1000.0,
             )
 
@@ -18403,6 +18404,45 @@ class SanityRunner:
             )
         except Exception as e102:
             self.record("G102-V1130-ZEN-FOCUS-UI-ZERO-OVERLAP", "Gate 102 v11.3.0 Zen & Focus Suite", False, str(e102))
+
+    def run_gate_102b_v1132_theme_engine(self):
+        print("\n=== GATE 102B: Samyak v11.3.2 True 3-Mode Theme Engine (Day | Night | Eye-Care), Animated Theme Orb & Right-Edge Chat ===")
+        try:
+            t1 = time.time()
+            st_c, _, cb, _ = self.http_get("/portal-cdn/v260/samyak-v1130-zen-focus.css?v=11320")
+            cs = cb.decode("utf-8", errors="ignore") if st_c == 200 else ""
+            tokens_ok = all(tok in cs for tok in (
+                "--bg-canvas: #F6F4F0", "--bg-card: #FFFFFF", "--text-primary: #18181B", "--text-secondary: #4B5563",
+                "--bg-canvas: #111318", "--bg-card: #1A1D26", "--bg-elevated: #232734", "--text-primary: #F3F4F6", "--text-secondary: #CBD5E1",
+                "--bg-canvas: #EFE6D2", "--bg-card: #FAF3E3", "--bg-elevated: #F3E9D4", "--text-primary: #2C2218", "--text-secondary: #5C4B3B",
+                "smyk1132ThemeOrbBtn", "smyk1132OrbRipple", "smyk1132-edge-chat-btn",
+                'html[data-theme-mode="night"] [style*="background:#fff"]',
+                'html[data-theme-mode="night"] [style*="color:#000"]'
+            ))
+            self.record(
+                "G102B-V1132-3MODE-THEME-ORB-CHAT",
+                "Live CSS Serves Complete Day/Night/Eye-Care Tokens, 36px Animated Orb & Zero-White-Box Night Overrides",
+                st_c == 200 and tokens_ok,
+                f"css={st_c}, bytes={len(cb)}, tokensOk={tokens_ok}",
+                (time.time() - t1) * 1000.0,
+            )
+
+            t2 = time.time()
+            st_j, _, jb, _ = self.http_get("/portal-cdn/v260/samyak-v700-apple-os.js?v=9700&b=9998&z=1001&r=11320")
+            js = jb.decode("utf-8", errors="ignore") if st_j == 200 else ""
+            js_ok = all(tok in js for tok in (
+                "cycleThemeModeV1132", "applyThemeModeV1132", "smyk_theme_mode",
+                "smyk_auto_eyecare_7pm_ist", "smyk1132ThemeOrbBtn", "smyk1132-edge-chat-btn", '<span class="lbl">Chat</span>'
+            ))
+            self.record(
+                "G102B-V1132-3MODE-THEME-ORB-CHAT",
+                "Live v700 JS Wires 1-Click 3-Mode Cycle, Auto Eye-Care 7 PM IST & Right-Edge Chat Dock Without 10777",
+                st_j == 200 and js_ok,
+                f"v700={st_j}, jsOk={js_ok}",
+                (time.time() - t2) * 1000.0,
+            )
+        except Exception as e102b:
+            self.record("G102B-V1132-3MODE-THEME-ORB-CHAT", "Gate 102B v11.3.2 Suite", False, str(e102b))
 
     def run_gate_104b_v1145(self):
         print("\n=== GATE 104B: Samyak v11.4.5 (12-Hour Eye-Comfort, Lighter Watermark <=0.06, WA SVG 100dvh Mobile Chat & 4-Number WATI Hub) ===")
@@ -19053,12 +19093,13 @@ def main():
     ap.add_argument("--gate98-only", action="store_true", help="Run Gate 98 (v11.0.0 Unified HR, Leaves & SMART Goal Appraisals) live checks only")
     ap.add_argument("--gate99-only", action="store_true", help="Run Gate 99 (v11.0.1 Legal Letter Vault & Acknowledgment) live checks only")
     ap.add_argument("--gate102-only", action="store_true", help="Run Gate 102 (v11.3.0 Zen & Focus) live checks only")
+    ap.add_argument("--gate102b-only", action="store_true", help="Run Gate 102B (v11.3.2 3-Mode Theme Engine & Right-Edge Chat) live checks only")
     ap.add_argument("--gate104b-only", action="store_true", help="Run Gate 104B (v11.4.5 Eye-Comfort & 4-Channel WATI Hub) live checks only")
     ap.add_argument("--gate105-only", action="store_true", help="Run Gate 105 (v11.6.0 Immutable Financial Ledger & 20-Parallel Burst) live checks only")
     args = ap.parse_args()
 
     run_local = args.local or args.all
-    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate93_only) and (not args.gate94_only) and (not args.gate95_only) and (not args.gate96_only) and (not args.gate97_only) and (not args.gate98_only) and (not args.gate99_only) and (not args.gate102_only) and (not args.gate104b_only) and (not args.gate105_only)
+    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate93_only) and (not args.gate94_only) and (not args.gate95_only) and (not args.gate96_only) and (not args.gate97_only) and (not args.gate98_only) and (not args.gate99_only) and (not args.gate102_only) and (not args.gate102b_only) and (not args.gate104b_only) and (not args.gate105_only)
 
     runner = SanityRunner(base_url=args.url, work_dir=args.dir, fail_fast=args.fail_fast, max_request_timeout_s=args.max_timeout, parallel_workers=args.workers)
     if run_local:
@@ -19089,6 +19130,8 @@ def main():
         runner.run_gate_99_v1101_legal_vault()
     elif args.gate102_only:
         runner.run_gate_102_v1130_zen_focus()
+    elif args.gate102b_only:
+        runner.run_gate_102b_v1132_theme_engine()
     elif args.gate104b_only:
         runner.run_gate_104b_v1145()
     elif args.gate105_only:

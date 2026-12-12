@@ -27,18 +27,18 @@ function test(name, fn) {
 
 console.log('\n=== GATE 102 (v11.3.0 ZEN & FOCUS UI/UX OVERHAUL) LOCAL SUITE ===');
 
-test('102.1 SSR shell loads samyak-v1130-zen-focus.css, restores Admin in <=5 top nav & places 10777 Chat in right cluster', () => {
+test('102.1 SSR shell loads samyak-v1130-zen-focus.css, restores Admin in <=5 top nav, places animated Theme Orb in right cluster & removes Chat from top header', () => {
   assert(/samyak-v1130-zen-focus\.css\?v=11\d+/.test(ssr), 'Missing v1130+ CSS link in SSR HTML');
   assert(css.includes('#smyk700TopNavBar #smyk970QuickLeadPlusBtn'), 'Missing +Lead top-nav suppression');
-  assert(/samyak-v700-apple-os\.js\?v=9700&b=9998&z=1001&r=11\d+/.test(ssr), 'Missing r=11310+ cache-bust on v700 JS');
+  assert(/samyak-v700-apple-os\.js\?v=9700&b=9998&z=1001&r=11\d+/.test(ssr), 'Missing r=11320+ cache-bust on v700 JS');
   const navMatch = ssr.match(/<nav[^>]*id="smyk700TopNavBar"[^>]*>([\s\S]*?)<\/nav>/);
   assert(navMatch, 'Missing #smyk700TopNavBar in SSR');
   const btnCount = (navMatch[1].match(/<button\b/g) || []).length;
   assert(btnCount <= 5, `SSR nav has ${btnCount} buttons, must be <= 5`);
   assert(navMatch[1].includes('data-tab="ADMIN"') && navMatch[1].includes('>Admin<'), 'Admin tab must be restored in primary top nav');
-  assert(!navMatch[1].includes('smyk10777TopNavBtn'), '10777 Chat must live in right utility cluster, not top nav');
+  assert(!navMatch[1].includes('smyk10777TopNavBtn'), 'Chat must live on Right-Edge Dock, not top nav');
   const rightMatch = ssr.match(/<div class="smyk700-hdr-right">([\s\S]*?)<\/div>/);
-  assert(rightMatch && rightMatch[1].includes('smyk10777TopNavBtn') && rightMatch[1].includes('#25D366'), 'Right utility cluster must contain 10777 Chat with #25D366 WA icon');
+  assert(rightMatch && !rightMatch[1].includes('smyk10777TopNavBtn') && rightMatch[1].includes('smyk1132ThemeOrbBtn'), 'Right utility cluster must host animated Theme Orb & zero top-bar Chat button');
 });
 
 test('102.2 Header collision fixes & v11.3.1 5-item CMD/Admin nav (Leads|Students|Franchise|Admin|Menu)', () => {

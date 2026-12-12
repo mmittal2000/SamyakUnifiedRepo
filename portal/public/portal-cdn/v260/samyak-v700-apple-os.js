@@ -64,25 +64,112 @@
     (document.head || document.documentElement).appendChild(st);
   })();
 
-  const WA_BUBBLE_SVG_1145 = '<svg class="smyk1145-wa-svg" viewBox="0 0 32 32" width="16" height="16" aria-hidden="true"><path fill="#25D366" d="M16 2.5C8.55 2.5 2.5 8.46 2.5 15.8c0 2.58.75 5.08 2.16 7.22L3 29.5l6.7-1.74A13.62 13.62 0 0 0 16 29.1c7.45 0 13.5-5.96 13.5-13.3C29.5 8.46 23.45 2.5 16 2.5z"/><path fill="#ffffff" d="M22.42 19.35c-.31-.16-1.85-.91-2.14-1.01-.29-.11-.5-.16-.71.16-.21.31-.81 1.01-.99 1.22-.18.21-.37.24-.68.08-.31-.16-1.32-.48-2.51-1.54-.93-.82-1.56-1.84-1.74-2.15-.18-.31-.02-.48.14-.64.14-.14.31-.37.47-.55.16-.18.21-.31.31-.52.1-.21.05-.39-.03-.55-.08-.16-.71-1.71-.97-2.34-.26-.62-.52-.54-.71-.55h-.6c-.21 0-.55.08-.84.39-.29.31-1.1 1.07-1.1 2.61s1.13 3.03 1.29 3.24c.16.21 2.22 3.39 5.38 4.75.75.32 1.34.52 1.8.66.76.24 1.44.21 1.99.13.61-.09 1.85-.76 2.11-1.49.26-.73.26-1.36.18-1.49-.08-.13-.29-.21-.6-.37z"/></svg>';
-  // Restore persisted v11.4.5 12-Hour Eye-Comfort Dark Mode & Comfort|Compact table density
-  try {
-    const savedTheme1145 = window.localStorage.getItem('smyk1145_eye_comfort_theme');
-    if (savedTheme1145 === 'dark' || savedTheme1145 === 'light') {
-      document.documentElement.setAttribute('data-theme', savedTheme1145);
+  const WA_BUBBLE_SVG_1145 = '<svg class="smyk1145-wa-svg" viewBox="0 0 32 32" width="18" height="18" aria-hidden="true"><path fill="#25D366" d="M16 2.5C8.55 2.5 2.5 8.46 2.5 15.8c0 2.58.75 5.08 2.16 7.22L3 29.5l6.7-1.74A13.62 13.62 0 0 0 16 29.1c7.45 0 13.5-5.96 13.5-13.3C29.5 8.46 23.45 2.5 16 2.5z"/><path fill="#ffffff" d="M22.42 19.35c-.31-.16-1.85-.91-2.14-1.01-.29-.11-.5-.16-.71.16-.21.31-.81 1.01-.99 1.22-.18.21-.37.24-.68.08-.31-.16-1.32-.48-2.51-1.54-.93-.82-1.56-1.84-1.74-2.15-.18-.31-.02-.48.14-.64.14-.14.31-.37.47-.55.16-.18.21-.31.31-.52.1-.21.05-.39-.03-.55-.08-.16-.71-1.71-.97-2.34-.26-.62-.52-.54-.71-.55h-.6c-.21 0-.55.08-.84.39-.29.31-1.1 1.07-1.1 2.61s1.13 3.03 1.29 3.24c.16.21 2.22 3.39 5.38 4.75.75.32 1.34.52 1.8.66.76.24 1.44.21 1.99.13.61-.09 1.85-.76 2.11-1.49.26-.73.26-1.36.18-1.49-.08-.13-.29-.21-.6-.37z"/></svg>';
+  const THEME_ORB_SVGS_1132 =
+    '<span class="smyk1132-orb-ripple" aria-hidden="true"></span>' +
+    '<svg class="orb-svg orb-svg-day" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="4.6" fill="#F59E0B"/><g stroke="#FBBF24" stroke-width="2" stroke-linecap="round" class="orb-sun-rays"><line x1="12" y1="2.2" x2="12" y2="4.6"/><line x1="12" y1="19.4" x2="12" y2="21.8"/><line x1="2.2" y1="12" x2="4.6" y2="12"/><line x1="19.4" y1="12" x2="21.8" y2="12"/><line x1="5.1" y1="5.1" x2="6.8" y2="6.8"/><line x1="17.2" y1="17.2" x2="18.9" y2="18.9"/><line x1="18.9" y1="5.1" x2="17.2" y2="6.8"/><line x1="6.8" y1="17.2" x2="5.1" y2="18.9"/></g></svg>' +
+    '<svg class="orb-svg orb-svg-night" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M19.2 14.8A7.6 7.6 0 0 1 9.2 4.8a7.8 7.8 0 1 0 10 10z" fill="#818CF8"/><circle class="orb-star orb-star-1" cx="17.5" cy="5.5" r="1.2" fill="#E0E7FF"/><circle class="orb-star orb-star-2" cx="20.4" cy="9.2" r="0.9" fill="#C7D2FE"/><circle class="orb-star orb-star-3" cx="14.5" cy="3.8" r="0.8" fill="#FDE68A"/></svg>' +
+    '<svg class="orb-svg orb-svg-eyecare" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 2.8L4.8 5.8v5.6c0 4.6 3.1 8.6 7.2 9.8 4.1-1.2 7.2-5.2 7.2-9.8V5.8L12 2.8z" fill="#D97706" opacity="0.22" stroke="#B45309" stroke-width="1.7"/><path d="M7.4 11.8c1.2-2 2.8-3 4.6-3s3.4 1 4.6 3c-1.2 2-2.8 3-4.6 3s-3.4-1-4.6-3z" fill="#FAF3E3" stroke="#92400E" stroke-width="1.5"/><circle cx="12" cy="11.8" r="1.7" fill="#B45309"/></svg>';
+
+  const THEME_MODES_1132 = ['day', 'night', 'eyecare'];
+  const THEME_META_1132 = {
+    day: { label: '☀️ Day', short: 'Day', tip: 'Theme: Day · Click for Night / Eye-Care', dataTheme: 'light' },
+    night: { label: '🌙 Night', short: 'Night', tip: 'Theme: Night · Click for Eye-Care Shield', dataTheme: 'dark' },
+    eyecare: { label: '👁️ Eye-Care', short: 'Eye-Care Shield', tip: 'Theme: Eye-Care Shield · Click for Day', dataTheme: 'eyecare' }
+  };
+
+  function getIstHour1132() {
+    try { return new Date(Date.now() + 19800000).getUTCHours(); } catch (_e) { return 12; }
+  }
+
+  function normalizeThemeMode1132(raw) {
+    const v = String(raw || '').toLowerCase().trim();
+    if (v === 'night' || v === 'dark') return 'night';
+    if (v === 'eyecare' || v === 'eye-care' || v === 'sepia') return 'eyecare';
+    return 'day';
+  }
+
+  window.getThemeModeV1132 = function () {
+    const curAttr = document.documentElement.getAttribute('data-theme-mode');
+    if (curAttr && THEME_META_1132[curAttr]) return curAttr;
+    try {
+      const saved = window.localStorage.getItem('smyk_theme_mode');
+      if (saved) return normalizeThemeMode1132(saved);
+      const legacy = window.localStorage.getItem('smyk1145_eye_comfort_theme');
+      if (legacy === 'dark') return 'night';
+      const auto7pm = window.localStorage.getItem('smyk_auto_eyecare_7pm_ist') === '1';
+      if (auto7pm) {
+        const h = getIstHour1132();
+        if (h >= 19 || h < 6) return 'eyecare';
+      }
+    } catch (_e) {}
+    return 'day';
+  };
+
+  window.applyThemeModeV1132 = function (mode, opts) {
+    const m = normalizeThemeMode1132(mode);
+    const meta = THEME_META_1132[m];
+    document.documentElement.setAttribute('data-theme-mode', m);
+    document.documentElement.setAttribute('data-theme', meta.dataTheme);
+    if (!opts || opts.persist !== false) {
+      try {
+        window.localStorage.setItem('smyk_theme_mode', m);
+        window.localStorage.setItem('smyk1145_eye_comfort_theme', m === 'night' ? 'dark' : 'light');
+      } catch (_e) {}
     }
+    const orb = document.getElementById('smyk1132ThemeOrbBtn');
+    if (orb) {
+      orb.setAttribute('data-mode', m);
+      orb.setAttribute('title', meta.tip);
+      orb.setAttribute('aria-label', 'Switch Theme Mode (Current: ' + meta.short + ')');
+      if (opts && opts.animate) {
+        orb.classList.remove('is-morphing');
+        void orb.offsetWidth;
+        orb.classList.add('is-morphing');
+        setTimeout(() => orb.classList.remove('is-morphing'), 520);
+      }
+    }
+    document.querySelectorAll('.smyk1132-theme-choice-btn').forEach(b => {
+      b.classList.toggle('active', b.getAttribute('data-mode-pick') === m);
+    });
+    const darkBtn = document.getElementById('smyk1145DarkToggleBtn');
+    if (darkBtn) darkBtn.textContent = m === 'night' ? '☀️ Warm Light' : '🌙 Eye-Comfort Dark';
+    return m;
+  };
+
+  window.cycleThemeModeV1132 = function (ev) {
+    if (ev && ev.stopPropagation) ev.stopPropagation();
+    const cur = window.getThemeModeV1132();
+    const idx = THEME_MODES_1132.indexOf(cur);
+    const next = THEME_MODES_1132[(idx + 1) % THEME_MODES_1132.length];
+    window.applyThemeModeV1132(next, { persist: true, animate: true });
+    if (typeof toast === 'function') toast(THEME_META_1132[next].label + ' Mode active');
+    return next;
+  };
+
+  window.toggleAutoEyeCare7PmV1132 = function (enabled) {
+    const on = Boolean(enabled);
+    try { window.localStorage.setItem('smyk_auto_eyecare_7pm_ist', on ? '1' : '0'); } catch (_e) {}
+    if (on) {
+      const h = getIstHour1132();
+      if (h >= 19 || h < 6) window.applyThemeModeV1132('eyecare', { persist: true, animate: true });
+    }
+    if (typeof toast === 'function') toast(on ? '👁️ Auto Eye-Care after 7 PM IST enabled' : 'Auto Eye-Care after 7 PM IST disabled');
+  };
+
+  // Restore persisted v11.3.2 3-Mode Theme Engine + Table Density immediately on load
+  try {
+    const bootMode1132 = window.getThemeModeV1132();
+    window.applyThemeModeV1132(bootMode1132, { persist: false, animate: false });
     const savedDens1145 = window.localStorage.getItem('smyk1145_table_density') || 'comfort';
     document.documentElement.setAttribute('data-zen-density', savedDens1145);
   } catch (_e1145) {}
 
   window.toggleEyeComfortDarkV1145 = function () {
-    const cur = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
-    const next = cur === 'dark' ? 'light' : 'dark';
-    document.documentElement.setAttribute('data-theme', next);
-    try { window.localStorage.setItem('smyk1145_eye_comfort_theme', next); } catch (_e) {}
-    const btn = document.getElementById('smyk1145DarkToggleBtn');
-    if (btn) btn.textContent = next === 'dark' ? '☀️ Warm Light' : '🌙 Eye-Comfort Dark';
-    if (typeof toast === 'function') toast(next === 'dark' ? '🌙 Eye-Comfort Dark Mode active' : '☀️ Warm Alabaster Light Mode active');
+    const cur = window.getThemeModeV1132();
+    const next = cur === 'night' ? 'day' : 'night';
+    window.applyThemeModeV1132(next, { persist: true, animate: true });
+    if (typeof toast === 'function') toast(next === 'night' ? '🌙 Night Mode active' : '☀️ Day Mode active');
   };
 
   window.setTableDensityV1145 = function (mode) {
@@ -868,21 +955,6 @@
       </nav>
 
       <div class="smyk700-hdr-right">
-        ${(() => {
-          const isPartR = Boolean(viewer && viewer.isPartner);
-          const isCmdR = Boolean(viewer && (viewer.isEffectiveCmd || viewer.isCmd));
-          const isSubR = Boolean(viewer && viewer.isSubAdmin);
-          const isFranR = Boolean(!isCmdR && !isPartR && (viewer && (viewer.isFranchiseTeamMember || viewer.isFranchiseTeam)));
-          const showChatR = Boolean(
-            typeof window.isV10777ChatPermittedUi === 'function'
-              ? window.isV10777ChatPermittedUi(viewer)
-              : (isCmdR || isSubR || isFranR || isPartR)
-          );
-          // v11.4.5 WhatsApp #25D366 SVG icon on 10777 Chat (legacy marker: 💬 10777 Chat)
-          return showChatR
-            ? `<button type="button" id="smyk10777TopNavBtn" data-tab="CHAT_10777" data-tab-id="CHAT_10777" class="smyk910-hdr-util-pill smyk1050-wa-pill" title="10777 WhatsApp Chat Inbox (+91 74138 10777)" onclick="if(window.open10777ChatInboxV10777)window.open10777ChatInboxV10777()">${WA_BUBBLE_SVG_1145}<span>10777 Chat</span></button>`
-            : '';
-        })()}
         <button type="button" id="smyk760SpotlightBtn" class="smyk890-util-icon-btn smyk910-hdr-util-pill" onclick="window.openSpotlightV760()" title="Search Portal (Ctrl+K / ⌘K)"><span>🔍</span><span class="zen-kbd-lbl">Search ⌘K</span></button>
         <button type="button" id="smyk910HdrActionsPill" class="smyk910-hdr-util-pill actions-pill" onclick="window.navV700('TASKS')" title="My Actions — Priority Items">
           <span>✓ Actions</span>${Number(window.__SMYK_LAST_ACTION_CNT_910__ || 0) > 0 ? `<span style="background:#E0569C;color:#fff;border-radius:999px;padding:1px 6px;font-size:10.5px;font-weight:800;">${Number(window.__SMYK_LAST_ACTION_CNT_910__)}</span>` : ''}
@@ -891,6 +963,11 @@
           <button type="button" class="smyk733-preview-chip" onclick="window.exitRolePreviewV733()" title="Exit temporary role preview">
             👁️ ${esc(viewer.role || STATE.viewAsRole)} ✕
           </button>` : ''}
+        ${(() => {
+          const curM = window.getThemeModeV1132 ? window.getThemeModeV1132() : 'day';
+          const metaM = THEME_META_1132[curM] || THEME_META_1132.day;
+          return `<button type="button" id="smyk1132ThemeOrbBtn" class="smyk1132-theme-orb" data-mode="${curM}" onclick="window.cycleThemeModeV1132(event)" aria-label="Switch Theme Mode (Current: ${metaM.short})" title="${metaM.tip}">${THEME_ORB_SVGS_1132}</button>`;
+        })()}
         ${(() => {
           const realDisp = viewer.realDisplayName || STATE.realDisplayName || (STATE.realEmail === 'mmittal2000@gmail.com' ? 'Manish Mittal' : viewer.displayName || 'Staff');
           const realInit = realDisp.split(/\s+/).map(w => w[0] || '').join('').slice(0, 2).toUpperCase() || 'MM';
@@ -908,7 +985,7 @@
     renderRightEdgeDockV710();
   }
 
-  // v11.3.1 Profile Dropdown (MM Manish ▾) — Hosts Comfort | Compact Density, 🌙 Eye-Comfort Dark & Account Controls
+  // v11.3.2 Profile Dropdown (MM Manish ▾) — Hosts 3-Mode Theme Picker, Auto Eye-Care after 7 PM IST, Comfort | Compact & Account Controls
   window.toggleProfileDropdownV1131 = function (ev) {
     if (ev && ev.stopPropagation) ev.stopPropagation();
     const existing = document.getElementById('smyk1131ProfileDropdown');
@@ -917,7 +994,8 @@
     const viewer = bs.viewer || {};
     const realDisp = viewer.realDisplayName || STATE.realDisplayName || (STATE.realEmail === 'mmittal2000@gmail.com' ? 'Manish Mittal' : viewer.displayName || 'Staff');
     const realEmShow = viewer.realEmail || STATE.realEmail || viewer.email || '';
-    const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+    const curMode = window.getThemeModeV1132 ? window.getThemeModeV1132() : 'day';
+    const auto7Pm = safeLsGet('smyk_auto_eyecare_7pm_ist', '0') === '1';
     const curDens = document.documentElement.getAttribute('data-zen-density') === 'compact' ? 'compact' : 'comfort';
     const dd = document.createElement('div');
     dd.id = 'smyk1131ProfileDropdown';
@@ -926,7 +1004,19 @@
     dd.innerHTML = `
       <div class="smyk1131-pd-hdr">
         <div style="font-weight:800;font-size:13.5px;">${esc(realDisp)}</div>
-        <div style="font-size:11.5px;opacity:0.75;">${esc(realEmShow)} · ${esc(viewer.role || 'Staff')}</div>
+        <div style="font-size:11.5px;color:var(--text-secondary);">${esc(realEmShow)} · ${esc(viewer.role || 'Staff')}</div>
+      </div>
+      <div class="smyk1131-pd-section">
+        <div class="smyk1131-pd-lbl">Theme Mode</div>
+        <div class="smyk1132-theme-seg" role="group" aria-label="Select Theme Mode">
+          <button type="button" class="smyk1132-theme-choice-btn ${curMode === 'day' ? 'active' : ''}" data-mode-pick="day" onclick="window.applyThemeModeV1132('day',{persist:true,animate:true})">☀️ Day</button>
+          <button type="button" class="smyk1132-theme-choice-btn ${curMode === 'night' ? 'active' : ''}" data-mode-pick="night" onclick="window.applyThemeModeV1132('night',{persist:true,animate:true})">🌙 Night</button>
+          <button type="button" class="smyk1132-theme-choice-btn ${curMode === 'eyecare' ? 'active' : ''}" data-mode-pick="eyecare" onclick="window.applyThemeModeV1132('eyecare',{persist:true,animate:true})">👁️ Eye-Care</button>
+        </div>
+        <label class="smyk1132-auto-7pm-row" title="Automatically switch to Eye-Care Shield after 7:00 PM IST">
+          <input type="checkbox" id="smyk1132Auto7PmChk" ${auto7Pm ? 'checked' : ''} onchange="window.toggleAutoEyeCare7PmV1132(this.checked)" />
+          <span>Auto Eye-Care after 7 PM IST</span>
+        </label>
       </div>
       <div class="smyk1131-pd-section">
         <div class="smyk1131-pd-lbl">Table Density</div>
@@ -935,10 +1025,7 @@
           <button type="button" class="smyk1145-density-btn ${curDens === 'compact' ? 'active' : ''}" data-density="compact" onclick="window.setTableDensityV1145('compact')">Compact</button>
         </div>
       </div>
-      <div class="smyk1131-pd-section">
-        <button type="button" id="smyk1145DarkToggleBtn" class="smyk1131-pd-btn" onclick="window.toggleEyeComfortDarkV1145()" title="Toggle 12-Hour Eye-Comfort Dark Mode">${isDark ? '☀️ Warm Light' : '🌙 Eye-Comfort Dark'}</button>
-      </div>
-      <div class="smyk1131-pd-section" style="border-top:1px solid var(--zen-border,#E2DFD9);padding-top:8px;">
+      <div class="smyk1131-pd-section" style="border-top:1px solid var(--border-subtle);padding-top:8px;">
         <button type="button" class="smyk1131-pd-btn" onclick="const d=document.getElementById('smyk1131ProfileDropdown');if(d)d.remove();window.openSsoAndOtpAuthModalV710(false)">👤 Account · Switch Role / Login</button>
       </div>
     `;
@@ -1100,11 +1187,29 @@
       edge.setAttribute('aria-label', 'Quick Actions');
       document.body.appendChild(edge);
     }
+    const edgeViewer = (STATE.bootstrap && STATE.bootstrap.viewer) || STATE.viewer || {};
+    const isEdgeCmd = Boolean(edgeViewer.isEffectiveCmd || edgeViewer.isCmd);
+    const isEdgeSub = Boolean(edgeViewer.isSubAdmin);
+    const isEdgePart = Boolean(edgeViewer.isPartner);
+    const isEdgeFran = Boolean(!isEdgeCmd && !isEdgePart && (edgeViewer.isFranchiseTeamMember || edgeViewer.isFranchiseTeam));
+    const showEdgeChat = Boolean(
+      typeof window.isV10777ChatPermittedUi === 'function'
+        ? window.isV10777ChatPermittedUi(edgeViewer)
+        : (isEdgeCmd || isEdgeSub || isEdgeFran || isEdgePart)
+    );
+    // v11.3.2: Chat lives cleanly on Right-Edge Dock as simply "Chat" (WhatsApp #25D366 icon, removed from top header; legacy marker: 💬 10777 Chat)
+    const edgeChatHtml = showEdgeChat
+      ? `<button type="button" id="smyk10777TopNavBtn" data-edge-btn="CHAT_10777" data-tab="CHAT_10777" data-tab-id="CHAT_10777" class="edge700-btn smyk1132-edge-chat-btn" onclick="if(window.open10777ChatInboxV10777)window.open10777ChatInboxV10777()" title="WhatsApp Chat Inbox">
+        <span class="edge732-ico">${WA_BUBBLE_SVG_1145}</span>
+        <span class="lbl">Chat</span>
+      </button>`
+      : '';
     edge.innerHTML = `
       <button type="button" data-edge-btn="FILL_FORM" class="edge700-btn primary" onclick="window.toggleRightFormsFlyoutV751(event)" title="All 12 Operational Forms — New Admission, Due Fee, Cash, Expense, Certificate, Exam, Transfer, Loan & More">
         <span class="edge732-ico" style="color:#ffffff;font-weight:900;font-size:18px;line-height:1;">＋</span>
         <span class="lbl">Forms</span>
       </button>
+      ${edgeChatHtml}
       <button type="button" data-edge-btn="LOG_ISSUE" class="edge700-btn wish" onclick="window.openRightDrawerV710('WISH')" title="Log Issue or Feature Idea (Paste or Upload Screenshot)">
         <span class="edge732-ico">📸</span>
         <span class="lbl">Issue</span>
@@ -19428,8 +19533,8 @@ async function renderInfraStage(stage) {
           return `
           <div role="button" tabindex="0" class="smyk1130-metric-card" style="border-left:3.5px solid ${zenAccent};" onclick="if(window.navV700)window.navV700('${esc1063(c.jumpTab)}', ${c.jumpSubTab ? `'${esc1063(c.jumpSubTab)}'` : 'undefined'})">
             <div style="min-width:0;">
-              <div style="font-size:12.5px;font-weight:800;color:#18181B;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc1063(c.title)}</div>
-              <div style="font-size:11px;color:#64748B;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;">${esc1063(c.subtitle || '')}</div>
+              <div style="font-size:12.5px;font-weight:800;color:var(--text-primary,#18181B);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc1063(c.title)}</div>
+              <div style="font-size:11px;color:var(--text-secondary,#4B5563);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;">${esc1063(c.subtitle || '')}</div>
             </div>
             <div class="smyk1130-metric-val" style="color:${zenAccent};">${esc1063(c.displayValue != null ? c.displayValue : Number(c.count || 0).toLocaleString('en-IN'))}</div>
           </div>`;
@@ -19893,7 +19998,7 @@ async function renderInfraStage(stage) {
       ? [
           { id: 'HOME', ico: '🏠', lbl: 'Home', fn: "window.navV700('HOME')" },
           { id: 'FRANCHISE', ico: '🤝', lbl: 'Franchise', fn: "window.navV700('FRANCHISE')" },
-          { id: 'CHAT_10777', ico: '💬', lbl: '10777', fn: "if(window.open10777ChatInboxV10777)window.open10777ChatInboxV10777()" },
+          { id: 'CHAT_10777', ico: '💬', lbl: 'Chat', fn: "if(window.open10777ChatInboxV10777)window.open10777ChatInboxV10777()" },
           { id: 'MENU', ico: '☰', lbl: 'Menu', fn: "window.toggleMenuDrawerV710(event)" }
         ]
       : (isPart
