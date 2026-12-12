@@ -1213,7 +1213,24 @@
     }
   }
 
+  function suppressLegacyBottomRightAssistants() {
+    if (typeof document === 'undefined') return;
+    var legacyIds = ['smyk970Muse3dDock', 'smyk970MusePanel', 'smyk900BuddyLauncher', 'smyk910MuseBuddyLauncher', 'smyk982BuddyRig', 'smyk982DockTuckToggle'];
+    for (var i = 0; i < legacyIds.length; i++) {
+      var el = document.getElementById(legacyIds[i]);
+      if (el && el.style && typeof el.style.setProperty === 'function') {
+        el.style.setProperty('display', 'none', 'important');
+        el.style.setProperty('visibility', 'hidden', 'important');
+        el.style.setProperty('width', '0px', 'important');
+        el.style.setProperty('height', '0px', 'important');
+        el.style.setProperty('pointer-events', 'none', 'important');
+        if (el.setAttribute) el.setAttribute('aria-hidden', 'true');
+      }
+    }
+  }
+
   function avoidOverlapV1080() {
+    suppressLegacyBottomRightAssistants();
     var rootEl = document.getElementById('smykMuse1080Root');
     if (!rootEl || !rootEl.getBoundingClientRect) return { overlaps: [] };
     uiState.autoShiftedLeft = false;
@@ -1260,8 +1277,10 @@
   function injectStyles() {
     if (document.getElementById('smykMuse1080Styles')) return;
     var css =
-      '/* Supersede legacy bottom-right Muse/Buddy widgets cleanly */\n' +
-      '#smyk970Muse3dDock, #smyk900BuddyLauncher, #smyk910MuseBuddyLauncher, #smyk982BuddyRig { display: none !important; visibility: hidden !important; pointer-events: none !important; }\n' +
+      '/* Supersede legacy bottom-right Muse/Buddy widgets cleanly (higher specificity beats late v970/v982 CSS) */\n' +
+      'html body #smyk970Muse3dDock, html body #smyk970MusePanel, html body #smyk900BuddyLauncher, html body #smyk910MuseBuddyLauncher, html body #smyk982BuddyRig, html body #smyk982DockTuckToggle {\n' +
+      '  display: none !important; visibility: hidden !important; opacity: 0 !important; width: 0 !important; height: 0 !important; max-width: 0 !important; max-height: 0 !important; overflow: hidden !important; pointer-events: none !important;\n' +
+      '}\n' +
       '#smykMuse1080Root {\n' +
       '  position: fixed; z-index: 9400; display: flex; flex-direction: column; align-items: flex-end; gap: 6px;\n' +
       '  user-select: none; -webkit-user-select: none; touch-action: none;\n' +
@@ -1854,6 +1873,15 @@
 
     setMood('idle');
     applySnapPosition(root);
+    suppressLegacyBottomRightAssistants();
+    setTimeout(suppressLegacyBottomRightAssistants, 800);
+    setTimeout(suppressLegacyBottomRightAssistants, 2200);
+    if (typeof MutationObserver === 'function' && document.body) {
+      try {
+        var mo = new MutationObserver(function () { suppressLegacyBottomRightAssistants(); });
+        mo.observe(document.body, { childList: true, subtree: false });
+      } catch (_eMo) {}
+    }
     avoidOverlapV1080();
     updateErrorBadgeUi();
   }
