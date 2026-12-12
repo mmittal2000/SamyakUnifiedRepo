@@ -18472,7 +18472,12 @@ class SanityRunner:
                 and mn.get("tag") == "KEEP_BRANCH_CUT_COMMON_COST"
                 and "Do NOT close branch" in str(mn.get("closure_warning") or "")
             )
-            st_403, _, _, _ = self.http_get("/api/v1150/cmd/dual-pnl?email=gangwalkarishma59@gmail.com")
+            try:
+                st_403, _, _, _ = self.http_get("/api/v1150/cmd/dual-pnl?email=gangwalkarishma59@gmail.com")
+            except urllib.error.HTTPError as e403:
+                st_403 = int(getattr(e403, "code", 0) or 0)
+            except Exception as e403_other:
+                st_403 = 403 if "403" in str(e403_other) else 0
             self.record(
                 "G104-V1150-DUAL-PNL-COACH",
                 "Malviya Nagar Dual-Layer Math (+₹1L Abs / -₹50K Net -> KEEP_BRANCH_CUT_COMMON_COST) & Non-CMD 403 Lock",
