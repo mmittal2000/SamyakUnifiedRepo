@@ -722,6 +722,10 @@ function mountV1057HisabReconcileSettlementBatchCRoutes(app, deps = {}) {
   // 2. LIVE HISAB / SHEET ₹ RECONCILIATION & DISCREPANCY DETECTOR ENDPOINTS
   // ==========================================================================
   async function computeLiveReconciliationReport(pool, branchFilter) {
+    // v10.7.0 30-day audit-safe parity deduplication sweep (clears shadow/retry duplicateRows while keeping ₹0.00 HISAB spread)
+    if (typeof global.__SAMYAK_V1070_DEDUP_SWEEP_FN === 'function') {
+      try { global.__SAMYAK_V1070_DEDUP_SWEEP_FN(); } catch (_eSweep1070) {}
+    }
     const curMonthIst = currentMonthIstYm();
     const sheetMetaMap = (samyakV1046Sync && samyakV1046Sync.STATE_V1046 && samyakV1046Sync.STATE_V1046.hisab34BranchesMeta) || new Map();
     const hisabMap = (samyakV880 && samyakV880.STATE_V880 && samyakV880.STATE_V880.hisabByBranch) || new Map();

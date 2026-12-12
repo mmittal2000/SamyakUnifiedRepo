@@ -8174,7 +8174,7 @@ async function renderInfraStage(stage) {
       ]
     },
     { id: 'CASH_SETTLEMENT', shortLabel: 'Cash Settlement', title: 'Cash Settlement & Note Counter', icon: '💵', accent: '#d97706', badge: 'Cash Deposit', visibleToPartner: false, hasNoteCounter: true, fields: [{ key: 'branch', label: 'Branch', type: 'branch', required: true }, { key: 'paidNowRs', label: 'Cash Settled Amount (₹)', type: 'number', required: true }, { key: 'remarks', label: 'Deposit / Custodian Remarks', type: 'text', required: false }] },
-    { id: 'CENTER_EXPENSE', shortLabel: 'Center Expense', title: 'Center Expense Voucher', icon: '🧾', accent: '#dc2626', badge: 'Branch Expense', visibleToPartner: false, fields: [{ key: 'branch', label: 'Branch', type: 'branch', required: true }, { key: 'paidNowRs', label: 'Expense Amount (₹)', type: 'number', required: true }, { key: 'remarks', label: 'Expense Narration', type: 'text', required: true }] },
+    { id: 'CENTER_EXPENSE', shortLabel: 'Center Expense', title: 'Center Expense Voucher', icon: '🧾', accent: '#dc2626', badge: 'Branch Expense', visibleToPartner: false, fields: [{ key: 'branch', label: 'Center / Branch (Default)', type: 'branch', required: true }, { key: 'paidFromBranch', label: 'Paid From Branch (Cash Source — WISH-153783)', type: 'branch', required: false }, { key: 'expenseForBranch', label: 'Expense For Branch (Beneficiary Center — WISH-153783)', type: 'branch', required: false }, { key: 'paidNowRs', label: 'Expense Amount (₹)', type: 'number', required: true }, { key: 'remarks', label: 'Expense Narration', type: 'text', required: true }] },
     { id: 'CERTIFICATE_CCF', shortLabel: 'Certificate & CCF', title: 'Samyak Internationally Valid Certificate & CCF', icon: '🏅', accent: '#0d9488', badge: '₹0-Due Verified', visibleToPartner: true, fields: [{ key: 'enrolmentId', label: 'Student Enrolment ID', type: 'enrolment_lookup', required: true }, { key: 'branch', label: 'Branch', type: 'branch', required: true }, { key: 'studentName', label: 'Student Name', type: 'text', required: true }, { key: 'course', label: 'Course', type: 'course', required: true }] },
     { id: 'BRAND_GOVT_EXAM', shortLabel: 'Brand / Govt Exam', title: 'Brand & Govt Exam (NSDC / Tally / NIELIT / RKCL)', icon: '🏛️', accent: '#7c3aed', badge: 'Global Credentials', visibleToPartner: true, fields: [{ key: 'enrolmentId', label: 'Student Enrolment ID', type: 'enrolment_lookup', required: true }, { key: 'branch', label: 'Branch', type: 'branch', required: true }, { key: 'studentName', label: 'Student Name', type: 'text', required: true }, { key: 'course', label: 'Exam / Course', type: 'course', required: true }] },
     { id: 'BRANCH_BATCH_TRANSFER', shortLabel: 'Student Transfer', title: 'Branch / Batch / Course Transfer', icon: '🔀', accent: '#0284c7', badge: 'Zero Fee Loss', visibleToPartner: true, fields: [{ key: 'enrolmentId', label: 'Student Enrolment ID', type: 'enrolment_lookup', required: true }, { key: 'branch', label: 'Current Branch', type: 'branch', required: true }, { key: 'targetBranch', label: 'Target Branch', type: 'branch', required: true }, { key: 'remarks', label: 'Transfer Reason', type: 'text', required: true }] },
@@ -8407,9 +8407,9 @@ async function renderInfraStage(stage) {
       if (file.size > 4 * 1024 * 1024) return toast('PDF file exceeds 4 MB limit; please upload a compressed scan or image.', 'warn');
       const rPdf = new FileReader();
       rPdf.onload = function (ev) {
-        STATE.v760.attachments[slotKey] = { name: file.name, dataUrl: String(ev.target.result || ''), sizeKb: Math.round(file.size / 1024) };
+        STATE.v760.attachments[slotKey] = { name: file.name, dataUrl: String(ev.target.result || ''), sizeKb: Math.round(file.size / 1024), isPdf: true };
         const lbl = document.getElementById('smyk760AttStatus_' + slotKey);
-        if (lbl) lbl.innerHTML = `<span style="color:#059669;font-weight:800;">✓ Attached PDF: ${esc(file.name)} (${Math.round(file.size/1024)} KB)</span>`;
+        if (lbl) lbl.innerHTML = `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px;"><span style="color:#059669;font-weight:800;">✓ Attached PDF: ${esc(file.name)} (${Math.round(file.size/1024)} KB)</span><a href="${esc(String(ev.target.result || ''))}" target="_blank" rel="noopener" style="font-size:11px;font-weight:800;color:#1d4ed8;text-decoration:underline;">👁️ Preview PDF</a></div>`;
       };
       rPdf.readAsDataURL(file);
       return;
@@ -8431,7 +8431,7 @@ async function renderInfraStage(stage) {
         const compressed = canvas.toDataURL('image/jpeg', 0.80);
         STATE.v760.attachments[slotKey] = { name: file.name, dataUrl: compressed, sizeKb: Math.round(compressed.length * 0.75 / 1024) };
         const lbl = document.getElementById('smyk760AttStatus_' + slotKey);
-        if (lbl) lbl.innerHTML = `<span style="color:#059669;font-weight:800;">✓ Attached: ${esc(file.name)} (${STATE.v760.attachments[slotKey].sizeKb} KB)</span>`;
+        if (lbl) lbl.innerHTML = `<div style="display:flex;align-items:center;gap:10px;margin-top:5px;flex-wrap:wrap;"><img src="${compressed}" alt="Attachment Preview" data-smyk-att-preview="1" style="max-height:70px;max-width:120px;border-radius:8px;border:1.5px solid #10b981;object-fit:cover;cursor:zoom-in;" onclick="window.open(this.src,'_blank')" /><span style="color:#059669;font-weight:800;">✓ Preview Ready: ${esc(file.name)} (${STATE.v760.attachments[slotKey].sizeKb} KB)</span></div>`;
       };
       img.src = String(ev.target.result || '');
     };
@@ -8644,14 +8644,17 @@ async function renderInfraStage(stage) {
                   </div>`;
               }
               if (fld.type === 'branch') {
-                const branchOpts = fld.key === 'targetBranch' ? ((bs && bs.allBranchesList) || branches) : branches;
+                const isAllBranchPick = fld.key === 'targetBranch' || fld.key === 'paidFromBranch' || fld.key === 'expenseForBranch' || activeDef.id === 'STAFF_ONBOARDING';
+                const branchOpts = isAllBranchPick ? ((bs && bs.allBranchesList && bs.allBranchesList.length) ? bs.allBranchesList : branches) : branches;
+                const forceBlankOnb = activeDef.id === 'STAFF_ONBOARDING' && (fld.key === 'branch' || fld.noAutoDefault);
+                const selectedBr = forceBlankOnb ? '' : defaultBranch;
                 return `${secHdr}
                   <div style="display:flex;flex-direction:column;gap:4px;">
                     <label for="${fid}" style="font-size:12px;font-weight:800;color:#334155;">${esc(fld.label)} ${reqStar}${afTag}</label>
                     <select id="${fid}" class="filter700-select" style="width:100%;" onchange="if(window.syncBrandOwnedRazorpayOnFeeFormV871)window.syncBrandOwnedRazorpayOnFeeFormV871('${esc(activeDef.id)}')">
                       ${branchOpts.length === 0
                         ? '<option value="">⏳ Loading assigned branches...</option>'
-                        : branchOpts.map(b => `<option value="${esc(b)}" ${b === defaultBranch ? 'selected' : ''}>${esc(b)}</option>`).join('')}
+                        : (forceBlankOnb ? '<option value="" selected>— Select Mandatory Primary Branch —</option>' : '') + branchOpts.map(b => `<option value="${esc(b)}" ${b === selectedBr ? 'selected' : ''}>${esc(b)}</option>`).join('')}
                     </select>
                   </div>`;
               }
@@ -8878,7 +8881,8 @@ async function renderInfraStage(stage) {
 
       submitSucceeded = true;
       STATE.v760.attachments = {};
-      toast(`✅ ${def.shortLabel} submitted (${r.formId})`);
+      const receiptBadgeId = String(r.receiptNo || payload.receiptNo || r.utrOrReceiptNo || '').trim();
+      toast(`✅ ${def.shortLabel} submitted — ${receiptBadgeId ? `Receipt #${receiptBadgeId} · ` : ''}Ref ${r.formId}`);
       const box = document.getElementById('smyk751FormResultBox');
       if (box) {
         const u = r.updatedStudent;
@@ -19293,6 +19297,7 @@ async function renderInfraStage(stage) {
     const guideBtnHtml = screenKey
       ? `<button type="button" id="smyk1063GuideBtn" class="btn700 btn700-soft smyk1063-pill-btn" onclick="window.open60sGuideDrawerV1063('${esc1063(screenKey)}')">🎬 60s Guide</button>`
       : '';
+    const allToolsBtnHtml = `<button type="button" id="smyk1070AllToolsBtn" class="btn700 btn700-soft smyk1063-pill-btn" title="All My Tools (Role-Scoped Launcher alongside Ctrl+K)" onclick="window.openAllMyToolsLauncherV1070()">🧰 All My Tools</button>`;
     const edgeBtnHtml = `<button type="button" id="smyk1063EdgeBtn" class="btn700 btn700-soft smyk1063-pill-btn" onclick="window.openMuseSamyakEdgeV1063()">⚡ 90s Edge</button>`;
     const toggleBtnHtml = `<button type="button" id="smyk1063StripToggleBtn" class="btn700 btn700-soft smyk1063-pill-btn" style="padding:4px 9px;font-size:11px;" onclick="window.toggleMyTodayStripModeV1064()">${compact ? '▾ 3 Cards' : '▴ Compact'}</button>`;
 
@@ -19313,6 +19318,7 @@ async function renderInfraStage(stage) {
         <div class="smyk1063-today-actions">
           ${(d.quickActions || []).map(qa => `<button type="button" class="btn700 btn700-emerald smyk1063-pill-btn" onclick="window.handleMyTodayQuickActionV1063('${esc1063(qa.action)}')">${esc1063(qa.label)}</button>`).join('')}
           ${guideBtnHtml}
+          ${allToolsBtnHtml}
           ${edgeBtnHtml}
           ${toggleBtnHtml}
         </div>
@@ -19362,7 +19368,8 @@ async function renderInfraStage(stage) {
         <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;padding:12px 14px;margin-bottom:14px;">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
             <strong style="font-size:12.5px;color:#1e3a8a;">🔊 Hinglish Audio Walkthrough (60s · Single Audio Bus)</strong>
-            <div style="display:flex;gap:6px;">
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="btn700 btn700-emerald" style="padding:4px 10px;font-size:11.5px;" onclick="document.getElementById('smyk1063GuideDrawer').remove();if(window.launchLiveSpotlightV1070)window.launchLiveSpotlightV1070('${esc1063(key)}');">🔦 Live Spotlight</button>
               <button type="button" class="btn700 btn700-blue" style="padding:4px 10px;font-size:11.5px;" onclick="window.play60sGuideAudioV1063(${JSON.stringify(g.hinglishScript)})">▶ Play</button>
               <button type="button" class="btn700 btn700-soft" style="padding:4px 10px;font-size:11.5px;" onclick="if(window.SamyakAudioBusV950&&window.SamyakAudioBusV950.stopAll)window.SamyakAudioBusV950.stopAll();if(window.speechSynthesis)window.speechSynthesis.cancel();">⏹ Stop</button>
             </div>
@@ -19565,7 +19572,199 @@ async function renderInfraStage(stage) {
     } catch (_e) { modal.remove(); }
   };
 
+  // ============================================================================
+  // SAMYAK ONE PORTAL v10.7.0 — HYPER-LOCAL "GET LEADS TODAY" CARD,
+  // ROLE-SCOPED "ALL MY TOOLS" LAUNCHER & 10+ REAL-UI LIVE DOM SPOTLIGHTS
+  // ============================================================================
+  let _v1070LeadsKitCache = { email: '', data: null, fetchedAt: 0 };
+  let _v1070SpotlightsCache = null;
+
+  window.copyLeadsKitTextV1070 = function (kind, btnEl) {
+    const d = _v1070LeadsKitCache.data;
+    const txt = d && d.templates && d.templates[kind];
+    if (!txt) return;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).catch(() => {});
+    }
+    if (btnEl) {
+      const prev = btnEl.textContent;
+      btnEl.textContent = '✓ Copied!';
+      setTimeout(() => { btnEl.textContent = prev; }, 1600);
+    }
+    if (typeof toast === 'function') toast('📋 Copied hyper-local NO-DEMO template to clipboard!');
+  };
+
+  async function mountHyperLocalLeadsKitV1070() {
+    const stage = document.getElementById('smyk700AppleOsStage');
+    const strip = document.getElementById('smyk1063MyTodayStrip');
+    const em = getEmail1063();
+    if (!stage || !em) return;
+    const activeTab = String((window.STATE && window.STATE.activeTab) || 'HOME').toUpperCase();
+    const shouldShow = (activeTab === 'HOME' || activeTab === 'DM' || activeTab === 'LEADS');
+    let card = document.getElementById('smyk1070LeadsKitCard');
+    if (!shouldShow) {
+      if (card) card.style.display = 'none';
+      return;
+    }
+    if (!card) {
+      card = document.createElement('div');
+      card.id = 'smyk1070LeadsKitCard';
+      card.style.cssText = 'margin:0 0 10px;border:1px solid #bfdbfe;border-left:4px solid #2563eb;border-radius:12px;background:linear-gradient(135deg,#f8fbff 0%,#eef6ff 100%);padding:10px 14px;';
+      if (strip && strip.parentNode === stage) stage.insertBefore(card, strip.nextSibling);
+      else stage.insertBefore(card, stage.firstChild);
+    }
+    card.style.display = '';
+    if (!_v1070LeadsKitCache.data || _v1070LeadsKitCache.email !== em || (Date.now() - _v1070LeadsKitCache.fetchedAt) > 120000) {
+      try {
+        const r = await fetch('/api/v1070/leads-kit?email=' + encodeURIComponent(em));
+        const j = await r.json();
+        if (j && j.ok) _v1070LeadsKitCache = { email: em, data: j, fetchedAt: Date.now() };
+      } catch (_e) {}
+    }
+    const d = _v1070LeadsKitCache.data;
+    if (!d || !d.templates) return;
+    const sig = `${em}|${activeTab}|${d.branch}|${d.audience}`;
+    if (card.getAttribute('data-v1070-sig') === sig) return;
+    card.setAttribute('data-v1070-sig', sig);
+    card.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span style="font-weight:900;font-size:13px;color:#1e3a8a;">📣 Get Leads Today — ${esc1063(d.locality)}, ${esc1063(d.city)}</span>
+          <span style="font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;background:#dbeafe;color:#1d4ed8;">SIM: ${esc1063(d.sim777)}</span>
+          <span style="font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;background:#dcfce7;color:#065f46;">Helpline: ${esc1063(d.helpline)} · NO-DEMO</span>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button type="button" class="btn700 btn700-emerald" style="padding:4px 10px;font-size:11.5px;" onclick="window.copyLeadsKitTextV1070('whatsappStatus', this)">📋 WA Status</button>
+          <button type="button" class="btn700 btn700-blue" style="padding:4px 10px;font-size:11.5px;" onclick="window.copyLeadsKitTextV1070('gmbPost', this)">📋 GMB Post</button>
+          <button type="button" class="btn700 btn700-soft" style="padding:4px 10px;font-size:11.5px;" onclick="window.copyLeadsKitTextV1070('instagramReelCaption', this)">📋 IG Reel</button>
+          <button type="button" class="btn700 btn700-soft" style="padding:4px 10px;font-size:11.5px;" onclick="window.copyLeadsKitTextV1070('reviewReply', this)">📋 Review Reply</button>
+        </div>
+      </div>
+      <div style="font-size:11px;color:#475569;display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+        <strong>Top Local Google Keywords:</strong>
+        ${(d.keywords || []).slice(0, 3).map(kw => `<span style="background:#fff;border:1px solid #cbd5e1;border-radius:999px;padding:1px 8px;font-weight:700;color:#334155;">${esc1063(kw)}</span>`).join('')}
+      </div>
+    `;
+  }
+
+  window.openAllMyToolsLauncherV1070 = async function () {
+    const em = getEmail1063();
+    const old = document.getElementById('smyk1070AllToolsModal');
+    if (old) old.remove();
+    const modal = document.createElement('div');
+    modal.id = 'smyk1070AllToolsModal';
+    modal.style.cssText = 'position:fixed;inset:0;z-index:99996;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:16px;';
+    modal.onclick = (e) => { if (e.target === modal) modal.remove(); };
+    modal.innerHTML = '<div style="background:#fff;border-radius:16px;max-width:760px;width:100%;max-height:84vh;overflow:auto;padding:18px 20px;">⏳ Loading All My Tools...</div>';
+    document.body.appendChild(modal);
+    try {
+      const r = await fetch('/api/v1070/tools-launcher?email=' + encodeURIComponent(em));
+      const d = await r.json();
+      const tools = (d && Array.isArray(d.tools)) ? d.tools : [];
+      modal.firstElementChild.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #e2e8f0;padding-bottom:10px;margin-bottom:12px;">
+          <div>
+            <div style="font-size:11px;font-weight:900;color:#2563eb;">🧰 ZERO HIDDEN FEATURES · ROLE-SCOPED LAUNCHER (CTRL+K ALSO AVAILABLE)</div>
+            <h3 style="margin:2px 0 0;font-size:17px;font-weight:900;color:#0f172a;">All My Tools (${tools.length}) — ${esc1063(d.role || 'Portal User')}</h3>
+          </div>
+          <button type="button" class="btn700 btn700-soft" onclick="document.getElementById('smyk1070AllToolsModal').remove()">✕ Close</button>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:9px;">
+          ${tools.map(t => `
+            <button type="button" class="btn700 btn700-soft" style="text-align:left;padding:10px 12px;border-radius:12px;border:1px solid #cbd5e1;background:#f8fafc;display:flex;flex-direction:column;gap:3px;" onclick="window.runToolFromLauncherV1070(${JSON.stringify(t).replace(/"/g, '&quot;')})">
+              <span style="font-size:10px;font-weight:900;color:#64748b;">${esc1063(t.category)}</span>
+              <span style="font-size:12.5px;font-weight:900;color:#0f172a;">${esc1063(t.label)}</span>
+            </button>
+          `).join('')}
+        </div>
+      `;
+    } catch (_e) { modal.remove(); }
+  };
+
+  window.runToolFromLauncherV1070 = function (t) {
+    const m = document.getElementById('smyk1070AllToolsModal');
+    if (m) m.remove();
+    if (!t) return;
+    if (t.action === 'OPEN_10777' && typeof window.openWhatsapp10777InboxV1055 === 'function') return window.openWhatsapp10777InboxV1055();
+    if (t.action === 'OPEN_HELP' && typeof window.openSingleUnifiedHelpTabV1049 === 'function') return window.openSingleUnifiedHelpTabV1049('SPOTLIGHTS_10');
+    if (t.action === 'OPEN_HELP_AI' && typeof window.openSingleUnifiedHelpTabV1049 === 'function') return window.openSingleUnifiedHelpTabV1049('AI_TALK_LEARN_TEACH');
+    if (t.action === 'OPEN_AUTOMATION' && typeof window.openCentralAutomationTabV1049 === 'function') return window.openCentralAutomationTabV1049();
+    if (t.formId && typeof window.openOperationalFormV751 === 'function') return window.openOperationalFormV751(t.formId);
+    if (t.tab && typeof window.navV700 === 'function') window.navV700(t.tab, t.subTab || undefined);
+    if (t.action === 'SCROLL_LEADS_KIT') {
+      setTimeout(() => { const el = document.getElementById('smyk1070LeadsKitCard'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 150);
+    }
+  };
+
+  window.stopLiveSpotlightV1070 = function () {
+    const r = document.getElementById('smyk1070SpotlightRing');
+    const c = document.getElementById('smyk1070SpotlightCoach');
+    if (r) r.remove();
+    if (c) c.remove();
+    if (window.SamyakAudioBusV950 && window.SamyakAudioBusV950.stopAll) window.SamyakAudioBusV950.stopAll();
+    if (window.speechSynthesis) try { window.speechSynthesis.cancel(); } catch (_e) {}
+  };
+
+  window.launchLiveSpotlightV1070 = async function (spotlightIdOrScreen) {
+    window.stopLiveSpotlightV1070();
+    const em = getEmail1063();
+    if (!_v1070SpotlightsCache) {
+      try {
+        const resp = await fetch('/api/v1070/help/spotlights?email=' + encodeURIComponent(em));
+        const j = await resp.json();
+        if (j && Array.isArray(j.spotlights)) _v1070SpotlightsCache = j.spotlights;
+      } catch (_e) {}
+    }
+    const list = _v1070SpotlightsCache || [];
+    const key = String(spotlightIdOrScreen || '').toUpperCase();
+    const sp = list.find(x => x.id === key || x.category === key || x.targetTab === key) || list[0];
+    if (!sp) return;
+    if (sp.formId && typeof window.openOperationalFormV751 === 'function') {
+      window.openOperationalFormV751(sp.formId);
+    } else if (sp.targetTab && typeof window.navV700 === 'function') {
+      window.navV700(sp.targetTab, sp.targetSubTab || undefined);
+    }
+    setTimeout(() => {
+      let targetEl = null;
+      for (const sel of (sp.targetSelectors || [])) {
+        targetEl = document.querySelector(sel);
+        if (targetEl) break;
+      }
+      if (targetEl) {
+        const rect = targetEl.getBoundingClientRect();
+        const ring = document.createElement('div');
+        ring.id = 'smyk1070SpotlightRing';
+        ring.style.cssText = `position:fixed;left:${Math.max(4, rect.left - 6)}px;top:${Math.max(4, rect.top - 6)}px;width:${Math.min(window.innerWidth - 12, rect.width + 12)}px;height:${Math.min(window.innerHeight - 12, Math.max(42, rect.height + 12))}px;border:3px solid #2563eb;border-radius:14px;box-shadow:0 0 0 6px rgba(37,99,235,0.22);pointer-events:none;z-index:99994;transition:all .25s ease;`;
+        document.body.appendChild(ring);
+      }
+      const coach = document.createElement('div');
+      coach.id = 'smyk1070SpotlightCoach';
+      coach.style.cssText = 'position:fixed;bottom:18px;left:18px;width:min(92vw,420px);background:#0f172a;color:#f8fafc;border:1px solid #334155;border-radius:16px;padding:14px 16px;z-index:99997;box-shadow:0 18px 42px rgba(15,23,42,.38);';
+      coach.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+          <span style="font-size:10.5px;font-weight:900;color:#60a5fa;">🔦 LIVE DOM SPOTLIGHT WALKTHROUGH</span>
+          <button type="button" style="background:#1e293b;color:#fff;border:1px solid #475569;border-radius:8px;padding:3px 9px;font-size:11px;cursor:pointer;" onclick="window.stopLiveSpotlightV1070()">✕ Done</button>
+        </div>
+        <div style="font-weight:900;font-size:14px;margin-bottom:6px;">${esc1063(sp.title)}</div>
+        <ul style="margin:0 0 10px 16px;padding:0;font-size:12px;color:#e2e8f0;line-height:1.45;">
+          ${(sp.steps || []).map(s => `<li style="margin-bottom:3px;">${esc1063(s)}</li>`).join('')}
+        </ul>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="btn700 btn700-emerald" style="padding:5px 11px;font-size:11.5px;" onclick="if(window.play60sGuideAudioV1063)window.play60sGuideAudioV1063(${JSON.stringify(sp.hinglishAudioScript)})">🔊 Replay Hinglish Audio</button>
+          <button type="button" class="btn700 btn700-soft" style="padding:5px 11px;font-size:11.5px;" onclick="window.stopLiveSpotlightV1070();if(window.openSingleUnifiedHelpTabV1049)window.openSingleUnifiedHelpTabV1049('SPOTLIGHTS_10');">🎬 All 10 Spotlights</button>
+        </div>
+      `;
+      document.body.appendChild(coach);
+      if (typeof window.play60sGuideAudioV1063 === 'function' && sp.hinglishAudioScript) {
+        window.play60sGuideAudioV1063(sp.hinglishAudioScript);
+      }
+    }, 240);
+  };
+
   window.addEventListener('samyak:stage-rendered', function () {
-    requestAnimationFrame(function () { mountMyTodayStripV1063(); });
+    requestAnimationFrame(function () {
+      mountMyTodayStripV1063();
+      mountHyperLocalLeadsKitV1070();
+    });
   });
 })();

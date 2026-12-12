@@ -1502,7 +1502,9 @@ function verifyAllSsReceiptsAndFormsForensicsV940(opts = {}) {
   const personalModeOrUpiRe = /(9772271081|7413895777-2@ybl|online\s*@\s*\d{10}|paytm-74645852@ptys)/i;
   const rawUpiField = cleanStr(p.upiId || p.detectedUpiId || p.payeeUpi || '');
   const payeeNameContextV996 = [p.payeeName, p.beneficiaryName, p.paidTo, p.merchantName, p.ssOcrText, p.ocrText, p.ocrHintText, p.visionPayeeNameV996, p.visionOcrTextV996].filter(Boolean).join(' ');
-  const isOfficialMerchantHandleV996 = /^(paytmqr|paytm\.|razorpay|ezetap|pinelabs|bharatpe)/i.test(rawUpiField);
+  // WISH-903263 / WISH-990220 (v10.7.0): Expanded Official Samyak UPI Handle Whitelist
+  const isOfficialMerchantHandleV996 = /^(paytmqr|paytm\.|paytm-?samyak|samyak|samyakit|samyakinfotech|samyakcomputer|razorpay|rzp|ezetap|pinelabs|bharatpe)/i.test(rawUpiField) ||
+    /(samyak|samyakit|samyakinfotech|paytm\.s253u3b@pty|samyak.*@(pty|ptys|okhdfcbank|okicici|okaxis|hdfcbank|icici|axisbank|idfcfirst|ybl|ibl))/i.test(rawUpiField);
   if (personalModeOrUpiRe.test(mode) || personalModeOrUpiRe.test(rawUpiField) ||
       (rawUpiField && /@(okaxis|oksbi|okicici|okhdfcbank|ybl|ibl|axl)\b/i.test(rawUpiField) && !hasSamyakInTextV996(rawUpiField) && !hasSamyakInTextV996(payeeNameContextV996) && !isOfficialMerchantHandleV996)) {
     logAndAlertShankarShamshadV940({
@@ -1561,8 +1563,50 @@ function verifyAllSsReceiptsAndFormsForensicsV940(opts = {}) {
 
     // Evaluate SS forensic details ONLY when explicit OCR/payee metadata is present (never false-reject binary photos!)
     if (strictForensicActive || ssOcrBlob.length > 0) {
-      // (a) v9.9.6 CMD Rule: Any Payee / Beneficiary / Merchant name with "Samyak" anywhere in it is ACCEPTED!
-      const hasOfficialSamyak = hasSamyakInTextV996(ssOcrBlob) || Boolean(p.visionHasSamyakWordV996);
+      // (a) v9.9.6 + v10.7.0 (WISH-903263 / 990220): Official Samyak UPI/payee ACCEPTED; uncertain OCR routed to Accounts/CMD Audit Hold!
+      const hasOfficialSamyak = hasSamyakInTextV996(ssOcrBlob) || Boolean(p.visionHasSamyakWordV996) || isOfficialMerchantHandleV996;
+      const ocrConfNum = (p.ocrConfidence != null && p.ocrConfidence !== '') ? Number(p.ocrConfidence) : null;
+      const isUncertainOcrV1070 = Boolean(
+        p.ocrUncertain === true ||
+        (ocrConfNum !== null && Number.isFinite(ocrConfNum) && ocrConfNum < 0.72) ||
+        /\b(blur|blurry|unreadable|low\s*confidence|uncertain\s*ocr)\b/i.test(ssOcrBlob)
+      );
+      if (!hasOfficialSamyak && isUncertainOcrV1070) {
+        global.__SAMYAK_V1070_OCR_AUDIT_HOLD_QUEUE = global.__SAMYAK_V1070_OCR_AUDIT_HOLD_QUEUE || [];
+        const holdEntry = {
+          holdId: `HOLD-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`,
+          tsIst: new Date(Date.now() + 19800000).toISOString().slice(0, 19).replace('T', ' ') + ' IST',
+          code: 'OCR_UNCERTAIN_ROUTED_TO_AUDIT_HOLD',
+          holdQueue: 'ACCOUNTS_CMD_AUDIT_HOLD',
+          formType: formType || docCategory,
+          enrolmentId: cleanStr(p.enrolmentId || (expectedStudent && expectedStudent.id)),
+          studentName: cleanStr(p.studentName || (expectedStudent && expectedStudent.n)),
+          branch: cleanStr(p.branch || (expectedStudent && expectedStudent.b)),
+          actor,
+          ocrConfidence: ocrConfNum,
+          snippet: ssOcrBlob.slice(0, 160)
+        };
+        global.__SAMYAK_V1070_OCR_AUDIT_HOLD_QUEUE.unshift(holdEntry);
+        if (global.__SAMYAK_V1070_OCR_AUDIT_HOLD_QUEUE.length > 300) global.__SAMYAK_V1070_OCR_AUDIT_HOLD_QUEUE.length = 300;
+        logAndAlertShankarShamshadV940({
+          code: 'OCR_UNCERTAIN_ROUTED_TO_AUDIT_HOLD',
+          formType: formType || docCategory,
+          enrolmentId: holdEntry.enrolmentId,
+          studentName: holdEntry.studentName,
+          branch: holdEntry.branch,
+          actor,
+          detail: `Uncertain OCR read routed to Accounts/CMD Audit Hold (${holdEntry.holdId}) instead of false rejection.`
+        });
+        return {
+          ok: true,
+          auditHold: true,
+          status: 202,
+          code: 'OCR_UNCERTAIN_ROUTED_TO_AUDIT_HOLD',
+          holdQueue: 'ACCOUNTS_CMD_AUDIT_HOLD',
+          holdId: holdEntry.holdId,
+          message: 'OCR read was uncertain — payment accepted into Accounts/CMD Audit Hold for manual verification (WISH-903263/990220).'
+        };
+      }
       const hasExplicitCallerPayeeOrOcrInput = Boolean(
         cleanStr(p.ssOcrText || p.ocrText || p.ocrHintText || p.payeeName || p.beneficiaryName || p.paidTo || p.merchantName)
       );

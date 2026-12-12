@@ -17320,6 +17320,7 @@ class SanityRunner:
             if not self._abort_event.is_set():
                 self.run_gate_90_v1051()
                 self.run_gate_91_v1052()
+                self.run_gate_92_v1070()
 
         _par_tasks = [_parallel_gate_task_0, _parallel_gate_task_1, _parallel_gate_task_2, _parallel_gate_task_3, _parallel_gate_task_4, _parallel_gate_task_5, _parallel_gate_task_6, _parallel_gate_task_7, _parallel_gate_task_8, _parallel_gate_task_9, _parallel_gate_task_10, _parallel_gate_task_11, _parallel_gate_task_12, _parallel_gate_task_13, _parallel_gate_task_14, _parallel_gate_task_15, _parallel_gate_task_17, _parallel_gate_task_18, _parallel_gate_task_19, _parallel_gate_task_20, _parallel_gate_task_21, _parallel_gate_task_22, _parallel_gate_task_23, _parallel_gate_task_24, _parallel_gate_task_25, _parallel_gate_task_26, _parallel_gate_task_27, _parallel_gate_task_28, _parallel_gate_task_29, _parallel_gate_task_31, _parallel_gate_task_32, _parallel_gate_task_34, _parallel_gate_task_35, _parallel_gate_task_36, _parallel_gate_task_37, _parallel_gate_task_38, _parallel_gate_task_39, _parallel_gate_task_40, _parallel_gate_task_41, _parallel_gate_task_42, _parallel_gate_task_43, _parallel_gate_task_44, _parallel_gate_task_45, _parallel_gate_task_46, _parallel_gate_task_47, _parallel_gate_task_48, _parallel_gate_task_49, _parallel_gate_task_50, _parallel_gate_task_51, _parallel_gate_task_52, _parallel_gate_task_53, _parallel_gate_task_54, _parallel_gate_task_55, _parallel_gate_task_56, _parallel_gate_task_57, _parallel_gate_task_58, _parallel_gate_task_59, _parallel_gate_task_60, _parallel_gate_task_61, _parallel_gate_task_62, _parallel_gate_task_63, _parallel_gate_task_64, _parallel_gate_task_65, _parallel_gate_task_66, _parallel_gate_task_67, _parallel_gate_task_68, _parallel_gate_task_69, _parallel_gate_task_70, _parallel_gate_task_71, _parallel_gate_task_72, _parallel_gate_task_73, _parallel_gate_task_74, _parallel_gate_task_75, _parallel_gate_task_76, _parallel_gate_task_77, _parallel_gate_task_78, _parallel_gate_task_79, _parallel_gate_task_80, _parallel_gate_task_81, _parallel_gate_task_82, _parallel_gate_task_83, _parallel_gate_task_84, _parallel_gate_task_85, _parallel_gate_task_86, _parallel_gate_task_89]
         _seq_tasks = [_parallel_gate_task_16, _parallel_gate_task_30, _parallel_gate_task_33, _parallel_gate_task_87, _parallel_gate_task_88, _parallel_gate_task_90]
@@ -18218,6 +18219,120 @@ class SanityRunner:
         except Exception as e91:
             self.record("G91-V1052-CMD-FORMS-BUGFIXES-DASHBOARDS-GAS334", "Gate 91 v10.5.2 + GAS v33.4 Suite", False, str(e91))
 
+    def run_gate_92_v1070(self):
+        print("\n=== GATE 92: Samyak v10.7.0 (Hyper-Local Leads Kit, 10 Spotlights, 5-Day Track, Talk·Learn·Teach AI, Crisp Comms, Dec-11 Wishes & 0 duplicateRows Parity) ===")
+        CMD_EM92 = "mmittal2000%40gmail.com"
+        CNS_EM92 = "gangwalkarishma59%40gmail.com"
+        FRAN_EM92 = "speedwapen%40gmail.com"
+        PRT_EM92 = "arpita.johary%40gmail.com"
+        try:
+            # 92.1 /api/v1070/status + Hyper-Local "Get Leads Today" Kit (Counselor + Franchise + Cross-Branch 403)
+            t92_1 = time.time()
+            st_st, _, st_b, _ = self.http_get("/api/v1070/status")
+            st_j = json.loads(st_b.decode("utf-8")) if st_st == 200 else {}
+            st_lk, _, lk_b, _ = self.http_get(f"/api/v1070/leads-kit?email={CNS_EM92}")
+            lk_j = json.loads(lk_b.decode("utf-8")) if st_lk == 200 else {}
+            st_lkf, _, lkf_b, _ = self.http_get(f"/api/v1070/leads-kit?email={FRAN_EM92}")
+            lkf_j = json.loads(lkf_b.decode("utf-8")) if st_lkf == 200 else {}
+            st_lk403, _, _, _ = self.http_get(f"/api/v1070/leads-kit?email={CNS_EM92}&branch=RJ+-+Kota+-+Talwandi", allow_http_error=True)
+            tpls_ok = all(
+                ("9.105.106.105" in str(v) and "demo" not in str(v).lower())
+                for v in (lk_j.get("templates") or {}).values()
+            ) and len(lk_j.get("templates") or {}) == 4
+            fran_ok = "74138.50777 & 74138.10777" in str((lkf_j.get("templates") or {}).get("whatsappStatus") or "")
+            self.record(
+                "G92-V1070-LEADS-KIT-SPOTLIGHTS-AI-COMMS-PARITY",
+                "v10.7.0 Status & Hyper-Local Get Leads Today Kit (City/Locality/777-SIM/Keywords, NO-DEMO, Helplines & Cross-Branch 403)",
+                st_st == 200 and st_j.get("version") == "v10.7.0" and st_lk == 200 and tpls_ok and st_lkf == 200 and fran_ok and st_lk403 == 403,
+                f"status={st_st}, lk={st_lk}, fran={st_lkf}, crossBranch={st_lk403}, tplsOk={tpls_ok}",
+                (time.time() - t92_1) * 1000.0,
+            )
+
+            # 92.2 10+ Real-UI DOM Spotlights + 5-Day Counselor Audio/Video Onboarding Track (Inside 1 Unified Help Tab) + RBAC 403
+            t92_2 = time.time()
+            st_sp, _, sp_b, _ = self.http_get(f"/api/v1070/help/spotlights?email={CMD_EM92}")
+            sp_j = json.loads(sp_b.decode("utf-8")) if st_sp == 200 else {}
+            st_ob, _, ob_b, _ = self.http_get(f"/api/v1070/help/onboarding-5day?email={CNS_EM92}")
+            ob_j = json.loads(ob_b.decode("utf-8")) if st_ob == 200 else {}
+            st_ob_sum_cmd, _, _, _ = self.http_get(f"/api/v1070/help/onboarding-5day/summary?email={CMD_EM92}")
+            st_ob_sum_403, _, _, _ = self.http_get(f"/api/v1070/help/onboarding-5day/summary?email={CNS_EM92}", allow_http_error=True)
+            self.record(
+                "G92-V1070-LEADS-KIT-SPOTLIGHTS-AI-COMMS-PARITY",
+                "10+ Real-UI DOM Spotlights & 5-Day Counselor Onboarding Track (1 Unified Help Tab + HR/Sub-Admin Summary RBAC 403)",
+                st_sp == 200 and len(sp_j.get("spotlights") or []) >= 10 and sp_j.get("unifiedHelpTabOnly") is True
+                and st_ob == 200 and len(ob_j.get("days") or []) == 5
+                and st_ob_sum_cmd == 200 and st_ob_sum_403 == 403,
+                f"spotlights={len(sp_j.get('spotlights') or [])}, days={len(ob_j.get('days') or [])}, sumCmd={st_ob_sum_cmd}, sumCns={st_ob_sum_403}",
+                (time.time() - t92_2) * 1000.0,
+            )
+
+            # 92.3 Domain-Deep AI Agent (Talk & Clarify <3.5s, Learn Roleplay Coach, Teach AI Policy Lint & RBAC Approval)
+            t92_3 = time.time()
+            st_tk1, _, tk1_b, _ = self.http_post_json("/api/v1070/ai/talk", {"email": "gangwalkarishma59@gmail.com", "question": "fees kitni hai"})
+            tk1_j = json.loads(tk1_b.decode("utf-8")) if st_tk1 == 200 else {}
+            st_tk2, _, tk2_b, _ = self.http_post_json("/api/v1070/ai/talk", {"email": "gangwalkarishma59@gmail.com", "question": "Show staff salary slip"})
+            tk2_j = json.loads(tk2_b.decode("utf-8")) if st_tk2 == 200 else {}
+            st_rp, _, rp_b, _ = self.http_post_json("/api/v1070/ai/learn/roleplay", {
+                "scenario": "DEMO_CLASS_DEMAND",
+                "counselorReply": "Namaste! Pehle aapki qualification aur career goal batayein. Hum 1-on-1 Expert Career Counselling dete hain aur 0% No-Cost EMI available hai. Call 9.105.106.105."
+            })
+            rp_j = json.loads(rp_b.decode("utf-8")) if st_rp == 200 else {}
+            st_tbad, _, _, _ = self.http_post_json("/api/v1070/ai/teach/submit", {
+                "email": "gangwalkarishma59@gmail.com", "question": "Demo", "answer": "Offer free demo class"
+            }, allow_http_error=True)
+            st_tr403, _, _, _ = self.http_post_json("/api/v1070/ai/teach/review", {
+                "email": "gangwalkarishma59@gmail.com", "teachId": "TEACH-SEED-1070-1", "decision": "APPROVED"
+            }, allow_http_error=True)
+            self.record(
+                "G92-V1070-LEADS-KIT-SPOTLIGHTS-AI-COMMS-PARITY",
+                "Domain-Deep AI (Talk & Clarify <3.5s, Salary Guard, Learn Roleplay Coach, Teach AI Policy Lint=400 & Review RBAC=403)",
+                st_tk1 == 200 and tk1_j.get("needsClarification") is True and tk1_j.get("within3500msSla") is True
+                and st_tk2 == 200 and tk2_j.get("policyBlocked") is True
+                and st_rp == 200 and rp_j.get("passed") is True
+                and st_tbad == 400 and st_tr403 == 403,
+                f"clarify={tk1_j.get('needsClarification')}, salGuard={tk2_j.get('policyBlocked')}, rpPass={rp_j.get('passed')}, lint={st_tbad}, rev403={st_tr403}",
+                (time.time() - t92_3) * 1000.0,
+            )
+
+            # 92.4 Crisp Comms Compliance + Role-Scoped All My Tools Launcher + Dec-11 Wishes Form Contracts
+            t92_4 = time.time()
+            st_cm, _, cm_b, _ = self.http_get("/api/v1070/comms/templates")
+            cm_j = json.loads(cm_b.decode("utf-8")) if st_cm == 200 else {}
+            st_tl_pt, _, tl_pt_b, _ = self.http_get(f"/api/v1070/tools-launcher?email={PRT_EM92}")
+            tl_pt_j = json.loads(tl_pt_b.decode("utf-8")) if st_tl_pt == 200 else {}
+            pt_ids = {t.get("id") for t in (tl_pt_j.get("tools") or [])}
+            st_cat92, _, cat92_b, _ = self.http_get(f"/api/v735/forms/catalog?email={CMD_EM92}")
+            cat92_j = json.loads(cat92_b.decode("utf-8")) if st_cat92 == 200 else {}
+            exp_f = next((f for f in (cat92_j.get("forms") or []) if f.get("id") == "CENTER_EXPENSE"), {})
+            exp_keys = {fld.get("key") for fld in (exp_f.get("fields") or [])}
+            self.record(
+                "G92-V1070-LEADS-KIT-SPOTLIGHTS-AI-COMMS-PARITY",
+                "Crisp Comms (<=4 lines, 0 Demo), Role-Scoped All My Tools (Partner isolated) & Cross-Branch Paid/For Expense (WISH-153783)",
+                st_cm == 200 and cm_j.get("allCompliant") is True and cm_j.get("feeAckComplianceGateActive") is True
+                and st_tl_pt == 200 and "TOOL_HISAB" not in pt_ids and "TOOL_HR_PENDING_ONB" not in pt_ids
+                and "paidFromBranch" in exp_keys and "expenseForBranch" in exp_keys,
+                f"commsOk={cm_j.get('allCompliant')}, ptTools={len(pt_ids)}, crossBranchExp={'paidFromBranch' in exp_keys}",
+                (time.time() - t92_4) * 1000.0,
+            )
+
+            # 92.5 30-Day Parity & Zero duplicateRows on /api/accounts/reconciliation/discrepancies + ₹0.00 Spread
+            t92_5 = time.time()
+            st_p30, _, p30_b, _ = self.http_get(f"/api/v1070/reconciliation/parity-30d?email={CMD_EM92}")
+            p30_j = json.loads(p30_b.decode("utf-8")) if st_p30 == 200 else {}
+            st_disc, _, disc_b, _ = self.http_get(f"/api/accounts/reconciliation/discrepancies?email={CMD_EM92}")
+            disc_j = json.loads(disc_b.decode("utf-8")) if st_disc == 200 else {}
+            dups_live = disc_j.get("duplicateRows") or []
+            self.record(
+                "G92-V1070-LEADS-KIT-SPOTLIGHTS-AI-COMMS-PARITY",
+                "30-Day Row-Level Parity: 0 duplicateRows on /api/accounts/reconciliation/discrepancies & ₹0.00 HISAB Spread",
+                st_p30 == 200 and p30_j.get("remainingDuplicatesCount") == 0 and p30_j.get("hisabSpreadRs") == 0
+                and st_disc == 200 and len(dups_live) == 0,
+                f"parity30d={st_p30}, remDups={p30_j.get('remainingDuplicatesCount')}, spread={p30_j.get('hisabSpreadRs')}, liveDupRows={len(dups_live)}",
+                (time.time() - t92_5) * 1000.0,
+            )
+        except Exception as e92:
+            self.record("G92-V1070-LEADS-KIT-SPOTLIGHTS-AI-COMMS-PARITY", "Gate 92 v10.7.0 Suite", False, str(e92))
+
 
     def print_summary_and_exit(self):
         total = len(self.results)
@@ -18254,10 +18369,11 @@ def main():
     ap.add_argument("--gate89-only", action="store_true", help="Run Gate 89 live checks only")
     ap.add_argument("--gate90-only", action="store_true", help="Run Gate 90 live checks only")
     ap.add_argument("--gate91-only", action="store_true", help="Run Gate 91 live checks only")
+    ap.add_argument("--gate92-only", action="store_true", help="Run Gate 92 live checks only")
     args = ap.parse_args()
 
     run_local = args.local or args.all
-    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only)
+    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only)
 
     runner = SanityRunner(base_url=args.url, work_dir=args.dir, fail_fast=args.fail_fast, max_request_timeout_s=args.max_timeout, parallel_workers=args.workers)
     if run_local:
@@ -18270,6 +18386,8 @@ def main():
         runner.run_gate_90_v1051()
     elif args.gate91_only:
         runner.run_gate_91_v1052()
+    elif args.gate92_only:
+        runner.run_gate_92_v1070()
     elif run_live:
         runner.run_live_checks(save_baseline=args.save_baseline, check_baseline=args.check_baseline)
     runner.print_summary_and_exit()

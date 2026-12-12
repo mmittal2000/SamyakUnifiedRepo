@@ -15673,17 +15673,23 @@ function sendSamyakDailyTeamAndCounselorSummaryV334(optDryRun) {
   if (!rowsHtml) {
     rowsHtml = '<tr><td colspan="4" style="padding:6px 8px;border:1px solid #cbd5e1;color:#475569;">Live Portal feed synced cleanly (' + String(live.source || 'PORTAL_LIVE') + ').</td></tr>';
   }
-  var subject = 'Samyak Daily Team & Counselor Summary (' + nowIst + ' IST) — ' + totalUpd + ' Live Portal Updates';
+  var subject = 'Samyak Daily Team Summary (' + nowIst + ' IST) — ' + totalUpd + ' Live Updates';
+  var crispPlainBody = [
+    'Samyak Daily Team & Counselor Summary (' + nowIst + ' IST)',
+    'Live Updates: ' + totalUpd + ' | Active Staff: ' + Number(live.activeCounselorsCount || updates.length) + ' | Source: ' + String(live.source || 'PORTAL_LIVE_V1070'),
+    'Open Portal Dashboard: https://portal.samyakinfotech.com (Students: 9.105.106.105 | Franchise: 74138.50777 & 74138.10777)'
+  ].join('\n');
   var htmlBody = '<div style="font-family:Arial,sans-serif;font-size:13px;color:#0f172a;">' +
-    '<h3 style="margin:0 0 8px;">Samyak Daily Team &amp; Counselor Summary (GAS ' + SAMYAK_GAS_VERSION_V334 + ')</h3>' +
-    '<p style="margin:0 0 10px;">Source: <strong>' + String(live.source || 'PORTAL_LIVE_ACTIVITY_LOGS_V1052') + '</strong> | Active Staff: <strong>' + Number(live.activeCounselorsCount || updates.length) + '</strong> | Total Updates: <strong>' + totalUpd + '</strong></p>' +
-    '<table style="border-collapse:collapse;width:100%;"><thead><tr style="background:#f1f5f9;"><th style="padding:6px 8px;border:1px solid #cbd5e1;text-align:left;">Staff</th><th style="padding:6px 8px;border:1px solid #cbd5e1;text-align:right;">Updates</th><th style="padding:6px 8px;border:1px solid #cbd5e1;text-align:right;">Admissions</th><th style="padding:6px 8px;border:1px solid #cbd5e1;text-align:right;">Dues</th></tr></thead><tbody>' + rowsHtml + '</tbody></table></div>';
+    '<p style="margin:0 0 6px;"><strong>Samyak Daily Team Summary</strong> (' + nowIst + ' IST &middot; GAS ' + SAMYAK_GAS_VERSION_V334 + ')</p>' +
+    '<p style="margin:0 0 8px;">Updates: <strong>' + totalUpd + '</strong> &middot; Active Staff: <strong>' + Number(live.activeCounselorsCount || updates.length) + '</strong> &middot; Source: ' + String(live.source || 'PORTAL_LIVE') + '</p>' +
+    '<table style="border-collapse:collapse;width:100%;margin-bottom:8px;"><thead><tr style="background:#f1f5f9;"><th style="padding:5px 8px;border:1px solid #cbd5e1;text-align:left;">Staff</th><th style="padding:5px 8px;border:1px solid #cbd5e1;text-align:right;">Updates</th><th style="padding:5px 8px;border:1px solid #cbd5e1;text-align:right;">Adm</th><th style="padding:5px 8px;border:1px solid #cbd5e1;text-align:right;">Due</th></tr></thead><tbody>' + rowsHtml + '</tbody></table>' +
+    '<p style="margin:0;font-size:12px;"><a href="https://portal.samyakinfotech.com">Open Samyak One Portal</a> &middot; Students: 9.105.106.105 &middot; Franchise: 74138.50777 &amp; 74138.10777</p></div>';
   if (!dry && typeof MailApp !== 'undefined' && MailApp && typeof MailApp.sendEmail === 'function') {
     try {
-      MailApp.sendEmail({ to: 'mmittal2000@gmail.com', subject: subject, htmlBody: htmlBody });
+      MailApp.sendEmail({ to: 'mmittal2000@gmail.com', subject: subject, body: crispPlainBody, htmlBody: htmlBody });
     } catch (_eMail334) {}
   }
-  return { ok: true, gasVersion: SAMYAK_GAS_VERSION_V334, dryRun: dry, subject: subject, totalLoggedUpdates: totalUpd, activeCounselorsCount: updates.length, source: live.source };
+  return { ok: true, gasVersion: SAMYAK_GAS_VERSION_V334, dryRun: dry, subject: subject, crispPlainBody: crispPlainBody, totalLoggedUpdates: totalUpd, activeCounselorsCount: updates.length, source: live.source };
 }
 
 function writeBackPortalIssuesDeployedV334(optDryRun) {

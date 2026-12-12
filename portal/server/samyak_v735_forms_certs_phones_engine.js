@@ -303,7 +303,9 @@ const OPERATIONAL_FORMS_CATALOG_V735 = [
     desc: 'Record verified branch operational bill across the 9 approved expense categories (auto-attributed to logged-in user; no Payment By or MM cash handover clutter).',
     visibleToPartner: false,
     fields: [
-      { key: 'branch', label: 'Center / Branch', type: 'branch', required: true },
+      { key: 'branch', label: 'Center / Branch (Default)', type: 'branch', required: true },
+      { key: 'paidFromBranch', label: 'Paid From Branch (Cash Source — WISH-153783)', type: 'branch', required: false },
+      { key: 'expenseForBranch', label: 'Expense For Branch (Beneficiary Center — WISH-153783)', type: 'branch', required: false },
       { key: 'expenseCategory', label: 'Expense Head', type: 'select', required: true, options: ['Electricity/Internet', 'Water', 'Mobile Recharge', 'Printing/Stationery', 'Stationery', 'Utility Items', 'Cleaner/Office Boy Salary', 'Reward', 'Fees Refund'] },
       { key: 'vendorName', label: 'Vendor / Payee Name (Optional)', type: 'text', required: false, placeholder: 'e.g. JVVNL / Airtel / Local Vendor' },
       { key: 'paidNowRs', label: 'Bill Amount (₹)', type: 'number', required: true, placeholder: 'Exact bill amount in ₹' },
@@ -510,7 +512,7 @@ const OPERATIONAL_FORMS_CATALOG_V735 = [
       { key: 'studentEmail', label: 'Official Login @gmail.com', type: 'email', required: true },
       { key: 'mobile', label: '10-Digit Mobile Number', type: 'tel', required: true },
       { key: 'staffRole', label: 'Role Designation', type: 'select', required: true, options: ['Counselor', 'Faculty / Trainer', 'Branch Manager', 'Telecaller / Due Desk', 'Support / Operations'] },
-      { key: 'branch', label: 'Primary Assigned Branch', type: 'branch', required: true },
+      { key: 'branch', label: 'Primary Assigned Branch (Mandatory — No Blank Default)', type: 'branch', required: true, requireExplicitSelection: true, noAutoDefault: true },
       { key: 'batchSlot', label: 'Approved Shift Timing', type: 'text', required: true, placeholder: 'e.g. 9:30 AM to 6:30 PM (9h)' },
       { key: 'remarks', label: '20-Min Live Tool Demo Score & Hiring Ref', type: 'text', required: true, placeholder: 'Mandatory Hiring Form ref & practical score' }
     ]
@@ -1109,6 +1111,17 @@ function mountV735Routes(app, getPool, v700Api) {
       if (!payload.utrNo && payload.utrDetails) payload.utrNo = payload.utrDetails;
       if (!payload.utrOrReceiptNo) payload.utrOrReceiptNo = cleanStr(payload.receiptNo || payload.utrNo || '');
     }
+    // WISH-961325 / WISH-010830: Mandatory explicit branch selection on Staff Onboarding (reject blank/placeholder)
+    if (formType === 'STAFF_ONBOARDING') {
+      const rawStaffBranch = cleanStr(payload.branch || '');
+      if (!rawStaffBranch || /^(select|choose|--|—|none|all)$/i.test(rawStaffBranch)) {
+        return res.status(400).json({
+          ok: false,
+          code: 'STAFF_ONBOARDING_BRANCH_REQUIRED',
+          error: 'Mandatory Branch Required (WISH-961325): Please explicitly select the Primary Assigned Branch on Staff Onboarding.'
+        });
+      }
+    }
     let branch = humanizeBranchV734(payload.branch || (viewer.allowedBranches && viewer.allowedBranches[0]) || 'RJ - Jaipur - Corporate Office');
     if (!viewer.canViewAllBranches && viewer.allowedBranches.length > 0 && !branchMatchesAllowedV733(branch, viewer.allowedBranches)) {
       branch = humanizeBranchV734(viewer.allowedBranches[0]);
@@ -1129,6 +1142,15 @@ function mountV735Routes(app, getPool, v700Api) {
       delete payload.paymentBy;
       if (/^(mm|manish\s*sir|manish\s*mittal)/i.test(cleanStr(payload.cashGivenTo || ''))) payload.cashGivenTo = '';
       if (!payload.mode) payload.mode = 'Branch Cash (Fees Received)';
+      // WISH-153783: Cross-branch "Paid From Branch" vs "Expense For Branch" in Cash Hisab
+      const paidFrom = humanizeBranchV734(payload.paidFromBranch || branch);
+      const expenseFor = humanizeBranchV734(payload.expenseForBranch || branch);
+      payload.paidFromBranch = paidFrom;
+      payload.expenseForBranch = expenseFor;
+      payload.isCrossBranchExpense = cleanLow(paidFrom) !== cleanLow(expenseFor);
+      if (payload.isCrossBranchExpense && !cleanStr(payload.remarks || '').includes('[Cross-Branch:')) {
+        payload.remarks = cleanStr(`${payload.remarks || ''} [Cross-Branch: Paid From ${paidFrom} -> Expense For ${expenseFor}]`);
+      }
     }
     if (/^(mm|manish\s*sir|manish\s*mittal)/i.test(cleanStr(payload.cashGivenTo || ''))) {
       payload.cashGivenTo = 'Branch Cash Box (Self / Center)';

@@ -45,33 +45,45 @@ function nowIstStamp() {
 const APPROVED_QUICK_TEMPLATES_V10777 = [
   {
     id: 'TPL_10777_COUNSEL_CONSULT',
-    label: '1-on-1 Career Consultation Invite',
+    label: '1-on-1 Career Counselling Invite',
     category: 'COUNSELING',
-    text: 'Namaste! Welcome to Samyak Computer Classes. Our branch counselor would be glad to host you for a 1-on-1 Expert Career Consultation at our center (8 AM – 8 PM). Please share your preferred time slot.'
+    text: 'Samyak Computer Classes — Career Guidance Desk\nBook your 1-on-1 Expert Career Counselling (8 AM–8 PM, 0% EMI available).\nReply with your qualification & slot or call 9.105.106.105.'
+  },
+  {
+    id: 'TPL_10777_COUNSEL_HI',
+    label: '1-on-1 करियर काउंसलिंग (हिंदी)',
+    category: 'COUNSELING',
+    text: 'सम्यक कंप्यूटर क्लासेस — करियर मार्गदर्शन डेस्क\nअपनी 1-on-1 एक्सपर्ट करियर काउंसलिंग बुक करें (सुबह 8 – रात 8, 0% EMI उपलब्ध)।\nअपनी योग्यता व समय बताएं या कॉल करें: 9.105.106.105'
   },
   {
     id: 'TPL_10777_BATCH_SCHEDULE',
     label: 'Batch Timing & Class Update',
     category: 'ACADEMIC',
-    text: 'Namaste! Your upcoming Samyak batch schedule and lab slot are confirmed. Please arrive 10 minutes early or reply here if you need a slot adjustment.'
+    text: 'Samyak Academic Desk — Batch Confirmed\nYour upcoming lab & class slot is confirmed at your branch.\nArrive 10 min early or call 9.105.106.105 for slot help.'
   },
   {
     id: 'TPL_10777_CERT_STATUS',
     label: 'Certificate Verification & Pickup',
     category: 'CERTIFICATE',
-    text: 'Namaste! Your Samyak QR-Verified Certificate status is updated. Reply with your Enrolment ID if you need dispatch or center pickup timings.'
+    text: 'Samyak Certification Desk — QR Certificate Ready\nYour QR-Verified Certificate is ready post zero-due CCF clearance.\nShare your Enrolment ID for pickup timings or call 9.105.106.105.'
   },
   {
     id: 'TPL_10777_FEE_REMINDER_POLITE',
     label: 'Polite Installment Reminder',
     category: 'FOLLOWUP',
-    text: 'Namaste! Friendly reminder from Samyak Branch Desk regarding your scheduled course installment. Please let us know if you need any assistance or No-Cost EMI guidance.'
+    text: 'Samyak Branch Desk — Installment Reminder\nYour scheduled course installment is due (0% No-Cost EMI & Official Samyak QR available).\nReply with your Enrolment ID or call 9.105.106.105.'
+  },
+  {
+    id: 'TPL_10777_PLACEMENT_DRIVE',
+    label: 'Placement Drive Shortlist',
+    category: 'PLACEMENT',
+    text: 'Samyak Placement Cell (3,179+ Hiring Partners)\nNew interview shortlist open for certified students.\nReply with Enrolment ID & updated resume or call 9.105.106.105.'
   },
   {
     id: 'TPL_10777_FRANCHISE_INFO',
     label: 'Franchise Discovery Briefing',
     category: 'FRANCHISE',
-    text: 'Namaste! Thank you for connecting with Samyak Franchise Desk (+91 74138 10777). We can schedule a 1-on-1 Franchise Discovery Briefing and share our official 24-page booklet. Please confirm your target city.'
+    text: 'Samyak Franchise Desk — 164+ Centers Across India\n1-on-1 Franchise Discovery Briefing & 24-page ROI Booklet ready.\nReply with your target city or call 74138.50777 & 74138.10777.'
   }
 ];
 const APPROVED_TEMPLATE_ID_SET_V10777 = new Set(APPROVED_QUICK_TEMPLATES_V10777.map(t => t.id));

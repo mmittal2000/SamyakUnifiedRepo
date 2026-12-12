@@ -221,6 +221,91 @@
       return;
     }
 
+    if (activeHelpSectionV1049 === 'SPOTLIGHTS_10') {
+      host.innerHTML = '<div style="padding:14px;color:#64748b;font-weight:700;">⏳ Loading 10 Real-UI Live-Screen DOM Spotlights...</div>';
+      fetch('/api/v1070/help/spotlights?email=' + encodeURIComponent(getViewerEmail()))
+        .then(function (r) { return r.json(); })
+        .then(function (spRes) {
+          var list = (spRes && Array.isArray(spRes.spotlights)) ? spRes.spotlights : [];
+          host.innerHTML =
+            '<div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;padding:11px 14px;margin-bottom:12px;font-size:12.5px;color:#1e3a8a;">' +
+              '<strong>🎬 Real-UI Live-Screen DOM Spotlights (' + list.length + ' Walkthroughs)</strong> — Click <em>Launch Live Spotlight</em> to jump straight to the actual Portal screen with glowing UI highlights &amp; synced Hinglish audio.' +
+            '</div>' +
+            '<div class="smyk1049-day-grid">' + list.map(function (sp) {
+              return '<div class="smyk1049-day-card">' +
+                '<div style="font-size:10.5px;font-weight:900;color:#2563eb;margin-bottom:3px;">' + esc(sp.category) + '</div>' +
+                '<div style="font-weight:900;font-size:13px;margin-bottom:6px;">' + esc(sp.title) + '</div>' +
+                '<ul style="margin:0 0 8px 16px;padding:0;font-size:11.5px;color:#334155;">' +
+                  (sp.steps || []).map(function (st) { return '<li style="margin-bottom:3px;">' + esc(st) + '</li>'; }).join('') +
+                '</ul>' +
+                '<button type="button" class="smyk1049-btn primary" onclick="document.getElementById(\'smyk1049OverlayBackdrop\').style.display=\'none\';if(window.launchLiveSpotlightV1070)window.launchLiveSpotlightV1070(\'' + esc(sp.id) + '\')">🔦 Launch Live Spotlight + Audio</button>' +
+              '</div>';
+            }).join('') + '</div>';
+        });
+      return;
+    }
+
+    if (activeHelpSectionV1049 === 'ONBOARDING_5DAY') {
+      host.innerHTML = '<div style="padding:14px;color:#64748b;font-weight:700;">⏳ Loading 5-Day Counselor Audio/Video Onboarding Track...</div>';
+      fetch('/api/v1070/help/onboarding-5day?email=' + encodeURIComponent(getViewerEmail()))
+        .then(function (r) { return r.json(); })
+        .then(function (ob) {
+          var days = (ob && Array.isArray(ob.days)) ? ob.days : [];
+          host.innerHTML =
+            '<div style="background:#ecfdf5;border:1px solid #a7f3d0;border-radius:12px;padding:12px 14px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">' +
+              '<div><strong style="color:#065f46;">🎓 5-Day Counselor Audio/Video Onboarding Track</strong><div style="font-size:12px;color:#047857;">Auto-logs completion badges directly to HR &amp; Sub-Admin Dashboards</div></div>' +
+              '<div style="font-weight:900;font-size:13px;color:#065f46;">' + esc((ob && ob.completedDaysCount) || 0) + '/5 Completed' + (ob && ob.certifiedCounselor ? ' • 🏅 CERTIFIED' : '') + '</div>' +
+            '</div>' +
+            '<div class="smyk1049-day-grid">' + days.map(function (dy) {
+              return '<div class="smyk1049-day-card ' + (dy.completed ? 'done' : '') + '">' +
+                '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">' +
+                  '<span style="font-size:11px;font-weight:900;color:#059669;">DAY ' + esc(dy.day) + ' • ' + esc(dy.badgeLabel) + '</span>' +
+                  (dy.completed ? '<span style="font-size:11px;font-weight:900;color:#047857;">✅ Earned</span>' : '') +
+                '</div>' +
+                '<div style="font-weight:900;font-size:13px;margin-bottom:5px;">' + esc(dy.title) + '</div>' +
+                '<div style="font-size:11.5px;color:#334155;margin-bottom:8px;">' + esc(dy.checkpointTask) + '</div>' +
+                '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
+                  '<button type="button" class="smyk1049-btn" onclick="if(window.play60sGuideAudioV1063)window.play60sGuideAudioV1063(' + JSON.stringify(dy.audioScript).replace(/"/g, '&quot;') + ')">🔊 Play Day ' + esc(dy.day) + ' Audio</button>' +
+                  '<button type="button" class="smyk1049-btn primary" onclick="window.complete5DayOnboardingStepV1070(' + dy.day + ')">' + (dy.completed ? '✓ Re-Verify' : '✅ Mark Complete & Log Badge') + '</button>' +
+                '</div>' +
+              '</div>';
+            }).join('') + '</div>';
+        });
+      return;
+    }
+
+    if (activeHelpSectionV1049 === 'AI_TALK_LEARN_TEACH') {
+      host.innerHTML =
+        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;">' +
+          '<div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:14px;padding:13px;">' +
+            '<div style="font-weight:900;font-size:14px;color:#0f172a;margin-bottom:4px;">🗣️ Talk &amp; Clarify (&lt;3.5s Domain-Deep AI)</div>' +
+            '<div style="font-size:11.5px;color:#475569;margin-bottom:8px;">Indexed on 177+ courses, 164 branches, 35 rules, Hisab SOPs &amp; 3,179+ placement partners.</div>' +
+            '<div style="display:flex;gap:6px;margin-bottom:8px;">' +
+              '<input id="smyk1070AiTalkInput" type="text" placeholder="Ask course fee, branch, Hisab SOP, or student ID..." style="flex:1;padding:8px 10px;border-radius:9px;border:1px solid #cbd5e1;font-size:12.5px;">' +
+              '<button type="button" class="smyk1049-btn primary" onclick="window.runV1070AiTalk()">Ask AI</button>' +
+            '</div>' +
+            '<div id="smyk1070AiTalkOut" style="font-size:12.5px;"></div>' +
+          '</div>' +
+          '<div style="background:#fffbeb;border:1px solid #fde68a;border-radius:14px;padding:13px;">' +
+            '<div style="font-weight:900;font-size:14px;color:#92400e;margin-bottom:4px;">🎭 Learn — Hinglish Roleplay Coach</div>' +
+            '<div style="font-size:11.5px;color:#78350f;margin-bottom:8px;">Student says: <em>"Sir pehle free demo class aur direct fees bata do!"</em> (Scored on NO-DEMO, Qualification-before-Fees &amp; 0% EMI)</div>' +
+            '<textarea id="smyk1070RoleplayInput" rows="3" placeholder="Type your Hinglish counselor response..." style="width:100%;padding:8px 10px;border-radius:9px;border:1px solid #fcd34d;font-size:12.5px;margin-bottom:6px;box-sizing:border-box;"></textarea>' +
+            '<button type="button" class="smyk1049-btn primary" onclick="window.runV1070RoleplayCoach()">Score My Pitch</button>' +
+            '<div id="smyk1070RoleplayOut" style="margin-top:8px;font-size:12px;"></div>' +
+          '</div>' +
+          '<div style="background:#f5f3ff;border:1px solid #ddd6fe;border-radius:14px;padding:13px;">' +
+            '<div style="font-weight:900;font-size:14px;color:#5b21b6;margin-bottom:4px;">💡 Teach AI (Guarded _Portal_AI_Teach_Queue)</div>' +
+            '<div style="font-size:11.5px;color:#6d28d9;margin-bottom:8px;">Policy-linted local insights/FAQs require CMD/Sub-Admin approval before global promotion.</div>' +
+            '<input id="smyk1070TeachQ" type="text" placeholder="Question / Local FAQ..." style="width:100%;padding:7px 10px;border-radius:9px;border:1px solid #c4b5fd;font-size:12px;margin-bottom:6px;box-sizing:border-box;">' +
+            '<textarea id="smyk1070TeachA" rows="2" placeholder="Recommended NO-DEMO answer with official helpline..." style="width:100%;padding:7px 10px;border-radius:9px;border:1px solid #c4b5fd;font-size:12px;margin-bottom:6px;box-sizing:border-box;"></textarea>' +
+            '<button type="button" class="smyk1049-btn primary" onclick="window.submitV1070TeachAi()">Submit for Policy Lint &amp; Review</button>' +
+            '<div id="smyk1070TeachOut" style="margin-top:8px;font-size:12px;"></div>' +
+          '</div>' +
+        '</div>';
+      window.refreshV1070TeachQueue();
+      return;
+    }
+
     if (activeHelpSectionV1049 === 'ASK_BUDDY') {
       var chips = (d.askBuddyQuickPrompts || []).map(function (p) {
         return '<button type="button" class="smyk1049-btn" style="margin:3px;" onclick="window.runAskBuddyV1049(\'' + esc(p.replace(/'/g, '')) + '\')">' + esc(p) + '</button>';
@@ -262,9 +347,12 @@
             '<div style="font-size:12px;font-weight:800;color:#065f46;">' + esc(d.knowledgeBaseVisibleTopicsCount) + ' How-To Guides &bull; 24-Day Roadmap</div>' +
           '</div>' +
           '<div class="smyk1049-subtabs">' +
-            '<button type="button" class="smyk1049-subtab-btn ' + (activeHelpSectionV1049 === 'QUICK_AND_24DAY' ? 'active' : '') + '" data-sec="QUICK_AND_24DAY" onclick="window.switchUnifiedHelpSectionV1049(\'QUICK_AND_24DAY\')">&#128640; Day-1 Quick-Start &amp; 24-Day Flow</button>' +
-            '<button type="button" class="smyk1049-subtab-btn ' + (activeHelpSectionV1049 === 'HOWTO_KB' ? 'active' : '') + '" data-sec="HOWTO_KB" onclick="window.switchUnifiedHelpSectionV1049(\'HOWTO_KB\')">&#128214; Visual How-To Guides (' + esc(d.knowledgeBaseVisibleTopicsCount) + ')</button>' +
-            '<button type="button" class="smyk1049-subtab-btn ' + (activeHelpSectionV1049 === 'ASK_BUDDY' ? 'active' : '') + '" data-sec="ASK_BUDDY" onclick="window.switchUnifiedHelpSectionV1049(\'ASK_BUDDY\')">&#129302; Ask Buddy Instant Help</button>' +
+            '<button type="button" class="smyk1049-subtab-btn ' + (activeHelpSectionV1049 === 'SPOTLIGHTS_10' ? 'active' : '') + '" data-sec="SPOTLIGHTS_10" onclick="window.switchUnifiedHelpSectionV1049(\'SPOTLIGHTS_10\')">&#127916; 10 Live Spotlights</button>' +
+            '<button type="button" class="smyk1049-subtab-btn ' + (activeHelpSectionV1049 === 'ONBOARDING_5DAY' ? 'active' : '') + '" data-sec="ONBOARDING_5DAY" onclick="window.switchUnifiedHelpSectionV1049(\'ONBOARDING_5DAY\')">&#127891; 5-Day Counselor Track</button>' +
+            '<button type="button" class="smyk1049-subtab-btn ' + (activeHelpSectionV1049 === 'AI_TALK_LEARN_TEACH' ? 'active' : '') + '" data-sec="AI_TALK_LEARN_TEACH" onclick="window.switchUnifiedHelpSectionV1049(\'AI_TALK_LEARN_TEACH\')">&#129504; AI (Talk &middot; Learn &middot; Teach)</button>' +
+            '<button type="button" class="smyk1049-subtab-btn ' + (activeHelpSectionV1049 === 'QUICK_AND_24DAY' ? 'active' : '') + '" data-sec="QUICK_AND_24DAY" onclick="window.switchUnifiedHelpSectionV1049(\'QUICK_AND_24DAY\')">&#128640; Quick-Start &amp; 24-Day</button>' +
+            '<button type="button" class="smyk1049-subtab-btn ' + (activeHelpSectionV1049 === 'HOWTO_KB' ? 'active' : '') + '" data-sec="HOWTO_KB" onclick="window.switchUnifiedHelpSectionV1049(\'HOWTO_KB\')">&#128214; How-To (' + esc(d.knowledgeBaseVisibleTopicsCount) + ')</button>' +
+            '<button type="button" class="smyk1049-subtab-btn ' + (activeHelpSectionV1049 === 'ASK_BUDDY' ? 'active' : '') + '" data-sec="ASK_BUDDY" onclick="window.switchUnifiedHelpSectionV1049(\'ASK_BUDDY\')">&#129302; Ask Buddy</button>' +
           '</div>' +
           '<div id="smyk1049HelpSectionHost"></div>';
         renderHelpSectionV1049();
@@ -304,6 +392,100 @@
         '</ol>' +
       '</div>';
     }).join('');
+  };
+
+  window.complete5DayOnboardingStepV1070 = function (dayNo) {
+    fetch('/api/v1070/help/onboarding-5day/complete', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: getViewerEmail(), day: dayNo, score: 100 })
+    }).then(function (r) { return r.json(); }).then(function () { renderHelpSectionV1049(); });
+  };
+
+  window.runV1070AiTalk = function (presetQ) {
+    var inp = document.getElementById('smyk1070AiTalkInput');
+    var q = presetQ || (inp && inp.value) || '';
+    if (inp && presetQ) inp.value = presetQ;
+    if (!q.trim()) return;
+    fetch('/api/v1070/ai/talk', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: getViewerEmail(), question: q })
+    }).then(function (r) { return r.json(); }).then(function (d) {
+      var out = document.getElementById('smyk1070AiTalkOut');
+      if (!out || !d) return;
+      var clarifyHtml = (d.needsClarification && Array.isArray(d.clarifyingQuestions))
+        ? '<div style="margin-top:6px;"><strong>Clarifying Questions:</strong><ul style="margin:4px 0 0 16px;padding:0;">' +
+            d.clarifyingQuestions.map(function (cq) { return '<li>' + esc(cq) + '</li>'; }).join('') + '</ul></div>'
+        : '';
+      var linkHtml = d.deepLink && d.deepLink.tab
+        ? '<div style="margin-top:8px;"><button type="button" class="smyk1049-btn primary" onclick="document.getElementById(\'smyk1049OverlayBackdrop\').style.display=\'none\';if(window.navV700)window.navV700(\'' + esc(d.deepLink.tab) + '\',' + (d.deepLink.subTab ? '\'' + esc(d.deepLink.subTab) + '\'' : 'undefined') + ')">→ ' + esc(d.deepLink.label || 'Open Module') + '</button></div>'
+        : '';
+      out.innerHTML = '<div style="background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:10px;"><div>' + esc(d.answer || '') + '</div>' + clarifyHtml + linkHtml + '</div>';
+    });
+  };
+
+  window.runV1070RoleplayCoach = function () {
+    var txt = (document.getElementById('smyk1070RoleplayInput') || {}).value || '';
+    if (!txt.trim()) return;
+    fetch('/api/v1070/ai/learn/roleplay', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: getViewerEmail(), scenario: 'DEMO_CLASS_DEMAND', counselorReply: txt })
+    }).then(function (r) { return r.json(); }).then(function (d) {
+      var out = document.getElementById('smyk1070RoleplayOut');
+      if (!out || !d || !d.scores) return;
+      out.innerHTML =
+        '<div style="background:#fff;border:1px solid #fcd34d;border-radius:10px;padding:9px;">' +
+          '<strong>Score: ' + esc(d.scores.overallScore) + '/100 ' + (d.passed ? '✅ PASSED' : '⚠️ PRACTICE MORE') + '</strong>' +
+          '<div style="font-size:11px;color:#475569;margin:4px 0;">NO-DEMO: ' + esc(d.scores.noDemoScore) + ' • Qual-Before-Fees: ' + esc(d.scores.qualificationBeforeFeesScore) + ' • 0% EMI: ' + esc(d.scores.zeroPctEmiScore) + '</div>' +
+          '<ul style="margin:4px 0 6px 16px;padding:0;font-size:11.5px;">' + (d.coachFeedback || []).map(function (f) { return '<li>' + esc(f) + '</li>'; }).join('') + '</ul>' +
+        '</div>';
+    });
+  };
+
+  window.refreshV1070TeachQueue = function () {
+    fetch('/api/v1070/ai/teach/queue?email=' + encodeURIComponent(getViewerEmail()))
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        var out = document.getElementById('smyk1070TeachOut');
+        if (!out || !d || !Array.isArray(d.items)) return;
+        out.innerHTML = '<div style="font-size:11px;font-weight:800;color:#5b21b6;margin-bottom:4px;">Queue: ' + esc(d.pendingCount) + ' Pending • ' + esc(d.approvedCount) + ' Approved</div>' +
+          d.items.slice(0, 4).map(function (it) {
+            var actions = (d.canApprove && it.status === 'PENDING_APPROVAL')
+              ? ' <button type="button" class="smyk1049-btn primary" style="padding:2px 7px;font-size:10.5px;" onclick="window.reviewV1070TeachAi(\'' + esc(it.id) + '\',\'APPROVED\')">Approve</button>' +
+                ' <button type="button" class="smyk1049-btn" style="padding:2px 7px;font-size:10.5px;" onclick="window.reviewV1070TeachAi(\'' + esc(it.id) + '\',\'REJECTED\')">Reject</button>'
+              : '';
+            return '<div style="background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:6px 8px;margin-bottom:4px;font-size:11px;"><strong>[' + esc(it.status) + ']</strong> ' + esc(it.question) + actions + '</div>';
+          }).join('');
+      });
+  };
+
+  window.submitV1070TeachAi = function () {
+    var q = (document.getElementById('smyk1070TeachQ') || {}).value || '';
+    var a = (document.getElementById('smyk1070TeachA') || {}).value || '';
+    fetch('/api/v1070/ai/teach/submit', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: getViewerEmail(), question: q, answer: a })
+    }).then(function (r) { return r.json(); }).then(function (d) {
+      var out = document.getElementById('smyk1070TeachOut');
+      if (!d || !d.ok) {
+        if (out) out.innerHTML = '<div style="color:#dc2626;font-weight:800;">⛔ ' + esc((d && d.error) || 'Blocked by Policy Lint') + '</div>';
+        return;
+      }
+      if (document.getElementById('smyk1070TeachQ')) document.getElementById('smyk1070TeachQ').value = '';
+      if (document.getElementById('smyk1070TeachA')) document.getElementById('smyk1070TeachA').value = '';
+      window.refreshV1070TeachQueue();
+    });
+  };
+
+  window.reviewV1070TeachAi = function (id, decision) {
+    fetch('/api/v1070/ai/teach/review', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: getViewerEmail(), teachId: id, decision: decision })
+    }).then(function () { window.refreshV1070TeachQueue(); });
   };
 
   window.runAskBuddyV1049 = function (presetQ) {
@@ -1294,22 +1476,22 @@
         {
           id: 'FRAN_BOOKLET',
           label: '📘 Official Franchise Booklet',
-          text: 'Namaste ' + nm + ' Ji! Thank you for connecting with Samyak Franchise Expansion Desk (150+ Branches Across India, ISO 9001:2015). Here is our Official 24-Page Samyak Franchise Booklet for ' + city + ': ' + bookletUrl + ' — Helpline: 74138.50777 & 74138.10777.'
+          text: 'Samyak Franchise Desk (164+ Centers, ISO 9001:2015)\n' + nm + ' Ji, 24-Page Franchise Booklet for ' + city + ': ' + bookletUrl + '\nBook your 1-on-1 Discovery Briefing: 74138.50777 & 74138.10777.'
         },
         {
           id: 'FRAN_PARTNER_VIDEO',
           label: '🎬 Partner Success Video',
-          text: 'Namaste ' + nm + ' Ji! Watch verified Samyak Franchise Partner Success Stories & Branch Reviews here: ' + videoUrl + ' — Connect with our Franchise Desk anytime at 74138.50777 & 74138.10777.'
+          text: 'Samyak Franchise Desk — Verified Partner Reviews\n' + nm + ' Ji, watch real center partner journeys: ' + videoUrl + '\nConnect with our Franchise Team: 74138.50777 & 74138.10777.'
         },
         {
           id: 'FRAN_UNIT_VS_MASTER',
           label: '🏢 Unit vs. Master Franchise Intro',
-          text: 'Namaste ' + nm + ' Ji! Quick comparison for ' + city + ' — Unit Franchise (FOFO): ₹13–15L total setup (₹5L one-time fee, 600–900 sq.ft); Regional/Master Franchise: ₹75L (1,200–1,800 sq.ft + expansion overrides). Let\'s schedule your 1:30 PM Zoom walkthrough! Helpline: 74138.50777 & 74138.10777.'
+          text: 'Samyak Franchise Models (' + city + ')\nUnit (FOFO): ₹13–15L (600–900 sq.ft) | Master: ₹75L (1,200–1,800 sq.ft).\nConfirm your 1:30 PM ROI Briefing slot: 74138.50777 & 74138.10777.'
         },
         {
           id: 'FRAN_FOLLOWUP',
           label: '📞 Franchise Follow-Up',
-          text: 'Namaste ' + nm + ' Ji! Following up from Samyak Computer Classes Franchise Desk regarding your ' + city + ' territory inquiry. Please share a convenient time for a quick call or 1:30 PM ROI Zoom. Direct Desk: 74138.50777 & 74138.10777.'
+          text: 'Samyak Franchise Expansion Desk (' + city + ')\n' + nm + ' Ji, your territory inquiry is active with full portal & placement support.\nReply with your preferred call time or dial 74138.50777 & 74138.10777.'
         }
       ];
     }
@@ -1318,17 +1500,22 @@
       {
         id: 'STU_COUNSEL_CONSULT',
         label: '🎓 Expert Career Counselling',
-        text: 'Namaste ' + nm + '! Welcome to Samyak Computer Classes (' + branch + '). We invite you for a 1-on-1 Expert Career Counselling & Technical Team Consultation for ' + course + ' (8 AM – 8 PM). Student Helpline: 9.105.106.105.'
+        text: 'Samyak Computer Classes (' + branch + ')\n' + nm + ', book 1-on-1 Expert Career Counselling for ' + course + ' (8 AM–8 PM, 0% EMI).\nReply with your qualification & slot or call 9.105.106.105.'
+      },
+      {
+        id: 'STU_COUNSEL_HI',
+        label: '🇮🇳 करियर काउंसलिंग (हिंदी)',
+        text: 'सम्यक कंप्यूटर क्लासेस (' + branch + ')\n' + nm + ', ' + course + ' के लिए 1-on-1 एक्सपर्ट करियर काउंसलिंग बुक करें (सुबह 8 – रात 8, 0% EMI)।\nअपनी योग्यता व समय बताएं या कॉल करें: 9.105.106.105'
       },
       {
         id: 'STU_COURSE_PDF',
         label: '📄 Share Course 4-Page PDF',
-        text: 'Namaste ' + nm + '! Here is the Official 4-Page 150+ Branches Brochure PDF for ' + course + ': ' + pdfUrl + ' — Visit ' + branch + ' for customized career & certification mapping. Helpline: 9.105.106.105.'
+        text: 'Samyak Course Desk (' + branch + ')\n' + nm + ', official brochure for ' + course + ': ' + pdfUrl + '\nVisit for 1-on-1 Expert Career Counselling or call 9.105.106.105.'
       },
       {
         id: 'STU_WELCOME_BATCH',
         label: '🗓️ Welcome / Batch Info',
-        text: 'Namaste ' + nm + '! Welcome to Samyak Computer Classes (' + branch + '). Your batch & lab schedule for ' + course + ' is ready. Please arrive 10 minutes before your slot or reach us on 9.105.106.105.'
+        text: 'Samyak Academic Desk (' + branch + ')\n' + nm + ', your batch & practical lab schedule for ' + course + ' is confirmed.\nArrive 10 min early or call 9.105.106.105 for slot help.'
       }
     ];
     if (ctxType === 'STUDENT' || ctxType === 'STUDENT_LEAD') {
