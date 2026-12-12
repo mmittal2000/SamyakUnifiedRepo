@@ -661,12 +661,13 @@ function mountV770Routes(app, { resolveViewer, getPool, operationalFormsCatalog,
   if (Array.isArray(operationalFormsCatalog)) {
     const ensureAttributionAndOptionalFaculty = (formObj, includeOptionalFaculty) => {
       const existing = new Set((formObj.fields || []).map(x => x.key));
+      const hiddenR128 = new Set(Array.isArray(formObj.hiddenFieldsR128) ? formObj.hiddenFieldsR128 : (formObj.id === 'DUE_RECEIPT' ? ['addedBy', 'addingBy', 'counselingBy', 'motivatedBy'] : []));
       const attrFields = [
         { key: 'callingBy', label: 'Calling By', type: 'staff_all', required: false },
         { key: 'addedBy', label: 'Adding By', type: 'staff_all', required: false },
         { key: 'counselingBy', label: 'Counseling By', type: 'staff_all', required: false },
         { key: 'motivatedBy', label: 'Motivated By', type: 'staff_all', required: false }
-      ];
+      ].filter(af => !hiddenR128.has(af.key));
       if (includeOptionalFaculty) {
         attrFields.push({
           key: 'faculty',
