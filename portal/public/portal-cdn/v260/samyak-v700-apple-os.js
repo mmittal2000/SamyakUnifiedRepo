@@ -10047,10 +10047,17 @@ async function renderInfraStage(stage) {
       !fSearch || JSON.stringify(p).toLowerCase().includes(fSearch)
     );
 
+    const viewerEmLow = String(viewer.email || '').trim().toLowerCase();
+    const canSeeLiveOnboardingV2 = Boolean(
+      !isPartner &&
+      viewerEmLow !== 'rklodi95@gmail.com' &&
+      (viewer.isEffectiveCmd || viewer.isCmd || viewer.isSubAdmin || viewer.isFranchiseTeam)
+    );
+
     const tabs = [
       ...(canSeeB2bLeads ? [['FRANCHISE_LEADS_CRM', '🎯 Franchise Leads CRM (360° Timeline)', '9,430']] : []),
+      ...(canSeeLiveOnboardingV2 ? [['ONBOARDING_EXCEL_30', '📊 Franchise Onboarding Dashboard', 'Live']] : []),
       ...(!isPartner ? [
-        ['ONBOARDING_EXCEL_30', '📊 Onboarding Dashboard (30-Col)', '30 Col'],
         ['FEE_INSTALLMENTS_10', '💰 Franchise Fee & Installments', '78']
       ] : []),
       ['PARTNER_360', isPartner ? '🏢 My Center 360°' : (hasUnifiedBoAndPartnerV999 ? '🏢 All Branches & Status' : '🏢 Active & Inactive Branches'), baseMasterSourceV999.length || 108],

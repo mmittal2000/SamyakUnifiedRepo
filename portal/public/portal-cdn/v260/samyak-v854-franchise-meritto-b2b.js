@@ -2348,6 +2348,10 @@
       return;
     }
 
+    if (subTabId === 'ONBOARDING_EXCEL_30') {
+      return window.renderFranchiseOnboardingLiveV2Dashboard(hostId, false);
+    }
+
     const suite = await apiGet854('/api/v93/franchise/suite', {});
     if (!suite || !suite.ok) {
       host.innerHTML = `<div class="smyk854-card"><h3>Access Restricted</h3><p>${esc((suite && suite.error) || 'Could not load Franchise Suite.')}</p></div>`;
@@ -2355,80 +2359,6 @@
     }
     ST854.suite930Cache = suite;
     const kp = suite.kpis || {};
-
-    if (subTabId === 'ONBOARDING_EXCEL_30') {
-      const deals = suite.onboardingExcelDeals || [];
-      host.innerHTML = `
-        <div class="smyk854-wrap">
-          <div class="smyk854-card" style="border-top:4px solid #4f46e5;">
-            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
-              <div>
-                <h3 style="margin:0;font-size:17px;">📊 Franchise Onboarding Excel Dashboard — All 30 Columns Live (Row 12)</h3>
-                <div style="font-size:12px;color:#475569;">Exact 30-column parity with Dev's <code>Samyak_Franchise_Onboarding_Dashboard_Updated.xlsx</code> — auto-calculates Pending Amount, Completion %, Pending Tasks &amp; Overdue Days.</div>
-              </div>
-              <a href="/api/v93/franchise/onboarding-dashboard/export.csv?email=${encodeURIComponent((getAuthParams854().email) || '')}" class="smyk854-btn">⬇️ Export 30-Col CSV</a>
-            </div>
-            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:7px;background:#eef2ff;padding:11px;border-radius:10px;margin-bottom:12px;">
-              <input id="smyk930OnbState" class="smyk854-inp" placeholder="State *" required />
-              <input id="smyk930OnbCity" class="smyk854-inp" placeholder="City *" required />
-              <input id="smyk930OnbLoc" class="smyk854-inp" placeholder="Locality in City *" required />
-              <input id="smyk930OnbBy" class="smyk854-inp" placeholder="Deal Done By * (e.g. Dev)" required />
-              <input id="smyk930OnbFee" type="number" class="smyk854-inp" placeholder="Total Franchise Fee ₹ *" required />
-              <input id="smyk930OnbToken" type="number" class="smyk854-inp" placeholder="Token Amount ₹ *" required />
-              <input id="smyk930OnbRec" type="number" class="smyk854-inp" placeholder="Total Received ₹ *" required />
-              <select id="smyk930OnbSrc" class="smyk854-sel" required>
-                <option value="">— Lead Source * —</option>
-                ${['FA', 'FSE', 'RE', 'Offline: Investor self', 'FI Expo', 'FB Ads', 'Website'].map(s => `<option value="${s}">${s}</option>`).join('')}
-              </select>
-              <input id="smyk930OnbDue" type="date" class="smyk854-inp" title="Target Inauguration / Due Date *" required />
-              <button type="button" class="smyk854-btn smyk854-btn-primary" onclick="window.smyk930SaveOnboardingDeal()">➕ Add New Mandatory Entry</button>
-            </div>
-            <div class="smyk854-table-card" style="overflow-x:auto;">
-              <table class="smyk854-tbl" style="min-width:1540px;">
-                <thead>
-                  <tr>
-                    <th>Deal ID &amp; Edit</th><th>State / City / Locality</th><th>Deal By &amp; Source</th><th>Franchise Fee &amp; Adv</th><th>Token &amp; Received</th><th>Pending ₹</th><th>Royalty &amp; Waiver</th>
-                    <th>LOI · Loc · Agr</th><th>Social · Class · Design</th><th>Kit · Hiring · Meet</th><th>Inauguration &amp; Due</th><th>Completion %</th><th>Status &amp; Overdue</th><th>Pending Tasks &amp; Remarks</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  ${(window.__smyk930LastOnboardingDeals = deals).map(d => `
-                    <tr>
-                      <td>
-                        <code>${esc(d.dealId)}</code>
-                        <div style="margin-top:4px;">
-                          <button type="button" class="smyk854-btn" style="padding:3px 8px;font-size:11px;font-weight:800;background:#eff6ff;color:#1d4ed8;border:1px solid #93c5fd;" onclick="window.smyk930OpenEditOnboardingModalV997('${esc(d.dealId)}')">✏️ Edit Entry</button>
-                        </div>
-                      </td>
-                      <td><strong>${esc(d.city)}</strong> (${esc(d.locality || 'Main')})<div style="font-size:10.5px;color:#64748b;">${esc(d.state)}</div></td>
-                      <td><strong>${esc(d.dealDoneBy)}</strong><div style="font-size:10.5px;color:#1d4ed8;">Src: ${esc(d.leadSource || '—')}</div></td>
-                      <td>Fee: <strong>${inr930(d.totalFranchiseFeeRs)}</strong><div style="font-size:10.5px;color:#64748b;">Adv: ${inr930(d.advertiseAmountRs)}</div></td>
-                      <td>Rec: <strong style="color:#059669;">${inr930(d.totalReceivedRs)}</strong><div style="font-size:10.5px;color:#64748b;">Token: ${inr930(d.tokenAmountRs)} (${esc(d.tokenDate)})</div></td>
-                      <td style="font-weight:900;color:${Number(d.pendingAmountRs) > 0 ? '#dc2626' : '#059669'};">${inr930(d.pendingAmountRs)}</td>
-                      <td><strong>${d.royaltyPct || 15}%</strong><div style="font-size:10.5px;">Waiver: ${esc(d.royaltyWaiver || 'No')}</div></td>
-                      <td style="font-size:11px;">LOI: <b>${esc(d.loiSigned)}</b><br/>Loc: <b>${esc(d.locationFinalized)}</b><br/>Agr: <b>${esc(d.agreementReceived)}</b></td>
-                      <td style="font-size:11px;">Ads: <b>${esc(d.socialMediaAds)}</b><br/>Cls: <b>${esc(d.classified)}</b><br/>Des: <b>${esc(d.designing)}</b></td>
-                      <td style="font-size:11px;">Kit: <b>${esc(d.welcomeKitStatus)}</b><br/>HR: <b>${esc(d.hiringStatus)}</b><br/>Meet: <b>${esc(d.onboardingMeeting)}</b></td>
-                      <td style="font-size:11px;">Inaug: ${esc(d.inaugurationDate || 'TBD')}<br/>Due: ${esc(d.dueDate || '—')}</td>
-                      <td><span class="smyk854-pill" style="background:#dbeafe;color:#1e40af;font-weight:900;">${d.completionPct || 0}%</span></td>
-                      <td>
-                        <span class="smyk854-pill" style="background:${d.overdueDays > 0 ? '#fee2e2;color:#991b1b' : '#dcfce7;color:#166534'};">${esc(d.overallStatus)}</span>
-                        ${d.overdueDays > 0 ? `<div style="font-size:10.5px;color:#dc2626;font-weight:800;margin-top:2px;">⚠️ ${d.overdueDays}d Overdue</div>` : ''}
-                      </td>
-                      <td style="max-width:240px;font-size:11px;">
-                        <div style="color:#b45309;font-weight:700;">${esc(d.pendingTasks)}</div>
-                        ${d.remarks ? `<div style="color:#475569;margin-top:2px;">📝 ${esc(d.remarks)}</div>` : ''}
-                      </td>
-                    </tr>
-                  `).join('')}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      `;
-      return;
-    }
 
     if (subTabId === 'FEE_INSTALLMENTS_10') {
       const accs = suite.franchiseFeeAccounts || [];
@@ -3186,6 +3116,673 @@
     if (!r || !r.ok) return notify854((r && r.error) || 'Payment split validation failed.', true);
     notify854(`Split ${inr930(r.splitRecord.totalCombinedPaidRs)} across 2 student receipts (${r.splitRecord.student1.childReceiptNo} & ${r.splitRecord.student2.childReceiptNo})!`);
     window.renderFranchiseSuiteTabV930('FASTTRACK_SPLIT_ADM', 'smyk854FranStageHost');
+  };
+
+  // ==========================================================================
+  // LIVE FRANCHISE ONBOARDING DASHBOARD v2 (Sheet 1aEF2S3GehvLHcVOFsOdxrJtY5xrWVr7H)
+  // 3 Tabs: 1) Executive Overview  2) Master Tracker  3) Milestone Bottlenecks
+  // Strictly scoped to Franchise Team, Sub-Admin & CMD
+  // ==========================================================================
+  const ONB_V2_UI_STATE = {
+    hostId: 'smyk854FranStageHost',
+    activeTab: 'OVERVIEW', // OVERVIEW | MASTER | BOTTLENECKS
+    data: null,
+    selectedMilestoneKey: '',
+    filters: {
+      search: '',
+      state: 'ALL',
+      salesExecutive: 'ALL',
+      paymentStatus: 'ALL',
+      onboardingStage: 'ALL',
+      leadSource: 'ALL',
+      milestoneKey: 'ALL',
+      milestoneState: 'INCOMPLETE'
+    }
+  };
+
+  function fmtLakhsOrInrV2(n) {
+    const v = Number(n || 0);
+    if (Math.abs(v) >= 10000000) return `₹${(v / 10000000).toFixed(2)} Cr`;
+    if (Math.abs(v) >= 100000) return `₹${(v / 100000).toFixed(2)} L`;
+    return inr930(v);
+  }
+
+  function payStatusBadgeStyleV2(status) {
+    const s = String(status || '').toLowerCase();
+    if (s.includes('full')) return 'background:#dcfce7;color:#166534;border:1px solid #86efac;';
+    if (s.includes('partial')) return 'background:#dbeafe;color:#1e40af;border:1px solid #93c5fd;';
+    if (s.includes('token')) return 'background:#fef3c7;color:#92400e;border:1px solid #fcd34d;';
+    if (s.includes('hold') || s.includes('refund')) return 'background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;';
+    return 'background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;';
+  }
+
+  function stageBadgeStyleV2(stage) {
+    const s = String(stage || '').toLowerCase();
+    if (s.includes('launch') && !s.includes('ready')) return 'background:#dcfce7;color:#166534;border:1px solid #86efac;';
+    if (s.includes('ready')) return 'background:#ccfbf1;color:#0f766e;border:1px solid #5eead4;';
+    if (s.includes('setup') || s.includes('hiring')) return 'background:#dbeafe;color:#1e40af;border:1px solid #93c5fd;';
+    if (s.includes('design') || s.includes('location')) return 'background:#e0e7ff;color:#3730a3;border:1px solid #a5b4fc;';
+    if (s.includes('hold')) return 'background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;';
+    return 'background:#fef3c7;color:#92400e;border:1px solid #fcd34d;';
+  }
+
+  function msChipHtmlV2(msObj) {
+    if (!msObj) return '<span style="font-size:10px;color:#94a3b8;">—</span>';
+    const st = msObj.state || 'PENDING';
+    const raw = msObj.raw || st;
+    if (st === 'COMPLETED') {
+      return `<span title="${esc(msObj.label + ': ' + raw)}" style="display:inline-block;padding:2px 6px;border-radius:6px;font-size:10px;font-weight:800;background:#dcfce7;color:#166534;border:1px solid #86efac;">✓ ${esc(msObj.label)}</span>`;
+    }
+    if (st === 'IN_PROGRESS') {
+      return `<span title="${esc(msObj.label + ': ' + raw)}" style="display:inline-block;padding:2px 6px;border-radius:6px;font-size:10px;font-weight:800;background:#fef3c7;color:#92400e;border:1px solid #fcd34d;">◐ ${esc(msObj.label)}</span>`;
+    }
+    if (st === 'NA') {
+      return `<span title="${esc(msObj.label + ': ' + raw)}" style="display:inline-block;padding:2px 6px;border-radius:6px;font-size:10px;font-weight:700;background:#f1f5f9;color:#64748b;border:1px solid #e2e8f0;">— ${esc(msObj.label)}</span>`;
+    }
+    return `<span title="${esc(msObj.label + ': ' + raw)}" style="display:inline-block;padding:2px 6px;border-radius:6px;font-size:10px;font-weight:800;background:#fff1f2;color:#be123c;border:1px solid #fecdd3;">○ ${esc(msObj.label)}</span>`;
+  }
+
+  function getFilteredMasterRowsV2(data) {
+    const rows = (data && Array.isArray(data.rows)) ? data.rows : [];
+    const f = ONB_V2_UI_STATE.filters;
+    const q = String(f.search || '').trim().toLowerCase();
+    return rows.filter(r => {
+      if (f.state !== 'ALL' && String(r.state || '') !== f.state) return false;
+      if (f.salesExecutive !== 'ALL' && String(r.salesExecutive || '') !== f.salesExecutive) return false;
+      if (f.paymentStatus !== 'ALL' && String(r.paymentStatus || '') !== f.paymentStatus) return false;
+      if (f.onboardingStage !== 'ALL' && String(r.onboardingStage || '') !== f.onboardingStage) return false;
+      if (f.leadSource !== 'ALL' && String(r.leadSource || '') !== f.leadSource) return false;
+      if (f.milestoneKey !== 'ALL') {
+        const m = r.milestones && r.milestones[f.milestoneKey];
+        if (!m) return false;
+        if (f.milestoneState === 'INCOMPLETE') {
+          if (m.state === 'COMPLETED' || m.state === 'NA') return false;
+        } else if (f.milestoneState !== 'ALL' && m.state !== f.milestoneState) {
+          return false;
+        }
+      }
+      if (q) {
+        const hay = [
+          r.dealId, r.srNo, r.state, r.city, r.locality, r.partnerName,
+          r.salesExecutive, r.leadSource, r.paymentStatus, r.onboardingStage,
+          r.comments, r.tokenDate, ...Object.values(r.rawColumns || {})
+        ].join(' ').toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }
+
+  function renderOnbV2ExecutiveOverviewHtml(d) {
+    const k = d.kpis || {};
+    const payList = d.paymentStatusSummary || [];
+    const stageList = d.onboardingStageFunnel || [];
+    const monthList = d.monthlyTokenIntake || [];
+    const stateList = d.stateWiseFootprint || [];
+    const execList = d.salesExecutiveLeaderboard || [];
+    const srcList = d.leadSourceEffectiveness || [];
+
+    const maxMonthDeals = Math.max(1, ...monthList.map(m => Number(m.dealsCount || 0)));
+    const maxStageCount = Math.max(1, ...stageList.map(s => Number(s.count || 0)));
+    const maxStateCount = Math.max(1, ...stateList.map(s => Number(s.count || 0)));
+
+    return `
+      <!-- Dynamic KPI Strip (Zero Hardcoded 47 — Live Across All Rows incl. Row 48+) -->
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:10px;margin-bottom:14px;">
+        <div class="smyk854-card" style="padding:12px 14px;border-top:4px solid #4f46e5;margin:0;">
+          <div style="font-size:11px;font-weight:800;color:#4f46e5;text-transform:uppercase;">Total Franchises (Live)</div>
+          <div style="font-size:26px;font-weight:900;color:#0f172a;margin:4px 0;">${k.totalFranchises || 0}</div>
+          <div style="font-size:11px;color:#475569;font-weight:700;">Rows 2–${k.maxSheetRow || 0}${k.row48PlusCount > 0 ? ` · <span style="color:#059669;">+${k.row48PlusCount} Row 48+</span>` : ' · Dynamic Scan'}</div>
+        </div>
+        <div class="smyk854-card" style="padding:12px 14px;border-top:4px solid #0284c7;margin:0;">
+          <div style="font-size:11px;font-weight:800;color:#0369a1;text-transform:uppercase;">Contracted Fee Booked</div>
+          <div style="font-size:24px;font-weight:900;color:#0f172a;margin:4px 0;">${fmtLakhsOrInrV2(k.totalContractedFeeRs)}</div>
+          <div style="font-size:11px;color:#475569;font-weight:700;">Token Booked: ${fmtLakhsOrInrV2(k.totalTokenRs)}</div>
+        </div>
+        <div class="smyk854-card" style="padding:12px 14px;border-top:4px solid #059669;margin:0;">
+          <div style="font-size:11px;font-weight:800;color:#047857;text-transform:uppercase;">Total Collected</div>
+          <div style="font-size:24px;font-weight:900;color:#059669;margin:4px 0;">${fmtLakhsOrInrV2(k.totalCollectedRs)}</div>
+          <div style="font-size:11px;color:#047857;font-weight:800;">${k.collectionRatePct || 0}% Collection Rate · ${k.fullPaidCount || 0} Full Paid</div>
+        </div>
+        <div class="smyk854-card" style="padding:12px 14px;border-top:4px solid #dc2626;margin:0;">
+          <div style="font-size:11px;font-weight:800;color:#b91c1c;text-transform:uppercase;">Pending Fee Balance</div>
+          <div style="font-size:24px;font-weight:900;color:#dc2626;margin:4px 0;">${fmtLakhsOrInrV2(k.totalPendingRs)}</div>
+          <div style="font-size:11px;color:#64748b;font-weight:700;">${k.overdueCount > 0 ? `⚠️ ${k.overdueCount} Overdue Target Dates` : 'Tracked Live from Sheet'}</div>
+        </div>
+        <div class="smyk854-card" style="padding:12px 14px;border-top:4px solid #0d9488;margin:0;">
+          <div style="font-size:11px;font-weight:800;color:#0f766e;text-transform:uppercase;">Launched / Active</div>
+          <div style="font-size:24px;font-weight:900;color:#0f172a;margin:4px 0;">${k.launchedCount || 0} <span style="font-size:14px;color:#0284c7;">/ ${k.inProgressCount || 0} WIP</span></div>
+          <div style="font-size:11px;color:#475569;font-weight:700;">Avg 10-Step Completion: <strong>${k.avgMilestoneCompletionPct || 0}%</strong></div>
+        </div>
+        <div class="smyk854-card" style="padding:12px 14px;border-top:4px solid #d97706;margin:0;">
+          <div style="font-size:11px;font-weight:800;color:#b45309;text-transform:uppercase;">Footprint &amp; Team</div>
+          <div style="font-size:24px;font-weight:900;color:#0f172a;margin:4px 0;">${k.statesCovered || 0} <span style="font-size:13px;color:#64748b;">States</span></div>
+          <div style="font-size:11px;color:#475569;font-weight:700;">${k.activeExecutives || 0} Sales Executives Active</div>
+        </div>
+      </div>
+
+      <!-- Row 1: Payment Status Summary + Onboarding Stage Funnel -->
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:12px;margin-bottom:12px;">
+        <div class="smyk854-card" style="margin:0;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+            <h4 style="margin:0;font-size:14.5px;font-weight:900;color:#0f172a;">💳 Payment Status Summary</h4>
+            <span style="font-size:11px;color:#64748b;">Click any row to filter Master Tracker</span>
+          </div>
+          <div style="display:flex;height:12px;border-radius:999px;overflow:hidden;background:#f1f5f9;margin-bottom:12px;">
+            ${payList.map((p, idx) => {
+              const colors = ['#10b981', '#3b82f6', '#f59e0b', '#ef4444', '#64748b'];
+              return `<div title="${esc(p.status)}: ${p.count} (${p.sharePct}%)" style="width:${Math.max(2, p.sharePct)}%;background:${colors[idx % colors.length]};"></div>`;
+            }).join('')}
+          </div>
+          <table class="smyk854-tbl" style="font-size:12px;">
+            <thead><tr><th>Payment Status</th><th>Count</th><th>Share</th><th>Collected</th><th>Pending</th></tr></thead>
+            <tbody>
+              ${payList.map(p => `
+                <tr style="cursor:pointer;" onclick="window.smykOnbV2DrillFilter('paymentStatus','${esc(p.status).replace(/'/g, "\\'")}')">
+                  <td><span style="display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:800;${payStatusBadgeStyleV2(p.status)}">${esc(p.status)}</span></td>
+                  <td><strong>${p.count}</strong></td>
+                  <td>${p.sharePct}%</td>
+                  <td style="color:#059669;font-weight:800;">${fmtLakhsOrInrV2(p.collectedRs)}</td>
+                  <td style="color:${p.pendingRs > 0 ? '#dc2626' : '#059669'};font-weight:800;">${fmtLakhsOrInrV2(p.pendingRs)}</td>
+                </tr>
+              `).join('') || '<tr><td colspan="5" style="text-align:center;color:#64748b;">No rows synced yet.</td></tr>'}
+            </tbody>
+          </table>
+        </div>
+
+        <div class="smyk854-card" style="margin:0;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+            <h4 style="margin:0;font-size:14.5px;font-weight:900;color:#0f172a;">🧭 Onboarding Stage Funnel</h4>
+            <span style="font-size:11px;color:#64748b;">Click stage to drill down</span>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:9px;">
+            ${stageList.map(s => {
+              const barW = Math.max(8, Math.round((s.count / maxStageCount) * 100));
+              return `
+                <div style="cursor:pointer;padding:7px 9px;border-radius:10px;border:1px solid #e2e8f0;background:#f8fafc;" onclick="window.smykOnbV2DrillFilter('onboardingStage','${esc(s.stage).replace(/'/g, "\\'")}')">
+                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;font-size:12px;">
+                    <span style="padding:2px 8px;border-radius:999px;font-size:11px;font-weight:800;${stageBadgeStyleV2(s.stage)}">${esc(s.stage)}</span>
+                    <span style="font-weight:900;color:#0f172a;">${s.count} <span style="font-weight:700;color:#64748b;font-size:11px;">(${s.sharePct}% · Avg ${s.avgCompletionPct}% steps)</span></span>
+                  </div>
+                  <div style="height:8px;border-radius:999px;background:#e2e8f0;overflow:hidden;">
+                    <div style="height:100%;width:${barW}%;background:linear-gradient(90deg,#4f46e5,#0ea5e9);border-radius:999px;"></div>
+                  </div>
+                </div>
+              `;
+            }).join('') || '<div style="color:#64748b;font-size:12px;">No stage records yet.</div>'}
+          </div>
+        </div>
+      </div>
+
+      <!-- Row 2: Monthly Token Intake + State-Wise Footprint -->
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:12px;margin-bottom:12px;">
+        <div class="smyk854-card" style="margin:0;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+            <h4 style="margin:0;font-size:14.5px;font-weight:900;color:#0f172a;">📅 Monthly Token Intake</h4>
+            <span style="font-size:11px;color:#64748b;">${monthList.length} Months Tracked</span>
+          </div>
+          <div style="display:flex;align-items:flex-end;gap:8px;height:130px;padding:10px 6px 4px;border-bottom:1px solid #e2e8f0;overflow-x:auto;margin-bottom:10px;">
+            ${monthList.map(m => {
+              const hPct = Math.max(14, Math.round((m.dealsCount / maxMonthDeals) * 100));
+              return `
+                <div style="flex:1;min-width:46px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;">
+                  <div style="font-size:11px;font-weight:900;color:#1e40af;margin-bottom:3px;">${m.dealsCount}</div>
+                  <div title="${esc(m.monthLabel)}: ${m.dealsCount} deals · Token ${fmtLakhsOrInrV2(m.tokenAmountRs)}" style="width:100%;max-width:34px;height:${hPct}%;background:linear-gradient(180deg,#2563eb,#0d9488);border-radius:6px 6px 0 0;"></div>
+                  <div style="font-size:10px;color:#475569;font-weight:700;margin-top:4px;white-space:nowrap;">${esc(m.monthLabel.replace(' 20', " '"))}</div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+          <div style="max-height:210px;overflow-y:auto;">
+            <table class="smyk854-tbl" style="font-size:11.5px;">
+              <thead><tr><th>Month</th><th>Deals</th><th>Token Booked</th><th>Fee Booked</th><th>Collected</th></tr></thead>
+              <tbody>
+                ${monthList.map(m => `
+                  <tr>
+                    <td><strong>${esc(m.monthLabel)}</strong></td>
+                    <td><strong>${m.dealsCount}</strong></td>
+                    <td>${fmtLakhsOrInrV2(m.tokenAmountRs)}</td>
+                    <td>${fmtLakhsOrInrV2(m.totalFeeRs)}</td>
+                    <td style="color:#059669;font-weight:800;">${fmtLakhsOrInrV2(m.collectedRs)}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="smyk854-card" style="margin:0;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+            <h4 style="margin:0;font-size:14.5px;font-weight:900;color:#0f172a;">🗺️ State-Wise Footprint (${stateList.length} States)</h4>
+            <span style="font-size:11px;color:#64748b;">Click state to filter</span>
+          </div>
+          <div style="max-height:345px;overflow-y:auto;">
+            <table class="smyk854-tbl" style="font-size:11.5px;">
+              <thead><tr><th>State</th><th>Centers</th><th>Launched</th><th>Fee Booked</th><th>Pending</th></tr></thead>
+              <tbody>
+                ${stateList.map(s => {
+                  const w = Math.max(8, Math.round((s.count / maxStateCount) * 100));
+                  return `
+                    <tr style="cursor:pointer;" onclick="window.smykOnbV2DrillFilter('state','${esc(s.state).replace(/'/g, "\\'")}')">
+                      <td>
+                        <strong>${esc(s.state)}</strong>
+                        <div style="height:5px;background:#e2e8f0;border-radius:99px;margin-top:3px;width:110px;overflow:hidden;">
+                          <div style="height:100%;width:${w}%;background:#0284c7;"></div>
+                        </div>
+                      </td>
+                      <td><strong>${s.count}</strong> <span style="color:#64748b;font-size:10.5px;">(${s.sharePct}%)</span></td>
+                      <td><span style="color:#059669;font-weight:800;">${s.launchedCount}</span> / ${s.count}</td>
+                      <td>${fmtLakhsOrInrV2(s.totalFeeRs)}</td>
+                      <td style="color:${s.pendingRs > 0 ? '#dc2626' : '#059669'};font-weight:800;">${fmtLakhsOrInrV2(s.pendingRs)}</td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Row 3: Sales Executive Leaderboard + Lead Source Effectiveness -->
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:12px;">
+        <div class="smyk854-card" style="margin:0;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+            <h4 style="margin:0;font-size:14.5px;font-weight:900;color:#0f172a;">🏆 Sales Executive Leaderboard</h4>
+            <span style="font-size:11px;color:#64748b;">Ranked by Deals &amp; Collections</span>
+          </div>
+          <div style="overflow-x:auto;">
+            <table class="smyk854-tbl" style="font-size:11.5px;">
+              <thead><tr><th>#</th><th>Sales Executive</th><th>Deals</th><th>Launched</th><th>Collected</th><th>Coll. %</th><th>Avg Steps</th></tr></thead>
+              <tbody>
+                ${execList.map((e, i) => `
+                  <tr style="cursor:pointer;" onclick="window.smykOnbV2DrillFilter('salesExecutive','${esc(e.executive).replace(/'/g, "\\'")}')">
+                    <td><strong>${i === 0 ? '🥇' : (i === 1 ? '🥈' : (i === 2 ? '🥉' : i + 1))}</strong></td>
+                    <td><strong>${esc(e.executive)}</strong><div style="font-size:10px;color:#64748b;">Booked: ${fmtLakhsOrInrV2(e.totalFeeRs)}</div></td>
+                    <td><strong>${e.dealsCount}</strong> <span style="color:#64748b;font-size:10px;">(${e.sharePct}%)</span></td>
+                    <td><span style="color:#059669;font-weight:800;">${e.launchedCount}</span></td>
+                    <td style="color:#059669;font-weight:800;">${fmtLakhsOrInrV2(e.collectedRs)}</td>
+                    <td>
+                      <div style="font-weight:800;color:#1e40af;">${e.collectionRatePct}%</div>
+                      <div style="height:5px;width:54px;background:#e2e8f0;border-radius:99px;overflow:hidden;"><div style="height:100%;width:${Math.min(100, e.collectionRatePct)}%;background:#10b981;"></div></div>
+                    </td>
+                    <td><span class="smyk854-pill" style="background:#eef2ff;color:#3730a3;font-weight:800;">${e.avgCompletionPct}%</span></td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="smyk854-card" style="margin:0;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+            <h4 style="margin:0;font-size:14.5px;font-weight:900;color:#0f172a;">📣 Lead Source Effectiveness</h4>
+            <span style="font-size:11px;color:#64748b;">Click source to filter Master Tracker</span>
+          </div>
+          <div style="overflow-x:auto;">
+            <table class="smyk854-tbl" style="font-size:11.5px;">
+              <thead><tr><th>Lead Source</th><th>Deals</th><th>Share</th><th>Launched</th><th>Avg Deal</th><th>Collected</th><th>Coll. %</th></tr></thead>
+              <tbody>
+                ${srcList.map(s => `
+                  <tr style="cursor:pointer;" onclick="window.smykOnbV2DrillFilter('leadSource','${esc(s.leadSource).replace(/'/g, "\\'")}')">
+                    <td><strong>${esc(s.leadSource)}</strong></td>
+                    <td><strong>${s.dealsCount}</strong></td>
+                    <td>${s.sharePct}%</td>
+                    <td style="color:#059669;font-weight:800;">${s.launchedCount}</td>
+                    <td>${fmtLakhsOrInrV2(s.avgDealValueRs)}</td>
+                    <td style="color:#059669;font-weight:800;">${fmtLakhsOrInrV2(s.collectedRs)}</td>
+                    <td><strong>${s.collectionRatePct}%</strong></td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderOnbV2MasterTrackerHtml(d) {
+    const f = ONB_V2_UI_STATE.filters;
+    const facets = d.filterFacets || {};
+    const filtered = getFilteredMasterRowsV2(d);
+    const msList = (d.milestoneBottlenecks || []).map(m => ({ key: m.key, label: m.label }));
+
+    return `
+      <div class="smyk854-card" style="margin:0;">
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:#f8fafc;border:1px solid #e2e8f0;padding:11px;border-radius:10px;margin-bottom:12px;">
+          <input id="smykOnbV2Search" class="smyk854-inp" style="flex:1;min-width:210px;" placeholder="🔍 Search State, City, Executive, Stage, Comments, any column..." value="${esc(f.search)}" oninput="window.smykOnbV2SetFilter('search', this.value)" />
+          <select class="smyk854-sel" style="min-width:130px;" onchange="window.smykOnbV2SetFilter('state', this.value)">
+            <option value="ALL">All States (${(facets.states || []).length})</option>
+            ${(facets.states || []).map(st => `<option value="${esc(st)}" ${f.state === st ? 'selected' : ''}>${esc(st)}</option>`).join('')}
+          </select>
+          <select class="smyk854-sel" style="min-width:135px;" onchange="window.smykOnbV2SetFilter('salesExecutive', this.value)">
+            <option value="ALL">All Sales Execs</option>
+            ${(facets.salesExecutives || []).map(ex => `<option value="${esc(ex)}" ${f.salesExecutive === ex ? 'selected' : ''}>${esc(ex)}</option>`).join('')}
+          </select>
+          <select class="smyk854-sel" style="min-width:135px;" onchange="window.smykOnbV2SetFilter('paymentStatus', this.value)">
+            <option value="ALL">All Payment Status</option>
+            ${(facets.paymentStatuses || []).map(ps => `<option value="${esc(ps)}" ${f.paymentStatus === ps ? 'selected' : ''}>${esc(ps)}</option>`).join('')}
+          </select>
+          <select class="smyk854-sel" style="min-width:140px;" onchange="window.smykOnbV2SetFilter('onboardingStage', this.value)">
+            <option value="ALL">All Stages</option>
+            ${(facets.onboardingStages || []).map(sg => `<option value="${esc(sg)}" ${f.onboardingStage === sg ? 'selected' : ''}>${esc(sg)}</option>`).join('')}
+          </select>
+          <select class="smyk854-sel" style="min-width:135px;" onchange="window.smykOnbV2SetFilter('leadSource', this.value)">
+            <option value="ALL">All Sources</option>
+            ${(facets.leadSources || []).map(sr => `<option value="${esc(sr)}" ${f.leadSource === sr ? 'selected' : ''}>${esc(sr)}</option>`).join('')}
+          </select>
+          <select class="smyk854-sel" style="min-width:145px;" onchange="window.smykOnbV2SetFilter('milestoneKey', this.value)">
+            <option value="ALL">All 10 Milestones</option>
+            ${msList.map(m => `<option value="${esc(m.key)}" ${f.milestoneKey === m.key ? 'selected' : ''}>Pending: ${esc(m.label)}</option>`).join('')}
+          </select>
+          <button type="button" class="smyk854-btn" onclick="window.smykOnbV2ResetFilters()">✕ Reset</button>
+          <span class="smyk854-pill" style="background:#eef2ff;color:#3730a3;font-weight:900;">Showing ${filtered.length} of ${(d.rows || []).length}</span>
+        </div>
+
+        <div class="smyk854-table-card" style="overflow-x:auto;">
+          <table class="smyk854-tbl" style="min-width:1480px;font-size:11.5px;">
+            <thead>
+              <tr>
+                <th>Row / ID</th>
+                <th>State &amp; City</th>
+                <th>Sales Executive &amp; Source</th>
+                <th>Token Date</th>
+                <th>Fee / Received / Pending</th>
+                <th>Payment Status</th>
+                <th>Onboarding Stage</th>
+                <th style="min-width:340px;">10 Onboarding Milestones (Live)</th>
+                <th style="min-width:210px;">Comments / Remarks</th>
+                <th>Raw Row</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${filtered.map(r => `
+                <tr>
+                  <td style="white-space:nowrap;">
+                    <code>R${r.sheetRowNumber}</code>
+                    ${r.isRow48Plus ? '<span style="margin-left:3px;padding:1px 5px;border-radius:4px;font-size:9.5px;font-weight:900;background:#dcfce7;color:#166534;">48+</span>' : ''}
+                    <div style="font-size:10px;color:#64748b;">${esc(r.dealId)}</div>
+                  </td>
+                  <td>
+                    <strong>${esc(r.city)}</strong>${r.locality ? ` <span style="color:#64748b;">(${esc(r.locality)})</span>` : ''}
+                    <div style="font-size:10.5px;color:#1d4ed8;font-weight:700;">${esc(r.state)}</div>
+                    ${r.partnerName ? `<div style="font-size:10px;color:#475569;">👤 ${esc(r.partnerName)}</div>` : ''}
+                  </td>
+                  <td>
+                    <strong>${esc(r.salesExecutive)}</strong>
+                    <div style="font-size:10.5px;color:#64748b;">Src: ${esc(r.leadSource)}</div>
+                  </td>
+                  <td style="white-space:nowrap;">
+                    <strong>${esc(r.tokenDate || '—')}</strong>
+                    ${r.inaugurationDate ? `<div style="font-size:10px;color:#059669;">Inaug: ${esc(r.inaugurationDate)}</div>` : ''}
+                  </td>
+                  <td style="white-space:nowrap;">
+                    <div>Fee: <strong>${inr930(r.totalFranchiseFeeRs)}</strong></div>
+                    <div style="color:#059669;">Rec: <strong>${inr930(r.totalReceivedRs)}</strong></div>
+                    <div style="color:${r.pendingAmountRs > 0 ? '#dc2626' : '#059669'};font-weight:800;">Bal: ${inr930(r.pendingAmountRs)}</div>
+                  </td>
+                  <td>
+                    <span style="display:inline-block;padding:3px 8px;border-radius:999px;font-size:10.5px;font-weight:800;white-space:nowrap;${payStatusBadgeStyleV2(r.paymentStatus)}">${esc(r.paymentStatus)}</span>
+                  </td>
+                  <td>
+                    <span style="display:inline-block;padding:3px 8px;border-radius:999px;font-size:10.5px;font-weight:800;white-space:nowrap;${stageBadgeStyleV2(r.onboardingStage)}">${esc(r.onboardingStage)}</span>
+                    <div style="margin-top:4px;font-size:10.5px;font-weight:900;color:#1e40af;">${r.completedMilestones}/${r.totalMilestonesCount} (${r.completionPct}%)</div>
+                  </td>
+                  <td>
+                    <div style="display:flex;flex-wrap:wrap;gap:4px;">
+                      ${msList.map(m => msChipHtmlV2(r.milestones && r.milestones[m.key])).join('')}
+                    </div>
+                  </td>
+                  <td style="max-width:250px;white-space:normal;line-height:1.35;color:#334155;">
+                    ${r.comments ? esc(r.comments) : '<span style="color:#94a3b8;">—</span>'}
+                  </td>
+                  <td>
+                    <button type="button" class="smyk854-btn" style="padding:4px 8px;font-size:10.5px;" onclick="window.smykOnbV2InspectRow(${r.sheetRowNumber})">👁 All Cols</button>
+                  </td>
+                </tr>
+              `).join('') || '<tr><td colspan="10" style="text-align:center;padding:24px;color:#64748b;">No franchises match the current filters.</td></tr>'}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderOnbV2MilestoneBottlenecksHtml(d) {
+    const msList = d.milestoneBottlenecks || [];
+    const topB = d.topBottlenecks || [];
+    if (!ONB_V2_UI_STATE.selectedMilestoneKey && msList.length) {
+      ONB_V2_UI_STATE.selectedMilestoneKey = (topB[0] && topB[0].key) || msList[0].key;
+    }
+    const selMs = msList.find(m => m.key === ONB_V2_UI_STATE.selectedMilestoneKey) || msList[0] || null;
+
+    return `
+      <!-- Top Bottlenecks Alert Strip -->
+      <div class="smyk854-card" style="border-left:5px solid #dc2626;background:linear-gradient(90deg,#fff1f2,#ffffff);margin-bottom:12px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+          <h4 style="margin:0;font-size:14.5px;font-weight:900;color:#991b1b;">🚨 Live 10-Milestone Pipeline Bottleneck Radar</h4>
+          <span style="font-size:11.5px;color:#475569;font-weight:700;">LOI → Location → Designs → Kit → Setup → Hiring → Welcome Kit → Agreement → Launch Meeting → Inauguration</span>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:9px;">
+          ${topB.map((tb, idx) => `
+            <div style="cursor:pointer;background:#fff;border:1.5px solid #fecdd3;border-radius:10px;padding:10px 12px;" onclick="window.smykOnbV2SelectMilestone('${esc(tb.key)}')">
+              <div style="font-size:10.5px;font-weight:900;color:#be123c;text-transform:uppercase;">Bottleneck #${idx + 1} · Step ${tb.stepNumber}</div>
+              <div style="font-size:15px;font-weight:900;color:#0f172a;margin:2px 0;">${esc(tb.label)}</div>
+              <div style="font-size:11.5px;color:#475569;"><strong>${tb.pendingCount} Pending</strong> · ${tb.inProgressCount} WIP · Completion: <strong style="color:#dc2626;">${tb.completionPct}%</strong></div>
+            </div>
+          `).join('') || '<div style="color:#059669;font-weight:800;font-size:12.5px;">✅ Zero pending bottlenecks across all 10 milestones!</div>'}
+        </div>
+      </div>
+
+      <!-- 10-Milestone Visual Completion Grid -->
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-bottom:14px;">
+        ${msList.map(m => {
+          const isSel = selMs && selMs.key === m.key;
+          return `
+            <div style="cursor:pointer;background:#fff;border:${isSel ? '2px solid #4f46e5' : (m.isTopBottleneck ? '1.5px solid #fca5a5' : '1px solid #cbd5e1')};border-radius:12px;padding:12px;box-shadow:${isSel ? '0 6px 18px rgba(79,70,229,0.16)' : 'none'};" onclick="window.smykOnbV2SelectMilestone('${esc(m.key)}')">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;margin-bottom:4px;">
+                <span style="font-size:10.5px;font-weight:900;color:#4f46e5;">STEP ${m.stepNumber}</span>
+                ${m.isTopBottleneck ? '<span style="padding:1px 6px;border-radius:999px;font-size:9.5px;font-weight:900;background:#fee2e2;color:#b91c1c;">BOTTLENECK</span>' : ''}
+              </div>
+              <div style="font-size:14px;font-weight:900;color:#0f172a;margin-bottom:6px;">${esc(m.label)}</div>
+              <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:900;margin-bottom:5px;">
+                <span style="color:#059669;">${m.completionPct}% Done</span>
+                <span style="color:#dc2626;">${m.pendingCount} Pending</span>
+              </div>
+              <div style="display:flex;height:9px;border-radius:999px;overflow:hidden;background:#f1f5f9;margin-bottom:7px;">
+                <div style="width:${m.completionPct}%;background:#10b981;"></div>
+                <div style="width:${m.inProgressPct}%;background:#f59e0b;"></div>
+                <div style="width:${m.pendingPct}%;background:#f43f5e;"></div>
+              </div>
+              <div style="display:flex;justify-content:space-between;font-size:10.5px;color:#475569;font-weight:700;">
+                <span>✓ ${m.completedCount} · ◐ ${m.inProgressCount} · ○ ${m.pendingCount}</span>
+                ${m.dropOffFromPrevPct > 0 ? `<span style="color:#b45309;">↓${m.dropOffFromPrevPct}%</span>` : '<span style="color:#059669;">Steady</span>'}
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+
+      <!-- Stuck / Pending Franchises Drill-Down for Selected Milestone -->
+      ${selMs ? `
+        <div class="smyk854-card" style="margin:0;border-top:4px solid #4f46e5;">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+            <div>
+              <h4 style="margin:0;font-size:15px;font-weight:900;color:#0f172a;">Step ${selMs.stepNumber}: ${esc(selMs.label)} — Pending &amp; In-Progress Franchises (${selMs.stuckCount})</h4>
+              <div style="font-size:11.5px;color:#475569;">Sheet Column: <code>${esc(selMs.headerName)}</code> · Completed: <strong>${selMs.completedCount}/${selMs.totalApplicable} (${selMs.completionPct}%)</strong></div>
+            </div>
+            <button type="button" class="smyk854-btn smyk854-btn-primary" onclick="window.smykOnbV2DrillFilter('milestoneKey','${esc(selMs.key)}')">Open Filtered in Master Tracker →</button>
+          </div>
+          <div class="smyk854-table-card" style="overflow-x:auto;">
+            <table class="smyk854-tbl" style="font-size:11.5px;">
+              <thead><tr><th>Row</th><th>State &amp; City</th><th>Sales Executive</th><th>Payment Status</th><th>Onboarding Stage</th><th>${esc(selMs.label)} Status</th><th>Comments</th></tr></thead>
+              <tbody>
+                ${(selMs.stuckFranchises || []).map(sf => `
+                  <tr>
+                    <td><code>R${sf.sheetRowNumber}</code></td>
+                    <td><strong>${esc(sf.city)}</strong>${sf.locality ? ` (${esc(sf.locality)})` : ''}<div style="font-size:10px;color:#1d4ed8;">${esc(sf.state)}</div></td>
+                    <td><strong>${esc(sf.salesExecutive)}</strong></td>
+                    <td><span style="padding:2px 7px;border-radius:999px;font-size:10.5px;font-weight:800;${payStatusBadgeStyleV2(sf.paymentStatus)}">${esc(sf.paymentStatus)}</span></td>
+                    <td><span style="padding:2px 7px;border-radius:999px;font-size:10.5px;font-weight:800;${stageBadgeStyleV2(sf.onboardingStage)}">${esc(sf.onboardingStage)}</span></td>
+                    <td><span style="padding:2px 7px;border-radius:6px;font-size:10.5px;font-weight:800;${sf.milestoneState === 'IN_PROGRESS' ? 'background:#fef3c7;color:#92400e;' : 'background:#fee2e2;color:#991b1b;'}">${esc(sf.rawStatus || sf.milestoneState)}</span></td>
+                    <td style="max-width:260px;white-space:normal;">${esc(sf.comments || '—')}</td>
+                  </tr>
+                `).join('') || '<tr><td colspan="7" style="text-align:center;padding:18px;color:#059669;font-weight:800;">🎉 All franchises have completed this milestone!</td></tr>'}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ` : ''}
+    `;
+  }
+
+  function paintFranchiseOnboardingLiveV2Dom() {
+    const host = document.getElementById(ONB_V2_UI_STATE.hostId);
+    const d = ONB_V2_UI_STATE.data;
+    if (!host || !d) return;
+    const meta = d.meta || {};
+    const k = d.kpis || {};
+    const auth = getAuthParams854();
+    const isLive = meta.syncSource === 'LIVE_GOOGLE_SHEET' || meta.syncSource === 'LOCAL_XLSX_LIVE';
+    const tab = ONB_V2_UI_STATE.activeTab || 'OVERVIEW';
+
+    const tabBtnStyle = (active) => active
+      ? 'background:linear-gradient(135deg,#4f46e5,#2563eb);color:#fff;border:1px solid #4338ca;font-weight:900;padding:8px 14px;border-radius:10px;cursor:pointer;font-size:12.5px;'
+      : 'background:#fff;color:#334155;border:1px solid #cbd5e1;font-weight:800;padding:8px 14px;border-radius:10px;cursor:pointer;font-size:12.5px;';
+
+    let bodyHtml = '';
+    if (tab === 'OVERVIEW') bodyHtml = renderOnbV2ExecutiveOverviewHtml(d);
+    else if (tab === 'MASTER') bodyHtml = renderOnbV2MasterTrackerHtml(d);
+    else bodyHtml = renderOnbV2MilestoneBottlenecksHtml(d);
+
+    host.innerHTML = `
+      <div class="smyk854-wrap">
+        <div class="smyk854-card" style="border-top:4px solid #4f46e5;margin-bottom:12px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+            <div>
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <h3 style="margin:0;font-size:17.5px;font-weight:900;color:#0f172a;">📊 Live Franchise Onboarding Dashboard</h3>
+                <span style="padding:3px 9px;border-radius:999px;font-size:10.5px;font-weight:900;${isLive ? 'background:#dcfce7;color:#166534;border:1px solid #86efac;' : 'background:#fef3c7;color:#92400e;border:1px solid #fcd34d;'}">
+                  ${isLive ? '● LIVE SHEET SYNCED' : '◐ CACHED / BASELINE'}
+                </span>
+                <span style="padding:3px 9px;border-radius:999px;font-size:10.5px;font-weight:800;background:#eef2ff;color:#3730a3;border:1px solid #c7d2fe;">
+                  🔒 Scoped: Franchise Team · Sub-Admin · CMD
+                </span>
+              </div>
+              <div style="font-size:11.5px;color:#475569;margin-top:4px;">
+                Source: <code>${esc(meta.fileName || 'Franchise_Onboarding_Dashboard_v2.xlsx')}</code> · Tab: <strong>${esc(meta.activeSheetName || 'Franchise Master Data')}</strong> ·
+                Live Rows: <strong>${k.totalFranchises || 0}</strong> (up to Row ${k.maxSheetRow || 0}${k.row48PlusCount > 0 ? `, incl. ${k.row48PlusCount} Row 48+` : ''}) ·
+                Synced: <strong>${esc(meta.syncedAtIst || 'Now')}</strong>
+              </div>
+              ${meta.warning ? `<div style="font-size:11px;color:#b45309;font-weight:700;margin-top:3px;">ℹ️ ${esc(meta.warning)}</div>` : ''}
+            </div>
+            <div style="display:flex;gap:7px;flex-wrap:wrap;align-items:center;">
+              <button type="button" class="smyk854-btn smyk854-btn-primary" onclick="window.smykOnbV2SyncLiveNow()">🔄 Sync Live Sheet</button>
+              <a href="/api/v1052/franchise-onboarding-dashboard/export.csv?${buildAuthQs854()}" class="smyk854-btn">⬇️ Export CSV</a>
+              <a href="${esc(meta.sheetUrl || 'https://docs.google.com/spreadsheets/d/1aEF2S3GehvLHcVOFsOdxrJtY5xrWVr7H/edit')}" target="_blank" rel="noopener noreferrer" class="smyk854-btn">↗️ Open Google Sheet</a>
+            </div>
+          </div>
+
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;padding-top:10px;border-top:1px solid #e2e8f0;">
+            <button type="button" style="${tabBtnStyle(tab === 'OVERVIEW')}" onclick="window.smykOnbV2SwitchTab('OVERVIEW')">1. Executive Overview</button>
+            <button type="button" style="${tabBtnStyle(tab === 'MASTER')}" onclick="window.smykOnbV2SwitchTab('MASTER')">2. Master Tracker (${(d.rows || []).length})</button>
+            <button type="button" style="${tabBtnStyle(tab === 'BOTTLENECKS')}" onclick="window.smykOnbV2SwitchTab('BOTTLENECKS')">3. Milestone Bottlenecks (10 Steps)</button>
+          </div>
+        </div>
+
+        ${bodyHtml}
+      </div>
+    `;
+  }
+
+  window.renderFranchiseOnboardingLiveV2Dashboard = async function (hostId, forceRefresh) {
+    ONB_V2_UI_STATE.hostId = hostId || 'smyk854FranStageHost';
+    const host = document.getElementById(ONB_V2_UI_STATE.hostId);
+    if (!host) return;
+    host.innerHTML = '<div class="smyk854-card" style="padding:26px;text-align:center;color:#475569;font-weight:700;">⏳ Syncing Live Franchise Onboarding Dashboard (Franchise_Onboarding_Dashboard_v2.xlsx)...</div>';
+    const d = await apiGet854('/api/v1052/franchise-onboarding-dashboard', forceRefresh ? { forceRefresh: '1' } : {});
+    if (!d || !d.ok) {
+      host.innerHTML = `<div class="smyk854-card" style="border-top:4px solid #dc2626;"><h3>🔒 Access Restricted</h3><p>${esc((d && d.error) || 'Franchise Onboarding Dashboard is scoped strictly to Franchise Team, Sub-Admin & CMD.')}</p></div>`;
+      return;
+    }
+    ONB_V2_UI_STATE.data = d;
+    paintFranchiseOnboardingLiveV2Dom();
+  };
+
+  window.smykOnbV2SwitchTab = function (tabName) {
+    ONB_V2_UI_STATE.activeTab = tabName;
+    paintFranchiseOnboardingLiveV2Dom();
+  };
+
+  window.smykOnbV2SetFilter = function (key, val) {
+    ONB_V2_UI_STATE.filters[key] = val;
+    paintFranchiseOnboardingLiveV2Dom();
+    if (key === 'search') {
+      const inp = document.getElementById('smykOnbV2Search');
+      if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
+    }
+  };
+
+  window.smykOnbV2ResetFilters = function () {
+    ONB_V2_UI_STATE.filters = {
+      search: '', state: 'ALL', salesExecutive: 'ALL', paymentStatus: 'ALL',
+      onboardingStage: 'ALL', leadSource: 'ALL', milestoneKey: 'ALL', milestoneState: 'INCOMPLETE'
+    };
+    paintFranchiseOnboardingLiveV2Dom();
+  };
+
+  window.smykOnbV2DrillFilter = function (key, val) {
+    window.smykOnbV2ResetFilters();
+    ONB_V2_UI_STATE.filters[key] = val;
+    ONB_V2_UI_STATE.activeTab = 'MASTER';
+    paintFranchiseOnboardingLiveV2Dom();
+  };
+
+  window.smykOnbV2SelectMilestone = function (msKey) {
+    ONB_V2_UI_STATE.selectedMilestoneKey = msKey;
+    paintFranchiseOnboardingLiveV2Dom();
+  };
+
+  window.smykOnbV2SyncLiveNow = async function () {
+    notify854('Syncing live data from Franchise_Onboarding_Dashboard_v2.xlsx...');
+    const r = await apiPost854('/api/v1052/franchise-onboarding-dashboard/sync', {});
+    if (!r || !r.ok) {
+      return notify854((r && r.error) || 'Live sheet sync failed.', true);
+    }
+    await window.renderFranchiseOnboardingLiveV2Dashboard(ONB_V2_UI_STATE.hostId, false);
+    notify854(`Synced ${(r.kpis && r.kpis.totalFranchises) || 0} live franchise rows (up to Row ${(r.kpis && r.kpis.maxSheetRow) || 0})!`);
+  };
+
+  window.smykOnbV2InspectRow = function (sheetRowNumber) {
+    const d = ONB_V2_UI_STATE.data;
+    const row = d && Array.isArray(d.rows) ? d.rows.find(x => Number(x.sheetRowNumber) === Number(sheetRowNumber)) : null;
+    if (!row) return;
+    const existing = document.getElementById('smykOnbV2RowModal');
+    if (existing) existing.remove();
+    const rawEntries = Object.entries(row.rawColumns || {});
+    const wrap = document.createElement('div');
+    wrap.id = 'smykOnbV2RowModal';
+    wrap.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,0.58);display:flex;align-items:center;justify-content:center;padding:16px;';
+    wrap.innerHTML = `
+      <div style="background:#fff;border-radius:14px;max-width:780px;width:100%;max-height:85vh;overflow:auto;padding:18px;box-shadow:0 24px 60px rgba(15,23,42,0.35);">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;border-bottom:1px solid #e2e8f0;padding-bottom:8px;">
+          <div>
+            <h3 style="margin:0;font-size:16px;font-weight:900;">📋 Sheet Row ${row.sheetRowNumber} — ${esc(row.city)} (${esc(row.state)})</h3>
+            <div style="font-size:11.5px;color:#475569;">${esc(row.dealId)} · Executive: <strong>${esc(row.salesExecutive)}</strong> · Stage: <strong>${esc(row.onboardingStage)}</strong></div>
+          </div>
+          <button type="button" class="smyk854-btn" onclick="document.getElementById('smykOnbV2RowModal').remove()">✕ Close</button>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px;">
+          ${rawEntries.map(([k, v]) => `
+            <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:8px 10px;">
+              <div style="font-size:10px;font-weight:800;color:#64748b;text-transform:uppercase;">${esc(k)}</div>
+              <div style="font-size:12.5px;font-weight:700;color:#0f172a;margin-top:2px;word-break:break-word;">${esc(v || '—')}</div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `;
+    document.body.appendChild(wrap);
   };
 
 })();
