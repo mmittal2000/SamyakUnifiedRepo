@@ -1362,7 +1362,7 @@ function mountV690Routes(router, pool, resolveVerifiedUser) {
     const viewAs = String(req.query.viewAsRole || '').trim();
     const out = JSON.parse(JSON.stringify(buildThreePillarRankingsV690(period, null)));
     const isCmdNoPreview = (!em || em === 'mmittal2000@gmail.com') && !viewAs;
-    const isSubAdm = /sub-admin/i.test(viewAs) || ['ggoyal75top@gmail.com','mahiprathore444@gmail.com','slsharma365@gmail.com','ruchitabiyani6@gmail.com','priyankajoshi.samyak@gmail.com','smilewithmahak@gmail.com'].includes(em);
+    const isSubAdm = /sub-?admin/i.test(viewAs) || ['monikasain223@gmail.com','ggoyal75top@gmail.com','mahiprathore444@gmail.com','slsharma365@gmail.com','ruchitabiyani6@gmail.com','priyankajoshi.samyak@gmail.com','smilewithmahak@gmail.com'].includes(em);
     if (!isCmdNoPreview && !isSubAdm) {
       ['addedBy', 'callingBy', 'counselledBy'].forEach(k => {
         if (out[k]) {

@@ -1401,8 +1401,9 @@
     }
   }
 
-  // Bootstrap & Continuous Responsive Guard
+  // Bootstrap & Continuous Responsive Guard (v10.5.3: stage-event driven + hidden-guarded, zero 900ms jitter)
   function tickV900() {
+    if (typeof document !== 'undefined' && document.hidden) return;
     fitTopMenuHorizontallyV900();
     hookNavAutoPlayV900();
     mountMuseCartoonBuddyV900();
@@ -1410,6 +1411,7 @@
   }
 
   window.addEventListener('resize', fitTopMenuHorizontallyV900, { passive: true });
+  window.addEventListener('samyak:stage-rendered', () => setTimeout(tickV900, 60));
   setTimeout(tickV900, 120);
-  setInterval(tickV900, 900);
+  setInterval(tickV900, 6000);
 })();

@@ -473,24 +473,38 @@
   }
 
   // Live DOM Observer keeping Log Issue Mic, Hiring Dropdowns, Separate Brand Exam View & Zero-FAB Strip active
+  // v10.5.3: Re-entrancy guarded + throttled + stage-event driven (zero MutationObserver feedback loop!)
   var __obsTimer1045 = null;
+  var __applying1045 = false;
   function runDomEnhancementsV1045() {
-    var oldFab = document.getElementById('smyk1010FabStrip');
-    if (oldFab) oldFab.remove();
-    window.ensureIntegratedWishMicMountedV1045();
-    ensureHiringSelectsHaveClosedAndNoMoreNeededV1045();
-    enhanceBrandGovtExamSeparateViewV1045();
+    if (__applying1045 || (typeof document !== 'undefined' && document.hidden)) return;
+    __applying1045 = true;
+    try {
+      var oldFab = document.getElementById('smyk1010FabStrip');
+      if (oldFab) oldFab.remove();
+      window.ensureIntegratedWishMicMountedV1045();
+      ensureHiringSelectsHaveClosedAndNoMoreNeededV1045();
+      enhanceBrandGovtExamSeparateViewV1045();
+    } finally {
+      setTimeout(function () { __applying1045 = false; }, 60);
+    }
   }
 
   if (typeof MutationObserver !== 'undefined') {
     var mo = new MutationObserver(function () {
+      if (__applying1045 || (typeof document !== 'undefined' && document.hidden)) return;
       clearTimeout(__obsTimer1045);
-      __obsTimer1045 = setTimeout(runDomEnhancementsV1045, 90);
+      __obsTimer1045 = setTimeout(runDomEnhancementsV1045, 350);
     });
     var startObs = function () {
       runDomEnhancementsV1045();
       window.loadHowAndWhereGuidesV1045(false);
-      if (document.body) mo.observe(document.body, { childList: true, subtree: true });
+      var stageRoot = document.getElementById('smyk700AppleOsStage') || document.body;
+      if (stageRoot) mo.observe(stageRoot, { childList: true, subtree: false });
+      window.addEventListener('samyak:stage-rendered', function () {
+        clearTimeout(__obsTimer1045);
+        __obsTimer1045 = setTimeout(runDomEnhancementsV1045, 80);
+      });
     };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startObs);
     else startObs();
@@ -502,15 +516,17 @@
   if (typeof window === 'undefined' || window.__SMYK_1046_ZERO_NEG_ARMED) return;
   window.__SMYK_1046_ZERO_NEG_ARMED = true;
   function scrubNegativeCurrencyCells() {
+    if (typeof document !== 'undefined' && document.hidden) return;
     try {
       var cells = document.querySelectorAll('.passbook-net-cell, .hisab-bal-cell, [data-cash-balance]');
       for (var i = 0; i < cells.length; i++) {
         var txt = (cells[i].textContent || '').trim();
-        if (/^-\s*₹|^₹\s*-/.test(txt)) {
+        if (/^-\s*₹|^₹\s*-/.test(txt) && txt !== '₹0') {
           cells[i].textContent = '₹0';
         }
       }
     } catch (_e) {}
   }
-  if (typeof setInterval === 'function') setInterval(scrubNegativeCurrencyCells, 2500);
+  window.addEventListener('samyak:stage-rendered', function () { setTimeout(scrubNegativeCurrencyCells, 120); });
+  if (typeof setInterval === 'function') setInterval(scrubNegativeCurrencyCells, 10000);
 })();

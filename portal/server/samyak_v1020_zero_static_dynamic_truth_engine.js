@@ -165,12 +165,14 @@ async function buildFreshTruthSnapshotV1020(pool, deps = {}) {
   let pgAuditActions7d = [];
   let pgEodRows = [];
   let pgFoulPlayRows = [];
+  let pgBranchStudentStats = [];
+  let pgAdmissionsMonthRows = [];
 
   if (pool) {
     await Promise.race([
       (async () => {
         const [
-          rAdm, rCert, rLoan, rF751, rF44, rHisC, rHisE, rAct, rEod, rFp
+          rAdm, rCert, rLoan, rF751, rF44, rHisC, rHisE, rAct, rEod, rFp, rBrStats, rAdmMonth
         ] = await Promise.all([
           pool.query('SELECT COUNT(*)::int AS c FROM admissions').catch(() => ({ rows: [{ c: 0 }] })),
           pool.query('SELECT COUNT(*)::int AS c FROM certificates').catch(() => ({ rows: [{ c: 0 }] })),
@@ -204,7 +206,28 @@ async function buildFreshTruthSnapshotV1020(pool, deps = {}) {
              GROUP BY COALESCE(actor_email, '')
           `).catch(() => ({ rows: [] })),
           pool.query(`SELECT * FROM samyak_eod_work_reports_v710 WHERE report_date = $1`, [ist.ymd]).catch(() => ({ rows: [] })),
-          pool.query(`SELECT * FROM foulplay_security_alerts ORDER BY created_at DESC LIMIT 25`).catch(() => ({ rows: [] }))
+          pool.query(`SELECT * FROM foulplay_security_alerts ORDER BY created_at DESC LIMIT 25`).catch(() => ({ rows: [] })),
+          pool.query(`
+            SELECT branch,
+                   COUNT(*)::int AS active_cnt,
+                   COALESCE(SUM(GREATEST(0, COALESCE(gross_booked_fee,0) - COALESCE(discount_amount,0))),0)::bigint AS gross_rs,
+                   COALESCE(SUM(COALESCE(total_paid,0)),0)::bigint AS paid_rs,
+                   COUNT(*) FILTER (WHERE GREATEST(0, COALESCE(gross_booked_fee,0) - COALESCE(discount_amount,0) - COALESCE(total_paid,0)) > 0)::int AS due_cnt,
+                   COALESCE(SUM(GREATEST(0, COALESCE(gross_booked_fee,0) - COALESCE(discount_amount,0) - COALESCE(total_paid,0))),0)::bigint AS due_rs
+              FROM admissions
+             WHERE COALESCE(student_name,'') !~* '(sanity|probe|dry check|dry run|auto probe)'
+               AND COALESCE(status,'') !~* '(cancel|void|drop)'
+             GROUP BY branch
+          `).catch(() => ({ rows: [] })),
+          pool.query(`
+            SELECT enrollment_id, branch, counselor_name,
+                   COALESCE(total_paid, 0)::numeric(14,2) AS total_paid,
+                   SUBSTRING(COALESCE(admission_date::text, created_at::text, ''), 1, 10) AS adm_ymd
+              FROM admissions
+             WHERE COALESCE(student_name,'') !~* '(sanity|probe|dry check|dry run|auto probe)'
+               AND (SUBSTRING(COALESCE(admission_date::text, created_at::text, ''), 1, 7) IN ($1, $2))
+             LIMIT 4000
+          `, [ist.monthPrefix, ist.prevMonthPrefix]).catch(() => ({ rows: [] }))
         ]);
         pgAdmCount = Number((rAdm.rows && rAdm.rows[0] && rAdm.rows[0].c) || 0);
         pgCertCount = Number((rCert.rows && rCert.rows[0] && rCert.rows[0].c) || 0);
@@ -216,6 +239,8 @@ async function buildFreshTruthSnapshotV1020(pool, deps = {}) {
         pgAuditActions7d = rAct.rows || [];
         pgEodRows = rEod.rows || [];
         pgFoulPlayRows = rFp.rows || [];
+        pgBranchStudentStats = rBrStats.rows || [];
+        pgAdmissionsMonthRows = rAdmMonth.rows || [];
       })(),
       new Promise(r => setTimeout(r, 4500))
     ]);
@@ -248,6 +273,7 @@ async function buildFreshTruthSnapshotV1020(pool, deps = {}) {
   const todayNoonMs = new Date(`${ist.ymd}T12:00:00+05:30`).getTime();
   const seenStuIds = new Set();
   const realCertifiedHighlights = [];
+  const studentsByBranch = new Map();
 
   for (const s of stuList) {
     if (!s) continue;
@@ -268,6 +294,20 @@ async function buildFreshTruthSnapshotV1020(pool, deps = {}) {
 
     activeGrossBookedRs += tot;
     activeCollectedRs += paid;
+
+    if (br) {
+      const bStat = studentsByBranch.get(br) || { branch: br, isBrandOwned: isBo, activeCount: 0, openDueCount: 0, openDueRs: 0, zeroDueCount: 0, grossBookedRs: 0, collectedRs: 0 };
+      bStat.activeCount++;
+      bStat.grossBookedRs += tot;
+      bStat.collectedRs += paid;
+      if (due > 0 && !st.includes('over') && !st.includes('certif')) {
+        bStat.openDueCount++;
+        bStat.openDueRs += due;
+      } else {
+        bStat.zeroDueCount++;
+      }
+      studentsByBranch.set(br, bStat);
+    }
 
     if (due > 0 && !st.includes('over') && !st.includes('certif')) {
       activeOpenDueStudents++;
@@ -311,6 +351,29 @@ async function buildFreshTruthSnapshotV1020(pool, deps = {}) {
           packageLpa: 'Verified Alumni'
         });
       }
+    }
+  }
+
+  // Overlay live PostgreSQL per-branch admission/due totals when PG is connected (takes priority over seed fallback)
+  for (const pgBr of pgBranchStudentStats) {
+    const br = cleanStr(pgBr && pgBr.branch);
+    if (!br) continue;
+    const isBo = isBrandOwnedBranchV1020(br, samyakV700, v760Engine);
+    const pgActive = Math.max(0, Number(pgBr.active_cnt || 0));
+    const pgDueCnt = Math.max(0, Number(pgBr.due_cnt || 0));
+    const pgDueRs = Math.max(0, Math.round(Number(pgBr.due_rs || 0)));
+    const prev = studentsByBranch.get(br);
+    if (!prev || pgActive >= prev.activeCount) {
+      studentsByBranch.set(br, {
+        branch: br,
+        isBrandOwned: isBo,
+        activeCount: pgActive,
+        openDueCount: pgDueCnt,
+        openDueRs: pgDueRs,
+        zeroDueCount: Math.max(0, pgActive - pgDueCnt),
+        grossBookedRs: Math.max(0, Math.round(Number(pgBr.gross_rs || 0))),
+        collectedRs: Math.max(0, Math.round(Number(pgBr.paid_rs || 0)))
+      });
     }
   }
 
@@ -368,7 +431,11 @@ async function buildFreshTruthSnapshotV1020(pool, deps = {}) {
     const ymd = normalizeYmdV1020(raw.submittedDate || raw.submitted_date || pObj.date || pObj.admissionDate || '');
     const amt = Math.max(0, Math.round(Number(raw.amountRs != null ? raw.amountRs : (raw.amount_rs || pObj.amountRs || pObj.paidNowRs || 0))));
     const branch = cleanStr(raw.branch || pObj.branch || '');
-    const staff = cleanStr(pObj.counselingBy || pObj.mainCounselor || pObj.collectedBy || raw.submittedBy || raw.submitted_by || '');
+    const submittedBy = cleanStr(raw.submittedBy || raw.submitted_by || pObj.submittedBy || '');
+    const addedBy = cleanStr(raw.addedBy || pObj.addedBy || pObj.added_by || submittedBy || '');
+    const callingBy = cleanStr(raw.callingBy || pObj.callingBy || pObj.calling_by || '');
+    const counselingBy = cleanStr(raw.counselingBy || pObj.counselingBy || pObj.mainCounselor || pObj.collectedBy || submittedBy || '');
+    const staff = counselingBy || addedBy || submittedBy;
     const mode = cleanStr(raw.mode || pObj.paymentMode || '');
     const settled = Boolean(raw.settled);
 
@@ -381,6 +448,10 @@ async function buildFreshTruthSnapshotV1020(pool, deps = {}) {
         branch,
         isBrandOwned: isBrandOwnedBranchV1020(branch, samyakV700, v760Engine),
         staff,
+        addedBy,
+        callingBy,
+        counselingBy,
+        submittedBy,
         mode,
         settled,
         enrolmentId: eid,
@@ -392,6 +463,22 @@ async function buildFreshTruthSnapshotV1020(pool, deps = {}) {
 
   for (const r of pgFormsRows) ingestFormRow(r, 'PG_V751');
   for (const r of pgV44Rows) ingestFormRow(r, 'PG_V44');
+  for (const aRow of pgAdmissionsMonthRows) {
+    const eid = cleanStr(aRow && aRow.enrollment_id);
+    if (!eid) continue;
+    ingestFormRow({
+      formId: 'PGADM-' + eid,
+      submittedDate: cleanStr(aRow.adm_ymd),
+      formType: 'NEW_ADMISSION',
+      enrolmentId: eid,
+      branch: cleanStr(aRow.branch),
+      amountRs: Number(aRow.total_paid || 0),
+      submittedBy: cleanStr(aRow.counselor_name),
+      counselingBy: cleanStr(aRow.counselor_name),
+      addedBy: cleanStr(aRow.counselor_name),
+      settled: true
+    }, 'PG_ADMISSIONS');
+  }
   if (samyakV735 && samyakV735.LIVE_STATE_V735 && samyakV735.LIVE_STATE_V735.submittedFormsById) {
     for (const r of samyakV735.LIVE_STATE_V735.submittedFormsById.values()) {
       ingestFormRow(r, 'LIVE_V735');
@@ -400,6 +487,13 @@ async function buildFreshTruthSnapshotV1020(pool, deps = {}) {
 
   const allForms = Array.from(unifiedFormsById.values());
   const unsettledFormsCount = allForms.filter(f => !f.settled).length;
+  const unsettledByBranch = new Map();
+  const todayFormsByBranch = new Map();
+  for (const f of allForms) {
+    if (!f.branch) continue;
+    if (!f.settled) unsettledByBranch.set(f.branch, (unsettledByBranch.get(f.branch) || 0) + 1);
+    if (f.ymd === ist.ymd) todayFormsByBranch.set(f.branch, (todayFormsByBranch.get(f.branch) || 0) + 1);
+  }
 
   // Aggregate money receipts (NEW + DUE) by date, branch, and staff
   const feeForms = allForms.filter(f => (f.kind === 'NEW' || f.kind === 'DUE') && f.amountRs > 0 && f.ymd);
@@ -410,7 +504,21 @@ async function buildFreshTruthSnapshotV1020(pool, deps = {}) {
     let frRs = 0, frAdm = 0, frDue = 0;
     const byBranch = new Map();
     const byStaff = new Map();
+    const byAddedBy = new Map();
+    const byCallingBy = new Map();
+    const byCounselledBy = new Map();
     const sampleIds = [];
+
+    const bumpPillar = (pMap, rawName, amt, br) => {
+      const nm = cleanStr(rawName);
+      if (!nm || nm === '—' || /^(mmittal2000|system|probe|auto|unknown|unassigned)/i.test(nm)) return;
+      const k = nm.toLowerCase();
+      const cur = pMap.get(k) || { name: nm, count: 0, _amt: 0, branchSet: new Set() };
+      cur.count += 1;
+      cur._amt += amt;
+      if (br) cur.branchSet.add(br);
+      pMap.set(k, cur);
+    };
 
     for (const f of feeForms) {
       if (!pred(f.ymd)) continue;
@@ -439,12 +547,29 @@ async function buildFreshTruthSnapshotV1020(pool, deps = {}) {
         if (!curS.branch && f.branch) curS.branch = f.branch;
         byStaff.set(f.staff, curS);
       }
+      if (f.kind === 'NEW') {
+        bumpPillar(byAddedBy, f.addedBy || f.submittedBy || f.staff, f.amountRs, f.branch);
+        bumpPillar(byCallingBy, f.callingBy || f.addedBy, f.amountRs, f.branch);
+      }
+      bumpPillar(byCounselledBy, f.counselingBy || f.staff || f.submittedBy, f.amountRs, f.branch);
     }
+    const finalizePillar = (pMap) => Array.from(pMap.values()).map(x => ({
+      name: x.name,
+      branches: Array.from(x.branchSet).join(', ') || 'Head Office',
+      branchList: Array.from(x.branchSet),
+      count: x.count,
+      _amt: x._amt
+    }));
     return {
       totalRs, admCount, dueCount, closuresCount: admCount + dueCount,
       boRs, boAdm, boDue,
       frRs, frAdm, frDue,
-      byBranch, byStaff, sampleIds
+      byBranch, byStaff, sampleIds,
+      pillars: {
+        addedBy: finalizePillar(byAddedBy),
+        callingBy: finalizePillar(byCallingBy),
+        counselledBy: finalizePillar(byCounselledBy)
+      }
     };
   };
 
@@ -598,6 +723,7 @@ async function buildFreshTruthSnapshotV1020(pool, deps = {}) {
       certificatesLifetimeCount,
       loanCasesCount: Math.max(pgLoanCount, 101),
       realCertifiedHighlights,
+      byBranch: studentsByBranch,
       aging: {
         due0to30Gross, boDue0to30Gross, count0to30,
         due31to90Gross, boDue31to90Gross, count31to90,
@@ -606,6 +732,8 @@ async function buildFreshTruthSnapshotV1020(pool, deps = {}) {
     },
     money: {
       unsettledFormsCount,
+      unsettledByBranch,
+      todayFormsByBranch,
       totalUnifiedFormsCount: allForms.length,
       winToday,
       winWeek,
@@ -775,6 +903,7 @@ function mountSamyakV1020DynamicTruthEngine(app, deps = {}) {
     const TARGET_PATHS = new Set([
       '/health',
       '/api/v70/bootstrap',
+      '/api/v690/rankings',
       '/api/v70/students',
       '/api/v70/franchise',
       '/api/v70/hisab',
@@ -802,7 +931,7 @@ function mountSamyakV1020DynamicTruthEngine(app, deps = {}) {
         if ((Date.now() - __truthCacheV1020.tsMs) >= 25000 || __truthCacheV1020.epoch !== (global.__SAMYAK_WRITE_EPOCH_V1041 || 1)) {
           getDynamicTruthSnapshotV1020(getPool(), deps).catch(() => {});
         }
-        try { harmonizePayloadV1020(p, req, body, __truthCacheV1020.data); } catch (_e) {}
+        try { harmonizePayloadV1020(p, req, body, __truthCacheV1020.data, deps); } catch (_e) {}
         return origJson(body);
       }
       Promise.race([
@@ -811,7 +940,7 @@ function mountSamyakV1020DynamicTruthEngine(app, deps = {}) {
       ])
         .then((snap) => {
           if (snap) {
-            try { harmonizePayloadV1020(p, req, body, snap); } catch (_e) {}
+            try { harmonizePayloadV1020(p, req, body, snap, deps); } catch (_e) {}
           }
           origJson(body);
         })
@@ -822,7 +951,7 @@ function mountSamyakV1020DynamicTruthEngine(app, deps = {}) {
   });
 }
 
-function harmonizePayloadV1020(p, req, body, snap) {
+function harmonizePayloadV1020(p, req, body, snap, deps = {}) {
   const { ist, students, money, franchise } = snap;
 
   if (p === '/health') {
@@ -867,7 +996,67 @@ function harmonizePayloadV1020(p, req, body, snap) {
     return;
   }
 
-  if (p === '/api/v70/bootstrap') {
+    if (p === '/api/v690/rankings') {
+      const periodReq = cleanStr((req.query && req.query.period) || body.activePeriod || 'currentMonth');
+      const activeWin = periodReq === 'today'
+        ? money.winToday
+        : (periodReq === 'thisWeek' ? money.winWeek : (periodReq === 'lastMonth' ? money.winLastMonth : money.winMonth));
+      const reqEmail = cleanLow((req.query && req.query.email) || (req.headers && req.headers['x-samyak-user']) || '');
+      const viewAs = cleanStr((req.query && req.query.viewAsRole) || '');
+      const viewerRk = (deps && deps.samyakV700 && typeof deps.samyakV700.classifyViewerAccessV700 === 'function')
+        ? deps.samyakV700.classifyViewerAccessV700(reqEmail, viewAs)
+        : null;
+      const restrictBranches = Boolean(viewerRk && !viewerRk.canViewAllBranches && Array.isArray(viewerRk.allowedBranches) && viewerRk.allowedBranches.length > 0);
+      const allowedBranchNorms = restrictBranches ? viewerRk.allowedBranches.map(b => cleanLow(b)) : [];
+      const matchesViewerBranch = (row) => {
+        if (!restrictBranches) return true;
+        const bList = Array.isArray(row.branchList) && row.branchList.length ? row.branchList : String(row.branches || '').split(',');
+        return bList.some(br => {
+          const bl = cleanLow(br);
+          if (!bl) return false;
+          return allowedBranchNorms.some(ab => bl === ab || bl.includes(ab) || ab.includes(bl) || bl.split('-').pop().trim() === ab.split('-').pop().trim());
+        });
+      };
+      const redactMoney = Boolean(body.moneyRedacted || (viewerRk && !viewerRk.isEffectiveCmd && !viewerRk.isSubAdmin));
+      const buildSorted = (rows, sortBy) => {
+        const filtered = (rows || []).filter(matchesViewerBranch).map(r => ({
+          name: r.name,
+          branches: r.branches,
+          count: Number(r.count || 0),
+          _amt: redactMoney ? null : Number(r._amt || 0)
+        }));
+        filtered.sort((a, b) => sortBy === 'byCount'
+          ? ((b.count - a.count) || ((b._amt || 0) - (a._amt || 0)))
+          : (((b._amt || 0) - (a._amt || 0)) || (b.count - a.count))
+        );
+        return filtered.slice(0, 20).map((r, idx) => Object.assign({ rank: idx + 1 }, r));
+      };
+      if (activeWin && activeWin.pillars) {
+        const hasLiveCalling = activeWin.pillars.callingBy.length > 0;
+        body.addedBy = {
+          title: '📥 Added By Rank (Live PostgreSQL & Forms)',
+          byMoney: buildSorted(activeWin.pillars.addedBy, 'byMoney'),
+          byCount: buildSorted(activeWin.pillars.addedBy, 'byCount')
+        };
+        body.callingBy = {
+          title: '📞 Calling By Rank (Live Follow-Up & Walk-Ins)',
+          byMoney: buildSorted(hasLiveCalling ? activeWin.pillars.callingBy : activeWin.pillars.addedBy, 'byMoney'),
+          byCount: buildSorted(hasLiveCalling ? activeWin.pillars.callingBy : activeWin.pillars.addedBy, 'byCount')
+        };
+        body.counselledBy = {
+          title: '🎯 Counselled By Rank (Live Closures)',
+          byMoney: buildSorted(activeWin.pillars.counselledBy, 'byMoney'),
+          byCount: buildSorted(activeWin.pillars.counselledBy, 'byCount')
+        };
+      }
+      body.source = 'LIVE_POSTGRES_AND_FORMS_V1053';
+      body.scopedBranches = restrictBranches ? viewerRk.allowedBranches : ['ALL_NETWORK'];
+      body.periodLabel = periodReq === 'today' ? ist.todayLabel : (periodReq === 'thisWeek' ? 'This Week' : (periodReq === 'lastMonth' ? ist.prevMonthLabel : ist.monthLabel));
+      body.liveAsOfIst = ist.stampIst;
+      return;
+    }
+
+    if (p === '/api/v70/bootstrap') {
     const viewer = body.viewer || {};
     const isEffectiveCmd = Boolean(viewer.isEffectiveCmd);
     const isSubAdmin = Boolean(viewer.isSubAdmin);
@@ -882,6 +1071,26 @@ function harmonizePayloadV1020(p, req, body, snap) {
     bm.dayOfMonth = ist.dayOfMonth;
     bm.daysInMonth = ist.daysInMonth;
     bm.asOfDateIst = ist.asOfDateIst;
+    bm.monthShortLabel = ist.monthShortLabel;
+    bm.prevMonthLabel = ist.prevMonthLabel;
+    bm.periodLabel = periodReq === 'today' ? ist.todayLabel : (periodReq === 'thisWeek' ? 'This Week' : (periodReq === 'lastMonth' ? ist.prevMonthLabel : ist.monthLabel));
+    bm.dataSource = 'LIVE_POSTGRES_AND_FORMS_V1053';
+    const hasLiveFormsLedger = (money.totalUnifiedFormsCount > 0 || activeWin.totalRs > 0);
+    const stuByBr = students.byBranch || new Map();
+    const unsByBr = money.unsettledByBranch || new Map();
+    const todayByBr = money.todayFormsByBranch || new Map();
+
+    const findBranchInMap = (m, brName) => {
+      if (!m || !brName) return null;
+      if (m.has(brName)) return m.get(brName);
+      const low = cleanLow(brName);
+      const tail = low.split('-').pop().trim();
+      for (const [k, v] of m.entries()) {
+        const kl = cleanLow(k);
+        if (kl === low || (tail.length >= 4 && kl.split('-').pop().trim() === tail)) return v;
+      }
+      return null;
+    };
 
     if (bm.brandOwnedSummary && !isPartner) {
       const bo = bm.brandOwnedSummary;
@@ -895,10 +1104,11 @@ function harmonizePayloadV1020(p, req, body, snap) {
       for (const h of hubs27) {
         const bmk = Number(h.monthlyBenchmarkRs || 300000);
         const proBmk = Math.round(bmk * ist.proRataFactor);
-        const liveBr = activeWin.byBranch.get(h.branch);
-        const mtdRs = liveBr ? liveBr.amtRs : Number(h.mtdCollectedRs || 0);
-        const admC = liveBr ? liveBr.admCount : Number(h.admCount || 0);
-        const dueC = liveBr ? liveBr.dueCount : Number(h.dueCount || 0);
+        const liveBr = findBranchInMap(activeWin.byBranch, h.branch);
+        const liveStu = findBranchInMap(stuByBr, h.branch);
+        const mtdRs = liveBr ? liveBr.amtRs : (hasLiveFormsLedger ? 0 : Number(h.mtdCollectedRs || 0));
+        const admC = liveBr ? liveBr.admCount : (hasLiveFormsLedger ? 0 : Number(h.admCount || 0));
+        const dueC = liveBr ? liveBr.dueCount : (hasLiveFormsLedger ? 0 : Number(h.dueCount || 0));
         const absPct = bmk > 0 ? Number(((mtdRs / bmk) * 100).toFixed(1)) : 0;
         const proPct = proBmk > 0 ? Number(((mtdRs / proBmk) * 100).toFixed(1)) : 0;
         const incRs = mtdRs > proBmk ? Math.round((mtdRs - proBmk) * 0.05) : 0;
@@ -907,6 +1117,8 @@ function harmonizePayloadV1020(p, req, body, snap) {
         h.mtdCollectedRs = mtdRs;
         h.admCount = admC;
         h.dueCount = dueC;
+        h.openDuesRs = liveStu ? liveStu.openDueRs : 0;
+        h.openDueStudents = liveStu ? liveStu.openDueCount : 0;
         h.absAchievedPct = absPct;
         h.proRataAchievedPct = proPct;
         h.varianceFromProRataPct = Number((proPct - 100).toFixed(1));
@@ -934,6 +1146,96 @@ function harmonizePayloadV1020(p, req, body, snap) {
       bo.admCount = finalBoAdm;
       bo.dueCount = finalBoDue;
       bo.incentivePoolRs = isSubAdmin ? null : sumBoInc;
+      bo.liveSource = 'LIVE_POSTGRES_AND_FORMS_V1053';
+    }
+
+    // Live Partner Dashboard Hydration (replaces fake novAmt * 0.38 pendingDuesRs formula!)
+    if (bm.partnerDashboard && Array.isArray(bm.partnerDashboard.branches)) {
+      let totMtd = 0, totAdm = 0, totDueRs = 0;
+      for (const bCard of bm.partnerDashboard.branches) {
+        const liveBr = findBranchInMap(activeWin.byBranch, bCard.branch);
+        const liveLastBr = findBranchInMap(money.winLastMonth.byBranch, bCard.branch);
+        const liveStu = findBranchInMap(stuByBr, bCard.branch);
+        const mtdRs = liveBr ? liveBr.amtRs : (hasLiveFormsLedger ? 0 : Number(bCard.mtdCollectedRs || 0));
+        const admC = liveBr ? liveBr.admCount : (hasLiveFormsLedger ? 0 : Number(bCard.admCount || 0));
+        const dueC = liveBr ? liveBr.dueCount : (hasLiveFormsLedger ? 0 : Number(bCard.dueCount || 0));
+        const openDueRs = liveStu ? liveStu.openDueRs : 0;
+        const bmk = Number(bCard.monthlyBenchmarkRs || 200000);
+        const proBmk = Math.round(bmk * ist.proRataFactor);
+        bCard.mtdCollectedRs = mtdRs;
+        bCard.novCollectedRs = liveLastBr ? liveLastBr.amtRs : Number(bCard.novCollectedRs || 0);
+        bCard.admCount = admC;
+        bCard.dueCount = dueC;
+        bCard.pendingDuesToRecoverRs = openDueRs;
+        bCard.proRataBenchmarkRs = proBmk;
+        bCard.proRataPct = proBmk > 0 ? Number(((mtdRs / proBmk) * 100).toFixed(1)) : 0;
+        bCard.leftToBreakEvenMonthRs = Math.max(0, bmk - mtdRs);
+        totMtd += mtdRs;
+        totAdm += admC;
+        totDueRs += openDueRs;
+      }
+      bm.partnerDashboard.totalMtdCollectedRs = totMtd;
+      bm.partnerDashboard.totalAdmissionsMtd = totAdm;
+      bm.partnerDashboard.totalPendingDuesRs = totDueRs;
+      bm.partnerDashboard.liveSource = 'LIVE_POSTGRES_AND_FORMS_V1053';
+    }
+
+    // R117: Live Sub-Admin Dashboard (Monika / Meghna / CMD)
+    if (isSubAdmin || isEffectiveCmd) {
+      bm.subAdminDashboardV1053 = {
+        liveSource: 'LIVE_POSTGRES_AND_FORMS_V1053',
+        asOfIst: ist.stampIst,
+        periodLabel: bm.periodLabel,
+        brandOwnedMtdRs: Number((bm.brandOwnedSummary && bm.brandOwnedSummary.collectedRs) || activeWin.boRs || 0),
+        brandOwnedAdmCount: Number((bm.brandOwnedSummary && bm.brandOwnedSummary.admCount) || activeWin.boAdm || 0),
+        brandOwnedDueCount: Number((bm.brandOwnedSummary && bm.brandOwnedSummary.dueCount) || activeWin.boDue || 0),
+        partnerMtdRs: activeWin.frRs,
+        partnerAdmCount: activeWin.frAdm,
+        partnerDueCount: activeWin.frDue,
+        activeStudentsCount: students.activeEnrolledCount,
+        openDueStudentsCount: students.activeOpenDueStudents,
+        openDueTotalRs: students.activeOpenDueTotalRs,
+        unsettledFormsCount: money.unsettledFormsCount,
+        todaySubmissionsCount: money.winToday.closuresCount,
+        pendingModificationsCount: (body.homeBento && body.homeBento.pendingCmdApprovals) || 0,
+        franchiseOperating: franchise.franchiseOperating,
+        franchiseAgreements: franchise.franchiseAgreements
+      };
+    }
+
+    // R120: Live Branch Counselor Dashboard (multi-branch aware — e.g. Karishma sees Jagatpura + Sanganer!)
+    const allowedBrs = Array.isArray(viewer.allowedBranches) ? viewer.allowedBranches : [];
+    if (!isEffectiveCmd && !isSubAdmin && allowedBrs.length > 0) {
+      const perBranch = allowedBrs.map(br => {
+        const liveM = findBranchInMap(activeWin.byBranch, br);
+        const liveT = findBranchInMap(money.winToday.byBranch, br);
+        const liveStu = findBranchInMap(stuByBr, br);
+        const uns = findBranchInMap(unsByBr, br) || 0;
+        const todAll = findBranchInMap(todayByBr, br) || (liveT ? (liveT.admCount + liveT.dueCount) : 0);
+        return {
+          branch: br,
+          mtdAdmCount: liveM ? liveM.admCount : 0,
+          mtdDueCount: liveM ? liveM.dueCount : 0,
+          todaySubmissions: todAll,
+          activeStudents: liveStu ? liveStu.activeCount : 0,
+          openDueStudents: liveStu ? liveStu.openDueCount : 0,
+          unsettledFormsCount: uns
+        };
+      });
+      bm.counselorDashboardV1053 = {
+        liveSource: 'LIVE_POSTGRES_AND_FORMS_V1053',
+        asOfIst: ist.stampIst,
+        periodLabel: bm.periodLabel,
+        assignedBranches: allowedBrs,
+        isMultiBranch: allowedBrs.length > 1,
+        totalMtdAdmCount: perBranch.reduce((s, x) => s + x.mtdAdmCount, 0),
+        totalMtdDueCount: perBranch.reduce((s, x) => s + x.mtdDueCount, 0),
+        totalTodaySubmissions: perBranch.reduce((s, x) => s + x.todaySubmissions, 0),
+        totalActiveStudents: perBranch.reduce((s, x) => s + x.activeStudents, 0),
+        totalOpenDueStudents: perBranch.reduce((s, x) => s + x.openDueStudents, 0),
+        totalUnsettledForms: perBranch.reduce((s, x) => s + x.unsettledFormsCount, 0),
+        branches: perBranch
+      };
     }
 
     if (bm.franchiseSummary && !isPartner) {

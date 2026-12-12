@@ -2756,12 +2756,17 @@
                 '<div id="fin46SubmitFb" class="smyk44-submit-feedback"></div>' +
                 '<div style="margin-top:10px;display:flex;gap:8px;">' +
                   '<button type="button" class="smyk44-qj-btn active" onclick="window.submitFinChangeNowV460()">' + (pm.isCmd ? '⚡ Apply &amp; Update Everywhere Now' : '🚀 Send to CMD for Approval') + '</button>' +
-                  '<button type="button" class="smyk44-qj-btn" onclick="S45.finSelectedHit=null;renderActionsDrawerV45();">Cancel</button>' +
+                  '<button type="button" class="smyk44-qj-btn" onclick="window.cancelFinChangeSelectionV460()">Cancel</button>' +
                 '</div>' +
               '</div>'
             : '') +
         '</div>';
     }
+    window.renderActionsDrawerV45 = renderActionsDrawerV45;
+    window.cancelFinChangeSelectionV460 = function () {
+      S45.finSelectedHit = null;
+      renderActionsDrawerV45();
+    };
 
     var filterBar =
       '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">' +

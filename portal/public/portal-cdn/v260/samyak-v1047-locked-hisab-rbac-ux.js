@@ -392,26 +392,44 @@
     };
   };
 
-  // 5. Role-Focused "What Matters Most" Priority Action Bar & Strict Top-Nav Decluttering
+  // 5. Role-Focused "What Matters Most" Priority Action Bar & Safe Top-Nav Decluttering (v10.5.3: zero CLS jitter, clears timer once mounted, never hides Admission/Counselor Students or Sub-Admin tabs!)
+  var __v1047PriorityBarInterval = null;
+  var __v1047InFlight = false;
   function mountWhatMattersMostBarV1047() {
     var em = getActiveEmailV1047();
-    if (!em) return;
+    if (!em || __v1047InFlight) return;
     var hdr = document.getElementById('smyk700AppleHeader');
-    if (!hdr || document.getElementById('smyk1047PriorityBar')) return;
+    if (!hdr) return;
+    if (document.getElementById('smyk1047PriorityBar')) {
+      if (__v1047PriorityBarInterval) {
+        clearInterval(__v1047PriorityBarInterval);
+        __v1047PriorityBarInterval = null;
+      }
+      return;
+    }
+    __v1047InFlight = true;
 
     fetch('/api/v1047/ux/what-matters-most?email=' + encodeURIComponent(em) + '&role=' + encodeURIComponent(getActiveRoleV1047()))
       .then(function (r) { return r.json(); })
       .then(function (cfg) {
+        __v1047InFlight = false;
         if (!cfg || !cfg.ok || document.getElementById('smyk1047PriorityBar')) return;
 
-        // Declutter top navigation pills to ONLY tabs relevant to this role!
-        if (Array.isArray(cfg.allowedTopTabs) && cfg.allowedTopTabs.length > 0 && cfg.roleProfile !== 'CMD_SUPERADMIN') {
-          var allowedSet = {};
+        // Declutter top navigation pills ONLY for restricted roles — NEVER hide CMD/Sub-Admin tabs, HELP_UNIFIED, AUTOMATION, MENU, or STUDENTS for counselor/admission roles!
+        var isFullAdminProfile = (cfg.roleProfile === 'CMD_SUPERADMIN' || cfg.roleProfile === 'SUB_ADMIN_FULL_ACTION');
+        if (Array.isArray(cfg.allowedTopTabs) && cfg.allowedTopTabs.length > 0 && !isFullAdminProfile) {
+          var allowedSet = { MENU: true, HELP_UNIFIED: true, AUTOMATION: true };
           cfg.allowedTopTabs.forEach(function (t) { allowedSet[String(t).toUpperCase()] = true; });
+          var roleLow = String(getActiveRoleV1047() || '').toLowerCase();
+          if (/(counselor|counsellor|branch|center\s*head|centre\s*head|franchise|partner|sub-?admin|admin|cmd|due|operation|telecaller|front\s*desk)/.test(roleLow)) {
+            allowedSet.STUDENTS = true;
+          }
           document.querySelectorAll('#smyk700TopNavBar [data-tab]').forEach(function (btn) {
             var tb = String(btn.getAttribute('data-tab') || '').toUpperCase();
-            if (tb && tb !== 'MENU' && !allowedSet[tb]) {
-              btn.style.display = 'none';
+            if (tb && !allowedSet[tb]) {
+              if (btn.style.display !== 'none') btn.style.display = 'none';
+            } else if (tb && allowedSet[tb] && btn.style.display === 'none') {
+              btn.style.display = '';
             }
           });
         }
@@ -419,6 +437,7 @@
         var bar = document.createElement('section');
         bar.id = 'smyk1047PriorityBar';
         bar.setAttribute('aria-label', 'What Matters Most Quick Actions');
+        bar.style.minHeight = '46px';
         var titleDiv = document.createElement('div');
         titleDiv.className = 'smyk1047-prio-title';
         titleDiv.textContent = '⚡ ' + (cfg.headline || 'What Matters Most');
@@ -436,6 +455,14 @@
               window.openHoExpensesCustodianModalV1047('FORM');
             } else if (act.action === 'OPEN_MY_30D_HISAB') {
               window.openHoExpensesCustodianModalV1047('LEDGER_ONLY');
+            } else if (act.action === 'OPEN_PARTNER_TICKET_MODAL') {
+              if (typeof window.openPartnerSupportTicketModalV780 === 'function') {
+                window.openPartnerSupportTicketModalV780();
+              } else if (typeof window.openPortalWishModalV710 === 'function') {
+                window.openPortalWishModalV710('PARTNER_SUPPORT');
+              } else if (typeof window.navV700 === 'function') {
+                window.navV700('FRANCHISE', 'PARTNER_SUPPORT');
+              }
             } else if (act.openForm && typeof window.openOperationalFormV751 === 'function') {
               window.openOperationalFormV751(act.openForm);
             } else if (act.openForm && typeof window.openFormModalV735 === 'function') {
@@ -452,14 +479,21 @@
         if (hdr.parentNode) {
           hdr.parentNode.insertBefore(bar, hdr.nextSibling);
         }
+        if (__v1047PriorityBarInterval) {
+          clearInterval(__v1047PriorityBarInterval);
+          __v1047PriorityBarInterval = null;
+        }
       })
-      .catch(function () {});
+      .catch(function () { __v1047InFlight = false; });
   }
 
-  setTimeout(mountWhatMattersMostBarV1047, 550);
-  setInterval(function () {
-    if (!document.getElementById('smyk1047PriorityBar') && getActiveEmailV1047()) {
-      mountWhatMattersMostBarV1047();
+  setTimeout(mountWhatMattersMostBarV1047, 250);
+  __v1047PriorityBarInterval = setInterval(function () {
+    if (document.getElementById('smyk1047PriorityBar')) {
+      clearInterval(__v1047PriorityBarInterval);
+      __v1047PriorityBarInterval = null;
+      return;
     }
+    if (getActiveEmailV1047()) mountWhatMattersMostBarV1047();
   }, 3000);
 })();

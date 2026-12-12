@@ -1364,7 +1364,7 @@
     if (!t) {
       t = document.createElement('div');
       t.id = 'smyk920ToastBanner';
-      t.style.cssText = 'position:fixed;bottom:22px;left:50%;transform:translateX(-50%);z-index:2147483645;padding:10px 18px;border-radius:999px;font-size:13px;font-weight:800;color:#fff;box-shadow:0 12px 30px rgba(15,23,42,0.3);transition:opacity 0.2s;';
+      t.style.cssText = 'position:fixed;bottom:22px;left:50%;transform:translateX(-50%);z-index:2147483645;padding:10px 18px;border-radius:999px;font-size:13px;font-weight:800;color:#fff;box-shadow:0 12px 30px rgba(15,23,42,0.3);transition:opacity 0.2s;pointer-events:none;';
       document.body.appendChild(t);
     }
     t.style.background = isErr ? '#dc2626' : '#059669';
@@ -2275,11 +2275,23 @@
     }, 550);
 
     let t910 = null;
+    let applying910 = false;
+    const run910 = () => {
+      if (applying910 || (typeof document !== 'undefined' && document.hidden)) return;
+      applying910 = true;
+      try { applyAllV910Upgrades(); } finally { setTimeout(() => { applying910 = false; }, 80); }
+    };
     const obs = new MutationObserver(() => {
+      if (applying910 || (typeof document !== 'undefined' && document.hidden)) return;
       clearTimeout(t910);
-      t910 = setTimeout(applyAllV910Upgrades, 65);
+      t910 = setTimeout(run910, 350);
     });
-    obs.observe(document.body, { childList: true, subtree: true });
+    const stageRoot910 = document.getElementById('smyk700AppleOsStage') || document.body;
+    if (stageRoot910) obs.observe(stageRoot910, { childList: true, subtree: false });
+    window.addEventListener('samyak:stage-rendered', () => {
+      clearTimeout(t910);
+      t910 = setTimeout(run910, 80);
+    });
   }
 
   if (document.readyState === 'loading') {

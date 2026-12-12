@@ -25,17 +25,18 @@
     }
   }
 
-  // 1. Enforce 10%-Peek Hover-Slide Original Vibrant Right-Edge Dock + Rakesh Partner Onboarding UI Hide
+  // 1. Enforce 10%-Peek Hover-Slide Original Vibrant Right-Edge Dock + Rakesh Partner Onboarding UI Hide (diff-checked, zero dock shake!)
   function enforceRightDockPeekAndRoleHygieneV1048() {
+    if (typeof document !== 'undefined' && document.hidden) return;
     const dock = document.getElementById('smyk700RightEdgeDock');
     if (dock) {
-      dock.classList.remove('smyk982-dock-tucked');
-      dock.setAttribute('data-smyk1048-peek-10pct', '1');
+      if (dock.classList.contains('smyk982-dock-tucked')) dock.classList.remove('smyk982-dock-tucked');
+      if (dock.getAttribute('data-smyk1048-peek-10pct') !== '1') dock.setAttribute('data-smyk1048-peek-10pct', '1');
     }
     const em = getActiveViewerEmail();
     if (em === 'rklodi95@gmail.com') {
       document.querySelectorAll('[data-tab*="PARTNER_ONBOARD"], [data-subtab*="PARTNER_ONBOARD"]').forEach(function (el) {
-        el.style.display = 'none';
+        if (el.style.display !== 'none') el.style.display = 'none';
       });
     }
   }
@@ -255,15 +256,17 @@
     });
   }
 
-  function bootV1048() {
+  function runHygieneV1048() {
+    if (typeof document !== 'undefined' && document.hidden) return;
     enforceRightDockPeekAndRoleHygieneV1048();
     bindAllIndia812CitiesDropdownV1048();
     cleanRetiredOnlineAtDropdownOptionsV1048();
-    setInterval(function () {
-      enforceRightDockPeekAndRoleHygieneV1048();
-      bindAllIndia812CitiesDropdownV1048();
-      cleanRetiredOnlineAtDropdownOptionsV1048();
-    }, 2200);
+  }
+
+  function bootV1048() {
+    runHygieneV1048();
+    window.addEventListener('samyak:stage-rendered', function () { setTimeout(runHygieneV1048, 80); });
+    setInterval(runHygieneV1048, 8000);
   }
 
   if (document.readyState === 'loading') {

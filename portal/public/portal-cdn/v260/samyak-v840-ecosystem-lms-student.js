@@ -78,7 +78,7 @@
     if (!el) {
       el = document.createElement('div');
       el.id = 'smyk840FloatToast';
-      el.style.cssText = 'position:fixed;bottom:20px;right:20px;z-index:99999;padding:11px 16px;border-radius:12px;font-weight:800;font-size:13px;color:#fff;box-shadow:0 10px 28px rgba(15,23,42,0.22);transition:opacity .2s;';
+      el.style.cssText = 'position:fixed;bottom:20px;right:20px;z-index:99999;padding:11px 16px;border-radius:12px;font-weight:800;font-size:13px;color:#fff;box-shadow:0 10px 28px rgba(15,23,42,0.22);transition:opacity .2s;pointer-events:none;';
       document.body.appendChild(el);
     }
     el.style.background = kind === 'err' || kind === 'warn' ? '#dc2626' : '#059669';

@@ -748,11 +748,25 @@
   }
 
   function bootV880() {
-    injectHeaderAndStageControls880();
+    let t880 = null;
+    let applying880 = false;
+    const run880 = () => {
+      if (applying880 || (typeof document !== 'undefined' && document.hidden)) return;
+      applying880 = true;
+      try { injectHeaderAndStageControls880(); } finally { setTimeout(() => { applying880 = false; }, 80); }
+    };
+    run880();
     const obs = new MutationObserver(() => {
-      injectHeaderAndStageControls880();
+      if (applying880 || (typeof document !== 'undefined' && document.hidden)) return;
+      clearTimeout(t880);
+      t880 = setTimeout(run880, 350);
     });
-    obs.observe(document.body, { childList: true, subtree: true });
+    const stageRoot880 = document.getElementById('smyk700AppleOsStage') || document.body;
+    if (stageRoot880) obs.observe(stageRoot880, { childList: true, subtree: false });
+    window.addEventListener('samyak:stage-rendered', () => {
+      clearTimeout(t880);
+      t880 = setTimeout(run880, 80);
+    });
   }
 
   if (document.readyState === 'loading') {

@@ -510,6 +510,7 @@
   };
 
   function enhanceActiveDomV999() {
+    if (typeof document !== 'undefined' && document.hidden) return;
     const S = window.STATE || {};
     const activeTab = String(S.activeTab || '').toUpperCase();
 
@@ -540,5 +541,7 @@
     }
   }
 
-  setInterval(enhanceActiveDomV999, 900);
+  window.addEventListener('samyak:stage-rendered', () => setTimeout(enhanceActiveDomV999, 60));
+  setTimeout(enhanceActiveDomV999, 300);
+  setInterval(enhanceActiveDomV999, 6000);
 })();

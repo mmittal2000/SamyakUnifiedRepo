@@ -530,8 +530,13 @@ function classifyViewerAccessV700(rawEmail, overrideRole, rawRealEmail) {
     canAccessHisab: Boolean(isCmd || isSubAdmin || isAccounts || isAudit || hisabEntry),
     canViewAllHisab: Boolean(isCmd || isAccounts),
     canSeeAllReviewsAndNegativeQueue: Boolean(isEffectiveCmd || isSubAdmin || isAfrozOrDm),
-    canApproveModifications: Boolean(isEffectiveCmd),
+    canApproveModifications: Boolean(isEffectiveCmd || isSubAdmin),
     canApproveDataCorrections: Boolean(isEffectiveCmd || isSubAdmin || isAudit),
+    canApproveOnboarding: Boolean(isEffectiveCmd || isSubAdmin || isHrHead),
+    isAdmissionFormsEligibleV1053: Boolean(
+      isCmd || isSubAdmin || isPartner || isFranchiseTeam || isAccounts || isAudit || isDueTeam ||
+      /(counselor|counsellor|branch|center\s*head|centre\s*head|branch\s*manager|franchise|partner|sub-?admin|admin|cmd|superadmin|due|operation|telecaller|front\s*desk)/i.test(cleanStr(rawRoleFromRecord) + ' ' + cleanStr(rawRole))
+    ),
     canUnmaskPhone45s: Boolean(isCmd || isSubAdmin || isDueTeam || isAudit || !isPartner || allowedBranches.length > 0),
     canViewAllBranches,
     allowedBranches,
@@ -546,8 +551,11 @@ function classifyViewerAccessV700(rawEmail, overrideRole, rawRealEmail) {
   if (!Array.isArray(_outViewer880.allowedTabs)) _outViewer880.allowedTabs = ['HOME', 'TASKS'];
   // Every user gets My Actions (TASKS); every active branch user gets LEADS; Afroz gets DM; Ankit & Zahid get OPERATIONS!
   if (!_outViewer880.allowedTabs.includes('TASKS')) _outViewer880.allowedTabs.push('TASKS');
-  if ((isPartner || isNewLeadsIvr || /counselor|branch|manager|telecaller|franchise|ivr/i.test(cleanStr(rawRole))) && !_outViewer880.allowedTabs.includes('LEADS')) {
+  if ((isPartner || isNewLeadsIvr || /counselor|counsellor|branch|center\s*head|centre\s*head|manager|telecaller|franchise|ivr/i.test(cleanStr(rawRole) + ' ' + cleanStr(rawRoleFromRecord))) && !_outViewer880.allowedTabs.includes('LEADS')) {
     _outViewer880.allowedTabs.push('LEADS');
+  }
+  if ((_outViewer880.isAdmissionFormsEligibleV1053 || isCmd || isSubAdmin || isPartner || /counselor|counsellor|branch|center\s*head|centre\s*head|manager|franchise|partner|admin|cmd|due/i.test(cleanStr(rawRole) + ' ' + cleanStr(rawRoleFromRecord))) && !_outViewer880.allowedTabs.includes('STUDENTS')) {
+    _outViewer880.allowedTabs.push('STUDENTS');
   }
   if (samyakV890.AFROZ_DM_HEAD_EMAILS_V890.has(email) && !_outViewer880.allowedTabs.includes('DM')) {
     _outViewer880.allowedTabs.push('DM');
@@ -3202,7 +3210,7 @@ function mountV700Routes(app, getPool) {
     const body = req.body || {};
     const viewer = classifyViewerAccessV700(body.email || req.headers['x-samyak-user'], body.viewAsRole);
     if (!viewer.canApproveModifications) {
-      return res.status(403).json({ ok: false, error: 'Only CMD (Manish Mittal) can approve modifications into main data.' });
+      return res.status(403).json({ ok: false, error: 'Only CMD or Sub-Admin can approve modifications into main data.' });
     }
     const mod = MEM_STORE_V700.modifications.find(m => m.id === cleanStr(body.id));
     if (!mod) return res.status(404).json({ ok: false, error: 'Modification ID not found' });

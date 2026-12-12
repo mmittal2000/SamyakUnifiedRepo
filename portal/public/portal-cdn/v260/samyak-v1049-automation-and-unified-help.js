@@ -334,17 +334,18 @@
     var nav = document.getElementById('smyk700TopNavBar');
     if (!nav) return;
 
-    // Collapse any duplicate legacy scattered help buttons in top nav into our 1 Unified Help Tab
+    // Collapse any duplicate legacy scattered help buttons in top nav into our 1 Unified Help Tab (diff-checked to prevent reflows)
     nav.querySelectorAll('button, a').forEach(function (btn) {
       if (btn.id === 'smyk1049UnifiedHelpTabBtn' || btn.id === 'smyk1049AutomationTabBtn') return;
       var txt = String(btn.textContent || '').trim().toLowerCase();
-      if (txt === 'help' || txt === '? help' || txt === 'guides' || txt === 'training help') {
+      if ((txt === 'help' || txt === '? help' || txt === 'guides' || txt === 'training help') && btn.style.display !== 'none') {
         btn.style.display = 'none';
       }
     });
 
     // 1. Single Unified Help Tab (visible to every role)
-    if (!document.getElementById('smyk1049UnifiedHelpTabBtn')) {
+    var existingHelp = document.getElementById('smyk1049UnifiedHelpTabBtn');
+    if (!existingHelp) {
       var helpBtn = document.createElement('button');
       helpBtn.type = 'button';
       helpBtn.id = 'smyk1049UnifiedHelpTabBtn';
@@ -354,6 +355,8 @@
       helpBtn.innerHTML = '&#10067; Help';
       helpBtn.onclick = function () { window.openSingleUnifiedHelpTabV1049('QUICK_AND_24DAY'); };
       nav.appendChild(helpBtn);
+    } else if (existingHelp.style.display === 'none') {
+      existingHelp.style.display = '';
     }
 
     // 2. Dedicated Automation Tab (STRICTLY CMD & Sub-Admins; hidden for non-admins!)
@@ -369,10 +372,10 @@
         autoBtn.innerHTML = '&#9881;&#65039; Automation';
         autoBtn.onclick = function () { window.openCentralAutomationTabV1049(); };
         nav.appendChild(autoBtn);
-      } else {
+      } else if (existingAuto.style.display !== '') {
         existingAuto.style.display = '';
       }
-    } else if (existingAuto) {
+    } else if (existingAuto && existingAuto.style.display !== 'none') {
       existingAuto.style.display = 'none';
     }
   }
@@ -526,23 +529,27 @@
         btn.innerHTML = '&#128172; 10777 WA';
         btn.onclick = function () { window.openLive10777WhatsappInboxV1050(); };
         nav.appendChild(btn);
-      } else {
+      } else if (existing.style.display !== '') {
         existing.style.display = '';
       }
-    } else if (existing) {
+    } else if (existing && existing.style.display !== 'none') {
       existing.style.display = 'none';
     }
+  }
+
+  function syncNavPillsV1049() {
+    if (typeof document !== 'undefined' && document.hidden) return;
+    try { mountTabsAndCollapseScatteredHelpV1049(); } catch (_e4) {}
+    try { mountWa10777TopPillV1050(); } catch (_e5) {}
+    try { wireTopSearchButtonForActionLauncherV1051(); } catch (_e6) {}
   }
 
   function bootV1049() {
     try { mountTabsAndCollapseScatteredHelpV1049(); } catch (_e1) {}
     try { mountWa10777TopPillV1050(); } catch (_e2) {}
     try { wireGlobalActionLauncherV1051(); } catch (_e3) {}
-    setInterval(function () {
-      try { mountTabsAndCollapseScatteredHelpV1049(); } catch (_e4) {}
-      try { mountWa10777TopPillV1050(); } catch (_e5) {}
-      try { wireTopSearchButtonForActionLauncherV1051(); } catch (_e6) {}
-    }, 2000);
+    window.addEventListener('samyak:stage-rendered', function () { setTimeout(syncNavPillsV1049, 60); });
+    setInterval(syncNavPillsV1049, 8000);
   }
 
   // ==========================================================================

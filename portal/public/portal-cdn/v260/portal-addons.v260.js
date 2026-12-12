@@ -310,6 +310,17 @@ esc176_(cur.title) +
 '</div>'
 );
 }
+if (typeof window.raiseTicketForDailyTaskV166 !== 'function') {
+  window.raiseTicketForDailyTaskV166 = function(taskId, taskTitle, taskCat) {
+    if (typeof window.openPortalWishModalV710 === 'function') {
+      window.openPortalWishModalV710(taskCat || 'OPERATIONS', (taskTitle ? ('Blocker on ' + taskTitle + ' (' + (taskId || '') + ')') : ''));
+      return;
+    }
+    if (typeof window.openDailyWorkAndQuestsModalV166 === 'function') {
+      window.openDailyWorkAndQuestsModalV166('MY_CHECKLIST');
+    }
+  };
+}
 window.syncIdleActivityDockAndPopupV176 = function(checkIdleTrigger) {
 if (typeof state === 'undefined' || !state || !state.user) return;
 var fSlot = document.getElementById('footerMomentumSlotV173');

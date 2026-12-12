@@ -306,10 +306,15 @@
     }
   });
 
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', enforceDomPoliciesV950);
-  } else {
+  function runPoliciesSafeV950() {
+    if (typeof document !== 'undefined' && document.hidden) return;
     enforceDomPoliciesV950();
   }
-  setInterval(enforceDomPoliciesV950, 2500);
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', runPoliciesSafeV950);
+  } else {
+    runPoliciesSafeV950();
+  }
+  window.addEventListener('samyak:stage-rendered', function () { setTimeout(runPoliciesSafeV950, 90); });
+  setInterval(runPoliciesSafeV950, 8000);
 })();

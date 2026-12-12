@@ -85,7 +85,7 @@
     if (!el) {
       el = document.createElement('div');
       el.id = 'smyk890FloatingToast';
-      el.style.cssText = 'position:fixed;bottom:20px;right:20px;z-index:100200;padding:10px 16px;border-radius:12px;font-size:13px;font-weight:800;color:#fff;box-shadow:0 12px 30px rgba(15,23,42,0.28);transition:opacity 0.2s;';
+      el.style.cssText = 'position:fixed;bottom:20px;right:20px;z-index:100200;padding:10px 16px;border-radius:12px;font-size:13px;font-weight:800;color:#fff;box-shadow:0 12px 30px rgba(15,23,42,0.28);transition:opacity 0.2s;pointer-events:none;';
       document.body.appendChild(el);
     }
     el.style.background = kind === 'err' ? '#dc2626' : (kind === 'warn' ? '#d97706' : '#059669');
@@ -94,6 +94,7 @@
     clearTimeout(el.__t);
     el.__t = setTimeout(() => { el.style.opacity = '0'; }, 3200);
   }
+  window.toast890 = toast890;
 
   async function apiGet890(pathUrl) {
     const a = getAuthQuery();
@@ -2428,16 +2429,30 @@
     }, 350);
 
     let domDebounce = null;
-    const obs = new MutationObserver(() => {
-      clearTimeout(domDebounce);
-      domDebounce = setTimeout(() => {
+    let applying890 = false;
+    const run890 = () => {
+      if (applying890 || (typeof document !== 'undefined' && document.hidden)) return;
+      applying890 = true;
+      try {
         wrapNavigationAndViewAsV890();
         hookRenderActiveStageV890();
         upgradeTopBarToMagnifyingDockV890();
         bindUniversalSmartDropdownsInDomV890();
-      }, 90);
+      } finally {
+        setTimeout(() => { applying890 = false; }, 80);
+      }
+    };
+    const obs = new MutationObserver(() => {
+      if (applying890 || (typeof document !== 'undefined' && document.hidden)) return;
+      clearTimeout(domDebounce);
+      domDebounce = setTimeout(run890, 350);
     });
-    obs.observe(document.body, { childList: true, subtree: true });
+    const stageRoot890 = document.getElementById('smyk700AppleOsStage') || document.body;
+    if (stageRoot890) obs.observe(stageRoot890, { childList: true, subtree: false });
+    window.addEventListener('samyak:stage-rendered', () => {
+      clearTimeout(domDebounce);
+      domDebounce = setTimeout(run890, 80);
+    });
   }
 
   if (document.readyState === 'loading') {

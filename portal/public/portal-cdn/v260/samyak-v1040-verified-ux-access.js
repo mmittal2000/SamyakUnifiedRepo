@@ -1078,6 +1078,18 @@
           '</div>';
       }).join('');
 
+  if (typeof window.smyk1040OpenGuidedDmModal !== 'function') {
+    window.smyk1040OpenGuidedDmModal = function () {
+      var m = document.getElementById('smyk1042-guided-help-modal');
+      if (m) m.remove();
+      if (typeof window.navV700 === 'function') {
+        window.navV700('DM', 'STEPS');
+      } else if (typeof window.openSingleUnifiedHelpTabV1049 === 'function') {
+        window.openSingleUnifiedHelpTabV1049('QUICK_AND_24DAY');
+      }
+    };
+  }
+
       var wrap = document.createElement('div');
       wrap.id = 'smyk1042-guided-help-modal';
       wrap.style.cssText = 'position:fixed;inset:0;z-index:100250;background:rgba(15,23,42,0.52);display:flex;align-items:center;justify-content:center;padding:16px;';

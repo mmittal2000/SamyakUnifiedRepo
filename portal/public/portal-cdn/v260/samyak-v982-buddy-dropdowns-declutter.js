@@ -63,7 +63,7 @@
     if (!el) {
       el = document.createElement('div');
       el.id = 'smyk982Toast';
-      el.style.cssText = 'position:fixed;bottom:58px;left:50%;transform:translateX(-50%);z-index:2147483646;padding:9px 18px;border-radius:999px;font-size:12.5px;font-weight:800;color:#fff;box-shadow:0 10px 26px rgba(15,23,42,0.28);transition:opacity 0.2s;';
+      el.style.cssText = 'position:fixed;bottom:58px;left:50%;transform:translateX(-50%);z-index:2147483646;padding:9px 18px;border-radius:999px;font-size:12.5px;font-weight:800;color:#fff;box-shadow:0 10px 26px rgba(15,23,42,0.28);transition:opacity 0.2s;pointer-events:none;';
       document.body.appendChild(el);
     }
     el.style.background = isErr ? '#dc2626' : '#059669';
@@ -1236,8 +1236,8 @@
 
     const dock = document.getElementById('smyk700RightEdgeDock');
     if (!dock) return;
-    dock.classList.remove('smyk982-dock-tucked');
-    dock.setAttribute('data-smyk994-peek-dock', '1');
+    if (dock.classList.contains('smyk982-dock-tucked')) dock.classList.remove('smyk982-dock-tucked');
+    if (dock.getAttribute('data-smyk994-peek-dock') !== '1') dock.setAttribute('data-smyk994-peek-dock', '1');
   }
 
   // ==========================================================================
@@ -2072,11 +2072,23 @@
     setTimeout(runAllV982Enhancements, 900);
 
     let deb = null;
+    let applying982 = false;
+    const runGuarded982 = () => {
+      if (applying982 || (typeof document !== 'undefined' && document.hidden)) return;
+      applying982 = true;
+      try { runAllV982Enhancements(); } finally { setTimeout(() => { applying982 = false; }, 80); }
+    };
     const obs = new MutationObserver(() => {
+      if (applying982 || (typeof document !== 'undefined' && document.hidden)) return;
       clearTimeout(deb);
-      deb = setTimeout(runAllV982Enhancements, 75);
+      deb = setTimeout(runGuarded982, 350);
     });
-    if (document.body) obs.observe(document.body, { childList: true, subtree: true });
+    const stageRoot = document.getElementById('smyk700AppleOsStage') || document.body;
+    if (stageRoot) obs.observe(stageRoot, { childList: true, subtree: false });
+    window.addEventListener('samyak:stage-rendered', () => {
+      clearTimeout(deb);
+      deb = setTimeout(runGuarded982, 80);
+    });
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bootV982);

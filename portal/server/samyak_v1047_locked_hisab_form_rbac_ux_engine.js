@@ -317,11 +317,12 @@ function resolveViewerV1047(req) {
 function buildRoleWhatMattersMostV1047(emailRaw, roleRaw) {
   const em = cleanLow(emailRaw);
   const rl = cleanLow(roleRaw);
-  if (CMD_EMAILS_V1047.has(em) || rl.includes('superadmin')) {
+  const isCounselorVariant = /(counselor|counsellor|branch\s*counselor|center\s*head|centre\s*head|branch\s*manager|franchise|partner|sub-?admin|admin|cmd|superadmin|due|front\s*desk|telecaller)/.test(rl);
+  if (CMD_EMAILS_V1047.has(em) || rl.includes('superadmin') || rl === 'cmd') {
     return {
       roleProfile: 'CMD_SUPERADMIN',
       headline: 'CMD Command — What Matters Most Today',
-      allowedTopTabs: ['MY_ACTIONS', 'LEADS', 'STUDENTS', 'FRANCHISE', 'ACCOUNTS', 'HR', 'HIRING', 'SAMYAK', 'MM', 'ADMIN'],
+      allowedTopTabs: ['MY_ACTIONS', 'LEADS', 'STUDENTS', 'FRANCHISE', 'ACCOUNTS', 'HR', 'HIRING', 'SAMYAK', 'MM', 'ADMIN', 'HELP_UNIFIED', 'AUTOMATION'],
       primaryActions: [
         { id: 'OPEN_HO_HISAB_FORM', label: '🧾 HO Expenses / Custodians Settlement', badge: 'Locked Sheet Bridge', action: 'OPEN_HO_HISAB_MODAL', highlight: 'emerald' },
         { id: 'AUDIT_HISAB_PENDING', label: '✅ Audit Pending Custodian Entries', action: 'OPEN_HO_HISAB_AUDIT', highlight: 'indigo' },
@@ -330,11 +331,25 @@ function buildRoleWhatMattersMostV1047(emailRaw, roleRaw) {
       ]
     };
   }
+  if (em === 'monikasain223@gmail.com' || em === 'smilewithmahak@gmail.com' || rl.includes('sub-admin') || rl.includes('subadmin')) {
+    return {
+      roleProfile: 'SUB_ADMIN_FULL_ACTION',
+      headline: 'Sub-Admin Command — Students, Forms, Corrections, Approvals & Onboarding',
+      allowedTopTabs: ['MY_ACTIONS', 'LEADS', 'STUDENTS', 'FRANCHISE', 'ACCOUNTS', 'HR', 'HIRING', 'OPERATIONS', 'DM', 'ADMIN', 'HELP_UNIFIED', 'AUTOMATION'],
+      primaryActions: [
+        { id: 'SUBADMIN_NEW_ADM', label: '🎓 + New Admission / Forms', jumpTab: 'STUDENTS', openForm: 'NEW_ADMISSION', highlight: 'emerald' },
+        { id: 'SUBADMIN_CORRECTIONS', label: '✏️ Corrections & Approvals Queue', jumpTab: 'STUDENTS', jumpSubTab: 'CORRECTIONS', highlight: 'indigo' },
+        { id: 'SUBADMIN_APPROVALS', label: '✅ Fee & Ledger Approvals', jumpTab: 'ACCOUNTS', jumpSubTab: 'CMD_MODIFICATION_APPROVALS', highlight: 'blue' },
+        { id: 'SUBADMIN_FRANCHISE_ONB', label: '🚀 Franchise Onboarding Tracker', jumpTab: 'FRANCHISE', jumpSubTab: 'ONBOARDING', highlight: 'amber' },
+        { id: 'SUBADMIN_STAFF_ONB', label: '🪪 Staff Onboarding Approvals', jumpTab: 'HR', jumpSubTab: 'ONBOARDING_QUEUE', highlight: 'slate' }
+      ]
+    };
+  }
   if (em === 'slsharma365@gmail.com' || em === 'sham9549813971@gmail.com' || rl.includes('account')) {
     return {
       roleProfile: 'ACCOUNTS_DESK',
       headline: 'Accounts & Hisab Command — Your Core Financial Actions',
-      allowedTopTabs: ['MY_ACTIONS', 'ACCOUNTS', 'STUDENTS'],
+      allowedTopTabs: ['MY_ACTIONS', 'ACCOUNTS', 'STUDENTS', 'HELP_UNIFIED'],
       primaryActions: [
         { id: 'OPEN_HO_HISAB_FORM', label: '🧾 + HO Expense / Custodian Settlement', badge: 'Live Sync', action: 'OPEN_HO_HISAB_MODAL', highlight: 'emerald' },
         { id: 'AUDIT_HISAB_PENDING', label: '✅ Verify Pending Custodian Entries', action: 'OPEN_HO_HISAB_AUDIT', highlight: 'indigo' },
@@ -348,7 +363,7 @@ function buildRoleWhatMattersMostV1047(emailRaw, roleRaw) {
     return {
       roleProfile: 'HQ_CUSTODIAN_AND_ASSET_SUPPORT',
       headline: `${cName} Workspace — Locked Hisab (Last 30 Days View-Only) & Asset Support`,
-      allowedTopTabs: ['MY_ACTIONS', 'OPERATIONS'],
+      allowedTopTabs: isCounselorVariant ? ['MY_ACTIONS', 'OPERATIONS', 'STUDENTS', 'HELP_UNIFIED'] : ['MY_ACTIONS', 'OPERATIONS', 'HELP_UNIFIED'],
       primaryActions: [
         { id: 'OPEN_HO_HISAB_FORM', label: '🧾 + Submit HO Expense / Custodian Settlement', badge: 'Zero-Negative Validated', action: 'OPEN_HO_HISAB_MODAL', highlight: 'emerald' },
         { id: 'VIEW_MY_30D_HISAB', label: `📒 My Last-30-Days Hisab (${cName} · View-Only)`, action: 'OPEN_MY_30D_HISAB', highlight: 'blue' },
@@ -360,7 +375,7 @@ function buildRoleWhatMattersMostV1047(emailRaw, roleRaw) {
     return {
       roleProfile: 'HR_BRAND_OWNED_COMMAND',
       headline: 'HR Command (Brand-Owned & HQ) — Daily Priority Actions',
-      allowedTopTabs: ['MY_ACTIONS', 'HR'],
+      allowedTopTabs: isCounselorVariant ? ['MY_ACTIONS', 'HR', 'STUDENTS', 'HELP_UNIFIED'] : ['MY_ACTIONS', 'HR', 'HELP_UNIFIED'],
       primaryActions: [
         { id: 'HR_PENDING_ONB', label: '⏳ Pending Onboarding Employees', badge: 'New Tab', jumpTab: 'HR', jumpSubTab: 'PENDING_ONBOARDING', highlight: 'amber' },
         { id: 'HR_REVIEW_ONB', label: '✅ Review Submitted Onboarding Forms', jumpTab: 'HR', jumpSubTab: 'ONBOARDING_QUEUE', highlight: 'emerald' },
@@ -374,7 +389,7 @@ function buildRoleWhatMattersMostV1047(emailRaw, roleRaw) {
     return {
       roleProfile: fullB2b ? 'FRANCHISE_LEADERSHIP_B2B' : 'FRANCHISE_BDM_ISOLATED',
       headline: fullB2b ? 'Franchise Expansion Command (Dev & Komal Authorized)' : 'My Assigned Franchise B2B Leads & Follow-Ups',
-      allowedTopTabs: ['MY_ACTIONS', 'FRANCHISE'],
+      allowedTopTabs: ['MY_ACTIONS', 'FRANCHISE', 'STUDENTS', 'HELP_UNIFIED'],
       primaryActions: [
         { id: 'NEW_B2B_LEAD', label: '🚀 + New B2B Expansion Lead (812 Cities)', jumpTab: 'FRANCHISE', jumpSubTab: 'B2B_LEADS', highlight: 'emerald' },
         { id: 'DUE_B2B_FOLLOWUPS', label: '📞 Today & Overdue Follow-Ups', jumpTab: 'FRANCHISE', jumpSubTab: 'DUE_FOLLOWUP', highlight: 'amber' },
@@ -387,7 +402,7 @@ function buildRoleWhatMattersMostV1047(emailRaw, roleRaw) {
     return {
       roleProfile: 'PARTNER_SUPPORT_AND_SUCCESS',
       headline: 'Partner Support, Partners Directory & Certificate Eligibility Desk',
-      allowedTopTabs: em === 'ggoyal75top@gmail.com' ? ['MY_ACTIONS', 'FRANCHISE', 'HIRING'] : ['MY_ACTIONS', 'FRANCHISE'],
+      allowedTopTabs: em === 'ggoyal75top@gmail.com' ? ['MY_ACTIONS', 'FRANCHISE', 'HIRING', 'STUDENTS', 'HELP_UNIFIED'] : ['MY_ACTIONS', 'FRANCHISE', 'STUDENTS', 'HELP_UNIFIED'],
       primaryActions: [
         { id: 'PARTNER_TICKETS', label: '🎫 Partner Support Tickets & Solutions', jumpTab: 'FRANCHISE', jumpSubTab: 'PARTNER_SUPPORT', highlight: 'emerald' },
         { id: 'PARTNERS_DIRECTORY', label: '🏢 Partners Name Directory', badge: 'Dedicated Tab', jumpTab: 'FRANCHISE', jumpSubTab: 'PARTNERS_DIRECTORY', highlight: 'blue' },
@@ -396,11 +411,11 @@ function buildRoleWhatMattersMostV1047(emailRaw, roleRaw) {
       ]
     };
   }
-  if (rl.includes('hiring') || em === 'avantikajhalani21.aj@gmail.com' || em === 'thisishemlatasain@gmail.com' || em === 'manishapathriya@gmail.com') {
+  if ((rl.includes('hiring') && !isCounselorVariant) || em === 'avantikajhalani21.aj@gmail.com' || em === 'thisishemlatasain@gmail.com' || em === 'manishapathriya@gmail.com') {
     return {
       roleProfile: 'HIRING_COMMAND',
       headline: 'Hiring Command — Open Requisitions & Candidate Archive Master',
-      allowedTopTabs: ['MY_ACTIONS', 'HIRING'],
+      allowedTopTabs: isCounselorVariant ? ['MY_ACTIONS', 'HIRING', 'STUDENTS', 'HELP_UNIFIED'] : ['MY_ACTIONS', 'HIRING', 'HELP_UNIFIED'],
       primaryActions: [
         { id: 'OPEN_REQS', label: '🎯 Open Trainer Requisitions', jumpTab: 'HIRING', jumpSubTab: 'OPEN_POSITIONS', highlight: 'emerald' },
         { id: 'CANDIDATE_ARCHIVE', label: '🗂️ Samyak Candidate Archive Master', jumpTab: 'HIRING', jumpSubTab: 'CANDIDATE_ARCHIVE', highlight: 'blue' },
@@ -408,11 +423,11 @@ function buildRoleWhatMattersMostV1047(emailRaw, roleRaw) {
       ]
     };
   }
-  if (em === 'mamtayadav.lords@gmail.com' || em === 'ajitsingh7023@gmail.com' || rl.includes('audit')) {
+  if (em === 'mamtayadav.lords@gmail.com' || em === 'ajitsingh7023@gmail.com' || (rl.includes('audit') && !isCounselorVariant)) {
     return {
       roleProfile: 'AUDIT_GOVERNANCE_DESK',
       headline: 'Audit & Payment Verification Desk — Daily Priorities',
-      allowedTopTabs: ['MY_ACTIONS', 'STUDENTS', 'ACCOUNTS'],
+      allowedTopTabs: ['MY_ACTIONS', 'STUDENTS', 'ACCOUNTS', 'HELP_UNIFIED'],
       primaryActions: [
         { id: 'AUDIT_VERIFY_SS', label: '🛡️ Verify Clean / Hold Tamper Screenshots', jumpTab: 'ACCOUNTS', jumpSubTab: 'PAYMENT_AUDIT', highlight: 'emerald' },
         { id: 'AUDIT_LOAN_CHARGES', label: '🏦 Approve NBFC Loan Bank Charges', jumpTab: 'ACCOUNTS', jumpSubTab: 'BYLOAN_QUEUE', highlight: 'blue' },
@@ -420,11 +435,11 @@ function buildRoleWhatMattersMostV1047(emailRaw, roleRaw) {
       ]
     };
   }
-  if (rl.includes('partner')) {
+  if (rl.includes('partner') || rl.includes('franchise')) {
     return {
       roleProfile: 'FRANCHISE_PARTNER_CENTER',
       headline: 'Center Operations — Quick Daily Actions',
-      allowedTopTabs: ['MY_ACTIONS', 'LEADS', 'STUDENTS'],
+      allowedTopTabs: ['MY_ACTIONS', 'LEADS', 'STUDENTS', 'HELP_UNIFIED'],
       primaryActions: [
         { id: 'NEW_ADMISSION', label: '🎓 + New Student Admission', jumpTab: 'STUDENTS', openForm: 'NEW_ADMISSION', highlight: 'emerald' },
         { id: 'DUE_RECEIPT', label: '💰 + Collect Due Fee Receipt', jumpTab: 'STUDENTS', openForm: 'DUE_RECEIPT', highlight: 'blue' },
@@ -433,11 +448,11 @@ function buildRoleWhatMattersMostV1047(emailRaw, roleRaw) {
       ]
     };
   }
-  // Default: Branch Counselor / Branch-Manager / Faculty
+  // Default: Branch Counselor / Counsellor / Center Head / Branch-Manager / Faculty
   return {
     roleProfile: 'BRANCH_COUNSELOR_OPERATIONS',
     headline: 'Branch Desk — Your Top Daily Actions (1-Click Access)',
-    allowedTopTabs: ['MY_ACTIONS', 'LEADS', 'STUDENTS'],
+    allowedTopTabs: ['MY_ACTIONS', 'LEADS', 'STUDENTS', 'HELP_UNIFIED'],
     primaryActions: [
       { id: 'NEW_ADMISSION', label: '🎓 + New Student Admission', jumpTab: 'STUDENTS', openForm: 'NEW_ADMISSION', highlight: 'emerald' },
       { id: 'DUE_RECEIPT', label: '💰 + Collect Due Fee', jumpTab: 'STUDENTS', openForm: 'DUE_RECEIPT', highlight: 'blue' },
