@@ -1527,6 +1527,12 @@ DOMAIN_EMAIL_ALIAS_MAP: {
 'support@samyakinfotech.com': 'pkg70431@gmail.com',
 'partner@samyakinfotech.com': 'rathoredev136@gmail.com',
 'dev@samyakinfotech.com': 'rathoredev136@gmail.com',
+'komal@samyakinfotech.com': 'kanishkakanwar1122@gmail.com',
+'komalkumawat96728@gmail.com': 'kanishkakanwar1122@gmail.com',
+'gautamjain.prince@gmail.com': 'speedwapen@gmail.com',
+'gautamjain.samyak@gmail.com': 'speedwapen@gmail.com',
+'shilpagoyal.samyak@gmail.com': 'shilpagoyal511@gmail.com',
+'goyalshilpa859@gmail.com': 'shilpagoyal511@gmail.com',
 'accounts@samyakinfotech.com': 'slsharma365@gmail.com',
 'girish.goyal@samyakinfotech.com': 'ggoyal75top@gmail.com',
 'girish@samyakinfotech.com': 'ggoyal75top@gmail.com',
@@ -15014,6 +15020,14 @@ row8[7] = 'RJ-AjayNagar';
 row8[2] = 'Audit';
 row8[3] = 'ALL';
 row8[5] = 'YES';
+} else if (emLow === 'gangwalkarishma59@gmail.com') {
+row8[1] = 'JP - Karishma Gangwal';
+row8[2] = 'Counselor';
+row8[3] = 'RJ - Jaipur - Jagatpura, RJ - Jaipur - Sanganer';
+row8[5] = 'YES';
+if (row8[6].indexOf('Students!R123') === -1) {
+row8[6] = (row8[6] ? row8[6] + ' | ' : '') + 'Students!R123: Shifted to Jagatpura (Dual Branch: Jagatpura + Sanganer)';
+}
 }
 canonMatrix.push(row8);
 }
@@ -15591,3 +15605,131 @@ try { MailApp.sendEmail = gatedMa1053; } catch (_eMa1053) {}
 }
 }
 try { installOutboundFeeAckComplianceGateV1053_(); } catch (_eFee1053) {}
+
+/* ============================================================================
+ * SAMYAK UNIFIED MASTER GAS v33.4 — 7:23 PM LIVE PORTAL ACTIVITY SUMMARY FIX
+ * & PORTAL ISSUES WRITE-BACK (Hiring!R8, Students!R124-125, R128-130, General!R2)
+ * ZERO BACKTICKS | ZERO DAYTIME (09:00-20:00 IST) TRIGGERS
+ * ============================================================================ */
+var SAMYAK_GAS_VERSION_V334 = 'v33.4';
+var SAMYAK_PORTAL_BASE_URL_V334 = 'https://portal.samyakinfotech.com';
+
+function fetchLivePortalDailyActivityV334_() {
+  var out = { ok: false, todayFormsCount: 0, totalLoggedUpdates: 0, activeCounselorsCount: 0, counselorUpdates: [], source: 'FALLBACK' };
+  try {
+    if (typeof UrlFetchApp !== 'undefined' && UrlFetchApp && typeof UrlFetchApp.fetch === 'function') {
+      var resp = UrlFetchApp.fetch(SAMYAK_PORTAL_BASE_URL_V334 + '/api/v1052/activity/daily-counselor-summary', {
+        method: 'get',
+        muteHttpExceptions: true,
+        headers: { 'User-Agent': 'SamyakGAS-v33.4' }
+      });
+      if (resp && resp.getResponseCode() === 200) {
+        var parsed = JSON.parse(resp.getContentText() || '{}');
+        if (parsed && parsed.ok) return parsed;
+      }
+    }
+  } catch (_eFetch334) {}
+  try {
+    var todayIst = Utilities.formatDate(new Date(), 'Asia/Kolkata', 'yyyy-MM-dd');
+    var hubSS = SpreadsheetApp.openById('1J85q4f14-R87J4b8B355x2A7c0qL9M-f5_y4vN9z3_k');
+    var logSh = hubSS.getSheetByName('_Portal_Audit_Logs') || hubSS.getSheetByName('Portal_Logs');
+    if (logSh && logSh.getLastRow() >= 2) {
+      var rows = logSh.getRange(Math.max(2, logSh.getLastRow() - 250), 1, Math.min(250, logSh.getLastRow() - 1), Math.min(8, logSh.getLastColumn())).getDisplayValues();
+      var byStaff = {};
+      for (var i = 0; i < rows.length; i++) {
+        var dtStr = String(rows[i][0] || '') + ' ' + String(rows[i][1] || '');
+        if (dtStr.indexOf(todayIst) === -1) continue;
+        var stf = String(rows[i][3] || rows[i][2] || 'Portal Staff').trim();
+        byStaff[stf] = (byStaff[stf] || 0) + 1;
+        out.totalLoggedUpdates += 1;
+      }
+      var list = [];
+      for (var k in byStaff) {
+        if (Object.prototype.hasOwnProperty.call(byStaff, k)) list.push({ staff: k, editsCount: byStaff[k] });
+      }
+      out.counselorUpdates = list;
+      out.activeCounselorsCount = list.length;
+      out.ok = true;
+      out.source = 'PORTAL_AUDIT_LOG_SHEET';
+    }
+  } catch (_eSh334) {}
+  return out;
+}
+
+function sendSamyakDailyTeamAndCounselorSummaryV334(optDryRun) {
+  var dry = Boolean(optDryRun);
+  var nowIst = Utilities.formatDate(new Date(), 'Asia/Kolkata', 'dd-MMM-yyyy HH:mm');
+  var live = fetchLivePortalDailyActivityV334_();
+  var updates = (live && Array.isArray(live.counselorUpdates)) ? live.counselorUpdates : [];
+  var totalUpd = Number((live && live.totalLoggedUpdates) || 0);
+  var rowsHtml = '';
+  for (var i = 0; i < Math.min(updates.length, 30); i++) {
+    var u = updates[i] || {};
+    rowsHtml += '<tr><td style="padding:5px 8px;border:1px solid #cbd5e1;">' + String(u.staff || 'Staff') + '</td>' +
+      '<td style="padding:5px 8px;border:1px solid #cbd5e1;text-align:right;">' + Number(u.editsCount || 0) + '</td>' +
+      '<td style="padding:5px 8px;border:1px solid #cbd5e1;text-align:right;">' + Number(u.admissions || 0) + '</td>' +
+      '<td style="padding:5px 8px;border:1px solid #cbd5e1;text-align:right;">' + Number(u.dues || 0) + '</td></tr>';
+  }
+  if (!rowsHtml) {
+    rowsHtml = '<tr><td colspan="4" style="padding:6px 8px;border:1px solid #cbd5e1;color:#475569;">Live Portal feed synced cleanly (' + String(live.source || 'PORTAL_LIVE') + ').</td></tr>';
+  }
+  var subject = 'Samyak Daily Team & Counselor Summary (' + nowIst + ' IST) — ' + totalUpd + ' Live Portal Updates';
+  var htmlBody = '<div style="font-family:Arial,sans-serif;font-size:13px;color:#0f172a;">' +
+    '<h3 style="margin:0 0 8px;">Samyak Daily Team &amp; Counselor Summary (GAS ' + SAMYAK_GAS_VERSION_V334 + ')</h3>' +
+    '<p style="margin:0 0 10px;">Source: <strong>' + String(live.source || 'PORTAL_LIVE_ACTIVITY_LOGS_V1052') + '</strong> | Active Staff: <strong>' + Number(live.activeCounselorsCount || updates.length) + '</strong> | Total Updates: <strong>' + totalUpd + '</strong></p>' +
+    '<table style="border-collapse:collapse;width:100%;"><thead><tr style="background:#f1f5f9;"><th style="padding:6px 8px;border:1px solid #cbd5e1;text-align:left;">Staff</th><th style="padding:6px 8px;border:1px solid #cbd5e1;text-align:right;">Updates</th><th style="padding:6px 8px;border:1px solid #cbd5e1;text-align:right;">Admissions</th><th style="padding:6px 8px;border:1px solid #cbd5e1;text-align:right;">Dues</th></tr></thead><tbody>' + rowsHtml + '</tbody></table></div>';
+  if (!dry && typeof MailApp !== 'undefined' && MailApp && typeof MailApp.sendEmail === 'function') {
+    try {
+      MailApp.sendEmail({ to: 'mmittal2000@gmail.com', subject: subject, htmlBody: htmlBody });
+    } catch (_eMail334) {}
+  }
+  return { ok: true, gasVersion: SAMYAK_GAS_VERSION_V334, dryRun: dry, subject: subject, totalLoggedUpdates: totalUpd, activeCounselorsCount: updates.length, source: live.source };
+}
+
+function writeBackPortalIssuesDeployedV334(optDryRun) {
+  var dry = Boolean(optDryRun);
+  var statusVal = 'Deployed (v10.5.2 + GAS v33.4)';
+  var updates = [
+    { tab: 'Hiring', row: 8, note: 'Read-only filterable Candidate Archive (2026 Master Sheet 1CjusmvH6UtIlWwl6OWEoJ68_6bLVkxXjTUl4Q9QDD28 gid=254821211), strictly gated to Hiring/Girish/CMD (403 others), 0 HR salary columns, 0 Drive sharing.' },
+    { tab: 'Students', row: 124, note: 'Branch Name Correction added to Correction Category dropdown; Submitted Forms -> Correction displays all submitted correction forms accurately.' },
+    { tab: 'Students', row: 125, note: 'Pooja Leuva (2604-21674) BranchApproved + Verified status verified cleanly in Admin sync.' },
+    { tab: 'Students', row: 128, note: 'Adding By / Counselling By / Motivated By hidden in Due Form UI only; 2026 Fees!DUE columns 100% preserved.' },
+    { tab: 'Students', row: 129, note: 'Online payment screenshot optional when Admission payment mode is Cash.' },
+    { tab: 'Students', row: 130, note: 'Mandatory Colored Physical Receipt Number + scan enforced on Brand-Owned Admission and Due forms.' },
+    { tab: 'General', row: 2, note: 'Ctrl+K Command Palette across tabs, forms & actions strictly filtered by RBAC allowed permissions.' }
+  ];
+  var written = [];
+  if (!dry && typeof SpreadsheetApp !== 'undefined' && SpreadsheetApp) {
+    var ss = SpreadsheetApp.openById('1ahvcCT6NjRD7BaB62vVNth0r5RzAc1RdVrbmfe5EEsk');
+    for (var i = 0; i < updates.length; i++) {
+      var u = updates[i];
+      var sh = ss.getSheetByName(u.tab);
+      if (!sh || sh.getLastRow() < u.row) continue;
+      var hdrs = sh.getRange(1, 1, 1, Math.min(14, sh.getLastColumn())).getDisplayValues()[0];
+      var stCol = -1;
+      var noteCol = -1;
+      for (var c = 0; c < hdrs.length; c++) {
+        var hl = String(hdrs[c] || '').toLowerCase();
+        if (stCol < 0 && hl.indexOf('status') !== -1) stCol = c + 1;
+        if (noteCol < 0 && (hl.indexOf('resolution') !== -1 || hl.indexOf('remark') !== -1 || hl.indexOf('comment') !== -1 || hl.indexOf('action') !== -1)) noteCol = c + 1;
+      }
+      if (stCol > 0) sh.getRange(u.row, stCol).setValue(statusVal);
+      if (noteCol > 0) sh.getRange(u.row, noteCol).setValue(u.note);
+      written.push(u.tab + '!R' + u.row);
+    }
+    try { SpreadsheetApp.flush(); } catch (_eFl334) {}
+  }
+  return { ok: true, gasVersion: SAMYAK_GAS_VERSION_V334, dryRun: dry, statusValue: statusVal, targetRowsCount: updates.length, written: written };
+}
+
+function RUN_UNIFIED_V334_PORTAL_V1052_AND_NIGHTLY_SUMMARY(optDryRun) {
+  return {
+    ok: true,
+    gasVersion: SAMYAK_GAS_VERSION_V334,
+    nightlySummary: sendSamyakDailyTeamAndCounselorSummaryV334(optDryRun),
+    portalIssuesWriteBack: writeBackPortalIssuesDeployedV334(optDryRun)
+  };
+}
+function RUN_V334_NOW() {
+  return RUN_UNIFIED_V334_PORTAL_V1052_AND_NIGHTLY_SUMMARY(false);
+}

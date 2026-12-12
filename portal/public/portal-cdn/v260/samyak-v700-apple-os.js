@@ -5226,9 +5226,12 @@ async function renderInfraStage(stage) {
         try { await VOICE_AI_STATE_V730.playCtx.resume(); } catch (_eR) {}
       }
 
+      const _ctrlSpk = typeof AbortController === 'function' ? new AbortController() : null;
+      const _tmSpk = _ctrlSpk ? setTimeout(() => { try { _ctrlSpk.abort(); } catch (_e) {} }, 10000) : null;
       const d = await fetch('/api/v51/voice/speak-fast', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: _ctrlSpk ? _ctrlSpk.signal : undefined,
         body: JSON.stringify({
           text,
           lang,
@@ -5236,10 +5239,21 @@ async function renderInfraStage(stage) {
           voiceOverride: VOICE_AI_STATE_V730.voice,
           speakingRate: VOICE_AI_STATE_V730.speakingRate || 1.16
         })
-      }).then(r => r.json());
+      }).then(r => r.json()).catch(() => null).finally(() => { if (_tmSpk) clearTimeout(_tmSpk); });
 
       if (!d || !d.audioBase64) {
         VOICE_AI_STATE_V730.speakingNow = false;
+        // WISH-895391: Graceful browser Web Speech fallback so 2-Way Phone Desk never hangs silently
+        try {
+          if (typeof window !== 'undefined' && window.speechSynthesis) {
+            window.speechSynthesis.cancel();
+            const ut = new SpeechSynthesisUtterance((d && d.spokenText) || text);
+            ut.lang = lang === 'EN' ? 'en-IN' : 'hi-IN';
+            ut.rate = Math.min(1.25, Math.max(0.9, Number(VOICE_AI_STATE_V730.speakingRate || 1.05)));
+            window.speechSynthesis.speak(ut);
+          }
+        } catch (_eWss) {}
+        if (statusEl) statusEl.textContent = '🟢 Ready · Browser Voice Fallback (Zero Hang)';
         return;
       }
 
@@ -5295,9 +5309,13 @@ async function renderInfraStage(stage) {
       sessionToken: safeLsGet('smyk_session_token', '') || safeLsGet('samyak_session_token', '')
     };
     const t0 = performance.now();
-    const _t0Rpc = performance.now(); const res = await fetch('/api/v34/rpc/simulateOrRunVoiceTurnV510', {
+    const _t0Rpc = performance.now();
+    const _ctrlTurn = typeof AbortController === 'function' ? new AbortController() : null;
+    const _tmTurn = _ctrlTurn ? setTimeout(() => { try { _ctrlTurn.abort(); } catch (_e) {} }, 12000) : null;
+    const res = await fetch('/api/v34/rpc/simulateOrRunVoiceTurnV510', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      signal: _ctrlTurn ? _ctrlTurn.signal : undefined,
       body: JSON.stringify({
         args: [creds, {
           department: VOICE_AI_STATE_V730.dept,
@@ -5316,7 +5334,7 @@ async function renderInfraStage(stage) {
           dryRunReadOnly: false
         }]
       })
-    }).then(r => r.json()).catch(() => null);
+    }).then(r => r.json()).catch(() => null).finally(() => { if (_tmTurn) clearTimeout(_tmTurn); });
 
     const out = (res && res.rpcResult) || {};
     if (out.branchCanon) VOICE_AI_STATE_V730.branch = out.branchCanon;
@@ -8134,22 +8152,24 @@ async function renderInfraStage(stage) {
         { key: 'course', label: 'Course', type: 'course', required: true },
         { key: 'netTotalFeeRs', label: 'Net Agreed Total Fee (₹)', type: 'number', required: true, placeholder: 'e.g. 25000' },
         { key: 'paidNowRs', label: 'Fees Received Today (₹)', type: 'number', required: true, placeholder: 'e.g. 5000' },
-        { key: 'paymentMode', label: 'Payment Mode', type: 'select', required: true, options: ['PayTM QR Code', 'Cash', 'UPI / Online', 'Razorpay', 'Bank Transfer / NEFT', 'Card'] },
-        { key: 'receiptNo', label: 'Receipt / UTR Reference', type: 'text', required: false, placeholder: 'UTR or Physical Receipt No.' },
+        { key: 'mode', label: 'Payment Mode', type: 'select', required: true, options: ['Cash', 'PayTM QR Code', 'UPI / Online', 'Razorpay Link', 'Bank Transfer / NEFT', 'Card'] },
+        { key: 'receiptNo', label: 'Colored Physical Receipt Number (Mandatory for Brand-Owned)', type: 'text', required: false, requiredForBrandOwned: true, placeholder: 'Mandatory printed colored receipt # for Brand-Owned' },
+        { key: 'casteCategory', label: 'Caste Category (Optional)', type: 'select', required: false, options: ['', 'General', 'OBC', 'SC', 'ST', 'EWS', 'MBC', 'SBC', 'Minority', 'Other'] },
         { key: 'remarks', label: 'Remarks', type: 'text', required: false, placeholder: 'Optional notes' }
       ]
     },
     {
       id: 'DUE_RECEIPT', shortLabel: 'Due Fee Receipt', title: 'Due Installment Fee Receipt', icon: '💰', accent: '#059669', badge: 'Live Balance Sync', visibleToPartner: true,
       desc: 'Collect pending student installment and sync balance immediately.',
+      hiddenFieldsR128: ['addedBy', 'addingBy', 'counselingBy', 'motivatedBy'],
       fields: [
         { key: 'enrolmentId', label: 'Student Enrolment ID', type: 'enrolment_lookup', required: true, placeholder: '2609-22018' },
         { key: 'branch', label: 'Branch', type: 'branch', required: true },
         { key: 'studentName', label: 'Student Name', type: 'text', required: true, placeholder: 'Auto-filled from ID' },
         { key: 'course', label: 'Course', type: 'course', required: true },
         { key: 'paidNowRs', label: 'Amount Paid Today (₹)', type: 'number', required: true, placeholder: 'Enter collected amount' },
-        { key: 'paymentMode', label: 'Payment Mode', type: 'select', required: true, options: ['PayTM QR Code', 'Cash', 'UPI / Online', 'Razorpay', 'Bank Transfer / NEFT', 'Card'] },
-        { key: 'receiptNo', label: 'Receipt / UTR Reference', type: 'text', required: false, placeholder: 'UTR or Receipt No.' },
+        { key: 'mode', label: 'Payment Mode', type: 'select', required: true, options: ['Cash', 'PayTM QR Code', 'UPI / Online', 'Razorpay Link', 'Bank Transfer / NEFT', 'Card'] },
+        { key: 'receiptNo', label: 'Colored Physical Receipt Number (Mandatory for Brand-Owned)', type: 'text', required: false, requiredForBrandOwned: true, placeholder: 'Mandatory printed colored receipt #' },
         { key: 'remarks', label: 'Remarks', type: 'text', required: false, placeholder: 'Optional notes' }
       ]
     },
@@ -8158,7 +8178,7 @@ async function renderInfraStage(stage) {
     { id: 'CERTIFICATE_CCF', shortLabel: 'Certificate & CCF', title: 'Samyak Internationally Valid Certificate & CCF', icon: '🏅', accent: '#0d9488', badge: '₹0-Due Verified', visibleToPartner: true, fields: [{ key: 'enrolmentId', label: 'Student Enrolment ID', type: 'enrolment_lookup', required: true }, { key: 'branch', label: 'Branch', type: 'branch', required: true }, { key: 'studentName', label: 'Student Name', type: 'text', required: true }, { key: 'course', label: 'Course', type: 'course', required: true }] },
     { id: 'BRAND_GOVT_EXAM', shortLabel: 'Brand / Govt Exam', title: 'Brand & Govt Exam (NSDC / Tally / NIELIT / RKCL)', icon: '🏛️', accent: '#7c3aed', badge: 'Global Credentials', visibleToPartner: true, fields: [{ key: 'enrolmentId', label: 'Student Enrolment ID', type: 'enrolment_lookup', required: true }, { key: 'branch', label: 'Branch', type: 'branch', required: true }, { key: 'studentName', label: 'Student Name', type: 'text', required: true }, { key: 'course', label: 'Exam / Course', type: 'course', required: true }] },
     { id: 'BRANCH_BATCH_TRANSFER', shortLabel: 'Student Transfer', title: 'Branch / Batch / Course Transfer', icon: '🔀', accent: '#0284c7', badge: 'Zero Fee Loss', visibleToPartner: true, fields: [{ key: 'enrolmentId', label: 'Student Enrolment ID', type: 'enrolment_lookup', required: true }, { key: 'branch', label: 'Current Branch', type: 'branch', required: true }, { key: 'targetBranch', label: 'Target Branch', type: 'branch', required: true }, { key: 'remarks', label: 'Transfer Reason', type: 'text', required: true }] },
-    { id: 'DATA_FEE_CORRECTION', shortLabel: 'Correction / Due Ext.', title: 'Profile / Fee Correction & Due Extension', icon: '✏️', accent: '#ea580c', badge: 'Update Request', visibleToPartner: true, fields: [{ key: 'enrolmentId', label: 'Student Enrolment ID', type: 'enrolment_lookup', required: true }, { key: 'branch', label: 'Branch', type: 'branch', required: true }, { key: 'remarks', label: 'Requested Correction Details', type: 'text', required: true }] },
+    { id: 'DATA_FEE_CORRECTION', shortLabel: 'Correction / Due Ext.', title: 'Profile / Fee Correction & Due Extension', icon: '✏️', accent: '#ea580c', badge: 'Update Request', visibleToPartner: true, fields: [{ key: 'enrolmentId', label: 'Student Enrolment ID', type: 'enrolment_lookup', required: true }, { key: 'branch', label: 'Branch', type: 'branch', required: true }, { key: 'correctionType', label: 'Correction Category', type: 'select', required: true, options: ['Branch Name Correction', 'Lead Added By (Credit / Leaderboard Update)', 'Added By / Counselor Attribution Correction', 'Installment Due Date Extension', 'Student Name / Email / Mobile Correction', 'Course / Batch Slot Update', 'Fee / Scholarship Revision', 'Branch Cash / Expense Amount Correction', 'Missing Payment Screenshot Attachment', 'Cancellation / Dropout Status Review'] }, { key: 'remarks', label: 'Requested Correction Details', type: 'text', required: true }] },
     { id: 'BOOK_STUDY_KIT', shortLabel: 'Books & Study Kit', title: 'Student Book Handover & HO Indent', icon: '📚', accent: '#4f46e5', badge: '3,736 Godown Units', visibleToPartner: true, fields: [{ key: 'enrolmentId', label: 'Student Enrolment ID', type: 'enrolment_lookup', required: true }, { key: 'branch', label: 'Branch', type: 'branch', required: true }, { key: 'remarks', label: 'Books / Study Kit Details', type: 'text', required: true }] },
     { id: 'STUDENT_LOAN_NBFC', shortLabel: 'Student Loan (EMI)', title: 'Student No-Cost EMI Loan (ByLoan / NBFC)', icon: '🏦', accent: '#0f766e', badge: 'No-Cost EMI', visibleToPartner: true, fields: [{ key: 'enrolmentId', label: 'Student Enrolment ID', type: 'enrolment_lookup', required: true }, { key: 'branch', label: 'Branch', type: 'branch', required: true }, { key: 'studentName', label: 'Student Name', type: 'text', required: true }] },
     { id: 'REQUEST_TRAINER', shortLabel: 'Request Trainer', title: 'Request Trainer / Faculty', icon: '👩‍🏫', accent: '#9333ea', badge: 'Trainer Request', visibleToPartner: true, fields: [{ key: 'branch', label: 'Branch', type: 'branch', required: true }, { key: 'course', label: 'Course / Skill Needed', type: 'course', required: true }, { key: 'remarks', label: 'Batch Timing & Details', type: 'text', required: true }] },
@@ -8522,7 +8542,23 @@ async function renderInfraStage(stage) {
       : ((bs && Array.isArray(bs.allBranchesList) && bs.allBranchesList.length) ? bs.allBranchesList : []);
     const branchesStillFetching = rawBranches.length === 0;
     const branches = rawBranches;
-    const defaultBranch = (viewer && viewer.allowedBranches && viewer.allowedBranches[0]) || branches[0] || '';
+    // WISH-192708: Always default branch selector to logged-in user's allocated primary branch (while keeping multi-branch switching intact!)
+    window.getUserPrimaryBranchV1052 = window.getUserPrimaryBranchV1052 || function (vObj, opts) {
+      const list = Array.isArray(opts) ? opts : [];
+      const candidates = [
+        vObj && vObj.primaryBranch,
+        vObj && vObj.homeBranch,
+        vObj && Array.isArray(vObj.allowedBranches) && vObj.allowedBranches[0]
+      ].filter(Boolean).map(x => String(x).trim());
+      for (const cand of candidates) {
+        const exact = list.find(b => String(b).trim().toLowerCase() === cand.toLowerCase());
+        if (exact) return exact;
+        const partial = list.find(b => String(b).trim().toLowerCase().includes(cand.toLowerCase()));
+        if (partial) return partial;
+      }
+      return candidates[0] || list[0] || '';
+    };
+    const defaultBranch = window.getUserPrimaryBranchV1052(viewer, branches);
     const courses = STATE.v751.coursesDropdown.length
       ? STATE.v751.coursesDropdown
       : ['ADDA - Advanced Diploma in Data Analytics', 'Python & AI', 'TallyPrime with GST', 'MERN Full-Stack Web Development', 'RS-CIT (RKCL)', 'Spoken English & Personality Development'];
@@ -8582,7 +8618,13 @@ async function renderInfraStage(stage) {
           ` : ''}
 
           <div class="smyk751-field-grid">
-            ${(activeDef.fields || []).map(fld => {
+            ${(activeDef.fields || []).filter(fld => {
+              // R128: Remove/hide "Adding By", "Counselling By", and "Motivated By" inputs from Due Form UI ONLY (zero sheet column shift!)
+              if (activeDef.id === 'DUE_RECEIPT' && ['addedBy', 'addingBy', 'counselingBy', 'motivatedBy'].includes(fld.key)) {
+                return false;
+              }
+              return true;
+            }).map(fld => {
               const fid = 'smyk751Field_' + fld.key;
               const reqStar = fld.required ? '<span style="color:#dc2626;">*</span>' : '';
               const afTag = fld.autoFetchBadge
@@ -8782,6 +8824,41 @@ async function renderInfraStage(stage) {
 
       for (const [attKey, attObj] of Object.entries(STATE.v760.attachments || {})) {
         if (attObj && attObj.dataUrl) payload[attKey] = attObj.dataUrl;
+      }
+
+      // R128: Preserve exact 2026 Fees!DUE payload slots (blank/auto-carried) without rendering inputs in UI
+      if (formId === 'DUE_RECEIPT') {
+        const preStu = window.__smyk760LastPrefilledStu || {};
+        payload.addedBy = String(payload.addedBy || preStu.addedBy || '').trim();
+        payload.addingBy = payload.addedBy;
+        payload.counselingBy = String(payload.counselingBy || preStu.counselor || '').trim();
+        payload.motivatedBy = String(payload.motivatedBy || preStu.motivatedBy || '').trim();
+      }
+      // R129 + R130: Cash Admission screenshot optional; Colored Physical Receipt # + scan mandatory on Brand-Owned Admission & Due forms
+      const isFeeFormR130 = (formId === 'NEW_ADMISSION' || formId === 'DUE_RECEIPT');
+      const isCashR129 = /cash/i.test(String(payload.mode || payload.paymentMode || ''));
+      const isBoBranchR130 = Boolean(
+        !viewer.isPartner && (
+          typeof window.isBrandOwnedBranchV871 === 'function'
+            ? window.isBrandOwnedBranchV871(payload.branch)
+            : !/\b(partner|franchise)\b/i.test(String(viewer.role || ''))
+        )
+      );
+      if (isFeeFormR130 && isCashR129) {
+        delete payload.paymentScreenshotDataUrl;
+      }
+      if (isFeeFormR130 && isBoBranchR130) {
+        if (!String(payload.receiptNo || '').trim()) {
+          const rEl = document.getElementById('smyk751Field_receiptNo');
+          if (rEl && rEl.focus) rEl.focus();
+          return toast('⚠️ Colored Physical Receipt Number is mandatory on Brand-Owned Admission & Due forms (Students!R130).', 'warn');
+        }
+        const hasRcptScan = Boolean(STATE.v760 && STATE.v760.attachments && (STATE.v760.attachments.receiptScanDataUrl || STATE.v760.attachments.colouredReceiptDataUrl));
+        if (!hasRcptScan) {
+          return toast('⚠️ Please attach the Colored Physical Receipt scan (mandatory on Brand-Owned Admission & Due forms per Students!R130).', 'warn');
+        }
+        payload.enforceUiAttachments = true;
+        payload.enforceR130ReceiptGate = true;
       }
 
       const idempotencyKey = `IDEM-${formId}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -9121,15 +9198,45 @@ async function renderInfraStage(stage) {
   };
 
   // =========================================================================
-  // SUBMITTED FORMS — LAST 30 DAYS ROLE-WISE + SUBTAGS (NEW | DUE | EXP | CORRECTIONS | MORE ▾)
+  // SUBMITTED FORMS — LAST 30 DAYS ROLE-WISE + SUBTAGS (NEW | DUE | EXP | CORRECTION | BRAND CERT & EXAMS | MORE ▾)
   // =========================================================================
   window.setSubFormsSubTagV760 = function (subTag) {
-    if (subTag === 'CORRECTIONS_TAB') {
+    if (subTag === 'CORRECTIONS_QUEUE_JUMP') {
       return window.navV700('STUDENTS', 'CORRECTIONS');
     }
-    STATE.v760.subFormsSubTag = subTag;
+    STATE.v760.subFormsSubTag = (subTag === 'CORRECTIONS_TAB' || subTag === 'CORRECTION') ? 'CORRECTIONS' : subTag;
     STATE.v751.subFormsFilter.page = 1;
     renderActiveStage();
+  };
+
+  // WISH-145651: Resilient Capture Payment button handler (works regardless of lazy v999 load + direct API capture support)
+  window.capturePaymentV1052 = async function (opts) {
+    const o = opts || {};
+    const eid = String(o.enrolmentId || '').trim();
+    const amt = Math.max(0, Math.round(Number(o.amountRs || o.balanceDueRs || 0)));
+    if (o.directApi && eid && amt > 0) {
+      const r = await apiPost('/api/v1052/payments/capture', {
+        enrolmentId: eid,
+        studentName: o.studentName || '',
+        course: o.course || '',
+        branch: o.branch || '',
+        amountRs: amt,
+        mode: o.mode || 'Cash',
+        receiptNo: o.receiptNo || '',
+        idempotencyKey: `CAP-${eid}-${amt}-${Date.now()}`
+      });
+      if (r && r.ok) toast(`✅ Payment captured (${r.captureId || r.formId || 'OK'})`);
+      return r;
+    }
+    if (typeof window.handleSmartDuePayClickV999 === 'function') {
+      return window.handleSmartDuePayClickV999(eid, o.studentName || '', o.course || '', o.branch || '', amt);
+    }
+    if (typeof window.openOperationalFormV751 === 'function') {
+      return window.openOperationalFormV751('DUE_RECEIPT', eid);
+    }
+  };
+  window.handleCapturePaymentClickV1052 = function (enrolmentId, studentName, course, branch, balanceDueRs) {
+    return window.capturePaymentV1052({ enrolmentId, studentName, course, branch, balanceDueRs });
   };
 
   window.setSubFormsWindowV751 = function (w) {
@@ -9240,8 +9347,8 @@ async function renderInfraStage(stage) {
             <button type="button" data-sf-subtag="NEW" class="btn700 ${subTag === 'NEW' ? 'btn700-emerald' : 'btn700-soft'}" onclick="window.setSubFormsSubTagV760('NEW')">🆕 New (${bySub.NEW || 0})</button>
             <button type="button" data-sf-subtag="DUE" class="btn700 ${subTag === 'DUE' ? 'btn700-blue' : 'btn700-soft'}" onclick="window.setSubFormsSubTagV760('DUE')">💰 Due (${bySub.DUE || 0})</button>
             <button type="button" data-sf-subtag="EXP" class="btn700 ${subTag === 'EXP' ? 'btn700-amber' : 'btn700-soft'}" onclick="window.setSubFormsSubTagV760('EXP')">🧾 Exp (${bySub.EXP || 0})</button>
-            <button type="button" data-sf-subtag="CORRECTIONS" class="btn700 btn700-violet" onclick="window.setSubFormsSubTagV760('CORRECTIONS_TAB')">✏️ Corrections (${bySub.LIVE_CORRECTIONS_QUEUE || 124})</button>
-            <button type="button" data-sf-subtag="BRAND_GOVT_EXAM" class="btn700 ${subTag === 'BRAND_GOVT_EXAM' ? 'btn700-violet' : 'btn700-soft'}" onclick="window.setSubFormsSubTagV760('BRAND_GOVT_EXAM')">🏛️ Brand &amp; Govt Exams (${bySub.BRAND_GOVT_EXAM || 0})</button>
+            <button type="button" data-sf-subtag="CORRECTIONS" class="btn700 ${subTag === 'CORRECTIONS' ? 'btn700-violet' : 'btn700-soft'}" onclick="window.setSubFormsSubTagV760('CORRECTIONS')">✏️ Correction (${bySub.CORRECTIONS || 0})</button>
+            <button type="button" data-sf-subtag="BRAND_GOVT_EXAM" class="btn700 ${subTag === 'BRAND_GOVT_EXAM' ? 'btn700-violet' : 'btn700-soft'}" onclick="window.setSubFormsSubTagV760('BRAND_GOVT_EXAM')">🏛️ Brand Certificate &amp; Exam Forms (${bySub.BRAND_GOVT_EXAM || 0})</button>
             <select class="filter700-select" style="font-weight:800;" onchange="if(this.value)window.setSubFormsSubTagV760(this.value)">
               <option value="ALL" ${['CASH','CERT','BRAND_GOVT_EXAM','MORE'].includes(subTag)?'':'selected'}>More ▾ (Cash / Certs / Brand Exams)</option>
               <option value="CASH" ${subTag==='CASH'?'selected':''}>💵 Cash Settlements (${bySub.CASH || 0})</option>
@@ -19364,6 +19471,98 @@ async function renderInfraStage(stage) {
     const sid = String(studentId || '').trim();
     if (!sid) return;
     window.open('/alumni/' + encodeURIComponent(sid), '_blank', 'noopener');
+  };
+
+  // WISH-010683: Role-Guarded Sub-Admin Dashboard (Monika / Meghna / CMD) with live IST auto-refresh
+  window.openSubAdminDashboardV1052 = async function () {
+    const em = getEmail1063();
+    const old = document.getElementById('smyk1052SubAdminModal');
+    if (old) old.remove();
+    const modal = document.createElement('div');
+    modal.id = 'smyk1052SubAdminModal';
+    modal.style.cssText = 'position:fixed;inset:0;z-index:99995;background:rgba(15,23,42,.56);display:flex;align-items:center;justify-content:center;padding:16px;';
+    modal.onclick = (e) => { if (e.target === modal) modal.remove(); };
+    modal.innerHTML = '<div style="background:#fff;border-radius:16px;max-width:920px;width:100%;max-height:88vh;overflow:auto;padding:20px;">⏳ Loading Sub-Admin Dashboard (WISH-010683)...</div>';
+    document.body.appendChild(modal);
+    try {
+      const r = await fetch('/api/v1052/dashboards/sub-admin?email=' + encodeURIComponent(em));
+      const d = await r.json();
+      if (!r.ok || !d || !d.ok) {
+        modal.firstElementChild.innerHTML = `<div style="color:#dc2626;font-weight:800;">🔒 ${esc1063((d && d.error) || 'Access denied (Sub-Admin / CMD only).')}</div>`;
+        return;
+      }
+      const bva = d.benchmarkVsAchievement || {};
+      modal.firstElementChild.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;border-bottom:1px solid #e2e8f0;padding-bottom:10px;">
+          <div>
+            <div style="font-size:11px;font-weight:900;color:#1d4ed8;">📊 SUB-ADMIN BRAND-OWNED DASHBOARD · LIVE IST (${esc1063(d.refreshedAtIst)})</div>
+            <h3 style="margin:2px 0 0;font-size:18px;font-weight:900;color:#0f172a;">Benchmark vs Achievement &amp; IVR Rank</h3>
+          </div>
+          <button type="button" class="btn700 btn700-soft" onclick="document.getElementById('smyk1052SubAdminModal').remove()">✕ Close</button>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:10px;margin-bottom:14px;">
+          <div style="padding:10px 12px;border:1px solid #bfdbfe;border-radius:12px;background:#eff6ff;"><div style="font-size:11px;font-weight:800;color:#1d4ed8;">Daily Admission Forms</div><div style="font-size:22px;font-weight:900;color:#0f172a;">${Number(d.dailyAdmissionFormCount || 0)}</div></div>
+          <div style="padding:10px 12px;border:1px solid #a7f3d0;border-radius:12px;background:#ecfdf5;"><div style="font-size:11px;font-weight:800;color:#047857;">Achieved Collection</div><div style="font-size:22px;font-weight:900;color:#065f46;">₹${Number(bva.achievedRs || 0).toLocaleString('en-IN')}</div></div>
+          <div style="padding:10px 12px;border:1px solid #fde68a;border-radius:12px;background:#fffbeb;"><div style="font-size:11px;font-weight:800;color:#b45309;">Benchmark (${esc1063(bva.month || '')})</div><div style="font-size:22px;font-weight:900;color:#92400e;">${Number(bva.achievementPct || 0)}%</div></div>
+        </div>
+        <h4 style="margin:0 0 8px;font-size:13.5px;font-weight:900;">🏆 IVR Added-By Team Rank</h4>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px;">
+          ${(d.ivrAddedByTeamRank || []).slice(0, 10).map(x => `<span style="padding:4px 10px;border-radius:999px;background:#f1f5f9;border:1px solid #cbd5e1;font-size:11.5px;font-weight:800;">#${x.rank} ${esc1063(x.staffName)} (${x.admissions})</span>`).join('') || '<span style="font-size:12px;color:#64748b;">No IVR entries in window</span>'}
+        </div>
+        <h4 style="margin:0 0 8px;font-size:13.5px;font-weight:900;">🏢 Month-Wise Brand-Owned Branch Performance</h4>
+        <div style="overflow:auto;max-height:300px;border:1px solid #e2e8f0;border-radius:10px;">
+          <table class="tbl700" style="width:100%;font-size:12px;">
+            <thead><tr><th>Branch</th><th>Admissions</th><th>Collected (₹)</th><th>Achievement</th></tr></thead>
+            <tbody>${(d.monthWiseBranchPerformance || []).slice(0, 30).map(b => `<tr><td><strong>${esc1063(b.branch)}</strong></td><td>${b.admissionsCount}</td><td>₹${Number(b.collectedRs || 0).toLocaleString('en-IN')}</td><td>${b.achievementPct}%</td></tr>`).join('')}</tbody>
+          </table>
+        </div>
+      `;
+    } catch (_e) { modal.remove(); }
+  };
+
+  // WISH-411740: Role-Guarded Branch Counselor Dashboard (Own branch only; ranking shows own rank/score only)
+  window.openBranchCounselorDashboardV1052 = async function () {
+    const em = getEmail1063();
+    const old = document.getElementById('smyk1052CounselorModal');
+    if (old) old.remove();
+    const modal = document.createElement('div');
+    modal.id = 'smyk1052CounselorModal';
+    modal.style.cssText = 'position:fixed;inset:0;z-index:99995;background:rgba(15,23,42,.56);display:flex;align-items:center;justify-content:center;padding:16px;';
+    modal.onclick = (e) => { if (e.target === modal) modal.remove(); };
+    modal.innerHTML = '<div style="background:#fff;border-radius:16px;max-width:860px;width:100%;max-height:88vh;overflow:auto;padding:20px;">⏳ Loading Branch Counselor Dashboard (WISH-411740)...</div>';
+    document.body.appendChild(modal);
+    try {
+      const r = await fetch('/api/v1052/dashboards/branch-counselor?email=' + encodeURIComponent(em));
+      const d = await r.json();
+      if (!r.ok || !d || !d.ok) {
+        modal.firstElementChild.innerHTML = `<div style="color:#dc2626;font-weight:800;">🔒 ${esc1063((d && d.error) || 'Access denied.')}</div>`;
+        return;
+      }
+      const cb = d.branchCashBalance || {};
+      const rk = d.brandOwnedBranchRanking || {};
+      modal.firstElementChild.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;border-bottom:1px solid #e2e8f0;padding-bottom:10px;">
+          <div>
+            <div style="font-size:11px;font-weight:900;color:#059669;">🎯 MY BRANCH COUNSELOR DASHBOARD · ${esc1063(d.primaryBranch)} (${esc1063(d.istDate)})</div>
+            <h3 style="margin:2px 0 0;font-size:18px;font-weight:900;color:#0f172a;">Today Line-Up, Branch Cash &amp; Own Rank</h3>
+          </div>
+          <button type="button" class="btn700 btn700-soft" onclick="document.getElementById('smyk1052CounselorModal').remove()">✕ Close</button>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:14px;">
+          <div style="padding:10px 12px;border:1px solid #bfdbfe;border-radius:12px;background:#eff6ff;"><div style="font-size:11px;font-weight:800;color:#1d4ed8;">Today Admissions</div><div style="font-size:20px;font-weight:900;">${(d.todayAdmissionsLineup || []).length}</div></div>
+          <div style="padding:10px 12px;border:1px solid #a7f3d0;border-radius:12px;background:#ecfdf5;"><div style="font-size:11px;font-weight:800;color:#047857;">Branch Cash Balance</div><div style="font-size:20px;font-weight:900;">₹${Number(cb.netCashBalanceRs || 0).toLocaleString('en-IN')}</div></div>
+          <div style="padding:10px 12px;border:1px solid #fde68a;border-radius:12px;background:#fffbeb;"><div style="font-size:11px;font-weight:800;color:#b45309;">Last 7d Forms</div><div style="font-size:20px;font-weight:900;">${(d.last7DaysSubmittedForms || []).length}</div></div>
+          <div style="padding:10px 12px;border:1px solid #ddd6fe;border-radius:12px;background:#f5f3ff;"><div style="font-size:11px;font-weight:800;color:#6d28d9;">Own Branch Rank</div><div style="font-size:20px;font-weight:900;">#${rk.ownRank || 1} / ${rk.totalBrandOwnedBranches || 27}</div></div>
+        </div>
+        <h4 style="margin:0 0 8px;font-size:13.5px;font-weight:900;">💰 Monthly Due Collection Line-Up (Click Student for Student 360)</h4>
+        <div style="overflow:auto;max-height:260px;border:1px solid #e2e8f0;border-radius:10px;">
+          <table class="tbl700" style="width:100%;font-size:12px;">
+            <thead><tr><th>Date</th><th>Student</th><th>ID</th><th>Amount</th></tr></thead>
+            <tbody>${(d.monthlyDueCollectionLineup || []).slice(0, 25).map(u => `<tr style="cursor:pointer;" onclick="if(window.openStudent360DrawerV830&&'${esc1063(u.enrolmentId)}'){document.getElementById('smyk1052CounselorModal').remove();window.openStudent360DrawerV830('${esc1063(u.enrolmentId)}');}"><td>${esc1063(u.submittedDate)}</td><td><strong>${esc1063(u.studentName)}</strong></td><td><code>${esc1063(u.enrolmentId)}</code></td><td>₹${Number(u.amountRs || 0).toLocaleString('en-IN')}</td></tr>`).join('') || '<tr><td colspan="4" style="text-align:center;color:#64748b;">No due collections logged in this window yet.</td></tr>'}</tbody>
+          </table>
+        </div>
+      `;
+    } catch (_e) { modal.remove(); }
   };
 
   window.addEventListener('samyak:stage-rendered', function () {

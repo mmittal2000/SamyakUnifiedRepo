@@ -1633,10 +1633,20 @@ function mountSamyakV1047Routes(app, deps = {}) {
     const totalPages = Math.max(1, Math.ceil(totalCandidates / limit));
     const safePage = Math.min(page, totalPages);
     const startIdx = (safePage - 1) * limit;
-    const pageItems = filtered.slice(startIdx, startIdx + limit);
+    const SALARY_DRIVE_STRIP_KEYS = new Set(['salary', 'ctc', 'currentCtc', 'expectedCtc', 'salaryRs', 'expectedSalary', 'currentSalary', 'driveUrl', 'shareLink', 'googleDriveLink']);
+    const pageItems = filtered.slice(startIdx, startIdx + limit).map(row => {
+      const cleanRow = {};
+      for (const [k, v] of Object.entries(row || {})) {
+        if (!SALARY_DRIVE_STRIP_KEYS.has(k) && !/salary|ctc/i.test(k)) cleanRow[k] = v;
+      }
+      return cleanRow;
+    });
 
     return res.json({
       ok: true,
+      readOnly: true,
+      zeroSalaryColumns: true,
+      zeroDriveSharing: true,
       sheetMeta: {
         sheetId: '1CjusmvH6UtIlWwl6OWEoJ68_6bLVkxXjTUl4Q9QDD28',
         gid: '254821211',
@@ -1660,6 +1670,7 @@ function mountSamyakV1047Routes(app, deps = {}) {
 
   app.get('/api/v1047/hiring/candidate-archive-master', handleHiringCandidateArchiveMasterV1060);
   app.get('/api/v1060/hiring/archive-2026', handleHiringCandidateArchiveMasterV1060);
+  app.get('/api/v1052/hiring/candidate-archive', handleHiringCandidateArchiveMasterV1060);
 
   app.get('/api/v1047/partner-support/partners-directory', (req, res) => {
     const viewer = resolveViewerV1047(req);

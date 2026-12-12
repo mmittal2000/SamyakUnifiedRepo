@@ -71,7 +71,10 @@ function getActiveLast7DaysHisabCustodiansV790(refIsoDate) {
   return active.length ? active : ['Zahid', 'Ankit', 'Anand', 'Shankar (Accounts)', 'Krishna', 'Rakesh'];
 }
 
-const HISAB_10_CUSTODIANS_V790 = getActiveLast7DaysHisabCustodiansV790('2026-12-07');
+function currentIstYmdV790() {
+  return new Date(Date.now() + 19800000).toISOString().slice(0, 10);
+}
+const HISAB_10_CUSTODIANS_V790 = getActiveLast7DaysHisabCustodiansV790(currentIstYmdV790());
 
 const SATURDAY_ALL_BANK_AND_QR_CHANNELS_V790 = [
   'ICICI Bank Deposit',
@@ -569,7 +572,7 @@ function buildBranchCashWorkspacePayloadV790({ viewer, branchFilter, v700Api, v7
       cashOutRs: cls.cashOutRs,
       signedAmountRs: cls.signedRs,
       isPartial: cls.isPartial,
-      isBeforeToday: String(f.submittedDate || '') < '2026-12-07',
+      isBeforeToday: String(f.submittedDate || '') < currentIstYmdV790(),
       badgeLabel: cls.badgeLabel
     });
 
@@ -658,7 +661,7 @@ function buildBranchCashWorkspacePayloadV790({ viewer, branchFilter, v700Api, v7
       { value: 'CASH to Bank Deposit', label: 'Cash Deposited in Bank Account (CDM / Branch Slip)' },
       { value: 'UPI to Samyak QR/Number', label: 'Deposited to Samyak Official QR / UPI' }
     ],
-    peopleCustodians: getActiveLast7DaysHisabCustodiansV790('2026-12-07'),
+    peopleCustodians: getActiveLast7DaysHisabCustodiansV790(currentIstYmdV790()),
     activeHisabWindowDays: 7,
     inactiveCustodiansExcluded: HISAB_CUSTODIAN_ACTIVITY_LEDGER_V790.filter(c => cleanStr(c.lastTxnDate) < '2026-11-30').map(c => c.name),
     hisabCustodianActivityLedger: HISAB_CUSTODIAN_ACTIVITY_LEDGER_V790,

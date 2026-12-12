@@ -235,9 +235,9 @@ const OPERATIONAL_FORMS_CATALOG_V735 = [
       { key: 'ssTotalValueRs', label: 'Payment SS Total Value (₹) (Optional — fill if SS covers 2+ students)', type: 'number', required: false, placeholder: 'Leave blank if single student; e.g. 5500 if splitting' },
       { key: 'mode', label: 'Payment Mode', type: 'select', required: true, options: ['Cash', 'PayTM QR Code', 'Paytm QR Code', 'PayTM QR Code Machine', 'PayTM Card Swipe Machine', 'Online @ 9772271081', 'Online @ 7413895777', 'Cheque/NEFT', 'Cheque', 'ICICI Samyak A/C Transfer', 'IDFC Bank A/C Transfer', 'HDFC Bank A/C Transfer', 'ByLoan', 'Website Card Payment', 'Razorpay Link', 'Razorpay Dynamic UPI QR'] },
       { key: 'utrNo', label: 'Transaction / UTR Details (Optional)', type: 'text', required: false, hideForCash: true, placeholder: 'Optional 12-digit UTR / Bank Ref (not needed for Cash)' },
-      { key: 'receiptNo', label: 'Receipt Number (Optional)', type: 'text', required: false, placeholder: 'Optional printed receipt #' },
+      { key: 'receiptNo', label: 'Colored Physical Receipt Number (Mandatory for Brand-Owned)', type: 'text', required: false, requiredForBrandOwned: true, placeholder: 'Mandatory printed colored receipt # for Brand-Owned' },
       { key: 'nextDueDate', label: 'Next Installment Date (Optional)', type: 'date', required: false },
-      { key: 'casteCategory', label: 'Category (Optional)', type: 'select', required: false, options: ['', 'General', 'OBC', 'SC', 'ST', 'EWS', 'MBC', 'Other'] },
+      { key: 'casteCategory', label: 'Caste Category (Optional)', type: 'select', required: false, options: ['', 'General', 'OBC', 'SC', 'ST', 'EWS', 'MBC', 'SBC', 'Minority', 'Other'] },
       { key: 'leadSource', label: 'Lead Source (Optional)', type: 'select', required: false, options: ['Walk-In Center', 'Meritto CRM', 'Google Maps / Search', 'Student Referral', 'Website Inquiry', 'Instagram / Meta', 'JustDial', 'IVR Helpline 9.105.106.105'] },
       { key: 'remarks', label: 'Remarks (Optional)', type: 'text', required: false, placeholder: 'Optional batch or scholarship note' }
     ]
@@ -254,6 +254,8 @@ const OPERATIONAL_FORMS_CATALOG_V735 = [
     visibleToPartner: true,
     needsStudentPrefill: true,
     supportsSurplusSsPool: true,
+    hiddenFieldsR128: ['addedBy', 'addingBy', 'counselingBy', 'motivatedBy'],
+    preserveSheetColumnOrderR128: true,
     fields: [
       { key: 'enrolmentId', label: 'Student ID / Mobile Lookup', type: 'enrolment_lookup', required: true, placeholder: 'Type Enrolment ID (e.g. 2611-21379) or 10-digit Mobile' },
       { key: 'studentName', label: 'Student Name', type: 'text', required: true, readOnlyOnPrefill: false },
@@ -265,7 +267,7 @@ const OPERATIONAL_FORMS_CATALOG_V735 = [
       { key: 'ssTotalValueRs', label: 'Payment SS Total Value (₹) (Optional — fill if SS has higher amount for 2+ students)', type: 'number', required: false, placeholder: 'Optional: e.g. 5500 when Student 1 fee is 4000' },
       { key: 'mode', label: 'Payment Mode', type: 'select', required: true, options: ['Cash', 'PayTM QR Code', 'Paytm QR Code', 'PayTM QR Code Machine', 'PayTM Card Swipe Machine', 'Online @ 9772271081', 'Online @ 7413895777', 'Cheque/NEFT', 'Cheque', 'ICICI Samyak A/C Transfer', 'IDFC Bank A/C Transfer', 'HDFC Bank A/C Transfer', 'ByLoan', 'Website Card Payment', 'Razorpay Link', 'Razorpay Dynamic UPI QR'] },
       { key: 'utrNo', label: 'Transaction / UTR Details (Optional)', type: 'text', required: false, hideForCash: true, placeholder: 'Optional 12-digit UTR / Ref (not asked for Cash)' },
-      { key: 'receiptNo', label: 'Receipt Number (Optional)', type: 'text', required: false, placeholder: 'Optional printed receipt # (e.g. 6720)' },
+      { key: 'receiptNo', label: 'Colored Physical Receipt Number (Mandatory for Brand-Owned)', type: 'text', required: false, requiredForBrandOwned: true, placeholder: 'Mandatory printed colored receipt # (e.g. 6720)' },
       { key: 'nextDueDate', label: 'Next Due Date (Optional)', type: 'date', required: false },
       { key: 'remarks', label: 'Remarks (Optional)', type: 'text', required: false, placeholder: 'Optional note' }
     ]
@@ -1090,6 +1092,14 @@ function mountV735Routes(app, getPool, v700Api) {
       SUBMIT_INFLIGHT_KEYS_V1052.add(submitFingerprintV1052);
     }
     try {
+    // R128 (Zero Sheet Column Shift): Due form UI hides Adding By / Counselling By / Motivated By,
+    // while server preserves exact 2026 Fees!DUE payload slots (auto-carry existing student attribution or blank string '').
+    if (formType === 'DUE_RECEIPT') {
+      payload.addedBy = cleanStr(payload.addedBy || payload.addingBy || (existingStuForCheck && existingStuForCheck.addedBy) || '');
+      payload.addingBy = payload.addedBy;
+      payload.counselingBy = cleanStr(payload.counselingBy || payload.counselor || (existingStuForCheck && (existingStuForCheck.counselor || existingStuForCheck.cns)) || '');
+      payload.motivatedBy = cleanStr(payload.motivatedBy || (existingStuForCheck && existingStuForCheck.motivatedBy) || '');
+    }
     const isCashMode800 = /cash/i.test(cleanStr(payload.mode || payload.paymentMode || ''));
     if (isCashMode800) {
       // Hard Rule: Cash entry NEVER asks for or stores a fake UTR; keep Cash Given To!
@@ -1984,27 +1994,30 @@ function mountV735Routes(app, getPool, v700Api) {
       return true; // ALL
     });
 
-    const subTagFilter = cleanStr(req.query.subTag || 'ALL').toUpperCase();
+    const subTagFilterRaw = cleanStr(req.query.subTag || 'ALL').toUpperCase();
+    const subTagFilter = subTagFilterRaw === 'CORRECTION' ? 'CORRECTIONS' : subTagFilterRaw;
     const getSubGroup = (f) => {
       const ft = cleanStr(f.formType).toUpperCase();
       if (ft.includes('TRANSFER')) return 'TRF';
       if (ft === 'CASH_SETTLEMENT') return 'CASH';
+      if (ft === 'BRAND_GOVT_EXAM' || ft.includes('BRAND_EXAM') || ft.includes('GOVT_EXAM')) return 'BRAND_GOVT_EXAM';
+      if (ft.includes('CORR')) return 'CORRECTIONS';
       if (f.subTagGroup) {
         const sg = cleanStr(f.subTagGroup).toUpperCase();
         if (sg === 'MORE' && ft.includes('TRANSFER')) return 'TRF';
+        if (sg === 'CORRECTION') return 'CORRECTIONS';
         return sg;
       }
       if (ft.includes('NEW') || ft.includes('ADMISSION')) return 'NEW';
       if (ft.includes('DUE') || ft === 'FEE_RECEIPT') return 'DUE';
       if (ft.includes('EXP')) return 'EXP';
-      if (ft.includes('CORR')) return 'CORRECTIONS';
       if (ft.includes('CASH')) return 'CASH';
       if (ft.includes('CERT') || ft.includes('EXAM')) return 'CERT';
       return 'MORE';
     };
     if (subTagFilter && subTagFilter !== 'ALL') {
       if (subTagFilter === 'MORE') {
-        list = list.filter(f => !['NEW', 'DUE', 'EXP', 'CORRECTIONS'].includes(getSubGroup(f)));
+        list = list.filter(f => !['NEW', 'DUE', 'EXP', 'CORRECTIONS', 'BRAND_GOVT_EXAM'].includes(getSubGroup(f)));
       } else {
         list = list.filter(f => getSubGroup(f) === subTagFilter);
       }
@@ -2078,14 +2091,14 @@ function mountV735Routes(app, getPool, v700Api) {
     const offset = (page - 1) * pageSize;
     const items = list.slice(offset, offset + pageSize).map(f => v760Engine.redactFormProofForViewerV760(f, viewer));
 
-    // Count by formType & primary subTag (New | Due | Exp | Corrections | More)
+    // Count by formType & primary subTag (New | Due | Exp | Corrections | Brand Cert & Exam | More)
     const byTypeCounts = {};
-    const bySubTagCounts = { ALL: scopedLast30dOrUnsettled.length, NEW: 0, DUE: 0, EXP: 0, CASH: 0, TRF: 0, CORRECTIONS: 0, CERT: 0, MORE: 0 };
+    const bySubTagCounts = { ALL: scopedLast30dOrUnsettled.length, NEW: 0, DUE: 0, EXP: 0, CASH: 0, TRF: 0, CORRECTIONS: 0, BRAND_GOVT_EXAM: 0, CERT: 0, MORE: 0 };
     for (const f of scopedLast30dOrUnsettled) {
       byTypeCounts[f.formType] = (byTypeCounts[f.formType] || 0) + 1;
       const sg = getSubGroup(f);
       bySubTagCounts[sg] = (bySubTagCounts[sg] || 0) + 1;
-      if (!['NEW', 'DUE', 'EXP', 'CORRECTIONS'].includes(sg)) bySubTagCounts.MORE_DROPDOWN = (bySubTagCounts.MORE_DROPDOWN || 0) + 1;
+      if (!['NEW', 'DUE', 'EXP', 'CORRECTIONS', 'BRAND_GOVT_EXAM'].includes(sg)) bySubTagCounts.MORE_DROPDOWN = (bySubTagCounts.MORE_DROPDOWN || 0) + 1;
     }
     bySubTagCounts.LIVE_CORRECTIONS_QUEUE = Array.from(v760Engine.STATE_V760.correctionsById.values()).filter(c =>
       viewer.canViewAllBranches || v700Api.branchMatchesAllowedV733(c.branch, viewer.allowedBranches || [])

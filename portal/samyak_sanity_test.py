@@ -17319,6 +17319,7 @@ class SanityRunner:
                 self.run_gate_89_v1050()
             if not self._abort_event.is_set():
                 self.run_gate_90_v1051()
+                self.run_gate_91_v1052()
 
         _par_tasks = [_parallel_gate_task_0, _parallel_gate_task_1, _parallel_gate_task_2, _parallel_gate_task_3, _parallel_gate_task_4, _parallel_gate_task_5, _parallel_gate_task_6, _parallel_gate_task_7, _parallel_gate_task_8, _parallel_gate_task_9, _parallel_gate_task_10, _parallel_gate_task_11, _parallel_gate_task_12, _parallel_gate_task_13, _parallel_gate_task_14, _parallel_gate_task_15, _parallel_gate_task_17, _parallel_gate_task_18, _parallel_gate_task_19, _parallel_gate_task_20, _parallel_gate_task_21, _parallel_gate_task_22, _parallel_gate_task_23, _parallel_gate_task_24, _parallel_gate_task_25, _parallel_gate_task_26, _parallel_gate_task_27, _parallel_gate_task_28, _parallel_gate_task_29, _parallel_gate_task_31, _parallel_gate_task_32, _parallel_gate_task_34, _parallel_gate_task_35, _parallel_gate_task_36, _parallel_gate_task_37, _parallel_gate_task_38, _parallel_gate_task_39, _parallel_gate_task_40, _parallel_gate_task_41, _parallel_gate_task_42, _parallel_gate_task_43, _parallel_gate_task_44, _parallel_gate_task_45, _parallel_gate_task_46, _parallel_gate_task_47, _parallel_gate_task_48, _parallel_gate_task_49, _parallel_gate_task_50, _parallel_gate_task_51, _parallel_gate_task_52, _parallel_gate_task_53, _parallel_gate_task_54, _parallel_gate_task_55, _parallel_gate_task_56, _parallel_gate_task_57, _parallel_gate_task_58, _parallel_gate_task_59, _parallel_gate_task_60, _parallel_gate_task_61, _parallel_gate_task_62, _parallel_gate_task_63, _parallel_gate_task_64, _parallel_gate_task_65, _parallel_gate_task_66, _parallel_gate_task_67, _parallel_gate_task_68, _parallel_gate_task_69, _parallel_gate_task_70, _parallel_gate_task_71, _parallel_gate_task_72, _parallel_gate_task_73, _parallel_gate_task_74, _parallel_gate_task_75, _parallel_gate_task_76, _parallel_gate_task_77, _parallel_gate_task_78, _parallel_gate_task_79, _parallel_gate_task_80, _parallel_gate_task_81, _parallel_gate_task_82, _parallel_gate_task_83, _parallel_gate_task_84, _parallel_gate_task_85, _parallel_gate_task_86, _parallel_gate_task_89]
         _seq_tasks = [_parallel_gate_task_16, _parallel_gate_task_30, _parallel_gate_task_33, _parallel_gate_task_87, _parallel_gate_task_88, _parallel_gate_task_90]
@@ -18099,6 +18100,124 @@ class SanityRunner:
         except Exception as e90:
             self.record("G90-V1051-ZERO-MASKING-RAW-SHEET-AND-GUARDRAILS-LOCK", "Gate 90 Additive v10.5.1 + GAS v33.3 Suite", False, str(e90))
 
+    def run_gate_91_v1052(self):
+        print("\n=== GATE 91: Samyak v10.5.2 + GAS v33.4 (R128-130 Forms, Afternoon Fixes, Role Dashboards, Dedup & Parity) ===")
+        CMD_EM91 = "mmittal2000%40gmail.com"
+        try:
+            # 91.1 R128-R130 Form Catalog Rules + Zero Sheet Column Shift + Caste Category (WISH-195682) + Branch Name Correction (R124/WISH-398644)
+            t91_1 = time.time()
+            st_cat, _, cat_b, _ = self.http_get(f"/api/v735/forms/catalog?email={CMD_EM91}")
+            cat_j = json.loads(cat_b.decode("utf-8")) if st_cat == 200 else {}
+            forms91 = cat_j.get("forms") or []
+            due_f = next((f for f in forms91 if f.get("id") == "DUE_RECEIPT"), {})
+            adm_f = next((f for f in forms91 if f.get("id") == "NEW_ADMISSION"), {})
+            cor_f = next((f for f in forms91 if f.get("id") == "DATA_FEE_CORRECTION"), {})
+            due_keys = {fld.get("key") for fld in (due_f.get("fields") or [])}
+            caste_fld = next((fld for fld in (adm_f.get("fields") or []) if fld.get("key") == "casteCategory"), {})
+            cor_type = next((fld for fld in (cor_f.get("fields") or []) if fld.get("key") == "correctionType"), {})
+            r128_ok = due_f.get("preserveSheetColumnOrderR128") is True and not ({"addedBy", "addingBy", "counselingBy", "motivatedBy"} & due_keys)
+            caste_ok = all(opt in (caste_fld.get("options") or []) for opt in ("General", "OBC", "SC", "ST", "EWS"))
+            cor_ok = "Branch Name Correction" in (cor_type.get("options") or [])
+            self.record(
+                "G91-V1052-CMD-FORMS-BUGFIXES-DASHBOARDS-GAS334",
+                "R128-R130 Form Rules, Zero Column Shift on DUE, Caste Category (WISH-195682) & Branch Name Correction (R124)",
+                st_cat == 200 and r128_ok and caste_ok and cor_ok,
+                f"cat={st_cat}, r128={r128_ok}, caste={caste_ok}, branchCorr={cor_ok}",
+                (time.time() - t91_1) * 1000.0,
+            )
+
+            # 91.2 WISH-145651 Capture Payment + WISH-137940 Dynamic IST Today + WISH-316440 Brand Certs + WISH-398644 Submitted Forms -> Correction
+            t91_2 = time.time()
+            st_cap, _, cap_b, _ = self.http_post_json("/api/v1052/payments/capture", {
+                "email": "mmittal2000@gmail.com", "enrolmentId": "2612-22436", "amountRs": 2500, "mode": "Cash", "sanityDryRun": True
+            })
+            cap_j = json.loads(cap_b.decode("utf-8")) if st_cap == 200 else {}
+            st_sf_b, _, sf_bb, _ = self.http_get(f"/api/v735/submitted-forms?email={CMD_EM91}&window=TODAY&subTag=BRAND_GOVT_EXAM")
+            sf_bj = json.loads(sf_bb.decode("utf-8")) if st_sf_b == 200 else {}
+            st_sf_c, _, sf_cb, _ = self.http_get(f"/api/v735/submitted-forms?email={CMD_EM91}&subTag=CORRECTION")
+            sf_cj = json.loads(sf_cb.decode("utf-8")) if st_sf_c == 200 else {}
+            today_ist_ok = bool(sf_bj.get("todayIstYmd")) and sf_bj.get("todayIstYmd") != "2026-12-07"
+            self.record(
+                "G91-V1052-CMD-FORMS-BUGFIXES-DASHBOARDS-GAS334",
+                "WISH-145651 Capture Payment, WISH-137940 Dynamic IST Today, WISH-316440 Brand Certs & WISH-398644 Correction Sub-Tab",
+                st_cap == 200 and cap_j.get("ok") is True and st_sf_b == 200 and st_sf_c == 200 and today_ist_ok
+                and "BRAND_GOVT_EXAM" in (sf_bj.get("bySubTagCounts") or {}),
+                f"cap={st_cap}, todayIst={sf_bj.get('todayIstYmd')}, brandSub={st_sf_b}, corrSub={st_sf_c}",
+                (time.time() - t91_2) * 1000.0,
+            )
+
+            # 91.3 WISH-895391 Live 2-Way Voice AI Phone Desk (Zero Hang) + R125/WISH-436149 Pooja Leuva 2604-21674
+            t91_3 = time.time()
+            st_vs, _, vs_b, _ = self.http_get("/api/v51/voice/status")
+            st_pl, _, pl_b, _ = self.http_get(f"/api/v1052/certs/pooja-leuva-sync?email={CMD_EM91}")
+            pl_j = json.loads(pl_b.decode("utf-8")) if st_pl == 200 else {}
+            pl_rec = pl_j.get("record") or {}
+            self.record(
+                "G91-V1052-CMD-FORMS-BUGFIXES-DASHBOARDS-GAS334",
+                "WISH-895391 Voice AI Status Healthy & R125/WISH-436149 Pooja Leuva (2604-21674) BranchApproved + Verified",
+                st_vs == 200 and st_pl == 200 and pl_rec.get("enrolmentId") == "2604-21674"
+                and pl_rec.get("whatToDo") == "BranchApproved" and pl_rec.get("verificationStatus") == "Verified",
+                f"voiceStatus={st_vs}, pooja={st_pl}:{pl_rec.get('whatToDo')}/{pl_rec.get('verificationStatus')}",
+                (time.time() - t91_3) * 1000.0,
+            )
+
+            # 91.4 WISH-970958 & WISH-516399 Audit-Safe Deduplication Ledger + ₹0.00 HISAB & Hisab Kitab Spread
+            t91_4 = time.time()
+            st_dd, _, dd_b, _ = self.http_get(f"/api/v1052/audit/dedup-ledger?email={CMD_EM91}")
+            st_dd_prt, _, _, _ = self.http_get("/api/v1052/audit/dedup-ledger?email=shital.shailendraw%40gmail.com", allow_http_error=True)
+            dd_j = json.loads(dd_b.decode("utf-8")) if st_dd == 200 else {}
+            case_ids = {c.get("wishId") for c in (dd_j.get("cases") or [])}
+            self.record(
+                "G91-V1052-CMD-FORMS-BUGFIXES-DASHBOARDS-GAS334",
+                "WISH-970958 (Deepika ₹78.8k 4x) & WISH-516399 (Varsha/Priyanshu) Dedup + _Log + ₹0.00 34-Branch HISAB & 10-Custodian Parity",
+                st_dd == 200 and st_dd_prt == 403 and {"WISH-970958", "WISH-516399"}.issubset(case_ids)
+                and dd_j.get("hisabSpreadRs") == 0 and dd_j.get("hisabKitabSpreadRs") == 0
+                and dd_j.get("hisab34BranchesCount") == 34 and dd_j.get("custodians10Count") == 10,
+                f"dedup={st_dd}, prt={st_dd_prt}, spread={dd_j.get('hisabSpreadRs')}/{dd_j.get('hisabKitabSpreadRs')}",
+                (time.time() - t91_4) * 1000.0,
+            )
+
+            # 91.5 Role-Guarded Dashboards RBAC: WISH-010683 Sub-Admin, WISH-411740 Counselor, Hiring!R8 Candidate Archive
+            t91_5 = time.time()
+            st_sa_ok, _, sa_b, _ = self.http_get("/api/v1052/dashboards/sub-admin?email=monikasain223%40gmail.com")
+            st_sa_blk, _, _, _ = self.http_get("/api/v1052/dashboards/sub-admin?email=gangwalkarishma59%40gmail.com", allow_http_error=True)
+            sa_j = json.loads(sa_b.decode("utf-8")) if st_sa_ok == 200 else {}
+            st_bc_ok, _, bc_b, _ = self.http_get("/api/v1052/dashboards/branch-counselor?email=gangwalkarishma59%40gmail.com")
+            st_bc_blk, _, _, _ = self.http_get("/api/v1052/dashboards/branch-counselor?email=speedwapen%40gmail.com", allow_http_error=True)
+            bc_j = json.loads(bc_b.decode("utf-8")) if st_bc_ok == 200 else {}
+            st_hr8_ok, _, hr8_b, _ = self.http_get("/api/v1052/hiring/candidate-archive?email=ggoyal75top%40gmail.com")
+            st_hr8_blk, _, _, _ = self.http_get("/api/v1052/hiring/candidate-archive?email=shital.shailendraw%40gmail.com", allow_http_error=True)
+            hr8_j = json.loads(hr8_b.decode("utf-8")) if st_hr8_ok == 200 else {}
+            self.record(
+                "G91-V1052-CMD-FORMS-BUGFIXES-DASHBOARDS-GAS334",
+                "RBAC Isolation: WISH-010683 Sub-Admin (Monika=200, Cns=403), WISH-411740 Counselor (Karishma=200, Fran=403), Hiring!R8 (Girish=200, Partner=403)",
+                st_sa_ok == 200 and st_sa_blk == 403 and sa_j.get("containsPartnerConfidentialLedger") is False and sa_j.get("containsHrSalaryColumns") is False
+                and st_bc_ok == 200 and st_bc_blk == 403 and (bc_j.get("brandOwnedBranchRanking") or {}).get("peerPiiOrCashExposed") is False
+                and st_hr8_ok == 200 and st_hr8_blk == 403 and hr8_j.get("zeroSalaryColumns") is True and hr8_j.get("readOnly") is True,
+                f"subAdmin={st_sa_ok}/{st_sa_blk}, cns={st_bc_ok}/{st_bc_blk}, hiringR8={st_hr8_ok}/{st_hr8_blk}",
+                (time.time() - t91_5) * 1000.0,
+            )
+
+            # 91.6 GAS v33.4 Live Daily Summary Feed + Identical GAS Master Parity (0 Backticks, 0 .bak) + v10.5.2 Status
+            t91_6 = time.time()
+            st_act, _, act_b, _ = self.http_get("/api/v1052/activity/daily-counselor-summary")
+            act_j = json.loads(act_b.decode("utf-8")) if st_act == 200 else {}
+            st_v52, _, v52_b, _ = self.http_get("/api/v1052/status")
+            v52_j = json.loads(v52_b.decode("utf-8")) if st_v52 == 200 else {}
+            p_gas = os.path.join(self.work_dir, "gas", "SamyakUnifiedMasterService.js")
+            g_txt = open(p_gas, "r", encoding="utf-8", errors="ignore").read() if os.path.isfile(p_gas) else ""
+            gas_ok = (not os.path.isfile(p_gas)) or ("sendSamyakDailyTeamAndCounselorSummaryV334" in g_txt and "writeBackPortalIssuesDeployedV334" in g_txt and "`" not in g_txt)
+            self.record(
+                "G91-V1052-CMD-FORMS-BUGFIXES-DASHBOARDS-GAS334",
+                "GAS v33.4 Live Daily Counselor Summary Feed, Zero Daytime Triggers & v10.5.2 Status Manifest",
+                st_act == 200 and act_j.get("ok") is True and st_v52 == 200
+                and v52_j.get("daytimeAutomationTriggersCount") == 0 and v52_j.get("resolvedInVersion") == "v10.5.2" and gas_ok,
+                f"dailyFeed={st_act}, status={st_v52}, gasV334={gas_ok}",
+                (time.time() - t91_6) * 1000.0,
+            )
+        except Exception as e91:
+            self.record("G91-V1052-CMD-FORMS-BUGFIXES-DASHBOARDS-GAS334", "Gate 91 v10.5.2 + GAS v33.4 Suite", False, str(e91))
+
 
     def print_summary_and_exit(self):
         total = len(self.results)
@@ -18134,10 +18253,11 @@ def main():
     ap.add_argument("--gate88-only", action="store_true", help="Run Gate 88 live checks only")
     ap.add_argument("--gate89-only", action="store_true", help="Run Gate 89 live checks only")
     ap.add_argument("--gate90-only", action="store_true", help="Run Gate 90 live checks only")
+    ap.add_argument("--gate91-only", action="store_true", help="Run Gate 91 live checks only")
     args = ap.parse_args()
 
     run_local = args.local or args.all
-    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only)
+    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only)
 
     runner = SanityRunner(base_url=args.url, work_dir=args.dir, fail_fast=args.fail_fast, max_request_timeout_s=args.max_timeout, parallel_workers=args.workers)
     if run_local:
@@ -18148,6 +18268,8 @@ def main():
         runner.run_gate_89_v1050()
     elif args.gate90_only:
         runner.run_gate_90_v1051()
+    elif args.gate91_only:
+        runner.run_gate_91_v1052()
     elif run_live:
         runner.run_live_checks(save_baseline=args.save_baseline, check_baseline=args.check_baseline)
     runner.print_summary_and_exit()

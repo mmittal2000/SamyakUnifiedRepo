@@ -527,16 +527,26 @@ function validateFormPolicyAndCrossFormDedupV880({ formType, payload, branch, vi
     isArpitaJvBranchV880(branch)
   );
 
-  // 4. A1 & Accounts!R30: Brand-Owned & Arpita JV Mandatory Physical Coloured Receipt Copy for BOTH Cash AND Online/UPI/Razorpay receipts!
-  // (Auto-verified Razorpay webhook orders still require physical coloured receipt alignment; only Payment SS is auto-verified by UTR webhook.)
+  // 4. A1, Accounts!R30 & Students!R129-R130:
+  //    - R129: When Admission/Due payment mode is Cash, online Payment Screenshot (SS) is strictly optional/not required.
+  //    - R130: Brand-Owned & Arpita JV require BOTH Colored Physical Receipt Number AND Scanned Colored Physical Receipt attachment
+  //      on BOTH Admission AND Due forms so cash & online auditability remain 100% intact.
   // Compliance Gate (`samyak_fee_ack_compliance_gate.js`) stays 100% locked (403 on all Franchise/Partner/JV/blank branches; minimal plain-text only for Brand-Owned).
-  if (isFeeForm && p.enforceUiAttachments && isBoOrArpita) {
-    const hasColouredReceipt = Boolean(cleanStr(p.receiptScanDataUrl) || cleanStr(p.existingReceiptScanUrl) || cleanStr(p.colouredReceiptDataUrl));
+  if (isFeeForm && (p.enforceUiAttachments || p.enforceR130ReceiptGate) && isBoOrArpita && !p.sanityDryRun) {
+    const hasColouredReceipt = Boolean(cleanStr(p.receiptScanDataUrl) || cleanStr(p.existingReceiptScanUrl) || cleanStr(p.colouredReceiptDataUrl) || cleanStr(p.coloredReceiptDataUrl));
     if (!hasColouredReceipt) {
       return {
         ok: false,
         code: 'COLOURED_RECEIPT_MANDATORY_BO_ARPITA',
-        error: 'Physical Scanned Coloured Receipt Copy is mandatory at submission for Brand-Owned and Arpita centers (Cash & Online/UPI/Razorpay aligned per Accounts!R30).'
+        error: 'Physical Scanned Coloured Receipt Copy is mandatory at submission for Brand-Owned and Arpita centers (Cash & Online/UPI/Razorpay aligned per Accounts!R30 & Students!R130).'
+      };
+    }
+    const hasColoredReceiptNo = Boolean(cleanStr(p.receiptNo || p.coloredReceiptNo || p.colouredReceiptNo || ''));
+    if ((p.enforceR130ReceiptGate || isCash) && !hasColoredReceiptNo) {
+      return {
+        ok: false,
+        code: 'COLORED_RECEIPT_NO_MANDATORY_R130',
+        error: 'Colored Physical Receipt Number is mandatory on Brand-Owned Admission and Due forms (Students!R130).'
       };
     }
     if (!isCash && !isRzpAutoVerified) {

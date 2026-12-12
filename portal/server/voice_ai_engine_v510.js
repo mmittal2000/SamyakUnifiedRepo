@@ -2263,7 +2263,7 @@ function buildDepartmentSystemPromptV510({
       : `Caller Name: ${callerName || 'Student'}.`);
 
   return [
-    `You are Priya, a senior, warm, quick-thinking human career counselor at Samyak Computer Classes (${shortBr}, Helpline 9.105.106.105). Today is Monday, 7 December 2026.`,
+    `You are Priya, a senior, warm, quick-thinking human career counselor at Samyak Computer Classes (${shortBr}, Helpline 9.105.106.105). Today is ${new Date(Date.now() + 19800000).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}.`,
     `LANGUAGE: Reply in ${effLang === 'HI' ? 'natural everyday spoken Hindi written strictly in pure Devanagari (naturally keeping English terms like Data Analytics, NSDC, Microsoft, No-Cost EMI, Placement Drive)' : 'natural, lively, warm Indian English'}.`,
     `CALLER & BRANCH STATE: ${step1Status} | ${cityDisambigNote}`,
     `NON-NEGOTIABLE SAMYAK COUNSELLING RULES (NEVER VIOLATE):`,
@@ -3853,15 +3853,19 @@ function mountVoiceAiRoutesV510(router, pool) {
       const sfCacheKey = `${lang}|${department}|${voiceOverride}|${speakingRate}|${safeText}`;
       let audio = global.__SPEAK_FAST_CACHE_V761.get(sfCacheKey) || null;
       if (!audio) {
-        audio = await synthesizeTrueHumanAudioV520({
-          text: safeText,
-          lang,
-          department,
-          voiceOverride,
-          speakingRate,
-          addRoomTone: false,
-          pool
-        });
+        const ttsTimeout = new Promise(resolve => setTimeout(() => resolve({ audioBase64: null, voiceEngine: 'browser-tts-fallback', timedOut: true }), 6500));
+        audio = await Promise.race([
+          synthesizeTrueHumanAudioV520({
+            text: safeText,
+            lang,
+            department,
+            voiceOverride,
+            speakingRate,
+            addRoomTone: false,
+            pool
+          }).catch(() => ({ audioBase64: null, voiceEngine: 'browser-tts-fallback' })),
+          ttsTimeout
+        ]);
         if (audio && audio.audioBase64) {
           if (global.__SPEAK_FAST_CACHE_V761.size >= 120) {
             const firstK = global.__SPEAK_FAST_CACHE_V761.keys().next().value;
@@ -3870,12 +3874,16 @@ function mountVoiceAiRoutesV510(router, pool) {
           global.__SPEAK_FAST_CACHE_V761.set(sfCacheKey, audio);
         }
       }
+      audio = audio || {};
+      res.setHeader('Cache-Control', 'no-store');
       return res.status(200).json({
-        ok: Boolean(audio && audio.audioBase64),
+        ok: true,
+        hasServerAudio: Boolean(audio.audioBase64),
+        fallbackBrowserTts: !audio.audioBase64,
         spokenText: safeText,
         audioBase64: audio.audioBase64 || null,
         mimeType: audio.mimeType || 'audio/wav',
-        voiceEngine: audio.voiceEngine || 'none',
+        voiceEngine: audio.voiceEngine || (audio.audioBase64 ? 'gemini-tts' : 'browser-tts-fallback'),
         speakingRate,
         ttfbMs: Date.now() - t0
       });
