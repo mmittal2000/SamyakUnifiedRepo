@@ -248,51 +248,9 @@
   }
 
   function renderAdminBranchScopeBarV733() {
-    const bs = STATE.bootstrap || {};
-    const viewer = bs.viewer || {};
-    if (!viewer.isEffectiveCmd && !viewer.isSubAdmin) {
-      const assigned = Array.isArray(viewer.allowedBranches) ? viewer.allowedBranches.filter(Boolean) : [];
-      if (viewer.canViewAllBranches || assigned.length <= 1) return '';
-      const sc = STATE.adminBranchScope || 'ALL';
-      return `
-        <div class="adm733-branch-bar" id="smyk733MultiBranchBar">
-          <div class="adm733-seg-pills">
-            <span style="font-size:12px;font-weight:900;color:#1e293b;margin-right:4px;">📍 Assigned Branches:</span>
-            <button type="button" class="adm733-seg-btn ${sc === 'ALL' ? 'active' : ''}" onclick="window.setAdminBranchScopeV733('ALL')">🌐 All Assigned Branches (${assigned.length})</button>
-            ${assigned.map(b => `<button type="button" class="adm733-seg-btn ${sc === b ? 'active' : ''}" onclick="window.setAdminBranchScopeV733('${esc(b).replace(/'/g, "\\'")}')">🏢 ${esc(b)}</button>`).join('')}
-          </div>
-          ${sc !== 'ALL' ? `<button type="button" class="btn700 btn700-soft" style="padding:5px 9px;font-size:11.5px;" onclick="window.setAdminBranchScopeV733('ALL')">✕ Show All Assigned</button>` : ''}
-        </div>
-      `;
-    }
-    const det = bs.allBranchesDetailed || [];
-    const boList = det.filter(x => x.isBrandOwned);
-    const prList = det.filter(x => !x.isBrandOwned);
-    const cnts = bs.adminBranchCounts || { total: det.length || 175, brandOwned: boList.length || 27, partner: prList.length || 148 };
-    const sc = STATE.adminBranchScope || 'ALL';
-    const specificSelected = !['ALL', 'BRAND_OWNED', 'PARTNER'].includes(sc) ? sc : '';
-    return `
-      <div class="adm733-branch-bar" id="smyk733AdminBranchBar">
-        <div class="adm733-seg-pills">
-          <span style="font-size:12px;font-weight:900;color:#1e293b;margin-right:4px;">🧭 Branch Filter:</span>
-          <button type="button" class="adm733-seg-btn ${sc === 'ALL' ? 'active' : ''}" onclick="window.setAdminBranchScopeV733('ALL')">🌐 All Branches (${cnts.total})</button>
-          <button type="button" class="adm733-seg-btn ${sc === 'BRAND_OWNED' ? 'active' : ''}" onclick="window.setAdminBranchScopeV733('BRAND_OWNED')">🏢 Brand-Owned (${cnts.brandOwned})</button>
-          <button type="button" class="adm733-seg-btn ${sc === 'PARTNER' ? 'active' : ''}" onclick="window.setAdminBranchScopeV733('PARTNER')">🤝 Partner & Franchise (${cnts.partner})</button>
-        </div>
-        <div style="display:flex;align-items:center;gap:6px;">
-          <select class="filter700-select" style="min-width:250px;padding:6px 10px;font-size:12px;" onchange="window.setAdminBranchScopeV733(this.value)">
-            <option value="ALL" ${!specificSelected ? 'selected' : ''}>📍 Jump to Any Specific Branch (Brand-Owned or Partner)...</option>
-            <optgroup label="🏢 Brand-Owned Centers (${boList.length})">
-              ${boList.map(b => `<option value="${esc(b.branch)}" ${sc === b.branch ? 'selected' : ''}>🏢 ${esc(b.branch)}</option>`).join('')}
-            </optgroup>
-            <optgroup label="🤝 Partner & Franchise Centers (${prList.length})">
-              ${prList.map(b => `<option value="${esc(b.branch)}" ${sc === b.branch ? 'selected' : ''}>🤝 ${esc(b.branch)}</option>`).join('')}
-            </optgroup>
-          </select>
-          ${sc !== 'ALL' ? `<button type="button" class="btn700 btn700-soft" style="padding:5px 9px;font-size:11.5px;" onclick="window.setAdminBranchScopeV733('ALL')">✕ Reset</button>` : ''}
-        </div>
-      </div>
-    `;
+    // v11.3.1 Zen & Focus: Single Unified Branch Filter (#smyk1130FocusBranchSelect) lives inside #smyk1063MyTodayStrip.
+    // Suppress duplicate #smyk733AdminBranchBar / #smyk733MultiBranchBar strips across Leads, Students, Franchise & Home.
+    return '';
   }
 
   window.setAdminBranchScopeV733 = function (val) {
@@ -873,9 +831,9 @@
           const isAccOnly960 = Boolean(!isCmd960 && !isSub960 && !isPart960 && !isFranTeamOnly960 && (viewer.isAccounts || viewer.isAudit));
           const isHrOnly960 = Boolean(!isCmd960 && !isSub960 && !isPart960 && !isFranTeamOnly960 && (viewer.isHr || /\bhr\b/i.test(String(viewer.role || ''))));
 
-          // v11.3.0 Zen & Focus: Strictly MAX 5 visible top-bar links per role (including Menu ▾ + optional 10777 Chat)!
-          // Secondary modules (HR, Hiring, MM, Help, Automation, 90s Edge, Streak, Franchise Onboarding, All Tools) live cleanly in Menu ▾!
-          const maxCoreSlots = show10777Chat960 ? 3 : 4;
+          // v11.3.1 Zen & Focus: Primary 5-item top nav for CMD/Admin: Leads | Students | Franchise | Admin | Menu ▾
+          // 10777 Chat (#25D366 WhatsApp SVG) lives cleanly in .smyk700-hdr-right next to Search ⌘K & Actions!
+          const maxCoreSlots = 4;
           const cleanPills960 = [];
           if (isFranTeamOnly960) {
             cleanPills960.push({ id: 'FRANCHISE', label: 'Franchise' });
@@ -893,24 +851,38 @@
           } else {
             cleanPills960.push({ id: 'LEADS', label: 'Leads' });
             cleanPills960.push({ id: 'STUDENTS', label: 'Students' });
-            if (isCmd960 || isSub960) cleanPills960.push({ id: 'FRANCHISE', label: 'Franchise' });
+            if (isCmd960 || isSub960) {
+              cleanPills960.push({ id: 'FRANCHISE', label: 'Franchise' });
+              cleanPills960.push({ id: 'ADMIN', label: 'Admin' });
+            }
           }
           const finalPills960 = cleanPills960.slice(0, maxCoreSlots);
           const topIds960 = finalPills960.map(p => p.id);
-          const sig960 = finalPills960.map(p => p.id + ':' + (act960 === p.id ? '1' : '0')).join('|') + '|CHAT:' + (show10777Chat960 ? '1' : '0');
+          const sig960 = finalPills960.map(p => p.id + ':' + (act960 === p.id ? '1' : '0')).join('|') + '|CHAT_R:' + (show10777Chat960 ? '1' : '0');
           const menuActive960 = (topIds960.indexOf(act960) === -1 && act960 !== 'HOME') || STATE.menuOpen;
-          // v11.4.5 WhatsApp #25D366 SVG icon on 10777 Chat (legacy marker: 💬 10777 Chat)
-          const chatBtn960 = show10777Chat960
-            ? `<button type="button" id="smyk10777TopNavBtn" data-tab="CHAT_10777" data-tab-id="CHAT_10777" class="smyk700-dock-item smyk910-top-pill smyk1050-wa-pill" title="10777 WhatsApp Chat Inbox (+91 74138 10777)" onclick="if(window.open10777ChatInboxV10777)window.open10777ChatInboxV10777()">${WA_BUBBLE_SVG_1145}<span>10777 Chat</span></button>`
-            : '';
           return finalPills960.map(p =>
             `<button type="button" data-tab="${p.id}" data-tab-id="${p.id}" class="smyk700-dock-item smyk910-top-pill ${act960 === p.id ? 'active' : ''}" onclick="window.navV700('${p.id}')">${esc(p.label)}</button>`
-          ).join('') + chatBtn960 +
+          ).join('') +
           `<button type="button" id="smyk710MenuBtn" data-v910-pills-sig="${sig960}" data-tab="MENU" class="smyk700-dock-item smyk910-top-pill ${menuActive960 ? 'active' : ''}" onclick="window.toggleMenuDrawerV710(event)">Menu ▾</button>`;
         })()}
       </nav>
 
       <div class="smyk700-hdr-right">
+        ${(() => {
+          const isPartR = Boolean(viewer && viewer.isPartner);
+          const isCmdR = Boolean(viewer && (viewer.isEffectiveCmd || viewer.isCmd));
+          const isSubR = Boolean(viewer && viewer.isSubAdmin);
+          const isFranR = Boolean(!isCmdR && !isPartR && (viewer && (viewer.isFranchiseTeamMember || viewer.isFranchiseTeam)));
+          const showChatR = Boolean(
+            typeof window.isV10777ChatPermittedUi === 'function'
+              ? window.isV10777ChatPermittedUi(viewer)
+              : (isCmdR || isSubR || isFranR || isPartR)
+          );
+          // v11.4.5 WhatsApp #25D366 SVG icon on 10777 Chat (legacy marker: 💬 10777 Chat)
+          return showChatR
+            ? `<button type="button" id="smyk10777TopNavBtn" data-tab="CHAT_10777" data-tab-id="CHAT_10777" class="smyk910-hdr-util-pill smyk1050-wa-pill" title="10777 WhatsApp Chat Inbox (+91 74138 10777)" onclick="if(window.open10777ChatInboxV10777)window.open10777ChatInboxV10777()">${WA_BUBBLE_SVG_1145}<span>10777 Chat</span></button>`
+            : '';
+        })()}
         <button type="button" id="smyk760SpotlightBtn" class="smyk890-util-icon-btn smyk910-hdr-util-pill" onclick="window.openSpotlightV760()" title="Search Portal (Ctrl+K / ⌘K)"><span>🔍</span><span class="zen-kbd-lbl">Search ⌘K</span></button>
         <button type="button" id="smyk910HdrActionsPill" class="smyk910-hdr-util-pill actions-pill" onclick="window.navV700('TASKS')" title="My Actions — Priority Items">
           <span>✓ Actions</span>${Number(window.__SMYK_LAST_ACTION_CNT_910__ || 0) > 0 ? `<span style="background:#E0569C;color:#fff;border-radius:999px;padding:1px 6px;font-size:10.5px;font-weight:800;">${Number(window.__SMYK_LAST_ACTION_CNT_910__)}</span>` : ''}
@@ -923,7 +895,7 @@
           const realDisp = viewer.realDisplayName || STATE.realDisplayName || (STATE.realEmail === 'mmittal2000@gmail.com' ? 'Manish Mittal' : viewer.displayName || 'Staff');
           const realInit = realDisp.split(/\s+/).map(w => w[0] || '').join('').slice(0, 2).toUpperCase() || 'MM';
           const realEmShow = viewer.realEmail || STATE.realEmail || viewer.email;
-          return `<button type="button" class="smyk700-profile-pill" onclick="window.openSsoAndOtpAuthModalV710(false)" title="Signed in as ${esc(realDisp)} (${esc(realEmShow)})">
+          return `<button type="button" id="smyk1131ProfileBtn" class="smyk700-profile-pill" onclick="window.toggleProfileDropdownV1131(event)" title="Signed in as ${esc(realDisp)} (${esc(realEmShow)})">
             <span class="smyk700-avatar-circle">${esc(realInit)}</span>
             <span class="zen-prof-name">${esc(realDisp.split(' ')[0])} ▾</span>
           </button>`;
@@ -935,6 +907,50 @@
     renderThemePopoverV712();
     renderRightEdgeDockV710();
   }
+
+  // v11.3.1 Profile Dropdown (MM Manish ▾) — Hosts Comfort | Compact Density, 🌙 Eye-Comfort Dark & Account Controls
+  window.toggleProfileDropdownV1131 = function (ev) {
+    if (ev && ev.stopPropagation) ev.stopPropagation();
+    const existing = document.getElementById('smyk1131ProfileDropdown');
+    if (existing) { existing.remove(); return; }
+    const bs = STATE.bootstrap || {};
+    const viewer = bs.viewer || {};
+    const realDisp = viewer.realDisplayName || STATE.realDisplayName || (STATE.realEmail === 'mmittal2000@gmail.com' ? 'Manish Mittal' : viewer.displayName || 'Staff');
+    const realEmShow = viewer.realEmail || STATE.realEmail || viewer.email || '';
+    const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+    const curDens = document.documentElement.getAttribute('data-zen-density') === 'compact' ? 'compact' : 'comfort';
+    const dd = document.createElement('div');
+    dd.id = 'smyk1131ProfileDropdown';
+    dd.className = 'smyk1131-profile-dropdown';
+    dd.onclick = (e) => e.stopPropagation();
+    dd.innerHTML = `
+      <div class="smyk1131-pd-hdr">
+        <div style="font-weight:800;font-size:13.5px;">${esc(realDisp)}</div>
+        <div style="font-size:11.5px;opacity:0.75;">${esc(realEmShow)} · ${esc(viewer.role || 'Staff')}</div>
+      </div>
+      <div class="smyk1131-pd-section">
+        <div class="smyk1131-pd-lbl">Table Density</div>
+        <div id="smyk1145DensityToggle" class="smyk1145-density-seg" title="Switch table density (Comfort | Compact)">
+          <button type="button" class="smyk1145-density-btn ${curDens === 'comfort' ? 'active' : ''}" data-density="comfort" onclick="window.setTableDensityV1145('comfort')">Comfort</button>
+          <button type="button" class="smyk1145-density-btn ${curDens === 'compact' ? 'active' : ''}" data-density="compact" onclick="window.setTableDensityV1145('compact')">Compact</button>
+        </div>
+      </div>
+      <div class="smyk1131-pd-section">
+        <button type="button" id="smyk1145DarkToggleBtn" class="smyk1131-pd-btn" onclick="window.toggleEyeComfortDarkV1145()" title="Toggle 12-Hour Eye-Comfort Dark Mode">${isDark ? '☀️ Warm Light' : '🌙 Eye-Comfort Dark'}</button>
+      </div>
+      <div class="smyk1131-pd-section" style="border-top:1px solid var(--zen-border,#E2DFD9);padding-top:8px;">
+        <button type="button" class="smyk1131-pd-btn" onclick="const d=document.getElementById('smyk1131ProfileDropdown');if(d)d.remove();window.openSsoAndOtpAuthModalV710(false)">👤 Account · Switch Role / Login</button>
+      </div>
+    `;
+    document.body.appendChild(dd);
+    const closeFn = (e2) => {
+      if (!dd.contains(e2.target) && !(e2.target && e2.target.closest && e2.target.closest('#smyk1131ProfileBtn'))) {
+        dd.remove();
+        document.removeEventListener('click', closeFn);
+      }
+    };
+    setTimeout(() => document.addEventListener('click', closeFn), 10);
+  };
 
   // Passive Client Telemetry Collector for Instant P0 Sluggishness / Error Diagnostics
   window.__smyk732Telemetry = window.__smyk732Telemetry || { lastRpcMs: 12, consoleErrors: [] };
@@ -3741,18 +3757,8 @@ async function renderDmStage(container, forceBranchKitOnly) {
     const steps = dm.focusBranchStepsToImprove || [];
     const netSteps = dm.networkStepsToImprove || [];
 
-    const segFilterHtml = isNetworkDm ? `
-      <div class="adm733-branch-bar">
-        <div class="adm733-seg-pills">
-          <span style="font-size:12px;font-weight:900;color:#1e293b;">${GOOGLE_G_SVG} DM Branch Scope:</span>
-          <button type="button" class="adm733-seg-btn ${seg === 'ALL' ? 'active' : ''}" onclick="window.setDmSegmentV733('ALL')">🌐 All Branches (Brand-Owned & Partner)</button>
-          <button type="button" class="adm733-seg-btn ${seg === 'BRAND_OWNED' ? 'active' : ''}" onclick="window.setDmSegmentV733('BRAND_OWNED')">🏢 Brand-Owned (27)</button>
-          <button type="button" class="adm733-seg-btn ${seg === 'PARTNER' ? 'active' : ''}" onclick="window.setDmSegmentV733('PARTNER')">🤝 Partner & Franchise (148)</button>
-        </div>
-        <select class="filter700-select" style="min-width:240px;padding:6px 10px;font-size:12px;" onchange="window.selectDmBranchV700(this.value)">
-          ${(dm.branchSelectorList || []).map(b => `<option value="${esc(b.branch)}" ${b.branch === fb.branch ? 'selected' : ''}>${b.isBrandOwned ? '🏢' : '🤝'} ${esc(b.branch)} (⭐ ${b.rating})</option>`).join('')}
-        </select>
-      </div>` : '';
+    // v11.3.1: DM uses the single unified branch filter inside Focus Today (no duplicate .adm733-branch-bar)
+    const segFilterHtml = '';
 
     container.innerHTML = `
       ${segFilterHtml}
@@ -19374,58 +19380,46 @@ async function renderInfraStage(stage) {
     if (strip.getAttribute('data-v1063-sig') === sig) return;
     strip.setAttribute('data-v1063-sig', sig);
 
-    const guideBtnHtml = screenKey
-      ? `<button type="button" id="smyk1063GuideBtn" class="btn700 btn700-soft smyk1063-pill-btn" onclick="window.open60sGuideDrawerV1063('${esc1063(screenKey)}')">🎬 Guide</button>`
-      : '';
-    const toggleBtnHtml = `<button type="button" id="smyk1063StripToggleBtn" class="btn700 btn700-soft smyk1063-pill-btn" style="padding:4px 10px;font-size:11.5px;" onclick="window.toggleMyTodayStripModeV1064()">${compact ? '▾ Expand' : '▴ Compact'}</button>`;
-    const viewer1130 = (window.STATE && window.STATE.bootstrap && window.STATE.bootstrap.viewer) || {};
+    // v11.3.1: Single Unified Branch Filter (merges All Authorized Branches + Brand-Owned/Partners + Specific Branch Jump)
+    const bs1131 = (window.STATE && window.STATE.bootstrap) || {};
+    const viewer1130 = bs1131.viewer || {};
+    const det1131 = Array.isArray(bs1131.allBranchesDetailed) ? bs1131.allBranchesDetailed : [];
+    const boList1131 = det1131.filter(x => x.isBrandOwned);
+    const prList1131 = det1131.filter(x => !x.isBrandOwned);
+    const cnts1131 = bs1131.adminBranchCounts || { total: det1131.length || 160, brandOwned: boList1131.length || 27, partner: prList1131.length || 133 };
     const branches1130 = Array.isArray(viewer1130.allowedBranches) && viewer1130.allowedBranches.length
       ? viewer1130.allowedBranches
-      : (((window.STATE && window.STATE.bootstrap && window.STATE.bootstrap.allBranchesList) || []).slice(0, 40));
-    const selBr1130 = String((window.STATE && window.STATE.selectedBranch) || 'ALL');
-    const branchSelectHtml1130 = `<select id="smyk1130FocusBranchSelect" aria-label="Filter Branch" onchange="if(window.STATE){window.STATE.selectedBranch=this.value;if(typeof window.renderActiveStage==='function')window.renderActiveStage();}">
-      <option value="ALL" ${selBr1130 === 'ALL' ? 'selected' : ''}>All Authorized Branches</option>
-      ${branches1130.filter(b => String(b).toUpperCase() !== 'ALL').map(b => `<option value="${esc1063(b)}" ${selBr1130 === b ? 'selected' : ''}>${esc1063(b)}</option>`).join('')}
-    </select>`;
+      : ((bs1131.allBranchesList || []).slice(0, 60));
+    const selBr1130 = String((window.STATE && (window.STATE.adminBranchScope || window.STATE.selectedBranch)) || 'ALL');
+    const canScopeAll1131 = Boolean(viewer1130.canViewAllBranches);
+    const branchSelectHtml1130 = canScopeAll1131
+      ? `<select id="smyk1130FocusBranchSelect" aria-label="Unified Branch Filter" onchange="if(window.STATE){window.STATE.selectedBranch=this.value;}if(typeof window.setAdminBranchScopeV733==='function'){window.setAdminBranchScopeV733(this.value);}else if(typeof window.renderActiveStage==='function'){window.renderActiveStage();}">
+          <option value="ALL" ${selBr1130 === 'ALL' ? 'selected' : ''}>🌐 All Authorized Branches (${cnts1131.total})</option>
+          <option value="BRAND_OWNED" ${selBr1130 === 'BRAND_OWNED' ? 'selected' : ''}>🏢 Brand-Owned Only (${cnts1131.brandOwned})</option>
+          <option value="PARTNER" ${selBr1130 === 'PARTNER' ? 'selected' : ''}>🤝 Partners &amp; Franchise (${cnts1131.partner})</option>
+          ${boList1131.length ? `<optgroup label="🏢 Brand-Owned Centers (${boList1131.length})">${boList1131.map(b => `<option value="${esc1063(b.branch)}" ${selBr1130 === b.branch ? 'selected' : ''}>🏢 ${esc1063(b.branch)}</option>`).join('')}</optgroup>` : ''}
+          ${prList1131.length ? `<optgroup label="🤝 Partner &amp; Franchise (${prList1131.length})">${prList1131.map(b => `<option value="${esc1063(b.branch)}" ${selBr1130 === b.branch ? 'selected' : ''}>🤝 ${esc1063(b.branch)}</option>`).join('')}</optgroup>` : ''}
+        </select>`
+      : `<select id="smyk1130FocusBranchSelect" aria-label="Unified Branch Filter" onchange="if(window.STATE){window.STATE.selectedBranch=this.value;}if(typeof window.setAdminBranchScopeV733==='function'){window.setAdminBranchScopeV733(this.value);}else if(typeof window.renderActiveStage==='function'){window.renderActiveStage();}">
+          <option value="ALL" ${selBr1130 === 'ALL' ? 'selected' : ''}>🌐 All Authorized Branches</option>
+          ${branches1130.filter(b => String(b).toUpperCase() !== 'ALL').map(b => `<option value="${esc1063(b)}" ${selBr1130 === b ? 'selected' : ''}>${esc1063(b)}</option>`).join('')}
+        </select>`;
 
-    // v11.3.0: Never render duplicate 10777 Chat button when #smyk10777TopNavBtn is already visible in header!
+    // v11.3.0/v11.3.1: Never render duplicate 10777 Chat button when #smyk10777TopNavBtn is already visible in header!
     const hasTop10777 = Boolean(document.getElementById('smyk10777TopNavBtn'));
-    const filteredQuickActions = (d.quickActions || []).filter(qa => {
-      if (hasTop10777 && (/10777/i.test(String(qa.label || '')) || /10777/i.test(String(qa.action || '')))) return false;
-      return true;
-    }).slice(0, 1);
+    void hasTop10777;
 
-    const inlineChipsHtml = `<div class="smyk1063-inline-chips">${d.cards.slice(0, 3).map(c => `
-      <button type="button" class="smyk1063-inline-chip" style="border-left:3px solid ${esc1063(c.accent || '#6D5DFB')};" onclick="if(window.navV700)window.navV700('${esc1063(c.jumpTab)}', ${c.jumpSubTab ? `'${esc1063(c.jumpSubTab)}'` : 'undefined'})">
-        <span>${esc1063(c.title)}</span>
-        <strong style="color:${esc1063(c.accent || '#6D5DFB')};">${esc1063(c.displayValue != null ? c.displayValue : Number(c.count || 0).toLocaleString('en-IN'))}</strong>
-      </button>
-    `).join('')}</div>`;
-
-    const isDark1145 = document.documentElement.getAttribute('data-theme') === 'dark';
-    const curDens1145 = document.documentElement.getAttribute('data-zen-density') === 'compact' ? 'compact' : 'comfort';
-    const eyeComfortControls1145 = `
-      <div id="smyk1145DensityToggle" class="smyk1145-density-seg" title="Switch table density (Comfort | Compact)">
-        <button type="button" class="smyk1145-density-btn ${curDens1145 === 'comfort' ? 'active' : ''}" data-density="comfort" onclick="window.setTableDensityV1145('comfort')">Comfort</button>
-        <button type="button" class="smyk1145-density-btn ${curDens1145 === 'compact' ? 'active' : ''}" data-density="compact" onclick="window.setTableDensityV1145('compact')">Compact</button>
-      </div>
-      <button type="button" id="smyk1145DarkToggleBtn" class="smyk1145-ctrl-pill" onclick="window.toggleEyeComfortDarkV1145()" title="Toggle 12-Hour Eye-Comfort Dark Mode">${isDark1145 ? '☀️ Warm Light' : '🌙 Eye-Comfort Dark'}</button>
-    `;
-
+    // v11.3.1: Zero duplicate inline stat pills next to Focus Today, zero Franchise Onboarding/Guide/Expand clutter,
+    // and Comfort|Compact + 🌙 Eye-Comfort Dark live cleanly inside the MM Manish ▾ profile dropdown!
     strip.innerHTML = `
       <div class="smyk1130-focus-top">
         <div class="smyk1130-focus-title-group">
           <span class="smyk1130-focus-badge">✨ Focus Today · ${esc1063(d.persona.replace('_', ' '))}</span>
-          ${inlineChipsHtml}
           <span class="smyk1063-date-lbl" style="font-size:11.5px;white-space:nowrap;">${esc1063(d.istDate)}</span>
           <span id="smyk1160LedgerMirrorBadge" style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:rgba(16,185,129,0.12);color:#047857;white-space:nowrap;">🛡️ PG Master Ledger: LIVE | Sheet Mirror: SYNCED</span>
         </div>
         <div class="smyk1130-focus-controls">
           ${branchSelectHtml1130}
-          ${eyeComfortControls1145}
-          ${filteredQuickActions.map(qa => `<button type="button" class="btn700 btn700-emerald smyk1063-pill-btn" onclick="window.handleMyTodayQuickActionV1063('${esc1063(qa.action)}')">${esc1063(qa.label)}</button>`).join('')}
-          ${guideBtnHtml}
-          ${toggleBtnHtml}
         </div>
       </div>
       <div class="smyk1063-today-grid">

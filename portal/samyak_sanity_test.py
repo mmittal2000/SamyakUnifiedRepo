@@ -18352,45 +18352,53 @@ class SanityRunner:
             html_s = html_b.decode("utf-8", errors="ignore") if st_html == 200 else ""
             nav_m = re.search(r'<nav[^>]*id="smyk700TopNavBar"[^>]*>(.*?)</nav>', html_s, re.S)
             nav_btn_cnt = len(re.findall(r'<button\b', nav_m.group(1))) if nav_m else 99
+            admin_in_nav = bool(nav_m and 'data-tab="ADMIN"' in nav_m.group(1))
+            right_m = re.search(r'<div class="smyk700-hdr-right">(.*?)</div>', html_s, re.S)
+            chat_in_right = bool(right_m and 'smyk10777TopNavBtn' in right_m.group(1) and '#25D366' in right_m.group(1))
             self.record(
                 "G102-V1130-ZEN-FOCUS-UI-ZERO-OVERLAP",
-                "Live SSR Shell Loads v11.3.0 Zen CSS & <=5 Primary Top-Nav Links",
-                st_html == 200 and "samyak-v1130-zen-focus.css" in html_s and nav_btn_cnt <= 5,
-                f"html={st_html}, navBtns={nav_btn_cnt}",
+                "Live SSR Shell Loads v11.3.1 Zen CSS, Restores Admin in <=5 Top-Nav & Places 10777 Chat in Right Utility Cluster",
+                st_html == 200 and "samyak-v1130-zen-focus.css" in html_s and nav_btn_cnt <= 5 and admin_in_nav and chat_in_right,
+                f"html={st_html}, navBtns={nav_btn_cnt}, adminInNav={admin_in_nav}, chatInRight={chat_in_right}",
                 (time.time() - t102_1) * 1000.0,
             )
 
-            # 102.2 Live Zen CSS serves Warm Alabaster/Eye-Comfort Palette, Plus Jakarta Sans, Indigo-Rose #6D5DFB/#E0569C, Mint #10B981, Header Flex Lock & Mobile 4-Tab Bar
+            # 102.2 Live Zen CSS serves Eye-Comfort Palette, Clutter Suppression & Profile Dropdown
             t102_2 = time.time()
-            st_css, _, css_b, _ = self.http_get("/portal-cdn/v260/samyak-v1130-zen-focus.css?v=11450")
+            st_css, _, css_b, _ = self.http_get("/portal-cdn/v260/samyak-v1130-zen-focus.css?v=11310")
             css_s = css_b.decode("utf-8", errors="ignore") if st_css == 200 else ""
-            css_ok = all(tok in css_s for tok in ("#F4F2EE", "Plus Jakarta Sans", "#6D5DFB", "#E0569C", "#10B981", "#smyk1130MobileBottomNav", "data-zen-label", "min-height: 44px", "#smyk970QuickLeadPlusBtn"))
+            css_ok = all(tok in css_s for tok in ("#F4F2EE", "Plus Jakarta Sans", "#6D5DFB", "#E0569C", "#10B981", "#smyk1130MobileBottomNav", "data-zen-label", "min-height: 44px", "#smyk970QuickLeadPlusBtn", "#smyk1010FabStrip", ".smyk1063-inline-chips", "#smyk733AdminBranchBar", ".smyk1131-profile-dropdown"))
             self.record(
                 "G102-V1130-ZEN-FOCUS-UI-ZERO-OVERLAP",
-                "Live v11.3.0 Zen CSS Serves Warm Porcelain Palette, Zero-Collision Flex Header & Mobile 4-Tab Thumb Bar",
+                "Live v11.3.1 Zen CSS Suppresses Floating Pills, Duplicate Branch/Stat Strips & Styles Profile Dropdown",
                 st_css == 200 and css_ok,
                 f"css={st_css}, bytes={len(css_b)}, tokensOk={css_ok}",
                 (time.time() - t102_2) * 1000.0,
             )
 
-            # 102.3 Live v700 & v910 JS Enforce <=5 Top Nav, Focus Header + Branch Filter, Zero Dup 10777 & No Leads Kit on CMD Home
+            # 102.3 Live v700, v910 & v997 JS Enforce Admin Nav, Unified Branch Filter, Profile Dropdown & No v9.9.7 Banner on Leads/Franchise
             t102_3 = time.time()
-            st_j7, _, j7_b, _ = self.http_get("/portal-cdn/v260/samyak-v700-apple-os.js?v=9700&b=9998&z=1001&r=11300")
+            st_j7, _, j7_b, _ = self.http_get("/portal-cdn/v260/samyak-v700-apple-os.js?v=9700&b=9998&z=1001&r=11310")
             j7_s = j7_b.decode("utf-8", errors="ignore") if st_j7 == 200 else ""
-            st_j9, _, j9_b, _ = self.http_get("/portal-cdn/v260/samyak-v910-clean-topbar-10rows-muse-voice-gbp.js?v=9700&b=9998&r=11300")
+            st_j9, _, j9_b, _ = self.http_get("/portal-cdn/v260/samyak-v910-clean-topbar-10rows-muse-voice-gbp.js?v=9700&b=9998&r=11310")
             j9_s = j9_b.decode("utf-8", errors="ignore") if st_j9 == 200 else ""
+            st_j997, _, j997_b, _ = self.http_get("/portal-cdn/v260/samyak-v997-unified-growth-engine.js?v=9970&b=9998&r=11310")
+            j997_s = j997_b.decode("utf-8", errors="ignore") if st_j997 == 200 else ""
             js_ok = (
                 "data-v1130-zen-max5" in j7_s
                 and "smyk1130FocusBranchSelect" in j7_s
+                and "toggleProfileDropdownV1131" in j7_s
                 and "isExecOrBackoffice" in j7_s
                 and "mountMobileThumbBarAndTableCardsV1130" in j7_s
                 and "maxCoreSlots910" in j9_s
+                and "id: 'ADMIN', label: 'Admin'" in j9_s
+                and "!UI997.releaseInfoOpen" in j997_s
             )
             self.record(
                 "G102-V1130-ZEN-FOCUS-UI-ZERO-OVERLAP",
-                "Live v700/v910 Bundles Enforce <=5 Nav Cap, Single Focus Header, Exec Home Declutter & Mobile Cards",
-                st_j7 == 200 and st_j9 == 200 and js_ok,
-                f"v700={st_j7}, v910={st_j9}, jsOk={js_ok}",
+                "Live v700/v910/v997 Bundles Enforce Admin Top Nav, 1 Unified Branch Filter, Profile Dropdown & Zero v9.9.7 Clutter",
+                st_j7 == 200 and st_j9 == 200 and st_j997 == 200 and js_ok,
+                f"v700={st_j7}, v910={st_j9}, v997={st_j997}, jsOk={js_ok}",
                 (time.time() - t102_3) * 1000.0,
             )
         except Exception as e102:
@@ -18647,16 +18655,16 @@ class SanityRunner:
             f"htmlStatus={st_h}, museJsStatus={st_m}, bytes={len(body_m or b'')}",
         )
 
-        # 93.2 4 Skins, 3 Modes, 6 Idle Activities, 5 Emotional States, Nickname, Web Audio Chimes & Drag-to-Snap
-        skins_ok = all(k in muse_js for k in ["Mochi Cloud", "Agrippa Bunny-Bear", "Starlight Kitty", "Sage Owl"])
-        modes_ok = all(k in muse_js for k in ["Standard", "Mini Peek", "Quiet", "samyak_muse_v1080_prefs", "AudioContext", "snapCorner"])
+        # 93.2 4 3D-Shaded Skins, 3 Modes, 6 Idle Activities, 5 Emotional States, 128px Portrait & Zero Floating Pills
+        skins_ok = all(k in muse_js for k in ["Mochi Cloud", "Agrippa Bunny-Bear", "Starlight Kitty", "Sage Owl", "radialGradient", "smykMuse1080PortraitSvg", "data-bridge=\"howto\"", "data-bridge=\"voice_issue\""])
+        modes_ok = all(k in muse_js for k in ["Standard", "Mini Peek", "Quiet", "samyak_muse_v1080_prefs", "AudioContext", "snapCorner", "background: transparent; box-shadow: none;"])
         acts_ok = all(k in muse_js for k in ["sipping_chai", "mini_laptop", "reading_watering", "peeking", "evening_stretch", "reminder_bell"])
         moods_ok = all(k in muse_js for k in ["listening", "thinking", "speaking", "error_empathy", "celebrate"])
         self.record(
             "G93-V1080-MUSE",
-            "4 Pastel SVG Skins, 3 Modes, 6 Idle Activities, 5 Moods, Web Audio Chimes & Drag-to-Snap Verified",
+            "v11.3.1 3D-Shaded Muse (4 Skins, 128px Live Portrait, Transparent Pod, Zero Floating Pills, 6 Activities, 5 Moods) Verified",
             skins_ok and modes_ok and acts_ok and moods_ok,
-            f"skins={skins_ok}, modes={modes_ok}, activities={acts_ok}, moods={moods_ok}",
+            f"skins3d={skins_ok}, modes={modes_ok}, activities={acts_ok}, moods={moods_ok}",
         )
 
         # 93.3 RBAC-Safe Screen/Error Observer (10-slot ring buffer), 5 Intents, [Take Me There] 3s Spotlight & Zero-Overlap Guard

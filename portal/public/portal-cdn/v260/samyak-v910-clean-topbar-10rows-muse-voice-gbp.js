@@ -129,8 +129,9 @@
         : (isCmd910 || bootV910.isSubAdmin || isFranTeamOnly910 || isPartner)
     );
 
-    // v11.3.0 Zen & Focus: Strictly MAX 5 visible top-bar links per role (including Menu ▾ + optional 10777 Chat)
-    const maxCoreSlots910 = show10777Chat910 ? 3 : 4;
+    // v11.3.1 Zen & Focus: Primary 5-item top nav for CMD/Admin: Leads | Students | Franchise | Admin | Menu ▾
+    // 10777 Chat (#25D366 WhatsApp icon) moves cleanly into the right utility cluster next to Search ⌘K & Actions!
+    const maxCoreSlots910 = 4;
     const isSub910 = Boolean(bootV910.isSubAdmin);
     const isAccOnly910 = Boolean(!isCmd910 && !isSub910 && !isPartner && !isFranTeamOnly910 && (bootV910.isAccounts || bootV910.isAudit));
     const pills = [];
@@ -146,31 +147,55 @@
     } else {
       pills.push({ id: 'LEADS', label: 'Leads' });
       pills.push({ id: 'STUDENTS', label: 'Students' });
-      if (isCmd910 || isSub910) pills.push({ id: 'FRANCHISE', label: 'Franchise' });
+      if (isCmd910 || isSub910) {
+        pills.push({ id: 'FRANCHISE', label: 'Franchise' });
+        pills.push({ id: 'ADMIN', label: 'Admin' });
+      }
     }
     const finalPills910 = pills.slice(0, maxCoreSlots910);
 
-    const desiredSig = finalPills910.map((p) => `${p.id}:${activeTab === p.id ? '1' : '0'}`).join('|') + `|CHAT:${show10777Chat910 ? '1' : '0'}`;
+    const desiredSig = finalPills910.map((p) => `${p.id}:${activeTab === p.id ? '1' : '0'}`).join('|') + `|CHAT_R:${show10777Chat910 ? '1' : '0'}`;
+    const waSvg910 = '<svg class="smyk1145-wa-svg" viewBox="0 0 32 32" width="16" height="16" aria-hidden="true"><path fill="#25D366" d="M16 2.5C8.55 2.5 2.5 8.46 2.5 15.8c0 2.58.75 5.08 2.16 7.22L3 29.5l6.7-1.74A13.62 13.62 0 0 0 16 29.1c7.45 0 13.5-5.96 13.5-13.3C29.5 8.46 23.45 2.5 16 2.5z"/><path fill="#ffffff" d="M22.42 19.35c-.31-.16-1.85-.91-2.14-1.01-.29-.11-.5-.16-.71.16-.21.31-.81 1.01-.99 1.22-.18.21-.37.24-.68.08-.31-.16-1.32-.48-2.51-1.54-.93-.82-1.56-1.84-1.74-2.15-.18-.31-.02-.48.14-.64.14-.14.31-.37.47-.55.16-.18.21-.31.31-.52.1-.21.05-.39-.03-.55-.08-.16-.71-1.71-.97-2.34-.26-.62-.52-.54-.71-.55h-.6c-.21 0-.55.08-.84.39-.29.31-1.1 1.07-1.1 2.61s1.13 3.03 1.29 3.24c.16.21 2.22 3.39 5.38 4.75.75.32 1.34.52 1.8.66.76.24 1.44.21 1.99.13.61-.09 1.85-.76 2.11-1.49.26-.73.26-1.36.18-1.49-.08-.13-.29-.21-.6-.37z"/></svg>';
     if (nav.getAttribute('data-v910-pills-sig') !== desiredSig) {
       nav.setAttribute('data-v910-pills-sig', desiredSig);
-      const waSvg910 = '<svg class="smyk1145-wa-svg" viewBox="0 0 32 32" width="16" height="16" aria-hidden="true"><path fill="#25D366" d="M16 2.5C8.55 2.5 2.5 8.46 2.5 15.8c0 2.58.75 5.08 2.16 7.22L3 29.5l6.7-1.74A13.62 13.62 0 0 0 16 29.1c7.45 0 13.5-5.96 13.5-13.3C29.5 8.46 23.45 2.5 16 2.5z"/><path fill="#ffffff" d="M22.42 19.35c-.31-.16-1.85-.91-2.14-1.01-.29-.11-.5-.16-.71.16-.21.31-.81 1.01-.99 1.22-.18.21-.37.24-.68.08-.31-.16-1.32-.48-2.51-1.54-.93-.82-1.56-1.84-1.74-2.15-.18-.31-.02-.48.14-.64.14-.14.31-.37.47-.55.16-.18.21-.31.31-.52.1-.21.05-.39-.03-.55-.08-.16-.71-1.71-.97-2.34-.26-.62-.52-.54-.71-.55h-.6c-.21 0-.55.08-.84.39-.29.31-1.1 1.07-1.1 2.61s1.13 3.03 1.29 3.24c.16.21 2.22 3.39 5.38 4.75.75.32 1.34.52 1.8.66.76.24 1.44.21 1.99.13.61-.09 1.85-.76 2.11-1.49.26-.73.26-1.36.18-1.49-.08-.13-.29-.21-.6-.37z"/></svg>';
-      const chatPinHtml = show10777Chat910
-        ? `<button type="button" id="smyk10777TopNavBtn" class="smyk700-dock-item smyk910-top-pill smyk1050-wa-pill" data-tab="CHAT_10777" data-tab-id="CHAT_10777" title="10777 WhatsApp Chat Inbox (+91 74138 10777)" onclick="if(window.open10777ChatInboxV10777)window.open10777ChatInboxV10777()">${waSvg910}<span>10777 Chat</span></button>`
-        : '';
       const topIds910 = finalPills910.map((p) => p.id);
       nav.innerHTML = finalPills910.map((p) => (
         `<button type="button" class="smyk700-dock-item smyk910-top-pill ${activeTab === p.id ? 'active' : ''}" data-tab="${p.id}" data-tab-id="${p.id}" onclick="if(window.navV700)window.navV700('${p.id}')">${esc(p.label)}</button>`
-      )).join('') + chatPinHtml +
+      )).join('') +
       `<button type="button" id="smyk710MenuBtn" class="smyk700-dock-item smyk910-top-pill ${(topIds910.indexOf(activeTab) === -1 && activeTab !== 'HOME') ? 'active' : ''}" data-tab="MENU" onclick="if(window.toggleMenuDrawerV710)window.toggleMenuDrawerV710(event)">Menu ▾</button>`;
     }
 
-    // Upgrade Right Header Utility Buttons to Compact 3-Item Zen Cluster (Search ⌘K, Actions, Profile)
+    // Upgrade Right Header Utility Buttons: 10777 Chat (#25D366), Search ⌘K, Actions, Profile
     const hdrRight = header.querySelector('.smyk700-hdr-right');
     if (hdrRight) {
       ['smyk880HinglishVideoBtn', 'smyk880GuideTopBtn', 'smyk880CareTopBtn', 'smyk890CareTopBtn', 'smyk710StreakPill', 'smyk890RupeeCashBtn', 'smyk890VideoTopBtn'].forEach((id) => {
         const el = document.getElementById(id);
         if (el) el.remove();
       });
+
+      // Keep single id="smyk10777TopNavBtn" cleanly in right utility cluster (zero duplicates in nav)
+      let chatBtnRight = document.getElementById('smyk10777TopNavBtn');
+      if (show10777Chat910) {
+        if (!chatBtnRight) {
+          chatBtnRight = document.createElement('button');
+          chatBtnRight.type = 'button';
+          chatBtnRight.id = 'smyk10777TopNavBtn';
+          chatBtnRight.setAttribute('data-tab', 'CHAT_10777');
+          chatBtnRight.setAttribute('data-tab-id', 'CHAT_10777');
+          chatBtnRight.title = '10777 WhatsApp Chat Inbox (+91 74138 10777)';
+          chatBtnRight.onclick = () => { if (window.open10777ChatInboxV10777) window.open10777ChatInboxV10777(); };
+          chatBtnRight.innerHTML = `${waSvg910}<span>10777 Chat</span>`;
+        }
+        chatBtnRight.className = 'smyk910-hdr-util-pill smyk1050-wa-pill';
+        chatBtnRight.style.display = '';
+        if (chatBtnRight.parentNode !== hdrRight) {
+          const spotFirst = document.getElementById('smyk760SpotlightBtn');
+          if (spotFirst && spotFirst.parentNode === hdrRight) hdrRight.insertBefore(chatBtnRight, spotFirst);
+          else hdrRight.insertBefore(chatBtnRight, hdrRight.firstChild);
+        }
+      } else if (chatBtnRight) {
+        chatBtnRight.style.display = 'none';
+      }
 
       let actQuick = document.getElementById('smyk910HdrActionsPill');
       if (!actQuick) {

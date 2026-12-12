@@ -240,12 +240,9 @@
     if (!forceRefresh && (Date.now() - (window.__smyk940LastTypingTs || 0)) < 4000) return;
     var ctx = getViewerContext997();
     var existing = document.getElementById('smyk997GrowthStudioCard');
-    if (ctx.isPartner) {
-      if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
-      return;
-    }
-    var eligibleTabs = { LEADS: 1, FRANCHISE: 1, ADMIN: 1, DM: 1 };
-    if (!eligibleTabs[ctx.activeTab]) {
+    // v11.3.1 Zen & Focus: Hide legacy v9.9.7 Phased Rollout banner from Leads, Franchise, Students & Home top views.
+    // Only render when explicitly requested inside Admin -> Release Info (UI997.releaseInfoOpen === true).
+    if (ctx.isPartner || !UI997.releaseInfoOpen || ctx.activeTab !== 'ADMIN') {
       if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
       return;
     }
@@ -274,6 +271,12 @@
   }
 
   window.SamyakGrowthV997 = {
+    openReleaseInfo: async function () {
+      UI997.releaseInfoOpen = true;
+      UI997.expanded = true;
+      if (!UI997.statusCache) await hydrateStudioData997();
+      mountGrowthStudioIfEligible997(true);
+    },
     toggleExpand: async function () {
       UI997.expanded = !UI997.expanded;
       if (UI997.expanded && !UI997.statusCache) await hydrateStudioData997();

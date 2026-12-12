@@ -433,15 +433,36 @@ html[data-theme="dark"] #smyk700TopNavBar {
   box-shadow: 0 3px 10px rgba(109, 93, 251, 0.28) !important;
 }
 
-/* Single Clean 10777 Chat Pill (if shown in nav) — Zen Mint-Sage Accent */
+/* Single Clean 10777 Chat Pill (Right Utility Cluster) — WhatsApp #25D366 Accent */
+#smyk700AppleHeader #smyk10777TopNavBtn,
 #smyk700TopNavBar #smyk10777TopNavBtn {
-  background: rgba(16, 185, 129, 0.10) !important;
+  height: 36px !important;
+  min-height: 36px !important;
+  padding: 0 11px !important;
+  border-radius: 999px !important;
+  background: rgba(37, 211, 102, 0.12) !important;
   color: #047857 !important;
-  border-color: rgba(16, 185, 129, 0.25) !important;
+  border: 1px solid rgba(37, 211, 102, 0.34) !important;
+  font-size: 12.2px !important;
+  font-weight: 700 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+  cursor: pointer !important;
 }
+#smyk700AppleHeader #smyk10777TopNavBtn:hover,
 #smyk700TopNavBar #smyk10777TopNavBtn:hover {
-  background: var(--zen-mint) !important;
+  background: #25D366 !important;
   color: #FFFFFF !important;
+  border-color: #25D366 !important;
+}
+html[data-theme="dark"] #smyk700AppleHeader #smyk10777TopNavBtn {
+  background: rgba(37, 211, 102, 0.16) !important;
+  color: #6EE7B7 !important;
+  border-color: rgba(37, 211, 102, 0.36) !important;
 }
 
 /* Move Help, Automation, +Lead & extra clutter OUT of top bar into Menu ▾ drawer so nav stays <= 5 links */
@@ -523,16 +544,101 @@ html[data-theme="dark"] #smyk700TopNavBar {
   flex-shrink: 0 !important;
 }
 
-/* 3. KILL 4-ROW TOOLBAR STACK ABOVE THE FOLD -> SINGLE SLEEK ZEN FOCUS HEADER */
+/* 3. KILL 4-ROW TOOLBAR STACK ABOVE THE FOLD + v11.3.1 CLUTTER & OVERLAP SUPPRESSION */
 #smyk1061StaticRibbonHost,
 #smyk1047PriorityBar,
-#smyk1047PriorityBar.smyk1064-collapsed {
+#smyk1047PriorityBar.smyk1064-collapsed,
+#smyk1010FabStrip,
+.smyk1010-fab-strip,
+#smyk982BuddyQuickHoverActions,
+#smyk1040AskBuddyHdrBtn,
+#smyk1040SamyakCorpHdrBtn,
+.smyk1063-inline-chips,
+#smyk733AdminBranchBar,
+#smyk733MultiBranchBar,
+.adm733-branch-bar,
+body[data-mod-theme="LEADS"] #smyk997GrowthStudioCard,
+body[data-mod-theme="FRANCHISE"] #smyk997GrowthStudioCard,
+body[data-mod-theme="STUDENTS"] #smyk997GrowthStudioCard,
+body[data-mod-theme="HOME"] #smyk997GrowthStudioCard {
   display: none !important;
   height: 0 !important;
   min-height: 0 !important;
   padding: 0 !important;
   margin: 0 !important;
   border: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+/* Slim Focus Today on working sub-tabs (Leads / Students / Franchise / Admin) */
+#smyk1063MyTodayStrip.is-compact {
+  padding: 10px 16px !important;
+  margin-bottom: 12px !important;
+}
+#smyk1063MyTodayStrip.is-compact .smyk1063-today-grid {
+  display: none !important;
+}
+
+/* v11.3.1 Profile Dropdown (MM Manish ▾) — Hosts Comfort|Compact & 🌙 Eye-Comfort Dark */
+.smyk1131-profile-dropdown {
+  position: fixed !important;
+  top: 58px !important;
+  right: 16px !important;
+  z-index: 99990 !important;
+  width: 268px !important;
+  background: var(--zen-surface, #FCFBF9) !important;
+  color: var(--zen-ink, #18181B) !important;
+  border: 1px solid var(--zen-border-strong, #D4D0C8) !important;
+  border-radius: 16px !important;
+  box-shadow: 0 18px 44px rgba(15, 23, 42, 0.16) !important;
+  padding: 12px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 10px !important;
+}
+html[data-theme="dark"] .smyk1131-profile-dropdown {
+  background: #1F2128 !important;
+  color: #F4F4F5 !important;
+  border-color: #323542 !important;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.5) !important;
+}
+.smyk1131-pd-hdr {
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--zen-border, #E2DFD9);
+}
+.smyk1131-pd-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.smyk1131-pd-lbl {
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--zen-ink-muted, #52525B);
+}
+.smyk1131-pd-btn {
+  width: 100%;
+  text-align: left;
+  padding: 8px 11px;
+  border-radius: 10px;
+  border: 1px solid var(--zen-border, #E2DFD9);
+  background: var(--zen-bg, #F4F2EE);
+  color: var(--zen-ink, #18181B);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.smyk1131-pd-btn:hover {
+  border-color: var(--zen-indigo, #6D5DFB);
+  color: var(--zen-indigo, #6D5DFB);
+}
+html[data-theme="dark"] .smyk1131-pd-btn {
+  background: #272A34;
+  color: #F4F4F5;
+  border-color: #3F4354;
 }
 
 #smyk700AppleOsStage {

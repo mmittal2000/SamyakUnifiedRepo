@@ -24,53 +24,77 @@
       id: 'mochi_cloud',
       label: 'Mochi Cloud',
       emoji: '☁️',
-      bodyTop: '#FFFDF9',
-      bodyBot: '#EFEAFF',
-      stroke: '#C4B5FD',
-      blush: '#FDA4AF',
+      bodyHighlight: '#FFFFFF',
+      bodyTop: '#F8F5FF',
+      bodyMid: '#E6DFFF',
+      bodyBot: '#C9BDFD',
+      rimLight: '#FFE4F3',
+      stroke: '#9D8CF5',
+      blush: '#FB7185',
       accent: '#6D5DFB',
-      earFill: '#F5F3FF',
+      earFill: '#EFEAFF',
       innerEar: '#FBCFE8',
-      tagline: 'Soft pastel cloud spirit'
+      irisTop: '#7C6EFB',
+      irisMid: '#4338CA',
+      irisDeep: '#1E1B4B',
+      tagline: 'Soft 3D cloud spirit'
     },
     agrippa_bunny_bear: {
       id: 'agrippa_bunny_bear',
       label: 'Agrippa Bunny-Bear',
       emoji: '🐰',
-      bodyTop: '#FFF6EC',
-      bodyBot: '#FFE4EC',
-      stroke: '#F9A8D4',
-      blush: '#FB7185',
+      bodyHighlight: '#FFFDF9',
+      bodyTop: '#FFF2E6',
+      bodyMid: '#FFD6E5',
+      bodyBot: '#F7B4CD',
+      rimLight: '#FFF5EB',
+      stroke: '#E489B3',
+      blush: '#F43F5E',
       accent: '#E0569C',
-      earFill: '#FFEBD6',
-      innerEar: '#F9A8D4',
-      tagline: 'Cozy bunny-bear desk buddy'
+      earFill: '#FFE4D0',
+      innerEar: '#F48FB1',
+      irisTop: '#F472B6',
+      irisMid: '#BE185D',
+      irisDeep: '#4C0519',
+      tagline: 'Cozy 3D bunny-bear buddy'
     },
     starlight_kitty: {
       id: 'starlight_kitty',
       label: 'Starlight Kitty',
       emoji: '🐱',
-      bodyTop: '#F5F3FF',
-      bodyBot: '#FCE7F3',
-      stroke: '#A78BFA',
-      blush: '#F472B6',
+      bodyHighlight: '#FFFFFF',
+      bodyTop: '#F3EEFF',
+      bodyMid: '#E4D4FE',
+      bodyBot: '#D8B4FE',
+      rimLight: '#FDE68A',
+      stroke: '#9368F0',
+      blush: '#EC4899',
       accent: '#7C3AED',
-      earFill: '#EDE9FE',
+      earFill: '#E9D5FF',
       innerEar: '#F9A8D4',
-      tagline: 'Twinkling starry kitty helper'
+      irisTop: '#A855F7',
+      irisMid: '#6D28D9',
+      irisDeep: '#2E1065',
+      tagline: 'Twinkling 3D starry kitty'
     },
     sage_owl: {
       id: 'sage_owl',
       label: 'Sage Owl',
       emoji: '🦉',
+      bodyHighlight: '#FFFFFF',
       bodyTop: '#ECFDF5',
-      bodyBot: '#E0F2FE',
-      stroke: '#6EE7B7',
-      blush: '#FDBA74',
+      bodyMid: '#C7F5E3',
+      bodyBot: '#99E6CC',
+      rimLight: '#FEF3C7',
+      stroke: '#34B38A',
+      blush: '#FB923C',
       accent: '#10B981',
-      earFill: '#D1FAE5',
-      innerEar: '#A7F3D0',
-      tagline: 'Calm scholar owl mentor'
+      earFill: '#A7F3D0',
+      innerEar: '#6EE7B7',
+      irisTop: '#34D399',
+      irisMid: '#047857',
+      irisDeep: '#064E3B',
+      tagline: 'Calm 3D scholar owl mentor'
     }
   };
 
@@ -985,185 +1009,265 @@
   }
 
   // ---------------------------------------------------------------------------
-  // 6. Layered Pastel SVG Mascot Renderer (4 Skins, Blink, Cursor Eyes, Blush,
-  //    6 Idle Desk Activities, 5 Emotional States + Confetti Celebration)
+  // 6. Pixar / Meta-Muse-Inspired 3D-Shaded Layered SVG Companion Renderer
+  //    Multi-stop 3D radial gradients, rim lighting, glossy anime iris eyes with
+  //    animated dual sparkles, expressive eyebrows, morphing smiles & blush
   // ---------------------------------------------------------------------------
-  function buildMascotSvg() {
+  function buildMascotSvg(sizePx, idPrefix) {
+    var sz = Number(sizePx || 72);
+    var pfx = String(idPrefix || 'pod') + '_' + prefs.skin;
     var skin = SKINS[prefs.skin] || SKINS.mochi_cloud;
     var act = IDLE_ACTIVITIES[uiState.activityIdx % IDLE_ACTIVITIES.length];
     var mood = uiState.mood;
-    var dx = Math.max(-3.2, Math.min(3.2, uiState.eyeDx));
-    var dy = Math.max(-2.4, Math.min(2.4, uiState.eyeDy));
+    var dx = Math.max(-2.8, Math.min(2.8, uiState.eyeDx));
+    var dy = Math.max(-2.1, Math.min(2.1, uiState.eyeDy));
 
-    // Skin-specific ears / silhouette topper
+    var bodyGradId = 'smykMuse3dBody_' + pfx;
+    var earGradId = 'smykMuse3dEar_' + pfx;
+    var irisGradId = 'smykMuse3dIris_' + pfx;
+    var blushGradId = 'smykMuse3dBlush_' + pfx;
+    var rimGradId = 'smykMuse3dRim_' + pfx;
+    var shadowFilterId = 'smykMuse3dSoft_' + pfx;
+
+    // Skin-specific sculpted 3D ears / crown topper
     var earsSvg = '';
     if (skin.id === 'mochi_cloud') {
       earsSvg =
-        '<circle cx="40" cy="30" r="14" fill="' + skin.bodyTop + '" stroke="' + skin.stroke + '" stroke-width="2.2"/>' +
-        '<circle cx="60" cy="24" r="16" fill="' + skin.bodyTop + '" stroke="' + skin.stroke + '" stroke-width="2.2"/>' +
-        '<circle cx="80" cy="30" r="14" fill="' + skin.bodyTop + '" stroke="' + skin.stroke + '" stroke-width="2.2"/>' +
-        '<ellipse cx="60" cy="14" rx="12" ry="3.2" fill="none" stroke="' + skin.accent + '" stroke-width="2" opacity="0.65"/>';
+        '<circle cx="38" cy="31" r="16" fill="url(#' + bodyGradId + ')" stroke="' + skin.stroke + '" stroke-width="1.4"/>' +
+        '<circle cx="60" cy="23" r="19" fill="url(#' + bodyGradId + ')" stroke="' + skin.stroke + '" stroke-width="1.4"/>' +
+        '<circle cx="82" cy="31" r="16" fill="url(#' + bodyGradId + ')" stroke="' + skin.stroke + '" stroke-width="1.4"/>' +
+        '<ellipse cx="60" cy="11" rx="15" ry="3.8" fill="none" stroke="' + skin.accent + '" stroke-width="2.2" opacity="0.72"/>' +
+        '<circle cx="77" cy="12" r="2.2" fill="#FBBF24" class="smyk-muse-sparkle-a"/>';
     } else if (skin.id === 'agrippa_bunny_bear') {
       earsSvg =
-        '<ellipse cx="38" cy="24" rx="10" ry="20" transform="rotate(-14 38 24)" fill="' + skin.earFill + '" stroke="' + skin.stroke + '" stroke-width="2.2"/>' +
-        '<ellipse cx="38" cy="25" rx="5" ry="12" transform="rotate(-14 38 25)" fill="' + skin.innerEar + '"/>' +
-        '<ellipse cx="82" cy="24" rx="10" ry="20" transform="rotate(14 82 24)" fill="' + skin.earFill + '" stroke="' + skin.stroke + '" stroke-width="2.2"/>' +
-        '<ellipse cx="82" cy="25" rx="5" ry="12" transform="rotate(14 82 25)" fill="' + skin.innerEar + '"/>';
+        '<ellipse cx="36" cy="24" rx="11.5" ry="22" transform="rotate(-16 36 24)" fill="url(#' + earGradId + ')" stroke="' + skin.stroke + '" stroke-width="1.6"/>' +
+        '<ellipse cx="36" cy="25" rx="5.8" ry="13.5" transform="rotate(-16 36 25)" fill="' + skin.innerEar + '" opacity="0.88"/>' +
+        '<ellipse cx="84" cy="24" rx="11.5" ry="22" transform="rotate(16 84 24)" fill="url(#' + earGradId + ')" stroke="' + skin.stroke + '" stroke-width="1.6"/>' +
+        '<ellipse cx="84" cy="25" rx="5.8" ry="13.5" transform="rotate(16 84 25)" fill="' + skin.innerEar + '" opacity="0.88"/>';
     } else if (skin.id === 'starlight_kitty') {
       earsSvg =
-        '<polygon points="28,46 33,18 52,34" fill="' + skin.earFill + '" stroke="' + skin.stroke + '" stroke-width="2.2" stroke-linejoin="round"/>' +
-        '<polygon points="33,40 36,24 47,34" fill="' + skin.innerEar + '"/>' +
-        '<polygon points="92,46 87,18 68,34" fill="' + skin.earFill + '" stroke="' + skin.stroke + '" stroke-width="2.2" stroke-linejoin="round"/>' +
-        '<polygon points="87,40 84,24 73,34" fill="' + skin.innerEar + '"/>' +
-        '<polygon points="60,34 62,39 67,39 63,42 64.5,47 60,44 55.5,47 57,42 53,39 58,39" fill="#FBBF24"/>';
+        '<path d="M25 48 Q26 20 35 15 Q47 22 53 35 Z" fill="url(#' + earGradId + ')" stroke="' + skin.stroke + '" stroke-width="1.6" stroke-linejoin="round"/>' +
+        '<path d="M31 42 Q32 26 37 22 Q44 27 48 35 Z" fill="' + skin.innerEar + '" opacity="0.88"/>' +
+        '<path d="M95 48 Q94 20 85 15 Q73 22 67 35 Z" fill="url(#' + earGradId + ')" stroke="' + skin.stroke + '" stroke-width="1.6" stroke-linejoin="round"/>' +
+        '<path d="M89 42 Q88 26 83 22 Q76 27 72 35 Z" fill="' + skin.innerEar + '" opacity="0.88"/>' +
+        '<polygon points="60,29 62.2,34.5 68,35 63.5,38.8 65,44.5 60,41.2 55,44.5 56.5,38.8 52,35 57.8,34.5" fill="#FBBF24" class="smyk-muse-sparkle-a"/>';
     } else {
-      // sage_owl
       earsSvg =
-        '<path d="M30 42 Q26 22 44 31 Z" fill="' + skin.earFill + '" stroke="' + skin.stroke + '" stroke-width="2.2"/>' +
-        '<path d="M90 42 Q94 22 76 31 Z" fill="' + skin.earFill + '" stroke="' + skin.stroke + '" stroke-width="2.2"/>' +
-        '<circle cx="46" cy="58" r="12" fill="none" stroke="' + skin.accent + '" stroke-width="1.8" opacity="0.7"/>' +
-        '<circle cx="74" cy="58" r="12" fill="none" stroke="' + skin.accent + '" stroke-width="1.8" opacity="0.7"/>' +
-        '<line x1="58" y1="58" x2="62" y2="58" stroke="' + skin.accent + '" stroke-width="1.8"/>';
+        '<path d="M27 44 Q23 19 46 30 Z" fill="url(#' + earGradId + ')" stroke="' + skin.stroke + '" stroke-width="1.6"/>' +
+        '<path d="M93 44 Q97 19 74 30 Z" fill="url(#' + earGradId + ')" stroke="' + skin.stroke + '" stroke-width="1.6"/>';
     }
 
-    // Eyes (natural blink, happy ^ ^ on celebrate, empathetic brows on error_empathy, glossy cursor-tracked otherwise)
+    // Expressive eyebrows reacting to mood
+    var browsSvg = '';
+    if (mood === 'error_empathy') {
+      browsSvg =
+        '<path d="M35 45 Q43 42 50 47" fill="none" stroke="#52525B" stroke-width="2.4" stroke-linecap="round"/>' +
+        '<path d="M85 45 Q77 42 70 47" fill="none" stroke="#52525B" stroke-width="2.4" stroke-linecap="round"/>';
+    } else if (mood === 'thinking') {
+      browsSvg =
+        '<path d="M35 45 Q43 41 51 45" fill="none" stroke="#52525B" stroke-width="2.3" stroke-linecap="round"/>' +
+        '<path d="M69 47 Q77 45 85 44" fill="none" stroke="#52525B" stroke-width="2.3" stroke-linecap="round"/>';
+    } else if (mood === 'listening' || mood === 'speaking' || mood === 'celebrate') {
+      browsSvg =
+        '<path d="M35 43 Q43 38 51 43" fill="none" stroke="#52525B" stroke-width="2.2" stroke-linecap="round" opacity="0.85"/>' +
+        '<path d="M69 43 Q77 38 85 43" fill="none" stroke="#52525B" stroke-width="2.2" stroke-linecap="round" opacity="0.85"/>';
+    } else {
+      browsSvg =
+        '<path d="M37 44 Q44 41 50 44" fill="none" stroke="#64748B" stroke-width="1.9" stroke-linecap="round" opacity="0.72"/>' +
+        '<path d="M70 44 Q76 41 83 44" fill="none" stroke="#64748B" stroke-width="1.9" stroke-linecap="round" opacity="0.72"/>';
+    }
+
+    // Large glossy anime-style eyes with iris radial gradient + animated dual sparkles
     var eyesSvg = '';
     if (mood === 'celebrate') {
       eyesSvg =
-        '<path d="M39 59 Q46 51 53 59" fill="none" stroke="#18181B" stroke-width="3" stroke-linecap="round"/>' +
-        '<path d="M67 59 Q74 51 81 59" fill="none" stroke="#18181B" stroke-width="3" stroke-linecap="round"/>';
+        '<path d="M36 60 Q45 48 54 60" fill="none" stroke="#18181B" stroke-width="3.6" stroke-linecap="round"/>' +
+        '<path d="M66 60 Q75 48 84 60" fill="none" stroke="#18181B" stroke-width="3.6" stroke-linecap="round"/>' +
+        '<circle cx="45" cy="51" r="2" fill="#FBBF24" class="smyk-muse-sparkle-a"/>' +
+        '<circle cx="75" cy="51" r="2" fill="#FBBF24" class="smyk-muse-sparkle-b"/>';
     } else if (uiState.blinking) {
       eyesSvg =
-        '<path d="M39 59 Q46 62 53 59" fill="none" stroke="#18181B" stroke-width="2.6" stroke-linecap="round"/>' +
-        '<path d="M67 59 Q74 62 81 59" fill="none" stroke="#18181B" stroke-width="2.6" stroke-linecap="round"/>';
+        '<path d="M36 60 Q45 64 54 60" fill="none" stroke="#18181B" stroke-width="3" stroke-linecap="round"/>' +
+        '<path d="M66 60 Q75 64 84 60" fill="none" stroke="#18181B" stroke-width="3" stroke-linecap="round"/>';
     } else {
-      var lx = (46 + dx).toFixed(1);
-      var rx = (74 + dx).toFixed(1);
-      var ey = (58 + dy).toFixed(1);
+      var lx = (45 + dx).toFixed(1);
+      var rx = (75 + dx).toFixed(1);
+      var ey = (59 + dy).toFixed(1);
       eyesSvg =
-        '<circle cx="46" cy="58" r="8.2" fill="#FFFFFF" stroke="#E2DFD9" stroke-width="1"/>' +
-        '<circle cx="74" cy="58" r="8.2" fill="#FFFFFF" stroke="#E2DFD9" stroke-width="1"/>' +
-        '<circle class="smyk-muse-pupil" cx="' + lx + '" cy="' + ey + '" r="5.6" fill="#18181B"/>' +
-        '<circle class="smyk-muse-pupil" cx="' + rx + '" cy="' + ey + '" r="5.6" fill="#18181B"/>' +
-        '<circle cx="' + (Number(lx) - 1.9).toFixed(1) + '" cy="' + (Number(ey) - 2.1).toFixed(1) + '" r="2.2" fill="#FFFFFF"/>' +
-        '<circle cx="' + (Number(rx) - 1.9).toFixed(1) + '" cy="' + (Number(ey) - 2.1).toFixed(1) + '" r="2.2" fill="#FFFFFF"/>' +
-        '<circle cx="' + (Number(lx) + 2.0).toFixed(1) + '" cy="' + (Number(ey) + 1.8).toFixed(1) + '" r="1.0" fill="#FFFFFF" opacity="0.85"/>' +
-        '<circle cx="' + (Number(rx) + 2.0).toFixed(1) + '" cy="' + (Number(ey) + 1.8).toFixed(1) + '" r="1.0" fill="#FFFFFF" opacity="0.85"/>';
-      if (mood === 'error_empathy') {
-        eyesSvg +=
-          '<path d="M38 48 Q45 45 51 49" fill="none" stroke="#71717A" stroke-width="2.2" stroke-linecap="round"/>' +
-          '<path d="M82 48 Q75 45 69 49" fill="none" stroke="#71717A" stroke-width="2.2" stroke-linecap="round"/>';
-      }
+        // Soft eye socket rim & glossy sclera
+        '<ellipse cx="45" cy="59" rx="10.4" ry="11.2" fill="#FFFFFF" stroke="rgba(15,23,42,0.12)" stroke-width="1"/>' +
+        '<ellipse cx="75" cy="59" rx="10.4" ry="11.2" fill="#FFFFFF" stroke="rgba(15,23,42,0.12)" stroke-width="1"/>' +
+        // Multi-stop anime iris radial gradient
+        '<circle class="smyk-muse-pupil" cx="' + lx + '" cy="' + ey + '" r="7.5" fill="url(#' + irisGradId + ')"/>' +
+        '<circle class="smyk-muse-pupil" cx="' + rx + '" cy="' + ey + '" r="7.5" fill="url(#' + irisGradId + ')"/>' +
+        // Deep glossy center pupil
+        '<circle cx="' + lx + '" cy="' + ey + '" r="3.9" fill="#0F172A"/>' +
+        '<circle cx="' + rx + '" cy="' + ey + '" r="3.9" fill="#0F172A"/>' +
+        // Lower luminous iris reflection crescent
+        '<path d="M' + (Number(lx) - 3.6).toFixed(1) + ' ' + (Number(ey) + 3.4).toFixed(1) + ' Q' + lx + ' ' + (Number(ey) + 6.3).toFixed(1) + ' ' + (Number(lx) + 3.6).toFixed(1) + ' ' + (Number(ey) + 3.4).toFixed(1) + '" fill="none" stroke="rgba(255,255,255,0.68)" stroke-width="1.6" stroke-linecap="round"/>' +
+        '<path d="M' + (Number(rx) - 3.6).toFixed(1) + ' ' + (Number(ey) + 3.4).toFixed(1) + ' Q' + rx + ' ' + (Number(ey) + 6.3).toFixed(1) + ' ' + (Number(rx) + 3.6).toFixed(1) + ' ' + (Number(ey) + 3.4).toFixed(1) + '" fill="none" stroke="rgba(255,255,255,0.68)" stroke-width="1.6" stroke-linecap="round"/>' +
+        // Animated dual sparkles (main bright starlight + secondary lower twinkle)
+        '<circle class="smyk-muse-sparkle-a" cx="' + (Number(lx) - 2.6).toFixed(1) + '" cy="' + (Number(ey) - 3.0).toFixed(1) + '" r="2.9" fill="#FFFFFF"/>' +
+        '<circle class="smyk-muse-sparkle-a" cx="' + (Number(rx) - 2.6).toFixed(1) + '" cy="' + (Number(ey) - 3.0).toFixed(1) + '" r="2.9" fill="#FFFFFF"/>' +
+        '<circle class="smyk-muse-sparkle-b" cx="' + (Number(lx) + 2.8).toFixed(1) + '" cy="' + (Number(ey) + 2.2).toFixed(1) + '" r="1.4" fill="#FFFFFF" opacity="0.92"/>' +
+        '<circle class="smyk-muse-sparkle-b" cx="' + (Number(rx) + 2.8).toFixed(1) + '" cy="' + (Number(ey) + 2.2).toFixed(1) + '" r="1.4" fill="#FFFFFF" opacity="0.92"/>' +
+        // Curved anime upper lash line
+        '<path d="M34.5 55 Q45 45.5 55.2 54.5" fill="none" stroke="#18181B" stroke-width="2.4" stroke-linecap="round"/>' +
+        '<path d="M64.8 54.5 Q75 45.5 85.5 55" fill="none" stroke="#18181B" stroke-width="2.4" stroke-linecap="round"/>';
     }
 
-    // Mouth / beak
+    // Smooth morphing smiles / expressive mouths
     var mouthSvg = '';
     if (skin.id === 'sage_owl') {
-      mouthSvg = '<polygon points="56,66 64,66 60,72" fill="#F59E0B"/>';
+      mouthSvg = '<path d="M55 68 Q60 64 65 68 L60 76 Z" fill="#F59E0B" stroke="#D97706" stroke-width="1.1" stroke-linejoin="round"/>';
     } else if (mood === 'error_empathy') {
-      mouthSvg = '<path d="M54 72 Q60 67 66 72" fill="none" stroke="#3F3F46" stroke-width="2.4" stroke-linecap="round"/>';
+      mouthSvg = '<path d="M53 75 Q60 69 67 75" fill="none" stroke="#3F3F46" stroke-width="2.5" stroke-linecap="round"/>';
     } else if (mood === 'speaking' || mood === 'celebrate') {
-      mouthSvg = '<path d="M53 68 Q60 77 67 68 Z" fill="#FB7185" stroke="#3F3F46" stroke-width="1.8" stroke-linejoin="round"/>';
+      mouthSvg =
+        '<path d="M51 70 Q60 82 69 70 Z" fill="#FB7185" stroke="#3F3F46" stroke-width="1.8" stroke-linejoin="round"/>' +
+        '<path d="M55 75 Q60 79 65 75" fill="none" stroke="#FDA4AF" stroke-width="2" stroke-linecap="round"/>';
     } else if (mood === 'thinking') {
-      mouthSvg = '<circle cx="62" cy="70" r="2.8" fill="none" stroke="#3F3F46" stroke-width="2.1"/>';
+      mouthSvg = '<ellipse cx="62" cy="73" rx="3.2" ry="2.6" fill="#FDA4AF" stroke="#3F3F46" stroke-width="1.9"/>';
+    } else if (mood === 'listening') {
+      mouthSvg = '<path d="M53 71 Q60 76.5 67 71" fill="none" stroke="#3F3F46" stroke-width="2.4" stroke-linecap="round"/>';
     } else {
-      mouthSvg = '<path d="M53 68 Q56.5 72 60 68.5 Q63.5 72 67 68" fill="none" stroke="#3F3F46" stroke-width="2.2" stroke-linecap="round"/>';
+      mouthSvg = '<path d="M52 70 Q56 75.5 60 71 Q64 75.5 68 70" fill="none" stroke="#3F3F46" stroke-width="2.4" stroke-linecap="round"/>';
     }
 
-    // Kitty whiskers or Bunny-Bear cozy scarf
+    // Skin charm details (owl glasses, kitty whiskers, bunny cozy ribbon)
     var detailSvg = '';
-    if (skin.id === 'starlight_kitty') {
+    if (skin.id === 'sage_owl') {
       detailSvg =
-        '<line x1="22" y1="64" x2="34" y2="66" stroke="#A78BFA" stroke-width="1.6" stroke-linecap="round"/>' +
-        '<line x1="22" y1="70" x2="34" y2="70" stroke="#A78BFA" stroke-width="1.6" stroke-linecap="round"/>' +
-        '<line x1="98" y1="64" x2="86" y2="66" stroke="#A78BFA" stroke-width="1.6" stroke-linecap="round"/>' +
-        '<line x1="98" y1="70" x2="86" y2="70" stroke="#A78BFA" stroke-width="1.6" stroke-linecap="round"/>';
+        '<circle cx="45" cy="59" r="13.2" fill="none" stroke="' + skin.accent + '" stroke-width="1.9" opacity="0.72"/>' +
+        '<circle cx="75" cy="59" r="13.2" fill="none" stroke="' + skin.accent + '" stroke-width="1.9" opacity="0.72"/>' +
+        '<line x1="58.2" y1="59" x2="61.8" y2="59" stroke="' + skin.accent + '" stroke-width="1.9"/>';
+    } else if (skin.id === 'starlight_kitty') {
+      detailSvg =
+        '<line x1="18" y1="65" x2="31" y2="67" stroke="#8B5CF6" stroke-width="1.7" stroke-linecap="round" opacity="0.78"/>' +
+        '<line x1="18" y1="72" x2="31" y2="72" stroke="#8B5CF6" stroke-width="1.7" stroke-linecap="round" opacity="0.78"/>' +
+        '<line x1="102" y1="65" x2="89" y2="67" stroke="#8B5CF6" stroke-width="1.7" stroke-linecap="round" opacity="0.78"/>' +
+        '<line x1="102" y1="72" x2="89" y2="72" stroke="#8B5CF6" stroke-width="1.7" stroke-linecap="round" opacity="0.78"/>';
     } else if (skin.id === 'agrippa_bunny_bear') {
-      detailSvg = '<path d="M36 86 Q60 96 84 86 Q82 94 60 98 Q38 94 36 86 Z" fill="#E0569C" opacity="0.82"/>';
+      detailSvg =
+        '<path d="M34 90 Q60 101 86 90 Q84 98 60 103 Q36 98 34 90 Z" fill="#E0569C" opacity="0.88"/>' +
+        '<circle cx="60" cy="96" r="4" fill="#FDE047"/>';
     }
 
-    // Idle Desk Activity Mini-Prop SVG (or Mood Overlay!)
+    // Idle Desk Activity Mini-Prop SVG (or Mood Overlay)
     var propSvg = '';
     if (mood === 'error_empathy') {
       propSvg =
         '<g class="smyk-muse-prop">' +
-          '<rect x="78" y="76" width="24" height="16" rx="6" fill="#FEE2E2" stroke="#EF4444" stroke-width="1.8"/>' +
-          '<path d="M90 80 v8 M86 84 h8" stroke="#EF4444" stroke-width="2.2" stroke-linecap="round"/>' +
+          '<rect x="78" y="79" width="26" height="17" rx="7" fill="#FEE2E2" stroke="#EF4444" stroke-width="1.8"/>' +
+          '<path d="M91 83 v9 M86.5 87.5 h9" stroke="#EF4444" stroke-width="2.4" stroke-linecap="round"/>' +
         '</g>';
     } else if (mood === 'thinking') {
       propSvg =
         '<g class="smyk-muse-prop">' +
-          '<circle cx="93" cy="30" r="3" fill="#C4B5FD"/>' +
-          '<circle cx="100" cy="22" r="4.5" fill="#A78BFA"/>' +
-          '<circle cx="107" cy="13" r="6" fill="#6D5DFB" opacity="0.75"/>' +
+          '<circle cx="94" cy="29" r="3.2" fill="#C4B5FD"/>' +
+          '<circle cx="101" cy="20" r="4.8" fill="#A78BFA"/>' +
+          '<circle cx="108" cy="11" r="6.2" fill="#6D5DFB" opacity="0.82"/>' +
         '</g>';
     } else if (mood === 'listening') {
       propSvg =
         '<g class="smyk-muse-prop">' +
-          '<circle cx="60" cy="60" r="52" fill="none" stroke="' + skin.accent + '" stroke-width="2.2" stroke-dasharray="6 6" opacity="0.65"/>' +
+          '<circle cx="60" cy="60" r="53" fill="none" stroke="' + skin.accent + '" stroke-width="2.4" stroke-dasharray="7 6" opacity="0.72"/>' +
         '</g>';
     } else if (mood === 'celebrate') {
       propSvg =
         '<g class="smyk-muse-confetti">' +
-          '<circle cx="20" cy="20" r="4" fill="#E0569C"/><circle cx="100" cy="22" r="4" fill="#6D5DFB"/>' +
-          '<rect x="14" y="42" width="6" height="6" rx="1.5" fill="#10B981" transform="rotate(20 17 45)"/>' +
-          '<rect x="98" y="46" width="6" height="6" rx="1.5" fill="#F59E0B" transform="rotate(-18 101 49)"/>' +
-          '<circle cx="60" cy="10" r="3.5" fill="#38BDF8"/>' +
+          '<circle cx="18" cy="18" r="4.2" fill="#E0569C"/><circle cx="102" cy="20" r="4.2" fill="#6D5DFB"/>' +
+          '<rect x="12" y="42" width="6.5" height="6.5" rx="2" fill="#10B981" transform="rotate(20 15 45)"/>' +
+          '<rect x="100" y="46" width="6.5" height="6.5" rx="2" fill="#F59E0B" transform="rotate(-18 103 49)"/>' +
+          '<circle cx="60" cy="8" r="3.8" fill="#38BDF8"/>' +
         '</g>';
     } else if (act.id === 'sipping_chai') {
       propSvg =
         '<g class="smyk-muse-prop">' +
-          '<path d="M84 82 L88 98 L100 98 L104 82 Z" fill="#D97706" stroke="#92400E" stroke-width="1.6"/>' +
-          '<path d="M90 78 Q92 73 90 69 M97 78 Q99 73 97 69" fill="none" stroke="#9CA3AF" stroke-width="1.6" stroke-linecap="round"/>' +
+          '<path d="M84 84 L88 100 L100 100 L104 84 Z" fill="#D97706" stroke="#92400E" stroke-width="1.6"/>' +
+          '<path d="M90 80 Q92 75 90 71 M97 80 Q99 75 97 71" fill="none" stroke="#9CA3AF" stroke-width="1.6" stroke-linecap="round"/>' +
         '</g>';
     } else if (act.id === 'mini_laptop') {
       propSvg =
         '<g class="smyk-muse-prop">' +
-          '<rect x="74" y="80" width="28" height="17" rx="3" fill="#E0E7FF" stroke="#6D5DFB" stroke-width="1.8"/>' +
-          '<line x1="70" y1="98" x2="106" y2="98" stroke="#6D5DFB" stroke-width="2.6" stroke-linecap="round"/>' +
-          '<circle cx="88" cy="88" r="2.2" fill="#6D5DFB"/>' +
+          '<rect x="75" y="82" width="28" height="17" rx="3.5" fill="#E0E7FF" stroke="#6D5DFB" stroke-width="1.8"/>' +
+          '<line x1="71" y1="100" x2="107" y2="100" stroke="#6D5DFB" stroke-width="2.6" stroke-linecap="round"/>' +
+          '<circle cx="89" cy="90" r="2.2" fill="#6D5DFB"/>' +
         '</g>';
     } else if (act.id === 'reading_watering') {
       propSvg =
         '<g class="smyk-muse-prop">' +
-          '<rect x="82" y="86" width="16" height="12" rx="2.5" fill="#F59E0B" stroke="#B45309" stroke-width="1.5"/>' +
-          '<path d="M90 86 Q84 74 78 78 Q84 86 90 86 Z" fill="#10B981"/>' +
-          '<path d="M90 86 Q96 72 103 77 Q96 86 90 86 Z" fill="#34D399"/>' +
+          '<rect x="83" y="88" width="16" height="12" rx="3" fill="#F59E0B" stroke="#B45309" stroke-width="1.5"/>' +
+          '<path d="M91 88 Q85 76 79 80 Q85 88 91 88 Z" fill="#10B981"/>' +
+          '<path d="M91 88 Q97 74 104 79 Q97 88 91 88 Z" fill="#34D399"/>' +
         '</g>';
     } else if (act.id === 'reminder_bell') {
       propSvg =
         '<g class="smyk-muse-prop">' +
-          '<path d="M88 76 Q96 76 98 88 L82 88 Q84 76 88 76 Z" fill="#FBBF24" stroke="#B45309" stroke-width="1.6"/>' +
-          '<circle cx="90" cy="91" r="2.4" fill="#B45309"/>' +
+          '<path d="M88 78 Q96 78 98 90 L82 90 Q84 78 88 78 Z" fill="#FBBF24" stroke="#B45309" stroke-width="1.6"/>' +
+          '<circle cx="90" cy="93" r="2.4" fill="#B45309"/>' +
         '</g>';
     } else if (act.id === 'evening_stretch') {
       propSvg =
         '<g class="smyk-muse-prop">' +
-          '<path d="M22 68 Q16 54 24 46" fill="none" stroke="' + skin.stroke + '" stroke-width="5" stroke-linecap="round"/>' +
-          '<path d="M98 68 Q104 54 96 46" fill="none" stroke="' + skin.stroke + '" stroke-width="5" stroke-linecap="round"/>' +
+          '<path d="M20 69 Q14 54 22 46" fill="none" stroke="' + skin.stroke + '" stroke-width="5.5" stroke-linecap="round"/>' +
+          '<path d="M100 69 Q106 54 98 46" fill="none" stroke="' + skin.stroke + '" stroke-width="5.5" stroke-linecap="round"/>' +
         '</g>';
     }
 
-    var blushOp = (mood === 'celebrate' || mood === 'speaking') ? '0.68' : '0.45';
-    var gradId = 'smykMuseGrad_' + skin.id;
+    var blushOp = (mood === 'celebrate' || mood === 'speaking') ? '0.82' : '0.58';
 
     return (
-      '<svg class="smyk-muse1080-svg" viewBox="0 0 120 120" width="66" height="66" aria-hidden="true">' +
+      '<svg class="smyk-muse1080-svg" data-muse-3d="1" viewBox="0 0 120 120" width="' + sz + '" height="' + sz + '" aria-hidden="true">' +
         '<defs>' +
-          '<linearGradient id="' + gradId + '" x1="0" y1="0" x2="0" y2="1">' +
-            '<stop offset="0%" stop-color="' + skin.bodyTop + '"/>' +
+          '<radialGradient id="' + bodyGradId + '" cx="36%" cy="28%" r="72%" fx="34%" fy="24%">' +
+            '<stop offset="0%" stop-color="' + skin.bodyHighlight + '"/>' +
+            '<stop offset="34%" stop-color="' + skin.bodyTop + '"/>' +
+            '<stop offset="72%" stop-color="' + skin.bodyMid + '"/>' +
             '<stop offset="100%" stop-color="' + skin.bodyBot + '"/>' +
+          '</radialGradient>' +
+          '<radialGradient id="' + earGradId + '" cx="35%" cy="30%" r="70%">' +
+            '<stop offset="0%" stop-color="' + skin.bodyHighlight + '"/>' +
+            '<stop offset="55%" stop-color="' + skin.earFill + '"/>' +
+            '<stop offset="100%" stop-color="' + skin.bodyBot + '"/>' +
+          '</radialGradient>' +
+          '<radialGradient id="' + irisGradId + '" cx="38%" cy="32%" r="68%">' +
+            '<stop offset="0%" stop-color="' + skin.irisTop + '"/>' +
+            '<stop offset="58%" stop-color="' + skin.irisMid + '"/>' +
+            '<stop offset="100%" stop-color="' + skin.irisDeep + '"/>' +
+          '</radialGradient>' +
+          '<radialGradient id="' + blushGradId + '" cx="50%" cy="50%" r="50%">' +
+            '<stop offset="0%" stop-color="' + skin.blush + '" stop-opacity="' + blushOp + '"/>' +
+            '<stop offset="100%" stop-color="' + skin.blush + '" stop-opacity="0"/>' +
+          '</radialGradient>' +
+          '<linearGradient id="' + rimGradId + '" x1="0" y1="0" x2="1" y2="1">' +
+            '<stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.82"/>' +
+            '<stop offset="55%" stop-color="' + skin.rimLight + '" stop-opacity="0.22"/>' +
+            '<stop offset="100%" stop-color="' + skin.accent + '" stop-opacity="0.28"/>' +
           '</linearGradient>' +
+          '<filter id="' + shadowFilterId + '" x="-15%" y="-15%" width="130%" height="130%">' +
+            '<feDropShadow dx="0" dy="4" stdDeviation="3.5" flood-color="#1E1B4B" flood-opacity="0.18"/>' +
+          '</filter>' +
         '</defs>' +
-        '<ellipse cx="60" cy="108" rx="30" ry="6" fill="rgba(15,23,42,0.10)"/>' +
-        earsSvg +
-        '<rect x="24" y="30" width="72" height="68" rx="34" fill="url(#' + gradId + ')" stroke="' + skin.stroke + '" stroke-width="2.4"/>' +
-        '<ellipse cx="34" cy="67" rx="7.2" ry="4.2" fill="' + skin.blush + '" opacity="' + blushOp + '"/>' +
-        '<ellipse cx="86" cy="67" rx="7.2" ry="4.2" fill="' + skin.blush + '" opacity="' + blushOp + '"/>' +
-        eyesSvg +
-        mouthSvg +
-        detailSvg +
-        propSvg +
+        // Ambient ground shadow ellipse
+        '<ellipse cx="60" cy="111" rx="28" ry="5.5" fill="rgba(30,27,75,0.16)"/>' +
+        '<g filter="url(#' + shadowFilterId + ')">' +
+          earsSvg +
+          // Sculpted 3D rounded plushie head/body with plump cheeks
+          '<path d="M60 28 C84 28 99 44 99 66 C99 88 83 102 60 102 C37 102 21 88 21 66 C21 44 36 28 60 28 Z" fill="url(#' + bodyGradId + ')" stroke="' + skin.stroke + '" stroke-width="1.6"/>' +
+          // Soft 3D rim-light border & forehead glossy highlight arc
+          '<path d="M60 30 C82 30 97 45 97 66 C97 86 82 100 60 100 C38 100 23 86 23 66 C23 45 38 30 60 30 Z" fill="none" stroke="url(#' + rimGradId + ')" stroke-width="2.4"/>' +
+          '<ellipse cx="44" cy="39" rx="14" ry="5.5" transform="rotate(-18 44 39)" fill="#FFFFFF" opacity="0.62"/>' +
+          '<ellipse cx="78" cy="89" rx="12" ry="4" transform="rotate(-16 78 89)" fill="' + skin.rimLight + '" opacity="0.52"/>' +
+          // Sculpted rosy 3D cheek blush
+          '<ellipse cx="32" cy="70" rx="10.5" ry="6.2" fill="url(#' + blushGradId + ')"/>' +
+          '<ellipse cx="88" cy="70" rx="10.5" ry="6.2" fill="url(#' + blushGradId + ')"/>' +
+          browsSvg +
+          eyesSvg +
+          mouthSvg +
+          detailSvg +
+          propSvg +
+        '</g>' +
       '</svg>'
     );
   }
@@ -1215,7 +1319,11 @@
 
   function suppressLegacyBottomRightAssistants() {
     if (typeof document === 'undefined') return;
-    var legacyIds = ['smyk970Muse3dDock', 'smyk970MusePanel', 'smyk900BuddyLauncher', 'smyk910MuseBuddyLauncher', 'smyk982BuddyRig', 'smyk982DockTuckToggle'];
+    var legacyIds = [
+      'smyk970Muse3dDock', 'smyk970MusePanel', 'smyk900BuddyLauncher',
+      'smyk910MuseBuddyLauncher', 'smyk982BuddyRig', 'smyk982DockTuckToggle',
+      'smyk1010FabStrip', 'smyk982BuddyQuickHoverActions'
+    ];
     for (var i = 0; i < legacyIds.length; i++) {
       var el = document.getElementById(legacyIds[i]);
       if (el && el.style && typeof el.style.setProperty === 'function') {
@@ -1277,47 +1385,63 @@
   function injectStyles() {
     if (document.getElementById('smykMuse1080Styles')) return;
     var css =
-      '/* Supersede legacy bottom-right Muse/Buddy widgets cleanly (higher specificity beats late v970/v982 CSS) */\n' +
-      'html body #smyk970Muse3dDock, html body #smyk970MusePanel, html body #smyk900BuddyLauncher, html body #smyk910MuseBuddyLauncher, html body #smyk982BuddyRig, html body #smyk982DockTuckToggle {\n' +
+      '/* Supersede legacy bottom-right Muse/Buddy & floating How To / Voice Issue pills cleanly */\n' +
+      'html body #smyk970Muse3dDock, html body #smyk970MusePanel, html body #smyk900BuddyLauncher, html body #smyk910MuseBuddyLauncher, html body #smyk982BuddyRig, html body #smyk982DockTuckToggle, html body #smyk1010FabStrip, html body .smyk1010-fab-strip, html body #smyk982BuddyQuickHoverActions {\n' +
       '  display: none !important; visibility: hidden !important; opacity: 0 !important; width: 0 !important; height: 0 !important; max-width: 0 !important; max-height: 0 !important; overflow: hidden !important; pointer-events: none !important;\n' +
       '}\n' +
       '#smykMuse1080Root {\n' +
-      '  position: fixed; z-index: 9400; display: flex; flex-direction: column; align-items: flex-end; gap: 6px;\n' +
-      '  user-select: none; -webkit-user-select: none; touch-action: none;\n' +
+      '  position: fixed; z-index: 9400; display: flex; flex-direction: column; align-items: flex-end; gap: 0;\n' +
+      '  user-select: none; -webkit-user-select: none; touch-action: none; background: transparent;\n' +
       '  transition: transform 0.32s cubic-bezier(0.34, 1.56, 0.64, 1), left 0.28s ease, right 0.28s ease, bottom 0.28s ease;\n' +
       '  font-family: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, sans-serif;\n' +
       '}\n' +
-      '#smykMuse1080Root.is-mini-peek .smyk-muse1080-pod { width: 42px; height: 54px; border-radius: 16px 0 0 16px; padding: 4px; }\n' +
-      '#smykMuse1080Root.is-mini-peek .smyk-muse1080-svg { width: 36px; height: 36px; }\n' +
-      '#smykMuse1080Root.is-mini-peek .smyk-muse1080-pill { display: none !important; }\n' +
-      '#smykMuse1080Root.is-quiet .smyk-muse1080-pill { opacity: 0.72; }\n' +
+      '#smykMuse1080Root.is-mini-peek .smyk-muse1080-pod { width: 46px; height: 54px; }\n' +
+      '#smykMuse1080Root.is-mini-peek .smyk-muse1080-svg { width: 44px; height: 44px; }\n' +
+      '/* v11.3.1: Rich 3D-shaded floating companion with ZERO white square card behind her */\n' +
       '.smyk-muse1080-pod {\n' +
-      '  position: relative; width: 68px; height: 68px; border-radius: 22px; border: 1.5px solid #E2DFD9;\n' +
-      '  background: rgba(252, 251, 249, 0.96); box-shadow: 0 10px 26px rgba(15, 23, 42, 0.12);\n' +
-      '  display: flex; align-items: center; justify-content: center; cursor: grab; padding: 2px;\n' +
-      '  transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.25s ease;\n' +
+      '  position: relative; width: 74px; height: 74px; border-radius: 50%; border: none;\n' +
+      '  background: transparent; box-shadow: none;\n' +
+      '  filter: drop-shadow(0 10px 18px rgba(109, 93, 251, 0.22)) drop-shadow(0 3px 6px rgba(15, 23, 42, 0.14));\n' +
+      '  display: flex; align-items: center; justify-content: center; cursor: grab; padding: 0;\n' +
+      '  transition: transform 0.32s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.25s ease;\n' +
       '}\n' +
-      '.smyk-muse1080-pod:hover { transform: translateY(-4px) scale(1.05); box-shadow: 0 14px 32px rgba(109, 93, 251, 0.22); }\n' +
-      '.smyk-muse1080-pod:active { cursor: grabbing; transform: scale(0.96); }\n' +
-      'html[data-theme="dark"] .smyk-muse1080-pod { background: rgba(31, 33, 40, 0.96); border-color: #323542; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45); }\n' +
+      '.smyk-muse1080-pod:hover { transform: translateY(-5px) scale(1.07); filter: drop-shadow(0 16px 26px rgba(109, 93, 251, 0.34)) drop-shadow(0 5px 10px rgba(224, 86, 156, 0.22)); }\n' +
+      '.smyk-muse1080-pod:active { cursor: grabbing; transform: scale(0.95); }\n' +
+      '/* v11.3.1: ZERO permanent floating label/pill outside drawer — brief non-blocking hover tooltip only */\n' +
       '.smyk-muse1080-pill {\n' +
-      '  background: #FCFBF9; color: #18181B; border: 1px solid #E2DFD9; border-radius: 999px;\n' +
-      '  padding: 3px 9px; font-size: 11px; font-weight: 700; letter-spacing: -0.01em;\n' +
-      '  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08); white-space: nowrap; max-width: 170px; overflow: hidden; text-overflow: ellipsis;\n' +
+      '  position: absolute; bottom: calc(100% + 4px); right: 0; opacity: 0; visibility: hidden; pointer-events: none;\n' +
+      '  background: rgba(24, 24, 27, 0.88); color: #FAFAFA; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 999px;\n' +
+      '  padding: 4px 10px; font-size: 11px; font-weight: 700; letter-spacing: -0.01em;\n' +
+      '  white-space: nowrap; max-width: 170px; overflow: hidden; text-overflow: ellipsis; transition: opacity 0.18s ease;\n' +
       '}\n' +
-      'html[data-theme="dark"] .smyk-muse1080-pill { background: #1F2128; color: #F4F4F5; border-color: #323542; }\n' +
+      '#smykMuse1080Root:hover .smyk-muse1080-pill { opacity: 1; visibility: visible; }\n' +
+      '#smykMuse1080Root.is-mini-peek .smyk-muse1080-pill { display: none !important; }\n' +
       '.smyk-muse1080-err-dot {\n' +
-      '  position: absolute; top: -5px; right: -5px; min-width: 20px; height: 20px; border-radius: 999px;\n' +
+      '  position: absolute; top: 0; right: 0; min-width: 20px; height: 20px; border-radius: 999px;\n' +
       '  background: #EF4444; color: #FFF; font-size: 10.5px; font-weight: 800; display: none;\n' +
       '  align-items: center; justify-content: center; padding: 0 5px; border: 2px solid #FCFBF9;\n' +
       '  animation: smykMusePulse1080 1.4s ease-in-out infinite;\n' +
       '}\n' +
       '.smyk-muse1080-err-dot.has-err { display: flex; }\n' +
       '@keyframes smykMusePulse1080 { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.16); } }\n' +
-      '@keyframes smykMuseFloat1080 { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-3px); } }\n' +
+      '@keyframes smykMuseFloat1080 { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-4px); } }\n' +
+      '@keyframes smykMuseTwinkle1080 { 0%, 100% { opacity: 0.95; } 50% { opacity: 0.55; } }\n' +
       '.smyk-muse1080-svg { animation: smykMuseFloat1080 3.6s ease-in-out infinite; pointer-events: none; }\n' +
-      '#smykMuse1080Root.mood-celebrate .smyk-muse1080-pod { animation: smykMusePulse1080 0.45s ease 3; border-color: #10B981; }\n' +
-      '#smykMuse1080Root.mood-error_empathy .smyk-muse1080-pod { border-color: #F87171; }\n' +
+      '.smyk-muse-sparkle-a { animation: smykMuseTwinkle1080 2.4s ease-in-out infinite; }\n' +
+      '.smyk-muse-sparkle-b { animation: smykMuseTwinkle1080 2.4s ease-in-out 1.1s infinite; }\n' +
+      '#smykMuse1080Root.mood-celebrate .smyk-muse1080-pod { animation: smykMusePulse1080 0.45s ease 3; }\n' +
+      '.smyk-muse1080-portrait-stage {\n' +
+      '  display: flex; align-items: center; gap: 12px; padding: 10px 14px;\n' +
+      '  background: radial-gradient(circle at 25% 45%, rgba(109,93,251,0.14), rgba(224,86,156,0.08) 55%, transparent 100%);\n' +
+      '  border-bottom: 1px solid #E2DFD9;\n' +
+      '}\n' +
+      'html[data-theme="dark"] .smyk-muse1080-portrait-stage { border-bottom-color: #323542; }\n' +
+      '.smyk-muse1080-portrait-meta { flex: 1; min-width: 0; }\n' +
+      '.smyk-muse1080-mood-pill {\n' +
+      '  display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px;\n' +
+      '  background: rgba(109,93,251,0.12); color: #6D5DFB; font-size: 11px; font-weight: 800; margin-top: 4px;\n' +
+      '}\n' +
+      'html[data-theme="dark"] .smyk-muse1080-mood-pill { background: rgba(165,180,252,0.16); color: #A5B4FC; }\n' +
       '#smykMuseDrawerV1080 {\n' +
       '  position: fixed; right: 16px; bottom: 96px; z-index: 9450; width: 372px; max-width: calc(100vw - 24px);\n' +
       '  max-height: min(600px, calc(100dvh - 130px)); display: none; flex-direction: column;\n' +
@@ -1446,10 +1570,22 @@
 
   function refreshMascotVisual() {
     var slot = document.getElementById('smykMuse1080SvgSlot');
-    if (slot) slot.innerHTML = buildMascotSvg();
+    if (slot) slot.innerHTML = buildMascotSvg(72, 'pod');
+    var portraitSlot = document.getElementById('smykMuse1080PortraitSvg');
+    if (portraitSlot) portraitSlot.innerHTML = buildMascotSvg(128, 'portrait');
+    var act = IDLE_ACTIVITIES[uiState.activityIdx % IDLE_ACTIVITIES.length];
+    var moodLabels = {
+      idle: act.icon + ' ' + act.label,
+      listening: '👂 Listening closely...',
+      thinking: '💭 Thinking through your screen...',
+      speaking: '✨ Sharing answer',
+      error_empathy: '🩺 Error Doctor ready',
+      celebrate: '🎉 Woohoo! Task completed!'
+    };
+    var moodBadge = document.getElementById('smykMuse1080PortraitMood');
+    if (moodBadge) moodBadge.textContent = moodLabels[uiState.mood] || moodLabels.idle;
     var pill = document.getElementById('smykMuse1080Pill');
     if (pill && uiState.mood !== 'celebrate') {
-      var act = IDLE_ACTIVITIES[uiState.activityIdx % IDLE_ACTIVITIES.length];
       if (uiState.mood === 'error_empathy') pill.textContent = '🩺 Error Doctor ready';
       else if (prefs.mode === 'Quiet') pill.textContent = '🌙 ' + prefs.nickname;
       else pill.textContent = act.icon + ' ' + prefs.nickname;
@@ -1483,7 +1619,9 @@
           '<button type="button" class="smyk-muse1080-chip" data-q="Complete this task with me">🤝 Complete task with me</button>' +
         '</div>' +
         '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
-          '<button type="button" class="smyk-muse1080-cta soft" data-bridge="talk">🎙️ Talk</button>' +
+          '<button type="button" class="smyk-muse1080-cta soft" data-bridge="howto">🧭 How To / Where</button>' +
+          '<button type="button" class="smyk-muse1080-cta soft" data-bridge="voice_issue">🎙️ Voice Issue</button>' +
+          '<button type="button" class="smyk-muse1080-cta soft" data-bridge="talk">💬 Talk</button>' +
           '<button type="button" class="smyk-muse1080-cta soft" data-bridge="learn">🎭 Learn Roleplay</button>' +
           '<button type="button" class="smyk-muse1080-cta soft" data-bridge="teach">💡 Teach AI</button>' +
           '<button type="button" class="smyk-muse1080-cta soft" data-bridge="guide">🎬 Watch UI Guide</button>' +
@@ -1657,6 +1795,14 @@
         '<div id="smykMuse1080DrawerTitle" style="font-weight:800;font-size:13.5px;"></div>' +
         '<button type="button" id="smykMuse1080CloseBtn" class="smyk-muse1080-x" aria-label="Close Muse">✕</button>' +
       '</div>' +
+      '<div id="smykMuse1080PortraitStage" class="smyk-muse1080-portrait-stage">' +
+        '<div id="smykMuse1080PortraitSvg" style="width:128px;height:128px;flex-shrink:0;display:flex;align-items:center;justify-content:center;"></div>' +
+        '<div class="smyk-muse1080-portrait-meta">' +
+          '<div style="font-weight:800;font-size:13.5px;">' + escHtml(prefs.nickname) + '</div>' +
+          '<div style="font-size:11.5px;opacity:0.78;">Your 3D Portal Guide &amp; Error Doctor</div>' +
+          '<div id="smykMuse1080PortraitMood" class="smyk-muse1080-mood-pill">☕ Ready to help</div>' +
+        '</div>' +
+      '</div>' +
       '<div class="smyk-muse1080-tabs">' +
         '<button type="button" class="smyk-muse1080-tab active" data-dtab="ask">Ask &amp; Doctor</button>' +
         '<button type="button" class="smyk-muse1080-tab" data-dtab="today">Today</button>' +
@@ -1732,7 +1878,14 @@
       }
       if (target.hasAttribute('data-bridge')) {
         var br = target.getAttribute('data-bridge');
-        if (br === 'guide') watchUiGuide('admission_colored_receipt');
+        if (br === 'howto') {
+          if (typeof window.smyk1010OpenHowToFinder === 'function') window.smyk1010OpenHowToFinder();
+          else askMuse('Where is Due Receipt and how do I navigate Samyak One?');
+        } else if (br === 'voice_issue') {
+          if (typeof window.smyk1010OpenVoiceIssueLogger === 'function') window.smyk1010OpenVoiceIssueLogger();
+          else if (typeof window.openWishBoxV710 === 'function') window.openWishBoxV710();
+          else askMuse('Why this error?');
+        } else if (br === 'guide') watchUiGuide('admission_colored_receipt');
         else if (br === 'learn') {
           askMuse('Start a NO-DEMO Hinglish student counselling roleplay');
         } else if (br === 'teach') {
@@ -1837,10 +1990,10 @@
           uiState.eyeDy = Math.sin(ang) * 2.1;
           var pupils = pEl.querySelectorAll('.smyk-muse-pupil');
           if (pupils.length === 2) {
-            pupils[0].setAttribute('cx', (46 + uiState.eyeDx).toFixed(1));
-            pupils[0].setAttribute('cy', (58 + uiState.eyeDy).toFixed(1));
-            pupils[1].setAttribute('cx', (74 + uiState.eyeDx).toFixed(1));
-            pupils[1].setAttribute('cy', (58 + uiState.eyeDy).toFixed(1));
+            pupils[0].setAttribute('cx', (45 + uiState.eyeDx).toFixed(1));
+            pupils[0].setAttribute('cy', (59 + uiState.eyeDy).toFixed(1));
+            pupils[1].setAttribute('cx', (75 + uiState.eyeDx).toFixed(1));
+            pupils[1].setAttribute('cy', (59 + uiState.eyeDy).toFixed(1));
           }
         });
       }, { passive: true });
@@ -1888,9 +2041,10 @@
 
   // Public API for programmatic testing, Gate 93 & cross-module triggers
   window.SamyakMuseV1080 = {
-    version: 'v10.8.0',
+    version: 'v11.3.1',
     skins: Object.keys(SKINS),
     activities: IDLE_ACTIVITIES.map(function (a) { return a.id; }),
+    buildMascotSvg: buildMascotSvg,
     getPrefs: function () { return Object.assign({}, prefs); },
     setSkin: function (skinId) {
       if (!SKINS[skinId]) return false;

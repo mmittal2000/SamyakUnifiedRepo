@@ -304,7 +304,18 @@ function createMuseBrowserHarness({ innerWidth = 1440, innerHeight = 900, storag
   assert.strictEqual(museE.getMood(), 'celebrate');
   console.log('  [PASS] 93.6 [Take Me There] tab switch + 3s spotlight ring, [Watch UI Guide] & celebrate confetti verified');
 
-  console.log('\nALL 6 GATE 93 (v10.8.0 SAMYAK MUSE COMPANION) CHECKS PASSED!\n');
+  // 93.7 v11.3.1 3D-Shaded Expressive Companion (radialGradient, anime iris, dual sparkles, transparent pod, 128px drawer portrait, How To/Voice Issue inside drawer only)
+  const podSvg = museE.buildMascotSvg(72, 'pod');
+  const portraitSvg = museE.buildMascotSvg(128, 'portrait');
+  assert.ok(podSvg.includes('radialGradient') && podSvg.includes('smyk-muse-sparkle-a') && podSvg.includes('smyk-muse-sparkle-b') && podSvg.includes('data-muse-3d="1"'), 'Muse must render 3D-shaded radialGradient SVG with dual sparkles');
+  assert.ok(portraitSvg.includes('width="128"') && portraitSvg.includes('height="128"'), 'Drawer portrait must render 128px animated SVG');
+  const portraitSlotEl = he.elementsById.get('smykMuse1080PortraitSvg');
+  assert.ok(portraitSlotEl && portraitSlotEl.innerHTML.includes('width="128"'), 'Opened Muse drawer must host live 128px animated portrait');
+  const museCss = fs.readFileSync(MUSE_PATH, 'utf8');
+  assert.ok(museCss.includes('background: transparent; box-shadow: none;') && museCss.includes('data-bridge="howto"') && museCss.includes('data-bridge="voice_issue"') && museCss.includes('#smyk1010FabStrip'), 'Muse pod must have transparent background (no white card) and How To / Voice Issue strictly inside drawer');
+  console.log('  [PASS] 93.7 v11.3.1 3D-Shaded radialGradient Muse (no white box, no permanent floating pill, 128px live drawer portrait, How To/Voice Issue inside drawer) verified');
+
+  console.log('\nALL 7 GATE 93 (v10.8.0 + v11.3.1 SAMYAK MUSE 3D COMPANION) CHECKS PASSED!\n');
 })().catch((err) => {
   console.error('GATE 93 SUITE FAILED:', err);
   process.exit(1);
