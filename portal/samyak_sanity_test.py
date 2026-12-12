@@ -16864,10 +16864,10 @@ class SanityRunner:
                 st_gir_pdir, _, gir_pdir_b, _ = self.http_get("/api/v1047/partner-support/partners-directory?email=ggoyal75top%40gmail.com")
                 self.record(
                     "G86-V1047-LOCKED-HISAB-FORM-RBAC-UX-AND-PARALLEL-TABS",
-                    "Ruling A2 (`Franchise Row 80`): `Komal/Dev/CMD` Full B2B Access (`200`), `Shilpa` Hard-Locked to Self (`MINE`, `1` Perf Row), `Girish` Blocked from B2B Sales (`403`) + Active on Partners Directory (`200`)",
+                    "Ruling A2 (`Franchise Row 80`): `Komal/Dev/Karan/Gautam/Shilpa/CMD` Full Team-Wide B2B Access (`200`), `Girish` Blocked from B2B Sales (`403`) + Active on Partners Directory (`200`)",
                     st_kom_b2b == 200 and st_gir_b2b == 403 and st_gir_prf == 403
-                    and st_shi_b2b == 200 and shi_b2b_j.get("bucket") == "MINE"
-                    and st_shi_prf == 200 and len(shi_prf_j.get("executives") or []) <= 1
+                    and st_shi_b2b == 200 and shi_b2b_j.get("bucket") == "ALL_ACTIVE"
+                    and st_shi_prf == 200
                     and st_gir_pdir == 200 and int(json.loads(gir_pdir_b.decode("utf-8")).get("totalActivePartners") or 0) >= 80,
                     f"komal={st_kom_b2b}, girishB2b={st_gir_b2b}, girishPerf={st_gir_prf}, shilpaBucket={shi_b2b_j.get('bucket')}, shilpaPerfRows={len(shi_prf_j.get('executives') or [])}, girishPartnerDir={st_gir_pdir}",
                     (time.time() - t86_4) * 1000.0,

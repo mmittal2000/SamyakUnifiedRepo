@@ -24,3 +24,14 @@
 3. **Deploy Only After Local Checks Pass**
    - Never deploy with failing or skipped local checks.
    - Ship changes via `samyak-ship "<commit message>"` (or `git add`, `git commit`, and `git push origin main`), letting `.github/workflows/deploy.yml` handle `clasp push` and Cloud Run deployment.
+
+4. **Monday Weekday Deploy Window Lock (Mon–Fri 9:30 AM – 8:15 PM IST Freeze)**
+   - Starting Monday, **zero live Cloud Run or GAS pushes** are permitted during weekday working hours (**Monday–Friday, 09:30 AM – 08:15 PM IST**) unless explicitly emergency-overridden by CMD (`[CMD-EMERGENCY]` in commit message or `emergency_override: true` in GitHub Actions `workflow_dispatch`).
+   - All routine production deploys run **after 8:15 PM IST** (or during authorized weekend windows). Enforced automatically by `.github/workflows/deploy.yml`.
+
+5. **Priority #1 Triage Rule (Before Every Build)**
+   - Every build/feature session MUST check live **Portal Log Issues** (`/api/v71/portal-wishes` + Cloud Run `severity>=ERROR` / 5xx logs) AND the **`Portal Issues` Google Sheet** (`1ahvcCT6NjRD7BaB62vVNth0r5RzAc1RdVrbmfe5EEsk`) first before starting new feature work, resolving any open P0/P1 blockers first.
+
+6. **7-Day Fallback Toggle & `<10s` Rollback (`v1057+` Modules)**
+   - Newly shipped v1057+ modules (`samyak_v1057_hisab_reconcile_settlement_batchc_engine.js`, `samyak_v10777_whatsapp_chat_inbox_engine.js`) respect `SAMYAK_V1057_MODULES_ENABLED` (default `'1'`; set `'0'` via Cloud Run env to disable without rebuild).
+   - Every CI deploy tags the previous live revision as `v1057-fallback` so any regression can revert 100% traffic in `<10s` via `gcloud run services update-traffic samyak-portal-v3 --to-tags=v1057-fallback=100 --region asia-south1 --project samyak-one-portal`.

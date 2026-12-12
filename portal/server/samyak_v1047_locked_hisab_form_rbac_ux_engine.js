@@ -72,8 +72,28 @@ const CMD_EMAILS_V1047 = new Set([
   'vault.admin@samyakportal.com'
 ]);
 
-// Ruling A2: Strictly CMD + Dev + Komal see all Franchise B2B leads, follow-ups, call logs & team performance
+// Two-Way Hard Isolation + Franchise Team Full Visibility: CMD + ALL 5 Franchise Team members (Dev, Komal, Karan, Gautam, Shilpa) see 100% of Franchise B2B leads
 const FRANCHISE_B2B_FULL_AUTH_EMAILS_V1047 = new Set([
+  ...CMD_EMAILS_V1047,
+  'rathoredev136@gmail.com',
+  'dev@samyakinfotech.com',
+  'partner@samyakinfotech.com',
+  'kanishkakanwar1122@gmail.com',
+  'komal@samyakinfotech.com',
+  'komalkumawat96728@gmail.com',
+  'karansin6563@gmail.com',
+  'karan@samyakinfotech.com',
+  'speedwapen@gmail.com',
+  'gautamjain.prince@gmail.com',
+  'gautamjain.samyak@gmail.com',
+  'gautam@samyakinfotech.com',
+  'shilpagoyal511@gmail.com',
+  'shilpagoyal.samyak@gmail.com',
+  'goyalshilpa859@gmail.com',
+  'shilpa@samyakinfotech.com'
+]);
+
+const FRANCHISE_BULK_ADMIN_EMAILS_V1047 = new Set([
   ...CMD_EMAILS_V1047,
   'rathoredev136@gmail.com',
   'kanishkakanwar1122@gmail.com'
@@ -81,8 +101,15 @@ const FRANCHISE_B2B_FULL_AUTH_EMAILS_V1047 = new Set([
 
 const OTHER_FRANCHISE_BDM_MAP_V1047 = {
   'shilpagoyal511@gmail.com': 'Shilpa Goyal',
+  'shilpagoyal.samyak@gmail.com': 'Shilpa Goyal',
+  'goyalshilpa859@gmail.com': 'Shilpa Goyal',
+  'shilpa@samyakinfotech.com': 'Shilpa Goyal',
   'speedwapen@gmail.com': 'Gautam Jain',
-  'karansin6563@gmail.com': 'Karan Singh'
+  'gautamjain.prince@gmail.com': 'Gautam Jain',
+  'gautamjain.samyak@gmail.com': 'Gautam Jain',
+  'gautam@samyakinfotech.com': 'Gautam Jain',
+  'karansin6563@gmail.com': 'Karan Singh',
+  'karan@samyakinfotech.com': 'Karan Singh'
 };
 
 // 10 Canonical Locked Hisab Kitab Custodians & Email Mapping
@@ -838,7 +865,7 @@ function mountSamyakV1047Routes(app, deps = {}) {
           error: 'Per Franchise Row 80 Governance (Ruling A2), Franchise B2B Sales Lead CRM is restricted to CMD, Dev Rathore, Komal Rathore, and own-lead BDMs. Partner Support & Partner Master remain active.'
         });
       }
-      if (viewer.otherBdmName && !viewer.isFullFranchiseB2b) {
+      if (viewer.otherBdmName && !FRANCHISE_BULK_ADMIN_EMAILS_V1047.has(viewer.email)) {
         if (p.endsWith('/bulk-action') || p.endsWith('/export.csv') || p.includes('import-meritto') || p.includes('preview-meritto') || p.includes('commit-meritto')) {
           return res.status(403).json({
             ok: false,
@@ -846,7 +873,9 @@ function mountSamyakV1047Routes(app, deps = {}) {
             error: 'Only CMD, Dev Rathore, and Komal Rathore can run team-wide bulk actions or imports.'
           });
         }
-        // Check `:leadId/360` cross-BDM access
+      }
+      if (viewer.otherBdmName && !viewer.isFullFranchiseB2b) {
+        // Legacy own-lead fallback only for non-team BDMs (all 5 core Franchise Team members are in FRANCHISE_B2B_FULL_AUTH_EMAILS_V1047)
         const m360 = p.match(/\/api\/v854\/franchise-leads\/([^/]+)\/360/i);
         if (m360 && samyakV854 && samyakV854.STATE_V854 && samyakV854.STATE_V854.leadsById) {
           const lid = decodeURIComponent(m360[1]);
@@ -1614,7 +1643,7 @@ function mountSamyakV1047Routes(app, deps = {}) {
     return res.status(403).json({ ok: false, error: 'Invalid Meta 10777 verify token.' });
   });
 
-  app.post('/api/v1047/whatsapp/meta-franchise-10777', (req, res) => {
+  app.post('/api/v1047/whatsapp/meta-franchise-10777', async (req, res) => {
     const body = req.body || {};
     const isDryRun = Boolean(body.sanityDryRun);
     const entries = Array.isArray(body.entry) ? body.entry : [];
@@ -1644,6 +1673,43 @@ function mountSamyakV1047Routes(app, deps = {}) {
         }
       }
     }
+    // Also handle flat Meta Lead Ads Sheet bridge payloads from GAS MetaFranchise10777AutoResponder.js
+    let crmSyncedLeadId = '';
+    const flatPhone = cleanStr(body.phone || body.mobile || body.phone_number).replace(/\D/g, '').slice(-10);
+    if (flatPhone.length === 10 && (body.source === 'META_LEAD_ADS_SHEET' || !entries.length)) {
+      const invName = cleanStr(body.full_name || body.investorName || body.name) || 'Franchise Investor';
+      const cityVal = cleanStr(body.city || 'India');
+      processed.push({
+        dedicatedNumber: '+91 74138 10777',
+        businessDisplayName: 'Samyak Computer Classes - 10777',
+        pipeline: 'FRANCHISE_B2B_ONLY',
+        source: cleanStr(body.source || 'META_LEAD_ADS_SHEET'),
+        investorName: invName,
+        mobile10: flatPhone,
+        city: cityVal,
+        refCode: cleanStr(body.ref_code || ''),
+        autoReplyTemplate: 'samyak_franchise_inquiry_ack_v1',
+        officialBookletUrl: OFFICIAL_BOOKLET_URL_V1047
+      });
+      if (samyakV854 && typeof samyakV854.ingestExternalFranchiseLeadV854 === 'function') {
+        try {
+          const pool = typeof getPool === 'function' ? getPool() : null;
+          const up = await samyakV854.ingestExternalFranchiseLeadV854(pool, {
+            full_name: invName,
+            phone: flatPhone,
+            city: cityVal,
+            email: cleanStr(body.email || ''),
+            has_500_sqft: cleanStr(body.has_500_sqft || ''),
+            platform: cleanStr(body.platform || 'fb'),
+            source: 'Meta Ads',
+            campaign: '3 Franchisee Leads Campaign',
+            lead_id: cleanStr(body.lead_id || ''),
+            ref_code: cleanStr(body.ref_code || '')
+          }, { defaultSource: 'Meta Ads Sheet', dry: isDryRun });
+          if (up && up.lead && up.lead.leadId) crmSyncedLeadId = up.lead.leadId;
+        } catch (_eCrm) {}
+      }
+    }
     if (!isDryRun && processed.length) {
       STATE_V1047.meta10777Events.unshift(...processed.slice(0, 25));
     }
@@ -1652,6 +1718,7 @@ function mountSamyakV1047Routes(app, deps = {}) {
       sanityDryRun: isDryRun,
       dedicatedFranchiseLine: '+91 74138 10777',
       processedCount: processed.length,
+      crmSyncedLeadId,
       processed
     });
   });

@@ -1571,6 +1571,43 @@ function mountSamyakV1050Routes(app, deps = {}) {
             }
           }
         }
+        // Also ingest flat Meta Lead Ads Sheet bridge payloads into 10777 Franchise inbox
+        const flatMob10 = cleanStr(b.phone || b.mobile || b.phone_number).replace(/\D/g, '').slice(-10);
+        if (!isDry && flatMob10.length === 10 && (b.source === 'META_LEAD_ADS_SHEET' || !entries.length)) {
+          const invName = cleanStr(b.full_name || b.investorName || b.name) || 'Franchise Investor';
+          const cityVal = cleanStr(b.city || 'All-India Inquiry');
+          let th = STATE_V1050.wa10777ThreadsByMobile.get(flatMob10);
+          if (!th) {
+            th = {
+              threadId: 'WA10777-' + flatMob10,
+              mobile10: flatMob10,
+              e164: '91' + flatMob10,
+              investorName: invName,
+              cityState: cityVal,
+              assignedBdm: 'JP - Komal Rathore',
+              assignedBdmEmail: 'kanishkakanwar1122@gmail.com',
+              status: 'UNREAD',
+              pickedBy: '',
+              unreadCount: 1,
+              humanReplied: false,
+              autoConciergeSent: true,
+              autoConciergeSilencedByHuman: false,
+              window24hFreeActive: true,
+              ctwa72hFreeEligible: true,
+              lastInboundAtMs: Date.now(),
+              lastUpdatedAtIst: nowIstV1050(),
+              messages: [{
+                msgId: 'wamid.META.' + Date.now(),
+                dir: 'OUTBOUND_AUTO_CONCIERGE',
+                sender: '10777 Auto-Responder',
+                text: 'Meta Franchise Lead received (' + invName + ' · ' + cityVal + '). Official Franchise inquiry ack sent via +91 74138 10777.',
+                atIst: nowIstV1050(),
+                costRs: 0
+              }]
+            };
+            STATE_V1050.wa10777ThreadsByMobile.set(flatMob10, th);
+          }
+        }
       } catch (_eWaHook) {}
     }
     return next();

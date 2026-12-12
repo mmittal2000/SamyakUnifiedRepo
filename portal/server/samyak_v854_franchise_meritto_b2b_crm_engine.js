@@ -3869,6 +3869,40 @@ function mountV854FranchiseB2bRoutes(app, { getPool, samyakV700, samyakV780 }) {
   });
 }
 
+async function ingestExternalFranchiseLeadV854(pool, rawPayload, opts = {}) {
+  await ensureV854FranchiseB2bTables(pool);
+  const p = (rawPayload && typeof rawPayload === 'object') ? rawPayload : {};
+  const dry = Boolean(opts.dry);
+  const defaultSource = cleanStr(opts.defaultSource || p.source || 'Meta Ads Sheet');
+  const mob = cleanMob10V854(p.mobile || p.mobile10 || p.phone || p.phone_number || p['Registered Mobile'] || '');
+  if (!mob) return { ok: false, status: 'SKIPPED_NO_VALID_MOBILE', lead: null };
+  const mapped = {
+    'Registered Name': cleanStr(p.full_name || p.investorName || p.name || p['Registered Name'] || 'Franchise Prospect'),
+    'Registered Mobile': mob,
+    'Registered Email': cleanStr(p.email || p['Registered Email'] || ''),
+    City: cleanStr(p.city || p.City || ''),
+    State: cleanStr(p.state || p.State || ''),
+    Locality: cleanStr(p.locality || p.preferred_city || ''),
+    'Lead Stage': cleanStr(p.stage || 'Untouched'),
+    'Lead Sub Stage': cleanStr(p.subStage || 'Fresh 0-Call Queue'),
+    'Primary Traffic Source': cleanStr(p.source || defaultSource || 'Meta Ads'),
+    'Lead Medium': cleanStr(p.platform || p.medium || 'Facebook Ads'),
+    'Lead Campaign': cleanStr(p.campaign || p.campaign_name || '3 Franchisee Leads Campaign'),
+    Space: cleanStr(p.has_500_sqft || p.spaceReady || ''),
+    Notes: cleanStr(p.notes || p.ref_code || (p.lead_id ? ('Meta Lead ID: ' + p.lead_id) : ''))
+  };
+  const up = applyMappedMerittoLeadRowV855(mapped, {
+    autoAssignIfEmpty: STATE_V854.merittoB2bConfig.autoRoundRobin,
+    sourceFallback: defaultSource,
+    actorLabel: defaultSource,
+    dry
+  });
+  if (!dry && up && up.lead) {
+    await persistLeadToPgV854(pool, up.lead, dry);
+  }
+  return { ok: Boolean(up && up.lead), status: up ? up.status : 'FAILED', lead: up ? up.lead : null };
+}
+
 module.exports = {
   STATE_V854,
   MERITTO_OWNER_UUID_MAP_V9995,
@@ -3879,5 +3913,6 @@ module.exports = {
   purgeSanityProbesV854,
   resolveFranchiseB2bAclV854,
   evaluateTerritoryForCityV854,
+  ingestExternalFranchiseLeadV854,
   mountV854FranchiseB2bRoutes
 };
