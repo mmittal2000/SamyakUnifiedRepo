@@ -28,9 +28,9 @@ function test(name, fn) {
 console.log('\n=== GATE 102 (v11.3.0 ZEN & FOCUS UI/UX OVERHAUL) LOCAL SUITE ===');
 
 test('102.1 SSR shell loads samyak-v1130-zen-focus.css & <=5 clean top nav buttons (no +Lead spill)', () => {
-  assert(ssr.includes('samyak-v1130-zen-focus.css?v=11301'), 'Missing v1130 CSS link in SSR HTML');
+  assert(/samyak-v1130-zen-focus\.css\?v=11\d+/.test(ssr), 'Missing v1130+ CSS link in SSR HTML');
   assert(css.includes('#smyk700TopNavBar #smyk970QuickLeadPlusBtn'), 'Missing +Lead top-nav suppression');
-  assert(ssr.includes('samyak-v700-apple-os.js?v=9700&b=9998&z=1001&r=11300'), 'Missing r=11300 cache-bust on v700 JS');
+  assert(/samyak-v700-apple-os\.js\?v=9700&b=9998&z=1001&r=11\d+/.test(ssr), 'Missing r=11300+ cache-bust on v700 JS');
   const navMatch = ssr.match(/<nav[^>]*id="smyk700TopNavBar"[^>]*>([\s\S]*?)<\/nav>/);
   assert(navMatch, 'Missing #smyk700TopNavBar in SSR');
   const btnCount = (navMatch[1].match(/<button\b/g) || []).length;
@@ -59,8 +59,8 @@ test('102.4 4-Row clutter killed: Get Leads Today removed from CMD/Admin/Account
   assert(css.includes('#smyk1061StaticRibbonHost') && css.includes('#smyk1047PriorityBar'));
 });
 
-test('102.5 Warm Porcelain Zen palette (#FAF8F6, #6D5DFB, #E0569C, #10B981, 16px cards) + Mobile-Native <=768px layout', () => {
-  assert(css.includes('#FAF8F6') && css.includes('#FFFFFF') && css.includes('16px') && css.includes('rgba(15, 23, 42, 0.06)'));
+test('102.5 Eye-Comfort Zen palette (#F4F2EE/#FCFBF9, #6D5DFB, #E0569C, #10B981, 16px cards) + Mobile-Native <=768px layout', () => {
+  assert(css.includes('#F4F2EE') && css.includes('#FCFBF9') && css.includes('16px') && css.includes('#E2DFD9'));
   assert(css.includes('#6D5DFB') && css.includes('#E0569C') && css.includes('#10B981') && css.includes('Plus Jakarta Sans'));
   assert(css.includes('#smyk1130MobileBottomNav') && css.includes('grid-template-columns: repeat(4, minmax(0, 1fr))'));
   assert(css.includes('min-height: 44px !important') && css.includes('attr(data-zen-label)'));

@@ -209,12 +209,48 @@ const COMPLIANCE_POLICY_META = {
   allowedFields: ['amountRs', 'mode', 'date', 'branch']
 };
 
+/**
+ * v11.4.0 Fail-Closed Brand-Owned Entity Communications Gate.
+ * Hard-blocks ALL outbound student/academic WhatsApp/SMS/Email communications
+ * for Partners, Franchisees, Arpita's 4 NCR JV centers, Mamta's 5 JV centers,
+ * and unknown/blank branches. Allows ONLY verified Brand-Owned branches.
+ */
+function assertBrandOwnedEntityCommsAllowed(opts = {}) {
+  const branch = cleanStr(opts.branch || opts.center || '');
+  const viewer = opts.viewer || {};
+  const entityType = cleanLow(opts.entityType || opts.branchType || '');
+  const isNonBoActor = Boolean(
+    opts.isPartner || opts.isFranchise ||
+    viewer.isPartner ||
+    /\b(partner|franchise|jv|joint\s*venture)\b/i.test(entityType)
+  );
+  if (isNonBoActor || !isStrictBrandOwnedFeeEntity(branch)) {
+    return {
+      allowed: false,
+      blocked: true,
+      status: 403,
+      code: 'NON_BRAND_OWNED_COMMS_BLOCKED',
+      entityGate: 'V1140_BRAND_OWNED_ONLY_FAIL_CLOSED',
+      branch,
+      error: `Compliance Lock (v11.4.0): Student/Academic WhatsApp & outbound communications are hard-blocked for Partners, Arpita's 4 JV centers, Mamta's 5 JV centers, and Franchisees (${branch || 'unknown branch'}).`
+    };
+  }
+  return {
+    allowed: true,
+    blocked: false,
+    status: 200,
+    entityGate: 'V1140_BRAND_OWNED_VERIFIED',
+    branch
+  };
+}
+
 module.exports = {
   COMPLIANCE_POLICY_META,
   NON_BRAND_OWNED_JV_BRANCHES,
   NON_BRAND_OWNED_JV_SET,
   VERIFIED_BRAND_OWNED_BRANCHES_SET,
   isStrictBrandOwnedFeeEntity,
+  assertBrandOwnedEntityCommsAllowed,
   isFeeAcknowledgementOrReceiptPayload,
   buildMinimalFactualFeeConfirmation,
   evaluateOutboundFeeAckCompliance

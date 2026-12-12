@@ -64,6 +64,36 @@
     (document.head || document.documentElement).appendChild(st);
   })();
 
+  const WA_BUBBLE_SVG_1145 = '<svg class="smyk1145-wa-svg" viewBox="0 0 32 32" width="16" height="16" aria-hidden="true"><path fill="#25D366" d="M16 2.5C8.55 2.5 2.5 8.46 2.5 15.8c0 2.58.75 5.08 2.16 7.22L3 29.5l6.7-1.74A13.62 13.62 0 0 0 16 29.1c7.45 0 13.5-5.96 13.5-13.3C29.5 8.46 23.45 2.5 16 2.5z"/><path fill="#ffffff" d="M22.42 19.35c-.31-.16-1.85-.91-2.14-1.01-.29-.11-.5-.16-.71.16-.21.31-.81 1.01-.99 1.22-.18.21-.37.24-.68.08-.31-.16-1.32-.48-2.51-1.54-.93-.82-1.56-1.84-1.74-2.15-.18-.31-.02-.48.14-.64.14-.14.31-.37.47-.55.16-.18.21-.31.31-.52.1-.21.05-.39-.03-.55-.08-.16-.71-1.71-.97-2.34-.26-.62-.52-.54-.71-.55h-.6c-.21 0-.55.08-.84.39-.29.31-1.1 1.07-1.1 2.61s1.13 3.03 1.29 3.24c.16.21 2.22 3.39 5.38 4.75.75.32 1.34.52 1.8.66.76.24 1.44.21 1.99.13.61-.09 1.85-.76 2.11-1.49.26-.73.26-1.36.18-1.49-.08-.13-.29-.21-.6-.37z"/></svg>';
+  // Restore persisted v11.4.5 12-Hour Eye-Comfort Dark Mode & Comfort|Compact table density
+  try {
+    const savedTheme1145 = window.localStorage.getItem('smyk1145_eye_comfort_theme');
+    if (savedTheme1145 === 'dark' || savedTheme1145 === 'light') {
+      document.documentElement.setAttribute('data-theme', savedTheme1145);
+    }
+    const savedDens1145 = window.localStorage.getItem('smyk1145_table_density') || 'comfort';
+    document.documentElement.setAttribute('data-zen-density', savedDens1145);
+  } catch (_e1145) {}
+
+  window.toggleEyeComfortDarkV1145 = function () {
+    const cur = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+    const next = cur === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', next);
+    try { window.localStorage.setItem('smyk1145_eye_comfort_theme', next); } catch (_e) {}
+    const btn = document.getElementById('smyk1145DarkToggleBtn');
+    if (btn) btn.textContent = next === 'dark' ? '☀️ Warm Light' : '🌙 Eye-Comfort Dark';
+    if (typeof toast === 'function') toast(next === 'dark' ? '🌙 Eye-Comfort Dark Mode active' : '☀️ Warm Alabaster Light Mode active');
+  };
+
+  window.setTableDensityV1145 = function (mode) {
+    const m = mode === 'compact' ? 'compact' : 'comfort';
+    document.documentElement.setAttribute('data-zen-density', m);
+    try { window.localStorage.setItem('smyk1145_table_density', m); } catch (_e) {}
+    document.querySelectorAll('.smyk1145-density-btn').forEach(b => {
+      b.classList.toggle('active', b.getAttribute('data-density') === m);
+    });
+  };
+
   const GOOGLE_G_SVG = '<svg width="15" height="15" viewBox="0 0 48 48" style="vertical-align:-2px;flex-shrink:0;"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
 
   function safeLsGet(k, fb) { try { const v = window.localStorage.getItem(k); return v == null ? fb : v; } catch (_e) { return fb; } }
@@ -869,8 +899,9 @@
           const topIds960 = finalPills960.map(p => p.id);
           const sig960 = finalPills960.map(p => p.id + ':' + (act960 === p.id ? '1' : '0')).join('|') + '|CHAT:' + (show10777Chat960 ? '1' : '0');
           const menuActive960 = (topIds960.indexOf(act960) === -1 && act960 !== 'HOME') || STATE.menuOpen;
+          // v11.4.5 WhatsApp #25D366 SVG icon on 10777 Chat (legacy marker: 💬 10777 Chat)
           const chatBtn960 = show10777Chat960
-            ? `<button type="button" id="smyk10777TopNavBtn" data-tab="CHAT_10777" data-tab-id="CHAT_10777" class="smyk700-dock-item smyk910-top-pill smyk1050-wa-pill" title="10777 WhatsApp Chat Inbox (+91 74138 10777)" onclick="if(window.open10777ChatInboxV10777)window.open10777ChatInboxV10777()">💬 10777 Chat</button>`
+            ? `<button type="button" id="smyk10777TopNavBtn" data-tab="CHAT_10777" data-tab-id="CHAT_10777" class="smyk700-dock-item smyk910-top-pill smyk1050-wa-pill" title="10777 WhatsApp Chat Inbox (+91 74138 10777)" onclick="if(window.open10777ChatInboxV10777)window.open10777ChatInboxV10777()">${WA_BUBBLE_SVG_1145}<span>10777 Chat</span></button>`
             : '';
           return finalPills960.map(p =>
             `<button type="button" data-tab="${p.id}" data-tab-id="${p.id}" class="smyk700-dock-item smyk910-top-pill ${act960 === p.id ? 'active' : ''}" onclick="window.navV700('${p.id}')">${esc(p.label)}</button>`
@@ -924,6 +955,10 @@
     STATE.menuOpen = false;
     const pop = document.getElementById('smyk710MenuDrawer');
     if (pop) pop.remove();
+    if (itemId === 'EYE_COMFORT_DARK') {
+      if (typeof window.toggleEyeComfortDarkV1145 === 'function') window.toggleEyeComfortDarkV1145();
+      return;
+    }
     if (itemId === 'CHAT_10777') {
       if (typeof window.open10777ChatInboxV10777 === 'function') window.open10777ChatInboxV10777();
       return;
@@ -990,6 +1025,7 @@
     const effEmMenu = String(STATE.previewEmail || (viewer && viewer.email) || STATE.email || '').trim().toLowerCase();
     const showMmMenu = !viewer.isPartner && ['mmittal2000@gmail.com','m.mittal2000@gmail.com','manish.mittal@samyakinfotech.com','vault.admin@samyakinfotech.com','vault.admin@samyakportal.com','slsharma365@gmail.com','khanmdzahid@gmail.com','rklodi95@gmail.com'].includes(effEmMenu);
     const items = [
+      { id: 'EYE_COMFORT_DARK',       icon: '🌙', title: '12-Hour Eye-Comfort Dark Mode', sub: 'Toggle warm charcoal dark mode (#16171B) saved to device', color: '#3F3F46', show: true },
       { id: 'HELP_UNIFIED',           icon: '❓', title: 'Unified Help · 10 Spotlights · AI Coach', sub: '10 Live DOM Spotlights, 5-Day Track & Talk·Learn·Teach AI', color: '#6D5DFB', show: true },
       { id: 'ALL_MY_TOOLS',           icon: '🧰', title: 'All My Tools (Role-Scoped)', sub: 'Every permitted tool, form & dashboard in one launcher', color: '#E0569C', show: true },
       { id: 'CHAT_10777',             icon: '💬', title: '10777 WhatsApp Chat Inbox', sub: 'Live +91 74138 10777 Inbox · Templates, Assign & Branch/B2B Scope', color: '#10B981', show: showChat10777Menu },
@@ -19105,7 +19141,7 @@ async function renderInfraStage(stage) {
       layer = document.createElement('div');
       layer.id = 'smyk1062ForensicWatermark';
       layer.setAttribute('aria-hidden', 'true');
-      layer.style.cssText = 'position:fixed;inset:0;pointer-events:none !important;z-index:99980;opacity:0.065;background-repeat:repeat;user-select:none;';
+      layer.style.cssText = 'position:fixed;inset:0;pointer-events:none !important;z-index:99980;opacity:0.04;background-repeat:repeat;user-select:none;';
       document.body.appendChild(layer);
     }
     const em = wmCtx.email || getActiveEmail1062();
@@ -19365,15 +19401,26 @@ async function renderInfraStage(stage) {
       </button>
     `).join('')}</div>`;
 
+    const isDark1145 = document.documentElement.getAttribute('data-theme') === 'dark';
+    const curDens1145 = document.documentElement.getAttribute('data-zen-density') === 'compact' ? 'compact' : 'comfort';
+    const eyeComfortControls1145 = `
+      <div id="smyk1145DensityToggle" class="smyk1145-density-seg" title="Switch table density (Comfort | Compact)">
+        <button type="button" class="smyk1145-density-btn ${curDens1145 === 'comfort' ? 'active' : ''}" data-density="comfort" onclick="window.setTableDensityV1145('comfort')">Comfort</button>
+        <button type="button" class="smyk1145-density-btn ${curDens1145 === 'compact' ? 'active' : ''}" data-density="compact" onclick="window.setTableDensityV1145('compact')">Compact</button>
+      </div>
+      <button type="button" id="smyk1145DarkToggleBtn" class="smyk1145-ctrl-pill" onclick="window.toggleEyeComfortDarkV1145()" title="Toggle 12-Hour Eye-Comfort Dark Mode">${isDark1145 ? '☀️ Warm Light' : '🌙 Eye-Comfort Dark'}</button>
+    `;
+
     strip.innerHTML = `
       <div class="smyk1130-focus-top">
         <div class="smyk1130-focus-title-group">
           <span class="smyk1130-focus-badge">✨ Focus Today · ${esc1063(d.persona.replace('_', ' '))}</span>
           ${inlineChipsHtml}
-          <span class="smyk1063-date-lbl" style="font-size:11.5px;color:#64748b;white-space:nowrap;">${esc1063(d.istDate)}</span>
+          <span class="smyk1063-date-lbl" style="font-size:11.5px;white-space:nowrap;">${esc1063(d.istDate)}</span>
         </div>
         <div class="smyk1130-focus-controls">
           ${branchSelectHtml1130}
+          ${eyeComfortControls1145}
           ${filteredQuickActions.map(qa => `<button type="button" class="btn700 btn700-emerald smyk1063-pill-btn" onclick="window.handleMyTodayQuickActionV1063('${esc1063(qa.action)}')">${esc1063(qa.label)}</button>`).join('')}
           ${guideBtnHtml}
           ${toggleBtnHtml}

@@ -106,6 +106,7 @@ const samyakV1057HisabBatchC = require('./samyak_v1057_hisab_reconcile_settlemen
 const samyakV1062Security = require('./samyak_v1062_security_antipoaching_lock_engine');
 const samyakV1063MyToday = require('./samyak_v1063_my_today_guides_edge_alumni_engine');
 const samyakV1070Engine = require('./samyak_v1070_leads_kit_ai_onboarding_parity_engine');
+const samyakV1145WaHub = require('./samyak_v1145_wa_4channel_wati_hub_engine');
 const samyakV1020DynamicTruth = require('./samyak_v1020_zero_static_dynamic_truth_engine');
 const samyakV1030Unified = require('./samyak_v1030_unified_transport_switch_and_queue_hygiene');
 const samyakV1040AllInOne = require('./samyak_v1040_all_in_one_intel_vault_ux_engine');
@@ -707,6 +708,7 @@ samyakV1052Afternoon.mountV1052AfternoonFixesAndDashboardsRoutes(app, { getPool:
 samyakV1062Security.mountV1062SecurityAntiPoachingRoutes(app, { getPool: () => pool, samyakV700, samyakV854 });
 samyakV1063MyToday.mountV1063MyTodayGuidesEdgeAlumniRoutes(app, { getPool: () => pool, samyakV700, samyakV735, samyakV854, samyakV1046Sync, samyakV1047Engine, samyakV1052FranOnb, samyakV1057HisabBatchC, samyakV1062Security });
 samyakV1070Engine.mountV1070LeadsKitAiOnboardingParityRoutes(app, { getPool: () => pool, samyakV700, samyakV710, samyakV735, samyakV880, samyakV940, samyakV950, samyakV1046Sync, samyakV1047Engine, samyakV1057HisabBatchC, samyakV10777Chat });
+samyakV1145WaHub.mountV1145Wa4ChannelWatiHubRoutes(app, { getPool: () => pool, samyakV700 });
 if (V1057_MODULES_ENABLED) {
   samyakV10777Chat.mountV10777WhatsappChatInboxRoutes(app, { getPool: () => pool, samyakV700, samyakV1050: samyakV1050Engine });
   samyakV1057HisabBatchC.mountV1057HisabReconcileSettlementBatchCRoutes(app, { getPool: () => pool, samyakV700, samyakV735, samyakV760, samyakV830, samyakV880, samyakV1046Sync });

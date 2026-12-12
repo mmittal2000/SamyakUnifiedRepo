@@ -17322,6 +17322,7 @@ class SanityRunner:
                 self.run_gate_91_v1052()
                 self.run_gate_92_v1070()
                 self.run_gate_102_v1130_zen_focus()
+                self.run_gate_104b_v1145()
 
         _par_tasks = [_parallel_gate_task_0, _parallel_gate_task_1, _parallel_gate_task_2, _parallel_gate_task_3, _parallel_gate_task_4, _parallel_gate_task_5, _parallel_gate_task_6, _parallel_gate_task_7, _parallel_gate_task_8, _parallel_gate_task_9, _parallel_gate_task_10, _parallel_gate_task_11, _parallel_gate_task_12, _parallel_gate_task_13, _parallel_gate_task_14, _parallel_gate_task_15, _parallel_gate_task_17, _parallel_gate_task_18, _parallel_gate_task_19, _parallel_gate_task_20, _parallel_gate_task_21, _parallel_gate_task_22, _parallel_gate_task_23, _parallel_gate_task_24, _parallel_gate_task_25, _parallel_gate_task_26, _parallel_gate_task_27, _parallel_gate_task_28, _parallel_gate_task_29, _parallel_gate_task_31, _parallel_gate_task_32, _parallel_gate_task_34, _parallel_gate_task_35, _parallel_gate_task_36, _parallel_gate_task_37, _parallel_gate_task_38, _parallel_gate_task_39, _parallel_gate_task_40, _parallel_gate_task_41, _parallel_gate_task_42, _parallel_gate_task_43, _parallel_gate_task_44, _parallel_gate_task_45, _parallel_gate_task_46, _parallel_gate_task_47, _parallel_gate_task_48, _parallel_gate_task_49, _parallel_gate_task_50, _parallel_gate_task_51, _parallel_gate_task_52, _parallel_gate_task_53, _parallel_gate_task_54, _parallel_gate_task_55, _parallel_gate_task_56, _parallel_gate_task_57, _parallel_gate_task_58, _parallel_gate_task_59, _parallel_gate_task_60, _parallel_gate_task_61, _parallel_gate_task_62, _parallel_gate_task_63, _parallel_gate_task_64, _parallel_gate_task_65, _parallel_gate_task_66, _parallel_gate_task_67, _parallel_gate_task_68, _parallel_gate_task_69, _parallel_gate_task_70, _parallel_gate_task_71, _parallel_gate_task_72, _parallel_gate_task_73, _parallel_gate_task_74, _parallel_gate_task_75, _parallel_gate_task_76, _parallel_gate_task_77, _parallel_gate_task_78, _parallel_gate_task_79, _parallel_gate_task_80, _parallel_gate_task_81, _parallel_gate_task_82, _parallel_gate_task_83, _parallel_gate_task_84, _parallel_gate_task_85, _parallel_gate_task_86, _parallel_gate_task_89]
         _seq_tasks = [_parallel_gate_task_16, _parallel_gate_task_30, _parallel_gate_task_33, _parallel_gate_task_87, _parallel_gate_task_88, _parallel_gate_task_90]
@@ -18351,11 +18352,11 @@ class SanityRunner:
                 (time.time() - t102_1) * 1000.0,
             )
 
-            # 102.2 Live Zen CSS serves Warm Porcelain #FAF8F6, Plus Jakarta Sans, Indigo-Rose #6D5DFB/#E0569C, Mint #10B981, Header Flex Lock & Mobile 4-Tab Bar
+            # 102.2 Live Zen CSS serves Warm Alabaster/Eye-Comfort Palette, Plus Jakarta Sans, Indigo-Rose #6D5DFB/#E0569C, Mint #10B981, Header Flex Lock & Mobile 4-Tab Bar
             t102_2 = time.time()
-            st_css, _, css_b, _ = self.http_get("/portal-cdn/v260/samyak-v1130-zen-focus.css?v=11301")
+            st_css, _, css_b, _ = self.http_get("/portal-cdn/v260/samyak-v1130-zen-focus.css?v=11450")
             css_s = css_b.decode("utf-8", errors="ignore") if st_css == 200 else ""
-            css_ok = all(tok in css_s for tok in ("#FAF8F6", "Plus Jakarta Sans", "#6D5DFB", "#E0569C", "#10B981", "#smyk1130MobileBottomNav", "data-zen-label", "min-height: 44px", "#smyk970QuickLeadPlusBtn"))
+            css_ok = all(tok in css_s for tok in ("#F4F2EE", "Plus Jakarta Sans", "#6D5DFB", "#E0569C", "#10B981", "#smyk1130MobileBottomNav", "data-zen-label", "min-height: 44px", "#smyk970QuickLeadPlusBtn"))
             self.record(
                 "G102-V1130-ZEN-FOCUS-UI-ZERO-OVERLAP",
                 "Live v11.3.0 Zen CSS Serves Warm Porcelain Palette, Zero-Collision Flex Header & Mobile 4-Tab Thumb Bar",
@@ -18386,6 +18387,74 @@ class SanityRunner:
             )
         except Exception as e102:
             self.record("G102-V1130-ZEN-FOCUS-UI-ZERO-OVERLAP", "Gate 102 v11.3.0 Zen & Focus Suite", False, str(e102))
+
+    def run_gate_104b_v1145(self):
+        print("\n=== GATE 104B: Samyak v11.4.5 (12-Hour Eye-Comfort, Lighter Watermark <=0.06, WA SVG 100dvh Mobile Chat & 4-Number WATI Hub) ===")
+        try:
+            # 104B.1 Eye-Comfort CSS Tokens, Dark Mode, Tabular Numerals & Subtle Watermark (<=0.06)
+            t1 = time.time()
+            st_c, _, cb, _ = self.http_get("/portal-cdn/v260/samyak-v1130-zen-focus.css?v=11450")
+            cs = cb.decode("utf-8", errors="ignore") if st_c == 200 else ""
+            wm_m = re.search(r"#smyk1062ForensicWatermark[\s\S]*?opacity:\s*([0-9.]+)", cs)
+            wm_ok = bool(wm_m) and float(wm_m.group(1)) <= 0.06
+            toks_ok = all(t in cs for t in ("#F4F2EE", "#FCFBF9", "#18181B", "#3F3F46", "#16171B", "#1F2128", "#E2DFD9", "tabular-nums", "data-zen-density"))
+            self.record(
+                "G104B-V1145-EYE-COMFORT-WA-4CHANNEL-WATI",
+                "12-Hour Eye-Comfort WCAG Tokens, Warm Charcoal Dark Mode, Tabular Numerals & Watermark Opacity <=0.06",
+                st_c == 200 and toks_ok and wm_ok,
+                f"css={st_c}, toksOk={toks_ok}, wmOpacity={wm_m.group(1) if wm_m else None}",
+                (time.time() - t1) * 1000.0,
+            )
+
+            # 104B.2 WhatsApp #25D366 SVG Icon & 100dvh Mobile 10777 Chat Drawer
+            t2 = time.time()
+            st_j1049, _, j1049_b, _ = self.http_get("/portal-cdn/v260/samyak-v1049-automation-and-unified-help.js?v=10490&b=9998&r=11450")
+            j1049_s = j1049_b.decode("utf-8", errors="ignore") if st_j1049 == 200 else ""
+            wa_ui_ok = "#25D366" in j1049_s and "100dvh" in j1049_s and "smyk1145ChannelTabsBar" in j1049_s
+            self.record(
+                "G104B-V1145-EYE-COMFORT-WA-4CHANNEL-WATI",
+                "WhatsApp #25D366 SVG Icon, 100dvh Mobile 10777 Drawer & WATI 4-Channel Tabs UI",
+                st_j1049 == 200 and wa_ui_ok,
+                f"v1049={st_j1049}, waUiOk={wa_ui_ok}",
+                (time.time() - t2) * 1000.0,
+            )
+
+            # 104B.3 4-Channel Hub Status (Direct Meta Cloud API 0% Markup + WATI Adapter) + Strict Channel Isolation RBAC
+            t3 = time.time()
+            st_ws, _, ws_b, _ = self.http_get("/api/v1145/wa/status")
+            ws_j = json.loads(ws_b.decode("utf-8")) if st_ws == 200 else {}
+            st_fr, _, fr_b, _ = self.http_get("/api/v1145/wa/channels?email=speedwapen%40gmail.com")
+            fr_j = json.loads(fr_b.decode("utf-8")) if st_fr == 200 else {}
+            st_fr403, _, _, _ = self.http_get("/api/v1145/wa/threads?email=speedwapen%40gmail.com&channel=RETAIL_ADMISSIONS", allow_http_error=True)
+            st_pt403, _, _, _ = self.http_get("/api/v1145/wa/threads?email=arpita.johary%40gmail.com&channel=RETAIL_ADMISSIONS", allow_http_error=True)
+            self.record(
+                "G104B-V1145-EYE-COMFORT-WA-4CHANNEL-WATI",
+                "4-Channel WATI Hub (Direct Meta Cloud 0% Markup) & Strict Isolation (Franchise=B2B Only, Partner=403)",
+                st_ws == 200 and ws_j.get("channelsCount") == 4 and ws_j.get("markupPct") == 0 and ws_j.get("brandOwnedEntityGateActive") is True
+                and st_fr == 200 and fr_j.get("permittedChannelIds") == ["B2B_FRANCHISE"]
+                and st_fr403 == 403 and st_pt403 == 403,
+                f"status={st_ws}, ch={ws_j.get('channelsCount')}, franCh={fr_j.get('permittedChannelIds')}, fr403={st_fr403}, pt403={st_pt403}",
+                (time.time() - t3) * 1000.0,
+            )
+
+            # 104B.4 v11.4.0 Brand-Owned Entity Gate Hard-Blocks Arpita Dwarka & Crisp Day 0->2->5 Drip Sequences (ZERO Demo)
+            t4 = time.time()
+            st_arp, _, arp_b, _ = self.http_post_json("/api/v1145/wa/threads/WATI-RET-2001/reply", {
+                "email": "mmittal2000@gmail.com", "branch": "DL - Delhi - Dwarka", "text": "Career Counselling Invite"
+            }, allow_http_error=True)
+            st_seq, _, seq_b, _ = self.http_get("/api/v1145/wa/sequences?email=mmittal2000%40gmail.com")
+            seq_j = json.loads(seq_b.decode("utf-8")) if st_seq == 200 else {}
+            seqs = seq_j.get("sequences") or []
+            seqs_ok = len(seqs) == 4 and all("demo" not in str(st.get("text", "")).lower() for sq in seqs for st in (sq.get("steps") or []))
+            self.record(
+                "G104B-V1145-EYE-COMFORT-WA-4CHANNEL-WATI",
+                "v11.4.0 Non-Brand-Owned Hard-Block (Arpita Dwarka=403) & 4 Crisp Day 0->2->5 Sequences (ZERO Demo)",
+                st_arp == 403 and st_seq == 200 and seqs_ok,
+                f"arpitaBlock={st_arp}, seqs={len(seqs)}, zeroDemo={seqs_ok}",
+                (time.time() - t4) * 1000.0,
+            )
+        except Exception as e104b:
+            self.record("G104B-V1145-EYE-COMFORT-WA-4CHANNEL-WATI", "Gate 104B v11.4.5 Suite", False, str(e104b))
 
 
     def print_summary_and_exit(self):
@@ -18425,10 +18494,11 @@ def main():
     ap.add_argument("--gate91-only", action="store_true", help="Run Gate 91 live checks only")
     ap.add_argument("--gate92-only", action="store_true", help="Run Gate 92 live checks only")
     ap.add_argument("--gate102-only", action="store_true", help="Run Gate 102 (v11.3.0 Zen & Focus) live checks only")
+    ap.add_argument("--gate104b-only", action="store_true", help="Run Gate 104B (v11.4.5 Eye-Comfort & 4-Channel WATI Hub) live checks only")
     args = ap.parse_args()
 
     run_local = args.local or args.all
-    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate102_only)
+    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate102_only) and (not args.gate104b_only)
 
     runner = SanityRunner(base_url=args.url, work_dir=args.dir, fail_fast=args.fail_fast, max_request_timeout_s=args.max_timeout, parallel_workers=args.workers)
     if run_local:
@@ -18445,6 +18515,8 @@ def main():
         runner.run_gate_92_v1070()
     elif args.gate102_only:
         runner.run_gate_102_v1130_zen_focus()
+    elif args.gate104b_only:
+        runner.run_gate_104b_v1145()
     elif run_live:
         runner.run_live_checks(save_baseline=args.save_baseline, check_baseline=args.check_baseline)
     runner.print_summary_and_exit()

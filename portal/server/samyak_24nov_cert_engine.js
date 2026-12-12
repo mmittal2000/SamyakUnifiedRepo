@@ -511,7 +511,7 @@ function renderExact24NovCertificateHtmlV856(cert, opts = {}) {
     box-shadow: 0 18px 44px rgba(15,23,42,0.16);
     overflow: hidden;
   }
-  .watermark { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 54px; font-weight: 900; color: rgba(217, 119, 6, 0.14); transform: rotate(-28deg); pointer-events: none; z-index: 4; }
+  .watermark { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 54px; font-weight: 900; color: rgba(217, 119, 6, 0.045); transform: rotate(-28deg); pointer-events: none; z-index: 4; }
   .intern-body { position: absolute; left: 77px; right: 77px; top: 196px; font-size: 14.6px; line-height: 1.48; text-align: justify; color: #000000; z-index: 2; }
   .ref-bar { display: flex; justify-content: space-between; font-weight: 700; margin-bottom: 18px; }
   .qr-intern { position: absolute; right: 105px; bottom: 202px; width: 115px; height: 115px; background: #ffffff; z-index: 3; }
@@ -591,7 +591,7 @@ function renderExact24NovCertificateHtmlV856(cert, opts = {}) {
     box-shadow: 0 18px 44px rgba(15,23,42,0.16);
     overflow: hidden;
   }
-  .watermark { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 64px; font-weight: 900; color: rgba(217, 119, 6, 0.14); transform: rotate(-18deg); pointer-events: none; font-family: sans-serif; letter-spacing: 5px; z-index: 4; }
+  .watermark { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 64px; font-weight: 900; color: rgba(217, 119, 6, 0.045); transform: rotate(-18deg); pointer-events: none; font-family: sans-serif; letter-spacing: 5px; z-index: 4; }
   .award-24nov {
     position: absolute;
     left: 0;

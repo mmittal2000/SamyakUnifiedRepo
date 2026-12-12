@@ -751,6 +751,16 @@
       '.smyk10777-send-btn:disabled{opacity:0.55;cursor:not-allowed;}',
       '.smyk10777-empty{padding:28px 18px;text-align:center;color:#475569;font-size:13px;font-weight:700;margin:auto;}',
       '.smyk10777-nav-badge{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;margin-left:5px;border-radius:999px;background:#ef4444;color:#ffffff;font-size:10.5px;font-weight:900;}',
+      '.smyk1145-ch-bar{display:flex;align-items:center;gap:6px;padding:7px 12px;background:#F4F2EE;border-bottom:1px solid #E2DFD9;overflow-x:auto;scrollbar-width:none;flex-shrink:0;max-width:100%;}',
+      '.smyk1145-ch-tab{min-height:36px;padding:4px 11px;border-radius:999px;border:1px solid #D4D0C8;background:#FCFBF9;color:#18181B;font-size:11.8px;font-weight:800;cursor:pointer;white-space:nowrap;flex-shrink:0;display:inline-flex;align-items:center;gap:5px;}',
+      '.smyk1145-ch-tab.active{background:#25D366;color:#ffffff;border-color:#1FA855;}',
+      '@media (max-width: 768px){',
+        '#smyk10777Backdrop{padding:0 !important;align-items:stretch !important;justify-content:stretch !important;overflow:hidden !important;max-width:100vw !important;}',
+        '.smyk10777-modal{width:100vw !important;max-width:100vw !important;height:100dvh !important;max-height:100dvh !important;border-radius:0 !important;overflow:hidden !important;}',
+        '.smyk1145-ch-tab{min-height:44px !important;}',
+        '.smyk10777-composer{position:sticky !important;bottom:0 !important;padding:8px 10px max(10px,env(safe-area-inset-bottom)) !important;max-width:100vw !important;}',
+        '.smyk10777-reply-inp,.smyk10777-send-btn,.smyk10777-tpl-toggle{min-height:44px !important;}',
+      '}',
       '@media (max-width: 1023px){',
         '#smyk10777Backdrop{padding:0;align-items:stretch;justify-content:stretch;}',
         '.smyk10777-modal{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;border-radius:0;}',
@@ -796,15 +806,17 @@
     bd.setAttribute('role', 'dialog');
     bd.setAttribute('aria-modal', 'true');
     bd.setAttribute('aria-label', '10777 WhatsApp Chat Inbox');
+    var waSvg1145 = '<svg class="smyk1145-wa-svg" viewBox="0 0 32 32" width="18" height="18" aria-hidden="true"><path fill="#25D366" d="M16 2.5C8.55 2.5 2.5 8.46 2.5 15.8c0 2.58.75 5.08 2.16 7.22L3 29.5l6.7-1.74A13.62 13.62 0 0 0 16 29.1c7.45 0 13.5-5.96 13.5-13.3C29.5 8.46 23.45 2.5 16 2.5z"/><path fill="#ffffff" d="M22.42 19.35c-.31-.16-1.85-.91-2.14-1.01-.29-.11-.5-.16-.71.16-.21.31-.81 1.01-.99 1.22-.18.21-.37.24-.68.08-.31-.16-1.32-.48-2.51-1.54-.93-.82-1.56-1.84-1.74-2.15-.18-.31-.02-.48.14-.64.14-.14.31-.37.47-.55.16-.18.21-.31.31-.52.1-.21.05-.39-.03-.55-.08-.16-.71-1.71-.97-2.34-.26-.62-.52-.54-.71-.55h-.6c-.21 0-.55.08-.84.39-.29.31-1.1 1.07-1.1 2.61s1.13 3.03 1.29 3.24c.16.21 2.22 3.39 5.38 4.75.75.32 1.34.52 1.8.66.76.24 1.44.21 1.99.13.61-.09 1.85-.76 2.11-1.49.26-.73.26-1.36.18-1.49-.08-.13-.29-.21-.6-.37z"/></svg>';
     bd.innerHTML =
       '<div class="smyk10777-modal">' +
         '<div class="smyk10777-topbar">' +
           '<div class="smyk10777-topbar-title">' +
-            '<strong>&#128172; 10777 WhatsApp Chat Inbox (+91 74138 10777)</strong>' +
-            '<div id="smyk10777ScopeSub" class="smyk10777-topbar-sub">Direct WABA 1897549944720608 &middot; Branch-Scoped RBAC &middot; Compliance Protected</div>' +
+            '<strong style="display:flex;align-items:center;gap:7px;">' + waSvg1145 + '<span>Samyak 4-Number WhatsApp Hub (10777 &middot; 9.105.106.105)</span></strong>' +
+            '<div id="smyk10777ScopeSub" class="smyk10777-topbar-sub">Direct Meta Cloud API (0% Markup) &middot; WATI-Style Shared Inbox &middot; Brand-Owned Entity Gate</div>' +
           '</div>' +
           '<button type="button" class="smyk10777-close-btn" onclick="window.close10777ChatInboxV10777()">&#10005; Close</button>' +
         '</div>' +
+        '<div id="smyk1145ChannelTabsBar" class="smyk1145-ch-bar" aria-label="4 Isolated WhatsApp Channels"></div>' +
         '<div id="smyk10777Shell" class="smyk10777-shell" data-mobile-view="list">' +
           '<aside class="smyk10777-list-pane" aria-label="10777 Thread List">' +
             '<div class="smyk10777-filters">' +
@@ -1331,10 +1343,63 @@
     }, 120);
   };
 
+  var __v1145ActiveChannel = 'ALL';
+  window.switchV1145WaChannel = function (chId) {
+    __v1145ActiveChannel = chId || 'ALL';
+    document.querySelectorAll('#smyk1145ChannelTabsBar .smyk1145-ch-tab').forEach(function (b) {
+      b.classList.toggle('active', b.getAttribute('data-ch') === __v1145ActiveChannel);
+    });
+    if (__v1145ActiveChannel === 'ALL') {
+      loadV10777Threads(false);
+      return;
+    }
+    var em = detectViewerEmail();
+    fetch('/api/v1145/wa/threads?email=' + encodeURIComponent(em) + '&channel=' + encodeURIComponent(__v1145ActiveChannel))
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        var listEl = document.getElementById('smyk10777ThreadList');
+        if (!listEl) return;
+        if (!d || !d.ok) {
+          listEl.innerHTML = '<div class="smyk10777-empty">🔒 ' + escHtml((d && d.error) || 'Channel access restricted') + '</div>';
+          return;
+        }
+        var rows = d.threads || [];
+        listEl.innerHTML = rows.length ? rows.map(function (t) {
+          var lastMsg = (t.messages && t.messages[t.messages.length - 1]) || {};
+          var tick = lastMsg.tick === 'read' ? '✓✓' : (lastMsg.tick === 'delivered' ? '✓✓' : '✓');
+          return '<div class="smyk10777-thread-row" onclick="window.selectV1145ChannelThread(\'' + escHtml(t.threadId) + '\')">' +
+            '<div class="smyk10777-row-head"><span class="smyk10777-row-name">' + escHtml(t.contactName) + '</span>' +
+              '<span class="smyk10777-chip">' + escHtml(t.status) + '</span></div>' +
+            '<div class="smyk10777-row-meta"><span class="smyk10777-chip branch">' + escHtml(t.branch) + '</span><span>Owner: ' + escHtml(t.assignedTo || 'Unassigned') + '</span></div>' +
+            '<div class="smyk10777-row-preview">' + escHtml(tick + ' ' + (lastMsg.text || '')) + '</div>' +
+          '</div>';
+        }).join('') : '<div class="smyk10777-empty">No conversations in this channel yet.</div>';
+      }).catch(function () {});
+  };
+
+  function hydrateV1145ChannelTabsBar() {
+    var bar = document.getElementById('smyk1145ChannelTabsBar');
+    if (!bar) return;
+    var em = detectViewerEmail();
+    fetch('/api/v1145/wa/channels?email=' + encodeURIComponent(em))
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (!d || !d.ok) return;
+        var chs = d.channels || [];
+        var pills = '<button type="button" class="smyk1145-ch-tab ' + (__v1145ActiveChannel === 'ALL' ? 'active' : '') + '" data-ch="ALL" onclick="window.switchV1145WaChannel(\'ALL\')">All 10777</button>';
+        pills += chs.map(function (c) {
+          return '<button type="button" class="smyk1145-ch-tab ' + (__v1145ActiveChannel === c.channelId ? 'active' : '') + '" data-ch="' + escHtml(c.channelId) + '" onclick="window.switchV1145WaChannel(\'' + escHtml(c.channelId) + '\')">' +
+            escHtml(c.label) + ' &middot; ' + escHtml(c.phoneDisplay) + '</button>';
+        }).join('');
+        bar.innerHTML = pills;
+      }).catch(function () {});
+  }
+
   window.open10777ChatInboxV10777 = function (opts) {
     if (!window.isV10777ChatPermittedUi()) return;
     var bd = ensureV10777ModalDom();
     bd.style.display = 'flex';
+    hydrateV1145ChannelTabsBar();
     var focusThreadId = (opts && typeof opts === 'object') ? (opts.threadId || '') : '';
     window.set10777MobileViewV10777(focusThreadId ? 'chat' : 'list');
     loadV10777Threads(false);
@@ -1432,7 +1497,8 @@
         btn.setAttribute('data-tab', 'CHAT_10777');
         btn.setAttribute('data-tab-id', 'CHAT_10777');
         btn.title = '10777 WhatsApp Chat Inbox (+91 74138 10777) — Branch-Scoped Live Inbox';
-        btn.innerHTML = '&#128172; 10777 Chat';
+        var waSvgNav1145 = '<svg class="smyk1145-wa-svg" viewBox="0 0 32 32" width="16" height="16" aria-hidden="true"><path fill="#25D366" d="M16 2.5C8.55 2.5 2.5 8.46 2.5 15.8c0 2.58.75 5.08 2.16 7.22L3 29.5l6.7-1.74A13.62 13.62 0 0 0 16 29.1c7.45 0 13.5-5.96 13.5-13.3C29.5 8.46 23.45 2.5 16 2.5z"/><path fill="#ffffff" d="M22.42 19.35c-.31-.16-1.85-.91-2.14-1.01-.29-.11-.5-.16-.71.16-.21.31-.81 1.01-.99 1.22-.18.21-.37.24-.68.08-.31-.16-1.32-.48-2.51-1.54-.93-.82-1.56-1.84-1.74-2.15-.18-.31-.02-.48.14-.64.14-.14.31-.37.47-.55.16-.18.21-.31.31-.52.1-.21.05-.39-.03-.55-.08-.16-.71-1.71-.97-2.34-.26-.62-.52-.54-.71-.55h-.6c-.21 0-.55.08-.84.39-.29.31-1.1 1.07-1.1 2.61s1.13 3.03 1.29 3.24c.16.21 2.22 3.39 5.38 4.75.75.32 1.34.52 1.8.66.76.24 1.44.21 1.99.13.61-.09 1.85-.76 2.11-1.49.26-.73.26-1.36.18-1.49-.08-.13-.29-.21-.6-.37z"/></svg>';
+        btn.innerHTML = waSvgNav1145 + '<span>10777 Chat</span>';
         btn.onclick = function () { window.open10777ChatInboxV10777(); };
         var menuBtn = document.getElementById('smyk710MenuBtn');
         if (menuBtn && menuBtn.parentNode === nav) {

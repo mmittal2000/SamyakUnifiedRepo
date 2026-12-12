@@ -8,27 +8,51 @@
  * ============================================================================ */
 
 :root {
-  --zen-bg: #FAF8F6;
-  --zen-surface: #FFFFFF;
-  --zen-border: rgba(15, 23, 42, 0.06);
-  --zen-border-strong: rgba(15, 23, 42, 0.11);
+  /* v11.4.5 12-Hour Eye-Comfort Alabaster & Soft-Surface Tokens (WCAG High Contrast) */
+  --zen-bg: #F4F2EE;
+  --zen-surface: #FCFBF9;
+  --zen-zebra: #F7F5F1;
+  --zen-border: #E2DFD9;
+  --zen-border-strong: #D4D0C8;
   --zen-indigo: #6D5DFB;
   --zen-rose: #E0569C;
   --zen-mint: #10B981;
+  --zen-wa: #25D366;
   --zen-ink: #18181B;
-  --zen-muted: #64748B;
+  --zen-secondary: #3F3F46;
+  --zen-muted: #3F3F46;
   --zen-radius-card: 16px;
-  --zen-shadow-card: 0 4px 20px rgba(15, 23, 42, 0.035), 0 1px 2px rgba(15, 23, 42, 0.04);
-  --smyk-bg: #FAF8F6;
-  --smyk-surface: #FFFFFF;
+  --zen-shadow-card: 0 3px 16px rgba(24, 24, 27, 0.04), 0 1px 2px rgba(24, 24, 27, 0.04);
+  --zen-wm-opacity: 0.04;
+  --smyk-bg: #F4F2EE;
+  --smyk-surface: #FCFBF9;
   --smyk-ink: #18181B;
-  --smyk-muted: #64748B;
+  --smyk-muted: #3F3F46;
   --smyk-blue: #6D5DFB;
   --smyk-emerald: #10B981;
   --smyk-rose: #E0569C;
 }
 
-/* 1. WARM PORCELAIN CANVAS & PLUS JAKARTA SANS / INTER TYPOGRAPHY */
+/* 1-Click Eye-Comfort Dark Mode (Warm Charcoal #16171B / #1F2128 Cards) */
+html[data-theme="dark"] {
+  --zen-bg: #16171B;
+  --zen-surface: #1F2128;
+  --zen-zebra: #1B1D23;
+  --zen-border: #2E313B;
+  --zen-border-strong: #3E424F;
+  --zen-indigo: #8B80FF;
+  --zen-rose: #F472B6;
+  --zen-mint: #34D399;
+  --zen-ink: #F4F4F5;
+  --zen-secondary: #D4D4D8;
+  --zen-muted: #D4D4D8;
+  --smyk-bg: #16171B;
+  --smyk-surface: #1F2128;
+  --smyk-ink: #F4F4F5;
+  --smyk-muted: #D4D4D8;
+}
+
+/* 1. ZERO-GLARE WARM ALABASTER CANVAS & HIGH-CONTRAST TYPOGRAPHY */
 html, body {
   background: var(--zen-bg) !important;
   color: var(--zen-ink) !important;
@@ -39,8 +63,183 @@ html, body {
 }
 
 html[data-theme="dark"], html[data-theme="dark"] body {
-  background: #0B1120 !important;
-  color: #F8FAFC !important;
+  background: #16171B !important;
+  color: #F4F4F5 !important;
+}
+
+/* Subtle Watermarking (0.035–0.05 range, strictly <= 0.06 for 12-hour eye comfort) */
+#smyk1062ForensicWatermark,
+.watermark,
+[data-smyk-watermark="1"] {
+  opacity: 0.04 !important;
+}
+
+/* High-Contrast Data Visibility: Crisp #E2DFD9 Borders, Zebra Rows, Sticky Headers, Tabular Numerals */
+.tbl700-wrap,
+.smyk854-table-wrap {
+  border: 1px solid var(--zen-border) !important;
+  border-radius: 14px !important;
+  background: var(--zen-surface) !important;
+}
+
+.tbl700,
+.smyk854-tbl {
+  border-collapse: separate !important;
+  border-spacing: 0 !important;
+  width: 100% !important;
+  color: var(--zen-ink) !important;
+  font-variant-numeric: tabular-nums !important;
+}
+
+.tbl700 thead th,
+.smyk854-tbl thead th {
+  position: sticky !important;
+  top: 0 !important;
+  z-index: 2 !important;
+  background: var(--zen-bg) !important;
+  color: var(--zen-ink) !important;
+  border-bottom: 1px solid var(--zen-border) !important;
+  font-weight: 800 !important;
+  padding: 11px 12px !important;
+}
+
+.tbl700 tbody td,
+.smyk854-tbl tbody td {
+  border-bottom: 1px solid var(--zen-border) !important;
+  color: var(--zen-ink) !important;
+  padding: 11px 12px !important;
+  font-variant-numeric: tabular-nums !important;
+}
+
+.tbl700 tbody tr:nth-child(even) td,
+.smyk854-tbl tbody tr:nth-child(even) td {
+  background: var(--zen-zebra) !important;
+}
+
+.tbl700 tbody tr:hover td,
+.smyk854-tbl tbody tr:hover td {
+  background: rgba(109, 93, 251, 0.06) !important;
+}
+
+/* Compact Table Density Toggle (Comfort | Compact) */
+html[data-zen-density="compact"] .tbl700 thead th,
+html[data-zen-density="compact"] .tbl700 tbody td,
+html[data-zen-density="compact"] .smyk854-tbl thead th,
+html[data-zen-density="compact"] .smyk854-tbl tbody td {
+  padding: 6px 9px !important;
+  font-size: 12px !important;
+  line-height: 1.3 !important;
+}
+
+/* Tabular-nums on all Rupee/Numeric KPIs & High-Contrast Secondary Labels */
+.smyk1130-metric-val,
+.bento700-card,
+[data-rupee-val="1"],
+.num-rs {
+  font-variant-numeric: tabular-nums !important;
+}
+
+.smyk1063-date-lbl,
+.smyk1130-metric-sub,
+label {
+  color: var(--zen-secondary) !important;
+}
+
+html[data-theme="dark"] .card700,
+html[data-theme="dark"] .bento700-card,
+html[data-theme="dark"] #smyk1063MyTodayStrip.smyk1130-zen-focus-hdr,
+html[data-theme="dark"] .smyk700-subtab-tray,
+html[data-theme="dark"] #smyk710MenuDrawer {
+  background: #1F2128 !important;
+  border-color: #2E313B !important;
+  color: #F4F4F5 !important;
+}
+
+html[data-theme="dark"] .smyk1130-metric-card,
+html[data-theme="dark"] #smyk1130FocusBranchSelect,
+html[data-theme="dark"] #smyk700AppleHeader #smyk760SpotlightBtn,
+html[data-theme="dark"] #smyk700AppleHeader #smyk910HdrActionsPill,
+html[data-theme="dark"] #smyk700AppleHeader .smyk700-profile-pill,
+html[data-theme="dark"] #smyk700AppleHeader .smyk700-brand-btn {
+  background: #1F2128 !important;
+  border-color: #2E313B !important;
+  color: #F4F4F5 !important;
+}
+
+html[data-theme="dark"] #smyk700TopNavBar,
+html[data-theme="dark"] #smyk700TopNavBar.smyk910-clean-pill-bar {
+  background: #1F2128 !important;
+  border-color: #2E313B !important;
+}
+
+html[data-theme="dark"] #smyk700TopNavBar > button,
+html[data-theme="dark"] #smyk700TopNavBar .smyk910-top-pill {
+  color: #D4D4D8 !important;
+}
+
+html[data-theme="dark"] #smyk700TopNavBar > button.active {
+  color: #FFFFFF !important;
+}
+
+html[data-theme="dark"] #smyk1130MobileBottomNav {
+  background: rgba(22, 23, 27, 0.96) !important;
+  border-top-color: #2E313B !important;
+}
+
+/* Eye-Comfort Toggle & Comfort | Compact Density Pill */
+.smyk1145-ctrl-pill {
+  height: 36px !important;
+  padding: 0 11px !important;
+  border-radius: 10px !important;
+  border: 1px solid var(--zen-border-strong) !important;
+  background: var(--zen-surface) !important;
+  color: var(--zen-ink) !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  cursor: pointer !important;
+  white-space: nowrap !important;
+}
+.smyk1145-ctrl-pill:hover {
+  border-color: var(--zen-indigo) !important;
+  color: var(--zen-indigo) !important;
+}
+.smyk1145-density-seg {
+  display: inline-flex !important;
+  align-items: center !important;
+  padding: 2px !important;
+  border-radius: 10px !important;
+  background: var(--zen-bg) !important;
+  border: 1px solid var(--zen-border-strong) !important;
+  gap: 2px !important;
+}
+.smyk1145-density-btn {
+  height: 30px !important;
+  padding: 0 9px !important;
+  border: none !important;
+  border-radius: 8px !important;
+  background: transparent !important;
+  color: var(--zen-secondary) !important;
+  font-size: 11.5px !important;
+  font-weight: 700 !important;
+  cursor: pointer !important;
+  white-space: nowrap !important;
+}
+.smyk1145-density-btn.active {
+  background: var(--zen-surface) !important;
+  color: var(--zen-indigo) !important;
+  box-shadow: 0 1px 3px rgba(24, 24, 27, 0.08) !important;
+}
+
+/* WhatsApp #25D366 SVG Icon Styling */
+.smyk1145-wa-svg {
+  width: 16px !important;
+  height: 16px !important;
+  flex-shrink: 0 !important;
+  display: inline-block !important;
+  vertical-align: middle !important;
 }
 
 /* 2. ZERO-COLLISION FLEX TOP HEADER (1440px, 1280px & MOBILE) */
@@ -64,17 +263,17 @@ html[data-theme="dark"], html[data-theme="dark"] body {
   max-width: 100vw !important;
   padding: 0 18px !important;
   box-sizing: border-box !important;
-  background: rgba(250, 248, 246, 0.94) !important;
+  background: rgba(244, 242, 238, 0.94) !important;
   backdrop-filter: blur(18px) saturate(160%) !important;
   -webkit-backdrop-filter: blur(18px) saturate(160%) !important;
   border-bottom: 1px solid var(--zen-border) !important;
-  box-shadow: 0 2px 14px rgba(15, 23, 42, 0.03) !important;
+  box-shadow: 0 2px 14px rgba(24, 24, 27, 0.035) !important;
   overflow: hidden !important;
 }
 
 html[data-theme="dark"] #smyk700AppleHeader {
-  background: rgba(15, 23, 42, 0.94) !important;
-  border-bottom: 1px solid rgba(148, 163, 184, 0.16) !important;
+  background: rgba(22, 23, 27, 0.94) !important;
+  border-bottom: 1px solid #2E313B !important;
 }
 
 /* Left Brand Cluster — Zero Deals/Status Overlap */
