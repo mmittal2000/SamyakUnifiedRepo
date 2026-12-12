@@ -6135,6 +6135,7 @@ async function renderInfraStage(stage) {
                         <button type="button" class="btn700 btn700-blue" style="padding:4px 8px;font-size:11.2px;" onclick="window.openLead360TimelineDrawerV730('${esc(lid)}','${esc(nm)}','${esc(crs)}','${esc(br)}')">🕒 Timeline (${l.timelineCount || 3})</button>
                         <button type="button" class="btn700 btn700-violet" style="padding:4px 8px;font-size:11.2px;" onclick="window.launchLeadAiVoiceCallV730('${esc(lid)}','${esc(nm)}','${esc(crs)}','${esc(br)}')">🎙️ AI Call</button>
                         <button type="button" class="btn700 btn700-emerald" style="padding:4px 8px;font-size:11.2px;" onclick="window.dialLeadViaTelephonyV730('${esc(lid)}','${esc(nm)}','${esc(br)}')">📞 Dial</button>
+                        ${(typeof window.isV10777ChatPermittedUi === 'function' && window.isV10777ChatPermittedUi()) ? `<button type="button" class="btn700 btn700-emerald" style="padding:4px 8px;font-size:11.2px;background:#0f766e;" data-lead-id="${esc(lid)}" data-contact-name="${esc(nm)}" data-branch="${esc(br)}" data-mobile="${esc(l.mobileFull || l.mobile || l.phone || '')}" onclick="window.open10777ChatForEntityV10777(this)">💬 Chat on 10777</button>` : ''}
                         <button type="button" class="btn700 btn700-soft" style="padding:4px 8px;font-size:11.2px;" onclick="window.openLeadInlineNoteEditorV833('${esc(lid)}','${esc(nm)}','${esc(l.counselor || '')}')">✏️ Note</button>
                         <button type="button" class="btn700 btn700-amber" style="padding:4px 8px;font-size:11.2px;" onclick="window.convertLeadToAdmissionV833('${esc(lid)}','${esc(nm)}','${esc(crs)}','${esc(br)}')">➕ Admit</button>
                       </div>
@@ -14650,6 +14651,7 @@ async function renderInfraStage(stage) {
               Total: ${inr830(s.totalFeeRs)} · Paid: <span style="color:#059669;">${inr830(s.paidFeeRs)} (${s.paidPct}%)</span> · Due: <span style="color:${s.balanceDueRs > 0 ? '#d97706' : '#059669'};">${s.balanceDueRs > 0 ? inr830(s.balanceDueRs) : '✓ ₹0'}</span>
             </div>
             <button type="button" class="btn700 btn700-blue" style="padding:6px 11px;font-size:12px;" onclick="window.openUnifiedStudentTimelineV833('${esc830(s.enrolmentId)}','smyk833S360TimelineBox')">🕒 Full Timeline</button>
+            ${(typeof window.isV10777ChatPermittedUi === 'function' && window.isV10777ChatPermittedUi()) ? `<button type="button" class="btn700 btn700-emerald" style="padding:6px 11px;font-size:12px;background:#0f766e;" data-student-id="${esc830(s.enrolmentId)}" data-contact-name="${esc830(s.studentName)}" data-branch="${esc830(s.branch)}" data-mobile="${esc830(s.mobileFull || s.mobile || s.mobileMasked || '')}" onclick="window.open10777ChatForEntityV10777(this)">💬 Chat on 10777</button>` : ''}
             <button type="button" class="btn700 btn700-soft" onclick="window.closeStudent360DrawerV830()">✕ Close 360°</button>
           </div>
         </div>

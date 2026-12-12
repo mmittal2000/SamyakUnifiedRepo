@@ -419,6 +419,9 @@
         var isFullAdminProfile = (cfg.roleProfile === 'CMD_SUPERADMIN' || cfg.roleProfile === 'SUB_ADMIN_FULL_ACTION');
         if (Array.isArray(cfg.allowedTopTabs) && cfg.allowedTopTabs.length > 0 && !isFullAdminProfile) {
           var allowedSet = { MENU: true, HELP_UNIFIED: true, AUTOMATION: true };
+          if (typeof window.isV10777ChatPermittedUi === 'function' && window.isV10777ChatPermittedUi()) {
+            allowedSet.CHAT_10777 = true;
+          }
           cfg.allowedTopTabs.forEach(function (t) { allowedSet[String(t).toUpperCase()] = true; });
           var roleLow = String(getActiveRoleV1047() || '').toLowerCase();
           if (/(counselor|counsellor|branch|center\s*head|centre\s*head|franchise|partner|sub-?admin|admin|cmd|due|operation|telecaller|front\s*desk)/.test(roleLow)) {
