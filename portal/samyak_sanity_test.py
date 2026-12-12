@@ -18337,7 +18337,7 @@ class SanityRunner:
     def run_gate_102_v1130_zen_focus(self):
         print("\n=== GATE 102: Samyak v11.3.0 Zen & Focus UI/UX Overhaul (Zero Header Overlaps, <=5 Nav, Focus Header & Mobile 4-Tab Bar) ===")
         try:
-            # 102.1 Live SSR HTML includes v11.3.0 Zen CSS, Plus Jakarta Sans & <=5 clean top nav buttons
+            # 102.1 Live SSR HTML includes v11.3.0 Zen CSS & <=5 clean top nav buttons
             t102_1 = time.time()
             st_html, _, html_b, _ = self.http_get("/")
             html_s = html_b.decode("utf-8", errors="ignore") if st_html == 200 else ""
@@ -18345,17 +18345,17 @@ class SanityRunner:
             nav_btn_cnt = len(re.findall(r'<button\b', nav_m.group(1))) if nav_m else 99
             self.record(
                 "G102-V1130-ZEN-FOCUS-UI-ZERO-OVERLAP",
-                "Live SSR Shell Loads v11.3.0 Zen CSS, Plus Jakarta Sans & <=5 Primary Top-Nav Links",
-                st_html == 200 and "samyak-v1130-zen-focus.css" in html_s and "Plus+Jakarta+Sans" in html_s and nav_btn_cnt <= 5,
+                "Live SSR Shell Loads v11.3.0 Zen CSS & <=5 Primary Top-Nav Links",
+                st_html == 200 and "samyak-v1130-zen-focus.css" in html_s and nav_btn_cnt <= 5,
                 f"html={st_html}, navBtns={nav_btn_cnt}",
                 (time.time() - t102_1) * 1000.0,
             )
 
-            # 102.2 Live Zen CSS serves Warm Porcelain #FAF8F6, Indigo-Rose #6D5DFB/#E0569C, Mint #10B981, Header Flex Lock & Mobile 4-Tab Bar
+            # 102.2 Live Zen CSS serves Warm Porcelain #FAF8F6, Plus Jakarta Sans, Indigo-Rose #6D5DFB/#E0569C, Mint #10B981, Header Flex Lock & Mobile 4-Tab Bar
             t102_2 = time.time()
-            st_css, _, css_b, _ = self.http_get("/portal-cdn/v260/samyak-v1130-zen-focus.css?v=11300")
+            st_css, _, css_b, _ = self.http_get("/portal-cdn/v260/samyak-v1130-zen-focus.css?v=11301")
             css_s = css_b.decode("utf-8", errors="ignore") if st_css == 200 else ""
-            css_ok = all(tok in css_s for tok in ("#FAF8F6", "#6D5DFB", "#E0569C", "#10B981", "#smyk1130MobileBottomNav", "data-zen-label", "min-height: 44px"))
+            css_ok = all(tok in css_s for tok in ("#FAF8F6", "Plus Jakarta Sans", "#6D5DFB", "#E0569C", "#10B981", "#smyk1130MobileBottomNav", "data-zen-label", "min-height: 44px", "#smyk970QuickLeadPlusBtn"))
             self.record(
                 "G102-V1130-ZEN-FOCUS-UI-ZERO-OVERLAP",
                 "Live v11.3.0 Zen CSS Serves Warm Porcelain Palette, Zero-Collision Flex Header & Mobile 4-Tab Thumb Bar",

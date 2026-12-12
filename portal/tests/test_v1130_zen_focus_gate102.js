@@ -27,9 +27,9 @@ function test(name, fn) {
 
 console.log('\n=== GATE 102 (v11.3.0 ZEN & FOCUS UI/UX OVERHAUL) LOCAL SUITE ===');
 
-test('102.1 SSR shell loads samyak-v1130-zen-focus.css, Plus Jakarta Sans & <=5 clean top nav buttons', () => {
-  assert(ssr.includes('samyak-v1130-zen-focus.css?v=11300'), 'Missing v1130 CSS link in SSR HTML');
-  assert(ssr.includes('Plus+Jakarta+Sans'), 'Missing Plus Jakarta Sans Google font link');
+test('102.1 SSR shell loads samyak-v1130-zen-focus.css & <=5 clean top nav buttons (no +Lead spill)', () => {
+  assert(ssr.includes('samyak-v1130-zen-focus.css?v=11301'), 'Missing v1130 CSS link in SSR HTML');
+  assert(css.includes('#smyk700TopNavBar #smyk970QuickLeadPlusBtn'), 'Missing +Lead top-nav suppression');
   assert(ssr.includes('samyak-v700-apple-os.js?v=9700&b=9998&z=1001&r=11300'), 'Missing r=11300 cache-bust on v700 JS');
   const navMatch = ssr.match(/<nav[^>]*id="smyk700TopNavBar"[^>]*>([\s\S]*?)<\/nav>/);
   assert(navMatch, 'Missing #smyk700TopNavBar in SSR');

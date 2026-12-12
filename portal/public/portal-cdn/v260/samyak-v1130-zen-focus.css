@@ -245,10 +245,12 @@ html[data-theme="dark"] #smyk700TopNavBar {
   color: #FFFFFF !important;
 }
 
-/* Move Help, Automation & extra clutter OUT of top bar into Menu ▾ drawer so nav stays <= 5 links */
+/* Move Help, Automation, +Lead & extra clutter OUT of top bar into Menu ▾ drawer so nav stays <= 5 links */
 #smyk700TopNavBar #smyk1049UnifiedHelpTabBtn,
 #smyk700TopNavBar #smyk1049AutomationTabBtn,
-#smyk700TopNavBar #smyk1050Wa10777Btn {
+#smyk700TopNavBar #smyk1050Wa10777Btn,
+#smyk700TopNavBar #smyk970QuickLeadPlusBtn,
+#smyk970QuickLeadPlusBtn {
   display: none !important;
 }
 
