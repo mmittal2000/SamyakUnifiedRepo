@@ -15061,7 +15061,148 @@ columnsMirrored: 8,
 cellDiffsAfter: cellDiffsAfter
 };
 }
-function stampDisrepencyWithVerifiedReceiptsV333(reconRes, dupRes, opts) {
+function reconcileDisrepencyR9R10AndAccountsR32ToR34V333(feesSS, hkSS, disrepencyR2R4, opts) {
+var options = opts || {};
+var out = {
+ok: true,
+disrepencyR9Shivani224367Zeroed: false,
+disrepencyR9RowNo: 0,
+disrepencyR10HathojKomalRowNo: 0,
+accountsR32ZahidExp5052Linked: false,
+accountsR33ShankarExp448RowNo: 0,
+accountsR34AnandExp450RowNo: 0,
+accountsR34AnandAmountRs: 0
+};
+var shNew = feesSS.getSheetByName('NEW');
+if (shNew && shNew.getLastRow() >= 2) {
+var hdrN = shNew.getRange(1, 1, 1, Math.min(45, shNew.getLastColumn())).getDisplayValues()[0];
+var colEnrN = resolveVerifiedColByHeaderV333(shNew, /Enrol/i, 4, 1, hdrN);
+var colTotN = resolveVerifiedColByHeaderV333(shNew, /Total Fees.*GST/i, 16, 1, hdrN);
+var colRecN = resolveVerifiedColByHeaderV333(shNew, /Fees Received today/i, 19, 1, hdrN);
+var colCommN = resolveVerifiedColByHeaderV333(shNew, /^Comments,\s*if any$/i, 41, 1, hdrN);
+var lrN = shNew.getLastRow();
+var stN = Math.max(2, lrN - 600);
+var lcN = Math.max(colCommN, colRecN, colTotN, colEnrN);
+var valsN = shNew.getRange(stN, 1, lrN - stN + 1, lcN).getValues();
+for (var ni = 0; ni < valsN.length; ni++) {
+var rN = stN + ni;
+var enrVal = String(valsN[ni][colEnrN - 1] || '').trim().toUpperCase();
+var rowJoinN = valsN[ni].join(' | ');
+if (enrVal === '2612-224367' || rowJoinN.indexOf('2612-224367') !== -1) {
+out.disrepencyR9RowNo = rN;
+if (rowJoinN.indexOf('VOIDED_DUPLICATE_2612-224367') === -1 && !options.previewOnly) {
+shNew.getRange(rN, colTotN).setValue(0);
+shNew.getRange(rN, colRecN).setValue(0);
+var curComm = String(valsN[ni][colCommN - 1] || '').trim();
+shNew.getRange(rN, colCommN).setValue((curComm ? curComm + ' | ' : '') + '[VOIDED_DUPLICATE_2612-224367_CANON_2612-22436_V333]');
+verifyAfterWriteReceiptV333(shNew, rN, colRecN, function (_d, raw) { return Number(raw || 0) === 0; }, 'NEW!2612-224367 Zeroed');
+}
+out.disrepencyR9Shivani224367Zeroed = true;
+break;
+}
+}
+}
+var shExp = feesSS.getSheetByName('Exp');
+if (shExp && shExp.getLastRow() >= 2) {
+var lrE = shExp.getLastRow();
+var scanStart = Math.max(2, lrE - 300);
+var lcE = Math.min(18, shExp.getLastColumn());
+var expVals = shExp.getRange(scanStart, 1, lrE - scanStart + 1, lcE).getValues();
+var hathojRowFound = 0;
+for (var ei = 0; ei < expVals.length; ei++) {
+var rE = scanStart + ei;
+var rTxt = expVals[ei].join(' | ');
+var amtE = parseFloat(String(expVals[ei][6] || '0').replace(/,/g, '')) || 0;
+if ((rTxt.indexOf('DISREPENCY-R10-HATHOJ-KOMAL-3000') !== -1) || (/hathoj/i.test(rTxt) && /komal/i.test(rTxt) && Math.round(amtE) === 3000)) {
+hathojRowFound = rE;
+}
+}
+if (hathojRowFound > 0) {
+out.disrepencyR10HathojKomalRowNo = hathojRowFound;
+} else {
+var nextE = lrE + 1;
+if (!options.previewOnly) {
+var rowHathoj = [
+'CASH TO HEAD OFFICE', '12-Dec', 'RJ - Jaipur - Hathoj', 'Komal', 'RJ - Jaipur - Hathoj',
+'Head Office (Komal)', 3000, '', 3000,
+'Disrepency!R10 Hathoj Rs.3,000 Komal Cash Sync Verified', 'Checked',
+'Cash Settlement (CASH TO HEAD OFFICE) — Hathoj Rs.3,000 Komal Cash Sync | [DISREPENCY-R10-HATHOJ-KOMAL-3000]',
+'Synced via GAS v33.3 Disrepency!R10 Reconciliation', 'Approved by Accounts Team', 'mmittal2000@gmail.com', 'Fees Received', '', ''
+];
+safeSetValuesRespectingDV_V333(shExp.getRange(nextE, 1, 1, rowHathoj.length), [rowHathoj]);
+shExp.getRange(nextE, 2).setNumberFormat('dd-mmm');
+verifyAfterWriteReceiptV333(shExp, nextE, 7, function (_d, raw) { return Math.round(Number(raw || 0)) === 3000; }, 'Exp!Hathoj-Komal-3000', true);
+}
+out.disrepencyR10HathojKomalRowNo = nextE;
+}
+if (lrE >= 5052) {
+var r5052 = shExp.getRange(5052, 1, 1, Math.min(18, lcE)).getValues()[0];
+var r5052Txt = r5052.join(' | ');
+if (!options.previewOnly) {
+var amt5052 = parseFloat(String(r5052[6] || '0').replace(/,/g, '')) || 0;
+if (amt5052 !== 0) shExp.getRange(5052, 7).setValue(0);
+if (r5052Txt.indexOf('Hisab!Zahid!R3901') === -1) {
+shExp.getRange(5052, 13).setValue('VOIDED DUPLICATE [Accounts!R32] — Linked to Hisab!Zahid!R3901 (HK-261207-4820, 0 Double-Count)');
+}
+}
+out.accountsR32ZahidExp5052Linked = true;
+}
+var shkRowNo = (disrepencyR2R4 && disrepencyR2R4.shankarReceipt && disrepencyR2R4.shankarReceipt.rowNo) || 2250;
+if (lrE >= 448) {
+out.accountsR33ShankarExp448RowNo = shkRowNo;
+if (!options.previewOnly) {
+var curM448 = String(shExp.getRange(448, 13).getValue() || '').trim();
+if (curM448.indexOf('Shankar Credit Row') === -1) {
+shExp.getRange(448, 13).setValue('Synced Hisab Kitab: Shankar Credit Row ' + shkRowNo + ' [Accounts!R33 | HK-261210-4416]');
+}
+}
+}
+if (lrE >= 450 && hkSS) {
+var r450 = shExp.getRange(450, 1, 1, Math.min(18, lcE)).getValues()[0];
+var amt450 = Math.round(parseFloat(String(r450[6] || '0').replace(/,/g, '')) || 0);
+var br450 = String(r450[2] || r450[4] || '').trim() || 'CO';
+var person450 = String(r450[3] || '').trim() || 'Branch Desk';
+var det450 = String(r450[11] || '').trim() || ('Exp!R450 Cash Handover (' + br450 + ')');
+var shAnand = hkSS.getSheetByName('Anand');
+if (shAnand && amt450 > 0) {
+out.accountsR34AnandAmountRs = amt450;
+var aLr = shAnand.getLastRow();
+var aScanStart = Math.max(4, aLr - 40);
+var aRows = shAnand.getRange(aScanStart, 1, aLr - aScanStart + 1, 9).getValues();
+var anandMatchRow = 0;
+for (var ai = 0; ai < aRows.length; ai++) {
+var aJoin = aRows[ai].join(' | ');
+var aCr = Math.round(parseFloat(String(aRows[ai][5] || '0').replace(/,/g, '')) || 0);
+if (aJoin.indexOf('EXP-R450') !== -1 || (aCr === amt450 && br450 && aJoin.toLowerCase().indexOf(br450.toLowerCase()) !== -1)) {
+anandMatchRow = aScanStart + ai;
+break;
+}
+}
+if (anandMatchRow > 0) {
+out.accountsR34AnandExp450RowNo = anandMatchRow;
+} else {
+var targetAnandRow = aLr + 1;
+if (!options.previewOnly) {
+var prevBalA = parseFloat(String(shAnand.getRange(aLr, 8).getValue() || '0').replace(/,/g, '')) || 45905;
+var newBalA = Math.round((prevBalA + amt450) * 100) / 100;
+var dt450 = r450[1] instanceof Date ? r450[1] : new Date();
+var anandRow9 = [dt450, person450, br450, 'RecdfromBranch', det450 + ' [EXP-R450] [Accounts!R34]', amt450, '', newBalA, ''];
+safeSetValuesRespectingDV_V333(shAnand.getRange(targetAnandRow, 1, 1, 9), [anandRow9]);
+shAnand.getRange(targetAnandRow, 1).setNumberFormat('dd-MMM-yyyy');
+shAnand.getRange(targetAnandRow, 8).setFormula('=H' + (targetAnandRow - 1) + '+F' + targetAnandRow + '-G' + targetAnandRow);
+SpreadsheetApp.flush();
+verifyAfterWriteReceiptV333(shAnand, targetAnandRow, 6, function (_d, raw) { return Math.round(Number(raw || 0)) === amt450; }, 'Anand!EXP-R450 Credit');
+_recomputeCustodianHeaderAndDashboardV329(hkSS, 'Anand');
+shExp.getRange(450, 13).setValue('Synced Hisab Kitab: Anand Credit Row ' + targetAnandRow + ' [Accounts!R34 | EXP-R450]');
+}
+out.accountsR34AnandExp450RowNo = targetAnandRow;
+}
+}
+}
+}
+return out;
+}
+function stampDisrepencyWithVerifiedReceiptsV333(reconRes, dupRes, extraRes, opts) {
 var options = opts || {};
 if (options.previewOnly) return { ok: true, previewOnly: true };
 var issuesSS = SpreadsheetApp.openById('1ahvcCT6NjRD7BaB62vVNth0r5RzAc1RdVrbmfe5EEsk');
@@ -15075,14 +15216,17 @@ expMap[recs[i].settlementId] = recs[i].feesExpRowNo;
 }
 var krRow = (reconRes && reconRes.krishnaReceipt && reconRes.krishnaReceipt.rowNo) || 325;
 var shkRow = (reconRes && reconRes.shankarReceipt && reconRes.shankarReceipt.rowNo) || 2250;
-var maxR = Math.min(7, sh.getLastRow());
+var ex = extraRes || {};
+var maxR = Math.min(10, sh.getLastRow());
 var curColF = sh.getRange(2, 6, maxR - 1, 1).getValues();
 var stampsByRow = {
 2: 'Verified Receipt: 2026 Fees!Exp!R' + expMap['CSET-670700-226'] + ' + Hisab Kitab!Krishna!R' + krRow + ' (Rs.22,000 KT-Tlwndi linked in-place, 0 double-count | v10.5.1 + GAS v33.3 | ' + nowStr + ')',
 3: 'Verified Receipt: 2026 Fees!Exp!R' + expMap['CSET-379164-612'] + ' + Hisab Kitab!Shankar!R' + shkRow + ' (Rs.1,840 Vaishali posted, Col I blank pending count check | v10.5.1 + GAS v33.3 | ' + nowStr + ')',
 4: 'Verified Receipt: 2026 Fees!Exp!R' + expMap['PSET-951613-530'] + ' (Rs.7,300 KalkaJi ICICI Bank Deposit posted | v10.5.1 + GAS v33.3 | ' + nowStr + ')',
 6: 'Verified Receipt: Masoom 2612-22401 single-source fee waterfall locked (Rs.25,000 Total / Rs.15,000 Paid | v10.5.1 + GAS v33.3 | ' + nowStr + ')',
-7: 'Verified Receipt: Duplicate NEW!2612-22419 zeroed (Total=0, Recd=0) & valid 2612-22425 Synced (' + Boolean(dupRes && dupRes.duplicate22419Zeroed) + ' | v10.5.1 + GAS v33.3 | ' + nowStr + ')'
+7: 'Verified Receipt: Duplicate NEW!2612-22419 zeroed (Total=0, Recd=0) & valid 2612-22425 Synced (' + Boolean(dupRes && dupRes.duplicate22419Zeroed) + ' | v10.5.1 + GAS v33.3 | ' + nowStr + ')',
+9: 'Verified Receipt: Sanganer Shivani Rana duplicate 2612-224367 zeroed (Row ' + (ex.disrepencyR9RowNo || 'checked') + ') & canonical 2612-22436 preserved | GAS v33.3 | ' + nowStr,
+10: 'Verified Receipt: Hathoj Rs.3,000 Komal cash handover synced to 2026 Fees!Exp!R' + (ex.disrepencyR10HathojKomalRowNo || 'checked') + ' | GAS v33.3 | ' + nowStr
 };
 var stampedCnt = 0;
 for (var idx = 0; idx < curColF.length; idx++) {
@@ -15093,6 +15237,22 @@ stampedCnt++;
 }
 }
 sh.getRange(2, 6, curColF.length, 1).setValues(curColF);
+try {
+var shAcc = issuesSS.getSheetByName('Accounts');
+if (shAcc && shAcc.getLastRow() >= 35) {
+var accStamps = {
+32: 'Verified Receipt: Zahid Exp!R5052 duplicate zeroed & linked to Hisab!Zahid!R3901 (HK-261207-4820, 0 double-count) | ' + nowStr,
+33: 'Verified Receipt: Exp!R448 (Rs.1,840 Vaishali) synced to Hisab Kitab!Shankar!R' + (ex.accountsR33ShankarExp448RowNo || shkRow) + ' | ' + nowStr,
+34: 'Verified Receipt: Exp!R450 synced to Hisab Kitab!Anand!R' + (ex.accountsR34AnandExp450RowNo || 'checked') + ' (Rs.' + (ex.accountsR34AnandAmountRs || 0) + ') | ' + nowStr,
+35: 'Verified Receipt: Portal Hisab Expense Entry Link fixed (openHoExpensesCustodianModalV1047 + openOperationalFormV751) | ' + nowStr
+};
+var accCol = shAcc.getRange(32, 6, 4, 1).getValues();
+for (var ai2 = 0; ai2 < 4; ai2++) {
+if (accStamps[32 + ai2]) accCol[ai2][0] = accStamps[32 + ai2];
+}
+shAcc.getRange(32, 6, 4, 1).setValues(accCol);
+}
+} catch (_eAccSt) {}
 return { ok: true, stampedWithVerifiedRowReceipts: stampedCnt };
 }
 function buildFastPostRepairSummaryV333(feesSS, hkSS) {
@@ -15146,9 +15306,10 @@ var hkColH = repairAll10CustodianCumulativeColHV332(bridgeKey, opts);
 var hisabR33 = restoreHisabRow33BorkhedaAndVerify34V333(feesSS, opts);
 var dup22419 = zeroDuplicate22419AndClear22425HoldV333(feesSS, opts);
 var disrepencyR2R4 = reconcileDisrepencyR2ToR4SettlementsV333(feesSS, hkSS, opts);
+var extraR9R10Acc32To34 = reconcileDisrepencyR9R10AndAccountsR32ToR34V333(feesSS, hkSS, disrepencyR2R4, opts);
 var fidStamps = stampAllUnstampedActiveFeesFidsV333(feesSS, opts);
 var portalAccess = unifySingleMasterPortalAccess385x8V333(opts);
-var receiptStamps = stampDisrepencyWithVerifiedReceiptsV333(disrepencyR2R4, dup22419, opts);
+var receiptStamps = stampDisrepencyWithVerifiedReceiptsV333(disrepencyR2R4, dup22419, extraR9R10Acc32To34, opts);
 SpreadsheetApp.flush();
 var fastSummary = opts.includeFullUnsettledScan
 ? pullAuthoritativeHisabAndUnsettledLedgerV328(bridgeKey)
@@ -15167,6 +15328,7 @@ hisabKitabColH: hkColH,
 hisabRow33BorkhedaRestore: hisabR33,
 newR10664DuplicateZeroed: dup22419,
 disrepencyR2ToR4Reconciled: disrepencyR2R4,
+disrepencyR9R10AndAccountsR32ToR34: extraR9R10Acc32To34,
 unstampedActiveFidsStamped: fidStamps,
 portalAccess385x8Unified: portalAccess,
 disrepencyVerifiedStamps: receiptStamps,

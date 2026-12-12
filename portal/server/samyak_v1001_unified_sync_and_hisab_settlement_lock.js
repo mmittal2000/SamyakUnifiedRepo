@@ -260,16 +260,17 @@ async function runBidirectional60sReconcilerV1001(pool, deps = {}) {
 
   const rff = Array.isArray(snap.recentFeeForms) ? snap.recentFeeForms : [];
   if (rff.length > 0) {
-    const sheetFids = new Set();
-    const sheetEidAmt = new Set();
+    const sheetRowByFid = new Map();
+    const sheetRowByEidAmt = new Map();
     for (const sr of rff) {
       const fid = cleanStr(sr.formId).toUpperCase();
       const eid = cleanStr(sr.enrolmentId || sr.enrolId).toUpperCase();
       const amt = Math.round(Number(sr.amountRs || sr.paidRs || sr.amount || 0));
-      if (fid) sheetFids.add(fid);
+      const confirmedRow = parseInt(sr.sheetRow || sr.rowNo || sr.row || 0, 10) || 0;
+      if (fid && confirmedRow > 1) sheetRowByFid.set(fid, confirmedRow);
       const remM = /\[FID:([A-Za-z0-9_\-]+)\]/i.exec(cleanStr(sr.remarks));
-      if (remM && remM[1]) sheetFids.add(remM[1].toUpperCase());
-      if (eid && amt > 0) sheetEidAmt.add(`${eid}|${amt}`);
+      if (remM && remM[1] && confirmedRow > 1) sheetRowByFid.set(remM[1].toUpperCase(), confirmedRow);
+      if (eid && amt > 0 && confirmedRow > 1) sheetRowByEidAmt.set(`${eid}|${amt}`, confirmedRow);
 
       if (typeof global.__SAMYAK_V913_BRIDGE_FORM_TO_V735 === 'function') {
         await global.__SAMYAK_V913_BRIDGE_FORM_TO_V735(pool, Object.assign({ fromSheetTruth: true }, sr), { samyakV700, samyakV735 }).catch(() => {});
@@ -282,7 +283,9 @@ async function runBidirectional60sReconcilerV1001(pool, deps = {}) {
         const fidUp = cleanStr(it.formId).toUpperCase();
         const eidUp = cleanStr(it.enrolmentId).toUpperCase();
         const amt = Math.round(Number(it.amountRs || 0));
-        if ((fidUp && sheetFids.has(fidUp)) || (eidUp && amt > 0 && sheetEidAmt.has(`${eidUp}|${amt}`))) {
+        const confirmedRow = (fidUp && sheetRowByFid.get(fidUp)) || (eidUp && amt > 0 && sheetRowByEidAmt.get(`${eidUp}|${amt}`)) || 0;
+        if (confirmedRow > 1) {
+          it.sheetRow = confirmedRow;
           it.syncStatus = 'SYNCED';
           it.syncedAtIst = nowIstV1001();
           it.lastError = '';
@@ -290,8 +293,8 @@ async function runBidirectional60sReconcilerV1001(pool, deps = {}) {
           STATE_V1001.outboxAutoMarkedSynced++;
           if (pool) {
             await pool.query(
-              `UPDATE samyak_sheets_sync_outbox_v800 SET sync_status='SYNCED', synced_at_ist=$2, last_error='', updated_at=NOW() WHERE sync_id=$1`,
-              [it.syncId, it.syncedAtIst]
+              `UPDATE samyak_sheets_sync_outbox_v800 SET sync_status='SYNCED', sheet_row=$3, synced_at_ist=$2, last_error='', updated_at=NOW() WHERE sync_id=$1`,
+              [it.syncId, it.syncedAtIst, confirmedRow]
             ).catch(() => {});
           }
         }
@@ -392,7 +395,8 @@ function mountSamyakV1001RoutesAndLocks(app, deps = {}) {
           samyakV800.STATE_V800.sheetsOutboxById.delete(oid);
           continue;
         }
-        if (!String(_it.syncStatus).startsWith('SYNCED') && (/^HISAB-\d+$/i.test(fidUp) || /^(NEW|DUE|EXP)-\d+(-S\d+)?$/i.test(fidUp) || /^DUE-17\d+/i.test(fidUp))) {
+        // Only auto-mark SYNCED when a confirmed sheet_row > 1 exists (never drop or falsely mark unconfirmed live writes!)
+        if (!String(_it.syncStatus).startsWith('SYNCED') && Number(_it.sheetRow || 0) > 1) {
           _it.syncStatus = 'SYNCED';
           _it.syncedAtIst = _it.syncedAtIst || nowIstV1001();
           _it.lastError = '';

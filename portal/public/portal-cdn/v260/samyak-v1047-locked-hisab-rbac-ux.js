@@ -144,6 +144,62 @@
     }
   }, true);
 
+  // 3b. Universal Single-Click Submit Lock on ALL Forms across the Portal (Students!R115)
+  window.__SAMYAK_FORM_LOCK_ACTIVE_V1052 = true;
+  function releaseFormLockV1052(form) {
+    if (!form) return;
+    form.removeAttribute('data-smyk-submitting');
+    form.querySelectorAll('button[type="submit"], input[type="submit"], [data-smyk-submit-btn="1"]').forEach(function (b) {
+      if (b.getAttribute('data-smyk-lock-owned') === '1') {
+        b.disabled = false;
+        b.removeAttribute('data-smyk-lock-owned');
+        if (b.dataset.smykOrigLabel) {
+          b.textContent = b.dataset.smykOrigLabel;
+          delete b.dataset.smykOrigLabel;
+        }
+      }
+    });
+  }
+  document.addEventListener('submit', function (ev) {
+    var form = ev && ev.target;
+    if (!form || form.tagName !== 'FORM') return;
+    if (form.getAttribute('data-smyk-submitting') === '1') {
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+      return;
+    }
+    form.setAttribute('data-smyk-submitting', '1');
+    form.querySelectorAll('button[type="submit"], input[type="submit"], [data-smyk-submit-btn="1"]').forEach(function (b) {
+      if (!b.disabled) {
+        b.setAttribute('data-smyk-lock-owned', '1');
+        b.disabled = true;
+        if (b.tagName === 'BUTTON' && !b.dataset.smykOrigLabel) {
+          b.dataset.smykOrigLabel = b.textContent || 'Submit';
+          b.textContent = '⏳ Submitting...';
+        }
+      }
+    });
+    setTimeout(function () { releaseFormLockV1052(form); }, 10000);
+  }, true);
+  // Also guard rapid double-click on standalone submit buttons (e.g. onclick="submit...")
+  document.addEventListener('click', function (ev) {
+    var btn = ev && ev.target && ev.target.closest && ev.target.closest('button[type="submit"], [data-smyk-single-click="1"], #smyk751SubmitFormBtn, #smyk1047SubmitHoBtn');
+    if (!btn) return;
+    if (btn.disabled || btn.getAttribute('data-smyk-submitting') === '1') {
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+      return;
+    }
+    var nowMs = Date.now();
+    var lastTap = Number(btn.getAttribute('data-smyk-last-tap-ms') || 0);
+    if (lastTap && (nowMs - lastTap) < 1200) {
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+      return;
+    }
+    btn.setAttribute('data-smyk-last-tap-ms', String(nowMs));
+  }, true);
+
   // 4. "HO Expenses / Custodians Settlement Form" + Last-30-Days View-Only Modal
   window.openHoExpensesCustodianModalV1047 = function (defaultTab) {
     var em = getActiveEmailV1047();
@@ -284,15 +340,20 @@
       document.getElementById('smyk1047HoForm').style.display = 'none';
     }
 
-    document.getElementById('smyk1047HoForm').onsubmit = function (ev) {
+    var hoFormEl = document.getElementById('smyk1047HoForm');
+    hoFormEl.onsubmit = function (ev) {
       ev.preventDefault();
+      if (hoFormEl.getAttribute('data-smyk-ho-inflight') === '1') return;
+      hoFormEl.setAttribute('data-smyk-ho-inflight', '1');
       var btn = document.getElementById('smyk1047SubmitHoBtn');
       btn.disabled = true;
       btn.textContent = 'Posting to Locked Hisab Kitab...';
       var fInp = document.getElementById('smyk1047ProofFile');
       var proofMeta = (fInp && fInp.files && fInp.files[0]) ? ('FILE:' + fInp.files[0].name + ':' + fInp.files[0].size) : '';
+      var idemKey = 'HOHISAB-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
       var payload = {
         email: em,
+        idempotencyKey: idemKey,
         custodian: document.getElementById('smyk1047Cust').value,
         entryType: document.getElementById('smyk1047Type').value,
         amountRs: Number(document.getElementById('smyk1047Amt').value || 0),
@@ -306,11 +367,13 @@
       };
       fetch('/api/v1047/hisab-kitab/submit-entry', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-Idempotency-Key': idemKey },
         body: JSON.stringify(payload)
       })
         .then(function (r) { return r.json(); })
         .then(function (d) {
+          hoFormEl.removeAttribute('data-smyk-ho-inflight');
+          releaseFormLockV1052(hoFormEl);
           btn.disabled = false;
           btn.textContent = '✓ Validate & Post to Locked Hisab Kitab';
           if (d && d.ok) {
@@ -321,6 +384,8 @@
           }
         })
         .catch(function () {
+          hoFormEl.removeAttribute('data-smyk-ho-inflight');
+          releaseFormLockV1052(hoFormEl);
           btn.disabled = false;
           btn.textContent = '✓ Validate & Post to Locked Hisab Kitab';
         });
@@ -371,6 +436,8 @@
               window.openHoExpensesCustodianModalV1047('FORM');
             } else if (act.action === 'OPEN_MY_30D_HISAB') {
               window.openHoExpensesCustodianModalV1047('LEDGER_ONLY');
+            } else if (act.openForm && typeof window.openOperationalFormV751 === 'function') {
+              window.openOperationalFormV751(act.openForm);
             } else if (act.openForm && typeof window.openFormModalV735 === 'function') {
               window.openFormModalV735(act.openForm);
             } else if (act.jumpTab && typeof window.navV700 === 'function') {

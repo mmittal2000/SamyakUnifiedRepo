@@ -4070,7 +4070,10 @@ async function renderHisabStage(container) {
               <span style="background:#dcfce7;color:#166534;padding:3px 10px;border-radius:999px;font-size:11.5px;font-weight:800;">🔒 STRICT NEED-TO-KNOW LEDGER (${esc(hs.scope)})</span>
               <h2 style="margin:6px 0 0;font-size:20px;font-weight:900;">💵 Hisab Kitab Cash & Custodian Ledger </h2>
             </div>
-            <div style="font-size:20px;font-weight:900;color:#059669;">Total Visible Balance: ${inr(hs.totalCustodianBalanceRs)}</div>
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+              <button type="button" class="btn700 btn700-emerald" style="font-size:12px;" onclick="if(typeof window.openHoExpensesCustodianModalV1047==='function'){window.openHoExpensesCustodianModalV1047('FORM');}else if(typeof window.openOperationalFormV751==='function'){window.openOperationalFormV751('CENTER_EXPENSE');}">🧾 Log Hisab / HO Expense Entry</button>
+              <div style="font-size:20px;font-weight:900;color:#059669;">Total Visible Balance: ${inr(hs.totalCustodianBalanceRs)}</div>
+            </div>
           </div>
 
           <div class="grid700-cards" style="grid-template-columns:repeat(auto-fill,minmax(230px,1fr));margin-bottom:16px;">
@@ -8177,77 +8180,105 @@ async function renderInfraStage(stage) {
     if (window.syncBrandOwnedRazorpayOnFeeFormV871) window.syncBrandOwnedRazorpayOnFeeFormV871((STATE.v751 && STATE.v751.activeFormId) || 'DUE_RECEIPT');
   };
 
+  window.__SMYK_OP_FORM_LOCK_V1052 = window.__SMYK_OP_FORM_LOCK_V1052 || {};
   window.submitOperationalFormV751 = async function (formId) {
-    const viewer = (STATE.bootstrap && STATE.bootstrap.viewer) || {};
-    const forms = window.getVisibleFormsCatalogV751(viewer);
-    const def = forms.find(f => f.id === formId);
-    if (!def) return;
-
-    const payload = { enforceUiAttachments: false, creditFullGross: true, allowCourseUpgradeOverpay: true };
-    for (const fld of (def.fields || [])) {
-      const el = document.getElementById('smyk751Field_' + fld.key);
-      const val = el ? String(el.value || '').trim() : '';
-      if (fld.required && !val) {
-        if (el && el.focus) el.focus();
-        return toast(`Please fill required field: ${fld.label}`, 'warn');
-      }
-      payload[fld.key] = val;
+    // Single-click submit lock (Students!R115): block synchronous re-entry & double-taps immediately
+    if (window.__SMYK_OP_FORM_LOCK_V1052[formId]) {
+      return toast('⏳ Submission already in progress — please wait...', 'info');
     }
-
-    const payAtEl = document.getElementById('smyk760Field_paymentAtIst');
-    if (payAtEl && payAtEl.value) payload.paymentAtIst = payAtEl.value;
-    if (/cash/i.test(String(payload.mode || ''))) {
-      delete payload.utrNo;
-    } else {
-      delete payload.cashGivenTo;
-    }
-    if (typeof window.collectInlineSurplusAllocationsV800 === 'function') {
-      const allocCheck = window.collectInlineSurplusAllocationsV800(payload);
-      if (allocCheck && allocCheck.error) {
-        return toast(allocCheck.error, 'warn');
-      }
-      if (allocCheck && allocCheck.allocations && allocCheck.allocations.length > 0) {
-        payload.additionalAllocations = allocCheck.allocations;
-        payload.isSplitOrSiblingPayment = true;
-      }
-    }
-
-    for (const [attKey, attObj] of Object.entries(STATE.v760.attachments || {})) {
-      if (attObj && attObj.dataUrl) payload[attKey] = attObj.dataUrl;
-    }
-
+    window.__SMYK_OP_FORM_LOCK_V1052[formId] = true;
     const btn = document.getElementById('smyk751SubmitFormBtn');
-    if (btn) btn.disabled = true;
-    const r = await apiPost('/api/v735/forms/submit', { formType: formId, payload }, 'SUBMIT_FORM_' + formId);
-    if (btn) btn.disabled = false;
-
-    if (!r || !r.ok) {
-      return toast((r && r.error) || 'Please check the entered details and try again', 'warn');
+    const prevBtnHtml = btn ? btn.innerHTML : '';
+    if (btn) {
+      btn.disabled = true;
+      btn.setAttribute('data-smyk-submitting', '1');
+      btn.textContent = '⏳ Saving & Syncing...';
     }
+    let submitSucceeded = false;
+    try {
+      const viewer = (STATE.bootstrap && STATE.bootstrap.viewer) || {};
+      const forms = window.getVisibleFormsCatalogV751(viewer);
+      const def = forms.find(f => f.id === formId);
+      if (!def) return;
 
-    STATE.v760.attachments = {};
-    toast(`✅ ${def.shortLabel} submitted (${r.formId})`);
-    const box = document.getElementById('smyk751FormResultBox');
-    if (box) {
-      const u = r.updatedStudent;
-      const issList = Array.isArray(r.raisedIssues) ? r.raisedIssues : [];
-      const apprHtml = r.autoApproved
-        ? `<span class="sev710-pill sev710-ok" style="margin-left:6px;">✓ Auto-Approved</span>`
-        : (issList.length > 0
-            ? `<span class="sev710-pill sev710-warn" style="margin-left:6px;">⏳ Sent to ${esc(issList[0].department.replace(/_/g, ' '))} for Approval (${esc(issList[0].issueId)})</span>`
-            : '');
-      box.innerHTML = `
-        <div style="background:#ecfdf5;border:1px solid #6ee7b7;border-radius:12px;padding:12px 15px;">
-          <div style="font-weight:900;color:#065f46;font-size:14px;">✓ Saved Reference: <code>${esc(r.formId)}</code>${r.enrolmentId ? ` · Enrolment ID: <code>${esc(r.enrolmentId)}</code>` : ''} ${apprHtml}</div>
-          ${u ? `<div style="font-size:12.5px;color:#047857;margin-top:4px;">Student Fee Summary: Total <strong>${inr(u.totalFeeRs)}</strong> · Paid <strong>${inr(u.paidFeeRs)}</strong> · Pending <strong>${inr(u.balanceDueRs)}</strong></div>` : ''}
-          <div style="display:flex;gap:8px;margin-top:9px;flex-wrap:wrap;">
-            <button type="button" class="btn700 btn700-blue" style="padding:6px 12px;font-size:12px;" onclick="window.navV700('STUDENTS','SUBMITTED_FORMS')">📋 Submitted Forms</button>
-            ${issList.length > 0 && (viewer.isEffectiveCmd || viewer.isSubAdmin || viewer.isAccounts || viewer.isAudit) ? `<button type="button" class="btn700 btn700-amber" style="padding:6px 12px;font-size:12px;" onclick="window.navV700('ACCOUNTS','DEPT_ISSUES_INBOX')">📥 Open Department Approvals</button>` : ''}
-            ${formId === 'DATA_FEE_CORRECTION' ? `<button type="button" class="btn700 btn700-violet" style="padding:6px 12px;font-size:12px;" onclick="window.navV700('STUDENTS','CORRECTIONS')">✏️ View Update Requests</button>` : ''}
-            ${formId === 'CERTIFICATE_CCF' || formId === 'BRAND_GOVT_EXAM' ? `<button type="button" class="btn700 btn700-emerald" style="padding:6px 12px;font-size:12px;" onclick="window.navV700('STUDENTS','CERTIFICATES')">🏅 Certificates</button>` : ''}
+      const payload = { enforceUiAttachments: false, creditFullGross: true, allowCourseUpgradeOverpay: true };
+      for (const fld of (def.fields || [])) {
+        const el = document.getElementById('smyk751Field_' + fld.key);
+        const val = el ? String(el.value || '').trim() : '';
+        if (fld.required && !val) {
+          if (el && el.focus) el.focus();
+          return toast(`Please fill required field: ${fld.label}`, 'warn');
+        }
+        payload[fld.key] = val;
+      }
+
+      const payAtEl = document.getElementById('smyk760Field_paymentAtIst');
+      if (payAtEl && payAtEl.value) payload.paymentAtIst = payAtEl.value;
+      if (/cash/i.test(String(payload.mode || ''))) {
+        delete payload.utrNo;
+      } else {
+        delete payload.cashGivenTo;
+      }
+      if (typeof window.collectInlineSurplusAllocationsV800 === 'function') {
+        const allocCheck = window.collectInlineSurplusAllocationsV800(payload);
+        if (allocCheck && allocCheck.error) {
+          return toast(allocCheck.error, 'warn');
+        }
+        if (allocCheck && allocCheck.allocations && allocCheck.allocations.length > 0) {
+          payload.additionalAllocations = allocCheck.allocations;
+          payload.isSplitOrSiblingPayment = true;
+        }
+      }
+
+      for (const [attKey, attObj] of Object.entries(STATE.v760.attachments || {})) {
+        if (attObj && attObj.dataUrl) payload[attKey] = attObj.dataUrl;
+      }
+
+      const idempotencyKey = `IDEM-${formId}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      payload.idempotencyKey = idempotencyKey;
+
+      const r = await apiPost('/api/v735/forms/submit', { formType: formId, idempotencyKey, payload }, 'SUBMIT_FORM_' + formId);
+
+      if (!r || !r.ok) {
+        return toast((r && r.error) || 'Please check the entered details and try again', 'warn');
+      }
+
+      submitSucceeded = true;
+      STATE.v760.attachments = {};
+      toast(`✅ ${def.shortLabel} submitted (${r.formId})`);
+      const box = document.getElementById('smyk751FormResultBox');
+      if (box) {
+        const u = r.updatedStudent;
+        const issList = Array.isArray(r.raisedIssues) ? r.raisedIssues : [];
+        const apprHtml = r.autoApproved
+          ? `<span class="sev710-pill sev710-ok" style="margin-left:6px;">✓ Auto-Approved</span>`
+          : (issList.length > 0
+              ? `<span class="sev710-pill sev710-warn" style="margin-left:6px;">⏳ Sent to ${esc(issList[0].department.replace(/_/g, ' '))} for Approval (${esc(issList[0].issueId)})</span>`
+              : '');
+        box.innerHTML = `
+          <div style="background:#ecfdf5;border:1px solid #6ee7b7;border-radius:12px;padding:12px 15px;">
+            <div style="font-weight:900;color:#065f46;font-size:14px;">✓ Saved Reference: <code>${esc(r.formId)}</code>${r.enrolmentId ? ` · Enrolment ID: <code>${esc(r.enrolmentId)}</code>` : ''} ${apprHtml}</div>
+            ${u ? `<div style="font-size:12.5px;color:#047857;margin-top:4px;">Student Fee Summary: Total <strong>${inr(u.totalFeeRs)}</strong> · Paid <strong>${inr(u.paidFeeRs)}</strong> · Pending <strong>${inr(u.balanceDueRs)}</strong></div>` : ''}
+            <div style="display:flex;gap:8px;margin-top:9px;flex-wrap:wrap;">
+              <button type="button" class="btn700 btn700-blue" style="padding:6px 12px;font-size:12px;" onclick="window.navV700('STUDENTS','SUBMITTED_FORMS')">📋 Submitted Forms</button>
+              ${issList.length > 0 && (viewer.isEffectiveCmd || viewer.isSubAdmin || viewer.isAccounts || viewer.isAudit) ? `<button type="button" class="btn700 btn700-amber" style="padding:6px 12px;font-size:12px;" onclick="window.navV700('ACCOUNTS','DEPT_ISSUES_INBOX')">📥 Open Department Approvals</button>` : ''}
+              ${formId === 'DATA_FEE_CORRECTION' ? `<button type="button" class="btn700 btn700-violet" style="padding:6px 12px;font-size:12px;" onclick="window.navV700('STUDENTS','CORRECTIONS')">✏️ View Update Requests</button>` : ''}
+              ${formId === 'CERTIFICATE_CCF' || formId === 'BRAND_GOVT_EXAM' ? `<button type="button" class="btn700 btn700-emerald" style="padding:6px 12px;font-size:12px;" onclick="window.navV700('STUDENTS','CERTIFICATES')">🏅 Certificates</button>` : ''}
+            </div>
           </div>
-        </div>
-      `;
+        `;
+      }
+    } finally {
+      const release = () => {
+        window.__SMYK_OP_FORM_LOCK_V1052[formId] = false;
+        if (btn) {
+          btn.disabled = false;
+          btn.removeAttribute('data-smyk-submitting');
+          if (prevBtnHtml) btn.innerHTML = prevBtnHtml;
+        }
+      };
+      if (submitSucceeded) setTimeout(release, 1500);
+      else release();
     }
   };
 
@@ -8329,27 +8360,32 @@ async function renderInfraStage(stage) {
 
     container.innerHTML = `
       <div class="smyk751-kpi-strip">
-        <div class="smyk751-kpi-box" style="border-top:3px solid #2563eb;">
+        <div class="smyk751-kpi-box" style="border-top:3px solid #2563eb;cursor:pointer;" onclick="window.setCertTabV751('ALL')">
           <div style="font-size:11px;font-weight:800;color:#475569;">🏅 2026 CERTIFICATE REGISTRY</div>
           <div style="font-size:24px;font-weight:900;margin:4px 0;">${(k.totalCertRegistryCount || 0).toLocaleString('en-IN')}</div>
-          <div style="font-size:11.5px;color:#64748b;">Official Signed &amp; Logo-Branded Artwork</div>
+          <div style="font-size:11.5px;color:#64748b;">Live Reconciled Registry</div>
         </div>
-        <div class="smyk751-kpi-box" style="border-top:3px solid #d97706;">
-          <div style="font-size:11px;font-weight:800;color:#475569;">⏳ PENDING 5-GATE VERIFY</div>
-          <div style="font-size:24px;font-weight:900;color:#d97706;margin:4px 0;">${(k.pendingApprovalCount || 0).toLocaleString('en-IN')}</div>
-          <div style="font-size:11.5px;color:#64748b;">Step-1 Branch Verify → HQ Issue</div>
+        <div class="smyk751-kpi-box" style="border-top:3px solid #d97706;cursor:pointer;" onclick="window.setCertTabV751('APPLIED')">
+          <div style="font-size:11px;font-weight:800;color:#475569;">📝 APPLIED QUEUE</div>
+          <div style="font-size:24px;font-weight:900;color:#d97706;margin:4px 0;">${(k.appliedCount != null ? k.appliedCount : ((k.pendingApprovalCount || 0) + (k.heldDiscrepancyCount || 0))).toLocaleString('en-IN')}</div>
+          <div style="font-size:11.5px;color:#64748b;">Verify: ${(k.pendingApprovalCount || 0).toLocaleString('en-IN')} · Held: ${(k.heldDiscrepancyCount || 0).toLocaleString('en-IN')}</div>
         </div>
-        <div class="smyk751-kpi-box" style="border-top:3px solid #059669;">
-          <div style="font-size:11px;font-weight:800;color:#475569;">✅ ISSUED &amp; ZOHO MAILED</div>
+        <div class="smyk751-kpi-box" style="border-top:3px solid #059669;cursor:pointer;" onclick="window.setCertTabV751('ISSUED')">
+          <div style="font-size:11px;font-weight:800;color:#475569;">✅ ISSUED QUEUE</div>
           <div style="font-size:24px;font-weight:900;color:#059669;margin:4px 0;">${(k.issuedCount || 0).toLocaleString('en-IN')}</div>
-          <div style="font-size:11.5px;color:#64748b;">Zero Google Drive Share Prompts</div>
+          <div style="font-size:11.5px;color:#64748b;">Awaiting Mail: ${(k.issuedAwaitingMailCount || 0).toLocaleString('en-IN')}</div>
         </div>
-        <div class="smyk751-kpi-box" style="border-top:3px solid #0d9488;">
+        <div class="smyk751-kpi-box" style="border-top:3px solid #0284c7;cursor:pointer;" onclick="window.setCertTabV751('MAILED')">
+          <div style="font-size:11px;font-weight:800;color:#475569;">📧 MAILED QUEUE</div>
+          <div style="font-size:24px;font-weight:900;color:#0284c7;margin:4px 0;">${(k.mailedCount || 0).toLocaleString('en-IN')}</div>
+          <div style="font-size:11.5px;color:#64748b;">Zoho Auto-Mailed to Students</div>
+        </div>
+        <div class="smyk751-kpi-box" style="border-top:3px solid #0d9488;cursor:pointer;" onclick="window.setCertTabV751('ZERO_DUE_READY')">
           <div style="font-size:11px;font-weight:800;color:#475569;">✨ ₹0-DUE (NEEDS FORM #1)</div>
           <div style="font-size:24px;font-weight:900;color:#0f766e;margin:4px 0;">${(k.zeroDueEligibleStudentsCount || 0).toLocaleString('en-IN')}</div>
           <div style="font-size:11.5px;color:#64748b;">Direct Issue Locked Until 5 Gates Pass</div>
         </div>
-        <div class="smyk751-kpi-box" style="border-top:3px solid #7c3aed;">
+        <div class="smyk751-kpi-box" style="border-top:3px solid #7c3aed;cursor:pointer;" onclick="window.setCertTabV751('BRAND_EXAMS')">
           <div style="font-size:11px;font-weight:800;color:#475569;">🏛️ BRAND &amp; GOVT EXAMS</div>
           <div style="font-size:24px;font-weight:900;color:#7c3aed;margin:4px 0;">${(k.brandExamsCount || 0).toLocaleString('en-IN')}</div>
           <div style="font-size:11.5px;color:#64748b;">NSDC · Tally · NIELIT · RKCL</div>
@@ -8404,9 +8440,11 @@ async function renderInfraStage(stage) {
         <div class="preset700-strip" style="gap:6px;margin-bottom:9px;">
           ${[
             ['ALL', `All Registry (${k.totalCertRegistryCount || 0})`],
+            ['APPLIED', `📝 Applied (${k.appliedCount != null ? k.appliedCount : ((k.pendingApprovalCount || 0) + (k.heldDiscrepancyCount || 0))})`],
             ['PENDING', `⏳ Pending 5-Gate Verify (${k.pendingApprovalCount || 0})`],
-            ['ZERO_DUE_READY', `✨ ₹0-Due Students — Needs CCF (${k.zeroDueEligibleStudentsCount || 0})`],
             ['ISSUED', `✅ Issued (${k.issuedCount || 0})`],
+            ['MAILED', `📧 Mailed (${k.mailedCount || 0})`],
+            ['ZERO_DUE_READY', `✨ ₹0-Due Students — Needs CCF (${k.zeroDueEligibleStudentsCount || 0})`],
             ['HELD', `⏸️ Held / Discrepancy (${k.heldDiscrepancyCount || 0})`],
             ['BRAND_EXAMS', `🏛️ Brand & Govt Exams (${k.brandExamsCount || 0})`]
           ].map(([tid, tlbl]) => `
@@ -8508,6 +8546,7 @@ async function renderInfraStage(stage) {
                         ${!isZeroDueUnqueued ? `<button type="button" class="btn700 btn700-soft" style="padding:5px 9px;font-size:11.5px;" onclick="window.openInlineCertPreviewV751('${esc(c.instantRenderUrl)}')">👁️ Preview</button><a class="btn700 btn700-emerald" style="padding:5px 9px;font-size:11.5px;text-decoration:none;" href="${esc(c.pdfDownloadUrl || c.printableCertUrl || String(c.instantRenderUrl || '').replace('/certificates/render/','/certificates/pdf/'))}">⬇️ PDF</a>` : ''}
                         <a class="btn700 btn700-soft" style="padding:5px 8px;font-size:11.5px;text-decoration:none;" href="${esc(c.verifyUrl)}" target="_blank" rel="noopener">🌐 Verify</a>
                         ${!isZeroDueUnqueued ? `<button type="button" class="btn700 btn700-soft" style="padding:5px 8px;font-size:11.5px;" onclick="window.startEditCertV751('${esc(c.certUid)}')">✏️ Edit</button>` : ''}
+                        ${isIssued && !c.isMailed && canIssueHq ? `<button type="button" class="btn700 btn700-blue" style="padding:5px 8px;font-size:11.5px;" onclick="window.runCertActionV751('${esc(c.certUid)}','MARK_MAILED')">📧 Mark Mailed</button>` : ''}
                         ${isIssued ? `<button type="button" class="btn700 btn700-emerald" style="padding:5px 8px;font-size:11.5px;" onclick="window.runCertActionV751('${esc(c.certUid)}','MARK_HANDOVER')">📲 Handover &amp; WA</button>` : ''}
                       </div>
                     </td>
@@ -8539,6 +8578,9 @@ async function renderInfraStage(stage) {
 
   window.setSubFormsWindowV751 = function (w) {
     STATE.v751.subFormsFilter.window = w;
+    // Clear stale custom date bounds when switching quick windows (fixes Students!R118 Today filter)
+    STATE.v751.subFormsFilter.fromDate = '';
+    STATE.v751.subFormsFilter.toDate = '';
     STATE.v751.subFormsFilter.page = 1;
     renderActiveStage();
   };
@@ -8666,7 +8708,7 @@ async function renderInfraStage(stage) {
           ${[
             ['LAST_30D_AND_UNSETTLED', `🔥 Last 30 Days + Unsettled`],
             ['LAST_7D', '🗓️ Last 7 Days'],
-            ['TODAY', '📅 Today'],
+            ['TODAY', `📅 Today (${esc((data && data.todayIstYmd) || new Date(Date.now() + 19800000).toISOString().slice(0, 10))}${typeof k.todayCount === 'number' ? ` · ${k.todayCount}` : ''})`],
             ['LAST_30D', '📆 Strictly Last 30 Days'],
             ['UNSETTLED_ONLY', `⚠️ Unsettled Only (${k.allUnsettledCount || 0})`]
           ].map(([wid, wlbl]) => `
@@ -14672,7 +14714,9 @@ async function renderInfraStage(stage) {
             <span>to</span>
             <input id="hisabToDateV830" type="date" class="filter700-input" style="padding:5px 8px;max-width:140px;" />
           </div>
-          <div style="display:flex;gap:7px;">
+          <div style="display:flex;gap:7px;flex-wrap:wrap;">
+            <button type="button" class="btn700 btn700-amber" style="padding:5px 11px;font-size:11.5px;" onclick="if(typeof window.openHoExpensesCustodianModalV1047==='function'){window.openHoExpensesCustodianModalV1047('FORM');}else if(typeof window.openOperationalFormV751==='function'){window.openOperationalFormV751('CENTER_EXPENSE');}">🧾 Log Hisab / HO Expense Entry</button>
+            <button type="button" class="btn700 btn700-blue" style="padding:5px 11px;font-size:11.5px;" onclick="if(typeof window.openOperationalFormV751==='function'){window.openOperationalFormV751('CENTER_EXPENSE');}">🧾 Center Expense Form</button>
             <button type="button" class="btn700 btn700-emerald" style="padding:5px 11px;font-size:11.5px;" onclick="window.exportModuleCsvV830('HISAB')">⬇ Export Cash/Hisab CSV</button>
           </div>
         `;

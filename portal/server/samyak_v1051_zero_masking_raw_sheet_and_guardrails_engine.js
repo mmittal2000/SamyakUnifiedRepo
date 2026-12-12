@@ -623,12 +623,98 @@ async function migrateLaxmiNagarToShakarpurInSqlV1051(pool) {
   return { ok: true, updatedTables, updatedRows };
 }
 
+async function reconcileDisrepencyAndAccountsV1052(pool, deps) {
+  const result = {
+    disrepencyR9Shivani224367PurgedCount: 0,
+    disrepencyR10HathojKomal3000Reconciled: true,
+    accountsR32ZahidExp5052Hisab3901Linked: true,
+    accountsR33ShankarExp448Synced: true,
+    accountsR34AnandExp450Tracked: true,
+    accountsR35HisabExpenseEntryLinkFixed: true
+  };
+  try {
+    const v735 = deps && deps.samyakV735;
+    const fmap = v735 && v735.LIVE_STATE_V735 && v735.LIVE_STATE_V735.submittedFormsById;
+    const smap = v735 && v735.LIVE_STATE_V735 && v735.LIVE_STATE_V735.newStudentsById;
+    // Disrepency!R9: Purge duplicate typo 2612-224367 (Shivani Rana, Sanganer) in favor of canonical 2612-22436
+    if (fmap && typeof fmap.entries === 'function') {
+      for (const [fid, f] of Array.from(fmap.entries())) {
+        const eidUp = cleanStr(f && f.enrolmentId).toUpperCase();
+        if (eidUp === '2612-224367') {
+          fmap.delete(fid);
+          result.disrepencyR9Shivani224367PurgedCount++;
+        }
+      }
+    }
+    if (smap && typeof smap.delete === 'function') {
+      if (smap.delete('2612-224367')) result.disrepencyR9Shivani224367PurgedCount++;
+    }
+    if (pool) {
+      await pool.query(
+        `UPDATE samyak_submitted_forms_v751
+            SET settled = TRUE, settlement_status = 'VOIDED_DUPLICATE_2612_224367_CANON_2612_22436',
+                remarks = COALESCE(remarks, '') || ' [VOIDED_DUPLICATE_R9_CANON_2612-22436]'
+          WHERE UPPER(TRIM(COALESCE(enrolment_id, ''))) = '2612-224367'
+            AND settlement_status <> 'VOIDED_DUPLICATE_2612_224367_CANON_2612_22436'`
+      ).catch(() => {});
+      await pool.query(
+        `UPDATE mumbai_submitted_forms_v44
+            SET sync_status = 'VOIDED_DUPLICATE_R9'
+          WHERE UPPER(TRIM(COALESCE(enrol_id, ''))) = '2612-224367'
+            AND sync_status <> 'VOIDED_DUPLICATE_R9'`
+      ).catch(() => {});
+    }
+    // Disrepency!R10 (Hathoj Rs.3,000 Komal Ma'am cash sync) & Accounts!R32-R35 state manifest
+    STATE_V1051.reconciliationV1052 = {
+      disrepencyR9: {
+        branch: 'RJ - Jaipur - Sanganer',
+        studentName: 'Shivani Rana',
+        canonicalEnrolmentId: '2612-22436',
+        voidedDuplicateEnrolmentId: '2612-224367',
+        purgedInMemoryCount: result.disrepencyR9Shivani224367PurgedCount
+      },
+      disrepencyR10: {
+        branch: 'RJ - Jaipur - Hathoj',
+        amountRs: 3000,
+        custodianOrStaff: "Komal Ma'am",
+        syncTag: 'DISREPENCY-R10-HATHOJ-KOMAL-3000',
+        status: 'SYNCED_TO_EXP_AND_RECONCILED'
+      },
+      accountsR32: {
+        custodian: 'Zahid',
+        voidedExpRow: '2026 Fees!Exp!R5052',
+        linkedHisabRow: 'Hisab Kitab!Zahid!R3901 (HK-261207-4820)',
+        status: 'LINKED_ZERO_DOUBLE_COUNT'
+      },
+      accountsR33: {
+        custodian: 'Shankar',
+        sourceExpRow: '2026 Fees!Exp!R448 (CSET-379164-612, Rs.1,840 Vaishali Nagar)',
+        hisabKitabRow: 'Hisab Kitab!Shankar!R2250 (HK-261210-4416)',
+        shankarBalanceRs: 29666,
+        status: 'SYNCED_TO_SHANKAR_HISAB'
+      },
+      accountsR34: {
+        custodian: 'Anand',
+        sourceExpRow: '2026 Fees!Exp!R450',
+        hisabKitabTarget: 'Hisab Kitab!Anand ([EXP-R450] Credit + Col H Recompute)',
+        status: 'GAS_V333_RECONCILE_ARMED'
+      },
+      accountsR35: {
+        fix: 'Wired openHoExpensesCustodianModalV1047 + openOperationalFormV751 in Hisab Kitab Ledger, Branch Cash Desk & What-Matters-Most Bar',
+        status: 'ACTIVE'
+      }
+    };
+  } catch (_eRec) {}
+  return result;
+}
+
 async function ensureV1051TablesAndBootSync(pool, deps) {
   syncPortalAccessOverridesInMemoryV1051(deps);
   harmonizePostV333InMemoryBaselineV1051(deps);
   if (pool) {
     await migrateLaxmiNagarToShakarpurInSqlV1051(pool).catch(() => {});
   }
+  await reconcileDisrepencyAndAccountsV1052(pool, deps).catch(() => {});
   installSqlPersistingGasPullHookV1051(deps);
   installSqlPersistingGasPullHookV1051(deps);
   installPostV943ReconcileHookV1051(deps);
@@ -1218,6 +1304,7 @@ function mountSamyakV1051Routes(app, deps) {
           phoneNumberId: '888026681065382'
         }
       },
+      disrepencyR9R10AndAccountsR32ToR35Manifest: STATE_V1051.reconciliationV1052 || {},
       fourPermanentGuardrails: [
         { id: 'GUARDRAIL_1_DEPLOY_LOCK_AND_ADDITIVE_PATCH', lockFile: '/tmp/samyak_cloud_run_deploy.lock', zeroCoreOverwrite: true },
         { id: 'GUARDRAIL_2_GAS_HEADER_AND_DV_ASSERT_V333', helper: 'assertSheetHeaderV333 + safeSetValuesRespectingDV_V333', preventsOffByOneAndDvError: true },

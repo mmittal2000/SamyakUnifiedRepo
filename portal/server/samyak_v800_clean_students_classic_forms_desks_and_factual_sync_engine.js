@@ -285,9 +285,13 @@ async function ensureV800Tables(pool) {
         attempts INT DEFAULT 0,
         last_error TEXT DEFAULT '',
         synced_at_ist VARCHAR(40) DEFAULT '',
+        sheet_row INT DEFAULT 0,
+        idempotency_key VARCHAR(160) DEFAULT '',
         created_at TIMESTAMPTZ DEFAULT NOW(),
         updated_at TIMESTAMPTZ DEFAULT NOW()
       );
+      ALTER TABLE samyak_sheets_sync_outbox_v800 ADD COLUMN IF NOT EXISTS sheet_row INT DEFAULT 0;
+      ALTER TABLE samyak_sheets_sync_outbox_v800 ADD COLUMN IF NOT EXISTS idempotency_key VARCHAR(160) DEFAULT '';
     `);
     STATE_V800.tablesReady = true;
 
@@ -807,11 +811,21 @@ async function enqueueFormToSheetsOutboxV800(pool, formRow, viewer = {}) {
   if (isRzpSanityOrDupHisabFormV872(formRow.formId, formRow.studentOrTitle, formRow.enrolmentId, formRow.amountRs)) return null;
 
   const syncId = `OUTBOX-${formRow.formId}`;
+  const idemKey = cleanStr(formRow.idempotencyKey || (formRow.payload && formRow.payload.idempotencyKey) || syncId).slice(0, 155);
   if (STATE_V800.sheetsOutboxById.has(syncId)) return STATE_V800.sheetsOutboxById.get(syncId);
+  if (idemKey) {
+    for (const existingIt of STATE_V800.sheetsOutboxById.values()) {
+      if (existingIt && existingIt.idempotencyKey && existingIt.idempotencyKey === idemKey) {
+        return existingIt;
+      }
+    }
+  }
 
   const desc = buildNormalizedSheetSyncDescriptorV800(formRow, viewer);
   const item = {
     syncId,
+    idempotencyKey: idemKey,
+    sheetRow: Number(formRow.sheetRow || 0) || 0,
     sourceType: 'PORTAL_FORM',
     formId: formRow.formId,
     formType: formRow.formType,
@@ -828,26 +842,28 @@ async function enqueueFormToSheetsOutboxV800(pool, formRow, viewer = {}) {
     lastError: '',
     syncedAtIst: ''
   };
-  STATE_V800.sheetsOutboxById.set(syncId, item);
-  if (item.syncStatus === 'QUEUED' && typeof global.__SAMYAK_UPSTREAM_GAS_RPC === 'function') {
-    setImmediate(() => runScheduledSheetsOutboxSweepV800(pool, { maxBatch: 2, allowUpstreamNetwork: true, sanityDryRun: false }).catch(() => {}));
-  }
+  // Strict Postgres-first durable Outbox write BEFORE memory/network dispatch!
   if (pool) {
     await ensureV800Tables(pool);
     try {
       await pool.query(
         `INSERT INTO samyak_sheets_sync_outbox_v800
            (sync_id, source_type, form_id, form_type, enrolment_id, student_or_title, branch, amount_rs,
-            target_workbook, target_tab, gas_fn_name, normalized_payload_json, sync_status, attempts)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::jsonb,'QUEUED',0)
+            target_workbook, target_tab, gas_fn_name, normalized_payload_json, sync_status, attempts, sheet_row, idempotency_key)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::jsonb,'QUEUED',0,$13,$14)
          ON CONFLICT (sync_id) DO NOTHING`,
         [
           item.syncId, item.sourceType, item.formId, item.formType, item.enrolmentId,
           item.studentOrTitle, item.branch, item.amountRs, item.targetWorkbook,
-          item.targetTab, item.gasFnName, JSON.stringify(item.normalizedPayload)
+          item.targetTab, item.gasFnName, JSON.stringify(item.normalizedPayload),
+          item.sheetRow || 0, item.idempotencyKey || ''
         ]
       );
     } catch (_e) {}
+  }
+  STATE_V800.sheetsOutboxById.set(syncId, item);
+  if (item.syncStatus === 'QUEUED' && typeof global.__SAMYAK_UPSTREAM_GAS_RPC === 'function') {
+    setImmediate(() => runScheduledSheetsOutboxSweepV800(pool, { maxBatch: 2, allowUpstreamNetwork: true, sanityDryRun: false }).catch(() => {}));
   }
   return item;
 }
@@ -2100,10 +2116,25 @@ async function runScheduledSheetsOutboxSweepV800(pool, { maxBatch = 4, allowUpst
       const ft = cleanStr(it && it.formType).toUpperCase();
       return ['NEW_ADMISSION', 'NEW', 'DUE_RECEIPT', 'DUE', 'CENTER_EXPENSE', 'EXPENSE', 'CASH_SETTLEMENT', 'PARTIAL_SETTLEMENT', 'HISAB_ENTRY'].includes(ft);
     };
+    const extractConfirmedSheetRowV1052 = (resp) => {
+      if (!resp || typeof resp !== 'object') return 0;
+      const cand = [
+        resp.sheetRow, resp.sheet_row, resp.rowNo, resp.rowNum, resp.row,
+        resp.feesRowNo, resp.expRowNo, resp.appendedRow, resp.writtenRow,
+        resp.hisabKitabRowNo, resp.targetRow,
+        resp.receipt && resp.receipt.sheetRow,
+        resp.data && resp.data.sheetRow
+      ];
+      for (const v of cand) {
+        const n = parseInt(v, 10);
+        if (Number.isFinite(n) && n > 1) return n;
+      }
+      return 0;
+    };
+    // NEVER drop failed writes: retry QUEUED and RETRY_BACKOFF indefinitely with capped exponential backoff!
     const candidates = Array.from(STATE_V800.sheetsOutboxById.values())
       .filter(x => {
-        if (x.syncStatus === 'QUEUED') return !x.nextRetryAtMs || nowMs >= x.nextRetryAtMs;
-        if (x.syncStatus === 'RETRY_BACKOFF' && (x.attempts || 0) < 20) {
+        if (x.syncStatus === 'QUEUED' || x.syncStatus === 'RETRY_BACKOFF' || x.syncStatus === 'PENDING_SHEET_ROW_CONFIRM') {
           return !x.nextRetryAtMs || nowMs >= x.nextRetryAtMs;
         }
         return false;
@@ -2117,7 +2148,14 @@ async function runScheduledSheetsOutboxSweepV800(pool, { maxBatch = 4, allowUpst
       .slice(0, safeMaxBatch);
 
     const rpcFn = allowUpstreamNetwork ? global.__SAMYAK_UPSTREAM_GAS_RPC : null;
-    const markItemSynced = async (item, note) => {
+    const markItemSynced = async (item, note, confirmedSheetRow = 0, allowWithoutRow = false) => {
+      const parsedRow = parseInt(confirmedSheetRow || item.sheetRow || 0, 10) || 0;
+      const requiresSheetRow = isPriorityZeroFinancialV1000(item) || ['CERTIFICATE_CCF', 'BRAND_GOVT_EXAM'].includes(cleanStr(item.formType).toUpperCase());
+      if (requiresSheetRow && parsedRow <= 1 && !allowWithoutRow) {
+        await markItemRetry(item, `AWAITING_CONFIRMED_SHEET_ROW (${cleanStr(note) || 'GAS returned no sheet_row > 1'})`, 'PENDING_SHEET_ROW_CONFIRM');
+        return false;
+      }
+      item.sheetRow = parsedRow > 1 ? parsedRow : (item.sheetRow || 0);
       item.syncStatus = 'SYNCED';
       item.syncedAtIst = nowIstStampV800();
       item.lastError = '';
@@ -2125,21 +2163,22 @@ async function runScheduledSheetsOutboxSweepV800(pool, { maxBatch = 4, allowUpst
       syncedCount++;
       if (pool) {
         await pool.query(
-          `UPDATE samyak_sheets_sync_outbox_v800 SET sync_status='SYNCED', synced_at_ist=$2, last_error='', attempts=$3, updated_at=NOW() WHERE sync_id=$1`,
-          [item.syncId, item.syncedAtIst, item.attempts || 0]
+          `UPDATE samyak_sheets_sync_outbox_v800 SET sync_status='SYNCED', sheet_row=$4, synced_at_ist=$2, last_error='', attempts=$3, updated_at=NOW() WHERE sync_id=$1`,
+          [item.syncId, item.syncedAtIst, item.attempts || 0, item.sheetRow || 0]
         ).catch(() => {});
         if (item.formId) {
           await pool.query(`UPDATE mumbai_submitted_forms_v44 SET sync_status='SYNCED', sync_last_error='' WHERE sub_id=$1`, [item.formId]).catch(() => {});
-          await pool.query(`UPDATE mumbai_form_sync_watchdog_v670 SET sheet_mirror_status='VERIFIED_SHEET', diagnostic_note=$2, updated_at=NOW() WHERE sub_id=$1`, [item.formId, note || 'Synced via v8.3.4 Micro-Batch Sheet Bridge']).catch(() => {});
+          await pool.query(`UPDATE mumbai_form_sync_watchdog_v670 SET sheet_mirror_status='VERIFIED_SHEET', diagnostic_note=$2, updated_at=NOW() WHERE sub_id=$1`, [item.formId, (note || 'Synced via v10.5.2 Confirmed Sheet Row Outbox') + (item.sheetRow > 1 ? ` [Sheet Row ${item.sheetRow}]` : '')]).catch(() => {});
         }
       }
+      return true;
     };
 
-    const markItemRetry = async (item, errMsg) => {
+    const markItemRetry = async (item, errMsg, statusOverride) => {
       item.attempts = (item.attempts || 0) + 1;
       item.lastError = cleanStr(errMsg).slice(0, 260);
-      item.syncStatus = 'QUEUED';
-      const backoffMin = Math.min(15, Math.pow(2, Math.min(4, item.attempts)));
+      item.syncStatus = statusOverride || 'RETRY_BACKOFF';
+      const backoffMin = Math.min(30, Math.pow(2, Math.min(5, item.attempts)));
       item.nextRetryAtMs = Date.now() + backoffMin * 60 * 1000;
       queuedRetryCount++;
       if (pool) {
@@ -2333,9 +2372,12 @@ async function runScheduledSheetsOutboxSweepV800(pool, { maxBatch = 4, allowUpst
                   await global.__SAMYAK_V860_ATOMIC_REMAP_ENROL_ID(pool, prevEid, offEid, it.formId).catch(() => {});
                 }
               }
-              await markItemSynced(it, out.status);
+              const confirmedRowBatch = extractConfirmedSheetRowV1052(out);
+              const isExistingSheetHit = out.status === 'ALREADY_IN_FEES_SHEET' || out.status === 'SKIPPED_EMPTY_PAYLOAD';
+              await markItemSynced(it, out.status, confirmedRowBatch, isExistingSheetHit && confirmedRowBatch > 1);
             } else if (out && (/already\s+(saved|submitted|in\s+sheet|exists|recorded)|duplicate\s+entry/i.test(cleanStr(out.error)) || (/Student ID is mandatory/i.test(cleanStr(out.error)) && isHistoricalSheetSeedFormIdV835(it.formId)))) {
-              await markItemSynced(it, 'ALREADY_IN_FEES_SHEET_VERIFIED');
+              const confirmedRowDup = extractConfirmedSheetRowV1052(out);
+              await markItemSynced(it, 'ALREADY_IN_FEES_SHEET_VERIFIED', confirmedRowDup, isHistoricalSheetSeedFormIdV835(it.formId));
             } else {
               await markItemRetry(it, (out && out.error) || 'RECON_BATCH_UNMATCHED');
             }
@@ -2382,14 +2424,15 @@ async function runScheduledSheetsOutboxSweepV800(pool, { maxBatch = 4, allowUpst
             if (expRes && (expRes.ok === false || expRes.error)) {
               throw new Error(cleanStr(expRes.error || expRes.message || 'EXP_UPSTREAM_REJECTED'));
             }
-            await markItemSynced(item, 'Synced to Exp & Hisab Kitab');
+            await markItemSynced(item, 'Synced to Exp & Hisab Kitab', extractConfirmedSheetRowV1052(expRes), false);
           } else if (item.gasFnName === 'syncPortalLeadToCrmSheetV294' || item.gasFnName === 'syncPortalCertReqToSheetV294' || item.gasFnName === 'syncPortalAuxFormToSheetV297') {
             const v294Res = await Promise.race([
               rpcFn(item.gasFnName, ['SMYK_RECON_BRIDGE_2026_V282', item.normalizedPayload]),
               new Promise((_, rej) => setTimeout(() => rej(new Error('SHEETS_V294_RPC_TIMEOUT_55S')), 55000))
             ]);
             if (v294Res && v294Res.ok === false) throw new Error(cleanStr(v294Res.error || 'V294_SHEET_SYNC_REJECTED'));
-            await markItemSynced(item, 'Synced via V294 Sheet Bridge');
+            const v294Row = extractConfirmedSheetRowV1052(v294Res);
+            await markItemSynced(item, 'Synced via V294 Sheet Bridge', v294Row, item.gasFnName !== 'syncPortalCertReqToSheetV294');
           } else if (item.gasFnName === 'batchUpdateStudentRecords') {
             const bItems = (item.normalizedPayload && Array.isArray(item.normalizedPayload.items)) ? item.normalizedPayload.items : [];
             for (const subIt of bItems) {
@@ -2403,7 +2446,7 @@ async function runScheduledSheetsOutboxSweepV800(pool, { maxBatch = 4, allowUpst
               if (bRes && bRes.ok === false) {
                 throw new Error(cleanStr(bRes.error || 'BATCH_STU_REJECTED'));
               }
-              await markItemSynced(item, `Synced ${bItems.length} student rows via batchUpdateStudentRecords`);
+              await markItemSynced(item, `Synced ${bItems.length} student rows via batchUpdateStudentRecords`, extractConfirmedSheetRowV1052(bRes), true);
             } catch (eBatchStu) {
               const bMsg = cleanStr(eBatchStu && eBatchStu.message);
               // Seamless fallback if upstream GAS deployment still has legacy 1-row guard!
@@ -2414,7 +2457,7 @@ async function runScheduledSheetsOutboxSweepV800(pool, { maxBatch = 4, allowUpst
                     new Promise((_, rej) => setTimeout(() => rej(new Error('SHEETS_SINGLE_FALLBACK_TIMEOUT_35S')), 35000))
                   ]);
                 }
-                await markItemSynced(item, `Synced ${bItems.length} rows via sequential updateStudentRecord fallback`);
+                await markItemSynced(item, `Synced ${bItems.length} rows via sequential updateStudentRecord fallback`, 0, true);
               } else {
                 throw eBatchStu;
               }
@@ -2428,12 +2471,14 @@ async function runScheduledSheetsOutboxSweepV800(pool, { maxBatch = 4, allowUpst
               new Promise((_, rej) => setTimeout(() => rej(new Error('SHEETS_RPC_TIMEOUT_55S')), 55000))
             ]);
             if (gRes && gRes.ok === false && gRes.error) throw new Error(cleanStr(gRes.error));
-            await markItemSynced(item, 'Synced via GAS RPC');
+            await markItemSynced(item, 'Synced via GAS RPC', extractConfirmedSheetRowV1052(gRes), !isPriorityZeroFinancialV1000(item));
           }
         } catch (err) {
           const msg = cleanStr(err && err.message);
-          if (!/duplicate\s+(screenshot|file|receipt|photo)/i.test(msg) && /\balready\s+(saved|submitted|in\s+sheet|settled)\b/i.test(msg)) {
-            await markItemSynced(item, 'Already in Sheet');
+          const rowInErr = /\brow\s*#?\s*(\d{2,6})\b/i.exec(msg);
+          const errRowNo = rowInErr ? parseInt(rowInErr[1], 10) : 0;
+          if (!/duplicate\s+(screenshot|file|receipt|photo)/i.test(msg) && /\balready\s+(saved|submitted|in\s+sheet|settled)\b/i.test(msg) && errRowNo > 1) {
+            await markItemSynced(item, 'Already in Sheet (Confirmed Row)', errRowNo, false);
           } else {
             await markItemRetry(item, msg);
           }
