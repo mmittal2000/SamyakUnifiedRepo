@@ -17328,6 +17328,8 @@ class SanityRunner:
                 self.run_gate_96_v1099()
                 self.run_gate_97_v1098()
                 self.run_gate_95_v1095()
+                self.run_gate_98_v1100_hr_leaves_goals()
+                self.run_gate_99_v1101_legal_vault()
 
         _par_tasks = [_parallel_gate_task_0, _parallel_gate_task_1, _parallel_gate_task_2, _parallel_gate_task_3, _parallel_gate_task_4, _parallel_gate_task_5, _parallel_gate_task_6, _parallel_gate_task_7, _parallel_gate_task_8, _parallel_gate_task_9, _parallel_gate_task_10, _parallel_gate_task_11, _parallel_gate_task_12, _parallel_gate_task_13, _parallel_gate_task_14, _parallel_gate_task_15, _parallel_gate_task_17, _parallel_gate_task_18, _parallel_gate_task_19, _parallel_gate_task_20, _parallel_gate_task_21, _parallel_gate_task_22, _parallel_gate_task_23, _parallel_gate_task_24, _parallel_gate_task_25, _parallel_gate_task_26, _parallel_gate_task_27, _parallel_gate_task_28, _parallel_gate_task_29, _parallel_gate_task_31, _parallel_gate_task_32, _parallel_gate_task_34, _parallel_gate_task_35, _parallel_gate_task_36, _parallel_gate_task_37, _parallel_gate_task_38, _parallel_gate_task_39, _parallel_gate_task_40, _parallel_gate_task_41, _parallel_gate_task_42, _parallel_gate_task_43, _parallel_gate_task_44, _parallel_gate_task_45, _parallel_gate_task_46, _parallel_gate_task_47, _parallel_gate_task_48, _parallel_gate_task_49, _parallel_gate_task_50, _parallel_gate_task_51, _parallel_gate_task_52, _parallel_gate_task_53, _parallel_gate_task_54, _parallel_gate_task_55, _parallel_gate_task_56, _parallel_gate_task_57, _parallel_gate_task_58, _parallel_gate_task_59, _parallel_gate_task_60, _parallel_gate_task_61, _parallel_gate_task_62, _parallel_gate_task_63, _parallel_gate_task_64, _parallel_gate_task_65, _parallel_gate_task_66, _parallel_gate_task_67, _parallel_gate_task_68, _parallel_gate_task_69, _parallel_gate_task_70, _parallel_gate_task_71, _parallel_gate_task_72, _parallel_gate_task_73, _parallel_gate_task_74, _parallel_gate_task_75, _parallel_gate_task_76, _parallel_gate_task_77, _parallel_gate_task_78, _parallel_gate_task_79, _parallel_gate_task_80, _parallel_gate_task_81, _parallel_gate_task_82, _parallel_gate_task_83, _parallel_gate_task_84, _parallel_gate_task_85, _parallel_gate_task_86, _parallel_gate_task_89]
         _seq_tasks = [_parallel_gate_task_16, _parallel_gate_task_30, _parallel_gate_task_33, _parallel_gate_task_87, _parallel_gate_task_88, _parallel_gate_task_90]
@@ -18848,6 +18850,100 @@ class SanityRunner:
             f"cmd={st_cmd}, hr={st_hr}, counselor={st_cns}, partner={st_prt}, franchise={st_frn}",
         )
 
+    def run_gate_98_v1100_hr_leaves_goals(self):
+        print("\n=== GATE 98: v11.0.0 Unified HR 4-Tier RBAC, Leave->Payroll Sync & SMART Goal Appraisals ===")
+
+        # 98.1 HR status & 9 PG tables
+        st_s, _, b_s, _ = self.http_get("/api/v1100/hr/status")
+        sj = json.loads(b_s.decode("utf-8", errors="ignore")) if (st_s == 200 and b_s) else {}
+        self.record(
+            "G98-V1100-HR",
+            "Unified HR Status Live (9 PG Tables, 7 Legal Templates, 4-Tier Governance)",
+            st_s == 200 and len(sj.get("tables") or []) == 9 and int(sj.get("legalTemplatesCount") or 0) >= 7,
+            f"status={st_s}, tables={len(sj.get('tables') or [])}, templates={sj.get('legalTemplatesCount')}",
+        )
+
+        # 98.2 4-Tier RBAC isolation: Partner 403, Meghna/Shankar read-only 403 on writes, Staff self-only 403 on other staff
+        st_prt, _, _, _ = self.http_get("/api/v1100/hr/leaves/summary?email=shital.shailendraw@gmail.com&role=PARTNER")
+        st_m_ro, _, _, _ = self.http_get("/api/v1100/hr/leaves/summary?email=smilewithmahak@gmail.com")
+        st_m_wr, _, _, _ = self.http_post_json("/api/v1100/hr/holidays/add", {"email": "smilewithmahak@gmail.com", "holiday_date": "2026-12-31", "title": "Test"})
+        st_st_other, _, _, _ = self.http_get("/api/v1100/hr/leaves/summary?email=gangwalkarishma59@gmail.com&staff_email=deepshikhakataria80@gmail.com")
+        self.record(
+            "G98-V1100-HR",
+            "Strict 4-Tier HR RBAC Isolation (Partner=403, Meghna Read-Only=200/Write=403, Staff Cross-Read=403)",
+            st_prt == 403 and st_m_ro == 200 and st_m_wr == 403 and st_st_other == 403,
+            f"partner={st_prt}, meghnaRead={st_m_ro}, meghnaWrite={st_m_wr}, staffOther={st_st_other}",
+        )
+
+        # 98.3 SMART Goals 100% weight validation (reject 80% with 400)
+        st_bad_w, _, _, _ = self.http_post_json("/api/v1100/hr/goals/set", {
+            "email": "gangwalkarishma59@gmail.com",
+            "cycle_id": "2026-H2-G98",
+            "goals": [{"title": "Admissions", "weight_pct": 50}, {"title": "Due Collection", "weight_pct": 30}]
+        })
+        st_ok_w, _, _, _ = self.http_post_json("/api/v1100/hr/goals/set", {
+            "email": "gangwalkarishma59@gmail.com",
+            "cycle_id": "2026-H2-G98",
+            "goals": [{"title": "Admissions", "weight_pct": 60}, {"title": "Due Collection", "weight_pct": 40}]
+        })
+        self.record(
+            "G98-V1100-HR",
+            "SMART Goal Weight Sum Enforcement (80% -> 400 Rejected, 100% -> 200 Accepted)",
+            st_bad_w == 400 and st_ok_w == 200,
+            f"badWeight80={st_bad_w}, validWeight100={st_ok_w}",
+        )
+
+    def run_gate_99_v1101_legal_vault(self):
+        print("\n=== GATE 99: v11.0.1 Legal Letter Vault (7 A4 Templates, CMD Lock, SHA-256 & Acknowledgment) ===")
+
+        # 99.1 All 7 A4 legal templates + Appointment 6 mandatory clauses + locked-clause 403 for Rakesh HR
+        st_t, _, b_t, _ = self.http_get("/api/v1100/hr/templates?email=mmittal2000@gmail.com")
+        tj = json.loads(b_t.decode("utf-8", errors="ignore")) if (st_t == 200 and b_t) else {}
+        tpls = {t.get("template_key"): t for t in (tj.get("templates") or [])}
+        appt_html = str((tpls.get("APPOINTMENT_LETTER") or {}).get("html_body") or "").lower()
+        clauses_ok = all(w in appt_html for w in ["probation", "written", "transferable", "handover", "non-solicitation", "jaipur"])
+        st_rk_edit, _, _, _ = self.http_post_json("/api/v1100/hr/templates/APPOINTMENT_LETTER/update", {
+            "email": "rklodi95@gmail.com",
+            "title": "Unauthorized HR Edit"
+        })
+        self.record(
+            "G99-V1101-VAULT",
+            "7 A4 Legal Templates Seeded, 6 Appointment Clauses Intact & CMD Lock Blocks HR Edit (403)",
+            st_t == 200 and len(tpls) >= 7 and clauses_ok and st_rk_edit == 403,
+            f"templates={len(tpls)}, apptClauses={clauses_ok}, rakeshLockedEdit={st_rk_edit}",
+        )
+
+        # 99.2 Rakesh HR 1-click Issue to Inbox & Vault (SHA-256) + Employee VIEWED -> ACKNOWLEDGED tracking
+        st_iss, _, b_iss, _ = self.http_post_json("/api/v1100/hr/documents/issue", {
+            "email": "rklodi95@gmail.com",
+            "template_key": "OFFER_LETTER",
+            "staff_email": "gangwalkarishma59@gmail.com"
+        })
+        ij = json.loads(b_iss.decode("utf-8", errors="ignore")) if (st_iss == 200 and b_iss) else {}
+        doc = ij.get("document") or {}
+        doc_id = doc.get("doc_id") or ""
+        sha_ok = len(str(doc.get("pdf_sha256_hash") or "")) == 64
+        st_v, _, _, _ = self.http_post_json(f"/api/v1100/hr/documents/{doc_id}/view", {"email": "gangwalkarishma59@gmail.com"}) if doc_id else (0, {}, b"", 0)
+        st_a, _, b_a, _ = self.http_post_json(f"/api/v1100/hr/documents/{doc_id}/acknowledge", {"email": "gangwalkarishma59@gmail.com"}) if doc_id else (0, {}, b"", 0)
+        aj = json.loads(b_a.decode("utf-8", errors="ignore")) if (st_a == 200 and b_a) else {}
+        ack_doc = aj.get("document") or {}
+        self.record(
+            "G99-V1101-VAULT",
+            "1-Click Issue to Vault (SHA-256) & Employee VIEWED -> ACKNOWLEDGED Logging Verified",
+            st_iss == 200 and sha_ok and st_v == 200 and st_a == 200 and ack_doc.get("status") == "ACKNOWLEDGED" and bool(ack_doc.get("acknowledged_at")),
+            f"issue={st_iss}, sha64={sha_ok}, view={st_v}, ack={st_a}, status={ack_doc.get('status')}",
+        )
+
+        # 99.3 Eye-Comfort HR Suite UI bundle serving HTTP 200
+        st_ui, _, b_ui, _ = self.http_get("/portal-cdn/v260/samyak-v1100-hr-suite.js")
+        ui_txt = b_ui.decode("utf-8", errors="ignore") if b_ui else ""
+        self.record(
+            "G99-V1101-VAULT",
+            "Unified HR & Legal Vault Eye-Comfort UI Bundle Serving HTTP 200",
+            st_ui == 200 and "openUnifiedHrSuiteV1100" in ui_txt and "Legal Letter Vault" in ui_txt,
+            f"status={st_ui}, bytes={len(b_ui or b'')}",
+        )
+
 
     def print_summary_and_exit(self):
         total = len(self.results)
@@ -18889,13 +18985,15 @@ def main():
     ap.add_argument("--gate95-only", action="store_true", help="Run Gate 95 (v10.9.5 Zero-Trust Attendance & Precision Payroll Pct) live checks only")
     ap.add_argument("--gate96-only", action="store_true", help="Run Gate 96 (v10.9.9 Deep Hygiene & Optimization) live checks only")
     ap.add_argument("--gate97-only", action="store_true", help="Run Gate 97 (v10.9.8 Rules, Automations & Policy Control Center) live checks only")
+    ap.add_argument("--gate98-only", action="store_true", help="Run Gate 98 (v11.0.0 Unified HR, Leaves & SMART Goal Appraisals) live checks only")
+    ap.add_argument("--gate99-only", action="store_true", help="Run Gate 99 (v11.0.1 Legal Letter Vault & Acknowledgment) live checks only")
     ap.add_argument("--gate102-only", action="store_true", help="Run Gate 102 (v11.3.0 Zen & Focus) live checks only")
     ap.add_argument("--gate104b-only", action="store_true", help="Run Gate 104B (v11.4.5 Eye-Comfort & 4-Channel WATI Hub) live checks only")
     ap.add_argument("--gate105-only", action="store_true", help="Run Gate 105 (v11.6.0 Immutable Financial Ledger & 20-Parallel Burst) live checks only")
     args = ap.parse_args()
 
     run_local = args.local or args.all
-    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate93_only) and (not args.gate95_only) and (not args.gate96_only) and (not args.gate97_only) and (not args.gate102_only) and (not args.gate104b_only) and (not args.gate105_only)
+    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate93_only) and (not args.gate95_only) and (not args.gate96_only) and (not args.gate97_only) and (not args.gate98_only) and (not args.gate99_only) and (not args.gate102_only) and (not args.gate104b_only) and (not args.gate105_only)
 
     runner = SanityRunner(base_url=args.url, work_dir=args.dir, fail_fast=args.fail_fast, max_request_timeout_s=args.max_timeout, parallel_workers=args.workers)
     if run_local:
@@ -18918,6 +19016,10 @@ def main():
         runner.run_gate_96_v1099()
     elif args.gate97_only:
         runner.run_gate_97_v1098()
+    elif args.gate98_only:
+        runner.run_gate_98_v1100_hr_leaves_goals()
+    elif args.gate99_only:
+        runner.run_gate_99_v1101_legal_vault()
     elif args.gate102_only:
         runner.run_gate_102_v1130_zen_focus()
     elif args.gate104b_only:
