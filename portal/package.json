@@ -1,23 +1,27 @@
 {
   "name": "samyak-portal-v3",
   "version": "10.3.2",
-  "description": "Samyak One Portal Unified Master v10.4.1 \u2014 Merged Fees & Forms (v10.1.2) + Optimization Zero-Static (v10.2.0) + Instant Issues 4-Tab Sheet Lock & Watchdog (v10.1.3) + <=10-Nov Settled Archive Split & Transport Switch (80 Gates)",
+  "description": "Samyak One Portal Unified Master v10.4.1 — Merged Fees & Forms (v10.1.2) + Optimization Zero-Static (v10.2.0) + Instant Issues 4-Tab Sheet Lock & Watchdog (v10.1.3) + <=10-Nov Settled Archive Split & Transport Switch (80 Gates)",
   "main": "server/index.js",
   "scripts": {
-    "start": "node server/index.js"
+    "start": "node server/index.js",
+    "build:cdn": "node scripts/build_v1210_cdn_bundle.js"
   },
   "engines": {
     "node": ">=18"
   },
   "dependencies": {
     "@google-cloud/storage": "^7.12.0",
+    "@pdf-lib/fontkit": "^1.1.1",
     "compression": "^1.7.4",
     "cors": "^2.8.5",
     "express": "^4.19.2",
-    "pg": "^8.12.0",
-    "ws": "^8.18.0",
     "pdf-lib": "^1.17.1",
-    "@pdf-lib/fontkit": "^1.1.1",
-    "qrcode": "^1.5.4"
+    "pg": "^8.12.0",
+    "qrcode": "^1.5.4",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
   }
 }

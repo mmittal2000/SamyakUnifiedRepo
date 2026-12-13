@@ -189,9 +189,9 @@ function createMockLivePgPool() {
     assert.ok(css.includes('.smyk1136-chart-grid') && css.includes('html[data-theme-mode="night"] .smyk1136-live-badge') && css.includes('html[data-theme-mode="eyecare"] .smyk1136-live-badge'), 'CSS must support Day, Night & Eye-Care');
     console.log('  [PASS] 111.4 Pictorial Charts & Formula Drawers Mounted in Dual P&L, Coach, Trends, Leads & Students');
 
-    // 111.5 Samyak Muse v10.8.1 Volumetric 3D Chibi Glow-Up (Clean Unclipped ViewBox + Error Doctor / View-As Preserved)
+    // 111.5 Samyak Muse v10.8.1 / v12.1.0 Volumetric 3D Chibi Glow-Up (Clean Unclipped ViewBox + Error Doctor / View-As Preserved)
     const museSrc = fs.readFileSync(MUSE_PATH, 'utf8');
-    assert.ok(museSrc.includes('data-muse-version="v10.8.1"'), 'Muse SVG must carry v10.8.1 version marker');
+    assert.ok(/data-muse-version="v(10\.8\.1|12\.1\.0)"/.test(museSrc), 'Muse SVG must carry v10.8.1 or v12.1.0 version marker');
     assert.ok(museSrc.includes('viewBox="0 0 128 128"'), 'Muse SVG must use expanded 128x128 safe viewBox');
     assert.ok(museSrc.includes('smykMuse3dTorso_') && museSrc.includes('pawsSvg'), 'Muse must render sculpted plush torso + paws');
     assert.ok(!museSrc.includes('x1="71" y1="100" x2="107"'), 'Legacy clipped corner laptop line must be removed');

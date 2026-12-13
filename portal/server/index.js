@@ -118,6 +118,7 @@ const samyakV1180Alumni = require('./samyak_v1180_alumni_placements_career_buddy
 const samyakV1190Voc = require('./samyak_v1190_brand_owned_student_voc_engine');
 const samyakV1200Joyful = require('./samyak_v1200_joyful_os_branch_audit_engine');
 const samyakV1211Personal = require('./samyak_v1211_cmd_personal_hub_engine');
+const samyakV1210RiskHardening = require('./samyak_v1210_risk_shield_brief_hardening_engine');
 const samyakV1150DualPnl = require('./samyak_v1150_dual_pnl_coach_engine');
 const samyakV1170Accountability = require('./samyak_v1170_accountability_antibluff_trends_engine');
 const samyakV1138ZeroTrustDr = require('./samyak_v1138_zero_trust_breakglass_dr_engine');
@@ -765,23 +766,32 @@ app.get('/health', (_req, res) => {
   }));
 });
 
-// v11.3.7: Deep PostgreSQL + Sync Diagnostics moved off /health hot path
+// v11.3.7 + v12.1.0: Deep PostgreSQL + Pool Health + Sync Diagnostics moved off /health hot path
 app.get('/health/deep', async (_req, res) => {
   const t0 = Date.now();
   res.setHeader('Cache-Control', 'no-store');
+  const pgPoolHealth = {
+    totalCount: Number(pool && pool.totalCount || 0),
+    idleCount: Number(pool && pool.idleCount || 0),
+    waitingCount: Number(pool && pool.waitingCount || 0),
+    max: Number((pool && pool.options && pool.options.max) || process.env.PG_POOL_MAX || 25)
+  };
   try {
     const snap = await computeDeepHealthCountsV1137();
     return res.status(200).json(buildHealthSnapshotPayloadV1137(snap, {
-      livenessMode: 'DEEP_DB_DIAGNOSTICS_V1137',
+      livenessMode: 'DEEP_DB_DIAGNOSTICS_V1210',
       deepProbeMs: Date.now() - t0,
       dbConnected: true,
-      ledgerStatusUrl: '/api/v1160/ledger/status'
+      pgPoolHealth,
+      ledgerStatusUrl: '/api/v1160/ledger/status',
+      outboxGuardUrl: '/api/v1210/ledger-outbox/status'
     }));
   } catch (err) {
     return res.status(200).json(buildHealthSnapshotPayloadV1137(__healthCountsCacheV1041.payload, {
-      livenessMode: 'DEEP_DB_DIAGNOSTICS_FALLBACK_V1137',
+      livenessMode: 'DEEP_DB_DIAGNOSTICS_FALLBACK_V1210',
       deepProbeMs: Date.now() - t0,
       dbConnected: false,
+      pgPoolHealth,
       error: err.message
     }));
   }
@@ -841,6 +851,7 @@ samyakV1180Alumni.mountV1180AlumniPlacementsRoutes(app, { getPool: () => pool, s
 samyakV1190Voc.mountV1190StudentVocRoutes(app, { getPool: () => pool, samyakV700 });
 samyakV1200Joyful.mountV1200JoyfulOsRoutes(app, { getPool: () => pool, samyakV700 });
 samyakV1211Personal.mountV1211CmdPersonalHubRoutes(app, { getPool: () => pool, samyakV700 });
+samyakV1210RiskHardening.mountV1210RiskShieldBriefHardeningRoutes(app, { getPool: () => pool, samyakV700 });
 samyakV1138ZeroTrustDr.mountV1138ZeroTrustDrRoutes(app, () => pool, { samyakV1098Rules });
 if (V1057_MODULES_ENABLED) {
   samyakV10777Chat.mountV10777WhatsappChatInboxRoutes(app, { getPool: () => pool, samyakV700, samyakV1050: samyakV1050Engine });
@@ -899,6 +910,7 @@ const httpServer = app.listen(PORT, HOST, () => {
       .then(() => samyakV1190Voc.ensureV1190StudentVocTables(pool).catch(err => console.warn('[v11.9.0 Student VoC Tables warn]', err.message)))
       .then(() => samyakV1200Joyful.ensureV1200JoyfulOsTables(pool).catch(err => console.warn('[v12.0.0 Joyful OS Tables warn]', err.message)))
       .then(() => samyakV1211Personal.ensureV1211CmdPersonalTables(pool).catch(err => console.warn('[v12.1.1 CMD Personal Tables warn]', err.message)))
+      .then(() => samyakV1210RiskHardening.ensureV1210HardeningTables(pool).catch(err => console.warn('[v12.1.0 Risk/Hardening Tables warn]', err.message)))
       .then(() => Promise.all([
         pool.query(`ALTER TABLE IF EXISTS franchise_b2b_leads_v854 ADD COLUMN IF NOT EXISTS is_canary BOOLEAN NOT NULL DEFAULT FALSE`).catch(() => {}),
         pool.query(`ALTER TABLE IF EXISTS leads_crm ADD COLUMN IF NOT EXISTS is_canary BOOLEAN NOT NULL DEFAULT FALSE`).catch(() => {}),

@@ -19568,7 +19568,7 @@ class SanityRunner:
         m_txt = b_m.decode("utf-8", errors="ignore") if b_m else ""
         muse_ok = (
             st_m == 200
-            and 'data-muse-version="v10.8.1"' in m_txt
+            and ('data-muse-version="v10.8.1"' in m_txt or 'data-muse-version="v12.1.0"' in m_txt)
             and 'viewBox="0 0 128 128"' in m_txt
             and "smykMuse3dTorso_" in m_txt
             and 'x1="71" y1="100" x2="107"' not in m_txt
@@ -19929,6 +19929,92 @@ class SanityRunner:
             ms_a,
         )
 
+    def run_gate_119_v1210_personal_muse3d_risk(self):
+        """Gate 119 (v12.1.0): MM Personal Hub 5-Subtab Restoration, True 3D Zero-Outline Muse, Predictive Risk Shield, 8:30 AM Brief Firewall & Hardening."""
+        print("\n--- [GATE 119] v12.1.0 MM Personal Hub, 3D Muse, Predictive Risk Shield & Hardening ---")
+
+        # 119.1 MM Personal Hub 5 Subtabs, Real Non-Zero Rent & EMI, Zero [object Object], Strict 403 RBAC
+        st_p, _, b_p, ms_p = self.http_get(
+            "/api/v1211/personal/hub?email=mmittal2000@gmail.com&realEmail=mmittal2000@gmail.com"
+        )
+        raw_p = (b_p or b"").decode("utf-8", errors="ignore")
+        pj = json.loads(raw_p) if raw_p else {}
+        summary = pj.get("summary") or {}
+        st_va = 0
+        try:
+            st_va, _, _, _ = self.http_get(
+                "/api/v1211/personal/hub?email=mmittal2000@gmail.com&realEmail=mmittal2000@gmail.com&viewAsRole=COUNSELOR"
+            )
+        except urllib.error.HTTPError as he:
+            st_va = he.code
+        hub_ok = (
+            st_p == 200
+            and pj.get("ok") is True
+            and "[object Object]" not in raw_p
+            and pj.get("subtabs") == ["PROPERTIES", "HEALTH", "DOCUMENTS", "COMPANY", "TODOS"]
+            and (summary.get("totalMonthlyRentInr") or 0) > 100000
+            and (summary.get("totalMonthlyEmiInr") or 0) > 100000
+            and st_va == 403
+        )
+        self.record(
+            "G119-V1210-PERSONAL-MUSE3D-RISK",
+            "MM Personal Hub Live (5 Subtabs, Real Rent/EMI, Zero [object Object], View-As 403)",
+            hub_ok,
+            f"status={st_p}, rent={summary.get('totalMonthlyRentInr')}, emi={summary.get('totalMonthlyEmiInr')}, viewAs={st_va}",
+            ms_p,
+        )
+
+        # 119.2 True 3D Zero-Outline Muse + esbuild Minified Assets Live
+        st_m, _, b_m, ms_m = self.http_get("/portal-cdn/v260/samyak_muse_companion_v1080.js?v=12100&b=9998")
+        st_r, _, b_r, _ = self.http_get("/portal-cdn/v260/samyak-v1210-risk-shield-telemetry.min.js?v=12100&b=9998")
+        m_txt = (b_m or b"").decode("utf-8", errors="ignore")
+        r_txt = (b_r or b"").decode("utf-8", errors="ignore")
+        muse3d_ok = (
+            st_m == 200
+            and 'data-muse-version="v12.1.0"' in m_txt
+            and 'data-muse-zero-outline="1"' in m_txt
+            and 'stroke="\' + skin.stroke' not in m_txt
+            and "smyk-muse-chai-cup" in m_txt
+            and "smyk-muse-eye-track" in m_txt
+            and st_r == 200 and len(r_txt) > 1000
+        )
+        self.record(
+            "G119-V1210-PERSONAL-MUSE3D-RISK",
+            "True 3D Zero-Outline Muse & esbuild Minified Risk/Telemetry Bundle Served Live",
+            muse3d_ok,
+            f"muse={st_m} ({len(m_txt)}B), riskMin={st_r} ({len(r_txt)}B)",
+            ms_m,
+        )
+
+        # 119.3 Predictive Risk Shield, 8:30 AM Morning Brief Brand-Owned 403 Firewall, Outbox Guard & /health/deep PG Pool Health
+        st_rs, _, b_rs, ms_rs = self.http_get("/api/v1210/risk-shield/students?email=mmittal2000@gmail.com&limit=5")
+        rs_j = json.loads((b_rs or b"{}").decode("utf-8", errors="ignore")) if b_rs else {}
+        st_br, _, b_br, _ = self.http_get("/api/v1210/morning-brief?email=mmittal2000@gmail.com&branch=ALL_BRAND_OWNED")
+        br_j = json.loads((b_br or b"{}").decode("utf-8", errors="ignore")) if b_br else {}
+        st_jv = 0
+        try:
+            st_jv, _, _, _ = self.http_get("/api/v1210/morning-brief?email=mmittal2000@gmail.com&branch=DL%20-%20Delhi%20-%20Dwarka")
+        except urllib.error.HTTPError as he:
+            st_jv = he.code
+        st_hd, _, b_hd, _ = self.http_get("/health/deep")
+        hd_j = json.loads((b_hd or b"{}").decode("utf-8", errors="ignore")) if b_hd else {}
+        st_ob, _, b_ob, _ = self.http_get("/api/v1210/ledger-outbox/status")
+        ob_j = json.loads((b_ob or b"{}").decode("utf-8", errors="ignore")) if b_ob else {}
+        hard_ok = (
+            st_rs == 200 and rs_j.get("ok") is True and rs_j.get("zeroMockData") is True
+            and st_br == 200 and br_j.get("ok") is True
+            and st_jv == 403
+            and st_hd == 200 and isinstance(hd_j.get("pgPoolHealth"), dict)
+            and st_ob == 200 and ob_j.get("idempotencyGuardActive") is True
+        )
+        self.record(
+            "G119-V1210-PERSONAL-MUSE3D-RISK",
+            "Predictive Risk Shield (Zero Mock), 8:30 AM Brief Firewall (403 JV), Outbox Guard & /health/deep PG Pool Health",
+            hard_ok,
+            f"risk={st_rs}, briefBo={st_br}, briefJv={st_jv}, deepPool={hd_j.get('pgPoolHealth')}, outbox={st_ob}",
+            ms_rs,
+        )
+
     def print_summary_and_exit(self):
         total = len(self.results)
         passed = sum(1 for r in self.results if r["ok"])
@@ -19989,10 +20075,11 @@ def main():
     ap.add_argument("--gate115-only", action="store_true", help="Run Gate 115 (v11.9.0 Brand-Owned Student Milestone Pulses & Consolidated VoC) live checks only")
     ap.add_argument("--gate116-only", action="store_true", help="Run Gate 116 (v12.0.0 Joyful Staff OS, Universal Cmd+K & 56-Point Branch Audit) live checks only")
     ap.add_argument("--gate118-only", action="store_true", help="Run Gate 118 (v12.1.1 Live Students Fix, Clean Franchise Home & Mobile-First CMD Personal Hub) live checks only")
+    ap.add_argument("--gate119-only", action="store_true", help="Run Gate 119 (v12.1.0 MM Personal Hub, 3D Zero-Outline Muse, Predictive Risk Shield & Hardening) live checks only")
     args = ap.parse_args()
 
     run_local = args.local or args.all
-    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate93_only) and (not args.gate94_only) and (not args.gate95_only) and (not args.gate96_only) and (not args.gate97_only) and (not args.gate98_only) and (not args.gate99_only) and (not args.gate102_only) and (not args.gate102b_only) and (not args.gate102c_only) and (not args.gate103b_only) and (not args.gate104_only) and (not args.gate104b_only) and (not args.gate105_only) and (not args.gate106_only) and (not args.gate108_only) and (not args.gate109_only) and (not args.gate110_only) and (not args.gate111_only) and (not args.gate112_only) and (not args.gate114_only) and (not args.gate115_only) and (not args.gate116_only) and (not args.gate118_only)
+    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate93_only) and (not args.gate94_only) and (not args.gate95_only) and (not args.gate96_only) and (not args.gate97_only) and (not args.gate98_only) and (not args.gate99_only) and (not args.gate102_only) and (not args.gate102b_only) and (not args.gate102c_only) and (not args.gate103b_only) and (not args.gate104_only) and (not args.gate104b_only) and (not args.gate105_only) and (not args.gate106_only) and (not args.gate108_only) and (not args.gate109_only) and (not args.gate110_only) and (not args.gate111_only) and (not args.gate112_only) and (not args.gate114_only) and (not args.gate115_only) and (not args.gate116_only) and (not args.gate118_only) and (not args.gate119_only)
 
     runner = SanityRunner(base_url=args.url, work_dir=args.dir, fail_fast=args.fail_fast, max_request_timeout_s=args.max_timeout, parallel_workers=args.workers)
     if run_local:
@@ -20055,6 +20142,8 @@ def main():
         runner.run_gate_116_v1200_joyful_os_audit()
     elif args.gate118_only:
         runner.run_gate_118_v1211_students_franchise_personal()
+    elif args.gate119_only:
+        runner.run_gate_119_v1210_personal_muse3d_risk()
     elif run_live:
         runner.run_live_checks(save_baseline=args.save_baseline, check_baseline=args.check_baseline)
     runner.print_summary_and_exit()
