@@ -1261,6 +1261,18 @@
       window.SamyakInstantNavV1137.purgeForRoleSwitch();
     }
     await window.switchPersonaV700(isReset ? realEm : (targetEm || realEm), isReset ? '' : targetRole);
+    if (typeof window.syncCmdPersonalEntryDomV1211 === 'function') window.syncCmdPersonalEntryDomV1211();
+    if (typeof document !== 'undefined' && typeof document.getElementById === 'function') {
+      const strip1063 = document.getElementById('smyk1063MyTodayStrip');
+      if (strip1063 && typeof strip1063.removeAttribute === 'function') strip1063.removeAttribute('data-v1063-sig');
+    }
+    if (!isReset && typeof document !== 'undefined' && typeof document.querySelector === 'function') {
+      const mmNav = document.querySelector('#smyk700TopNavBar [data-tab="MM"]');
+      if (mmNav) mmNav.remove();
+    }
+    if (window.SamyakV1214MobileApp && typeof window.SamyakV1214MobileApp.init === 'function') {
+      try { window.SamyakV1214MobileApp.init(); } catch (_eMob) {}
+    }
     renderViewAsTopBannerV1133();
     return { ok: true, active: !isReset, label: STATE.viewAsLabel };
   };
@@ -7490,12 +7502,23 @@ async function renderInfraStage(stage) {
 
     const qs = `q=${encodeURIComponent(lf.q || '')}&queue=${encodeURIComponent(lf.queue || 'ALL')}&branch=${encodeURIComponent(lf.branch || 'ALL')}&source=${encodeURIComponent(lf.source || 'ALL')}&category=${encodeURIComponent(lf.category || 'ALL')}&stage=${encodeURIComponent(lf.stage || 'ALL')}&counselor=${encodeURIComponent(lf.counselor || 'ALL')}&scoreBand=${encodeURIComponent(lf.scoreBand || 'ALL')}&batchMode=${encodeURIComponent(lf.batchMode || 'ALL')}&lens=${encodeURIComponent(lf.lens || 'WE')}&sortBy=${encodeURIComponent(lf.sortBy || 'NEWEST')}&page=${lf.page || 1}&pageSize=${lf.pageSize || 25}`;
 
+    let leadsForbidden403 = false;
     const [ld70, lm690] = await Promise.all([
-      apiGet(`/api/v70/leads?${qs}`, 'leads_meritto_' + qs),
+      apiGet(`/api/v70/leads?${qs}`, 'leads_meritto_' + qs).catch((err) => {
+        if (err && /403/.test(String(err.message || err))) {
+          leadsForbidden403 = true;
+          return { ok: false, forbidden: true, items: [], totalMatched: 0 };
+        }
+        throw err;
+      }),
       sub === 'MERITTO_SCORECARD'
-        ? callRpcV710('getLeadsMerittoCompleteWorkspaceV690', [{ queue: lf.queue, search: lf.q || '' }])
+        ? callRpcV710('getLeadsMerittoCompleteWorkspaceV690', [{ queue: lf.queue, search: lf.q || '' }]).catch(() => null)
         : Promise.resolve(STATE._cachedLm690Meta || null)
     ]);
+    if (leadsForbidden403) {
+      stage.innerHTML = `<div class="card700" style="padding:24px;max-width:640px;margin:18px auto;border-left:4px solid #6366f1;"><h3 style="margin:0 0 8px;font-size:17px;font-weight:900;">🔒 Two-Way Lead Isolation Active</h3><p style="margin:0 0 14px;font-size:13px;color:var(--text-secondary,#475569);line-height:1.55;">Your role is scoped exclusively to Franchise &amp; Expansion inquiries — Student Admissions Leads are isolated per policy.</p><button type="button" class="btn700 btn700-blue" onclick="if(typeof window.switchTabV700==='function'){window.switchTabV700('FRANCHISE');}">🏢 Open Franchise Workspace →</button></div>`;
+      return;
+    }
     if (lm690) STATE._cachedLm690Meta = lm690;
 
     const kp = (lm690 && lm690.kpis) || { activeQueueTotal: 3363, hotCallNowUnder15m: 1622, followUpsScheduled: 615, coldRevivalPool: 1126, merittoTotalMined: 132481, merittoVerifiedConversions: 18548 };
@@ -9081,7 +9104,7 @@ async function renderInfraStage(stage) {
       emitStageDone(stage);
       return resStage;
     } catch (stageErr) {
-      if (stageErr && stageErr.name === 'AbortError') return;
+      if (stageErr === 'tab_switched' || (stageErr && (stageErr.name === 'AbortError' || /tab_switched|aborted|superseded/i.test(String(stageErr.message || stageErr))))) return;
       console.error('[Samyak v8.6.0 Stage Guard]', stageErr);
       try {
         const activePanel = stage.querySelector('.smyk1137-view-panel[style*="block"]') || stage;
@@ -10153,14 +10176,14 @@ async function renderInfraStage(stage) {
     if (formId === 'NEW_ADMISSION') {
       return [
         { key: 'paymentScreenshotDataUrl', title: '1. Payment Proof Screenshot Upload', hint: 'Mandatory for UPI / QR / Online / Bank / Card modes (hidden for Cash)', reqNonCash: true, showForNonCashOnly: true },
-        { key: 'receiptScanDataUrl', title: '2. Colored Physical Receipt Scan', hint: 'Mandatory for Brand-Owned (auto-waived for verified Razorpay)', reqBrandOwned: true, waivedForRazorpay: true },
+        { key: 'receiptScanDataUrl', title: '2. Colored Physical Receipt Scan', hint: 'Required for center receipts (auto-waived for verified Razorpay)', reqBrandOwned: true, waivedForRazorpay: true },
         { key: 'admissionFormScanDataUrl', title: '3. Physical Admission Form Photo Attachment (Camera / Gallery)', hint: 'Signed physical admission form scan / camera photo', reqBrandOwned: false }
       ];
     }
     if (formId === 'DUE_RECEIPT') {
       return [
         { key: 'paymentScreenshotDataUrl', title: '1. Payment Proof Screenshot Upload', hint: 'Mandatory for UPI / QR / Online / Bank modes (hidden for Cash)', reqNonCash: true, showForNonCashOnly: true },
-        { key: 'receiptScanDataUrl', title: '2. Colored Physical Receipt Scan', hint: 'Mandatory for Brand-Owned (auto-waived for verified Razorpay)', reqBrandOwned: true, waivedForRazorpay: true }
+        { key: 'receiptScanDataUrl', title: '2. Colored Physical Receipt Scan', hint: 'Required for center receipts (auto-waived for verified Razorpay)', reqBrandOwned: true, waivedForRazorpay: true }
       ];
     }
     if (formId === 'CASH_SETTLEMENT' || formId === 'CENTER_EXPENSE') {
@@ -14442,7 +14465,7 @@ async function renderInfraStage(stage) {
     container.innerHTML = `
       <div style="background:#eff6ff;border:1.5px solid #93c5fd;border-radius:12px;padding:12px 16px;margin-bottom:12px;color:#1e3a8a;">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
-          <strong style="font-size:13.5px;color:#0f2952;">ℹ️ Samyak Branch Cash Policy &amp; Live Passbook (Brand-Owned Centers)</strong>
+          <strong style="font-size:13.5px;color:#0f2952;">ℹ️ Samyak Branch Cash Policy &amp; Live Passbook${(STATE.bootstrap && STATE.bootstrap.viewer && (STATE.bootstrap.viewer.isEffectiveCmd || STATE.bootstrap.viewer.isSubAdmin)) ? ' (Brand-Owned Centers)' : ''}</strong>
           <span class="sev710-pill sev710-info">24-Hour ₹0-Cash Rule</span>
         </div>
         <div style="font-size:12px;line-height:1.5;">
@@ -14525,24 +14548,26 @@ async function renderInfraStage(stage) {
               </tr>
             </thead>
             <tbody>
-              ${branchesPassbook.map(b => `
+              ${branchesPassbook.map(b => {
+                const oc790 = Number(b.openCount != null ? b.openCount : (b.count != null ? b.count : (b.rowsCount != null ? b.rowsCount : 0)));
+                return `
                 <tr style="${b.name === brF ? 'background:#ecfdf5;' : ''}">
-                  <td><strong>${esc790(b.name)}</strong> ${b.openCount ? `<span style="font-size:11px;color:#64748b;">(${b.openCount} open)</span>` : ''}</td>
+                  <td><strong>${esc790(b.name)}</strong> ${oc790 > 0 ? `<span style="font-size:11px;color:#64748b;">(${oc790} open)</span>` : ''}</td>
                   <td style="text-align:right;color:#166534;font-weight:700;">+${inr790(b.cashNew)}</td>
                   <td style="text-align:right;color:#1d4ed8;font-weight:700;">+${inr790(b.cashDue)}</td>
                   <td style="text-align:right;color:#b45309;font-weight:700;">-${inr790(b.cashExp)}</td>
                   <td style="text-align:right;font-weight:900;color:${b.balance > 0 ? '#b91c1c' : '#166534'};">${inr790(b.balance)}</td>
                   <td>
                     ${b.needsReview
-                      ? `<button type="button" class="btn700 btn700-amber" style="padding:4px 9px;font-size:11px;" onclick="window.jumpToBranchSettlementV790('${esc790(b.name)}')">⚠️ Check Expenses (${b.openCount})</button>`
+                      ? `<button type="button" class="btn700 btn700-amber" style="padding:4px 9px;font-size:11px;" onclick="window.jumpToBranchSettlementV790('${esc790(b.name)}')">⚠️ Check Expenses (${oc790})</button>`
                       : b.balance > 0
-                        ? `<button type="button" class="btn700 btn700-blue" style="padding:4px 10px;font-size:11px;" onclick="window.jumpToBranchSettlementV790('${esc790(b.name)}')">💵 Select &amp; Tick (${b.openCount} rows) →</button>`
+                        ? `<button type="button" class="btn700 btn700-blue" style="padding:4px 10px;font-size:11px;" onclick="window.jumpToBranchSettlementV790('${esc790(b.name)}')">💵 Select &amp; Tick (${oc790} rows) →</button>`
                         : (data.canAdminSettle && b.zeroReadyToStamp)
                           ? `<button type="button" class="btn700 btn700-emerald" style="padding:4px 10px;font-size:11px;" onclick="window.stampZeroBranchCashV790('SINGLE','${esc790(b.name)}')">✓ Mark Settled (₹0)</button>`
                           : `<span class="sev710-pill sev710-ok">Settled (₹0)</span>`}
                   </td>
                 </tr>
-              `).join('')}
+              `; }).join('')}
             </tbody>
           </table>
         </div>
@@ -20764,7 +20789,7 @@ async function renderInfraStage(stage) {
     qrBar.innerHTML = `
       <div style="margin-bottom:12px;padding:10px 14px;border-radius:12px;background:linear-gradient(90deg,#eff6ff,#ecfdf5);border:1.5px solid #93c5fd;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
         <div>
-          <div style="font-size:12px;font-weight:900;color:#1e3a8a;">⚡ Optional Brand-Owned Instant UPI QR &amp; WhatsApp Payment Link</div>
+          <div style="font-size:12px;font-weight:900;color:#1e3a8a;">⚡ Optional Official Instant UPI QR &amp; WhatsApp Payment Link</div>
           <div id="smyk871InlineFormQrStatus" style="font-size:11.5px;color:#334155;">Auto-fills student data${paidVal > 0 ? (' for <strong>' + inr871(paidVal) + '</strong>') : ''} &amp; verifies UTR automatically with zero screenshot upload. (Cash &amp; all classic modes remain default.)</div>
         </div>
         <button type="button" class="btn700 btn700-blue" style="padding:7px 13px;font-size:12px;white-space:nowrap;" onclick="window.openFeeFormInstantQrV871('${esc871(formId)}')">
@@ -21351,7 +21376,9 @@ async function renderInfraStage(stage) {
       : ((bs1131.allBranchesList || []).slice(0, 60));
     const selBr1130 = String((window.STATE && (window.STATE.adminBranchScope || window.STATE.selectedBranch)) || 'BRAND_OWNED');
     const canScopeAll1131 = Boolean(viewer1130.canViewAllBranches);
-    const branchSelectHtml1130 = canScopeAll1131
+    const isRealCmd12123 = Boolean(viewer1130.isEffectiveCmd);
+    const isHoSubAdmin12123 = Boolean(!isRealCmd12123 && viewer1130.isSubAdmin);
+    const branchSelectHtml1130 = isRealCmd12123
       ? `<select id="smyk1130FocusBranchSelect" aria-label="Unified Branch Filter" onchange="if(window.STATE){window.STATE.selectedBranch=this.value;}if(typeof window.setAdminBranchScopeV733==='function'){window.setAdminBranchScopeV733(this.value);}else if(typeof window.renderActiveStage==='function'){window.renderActiveStage();}">
           <option value="BRAND_OWNED" ${(selBr1130 === 'BRAND_OWNED' || selBr1130 === 'BRAND_OWNED_27') ? 'selected' : ''}>🏢 Brand-Owned Only (${cnts1131.brandOwned || 27})</option>
           <option value="ALL" ${selBr1130 === 'ALL' ? 'selected' : ''}>🌐 All Authorized Branches (${cnts1131.total})</option>
@@ -21359,10 +21386,21 @@ async function renderInfraStage(stage) {
           ${boList1131.length ? `<optgroup label="🏢 Brand-Owned Centers (${boList1131.length})">${boList1131.map(b => `<option value="${esc1063(b.branch)}" ${selBr1130 === b.branch ? 'selected' : ''}>🏢 ${esc1063(b.branch)}</option>`).join('')}</optgroup>` : ''}
           ${prList1131.length ? `<optgroup label="🤝 Partner &amp; Franchise (${prList1131.length})">${prList1131.map(b => `<option value="${esc1063(b.branch)}" ${selBr1130 === b.branch ? 'selected' : ''}>🤝 ${esc1063(b.branch)}</option>`).join('')}</optgroup>` : ''}
         </select>`
-      : `<select id="smyk1130FocusBranchSelect" aria-label="Unified Branch Filter" onchange="if(window.STATE){window.STATE.selectedBranch=this.value;}if(typeof window.setAdminBranchScopeV733==='function'){window.setAdminBranchScopeV733(this.value);}else if(typeof window.renderActiveStage==='function'){window.renderActiveStage();}">
-          ${branches1130.filter(b => String(b).toUpperCase() !== 'ALL').length > 1 ? `<option value="ALL" ${selBr1130 === 'ALL' ? 'selected' : ''}>📍 My Assigned Branches (${branches1130.filter(b => String(b).toUpperCase() !== 'ALL').length})</option>` : ''}
-          ${branches1130.filter(b => String(b).toUpperCase() !== 'ALL').map(b => `<option value="${esc1063(b)}" ${selBr1130 === b ? 'selected' : ''}>${esc1063(b)}</option>`).join('')}
-        </select>`;
+      : isHoSubAdmin12123
+        ? `<select id="smyk1130FocusBranchSelect" aria-label="Unified Branch Filter" onchange="if(window.STATE){window.STATE.selectedBranch=this.value;}if(typeof window.setAdminBranchScopeV733==='function'){window.setAdminBranchScopeV733(this.value);}else if(typeof window.renderActiveStage==='function'){window.renderActiveStage();}">
+            <option value="BRAND_OWNED" ${(selBr1130 === 'BRAND_OWNED' || selBr1130 === 'BRAND_OWNED_27') ? 'selected' : ''}>🏢 Primary Centers</option>
+            <option value="ALL" ${selBr1130 === 'ALL' ? 'selected' : ''}>🌐 All Authorized Centers</option>
+            ${branches1130.filter(b => String(b).toUpperCase() !== 'ALL').map(b => `<option value="${esc1063(b)}" ${selBr1130 === b ? 'selected' : ''}>${esc1063(b)}</option>`).join('')}
+          </select>`
+        : canScopeAll1131
+          ? `<select id="smyk1130FocusBranchSelect" aria-label="Unified Branch Filter" onchange="if(window.STATE){window.STATE.selectedBranch=this.value;}if(typeof window.setAdminBranchScopeV733==='function'){window.setAdminBranchScopeV733(this.value);}else if(typeof window.renderActiveStage==='function'){window.renderActiveStage();}">
+              <option value="ALL" ${selBr1130 === 'ALL' || selBr1130 === 'BRAND_OWNED' ? 'selected' : ''}>🌐 All Authorized Centers</option>
+              ${branches1130.filter(b => String(b).toUpperCase() !== 'ALL').map(b => `<option value="${esc1063(b)}" ${selBr1130 === b ? 'selected' : ''}>${esc1063(b)}</option>`).join('')}
+            </select>`
+          : `<select id="smyk1130FocusBranchSelect" aria-label="Unified Branch Filter" onchange="if(window.STATE){window.STATE.selectedBranch=this.value;}if(typeof window.setAdminBranchScopeV733==='function'){window.setAdminBranchScopeV733(this.value);}else if(typeof window.renderActiveStage==='function'){window.renderActiveStage();}">
+              ${branches1130.filter(b => String(b).toUpperCase() !== 'ALL').length > 1 ? `<option value="ALL" ${selBr1130 === 'ALL' ? 'selected' : ''}>📍 My Assigned Centers</option>` : ''}
+              ${branches1130.filter(b => String(b).toUpperCase() !== 'ALL').map(b => `<option value="${esc1063(b)}" ${selBr1130 === b ? 'selected' : ''}>${esc1063(b)}</option>`).join('')}
+            </select>`;
 
     // v11.3.0/v11.3.1: Never render duplicate 10777 Chat button when #smyk10777TopNavBtn is already visible in header!
     const hasTop10777 = Boolean(document.getElementById('smyk10777TopNavBtn'));

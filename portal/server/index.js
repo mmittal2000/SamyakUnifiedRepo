@@ -309,7 +309,8 @@ pool.query = function wrappedFastPoolQueryV983(textOrCfg, values, cb) {
   }
   const sqlStr = typeof textOrCfg === 'string' ? textOrCfg : String((textOrCfg && textOrCfg.text) || '');
   const isRead = /^\s*(SELECT|WITH)\b/i.test(sqlStr);
-  const capMs = isRead ? 2200 : 5000;
+  const isHeavyParityRead = isRead && /v_canonical_student_fee_ledger|student_fee_parity|financial_ledger_immutable|mumbai_certificates_v34\s+c\s+JOIN|pct_paid_corruption_count/i.test(sqlStr);
+  const capMs = isHeavyParityRead ? 6500 : (isRead ? 2200 : 5000);
   let tId = null;
   const qProm = Promise.resolve().then(() => _origPoolQueryV983(textOrCfg, values));
   qProm.catch(() => {});

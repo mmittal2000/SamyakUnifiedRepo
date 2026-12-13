@@ -1374,7 +1374,7 @@
       bodyHtml = `
         <div style="display:grid;gap:10px;">
           <label style="font-size:12px;font-weight:700;">Entry Type
-            <select id="s12116EntryType" class="inp700" style="width:100%;margin-top:4px;"><option value="HANDOVER_DEPOSIT">Cash Handover / Bank Deposit</option><option value="BRANCH_EXPENSE">Branch Expense (Brand-Owned Only)</option></select>
+            <select id="s12116EntryType" class="inp700" style="width:100%;margin-top:4px;"><option value="HANDOVER_DEPOSIT">Cash Handover / Bank Deposit</option><option value="BRANCH_EXPENSE">Branch Expense</option></select>
           </label>
           <label style="font-size:12px;font-weight:700;">Branch<input id="s12116Branch" class="inp700" style="width:100%;margin-top:4px;" value="${escHtml(br)}" /></label>
           <label style="font-size:12px;font-weight:700;">Amount (₹)<input id="s12116Amt" type="number" class="inp700" style="width:100%;margin-top:4px;" placeholder="e.g. 5000" /></label>

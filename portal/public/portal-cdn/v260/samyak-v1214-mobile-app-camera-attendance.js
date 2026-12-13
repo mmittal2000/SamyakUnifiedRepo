@@ -22,13 +22,15 @@
   }
 
   function getAuthCtxV1214() {
+    const st = window.STATE || {};
+    const bootViewer = (st.bootstrap && st.bootstrap.viewer) || st.viewer || {};
     const boot = window.__SAMYAK_BOOT__ || window.__samyakBoot || {};
     const user = boot.user || window.__SAMYAK_USER__ || {};
     const viewAs = window.__SAMYAK_VIEW_AS__ || {};
-    const realEmail = cleanStr(user.realEmail || user.email || localStorage.getItem('smyk_user_email') || '');
-    const email = cleanStr(viewAs.email || user.email || realEmail || '');
-    const viewAsRole = cleanStr(viewAs.role || user.viewAsRole || '');
-    const role = cleanStr(viewAsRole || user.roleDisplay || user.role || '');
+    const realEmail = cleanStr(st.realEmail || bootViewer.realEmail || user.realEmail || user.email || localStorage.getItem('smyk733_real_auth_email') || localStorage.getItem('smyk_user_email') || '');
+    const email = cleanStr(st.previewEmail || viewAs.email || st.email || bootViewer.email || user.email || realEmail || '');
+    const viewAsRole = cleanStr(st.viewAsRole || viewAs.role || bootViewer.viewAsRole || user.viewAsRole || '');
+    const role = cleanStr(viewAsRole || bootViewer.roleDisplay || bootViewer.role || user.roleDisplay || user.role || '');
     return { email, realEmail: realEmail || email, viewAsRole, role };
   }
 
@@ -765,6 +767,16 @@
     window.addEventListener('resize', () => {
       clearTimeout(resizeTimer);
       resizeTimer = setTimeout(initMobileAppShellV1214, 180);
+    });
+    // v12.1.23 (Gate 138E): Re-sync mobile dock & cards immediately when role / View As changes
+    let _lastAuthSigV12123 = '';
+    window.addEventListener('samyak:stage-rendered', () => {
+      const c = getAuthCtxV1214();
+      const sig = `${c.email}|${c.realEmail}|${c.viewAsRole}|${c.role}`;
+      if (sig !== _lastAuthSigV12123) {
+        _lastAuthSigV12123 = sig;
+        if (isMobileAppActiveV1214()) initMobileAppShellV1214();
+      }
     });
   }
 

@@ -578,7 +578,7 @@
     qrBar.innerHTML = `
       <div style="margin-bottom:12px;padding:10px 14px;border-radius:12px;background:linear-gradient(90deg,#eff6ff,#ecfdf5);border:1.5px solid #93c5fd;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
         <div>
-          <div style="font-size:12px;font-weight:900;color:#1e3a8a;">⚡ Optional Brand-Owned Instant UPI QR &amp; WhatsApp Payment Link</div>
+          <div style="font-size:12px;font-weight:900;color:#1e3a8a;">⚡ Optional Official Instant UPI QR &amp; WhatsApp Payment Link</div>
           <div id="smyk871InlineFormQrStatus" style="font-size:11.5px;color:#334155;">Auto-fills student data${paidVal > 0 ? (' for <strong>' + inr871(paidVal) + '</strong>') : ''} &amp; verifies UTR automatically with zero screenshot upload. (Cash &amp; all classic modes remain default.)</div>
         </div>
         <button type="button" class="btn700 btn700-blue" style="padding:7px 13px;font-size:12px;white-space:nowrap;" onclick="window.openFeeFormInstantQrV871('${esc871(formId)}')">

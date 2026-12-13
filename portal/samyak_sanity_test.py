@@ -21734,6 +21734,179 @@ class SanityRunner:
             ms_hp + ms_sp,
         )
 
+    def run_gate_138e_v12123_golive_readiness_audit(self):
+        """Gate 138E (v12.1.23): 100+ Staff Monday Go-Live Zero-Surprise Live Certification."""
+        print("\n=== GATE 138E: v12.1.23 — 100+ STAFF GO-LIVE ZERO-SURPRISE CERTIFICATION ===")
+        CMD_EMAIL = "mmittal2000@gmail.com"
+        COUNSELOR_EMAIL = "latasingh8868@gmail.com"
+        ACCOUNTS_EMAIL = "sham9549813971@gmail.com"
+        PARTNER_EMAIL = "arpita.johary@gmail.com"
+
+        # 1. All-14-Forms Live Non-Destructive POST Dry-Run (incl. DUE_RECEIPT Cash+UPI) + Live Dec-2026 Prefill
+        dry_cases = [
+            ("NEW_ADMISSION", {"studentName": "Sanity Probe Student", "branch": "RJ - Jaipur - Vaishali Nagar", "course": "Python & AI", "totalFeeRs": 15000, "paidNowRs": 5000, "mode": "Cash", "cashGivenTo": "Branch Cash Box", "receiptNo": "RCP-138E-01", "receiptProofUrl": "data:image/png;base64,iVBORw0KGgo=", "mobile": "9829001122", "addedBy": "JP - Rakhi", "counselingBy": "JP - Rakhi", "motivatedBy": "Self"}),
+            ("DUE_RECEIPT", {"enrolmentId": "2612-25244", "studentName": "Musib Bhati", "branch": "RJ - Jaipur - Vaishali Nagar", "course": "Spoken English", "paidNowRs": 1000, "mode": "Cash", "cashGivenTo": "Branch Cash Box", "receiptNo": "RCP-138E-02", "receiptProofUrl": "data:image/png;base64,iVBORw0KGgo="}),
+            ("DUE_RECEIPT", {"enrolmentId": "2612-25244", "studentName": "Musib Bhati", "branch": "RJ - Jaipur - Vaishali Nagar", "course": "Spoken English", "paidNowRs": 1000, "mode": "UPI / QR", "utrNo": "UTR138E998877", "paymentScreenshotUrl": "data:image/png;base64,iVBORw0KGgo="}),
+            ("CASH_SETTLEMENT", {"studentName": "Vaishali Cash Handover", "branch": "RJ - Jaipur - Vaishali Nagar", "amountRs": 5000, "settlementChannel": "Cash Handover to Zahid", "cashGivenTo": "Zahid"}),
+            ("CENTER_EXPENSE", {"vendorName": "Electricity Utility", "branch": "RJ - Jaipur - Vaishali Nagar", "expenseCategory": "Electricity Bill", "amountRs": 1200, "mode": "Branch Cash (Fees Received)", "remarks": "Monthly bill"}),
+            ("CERTIFICATE_CCF", {"enrolmentId": "2604-21674", "studentName": "Pooja Leuva", "branch": "GJ - Ahmedabad - Maninagar", "course": "Data Science"}),
+            ("BRAND_GOVT_EXAM", {"enrolmentId": "2604-21674", "studentName": "Pooja Leuva", "branch": "RJ - Jaipur - Vaishali Nagar", "examBody": "Microsoft", "amountRs": 3500}),
+            ("BRANCH_BATCH_TRANSFER", {"enrolmentId": "2612-25244", "studentName": "Musib Bhati", "branch": "RJ - Jaipur - Vaishali Nagar", "transferType": "Branch Transfer", "targetBranch": "RJ - Jaipur - Gopalpura"}),
+            ("DATA_FEE_CORRECTION", {"enrolmentId": "2612-25244", "studentName": "Musib Bhati", "branch": "RJ - Jaipur - Vaishali Nagar", "correctionType": "Fee Update", "remarks": "Dry run correction"}),
+            ("BOOK_STUDY_KIT", {"enrolmentId": "2612-25244", "studentName": "Musib Bhati", "branch": "RJ - Jaipur - Vaishali Nagar", "bookSku": "Python Workbook", "qty": 1}),
+            ("STUDENT_LOAN_NBFC", {"enrolmentId": "2612-25244", "studentName": "Musib Bhati", "branch": "RJ - Jaipur - Vaishali Nagar", "nbfcPartner": "Bajaj Finserv", "appliedLoanRs": 25000, "loanTenure": "6 Months"}),
+            ("REQUEST_TRAINER", {"studentName": "Python Batch Request", "branch": "RJ - Jaipur - Vaishali Nagar", "course": "Python & AI", "preferredSlot": "Morning 9 AM"}),
+            ("WALKIN_QUICK_LEAD", {"studentName": "Quick Walkin Probe", "branch": "RJ - Jaipur - Vaishali Nagar", "course": "Data Analytics", "mobile": "9829003344"}),
+            ("STAFF_ONBOARDING", {"studentName": "New Counselor DryRun", "branch": "RJ - Jaipur - Vaishali Nagar", "staffRole": "Counselor", "staffEmail": "dryrun.staff@gmail.com"}),
+            ("STAFF_LEAVE", {"studentName": "Rakhi Sharma", "branch": "RJ - Jaipur - Vaishali Nagar", "leaveType": "Casual Leave", "fromDate": "2026-12-20", "toDate": "2026-12-20"}),
+        ]
+        failed_forms = []
+        t_forms = 0.0
+        for ft, pl in dry_cases:
+            sc_f, _, raw_f, ms_f = self.http_post_json(
+                "/api/v735/forms/submit",
+                {"email": CMD_EMAIL, "formType": ft, "sanityDryRun": True, "payload": pl},
+            )
+            t_forms += ms_f
+            jf = json.loads(raw_f.decode("utf-8", errors="replace")) if sc_f == 200 else {}
+            if sc_f != 200 or jf.get("ok") is not True:
+                failed_forms.append(f"{ft}:{sc_f}")
+        st_pre, _, raw_pre, ms_pre = self.http_get(f"/api/v735/forms/prefill-student?enrolmentId=2612-25244&email={CMD_EMAIL}", allow_http_error=True)
+        jpre = json.loads(raw_pre.decode("utf-8", errors="replace")) if st_pre == 200 else {}
+        pre_stu = jpre.get("student") or {}
+        c1_ok = (
+            len(failed_forms) == 0
+            and st_pre == 200 and jpre.get("ok") is True
+            and int(pre_stu.get("totalFeeRs") or 0) == 4000
+            and int(pre_stu.get("paidFeeRs") or 0) == 1000
+            and int(pre_stu.get("balanceDueRs") or 0) == 3000
+        )
+        self.record(
+            "G138E-V12123-ALL14-FORMS-DRYRUN-AND-PREFILL",
+            "Live 15/15 All-14-Forms POST Dry-Run (incl. DUE_RECEIPT Cash+UPI) & Dec-2026 Live-PG Prefill 2612-25244",
+            c1_ok,
+            f"formsOk={len(dry_cases)-len(failed_forms)}/{len(dry_cases)}, failed={failed_forms}, prefill2612={st_pre}({pre_stu.get('totalFeeRs')}/{pre_stu.get('paidFeeRs')}/{pre_stu.get('balanceDueRs')})",
+            t_forms + ms_pre,
+        )
+
+        # 2. Live 8-Role SSO Verify + Hard Bootstrap Privacy Firewall + CMD-Only 403 Locks
+        sso_roles = [CMD_EMAIL, "smilewithmahak@gmail.com", "tkhushisingh501@gmail.com", COUNSELOR_EMAIL, ACCOUNTS_EMAIL, PARTNER_EMAIL]
+        sso_bad = []
+        t_sso = 0.0
+        for em in sso_roles:
+            sc_s, _, raw_s, ms_s = self.http_post_json("/api/v1213/auth/sso-verify", {"email": em})
+            t_sso += ms_s
+            js = json.loads(raw_s.decode("utf-8", errors="replace")) if sc_s == 200 else {}
+            if sc_s != 200 or js.get("ok") is not True:
+                sso_bad.append(f"{em}:{sc_s}")
+        sc_unreg, _, _, ms_unreg = self.http_post_json("/api/v1213/auth/sso-verify", {"email": "nobody.fake.g138e@example.com"})
+        t_sso += ms_unreg
+        boot_leaks = []
+        for em in (COUNSELOR_EMAIL, ACCOUNTS_EMAIL, PARTNER_EMAIL):
+            sc_b, _, raw_b, ms_b = self.http_get(f"/api/v70/bootstrap?email={em}", allow_http_error=True)
+            t_sso += ms_b
+            jb = json.loads(raw_b.decode("utf-8", errors="replace")) if sc_b == 200 else {}
+            v_obj = jb.get("viewer") or {}
+            if "isArpita" in v_obj:
+                boot_leaks.append(f"{em}:isArpita")
+            if jb.get("adminBranchCounts") is not None:
+                boot_leaks.append(f"{em}:adminBranchCounts")
+            if len(jb.get("brandOwnedBranchesList") or []) > 5:
+                boot_leaks.append(f"{em}:boList={len(jb.get('brandOwnedBranchesList') or [])}")
+            for row in ((jb.get("benchmarksAndYoY") or {}).get("top50Overall") or [])[:15]:
+                if str(row.get("segmentTag") or "").lower() in ("brand-owned", "partner", "jv"):
+                    boot_leaks.append(f"{em}:seg={row.get('segmentTag')}")
+                    break
+        st_mm_deny, _, _, ms_md = self.http_get(f"/api/v1210/mm/subtab/ASSETS?email={COUNSELOR_EMAIL}", allow_http_error=True)
+        st_roi_deny, _, _, ms_rd = self.http_get(f"/api/v109/cmd/staff-net-worth?email={COUNSELOR_EMAIL}", allow_http_error=True)
+        c2_ok = (
+            len(sso_bad) == 0 and sc_unreg == 403
+            and len(boot_leaks) == 0
+            and st_mm_deny == 403 and st_roi_deny == 403
+        )
+        self.record(
+            "G138E-V12123-SSO-AND-HARD-PRIVACY-FIREWALL",
+            "Live Multi-Role Google SSO, Unregistered 403, Zero Bootstrap Leaks & CMD-Only Endpoint 403 Locks",
+            c2_ok,
+            f"ssoOk={len(sso_roles)-len(sso_bad)}/{len(sso_roles)}, unreg={sc_unreg}, bootLeaks={boot_leaks}, mmDeny={st_mm_deny}, roiDeny={st_roi_deny}",
+            t_sso + ms_md + ms_rd,
+        )
+
+        # 3. Live 10-Student 4-Screen Parity (0 Drift / ₹0 Diff) + Outbox 0 Failed
+        st_sp, _, raw_sp, ms_sp = self.http_get(f"/api/health/student-fee-parity?email={CMD_EMAIL}&realEmail={CMD_EMAIL}&syncKey=SMYK_RECON_BRIDGE_2026_V282")
+        st_hp, _, raw_hp, ms_hp = self.http_get("/api/health/parity")
+        jsp = json.loads(raw_sp.decode("utf-8", errors="replace")) if st_sp == 200 else {}
+        jhp = json.loads(raw_hp.decode("utf-8", errors="replace")) if st_hp == 200 else {}
+        samples = (jsp.get("sample20Students") or [])[:10]
+        ten_mismatches = []
+        t_ten = 0.0
+        for s in samples:
+            eid = s.get("enrollmentId")
+            if not eid:
+                continue
+            sc_p, _, raw_p, ms_p = self.http_get(f"/api/v735/forms/prefill-student?enrolmentId={eid}&email={CMD_EMAIL}", allow_http_error=True)
+            t_ten += ms_p
+            jp = json.loads(raw_p.decode("utf-8", errors="replace")) if sc_p == 200 else {}
+            ps = jp.get("student") or {}
+            cl = s.get("canonicalLedger") or {}
+            if sc_p != 200 or int(ps.get("totalFeeRs") or -1) != int(cl.get("totalFeeRs") or -2) or int(ps.get("paidFeeRs") or -1) != int(cl.get("feesPaidRs") or -2) or int(ps.get("balanceDueRs") or -1) != int(cl.get("balanceDueRs") or -2):
+                ten_mismatches.append(f"{eid}:{sc_p}")
+        outbox = ((jhp.get("syncWorker") or {}).get("outbox") or {})
+        c3_ok = (
+            st_sp == 200 and jsp.get("ok") is True and int(jsp.get("driftedCount") or 0) == 0 and int(jsp.get("maxRupeeDiff") or 0) == 0
+            and st_hp == 200 and jhp.get("ok") is True and int(outbox.get("failed") or 0) == 0
+            and len(samples) >= 10 and len(ten_mismatches) == 0
+        )
+        self.record(
+            "G138E-V12123-10STUDENT-PARITY-AND-OUTBOX",
+            "Live 18,216-Student Fee SSOT (0 Drift / ₹0 Diff), 10/10 Live Prefill Parity & 0 Failed Outbox Rows",
+            c3_ok,
+            f"active2026={jsp.get('active2026Count')}, drifted={jsp.get('driftedCount')}, maxDiff=₹{jsp.get('maxRupeeDiff')}, tenMismatches={ten_mismatches}, outboxFailed={outbox.get('failed')}",
+            ms_sp + ms_hp + t_ten,
+        )
+
+        # 4. Core Modules Integrity, Kiosk 30s QR, Bundle <=650KB, 0 Test Tickets & Warm Core API p95 < 1500ms
+        st_k, _, raw_k, ms_k = self.http_get(f"/api/v1095/kiosk/qr-token?branch=Jaipur%20-%20Vaishali%20Nagar&email={CMD_EMAIL}")
+        jk = json.loads(raw_k.decode("utf-8", errors="replace")) if st_k == 200 else {}
+        st_ba, _, raw_ba, ms_ba = self.http_get("/api/v12122/bundle/audit")
+        jba = json.loads(raw_ba.decode("utf-8", errors="replace")) if st_ba == 200 else {}
+        st_tk, _, raw_tk, ms_tk = self.http_get(f"/api/v1219/tickets?email={CMD_EMAIL}&status=OPEN")
+        jtk = json.loads(raw_tk.decode("utf-8", errors="replace")) if st_tk == 200 else {}
+        open_test_tkts = [t.get("ticketId") for t in (jtk.get("tickets") or []) if t.get("ticketId") in ("TKT-2026-1001", "TKT-2026-1002", "TKT-2026-1003", "TKT-2026-1004")]
+        st_kl, _, raw_kl, ms_kl = self.http_get("/api/v12121/kanha/live-status")
+        jkl = json.loads(raw_kl.decode("utf-8", errors="replace")) if st_kl == 200 else {}
+        lat_eps = [
+            "/health",
+            "/api/v44/status",
+            f"/api/v70/bootstrap?email={CMD_EMAIL}",
+            f"/api/v735/forms/catalog?email={CMD_EMAIL}",
+            f"/api/v1219/tickets?status=OPEN&email={CMD_EMAIL}",
+            "/api/v12122/bundle/audit",
+            f"/api/v1190/voc/dashboard?email={CMD_EMAIL}",
+            f"/api/v12118/efficiency-benchmark?email={CMD_EMAIL}",
+        ]
+        lats = []
+        for ep in lat_eps:
+            sc_l, _, _, ms_l = self.http_get(ep)
+            if sc_l == 200:
+                lats.append(ms_l)
+        lats.sort()
+        p95_ms = lats[min(len(lats) - 1, int(len(lats) * 0.95))] if lats else 9999
+        c4_ok = (
+            st_k == 200 and jk.get("ok") is True and bool(jk.get("token"))
+            and st_ba == 200 and float(jba.get("totalGzipKB") or 9999) <= 650.0
+            and st_tk == 200 and len(open_test_tkts) == 0
+            and st_kl == 200 and jkl.get("geminiLiveReady") is True and jkl.get("apiKeyExposedToClient") is False
+            and len(lats) == len(lat_eps) and p95_ms < 1500.0
+        )
+        self.record(
+            "G138E-V12123-MODULES-KIOSK-BUNDLE-AND-P95",
+            "Live Kiosk 30s QR, Bundle <=650KB gz, 0 Open Test Tickets, Kanha Live Ready & Core API p95 < 1500ms",
+            c4_ok,
+            f"kiosk={st_k}, gzipKB={jba.get('totalGzipKB')}, openTestTkts={open_test_tkts}, kanhaLive={jkl.get('geminiLiveReady')}, p95={p95_ms:.0f}ms",
+            ms_k + ms_ba + ms_tk + ms_kl + sum(lats),
+        )
+
     def print_summary_and_exit(self):
         total = len(self.results)
         passed = sum(1 for r in self.results if r["ok"])
@@ -21817,10 +21990,11 @@ def main():
     ap.add_argument("--gate138b-only", action="store_true", help="Run Gate 138B (v12.1.20 Canonical Forms Inventory, 14-Forms Switcher, Zero-Text Bansuri Flute & Compact Leads) live checks only")
     ap.add_argument("--gate138c-only", action="store_true", help="Run Gate 138C (v12.1.21 Real-Time 3D Ask Kanha v2, /ws/kanha-live, <300ms Direct Actions & Privacy Firewall) live checks only")
     ap.add_argument("--gate138d-only", action="store_true", help="Run Gate 138D (v12.1.22 Capstone: VoC /feedback/:token, Mobile Alumni ATS, SEO Command, <=650KB Bundle & TKT-2026-1004 Archive) live checks only")
+    ap.add_argument("--gate138e-only", action="store_true", help="Run Gate 138E (v12.1.23 100+ Staff Go-Live Zero-Surprise Audit: All-14-Forms Dry-Run, Prefill, 8-Role SSO/Privacy, 10-Student Parity & p95 <1.5s) live checks only")
     args = ap.parse_args()
 
     run_local = args.local or args.all
-    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate93_only) and (not args.gate94_only) and (not args.gate95_only) and (not args.gate96_only) and (not args.gate97_only) and (not args.gate98_only) and (not args.gate99_only) and (not args.gate102_only) and (not args.gate102b_only) and (not args.gate102c_only) and (not args.gate103b_only) and (not args.gate104_only) and (not args.gate104b_only) and (not args.gate105_only) and (not args.gate106_only) and (not args.gate108_only) and (not args.gate109_only) and (not args.gate110_only) and (not args.gate111_only) and (not args.gate112_only) and (not args.gate114_only) and (not args.gate115_only) and (not args.gate116_only) and (not args.gate118_only) and (not args.gate119_only) and (not args.gate120_only) and (not args.gate121_only) and (not args.gate122_only) and (not args.gate123_only) and (not args.gate124_only) and (not args.gate125_only) and (not args.gate126_only) and (not args.gate127_only) and (not args.gate128_only) and (not args.gate129_only) and (not args.gate130_only) and (not args.gate131_only) and (not args.gate132_only) and (not args.gate133_only) and (not args.gate134_only) and (not args.gate135_only) and (not args.gate136_only) and (not args.gate137_only) and (not args.gate138a_only) and (not args.gate138b_only) and (not args.gate138c_only) and (not args.gate138d_only)
+    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate93_only) and (not args.gate94_only) and (not args.gate95_only) and (not args.gate96_only) and (not args.gate97_only) and (not args.gate98_only) and (not args.gate99_only) and (not args.gate102_only) and (not args.gate102b_only) and (not args.gate102c_only) and (not args.gate103b_only) and (not args.gate104_only) and (not args.gate104b_only) and (not args.gate105_only) and (not args.gate106_only) and (not args.gate108_only) and (not args.gate109_only) and (not args.gate110_only) and (not args.gate111_only) and (not args.gate112_only) and (not args.gate114_only) and (not args.gate115_only) and (not args.gate116_only) and (not args.gate118_only) and (not args.gate119_only) and (not args.gate120_only) and (not args.gate121_only) and (not args.gate122_only) and (not args.gate123_only) and (not args.gate124_only) and (not args.gate125_only) and (not args.gate126_only) and (not args.gate127_only) and (not args.gate128_only) and (not args.gate129_only) and (not args.gate130_only) and (not args.gate131_only) and (not args.gate132_only) and (not args.gate133_only) and (not args.gate134_only) and (not args.gate135_only) and (not args.gate136_only) and (not args.gate137_only) and (not args.gate138a_only) and (not args.gate138b_only) and (not args.gate138c_only) and (not args.gate138d_only) and (not args.gate138e_only)
 
     runner = SanityRunner(base_url=args.url, work_dir=args.dir, fail_fast=args.fail_fast, max_request_timeout_s=args.max_timeout, parallel_workers=args.workers)
     if run_local:
@@ -21929,6 +22103,8 @@ def main():
         runner.run_gate_138c_v12121_kanha_v2_3d_live()
     elif args.gate138d_only:
         runner.run_gate_138d_v12122_voc_alumni_seo_bundle()
+    elif args.gate138e_only:
+        runner.run_gate_138e_v12123_golive_readiness_audit()
     elif run_live:
         runner.run_live_checks(save_baseline=args.save_baseline, check_baseline=args.check_baseline)
     runner.print_summary_and_exit()

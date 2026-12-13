@@ -975,11 +975,41 @@ function mountV735Routes(app, getPool, v700Api) {
     }
     if (!eid) return res.status(400).json({ ok: false, error: 'Missing enrolmentId or search query' });
 
+    const pool = typeof getPool === 'function' ? getPool() : null;
+    const isCanonEnrolPattern = /^\d{4}-\d{3,}/.test(eid);
+    let stu = null;
+    let siblingMatches = [];
+    // v12.1.23 (Gate 138E P0 Fix): For canonical enrollment IDs, resolve live PG SSOT FIRST (~150ms)
+    // so brand-new Dec-2026 admissions (e.g. 2612-25244) never miss or burn 2.7s scanning the 46k static archive!
+    if (isCanonEnrolPattern && pool && studentLedgerV12119 && typeof studentLedgerV12119.getCanonicalStudentFeeByIdV12119 === 'function') {
+      try {
+        const canonDirect = await studentLedgerV12119.getCanonicalStudentFeeByIdV12119(pool, eid);
+        if (canonDirect) {
+          const phC = resolveRealPhoneForStudentV735(canonDirect.enrolmentId, canonDirect.mobile || '');
+          stu = {
+            enrolmentId: canonDirect.enrolmentId,
+            studentName: cleanStr(canonDirect.studentName),
+            branch: humanizeBranchV734(canonDirect.branch || canonDirect.branchCode || ''),
+            course: cleanStr(canonDirect.course || 'Basic Computers'),
+            totalFeeRs: canonDirect.totalFeeRs,
+            paidFeeRs: canonDirect.feesPaidRs,
+            balanceDueRs: canonDirect.balanceDueRs,
+            status: cleanStr(canonDirect.status || 'Active'),
+            faculty: cleanStr(canonDirect.faculty || 'UNASSIGNED'),
+            batchSlot: 'Regular Batch',
+            admissionDate: cleanStr(canonDirect.admissionDate || ''),
+            mobileMasked: phC.masked,
+            mobileFull: phC.full || cleanStr(canonDirect.mobile || ''),
+            canonicalLedgerSource: 'v_canonical_student_fee_ledger'
+          };
+        }
+      } catch (_eCanon) {}
+    }
+
     const allActive = (v700Api && typeof v700Api.buildFallbackSeedStudentsV700 === 'function') ? v700Api.buildFallbackSeedStudentsV700(false) : [];
     const qLow = cleanLow(eid);
     const qDigits = eid.replace(/\D/g, '');
-    let stu = getReconciledStudentById(eid);
-    let siblingMatches = [];
+    if (!stu) stu = getReconciledStudentById(eid);
     const searchPool = (list) => list.filter(s => {
       if (!viewer.canViewAllBranches && viewer.allowedBranches.length > 0 && !(v700Api && v700Api.canViewerAccessStudentWithXferV835 ? v700Api.canViewerAccessStudentWithXferV835(viewer, s.branch) : branchMatchesAllowedV733(s.branch, viewer.allowedBranches))) return false;
       if (cleanLow(s.enrolmentId) === qLow) return true;
@@ -1013,36 +1043,62 @@ function mountV735Routes(app, getPool, v700Api) {
       const archHit = allArchive.find(s => cleanLow(s.enrolmentId) === qLow) || searchPool(allArchive)[0] || null;
       if (archHit) stu = archHit;
     }
-    const pool = typeof getPool === 'function' ? getPool() : null;
     if (!stu && pool) {
       try {
-        const r = await pool.query(
-          `SELECT enrollment_id, student_name, branch, course_name,
-                  COALESCE(gross_booked_fee,0) AS g, COALESCE(discount_amount,0) AS dsc,
-                  COALESCE(total_paid,0) AS p, faculty_name
-             FROM admissions
-            WHERE UPPER(TRIM(enrollment_id)) = UPPER(TRIM($1)) LIMIT 1`,
-          [eid]
-        );
-        if (r.rows && r.rows[0]) {
-          const row = r.rows[0];
-          const netTot = Math.max(0, Math.round(Number(row.g || 0) - Number(row.dsc || 0)));
-          const extra = Number(LIVE_STATE_V735.extraPaidByStudentId.get(cleanLow(eid)) || 0);
-          const paid = Math.min(netTot > 0 ? netTot : Number(row.p || 0) + extra, Math.max(0, Math.round(Number(row.p || 0) + extra)));
-          const due = Math.max(0, netTot - paid);
-          const ph = resolveRealPhoneForStudentV735(row.enrollment_id, '');
-          stu = {
-            enrolmentId: row.enrollment_id,
-            studentName: cleanStr(row.student_name),
-            branch: humanizeBranchV734(row.branch || ''),
-            course: cleanStr(row.course_name || 'Basic Computers'),
-            totalFeeRs: netTot,
-            paidFeeRs: paid,
-            balanceDueRs: due,
-            faculty: cleanStr(row.faculty_name || 'UNASSIGNED'),
-            batchSlot: 'Regular Batch',
-            mobileMasked: ph.masked
-          };
+        if (studentLedgerV12119 && typeof studentLedgerV12119.getCanonicalStudentFeeByIdV12119 === 'function') {
+          const canonFb = await studentLedgerV12119.getCanonicalStudentFeeByIdV12119(pool, eid);
+          if (canonFb) {
+            const phFb = resolveRealPhoneForStudentV735(canonFb.enrolmentId, canonFb.mobile || '');
+            stu = {
+              enrolmentId: canonFb.enrolmentId,
+              studentName: cleanStr(canonFb.studentName),
+              branch: humanizeBranchV734(canonFb.branch || canonFb.branchCode || ''),
+              course: cleanStr(canonFb.course || 'Basic Computers'),
+              totalFeeRs: canonFb.totalFeeRs,
+              paidFeeRs: canonFb.feesPaidRs,
+              balanceDueRs: canonFb.balanceDueRs,
+              status: cleanStr(canonFb.status || 'Active'),
+              faculty: cleanStr(canonFb.faculty || 'UNASSIGNED'),
+              batchSlot: 'Regular Batch',
+              admissionDate: cleanStr(canonFb.admissionDate || ''),
+              mobileMasked: phFb.masked,
+              mobileFull: phFb.full || cleanStr(canonFb.mobile || ''),
+              canonicalLedgerSource: 'v_canonical_student_fee_ledger'
+            };
+          }
+        }
+        if (!stu) {
+          const r = await pool.query(
+            `SELECT a.enrollment_id, a.student_name,
+                    COALESCE(NULLIF(BTRIM(b.branch_name), ''), a.branch_code, '') AS branch,
+                    a.course_name,
+                    COALESCE(a.net_payable_fee, GREATEST(0, COALESCE(a.gross_booked_fee,0) - COALESCE(a.discount_amount,0))) AS net_fee,
+                    COALESCE(a.total_paid,0) AS p, a.faculty_name, a.mobile_raw
+               FROM admissions a
+               LEFT JOIN branches b ON b.branch_code = a.branch_code
+              WHERE UPPER(TRIM(a.enrollment_id)) = UPPER(TRIM($1)) LIMIT 1`,
+            [eid]
+          );
+          if (r.rows && r.rows[0]) {
+            const row = r.rows[0];
+            const netTot = Math.max(0, Math.round(Number(row.net_fee || 0)));
+            const extra = Number(LIVE_STATE_V735.extraPaidByStudentId.get(cleanLow(eid)) || 0);
+            const paid = Math.min(netTot > 0 ? netTot : Number(row.p || 0) + extra, Math.max(0, Math.round(Number(row.p || 0) + extra)));
+            const due = Math.max(0, netTot - paid);
+            const ph = resolveRealPhoneForStudentV735(row.enrollment_id, row.mobile_raw || '');
+            stu = {
+              enrolmentId: row.enrollment_id,
+              studentName: cleanStr(row.student_name),
+              branch: humanizeBranchV734(row.branch || ''),
+              course: cleanStr(row.course_name || 'Basic Computers'),
+              totalFeeRs: netTot,
+              paidFeeRs: paid,
+              balanceDueRs: due,
+              faculty: cleanStr(row.faculty_name || 'UNASSIGNED'),
+              batchSlot: 'Regular Batch',
+              mobileMasked: ph.masked
+            };
+          }
         }
       } catch (_e) {}
     }
@@ -1172,14 +1228,6 @@ function mountV735Routes(app, getPool, v700Api) {
       SUBMIT_INFLIGHT_KEYS_V1052.add(submitFingerprintV1052);
     }
     try {
-    // R128 (Zero Sheet Column Shift): Due form UI hides Adding By / Counselling By / Motivated By,
-    // while server preserves exact 2026 Fees!DUE payload slots (auto-carry existing student attribution or blank string '').
-    if (formType === 'DUE_RECEIPT') {
-      payload.addedBy = cleanStr(payload.addedBy || payload.addingBy || (existingStuForCheck && existingStuForCheck.addedBy) || '');
-      payload.addingBy = payload.addedBy;
-      payload.counselingBy = cleanStr(payload.counselingBy || payload.counselor || (existingStuForCheck && (existingStuForCheck.counselor || existingStuForCheck.cns)) || '');
-      payload.motivatedBy = cleanStr(payload.motivatedBy || (existingStuForCheck && existingStuForCheck.motivatedBy) || '');
-    }
     const isCashMode800 = /cash/i.test(cleanStr(payload.mode || payload.paymentMode || ''));
     if (isCashMode800) {
       // Hard Rule: Cash entry NEVER asks for or stores a fake UTR; keep Cash Given To!
@@ -1248,6 +1296,14 @@ function mountV735Routes(app, getPool, v700Api) {
 
     const pool = typeof getPool === 'function' ? getPool() : null;
     const existingStuForCheck = enrolmentId ? getReconciledStudentById(enrolmentId) : null;
+    // R128 (Zero Sheet Column Shift — v12.1.23 Gate 138E TDZ Fix): Moved cleanly AFTER existingStuForCheck init!
+    // Due form UI hides Adding By / Counselling By / Motivated By while server preserves exact 2026 Fees!DUE payload slots.
+    if (formType === 'DUE_RECEIPT') {
+      payload.addedBy = cleanStr(payload.addedBy || payload.addingBy || (existingStuForCheck && existingStuForCheck.addedBy) || '');
+      payload.addingBy = payload.addedBy;
+      payload.counselingBy = cleanStr(payload.counselingBy || payload.counselor || (existingStuForCheck && (existingStuForCheck.counselor || existingStuForCheck.cns)) || '');
+      payload.motivatedBy = cleanStr(payload.motivatedBy || (existingStuForCheck && existingStuForCheck.motivatedBy) || '');
+    }
     if (formType === 'NEW_ADMISSION' && v700Api && typeof v700Api.isClosedXferBranchV835 === 'function' && v700Api.isClosedXferBranchV835(branch)) {
       return res.status(400).json({ ok: false, error: `Closed X-FER Branch (${branch}): New admissions cannot be booked in a closed branch. Select an active center.` });
     }

@@ -94,11 +94,15 @@ async function initFranchiseOnboardingV48(pool) {
   `);
   const seed = loadSeedV48();
   for (const d of (seed.deals || [])) {
+    const dealId = cleanStr(d && (d.id || d.dealId || d.deal_id));
+    if (!dealId) continue;
+    const brCode = cleanStr((d && (d.branchCode || d.branch_code || d.centerName)) || dealId);
+    const normalizedDeal = d.id ? d : Object.assign({ id: dealId, branchCode: brCode }, d);
     await pool.query(
       `INSERT INTO samyak_franchise_onboarding_v48 (deal_id, branch_code, payload_json, is_live, updated_by)
        VALUES ($1, $2, $3::jsonb, $4, $5)
        ON CONFLICT (deal_id) DO NOTHING`,
-      [d.id, d.branchCode, JSON.stringify(d), Boolean(d.isLiveInStudentPortal), 'System Seed v4.8.0']
+      [dealId, brCode, JSON.stringify(normalizedDeal), Boolean(d.isLiveInStudentPortal), 'System Seed v4.8.0']
     );
   }
 

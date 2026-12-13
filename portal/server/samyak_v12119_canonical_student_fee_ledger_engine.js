@@ -1005,6 +1005,8 @@ function mountV12119CanonicalStudentFeeLedgerRoutes(app, deps = {}) {
   }
 
   // Release-blocking single-student fee parity health endpoint (CMD / Admin / Sanity Probe)
+  // v12.1.23 (Gate 138E): 15s warm TTL cache (bypassed via ?fresh=1) prevents cold/load PG thrash
+  let _parityCacheV12123 = { ts: 0, report: null };
   app.get('/api/health/student-fee-parity', async (req, res) => {
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
     const syncKey = cleanStr(req.headers['x-samyak-sync-key'] || req.query.syncKey || '');
@@ -1024,8 +1026,15 @@ function mountV12119CanonicalStudentFeeLedgerRoutes(app, deps = {}) {
         error: 'Forbidden: /api/health/student-fee-parity is restricted to CMD, Admins, Accounts, and automated sanity checks.'
       });
     }
+    const forceFresh = String((req.query && req.query.fresh) || '') === '1';
+    if (!forceFresh && _parityCacheV12123.report && (Date.now() - _parityCacheV12123.ts) < 15000) {
+      return res.status(200).json(Object.assign({}, _parityCacheV12123.report, { cacheHit: true }));
+    }
     const pool = getPool();
     const report = await computeStudentFeeParityReportV12119(pool);
+    if (report && report.ok) {
+      _parityCacheV12123 = { ts: Date.now(), report };
+    }
     return res.status(200).json(report);
   });
 

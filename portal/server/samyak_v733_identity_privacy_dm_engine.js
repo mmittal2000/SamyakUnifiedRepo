@@ -226,6 +226,21 @@ function redactFinancialsFromBootstrapV733(bootPayload, viewer) {
   }
 
   // 3. PARTNERS (Arpita, Mamta, Single-Center Partners): Strictly Own Center(s) ONLY — strip all other 49 centers' collectedRs!
+  // v12.1.23 (Gate 138E Hard Privacy Firewall): Strip HO-only terminology, internal partner names, and full Brand-Owned center lists from ALL non-CMD/non-SubAdmin payloads!
+  const ownBoAllowedV12123 = (out.viewer && Array.isArray(out.viewer.brandOwnedBranchesAllowedV871))
+    ? out.viewer.brandOwnedBranchesAllowedV871.slice()
+    : [];
+  if (out.viewer) {
+    delete out.viewer.isArpita;
+  }
+  out.brandOwnedBranchesList = ownBoAllowedV12123;
+  out.brandOwnedAllWithXferList = ownBoAllowedV12123;
+  out.adminBranchCounts = null;
+  if (out.homeBento && !viewer.isFranchiseTeam) {
+    out.homeBento.franchiseAgreements = null;
+    out.homeBento.franchiseOperating = null;
+  }
+
   if (viewer.isPartner) {
     bm.isPartnerSingleRankView = true;
     bm.brandOwnedSummary = null;
@@ -239,6 +254,7 @@ function redactFinancialsFromBootstrapV733(bootPayload, viewer) {
         delete r.novCollectedRs;
       }
       r.incentiveRs = null;
+      r.segmentTag = 'Samyak Center';
     });
     out.benchmarksAndYoY = bm;
     return out;
@@ -256,6 +272,7 @@ function redactFinancialsFromBootstrapV733(bootPayload, viewer) {
   (bm.top50Overall || []).forEach(r => {
     r.collectedRs = null;
     r.incentiveRs = null;
+    r.segmentTag = 'Samyak Center';
     delete r.novCollectedRs;
   });
   out.benchmarksAndYoY = bm;
