@@ -119,6 +119,7 @@ const samyakV1190Voc = require('./samyak_v1190_brand_owned_student_voc_engine');
 const samyakV1200Joyful = require('./samyak_v1200_joyful_os_branch_audit_engine');
 const samyakV1211Personal = require('./samyak_v1211_cmd_personal_hub_engine');
 const samyakV1210RiskHardening = require('./samyak_v1210_risk_shield_brief_hardening_engine');
+const samyakV1212Truth = require('./samyak_v1212_brand_owned_truth_helper');
 const samyakV1150DualPnl = require('./samyak_v1150_dual_pnl_coach_engine');
 const samyakV1170Accountability = require('./samyak_v1170_accountability_antibluff_trends_engine');
 const samyakV1138ZeroTrustDr = require('./samyak_v1138_zero_trust_breakglass_dr_engine');
@@ -852,6 +853,11 @@ samyakV1190Voc.mountV1190StudentVocRoutes(app, { getPool: () => pool, samyakV700
 samyakV1200Joyful.mountV1200JoyfulOsRoutes(app, { getPool: () => pool, samyakV700 });
 samyakV1211Personal.mountV1211CmdPersonalHubRoutes(app, { getPool: () => pool, samyakV700 });
 samyakV1210RiskHardening.mountV1210RiskShieldBriefHardeningRoutes(app, { getPool: () => pool, samyakV700 });
+samyakV1212Truth.mountV1212DashboardTruthParityRoutes(app, {
+  getPool: () => pool,
+  samyakV1020: samyakV1020DynamicTruth,
+  v1020Deps: { samyakV700, samyakV710, samyakV735, v760Engine: samyakV760, samyakV780, samyakV820, samyakV854, samyakV930, samyakV950, samyakV990 }
+});
 samyakV1138ZeroTrustDr.mountV1138ZeroTrustDrRoutes(app, () => pool, { samyakV1098Rules });
 if (V1057_MODULES_ENABLED) {
   samyakV10777Chat.mountV10777WhatsappChatInboxRoutes(app, { getPool: () => pool, samyakV700, samyakV1050: samyakV1050Engine });

@@ -161,10 +161,15 @@ function isPureBrandOwnedOrHqStaffScopeV998(branchOrList, roleStr = '', staffNam
 function isBrandOwnedBranchStrictV997(branchName) {
   const s = cleanStr(branchName);
   if (!s) return false;
+  const low = cleanLow(s);
+  // v12.1.2: Strict fail-closed rejection of Arpita 4 NCR JV, Mamta 5 JV, and Delhi/Indore Franchise centers
+  if (/^(hr - gurugram - (sector-14|badshahpur)|dl - delhi - (dwarka|rohini|uttam|badarpur|gtb|nangal|krishan)|dl - new delhi - shakarpur|uk - dehradun - dharampur|rj - sikar - piprali|rj - alwar - (manu marg|scheme 3)|rj - udaipur - (university road|hm sec 4)|mp - indore - bhanwarkua)/i.test(low)) {
+    return false;
+  }
   if (BRAND_OWNED_BRANCHES_SET_V760.has(s)) return true;
-  const nk = cleanLow(s).replace(/[^a-z0-9]+/g, '');
+  const nk = low.replace(/[^a-z0-9]+/g, '');
   if (BRAND_OWNED_NORM_SET_V997.has(nk)) return true;
-  return /^RJ - Jaipur - (Vaishali|Gopalpura|Pratap|Mansarovar|Vidhyadhar|Jagatpura|Sodala|Malviya|Raja Park|Jhotwara|Murlipura|Sanganer|Sirsi|Muhana|Niwaru|Bhankrota|Brahmpuri|Bani\s*Park|Banipark|Hathoj|C[\s-]*Scheme|DCM|Kalwar|Khatipura)|^RJ - Kota - (Talwandi|Mahaveer|Kunhari|Dadabari|Vigyan|Borkhera|Gumanpura|Station)|^DL - Delhi - (KalkaJi|Rohini|Uttam|Badarpur|GTB|Dwarka)/i.test(s);
+  return /^RJ - Jaipur - (Vaishali|Gopalpura|Pratap|Mansarovar|Vidhyadhar|Jagatpura|Sodala|Malviya|Raja Park|Jhotwara|Murlipura|Sanganer|Sirsi|Muhana|Niwaru|Bhankrota|Brahmpuri|Bani\s*Park|Banipark|Hathoj|C[\s-]*Scheme|DCM|Patrakar|Vatika|Tonk Phatak|Ambabari|Corporate Office)|^RJ - Kota - (Talwandi|Borkheda|Gumanpura|Station)|^RJ - Dausa - Agra Road|^DL - Delhi - KalkaJi|^GJ - Ahmedabad - South Bopal|^MH - Pune - Lohegaon|^MH - Mumbai - Mira Road|^RJ - Jodhpur - Ratanada/i.test(s);
 }
 
 // Lookup maps for 46K student truth, 187 course cert rules & 215 canonical faculty

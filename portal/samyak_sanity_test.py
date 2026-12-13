@@ -20015,6 +20015,90 @@ class SanityRunner:
             ms_rs,
         )
 
+    def run_gate_120_v1212_dashboard_zero_rupee_parity(self):
+        """Gate 120 (v12.1.2): ₹0-Tolerance Parity between Direct Raw PostgreSQL SUM()/COUNT() and Live CMD Dashboard API."""
+        print("\n--- [GATE 120] v12.1.2 ₹0-Tolerance CMD Dashboard Data-Truth Parity ---")
+
+        st_tp, _, b_tp, ms_tp = self.http_get(
+            "/api/v1212/dashboard/truth-parity?email=mmittal2000@gmail.com",
+            headers={"x-samyak-user": "mmittal2000@gmail.com"},
+        )
+        tp = json.loads((b_tp or b"{}").decode("utf-8", errors="ignore")) if b_tp else {}
+        st_bs, _, b_bs, ms_bs = self.http_get(
+            "/api/v70/bootstrap?email=mmittal2000@gmail.com",
+            headers={"x-samyak-user": "mmittal2000@gmail.com"},
+        )
+        bs = json.loads((b_bs or b"{}").decode("utf-8", errors="ignore")) if b_bs else {}
+        bm = bs.get("benchmarksAndYoY") or {}
+        bo = bm.get("brandOwnedSummary") or {}
+        fr = bm.get("franchiseSummary") or {}
+        pg = tp.get("pgTruth") or {}
+        pg_bo = pg.get("brandOwned") or {}
+        pg_fr = pg.get("franchise") or {}
+        hubs = bo.get("hubs27") or []
+
+        # 120.1 ₹0-Tolerance Exact Parity: Dashboard BO & Franchise MUST match direct raw PG SUM()/COUNT() to ₹0 and 0 rows!
+        hubs_sum_rs = sum(int(h.get("mtdCollectedRs") or 0) for h in hubs)
+        hubs_sum_adm = sum(int(h.get("admCount") or 0) for h in hubs)
+        hubs_sum_due = sum(int(h.get("dueCount") or 0) for h in hubs)
+        bo_parity_ok = (
+            st_tp == 200 and tp.get("ok") is True and tp.get("zeroRupeeParity") is True
+            and st_bs == 200
+            and int(bo.get("collectedRs") or -1) == int(pg_bo.get("collectedRs") or -2)
+            and int(bo.get("admCount") or -1) == int(pg_bo.get("admCount") or -2)
+            and int(bo.get("dueCount") or -1) == int(pg_bo.get("dueCount") or -2)
+            and int(bo.get("centersCount") or -1) == int(pg_bo.get("centersCount") or -2)
+            and int(bo.get("collectedRs") or -1) == hubs_sum_rs
+            and int(bo.get("admCount") or -1) == hubs_sum_adm
+            and int(bo.get("dueCount") or -1) == hubs_sum_due
+        )
+        self.record(
+            "G120-V1212-ZERO-RUPEE-PARITY",
+            "Brand-Owned Card Matches Raw PostgreSQL SUM()/COUNT() & Sum-of-Hubs to Exact ₹0 & 0 Rows",
+            bo_parity_ok,
+            f"card=₹{bo.get('collectedRs')} ({bo.get('admCount')}N/{bo.get('dueCount')}D/{bo.get('centersCount')}C) vs pg=₹{pg_bo.get('collectedRs')} ({pg_bo.get('admCount')}N/{pg_bo.get('dueCount')}D/{pg_bo.get('centersCount')}C), hubsSum=₹{hubs_sum_rs}",
+            ms_tp + ms_bs,
+        )
+
+        # 120.2 Sibling Cards Parity (Franchise/JV + Honest Unverified ★ Ratings + Official Dec-26 Benchmark)
+        fr_parity_ok = (
+            int(fr.get("collectedRs") or -1) == int(pg_fr.get("collectedRs") or -2)
+            and int(fr.get("admCount") or -1) == int(pg_fr.get("admCount") or -2)
+            and int(fr.get("dueCount") or -1) == int(pg_fr.get("dueCount") or -2)
+            and int(bo.get("monthlyBenchmarkRs") or 0) == 6417688
+            and any((not h.get("verifiedLiveGbp")) and (h.get("googleRating") is None) for h in hubs)
+        )
+        self.record(
+            "G120-V1212-ZERO-RUPEE-PARITY",
+            "Franchise Card ₹0 Parity, Official Dec-26 Monthly Bmk (₹64,17,688) & Honest Null Unverified ★ Ratings",
+            fr_parity_ok,
+            f"frCard=₹{fr.get('collectedRs')} ({fr.get('admCount')}N/{fr.get('dueCount')}D) vs frPg=₹{pg_fr.get('collectedRs')} ({pg_fr.get('admCount')}N/{pg_fr.get('dueCount')}D), bmk=₹{bo.get('monthlyBenchmarkRs')}, bonus=₹{bo.get('incentivePoolRs')}",
+            ms_bs,
+        )
+
+        # 120.3 Non-CMD Blocked 403 on Parity Audit Endpoint & Dynamic Frontend CDN Verified
+        st_403 = 0
+        try:
+            st_403, _, _, _ = self.http_get("/api/v1212/dashboard/truth-parity?email=counselor@samyakinfotech.com")
+        except urllib.error.HTTPError as he:
+            st_403 = he.code
+        st_js, _, b_js, ms_js = self.http_get("/portal-cdn/v260/samyak-v700-apple-os.js?v=9700&b=9998&z=1001&r=12120")
+        js_txt = (b_js or b"").decode("utf-8", errors="ignore")
+        cdn_ok = (
+            st_403 == 403
+            and st_js == 200
+            and "🏢 COMPANY BRAND-OWNED (27 CENTERS)" not in js_txt
+            and "Monthly Bmk: <strong>₹82,00,000</strong>" not in js_txt
+            and "★ —" in js_txt
+        )
+        self.record(
+            "G120-V1212-ZERO-RUPEE-PARITY",
+            "Parity Audit CMD-Only 403 & Live Frontend Uses Dynamic Brand-Owned Count, Benchmark & Honest ★ —",
+            cdn_ok,
+            f"nonCmd={st_403}, appleOs={st_js}",
+            ms_js,
+        )
+
     def print_summary_and_exit(self):
         total = len(self.results)
         passed = sum(1 for r in self.results if r["ok"])
@@ -20076,10 +20160,11 @@ def main():
     ap.add_argument("--gate116-only", action="store_true", help="Run Gate 116 (v12.0.0 Joyful Staff OS, Universal Cmd+K & 56-Point Branch Audit) live checks only")
     ap.add_argument("--gate118-only", action="store_true", help="Run Gate 118 (v12.1.1 Live Students Fix, Clean Franchise Home & Mobile-First CMD Personal Hub) live checks only")
     ap.add_argument("--gate119-only", action="store_true", help="Run Gate 119 (v12.1.0 MM Personal Hub, 3D Zero-Outline Muse, Predictive Risk Shield & Hardening) live checks only")
+    ap.add_argument("--gate120-only", action="store_true", help="Run Gate 120 (v12.1.2 Zero-Rupee CMD Dashboard Data-Truth Parity) live checks only")
     args = ap.parse_args()
 
     run_local = args.local or args.all
-    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate93_only) and (not args.gate94_only) and (not args.gate95_only) and (not args.gate96_only) and (not args.gate97_only) and (not args.gate98_only) and (not args.gate99_only) and (not args.gate102_only) and (not args.gate102b_only) and (not args.gate102c_only) and (not args.gate103b_only) and (not args.gate104_only) and (not args.gate104b_only) and (not args.gate105_only) and (not args.gate106_only) and (not args.gate108_only) and (not args.gate109_only) and (not args.gate110_only) and (not args.gate111_only) and (not args.gate112_only) and (not args.gate114_only) and (not args.gate115_only) and (not args.gate116_only) and (not args.gate118_only) and (not args.gate119_only)
+    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate93_only) and (not args.gate94_only) and (not args.gate95_only) and (not args.gate96_only) and (not args.gate97_only) and (not args.gate98_only) and (not args.gate99_only) and (not args.gate102_only) and (not args.gate102b_only) and (not args.gate102c_only) and (not args.gate103b_only) and (not args.gate104_only) and (not args.gate104b_only) and (not args.gate105_only) and (not args.gate106_only) and (not args.gate108_only) and (not args.gate109_only) and (not args.gate110_only) and (not args.gate111_only) and (not args.gate112_only) and (not args.gate114_only) and (not args.gate115_only) and (not args.gate116_only) and (not args.gate118_only) and (not args.gate119_only) and (not args.gate120_only)
 
     runner = SanityRunner(base_url=args.url, work_dir=args.dir, fail_fast=args.fail_fast, max_request_timeout_s=args.max_timeout, parallel_workers=args.workers)
     if run_local:
@@ -20144,6 +20229,8 @@ def main():
         runner.run_gate_118_v1211_students_franchise_personal()
     elif args.gate119_only:
         runner.run_gate_119_v1210_personal_muse3d_risk()
+    elif args.gate120_only:
+        runner.run_gate_120_v1212_dashboard_zero_rupee_parity()
     elif run_live:
         runner.run_live_checks(save_baseline=args.save_baseline, check_baseline=args.check_baseline)
     runner.print_summary_and_exit()

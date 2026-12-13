@@ -27,6 +27,8 @@
  * ============================================================================
  */
 
+const truthV1212 = require('./samyak_v1212_brand_owned_truth_helper');
+
 function cleanStr(v) {
   return String(v == null ? '' : v).trim();
 }
@@ -105,20 +107,8 @@ function normalizeYmdV1020(raw) {
   return '';
 }
 
-function isBrandOwnedBranchV1020(branch, samyakV700, v760Engine) {
-  const b = cleanStr(branch);
-  if (!b) return false;
-  if (/vaishali\s*nagar/i.test(b) && /jaipur|^rj/i.test(b)) return true;
-  if (samyakV700 && typeof samyakV700.isBrandOwnedBranchV871 === 'function') {
-    if (samyakV700.isBrandOwnedBranchV871(b)) return true;
-  }
-  if (v760Engine && typeof v760Engine.isBrandOwnedBranchStrictV997 === 'function') {
-    if (v760Engine.isBrandOwnedBranchStrictV997(b)) return true;
-  }
-  return /^RJ - Jaipur - (Vaishali|Gopalpura|Pratap|Mansarovar|Vidhyadhar|Jagatpura|Sodala|Malviya|Raja Park|Jhotwara|Murlipura|Sanganer|Sirsi|Muhana|Niwaru|Bhankrota|Brahmpuri|Spoken|Corporate)/i.test(b)
-    || /^RJ - Kota - (Talwandi|Gumanpura|Borkheda|Station|Kunhari)/i.test(b)
-    || /^RJ - Dausa - Agra Road/i.test(b)
-    || /^MP - Indore - Bhanwarkua/i.test(b);
+function isBrandOwnedBranchV1020(branch, _samyakV700, _v760Engine) {
+  return truthV1212.isCanonicalBrandOwnedBranchV1212(branch);
 }
 
 let __truthCacheV1020 = { tsMs: 0, promise: null, data: null };
@@ -178,14 +168,25 @@ async function buildFreshTruthSnapshotV1020(pool, deps = {}) {
           pool.query('SELECT COUNT(*)::int AS c FROM certificates').catch(() => ({ rows: [{ c: 0 }] })),
           pool.query('SELECT COUNT(*)::int AS c FROM samyak_byloan_net_fee_v940').catch(() => ({ rows: [{ c: 0 }] })),
           pool.query(`
-            SELECT form_id, submitted_date, form_type, enrolment_id, student_or_title,
+            SELECT form_id,
+                   CASE
+                     WHEN submitted_date ~ '^\\d{4}-\\d{2}-\\d{2}' THEN SUBSTRING(submitted_date, 1, 10)
+                     WHEN submitted_date ~ '^\\d{2}[/-]\\d{2}[/-]\\d{4}' THEN
+                       SUBSTRING(submitted_date, 7, 4) || '-' || SUBSTRING(submitted_date, 4, 2) || '-' || SUBSTRING(submitted_date, 1, 2)
+                     ELSE TO_CHAR((created_at AT TIME ZONE 'Asia/Kolkata'), 'YYYY-MM-DD')
+                   END AS submitted_date,
+                   form_type, enrolment_id, student_or_title,
                    branch, amount_rs, mode, submitted_by, settled,
                    (COALESCE(payload_json, '{}'::jsonb) - 'paymentScreenshotDataUrl' - 'receiptScanDataUrl' - 'admissionFormScanDataUrl' - 'billOrSlipDataUrl' - 'completionProofDataUrl' - 'proofDataUrl' - 'screenshotDataUrl' - 'photoDataUrl') AS payload_json
               FROM samyak_submitted_forms_v751
-             WHERE COALESCE(student_or_title, '') !~* '(sanity|probe|dry check|dry run|auto probe)'
-               AND COALESCE(enrolment_id, '') !~ '^PROBE-'
-             ORDER BY submitted_date DESC
-             LIMIT 5000
+             WHERE COALESCE(student_or_title, '') !~* '(sanity|probe|dry\\s*check|dry\\s*run|auto\\s*probe|dummy\\s*rcpt|automated\\s*sanity)'
+               AND COALESCE(enrolment_id, '') !~* '^(PROBE-|ROW-NEW-)'
+               AND COALESCE(form_id, '') !~* '^(FEE-|SH1046-|PGADM-)'
+               AND COALESCE(payload_json->>'voided', 'false') <> 'true'
+               AND COALESCE(payload_json->>'isVoided', 'false') <> 'true'
+               AND LOWER(COALESCE(payload_json->>'status', '')) <> 'voided'
+             ORDER BY created_at DESC NULLS LAST, submitted_date DESC
+             LIMIT 8000
           `).catch(() => ({ rows: [] })),
           pool.query(`
             SELECT sub_id AS form_id, SUBSTRING(COALESCE(submitted_at_ist, ''), 1, 10) AS submitted_date,
@@ -222,10 +223,11 @@ async function buildFreshTruthSnapshotV1020(pool, deps = {}) {
           pool.query(`
             SELECT enrollment_id, branch, counselor_name,
                    COALESCE(total_paid, 0)::numeric(14,2) AS total_paid,
-                   SUBSTRING(COALESCE(admission_date::text, created_at::text, ''), 1, 10) AS adm_ymd
+                   SUBSTRING(COALESCE(admission_date::text, (created_at AT TIME ZONE 'Asia/Kolkata')::text, ''), 1, 10) AS adm_ymd
               FROM admissions
              WHERE COALESCE(student_name,'') !~* '(sanity|probe|dry check|dry run|auto probe)'
-               AND (SUBSTRING(COALESCE(admission_date::text, created_at::text, ''), 1, 7) IN ($1, $2))
+               AND COALESCE(status,'') !~* '(cancel|void|drop)'
+               AND (SUBSTRING(COALESCE(admission_date::text, (created_at AT TIME ZONE 'Asia/Kolkata')::text, ''), 1, 7) IN ($1, $2))
              LIMIT 4000
           `, [ist.monthPrefix, ist.prevMonthPrefix]).catch(() => ({ rows: [] }))
         ]);
@@ -355,15 +357,23 @@ async function buildFreshTruthSnapshotV1020(pool, deps = {}) {
   }
 
   // Overlay live PostgreSQL per-branch admission/due totals when PG is connected (takes priority over seed fallback)
-  for (const pgBr of pgBranchStudentStats) {
-    const br = cleanStr(pgBr && pgBr.branch);
-    if (!br) continue;
-    const isBo = isBrandOwnedBranchV1020(br, samyakV700, v760Engine);
-    const pgActive = Math.max(0, Number(pgBr.active_cnt || 0));
-    const pgDueCnt = Math.max(0, Number(pgBr.due_cnt || 0));
-    const pgDueRs = Math.max(0, Math.round(Number(pgBr.due_rs || 0)));
-    const prev = studentsByBranch.get(br);
-    if (!prev || pgActive >= prev.activeCount) {
+  if (pgBranchStudentStats.length > 0) {
+    let pgTotActive = 0, pgTotDueCnt = 0, pgTotDueRs = 0, pgTotBoDueRs = 0, pgTotGross = 0, pgTotPaid = 0;
+    for (const pgBr of pgBranchStudentStats) {
+      const br = cleanStr(pgBr && pgBr.branch);
+      if (!br) continue;
+      const isBo = isBrandOwnedBranchV1020(br, samyakV700, v760Engine);
+      const pgActive = Math.max(0, Number(pgBr.active_cnt || 0));
+      const pgDueCnt = Math.max(0, Number(pgBr.due_cnt || 0));
+      const pgDueRs = Math.max(0, Math.round(Number(pgBr.due_rs || 0)));
+      const pgGross = Math.max(0, Math.round(Number(pgBr.gross_rs || 0)));
+      const pgPaid = Math.max(0, Math.round(Number(pgBr.paid_rs || 0)));
+      pgTotActive += pgActive;
+      pgTotDueCnt += pgDueCnt;
+      pgTotDueRs += pgDueRs;
+      if (isBo) pgTotBoDueRs += pgDueRs;
+      pgTotGross += pgGross;
+      pgTotPaid += pgPaid;
       studentsByBranch.set(br, {
         branch: br,
         isBrandOwned: isBo,
@@ -371,9 +381,18 @@ async function buildFreshTruthSnapshotV1020(pool, deps = {}) {
         openDueCount: pgDueCnt,
         openDueRs: pgDueRs,
         zeroDueCount: Math.max(0, pgActive - pgDueCnt),
-        grossBookedRs: Math.max(0, Math.round(Number(pgBr.gross_rs || 0))),
-        collectedRs: Math.max(0, Math.round(Number(pgBr.paid_rs || 0)))
+        grossBookedRs: pgGross,
+        collectedRs: pgPaid
       });
+    }
+    if (pgTotActive > 0) {
+      activeEnrolledCount = pgTotActive;
+      activeOpenDueStudents = pgTotDueCnt;
+      activeZeroDueStudents = Math.max(0, pgTotActive - pgTotDueCnt);
+      activeOpenDueTotalRs = pgTotDueRs;
+      boOpenDueTotalRs = pgTotBoDueRs;
+      activeGrossBookedRs = pgTotGross;
+      activeCollectedRs = pgTotPaid;
     }
   }
 
@@ -461,27 +480,17 @@ async function buildFreshTruthSnapshotV1020(pool, deps = {}) {
     }
   };
 
-  for (const r of pgFormsRows) ingestFormRow(r, 'PG_V751');
-  for (const r of pgV44Rows) ingestFormRow(r, 'PG_V44');
-  for (const aRow of pgAdmissionsMonthRows) {
-    const eid = cleanStr(aRow && aRow.enrollment_id);
-    if (!eid) continue;
-    ingestFormRow({
-      formId: 'PGADM-' + eid,
-      submittedDate: cleanStr(aRow.adm_ymd),
-      formType: 'NEW_ADMISSION',
-      enrolmentId: eid,
-      branch: cleanStr(aRow.branch),
-      amountRs: Number(aRow.total_paid || 0),
-      submittedBy: cleanStr(aRow.counselor_name),
-      counselingBy: cleanStr(aRow.counselor_name),
-      addedBy: cleanStr(aRow.counselor_name),
-      settled: true
-    }, 'PG_ADMISSIONS');
-  }
-  if (samyakV735 && samyakV735.LIVE_STATE_V735 && samyakV735.LIVE_STATE_V735.submittedFormsById) {
-    for (const r of samyakV735.LIVE_STATE_V735.submittedFormsById.values()) {
-      ingestFormRow(r, 'LIVE_V735');
+  // v12.1.2 SINGLE-SOURCE CANONICAL LEDGER (ZERO DOUBLE-COUNTING):
+  // When PostgreSQL samyak_submitted_forms_v751 is hydrated, use ONLY canonical v751 rows
+  // (NEVER re-ingest PG_ADMISSIONS PGADM-* with cumulative total_paid or PG_V44 SUB-* duplicates!).
+  if (pgFormsRows.length > 0) {
+    for (const r of pgFormsRows) ingestFormRow(r, 'PG_V751');
+  } else {
+    for (const r of pgV44Rows) ingestFormRow(r, 'PG_V44');
+    if (samyakV735 && samyakV735.LIVE_STATE_V735 && samyakV735.LIVE_STATE_V735.submittedFormsById) {
+      for (const r of samyakV735.LIVE_STATE_V735.submittedFormsById.values()) {
+        ingestFormRow(r, 'LIVE_V735');
+      }
     }
   }
 
@@ -495,8 +504,10 @@ async function buildFreshTruthSnapshotV1020(pool, deps = {}) {
     if (f.ymd === ist.ymd) todayFormsByBranch.set(f.branch, (todayFormsByBranch.get(f.branch) || 0) + 1);
   }
 
-  // Aggregate money receipts (NEW + DUE) by date, branch, and staff
-  const feeForms = allForms.filter(f => (f.kind === 'NEW' || f.kind === 'DUE') && f.amountRs > 0 && f.ymd);
+  // Canonical cross-source deduplicated money receipts (NEW + DUE) matching CANONICAL_V751_RECEIPTS_CTE_SQL to ₹0!
+  const feeForms = truthV1212.deduplicateCanonicalFeeRowsV1212(
+    allForms.filter(f => (f.kind === 'NEW' || f.kind === 'DUE') && f.amountRs > 0 && f.ymd)
+  );
 
   const summarizeWindow = (pred) => {
     let totalRs = 0, admCount = 0, dueCount = 0;
@@ -1074,79 +1085,131 @@ function harmonizePayloadV1020(p, req, body, snap, deps = {}) {
     bm.monthShortLabel = ist.monthShortLabel;
     bm.prevMonthLabel = ist.prevMonthLabel;
     bm.periodLabel = periodReq === 'today' ? ist.todayLabel : (periodReq === 'thisWeek' ? 'This Week' : (periodReq === 'lastMonth' ? ist.prevMonthLabel : ist.monthLabel));
-    bm.dataSource = 'LIVE_POSTGRES_AND_FORMS_V1053';
+    bm.dataSource = 'LIVE_POSTGRES_CANONICAL_V1212';
     const hasLiveFormsLedger = (money.totalUnifiedFormsCount > 0 || activeWin.totalRs > 0);
     const stuByBr = students.byBranch || new Map();
     const unsByBr = money.unsettledByBranch || new Map();
     const todayByBr = money.todayFormsByBranch || new Map();
 
-    const findBranchInMap = (m, brName) => {
+    const findBranchInMapExact = (m, brName) => {
       if (!m || !brName) return null;
       if (m.has(brName)) return m.get(brName);
+      const low = cleanLow(brName);
+      for (const [k, v] of m.entries()) {
+        if (cleanLow(k) === low) return v;
+      }
+      return null;
+    };
+
+    const findBranchInMap = (m, brName) => {
+      const exact = findBranchInMapExact(m, brName);
+      if (exact) return exact;
+      if (!m || !brName) return null;
       const low = cleanLow(brName);
       const tail = low.split('-').pop().trim();
       for (const [k, v] of m.entries()) {
         const kl = cleanLow(k);
-        if (kl === low || (tail.length >= 4 && kl.split('-').pop().trim() === tail)) return v;
+        if (tail.length >= 4 && kl.split('-').pop().trim() === tail) return v;
       }
       return null;
     };
 
     if (bm.brandOwnedSummary && !isPartner) {
       const bo = bm.brandOwnedSummary;
-      const hubs27 = Array.isArray(bo.hubs27) ? bo.hubs27 : [];
+      const existingByLow = new Map(
+        (Array.isArray(bo.hubs27) ? bo.hubs27 : []).map(h => [cleanLow(h.branch), h])
+      );
+      const gbpIdx = (deps.samyakV700 && deps.samyakV700.BRANCH_GBP_INDEX_V700) || {};
+
+      // Build canonical Brand-Owned hub list: all 27 official Dec-26 Brand-Owned hubs
+      // + any extra active canonical Brand-Owned center (e.g. Corporate Office) with MTD revenue!
+      const canonicalBoBranches = truthV1212.CANONICAL_DEC26_BRAND_OWNED_HUBS_V1212.map(h => ({
+        branch: h.branch,
+        model: h.model,
+        monthlyBenchmarkRs: h.monthlyBenchmarkRs
+      }));
+      const seenBoLow = new Set(canonicalBoBranches.map(h => cleanLow(h.branch)));
+      for (const [brKey, liveBr] of activeWin.byBranch.entries()) {
+        const low = cleanLow(brKey);
+        if (liveBr && liveBr.isBrandOwned && !seenBoLow.has(low) && (liveBr.amtRs > 0 || liveBr.admCount > 0 || liveBr.dueCount > 0)) {
+          seenBoLow.add(low);
+          canonicalBoBranches.push({
+            branch: liveBr.branch || brKey,
+            model: 'HQ / Brand-Owned',
+            monthlyBenchmarkRs: truthV1212.getCanonicalBenchmarkRsV1212(brKey)
+          });
+        }
+      }
+
       let sumBoBmk = 0;
       let sumBoMtd = 0;
       let sumBoAdm = 0;
       let sumBoDue = 0;
       let sumBoInc = 0;
+      let earningCentersCount = 0;
 
-      for (const h of hubs27) {
-        const bmk = Number(h.monthlyBenchmarkRs || 300000);
-        const proBmk = Math.round(bmk * ist.proRataFactor);
-        const liveBr = findBranchInMap(activeWin.byBranch, h.branch);
-        const liveStu = findBranchInMap(stuByBr, h.branch);
-        const mtdRs = liveBr ? liveBr.amtRs : (hasLiveFormsLedger ? 0 : Number(h.mtdCollectedRs || 0));
-        const admC = liveBr ? liveBr.admCount : (hasLiveFormsLedger ? 0 : Number(h.admCount || 0));
-        const dueC = liveBr ? liveBr.dueCount : (hasLiveFormsLedger ? 0 : Number(h.dueCount || 0));
+      const rebuiltHubs = canonicalBoBranches.map((hubDef) => {
+        const prev = existingByLow.get(cleanLow(hubDef.branch)) || {};
+        const bmk = Number(hubDef.monthlyBenchmarkRs || 0);
+        const proBmk = bmk > 0 ? Math.round(bmk * ist.proRataFactor) : 0;
+        const liveBr = findBranchInMapExact(activeWin.byBranch, hubDef.branch);
+        const liveStu = findBranchInMapExact(stuByBr, hubDef.branch);
+        const mtdRs = liveBr ? liveBr.amtRs : (hasLiveFormsLedger ? 0 : Number(prev.mtdCollectedRs || 0));
+        const admC = liveBr ? liveBr.admCount : (hasLiveFormsLedger ? 0 : Number(prev.admCount || 0));
+        const dueC = liveBr ? liveBr.dueCount : (hasLiveFormsLedger ? 0 : Number(prev.dueCount || 0));
         const absPct = bmk > 0 ? Number(((mtdRs / bmk) * 100).toFixed(1)) : 0;
         const proPct = proBmk > 0 ? Number(((mtdRs / proBmk) * 100).toFixed(1)) : 0;
-        const incRs = mtdRs > proBmk ? Math.round((mtdRs - proBmk) * 0.05) : 0;
+        // Official Dec-26 HISAB-gated full-month 10% team bonus rule (ONLY above full-month capped benchmark!)
+        const incRs = (bmk > 0 && mtdRs > bmk) ? Math.round((mtdRs - bmk) * 0.10) : 0;
+        if (incRs > 0) earningCentersCount++;
 
-        h.proRataBenchmarkRs = proBmk;
-        h.mtdCollectedRs = mtdRs;
-        h.admCount = admC;
-        h.dueCount = dueC;
-        h.openDuesRs = liveStu ? liveStu.openDueRs : 0;
-        h.openDueStudents = liveStu ? liveStu.openDueCount : 0;
-        h.absAchievedPct = absPct;
-        h.proRataAchievedPct = proPct;
-        h.varianceFromProRataPct = Number((proPct - 100).toFixed(1));
-        h.leftAbsRs = Math.max(0, bmk - mtdRs);
-        h.leftProRataRs = Math.max(0, proBmk - mtdRs);
-        if (!isSubAdmin) h.incentiveRs = incRs;
+        const gbp = gbpIdx[hubDef.branch] || null;
+        const verifiedRating = (gbp && gbp.verifiedLiveGbp && Number(gbp.rating) > 0) ? Number(gbp.rating) : null;
+        const verifiedReviews = (gbp && gbp.verifiedLiveGbp) ? Number(gbp.reviewCount || 0) : 0;
 
         sumBoBmk += bmk;
         sumBoMtd += mtdRs;
         sumBoAdm += admC;
         sumBoDue += dueC;
         sumBoInc += incRs;
-      }
-      hubs27.sort((a, b) => b.mtdCollectedRs - a.mtdCollectedRs);
 
-      const finalBoMtd = Math.max(sumBoMtd, activeWin.boRs);
-      const finalBoAdm = Math.max(sumBoAdm, activeWin.boAdm);
-      const finalBoDue = Math.max(sumBoDue, activeWin.boDue);
-      const totalBoBmk = sumBoBmk || 8200000;
-      const totalBoProBmk = Math.round(totalBoBmk * ist.proRataFactor);
+        return {
+          ...prev,
+          branch: hubDef.branch,
+          model: hubDef.model,
+          monthlyBenchmarkRs: bmk,
+          proRataBenchmarkRs: proBmk,
+          mtdCollectedRs: mtdRs,
+          admCount: admC,
+          dueCount: dueC,
+          openDuesRs: liveStu ? liveStu.openDueRs : 0,
+          openDueStudents: liveStu ? liveStu.openDueCount : 0,
+          absAchievedPct: absPct,
+          proRataAchievedPct: proPct,
+          varianceFromProRataPct: proBmk > 0 ? Number((proPct - 100).toFixed(1)) : 0,
+          leftAbsRs: Math.max(0, bmk - mtdRs),
+          leftProRataRs: Math.max(0, proBmk - mtdRs),
+          incentiveRs: isSubAdmin ? 0 : incRs,
+          googleRating: verifiedRating,
+          googleReviewCount: verifiedReviews,
+          verifiedLiveGbp: Boolean(gbp && gbp.verifiedLiveGbp)
+        };
+      });
 
-      bo.monthlyBenchmarkRs = totalBoBmk;
+      rebuiltHubs.sort((a, b) => b.mtdCollectedRs - a.mtdCollectedRs || a.branch.localeCompare(b.branch));
+
+      const totalBoProBmk = Math.round(sumBoBmk * ist.proRataFactor);
+      bo.hubs27 = rebuiltHubs;
+      bo.centersCount = rebuiltHubs.length;
+      bo.monthlyBenchmarkRs = sumBoBmk;
       bo.proRataBenchmarkRs = totalBoProBmk;
-      bo.collectedRs = finalBoMtd;
-      bo.admCount = finalBoAdm;
-      bo.dueCount = finalBoDue;
+      // Strict ₹0-tolerance identity: Card Header === Sum of Brand-Owned Hubs === Raw PG SUM()/COUNT()
+      bo.collectedRs = sumBoMtd;
+      bo.admCount = sumBoAdm;
+      bo.dueCount = sumBoDue;
+      bo.earningCentersCount = earningCentersCount;
       bo.incentivePoolRs = isSubAdmin ? null : sumBoInc;
-      bo.liveSource = 'LIVE_POSTGRES_AND_FORMS_V1053';
+      bo.liveSource = 'LIVE_POSTGRES_CANONICAL_V1212';
     }
 
     // Live Partner Dashboard Hydration (replaces fake novAmt * 0.38 pendingDuesRs formula!)
@@ -1240,14 +1303,53 @@ function harmonizePayloadV1020(p, req, body, snap, deps = {}) {
 
     if (bm.franchiseSummary && !isPartner) {
       const fr = bm.franchiseSummary;
-      const liveFrBranches = Array.from(activeWin.byBranch.values()).filter(x => !x.isBrandOwned);
-      if (activeWin.frRs > 0) {
-        fr.collectedRs = Math.max(Number(fr.collectedRs || 0), activeWin.frRs);
-        fr.admCount = Math.max(Number(fr.admCount || 0), activeWin.frAdm);
-        fr.dueCount = Math.max(Number(fr.dueCount || 0), activeWin.frDue);
+      const gbpIdxFr = (deps.samyakV700 && deps.samyakV700.BRANCH_GBP_INDEX_V700) || {};
+      const liveFrBranches = Array.from(activeWin.byBranch.values())
+        .filter(x => x && !x.isBrandOwned && (x.amtRs > 0 || x.admCount > 0 || x.dueCount > 0))
+        .sort((a, b) => b.amtRs - a.amtRs || a.branch.localeCompare(b.branch));
+
+      if (hasLiveFormsLedger) {
+        fr.collectedRs = activeWin.frRs;
+        fr.admCount = activeWin.frAdm;
+        fr.dueCount = activeWin.frDue;
+        fr.activeCount = liveFrBranches.length;
+        fr.topBranches = liveFrBranches.slice(0, 25).map((r, i) => {
+          const gbp = gbpIdxFr[r.branch] || null;
+          return {
+            rank: i + 1,
+            branch: r.branch,
+            collectedRs: r.amtRs,
+            admCount: r.admCount,
+            dueCount: r.dueCount,
+            googleRating: (gbp && gbp.verifiedLiveGbp && Number(gbp.rating) > 0) ? Number(gbp.rating) : null
+          };
+        });
       }
-      fr.networkCount = franchise.franchiseAgreements;
-      fr.activeCount = Math.max(liveFrBranches.length, franchise.franchiseOperating);
+      fr.networkCount = franchise.franchiseAgreements || liveFrBranches.length;
+      fr.liveSource = 'LIVE_POSTGRES_CANONICAL_V1212';
+    }
+
+    // v12.1.2: Also rebuild Top-50 Overall All-India Leaderboard from 100% live canonical PG data!
+    if (Array.isArray(bm.top50Overall) && hasLiveFormsLedger) {
+      const gbpIdxTop = (deps.samyakV700 && deps.samyakV700.BRANCH_GBP_INDEX_V700) || {};
+      bm.top50Overall = Array.from(activeWin.byBranch.values())
+        .filter(x => x && (x.amtRs > 0 || x.admCount > 0 || x.dueCount > 0))
+        .sort((a, b) => b.amtRs - a.amtRs || a.branch.localeCompare(b.branch))
+        .slice(0, 50)
+        .map((item, idx) => {
+          const gbp = gbpIdxTop[item.branch] || null;
+          return {
+            overallRank: idx + 1,
+            branch: item.branch,
+            segmentTag: isPartner ? 'Samyak All-India Network' : (item.isBrandOwned ? 'Brand-Owned' : 'Franchise'),
+            collectedRs: item.amtRs,
+            admCount: item.admCount,
+            dueCount: item.dueCount,
+            incentiveRs: 0,
+            googleRating: (gbp && gbp.verifiedLiveGbp && Number(gbp.rating) > 0) ? Number(gbp.rating) : null,
+            googleReviewCount: (gbp && gbp.verifiedLiveGbp) ? Number(gbp.reviewCount || 0) : 0
+          };
+        });
     }
 
     if (bm.yoyComparison && isEffectiveCmd) {
@@ -1333,7 +1435,7 @@ function harmonizePayloadV1020(p, req, body, snap, deps = {}) {
           ? Number(((Number(bo.collectedRs || 0) / Number(bo.proRataBenchmarkRs)) * 100).toFixed(1))
           : 0;
         hb.boWidget1 = {
-          eyebrow: `🏢 BRAND-OWNED REVENUE (${(bo.hubs27 || []).length || 27} CENTERS)`,
+          eyebrow: `🏢 BRAND-OWNED REVENUE (${bo.centersCount || (bo.hubs27 || []).length} CENTERS)`,
           badge: `${proPct}% Pro-Rata (Day ${ist.dayOfMonth}/${ist.daysInMonth})`,
           collectedRs: bo.collectedRs,
           monthlyBenchmarkRs: bo.monthlyBenchmarkRs,
@@ -1344,7 +1446,7 @@ function harmonizePayloadV1020(p, req, body, snap, deps = {}) {
         };
         hb.boWidget2 = {
           eyebrow: '🎓 BRAND-OWNED ADMISSIONS & DUES',
-          badge: `${(bo.hubs27 || []).length || 27} COCO HUBS`,
+          badge: `${bo.centersCount || (bo.hubs27 || []).length} BRAND-OWNED HUBS`,
           admCount: bo.admCount,
           dueCount: bo.dueCount,
           totalReceiptsCount: bo.admCount + bo.dueCount,
@@ -1638,5 +1740,6 @@ module.exports = {
   getLiveIstClockV1020,
   getDynamicTruthSnapshotV1020,
   invalidateDynamicTruthCacheV1020,
+  harmonizePayloadV1020,
   mountSamyakV1020DynamicTruthEngine
 };

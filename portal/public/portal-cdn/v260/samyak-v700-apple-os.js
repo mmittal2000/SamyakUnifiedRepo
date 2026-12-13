@@ -300,9 +300,12 @@
     return inr(v);
   }
   function starBadge(rating, count) {
-    const r = Number(rating || 4.6).toFixed(1);
+    if (rating == null || !Number.isFinite(Number(rating)) || Number(rating) <= 0) {
+      return `<span class="gbp700-star" style="opacity:0.65;background:transparent;border:1px solid var(--border-subtle,#cbd5e1);color:var(--text-secondary,#64748b);" title="Google Business Profile Rating Unverified">★ —</span>`;
+    }
+    const r = Number(rating).toFixed(1);
     const cls = Number(r) < 4.4 ? 'gbp700-star low' : 'gbp700-star';
-    return `<span class="${cls}" title="Google Business Profile Rating">⭐ ${r}${count != null ? ' (' + count + ')' : ''}</span>`;
+    return `<span class="${cls}" title="Verified Google Business Profile Rating">⭐ ${r}${count ? ' (' + count + ')' : ''}</span>`;
   }
 
   function toast(msg, tone) {
@@ -2493,13 +2496,13 @@ function renderMineActionBannerV733() {
         <section class="sales700-brand-owned">
           <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px;">
             <div>
-              <span style="display:inline-block;padding:3px 10px;border-radius:999px;background:#312e81;color:#fff;font-size:11px;font-weight:800;letter-spacing:0.04em;">🏢 COMPANY BRAND-OWNED (27 CENTERS)</span>
+              <span style="display:inline-block;padding:3px 10px;border-radius:999px;background:#312e81;color:#fff;font-size:11px;font-weight:800;letter-spacing:0.04em;">🏢 COMPANY BRAND-OWNED (${bo.centersCount || filteredHubs27.length} CENTERS)</span>
               <div style="font-size:30px;font-weight:900;color:#1e1b4b;margin-top:6px;">${inr(bo.collectedRs)}</div>
               <div style="font-size:12.5px;color:#475569;font-weight:700;">${bo.admCount} New Admissions · ${bo.dueCount} Due Receipts</div>
             </div>
             <div style="text-align:right;">
-              ${viewer.isEffectiveCmd && bo.incentivePoolRs != null ? `<div style="font-size:11.5px;font-weight:800;color:#059669;">Incentive Pool</div><div style="font-size:20px;font-weight:900;color:#059669;">${inr(bo.incentivePoolRs)}</div>` : ''}
-              <div style="font-size:11.5px;color:#475569;">Monthly Bmk: <strong>₹82,00,000</strong></div>
+              ${viewer.isEffectiveCmd && bo.incentivePoolRs != null ? `<div style="font-size:11.5px;font-weight:800;color:#059669;">Bonus Pool (${bo.earningCentersCount || 0} Unlocked)</div><div style="font-size:20px;font-weight:900;color:#059669;">${inr(bo.incentivePoolRs)}</div>` : ''}
+              <div style="font-size:11.5px;color:#475569;">Monthly Bmk: <strong>${inr(bo.monthlyBenchmarkRs || 0)}</strong></div>
             </div>
           </div>
           <div style="background:#e0e7ff;height:9px;border-radius:999px;overflow:hidden;margin:10px 0 14px;">
@@ -2508,7 +2511,7 @@ function renderMineActionBannerV733() {
           ${filteredHubs27.slice(0, 7).map((h, i) => `
             <div style="display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px dashed #e2e8f0;font-size:13px;">
               <div><strong>#${i + 1} ${esc(h.branch.replace(/^RJ - |^DL - |^MP - |^MH - /, ''))}</strong> ${starBadge(h.googleRating)}</div>
-              <div style="font-weight:800;color:#1e1b4b;">${inr(h.mtdCollectedRs)} <span style="font-size:11.5px;color:#059669;">(${h.proRataAchievedPct}% Pro)</span></div>
+              <div style="font-weight:800;color:#1e1b4b;">${inr(h.mtdCollectedRs)} <span style="font-size:11.5px;color:#059669;">${h.proRataBenchmarkRs > 0 ? '(' + h.proRataAchievedPct + '% Pro)' : '(HQ)'}</span></div>
             </div>
           `).join('')}
         </section>` : ''}
@@ -2517,17 +2520,17 @@ function renderMineActionBannerV733() {
         <section class="sales700-franchise">
           <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px;">
             <div>
-              <span style="display:inline-block;padding:3px 10px;border-radius:999px;background:#047857;color:#fff;font-size:11px;font-weight:800;letter-spacing:0.04em;">🤝 FRANCHISE & PARTNER NETWORK (148 CENTERS)</span>
+              <span style="display:inline-block;padding:3px 10px;border-radius:999px;background:#047857;color:#fff;font-size:11px;font-weight:800;letter-spacing:0.04em;">🤝 FRANCHISE &amp; JV NETWORK (${fr.networkCount || fr.activeCount || 0} CENTERS)</span>
               <div style="font-size:30px;font-weight:900;color:#064e3b;margin-top:6px;">${inr(fr.collectedRs)}</div>
               <div style="font-size:12.5px;color:#475569;font-weight:700;">${fr.admCount} Admissions · ${fr.dueCount} Dues · ${fr.activeCount} Active This Window</div>
             </div>
             <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end;">
               <button class="btn700 btn700-emerald" onclick="window.navV700('FRANCHISE')">Franchise Hub →</button>
-              ${viewer.isEffectiveCmd ? `<span style="font-size:11.5px;color:#047857;font-weight:800;">Dec-25 Peak: ₹42.53L (53 Active)</span>` : ''}
+              ${viewer.isEffectiveCmd && yoy.sameMonthPartnerNetwork ? `<span style="font-size:11.5px;color:#047857;font-weight:800;">Pro-Rata Ref: ${inrCompact(yoy.sameMonthPartnerNetwork.dec2025ProRataRs || 0)}</span>` : ''}
             </div>
           </div>
           <div style="background:#d1fae5;height:9px;border-radius:999px;overflow:hidden;margin:10px 0 14px;">
-            <div style="background:linear-gradient(90deg,#047857,#10b981);height:100%;width:${Math.min(100, Math.round((fr.collectedRs / 823236) * 100))}%;"></div>
+            <div style="background:linear-gradient(90deg,#047857,#10b981);height:100%;width:${Math.min(100, Math.round((fr.collectedRs / Math.max(1, (yoy.sameMonthPartnerNetwork && yoy.sameMonthPartnerNetwork.dec2025ProRataRs) || fr.collectedRs || 1)) * 100))}%;"></div>
           </div>
           ${filteredFrTop.slice(0, 7).map(f => `
             <div style="display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px dashed #d1fae5;font-size:13px;">
@@ -2598,7 +2601,7 @@ function renderMineActionBannerV733() {
       <div class="card700">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
           <div>
-            <h3 style="margin:0;font-size:17.5px;font-weight:900;">🎯 Benchmark Visibility Matrix — Brand-Owned Centers (${filteredHubs27.length} Shown · Monthly Target: ₹82,00,000)</h3>
+            <h3 style="margin:0;font-size:17.5px;font-weight:900;">🎯 Benchmark Visibility Matrix — Brand-Owned Centers (${filteredHubs27.length} Shown · Monthly Target: ${inr(bo.monthlyBenchmarkRs || 0)})</h3>
             <div style="font-size:12.5px;color:#475569;">Pro-Rata vs Full-Month Benchmark, Google Rating badge & ₹ Left today</div>
           </div>
           <input id="bo27SearchIn793" type="search" class="filter700-input" style="max-width:280px;" placeholder="Filter Brand-Owned Centers (3+ chars, Enter)..." oninput="window.__smyk940LastTypingTs=Date.now()" onkeydown="if(event.key==='Enter'){if(this.value.trim().length===0||this.value.trim().length>=3)window.filter27TableV700(this.value);else toast('Type at least 3 characters to filter.','warn');}" />

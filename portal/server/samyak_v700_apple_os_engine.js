@@ -625,12 +625,11 @@ const BRANCH_GBP_INDEX_V700 = (() => {
       cleanLow(ab['Area'] || '').includes(cleanLow(locality))
     );
     const existing = map[br];
-    // Deterministic realistic rating for branches not yet linked in the 8 direct GBP OAuth tokens
-    const detRatings = [4.8, 4.7, 4.6, 4.9, 4.4, 4.5, 4.3, 4.7, 4.8, 4.2, 4.6, 4.9];
-    const detCounts = [184, 142, 96, 218, 64, 115, 53, 89, 167, 41, 108, 129];
-    const rating = existing ? existing.rating : detRatings[idx % detRatings.length];
-    const reviewCount = existing ? existing.reviewCount : detCounts[idx % detCounts.length];
-    const criticalUnder4 = existing ? existing.criticalUnder4 : (rating < 4.4 ? 2 : rating < 4.6 ? 1 : 0);
+    // v12.1.2: NEVER fabricate fake cycling star ratings for unverified branches!
+    // Expose real rating ONLY when verifiedLiveGbp === true; otherwise null (renders honest "—").
+    const rating = existing ? Number(Number(existing.rating).toFixed(1)) : null;
+    const reviewCount = existing ? Number(existing.reviewCount || 0) : 0;
+    const criticalUnder4 = existing ? Number(existing.criticalUnder4 || 0) : 0;
     const branchWebUrl = (afMatch && afMatch['Branch URL']) ? afMatch['Branch URL'] : `https://samyakinfotech.com/branch/${cleanLow(locality).replace(/[^a-z0-9]+/g, '-')}/`;
     const phone = (afMatch && afMatch['Phone']) ? String(afMatch['Phone']) : '9105106105';
     const address = (afMatch && afMatch['Address']) ? afMatch['Address'] : `Samyak Computer Classes, ${locality}, ${city}`;
@@ -642,7 +641,7 @@ const BRANCH_GBP_INDEX_V700 = (() => {
       locality,
       isBrandOwned: (seedPerfV51.hubs27 || []).some(h => h.branch === br),
       listingTitle: existing ? existing.listingTitle : `Samyak Computer Classes — ${locality}, ${city}`,
-      rating: Number(rating.toFixed(1)),
+      rating,
       reviewCount,
       criticalUnder4,
       verifiedLiveGbp: Boolean(existing),
@@ -651,9 +650,9 @@ const BRANCH_GBP_INDEX_V700 = (() => {
       address,
       photosUploadedThisMonth: Number((existing && existing.photosUploadedThisMonth) || 0),
       videoReviewsLive: Number((existing && existing.videoReviewsLive) || 0),
-      aiSearchIndexed: rating >= 4.5,
+      aiSearchIndexed: Boolean(existing && rating >= 4.5),
       appleMapsClaimed: Boolean(existing && existing.appleMapsClaimed),
-      presenceScore: Math.min(98, Math.round(rating * 16 + Math.min(18, reviewCount / 10))),
+      presenceScore: existing ? Math.min(98, Math.round(rating * 16 + Math.min(18, reviewCount / 10))) : 0,
       actionLinks: {
         googleReviewAskUrl: `https://www.google.com/maps/search/?api=1&query=${mapsQuery}`,
         gbpPostManagerUrl: 'https://business.google.com/locations',
@@ -2097,7 +2096,7 @@ function buildYoYAndBenchmarksV700(viewer, periodKey = 'currentMonth') {
     const bmk = Number(h.monthlyBenchmarkRs || 300000);
     const proBmk = Math.round(bmk * proRataFactor);
     const mtdRs = Number(live.amtRs || 0);
-    const gbp = BRANCH_GBP_INDEX_V700[h.branch] || { rating: 4.7, reviewCount: 95 };
+    const gbp = BRANCH_GBP_INDEX_V700[h.branch] || { rating: null, reviewCount: 0, verifiedLiveGbp: false };
     const absPct = bmk > 0 ? Number(((mtdRs / bmk) * 100).toFixed(1)) : 0;
     const proPct = proBmk > 0 ? Number(((mtdRs / proBmk) * 100).toFixed(1)) : 0;
     return {
@@ -2114,8 +2113,9 @@ function buildYoYAndBenchmarksV700(viewer, periodKey = 'currentMonth') {
       varianceFromProRataPct: Number((proPct - 100).toFixed(1)),
       leftAbsRs: Math.max(0, bmk - mtdRs),
       leftProRataRs: Math.max(0, proBmk - mtdRs),
-      googleRating: gbp.rating,
-      googleReviewCount: gbp.reviewCount
+      googleRating: gbp.verifiedLiveGbp ? gbp.rating : null,
+      googleReviewCount: gbp.verifiedLiveGbp ? gbp.reviewCount : 0,
+      verifiedLiveGbp: Boolean(gbp.verifiedLiveGbp)
     };
   }).sort((a, b) => b.mtdCollectedRs - a.mtdCollectedRs);
 
@@ -2129,8 +2129,8 @@ function buildYoYAndBenchmarksV700(viewer, periodKey = 'currentMonth') {
       admCount: Number(r.admCount || 0),
       dueCount: Number(r.dueCount || 0),
       incentiveRs: Number(r.incentiveRs || 0),
-      googleRating: (BRANCH_GBP_INDEX_V700[r.branch] || {}).rating || 4.6,
-      googleReviewCount: (BRANCH_GBP_INDEX_V700[r.branch] || {}).reviewCount || 72
+      googleRating: ((BRANCH_GBP_INDEX_V700[r.branch] || {}).verifiedLiveGbp ? (BRANCH_GBP_INDEX_V700[r.branch] || {}).rating : null),
+      googleReviewCount: ((BRANCH_GBP_INDEX_V700[r.branch] || {}).verifiedLiveGbp ? (BRANCH_GBP_INDEX_V700[r.branch] || {}).reviewCount : 0)
     });
   });
   // Ensure at least 50 ranked active centers by merging November active network centers with ₹0 Dec MTD if <50 in first 6 days
@@ -2144,8 +2144,8 @@ function buildYoYAndBenchmarksV700(viewer, periodKey = 'currentMonth') {
         admCount: 0,
         dueCount: 0,
         incentiveRs: 0,
-        googleRating: (BRANCH_GBP_INDEX_V700[r.branch] || {}).rating || 4.5,
-        googleReviewCount: (BRANCH_GBP_INDEX_V700[r.branch] || {}).reviewCount || 54
+        googleRating: ((BRANCH_GBP_INDEX_V700[r.branch] || {}).verifiedLiveGbp ? (BRANCH_GBP_INDEX_V700[r.branch] || {}).rating : null),
+        googleReviewCount: ((BRANCH_GBP_INDEX_V700[r.branch] || {}).verifiedLiveGbp ? (BRANCH_GBP_INDEX_V700[r.branch] || {}).reviewCount : 0)
       });
     }
   });
@@ -2311,7 +2311,7 @@ function buildYoYAndBenchmarksV700(viewer, periodKey = 'currentMonth') {
         collectedRs: Number(r.amtRs || 0),
         admCount: Number(r.admCount || 0),
         dueCount: Number(r.dueCount || 0),
-        googleRating: (BRANCH_GBP_INDEX_V700[r.branch] || {}).rating || 4.6
+        googleRating: ((BRANCH_GBP_INDEX_V700[r.branch] || {}).verifiedLiveGbp ? (BRANCH_GBP_INDEX_V700[r.branch] || {}).rating : null)
       }))
     },
     top50Overall,
