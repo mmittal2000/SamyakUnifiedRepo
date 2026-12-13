@@ -3452,6 +3452,12 @@ input,select,textarea{width:100%;box-sizing:border-box;padding:10px 12px;border:
 <link rel="shortcut icon" type="image/x-icon" href="/favicon.ico?v=9700">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=9700">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=9700">
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#6D5DFB">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Samyak One">
 <script id="smykThemeBootV712">
 (function(){
   try { window.localStorage.setItem('smyk_theme_pref', 'LIGHT'); } catch (_e) {}
@@ -3487,7 +3493,7 @@ input,select,textarea{width:100%;box-sizing:border-box;padding:10px 12px;border:
   <link rel="stylesheet" href="/portal-cdn/v260/samyak-v1047-locked-hisab-rbac-ux.css?v=10470&b=9998">
   <link rel="stylesheet" href="/portal-cdn/v260/samyak-v1048-unified-master.css?v=10480&b=9998">
   <link rel="stylesheet" href="/portal-cdn/v260/samyak-v1049-automation-and-unified-help.css?v=10490&b=9998&r=10640">
-  <link rel="stylesheet" href="/portal-cdn/v260/samyak-v1130-zen-focus.css?v=12130&b=9998">
+  <link rel="stylesheet" href="/portal-cdn/v260/samyak-v1130-zen-focus.css?v=12140&b=9998">
 <meta name="samyak-v890-complete-bundle" content="/portal-cdn/v260/samyak-v890-complete-ux-actions-analytics-videos.js?v=9700&b=9998&z=1001">
 <meta name="samyak-v900-world-class-bundle" content="/portal-cdn/v260/samyak-v900-buddy-academy-onboarding-pulse.js?v=9700&b=9998">
 <meta name="samyak-v910-master-bundle" content="/portal-cdn/v260/samyak-v910-clean-topbar-10rows-muse-voice-gbp.js?v=9700&b=9998&r=11320">
@@ -3572,6 +3578,7 @@ ${HEAD_ANTI_FLICKER_V532}
 <script defer src="/portal-cdn/v260/samyak-v1211-cmd-personal-hub.js?v=12110&b=9998"></script>
 <script defer src="/portal-cdn/v260/samyak-v1210-risk-shield-telemetry.min.js?v=12100&b=9998"></script>
 <script defer src="/portal-cdn/v260/samyak-v1213-reliability-kits-tasks-bento.min.js?v=12130&b=9998"></script>
+<script defer src="/portal-cdn/v260/samyak-v1214-mobile-app-camera-attendance.min.js?v=12140&b=9998"></script>
 <script defer src="/portal-cdn/v260/samyak-v1098-rules-control-center.js?v=10980&b=9998"></script>
 <script defer src="/portal-cdn/v260/samyak_presence_kiosk_v1095.js?v=10950&b=9998"></script>
 <script defer src="/portal-cdn/v260/samyak-v1100-hr-suite.js?v=11000&b=9998"></script>

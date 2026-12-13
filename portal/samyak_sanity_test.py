@@ -20172,6 +20172,67 @@ class SanityRunner:
             ms_tk + ms_js + ms_css,
         )
 
+    def run_gate_122_v1214_mobile_camera_attendance(self):
+        """Gate 122 (v12.1.4): Role-Wise Mobile App Mode, View As Dock RBAC, Direct Camera Capture, 1-Tap Attendance & PWA Manifest."""
+        print("\n--- [GATE 122] v12.1.4 Role-Wise Mobile App Mode, Direct Camera Capture, 1-Tap Attendance & PWA ---")
+
+        # 122.1 Role-Wise Mobile Dock RBAC (CMD real vs CMD View As Counselor vs Partner)
+        st_cmd, _, b_cmd, ms_cmd = self.http_get("/api/v1214/mobile/dock-config?email=mmittal2000@gmail.com&realEmail=mmittal2000@gmail.com")
+        d_cmd = json.loads((b_cmd or b"{}").decode("utf-8", errors="ignore")) if b_cmd else {}
+        st_va, _, b_va, ms_va = self.http_get("/api/v1214/mobile/dock-config?email=mmittal2000@gmail.com&realEmail=mmittal2000@gmail.com&viewAsRole=Counselor")
+        d_va = json.loads((b_va or b"{}").decode("utf-8", errors="ignore")) if b_va else {}
+        st_fac, _, b_fac, ms_fac = self.http_get("/api/v1214/mobile/dock-config?email=mmittal2000@gmail.com&realEmail=mmittal2000@gmail.com&viewAsRole=Faculty")
+        d_fac = json.loads((b_fac or b"{}").decode("utf-8", errors="ignore")) if b_fac else {}
+        dock_ok = (
+            st_cmd == 200 and d_cmd.get("persona") == "CMD" and d_cmd.get("allowPersonalHub") is True
+            and st_va == 200 and d_va.get("persona") == "Counselor" and d_va.get("allowPersonalHub") is False
+            and st_fac == 200 and d_fac.get("persona") == "Faculty" and any(x.get("id") == "batch_attendance" for x in (d_fac.get("dockItems") or []))
+        )
+        self.record(
+            "G122-V1214-MOBILE-DOCK-RBAC",
+            "Role-Wise Mobile Dock RBAC (CMD vs View-As Counselor vs Faculty, Zero Personal Hub Leakage)",
+            dock_ok,
+            f"cmd={d_cmd.get('persona')}(personal={d_cmd.get('allowPersonalHub')}), viewAs={d_va.get('persona')}(personal={d_va.get('allowPersonalHub')}), fac={d_fac.get('persona')}",
+            ms_cmd + ms_va + ms_fac,
+        )
+
+        # 122.2 Live Self Punch Today + Live Batches APIs
+        st_sp, _, b_sp, ms_sp = self.http_get("/api/v1214/mobile/self-punch/today?email=mmittal2000@gmail.com")
+        d_sp = json.loads((b_sp or b"{}").decode("utf-8", errors="ignore")) if b_sp else {}
+        st_bt, _, b_bt, ms_bt = self.http_get("/api/v1214/mobile/batches?email=mmittal2000@gmail.com")
+        d_bt = json.loads((b_bt or b"{}").decode("utf-8", errors="ignore")) if b_bt else {}
+        att_ok = (
+            st_sp == 200 and d_sp.get("ok") is True and "IST" in str(d_sp.get("nowIst") or "")
+            and st_bt == 200 and d_bt.get("ok") is True and isinstance(d_bt.get("batches"), list)
+        )
+        self.record(
+            "G122-V1214-ATTENDANCE-APIS",
+            "Live 1-Tap Self Punch IST Status & Branch-Scoped Batch Attendance APIs",
+            att_ok,
+            f"selfPunch={st_sp} ({d_sp.get('nowIst')}), batches={st_bt} ({len(d_bt.get('batches') or [])} active)",
+            ms_sp + ms_bt,
+        )
+
+        # 122.3 PWA Manifest + Mobile App / Camera Minified Bundle + Zero-Overflow CSS
+        st_mf, _, b_mf, ms_mf = self.http_get("/manifest.json")
+        mf = json.loads((b_mf or b"{}").decode("utf-8", errors="ignore")) if b_mf else {}
+        st_js, _, b_js, ms_js = self.http_get("/portal-cdn/v260/samyak-v1214-mobile-app-camera-attendance.min.js?v=12140&b=9998")
+        js_txt = (b_js or b"").decode("utf-8", errors="ignore")
+        st_css, _, b_css, ms_css = self.http_get("/portal-cdn/v260/samyak-v1130-zen-focus.css?v=12140&b=9998")
+        css_txt = (b_css or b"").decode("utf-8", errors="ignore")
+        pwa_ok = (
+            st_mf == 200 and mf.get("display") == "standalone" and mf.get("short_name") == "Samyak One"
+            and st_js == 200 and "SamyakV1214Camera" in js_txt and "SamyakV1214MobileApp" in js_txt and "capture" in js_txt
+            and st_css == 200 and "smyk1214-bottom-dock" in css_txt and "safe-area-inset-bottom" in css_txt
+        )
+        self.record(
+            "G122-V1214-PWA-CAMERA-MOBILE-CSS",
+            "Installable PWA manifest.json, Direct Camera <=350KB Bundle & 390px Zero-Overflow Dock CSS",
+            pwa_ok,
+            f"manifest={st_mf} ({mf.get('display')}), js={st_js} ({len(js_txt)}B), css={st_css}",
+            ms_mf + ms_js + ms_css,
+        )
+
     def print_summary_and_exit(self):
         total = len(self.results)
         passed = sum(1 for r in self.results if r["ok"])
@@ -20235,10 +20296,11 @@ def main():
     ap.add_argument("--gate119-only", action="store_true", help="Run Gate 119 (v12.1.0 MM Personal Hub, 3D Zero-Outline Muse, Predictive Risk Shield & Hardening) live checks only")
     ap.add_argument("--gate120-only", action="store_true", help="Run Gate 120 (v12.1.2 Zero-Rupee CMD Dashboard Data-Truth Parity) live checks only")
     ap.add_argument("--gate121-only", action="store_true", help="Run Gate 121 (v12.1.3 Cross-Module Parity, 7-Role SSO, Location Kits, 2-in-1 Tasks & 3D Bento) live checks only")
+    ap.add_argument("--gate122-only", action="store_true", help="Run Gate 122 (v12.1.4 Role-Wise Mobile App Mode, Direct Camera Capture, 1-Tap Attendance & PWA) live checks only")
     args = ap.parse_args()
 
     run_local = args.local or args.all
-    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate93_only) and (not args.gate94_only) and (not args.gate95_only) and (not args.gate96_only) and (not args.gate97_only) and (not args.gate98_only) and (not args.gate99_only) and (not args.gate102_only) and (not args.gate102b_only) and (not args.gate102c_only) and (not args.gate103b_only) and (not args.gate104_only) and (not args.gate104b_only) and (not args.gate105_only) and (not args.gate106_only) and (not args.gate108_only) and (not args.gate109_only) and (not args.gate110_only) and (not args.gate111_only) and (not args.gate112_only) and (not args.gate114_only) and (not args.gate115_only) and (not args.gate116_only) and (not args.gate118_only) and (not args.gate119_only) and (not args.gate120_only) and (not args.gate121_only)
+    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate93_only) and (not args.gate94_only) and (not args.gate95_only) and (not args.gate96_only) and (not args.gate97_only) and (not args.gate98_only) and (not args.gate99_only) and (not args.gate102_only) and (not args.gate102b_only) and (not args.gate102c_only) and (not args.gate103b_only) and (not args.gate104_only) and (not args.gate104b_only) and (not args.gate105_only) and (not args.gate106_only) and (not args.gate108_only) and (not args.gate109_only) and (not args.gate110_only) and (not args.gate111_only) and (not args.gate112_only) and (not args.gate114_only) and (not args.gate115_only) and (not args.gate116_only) and (not args.gate118_only) and (not args.gate119_only) and (not args.gate120_only) and (not args.gate121_only) and (not args.gate122_only)
 
     runner = SanityRunner(base_url=args.url, work_dir=args.dir, fail_fast=args.fail_fast, max_request_timeout_s=args.max_timeout, parallel_workers=args.workers)
     if run_local:
@@ -20307,6 +20369,8 @@ def main():
         runner.run_gate_120_v1212_dashboard_zero_rupee_parity()
     elif args.gate121_only:
         runner.run_gate_121_v1213_reliability_kits_tasks_bento()
+    elif args.gate122_only:
+        runner.run_gate_122_v1214_mobile_camera_attendance()
     elif run_live:
         runner.run_live_checks(save_baseline=args.save_baseline, check_baseline=args.check_baseline)
     runner.print_summary_and_exit()

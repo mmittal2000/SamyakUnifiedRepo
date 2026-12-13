@@ -62,6 +62,22 @@ async function buildAll() {
     results.push({ name: 'samyak-v1213-reliability-kits-tasks-bento.min.js', raw: fs.statSync(v1213In).size, min: fs.statSync(v1213Out).size, gz: zlib.gzipSync(fs.readFileSync(v1213Out)).length });
   }
 
+  // 1c. Minify v12.1.4 Role-Wise Mobile App Mode, Direct Camera Capture & 1-Tap Attendance
+  const v1214In = path.join(CDN_DIR, 'samyak-v1214-mobile-app-camera-attendance.js');
+  const v1214Out = path.join(CDN_DIR, 'samyak-v1214-mobile-app-camera-attendance.min.js');
+  if (fs.existsSync(v1214In)) {
+    await esbuild.build({
+      entryPoints: [v1214In],
+      outfile: v1214Out,
+      bundle: false,
+      minify: true,
+      target: ['es2020'],
+      charset: 'utf8',
+      legalComments: 'none'
+    });
+    results.push({ name: 'samyak-v1214-mobile-app-camera-attendance.min.js', raw: fs.statSync(v1214In).size, min: fs.statSync(v1214Out).size, gz: zlib.gzipSync(fs.readFileSync(v1214Out)).length });
+  }
+
   // 2. Combined v12.1.0 Core Minified Bundle (Personal Hub + Risk Shield + Pictorial Charts)
   const bundleEntry = [
     `import './samyak-v1136-pictorial-charts.js';`,
