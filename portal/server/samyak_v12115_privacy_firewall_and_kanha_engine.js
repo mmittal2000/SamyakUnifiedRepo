@@ -60,13 +60,14 @@ function resolvePrivacyViewerFlagsV12115(req, samyakV700) {
 
   const isRealCmdNotViewAs = Boolean(!isViewAs && realEmail === CMD_EMAIL && (!email || email === CMD_EMAIL));
   const roleStr = cleanLow((viewer && viewer.role) || viewAsRole || '');
+  const isBranchFrontlineRole = /\b(counselor|counsellor|faculty|teacher|partner|franchise)\b/i.test(roleStr);
   const allowedBrs = (viewer && Array.isArray(viewer.allowedBranches)) ? viewer.allowedBranches : [];
-  const isHoBranch = allowedBrs.some((br) => /corporate\s*office|head\s*office|\bho\b/i.test(String(br || '')));
+  const isHoBranch = !isBranchFrontlineRole && allowedBrs.some((br) => /corporate\s*office|head\s*office|\bho\b/i.test(String(br || '')));
 
-  // Firewall 1: Only real CMD (not View As), Sub-Admin, HR, or HO/Corporate Office may see ownership terminology
+  // Firewall 1: Only real CMD (not View As), Sub-Admin, HR, or non-frontline HO/Corporate Office may see ownership terminology
   const isHoTerminologyAllowed = Boolean(
     isRealCmdNotViewAs ||
-    (!isViewAs && (
+    (!isViewAs && !isBranchFrontlineRole && (
       (viewer && (viewer.isSubAdmin || viewer.isHr || viewer.isHrHead || viewer.isAccounts || viewer.isAudit)) ||
       /\b(sub[\s-]?admin|admin|hr|head\s*office|corporate\s*office)\b/i.test(roleStr) ||
       isHoBranch

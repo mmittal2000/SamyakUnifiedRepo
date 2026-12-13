@@ -21074,9 +21074,19 @@ class SanityRunner:
         )
 
         # 134.4 Live Server Child TTS (/api/v12115/companion/speak) Returns Real audio/* & Instant Cache HIT on Repeat
-        payload = json.dumps({"text": "Namaste! Samyak Jaipur fees ready hain!", "companion": "kanha", "lang": "en-IN"}).encode("utf-8")
-        st_t1, hdr_t1, b_t1, ms_t1 = self.http_post("/api/v12115/companion/speak", payload, headers={"Content-Type": "application/json"})
-        st_t2, hdr_t2, b_t2, ms_t2 = self.http_post("/api/v12115/companion/speak", payload, headers={"Content-Type": "application/json"})
+        tts_body = json.dumps({"text": "Namaste! Samyak Jaipur fees ready hain!", "companion": "kanha", "lang": "en-IN"}).encode("utf-8")
+        def _post_tts():
+            t0 = time.time()
+            req = urllib.request.Request(
+                f"{self.base_url}/api/v12115/companion/speak",
+                data=tts_body,
+                headers={"Content-Type": "application/json", "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36"},
+                method="POST",
+            )
+            with urllib.request.urlopen(req, context=ssl._create_unverified_context(), timeout=20) as resp:
+                return resp.status, dict(resp.headers), resp.read(), (time.time() - t0) * 1000.0
+        st_t1, hdr_t1, b_t1, ms_t1 = _post_tts()
+        st_t2, hdr_t2, b_t2, ms_t2 = _post_tts()
         ct1 = str((hdr_t1 or {}).get("Content-Type") or (hdr_t1 or {}).get("content-type") or "")
         prov1 = str((hdr_t1 or {}).get("X-Samyak-TTS-Engine") or (hdr_t1 or {}).get("x-samyak-tts-engine") or "")
         cache2 = str((hdr_t2 or {}).get("X-Samyak-TTS-Cache") or (hdr_t2 or {}).get("x-samyak-tts-cache") or "")

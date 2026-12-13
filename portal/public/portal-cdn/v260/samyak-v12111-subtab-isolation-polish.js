@@ -997,18 +997,27 @@
     const realEm = cleanStr(st.realEmail || v.realEmail || localStorage.getItem('smyk733_real_auth_email') || st.email || '').toLowerCase();
     const effEm = cleanStr(st.previewEmail || st.email || v.email || realEm).toLowerCase();
     const vaRole = cleanStr(st.viewAsRole || (window.__SAMYAK_VIEW_AS__ && window.__SAMYAK_VIEW_AS__.role) || '');
+    const urlP = (typeof window !== 'undefined' && window.location && window.URLSearchParams)
+      ? new window.URLSearchParams(window.location.search || '')
+      : null;
+    const urlEmail = cleanStr(urlP && urlP.get('email')).toLowerCase();
+    const urlViewAs = cleanStr(urlP && (urlP.get('viewAs') || urlP.get('viewAsRole')));
+    const effEmFinal = effEm || urlEmail;
+    const realEmFinal = realEm || urlEmail;
+    const vaFinal = vaRole || urlViewAs;
     const isViewAs = Boolean(
       v.isPreviewingRole ||
-      (vaRole && !/^(cmd|owner|superadmin|mm_owner)$/i.test(vaRole)) ||
-      (realEm && effEm && realEm !== effEm)
+      (vaFinal && !/^(cmd|owner|superadmin|mm_owner)$/i.test(vaFinal)) ||
+      (realEmFinal && effEmFinal && realEmFinal !== effEmFinal)
     );
-    const isRealCmdNotViewAs = Boolean(!isViewAs && realEm === 'mmittal2000@gmail.com' && (!effEm || effEm === 'mmittal2000@gmail.com'));
-    const roleLow = cleanStr(v.role || vaRole || '').toLowerCase();
+    const isRealCmdNotViewAs = Boolean(!isViewAs && realEmFinal === 'mmittal2000@gmail.com' && (!effEmFinal || effEmFinal === 'mmittal2000@gmail.com'));
+    const roleLow = cleanStr(v.role || vaFinal || '').toLowerCase();
+    const isFrontlineRole = /\b(counselor|counsellor|faculty|teacher|partner|franchise)\b/i.test(roleLow) || (urlEmail && urlEmail !== 'mmittal2000@gmail.com' && !roleLow);
     const brs = Array.isArray(v.allowedBranches) ? v.allowedBranches : [];
-    const isHoBr = brs.some((b) => /corporate\s*office|head\s*office|\bho\b/i.test(String(b || '')));
+    const isHoBr = !isFrontlineRole && brs.some((b) => /corporate\s*office|head\s*office|\bho\b/i.test(String(b || '')));
     const isHoTermAllowed = Boolean(
       isRealCmdNotViewAs ||
-      (!isViewAs && (v.isSubAdmin || v.isHr || v.isHrHead || v.isAccounts || v.isAudit || /\b(sub[\s-]?admin|admin|hr|corporate\s*office|head\s*office)\b/i.test(roleLow) || isHoBr))
+      (!isViewAs && !isFrontlineRole && (v.isSubAdmin || v.isHr || v.isHrHead || v.isAccounts || v.isAudit || /\b(sub[\s-]?admin|admin|hr|corporate\s*office|head\s*office)\b/i.test(roleLow) || isHoBr))
     );
     const isBranchCountsAllowed = isRealCmdNotViewAs;
     return { isViewAs, isRealCmdNotViewAs, isHoTermAllowed, isBranchCountsAllowed };
@@ -1045,13 +1054,7 @@
   function enforcePrivacyFirewallsInDomV12115() {
     const flags = getPrivacyFlagsUiV12115();
     if (flags.isHoTermAllowed && flags.isBranchCountsAllowed) return;
-    const roots = [
-      document.getElementById('smyk700AppleHeader'),
-      document.getElementById('smyk700AppleOsStage'),
-      document.getElementById('smyk710MenuDrawer'),
-      document.getElementById('smykMuseDrawerV1080'),
-      document.getElementById('smyk1214MobileShell')
-    ].filter(Boolean);
+    const roots = [document.body].filter(Boolean);
     for (const root of roots) {
       try {
         const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
@@ -1060,7 +1063,7 @@
           const val = node.nodeValue;
           if (!val || val.trim().length < 2) continue;
           const pTag = node.parentElement && node.parentElement.tagName;
-          if (pTag === 'SCRIPT' || pTag === 'STYLE' || pTag === 'CODE') continue;
+          if (pTag === 'SCRIPT' || pTag === 'STYLE' || pTag === 'CODE' || pTag === 'TEXTAREA' || pTag === 'INPUT') continue;
           const next = scrubPrivacyTextUiV12115(val, flags);
           if (next !== val) node.nodeValue = next;
         }
@@ -1081,7 +1084,8 @@
   window.SamyakPrivacyFirewallV12115 = {
     getFlags: getPrivacyFlagsUiV12115,
     scrubText: (t) => scrubPrivacyTextUiV12115(t, getPrivacyFlagsUiV12115()),
-    enforceDom: enforcePrivacyFirewallsInDomV12115
+    enforceDom: enforcePrivacyFirewallsInDomV12115,
+    scrubDom: enforcePrivacyFirewallsInDomV12115
   };
 
   window.addEventListener('samyak:stage-rendered', () => {

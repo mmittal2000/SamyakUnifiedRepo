@@ -3344,3 +3344,26 @@ html[data-theme-mode="night"] .smyk12114-l2-tab.active {
   margin-top: 6px !important;
   margin-bottom: 0 !important;
 }
+
+/* v12.1.15 Ask Kanha 3D Companion: >= 24px clean right/bottom clearance & crisp 74px Pixar-3D size */
+@media (min-width: 769px) {
+  html body #smykMuse1080Root[data-v1080-companion="1"] {
+    bottom: 24px !important;
+    right: 24px !important;
+    top: auto !important;
+  }
+  html body #smykMuse1080Root[data-v1080-companion="1"] .smyk-muse1217-img-wrap {
+    width: 74px !important;
+    height: 74px !important;
+  }
+  .smyk12114-back-to-top {
+    right: 24px !important;
+    bottom: 146px !important;
+  }
+}
+@media (max-width: 768px) {
+  html body #smykMuse1080Root[data-v1080-companion="1"] {
+    bottom: 86px !important;
+    right: 24px !important;
+  }
+}
