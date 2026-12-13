@@ -20020,13 +20020,11 @@ class SanityRunner:
         print("\n--- [GATE 120] v12.1.2 ₹0-Tolerance CMD Dashboard Data-Truth Parity ---")
 
         st_tp, _, b_tp, ms_tp = self.http_get(
-            "/api/v1212/dashboard/truth-parity?email=mmittal2000@gmail.com",
-            headers={"x-samyak-user": "mmittal2000@gmail.com"},
+            "/api/v1212/dashboard/truth-parity?email=mmittal2000@gmail.com"
         )
         tp = json.loads((b_tp or b"{}").decode("utf-8", errors="ignore")) if b_tp else {}
         st_bs, _, b_bs, ms_bs = self.http_get(
-            "/api/v70/bootstrap?email=mmittal2000@gmail.com",
-            headers={"x-samyak-user": "mmittal2000@gmail.com"},
+            "/api/v70/bootstrap?email=mmittal2000@gmail.com"
         )
         bs = json.loads((b_bs or b"{}").decode("utf-8", errors="ignore")) if b_bs else {}
         bm = bs.get("benchmarksAndYoY") or {}
