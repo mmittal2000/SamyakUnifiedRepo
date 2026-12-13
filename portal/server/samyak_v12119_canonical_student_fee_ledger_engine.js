@@ -780,7 +780,13 @@ async function computeStudentFeeParityReportV12119(pool, opts = {}) {
   }
 
   if (!_v12119EnsuredOnce) {
-    await ensureCanonicalStudentFeeLedgerV12119(pool).catch(() => {});
+    // Check if view already exists before running DDL (avoids AccessExclusiveLock contention on live reads!)
+    const existsRes = await pool.query(`SELECT to_regclass('public.v_canonical_student_fee_ledger') AS v`).catch(() => ({ rows: [] }));
+    if (existsRes.rows && existsRes.rows[0] && existsRes.rows[0].v) {
+      _v12119EnsuredOnce = true;
+    } else {
+      await ensureCanonicalStudentFeeLedgerV12119(pool).catch(() => {});
+    }
   }
 
   // 1. Aggregate drift checks across ALL active 2026 enrollments

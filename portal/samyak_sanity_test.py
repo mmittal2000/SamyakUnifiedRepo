@@ -21420,7 +21420,7 @@ class SanityRunner:
         jpar = json.loads(b_par.decode("utf-8", errors="replace")) if st_par == 200 else {}
         ui_txt = b_ui.decode("utf-8", errors="replace") if st_ui == 200 else ""
         kai = jai.get("kpis") or {}
-        home_bo_rs = int(((jpar.get("dec2026Truth") or {}).get("brandOwnedCollectedRs")) or 0)
+        home_bo_rs = int(((jpar.get("dec26Financials") or {}).get("brandOwnedRs")) or 0)
         s360_dec_rs = int(kai.get("totalDecCashflowRs") or 0)
         p3_ok = (
             st_ai == 200 and jai.get("ok") is True

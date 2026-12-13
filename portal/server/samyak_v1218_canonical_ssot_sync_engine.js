@@ -690,7 +690,7 @@ async function computeLiveParityWatchdogV1218(pool) {
     pool.query(`SELECT cert_uid, queue_stage, enrollment_id, full_name, branch, cert_course, row_json->>'whatToDo' AS what_to_do, row_json->>'checkVal' AS check_val, updated_at FROM mumbai_certificates_v34 WHERE UPPER(TRIM(enrollment_id)) = '2604-21674' AND sheet_key = 'SMYK' ORDER BY row_number DESC LIMIT 1`),
     pool.query(`SELECT enrollment_id, student_name, net_payable_fee::numeric AS net_fee, total_paid::numeric AS paid, balance_due::numeric AS due FROM admissions WHERE UPPER(TRIM(enrollment_id)) = '2604-21674' LIMIT 1`),
     pool.query(`SELECT sync_status AS status, COUNT(*)::int AS c FROM samyak_sheets_sync_outbox_v800 GROUP BY 1`).catch(() => ({ rows: [] })),
-    truthHelperV1212.queryDirectPostgresDashboardTruthV1212(pool, { monthYm: '2026-12' }).catch(() => ({ ok: false }))
+    truthHelperV1212.queryDirectPostgresDashboardTruthV1212(pool, { monthPrefix: '2026-12', upToYmd: new Date(Date.now() + 19800000).toISOString().slice(0, 10) }).catch(() => ({ ok: false }))
   ]);
 
   const stageCounts = {};
@@ -745,10 +745,10 @@ async function computeLiveParityWatchdogV1218(pool) {
     certificateStages: stageCounts,
     dec26Financials: decTruth && decTruth.ok ? {
       sourceTable: CANONICAL_TABLES_V1218.fees,
-      brandOwnedRs: decTruth.brandOwned.totalRs,
+      brandOwnedRs: Number(decTruth.brandOwned.collectedRs ?? decTruth.brandOwned.totalRs ?? 0),
       brandOwnedNew: decTruth.brandOwned.admCount,
       brandOwnedDue: decTruth.brandOwned.dueCount,
-      franchiseRs: decTruth.franchise.totalRs,
+      franchiseRs: Number(decTruth.franchise.collectedRs ?? decTruth.franchise.totalRs ?? 0),
       franchiseNew: decTruth.franchise.admCount,
       franchiseDue: decTruth.franchise.dueCount
     } : null,

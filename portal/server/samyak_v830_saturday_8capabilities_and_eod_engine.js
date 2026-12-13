@@ -1665,6 +1665,13 @@ function mountV830Routes(app, deps) {
     if (pool && typeof pool.query === 'function') {
       try {
         // v12.1.19 P0 SSOT: Query `v_canonical_student_fee_ledger` directly (exact PG columns, zero silent fallback!)
+        // For monthly views (`currentMonth` / `lastMonth`), match exact `YYMM-` enrollment cohort prefix so historical Apr-Nov rows
+        // imported on Dec 3 (whose admission_date defaulted to 2026-12-03) NEVER inflate New Dec Admissions!
+        const ymPrefix2 = win.startYmd.slice(2, 4) + win.startYmd.slice(5, 7);
+        const isMonthlyCohort = (periodKey === 'currentMonth' || periodKey === 'lastMonth');
+        const cohortWhereSql = isMonthlyCohort
+          ? `(enrollment_id LIKE ($3 || '-%') OR (enrollment_id !~ '^[0-9]{4}-' AND COALESCE(CASE WHEN admission_date IS NOT NULL THEN TO_CHAR(admission_date, 'YYYY-MM-DD') ELSE '' END, '') BETWEEN $1 AND $2))`
+          : `(enrollment_id LIKE ($3 || '-%') AND COALESCE(CASE WHEN admission_date IS NOT NULL THEN TO_CHAR(admission_date, 'YYYY-MM-DD') ELSE '' END, '') BETWEEN $1 AND $2)`;
         const pgAdm = await pool.query(
           `SELECT
              enrollment_id AS enrolment_id,
@@ -1681,9 +1688,9 @@ function mountV830Routes(app, deps) {
            FROM v_canonical_student_fee_ledger
            WHERE UPPER(COALESCE(status, 'ACTIVE')) NOT IN ('CANCELLED', 'VOID', 'DROPPED', 'DELETED')
              AND COALESCE(student_name, '') !~* '(sanity|probe|dry\\s*check|dry\\s*run|auto\\s*probe)'
-             AND COALESCE(CASE WHEN admission_date IS NOT NULL THEN TO_CHAR(admission_date, 'YYYY-MM-DD') ELSE '' END, '') BETWEEN $1 AND $2
+             AND ${cohortWhereSql}
            LIMIT 20000`,
-          [win.startYmd, win.endYmd]
+          [win.startYmd, win.endYmd, ymPrefix2]
         ).catch(async () => {
           // Fallback directly to `admissions` + `branches` if view hasn't initialized yet
           return pool.query(
@@ -1703,9 +1710,9 @@ function mountV830Routes(app, deps) {
              LEFT JOIN branches b ON b.branch_code = a.branch_code
              WHERE UPPER(COALESCE(a.status, 'ACTIVE')) NOT IN ('CANCELLED', 'VOID', 'DROPPED', 'DELETED')
                AND COALESCE(a.student_name, '') !~* '(sanity|probe|dry\\s*check|dry\\s*run|auto\\s*probe)'
-               AND COALESCE(CASE WHEN a.admission_date IS NOT NULL THEN TO_CHAR(a.admission_date, 'YYYY-MM-DD') ELSE '' END, '') BETWEEN $1 AND $2
+               AND a.enrollment_id LIKE ($3 || '-%')
              LIMIT 20000`,
-            [win.startYmd, win.endYmd]
+            [win.startYmd, win.endYmd, ymPrefix2]
           );
         });
         if (pgAdm && Array.isArray(pgAdm.rows)) {
@@ -1733,11 +1740,11 @@ function mountV830Routes(app, deps) {
 
         // Reconcile Total Monthly Cashflow (New + Prior-Batch Dues) directly to canonical fee_receipts (₹0.00 variance to Home & Fees Sheet!)
         if (periodKey === 'currentMonth' && branchFilter === 'BRAND_OWNED_27' && viewer.canViewAllBranches && typeof truthH.queryDirectPostgresDashboardTruthV1212 === 'function') {
-          const dt = await truthH.queryDirectPostgresDashboardTruthV1212(pool, { monthYm: win.startYmd.slice(0, 7) }).catch(() => null);
+          const dt = await truthH.queryDirectPostgresDashboardTruthV1212(pool, { monthPrefix: win.startYmd.slice(0, 7), upToYmd: win.endYmd }).catch(() => null);
           if (dt && dt.ok && dt.brandOwned) {
             canonicalFeeCollectedRs = Math.round(Number(dt.brandOwned.collectedRs || 0));
-            canonicalNewFeeCollectedRs = Math.round(Number(dt.brandOwned.newCollectedRs || 0));
-            canonicalDueFeeCollectedRs = Math.round(Number(dt.brandOwned.dueCollectedRs || 0));
+            canonicalNewFeeCollectedRs = Math.round(Number(dt.brandOwned.newRs || dt.brandOwned.collectedRs || 0));
+            canonicalDueFeeCollectedRs = Math.round(Number(dt.brandOwned.dueRs || 0));
           }
         }
         if (canonicalFeeCollectedRs === null) {

@@ -714,17 +714,9 @@ async function ensureV940Tables(pool, deps = {}) {
       if (cat === 'PAYMENT_SCREENSHOT' && r.sha256) PAYMENT_SS_HASH_OWNER_V940.set(r.sha256, eid);
     }
 
-    // Apply all verified ByLoan Net-Fee rows into PostgreSQL `admissions` so SQL queries match RAM 1:1
-    for (const [eid, bl] of BYLOAN_LEDGER_MAP_V940.entries()) {
-      await pool.query(
-        `UPDATE admissions
-            SET gross_booked_fee = $2,
-                discount_amount = 0,
-                total_paid = $3
-          WHERE UPPER(TRIM(enrollment_id)) = $1`,
-        [eid, bl.netTotalRs, bl.netPaidRs]
-      ).catch(() => {});
-    }
+    // v12.1.19 P0 SSOT LOCK: Retired legacy frozen Dec-9 `BYLOAN_LEDGER_MAP_V940` admissions overwrite loop on boot
+    // so live PostgreSQL `admissions` + `v_canonical_student_fee_ledger` + `mumbai_certificates_v34` stay at ₹0 drift!
+    void BYLOAN_LEDGER_MAP_V940;
 
     // Enforce Raja Park Branch Cash settled to exact ₹0 on 09-Dec & scrub CMD fallbacks
     await scrubCmdFallbackAttributionsV940(pool, deps);
@@ -2502,7 +2494,19 @@ function mountV940Routes(app, deps) {
       const pool = typeof getPool === 'function' ? getPool() : null;
       if (pool) {
         await ensureV940Tables(pool, deps);
-        await pool.query(`UPDATE admissions SET gross_booked_fee = $2, discount_amount = 0, total_paid = $3 WHERE UPPER(TRIM(enrollment_id)) = $1`, [eid, calc.netTotalRs, calc.netPaidRs]).catch(() => {});
+        const studentLedgerV12119 = require('./samyak_v12119_canonical_student_fee_ledger_engine');
+        await studentLedgerV12119.reconcileAndWriteThroughStudentFeeV12119(pool, {
+          actionType: 'FEE_CORRECTION',
+          enrolmentId: eid,
+          studentName: cleanStr(b.studentName || (stu && stu.n) || ''),
+          branch: cleanStr(b.branch || (stu && stu.b) || ''),
+          newTotalFeeRs: calc.netTotalRs,
+          newPaidRs: calc.netPaidRs,
+          receiptRef: `BYLOAN-${eid}`,
+          sourceSurface: 'V940_BYLOAN_NET_FEE_SUBSET',
+          actorEmail: cleanStr((req.body && req.body.email) || (req.query && req.query.email) || 'system'),
+          reason: `ByLoan Net Fee Subset (Bank Charges ₹${calc.bankChargesRs || 0})`
+        }).catch(() => {});
       }
     }
     return res.json({ ok: true, dryRun: dry, enrolmentId: eid, ...calc });
