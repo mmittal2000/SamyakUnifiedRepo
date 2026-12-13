@@ -20156,7 +20156,7 @@ class SanityRunner:
         tk = json.loads((b_tk or b"{}").decode("utf-8", errors="ignore")) if b_tk else {}
         st_js, _, b_js, ms_js = self.http_get("/portal-cdn/v260/samyak-v1213-reliability-kits-tasks-bento.min.js?v=12130&b=9998")
         js_txt = (b_js or b"").decode("utf-8", errors="ignore")
-        st_css, _, b_css, ms_css = self.http_get("/portal-cdn/v260/samyak-v1130-zen-focus.css")
+        st_css, _, b_css, ms_css = self.http_get("/portal-cdn/v260/samyak-v1130-zen-focus.css?v=12130&b=9998")
         css_txt = (b_css or b"").decode("utf-8", errors="ignore")
         ui_ok = (
             st_tk == 200 and tk.get("ok") is True
