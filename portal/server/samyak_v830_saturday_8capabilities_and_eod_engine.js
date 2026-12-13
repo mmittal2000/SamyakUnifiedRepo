@@ -583,10 +583,7 @@ async function runInboundSheetsToSqlDeltaPullV830(pool, { samyakV700, dryRun = f
             await pool.query(
               `INSERT INTO admissions (enrollment_id, branch_code, student_name, mobile_raw, course_name, gross_booked_fee, discount_amount, total_paid)
                VALUES ($1,$2,$3,$4,$5,$6,0,$7)
-               ON CONFLICT (enrollment_id) DO UPDATE SET
-                 gross_booked_fee = GREATEST(COALESCE(admissions.gross_booked_fee, 0), EXCLUDED.gross_booked_fee),
-                 total_paid = GREATEST(COALESCE(admissions.total_paid, 0), EXCLUDED.total_paid),
-                 mobile_raw = COALESCE(NULLIF(EXCLUDED.mobile_raw, ''), admissions.mobile_raw)`,
+               ON CONFLICT (enrollment_id) DO NOTHING`,
               [insertedStu.id, bCodeInb, insertedStu.n, mobNew, insertedStu.c, totNew, paidNew]
             ).catch(() => {});
           }
@@ -631,25 +628,8 @@ async function runInboundSheetsToSqlDeltaPullV830(pool, { samyakV700, dryRun = f
       }
     }
 
-    // Always enforce PROTECTED_FEES_850 on PostgreSQL admissions & ACTIVE_TRUTH_BY_ID_V734 after any inbound pull
-    for (const [peid, pf] of Object.entries(PROTECTED_FEES_850)) {
-      if (samyakV700 && samyakV700.ACTIVE_TRUTH_BY_ID_V734 && samyakV700.ACTIVE_TRUTH_BY_ID_V734.has(peid)) {
-        const cObj = samyakV700.ACTIVE_TRUTH_BY_ID_V734.get(peid);
-        cObj.t = pf.t;
-        cObj.p = Math.max(pf.p, Math.min(pf.t, Number(cObj.p || pf.p)));
-        cObj.d = Math.max(0, cObj.t - cObj.p);
-      }
-      if (pool) {
-        await pool.query(
-          `UPDATE admissions
-              SET net_agreed_fee = $2,
-                  total_paid_fee = LEAST($2, GREATEST($3, COALESCE(total_paid_fee, $3))),
-                  balance_due = GREATEST(0, $2 - LEAST($2, GREATEST($3, COALESCE(total_paid_fee, $3))))
-            WHERE LOWER(TRIM(enrollment_id)) = $1`,
-          [peid, pf.t, pf.p]
-        ).catch(() => {});
-      }
-    }
+    // v12.1.19 P0 SSOT LOCK: Retired legacy PROTECTED_FEES_850 SQL overwrite loop so canonical PostgreSQL `admissions` is never reverted on inbound sync!
+    void PROTECTED_FEES_850;
 
     if (samyakV700 && typeof samyakV700.invalidateStudentSeedCacheV735 === 'function') {
       samyakV700.invalidateStudentSeedCacheV735();

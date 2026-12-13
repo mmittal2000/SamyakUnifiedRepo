@@ -319,15 +319,7 @@ async function upsertStudentIntoPgAdmissionsSafeV913(pool, stu, v700Ref) {
          enrollment_id, branch_code, ownership_group, student_name, mobile_raw,
          course_name, faculty_name, gross_booked_fee, discount_amount, total_paid
        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 0, $9)
-       ON CONFLICT (enrollment_id) DO UPDATE SET
-         branch_code = COALESCE(NULLIF(EXCLUDED.branch_code, ''), admissions.branch_code),
-         student_name = CASE WHEN EXCLUDED.student_name <> '' AND EXCLUDED.student_name !~ '^[0-9]+$' THEN EXCLUDED.student_name ELSE admissions.student_name END,
-         course_name = CASE WHEN EXCLUDED.course_name NOT IN ('', 'Samyak', 'Imported', 'General') THEN EXCLUDED.course_name ELSE admissions.course_name END,
-         faculty_name = CASE WHEN EXCLUDED.faculty_name NOT IN ('', 'UNASSIGNED', 'Samyak') THEN EXCLUDED.faculty_name ELSE COALESCE(admissions.faculty_name, EXCLUDED.faculty_name) END,
-         mobile_raw = CASE WHEN LENGTH(EXCLUDED.mobile_raw) = 10 THEN EXCLUDED.mobile_raw ELSE admissions.mobile_raw END,
-         gross_booked_fee = CASE WHEN EXCLUDED.gross_booked_fee > 0 THEN EXCLUDED.gross_booked_fee ELSE admissions.gross_booked_fee END,
-         discount_amount = 0,
-         total_paid = GREATEST(COALESCE(admissions.total_paid, 0), EXCLUDED.total_paid)`,
+       ON CONFLICT (enrollment_id) DO NOTHING`,
       [eid, bCode, own, nm, mob, crs, fac, tot, paid]
     );
     return (r && r.rowCount > 0);

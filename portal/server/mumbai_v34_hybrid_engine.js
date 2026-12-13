@@ -1854,12 +1854,25 @@ module.exports = function createMumbaiV34Engine({ pool }) {
         ? global.__SAMYAK_V913_EXTRACT_PAID_FEE(payload)
         : Math.max(0, Number(String(payload?.paidNowRs ?? payload?.feesReceivedToday ?? payload?.feesReceived ?? payload?.amountRs ?? payload?.amount ?? 0).replace(/[^0-9.-]/g, '')) || 0);
       if (!eid || amt <= 0) return;
-      await pool.query(
-        `UPDATE admissions
-            SET total_paid = COALESCE(total_paid, 0) + $2
-          WHERE UPPER(TRIM(enrollment_id)) = $1`,
-        [eid, amt]
-      );
+      try {
+        const v12119Due = require('./samyak_v12119_canonical_student_fee_ledger_engine');
+        await v12119Due.reconcileAndWriteThroughStudentFeeV12119(pool, {
+          enrolmentId: eid,
+          actionType: 'DUE_FEE',
+          sourceSurface: 'MUMBAI_V34_DUE_RPC',
+          deltaPaidRs: amt,
+          receiptRef: String(payload?.receiptNo || payload?.formId || ''),
+          reason: 'Legacy RPC Due Fee sync via v12.1.19 SSOT',
+          actorEmail: String(payload?.submittedByEmail || payload?.email || 'portal@samyakinfotech.com')
+        });
+      } catch (_eDue12119) {
+        await pool.query(
+          `UPDATE admissions
+              SET total_paid = COALESCE(total_paid, 0) + $2
+            WHERE UPPER(TRIM(enrollment_id)) = $1`,
+          [eid, amt]
+        );
+      }
     } catch (_eSyncDue) {}
   }
 

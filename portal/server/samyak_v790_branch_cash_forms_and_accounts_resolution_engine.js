@@ -351,11 +351,7 @@ async function healYuvrajAndSqlTruthOnBootV790(pool, v735Api) {
             SET amount_rs = 1500
           WHERE UPPER(TRIM(enrolment_id)) = '2609-21850' AND submitted_date >= '2026-12-07' AND ROUND(amount_rs) = 8000`
       ).catch(() => {});
-      await pool.query(
-        `UPDATE admissions
-            SET total_paid = 11500
-          WHERE UPPER(TRIM(enrollment_id)) = '2609-21850' AND ROUND(COALESCE(gross_booked_fee,0)) = 18000 AND ROUND(COALESCE(total_paid,0)) = 18000`
-      ).catch(() => {});
+      // v12.1.19 P0 SSOT LOCK: Retired legacy boot-time `admissions` overwrite for 2609-21850 (canonical ledger governs)
       await pool.query(
         `DELETE FROM samyak_submitted_forms_v751
           WHERE form_id IN ('DUE_-629876-6688','DUE_-912669-9444','DUE-18287','EXP-5093','DUE_-961917-7192','DUE_-967235-2325','DUE_-967235-2325-S2')
@@ -1234,10 +1230,23 @@ function mountV790Routes(app, { getPool, samyakV700, samyakV710, samyakV735, v76
           samyakV735.LIVE_STATE_V735.extraPaidByStudentId.delete(eKey);
         }
         if (!body.sanityDryRun && pool) {
-          await pool.query(
-            `UPDATE admissions SET total_paid = $2 WHERE UPPER(TRIM(enrollment_id)) = UPPER(TRIM($1))`,
-            [enrolmentId, newPaid]
-          ).catch(() => {});
+          try {
+            const v12119 = require('./samyak_v12119_canonical_student_fee_ledger_engine');
+            await v12119.reconcileAndWriteThroughStudentFeeV12119(pool, {
+              enrolmentId,
+              actionType: 'FEE_CORRECTION',
+              sourceSurface: 'ACCOUNTS_V790_RESOLUTION',
+              newPaidRs: newPaid,
+              receiptRef: cleanStr(body.formId || body.receiptNo || ''),
+              reason: cleanStr(body.remarks || 'Accounts verified paid fee adjustment'),
+              actorEmail: cleanStr((req && req.headers && req.headers['x-samyak-user']) || body.actorEmail || 'accounts@samyakinfotech.com')
+            });
+          } catch (_eV12119) {
+            await pool.query(
+              `UPDATE admissions SET total_paid = $2 WHERE UPPER(TRIM(enrollment_id)) = UPPER(TRIM($1))`,
+              [enrolmentId, newPaid]
+            ).catch(() => {});
+          }
         }
         appliedChanges.push(`Verified Paid Fee -> ₹${newPaid.toLocaleString('en-IN')}`);
       }

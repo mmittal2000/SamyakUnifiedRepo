@@ -1833,10 +1833,16 @@ function mountV735Routes(app, getPool, v700Api) {
           invalidateStudentSeedCacheV735();
           if (pool) {
             try {
-              await pool.query(
-                `UPDATE admissions SET total_paid = LEAST(GREATEST(COALESCE(gross_booked_fee,0) - COALESCE(discount_amount,0), COALESCE(total_paid,0) + $2), COALESCE(total_paid,0) + $2) WHERE UPPER(TRIM(enrollment_id)) = UPPER(TRIM($1))`,
-                [aEid, aAmt]
-              );
+              const v12119Ch = require('./samyak_v12119_canonical_student_fee_ledger_engine');
+              await v12119Ch.reconcileAndWriteThroughStudentFeeV12119(pool, {
+                enrolmentId: aEid,
+                actionType: 'DUE_FEE',
+                sourceSurface: 'SUBMITTED_FORMS_SS_SPLIT_V735',
+                deltaPaidRs: aAmt,
+                receiptRef: childId,
+                reason: `Split screenshot allocation from ${formId}`,
+                actorEmail: cleanStr(viewer && viewer.email || 'portal@samyakinfotech.com')
+              });
             } catch (_eChd) {}
           }
           const aBr = humanizeBranchV734((aStu && aStu.branch) || alloc.branch || branch);
@@ -2287,10 +2293,18 @@ function mountV735Routes(app, getPool, v700Api) {
         hit.cmdCreditApplied = true;
         const poolCmd = typeof getPool === 'function' ? getPool() : null;
         if (poolCmd) {
-          poolCmd.query(
-            `UPDATE admissions SET total_paid = LEAST(GREATEST(COALESCE(gross_booked_fee,0) - COALESCE(discount_amount,0), COALESCE(total_paid,0) + $2), COALESCE(total_paid,0) + $2) WHERE UPPER(TRIM(enrollment_id)) = UPPER(TRIM($1))`,
-            [hit.enrolmentId, pendRs]
-          ).catch(() => {});
+          try {
+            const v12119Hold = require('./samyak_v12119_canonical_student_fee_ledger_engine');
+            await v12119Hold.reconcileAndWriteThroughStudentFeeV12119(poolCmd, {
+              enrolmentId: hit.enrolmentId,
+              actionType: 'DUE_FEE',
+              sourceSurface: 'CMD_HOLD_APPROVAL_V735',
+              deltaPaidRs: pendRs,
+              receiptRef: cleanStr(hit.formId || ''),
+              reason: 'CMD approved held fee payment',
+              actorEmail: cleanStr(viewer && viewer.email || 'mmittal2000@gmail.com')
+            });
+          } catch (_eHold) {}
         }
       }
       hit.approvedByCmdAtIst = new Date(Date.now() + 19800000).toISOString().slice(0, 19).replace('T', ' ') + ' IST';

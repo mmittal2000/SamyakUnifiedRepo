@@ -3741,10 +3741,16 @@ function mountV800Routes(app, deps) {
       samyakV735.LIVE_STATE_V735.extraPaidByStudentId.set(k, Number(samyakV735.LIVE_STATE_V735.extraPaidByStudentId.get(k) || 0) + t.amountRs);
       if (pool) {
         try {
-          await pool.query(
-            `UPDATE admissions SET total_paid = LEAST(GREATEST(COALESCE(gross_booked_fee,0) - COALESCE(discount_amount,0), COALESCE(total_paid,0) + $2), COALESCE(total_paid,0) + $2) WHERE UPPER(TRIM(enrollment_id)) = UPPER(TRIM($1))`,
-            [t.stu.enrolmentId, t.amountRs]
-          );
+          const v12119Sp = require('./samyak_v12119_canonical_student_fee_ledger_engine');
+          await v12119Sp.reconcileAndWriteThroughStudentFeeV12119(pool, {
+            enrolmentId: t.stu.enrolmentId,
+            actionType: 'DUE_FEE',
+            sourceSurface: 'SS_POOL_ALLOCATION_V800',
+            deltaPaidRs: t.amountRs,
+            receiptRef: childId,
+            reason: `SS pool allocation from ${poolInfo.anchorFormId}`,
+            actorEmail: cleanStr(viewer && viewer.email || 'portal@samyakinfotech.com')
+          });
         } catch (_eUp) {}
       }
       const childRow = {
