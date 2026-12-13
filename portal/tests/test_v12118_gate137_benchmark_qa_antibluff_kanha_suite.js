@@ -90,7 +90,11 @@ function reqJson(port, method, reqPath, body, headers = {}) {
 
     const brainUiSrc = fs.readFileSync(path.join(__dirname, '../public/portal-cdn/v260/samyak-v1110-samyak-brain-ui.js'), 'utf8');
     assert.ok(brainUiSrc.includes('smyk12118GreenBenchmarkBar'), 'Green Benchmark Bar DOM ID missing');
-    assert.ok(brainUiSrc.includes('▲ You:') && brainUiSrc.includes('🎯 Green:'), 'Pointer and Green target flag missing');
+    assert.ok(
+      (brainUiSrc.includes('smyk12120-morpankh-ptr') && brainUiSrc.includes('smyk12120-green-tick'))
+      || (brainUiSrc.includes('▲ You:') && brainUiSrc.includes('🎯 Green:')),
+      'Pointer and Green target flag missing'
+    );
     console.log('  [PASS] 137.1 Slim Below-Menu Green Benchmark Bar API (Strict Anonymization) & UI Markers Verified');
 
     // 137.2 Academic QA Studio (Transcript QA, Micro-Syllabus, Faculty Match) + Full-Page Workspace

@@ -232,7 +232,7 @@
   function capVisibleTableRowsInPanel(panel, maxRows) {
     if (!panel) return;
     panel.querySelectorAll('table.tbl700 tbody').forEach((tbody) => {
-      const trs = Array.from(tbody.querySelectorAll(':scope > tr'));
+      const trs = Array.from(tbody.querySelectorAll(':scope > tr:not(.smyk12120-lead-detail-row)'));
       if (trs.length <= maxRows) return;
       if (tbody.getAttribute('data-v12111-expanded') === '1') return;
       trs.forEach((tr, idx) => {
@@ -373,6 +373,7 @@
       { id: 'CERTIFICATES', label: '🏅 Certificates & Placements' }
     ];
     const moreItems = [
+      { id: 'ALL_FORMS', label: '➕ All Operational Forms (14)', onClick: () => window.navV700 && window.navV700('STUDENTS', 'ALL_FORMS') },
       { id: 'COURSES_FEES', label: '📚 3D Courses & Fees Catalog', onClick: () => window.navV700 && window.navV700('STUDENTS', 'COURSES_FEES') },
       { id: 'SUBMITTED_FORMS', label: '📋 Submitted Forms (30d)', onClick: () => window.navV700 && window.navV700('STUDENTS', 'SUBMITTED_FORMS') },
       { id: 'CORRECTIONS', label: '✏️ Data & Fee Corrections', onClick: () => window.navV700 && window.navV700('STUDENTS', 'CORRECTIONS') },
@@ -1471,24 +1472,31 @@
     const realEm = cleanStr(st.realEmail || st.email || '').toLowerCase();
     const isCmdReal = (realEm === 'mmittal2000@gmail.com') && !st.viewAs && !st.viewAsRole;
     const isCustodian = ['khanmdzahid@gmail.com', 'panwarsep@gmail.com', 'ankitsingh.samyak@gmail.com', 'anand@samyakinfotech.com', 'slsharma365@gmail.com', 'mmittal2000@gmail.com'].includes(cleanStr(st.email || '').toLowerCase());
-    if (isForms && !document.getElementById('smyk12116FormsBar')) {
+    const existingFormsBar = document.getElementById('smyk12116FormsBar');
+    if (!isForms && existingFormsBar) existingFormsBar.remove();
+    const existingResetStrip = document.getElementById('smyk12116CmdResetStrip');
+    if (!isHisab && existingResetStrip) existingResetStrip.remove();
+    const visPanel = Array.from(stage.querySelectorAll('.smyk1137-view-panel')).find((p) => p.style && p.style.display !== 'none') || stage;
+    if (isForms && !visPanel.querySelector('#smyk12116FormsBar')) {
+      if (existingFormsBar) existingFormsBar.remove();
       const bar = document.createElement('div');
       bar.id = 'smyk12116FormsBar';
-      bar.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;padding:10px 14px;margin-bottom:12px;border-radius:14px;background:var(--bg-card,#FCFBF9);border:1px solid var(--border-subtle,#E2DFD9);align-items:center;';
-      bar.innerHTML = `<span style="font-size:11.5px;font-weight:800;opacity:0.75;">Canonical Portal Forms:</span>
+      bar.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;padding:10px 14px;margin-bottom:12px;border-radius:14px;background:var(--bg-card,#FCFBF9);border:1px solid var(--border-subtle,#E2DFD9);align-items:center;max-width:100%;box-sizing:border-box;';
+      bar.innerHTML = `<span style="font-size:11.5px;font-weight:800;opacity:0.75;">Quick Actions:</span>
         <button type="button" class="btn700 btn700-soft" onclick="window.openV12116FormModal('COUNSELOR_UNIFIED')">💸 Cash Settlement &amp; Expense</button>
         ${isCustodian ? '<button type="button" class="btn700 btn700-soft" onclick="window.openV12116FormModal(\'CASH_TO_HO\')">🏛️ Cash to HO</button>' : ''}
         <button type="button" class="btn700 btn700-soft" onclick="window.openV12116FormModal('ONBOARDING')">🪪 Staff Onboarding Update</button>
         <button type="button" class="btn700 btn700-soft" onclick="window.openV12116FormModal('LEAVE')">🗓️ Leave Form</button>
         ${isCmdReal ? '<button type="button" class="btn700 btn700-violet" onclick="window.openV12116FormModal(\'CMD_CASH_RESET\')">⚡ 1-Click Settle &amp; Reset Cash</button>' : ''}`;
-      stage.insertBefore(bar, stage.firstChild);
-    } else if (isHisab && isCmdReal && !document.getElementById('smyk12116CmdResetStrip')) {
+      visPanel.insertBefore(bar, visPanel.firstChild);
+    } else if (isHisab && isCmdReal && !visPanel.querySelector('#smyk12116CmdResetStrip')) {
+      if (existingResetStrip) existingResetStrip.remove();
       const bar = document.createElement('div');
       bar.id = 'smyk12116CmdResetStrip';
-      bar.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 14px;margin-bottom:12px;border-radius:14px;background:var(--bg-card,#FCFBF9);border:1px solid #F59E0B;';
+      bar.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 14px;margin-bottom:12px;border-radius:14px;background:var(--bg-card,#FCFBF9);border:1px solid #F59E0B;max-width:100%;box-sizing:border-box;';
       bar.innerHTML = `<span style="font-size:12px;font-weight:800;">⚡ CMD Reconciliation: Non-destructive branch cash reset (zero deletes)</span>
         <button type="button" class="btn700 btn700-violet" onclick="window.openV12116FormModal('CMD_CASH_RESET')">⚡ 1-Click Settle &amp; Reset Branch Cash</button>`;
-      stage.insertBefore(bar, stage.firstChild);
+      visPanel.insertBefore(bar, visPanel.firstChild);
     }
   }
 

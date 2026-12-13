@@ -3398,19 +3398,7 @@ function renderMineActionBannerV733() {
       window.__smyk1058CoursesByCode = {};
       allItems.forEach(c => { window.__smyk1058CoursesByCode[String(c.code || c.name)] = c; });
 
-      // v12.1.17 Active-Panel Resolver: Never write into a hidden cached .smyk1137-view-panel!
-      window.getActiveStudentBodyElV12117 = function () {
-        const stageRoot = document.getElementById('smyk700AppleOsStage');
-        if (stageRoot) {
-          const panels = Array.from(stageRoot.querySelectorAll('.smyk1137-view-panel'));
-          const vis = panels.find(p => p.style && p.style.display !== 'none' && p.offsetParent !== null) || panels.find(p => p.style && p.style.display === 'block');
-          if (vis) {
-            const inner = vis.querySelector('#smyk700StudentBody');
-            if (inner) return inner;
-          }
-        }
-        return document.getElementById('smyk700StudentBody') || stageRoot;
-      };
+      // v12.1.20: window.getActiveStudentBodyElV12117 is defined globally top-level (never buried inside sub === 'FEES')!
 
       // v12.1.17 DELETE-FIRST: Deleted tiny × Close modal popup — render full-width in-place v23.0 Sales Workspace!
       window.openCourseDetailsExpandedV1058 = function (codeKey) {
@@ -7479,7 +7467,7 @@ async function renderInfraStage(stage) {
       STATE.leadsFiltersV833 = {
         q: STATE.leadsSearchQ || '',
         queue: STATE.leadsQueueFilter || 'ALL',
-        branch: 'ALL',
+        branch: viewer854.canViewAllBranches ? 'BRAND_OWNED_27' : 'ALL',
         source: 'ALL',
         category: 'ALL',
         stage: 'ALL',
@@ -7691,8 +7679,8 @@ async function renderInfraStage(stage) {
               onkeydown="if(event.key==='Enter')window.handleMin3SearchV793(this, (v)=>{window.setLeadsFilterV833('q', v);}, 'leads_q', true)" />
 
             <select class="filter700-select" style="min-width:0;" onchange="window.setLeadsFilterV833('branch', this.value)">
-              <option value="ALL">📍 All Branches (${facets.branches.length})</option>
-              <option value="BRAND_OWNED_27" ${lf.branch === 'BRAND_OWNED_27' ? 'selected' : ''}>🏢 Brand-Owned Centers</option>
+              <option value="BRAND_OWNED_27" ${lf.branch === 'BRAND_OWNED_27' ? 'selected' : ''}>🏢 Brand-Owned (27 Hubs)</option>
+              <option value="ALL" ${lf.branch === 'ALL' ? 'selected' : ''}>📍 All Branches (${facets.branches.length})</option>
               <option value="PARTNER_148" ${lf.branch === 'PARTNER_148' ? 'selected' : ''}>🤝 Partner Centers</option>
               ${facets.branches.map(b => `<option value="${esc(b)}" ${lf.branch === b ? 'selected' : ''}>${esc(b)}</option>`).join('')}
             </select>
@@ -7738,22 +7726,20 @@ async function renderInfraStage(stage) {
           <!-- Inline Lead Timeline / Quick-Note Host (Opens in Same UI — Zero Popups!) -->
           <div id="smyk833LeadsInlineManageHost"></div>
 
-          <div class="tbl700-wrap">
-            <table class="tbl700">
+          <div class="tbl700-wrap smyk12120-leads-compact-wrap">
+            <table class="tbl700 smyk12120-leads-compact-tbl" data-v12120-compact-leads="1">
               <thead>
                 <tr>
-                  <th>Lead ID &amp; Date</th>
-                  <th>Prospect &amp; Mobile</th>
-                  <th>Course &amp; Domain</th>
-                  <th>Branch &amp; Counselor</th>
-                  <th>Source &amp; AI Score</th>
-                  <th>Quick Stage &amp; Follow-Up</th>
-                  <th>Easy Manage &amp; Actions</th>
+                  <th>Lead Name &amp; Mobile</th>
+                  <th>Course</th>
+                  <th>Branch</th>
+                  <th>Stage / AI Score</th>
+                  <th style="width:94px;text-align:right;">Quick</th>
                 </tr>
               </thead>
               <tbody>
                 ${pageRows.length === 0 ? `
-                  <tr><td colspan="7" style="text-align:center;padding:26px;color:#64748b;font-weight:700;">No leads matched the selected filters. Click <strong>↺ Reset Filters</strong> to view all ${(qCounts.ALL || 550).toLocaleString('en-IN')} leads.</td></tr>
+                  <tr><td colspan="5" style="text-align:center;padding:26px;color:var(--text-secondary,#64748b);font-weight:700;">No leads matched the selected filters. Click <strong>↺ Reset Filters</strong> to view all ${(qCounts.ALL || 550).toLocaleString('en-IN')} leads.</td></tr>
                 ` : pageRows.map(l => {
                   const lid = l.id || l.leadId || 'LD-1001';
                   const nm = l.name || l.studentName || l.prospectName || 'Prospect';
@@ -7761,47 +7747,64 @@ async function renderInfraStage(stage) {
                   const cat = l.courseCategory || 'Career Track';
                   const br = l.branch || l.center || 'RJ - Jaipur - Vaishali Nagar';
                   const curStage = l.stage || l.queue || 'Hot Follow-Up';
+                  const aiScoreNum = Number(l.aiScore || 78);
+                  const stageTone = /convert/i.test(curStage) ? 'sev710-ok' : (/hot/i.test(curStage) ? 'sev710-danger smyk12120-stage-hot' : (/visit|consult|fee/i.test(curStage) ? 'sev710-info' : 'sev710-warn'));
+                  const isExp = STATE.expandedLeadIdV12120 === lid;
+                  const isFranTeamOnlyRow = Boolean(typeof window.isFranchiseTeamMemberUi === 'function' && window.isFranchiseTeamMemberUi());
+                  const canWa = !isFranTeamOnlyRow;
                   const stageOpts = stageOptionsManage.includes(curStage) ? stageOptionsManage : [curStage, ...stageOptionsManage];
-                  return `<tr>
-                    <td style="min-width:92px;">
-                      <code>${esc(lid)}</code>
-                      <div style="font-size:10.5px;color:#64748b;margin-top:2px;">${esc(l.createdIst || '28-Nov-2026')}</div>
-                      <div style="font-size:10.2px;color:#0284c7;font-weight:700;">${Number(l.followupCount || 1)}x · ${esc(l.batchMode || 'Offline')}</div>
-                    </td>
-                    <td style="min-width:118px;">
-                      <strong>${esc(nm)}</strong>
-                      <div style="font-size:11px;color:#475569;margin-top:2px;">${esc(l.mobileMasked || l.phone || '••••••4210')}</div>
-                    </td>
-                    <td style="min-width:120px;">
-                      <strong>${esc(crs)}</strong>
-                      <div style="font-size:10.8px;color:#64748b;margin-top:2px;">${esc(cat)}${Number(l.quotedFeeRs || 0) > 0 ? ` · <strong style="color:#059669;">${inr(l.quotedFeeRs)}</strong>` : ''}</div>
-                    </td>
-                    <td style="min-width:120px;">
-                      <div style="font-weight:700;font-size:11.5px;">${esc(br)}</div>
-                      <div style="font-size:10.8px;color:#0f766e;font-weight:700;margin-top:2px;">👩‍💼 ${esc(l.counselor || 'Branch Desk')}</div>
-                    </td>
-                    <td style="min-width:98px;">
-                      <div style="font-size:11.5px;font-weight:700;">${esc(l.source || 'Meritto CRM')}</div>
-                      <div style="font-size:11px;margin-top:2px;">AI: <strong style="color:${Number(l.aiScore||78)>=85?'#059669':(Number(l.aiScore||78)>=70?'#0284c7':'#d97706')};">${l.aiScore || 78}/100</strong></div>
-                    </td>
-                    <td class="smyk12111-quick-stage-cell" style="min-width:128px;max-width:160px;">
-                      <select class="filter700-select" style="width:100%;max-width:100%;padding:4px 6px;font-size:11px;font-weight:700;box-sizing:border-box;"
-                        onchange="window.quickUpdateLeadFieldV833('${esc(lid)}', { stage: this.value })">
-                        ${stageOpts.map(so => `<option value="${esc(so)}" ${so === curStage ? 'selected' : ''}>${esc(so)}</option>`).join('')}
-                      </select>
-                      ${l.followupDate ? `<div style="font-size:10.2px;color:#b45309;font-weight:700;margin-top:3px;">📅 ${esc(l.followupDate)}</div>` : ''}
-                    </td>
-                    <td class="smyk12111-lead-actions-cell" style="min-width:158px;">
-                      <div style="display:flex;gap:4px;flex-wrap:wrap;max-width:100%;">
-                        <button type="button" class="btn700 btn700-blue" style="padding:3px 7px;font-size:10.8px;" onclick="window.openLead360TimelineDrawerV730('${esc(lid)}','${esc(nm)}','${esc(crs)}','${esc(br)}')">🕒 360 (${l.timelineCount || 3})</button>
-                        <button type="button" class="btn700 btn700-violet" style="padding:3px 7px;font-size:10.8px;" onclick="window.launchLeadAiVoiceCallV730('${esc(lid)}','${esc(nm)}','${esc(crs)}','${esc(br)}')">🎙️ AI</button>
-                        <button type="button" class="btn700 btn700-emerald" style="padding:3px 7px;font-size:10.8px;" onclick="window.dialLeadViaTelephonyV730('${esc(lid)}','${esc(nm)}','${esc(br)}')">📞 Dial</button>
-                        ${(typeof window.isV10777ChatPermittedUi === 'function' && window.isV10777ChatPermittedUi() && !(typeof window.isFranchiseTeamMemberUi === 'function' && window.isFranchiseTeamMemberUi())) ? `<button type="button" class="btn700 btn700-emerald" style="padding:3px 7px;font-size:10.8px;background:#0f766e;" data-lead-id="${esc(lid)}" data-contact-name="${esc(nm)}" data-branch="${esc(br)}" data-mobile="${esc(l.mobileFull || l.mobile || l.phone || '')}" onclick="window.open10777ChatForEntityV10777(this)">💬 WA</button>` : ''}
-                        <button type="button" class="btn700 btn700-soft" style="padding:3px 7px;font-size:10.8px;" onclick="window.openLeadInlineNoteEditorV833('${esc(lid)}','${esc(nm)}','${esc(l.counselor || '')}')">✏️ Note</button>
-                        <button type="button" class="btn700 btn700-amber" style="padding:3px 7px;font-size:10.8px;" onclick="window.convertLeadToAdmissionV833('${esc(lid)}','${esc(nm)}','${esc(crs)}','${esc(br)}')">➕ Admit</button>
-                      </div>
-                    </td>
-                  </tr>`;
+                  return `
+                    <tr class="smyk12120-lead-row ${isExp ? 'is-expanded' : ''}" data-lead-row-id="${esc(lid)}" tabindex="0" onclick="window.toggleExpandLeadRowV12120('${esc(lid)}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();window.toggleExpandLeadRowV12120('${esc(lid)}');}">
+                      <td class="smyk12120-lead-name-cell">
+                        <span class="smyk12120-lead-chev" aria-hidden="true">${isExp ? '▾' : '▸'}</span>
+                        <strong class="smyk12120-lead-nm">${esc(nm)}</strong>
+                        <span class="smyk12120-lead-mob">${esc(l.mobileMasked || l.phone || '••••••4210')}</span>
+                      </td>
+                      <td class="smyk12120-lead-course-cell">${esc(crs)}</td>
+                      <td class="smyk12120-lead-branch-cell">${esc(br)}</td>
+                      <td class="smyk12120-lead-stage-cell">
+                        <span class="sev710-pill ${stageTone} smyk12120-stage-pill">${esc(curStage)}</span>
+                        <span class="smyk12120-ai-chip" style="color:${aiScoreNum >= 85 ? '#059669' : (aiScoreNum >= 70 ? '#0284c7' : '#d97706')};">⚡ ${aiScoreNum}</span>
+                      </td>
+                      <td class="smyk12120-lead-quick-cell" onclick="event.stopPropagation()">
+                        <div style="display:inline-flex;gap:5px;justify-content:flex-end;align-items:center;">
+                          <button type="button" class="smyk12120-ico-btn" title="Call ${esc(nm)}" aria-label="Call ${esc(nm)}" onclick="event.stopPropagation();window.dialLeadViaTelephonyV730('${esc(lid)}','${esc(nm)}','${esc(br)}')">📞</button>
+                          ${canWa ? `<button type="button" class="smyk12120-ico-btn smyk12120-ico-wa" title="WhatsApp ${esc(nm)}" aria-label="WhatsApp ${esc(nm)}" data-lead-id="${esc(lid)}" data-contact-name="${esc(nm)}" data-branch="${esc(br)}" data-mobile="${esc(l.mobileFull || l.mobile || l.phone || '')}" onclick="event.stopPropagation();if(typeof window.open10777ChatForEntityV10777==='function'){window.open10777ChatForEntityV10777(this);}else{window.openLead360TimelineDrawerV730('${esc(lid)}','${esc(nm)}','${esc(crs)}','${esc(br)}');}">💬</button>` : ''}
+                        </div>
+                      </td>
+                    </tr>
+                    <tr class="smyk12120-lead-detail-row" data-lead-detail-for="${esc(lid)}" style="display:${isExp ? 'table-row' : 'none'};">
+                      <td colspan="5">
+                        <div class="smyk12120-lead-expand-box">
+                          <div class="smyk12120-lead-meta-bar">
+                            <span><code>${esc(lid)}</code></span>
+                            <span>📅 ${esc(l.createdIst || '28-Nov-2026')}</span>
+                            <span>📣 ${esc(l.source || 'Meritto CRM')}</span>
+                            <span>📚 ${esc(cat)}${Number(l.quotedFeeRs || 0) > 0 ? ` · <strong>${inr(l.quotedFeeRs)}</strong>` : ''}</span>
+                            <span>👩‍💼 ${esc(l.counselor || 'Branch Desk')}</span>
+                            <span>🔁 ${Number(l.followupCount || 1)}x · ${esc(l.batchMode || 'Offline')}</span>
+                            ${l.followupDate ? `<span style="color:#b45309;font-weight:800;">⏰ Follow-Up: ${esc(l.followupDate)}</span>` : ''}
+                          </div>
+                          <div class="smyk12120-lead-expand-controls">
+                            <div class="smyk12120-lead-stage-edit">
+                              <label style="font-size:11px;font-weight:800;color:var(--text-secondary,#475569);">Stage:</label>
+                              <select class="filter700-select" style="padding:5px 8px;font-size:11.8px;font-weight:700;min-width:165px;"
+                                onchange="window.quickUpdateLeadFieldV833('${esc(lid)}', { stage: this.value })">
+                                ${stageOpts.map(so => `<option value="${esc(so)}" ${so === curStage ? 'selected' : ''}>${esc(so)}</option>`).join('')}
+                              </select>
+                              <input type="date" class="filter700-input" style="padding:4px 7px;font-size:11.5px;width:136px;" title="Schedule Follow-Up Date" value="${esc(String(l.followupDate || '').slice(0, 10))}"
+                                onchange="window.quickUpdateLeadFieldV833('${esc(lid)}', { followupDate: this.value })" />
+                            </div>
+                            <div class="smyk12120-lead-action-bar">
+                              <button type="button" class="btn700 btn700-blue" style="padding:5px 10px;font-size:11.5px;" onclick="window.openLead360TimelineDrawerV730('${esc(lid)}','${esc(nm)}','${esc(crs)}','${esc(br)}')">🕒 360 Timeline (${l.timelineCount || 3})</button>
+                              <button type="button" class="btn700 btn700-violet" style="padding:5px 10px;font-size:11.5px;" onclick="window.launchLeadAiVoiceCallV730('${esc(lid)}','${esc(nm)}','${esc(crs)}','${esc(br)}')">🎙️ AI Pitch</button>
+                              <button type="button" class="btn700 btn700-soft" style="padding:5px 10px;font-size:11.5px;" onclick="window.openLeadInlineNoteEditorV833('${esc(lid)}','${esc(nm)}','${esc(l.counselor || '')}')">✏️ Note</button>
+                              <button type="button" class="btn700 btn700-amber" style="padding:5px 10px;font-size:11.5px;" onclick="window.convertLeadToAdmissionV833('${esc(lid)}','${esc(nm)}','${esc(crs)}','${esc(br)}')">➕ Admit</button>
+                            </div>
+                          </div>
+                        </div>
+                      </td>
+                    </tr>`;
                 }).join('')}
               </tbody>
             </table>
@@ -7838,10 +7841,32 @@ async function renderInfraStage(stage) {
     return renderActiveStage();
   };
 
+  window.toggleExpandLeadRowV12120 = function (leadId) {
+    const prev = STATE.expandedLeadIdV12120 || '';
+    const next = (prev === leadId) ? '' : leadId;
+    STATE.expandedLeadIdV12120 = next;
+    const stageRoot = document.getElementById('smyk700AppleOsStage') || document;
+    const tbl = stageRoot.querySelector('table[data-v12120-compact-leads="1"]');
+    if (!tbl) return;
+    tbl.querySelectorAll('tr.smyk12120-lead-row').forEach(r => {
+      const rid = r.getAttribute('data-lead-row-id');
+      const openNow = Boolean(next && rid === next);
+      r.classList.toggle('is-expanded', openNow);
+      const chev = r.querySelector('.smyk12120-lead-chev');
+      if (chev) chev.textContent = openNow ? '▾' : '▸';
+    });
+    tbl.querySelectorAll('tr.smyk12120-lead-detail-row').forEach(dr => {
+      const did = dr.getAttribute('data-lead-detail-for');
+      dr.style.display = (next && did === next) ? 'table-row' : 'none';
+    });
+  };
+
   window.resetLeadsFiltersV833 = function () {
+    const canAll = Boolean(STATE.bootstrap && STATE.bootstrap.viewer && STATE.bootstrap.viewer.canViewAllBranches);
     STATE.leadsSearchQ = '';
     STATE.leadsQueueFilter = 'ALL';
-    STATE.leadsFiltersV833 = { q: '', queue: 'ALL', branch: 'ALL', source: 'ALL', category: 'ALL', stage: 'ALL', counselor: 'ALL', scoreBand: 'ALL', batchMode: 'ALL', lens: 'WE', sortBy: 'NEWEST', page: 1, pageSize: 25 };
+    STATE.expandedLeadIdV12120 = '';
+    STATE.leadsFiltersV833 = { q: '', queue: 'ALL', branch: canAll ? 'BRAND_OWNED_27' : 'ALL', source: 'ALL', category: 'ALL', stage: 'ALL', counselor: 'ALL', scoreBand: 'ALL', batchMode: 'ALL', lens: 'WE', sortBy: 'NEWEST', page: 1, pageSize: 25 };
     return renderActiveStage();
   };
 
@@ -9694,40 +9719,155 @@ async function renderInfraStage(stage) {
   // SAMYAK v7.5.1 — ALL 12 OPERATIONAL FORMS (RIGHT WIDGET + STUDENT AREA),
   // CERTIFICATES COMMAND CENTER, & LAST-30-DAYS + ALL-UNSETTLED SUBMITTED FORMS
   // =========================================================================
+  const CANONICAL_PAYMENT_MODES_V12120 = [
+    'Cash',
+    'UPI',
+    'PayTM QR Code',
+    'Bank Transfer',
+    'Card',
+    'ByLoan / NBFC',
+    'Cheque',
+    'Razorpay Link',
+    'Razorpay Dynamic UPI QR',
+    'PayTM QR Code Machine',
+    'PayTM Card Swipe Machine',
+    'Online @ 9772271081',
+    'Online @ 7413895777',
+    'ICICI Samyak A/C Transfer',
+    'IDFC Bank A/C Transfer',
+    'HDFC Bank A/C Transfer'
+  ];
+  const CANONICAL_CASH_CUSTODIANS_V12120 = [
+    'Branch Cash Safe / Pending Settlement',
+    'Zahid',
+    'Ankit',
+    'Anand',
+    'Shankar',
+    'Rakesh',
+    'Direct Bank CDM Deposit',
+    'Branch Head / Center Manager'
+  ];
+  window.SAMYAK_CANONICAL_FORM_INVENTORY_V12120 = {
+    NEW_ADMISSION: {
+      topStrip: ['photoPrefillUpload', 'leadAutofill'],
+      sectionA: ['branch', 'studentName', 'mobile', 'course', 'netTotalFeeRs', 'paidNowRs', 'nextDueDate', 'feeReceivingDate', 'mode', 'cashGivenTo', 'utrNo', 'receiptNo', 'counselingBy', 'leadSource'],
+      sectionB: ['fatherName', 'secondaryMobile', 'studentEmail', 'dob', 'gender', 'qualification', 'address', 'batchSlot', 'assignedFaculty', 'casteCategory', 'remarks'],
+      attachments: ['paymentScreenshotDataUrl', 'receiptScanDataUrl', 'admissionFormScanDataUrl']
+    },
+    DUE_RECEIPT: {
+      required: ['enrolmentId', 'branch', 'studentName', 'course', 'feeReceivingDate', 'paidNowRs', 'mode', 'cashGivenTo', 'utrNo', 'nextDueDate', 'receiptNo', 'remarks'],
+      attachments: ['paymentScreenshotDataUrl', 'receiptScanDataUrl']
+    },
+    CASH_SETTLEMENT: {
+      required: ['branch', 'settlementChannel', 'custodianOrBank', 'paidNowRs', 'settlementDate', 'utrOrReceiptNo', 'remarks'],
+      attachments: ['billOrSlipDataUrl']
+    },
+    CENTER_EXPENSE: {
+      required: ['branch', 'expenseCategory', 'vendorName', 'paidNowRs', 'expenseDate', 'remarks'],
+      attachments: ['billOrSlipDataUrl']
+    }
+  };
+
+  // v12.1.20 Global Active-Panel Resolver (defined top-level so Forms never falls back to a hidden cached panel!)
+  window.getActiveStudentBodyElV12117 = function () {
+    const stageRoot = document.getElementById('smyk700AppleOsStage');
+    if (stageRoot) {
+      const panels = Array.from(stageRoot.querySelectorAll('.smyk1137-view-panel'));
+      const vis = panels.find(p => {
+        try {
+          const cs = window.getComputedStyle ? window.getComputedStyle(p) : null;
+          return (!cs || cs.display !== 'none') && p.style.display !== 'none';
+        } catch (_e) {
+          return p.style && p.style.display !== 'none';
+        }
+      }) || panels.find(p => p.style && p.style.display === 'block');
+      if (vis) {
+        const inner = vis.querySelector('#smyk700StudentBody') || vis.querySelector('[data-smyk-forms-host="1"]');
+        if (inner) return inner;
+      }
+    }
+    return document.getElementById('smyk700StudentBody') || stageRoot;
+  };
+
+  window.getActiveFormsScopeRootV12120 = function () {
+    const stageRoot = document.getElementById('smyk700AppleOsStage');
+    if (stageRoot) {
+      const panels = Array.from(stageRoot.querySelectorAll('.smyk1137-view-panel'));
+      const vis = panels.find(p => {
+        try {
+          const cs = window.getComputedStyle ? window.getComputedStyle(p) : null;
+          return (!cs || cs.display !== 'none') && p.style.display !== 'none';
+        } catch (_e) {
+          return p.style && p.style.display !== 'none';
+        }
+      });
+      if (vis) {
+        const host = vis.querySelector('[data-smyk-forms-host="1"]') || vis.querySelector('#smyk700StudentBody');
+        if (host) return host;
+      }
+    }
+    return document.querySelector('[data-smyk-forms-host="1"]') || document.getElementById('smyk700StudentBody') || document;
+  };
+
   const FORMS_META_FALLBACK_V751 = [
     {
-      id: 'NEW_ADMISSION', shortLabel: 'New Admission', title: 'New Student Admission', icon: '🎓', accent: '#2563eb', badge: 'Instant Enrol ID', visibleToPartner: true,
-      desc: 'Enroll a new student and record initial fee receipt instantly.',
+      id: 'NEW_ADMISSION', shortLabel: 'New Admission', title: 'New Student Admission', icon: '🎓', accent: '#2563eb', badge: 'Canonical SSOT + AI Prefill', visibleToPartner: true,
+      hasPhotoPrefillStrip: true, hasLeadAutofillStrip: true,
+      desc: 'Complete canonical Admissions-2026 & 2026 Fees form — Photo-First AI Prefill, Lead Autofill, dynamic Cash Given To / UTR switching, and instant PostgreSQL SSOT write-through.',
       fields: [
-        { key: 'branch', label: 'Branch', type: 'branch', required: true },
-        { key: 'studentName', label: 'Student Full Name', type: 'text', required: true, placeholder: 'Enter full student name' },
-        { key: 'mobile', label: 'Primary Mobile (10-digit)', type: 'tel', required: true, placeholder: '10-digit mobile number' },
-        { key: 'course', label: 'Course', type: 'course', required: true },
-        { key: 'netTotalFeeRs', label: 'Net Agreed Total Fee (₹)', type: 'number', required: true, placeholder: 'e.g. 25000' },
-        { key: 'paidNowRs', label: 'Fees Received Today (₹)', type: 'number', required: true, placeholder: 'e.g. 5000' },
-        { key: 'mode', label: 'Payment Mode', type: 'select', required: true, options: ['Cash', 'PayTM QR Code', 'UPI / Online', 'Razorpay Link', 'Bank Transfer / NEFT', 'Card'] },
-        { key: 'receiptNo', label: 'Colored Physical Receipt Number (Mandatory for Brand-Owned)', type: 'text', required: false, requiredForBrandOwned: true, placeholder: 'Mandatory printed colored receipt # for Brand-Owned' },
-        { key: 'casteCategory', label: 'Caste Category (Optional)', type: 'select', required: false, options: ['', 'General', 'OBC', 'SC', 'ST', 'EWS', 'MBC', 'SBC', 'Minority', 'Other'] },
-        { key: 'remarks', label: 'Remarks', type: 'text', required: false, placeholder: 'Optional notes' }
+        // Section A — Mandatory Admission & Fee Core
+        { key: 'branch', section: 'A', label: 'Branch', type: 'branch', required: true },
+        { key: 'studentName', section: 'A', label: 'Student Full Name', type: 'text', required: true, placeholder: 'Enter full student name' },
+        { key: 'mobile', section: 'A', label: 'Primary Mobile (10-digit)', type: 'tel', required: true, placeholder: '10-digit mobile number' },
+        { key: 'course', section: 'A', label: 'Course', type: 'course', required: true },
+        { key: 'netTotalFeeRs', section: 'A', label: 'Net Agreed Total Fee (₹)', type: 'number', required: true, placeholder: 'e.g. 25000' },
+        { key: 'paidNowRs', section: 'A', label: 'Fees Received Today (₹)', type: 'number', required: true, placeholder: 'e.g. 5000' },
+        { key: 'nextDueDate', section: 'A', label: 'Next Due Date', type: 'date', required: false, requiredWhenBalanceGtZero: true },
+        { key: 'feeReceivingDate', section: 'A', label: 'Payment / Fee Receiving Date', type: 'date', required: true, defaultTodayIst: true },
+        { key: 'mode', section: 'A', label: 'Payment Mode', type: 'select', required: true, options: CANONICAL_PAYMENT_MODES_V12120 },
+        { key: 'cashGivenTo', section: 'A', label: 'Cash Given To', type: 'select', required: false, showForCashOnly: true, requiredForCash: true, options: CANONICAL_CASH_CUSTODIANS_V12120 },
+        { key: 'utrNo', section: 'A', label: 'UTR / Transaction Reference', type: 'text', required: false, hideForCash: true, requiredForNonCash: true, placeholder: '12-digit UTR / Bank Ref / UPI Txn ID' },
+        { key: 'receiptNo', section: 'A', label: 'Colored Physical Receipt Number', type: 'text', required: false, requiredForBrandOwned: true, waivedForRazorpay: true, placeholder: 'Mandatory printed colored receipt # for Brand-Owned' },
+        { key: 'counselingBy', section: 'A', label: 'Counselor Name / Admission Done By', type: 'staff_all', required: true, autoDefaultViewer: true },
+        { key: 'leadSource', section: 'A', label: 'Lead Source', type: 'select', required: true, options: ['Walk-In Center', 'Meritto CRM', 'Google Maps / Search', 'Student Referral', 'Website Inquiry', 'Instagram / Meta', 'JustDial', 'IVR Helpline 9.105.106.105', 'Franchise / Partner Referral'] },
+        { key: 'ssTotalValueRs', section: 'A', label: 'Payment SS Total Value (₹) (Optional Split)', type: 'number', required: false, hideForCash: true, placeholder: 'Optional total SS ₹ if splitting' },
+        // Section B — Complete Student & Academic Details (Always Visible)
+        { key: 'fatherName', section: 'B', label: 'Father / Parent Name', type: 'text', required: false, placeholder: 'Father / Guardian full name' },
+        { key: 'secondaryMobile', section: 'B', label: 'Parent Mobile (10-digit)', type: 'tel', required: false, placeholder: '10-digit parent mobile' },
+        { key: 'studentEmail', section: 'B', label: 'Email ID', type: 'email', required: false, placeholder: 'student@gmail.com' },
+        { key: 'dob', section: 'B', label: 'Date of Birth', type: 'date', required: false },
+        { key: 'gender', section: 'B', label: 'Gender', type: 'select', required: false, options: ['', 'Male', 'Female', 'Other'] },
+        { key: 'qualification', section: 'B', label: 'Qualification', type: 'select', required: false, options: ['', '10th', '12th', 'Graduate', 'Post Graduate', 'Diploma / B.Tech', 'Working Professional', 'Other'] },
+        { key: 'address', section: 'B', label: 'Residential Address', type: 'text', required: false, placeholder: 'House / Street / Locality / City' },
+        { key: 'batchSlot', section: 'B', label: 'Batch Timing', type: 'select', required: false, options: ['Morning (8 AM – 12 PM)', 'Afternoon (12 PM – 4 PM)', 'Evening (4 PM – 8 PM)', 'Weekend / Hybrid'] },
+        { key: 'assignedFaculty', section: 'B', label: 'Assigned Faculty', type: 'faculty_optional', required: false },
+        { key: 'casteCategory', section: 'B', label: 'Caste Category (Optional)', type: 'select', required: false, options: ['', 'General', 'OBC', 'SC', 'ST', 'EWS', 'MBC', 'SBC', 'Minority', 'Other'] },
+        { key: 'remarks', section: 'B', label: 'Remarks', type: 'text', required: false, placeholder: 'Optional notes' }
       ]
     },
     {
-      id: 'DUE_RECEIPT', shortLabel: 'Due Fee Receipt', title: 'Due Installment Fee Receipt', icon: '💰', accent: '#059669', badge: 'Live Balance Sync', visibleToPartner: true,
-      desc: 'Collect pending student installment and sync balance immediately.',
+      id: 'DUE_RECEIPT', shortLabel: 'Due Fee Receipt', title: 'Due Fee Receipt', icon: '💰', accent: '#059669', badge: 'Live SSOT Balance Sync', visibleToPartner: true,
+      needsStudentPrefill: true,
+      desc: 'Search by Enrollment ID or Mobile (auto-loads live canonical_balance_due from Gate 138A SSOT); Cash shows Cash Given To, Online shows UTR + Proof.',
       hiddenFieldsR128: ['addedBy', 'addingBy', 'counselingBy', 'motivatedBy'],
       fields: [
-        { key: 'enrolmentId', label: 'Student Enrolment ID', type: 'enrolment_lookup', required: true, placeholder: '2609-22018' },
+        { key: 'enrolmentId', label: 'Student / Enrollment Search', type: 'enrolment_lookup', required: true, placeholder: '2612-21005 or 10-digit Mobile' },
         { key: 'branch', label: 'Branch', type: 'branch', required: true },
         { key: 'studentName', label: 'Student Name', type: 'text', required: true, placeholder: 'Auto-filled from ID' },
         { key: 'course', label: 'Course', type: 'course', required: true },
-        { key: 'paidNowRs', label: 'Amount Paid Today (₹)', type: 'number', required: true, placeholder: 'Enter collected amount' },
-        { key: 'mode', label: 'Payment Mode', type: 'select', required: true, options: ['Cash', 'PayTM QR Code', 'UPI / Online', 'Razorpay Link', 'Bank Transfer / NEFT', 'Card'] },
-        { key: 'receiptNo', label: 'Colored Physical Receipt Number (Mandatory for Brand-Owned)', type: 'text', required: false, requiredForBrandOwned: true, placeholder: 'Mandatory printed colored receipt #' },
+        { key: 'feeReceivingDate', label: 'Fee Receiving Date', type: 'date', required: true, defaultTodayIst: true },
+        { key: 'paidNowRs', label: 'Fees Received Today (₹)', type: 'number', required: true, placeholder: 'Enter collected amount' },
+        { key: 'mode', label: 'Payment Mode', type: 'select', required: true, options: CANONICAL_PAYMENT_MODES_V12120 },
+        { key: 'cashGivenTo', label: 'Cash Given To', type: 'select', required: false, showForCashOnly: true, requiredForCash: true, options: CANONICAL_CASH_CUSTODIANS_V12120 },
+        { key: 'utrNo', label: 'UTR / Transaction Reference', type: 'text', required: false, hideForCash: true, requiredForNonCash: true, placeholder: '12-digit UTR / Ref' },
+        { key: 'nextDueDate', label: 'Next Due Date', type: 'date', required: false },
+        { key: 'receiptNo', label: 'Colored Physical Receipt Number', type: 'text', required: false, requiredForBrandOwned: true, waivedForRazorpay: true, placeholder: 'Mandatory printed colored receipt #' },
+        { key: 'ssTotalValueRs', label: 'Payment SS Total Value (₹) (Optional Split)', type: 'number', required: false, hideForCash: true, placeholder: 'Optional total SS ₹ if splitting' },
         { key: 'remarks', label: 'Remarks', type: 'text', required: false, placeholder: 'Optional notes' }
       ]
     },
-    { id: 'CASH_SETTLEMENT', shortLabel: 'Cash Settlement', title: 'Cash Settlement & Note Counter', icon: '💵', accent: '#d97706', badge: 'Cash Deposit', visibleToPartner: false, hasNoteCounter: true, fields: [{ key: 'branch', label: 'Branch', type: 'branch', required: true }, { key: 'paidNowRs', label: 'Cash Settled Amount (₹)', type: 'number', required: true }, { key: 'remarks', label: 'Deposit / Custodian Remarks', type: 'text', required: false }] },
-    { id: 'CENTER_EXPENSE', shortLabel: 'Center Expense', title: 'Center Expense Voucher', icon: '🧾', accent: '#dc2626', badge: 'Branch Expense', visibleToPartner: false, fields: [{ key: 'branch', label: 'Center / Branch (Default)', type: 'branch', required: true }, { key: 'paidFromBranch', label: 'Paid From Branch (Cash Source — WISH-153783)', type: 'branch', required: false }, { key: 'expenseForBranch', label: 'Expense For Branch (Beneficiary Center — WISH-153783)', type: 'branch', required: false }, { key: 'paidNowRs', label: 'Expense Amount (₹)', type: 'number', required: true }, { key: 'remarks', label: 'Expense Narration', type: 'text', required: true }] },
+    { id: 'CASH_SETTLEMENT', shortLabel: 'Cash Settlement', title: 'Cash Settlement & Note Counter', icon: '💵', accent: '#d97706', badge: 'Cash Deposit', visibleToPartner: false, hasNoteCounter: true, fields: [{ key: 'branch', label: 'Branch', type: 'branch', required: true }, { key: 'settlementChannel', label: 'Settlement Channel', type: 'select', required: true, options: ['Bank Cash Deposit Slip', 'Handover to Authorized Cash Custodian', 'Petty Cash Approved Offset'] }, { key: 'custodianOrBank', label: 'Custodian / Recipient', type: 'select', required: true, options: ['Official Bank Deposit (CDM / Branch)', 'Zahid', 'Anand', 'Ankit', 'Rakesh', 'Shankar', 'Krishna', 'Sarwar', 'Dev', 'Ajit'] }, { key: 'paidNowRs', label: 'Cash Settled Amount (₹)', type: 'number', required: true }, { key: 'settlementDate', label: 'Settlement Date', type: 'date', required: true, defaultTodayIst: true }, { key: 'utrOrReceiptNo', label: 'Deposit Slip / Ack Reference No.', type: 'text', required: true }, { key: 'remarks', label: 'Deposit / Custodian Remarks', type: 'text', required: false }] },
+    { id: 'CENTER_EXPENSE', shortLabel: 'Center Expense', title: 'Center Expense Voucher', icon: '🧾', accent: '#dc2626', badge: 'Branch Expense', visibleToPartner: false, fields: [{ key: 'branch', label: 'Branch', type: 'branch', required: true }, { key: 'expenseCategory', label: 'Expense Head', type: 'select', required: true, options: ['Electricity/Internet', 'Water', 'Mobile Recharge', 'Printing/Stationery', 'Stationery', 'Utility Items', 'Cleaner/Office Boy Salary', 'Reward', 'Fees Refund'] }, { key: 'vendorName', label: 'Custodian / Recipient / Vendor', type: 'text', required: false }, { key: 'paidNowRs', label: 'Expense Amount (₹)', type: 'number', required: true }, { key: 'expenseDate', label: 'Expense Date', type: 'date', required: true, defaultTodayIst: true }, { key: 'utrOrReceiptNo', label: 'Bill / Invoice / UTR Ref (Optional)', type: 'text', required: false }, { key: 'remarks', label: 'Remarks / Expense Narration', type: 'text', required: true }, { key: 'paidFromBranch', label: 'Paid From Branch (Optional Cross-Branch)', type: 'branch', required: false, optionalCrossBranch: true }, { key: 'expenseForBranch', label: 'Expense For Branch (Optional Cross-Branch)', type: 'branch', required: false, optionalCrossBranch: true }] },
     { id: 'CERTIFICATE_CCF', shortLabel: 'Certificate & CCF', title: 'Samyak Internationally Valid Certificate & CCF', icon: '🏅', accent: '#0d9488', badge: '₹0-Due Verified', visibleToPartner: true, fields: [{ key: 'enrolmentId', label: 'Student Enrolment ID', type: 'enrolment_lookup', required: true }, { key: 'branch', label: 'Branch', type: 'branch', required: true }, { key: 'studentName', label: 'Student Name', type: 'text', required: true }, { key: 'course', label: 'Course', type: 'course', required: true }] },
     { id: 'BRAND_GOVT_EXAM', shortLabel: 'Brand / Govt Exam', title: 'Brand & Govt Exam (NSDC / Tally / NIELIT / RKCL)', icon: '🏛️', accent: '#7c3aed', badge: 'Global Credentials', visibleToPartner: true, fields: [{ key: 'enrolmentId', label: 'Student Enrolment ID', type: 'enrolment_lookup', required: true }, { key: 'branch', label: 'Branch', type: 'branch', required: true }, { key: 'studentName', label: 'Student Name', type: 'text', required: true }, { key: 'course', label: 'Exam / Course', type: 'course', required: true }] },
     { id: 'BRANCH_BATCH_TRANSFER', shortLabel: 'Student Transfer', title: 'Branch / Batch / Course Transfer', icon: '🔀', accent: '#0284c7', badge: 'Zero Fee Loss', visibleToPartner: true, fields: [{ key: 'enrolmentId', label: 'Student Enrolment ID', type: 'enrolment_lookup', required: true }, { key: 'branch', label: 'Current Branch', type: 'branch', required: true }, { key: 'targetBranch', label: 'Target Branch', type: 'branch', required: true }, { key: 'remarks', label: 'Transfer Reason', type: 'text', required: true }] },
@@ -9853,11 +9993,13 @@ async function renderInfraStage(stage) {
     STATE.v751.prefillStudentId = optEnrolmentId || '';
     STATE.v751.prefilledStudent = null;
     STATE.v751.formResetNonce = Date.now();
-    // v12.1.17 Stale-DOM Fix: Synchronously unmount/clear ACTIVE visible form container & render the newly clicked form directly!
-    const bodyEl = (typeof window.getActiveStudentBodyElV12117 === 'function')
-      ? window.getActiveStudentBodyElV12117()
-      : document.getElementById('smyk700StudentBody');
-    const alreadyInForms = (STATE.activeTab === 'STUDENTS' && STATE.subTab && STATE.subTab.STUDENTS === 'ALL_FORMS');
+    // v12.1.20 Single-Owner Switcher: If the active visible panel already mounts [data-smyk-forms-layout="1"], switch synchronously in-place!
+    const bodyEl = window.getActiveStudentBodyElV12117();
+    const alreadyInForms = (STATE.activeTab === 'STUDENTS' && STATE.subTab && STATE.subTab.STUDENTS === 'ALL_FORMS') || STATE.activeTab === 'FORMS';
+    if (alreadyInForms && bodyEl && bodyEl.querySelector('[data-smyk-forms-layout="1"]') && typeof window.switchOperationalFormInPlaceV12120 === 'function') {
+      window.switchOperationalFormInPlaceV12120(targetId, bodyEl, (STATE.bootstrap && STATE.bootstrap.viewer) || { email: STATE.email }, STATE.bootstrap || {});
+      return;
+    }
     if (alreadyInForms && bodyEl && typeof window.renderAllFormsStudioV751 === 'function') {
       bodyEl.innerHTML = '';
       const viewer = (STATE.bootstrap && STATE.bootstrap.viewer) || { email: STATE.email };
@@ -10007,20 +10149,20 @@ async function renderInfraStage(stage) {
   function getAttachmentSlotsForFormV760(formId) {
     if (formId === 'NEW_ADMISSION') {
       return [
-        { key: 'paymentScreenshotDataUrl', title: '1. Payment Screenshot (SS)', hint: 'Mandatory for UPI / QR / Online / Bank modes', reqNonCash: true },
-        { key: 'receiptScanDataUrl', title: '2. Scanned Coloured Receipt Copy (Optional)', hint: 'Optional physical receipt photo/scan', reqBrandOwned: false },
-        { key: 'admissionFormScanDataUrl', title: '3. Signed Physical Admission Form', hint: 'Signed student form scan / photo', reqBrandOwned: false }
+        { key: 'paymentScreenshotDataUrl', title: '1. Payment Proof Screenshot Upload', hint: 'Mandatory for UPI / QR / Online / Bank / Card modes (hidden for Cash)', reqNonCash: true, showForNonCashOnly: true },
+        { key: 'receiptScanDataUrl', title: '2. Colored Physical Receipt Scan', hint: 'Mandatory for Brand-Owned (auto-waived for verified Razorpay)', reqBrandOwned: true, waivedForRazorpay: true },
+        { key: 'admissionFormScanDataUrl', title: '3. Physical Admission Form Photo Attachment (Camera / Gallery)', hint: 'Signed physical admission form scan / camera photo', reqBrandOwned: false }
       ];
     }
     if (formId === 'DUE_RECEIPT') {
       return [
-        { key: 'paymentScreenshotDataUrl', title: '1. Payment Screenshot (SS) (Optional)', hint: 'Optional: attach payment screenshot or UPI confirmation', reqNonCash: false },
-        { key: 'receiptScanDataUrl', title: '2. Colored Receipt Copy (Optional)', hint: 'Optional physical / printed receipt scan', reqBrandOwned: false }
+        { key: 'paymentScreenshotDataUrl', title: '1. Payment Proof Screenshot Upload', hint: 'Mandatory for UPI / QR / Online / Bank modes (hidden for Cash)', reqNonCash: true, showForNonCashOnly: true },
+        { key: 'receiptScanDataUrl', title: '2. Colored Physical Receipt Scan', hint: 'Mandatory for Brand-Owned (auto-waived for verified Razorpay)', reqBrandOwned: true, waivedForRazorpay: true }
       ];
     }
     if (formId === 'CASH_SETTLEMENT' || formId === 'CENTER_EXPENSE') {
       return [
-        { key: 'billOrSlipDataUrl', title: formId === 'CASH_SETTLEMENT' ? 'Bank Deposit Slip / Custodian Voucher (Optional)' : 'Expense Bill / Receipt Photo (Optional)', hint: 'Optional supporting voucher scan/photo', reqAlways: false }
+        { key: 'billOrSlipDataUrl', title: formId === 'CASH_SETTLEMENT' ? 'Bank Deposit Slip / Custodian Proof Photo' : 'Expense Bill / Receipt Proof Photo', hint: 'Camera / Gallery scan of deposit slip, voucher, or bill', reqAlways: false }
       ];
     }
     if (formId === 'CERTIFICATE_CCF' || formId === 'DATA_FEE_CORRECTION') {
@@ -10070,21 +10212,409 @@ async function renderInfraStage(stage) {
       : '';
   };
 
+  window.handleAdmissionPhotoPrefillV12120 = function (inputEl) {
+    const file = inputEl && inputEl.files && inputEl.files[0];
+    if (!file) return;
+    if (typeof window.handleFormAttachmentFileV760 === 'function') {
+      window.handleFormAttachmentFileV760('admissionFormScanDataUrl', inputEl);
+    }
+    const scope = window.getActiveFormsScopeRootV12120();
+    const stEl = (scope && scope.querySelector('#smyk12120PhotoPrefillStatus')) || document.getElementById('smyk12120PhotoPrefillStatus');
+    if (stEl) {
+      stEl.innerHTML = `<span style="color:#059669;font-weight:800;">✓ Scan attached (${esc(file.name)}) · Photo linked to Admission Form &amp; ready for quick entry</span>`;
+    }
+    toast('📸 Physical form / receipt scan attached to admission record!');
+  };
+
+  window.hydrateLeadAutofillOptionsV12120 = async function (scopeRoot) {
+    const scope = scopeRoot || window.getActiveFormsScopeRootV12120();
+    const dl = (scope && scope.querySelector('#smyk12120LeadsDatalist')) || document.getElementById('smyk12120LeadsDatalist');
+    if (!dl) return;
+    if (!Array.isArray(STATE._v12120LeadAutofillCache) || STATE._v12120LeadAutofillCache.length === 0) {
+      try {
+        const res = await apiGet('/api/v70/leads?pageSize=40&sortBy=NEWEST', 'leads_autofill_12120');
+        STATE._v12120LeadAutofillCache = (res && Array.isArray(res.items)) ? res.items : [];
+      } catch (_eLf) {
+        STATE._v12120LeadAutofillCache = [];
+      }
+    }
+    const list = STATE._v12120LeadAutofillCache || [];
+    dl.innerHTML = list.map(l => {
+      const lid = String(l.leadId || l.id || '').trim();
+      const nm = String(l.name || l.studentName || '').trim();
+      const crs = String(l.course || '').trim();
+      const mob = String(l.mobileMasked || l.phone || '').trim();
+      return `<option value="${esc(`${lid} · ${nm} · ${crs} (${mob})`)}"></option>`;
+    }).join('');
+  };
+
+  window.applyLeadAutofillToAdmissionV12120 = function () {
+    const scope = window.getActiveFormsScopeRootV12120();
+    const inp = (scope && scope.querySelector('#smyk12120LeadAutofillInput')) || document.getElementById('smyk12120LeadAutofillInput');
+    const raw = String((inp && inp.value) || '').trim();
+    if (!raw) return toast('Pick or type a Lead ID / Student Name to autofill.', 'info');
+    const list = STATE._v12120LeadAutofillCache || STATE._lastLeadsPageItemsV833 || [];
+    const rawLow = raw.toLowerCase();
+    const leadIdPart = raw.split('·')[0].trim().toLowerCase();
+    const hit = list.find(l => {
+      const lid = String(l.leadId || l.id || '').toLowerCase();
+      const nm = String(l.name || l.studentName || '').toLowerCase();
+      return (leadIdPart && lid === leadIdPart) || (nm && rawLow.includes(nm));
+    });
+    if (!hit) return toast('No matching active lead found in dropdown cache.', 'warn');
+    const setF = (key, val) => {
+      if (!val) return;
+      const el = (scope && scope.querySelector('#smyk751Field_' + key)) || document.getElementById('smyk751Field_' + key);
+      if (el) {
+        el.value = val;
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+    };
+    setF('studentName', hit.name || hit.studentName || '');
+    const mob10 = String(hit.mobileFull || hit.mobile10 || hit.mobile || '').replace(/\D/g, '').slice(-10);
+    if (mob10.length === 10) setF('mobile', mob10);
+    setF('branch', hit.branch || '');
+    setF('course', hit.course || '');
+    if (hit.source) setF('leadSource', hit.source);
+    toast(`⚡ Autofilled from Lead ${hit.leadId || hit.id}: ${hit.name || hit.studentName}`);
+  };
+
+  function buildSingleFormFieldHtmlV12120(fld, activeDef, ctx) {
+    const { bs, branches, defaultBranch, courses, viewer, todayIst } = ctx;
+    const fid = 'smyk751Field_' + fld.key;
+    const reqStar = (fld.required || fld.requiredForCash) ? '<span class="smyk12120-req-star" style="color:#dc2626;">*</span>' : '';
+    const dueDynBadge = fld.requiredWhenBalanceGtZero
+      ? ' <span data-next-due-req="1" style="color:#dc2626;font-size:10.5px;font-weight:800;display:none;">* (Balance &gt; ₹0)</span>'
+      : '';
+    const rzpWaiverBadge = fld.waivedForRazorpay
+      ? ' <span data-rzp-waiver-badge="1" style="color:#059669;font-size:10.5px;font-weight:800;display:none;">(Waived for Verified Razorpay)</span>'
+      : '';
+    const afTag = fld.autoFetchBadge
+      ? `<span class="smyk860-autofetch-tag ${fld.editableOnPrefill ? 'editable' : ''}">${esc(fld.autoFetchBadge)}</span>`
+      : '';
+    const secHdr = fld.sectionHeaderBefore
+      ? `<div class="smyk860-form-section-hdr"><span>🏦 ${esc(fld.sectionHeaderBefore)}</span><span style="font-size:11px;font-weight:700;opacity:0.92;">3, 6, 9 &amp; 12 Months as per Course</span></div>`
+      : '';
+
+    if (fld.type === 'enrolment_lookup') {
+      return `${secHdr}
+        <div data-field-wrap="${esc(fld.key)}" style="display:flex;flex-direction:column;gap:4px;min-width:0;max-width:100%;box-sizing:border-box;">
+          <label for="${fid}" style="font-size:12px;font-weight:800;color:var(--text-primary,#334155);">${esc(fld.label)} ${reqStar}</label>
+          <div class="smyk1218-enrol-fetch-wrap" style="display:flex;gap:8px;width:100%;min-width:0;align-items:center;">
+            <input id="${fid}" class="filter700-input" style="flex:1;min-width:0;width:100%;box-sizing:border-box;" value="${esc(STATE.v751.prefillStudentId)}" placeholder="${esc(fld.placeholder || '2612-21005')}" onkeydown="if(event.key==='Enter'){event.preventDefault();window.lookupStudentForFormV751();}" onblur="if(this.value&&this.value.trim().length>=5&&'${esc(activeDef.id)}'==='STUDENT_LOAN_NBFC'){window.lookupStudentForFormV751(this.value.trim());}"/>
+            <button type="button" id="smyk1218AutoFetchBtn" class="btn700 btn700-blue" style="flex-shrink:0;white-space:nowrap;padding:7px 11px;font-size:12px;" onclick="window.lookupStudentForFormV751()">🔍 Auto Fetch</button>
+          </div>
+        </div>`;
+    }
+    if (fld.type === 'branch') {
+      const isAllBranchPick = fld.key === 'targetBranch' || fld.key === 'paidFromBranch' || fld.key === 'expenseForBranch' || activeDef.id === 'STAFF_ONBOARDING';
+      const branchOpts = isAllBranchPick ? ((bs && bs.allBranchesList && bs.allBranchesList.length) ? bs.allBranchesList : branches) : branches;
+      const forceBlankOnb = (activeDef.id === 'STAFF_ONBOARDING' && (fld.key === 'branch' || fld.noAutoDefault)) || Boolean(fld.optionalCrossBranch);
+      const selectedBr = forceBlankOnb ? '' : defaultBranch;
+      return `${secHdr}
+        <div data-field-wrap="${esc(fld.key)}" style="display:flex;flex-direction:column;gap:4px;min-width:0;max-width:100%;box-sizing:border-box;">
+          <label for="${fid}" style="font-size:12px;font-weight:800;color:var(--text-primary,#334155);">${esc(fld.label)} ${reqStar}${afTag}</label>
+          <select id="${fid}" class="filter700-select" style="width:100%;min-width:0;max-width:100%;box-sizing:border-box;" onchange="if(window.syncBrandOwnedRazorpayOnFeeFormV871)window.syncBrandOwnedRazorpayOnFeeFormV871('${esc(activeDef.id)}')">
+            ${branchOpts.length === 0
+              ? '<option value="">⏳ Loading assigned branches...</option>'
+              : (forceBlankOnb ? '<option value="" selected>— Optional / Select Branch —</option>' : '') + branchOpts.map(b => `<option value="${esc(b)}" ${b === selectedBr ? 'selected' : ''}>${esc(b)}</option>`).join('')}
+          </select>
+        </div>`;
+    }
+    if (fld.type === 'course') {
+      return `
+        <div data-field-wrap="${esc(fld.key)}" style="display:flex;flex-direction:column;gap:4px;min-width:0;max-width:100%;box-sizing:border-box;overflow:hidden;">
+          <label for="${fid}" style="font-size:12px;font-weight:800;color:var(--text-primary,#334155);">${esc(fld.label)} ${reqStar}</label>
+          <input id="${fid}" list="smyk751CoursesDatalist" class="filter700-input smyk1218-course-combo" style="width:100%;min-width:0;max-width:100%;box-sizing:border-box;overflow:hidden;" value="${esc(STATE.v833PrefillCourse || '')}" placeholder="${courses.length ? ('Search or pick from ' + courses.length + ' official Samyak courses...') : 'Search from 398 official Samyak courses...'}" oninput="if(window.renderAdmissionCertFeeAddonV833)window.renderAdmissionCertFeeAddonV833('${esc(activeDef.id)}');window.checkSaturdayLiveGuardsV760('${esc(activeDef.id)}');if(window.refreshSurplusSsPoolPanelV800)window.refreshSurplusSsPoolPanelV800('${esc(activeDef.id)}')" onchange="if(window.renderAdmissionCertFeeAddonV833)window.renderAdmissionCertFeeAddonV833('${esc(activeDef.id)}');window.checkSaturdayLiveGuardsV760('${esc(activeDef.id)}')" />
+          <div id="smyk833AdmissionCertFeeBox"></div>
+        </div>`;
+    }
+    if (fld.type === 'staff_all' || fld.type === 'faculty_optional') {
+      const basePool = fld.type === 'faculty_optional'
+        ? Array.from(new Set([...(STATE.v751.facultiesDropdown || []), ...(STATE.v751.allTeamAndFacultiesDropdown || [])]))
+        : (STATE.v751.allTeamAndFacultiesDropdown || []).slice();
+      const viewerNm = String((viewer && (viewer.displayName || viewer.staffName)) || STATE.realDisplayName || '').trim();
+      let selectedStaff = '';
+      if (fld.autoDefaultViewer && viewerNm) {
+        const hitStaff = basePool.find(o => String(o).toLowerCase() === viewerNm.toLowerCase() || String(o).toLowerCase().includes(viewerNm.toLowerCase()));
+        if (hitStaff) {
+          selectedStaff = hitStaff;
+        } else {
+          basePool.unshift(viewerNm);
+          selectedStaff = viewerNm;
+        }
+      }
+      const emptyLbl = fld.type === 'faculty_optional' ? '— Optional Faculty —' : '— Select Counselor / Staff —';
+      return `
+        <div data-field-wrap="${esc(fld.key)}" style="display:flex;flex-direction:column;gap:4px;min-width:0;max-width:100%;box-sizing:border-box;">
+          <label for="${fid}" style="font-size:12px;font-weight:800;color:var(--text-primary,#334155);">${esc(fld.label)} ${reqStar}</label>
+          <select id="${fid}" data-staff-pool-type="${esc(fld.type)}" class="filter700-select" style="width:100%;min-width:0;max-width:100%;box-sizing:border-box;">
+            <option value="">${emptyLbl}</option>
+            ${basePool.map(o => `<option value="${esc(o)}" ${selectedStaff && o === selectedStaff ? 'selected' : ''}>${esc(o)}</option>`).join('')}
+          </select>
+        </div>`;
+    }
+    if (fld.type === 'select') {
+      return `${secHdr}
+        <div data-field-wrap="${esc(fld.key)}" style="display:flex;flex-direction:column;gap:4px;min-width:0;max-width:100%;box-sizing:border-box;">
+          <label for="${fid}" style="font-size:12px;font-weight:800;color:var(--text-primary,#334155);">${esc(fld.label)} ${reqStar}${afTag}</label>
+          <select id="${fid}" class="filter700-select" style="width:100%;min-width:0;max-width:100%;box-sizing:border-box;" onchange="window.checkSaturdayLiveGuardsV760('${esc(activeDef.id)}');if(window.syncClassicFeeFormModeFieldsV800)window.syncClassicFeeFormModeFieldsV800('${esc(activeDef.id)}')">
+            ${(fld.options || []).map(o => `<option value="${esc(o)}">${esc(o || '— Select —')}</option>`).join('')}
+          </select>
+        </div>`;
+    }
+    const defDate = fld.type === 'date' && (fld.key === 'endDate' || fld.defaultTodayIst) ? todayIst : '';
+    const upperSync = (fld.key === 'borrowerPan' || fld.key === 'ifscCode') ? "this.value=this.value.toUpperCase().replace(/\s+/g,'');" : (fld.key === 'borrowerAadhaarNo' ? "this.value=this.value.replace(/\D/g,'').slice(0,12);" : '');
+    const feeChangeHook = (fld.key === 'netTotalFeeRs' || fld.key === 'paidNowRs') ? `if(window.syncClassicFeeFormModeFieldsV800)window.syncClassicFeeFormModeFieldsV800('${esc(activeDef.id)}');` : '';
+    return `${secHdr}
+      <div data-field-wrap="${esc(fld.key)}" style="display:flex;flex-direction:column;gap:4px;min-width:0;max-width:100%;box-sizing:border-box;">
+        <label for="${fid}" style="font-size:12px;font-weight:800;color:var(--text-primary,#334155);">${esc(fld.label)} ${reqStar}${dueDynBadge}${rzpWaiverBadge}${afTag}</label>
+        <input id="${fid}" type="${esc(fld.type || 'text')}" class="filter700-input" style="width:100%;min-width:0;max-width:100%;box-sizing:border-box;" value="${esc(defDate)}" placeholder="${esc(fld.placeholder || '')}" oninput="${upperSync}${feeChangeHook}window.checkSaturdayLiveGuardsV760('${esc(activeDef.id)}');if(window.refreshSurplusSsPoolPanelV800)window.refreshSurplusSsPoolPanelV800('${esc(activeDef.id)}')" />
+      </div>`;
+  }
+
+  function buildActiveFormPaneHtmlV12120(activeDef, ctx) {
+    const { courses } = ctx;
+    const attSlots = getAttachmentSlotsForFormV760(activeDef.id);
+    const isFeeForm = (activeDef.id === 'NEW_ADMISSION' || activeDef.id === 'DUE_RECEIPT');
+    const filteredFields = (activeDef.fields || []).filter(fld => {
+      // R128: Remove/hide "Adding By", "Counselling By", and "Motivated By" inputs from Due Form UI ONLY (zero sheet column shift!)
+      if (activeDef.id === 'DUE_RECEIPT' && ['addedBy', 'addingBy', 'counselingBy', 'motivatedBy'].includes(fld.key)) {
+        return false;
+      }
+      return true;
+    });
+    const hasSectionAB = activeDef.id === 'NEW_ADMISSION' && filteredFields.some(f => f.section === 'A') && filteredFields.some(f => f.section === 'B');
+    const sectionAFields = hasSectionAB ? filteredFields.filter(f => f.section !== 'B') : filteredFields.filter(f => !f.optionalCrossBranch);
+    const sectionBFields = hasSectionAB ? filteredFields.filter(f => f.section === 'B') : [];
+    const crossBranchOptFields = !hasSectionAB ? filteredFields.filter(f => f.optionalCrossBranch) : [];
+
+    return `
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:10px;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid var(--border-subtle,#e2e8f0);">
+        <div style="min-width:0;flex:1;">
+          <span class="sev710-pill sev710-info" style="font-size:11px;">${esc(activeDef.badge || 'Form')}</span>
+          <h2 data-smyk-form-heading="${esc(activeDef.id)}" style="margin:6px 0 3px;font-size:20px;font-weight:900;overflow-wrap:anywhere;">${activeDef.icon} ${esc(activeDef.title)}</h2>
+          <div style="font-size:12.5px;color:var(--text-secondary,#475569);overflow-wrap:anywhere;">${esc(activeDef.desc || '')}</div>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;flex-shrink:0;">
+          ${activeDef.id === 'CASH_SETTLEMENT' ? `<button type="button" class="btn700 btn700-amber" onclick="window.navV700('STUDENTS','CASH_HISAB')">💵 Full Cash Settlement Passbook →</button>` : ''}
+          <button type="button" class="btn700 btn700-soft" onclick="window.navV700('STUDENTS','SUBMITTED_FORMS')">📋 Submitted Forms (30d) →</button>
+        </div>
+      </div>
+
+      ${activeDef.id === 'NEW_ADMISSION' ? `
+        <div class="smyk12120-top-prefill-strip" data-smyk-top-prefill-strip="1">
+          <div class="smyk12120-prefill-box" data-canonical-strip="photoPrefillUpload">
+            <div style="font-size:12px;font-weight:900;color:var(--text-primary,#1e293b);margin-bottom:4px;">📸 Photo-First AI Prefill Upload (Camera / Gallery)</div>
+            <div style="font-size:11px;color:var(--text-secondary,#64748b);margin-bottom:6px;">Snap or upload physical admission form &amp; fee receipt to attach instantly</div>
+            <input id="smyk12120PhotoPrefillInput" type="file" accept="image/*" capture="environment" class="filter700-input" style="width:100%;min-width:0;max-width:100%;padding:5px 8px;font-size:11.5px;box-sizing:border-box;" onchange="window.handleAdmissionPhotoPrefillV12120(this)" />
+            <div id="smyk12120PhotoPrefillStatus" style="font-size:11px;color:var(--text-secondary,#64748b);margin-top:4px;">Ready for camera or gallery scan</div>
+          </div>
+          <div class="smyk12120-prefill-box" data-canonical-strip="leadAutofill">
+            <div style="font-size:12px;font-weight:900;color:var(--text-primary,#1e293b);margin-bottom:4px;">⚡ Lead Autofill Selector</div>
+            <div style="font-size:11px;color:var(--text-secondary,#64748b);margin-bottom:6px;">Pick an active Lead to autofill Student Name, Mobile, Course &amp; Source</div>
+            <div style="display:flex;gap:6px;width:100%;min-width:0;align-items:center;">
+              <input id="smyk12120LeadAutofillInput" list="smyk12120LeadsDatalist" class="filter700-input" style="flex:1;min-width:0;width:100%;padding:6px 9px;font-size:12px;box-sizing:border-box;" placeholder="Search active lead by name or Lead ID..." />
+              <button type="button" class="btn700 btn700-blue" style="flex-shrink:0;white-space:nowrap;padding:6px 10px;font-size:11.5px;" onclick="window.applyLeadAutofillToAdmissionV12120()">⚡ Autofill</button>
+            </div>
+            <datalist id="smyk12120LeadsDatalist"></datalist>
+          </div>
+        </div>
+      ` : ''}
+
+      <div id="smyk751StudentPrefillBanner"></div>
+
+      ${(activeDef.id === 'CASH_SETTLEMENT' || activeDef.id === 'CENTER_EXPENSE') ? `<div id="smyk790EmbeddedSmartCashHost"></div>` : ''}
+      ${activeDef.hasNoteCounter ? `
+        <div style="background:#fffbeb;border:1px solid #fde68a;border-radius:13px;padding:12px;margin-bottom:14px;box-sizing:border-box;max-width:100%;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px;">
+            <strong style="font-size:13px;color:#92400e;">💵 Physical Cash Denomination Counter</strong>
+            <span style="font-size:14px;font-weight:900;color:#b45309;">Counted Cash: <span id="smyk751NoteSumDisplay">₹0</span></span>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(95px,1fr));gap:8px;">
+            ${[500, 200, 100, 50, 20, 10].map(d => `
+              <label style="font-size:11.5px;font-weight:800;color:#78350f;min-width:0;">₹${d} Notes
+                <input id="smyk751Note_${d}" type="number" min="0" class="filter700-input" style="width:100%;min-width:0;margin-top:3px;padding:6px 8px;box-sizing:border-box;" placeholder="0" oninput="window.recalcCashNotesV751()"/>
+              </label>
+            `).join('')}
+          </div>
+        </div>
+      ` : ''}
+
+      ${hasSectionAB ? `
+        <div class="smyk12120-form-section" data-form-section="A">
+          <div class="smyk12120-sec-hdr">
+            <span>Section A — Mandatory Admission &amp; Fee Core</span>
+            <span style="font-size:11px;font-weight:700;opacity:0.85;">Canonical Admissions-2026 &amp; 2026 Fees SSOT</span>
+          </div>
+          <div class="smyk751-field-grid">
+            ${sectionAFields.map(fld => buildSingleFormFieldHtmlV12120(fld, activeDef, ctx)).join('')}
+          </div>
+        </div>
+        <div class="smyk12120-form-section" data-form-section="B">
+          <div class="smyk12120-sec-hdr smyk12120-sec-hdr-b">
+            <span>Section B — Complete Student &amp; Academic Details</span>
+            <span style="font-size:11px;font-weight:700;opacity:0.85;">Parent Info · DOB · Address · Batch &amp; Faculty</span>
+          </div>
+          <div class="smyk751-field-grid">
+            ${sectionBFields.map(fld => buildSingleFormFieldHtmlV12120(fld, activeDef, ctx)).join('')}
+          </div>
+        </div>
+      ` : `
+        <div class="smyk751-field-grid">
+          ${sectionAFields.map(fld => buildSingleFormFieldHtmlV12120(fld, activeDef, ctx)).join('')}
+          ${isFeeForm ? `
+            <div data-field-wrap="paymentAtIst" style="display:flex;flex-direction:column;gap:4px;min-width:0;max-width:100%;box-sizing:border-box;">
+              <label for="smyk760Field_paymentAtIst" style="font-size:12px;font-weight:800;color:var(--text-primary,#334155);">Payment Date &amp; Time (Optional)</label>
+              <input id="smyk760Field_paymentAtIst" type="datetime-local" class="filter700-input" style="width:100%;min-width:0;max-width:100%;box-sizing:border-box;" value="" placeholder="Optional" />
+            </div>
+          ` : ''}
+        </div>
+      `}
+
+      ${crossBranchOptFields.length > 0 ? `
+        <details class="smyk12120-cross-branch-opt" style="margin-top:10px;padding:8px 12px;border-radius:10px;border:1px dashed var(--border-subtle,#cbd5e1);background:var(--bg-elevated,#f8fafc);">
+          <summary style="cursor:pointer;font-size:12px;font-weight:800;color:var(--text-secondary,#475569);">🔀 Optional Cross-Branch Cash Source / Beneficiary Override (Only if Paid by Another Center)</summary>
+          <div class="smyk751-field-grid" style="margin-top:10px;">
+            ${crossBranchOptFields.map(fld => buildSingleFormFieldHtmlV12120(fld, activeDef, ctx)).join('')}
+          </div>
+        </details>
+      ` : ''}
+
+      ${isFeeForm ? `
+        <div style="margin-top:10px;padding:8px 12px;border-radius:10px;background:#ecfdf5;border:1px solid #a7f3d0;font-size:12px;color:#065f46;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;max-width:100%;box-sizing:border-box;">
+          <span style="min-width:0;overflow-wrap:anywhere;">🟢 <strong>Canonical Fee Form Active</strong> · Cash shows Cash Given To · Non-Cash shows UTR &amp; Payment Proof · Multi-Student Split Supported</span>
+          <button type="button" class="btn700 btn700-blue" style="padding:4px 10px;font-size:11.5px;flex-shrink:0;" onclick="window.openRetroactiveSsPoolDrawerV800()">🔗 Allot Remaining SS / UTR</button>
+        </div>
+        <div id="smyk800SurplusSsHost" style="margin-top:10px;"></div>
+        <div id="smyk800RetroSsDrawerHost" style="margin-top:10px;"></div>
+      ` : ''}
+
+      <div id="smyk760LiveValidationHint"></div>
+
+      ${attSlots.length > 0 ? `
+        <div class="smyk760-upload-grid" data-saturday-attachments="${esc(activeDef.id)}">
+          ${attSlots.map(sl => `
+            <div class="smyk760-upload-slot" data-att-wrap="${esc(sl.key)}">
+              <div style="font-size:12px;font-weight:900;color:var(--text-primary,#0f172a);">📎 ${esc(sl.title)} ${(sl.reqNonCash || sl.reqAlways || sl.reqBrandOwned) ? '<span style="color:#dc2626;">*</span>' : ''}</div>
+              <div style="font-size:11px;color:var(--text-secondary,#64748b);">${esc(sl.hint)}</div>
+              <input id="smyk760File_${esc(sl.key)}" type="file" accept="image/*,application/pdf" capture="environment" style="font-size:11.5px;max-width:100%;" onchange="window.handleFormAttachmentFileV760('${esc(sl.key)}', this)" />
+              <div id="smyk760AttStatus_${esc(sl.key)}" style="font-size:11px;color:var(--text-secondary,#64748b);">No file chosen yet</div>
+            </div>
+          `).join('')}
+        </div>
+      ` : ''}
+
+      <datalist id="smyk751CoursesDatalist">
+        ${courses.map(c => `<option value="${esc(c)}"></option>`).join('')}
+      </datalist>
+
+      <div class="smyk751-form-submit-footer" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-top:14px;padding-top:14px;padding-right:12px;border-top:1px solid var(--border-subtle,#e2e8f0);">
+        <div style="font-size:12px;color:var(--text-secondary,#475569);">
+          Please review details and click Submit.
+        </div>
+        <button type="button" id="smyk751SubmitFormBtn" class="btn700 btn700-emerald" style="padding:10px 20px;font-size:13.5px;" onclick="window.submitOperationalFormV751('${esc(activeDef.id)}')">
+          ✅ Submit ${esc(activeDef.shortLabel)}
+        </button>
+      </div>
+      <div id="smyk751FormResultBox" style="margin-top:12px;"></div>
+    `;
+  }
+
+  window.switchOperationalFormInPlaceV12120 = function (nextFormId, optContainer, optViewer, optBs) {
+    const targetId = (nextFormId === 'STUDENT_BRANCH_TRANSFER' ? 'BRANCH_BATCH_TRANSFER' : (nextFormId || 'NEW_ADMISSION'));
+    const container = optContainer || window.getActiveFormsScopeRootV12120() || window.getActiveStudentBodyElV12117();
+    const viewer = optViewer || (STATE.bootstrap && STATE.bootstrap.viewer) || { email: STATE.email };
+    const bs = optBs || STATE.bootstrap || {};
+    if (!container) return;
+    const forms = window.getVisibleFormsCatalogV751(viewer);
+    let activeDef = forms.find(f => f.id === targetId) || forms[0] || FORMS_META_FALLBACK_V751[0];
+    if (!Array.isArray(activeDef.fields) || !activeDef.fields.length) {
+      const fbDef = FORMS_META_FALLBACK_V751.find(x => x.id === activeDef.id) || FORMS_META_FALLBACK_V751[0];
+      activeDef = Object.assign({}, fbDef, activeDef, { fields: fbDef.fields || [] });
+    }
+    STATE.v751.activeFormId = activeDef.id;
+    STATE.v760.attachments = {};
+    STATE.v760.lastRenderedFormId = activeDef.id;
+    STATE.v751.prefilledStudent = null;
+
+    // 1. Strictly clear .active from ALL sidebar buttons & highlight ONLY the clicked button
+    const sidebar = container.querySelector('[data-smyk-forms-sidebar="1"]');
+    if (sidebar) {
+      sidebar.querySelectorAll('button[data-studio-form-btn]').forEach(btn => {
+        const isTarget = btn.getAttribute('data-studio-form-btn') === activeDef.id;
+        btn.classList.toggle('active', isTarget);
+        if (isTarget) btn.setAttribute('aria-current', 'page');
+        else btn.removeAttribute('aria-current');
+      });
+    }
+
+    // 2. Synchronously unmount/clear & remount the right-hand form pane inside this exact visible panel
+    const pane = container.querySelector('[data-smyk-forms-pane="1"]');
+    if (!pane) {
+      return window.renderAllFormsStudioV751(container, viewer, bs);
+    }
+
+    const rawBranches = (viewer && !viewer.canViewAllBranches && viewer.allowedBranches && viewer.allowedBranches.length)
+      ? viewer.allowedBranches
+      : ((bs && Array.isArray(bs.allBranchesList) && bs.allBranchesList.length) ? bs.allBranchesList : []);
+    const defaultBranch = (typeof window.getUserPrimaryBranchV1052 === 'function')
+      ? window.getUserPrimaryBranchV1052(viewer, rawBranches)
+      : (rawBranches[0] || '');
+    const courses = (Array.isArray(STATE.v751.coursesDropdown) && STATE.v751.coursesDropdown.length > 0) ? STATE.v751.coursesDropdown : [];
+    const todayIst = new Date(Date.now() + 19800000).toISOString().slice(0, 10);
+
+    pane.innerHTML = '';
+    pane.style.borderTop = `4px solid ${activeDef.accent || '#2563eb'}`;
+    pane.setAttribute('data-active-form-id', activeDef.id);
+    pane.innerHTML = buildActiveFormPaneHtmlV12120(activeDef, {
+      bs,
+      branches: rawBranches,
+      defaultBranch,
+      courses,
+      viewer,
+      todayIst
+    });
+
+    if (activeDef.id === 'NEW_ADMISSION') {
+      window.hydrateLeadAutofillOptionsV12120(container);
+    }
+    if ((activeDef.id === 'CASH_SETTLEMENT' || activeDef.id === 'CENTER_EXPENSE') && typeof window.mountEmbeddedSmartCashInFormV790 === 'function') {
+      window.mountEmbeddedSmartCashInFormV790(activeDef.id);
+    }
+    if (window.syncClassicFeeFormModeFieldsV800) window.syncClassicFeeFormModeFieldsV800(activeDef.id, container);
+    if (window.syncBrandOwnedRazorpayOnFeeFormV871) window.syncBrandOwnedRazorpayOnFeeFormV871(activeDef.id);
+    if (window.refreshSurplusSsPoolPanelV800) window.refreshSurplusSsPoolPanelV800(activeDef.id);
+    if (STATE.v751.prefillStudentId && activeDef.needsStudentPrefill) {
+      window.lookupStudentForFormV751(STATE.v751.prefillStudentId);
+    }
+  };
+
   window.renderAllFormsStudioV751 = async function (container, viewer, bs) {
     if (!container) return;
+    // v12.1.20 Delete-First Duplicate-ID Prevention: purge any stale forms layout in hidden cached .smyk1137-view-panel instances!
+    document.querySelectorAll('[data-smyk-forms-layout="1"]').forEach(stale => {
+      if (!container.contains(stale)) {
+        const staleHost = stale.closest('[data-smyk-forms-host="1"]');
+        if (staleHost) staleHost.removeAttribute('data-smyk-forms-host');
+        stale.remove();
+      }
+    });
+    container.setAttribute('data-smyk-forms-host', '1');
+
     // v10.5.3: Mount Admission/Core Forms IMMEDIATELY (never blank-wait on catalog fetch, never vanish on polling!)
     const hadLiveCatalog = Boolean(STATE.v751.formsCatalog && STATE.v751.formsCatalog.length);
     if (!hadLiveCatalog) {
       window.ensureFormsCatalogLoadedV751().then(loaded => {
         if (!loaded || !loaded.length) return;
-        const stillInForms = (STATE.activeTab === 'STUDENTS' && STATE.subTab && STATE.subTab.STUDENTS === 'ALL_FORMS');
+        const stillInForms = (STATE.activeTab === 'STUDENTS' && STATE.subTab && STATE.subTab.STUDENTS === 'ALL_FORMS') || STATE.activeTab === 'FORMS';
         if (!stillInForms) return;
-        // Preserve any values the counselor has already typed before upgrading to full catalog!
         const savedVals = {};
         container.querySelectorAll('[id^="smyk751Field_"]').forEach(el => {
           if (el.value) savedVals[el.id] = el.value;
         });
-        const hasUserInput = Object.keys(savedVals).some(k => k !== 'smyk751Field_branch' && k !== 'smyk751Field_paymentMode');
+        const hasUserInput = Object.keys(savedVals).some(k => !['smyk751Field_branch', 'smyk751Field_mode', 'smyk751Field_paymentMode', 'smyk751Field_feeReceivingDate', 'smyk751Field_settlementDate', 'smyk751Field_expenseDate', 'smyk751Field_counselingBy', 'smyk751Field_leadSource', 'smyk751Field_cashGivenTo', 'smyk751Field_batchSlot'].includes(k));
         if (!hasUserInput) {
           window.renderAllFormsStudioV751(container, viewer, bs);
         }
@@ -10103,12 +10633,6 @@ async function renderInfraStage(stage) {
     }
     STATE.v751.activeFormId = activeDef.id;
 
-    const rawBranches = (viewer && !viewer.canViewAllBranches && viewer.allowedBranches && viewer.allowedBranches.length)
-      ? viewer.allowedBranches
-      : ((bs && Array.isArray(bs.allBranchesList) && bs.allBranchesList.length) ? bs.allBranchesList : []);
-    const branchesStillFetching = rawBranches.length === 0;
-    const branches = rawBranches;
-    // WISH-192708: Always default branch selector to logged-in user's allocated primary branch (while keeping multi-branch switching intact!)
     window.getUserPrimaryBranchV1052 = window.getUserPrimaryBranchV1052 || function (vObj, opts) {
       const list = Array.isArray(opts) ? opts : [];
       const candidates = [
@@ -10124,8 +10648,7 @@ async function renderInfraStage(stage) {
       }
       return candidates[0] || list[0] || '';
     };
-    const defaultBranch = window.getUserPrimaryBranchV1052(viewer, branches);
-    // v12.1.8 (Priority #0C): Removed legacy 6-course fallback stub! Hydrate full 132+/177+ live Samyak course catalog for ALL 7 roles!
+    // Hydrate full 398 live Samyak course catalog for ALL 7 roles!
     if ((!Array.isArray(STATE.v751.coursesDropdown) || STATE.v751.coursesDropdown.length < 50) && !window.__smyk1218CoursesHydrating) {
       window.__smyk1218CoursesHydrating = true;
       fetch('/api/v70/fees?email=' + encodeURIComponent(STATE.email || 'mmittal2000@gmail.com'))
@@ -10135,212 +10658,55 @@ async function renderInfraStage(stage) {
           const names = Array.from(new Set(list.map(c => String((c && (c.courseName || c.name || c.title || c)) || '').trim()).filter(Boolean))).sort();
           if (names.length >= 50) {
             STATE.v751.coursesDropdown = names;
-            const dl = document.getElementById('smyk751CoursesDatalist');
+            const dl = container.querySelector('#smyk751CoursesDatalist') || document.getElementById('smyk751CoursesDatalist');
             if (dl) dl.innerHTML = names.map(c => `<option value="${esc(c)}"></option>`).join('');
-            const cIn = document.getElementById('smyk751Field_course');
+            const cIn = container.querySelector('#smyk751Field_course') || document.getElementById('smyk751Field_course');
             if (cIn) cIn.placeholder = `Search or pick from ${names.length} official Samyak courses...`;
           }
         })
         .catch(() => {})
         .finally(() => { window.__smyk1218CoursesHydrating = false; });
     }
-    const courses = (Array.isArray(STATE.v751.coursesDropdown) && STATE.v751.coursesDropdown.length > 0)
-      ? STATE.v751.coursesDropdown
-      : [];
-    const attSlots = getAttachmentSlotsForFormV760(activeDef.id);
-    const isFeeForm = (activeDef.id === 'NEW_ADMISSION' || activeDef.id === 'DUE_RECEIPT');
 
     container.innerHTML = `
-
-
-      <div class="smyk751-forms-layout">
-        <div class="card700" style="padding:12px;">
+      <div class="smyk751-forms-layout" data-smyk-forms-layout="1">
+        <div class="card700 smyk12120-forms-sidebar" data-smyk-forms-sidebar="1" style="padding:12px;">
           <div style="font-size:13.5px;font-weight:900;margin-bottom:4px;">🗂️ All Operational Forms (${forms.length})</div>
-          <div style="font-size:11.5px;color:#64748b;margin-bottom:10px;">Select a form to fill</div>
+          <div style="font-size:11.5px;color:var(--text-secondary,#64748b);margin-bottom:10px;">Select a form to fill</div>
           <div style="display:flex;flex-direction:column;gap:6px;">
             ${forms.map(f => `
-              <button type="button" data-studio-form-btn="${esc(f.id)}" class="smyk751-form-chip ${f.id === activeDef.id ? 'active' : ''}" onclick="window.openOperationalFormV751('${esc(f.id)}')">
-                <span style="font-size:17px;">${f.icon}</span>
+              <button type="button" data-studio-form-btn="${esc(f.id)}" class="smyk751-form-chip ${f.id === activeDef.id ? 'active' : ''}" ${f.id === activeDef.id ? 'aria-current="page"' : ''}>
+                <span style="font-size:17px;flex-shrink:0;">${f.icon}</span>
                 <div style="min-width:0;flex:1;">
-                  <div style="font-size:12.5px;font-weight:900;">${esc(f.shortLabel)}</div>
-                  <div style="font-size:10.5px;color:#64748b;font-weight:600;">${esc(f.badge || '')}</div>
+                  <div style="font-size:12.5px;font-weight:900;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(f.shortLabel)}</div>
+                  <div style="font-size:10.5px;color:var(--text-secondary,#64748b);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(f.badge || '')}</div>
                 </div>
               </button>
             `).join('')}
           </div>
         </div>
-
-        <div class="card700" style="border-top:4px solid ${esc(activeDef.accent || '#2563eb')};">
-          <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:10px;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid #e2e8f0;">
-            <div>
-              <span class="sev710-pill sev710-info" style="font-size:11px;">${esc(activeDef.badge || 'Form')}</span>
-              <h2 style="margin:6px 0 3px;font-size:20px;font-weight:900;">${activeDef.icon} ${esc(activeDef.title)}</h2>
-              <div style="font-size:12.5px;color:#475569;">${esc(activeDef.desc || '')}</div>
-            </div>
-            <div style="display:flex;gap:6px;flex-wrap:wrap;">
-              ${activeDef.id === 'CASH_SETTLEMENT' ? `<button type="button" class="btn700 btn700-amber" onclick="window.navV700('STUDENTS','CASH_HISAB')">💵 Full Cash Settlement Passbook →</button>` : ''}
-              <button type="button" class="btn700 btn700-soft" onclick="window.navV700('STUDENTS','SUBMITTED_FORMS')">📋 Submitted Forms (30d) →</button>
-            </div>
-          </div>
-
-          <div id="smyk751StudentPrefillBanner"></div>
-
-          ${(activeDef.id === 'CASH_SETTLEMENT' || activeDef.id === 'CENTER_EXPENSE') ? `<div id="smyk790EmbeddedSmartCashHost"></div>` : ''}
-          ${activeDef.hasNoteCounter ? `
-            <div style="background:#fffbeb;border:1px solid #fde68a;border-radius:13px;padding:12px;margin-bottom:14px;">
-              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-                <strong style="font-size:13px;color:#92400e;">💵 Physical Cash Denomination Counter</strong>
-                <span style="font-size:14px;font-weight:900;color:#b45309;">Counted Cash: <span id="smyk751NoteSumDisplay">₹0</span></span>
-              </div>
-              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:8px;">
-                ${[500, 200, 100, 50, 20, 10].map(d => `
-                  <label style="font-size:11.5px;font-weight:800;color:#78350f;">₹${d} Notes
-                    <input id="smyk751Note_${d}" type="number" min="0" class="filter700-input" style="width:100%;min-width:0;margin-top:3px;padding:6px 8px;" placeholder="0" oninput="window.recalcCashNotesV751()"/>
-                  </label>
-                `).join('')}
-              </div>
-            </div>
-          ` : ''}
-
-          <div class="smyk751-field-grid">
-            ${(activeDef.fields || []).filter(fld => {
-              // R128: Remove/hide "Adding By", "Counselling By", and "Motivated By" inputs from Due Form UI ONLY (zero sheet column shift!)
-              if (activeDef.id === 'DUE_RECEIPT' && ['addedBy', 'addingBy', 'counselingBy', 'motivatedBy'].includes(fld.key)) {
-                return false;
-              }
-              return true;
-            }).map(fld => {
-              const fid = 'smyk751Field_' + fld.key;
-              const reqStar = fld.required ? '<span style="color:#dc2626;">*</span>' : '';
-              const afTag = fld.autoFetchBadge
-                ? `<span class="smyk860-autofetch-tag ${fld.editableOnPrefill ? 'editable' : ''}">${esc(fld.autoFetchBadge)}</span>`
-                : '';
-              const secHdr = fld.sectionHeaderBefore
-                ? `<div class="smyk860-form-section-hdr"><span>🏦 ${esc(fld.sectionHeaderBefore)}</span><span style="font-size:11px;font-weight:700;opacity:0.92;">3, 6, 9 &amp; 12 Months as per Course</span></div>`
-                : '';
-              if (fld.type === 'enrolment_lookup') {
-                return `${secHdr}
-                  <div style="display:flex;flex-direction:column;gap:4px;min-width:0;max-width:100%;box-sizing:border-box;">
-                    <label for="${fid}" style="font-size:12px;font-weight:800;color:#334155;">${esc(fld.label)} ${reqStar}</label>
-                    <div class="smyk1218-enrol-fetch-wrap" style="display:flex;gap:8px;width:100%;min-width:0;align-items:center;">
-                      <input id="${fid}" class="filter700-input" style="flex:1;min-width:0;width:100%;box-sizing:border-box;" value="${esc(STATE.v751.prefillStudentId)}" placeholder="${esc(fld.placeholder || '2609-22018')}" onkeydown="if(event.key==='Enter'){event.preventDefault();window.lookupStudentForFormV751();}" onblur="if(this.value&&this.value.trim().length>=5&&'${esc(activeDef.id)}'==='STUDENT_LOAN_NBFC'){window.lookupStudentForFormV751(this.value.trim());}"/>
-                      <button type="button" id="smyk1218AutoFetchBtn" class="btn700 btn700-blue" style="flex-shrink:0;white-space:nowrap;padding:7px 11px;font-size:12px;" onclick="window.lookupStudentForFormV751()">🔍 Auto Fetch</button>
-                    </div>
-                  </div>`;
-              }
-              if (fld.type === 'branch') {
-                const isAllBranchPick = fld.key === 'targetBranch' || fld.key === 'paidFromBranch' || fld.key === 'expenseForBranch' || activeDef.id === 'STAFF_ONBOARDING';
-                const branchOpts = isAllBranchPick ? ((bs && bs.allBranchesList && bs.allBranchesList.length) ? bs.allBranchesList : branches) : branches;
-                const forceBlankOnb = activeDef.id === 'STAFF_ONBOARDING' && (fld.key === 'branch' || fld.noAutoDefault);
-                const selectedBr = forceBlankOnb ? '' : defaultBranch;
-                return `${secHdr}
-                  <div style="display:flex;flex-direction:column;gap:4px;">
-                    <label for="${fid}" style="font-size:12px;font-weight:800;color:#334155;">${esc(fld.label)} ${reqStar}${afTag}</label>
-                    <select id="${fid}" class="filter700-select" style="width:100%;" onchange="if(window.syncBrandOwnedRazorpayOnFeeFormV871)window.syncBrandOwnedRazorpayOnFeeFormV871('${esc(activeDef.id)}')">
-                      ${branchOpts.length === 0
-                        ? '<option value="">⏳ Loading assigned branches...</option>'
-                        : (forceBlankOnb ? '<option value="" selected>— Select Mandatory Primary Branch —</option>' : '') + branchOpts.map(b => `<option value="${esc(b)}" ${b === selectedBr ? 'selected' : ''}>${esc(b)}</option>`).join('')}
-                    </select>
-                  </div>`;
-              }
-              if (fld.type === 'course') {
-                return `
-                  <div style="display:flex;flex-direction:column;gap:4px;min-width:0;max-width:100%;box-sizing:border-box;overflow:hidden;">
-                    <label for="${fid}" style="font-size:12px;font-weight:800;color:#334155;">${esc(fld.label)} ${reqStar}</label>
-                    <input id="${fid}" list="smyk751CoursesDatalist" class="filter700-input smyk1218-course-combo" style="width:100%;min-width:0;max-width:100%;box-sizing:border-box;overflow:hidden;" value="${esc(STATE.v833PrefillCourse || '')}" placeholder="${courses.length ? ('Search or pick from ' + courses.length + ' official Samyak courses...') : 'Loading official Samyak courses...'}" oninput="if(window.renderAdmissionCertFeeAddonV833)window.renderAdmissionCertFeeAddonV833('${esc(activeDef.id)}');window.checkSaturdayLiveGuardsV760('${esc(activeDef.id)}');if(window.refreshSurplusSsPoolPanelV800)window.refreshSurplusSsPoolPanelV800('${esc(activeDef.id)}')" onchange="if(window.renderAdmissionCertFeeAddonV833)window.renderAdmissionCertFeeAddonV833('${esc(activeDef.id)}');window.checkSaturdayLiveGuardsV760('${esc(activeDef.id)}')" />
-                    <div id="smyk833AdmissionCertFeeBox"></div>
-                  </div>`;
-              }
-              if (fld.type === 'staff_all' || fld.type === 'faculty_optional') {
-                const pool = fld.type === 'faculty_optional'
-                  ? Array.from(new Set([...(STATE.v751.facultiesDropdown || []), ...(STATE.v751.allTeamAndFacultiesDropdown || [])]))
-                  : (STATE.v751.allTeamAndFacultiesDropdown || []);
-                const emptyLbl = fld.type === 'faculty_optional' ? '— Optional —' : '— Select Name —';
-                return `
-                  <div style="display:flex;flex-direction:column;gap:4px;">
-                    <label for="${fid}" style="font-size:12px;font-weight:800;color:#334155;">${esc(fld.label)} ${reqStar}</label>
-                    <select id="${fid}" data-staff-pool-type="${esc(fld.type)}" class="filter700-select" style="width:100%;">
-                      <option value="">${emptyLbl}</option>
-                      ${pool.map(o => `<option value="${esc(o)}">${esc(o)}</option>`).join('')}
-                    </select>
-                  </div>`;
-              }
-              if (fld.type === 'select') {
-                return `${secHdr}
-                  <div data-field-wrap="${esc(fld.key)}" style="display:flex;flex-direction:column;gap:4px;">
-                    <label for="${fid}" style="font-size:12px;font-weight:800;color:#334155;">${esc(fld.label)} ${reqStar}${afTag}</label>
-                    <select id="${fid}" class="filter700-select" style="width:100%;" onchange="window.checkSaturdayLiveGuardsV760('${esc(activeDef.id)}');if(window.syncClassicFeeFormModeFieldsV800)window.syncClassicFeeFormModeFieldsV800('${esc(activeDef.id)}')">
-                      ${(fld.options || []).map(o => `<option value="${esc(o)}">${esc(o)}</option>`).join('')}
-                    </select>
-                  </div>`;
-              }
-              const defDate = fld.type === 'date' && fld.key === 'endDate' ? new Date(Date.now() + 19800000).toISOString().slice(0, 10) : '';
-              const upperSync = (fld.key === 'borrowerPan' || fld.key === 'ifscCode') ? "this.value=this.value.toUpperCase().replace(/\s+/g,'');" : (fld.key === 'borrowerAadhaarNo' ? "this.value=this.value.replace(/\D/g,'').slice(0,12);" : '');
-              return `${secHdr}
-                <div data-field-wrap="${esc(fld.key)}" style="display:flex;flex-direction:column;gap:4px;">
-                  <label for="${fid}" style="font-size:12px;font-weight:800;color:#334155;">${esc(fld.label)} ${reqStar}${afTag}</label>
-                  <input id="${fid}" type="${esc(fld.type || 'text')}" class="filter700-input" style="width:100%;min-width:0;" value="${esc(defDate)}" placeholder="${esc(fld.placeholder || '')}" oninput="${upperSync}window.checkSaturdayLiveGuardsV760('${esc(activeDef.id)}');if(window.refreshSurplusSsPoolPanelV800)window.refreshSurplusSsPoolPanelV800('${esc(activeDef.id)}')" />
-                </div>`;
-            }).join('')}
-
-            ${isFeeForm ? `
-              <div data-field-wrap="paymentAtIst" style="display:flex;flex-direction:column;gap:4px;">
-                <label for="smyk760Field_paymentAtIst" style="font-size:12px;font-weight:800;color:#334155;">Payment Date &amp; Time (Optional)</label>
-                <input id="smyk760Field_paymentAtIst" type="datetime-local" class="filter700-input" style="width:100%;min-width:0;" value="" placeholder="Optional" />
-              </div>
-            ` : ''}
-          </div>
-
-          ${isFeeForm ? `
-            <div style="margin-top:10px;padding:8px 12px;border-radius:10px;background:#ecfdf5;border:1px solid #a7f3d0;font-size:12px;color:#065f46;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-              <span>🟢 <strong>Classic Fee Form Active</strong> · Cash shows Cash Given To · Multi-Student Split Payment Supported</span>
-              <button type="button" class="btn700 btn700-blue" style="padding:4px 10px;font-size:11.5px;" onclick="window.openRetroactiveSsPoolDrawerV800()">🔗 Allot Remaining Balance from Already-Filled SS / UTR</button>
-            </div>
-            <div id="smyk800SurplusSsHost" style="margin-top:10px;"></div>
-            <div id="smyk800RetroSsDrawerHost" style="margin-top:10px;"></div>
-          ` : ''}
-
-          <div id="smyk760LiveValidationHint"></div>
-
-          ${attSlots.length > 0 ? `
-            <div class="smyk760-upload-grid" data-saturday-attachments="${esc(activeDef.id)}">
-              ${attSlots.map(sl => `
-                <div class="smyk760-upload-slot">
-                  <div style="font-size:12px;font-weight:900;color:#0f172a;">📎 ${esc(sl.title)} ${(sl.reqNonCash || sl.reqAlways || sl.reqBrandOwned) ? '<span style="color:#dc2626;">*</span>' : ''}</div>
-                  <div style="font-size:11px;color:#64748b;">${esc(sl.hint)}</div>
-                  <input id="smyk760File_${esc(sl.key)}" type="file" accept="image/*,application/pdf" style="font-size:11.5px;" onchange="window.handleFormAttachmentFileV760('${esc(sl.key)}', this)" />
-                  <div id="smyk760AttStatus_${esc(sl.key)}" style="font-size:11px;color:#64748b;">No file chosen yet</div>
-                </div>
-              `).join('')}
-            </div>
-          ` : ''}
-
-          <datalist id="smyk751CoursesDatalist">
-            ${courses.map(c => `<option value="${esc(c)}"></option>`).join('')}
-          </datalist>
-
-          <div class="smyk751-form-submit-footer" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-top:14px;padding-top:14px;padding-right:126px;border-top:1px solid #e2e8f0;">
-            <div style="font-size:12px;color:#475569;">
-              Please review details and click Submit.
-            </div>
-            <button type="button" id="smyk751SubmitFormBtn" class="btn700 btn700-emerald" style="padding:10px 20px;font-size:13.5px;" onclick="window.submitOperationalFormV751('${esc(activeDef.id)}')">
-              ✅ Submit ${esc(activeDef.shortLabel)}
-            </button>
-          </div>
-          <div id="smyk751FormResultBox" style="margin-top:12px;"></div>
-        </div>
+        <div class="card700 smyk12120-forms-pane" data-smyk-forms-pane="1" data-active-form-id="${esc(activeDef.id)}" style="border-top:4px solid ${esc(activeDef.accent || '#2563eb')};min-width:0;max-width:100%;overflow-x:hidden;box-sizing:border-box;"></div>
       </div>
     `;
 
-    if ((activeDef.id === 'CASH_SETTLEMENT' || activeDef.id === 'CENTER_EXPENSE') && typeof window.mountEmbeddedSmartCashInFormV790 === 'function') {
-      window.mountEmbeddedSmartCashInFormV790(activeDef.id);
+    // v12.1.20 Single Delegated Click Handler on the Active Visible Sidebar (ZERO duplicate onclick listeners!)
+    const sidebarEl = container.querySelector('[data-smyk-forms-sidebar="1"]');
+    if (sidebarEl) {
+      sidebarEl.addEventListener('click', function (ev) {
+        const btn = ev.target && ev.target.closest ? ev.target.closest('button[data-studio-form-btn]') : null;
+        if (!btn) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        const nextId = btn.getAttribute('data-studio-form-btn');
+        if (!nextId) return;
+        if (document.activeElement && document.activeElement !== btn && typeof document.activeElement.blur === 'function') {
+          try { document.activeElement.blur(); } catch (_eBl) {}
+        }
+        window.switchOperationalFormInPlaceV12120(nextId, container, viewer, bs);
+      });
     }
-    if (window.syncClassicFeeFormModeFieldsV800) window.syncClassicFeeFormModeFieldsV800(activeDef.id);
-    if (window.syncBrandOwnedRazorpayOnFeeFormV871) window.syncBrandOwnedRazorpayOnFeeFormV871(activeDef.id);
-    if (window.refreshSurplusSsPoolPanelV800) window.refreshSurplusSsPoolPanelV800(activeDef.id);
-    if (STATE.v751.prefillStudentId && activeDef.needsStudentPrefill) {
-      window.lookupStudentForFormV751(STATE.v751.prefillStudentId);
-    }
+
+    window.switchOperationalFormInPlaceV12120(activeDef.id, container, viewer, bs);
   };
 
   const _origLookupV751 = window.lookupStudentForFormV751;
@@ -10375,9 +10741,10 @@ async function renderInfraStage(stage) {
       const def = forms.find(f => f.id === formId);
       if (!def) return;
 
+      const formScope = (typeof window.getActiveFormsScopeRootV12120 === 'function' ? window.getActiveFormsScopeRootV12120() : document) || document;
       const payload = { enforceUiAttachments: false, creditFullGross: true, allowCourseUpgradeOverpay: true };
       for (const fld of (def.fields || [])) {
-        const el = document.getElementById('smyk751Field_' + fld.key);
+        const el = formScope.querySelector('#smyk751Field_' + fld.key) || document.getElementById('smyk751Field_' + fld.key);
         const val = el ? String(el.value || '').trim() : '';
         if (fld.required && !val) {
           if (el && el.focus) el.focus();
@@ -10386,12 +10753,27 @@ async function renderInfraStage(stage) {
         payload[fld.key] = val;
       }
 
-      const payAtEl = document.getElementById('smyk760Field_paymentAtIst');
+      const payAtEl = formScope.querySelector('#smyk760Field_paymentAtIst') || document.getElementById('smyk760Field_paymentAtIst');
       if (payAtEl && payAtEl.value) payload.paymentAtIst = payAtEl.value;
-      if (/cash/i.test(String(payload.mode || ''))) {
+      const isCashSubmit = /\bcash\b/i.test(String(payload.mode || ''));
+      if (isCashSubmit) {
         delete payload.utrNo;
+        if ((formId === 'NEW_ADMISSION' || formId === 'DUE_RECEIPT') && !String(payload.cashGivenTo || '').trim()) {
+          const cgEl = formScope.querySelector('#smyk751Field_cashGivenTo') || document.getElementById('smyk751Field_cashGivenTo');
+          if (cgEl && cgEl.focus) cgEl.focus();
+          return toast('Please select Cash Given To (required for Cash payments).', 'warn');
+        }
       } else {
         delete payload.cashGivenTo;
+      }
+      if (formId === 'NEW_ADMISSION') {
+        const netNum = Number(payload.netTotalFeeRs || 0);
+        const paidNum = Number(payload.paidNowRs || 0);
+        if (netNum > 0 && (netNum - paidNum) > 0 && !String(payload.nextDueDate || '').trim()) {
+          const ndEl = formScope.querySelector('#smyk751Field_nextDueDate') || document.getElementById('smyk751Field_nextDueDate');
+          if (ndEl && ndEl.focus) ndEl.focus();
+          return toast('Next Due Date is required when Balance > ₹0.', 'warn');
+        }
       }
       if (typeof window.collectInlineSurplusAllocationsV800 === 'function') {
         const allocCheck = window.collectInlineSurplusAllocationsV800(payload);
@@ -14830,23 +15212,42 @@ async function renderInfraStage(stage) {
   };
 
   // --------------------------------------------------------------------------
-  // 1. CLASSIC FEE FORM MODE TOGGLER (Cash -> Cash Given To & ZERO UTR!)
+  // 1. CLASSIC FEE FORM MODE TOGGLER (v12.1.20 Scoped: Cash -> Cash Given To; Non-Cash -> UTR + Payment Proof!)
   // --------------------------------------------------------------------------
-  window.syncClassicFeeFormModeFieldsV800 = function (formId) {
+  window.syncClassicFeeFormModeFieldsV800 = function (formId, optScope) {
     if (formId !== 'DUE_RECEIPT' && formId !== 'NEW_ADMISSION') return;
-    const modeEl = document.getElementById('smyk751Field_mode');
-    const modeVal = modeEl ? String(modeEl.value || '') : '';
+    const scope = optScope || (typeof window.getActiveFormsScopeRootV12120 === 'function' ? window.getActiveFormsScopeRootV12120() : document) || document;
+    const qEl = (sel) => scope.querySelector(sel) || document.querySelector(sel);
+    const modeEl = qEl('#smyk751Field_mode');
+    const modeVal = modeEl ? String(modeEl.value || '') : 'Cash';
     const isCash = /\bcash\b/i.test(modeVal);
+    const isRazorpay = /razorpay/i.test(modeVal);
 
-    const cashWrap = document.querySelector('[data-field-wrap="cashGivenTo"]');
-    const utrWrap = document.querySelector('[data-field-wrap="utrNo"]');
-    const payAtWrap = document.querySelector('[data-field-wrap="paymentAtIst"]');
-    const utrInput = document.getElementById('smyk751Field_utrNo');
+    const cashWrap = qEl('[data-field-wrap="cashGivenTo"]');
+    const utrWrap = qEl('[data-field-wrap="utrNo"]');
+    const ssWrap = qEl('[data-field-wrap="ssTotalValueRs"]');
+    const payAtWrap = qEl('[data-field-wrap="paymentAtIst"]');
+    const utrInput = qEl('#smyk751Field_utrNo');
+    const payProofSlot = qEl('[data-att-wrap="paymentScreenshotDataUrl"]');
+    const rcptScanSlot = qEl('[data-att-wrap="receiptScanDataUrl"]');
+    const rzpWaiverBadge = qEl('[data-rzp-waiver-badge="1"]');
 
     if (cashWrap) cashWrap.style.display = isCash ? 'flex' : 'none';
     if (utrWrap) utrWrap.style.display = isCash ? 'none' : 'flex';
+    if (ssWrap) ssWrap.style.display = isCash ? 'none' : 'flex';
     if (payAtWrap) payAtWrap.style.display = isCash ? 'none' : 'flex';
+    if (payProofSlot) payProofSlot.style.display = isCash ? 'none' : 'flex';
+    if (rcptScanSlot) rcptScanSlot.style.opacity = isRazorpay ? '0.68' : '1';
+    if (rzpWaiverBadge) rzpWaiverBadge.style.display = isRazorpay ? 'inline' : 'none';
     if (isCash && utrInput) utrInput.value = '';
+
+    // Dynamically indicate Next Due Date requirement when Balance > ₹0 on New Admission
+    if (formId === 'NEW_ADMISSION') {
+      const netVal = Number(((qEl('#smyk751Field_netTotalFeeRs') || {}).value) || 0);
+      const paidVal = Number(((qEl('#smyk751Field_paidNowRs') || {}).value) || 0);
+      const dueReqBadge = qEl('[data-next-due-req="1"]');
+      if (dueReqBadge) dueReqBadge.style.display = (netVal > 0 && netVal - paidVal > 0) ? 'inline' : 'none';
+    }
   };
 
   // Multi-Course / Secondary Mobile Sibling Banner on Student Lookup (e.g., 8290602473 -> 2611-21379 & 2611-21178!)

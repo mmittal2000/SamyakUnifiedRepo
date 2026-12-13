@@ -211,6 +211,57 @@ function resolveRealPhoneForStudentV735(enrolmentId, sqlRawMobile = '', fallback
 // ---------------------------------------------------------------------------
 // ALL 12 ACTIVE OPERATIONAL FORMS CATALOG (+ 2 Internal Staff/HR Forms; 0 Separate GST Form)
 // ---------------------------------------------------------------------------
+const CANONICAL_PAYMENT_MODES_V12120 = [
+  'Cash',
+  'UPI',
+  'PayTM QR Code',
+  'Bank Transfer',
+  'Card',
+  'ByLoan / NBFC',
+  'Cheque',
+  'Razorpay Link',
+  'Razorpay Dynamic UPI QR',
+  'PayTM QR Code Machine',
+  'PayTM Card Swipe Machine',
+  'Online @ 9772271081',
+  'Online @ 7413895777',
+  'ICICI Samyak A/C Transfer',
+  'IDFC Bank A/C Transfer',
+  'HDFC Bank A/C Transfer'
+];
+
+const CANONICAL_CASH_CUSTODIANS_V12120 = [
+  'Branch Cash Safe / Pending Settlement',
+  'Zahid',
+  'Ankit',
+  'Anand',
+  'Shankar',
+  'Rakesh',
+  'Direct Bank CDM Deposit',
+  'Branch Head / Center Manager'
+];
+
+const CANONICAL_FORM_FIELD_INVENTORY_V12120 = Object.freeze({
+  NEW_ADMISSION: Object.freeze({
+    topStrip: ['photoPrefillUpload', 'leadAutofill'],
+    sectionA: ['branch', 'studentName', 'mobile', 'course', 'netTotalFeeRs', 'paidNowRs', 'nextDueDate', 'feeReceivingDate', 'mode', 'cashGivenTo', 'utrNo', 'receiptNo', 'counselingBy', 'leadSource'],
+    sectionB: ['fatherName', 'secondaryMobile', 'studentEmail', 'dob', 'gender', 'qualification', 'address', 'batchSlot', 'assignedFaculty', 'casteCategory', 'remarks'],
+    attachments: ['paymentScreenshotDataUrl', 'receiptScanDataUrl', 'admissionFormScanDataUrl']
+  }),
+  DUE_RECEIPT: Object.freeze({
+    required: ['enrolmentId', 'branch', 'studentName', 'course', 'feeReceivingDate', 'paidNowRs', 'mode', 'cashGivenTo', 'utrNo', 'nextDueDate', 'receiptNo', 'remarks'],
+    attachments: ['paymentScreenshotDataUrl', 'receiptScanDataUrl']
+  }),
+  CASH_SETTLEMENT: Object.freeze({
+    required: ['branch', 'settlementChannel', 'custodianOrBank', 'paidNowRs', 'settlementDate', 'utrOrReceiptNo', 'remarks'],
+    attachments: ['billOrSlipDataUrl']
+  }),
+  CENTER_EXPENSE: Object.freeze({
+    required: ['branch', 'expenseCategory', 'vendorName', 'paidNowRs', 'expenseDate', 'remarks'],
+    attachments: ['billOrSlipDataUrl']
+  })
+});
+
 const OPERATIONAL_FORMS_CATALOG_V735 = [
   {
     id: 'NEW_ADMISSION',
@@ -219,59 +270,73 @@ const OPERATIONAL_FORMS_CATALOG_V735 = [
     icon: '🎓',
     accent: '#2563eb',
     category: 'STUDENT_FEE',
-    badge: 'Classic + Multi-Student SS',
-    desc: 'Enroll student in classic format — Cash shows Cash Given To (never UTR), single optional Receipt/UTR, and supports multi-student allocation when Payment SS > Fee Collected.',
+    badge: 'Canonical SSOT + AI Prefill',
+    desc: 'Complete canonical Admissions-2026 & 2026 Fees form — Photo-First AI Prefill, Lead Autofill, dynamic Cash Given To / UTR switching, and live PostgreSQL SSOT write-through.',
     visibleToPartner: true,
     supportsSurplusSsPool: true,
+    hasPhotoPrefillStrip: true,
+    hasLeadAutofillStrip: true,
     fields: [
-      { key: 'studentName', label: 'Student Full Name', type: 'text', required: true, placeholder: 'Enter student full name' },
-      { key: 'mobile', label: 'Student 10-Digit Mobile', type: 'tel', required: true, placeholder: '10-digit WhatsApp / Mobile' },
-      { key: 'secondaryMobile', label: 'Alternate / Parent Mobile (Optional)', type: 'tel', required: false, placeholder: 'Optional 2nd mobile' },
-      { key: 'studentEmail', label: 'Student Email (Optional)', type: 'email', required: false, placeholder: 'student@gmail.com' },
-      { key: 'branch', label: 'Center / Branch', type: 'branch', required: true },
-      { key: 'course', label: 'Course / Career Track', type: 'course', required: true },
-      { key: 'counselingBy', label: 'Counselling By (Branch Counselor)', type: 'staff_all', required: false, placeholder: 'Select counselor who counselled student (defaults to you)' },
-      { key: 'batchSlot', label: 'Preferred Batch Slot (Optional)', type: 'select', required: false, options: ['Morning (8 AM – 12 PM)', 'Afternoon (12 PM – 4 PM)', 'Evening (4 PM – 8 PM)', 'Weekend / Hybrid'] },
-      { key: 'netTotalFeeRs', label: 'Total Agreed Course Fee (₹)', type: 'number', required: true, placeholder: 'e.g. 12000' },
-      { key: 'paidNowRs', label: 'Fees Received Today (₹)', type: 'number', required: true, placeholder: 'e.g. 4000' },
-      { key: 'ssTotalValueRs', label: 'Payment SS Total Value (₹) (Optional — fill if SS covers 2+ students)', type: 'number', required: false, placeholder: 'Leave blank if single student; e.g. 5500 if splitting' },
-      { key: 'mode', label: 'Payment Mode', type: 'select', required: true, options: ['Cash', 'PayTM QR Code', 'Paytm QR Code', 'PayTM QR Code Machine', 'PayTM Card Swipe Machine', 'Online @ 9772271081', 'Online @ 7413895777', 'Cheque/NEFT', 'Cheque', 'ICICI Samyak A/C Transfer', 'IDFC Bank A/C Transfer', 'HDFC Bank A/C Transfer', 'ByLoan', 'Website Card Payment', 'Razorpay Link', 'Razorpay Dynamic UPI QR'] },
-      { key: 'utrNo', label: 'Transaction / UTR Details (Optional)', type: 'text', required: false, hideForCash: true, placeholder: 'Optional 12-digit UTR / Bank Ref (not needed for Cash)' },
-      { key: 'receiptNo', label: 'Colored Physical Receipt Number (Mandatory for Brand-Owned)', type: 'text', required: false, requiredForBrandOwned: true, placeholder: 'Mandatory printed colored receipt # for Brand-Owned' },
-      { key: 'nextDueDate', label: 'Next Installment Date (Optional)', type: 'date', required: false },
-      { key: 'casteCategory', label: 'Caste Category (Optional)', type: 'select', required: false, options: ['', 'General', 'OBC', 'SC', 'ST', 'EWS', 'MBC', 'SBC', 'Minority', 'Other'] },
-      { key: 'leadSource', label: 'Lead Source (Optional)', type: 'select', required: false, options: ['Walk-In Center', 'Meritto CRM', 'Google Maps / Search', 'Student Referral', 'Website Inquiry', 'Instagram / Meta', 'JustDial', 'IVR Helpline 9.105.106.105'] },
-      { key: 'remarks', label: 'Remarks (Optional)', type: 'text', required: false, placeholder: 'Optional batch or scholarship note' }
+      // Section A — Mandatory Admission & Fee Core
+      { key: 'branch', section: 'A', label: 'Branch', type: 'branch', required: true },
+      { key: 'studentName', section: 'A', label: 'Student Full Name', type: 'text', required: true, placeholder: 'Enter student full name' },
+      { key: 'mobile', section: 'A', label: 'Primary Mobile (10-digit)', type: 'tel', required: true, placeholder: '10-digit WhatsApp / Mobile' },
+      { key: 'course', section: 'A', label: 'Course', type: 'course', required: true },
+      { key: 'netTotalFeeRs', section: 'A', label: 'Net Agreed Total Fee (₹)', type: 'number', required: true, placeholder: 'e.g. 25000' },
+      { key: 'paidNowRs', section: 'A', label: 'Fees Received Today (₹)', type: 'number', required: true, placeholder: 'e.g. 5000' },
+      { key: 'nextDueDate', section: 'A', label: 'Next Due Date', type: 'date', required: false, requiredWhenBalanceGtZero: true },
+      { key: 'feeReceivingDate', section: 'A', label: 'Payment / Fee Receiving Date', type: 'date', required: true, defaultTodayIst: true },
+      { key: 'mode', section: 'A', label: 'Payment Mode', type: 'select', required: true, options: CANONICAL_PAYMENT_MODES_V12120 },
+      { key: 'cashGivenTo', section: 'A', label: 'Cash Given To', type: 'select', required: false, showForCashOnly: true, requiredForCash: true, options: CANONICAL_CASH_CUSTODIANS_V12120 },
+      { key: 'utrNo', section: 'A', label: 'UTR / Transaction Reference', type: 'text', required: false, hideForCash: true, requiredForNonCash: true, placeholder: '12-digit UTR / Bank Ref / UPI Txn ID' },
+      { key: 'receiptNo', section: 'A', label: 'Colored Physical Receipt Number', type: 'text', required: false, requiredForBrandOwned: true, waivedForRazorpay: true, placeholder: 'Mandatory printed colored receipt # for Brand-Owned' },
+      { key: 'counselingBy', section: 'A', label: 'Counselor Name / Admission Done By', type: 'staff_all', required: true, autoDefaultViewer: true, placeholder: 'Select counselor who completed admission' },
+      { key: 'leadSource', section: 'A', label: 'Lead Source', type: 'select', required: true, options: ['Walk-In Center', 'Meritto CRM', 'Google Maps / Search', 'Student Referral', 'Website Inquiry', 'Instagram / Meta', 'JustDial', 'IVR Helpline 9.105.106.105', 'Franchise / Partner Referral'] },
+      { key: 'ssTotalValueRs', section: 'A', label: 'Payment SS Total Value (₹) (Optional Split)', type: 'number', required: false, hideForCash: true, placeholder: 'Leave blank if single student; enter total SS ₹ if splitting' },
+      // Section B — Complete Student & Academic Details (Always Visible, Never Deleted)
+      { key: 'fatherName', section: 'B', label: 'Father / Parent Name', type: 'text', required: false, placeholder: 'Father / Guardian full name' },
+      { key: 'secondaryMobile', section: 'B', label: 'Parent Mobile (10-digit)', type: 'tel', required: false, placeholder: '10-digit parent / alternate mobile' },
+      { key: 'studentEmail', section: 'B', label: 'Email ID', type: 'email', required: false, placeholder: 'student@gmail.com' },
+      { key: 'dob', section: 'B', label: 'Date of Birth', type: 'date', required: false },
+      { key: 'gender', section: 'B', label: 'Gender', type: 'select', required: false, options: ['', 'Male', 'Female', 'Other'] },
+      { key: 'qualification', section: 'B', label: 'Qualification', type: 'select', required: false, options: ['', '10th', '12th', 'Graduate', 'Post Graduate', 'Diploma / B.Tech', 'Working Professional', 'Other'] },
+      { key: 'address', section: 'B', label: 'Residential Address', type: 'text', required: false, placeholder: 'House / Street / Locality / City' },
+      { key: 'batchSlot', section: 'B', label: 'Batch Timing', type: 'select', required: false, options: ['Morning (8 AM – 12 PM)', 'Afternoon (12 PM – 4 PM)', 'Evening (4 PM – 8 PM)', 'Weekend / Hybrid'] },
+      { key: 'assignedFaculty', section: 'B', label: 'Assigned Faculty', type: 'faculty_optional', required: false, placeholder: 'Optional faculty assignment' },
+      { key: 'casteCategory', section: 'B', label: 'Caste Category (Optional)', type: 'select', required: false, options: ['', 'General', 'OBC', 'SC', 'ST', 'EWS', 'MBC', 'SBC', 'Minority', 'Other'] },
+      { key: 'remarks', section: 'B', label: 'Remarks', type: 'text', required: false, placeholder: 'Optional batch, scholarship, or counseling note' }
     ]
   },
   {
     id: 'DUE_RECEIPT',
     shortLabel: 'Due Fee Receipt',
-    title: 'Due Fee Form (Classic Restored)',
+    title: 'Due Fee Receipt',
     icon: '💰',
     accent: '#059669',
     category: 'STUDENT_FEE',
-    badge: 'Classic + Surplus SS Split',
-    desc: 'Classic Due Form: search by Enrolment ID, Primary or Secondary Mobile; Cash shows Cash Given To (zero UTR); single optional Receipt/UTR; allot remaining Payment SS balance to 2nd/more students anytime.',
+    badge: 'Live SSOT Balance Sync',
+    desc: 'Search by Enrollment ID or Mobile (auto-loads live canonical_balance_due from Gate 138A SSOT); Cash shows Cash Given To, Online shows UTR + Proof.',
     visibleToPartner: true,
     needsStudentPrefill: true,
     supportsSurplusSsPool: true,
     hiddenFieldsR128: ['addedBy', 'addingBy', 'counselingBy', 'motivatedBy'],
     preserveSheetColumnOrderR128: true,
     fields: [
-      { key: 'enrolmentId', label: 'Student ID / Mobile Lookup', type: 'enrolment_lookup', required: true, placeholder: 'Type Enrolment ID (e.g. 2611-21379) or 10-digit Mobile' },
-      { key: 'studentName', label: 'Student Name', type: 'text', required: true, readOnlyOnPrefill: false },
+      { key: 'enrolmentId', label: 'Student / Enrollment Search', type: 'enrolment_lookup', required: true, placeholder: 'Type Enrollment ID (e.g. 2612-21005) or 10-digit Mobile' },
       { key: 'branch', label: 'Branch', type: 'branch', required: true },
-      { key: 'course', label: 'Course', type: 'text', required: true },
-      { key: 'collectedBy', label: 'Fees Collected By (Optional — defaults to you)', type: 'staff_all', required: false },
+      { key: 'studentName', label: 'Student Name', type: 'text', required: true, readOnlyOnPrefill: false },
+      { key: 'course', label: 'Course', type: 'course', required: true },
+      { key: 'feeReceivingDate', label: 'Fee Receiving Date', type: 'date', required: true, defaultTodayIst: true },
+      { key: 'paidNowRs', label: 'Fees Received Today (₹)', type: 'number', required: true, placeholder: 'Enter collected amount ₹' },
+      { key: 'mode', label: 'Payment Mode', type: 'select', required: true, options: CANONICAL_PAYMENT_MODES_V12120 },
+      { key: 'cashGivenTo', label: 'Cash Given To', type: 'select', required: false, showForCashOnly: true, requiredForCash: true, options: CANONICAL_CASH_CUSTODIANS_V12120 },
+      { key: 'utrNo', label: 'UTR / Transaction Reference', type: 'text', required: false, hideForCash: true, requiredForNonCash: true, placeholder: '12-digit UTR / Ref (shown for non-Cash modes)' },
+      { key: 'nextDueDate', label: 'Next Due Date', type: 'date', required: false },
+      { key: 'receiptNo', label: 'Colored Physical Receipt Number', type: 'text', required: false, requiredForBrandOwned: true, waivedForRazorpay: true, placeholder: 'Mandatory printed colored receipt # (e.g. 6720)' },
+      { key: 'ssTotalValueRs', label: 'Payment SS Total Value (₹) (Optional Split)', type: 'number', required: false, hideForCash: true, placeholder: 'Optional: enter total SS ₹ when splitting across 2+ students' },
       { key: 'feeType', label: 'Type Of Fees (Optional)', type: 'select', required: false, options: ['Due Fees', 'Installment Fees', 'RS-CIT Re-Exam', 'Transfer Fees', 'Registration Balance', 'Exam / Cert Balance', 'Course Upgrade'] },
-      { key: 'paidNowRs', label: 'Fees Received Today (₹)', type: 'number', required: true, placeholder: 'Enter received ₹' },
-      { key: 'ssTotalValueRs', label: 'Payment SS Total Value (₹) (Optional — fill if SS has higher amount for 2+ students)', type: 'number', required: false, placeholder: 'Optional: e.g. 5500 when Student 1 fee is 4000' },
-      { key: 'mode', label: 'Payment Mode', type: 'select', required: true, options: ['Cash', 'PayTM QR Code', 'Paytm QR Code', 'PayTM QR Code Machine', 'PayTM Card Swipe Machine', 'Online @ 9772271081', 'Online @ 7413895777', 'Cheque/NEFT', 'Cheque', 'ICICI Samyak A/C Transfer', 'IDFC Bank A/C Transfer', 'HDFC Bank A/C Transfer', 'ByLoan', 'Website Card Payment', 'Razorpay Link', 'Razorpay Dynamic UPI QR'] },
-      { key: 'utrNo', label: 'Transaction / UTR Details (Optional)', type: 'text', required: false, hideForCash: true, placeholder: 'Optional 12-digit UTR / Ref (not asked for Cash)' },
-      { key: 'receiptNo', label: 'Colored Physical Receipt Number (Mandatory for Brand-Owned)', type: 'text', required: false, requiredForBrandOwned: true, placeholder: 'Mandatory printed colored receipt # (e.g. 6720)' },
-      { key: 'nextDueDate', label: 'Next Due Date (Optional)', type: 'date', required: false },
-      { key: 'remarks', label: 'Remarks (Optional)', type: 'text', required: false, placeholder: 'Optional note' }
+      { key: 'collectedBy', label: 'Fees Collected By (Optional — defaults to you)', type: 'staff_all', required: false },
+      { key: 'remarks', label: 'Remarks', type: 'text', required: false, placeholder: 'Optional installment note' }
     ]
   },
   {
@@ -282,16 +347,17 @@ const OPERATIONAL_FORMS_CATALOG_V735 = [
     accent: '#d97706',
     category: 'FINANCE_OPS',
     badge: 'Cash Deposit',
-    desc: 'Count ₹500/₹200/₹100/₹50 notes, tick unsettled cash receipts, and log bank deposit slip or custodian handover.',
+    desc: 'Count ₹500/₹200/₹100/₹50 notes, select Branch & Custodian/Bank, and log physical cash settlement with date & proof.',
     visibleToPartner: false,
     hasNoteCounter: true,
     fields: [
-      { key: 'branch', label: 'Center / Branch', type: 'branch', required: true },
+      { key: 'branch', label: 'Branch', type: 'branch', required: true },
       { key: 'settlementChannel', label: 'Settlement Channel', type: 'select', required: true, options: ['Bank Cash Deposit Slip', 'Handover to Authorized Cash Custodian', 'Petty Cash Approved Offset'] },
-      { key: 'custodianOrBank', label: 'Bank Account / Custodian Name', type: 'select', required: true, options: ['Official Bank Deposit (CDM / Branch)', 'Zahid', 'Anand', 'Ankit', 'Rakesh', 'Shankar', 'Krishna', 'Sarwar', 'Dev', 'Ajit'] },
-      { key: 'paidNowRs', label: 'Total Physical Cash Settled (₹)', type: 'number', required: true, placeholder: 'Auto-filled from note counter or enter ₹' },
+      { key: 'custodianOrBank', label: 'Custodian / Recipient', type: 'select', required: true, options: ['Official Bank Deposit (CDM / Branch)', 'Zahid', 'Anand', 'Ankit', 'Rakesh', 'Shankar', 'Krishna', 'Sarwar', 'Dev', 'Ajit'] },
+      { key: 'paidNowRs', label: 'Cash Settled Amount (₹)', type: 'number', required: true, placeholder: 'Auto-filled from note counter or enter ₹' },
+      { key: 'settlementDate', label: 'Settlement Date', type: 'date', required: true, defaultTodayIst: true },
       { key: 'utrOrReceiptNo', label: 'Deposit Slip / Ack Reference No.', type: 'text', required: true, placeholder: 'Bank slip # or Custodian ack' },
-      { key: 'remarks', label: 'Receipt IDs Covered / Denomination Summary', type: 'text', required: false, placeholder: 'e.g. Settled today cash receipts' }
+      { key: 'remarks', label: 'Remarks / Denomination Summary', type: 'text', required: false, placeholder: 'e.g. Settled today cash receipts' }
     ]
   },
   {
@@ -302,18 +368,19 @@ const OPERATIONAL_FORMS_CATALOG_V735 = [
     accent: '#dc2626',
     category: 'FINANCE_OPS',
     badge: 'Branch Expense',
-    desc: 'Record verified branch operational bill across the 9 approved expense categories (auto-attributed to logged-in user; no Payment By or MM cash handover clutter).',
+    desc: 'Record verified Brand-Owned center operational expense across approved expense heads with date, payee, proof photo & remarks.',
     visibleToPartner: false,
     fields: [
-      { key: 'branch', label: 'Center / Branch (Default)', type: 'branch', required: true },
-      { key: 'paidFromBranch', label: 'Paid From Branch (Cash Source — WISH-153783)', type: 'branch', required: false },
-      { key: 'expenseForBranch', label: 'Expense For Branch (Beneficiary Center — WISH-153783)', type: 'branch', required: false },
+      { key: 'branch', label: 'Branch', type: 'branch', required: true },
       { key: 'expenseCategory', label: 'Expense Head', type: 'select', required: true, options: ['Electricity/Internet', 'Water', 'Mobile Recharge', 'Printing/Stationery', 'Stationery', 'Utility Items', 'Cleaner/Office Boy Salary', 'Reward', 'Fees Refund'] },
-      { key: 'vendorName', label: 'Vendor / Payee Name (Optional)', type: 'text', required: false, placeholder: 'e.g. JVVNL / Airtel / Local Vendor' },
-      { key: 'paidNowRs', label: 'Bill Amount (₹)', type: 'number', required: true, placeholder: 'Exact bill amount in ₹' },
-      { key: 'utrOrReceiptNo', label: 'Bill / Invoice / UTR Ref No. (Optional if Cash Bill)', type: 'text', required: false, placeholder: 'Optional Bill # / UTR' },
-      { key: 'approvedBy', label: 'Approved By (For Fees Refund / Special Bill)', type: 'text', required: false, placeholder: 'e.g. Shankar (Accounts) / Meghna Mam / Anand Sir' },
-      { key: 'remarks', label: 'Purpose & Approval Note', type: 'text', required: true, placeholder: 'Explain exact center requirement' }
+      { key: 'vendorName', label: 'Custodian / Recipient / Vendor', type: 'text', required: false, placeholder: 'e.g. JVVNL / Airtel / Local Vendor / Custodian' },
+      { key: 'paidNowRs', label: 'Expense Amount (₹)', type: 'number', required: true, placeholder: 'Exact bill amount in ₹' },
+      { key: 'expenseDate', label: 'Expense Date', type: 'date', required: true, defaultTodayIst: true },
+      { key: 'utrOrReceiptNo', label: 'Bill / Invoice / UTR Ref No. (Optional)', type: 'text', required: false, placeholder: 'Optional Bill # / UTR' },
+      { key: 'approvedBy', label: 'Approved By (Optional)', type: 'text', required: false, placeholder: 'e.g. Shankar (Accounts) / Meghna Mam / Anand Sir' },
+      { key: 'remarks', label: 'Remarks / Purpose & Approval Note', type: 'text', required: true, placeholder: 'Explain exact center requirement' },
+      { key: 'paidFromBranch', label: 'Paid From Branch (Optional Cross-Branch Cash Source)', type: 'branch', required: false, optionalCrossBranch: true },
+      { key: 'expenseForBranch', label: 'Expense For Branch (Optional Cross-Branch Beneficiary)', type: 'branch', required: false, optionalCrossBranch: true }
     ]
   },
   {
@@ -888,6 +955,7 @@ function mountV735Routes(app, getPool, v700Api) {
       oldSsAmnestyActiveNow: Date.now() <= v760Engine.OLD_SS_AMNESTY_UNTIL_MS_V760,
       saturdayChecksAndAttachmentsActive: true,
       facultyOptionalOnNewAdmission: true,
+      canonicalFieldInventoryV12120: CANONICAL_FORM_FIELD_INVENTORY_V12120,
       zeroComplianceOrFeeDeductionOnForms: true,
       canUseBrandOwnedRazorpayV871: canUseBoRzp,
       brandOwnedBranchesList: (v700Ref && v700Ref.ACTIVE_BRAND_OWNED_HUBS_V871) || [],
@@ -992,13 +1060,31 @@ function mountV735Routes(app, getPool, v700Api) {
     const xferReceivingBranch = isXferStu && v700Api && typeof v700Api.resolveActiveReceivingBranchForXferV835 === 'function'
       ? v700Api.resolveActiveReceivingBranchForXferV835(viewer, stu.branch)
       : '';
+    // v12.1.20 (Gate 138B -> Gate 138A SSOT): Always overlay live canonical_balance_due from v_canonical_student_fee_ledger!
+    if (pool && studentLedgerV12119 && typeof studentLedgerV12119.getCanonicalStudentFeeByIdV12119 === 'function') {
+      try {
+        const canonL = await studentLedgerV12119.getCanonicalStudentFeeByIdV12119(pool, stu.enrolmentId);
+        if (canonL) {
+          stu = Object.assign({}, stu, {
+            totalFeeRs: canonL.totalFeeRs,
+            paidFeeRs: canonL.paidFeeRs,
+            balanceDueRs: canonL.balanceDueRs,
+            canonicalLedgerSource: 'v_canonical_student_fee_ledger'
+          });
+        }
+      } catch (_eCanonPref) {}
+    }
     const phReal860 = resolveRealPhoneForStudentV735(stu.enrolmentId, stu.mobileFull || '');
     const totF860 = Math.max(0, Math.round(Number(stu.totalFeeRs || 0)));
     const pdF860 = Math.max(0, Math.round(Number(stu.paidFeeRs || 0)));
+    const balF860 = Math.max(0, totF860 - pdF860);
     const enrichedStu = Object.assign({}, stu, {
+      totalFeeRs: totF860,
+      paidFeeRs: pdF860,
+      balanceDueRs: balF860,
       mobileFull: cleanStr(phReal860.phone || stu.mobileFull || ''),
       alternateMobile: cleanStr(stu.secondaryMobileFull || stu.alternateMobile || ''),
-      defaultLoanAmountRs: Math.max(0, totF860 - pdF860),
+      defaultLoanAmountRs: balF860,
       allowedLoanTenures: ['3 Months', '6 Months', '9 Months', '12 Months']
     }, isXferStu ? { isXferClosedBranch: true, xferOriginalBranch: stu.branch, xferReceivingBranch } : {});
     return res.json({ ok: true, student: enrichedStu, isXferClosedBranch: isXferStu, xferReceivingBranch, relatedEnrollments: siblingMatches.length ? siblingMatches : [enrichedStu], multiCourseCount: Math.max(1, siblingMatches.length) });
@@ -1285,7 +1371,7 @@ function mountV735Routes(app, getPool, v700Api) {
         m: mob10,
         m4: mob10.slice(-4),
         dt: todayStr,
-        f: cleanStr(payload.faculty || '') || 'UNASSIGNED',
+        f: cleanStr(payload.assignedFaculty || payload.faculty || '') || 'UNASSIGNED',
         callingBy: cleanStr(payload.callingBy || ''),
         addedBy: cleanStr(payload.addedBy || ''),
         cns: cleanStr(payload.counselingBy || payload.counselor || viewer.displayName || ''),
@@ -3053,6 +3139,7 @@ function lookupKnownStudentForRazorpayV871(rawEnrolId) {
 module.exports = {
   lookupKnownStudentForRazorpayV871,
   OPERATIONAL_FORMS_CATALOG_V735,
+  CANONICAL_FORM_FIELD_INVENTORY_V12120,
   LIVE_STATE_V735,
   REAL_PHONE_BY_ENROL_ID_V735,
   seedCertsFormsV735,

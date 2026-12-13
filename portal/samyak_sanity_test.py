@@ -21438,6 +21438,103 @@ class SanityRunner:
             ms_ai + ms_par + ms_ui,
         )
 
+    def run_gate_138b_v12120_forms_flute_leads(self):
+        """Gate 138B (v12.1.20): Canonical Forms Field-Inventory Lock, Single-Owner 14-Forms Switcher, Zero-Text Bansuri Flute & Compact Leads."""
+        print("\n--- [GATE 138B] v12.1.20 Canonical Forms Inventory, 14-Forms Switcher, Zero-Text Bansuri Flute & Compact Leads ---")
+
+        # 1. Server Catalog Field-Inventory Lock (/api/v735/forms/catalog) + Gate 138A SSOT Prefill
+        st_cat, _, b_cat, ms_cat = self.http_get(f"/api/v735/forms/catalog?email={CMD_EMAIL}")
+        jcat = json.loads(b_cat.decode("utf-8", errors="replace")) if st_cat == 200 else {}
+        forms = jcat.get("forms") or []
+        by_id = {f.get("id"): f for f in forms}
+        adm_keys = {fld.get("key") for fld in ((by_id.get("NEW_ADMISSION") or {}).get("fields") or [])}
+        due_keys = {fld.get("key") for fld in ((by_id.get("DUE_RECEIPT") or {}).get("fields") or [])}
+        settle_keys = {fld.get("key") for fld in ((by_id.get("CASH_SETTLEMENT") or {}).get("fields") or [])}
+        exp_keys = {fld.get("key") for fld in ((by_id.get("CENTER_EXPENSE") or {}).get("fields") or [])}
+        req_adm = {
+            "branch", "studentName", "mobile", "course", "netTotalFeeRs", "paidNowRs",
+            "nextDueDate", "feeReceivingDate", "mode", "cashGivenTo", "utrNo", "receiptNo",
+            "counselingBy", "leadSource", "fatherName", "secondaryMobile", "studentEmail",
+            "dob", "gender", "qualification", "address", "batchSlot", "assignedFaculty",
+            "casteCategory", "remarks"
+        }
+        req_due = {"enrolmentId", "branch", "studentName", "course", "feeReceivingDate", "paidNowRs", "mode", "cashGivenTo", "utrNo", "nextDueDate", "receiptNo", "remarks"}
+        req_settle = {"branch", "settlementChannel", "custodianOrBank", "paidNowRs", "settlementDate", "utrOrReceiptNo", "remarks"}
+        req_exp = {"branch", "expenseCategory", "vendorName", "paidNowRs", "expenseDate", "remarks", "paidFromBranch", "expenseForBranch"}
+        miss_adm = sorted(req_adm - adm_keys)
+        miss_due = sorted(req_due - due_keys)
+        miss_set = sorted(req_settle - settle_keys)
+        miss_exp = sorted(req_exp - exp_keys)
+
+        st_pf, _, b_pf, ms_pf = self.http_get(f"/api/v735/forms/prefill-student?enrolmentId=2612-21005&email={CMD_EMAIL}")
+        jpf = json.loads(b_pf.decode("utf-8", errors="replace")) if st_pf == 200 else {}
+        pf_stu = jpf.get("student") or {}
+        c1_ok = (
+            st_cat == 200 and len(forms) == 14
+            and not miss_adm and not miss_due and not miss_set and not miss_exp
+            and bool((by_id.get("NEW_ADMISSION") or {}).get("hasPhotoPrefillStrip"))
+            and bool((by_id.get("NEW_ADMISSION") or {}).get("hasLeadAutofillStrip"))
+            and st_pf == 200 and pf_stu.get("canonicalLedgerSource") == "v_canonical_student_fee_ledger"
+            and int(pf_stu.get("balanceDueRs") or -1) == 2000
+        )
+        self.record(
+            "G138B-V12120-CANONICAL-FIELD-INVENTORY",
+            "Live /api/v735/forms/catalog 14 Forms + Full Canonical Field-Inventory Lock & Gate 138A Due Lookup Parity",
+            c1_ok,
+            f"forms={len(forms)}, missAdm={miss_adm}, missDue={miss_due}, missSet={miss_set}, missExp={miss_exp}, dueLookup=2612-21005(due=₹{pf_stu.get('balanceDueRs')}, src={pf_stu.get('canonicalLedgerSource')})",
+            ms_cat + ms_pf,
+        )
+
+        # 2. Live CDN Assets: Single-Owner 14-Forms Switcher, 0px Fluid Grid, Zero-Text Bansuri Flute & Compact Expand-on-Click Leads
+        st_ap, _, b_ap, ms_ap = self.http_get("/portal-cdn/v260/samyak-v700-apple-os.js?v=9700&b=9998&z=1001&r=12120a")
+        st_br, _, b_br, ms_br = self.http_get("/portal-cdn/v260/samyak-v1110-samyak-brain-ui.js?v=11100&b=12120a")
+        st_cs, _, b_cs, ms_cs = self.http_get("/portal-cdn/v260/samyak-v1130-zen-focus.css?v=12120&c=4")
+        st_pl, _, b_pl, ms_pl = self.http_get("/portal-cdn/v260/samyak-v12111-subtab-isolation-polish.js?v=12111&b=12120a")
+        ap_txt = b_ap.decode("utf-8", errors="replace") if st_ap == 200 else ""
+        br_txt = b_br.decode("utf-8", errors="replace") if st_br == 200 else ""
+        cs_txt = b_cs.decode("utf-8", errors="replace") if st_cs == 200 else ""
+        pl_txt = b_pl.decode("utf-8", errors="replace") if st_pl == 200 else ""
+
+        c2_ok = (
+            st_ap == 200 and st_br == 200 and st_cs == 200 and st_pl == 200
+            and "SAMYAK_CANONICAL_FORM_INVENTORY_V12120" in ap_txt
+            and "switchOperationalFormInPlaceV12120" in ap_txt
+            and 'data-smyk-forms-sidebar="1"' in ap_txt
+            and "toggleExpandLeadRowV12120" in ap_txt
+            and 'data-v12120-compact-leads="1"' in ap_txt
+            and "smyk12120-bansuri-svg" in br_txt
+            and "smyk12120-morpankh-ptr" in br_txt
+            and "7-Day Pace</span>" not in br_txt
+            and "repeat(auto-fit, minmax(220px, 1fr))" in cs_txt
+            and ":scope > tr:not(.smyk12120-lead-detail-row)" in pl_txt
+        )
+        self.record(
+            "G138B-V12120-CDN-SWITCHER-FLUTE-LEADS",
+            "Live CDN Bundles: Single-Owner 14-Forms Switcher, 220px Clip-Free Grid, Zero-Text Bansuri Flute & Compact Expand Leads",
+            c2_ok,
+            f"appleOs={st_ap}, brainUi={st_br}, zenCss={st_cs}, polish={st_pl}",
+            ms_ap + ms_br + ms_cs + ms_pl,
+        )
+
+        # 3. Preserve Gate 138A & Gate 126 Live Parity Watchdogs (Zero Regressions!)
+        st_hp, _, b_hp, ms_hp = self.http_get("/api/health/parity")
+        st_sp, _, b_sp, ms_sp = self.http_get(f"/api/health/student-fee-parity?email={CMD_EMAIL}&realEmail={CMD_EMAIL}")
+        jhp = json.loads(b_hp.decode("utf-8", errors="replace")) if st_hp == 200 else {}
+        jsp = json.loads(b_sp.decode("utf-8", errors="replace")) if st_sp == 200 else {}
+        c3_ok = (
+            st_hp == 200 and jhp.get("ok") is True
+            and st_sp == 200 and jsp.get("ok") is True
+            and int(jsp.get("driftedCount") or -1) == 0
+            and int(jsp.get("maxRupeeDiff") or -1) == 0
+        )
+        self.record(
+            "G138B-V12120-ZERO-REGRESSION-PARITY",
+            "Gate 126 /api/health/parity & Gate 138A /api/health/student-fee-parity Preserved at 0 Drift / ₹0 Diff",
+            c3_ok,
+            f"parityOk={jhp.get('ok')}, ssotOk={jsp.get('ok')}, drifted={jsp.get('driftedCount')}, maxDiff=₹{jsp.get('maxRupeeDiff')}",
+            ms_hp + ms_sp,
+        )
+
     def print_summary_and_exit(self):
         total = len(self.results)
         passed = sum(1 for r in self.results if r["ok"])
@@ -21518,10 +21615,11 @@ def main():
     ap.add_argument("--gate136-only", action="store_true", help="Run Gate 136 (v12.1.17 Delete-First UI: Kanha 3D/Audio Mutex, Student 360/Brain Parity, v23.0 Courses, MM Gallery, Forms & HR/Kiosk) live checks only")
     ap.add_argument("--gate137-only", action="store_true", help="Run Gate 137 (v12.1.18 Green Benchmark Bar, Academic QA, CMD Staff ROI, Coach, Anti-Bluff, 5-Horizon Trends & Kanha Hinglish) live checks only")
     ap.add_argument("--gate138a-only", action="store_true", help="Run Gate 138A (v12.1.19-P0-SSOT Single-Student Fee Ledger SSOT, 4-Screen ₹0 Parity & Brand-Owned 27 Scope) live checks only")
+    ap.add_argument("--gate138b-only", action="store_true", help="Run Gate 138B (v12.1.20 Canonical Forms Inventory, 14-Forms Switcher, Zero-Text Bansuri Flute & Compact Leads) live checks only")
     args = ap.parse_args()
 
     run_local = args.local or args.all
-    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate93_only) and (not args.gate94_only) and (not args.gate95_only) and (not args.gate96_only) and (not args.gate97_only) and (not args.gate98_only) and (not args.gate99_only) and (not args.gate102_only) and (not args.gate102b_only) and (not args.gate102c_only) and (not args.gate103b_only) and (not args.gate104_only) and (not args.gate104b_only) and (not args.gate105_only) and (not args.gate106_only) and (not args.gate108_only) and (not args.gate109_only) and (not args.gate110_only) and (not args.gate111_only) and (not args.gate112_only) and (not args.gate114_only) and (not args.gate115_only) and (not args.gate116_only) and (not args.gate118_only) and (not args.gate119_only) and (not args.gate120_only) and (not args.gate121_only) and (not args.gate122_only) and (not args.gate123_only) and (not args.gate124_only) and (not args.gate125_only) and (not args.gate126_only) and (not args.gate127_only) and (not args.gate128_only) and (not args.gate129_only) and (not args.gate130_only) and (not args.gate131_only) and (not args.gate132_only) and (not args.gate133_only) and (not args.gate134_only) and (not args.gate135_only) and (not args.gate136_only) and (not args.gate137_only) and (not args.gate138a_only)
+    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate93_only) and (not args.gate94_only) and (not args.gate95_only) and (not args.gate96_only) and (not args.gate97_only) and (not args.gate98_only) and (not args.gate99_only) and (not args.gate102_only) and (not args.gate102b_only) and (not args.gate102c_only) and (not args.gate103b_only) and (not args.gate104_only) and (not args.gate104b_only) and (not args.gate105_only) and (not args.gate106_only) and (not args.gate108_only) and (not args.gate109_only) and (not args.gate110_only) and (not args.gate111_only) and (not args.gate112_only) and (not args.gate114_only) and (not args.gate115_only) and (not args.gate116_only) and (not args.gate118_only) and (not args.gate119_only) and (not args.gate120_only) and (not args.gate121_only) and (not args.gate122_only) and (not args.gate123_only) and (not args.gate124_only) and (not args.gate125_only) and (not args.gate126_only) and (not args.gate127_only) and (not args.gate128_only) and (not args.gate129_only) and (not args.gate130_only) and (not args.gate131_only) and (not args.gate132_only) and (not args.gate133_only) and (not args.gate134_only) and (not args.gate135_only) and (not args.gate136_only) and (not args.gate137_only) and (not args.gate138a_only) and (not args.gate138b_only)
 
     runner = SanityRunner(base_url=args.url, work_dir=args.dir, fail_fast=args.fail_fast, max_request_timeout_s=args.max_timeout, parallel_workers=args.workers)
     if run_local:
@@ -21624,6 +21722,8 @@ def main():
         runner.run_gate_137_v12118_benchmark_qa_antibluff_kanha()
     elif args.gate138a_only:
         runner.run_gate_138a_v12119_single_student_ssot()
+    elif args.gate138b_only:
+        runner.run_gate_138b_v12120_forms_flute_leads()
     elif run_live:
         runner.run_live_checks(save_baseline=args.save_baseline, check_baseline=args.check_baseline)
     runner.print_summary_and_exit()
