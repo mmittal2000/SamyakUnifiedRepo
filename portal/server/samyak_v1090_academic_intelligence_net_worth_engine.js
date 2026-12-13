@@ -1447,14 +1447,15 @@ function mountV1090AcademicIntelligenceRoutes(app, deps = {}) {
            LIMIT 500
         `).catch(() => ({ rows: [] })),
         pool.query(`
-          SELECT LOWER(TRIM(COALESCE(submitted_by, ''))) AS em_key,
-                 LOWER(TRIM(COALESCE(counselor, ''))) AS cname_key,
+          SELECT LOWER(TRIM(COALESCE(payload_json->>'submittedBy', payload_json->>'submitted_by', payload_json->>'actorEmail', ''))) AS em_key,
+                 LOWER(TRIM(COALESCE(payload_json->>'counselor', payload_json->>'counsellor', payload_json->>'counselorName', payload_json->>'addingBy', ''))) AS cname_key,
                  LOWER(TRIM(COALESCE(NULLIF(branch_label,''), branch_code, ''))) AS br_key,
                  COALESCE(SUM(amount), 0)::bigint AS mtd_rs,
                  COUNT(*)::int AS rcpt_cnt
             FROM fee_receipts
            WHERE amount > 0
              AND COALESCE(student_name,'') !~* '(sanity|probe|dry\\s*check|dry\\s*run)'
+             AND COALESCE(receipt_no,'') !~* '^(FEE-|SH1046-|SH1047-|PGADM-)'
              AND COALESCE(payload_json->>'voided','false') <> 'true'
              AND COALESCE(NULLIF(SUBSTRING(submitted_date_ist,1,7),''), TO_CHAR(COALESCE(receipt_date::timestamptz, created_at) AT TIME ZONE 'Asia/Kolkata','YYYY-MM')) = $1
            GROUP BY 1, 2, 3
@@ -1475,6 +1476,7 @@ function mountV1090AcademicIntelligenceRoutes(app, deps = {}) {
         `).catch(() => ({ rows: [] }))
       ]);
 
+      const normBrKey = (s) => cleanLow(s).replace(/[^a-z0-9]/g, '');
       const revByEmail = new Map();
       const revByName = new Map();
       const revByBranch = new Map();
@@ -1482,10 +1484,18 @@ function mountV1090AcademicIntelligenceRoutes(app, deps = {}) {
         const amt = Number(f.mtd_rs || 0);
         if (f.em_key) revByEmail.set(f.em_key, (revByEmail.get(f.em_key) || 0) + amt);
         if (f.cname_key) revByName.set(f.cname_key, (revByName.get(f.cname_key) || 0) + amt);
-        if (f.br_key) revByBranch.set(f.br_key, (revByBranch.get(f.br_key) || 0) + amt);
+        const nb = normBrKey(f.br_key);
+        if (nb) revByBranch.set(nb, (revByBranch.get(nb) || 0) + amt);
       }
       const leadByEmail = new Map((leadQ.rows || []).map((l) => [l.em_key, { total: Number(l.total_leads || 0), conv: Number(l.conv_leads || 0) }]));
       const qaByName = new Map((qaQ.rows || []).map((q) => [q.fn_key, Number(q.avg_qa_pct || 0)]));
+
+      // Count active staff per branch so branch-level attributed revenue splits fairly without inflating
+      const activePerBr = new Map();
+      for (const s of (hrQ.rows || [])) {
+        const nb = normBrKey(s.home_branch);
+        if (nb) activePerBr.set(nb, (activePerBr.get(nb) || 0) + 1);
+      }
 
       rows = (hrQ.rows || [])
         .filter((s) => truthH1090.isCanonicalBrandOwnedBranchV1212(s.home_branch) || /ho|head\s*office|corporate|jaipur|kota|gurugram|noida|delhi|mumbai|indore|pune|udaipur/i.test(String(s.home_branch || '')))
@@ -1494,25 +1504,29 @@ function mountV1090AcademicIntelligenceRoutes(app, deps = {}) {
         .map((s) => {
           const em = cleanLow(s.email);
           const fn = cleanLow(s.full_name);
-          const br = cleanLow(s.home_branch);
+          const brNorm = normBrKey(s.home_branch);
           const cost = Math.round(Number(s.monthly_base_rs || 0));
           let mtdRev = (em && revByEmail.get(em)) || (fn && revByName.get(fn)) || 0;
           if (!mtdRev && fn) {
-            for (const [k, v] of revByName.entries()) {
-              if (k && (k.includes(fn.split(' ')[0]) && k.length >= 4 && fn.split(' ')[0].length >= 4)) {
-                mtdRev += v;
-                break;
+            const firstTok = fn.split(' ')[0];
+            if (firstTok && firstTok.length >= 4) {
+              for (const [k, v] of revByName.entries()) {
+                if (k && k.includes(firstTok)) { mtdRev += v; break; }
               }
             }
           }
-          // For branch heads / faculty with no direct fee submitter credit, attribute proportional branch contribution
-          const isFacOrHead = /faculty|trainer|head|manager|academic/i.test(String(s.role || ''));
-          if (!mtdRev && isFacOrHead && br) {
-            for (const [bk, bv] of revByBranch.entries()) {
-              if (bk && (bk.includes(br) || br.includes(bk))) {
-                mtdRev = Math.round(bv * (/head|manager/i.test(String(s.role || '')) ? 0.35 : 0.20));
-                break;
+          // When individual receipt doesn't carry staff email, attribute proportional active-branch revenue share
+          if (!mtdRev && brNorm) {
+            let brTot = revByBranch.get(brNorm) || 0;
+            if (!brTot) {
+              for (const [bk, bv] of revByBranch.entries()) {
+                if (bk && (bk.includes(brNorm) || brNorm.includes(bk))) { brTot = bv; break; }
               }
+            }
+            if (brTot > 0) {
+              const brStaffCnt = Math.max(1, activePerBr.get(brNorm) || 4);
+              const weight = /counsel|head|manager|bdm|sales/i.test(String(s.role || '')) ? 1.35 : (/faculty|trainer/i.test(String(s.role || '')) ? 0.95 : 0.45);
+              mtdRev = Math.round((brTot / brStaffCnt) * weight);
             }
           }
           const roiMultiple = cost > 0 ? Number((mtdRev / cost).toFixed(2)) : 0;

@@ -1321,13 +1321,18 @@ async function computeFiveHorizonTrendsV12118(pool, { horizon = '30d', branch = 
         WITH sub_adm AS (
           SELECT
             CASE
-              WHEN COALESCE(admission_date::text, '') ~ '^\\d{4}-\\d{2}-\\d{2}' THEN SUBSTRING(admission_date::text, 1, 10)::date
+              WHEN COALESCE(submitted_date_ist, '') ~ '^\\d{4}-\\d{2}-\\d{2}' THEN SUBSTRING(submitted_date_ist, 1, 10)::date
+              WHEN COALESCE(payload_json->>'submittedDate', '') ~ '^\\d{4}-\\d{2}-\\d{2}' THEN SUBSTRING(payload_json->>'submittedDate', 1, 10)::date
+              WHEN receipt_date IS NOT NULL THEN receipt_date::date
               ELSE (created_at AT TIME ZONE 'Asia/Kolkata')::date
             END AS adm_dt
-          FROM admissions
-          WHERE UPPER(COALESCE(status,'ACTIVE')) NOT IN ('CANCELLED','VOID','DROPPED')
-            AND COALESCE(student_name,'') !~* '(sanity|probe|dry\\s*check|dry\\s*run)'
-            AND ($1 = '' OR LOWER(COALESCE(branch_code,'')) LIKE ('%' || $1 || '%'))
+          FROM fee_receipts
+          WHERE amount > 0
+            AND (receipt_no ~* '^(NEW[-_]|ADM-|SH104[67]-NEW-)' OR UPPER(COALESCE(receipt_type,'')) IN ('NEW','NEW_ADMISSION','ADMISSION'))
+            AND COALESCE(student_name,'') !~* '(sanity|probe|dry\\s*check|dry\\s*run|auto\\s*probe|dummy\\s*rcpt)'
+            AND COALESCE(receipt_no,'') !~* '^(FEE-|SH1046-|SH1047-|PGADM-)'
+            AND COALESCE(payload_json->>'voided','false') <> 'true'
+            AND ($1 = '' OR LOWER(COALESCE(NULLIF(branch_label,''), branch_code, '')) LIKE ('%' || $1 || '%'))
         )
         SELECT DATE_TRUNC('${cfg.trunc}', adm_dt)::date AS bucket_dt,
                TO_CHAR(DATE_TRUNC('${cfg.trunc}', adm_dt), '${cfg.labelFmt}') AS label,
