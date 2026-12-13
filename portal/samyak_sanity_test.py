@@ -20352,6 +20352,34 @@ class SanityRunner:
             ms_hc,
         )
 
+        # 124.4 Closed-Loop 3-Equation ₹0 Parity (NEW + DUE - EXP - Non-Cash === Cash Handover === Auto-Credits; Credits - Spends === Live Cash-in-Hand)
+        st_cl, _, b_cl, ms_cl = self.http_get("/api/v1216/accounting/closed-loop-parity?email=mmittal2000@gmail.com")
+        cl = json.loads((b_cl or b"{}").decode("utf-8", errors="ignore")) if b_cl else {}
+        st_cl_403 = 0
+        try:
+            st_cl_403, _, _, _ = self.http_get("/api/v1216/accounting/closed-loop-parity?email=counselor@samyakinfotech.com")
+        except urllib.error.HTTPError as he:
+            st_cl_403 = he.code
+        custs = {c.get("custodian"): c for c in (cl.get("custodians") or [])}
+        cl_ok = (
+            st_cl == 200 and cl.get("ok") is True
+            and cl.get("closedLoopZeroRupeeParity") is True
+            and all(float(c.get("equationDiffRs") or 0) == 0.0 for c in custs.values())
+            and len(custs) == 4
+            and float((custs.get("Zahid") or {}).get("liveCashInHandRs") or 0) >= 155890.0
+            and float((custs.get("Ankit") or {}).get("liveCashInHandRs") or 0) >= 30830.5
+            and float((custs.get("Anand") or {}).get("liveCashInHandRs") or 0) >= 50255.0
+            and float((custs.get("Shankar") or {}).get("liveCashInHandRs") or 0) >= 29666.0
+            and st_cl_403 == 403
+        )
+        self.record(
+            "G124-V1216-CLOSED-LOOP-CASH-HISAB-PARITY",
+            "3-Equation Closed-Loop ₹0 Parity (NEW+DUE-EXP == HISAB; Auto-Credits - Spends == Live Cash-in-Hand for Zahid/Ankit/Anand/Shankar)",
+            cl_ok,
+            f"parity={cl.get('closedLoopZeroRupeeParity')}, 4CustTotal=₹{cl.get('fourDesignatedCustodiansTotalRs')}, allCust=₹{cl.get('allCustodiansMasterCycleTotalRs')}, nonCmd403={st_cl_403}",
+            ms_cl,
+        )
+
     def print_summary_and_exit(self):
         total = len(self.results)
         passed = sum(1 for r in self.results if r["ok"])

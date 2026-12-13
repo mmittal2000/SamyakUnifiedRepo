@@ -68,7 +68,85 @@ const v1215 = require('../server/samyak_v1215_cert_forms_settlement_hisab_engine
   assert.strictEqual(v1215.computeCertificateFeePolicyV1215(3).feeRequiredRs, 500);
   console.log('  [PASS] 3. All 7 Roles + View-As RBAC, 4 Designated Custodians & ₹0/₹500 Policy Verified');
 
-  console.log('=== [GATE 124] ALL 3/3 CHECKS PASSED ===');
+  // 4. Mathematical 3-Equation Closed-Loop Proof:
+  //    (NEW + DUE - Approved Branch EXP - Non-Cash Bank/UPI) === Cash Handed Over === Auto-Credits
+  //    AND (Auto-Credits - Custodian EXP/Spends) === Exact Live Cash-in-Hand (₹0 variance)
+  const http = require('http');
+  const express = require('express');
+  const v700 = require('../server/samyak_v700_apple_os_engine');
+  const app = express();
+  app.use(express.json());
+  v1215.mountV1215CertFormsSettlementHisabRoutes(app, { getPool: () => null, samyakV700: v700 });
+  const server = await new Promise((resolve) => { const s = app.listen(0, '127.0.0.1', () => resolve(s)); });
+  const port = server.address().port;
+  const reqJson = (method, p, body) => new Promise((resolve, reject) => {
+    const raw = body ? JSON.stringify(body) : null;
+    const req = http.request({
+      hostname: '127.0.0.1', port, path: p, method,
+      headers: raw ? { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(raw) } : {}
+    }, (res) => {
+      let d = ''; res.on('data', (c) => { d += c; });
+      res.on('end', () => resolve({ status: res.statusCode, json: JSON.parse(d || '{}') }));
+    });
+    req.on('error', reject);
+    if (raw) req.write(raw);
+    req.end();
+  });
+
+  try {
+    // Seed exact closed-loop flow for isolated branch:
+    // NEW ₹15,000 + DUE ₹10,000 - Approved EXP ₹3,000 - Non-Cash Bank Deposit ₹7,000 = ₹15,000 Cash Handover -> Ankit
+    const br = 'RJ - Jaipur - ClosedLoopTest';
+    const rNew = await reqJson('POST', '/api/v1215/forms/new-admission?email=counselor@gmail.com', {
+      enrolmentId: '2612-88001', studentName: 'Closed Loop Student', mobile: '9829077777', course: 'Python',
+      branch: br, totalFeeRs: 25000, paidNowRs: 15000, paymentMode: 'CASH', receiptPhotoDataUrl: 'data:image/jpeg;base64,/9j/4AAQ'
+    });
+    assert.strictEqual(rNew.status, 201);
+    const rDue = await reqJson('POST', '/api/v1215/forms/due-fee?email=counselor@gmail.com', {
+      enrolmentId: '2612-88001', amountRs: 10000, branch: br, paymentMode: 'CASH', receiptPhotoDataUrl: 'data:image/jpeg;base64,/9j/4AAQ'
+    });
+    assert.strictEqual(rDue.status, 201);
+    const rExp = await reqJson('POST', '/api/v1215/finance/expense?email=counselor@gmail.com', {
+      category: 'Printing & Stationery', amountRs: 3000, branch: br, purpose: 'Receipt Books'
+    });
+    assert.strictEqual(rExp.status, 201);
+    // Partial Non-Cash Bank Deposit ₹7,000 (strips Given To; zero custodian auto-credit)
+    const rBank = await reqJson('POST', '/api/v1215/finance/settlement?email=counselor@gmail.com', {
+      settlementType: 'PARTIAL', mode: 'BANK_DEPOSIT', amountRs: 7000, branch: br, proofDataUrl: 'data:image/jpeg;base64,/9j/4AAQ'
+    });
+    assert.strictEqual(rBank.status, 201);
+    assert.strictEqual(rBank.json.autoCreditEntry, null);
+
+    // Cash Handover of remaining ₹15,000 to Ankit -> Auto-Credit +₹15,000
+    const rCash = await reqJson('POST', '/api/v1215/finance/settlement?email=counselor@gmail.com', {
+      settlementType: 'PARTIAL', mode: 'CASH', amountRs: 15000, branch: br, givenTo: 'Ankit'
+    });
+    assert.strictEqual(rCash.status, 201);
+    assert.strictEqual(rCash.json.autoCreditEntry.amountRs, 15000);
+
+    // Ankit spends ₹4,500 with mandatory proof -> Live Cash-in-Hand = ₹15,000 - ₹4,500 = ₹10,500!
+    const rSpend = await reqJson('POST', '/api/v1215/hisab-kitab/spend?email=panwarsep@gmail.com', {
+      custodianId: 'Ankit', amountRs: 4500, purpose: 'Lab Hardware Repair', proofDataUrl: 'data:image/jpeg;base64,/9j/4AAQ'
+    });
+    assert.strictEqual(rSpend.status, 201);
+
+    const rParCmd = await reqJson('GET', '/api/v1216/accounting/closed-loop-parity?email=mmittal2000@gmail.com');
+    assert.strictEqual(rParCmd.status, 200);
+    assert.strictEqual(rParCmd.json.closedLoopZeroRupeeParity, true);
+    const ankitRow = rParCmd.json.custodians.find((c) => c.custodian === 'Ankit');
+    assert.strictEqual(ankitRow.v1215AutoCreditsRs, 15000);
+    assert.strictEqual(ankitRow.v1215SpendDebitsRs, 4500);
+    assert.strictEqual(ankitRow.liveCashInHandRs, 10500);
+    assert.strictEqual(ankitRow.equationDiffRs, 0);
+
+    const rPar403 = await reqJson('GET', '/api/v1216/accounting/closed-loop-parity?email=counselor@gmail.com');
+    assert.strictEqual(rPar403.status, 403);
+    console.log('  [PASS] 4. 3-Equation Closed-Loop Accounting Proof (NEW+DUE-EXP-Bank === Cash Handover === Auto-Credit; Credits-Spends === Exact Live Cash-in-Hand ₹0 Diff)');
+  } finally {
+    server.close();
+  }
+
+  console.log('=== [GATE 124] ALL 4/4 CHECKS PASSED ===');
 })().catch((err) => {
   console.error('[GATE 124 FAILED]', err);
   process.exit(1);
