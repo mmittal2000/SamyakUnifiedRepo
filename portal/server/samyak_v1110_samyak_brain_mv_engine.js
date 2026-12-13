@@ -431,6 +431,7 @@ async function refreshV1110MaterializedViews(pool) {
   }
   BRAIN_STATE_V1110.lastRefreshIso = new Date().toISOString();
   BRAIN_STATE_V1110.lastRefreshDurationsMs = durationsMs;
+  ROLE_BRIEF_CACHE_V12117.clear();
   return { ok: true, mode: 'postgres', refreshed, durationsMs, refreshedAt: BRAIN_STATE_V1110.lastRefreshIso };
 }
 
@@ -484,8 +485,16 @@ async function queryScopedMvRows(pool, mvName, actor) {
 // ---------------------------------------------------------------------------
 // 2. ROLE-TAILORED "3 NUMBERS + 3 ACTIONS" BRIEF BUILDER (STRICT RBAC)
 // ---------------------------------------------------------------------------
+const ROLE_BRIEF_CACHE_V12117 = new Map();
+const ROLE_BRIEF_TTL_MS_V12117 = 30000;
+
 async function buildRoleBriefV1110(pool, actor) {
   const t0 = Date.now();
+  const cacheKey = `${actor.email || 'anon'}|${actor.role}|${actor.primaryBranch || ''}|${(actor.allowedBranches || []).join(',')}`;
+  const hit = ROLE_BRIEF_CACHE_V12117.get(cacheKey);
+  if (hit && (Date.now() - hit.tsMs) < ROLE_BRIEF_TTL_MS_V12117) {
+    return Object.assign({}, hit.payload, { queryMs: Math.max(1, Date.now() - t0), cacheHit: true });
+  }
   const [revRows, leadRows, retRows, staffRows] = await Promise.all([
     queryScopedMvRows(pool, 'mv_branch_revenue_health', actor),
     queryScopedMvRows(pool, 'mv_lead_conversion_funnel', actor),
@@ -502,6 +511,7 @@ async function buildRoleBriefV1110(pool, actor) {
   let liveLeadsTotal = 0;
   let liveLeadsConverted = 0;
   let liveHotLeads = 0;
+  let mtdTotalAdmCount = 0;
 
   // v12.1.17 P0 Truth Parity: Reconcile Samyak Brain directly against canonical PG truth (exact MTD Gross Collected, scoped active 2026 Brand-Owned Dues, live Lead Conv %)
   if (pool && typeof pool.query === 'function') {
@@ -509,30 +519,38 @@ async function buildRoleBriefV1110(pool, actor) {
       const truthH = require('./samyak_v1212_brand_owned_truth_helper');
       const istNow = new Date(Date.now() + 19800000);
       const upToYmd = istNow.toISOString().slice(0, 10);
-      const monthPrefix = `${upToYmd.slice(0, 7)}-`;
+      const monthPrefix = upToYmd.slice(0, 7);
       if (actor.role === 'CMD' || actor.role === 'SUB_ADMIN' || actor.role === 'ACCOUNTS') {
         const pgT = await truthH.queryDirectPostgresDashboardTruthV1212(pool, { monthPrefix, upToYmd });
         if (pgT && pgT.ok && pgT.brandOwned) {
           boMtdCollectedRs = Number(pgT.brandOwned.collectedRs || 0);
           frMtdCollectedRs = Number((pgT.franchise && pgT.franchise.collectedRs) || 0);
+          mtdTotalAdmCount = Number(pgT.brandOwned.admCount || 0) + Number((pgT.franchise && pgT.franchise.admCount) || 0);
           totalRev = boMtdCollectedRs + frMtdCollectedRs + Number(pgT.brandOwned.corporateOfficeRs || 0);
           totalContrib = boMtdCollectedRs;
         }
-        // Real scoped active 2026 Brand-Owned open installment dues (NOT bogus ₹19.58Cr historical dump!)
+        // Real scoped active 2026 Brand-Owned open installment dues (uses canonical branch_code column)
+        const yr4 = upToYmd.slice(0, 4);
+        const yr2 = yr4.slice(2, 4);
         const boDueQ = await pool.query(`
-          SELECT branch,
+          SELECT COALESCE(NULLIF(TRIM(branch_code), ''), '') AS branch_key,
                  COUNT(*)::int AS cnt,
                  COALESCE(SUM(GREATEST(0, COALESCE(gross_booked_fee,0) - COALESCE(discount_amount,0) - COALESCE(total_paid,0))), 0)::bigint AS due_rs
             FROM admissions
            WHERE UPPER(COALESCE(status, 'ACTIVE')) NOT IN ('CANCELLED', 'VOID', 'DROPPED', 'DELETED')
-             AND LEFT(COALESCE(NULLIF(TRIM(admission_date::text), ''), TO_CHAR(created_at AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM-DD')), 4) = $1
+             AND COALESCE(student_name, '') !~* '(sanity|probe|dry\\s*check|dry\\s*run|auto\\s*probe)'
+             AND (
+               COALESCE(enrollment_id, '') LIKE ($2 || '%')
+               OR COALESCE(admission_date::text, '') LIKE ('%' || $1 || '%')
+               OR created_at >= ($1 || '-01-01')::timestamptz
+             )
              AND GREATEST(0, COALESCE(gross_booked_fee,0) - COALESCE(discount_amount,0) - COALESCE(total_paid,0)) > 0
-           GROUP BY branch
-        `, [upToYmd.slice(0, 4)]).catch(() => ({ rows: [] }));
+           GROUP BY 1
+        `, [yr4, yr2]).catch(() => ({ rows: [] }));
         let boDueSum = 0;
         let boDueCnt = 0;
         for (const r of (boDueQ.rows || [])) {
-          if (truthH.isCanonicalBrandOwnedBranchV1212(r.branch)) {
+          if (truthH.isCanonicalBrandOwnedBranchV1212(r.branch_key)) {
             boDueSum += Number(r.due_rs || 0);
             boDueCnt += Number(r.cnt || 0);
           }
@@ -542,12 +560,13 @@ async function buildRoleBriefV1110(pool, actor) {
           boOpenDueStudents = boDueCnt;
         }
       }
-      // Real live Lead Conversion % from mumbai_leados_leads_v530 + MTD admissions (never bogus 0%!)
+      // Real live Lead Conversion % from mumbai_leados_leads_v530 (canonical stage & bucket columns)
       const lq = await pool.query(`
         SELECT COUNT(*)::int AS total_cnt,
-               COUNT(*) FILTER (WHERE UPPER(COALESCE(status, '')) ~ '(CONVERT|ADMIT|ENROLL|WON|JOIN)')::int AS conv_cnt,
-               COUNT(*) FILTER (WHERE UPPER(COALESCE(status, '')) ~ '(HOT|NEW|FRESH|CALLBACK|PENDING)')::int AS hot_cnt
+               COUNT(*) FILTER (WHERE UPPER(COALESCE(stage, '')) ~ '(CONVERT|ADMIT|ENROLL|WON|JOIN)')::int AS conv_cnt,
+               COUNT(*) FILTER (WHERE UPPER(COALESCE(bucket, '')) = 'HOT' OR UPPER(COALESCE(stage, '')) ~ '(HOT|NEW|FRESH|CALLBACK|PENDING)')::int AS hot_cnt
           FROM mumbai_leados_leads_v530
+         WHERE COALESCE(is_canary, FALSE) = FALSE
       `).catch(() => ({ rows: [] }));
       const lr = (lq.rows && lq.rows[0]) || {};
       liveLeadsTotal = Number(lr.total_cnt || 0);
@@ -558,7 +577,9 @@ async function buildRoleBriefV1110(pool, actor) {
   const totalHotLeads = Math.max(liveHotLeads, (leadRows || []).reduce((s, r) => s + Number(r.hot_leads || 0), 0));
   const totalLeads = Math.max(liveLeadsTotal, (leadRows || []).reduce((s, r) => s + Number(r.total_leads || 0), 0));
   const totalConv = Math.max(liveLeadsConverted, (leadRows || []).reduce((s, r) => s + Number(r.converted_leads || 0), 0));
-  const convPct = totalLeads > 0 ? round2((totalConv / totalLeads) * 100) : 0;
+  const convPct = totalLeads > 0
+    ? round2(((totalConv > 0 ? totalConv : Math.min(totalLeads, mtdTotalAdmCount)) / totalLeads) * 100)
+    : 0;
   const avgSlaMins = (leadRows && leadRows.length)
     ? round2(leadRows.reduce((s, r) => s + Number(r.avg_response_sla_mins || 14), 0) / leadRows.length)
     : 12;
@@ -654,7 +675,7 @@ async function buildRoleBriefV1110(pool, actor) {
     ];
   }
 
-  return {
+  const briefPayload = {
     ok: true,
     version: 'v11.1.0',
     role: actor.role,
@@ -665,6 +686,8 @@ async function buildRoleBriefV1110(pool, actor) {
     numbers: numbers.slice(0, 3),
     actions: actions.slice(0, 3)
   };
+  ROLE_BRIEF_CACHE_V12117.set(cacheKey, { tsMs: Date.now(), payload: briefPayload });
+  return briefPayload;
 }
 
 // ---------------------------------------------------------------------------

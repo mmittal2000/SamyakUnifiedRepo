@@ -3370,7 +3370,7 @@ function renderMineActionBannerV733() {
           '.smyk1058-title{font-size:15.5px;font-weight:900;color:var(--text-primary,#0f172a);line-height:1.3;margin:0;word-break:break-word;}',
           '.smyk1058-pitch{font-size:12px;color:var(--text-secondary,#475569);line-height:1.42;margin-top:6px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}',
           '.smyk1058-cert-strip{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:10px 0 12px;}',
-          '.smyk1058-cert-chip{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:800;padding:3px 8px;border-radius:8px;background:rgba(37,99,235,0.10);color:#1d4ed8;border:1px solid rgba(37,99,235,0.22);max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}',
+          '.smyk1058-cert-chip{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:800;padding:4px 9px;border-radius:8px;background:rgba(37,99,235,0.10);color:#1d4ed8;border:1px solid rgba(37,99,235,0.22);max-width:100%;white-space:normal;line-height:1.35;word-break:break-word;}',
           '.smyk1058-cert-extra{display:inline-flex;align-items:center;font-size:10.8px;font-weight:800;padding:3px 8px;border-radius:8px;background:rgba(245,158,11,0.12);color:#92400e;border:1px solid rgba(245,158,11,0.30);white-space:nowrap;}',
           '.smyk1058-footer{margin-top:auto;padding-top:10px;border-top:1px solid var(--border-subtle,#f1f5f9);display:flex;flex-direction:column;gap:9px;}',
           '.smyk1058-fee-row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:7px 10px;border-radius:10px;background:var(--bg-elevated,#f8fafc);border:1px solid var(--border-subtle,#e2e8f0);font-size:12.2px;}',
@@ -3390,6 +3390,20 @@ function renderMineActionBannerV733() {
       window.__smyk1058CoursesByCode = {};
       allItems.forEach(c => { window.__smyk1058CoursesByCode[String(c.code || c.name)] = c; });
 
+      // v12.1.17 Active-Panel Resolver: Never write into a hidden cached .smyk1137-view-panel!
+      window.getActiveStudentBodyElV12117 = function () {
+        const stageRoot = document.getElementById('smyk700AppleOsStage');
+        if (stageRoot) {
+          const panels = Array.from(stageRoot.querySelectorAll('.smyk1137-view-panel'));
+          const vis = panels.find(p => p.style && p.style.display !== 'none' && p.offsetParent !== null) || panels.find(p => p.style && p.style.display === 'block');
+          if (vis) {
+            const inner = vis.querySelector('#smyk700StudentBody');
+            if (inner) return inner;
+          }
+        }
+        return document.getElementById('smyk700StudentBody') || stageRoot;
+      };
+
       // v12.1.17 DELETE-FIRST: Deleted tiny × Close modal popup — render full-width in-place v23.0 Sales Workspace!
       window.openCourseDetailsExpandedV1058 = function (codeKey) {
         const c = (window.__smyk1058CoursesByCode && window.__smyk1058CoursesByCode[codeKey]) || null;
@@ -3398,7 +3412,7 @@ function renderMineActionBannerV733() {
         STATE.feeFilter.detailCodeV12117 = codeKey;
         const oldPopup = document.getElementById('smyk1058CourseDetailModal');
         if (oldPopup) oldPopup.remove();
-        const host = document.getElementById('smyk700StudentBody') || document.getElementById('smyk700AppleOsStage');
+        const host = window.getActiveStudentBodyElV12117();
         if (!host) return;
         const batchCol = c.accentHex || (c.batchCode === 'R' ? '#EF4444' : (c.batchCode === 'Y' ? '#F59E0B' : '#10B981'));
         const mods = (Array.isArray(c.modulesHighlights) && c.modulesHighlights.length) ? c.modulesHighlights : (Array.isArray(c.topicDots) && c.topicDots.length ? c.topicDots : ['Core Foundations & Practical Labs', 'Industry Projects & Case Studies', 'Certification & Interview Readiness']);
@@ -3486,6 +3500,7 @@ function renderMineActionBannerV733() {
             </div>
           </section>
         `;
+        try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (_e) {}
       };
 
       if (ff.detailCodeV12117 && window.__smyk1058CoursesByCode[ff.detailCodeV12117]) {
@@ -9830,8 +9845,10 @@ async function renderInfraStage(stage) {
     STATE.v751.prefillStudentId = optEnrolmentId || '';
     STATE.v751.prefilledStudent = null;
     STATE.v751.formResetNonce = Date.now();
-    // v12.1.17 Stale-DOM Fix: Synchronously unmount/clear previous form container & render the newly clicked form directly!
-    const bodyEl = document.getElementById('smyk700StudentBody');
+    // v12.1.17 Stale-DOM Fix: Synchronously unmount/clear ACTIVE visible form container & render the newly clicked form directly!
+    const bodyEl = (typeof window.getActiveStudentBodyElV12117 === 'function')
+      ? window.getActiveStudentBodyElV12117()
+      : document.getElementById('smyk700StudentBody');
     const alreadyInForms = (STATE.activeTab === 'STUDENTS' && STATE.subTab && STATE.subTab.STUDENTS === 'ALL_FORMS');
     if (alreadyInForms && bodyEl && typeof window.renderAllFormsStudioV751 === 'function') {
       bodyEl.innerHTML = '';
