@@ -282,13 +282,14 @@ function mountV12113MuseDiagnoseRoutes(app, deps = {}) {
       }
 
       if (scenario === 'CERTIFICATE_STATUS') {
-        const stage = liveRec.certificate ? liveRec.certificate.queueStage : 'Not Applied';
+        const rawStg = liveRec.certificate ? liveRec.certificate.queueStage : 'Not Applied';
+        const stage = /^admin_queue$/i.test(rawStg) ? 'BranchApproved (HQ Admin Queue)' : rawStg;
         let blocker = '';
         if (liveRec.pendingDue > 0) {
           blocker = `Blocked by pending fee due of ${fmtInr(liveRec.pendingDue)} — collect due fee first so certificate unlocks.`;
         } else if (/issued/i.test(stage)) {
           blocker = 'Certificate is ISSUED and ready in Student 360° (with live QR verification).';
-        } else if (/branchapproved/i.test(stage)) {
+        } else if (/branchapproved|admin_queue/i.test(rawStg)) {
           blocker = 'BranchApproved & Verified (₹0 pending due) — queued in HQ Certificate Issue pipeline.';
         } else if (/pending/i.test(stage)) {
           blocker = 'Waiting for Branch Manager Approval in Certificate Queue.';
