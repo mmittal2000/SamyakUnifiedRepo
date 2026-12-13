@@ -61,7 +61,7 @@ function resolveMobileDockConfigV1214({ email = '', realEmail = '', viewAsRole =
     CMD: [
       { id: 'pulse', label: 'Pulse', icon: '⚡' },
       { id: 'approvals_risk', label: 'Approvals & Risk', icon: '🛡️' },
-      { id: 'mm_personal', label: 'MM Personal', icon: '🏠' },
+      { id: 'mm_personal', label: 'MM', icon: '👑' },
       { id: 'reminders', label: 'Reminders', icon: '✅' }
     ],
     Counselor: [

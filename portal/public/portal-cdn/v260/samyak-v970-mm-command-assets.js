@@ -78,11 +78,10 @@
 
   window.canViewerSeeMmTabV970 = function () {
     const a = getAuthContext970();
-    if (!a.effectiveEmail) return false;
-    if (MM_OWNER_SET.has(a.realEmail) && a.effectiveEmail === a.realEmail && a.viewAsRole && !/\b(cmd|owner|super|mm)\b/i.test(a.viewAsRole)) {
-      const rl = a.viewAsRole.toLowerCase();
-      if (rl.includes('partner') || rl.includes('counselor') || rl.includes('faculty') || rl.includes('hiring')) return false;
-    }
+    if (!a.effectiveEmail || !a.realEmail) return false;
+    // [v12.1.12 Gate 131] Hard block on ANY View-As session (role preview OR email mismatch)
+    if (a.viewAsRole && !/^(cmd|mm_owner|owner|superadmin)$/i.test(a.viewAsRole)) return false;
+    if (a.effectiveEmail !== a.realEmail) return false;
     const key = `${a.realEmail}|${a.effectiveEmail}|${a.viewAsRole}`;
     if (UI970.accessCacheByKey[key] !== undefined) return Boolean(UI970.accessCacheByKey[key]);
     return MM_DEFAULT_ALLOWED_SET.has(a.effectiveEmail);

@@ -376,25 +376,28 @@ function resolveMmViewerV970(req) {
   }
 
   const realIsCmd = MM_CMD_OWNER_EMAILS.has(rawReal);
-  // Anti-spoofing: only a real CMD user can preview/impersonate another email
-  const effectiveEmail = realIsCmd ? (rawEffective || rawReal) : (rawReal || rawEffective);
+  const previewEmail = cleanLow((req.query && req.query.previewEmail) || (req.body && req.body.previewEmail) || '');
+  const roleHint = cleanStr((req.query && req.query.role) || (req.body && req.body.role) || req.headers['x-samyak-role'] || '').toUpperCase();
 
-  // If CMD is using role-based View-As (e.g. Counselor / Partner) without changing email, honor the non-CMD role preview
-  if (realIsCmd && effectiveEmail === rawReal && viewAsRole && !/\b(cmd|owner|super|mm)\b/i.test(viewAsRole)) {
-    const rLow = viewAsRole.toLowerCase();
-    if (rLow.includes('partner') || rLow.includes('counselor') || rLow.includes('faculty') || rLow.includes('hiring')) {
-      return {
-        authenticated: true,
-        realEmail: rawReal,
-        effectiveEmail,
-        viewAsRole,
-        tier: 'DENIED',
-        canSeeMmTab: false,
-        allowedSubTabs: [],
-        permissions: getPermissionsForTierV970('DENIED')
-      };
-    }
+  // [v12.1.12 Gate 131 Hard View-As & Impersonation Lock]
+  // ANY View-As session (role preview or previewEmail or mismatched realEmail/effectiveEmail) is strictly DENIED (403)
+  const isViewAsRoleActive = Boolean(viewAsRole && !/^(cmd|mm_owner|owner|superadmin)$/i.test(viewAsRole));
+  const isNonCmdRoleHint = Boolean(realIsCmd && roleHint && !/^(CMD|MM_OWNER|SUPERADMIN)$/i.test(roleHint));
+  const isPreviewMismatch = Boolean(previewEmail && previewEmail !== rawReal) || Boolean(rawEffective && rawReal && rawEffective !== rawReal);
+  if (isViewAsRoleActive || isNonCmdRoleHint || isPreviewMismatch) {
+    return {
+      authenticated: true,
+      realEmail: rawReal,
+      effectiveEmail: rawEffective || rawReal,
+      viewAsRole,
+      tier: 'DENIED',
+      canSeeMmTab: false,
+      allowedSubTabs: [],
+      permissions: getPermissionsForTierV970('DENIED')
+    };
   }
+
+  const effectiveEmail = rawReal || rawEffective;
 
   if (MM_CMD_OWNER_EMAILS.has(effectiveEmail)) {
     const allTabs = STATE_V970.subModules.map(m => m.id);

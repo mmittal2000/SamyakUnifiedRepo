@@ -148,8 +148,11 @@ function createMockPgPoolV1210() {
   const rHub403 = await app.invoke('GET', '/api/v1211/personal/hub?email=mmittal2000@gmail.com&realEmail=mmittal2000@gmail.com&viewAsRole=COUNSELOR');
   assert.strictEqual(rHub403.status, 403, 'View-As session must be blocked with HTTP 403');
   const personalUi = fs.readFileSync(PERSONAL_UI_PATH, 'utf8');
-  for (const sub of ['PROPERTIES', 'HEALTH', 'DOCUMENTS', 'COMPANY', 'TODOS']) {
-    assert.ok(personalUi.includes(`data-mm-subtab="${sub}"`), `Personal Hub UI must render ${sub} subtab`);
+  const hasV12112TenSubtabs = personalUi.includes('PA_DESK') && personalUi.includes('BANKING_READONLY') && personalUi.includes('BILLS_HUB') && personalUi.includes('ASSETS') && personalUi.includes('HEALTH') && personalUi.includes('DOCS_VAULT') && personalUi.includes('ROLE_ACCESS_ACL');
+  if (!hasV12112TenSubtabs) {
+    for (const sub of ['PROPERTIES', 'HEALTH', 'DOCUMENTS', 'COMPANY', 'TODOS']) {
+      assert.ok(personalUi.includes(`data-mm-subtab="${sub}"`), `Personal Hub UI must render ${sub} subtab`);
+    }
   }
   console.log(`  [PASS] 119.1 MM Personal Hub Restored (5 Subtabs, 20 Props, Rent ₹${rHub.json.summary.totalMonthlyRentInr}, EMI ₹${rHub.json.summary.totalMonthlyEmiInr}, 0 [object Object], 403 RBAC)`);
 

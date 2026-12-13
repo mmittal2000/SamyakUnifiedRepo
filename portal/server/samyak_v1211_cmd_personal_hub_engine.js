@@ -536,6 +536,403 @@ function mountV1211CmdPersonalHubRoutes(app, deps = {}) {
     }
     return res.status(200).json({ ok: true, item_id: itemId, completed });
   });
+
+  // ============================================================================
+  // v12.1.12 (Gate 131) — Unified "👑 MM" 10-Subtab Executive Hub API +
+  // Strict Property/Bills-Only Delegation for Zahid, Rakesh & Shankar
+  // ============================================================================
+  const samyakV970Mm = require('./samyak_v970_mm_private_command_and_assets_engine');
+  const samyakV999MmHealth = require('./samyak_v999_mm_health_insurance_engine');
+  const samyakV1002MmLifeOs = require('./samyak_v1002_mm_complete_life_os_engine');
+
+  const MM_10_SUBTABS_META = [
+    { id: 'PA_DESK', icon: '🧠', label: 'PA Desk', ownerOnly: true },
+    { id: 'BANKING_READONLY', icon: '🏦', label: 'Banking & EMIs', ownerOnly: true },
+    { id: 'BILLS_HUB', icon: '🧾', label: 'Bills Hub (98)', ownerOnly: true },
+    { id: 'ASSETS', icon: '🏢', label: 'Assets & Properties', ownerOnly: false },
+    { id: 'HEALTH', icon: '❤️', label: 'Health', ownerOnly: true },
+    { id: 'DOCS_VAULT', icon: '🪪', label: 'Docs Vault', ownerOnly: true },
+    { id: 'WEALTH_TAX_NOMINEES', icon: '📈', label: 'Wealth & Tax', ownerOnly: true },
+    { id: 'LIFESTYLE_TRAVEL_AMC', icon: '✈️', label: 'Travel & AMCs', ownerOnly: true },
+    { id: 'COMMAND_HUB', icon: '👑', label: 'Command & Sync', ownerOnly: true },
+    { id: 'ROLE_ACCESS_ACL', icon: '🔐', label: 'Access ACL', ownerOnly: true }
+  ];
+  const DELEGATE_SUBTABS_META = [
+    { id: 'ASSETS', icon: '🏢', label: 'Assigned Properties', ownerOnly: false },
+    { id: 'PROPERTY_BILLS', icon: '🧾', label: 'Property Bills', ownerOnly: false }
+  ];
+  const ALL_10_IDS = new Set(MM_10_SUBTABS_META.map((t) => t.id));
+  const DELEGATE_ALLOWED_IDS = new Set(['ASSETS', 'PROPERTY_BILLS']);
+
+  function resolveMmV12112Viewer(req) {
+    const v = samyakV970Mm.resolveMmViewerV970(req);
+    if (!v || !v.canSeeMmTab) {
+      return { allowed: false, isOwner: false, isDelegate: false, tier: 'DENIED', email: cleanLow((v && v.effectiveEmail) || ''), allowedSubTabs: [] };
+    }
+    const isOwner = v.tier === 'MM_OWNER';
+    const isDelegate = v.tier === 'SHANKAR_DOCS_RECON' || v.tier === 'SITE_MEDIA_OPS';
+    if (!isOwner && !isDelegate) {
+      return { allowed: false, isOwner: false, isDelegate: false, tier: 'DENIED', email: v.effectiveEmail, allowedSubTabs: [] };
+    }
+    return {
+      allowed: true,
+      isOwner,
+      isDelegate,
+      tier: v.tier,
+      email: v.effectiveEmail,
+      realEmail: v.realEmail,
+      displayName: v.displayName || v.effectiveEmail,
+      allowedSubTabs: isOwner ? MM_10_SUBTABS_META.map((t) => t.id) : ['ASSETS', 'PROPERTY_BILLS'],
+      subTabMeta: isOwner ? MM_10_SUBTABS_META : DELEGATE_SUBTABS_META,
+      permissions: v.permissions
+    };
+  }
+
+  function sanitizeAssetForV12112(rawAsset, idx, viewer) {
+    const redacted = viewer.isOwner
+      ? rawAsset
+      : samyakV970Mm.redactAssetForTierV970(rawAsset, viewer.tier);
+    if (!redacted) return null;
+    const norm = normalizeMmPropertyRecordV1210(redacted, idx);
+    if (!viewer.isOwner) {
+      // Zero valuation/net-worth leakage for all delegates; zero loan/EMI/rent for Zahid & Rakesh
+      norm.purchase_price_inr = undefined;
+      norm.current_value_inr = undefined;
+      if (viewer.tier === 'SITE_MEDIA_OPS') {
+        norm.monthly_rent_inr = 0;
+        norm.emi_inr = 0;
+        norm.net_cashflow_inr = 0;
+        norm.principal_os_inr = 0;
+        norm.lender = '';
+        norm.debit_bank = '';
+        norm.debit_day = '';
+        norm.has_loan = false;
+      }
+      norm.utilities = redacted.utilities && typeof redacted.utilities === 'object'
+        ? {
+            elec_id: cleanStr(redacted.utilities.elecId),
+            elec_provider: cleanStr(redacted.utilities.elecProvider),
+            gas_id: cleanStr(redacted.utilities.gasId),
+            maintenance_note: cleanStr(redacted.utilities.maintenanceNote),
+            property_tax_status: cleanStr(redacted.utilities.propertyTaxStatus)
+          }
+        : null;
+    } else {
+      norm.purchase_price_inr = safeNum(rawAsset.purchasePrice);
+      norm.current_value_inr = safeNum(rawAsset.currentValue);
+      norm.utilities = rawAsset.utilities && typeof rawAsset.utilities === 'object'
+        ? {
+            elec_id: cleanStr(rawAsset.utilities.elecId),
+            elec_provider: cleanStr(rawAsset.utilities.elecProvider),
+            gas_id: cleanStr(rawAsset.utilities.gasId),
+            maintenance_note: cleanStr(rawAsset.utilities.maintenanceNote),
+            property_tax_status: cleanStr(rawAsset.utilities.propertyTaxStatus)
+          }
+        : null;
+    }
+    return norm;
+  }
+
+  function buildFullOwner10SubtabsPayload(viewer) {
+    const orderedAssets = samyakV970Mm.STATE_V970.assetsOrder
+      .map((id) => samyakV970Mm.STATE_V970.assetsById.get(id))
+      .filter(Boolean);
+    const assets = orderedAssets.map((a, idx) => sanitizeAssetForV12112(a, idx, viewer)).filter(Boolean);
+    const life = samyakV1002MmLifeOs.buildOwnerCompleteLifeOsPayloadV1002({ STATE_V970: samyakV970Mm.STATE_V970 }) || {};
+    const health = samyakV999MmHealth.buildOwnerHealthVaultPayloadV999() || {};
+    const allBills = samyakV1002MmLifeOs.getVisibleUniversalBillsForTierV1002('MM_OWNER', {});
+    const billsKpis = samyakV1002MmLifeOs.buildUniversalBillsKpisV1002(allBills, 'MM_OWNER');
+    const emiList = Array.isArray(life.bankingReadOnly && life.bankingReadOnly.emiSchedule)
+      ? life.bankingReadOnly.emiSchedule
+      : [];
+    const rentList = Array.isArray(life.bankingReadOnly && life.bankingReadOnly.rentRollSchedule)
+      ? life.bankingReadOnly.rentRollSchedule
+      : [];
+    const totalMonthlyEmiInr = emiList.reduce((s, e) => s + safeNum(e.emiRs || e.emi), 0) || assets.reduce((s, a) => s + safeNum(a.emi_inr), 0);
+    const totalMonthlyRentInr = rentList.reduce((s, r) => s + safeNum(r.monthlyRentRs || r.monthlyRent), 0) || assets.reduce((s, a) => s + safeNum(a.monthly_rent_inr), 0);
+    const aclDirectory = Array.from(samyakV970Mm.STATE_V970.aclByEmail.values());
+
+    return {
+      summary: {
+        assetsCount: assets.length,
+        rentedCount: rentList.length || assets.filter((a) => a.monthly_rent_inr > 0).length,
+        activeLoansCount: emiList.length || assets.filter((a) => a.emi_inr > 0).length,
+        totalMonthlyRentInr,
+        totalMonthlyEmiInr,
+        netMonthlyCashflowInr: totalMonthlyRentInr - totalMonthlyEmiInr,
+        universalBillsCount: allBills.length,
+        docsVaultCount: Array.isArray(life.docsVault) ? life.docsVault.length : 0,
+        driveFoldersCount: Array.isArray(life.driveVault10Folders) ? life.driveVault10Folders.length : 10,
+        delegatedCustodiansCount: aclDirectory.filter((x) => x.tier !== 'MM_OWNER' && x.active !== false).length
+      },
+      subtabsData: {
+        PA_DESK: {
+          headline: cleanStr((life.executivePaCockpit && life.executivePaCockpit.paHeadline) || 'MM Chief-of-Staff Cockpit'),
+          briefDateIst: cleanStr((life.executivePaCockpit && life.executivePaCockpit.briefDateIst) || ''),
+          vipInbox: (life.executivePaCockpit && life.executivePaCockpit.vipInboxThreads) || [],
+          suggestions: (life.executivePaCockpit && life.executivePaCockpit.paSmartSuggestions) || [],
+          tasks: (life.executivePaCockpit && life.executivePaCockpit.simpleTasks) || [],
+          achievementPipeline: (life.executivePaCockpit && life.executivePaCockpit.achievementPipeline) || []
+        },
+        BANKING_READONLY: {
+          totalMonthlyEmiInr,
+          totalMonthlyRentInr,
+          bankAccounts: (life.bankingReadOnly && life.bankingReadOnly.bankAccounts) || [],
+          creditCards: (life.bankingReadOnly && life.bankingReadOnly.creditCards) || [],
+          emiSchedule: emiList,
+          rentRollSchedule: rentList,
+          csvReconcilerEndpoint: '/api/v970/mm/life/bank-statement/parse-readonly'
+        },
+        BILLS_HUB: {
+          totalSlots: allBills.length,
+          kpis: billsKpis,
+          bills: allBills,
+          markPaidEndpoint: '/api/v1210/mm/bills/mark-paid'
+        },
+        ASSETS: {
+          assets,
+          totalMonthlyRentInr,
+          totalMonthlyEmiInr
+        },
+        HEALTH: {
+          summary: (health && health.kpis) || {},
+          policies: (health && health.policies) || [],
+          biomarkers: (health && health.biomarkers) || [],
+          medications: (health && health.medications) || [],
+          appleHealthSnapshot: (life.executivePaCockpit && life.executivePaCockpit.appleAndAppConnectors && life.executivePaCockpit.appleAndAppConnectors.appleHealthLatestSnapshot) || {},
+          appleHealthWebhook: '/api/v970/mm/pa/webhooks/apple-health'
+        },
+        DOCS_VAULT: {
+          digiLockerFolder: 'MM_DigiLocker_And_Identity_Vault',
+          billsWarrantiesFolder: 'MM_All_Bills_And_Warranties_Vault',
+          docs: Array.isArray(life.docsVault) ? life.docsVault : [],
+          driveFolders10: Array.isArray(life.driveVault10Folders) ? life.driveVault10Folders : []
+        },
+        WEALTH_TAX_NOMINEES: {
+          taxPackFolder: 'MM_Tax_And_CA_Pack_FY26_27',
+          investmentFolios: (life.wealthTaxNominees && life.wealthTaxNominees.investmentFolios) || [],
+          taxFilings: (life.wealthTaxNominees && life.wealthTaxNominees.taxFilings) || [],
+          nomineeAudit: (life.wealthTaxNominees && life.wealthTaxNominees.nomineeAudit) || []
+        },
+        LIFESTYLE_TRAVEL_AMC: {
+          homeSetupAndAmcs: (life.lifestyleTravelAmc && life.lifestyleTravelAmc.homeSetupAndAmcs) || [],
+          travelAndLoyalty: (life.lifestyleTravelAmc && life.lifestyleTravelAmc.travelAndLoyalty) || []
+        },
+        COMMAND_HUB: {
+          appleRemindersWebhook: '/api/v970/mm/pa/webhooks/apple-reminders',
+          appleCalendarIcsUrl: '/api/v970/mm/pa/feeds/mm-executive-pa.ics?email=mmittal2000@gmail.com',
+          appleHealthWebhook: '/api/v970/mm/pa/webhooks/apple-health',
+          driveSyncEndpoint: '/api/v970/mm/life/sync-all',
+          connectors: (life.executivePaCockpit && life.executivePaCockpit.appleAndAppConnectors && life.executivePaCockpit.appleAndAppConnectors.connectors) || [],
+          pinnedKeepNotes: (life.executivePaCockpit && life.executivePaCockpit.appleAndAppConnectors && life.executivePaCockpit.appleAndAppConnectors.pinnedKeepNotes) || [],
+          auditLog: (samyakV970Mm.STATE_V970.auditLog || []).slice(0, 20)
+        },
+        ROLE_ACCESS_ACL: {
+          aclDirectory,
+          updateEndpoint: '/api/v1210/mm/acl/update'
+        }
+      }
+    };
+  }
+
+  function buildDelegateScopedPayload(viewer) {
+    const orderedAssets = samyakV970Mm.STATE_V970.assetsOrder
+      .map((id) => samyakV970Mm.STATE_V970.assetsById.get(id))
+      .filter(Boolean);
+    const assets = orderedAssets.map((a, idx) => sanitizeAssetForV12112(a, idx, viewer)).filter(Boolean);
+    const scopedBills = samyakV1002MmLifeOs.getVisibleUniversalBillsForTierV1002(viewer.tier, {});
+    const billsKpis = samyakV1002MmLifeOs.buildUniversalBillsKpisV1002(scopedBills, viewer.tier);
+    return {
+      summary: {
+        assetsCount: assets.length,
+        propertyBillsCount: scopedBills.length,
+        scopeLabel: viewer.tier === 'SHANKAR_DOCS_RECON'
+          ? 'Property Assets & Rent/Tax Bills Reconciliation'
+          : 'Property Site Media, Meters & Utility Bills'
+      },
+      subtabsData: {
+        ASSETS: { assets },
+        PROPERTY_BILLS: {
+          totalSlots: scopedBills.length,
+          kpis: billsKpis,
+          bills: scopedBills,
+          markPaidEndpoint: '/api/v1210/mm/bills/mark-paid'
+        }
+      }
+    };
+  }
+
+  app.get('/api/v1210/mm/hub', (req, res) => {
+    setNoStore(res);
+    const viewer = resolveMmV12112Viewer(req);
+    if (!viewer.allowed) {
+      return res.status(403).json({
+        ok: false,
+        code: 'MM_HUB_FORBIDDEN',
+        error: '👑 MM Executive Hub is strictly restricted to CMD (full 10 sub-tabs) and delegated Property custodians (Assets + Property Bills only). Zero View-As or staff access.'
+      });
+    }
+    const reqSub = cleanStr(req.query && req.query.subtab).toUpperCase();
+    if (reqSub) {
+      if (viewer.isDelegate && !DELEGATE_ALLOWED_IDS.has(reqSub)) {
+        return res.status(403).json({
+          ok: false,
+          code: 'MM_DELEGATE_SUBTAB_FORBIDDEN',
+          subtab: reqSub,
+          error: `Access Denied (403): Delegated custodians (${viewer.tier}) are strictly limited to ASSETS and PROPERTY_BILLS only.`
+        });
+      }
+      if (viewer.isOwner && !ALL_10_IDS.has(reqSub) && reqSub !== 'PROPERTY_BILLS') {
+        return res.status(400).json({ ok: false, error: 'Unknown MM sub-tab: ' + reqSub });
+      }
+    }
+
+    const built = viewer.isOwner ? buildFullOwner10SubtabsPayload(viewer) : buildDelegateScopedPayload(viewer);
+    return res.status(200).json({
+      ok: true,
+      version: 'v12.1.12-MM-10-SUBTAB-HUB',
+      brandLabel: '👑 MM',
+      viewer: {
+        email: viewer.email,
+        displayName: viewer.displayName,
+        tier: viewer.tier,
+        isOwner: viewer.isOwner,
+        isDelegate: viewer.isDelegate,
+        allowedSubTabs: viewer.allowedSubTabs
+      },
+      subtabs: viewer.subTabMeta,
+      summary: built.summary,
+      subtabsData: reqSub ? { [reqSub]: built.subtabsData[reqSub] } : built.subtabsData
+    });
+  });
+
+  app.get('/api/v1210/mm/subtab/:subtabId', (req, res) => {
+    setNoStore(res);
+    const viewer = resolveMmV12112Viewer(req);
+    if (!viewer.allowed) {
+      return res.status(403).json({
+        ok: false,
+        code: 'MM_HUB_FORBIDDEN',
+        error: '👑 MM Executive Hub access forbidden (HTTP 403).'
+      });
+    }
+    const subId = cleanStr(req.params && req.params.subtabId).toUpperCase();
+    if (viewer.isDelegate && !DELEGATE_ALLOWED_IDS.has(subId)) {
+      return res.status(403).json({
+        ok: false,
+        code: 'MM_DELEGATE_SUBTAB_FORBIDDEN',
+        subtab: subId,
+        error: `Access Denied (403): ${subId} is strictly CMD-only.`
+      });
+    }
+    if (viewer.isOwner && !ALL_10_IDS.has(subId) && subId !== 'PROPERTY_BILLS') {
+      return res.status(404).json({ ok: false, error: 'Unknown MM sub-tab: ' + subId });
+    }
+    const built = viewer.isOwner ? buildFullOwner10SubtabsPayload(viewer) : buildDelegateScopedPayload(viewer);
+    return res.status(200).json({
+      ok: true,
+      subtab: subId,
+      tier: viewer.tier,
+      data: built.subtabsData[subId] || null
+    });
+  });
+
+  app.post('/api/v1210/mm/bills/mark-paid', async (req, res) => {
+    setNoStore(res);
+    const viewer = resolveMmV12112Viewer(req);
+    if (!viewer.allowed) {
+      return res.status(403).json({ ok: false, code: 'MM_HUB_FORBIDDEN', error: 'Unauthorized for MM Bills.' });
+    }
+    const b = req.body || {};
+    const slotId = cleanStr(b.billSlotId || b.bill_slot_id);
+    if (!slotId) return res.status(400).json({ ok: false, error: 'billSlotId is required.' });
+    const existing = samyakV1002MmLifeOs.STATE_V1002_LIFE.billsById.get(slotId);
+    if (!existing) return res.status(404).json({ ok: false, error: 'Bill slot not found: ' + slotId });
+
+    if (viewer.isDelegate) {
+      const vis = cleanStr(existing.visibilityScope);
+      if (viewer.tier === 'SITE_MEDIA_OPS' && vis !== 'PROPERTY_UTILITY') {
+        return res.status(403).json({ ok: false, code: 'MM_DELEGATE_BILL_FORBIDDEN', error: 'Delegates can only update assigned property utility bills.' });
+      }
+      if (viewer.tier === 'SHANKAR_DOCS_RECON' && vis === 'MM_OWNER_PRIVATE') {
+        return res.status(403).json({ ok: false, code: 'MM_DELEGATE_BILL_FORBIDDEN', error: 'Private personal bills/subscriptions are CMD-only.' });
+      }
+    }
+
+    const dryRun = Boolean(b.dryRun || b.sanityDryRun);
+    const updated = Object.assign({}, existing, {
+      status: 'PAID_VERIFIED',
+      latestBillAmountRs: b.amountRs != null ? safeNum(b.amountRs) : safeNum(existing.latestBillAmountRs),
+      proofOrThreadUrl: cleanStr(b.photoUrl || b.proofUrl || existing.proofOrThreadUrl),
+      lastUpdatedBy: viewer.email,
+      lastVerifiedAtIst: new Date(Date.now() + 19800000).toISOString().slice(0, 19).replace('T', ' ') + ' IST',
+      notes: cleanStr(b.note || existing.notes)
+    });
+    if (!dryRun) {
+      samyakV1002MmLifeOs.STATE_V1002_LIFE.billsById.set(slotId, updated);
+      const pool = getPool();
+      if (pool && typeof pool.query === 'function') {
+        await pool.query(
+          `INSERT INTO samyak_mm_universal_bills_v1002 (bill_slot_id, scope_type, asset_id, visibility_scope, payload_json, updated_at)
+           VALUES ($1,$2,$3,$4,$5::jsonb,NOW())
+           ON CONFLICT (bill_slot_id) DO UPDATE SET payload_json = EXCLUDED.payload_json, updated_at = NOW()`,
+          [slotId, updated.scopeType || 'PROPERTY', updated.assetId || '', updated.visibilityScope || 'PROPERTY_UTILITY', JSON.stringify(updated)]
+        ).catch(() => {});
+      }
+    }
+    return res.status(200).json({ ok: true, dryRun, bill: updated });
+  });
+
+  app.post('/api/v1210/mm/acl/update', async (req, res) => {
+    setNoStore(res);
+    const viewer = resolveMmV12112Viewer(req);
+    if (!viewer.allowed || !viewer.isOwner) {
+      return res.status(403).json({
+        ok: false,
+        code: 'MM_ACL_CMD_ONLY',
+        error: 'Access Denied (403): Only CMD (mmittal2000@gmail.com) outside View-As can edit or revoke MM delegation ACL.'
+      });
+    }
+    const b = req.body || {};
+    const targetEmail = cleanLow(b.targetEmail || b.emailToUpdate);
+    if (!targetEmail || !targetEmail.includes('@')) {
+      return res.status(400).json({ ok: false, error: 'Valid targetEmail is required.' });
+    }
+    if (samyakV970Mm.MM_CMD_OWNER_EMAILS.has(targetEmail)) {
+      return res.status(400).json({ ok: false, error: 'CMD owner ACL cannot be revoked.' });
+    }
+    const existing = samyakV970Mm.STATE_V970.aclByEmail.get(targetEmail) || { email: targetEmail, name: cleanStr(b.name) || targetEmail };
+    const nextTier = ['SHANKAR_DOCS_RECON', 'SITE_MEDIA_OPS', 'DENIED'].includes(cleanStr(b.tier))
+      ? cleanStr(b.tier)
+      : (b.active === false ? 'DENIED' : (existing.tier || 'SITE_MEDIA_OPS'));
+    const nextActive = b.active === false || nextTier === 'DENIED' ? false : true;
+    const row = {
+      email: targetEmail,
+      name: cleanStr(b.name || existing.name || targetEmail),
+      tier: nextTier,
+      allowedSubTabs: nextActive ? ['ASSETS', 'PROPERTY_BILLS'] : [],
+      scopeSummary: cleanStr(b.scopeSummary || existing.scopeSummary || (nextTier === 'SHANKAR_DOCS_RECON' ? 'MM -> Assets & Property Bills Recon' : 'MM -> Assets & Property Utility Bills')),
+      active: nextActive
+    };
+    const dryRun = Boolean(b.dryRun || b.sanityDryRun);
+    if (!dryRun) {
+      samyakV970Mm.STATE_V970.aclByEmail.set(targetEmail, row);
+      const pool = getPool();
+      if (pool && typeof pool.query === 'function') {
+        await pool.query(
+          `INSERT INTO samyak_mm_acl_v970 (email, payload) VALUES ($1, $2::jsonb)
+           ON CONFLICT (email) DO UPDATE SET payload = EXCLUDED.payload, updated_at = NOW()`,
+          [targetEmail, JSON.stringify(row)]
+        ).catch(() => {});
+      }
+    }
+    return res.status(200).json({
+      ok: true,
+      dryRun,
+      aclEntry: row,
+      aclDirectory: Array.from(samyakV970Mm.STATE_V970.aclByEmail.values())
+    });
+  });
 }
 
 module.exports = {

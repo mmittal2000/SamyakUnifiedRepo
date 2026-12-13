@@ -289,7 +289,7 @@
       CMD: [
         { id: 'pulse', label: 'Pulse', icon: '⚡' },
         { id: 'approvals_risk', label: 'Approvals & Risk', icon: '🛡️' },
-        { id: 'mm_personal', label: 'MM Personal', icon: '🏠' },
+        { id: 'mm_personal', label: 'MM', icon: '👑' },
         { id: 'reminders', label: 'Reminders', icon: '✅' }
       ],
       Counselor: [
@@ -585,10 +585,10 @@
     if (tab === 'mm_personal' && cfg.allowPersonalHub) {
       shell.innerHTML = `
         <div class="smyk1214-card smyk1213-bento-3d">
-          <div class="smyk1214-eyebrow">🏠 CMD-ONLY PERSONAL HUB</div>
-          <div class="smyk1214-card-title">MM Properties, Health, Docs & Reminders</div>
-          <div class="smyk1214-card-sub">Strictly visible only to CMD (never in View As).</div>
-          <button type="button" class="smyk1214-primary-btn" id="smyk1214OpenPersonalBtn">🏠 Open MM Personal Hub</button>
+          <div class="smyk1214-eyebrow">👑 MM EXECUTIVE HUB</div>
+          <div class="smyk1214-card-title">10-Subtab Executive Vault (Assets, Banking, Bills, Health, Docs &amp; ACL)</div>
+          <div class="smyk1214-card-sub">Strictly visible only to CMD (and scoped Property/Bills for Zahid, Rakesh &amp; Shankar). Zero View-As access.</div>
+          <button type="button" class="smyk1214-primary-btn" id="smyk1214OpenPersonalBtn">👑 Open MM Executive Hub</button>
         </div>
       `;
       shell.querySelector('#smyk1214OpenPersonalBtn').addEventListener('click', () => {
