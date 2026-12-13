@@ -20413,7 +20413,7 @@ class SanityRunner:
         ca = json.loads((b_ca or b"{}").decode("utf-8", errors="ignore")) if b_ca else {}
         all_cnt = len(ca.get("certificates") or ca.get("items") or [])
         kpis = ca.get("kpis") or ca.get("summary") or {}
-        total_reg = max(all_cnt, int(kpis.get("total") or kpis.get("totalRegistry") or kpis.get("allCount") or 0))
+        total_reg = max(all_cnt, int(ca.get("totalMatched") or 0), int(kpis.get("total") or kpis.get("totalCertificates") or kpis.get("totalRegistry") or kpis.get("allCount") or 0))
         certs_ok = st_cp == 200 and pooja_hit and st_ca == 200 and total_reg >= 930
         self.record(
             "G125-V1217-CERT-CUTOFF-SYNC",
