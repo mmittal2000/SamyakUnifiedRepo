@@ -128,7 +128,8 @@ const CMDK_ACTION_CATALOG_V1200 = [
   { id: 'accountability_trends', label: 'Staff Accountability, Anti-Bluff & Trends', keywords: 'accountability anti bluff seriousness trends', icon: '🎯', roles: ['CMD', 'HR', 'SUB_ADMIN'], actionType: 'FN', fn: 'openCmdAccountabilityTrendsV1170' },
   { id: 'voc_dashboard', label: 'Brand-Owned Student VoC & NPS Dashboard', keywords: 'voc nps feedback pulse recovery ticket gbp review', icon: '📣', roles: ['CMD', 'SUB_ADMIN', 'BRANCH_HEAD'], actionType: 'FN', fn: 'openBrandOwnedVocDashboardV1190' },
   { id: 'rules_center', label: 'Rules, Automations & Policy Control Center', keywords: 'rules policy automation threshold lock', icon: '🛡️', roles: ['CMD', 'SUB_ADMIN'], actionType: 'FN', fn: 'openRulesControlCenterV1098', tab: 'ADMIN', subTab: 'RULES_AUDIT' },
-  { id: 'dr_status', label: 'Zero-Trust Origin Lock & Off-Google DR Status', keywords: 'dr backup origin lock break glass security', icon: '🔐', roles: ['CMD'], actionType: 'TAB', tab: 'ADMIN', subTab: 'SYSTEM_DR_COMMS' }
+  { id: 'dr_status', label: 'Zero-Trust Origin Lock & Off-Google DR Status', keywords: 'dr backup origin lock break glass security', icon: '🔐', roles: ['CMD'], actionType: 'TAB', tab: 'ADMIN', subTab: 'SYSTEM_DR_COMMS' },
+  { id: 'personal_hub', label: 'MM Personal Hub (Properties, Drive Vault & Reminders)', keywords: 'personal mm properties rent emi vault apple calendar ics', icon: '🏡', roles: ['CMD'], actionType: 'FN', fn: 'openCmdPersonalHubV1211' }
 ];
 
 const MEM_V1200 = {

@@ -19862,6 +19862,73 @@ class SanityRunner:
             ms_m,
         )
 
+    def run_gate_118_v1211_students_franchise_personal(self):
+        print("\n=== GATE 118: v12.1.1 Live Students Rows Fix, Clean Franchise Home & Mobile-First CMD Personal Hub ===")
+
+        # 118.1 Live /api/v70/students returns >0 rows & accurate Pending Due (>0) + fast cached repeat read
+        st_s1, _, b_s1, ms_s1 = self.http_get("/api/v70/students?email=mmittal2000@gmail.com&realEmail=mmittal2000@gmail.com&cohort=ACTIVE_7180&page=1&pageSize=36")
+        sj1 = json.loads(b_s1.decode("utf-8", errors="ignore")) if (st_s1 == 200 and b_s1) else {}
+        st_s2, _, _, ms_s2 = self.http_get("/api/v70/students?email=mmittal2000@gmail.com&realEmail=mmittal2000@gmail.com&cohort=ACTIVE_7180&page=1&pageSize=36")
+        stu_ok = (
+            st_s1 == 200 and len(sj1.get("items") or []) > 0
+            and int(sj1.get("totalMatched") or 0) > 100
+            and float(sj1.get("totalDueMatchedRs") or 0) > 0
+            and st_s2 == 200
+        )
+        self.record(
+            "G118-V1211-STUDENTS-FRAN-PERSONAL",
+            "Live /api/v70/students Returns >0 Rows, Accurate Pending Due & Fast Cached Repeat Read",
+            stu_ok,
+            f"status={st_s1}, items={len(sj1.get('items') or [])}, matched={sj1.get('totalMatched')}, dueRs={sj1.get('totalDueMatchedRs')}, repeatMs={round(ms_s2)}ms",
+            ms_s1,
+        )
+
+        # 118.2 CMD Personal Hub: HTTP 200 for CMD, HTTP 403 for Sub-Admin / Counselor / Partner / View-As
+        st_p, _, b_p, ms_p = self.http_get("/api/v1211/personal/hub?email=mmittal2000@gmail.com&realEmail=mmittal2000@gmail.com")
+        pj = json.loads(b_p.decode("utf-8", errors="ignore")) if (st_p == 200 and b_p) else {}
+        st_403s = {}
+        for k, ep in (
+            ("subadmin", "/api/v1211/personal/hub?email=monikasain223@gmail.com&realEmail=monikasain223@gmail.com"),
+            ("counselor", "/api/v1211/personal/hub?email=gangwalkarishma59@gmail.com&realEmail=gangwalkarishma59@gmail.com"),
+            ("partner", "/api/v1211/personal/hub?email=shital.shailendraw@gmail.com&realEmail=shital.shailendraw@gmail.com"),
+            ("viewas", "/api/v1211/personal/hub?email=mmittal2000@gmail.com&realEmail=mmittal2000@gmail.com&viewAsRole=COUNSELOR"),
+        ):
+            try:
+                c, _, _, _ = self.http_get(ep)
+            except urllib.error.HTTPError as he:
+                c = he.code
+            st_403s[k] = c
+        pers_ok = (
+            st_p == 200 and pj.get("ok") is True and len(pj.get("properties") or []) >= 4
+            and len(pj.get("driveFolders10") or []) == 10
+            and all(v == 403 for v in st_403s.values())
+        )
+        self.record(
+            "G118-V1211-STUDENTS-FRAN-PERSONAL",
+            "CMD Personal Hub Live (200 CMD: Properties + 10-Folder Drive + ICS; 403 Sub-Admin/Counselor/Partner/View-As)",
+            pers_ok,
+            f"cmd={st_p}, props={len(pj.get('properties') or [])}, folders={len(pj.get('driveFolders10') or [])}, blocks={st_403s}",
+            ms_p,
+        )
+
+        # 118.3 Live CDN serves v12.1.1 Students fix, Franchise Leads-first default & Mobile-First Personal Hub UI
+        st_a, _, b_a, ms_a = self.http_get("/portal-cdn/v260/samyak-v700-apple-os.js?v=9700&b=9998&z=1001&r=12110")
+        st_u, _, b_u, _ = self.http_get("/portal-cdn/v260/samyak-v1211-cmd-personal-hub.js?v=12110&b=9998")
+        a_txt = (b_a or b"").decode("utf-8", errors="ignore")
+        u_txt = (b_u or b"").decode("utf-8", errors="ignore")
+        cdn_ok = (
+            st_a == 200 and "const defaultFranSub = canSeeB2bLeads ? 'FRANCHISE_LEADS_CRM' : 'PARTNER_360';" in a_txt
+            and "warmStudentsCache ? 4500 : 15000" in a_txt
+            and st_u == 200 and "isStrictRealCmdNotViewAsUiV1211" in u_txt
+        )
+        self.record(
+            "G118-V1211-STUDENTS-FRAN-PERSONAL",
+            "Live CDN Serves v12.1.1 Students Hydration Fix, Franchise Leads-First Home & Zero-Leakage Personal Hub UI",
+            cdn_ok,
+            f"appleOs={st_a}, personalUi={st_u} ({len(u_txt)}B)",
+            ms_a,
+        )
+
     def print_summary_and_exit(self):
         total = len(self.results)
         passed = sum(1 for r in self.results if r["ok"])
@@ -19921,10 +19988,11 @@ def main():
     ap.add_argument("--gate114-only", action="store_true", help="Run Gate 114 (v11.8.0 Mobile-First Alumni, Career Health, AI Mock Interviews & Placements) live checks only")
     ap.add_argument("--gate115-only", action="store_true", help="Run Gate 115 (v11.9.0 Brand-Owned Student Milestone Pulses & Consolidated VoC) live checks only")
     ap.add_argument("--gate116-only", action="store_true", help="Run Gate 116 (v12.0.0 Joyful Staff OS, Universal Cmd+K & 56-Point Branch Audit) live checks only")
+    ap.add_argument("--gate118-only", action="store_true", help="Run Gate 118 (v12.1.1 Live Students Fix, Clean Franchise Home & Mobile-First CMD Personal Hub) live checks only")
     args = ap.parse_args()
 
     run_local = args.local or args.all
-    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate93_only) and (not args.gate94_only) and (not args.gate95_only) and (not args.gate96_only) and (not args.gate97_only) and (not args.gate98_only) and (not args.gate99_only) and (not args.gate102_only) and (not args.gate102b_only) and (not args.gate102c_only) and (not args.gate103b_only) and (not args.gate104_only) and (not args.gate104b_only) and (not args.gate105_only) and (not args.gate106_only) and (not args.gate108_only) and (not args.gate109_only) and (not args.gate110_only) and (not args.gate111_only) and (not args.gate112_only) and (not args.gate114_only) and (not args.gate115_only) and (not args.gate116_only)
+    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate93_only) and (not args.gate94_only) and (not args.gate95_only) and (not args.gate96_only) and (not args.gate97_only) and (not args.gate98_only) and (not args.gate99_only) and (not args.gate102_only) and (not args.gate102b_only) and (not args.gate102c_only) and (not args.gate103b_only) and (not args.gate104_only) and (not args.gate104b_only) and (not args.gate105_only) and (not args.gate106_only) and (not args.gate108_only) and (not args.gate109_only) and (not args.gate110_only) and (not args.gate111_only) and (not args.gate112_only) and (not args.gate114_only) and (not args.gate115_only) and (not args.gate116_only) and (not args.gate118_only)
 
     runner = SanityRunner(base_url=args.url, work_dir=args.dir, fail_fast=args.fail_fast, max_request_timeout_s=args.max_timeout, parallel_workers=args.workers)
     if run_local:
@@ -19985,6 +20053,8 @@ def main():
         runner.run_gate_115_v1190_student_voc()
     elif args.gate116_only:
         runner.run_gate_116_v1200_joyful_os_audit()
+    elif args.gate118_only:
+        runner.run_gate_118_v1211_students_franchise_personal()
     elif run_live:
         runner.run_live_checks(save_baseline=args.save_baseline, check_baseline=args.check_baseline)
     runner.print_summary_and_exit()

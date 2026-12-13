@@ -2870,21 +2870,41 @@ function renderMineActionBannerV733() {
       const qs = `q=${encodeURIComponent(f.q || '')}&branch=${encodeURIComponent(f.branch)}&course=${encodeURIComponent(f.course)}&status=${encodeURIComponent(f.status)}&preset=${encodeURIComponent(f.preset)}&cohort=${encodeURIComponent(activeCohort)}&sortBy=${encodeURIComponent(f.sortBy)}&lens=${encodeURIComponent(effectiveLens)}&fromDate=${encodeURIComponent(f.fromDate || '')}&toDate=${encodeURIComponent(f.toDate || '')}&includeXfer=${incXfer}&page=${f.page}&pageSize=${stuPs920}`;
       if (body) body.setAttribute('data-v1137-loading', '1');
       let data = null;
+      const warmStudentsCache = (STATE._lastStudentsPayloadV1110 && Array.isArray(STATE._lastStudentsPayloadV1110.items) && STATE._lastStudentsPayloadV1110.items.length > 0)
+        ? STATE._lastStudentsPayloadV1110
+        : (STATE.cache && STATE.cache.students_last && Array.isArray(STATE.cache.students_last.items) && STATE.cache.students_last.items.length > 0 ? STATE.cache.students_last : null);
+      const stuFetchPromise = apiGet(`/api/v70/students?${qs}`, 'students_last', { keepAlive: true });
       try {
-        const timeoutP = new Promise((resolve) => setTimeout(() => resolve({ __v1110Timeout: true }), 4000));
-        const fetched = await Promise.race([apiGet(`/api/v70/students?${qs}`, 'students_last'), timeoutP]);
+        // v12.1.1: Allow full live fetch up to 15s (cold PG/Sheets hydration can take ~7-8s) so live rows never get replaced by an empty 0-row fallback!
+        const timeoutP = new Promise((resolve) => setTimeout(() => resolve({ __v1110Timeout: true }), warmStudentsCache ? 4500 : 15000));
+        const fetched = await Promise.race([stuFetchPromise, timeoutP]);
         if (fetched && !fetched.__v1110Timeout && Array.isArray(fetched.items)) {
           data = fetched;
-          STATE._lastStudentsPayloadV1110 = fetched;
-        } else if (STATE._lastStudentsPayloadV1110 && Array.isArray(STATE._lastStudentsPayloadV1110.items)) {
-          data = Object.assign({}, STATE._lastStudentsPayloadV1110, { _from4sFallback: true });
+          if (fetched.items.length > 0) STATE._lastStudentsPayloadV1110 = fetched;
+        } else if (warmStudentsCache) {
+          data = Object.assign({}, warmStudentsCache, { _from4sFallback: true });
+          // Silently re-render once the in-flight live request finishes
+          stuFetchPromise.then((liveD) => {
+            if (liveD && Array.isArray(liveD.items) && liveD.items.length > 0) {
+              STATE._lastStudentsPayloadV1110 = liveD;
+              if (STATE.activeTab === 'STUDENTS' && (STATE.subTab.STUDENTS === 'DIRECTORY' || STATE.subTab.STUDENTS === 'DEFAULTERS')) {
+                window.renderActiveStage && window.renderActiveStage({ forceFresh: true });
+              }
+            }
+          }).catch(() => {});
         } else {
-          data = { items: [], page: 1, totalPages: 1, totalMatched: 0, activeCohortTotal: 0, totalPaidMatchedRs: 0, totalDueMatchedRs: 0, _from4sFallback: true };
+          data = { items: [], page: 1, totalPages: 1, totalMatched: 0, activeCohortTotal: 0, totalPaidMatchedRs: 0, totalDueMatchedRs: 0, _from4sFallback: true, _emptyFallbackV1211: true };
+          stuFetchPromise.then((liveD) => {
+            if (liveD && Array.isArray(liveD.items) && liveD.items.length > 0) {
+              STATE._lastStudentsPayloadV1110 = liveD;
+              if (STATE.activeTab === 'STUDENTS') window.renderActiveStage && window.renderActiveStage({ forceFresh: true });
+            }
+          }).catch(() => {});
         }
       } catch (_stuErr) {
-        data = (STATE._lastStudentsPayloadV1110 && Array.isArray(STATE._lastStudentsPayloadV1110.items))
-          ? Object.assign({}, STATE._lastStudentsPayloadV1110, { _from4sFallback: true })
-          : { items: [], page: 1, totalPages: 1, totalMatched: 0, activeCohortTotal: 0, totalPaidMatchedRs: 0, totalDueMatchedRs: 0, _from4sFallback: true };
+        data = warmStudentsCache
+          ? Object.assign({}, warmStudentsCache, { _from4sFallback: true })
+          : { items: [], page: 1, totalPages: 1, totalMatched: 0, activeCohortTotal: 0, totalPaidMatchedRs: 0, totalDueMatchedRs: 0, _from4sFallback: true, _emptyFallbackV1211: true };
       }
       if (!data.page) data.page = 1;
       if (!data.totalPages) data.totalPages = 1;
@@ -2935,6 +2955,7 @@ function renderMineActionBannerV733() {
       ];
 
       body.innerHTML = `
+        ${data._emptyFallbackV1211 ? '<div data-v1211-empty-fallback="1" style="padding:10px 14px;margin-bottom:10px;border-radius:12px;background:rgba(109,93,251,0.10);font-size:12.5px;font-weight:700;">⏳ Syncing live student directory — rows will appear automatically in a moment, or <button type="button" class="btn700 btn700-blue" style="padding:3px 9px;font-size:11.5px;margin-left:6px;" onclick="window.renderActiveStage({forceFresh:true})">🔄 Refresh Now</button></div>' : ''}
         ${STATE.lens === 'I' ? renderMineActionBannerV733() : ''}
         <div class="card700" style="padding:13px 16px;margin-bottom:12px;">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:9px;">
@@ -11890,7 +11911,9 @@ async function renderInfraStage(stage) {
   window.renderFranchiseStageV780 = async function (stage) {
     const viewer = (STATE.bootstrap && STATE.bootstrap.viewer) || {};
     const canSeeB2bLeads = !viewer.isPartner && typeof window.canViewerSeeFranchiseB2bLeadsV854 === 'function' && window.canViewerSeeFranchiseB2bLeadsV854(viewer);
-    const defaultFranSub = (canSeeB2bLeads && viewer.isFranchiseTeam && !viewer.isEffectiveCmd && !viewer.isSubAdmin) ? 'FRANCHISE_LEADS_CRM' : 'PARTNER_360';
+    // v12.1.1: Clean Franchise Home shows B2B Investor KPI strip + Franchise Leads CRM first!
+    // Unified All-Network Branch Status Studio (144 Centers) lives strictly in its dedicated "All Branches & Status" (PARTNER_360) subtab.
+    const defaultFranSub = canSeeB2bLeads ? 'FRANCHISE_LEADS_CRM' : 'PARTNER_360';
     const sub = STATE.subTab.FRANCHISE || STATE.franchiseSubTab || defaultFranSub;
     const certQ = STATE.franCertLookupQ780 || '';
     const canAccessFranSuite = Boolean(viewer.isEffectiveCmd || viewer.isCmd || viewer.isSubAdmin || viewer.isFranchiseTeam || viewer.isPartner || viewer.isAccounts || viewer.isAudit);
@@ -11950,22 +11973,26 @@ async function renderInfraStage(stage) {
     ];
 
     const v930DelegatedTabs = new Set(['ONBOARDING_EXCEL_30', 'FEE_INSTALLMENTS_10', 'ROYALTY_STATUS_95', 'PARTNER_INVENTORY_POD', 'SHOWS_INAUGURATIONS', 'COLLATERAL_DOCS_VIDEOS', 'SALES_TEAM_PERF', 'PARTNER_AI_CALLER', 'FASTTRACK_SPLIT_ADM']);
+    const franPriorityIdsV1211 = canSeeB2bLeads
+      ? ['FRANCHISE_LEADS_CRM', 'PARTNER_360', 'ONBOARDING_EXCEL_30', 'ROYALTY_STATUS_95']
+      : ['PARTNER_360', 'ROYALTY_STATUS_95', 'PARTNER_INVENTORY_POD', 'PARTNER_CONNECT_CERTS'];
     if ((sub === 'FRANCHISE_LEADS_CRM' && canSeeB2bLeads) || v930DelegatedTabs.has(sub)) {
       const trayHtml = window.renderRoleSmartSubtabTrayV835({
         trayKey: 'FRANCHISE',
         tabs: tabs.map(([id, lbl, cnt]) => ({ id, label: lbl, cnt, icon: '' })),
         activeId: sub,
-        priorityIds: tabs.slice(0, 6).map(x => x[0]),
-        maxVisible: 6,
-        onSelectExprFn: (id) => `STATE.subTab.FRANCHISE='${id}';STATE.franchiseSubTab='${id}';renderActiveStage()`,
-        onSelectRuntimeFn: (id) => { STATE.subTab.FRANCHISE = id; STATE.franchiseSubTab = id; renderActiveStage(); }
+        priorityIds: franPriorityIdsV1211,
+        maxVisible: 4,
+        onSelectExprFn: (id) => `STATE.subTab.FRANCHISE='${id}';STATE.franchiseSubTab='${id}';renderActiveStage({forceFresh:true})`,
+        onSelectRuntimeFn: (id) => { STATE.subTab.FRANCHISE = id; STATE.franchiseSubTab = id; renderActiveStage({ forceFresh: true }); }
       });
-      stage.innerHTML = `${renderAdminBranchScopeBarV733()}${trayHtml}<div id="smyk854FranStageHost"></div>`;
+      const scopedHostId = `smyk854FranStageHost_${sub}`;
+      stage.innerHTML = `${renderAdminBranchScopeBarV733()}${trayHtml}<div id="${scopedHostId}" data-v1211-fran-sub="${esc(sub)}"></div>`;
       if (sub === 'FRANCHISE_LEADS_CRM' && typeof window.renderFranchiseMerittoB2bWorkspaceV854 === 'function') {
-        return window.renderFranchiseMerittoB2bWorkspaceV854('smyk854FranStageHost');
+        return window.renderFranchiseMerittoB2bWorkspaceV854(scopedHostId);
       }
       if (typeof window.renderFranchiseSuiteTabV930 === 'function') {
-        return window.renderFranchiseSuiteTabV930(sub, 'smyk854FranStageHost');
+        return window.renderFranchiseSuiteTabV930(sub, scopedHostId);
       }
       return;
     }
@@ -11976,10 +12003,10 @@ async function renderInfraStage(stage) {
         trayKey: 'FRANCHISE',
         tabs: tabs.map(([id, lbl, cnt]) => ({ id, label: lbl, cnt, icon: '' })),
         activeId: sub,
-        priorityIds: tabs.slice(0, 5).map(x => x[0]),
-        maxVisible: 5,
-        onSelectExprFn: (id) => `STATE.subTab.FRANCHISE='${id}';STATE.franchiseSubTab='${id}';renderActiveStage()`,
-        onSelectRuntimeFn: (id) => { STATE.subTab.FRANCHISE = id; STATE.franchiseSubTab = id; renderActiveStage(); }
+        priorityIds: franPriorityIdsV1211,
+        maxVisible: 4,
+        onSelectExprFn: (id) => `STATE.subTab.FRANCHISE='${id}';STATE.franchiseSubTab='${id}';renderActiveStage({forceFresh:true})`,
+        onSelectRuntimeFn: (id) => { STATE.subTab.FRANCHISE = id; STATE.franchiseSubTab = id; renderActiveStage({ forceFresh: true }); }
       })}
 
       <div class="bento700-grid">

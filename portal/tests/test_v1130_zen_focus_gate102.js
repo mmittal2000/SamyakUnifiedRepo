@@ -28,9 +28,9 @@ function test(name, fn) {
 console.log('\n=== GATE 102 (v11.3.0 ZEN & FOCUS UI/UX OVERHAUL) LOCAL SUITE ===');
 
 test('102.1 SSR shell loads samyak-v1130-zen-focus.css, restores Admin in <=5 top nav, places animated Theme Orb in right cluster & removes Chat from top header', () => {
-  assert(/samyak-v1130-zen-focus\.css\?v=11\d+/.test(ssr), 'Missing v1130+ CSS link in SSR HTML');
+  assert(/samyak-v1130-zen-focus\.css\?v=(?:11|12)\d+/.test(ssr), 'Missing v1130+ CSS link in SSR HTML');
   assert(css.includes('#smyk700TopNavBar #smyk970QuickLeadPlusBtn'), 'Missing +Lead top-nav suppression');
-  assert(/samyak-v700-apple-os\.js\?v=9700&b=9998&z=1001&r=11\d+/.test(ssr), 'Missing r=11320+ cache-bust on v700 JS');
+  assert(/samyak-v700-apple-os\.js\?v=9700&b=9998&z=1001&r=(?:11|12)\d+/.test(ssr), 'Missing r=11320+ cache-bust on v700 JS');
   const navMatch = ssr.match(/<nav[^>]*id="smyk700TopNavBar"[^>]*>([\s\S]*?)<\/nav>/);
   assert(navMatch, 'Missing #smyk700TopNavBar in SSR');
   const btnCount = (navMatch[1].match(/<button\b/g) || []).length;

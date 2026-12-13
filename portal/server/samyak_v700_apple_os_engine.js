@@ -3199,6 +3199,7 @@ function mountV700Routes(app, getPool) {
     return viewer;
   }
 
+  const __v1211StudentsDirCache = new Map();
   app.get('/api/v70/students', async (req, res) => {
     const email = req.query.email || req.headers['x-samyak-user'];
     const realEmail = req.query.realEmail || req.headers['x-samyak-real-user'] || email;
@@ -3207,7 +3208,20 @@ function mountV700Routes(app, getPool) {
     const rawQIn860 = cleanStr(req.query.q || req.query.search || '').replace(/^(?:ID\s*[:\-]?\s*|[:\-\s·]+)/i, '').replace(/[\s·]+$/, '').trim();
     const mappedQ860 = (global.__SAMYAK_V860_SPLIT_ID_REMAP && global.__SAMYAK_V860_SPLIT_ID_REMAP[rawQIn860.toUpperCase()]) || rawQIn860;
     const normQuery860 = rawQIn860 ? Object.assign({}, req.query, { q: mappedQ860, search: mappedQ860 }) : req.query;
+    const writeEpoch = global.__SAMYAK_WRITE_EPOCH_V1041 || 1;
+    const cacheKey1211 = `${writeEpoch}::${cleanLow(viewer.email)}::${cleanLow(viewer.role)}::${cleanStr(req.query.viewAsRole)}::${JSON.stringify(normQuery860)}`;
+    const cached1211 = __v1211StudentsDirCache.get(cacheKey1211);
+    if (cached1211 && (Date.now() - cached1211.ts) < 45000 && Array.isArray(cached1211.data.items)) {
+      return res.json(cached1211.data);
+    }
     const data = await queryStudentsDirectoryV700(pool, viewer, normQuery860);
+    if (data && Array.isArray(data.items) && data.items.length > 0) {
+      if (__v1211StudentsDirCache.size > 60) {
+        const firstK = __v1211StudentsDirCache.keys().next().value;
+        if (firstK) __v1211StudentsDirCache.delete(firstK);
+      }
+      __v1211StudentsDirCache.set(cacheKey1211, { ts: Date.now(), data });
+    }
     return res.json(data);
   });
 
