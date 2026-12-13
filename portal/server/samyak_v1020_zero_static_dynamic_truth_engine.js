@@ -172,8 +172,8 @@ async function buildFreshTruthSnapshotV1020(pool, deps = {}) {
                    CASE
                      WHEN COALESCE(submitted_date_ist, '') ~ '^\\d{4}-\\d{2}-\\d{2}' THEN SUBSTRING(submitted_date_ist, 1, 10)
                      WHEN COALESCE(payload_json->>'submittedDate', '') ~ '^\\d{4}-\\d{2}-\\d{2}' THEN SUBSTRING(payload_json->>'submittedDate', 1, 10)
-                     WHEN created_at IS NOT NULL THEN TO_CHAR((created_at AT TIME ZONE 'Asia/Kolkata'), 'YYYY-MM-DD')
                      WHEN receipt_date IS NOT NULL THEN TO_CHAR(receipt_date, 'YYYY-MM-DD')
+                     WHEN created_at IS NOT NULL THEN TO_CHAR((created_at AT TIME ZONE 'Asia/Kolkata'), 'YYYY-MM-DD')
                      ELSE TO_CHAR((NOW() AT TIME ZONE 'Asia/Kolkata'), 'YYYY-MM-DD')
                    END AS submitted_date,
                    receipt_type AS form_type,

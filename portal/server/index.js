@@ -245,6 +245,7 @@ app.use(cors({
 }));
 app.use(express.json({ limit: '45mb', verify: (req, _res, buf) => { if (buf && buf.length) req.rawBody = Buffer.from(buf); } }));
 app.use(samyakV1160Ledger.createFinancialNoStoreMiddlewareV1160());
+samyakV12115PrivacyKanha.mountV12115PrivacyFirewallAndKanhaRoutes(app, { samyakV700 });
 app.use(samyakV12112Speed.createV12112HotCacheMiddleware());
 samyakV12112Speed.mountV12112SpeedStatusRoutes(app);
 app.use(samyakV51.createSecurityShieldMiddlewareV51((cat, sum, team, det) => samyakV51.logAutonomousResolution(pool, cat, sum, team, det)));
@@ -833,7 +834,6 @@ samyakV1044Parity.mountSamyakV1044Routes(app, { getPool: () => pool, samyakV700,
   samyakV1013ZeroDrift.mountSamyakV1013Routes(app, { getPool: () => pool, samyakV700, samyakV735, v760Engine: samyakV760, samyakV790, samyakV800, samyakV880, samyakV950, samyakV1001SyncLock });
 samyakV880.mountV880PrePolicyGuards(app);
 samyakV880.mountV880Routes(app, { getPool: () => pool, samyakV700, samyakV735, v760Engine: samyakV760, samyakV800 });
-samyakV12115PrivacyKanha.mountV12115PrivacyFirewallAndKanhaRoutes(app, { samyakV700 });
 samyakV700.mountV700Routes(app, () => pool);
 samyakV812Gbp.mountV812GbpRoutes(app, samyakV700);
 samyakV760.mountV760Routes(app, () => pool, { v700Api: samyakV700, v735Api: samyakV735 });

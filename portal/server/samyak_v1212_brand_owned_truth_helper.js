@@ -167,8 +167,8 @@ const CANONICAL_V751_RECEIPTS_CTE_SQL = `
       CASE
         WHEN COALESCE(submitted_date_ist, '') ~ '^\\d{4}-\\d{2}-\\d{2}' THEN SUBSTRING(submitted_date_ist, 1, 10)
         WHEN COALESCE(payload_json->>'submittedDate', '') ~ '^\\d{4}-\\d{2}-\\d{2}' THEN SUBSTRING(payload_json->>'submittedDate', 1, 10)
-        WHEN created_at IS NOT NULL THEN TO_CHAR((created_at AT TIME ZONE 'Asia/Kolkata'), 'YYYY-MM-DD')
         WHEN receipt_date IS NOT NULL THEN TO_CHAR(receipt_date, 'YYYY-MM-DD')
+        WHEN created_at IS NOT NULL THEN TO_CHAR((created_at AT TIME ZONE 'Asia/Kolkata'), 'YYYY-MM-DD')
         ELSE TO_CHAR((NOW() AT TIME ZONE 'Asia/Kolkata'), 'YYYY-MM-DD')
       END AS ymd_ist,
       CASE
@@ -264,10 +264,13 @@ const CANONICAL_V751_RECEIPTS_CTE_SQL = `
       AND NOT EXISTS (
         SELECT 1
         FROM tier1_kept t
-        WHERE t.amount_rs = s.amount_rs
+        WHERE t.kind = s.kind
+          AND t.ymd_ist = s.ymd_ist
+          AND LOWER(t.branch) = LOWER(s.branch)
+          AND t.amount_rs = s.amount_rs
           AND (
             (t.enrolment_id <> '' AND s.enrolment_id <> '' AND t.enrolment_id = s.enrolment_id)
-            OR (t.student_norm <> '' AND t.student_norm = s.student_norm AND LOWER(t.branch) = LOWER(s.branch))
+            OR (t.student_norm <> '' AND t.student_norm = s.student_norm)
           )
       )
     ORDER BY
@@ -346,15 +349,14 @@ function deduplicateCanonicalFeeRowsV1212(rawRows) {
     if (r.studentNorm) tier1aByName.add(`${r.ymd}|${cleanLow(r.branch)}|${r.studentNorm}|${r.amountRs}`);
   }
 
-  const tier1CombinedByEidAmtMonth = new Set();
-  const tier1CombinedByNameBrAmtMonth = new Set();
+  const tier1CombinedByEid = new Set();
+  const tier1CombinedByName = new Set();
   const tier1Kept = [];
   for (const r of cleaned) {
-    const ym = r.ymd.slice(0, 7);
     if (r.srcTier === 1) {
       tier1Kept.push(r);
-      if (r.enrolmentId) tier1CombinedByEidAmtMonth.add(`${ym}|${r.enrolmentId}|${r.amountRs}`);
-      if (r.studentNorm) tier1CombinedByNameBrAmtMonth.add(`${ym}|${cleanLow(r.branch)}|${r.studentNorm}|${r.amountRs}`);
+      if (r.enrolmentId) tier1CombinedByEid.add(`${r.kind}|${r.ymd}|${cleanLow(r.branch)}|${r.enrolmentId}|${r.amountRs}`);
+      if (r.studentNorm) tier1CombinedByName.add(`${r.kind}|${r.ymd}|${cleanLow(r.branch)}|${r.studentNorm}|${r.amountRs}`);
       continue;
     }
     if (r.srcTier === 2) {
@@ -362,12 +364,12 @@ function deduplicateCanonicalFeeRowsV1212(rawRows) {
       const kName = r.studentNorm ? `${r.ymd}|${cleanLow(r.branch)}|${r.studentNorm}|${r.amountRs}` : '';
       if ((kEid && tier1aByEid.has(kEid)) || (kName && tier1aByName.has(kName))) continue;
       tier1Kept.push(r);
-      if (r.enrolmentId) tier1CombinedByEidAmtMonth.add(`${ym}|${r.enrolmentId}|${r.amountRs}`);
-      if (r.studentNorm) tier1CombinedByNameBrAmtMonth.add(`${ym}|${cleanLow(r.branch)}|${r.studentNorm}|${r.amountRs}`);
+      if (r.enrolmentId) tier1CombinedByEid.add(`${r.kind}|${r.ymd}|${cleanLow(r.branch)}|${r.enrolmentId}|${r.amountRs}`);
+      if (r.studentNorm) tier1CombinedByName.add(`${r.kind}|${r.ymd}|${cleanLow(r.branch)}|${r.studentNorm}|${r.amountRs}`);
     }
   }
 
-  // Deduplicate Tier-3 (Portal/Sync + ADM-*) against Tier-1+Tier-2 across kind/date/branch shifts
+  // Deduplicate Tier-3 (Portal/Sync + ADM-*) against Tier-1+Tier-2 while preserving genuine multi-day installments
   const tier3Seen = new Set();
   const result = tier1Kept.slice();
   for (const r of cleaned) {
@@ -379,9 +381,9 @@ function deduplicateCanonicalFeeRowsV1212(rawRows) {
         continue;
       }
     }
-    const kEidM = r.enrolmentId ? `${ym}|${r.enrolmentId}|${r.amountRs}` : '';
-    const kNameM = r.studentNorm ? `${ym}|${cleanLow(r.branch)}|${r.studentNorm}|${r.amountRs}` : '';
-    if ((kEidM && tier1CombinedByEidAmtMonth.has(kEidM)) || (kNameM && tier1CombinedByNameBrAmtMonth.has(kNameM))) continue;
+    const kEid = r.enrolmentId ? `${r.kind}|${r.ymd}|${cleanLow(r.branch)}|${r.enrolmentId}|${r.amountRs}` : '';
+    const kName = r.studentNorm ? `${r.kind}|${r.ymd}|${cleanLow(r.branch)}|${r.studentNorm}|${r.amountRs}` : '';
+    if ((kEid && tier1CombinedByEid.has(kEid)) || (kName && tier1CombinedByName.has(kName))) continue;
     const k3 = `${r.kind}|${r.ymd}|${cleanLow(r.branch)}|${r.enrolmentId || r.studentNorm || r.formId}|${r.amountRs}`;
     if (tier3Seen.has(k3)) continue;
     tier3Seen.add(k3);

@@ -20984,15 +20984,19 @@ class SanityRunner:
         # 134.1 Exact 27 Brand-Owned (COCO+FOCO), ₹82,20,000 Bmk, Pro-Rata Incentives, Reconciled Brain & Live Franchise Unit P&L
         st_tp, _, b_tp, ms_tp = self.http_get("/api/v1212/dashboard/truth-parity?email=mmittal2000@gmail.com")
         tp = json.loads(b_tp.decode("utf-8", errors="ignore")) if st_tp == 200 else {}
-        pg_bo = ((tp.get("directPostgresTruth") or {}).get("brandOwned") or {})
+        pg_bo = ((tp.get("pgTruth") or tp.get("directPostgresTruth") or {}).get("brandOwned") or {})
         st_bs, _, b_bs, ms_bs = self.http_get("/api/v70/bootstrap?email=mmittal2000@gmail.com")
         bs = json.loads(b_bs.decode("utf-8", errors="ignore")) if st_bs == 200 else {}
+        hb = bs.get("homeBento") or {}
         byoy = bs.get("benchmarksAndYoY") or {}
         bo = byoy.get("brandOwnedSummary") or {}
-        fr = byoy.get("franchiseSummary") or {}
-        f_pnl = fr.get("cmdFranchiseUnitPnl") or {}
         hubs = bo.get("hubs27") or []
-        foco_names = {h.get("branch") for h in hubs if h.get("isFoco")}
+        foco_names = {h.get("branch") for h in hubs if h.get("isFoco") or "foco" in str(h.get("model") or "").lower()}
+        roi_str = str(hb.get("cmdSalesRoiMultiple") or "0").replace("x", "").strip()
+        try:
+            roi_val = float(roi_str)
+        except Exception:
+            roi_val = 0.0
         truth_ok = (
             st_tp == 200 and st_bs == 200
             and int(bo.get("centersCount") or 0) == 27
@@ -21001,18 +21005,18 @@ class SanityRunner:
             and int(bo.get("monthlyBenchmarkRs") or 0) == 8220000
             and int(bo.get("collectedRs") or -1) == int(pg_bo.get("collectedRs") or -2)
             and int(bo.get("incentivePoolRs") or 0) > 0
-            and int(bo.get("unlockedIncentiveBranches") or 0) >= 1
+            and int(bo.get("earningCentersCount") or 0) >= 1
             and "RJ - Jaipur - Mansarovar" in foco_names
             and "RJ - Jaipur - Bhankrota" in foco_names
             and "RJ - Jaipur - Jhotwara" in foco_names
-            and int(f_pnl.get("cmdSalesMonthlyNetRs") or 0) > 0
-            and float(f_pnl.get("cmdSalesRoiMultiple") or 0) > 0
+            and int(hb.get("cmdSalesMonthlyNetRs") or 0) > 0
+            and roi_val > 0
         )
         self.record(
             "G134-V12115-TRUTH-PRIVACY-KANHA",
             "27 Active BO (COCO+3 FOCO), ₹82,20,000 Bmk, Pro-Rata Incentives & Live Franchise Unit P&L Sales > ₹0",
             truth_ok,
-            f"bo=₹{bo.get('collectedRs')} ({bo.get('admCount')}N/{bo.get('dueCount')}D/{bo.get('centersCount')}C), bmk=₹{bo.get('monthlyBenchmarkRs')}, inc=₹{bo.get('incentivePoolRs')} ({bo.get('unlockedIncentiveBranches')} unlocked), frUnitSales=₹{f_pnl.get('cmdSalesMonthlyNetRs')} ({f_pnl.get('cmdSalesRoiMultiple')}x)",
+            f"bo=₹{bo.get('collectedRs')} ({bo.get('admCount')}N/{bo.get('dueCount')}D/{bo.get('centersCount')}C), bmk=₹{bo.get('monthlyBenchmarkRs')}, inc=₹{bo.get('incentivePoolRs')} ({bo.get('earningCentersCount')} unlocked), frUnitSales=₹{hb.get('cmdSalesMonthlyNetRs')} ({hb.get('cmdSalesRoiMultiple')})",
             ms_tp + ms_bs,
         )
 
