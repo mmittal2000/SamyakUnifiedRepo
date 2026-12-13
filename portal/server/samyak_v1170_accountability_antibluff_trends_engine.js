@@ -754,32 +754,32 @@ function mountV1170AccountabilityTrendsRoutes(app, deps = {}) {
       try {
         const [hrRes, aclRes, feeRes, leadRes, taskRes] = await Promise.all([
           pool.query(`
-            SELECT emp_id, full_name, email, branch, role_designation, status
-              FROM hr_staff_master_v820
+            SELECT emp_code AS emp_id, full_name, email, home_branch AS branch, role AS role_designation, status
+              FROM mumbai_hr_staff_v660
              WHERE COALESCE(UPPER(status), 'ACTIVE') NOT IN ('RESIGNED', 'LEFT', 'INACTIVE', 'TERMINATED')
              ORDER BY full_name ASC
              LIMIT 1000
           `).catch(() => ({ rows: [] })),
           pool.query(`
-            SELECT email, display_name, role, branch_scope
-              FROM portal_access_acl
-             WHERE COALESCE(active, TRUE) = TRUE
-               AND UPPER(COALESCE(role, '')) NOT LIKE '%PARTNER%'
-               AND UPPER(COALESCE(role, '')) NOT LIKE '%FRANCHISE%'
+            SELECT email, staff_name AS display_name, role_clean AS role,
+                   COALESCE(allowed_branches::text, '[]') AS branch_scope
+              FROM mumbai_portal_access_v52
+             WHERE UPPER(COALESCE(role_clean, '')) NOT LIKE '%PARTNER%'
+               AND UPPER(COALESCE(role_clean, '')) NOT LIKE '%FRANCHISE%'
              LIMIT 1000
           `).catch(() => ({ rows: [] })),
           pool.query(`
-            SELECT LOWER(TRIM(COALESCE(collected_by, ''))) AS actor, COUNT(*)::int AS cnt
+            SELECT LOWER(TRIM(COALESCE(submitted_by, counselor, ''))) AS actor, COUNT(*)::int AS cnt
               FROM fee_receipts
              WHERE created_at >= NOW() - INTERVAL '30 days'
-               AND COALESCE(collected_by, '') <> ''
+               AND COALESCE(submitted_by, counselor, '') <> ''
              GROUP BY 1
           `).catch(() => ({ rows: [] })),
           pool.query(`
-            SELECT LOWER(TRIM(COALESCE(assigned_counselor, ''))) AS actor, COUNT(*)::int AS cnt
+            SELECT LOWER(TRIM(COALESCE(assigned_counselor, counselor, ''))) AS actor, COUNT(*)::int AS cnt
               FROM mumbai_leados_leads_v530
              WHERE created_at >= NOW() - INTERVAL '30 days'
-               AND COALESCE(assigned_counselor, '') <> ''
+               AND COALESCE(assigned_counselor, counselor, '') <> ''
              GROUP BY 1
           `).catch(() => ({ rows: [] })),
           pool.query(`
@@ -803,8 +803,22 @@ function mountV1170AccountabilityTrendsRoutes(app, deps = {}) {
           const em = cleanLow(emailRaw);
           const nm = cleanStr(nameRaw || (em ? em.split('@')[0] : ''));
           if (!nm) return;
-          const brList = String(branchRaw || 'Head Office').split(/[,;|]/).map((x) => cleanStr(x)).filter(Boolean);
-          const branches = brList.length ? brList : ['Head Office'];
+          let brList = [];
+          if (Array.isArray(branchRaw)) {
+            brList = branchRaw.map((x) => cleanStr(x)).filter(Boolean);
+          } else {
+            const rawStr = cleanStr(branchRaw);
+            if (rawStr.startsWith('[')) {
+              try {
+                const parsed = JSON.parse(rawStr);
+                if (Array.isArray(parsed)) brList = parsed.map((x) => cleanStr(x)).filter(Boolean);
+              } catch (_eJ) {}
+            }
+            if (!brList.length && rawStr) {
+              brList = rawStr.split(/[,;|]/).map((x) => cleanStr(x)).filter(Boolean);
+            }
+          }
+          const branches = brList.length ? brList.slice(0, 3) : ['Head Office'];
           for (const br of branches) {
             if (/arpita|dwarka|badarpur|uttam nagar|rohini|bhanwarkua|franchise/i.test(br)) continue;
             const k = `${em || cleanLow(nm)}|${cleanLow(br)}`;

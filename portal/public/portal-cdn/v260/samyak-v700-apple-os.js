@@ -9021,9 +9021,9 @@ async function renderInfraStage(stage) {
           <span>Or Worst-Case 6-Digit Email OTP</span>
           <span style="flex:1;height:1px;background:#e2e8f0;"></span>
         </div>
-        <div style="display:flex;gap:8px;margin-bottom:10px;">
-          <input id="smyk710OtpEmailIn" type="email" class="filter700-input" style="flex:1;" value="${esc(curEm)}" placeholder="Enter your authorized @gmail.com..." />
-          <button id="smyk710SendOtpBtn" class="btn700 btn700-blue" onclick="window.requestLoginOtpV710()">Send OTP</button>
+        <div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap;align-items:center;">
+          <input id="smyk710OtpEmailIn" type="email" class="filter700-input" style="flex:1 1 180px;min-width:0;box-sizing:border-box;" value="${esc(curEm)}" placeholder="Enter your authorized @gmail.com..." />
+          <button id="smyk710SendOtpBtn" class="btn700 btn700-blue" style="flex:0 0 auto;white-space:nowrap;" onclick="window.requestLoginOtpV710()">Send OTP</button>
         </div>
         <div id="smyk710OtpCodeWrap" style="display:none;gap:8px;margin-bottom:10px;">
           <input id="smyk710OtpCodeIn" maxlength="6" inputmode="numeric" class="filter700-input" style="flex:1;font-size:17px;font-weight:900;letter-spacing:4px;text-align:center;" placeholder="6-digit code" />
@@ -19245,10 +19245,13 @@ async function renderInfraStage(stage) {
   window.mountAdminPeacefulRbacStudioV840 = async function () {
     const stage = document.getElementById('smyk700AppleOsStage');
     if (!stage || (window.STATE && window.STATE.activeTab !== 'ADMIN')) return;
-    if (document.getElementById('smyk840PeacefulRbacCard')) return;
-
-    const d = await apiGet840('/api/v84/module-access');
-    if (!d || !d.ok) return;
+    if (document.getElementById('smyk840PeacefulRbacCard') || window.__smyk840RbacMounting) return;
+    window.__smyk840RbacMounting = true;
+    try {
+      const d = await apiGet840('/api/v84/module-access');
+      if (!d || !d.ok) return;
+      if (!document.getElementById('smyk700AppleOsStage') || (window.STATE && window.STATE.activeTab !== 'ADMIN')) return;
+      if (document.getElementById('smyk840PeacefulRbacCard')) return;
 
     const card = document.createElement('div');
     card.id = 'smyk840PeacefulRbacCard';
@@ -19313,6 +19316,9 @@ async function renderInfraStage(stage) {
     const host = document.getElementById('smyk770AdminControlPlaneHost');
     if (host && host.parentNode) host.insertAdjacentElement('afterend', card);
     else stage.prepend(card);
+    } finally {
+      window.__smyk840RbacMounting = false;
+    }
   };
 
   window.savePeacefulModuleAssignmentV840 = async function () {

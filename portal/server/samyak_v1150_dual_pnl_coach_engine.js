@@ -952,10 +952,13 @@ async function loadLiveDualPnlFromPostgresV1136(pool, rawMonthKey, deps = {}) {
   const proRataFactor = periodMode === 'COMPLETED_MONTH' ? 1.0 : Math.min(1.0, Math.max(0.03, istNow.getUTCDate() / Math.max(28, daysInMonth)));
 
   let pgTruthBo = null;
+  let truthHubs = [];
   try {
     const tRes = await truthV1212.queryDirectPostgresDashboardTruthV1212(pool, { monthPrefix: `${monthKey}-` });
-    if (tRes && tRes.ok && tRes.brandOwned && Array.isArray(tRes.brandOwned.hubs27) && tRes.brandOwned.hubs27.length === 27 && Number(tRes.brandOwned.collectedRs || 0) > 0) {
+    const hList = (tRes && tRes.ok && tRes.brandOwned) ? (tRes.brandOwned.hubs || tRes.brandOwned.hubs27 || []) : [];
+    if (Array.isArray(hList) && hList.length === 27 && Number(tRes.brandOwned.collectedRs || 0) > 0) {
       pgTruthBo = tRes.brandOwned;
+      truthHubs = hList;
     }
   } catch (_eTruth) {}
 
@@ -966,7 +969,7 @@ async function loadLiveDualPnlFromPostgresV1136(pool, rawMonthKey, deps = {}) {
     for (const h of truthV1212.CANONICAL_DEC26_BRAND_OWNED_HUBS_V1212) {
       const k = cleanLow(h.branch);
       const existing = branchMap.get(k);
-      const liveHub = pgTruthBo.hubs27.find((x) => cleanLow(x.branch) === k) || {};
+      const liveHub = truthHubs.find((x) => cleanLow(x.branch) === k) || {};
       const rev = round2(Number(liveHub.mtdCollectedRs || 0));
       const newRev = round2(Number(liveHub.newRs || rev));
       const dueRev = round2(Number(liveHub.dueRs || 0));
