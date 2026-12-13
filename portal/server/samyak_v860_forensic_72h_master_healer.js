@@ -298,7 +298,7 @@ function mountV860Forensic72hMasterHealer(app, deps = {}) {
         await pool.query(
           `INSERT INTO admissions (enrollment_id, student_name, mobile_raw, branch_name, course_name, gross_booked_fee, discount_amount, total_paid, admission_date, batch_status)
            VALUES ($1, $2, $3, $4, $5, $6, 0, $7, '2026-12-08', 'In Process')
-           ON CONFLICT (enrollment_id) DO UPDATE SET student_name = EXCLUDED.student_name, branch_name = EXCLUDED.branch_name, course_name = EXCLUDED.course_name, gross_booked_fee = EXCLUDED.gross_booked_fee, total_paid = EXCLUDED.total_paid`,
+           ON CONFLICT (enrollment_id) DO NOTHING`,
           [ms.id, ms.n, ms.m, ms.b, ms.c, ms.t, ms.p]
         ).catch(() => {});
       }
@@ -324,12 +324,8 @@ function mountV860Forensic72hMasterHealer(app, deps = {}) {
         // Reset stale extraPaid accumulation on explicitly reconciled ground-truth rows (e.g. 6x Daksh click!)
         samyakV735.LIVE_STATE_V735.extraPaidByStudentId.delete(k);
       }
-      if (pool) {
-        await pool.query(
-          `UPDATE admissions SET gross_booked_fee = $2, discount_amount = 0, total_paid = $3 WHERE UPPER(TRIM(enrollment_id)) = $1`,
-          [eid, tot, paid]
-        ).catch(() => {});
-      }
+      // v12.1.19 P0 SSOT LOCK: Retired legacy Dec-8 `EXACT_SWAPPED_AND_HEALED_SQL_FEES_V860` PG admissions overwrite on boot
+      // so live PostgreSQL `admissions` + `v_canonical_student_fee_ledger` + `mumbai_certificates_v34` stay permanently at ₹0 drift!
     }
     if (samyakV735 && samyakV735.LIVE_STATE_V735 && samyakV735.LIVE_STATE_V735.extraPaidByStudentId) {
       // Ensure 6x Daksh 2604-22090 only counts single ₹2,000 DUE_-949705-7221 if not already in base seed!

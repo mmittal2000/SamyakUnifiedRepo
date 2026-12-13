@@ -1469,7 +1469,7 @@
     const isForms = (st.activeTab === 'FORMS') || (st.activeTab === 'STUDENTS' && st.subTab && st.subTab.STUDENTS === 'ALL_FORMS');
     const isHisab = (st.activeTab === 'STUDENTS' && st.subTab && st.subTab.STUDENTS === 'CASH_HISAB');
     const realEm = cleanStr(st.realEmail || st.email || '').toLowerCase();
-    const isCmdReal = isCmdEmailV12115(realEm) && !st.viewAs;
+    const isCmdReal = (realEm === 'mmittal2000@gmail.com') && !st.viewAs && !st.viewAsRole;
     const isCustodian = ['khanmdzahid@gmail.com', 'panwarsep@gmail.com', 'ankitsingh.samyak@gmail.com', 'anand@samyakinfotech.com', 'slsharma365@gmail.com', 'mmittal2000@gmail.com'].includes(cleanStr(st.email || '').toLowerCase());
     if (isForms && !document.getElementById('smyk12116FormsBar')) {
       const bar = document.createElement('div');

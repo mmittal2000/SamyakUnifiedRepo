@@ -1670,7 +1670,7 @@ function mountV830Routes(app, deps) {
         const ymPrefix2 = win.startYmd.slice(2, 4) + win.startYmd.slice(5, 7);
         const isMonthlyCohort = (periodKey === 'currentMonth' || periodKey === 'lastMonth');
         const cohortWhereSql = isMonthlyCohort
-          ? `(enrollment_id LIKE ($3 || '-%') OR (enrollment_id !~ '^[0-9]{4}-' AND COALESCE(CASE WHEN admission_date IS NOT NULL THEN TO_CHAR(admission_date, 'YYYY-MM-DD') ELSE '' END, '') BETWEEN $1 AND $2))`
+          ? `enrollment_id LIKE ($3 || '-%')`
           : `(enrollment_id LIKE ($3 || '-%') AND COALESCE(CASE WHEN admission_date IS NOT NULL THEN TO_CHAR(admission_date, 'YYYY-MM-DD') ELSE '' END, '') BETWEEN $1 AND $2)`;
         const pgAdm = await pool.query(
           `SELECT
