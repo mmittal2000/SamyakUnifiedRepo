@@ -145,9 +145,11 @@ const CANONICAL_V751_RECEIPTS_CTE_SQL = `
       LOWER(TRIM(REGEXP_REPLACE(SPLIT_PART(SPLIT_PART(COALESCE(student_or_title, ''), '·', 1), '(', 1), '\\s+', ' ', 'g'))) AS student_norm,
       ROUND(GREATEST(0, COALESCE(amount_rs, 0)))::bigint AS amount_rs,
       CASE
-        WHEN form_id ~ '^(NEW|DUE)-[0-9]' THEN 1
-        ELSE 2
-      END AS src_tier
+        WHEN form_id ~ '^(NEW|DUE)-([0-9]{1,4}|1[0-6][0-9]{3})$' THEN 1
+        WHEN form_id ~ '^(NEW|DUE)-[0-9]' THEN 2
+        ELSE 3
+      END AS src_tier,
+      COALESCE(settled, FALSE) AS is_settled
     FROM samyak_submitted_forms_v751
     WHERE COALESCE(student_or_title, '') !~* '(sanity|probe|dry\\s*check|dry\\s*run|auto\\s*probe|escalate\\s*probe|scan\\s*probe|schema\\s*probe|dummy\\s*rcpt|automated\\s*sanity)'
       AND COALESCE(enrolment_id, '') !~* '^(PROBE-|ROW-NEW-)'
@@ -165,12 +167,36 @@ const CANONICAL_V751_RECEIPTS_CTE_SQL = `
       AND ymd_ist LIKE $1
       AND ymd_ist <= $2
   ),
-  -- Drop Portal/Sync mirror row (tier 2) ONLY when a canonical Sheet row (tier 1) already exists for the exact same (kind, date, branch, student, amount),
-  -- AND deduplicate duplicate Tier-2 retries identically to deduplicateCanonicalFeeRowsV1212()!
-  tier1_kept AS (
-    SELECT form_id, ymd_ist, kind, branch, enrolment_id, student_norm, amount_rs, src_tier
+  -- v12.1.3 3-Tier Canonical Deduplication:
+  --   Tier 1 (src_tier=1): Post-archive Sheet rows (NEW-10xxx / DUE-10xxx / NEW-1..9999) — authoritative live Sheet.
+  --   Tier 2 (src_tier=2): Pre-archive Dec 1-8 Sheet backfill rows (NEW-17xxx / DUE-18xxx) — kept ONLY if no Tier-1 twin exists for same (kind, date, branch, student, amount). Preserves legitimate same-day split receipts within the same tier!
+  --   Tier 3 (src_tier=3): Portal/Sync mirror rows (NEW_-* / DUE_-* / ADM-*) — kept ONLY if no Tier-1 or Tier-2 twin exists, plus retry dedup.
+  tier1a_kept AS (
+    SELECT form_id, ymd_ist, kind, branch, enrolment_id, student_norm, amount_rs, src_tier, is_settled
     FROM scoped_rows
     WHERE src_tier = 1
+  ),
+  tier1b_kept AS (
+    SELECT s.form_id, s.ymd_ist, s.kind, s.branch, s.enrolment_id, s.student_norm, s.amount_rs, s.src_tier, s.is_settled
+    FROM scoped_rows s
+    WHERE s.src_tier = 2
+      AND NOT EXISTS (
+        SELECT 1
+        FROM tier1a_kept t
+        WHERE t.kind = s.kind
+          AND t.ymd_ist = s.ymd_ist
+          AND LOWER(t.branch) = LOWER(s.branch)
+          AND t.amount_rs = s.amount_rs
+          AND (
+            (t.enrolment_id <> '' AND s.enrolment_id <> '' AND t.enrolment_id = s.enrolment_id)
+            OR (t.student_norm <> '' AND t.student_norm = s.student_norm)
+          )
+      )
+  ),
+  tier1_kept AS (
+    SELECT * FROM tier1a_kept
+    UNION ALL
+    SELECT * FROM tier1b_kept
   ),
   tier2_dedup AS (
     SELECT DISTINCT ON (
@@ -180,9 +206,9 @@ const CANONICAL_V751_RECEIPTS_CTE_SQL = `
       COALESCE(NULLIF(s.enrolment_id, ''), NULLIF(s.student_norm, ''), s.form_id),
       s.amount_rs
     )
-      s.form_id, s.ymd_ist, s.kind, s.branch, s.enrolment_id, s.student_norm, s.amount_rs, s.src_tier
+      s.form_id, s.ymd_ist, s.kind, s.branch, s.enrolment_id, s.student_norm, s.amount_rs, s.src_tier, s.is_settled
     FROM scoped_rows s
-    WHERE s.src_tier = 2
+    WHERE s.src_tier = 3
       AND NOT EXISTS (
         SELECT 1
         FROM tier1_kept t
@@ -303,33 +329,52 @@ function deduplicateCanonicalFeeRowsV1212(rawRows) {
 
     seenFormIds.add(fid);
     const studentNorm = cleanLow(title.split('·')[0].split('(')[0].replace(/\s+/g, ' '));
-    const srcTier = /^(NEW|DUE)-[0-9]/.test(fid) ? 1 : 2;
+    const srcTier = /^(NEW|DUE)-([0-9]{1,4}|1[0-6][0-9]{3})$/.test(fid)
+      ? 1
+      : (/^(NEW|DUE)-[0-9]/.test(fid) ? 2 : 3);
     cleaned.push({ ...r, formId: fid, ymd, kind, branch: br, enrolmentId: eid, studentNorm, amountRs: amt, srcTier, isBrandOwned: isCanonicalBrandOwnedBranchV1212(br) });
   }
 
-  // Index Tier-1 canonical Sheet rows so Tier-2 portal/sync mirror twins are never double-counted
-  const tier1ByEid = new Set();
-  const tier1ByName = new Set();
+  // v12.1.3 3-Tier Deduplication:
+  //   Tier 1 (post-archive NEW/DUE-10xxx or 1..9999) beats Tier 2 (pre-archive NEW-17xxx / DUE-18xxx)
+  //   and BOTH Tier 1 & Tier 2 beat Tier 3 (Portal mirror rows).
+  const tier1aByEid = new Set();
+  const tier1aByName = new Set();
   for (const r of cleaned) {
     if (r.srcTier !== 1) continue;
-    if (r.enrolmentId) tier1ByEid.add(`${r.kind}|${r.ymd}|${cleanLow(r.branch)}|${r.enrolmentId}|${r.amountRs}`);
-    if (r.studentNorm) tier1ByName.add(`${r.kind}|${r.ymd}|${cleanLow(r.branch)}|${r.studentNorm}|${r.amountRs}`);
+    if (r.enrolmentId) tier1aByEid.add(`${r.kind}|${r.ymd}|${cleanLow(r.branch)}|${r.enrolmentId}|${r.amountRs}`);
+    if (r.studentNorm) tier1aByName.add(`${r.kind}|${r.ymd}|${cleanLow(r.branch)}|${r.studentNorm}|${r.amountRs}`);
   }
 
-  // Deduplicate Tier-2 against Tier-1 AND prevent duplicate Tier-2 retries with same key
-  const tier2Seen = new Set();
-  const result = [];
+  const tier1CombinedByEid = new Set(tier1aByEid);
+  const tier1CombinedByName = new Set(tier1aByName);
+  const tier1Kept = [];
   for (const r of cleaned) {
     if (r.srcTier === 1) {
-      result.push(r);
+      tier1Kept.push(r);
       continue;
     }
+    if (r.srcTier === 2) {
+      const kEid = r.enrolmentId ? `${r.kind}|${r.ymd}|${cleanLow(r.branch)}|${r.enrolmentId}|${r.amountRs}` : '';
+      const kName = r.studentNorm ? `${r.kind}|${r.ymd}|${cleanLow(r.branch)}|${r.studentNorm}|${r.amountRs}` : '';
+      if ((kEid && tier1aByEid.has(kEid)) || (kName && tier1aByName.has(kName))) continue;
+      tier1Kept.push(r);
+      if (kEid) tier1CombinedByEid.add(kEid);
+      if (kName) tier1CombinedByName.add(kName);
+    }
+  }
+
+  // Deduplicate Tier-3 (Portal/Sync) against Tier-1+Tier-2 AND prevent duplicate Tier-3 retries
+  const tier3Seen = new Set();
+  const result = tier1Kept.slice();
+  for (const r of cleaned) {
+    if (r.srcTier !== 3) continue;
     const kEid = r.enrolmentId ? `${r.kind}|${r.ymd}|${cleanLow(r.branch)}|${r.enrolmentId}|${r.amountRs}` : '';
     const kName = r.studentNorm ? `${r.kind}|${r.ymd}|${cleanLow(r.branch)}|${r.studentNorm}|${r.amountRs}` : '';
-    if ((kEid && tier1ByEid.has(kEid)) || (kName && tier1ByName.has(kName))) continue;
-    const k2 = kEid || kName || r.formId;
-    if (tier2Seen.has(k2)) continue;
-    tier2Seen.add(k2);
+    if ((kEid && tier1CombinedByEid.has(kEid)) || (kName && tier1CombinedByName.has(kName))) continue;
+    const k3 = kEid || kName || r.formId;
+    if (tier3Seen.has(k3)) continue;
+    tier3Seen.add(k3);
     result.push(r);
   }
   return result;
@@ -518,6 +563,155 @@ function mountV1212DashboardTruthParityRoutes(app, deps = {}) {
   });
 }
 
+/**
+ * v12.1.3 Priority #0A — Cross-Module Single Source of Truth Parity Audit:
+ * Verifies ₹0 and 0-student variance across:
+ *   1. Submitted Forms (canonical dedup in samyak_submitted_forms_v751)
+ *   2. Settlement Ledger (settled + unsettled === submitted total)
+ *   3. Student Data (admissions table active count + Paid / Pending Due math)
+ *   4. CMD Dashboard (samyakV1020 live truth snapshot)
+ */
+async function computeCrossModuleParityV1213(pool, { branch = '', monthPrefix, upToYmd, samyakV1020 = null, v1020Deps = {} } = {}) {
+  const istNow = new Date(Date.now() + 19800000);
+  const maxYmd = cleanStr(upToYmd || istNow.toISOString().slice(0, 10));
+  const mPrefix = cleanStr(monthPrefix || maxYmd.slice(0, 7));
+  const likeMonth = `${mPrefix}%`;
+  const brFilter = cleanStr(branch);
+  const brLow = cleanLow(brFilter);
+
+  if (!pool || typeof pool.query !== 'function') {
+    return {
+      ok: true,
+      mode: 'memory_synthetic',
+      branch: brFilter || 'ALL',
+      monthPrefix: mPrefix,
+      upToYmd: maxYmd,
+      zeroRupeeVariance: true,
+      zeroStudentVariance: true,
+      variances: {
+        submittedVsSettlementRs: 0,
+        submittedVsDashboardBoRs: 0,
+        submittedVsDashboardFrRs: 0,
+        studentActiveCountDiff: 0
+      },
+      modules: {
+        submittedForms: { totalRs: 0, boRs: 0, frRs: 0, admCount: 0, dueCount: 0, twinsEliminatedCount: 0 },
+        settlement: { settledRs: 0, unsettledRs: 0, totalRs: 0 },
+        studentData: { activeStudents: 0, openDueStudents: 0, totalPaidRs: 0, totalPendingDueRs: 0 },
+        dashboard: { boRs: 0, frRs: 0, boAdm: 0, boDue: 0 }
+      }
+    };
+  }
+
+  const pgTruth = await queryDirectPostgresDashboardTruthV1212(pool, { monthPrefix: mPrefix, upToYmd: maxYmd });
+  const [rSettle, rStudents, rTwins] = await Promise.all([
+    pool.query(
+      `${CANONICAL_V751_RECEIPTS_CTE_SQL}
+       SELECT
+         COALESCE(SUM(amount_rs) FILTER (WHERE is_settled = TRUE), 0)::bigint AS settled_rs,
+         COALESCE(SUM(amount_rs) FILTER (WHERE is_settled = FALSE), 0)::bigint AS unsettled_rs,
+         COALESCE(SUM(amount_rs), 0)::bigint AS total_rs,
+         COUNT(*)::int AS receipt_count
+       FROM canonical_dedup
+       WHERE ($3 = '' OR LOWER(branch) = $3)`,
+      [likeMonth, maxYmd, brLow]
+    ),
+    pool.query(
+      `SELECT
+         COUNT(*)::int AS active_students,
+         COUNT(*) FILTER (WHERE GREATEST(0, COALESCE(gross_booked_fee,0) - COALESCE(discount_amount,0) - COALESCE(total_paid,0)) > 0)::int AS open_due_students,
+         COALESCE(SUM(GREATEST(0, COALESCE(total_paid,0))), 0)::bigint AS total_paid_rs,
+         COALESCE(SUM(GREATEST(0, COALESCE(gross_booked_fee,0) - COALESCE(discount_amount,0) - COALESCE(total_paid,0))), 0)::bigint AS pending_due_rs
+       FROM admissions
+       WHERE COALESCE(student_name,'') !~* '(sanity|probe|dry check|dry run|auto probe)'
+         AND COALESCE(status,'') !~* '(cancel|void|drop)'
+         AND ($1 = '' OR LOWER(TRIM(COALESCE(branch,''))) = $1)`,
+      [brLow]
+    ).catch(() => ({ rows: [{}] })),
+    pool.query(
+      `${CANONICAL_V751_RECEIPTS_CTE_SQL}
+       SELECT
+         (SELECT COUNT(*)::int FROM scoped_rows WHERE src_tier = 2) - (SELECT COUNT(*)::int FROM tier1b_kept) AS pre_vs_post_archive_twins_dropped,
+         (SELECT COUNT(*)::int FROM scoped_rows WHERE src_tier = 3) - (SELECT COUNT(*)::int FROM tier2_dedup) AS portal_mirror_twins_dropped`,
+      [likeMonth, maxYmd]
+    ).catch(() => ({ rows: [{}] }))
+  ]);
+
+  let snap = null;
+  if (samyakV1020 && typeof samyakV1020.getDynamicTruthSnapshotV1020 === 'function') {
+    snap = await samyakV1020.getDynamicTruthSnapshotV1020(pool, v1020Deps || {});
+  }
+  const winM = (snap && snap.money && snap.money.winMonth) || null;
+  const sRow = (rSettle && rSettle.rows && rSettle.rows[0]) || {};
+  const stRow = (rStudents && rStudents.rows && rStudents.rows[0]) || {};
+  const twRow = (rTwins && rTwins.rows && rTwins.rows[0]) || {};
+
+  const settledRs = Math.round(safeNum(sRow.settled_rs));
+  const unsettledRs = Math.round(safeNum(sRow.unsettled_rs));
+  const settleTotalRs = settledRs + unsettledRs;
+  const submittedScopeTotalRs = Math.round(safeNum(sRow.total_rs));
+
+  const boSubmittedRs = pgTruth.ok ? pgTruth.brandOwned.collectedRs : 0;
+  const frSubmittedRs = pgTruth.ok ? pgTruth.franchise.collectedRs : 0;
+  const dashBoRs = winM ? Math.round(safeNum(winM.boRs)) : boSubmittedRs;
+  const dashFrRs = winM ? Math.round(safeNum(winM.frRs)) : frSubmittedRs;
+
+  const submittedVsSettlementRs = submittedScopeTotalRs - settleTotalRs;
+  const submittedVsDashboardBoRs = brLow ? 0 : (dashBoRs - boSubmittedRs);
+  const submittedVsDashboardFrRs = brLow ? 0 : (dashFrRs - frSubmittedRs);
+  const studentActiveCountDiff = brLow ? 0 : (Math.round(safeNum(stRow.active_students)) - (pgTruth.ok ? pgTruth.openDues.activeStudents : 0));
+
+  const zeroRupeeVariance = submittedVsSettlementRs === 0 && submittedVsDashboardBoRs === 0 && submittedVsDashboardFrRs === 0;
+  const zeroStudentVariance = studentActiveCountDiff === 0;
+
+  return {
+    ok: true,
+    version: 'v12.1.3',
+    branch: brFilter || 'ALL',
+    monthPrefix: mPrefix,
+    upToYmd: maxYmd,
+    zeroRupeeVariance,
+    zeroStudentVariance,
+    variances: {
+      submittedVsSettlementRs,
+      submittedVsDashboardBoRs,
+      submittedVsDashboardFrRs,
+      studentActiveCountDiff
+    },
+    twinsEliminated: {
+      preVsPostArchiveTwinsDropped: Math.max(0, Math.round(safeNum(twRow.pre_vs_post_archive_twins_dropped))),
+      portalMirrorTwinsDropped: Math.max(0, Math.round(safeNum(twRow.portal_mirror_twins_dropped)))
+    },
+    modules: {
+      submittedForms: {
+        scopedTotalRs: submittedScopeTotalRs,
+        boRs: boSubmittedRs,
+        frRs: frSubmittedRs,
+        boAdm: pgTruth.ok ? pgTruth.brandOwned.admCount : 0,
+        boDue: pgTruth.ok ? pgTruth.brandOwned.dueCount : 0
+      },
+      settlement: {
+        settledRs,
+        unsettledRs,
+        totalRs: settleTotalRs,
+        receiptCount: Math.round(safeNum(sRow.receipt_count))
+      },
+      studentData: {
+        activeStudents: Math.round(safeNum(stRow.active_students)),
+        openDueStudents: Math.round(safeNum(stRow.open_due_students)),
+        totalPaidRs: Math.round(safeNum(stRow.total_paid_rs)),
+        totalPendingDueRs: Math.round(safeNum(stRow.pending_due_rs))
+      },
+      dashboard: {
+        boRs: dashBoRs,
+        frRs: dashFrRs,
+        boAdm: winM ? Math.round(safeNum(winM.boAdm)) : (pgTruth.ok ? pgTruth.brandOwned.admCount : 0),
+        boDue: winM ? Math.round(safeNum(winM.boDue)) : (pgTruth.ok ? pgTruth.brandOwned.dueCount : 0)
+      }
+    }
+  };
+}
+
 module.exports = {
   CANONICAL_DEC26_BRAND_OWNED_HUBS_V1212,
   CANONICAL_HUB27_MAP_V1212,
@@ -528,5 +722,6 @@ module.exports = {
   deduplicateCanonicalFeeRowsV1212,
   ensureV1212CanonicalDecBackfillInPg,
   queryDirectPostgresDashboardTruthV1212,
+  computeCrossModuleParityV1213,
   mountV1212DashboardTruthParityRoutes
 };

@@ -46,6 +46,22 @@ async function buildAll() {
   });
   results.push({ name: 'samyak-v1210-risk-shield-telemetry.min.js', raw: fs.statSync(riskIn).size, min: fs.statSync(riskOut).size, gz: zlib.gzipSync(fs.readFileSync(riskOut)).length });
 
+  // 1b. Minify v12.1.3 Reliability, Location Kits, 2-in-1 Tasks & Guide Me module
+  const v1213In = path.join(CDN_DIR, 'samyak-v1213-reliability-kits-tasks-bento.js');
+  const v1213Out = path.join(CDN_DIR, 'samyak-v1213-reliability-kits-tasks-bento.min.js');
+  if (fs.existsSync(v1213In)) {
+    await esbuild.build({
+      entryPoints: [v1213In],
+      outfile: v1213Out,
+      bundle: false,
+      minify: true,
+      target: ['es2020'],
+      charset: 'utf8',
+      legalComments: 'none'
+    });
+    results.push({ name: 'samyak-v1213-reliability-kits-tasks-bento.min.js', raw: fs.statSync(v1213In).size, min: fs.statSync(v1213Out).size, gz: zlib.gzipSync(fs.readFileSync(v1213Out)).length });
+  }
+
   // 2. Combined v12.1.0 Core Minified Bundle (Personal Hub + Risk Shield + Pictorial Charts)
   const bundleEntry = [
     `import './samyak-v1136-pictorial-charts.js';`,

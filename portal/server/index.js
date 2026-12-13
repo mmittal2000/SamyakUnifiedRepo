@@ -120,6 +120,7 @@ const samyakV1200Joyful = require('./samyak_v1200_joyful_os_branch_audit_engine'
 const samyakV1211Personal = require('./samyak_v1211_cmd_personal_hub_engine');
 const samyakV1210RiskHardening = require('./samyak_v1210_risk_shield_brief_hardening_engine');
 const samyakV1212Truth = require('./samyak_v1212_brand_owned_truth_helper');
+const samyakV1213CommsTasks = require('./samyak_v1213_comms_tasks_bridge_engine');
 const samyakV1150DualPnl = require('./samyak_v1150_dual_pnl_coach_engine');
 const samyakV1170Accountability = require('./samyak_v1170_accountability_antibluff_trends_engine');
 const samyakV1138ZeroTrustDr = require('./samyak_v1138_zero_trust_breakglass_dr_engine');
@@ -231,7 +232,8 @@ app.use(cors({
     }
     return cb(new Error('Cross-Origin Request Blocked by Samyak Fortress Policy'));
   },
-  credentials: true
+  credentials: true,
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Samyak-Origin-Key', 'X-Samyak-User', 'X-Samyak-Real-User', 'X-Samyak-Auth-Email', 'X-Samyak-Session', 'X-Requested-With']
 }));
 app.use(express.json({ limit: '45mb', verify: (req, _res, buf) => { if (buf && buf.length) req.rawBody = Buffer.from(buf); } }));
 app.use(samyakV1160Ledger.createFinancialNoStoreMiddlewareV1160());
@@ -858,6 +860,13 @@ samyakV1212Truth.mountV1212DashboardTruthParityRoutes(app, {
   samyakV1020: samyakV1020DynamicTruth,
   v1020Deps: { samyakV700, samyakV710, samyakV735, v760Engine: samyakV760, samyakV780, samyakV820, samyakV854, samyakV930, samyakV950, samyakV990 }
 });
+samyakV1213CommsTasks.mountV1213CommsTasksBridgeRoutes(app, {
+  getPool: () => pool,
+  samyakV700,
+  samyakV1212Truth,
+  samyakV1020: samyakV1020DynamicTruth,
+  v1020Deps: { samyakV700, samyakV710, samyakV735, v760Engine: samyakV760, samyakV780, samyakV820, samyakV854, samyakV930, samyakV950, samyakV990 }
+});
 samyakV1138ZeroTrustDr.mountV1138ZeroTrustDrRoutes(app, () => pool, { samyakV1098Rules });
 if (V1057_MODULES_ENABLED) {
   samyakV10777Chat.mountV10777WhatsappChatInboxRoutes(app, { getPool: () => pool, samyakV700, samyakV1050: samyakV1050Engine });
@@ -918,6 +927,7 @@ const httpServer = app.listen(PORT, HOST, () => {
       .then(() => samyakV1211Personal.ensureV1211CmdPersonalTables(pool).catch(err => console.warn('[v12.1.1 CMD Personal Tables warn]', err.message)))
       .then(() => samyakV1210RiskHardening.ensureV1210HardeningTables(pool).catch(err => console.warn('[v12.1.0 Risk/Hardening Tables warn]', err.message)))
       .then(() => samyakV1212Truth.ensureV1212CanonicalDecBackfillInPg(pool, { samyakV1020: samyakV1020DynamicTruth }).catch(err => console.warn('[v12.1.2 Dec Backfill warn]', err.message)))
+      .then(() => samyakV1213CommsTasks.ensureV1213TasksTable(pool).catch(err => console.warn('[v12.1.3 Tasks Table warn]', err.message)))
       .then(() => Promise.all([
         pool.query(`ALTER TABLE IF EXISTS franchise_b2b_leads_v854 ADD COLUMN IF NOT EXISTS is_canary BOOLEAN NOT NULL DEFAULT FALSE`).catch(() => {}),
         pool.query(`ALTER TABLE IF EXISTS leads_crm ADD COLUMN IF NOT EXISTS is_canary BOOLEAN NOT NULL DEFAULT FALSE`).catch(() => {}),

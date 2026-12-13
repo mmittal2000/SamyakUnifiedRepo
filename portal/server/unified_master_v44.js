@@ -1288,20 +1288,47 @@ async function verifyCryptographicSessionEmailV540(creds, pool, callUpstreamGasR
 }
 
 async function mintAndCacheFastSession(pool, sessionRam, canonEm, isAdminUser, callUpstreamGasRpc, rawGoogleIdToken = '') {
-  const userRec = portalUsersByEmail.get(canonEm);
-  if (!userRec || userRec.active === false) {
-    if (canonEm === 'mamtayadav.lords@gmail.com') {
-      deactivatedPortalUsersByEmail.delete(canonEm);
-      if (!uRec) {
-        uRec = { email: canonEm, staffName: 'JP - Mamta Yadav', role: 'Audit', branch: 'ALL', active: true };
-        portalUsersByEmail.set(canonEm, uRec);
+  const cleanCanon = resolveCanonicalLoginEmail(canonEm);
+  let userRec = portalUsersByEmail.get(cleanCanon);
+  if ((!userRec || userRec.active === false) && pool && cleanCanon) {
+    try {
+      const dbUser = await pool.query(
+        `SELECT email, staff_name, role, branch, active, allowed_branches
+           FROM staff_users
+          WHERE LOWER(TRIM(email)) = LOWER(TRIM($1))
+          LIMIT 1`,
+        [cleanCanon]
+      ).catch(() => null);
+      const r = dbUser && dbUser.rows && dbUser.rows[0];
+      if (r) {
+        if (r.active === false) {
+          deactivatedPortalUsersByEmail.add(cleanCanon);
+        } else {
+          userRec = {
+            email: cleanCanon,
+            staffName: cleanStr(r.staff_name || cleanCanon),
+            role: cleanStr(r.role || 'Counselor'),
+            branch: cleanStr(r.branch || ''),
+            allowedBranches: Array.isArray(r.allowed_branches) ? r.allowed_branches : (r.branch ? [cleanStr(r.branch)] : []),
+            active: true
+          };
+          portalUsersByEmail.set(cleanCanon, userRec);
+        }
       }
-    }
-    if (deactivatedPortalUsersByEmail.has(canonEm)) {
-      throw new Error(`Account "${canonEm}" is currently Deactivated in Samyak Portal Access. Please contact CMD or HR when activation is needed.`);
-    }
-    throw new Error(`Email "${canonEm}" is not registered in Samyak Portal Access. Please contact Admin.`);
+    } catch (_eDbSso) {}
   }
+  if (!userRec || userRec.active === false) {
+    if (cleanCanon === 'mamtayadav.lords@gmail.com') {
+      deactivatedPortalUsersByEmail.delete(cleanCanon);
+      userRec = { email: cleanCanon, staffName: 'JP - Mamta Yadav', role: 'Audit', branch: 'ALL', active: true };
+      portalUsersByEmail.set(cleanCanon, userRec);
+    } else if (deactivatedPortalUsersByEmail.has(cleanCanon)) {
+      throw new Error(`Your account (${cleanCanon}) is currently inactive in Samyak Portal Access. Why: Access was paused in HR/Admin roster. How to fix: Contact HR (Rakesh) or CMD to reactivate your Gmail.`);
+    } else {
+      throw new Error(`Your Google account (${cleanCanon || 'unknown'}) is not registered in Samyak Portal Access yet. Why: Only approved Samyak staff & partners can sign in. How to fix: Switch to your registered Gmail or complete Staff Onboarding at /?form=onboarding.`);
+    }
+  }
+  canonEm = cleanCanon;
   // v5.3.1 Instant <5ms Cloud Run Session Minting — ZERO synchronous wait on Apps Script during Google SSO!
   const sessionToken = signSessionTokenV540(canonEm);
   const gasToken = '';

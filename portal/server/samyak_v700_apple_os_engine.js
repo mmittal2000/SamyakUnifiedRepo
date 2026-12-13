@@ -670,8 +670,8 @@ const BRANCH_GBP_INDEX_V700 = (() => {
         `RS-CIT & Graphic Design Institute near ${locality}`,
         `Spoken English & Career Skill Center ${city}`
       ],
-      readyGbpPostText: `🚀 Upgrade Your Career Skills at Samyak Computer Classes (${locality}, ${city})!\n\n✅ Practical Lab Training in Data Analytics, Python & AI, TallyPrime 6.0, Full-Stack Web, AutoCAD & Spoken English.\n✅ NSDC / Tally / Samyak Internationally Valid Certificates (Web-Verifiable) + 562+ Placement Employer Tie-Ups.\n📍 Visit ${locality} Center for Expert Career Counselling & Technical Team Consultation (Call: 9.105.106.105).\n🔗 ${branchWebUrl}`,
-      readyReviewInviteWhatsapp: `नमस्ते {Student_Name}! 🌟 Samyak (${locality}) में आपकी प्रैक्टिकल क्लासेस कैसी चल रही हैं? कृपया नीचे दिए गए Google लिंक पर 30 सेकंड में अपनी फ़ोटो या छोटा रिव्यू वीडियो/फ़ीडबैक साझा करें — इससे आपके फ़ैकल्टी और ब्रांच का उत्साह बढ़ता है! 🙏\n👉 https://www.google.com/maps/search/?api=1&query=${mapsQuery}`,
+      readyGbpPostText: `🚀 Career Skills at Samyak (${locality}, ${city})\n✅ Practical Lab Training: Data Analytics, Python, AI, TallyPrime, Web & AutoCAD\n✅ Web-Verifiable NSDC / Tally / Samyak Certificates + Placement Support\n📞 Book Expert Career Counselling: 9.105.106.105 · ${branchWebUrl}`,
+      readyReviewInviteWhatsapp: `Namaste {Student_Name}! 🌟 Samyak (${locality}) mein aapki classes kaisi chal rahi hain?\n30 sec mein apna honest Google feedback share karein:\n👉 https://www.google.com/maps/search/?api=1&query=${mapsQuery}`,
       reviews: existing ? existing.reviews : []
     };
   });

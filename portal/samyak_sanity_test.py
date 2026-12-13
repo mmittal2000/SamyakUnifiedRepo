@@ -20097,6 +20097,81 @@ class SanityRunner:
             ms_js,
         )
 
+    def run_gate_121_v1213_reliability_kits_tasks_bento(self):
+        """Gate 121 (v12.1.3): Cross-Module Parity, Universal 7-Role SSO, Role/Context Location Kits, 2-in-1 Tasks & 3D Bento CDN."""
+        print("\n--- [GATE 121] v12.1.3 Cross-Module Parity, 7-Role SSO, Location Kits, 2-in-1 Tasks & 3D Bento ---")
+
+        # 121.1 Cross-Module Parity API (CMD 200 zeroRupeeVariance + zeroStudentVariance, Non-CMD 403)
+        st_cm, _, b_cm, ms_cm = self.http_get("/api/v1213/parity/cross-module?email=mmittal2000@gmail.com")
+        cm = json.loads((b_cm or b"{}").decode("utf-8", errors="ignore")) if b_cm else {}
+        st_cm_403 = 0
+        try:
+            st_cm_403, _, _, _ = self.http_get("/api/v1213/parity/cross-module?email=counselor@samyakinfotech.com")
+        except urllib.error.HTTPError as he:
+            st_cm_403 = he.code
+        parity_ok = (
+            st_cm == 200 and cm.get("ok") is True
+            and cm.get("zeroRupeeVariance") is True
+            and cm.get("zeroStudentVariance") is True
+            and st_cm_403 == 403
+        )
+        self.record(
+            "G121-V1213-CROSS-MODULE-PARITY",
+            "Cross-Module Parity (Submitted Forms == Settlement == Student Data == Dashboard) ₹0 & 0-Student Variance + Non-CMD 403",
+            parity_ok,
+            f"status={st_cm}, zeroRs={cm.get('zeroRupeeVariance')}, zeroStu={cm.get('zeroStudentVariance')}, twins={cm.get('twinsEliminated')}, nonCmd={st_cm_403}",
+            ms_cm,
+        )
+
+        # 121.2 Role & Context-Scoped 1-Tap Branch Location Kits (3-5 lines, 0 Demo, Retail/Franchise separation, Branch RBAC 403)
+        st_rk, _, b_rk, ms_rk = self.http_get("/api/v1213/comms/location-kit?email=mmittal2000@gmail.com&context=NEW_LEAD&studentName=Test")
+        rk = json.loads((b_rk or b"{}").decode("utf-8", errors="ignore")) if b_rk else {}
+        st_fk, _, b_fk, ms_fk = self.http_get("/api/v1213/comms/location-kit?email=mmittal2000@gmail.com&context=FRANCHISE_B2B&studentName=Partner")
+        fk = json.loads((b_fk or b"{}").decode("utf-8", errors="ignore")) if b_fk else {}
+        st_ck_403 = 0
+        try:
+            st_ck_403, _, _, _ = self.http_get("/api/v1213/comms/location-kit?email=counselor.test@gmail.com&viewAsRole=Counselor&context=VISIT_LOCATION&branch=MH%20-%20Pune%20-%20Lohegaon")
+        except urllib.error.HTTPError as he:
+            st_ck_403 = he.code
+        kits_ok = (
+            st_rk == 200 and rk.get("ok") is True
+            and rk.get("canSelectOtherBranches") is True
+            and rk.get("helpline") == "9.105.106.105"
+            and (rk.get("commsLint") or {}).get("ok") is True
+            and 3 <= len(rk.get("templates") or []) <= 5
+            and st_fk == 200 and fk.get("helpline") == "74138.50777 & 74138.10777"
+            and (fk.get("commsLint") or {}).get("ok") is True
+            and st_ck_403 == 403
+        )
+        self.record(
+            "G121-V1213-LOCATION-KITS",
+            "Role & Context-Scoped 1-Tap Branch Location Kits (3-5 Lines, 0 Demo, Helpline Lock & Counselor 403)",
+            kits_ok,
+            f"retail={st_rk} ({len(rk.get('templates') or [])} tpls), franchise={st_fk}, counselorOtherBranch={st_ck_403}",
+            ms_rk + ms_fk,
+        )
+
+        # 121.3 2-in-1 Tasks Hub API + Live v12.1.3 Minified Bundle & 3D Tactile Bento CSS
+        st_tk, _, b_tk, ms_tk = self.http_get("/api/v1213/tasks?email=mmittal2000@gmail.com&mode=pro&filter=all")
+        tk = json.loads((b_tk or b"{}").decode("utf-8", errors="ignore")) if b_tk else {}
+        st_js, _, b_js, ms_js = self.http_get("/portal-cdn/v260/samyak-v1213-reliability-kits-tasks-bento.min.js?v=12130&b=9998")
+        js_txt = (b_js or b"").decode("utf-8", errors="ignore")
+        st_css, _, b_css, ms_css = self.http_get("/portal-cdn/v260/samyak-v1130-zen-focus.css")
+        css_txt = (b_css or b"").decode("utf-8", errors="ignore")
+        ui_ok = (
+            st_tk == 200 and tk.get("ok") is True
+            and isinstance((tk.get("analytics") or {}).get("completionDonut"), dict)
+            and st_js == 200 and "openBranchLocationKitDrawerV1213" in js_txt and "openTasksHubV1213" in js_txt and "startSamyakGuideMeTourV1213" in js_txt
+            and st_css == 200 and "smyk1213-bento-3d" in css_txt
+        )
+        self.record(
+            "G121-V1213-TASKS-BENTO-TOUR",
+            "2-in-1 Projects/Tasks Hub API, esbuild v12.1.3 CDN Bundle, '? Guide Me' & 3D Tactile Bento CSS",
+            ui_ok,
+            f"tasks={st_tk}, js={st_js} ({len(js_txt)}B), css={st_css}",
+            ms_tk + ms_js + ms_css,
+        )
+
     def print_summary_and_exit(self):
         total = len(self.results)
         passed = sum(1 for r in self.results if r["ok"])
@@ -20159,10 +20234,11 @@ def main():
     ap.add_argument("--gate118-only", action="store_true", help="Run Gate 118 (v12.1.1 Live Students Fix, Clean Franchise Home & Mobile-First CMD Personal Hub) live checks only")
     ap.add_argument("--gate119-only", action="store_true", help="Run Gate 119 (v12.1.0 MM Personal Hub, 3D Zero-Outline Muse, Predictive Risk Shield & Hardening) live checks only")
     ap.add_argument("--gate120-only", action="store_true", help="Run Gate 120 (v12.1.2 Zero-Rupee CMD Dashboard Data-Truth Parity) live checks only")
+    ap.add_argument("--gate121-only", action="store_true", help="Run Gate 121 (v12.1.3 Cross-Module Parity, 7-Role SSO, Location Kits, 2-in-1 Tasks & 3D Bento) live checks only")
     args = ap.parse_args()
 
     run_local = args.local or args.all
-    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate93_only) and (not args.gate94_only) and (not args.gate95_only) and (not args.gate96_only) and (not args.gate97_only) and (not args.gate98_only) and (not args.gate99_only) and (not args.gate102_only) and (not args.gate102b_only) and (not args.gate102c_only) and (not args.gate103b_only) and (not args.gate104_only) and (not args.gate104b_only) and (not args.gate105_only) and (not args.gate106_only) and (not args.gate108_only) and (not args.gate109_only) and (not args.gate110_only) and (not args.gate111_only) and (not args.gate112_only) and (not args.gate114_only) and (not args.gate115_only) and (not args.gate116_only) and (not args.gate118_only) and (not args.gate119_only) and (not args.gate120_only)
+    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate93_only) and (not args.gate94_only) and (not args.gate95_only) and (not args.gate96_only) and (not args.gate97_only) and (not args.gate98_only) and (not args.gate99_only) and (not args.gate102_only) and (not args.gate102b_only) and (not args.gate102c_only) and (not args.gate103b_only) and (not args.gate104_only) and (not args.gate104b_only) and (not args.gate105_only) and (not args.gate106_only) and (not args.gate108_only) and (not args.gate109_only) and (not args.gate110_only) and (not args.gate111_only) and (not args.gate112_only) and (not args.gate114_only) and (not args.gate115_only) and (not args.gate116_only) and (not args.gate118_only) and (not args.gate119_only) and (not args.gate120_only) and (not args.gate121_only)
 
     runner = SanityRunner(base_url=args.url, work_dir=args.dir, fail_fast=args.fail_fast, max_request_timeout_s=args.max_timeout, parallel_workers=args.workers)
     if run_local:
@@ -20229,6 +20305,8 @@ def main():
         runner.run_gate_119_v1210_personal_muse3d_risk()
     elif args.gate120_only:
         runner.run_gate_120_v1212_dashboard_zero_rupee_parity()
+    elif args.gate121_only:
+        runner.run_gate_121_v1213_reliability_kits_tasks_bento()
     elif run_live:
         runner.run_live_checks(save_baseline=args.save_baseline, check_baseline=args.check_baseline)
     runner.print_summary_and_exit()

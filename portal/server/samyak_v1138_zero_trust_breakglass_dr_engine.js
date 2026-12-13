@@ -278,6 +278,9 @@ function decryptAndVerifySnapshotBufferV1138(artifactBuf, encryptionKey, expecte
 // ---------------------------------------------------------------------------
 // 1. Zero-Trust Cloud Run Origin Lock Middleware
 // ---------------------------------------------------------------------------
+// v12.1.3 Read-only Website Bridge allowlist (still strictly requires authenticated X-Samyak-Origin-Key!)
+const WEBSITE_BRIDGE_READONLY_PATH_RE_V1213 = /^\/api\/(v70\/fees|v70\/courses|v70\/dl\/brochure\/[^/]+|v1180\/alumni\/verify)\/?$/i;
+
 function createOriginLockMiddlewareV1138(opts = {}) {
   const getEnv = typeof opts.getEnv === 'function' ? opts.getEnv : () => process.env;
   const getRuleFn = typeof opts.getRule === 'function' ? opts.getRule : null;
@@ -293,6 +296,7 @@ function createOriginLockMiddlewareV1138(opts = {}) {
 
     const env = getEnv() || {};
     const expectedSecret = cleanStr(env.CF_ORIGIN_SECRET);
+    const websiteBridgeKey = cleanStr(env.WEBSITE_BRIDGE_ORIGIN_KEY);
 
     // Fail-open ONLY when CF_ORIGIN_SECRET is unset (local dev or pre-arm rollout)
     if (!expectedSecret) {
@@ -308,7 +312,25 @@ function createOriginLockMiddlewareV1138(opts = {}) {
     }
 
     const provided = cleanStr(req && req.headers && (req.headers['x-samyak-origin-key'] || req.headers['X-Samyak-Origin-Key']));
-    if (!provided || !timingSafeStrEq(provided, expectedSecret)) {
+    const isCfValid = Boolean(provided && timingSafeStrEq(provided, expectedSecret));
+    const isWebsiteBridgeRoute = (m === 'GET' || m === 'HEAD') && WEBSITE_BRIDGE_READONLY_PATH_RE_V1213.test(p);
+    const isWebsiteBridgeValid = Boolean(
+      isWebsiteBridgeRoute && provided && (
+        isCfValid || (websiteBridgeKey && timingSafeStrEq(provided, websiteBridgeKey))
+      )
+    );
+
+    if (isWebsiteBridgeValid) {
+      res.setHeader('X-Samyak-Website-Bridge', 'verified-v1213');
+      const reqOrigin = cleanStr(req && req.headers && req.headers.origin);
+      if (reqOrigin && /^https:\/\/([a-z0-9-]+\.)?samyakinfotech\.com$/i.test(reqOrigin)) {
+        res.setHeader('Access-Control-Allow-Origin', reqOrigin);
+        res.setHeader('Vary', 'Origin');
+      }
+      return next();
+    }
+
+    if (!isCfValid) {
       STATE_V1138.originBlocksCount += 1;
       STATE_V1138.lastOriginBlockAt = new Date().toISOString();
       res.setHeader('Cache-Control', 'no-store');
