@@ -2076,28 +2076,42 @@ async function loadLivePgCourseTrendingStatsV12114(pool) {
     return _livePgTrendingCacheV12114.stats;
   }
   try {
+    const colRes = await pool.query(
+      `SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'admissions'`
+    ).catch(() => ({ rows: [] }));
+    const cols = new Set((colRes.rows || []).map(r => cleanLow(r.column_name)));
+    const cCourse = cols.has('course_name') ? 'course_name' : (cols.has('course') ? 'course' : 'course_name');
+    const cDate = cols.has('admission_date') ? 'admission_date' : (cols.has('created_at') ? 'created_at' : null);
+    const cStat = cols.has('current_status') ? 'current_status' : (cols.has('status') ? 'status' : null);
+    const statWhere = cStat ? `AND UPPER(COALESCE(CAST("${cStat}" AS TEXT), 'ACTIVE')) NOT IN ('CANCELLED', 'VOID', 'DELETED')` : '';
+    const dateExpr = cDate
+      ? `(CASE WHEN CAST("${cDate}" AS TEXT) ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN SUBSTRING(CAST("${cDate}" AS TEXT), 1, 10)::date ELSE NULL END)`
+      : `NULL::date`;
+    const date6mWhere = cDate ? `AND (${dateExpr} IS NULL OR ${dateExpr} >= ((NOW() AT TIME ZONE 'Asia/Kolkata')::date - INTERVAL '6 months'))` : '';
+    const date12mWhere = cDate ? `AND (${dateExpr} IS NULL OR ${dateExpr} >= ((NOW() AT TIME ZONE 'Asia/Kolkata')::date - INTERVAL '12 months'))` : '';
+
     const [adm6mRes, adm12mRes, lead6mRes] = await Promise.all([
       pool.query(`
-        SELECT LOWER(TRIM(COALESCE(course, ''))) AS cname, COUNT(*)::int AS cnt
+        SELECT LOWER(TRIM(COALESCE(CAST("${cCourse}" AS TEXT), ''))) AS cname, COUNT(*)::int AS cnt
         FROM admissions
-        WHERE COALESCE(course, '') <> ''
-          AND UPPER(COALESCE(status, 'ACTIVE')) NOT IN ('CANCELLED', 'VOID', 'DELETED')
-          AND COALESCE(admission_date, created_at) >= (NOW() AT TIME ZONE 'Asia/Kolkata') - INTERVAL '6 months'
+        WHERE TRIM(COALESCE(CAST("${cCourse}" AS TEXT), '')) <> ''
+          ${statWhere}
+          ${date6mWhere}
         GROUP BY 1
       `).catch(() => ({ rows: [] })),
       pool.query(`
-        SELECT LOWER(TRIM(COALESCE(course, ''))) AS cname, COUNT(*)::int AS cnt
+        SELECT LOWER(TRIM(COALESCE(CAST("${cCourse}" AS TEXT), ''))) AS cname, COUNT(*)::int AS cnt
         FROM admissions
-        WHERE COALESCE(course, '') <> ''
-          AND UPPER(COALESCE(status, 'ACTIVE')) NOT IN ('CANCELLED', 'VOID', 'DELETED')
-          AND COALESCE(admission_date, created_at) >= (NOW() AT TIME ZONE 'Asia/Kolkata') - INTERVAL '12 months'
+        WHERE TRIM(COALESCE(CAST("${cCourse}" AS TEXT), '')) <> ''
+          ${statWhere}
+          ${date12mWhere}
         GROUP BY 1
       `).catch(() => ({ rows: [] })),
       pool.query(`
-        SELECT LOWER(TRIM(COALESCE(course, ''))) AS cname, COUNT(*)::int AS cnt
+        SELECT LOWER(TRIM(COALESCE(primary_course, ''))) AS cname, COUNT(*)::int AS cnt
         FROM mumbai_leados_leads_v530
-        WHERE COALESCE(course, '') <> ''
-          AND COALESCE(created_at, updated_at, NOW()) >= (NOW() AT TIME ZONE 'Asia/Kolkata') - INTERVAL '6 months'
+        WHERE TRIM(COALESCE(primary_course, '')) <> ''
+          AND COALESCE(updated_at, NOW()) >= (NOW() AT TIME ZONE 'Asia/Kolkata') - INTERVAL '6 months'
         GROUP BY 1
       `).catch(() => ({ rows: [] }))
     ]);

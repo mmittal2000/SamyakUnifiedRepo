@@ -20901,7 +20901,7 @@ class SanityRunner:
         )
 
     def run_gate_133_v12114_nav_hierarchy_loader_catalog_mm(self):
-        self.banner("GATE 133 (v12.1.14) — SUB-TAB LOADER, 3-LAYER NAV, COMPACT MENU, 1-CLICK CERTS, 4-ENTITY STEPPERS, FULL-PAGE MM, 3D TRENDING CATALOG, NIGHT ROWS & BACK-TO-TOP")
+        print("\n=== GATE 133 (v12.1.14) — SUB-TAB LOADER, 3-LAYER NAV, COMPACT MENU, 1-CLICK CERTS, 4-ENTITY STEPPERS, FULL-PAGE MM, 3D TRENDING CATALOG, NIGHT ROWS & BACK-TO-TOP ===")
         CMD_EMAIL = "mmittal2000@gmail.com"
 
         # 133A: Live HTML + CDN bundles (<=18 eager scripts, 3-layer nav, compact menu, steppers, full-page MM, night zebra fix, back-to-top)
