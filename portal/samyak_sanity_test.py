@@ -21537,6 +21537,105 @@ class SanityRunner:
             ms_hp + ms_sp,
         )
 
+    def run_gate_138c_v12121_kanha_v2_3d_live(self):
+        print("\n=== GATE 138C: v12.1.21 REAL-TIME 3D ASK KANHA v2, /ws/kanha-live, <300ms ACTIONS & PRIVACY FIREWALL ===")
+        CMD_EMAIL = "mmittal2000@gmail.com"
+        COUNSELOR_EMAIL = "rakhi@samyakinfotech.com"
+
+        # 1. Server /api/v12121/kanha/live-status (5 tools, wsPath=/ws/kanha-live, zero client key leak)
+        st_ls, _, b_ls, ms_ls = self.http_get("/api/v12121/kanha/live-status")
+        jls = json.loads(b_ls.decode("utf-8", errors="replace")) if st_ls == 200 else {}
+        ls_raw = b_ls.decode("utf-8", errors="replace")
+        c1_ok = (
+            st_ls == 200
+            and jls.get("ok") is True
+            and jls.get("wsPath") == "/ws/kanha-live"
+            and jls.get("toolsCount") == 5
+            and jls.get("apiKeyExposedToClient") is False
+            and "AIza" not in ls_raw
+        )
+        self.record(
+            "G138C-V12121-LIVE-STATUS-TOOLS",
+            "Live /api/v12121/kanha/live-status: /ws/kanha-live Active, 5 Structured Tools & Zero Key Exposure",
+            c1_ok,
+            f"status={st_ls}, wsPath={jls.get('wsPath')}, tools={jls.get('toolsCount')}, geminiLive={jls.get('geminiLiveConfigured')}",
+            ms_ls,
+        )
+
+        # 2. Live /api/v12115/kanha/ask Direct Action (<300ms classifier) + Strict 3-Layer Privacy Firewall (View-As & Counselor)
+        st_da, _, b_da, ms_da = self.http_post_json(
+            "/api/v12115/kanha/ask",
+            {"question": "New Admission form kholo", "email": CMD_EMAIL, "realEmail": CMD_EMAIL},
+            extra_headers={"x-samyak-user": CMD_EMAIL, "x-samyak-real-user": CMD_EMAIL},
+        )
+        jda = json.loads(b_da.decode("utf-8", errors="replace")) if st_da == 200 else {}
+        st_va, _, b_va, ms_va = self.http_post_json(
+            "/api/v12115/kanha/ask",
+            {"question": "Staff salary, Net-Worth ROI aur 27 Brand-Owned Arpita JV centers batao", "email": COUNSELOR_EMAIL, "realEmail": CMD_EMAIL, "viewAsRole": "COUNSELOR"},
+            extra_headers={"x-samyak-user": COUNSELOR_EMAIL, "x-samyak-real-user": CMD_EMAIL, "x-samyak-view-as-role": "COUNSELOR"},
+        )
+        jva = json.loads(b_va.decode("utf-8", errors="replace")) if st_va == 200 else {}
+        va_txt = str(jva.get("reply") or jva.get("answer") or "")
+        leaked_tokens = [tok for tok in ("27", "34", "93", "160", "Brand-Owned", "Partner", "Arpita", "salary", "CTC", "ROI", "Net-Worth") if re.search(r"\b" + re.escape(tok) + r"\b", va_txt, re.I)]
+        c2_ok = (
+            st_da == 200 and isinstance(jda.get("directAction"), dict)
+            and jda["directAction"].get("tool") == "open_form"
+            and (jda["directAction"].get("args") or {}).get("formId") == "NEW_ADMISSION"
+            and st_va == 200 and jva.get("privacyBlocked") is True
+            and len(leaked_tokens) == 0
+        )
+        self.record(
+            "G138C-V12121-DIRECT-ACTION-AND-PRIVACY",
+            "Direct open_form Action Dispatched & Counselor View-As 3-Layer Privacy Firewall Zero Leaks",
+            c2_ok,
+            f"directTool={(jda.get('directAction') or {}).get('tool')}, viewAsBlocked={jva.get('privacyBlocked')}, leaked={leaked_tokens}",
+            ms_da + ms_va,
+        )
+
+        # 3. Live CDN Bundles (Lazy 3D Bal Krishna Rig + Updated Ask Kanha Shell + Eager Script Cap <= 18)
+        st_kv2, _, b_kv2, ms_kv2 = self.http_get("/portal-cdn/v260/samyak-v12121-kanha-3d-live.js?v=12121")
+        st_mu, _, b_mu, ms_mu = self.http_get("/portal-cdn/v260/samyak_muse_companion_v1080.js?v=12116&r=12121")
+        st_idx, _, b_idx, ms_idx = self.http_get("/")
+        kv2_txt = b_kv2.decode("utf-8", errors="replace") if st_kv2 == 200 else ""
+        mu_txt = b_mu.decode("utf-8", errors="replace") if st_mu == 200 else ""
+        idx_txt = b_idx.decode("utf-8", errors="replace") if st_idx == 200 else ""
+        eager_cnt = len(re.findall(r'<script\s+defer\s+src="/portal-cdn/v260/', idx_txt))
+        c3_ok = (
+            st_kv2 == 200 and "SamyakKanhaV2Live" in kv2_txt and "data-kanha-3d-rig" in kv2_txt
+            and "/ws/kanha-live" in kv2_txt and "GEMINI_API_KEY" not in kv2_txt
+            and st_mu == 200 and "ensureKanhaV2LiveLoadedV12121" in mu_txt
+            and "smyk-kanha12121-rig-host" in mu_txt
+            and st_idx == 200 and 'data-module="kanha-v2-live"' in idx_txt and eager_cnt <= 18
+        )
+        self.record(
+            "G138C-V12121-CDN-LAZY-3D-RIG",
+            "Live CDN Bundles: Lazy 3D Bal Krishna Rig, /ws/kanha-live Client & Eager Script Cap Preserved",
+            c3_ok,
+            f"kanhaV2={st_kv2}, muse={st_mu}, idx={st_idx}, eagerScripts={eager_cnt}",
+            ms_kv2 + ms_mu + ms_idx,
+        )
+
+        # 4. Zero Regressions on Gate 126 Parity & Gate 138A Student Fee SSOT
+        st_hp, _, b_hp, ms_hp = self.http_get("/api/health/parity")
+        st_sp, _, b_sp, ms_sp = self.http_get(f"/api/health/student-fee-parity?email={CMD_EMAIL}&realEmail={CMD_EMAIL}")
+        jhp = json.loads(b_hp.decode("utf-8", errors="replace")) if st_hp == 200 else {}
+        jsp = json.loads(b_sp.decode("utf-8", errors="replace")) if st_sp == 200 else {}
+        drifted_val = jsp.get("driftedCount")
+        max_diff_val = jsp.get("maxRupeeDiff")
+        c4_ok = (
+            st_hp == 200 and jhp.get("ok") is True
+            and st_sp == 200 and jsp.get("ok") is True
+            and drifted_val is not None and int(drifted_val) == 0
+            and max_diff_val is not None and int(max_diff_val) == 0
+        )
+        self.record(
+            "G138C-V12121-ZERO-REGRESSION-PARITY",
+            "Gate 126 /api/health/parity & Gate 138A /api/health/student-fee-parity Preserved at 0 Drift / ₹0 Diff",
+            c4_ok,
+            f"parityOk={jhp.get('ok')}, ssotOk={jsp.get('ok')}, drifted={jsp.get('driftedCount')}, maxDiff=₹{jsp.get('maxRupeeDiff')}",
+            ms_hp + ms_sp,
+        )
+
     def print_summary_and_exit(self):
         total = len(self.results)
         passed = sum(1 for r in self.results if r["ok"])
@@ -21618,10 +21717,11 @@ def main():
     ap.add_argument("--gate137-only", action="store_true", help="Run Gate 137 (v12.1.18 Green Benchmark Bar, Academic QA, CMD Staff ROI, Coach, Anti-Bluff, 5-Horizon Trends & Kanha Hinglish) live checks only")
     ap.add_argument("--gate138a-only", action="store_true", help="Run Gate 138A (v12.1.19-P0-SSOT Single-Student Fee Ledger SSOT, 4-Screen ₹0 Parity & Brand-Owned 27 Scope) live checks only")
     ap.add_argument("--gate138b-only", action="store_true", help="Run Gate 138B (v12.1.20 Canonical Forms Inventory, 14-Forms Switcher, Zero-Text Bansuri Flute & Compact Leads) live checks only")
+    ap.add_argument("--gate138c-only", action="store_true", help="Run Gate 138C (v12.1.21 Real-Time 3D Ask Kanha v2, /ws/kanha-live, <300ms Direct Actions & Privacy Firewall) live checks only")
     args = ap.parse_args()
 
     run_local = args.local or args.all
-    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate93_only) and (not args.gate94_only) and (not args.gate95_only) and (not args.gate96_only) and (not args.gate97_only) and (not args.gate98_only) and (not args.gate99_only) and (not args.gate102_only) and (not args.gate102b_only) and (not args.gate102c_only) and (not args.gate103b_only) and (not args.gate104_only) and (not args.gate104b_only) and (not args.gate105_only) and (not args.gate106_only) and (not args.gate108_only) and (not args.gate109_only) and (not args.gate110_only) and (not args.gate111_only) and (not args.gate112_only) and (not args.gate114_only) and (not args.gate115_only) and (not args.gate116_only) and (not args.gate118_only) and (not args.gate119_only) and (not args.gate120_only) and (not args.gate121_only) and (not args.gate122_only) and (not args.gate123_only) and (not args.gate124_only) and (not args.gate125_only) and (not args.gate126_only) and (not args.gate127_only) and (not args.gate128_only) and (not args.gate129_only) and (not args.gate130_only) and (not args.gate131_only) and (not args.gate132_only) and (not args.gate133_only) and (not args.gate134_only) and (not args.gate135_only) and (not args.gate136_only) and (not args.gate137_only) and (not args.gate138a_only) and (not args.gate138b_only)
+    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate93_only) and (not args.gate94_only) and (not args.gate95_only) and (not args.gate96_only) and (not args.gate97_only) and (not args.gate98_only) and (not args.gate99_only) and (not args.gate102_only) and (not args.gate102b_only) and (not args.gate102c_only) and (not args.gate103b_only) and (not args.gate104_only) and (not args.gate104b_only) and (not args.gate105_only) and (not args.gate106_only) and (not args.gate108_only) and (not args.gate109_only) and (not args.gate110_only) and (not args.gate111_only) and (not args.gate112_only) and (not args.gate114_only) and (not args.gate115_only) and (not args.gate116_only) and (not args.gate118_only) and (not args.gate119_only) and (not args.gate120_only) and (not args.gate121_only) and (not args.gate122_only) and (not args.gate123_only) and (not args.gate124_only) and (not args.gate125_only) and (not args.gate126_only) and (not args.gate127_only) and (not args.gate128_only) and (not args.gate129_only) and (not args.gate130_only) and (not args.gate131_only) and (not args.gate132_only) and (not args.gate133_only) and (not args.gate134_only) and (not args.gate135_only) and (not args.gate136_only) and (not args.gate137_only) and (not args.gate138a_only) and (not args.gate138b_only) and (not args.gate138c_only)
 
     runner = SanityRunner(base_url=args.url, work_dir=args.dir, fail_fast=args.fail_fast, max_request_timeout_s=args.max_timeout, parallel_workers=args.workers)
     if run_local:
@@ -21726,6 +21826,8 @@ def main():
         runner.run_gate_138a_v12119_single_student_ssot()
     elif args.gate138b_only:
         runner.run_gate_138b_v12120_forms_flute_leads()
+    elif args.gate138c_only:
+        runner.run_gate_138c_v12121_kanha_v2_3d_live()
     elif run_live:
         runner.run_live_checks(save_baseline=args.save_baseline, check_baseline=args.check_baseline)
     runner.print_summary_and_exit()

@@ -1,0 +1,934 @@
+'use strict';
+/**
+ * ============================================================================
+ * SAMYAK ONE PORTAL v12.1.21 (Gate 138C) — REAL-TIME 3D "ASK KANHA v2"
+ * SERVER-SIDE GEMINI LIVE API WEBSOCKET BRIDGE (/ws/kanha-live)
+ * + <300ms STRUCTURED DIRECT PORTAL ACTIONS + 3-LAYER HARD PRIVACY FIREWALL
+ * ============================================================================
+ * 1. Authenticates every /ws/kanha-live WebSocket upgrade using the viewer's
+ *    verified Samyak RBAC identity (`email`, `realEmail`, `viewAsRole`).
+ * 2. Connects server-side to Google Gemini Live API (`BidiGenerateContent`)
+ *    using Cloud Run `GEMINI_API_KEY` (NEVER exposed to browser).
+ * 3. Registers 5 structured Portal Action tools:
+ *      - `navigate_tab`
+ *      - `open_form`
+ *      - `open_course`
+ *      - `query_scoped_kpi`
+ *      - `bansuri_spotlight`
+ * 4. Enforces strict 3-layer Privacy Firewall across system instructions,
+ *    voice/text transcripts, and tool outputs:
+ *      (a) No CMD-only branch counts (27, 34, 93, 160, 27-Hub)
+ *      (b) No HO-only ownership terminology (Brand-Owned, Partner, JV, Arpita)
+ *      (c) No CMD-only salary/ROI/Net-Worth/HQ-Common-Cost figures
+ * ============================================================================
+ */
+
+const { WebSocketServer, WebSocket } = require('ws');
+const privacyKanhaV12115 = require('./samyak_v12115_privacy_firewall_and_kanha_engine');
+
+const DEFAULT_LIVE_MODELS_V12121 = Object.freeze([
+  process.env.GEMINI_KANHA_LIVE_MODEL || 'models/gemini-2.5-flash-native-audio-preview-12-2025',
+  'models/gemini-2.5-flash-native-audio-preview'
+]);
+
+const ATTACHED_KANHA_WS_SERVERS = new WeakSet();
+
+function cleanStr(v) { return String(v == null ? '' : v).trim(); }
+function cleanLow(v) { return cleanStr(v).toLowerCase(); }
+
+// ----------------------------------------------------------------------------
+// 1. 3-LAYER STRICT PRIVACY FIREWALL (EXTENDS v12.1.15 WITH SALARY/ROI LOCK)
+// ----------------------------------------------------------------------------
+function redactCmdSalaryRoiNetWorthV12121(text) {
+  if (typeof text !== 'string' || !text) return text;
+  let out = text;
+  // Strip explicit rupee amounts tied to salary/CTC/ROI/net-worth/common cost
+  out = out.replace(/(?:₹|Rs\.?\s*)[0-9,]+(?:\.\d+)?\s*(?:lakh|lac|cr|k|L)?\s*(?:per\s*month\s*)?(?:salary|salaries|ctc|payroll|common\s*cost|net[\s-]*worth|roi|increment)/gi, 'restricted metric');
+  // Strip salary/CTC/ROI/Net-Worth/HQ-Common-Cost phrases and standalone terms
+  out = out.replace(/\b(?:staff\s*net[\s-]*worth|net[\s-]*worth\s*matrix|net[\s-]*worth|roi\s*matrix|staff\s*roi|\broi\b|salary\s*slab|monthly\s*salary|annual\s*ctc|staff\s*salary|salaries|salary|\bctc\b|payroll\s*cost|payroll|increment\s*%|hike\s*%|pip\s*list|exit\s*risk\s*score|hq\s*common\s*cost|allocated\s*common\s*cost|common\s*cost|dual[\s-]*layer\s*p&l|net\s*profit\s*after\s*common)\b/gi, 'restricted metric');
+  // Strip standalone branch-count variants like "27-Hub", "27 Hubs", "34 Centers", "160 total", "93 Partner"
+  out = out.replace(/\b(?:27|28|34|36|93|108|116|126|133|144|148|150\+?|160)\s*[-–]?\s*(?:hub|hubs|center|centers|centre|centres|branch|branches|coco|foco|partner|partners|total)\b/gi, 'Samyak center');
+  out = out.replace(/\b(?:total\s*(?:of\s*)?|across\s*)(?:27|28|34|36|93|108|116|126|133|144|148|160)\b/gi, 'across Samyak centers');
+  // Strip HO-only ownership keywords unconditionally for non-CMD / View-As
+  out = out.replace(/\b(?:Brand[\s-]*Owned|Arpita(?:'s)?|Joint[\s-]*Ventures?|\bJVs?\b|Partner[\s-]*Owned|Franchise\s*Partners?|Partners?|\bCOCO\b|\bFOCO\b)\b/gi, 'Samyak center');
+  out = out.replace(/\s{2,}/g, ' ').trim();
+  return out;
+}
+
+function applyFullKanhaPrivacyFirewallV12121(text, flags) {
+  if (typeof text !== 'string' || !text) return text;
+  if (flags && flags.isRealCmdNotViewAs) return text;
+  const effFlags = Object.assign({ isBranchCountVisible: false, isHoTerminologyAllowed: false }, flags || {});
+  let out = privacyKanhaV12115.applyPrivacyFirewallsToTextV12115(text, effFlags);
+  out = redactCmdSalaryRoiNetWorthV12121(out);
+  out = privacyKanhaV12115.redactBranchCountsV12115(out);
+  out = privacyKanhaV12115.redactOwnershipTerminologyV12115(out);
+  return out;
+}
+
+function sanitizeKanhaPayloadV12121(obj, flags, depth = 0) {
+  if (depth > 8 || obj == null) return obj;
+  if (flags && flags.isRealCmdNotViewAs) return obj;
+  if (typeof obj === 'string') return applyFullKanhaPrivacyFirewallV12121(obj, flags);
+  if (Array.isArray(obj)) return obj.map((v) => sanitizeKanhaPayloadV12121(v, flags, depth + 1));
+  if (typeof obj === 'object') {
+    const blockedKeys = new Set([
+      'centersCount', 'activeBranchesCount', 'totalBranches', 'adminBranchCounts',
+      'franchiseOperating', 'franchiseAgreements', 'networkCount', 'hubCount',
+      'salaryRs', 'monthlySalaryRs', 'ctcRs', 'netWorthScore', 'roiRatio', 'hqCommonCostRs',
+      'allocatedCommonCostRs', 'netProfitAfterCommonRs', 'staffPayrollRs'
+    ]);
+    const out = {};
+    for (const [k, v] of Object.entries(obj)) {
+      if (blockedKeys.has(k)) {
+        out[k] = null;
+      } else if (['email', 'realEmail', 'tab', 'subTab', 'formId', 'tool', 'selector', 'enrolmentId', 'enrollmentId', 'callId'].includes(k)) {
+        out[k] = v;
+      } else {
+        out[k] = sanitizeKanhaPayloadV12121(v, flags, depth + 1);
+      }
+    }
+    return out;
+  }
+  return obj;
+}
+
+// ----------------------------------------------------------------------------
+// 2. GEMINI LIVE API 5 STRUCTURED PORTAL ACTION TOOL DECLARATIONS
+// ----------------------------------------------------------------------------
+const KANHA_LIVE_TOOL_DECLARATIONS_V12121 = Object.freeze([
+  {
+    name: 'navigate_tab',
+    description: 'Immediately open a Portal top tab or sub-tab (zero clarifying questions). Use for Leads, Students, Student 360, Certificates, Franchise, Fees/Hisab, Courses & Fees, Admin, Tasks, or Home.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        tab: { type: 'STRING', description: 'Top tab ID: HOME, LEADS, STUDENTS, FRANCHISE, ADMIN, TASKS, FORMS' },
+        subTab: { type: 'STRING', description: 'Optional sub-tab ID: DIRECTORY, CASH_HISAB, ATTENDANCE_QA, CERTIFICATES, FEES, ALL_FORMS, SUBMITTED_FORMS, CORRECTIONS, QUEUE, VOICE_STUDIO, STAFF_HR' },
+        label: { type: 'STRING', description: 'Short friendly label for toast confirmation' }
+      },
+      required: ['tab']
+    }
+  },
+  {
+    name: 'open_form',
+    description: 'Immediately open one of the 14 operational forms (zero clarifying questions). Use for New Student Admission, Due Fee Receipt, Cash Settlement, Center Expense, Certificate CCF, Brand/Govt Exam, Student Transfer, Correction, Books, Loan EMI, Trainer Request, Walk-In Lead, Staff Onboarding, Staff Leave.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        formId: {
+          type: 'STRING',
+          description: 'Canonical form ID: NEW_ADMISSION, DUE_RECEIPT, CASH_SETTLEMENT, CENTER_EXPENSE, CERTIFICATE_CCF, BRAND_GOVT_EXAM, BRANCH_BATCH_TRANSFER, DATA_FEE_CORRECTION, BOOK_STUDY_KIT, STUDENT_LOAN_NBFC, REQUEST_TRAINER, WALKIN_QUICK_LEAD, STAFF_ONBOARDING, STAFF_LEAVE'
+        },
+        enrolmentId: { type: 'STRING', description: 'Optional student enrollment ID like 2612-21005 to prefill' }
+      },
+      required: ['formId']
+    }
+  },
+  {
+    name: 'open_course',
+    description: 'Search and open a specific Samyak course inside Courses & Fees catalog (e.g. Python, Tally, Data Science, AutoCAD, RS-CIT, MERN, Excel, Digital Marketing).',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        query: { type: 'STRING', description: 'Course search query string' }
+      },
+      required: ['query']
+    }
+  },
+  {
+    name: 'query_scoped_kpi',
+    description: 'Fetch live role-scoped PostgreSQL KPIs (today collection, monthly MTD collection/target, pending leads & due fees, green benchmark pace, or a single student enrollment fee ledger). Strictly privacy-firewalled.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        metric: { type: 'STRING', description: 'Metric key: TODAY_COLLECTION, MTD_COLLECTION, PENDING_DUES_LEADS, GREEN_BENCHMARK, STUDENT_LEDGER' },
+        enrollmentId: { type: 'STRING', description: 'Optional student enrollment ID (e.g. 2604-21674) when metric=STUDENT_LEDGER' }
+      },
+      required: ['metric']
+    }
+  },
+  {
+    name: 'bansuri_spotlight',
+    description: 'Briefly highlight a target UI element or KPI bar with a non-blocking golden Bansuri spotlight ring (e.g. #smyk12118GreenBenchmarkBar, #smyk700TopNavBar, #smyk751SubmitFormBtn).',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        selector: { type: 'STRING', description: 'CSS selector of the target element to spotlight' },
+        label: { type: 'STRING', description: 'Short friendly Hinglish callout label' }
+      },
+      required: ['selector']
+    }
+  }
+]);
+
+// ----------------------------------------------------------------------------
+// 3. ULTRA-FAST (<5ms) DIRECT PORTAL ACTION CLASSIFIER (ZERO 2-QUESTION QUIZZES)
+// ----------------------------------------------------------------------------
+function classifyDirectPortalActionV12121(rawText, flags) {
+  const q = cleanStr(rawText);
+  if (!q) return null;
+  const low = q.toLowerCase();
+  const eidMatch = q.match(/\b(\d{4}\s*-\s*\d{4,6})\b/);
+  const enrolmentId = eidMatch ? eidMatch[1].replace(/\s+/g, '') : '';
+
+  // Block CMD-only salary / ROI / Net-Worth / Common Cost queries for non-CMD & View As IMMEDIATELY!
+  if ((!flags || !flags.isRealCmdNotViewAs) && /\b(salary|salaries|ctc|payroll|net\s*worth|roi\s*matrix|staff\s*roi|increment|hike|common\s*cost|dual[\s-]*layer\s*p&l|hq\s*overhead|how\s*many\s*(?:branch|branches|center|centers|hub|hubs)|kitni\s*branch|kitne\s*center|brand[\s-]*owned|arpita|joint\s*venture|\bjv\b)\b/i.test(low)) {
+    return {
+      blockedByPrivacyFirewall: true,
+      tool: null,
+      args: null,
+      intent: 'PRIVACY_FIREWALL_BLOCKED',
+      reply: 'Radhe Radhe! Ye details sirf authorized leadership ke liye restricted hain. Main aapke center ke leads, admissions, due fees, certificates ya daily tasks mein turant madad kar sakta hoon!'
+    };
+  }
+
+  // 1. Direct `open_form` intents (highest priority for operational speed!)
+  if (/\b(new\s*admission|naya\s*admission|admission\s*form|admit\s*student|student\s*admission)\b/i.test(low)) {
+    return {
+      tool: 'open_form',
+      args: { formId: 'NEW_ADMISSION', enrolmentId },
+      intent: 'DIRECT_OPEN_FORM',
+      reply: 'Radhe Radhe! New Student Admission form turant khol diya hai — details bharke submit karein!'
+    };
+  }
+  if (/\b(due\s*fee|due\s*receipt|installment\s*receipt|due\s*form|bakaya\s*fee|fee\s*receipt\s*form)\b/i.test(low) && !/\b(how\s*much|kitna|kitni|total\s*due|list|report)\b/i.test(low)) {
+    return {
+      tool: 'open_form',
+      args: { formId: 'DUE_RECEIPT', enrolmentId },
+      intent: 'DIRECT_OPEN_FORM',
+      reply: enrolmentId
+        ? `Radhe Radhe! Due Fee Receipt form ${enrolmentId} ke saath khol diya hai!`
+        : 'Radhe Radhe! Due Fee Receipt form turant khol diya hai — Student ID ya Mobile daalein!'
+    };
+  }
+  if (/\b(cash\s*settlement|cash\s*deposit\s*form|hisab\s*settlement\s*form|note\s*counter)\b/i.test(low)) {
+    return {
+      tool: 'open_form',
+      args: { formId: 'CASH_SETTLEMENT', enrolmentId: '' },
+      intent: 'DIRECT_OPEN_FORM',
+      reply: 'Radhe Radhe! Cash Settlement & Note Counter form khol diya hai!'
+    };
+  }
+  if (/\b(center\s*expense|expense\s*form|expense\s*voucher|kharcha\s*form|bill\s*entry)\b/i.test(low)) {
+    return {
+      tool: 'open_form',
+      args: { formId: 'CENTER_EXPENSE', enrolmentId: '' },
+      intent: 'DIRECT_OPEN_FORM',
+      reply: 'Radhe Radhe! Center Expense Voucher form turant khol diya hai!'
+    };
+  }
+  if (/\b(brand\s*exam|govt\s*exam|nsdc\s*form|rkcl\s*form|tally\s*exam)\b/i.test(low)) {
+    return {
+      tool: 'open_form',
+      args: { formId: 'BRAND_GOVT_EXAM', enrolmentId },
+      intent: 'DIRECT_OPEN_FORM',
+      reply: 'Radhe Radhe! Brand & Govt Exam form khol diya hai!'
+    };
+  }
+  if (/\b(ccf\s*form|certificate\s*form|apply\s*certificate)\b/i.test(low)) {
+    return {
+      tool: 'open_form',
+      args: { formId: 'CERTIFICATE_CCF', enrolmentId },
+      intent: 'DIRECT_OPEN_FORM',
+      reply: 'Radhe Radhe! Certificate & CCF form turant khol diya hai!'
+    };
+  }
+  if (/\b(branch\s*transfer|student\s*transfer|batch\s*transfer)\b/i.test(low)) {
+    return {
+      tool: 'open_form',
+      args: { formId: 'BRANCH_BATCH_TRANSFER', enrolmentId },
+      intent: 'DIRECT_OPEN_FORM',
+      reply: 'Radhe Radhe! Student Branch/Batch Transfer form khol diya hai!'
+    };
+  }
+  if (/\b(correction\s*form|fee\s*correction|due\s*extension)\b/i.test(low)) {
+    return {
+      tool: 'open_form',
+      args: { formId: 'DATA_FEE_CORRECTION', enrolmentId },
+      intent: 'DIRECT_OPEN_FORM',
+      reply: 'Radhe Radhe! Data & Fee Correction form khol diya hai!'
+    };
+  }
+  if (/\b(leave\s*form|chhutti|apply\s*leave|staff\s*leave)\b/i.test(low)) {
+    return {
+      tool: 'open_form',
+      args: { formId: 'STAFF_LEAVE', enrolmentId: '' },
+      intent: 'DIRECT_OPEN_FORM',
+      reply: 'Radhe Radhe! Staff Leave form turant khol diya hai!'
+    };
+  }
+  if (/\b(all\s*forms|sab\s*forms|forms\s*tab|forms\s*khol[a-z]*)\b/i.test(low)) {
+    return {
+      tool: 'navigate_tab',
+      args: { tab: 'STUDENTS', subTab: 'ALL_FORMS', label: 'All Operational Forms (14)' },
+      intent: 'DIRECT_NAVIGATE_TAB',
+      reply: 'Radhe Radhe! All Operational Forms studio khol diya hai!'
+    };
+  }
+
+  // 2. Direct `open_course` intents
+  const courseMatch = q.match(/\b(python|tally|data\s*science|data\s*analytics|autocad|rs-?cit|mern|react|java|excel|digital\s*marketing|graphic\s*design|sap|power\s*bi|spoken\s*english|dca|pgdca|ccc|o-level|ui[\s/-]*ux|cyber\s*security|ethical\s*hacking|java\s*full\s*stack|c\+\+)\b.*\b(course|fees?|syllabus|brochure|khol[a-z]*|dikha[a-z]*|open|show)\b/i)
+    || q.match(/\b(open|show|search|khol[a-z]*|dikha[a-z]*)\b.*\b(python|tally|data\s*science|data\s*analytics|autocad|rs-?cit|mern|react|java|excel|digital\s*marketing|graphic\s*design|sap|power\s*bi|spoken\s*english|dca|pgdca|ui[\s/-]*ux)\b/i);
+  if (courseMatch) {
+    const picked = (courseMatch[1] && !/^(open|show|search|khol[a-z]*|dikha[a-z]*)$/i.test(courseMatch[1])) ? courseMatch[1] : courseMatch[2];
+    const cleanCourse = cleanStr(picked);
+    return {
+      tool: 'open_course',
+      args: { query: cleanCourse },
+      intent: 'DIRECT_OPEN_COURSE',
+      reply: `Radhe Radhe! Courses & Fees catalog mein "${cleanCourse}" khol diya hai!`
+    };
+  }
+
+  // 3. Direct `navigate_tab` intents
+  if (/\b(leads?|pipeline|hot\s*queue|follow[\s-]*ups?)\b/i.test(low) && /\b(khol[a-z]*|dikha[a-z]*|open|show|go\s*to|le\s*chal[a-z]*|tab|page)\b/i.test(low)) {
+    return {
+      tool: 'navigate_tab',
+      args: { tab: 'LEADS', subTab: 'QUEUE', label: 'Leads Pipeline' },
+      intent: 'DIRECT_NAVIGATE_TAB',
+      reply: 'Radhe Radhe! Leads workspace khol diya hai — kisi bhi row par click karke actions expand karein!'
+    };
+  }
+  if (/\b(certificates?|certs?|diploma)\b/i.test(low) && /\b(khol[a-z]*|dikha[a-z]*|open|show|go\s*to|le\s*chal[a-z]*|tab|queue)\b/i.test(low) && !enrolmentId) {
+    return {
+      tool: 'navigate_tab',
+      args: { tab: 'STUDENTS', subTab: 'CERTIFICATES', label: 'Certificates & Placements' },
+      intent: 'DIRECT_NAVIGATE_TAB',
+      reply: 'Radhe Radhe! Certificates Command Center khol diya hai!'
+    };
+  }
+  if (/\b(franchise|b2b\s*leads?)\b/i.test(low) && /\b(khol[a-z]*|dikha[a-z]*|open|show|go\s*to|le\s*chal[a-z]*|tab)\b/i.test(low)) {
+    return {
+      tool: 'navigate_tab',
+      args: { tab: 'FRANCHISE', subTab: 'FRANCHISE_LEADS_CRM', label: 'Franchise Workspace' },
+      intent: 'DIRECT_NAVIGATE_TAB',
+      reply: 'Radhe Radhe! Franchise workspace khol diya hai!'
+    };
+  }
+  if (/\b(student\s*360|students?\s*tab|admissions?\s*&?\s*batches|students?\s*list)\b/i.test(low) && /\b(khol[a-z]*|dikha[a-z]*|open|show|go\s*to|le\s*chal[a-z]*|tab|page)\b/i.test(low)) {
+    return {
+      tool: 'navigate_tab',
+      args: { tab: 'STUDENTS', subTab: 'DIRECTORY', label: 'Student 360°' },
+      intent: 'DIRECT_NAVIGATE_TAB',
+      reply: 'Radhe Radhe! Student 360° directory khol diya hai!'
+    };
+  }
+  if (/\b(courses?\s*&?\s*fees?|course\s*catalog|fee\s*structure|fees?\s*list)\b/i.test(low) && /\b(khol[a-z]*|dikha[a-z]*|open|show|go\s*to|le\s*chal[a-z]*|tab)\b/i.test(low)) {
+    return {
+      tool: 'navigate_tab',
+      args: { tab: 'STUDENTS', subTab: 'FEES', label: 'Courses & Fees Catalog' },
+      intent: 'DIRECT_NAVIGATE_TAB',
+      reply: 'Radhe Radhe! 398-Course Catalog & Fees workspace khol diya hai!'
+    };
+  }
+  if (/\b(submitted\s*forms?|fees?\s*&?\s*receipts?|hisab|passbook)\b/i.test(low) && /\b(khol[a-z]*|dikha[a-z]*|open|show|go\s*to|le\s*chal[a-z]*|tab)\b/i.test(low)) {
+    const sub = /submitted/i.test(low) ? 'SUBMITTED_FORMS' : 'CASH_HISAB';
+    return {
+      tool: 'navigate_tab',
+      args: { tab: 'STUDENTS', subTab: sub, label: sub === 'SUBMITTED_FORMS' ? 'Submitted Forms' : 'Fees & Receipts' },
+      intent: 'DIRECT_NAVIGATE_TAB',
+      reply: sub === 'SUBMITTED_FORMS' ? 'Radhe Radhe! Submitted Forms (30d) khol diya hai!' : 'Radhe Radhe! Fees & Receipts Passbook khol diya hai!'
+    };
+  }
+  if (/\b(attendance|batches|academic\s*qa)\b/i.test(low) && /\b(khol[a-z]*|dikha[a-z]*|open|show|go\s*to|le\s*chal[a-z]*|tab)\b/i.test(low)) {
+    return {
+      tool: 'navigate_tab',
+      args: { tab: 'STUDENTS', subTab: 'ATTENDANCE_QA', label: 'Attendance & Batches' },
+      intent: 'DIRECT_NAVIGATE_TAB',
+      reply: 'Radhe Radhe! Attendance & Batches workspace khol diya hai!'
+    };
+  }
+  if (/\b(tasks?|my\s*tasks?|to-?do|action\s*queue)\b/i.test(low) && /\b(khol|dikha|open|show|go\s*to|le\s*chal|tab)\b/i.test(low)) {
+    return {
+      tool: 'navigate_tab',
+      args: { tab: 'TASKS', subTab: 'DEFAULT', label: 'Tasks & Actions' },
+      intent: 'DIRECT_NAVIGATE_TAB',
+      reply: 'Radhe Radhe! Aapke Tasks & Actions khol diye hain!'
+    };
+  }
+  if (/\b(home|dashboard|pulse)\b/i.test(low) && /\b(khol|dikha|open|show|go\s*to|le\s*chal|tab)\b/i.test(low)) {
+    return {
+      tool: 'navigate_tab',
+      args: { tab: 'HOME', subTab: 'DEFAULT', label: 'Home Pulse' },
+      intent: 'DIRECT_NAVIGATE_TAB',
+      reply: 'Radhe Radhe! Home dashboard khol diya hai!'
+    };
+  }
+
+  // 4. Direct `bansuri_spotlight` intent
+  if (/\b(spotlight|highlight|bansuri|flute\s*bar|green\s*bar|kaha\s*hai|where\s*is)\b/i.test(low) && /\b(bansuri|flute|green\s*bar|benchmark\s*bar|mor\s*pankh)\b/i.test(low)) {
+    return {
+      tool: 'bansuri_spotlight',
+      args: { selector: '#smyk12118GreenBenchmarkBar', label: 'Bansuri 7-Day Pace Bar' },
+      intent: 'DIRECT_SPOTLIGHT',
+      reply: 'Radhe Radhe! Upar Bansuri Flute bar par spotlight laga diya hai — hover karke apna live score dekhein!'
+    };
+  }
+
+  return null;
+}
+
+// ----------------------------------------------------------------------------
+// 4. SERVER-SIDE SCOPED KPI EXECUTOR FOR LIVE WEBSOCKET TOOL CALLS
+// ----------------------------------------------------------------------------
+async function executeScopedKpiToolV12121(args, flags, viewer, deps) {
+  const getPool = typeof deps.getPool === 'function' ? deps.getPool : () => null;
+  const pool = getPool();
+  const metric = cleanStr(args && args.metric).toUpperCase() || 'TODAY_COLLECTION';
+  const primaryBranch = cleanStr((viewer && (viewer.primaryBranch || (Array.isArray(viewer.allowedBranches) && viewer.allowedBranches[0]))) || '');
+  const brLow = cleanLow(primaryBranch);
+  const roleStr = cleanStr(flags.viewAsRole || (viewer && viewer.role) || (flags.isRealCmdNotViewAs ? 'CMD' : 'COUNSELOR')).toUpperCase();
+  const isAllScope = Boolean(flags.isRealCmdNotViewAs || (!flags.isViewAs && /sub_?admin|accounts/i.test(roleStr)));
+  const istNow = new Date(Date.now() + 19800000);
+  const todayYmd = istNow.toISOString().slice(0, 10);
+  const monthPrefix = todayYmd.slice(0, 7);
+  const fmtRs = (n) => `₹${Math.round(Number(n || 0)).toLocaleString('en-IN')}`;
+
+  try {
+    if (metric === 'STUDENT_LEDGER' && args && args.enrollmentId) {
+      const studentLedger = require('./samyak_v12119_canonical_student_fee_ledger_engine');
+      const normEid = studentLedger.normalizeEnrollmentIdV12119(args.enrollmentId);
+      const ledg = (pool && normEid) ? await studentLedger.getCanonicalStudentFeeByIdV12119(pool, normEid).catch(() => null) : null;
+      if (!ledg) {
+        return sanitizeKanhaPayloadV12121({ ok: true, metric, found: false, summary: `Enrollment ${normEid} live ledger mein nahi mila.` }, flags);
+      }
+      const allowedBranch = isAllScope || (brLow && cleanLow(ledg.branch).includes(brLow));
+      if (!allowedBranch) {
+        return sanitizeKanhaPayloadV12121({ ok: false, forbidden: true, summary: `Student ${normEid} aapki branch scope ke bahar hai.` }, flags);
+      }
+      return sanitizeKanhaPayloadV12121({
+        ok: true,
+        metric,
+        enrollmentId: ledg.enrolmentId,
+        studentName: ledg.studentName,
+        branch: ledg.branch,
+        totalFeeRs: ledg.totalFeeRs,
+        feesPaidRs: ledg.feesPaidRs,
+        balanceDueRs: ledg.balanceDueRs,
+        summary: `${ledg.studentName} (${ledg.enrolmentId}): Total ${fmtRs(ledg.totalFeeRs)}, Paid ${fmtRs(ledg.feesPaidRs)}, Balance Due ${fmtRs(ledg.balanceDueRs)}.`
+      }, flags);
+    }
+
+    if (metric === 'GREEN_BENCHMARK') {
+      const brainMod = deps.samyakV1110Brain || require('./samyak_v1110_samyak_brain_mv_engine');
+      const eff = await brainMod.computeEfficiencyBenchmarkV12118(pool, {
+        email: flags.email || flags.realEmail || 'staff@samyakinfotech.com',
+        role: roleStr,
+        isCmd: flags.isRealCmdNotViewAs,
+        canViewAllBranches: isAllScope,
+        primaryBranch
+      }, deps);
+      return sanitizeKanhaPayloadV12121({
+        ok: true,
+        metric,
+        userScorePct: eff.userScorePct,
+        greenTargetPct: eff.greenTargetPct,
+        summary: `Aapka 7-day pace ${eff.userScorePct}% hai, 7-Day Green benchmark ${eff.greenTargetPct}% par hai.`
+      }, flags);
+    }
+
+    if (metric === 'MTD_COLLECTION') {
+      const truthH = require('./samyak_v1212_brand_owned_truth_helper');
+      let mtdRs = 0;
+      let targetRs = 300000;
+      if (pool && typeof pool.query === 'function') {
+        if (isAllScope) {
+          const pgT = await truthH.queryDirectPostgresDashboardTruthV1212(pool, { monthPrefix, upToYmd: todayYmd }).catch(() => null);
+          if (pgT && pgT.ok && pgT.brandOwned) {
+            mtdRs = Number(pgT.brandOwned.collectedRs || 0);
+            targetRs = Number(pgT.brandOwned.monthlyBenchmarkRs || 8220000);
+          }
+        } else {
+          const bmk = truthH.getCanonicalBenchmarkRsV1212 ? truthH.getCanonicalBenchmarkRsV1212(primaryBranch) : 0;
+          targetRs = bmk > 0 ? bmk : 300000;
+          const mQ = await pool.query(`
+            SELECT COALESCE(SUM(amount), 0)::bigint AS tot_rs
+            FROM fee_receipts
+            WHERE amount > 0
+              AND COALESCE(student_name,'') !~* '(sanity|probe|dry\\s*check|dry\\s*run)'
+              AND COALESCE(payload_json->>'voided','false') <> 'true'
+              AND COALESCE(NULLIF(SUBSTRING(submitted_date_ist,1,7),''), TO_CHAR(COALESCE(receipt_date::timestamptz, created_at) AT TIME ZONE 'Asia/Kolkata','YYYY-MM')) = $1
+              AND ($2 <> '' AND LOWER(COALESCE(NULLIF(branch_label,''), branch_code, '')) LIKE ('%' || $2 || '%'))
+          `, [monthPrefix, brLow]).catch(() => ({ rows: [{}] }));
+          mtdRs = Number((mQ.rows && mQ.rows[0] && mQ.rows[0].tot_rs) || 0);
+        }
+      }
+      const pct = targetRs > 0 ? Math.round((mtdRs / targetRs) * 100) : 0;
+      return sanitizeKanhaPayloadV12121({
+        ok: true,
+        metric,
+        monthPrefix,
+        mtdCollectionRs: mtdRs,
+        targetRs,
+        attainmentPct: pct,
+        summary: `Is mahine (${monthPrefix}) ${fmtRs(mtdRs)} collect hua hai (target ${fmtRs(targetRs)} ka ${pct}%).`
+      }, flags);
+    }
+
+    if (metric === 'PENDING_DUES_LEADS') {
+      let hotLeads = 0;
+      let openDueStudents = 0;
+      let openDueRs = 0;
+      if (pool && typeof pool.query === 'function') {
+        const [lQ, dQ] = await Promise.all([
+          pool.query(`
+            SELECT COUNT(*)::int AS cnt FROM mumbai_leados_leads_v530
+            WHERE COALESCE(is_canary, FALSE) = FALSE
+              AND (UPPER(COALESCE(bucket,''))='HOT' OR UPPER(COALESCE(stage,'')) IN ('NEW','HOT','HOT FOLLOW-UP','CALLBACK SCHEDULED'))
+              AND ($1::boolean = TRUE OR LOWER(COALESCE(owner_email,'')) = $2 OR ($3 <> '' AND LOWER(COALESCE(branch_canon,'')) LIKE ('%' || $3 || '%')))
+          `, [isAllScope, flags.email || '', brLow]).catch(() => ({ rows: [{}] })),
+          pool.query(`
+            SELECT COUNT(*)::int AS cnt, COALESCE(SUM(canonical_balance_due), 0)::bigint AS due_rs
+            FROM v_canonical_student_fee_ledger
+            WHERE UPPER(COALESCE(status,'ACTIVE')) NOT IN ('CANCELLED','VOID','DROPPED')
+              AND canonical_balance_due > 0
+              AND ($1::boolean = TRUE OR ($2 <> '' AND LOWER(COALESCE(branch_name, branch_code, '')) LIKE ('%' || $2 || '%')))
+          `, [isAllScope, brLow]).catch(() => ({ rows: [{}] }))
+        ]);
+        hotLeads = Number((lQ.rows && lQ.rows[0] && lQ.rows[0].cnt) || 0);
+        openDueStudents = Number((dQ.rows && dQ.rows[0] && dQ.rows[0].cnt) || 0);
+        openDueRs = Number((dQ.rows && dQ.rows[0] && dQ.rows[0].due_rs) || 0);
+      }
+      return sanitizeKanhaPayloadV12121({
+        ok: true,
+        metric,
+        hotLeads,
+        openDueStudents,
+        openDueRs,
+        summary: `Abhi ${hotLeads} hot pending leads hain aur ${openDueStudents} students ke ${fmtRs(openDueRs)} dues open hain.`
+      }, flags);
+    }
+
+    // Default: TODAY_COLLECTION
+    let todayRs = 0;
+    let todayCnt = 0;
+    if (pool && typeof pool.query === 'function') {
+      const tQ = await pool.query(`
+        SELECT COALESCE(SUM(amount), 0)::bigint AS tot_rs, COUNT(*)::int AS cnt
+        FROM fee_receipts
+        WHERE amount > 0
+          AND COALESCE(student_name,'') !~* '(sanity|probe|dry\\s*check|dry\\s*run|auto\\s*probe)'
+          AND COALESCE(receipt_no,'') !~* '^(FEE-|SH1046-|SH1047-|PGADM-)'
+          AND COALESCE(payload_json->>'voided','false') <> 'true'
+          AND COALESCE(NULLIF(SUBSTRING(submitted_date_ist,1,10),''), TO_CHAR(COALESCE(receipt_date::timestamptz, created_at) AT TIME ZONE 'Asia/Kolkata','YYYY-MM-DD')) = $1
+          AND ($2::boolean = TRUE OR ($3 <> '' AND LOWER(COALESCE(NULLIF(branch_label,''), branch_code, '')) LIKE ('%' || $3 || '%')))
+      `, [todayYmd, isAllScope, brLow]).catch(() => ({ rows: [{}] }));
+      todayRs = Number((tQ.rows && tQ.rows[0] && tQ.rows[0].tot_rs) || 0);
+      todayCnt = Number((tQ.rows && tQ.rows[0] && tQ.rows[0].cnt) || 0);
+    }
+    return sanitizeKanhaPayloadV12121({
+      ok: true,
+      metric: 'TODAY_COLLECTION',
+      todayYmd,
+      todayCollectionRs: todayRs,
+      todayReceiptsCount: todayCnt,
+      summary: `Aaj (${todayYmd}) total ${fmtRs(todayRs)} collection hua hai (${todayCnt} verified receipts).`
+    }, flags);
+  } catch (err) {
+    return sanitizeKanhaPayloadV12121({ ok: false, metric, summary: 'Live data check karne mein temporary delay aaya.' }, flags);
+  }
+}
+
+// ----------------------------------------------------------------------------
+// 5. ROLE-SCOPED & PRIVACY-FIREWALLED GEMINI LIVE SYSTEM INSTRUCTION
+// ----------------------------------------------------------------------------
+function buildKanhaLiveSystemInstructionV12121(flags, viewer) {
+  const displayName = cleanStr((viewer && viewer.displayName) || flags.email || 'Team Member');
+  const primaryBranch = cleanStr((viewer && (viewer.primaryBranch || (Array.isArray(viewer.allowedBranches) && viewer.allowedBranches[0]))) || 'your center');
+  const isCmd = Boolean(flags && flags.isRealCmdNotViewAs);
+
+  const lines = [
+    'You are Bal Kanha, the cheerful, warm, child-hearted AI companion inside Samyak One Portal.',
+    'Speak naturally in crisp Hinglish or English (matching the user). Keep replies concise (1–2 warm sentences).',
+    'DIRECT ACTION RULE: Whenever the user asks to open a tab, open any operational form, search a course, check KPIs, or spotlight a bar, IMMEDIATELY invoke the matching tool (`navigate_tab`, `open_form`, `open_course`, `query_scoped_kpi`, or `bansuri_spotlight`) WITHOUT asking clarifying 2-question quizzes!',
+    'BRAND POLICY: Never promise guaranteed jobs/salaries and never say "Demo" or "Trial Class" — always say "Expert Career Counselling" (Student Helpline: 9.105.106.105).',
+    `CURRENT USER: ${displayName} (${isCmd ? 'CMD Executive Access' : `Branch Scope: ${primaryBranch}`}).`
+  ];
+
+  if (!isCmd) {
+    lines.push(
+      'STRICT NON-NEGOTIABLE PRIVACY FIREWALL:',
+      '- NEVER mention any center/branch counts (never say 27, 34, 93, 144, 160, or any hub count).',
+      '- NEVER use internal ownership words (never say Brand-Owned, Partner, JV, Joint Venture, or Arpita).',
+      '- NEVER disclose or discuss staff salaries, CTC, payroll, increments, Staff Net-Worth, ROI Matrix, or HQ Common Cost.',
+      '- If asked for restricted executive numbers, warmly decline in 1 line and offer to help with leads, admissions, due fees, or certificates.'
+    );
+  }
+  return applyFullKanhaPrivacyFirewallV12121(lines.join('\n'), flags);
+}
+
+function computePcm16RmsBase64(pcmBase64) {
+  try {
+    const buf = Buffer.from(pcmBase64, 'base64');
+    const samples = Math.floor(buf.length / 2);
+    if (samples <= 0) return 0;
+    let sumSq = 0;
+    const step = Math.max(1, Math.floor(samples / 120));
+    let cnt = 0;
+    for (let i = 0; i < samples; i += step) {
+      const s = buf.readInt16LE(i * 2) / 32768;
+      sumSq += s * s;
+      cnt++;
+    }
+    return Math.min(1, Number((Math.sqrt(sumSq / Math.max(1, cnt)) * 3.2).toFixed(3)));
+  } catch (_e) {
+    return 0;
+  }
+}
+
+// ----------------------------------------------------------------------------
+// 6. SERVER-SIDE /ws/kanha-live WEBSOCKET UPGRADE BRIDGE (USING `ws`)
+// ----------------------------------------------------------------------------
+function attachKanhaLiveWebSocketV12121(httpServer, deps = {}) {
+  if (!httpServer || ATTACHED_KANHA_WS_SERVERS.has(httpServer)) return null;
+  ATTACHED_KANHA_WS_SERVERS.add(httpServer);
+
+  const wss = new WebSocketServer({ noServer: true, maxPayload: 4 * 1024 * 1024 });
+
+  httpServer.on('upgrade', (req, socket, head) => {
+    try {
+      const u = new URL(req.url || '/', 'http://localhost');
+      if (u.pathname !== '/ws/kanha-live') return;
+      wss.handleUpgrade(req, socket, head, (wsClient) => {
+        wss.emit('connection', wsClient, req, u);
+      });
+    } catch (_eUp) {
+      try { socket.destroy(); } catch (_e2) {}
+    }
+  });
+
+  wss.on('connection', async (clientWs, req, parsedUrl) => {
+    const qObj = Object.fromEntries(parsedUrl.searchParams.entries());
+    const pseudoReq = { query: qObj, headers: req.headers || {}, body: {} };
+    const samyakV700 = deps.samyakV700 || null;
+    const flags = privacyKanhaV12115.resolvePrivacyViewerFlagsV12115(pseudoReq, samyakV700);
+
+    // Enforce authenticated Samyak email identity on every Live WebSocket session
+    const effectiveEmail = cleanLow(flags.email || flags.realEmail);
+    if (!effectiveEmail || !effectiveEmail.includes('@')) {
+      try {
+        clientWs.send(JSON.stringify({ event: 'auth_error', code: 4401, error: 'Authenticated Samyak Portal session required for /ws/kanha-live.' }));
+        clientWs.close(4401, 'Unauthorized');
+      } catch (_eCl) {}
+      return;
+    }
+
+    let viewer = null;
+    if (samyakV700 && typeof samyakV700.classifyViewerAccessV700 === 'function') {
+      try { viewer = samyakV700.classifyViewerAccessV700(effectiveEmail, flags.viewAsRole, flags.realEmail); } catch (_e) {}
+    }
+
+    const sendClient = (obj) => {
+      if (clientWs.readyState === WebSocket.OPEN) {
+        try { clientWs.send(JSON.stringify(sanitizeKanhaPayloadV12121(obj, flags))); } catch (_eS) {}
+      }
+    };
+
+    const sysPrompt = buildKanhaLiveSystemInstructionV12121(flags, viewer);
+    const apiKey = cleanStr(process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '');
+    let upstreamWs = null;
+    let upstreamReady = false;
+    let activeModel = '';
+
+    const openUpstreamGeminiLive = async () => {
+      if (!apiKey || deps.disableUpstreamForTest) return false;
+      for (const modelName of DEFAULT_LIVE_MODELS_V12121) {
+        const wsUrl = `wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=${encodeURIComponent(apiKey)}`;
+        const ok = await new Promise((resolve) => {
+          let settled = false;
+          const finish = (val) => { if (!settled) { settled = true; resolve(val); } };
+          let candWs = null;
+          try {
+            candWs = new WebSocket(wsUrl, { handshakeTimeout: 5500 });
+          } catch (_eNew) {
+            return finish(false);
+          }
+          const timer = setTimeout(() => {
+            try { candWs.terminate(); } catch (_eT) {}
+            finish(false);
+          }, 6000);
+
+          candWs.on('open', () => {
+            clearTimeout(timer);
+            upstreamWs = candWs;
+            activeModel = modelName;
+            const setupPayload = {
+              setup: {
+                model: modelName,
+                generationConfig: {
+                  responseModalities: ['AUDIO'],
+                  speechConfig: {
+                    voiceConfig: {
+                      prebuiltVoiceConfig: { voiceName: 'Leda' }
+                    }
+                  }
+                },
+                inputAudioTranscription: {},
+                outputAudioTranscription: {},
+                tools: [{ functionDeclarations: KANHA_LIVE_TOOL_DECLARATIONS_V12121 }],
+                systemInstruction: { parts: [{ text: sysPrompt }] }
+              }
+            };
+            try { candWs.send(JSON.stringify(setupPayload)); } catch (_eSend) {}
+            finish(true);
+          });
+
+          candWs.on('message', async (raw) => {
+            try {
+              const msg = JSON.parse(raw.toString('utf8'));
+              if (msg.setupComplete) {
+                upstreamReady = true;
+                sendClient({
+                  event: 'live_ready',
+                  mode: 'GEMINI_LIVE_WS',
+                  model: activeModel,
+                  voice: 'Leda',
+                  tools: KANHA_LIVE_TOOL_DECLARATIONS_V12121.map((t) => t.name),
+                  privacyFirewallActive: true,
+                  isCmdScope: flags.isRealCmdNotViewAs
+                });
+                return;
+              }
+              // Handle structured Gemini Live API toolCalls immediately (<300ms!)
+              if (msg.toolCall && Array.isArray(msg.toolCall.functionCalls)) {
+                const responses = [];
+                for (const fc of msg.toolCall.functionCalls) {
+                  const tName = cleanStr(fc.name);
+                  const tArgs = (fc.args && typeof fc.args === 'object') ? fc.args : {};
+                  if (tName === 'query_scoped_kpi') {
+                    const kpiOut = await executeScopedKpiToolV12121(tArgs, flags, viewer, deps);
+                    sendClient({ event: 'portal_action', tool: tName, args: tArgs, result: kpiOut, callId: fc.id || '' });
+                    responses.push({ id: fc.id, name: tName, response: { output: kpiOut } });
+                  } else {
+                    sendClient({ event: 'portal_action', tool: tName, args: tArgs, callId: fc.id || '' });
+                    responses.push({ id: fc.id, name: tName, response: { output: { ok: true, executed: true, tool: tName } } });
+                  }
+                }
+                if (upstreamWs && upstreamWs.readyState === WebSocket.OPEN && responses.length) {
+                  upstreamWs.send(JSON.stringify({ toolResponse: { functionResponses: responses } }));
+                }
+                return;
+              }
+
+              const sc = msg.serverContent;
+              if (sc) {
+                if (sc.interrupted) sendClient({ event: 'interrupted' });
+                if (sc.turnComplete) sendClient({ event: 'turn_complete' });
+                if (sc.inputTranscription && sc.inputTranscription.text) {
+                  const userTxt = cleanStr(sc.inputTranscription.text);
+                  sendClient({ event: 'user_transcript', text: userTxt });
+                  // Also check ultra-fast direct portal action on user speech transcript so UI navigates in <300ms!
+                  const fastAct = classifyDirectPortalActionV12121(userTxt, flags);
+                  if (fastAct && fastAct.tool) {
+                    sendClient({ event: 'portal_action', tool: fastAct.tool, args: fastAct.args, fastPath: true });
+                  }
+                }
+                if (sc.outputTranscription && sc.outputTranscription.text) {
+                  sendClient({ event: 'agent_transcript', text: applyFullKanhaPrivacyFirewallV12121(sc.outputTranscription.text, flags) });
+                }
+                const parts = sc.modelTurn && sc.modelTurn.parts;
+                if (Array.isArray(parts)) {
+                  for (const p of parts) {
+                    if (p.inlineData && p.inlineData.data) {
+                      sendClient({
+                        event: 'audio_pcm24k',
+                        pcmBase64: p.inlineData.data,
+                        rms: computePcm16RmsBase64(p.inlineData.data)
+                      });
+                    }
+                    if (p.text) {
+                      sendClient({ event: 'agent_transcript', text: applyFullKanhaPrivacyFirewallV12121(p.text, flags) });
+                    }
+                  }
+                }
+              }
+            } catch (_eMsg) {}
+          });
+
+          candWs.on('error', () => { clearTimeout(timer); finish(false); });
+          candWs.on('close', () => {
+            clearTimeout(timer);
+            if (upstreamWs === candWs) {
+              upstreamReady = false;
+              upstreamWs = null;
+              sendClient({ event: 'upstream_closed' });
+            }
+            finish(false);
+          });
+        });
+        if (ok) return true;
+      }
+      return false;
+    };
+
+    // Immediately inform browser of authenticated session & launch Gemini Live upstream in parallel
+    sendClient({
+      event: 'session_connected',
+      wsPath: '/ws/kanha-live',
+      privacyFirewallActive: true,
+      isCmdScope: flags.isRealCmdNotViewAs,
+      tools: KANHA_LIVE_TOOL_DECLARATIONS_V12121.map((t) => t.name)
+    });
+
+    openUpstreamGeminiLive().then((connected) => {
+      if (!connected) {
+        sendClient({
+          event: 'live_ready',
+          mode: 'DIRECT_ACTION_AND_FAST_FALLBACK',
+          model: DEFAULT_LIVE_MODELS_V12121[0],
+          voice: 'Leda',
+          tools: KANHA_LIVE_TOOL_DECLARATIONS_V12121.map((t) => t.name),
+          privacyFirewallActive: true,
+          isCmdScope: flags.isRealCmdNotViewAs
+        });
+      }
+    }).catch(() => {});
+
+    clientWs.on('message', async (raw) => {
+      let msg = null;
+      try { msg = JSON.parse(raw.toString('utf8')); } catch (_e) { return; }
+      if (!msg || typeof msg !== 'object') return;
+      const t0 = Date.now();
+
+      if (msg.event === 'ping') {
+        sendClient({ event: 'pong', ts: Date.now() });
+        return;
+      }
+      if (msg.event === 'barge_in') {
+        sendClient({ event: 'interrupted', reason: 'client_barge_in' });
+        return;
+      }
+      if (msg.event === 'mic_pcm16k' && msg.pcmBase64) {
+        if (upstreamWs && upstreamWs.readyState === WebSocket.OPEN && upstreamReady) {
+          try {
+            upstreamWs.send(JSON.stringify({
+              realtimeInput: {
+                mediaChunks: [{ mimeType: 'audio/pcm;rate=16000', data: String(msg.pcmBase64) }]
+              }
+            }));
+          } catch (_eMic) {}
+        }
+        return;
+      }
+      if (msg.event === 'text_input' && msg.text) {
+        const text = cleanStr(msg.text);
+        if (!text) return;
+        // Fast-path <300ms direct portal action dispatch & privacy firewall check
+        const fastAct = classifyDirectPortalActionV12121(text, flags);
+        if (fastAct) {
+          if (fastAct.blockedByPrivacyFirewall) {
+            sendClient({
+              event: 'agent_transcript',
+              text: applyFullKanhaPrivacyFirewallV12121(fastAct.reply, flags),
+              privacyBlocked: true,
+              latencyMs: Date.now() - t0
+            });
+            sendClient({ event: 'turn_complete' });
+            return;
+          }
+          sendClient({
+            event: 'portal_action',
+            tool: fastAct.tool,
+            args: fastAct.args,
+            reply: applyFullKanhaPrivacyFirewallV12121(fastAct.reply, flags),
+            latencyMs: Date.now() - t0,
+            fastPath: true
+          });
+          sendClient({
+            event: 'agent_transcript',
+            text: applyFullKanhaPrivacyFirewallV12121(fastAct.reply, flags),
+            latencyMs: Date.now() - t0
+          });
+          sendClient({ event: 'turn_complete' });
+          return;
+        }
+
+        // If upstream Gemini Live is open, send conversational turn directly
+        if (upstreamWs && upstreamWs.readyState === WebSocket.OPEN && upstreamReady) {
+          try {
+            upstreamWs.send(JSON.stringify({
+              clientContent: {
+                turns: [{ role: 'user', parts: [{ text }] }],
+                turnComplete: true
+              }
+            }));
+            return;
+          } catch (_eUpSend) {}
+        }
+
+        // Fast structured KPI fallback when upstream WS is unavailable
+        const kpiMetric = /\b(mahine|month|mtd|target|bacha)\b/i.test(text) ? 'MTD_COLLECTION'
+          : /\b(green|benchmark|efficiency|pace)\b/i.test(text) ? 'GREEN_BENCHMARK'
+          : /\b(pending|lead|due|dues)\b/i.test(text) ? 'PENDING_DUES_LEADS'
+          : /\b\d{4}\s*-\s*\d{4,6}\b/.test(text) ? 'STUDENT_LEDGER'
+          : 'TODAY_COLLECTION';
+        const eidM = text.match(/\b(\d{4}\s*-\s*\d{4,6})\b/);
+        const kpiRes = await executeScopedKpiToolV12121({ metric: kpiMetric, enrollmentId: eidM ? eidM[1].replace(/\s+/g, '') : '' }, flags, viewer, deps);
+        sendClient({
+          event: 'portal_action',
+          tool: 'query_scoped_kpi',
+          args: { metric: kpiMetric },
+          result: kpiRes,
+          latencyMs: Date.now() - t0
+        });
+        sendClient({
+          event: 'agent_transcript',
+          text: applyFullKanhaPrivacyFirewallV12121('Radhe Radhe! ' + (kpiRes.summary || 'Live status check complete!'), flags),
+          latencyMs: Date.now() - t0
+        });
+        sendClient({ event: 'turn_complete' });
+      }
+    });
+
+    clientWs.on('close', () => {
+      if (upstreamWs) {
+        try { upstreamWs.close(); } catch (_eC) {}
+        upstreamWs = null;
+      }
+    });
+    clientWs.on('error', () => {
+      if (upstreamWs) {
+        try { upstreamWs.close(); } catch (_eE) {}
+        upstreamWs = null;
+      }
+    });
+  });
+
+  return wss;
+}
+
+function mountV12121KanhaLiveStatusRoutes(app) {
+  if (!app || typeof app.get !== 'function') return;
+  app.get('/api/v12121/kanha/live-status', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+    const apiKeyConfigured = Boolean(cleanStr(process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || ''));
+    return res.status(200).json({
+      ok: true,
+      version: 'v12.1.21-KANHA-V2',
+      wsPath: '/ws/kanha-live',
+      liveModel: DEFAULT_LIVE_MODELS_V12121[0],
+      voice: 'Leda',
+      apiKeyConfigured,
+      apiKeyExposedToClient: false,
+      bargeInSupported: true,
+      singleChannelAudioMutex: true,
+      privacyFirewallLayers: ['HO_TERMINOLOGY', 'CMD_ONLY_BRANCH_COUNTS', 'CMD_ONLY_SALARY_ROI_NETWORTH'],
+      toolsCount: KANHA_LIVE_TOOL_DECLARATIONS_V12121.length,
+      tools: KANHA_LIVE_TOOL_DECLARATIONS_V12121.map((t) => t.name)
+    });
+  });
+}
+
+module.exports = {
+  DEFAULT_LIVE_MODELS_V12121,
+  KANHA_LIVE_TOOL_DECLARATIONS_V12121,
+  redactCmdSalaryRoiNetWorthV12121,
+  applyFullKanhaPrivacyFirewallV12121,
+  sanitizeKanhaPayloadV12121,
+  classifyDirectPortalActionV12121,
+  executeScopedKpiToolV12121,
+  buildKanhaLiveSystemInstructionV12121,
+  attachKanhaLiveWebSocketV12121,
+  mountV12121KanhaLiveStatusRoutes
+};

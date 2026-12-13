@@ -610,6 +610,34 @@ function mountV12115PrivacyFirewallAndKanhaRoutes(app, deps = {}) {
     let hinglishReply = '';
     let metrics = {};
     let action = { label: '🏠 Home Pulse Dekhein', tab: 'HOME', subTab: 'DEFAULT' };
+    let directAction = null;
+
+    // v12.1.21 (Gate 138C): <5ms Direct Portal Action & 3-Layer Privacy Firewall Check (Zero 2-Question Quizzes!)
+    try {
+      const kanhaLiveV12121 = require('./samyak_v12121_kanha_live_ws_engine');
+      const fastHit = kanhaLiveV12121.classifyDirectPortalActionV12121(question, flags);
+      if (fastHit) {
+        const safeFastReply = kanhaLiveV12121.applyFullKanhaPrivacyFirewallV12121(fastHit.reply, flags);
+        const fastPayload = kanhaLiveV12121.sanitizeKanhaPayloadV12121({
+          ok: true,
+          version: 'v12.1.21',
+          language: 'hinglish',
+          intent: fastHit.intent,
+          privacyBlocked: Boolean(fastHit.blockedByPrivacyFirewall),
+          reply: safeFastReply,
+          answer: safeFastReply,
+          directAction: fastHit.tool ? { tool: fastHit.tool, args: fastHit.args } : null,
+          metrics: {},
+          action: fastHit.tool === 'navigate_tab'
+            ? { label: fastHit.args.label || fastHit.args.tab, tab: fastHit.args.tab, subTab: fastHit.args.subTab || '' }
+            : (fastHit.tool === 'open_form'
+              ? { label: `Open ${fastHit.args.formId}`, formId: fastHit.args.formId, tab: 'STUDENTS', subTab: 'ALL_FORMS' }
+              : action),
+          actions: []
+        }, flags);
+        return res.status(200).json(fastPayload);
+      }
+    } catch (_eFast12121) {}
 
     try {
       // Intent 1: Anti-bluff alerts (CMD / Authorized Managers only)
@@ -776,19 +804,27 @@ function mountV12115PrivacyFirewallAndKanhaRoutes(app, deps = {}) {
       hinglishReply = 'Radhe Radhe! Main aapka live data check kar raha hoon — kripya Home dashboard par ek baar refresh karein ya dobara poochhein!';
     }
 
-    // STRICT PRIVACY FIREWALL: Never leak branch counts or HO-only terminology to non-CMD / View As!
-    const safeReply = applyPrivacyFirewallsToTextV12115(hinglishReply, flags);
-    const payload = sanitizeDisplayPayloadV12115({
+    // STRICT 3-LAYER PRIVACY FIREWALL: Never leak branch counts, HO-only terminology, or CMD-only salary/ROI/Net-Worth to non-CMD / View As!
+    let kanhaLiveMod = null;
+    try { kanhaLiveMod = require('./samyak_v12121_kanha_live_ws_engine'); } catch (_eKl) {}
+    const safeReply = kanhaLiveMod
+      ? kanhaLiveMod.applyFullKanhaPrivacyFirewallV12121(hinglishReply, flags)
+      : applyPrivacyFirewallsToTextV12115(hinglishReply, flags);
+    const rawPayload = {
       ok: true,
-      version: 'v12.1.18',
+      version: 'v12.1.21',
       language: 'hinglish',
       intent,
       reply: safeReply,
       answer: safeReply,
+      directAction,
       metrics,
       action,
       actions: [action]
-    }, flags);
+    };
+    const payload = kanhaLiveMod
+      ? kanhaLiveMod.sanitizeKanhaPayloadV12121(rawPayload, flags)
+      : sanitizeDisplayPayloadV12115(rawPayload, flags);
     return res.status(200).json(payload);
   };
 

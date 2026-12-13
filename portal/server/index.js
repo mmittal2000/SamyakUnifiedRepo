@@ -124,6 +124,7 @@ const samyakV1213CommsTasks = require('./samyak_v1213_comms_tasks_bridge_engine'
 const samyakV1214Mobile = require('./samyak_v1214_mobile_app_attendance_engine');
 const samyakV1215CertHisab = require('./samyak_v1215_cert_forms_settlement_hisab_engine');
 const samyakV12115PrivacyKanha = require('./samyak_v12115_privacy_firewall_and_kanha_engine');
+const samyakV12121KanhaLive = require('./samyak_v12121_kanha_live_ws_engine');
 const samyakV12116CapstoneOs = require('./samyak_v12116_capstone_os_engine');
 const samyakV1218SsotSync = require('./samyak_v1218_canonical_ssot_sync_engine');
 const samyakV1218GrowthTasks = require('./samyak_v1218_growth_tasks_indexnow_engine');
@@ -254,6 +255,7 @@ samyakV12115PrivacyKanha.mountV12115PrivacyFirewallAndKanhaRoutes(app, {
   samyakV1170Accountability,
   samyakV1110Brain
 });
+samyakV12121KanhaLive.mountV12121KanhaLiveStatusRoutes(app);
 samyakV12116CapstoneOs.mountV12116CapstoneOsRoutes(app, { getPool: () => pool, samyakV700 });
 app.use(samyakV12112Speed.createV12112HotCacheMiddleware());
 samyakV12112Speed.mountV12112SpeedStatusRoutes(app);
@@ -1030,3 +1032,9 @@ const httpServer = app.listen(PORT, HOST, () => {
   });
 });
 voiceAiV510.attachExotelWebSocketUpgradeV510(httpServer, pool);
+samyakV12121KanhaLive.attachKanhaLiveWebSocketV12121(httpServer, {
+  getPool: () => pool,
+  samyakV700,
+  samyakV1110Brain,
+  samyakV1170Accountability
+});

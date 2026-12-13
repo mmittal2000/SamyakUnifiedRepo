@@ -252,6 +252,84 @@
   };
   var LEGACY_MUSE_POSTER_URL = '/portal-cdn/v260/muse-3d.webp';
 
+  // v12.1.21 (Gate 138C): Lazy loader for Interactive 3D Bal Krishna Rig + /ws/kanha-live Client
+  // Loaded strictly on-demand so initial HTML boot script count remains untouched!
+  var kanhaV2LiveLoadPromiseV12121 = null;
+  function getKanhaV2LiveScriptUrlV12121() {
+    try {
+      var meta = document.querySelector && document.querySelector('meta[name="samyak-lazy-module"][data-module="kanha-v2-live"]');
+      if (meta && meta.getAttribute('content')) return meta.getAttribute('content');
+    } catch (_eM) {}
+    return '/portal-cdn/v260/samyak-v12121-kanha-3d-live.js?v=12121';
+  }
+  function ensureKanhaV2LiveLoadedV12121() {
+    if (window.SamyakKanhaV2Live) return Promise.resolve(window.SamyakKanhaV2Live);
+    if (kanhaV2LiveLoadPromiseV12121) return kanhaV2LiveLoadPromiseV12121;
+    kanhaV2LiveLoadPromiseV12121 = new Promise(function (resolve) {
+      try {
+        if (typeof document === 'undefined' || !document.head) { resolve(null); return; }
+        var existing = document.getElementById('smykKanhaV2LiveLazyScript');
+        if (existing) {
+          existing.addEventListener('load', function () { resolve(window.SamyakKanhaV2Live || null); });
+          existing.addEventListener('error', function () { resolve(null); });
+          return;
+        }
+        var sc = document.createElement('script');
+        sc.id = 'smykKanhaV2LiveLazyScript';
+        sc.async = true;
+        sc.src = getKanhaV2LiveScriptUrlV12121();
+        sc.onload = function () {
+          mountKanha3dRigSlotsV12121();
+          resolve(window.SamyakKanhaV2Live || null);
+        };
+        sc.onerror = function () { resolve(null); };
+        document.head.appendChild(sc);
+      } catch (_eLd) { resolve(null); }
+    });
+    return kanhaV2LiveLoadPromiseV12121;
+  }
+
+  function safeKanhaToastV12121(msg, kind) {
+    try {
+      if (typeof window.showToastV700 === 'function') return window.showToastV700(msg, kind || 'info');
+      if (typeof window.showToast === 'function') return window.showToast(msg, kind || 'info');
+    } catch (_eT) {}
+  }
+
+  function isRealCmdNotViewAsLocalV12121() {
+    try {
+      var st = window.STATE || {};
+      var realEm = String(st.realEmail || (st.bootstrap && st.bootstrap.viewer && st.bootstrap.viewer.realEmail) || st.email || '').trim().toLowerCase();
+      var vaRole = String(st.viewAsRole || '').trim();
+      var prevEm = String(st.previewEmail || '').trim().toLowerCase();
+      if (vaRole) return false;
+      if (prevEm && prevEm !== realEm) return false;
+      return realEm === 'mmittal2000@gmail.com';
+    } catch (_eC) { return false; }
+  }
+
+  function mountKanha3dRigSlotsV12121() {
+    if (!window.SamyakKanhaV2Live || typeof window.SamyakKanhaV2Live.mountRig !== 'function') return false;
+    var mounted = false;
+    try {
+      var hosts = typeof document.querySelectorAll === 'function' ? document.querySelectorAll('.smyk-kanha12121-rig-host') : [];
+      for (var i = 0; i < hosts.length; i++) {
+        var h = hosts[i];
+        if (!h) continue;
+        var hasRig = (typeof h.querySelector === 'function') && h.querySelector('[data-kanha-3d-rig="1"]');
+        if (!hasRig) {
+          var sz = Number((typeof h.getAttribute === 'function' && h.getAttribute('data-kanha-rig-size')) || 76);
+          window.SamyakKanhaV2Live.mountRig(h, sz);
+        }
+        mounted = true;
+      }
+      if (mounted && typeof window.SamyakKanhaV2Live.setState === 'function') {
+        window.SamyakKanhaV2Live.setState(uiState.mood === 'celebrate' ? 'celebrating' : uiState.mood);
+      }
+    } catch (_eMr) {}
+    return mounted;
+  }
+
   // ---------------------------------------------------------------------------
   // 1. Gentle Bansuri Chimes & Ambient Focus Flute (Raga Bhupali / Yaman, Web Audio)
   // ---------------------------------------------------------------------------
@@ -1010,15 +1088,62 @@
     setMood('thinking');
     renderDrawerBody();
 
+    // Ensure lazy v12.1.21 Kanha v2 module is available for <300ms direct action & 3-layer privacy firewall
+    var kv2 = window.SamyakKanhaV2Live || await ensureKanhaV2LiveLoadedV12121();
+    if (kv2 && typeof kv2.classifyDirectAction === 'function') {
+      var directHit = kv2.classifyDirectAction(q);
+      if (directHit) {
+        if (directHit.blockedByPrivacyFirewall) {
+          var safeBlocked = scrubForPrivacyV12115(directHit.reply || 'Ye details sirf authorized leadership ke liye restricted hain.');
+          uiState.messages.push({
+            role: 'muse',
+            title: '🔒 Privacy Guard',
+            text: safeBlocked,
+            intent: 'PRIVACY_FIREWALL_BLOCKED',
+            ts: Date.now()
+          });
+          if (uiState.messages.length > 24) uiState.messages = uiState.messages.slice(-24);
+          setMood('error_empathy');
+          playGentleChime('error');
+          renderDrawerBody();
+          return { intent: 'PRIVACY_FIREWALL_BLOCKED', text: safeBlocked, privacyBlocked: true };
+        }
+        if (directHit.tool) {
+          var execRes = kv2.executePortalAction({ tool: directHit.tool, args: directHit.args });
+          var safeDirectReply = scrubForPrivacyV12115(directHit.reply || 'Radhe Radhe! Kaam turant kar diya hai!');
+          var badgeMs = execRes && typeof execRes.execMs === 'number' ? (' · ⚡ ' + execRes.execMs + 'ms') : '';
+          uiState.messages.push({
+            role: 'muse',
+            title: '🦚 Kanha Direct Action' + badgeMs,
+            text: safeDirectReply,
+            intent: directHit.intent || 'DIRECT_PORTAL_ACTION',
+            directAction: { tool: directHit.tool, args: directHit.args, execMs: execRes ? execRes.execMs : 0 },
+            ts: Date.now()
+          });
+          if (uiState.messages.length > 24) uiState.messages = uiState.messages.slice(-24);
+          setMood('celebrate');
+          playGentleChime('celebrate');
+          renderDrawerBody();
+          setTimeout(function () { if (uiState.mood === 'celebrate') setMood('idle'); }, 2200);
+          return { intent: directHit.intent, text: safeDirectReply, directAction: directHit, execRes: execRes };
+        }
+      }
+    }
+
+    // If real-time /ws/kanha-live session is open, stream directly over WebSocket for sub-second voice + tool calls
+    if (kv2 && typeof kv2.isLiveActive === 'function' && kv2.isLiveActive() && kv2.sendTextTurn(q)) {
+      return { intent: 'kanha_live_ws_turn', liveWs: true };
+    }
+
     var localAns = answerUserQueryLocal(q);
     var isDiagnoseQ = /\b(\d{4}-\d{4,6}|branch.*(clos|reopen|working|open|mark)|bagru|screenshot|someone\s*else|third.?party|split\s*payment|cert|certificate|mismatch|should\s*be|showing|wrong\s*fee|pending\s*fee|hiring|opening|trainer\s*req)\b/i.test(q);
-    var isKanhaHinglishQ = !isDiagnoseQ && /\b(aaj|kitna|kitne|mahine|collection|target|bacha|pending\s*lead|dues|green\s*benchmark|benchmark|kya\s*karoo?n|kya\s*karu|anti[- ]?bluff|bluff|today|mtd|revenue|kamai|paisa)\b/i.test(q);
+    var isKanhaHinglishQ = !isDiagnoseQ && /\b(aaj|kitna|kitne|mahine|collection|target|bacha|pending\s*lead|dues|green\s*benchmark|benchmark|kya\s*karoo?n|kya\s*karu|anti[- ]?bluff|bluff|today|mtd|revenue|kamai|paisa|khol|dikha|open|form|course)\b/i.test(q);
     var isAnalyticsQ = !isDiagnoseQ && !isKanhaHinglishQ && /\b(which|top\s*\d*|highest|lowest|jaipur|kota|ajmer|contribution|counselor|counsellor|conversion|sla|velocity|attendance|retention|placement|seriousness|common\s*cost|summary|brief)\b/i.test(q);
     var brainDrilldowns = null;
     var diagnoseActions = null;
 
-    // v12.1.18 (Gate 137): Live Hinglish Analytics Q&A (/api/v12115/kanha/ask) with strict privacy firewall & audio mutex
-    if (isKanhaHinglishQ && typeof window.fetch === 'function') {
+    // v12.1.21 (Gate 138C): Fast Hinglish Analytics & Direct Action Fallback (/api/v12115/kanha/ask) — ZERO 2-question quizzes!
+    if ((isKanhaHinglishQ || localAns.intent === 'general') && !isDiagnoseQ && !isAnalyticsQ && typeof window.fetch === 'function') {
       try {
         if (typeof window.stopAllKanhaAudio === 'function') window.stopAllKanhaAudio();
         var stK = window.STATE || {};
@@ -1032,11 +1157,15 @@
         });
         var kJson = kResp ? await kResp.json().catch(function () { return null; }) : null;
         if (kJson && (kJson.reply || kJson.answer)) {
-          localAns.title = '🦚 Kanha Live Analytics (Hinglish)';
+          localAns.title = kJson.privacyBlocked ? '🔒 Privacy Guard' : '🦚 Kanha Live Analytics (Hinglish)';
           localAns.text = kJson.reply || kJson.answer;
           localAns.intent = kJson.intent || 'kanha_hinglish_qa';
-          localAns.mood = 'speaking';
+          localAns.mood = kJson.privacyBlocked ? 'error_empathy' : 'speaking';
           diagnoseActions = Array.isArray(kJson.actions) ? kJson.actions : (kJson.action ? [kJson.action] : null);
+          if (kJson.directAction && kJson.directAction.tool && kv2 && typeof kv2.executePortalAction === 'function') {
+            kv2.executePortalAction(kJson.directAction);
+            localAns.mood = 'celebrate';
+          }
         }
       } catch (_eKanhaAsk) {}
     }
@@ -1093,22 +1222,9 @@
       } catch (_eBrain) {}
     }
 
-    // For deeper domain questions not handled locally by Error Doctor or Brain Q&A, enrich via live v10.7.0 Talk API
-    if (!brainDrilldowns && localAns.intent === 'general' && typeof window.fetch === 'function') {
-      try {
-        var r = await window.fetch('/api/v1070/ai/talk', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ query: q, activeTab: observer.getActiveTab() })
-        });
-        if (r && r.ok) {
-          var j = await r.json();
-          if (j && (j.answer || j.clarifyingQuestions)) {
-            localAns.text = j.answer || (Array.isArray(j.clarifyingQuestions) ? 'Quick check so I give the exact answer:\n• ' + j.clarifyingQuestions.join('\n• ') : localAns.text);
-          }
-        }
-      } catch (_eTalk) {}
-    }
+    // Strict 3-layer privacy firewall scrub on every rendered & spoken response
+    localAns.title = scrubForPrivacyV12115(localAns.title || '');
+    localAns.text = scrubForPrivacyV12115(localAns.text || '');
 
     uiState.messages.push({
       role: 'muse',
@@ -1162,6 +1278,10 @@
       try { kanhaMediaStreamV12117.getTracks().forEach(function (t) { t.stop(); }); } catch (_eMs) {}
       kanhaMediaStreamV12117 = null;
     }
+    if (window.SamyakKanhaV2Live && typeof window.SamyakKanhaV2Live.stopAll === 'function' && !cfg.skipLiveWsStop && !cfg.keepMic) {
+      try { window.SamyakKanhaV2Live.stopAll(); } catch (_eKv2) {}
+      uiState.voiceListening = false;
+    }
     if (cfg.stopFlute) {
       try { stopFocusFluteV12115(); } catch (_eFl) {}
     } else {
@@ -1180,6 +1300,15 @@
     try {
       if (window.SamyakPrivacyFirewallV12115 && typeof window.SamyakPrivacyFirewallV12115.scrubText === 'function') {
         txt = window.SamyakPrivacyFirewallV12115.scrubText(txt);
+      }
+      if (window.SamyakKanhaV2Live && typeof window.SamyakKanhaV2Live.scrubPrivacy === 'function') {
+        txt = window.SamyakKanhaV2Live.scrubPrivacy(txt);
+      } else if (!isRealCmdNotViewAsLocalV12121()) {
+        txt = txt
+          .replace(/\b(27|34|93|160)\s*(?:Brand[\s-]*Owned|centers?|hubs?|branches?|partners?)\b/gi, 'our network centers')
+          .replace(/\b27-Hub\b/gi, 'our center network')
+          .replace(/\b(Brand[\s-]*Owned|FOCO|Arpita|Joint\s*Venture|\bJV\b|Franchise\s*Partner|Partner[\s-]*Owned)\b/gi, 'Samyak center')
+          .replace(/\b(salary|salaries|ctc|payroll|net\s*worth|staff\s*roi|roi\s*matrix|hq\s*common\s*cost|common\s*cost|dual[\s-]*layer\s*p&l)\b/gi, 'restricted metric');
       }
     } catch (_eSc) {}
     return txt;
@@ -1315,7 +1444,7 @@
     }
   }
 
-  // v12.1.17: Hinglish-only Working Talk Mic (SpeechRecognition en-IN + MediaRecorder Gemini STT fallback + clear permission toast)
+  // v12.1.21 (Gate 138C): Sub-second Real-Time /ws/kanha-live Voice Engine + Barge-In + Graceful SpeechRecognition/STT Fallback
   function startMuseVoiceInputV12113() {
     if (uiState.voiceListening) {
       stopAllKanhaAudioV12117({ stopFlute: false });
@@ -1323,6 +1452,59 @@
       return;
     }
     stopAllKanhaAudioV12117({ stopFlute: true });
+    ensureKanhaV2LiveLoadedV12121().then(function (kv2) {
+      if (kv2 && typeof kv2.startLiveVoice === 'function' && typeof window.WebSocket === 'function') {
+        uiState.voiceListening = true;
+        setMood('listening');
+        renderDrawerBody();
+        kv2.startLiveVoice({
+          onStateChange: function (st) {
+            uiState.voiceListening = Boolean(st && st.liveActive);
+            setMood((st && st.mood) || (uiState.voiceListening ? 'listening' : 'idle'));
+            renderDrawerBody();
+          },
+          onUserTranscript: function (uTxt) {
+            if (!uTxt) return;
+            uiState.messages.push({ role: 'user', text: String(uTxt), ts: Date.now() });
+            if (uiState.messages.length > 24) uiState.messages = uiState.messages.slice(-24);
+            renderDrawerBody();
+          },
+          onAgentTranscript: function (aTxt, meta) {
+            if (!aTxt) return;
+            var clean = scrubForPrivacyV12115(aTxt);
+            uiState.messages.push({
+              role: 'muse',
+              title: (meta && meta.privacyBlocked) ? '🔒 Privacy Guard' : '🦚 Kanha Live Voice',
+              text: clean,
+              intent: 'kanha_live_voice',
+              ts: Date.now()
+            });
+            if (uiState.messages.length > 24) uiState.messages = uiState.messages.slice(-24);
+            renderDrawerBody();
+          },
+          onPortalAction: function (msg, execRes) {
+            var lbl = (msg && msg.tool) ? ('⚡ ' + msg.tool + (execRes && typeof execRes.execMs === 'number' ? (' · ' + execRes.execMs + 'ms') : '')) : '⚡ Direct Action';
+            playGentleChime('celebrate');
+            setMood('celebrate');
+            safeKanhaToastV12121('🦚 Kanha executed ' + lbl, 'ok');
+            setTimeout(function () { if (uiState.mood === 'celebrate') setMood(uiState.voiceListening ? 'listening' : 'idle'); }, 2000);
+          },
+          onNotice: function (note) {
+            if (note) safeKanhaToastV12121(note, 'info');
+          }
+        }).then(function (res) {
+          if (res && res.fallback) {
+            uiState.voiceListening = false;
+            startLegacySpeechFallbackV12121();
+          }
+        });
+        return;
+      }
+      startLegacySpeechFallbackV12121();
+    });
+  }
+
+  function startLegacySpeechFallbackV12121() {
     var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (SR) {
       try {
@@ -1347,7 +1529,7 @@
           setMood('idle');
           var code = err && err.error ? String(err.error) : '';
           if (code === 'not-allowed' || code === 'service-not-allowed') {
-            showToast('🎤 Mic permission blocked hai — browser address bar mein Microphone Allow kar dein!', 'warn');
+            safeKanhaToastV12121('🎤 Mic permission blocked hai — browser address bar mein Microphone Allow kar dein!', 'warn');
           }
           renderDrawerBody();
         };
@@ -1400,12 +1582,12 @@
       }).catch(function () {
         uiState.voiceListening = false;
         setMood('idle');
-        showToast('🎤 Mic permission blocked hai — browser settings mein Microphone Allow karein!', 'warn');
+        safeKanhaToastV12121('🎤 Mic permission blocked hai — browser settings mein Microphone Allow karein!', 'warn');
         renderDrawerBody();
       });
       return;
     }
-    showToast('🎤 Mic available nahi hai — neeche Hinglish mein type karke poochh lein!', 'info');
+    safeKanhaToastV12121('🎤 Mic available nahi hai — neeche Hinglish mein type karke poochh lein!', 'info');
     uiState.voiceListening = false;
     setMood('idle');
     renderDrawerBody();
@@ -2126,7 +2308,9 @@
       '/* v12.1.17 Delete-First: True 3D Bal Kanha Showcase (NO flat beige circle), Rigid Action Icon Header, Hinglish-Only, Zero Overlap */\n' +
       '.smyk-muse1217-shadow { display: none !important; }\n' +
       '.smyk-kanha12116-aura-ring { display: none !important; }\n' +
-      '.smyk-kanha12117-stage { position: relative; width: 82px; height: 82px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; perspective: 480px; background: transparent !important; border-radius: 0 !important; }\n' +
+      '.smyk-kanha12117-stage { position: relative; width: 84px; height: 84px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; perspective: 480px; background: transparent !important; border-radius: 0 !important; }\n' +
+      '.smyk-kanha12117-stage canvas, .smyk-muse1217-img-wrap canvas { width: 100% !important; height: 100% !important; display: block; background: transparent !important; border: none !important; pointer-events: none; }\n' +
+      '.smyk-kanha12121-rig-host { position: relative; display: inline-flex; align-items: center; justify-content: center; background: transparent; }\n' +
       '.smyk-kanha12117-stage img { width: 80px !important; height: 80px !important; object-fit: contain !important; border-radius: 0 !important; background: transparent !important; filter: drop-shadow(0 12px 18px rgba(13, 148, 136, 0.28)) drop-shadow(0 4px 10px rgba(109, 93, 251, 0.24)); animation: smykMuseFloat1080 3.4s ease-in-out infinite; transform: rotateY(var(--muse-tilt-y, 0deg)) rotateX(var(--muse-tilt-x, 0deg)); transition: transform 0.2s ease; }\n' +
       '.smyk-kanha12117-hdr { display: flex; align-items: center; justify-content: space-between; flex-wrap: nowrap; gap: 10px; padding: 10px 12px; background: linear-gradient(135deg, rgba(13,148,136,0.10), rgba(109,93,251,0.10) 60%, rgba(245,158,11,0.08)); border-bottom: 1px solid var(--border-subtle, #E2DFD9); flex-shrink: 0; }\n' +
       '.smyk-kanha12117-hdr-right { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 7px; }\n' +
@@ -2139,14 +2323,14 @@
       '.smyk-kanha12117-listen-bar { display: none; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 12px; background: rgba(220, 38, 38, 0.10); border-bottom: 1px solid rgba(220, 38, 38, 0.28); color: #B91C1C; font-size: 12px; font-weight: 800; flex-shrink: 0; }\n' +
       '.smyk-kanha12117-listen-bar.is-on { display: flex; }\n' +
       '#smykMuseDrawerV1080 {\n' +
-      '  position: fixed; right: 24px; bottom: 124px; z-index: 9450; width: 408px; max-width: calc(100vw - 24px);\n' +
-      '  max-height: min(630px, calc(100dvh - 140px)); display: none; flex-direction: column;\n' +
+      '  position: fixed; right: 24px; bottom: 124px; z-index: 9450; width: 400px; max-width: calc(100vw - 24px);\n' +
+      '  max-height: min(540px, calc(100dvh - 186px)); display: none; flex-direction: column;\n' +
       '  background: var(--bg-card, #FCFBF9); color: var(--text-primary, #18181B); border: 1.5px solid rgba(109, 93, 251, 0.28); border-radius: 20px;\n' +
       '  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.22), 0 0 0 1px rgba(13, 148, 136, 0.10); overflow: hidden;\n' +
       '  font-family: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, sans-serif;\n' +
       '}\n' +
       '#smykMuseDrawerV1080.is-open { display: flex; }\n' +
-      '.smyk-muse1080-body { flex: 1 1 260px; min-height: 260px !important; max-height: 390px; overflow-y: auto; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; font-size: 13px; }\n' +
+      '.smyk-muse1080-body { flex: 1 1 260px; min-height: 260px !important; overflow-y: auto; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; font-size: 13px; }\n' +
       '.smyk-muse1217-img {\n' +
       '  width: 66px; height: 66px; object-fit: contain; pointer-events: none; display: block; border-radius: 0;\n' +
       '  filter: drop-shadow(0 10px 16px rgba(109, 93, 251, 0.24)) drop-shadow(0 3px 6px rgba(15, 23, 42, 0.14));\n' +
@@ -2230,14 +2414,6 @@
       '  background: rgba(109,93,251,0.12); color: #6D5DFB; font-size: 11px; font-weight: 800; margin-top: 4px;\n' +
       '}\n' +
       'html[data-theme="dark"] .smyk-muse1080-mood-pill { background: rgba(165,180,252,0.16); color: #A5B4FC; }\n' +
-      '#smykMuseDrawerV1080 {\n' +
-      '  position: fixed; right: 18px; bottom: 174px; z-index: 9450; width: 372px; max-width: calc(100vw - 24px);\n' +
-      '  max-height: min(560px, calc(100dvh - 200px)); display: none; flex-direction: column;\n' +
-      '  background: #FCFBF9; color: #18181B; border: 1px solid #E2DFD9; border-radius: 18px;\n' +
-      '  box-shadow: 0 22px 54px rgba(15, 23, 42, 0.18); overflow: hidden;\n' +
-      '  font-family: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, sans-serif;\n' +
-      '}\n' +
-      '#smykMuseDrawerV1080.is-open { display: flex; }\n' +
       'html[data-theme="dark"] #smykMuseDrawerV1080 { background: #1F2128; color: #F4F4F5; border-color: #323542; }\n' +
       '.smyk-muse1080-dhdr {\n' +
       '  display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 14px;\n' +
@@ -2343,6 +2519,9 @@
       rootEl.setAttribute('data-skin', prefs.skin);
       rootEl.setAttribute('data-mode', prefs.mode);
     }
+    if (window.SamyakKanhaV2Live && typeof window.SamyakKanhaV2Live.setState === 'function') {
+      window.SamyakKanhaV2Live.setState(uiState.mood === 'celebrate' ? 'celebrating' : uiState.mood);
+    }
     refreshMascotVisual();
   }
 
@@ -2415,17 +2594,40 @@
     }
   }
 
+  function buildInlineKanhaVectorPlaceholderV12121(sz) {
+    // Ultra-lightweight procedural Bal Krishna vector shown ONLY for <100ms while lazy 3D canvas rig loads (NO static WebP sticker!)
+    var s = Number(sz || 74);
+    return (
+      '<svg class="smyk-kanha12121-svg-boot" viewBox="0 0 100 100" width="' + s + '" height="' + s + '" aria-hidden="true">' +
+        '<defs><radialGradient id="kBootSkin" cx="38%" cy="32%" r="65%"><stop offset="0%" stop-color="#8FD8FF"/><stop offset="55%" stop-color="#4A9EE6"/><stop offset="100%" stop-color="#2769B5"/></radialGradient>' +
+        '<linearGradient id="kBootGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#FEF08A"/><stop offset="55%" stop-color="#F59E0B"/><stop offset="100%" stop-color="#B45309"/></linearGradient></defs>' +
+        '<ellipse cx="50" cy="84" rx="22" ry="12" fill="url(#kBootGold)"/>' +
+        '<circle cx="50" cy="52" r="24" fill="url(#kBootSkin)"/>' +
+        '<path d="M30 42 Q50 22 70 42 Q66 31 50 28 Q34 31 30 42 Z" fill="#1E1B4B"/>' +
+        '<path d="M35 35 L42 22 L50 29 L58 22 L65 35 Z" fill="url(#kBootGold)"/>' +
+        '<ellipse cx="64" cy="18" rx="9" ry="12" transform="rotate(20 64 18)" fill="#0D9488"/>' +
+        '<ellipse cx="64" cy="17" rx="5" ry="7" transform="rotate(20 64 17)" fill="#F59E0B"/>' +
+        '<circle cx="64" cy="17" r="3" fill="#1E3A8A"/>' +
+        '<path d="M47 39 L50 46 L53 39" fill="none" stroke="#FEF08A" stroke-width="2" stroke-linecap="round"/>' +
+        '<circle cx="42" cy="53" r="4" fill="#0F172A"/><circle cx="58" cy="53" r="4" fill="#0F172A"/>' +
+        '<circle cx="41" cy="51.5" r="1.4" fill="#FFFFFF"/><circle cx="57" cy="51.5" r="1.4" fill="#FFFFFF"/>' +
+        '<path d="M44 63 Q50 68 56 63" fill="none" stroke="#1E1B4B" stroke-width="2" stroke-linecap="round"/>' +
+        '<line x1="22" y1="73" x2="78" y2="66" stroke="#D97706" stroke-width="4" stroke-linecap="round"/>' +
+      '</svg>'
+    );
+  }
+
   function buildPlushMuse3dHtml(sizePx, showAskPill, idPrefix) {
     var sz = Number(sizePx || 74);
-    var comp = COMPANIONS_V12115.kanha;
     var sk = SKINS[prefs.skin] || SKINS.mochi_cloud;
-    var imgId = showAskPill ? 'smykKanha3dImg' : 'smykKanha3dHeroImg';
-    var cssBox = (idPrefix === 'hero') ? 68 : sz;
+    var slotKind = (idPrefix === 'hero') ? 'hero' : 'pod';
+    var cssBox = (idPrefix === 'hero') ? 82 : sz;
     return (
       '<span class="smyk-muse1217-img-wrap" data-muse-living="1" data-muse-skin="' + sk.id + '" data-companion-id="kanha" style="width:' + cssBox + 'px;height:' + cssBox + 'px;">' +
-        '<span class="smyk-kanha12116-aura-ring" aria-hidden="true"></span>' +
-        '<span class="smyk-kanha-aura smyk-muse-wave-arm" aria-hidden="true"></span>' +
-        '<img id="' + imgId + '" class="smyk-kanha12115-img" src="' + comp.img + '" alt="Bal Kanha" width="' + sz + '" height="' + sz + '" style="width:100%;height:100%;object-fit:contain;" decoding="async" />' +
+        '<span class="smyk-kanha-aura" aria-hidden="true"></span>' +
+        '<span class="smyk-kanha12121-rig-host" data-kanha-rig-slot="' + slotKind + '" data-kanha-rig-size="' + cssBox + '" style="width:' + cssBox + 'px;height:' + cssBox + 'px;">' +
+          buildInlineKanhaVectorPlaceholderV12121(sz) +
+        '</span>' +
       '</span>' +
       (showAskPill ? '<span class="smyk-muse1217-ask-pill" style="background:linear-gradient(135deg,#F59E0B,#6D5DFB);">🦚 Ask Kanha</span>' : '')
     );
@@ -2434,9 +2636,18 @@
   function refreshMascotVisual() {
     var comp = getActiveCompanionV12115();
     var slot = document.getElementById('smykMuse1080SvgSlot');
-    if (slot) slot.innerHTML = buildPlushMuse3dHtml(74, true, 'pod');
+    var slotHasRig = Boolean(slot && typeof slot.querySelector === 'function' && slot.querySelector('[data-kanha-3d-rig="1"]'));
+    if (slot && !slotHasRig) {
+      slot.innerHTML = buildPlushMuse3dHtml(74, true, 'pod');
+    }
     var portraitSlot = document.getElementById('smykMuse1080PortraitSvg');
-    if (portraitSlot) portraitSlot.innerHTML = buildPlushMuse3dHtml(128, false, 'hero');
+    var portHasRig = Boolean(portraitSlot && typeof portraitSlot.querySelector === 'function' && portraitSlot.querySelector('[data-kanha-3d-rig="1"]'));
+    if (portraitSlot && !portHasRig) {
+      portraitSlot.innerHTML = buildPlushMuse3dHtml(128, false, 'hero');
+    }
+    if (!mountKanha3dRigSlotsV12121()) {
+      ensureKanhaV2LiveLoadedV12121();
+    }
     var pod = document.getElementById('smykMuse1080Pod');
     if (pod) pod.setAttribute('aria-label', 'Open ' + comp.name + ' Companion (Alt+K)');
     var act = IDLE_ACTIVITIES[uiState.activityIdx % IDLE_ACTIVITIES.length];
@@ -2478,13 +2689,15 @@
 
     if (uiState.activeDrawerTab === 'ask') {
       var snap = observer.getSnapshot();
+      var showCmdChips = isRealCmdNotViewAsLocalV12121();
       var html =
         '<div class="smyk-muse1080-chips">' +
+          '<button type="button" class="smyk-muse1080-chip" data-q="New Admission form kholo">🎓 New Admission</button>' +
+          '<button type="button" class="smyk-muse1080-chip" data-q="Leads kholo">🔥 Leads Kholo</button>' +
           '<button type="button" class="smyk-muse1080-chip" data-q="Aaj kitna collection hua?">💰 Aaj Collection?</button>' +
           '<button type="button" class="smyk-muse1080-chip" data-q="Green benchmark ke liye kya karoon?">🎯 Green Target?</button>' +
           '<button type="button" class="smyk-muse1080-chip" data-q="Check certificate status for 2604-21674">🏅 Cert 2604-21674?</button>' +
-          '<button type="button" class="smyk-muse1080-chip" data-q="Due fee screenshot in someone else name or split payment">💳 3rd-Party/Split Pay?</button>' +
-          '<button type="button" class="smyk-muse1080-chip" data-q="Anti-bluff alerts kya hain?">🕵️ Anti-Bluff?</button>' +
+          (showCmdChips ? '<button type="button" class="smyk-muse1080-chip" data-q="Anti-bluff alerts kya hain?">🕵️ Anti-Bluff?</button>' : '') +
           '<button type="button" class="smyk-muse1080-chip" data-q="Why this error?">🩺 Error Doctor (' + snap.errorCount + ')</button>' +
         '</div>';
 
@@ -2677,6 +2890,7 @@
     if (tab) uiState.activeDrawerTab = tab;
     var dr = document.getElementById('smykMuseDrawerV1080');
     if (dr) dr.classList.add('is-open');
+    ensureKanhaV2LiveLoadedV12121().then(function () { mountKanha3dRigSlotsV12121(); });
     renderDrawerBody();
     playGentleChime('tap');
   }
@@ -3082,6 +3296,15 @@
     setMood('idle');
     applySnapPosition(root);
     suppressLegacyBottomRightAssistants();
+    if (typeof window.addEventListener === 'function') {
+      window.addEventListener('samyak:kanha-v2-ready', function () { mountKanha3dRigSlotsV12121(); });
+    }
+    // Lazy-load interactive 3D Bal Krishna rig + /ws/kanha-live client on idle (keeps initial boot bundle untouched)
+    if (typeof window.requestIdleCallback === 'function') {
+      window.requestIdleCallback(function () { ensureKanhaV2LiveLoadedV12121(); }, { timeout: 300 });
+    } else {
+      setTimeout(function () { ensureKanhaV2LiveLoadedV12121(); }, 60);
+    }
     setTimeout(suppressLegacyBottomRightAssistants, 800);
     setTimeout(suppressLegacyBottomRightAssistants, 2200);
     if (typeof MutationObserver === 'function' && document.body) {

@@ -3606,7 +3606,7 @@ ${HEAD_ANTI_FLICKER_V532}
 <meta name="samyak-v871-counselor-qr" content="/portal-cdn/v260/samyak-v871-counselor-razorpay-bo.js?v=9700&b=9998" />
 <meta name="samyak-v880-unified-bundle" content="/portal-cdn/v260/samyak-v880-unified-care-videos-sims.js?v=9700&b=9998" />
 <script defer src="/portal-cdn/v260/samyak-v860-accounting-nav-emi.js?v=9700&b=9998&r=10640"></script>
-<script defer src="/portal-cdn/v260/samyak_muse_companion_v1080.js?v=12116&r=12118"></script>
+<script defer src="/portal-cdn/v260/samyak_muse_companion_v1080.js?v=12116&r=12121"></script>
 <script defer src="/portal-cdn/v260/samyak-v1110-samyak-brain-ui.js?v=11100&b=12120a"></script>
 <script defer src="/portal-cdn/v260/samyak-v1200-joyful-os-cmdk-audit.js?v=12000&b=9998"></script>
 <script defer src="/portal-cdn/v260/samyak-v1211-cmd-personal-hub.js?v=12110&b=12117c"></script>
@@ -3624,6 +3624,7 @@ ${HEAD_ANTI_FLICKER_V532}
 <meta name="samyak-lazy-module" data-module="academics" content="/portal-cdn/v260/samyak-v1090-academic-intelligence.js?v=10900&b=12118" />
 <meta name="samyak-lazy-module" data-module="pnl" content="/portal-cdn/v260/samyak-v1150-dual-pnl-coach.js?v=11360&b=12116" />
 <meta name="samyak-lazy-module" data-module="accountability" content="/portal-cdn/v260/samyak-v1170-accountability-trends.js?v=11360&b=12118" />
+<meta name="samyak-lazy-module" data-module="kanha-v2-live" content="/portal-cdn/v260/samyak-v12121-kanha-3d-live.js?v=12121" />
 </body>
 </html>`;
 
