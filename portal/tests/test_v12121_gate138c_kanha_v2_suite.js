@@ -382,15 +382,17 @@ async function main() {
     'Must expose exact 5 structured Kanha Live tools'
   );
   let liveStatusPayload = null;
+  let liveStatusPromise = null;
   const mockApp = {
     get(routePath, handler) {
       if (routePath === '/api/v12121/kanha/live-status') {
         const mRes = { setHeader: () => {}, status: () => mRes, json: (obj) => { liveStatusPayload = obj; } };
-        handler({}, mRes);
+        liveStatusPromise = Promise.resolve(handler({}, mRes));
       }
     }
   };
   kanhaWs.mountV12121KanhaLiveStatusRoutes(mockApp);
+  if (liveStatusPromise) await liveStatusPromise;
   assert.ok(liveStatusPayload && liveStatusPayload.ok === true, 'live-status must return ok:true');
   assert.strictEqual(liveStatusPayload.wsPath, '/ws/kanha-live');
   assert.strictEqual(liveStatusPayload.toolsCount, 5);

@@ -23,8 +23,45 @@
  * ============================================================================
  */
 
+const http = require('http');
 const { WebSocketServer, WebSocket } = require('ws');
 const privacyKanhaV12115 = require('./samyak_v12115_privacy_firewall_and_kanha_engine');
+
+let cachedGcpMetaTokV12121 = { token: '', expMs: 0 };
+function fetchGcpMetadataAccessTokenV12121() {
+  if (cachedGcpMetaTokV12121.token && Date.now() < cachedGcpMetaTokV12121.expMs) {
+    return Promise.resolve(cachedGcpMetaTokV12121.token);
+  }
+  return new Promise((resolve) => {
+    try {
+      const req = http.get(
+        {
+          host: 'metadata.google.internal',
+          path: '/computeMetadata/v1/instance/service-accounts/default/token',
+          headers: { 'Metadata-Flavor': 'Google' },
+          timeout: 1200
+        },
+        (res) => {
+          if (res.statusCode !== 200) { res.resume(); return resolve(''); }
+          const chunks = [];
+          res.on('data', (d) => chunks.push(d));
+          res.on('end', () => {
+            try {
+              const j = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+              const tok = String((j && j.access_token) || '').trim();
+              if (tok) {
+                cachedGcpMetaTokV12121 = { token: tok, expMs: Date.now() + Math.min(45000, Math.max(5000, ((Number(j.expires_in) || 60) - 30) * 1000)) };
+              }
+              resolve(tok);
+            } catch (_eP) { resolve(''); }
+          });
+        }
+      );
+      req.on('timeout', () => { try { req.destroy(); } catch (_e) {} resolve(''); });
+      req.on('error', () => resolve(''));
+    } catch (_e) { resolve(''); }
+  });
+}
 
 const DEFAULT_LIVE_MODELS_V12121 = Object.freeze([
   process.env.GEMINI_KANHA_LIVE_MODEL || 'models/gemini-2.5-flash-native-audio-preview-12-2025',
@@ -627,20 +664,42 @@ function attachKanhaLiveWebSocketV12121(httpServer, deps = {}) {
 
     const sysPrompt = buildKanhaLiveSystemInstructionV12121(flags, viewer);
     const apiKey = cleanStr(process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '');
+    const projId = cleanStr(process.env.GOOGLE_CLOUD_PROJECT || process.env.GCLOUD_PROJECT || 'samyak-one-portal');
     let upstreamWs = null;
     let upstreamReady = false;
     let activeModel = '';
 
     const openUpstreamGeminiLive = async () => {
-      if (!apiKey || deps.disableUpstreamForTest) return false;
-      for (const modelName of DEFAULT_LIVE_MODELS_V12121) {
-        const wsUrl = `wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=${encodeURIComponent(apiKey)}`;
+      if (deps.disableUpstreamForTest) return false;
+      const gcpTok = apiKey ? '' : await fetchGcpMetadataAccessTokenV12121();
+      const candidates = apiKey
+        ? DEFAULT_LIVE_MODELS_V12121.map((modelName) => ({
+            wsUrl: `wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=${encodeURIComponent(apiKey)}`,
+            headers: {},
+            modelName
+          }))
+        : (gcpTok ? [
+            {
+              wsUrl: 'wss://us-central1-aiplatform.googleapis.com/ws/google.cloud.aiplatform.v1.LlmBidiService/BidiGenerateContent',
+              headers: { Authorization: `Bearer ${gcpTok}`, 'x-goog-user-project': projId },
+              modelName: `projects/${projId}/locations/us-central1/publishers/google/models/gemini-live-2.5-flash-native-audio`
+            },
+            {
+              wsUrl: 'wss://us-central1-aiplatform.googleapis.com/ws/google.cloud.aiplatform.v1beta1.LlmBidiService/BidiGenerateContent',
+              headers: { Authorization: `Bearer ${gcpTok}`, 'x-goog-user-project': projId },
+              modelName: `projects/${projId}/locations/us-central1/publishers/google/models/gemini-2.0-flash-live-preview-04-09`
+            }
+          ] : []);
+      if (!candidates.length) return false;
+      for (const cand of candidates) {
+        const wsUrl = cand.wsUrl;
+        const modelName = cand.modelName;
         const ok = await new Promise((resolve) => {
           let settled = false;
           const finish = (val) => { if (!settled) { settled = true; resolve(val); } };
           let candWs = null;
           try {
-            candWs = new WebSocket(wsUrl, { handshakeTimeout: 5500 });
+            candWs = new WebSocket(wsUrl, { headers: cand.headers || {}, handshakeTimeout: 5500 });
           } catch (_eNew) {
             return finish(false);
           }
@@ -900,16 +959,22 @@ function attachKanhaLiveWebSocketV12121(httpServer, deps = {}) {
 
 function mountV12121KanhaLiveStatusRoutes(app) {
   if (!app || typeof app.get !== 'function') return;
-  app.get('/api/v12121/kanha/live-status', (req, res) => {
+  app.get('/api/v12121/kanha/live-status', async (req, res) => {
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
     const apiKeyConfigured = Boolean(cleanStr(process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || ''));
+    const vertexAuthReady = apiKeyConfigured ? false : Boolean(await fetchGcpMetadataAccessTokenV12121());
+    const geminiLiveReady = Boolean(apiKeyConfigured || vertexAuthReady);
+    const projId = cleanStr(process.env.GOOGLE_CLOUD_PROJECT || process.env.GCLOUD_PROJECT || 'samyak-one-portal');
     return res.status(200).json({
       ok: true,
       version: 'v12.1.21-KANHA-V2',
       wsPath: '/ws/kanha-live',
-      liveModel: DEFAULT_LIVE_MODELS_V12121[0],
+      liveModel: apiKeyConfigured ? DEFAULT_LIVE_MODELS_V12121[0] : `projects/${projId}/locations/us-central1/publishers/google/models/gemini-live-2.5-flash-native-audio`,
       voice: 'Leda',
       apiKeyConfigured,
+      vertexAuthReady,
+      geminiLiveReady,
+      geminiLiveAuthMode: apiKeyConfigured ? 'GEMINI_API_KEY' : (vertexAuthReady ? 'VERTEX_AI_SERVICE_ACCOUNT' : 'FAST_REST_FALLBACK'),
       apiKeyExposedToClient: false,
       bargeInSupported: true,
       singleChannelAudioMutex: true,

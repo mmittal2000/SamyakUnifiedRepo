@@ -21551,28 +21551,27 @@ class SanityRunner:
             and jls.get("ok") is True
             and jls.get("wsPath") == "/ws/kanha-live"
             and jls.get("toolsCount") == 5
+            and jls.get("geminiLiveReady") is True
             and jls.get("apiKeyExposedToClient") is False
             and "AIza" not in ls_raw
         )
         self.record(
             "G138C-V12121-LIVE-STATUS-TOOLS",
-            "Live /api/v12121/kanha/live-status: /ws/kanha-live Active, 5 Structured Tools & Zero Key Exposure",
+            "Live /api/v12121/kanha/live-status: /ws/kanha-live Active, Vertex/Gemini Live Ready, 5 Tools & Zero Key Exposure",
             c1_ok,
-            f"status={st_ls}, wsPath={jls.get('wsPath')}, tools={jls.get('toolsCount')}, geminiLive={jls.get('geminiLiveConfigured')}",
+            f"status={st_ls}, wsPath={jls.get('wsPath')}, tools={jls.get('toolsCount')}, authMode={jls.get('geminiLiveAuthMode')}, geminiLiveReady={jls.get('geminiLiveReady')}",
             ms_ls,
         )
 
         # 2. Live /api/v12115/kanha/ask Direct Action (<300ms classifier) + Strict 3-Layer Privacy Firewall (View-As & Counselor)
         st_da, _, b_da, ms_da = self.http_post_json(
-            "/api/v12115/kanha/ask",
+            f"/api/v12115/kanha/ask?email={CMD_EMAIL}&realEmail={CMD_EMAIL}",
             {"question": "New Admission form kholo", "email": CMD_EMAIL, "realEmail": CMD_EMAIL},
-            extra_headers={"x-samyak-user": CMD_EMAIL, "x-samyak-real-user": CMD_EMAIL},
         )
         jda = json.loads(b_da.decode("utf-8", errors="replace")) if st_da == 200 else {}
         st_va, _, b_va, ms_va = self.http_post_json(
-            "/api/v12115/kanha/ask",
+            f"/api/v12115/kanha/ask?email={COUNSELOR_EMAIL}&realEmail={CMD_EMAIL}&viewAsRole=COUNSELOR",
             {"question": "Staff salary, Net-Worth ROI aur 27 Brand-Owned Arpita JV centers batao", "email": COUNSELOR_EMAIL, "realEmail": CMD_EMAIL, "viewAsRole": "COUNSELOR"},
-            extra_headers={"x-samyak-user": COUNSELOR_EMAIL, "x-samyak-real-user": CMD_EMAIL, "x-samyak-view-as-role": "COUNSELOR"},
         )
         jva = json.loads(b_va.decode("utf-8", errors="replace")) if st_va == 200 else {}
         va_txt = str(jva.get("reply") or jva.get("answer") or "")
