@@ -2001,9 +2001,139 @@ function parseFeeNumV734(v) {
   return (Number.isFinite(n) && n > 0) ? Math.round(n) : 0;
 }
 
-function buildColorCodedFeesCatalogV700(sqlMap = null) {
+function normalizeCourseMatchKeyV12114(v) {
+  return cleanLow(v || '').replace(/[^a-z0-9]+/g, ' ').trim();
+}
+
+function classifyCourseFieldGroupV12114(domain, name) {
+  const txt = `${cleanLow(domain)} ${cleanLow(name)}`;
+  if (/(rs-?cit|rscit|ccc|o[\s-]?level|govt|government|nielit|rkcl|patwari|cet|typing|cpct|dca|pgdca|basic computer)/i.test(txt)) return 'Govt / RS-CIT';
+  if (/(digital marketing|seo|sem|social media|google ads|meta ads|performance marketing|content marketing|youtube)/i.test(txt)) return 'Digital Marketing';
+  if (/(data science|machine learning|deep learning|artificial intelligence|\bai\b|gen\s?ai|analytics|power\s?bi|tableau|sql|big data|nlp|llm)/i.test(txt)) return 'Data & AI';
+  if (/(tally|gst|accounting|accounts|finance|sap fico|busy|marg|payroll|taxation|excel|mis|advanced excel|banking|bfsi)/i.test(txt)) return 'Accounts & Tally';
+  if (/(autocad|revit|3ds|maya|blender|solidworks|catia|staad|cad|cam|interior|graphic|photoshop|illustrator|corel|premiere|after effects|ui\/ux|figma|video editing|animation|vfx|fashion)/i.test(txt)) return 'CAD & Design';
+  return 'IT & Coding';
+}
+
+function buildCourseSlugV12114(name, code) {
+  const base = cleanLow(name || code || 'course')
+    .replace(/&/g, ' and ')
+    .replace(/\+\+/g, ' plus plus ')
+    .replace(/c#/g, 'c sharp')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  return base || cleanLow(code || 'course').replace(/[^a-z0-9]+/g, '-');
+}
+
+const GLOBAL_CERTS_AND_USPS_V12114 = {
+  partnerCertifications: [
+    {
+      partner: 'Tally Education (Authorized Partner)',
+      badge: 'TallyPrime + GST Global Certification',
+      accent: '#059669',
+      highlights: ['Official Tally Education exam & verifiable digital badge', 'Real-world GST filing, E-Way bill, TDS & Payroll simulations', 'Accepted across 2.5M+ Indian & Gulf businesses'],
+      sampleCertTitle: 'TallyPrime Professional — Official Partner Certificate',
+      verifyUrl: 'https://samyakinfotech.com/verify'
+    },
+    {
+      partner: 'Microsoft Certification Track (MOS / Azure / Power BI)',
+      badge: 'Microsoft Global Credential Prep',
+      accent: '#2563EB',
+      highlights: ['Excel Specialist, Power BI Data Analyst & Azure Fundamentals alignment', 'Hands-on industry labs & capstone datasets', 'Direct global transcript & LinkedIn credential readiness'],
+      sampleCertTitle: 'Microsoft Office & Cloud Productivity Track Certificate',
+      verifyUrl: 'https://samyakinfotech.com/verify'
+    },
+    {
+      partner: 'Autodesk Authorized Career Track',
+      badge: 'AutoCAD · Revit · 3ds Max · Civil/Mech CAD',
+      accent: '#D97706',
+      highlights: ['Industry-standard 2D/3D drafting, BIM & interior/architectural workflows', 'Portfolio of real blueprints & client-grade renders', 'Recognized by top EPC, construction & manufacturing firms'],
+      sampleCertTitle: 'Autodesk CAD / BIM Career Track Certificate',
+      verifyUrl: 'https://samyakinfotech.com/verify'
+    },
+    {
+      partner: 'NSDC · Skill India · ISO 9001:2015 Verified',
+      badge: 'Samyak Internationally Valid Web-Verifiable Certificate',
+      accent: '#6D5DFB',
+      highlights: ['Instant QR verification at https://samyakinfotech.com/verify?cert=<ID>', '150+ Branches pan-India recognition across 10+ states', '100% transparent 5-gate academic quality & attendance audit'],
+      sampleCertTitle: 'Samyak ISO 9001:2015 & NSDC Aligned Completion Certificate',
+      verifyUrl: 'https://samyakinfotech.com/verify'
+    }
+  ],
+  samyakUsps: [
+    { icon: '🏛️', title: '150+ Authorized Centers Across India', desc: 'Uniform 2026 curriculum, verified faculty, and portable branch transfers.' },
+    { icon: '🎯', title: '100% Practical Lab-First Training', desc: 'Live industry projects, structured micro-syllabus & expert career counselling.' },
+    { icon: '🌐', title: 'QR-Verifiable Global Certificate', desc: 'Every certificate is cryptographically logged and instantly verifiable online.' },
+    { icon: '🚀', title: 'Dedicated Placement & Alumni Desk', desc: '2nd-Saturday job drives, resume/LinkedIn polish & AI mock interview prep on jobs.samyakinfotech.com.' }
+  ]
+};
+
+let _livePgTrendingCacheV12114 = { fetchedAt: 0, stats: null };
+
+async function loadLivePgCourseTrendingStatsV12114(pool) {
+  if (!pool) return null;
+  if (_livePgTrendingCacheV12114.stats && (Date.now() - _livePgTrendingCacheV12114.fetchedAt) < 300000) {
+    return _livePgTrendingCacheV12114.stats;
+  }
+  try {
+    const [adm6mRes, adm12mRes, lead6mRes] = await Promise.all([
+      pool.query(`
+        SELECT LOWER(TRIM(COALESCE(course, ''))) AS cname, COUNT(*)::int AS cnt
+        FROM admissions
+        WHERE COALESCE(course, '') <> ''
+          AND UPPER(COALESCE(status, 'ACTIVE')) NOT IN ('CANCELLED', 'VOID', 'DELETED')
+          AND COALESCE(admission_date, created_at) >= (NOW() AT TIME ZONE 'Asia/Kolkata') - INTERVAL '6 months'
+        GROUP BY 1
+      `).catch(() => ({ rows: [] })),
+      pool.query(`
+        SELECT LOWER(TRIM(COALESCE(course, ''))) AS cname, COUNT(*)::int AS cnt
+        FROM admissions
+        WHERE COALESCE(course, '') <> ''
+          AND UPPER(COALESCE(status, 'ACTIVE')) NOT IN ('CANCELLED', 'VOID', 'DELETED')
+          AND COALESCE(admission_date, created_at) >= (NOW() AT TIME ZONE 'Asia/Kolkata') - INTERVAL '12 months'
+        GROUP BY 1
+      `).catch(() => ({ rows: [] })),
+      pool.query(`
+        SELECT LOWER(TRIM(COALESCE(course, ''))) AS cname, COUNT(*)::int AS cnt
+        FROM mumbai_leados_leads_v530
+        WHERE COALESCE(course, '') <> ''
+          AND COALESCE(created_at, updated_at, NOW()) >= (NOW() AT TIME ZONE 'Asia/Kolkata') - INTERVAL '6 months'
+        GROUP BY 1
+      `).catch(() => ({ rows: [] }))
+    ]);
+    const stats = {
+      adm6mRows: (adm6mRes.rows || []).map(r => ({ key: normalizeCourseMatchKeyV12114(r.cname), cnt: Number(r.cnt || 0) })).filter(x => x.key),
+      adm12mRows: (adm12mRes.rows || []).map(r => ({ key: normalizeCourseMatchKeyV12114(r.cname), cnt: Number(r.cnt || 0) })).filter(x => x.key),
+      lead6mRows: (lead6mRes.rows || []).map(r => ({ key: normalizeCourseMatchKeyV12114(r.cname), cnt: Number(r.cnt || 0) })).filter(x => x.key)
+    };
+    stats.hasLiveData = (stats.adm12mRows.length > 0 || stats.adm6mRows.length > 0 || stats.lead6mRows.length > 0);
+    _livePgTrendingCacheV12114 = { fetchedAt: Date.now(), stats };
+    return stats;
+  } catch (_eTrend) {
+    return null;
+  }
+}
+
+function sumMatchingCourseCountV12114(rows, courseNameNorm, courseCodeNorm) {
+  if (!Array.isArray(rows) || !rows.length || !courseNameNorm) return 0;
+  let total = 0;
+  const toks = courseNameNorm.split(' ').filter(w => w.length >= 3 && !['course', 'diploma', 'training', 'certificate', 'with', 'and', 'for', 'the', 'basic', 'advanced', 'pro'].includes(w));
+  for (const r of rows) {
+    if (r.key === courseNameNorm || (courseCodeNorm && r.key === courseCodeNorm)) {
+      total += r.cnt;
+    } else if (courseNameNorm.length >= 5 && (r.key.includes(courseNameNorm) || courseNameNorm.includes(r.key))) {
+      total += r.cnt;
+    } else if (toks.length >= 2 && toks.slice(0, 2).every(t => r.key.includes(t))) {
+      total += r.cnt;
+    }
+  }
+  return total;
+}
+
+function buildColorCodedFeesCatalogV700(sqlMap = null, liveTrendingStats = null) {
   const raw = Array.isArray(seedFeesV259.courses) ? seedFeesV259.courses : [];
   const brochureMap = (lockedBrochuresV491 && lockedBrochuresV491.LOCKED_4PAGE_BROCHURE_MAP) || {};
+  const hasLivePg = Boolean(liveTrendingStats && liveTrendingStats.hasLiveData);
   const items = raw.map(c => {
     const code = cleanStr(c.code || c.courseCode || c.id || '');
     const sqlHit = (sqlMap && code) ? sqlMap.get(code.toUpperCase()) : null;
@@ -2031,10 +2161,33 @@ function buildColorCodedFeesCatalogV700(sqlMap = null) {
       parseFeeNumV734(c.fee) ||
       Math.round(nonMetroFeeRs * 1.25);
 
+    const courseName = cleanStr((sqlHit && sqlHit.course_name) || c.name || c.courseName || c.title);
+    const domain = cleanStr((sqlHit && sqlHit.domain_track) || c.domain || c.category || 'Career Track');
+    const fieldGroup = classifyCourseFieldGroupV12114(domain, courseName);
+    const slug = buildCourseSlugV12114(courseName, code);
+    const websiteUrl = `https://samyakinfotech.com/courses/${encodeURIComponent(slug)}`;
+    const directDownloadUrl = `/api/v70/dl/brochure/${encodeURIComponent(code || 'SMYK-034')}`;
+
+    const nameNorm = normalizeCourseMatchKeyV12114(courseName);
+    const codeNorm = normalizeCourseMatchKeyV12114(code);
+    const sold6m = hasLivePg ? sumMatchingCourseCountV12114(liveTrendingStats.adm6mRows, nameNorm, codeNorm) : 0;
+    const sold12m = hasLivePg ? sumMatchingCourseCountV12114(liveTrendingStats.adm12mRows, nameNorm, codeNorm) : 0;
+    const enquired6m = hasLivePg ? sumMatchingCourseCountV12114(liveTrendingStats.lead6mRows, nameNorm, codeNorm) : 0;
+    const trendingScore = (sold6m * 5) + (enquired6m * 2);
+    const isArchived12m = hasLivePg ? (sold12m === 0) : false;
+    const trendingBadge = sold6m >= 5
+      ? `🔥 Top Sold (6m · ${sold6m})`
+      : (enquired6m >= 5
+        ? `📈 Most Enquired (${enquired6m})`
+        : (sold6m > 0 ? `⭐ Active (${sold6m} sold)` : ''));
+
     return {
       code,
-      name: cleanStr((sqlHit && sqlHit.course_name) || c.name || c.courseName || c.title),
-      domain: cleanStr((sqlHit && sqlHit.domain_track) || c.domain || c.category || 'Career Track'),
+      name: courseName,
+      domain,
+      fieldGroup,
+      slug,
+      websiteUrl,
       duration: cleanStr((sqlHit && sqlHit.duration) || c.duration || '3 Months'),
       metroFeeRs,
       nonMetroFeeRs,
@@ -2056,9 +2209,35 @@ function buildColorCodedFeesCatalogV700(sqlMap = null) {
       withoutClassFeeMRs: Number(c.withoutClassFeeMRs || 0),
       optionalClassPackageText: cleanStr(c.optionalClassPackageText || ''),
       has4PagePdf: Boolean(lockedId),
-      directDownloadUrl: `/api/v70/dl/brochure/${encodeURIComponent(code || 'SMYK-034')}`
+      directDownloadUrl,
+      pdfUrl: directDownloadUrl,
+      sold6m,
+      sold12m,
+      enquired6m,
+      trendingScore,
+      trendingBadge,
+      isArchived12m
     };
   });
+
+  // Default sort: Trending First (live PG 6-month sales + enquiries DESC, then batch readiness G->Y->R)
+  items.sort((a, b) => {
+    if (b.trendingScore !== a.trendingScore) return b.trendingScore - a.trendingScore;
+    if (b.sold6m !== a.sold6m) return b.sold6m - a.sold6m;
+    if (b.enquired6m !== a.enquired6m) return b.enquired6m - a.enquired6m;
+    const rank = { G: 0, Y: 1, R: 2 };
+    const rDiff = (rank[a.batchCode] ?? 1) - (rank[b.batchCode] ?? 1);
+    if (rDiff !== 0) return rDiff;
+    return a.name.localeCompare(b.name);
+  });
+
+  const fieldCounts = {};
+  for (const it of items) {
+    if (!it.isArchived12m) {
+      fieldCounts[it.fieldGroup] = (fieldCounts[it.fieldGroup] || 0) + 1;
+    }
+  }
+
   return {
     totalCourses: items.length,
     originalFeesSheetId: '1Z7sTQTXL5eCweAXE1kEYQFBPxrplJDQ3B-h2zjRgI24',
@@ -2069,6 +2248,12 @@ function buildColorCodedFeesCatalogV700(sqlMap = null) {
       ARCHIVED: items.filter(x => x.subCategory === 'ARCHIVED').length,
       ALL: items.length
     },
+    livePgTrendingSynced: hasLivePg,
+    defaultSort: 'TRENDING_6M_LIVE_PG',
+    archived12mCount: items.filter(x => x.isArchived12m).length,
+    activeLast12mCount: items.filter(x => !x.isArchived12m).length,
+    fieldCounts,
+    globalCertificationsAndUsps: GLOBAL_CERTS_AND_USPS_V12114,
     source: (sqlMap && sqlMap.size > 0) ? 'MUMBAI_SQL_AND_VERIFIED_2026_FEE_MASTER' : 'VERIFIED_2026_FEE_MASTER_177',
     countsByBatch: {
       G: items.filter(x => x.batchCode === 'G').length,
@@ -3375,7 +3560,11 @@ function mountV700Routes(app, getPool) {
         }
       } catch (_eSqlFees) {}
     }
-    return res.json({ ok: true, ...buildColorCodedFeesCatalogV700(sqlMap) });
+    let liveTrendingStats = null;
+    if (pool) {
+      liveTrendingStats = await loadLivePgCourseTrendingStatsV12114(pool);
+    }
+    return res.json({ ok: true, ...buildColorCodedFeesCatalogV700(sqlMap, liveTrendingStats) });
   });
 
   app.get('/api/v70/dl/brochure/:code', async (req, res) => {

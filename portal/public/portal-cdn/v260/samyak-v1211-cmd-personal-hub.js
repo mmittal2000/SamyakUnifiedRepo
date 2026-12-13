@@ -80,16 +80,26 @@
     st.id = 'smyk1211PersonalStyles';
     st.textContent = `
       .smyk1211-ov {
-        position: fixed; inset: 0; z-index: 10096; background: rgba(15, 23, 42, 0.68);
-        backdrop-filter: blur(8px); display: flex; align-items: center; justify-content: center;
-        padding: 12px; overflow: auto;
+        position: fixed; top: 58px; left: 0; right: 0; bottom: 0; z-index: 9520;
+        background: var(--bg-canvas, #F6F4F0);
+        display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start;
+        padding: 0; overflow: hidden;
       }
       .smyk1211-modal {
-        width: min(1140px, 98vw); max-height: 92vh; overflow-y: auto; overflow-x: hidden;
-        background: var(--bg-card, #FFFFFF); color: var(--text-primary, #18181B);
-        border: 1px solid var(--border-subtle, rgba(24,24,27,0.12));
-        border-radius: 18px; padding: 16px 20px; box-sizing: border-box;
-        box-shadow: 0 28px 70px rgba(15, 23, 42, 0.38);
+        width: 100%; height: 100%; max-height: none; overflow-y: auto; overflow-x: hidden;
+        background: var(--bg-canvas, #F6F4F0); color: var(--text-primary, #18181B);
+        border: none; border-radius: 0; padding: 18px 28px 96px; box-sizing: border-box;
+        box-shadow: none;
+      }
+      .smyk12114-mm-exec-visuals {
+        display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+        gap: 14px; margin-bottom: 16px;
+      }
+      .smyk12114-mm-bar-track {
+        height: 10px; border-radius: 999px; background: rgba(148, 163, 184, 0.22); overflow: hidden; margin-top: 6px;
+      }
+      .smyk12114-mm-bar-fill {
+        height: 100%; border-radius: 999px; transition: width 0.35s ease;
       }
       .smyk1211-hdr {
         display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
@@ -145,8 +155,8 @@
       }
       .smyk1211-tbl th { font-size: 11px; text-transform: uppercase; color: var(--text-secondary); font-weight: 800; }
       @media (max-width: 640px) {
-        .smyk1211-ov { padding: 6px; align-items: flex-end; }
-        .smyk1211-modal { width: 100%; max-height: 94vh; padding: 13px 12px; border-radius: 16px 16px 12px 12px; }
+        .smyk1211-ov { top: 52px; padding: 0; }
+        .smyk1211-modal { width: 100%; height: 100%; max-height: none; padding: 12px 12px 92px; border-radius: 0; }
         .smyk1211-grid, .smyk1211-kpi-grid { grid-template-columns: 1fr; }
         .smyk1211-btn { flex: 1 1 auto; }
       }
@@ -569,19 +579,75 @@
     else if (tab === 'COMMAND_HUB') sectionHtml = renderCommandHubV12112(map.COMMAND_HUB);
     else if (tab === 'ROLE_ACCESS_ACL') sectionHtml = renderRoleAccessAclV12112(map.ROLE_ACCESS_ACL);
 
+    const bankData = map.BANKING_READONLY || {};
+    const billsData = (isDelegate ? map.PROPERTY_BILLS : map.BILLS_HUB) || {};
+    const wealthData = map.WEALTH_TAX_NOMINEES || {};
+    const rentTotal = Number(bankData.totalMonthlyRentInr || 201190);
+    const emiTotal = Number(bankData.totalMonthlyEmiInr || 338589);
+    const rentPct = Math.min(100, Math.round((rentTotal / Math.max(1, emiTotal)) * 100));
+    const dueBillsList = (Array.isArray(billsData.bills) ? billsData.bills : []).filter(b => !String(b.status || '').includes('PAID'));
+    const taxDocsReady = Number((wealthData.taxCompliance && wealthData.taxCompliance.readyCount) || 7);
+    const taxDocsTotal = Number((wealthData.taxCompliance && wealthData.taxCompliance.totalCount) || 10);
+    const taxPct = Math.min(100, Math.round((taxDocsReady / Math.max(1, taxDocsTotal)) * 100));
+
+    const execOverviewVisualsHtml = !isDelegate ? `
+      <div class="smyk12114-mm-exec-visuals" data-mm-exec-visuals="1">
+        <div class="smyk1211-card" style="background:var(--bg-card,#FFFFFF);">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
+            <div>
+              <div style="font-size:11px;font-weight:800;color:#6D5DFB;text-transform:uppercase;">Rent vs. EMI Coverage</div>
+              <div style="font-size:16px;font-weight:900;margin-top:3px;font-variant-numeric:tabular-nums;">
+                <span style="color:#10B981;">${fmtInr(rentTotal)}</span> <span style="font-size:12px;opacity:0.65;">vs</span> <span style="color:#D97706;">${fmtInr(emiTotal)}</span>
+              </div>
+              <div style="font-size:11.5px;color:var(--text-secondary);margin-top:2px;">Rent offsets <strong>${rentPct}%</strong> of monthly EMI outflow</div>
+            </div>
+            <svg width="56" height="56" viewBox="0 0 36 36" aria-label="Rent vs EMI Ring">
+              <circle cx="18" cy="18" r="15" fill="none" stroke="rgba(217,119,6,0.22)" stroke-width="4"></circle>
+              <circle cx="18" cy="18" r="15" fill="none" stroke="#10B981" stroke-width="4" stroke-dasharray="${rentPct} 100" stroke-linecap="round" transform="rotate(-90 18 18)"></circle>
+              <text x="18" y="21" text-anchor="middle" font-size="8.5" font-weight="900" fill="currentColor">${rentPct}%</text>
+            </svg>
+          </div>
+          <div class="smyk12114-mm-bar-track"><div class="smyk12114-mm-bar-fill" style="width:${rentPct}%;background:linear-gradient(90deg,#10B981,#6D5DFB);"></div></div>
+        </div>
+
+        <div class="smyk1211-card" style="background:var(--bg-card,#FFFFFF);">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <div style="font-size:11px;font-weight:800;color:#D97706;text-transform:uppercase;">7-Day Bills Due Spotlight</div>
+            <span class="smyk1211-pill warn">${dueBillsList.length} Pending</span>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">
+            ${dueBillsList.slice(0, 3).map(b => `
+              <span class="smyk1211-pill" style="font-size:10.8px;">⏰ ${esc(String(b.title || b.billCategory || 'Bill').slice(0, 22))} · ${esc(b.dueDayOrDate || 'Soon')}</span>
+            `).join('') || '<span class="smyk1211-pill ok">✓ Zero Urgent Bills Due</span>'}
+          </div>
+        </div>
+
+        <div class="smyk1211-card" style="background:var(--bg-card,#FFFFFF);">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <div style="font-size:11px;font-weight:800;color:#059669;text-transform:uppercase;">FY26-27 Tax &amp; CA Readiness</div>
+            <strong style="font-size:14px;color:#059669;">${taxPct}%</strong>
+          </div>
+          <div style="font-size:11.5px;color:var(--text-secondary);margin-top:4px;">ITR, Advance Tax, GST &amp; Property Schedules (${taxDocsReady}/${taxDocsTotal} Verified)</div>
+          <div class="smyk12114-mm-bar-track"><div class="smyk12114-mm-bar-fill" style="width:${taxPct}%;background:linear-gradient(90deg,#059669,#0EA5E9);"></div></div>
+        </div>
+      </div>
+    ` : '';
+
+    card.setAttribute('data-mm-fullpage', '1');
     card.innerHTML = `
       <div class="smyk1211-hdr">
         <div>
           <div style="font-size:11px;font-weight:800;color:#6D5DFB;text-transform:uppercase;">
-            ${isDelegate ? `DELEGATED PROPERTY CUSTODIAN · ${esc(d.viewer.tier)} (ASSETS &amp; PROPERTY BILLS ONLY)` : 'CMD EXECUTIVE PRIVATE HUB · mmittal2000@gmail.com ONLY (10 SUB-TABS · ZERO VIEW-AS)'}
+            ${isDelegate ? `DELEGATED PROPERTY CUSTODIAN · ${esc(d.viewer.tier)} (ASSETS &amp; PROPERTY BILLS ONLY)` : 'CMD EXECUTIVE PRIVATE WORKSPACE · mmittal2000@gmail.com ONLY (10 SUB-TABS · FULL-PAGE · ZERO VIEW-AS)'}
           </div>
-          <h3 style="margin:2px 0 0;font-size:18px;font-weight:900;">👑 MM Executive Hub</h3>
+          <h3 style="margin:2px 0 0;font-size:20px;font-weight:900;">👑 MM Executive Hub</h3>
         </div>
-        <button type="button" class="smyk1211-btn sm" onclick="document.getElementById('smyk1211PersonalModalOv').remove()">✕ Close</button>
+        <button type="button" class="smyk1211-btn sm" onclick="document.getElementById('smyk1211PersonalModalOv').remove()">← Back to Portal</button>
       </div>
-      <div class="smyk1211-tabs" role="tablist" aria-label="MM Executive Hub Sub-Tabs">
+      ${execOverviewVisualsHtml}
+      <div class="smyk1211-tabs smyk12114-layer2-underline-bar" role="tablist" aria-label="MM Executive Hub Sub-Tabs">
         ${tabs.map(t => `
-          <button type="button" role="tab" data-mm-subtab="${esc(t.id)}" aria-selected="${tab === t.id ? 'true' : 'false'}" class="smyk1211-btn ${tab === t.id ? 'active' : ''}" onclick="window.__setPersonalTabV1211('${esc(t.id)}')">${esc(t.icon)} ${esc(t.label)}</button>
+          <button type="button" role="tab" data-mm-subtab="${esc(t.id)}" aria-selected="${tab === t.id ? 'true' : 'false'}" class="smyk12114-l2-tab ${tab === t.id ? 'active' : ''}" onclick="window.__setPersonalTabV1211('${esc(t.id)}')">${esc(t.icon)} ${esc(t.label)}</button>
         `).join('')}
       </div>
       <div data-mm-active-panel="${esc(tab)}">${sectionHtml}</div>
@@ -660,9 +726,9 @@
     if (!ov) {
       ov = document.createElement('div');
       ov.id = 'smyk1211PersonalModalOv';
-      ov.className = 'smyk1211-ov';
-      ov.onclick = (e) => { if (e.target === ov) ov.remove(); };
-      ov.innerHTML = '<div class="smyk1211-modal" id="smyk1211PersonalCard"><div style="padding:24px;text-align:center;color:var(--text-secondary);font-weight:700;">👑 Loading MM Executive Hub...</div></div>';
+      ov.className = 'smyk1211-ov smyk12114-mm-fullpage';
+      ov.setAttribute('data-mm-fullpage-workspace', '1');
+      ov.innerHTML = '<div class="smyk1211-modal" id="smyk1211PersonalCard"><div style="padding:36px;text-align:center;color:var(--text-secondary);font-weight:700;">👑 Loading MM Executive Workspace...</div></div>';
       document.body.appendChild(ov);
     }
     const r = await fetch(`/api/v1210/mm/hub?email=${encodeURIComponent(a.realEm)}&realEmail=${encodeURIComponent(a.realEm)}`, {

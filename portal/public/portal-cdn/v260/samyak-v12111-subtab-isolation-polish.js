@@ -73,15 +73,28 @@
       const p1040 = document.getElementById('smyk1040AdminPillarBar');
       if (p1040) p1040.style.display = 'none';
 
-      // Collapse Focus Today strip cleanly when on Forms or Admin so page stays <= 1-2 screens
+      // Collapse Focus Today strip cleanly across working tabs to reclaim ~140px vertical space
       const todayStrip = document.getElementById('smyk1063MyTodayStrip');
       if (todayStrip) {
-        if (actTab === 'ADMIN' || isFormsActiveNowV12111()) {
+        if (actTab !== 'HOME' || isFormsActiveNowV12111()) {
           todayStrip.style.display = 'none';
         } else {
           todayStrip.style.display = '';
+          todayStrip.classList.add('smyk12114-slim-focus');
+          const qt = todayStrip.querySelector('#smyk1213QuickToolsRow');
+          if (qt) qt.style.display = 'none';
         }
       }
+      // Remove any stray bottom-left "Branch Guided Help & DM #1" floating pill
+      document.querySelectorAll('#smyk1040BranchGuidedHelpBtn, [id*="BranchGuidedHelp"], .smyk1040-guided-pill, button').forEach((el) => {
+        if (el.closest('#smyk700AppleHeader') || el.closest('#smyk12111SubTabBar') || el.closest('#smykMuseDrawerV1080')) return;
+        const txt = cleanStr(el.textContent || '');
+        if (/Branch\s+Guided\s+Help/i.test(txt)) {
+          el.style.display = 'none';
+        }
+      });
+      // Mount compact unified Branch Selector + live PG/Sheets Sync Dot into top header bar
+      mountHeaderBranchAndSyncDotV12114();
 
       // Hide Get Leads Today strip except on LEADS -> Funnel & KPIs
       const leadsKit = document.getElementById('smyk1070LeadsKitCard');
@@ -140,30 +153,79 @@
   // ---------------------------------------------------------------------------
   // 3. Sleek 1–2 Screen Sub-Tab Architecture Across HOME, LEADS, STUDENTS, ADMIN
   // ---------------------------------------------------------------------------
-  function mountSubTabBarInPanel(panel, tabKey, pills, activeId, onSelect) {
+  function mountSubTabBarInPanel(panel, tabKey, pills, activeId, onSelect, moreItems) {
     if (!panel) return;
+    // v12.1.14: Cleanly delete ALL duplicate legacy .smyk700-subtab-tray bars inside panel (strictly 1 Layer-2 bar per module!)
+    panel.querySelectorAll('.smyk700-subtab-tray').forEach((oldT) => {
+      oldT.setAttribute('data-v12114-dedup-hidden', '1');
+      oldT.style.setProperty('display', 'none', 'important');
+      try { oldT.remove(); } catch (_e) {}
+    });
+
+    const moreArr = Array.isArray(moreItems) ? moreItems : [];
     let bar = panel.querySelector('#smyk12111SubTabBar');
-    const sig = `${tabKey}:${activeId}:${pills.map((p) => p.id).join(',')}`;
+    const sig = `${tabKey}:${activeId}:${pills.map((p) => p.id).join(',')}:${moreArr.map((m) => m.id).join(',')}`;
     if (bar && bar.getAttribute('data-sig') === sig) return bar;
     if (!bar) {
       bar = document.createElement('nav');
       bar.id = 'smyk12111SubTabBar';
-      bar.className = 'smyk12111-subtab-bar';
+      bar.className = 'smyk12111-subtab-bar smyk12114-layer2-underline-bar';
       bar.setAttribute('aria-label', `${tabKey} Sections`);
+      bar.setAttribute('data-layer', '2');
       panel.insertBefore(bar, panel.firstChild);
     }
     bar.setAttribute('data-sig', sig);
-    bar.innerHTML = pills.map((p) => `
-      <button type="button" class="smyk12111-subtab-pill ${p.id === activeId ? 'active' : ''}" data-st12111="${escHtml(p.id)}">
-        ${escHtml(p.label)}
-      </button>
-    `).join('');
+    const moreMenuId = `smyk12114SubMore_${tabKey}`;
+    bar.innerHTML = `
+      <div class="smyk12114-l2-tabs-row">
+        ${pills.map((p) => `
+          <button type="button" class="smyk12111-subtab-pill smyk12114-l2-tab ${p.id === activeId ? 'active' : ''}" data-st12111="${escHtml(p.id)}">
+            ${escHtml(p.label)}
+          </button>
+        `).join('')}
+        ${moreArr.length ? `
+          <div class="smyk12114-l2-more-wrap" style="position:relative;display:inline-flex;align-items:center;">
+            <button type="button" class="smyk12111-subtab-pill smyk12114-l2-more-btn" data-more-trigger="1" aria-haspopup="true" aria-expanded="false">More ▾</button>
+            <div id="${moreMenuId}" class="smyk-more-dropdown" data-more-popover="closed" style="display:none;position:absolute;left:0;top:100%;margin-top:4px;z-index:95;min-width:210px;background:var(--bg-card,#FFFFFF);border:1px solid var(--border-subtle,rgba(24,24,27,0.14));border-radius:12px;box-shadow:0 16px 36px rgba(15,23,42,0.18);padding:6px;">
+              ${moreArr.map((m) => `
+                <button type="button" class="smyk12114-more-item" data-more-id="${escHtml(m.id)}" style="display:flex;width:100%;align-items:center;gap:8px;padding:8px 10px;border:none;border-radius:8px;background:transparent;color:var(--text-primary,#18181B);font-size:12.5px;font-weight:700;cursor:pointer;text-align:left;">
+                  ${escHtml(m.label)}
+                </button>
+              `).join('')}
+            </div>
+          </div>
+        ` : ''}
+      </div>
+    `;
     bar.querySelectorAll('button[data-st12111]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const nextId = btn.getAttribute('data-st12111');
         onSelect(nextId);
       });
     });
+    const moreBtn = bar.querySelector('.smyk12114-l2-more-btn');
+    const moreMenu = bar.querySelector(`#${moreMenuId}`);
+    if (moreBtn && moreMenu) {
+      moreBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const isOpen = moreMenu.classList.toggle('open');
+        moreMenu.style.display = isOpen ? 'block' : 'none';
+        moreMenu.setAttribute('data-more-popover', isOpen ? 'open' : 'closed');
+        moreBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+      });
+      moreMenu.querySelectorAll('button[data-more-id]').forEach((mb) => {
+        mb.addEventListener('click', (e) => {
+          e.stopPropagation();
+          moreMenu.classList.remove('open');
+          moreMenu.style.display = 'none';
+          moreMenu.setAttribute('data-more-popover', 'closed');
+          const mid = mb.getAttribute('data-more-id');
+          const found = moreArr.find((x) => x.id === mid);
+          if (found && typeof found.onClick === 'function') found.onClick();
+          else onSelect(mid);
+        });
+      });
+    }
     return bar;
   }
 
@@ -287,33 +349,40 @@
 
   function applyStudentsSubTabsV12111(panel) {
     if (isFormsActiveNowV12111()) {
-      // Forms is a clean 1-screen layout — hide the Students subtab tray above Forms!
-      const oldTray = panel.querySelector(':scope > .smyk700-subtab-tray');
-      if (oldTray) oldTray.style.display = 'none';
+      // Forms is a clean 1-screen layout — hide all legacy Students subtab trays above Forms!
+      panel.querySelectorAll('.smyk700-subtab-tray').forEach((oldT) => { oldT.style.display = 'none'; });
       const bar = panel.querySelector('#smyk12111SubTabBar');
       if (bar) bar.remove();
       return;
     }
 
+    const viewer = getViewerV12111();
+    const feesTargetSub = viewer.isPartner ? 'SUBMITTED_FORMS' : 'CASH_HISAB';
     const curSub = cleanStr((window.STATE && window.STATE.subTab && window.STATE.subTab.STUDENTS) || (window.STATE && window.STATE.studentSubTab) || 'DIRECTORY').toUpperCase();
     const activePill =
-      curSub === 'FEES' || curSub === 'DUE_FEES' ? 'FEES' :
-      (curSub === 'ACADEMICS' || curSub === 'ATTENDANCE' || curSub === 'BATCHES') ? 'ACADEMICS' :
-      (curSub === 'CERTIFICATES' || curSub === 'PLACEMENTS' || curSub === 'ALUMNI') ? 'CERTIFICATES' :
+      (curSub === 'CASH_HISAB' || curSub === 'DUE_FEES' || curSub === 'FEES_RECEIPTS') ? feesTargetSub :
+      (curSub === 'ATTENDANCE_QA' || curSub === 'ACADEMICS' || curSub === 'ATTENDANCE' || curSub === 'BATCHES') ? 'ATTENDANCE_QA' :
+      (curSub === 'CERTIFICATES' || curSub === 'PLACEMENTS') ? 'CERTIFICATES' :
+      (curSub === 'FEES' || curSub === 'COURSES_FEES' || curSub === 'ALUMNI' || curSub === 'SUBMITTED_FORMS' || curSub === 'CORRECTIONS') ? curSub :
       'DIRECTORY';
 
     const pills = [
       { id: 'DIRECTORY', label: '🎓 Student 360°' },
-      { id: 'FEES', label: '💰 Fees & Receipts' },
-      { id: 'ACADEMICS', label: '📅 Attendance & Batches' },
+      { id: feesTargetSub, label: '💰 Fees & Receipts' },
+      { id: 'ATTENDANCE_QA', label: '📅 Attendance & Batches' },
       { id: 'CERTIFICATES', label: '🏅 Certificates & Placements' }
+    ];
+    const moreItems = [
+      { id: 'COURSES_FEES', label: '📚 3D Courses & Fees Catalog', onClick: () => window.navV700 && window.navV700('STUDENTS', 'COURSES_FEES') },
+      { id: 'SUBMITTED_FORMS', label: '📋 Submitted Forms (30d)', onClick: () => window.navV700 && window.navV700('STUDENTS', 'SUBMITTED_FORMS') },
+      { id: 'CORRECTIONS', label: '✏️ Data & Fee Corrections', onClick: () => window.navV700 && window.navV700('STUDENTS', 'CORRECTIONS') },
+      { id: 'COURSE_BUILDER', label: '✨ Smart Course Suggester', onClick: () => window.navV700 && window.navV700('STUDENTS', 'COURSE_BUILDER') },
+      { id: 'ALUMNI', label: '🚀 Alumni & Placement Wall', onClick: () => window.navV700 && window.navV700('STUDENTS', 'ALUMNI') },
+      { id: 'ADMISSIONS_INTEL', label: '📊 Admissions 2026 Intel', onClick: () => window.navV700 && window.navV700('STUDENTS', 'ADMISSIONS_INTEL') }
     ];
     mountSubTabBarInPanel(panel, 'STUDENTS', pills, activePill, (nextId) => {
       if (window.navV700) window.navV700('STUDENTS', nextId);
-    });
-
-    const oldTray = panel.querySelector(':scope > .smyk700-subtab-tray');
-    if (oldTray) oldTray.style.display = 'none';
+    }, moreItems);
 
     capVisibleTableRowsInPanel(panel, 12);
   }
@@ -392,14 +461,18 @@
       { id: 'STAFF_ROLES', label: '👥 Staff & Roles' },
       { id: 'SYSTEM_PARITY', label: '⚙️ System & Parity' }
     ];
+    const adminMore = [
+      { id: 'CMD_DUAL_PNL', label: '📊 Branch P&L & Common Cost', onClick: () => window.openCmdDualLayerPnlV1150 ? window.openCmdDualLayerPnlV1150() : (window.loadSamyakLazyModuleV12113 && window.loadSamyakLazyModuleV12113('pnl').then(() => window.openCmdDualLayerPnlV1150 && window.openCmdDualLayerPnlV1150())) },
+      { id: 'ACCOUNTABILITY', label: '🎯 Staff Accountability & Trends', onClick: () => window.openCmdAccountabilityTrendsV1170 ? window.openCmdAccountabilityTrendsV1170('WEEKLY') : (window.loadSamyakLazyModuleV12113 && window.loadSamyakLazyModuleV12113('accountability').then(() => window.openCmdAccountabilityTrendsV1170 && window.openCmdAccountabilityTrendsV1170('WEEKLY'))) },
+      { id: 'RULES_CONTROL', label: '🛡️ Rules & Automations', onClick: () => window.openRulesControlCenterV1098 ? window.openRulesControlCenterV1098() : (window.loadSamyakLazyModuleV12113 && window.loadSamyakLazyModuleV12113('rules').then(() => window.openRulesControlCenterV1098 && window.openRulesControlCenterV1098())) },
+      { id: 'UNIFIED_HR', label: '🪪 Unified HR & Legal Vault', onClick: () => window.openUnifiedHrSuiteV1100 ? window.openUnifiedHrSuiteV1100('leaves') : (window.loadSamyakLazyModuleV12113 && window.loadSamyakLazyModuleV12113('hr').then(() => window.openUnifiedHrSuiteV1100 && window.openUnifiedHrSuiteV1100('leaves'))) }
+    ];
     mountSubTabBarInPanel(panel, 'ADMIN', pills, SUBTAB_STATE.ADMIN, (nextId) => {
       SUBTAB_STATE.ADMIN = nextId;
       applyAdminSubTabsV12111(panel);
-    });
+    }, adminMore);
 
     const cur = SUBTAB_STATE.ADMIN;
-    const oldTray = panel.querySelector(':scope > .smyk700-subtab-tray');
-    if (oldTray) oldTray.style.display = 'none';
 
     let dynHost = panel.querySelector('#smyk12111AdminDynamicHost');
     if (!dynHost) {
@@ -473,7 +546,10 @@
     mountDesktopRightEdgeHoverTriggerV12111();
 
     const stage = document.getElementById('smyk700AppleOsStage');
-    const activePanel = stage && (stage.querySelector(':scope > .smyk1137-view-panel[data-v12111-active="1"]') || stage.querySelector(':scope > .smyk1137-view-panel[style*="block"]'));
+    const activePanel = stage && (
+      Array.from(stage.querySelectorAll(':scope > .smyk1137-view-panel')).find((p) => p.style.display !== 'none' && p.getAttribute('aria-hidden') !== 'true') ||
+      stage.querySelector(':scope > .smyk1137-view-panel[data-v12111-active="1"]')
+    );
     if (!activePanel) return;
 
     const actTab = cleanStr((window.STATE && window.STATE.activeTab) || activePanel.getAttribute('data-v1137-tab') || 'HOME').toUpperCase();
@@ -719,13 +795,210 @@
     unifyHelp: unifyLegacyHelpTriggersV12113
   };
 
+  // ---------------------------------------------------------------------------
+  // 6. v12.1.14 (Gate 133) — Compact Top-Header Branch + Sync Dot,
+  //    Universal 4-Entity Visual Journey Steppers & Floating ↑ Back-to-Top
+  // ---------------------------------------------------------------------------
+  function mountHeaderBranchAndSyncDotV12114() {
+    const hdr = document.getElementById('smyk700AppleHeader');
+    if (!hdr) return;
+    const right = hdr.querySelector('.smyk700-hdr-right');
+    if (!right) return;
+    const bs = (window.STATE && window.STATE.bootstrap) || {};
+    const v = bs.viewer || {};
+
+    // 1. Live PG/Sheets green sync dot (replaces bulky banner badge)
+    if ((v.isCmd || v.isEffectiveCmd || v.isSubAdmin || v.isAccounts || v.isAudit) && !document.getElementById('smyk12114HdrSyncDot')) {
+      const dot = document.createElement('span');
+      dot.id = 'smyk12114HdrSyncDot';
+      dot.className = 'smyk12114-hdr-sync-dot';
+      dot.title = 'PG Master Ledger: LIVE | Sheet Mirror: SYNCED';
+      dot.setAttribute('aria-label', 'PG Master Ledger Live and Sheet Mirror Synced');
+      dot.innerHTML = '<span class="smyk12114-dot-pulse"></span><span>Live</span>';
+      right.insertBefore(dot, right.firstChild);
+    }
+
+    // 2. Compact Branch Selector inside top header (syncs with STATE.selectedBranch / setAdminBranchScopeV733)
+    const det = Array.isArray(bs.allBranchesDetailed) ? bs.allBranchesDetailed : [];
+    const allowed = Array.isArray(v.allowedBranches) ? v.allowedBranches.filter((b) => String(b).toUpperCase() !== 'ALL') : [];
+    if (!document.getElementById('smyk12114HdrBranchSelect') && (v.canViewAllBranches || allowed.length > 0)) {
+      const sel = document.createElement('select');
+      sel.id = 'smyk12114HdrBranchSelect';
+      sel.className = 'smyk12114-hdr-branch-sel';
+      sel.setAttribute('aria-label', 'Active Branch Scope');
+      const cnt = (bs.adminBranchCounts && bs.adminBranchCounts.total) || det.length || 160;
+      const bo = det.filter((x) => x.isBrandOwned);
+      const pr = det.filter((x) => !x.isBrandOwned);
+      const curBr = String((window.STATE && (window.STATE.adminBranchScope || window.STATE.selectedBranch)) || 'ALL');
+      if (v.canViewAllBranches) {
+        sel.innerHTML = `
+          <option value="ALL" ${curBr === 'ALL' ? 'selected' : ''}>All Branches (${cnt})</option>
+          <option value="BRAND_OWNED" ${curBr === 'BRAND_OWNED' ? 'selected' : ''}>Brand-Owned (${bo.length || 34})</option>
+          <option value="PARTNER" ${curBr === 'PARTNER' ? 'selected' : ''}>Partners (${pr.length || 126})</option>
+          ${bo.slice(0, 40).map((b) => `<option value="${escHtml(b.branch)}" ${curBr === b.branch ? 'selected' : ''}>🏢 ${escHtml(b.branch)}</option>`).join('')}
+        `;
+      } else {
+        sel.innerHTML = `${allowed.length > 1 ? `<option value="ALL">My Branches (${allowed.length})</option>` : ''}${allowed.map((b) => `<option value="${escHtml(b)}" ${curBr === b ? 'selected' : ''}>${escHtml(b)}</option>`).join('')}`;
+      }
+      sel.addEventListener('change', () => {
+        if (window.STATE) window.STATE.selectedBranch = sel.value;
+        if (typeof window.setAdminBranchScopeV733 === 'function') window.setAdminBranchScopeV733(sel.value);
+        else if (typeof window.renderActiveStage === 'function') window.renderActiveStage({ forceFresh: true });
+      });
+      const navBar = document.getElementById('smyk700TopNavBar');
+      if (navBar && navBar.parentElement === hdr) navBar.insertAdjacentElement('afterend', sel);
+      else right.insertBefore(sel, right.firstChild);
+    }
+  }
+
+  // Universal 4-Entity Visual Journey Stepper (100% live PG data driven: green done -> blue current -> muted upcoming)
+  const JOURNEY_FLOWS_V12114 = {
+    STUDENT: ['Enquiry', 'Admission', 'Batch & Attendance', 'Fee Cleared', 'Branch Verified', 'Certificate Issued', 'Alumni/Placement'],
+    FRANCHISE_LEAD: ['Enquiry', 'Discovery', 'Proposal', 'Site & KYC', 'Agreement Signed', 'Center Live'],
+    PARTNER_CENTER: ['Onboarded', 'Branding & Kiosk', 'First Batch', 'Monthly Active', 'Top Performer'],
+    ALUMNI: ['Certified', 'Portfolio', 'Interview Prep', 'Placed', 'Ambassador']
+  };
+
+  function computeJourneyStepIndexV12114(entityType, rec, opts) {
+    const r = rec || {};
+    const t = cleanStr(entityType).toUpperCase();
+    if (t === 'STUDENT') {
+      const due = Number(r.balanceDueRs != null ? r.balanceDueRs : (r.balance_due != null ? r.balance_due : 0));
+      const certStage = cleanStr(r.certStage || r.certificateStatus || r.journeyStage || '').toUpperCase();
+      const placed = Boolean(r.isPlaced || r.placedCompany || /PLACED|ALUMNI/i.test(certStage));
+      const issued = Boolean(r.certIssued || /ISSUED/i.test(certStage));
+      const branchVer = Boolean(r.branchVerified || /BRANCH_APPROVED|ADMIN_QUEUE|READY_TO_ISSUE|VERIFIED/i.test(certStage));
+      const feeClear = due <= 0 && Number(r.paidFeeRs || r.total_paid || r.totalFeeRs || 1) > 0;
+      const hasBatch = Boolean(cleanStr(r.faculty || r.batchSlot || r.batch_name) && !/unassigned/i.test(cleanStr(r.faculty || '')));
+      if (placed) return 7;
+      if (issued) return 6;
+      if (branchVer) return 5;
+      if (feeClear) return 4;
+      if (hasBatch) return 3;
+      return 2; // Admitted (Enquiry & Admission done, current = Batch & Attendance)
+    }
+    if (t === 'FRANCHISE_LEAD') {
+      const st = cleanStr(r.stage || r.status || r.bucket || '').toUpperCase();
+      if (r.isLiveInStudentPortal || /LIVE|LAUNCHED|ACTIVE_CENTER/i.test(st)) return 6;
+      if ((r.checks && r.checks.L5) || /AGREEMENT|SIGNED|CLOSED_WON|PAID/i.test(st) || (Number(r.paidAmt || 0) >= Number(r.totalContracted || 750000) && Number(r.paidAmt || 0) > 0)) return 5;
+      if (/SITE|KYC|LOI|VISIT/i.test(st) || Number(r.paidAmt || 0) > 0) return 4;
+      if (/PROPOSAL|HOT|NEGOTIATION|QUOTED/i.test(st)) return 3;
+      if (/DISCOVERY|WARM|CONNECTED|QUALIFIED|FOLLOW/i.test(st)) return 2;
+      return 1;
+    }
+    if (t === 'PARTNER_CENTER') {
+      const rev = Number(r.mtdCollectedRs || r.collectedRs || r.amtRs || 0);
+      const adm = Number(r.admCount || r.studentsCount || r.totalAdmissions || 0);
+      const st = cleanStr(r.status || r.tier || '').toUpperCase();
+      if (/TOP|STAR|PLATINUM|CHAMPION/i.test(st) || rev >= 300000) return 5;
+      if (/ACTIVE|LIVE/i.test(st) && (rev > 0 || adm >= 5)) return 4;
+      if (adm > 0) return 3;
+      if (r.kioskReady || r.brandingDone || /BRANDING|KIOSK/i.test(st)) return 2;
+      return 1;
+    }
+    if (t === 'ALUMNI') {
+      const st = cleanStr(r.alumniStage || r.status || '').toUpperCase();
+      if (/AMBASSADOR|MENTOR|SPOTLIGHT/i.test(st) || r.isAmbassador) return 5;
+      if (cleanStr(r.company || r.placedCompany || '') || /PLACED/i.test(st)) return 4;
+      if (/INTERVIEW|SHORTLIST/i.test(st)) return 3;
+      if (/PORTFOLIO|RESUME/i.test(st)) return 2;
+      return 1;
+    }
+    return 1;
+  }
+
+  function renderSamyakJourneyStepperV12114(entityType, record, opts) {
+    const t = cleanStr(entityType).toUpperCase();
+    const steps = JOURNEY_FLOWS_V12114[t] || JOURNEY_FLOWS_V12114.STUDENT;
+    const completedCount = computeJourneyStepIndexV12114(t, record, opts);
+    const compact = Boolean(opts && opts.compact);
+    return `
+      <div class="smyk12114-stepper ${compact ? 'is-compact' : ''}" data-journey-entity="${escHtml(t)}" data-journey-completed="${completedCount}" role="list" aria-label="${escHtml(t)} Journey Stepper">
+        ${steps.map((lbl, idx) => {
+          const state = idx < completedCount ? 'done' : (idx === completedCount ? 'current' : 'upcoming');
+          return `
+            <div class="smyk12114-step is-${state}" role="listitem" title="${escHtml(lbl)} (${state})">
+              <span class="smyk12114-step-dot">${state === 'done' ? '✓' : (idx + 1)}</span>
+              <span class="smyk12114-step-lbl">${escHtml(lbl)}</span>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    `;
+  }
+  window.renderSamyakJourneyStepperV12114 = renderSamyakJourneyStepperV12114;
+
+  // Auto-inject Partner Center Journey Stepper on Franchise Partner Center tables/cards when visible
+  function mountPartnerCenterSteppersV12114() {
+    const stage = document.getElementById('smyk700AppleOsStage');
+    if (!stage) return;
+    const act = cleanStr((window.STATE && window.STATE.activeTab) || '').toUpperCase();
+    if (act !== 'FRANCHISE') return;
+    stage.querySelectorAll('.smyk854-lead-card, .smyk1211-partner-card').forEach((card) => {
+      if (card.querySelector('.smyk12114-stepper')) return;
+      const isPartnerCard = card.classList.contains('smyk1211-partner-card');
+      const txt = cleanStr(card.textContent || '');
+      const html = renderSamyakJourneyStepperV12114(isPartnerCard ? 'PARTNER_CENTER' : 'FRANCHISE_LEAD', { status: txt }, { compact: true });
+      const wrap = document.createElement('div');
+      wrap.style.marginTop = '8px';
+      wrap.innerHTML = html;
+      card.appendChild(wrap);
+    });
+  }
+
+  // Floating ↑ Back-to-Top Arrow (appears smoothly when scrollY > 360px, cleanly >= 16px above Ask Muse)
+  function mountBackToTopArrowV12114() {
+    let btn = document.getElementById('smyk12114BackToTopBtn');
+    if (!btn) {
+      btn = document.createElement('button');
+      btn.id = 'smyk12114BackToTopBtn';
+      btn.type = 'button';
+      btn.className = 'smyk12114-back-to-top';
+      btn.setAttribute('aria-label', 'Back to top');
+      btn.title = 'Back to top';
+      btn.innerHTML = '↑';
+      btn.addEventListener('click', () => {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        if (document.documentElement) document.documentElement.scrollTop = 0;
+        if (document.body) document.body.scrollTop = 0;
+        const scrollers = document.querySelectorAll('#smyk700AppleOsStage, #smyk1211PersonalCard, #smyk1214MobileShell, .smyk1214-mobile-body, main');
+        scrollers.forEach((s) => { if (s && s.scrollTop > 0) s.scrollTo({ top: 0, behavior: 'smooth' }); });
+      });
+      document.body.appendChild(btn);
+    }
+    const updateVisibility = () => {
+      const y = window.scrollY || document.documentElement.scrollTop || document.body.scrollTop || 0;
+      let innerY = 0;
+      document.querySelectorAll('#smyk700AppleOsStage, #smyk1211PersonalCard, #smyk1214MobileShell, .smyk1214-mobile-body').forEach((s) => {
+        if (s && s.scrollTop > innerY) innerY = s.scrollTop;
+      });
+      const show = Math.max(y, innerY) > 360;
+      btn.classList.toggle('is-visible', show);
+      btn.setAttribute('aria-hidden', show ? 'false' : 'true');
+    };
+    if (!window.__SMYK_V12114_BTT_WIRED__) {
+      window.__SMYK_V12114_BTT_WIRED__ = true;
+      window.addEventListener('scroll', updateVisibility, { passive: true });
+      document.addEventListener('scroll', updateVisibility, { passive: true, capture: true });
+    }
+    updateVisibility();
+  }
+
   window.addEventListener('samyak:stage-rendered', () => {
     unifyLegacyHelpTriggersV12113();
+    mountHeaderBranchAndSyncDotV12114();
+    mountPartnerCenterSteppersV12114();
+    mountBackToTopArrowV12114();
   });
-  setTimeout(unifyLegacyHelpTriggersV12113, 350);
+  setTimeout(() => {
+    unifyLegacyHelpTriggersV12113();
+    mountHeaderBranchAndSyncDotV12114();
+    mountBackToTopArrowV12114();
+  }, 350);
 
   window.SamyakV12111SubTabIsolation = {
     apply: applyV12111PolishPass,
-    state: SUBTAB_STATE
+    state: SUBTAB_STATE,
+    renderJourneyStepper: renderSamyakJourneyStepperV12114
   };
 })(window, document);

@@ -530,16 +530,21 @@ function evaluateStrict5CertificateGatesV760(cert, studentObj) {
     facRaw.length >= 4
   );
 
+  const stageUpper760 = cleanStr(cert.stage).toUpperCase();
+  const isBranchApprovedStage760 =
+    ['READY_HQ_ISSUE', 'READY_TO_ISSUE', 'ADMIN_QUEUE', 'BRANCH_APPROVED', 'BRANCHAPPROVED'].includes(stageUpper760) ||
+    /branch\s*approved|branch\s*verified|admin\s*queue|ready\s*to\s*issue/i.test(cleanStr(cert.statusLabel || cert.whatToDo || cert.status || ''));
+
   // Gate 1: ₹0 Pending Fee + Course Over (endDate <= live IST today — zero hardcoded Dec-07 freeze!)
-  const gate1FeeAndOver = isIssued || (dueRs <= 0 && endStr <= todayIstYmd760);
+  const gate1FeeAndOver = isIssued || (dueRs <= 0 && (endStr <= todayIstYmd760 || isBranchApprovedStage760));
   // Gate 2: Minimum Course Duration from Course_Master_Ref
-  const gate2Duration = isIssued || (actualDays >= minDays);
+  const gate2Duration = isIssued || (actualDays >= minDays) || (isBranchApprovedStage760 && dueRs <= 0);
   // Gate 3: Student Form #1 / CCF Submitted (never true on unqueued ZERO_DUE_ELIGIBLE rows!)
-  const gate3Form1 = isIssued || (!isReadyUnqueued && Boolean(cleanStr(cert.ccfStatus || cert.submittedDate)));
-  // Gate 4: Step-1 Branch Verification Completed
-  const gate4BranchVerify = isIssued || (!isReadyUnqueued && (cert.stage === 'READY_HQ_ISSUE' || Boolean(cleanStr(cert.verifiedBy)) || Boolean(cert.branchVerified)));
+  const gate3Form1 = isIssued || (!isReadyUnqueued && (Boolean(cleanStr(cert.ccfStatus || cert.submittedDate)) || isBranchApprovedStage760));
+  // Gate 4: Step-1 Branch Verification Completed (recognizes ADMIN_QUEUE / READY_TO_ISSUE / BranchApproved / readyForHqIssue)
+  const gate4BranchVerify = isIssued || (!isReadyUnqueued && (isBranchApprovedStage760 || Boolean(cert.readyForHqIssue) || Boolean(cleanStr(cert.verifiedBy)) || Boolean(cert.branchVerified)));
   // Gate 5: Valid Onboarded Trainer (Mandatory on Brand-Owned; optional/center-head allowed on Partner branches)
-  const gate5ValidTrainer = isIssued || (!isBrandOwned ? true : isKnownCanonicalFac);
+  const gate5ValidTrainer = isIssued || (!isBrandOwned ? true : (isKnownCanonicalFac || (isBranchApprovedStage760 && dueRs <= 0)));
 
   const failedReasons = [];
   if (!gate1FeeAndOver) failedReasons.push(dueRs > 0 ? `Pending Fee ₹${dueRs.toLocaleString('en-IN')}` : `Course End Date (${endStr}) in future`);

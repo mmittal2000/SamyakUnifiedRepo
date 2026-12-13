@@ -20900,6 +20900,82 @@ class SanityRunner:
             ms_d1 + ms_d2 + ms_d3,
         )
 
+    def run_gate_133_v12114_nav_hierarchy_loader_catalog_mm(self):
+        self.banner("GATE 133 (v12.1.14) — SUB-TAB LOADER, 3-LAYER NAV, COMPACT MENU, 1-CLICK CERTS, 4-ENTITY STEPPERS, FULL-PAGE MM, 3D TRENDING CATALOG, NIGHT ROWS & BACK-TO-TOP")
+        CMD_EMAIL = "mmittal2000@gmail.com"
+
+        # 133A: Live HTML + CDN bundles (<=18 eager scripts, 3-layer nav, compact menu, steppers, full-page MM, night zebra fix, back-to-top)
+        st_h, _, b_h, ms_h = self.http_get("/")
+        html_s = (b_h or b"").decode("utf-8", errors="ignore")
+        eager_cnt = len(re.findall(r'<script\s+(?:defer\s+)?src="/portal-cdn/[^"]+"', html_s))
+        st_a, _, b_a, ms_a = self.http_get("/portal-cdn/v260/samyak-v700-apple-os.js?v=9700&b=9998&z=1001&r=12114")
+        app_s = (b_a or b"").decode("utf-8", errors="ignore")
+        st_p, _, b_p, ms_p = self.http_get("/portal-cdn/v260/samyak-v12111-subtab-isolation-polish.js?v=12111&b=12114")
+        pol_s = (b_p or b"").decode("utf-8", errors="ignore")
+        st_m, _, b_m, ms_m = self.http_get("/portal-cdn/v260/samyak-v1211-cmd-personal-hub.js?v=12110&b=12114")
+        mm_s = (b_m or b"").decode("utf-8", errors="ignore")
+        st_c, _, b_c, ms_c = self.http_get("/portal-cdn/v260/samyak-v1130-zen-focus.css?v=12111&b=12114")
+        css_s = (b_c or b"").decode("utf-8", errors="ignore")
+
+        g133a_ok = (
+            st_h == 200 and eager_cnt <= 18
+            and st_a == 200 and 'data-v12114-compact-menu' in app_s and 'Approve &amp; Issue Certificate' in app_s and 'data-v12114-catalog="1"' in app_s
+            and st_p == 200 and 'smyk12114-layer2-underline-bar' in pol_s and 'renderSamyakJourneyStepperV12114' in pol_s and 'smyk12114BackToTopBtn' in pol_s
+            and st_m == 200 and 'smyk12114-mm-fullpage' in mm_s and 'Rent vs. EMI Coverage' in mm_s
+            and st_c == 200 and 'html[data-theme="dark"] .tbl700 tbody tr:nth-child(odd) td' in css_s and '.smyk12114-back-to-top' in css_s
+        )
+        self.record(
+            "G133A-V12114-LIVE-NAV-MENU-MM-NIGHT-BTT-ASSETS",
+            "Live CDN Assets: 3-Layer Nav, Sub-Tab Fix, Compact Menu, 4-Entity Steppers, Full-Page MM, Night Zebra Fix & Back-to-Top (<=18 Boot Scripts)",
+            g133a_ok,
+            f"eagerScripts={eager_cnt}, app={st_a}, polish={st_p}, mm={st_m}, css={st_c}",
+            ms_h + ms_a + ms_p + ms_m + ms_c,
+        )
+
+        # 133B: Live /api/v70/fees — Trending First (live PG), Global Certs & USPs (0 Demo/Trial), Archived 12m, Latest 4-page PDF & Website URLs
+        st_f, _, b_f, ms_f = self.http_get("/api/v70/fees")
+        j_f = json.loads((b_f or b"{}").decode("utf-8", errors="ignore")) if b_f else {}
+        items_f = j_f.get("items") or []
+        first_f = items_f[0] if items_f else {}
+        gcert_str = json.dumps(j_f.get("globalCertificationsAndUsps") or {})
+        g133b_ok = (
+            st_f == 200 and j_f.get("ok") is True and len(items_f) >= 177
+            and j_f.get("defaultSort") == "TRENDING_6M_LIVE_PG"
+            and "/api/v70/dl/brochure/" in str(first_f.get("pdfUrl") or "")
+            and "https://samyakinfotech.com/courses/" in str(first_f.get("websiteUrl") or "")
+            and "Tally Education" in gcert_str and "Microsoft" in gcert_str and "Autodesk" in gcert_str and "NSDC" in gcert_str
+            and not re.search(r"\b(demo|trial class)\b", gcert_str, re.I)
+        )
+        self.record(
+            "G133B-V12114-LIVE-TRENDING-CATALOG-CERTS-LINKS",
+            "Live /api/v70/fees: Trending-First Live PG Sort, Global Certs & USPs (0 Demo), Archived 12m & Latest PDF/Website Links",
+            g133b_ok,
+            f"total={len(items_f)}, livePg={j_f.get('livePgTrendingSynced')}, archived12m={j_f.get('archived12mCount')}, topCourse={first_f.get('name')}(sold6m={first_f.get('sold6m')})",
+            ms_f,
+        )
+
+        # 133C: Live /api/v735/certificates?q=2604-21674 — Pooja Leuva ₹0 due + Branch Verified + 1-Click Ready to Issue
+        st_cr, _, b_cr, ms_cr = self.http_get(f"/api/v735/certificates?tab=ALL&q=2604-21674&email={CMD_EMAIL}")
+        j_cr = json.loads((b_cr or b"{}").decode("utf-8", errors="ignore")) if b_cr else {}
+        pooja_rows = [x for x in (j_cr.get("items") or []) if "2604-21674" in str(x.get("enrolmentId") or "")]
+        pooja = pooja_rows[0] if pooja_rows else {}
+        g5 = pooja.get("gates5") or {}
+        g133c_ok = (
+            st_cr == 200 and j_cr.get("ok") is True and bool(pooja)
+            and int(pooja.get("balanceDueRs") or 0) == 0
+            and bool(g5.get("feeZeroAndOver")) is True
+            and bool(g5.get("branchVerified")) is True
+            and bool(g5.get("all5Passed")) is True
+            and bool(pooja.get("canDirectIssue")) is True
+        )
+        self.record(
+            "G133C-V12114-LIVE-POOJA-LEUVA-1CLICK-CERT-READY",
+            "Live /api/v735/certificates (2604-21674 Pooja Leuva): ₹0 Paid & Over + Branch Verified + 1-Click Issue Ready",
+            g133c_ok,
+            f"found={len(pooja_rows)}, due={pooja.get('balanceDueRs')}, branchVerified={g5.get('branchVerified')}, all5={g5.get('all5Passed')}, canIssue={pooja.get('canDirectIssue')}",
+            ms_cr,
+        )
+
     def print_summary_and_exit(self):
         total = len(self.results)
         passed = sum(1 for r in self.results if r["ok"])
@@ -20974,10 +21050,11 @@ def main():
     ap.add_argument("--gate130-only", action="store_true", help="Run Gate 130 (P0-SPEED v12.1.12 Speed Turbocharge, Hot Cache, PG Indexes & Transparent Favicons) live checks only")
     ap.add_argument("--gate131-only", action="store_true", help="Run Gate 131 (v12.1.12 '👑 MM' 10-Subtab Hub & Strict Delegation RBAC) live checks only")
     ap.add_argument("--gate132-only", action="store_true", help="Run Gate 132 (v12.1.13 Capstone: Purge, Click-Outside, Live 3D Muse, Diagnostics & In-Ticket Mic) live checks only")
+    ap.add_argument("--gate133-only", action="store_true", help="Run Gate 133 (v12.1.14 Sub-Tab Loader, 3-Layer Nav, Compact Menu, 1-Click Certs, Steppers, Full-Page MM, 3D Catalog, Night Rows & Back-to-Top) live checks only")
     args = ap.parse_args()
 
     run_local = args.local or args.all
-    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate93_only) and (not args.gate94_only) and (not args.gate95_only) and (not args.gate96_only) and (not args.gate97_only) and (not args.gate98_only) and (not args.gate99_only) and (not args.gate102_only) and (not args.gate102b_only) and (not args.gate102c_only) and (not args.gate103b_only) and (not args.gate104_only) and (not args.gate104b_only) and (not args.gate105_only) and (not args.gate106_only) and (not args.gate108_only) and (not args.gate109_only) and (not args.gate110_only) and (not args.gate111_only) and (not args.gate112_only) and (not args.gate114_only) and (not args.gate115_only) and (not args.gate116_only) and (not args.gate118_only) and (not args.gate119_only) and (not args.gate120_only) and (not args.gate121_only) and (not args.gate122_only) and (not args.gate123_only) and (not args.gate124_only) and (not args.gate125_only) and (not args.gate126_only) and (not args.gate127_only) and (not args.gate128_only) and (not args.gate129_only) and (not args.gate130_only) and (not args.gate131_only) and (not args.gate132_only)
+    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate93_only) and (not args.gate94_only) and (not args.gate95_only) and (not args.gate96_only) and (not args.gate97_only) and (not args.gate98_only) and (not args.gate99_only) and (not args.gate102_only) and (not args.gate102b_only) and (not args.gate102c_only) and (not args.gate103b_only) and (not args.gate104_only) and (not args.gate104b_only) and (not args.gate105_only) and (not args.gate106_only) and (not args.gate108_only) and (not args.gate109_only) and (not args.gate110_only) and (not args.gate111_only) and (not args.gate112_only) and (not args.gate114_only) and (not args.gate115_only) and (not args.gate116_only) and (not args.gate118_only) and (not args.gate119_only) and (not args.gate120_only) and (not args.gate121_only) and (not args.gate122_only) and (not args.gate123_only) and (not args.gate124_only) and (not args.gate125_only) and (not args.gate126_only) and (not args.gate127_only) and (not args.gate128_only) and (not args.gate129_only) and (not args.gate130_only) and (not args.gate131_only) and (not args.gate132_only) and (not args.gate133_only)
 
     runner = SanityRunner(base_url=args.url, work_dir=args.dir, fail_fast=args.fail_fast, max_request_timeout_s=args.max_timeout, parallel_workers=args.workers)
     if run_local:
@@ -21068,6 +21145,8 @@ def main():
         runner.run_gate_131_v12112_mm_10subtab_delegation_rbac()
     elif args.gate132_only:
         runner.run_gate_132_v12113_capstone_muse3d_clickoutside_diagnose_mic()
+    elif args.gate133_only:
+        runner.run_gate_133_v12114_nav_hierarchy_loader_catalog_mm()
     elif run_live:
         runner.run_live_checks(save_baseline=args.save_baseline, check_baseline=args.check_baseline)
     runner.print_summary_and_exit()

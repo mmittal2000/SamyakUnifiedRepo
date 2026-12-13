@@ -1411,6 +1411,12 @@
     if (itemId === 'FRANCHISE_ONB') {
       return await window.navV700('FRANCHISE', 'ONBOARDING_EXCEL_30');
     }
+    if (itemId === 'COURSES_FEES') {
+      return await window.navV700('STUDENTS', 'COURSES_FEES');
+    }
+    if (itemId === 'ALUMNI_PLACEMENTS') {
+      return await window.navV700('STUDENTS', 'ALUMNI');
+    }
     if (itemId === 'STUDENT_PORTAL_PREVIEW') {
       return await window.navV700('FACULTY_LMS', 'STUDENT_CAREER_PORTAL');
     }
@@ -1450,58 +1456,53 @@
     const effEmMenu = String(STATE.previewEmail || (viewer && viewer.email) || STATE.email || '').trim().toLowerCase();
     const showMmMenu = !viewer.isPartner && ['mmittal2000@gmail.com','m.mittal2000@gmail.com','manish.mittal@samyakinfotech.com','vault.admin@samyakinfotech.com','vault.admin@samyakportal.com','slsharma365@gmail.com','khanmdzahid@gmail.com','rklodi95@gmail.com'].includes(effEmMenu);
     const items = [
-      { id: 'CMD_ACCOUNTABILITY_TRENDS', icon: '🎯', title: 'Staff Accountability & Trends', sub: 'Weekly/Monthly/Quarterly/6M/Annual Rollups & Anti-Bluff Evidence', color: '#E0569C', show: Boolean(viewer.isEffectiveCmd || viewer.isSubAdmin || viewer.isHrHead) },
-      { id: 'MY_TASKS_STREAK',        icon: '✅', title: 'My Tasks & Daily Streak', sub: 'Your assigned SLA tasks, proof logs & personal streak', color: '#059669', show: !viewer.isPartner },
-      { id: 'CMD_DUAL_PNL',           icon: '📊', title: 'Branch P&L & Common Cost Optimizer', sub: 'CMD-Only Dual-Layer Absolute Profit vs HQ Overhead & Benchmarks', color: '#6D5DFB', show: Boolean(viewer.isEffectiveCmd) },
-      { id: 'GROWTH_COACH',           icon: '🌟', title: 'My Growth & Incentives Coach', sub: 'Live Tier Ring, Next Milestone Calculator & 3 Action Nudges', color: '#10B981', show: !viewer.isPartner },
-      { id: 'ACADEMIC_QA',            icon: '🎓', title: 'Academic QA & Smart Batches', sub: 'Recorded Class Transcript QA, Micro-Syllabus & 2-Way Faculty Match', color: '#4F46E5', show: hasMenuMod('FACULTY_LMS') || hasMenuMod('STUDENTS') },
-      { id: 'PRESENCE_KIOSK',         icon: '📍', title: 'Attendance Kiosk & Presence', sub: 'Zero-OTP Self Check-In, Split-Shift Tracker & Uptime Ledger', color: '#059669', show: !viewer.isPartner },
-      { id: 'HR_UNIFIED_SUITE',       icon: '🪪', title: 'Unified HR, Leaves & Legal Vault', sub: 'Leaves, SMART Goal Appraisals & 7 A4 Locked Legal Templates', color: '#E11D48', show: !viewer.isPartner },
-      { id: 'RULES_CONTROL',          icon: '🛡️', title: 'Rules & Automations Control', sub: 'Live Thresholds, Temporary Relaxations & CMD Security Locks', color: '#6366F1', show: Boolean(viewer.isEffectiveCmd || viewer.isSubAdmin) },
-      { id: 'DR_SECURITY_STATUS',     icon: '🔐', title: 'Zero-Trust Origin Lock & DR', sub: 'Cloudflare Origin Lock, Break-Glass CMD Auth & Off-Google AES-256 DR', color: '#047857', show: Boolean(viewer.isEffectiveCmd) },
-      { id: 'EYE_COMFORT_DARK',       icon: '🌙', title: '12-Hour Eye-Comfort Dark Mode', sub: 'Toggle warm charcoal dark mode (#16171B) saved to device', color: '#3F3F46', show: true },
-      { id: 'HELP_UNIFIED',           icon: '❓', title: 'Unified Help · 10 Spotlights · AI Coach', sub: '10 Live DOM Spotlights, 5-Day Track & Talk·Learn·Teach AI', color: '#6D5DFB', show: true },
-      { id: 'ALL_MY_TOOLS',           icon: '🧰', title: 'All My Tools (Role-Scoped)', sub: 'Every permitted tool, form & dashboard in one launcher', color: '#E0569C', show: true },
-      { id: 'CHAT_10777',             icon: '💬', title: '10777 WhatsApp Chat Inbox', sub: 'Live +91 74138 10777 Inbox · Templates, Assign & Branch/B2B Scope', color: '#10B981', show: showChat10777Menu },
-      { id: 'EDGE_90S',               icon: '⚡', title: '90s Samyak Edge & Wellbeing', sub: 'Quick daily focus pulse & energy booster', color: '#059669', show: true },
-      { id: 'STREAK_XP',              icon: '🔥', title: `Daily Streak (${gamMenu.streakDays || 6}d · ${(gamMenu.totalXp || 1640).toLocaleString('en-IN')} XP)`, sub: 'Momentum tracker & daily EOD check-in', color: '#F59E0B', show: true },
-      { id: 'FRANCHISE_ONB',          icon: '📋', title: 'Franchise 30-Day Onboarding', sub: '48-row live partner launch checklist & milestones', color: '#0D9488', show: isAdmin840 || viewer.isFranchiseTeam || viewer.isFranchiseTeamMember },
-      { id: 'ADMIN',                  icon: '🛡️', title: 'Admin & Role Preview', sub: 'User Access Directory, Role Preview & Module Controls', color: '#4338CA', show: Boolean(viewer.canUseViewAs || viewer.isRealAuthCmd || viewer.isRealAuthSubAdmin) },
-      { id: 'AUTOMATION',             icon: '⚙️', title: 'Nightly Automation (8:15 PM+ IST)', sub: 'Governed nightly jobs & zero daytime triggers', color: '#475569', show: isAdmin840 },
-      { id: 'MM',                     icon: '👑', title: 'MM Executive Command', sub: 'CMD private portfolio, governance & strategic pulse', color: '#7C3AED', show: showMmMenu },
-      { id: 'FACULTY_LMS',            icon: '📚', title: 'Faculty, Free-Slots & LMS', sub: 'Free-faculty finder, attendance, office pulse, 177 courses & MCQs', color: '#0f766e', show: hasMenuMod('FACULTY_LMS') },
-      { id: 'STUDENT_PORTAL_PREVIEW', icon: '🎓', title: 'Student Portal & Career Lab', sub: 'Student fees, verifiable cert, mock tests, YouTube & interviewer role-play', color: '#0066cc', show: true },
-      { id: 'HR',                     icon: '🪪', title: 'HR, Payroll & Attendance', sub: 'Staff onboarding, Dec-26 payroll & PF/ESIC', color: '#e11d48', show: !dis760.has('HR') && !viewer.isPartner && hasMenuMod('HR') },
-      { id: 'STAFF_ONB',              icon: '🆕', title: 'Staff Onboarding Form',    sub: 'Onboard faculty & counselors with instant SSO/OTP', color: '#7c3aed', show: !dis760.has('STAFF_ONBOARDING') && (isAdmin840 || menuAllow840.has('STAFF_ONB') || viewer.isPartner) },
-      { id: 'FRANCHISE',              icon: '🤝', title: viewer.isPartner ? 'My Partner Center Hub' : 'Franchise & Partner Hub',  sub: viewer.isPartner ? 'My royalty (11%<=3rd), tickets, cert lookup, MoMs & FAQs' : '116 agreements, 46 hot leads, auto-royalty & MoMs', color: '#0d9488', show: hasMenuMod('FRANCHISE') },
-      { id: 'OPERATIONS',             icon: '⚙️', title: 'Center Operations (8)',    sub: 'HO Godown books, trainer payouts, NBFC loans, schemes & placements', color: '#0284c7', show: hasMenuMod('OPERATIONS') },
-      { id: 'HISAB',                  icon: '💵', title: 'Cash & Settlement Desk',   sub: 'Unsettled cash tick-list, note counter & passbook', color: '#b45309', show: Boolean(!viewer.isPartner) && hasMenuMod('HISAB') },
-      { id: 'RAZORPAY',               icon: '⚡', title: 'Razorpay Auto-Fee & QR',   sub: 'Brand-Owned Instant UPI QR & WhatsApp Fee Links', color: '#1d4ed8', show: Boolean(window.canViewerUseBrandOwnedRazorpayV871 ? window.canViewerUseBrandOwnedRazorpayV871(viewer) : viewer.canUseBrandOwnedRazorpayV871) },
-      { id: 'VOICE_AI',               icon: '🎙️', title: 'Live Voice AI Studio',     sub: '2-Way Human Phone Agent, Voice Clone & Audio Miner', color: '#6d28d9', show: !viewer.isPartner && (isAdmin840 || menuAllow840.has('VOICE_AI')) },
-      { id: 'EOD',                    icon: '📊', title: 'My Work Report (EOD)',     sub: 'Role-scoped daily summary & follow-up log', color: '#0891b2', show: true },
-      { id: 'DM',                     icon: 'G',  title: 'Google Reviews & SEO',     sub: 'Branch star ratings, <4★ alerts & Maps rank-up', color: '#dc2626', show: hasMenuMod('DM') },
-      { id: 'INFRA',                  icon: '🏢', title: 'Labs & 61 IT Asset Clusters', sub: '814 tracked hardware units, lab PCs & asset transfers', color: '#334155', show: !dis760.has('INFRA') && hasMenuMod('INFRA') },
-      { id: 'ACCOUNTS',               icon: '🏦', title: viewer.isAudit && !viewer.isAccounts ? 'Audit & Corrections Desk' : 'Accounts & Audit Desk', sub: 'Proof Lightbox, 125 Corrections, ByLoan & Tally', color: '#4f46e5', show: hasMenuMod('ACCOUNTS') },
-      { id: 'HIRING',                 icon: '💼', title: 'Hiring & Ready Bench',     sub: 'Recruiter scorecard, 59 open reqs & 124 bench', color: '#7c3aed', show: hasMenuMod('HIRING') },
-      { id: 'PROJECTS',               icon: '🚀', title: 'Projects & Tasks',         sub: 'Kanban board, subtasks, owners & timeline', color: '#d97706', show: hasMenuMod('PROJECTS') || allAllowedIds.has('TASKS') },
-      { id: 'MOBILE_COMPANION',       icon: '➕', title: 'Quick Entry & All Forms',  sub: 'Saturday-verified admission, due fee, cash & SS upload', color: '#059669', show: true }
+      // v12.1.14 (Gate 133): Strictly ZERO duplicates of items already accessible in Top Header, Admin, Students, Actions, or Ask Muse.
+      // Secondary-only standalone tools rendered in a compact single-viewport 3/4-column grid:
+      { id: 'COURSES_FEES',           icon: '📚', title: 'Courses & Fees Catalog', sub: '3D Trending 2026 courses, Global Certs & 4-page PDFs', color: '#2563EB', show: true },
+      { id: 'PRESENCE_KIOSK',         icon: '📍', title: 'Attendance Kiosk', sub: 'Zero-OTP self check-in & shift presence tracker', color: '#059669', show: !viewer.isPartner },
+      { id: 'CHAT_10777',             icon: '💬', title: '10777 WhatsApp Inbox', sub: 'Live +91 74138 10777 B2B & branch WhatsApp hub', color: '#10B981', show: showChat10777Menu },
+      { id: 'GROWTH_COACH',           icon: '🌟', title: 'My Growth & Incentives', sub: 'Live tier ring, milestone calculator & action nudges', color: '#0EA5E9', show: !viewer.isPartner },
+      { id: 'EDGE_90S',               icon: '⚡', title: '90s Samyak Edge', sub: 'Quick daily focus pulse & wellbeing booster', color: '#14B8A6', show: true },
+      { id: 'ALUMNI_PLACEMENTS',      icon: '🎓', title: 'Alumni & Placements', sub: 'Career buddy, AI mock interviews & placement drives', color: '#7C3AED', show: true },
+      { id: 'FRANCHISE',              icon: '🤝', title: viewer.isPartner ? 'My Partner Center Hub' : 'Franchise & Partners', sub: viewer.isPartner ? 'My royalty, tickets, cert lookup & FAQs' : 'B2B leads, agreements, royalty & all-India centers', color: '#0D9488', show: hasMenuMod('FRANCHISE') },
+      { id: 'FRANCHISE_ONB',          icon: '📋', title: 'Franchise Onboarding', sub: '30-day partner launch checklist & milestones', color: '#0F766E', show: isAdmin840 || viewer.isFranchiseTeam || viewer.isFranchiseTeamMember },
+      { id: 'ACCOUNTS',               icon: '🏦', title: viewer.isAudit && !viewer.isAccounts ? 'Audit & Corrections' : 'Accounts & Cash Hisab', sub: 'Settlement passbook, proof audit & Tally ledger', color: '#4F46E5', show: hasMenuMod('ACCOUNTS') },
+      { id: 'OPERATIONS',             icon: '⚙️', title: 'Center Operations', sub: 'Books godown, trainer payouts, NBFC & vouchers', color: '#0284C7', show: hasMenuMod('OPERATIONS') },
+      { id: 'DM',                     icon: 'G',  title: 'Google Reviews & SEO', sub: 'Branch star ratings, <4★ alerts & Maps rank-up', color: '#DC2626', show: hasMenuMod('DM') },
+      { id: 'VOICE_AI',               icon: '🎙️', title: 'Live Voice AI Studio', sub: '2-way phone counselor & scenario practice desk', color: '#6D28D9', show: !viewer.isPartner && (isAdmin840 || menuAllow840.has('VOICE_AI')) },
+      { id: 'AUTOMATION',             icon: '⏱️', title: 'Nightly Automation', sub: 'Governed 8:15 PM+ IST jobs (zero daytime triggers)', color: '#475569', show: false },
+      { id: 'HIRING',                 icon: '💼', title: 'Hiring & Ready Bench', sub: 'Recruiter scorecard & open faculty reqs', color: '#9333EA', show: false },
+      // Legacy duplicates intentionally suppressed (accessible in Header / Admin / Students / Actions / Ask Muse):
+      { id: 'CMD_ACCOUNTABILITY_TRENDS', icon: '🎯', title: 'Staff Accountability & Trends', sub: 'Moved to Admin', color: '#E0569C', show: false },
+      { id: 'MY_TASKS_STREAK',        icon: '✅', title: 'My Tasks & Daily Streak', sub: 'Moved to Actions', color: '#059669', show: false },
+      { id: 'CMD_DUAL_PNL',           icon: '📊', title: 'Branch P&L', sub: 'Moved to Admin', color: '#6D5DFB', show: false },
+      { id: 'ACADEMIC_QA',            icon: '🎓', title: 'Academic QA & Smart Batches', sub: 'Moved to Students', color: '#4F46E5', show: false },
+      { id: 'HR_UNIFIED_SUITE',       icon: '🪪', title: 'Unified HR', sub: 'Moved to Admin', color: '#E11D48', show: false },
+      { id: 'RULES_CONTROL',          icon: '🛡️', title: 'Rules & Automations', sub: 'Moved to Admin', color: '#6366F1', show: false },
+      { id: 'DR_SECURITY_STATUS',     icon: '🔐', title: 'Zero-Trust Origin Lock & DR', sub: 'Moved to Admin', color: '#047857', show: false },
+      { id: 'EYE_COMFORT_DARK',       icon: '🌙', title: '12-Hour Eye-Comfort Dark Mode', sub: 'Moved to Header Theme Orb', color: '#3F3F46', show: false },
+      { id: 'HELP_UNIFIED',           icon: '❓', title: 'Unified Help', sub: 'Moved to Ask Muse', color: '#6D5DFB', show: false },
+      { id: 'ALL_MY_TOOLS',           icon: '🧰', title: 'All My Tools', sub: 'Consolidated', color: '#E0569C', show: false },
+      { id: 'STREAK_XP',              icon: '🔥', title: `Daily Streak (${gamMenu.streakDays || 6}d · ${(gamMenu.totalXp || 1640).toLocaleString('en-IN')} XP)`, sub: 'Moved to Actions', color: '#F59E0B', show: false }
     ].filter(x => x.show);
 
+    pop.setAttribute('data-v12114-compact-menu', '1');
+    pop.style.cssText = 'position:fixed;top:62px;left:50%;transform:translateX(-50%);width:min(1040px,95vw);max-height:calc(100vh - 82px);overflow-y:auto;z-index:10040;border-radius:18px;padding:16px 18px;box-sizing:border-box;box-shadow:0 24px 60px rgba(15,23,42,0.24);';
     pop.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:10px;">
         <div>
-          <div style="font-size:15.5px;font-weight:900;color:#0f172a;">All Samyak Modules & Tools</div>
-          <div style="font-size:12px;color:#64748b;">Click any card below to open it directly on this page</div>
+          <div style="font-size:15px;font-weight:900;color:var(--text-primary,#0f172a);">Secondary Modules &amp; Tools (${items.length})</div>
+          <div style="font-size:11.5px;color:var(--text-secondary,#64748b);">Core tabs live in the top bar · Help in Ask Muse · Theme in top-right orb</div>
         </div>
         <button type="button" class="btn700 btn700-soft" style="padding:5px 11px;" onclick="window.toggleMenuDrawerV710(event)">✕ Close</button>
       </div>
-      <div class="menu710-grid">
+      <div class="menu710-grid smyk12114-menu-grid">
         ${items.map(it => `
-          <button type="button" data-menu-tile="${esc(it.id)}" class="menu710-tile" onclick="window.selectMenuTileV732('${esc(it.id)}', event)">
-            <span class="dock710-ico" style="width:36px;height:36px;border-radius:11px;font-size:17px;color:#fff;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;background:${it.color};">${it.id === 'DM' ? GOOGLE_G_SVG : it.icon}</span>
-            <div>
-              <div style="font-size:13.5px;font-weight:900;color:#0f172a;">${esc(it.title)}</div>
-              <div style="font-size:11.2px;color:#475569;line-height:1.3;margin-top:2px;">${esc(it.sub)}</div>
+          <button type="button" data-menu-tile="${esc(it.id)}" class="menu710-tile smyk12114-menu-card" onclick="window.selectMenuTileV732('${esc(it.id)}', event)">
+            <span class="dock710-ico" style="width:34px;height:34px;border-radius:10px;font-size:16px;color:#fff;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;background:${it.color};">${it.id === 'DM' ? GOOGLE_G_SVG : it.icon}</span>
+            <div style="min-width:0;text-align:left;">
+              <div style="font-size:12.8px;font-weight:900;color:var(--text-primary,#0f172a);line-height:1.25;">${esc(it.title)}</div>
+              <div style="font-size:11px;color:var(--text-secondary,#475569);line-height:1.3;margin-top:2px;">${esc(it.sub)}</div>
             </div>
           </button>
         `).join('')}
@@ -2829,7 +2830,7 @@ function renderMineActionBannerV733() {
       if (viewer.isDueTeam || rLow.includes('due')) { STATE.subTab.STUDENTS = 'DUE_DESK'; STATE.__v800RoleDeskAutoSet = true; }
       else if (viewer.isAudit || rLow.includes('audit')) { STATE.subTab.STUDENTS = 'AUDIT_DESK'; STATE.__v800RoleDeskAutoSet = true; }
     }
-    const sub = STATE.subTab.STUDENTS || 'DIRECTORY';
+    let sub = STATE.subTab.STUDENTS || 'DIRECTORY';
     const isNetAdmin = Boolean(viewer.isEffectiveCmd || viewer.isSubAdmin);
     const isAuditOrAccounts = Boolean(isNetAdmin || viewer.isAccounts || viewer.isAudit);
     const hbCounts = bs.homeBento || {};
@@ -2880,38 +2881,79 @@ function renderMineActionBannerV733() {
     const body = stage.querySelector('#smyk700StudentBody') || document.getElementById('smyk700StudentBody');
     if (body) body.removeAttribute('data-v1137-loading');
 
+    // v12.1.14 (Gate 133): Normalize sub-tab aliases so ZERO sub-tab ever stalls on "Loading unified workspace..."
+    if (sub === 'ACADEMICS' || sub === 'ATTENDANCE' || sub === 'BATCHES') sub = 'ATTENDANCE_QA';
+    if (sub === 'FEES_RECEIPTS' || sub === 'DUE_FEES') sub = viewer.isPartner ? 'SUBMITTED_FORMS' : 'CASH_HISAB';
+    if (sub === 'PLACEMENTS') sub = 'ALUMNI';
+
     if (sub === 'ATTENDANCE_QA') {
+      const liveStu = (STATE._lastStudentsPayloadV1110 && Array.isArray(STATE._lastStudentsPayloadV1110.items)) ? STATE._lastStudentsPayloadV1110 : null;
+      const activeCnt12114 = liveStu ? Number(liveStu.totalMatched || liveStu.activeCohortTotal || liveStu.items.length || 0) : 0;
       body.innerHTML = `
-        <div class="card700" style="border-top:4px solid #6d5dfb;">
+        <div class="card700" data-v12114-subtab-loaded="ATTENDANCE_QA" style="border-top:4px solid #6d5dfb;">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
             <div>
-              <h2 style="margin:0;font-size:18px;font-weight:900;">📋 Attendance, Batches &amp; Academic QA</h2>
-              <div style="font-size:12.5px;color:var(--text-secondary,#475569);">1-Tap Student Attendance, Micro-Syllabus Coverage, Recorded Class Transcript QA &amp; Zero-Trust Staff Presence Kiosk</div>
+              <h2 style="margin:0;font-size:18px;font-weight:900;">📅 Attendance, Batches &amp; Academic QA</h2>
+              <div style="font-size:12.5px;color:var(--text-secondary,#475569);">Live PostgreSQL Batches, 1-Tap Roll-Call Attendance, Micro-Syllabus Coverage &amp; Staff Presence Kiosk</div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+              <span id="smyk12114AcadLiveBadge" class="sev710-pill sev710-ok">🟢 Live PG Batches${activeCnt12114 ? ` · ${activeCnt12114.toLocaleString('en-IN')} Active Students` : ''}</span>
+              <button type="button" class="btn700 btn700-blue" onclick="if(window.openAcademicsHubV1090)window.openAcademicsHubV1090();else if(window.loadSamyakLazyModuleV12113){window.loadSamyakLazyModuleV12113('academics').then(()=>window.openAcademicsHubV1090&&window.openAcademicsHubV1090());}">🎓 Launch Full Academics Studio</button>
             </div>
           </div>
-          <div class="smyk1135-admin-subview-grid">
+          <div id="smyk12114LiveBatchesGrid" class="smyk1135-admin-subview-grid">
             <div class="bento700-card" style="border-top-color:#6d5dfb;">
-              <div style="font-size:11.5px;font-weight:800;color:#6d5dfb;">🎓 ACADEMIC INTELLIGENCE (v10.9.0)</div>
+              <div style="font-size:11.5px;font-weight:800;color:#6d5dfb;">🎓 ACADEMIC INTELLIGENCE (LIVE PG)</div>
               <div style="font-size:16px;font-weight:900;margin:6px 0;">Batches, Micro-Syllabus &amp; Transcript QA</div>
-              <div style="font-size:12px;color:var(--text-secondary,#475569);margin-bottom:10px;">Run 2-Way Course↔Faculty smart match, record 1-tap attendance, and analyze recorded classes.</div>
-              <button type="button" class="btn700 btn700-violet" onclick="if(window.openAcademicsHubV1090)window.openAcademicsHubV1090();else window.navV700('FACULTY_LMS','STUDENT_ATTENDANCE_PULSE')">🎓 Open Academics &amp; QA Hub →</button>
+              <div id="smyk12114BatchStatLine" style="font-size:12px;color:var(--text-secondary,#475569);margin-bottom:10px;">Run 2-Way Course↔Faculty smart match, record 1-tap attendance, and analyze recorded classes.</div>
+              <button type="button" class="btn700 btn700-soft" onclick="if(window.openAcademicsHubV1090)window.openAcademicsHubV1090();else if(window.loadSamyakLazyModuleV12113){window.loadSamyakLazyModuleV12113('academics').then(()=>window.openAcademicsHubV1090&&window.openAcademicsHubV1090());}">🎓 Open Academics &amp; QA Hub →</button>
             </div>
             ${!viewer.isPartner ? `
             <div class="bento700-card" style="border-top-color:#10b981;">
-              <div style="font-size:11.5px;font-weight:800;color:#059669;">📍 ZERO-TRUST ATTENDANCE KIOSK (v10.9.5)</div>
+              <div style="font-size:11.5px;font-weight:800;color:#059669;">📍 ZERO-TRUST ATTENDANCE KIOSK</div>
               <div style="font-size:16px;font-weight:900;margin:6px 0;">Self Check-In &amp; Shift Presence</div>
               <div style="font-size:12px;color:var(--text-secondary,#475569);margin-bottom:10px;">Zero-OTP live liveness check-in, split-shift tracking, and 60s system uptime ledger.</div>
-              <button type="button" class="btn700 btn700-emerald" onclick="if(window.openPresenceKioskV1095)window.openPresenceKioskV1095();else window.navV700('HR','ATTENDANCE')">📍 Open Attendance Kiosk →</button>
+              <button type="button" class="btn700 btn700-soft" onclick="if(window.openPresenceKioskV1095)window.openPresenceKioskV1095();else if(window.loadSamyakLazyModuleV12113){window.loadSamyakLazyModuleV12113('kiosk').then(()=>window.openPresenceKioskV1095&&window.openPresenceKioskV1095());}">📍 Open Attendance Kiosk →</button>
             </div>` : ''}
             <div class="bento700-card" style="border-top-color:#2563eb;">
               <div style="font-size:11.5px;font-weight:800;color:#1d4ed8;">👨‍🏫 CLASSROOM SLOTS &amp; ROLL-CALL</div>
               <div style="font-size:16px;font-weight:900;margin:6px 0;">Faculty Slots &amp; Student Efficiency</div>
               <div style="font-size:12px;color:var(--text-secondary,#475569);margin-bottom:10px;">View free faculty slots, batch schedules, and daily roll-call attendance efficiency.</div>
-              <button type="button" class="btn700 btn700-blue" onclick="window.navV700('FACULTY_LMS','STUDENT_ATTENDANCE_PULSE')">🕒 Open Classroom Attendance →</button>
+              <button type="button" class="btn700 btn700-soft" onclick="window.navV700('FACULTY_LMS','STUDENT_ATTENDANCE_PULSE')">🕒 Open Classroom Attendance →</button>
             </div>
           </div>
+          <div id="smyk12114LiveBatchRows" style="margin-top:12px;"></div>
         </div>
       `;
+      // Hydrate live PostgreSQL batch summary immediately (< 1s)
+      (async () => {
+        try {
+          const em = encodeURIComponent(STATE.email || (viewer && viewer.email) || '');
+          const r = await fetch(`/api/v109/academics/batches?email=${em}`, { cache: 'no-store' }).then(x => x.json()).catch(() => null);
+          const rows = (r && Array.isArray(r.batches)) ? r.batches : [];
+          const statEl = document.getElementById('smyk12114BatchStatLine');
+          const hostEl = document.getElementById('smyk12114LiveBatchRows');
+          if (statEl && rows.length > 0) {
+            statEl.textContent = `${rows.length} live PostgreSQL batches active — click any batch below for 1-tap roll-call & syllabus closeout.`;
+          }
+          if (hostEl && rows.length > 0) {
+            hostEl.innerHTML = `
+              <div class="tbl700-wrap"><table class="tbl700">
+                <thead><tr><th>Batch &amp; Course</th><th>Branch</th><th>Faculty</th><th>Schedule</th><th>Pace</th></tr></thead>
+                <tbody>
+                  ${rows.slice(0, 10).map(b => `<tr>
+                    <td><strong>${esc(b.batch_name || b.batchName || b.course_name || 'Batch')}</strong><div style="font-size:11px;opacity:0.78;">${esc(b.course_name || b.course || '')}</div></td>
+                    <td>${esc(b.branch || b.branch_code || '—')}</td>
+                    <td>${esc(b.faculty_name || b.faculty || 'Assigned')}</td>
+                    <td>${esc(b.slot_time || b.schedule || 'Daily')}</td>
+                    <td><span class="sev710-pill sev710-ok">${esc(b.pace_status || 'On-Track')}</span></td>
+                  </tr>`).join('')}
+                </tbody>
+              </table></div>
+            `;
+          }
+        } catch (_eAcad) {}
+      })();
       return;
     }
 
@@ -3237,17 +3279,49 @@ function renderMineActionBannerV733() {
 
     if (sub === 'FEES' || sub === 'COURSES_FEES') {
       const fees = await apiGet('/api/v70/fees', 'fees_177');
-      const ff = STATE.feeFilter;
-      const subCat = ff.subCategory || 'ACTIVE';
-      const subCounts = fees.countsBySubCategory || { ACTIVE: 89, RED_CATEGORY: 44, ARCHIVED: 44, ALL: fees.totalCourses };
-      const domains = Array.from(new Set((fees.items || []).map(x => x.domain))).sort();
-      const filtered = (fees.items || []).filter(c => {
-        const cSub = c.subCategory || (c.batchCode === 'R' ? 'RED_CATEGORY' : 'ACTIVE');
-        if (subCat === 'WITH_CERT_FEE') { if (!c.hasOptionalCertFee) return false; }
-        else if (subCat !== 'ALL' && cSub !== subCat) return false;
-        if (ff.domain !== 'ALL' && c.domain !== ff.domain) return false;
-        if (ff.batch !== 'ALL' && c.batchCode !== ff.batch) return false;
-        if (ff.q && !(c.name.toLowerCase().includes(ff.q.toLowerCase()) || c.domain.toLowerCase().includes(ff.q.toLowerCase()) || String(c.code||'').toLowerCase().includes(ff.q.toLowerCase()))) return false;
+      const ff = STATE.feeFilter || {};
+      const activeTab12114 = ff.catalogTabV12114 || 'ALL_TRENDING';
+      const allItems = Array.isArray(fees.items) ? fees.items : [];
+      const archived12mItems = allItems.filter(c => Boolean(c.isArchived12m));
+      const activeCatalogItems = allItems.filter(c => !c.isArchived12m);
+      const qLow = String(ff.q || '').trim().toLowerCase();
+
+      const FIELD_TABS_V12114 = [
+        { id: 'ALL_TRENDING', label: '🔥 All Trending', accent: '#6D5DFB', count: activeCatalogItems.length },
+        { id: 'IT & Coding', label: '💻 IT & Coding', accent: '#2563EB', count: activeCatalogItems.filter(x => x.fieldGroup === 'IT & Coding').length },
+        { id: 'Data & AI', label: '🤖 Data & AI', accent: '#7C3AED', count: activeCatalogItems.filter(x => x.fieldGroup === 'Data & AI').length },
+        { id: 'Accounts & Tally', label: '📊 Accounts & Tally', accent: '#059669', count: activeCatalogItems.filter(x => x.fieldGroup === 'Accounts & Tally').length },
+        { id: 'CAD & Design', label: '📐 CAD & Design', accent: '#D97706', count: activeCatalogItems.filter(x => x.fieldGroup === 'CAD & Design').length },
+        { id: 'Digital Marketing', label: '📣 Digital Marketing', accent: '#E11D48', count: activeCatalogItems.filter(x => x.fieldGroup === 'Digital Marketing').length },
+        { id: 'Govt / RS-CIT', label: '🏛️ Govt / RS-CIT', accent: '#0284C7', count: activeCatalogItems.filter(x => x.fieldGroup === 'Govt / RS-CIT').length },
+        { id: 'GLOBAL_CERTS_USPS', label: '🏅 Global Certifications & USPs', accent: '#0F766E', count: ((fees.globalCertificationsAndUsps && fees.globalCertificationsAndUsps.partnerCertifications) || []).length || 4 },
+        { id: 'ARCHIVED_12M', label: '🗄️ Archived', accent: '#64748B', count: archived12mItems.length }
+      ];
+      const FIELD_ACCENTS_V12114 = {
+        'IT & Coding': '#2563EB',
+        'Data & AI': '#7C3AED',
+        'Accounts & Tally': '#059669',
+        'CAD & Design': '#D97706',
+        'Digital Marketing': '#E11D48',
+        'Govt / RS-CIT': '#0284C7'
+      };
+
+      window.setCatalogTabV12114 = function (tabId) {
+        STATE.feeFilter.catalogTabV12114 = tabId || 'ALL_TRENDING';
+        if (typeof window.renderActiveStage === 'function') window.renderActiveStage({ forceFresh: true });
+        else renderActiveStage({ forceFresh: true });
+      };
+
+      const filtered = (activeTab12114 === 'ARCHIVED_12M' ? archived12mItems : activeCatalogItems).filter(c => {
+        if (activeTab12114 !== 'ALL_TRENDING' && activeTab12114 !== 'ARCHIVED_12M' && activeTab12114 !== 'GLOBAL_CERTS_USPS') {
+          if (c.fieldGroup !== activeTab12114) return false;
+        }
+        if (qLow && !(
+          String(c.name || '').toLowerCase().includes(qLow) ||
+          String(c.domain || '').toLowerCase().includes(qLow) ||
+          String(c.fieldGroup || '').toLowerCase().includes(qLow) ||
+          String(c.code || '').toLowerCase().includes(qLow)
+        )) return false;
         return true;
       });
 
@@ -3258,21 +3332,20 @@ function renderMineActionBannerV733() {
           '.smyk1058-course-grid{display:grid;grid-template-columns:repeat(1,minmax(0,1fr));gap:20px;width:100%;box-sizing:border-box;}',
           '@media (min-width:768px){.smyk1058-course-grid{grid-template-columns:repeat(2,minmax(0,1fr));}}',
           '@media (min-width:1280px){.smyk1058-course-grid{grid-template-columns:repeat(3,minmax(0,1fr));}}',
-          '.smyk1058-course-card{display:flex;flex-direction:column;height:100%;overflow:hidden;min-width:0;box-sizing:border-box;border-radius:14px;padding:15px 16px;border:1px solid #dbe3ef;background:#ffffff;box-shadow:0 2px 10px rgba(15,23,42,0.04);transition:box-shadow 0.15s ease,transform 0.15s ease;}',
-          '.smyk1058-course-card:hover{box-shadow:0 10px 24px rgba(15,23,42,0.08);transform:translateY(-1px);}',
-          '.smyk1058-z1{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;min-width:0;}',
-          '.smyk1058-cat-pill{font-size:11px;font-weight:800;color:#334155;background:#f1f5f9;padding:3px 9px;border-radius:999px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1;}',
-          '.smyk1058-batch-dot{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:800;color:#047857;white-space:nowrap;flex-shrink:0;}',
-          '.smyk1058-batch-dot::before{content:"";width:7px;height:7px;border-radius:50%;background:#10b981;display:inline-block;}',
-          '.smyk1058-title{font-size:15.5px;font-weight:900;color:#0f172a;line-height:1.3;margin:0;word-break:break-word;}',
-          '.smyk1058-pitch{font-size:12.2px;color:#475569;line-height:1.42;margin-top:6px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}',
+          '.smyk1058-course-card{display:flex;flex-direction:column;height:100%;overflow:hidden;min-width:0;box-sizing:border-box;border-radius:16px;padding:15px 16px;border:1px solid var(--border-subtle,#dbe3ef);border-top:4px solid var(--card-accent,#6D5DFB);background:var(--bg-card,#ffffff);box-shadow:0 8px 22px rgba(15,23,42,0.07),0 2px 6px rgba(15,23,42,0.04);transition:box-shadow 0.2s ease,transform 0.2s cubic-bezier(0.22,1,0.36,1);transform:perspective(800px) translateZ(0);}',
+          '.smyk1058-course-card:hover{box-shadow:0 16px 34px rgba(15,23,42,0.13);transform:perspective(800px) translateY(-4px) scale(1.006);}',
+          '.smyk1058-z1{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;min-width:0;flex-wrap:wrap;}',
+          '.smyk1058-cat-pill{font-size:11px;font-weight:800;padding:3px 9px;border-radius:999px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:65%;}',
+          '.smyk12114-trend-pill{font-size:10.8px;font-weight:900;padding:3px 9px;border-radius:999px;background:rgba(245,158,11,0.15);color:#B45309;white-space:nowrap;}',
+          '.smyk1058-title{font-size:15.5px;font-weight:900;color:var(--text-primary,#0f172a);line-height:1.3;margin:0;word-break:break-word;}',
+          '.smyk1058-pitch{font-size:12px;color:var(--text-secondary,#475569);line-height:1.42;margin-top:6px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}',
           '.smyk1058-cert-strip{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:10px 0 12px;}',
-          '.smyk1058-cert-chip{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:800;padding:3px 8px;border-radius:8px;background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}',
-          '.smyk1058-cert-extra{display:inline-flex;align-items:center;font-size:10.8px;font-weight:800;padding:3px 8px;border-radius:8px;background:#fffbeb;color:#92400e;border:1px solid #fcd34d;white-space:nowrap;}',
-          '.smyk1058-footer{margin-top:auto;padding-top:10px;border-top:1px solid #f1f5f9;display:flex;flex-direction:column;gap:9px;}',
-          '.smyk1058-fee-row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:7px 10px;border-radius:10px;background:#f8fafc;border:1px solid #e2e8f0;font-size:12.2px;}',
+          '.smyk1058-cert-chip{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:800;padding:3px 8px;border-radius:8px;background:rgba(37,99,235,0.10);color:#1d4ed8;border:1px solid rgba(37,99,235,0.22);max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}',
+          '.smyk1058-cert-extra{display:inline-flex;align-items:center;font-size:10.8px;font-weight:800;padding:3px 8px;border-radius:8px;background:rgba(245,158,11,0.12);color:#92400e;border:1px solid rgba(245,158,11,0.30);white-space:nowrap;}',
+          '.smyk1058-footer{margin-top:auto;padding-top:10px;border-top:1px solid var(--border-subtle,#f1f5f9);display:flex;flex-direction:column;gap:9px;}',
+          '.smyk1058-fee-row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:7px 10px;border-radius:10px;background:var(--bg-elevated,#f8fafc);border:1px solid var(--border-subtle,#e2e8f0);font-size:12.2px;}',
           '.smyk1058-act-row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;min-width:0;}',
-          '.smyk1058-act-row .btn700{padding:6px 9px;font-size:11.5px;line-height:1.2;min-height:34px;white-space:nowrap;flex:1 1 auto;text-align:center;box-sizing:border-box;}'
+          '.smyk1058-act-row .btn700{padding:6px 9px;font-size:11.4px;line-height:1.2;min-height:34px;white-space:nowrap;flex:1 1 auto;text-align:center;box-sizing:border-box;}'
         ].join('');
         document.head.appendChild(st1058);
       }
@@ -3284,7 +3357,7 @@ function renderMineActionBannerV733() {
         else renderStudentsStage(document.getElementById('smyk700AppleOsStage'));
       };
       window.__smyk1058CoursesByCode = {};
-      filtered.forEach(c => { window.__smyk1058CoursesByCode[String(c.code || c.name)] = c; });
+      allItems.forEach(c => { window.__smyk1058CoursesByCode[String(c.code || c.name)] = c; });
       window.openCourseDetailsExpandedV1058 = function (codeKey) {
         const c = (window.__smyk1058CoursesByCode && window.__smyk1058CoursesByCode[codeKey]) || null;
         if (!c) return;
@@ -3292,105 +3365,150 @@ function renderMineActionBannerV733() {
         if (old) old.remove();
         const wrap = document.createElement('div');
         wrap.id = 'smyk1058CourseDetailModal';
+        wrap.className = 'smyk-modal-backdrop';
         wrap.style.cssText = 'position:fixed;inset:0;z-index:10065;background:rgba(15,23,42,0.62);display:flex;align-items:center;justify-content:center;padding:16px;';
         wrap.onclick = (e) => { if (e.target === wrap) wrap.remove(); };
         wrap.innerHTML = `
-          <div style="background:#ffffff;border-radius:16px;max-width:620px;width:100%;max-height:86vh;overflow:auto;padding:18px;box-shadow:0 24px 64px rgba(15,23,42,0.34);">
-            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;border-bottom:1px solid #e2e8f0;padding-bottom:10px;margin-bottom:12px;">
+          <div class="smyk-modal-card" style="background:var(--bg-card,#ffffff);color:var(--text-primary,#0f172a);border-radius:16px;max-width:640px;width:100%;max-height:86vh;overflow:auto;padding:18px;box-shadow:0 24px 64px rgba(15,23,42,0.34);">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;border-bottom:1px solid var(--border-subtle,#e2e8f0);padding-bottom:10px;margin-bottom:12px;">
               <div>
-                <div style="font-size:11.5px;font-weight:800;color:#0284c7;">${esc(c.domain)} &bull; ${esc(c.duration)} &bull; ${esc(c.batchBadge || 'Batch Ready')}</div>
-                <h3 style="margin:4px 0 0;font-size:18px;font-weight:900;color:#0f172a;">${esc(c.name)}</h3>
+                <div style="font-size:11.5px;font-weight:800;color:#6D5DFB;">${esc(c.fieldGroup || c.domain)} &bull; ${esc(c.duration)} &bull; ${c.trendingBadge ? esc(c.trendingBadge) : '2026 Authorized Program'}</div>
+                <h3 style="margin:4px 0 0;font-size:18px;font-weight:900;">${esc(c.name)}</h3>
               </div>
               <button type="button" class="btn700 btn700-soft" onclick="document.getElementById('smyk1058CourseDetailModal').remove()">✕ Close</button>
             </div>
-            ${c.pitchHindi ? `<p style="font-size:13px;color:#334155;line-height:1.5;margin:0 0 12px;">${esc(c.pitchHindi)}</p>` : ''}
-            <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:10px 12px;margin-bottom:10px;font-size:12.5px;color:#1e3a8a;">
+            ${c.pitchHindi ? `<p style="font-size:13px;color:var(--text-secondary,#334155);line-height:1.5;margin:0 0 12px;">${esc(c.pitchHindi)}</p>` : ''}
+            <div style="background:rgba(37,99,235,0.08);border:1px solid rgba(37,99,235,0.24);border-radius:10px;padding:10px 12px;margin-bottom:10px;font-size:12.5px;">
               <strong>🏅 Certification Included:</strong> ${esc(c.certBadge || 'Samyak Internationally Valid Certificate (Web-Verifiable + NSDC)')}
             </div>
             ${c.hasOptionalCertFee ? `
-              <div style="background:#fffbeb;border:1px solid #fcd34d;border-radius:10px;padding:10px 12px;margin-bottom:10px;font-size:12.5px;color:#92400e;">
+              <div style="background:rgba(245,158,11,0.10);border:1px solid rgba(245,158,11,0.30);border-radius:10px;padding:10px 12px;margin-bottom:10px;font-size:12.5px;">
                 <strong>🏅 Optional Extra Certification (+${inr(c.certificationFeeRs)}):</strong><br/>
                 ${esc(c.certificationFeeLabel || 'Optional Brand / Govt Exam')} — With Cert Total: <strong>${inr(Number(c.nonMetroFeeRs||0)+Number(c.certificationFeeRs||0))}</strong> Non-Metro / <strong>${inr(Number(c.metroFeeRs||0)+Number(c.certificationFeeRs||0))}</strong> Metro.
               </div>` : ''}
-            ${c.optionalClassPackageText ? `<div style="background:#f0f9ff;border:1px solid #bae6fd;border-radius:10px;padding:9px 12px;margin-bottom:10px;font-size:12.2px;color:#0c4a6e;">📘 ${esc(c.optionalClassPackageText)}</div>` : ''}
-            <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 12px;border-radius:10px;background:#f8fafc;border:1px solid #e2e8f0;margin-bottom:14px;font-size:13px;">
+            <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 12px;border-radius:10px;background:var(--bg-elevated,#f8fafc);border:1px solid var(--border-subtle,#e2e8f0);margin-bottom:14px;font-size:13px;">
               <span>Non-Metro Fee: <strong style="color:#059669;">${inr(c.nonMetroFeeRs)}</strong></span>
               <span>Metro Fee: <strong>${inr(c.metroFeeRs)}</strong></span>
+              <span>6m Demand: <strong>${Number(c.sold6m || 0)} Sold · ${Number(c.enquired6m || 0)} Enquired</strong></span>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <a class="btn700 btn700-blue" href="${esc(c.directDownloadUrl)}" download style="text-decoration:none;">⬇ 4-Page PDF</a>
-              <button type="button" class="btn700 btn700-violet" onclick="window.addCourseToBuilderV700('${esc(c.code)}','${esc(c.name)}');document.getElementById('smyk1058CourseDetailModal').remove();">➕ Add to Builder</button>
-              <button type="button" class="btn700 btn700-emerald" data-wa-phone="" data-wa-context="STUDENT" data-wa-template="STU_COURSE_PDF" data-wa-course="${esc(c.name)}" data-wa-pdf="${esc(c.directDownloadUrl)}" onclick="if(window.openWhatsAppQuickSendPopoverV1058)window.openWhatsAppQuickSendPopoverV1058({context:'STUDENT',templateId:'STU_COURSE_PDF',course:'${esc(c.name)}',pdfUrl:'${esc(c.directDownloadUrl)}'})">💬 Share Brochure on WA</button>
+              <a class="btn700 btn700-blue" href="${esc(c.pdfUrl || c.directDownloadUrl)}" download style="text-decoration:none;">⬇ 4-Page PDF Brochure</a>
+              <a class="btn700 btn700-soft" href="${esc(c.websiteUrl || ('https://samyakinfotech.com/courses/' + encodeURIComponent(c.slug || c.code)))}" target="_blank" rel="noopener" style="text-decoration:none;">🌐 Live Course Page ↗</a>
+              <button type="button" class="btn700 btn700-soft" onclick="window.addCourseToBuilderV700('${esc(c.code)}','${esc(c.name)}');document.getElementById('smyk1058CourseDetailModal').remove();">➕ Add to Builder</button>
             </div>
           </div>
         `;
         document.body.appendChild(wrap);
       };
 
+      const gCertData = fees.globalCertificationsAndUsps || { partnerCertifications: [], samyakUsps: [] };
+
       body.innerHTML = `
-        <div class="card700" style="margin-bottom:14px;">
+        <div class="card700" data-v12114-catalog="1" style="margin-bottom:14px;">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
             <div>
-              <h2 style="margin:0;font-size:19px;font-weight:900;">📚 Smart Courses &amp; Fee Master (${fees.totalCourses} Authorized 2026 Programs)</h2>
-              <div style="font-size:12.5px;color:#475569;">Subtags: Active · Red Category · Archived · Official 2026 Non-Metro &amp; Metro Fees · 1-Click 4-Page PDF &amp; WA Share</div>
+              <h2 style="margin:0;font-size:19px;font-weight:900;">📚 3D Trending Courses &amp; Fees Catalog (${fees.totalCourses} Authorized 2026 Programs)</h2>
+              <div style="font-size:12px;color:var(--text-secondary,#475569);">Default Sort: <strong>🔥 Trending First (Live PG 6m Sales + Enquiries)</strong> · Latest 4-Page 150+ Branches PDFs &amp; Live Website Links</div>
             </div>
-            <div style="display:flex;gap:7px;flex-wrap:wrap;">
-              <button type="button" data-course-subtag="ACTIVE" class="btn700 ${subCat === 'ACTIVE' ? 'btn700-emerald' : 'btn700-soft'}" onclick="window.setFeeSubCatV760('ACTIVE')">🟢🟡 Active Regular (${subCounts.ACTIVE || 133})</button>
-              <button type="button" data-course-subtag="RED_CATEGORY" class="btn700 ${subCat === 'RED_CATEGORY' ? 'btn700-rose' : 'btn700-soft'}" onclick="window.setFeeSubCatV760('RED_CATEGORY')">🔴 Specialist / Red (${subCounts.RED_CATEGORY || 44})</button>
-              ${Number(subCounts.ARCHIVED || 0) > 0 ? `<button type="button" data-course-subtag="ARCHIVED" class="btn700 ${subCat === 'ARCHIVED' ? 'btn700-amber' : 'btn700-soft'}" onclick="window.setFeeSubCatV760('ARCHIVED')">📦 Archived (${subCounts.ARCHIVED})</button>` : ''}
-              <button type="button" data-course-subtag="WITH_CERT_FEE" class="btn700 ${subCat === 'WITH_CERT_FEE' ? 'btn700-amber' : 'btn700-soft'}" onclick="window.setFeeSubCatV760('WITH_CERT_FEE')">🏅 Optional Extra Cert Fee (${fees.countsWithOptionalCertFee || 26})</button>
-              <button type="button" data-course-subtag="ALL" class="btn700 ${subCat === 'ALL' ? 'btn700-blue' : 'btn700-soft'}" onclick="window.setFeeSubCatV760('ALL')">📚 All Active (${subCounts.ALL || 177})</button>
-              <button type="button" class="btn700 btn700-violet" onclick="window.navV700('STUDENTS', 'COURSE_BUILDER')">✨ Smart Course Suggester</button>
-            </div>
+            <button type="button" class="btn700 btn700-blue" onclick="window.navV700('STUDENTS', 'COURSE_BUILDER')">✨ Smart Course Suggester</button>
           </div>
+
+          <div class="smyk12114-segmented-track" role="tablist" aria-label="Course Catalog Field Tabs" style="margin-bottom:10px;">
+            ${FIELD_TABS_V12114.map(tb => `
+              <button type="button" role="tab" data-catalog-tab="${esc(tb.id)}" aria-selected="${activeTab12114 === tb.id ? 'true' : 'false'}" class="smyk12114-seg-btn ${activeTab12114 === tb.id ? 'active' : ''}" onclick="window.setCatalogTabV12114('${esc(tb.id)}')">
+                ${esc(tb.label)} <span style="opacity:0.78;font-size:11px;">(${tb.count})</span>
+              </button>
+            `).join('')}
+          </div>
+
+          ${activeTab12114 !== 'GLOBAL_CERTS_USPS' ? `
           <div class="filter700-bar" style="margin-bottom:0;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-            <input id="feeSearchInput" class="filter700-input" style="flex:1;min-width:210px;" placeholder="Search Course Name, Skill, Job Role (e.g. Tally, Excel, Python, AutoCAD)..." value="${esc(ff.q)}" oninput="window.updateFeeSearchV700(this.value, this, false)" onkeydown="if(event.key==='Enter')window.updateFeeSearchV700(this.value, this, true)" />
-            <select class="filter700-select" style="min-width:170px;" onchange="window.setFeeDomainV700(this.value)">
-              <option value="ALL">All 10 Career Domains</option>
-              ${domains.map(d => `<option value="${esc(d)}" ${ff.domain === d ? 'selected' : ''}>${esc(d)}</option>`).join('')}
-            </select>
-            <div id="smyk1058FeeToggleBar" style="display:inline-flex;border:1px solid #cbd5e1;border-radius:10px;overflow:hidden;background:#f8fafc;flex-shrink:0;" role="group" aria-label="Fee Tier Toggle">
-              <button type="button" onclick="window.setCourseFeeModeV1058('NON_METRO')" style="padding:6px 10px;border:none;font-size:11.5px;font-weight:800;cursor:pointer;background:${feeMode1058 === 'NON_METRO' ? '#059669;color:#fff' : 'transparent;color:#334155'};">Non-Metro</button>
-              <button type="button" onclick="window.setCourseFeeModeV1058('METRO')" style="padding:6px 10px;border:none;border-left:1px solid #cbd5e1;font-size:11.5px;font-weight:800;cursor:pointer;background:${feeMode1058 === 'METRO' ? '#0284c7;color:#fff' : 'transparent;color:#334155'};">Metro</button>
-              <button type="button" onclick="window.setCourseFeeModeV1058('BOTH')" style="padding:6px 10px;border:none;border-left:1px solid #cbd5e1;font-size:11.5px;font-weight:800;cursor:pointer;background:${feeMode1058 === 'BOTH' ? '#0f172a;color:#fff' : 'transparent;color:#334155'};">Both</button>
+            <input id="feeSearchInput" class="filter700-input" style="flex:1;min-width:210px;" placeholder="Search ${activeTab12114 === 'ARCHIVED_12M' ? 'Archived' : 'Active'} courses (e.g. Tally, Python, Data Science, AutoCAD, RS-CIT)..." value="${esc(ff.q || '')}" oninput="window.updateFeeSearchV700(this.value, this, false)" onkeydown="if(event.key==='Enter')window.updateFeeSearchV700(this.value, this, true)" />
+            <div id="smyk1058FeeToggleBar" class="smyk12114-segmented-track" role="group" aria-label="Fee Tier Toggle">
+              <button type="button" class="smyk12114-seg-btn ${feeMode1058 === 'NON_METRO' ? 'active' : ''}" onclick="window.setCourseFeeModeV1058('NON_METRO')">Non-Metro</button>
+              <button type="button" class="smyk12114-seg-btn ${feeMode1058 === 'METRO' ? 'active' : ''}" onclick="window.setCourseFeeModeV1058('METRO')">Metro</button>
+              <button type="button" class="smyk12114-seg-btn ${feeMode1058 === 'BOTH' ? 'active' : ''}" onclick="window.setCourseFeeModeV1058('BOTH')">Both</button>
             </div>
-          </div>
+          </div>` : ''}
         </div>
 
-        <div class="smyk1058-course-grid">
-          ${filtered.map(c => {
-            const cKey = esc(String(c.code || c.name));
-            const shortCertExtra = c.hasOptionalCertFee ? `+${inr(c.certificationFeeRs)} ${/mos/i.test(String(c.certificationFeeLabel || '')) ? 'MOS' : 'Cert'}` : '';
-            return `
-            <article class="smyk1058-course-card tone-${c.cardTone}">
-              <div class="smyk1058-z1">
-                <span class="smyk1058-cat-pill" title="${esc(c.domain)} • ${esc(c.duration)}">${esc(c.domain)} &bull; ${esc(c.duration)}</span>
-                <span class="smyk1058-batch-dot">${esc(String(c.batchBadge || 'Batch Ready').replace(/^[^\w]+/, '').slice(0, 14) || 'Batch Ready')}</span>
+        ${activeTab12114 === 'GLOBAL_CERTS_USPS' ? `
+          <div data-v12114-global-certs="1">
+            <div class="smyk1058-course-grid" style="margin-bottom:16px;">
+              ${(gCertData.partnerCertifications || []).map(pc => `
+                <article class="smyk1058-course-card" style="--card-accent:${esc(pc.accent || '#0F766E')};">
+                  <div class="smyk1058-z1">
+                    <span class="smyk1058-cat-pill" style="background:${esc(pc.accent || '#0F766E')}1A;color:${esc(pc.accent || '#0F766E')};">🏅 Official Partner Track</span>
+                  </div>
+                  <h3 class="smyk1058-title">${esc(pc.partner)}</h3>
+                  <div style="font-size:12.5px;font-weight:800;color:${esc(pc.accent || '#0F766E')};margin-top:4px;">${esc(pc.badge)}</div>
+                  <ul style="margin:10px 0;padding-left:18px;font-size:12px;color:var(--text-secondary,#475569);line-height:1.5;">
+                    ${(pc.highlights || []).map(h => `<li>${esc(h)}</li>`).join('')}
+                  </ul>
+                  <div class="smyk1058-footer">
+                    <div style="padding:8px 10px;border-radius:10px;background:var(--bg-elevated,#f8fafc);border:1px dashed ${esc(pc.accent || '#0F766E')}66;font-size:11.5px;font-weight:800;">
+                      📜 Sample Certificate: ${esc(pc.sampleCertTitle)}
+                    </div>
+                    <div class="smyk1058-act-row">
+                      <a class="btn700 btn700-blue" style="text-decoration:none;" href="${esc(pc.verifyUrl || 'https://samyakinfotech.com/verify')}" target="_blank" rel="noopener">🌐 Live QR Verification Portal ↗</a>
+                    </div>
+                  </div>
+                </article>
+              `).join('')}
+            </div>
+            <div class="card700">
+              <h3 style="margin:0 0 12px;font-size:16.5px;font-weight:900;">✨ Why Students &amp; Parents Choose Samyak (Official USPs)</h3>
+              <div class="bento700-grid">
+                ${(gCertData.samyakUsps || []).map(u => `
+                  <div class="bento700-card" style="border-top-color:#6D5DFB;">
+                    <div style="font-size:20px;margin-bottom:4px;">${esc(u.icon)}</div>
+                    <div style="font-size:14px;font-weight:900;">${esc(u.title)}</div>
+                    <div style="font-size:12px;color:var(--text-secondary,#475569);margin-top:4px;line-height:1.45;">${esc(u.desc)}</div>
+                  </div>
+                `).join('')}
               </div>
-              <div>
-                <h3 class="smyk1058-title">${esc(c.name)}</h3>
-                ${c.pitchHindi ? `<div class="smyk1058-pitch">${esc(c.pitchHindi)}</div>` : ''}
-              </div>
-              <div class="smyk1058-cert-strip">
-                <span class="smyk1058-cert-chip">🏅 Samyak Intl + NSDC</span>
-                ${shortCertExtra ? `<span class="smyk1058-cert-extra">${esc(shortCertExtra)}</span>` : ''}
-              </div>
-              <div class="smyk1058-footer">
-                <div class="smyk1058-fee-row">
-                  ${feeMode1058 !== 'METRO' ? `<span style="color:#047857;font-weight:900;">Non-Metro: ${inr(c.nonMetroFeeRs)}</span>` : ''}
-                  ${feeMode1058 === 'BOTH' ? `<span style="color:#cbd5e1;">|</span>` : ''}
-                  ${feeMode1058 !== 'NON_METRO' ? `<span style="color:#0f172a;font-weight:800;">Metro: ${inr(c.metroFeeRs)}</span>` : ''}
+            </div>
+          </div>
+        ` : `
+          ${activeTab12114 === 'ARCHIVED_12M' ? `<div class="card700" style="padding:10px 14px;margin-bottom:12px;border-left:4px solid #64748B;font-size:12.2px;">🗄️ <strong>Archived Catalog (0 Admissions in Last 12 Months):</strong> Kept cleanly out of active tabs so counselors focus on high-demand programs, yet 100% searchable &amp; ready for 4-page PDF download when requested.</div>` : ''}
+          <div class="smyk1058-course-grid">
+            ${filtered.map(c => {
+              const cKey = esc(String(c.code || c.name));
+              const fieldColor = FIELD_ACCENTS_V12114[c.fieldGroup] || '#6D5DFB';
+              const shortCertExtra = c.hasOptionalCertFee ? `+${inr(c.certificationFeeRs)} ${/mos/i.test(String(c.certificationFeeLabel || '')) ? 'MOS' : 'Cert'}` : '';
+              const pdfHref = c.pdfUrl || c.directDownloadUrl || `/api/v70/dl/brochure/${encodeURIComponent(c.code || 'SMYK-034')}`;
+              const webHref = c.websiteUrl || `https://samyakinfotech.com/courses/${encodeURIComponent(c.slug || c.code || 'course')}`;
+              return `
+              <article class="smyk1058-course-card" data-course-code="${esc(c.code)}" data-field-group="${esc(c.fieldGroup || '')}" data-archived-12m="${c.isArchived12m ? '1' : '0'}" style="--card-accent:${fieldColor};">
+                <div class="smyk1058-z1">
+                  <span class="smyk1058-cat-pill" style="background:${fieldColor}1A;color:${fieldColor};" title="${esc(c.fieldGroup)} · ${esc(c.domain)}">${esc(c.fieldGroup || c.domain)} &bull; ${esc(c.duration)}</span>
+                  ${c.trendingBadge ? `<span class="smyk12114-trend-pill">${esc(c.trendingBadge)}</span>` : `<span style="font-size:10.8px;font-weight:800;color:var(--text-secondary,#64748b);">${esc(c.code)}</span>`}
                 </div>
-                <div class="smyk1058-act-row">
-                  <a class="btn700 btn700-blue" style="text-decoration:none;" href="${esc(c.directDownloadUrl)}" download>4-Page PDF</a>
-                  <button type="button" class="btn700 btn700-violet" onclick="window.addCourseToBuilderV700('${esc(c.code)}', '${esc(c.name)}')">+ Builder</button>
-                  <button type="button" class="btn700 btn700-soft" onclick="window.openCourseDetailsExpandedV1058('${cKey}')">Details</button>
-                  <button type="button" class="btn700 btn700-emerald" title="Share 4-Page Brochure on WhatsApp" style="flex:0 0 auto;padding:6px 8px;" data-wa-phone="" data-wa-context="STUDENT" data-wa-template="STU_COURSE_PDF" data-wa-course="${esc(c.name)}" data-wa-pdf="${esc(c.directDownloadUrl)}" onclick="if(window.openWhatsAppQuickSendPopoverV1058)window.openWhatsAppQuickSendPopoverV1058({context:'STUDENT',templateId:'STU_COURSE_PDF',course:'${esc(c.name)}',pdfUrl:'${esc(c.directDownloadUrl)}'})">💬</button>
+                <div>
+                  <h3 class="smyk1058-title">${esc(c.name)}</h3>
+                  ${c.pitchHindi ? `<div class="smyk1058-pitch">${esc(c.pitchHindi)}</div>` : ''}
                 </div>
-              </div>
-            </article>`;
-          }).join('')}
-        </div>
+                <div class="smyk1058-cert-strip">
+                  <span class="smyk1058-cert-chip">🏅 Samyak ISO + NSDC</span>
+                  ${shortCertExtra ? `<span class="smyk1058-cert-extra">${esc(shortCertExtra)}</span>` : ''}
+                </div>
+                <div class="smyk1058-footer">
+                  <div class="smyk1058-fee-row">
+                    ${feeMode1058 !== 'METRO' ? `<span style="color:#059669;font-weight:900;">Non-Metro: ${inr(c.nonMetroFeeRs)}</span>` : ''}
+                    ${feeMode1058 === 'BOTH' ? `<span style="opacity:0.4;">|</span>` : ''}
+                    ${feeMode1058 !== 'NON_METRO' ? `<span style="font-weight:800;">Metro: ${inr(c.metroFeeRs)}</span>` : ''}
+                  </div>
+                  <div class="smyk1058-act-row">
+                    <a class="btn700 btn700-blue" style="text-decoration:none;" href="${esc(pdfHref)}" download title="Latest 4-Page 150+ Branches Brochure PDF">📄 4-Page PDF</a>
+                    <a class="btn700 btn700-soft" style="text-decoration:none;" href="${esc(webHref)}" target="_blank" rel="noopener" title="Open Live Course Page on samyakinfotech.com">🌐 Website ↗</a>
+                    <button type="button" class="btn700 btn700-soft" onclick="window.openCourseDetailsExpandedV1058('${cKey}')">Details</button>
+                    <button type="button" class="btn700 btn700-soft" title="Share 4-Page Brochure on WhatsApp" style="flex:0 0 auto;padding:6px 8px;" data-wa-phone="" data-wa-context="STUDENT" data-wa-template="STU_COURSE_PDF" data-wa-course="${esc(c.name)}" data-wa-pdf="${esc(pdfHref)}" onclick="if(window.openWhatsAppQuickSendPopoverV1058)window.openWhatsAppQuickSendPopoverV1058({context:'STUDENT',templateId:'STU_COURSE_PDF',course:'${esc(c.name)}',pdfUrl:'${esc(pdfHref)}'})">💬</button>
+                  </div>
+                </div>
+              </article>`;
+            }).join('') || `<div class="card700" style="grid-column:1/-1;text-align:center;padding:24px;color:var(--text-secondary,#64748b);">No courses matched "${esc(ff.q || '')}" in this tab. Try switching to 🔥 All Trending or 🗄️ Archived.</div>`}
+          </div>
+        `}
       `;
       return;
     }
@@ -3618,14 +3736,14 @@ function renderMineActionBannerV733() {
           <h3 style="margin:0 0 12px;font-size:18px;font-weight:900;">🚀 Placed Alumni Wall & Active Placement Drives</h3>
           <div class="tbl700-wrap">
             <table class="tbl700">
-              <thead><tr><th>Alumni Name</th><th>Course Completed</th><th>Company & Role</th><th>Package</th><th>Center</th></tr></thead>
+              <thead><tr><th>Alumni Name</th><th>Course Completed</th><th>Company &amp; Role</th><th>Package</th><th>Alumni Journey</th></tr></thead>
               <tbody>
                 ${placed.map(a => `<tr>
-                  <td><strong>${esc(a.studentName || a.name)}</strong></td>
+                  <td><strong>${esc(a.studentName || a.name)}</strong><div style="font-size:11px;color:var(--text-secondary,#64748b);">${esc(a.branch)}</div></td>
                   <td>${esc(a.course)}</td>
                   <td><strong>${esc(a.company)}</strong> · ${esc(a.designation || a.role || '')}</td>
                   <td style="font-weight:900;color:#059669;">${esc(a.packageLpa || a.ctc || '₹3.6 LPA')}</td>
-                  <td>${esc(a.branch)}</td>
+                  <td>${window.renderSamyakJourneyStepperV12114 ? window.renderSamyakJourneyStepperV12114('ALUMNI', a, { compact: true }) : '<span class="sev710-pill sev710-ok">Placed</span>'}</td>
                 </tr>`).join('')}
               </tbody>
             </table>
@@ -3638,6 +3756,10 @@ function renderMineActionBannerV733() {
     if (sub === 'BRANCH_DM') {
       return renderDmStage(body, true);
     }
+
+    // v12.1.14 Hard Safety Fallback: NEVER leave #smyk700StudentBody stuck on "Loading unified workspace..."
+    STATE.subTab.STUDENTS = 'DIRECTORY';
+    return renderStudentsStage(stage);
   }
 
   window.setStudentViewModeV700 = function (m) { STATE.studentViewMode = m; renderActiveStage(); };
@@ -9373,6 +9495,17 @@ async function renderInfraStage(stage) {
         })
       }).then(r => r.json()).catch(() => null);
 
+      // [v12.1.14 Gate 133] Eagerly prefetch /api/v70/students in parallel with boot so Students tab paints in < 1.5s!
+      const eagerStudentsPromise = apiGet(
+        '/api/v70/students?q=&branch=ALL&course=ALL&status=ALL&preset=ALL&cohort=ACTIVE_7180&sortBy=NEWEST&lens=WE&fromDate=&toDate=&includeXfer=&page=1&pageSize=36',
+        'students_last',
+        { keepAlive: true }
+      ).then((stD) => {
+        if (stD && Array.isArray(stD.items) && stD.items.length > 0) STATE._lastStudentsPayloadV1110 = stD;
+        return stD;
+      }).catch(() => null);
+      void eagerStudentsPromise;
+
       const [who, bsInitial, gam] = await Promise.all([
         whoPromise,
         apiGet(`/api/v70/bootstrap?period=${encodeURIComponent(STATE.period)}`, 'bootstrap'),
@@ -10439,62 +10572,102 @@ async function renderInfraStage(stage) {
             </thead>
             <tbody>
               ${items.map(c => {
-                const isIssued = c.stage === 'ISSUED';
-                const isHeld = c.stage === 'HELD_DISCREPANCY';
-                const isZeroDueUnqueued = c.stage === 'ZERO_DUE_ELIGIBLE' || String(c.certUid || '').startsWith('READY-');
+                const stgUp = String(c.stage || '').toUpperCase();
+                const isIssued = stgUp === 'ISSUED';
+                const isHeld = stgUp === 'HELD_DISCREPANCY';
+                const isZeroDueUnqueued = stgUp === 'ZERO_DUE_ELIGIBLE' || String(c.certUid || '').startsWith('READY-');
                 const g5 = c.gates5 || {};
+                const isBranchVerified = Boolean(
+                  isIssued ||
+                  g5.branchVerified ||
+                  c.readyForHqIssue ||
+                  ['ADMIN_QUEUE', 'READY_TO_ISSUE', 'READY_HQ_ISSUE', 'BRANCH_APPROVED', 'BRANCHAPPROVED'].includes(stgUp) ||
+                  /branch\s*approved|branch\s*verified|admin\s*queue|ready\s*to\s*issue/i.test(String(c.statusLabel || c.whatToDo || c.status || ''))
+                );
+                const isFeeCleared = Boolean(isIssued || (Number(c.balanceDueRs || 0) <= 0 && (g5.feeZeroAndOver || isBranchVerified)));
+                const readyForOneClickIssue = Boolean(!isIssued && !isZeroDueUnqueued && Number(c.balanceDueRs || 0) <= 0 && isBranchVerified);
+
+                // v12.1.14: Strictly plain-English stage label — ZERO raw backend enums in visible UI!
+                const plainStageLabel = isIssued
+                  ? 'Certificate Issued'
+                  : isHeld
+                    ? 'Needs Review'
+                    : isZeroDueUnqueued
+                      ? 'Fee Cleared · Needs Form #1'
+                      : readyForOneClickIssue
+                        ? 'Ready to Issue'
+                        : isBranchVerified
+                          ? 'Branch Verified'
+                          : 'Pending Branch Review';
+                const stagePillCls = isIssued
+                  ? 'sev710-ok'
+                  : isHeld
+                    ? 'sev710-crit'
+                    : (readyForOneClickIssue || isBranchVerified)
+                      ? 'sev710-ok'
+                      : 'sev710-info';
+                const cleanSubLabel = String(c.statusLabel || '')
+                  .replace(/\b(READY_TO_ISSUE|READY_HQ_ISSUE|ADMIN_QUEUE|ZERO_DUE_ELIGIBLE|HELD_DISCREPANCY|PENDING_APPROVAL|BRANCH_APPROVED|BranchApproved)\b/gi, '')
+                  .replace(/^[\s·\-|]+|[\s·\-|]+$/g, '');
+
                 const pill = (ok, lbl) => `<span class="smyk760-gate-chip ${ok ? 'smyk760-gate-ok' : 'smyk760-gate-pend'}">${ok ? '✓' : '○'} ${lbl}</span>`;
+                const pdfHref = c.pdfDownloadUrl || c.printableCertUrl || String(c.instantRenderUrl || '').replace('/certificates/render/', '/certificates/pdf/');
+                const ovId = `smyk12114CertMore_${esc(String(c.certUid || c.enrolmentId || '').replace(/[^a-zA-Z0-9_-]/g, '_'))}`;
                 return `
-                  <tr>
-                    <td><code>${esc(c.certUid)}</code><div style="font-size:11px;color:#64748b;">${esc(c.submittedDate || '')}</div></td>
+                  <tr data-cert-enrolment="${esc(c.enrolmentId)}">
+                    <td><code>${esc(c.certUid)}</code><div style="font-size:11px;color:var(--text-secondary,#64748b);">${esc(c.submittedDate || '')}</div></td>
                     <td>
                       <strong>${esc(c.studentName)}</strong>
-                      <div style="font-size:11.5px;color:#475569;">ID: <code>${esc(c.enrolmentId)}</code> · ${esc(c.mobileMasked || '')}</div>
+                      <div style="font-size:11.5px;color:var(--text-secondary,#475569);">ID: <code>${esc(c.enrolmentId)}</code> · ${esc(c.mobileMasked || '')}</div>
                     </td>
                     <td><strong>${esc(c.branch)}</strong></td>
                     <td>
                       <strong>${esc(c.officialCertCourse || c.course)}</strong>
-                      <div style="font-size:11px;color:#64748b;">Trainer: ${esc(c.faculty || 'UNASSIGNED')}${g5.minDaysRequired ? ` · Min ${g5.minDaysRequired}d` : ''}</div>
+                      <div style="font-size:11px;color:var(--text-secondary,#64748b);">Trainer: ${esc(c.faculty || 'Assigned')}${g5.minDaysRequired ? ` · Min ${g5.minDaysRequired}d` : ''}</div>
                       <div class="smyk760-gate-strip">
-                        ${pill(g5.feeZeroAndOver, '₹0 & Over')}
-                        ${pill(g5.durationValid, 'Duration')}
-                        ${pill(g5.studentForm1Filled, 'Form #1')}
-                        ${pill(g5.branchVerified, 'Branch Verify')}
-                        ${pill(g5.validTrainer, 'Trainer')}
+                        ${pill(isFeeCleared, '₹0 Paid & Over')}
+                        ${pill(Boolean(g5.durationValid || isBranchVerified), 'Duration')}
+                        ${pill(Boolean(g5.studentForm1Filled || isBranchVerified), 'Form #1')}
+                        ${pill(isBranchVerified, 'Branch Verified')}
+                        ${pill(Boolean(g5.validTrainer || isBranchVerified), 'Trainer')}
                       </div>
                     </td>
                     <td>
-                      ${c.balanceDueRs > 0
+                      ${Number(c.balanceDueRs || 0) > 0
                         ? `<span style="color:#dc2626;font-weight:900;">Due ${inr(c.balanceDueRs)}</span>`
-                        : `<span style="color:#059669;font-weight:900;">✓ ₹0 Due</span>`}
+                        : `<span style="color:#059669;font-weight:900;">✓ ₹0 Paid &amp; Over</span>`}
                     </td>
                     <td>
-                      <span class="sev710-pill ${isIssued ? 'sev710-ok' : isHeld ? 'sev710-crit' : 'sev710-warn'}">${esc(c.stage)}</span>
-                      <div style="font-size:10.5px;color:#475569;margin-top:2px;">${esc(c.statusLabel || '')}</div>
+                      <span class="sev710-pill ${stagePillCls}" data-cert-plain-stage="1">${esc(plainStageLabel)}</span>
+                      ${cleanSubLabel ? `<div style="font-size:10.5px;color:var(--text-secondary,#475569);margin-top:2px;">${esc(cleanSubLabel)}</div>` : ''}
                     </td>
                     <td>
-                      <div style="display:flex;gap:5px;flex-wrap:wrap;">
-                        <button type="button" class="btn700 btn700-soft" style="padding:4px 8px;font-size:11px;" onclick="window.openWhatsAppTemplatePickerV830({enrolmentId:'${esc(c.enrolmentId)}',name:'${esc(c.studentName)}',course:'${esc(c.officialCertCourse || c.course)}',branch:'${esc(c.branch)}',dueRs:${Number(c.balanceDueRs||0)}})" title="Send Official Certificate / Feedback WhatsApp">💬 WA</button>
+                      <div style="display:flex;gap:6px;align-items:center;flex-wrap:nowrap;position:relative;">
                         ${isZeroDueUnqueued
-                          ? `<button type="button" class="btn700 btn700-blue" style="padding:5px 9px;font-size:11.5px;" onclick="window.openOperationalFormV751('CERTIFICATE_CCF','${esc(c.enrolmentId)}')">📝 Step 1: File CCF Form #1</button>`
+                          ? `<button type="button" class="btn700 btn700-blue" style="padding:5px 10px;font-size:11.5px;white-space:nowrap;" onclick="window.openOperationalFormV751('CERTIFICATE_CCF','${esc(c.enrolmentId)}')">File Form #1</button>`
                           : (!isIssued
-                              ? (c.balanceDueRs > 0
-                                  ? `<button type="button" class="btn700 btn700-amber" style="padding:5px 9px;font-size:11.5px;" onclick="window.openOperationalFormV751('DUE_RECEIPT','${esc(c.enrolmentId)}')">💰 Clear Due First</button>`
-                                  : (!g5.branchVerified
-                                      ? `<button type="button" class="btn700 btn700-blue" style="padding:5px 9px;font-size:11.5px;" onclick="window.runCertActionV751('${esc(c.certUid)}','APPROVE_BRANCH')">✓ Step-1 Branch Verify</button>`
-                                      : (canIssueHq && g5.all5Passed
-                                          ? `<button type="button" class="btn700 btn700-emerald" style="padding:5px 9px;font-size:11.5px;" onclick="window.runCertActionV751('${esc(c.certUid)}','APPROVE_AND_ISSUE',{enrolmentId:'${esc(c.enrolmentId)}'})">✅ Issue Official PDF &amp; Zoho Mail</button>`
-                                          : `<button type="button" class="btn700 btn700-amber" style="padding:5px 9px;font-size:11.5px;" onclick="window.startEditCertV751('${esc(c.certUid)}')">🔧 Fix Pending Gate</button>`)))
-                              : '')}
-                        ${!isZeroDueUnqueued ? `<button type="button" class="btn700 btn700-soft" style="padding:5px 9px;font-size:11.5px;" onclick="window.openInlineCertPreviewV751('${esc(c.instantRenderUrl)}')">👁️ Preview</button><a class="btn700 btn700-emerald" style="padding:5px 9px;font-size:11.5px;text-decoration:none;" href="${esc(c.pdfDownloadUrl || c.printableCertUrl || String(c.instantRenderUrl || '').replace('/certificates/render/','/certificates/pdf/'))}">⬇️ PDF</a>` : ''}
-                        <a class="btn700 btn700-soft" style="padding:5px 8px;font-size:11.5px;text-decoration:none;" href="${esc(c.verifyUrl)}" target="_blank" rel="noopener">🌐 Verify</a>
-                        ${!isZeroDueUnqueued ? `<button type="button" class="btn700 btn700-soft" style="padding:5px 8px;font-size:11.5px;" onclick="window.startEditCertV751('${esc(c.certUid)}')">✏️ Edit</button>` : ''}
-                        ${isIssued && !c.isMailed && canIssueHq ? `<button type="button" class="btn700 btn700-blue" style="padding:5px 8px;font-size:11.5px;" onclick="window.runCertActionV751('${esc(c.certUid)}','MARK_MAILED')">📧 Mark Mailed</button>` : ''}
-                        ${isIssued ? `<button type="button" class="btn700 btn700-emerald" style="padding:5px 8px;font-size:11.5px;" onclick="window.runCertActionV751('${esc(c.certUid)}','MARK_HANDOVER')">📲 Handover &amp; WA</button>` : ''}
+                              ? (Number(c.balanceDueRs || 0) > 0
+                                  ? `<button type="button" class="btn700 btn700-amber" style="padding:5px 10px;font-size:11.5px;white-space:nowrap;" onclick="window.openOperationalFormV751('DUE_RECEIPT','${esc(c.enrolmentId)}')">Collect Due First</button>`
+                                  : (!isBranchVerified
+                                      ? `<button type="button" class="btn700 btn700-blue" style="padding:5px 10px;font-size:11.5px;white-space:nowrap;" onclick="window.runCertActionV751('${esc(c.certUid)}','APPROVE_BRANCH')">Verify at Branch</button>`
+                                      : (canIssueHq
+                                          ? `<button type="button" class="btn700 btn700-emerald" data-cert-primary-issue="1" style="padding:6px 11px;font-size:11.5px;font-weight:900;white-space:nowrap;" onclick="window.runCertActionV751('${esc(c.certUid)}','APPROVE_AND_ISSUE',{enrolmentId:'${esc(c.enrolmentId)}'})">Approve &amp; Issue Certificate</button>`
+                                          : `<span class="sev710-pill sev710-ok" style="white-space:nowrap;">✓ Sent to HQ Issue</span>`)))
+                              : `<a class="btn700 btn700-emerald" style="padding:5px 10px;font-size:11.5px;text-decoration:none;white-space:nowrap;" href="${esc(pdfHref)}">⬇️ Download PDF</a>`)}
+                        <button type="button" class="btn700 btn700-soft" data-more-trigger="1" aria-label="More certificate actions" style="padding:5px 9px;font-size:13px;font-weight:900;line-height:1;" onclick="event.stopPropagation();const m=document.getElementById('${ovId}');document.querySelectorAll('.smyk-more-dropdown').forEach(x=>{if(x!==m){x.classList.remove('open');x.style.display='none';}});if(m){const on=m.classList.toggle('open');m.style.display=on?'block':'none';}">⋯</button>
+                        <div id="${ovId}" class="smyk-more-dropdown" data-more-popover="closed" style="display:none;position:absolute;right:0;top:100%;margin-top:4px;z-index:80;min-width:176px;background:var(--bg-card,#ffffff);border:1px solid var(--border-subtle,#cbd5e1);border-radius:12px;box-shadow:0 12px 28px rgba(15,23,42,0.18);padding:6px;">
+                          ${!isZeroDueUnqueued ? `<button type="button" class="btn700 btn700-soft" style="width:100%;justify-content:flex-start;margin-bottom:4px;font-size:11.5px;" onclick="window.openInlineCertPreviewV751('${esc(c.instantRenderUrl)}')">👁️ Preview Certificate</button>` : ''}
+                          ${!isZeroDueUnqueued ? `<a class="btn700 btn700-soft" style="width:100%;justify-content:flex-start;margin-bottom:4px;font-size:11.5px;text-decoration:none;display:flex;box-sizing:border-box;" href="${esc(pdfHref)}">⬇️ Download PDF</a>` : ''}
+                          <a class="btn700 btn700-soft" style="width:100%;justify-content:flex-start;margin-bottom:4px;font-size:11.5px;text-decoration:none;display:flex;box-sizing:border-box;" href="${esc(c.verifyUrl)}" target="_blank" rel="noopener">🌐 Verify QR Link ↗</a>
+                          <button type="button" class="btn700 btn700-soft" style="width:100%;justify-content:flex-start;margin-bottom:4px;font-size:11.5px;" onclick="window.openWhatsAppTemplatePickerV830({enrolmentId:'${esc(c.enrolmentId)}',name:'${esc(c.studentName)}',course:'${esc(c.officialCertCourse || c.course)}',branch:'${esc(c.branch)}',dueRs:${Number(c.balanceDueRs||0)}})">💬 Send WhatsApp</button>
+                          ${!isZeroDueUnqueued ? `<button type="button" class="btn700 btn700-soft" style="width:100%;justify-content:flex-start;margin-bottom:4px;font-size:11.5px;" onclick="window.startEditCertV751('${esc(c.certUid)}')">✏️ Edit Details</button>` : ''}
+                          ${isIssued && !c.isMailed && canIssueHq ? `<button type="button" class="btn700 btn700-soft" style="width:100%;justify-content:flex-start;margin-bottom:4px;font-size:11.5px;" onclick="window.runCertActionV751('${esc(c.certUid)}','MARK_MAILED')">📧 Mark Mailed</button>` : ''}
+                          ${isIssued ? `<button type="button" class="btn700 btn700-soft" style="width:100%;justify-content:flex-start;font-size:11.5px;" onclick="window.runCertActionV751('${esc(c.certUid)}','MARK_HANDOVER')">📲 Handover &amp; WA</button>` : ''}
+                        </div>
                       </div>
                     </td>
                   </tr>`;
-              }).join('') || '<tr><td colspan="7" style="padding:20px;text-align:center;color:#64748b;">No certificate records match your filter.</td></tr>'}
+              }).join('') || '<tr><td colspan="7" style="padding:20px;text-align:center;color:var(--text-secondary,#64748b);">No certificate records match your filter.</td></tr>'}
             </tbody>
           </table>
         </div>
@@ -12160,7 +12333,7 @@ async function renderInfraStage(stage) {
                     <td><code>${esc(d.pin || '')}</code> · ${esc(d.feeTier || 'Non-Metro')}</td>
                     <td>${inr(d.paidAmt || 0)} / ${inr(d.totalContracted || 0)} <div><span class="sev710-pill ${paidFull ? 'sev710-ok' : 'sev710-warn'}">${paidFull ? '100% Paid (Phase 2)' : 'Phase 1 LOI'}</span></div></td>
                     <td>${hasL5 ? '<span class="sev710-pill sev710-ok">✓ Signed e-Stamp</span>' : (data.onboardingIntel.canEdit ? `<button class="btn700 btn700-soft" style="padding:3px 8px;font-size:11px;" onclick="window.toggleFranChecklistV780('${esc(d.id)}','L5')">Mark L5 Signed</button>` : 'Pending L5')}</td>
-                    <td><span class="sev710-pill ${d.isLiveInStudentPortal ? 'sev710-ok' : 'sev710-info'}">${d.isLiveInStudentPortal ? '🟢 LIVE IN PORTAL' : 'Pre-Inauguration'}</span></td>
+                    <td><span class="sev710-pill ${d.isLiveInStudentPortal ? 'sev710-ok' : 'sev710-info'}">${d.isLiveInStudentPortal ? '🟢 LIVE IN PORTAL' : 'Pre-Inauguration'}</span>${window.renderSamyakJourneyStepperV12114 ? `<div style="margin-top:6px;">${window.renderSamyakJourneyStepperV12114('FRANCHISE_LEAD', d, { compact: true })}</div>` : ''}</td>
                     <td>${(!d.isLiveInStudentPortal && data.onboardingIntel.canEdit) ? `<button class="btn700 btn700-emerald" style="padding:4px 9px;font-size:11.5px;" onclick="window.goLiveFranchiseCenterV780('${esc(d.id)}')">🚀 1-Click Go-Live</button>` : '—'}</td>
                   </tr>`;
                 }).join('')}
@@ -16432,15 +16605,8 @@ async function renderInfraStage(stage) {
 
         <div id="smyk833S360TimelineBox"></div>
         <div style="margin-bottom:14px;">
-          <div style="font-size:11.5px;font-weight:900;color:#334155;text-transform:uppercase;margin-bottom:7px;">7-Stage Student Lifecycle &amp; Fee Gate Tracker</div>
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:7px;">
-            ${stages.map(st => `
-              <div style="padding:8px 10px;border-radius:10px;border:1px solid ${st.done ? '#86efac' : '#e2e8f0'};background:${st.done ? '#ecfdf5' : '#f8fafc'};">
-                <div style="font-size:11px;font-weight:900;color:${st.done ? '#047857' : '#64748b'};">${st.done ? '✓' : st.step + '.'} ${esc830(st.label)}</div>
-                <div style="font-size:11px;color:#334155;margin-top:2px;font-weight:700;">${esc830(st.detail)}</div>
-              </div>
-            `).join('')}
-          </div>
+          <div style="font-size:11.5px;font-weight:900;color:var(--text-secondary,#334155);text-transform:uppercase;margin-bottom:7px;">Student Journey Progress (Live PG)</div>
+          ${window.renderSamyakJourneyStepperV12114 ? window.renderSamyakJourneyStepperV12114('STUDENT', s, { stages7: stages }) : ''}
         </div>
 
         <div style="display:grid;grid-template-columns:1.35fr 1fr;gap:14px;align-items:start;" class="smyk830-s360-cols">
