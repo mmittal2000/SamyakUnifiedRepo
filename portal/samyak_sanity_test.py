@@ -21247,15 +21247,26 @@ class SanityRunner:
 
     def run_gate_137_v12118_benchmark_qa_antibluff_kanha(self):
         print("\n--- [GATE 137] v12.1.18 Green Benchmark Bar, Academic QA, CMD Staff ROI, Coach, Anti-Bluff, 5-Horizon Trends & Kanha Hinglish ---")
+        def safe_get(path):
+            try:
+                return self.http_get(path)
+            except urllib.error.HTTPError as e:
+                return e.code, {}, b"", 0.0
+        def safe_post(path, payload):
+            try:
+                return self.http_post_json(path, payload)
+            except urllib.error.HTTPError as e:
+                return e.code, {}, b"", 0.0
+
         # 1. Slim Below-Menu Green Benchmark Bar (Strictly Anonymized) + Encouraging Coach + Tunable Benchmarks RBAC
-        st_eb, _, b_eb, ms_eb = self.http_get("/api/v12118/efficiency-benchmark?email=rakhi.samyakjaipur@gmail.com")
+        st_eb, _, b_eb, ms_eb = safe_get("/api/v12118/efficiency-benchmark?email=rakhi.samyakjaipur@gmail.com")
         jeb = json.loads(b_eb.decode("utf-8", errors="replace")) if st_eb == 200 else {}
         eb_txt = b_eb.decode("utf-8", errors="replace") if b_eb else ""
-        st_cp, _, b_cp, ms_cp = self.http_get("/api/v1150/coach-pulse?email=rakhi.samyakjaipur@gmail.com")
+        st_cp, _, b_cp, ms_cp = safe_get("/api/v1150/coach-pulse?email=rakhi.samyakjaipur@gmail.com")
         jcp = json.loads(b_cp.decode("utf-8", errors="replace")) if st_cp == 200 else {}
-        st_bm, _, b_bm, ms_bm = self.http_get("/api/v1098/rules/benchmarks?email=mmittal2000@gmail.com")
+        st_bm, _, b_bm, ms_bm = safe_get("/api/v1098/rules/benchmarks?email=mmittal2000@gmail.com")
         jbm = json.loads(b_bm.decode("utf-8", errors="replace")) if st_bm == 200 else {}
-        st_bm403, _, _, ms_bm403 = self.http_post_json("/api/v1098/rules/benchmarks?email=rakhi.samyakjaipur@gmail.com", {"email": "rakhi.samyakjaipur@gmail.com", "benchmarks": {"hot_lead_sla_mins": 20}})
+        st_bm403, _, _, ms_bm403 = safe_post("/api/v1098/rules/benchmarks?email=rakhi.samyakjaipur@gmail.com", {"email": "rakhi.samyakjaipur@gmail.com", "benchmarks": {"hot_lead_sla_mins": 20}})
         part13_ok = (
             st_eb == 200 and jeb.get("ok") is True and isinstance(jeb.get("userScorePct"), (int, float))
             and isinstance(jeb.get("greenTargetPct"), (int, float))
@@ -21272,12 +21283,12 @@ class SanityRunner:
         )
 
         # 2. Academic QA, Micro-Syllabus, Smart Faculty Match & CMD-Only Staff ROI Matrix (403 Non-CMD / View-As)
-        st_qa, _, b_qa, ms_qa = self.http_get("/api/v1090/academic-qa?email=mmittal2000@gmail.com")
-        st_ms, _, b_ms, ms_ms = self.http_get("/api/v1090/micro-syllabus?email=mmittal2000@gmail.com")
-        st_fm, _, b_fm, ms_fm = self.http_get("/api/v1090/faculty-match?email=mmittal2000@gmail.com&course=Python")
-        st_roi, _, b_roi, ms_roi = self.http_get("/api/v1090/cmd-staff-roi?email=mmittal2000@gmail.com")
-        st_roi403, _, _, ms_roi403 = self.http_get("/api/v1090/cmd-staff-roi?email=rakhi.samyakjaipur@gmail.com")
-        st_roiva, _, _, ms_roiva = self.http_get("/api/v1090/cmd-staff-roi?email=mmittal2000@gmail.com&realEmail=mmittal2000@gmail.com&viewAsRole=COUNSELOR")
+        st_qa, _, b_qa, ms_qa = safe_get("/api/v1090/academic-qa?email=mmittal2000@gmail.com")
+        st_ms, _, b_ms, ms_ms = safe_get("/api/v1090/micro-syllabus?email=mmittal2000@gmail.com")
+        st_fm, _, b_fm, ms_fm = safe_get("/api/v1090/faculty-match?email=mmittal2000@gmail.com&course=Python")
+        st_roi, _, b_roi, ms_roi = safe_get("/api/v1090/cmd-staff-roi?email=mmittal2000@gmail.com")
+        st_roi403, _, _, ms_roi403 = safe_get("/api/v1090/cmd-staff-roi?email=rakhi.samyakjaipur@gmail.com")
+        st_roiva, _, _, ms_roiva = safe_get("/api/v1090/cmd-staff-roi?email=mmittal2000@gmail.com&realEmail=mmittal2000@gmail.com&viewAsRole=COUNSELOR")
         jroi = json.loads(b_roi.decode("utf-8", errors="replace")) if st_roi == 200 else {}
         jms = json.loads(b_ms.decode("utf-8", errors="replace")) if st_ms == 200 else {}
         jfm = json.loads(b_fm.decode("utf-8", errors="replace")) if st_fm == 200 else {}
@@ -21295,11 +21306,11 @@ class SanityRunner:
         )
 
         # 3. Anti-Bluff Detector, 5-Horizon Trends, Role 3+3 Pulse Privacy & Kanha Live Hinglish Q&A
-        st_ab, _, b_ab, ms_ab = self.http_get("/api/v1170/anti-bluff?email=mmittal2000@gmail.com")
-        st_ab403, _, _, ms_ab403 = self.http_get("/api/v1170/anti-bluff?email=rakhi.samyakjaipur@gmail.com")
-        st_tr, _, b_tr, ms_tr = self.http_get("/api/v1170/trends?email=mmittal2000@gmail.com&horizon=30d")
-        st_rp, _, b_rp, ms_rp = self.http_get("/api/v1110/role-pulse?email=mmittal2000@gmail.com&realEmail=mmittal2000@gmail.com&viewAsRole=COUNSELOR")
-        st_ka, _, b_ka, ms_ka = self.http_post_json("/api/v12115/kanha/ask?email=mmittal2000@gmail.com", {"email": "mmittal2000@gmail.com", "question": "Aaj kitna collection hua?"})
+        st_ab, _, b_ab, ms_ab = safe_get("/api/v1170/anti-bluff?email=mmittal2000@gmail.com")
+        st_ab403, _, _, ms_ab403 = safe_get("/api/v1170/anti-bluff?email=rakhi.samyakjaipur@gmail.com")
+        st_tr, _, b_tr, ms_tr = safe_get("/api/v1170/trends?email=mmittal2000@gmail.com&horizon=30d")
+        st_rp, _, b_rp, ms_rp = safe_get("/api/v1110/role-pulse?email=mmittal2000@gmail.com&realEmail=mmittal2000@gmail.com&viewAsRole=COUNSELOR")
+        st_ka, _, b_ka, ms_ka = safe_post("/api/v12115/kanha/ask?email=mmittal2000@gmail.com", {"email": "mmittal2000@gmail.com", "question": "Aaj kitna collection hua?"})
         jab = json.loads(b_ab.decode("utf-8", errors="replace")) if st_ab == 200 else {}
         jtr = json.loads(b_tr.decode("utf-8", errors="replace")) if st_tr == 200 else {}
         jrp = json.loads(b_rp.decode("utf-8", errors="replace")) if st_rp == 200 else {}

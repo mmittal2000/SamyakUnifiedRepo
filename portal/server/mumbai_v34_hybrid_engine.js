@@ -3569,7 +3569,7 @@ ${HEAD_ANTI_FLICKER_V532}
 <meta name="samyak-v880-unified-bundle" content="/portal-cdn/v260/samyak-v880-unified-care-videos-sims.js?v=9700&b=9998" />
 <script defer src="/portal-cdn/v260/samyak-v860-accounting-nav-emi.js?v=9700&b=9998&r=10640"></script>
 <script defer src="/portal-cdn/v260/samyak_muse_companion_v1080.js?v=12116&r=12118"></script>
-<script defer src="/portal-cdn/v260/samyak-v1110-samyak-brain-ui.js?v=11100&b=12118"></script>
+<script defer src="/portal-cdn/v260/samyak-v1110-samyak-brain-ui.js?v=11100&b=12118b"></script>
 <script defer src="/portal-cdn/v260/samyak-v1200-joyful-os-cmdk-audit.js?v=12000&b=9998"></script>
 <script defer src="/portal-cdn/v260/samyak-v1211-cmd-personal-hub.js?v=12110&b=12117c"></script>
 <script defer src="/portal-cdn/v260/samyak-v1210-risk-shield-telemetry.min.js?v=12100&b=9998"></script>

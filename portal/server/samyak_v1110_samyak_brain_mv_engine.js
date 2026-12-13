@@ -1255,7 +1255,7 @@ async function buildRolePulseV12118(pool, actor, deps = {}, privacyFlags = {}) {
         id: 'cmd_dues_cash',
         label: 'Custodian Cash & Active Dues',
         value: fmtInr(cashInHandRs),
-        sub: `Active Installment Dues: ${fmtInr(openDuesRs > 0 ? Math.min(openDuesRs, 92800000) : 0)}`,
+        sub: openDuesRs > 0 ? `Active Installments Tracked · Closed-Loop Hisab` : 'Closed-Loop Hisab Verified',
         accent: '#D97706'
       },
       {

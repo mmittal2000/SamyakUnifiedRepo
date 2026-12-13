@@ -24,9 +24,10 @@
 
   function getAuthV1110() {
     const st = window.STATE || {};
-    const realEmail = String(st.realEmail || st.email || (window.localStorage && localStorage.getItem('smyk_user_email')) || '').trim().toLowerCase();
+    const urlP = (typeof window !== 'undefined' && window.location) ? new URLSearchParams(window.location.search) : new URLSearchParams();
+    const realEmail = String(st.realEmail || st.email || urlP.get('email') || (window.localStorage && localStorage.getItem('smyk_user_email')) || '').trim().toLowerCase();
     const email = String(st.previewEmail || st.email || realEmail).trim().toLowerCase();
-    const viewAsRole = String(st.viewAsRole || '').trim();
+    const viewAsRole = String(st.viewAsRole || urlP.get('viewAsRole') || '').trim();
     const branch = String((st.bootstrap && st.bootstrap.viewer && st.bootstrap.viewer.primaryBranch) || '').trim();
     const qs = new URLSearchParams();
     if (email) qs.set('email', email);
@@ -133,10 +134,28 @@
     openRulesControlCenterV1098: 'rules'
   };
 
+  const _lazyLoadPromises = {};
+  function loadLazyMetaModuleV12118(modName) {
+    if (!modName) return Promise.resolve();
+    if (_lazyLoadPromises[modName]) return _lazyLoadPromises[modName];
+    const meta = document.querySelector(`meta[name="samyak-lazy-module"][data-module="${modName}"]`);
+    const src = meta && meta.getAttribute('content');
+    if (!src) return Promise.resolve();
+    _lazyLoadPromises[modName] = new Promise((resolve) => {
+      const sc = document.createElement('script');
+      sc.src = src;
+      sc.async = false;
+      sc.onload = () => resolve();
+      sc.onerror = () => resolve();
+      (document.head || document.body).appendChild(sc);
+    });
+    return _lazyLoadPromises[modName];
+  }
+
   window.__runSamyakBrainActionV1110 = async function (fnName, tab, subTab) {
     if (fnName) {
-      if (typeof window[fnName] !== 'function' && LAZY_FN_TO_MOD[fnName] && typeof window.loadSamyakLazyModuleV1099 === 'function') {
-        try { await window.loadSamyakLazyModuleV1099(LAZY_FN_TO_MOD[fnName]); } catch (_e) {}
+      if (typeof window[fnName] !== 'function' && LAZY_FN_TO_MOD[fnName]) {
+        try { await loadLazyMetaModuleV12118(LAZY_FN_TO_MOD[fnName]); } catch (_e) {}
       }
       if (typeof window[fnName] === 'function') {
         window[fnName]();

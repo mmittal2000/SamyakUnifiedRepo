@@ -112,7 +112,7 @@ function redactBranchCountsV12115(text) {
   let out = text;
   // Strip explicit branch/center/hub count phrases and parenthetical counts
   out = out.replace(/\(\s*(?:27|28|34|36|93|108|116|126|133|144|148|150\+?|160)\s*(?:Centers?|Branches|Hubs?|Active)?\s*\)/gi, '');
-  out = out.replace(/\b(?:27|28|34|36|93|108|116|126|133|144|148|160)\s+(?:Active\s+)?(?:Brand[\s-]+Owned\s+|Partner\s+|Samyak\s+)?(?:Centers?|Branches|Hubs?)\b/gi, 'Samyak Network');
+  out = out.replace(/\b(?:27|28|34|36|93|108|116|126|133|144|148|160)[\s-]+(?:Active[\s-]+)?(?:Brand[\s-]+Owned[\s-]+|Partner[\s-]+|Samyak[\s-]+)?(?:Centers?|Branches|Hubs?)\b/gi, 'Samyak Network');
   out = out.replace(/\b\d{1,3}\s*\/\s*(?:93|108|116|133|144|148|160)\s*(?:Active|Operating|Branches|Centers)?\b/gi, 'Network');
   out = out.replace(/\bAll\s+Authorized\s+Branches\s*\(\s*\d+\s*\)/gi, 'All Authorized Branches');
   out = out.replace(/\bAll\s+Network\s+Branches\s*\(\s*\d+\s*\)/gi, 'All Authorized Branches');
