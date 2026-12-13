@@ -19208,6 +19208,7 @@ class SanityRunner:
                 and len(raw_wav) > 500
                 and raw_wav[:4] == b"RIFF"
                 and "3.8" not in str(sp_j.get("voiceEngine") or "")
+                and "browser-tts-fallback" not in str(sp_j.get("voiceEngine") or "")
             )
             if not ep_ok:
                 all_audio_ok = False

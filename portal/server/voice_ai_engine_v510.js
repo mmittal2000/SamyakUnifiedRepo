@@ -730,7 +730,8 @@ async function synthesizeTrueHumanAudioV520({
   // v11.3.4: Verified live Chirp3-HD + Gemini 2.5 Flash TTS + Neural2 (zero invalid 3.8 model IDs)
   if (gcpTok) {
     const chirpVoiceName = `${langCode}-Chirp3-HD-${geminiVoice}`;
-    const neuralVoiceName = `${langCode}-Neural2-${isMale ? 'B' : 'A'}`;
+    const isMaleVoice = ['Achird', 'Orus', 'Charon', 'Puck'].includes(geminiVoice);
+    const neuralVoiceName = `${langCode}-Neural2-${isMaleVoice ? 'B' : 'A'}`;
     const effectiveRate = Math.min(1.30, Math.max(0.85, Number(tempoRate) || 1.08));
 
     const callChirp3HdFast = async () => {
