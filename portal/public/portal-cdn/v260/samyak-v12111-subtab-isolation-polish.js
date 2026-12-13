@@ -462,11 +462,31 @@
       { id: 'STAFF_ROLES', label: '👥 Staff & Roles' },
       { id: 'SYSTEM_PARITY', label: '⚙️ System & Parity' }
     ];
+    const isStrictCmdOrHoNotViewAsV12122 = (() => {
+      const st = window.STATE || {};
+      const realEm = cleanStr(st.realEmail || (st.bootstrap && st.bootstrap.viewer && st.bootstrap.viewer.realEmail) || st.email || '').toLowerCase();
+      const effEm = cleanStr(st.previewEmail || st.email || realEm).toLowerCase();
+      const va = cleanStr(st.viewAsRole || '');
+      if (va || (effEm && effEm !== realEm)) return false;
+      return ['mmittal2000@gmail.com', 'afrojk200@gmail.com', 'afroz@samyakinfotech.com', 'monikasain223@gmail.com', 'smilewithmahak@gmail.com'].includes(realEm);
+    })();
     const adminMore = [
-      { id: 'CMD_DUAL_PNL', label: '📊 Branch P&L & Common Cost', onClick: () => window.openCmdDualLayerPnlV1150 ? window.openCmdDualLayerPnlV1150() : (window.loadSamyakLazyModuleV12113 && window.loadSamyakLazyModuleV12113('pnl').then(() => window.openCmdDualLayerPnlV1150 && window.openCmdDualLayerPnlV1150())) },
-      { id: 'ACCOUNTABILITY', label: '🎯 Staff Accountability & Trends', onClick: () => window.openCmdAccountabilityTrendsV1170 ? window.openCmdAccountabilityTrendsV1170('WEEKLY') : (window.loadSamyakLazyModuleV12113 && window.loadSamyakLazyModuleV12113('accountability').then(() => window.openCmdAccountabilityTrendsV1170 && window.openCmdAccountabilityTrendsV1170('WEEKLY'))) },
-      { id: 'RULES_CONTROL', label: '🛡️ Rules & Automations', onClick: () => window.openRulesControlCenterV1098 ? window.openRulesControlCenterV1098() : (window.loadSamyakLazyModuleV12113 && window.loadSamyakLazyModuleV12113('rules').then(() => window.openRulesControlCenterV1098 && window.openRulesControlCenterV1098())) },
-      { id: 'UNIFIED_HR', label: '🪪 Unified HR & Legal Vault', onClick: () => window.openUnifiedHrSuiteV1100 ? window.openUnifiedHrSuiteV1100('leaves') : (window.loadSamyakLazyModuleV12113 && window.loadSamyakLazyModuleV12113('hr').then(() => window.openUnifiedHrSuiteV1100 && window.openUnifiedHrSuiteV1100('leaves'))) }
+      { id: 'CMD_DUAL_PNL', label: '📊 Branch P&L & Common Cost', onClick: () => window.ensureAndRunLazyModuleV12122('pnl', 'openCmdDualLayerPnlV1150') },
+      { id: 'ACCOUNTABILITY', label: '🎯 Staff Accountability & Trends', onClick: () => window.ensureAndRunLazyModuleV12122('accountability', 'openCmdAccountabilityTrendsV1170', 'WEEKLY') },
+      { id: 'STUDENT_VOC', label: '📣 Brand-Owned Student VoC', onClick: () => {
+        SUBTAB_STATE.ADMIN = 'STUDENT_VOC';
+        const host = panel.querySelector('#smyk12111AdminDynamicHost');
+        Array.from(panel.children).filter((el) => el.id !== 'smyk12111SubTabBar' && el.id !== 'smyk12111AdminDynamicHost' && !el.classList.contains('smyk700-subtab-tray')).forEach((el) => { el.style.display = 'none'; });
+        window.ensureAndRunLazyModuleV12122('voc', 'openBrandOwnedVocDashboardV1190', host || null);
+      } },
+      ...(isStrictCmdOrHoNotViewAsV12122 ? [{ id: 'SEO_COMMAND', label: '🌐 Marketing, SEO & AI Visibility', onClick: () => {
+        SUBTAB_STATE.ADMIN = 'SEO_COMMAND';
+        const host = panel.querySelector('#smyk12111AdminDynamicHost');
+        Array.from(panel.children).filter((el) => el.id !== 'smyk12111SubTabBar' && el.id !== 'smyk12111AdminDynamicHost' && !el.classList.contains('smyk700-subtab-tray')).forEach((el) => { el.style.display = 'none'; });
+        window.ensureAndRunLazyModuleV12122('seo-command', 'openSeoVisibilityCommandV1120', host || null);
+      } }] : []),
+      { id: 'RULES_CONTROL', label: '🛡️ Rules & Automations', onClick: () => window.ensureAndRunLazyModuleV12122('rules', 'openRulesControlCenterV1098') },
+      { id: 'UNIFIED_HR', label: '🪪 Unified HR & Legal Vault', onClick: () => window.ensureAndRunLazyModuleV12122('hr', 'openUnifiedHrSuiteV1100', 'leaves') }
     ];
     mountSubTabBarInPanel(panel, 'ADMIN', pills, SUBTAB_STATE.ADMIN, (nextId) => {
       SUBTAB_STATE.ADMIN = nextId;
@@ -601,14 +621,22 @@
     });
   }
   window.loadSamyakLazyModuleV12113 = loadSamyakLazyModuleV12113;
+  window.ensureAndRunLazyModuleV12122 = async function ensureAndRunLazyModuleV12122(modName, fnName, ...args) {
+    if (typeof window[fnName] === 'function') return window[fnName](...args);
+    await loadSamyakLazyModuleV12113(modName);
+    if (typeof window[fnName] === 'function') return window[fnName](...args);
+    return null;
+  };
 
-  // Hydrate relevant lazy secondary modules ONLY when user visits that tab
+  // Hydrate relevant lazy secondary modules ONLY when user visits that tab (keeps initial paint <= 650 KB gz)
   window.addEventListener('samyak:stage-rendered', () => {
     const act = cleanStr((window.STATE && window.STATE.activeTab) || '').toUpperCase();
     if (act === 'ADMIN') {
-      ['rules', 'pnl', 'accountability', 'voc', 'hr', 'kiosk'].forEach(loadSamyakLazyModuleV12113);
+      ['rules', 'pnl', 'accountability', 'voc', 'seo-command', 'hr', 'kiosk'].forEach(loadSamyakLazyModuleV12113);
     } else if (act === 'STUDENTS') {
       ['academics', 'alumni'].forEach(loadSamyakLazyModuleV12113);
+    } else if (act === 'FRANCHISE') {
+      loadSamyakLazyModuleV12113('franchise-b2b');
     } else if (act === 'HR') {
       ['hr', 'kiosk'].forEach(loadSamyakLazyModuleV12113);
     }

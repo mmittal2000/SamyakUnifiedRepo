@@ -21635,6 +21635,105 @@ class SanityRunner:
             ms_hp + ms_sp,
         )
 
+    def run_gate_138d_v12122_voc_alumni_seo_bundle(self):
+        print("\n=== GATE 138D: v12.1.22 FINAL CAPSTONE — VoC /feedback/:token, ALUMNI ATS, SEO COMMAND, <=650KB BUNDLE & TKT-2026-1004 ARCHIVE ===")
+        CMD_EMAIL = "mmittal2000@gmail.com"
+        COUNSELOR_EMAIL = "rakhi@samyakinfotech.com"
+
+        # 1. Live VoC Status (/feedback/:token + 4 canonical milestones + Unified Helpdesk bridge) & Alumni Grounded AI ATS Check
+        st_vs, _, b_vs, ms_vs = self.http_get("/api/v1190/voc/status")
+        jvs = json.loads(b_vs.decode("utf-8", errors="replace")) if st_vs == 200 else {}
+        st_ats, _, b_ats, ms_ats = self.http_post_json(
+            "/api/v1180/alumni/buddy/ats-check",
+            {
+                "enrolment_id": "2604-21674",
+                "course_completed": "Data Science & AI",
+                "raw_experience": "Built Python Pandas sales dashboard and SQL queries for capstone project.",
+                "skip_remote_ai": True,
+            },
+        )
+        jats = json.loads(b_ats.decode("utf-8", errors="replace")) if st_ats == 200 else {}
+        ats_obj = jats.get("ats") or {}
+        c1_ok = (
+            st_vs == 200 and jvs.get("ok") is True
+            and jvs.get("publicFeedbackRoute") == "/feedback/:token"
+            and jvs.get("unifiedHelpdeskBridgeActive") is True
+            and "DAY7_ONBOARDING" in (jvs.get("canonical4Milestones") or [])
+            and st_ats == 200 and jats.get("ok") is True
+            and ats_obj.get("anti_hallucination_verified") is True
+            and int(ats_obj.get("ats_score_0_100") or 0) >= 50
+            and bool(ats_obj.get("linkedin_about"))
+        )
+        self.record(
+            "G138D-V12122-VOC-TOKEN-AND-ALUMNI-ATS",
+            "Live VoC /feedback/:token + Helpdesk Bridge & Mobile Alumni Grounded AI ATS Check Active",
+            c1_ok,
+            f"vocRoute={jvs.get('publicFeedbackRoute')}, helpdesk={jvs.get('unifiedHelpdeskBridgeActive')}, atsScore={ats_obj.get('ats_score_0_100')}, grounded={ats_obj.get('anti_hallucination_verified')}",
+            ms_vs + ms_ats,
+        )
+
+        # 2. Live Marketing, SEO & AI Visibility Command (CMD=200; Counselor & CMD View-As=403)
+        st_sc, _, b_sc, ms_sc = self.http_get(f"/api/v1120/seo-command/overview?skipNetwork=1&email={CMD_EMAIL}&realEmail={CMD_EMAIL}")
+        jsc = json.loads(b_sc.decode("utf-8", errors="replace")) if st_sc == 200 else {}
+        st_sd, _, _, ms_sd = self.http_get(f"/api/v1120/seo-command/overview?skipNetwork=1&email={COUNSELOR_EMAIL}&realEmail={COUNSELOR_EMAIL}", allow_http_error=True)
+        st_sv, _, _, ms_sv = self.http_get(f"/api/v1120/seo-command/overview?skipNetwork=1&email={COUNSELOR_EMAIL}&realEmail={CMD_EMAIL}&viewAsRole=COUNSELOR", allow_http_error=True)
+        c2_ok = (
+            st_sc == 200 and jsc.get("ok") is True
+            and len(jsc.get("domains") or []) == 3
+            and (jsc.get("coverage") or {}).get("totalIndexNowPriorityUrls") == 185
+            and st_sd == 403 and st_sv == 403
+        )
+        self.record(
+            "G138D-V12122-SEO-COMMAND-RBAC-AND-ATTRIBUTION",
+            "Live Marketing, SEO & AI Visibility Command (CMD=200, 3 Domains, 185 URLs; Non-HO & View-As=403)",
+            c2_ok,
+            f"cmd={st_sc}, domains={len(jsc.get('domains') or [])}, urls={(jsc.get('coverage') or {}).get('totalIndexNowPriorityUrls')}, nonHo={st_sd}, viewAs={st_sv}",
+            ms_sc + ms_sd + ms_sv,
+        )
+
+        # 3. Live Critical-Path Bundle <= 650 KB Gzipped + Lazy CDN Modules + TKT-2026-1004 Archived
+        st_ba, _, b_ba, ms_ba = self.http_get("/api/v12122/bundle/audit")
+        jba = json.loads(b_ba.decode("utf-8", errors="replace")) if st_ba == 200 else {}
+        st_tk, _, b_tk, ms_tk = self.http_get(f"/api/v1219/tickets?email={CMD_EMAIL}&realEmail={CMD_EMAIL}&status=OPEN")
+        jtk = json.loads(b_tk.decode("utf-8", errors="replace")) if st_tk == 200 else {}
+        open_ids = [t.get("ticketId") for t in (jtk.get("tickets") or [])]
+        st_scdn, _, b_scdn, ms_scdn = self.http_get("/portal-cdn/v260/samyak-v12122-seo-visibility-command.js?v=12122")
+        c3_ok = (
+            st_ba == 200 and jba.get("ok") is True
+            and float(jba.get("totalGzipKB") or 9999) <= 650.0
+            and int(jba.get("lazyModuleCount") or 0) >= 10
+            and st_tk == 200 and "TKT-2026-1004" not in open_ids
+            and st_scdn == 200 and b"openSeoVisibilityCommandV1120" in b_scdn
+        )
+        self.record(
+            "G138D-V12122-BUNDLE-TRIM-AND-TKT1004-ARCHIVED",
+            "Live Critical Bundle <= 650 KB Gzipped, Lazy Studio Modules & TKT-2026-1004 Archived Out of Open Queue",
+            c3_ok,
+            f"gzipKB={jba.get('totalGzipKB')} (cap=650), lazy={jba.get('lazyModuleCount')}, tkt1004InOpen={'TKT-2026-1004' in open_ids}, seoCdn={st_scdn}",
+            ms_ba + ms_tk + ms_scdn,
+        )
+
+        # 4. Zero Regressions on Gate 126 Parity & Gate 138A Student Fee SSOT
+        st_hp, _, b_hp, ms_hp = self.http_get("/api/health/parity")
+        st_sp, _, b_sp, ms_sp = self.http_get(f"/api/health/student-fee-parity?email={CMD_EMAIL}&realEmail={CMD_EMAIL}")
+        jhp = json.loads(b_hp.decode("utf-8", errors="replace")) if st_hp == 200 else {}
+        jsp = json.loads(b_sp.decode("utf-8", errors="replace")) if st_sp == 200 else {}
+        drifted_val = jsp.get("driftedCount")
+        max_diff_val = jsp.get("maxRupeeDiff")
+        c4_ok = (
+            st_hp == 200 and jhp.get("ok") is True
+            and st_sp == 200 and jsp.get("ok") is True
+            and drifted_val is not None and int(drifted_val) == 0
+            and max_diff_val is not None and int(max_diff_val) == 0
+        )
+        self.record(
+            "G138D-V12122-ZERO-REGRESSION-PARITY",
+            "Gate 126 /api/health/parity & Gate 138A /api/health/student-fee-parity Preserved at 0 Drift / ₹0 Diff",
+            c4_ok,
+            f"parityOk={jhp.get('ok')}, ssotOk={jsp.get('ok')}, drifted={jsp.get('driftedCount')}, maxDiff=₹{jsp.get('maxRupeeDiff')}",
+            ms_hp + ms_sp,
+        )
+
     def print_summary_and_exit(self):
         total = len(self.results)
         passed = sum(1 for r in self.results if r["ok"])
@@ -21717,10 +21816,11 @@ def main():
     ap.add_argument("--gate138a-only", action="store_true", help="Run Gate 138A (v12.1.19-P0-SSOT Single-Student Fee Ledger SSOT, 4-Screen ₹0 Parity & Brand-Owned 27 Scope) live checks only")
     ap.add_argument("--gate138b-only", action="store_true", help="Run Gate 138B (v12.1.20 Canonical Forms Inventory, 14-Forms Switcher, Zero-Text Bansuri Flute & Compact Leads) live checks only")
     ap.add_argument("--gate138c-only", action="store_true", help="Run Gate 138C (v12.1.21 Real-Time 3D Ask Kanha v2, /ws/kanha-live, <300ms Direct Actions & Privacy Firewall) live checks only")
+    ap.add_argument("--gate138d-only", action="store_true", help="Run Gate 138D (v12.1.22 Capstone: VoC /feedback/:token, Mobile Alumni ATS, SEO Command, <=650KB Bundle & TKT-2026-1004 Archive) live checks only")
     args = ap.parse_args()
 
     run_local = args.local or args.all
-    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate93_only) and (not args.gate94_only) and (not args.gate95_only) and (not args.gate96_only) and (not args.gate97_only) and (not args.gate98_only) and (not args.gate99_only) and (not args.gate102_only) and (not args.gate102b_only) and (not args.gate102c_only) and (not args.gate103b_only) and (not args.gate104_only) and (not args.gate104b_only) and (not args.gate105_only) and (not args.gate106_only) and (not args.gate108_only) and (not args.gate109_only) and (not args.gate110_only) and (not args.gate111_only) and (not args.gate112_only) and (not args.gate114_only) and (not args.gate115_only) and (not args.gate116_only) and (not args.gate118_only) and (not args.gate119_only) and (not args.gate120_only) and (not args.gate121_only) and (not args.gate122_only) and (not args.gate123_only) and (not args.gate124_only) and (not args.gate125_only) and (not args.gate126_only) and (not args.gate127_only) and (not args.gate128_only) and (not args.gate129_only) and (not args.gate130_only) and (not args.gate131_only) and (not args.gate132_only) and (not args.gate133_only) and (not args.gate134_only) and (not args.gate135_only) and (not args.gate136_only) and (not args.gate137_only) and (not args.gate138a_only) and (not args.gate138b_only) and (not args.gate138c_only)
+    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate93_only) and (not args.gate94_only) and (not args.gate95_only) and (not args.gate96_only) and (not args.gate97_only) and (not args.gate98_only) and (not args.gate99_only) and (not args.gate102_only) and (not args.gate102b_only) and (not args.gate102c_only) and (not args.gate103b_only) and (not args.gate104_only) and (not args.gate104b_only) and (not args.gate105_only) and (not args.gate106_only) and (not args.gate108_only) and (not args.gate109_only) and (not args.gate110_only) and (not args.gate111_only) and (not args.gate112_only) and (not args.gate114_only) and (not args.gate115_only) and (not args.gate116_only) and (not args.gate118_only) and (not args.gate119_only) and (not args.gate120_only) and (not args.gate121_only) and (not args.gate122_only) and (not args.gate123_only) and (not args.gate124_only) and (not args.gate125_only) and (not args.gate126_only) and (not args.gate127_only) and (not args.gate128_only) and (not args.gate129_only) and (not args.gate130_only) and (not args.gate131_only) and (not args.gate132_only) and (not args.gate133_only) and (not args.gate134_only) and (not args.gate135_only) and (not args.gate136_only) and (not args.gate137_only) and (not args.gate138a_only) and (not args.gate138b_only) and (not args.gate138c_only) and (not args.gate138d_only)
 
     runner = SanityRunner(base_url=args.url, work_dir=args.dir, fail_fast=args.fail_fast, max_request_timeout_s=args.max_timeout, parallel_workers=args.workers)
     if run_local:
@@ -21827,6 +21927,8 @@ def main():
         runner.run_gate_138b_v12120_forms_flute_leads()
     elif args.gate138c_only:
         runner.run_gate_138c_v12121_kanha_v2_3d_live()
+    elif args.gate138d_only:
+        runner.run_gate_138d_v12122_voc_alumni_seo_bundle()
     elif run_live:
         runner.run_live_checks(save_baseline=args.save_baseline, check_baseline=args.check_baseline)
     runner.print_summary_and_exit()

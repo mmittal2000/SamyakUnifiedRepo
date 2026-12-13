@@ -3839,7 +3839,7 @@ function renderMineActionBannerV733() {
             <h3 style="margin:2px 0 0;font-size:17px;font-weight:900;">🎓 Mobile-First Alumni Career Buddy, Health Check &amp; 1-Tap Placement Drives</h3>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button type="button" class="btn700 btn700-violet" onclick="window.openAlumniPlacementsHubV1180 && window.openAlumniPlacementsHubV1180()">🎙️ Open Alumni Career Buddy &amp; Drives →</button>
+            <button type="button" class="btn700 btn700-violet" onclick="window.ensureAndRunLazyModuleV12122 ? window.ensureAndRunLazyModuleV12122('alumni','openAlumniPlacementsHubV1180') : (window.openAlumniPlacementsHubV1180 && window.openAlumniPlacementsHubV1180())">🎙️ Open Alumni Career Buddy &amp; Drives →</button>
             <a class="btn700 btn700-soft" style="text-decoration:none;" href="https://jobs.samyakinfotech.com" target="_blank">🌐 jobs.samyakinfotech.com ↗</a>
           </div>
         </div>
@@ -5483,6 +5483,9 @@ async function renderHisabStage(container) {
       `;
       if (typeof window.renderFranchiseMerittoB2bWorkspaceV854 === 'function') {
         return window.renderFranchiseMerittoB2bWorkspaceV854('smyk854FranStageHost');
+      }
+      if (typeof window.ensureAndRunLazyModuleV12122 === 'function') {
+        return window.ensureAndRunLazyModuleV12122('franchise-b2b', 'renderFranchiseMerittoB2bWorkspaceV854', 'smyk854FranStageHost');
       }
       return;
     }
@@ -8771,7 +8774,7 @@ async function renderInfraStage(stage) {
               <div style="font-size:11px;font-weight:800;color:#6d5dfb;">📣 BRAND-OWNED STUDENT VoC (v11.9.0)</div>
               <div style="font-size:17px;font-weight:900;margin:5px 0;">4 Milestone Pulses &amp; NPS</div>
               <div style="font-size:12px;color:var(--text-secondary,#475569);margin-bottom:8px;">Strict v11.4.0 Brand-Owned Firewall · ≤6 Private Recovery vs ≥9 Verified GBP Review</div>
-              <button type="button" class="btn700 btn700-violet" onclick="window.openBrandOwnedVocDashboardV1190 && window.openBrandOwnedVocDashboardV1190()">📣 Open Consolidated VoC Dashboard →</button>
+              <button type="button" class="btn700 btn700-violet" onclick="window.ensureAndRunLazyModuleV12122 ? window.ensureAndRunLazyModuleV12122('voc','openBrandOwnedVocDashboardV1190') : (window.openBrandOwnedVocDashboardV1190 && window.openBrandOwnedVocDashboardV1190())">📣 Open Consolidated VoC Dashboard →</button>
             </div>
           </div>
         </div>
@@ -12698,7 +12701,10 @@ async function renderInfraStage(stage) {
   // -------------------------------------------------------------------------
   window.renderFranchiseStageV780 = async function (stage) {
     const viewer = (STATE.bootstrap && STATE.bootstrap.viewer) || {};
-    const canSeeB2bLeads = !viewer.isPartner && typeof window.canViewerSeeFranchiseB2bLeadsV854 === 'function' && window.canViewerSeeFranchiseB2bLeadsV854(viewer);
+    if (!viewer.isPartner && typeof window.canViewerSeeFranchiseB2bLeadsV854 !== 'function' && typeof window.loadSamyakLazyModuleV12113 === 'function') {
+      await window.loadSamyakLazyModuleV12113('franchise-b2b');
+    }
+    const canSeeB2bLeads = !viewer.isPartner && (typeof window.canViewerSeeFranchiseB2bLeadsV854 === 'function' ? window.canViewerSeeFranchiseB2bLeadsV854(viewer) : Boolean(viewer.isEffectiveCmd || viewer.isCmd || viewer.isSubAdmin || viewer.isFranchiseTeam));
     // v12.1.1: Clean Franchise Home shows B2B Investor KPI strip + Franchise Leads CRM first!
     // Unified All-Network Branch Status Studio (144 Centers) lives strictly in its dedicated "All Branches & Status" (PARTNER_360) subtab.
     const defaultFranSub = canSeeB2bLeads ? 'FRANCHISE_LEADS_CRM' : 'PARTNER_360';
@@ -12776,8 +12782,13 @@ async function renderInfraStage(stage) {
       });
       const scopedHostId = `smyk854FranStageHost_${sub}`;
       stage.innerHTML = `${renderAdminBranchScopeBarV733()}${trayHtml}<div id="${scopedHostId}" data-v1211-fran-sub="${esc(sub)}"></div>`;
-      if (sub === 'FRANCHISE_LEADS_CRM' && typeof window.renderFranchiseMerittoB2bWorkspaceV854 === 'function') {
-        return window.renderFranchiseMerittoB2bWorkspaceV854(scopedHostId);
+      if (sub === 'FRANCHISE_LEADS_CRM') {
+        if (typeof window.renderFranchiseMerittoB2bWorkspaceV854 === 'function') {
+          return window.renderFranchiseMerittoB2bWorkspaceV854(scopedHostId);
+        }
+        if (typeof window.ensureAndRunLazyModuleV12122 === 'function') {
+          return window.ensureAndRunLazyModuleV12122('franchise-b2b', 'renderFranchiseMerittoB2bWorkspaceV854', scopedHostId);
+        }
       }
       if (typeof window.renderFranchiseSuiteTabV930 === 'function') {
         return window.renderFranchiseSuiteTabV930(sub, scopedHostId);

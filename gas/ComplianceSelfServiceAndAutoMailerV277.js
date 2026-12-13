@@ -13,7 +13,7 @@
  *      the full cross-branch action table (New Today + Carried-Forward).
  *    - Accountable Branch Teams with open flags ALSO receive a clean,
  *      branch-scoped self-service action card linking straight to their items!
- * 3. Zero-Drop Carry-Forward State in `_Compliance_Dispatch_State_V277`.
+ * 3. Zero-Drop Carry-Forward State in _Compliance_Dispatch_State_V277.
  * ============================================================================
  */
 

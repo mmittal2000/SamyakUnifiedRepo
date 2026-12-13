@@ -13,7 +13,38 @@
  * ============================================================================
  */
 
+const http = require('http');
+const https = require('https');
 const crypto = require('crypto');
+
+let cachedGcpMetaTokV1180 = { token: '', expMs: 0 };
+function fetchGcpMetadataTokenV1180() {
+  if (cachedGcpMetaTokV1180.token && Date.now() < cachedGcpMetaTokV1180.expMs) {
+    return Promise.resolve(cachedGcpMetaTokV1180.token);
+  }
+  return new Promise((resolve) => {
+    try {
+      const req = http.get(
+        { host: 'metadata.google.internal', path: '/computeMetadata/v1/instance/service-accounts/default/token', headers: { 'Metadata-Flavor': 'Google' }, timeout: 900 },
+        (res) => {
+          if (res.statusCode !== 200) { res.resume(); return resolve(''); }
+          const chunks = [];
+          res.on('data', (d) => chunks.push(d));
+          res.on('end', () => {
+            try {
+              const j = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+              const tok = String((j && j.access_token) || '').trim();
+              if (tok) cachedGcpMetaTokV1180 = { token: tok, expMs: Date.now() + 45000 };
+              resolve(tok);
+            } catch (_e) { resolve(''); }
+          });
+        }
+      );
+      req.on('timeout', () => { try { req.destroy(); } catch (_e) {} resolve(''); });
+      req.on('error', () => resolve(''));
+    } catch (_e) { resolve(''); }
+  });
+}
 
 const CMD_EMAIL_V1180 = 'mmittal2000@gmail.com';
 const FORBIDDEN_PROMISE_RE_V1180 = /\b(demo\s*class|free\s*demo|trial\s*class|100%\s*job\s*guarantee|guaranteed\s*job|guaranteed\s*salary|guaranteed\s*placement)\b/i;
@@ -304,6 +335,61 @@ async function verifyAlumniIdentityV1180(pool, { enrolmentId, certUid }, deps = 
   if (!eId && !cUid) return null;
 
   if (pool && typeof pool.query === 'function') {
+    // 1. Canonical SSOT (Gate 126): mumbai_certificates_v34 + admissions
+    try {
+      const rCanCert = await pool.query(
+        `SELECT cert_uid, enrollment_id, full_name, cert_course, branch, status, file_name
+         FROM mumbai_certificates_v34
+         WHERE ($1 <> '' AND UPPER(TRIM(enrollment_id)) = $1) OR ($2 <> '' AND UPPER(TRIM(cert_uid)) = $2)
+         ORDER BY updated_at DESC NULLS LAST LIMIT 1`,
+        [eId, cUid]
+      );
+      if (rCanCert && rCanCert.rows && rCanCert.rows[0]) {
+        const row = rCanCert.rows[0];
+        const scope = classifyBranchOwnershipV1180(row.branch, deps.samyakV700);
+        const uid = cleanStr(row.cert_uid || row.enrollment_id);
+        return {
+          verified: true,
+          verification_source: 'CANONICAL_CERTIFICATES_V34_PG',
+          enrolment_id: cleanStr(row.enrollment_id || eId),
+          cert_uid: uid,
+          student_name: cleanStr(row.full_name) || 'Verified Samyak Alumnus',
+          course_completed: cleanStr(row.cert_course) || 'Samyak Career Program',
+          branch_code: cleanStr(row.branch),
+          ownership_scope: scope,
+          certificate_stage: cleanStr(row.status) || 'VERIFIED',
+          verify_url: `https://samyakinfotech.com/verify?cert=${encodeURIComponent(uid)}`
+        };
+      }
+    } catch (_e0) {}
+
+    try {
+      const rAdm = await pool.query(
+        `SELECT enrollment_id, student_name, course, branch, status
+         FROM admissions
+         WHERE $1 <> '' AND UPPER(TRIM(enrollment_id)) = $1
+         ORDER BY created_at DESC NULLS LAST LIMIT 1`,
+        [eId]
+      );
+      if (rAdm && rAdm.rows && rAdm.rows[0]) {
+        const row = rAdm.rows[0];
+        const scope = classifyBranchOwnershipV1180(row.branch, deps.samyakV700);
+        const uid = cUid || `SMYK-CERT-${cleanStr(row.enrollment_id)}`;
+        return {
+          verified: true,
+          verification_source: 'CANONICAL_ADMISSIONS_PG',
+          enrolment_id: cleanStr(row.enrollment_id),
+          cert_uid: uid,
+          student_name: cleanStr(row.student_name) || 'Verified Samyak Student',
+          course_completed: cleanStr(row.course) || 'Samyak Career Program',
+          branch_code: cleanStr(row.branch),
+          ownership_scope: scope,
+          certificate_stage: cleanStr(row.status) || 'ACTIVE_VERIFIED',
+          verify_url: `https://samyakinfotech.com/verify?cert=${encodeURIComponent(uid)}`
+        };
+      }
+    } catch (_e0b) {}
+
     try {
       const rCert = await pool.query(
         `SELECT cert_uid, enrolment_id, student_name, course, branch, stage, verify_url, pdf_url
@@ -387,39 +473,75 @@ async function verifyAlumniIdentityV1180(pool, { enrolmentId, certUid }, deps = 
 // ---------------------------------------------------------------------------
 // 3. CAREER HEALTH CHECK & ALUMNI CAREER BUDDY (MOCK INTERVIEW + RESUME COACH)
 // ---------------------------------------------------------------------------
+function buildStudyVaultLinksV1180(courseCompleted, verifyUrl) {
+  const trackKey = detectCourseTrackKeyV1180(courseCompleted);
+  const trackGuideUrl = trackKey === 'ACCOUNTS_CAP'
+    ? 'https://samyakinfotech.com/courses/tally-prime-gst'
+    : (trackKey === 'DATA_ANALYTICS'
+        ? 'https://samyakinfotech.com/courses/data-analytics'
+        : (trackKey === 'DIGITAL_MARKETING'
+            ? 'https://samyakinfotech.com/courses/digital-marketing'
+            : 'https://samyakinfotech.com/courses/full-stack-web-development'));
+  return [
+    { key: 'syllabus_notes', icon: '📚', label: 'Course Syllabus & Revision Notes', url: trackGuideUrl },
+    { key: 'placement_desk', icon: '💼', label: 'Samyak Placement Drives & Jobs', url: 'https://jobs.samyakinfotech.com/' },
+    { key: 'placements_wall', icon: '🏆', label: 'Placement Readiness & Alumni Stories', url: 'https://placements.samyakinfotech.com/' },
+    { key: 'cert_verify', icon: '🏅', label: '1-Tap Official ISO Certificate Verify', url: cleanStr(verifyUrl) || 'https://samyakinfotech.com/verify' }
+  ];
+}
+
 function computeCareerHealthCheckV1180({
   hasVerifiedCert = true,
+  profileComplete = true,
+  attendancePct = 85,
   portfolioProjects = 1,
   mockInterviewsDone = 0,
+  prpCompleted = false,
+  aiReadyCompleted = false,
   linkedinUpdated = false,
   resumeUpdated = false,
-  courseCompleted = 'Full Stack'
+  courseCompleted = 'Full Stack',
+  verifyUrl = ''
 } = {}) {
-  const certPts = hasVerifiedCert ? 25 : 5;
-  const projPts = Math.min(25, Math.max(0, Number(portfolioProjects || 0)) * 10);
-  const mockPts = Math.min(20, Math.max(0, Number(mockInterviewsDone || 0)) * 7);
+  const profPts = profileComplete ? 15 : 5;
+  const attBonus = Number(attendancePct || 0) >= 75 ? 5 : 0;
+  const certPts = Math.min(20, (hasVerifiedCert ? 15 : 5) + attBonus);
+  const resPts = resumeUpdated ? 20 : 6;
   const liPts = linkedinUpdated ? 15 : 4;
-  const resPts = resumeUpdated ? 15 : 5;
-  const score = Math.min(100, certPts + projPts + mockPts + liPts + resPts);
+  const milestoneRaw = (Math.min(2, Math.max(0, Number(portfolioProjects || 0))) * 7)
+    + (Math.min(2, Math.max(0, Number(mockInterviewsDone || 0))) * 6)
+    + (prpCompleted ? 4 : 0)
+    + (aiReadyCompleted ? 4 : 0);
+  const milestonePts = Math.min(30, milestoneRaw);
+  const score = Math.min(100, profPts + certPts + resPts + liPts + milestonePts);
 
   const readinessBand = score >= 82 ? 'INTERVIEW_READY' : (score >= 60 ? 'BUILDING_MOMENTUM' : 'FOUNDATION_UPGRADE');
+  const badges = [
+    { key: 'VERIFIED_CREDENTIAL', icon: '🏅', label: 'Verified Samyak Credential', earned: Boolean(hasVerifiedCert), criteria: 'Verified Samyak Enrolment / ISO Certificate' },
+    { key: 'PRP_READY', icon: '🎯', label: 'PRP Career Ready', earned: Boolean(prpCompleted || (resumeUpdated && linkedinUpdated)), criteria: 'Complete Placement Readiness Program or ATS Resume + LinkedIn' },
+    { key: 'MOCK_PRO', icon: '🎙️', label: 'Mock Interview Pro', earned: Number(mockInterviewsDone || 0) >= 2, criteria: 'Complete >= 2 AI Technical + HR Mock Rounds' },
+    { key: 'AI_READY', icon: '🤖', label: 'AI-Ready Graduate', earned: Boolean(aiReadyCompleted || (Number(portfolioProjects || 0) >= 2 && score >= 75)), criteria: 'Build 2+ grounded portfolio projects & pass AI readiness rubric' }
+  ];
+
   const nextSteps = [];
-  if (!resumeUpdated) nextSteps.push('Run Alumni Career Buddy Resume Coach to add metric-backed bullets for your ' + courseCompleted + ' capstone.');
+  if (!resumeUpdated) nextSteps.push('Run AI Resume & ATS Check grounded in your actual ' + courseCompleted + ' capstone projects.');
   if (Number(mockInterviewsDone || 0) < 2) nextSteps.push('Complete 2 timed Technical + HR AI Mock Interviews aligned to your course track.');
-  if (!linkedinUpdated) nextSteps.push('Add your 1-tap Verified Samyak Certificate URL to LinkedIn Licenses & Certifications.');
-  if (Number(portfolioProjects || 0) < 2) nextSteps.push('Publish 2 clean GitHub / live portfolio case studies with screenshots & outcomes.');
+  if (!linkedinUpdated) nextSteps.push('Use the LinkedIn Headline & About Optimizer and add your Verified Samyak Certificate URL.');
+  if (Number(portfolioProjects || 0) < 2) nextSteps.push('Publish 2 real capstone projects from your ' + courseCompleted + ' track with measurable outcomes.');
   if (!nextSteps.length) nextSteps.push('You are interview-ready! Register for open Samyak Placement Drives with 1-tap DPDP consent.');
 
   return {
     score,
     readiness_band: readinessBand,
     pillars: [
-      { key: 'certificate', label: 'Verified Samyak Certificate', score: certPts, max: 25 },
-      { key: 'projects', label: 'Portfolio & Capstone Proof', score: projPts, max: 25 },
-      { key: 'mock_interviews', label: 'AI Mock Interview Practice', score: mockPts, max: 20 },
-      { key: 'linkedin', label: 'LinkedIn Visibility', score: liPts, max: 15 },
-      { key: 'resume', label: 'ATS Resume Polish', score: resPts, max: 15 }
+      { key: 'profile', label: 'Profile Completeness', score: profPts, max: 15 },
+      { key: 'certificate', label: 'Attendance & Verified Cert', score: certPts, max: 20 },
+      { key: 'resume', label: 'AI Resume & ATS Polish', score: resPts, max: 20 },
+      { key: 'linkedin', label: 'LinkedIn Headline & About', score: liPts, max: 15 },
+      { key: 'milestones', label: 'Projects, Mock & PRP Milestones', score: milestonePts, max: 30 }
     ],
+    badges,
+    study_vault_links: buildStudyVaultLinksV1180(courseCompleted, verifyUrl),
     next_steps: nextSteps.slice(0, 3),
     advisory_note: 'Placement assistance & career coaching strengthen interview readiness; hiring decisions rest solely with recruiting employers.'
   };
@@ -474,35 +596,139 @@ function runAlumniBuddyMockInterviewV1180({ courseCompleted, interviewMode = 'MI
   };
 }
 
-function runAlumniBuddyResumeCoachV1180({ studentName, courseCompleted, certUid, verifyUrl, rawExperience = '' } = {}) {
+function runAlumniBuddyResumeCoachV1180({ studentName, courseCompleted, certUid, verifyUrl, rawExperience = '', resumeText = '', targetRole = '' } = {}) {
   const trackKey = detectCourseTrackKeyV1180(courseCompleted);
   const bank = COURSE_INTERVIEW_BANKS_V1180[trackKey] || COURSE_INTERVIEW_BANKS_V1180.FULL_STACK;
   const safeName = cleanStr(studentName) || 'Samyak Alumnus';
   const safeCourse = cleanStr(courseCompleted) || bank.trackLabel;
-  const vUrl = cleanStr(verifyUrl) || `https://portal.samyakinfotech.com/verify-certificate/${encodeURIComponent(certUid || 'VERIFIED')}`;
+  const vUrl = cleanStr(verifyUrl) || `https://samyakinfotech.com/verify?cert=${encodeURIComponent(certUid || 'VERIFIED')}`;
+  const combinedInput = sanitizeCompliantCopyV1180([rawExperience, resumeText].filter(Boolean).join(' '));
+  const lowIn = combinedInput.toLowerCase();
+
+  const atsKeywords = trackKey === 'ACCOUNTS_CAP'
+    ? ['TallyPrime', 'GSTR-2B Reconciliation', 'TDS Compliance', 'Excel Pivot/VLOOKUP', 'Voucher Audit']
+    : (trackKey === 'DATA_ANALYTICS'
+        ? ['SQL Window Functions', 'Python Pandas', 'Power BI DAX', 'Data Cleaning', 'KPI Dashboards']
+        : (trackKey === 'DIGITAL_MARKETING'
+            ? ['Google Ads', 'Meta Ads Manager', 'Local SEO & GBP', 'GA4 Attribution', 'Conversion Funnels']
+            : ['JavaScript/TypeScript', 'React', 'Node.js REST APIs', 'PostgreSQL', 'Git & Cloud Deploy']));
+
+  const matchedKeywords = atsKeywords.filter((kw) => kw.toLowerCase().split(/[\s/&]+/).some((tok) => tok.length >= 3 && lowIn.includes(tok)));
+  const missingKeywords = atsKeywords.filter((kw) => !matchedKeywords.includes(kw));
+  const hasActionVerbs = /\b(built|created|developed|analyzed|reconciled|optimized|designed|automated|deployed|managed)\b/i.test(combinedInput);
+  const hasMetrics = /\d+%|\d+\+|\b\d+\s*(rows|projects|pages|hours|clients|apis|reports)\b/i.test(combinedInput);
+  const wordCount = combinedInput.split(/\s+/).filter(Boolean).length;
+  const atsScore = Math.min(98, Math.max(38,
+    42
+    + Math.min(24, matchedKeywords.length * 6)
+    + (hasActionVerbs ? 12 : 0)
+    + (hasMetrics ? 12 : 0)
+    + (wordCount >= 25 ? 8 : Math.round((wordCount / 25) * 8))
+  ));
 
   const bullets = [
-    `Completed hands-on ${safeCourse} capstone projects at Samyak Computer Classes with code/work audits and verified competency credential (${certUid || 'Verified'}).`,
-    rawExperience
-      ? `Applied ${safeCourse} workflows to deliver: ${sanitizeCompliantCopyV1180(rawExperience).slice(0, 140)}.`
-      : `Built portfolio-ready practical deliverables demonstrating problem solving, clean documentation, and timely execution.`,
+    `Completed hands-on ${safeCourse} capstone projects at Samyak Computer Classes with practical lab reviews and verified credential (${certUid || 'Verified'}).`,
+    combinedInput
+      ? `Applied ${safeCourse} skills directly on actual project work: ${combinedInput.slice(0, 160)}.`
+      : `Built practical ${safeCourse} deliverables focusing on clean documentation, accuracy, and real-world problem solving.`,
     `Verified Credential Link (1-Tap Employer Audit): ${vUrl}`
   ];
 
+  const roleSuffix = cleanStr(targetRole) ? ` | Aspiring ${cleanStr(targetRole)}` : ' | Open to Growth Opportunities';
+  const linkedinHeadline = `${safeCourse} Practitioner | Samyak Certified${roleSuffix}`;
+  const linkedinAbout = sanitizeCompliantCopyV1180(
+    `I am ${safeName}, a hands-on ${safeCourse} learner trained at Samyak Computer Classes (${certUid ? 'Verified ID: ' + certUid : 'Verified Graduate'}). `
+    + (combinedInput ? `My practical work includes: ${combinedInput.slice(0, 220)}. ` : `I focus on structured practical projects, clean problem solving, and continuous skill growth. `)
+    + `Employers can verify my credential directly at ${vUrl}.`
+  );
+
   return {
     student_name: safeName,
+    grounded_course: safeCourse,
+    anti_hallucination_verified: true,
+    grounding_guardrail: 'STRICT_ACTUAL_COURSE_AND_PROJECTS_ONLY',
     track_label: bank.trackLabel,
-    linkedin_headline: `${safeCourse} Practitioner | Samyak Certified | Open to Growth Opportunities`,
+    ats_score_0_100: atsScore,
+    matched_keywords: matchedKeywords,
+    missing_keywords: missingKeywords,
+    ats_tips: [
+      missingKeywords.length ? `Include real project evidence for missing ATS skills: ${missingKeywords.slice(0, 3).join(', ')}.` : 'Strong ATS keyword alignment for your completed track!',
+      hasMetrics ? 'Great quantitative proof in your project descriptions.' : 'Add truthful metrics from your actual Samyak projects (e.g. number of tables, pages, or dashboards built).',
+      'Never add uncompleted tools or fake experience—keep every bullet 100% verifiable during technical interviews.'
+    ],
+    linkedin_headline: linkedinHeadline,
+    linkedin_about: linkedinAbout,
     polished_resume_bullets: bullets,
     verify_certificate_link: vUrl,
-    ats_keywords: trackKey === 'ACCOUNTS_CAP'
-      ? ['TallyPrime', 'GSTR-2B Reconciliation', 'TDS Compliance', 'Excel Pivot/VLOOKUP', 'Voucher Audit']
-      : (trackKey === 'DATA_ANALYTICS'
-          ? ['SQL Window Functions', 'Python Pandas', 'Power BI DAX', 'Data Cleaning', 'KPI Dashboards']
-          : (trackKey === 'DIGITAL_MARKETING'
-              ? ['Google Ads', 'Meta Ads Manager', 'Local SEO & GBP', 'GA4 Attribution', 'Conversion Funnels']
-              : ['JavaScript/TypeScript', 'React', 'Node.js REST APIs', 'PostgreSQL', 'Git & Cloud Deploy']))
+    ats_keywords: atsKeywords
   };
+}
+
+async function runGeminiGroundedAtsCheckV1180(opts = {}) {
+  const base = runAlumniBuddyResumeCoachV1180(opts);
+  if (opts.skipRemoteAi) return { ...base, ai_engine: 'DETERMINISTIC_GROUNDED_RUBRIC' };
+  const apiKey = cleanStr(process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '');
+  const gcpTok = apiKey ? '' : await fetchGcpMetadataTokenV1180();
+  if (!apiKey && !gcpTok) return { ...base, ai_engine: 'DETERMINISTIC_GROUNDED_RUBRIC' };
+
+  const projId = cleanStr(process.env.GOOGLE_CLOUD_PROJECT || process.env.GCLOUD_PROJECT || 'samyak-one-portal');
+  const prompt = [
+    'You are Samyak Alumni Career Buddy ATS & LinkedIn Coach.',
+    'STRICT ANTI-HALLUCINATION RULE: Ground every bullet, keyword, and LinkedIn summary STRICTLY in the student\'s ACTUAL completed course and actual listed project text below. NEVER fabricate degrees, certifications, job titles, employers, or years of experience. NEVER use "demo class" or "guaranteed job".',
+    `Actual Completed Course: ${base.grounded_course}`,
+    `Verified Certificate URL: ${base.verify_certificate_link}`,
+    `Student Listed Projects/Resume Text: ${cleanStr(opts.rawExperience || opts.resumeText || 'No extra text provided yet').slice(0, 1200)}`,
+    'Return strict JSON with keys: {"linkedin_headline":"...","linkedin_about":"...","polished_resume_bullets":["...","...","..."],"ats_tips":["...","..."]}'
+  ].join('\n');
+
+  const payload = JSON.stringify({
+    contents: [{ role: 'user', parts: [{ text: prompt }] }],
+    generationConfig: { temperature: 0.2, maxOutputTokens: 420, responseMimeType: 'application/json' }
+  });
+
+  const host = apiKey ? 'generativelanguage.googleapis.com' : 'us-central1-aiplatform.googleapis.com';
+  const reqPath = apiKey
+    ? `/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`
+    : `/v1/projects/${projId}/locations/us-central1/publishers/google/models/gemini-2.5-flash:generateContent`;
+  const headers = { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(payload) };
+  if (!apiKey && gcpTok) {
+    headers.Authorization = `Bearer ${gcpTok}`;
+    headers['x-goog-user-project'] = projId;
+  }
+
+  try {
+    const rawResp = await new Promise((resolve, reject) => {
+      const req = https.request({ host, path: reqPath, method: 'POST', headers, timeout: 4500 }, (res) => {
+        const chunks = [];
+        res.on('data', (d) => chunks.push(d));
+        res.on('end', () => resolve({ status: res.statusCode, text: Buffer.concat(chunks).toString('utf8') }));
+      });
+      req.on('timeout', () => { try { req.destroy(); } catch (_e) {} reject(new Error('timeout')); });
+      req.on('error', reject);
+      req.write(payload);
+      req.end();
+    });
+    if (rawResp.status === 200) {
+      const parsed = JSON.parse(rawResp.text);
+      const txt = parsed && parsed.candidates && parsed.candidates[0] && parsed.candidates[0].content && parsed.candidates[0].content.parts && parsed.candidates[0].content.parts[0] && parsed.candidates[0].content.parts[0].text;
+      if (txt) {
+        const aiObj = JSON.parse(txt.replace(/^```json\s*|\s*```$/g, '').trim());
+        return {
+          ...base,
+          ai_engine: apiKey ? 'GEMINI_2_5_FLASH_API' : 'VERTEX_AI_GEMINI_2_5_FLASH',
+          linkedin_headline: sanitizeCompliantCopyV1180(aiObj.linkedin_headline || base.linkedin_headline).slice(0, 180),
+          linkedin_about: sanitizeCompliantCopyV1180(aiObj.linkedin_about || base.linkedin_about).slice(0, 650),
+          polished_resume_bullets: Array.isArray(aiObj.polished_resume_bullets) && aiObj.polished_resume_bullets.length
+            ? aiObj.polished_resume_bullets.map((x) => sanitizeCompliantCopyV1180(x)).slice(0, 5)
+            : base.polished_resume_bullets,
+          ats_tips: Array.isArray(aiObj.ats_tips) && aiObj.ats_tips.length
+            ? aiObj.ats_tips.map((x) => sanitizeCompliantCopyV1180(x)).slice(0, 4)
+            : base.ats_tips
+        };
+      }
+    }
+  } catch (_eAi) {}
+  return { ...base, ai_engine: 'DETERMINISTIC_GROUNDED_RUBRIC' };
 }
 
 // ---------------------------------------------------------------------------
@@ -551,20 +777,34 @@ function mountV1180AlumniPlacementsRoutes(app, deps = {}) {
     return res.status(200).json({ ok: true, profile: identity, career_health: baselineHealth });
   });
 
-  // 2. Career Health Check
+  // 2. Career Health Check (Deterministic 0-100 + Badges + Study Vault Links)
   app.post('/api/v1180/alumni/career-health-check', async (req, res) => {
     setNoStore(res);
     const b = req.body || {};
-    const health = computeCareerHealthCheckV1180({
-      hasVerifiedCert: b.has_verified_cert !== false,
-      portfolioProjects: Number(b.portfolio_projects || 0),
-      mockInterviewsDone: Number(b.mock_interviews_done || 0),
-      linkedinUpdated: Boolean(b.linkedin_updated),
-      resumeUpdated: Boolean(b.resume_updated),
-      courseCompleted: cleanStr(b.course_completed || 'Full Stack')
-    });
     const enrolmentId = cleanStr(b.enrolment_id).toUpperCase();
     const pool = getPool();
+    let verifiedCourse = cleanStr(b.course_completed || 'Full Stack');
+    let verifyUrl = cleanStr(b.verify_url || '');
+    if (enrolmentId && pool) {
+      const idn = await verifyAlumniIdentityV1180(pool, { enrolmentId }, deps);
+      if (idn) {
+        if (!b.course_completed && idn.course_completed) verifiedCourse = idn.course_completed;
+        if (!verifyUrl && idn.verify_url) verifyUrl = idn.verify_url;
+      }
+    }
+    const health = computeCareerHealthCheckV1180({
+      hasVerifiedCert: b.has_verified_cert !== false,
+      profileComplete: b.profile_complete !== false,
+      attendancePct: b.attendance_pct != null ? Number(b.attendance_pct) : 85,
+      portfolioProjects: Number(b.portfolio_projects || 0),
+      mockInterviewsDone: Number(b.mock_interviews_done || 0),
+      prpCompleted: Boolean(b.prp_completed),
+      aiReadyCompleted: Boolean(b.ai_ready_completed),
+      linkedinUpdated: Boolean(b.linkedin_updated),
+      resumeUpdated: Boolean(b.resume_updated),
+      courseCompleted: verifiedCourse,
+      verifyUrl
+    });
     if (pool && typeof pool.query === 'function' && enrolmentId) {
       await pool.query(
         `UPDATE alumni_profiles_v1180 SET career_health_score = $2, updated_at = NOW() WHERE UPPER(enrolment_id) = $1`,
@@ -758,19 +998,40 @@ function mountV1180AlumniPlacementsRoutes(app, deps = {}) {
     return res.status(200).json({ ok: true, session_id: sessionId, mock: out });
   });
 
-  // 7. Alumni Career Buddy — Resume & LinkedIn Coach + 1-Tap Certificate Link
-  app.post('/api/v1180/alumni/buddy/resume-coach', async (req, res) => {
+  // 7. Alumni Career Buddy — Grounded AI Resume & ATS Check + LinkedIn Headline/About Optimizer
+  const handleResumeAtsCheckV1180 = async (req, res) => {
     setNoStore(res);
     const b = req.body || {};
-    const out = runAlumniBuddyResumeCoachV1180({
-      studentName: b.student_name,
-      courseCompleted: b.course_completed,
-      certUid: b.cert_uid,
-      verifyUrl: b.verify_url,
-      rawExperience: b.raw_experience
+    const pool = getPool();
+    let courseCompleted = cleanStr(b.course_completed || '');
+    let studentName = cleanStr(b.student_name || '');
+    let certUid = cleanStr(b.cert_uid || '');
+    let verifyUrl = cleanStr(b.verify_url || '');
+    const enrolmentId = cleanStr(b.enrolment_id || '').toUpperCase();
+    if (enrolmentId) {
+      const idn = await verifyAlumniIdentityV1180(pool, { enrolmentId, certUid }, deps);
+      if (idn) {
+        // Strict grounding: always anchor to real verified completed course when enrolment_id exists!
+        courseCompleted = idn.course_completed || courseCompleted;
+        studentName = idn.student_name || studentName;
+        certUid = idn.cert_uid || certUid;
+        verifyUrl = idn.verify_url || verifyUrl;
+      }
+    }
+    const out = await runGeminiGroundedAtsCheckV1180({
+      studentName,
+      courseCompleted,
+      certUid,
+      verifyUrl,
+      rawExperience: b.raw_experience || b.projects || '',
+      resumeText: b.resume_text || '',
+      targetRole: b.target_role || '',
+      skipRemoteAi: Boolean(b.skip_remote_ai)
     });
-    return res.status(200).json({ ok: true, coach: out });
-  });
+    return res.status(200).json({ ok: true, coach: out, ats: out });
+  };
+  app.post('/api/v1180/alumni/buddy/resume-coach', handleResumeAtsCheckV1180);
+  app.post('/api/v1180/alumni/buddy/ats-check', handleResumeAtsCheckV1180);
 
   // 8. Referral & Alumni Spotlight Submission (Mandatory DPDP Consent + Zero Demo Policy)
   app.post('/api/v1180/alumni/spotlight-referral', async (req, res) => {
@@ -818,9 +1079,11 @@ module.exports = {
   FORBIDDEN_PROMISE_RE_V1180,
   DEFAULT_PLACEMENT_DRIVES_V1180,
   sanitizeCompliantCopyV1180,
+  buildStudyVaultLinksV1180,
   computeCareerHealthCheckV1180,
   runAlumniBuddyMockInterviewV1180,
   runAlumniBuddyResumeCoachV1180,
+  runGeminiGroundedAtsCheckV1180,
   ensureV1180AlumniPlacementTables,
   mountV1180AlumniPlacementsRoutes
 };

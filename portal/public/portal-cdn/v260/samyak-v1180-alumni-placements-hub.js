@@ -114,6 +114,18 @@
         font-size: 12.2px; color: var(--v1180-muted); cursor: pointer; margin: 10px 0;
       }
       .smyk1180-dpdp input { width: 20px; height: 20px; margin-top: 2px; flex-shrink: 0; accent-color: #6D5DFB; }
+      .smyk1180-badge-row { display: flex; flex-wrap: wrap; gap: 7px; margin: 10px 0; }
+      .smyk1180-badge-chip { display: inline-flex; align-items: center; gap: 5px; padding: 5px 11px; border-radius: 999px; font-size: 11.5px; font-weight: 800; border: 1px solid var(--v1180-bdr); background: var(--v1180-elev); color: var(--v1180-muted); }
+      .smyk1180-badge-chip.earned { background: rgba(16,185,129,0.14); border-color: rgba(16,185,129,0.38); color: #047857; }
+      .smyk1180-vault-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; margin-top: 10px; }
+      .smyk1180-vault-link { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 9px 12px; border-radius: 12px; border: 1px solid var(--v1180-bdr); background: var(--v1180-elev); color: var(--v1180-ink); text-decoration: none; font-size: 12.5px; font-weight: 800; }
+      .smyk1180-vault-link:hover { border-color: #6D5DFB; color: #6D5DFB; }
+      @media (max-width: 520px) {
+        .smyk1180-shell { padding: 12px; margin: 8px auto; border-radius: 14px; }
+        .smyk1180-grid { grid-template-columns: 1fr; }
+        .smyk1180-nav { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; -webkit-overflow-scrolling: touch; }
+        .smyk1180-nav .smyk1180-btn { white-space: nowrap; flex-shrink: 0; }
+      }
     `;
     (document.head || document.documentElement).appendChild(st);
   }
@@ -233,21 +245,24 @@
 
   async function runResumeCoachV1180() {
     const expEl = document.getElementById('smyk1180ExpIn');
+    const roleEl = document.getElementById('smyk1180TargetRoleIn');
     const p = STATE_V1180.profile || {};
-    const r = await fetch('/api/v1180/alumni/buddy/resume-coach', {
+    const r = await fetch('/api/v1180/alumni/buddy/ats-check', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
+        enrolment_id: p.enrolment_id || '',
         student_name: p.student_name || 'Samyak Alumnus',
         course_completed: p.course_completed || 'Full Stack Web Development',
         cert_uid: p.cert_uid || 'VERIFIED',
         verify_url: p.verify_url || '',
-        raw_experience: (expEl && expEl.value) || ''
+        raw_experience: (expEl && expEl.value) || '',
+        target_role: (roleEl && roleEl.value) || ''
       })
     });
     const j = await r.json();
     if (j && j.ok) {
-      STATE_V1180.resumeCoach = j.coach;
+      STATE_V1180.resumeCoach = j.coach || j.ats;
       renderIntoHost();
     }
   }
@@ -305,22 +320,42 @@
     let bodyHtml = '';
     if (sec === 'HEALTH') {
       const score = (ch && ch.score) || 0;
+      const badges = (ch && Array.isArray(ch.badges)) ? ch.badges : [];
+      const vault = (ch && Array.isArray(ch.study_vault_links)) ? ch.study_vault_links : [];
       bodyHtml = `
-        <div class="smyk1180-card">
-          <div style="font-size:15px;font-weight:900;margin-bottom:8px;">🩺 Career Health Check &amp; Readiness Score</div>
+        <div class="smyk1180-card" data-v1180-career-health="1">
+          <div style="font-size:15px;font-weight:900;margin-bottom:8px;">🩺 Career Health Score &amp; Milestone Badges</div>
           ${ch ? `
-            <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:12px;">
-              <div style="font-size:32px;font-weight:900;color:#6D5DFB;">${score}<span style="font-size:14px;color:var(--v1180-muted);">/100</span></div>
-              <div>
+            <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:10px;">
+              <div style="font-size:34px;font-weight:900;color:#6D5DFB;font-variant-numeric:tabular-nums;">${score}<span style="font-size:14px;color:var(--v1180-muted);">/100</span></div>
+              <div style="flex:1;min-width:190px;">
                 <span class="smyk1180-pill">${esc(ch.readiness_band)}</span>
-                <div style="font-size:12px;color:var(--v1180-muted);margin-top:4px;">${esc(ch.advisory_note)}</div>
+                <div style="height:8px;border-radius:999px;background:var(--v1180-elev);overflow:hidden;margin:6px 0;"><div style="height:100%;width:${Math.min(100, Math.max(0, score))}%;background:linear-gradient(90deg,#6D5DFB,#10B981);border-radius:999px;"></div></div>
+                <div style="font-size:12px;color:var(--v1180-muted);">${esc(ch.advisory_note)}</div>
               </div>
             </div>
+            ${badges.length ? `
+              <div style="font-size:12px;font-weight:800;margin-top:6px;">🏆 PRP · Mock · AI-Ready Badges:</div>
+              <div class="smyk1180-badge-row" data-v1180-badges="1">
+                ${badges.map((b) => `<span class="smyk1180-badge-chip ${b.earned ? 'earned' : ''}" title="${esc(b.criteria)}">${esc(b.icon)} ${esc(b.label)} ${b.earned ? '✓' : ''}</span>`).join('')}
+              </div>
+            ` : ''}
             <div class="smyk1180-grid">
-              ${(ch.pillars || []).map(pl => `<div class="smyk1180-card" style="margin:0;background:var(--v1180-elev);"><div style="font-size:12px;font-weight:800;">${esc(pl.label)}</div><div style="font-size:18px;font-weight:900;color:#10B981;margin-top:4px;">${pl.score} / ${pl.max}</div></div>`).join('')}
+              ${(ch.pillars || []).map((pl) => `<div class="smyk1180-card" style="margin:0;background:var(--v1180-elev);"><div style="font-size:12px;font-weight:800;">${esc(pl.label)}</div><div style="font-size:18px;font-weight:900;color:#10B981;margin-top:4px;font-variant-numeric:tabular-nums;">${pl.score} / ${pl.max}</div></div>`).join('')}
             </div>
-            <div style="margin-top:10px;font-size:12.5px;"><strong>Next Career Steps:</strong><ul style="margin:6px 0 0 18px;">${(ch.next_steps || []).map(s => `<li>${esc(s)}</li>`).join('')}</ul></div>
-          ` : `<div style="font-size:13px;color:var(--v1180-muted);">Verify your Samyak Student ID or Certificate above to calculate your instant Career Health Score and unlock 1-tap Placement Drives.</div>`}
+            <div style="margin-top:10px;font-size:12.5px;"><strong>Next Career Steps:</strong><ul style="margin:6px 0 0 18px;">${(ch.next_steps || []).map((s) => `<li>${esc(s)}</li>`).join('')}</ul></div>
+            ${vault.length ? `
+              <div style="margin-top:14px;" data-v1180-study-vault="1">
+                <div style="font-size:13px;font-weight:900;">📚 Study Vault Quick Links</div>
+                <div class="smyk1180-vault-grid">
+                  ${vault.map((v) => `<a class="smyk1180-vault-link" href="${esc(v.url)}" target="_blank" rel="noopener"><span>${esc(v.icon)}</span><span>${esc(v.label)} ↗</span></a>`).join('')}
+                </div>
+              </div>
+            ` : ''}
+            <div style="margin-top:12px;">
+              <button type="button" class="smyk1180-btn primary" style="width:100%;" onclick="window.__smyk1180Tab('BUDDY')">✨ Run Grounded AI Resume &amp; ATS Check →</button>
+            </div>
+          ` : `<div style="font-size:13px;color:var(--v1180-muted);">Verify your Samyak Student ID or Certificate above to calculate your deterministic Career Health Score (0–100), unlock PRP/Mock/AI-Ready Badges, Study Vault links &amp; 1-Tap Placement Drives.</div>`}
         </div>
       `;
     } else if (sec === 'DRIVES') {
@@ -372,15 +407,26 @@
               ${m.evaluation ? `<div style="margin-top:10px;padding:10px;border-radius:12px;background:rgba(16,185,129,0.12);font-size:12.5px;"><strong>Score: ${m.evaluation.score_pct}/100</strong><div style="margin-top:4px;">💡 ${esc(m.evaluation.coach_tip)}</div></div>` : ''}
             ` : `<div style="font-size:12.5px;color:var(--v1180-muted);">Tap <strong>Start Mock Q</strong> for course-aligned technical &amp; HR interview coaching.</div>`}
           </div>
-          <div class="smyk1180-card" style="margin:0;">
-            <div style="font-size:15px;font-weight:900;margin-bottom:8px;">📄 Resume &amp; LinkedIn Coach + 1-Tap Cert Link</div>
-            <textarea id="smyk1180ExpIn" class="smyk1180-textarea" rows="3" placeholder="Briefly describe your Samyak capstone project or internship work..."></textarea>
-            <button type="button" class="smyk1180-btn primary" style="margin-top:8px;width:100%;" onclick="window.__smyk1180ResumeCoach()">✨ Polish Resume &amp; LinkedIn Bullets</button>
+          <div class="smyk1180-card" style="margin:0;" data-v1180-ats-coach="1">
+            <div style="font-size:15px;font-weight:900;margin-bottom:6px;">📄 Grounded AI Resume &amp; ATS Check + LinkedIn Optimizer</div>
+            <div style="font-size:11.5px;color:var(--v1180-muted);margin-bottom:8px;">Strictly grounded in your actual Samyak completed course &amp; projects — zero fabricated credentials.</div>
+            <input id="smyk1180TargetRoleIn" class="smyk1180-input" style="margin-bottom:8px;" placeholder="Target Role (e.g. Junior Python / React / Accounts Executive)" />
+            <textarea id="smyk1180ExpIn" class="smyk1180-textarea" rows="3" placeholder="Paste your resume summary or describe your actual Samyak capstone projects..."></textarea>
+            <button type="button" class="smyk1180-btn primary" style="margin-top:8px;width:100%;" onclick="window.__smyk1180ResumeCoach()">✨ Run AI ATS Check &amp; LinkedIn Optimizer</button>
             ${rc ? `
-              <div style="margin-top:10px;font-size:12.5px;">
-                <div><strong>LinkedIn Headline:</strong> ${esc(rc.linkedin_headline)}</div>
-                <ul style="margin:6px 0 6px 18px;">${(rc.polished_resume_bullets || []).map(b => `<li>${esc(b)}</li>`).join('')}</ul>
-                <a class="smyk1180-btn emerald" style="text-decoration:none;width:100%;box-sizing:border-box;" href="${esc(rc.verify_certificate_link)}" target="_blank">🏅 1-Tap Verified Certificate Link ↗</a>
+              <div style="margin-top:10px;font-size:12.5px;" data-v1180-ats-result="1">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+                  <strong style="font-size:14px;color:#6D5DFB;">ATS Score: ${rc.ats_score_0_100 || 0}/100</strong>
+                  <span class="smyk1180-pill">🛡️ Grounded: ${esc(rc.grounded_course || rc.track_label)}</span>
+                </div>
+                <div style="padding:9px;border-radius:10px;background:var(--v1180-elev);margin-bottom:6px;">
+                  <div><strong>LinkedIn Headline:</strong> ${esc(rc.linkedin_headline)}</div>
+                  ${rc.linkedin_about ? `<div style="margin-top:5px;"><strong>LinkedIn About:</strong> ${esc(rc.linkedin_about)}</div>` : ''}
+                  <button type="button" class="smyk1180-btn" style="min-height:36px;margin-top:6px;font-size:11.5px;" onclick="navigator.clipboard&&navigator.clipboard.writeText(${JSON.stringify((rc.linkedin_headline || '') + '\\n\\n' + (rc.linkedin_about || ''))})">📋 Copy LinkedIn Headline &amp; About</button>
+                </div>
+                <ul style="margin:6px 0 6px 18px;">${(rc.polished_resume_bullets || []).map((b) => `<li>${esc(b)}</li>`).join('')}</ul>
+                ${(rc.missing_keywords && rc.missing_keywords.length) ? `<div style="font-size:11.8px;color:#D97706;margin-bottom:6px;"><strong>Add honest evidence for:</strong> ${esc(rc.missing_keywords.join(', '))}</div>` : ''}
+                <a class="smyk1180-btn emerald" style="text-decoration:none;width:100%;box-sizing:border-box;" href="${esc(rc.verify_certificate_link)}" target="_blank" rel="noopener">🏅 1-Tap Verified Certificate Link ↗</a>
               </div>
             ` : ''}
           </div>
