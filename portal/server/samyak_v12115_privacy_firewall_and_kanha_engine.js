@@ -231,7 +231,7 @@ const COMPANION_VOICES_V12115 = {
     chirpVoiceHi: 'hi-IN-Chirp3-HD-Leda',
     neural2En: 'en-IN-Neural2-A',
     neural2Hi: 'hi-IN-Neural2-A',
-    stylePrompt: 'Adorable, cheerful, playful 7-year-old Indian child (little Kanha) with a warm, sweet, lightly natkhat affectionate andaaz, crystal-clear natural Indian cadence in English or natural everyday Devanagari Hindi — never robotic or chipmunk-pitched.'
+    stylePrompt: 'Adorable, cheerful, playful 7-year-old Indian child (little Kanha) speaking in warm, sweet, everyday natural Hinglish (friendly Indian mix of Hindi and simple English, lightly natkhat affectionate andaaz) — never robotic, never overly formal shuddh Hindi, never chipmunk-pitched.'
   },
   hanuman: {
     name: 'Bal Hanuman',
@@ -544,6 +544,36 @@ function mountV12115PrivacyFirewallAndKanhaRoutes(app, deps = {}) {
 
   app.post('/api/v12115/companion/speak', handleSpeak);
   app.get('/api/v12115/companion/speak', handleSpeak);
+
+  // v12.1.17: MediaRecorder Server Gemini STT Fallback (Hinglish transcription when Web Speech API is unavailable)
+  app.post('/api/v12115/companion/stt', async (req, res) => {
+    const b = req.body || {};
+    const audioBase64 = cleanStr(b.audioBase64 || b.audio || '');
+    const mimeType = cleanStr(b.mimeType || 'audio/webm');
+    if (!audioBase64 || audioBase64.length < 24) {
+      return res.status(400).json({ ok: false, error: 'Missing audioBase64 payload for STT.' });
+    }
+    const apiKey = cleanStr(process.env.GEMINI_API_KEY || process.env.GOOGLE_AI_API_KEY || '');
+    if (!apiKey) {
+      return res.status(200).json({ ok: true, transcript: '', provider: 'offline-fallback', note: 'Configure GEMINI_API_KEY for server STT fallback.' });
+    }
+    try {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const resp = await httpsPostJsonV12115(url, {}, {
+        contents: [{
+          parts: [
+            { text: 'Transcribe this Indian staff voice query cleanly into natural Hinglish (Roman script, concise, exact numbers/enrollment IDs). Return ONLY the transcript text.' },
+            { inlineData: { mimeType, data: audioBase64.replace(/^data:[^;]+;base64,/, '') } }
+          ]
+        }]
+      }, 9000);
+      const parts = resp && resp.body && resp.body.candidates && resp.body.candidates[0] && resp.body.candidates[0].content && resp.body.candidates[0].content.parts;
+      const transcript = Array.isArray(parts) ? parts.map((p) => cleanStr(p.text)).filter(Boolean).join(' ').trim() : '';
+      return res.status(200).json({ ok: true, transcript, provider: 'gemini-2.5-flash-stt' });
+    } catch (err) {
+      return res.status(200).json({ ok: false, transcript: '', error: String(err && err.message || err) });
+    }
+  });
 }
 
 module.exports = {

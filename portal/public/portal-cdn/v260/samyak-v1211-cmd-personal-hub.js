@@ -318,6 +318,63 @@
       if (filt === 'LOAN') return Number(p.emi_inr || 0) > 0;
       return true;
     });
+    const authEm = encodeURIComponent(getActiveEmail());
+
+    // v12.1.17 Full-Page In-Portal Property Gallery & Docs Workspace (replaces text-only cards!)
+    if (STATE_MM.selectedAssetIdV12117) {
+      const prop = allProps.find(x => x.asset_id === STATE_MM.selectedAssetIdV12117) || list[0];
+      if (prop) {
+        const photos = Array.isArray(prop.gallery_photos) && prop.gallery_photos.length
+          ? prop.gallery_photos
+          : [{ label: `${prop.title} — Cover`, url: prop.cover_photo_url || `${prop.proxy_photo_url}?email=${authEm}` }];
+        const docs = Array.isArray(prop.docs) ? prop.docs : [];
+        return `
+          <div id="smyk12117MmGalleryWorkspace" data-mm-gallery="1" class="smyk1211-card" style="padding:18px;">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:10px;border-bottom:1px solid var(--border-subtle,#E2DFD9);padding-bottom:12px;margin-bottom:14px;">
+              <div>
+                <button type="button" class="smyk1211-btn sm" style="margin-bottom:8px;" onclick="window.__closeMmPropertyGalleryV12117()">← Back to MM Assets</button>
+                <div style="font-size:11.5px;font-weight:800;color:#6D5DFB;">${esc(prop.category)} · ${esc(prop.city)} · ${esc(prop.status || 'Active')}</div>
+                <h3 style="margin:3px 0 0;font-size:20px;font-weight:900;">🏠 ${esc(prop.title)}</h3>
+                ${prop.address ? `<div style="font-size:12px;color:var(--text-secondary);margin-top:2px;">📍 ${esc(prop.address)}</div>` : ''}
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                ${prop.drive_video_url ? `<a class="smyk1211-btn sm" href="${esc(prop.drive_video_url)}" target="_blank" rel="noopener" style="text-decoration:none;">🎬 Video Tour ↗</a>` : ''}
+                ${prop.drive_folder_url ? `<a class="smyk1211-btn sm" href="${esc(prop.drive_folder_url)}" target="_blank" rel="noopener" style="text-decoration:none;">📂 Property Media / Docs ↗</a>` : ''}
+              </div>
+            </div>
+
+            <div class="smyk1211-kpi-grid" style="margin-bottom:14px;">
+              <div class="smyk1211-card"><div style="font-size:11px;color:var(--text-secondary);font-weight:700;">Monthly Rent</div><div style="font-size:20px;font-weight:900;color:#10B981;">${fmtInr(prop.monthly_rent_inr)}/mo</div></div>
+              <div class="smyk1211-card"><div style="font-size:11px;color:var(--text-secondary);font-weight:700;">Monthly EMI</div><div style="font-size:20px;font-weight:900;color:#D97706;">${fmtInr(prop.emi_inr)}/mo</div></div>
+              <div class="smyk1211-card"><div style="font-size:11px;color:var(--text-secondary);font-weight:700;">Tenant / Due Day</div><div style="font-size:14px;font-weight:900;">${esc(prop.tenant_name || prop.status || 'Self-Occupied')}${prop.rent_due_day ? ` · Due ${esc(prop.rent_due_day)}th` : ''}</div></div>
+              <div class="smyk1211-card"><div style="font-size:11px;color:var(--text-secondary);font-weight:700;">Unit / Utilities</div><div style="font-size:13px;font-weight:800;">${esc(prop.unit_spec || 'Verified Unit')}${prop.utilities && prop.utilities.elec_id ? ` · ⚡ ${esc(prop.utilities.elec_id)}` : ''}</div></div>
+            </div>
+
+            <div style="font-size:13.5px;font-weight:900;margin-bottom:8px;">🖼️ Property Photo Gallery (${photos.length} In-Portal · ${Number(prop.drive_photo_count || 0)} in Drive)</div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-bottom:16px;">
+              ${photos.map(ph => {
+                const imgSrc = ph.url && ph.url.startsWith('/api/') ? `${ph.url}?email=${authEm}` : (ph.url || `/api/v12117/mm/property-photo/${encodeURIComponent(prop.asset_id)}?email=${authEm}`);
+                return `<div style="border-radius:14px;overflow:hidden;border:1px solid var(--border-subtle,#E2DFD9);background:var(--bg-elevated,#FAF8F5);cursor:pointer;" onclick="window.__openMmLightboxV12117('${esc(imgSrc)}','${esc(ph.label || prop.title)}')">
+                  <img src="${esc(imgSrc)}" alt="${esc(ph.label || prop.title)}" style="width:100%;height:190px;object-fit:cover;display:block;" />
+                  <div style="padding:8px 10px;font-size:12px;font-weight:800;display:flex;justify-content:space-between;"><span>${esc(ph.label || prop.title)}</span><span style="color:#6D5DFB;">🔍 Zoom</span></div>
+                </div>`;
+              }).join('')}
+            </div>
+
+            <div style="font-size:13.5px;font-weight:900;margin-bottom:8px;">📄 Property Legal Docs &amp; Agreements (${docs.length})</div>
+            <div class="smyk1211-grid">
+              ${docs.length ? docs.map(dc => `
+                <div class="smyk1211-card" style="padding:10px 12px;">
+                  <div style="font-weight:800;font-size:12.8px;">📑 ${esc(typeof dc === 'string' ? dc : (dc.title || dc.name || dc.label || 'Property Document'))}</div>
+                  ${dc && dc.url ? `<a href="${esc(dc.url)}" target="_blank" rel="noopener" style="font-size:11.5px;font-weight:800;color:#6D5DFB;text-decoration:none;">Open Document ↗</a>` : ''}
+                </div>
+              `).join('') : '<div style="font-size:12px;color:var(--text-secondary);">All registry &amp; rent documents linked in Drive folder above.</div>'}
+            </div>
+          </div>
+        `;
+      }
+    }
+
     return `
       <div class="smyk1211-kpi-grid">
         <div class="smyk1211-card"><div style="font-size:11px;color:var(--text-secondary);font-weight:700;">${isDelegate ? 'Delegated Properties' : 'Total MM Assets'}</div><div style="font-size:22px;font-weight:900;color:#6D5DFB;">${allProps.length}</div></div>
@@ -334,25 +391,35 @@
         </div>
       ` : ''}
       <div class="smyk1211-grid">
-        ${list.map(p => `
-          <div class="smyk1211-card">
-            <div style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;">
-              <span style="font-size:11px;font-weight:800;color:#6D5DFB;">${esc(p.category)} · ${esc(p.city)}</span>
-              <span class="smyk1211-pill ${String(p.status || '').toLowerCase().includes('rent') ? 'ok' : ''}">${esc(p.status || 'Active')}</span>
+        ${list.map(p => {
+          const thumbSrc = p.cover_photo_url && p.cover_photo_url.startsWith('/portal-cdn/')
+            ? p.cover_photo_url
+            : `/api/v12117/mm/property-photo/${encodeURIComponent(p.asset_id)}?email=${authEm}`;
+          return `
+          <div class="smyk1211-card smyk12117-prop-card" data-asset-id="${esc(p.asset_id)}" style="padding:0;overflow:hidden;display:flex;flex-direction:column;">
+            <div style="position:relative;height:142px;overflow:hidden;cursor:pointer;background:#1E293B;" onclick="window.__openMmPropertyGalleryV12117('${esc(p.asset_id)}')">
+              <img class="smyk12117-prop-thumb" src="${esc(thumbSrc)}" alt="${esc(p.title)}" loading="eager" style="width:100%;height:142px;object-fit:cover;display:block;" onerror="this.onerror=null;this.src='/api/v12117/mm/property-photo/${encodeURIComponent(p.asset_id)}?email=${authEm}';" />
+              <span style="position:absolute;top:8px;left:8px;padding:3px 8px;border-radius:999px;background:rgba(15,23,42,0.72);color:#fff;font-size:10.5px;font-weight:800;">${esc(p.category)} · ${esc(p.city)}</span>
+              <span class="smyk1211-pill ${String(p.status || '').toLowerCase().includes('rent') ? 'ok' : ''}" style="position:absolute;top:8px;right:8px;">${esc(p.status || 'Active')}</span>
             </div>
-            <div style="font-size:15px;font-weight:900;margin:5px 0 3px;">${esc(p.title)}</div>
-            ${p.unit_spec ? `<div style="font-size:11.5px;color:var(--text-secondary);">${esc(p.unit_spec)}</div>` : ''}
-            ${(!isDelegate || p.monthly_rent_inr > 0 || p.emi_inr > 0) ? `
-              <div style="display:flex;gap:12px;font-size:12.5px;margin-top:6px;font-variant-numeric:tabular-nums;">
-                ${p.monthly_rent_inr > 0 || !isDelegate ? `<span>Rent: <strong style="color:#10B981;">${fmtInr(p.monthly_rent_inr)}/mo</strong></span>` : ''}
-                ${p.emi_inr > 0 || !isDelegate ? `<span>EMI: <strong style="color:#D97706;">${fmtInr(p.emi_inr)}/mo</strong></span>` : ''}
+            <div style="padding:12px 14px;display:flex;flex-direction:column;gap:4px;flex:1;">
+              <div style="font-size:15px;font-weight:900;cursor:pointer;" onclick="window.__openMmPropertyGalleryV12117('${esc(p.asset_id)}')">${esc(p.title)}</div>
+              ${p.unit_spec ? `<div style="font-size:11.5px;color:var(--text-secondary);">${esc(p.unit_spec)}</div>` : ''}
+              ${(!isDelegate || p.monthly_rent_inr > 0 || p.emi_inr > 0) ? `
+                <div style="display:flex;gap:12px;font-size:12.5px;margin-top:2px;font-variant-numeric:tabular-nums;">
+                  ${p.monthly_rent_inr > 0 || !isDelegate ? `<span>Rent: <strong style="color:#10B981;">${fmtInr(p.monthly_rent_inr)}/mo</strong></span>` : ''}
+                  ${p.emi_inr > 0 || !isDelegate ? `<span>EMI: <strong style="color:#D97706;">${fmtInr(p.emi_inr)}/mo</strong></span>` : ''}
+                </div>
+              ` : ''}
+              ${p.tenant_name ? `<div style="font-size:12px;">👤 <strong>${esc(p.tenant_name)}</strong>${p.rent_due_day ? ` · Due ${esc(p.rent_due_day)}th` : ''}</div>` : ''}
+              ${p.utilities && p.utilities.elec_id ? `<div style="font-size:11.5px;color:var(--text-secondary);">⚡ JVVNL K-No: ${esc(p.utilities.elec_id)}</div>` : ''}
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:auto;padding-top:8px;">
+                <button type="button" class="smyk1211-btn active sm" onclick="window.__openMmPropertyGalleryV12117('${esc(p.asset_id)}')">🖼️ View Photos</button>
+                ${p.drive_folder_url ? `<a href="${esc(p.drive_folder_url)}" target="_blank" rel="noopener" style="font-size:11.5px;font-weight:800;color:var(--text-secondary);text-decoration:none;">📂 Property Media / Docs ↗</a>` : ''}
               </div>
-            ` : ''}
-            ${p.tenant_name ? `<div style="font-size:12px;margin-top:4px;">👤 <strong>${esc(p.tenant_name)}</strong>${p.rent_due_day ? ` · Due ${esc(p.rent_due_day)}th` : ''}</div>` : ''}
-            ${p.utilities && p.utilities.elec_id ? `<div style="font-size:11.5px;color:var(--text-secondary);margin-top:3px;">⚡ JVVNL K-No: ${esc(p.utilities.elec_id)}</div>` : ''}
-            ${p.drive_folder_url ? `<div style="margin-top:7px;"><a href="${esc(p.drive_folder_url)}" target="_blank" rel="noopener" style="font-size:12px;font-weight:800;color:#6D5DFB;text-decoration:none;">📂 Property Media / Docs ↗</a></div>` : ''}
-          </div>
-        `).join('')}
+            </div>
+          </div>`;
+        }).join('')}
       </div>
     `;
   }
@@ -741,6 +808,24 @@
     } else {
       ov.remove();
     }
+  };
+  window.__openMmPropertyGalleryV12117 = function (assetId) {
+    STATE_MM.selectedAssetIdV12117 = assetId || '';
+    renderPersonalModalBody();
+  };
+  window.__closeMmPropertyGalleryV12117 = function () {
+    STATE_MM.selectedAssetIdV12117 = '';
+    renderPersonalModalBody();
+  };
+  window.__openMmLightboxV12117 = function (imgSrc, caption) {
+    const old = document.getElementById('smyk12117MmLightbox');
+    if (old) old.remove();
+    const lb = document.createElement('div');
+    lb.id = 'smyk12117MmLightbox';
+    lb.style.cssText = 'position:fixed;inset:0;z-index:10950;background:rgba(15,23,42,0.88);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;gap:12px;';
+    lb.onclick = (e) => { if (e.target === lb) lb.remove(); };
+    lb.innerHTML = `<img src="${esc(imgSrc)}" alt="${esc(caption)}" style="max-width:min(92vw,960px);max-height:78vh;border-radius:14px;box-shadow:0 24px 64px rgba(0,0,0,0.45);object-fit:contain;" /><div style="color:#fff;font-weight:800;font-size:14px;display:flex;align-items:center;gap:12px;"><span>${esc(caption)}</span><button type="button" class="smyk1211-btn active sm" onclick="document.getElementById('smyk12117MmLightbox').remove()">✕ Close</button></div>`;
+    document.body.appendChild(lb);
   };
   window.openMmExecutiveHubV12112 = window.openCmdPersonalHubV1211;
 

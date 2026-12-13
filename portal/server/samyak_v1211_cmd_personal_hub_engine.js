@@ -129,9 +129,18 @@ function normalizeMmPropertyRecordV1210(a, idx) {
   const addrStr = cleanStr(rec.address || '');
   const inferredCity = cleanStr(rec.city || rec.location || (addrStr.toLowerCase().includes('jaipur') ? 'Jaipur' : 'Jaipur'));
 
+  const assetIdClean = cleanStr(rec.id || rec.asset_id || rec.assetId || `MM-PROP-${idx + 1}`);
+  const rawPhotoUrl = cleanStr(rec.photoUrl || rec.photo_url || '');
+  const titleStr = cleanStr(rec.name || rec.title || rec.propertyName || `MM Property #${idx + 1}`);
+  const inferredCoverUrl = rawPhotoUrl
+    || (/times residency/i.test(titleStr) ? '/portal-cdn/v260/mm-assets/real_times_b805.jpg'
+      : (/virat krishnav/i.test(titleStr) ? '/portal-cdn/v260/mm-assets/real_virat_a1304.jpg'
+        : (/mahima/i.test(titleStr) ? '/portal-cdn/v260/mm-assets/real_mahima_t1_706.jpg' : '')));
+  const proxyPhotoUrl = `/api/v12117/mm/property-photo/${encodeURIComponent(assetIdClean)}`;
+
   return {
-    asset_id: cleanStr(rec.id || rec.asset_id || rec.assetId || `MM-PROP-${idx + 1}`),
-    title: cleanStr(rec.name || rec.title || rec.propertyName || `MM Property #${idx + 1}`),
+    asset_id: assetIdClean,
+    title: titleStr,
     unit_spec: cleanStr(rec.bhkOrSpec || rec.unit || ''),
     address: addrStr,
     city: inferredCity,
@@ -153,7 +162,18 @@ function normalizeMmPropertyRecordV1210(a, idx) {
     roi_pct: roiPct,
     lan_masked: lanMasked,
     docs_count: Array.isArray(rec.docs) ? rec.docs.length : 0,
+    docs: Array.isArray(rec.docs) ? rec.docs : [],
     drive_folder_url: cleanStr(rec.driveFolderUrl || ''),
+    drive_video_url: cleanStr(rec.driveVideoUrl || ''),
+    drive_photo_count: Number(rec.drivePhotoCount || 0),
+    photo_kind: cleanStr(rec.photoKind || (inferredCoverUrl ? 'real_photo' : 'architectural')),
+    cover_photo_url: inferredCoverUrl || proxyPhotoUrl,
+    proxy_photo_url: proxyPhotoUrl,
+    gallery_photos: [
+      { label: `${titleStr} — Cover View`, url: inferredCoverUrl || proxyPhotoUrl, kind: inferredCoverUrl ? 'real_photo' : 'architectural' },
+      ...(inferredCoverUrl && /times residency/i.test(titleStr) ? [{ label: 'Times Residency — Alternate Flat View', url: '/portal-cdn/v260/mm-assets/real_times_c503.jpg', kind: 'real_photo' }] : []),
+      ...(inferredCoverUrl && /mahima/i.test(titleStr) ? [{ label: "Mahima's Sansaar — T7-102 Floor Plan", url: '/portal-cdn/v260/mm-assets/real_mahima_t7_102.jpg', kind: 'floor_map' }] : [])
+    ],
     tenant_or_note: parts.join(' · ') || cleanStr(rec.status || 'Active Asset')
   };
 }
@@ -932,6 +952,40 @@ function mountV1211CmdPersonalHubRoutes(app, deps = {}) {
       aclEntry: row,
       aclDirectory: Array.from(samyakV970Mm.STATE_V970.aclByEmail.values())
     });
+  });
+
+  // v12.1.17 Authenticated & Cached MM Property Photo Proxy (real JPEG on disk or crisp 640x360 architectural fallback)
+  app.get('/api/v12117/mm/property-photo/:assetId', (req, res) => {
+    const email = cleanLow((req.query && req.query.email) || (req.headers && req.headers['x-samyak-user']) || '');
+    const realEmail = cleanLow((req.query && req.query.realEmail) || (req.headers && req.headers['x-samyak-real-user']) || email);
+    const viewAsRole = cleanStr((req.query && req.query.viewAsRole) || '');
+    const isCmd = isStrictCmdNotViewAsV1211(req);
+    const aclRec = samyakV970Mm && samyakV970Mm.STATE_V970 && samyakV970Mm.STATE_V970.aclByEmail.get(realEmail);
+    const isDelegated = Boolean(!viewAsRole && aclRec && aclRec.active && Array.isArray(aclRec.allowedSubTabs) && aclRec.allowedSubTabs.includes('ASSETS'));
+    if (!isCmd && !isDelegated) {
+      return res.status(403).json({ ok: false, error: 'MM Property media restricted to CMD & delegated Asset custodians.' });
+    }
+    const assetId = cleanStr(req.params.assetId || '');
+    const allProps = loadSeedPropertiesV1211();
+    const hit = allProps.find((p) => cleanLow(p.asset_id) === cleanLow(assetId)) || null;
+    const localRel = hit && hit.cover_photo_url && hit.cover_photo_url.startsWith('/portal-cdn/')
+      ? path.join(__dirname, '..', 'public', hit.cover_photo_url.replace(/^\/+/, ''))
+      : '';
+    if (localRel && fs.existsSync(localRel)) {
+      res.setHeader('Content-Type', 'image/jpeg');
+      res.setHeader('Cache-Control', 'private, max-age=86400');
+      return res.status(200).send(fs.readFileSync(localRel));
+    }
+    const title = (hit ? hit.title : assetId || 'MM Asset').replace(/[<>&"]/g, '');
+    const cat = (hit ? hit.category : 'Real Estate').replace(/[<>&"]/g, '');
+    const city = (hit ? hit.city : 'Jaipur').replace(/[<>&"]/g, '');
+    const isVeh = /vehicle|car|mercedes|thar/i.test(`${cat} ${title}`);
+    const grad1 = isVeh ? '#1E293B' : (/commercial|office/i.test(cat) ? '#1D4ED8' : '#4F46E5');
+    const grad2 = isVeh ? '#0F172A' : (/commercial|office/i.test(cat) ? '#0EA5E9' : '#0D9488');
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${grad1}"/><stop offset="100%" stop-color="${grad2}"/></linearGradient></defs><rect width="640" height="360" fill="url(#g)"/><circle cx="540" cy="70" r="95" fill="rgba(255,255,255,0.08)"/><rect x="44" y="135" width="90" height="175" rx="8" fill="rgba(255,255,255,0.16)"/><rect x="148" y="95" width="110" height="215" rx="8" fill="rgba(255,255,255,0.22)"/><rect x="272" y="155" width="76" height="155" rx="8" fill="rgba(255,255,255,0.14)"/><text x="380" y="155" fill="#FDE68A" font-family="system-ui,sans-serif" font-size="14" font-weight="800">${cat.toUpperCase()} · ${city.toUpperCase()}</text><text x="380" y="192" fill="#FFFFFF" font-family="system-ui,sans-serif" font-size="22" font-weight="900">${title.slice(0, 26)}</text><text x="380" y="222" fill="rgba(255,255,255,0.85)" font-family="system-ui,sans-serif" font-size="13" font-weight="600">MM Estate Portfolio · Verified Asset</text></svg>`;
+    res.setHeader('Content-Type', 'image/svg+xml; charset=utf-8');
+    res.setHeader('Cache-Control', 'private, max-age=86400');
+    return res.status(200).send(svg);
   });
 }
 

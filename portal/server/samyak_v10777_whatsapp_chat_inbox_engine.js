@@ -71,7 +71,7 @@ const APPROVED_QUICK_TEMPLATES_V10777 = [
     id: 'TPL_10777_FEE_REMINDER_POLITE',
     label: 'Polite Installment Reminder',
     category: 'FOLLOWUP',
-    text: 'Samyak Branch Desk — Installment Reminder\nYour scheduled course installment is due (0% No-Cost EMI & Official Samyak QR available).\nReply with your Enrolment ID or call 9.105.106.105.'
+    text: 'Samyak Branch Desk — Installment Reminder\nYour scheduled course installment is due (0% No-Cost EMI & Official Razorpay UPI available).\nReply with your Enrolment ID or call 9.105.106.105.'
   },
   {
     id: 'TPL_10777_PLACEMENT_DRIVE',

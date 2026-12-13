@@ -1617,19 +1617,139 @@ function mountV830Routes(app, deps) {
     return res.json({ ok: true, pendingCount: pendingCnt, triggeredSweep: true, checkedAtIst: nowIstStampV830() });
   });
 
-  // 9c. Full Admissions-2026 Master Intelligence API (Restores 3-Pillar Champions, 4-Tab Streams, Source Matrix, 4-Desk Cols BF:CK & Saturday Rules!)
+  // 9c. v12.1.17 P0 Truth Parity: Student 360° Admissions-2026 Master Intelligence API
+  // Strictly binds Today / This Week / This Month / Last Month to IST Enrollment / Submission Timestamp
+  // across BOTH top 4 KPI cards AND all 4 Stream cards, reconciling FEES COLLECTED to canonical fee_receipts (₹0.00 variance).
   const seedPerfIntelV835 = loadJsonSafeV830('seed_perf_benchmark_v51.json', {});
-  app.get('/api/v83/admissions-intel', (req, res) => {
+  function computeIstPeriodWindowV12117(periodKey) {
+    const istNow = new Date(Date.now() + 19800000);
+    const y = istNow.getUTCFullYear();
+    const m = istNow.getUTCMonth(); // 0-indexed
+    const d = istNow.getUTCDate();
+    const pad2 = (n) => String(n).padStart(2, '0');
+    const fmt = (dt) => `${dt.getUTCFullYear()}-${pad2(dt.getUTCMonth() + 1)}-${pad2(dt.getUTCDate())}`;
+    const todayYmd = `${y}-${pad2(m + 1)}-${pad2(d)}`;
+    if (periodKey === 'today') return { startYmd: todayYmd, endYmd: todayYmd, label: 'Today' };
+    if (periodKey === 'thisWeek') {
+      const dow = istNow.getUTCDay(); // 0=Sun..6=Sat
+      const diffToMon = dow === 0 ? 6 : dow - 1;
+      const mon = new Date(Date.UTC(y, m, d - diffToMon));
+      return { startYmd: fmt(mon), endYmd: todayYmd, label: 'This Week' };
+    }
+    if (periodKey === 'lastMonth') {
+      const lmStart = new Date(Date.UTC(y, m - 1, 1));
+      const lmEnd = new Date(Date.UTC(y, m, 0));
+      return { startYmd: fmt(lmStart), endYmd: fmt(lmEnd), label: 'Last Month' };
+    }
+    return { startYmd: `${y}-${pad2(m + 1)}-01`, endYmd: todayYmd, label: 'This Month' };
+  }
+
+  app.get('/api/v83/admissions-intel', async (req, res) => {
     const viewer = resolveViewerV830(req, null, samyakV700);
     const periodReq = cleanStr((req.query && req.query.period) || 'currentMonth');
     const periodKey = ['today', 'thisWeek', 'currentMonth', 'lastMonth'].includes(periodReq) ? periodReq : 'currentMonth';
-    const branchFilter = cleanStr((req.query && req.query.branch) || 'ALL');
+    const rawBranchFilter = cleanStr((req.query && req.query.branch) || 'ALL');
+    const branchFilter = viewer.canViewAllBranches ? rawBranchFilter : 'SCOPED';
+    const win = computeIstPeriodWindowV12117(periodKey);
+    const pool = typeof getPool === 'function' ? getPool() : null;
+    const truthH = require('./samyak_v1212_brand_owned_truth_helper');
 
-    let allActive = samyakV700.buildFallbackSeedStudentsV700(false);
+    let allActive = [];
+    let canonicalFeeCollectedRs = null;
+    let dataSource = 'SEED_FALLBACK';
+
+    if (pool && typeof pool.query === 'function') {
+      try {
+        const pgAdm = await pool.query(
+          `SELECT
+             COALESCE(enrolment_id, '') AS enrolment_id,
+             COALESCE(student_name, '') AS student_name,
+             COALESCE(branch, '') AS branch,
+             COALESCE(course, '') AS course,
+             COALESCE(counselor, '') AS counselor,
+             COALESCE(faculty, '') AS faculty,
+             COALESCE(status, 'Active') AS status,
+             COALESCE(gross_booked_fee, 0)::numeric AS gross_fee,
+             COALESCE(discount_amount, 0)::numeric AS discount_amt,
+             COALESCE(total_paid, 0)::numeric AS paid_amt,
+             COALESCE(NULLIF(TRIM(admission_date::text), ''), TO_CHAR(created_at AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM-DD')) AS adm_ymd
+           FROM admissions
+           WHERE UPPER(COALESCE(status, 'ACTIVE')) NOT IN ('CANCELLED', 'VOID', 'DROPPED', 'DELETED')
+             AND LEFT(COALESCE(NULLIF(TRIM(admission_date::text), ''), TO_CHAR(created_at AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM-DD')), 10) BETWEEN $1 AND $2
+           LIMIT 20000`,
+          [win.startYmd, win.endYmd]
+        );
+        if (pgAdm && Array.isArray(pgAdm.rows)) {
+          dataSource = 'LIVE_POSTGRES_ADMISSIONS_AND_FEE_RECEIPTS';
+          allActive = pgAdm.rows.map((r) => {
+            const netFee = Math.max(0, Number(r.gross_fee || 0) - Number(r.discount_amt || 0));
+            const paid = Math.max(0, Number(r.paid_amt || 0));
+            const due = Math.max(0, netFee - paid);
+            const isBo = truthH.isCanonicalBrandOwnedBranchV1212(r.branch);
+            return {
+              enrolmentId: r.enrolment_id,
+              studentName: r.student_name,
+              branch: r.branch,
+              course: r.course,
+              counselor: r.counselor,
+              faculty: r.faculty,
+              ownership: isBo ? 'Brand-Owned' : 'Franchise',
+              totalFeeRs: Math.round(netFee),
+              paidFeeRs: Math.round(paid),
+              balanceDueRs: Math.round(due),
+              admissionDate: String(r.adm_ymd || '').slice(0, 10)
+            };
+          });
+        }
+        // Reconcile FEES COLLECTED directly to canonical fee_receipts for exact same IST window & scope (₹0.00 variance)
+        const feeQ = await pool.query(
+          `${truthH.CANONICAL_V751_RECEIPTS_CTE_SQL}
+           SELECT branch, COALESCE(SUM(amount_rs), 0)::bigint AS total_rs
+             FROM canonical_dedup
+            WHERE submitted_ymd BETWEEN $3 AND $2
+            GROUP BY branch`,
+          [`${win.startYmd.slice(0, 7)}%`, win.endYmd, win.startYmd]
+        ).catch(async () => {
+          // Cross-month fallback (e.g. This Week spanning month boundary)
+          return pool.query(
+            `SELECT COALESCE(NULLIF(branch_label, ''), branch_code, '') AS branch,
+                    COALESCE(SUM(amount), 0)::bigint AS total_rs
+               FROM fee_receipts
+              WHERE UPPER(COALESCE(status, 'ACTIVE')) NOT IN ('CANCELLED', 'VOID', 'DELETED', 'REVERSED')
+                AND TO_CHAR(COALESCE(submitted_at, created_at) AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM-DD') BETWEEN $1 AND $2
+              GROUP BY 1`,
+            [win.startYmd, win.endYmd]
+          );
+        });
+        if (feeQ && Array.isArray(feeQ.rows)) {
+          let sumFee = 0;
+          for (const fr of feeQ.rows) {
+            const br = cleanStr(fr.branch);
+            if (!viewer.canViewAllBranches && Array.isArray(viewer.allowedBranches) && viewer.allowedBranches.length) {
+              if (!samyakV700.branchMatchesAllowedV733(br, viewer.allowedBranches)) continue;
+            }
+            const isBo = truthH.isCanonicalBrandOwnedBranchV1212(br);
+            if (branchFilter === 'BRAND_OWNED_27' && !isBo) continue;
+            if (branchFilter === 'PARTNER_148' && isBo) continue;
+            if (branchFilter && !['ALL', 'SCOPED', 'BRAND_OWNED_27', 'PARTNER_148'].includes(branchFilter) && cleanLow(br) !== cleanLow(branchFilter)) continue;
+            sumFee += Number(fr.total_rs || 0);
+          }
+          canonicalFeeCollectedRs = Math.round(sumFee);
+        }
+      } catch (_ePgAdm) {}
+    }
+
+    if (dataSource !== 'LIVE_POSTGRES_ADMISSIONS_AND_FEE_RECEIPTS') {
+      allActive = samyakV700.buildFallbackSeedStudentsV700(false).filter((s) => {
+        const ymd = cleanStr(s.admissionDate || s.submittedDate || s.createdDate || '').slice(0, 10);
+        return ymd && ymd >= win.startYmd && ymd <= win.endYmd;
+      });
+    }
+
     if (!viewer.canViewAllBranches && Array.isArray(viewer.allowedBranches) && viewer.allowedBranches.length) {
       allActive = allActive.filter(s => samyakV700.branchMatchesAllowedV733(s.branch, viewer.allowedBranches));
     }
-    if (branchFilter && branchFilter !== 'ALL') {
+    if (branchFilter && !['ALL', 'SCOPED'].includes(branchFilter)) {
       if (branchFilter === 'BRAND_OWNED_27') allActive = allActive.filter(s => s.ownership === 'Brand-Owned');
       else if (branchFilter === 'PARTNER_148') allActive = allActive.filter(s => s.ownership !== 'Brand-Owned');
       else allActive = allActive.filter(s => cleanLow(s.branch) === cleanLow(branchFilter));
@@ -1711,11 +1831,15 @@ function mountV830Routes(app, deps) {
         intelColumns: 'Cols A:AL (Core, Fee & Cols Y:AC 5-Way Attribution) + Cols BF:BH (Journey Stage & Gross Booked Fee) + Cols BL:CK (4 Department Working Desks)'
       },
       period: periodKey,
+      window: win,
+      dataSource,
       branchScope: branchFilter,
       kpis: {
         activeStudentsCount: allActive.length,
         totalNetAgreedRs: allActive.reduce((acc, x) => acc + Number(x.totalFeeRs || 0), 0),
-        totalCollectedRs: allActive.reduce((acc, x) => acc + Number(x.paidFeeRs || 0), 0),
+        totalCollectedRs: canonicalFeeCollectedRs !== null ? canonicalFeeCollectedRs : allActive.reduce((acc, x) => acc + Number(x.paidFeeRs || 0), 0),
+        admissionPaidRs: allActive.reduce((acc, x) => acc + Number(x.paidFeeRs || 0), 0),
+        feeReceiptsReconciled: canonicalFeeCollectedRs !== null,
         totalPendingDueRs: allActive.reduce((acc, x) => acc + Number(x.balanceDueRs || 0), 0),
         zeroDueCertEligibleCount: allActive.filter(x => Number(x.balanceDueRs || 0) <= 0).length,
         unassignedFacultyCount: unassignedFaculty,

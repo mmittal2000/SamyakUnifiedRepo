@@ -127,15 +127,12 @@
     const nums = Array.isArray(brief.numbers) ? brief.numbers.slice(0, 3) : [];
     const acts = Array.isArray(brief.actions) ? brief.actions.slice(0, 3) : [];
 
+    const cleanScopeLabel = brief.role === 'CMD' ? 'Executive Brief' : (brief.role === 'PARTNER' ? 'Center Brief' : 'Live Role Brief');
     host.innerHTML = `
       <div class="smyk1110-hdr">
         <div class="smyk1110-title">
-          <span>🧠 Samyak Brain · 3 Numbers + 3 Actions</span>
-          <span class="smyk1110-badge">${esc(brief.role)} · ${esc(brief.scope)}</span>
-        </div>
-        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-          <span style="font-size:11px;color:var(--text-secondary);">⚡ ${Number(brief.queryMs || 0)}ms MV</span>
-          <button type="button" class="smyk1150-pill" style="padding:4px 10px;font-size:11.2px;" onclick="window.__askMuseFromBrainV1110()">✨ Ask Muse Live Q&amp;A</button>
+          <span>🧠 Samyak Brain · Today's Focus</span>
+          <span class="smyk1110-badge">${esc(cleanScopeLabel)}</span>
         </div>
       </div>
       <div class="smyk1110-num-grid">

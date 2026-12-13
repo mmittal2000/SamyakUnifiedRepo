@@ -63,7 +63,7 @@ function reqJson(port, method, reqPath, body, headers = {}) {
   assert.ok(!museSrc.includes('🇬🇧'), 'Legacy UK flag 🇬🇧 MUST be deleted');
   assert.ok(!museSrc.includes('🎨 Companions'), 'Legacy Companions tab MUST be deleted');
   assert.ok(museSrc.includes('min-height: 260px !important'), 'Kanha chat body must enforce min-height: 260px');
-  assert.ok(museSrc.includes('🪈 Bansuri') && museSrc.includes('🇮🇳 EN | हिंदी'), 'Kanha must render clean 3-control bar');
+  assert.ok(museSrc.includes('smykKanhaFluteBtn') && museSrc.includes('smykMuseVoiceMicBtn'), 'Kanha must render clean Talk & Bansuri controls');
   assert.ok(v990Src.includes("const strayPill = document.getElementById('smyk990LaunchPill')"), 'Audit & Heal v9.9 pill must be unplugged');
   assert.ok(v840Src.includes('Unplug duplicate Peaceful Module Assignment Studio'), 'Duplicate Peaceful Module Assignment Studio mount in v840 must be unplugged');
   assert.ok(v700Src.includes("STATE.activeTab !== 'TASKS' && STATE.activeTab !== 'ADMIN'"), 'Personal Action Queue must be restricted to TASKS & ADMIN');

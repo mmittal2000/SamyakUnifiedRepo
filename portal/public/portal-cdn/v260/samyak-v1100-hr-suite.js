@@ -160,7 +160,7 @@
           state.templates.map(function (t) {
             return '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #ECE9E2;flex-wrap:wrap;">' +
               '<div><b>' + esc(t.title) + '</b> <span class="smyk1100-badge lock">🔒 ' + (t.is_legal_locked ? 'CMD Legal Lock' : 'Unlocked') + '</span> <span class="smyk1100-badge ok">' + esc(t.legal_review_status) + '</span></div>' +
-              (state.actor.canWriteOperationalHr ? '<button type="button" class="smyk1100-btn primary" data-issue-tpl="' + esc(t.template_key) + '">📨 Issue to Inbox &amp; Vault</button>' : '') +
+              (state.actor.canWriteOperationalHr ? '<div style="display:flex;gap:6px;flex-wrap:wrap;"><button type="button" class="smyk1100-btn mint" data-pdf-tpl="' + esc(t.template_key) + '">📄 Generate Letterhead PDF</button><button type="button" class="smyk1100-btn primary" data-issue-tpl="' + esc(t.template_key) + '">📨 Issue to Vault</button></div>' : '') +
             '</div>';
           }).join('') + '</div>' : '') +
         '<div class="smyk1100-card"><div style="font-weight:800;margin-bottom:8px;">📂 Issued HR Documents Vault (SHA-256 Tamper-Proof · VIEWED → ACKNOWLEDGED)</div>' +
@@ -177,14 +177,18 @@
       return;
     }
 
+    var pq = String(state.policyQuery || '').trim().toLowerCase();
+    var filHol = pq ? state.holidays.filter(function (h) { return JSON.stringify(h).toLowerCase().indexOf(pq) !== -1; }) : state.holidays;
+    var filPol = pq ? state.publishedPolicies.filter(function (p) { return JSON.stringify(p).toLowerCase().indexOf(pq) !== -1; }) : state.publishedPolicies;
     body.innerHTML =
-      '<div class="smyk1100-card"><div style="font-weight:800;margin-bottom:8px;">📅 2026 Holiday Calendar</div>' +
-        state.holidays.map(function (h) {
+      '<div class="smyk1100-card" style="padding:10px 14px;"><input id="smyk1100PolicySearch" value="' + esc(state.policyQuery || '') + '" placeholder="🔍 Search Samyak Leave Policy, Holidays, Probation, Notice Period..." style="width:100%;padding:8px 11px;border-radius:10px;border:1px solid #CBD5E1;box-sizing:border-box;font-size:13px;" oninput="window.__smyk1100FilterPolicies(this.value)" /></div>' +
+      '<div class="smyk1100-card"><div style="font-weight:800;margin-bottom:8px;">📅 2026 Holiday Calendar (' + filHol.length + ')</div>' +
+        filHol.map(function (h) {
           return '<div style="padding:6px 0;border-bottom:1px solid #ECE9E2;"><b>' + esc(h.holiday_date) + '</b> — ' + esc(h.title) + ' <span class="smyk1100-badge ok">' + esc(h.holiday_type) + '</span></div>';
         }).join('') +
       '</div>' +
-      '<div class="smyk1100-card"><div style="font-weight:800;margin-bottom:8px;">📜 Published HR Policies</div>' +
-        state.publishedPolicies.map(function (p) {
+      '<div class="smyk1100-card"><div style="font-weight:800;margin-bottom:8px;">📜 Published HR Policies (' + filPol.length + ')</div>' +
+        filPol.map(function (p) {
           return '<div style="padding:8px 0;border-bottom:1px solid #ECE9E2;"><b>' + esc(p.title) + '</b> (' + esc(p.version_tag) + ')<div style="font-size:12.5px;opacity:0.8;margin-top:3px;">' + esc(p.summary) + '</div></div>';
         }).join('') +
       '</div>';
@@ -226,6 +230,28 @@
         var j = await r.json();
         state.toast = r.ok ? ('Leave ' + dec + ' & synced with v10.9.5 Payroll.') : ((j && j.error) || 'Blocked');
         refreshActiveTab();
+        return;
+      }
+      if (btn.hasAttribute('data-pdf-tpl')) {
+        var pdfKey = btn.getAttribute('data-pdf-tpl');
+        var sName = window.prompt ? window.prompt('Employee Full Name for ' + pdfKey + ':', 'Karishma Gangwal') : 'Team Member';
+        if (!sName) return;
+        var sDesig = window.prompt ? window.prompt('Designation:', 'Career Counselor') : 'Staff';
+        var sBr = window.prompt ? window.prompt('Branch:', 'RJ - Jaipur - Mansarovar') : 'RJ - Jaipur - Mansarovar';
+        var rp = await window.fetch('/api/v1100/hr/letters/generate-pdf', {
+          method: 'POST', headers: getActorHeaders(),
+          body: JSON.stringify({ template_key: pdfKey, fields: { STAFF_NAME: sName, DESIGNATION: sDesig || 'Staff', BRANCH_CODE: sBr || 'Jaipur' } })
+        });
+        if (rp.ok) {
+          var blob = await rp.blob();
+          var url = URL.createObjectURL(blob);
+          window.open(url, '_blank');
+          state.toast = 'Generated Samyak Letterhead PDF for ' + sName + ' (' + pdfKey + ')!';
+        } else {
+          var jp = await rp.json().catch(function () { return {}; });
+          state.toast = (jp && jp.error) || 'PDF generation blocked';
+        }
+        render();
         return;
       }
       if (btn.hasAttribute('data-issue-tpl')) {
@@ -285,10 +311,15 @@
     refreshActiveTab();
   };
 
+  window.__smyk1100FilterPolicies = function (val) {
+    state.policyQuery = String(val || '');
+    render();
+  };
+
   if (typeof document !== 'undefined') {
     var boot = function () {
       mountShell();
-      setInterval(injectHrMenuLink, 4500);
+      injectHrMenuLink();
     };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
     else boot();

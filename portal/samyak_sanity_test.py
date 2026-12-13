@@ -21173,6 +21173,78 @@ class SanityRunner:
             ms_k,
         )
 
+    def run_gate_136_v12117_deletefirst_ui_courses_hr(self):
+        print("\n--- [GATE 136] v12.1.17 Delete-First UI (Kanha 3D, Student 360/Brain Parity, v23.0 Courses, MM Gallery, Forms & HR/Kiosk) ---")
+        # 136.1 Student 360° Date Filter Parity (This Month != Last Month, PG Reconciled) + Samyak Brain Scrub
+        st_m, _, b_m, ms_m = self.http_get("/api/v83/admissions-intel?email=mmittal2000@gmail.com&period=currentMonth&branch=ALL")
+        st_lm, _, b_lm, ms_lm = self.http_get("/api/v83/admissions-intel?email=mmittal2000@gmail.com&period=lastMonth&branch=ALL")
+        jm = json.loads((b_m or b"{}").decode("utf-8", errors="ignore")) if st_m == 200 else {}
+        jlm = json.loads((b_lm or b"{}").decode("utf-8", errors="ignore")) if st_lm == 200 else {}
+        st_br, _, b_br, ms_br = self.http_get("/api/v1110/brain/role-brief?email=mmittal2000@gmail.com")
+        jbr = json.loads((b_br or b"{}").decode("utf-8", errors="ignore")) if st_br == 200 else {}
+        cur_cnt = int((jm.get("kpis") or {}).get("activeStudentsCount") or 0)
+        last_cnt = int((jlm.get("kpis") or {}).get("activeStudentsCount") or 0)
+        s360_ok = (
+            st_m == 200 and st_lm == 200 and st_br == 200
+            and cur_cnt < 5000 and cur_cnt != last_cnt
+            and bool(jm.get("window")) and bool(jbr.get("ok"))
+        )
+        self.record(
+            "G136-V12117-S360-BRAIN-PARITY",
+            "Live Student 360° IST Date-Filter Parity (This Month vs Last Month) & Reconciled Samyak Brain",
+            s360_ok,
+            f"thisMonth={cur_cnt}, lastMonth={last_cnt}, brainOk={bool(jbr.get('ok'))}",
+            ms_m + ms_lm + ms_br,
+        )
+
+        # 136.2 v23.0 Courses & Fees Catalog (G/Y/R Color Coding, 0 Govt in Trending, 0 Duplicates, 0 hosted.app, 0 Samyak QR)
+        st_f, _, b_f, ms_f = self.http_get("/api/v70/fees")
+        jf = json.loads((b_f or b"{}").decode("utf-8", errors="ignore")) if st_f == 200 else {}
+        items = jf.get("items") or []
+        names_l = [str(x.get("name") or "").strip().lower() for x in items]
+        non_govt = [x for x in items if not x.get("isArchived12m") and not x.get("isGovtCourse")]
+        bad_url = [x for x in items if "asia-east1.hosted.app" in str(x.get("websiteUrl") or "")]
+        bad_qr = [x for x in items if "samyak qr" in json.dumps(x).lower()]
+        cb = jf.get("countsByBatch") or {}
+        courses_ok = (
+            st_f == 200 and len(items) > 100 and len(names_l) == len(set(names_l))
+            and int(cb.get("G") or 0) > 50 and int(cb.get("Y") or 0) > 20 and int(cb.get("R") or 0) > 40
+            and len([x for x in non_govt if "rs-cit" in str(x.get("name") or "").lower()]) == 0
+            and len(bad_url) == 0 and len(bad_qr) == 0
+        )
+        self.record(
+            "G136-V12117-COURSES-V23",
+            "Live v23.0 Courses Catalog (G/Y/R Colors, 0 Govt in Trending, 0 Duplicates, Verified URLs & 0 Samyak QR)",
+            courses_ok,
+            f"items={len(items)} G={cb.get('G')} Y={cb.get('Y')} R={cb.get('R')} badUrl={len(bad_url)} badQr={len(bad_qr)}",
+            ms_f,
+        )
+
+        # 136.3 MM Property Photo Proxy RBAC, /kiosk 30s HMAC QR & 7 HR Letterhead PDF Templates + Clean Kanha CDN
+        st_mp, h_mp, b_mp, ms_mp = self.http_get("/api/v12117/mm/property-photo/TR-B805?email=mmittal2000@gmail.com")
+        st_mp403, _, _, ms_mp403 = self.http_get("/api/v12117/mm/property-photo/TR-B805?email=rakhi.sharma.samyak@gmail.com", allow_http_error=True)
+        st_qr, _, b_qr, ms_qr = self.http_get("/api/v1095/kiosk/qr-token?branch=RJ%20-%20Jaipur%20-%20Mansarovar")
+        jqr = json.loads((b_qr or b"{}").decode("utf-8", errors="ignore")) if st_qr == 200 else {}
+        st_ht, _, b_ht, ms_ht = self.http_get("/api/v1100/hr/templates?email=mmittal2000@gmail.com")
+        jht = json.loads((b_ht or b"{}").decode("utf-8", errors="ignore")) if st_ht == 200 else {}
+        tpl_keys = {str(t.get("template_key") or "") for t in (jht.get("templates") or [])}
+        req5 = {"OFFER_LETTER", "APPOINTMENT_LETTER", "CONFIRMATION_LETTER", "INCREMENT_LETTER", "RELIEVING_LETTER"}
+        st_kc, _, b_kc, ms_kc = self.http_get("/portal-cdn/v260/samyak_muse_companion_v1080.js?v=12116&r=12117")
+        kc_txt = (b_kc or b"").decode("utf-8", errors="ignore")
+        assets_hr_ok = (
+            st_mp == 200 and len(b_mp or b"") > 5000 and st_mp403 == 403
+            and st_qr == 200 and int(jqr.get("validWindowSec") or 0) == 30 and "<svg" in str(jqr.get("qrSvg") or "")
+            and st_ht == 200 and len(tpl_keys) >= 7 and req5.issubset(tpl_keys)
+            and st_kc == 200 and "stopAllKanhaAudio" in kc_txt and 'id="smykMuseVoiceLangBtn"' not in kc_txt
+        )
+        self.record(
+            "G136-V12117-MM-KIOSK-HR-KANHA",
+            "Live MM Photo Proxy (CMD=200/Staff=403), /kiosk 30s HMAC QR, 7 HR Letterhead Templates & Hinglish Kanha Mutex",
+            assets_hr_ok,
+            f"mmPhoto={st_mp}({len(b_mp or b'')}B), nonCmd={st_mp403}, qr30s={jqr.get('validWindowSec')}, hrTemplates={len(tpl_keys)}",
+            ms_mp + ms_mp403 + ms_qr + ms_ht + ms_kc,
+        )
+
     def print_summary_and_exit(self):
         total = len(self.results)
         passed = sum(1 for r in self.results if r["ok"])
@@ -21250,6 +21322,7 @@ def main():
     ap.add_argument("--gate133-only", action="store_true", help="Run Gate 133 (v12.1.14 Sub-Tab Loader, 3-Layer Nav, Compact Menu, 1-Click Certs, Steppers, Full-Page MM, 3D Catalog, Night Rows & Back-to-Top) live checks only")
     ap.add_argument("--gate134-only", action="store_true", help="Run Gate 134 (v12.1.15 Capstone: Submission-TS Truth, 27 BO+FOCO, Privacy Firewalls & Ask Kanha 3D Trio/TTS) live checks only")
     ap.add_argument("--gate135-only", action="store_true", help="Run Gate 135 (v12.1.16 Delete-First OS, Real P&L/Staff/Rules, Forms/Cash-to-HO/Reset, 1-Page PDF & Kanha) live checks only")
+    ap.add_argument("--gate136-only", action="store_true", help="Run Gate 136 (v12.1.17 Delete-First UI: Kanha 3D/Audio Mutex, Student 360/Brain Parity, v23.0 Courses, MM Gallery, Forms & HR/Kiosk) live checks only")
     args = ap.parse_args()
 
     run_local = args.local or args.all
@@ -21350,6 +21423,8 @@ def main():
         runner.run_gate_134_v12115_truth_privacy_kanha()
     elif args.gate135_only:
         runner.run_gate_135_v12116_deletefirst_pnl_forms_pdf_kanha()
+    elif args.gate136_only:
+        runner.run_gate_136_v12117_deletefirst_ui_courses_hr()
     elif run_live:
         runner.run_live_checks(save_baseline=args.save_baseline, check_baseline=args.check_baseline)
     runner.print_summary_and_exit()

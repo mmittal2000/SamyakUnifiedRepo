@@ -496,28 +496,68 @@ async function buildRoleBriefV1110(pool, actor) {
   let totalRev = (revRows || []).reduce((s, r) => s + Number(r.net_collected_revenue || 0), 0);
   let totalContrib = (revRows || []).reduce((s, r) => s + Number(r.net_contribution_inr || 0), 0);
   let totalPendingDue = (revRows || []).reduce((s, r) => s + Number(r.pending_due_inr || 0), 0);
-  // v12.1.15 A3: Reconcile Samyak Brain Net Collected directly against canonical PG truth (never stuck at stale ₹13.89L MV!)
-  if (pool && (actor.role === 'CMD' || actor.role === 'SUB_ADMIN' || actor.role === 'ACCOUNTS')) {
+  let boMtdCollectedRs = 0;
+  let frMtdCollectedRs = 0;
+  let boOpenDueStudents = 0;
+  let liveLeadsTotal = 0;
+  let liveLeadsConverted = 0;
+  let liveHotLeads = 0;
+
+  // v12.1.17 P0 Truth Parity: Reconcile Samyak Brain directly against canonical PG truth (exact MTD Gross Collected, scoped active 2026 Brand-Owned Dues, live Lead Conv %)
+  if (pool && typeof pool.query === 'function') {
     try {
       const truthH = require('./samyak_v1212_brand_owned_truth_helper');
       const istNow = new Date(Date.now() + 19800000);
       const upToYmd = istNow.toISOString().slice(0, 10);
-      const pgT = await truthH.queryDirectPostgresDashboardTruthV1212(pool, { monthPrefix: upToYmd.slice(0, 7), upToYmd });
-      if (pgT && pgT.ok) {
-        const liveMtdAll = Number(pgT.brandOwned.collectedRs || 0) + Number(pgT.franchise.collectedRs || 0) + Number(pgT.brandOwned.corporateOfficeRs || 0);
-        if (liveMtdAll > totalRev) {
-          totalRev = liveMtdAll;
-          totalContrib = Math.max(totalContrib, Number(pgT.brandOwned.collectedRs || 0));
+      const monthPrefix = `${upToYmd.slice(0, 7)}-`;
+      if (actor.role === 'CMD' || actor.role === 'SUB_ADMIN' || actor.role === 'ACCOUNTS') {
+        const pgT = await truthH.queryDirectPostgresDashboardTruthV1212(pool, { monthPrefix, upToYmd });
+        if (pgT && pgT.ok && pgT.brandOwned) {
+          boMtdCollectedRs = Number(pgT.brandOwned.collectedRs || 0);
+          frMtdCollectedRs = Number((pgT.franchise && pgT.franchise.collectedRs) || 0);
+          totalRev = boMtdCollectedRs + frMtdCollectedRs + Number(pgT.brandOwned.corporateOfficeRs || 0);
+          totalContrib = boMtdCollectedRs;
         }
-        if (pgT.openDues && Number(pgT.openDues.openDueTotalRs || 0) > totalPendingDue) {
-          totalPendingDue = Number(pgT.openDues.openDueTotalRs || 0);
+        // Real scoped active 2026 Brand-Owned open installment dues (NOT bogus ₹19.58Cr historical dump!)
+        const boDueQ = await pool.query(`
+          SELECT branch,
+                 COUNT(*)::int AS cnt,
+                 COALESCE(SUM(GREATEST(0, COALESCE(gross_booked_fee,0) - COALESCE(discount_amount,0) - COALESCE(total_paid,0))), 0)::bigint AS due_rs
+            FROM admissions
+           WHERE UPPER(COALESCE(status, 'ACTIVE')) NOT IN ('CANCELLED', 'VOID', 'DROPPED', 'DELETED')
+             AND LEFT(COALESCE(NULLIF(TRIM(admission_date::text), ''), TO_CHAR(created_at AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM-DD')), 4) = $1
+             AND GREATEST(0, COALESCE(gross_booked_fee,0) - COALESCE(discount_amount,0) - COALESCE(total_paid,0)) > 0
+           GROUP BY branch
+        `, [upToYmd.slice(0, 4)]).catch(() => ({ rows: [] }));
+        let boDueSum = 0;
+        let boDueCnt = 0;
+        for (const r of (boDueQ.rows || [])) {
+          if (truthH.isCanonicalBrandOwnedBranchV1212(r.branch)) {
+            boDueSum += Number(r.due_rs || 0);
+            boDueCnt += Number(r.cnt || 0);
+          }
+        }
+        if (boDueSum > 0) {
+          totalPendingDue = boDueSum;
+          boOpenDueStudents = boDueCnt;
         }
       }
+      // Real live Lead Conversion % from mumbai_leados_leads_v530 + MTD admissions (never bogus 0%!)
+      const lq = await pool.query(`
+        SELECT COUNT(*)::int AS total_cnt,
+               COUNT(*) FILTER (WHERE UPPER(COALESCE(status, '')) ~ '(CONVERT|ADMIT|ENROLL|WON|JOIN)')::int AS conv_cnt,
+               COUNT(*) FILTER (WHERE UPPER(COALESCE(status, '')) ~ '(HOT|NEW|FRESH|CALLBACK|PENDING)')::int AS hot_cnt
+          FROM mumbai_leados_leads_v530
+      `).catch(() => ({ rows: [] }));
+      const lr = (lq.rows && lq.rows[0]) || {};
+      liveLeadsTotal = Number(lr.total_cnt || 0);
+      liveLeadsConverted = Number(lr.conv_cnt || 0);
+      liveHotLeads = Number(lr.hot_cnt || 0);
     } catch (_eReconcile) {}
   }
-  const totalHotLeads = (leadRows || []).reduce((s, r) => s + Number(r.hot_leads || 0), 0);
-  const totalLeads = (leadRows || []).reduce((s, r) => s + Number(r.total_leads || 0), 0);
-  const totalConv = (leadRows || []).reduce((s, r) => s + Number(r.converted_leads || 0), 0);
+  const totalHotLeads = Math.max(liveHotLeads, (leadRows || []).reduce((s, r) => s + Number(r.hot_leads || 0), 0));
+  const totalLeads = Math.max(liveLeadsTotal, (leadRows || []).reduce((s, r) => s + Number(r.total_leads || 0), 0));
+  const totalConv = Math.max(liveLeadsConverted, (leadRows || []).reduce((s, r) => s + Number(r.converted_leads || 0), 0));
   const convPct = totalLeads > 0 ? round2((totalConv / totalLeads) * 100) : 0;
   const avgSlaMins = (leadRows && leadRows.length)
     ? round2(leadRows.reduce((s, r) => s + Number(r.avg_response_sla_mins || 14), 0) / leadRows.length)
@@ -539,10 +579,16 @@ async function buildRoleBriefV1110(pool, actor) {
   let actions = [];
 
   if (actor.role === 'CMD' || actor.role === 'SUB_ADMIN') {
+    const revSub = actor.isCmd && boMtdCollectedRs > 0
+      ? `Brand-Owned ${fmtInr(boMtdCollectedRs)} · Franchise ${fmtInr(frMtdCollectedRs)}`
+      : `Live MTD Reconciled`;
+    const dueSub = boOpenDueStudents > 0
+      ? `${boOpenDueStudents.toLocaleString('en-IN')} active 2026 installments`
+      : 'Active 2026 installment dues';
     numbers = [
-      { id: 'rev_30d', label: '30d Net Collected', value: fmtInr(totalRev), sub: `Net Contrib ${fmtInr(totalContrib)}`, accent: '#6D5DFB', mv: 'mv_branch_revenue_health' },
-      { id: 'pending_due', label: 'Pending Dues / Unsettled', value: fmtInr(totalPendingDue), sub: `${(revRows || []).length} active hubs tracked`, accent: '#D97706', mv: 'mv_branch_revenue_health' },
-      { id: 'lead_conv', label: 'Lead Conv & Staff Risk', value: `${convPct}%`, sub: actor.isCmd ? `${totalHotLeads} hot · ${bluffAlerts} bluff flags` : `${totalHotLeads} hot · ${avgSlaMins}m SLA`, accent: '#10B981', mv: actor.isCmd ? 'mv_staff_seriousness_360' : 'mv_lead_conversion_funnel' }
+      { id: 'rev_30d', label: 'MTD Gross Collected', value: fmtInr(totalRev), sub: revSub, accent: '#6D5DFB', mv: 'mv_branch_revenue_health' },
+      { id: 'pending_due', label: 'Active Installment Dues', value: fmtInr(totalPendingDue), sub: dueSub, accent: '#D97706', mv: 'mv_branch_revenue_health' },
+      { id: 'lead_conv', label: 'Lead Conv & Staff Risk', value: `${convPct}%`, sub: actor.isCmd ? `${totalHotLeads} hot · ${bluffAlerts} risk flags` : `${totalHotLeads} hot · ${avgSlaMins}m SLA`, accent: '#10B981', mv: actor.isCmd ? 'mv_staff_seriousness_360' : 'mv_lead_conversion_funnel' }
     ];
     actions = [
       { id: 'act_pnl', label: '📊 Dual-Layer P&L', detail: 'Inspect branch contribution vs HQ cost', fn: 'openCmdDualLayerPnlV1150', tab: 'ADMIN', subTab: 'COMMAND_PNL' },

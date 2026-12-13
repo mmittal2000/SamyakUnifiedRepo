@@ -208,6 +208,23 @@ const SEEDED_LEGAL_TEMPLATES_V1101 = [
   }
 ];
 
+const EXTRA_FILLABLE_LETTER_PRESETS_V12117 = {
+  WARNING_SHOW_CAUSE: {
+    template_key: 'WARNING_SHOW_CAUSE',
+    title: 'Formal Warning / Show-Cause Notice',
+    version_no: 1,
+    required_clauses: ['incident_summary', '48h_written_explanation', 'policy_compliance_undertaking'],
+    html_body: wrapA4TemplateHtml('Formal Warning / Show-Cause Notice', '<p>Dear <b>{{STAFF_NAME}}</b> ({{STAFF_CODE}} — {{DESIGNATION}}, {{BRANCH_CODE}}),</p><p>Date: <b>{{EFFECTIVE_DATE}}</b>. This formal notice is issued regarding: <b>{{REASON}}</b>. You are requested to submit a written explanation to HR within 48 hours and maintain full adherence to Samyak IT Solutions Pvt. Ltd. policies.</p>')
+  },
+  EXPERIENCE_LETTER: {
+    template_key: 'EXPERIENCE_LETTER',
+    title: 'Official Experience Certificate',
+    version_no: 1,
+    required_clauses: ['verified_tenure_dates', 'role_and_conduct_confirmation', 'authorized_signatory'],
+    html_body: wrapA4TemplateHtml('Official Experience Certificate', '<p>This is to certify that <b>{{STAFF_NAME}}</b> ({{STAFF_CODE}}) worked with Samyak IT Solutions Pvt. Ltd. as <b>{{DESIGNATION}}</b> at <b>{{BRANCH_CODE}}</b> from <b>{{JOINING_DATE}}</b> to <b>{{LAST_WORKING_DAY}}</b>. Their conduct and performance during tenure were satisfactory. We wish them success in future endeavors.</p>')
+  }
+};
+
 const STATE_V1100 = {
   tablesReady: false,
   poolRef: null,
@@ -1252,17 +1269,110 @@ function mountV1100UnifiedHrRoutes(app, deps = {}) {
   });
 
   // =========================================================================
-  // D. PUBLISHED POLICIES & HOLIDAY CALENDAR
+  // C2. v12.1.17 INSTANT FILLABLE SAMYAK-LETTERHEAD PDF GENERATOR (HR Rakesh & CMD)
+  // =========================================================================
+  function buildHrLetterheadPdfV12117(title, lines) {
+    const escPdf = (s) => String(s || '').replace(/[^\x20-\x7E]/g, ' ').replace(/([\\()])/g, '\\$1');
+    const ops = [
+      'BT /F1 15 Tf 42 752 Td (SAMYAK IT SOLUTIONS PVT. LTD. - OFFICIAL HR LETTERHEAD) Tj ET',
+      'BT /F1 9 Tf 42 736 Td (150+ Authorized Centers Across India | Head Office: Jaipur, Rajasthan | hr@samyakinfotech.com) Tj ET',
+      `BT /F1 13 Tf 42 706 Td (${escPdf(title)}) Tj ET`
+    ];
+    let y = 680;
+    for (const ln of lines.slice(0, 32)) {
+      ops.push(`BT /F1 10 Tf 42 ${y} Td (${escPdf(ln).slice(0, 96)}) Tj ET`);
+      y -= 17;
+      if (y < 72) break;
+    }
+    ops.push('BT /F1 9 Tf 42 52 Td (Authorized Signatory - Human Resources, Samyak IT Solutions Pvt. Ltd. | Digitally Verified) Tj ET');
+    const stream = ops.join('\n') + '\n';
+    const objs = [
+      '1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj',
+      '2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj',
+      '3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >> endobj',
+      '4 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj',
+      `5 0 obj << /Length ${Buffer.byteLength(stream, 'utf8')} >> stream\n${stream}endstream endobj`
+    ];
+    let pdf = '%PDF-1.4\n';
+    const offsets = [0];
+    for (const o of objs) { offsets.push(Buffer.byteLength(pdf, 'utf8')); pdf += o + '\n'; }
+    const xrefPos = Buffer.byteLength(pdf, 'utf8');
+    pdf += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n`;
+    for (let i = 1; i < offsets.length; i++) pdf += String(offsets[i]).padStart(10, '0') + ' 00000 n \n';
+    pdf += `trailer << /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xrefPos}\n%%EOF\n`;
+    return Buffer.from(pdf, 'utf8');
+  }
+
+  app.post('/api/v1100/hr/letters/generate-pdf', (req, res) => {
+    setNoStore(res);
+    const actor = requireHrAccess(req, res);
+    if (!actor) return;
+    if (!actor.canWriteOperationalHr) {
+      return res.status(403).json({ ok: false, code: 'HR_LETTER_PDF_CMD_OR_RAKESH_ONLY', error: 'Only Rakesh (HR) or CMD may generate official Samyak-letterhead HR PDFs.' });
+    }
+    const b = req.body || {};
+    const key = cleanStr(b.template_key || 'OFFER_LETTER').toUpperCase();
+    const tpl = STATE_V1100.letterTemplates.get(key) || EXTRA_FILLABLE_LETTER_PRESETS_V12117[key];
+    if (!tpl) {
+      return res.status(404).json({ ok: false, error: `Unknown HR template_key: ${key}` });
+    }
+    const rawFields = b.fields || b.vars || {};
+    const fields = {
+      STAFF_NAME: cleanStr(rawFields.STAFF_NAME || rawFields.staff_name || 'Team Member'),
+      STAFF_CODE: cleanStr(rawFields.STAFF_CODE || rawFields.emp_code || 'SMYK-2026'),
+      DESIGNATION: cleanStr(rawFields.DESIGNATION || rawFields.designation || 'Career Counselor'),
+      BRANCH_CODE: cleanStr(rawFields.BRANCH_CODE || rawFields.branch || 'RJ - Jaipur - Mansarovar'),
+      MONTHLY_CTC: cleanStr(rawFields.MONTHLY_CTC || rawFields.ctc_monthly || 'Rs. 25,000 / month'),
+      JOINING_DATE: cleanStr(rawFields.JOINING_DATE || rawFields.joining_date || '01-Jan-2027'),
+      EFFECTIVE_DATE: cleanStr(rawFields.EFFECTIVE_DATE || rawFields.effective_date || new Date(Date.now() + 19800000).toISOString().slice(0, 10)),
+      LAST_WORKING_DAY: cleanStr(rawFields.LAST_WORKING_DAY || rawFields.last_working_day || '31-Dec-2026'),
+      REASON: cleanStr(rawFields.REASON || rawFields.reason || 'Operational compliance review')
+    };
+    const renderedText = String(tpl.html_body || '')
+      .replace(/\{\{\s*([A-Za-z0-9_]+)\s*\}\}/g, (_m, k) => cleanStr(fields[k.toUpperCase()] || rawFields[k] || `[${k}]`))
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    const wrapped = renderedText.match(/.{1,88}(\s|$)/g) || [renderedText];
+    const lines = [
+      `Date: ${fields.EFFECTIVE_DATE}   |   Template: ${tpl.template_key} (v${tpl.version_no || 1})`,
+      `Employee: ${fields.STAFF_NAME} (${fields.STAFF_CODE})`,
+      `Designation: ${fields.DESIGNATION}   |   Branch: ${fields.BRANCH_CODE}`,
+      `Monthly CTC / Compensation: ${fields.MONTHLY_CTC}`,
+      '--------------------------------------------------------------------------------',
+      ...wrapped.map((x) => x.trim()),
+      '--------------------------------------------------------------------------------',
+      `Key Clauses: ${(tpl.required_clauses || []).join(' | ')}`,
+      `Generated By: ${actor.email} via Samyak One Portal HR Legal Vault`
+    ];
+    const pdfBuf = buildHrLetterheadPdfV12117(tpl.title, lines);
+    const safeName = `${tpl.template_key}_${fields.STAFF_NAME.replace(/[^a-zA-Z0-9]+/g, '_')}.pdf`;
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `inline; filename="Samyak_${safeName}"`);
+    res.setHeader('X-Samyak-HR-Template', tpl.template_key);
+    return res.status(200).send(pdfBuf);
+  });
+
+  // =========================================================================
+  // D. PUBLISHED POLICIES & HOLIDAY CALENDAR (Searchable Vault)
   // =========================================================================
   app.get('/api/v1100/hr/policies-and-holidays', (req, res) => {
     setNoStore(res);
     const actor = requireHrAccess(req, res);
     if (!actor) return;
+    const q = cleanLow(req.query && req.query.q);
+    let holidays = Array.from(STATE_V1100.holidaysById.values());
+    let publishedPolicies = Array.from(STATE_V1100.publishedPoliciesById.values());
+    if (q) {
+      holidays = holidays.filter((h) => JSON.stringify(h).toLowerCase().includes(q));
+      publishedPolicies = publishedPolicies.filter((p) => JSON.stringify(p).toLowerCase().includes(q));
+    }
     return res.status(200).json({
       ok: true,
+      query: q,
       actor: { email: actor.email, tier: actor.tier, canWriteOperationalHr: actor.canWriteOperationalHr },
-      holidays: Array.from(STATE_V1100.holidaysById.values()),
-      publishedPolicies: Array.from(STATE_V1100.publishedPoliciesById.values())
+      holidays,
+      publishedPolicies
     });
   });
 
