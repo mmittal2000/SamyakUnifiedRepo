@@ -116,7 +116,7 @@ const APPLE_OS_PATH = path.join(ROOT, 'portal', 'public', 'portal-cdn', 'v260', 
         }
         return { rows: Array.from(byBr.values()) };
       }
-      if (q.includes('FROM samyak_submitted_forms_v751')) return { rows: mockV751Rows };
+      if (q.includes('FROM fee_receipts')) return { rows: mockV751Rows };
       if (q.includes('FROM admissions') && q.includes('GROUP BY branch')) {
         return { rows: [{ branch: 'RJ - Jaipur - Pratap Nagar', active_cnt: 120, gross_rs: 1500000, paid_rs: 1100000, due_cnt: 35, due_rs: 400000 }] };
       }
@@ -124,7 +124,7 @@ const APPLE_OS_PATH = path.join(ROOT, 'portal', 'public', 'portal-cdn', 'v260', 
         return { rows: [{ active_students: 120, open_due_students: 35, open_due_total_rs: 400000 }] };
       }
       if (q.includes('COUNT(*)::int AS c FROM admissions')) return { rows: [{ c: 120 }] };
-      if (q.includes('COUNT(*)::int AS c FROM certificates')) return { rows: [{ c: 10 }] };
+      if (q.includes('COUNT(*)::int AS c FROM mumbai_certificates_v34')) return { rows: [{ c: 10 }] };
       if (q.includes('COUNT(*)::int AS c FROM samyak_byloan_net_fee_v940')) return { rows: [{ c: 5 }] };
       return { rows: [] };
     }

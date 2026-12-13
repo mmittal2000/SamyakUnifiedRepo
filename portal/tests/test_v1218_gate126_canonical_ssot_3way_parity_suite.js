@@ -64,7 +64,12 @@ function httpReq(port, method, reqPath, headers = {}, body = null) {
 
   const v970Src = fs.readFileSync(path.join(__dirname, '../server/samyak_v970_unified_master_engine.js'), 'utf8');
   assert.ok(!/INTO\s+portal_inline_leads_v970\b/i.test(v970Src), 'v970 lead creation must write to canonical mumbai_leados_leads_v530');
-  console.log('  [PASS] 126A. Zero Split-Brain Static Check passed across v1212, v1215, v735, v1110, v700, v970');
+
+  const v1020Src = fs.readFileSync(path.join(__dirname, '../server/samyak_v1020_zero_static_dynamic_truth_engine.js'), 'utf8');
+  assert.ok(!/FROM\s+samyak_submitted_forms_v751\b/i.test(v1020Src), 'v1020 dashboard truth engine must NOT read shadow samyak_submitted_forms_v751');
+  assert.ok(!/FROM\s+certificates\b/i.test(v1020Src), 'v1020 dashboard truth engine must NOT read shadow certificates');
+  assert.ok(v1020Src.includes('FROM fee_receipts') && v1020Src.includes('FROM mumbai_certificates_v34'), 'v1020 must use canonical fee_receipts and mumbai_certificates_v34');
+  console.log('  [PASS] 126A. Zero Split-Brain Static Check passed across v1020, v1212, v1215, v735, v1110, v700, v970');
 
   // -------------------------------------------------------------------------
   // GATE 126B: Branch Typo Normalization, Pooja Leuva Canonical Projection & Live Endpoints

@@ -20488,11 +20488,7 @@ class SanityRunner:
         )
 
         # 126C: Live 3-Way Parity (Pooja Leuva Sheet=BranchApproved == PG=ADMIN_QUEUE/BranchApproved == Portal=readyForHqIssue + Webhook 403 Lock)
-        st_wh403 = 0
-        try:
-            st_wh403, _, _, _ = self.http_post("/api/v1218/sync/sheet-webhook", {"domain": "CERTIFICATE", "rows": [{}]})
-        except urllib.error.HTTPError as he:
-            st_wh403 = he.code
+        st_wh403, _, _, _ = self.http_post_json("/api/v1218/sync/sheet-webhook", {"domain": "CERTIFICATE", "rows": [{}]}, allow_http_error=True)
         g126c_ok = (
             pooja_hp.get("ok") is True
             and pooja_hp.get("whatToDo") == "BranchApproved"

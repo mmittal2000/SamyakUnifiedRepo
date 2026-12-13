@@ -165,39 +165,36 @@ async function buildFreshTruthSnapshotV1020(pool, deps = {}) {
           rAdm, rCert, rLoan, rF751, rF44, rHisC, rHisE, rAct, rEod, rFp, rBrStats, rAdmMonth
         ] = await Promise.all([
           pool.query('SELECT COUNT(*)::int AS c FROM admissions').catch(() => ({ rows: [{ c: 0 }] })),
-          pool.query('SELECT COUNT(*)::int AS c FROM certificates').catch(() => ({ rows: [{ c: 0 }] })),
+          pool.query("SELECT COUNT(*)::int AS c FROM mumbai_certificates_v34 WHERE sheet_key = 'SMYK'").catch(() => ({ rows: [{ c: 0 }] })),
           pool.query('SELECT COUNT(*)::int AS c FROM samyak_byloan_net_fee_v940').catch(() => ({ rows: [{ c: 0 }] })),
           pool.query(`
-            SELECT form_id,
+            SELECT receipt_no AS form_id,
                    CASE
-                     WHEN submitted_date ~ '^\\d{4}-\\d{2}-\\d{2}' THEN SUBSTRING(submitted_date, 1, 10)
-                     WHEN submitted_date ~ '^\\d{2}[/-]\\d{2}[/-]\\d{4}' THEN
-                       SUBSTRING(submitted_date, 7, 4) || '-' || SUBSTRING(submitted_date, 4, 2) || '-' || SUBSTRING(submitted_date, 1, 2)
+                     WHEN COALESCE(submitted_date_ist, '') ~ '^\\d{4}-\\d{2}-\\d{2}' THEN SUBSTRING(submitted_date_ist, 1, 10)
+                     WHEN receipt_date IS NOT NULL THEN TO_CHAR(receipt_date, 'YYYY-MM-DD')
                      ELSE TO_CHAR((created_at AT TIME ZONE 'Asia/Kolkata'), 'YYYY-MM-DD')
                    END AS submitted_date,
-                   form_type, enrolment_id, student_or_title,
-                   branch, amount_rs, mode, submitted_by, settled,
+                   receipt_type AS form_type,
+                   CASE WHEN COALESCE(enrollment_id, '') LIKE 'UNLINKED-%' THEN '' ELSE COALESCE(enrollment_id, '') END AS enrolment_id,
+                   COALESCE(student_name, '') AS student_or_title,
+                   TRIM(COALESCE(NULLIF(branch_label, ''), branch_code, '')) AS branch,
+                   amount AS amount_rs,
+                   COALESCE(payload_json->>'rawPaymentMode', payment_mode, 'UPI') AS mode,
+                   COALESCE(collected_by, '') AS submitted_by,
+                   COALESCE(settled, FALSE) AS settled,
                    (COALESCE(payload_json, '{}'::jsonb) - 'paymentScreenshotDataUrl' - 'receiptScanDataUrl' - 'admissionFormScanDataUrl' - 'billOrSlipDataUrl' - 'completionProofDataUrl' - 'proofDataUrl' - 'screenshotDataUrl' - 'photoDataUrl') AS payload_json
-              FROM samyak_submitted_forms_v751
-             WHERE COALESCE(student_or_title, '') !~* '(sanity|probe|dry\\s*check|dry\\s*run|auto\\s*probe|dummy\\s*rcpt|automated\\s*sanity)'
-               AND COALESCE(enrolment_id, '') !~* '^(PROBE-|ROW-NEW-)'
-               AND COALESCE(form_id, '') !~* '^(FEE-|SH1046-|PGADM-)'
+              FROM fee_receipts
+             WHERE (COALESCE(entry_source, '') IN ('V751_CONSOLIDATED', 'PORTAL_CANONICAL_V1218') OR COALESCE(branch_label, '') <> '')
+               AND COALESCE(student_name, '') !~* '(sanity|probe|dry\\s*check|dry\\s*run|auto\\s*probe|dummy\\s*rcpt|automated\\s*sanity)'
+               AND COALESCE(enrollment_id, '') !~* '^(PROBE-|ROW-NEW-)'
+               AND COALESCE(receipt_no, '') !~* '^(FEE-|SH1046-|PGADM-)'
                AND COALESCE(payload_json->>'voided', 'false') <> 'true'
                AND COALESCE(payload_json->>'isVoided', 'false') <> 'true'
                AND LOWER(COALESCE(payload_json->>'status', '')) <> 'voided'
-             ORDER BY created_at DESC NULLS LAST, submitted_date DESC
-             LIMIT 8000
+             ORDER BY created_at DESC NULLS LAST, submitted_date_ist DESC
+             LIMIT 12000
           `).catch(() => ({ rows: [] })),
-          pool.query(`
-            SELECT sub_id AS form_id, SUBSTRING(COALESCE(submitted_at_ist, ''), 1, 10) AS submitted_date,
-                   form_type, enrol_id AS enrolment_id, student_name AS student_or_title,
-                   branch, amount AS amount_rs, payment_mode AS mode,
-                   COALESCE(submitted_by_name, submitted_by_email, '') AS submitted_by
-              FROM mumbai_submitted_forms_v44
-             WHERE COALESCE(student_name, '') !~* '(sanity|probe|dry check|dry run|auto probe)'
-             ORDER BY created_at DESC
-             LIMIT 2000
-          `).catch(() => ({ rows: [] })),
+          Promise.resolve({ rows: [] }),
           pool.query('SELECT custodian_key, opening_balance_rs FROM mumbai_hisab_custodians_v37').catch(() => ({ rows: [] })),
           pool.query('SELECT custodian_key, COALESCE(SUM(amount_recd),0)::numeric(14,2) AS r, COALESCE(SUM(amount_spent),0)::numeric(14,2) AS s FROM mumbai_hisab_entries_v37 GROUP BY custodian_key').catch(() => ({ rows: [] })),
           pool.query(`
