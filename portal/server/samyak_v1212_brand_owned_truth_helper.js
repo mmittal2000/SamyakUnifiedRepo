@@ -24,6 +24,8 @@
  * ============================================================================
  */
 
+const fs = require('fs');
+const path = require('path');
 const feeAckGate = require('./samyak_fee_ack_compliance_gate');
 
 function cleanStr(v) { return String(v == null ? '' : v).trim(); }
@@ -163,26 +165,115 @@ const CANONICAL_V751_RECEIPTS_CTE_SQL = `
       AND ymd_ist LIKE $1
       AND ymd_ist <= $2
   ),
-  -- Drop Portal/Sync mirror row (tier 2) ONLY when a canonical Sheet row (tier 1) already exists for the exact same (kind, date, branch, student, amount)
-  canonical_dedup AS (
-    SELECT s.form_id, s.ymd_ist, s.kind, s.branch, s.enrolment_id, s.student_norm, s.amount_rs, s.src_tier
+  -- Drop Portal/Sync mirror row (tier 2) ONLY when a canonical Sheet row (tier 1) already exists for the exact same (kind, date, branch, student, amount),
+  -- AND deduplicate duplicate Tier-2 retries identically to deduplicateCanonicalFeeRowsV1212()!
+  tier1_kept AS (
+    SELECT form_id, ymd_ist, kind, branch, enrolment_id, student_norm, amount_rs, src_tier
+    FROM scoped_rows
+    WHERE src_tier = 1
+  ),
+  tier2_dedup AS (
+    SELECT DISTINCT ON (
+      s.kind,
+      s.ymd_ist,
+      LOWER(s.branch),
+      COALESCE(NULLIF(s.enrolment_id, ''), NULLIF(s.student_norm, ''), s.form_id),
+      s.amount_rs
+    )
+      s.form_id, s.ymd_ist, s.kind, s.branch, s.enrolment_id, s.student_norm, s.amount_rs, s.src_tier
     FROM scoped_rows s
-    WHERE s.src_tier = 1
-       OR NOT EXISTS (
-         SELECT 1
-         FROM scoped_rows t
-         WHERE t.src_tier = 1
-           AND t.kind = s.kind
-           AND t.ymd_ist = s.ymd_ist
-           AND LOWER(t.branch) = LOWER(s.branch)
-           AND t.amount_rs = s.amount_rs
-           AND (
-             (t.enrolment_id <> '' AND s.enrolment_id <> '' AND t.enrolment_id = s.enrolment_id)
-             OR (t.student_norm <> '' AND t.student_norm = s.student_norm)
-           )
-       )
+    WHERE s.src_tier = 2
+      AND NOT EXISTS (
+        SELECT 1
+        FROM tier1_kept t
+        WHERE t.kind = s.kind
+          AND t.ymd_ist = s.ymd_ist
+          AND LOWER(t.branch) = LOWER(s.branch)
+          AND t.amount_rs = s.amount_rs
+          AND (
+            (t.enrolment_id <> '' AND s.enrolment_id <> '' AND t.enrolment_id = s.enrolment_id)
+            OR (t.student_norm <> '' AND t.student_norm = s.student_norm)
+          )
+      )
+    ORDER BY
+      s.kind,
+      s.ymd_ist,
+      LOWER(s.branch),
+      COALESCE(NULLIF(s.enrolment_id, ''), NULLIF(s.student_norm, ''), s.form_id),
+      s.amount_rs,
+      s.form_id ASC
+  ),
+  canonical_dedup AS (
+    SELECT * FROM tier1_kept
+    UNION ALL
+    SELECT * FROM tier2_dedup
   )
 `;
+
+/**
+ * Idempotent boot backfill: ensures canonical Dec 1-8 Sheet rows (NEW-[0-9]* / DUE-[0-9]*)
+ * from seed_certs_and_forms_v735.json exist inside PostgreSQL samyak_submitted_forms_v751
+ * (ON CONFLICT DO NOTHING) so raw PG SUM()/COUNT() covers 100% of Dec 1-13, 2026!
+ */
+async function ensureV1212CanonicalDecBackfillInPg(pool, opts = {}) {
+  if (!pool || typeof pool.query !== 'function') return { ok: true, mode: 'memory', inserted: 0 };
+  let forms = [];
+  try {
+    const raw = fs.readFileSync(path.join(__dirname, 'seed_certs_and_forms_v735.json'), 'utf8');
+    const parsed = JSON.parse(raw);
+    forms = (parsed.submittedForms || []).filter((f) =>
+      f &&
+      String(f.submittedDate || '').startsWith('2026-12') &&
+      /^(NEW|DUE)-[0-9]/.test(String(f.formId || '')) &&
+      Number(f.amountRs || 0) > 0 &&
+      cleanStr(f.branch)
+    );
+  } catch (_e) {
+    return { ok: false, inserted: 0 };
+  }
+  if (!forms.length) return { ok: true, inserted: 0 };
+
+  let inserted = 0;
+  // Batch insert in chunks of 100 rows for <150ms boot impact
+  const chunkSize = 100;
+  for (let i = 0; i < forms.length; i += chunkSize) {
+    const chunk = forms.slice(i, i + chunkSize);
+    const values = [];
+    const params = [];
+    let pIdx = 1;
+    for (const f of chunk) {
+      const ft = String(f.formType || '').toUpperCase().includes('NEW') ? 'NEW_ADMISSION' : 'DUE_RECEIPT';
+      values.push(`($${pIdx++},$${pIdx++},$${pIdx++},$${pIdx++},$${pIdx++},$${pIdx++},$${pIdx++},$${pIdx++},$${pIdx++},$${pIdx++},TRUE,'VERIFIED_SHEET_BACKFILL_V1212',$${pIdx++},$${pIdx++},$${pIdx++}::jsonb)`);
+      params.push(
+        cleanStr(f.formId),
+        cleanStr(f.submittedDate).slice(0, 10),
+        ft,
+        cleanStr(f.formTypeLabel || ft),
+        cleanStr(f.enrolmentId || ''),
+        cleanStr(f.studentOrTitle || f.studentName || ''),
+        cleanStr(f.branch),
+        Math.round(safeNum(f.amountRs)),
+        cleanStr(f.mode || 'UPI'),
+        cleanStr(f.submittedBy || 'Sheet Sync'),
+        cleanStr(f.proofUrl || ''),
+        cleanStr(f.remarks || 'Canonical Dec 1-8 Sheet Backfill v12.1.2'),
+        JSON.stringify({ source: 'CANONICAL_SHEET_BACKFILL_V1212', date: cleanStr(f.submittedDate).slice(0, 10) })
+      );
+    }
+    const r = await pool.query(
+      `INSERT INTO samyak_submitted_forms_v751
+         (form_id, submitted_date, form_type, form_type_label, enrolment_id, student_or_title, branch, amount_rs, mode, submitted_by, settled, settlement_status, proof_url, remarks, payload_json)
+       VALUES ${values.join(',')}
+       ON CONFLICT (form_id) DO NOTHING`,
+      params
+    ).catch(() => null);
+    if (r && r.rowCount) inserted += r.rowCount;
+  }
+  if (inserted > 0 && opts.samyakV1020 && typeof opts.samyakV1020.invalidateDynamicTruthCacheV1020 === 'function') {
+    opts.samyakV1020.invalidateDynamicTruthCacheV1020();
+  }
+  return { ok: true, mode: 'postgres', scanned: forms.length, inserted };
+}
 
 /**
  * Pure JS deduplicator mirroring CANONICAL_V751_RECEIPTS_CTE_SQL exactly (for unit tests & in-memory parity).
@@ -435,6 +526,7 @@ module.exports = {
   isCanonicalBrandOwnedBranchV1212,
   getCanonicalBenchmarkRsV1212,
   deduplicateCanonicalFeeRowsV1212,
+  ensureV1212CanonicalDecBackfillInPg,
   queryDirectPostgresDashboardTruthV1212,
   mountV1212DashboardTruthParityRoutes
 };

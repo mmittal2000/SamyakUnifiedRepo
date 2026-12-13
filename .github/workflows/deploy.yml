@@ -158,11 +158,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          TARGET_URL="${{ steps.deploy_portal.outputs.service_url }}"
-          if [ -z "$TARGET_URL" ]; then
-            TARGET_URL="https://portal.samyakinfotech.com"
-          fi
-          echo "Probing live service: ${TARGET_URL}"
+          # v12.1.2: Probe canonical Cloudflare domain https://portal.samyakinfotech.com
+          # (Direct *.a.run.app / and /api/* intentionally return HTTP 403 when CF_ORIGIN_SECRET Origin Lock is active!)
+          TARGET_URL="https://portal.samyakinfotech.com"
+          RUN_URL="${{ steps.deploy_portal.outputs.service_url }}"
+          echo "Probing live service: ${TARGET_URL} (direct /health: ${RUN_URL})"
 
           for attempt in 1 2 3; do
             TS=$(date +%s)
@@ -170,17 +170,17 @@ jobs:
             STATUS_OK=0
             ROOT_OK=0
 
-            HEALTH_BODY=$(curl -fsS --max-time 15 "${TARGET_URL}/health?nocache=${TS}" 2>/dev/null || true)
+            HEALTH_BODY=$(curl -fsS -A "SamyakSanity/5.1" --max-time 15 "${RUN_URL:-$TARGET_URL}/health?nocache=${TS}" 2>/dev/null || true)
             if [ -n "$HEALTH_BODY" ] && echo "$HEALTH_BODY" | jq -e '.ok == true' >/dev/null 2>&1; then
               HEALTH_OK=1
             fi
 
-            STATUS_BODY=$(curl -fsS --max-time 15 "${TARGET_URL}/api/v44/status" 2>/dev/null || true)
+            STATUS_BODY=$(curl -fsS -A "SamyakSanity/5.1" --max-time 15 "${TARGET_URL}/api/v44/status" 2>/dev/null || true)
             if [ -n "$STATUS_BODY" ] && echo "$STATUS_BODY" | jq -e '.ok == true' >/dev/null 2>&1; then
               STATUS_OK=1
             fi
 
-            ROOT_CODE=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 15 "${TARGET_URL}/" 2>/dev/null || echo "000")
+            ROOT_CODE=$(curl -sS -A "SamyakSanity/5.1" -o /dev/null -w '%{http_code}' --max-time 15 "${TARGET_URL}/" 2>/dev/null || echo "000")
             if [ "$ROOT_CODE" = "200" ]; then
               ROOT_OK=1
             fi

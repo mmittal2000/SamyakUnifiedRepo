@@ -917,6 +917,7 @@ const httpServer = app.listen(PORT, HOST, () => {
       .then(() => samyakV1200Joyful.ensureV1200JoyfulOsTables(pool).catch(err => console.warn('[v12.0.0 Joyful OS Tables warn]', err.message)))
       .then(() => samyakV1211Personal.ensureV1211CmdPersonalTables(pool).catch(err => console.warn('[v12.1.1 CMD Personal Tables warn]', err.message)))
       .then(() => samyakV1210RiskHardening.ensureV1210HardeningTables(pool).catch(err => console.warn('[v12.1.0 Risk/Hardening Tables warn]', err.message)))
+      .then(() => samyakV1212Truth.ensureV1212CanonicalDecBackfillInPg(pool, { samyakV1020: samyakV1020DynamicTruth }).catch(err => console.warn('[v12.1.2 Dec Backfill warn]', err.message)))
       .then(() => Promise.all([
         pool.query(`ALTER TABLE IF EXISTS franchise_b2b_leads_v854 ADD COLUMN IF NOT EXISTS is_canary BOOLEAN NOT NULL DEFAULT FALSE`).catch(() => {}),
         pool.query(`ALTER TABLE IF EXISTS leads_crm ADD COLUMN IF NOT EXISTS is_canary BOOLEAN NOT NULL DEFAULT FALSE`).catch(() => {}),
