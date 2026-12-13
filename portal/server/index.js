@@ -123,6 +123,7 @@ const samyakV1212Truth = require('./samyak_v1212_brand_owned_truth_helper');
 const samyakV1213CommsTasks = require('./samyak_v1213_comms_tasks_bridge_engine');
 const samyakV1214Mobile = require('./samyak_v1214_mobile_app_attendance_engine');
 const samyakV1215CertHisab = require('./samyak_v1215_cert_forms_settlement_hisab_engine');
+const samyakV1218SsotSync = require('./samyak_v1218_canonical_ssot_sync_engine');
 const samyakV1150DualPnl = require('./samyak_v1150_dual_pnl_coach_engine');
 const samyakV1170Accountability = require('./samyak_v1170_accountability_antibluff_trends_engine');
 const samyakV1138ZeroTrustDr = require('./samyak_v1138_zero_trust_breakglass_dr_engine');
@@ -235,7 +236,7 @@ app.use(cors({
     return cb(new Error('Cross-Origin Request Blocked by Samyak Fortress Policy'));
   },
   credentials: true,
-  allowedHeaders: ['Content-Type', 'Authorization', 'X-Samyak-Origin-Key', 'X-Samyak-User', 'X-Samyak-Real-User', 'X-Samyak-Auth-Email', 'X-Samyak-Session', 'X-Requested-With']
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Samyak-Origin-Key', 'X-Samyak-Sync-Key', 'X-Samyak-User', 'X-Samyak-Real-User', 'X-Samyak-Auth-Email', 'X-Samyak-Session', 'X-Requested-With']
 }));
 app.use(express.json({ limit: '45mb', verify: (req, _res, buf) => { if (buf && buf.length) req.rawBody = Buffer.from(buf); } }));
 app.use(samyakV1160Ledger.createFinancialNoStoreMiddlewareV1160());
@@ -886,6 +887,9 @@ samyakV1214Mobile.mountV1214MobileAppAttendanceRoutes(app, {
 samyakV1215CertHisab.mountV1215CertFormsSettlementHisabRoutes(app, {
   getPool: () => pool,
   samyakV700
+});
+samyakV1218SsotSync.mountV1218CanonicalSsotSyncRoutes(app, {
+  getPool: () => pool
 });
 samyakV1138ZeroTrustDr.mountV1138ZeroTrustDrRoutes(app, () => pool, { samyakV1098Rules });
 if (V1057_MODULES_ENABLED) {

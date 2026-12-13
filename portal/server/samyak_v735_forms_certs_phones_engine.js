@@ -10,6 +10,7 @@ const fs = require('fs');
 const path = require('path');
 const v760Engine = require('./samyak_v760_rbac_isolation_certs_and_sync_engine');
 const v770Engine = require('./samyak_v770_automations_variables_recon_and_approvals_engine');
+const ssotV1218 = require('./samyak_v1218_canonical_ssot_sync_engine');
 const crypto = require('crypto');
 
 function safeLoadJson(fileName, fallback) {
@@ -731,71 +732,21 @@ async function ensureV735Tables(pool) {
     }
     invalidateStudentSeedCacheV735();
 
-    // v12.1.7: Idempotently backfill ALL 932+ live Smyk Certificate rows (incl. Row 855: 2604-21674 Pooja Leuva) into PostgreSQL samyak_certificates_v751 (ON CONFLICT DO NOTHING)
-    const allSeedCertsV1217 = Array.isArray(seedCertsFormsV735.certificates) ? seedCertsFormsV735.certificates : [];
-    const certChunkSizeV1217 = 100;
-    for (let ci = 0; ci < allSeedCertsV1217.length; ci += certChunkSizeV1217) {
-      const chunk = allSeedCertsV1217.slice(ci, ci + certChunkSizeV1217);
-      const vals = [];
-      const prms = [];
-      let pIdx = 1;
-      for (const c of chunk) {
-        if (!c || !c.certUid) continue;
-        vals.push(`($${pIdx++},$${pIdx++},$${pIdx++},$${pIdx++},$${pIdx++},$${pIdx++},$${pIdx++},$${pIdx++},$${pIdx++},$${pIdx++},$${pIdx++},$${pIdx++},$${pIdx++},$${pIdx++},$${pIdx++})`);
-        prms.push(
-          cleanStr(c.certUid),
-          cleanStr(c.enrolmentId || ''),
-          cleanStr(c.studentName || ''),
-          cleanStr(c.course || ''),
-          cleanStr(c.branch || ''),
-          cleanStr(c.startDate || ''),
-          cleanStr(c.endDate || ''),
-          cleanStr(c.submittedDate || ''),
-          cleanStr(c.studentEmail || ''),
-          cleanStr(c.mobile || ''),
-          cleanStr(c.faculty || ''),
-          cleanStr(c.stage || 'PENDING_BRANCH_APPROVAL'),
-          cleanStr(c.statusLabel || c.whatToDo || ''),
-          cleanStr(c.discrepancyReason || ''),
-          cleanStr(c.verifyUrl || `https://samyakinfotech.com/verify?cert=${encodeURIComponent(c.certUid)}`)
-        );
+    // v12.1.8 Single Source of Truth: Certificates live EXCLUSIVELY in canonical `mumbai_certificates_v34`
+    // (legacy shadow table `samyak_certificates_v751` is frozen read-only archive — zero boot backfill/reads!).
+    const mCertRes = await pool.query(
+      `SELECT cert_uid, sheet_key, row_number, queue_stage, age_bucket, enrollment_id,
+              full_name, cert_course, branch, branch_canon, is_brand_owned, submit_ms, search_hay, row_json, updated_at
+       FROM mumbai_certificates_v34
+       WHERE sheet_key = 'SMYK'
+       ORDER BY row_number DESC, updated_at DESC`
+    );
+    if (mCertRes && Array.isArray(mCertRes.rows) && mCertRes.rows.length > 0) {
+      LIVE_STATE_V735.certificatesByUid.clear();
+      for (const row of mCertRes.rows) {
+        const proj = ssotV1218.projectCanonicalCertRowV1218(row);
+        LIVE_STATE_V735.certificatesByUid.set(proj.certUid, proj);
       }
-      if (vals.length) {
-        await pool.query(
-          `INSERT INTO samyak_certificates_v751
-             (cert_uid, enrolment_id, student_name, course, branch, start_date, end_date, submitted_date, student_email, mobile_raw, faculty, stage, status_label, discrepancy_reason, verify_url)
-           VALUES ${vals.join(',')}
-           ON CONFLICT (cert_uid) DO NOTHING`,
-          prms
-        ).catch(() => {});
-      }
-    }
-
-    const ctRes = await pool.query(`SELECT * FROM samyak_certificates_v751 WHERE COALESCE(student_name, '') !~* '(sanity|probe|dry check|dry run|auto probe)' AND COALESCE(enrolment_id, '') !~ '^PROBE-DRY-' AND UPPER(TRIM(COALESCE(enrolment_id, ''))) NOT IN ('2612-23793','2612-25660','2612-23789','2612-24318','2612-23275','2612-26633','2612-24537','2612-29091','2612-24171','2612-27383','2612-26548','2612-25855','2612-25774','2612-28221','2612-26446','2612-28302','2612-27635','2612-24115','2612-27474','2612-28891','2612-24387','2612-23147') ORDER BY updated_at DESC LIMIT 25000`);
-    for (const r of (ctRes.rows || [])) {
-      const existing = LIVE_STATE_V735.certificatesByUid.get(r.cert_uid) || {};
-      LIVE_STATE_V735.certificatesByUid.set(r.cert_uid, {
-        ...existing,
-        certUid: r.cert_uid,
-        enrolmentId: r.enrolment_id,
-        studentName: r.student_name,
-        course: r.course,
-        branch: r.branch,
-        startDate: r.start_date || existing.startDate || '',
-        endDate: r.end_date || existing.endDate || '',
-        submittedDate: r.submitted_date || existing.submittedDate || new Date(Date.now() + 19800000).toISOString().slice(0, 10),
-        studentEmail: r.student_email || existing.studentEmail || '',
-        mobile: r.mobile_raw || existing.mobile || '',
-        mobileMasked: formatDistinctMaskedPhoneV735(r.mobile_raw || existing.mobile),
-        faculty: r.faculty || existing.faculty || '',
-        stage: r.stage,
-        statusLabel: r.status_label || r.stage,
-        discrepancyReason: r.discrepancy_reason || '',
-        pdfUrl: r.pdf_url || existing.pdfUrl || '',
-        verifyUrl: r.verify_url || existing.verifyUrl || `https://samyakinfotech.com/verify-certificate-with-id?student-id=${encodeURIComponent(r.enrolment_id)}`,
-        approvedBy: r.approved_by || '',
-        handedOver: Boolean(r.handed_over)
-      });
     }
   } catch (_e) {}
 
@@ -1439,12 +1390,24 @@ function mountV735Routes(app, getPool, v700Api) {
       if (!isSanityDryRun) LIVE_STATE_V735.certificatesByUid.set(certUid, certRec);
       if (pool && !isSanityDryRun) {
         try {
-          await pool.query(
-            `INSERT INTO samyak_certificates_v751 (cert_uid, enrolment_id, student_name, course, branch, start_date, end_date, submitted_date, student_email, mobile_raw, faculty, stage, status_label, discrepancy_reason, verify_url)
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
-             ON CONFLICT (cert_uid) DO NOTHING`,
-            [certRec.certUid, certRec.enrolmentId, certRec.studentName, certRec.course, certRec.branch, certRec.startDate, certRec.endDate, certRec.submittedDate, certRec.studentEmail, certRec.mobile, certRec.faculty, certRec.stage, certRec.statusLabel, certRec.discrepancyReason, certRec.verifyUrl]
-          );
+          await ssotV1218.upsertCanonicalCertificateV1218(pool, {
+            certUid: certRec.certUid,
+            enrollmentId: certRec.enrolmentId,
+            fullName: certRec.studentName,
+            certCourse: certRec.course,
+            branch: certRec.branch,
+            startDate: certRec.startDate,
+            endDate: certRec.endDate,
+            submittedDate: certRec.submittedDate,
+            email: certRec.studentEmail,
+            mobile: certRec.mobile,
+            faculty: certRec.faculty,
+            stage: certRec.stage,
+            whatToDo: certRec.stage === 'HELD_DISCREPANCY' ? 'Hold' : 'PendingBranchApproval',
+            statusLabel: certRec.statusLabel,
+            discrepancy: certRec.discrepancyReason,
+            verifyUrl: `https://samyakinfotech.com/verify?cert=${encodeURIComponent(certRec.enrolmentId || certRec.certUid)}`
+          });
         } catch (_eC) {}
       }
       settled = false;
@@ -2335,16 +2298,106 @@ function mountV735Routes(app, getPool, v700Api) {
   });
 
   // 6. GET /api/v735/certificates — Complete Certificates & Brand Exams Command Center
-  // Dynamically reconciles live CCF submissions & exposes Applied / Issued / Mailed queues (Students!R113)
+  // Dynamically reads EXCLUSIVELY from canonical PostgreSQL `mumbai_certificates_v34` (v12.1.8 Single Source of Truth)
   app.get('/api/v735/certificates', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
     const viewer = await resolveViewer(req);
     const tab = cleanStr(req.query.tab || 'ALL').toUpperCase();
     const branchFilter = cleanStr(req.query.branch || 'ALL');
     const q = cleanLow(req.query.q || '');
     const page = Math.max(1, parseInt(req.query.page || '1', 10) || 1);
     const pageSize = Math.min(100, Math.max(15, parseInt(req.query.pageSize || '40', 10) || 40));
+    const pool = typeof getPool === 'function' ? getPool() : null;
 
-    // Reconcile any newly submitted CERTIFICATE_CCF forms into LIVE_STATE_V735.certificatesByUid so counts never get stuck!
+    let brandExams = Array.from(LIVE_STATE_V735.brandExamsById.values()).map(b => ({
+      ...b,
+      branch: humanizeBranchV734(b.branch)
+    }));
+
+    // v12.1.8: Direct Canonical Query on PostgreSQL `mumbai_certificates_v34` (zero static JSON / shadow table reads!)
+    if (pool && typeof pool.query === 'function' && tab !== 'BRAND_EXAMS' && tab !== 'ZERO_DUE_READY') {
+      try {
+        const scopedBranches = viewer.canViewAllBranches ? null : (viewer.allowedBranches || []);
+        if (!viewer.canViewAllBranches && scopedBranches.length === 0) {
+          return res.json({
+            ok: true, tab, sourceTable: ssotV1218.CANONICAL_TABLES_V1218.certificates,
+            canIssueHq: false, kpis: { totalCertRegistryCount: 0, totalCertificates: 0, appliedCount: 0, issuedCount: 0, mailedCount: 0, pendingApprovalCount: 0, branchApprovedHqReadyCount: 0, heldDiscrepancyCount: 0, zeroDueEligibleStudentsCount: 0, brandExamsCount: 0 },
+            totalMatched: 0, page, pageSize, totalPages: 1, items: []
+          });
+        }
+        const canonRes = await ssotV1218.queryCanonicalCertificatesV1218(pool, {
+          sheetKey: 'SMYK',
+          tab,
+          branch: branchFilter,
+          allowedBranches: scopedBranches,
+          q: req.query.q || '',
+          page,
+          pageSize
+        });
+        if (canonRes && canonRes.ok) {
+          // Enrich ONLY current page items with live `admissions` balanceDueRs (1 fast batch SQL!)
+          const eidsOnPage = Array.from(new Set((canonRes.items || []).map(x => cleanStr(x.enrolmentId).toUpperCase()).filter(Boolean)));
+          const admByEid = new Map();
+          if (eidsOnPage.length) {
+            const aRes = await pool.query(
+              `SELECT UPPER(TRIM(enrollment_id)) AS eid, net_payable_fee::numeric AS net_fee, total_paid::numeric AS paid, balance_due::numeric AS due, faculty_name
+               FROM admissions WHERE UPPER(TRIM(enrollment_id)) = ANY($1::text[])`,
+              [eidsOnPage]
+            ).catch(() => ({ rows: [] }));
+            for (const ar of (aRes.rows || [])) admByEid.set(ar.eid, ar);
+          }
+
+          const enrichedItems = (canonRes.items || []).map((c) => {
+            const admRow = admByEid.get(cleanStr(c.enrolmentId).toUpperCase());
+            const totRs = admRow ? Math.round(Number(admRow.net_fee || 0)) : 0;
+            const paidRs = admRow ? Math.round(Number(admRow.paid || 0)) : 0;
+            const dueRs = admRow ? Math.max(0, Math.round(Number(admRow.due || 0))) : 0;
+            const canonBr = humanizeBranchV734(c.branch || 'RJ - Jaipur - Corporate Office');
+            const renderUrl = `/api/v735/certificates/render/${encodeURIComponent(c.certUid)}`;
+            const directPdfUrl = `/api/v735/certificates/pdf/${encodeURIComponent(c.certUid)}`;
+            const gates5 = v760Engine.evaluateStrict5CertificateGatesV760(
+              Object.assign({}, c, { branch: canonBr }),
+              { balanceDueRs: dueRs, course: c.course, branch: canonBr, faculty: c.faculty || (admRow && admRow.faculty_name) || '' }
+            );
+            return {
+              ...c,
+              branch: canonBr,
+              mobileMasked: formatDistinctMaskedPhoneV735(c.mobile),
+              officialCertCourse: gates5.officialCertCourse,
+              totalFeeRs: totRs,
+              paidFeeRs: paidRs,
+              balanceDueRs: dueRs,
+              feeClear: dueRs <= 0,
+              gates5,
+              canDirectIssue: Boolean(c.readyForHqIssue || gates5.canDirectIssue),
+              printableCertUrl: directPdfUrl,
+              pdfDownloadUrl: directPdfUrl,
+              instantRenderUrl: renderUrl
+            };
+          });
+
+          const kpis = Object.assign({}, canonRes.kpis, {
+            totalCertRegistryCount: canonRes.kpis.totalCertificates,
+            zeroDueEligibleStudentsCount: 0,
+            brandExamsCount: brandExams.length
+          });
+          return res.json({
+            ok: true,
+            tab,
+            sourceTable: ssotV1218.CANONICAL_TABLES_V1218.certificates,
+            canIssueHq: Boolean(viewer.isEffectiveCmd || viewer.isSubAdmin || viewer.isAccounts || viewer.isAudit),
+            kpis,
+            totalMatched: canonRes.totalMatched,
+            page: canonRes.page,
+            pageSize: canonRes.pageSize,
+            totalPages: canonRes.totalPages,
+            items: enrichedItems
+          });
+        }
+      } catch (_eCanonCert) {}
+    }
+
+    // Reconcile any newly submitted CERTIFICATE_CCF forms into LIVE_STATE_V735.certificatesByUid (memory-only unit-test fallback)
     const existingCertEids = new Set(Array.from(LIVE_STATE_V735.certificatesByUid.values()).map(c => cleanLow(c.enrolmentId)).filter(Boolean));
     for (const sf of LIVE_STATE_V735.submittedFormsById.values()) {
       if (!sf || cleanStr(sf.formType).toUpperCase() !== 'CERTIFICATE_CCF') continue;
@@ -2415,11 +2468,6 @@ function mountV735Routes(app, getPool, v700Api) {
         verifyUrl: c.verifyUrl || `https://samyakinfotech.com/verify-certificate-with-id?student-id=${encodeURIComponent(c.enrolmentId)}`
       };
     });
-
-    let brandExams = Array.from(LIVE_STATE_V735.brandExamsById.values()).map(b => ({
-      ...b,
-      branch: humanizeBranchV734(b.branch)
-    }));
 
     // Build ₹0-Due Ready Students who do not yet have a certificate queued (includes active truth + live admissions + 2603-22249!)
     const certEnrolSet = new Set(certs.map(c => cleanLow(c.enrolmentId)));
@@ -2581,7 +2629,16 @@ function mountV735Routes(app, getPool, v700Api) {
           : `Strict 5-Gate Certificate Lock: Direct "Approve & Issue" on unverified ₹0-Due students is disabled. Complete Student Form #1 (Queue CCF) + Step-1 Branch Verification + Valid Trainer check first!`
       });
     }
-    let cert = LIVE_STATE_V735.certificatesByUid.get(certUid);
+    let cert = null;
+    const poolLookup = typeof getPool === 'function' ? getPool() : null;
+    if (poolLookup && typeof poolLookup.query === 'function' && certUid && !certUid.startsWith('READY-')) {
+      const qC = await poolLookup.query(`SELECT * FROM mumbai_certificates_v34 WHERE cert_uid = $1 LIMIT 1`, [certUid]).catch(() => ({ rows: [] }));
+      if (qC.rows && qC.rows[0]) {
+        cert = ssotV1218.projectCanonicalCertRowV1218(qC.rows[0]);
+        LIVE_STATE_V735.certificatesByUid.set(cert.certUid, cert);
+      }
+    }
+    if (!cert) cert = LIVE_STATE_V735.certificatesByUid.get(certUid);
     if (!cert && (certUid.startsWith('READY-') || enrolmentId)) {
       const eid = enrolmentId || certUid.replace(/^READY-/, '');
       const stu = getReconciledStudentById(eid);
@@ -2702,36 +2759,30 @@ function mountV735Routes(app, getPool, v700Api) {
     }
 
     const pool = typeof getPool === 'function' ? getPool() : null;
-    if (pool) {
+    if (pool && typeof pool.query === 'function') {
       try {
-        await pool.query(
-          `INSERT INTO samyak_certificates_v751 (
-             cert_uid, enrolment_id, student_name, course, branch, start_date, end_date,
-             submitted_date, student_email, mobile_raw, faculty, stage, status_label,
-             discrepancy_reason, pdf_url, verify_url, approved_by, handed_over, updated_at
-           ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,NOW())
-           ON CONFLICT (cert_uid) DO UPDATE SET
-             student_name = EXCLUDED.student_name,
-             course = EXCLUDED.course,
-             start_date = EXCLUDED.start_date,
-             end_date = EXCLUDED.end_date,
-             student_email = EXCLUDED.student_email,
-             faculty = EXCLUDED.faculty,
-             stage = EXCLUDED.stage,
-             status_label = EXCLUDED.status_label,
-             discrepancy_reason = EXCLUDED.discrepancy_reason,
-             pdf_url = EXCLUDED.pdf_url,
-             approved_by = EXCLUDED.approved_by,
-             handed_over = EXCLUDED.handed_over,
-             updated_at = NOW()`,
-          [
-            cert.certUid, cert.enrolmentId, cert.studentName, cert.course, cert.branch,
-            cert.startDate || '', cert.endDate || '', cert.submittedDate || new Date(Date.now() + 19800000).toISOString().slice(0, 10),
-            cert.studentEmail || '', cert.mobile || '', cert.faculty || '',
-            cert.stage, cert.statusLabel, cert.discrepancyReason || '',
-            cert.pdfUrl || '', cert.verifyUrl || '', cert.approvedBy || '', Boolean(cert.handedOver)
-          ]
-        );
+        await ssotV1218.upsertCanonicalCertificateV1218(pool, {
+          certUid: cert.certUid,
+          enrollmentId: cert.enrolmentId,
+          fullName: cert.studentName,
+          certCourse: cert.course,
+          branch: cert.branch,
+          startDate: cert.startDate || '',
+          endDate: cert.endDate || '',
+          submittedDate: cert.submittedDate || new Date(Date.now() + 19800000).toISOString().slice(0, 10),
+          email: cert.studentEmail || '',
+          mobile: cert.mobile || '',
+          faculty: cert.faculty || '',
+          stage: cert.stage,
+          whatToDo: action === 'APPROVE_BRANCH' ? 'BranchApproved' : (cert.stage === 'ISSUED' ? 'PrintOK' : (cert.stage === 'HELD_DISCREPANCY' ? 'Hold' : 'PendingBranchApproval')),
+          checkVal: (action === 'APPROVE_BRANCH' || cert.stage === 'ISSUED') ? 'Verified' : '',
+          statusLabel: cert.statusLabel,
+          discrepancy: cert.discrepancyReason || '',
+          pdfUrl: cert.pdfUrl || '',
+          verifyUrl: cert.verifyUrl || `https://samyakinfotech.com/verify?cert=${encodeURIComponent(cert.enrolmentId || cert.certUid)}`,
+          approvedBy: cert.approvedBy || '',
+          handedOver: Boolean(cert.handedOver)
+        }, { skipWriteThrough: Boolean(body.sanityDryRun) });
       } catch (_eDbC) {}
     }
 
@@ -2773,19 +2824,7 @@ function mountV735Routes(app, getPool, v700Api) {
           target.pdfUrl = `/api/v735/certificates/pdf/${encodeURIComponent(target.certUid)}`;
         }
       }
-      const pool = typeof getPool === 'function' ? getPool() : null;
-      if (pool) {
-        for (const rc of DEC7_REPAIRED_24NOV_CERTS_V856) {
-          await pool.query(
-            `UPDATE samyak_certificates_v751
-                SET student_name = $2, course = $3, start_date = $4, end_date = $5,
-                    stage = 'ISSUED', status_label = 'Issued & Zoho Auto-Mailed — 24-Nov Official Certificate',
-                    pdf_url = $6, verify_url = $7, updated_at = NOW()
-              WHERE LOWER(enrolment_id) = LOWER($1)`,
-            [rc.enrolmentId, rc.studentName, rc.course, rc.startDate, rc.endDate, `/api/v735/certificates/pdf/${encodeURIComponent(rc.certUid)}`, rc.verifyUrl]
-          ).catch(() => {});
-        }
-      }
+      // v12.1.8: Dec-7 24-Nov repaired certificates already live in canonical mumbai_certificates_v34 (shadow table frozen).
     } catch (_eHealDec7) {}
   }, 3500);
 
@@ -2821,8 +2860,15 @@ function mountV735Routes(app, getPool, v700Api) {
   }
 
   // 8. GET /api/v735/certificates/render/:id — Exact 24-Nov-2026-4.pdf A4 Landscape / Portrait Print-Ready View
-  app.get('/api/v735/certificates/render/:id', (req, res) => {
-    const cert = resolveCertificateRecordForRenderV856(req.params.id);
+  app.get('/api/v735/certificates/render/:id', async (req, res) => {
+    let cert = resolveCertificateRecordForRenderV856(req.params.id);
+    if (!cert) {
+      const pool = typeof getPool === 'function' ? getPool() : null;
+      if (pool && typeof pool.query === 'function') {
+        const q = await pool.query(`SELECT * FROM mumbai_certificates_v34 WHERE cert_uid = $1 OR UPPER(TRIM(enrollment_id)) = UPPER($1) ORDER BY row_number DESC LIMIT 1`, [cleanStr(req.params.id)]).catch(() => ({ rows: [] }));
+        if (q.rows && q.rows[0]) cert = ssotV1218.projectCanonicalCertRowV1218(q.rows[0]);
+      }
+    }
     if (!cert) return res.status(404).send('Certificate not found');
     const gates5Render = v760Engine.evaluateStrict5CertificateGatesV760(cert, getReconciledStudentById(cert.enrolmentId));
     const isIntern = false; // CMD Ruling A2 (v9.5.0): Standard Certificate Only
@@ -2838,7 +2884,14 @@ function mountV735Routes(app, getPool, v700Api) {
   // 8B. GET /api/v735/certificates/pdf/:id — Direct Binary application/pdf Matching 24-Nov-2026-4.pdf
   app.get('/api/v735/certificates/pdf/:id', async (req, res) => {
     try {
-      const cert = resolveCertificateRecordForRenderV856(req.params.id);
+      let cert = resolveCertificateRecordForRenderV856(req.params.id);
+      if (!cert) {
+        const pool = typeof getPool === 'function' ? getPool() : null;
+        if (pool && typeof pool.query === 'function') {
+          const q = await pool.query(`SELECT * FROM mumbai_certificates_v34 WHERE cert_uid = $1 OR UPPER(TRIM(enrollment_id)) = UPPER($1) ORDER BY row_number DESC LIMIT 1`, [cleanStr(req.params.id)]).catch(() => ({ rows: [] }));
+          if (q.rows && q.rows[0]) cert = ssotV1218.projectCanonicalCertRowV1218(q.rows[0]);
+        }
+      }
       if (!cert) return res.status(404).json({ ok: false, error: 'Certificate not found' });
       const gates5Render = v760Engine.evaluateStrict5CertificateGatesV760(cert, getReconciledStudentById(cert.enrolmentId));
       const isIntern = false; // CMD Ruling A2 (v9.5.0): Standard Certificate Only

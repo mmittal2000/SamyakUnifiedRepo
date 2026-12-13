@@ -8,6 +8,7 @@
  */
 
 const crypto = require('crypto');
+const ssotV1218 = require('./samyak_v1218_canonical_ssot_sync_engine');
 
 function cleanStr(v) { return String(v == null ? '' : v).trim(); }
 function cleanLow(v) { return cleanStr(v).toLowerCase(); }
@@ -400,12 +401,12 @@ function mountV1215CertFormsSettlementHisabRoutes(app, deps = {}) {
       });
     }
 
-    // Count prior attempts to enforce ₹0 (1st issue & 1st correction) / ₹500 (2nd correction+)
+    // Count prior attempts from CANONICAL mumbai_certificates_v34 to enforce ₹0 (1st issue & 1st correction) / ₹500 (2nd correction+)
     let priorCount = 0;
     if (pool && typeof pool.query === 'function') {
-      await ensureV1215Tables(pool);
       const cr = await pool.query(
-        `SELECT COUNT(*)::int AS cnt FROM samyak_v1215_cert_applications WHERE UPPER(enrolment_id) = $1 AND status <> 'REJECTED'`,
+        `SELECT COUNT(*)::int AS cnt FROM mumbai_certificates_v34
+         WHERE UPPER(TRIM(enrollment_id)) = $1 AND sheet_key = 'SMYK' AND UPPER(COALESCE(queue_stage,'')) <> 'REJECTED'`,
         [enrolmentId]
       ).catch(() => ({ rows: [{ cnt: 0 }] }));
       priorCount = Number((cr.rows && cr.rows[0] && cr.rows[0].cnt) || 0);
@@ -460,13 +461,22 @@ function mountV1215CertFormsSettlementHisabRoutes(app, deps = {}) {
     };
 
     if (pool && typeof pool.query === 'function') {
-      await pool.query(
-        `INSERT INTO samyak_v1215_cert_applications
-           (cert_id, enrolment_id, student_name, student_gmail, course_name, branch, attempt_no, fee_required_rs, fee_paid_rs, status, verify_url, created_by)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'PENDING_BM_APPROVAL',$10,$11)
-         ON CONFLICT (cert_id) DO UPDATE SET status='PENDING_BM_APPROVAL', fee_paid_rs=EXCLUDED.fee_paid_rs`,
-        [appRec.certId, appRec.enrolmentId, appRec.studentName, appRec.studentGmail, appRec.courseName, appRec.branch, appRec.attemptNo, appRec.feeRequiredRs, appRec.feePaidRs, appRec.verifyUrl, appRec.createdBy]
-      );
+      await ssotV1218.upsertCanonicalCertificateV1218(pool, {
+        certUid: appRec.certId,
+        enrollmentId: appRec.enrolmentId,
+        fullName: appRec.studentName,
+        studentGmail: appRec.studentGmail,
+        email: appRec.studentGmail,
+        certCourse: appRec.courseName,
+        branch: appRec.branch,
+        attemptNo: appRec.attemptNo,
+        feeRequiredRs: appRec.feeRequiredRs,
+        feePaidRs: appRec.feePaidRs,
+        status: 'PENDING_BM_APPROVAL',
+        whatToDo: 'PendingBranchApproval',
+        verifyUrl: appRec.verifyUrl,
+        createdBy: appRec.createdBy
+      });
     } else {
       MEM_V1215.certs.unshift(appRec);
     }
@@ -484,19 +494,38 @@ function mountV1215CertFormsSettlementHisabRoutes(app, deps = {}) {
     const pool = getPool();
     let rows = [];
     if (pool && typeof pool.query === 'function') {
-      await ensureV1215Tables(pool);
-      const r = await pool.query(`SELECT * FROM samyak_v1215_cert_applications ORDER BY created_at DESC LIMIT 100`).catch(() => ({ rows: [] }));
-      rows = (r.rows || []).map((x) => ({
-        certId: x.cert_id, enrolmentId: x.enrolment_id, studentName: x.student_name, studentGmail: x.student_gmail,
-        courseName: x.course_name, branch: x.branch, attemptNo: x.attempt_no, feeRequiredRs: x.fee_required_rs,
-        status: x.status, verifyUrl: x.verify_url, qrSelfVerified: x.qr_self_verified, pdfDownloadUrl: x.pdf_download_url,
-        waShareUrl: x.wa_share_url, approvedBy: x.approved_by, createdAt: x.created_at
+      const qRes = await ssotV1218.queryCanonicalCertificatesV1218(pool, {
+        sheetKey: 'SMYK',
+        q: cleanStr(req.query && req.query.q),
+        tab: cleanStr((req.query && req.query.tab) || 'ALL'),
+        page: 1,
+        pageSize: 100
+      });
+      rows = (qRes.items || []).map((c) => ({
+        certId: c.certUid,
+        enrolmentId: c.enrolmentId,
+        studentName: c.studentName,
+        studentGmail: c.studentEmail,
+        courseName: c.course,
+        branch: c.branch,
+        attemptNo: c.attemptNo,
+        feeRequiredRs: c.feeRequiredRs,
+        status: c.stage,
+        whatToDo: c.whatToDo,
+        queueStage: c.queueStage,
+        readyForHqIssue: c.readyForHqIssue,
+        verifyUrl: c.verifyUrl,
+        qrSelfVerified: Boolean(c.verifyUrl),
+        pdfDownloadUrl: c.pdfUrl || `/api/v1215/certificates/${encodeURIComponent(c.certUid)}/pdf`,
+        approvedBy: c.approvedBy,
+        createdAt: c.updatedAt
       }));
     } else {
       rows = MEM_V1215.certs.slice();
     }
     return res.status(200).json({
       ok: true,
+      sourceTable: ssotV1218.CANONICAL_TABLES_V1218.certificates,
       feePolicy: { firstIssueRs: 0, firstCorrectionRs: 0, secondCorrectionOnwardRs: 500, legacy250Removed: true },
       queue: rows
     });
@@ -521,11 +550,18 @@ function mountV1215CertFormsSettlementHisabRoutes(app, deps = {}) {
     const pool = getPool();
     let rec = null;
     if (pool && typeof pool.query === 'function') {
-      await ensureV1215Tables(pool);
-      const q = await pool.query(`SELECT * FROM samyak_v1215_cert_applications WHERE cert_id = $1 LIMIT 1`, [certId]);
+      const q = await pool.query(`SELECT * FROM mumbai_certificates_v34 WHERE cert_uid = $1 LIMIT 1`, [certId]);
       if (q.rows && q.rows[0]) {
-        const x = q.rows[0];
-        rec = { certId: x.cert_id, enrolmentId: x.enrolment_id, studentName: x.student_name, studentGmail: x.student_gmail, courseName: x.course_name, branch: x.branch, verifyUrl: x.verify_url };
+        const proj = ssotV1218.projectCanonicalCertRowV1218(q.rows[0]);
+        rec = {
+          certId: proj.certUid,
+          enrolmentId: proj.enrolmentId,
+          studentName: proj.studentName,
+          studentGmail: proj.studentEmail,
+          courseName: proj.course,
+          branch: proj.branch,
+          verifyUrl: proj.verifyUrl
+        };
       }
     } else {
       rec = MEM_V1215.certs.find((c) => c.certId === certId) || null;
@@ -548,13 +584,25 @@ function mountV1215CertFormsSettlementHisabRoutes(app, deps = {}) {
     const emailSentTo = cleanStr(rec.studentGmail || (req.body && req.body.studentGmail) || '');
 
     if (pool && typeof pool.query === 'function') {
-      await pool.query(
-        `UPDATE samyak_v1215_cert_applications
-            SET status = 'ISSUED', verify_url = $2, qr_self_verified = $3, pdf_download_url = $4,
-                email_sent_to = $5, wa_share_url = $6, approved_by = $7, approved_at = NOW()
-          WHERE cert_id = $1`,
-        [certId, verifyUrl, qrSelfVerified, pdfDownloadUrl, emailSentTo, waShareUrl, v.email]
-      );
+      await ssotV1218.upsertCanonicalCertificateV1218(pool, {
+        certUid: certId,
+        enrollmentId: rec.enrolmentId,
+        fullName: rec.studentName,
+        email: emailSentTo,
+        certCourse: rec.courseName,
+        branch: rec.branch,
+        stage: 'ISSUED',
+        status: 'ISSUED',
+        whatToDo: 'PrintOK',
+        checkVal: 'Verified',
+        verifyUrl,
+        qrSelfVerified,
+        pdfUrl: pdfDownloadUrl,
+        pdfDownloadUrl,
+        emailSentTo,
+        waShareUrl,
+        approvedBy: v.email
+      });
     } else {
       rec.status = 'ISSUED';
       rec.verifyUrl = verifyUrl;
@@ -591,16 +639,31 @@ function mountV1215CertFormsSettlementHisabRoutes(app, deps = {}) {
     const pool = getPool();
     let certs = [];
     if (pool && typeof pool.query === 'function') {
-      await ensureV1215Tables(pool);
-      const r = await pool.query(`SELECT * FROM samyak_v1215_cert_applications WHERE UPPER(enrolment_id) = $1 ORDER BY created_at DESC`, [eid]).catch(() => ({ rows: [] }));
-      certs = (r.rows || []).map((x) => ({
-        certId: x.cert_id, status: x.status, courseName: x.course_name, verifyUrl: x.verify_url,
-        qrSelfVerified: x.qr_self_verified, pdfDownloadUrl: x.pdf_download_url, waShareUrl: x.wa_share_url
-      }));
+      const r = await pool.query(
+        `SELECT * FROM mumbai_certificates_v34 WHERE UPPER(TRIM(enrollment_id)) = $1 ORDER BY row_number DESC, updated_at DESC`,
+        [eid]
+      ).catch(() => ({ rows: [] }));
+      certs = (r.rows || []).map((row) => {
+        const c = ssotV1218.projectCanonicalCertRowV1218(row);
+        return {
+          certId: c.certUid,
+          enrolmentId: c.enrolmentId,
+          status: c.stage,
+          whatToDo: c.whatToDo,
+          queueStage: c.queueStage,
+          readyForHqIssue: c.readyForHqIssue,
+          courseName: c.course,
+          branch: c.branch,
+          verifyUrl: c.verifyUrl,
+          qrSelfVerified: Boolean(c.verifyUrl),
+          pdfDownloadUrl: c.pdfUrl || `/api/v1215/certificates/${encodeURIComponent(c.certUid)}/pdf`,
+          waShareUrl: `https://wa.me/?text=${encodeURIComponent(`Samyak Certificate ${c.certUid}: ${c.verifyUrl}`)}`
+        };
+      });
     } else {
       certs = MEM_V1215.certs.filter((c) => c.enrolmentId === eid);
     }
-    return res.status(200).json({ ok: true, enrolmentId: eid, certificates: certs });
+    return res.status(200).json({ ok: true, sourceTable: ssotV1218.CANONICAL_TABLES_V1218.certificates, enrolmentId: eid, certificates: certs });
   });
 
   // =========================================================================
@@ -860,11 +923,26 @@ function mountV1215CertFormsSettlementHisabRoutes(app, deps = {}) {
       const [rD, rG, rC] = await Promise.all([
         pool.query(`SELECT doc_id, doc_type, file_name, file_bytes, uploaded_by, uploaded_at FROM samyak_v1215_student_docs WHERE UPPER(enrolment_id)=$1 ORDER BY uploaded_at DESC`, [eid]).catch(() => ({ rows: [] })),
         pool.query(`SELECT audit_id, old_email, new_email, edited_by, edited_at FROM samyak_v1215_student_gmail_audit WHERE UPPER(enrolment_id)=$1 ORDER BY edited_at DESC LIMIT 10`, [eid]).catch(() => ({ rows: [] })),
-        pool.query(`SELECT cert_id, status, course_name, verify_url, qr_self_verified, pdf_download_url, wa_share_url FROM samyak_v1215_cert_applications WHERE UPPER(enrolment_id)=$1 ORDER BY created_at DESC`, [eid]).catch(() => ({ rows: [] }))
+        pool.query(`SELECT * FROM mumbai_certificates_v34 WHERE UPPER(TRIM(enrollment_id))=$1 ORDER BY row_number DESC, updated_at DESC`, [eid]).catch(() => ({ rows: [] }))
       ]);
       docs = rD.rows || [];
       gmailAudit = rG.rows || [];
-      certs = rC.rows || [];
+      certs = (rC.rows || []).map((row) => {
+        const c = ssotV1218.projectCanonicalCertRowV1218(row);
+        return {
+          cert_id: c.certUid,
+          certId: c.certUid,
+          enrolmentId: c.enrolmentId,
+          status: c.stage,
+          whatToDo: c.whatToDo,
+          queueStage: c.queueStage,
+          readyForHqIssue: c.readyForHqIssue,
+          course_name: c.course,
+          verify_url: c.verifyUrl,
+          qr_self_verified: Boolean(c.verifyUrl),
+          pdf_download_url: c.pdfUrl || `/api/v1215/certificates/${encodeURIComponent(c.certUid)}/pdf`
+        };
+      });
     } else {
       docs = MEM_V1215.studentDocs.filter((d) => d.enrolmentId === eid);
       gmailAudit = MEM_V1215.gmailAudit.filter((g) => g.enrolmentId === eid);

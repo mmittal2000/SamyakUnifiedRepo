@@ -155,17 +155,17 @@ const MV_DDLS_V1110 = [
       ),
       forms_agg AS (
         SELECT
-          branch AS branch_code,
-          COALESCE(SUM(CASE WHEN UPPER(COALESCE(form_type,'')) IN ('ADMISSION','NEW','FEE','NEW_ADMISSION') THEN COALESCE(amount_rs,0) ELSE 0 END), 0)::numeric(14,2) AS forms_new_inr,
-          COALESCE(SUM(CASE WHEN UPPER(COALESCE(form_type,'')) IN ('DUE','DUE_FEE','INSTALLMENT') THEN COALESCE(amount_rs,0) ELSE 0 END), 0)::numeric(14,2) AS forms_due_inr,
-          COALESCE(SUM(CASE WHEN UPPER(COALESCE(form_type,'')) IN ('EXPENSE','BRANCH_EXPENSE','CASH_EXPENSE') THEN COALESCE(amount_rs,0) ELSE 0 END), 0)::numeric(14,2) AS forms_exp_inr,
-          COALESCE(SUM(CASE WHEN COALESCE(settled, FALSE) = FALSE AND COALESCE(amount_rs,0) > 0 THEN COALESCE(amount_rs,0) ELSE 0 END), 0)::numeric(14,2) AS pending_due_inr,
+          COALESCE(NULLIF(branch_label, ''), branch_code) AS branch_code,
+          COALESCE(SUM(CASE WHEN UPPER(COALESCE(receipt_type,'')) IN ('ADMISSION','NEW','FEE','NEW_ADMISSION') THEN COALESCE(amount,0) ELSE 0 END), 0)::numeric(14,2) AS forms_new_inr,
+          COALESCE(SUM(CASE WHEN UPPER(COALESCE(receipt_type,'')) IN ('DUE','DUE_FEE','INSTALLMENT') THEN COALESCE(amount,0) ELSE 0 END), 0)::numeric(14,2) AS forms_due_inr,
+          0::numeric(14,2) AS forms_exp_inr,
+          COALESCE(SUM(CASE WHEN COALESCE(settled, FALSE) = FALSE AND COALESCE(amount,0) > 0 THEN COALESCE(amount,0) ELSE 0 END), 0)::numeric(14,2) AS pending_due_inr,
           COUNT(*) FILTER (WHERE COALESCE(settled, FALSE) = FALSE AND created_at < (NOW() - INTERVAL '7 days'))::int AS due_aging_7d_count,
           COUNT(*)::int AS form_count
-        FROM samyak_submitted_forms_v751
+        FROM fee_receipts
         WHERE created_at >= (NOW() - INTERVAL '30 days')
-          AND COALESCE(branch, '') <> ''
-        GROUP BY branch
+          AND COALESCE(NULLIF(branch_label, ''), branch_code, '') <> ''
+        GROUP BY COALESCE(NULLIF(branch_label, ''), branch_code)
       ),
       payroll_agg AS (
         SELECT
@@ -224,22 +224,22 @@ const MV_DDLS_V1110 = [
     ]
   },
 
-  // MV 2: Lead Conversion Funnel (conversion %, response SLA, counselor velocity)
+  // MV 2: Lead Conversion Funnel (conversion %, response SLA, counselor velocity — canonical mumbai_leados_leads_v530)
   {
     name: 'mv_lead_conversion_funnel',
     ddl: `
       CREATE MATERIALIZED VIEW IF NOT EXISTS mv_lead_conversion_funnel AS
       SELECT
-        (COALESCE(NULLIF(TRIM(branch_code), ''), 'UNASSIGNED') || '::' || COALESCE(NULLIF(LOWER(TRIM(counselor_email)), ''), 'unassigned')) AS funnel_key,
-        COALESCE(NULLIF(TRIM(branch_code), ''), 'UNASSIGNED') AS branch_code,
-        COALESCE(NULLIF(LOWER(TRIM(counselor_email)), ''), 'unassigned') AS counselor_email,
+        (COALESCE(NULLIF(TRIM(branch_canon), ''), 'UNASSIGNED') || '::' || COALESCE(NULLIF(LOWER(TRIM(owner_email)), ''), 'unassigned')) AS funnel_key,
+        COALESCE(NULLIF(TRIM(branch_canon), ''), 'UNASSIGNED') AS branch_code,
+        COALESCE(NULLIF(LOWER(TRIM(owner_email)), ''), 'unassigned') AS counselor_email,
         COUNT(*)::int AS total_leads,
-        COUNT(*) FILTER (WHERE UPPER(COALESCE(lead_stage,'')) IN ('NEW','HOT','HOT FOLLOW-UP','CALLBACK SCHEDULED'))::int AS hot_leads,
-        COUNT(*) FILTER (WHERE UPPER(COALESCE(lead_stage,'')) LIKE '%VISIT%' OR UPPER(COALESCE(lead_stage,'')) LIKE '%COUNSEL%')::int AS visited_leads,
-        COUNT(*) FILTER (WHERE UPPER(COALESCE(lead_stage,'')) IN ('ADMITTED','CONVERTED','CONVERTED ADMISSION','ENROLLED'))::int AS converted_leads,
+        COUNT(*) FILTER (WHERE UPPER(COALESCE(bucket,'')) = 'HOT' OR UPPER(COALESCE(stage,'')) IN ('NEW','HOT','HOT FOLLOW-UP','CALLBACK SCHEDULED'))::int AS hot_leads,
+        COUNT(*) FILTER (WHERE UPPER(COALESCE(stage,'')) LIKE '%VISIT%' OR UPPER(COALESCE(stage,'')) LIKE '%COUNSEL%')::int AS visited_leads,
+        COUNT(*) FILTER (WHERE UPPER(COALESCE(stage,'')) IN ('ADMITTED','CONVERTED','CONVERTED ADMISSION','ENROLLED'))::int AS converted_leads,
         ROUND(
           CASE WHEN COUNT(*) > 0 THEN
-            (COUNT(*) FILTER (WHERE UPPER(COALESCE(lead_stage,'')) IN ('ADMITTED','CONVERTED','CONVERTED ADMISSION','ENROLLED'))::numeric / COUNT(*)::numeric) * 100
+            (COUNT(*) FILTER (WHERE UPPER(COALESCE(stage,'')) IN ('ADMITTED','CONVERTED','CONVERTED ADMISSION','ENROLLED'))::numeric / COUNT(*)::numeric) * 100
           ELSE 0 END, 2
         ) AS conversion_pct,
         ROUND(
@@ -247,7 +247,7 @@ const MV_DDLS_V1110 = [
         ) AS avg_response_sla_mins,
         COUNT(*) FILTER (WHERE updated_at >= (NOW() - INTERVAL '7 days'))::int AS counselor_velocity_7d,
         NOW() AS refreshed_at
-      FROM leads_crm
+      FROM mumbai_leados_leads_v530
       WHERE COALESCE(is_canary, FALSE) = FALSE
       GROUP BY 1, 2, 3
     `,
@@ -330,25 +330,25 @@ const MV_DDLS_V1110 = [
       ),
       fees AS (
         SELECT
-          branch AS branch_code,
+          COALESCE(NULLIF(branch_label, ''), branch_code) AS branch_code,
           ROUND(
             CASE WHEN COUNT(*) > 0
               THEN (COUNT(*) FILTER (WHERE COALESCE(settled, FALSE) = TRUE)::numeric / COUNT(*)::numeric) * 100
               ELSE 100 END, 2
           ) AS fee_recovery_pct,
           COUNT(*)::int AS total_receipts
-        FROM samyak_submitted_forms_v751
-        WHERE COALESCE(branch, '') <> ''
-        GROUP BY branch
+        FROM fee_receipts
+        WHERE COALESCE(NULLIF(branch_label, ''), branch_code, '') <> ''
+        GROUP BY COALESCE(NULLIF(branch_label, ''), branch_code)
       ),
       certs AS (
         SELECT
           branch AS branch_code,
-          COUNT(*) FILTER (WHERE UPPER(COALESCE(stage,'')) IN ('ISSUED','VERIFIED','APPROVED','READY','HANDED_OVER') OR handed_over = TRUE)::int AS cert_ready_count,
-          COUNT(*) FILTER (WHERE UPPER(COALESCE(stage,'')) NOT IN ('ISSUED','VERIFIED','APPROVED','READY','HANDED_OVER') AND COALESCE(handed_over, FALSE) = FALSE)::int AS cert_pending_count,
-          COUNT(*) FILTER (WHERE handed_over = TRUE OR UPPER(COALESCE(stage,'')) IN ('ISSUED','VERIFIED'))::int AS placement_pipeline_count
-        FROM samyak_certificates_v751
-        WHERE COALESCE(branch, '') <> ''
+          COUNT(*) FILTER (WHERE UPPER(COALESCE(queue_stage,'')) IN ('ISSUED','ADMIN_QUEUE'))::int AS cert_ready_count,
+          COUNT(*) FILTER (WHERE UPPER(COALESCE(queue_stage,'')) NOT IN ('ISSUED','ADMIN_QUEUE'))::int AS cert_pending_count,
+          COUNT(*) FILTER (WHERE UPPER(COALESCE(queue_stage,'')) = 'ISSUED')::int AS placement_pipeline_count
+        FROM mumbai_certificates_v34
+        WHERE sheet_key = 'SMYK' AND COALESCE(branch, '') <> ''
         GROUP BY branch
       ),
       all_b AS (

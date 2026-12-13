@@ -20423,6 +20423,92 @@ class SanityRunner:
             ms_cp + ms_ca,
         )
 
+    def run_gate_126_v1218_canonical_ssot_3way_parity(self):
+        """Gate 126 (v12.1.8): Single Source of Truth (4 Canonical Tables), 24x7 Sync & 3-Way Parity (126A/126B/126C)."""
+        print("\n--- [GATE 126] v12.1.8 Single Source of Truth (4 Canonical Tables) & 3-Way Live Parity ---")
+
+        # 126A: Live Continuous Watchdog /api/health/parity (Zero Split-Brain + 4 Canonical Tables + 0 Failed Outbox)
+        st_hp, _, b_hp, ms_hp = self.http_get("/api/health/parity")
+        hp = json.loads((b_hp or b"{}").decode("utf-8", errors="ignore")) if b_hp else {}
+        cts = hp.get("counts") or {}
+        pooja_hp = hp.get("canaryPoojaLeuva2604_21674") or {}
+        ct_map = hp.get("canonicalTables") or {}
+        g126a_ok = (
+            st_hp == 200
+            and hp.get("ok") is True
+            and hp.get("singleSourceOfTruth") is True
+            and ct_map.get("students") == "admissions"
+            and ct_map.get("fees") == "fee_receipts"
+            and ct_map.get("leads") == "mumbai_leados_leads_v530"
+            and ct_map.get("certificates") == "mumbai_certificates_v34"
+            and int(cts.get("admissions") or 0) >= 47000
+            and int(cts.get("fee_receipts") or 0) >= 1700
+            and int(cts.get("mumbai_leados_leads_v530") or 0) >= 500
+            and int(cts.get("mumbai_certificates_v34_smyk") or 0) >= 930
+            and int(((hp.get("syncWorker") or {}).get("outbox") or {}).get("failed") or 0) == 0
+        )
+        self.record(
+            "G126A-V1218-CANONICAL-SSOT-WATCHDOG",
+            "Live /api/health/parity Watchdog: 4 Canonical Tables Active, Zero Split-Brain & 0 Failed Outbox",
+            g126a_ok,
+            f"adm={cts.get('admissions')}, fees={cts.get('fee_receipts')}, leads={cts.get('mumbai_leados_leads_v530')}, certsSmyk={cts.get('mumbai_certificates_v34_smyk')}, ok={hp.get('ok')}",
+            ms_hp,
+        )
+
+        # 126B: Intra-Portal Cross-View Parity (Cert Command Center vs v1215 Student 360 vs v1215 Queue vs Watchdog)
+        st_cc, _, b_cc, ms_cc = self.http_get("/api/v735/certificates?email=mmittal2000@gmail.com&q=2604-21674")
+        cc = json.loads((b_cc or b"{}").decode("utf-8", errors="ignore")) if b_cc else {}
+        st_s360, _, b_s360, ms_s360 = self.http_get("/api/v1215/certificates/student/2604-21674")
+        s360 = json.loads((b_s360 or b"{}").decode("utf-8", errors="ignore")) if b_s360 else {}
+        st_q15, _, b_q15, ms_q15 = self.http_get("/api/v1215/certificates/queue?q=2604-21674")
+        q15 = json.loads((b_q15 or b"{}").decode("utf-8", errors="ignore")) if b_q15 else {}
+
+        cc_pooja = next((x for x in (cc.get("items") or []) if str(x.get("enrolmentId") or "") == "2604-21674"), None)
+        s360_pooja = next((x for x in (s360.get("certificates") or []) if str(x.get("enrolmentId") or "") == "2604-21674"), None)
+        q15_pooja = next((x for x in (q15.get("queue") or []) if str(x.get("enrolmentId") or "") == "2604-21674"), None)
+        cc_total = int((cc.get("kpis") or {}).get("totalCertificates") or 0)
+        pg_smyk_total = int(cts.get("mumbai_certificates_v34_smyk") or 0)
+
+        g126b_ok = (
+            st_cc == 200 and st_s360 == 200 and st_q15 == 200
+            and cc.get("sourceTable") == "mumbai_certificates_v34"
+            and s360.get("sourceTable") == "mumbai_certificates_v34"
+            and q15.get("sourceTable") == "mumbai_certificates_v34"
+            and cc_total == pg_smyk_total and cc_total >= 930
+            and cc_pooja is not None and cc_pooja.get("whatToDo") == "BranchApproved" and cc_pooja.get("readyForHqIssue") is True and int(cc_pooja.get("balanceDueRs") or 0) == 0
+            and s360_pooja is not None and s360_pooja.get("whatToDo") == "BranchApproved"
+            and q15_pooja is not None and q15_pooja.get("whatToDo") == "BranchApproved"
+        )
+        self.record(
+            "G126B-V1218-INTRA-PORTAL-PARITY",
+            "Intra-Portal 0-Row Variance Across Cert Command Center, Student 360 & v1215 Queue (2604-21674 BranchApproved)",
+            g126b_ok,
+            f"ccTotal={cc_total}==pgTotal={pg_smyk_total}, ccPooja={cc_pooja.get('whatToDo') if cc_pooja else None}(due=₹{cc_pooja.get('balanceDueRs') if cc_pooja else None}), s360={s360_pooja.get('whatToDo') if s360_pooja else None}, q15={q15_pooja.get('whatToDo') if q15_pooja else None}",
+            ms_cc + ms_s360 + ms_q15,
+        )
+
+        # 126C: Live 3-Way Parity (Pooja Leuva Sheet=BranchApproved == PG=ADMIN_QUEUE/BranchApproved == Portal=readyForHqIssue + Webhook 403 Lock)
+        st_wh403 = 0
+        try:
+            st_wh403, _, _, _ = self.http_post("/api/v1218/sync/sheet-webhook", {"domain": "CERTIFICATE", "rows": [{}]})
+        except urllib.error.HTTPError as he:
+            st_wh403 = he.code
+        g126c_ok = (
+            pooja_hp.get("ok") is True
+            and pooja_hp.get("whatToDo") == "BranchApproved"
+            and pooja_hp.get("queueStage") == "ADMIN_QUEUE"
+            and pooja_hp.get("readyForHqIssue") is True
+            and float(pooja_hp.get("admissionDueRs") or 0) == 0.0
+            and st_wh403 == 403
+        )
+        self.record(
+            "G126C-V1218-LIVE-3WAY-PARITY-POOJA",
+            "Live 3-Way Sheet<->PG<->Portal Parity (2604-21674 Pooja Leuva BranchApproved & ₹0 Due) + Webhook 403 Guard",
+            g126c_ok,
+            f"certUid={pooja_hp.get('certUid')}, stage={pooja_hp.get('queueStage')}, whatToDo={pooja_hp.get('whatToDo')}, paid=₹{pooja_hp.get('admissionPaidRs')}, due=₹{pooja_hp.get('admissionDueRs')}, whUnauth={st_wh403}",
+            ms_hp,
+        )
+
     def print_summary_and_exit(self):
         total = len(self.results)
         passed = sum(1 for r in self.results if r["ok"])
@@ -20490,10 +20576,11 @@ def main():
     ap.add_argument("--gate123-only", action="store_true", help="Run Gate 123 (v12.1.5 Canonical Cert Cycle, Clean Forms, Settlement & Closed-Loop Custodian Hisab-Kitab) live checks only")
     ap.add_argument("--gate124-only", action="store_true", help="Run Gate 124 (v12.1.6 Final E2E Forensics, Outbox & jobs./placements. Subdomain QA) live checks only")
     ap.add_argument("--gate125-only", action="store_true", help="Run Gate 125 (v12.1.7 Plush 3D Muse WebP, Zero-Overlap UI & Complete 932+ Cert Cutoff Sync) live checks only")
+    ap.add_argument("--gate126-only", action="store_true", help="Run Gate 126 (v12.1.8 Single Source of Truth 4 Canonical Tables & 3-Way Live Parity) live checks only")
     args = ap.parse_args()
 
     run_local = args.local or args.all
-    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate93_only) and (not args.gate94_only) and (not args.gate95_only) and (not args.gate96_only) and (not args.gate97_only) and (not args.gate98_only) and (not args.gate99_only) and (not args.gate102_only) and (not args.gate102b_only) and (not args.gate102c_only) and (not args.gate103b_only) and (not args.gate104_only) and (not args.gate104b_only) and (not args.gate105_only) and (not args.gate106_only) and (not args.gate108_only) and (not args.gate109_only) and (not args.gate110_only) and (not args.gate111_only) and (not args.gate112_only) and (not args.gate114_only) and (not args.gate115_only) and (not args.gate116_only) and (not args.gate118_only) and (not args.gate119_only) and (not args.gate120_only) and (not args.gate121_only) and (not args.gate122_only) and (not args.gate123_only) and (not args.gate124_only) and (not args.gate125_only)
+    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate93_only) and (not args.gate94_only) and (not args.gate95_only) and (not args.gate96_only) and (not args.gate97_only) and (not args.gate98_only) and (not args.gate99_only) and (not args.gate102_only) and (not args.gate102b_only) and (not args.gate102c_only) and (not args.gate103b_only) and (not args.gate104_only) and (not args.gate104b_only) and (not args.gate105_only) and (not args.gate106_only) and (not args.gate108_only) and (not args.gate109_only) and (not args.gate110_only) and (not args.gate111_only) and (not args.gate112_only) and (not args.gate114_only) and (not args.gate115_only) and (not args.gate116_only) and (not args.gate118_only) and (not args.gate119_only) and (not args.gate120_only) and (not args.gate121_only) and (not args.gate122_only) and (not args.gate123_only) and (not args.gate124_only) and (not args.gate125_only) and (not args.gate126_only)
 
     runner = SanityRunner(base_url=args.url, work_dir=args.dir, fail_fast=args.fail_fast, max_request_timeout_s=args.max_timeout, parallel_workers=args.workers)
     if run_local:
@@ -20570,6 +20657,8 @@ def main():
         runner.run_gate_124_v1216_e2e_forensics_subdomains()
     elif args.gate125_only:
         runner.run_gate_125_v1217_muse3d_zero_overlap_cutoff_sync()
+    elif args.gate126_only:
+        runner.run_gate_126_v1218_canonical_ssot_3way_parity()
     elif run_live:
         runner.run_live_checks(save_baseline=args.save_baseline, check_baseline=args.check_baseline)
     runner.print_summary_and_exit()

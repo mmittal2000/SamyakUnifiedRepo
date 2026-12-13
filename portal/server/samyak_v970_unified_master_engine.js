@@ -378,7 +378,7 @@ async function ensurePgTablesV970(pool) {
       });
     }
 
-    const rLd = await pool.query(`SELECT * FROM portal_inline_leads_v970 ORDER BY created_at DESC LIMIT 300`);
+    const rLd = await pool.query(`SELECT lead_id, student_name, mobile_10 AS mobile10, email AS gmail_id, primary_course AS course_interest, branch_canon AS branch, primary_source AS source, next_followup_date AS followup_date, notes, owner_email AS created_by, created_at_ist FROM mumbai_leados_leads_v530 ORDER BY updated_at DESC NULLS LAST LIMIT 500`);
     for (const row of (rLd.rows || [])) {
       if (!STATE_V970.inlineLeads.some(x => x.leadId === row.lead_id)) {
         STATE_V970.inlineLeads.push({
@@ -878,13 +878,11 @@ function registerSamyakV970UnifiedMasterEngine(app, deps = {}) {
 
       const pool = getPool();
       if (pool) {
-        await ensurePgTablesV970(pool);
-        await pool.query(
-          `INSERT INTO portal_inline_leads_v970 (lead_id, student_name, mobile10, gmail_id, course_interest, branch, source, followup_date, notes, created_by, created_at_ist)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
-           ON CONFLICT (lead_id) DO NOTHING`,
-          [leadId, studentName, mobile10, gmailId, course, branch, source, followupDate, notes, cleanLow(viewer.email || ''), item.createdIst]
-        ).catch(() => {});
+        const ssotV1218 = require('./samyak_v1218_canonical_ssot_sync_engine');
+        await ssotV1218.upsertCanonicalLeadV1218(pool, {
+          leadId, studentName, mobile10, email: gmailId, course, branch, source,
+          followupDate, notes, ownerEmail: cleanLow(viewer.email || ''), createdAtIst: item.createdIst
+        }).catch(() => {});
       }
     }
 

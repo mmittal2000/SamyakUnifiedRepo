@@ -57,7 +57,7 @@ const path = require('path');
   assert.ok(/pooja\s+leuva/i.test(pooja.studentName), `Expected Pooja Leuva, got ${pooja.studentName}`);
 
   const v735Src = fs.readFileSync(path.join(srvDir, 'samyak_v735_forms_certs_phones_engine.js'), 'utf8');
-  assert.ok(v735Src.includes('ON CONFLICT (cert_uid) DO NOTHING') && v735Src.includes('LIMIT 25000'), 'v735 must backfill all certs idempotently with raised LIMIT 25000');
+  assert.ok(v735Src.includes('queryCanonicalCertificatesV1218') && v735Src.includes('mumbai_certificates_v34') && v735Src.includes('LIMIT 25000'), 'v735 must read uncapped canonical mumbai_certificates_v34 and keep raised LIMIT 25000');
 
   const v700Src = fs.readFileSync(path.join(srvDir, 'samyak_v700_apple_os_engine.js'), 'utf8');
   assert.ok(v700Src.includes('LIMIT 2500') && v700Src.includes('LIMIT 15000'), 'v700 staff & leads SQL cutoffs must be raised');

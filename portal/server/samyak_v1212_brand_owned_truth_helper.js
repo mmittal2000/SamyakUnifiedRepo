@@ -120,40 +120,38 @@ function getCanonicalBenchmarkRsV1212(branchName) {
 
 /**
  * Pure PostgreSQL canonical deduplicated receipts SQL for any IST month window.
- * Used identically by BOTH the Dashboard Engine and Gate 120 ₹0-Tolerance Parity Checks.
+ * v12.1.8 Single Source of Truth: Reads EXCLUSIVELY from canonical `fee_receipts`
+ * (preserving v12.1.2/v12.1.3 3-tier deduplication: exact ₹0 variance on Gates 120/121).
  */
 const CANONICAL_V751_RECEIPTS_CTE_SQL = `
   WITH normalized_v751 AS (
     SELECT
-      form_id,
+      receipt_no AS form_id,
       CASE
-        WHEN submitted_date ~ '^\\d{4}-\\d{2}-\\d{2}' THEN SUBSTRING(submitted_date, 1, 10)
-        WHEN submitted_date ~ '^\\d{2}[/-]\\d{2}[/-]\\d{4}' THEN
-          SUBSTRING(submitted_date, 7, 4) || '-' || SUBSTRING(submitted_date, 4, 2) || '-' || SUBSTRING(submitted_date, 1, 2)
+        WHEN COALESCE(submitted_date_ist, '') ~ '^\\d{4}-\\d{2}-\\d{2}' THEN SUBSTRING(submitted_date_ist, 1, 10)
+        WHEN receipt_date IS NOT NULL THEN TO_CHAR(receipt_date, 'YYYY-MM-DD')
         ELSE TO_CHAR((created_at AT TIME ZONE 'Asia/Kolkata'), 'YYYY-MM-DD')
       END AS ymd_ist,
       CASE
-        WHEN UPPER(COALESCE(form_type, '')) IN ('NEW', 'NEW_ADMISSION', 'ADMISSION')
-             OR UPPER(COALESCE(form_type, '')) LIKE '%NEW_ADMISSION%' THEN 'NEW'
-        WHEN UPPER(COALESCE(form_type, '')) IN ('DUE', 'DUE_RECEIPT', 'DUE_FEE')
-             OR UPPER(COALESCE(form_type, '')) LIKE '%DUE_RECEIPT%'
-             OR UPPER(COALESCE(form_type, '')) LIKE '%DUE_FEE%' THEN 'DUE'
+        WHEN UPPER(COALESCE(receipt_type, '')) IN ('NEW', 'NEW_ADMISSION', 'ADMISSION') THEN 'NEW'
+        WHEN UPPER(COALESCE(receipt_type, '')) IN ('DUE', 'DUE_RECEIPT', 'DUE_FEE') THEN 'DUE'
         ELSE 'OTHER'
       END AS kind,
-      TRIM(COALESCE(branch, '')) AS branch,
-      UPPER(TRIM(COALESCE(enrolment_id, ''))) AS enrolment_id,
-      LOWER(TRIM(REGEXP_REPLACE(SPLIT_PART(SPLIT_PART(COALESCE(student_or_title, ''), '·', 1), '(', 1), '\\s+', ' ', 'g'))) AS student_norm,
-      ROUND(GREATEST(0, COALESCE(amount_rs, 0)))::bigint AS amount_rs,
+      TRIM(COALESCE(NULLIF(branch_label, ''), branch_code, '')) AS branch,
+      UPPER(TRIM(CASE WHEN COALESCE(enrollment_id, '') LIKE 'UNLINKED-%' THEN '' ELSE COALESCE(enrollment_id, '') END)) AS enrolment_id,
+      LOWER(TRIM(REGEXP_REPLACE(SPLIT_PART(SPLIT_PART(COALESCE(student_name, ''), '·', 1), '(', 1), '\\s+', ' ', 'g'))) AS student_norm,
+      ROUND(GREATEST(0, COALESCE(amount, 0)))::bigint AS amount_rs,
       CASE
-        WHEN form_id ~ '^(NEW|DUE)-([0-9]{1,4}|1[0-6][0-9]{3})$' THEN 1
-        WHEN form_id ~ '^(NEW|DUE)-[0-9]' THEN 2
+        WHEN receipt_no ~ '^(NEW|DUE)-([0-9]{1,4}|1[0-6][0-9]{3})$' THEN 1
+        WHEN receipt_no ~ '^(NEW|DUE)-[0-9]' THEN 2
         ELSE 3
       END AS src_tier,
       COALESCE(settled, FALSE) AS is_settled
-    FROM samyak_submitted_forms_v751
-    WHERE COALESCE(student_or_title, '') !~* '(sanity|probe|dry\\s*check|dry\\s*run|auto\\s*probe|escalate\\s*probe|scan\\s*probe|schema\\s*probe|dummy\\s*rcpt|automated\\s*sanity)'
-      AND COALESCE(enrolment_id, '') !~* '^(PROBE-|ROW-NEW-)'
-      AND COALESCE(form_id, '') !~* '^(FEE-|SH1046-|PGADM-)'
+    FROM fee_receipts
+    WHERE (COALESCE(entry_source, '') IN ('V751_CONSOLIDATED', 'PORTAL_CANONICAL_V1218') OR COALESCE(branch_label, '') <> '')
+      AND COALESCE(student_name, '') !~* '(sanity|probe|dry\\s*check|dry\\s*run|auto\\s*probe|escalate\\s*probe|scan\\s*probe|schema\\s*probe|dummy\\s*rcpt|automated\\s*sanity)'
+      AND COALESCE(enrollment_id, '') !~* '^(PROBE-|ROW-NEW-)'
+      AND COALESCE(receipt_no, '') !~* '^(FEE-|SH1046-|PGADM-)'
       AND COALESCE(payload_json->>'voided', 'false') <> 'true'
       AND COALESCE(payload_json->>'isVoided', 'false') <> 'true'
       AND LOWER(COALESCE(payload_json->>'status', '')) <> 'voided'
@@ -237,68 +235,12 @@ const CANONICAL_V751_RECEIPTS_CTE_SQL = `
 `;
 
 /**
- * Idempotent boot backfill: ensures canonical Dec 1-8 Sheet rows (NEW-[0-9]* / DUE-[0-9]*)
- * from seed_certs_and_forms_v735.json exist inside PostgreSQL samyak_submitted_forms_v751
- * (ON CONFLICT DO NOTHING) so raw PG SUM()/COUNT() covers 100% of Dec 1-13, 2026!
+ * v12.1.8 Single Source of Truth: Canonical Dec receipts are already consolidated directly
+ * inside PostgreSQL `fee_receipts` — zero static `.json` seed reads in live production!
  */
-async function ensureV1212CanonicalDecBackfillInPg(pool, opts = {}) {
+async function ensureV1212CanonicalDecBackfillInPg(pool) {
   if (!pool || typeof pool.query !== 'function') return { ok: true, mode: 'memory', inserted: 0 };
-  let forms = [];
-  try {
-    const raw = fs.readFileSync(path.join(__dirname, 'seed_certs_and_forms_v735.json'), 'utf8');
-    const parsed = JSON.parse(raw);
-    forms = (parsed.submittedForms || []).filter((f) =>
-      f &&
-      String(f.submittedDate || '').startsWith('2026-12') &&
-      /^(NEW|DUE)-[0-9]/.test(String(f.formId || '')) &&
-      Number(f.amountRs || 0) > 0 &&
-      cleanStr(f.branch)
-    );
-  } catch (_e) {
-    return { ok: false, inserted: 0 };
-  }
-  if (!forms.length) return { ok: true, inserted: 0 };
-
-  let inserted = 0;
-  // Batch insert in chunks of 100 rows for <150ms boot impact
-  const chunkSize = 100;
-  for (let i = 0; i < forms.length; i += chunkSize) {
-    const chunk = forms.slice(i, i + chunkSize);
-    const values = [];
-    const params = [];
-    let pIdx = 1;
-    for (const f of chunk) {
-      const ft = String(f.formType || '').toUpperCase().includes('NEW') ? 'NEW_ADMISSION' : 'DUE_RECEIPT';
-      values.push(`($${pIdx++},$${pIdx++},$${pIdx++},$${pIdx++},$${pIdx++},$${pIdx++},$${pIdx++},$${pIdx++},$${pIdx++},$${pIdx++},TRUE,'VERIFIED_SHEET_BACKFILL_V1212',$${pIdx++},$${pIdx++},$${pIdx++}::jsonb)`);
-      params.push(
-        cleanStr(f.formId),
-        cleanStr(f.submittedDate).slice(0, 10),
-        ft,
-        cleanStr(f.formTypeLabel || ft),
-        cleanStr(f.enrolmentId || ''),
-        cleanStr(f.studentOrTitle || f.studentName || ''),
-        cleanStr(f.branch),
-        Math.round(safeNum(f.amountRs)),
-        cleanStr(f.mode || 'UPI'),
-        cleanStr(f.submittedBy || 'Sheet Sync'),
-        cleanStr(f.proofUrl || ''),
-        cleanStr(f.remarks || 'Canonical Dec 1-8 Sheet Backfill v12.1.2'),
-        JSON.stringify({ source: 'CANONICAL_SHEET_BACKFILL_V1212', date: cleanStr(f.submittedDate).slice(0, 10) })
-      );
-    }
-    const r = await pool.query(
-      `INSERT INTO samyak_submitted_forms_v751
-         (form_id, submitted_date, form_type, form_type_label, enrolment_id, student_or_title, branch, amount_rs, mode, submitted_by, settled, settlement_status, proof_url, remarks, payload_json)
-       VALUES ${values.join(',')}
-       ON CONFLICT (form_id) DO NOTHING`,
-      params
-    ).catch(() => null);
-    if (r && r.rowCount) inserted += r.rowCount;
-  }
-  if (inserted > 0 && opts.samyakV1020 && typeof opts.samyakV1020.invalidateDynamicTruthCacheV1020 === 'function') {
-    opts.samyakV1020.invalidateDynamicTruthCacheV1020();
-  }
-  return { ok: true, mode: 'postgres', scanned: forms.length, inserted };
+  return { ok: true, mode: 'canonical_fee_receipts_ssot', inserted: 0 };
 }
 
 /**

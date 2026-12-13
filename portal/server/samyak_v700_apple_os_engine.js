@@ -3736,7 +3736,7 @@ function mountV700Routes(app, getPool) {
             aiCoach: 'Invite to center for customized course/cert mapping & exact figure + highlight No-Cost EMI (0 extra charges)'
           };
         };
-        const [qr, qrInline970] = await Promise.all([
+        const [qr] = await Promise.all([
           dbPool.query(
             `SELECT l.lead_id, l.student_name, l.mobile_10, l.mobile_masked, l.branch_canon, l.primary_course,
                     l.course_category, l.primary_source, l.bucket, l.stage, l.ai_score, l.counselor_name, l.ivr_member_name,
@@ -3746,45 +3746,10 @@ function mountV700Routes(app, getPool) {
                FROM mumbai_leados_leads_v530 l
               ORDER BY l.updated_at DESC NULLS LAST, l.lead_id DESC
               LIMIT 15000`
-          ).then(r => ({ ok: true, rows: r.rows || [] })).catch(() => ({ ok: false, rows: [] })),
-          dbPool.query(
-            `SELECT lead_id, student_name, mobile10, gmail_id, course_interest, branch, source, followup_date, notes, created_by, created_at_ist
-               FROM portal_inline_leads_v970
-              ORDER BY created_at DESC, lead_id DESC
-              LIMIT 5000`
           ).then(r => ({ ok: true, rows: r.rows || [] })).catch(() => ({ ok: false, rows: [] }))
         ]);
         dbSharedLeadsActive = Boolean(qr.ok);
         const seenDbIds = new Set();
-        for (const ri of (qrInline970.rows || [])) {
-          if (!ri || !ri.lead_id || seenDbIds.has(String(ri.lead_id))) continue;
-          const m10i = String(ri.mobile10 || '').replace(/\D/g, '').slice(-10);
-          seenDbIds.add(String(ri.lead_id));
-          dbLeads.push({
-            id: ri.lead_id,
-            leadId: ri.lead_id,
-            name: ri.student_name || 'Walk-In Prospect',
-            studentName: ri.student_name || 'Walk-In Prospect',
-            mobile10: m10i,
-            mobileMasked: m10i.length === 10 ? ('••••••' + m10i.slice(-4)) : '••••••4210',
-            gmailId: cleanStr(ri.gmail_id || ''),
-            course: cleanStr(ri.course_interest || 'Career Course'),
-            courseCategory: 'Basics & Professional',
-            branch: cleanStr(ri.branch || 'RJ - Jaipur - Vaishali Nagar'),
-            source: cleanStr(ri.source || 'Walk-In'),
-            bucket: 'HOT',
-            stage: 'Hot Follow-Up',
-            aiScore: 92,
-            followupCount: 1,
-            followupDate: cleanStr(ri.followup_date || ''),
-            batchMode: 'Offline',
-            quotedFeeRs: 0,
-            createdIst: cleanStr(ri.created_at_ist || '10-Dec-2026'),
-            timelineCount: 2,
-            counselor: cleanStr(ri.created_by || 'Branch Counselor'),
-            notes: cleanStr(ri.notes || '')
-          });
-        }
         for (const r of (qr.rows || [])) {
           if (!r || !r.lead_id || seenDbIds.has(String(r.lead_id))) continue;
           seenDbIds.add(String(r.lead_id));
@@ -3808,28 +3773,6 @@ function mountV700Routes(app, getPool) {
             if (r && r.lead_id && !seenDbIds.has(String(r.lead_id))) {
               seenDbIds.add(String(r.lead_id));
               dbLeads.unshift(mapDbLeadRowV855(r));
-            }
-          }
-          const qrLegacyCrm = await dbPool.query(
-            `SELECT CAST(COALESCE(lead_id::text, id::text) AS TEXT) AS lead_id,
-                    COALESCE(student_name, full_name, name, '') AS student_name,
-                    COALESCE(mobile_10, mobile_raw, mobile, phone, '') AS mobile_10,
-                    COALESCE(branch_canon, branch_code, branch, '') AS branch_canon,
-                    COALESCE(primary_course, course_interested, course, 'Career Program') AS primary_course,
-                    COALESCE(primary_source, lead_source, source, 'Walk-In') AS primary_source,
-                    COALESCE(stage, status, 'COUNSELING_BOOKED') AS stage,
-                    COALESCE(counselor_name, assigned_to, 'Branch Counselor') AS counselor_name
-               FROM leads_crm
-              WHERE ($1 <> '' AND COALESCE(mobile_10, mobile_raw, mobile, phone, '') LIKE '%' || $1 || '%')
-                 OR LOWER(COALESCE(student_name, full_name, name, '')) LIKE '%' || $2 || '%'
-              LIMIT 50`,
-            [qDigitsEarly.length >= 4 ? qDigitsEarly : '', qRawSearchEarly]
-          ).catch(() => ({ rows: [] }));
-          for (const r of (qrLegacyCrm.rows || [])) {
-            const lid = 'CRM-' + cleanStr(r.lead_id);
-            if (r && r.student_name && !seenDbIds.has(lid)) {
-              seenDbIds.add(lid);
-              dbLeads.unshift(mapDbLeadRowV855(Object.assign({}, r, { lead_id: lid })));
             }
           }
         }
