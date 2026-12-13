@@ -655,11 +655,15 @@ function mountV1213CommsTasksBridgeRoutes(app, deps = {}) {
     try {
       let rows = [];
       if (pool && typeof pool.query === 'function') {
-        await ensureV1213TasksTable(pool);
-        const q = isOrgLead
-          ? await pool.query(`SELECT * FROM samyak_v1213_tasks ORDER BY CASE WHEN status='DONE' THEN 1 ELSE 0 END ASC, due_date ASC, created_at DESC LIMIT 300`)
-          : await pool.query(`SELECT * FROM samyak_v1213_tasks WHERE LOWER(TRIM(owner_email)) = $1 OR LOWER(TRIM(assigned_by)) = $1 ORDER BY CASE WHEN status='DONE' THEN 1 ELSE 0 END ASC, due_date ASC, created_at DESC LIMIT 200`, [em]);
-        rows = (q && q.rows ? q.rows : []).map(formatTaskRowV1213);
+        try {
+          await ensureV1213TasksTable(pool);
+          const q = isOrgLead
+            ? await pool.query(`SELECT * FROM samyak_v1213_tasks ORDER BY CASE WHEN status='DONE' THEN 1 ELSE 0 END ASC, due_date ASC, created_at DESC LIMIT 300`)
+            : await pool.query(`SELECT * FROM samyak_v1213_tasks WHERE LOWER(TRIM(owner_email)) = $1 OR LOWER(TRIM(assigned_by)) = $1 ORDER BY CASE WHEN status='DONE' THEN 1 ELSE 0 END ASC, due_date ASC, created_at DESC LIMIT 200`, [em]);
+          rows = (q && q.rows ? q.rows : []).map(formatTaskRowV1213);
+        } catch (_ePgFallback) {
+          rows = MEM_TASKS_V1213.filter((t) => isOrgLead || t.ownerEmail === em || t.assignedBy === em).map(formatTaskRowV1213);
+        }
       } else {
         rows = MEM_TASKS_V1213.filter((t) => isOrgLead || t.ownerEmail === em || t.assignedBy === em).map(formatTaskRowV1213);
       }

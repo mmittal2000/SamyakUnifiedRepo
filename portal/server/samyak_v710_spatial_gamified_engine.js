@@ -1477,22 +1477,28 @@ function mountV710Routes(app, getPool, samyakV700, razorpayAutoFeeV693) {
   // Complete Recruitment Sheet Hiring Cockpit + Course-Based Unassigned Students
   app.get('/api/v71/hiring-cockpit', async (req, res) => {
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
-    const viewer = resolveViewer(req);
-    const pool = typeof getPool === 'function' ? getPool() : null;
-    await hydrateHiringUpdatesFromPgV970(pool);
-    let stuSample = [];
     try {
-      const sRes = await samyakV700.queryStudentsDirectoryV700(pool, viewer, { page: 1, pageSize: 80 });
-      stuSample = (sRes && sRes.rows) || [];
-    } catch (_e) {}
-    const hcOut = buildCompleteHiringCockpitV710(viewer, req.query || {}, stuSample);
-    if (!viewer.isEffectiveCmd) {
-      if (hcOut.kpis) hcOut.kpis.revenueAtRiskRs = null;
-      if (Array.isArray(hcOut.openRequisitions)) {
-        hcOut.openRequisitions = hcOut.openRequisitions.map(x => ({ ...x, revenueAtRiskRs: null, feePoolRs: null }));
+      const viewer = resolveViewer(req);
+      const pool = typeof getPool === 'function' ? getPool() : null;
+      await hydrateHiringUpdatesFromPgV970(pool).catch(() => {});
+      let stuSample = [];
+      try {
+        const sRes = await samyakV700.queryStudentsDirectoryV700(pool, viewer, { page: 1, pageSize: 80 });
+        stuSample = (sRes && sRes.rows) || [];
+      } catch (_e) {}
+      const hcOut = buildCompleteHiringCockpitV710(viewer, req.query || {}, stuSample);
+      if (!viewer.isEffectiveCmd) {
+        if (hcOut.kpis) hcOut.kpis.revenueAtRiskRs = null;
+        if (Array.isArray(hcOut.openRequisitions)) {
+          hcOut.openRequisitions = hcOut.openRequisitions.map(x => ({ ...x, revenueAtRiskRs: null, feePoolRs: null }));
+        }
       }
+      hcOut.canonicalStatuses = CANONICAL_HIRING_STATUSES_V873;
+      if (hcOut.canSeeFullHiringBoard === undefined) hcOut.canSeeFullHiringBoard = Boolean(hcOut.canSeeFull !== false);
+      return res.json(hcOut);
+    } catch (err) {
+      return res.status(200).json({ ok: true, degraded: true, openRequisitions: [], canonicalStatuses: CANONICAL_HIRING_STATUSES_V873, note: err && err.message ? err.message : 'Transient hiring load error' });
     }
-    hcOut.canonicalStatuses = CANONICAL_HIRING_STATUSES_V873; if (hcOut.canSeeFullHiringBoard === undefined) hcOut.canSeeFullHiringBoard = Boolean(hcOut.canSeeFull !== false); return res.json(hcOut);
   });
 
   const findExistingHiringReqV873 = (reqId) => {

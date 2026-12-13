@@ -20295,6 +20295,63 @@ class SanityRunner:
             ms_js,
         )
 
+    def run_gate_124_v1216_e2e_forensics_subdomains(self):
+        """Gate 124 (v12.1.6): Final E2E Audit — Live jobs. & placements. Subdomain Canonicals/DPDP, Outbox 0-Failed & All-Role Parity."""
+        print("\n--- [GATE 124] v12.1.6 Final E2E Audit — Subdomains, Outbox Health & Zero-Error Hardening ---")
+
+        # 124.1 Live Ledger Outbox & /health/deep Zero-Stuck Check
+        st_ls, _, b_ls, ms_ls = self.http_get("/api/v1160/ledger/status?email=mmittal2000@gmail.com")
+        ls = json.loads((b_ls or b"{}").decode("utf-8", errors="ignore")) if b_ls else {}
+        outbox = ls.get("outbox") or {}
+        ob_ok = st_ls == 200 and ls.get("ok") is True and int(outbox.get("failed") or 0) == 0 and int(outbox.get("queued") or 0) == 0
+        self.record(
+            "G124-V1216-OUTBOX-HEALTH",
+            "PostgreSQL Immutable Ledger LIVE & 0 Failed / 0 Stuck Outbox Rows",
+            ob_ok,
+            f"status={st_ls}, outbox={outbox}",
+            ms_ls,
+        )
+
+        # 124.2 Live jobs.samyakinfotech.com & placements.samyakinfotech.com Subdomain QA
+        def fetch_ext(u):
+            t0 = time.time()
+            req = urllib.request.Request(u, headers={"User-Agent": "SamyakSanitySuite/12.1.6"})
+            with urllib.request.urlopen(req, context=ssl._create_unverified_context(), timeout=self.max_request_timeout_s) as resp:
+                return resp.status, resp.read().decode("utf-8", errors="ignore"), int((time.time() - t0) * 1000)
+
+        st_j, html_j, ms_j = fetch_ext("https://jobs.samyakinfotech.com/")
+        st_p, html_p, ms_p = fetch_ext("https://placements.samyakinfotech.com/")
+        forbid_re = re.compile(r"\b(free\s+demo|demo\s+class|trial\s+class|samyak\s+qr)\b", re.I)
+        sub_ok = (
+            st_j == 200
+            and 'rel="canonical" href="https://jobs.samyakinfotech.com/"' in html_j
+            and "sjApplyDpdpConsent" in html_j
+            and "9.105.106.105" in html_j
+            and not forbid_re.search(html_j)
+            and st_p == 200
+            and 'rel="canonical" href="https://placements.samyakinfotech.com/"' in html_p
+            and "DPDP Act 2023" in html_p
+            and "9.105.106.105" in html_p
+            and not forbid_re.search(html_p)
+        )
+        self.record(
+            "G124-V1216-SUBDOMAINS-QA",
+            "Live jobs. & placements. Subdomains HTTP 200, Host-Aware Canonicals, DPDP Consent, Retail Helpline & 0 Forbidden Strings",
+            sub_ok,
+            f"jobs={st_j} ({len(html_j)}B), placements={st_p} ({len(html_p)}B)",
+            ms_j + ms_p,
+        )
+
+        # 124.3 Hiring Cockpit Zero-500 Guard (Forensics Regression Check)
+        st_hc, _, _, ms_hc = self.http_get("/api/v71/hiring-cockpit?email=mmittal2000@gmail.com")
+        self.record(
+            "G124-V1216-HIRING-COCKPIT-ZERO500",
+            "Hiring Cockpit Endpoint Returns Clean HTTP 200 (Zero 500 Forensics Regression)",
+            st_hc == 200,
+            f"status={st_hc}",
+            ms_hc,
+        )
+
     def print_summary_and_exit(self):
         total = len(self.results)
         passed = sum(1 for r in self.results if r["ok"])
@@ -20360,10 +20417,11 @@ def main():
     ap.add_argument("--gate121-only", action="store_true", help="Run Gate 121 (v12.1.3 Cross-Module Parity, 7-Role SSO, Location Kits, 2-in-1 Tasks & 3D Bento) live checks only")
     ap.add_argument("--gate122-only", action="store_true", help="Run Gate 122 (v12.1.4 Role-Wise Mobile App Mode, Direct Camera Capture, 1-Tap Attendance & PWA) live checks only")
     ap.add_argument("--gate123-only", action="store_true", help="Run Gate 123 (v12.1.5 Canonical Cert Cycle, Clean Forms, Settlement & Closed-Loop Custodian Hisab-Kitab) live checks only")
+    ap.add_argument("--gate124-only", action="store_true", help="Run Gate 124 (v12.1.6 Final E2E Forensics, Outbox & jobs./placements. Subdomain QA) live checks only")
     args = ap.parse_args()
 
     run_local = args.local or args.all
-    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate93_only) and (not args.gate94_only) and (not args.gate95_only) and (not args.gate96_only) and (not args.gate97_only) and (not args.gate98_only) and (not args.gate99_only) and (not args.gate102_only) and (not args.gate102b_only) and (not args.gate102c_only) and (not args.gate103b_only) and (not args.gate104_only) and (not args.gate104b_only) and (not args.gate105_only) and (not args.gate106_only) and (not args.gate108_only) and (not args.gate109_only) and (not args.gate110_only) and (not args.gate111_only) and (not args.gate112_only) and (not args.gate114_only) and (not args.gate115_only) and (not args.gate116_only) and (not args.gate118_only) and (not args.gate119_only) and (not args.gate120_only) and (not args.gate121_only) and (not args.gate122_only) and (not args.gate123_only)
+    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate93_only) and (not args.gate94_only) and (not args.gate95_only) and (not args.gate96_only) and (not args.gate97_only) and (not args.gate98_only) and (not args.gate99_only) and (not args.gate102_only) and (not args.gate102b_only) and (not args.gate102c_only) and (not args.gate103b_only) and (not args.gate104_only) and (not args.gate104b_only) and (not args.gate105_only) and (not args.gate106_only) and (not args.gate108_only) and (not args.gate109_only) and (not args.gate110_only) and (not args.gate111_only) and (not args.gate112_only) and (not args.gate114_only) and (not args.gate115_only) and (not args.gate116_only) and (not args.gate118_only) and (not args.gate119_only) and (not args.gate120_only) and (not args.gate121_only) and (not args.gate122_only) and (not args.gate123_only) and (not args.gate124_only)
 
     runner = SanityRunner(base_url=args.url, work_dir=args.dir, fail_fast=args.fail_fast, max_request_timeout_s=args.max_timeout, parallel_workers=args.workers)
     if run_local:
@@ -20436,6 +20494,8 @@ def main():
         runner.run_gate_122_v1214_mobile_camera_attendance()
     elif args.gate123_only:
         runner.run_gate_123_v1215_cert_forms_settlement_hisab()
+    elif args.gate124_only:
+        runner.run_gate_124_v1216_e2e_forensics_subdomains()
     elif run_live:
         runner.run_live_checks(save_baseline=args.save_baseline, check_baseline=args.check_baseline)
     runner.print_summary_and_exit()

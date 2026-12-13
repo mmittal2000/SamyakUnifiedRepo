@@ -638,6 +638,7 @@ function renderSamyakJobsLaunchpadHtmlV990(req) {
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Samyak Jobs &amp; Gen-Z Career Hub — ${totalOpenings.toLocaleString('en-IN')}+ Verified Openings, Salary Simulator &amp; Campus Drives</title>
+  <link rel="canonical" href="https://jobs.samyakinfotech.com/" />
   <meta name="description" content="Explore ${allJobs.length}+ verified fresher &amp; junior tech, data, accounts, UI/UX &amp; marketing openings across 10+ hubs &amp; Remote. Play our live 2026 CTC Simulator, 45s Recruiter Vibe Quiz &amp; AI Resume X-Ray." />
   <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png?v=10500" />
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=10500" />
@@ -1010,6 +1011,11 @@ function renderSamyakJobsLaunchpadHtmlV990(req) {
             <textarea id="sjAppCover" name="coverNote" rows="4" placeholder="Click 'AI Skill-Match &amp; Write Cover Note' or write a 2-line pitch..."></textarea>
           </div>
 
+          <label style="display:flex;align-items:flex-start;gap:8px;font-size:12px;margin:10px 0;cursor:pointer;">
+            <input type="checkbox" name="dpdpConsent" id="sjApplyDpdpConsent" required style="width:18px;height:18px;margin-top:2px;flex-shrink:0;" />
+            <span><strong>DPDP Consent:</strong> I consent to Samyak Placement Cell sharing my resume &amp; contact details with verified hiring employers for this job application.</span>
+          </label>
+
           <div class="sj-apply-actions">
             <button type="submit" class="sj-btn-primary">🚀 Submit Instant Application</button>
             <button type="button" class="sj-btn-outline" onclick="window.SamyakJobsV990.submitApplication(event, 'EMAIL_DIRECT')">✉️ Apply via Email App</button>
@@ -1052,6 +1058,10 @@ function renderSamyakJobsLaunchpadHtmlV990(req) {
           </div>
           <label>Target Career Role / Skill Interest *</label>
           <input type="text" id="sjLeadTargetInput" name="targetRole" required placeholder="e.g. Data Analyst, Tally Accountant, Full-Stack, UI/UX" />
+          <label style="display:flex;align-items:flex-start;gap:8px;font-size:12px;margin:10px 0;cursor:pointer;">
+            <input type="checkbox" name="dpdpConsent" id="sjLeadDpdpConsent" required style="width:18px;height:18px;margin-top:2px;flex-shrink:0;" />
+            <span><strong>DPDP Consent:</strong> I consent to Samyak Career Desk contacting me via call/WhatsApp on 9.105.106.105 for 1-on-1 Career Counselling.</span>
+          </label>
           <button type="submit" class="sj-btn-emerald sj-w100">Lock My 1-on-1 Career Roadmap &amp; Drive Pass &rarr;</button>
         </form>
         <div id="sjModalLeadResult" class="sj-inline-feedback" hidden></div>
@@ -1106,6 +1116,10 @@ function renderSamyakJobsLaunchpadHtmlV990(req) {
           </div>
           <label>Required Skills / Tools</label>
           <input type="text" name="requiredSkills" placeholder="e.g. TallyPrime, GST, Advanced Excel, React, Figma" />
+          <label style="display:flex;align-items:flex-start;gap:8px;font-size:12px;margin:10px 0;cursor:pointer;">
+            <input type="checkbox" name="dpdpConsent" id="sjEmployerDpdpConsent" required style="width:18px;height:18px;margin-top:2px;flex-shrink:0;" />
+            <span><strong>DPDP Consent:</strong> I confirm this hiring request is genuine and consent to Samyak Placement Cell verifying &amp; sharing matched candidate profiles.</span>
+          </label>
           <button type="submit" class="sj-btn-primary sj-w100">Submit Vacancy to Samyak Placement Cell &rarr;</button>
         </form>
         <div id="sjEmployerResult" class="sj-inline-feedback" hidden></div>
@@ -1129,6 +1143,8 @@ function renderAuthorizedPlacementsVaultHtmlV1050(req) {
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="robots" content="noindex, nofollow" />
   <title>Samyak Authorized Placement Vault — Verified Students, Alumni, Placement Cell &amp; Partners Only</title>
+  <link rel="canonical" href="https://placements.samyakinfotech.com/" />
+  <meta name="description" content="DPDP-compliant authorized placement vault for verified Samyak students, alumni, and hiring partners." />
   <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png?v=10500" />
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=10500" />
   <link rel="stylesheet" href="/portal-cdn/v260/samyak-v990-jobs-launchpad.css?v=10500" />
@@ -1155,6 +1171,7 @@ function renderAuthorizedPlacementsVaultHtmlV1050(req) {
     </div>
   </header>
   <main id="smyk1050CareerOsMount"></main>
+  <footer style="text-align:center;color:#94a3b8;font-size:12px;padding:12px 16px 20px;">DPDP Act 2023 Consent &amp; Privacy Protected · Student Desk: 9.105.106.105 · Employer Desk: 74138.25777</footer>
   <script src="/portal-cdn/v260/samyak-v1050-alumni-career-os.js?v=10500"></script>
   <script defer src="/portal-cdn/v260/samyak-v1180-alumni-placements-hub.js?v=11800&b=9998"></script>
 </body>

@@ -269,6 +269,16 @@ function buildPgConfig() {
 }
 
 const pool = new Pool(buildPgConfig());
+// [v12.1.6 21-Day Forensics Fix] Prevent unhandled 'error' event on idle Cloud SQL connection recycling
+pool.on('error', (err) => {
+  console.warn('[PG Pool Idle Connection Reset — Caught Safely v12.1.6]', err && err.message ? err.message : String(err));
+});
+if (!process.__SAMYAK_V1216_UNHANDLED_GUARD__) {
+  process.__SAMYAK_V1216_UNHANDLED_GUARD__ = true;
+  process.on('unhandledRejection', (reason) => {
+    console.warn('[Samyak UnhandledRejection Guard v12.1.6]', reason && reason.message ? reason.message : String(reason));
+  });
+}
 global.__SAMYAK_PRIMARY_PG_POOL_V1010 = pool;
 // [v9.8.3 Universal Zero-Timeout PG Pool Guard] Guarantees no hung/contended SQL query can ever stall an HTTP/RPC request past 4.5s (reads) / 9s (DDL/writes)
 const _origPoolQueryV983 = pool.query.bind(pool);
