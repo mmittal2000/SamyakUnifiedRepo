@@ -167,7 +167,10 @@
     mood: 'idle', // 'idle' | 'listening' | 'thinking' | 'speaking' | 'error_empathy' | 'celebrate'
     activityIdx: 0,
     drawerOpen: false,
-    activeDrawerTab: 'ask', // 'ask' | 'today' | 'reminders' | 'customize'
+    activeDrawerTab: 'ask', // 'ask' | 'guides' | 'today' | 'customize'
+    voiceLang: 'en-IN', // 'en-IN' | 'hi-IN'
+    voiceMuted: false,
+    voiceListening: false,
     eyeDx: 0,
     eyeDy: 0,
     blinking: false,
@@ -177,6 +180,7 @@
     messages: [],
     activeTaskGuide: null
   };
+  var LEGACY_MUSE_POSTER_URL = '/portal-cdn/v260/muse-3d.webp';
 
   // ---------------------------------------------------------------------------
   // 1. Gentle Web Audio Chimes (zero external files, respects Quiet + toggle)
@@ -826,11 +830,38 @@
     renderDrawerBody();
 
     var localAns = answerUserQueryLocal(q);
-    var isAnalyticsQ = /\b(which|top\s*\d*|highest|lowest|pending\s*due|dues|jaipur|kota|ajmer|revenue|contribution|counselor|counsellor|conversion|sla|velocity|attendance|retention|certificate|placement|seriousness|anti[- ]?bluff|bluff|common\s*cost|benchmark|summary|brief)\b/i.test(q);
+    var isDiagnoseQ = /\b(\d{4}-\d{4,6}|branch.*(clos|reopen|working|open|mark)|bagru|screenshot|someone\s*else|third.?party|split\s*payment|cert|certificate|mismatch|should\s*be|showing|wrong\s*fee|pending\s*fee|hiring|opening|trainer\s*req)\b/i.test(q);
+    var isAnalyticsQ = !isDiagnoseQ && /\b(which|top\s*\d*|highest|lowest|pending\s*due|dues|jaipur|kota|ajmer|revenue|contribution|counselor|counsellor|conversion|sla|velocity|attendance|retention|placement|seriousness|anti[- ]?bluff|bluff|common\s*cost|benchmark|summary|brief)\b/i.test(q);
     var brainDrilldowns = null;
+    var diagnoseActions = null;
+
+    // v12.1.13 Live Role-Scoped Diagnostics Engine (/api/v12113/muse/diagnose)
+    if (isDiagnoseQ && typeof window.fetch === 'function') {
+      try {
+        var stD = window.STATE || {};
+        var effD = stD.previewEmail || stD.realEmail || stD.email || '';
+        var realD = stD.realEmail || stD.email || effD;
+        var vaD = stD.viewAsRole || '';
+        var dResp = await window.fetch('/api/v12113/muse/diagnose', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-samyak-user': effD, 'x-samyak-real-user': realD },
+          body: JSON.stringify({ query: q, email: effD, realEmail: realD, viewAsRole: vaD })
+        });
+        var dJson = dResp ? await dResp.json().catch(function () { return null; }) : null;
+        if (dJson && (dJson.answer || dJson.error)) {
+          localAns.title = dResp.status === 403 ? '🔒 Branch RBAC Guard (403)' : (dJson.title || '🩺 Live Diagnostics');
+          localAns.text = dResp.status === 403
+            ? dJson.error
+            : (uiState.voiceLang === 'hi-IN' && dJson.hindiAnswer ? dJson.hindiAnswer + '\n\n' + dJson.answer : dJson.answer);
+          localAns.intent = dJson.scenario || 'diagnose';
+          localAns.mood = dResp.status === 403 ? 'error_empathy' : 'speaking';
+          diagnoseActions = Array.isArray(dJson.actions) ? dJson.actions : null;
+        }
+      } catch (_eDiag) {}
+    }
 
     // v11.1.0 Samyak Brain Live Analytics Q&A (RBAC-scoped 4 PostgreSQL Materialized Views)
-    if (isAnalyticsQ && typeof window.fetch === 'function') {
+    if (!diagnoseActions && isAnalyticsQ && typeof window.fetch === 'function') {
       try {
         var stAuth = window.STATE || {};
         var effEm = stAuth.previewEmail || stAuth.realEmail || stAuth.email || '';
@@ -879,6 +910,7 @@
       text: localAns.text,
       route: localAns.route || null,
       drilldowns: brainDrilldowns,
+      diagnoseActions: diagnoseActions,
       showGuide: Boolean(localAns.showGuide),
       intent: localAns.intent,
       ts: Date.now()
@@ -887,7 +919,100 @@
     setMood(localAns.mood || 'speaking');
     playGentleChime(localAns.mood === 'error_empathy' ? 'error' : 'tap');
     renderDrawerBody();
+    speakMuseReplyV12113(localAns.text);
     return localAns;
+  }
+
+  function speakMuseReplyV12113(text) {
+    if (uiState.voiceMuted || !text || typeof window.speechSynthesis === 'undefined') return;
+    try {
+      window.speechSynthesis.cancel();
+      var u = new SpeechSynthesisUtterance(String(text).replace(/\s+/g, ' ').slice(0, 320));
+      u.lang = uiState.voiceLang || 'en-IN';
+      u.rate = 1.04;
+      u.onstart = function () { setMood('speaking'); };
+      u.onend = function () { if (uiState.mood === 'speaking') setMood('idle'); };
+      window.speechSynthesis.speak(u);
+    } catch (_eSp) {}
+  }
+
+  function startMuseVoiceInputV12113() {
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) {
+      uiState.messages.push({ role: 'muse', title: '🎤 Voice Mic Info', text: 'Your browser does not support Web Speech Recognition. Type your question below or use Chrome/Safari/Edge!' });
+      renderDrawerBody();
+      return;
+    }
+    try {
+      if (window.__smykMuseRecV12113) {
+        try { window.__smykMuseRecV12113.stop(); } catch (_eS) {}
+        window.__smykMuseRecV12113 = null;
+        uiState.voiceListening = false;
+        setMood('idle');
+        renderDrawerBody();
+        return;
+      }
+      var rec = new SR();
+      rec.lang = uiState.voiceLang || 'en-IN';
+      rec.interimResults = false;
+      rec.maxAlternatives = 1;
+      window.__smykMuseRecV12113 = rec;
+      uiState.voiceListening = true;
+      setMood('listening');
+      renderDrawerBody();
+      rec.onresult = function (ev) {
+        var spoken = ev.results && ev.results[0] && ev.results[0][0] ? ev.results[0][0].transcript : '';
+        uiState.voiceListening = false;
+        window.__smykMuseRecV12113 = null;
+        if (spoken && spoken.trim()) askMuse(spoken.trim());
+        else { setMood('idle'); renderDrawerBody(); }
+      };
+      rec.onerror = function () {
+        uiState.voiceListening = false;
+        window.__smykMuseRecV12113 = null;
+        setMood('idle');
+        renderDrawerBody();
+      };
+      rec.onend = function () {
+        uiState.voiceListening = false;
+        window.__smykMuseRecV12113 = null;
+      };
+      rec.start();
+    } catch (_eV) {
+      uiState.voiceListening = false;
+      setMood('idle');
+    }
+  }
+
+  function getRoleTop5PlaybooksV12113() {
+    var st = window.STATE || {};
+    var role = String(st.viewAsRole || (st.bootstrap && st.bootstrap.viewer && st.bootstrap.viewer.role) || st.role || '').toLowerCase();
+    var isHi = uiState.voiceLang === 'hi-IN';
+    if (role.includes('cmd') || role.includes('admin')) {
+      return [
+        { title: isHi ? '1. कार्यकारी पल्स और ब्रांच प्रदर्शन देखें' : '1. Review Executive Pulse & Brand-Owned (34)', steps: isHi ? 'Home → ⚡ Executive Pulse खोलें → 🏢 Brand-Owned (34) पर क्लिक करें' : 'Home → ⚡ Executive Pulse → Switch to 🏢 Brand-Owned (34)', tab: 'HOME', subTab: 'PULSE' },
+        { title: isHi ? '2. हेल्पडेस्क टिकट और SLA ट्रैक करें' : '2. Resolve Helpdesk Tickets & Overdue SLAs', steps: isHi ? 'Admin → 🎫 Tickets & Helpdesk खोलें → टिकट अपडेट करें' : 'Admin → 🎫 Tickets & Helpdesk → Update status or photo proof', tab: 'ADMIN', subTab: 'TICKETS_HELPDESK' },
+        { title: isHi ? '3. सभी ब्रांच स्टेटस (Active/Closed) बदलें' : '3. Mark Branch Active / Closed / Reopened', steps: isHi ? 'Franchise → All Branches & Status स्टूडियो खोलें' : 'Franchise → All Branches & Status Studio → Toggle status', tab: 'FRANCHISE', subTab: 'PARTNER_360' },
+        { title: isHi ? '4. लाइव शीट-PG ₹0.00 पैरिटी जाँचें' : '4. Verify 4-Table ₹0.00 Live Parity', steps: isHi ? 'Admin → ⚙️ System & Parity टैब देखें' : 'Admin → ⚙️ System & Parity → Check 0 Failed Outbox', tab: 'ADMIN', subTab: 'SYSTEM_PARITY' },
+        { title: isHi ? '5. 👑 MM प्राइवेट हब और डेलिगेशन ACL' : '5. Manage 👑 MM Executive Hub & ACL', steps: isHi ? 'शीर्ष बार से 👑 MM खोलें → 🔐 Access ACL चुनें' : 'Top Bar → 👑 MM → 🔐 Access ACL (Zahid, Rakesh, Shankar)', tab: 'HOME', subTab: 'PULSE' }
+      ];
+    }
+    if (role.includes('partner') || role.includes('franchise')) {
+      return [
+        { title: isHi ? '1. नई लीड जोड़ें और फॉलो-अप करें' : '1. Add & Follow Up Leads (<15m SLA)', steps: isHi ? 'Leads → 📥 Live Pipeline खोलें → + Quick Add' : 'Leads → 📥 Live Pipeline → Quick-Add & call within 15 min', tab: 'LEADS', subTab: 'PIPELINE' },
+        { title: isHi ? '2. नया एडमिशन और फीस रसीद दर्ज करें' : '2. Submit New Admission & Fee Form', steps: isHi ? 'Forms → New Admission फॉर्म भरें → सबमिट करें' : 'Forms → New Admission → Fill 6 fields & upload receipt', tab: 'FORMS', subTab: 'NEW_ADMISSION' },
+        { title: isHi ? '3. बकाया फीस (Due Fee) और Razorpay लिंक' : '3. Collect Due Fee via Razorpay QR / Receipt', steps: isHi ? 'Forms → Due Fee Receipt → Enrollment ID डालें' : 'Forms → Due Fee Receipt → Enter Enrollment ID & collect', tab: 'FORMS', subTab: 'DUE_FEE' },
+        { title: isHi ? '4. स्टूडेंट 360° और सर्टिफिकेट स्टेटस' : '4. Check Student 360° & Certificate Queue', steps: isHi ? 'Students → 🎓 Student 360° → सर्टिफिकेट टैब देखें' : 'Students → 🎓 Student 360° → Verify fees & certificates', tab: 'STUDENTS', subTab: 'DIRECTORY' },
+        { title: isHi ? '5. कोई भी समस्या हो तो टिकट बनाएं' : '5. Raise Support Ticket (with 🎤 Voice Mic)', steps: isHi ? 'Right Edge → Issue → Raise Ticket → 🎤 बोलकर लिखें' : 'Right Edge → Issue → Raise Ticket → Tap 🎤 Speak Issue', tab: 'ADMIN', actionType: 'ticket' }
+      ];
+    }
+    return [
+      { title: isHi ? '1. लाइव लीड पाइपलाइन (<15 मिनट कॉल)' : '1. Work Leads Live Pipeline (<15m Call SLA)', steps: isHi ? 'Leads → 📥 Live Pipeline → कॉल करें और स्टेज अपडेट करें' : 'Leads → 📥 Live Pipeline → Call lead & update Quick Stage', tab: 'LEADS', subTab: 'PIPELINE' },
+      { title: isHi ? '2. नया एडमिशन + रसीद अपलोड करें' : '2. Submit New Admission + Printed Receipt', steps: isHi ? 'Forms → New Admission → कैश के लिए रसीद फोटो अपलोड करें' : 'Forms → New Admission → Upload colored receipt (or verified Razorpay)', tab: 'FORMS', subTab: 'NEW_ADMISSION' },
+      { title: isHi ? '3. बकाया फीस और Razorpay QR भेजें' : '3. Collect Due Fee (Razorpay QR = No Receipt Photo)', steps: isHi ? 'Forms → Due Fee Receipt → Enrollment ID से तुरंत विवरण लाएँ' : 'Forms → Due Fee Receipt → Enter Enrollment ID → Send Razorpay QR', tab: 'FORMS', subTab: 'DUE_FEE' },
+      { title: isHi ? '4. छात्र 360° और सर्टिफिकेट अप्रूवल' : '4. Check Student 360° & Certificate Status', steps: isHi ? 'Students → 🎓 Student 360° → 🏅 Certificates & Placements' : 'Students → 🎓 Student 360° → 🏅 Certificates & Placements', tab: 'STUDENTS', subTab: 'CERTIFICATES' },
+      { title: isHi ? '5. बिजली/IT/वेबसाइट समस्या के लिए टिकट' : '5. Raise Infra/IT/Website Ticket (🎤 Mic)', steps: isHi ? 'Right Edge → Issue → Raise Ticket → श्रेणी चुनें और सबमिट करें' : 'Right Edge → Issue → Raise Ticket → Speak issue + attach photo', tab: 'ADMIN', actionType: 'ticket' }
+    ];
   }
 
   // ---------------------------------------------------------------------------
@@ -1107,8 +1232,10 @@
     } else {
       earsSvg =
         '<g class="smyk-muse-ears-grp">' +
-          '<path d="M32 42 Q28 18 51 29 Z" fill="url(#' + earGradId + ')"/>' +
-          '<path d="M96 42 Q100 18 77 29 Z" fill="url(#' + earGradId + ')"/>' +
+          '<path d="M32 42 Q26 14 51 28 Z" fill="url(#' + earGradId + ')"/>' +
+          '<path d="M96 42 Q102 14 77 28 Z" fill="url(#' + earGradId + ')"/>' +
+          '<path d="M28 74 Q16 86 30 100 Q38 92 38 78 Z" fill="url(#' + earGradId + ')" opacity="0.92"/>' +
+          '<path d="M100 74 Q112 86 98 100 Q90 92 90 78 Z" fill="url(#' + earGradId + ')" opacity="0.92"/>' +
         '</g>';
     }
 
@@ -1181,8 +1308,10 @@
       mouthSvg = '<path d="M57.5 70.5 Q64 65.5 70.5 70.5" fill="none" stroke="#475569" stroke-width="2.2" stroke-linecap="round"/>';
     } else if (mood === 'speaking' || mood === 'celebrate') {
       mouthSvg =
-        '<path d="M56 66 Q64 76.5 72 66 Z" fill="#FB7185"/>' +
-        '<path d="M59.5 70.5 Q64 74 68.5 70.5" fill="none" stroke="#FFE4E6" stroke-width="1.8" stroke-linecap="round"/>';
+        '<g class="smyk-muse-talk-mouth">' +
+          '<path d="M56 66 Q64 76.5 72 66 Z" fill="#FB7185"/>' +
+          '<path d="M59.5 70.5 Q64 74 68.5 70.5" fill="none" stroke="#FFE4E6" stroke-width="1.8" stroke-linecap="round"/>' +
+        '</g>';
     } else if (mood === 'thinking') {
       mouthSvg = '<ellipse cx="66" cy="69" rx="3.1" ry="2.4" fill="#FDA4AF"/>';
     } else if (mood === 'listening') {
@@ -1210,13 +1339,15 @@
         '<circle cx="64" cy="87" r="3.8" fill="#FDE047"/>';
     }
 
-    // Sculpted 3D Claymorphic Paws (ZERO outer strokes! Soft specular highlight + ambient occlusion)
+    // Sculpted 3D Claymorphic Paws with lively right-paw wave animation
     var pawsSvg =
       '<g class="smyk-muse-paws-grp">' +
         '<ellipse cx="44" cy="96" rx="8.8" ry="6.4" transform="rotate(-18 44 96)" fill="url(#' + bodyGradId + ')"/>' +
         '<ellipse cx="42" cy="94" rx="3.4" ry="1.8" transform="rotate(-18 42 94)" fill="#FFFFFF" opacity="0.65"/>' +
-        '<ellipse cx="84" cy="96" rx="8.8" ry="6.4" transform="rotate(18 84 96)" fill="url(#' + bodyGradId + ')"/>' +
-        '<ellipse cx="82" cy="94" rx="3.4" ry="1.8" transform="rotate(18 82 94)" fill="#FFFFFF" opacity="0.65"/>' +
+        '<g class="smyk-muse-wave-arm">' +
+          '<ellipse cx="86" cy="92" rx="8.8" ry="6.4" transform="rotate(-24 86 92)" fill="url(#' + bodyGradId + ')"/>' +
+          '<ellipse cx="84" cy="90" rx="3.4" ry="1.8" transform="rotate(-24 84 90)" fill="#FFFFFF" opacity="0.65"/>' +
+        '</g>' +
       '</g>';
 
     // Polished 3D State & Idle Props (ZERO flat cartoon strokes!)
@@ -1237,8 +1368,9 @@
         '</g>';
     } else if (mood === 'listening') {
       propSvg =
-        '<g class="smyk-muse-prop">' +
-          '<circle cx="64" cy="64" r="55" fill="none" stroke="' + skin.accent + '" stroke-width="2" stroke-dasharray="6 7" opacity="0.52"/>' +
+        '<g class="smyk-muse-prop smyk-muse-listen-ripple">' +
+          '<circle cx="64" cy="64" r="54" fill="none" stroke="' + skin.accent + '" stroke-width="2.4" stroke-dasharray="6 6" opacity="0.68"/>' +
+          '<circle cx="64" cy="64" r="60" fill="none" stroke="' + skin.accent + '" stroke-width="1.4" opacity="0.38"/>' +
         '</g>';
     } else if (mood === 'celebrate') {
       propSvg =
@@ -1283,7 +1415,7 @@
     var headTilt = mood === 'thinking' ? ' rotate(-7 64 60)' : (mood === 'error_empathy' ? ' rotate(4 64 60)' : '');
 
     return (
-      '<svg class="smyk-muse1080-svg" data-muse-3d="1" data-muse-version="v12.1.0" data-muse-zero-outline="1" viewBox="0 0 128 128" width="' + sz + '" height="' + sz + '" aria-hidden="true">' +
+      '<svg class="smyk-muse1080-svg" data-muse-3d="1" data-muse-live-3d="1" data-muse-skin="' + skin.id + '" data-muse-version="v12.1.0" data-muse-zero-outline="1" viewBox="0 0 128 128" width="' + sz + '" height="' + sz + '" aria-hidden="true">' +
         '<defs>' +
           '<radialGradient id="' + auraGradId + '" cx="50%" cy="50%" r="48%">' +
             '<stop offset="0%" stop-color="' + skin.accent + '" stop-opacity="0.22"/>' +
@@ -1374,7 +1506,7 @@
             '<ellipse cx="38" cy="66" rx="10" ry="5.8" fill="url(#' + blushGradId + ')"/>' +
             '<ellipse cx="90" cy="66" rx="10" ry="5.8" fill="url(#' + blushGradId + ')"/>' +
             browsSvg +
-            eyesSvg +
+            '<g class="smyk-muse-eye-open">' + eyesSvg + '</g>' +
             mouthSvg +
             detailSvg +
           '</g>' +
@@ -1463,6 +1595,10 @@
       '#smyk700AppleHeader',
       '#smyk1130MobileBottomNav',
       '#smyk1214MobileDock',
+      '#smyk1200WrapUpBanner',
+      '[id*="WrapUp"]',
+      '[id*="TeamView"]',
+      'button[data-action*="team-view"]',
       '.smyk1137-pager',
       '.pager700',
       '.pagination',
@@ -1639,8 +1775,18 @@
       '  background: linear-gradient(135deg, rgba(109,93,251,0.10), rgba(224,86,156,0.09)); border-bottom: 1px solid #E2DFD9;\n' +
       '}\n' +
       'html[data-theme="dark"] .smyk-muse1080-dhdr { border-bottom-color: #323542; }\n' +
-      '.smyk-muse1080-tabs { display: flex; gap: 4px; padding: 8px 10px; border-bottom: 1px solid #E2DFD9; background: #F4F2EE; }\n' +
-      'html[data-theme="dark"] .smyk-muse1080-tabs { background: #16171B; border-bottom-color: #323542; }\n' +
+      '.smyk-muse1080-tabs { display: flex; gap: 4px; padding: 8px 10px; border-top: 1px solid #E2DFD9; background: #F4F2EE; flex-shrink: 0; }\n' +
+      'html[data-theme="dark"] .smyk-muse1080-tabs { background: #16171B; border-top-color: #323542; }\n' +
+      '@keyframes smykMuseWaveArm { 0%,100% { transform: rotate(0deg); } 35% { transform: rotate(-16deg) translateY(-2px); } 65% { transform: rotate(8deg); } }\n' +
+      '@keyframes smykMuseTalkMouth { 0%,100% { transform: scaleY(1); } 50% { transform: scaleY(0.45); } }\n' +
+      '@keyframes smykMuseListenRipple { 0%,100% { opacity: 0.35; transform: scale(0.96); } 50% { opacity: 0.9; transform: scale(1.03); } }\n' +
+      '.smyk-muse-wave-arm { transform-origin: 84px 96px; animation: smykMuseWaveArm 2.8s ease-in-out infinite; }\n' +
+      '.smyk-muse-talk-mouth { transform-origin: 64px 68px; animation: smykMuseTalkMouth 0.28s ease-in-out infinite; }\n' +
+      '.smyk-muse-listen-ripple { transform-origin: 64px 64px; animation: smykMuseListenRipple 1.1s ease-in-out infinite; }\n' +
+      '.smyk-muse-eye-open { transform-origin: 64px 56px; transition: transform 0.12s ease; }\n' +
+      '#smykMuse1080Root.is-blinking .smyk-muse-eye-open, #smykMuseDrawerV1080.is-blinking .smyk-muse-eye-open { transform: scaleY(0.08); }\n' +
+      '.smyk-muse-voice-bar { display: flex; align-items: center; gap: 6px; padding: 8px 12px; border-bottom: 1px solid #E2DFD9; background: rgba(109,93,251,0.05); flex-wrap: wrap; }\n' +
+      'html[data-theme="dark"] .smyk-muse-voice-bar { border-bottom-color: #323542; background: rgba(109,93,251,0.12); }\n' +
       '.smyk-muse1080-tab {\n' +
       '  flex: 1; border: 1px solid transparent; background: transparent; color: #3F3F46; border-radius: 10px;\n' +
       '  padding: 6px 4px; font-size: 11.5px; font-weight: 700; cursor: pointer; min-height: 34px;\n' +
@@ -1754,22 +1900,23 @@
     }
   }
 
-  function buildPlushMuse3dHtml(sizePx, showAskPill) {
-    var sz = Number(sizePx || 50);
+  function buildPlushMuse3dHtml(sizePx, showAskPill, idPrefix) {
+    var sz = Number(sizePx || 64);
+    var sk = SKINS[prefs.skin] || SKINS.mochi_cloud;
     return (
-      '<span class="smyk-muse1217-img-wrap" data-muse-living="1" style="width:' + sz + 'px;height:' + sz + 'px;">' +
-        '<img src="/portal-cdn/v260/muse-3d.webp?v=12180" alt="Samyak Muse 3D" width="' + sz + '" height="' + sz + '" decoding="async" class="smyk-muse1217-img" style="width:' + sz + 'px;height:' + sz + 'px;" />' +
+      '<span class="smyk-muse1217-img-wrap" data-muse-living="1" data-muse-skin="' + sk.id + '" data-legacy-poster="' + LEGACY_MUSE_POSTER_URL + '" style="width:' + sz + 'px;height:' + sz + 'px;">' +
+        buildMascotSvg(sz, idPrefix || (showAskPill ? 'pod' : 'hero')) +
       '</span>' +
       '<span class="smyk-muse1217-shadow"></span>' +
-      (showAskPill ? '<span class="smyk-muse1217-ask-pill">Ask Muse</span>' : '')
+      (showAskPill ? '<span class="smyk-muse1217-ask-pill">' + sk.emoji + ' Ask Muse</span>' : '')
     );
   }
 
   function refreshMascotVisual() {
     var slot = document.getElementById('smykMuse1080SvgSlot');
-    if (slot) slot.innerHTML = buildPlushMuse3dHtml(64, true);
+    if (slot) slot.innerHTML = buildPlushMuse3dHtml(64, true, 'pod');
     var portraitSlot = document.getElementById('smykMuse1080PortraitSvg');
-    if (portraitSlot) portraitSlot.innerHTML = buildPlushMuse3dHtml(128, false);
+    if (portraitSlot) portraitSlot.innerHTML = buildPlushMuse3dHtml(128, false, 'hero');
     var act = IDLE_ACTIVITIES[uiState.activityIdx % IDLE_ACTIVITIES.length];
     var moodLabels = {
       idle: act.icon + ' ' + act.label,
@@ -1809,25 +1956,16 @@
       var snap = observer.getSnapshot();
       var html =
         '<div class="smyk-muse1080-chips">' +
-          '<button type="button" class="smyk-muse1080-chip" data-q="Which Jaipur branch has the highest pending dues this week?">📊 Jaipur highest dues?</button>' +
-          '<button type="button" class="smyk-muse1080-chip" data-q="Top 3 counselors by conversion today?">🏆 Top 3 counselors?</button>' +
-          '<button type="button" class="smyk-muse1080-chip" data-q="Where is Due Receipt?">📍 Where is...?</button>' +
-          '<button type="button" class="smyk-muse1080-chip" data-q="How do I submit Admission with Colored Receipt?">💡 How do I...?</button>' +
-          '<button type="button" class="smyk-muse1080-chip" data-q="Why isn\'t this happening?">🔍 Why isn\'t this happening?</button>' +
-          '<button type="button" class="smyk-muse1080-chip" data-q="Why this error?">🩺 Why this error? (' + snap.errorCount + ')</button>' +
-          '<button type="button" class="smyk-muse1080-chip" data-q="Complete this task with me">🤝 Complete task with me</button>' +
-        '</div>' +
-        '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
-          '<button type="button" class="smyk-muse1080-cta soft" data-bridge="howto">🧭 How To / Where</button>' +
-          '<button type="button" class="smyk-muse1080-cta soft" data-bridge="voice_issue">🎙️ Voice Issue</button>' +
-          '<button type="button" class="smyk-muse1080-cta soft" data-bridge="talk">💬 Talk</button>' +
-          '<button type="button" class="smyk-muse1080-cta soft" data-bridge="learn">🎭 Learn Roleplay</button>' +
-          '<button type="button" class="smyk-muse1080-cta soft" data-bridge="teach">💡 Teach AI</button>' +
-          '<button type="button" class="smyk-muse1080-cta soft" data-bridge="guide">🎬 Watch UI Guide</button>' +
+          '<button type="button" class="smyk-muse1080-chip" data-q="Check certificate status for 2604-21674">🏅 Cert 2604-21674?</button>' +
+          '<button type="button" class="smyk-muse1080-chip" data-q="Due fee screenshot in someone else name or split payment">💳 3rd-Party/Split Pay?</button>' +
+          '<button type="button" class="smyk-muse1080-chip" data-q="Pending fee mismatch showing wrong due for 2604-21674">💰 Fee Mismatch?</button>' +
+          '<button type="button" class="smyk-muse1080-chip" data-q="Jaipur Bagru branch mark closed or working">🏢 Branch Status?</button>' +
+          '<button type="button" class="smyk-muse1080-chip" data-q="Hiring manager missing opening">🧑‍💼 Hiring Opening?</button>' +
+          '<button type="button" class="smyk-muse1080-chip" data-q="Why this error?">🩺 Error Doctor (' + snap.errorCount + ')</button>' +
         '</div>';
 
       if (uiState.messages.length === 0) {
-        html += '<div class="smyk-muse1080-msg muse"><strong>Hi! I\'m ' + escHtml(prefs.nickname) + ' ✨</strong>\nActive screen: <b>' + escHtml(snap.activeTab) + '</b> · Errors spotted: <b>' + snap.errorCount + '</b>.\nTap any chip above or ask me anything!</div>';
+        html += '<div class="smyk-muse1080-msg muse"><strong>Hi! I\'m ' + escHtml(prefs.nickname) + ' ✨</strong>\nActive screen: <b>' + escHtml(snap.activeTab) + '</b> · Errors spotted: <b>' + snap.errorCount + '</b>.\nTap 🎤 Speak or ask anything (e.g. an Enrollment ID, Due Fee rule, or Branch Status)!</div>';
       } else {
         for (var m = 0; m < uiState.messages.length; m++) {
           var msg = uiState.messages[m];
@@ -1837,16 +1975,27 @@
             html += '<div class="smyk-muse1080-msg muse">' +
               (msg.title ? '<div style="font-weight:800;margin-bottom:4px;">' + escHtml(msg.title) + '</div>' : '') +
               '<div>' + escHtml(msg.text) + '</div>';
-            if (msg.route || msg.showGuide || (Array.isArray(msg.drilldowns) && msg.drilldowns.length)) {
+            var hasDiagActs = Array.isArray(msg.diagnoseActions) && msg.diagnoseActions.length > 0;
+            if (hasDiagActs || msg.route || msg.showGuide || (Array.isArray(msg.drilldowns) && msg.drilldowns.length)) {
               html += '<div class="smyk-muse1080-cta-row">';
+              if (hasDiagActs) {
+                for (var da = 0; da < msg.diagnoseActions.length; da++) {
+                  var actObj = msg.diagnoseActions[da];
+                  if (actObj.type === 'ticket') {
+                    html += '<button type="button" class="smyk-muse1080-cta" data-diag-ticket-cat="' + escHtml(actObj.category || 'other') + '" data-diag-ticket-title="' + escHtml(actObj.title || '') + '" data-diag-ticket-desc="' + escHtml(actObj.description || '') + '">' + escHtml(actObj.label || '🎫 Raise Ticket') + '</button>';
+                  } else {
+                    html += '<button type="button" class="smyk-muse1080-cta" data-take-tab="' + escHtml(actObj.tab || 'HOME') + '" data-take-sel="' + escHtml(actObj.selector || '') + '" data-take-lbl="' + escHtml(actObj.label || actObj.tab || 'Open') + '" data-take-sub="' + escHtml(actObj.subTab || '') + '">' + escHtml(actObj.label || 'Take Me There →') + '</button>';
+                  }
+                }
+              }
               if (Array.isArray(msg.drilldowns) && msg.drilldowns.length) {
                 for (var dd = 0; dd < msg.drilldowns.length; dd++) {
                   var drItem = msg.drilldowns[dd];
                   html += '<button type="button" class="smyk-muse1080-cta" data-brain-tab="' + escHtml(drItem.tab || '') + '" data-brain-sub="' + escHtml(drItem.subTab || '') + '" data-brain-fn="' + escHtml(drItem.fn || '') + '">' + escHtml(drItem.label || 'Open →') + '</button>';
                 }
               }
-              if (msg.route) {
-                html += '<button type="button" class="smyk-muse1080-cta" data-take-tab="' + escHtml(msg.route.tab) + '" data-take-sel="' + escHtml(msg.route.selector || '') + '" data-take-lbl="' + escHtml(msg.route.title || msg.route.tab) + '">📍 Take Me There</button>';
+              if (!hasDiagActs && msg.route) {
+                html += '<button type="button" class="smyk-muse1080-cta" data-take-tab="' + escHtml(msg.route.tab) + '" data-take-sel="' + escHtml(msg.route.selector || '') + '" data-take-lbl="' + escHtml(msg.route.title || msg.route.tab) + '">📍 Take Me There →</button>';
               }
               if (msg.showGuide) {
                 html += '<button type="button" class="smyk-muse1080-cta soft" data-watch-guide="' + escHtml((msg.route && msg.route.guideId) || 'admission_colored_receipt') + '">🎬 Watch UI Guide</button>';
@@ -1859,6 +2008,36 @@
       }
       body.innerHTML = html;
       body.scrollTop = body.scrollHeight;
+      var spBtn = document.getElementById('smykMuseVoiceMicBtn');
+      var lgBtn = document.getElementById('smykMuseVoiceLangBtn');
+      var mtBtn = document.getElementById('smykMuseVoiceMuteBtn');
+      if (spBtn) spBtn.textContent = uiState.voiceListening ? '🔴 Listening...' : '🎤 Speak';
+      if (lgBtn) lgBtn.textContent = uiState.voiceLang === 'hi-IN' ? '🇮🇳 हिंदी' : '🇬🇧 EN';
+      if (mtBtn) mtBtn.textContent = uiState.voiceMuted ? '🔇 Muted' : '🔊 Voice';
+      return;
+    }
+
+    if (uiState.activeDrawerTab === 'guides') {
+      var playbooks = getRoleTop5PlaybooksV12113();
+      var gh =
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">' +
+          '<span style="font-weight:800;">🧭 Top 5 Daily Playbooks (' + (uiState.voiceLang === 'hi-IN' ? 'हिंदी' : 'English') + ')</span>' +
+          '<button type="button" class="smyk-muse1080-chip" id="smykMuseGuidesLangSwap">' + (uiState.voiceLang === 'hi-IN' ? 'Switch to EN' : 'हिंदी में देखें') + '</button>' +
+        '</div>';
+      for (var gp = 0; gp < playbooks.length; gp++) {
+        var pb = playbooks[gp];
+        gh +=
+          '<div style="padding:10px 12px;border:1px solid #E2DFD9;border-radius:12px;display:flex;flex-direction:column;gap:5px;">' +
+            '<div style="font-weight:800;font-size:12.8px;">' + escHtml(pb.title) + '</div>' +
+            '<div style="font-size:11.8px;opacity:0.82;">' + escHtml(pb.steps) + '</div>' +
+            '<div>' +
+              (pb.actionType === 'ticket'
+                ? '<button type="button" class="smyk-muse1080-cta" data-diag-ticket-cat="other" data-diag-ticket-title="" data-diag-ticket-desc="">🎫 Open Raise Ticket →</button>'
+                : '<button type="button" class="smyk-muse1080-cta" data-take-tab="' + escHtml(pb.tab) + '" data-take-sub="' + escHtml(pb.subTab || '') + '" data-take-lbl="' + escHtml(pb.title) + '">📍 Take Me There →</button>') +
+            '</div>' +
+          '</div>';
+      }
+      body.innerHTML = gh;
       return;
     }
 
@@ -2008,21 +2187,28 @@
         '<div id="smykMuse1080PortraitSvg" style="width:128px;height:128px;flex-shrink:0;display:flex;align-items:center;justify-content:center;"></div>' +
         '<div class="smyk-muse1080-portrait-meta">' +
           '<div style="font-weight:800;font-size:13.5px;">' + escHtml(prefs.nickname) + '</div>' +
-          '<div style="font-size:11.5px;opacity:0.78;">Your 3D Portal Guide &amp; Error Doctor</div>' +
+          '<div style="font-size:11.5px;opacity:0.78;">Unified 3D Portal Guide &amp; Live Diagnostics</div>' +
           '<div id="smykMuse1080PortraitMood" class="smyk-muse1080-mood-pill">☕ Ready to help</div>' +
         '</div>' +
       '</div>' +
-      '<div class="smyk-muse1080-tabs">' +
-        '<button type="button" class="smyk-muse1080-tab active" data-dtab="ask">Ask &amp; Doctor</button>' +
-        '<button type="button" class="smyk-muse1080-tab" data-dtab="today">Today</button>' +
-        '<button type="button" class="smyk-muse1080-tab" data-dtab="reminders">Reminders</button>' +
-        '<button type="button" class="smyk-muse1080-tab" data-dtab="customize">Skins</button>' +
+      '<div id="smykMuseVoiceBarV12113" class="smyk-muse-voice-bar">' +
+        '<button type="button" id="smykMuseVoiceMicBtn" class="smyk-muse1080-cta">🎤 Speak</button>' +
+        '<button type="button" id="smykMuseVoiceLangBtn" class="smyk-muse1080-cta soft">🇬🇧 EN</button>' +
+        '<button type="button" id="smykMuseVoiceMuteBtn" class="smyk-muse1080-cta soft">🔊 Voice</button>' +
+        '<button type="button" class="smyk-muse1080-cta soft" data-bridge="howto">🧭 How To</button>' +
+        '<button type="button" class="smyk-muse1080-cta soft" data-bridge="voice_issue">🎙️ Voice Issue</button>' +
       '</div>' +
       '<div id="smykMuse1080DrawerBody" class="smyk-muse1080-body"></div>' +
       '<form id="smykMuse1080DrawerFoot" class="smyk-muse1080-foot">' +
-        '<input id="smykMuse1080AskInput" class="smyk-muse1080-in" placeholder="Ask Where is, How do I, Why this error..." autocomplete="off" />' +
+        '<input id="smykMuse1080AskInput" class="smyk-muse1080-in" placeholder="Ask or enter Enrollment ID (e.g. 2604-21674)..." autocomplete="off" />' +
         '<button type="submit" class="smyk-muse1080-cta">Send</button>' +
-      '</form>';
+      '</form>' +
+      '<div id="smykMuseBottomTabBarV12113" class="smyk-muse1080-tabs" data-muse-bottom-tabs="1">' +
+        '<button type="button" class="smyk-muse1080-tab active" data-dtab="ask">🎤 Ask &amp; Voice</button>' +
+        '<button type="button" class="smyk-muse1080-tab" data-dtab="guides">🧭 Guides 1-2-3</button>' +
+        '<button type="button" class="smyk-muse1080-tab" data-dtab="today">📅 Today</button>' +
+        '<button type="button" class="smyk-muse1080-tab" data-dtab="customize">🎨 Skins</button>' +
+      '</div>';
     document.body.appendChild(drawer);
 
     // Drag-to-snap on mascot pod
@@ -2057,6 +2243,7 @@
         persistPrefs();
         playGentleChime('tap');
       } else {
+        uiState.lastPointerOpenTs = Date.now();
         pod.classList.remove('is-hopping');
         void pod.offsetWidth;
         pod.classList.add('is-hopping');
@@ -2065,6 +2252,12 @@
         else openDrawer();
       }
     });
+    // Keyboard / programmatic .click() support without double-toggling after pointerup
+    pod.addEventListener('click', function () {
+      if (uiState.dragMoved || (Date.now() - (uiState.lastPointerOpenTs || 0)) < 350) return;
+      if (uiState.drawerOpen) closeDrawer();
+      else openDrawer();
+    });
 
     document.getElementById('smykMuse1080CloseBtn').addEventListener('click', closeDrawer);
 
@@ -2072,6 +2265,33 @@
       var target = ev.target && ev.target.closest ? ev.target.closest('button, input') : null;
       if (!target) return;
 
+      if (target.id === 'smykMuseVoiceMicBtn') {
+        startMuseVoiceInputV12113();
+        return;
+      }
+      if (target.id === 'smykMuseVoiceLangBtn' || target.id === 'smykMuseGuidesLangSwap') {
+        uiState.voiceLang = uiState.voiceLang === 'hi-IN' ? 'en-IN' : 'hi-IN';
+        renderDrawerBody();
+        return;
+      }
+      if (target.id === 'smykMuseVoiceMuteBtn') {
+        uiState.voiceMuted = !uiState.voiceMuted;
+        if (uiState.voiceMuted && window.speechSynthesis) try { window.speechSynthesis.cancel(); } catch (_e) {}
+        renderDrawerBody();
+        return;
+      }
+      if (target.hasAttribute('data-diag-ticket-cat')) {
+        var prefillTkt = {
+          category: target.getAttribute('data-diag-ticket-cat') || 'other',
+          title: target.getAttribute('data-diag-ticket-title') || '',
+          description: target.getAttribute('data-diag-ticket-desc') || ''
+        };
+        closeDrawer();
+        if (typeof window.openHelpdeskTicketsDrawerV1219 === 'function') {
+          window.openHelpdeskTicketsDrawerV1219('raise', prefillTkt);
+        }
+        return;
+      }
       if (target.hasAttribute('data-dtab')) {
         uiState.activeDrawerTab = target.getAttribute('data-dtab');
         renderDrawerBody();
@@ -2245,11 +2465,14 @@
       setTimeout(function () {
         if (!document.hidden && !prefersReducedMotion() && uiState.mood !== 'celebrate' && uiState.mood !== 'error_empathy') {
           var rEl = document.getElementById('smykMuse1080Root');
+          var dEl = document.getElementById('smykMuseDrawerV1080');
           uiState.blinking = true;
           if (rEl && rEl.classList) rEl.classList.add('is-blinking');
+          if (dEl && dEl.classList) dEl.classList.add('is-blinking');
           setTimeout(function () {
             uiState.blinking = false;
             if (rEl && rEl.classList) rEl.classList.remove('is-blinking');
+            if (dEl && dEl.classList) dEl.classList.remove('is-blinking');
           }, 160);
         }
         scheduleNaturalBlinkV1210();
@@ -2315,6 +2538,8 @@
     setMood: setMood,
     getMood: function () { return uiState.mood; },
     triggerCelebrate: triggerCelebrate,
+    open: openDrawer,
+    close: closeDrawer,
     openDrawer: openDrawer,
     closeDrawer: closeDrawer,
     ask: askMuse,

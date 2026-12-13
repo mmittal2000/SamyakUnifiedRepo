@@ -175,15 +175,21 @@
     document.head.appendChild(st);
   }
 
-  function openHelpdeskTicketsDrawerV1219(initialTab) {
+  function openHelpdeskTicketsDrawerV1219(initialTab, prefill) {
     injectHelpdeskStylesV1219();
     const existing = document.getElementById('smyk1219HelpdeskBackdrop');
     if (existing) existing.remove();
 
     const ctx = getAuthCtxV1219();
+    const pf = (prefill && typeof prefill === 'object') ? prefill : {};
     let activeTab = initialTab === 'list' ? 'list' : 'raise';
-    let selectedCategory = 'infra_bills';
-    let selectedUrgency = 'normal_48h';
+    let selectedCategory = cleanStr(pf.category) || 'infra_bills';
+    let selectedUrgency = cleanStr(pf.urgency) || 'normal_48h';
+    let draftTitle = cleanStr(pf.title || '');
+    let draftDesc = cleanStr(pf.description || '');
+    let voiceLang = 'en-IN';
+    let voiceRec = null;
+    let isDictating = false;
     let compressedPhotoDataUrl = '';
     let activeStatusFilter = 'ALL';
 
@@ -255,7 +261,7 @@
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;">
             <div>
               <label style="font-size:12px;font-weight:800;display:block;margin-bottom:4px;">3. Issue Headline *</label>
-              <input id="smyk1219Title" class="smyk1219-inp" required minlength="3" maxlength="180" placeholder="e.g. Lab-2 AC not cooling / Electricity bill due" />
+              <input id="smyk1219Title" class="smyk1219-inp" required minlength="3" maxlength="180" value="${escHtml(draftTitle)}" placeholder="e.g. Lab-2 AC not cooling / Website page error" />
             </div>
             <div>
               <label style="font-size:12px;font-weight:800;display:block;margin-bottom:4px;">Branch</label>
@@ -277,8 +283,15 @@
           ` : ''}
 
           <div>
-            <label style="font-size:12px;font-weight:800;display:block;margin-bottom:4px;">Details / Room / Asset Info</label>
-            <textarea id="smyk1219Desc" class="smyk1219-ta" rows="2" placeholder="Add exact room, PC #, bill number, or steps to reproduce..."></textarea>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:5px;">
+              <label style="font-size:12px;font-weight:800;">Details / Room / Asset / Website URL</label>
+              <div style="display:flex;gap:6px;align-items:center;">
+                <button type="button" id="smyk1219VoiceMicBtn" class="smyk1219-btn ${isDictating ? 'smyk1219-btn-warn' : 'smyk1219-btn-pri'}" style="min-height:34px;padding:5px 11px;font-size:12px;" data-ticket-mic="1">${isDictating ? '🔴 Listening... Stop' : '🎤 Speak Issue (EN/HI)'}</button>
+                <button type="button" id="smyk1219VoiceLangBtn" class="smyk1219-btn smyk1219-btn-ghost" style="min-height:34px;padding:5px 10px;font-size:11.5px;">${voiceLang === 'hi-IN' ? '🇮🇳 हिंदी' : '🇬🇧 EN'}</button>
+              </div>
+            </div>
+            <textarea id="smyk1219Desc" class="smyk1219-ta" rows="3" placeholder="Speak with 🎤 mic or type exact room, PC #, bill number, or website page issue...">${escHtml(draftDesc)}</textarea>
+            <div id="smyk1219MicHint" style="font-size:11px;color:var(--text-secondary,#4B5563);margin-top:3px;">${isDictating ? '🎙️ Listening live — speak clearly in English or Hindi...' : 'Tip: Tap 🎤 Speak Issue to dictate hands-free without typing.'}</div>
           </div>
 
           <div>
@@ -304,11 +317,98 @@
       `;
 
       body.querySelectorAll('.smyk1219-cat-pill').forEach((btn) => {
-        btn.addEventListener('click', () => { selectedCategory = btn.getAttribute('data-cat'); renderRaiseForm(); });
+        btn.addEventListener('click', () => {
+          draftTitle = cleanStr((document.getElementById('smyk1219Title') || {}).value || draftTitle);
+          draftDesc = cleanStr((document.getElementById('smyk1219Desc') || {}).value || draftDesc);
+          selectedCategory = btn.getAttribute('data-cat');
+          renderRaiseForm();
+        });
       });
       body.querySelectorAll('.smyk1219-urg-pill').forEach((btn) => {
-        btn.addEventListener('click', () => { selectedUrgency = btn.getAttribute('data-urg'); renderRaiseForm(); });
+        btn.addEventListener('click', () => {
+          draftTitle = cleanStr((document.getElementById('smyk1219Title') || {}).value || draftTitle);
+          draftDesc = cleanStr((document.getElementById('smyk1219Desc') || {}).value || draftDesc);
+          selectedUrgency = btn.getAttribute('data-urg');
+          renderRaiseForm();
+        });
       });
+
+      const micLangBtn = document.getElementById('smyk1219VoiceLangBtn');
+      if (micLangBtn) {
+        micLangBtn.addEventListener('click', () => {
+          draftTitle = cleanStr((document.getElementById('smyk1219Title') || {}).value || draftTitle);
+          draftDesc = cleanStr((document.getElementById('smyk1219Desc') || {}).value || draftDesc);
+          voiceLang = voiceLang === 'hi-IN' ? 'en-IN' : 'hi-IN';
+          renderRaiseForm();
+        });
+      }
+      const micBtn = document.getElementById('smyk1219VoiceMicBtn');
+      if (micBtn) {
+        micBtn.addEventListener('click', () => {
+          const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+          const hintEl = document.getElementById('smyk1219MicHint');
+          if (!SR) {
+            if (hintEl) hintEl.textContent = '⚠️ Voice dictation requires Chrome, Edge, or Safari with microphone permission.';
+            showToastV1219('Mic Unavailable', 'Use Chrome/Edge/Safari for 🎤 hands-free dictation.', true);
+            return;
+          }
+          if (isDictating && voiceRec) {
+            try { voiceRec.stop(); } catch (_e) {}
+            isDictating = false;
+            voiceRec = null;
+            draftTitle = cleanStr((document.getElementById('smyk1219Title') || {}).value || draftTitle);
+            draftDesc = cleanStr((document.getElementById('smyk1219Desc') || {}).value || draftDesc);
+            renderRaiseForm();
+            return;
+          }
+          try {
+            voiceRec = new SR();
+            voiceRec.lang = voiceLang;
+            voiceRec.interimResults = true;
+            voiceRec.continuous = false;
+            isDictating = true;
+            micBtn.textContent = '🔴 Listening... Stop';
+            micBtn.className = 'smyk1219-btn smyk1219-btn-warn';
+            if (hintEl) hintEl.textContent = `🎙️ Listening (${voiceLang})... speak your issue now!`;
+            const baseDesc = cleanStr((document.getElementById('smyk1219Desc') || {}).value);
+            voiceRec.onresult = (ev) => {
+              let spoken = '';
+              for (let i = 0; i < ev.results.length; i++) {
+                spoken += (ev.results[i][0] && ev.results[i][0].transcript ? ev.results[i][0].transcript : '') + ' ';
+              }
+              spoken = spoken.trim();
+              const descEl = document.getElementById('smyk1219Desc');
+              const titleEl = document.getElementById('smyk1219Title');
+              if (descEl && spoken) {
+                descEl.value = baseDesc ? (baseDesc + ' ' + spoken) : spoken;
+                draftDesc = descEl.value;
+              }
+              if (titleEl && !cleanStr(titleEl.value) && spoken) {
+                titleEl.value = spoken.slice(0, 80);
+                draftTitle = titleEl.value;
+              }
+            };
+            voiceRec.onerror = () => {
+              isDictating = false;
+              voiceRec = null;
+              if (hintEl) hintEl.textContent = '⚠️ Could not hear audio — check mic permission and tap 🎤 again.';
+              micBtn.textContent = '🎤 Speak Issue (EN/HI)';
+              micBtn.className = 'smyk1219-btn smyk1219-btn-pri';
+            };
+            voiceRec.onend = () => {
+              isDictating = false;
+              voiceRec = null;
+              micBtn.textContent = '🎤 Speak Issue (EN/HI)';
+              micBtn.className = 'smyk1219-btn smyk1219-btn-pri';
+              if (hintEl) hintEl.textContent = '✅ Voice transcribed into Description — attach a photo or tap Raise Ticket!';
+            };
+            voiceRec.start();
+          } catch (_eMic) {
+            isDictating = false;
+            voiceRec = null;
+          }
+        });
+      }
 
       async function handleFilePick(ev) {
         const f = ev.target && ev.target.files && ev.target.files[0];

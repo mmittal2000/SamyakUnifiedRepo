@@ -20844,6 +20844,62 @@ class SanityRunner:
             ms_js,
         )
 
+    def run_gate_132_v12113_capstone_muse3d_clickoutside_diagnose_mic(self):
+        """Gate 132 (v12.1.13 Capstone): Dead CDN Purge, Universal Click-Outside & Esc, Live Animated 3D Muse (4 Skins + Bottom Tabs), /api/v12113/muse/diagnose (5 Scenarios + 403) & In-Ticket Mic."""
+        print("\n--- [GATE 132] v12.1.13 Capstone: Purge, Click-Outside, Live 3D Muse, Diagnostics & In-Ticket Mic ---")
+
+        # 132A: Live HTML Boot Script Reduction + Live Animated 3D Muse + Click-Outside Controller + In-Ticket Mic CDN
+        st_h, _, b_h, ms_h = self.http_get("/")
+        html_s = (b_h or b"").decode("utf-8", errors="ignore")
+        eager_cnt = len(re.findall(r'<script[^>]+src="', html_s))
+        st_m, _, b_m, ms_m = self.http_get("/portal-cdn/v260/samyak_muse_companion_v1080.js?v=12113&b=12113")
+        muse_s = (b_m or b"").decode("utf-8", errors="ignore")
+        st_p, _, b_p, ms_p = self.http_get("/portal-cdn/v260/samyak-v12111-subtab-isolation-polish.js?v=12111&b=12113")
+        pol_s = (b_p or b"").decode("utf-8", errors="ignore")
+        st_t, _, b_t, ms_t = self.http_get("/portal-cdn/v260/samyak-v1219-helpdesk-tickets.js?v=12113&b=12113")
+        tkt_s = (b_t or b"").decode("utf-8", errors="ignore")
+        g132a_ok = (
+            st_h == 200 and eager_cnt <= 18 and "samyak-lazy-module" in html_s
+            and st_m == 200 and '<img src="/portal-cdn/v260/muse-3d.webp' not in muse_s and 'data-muse-bottom-tabs="1"' in muse_s and "smyk-muse-wave-arm" in muse_s
+            and st_p == 200 and "SamyakOverlayControllerV12113" in pol_s
+            and st_t == 200 and "smyk1219VoiceMicBtn" in tkt_s and "Speak Issue (EN/HI)" in tkt_s
+        )
+        self.record(
+            "G132A-V12113-PURGE-LIVE-MUSE-CLICKOUTSIDE-MIC-ASSETS",
+            "Live Boot Scripts Reduced (<=18), Animated 3D Muse (No Static Img Override, Bottom Tabs), Click-Outside Controller & In-Ticket Mic",
+            g132a_ok,
+            f"eagerScripts={eager_cnt}, muse={st_m}, overlayCtrl={st_p}, ticketMic={st_t}",
+            ms_h + ms_m + ms_p + ms_t,
+        )
+
+        # 132B: Live /api/v12113/muse/diagnose — Real Enrollment 2604-21674 (Pooja Leuva -> BranchApproved, ₹0 Due) + Cross-Branch 403 Wall!
+        st_d1, _, b_d1, ms_d1 = self.http_post_json("/api/v12113/muse/diagnose", {
+            "email": CMD_EMAIL, "realEmail": CMD_EMAIL, "query": "Certificate missing for 2604-21674"
+        })
+        j_d1 = json.loads((b_d1 or b"{}").decode("utf-8", errors="ignore")) if b_d1 else {}
+        st_d2, _, b_d2, ms_d2 = self.http_post_json("/api/v12113/muse/diagnose", {
+            "email": "rakhi.sharma.samyak@gmail.com", "realEmail": "rakhi.sharma.samyak@gmail.com", "query": "Certificate missing for 2604-21674"
+        }, allow_http_error=True)
+        txt_d2 = (b_d2 or b"").decode("utf-8", errors="ignore")
+        st_d3, _, b_d3, ms_d3 = self.http_post_json("/api/v12113/muse/diagnose", {
+            "email": "rakhi.sharma.samyak@gmail.com", "realEmail": "rakhi.sharma.samyak@gmail.com", "query": "Due fee screenshot in someone else name split payment"
+        })
+        j_d3 = json.loads((b_d3 or b"{}").decode("utf-8", errors="ignore")) if b_d3 else {}
+        g132b_ok = (
+            st_d1 == 200 and j_d1.get("ok") is True and "Pooja Leuva" in str(j_d1.get("answer") or "")
+            and "BranchApproved" in str(j_d1.get("answer") or "")
+            and int((j_d1.get("liveData") or {}).get("pendingDue") or 0) == 0
+            and st_d2 == 403 and "Pooja Leuva" not in txt_d2
+            and st_d3 == 200 and j_d3.get("scenario") == "DUE_SCREENSHOT_SPLIT_PAYMENT"
+        )
+        self.record(
+            "G132B-V12113-LIVE-MUSE-DIAGNOSE-AND-403-WALL",
+            "Live /api/v12113/muse/diagnose: 2604-21674 (Pooja Leuva BranchApproved ₹0 Due), Counselor Cross-Branch 403 & Split-Payment Rule",
+            g132b_ok,
+            f"cmd2604={st_d1}(due={(j_d1.get('liveData') or {}).get('pendingDue')}), crossBranchCns={st_d2}, splitPay={st_d3}",
+            ms_d1 + ms_d2 + ms_d3,
+        )
+
     def print_summary_and_exit(self):
         total = len(self.results)
         passed = sum(1 for r in self.results if r["ok"])
@@ -20917,10 +20973,11 @@ def main():
     ap.add_argument("--gate129-only", action="store_true", help="Run Gate 129 (v12.1.11 Single-Workspace Isolation, 1-2 Screen Sub-Tabs, Mobile Dock & Hover Dock) live checks only")
     ap.add_argument("--gate130-only", action="store_true", help="Run Gate 130 (P0-SPEED v12.1.12 Speed Turbocharge, Hot Cache, PG Indexes & Transparent Favicons) live checks only")
     ap.add_argument("--gate131-only", action="store_true", help="Run Gate 131 (v12.1.12 '👑 MM' 10-Subtab Hub & Strict Delegation RBAC) live checks only")
+    ap.add_argument("--gate132-only", action="store_true", help="Run Gate 132 (v12.1.13 Capstone: Purge, Click-Outside, Live 3D Muse, Diagnostics & In-Ticket Mic) live checks only")
     args = ap.parse_args()
 
     run_local = args.local or args.all
-    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate93_only) and (not args.gate94_only) and (not args.gate95_only) and (not args.gate96_only) and (not args.gate97_only) and (not args.gate98_only) and (not args.gate99_only) and (not args.gate102_only) and (not args.gate102b_only) and (not args.gate102c_only) and (not args.gate103b_only) and (not args.gate104_only) and (not args.gate104b_only) and (not args.gate105_only) and (not args.gate106_only) and (not args.gate108_only) and (not args.gate109_only) and (not args.gate110_only) and (not args.gate111_only) and (not args.gate112_only) and (not args.gate114_only) and (not args.gate115_only) and (not args.gate116_only) and (not args.gate118_only) and (not args.gate119_only) and (not args.gate120_only) and (not args.gate121_only) and (not args.gate122_only) and (not args.gate123_only) and (not args.gate124_only) and (not args.gate125_only) and (not args.gate126_only) and (not args.gate127_only) and (not args.gate128_only) and (not args.gate129_only) and (not args.gate130_only) and (not args.gate131_only)
+    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate93_only) and (not args.gate94_only) and (not args.gate95_only) and (not args.gate96_only) and (not args.gate97_only) and (not args.gate98_only) and (not args.gate99_only) and (not args.gate102_only) and (not args.gate102b_only) and (not args.gate102c_only) and (not args.gate103b_only) and (not args.gate104_only) and (not args.gate104b_only) and (not args.gate105_only) and (not args.gate106_only) and (not args.gate108_only) and (not args.gate109_only) and (not args.gate110_only) and (not args.gate111_only) and (not args.gate112_only) and (not args.gate114_only) and (not args.gate115_only) and (not args.gate116_only) and (not args.gate118_only) and (not args.gate119_only) and (not args.gate120_only) and (not args.gate121_only) and (not args.gate122_only) and (not args.gate123_only) and (not args.gate124_only) and (not args.gate125_only) and (not args.gate126_only) and (not args.gate127_only) and (not args.gate128_only) and (not args.gate129_only) and (not args.gate130_only) and (not args.gate131_only) and (not args.gate132_only)
 
     runner = SanityRunner(base_url=args.url, work_dir=args.dir, fail_fast=args.fail_fast, max_request_timeout_s=args.max_timeout, parallel_workers=args.workers)
     if run_local:
@@ -21009,6 +21066,8 @@ def main():
         runner.run_gate_130_v12112_speed_cache_indexes_favicon()
     elif args.gate131_only:
         runner.run_gate_131_v12112_mm_10subtab_delegation_rbac()
+    elif args.gate132_only:
+        runner.run_gate_132_v12113_capstone_muse3d_clickoutside_diagnose_mic()
     elif run_live:
         runner.run_live_checks(save_baseline=args.save_baseline, check_baseline=args.check_baseline)
     runner.print_summary_and_exit()

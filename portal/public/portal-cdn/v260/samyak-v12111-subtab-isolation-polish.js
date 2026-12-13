@@ -500,6 +500,230 @@
     applyV12111PolishPass();
   }, 1600);
 
+  // ---------------------------------------------------------------------------
+  // 5. v12.1.13 (Gate 132) — Lazy Module Loader + Universal Click-Outside &
+  //    Escape Key Close Controller + Unified Help -> Ask Muse Router
+  // ---------------------------------------------------------------------------
+  const loadedLazyModulesV12113 = new Set();
+  function loadSamyakLazyModuleV12113(modName) {
+    const key = cleanStr(modName).toLowerCase();
+    if (!key) return Promise.resolve(false);
+    if (loadedLazyModulesV12113.has(key)) return Promise.resolve(true);
+    const meta = document.querySelector(`meta[name="samyak-lazy-module"][data-module="${key}"]`);
+    if (!meta) return Promise.resolve(false);
+    const src = meta.getAttribute('content');
+    if (!src) return Promise.resolve(false);
+    loadedLazyModulesV12113.add(key);
+    return new Promise((resolve) => {
+      const s = document.createElement('script');
+      s.src = src;
+      s.defer = true;
+      s.onload = () => resolve(true);
+      s.onerror = () => resolve(false);
+      document.body.appendChild(s);
+    });
+  }
+  window.loadSamyakLazyModuleV12113 = loadSamyakLazyModuleV12113;
+
+  // Hydrate relevant lazy secondary modules ONLY when user visits that tab
+  window.addEventListener('samyak:stage-rendered', () => {
+    const act = cleanStr((window.STATE && window.STATE.activeTab) || '').toUpperCase();
+    if (act === 'ADMIN') {
+      ['rules', 'pnl', 'accountability', 'voc', 'hr', 'kiosk'].forEach(loadSamyakLazyModuleV12113);
+    } else if (act === 'STUDENTS') {
+      ['academics', 'alumni'].forEach(loadSamyakLazyModuleV12113);
+    } else if (act === 'HR') {
+      ['hr', 'kiosk'].forEach(loadSamyakLazyModuleV12113);
+    }
+  });
+
+  // Universal Click-Outside & Escape Key Overlay Controller (Gate 132)
+  const OVERLAY_RULES_V12113 = [
+    // Ask Muse drawer
+    {
+      name: 'ask_muse',
+      isOpen: () => {
+        const el = document.getElementById('smykMuseDrawerV1080');
+        return Boolean(el && el.classList.contains('is-open'));
+      },
+      containsTarget: (t) => Boolean(t.closest('#smykMuseDrawerV1080, #smykMuse1080Root, [data-muse-trigger], [data-help-trigger]')),
+      close: () => {
+        if (window.SamyakMuseV1080 && typeof window.SamyakMuseV1080.close === 'function') window.SamyakMuseV1080.close();
+        else {
+          const el = document.getElementById('smykMuseDrawerV1080');
+          if (el) el.classList.remove('is-open');
+        }
+      }
+    },
+    // Tickets / Issue Helpdesk modal
+    {
+      name: 'tickets_issue',
+      isOpen: () => Boolean(document.getElementById('smyk1219HelpdeskBackdrop')),
+      containsTarget: (t) => Boolean(t.closest('#smyk1219HelpdeskSheet, [data-ticket-trigger]')),
+      close: () => {
+        const el = document.getElementById('smyk1219HelpdeskBackdrop');
+        if (el) el.remove();
+      }
+    },
+    // + Forms flyout / popover
+    {
+      name: 'forms_popover',
+      isOpen: () => Boolean(document.querySelector('#smyk700QuickFormsPopover.is-open, #smyk700QuickFormsPopover[style*="block"], #smyk700QuickFormsPopover[style*="flex"], #smyk890FormsFlyout.open, #smyk890FormsFlyout[style*="block"], #smyk1047FormsPop:not([style*="none"]), [data-forms-popover="open"]')),
+      containsTarget: (t) => Boolean(t.closest('#smyk700QuickFormsPopover, #smyk890FormsFlyout, #smyk1047FormsPop, [data-forms-popover], [data-forms-trigger], #smyk700DockFormsBtn')),
+      close: () => {
+        document.querySelectorAll('#smyk700QuickFormsPopover, #smyk890FormsFlyout, #smyk1047FormsPop, [data-forms-popover]').forEach((el) => {
+          el.classList.remove('is-open', 'open');
+          el.style.display = 'none';
+          el.setAttribute('data-forms-popover', 'closed');
+        });
+      }
+    },
+    // Tasks modal / drawer
+    {
+      name: 'tasks_modal',
+      isOpen: () => Boolean(document.querySelector('#smyk1213TasksModal, #smyk1213TaskOv, #smyk1218TasksOv, #smyk700TasksDrawer.open')),
+      containsTarget: (t) => Boolean(t.closest('#smyk1213TasksModalCard, #smyk1213TasksSheet, #smyk1218TasksSheet, #smyk700TasksDrawer, [data-tasks-trigger]')),
+      close: () => {
+        ['smyk1213TasksModal', 'smyk1213TaskOv', 'smyk1218TasksOv'].forEach((id) => {
+          const el = document.getElementById(id);
+          if (el) el.remove();
+        });
+        const dr = document.getElementById('smyk700TasksDrawer');
+        if (dr) { dr.classList.remove('open'); dr.style.display = 'none'; }
+      }
+    },
+    // Location Kit drawer
+    {
+      name: 'location_kit',
+      isOpen: () => Boolean(document.querySelector('#smyk1213LocationKitOv, #smyk1213KitModal')),
+      containsTarget: (t) => Boolean(t.closest('#smyk1213LocationKitCard, #smyk1213KitSheet, [data-location-kit-trigger]')),
+      close: () => {
+        ['smyk1213LocationKitOv', 'smyk1213KitModal'].forEach((id) => {
+          const el = document.getElementById(id);
+          if (el) el.remove();
+        });
+      }
+    },
+    // View As / Account modal & Profile / Menu drawers
+    {
+      name: 'view_as_and_profile',
+      isOpen: () => Boolean(document.querySelector('#smyk710AuthModal.open, #smyk710AuthModal[style*="flex"], #smyk710AuthModal[style*="block"], #smyk710ProfileMenu.open, #smyk710ProfileMenu[style*="block"], #smyk1133ViewAsMenu.open, #smyk1133ViewAsMenu[style*="block"], #smyk710MenuDrawer.open, #smyk710MenuDrawer[style*="block"]')),
+      containsTarget: (t) => Boolean(t.closest('#smyk710AuthModal .smyk710-auth-card, #smyk710AuthCard, #smyk710ProfileMenu, #smyk1133ViewAsMenu, #smyk710MenuDrawer, #smyk710MenuBtn, #smyk710ProfileBtn, [data-viewas-trigger]')),
+      close: () => {
+        ['smyk710AuthModal', 'smyk710ProfileMenu', 'smyk1133ViewAsMenu', 'smyk710MenuDrawer'].forEach((id) => {
+          const el = document.getElementById(id);
+          if (el) { el.classList.remove('open', 'is-open'); el.style.display = 'none'; }
+        });
+      }
+    },
+    // 👑 MM Executive Hub modal
+    {
+      name: 'mm_hub',
+      isOpen: () => Boolean(document.getElementById('smyk1211PersonalModalOv')),
+      containsTarget: (t) => Boolean(t.closest('#smyk1211PersonalCard, #smyk1211PersonalBtn')),
+      close: () => {
+        const el = document.getElementById('smyk1211PersonalModalOv');
+        if (el) el.remove();
+      }
+    },
+    // More ▾ dropdown popovers
+    {
+      name: 'more_dropdown',
+      isOpen: () => Boolean(document.querySelector('.smyk835-more-popover.open, .smyk835-more-popover[style*="block"], .smyk1135-more-menu.open, .smyk1135-more-menu[style*="block"], .smyk-more-dropdown.open, .smyk-more-dropdown[style*="block"], [data-more-popover="open"]')),
+      containsTarget: (t) => Boolean(t.closest('.smyk835-more-popover, .smyk1135-more-menu, .smyk-more-dropdown, [data-more-popover], [data-more-trigger]')),
+      close: () => {
+        document.querySelectorAll('.smyk835-more-popover, .smyk1135-more-menu, .smyk-more-dropdown, [data-more-popover]').forEach((el) => {
+          el.classList.remove('open', 'is-open');
+          el.style.display = 'none';
+          el.setAttribute('data-more-popover', 'closed');
+        });
+      }
+    },
+    // Generic <dialog open>, .modal.open, .smyk-modal-backdrop
+    {
+      name: 'generic_modals',
+      isOpen: () => Boolean(document.querySelector('dialog[open], .modal.open, .modal.is-open, .smyk-modal-backdrop[style*="flex"], .smyk-modal-backdrop[style*="block"]')),
+      containsTarget: (t) => Boolean(t.closest('dialog[open] > *, .modal.open .modal-content, .modal.is-open .modal-content, .smyk-modal-backdrop .smyk-modal-card')),
+      close: () => {
+        document.querySelectorAll('dialog[open]').forEach((d) => { try { d.close(); } catch (_e) { d.removeAttribute('open'); } });
+        document.querySelectorAll('.modal.open, .modal.is-open, .smyk-modal-backdrop').forEach((m) => {
+          m.classList.remove('open', 'is-open');
+          m.style.display = 'none';
+        });
+      }
+    }
+  ];
+
+  function isNativeFormControlTarget(t) {
+    if (!t || !t.tagName) return false;
+    const tag = t.tagName.toUpperCase();
+    if (tag === 'SELECT' || tag === 'OPTION' || tag === 'OPTGROUP') return true;
+    if (tag === 'INPUT' && ['date', 'time', 'datetime-local', 'month', 'week', 'color'].includes(String(t.type || '').toLowerCase())) return true;
+    return false;
+  }
+
+  function closeOpenOverlaysOnOutsideClickV12113(ev) {
+    const t = ev && ev.target;
+    if (!t || isNativeFormControlTarget(t)) return;
+    for (const rule of OVERLAY_RULES_V12113) {
+      if (rule.isOpen() && !rule.containsTarget(t)) {
+        try { rule.close(); } catch (_e) {}
+      }
+    }
+  }
+
+  function closeOpenOverlaysOnEscapeV12113(ev) {
+    if (!ev || ev.key !== 'Escape') return;
+    for (const rule of OVERLAY_RULES_V12113) {
+      if (rule.isOpen()) {
+        try { rule.close(); } catch (_e) {}
+      }
+    }
+  }
+
+  if (!window.__SMYK_V12113_OVERLAY_CTRL_WIRED__) {
+    window.__SMYK_V12113_OVERLAY_CTRL_WIRED__ = true;
+    document.addEventListener('mousedown', closeOpenOverlaysOnOutsideClickV12113, false);
+    document.addEventListener('keydown', closeOpenOverlaysOnEscapeV12113, false);
+  }
+
+  // Unified Help Router: route legacy ? Guide Me, Help, Learn & Ask Buddy triggers into Ask Muse
+  function unifyLegacyHelpTriggersV12113() {
+    window.openAskBuddyV982 = () => window.SamyakMuseV1080 && window.SamyakMuseV1080.open('ask');
+    window.openUnifiedHelpV1049 = () => window.SamyakMuseV1080 && window.SamyakMuseV1080.open('guides');
+    window.openGuidedHelpV1042 = () => window.SamyakMuseV1080 && window.SamyakMuseV1080.open('guides');
+    document.querySelectorAll('[id*="AskBuddy"], [id*="askBuddy"], .smyk982-buddy-fab, .smyk900-buddy-fab').forEach((el) => {
+      if (el.id !== 'smykMuse1080Root') el.style.display = 'none';
+    });
+    // Re-bind right-edge Help / Learn buttons to Ask Muse unified hub cleanly
+    document.querySelectorAll('#smyk700RightEdgeDock button, .smyk700-hdr-right button').forEach((btn) => {
+      if (btn.getAttribute('data-v12113-help-unified') === '1') return;
+      const txt = cleanStr(btn.textContent || btn.title || '').toLowerCase();
+      if (txt === 'help' || txt === '? help' || txt.includes('guide me') || txt === 'learn') {
+        btn.setAttribute('data-v12113-help-unified', '1');
+        btn.setAttribute('data-muse-trigger', '1');
+        btn.addEventListener('click', (e) => {
+          if (window.SamyakMuseV1080 && typeof window.SamyakMuseV1080.open === 'function') {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            window.SamyakMuseV1080.open(txt === 'learn' || txt.includes('guide') ? 'guides' : 'ask');
+          }
+        }, true);
+      }
+    });
+  }
+
+  window.SamyakOverlayControllerV12113 = {
+    rules: OVERLAY_RULES_V12113,
+    closeAll: () => OVERLAY_RULES_V12113.forEach((r) => { if (r.isOpen()) { try { r.close(); } catch (_e) {} } }),
+    unifyHelp: unifyLegacyHelpTriggersV12113
+  };
+
+  window.addEventListener('samyak:stage-rendered', () => {
+    unifyLegacyHelpTriggersV12113();
+  });
+  setTimeout(unifyLegacyHelpTriggersV12113, 350);
+
   window.SamyakV12111SubTabIsolation = {
     apply: applyV12111PolishPass,
     state: SUBTAB_STATE

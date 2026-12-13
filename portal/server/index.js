@@ -127,6 +127,7 @@ const samyakV1218SsotSync = require('./samyak_v1218_canonical_ssot_sync_engine')
 const samyakV1218GrowthTasks = require('./samyak_v1218_growth_tasks_indexnow_engine');
 const samyakV1219Helpdesk = require('./samyak_v1219_helpdesk_ticketing_engine');
 const samyakV12112Speed = require('./samyak_v12112_speed_hot_cache_engine');
+const samyakV12113MuseDiagnose = require('./samyak_v12113_muse_diagnose_engine');
 const samyakV1150DualPnl = require('./samyak_v1150_dual_pnl_coach_engine');
 const samyakV1170Accountability = require('./samyak_v1170_accountability_antibluff_trends_engine');
 const samyakV1138ZeroTrustDr = require('./samyak_v1138_zero_trust_breakglass_dr_engine');
@@ -905,6 +906,10 @@ samyakV1219Helpdesk.mountV1219HelpdeskTicketingRoutes(app, {
   getPool: () => pool,
   samyakV700,
   samyakV1213: samyakV1213CommsTasks
+});
+samyakV12113MuseDiagnose.mountV12113MuseDiagnoseRoutes(app, {
+  getPool: () => pool,
+  samyakV700
 });
 samyakV1138ZeroTrustDr.mountV1138ZeroTrustDrRoutes(app, () => pool, { samyakV1098Rules });
 if (V1057_MODULES_ENABLED) {
