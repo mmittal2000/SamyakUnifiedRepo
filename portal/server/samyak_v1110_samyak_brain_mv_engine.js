@@ -686,7 +686,9 @@ async function buildRoleBriefV1110(pool, actor) {
     numbers: numbers.slice(0, 3),
     actions: actions.slice(0, 3)
   };
-  ROLE_BRIEF_CACHE_V12117.set(cacheKey, { tsMs: Date.now(), payload: briefPayload });
+  if (!pool || !(actor.isCmd && boMtdCollectedRs === 0)) {
+    ROLE_BRIEF_CACHE_V12117.set(cacheKey, { tsMs: Date.now(), payload: briefPayload });
+  }
   return briefPayload;
 }
 

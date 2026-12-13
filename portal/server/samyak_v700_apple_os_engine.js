@@ -2217,9 +2217,11 @@ async function loadLivePgCourseTrendingStatsV12114(pool) {
       adm12mRows: (adm12mRes.rows || []).map(r => ({ key: normalizeCourseMatchKeyV12114(r.cname), cnt: Number(r.cnt || 0), revRs: Number(r.rev_12m_rs || 0) })).filter(x => x.key),
       lead6mRows: (lead6mRes.rows || []).map(r => ({ key: normalizeCourseMatchKeyV12114(r.cname), cnt: Number(r.cnt || 0) })).filter(x => x.key)
     };
-    stats.hasLiveData = (stats.adm12mRows.length > 0 || stats.adm6mRows.length > 0 || stats.lead6mRows.length > 0);
-    _livePgTrendingCacheV12114 = { fetchedAt: Date.now(), stats };
-    return stats;
+    stats.hasLiveData = (stats.adm6mRows.length > 0);
+    if (stats.hasLiveData) {
+      _livePgTrendingCacheV12114 = { fetchedAt: Date.now(), stats };
+    }
+    return stats.hasLiveData ? stats : null;
   } catch (_eTrend) {
     return null;
   }
