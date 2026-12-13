@@ -124,6 +124,7 @@ const samyakV1213CommsTasks = require('./samyak_v1213_comms_tasks_bridge_engine'
 const samyakV1214Mobile = require('./samyak_v1214_mobile_app_attendance_engine');
 const samyakV1215CertHisab = require('./samyak_v1215_cert_forms_settlement_hisab_engine');
 const samyakV12115PrivacyKanha = require('./samyak_v12115_privacy_firewall_and_kanha_engine');
+const samyakV12116CapstoneOs = require('./samyak_v12116_capstone_os_engine');
 const samyakV1218SsotSync = require('./samyak_v1218_canonical_ssot_sync_engine');
 const samyakV1218GrowthTasks = require('./samyak_v1218_growth_tasks_indexnow_engine');
 const samyakV1219Helpdesk = require('./samyak_v1219_helpdesk_ticketing_engine');
@@ -241,11 +242,12 @@ app.use(cors({
     return cb(new Error('Cross-Origin Request Blocked by Samyak Fortress Policy'));
   },
   credentials: true,
-  allowedHeaders: ['Content-Type', 'Authorization', 'X-Samyak-Origin-Key', 'X-Samyak-Sync-Key', 'X-Samyak-User', 'X-Samyak-Real-User', 'X-Samyak-Auth-Email', 'X-Samyak-Session', 'X-Requested-With']
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Samyak-Origin-Key', 'X-Samyak-Sync-Key', 'X-Samyak-User', 'X-Samyak-Real-User', 'X-Samyak-Auth-Email', 'X-Samyak-Session', 'X-Samyak-Form-Origin-Token', 'X-Requested-With']
 }));
 app.use(express.json({ limit: '45mb', verify: (req, _res, buf) => { if (buf && buf.length) req.rawBody = Buffer.from(buf); } }));
 app.use(samyakV1160Ledger.createFinancialNoStoreMiddlewareV1160());
 samyakV12115PrivacyKanha.mountV12115PrivacyFirewallAndKanhaRoutes(app, { samyakV700 });
+samyakV12116CapstoneOs.mountV12116CapstoneOsRoutes(app, { getPool: () => pool, samyakV700 });
 app.use(samyakV12112Speed.createV12112HotCacheMiddleware());
 samyakV12112Speed.mountV12112SpeedStatusRoutes(app);
 app.use(samyakV51.createSecurityShieldMiddlewareV51((cat, sum, team, det) => samyakV51.logAutonomousResolution(pool, cat, sum, team, det)));
@@ -980,6 +982,7 @@ const httpServer = app.listen(PORT, HOST, () => {
       .then(() => samyakV1213CommsTasks.ensureV1213TasksTable(pool).catch(err => console.warn('[v12.1.3 Tasks Table warn]', err.message)))
       .then(() => samyakV1218GrowthTasks.seedRecurringGrowthTasksV1218(pool, samyakV700).catch(err => console.warn('[v12.1.8 Growth Tasks Seed warn]', err.message)))
       .then(() => samyakV1219Helpdesk.ensureV1219TicketsTable(pool).catch(err => console.warn('[v12.1.10 Helpdesk Tickets Table warn]', err.message)))
+      .then(() => samyakV12116CapstoneOs.ensureV12116Tables(pool).catch(err => console.warn('[v12.1.16 Capstone OS Tables warn]', err.message)))
       .then(() => samyakV1215CertHisab.ensureV1215Tables(pool).catch(err => console.warn('[v12.1.5 Cert/Hisab Tables warn]', err.message)))
       .then(() => samyakV12112Speed.ensureV12112CompositeIndexes(pool).catch(err => console.warn('[v12.1.12 Speed Indexes warn]', err.message)))
       .then(() => Promise.all([

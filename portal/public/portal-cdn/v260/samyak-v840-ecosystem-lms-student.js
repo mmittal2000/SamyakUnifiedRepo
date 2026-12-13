@@ -1417,6 +1417,8 @@
   //    FRANCHISE HOT LEADS INJECTION IN `🤝 FRANCHISE`
   // ===========================================================================
   window.mountAdminPeacefulRbacStudioV840 = async function () {
+    // v12.1.16 Delete-First: Unplug duplicate Peaceful Module Assignment Studio mount (owned exclusively by samyak-v700-apple-os.js)
+    return;
     const stage = document.getElementById('smyk700AppleOsStage');
     if (!stage || (window.STATE && window.STATE.activeTab !== 'ADMIN')) return;
     if (document.getElementById('smyk840PeacefulRbacCard')) return;

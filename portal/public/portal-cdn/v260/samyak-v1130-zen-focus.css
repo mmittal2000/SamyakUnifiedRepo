@@ -3367,3 +3367,47 @@ html[data-theme-mode="night"] .smyk12114-l2-tab.active {
     right: 24px !important;
   }
 }
+
+/* v12.1.16 (Gate 135) — Delete-First Safe Bottom Clearance, Wide View-As Pills, 1-Line Adaptive Sub-Tabs & Circadian Krishna Energy Pack */
+html body #smyk700AppleOsStage,
+html body .smyk1137-view-panel {
+  padding-bottom: 96px !important;
+}
+#smyk990LaunchPill,
+.smyk990-launch-pill {
+  display: none !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+#smyk700AppleHeader #smyk12114HdrBranchSelect {
+  display: none !important;
+}
+.smyk12111-subtab-bar,
+.smyk12114-l2-bar {
+  flex-wrap: nowrap !important;
+  white-space: nowrap !important;
+}
+#smyk710AuthModal button,
+.smyk1133-viewas-presets button,
+[data-view-as-preset] {
+  min-width: 158px !important;
+  white-space: nowrap !important;
+}
+html[data-krishna-phase="morning"] {
+  --smyk-krishna-accent: #D97706;
+  --smyk-krishna-secondary: #0F766E;
+}
+html[data-krishna-phase="peak"] {
+  --smyk-krishna-accent: #4F46E5;
+  --smyk-krishna-secondary: #059669;
+}
+html[data-krishna-phase="evening"] {
+  --smyk-krishna-accent: #B45309;
+  --smyk-krishna-secondary: #1D4ED8;
+}
+@keyframes smykMorPankh12116 {
+  0% { opacity: 0; transform: translateY(-10px) scale(0.95); background-position: 0% 50%; }
+  18% { opacity: 1; transform: translateY(0) scale(1); background-position: 60% 50%; }
+  85% { opacity: 1; transform: translateY(0) scale(1); background-position: 100% 50%; }
+  100% { opacity: 0; transform: translateY(-6px) scale(0.98); }
+}

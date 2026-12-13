@@ -154,11 +154,11 @@
   };
 
   var IDLE_ACTIVITIES = [
-    { id: 'sipping_chai', icon: '☕', label: 'Sipping masala chai' },
-    { id: 'mini_laptop', icon: '💻', label: 'Tapping mini-laptop' },
-    { id: 'reading_watering', icon: '🌱', label: 'Reading & watering plant' },
-    { id: 'peeking', icon: '👀', label: 'Peeking at your desk' },
-    { id: 'evening_stretch', icon: '✨', label: 'Cozy desk stretch' },
+    { id: 'sipping_chai', icon: '🦚', label: 'Ready to guide you' },
+    { id: 'mini_laptop', icon: '✨', label: 'Watching your workspace' },
+    { id: 'reading_watering', icon: '🪈', label: 'Bansuri spotlight ready' },
+    { id: 'peeking', icon: '👀', label: 'Here whenever you need' },
+    { id: 'evening_stretch', icon: '⚡', label: 'Daily momentum active' },
     { id: 'reminder_bell', icon: '🔔', label: 'Checking reminder bell' }
   ];
 
@@ -2008,6 +2008,25 @@
       '.smyk-muse1080-pod:hover .smyk-kanha12115-img { animation: smykMuseWave1218 0.75s ease-in-out 1; transform: rotateY(-10deg) rotateX(6deg) scale(1.08); }\n' +
       '.smyk-kanha-sparkle-burst { position: fixed; pointer-events: none; z-index: 9999; font-size: 18px; animation: smykKanhaBurst12115 1.15s ease-out forwards; }\n' +
       '@keyframes smykKanhaBurst12115 { 0% { opacity: 1; transform: translate(0, 0) scale(0.7); } 100% { opacity: 0; transform: translate(var(--tx, 0px), var(--ty, -64px)) scale(1.35) rotate(24deg); } }\n' +
+      '/* v12.1.16 Delete-First: Self-contained Ask Kanha card with soft golden aura (zero grey dot), min-height 260px chat body & 3 clean header controls */\n' +
+      '.smyk-muse1217-shadow { display: none !important; }\n' +
+      '.smyk-kanha12116-aura-ring {\n' +
+      '  position: absolute; inset: -6px; border-radius: 50%; pointer-events: none;\n' +
+      '  background: radial-gradient(circle, rgba(245, 158, 11, 0.34) 0%, rgba(109, 93, 251, 0.14) 55%, transparent 76%);\n' +
+      '}\n' +
+      '#smykMuseDrawerV1080 {\n' +
+      '  position: fixed; right: 24px; bottom: 124px; z-index: 9450; width: 398px; max-width: calc(100vw - 24px);\n' +
+      '  max-height: min(630px, calc(100dvh - 140px)); display: none; flex-direction: column;\n' +
+      '  background: var(--bg-card, #FCFBF9); color: var(--text-primary, #18181B); border: 1.5px solid rgba(245, 158, 11, 0.35); border-radius: 20px;\n' +
+      '  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.22), 0 0 0 1px rgba(109, 93, 251, 0.08); overflow: hidden;\n' +
+      '  font-family: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, sans-serif;\n' +
+      '}\n' +
+      '#smykMuseDrawerV1080.is-open { display: flex; }\n' +
+      '.smyk-muse1080-body { flex: 1 1 260px; min-height: 260px !important; max-height: 360px; overflow-y: auto; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; font-size: 13px; }\n' +
+      '.smyk-kanha12116-hero { display: flex; align-items: center; gap: 12px; padding: 10px 14px; background: linear-gradient(135deg, rgba(245,158,11,0.12), rgba(109,93,251,0.09)); border-bottom: 1px solid var(--border-subtle, #E2DFD9); flex-shrink: 0; }\n' +
+      '.smyk-kanha12116-ctrl-bar { display: flex; align-items: center; gap: 6px; padding: 8px 12px; border-bottom: 1px solid var(--border-subtle, #E2DFD9); background: var(--bg-elevated, #F4F2EE); flex-shrink: 0; }\n' +
+      '.smyk-kanha12116-gear-pop { display: none; flex-direction: column; gap: 6px; padding: 10px 12px; border-bottom: 1px solid var(--border-subtle, #E2DFD9); background: var(--bg-elevated, #F4F2EE); flex-shrink: 0; }\n' +
+      '.smyk-kanha12116-gear-pop.is-open { display: flex; }\n' +
       '.smyk-muse1217-img {\n' +
       '  width: 66px; height: 66px; object-fit: contain; pointer-events: none; display: block; border-radius: 50%;\n' +
       '  filter: drop-shadow(0 10px 16px rgba(109, 93, 251, 0.24)) drop-shadow(0 3px 6px rgba(15, 23, 42, 0.14));\n' +
@@ -2278,16 +2297,17 @@
 
   function buildPlushMuse3dHtml(sizePx, showAskPill, idPrefix) {
     var sz = Number(sizePx || 74);
-    var comp = getActiveCompanionV12115();
+    var comp = COMPANIONS_V12115.kanha;
     var sk = SKINS[prefs.skin] || SKINS.mochi_cloud;
     var imgId = showAskPill ? 'smykKanha3dImg' : 'smykKanha3dHeroImg';
+    var cssBox = (idPrefix === 'hero') ? 68 : sz;
     return (
-      '<span class="smyk-muse1217-img-wrap" data-muse-living="1" data-muse-skin="' + sk.id + '" data-companion-id="' + comp.id + '" style="width:' + sz + 'px;height:' + sz + 'px;">' +
+      '<span class="smyk-muse1217-img-wrap" data-muse-living="1" data-muse-skin="' + sk.id + '" data-companion-id="kanha" style="width:' + cssBox + 'px;height:' + cssBox + 'px;">' +
+        '<span class="smyk-kanha12116-aura-ring" aria-hidden="true"></span>' +
         '<span class="smyk-kanha-aura smyk-muse-wave-arm" aria-hidden="true"></span>' +
-        '<img id="' + imgId + '" class="smyk-kanha12115-img" src="' + comp.img + '" alt="' + escHtml(comp.name) + '" width="' + sz + '" height="' + sz + '" decoding="async" />' +
+        '<img id="' + imgId + '" class="smyk-kanha12115-img" src="' + comp.img + '" alt="Bal Kanha" width="' + sz + '" height="' + sz + '" style="width:100%;height:100%;object-fit:contain;" decoding="async" />' +
       '</span>' +
-      '<span class="smyk-muse1217-shadow"></span>' +
-      (showAskPill ? '<span class="smyk-muse1217-ask-pill" style="background:linear-gradient(135deg,' + comp.accent + ',#4F46E5);">' + escHtml(comp.askLabel) + '</span>' : '')
+      (showAskPill ? '<span class="smyk-muse1217-ask-pill" style="background:linear-gradient(135deg,#F59E0B,#6D5DFB);">🦚 Ask Kanha</span>' : '')
     );
   }
 
@@ -2380,10 +2400,10 @@
                 }
               }
               if (!hasDiagActs && msg.route) {
-                html += '<button type="button" class="smyk-muse1080-cta" data-take-tab="' + escHtml(msg.route.tab) + '" data-take-sel="' + escHtml(msg.route.selector || '') + '" data-take-lbl="' + escHtml(msg.route.title || msg.route.tab) + '">📍 Take Me There →</button>';
+                html += '<button type="button" class="smyk-muse1080-cta" data-take-tab="' + escHtml(msg.route.tab) + '" data-take-sel="' + escHtml(msg.route.selector || '') + '" data-take-lbl="' + escHtml(msg.route.title || msg.route.tab) + '">🪈 Show Me (Bansuri Spotlight) →</button>';
               }
               if (msg.showGuide) {
-                html += '<button type="button" class="smyk-muse1080-cta soft" data-watch-guide="' + escHtml((msg.route && msg.route.guideId) || 'admission_colored_receipt') + '">🎬 Watch UI Guide</button>';
+                html += '<button type="button" class="smyk-muse1080-cta soft" data-watch-guide="' + escHtml((msg.route && msg.route.guideId) || 'admission_colored_receipt') + '">🎬 Watch Video</button>';
               }
               html += '</div>';
             }
@@ -2395,14 +2415,10 @@
       body.scrollTop = body.scrollHeight;
       var spBtn = document.getElementById('smykMuseVoiceMicBtn');
       var lgBtn = document.getElementById('smykMuseVoiceLangBtn');
-      var mtBtn = document.getElementById('smykMuseVoiceMuteBtn');
       var flBtn = document.getElementById('smykKanhaFluteBtn');
-      var wkBtn = document.getElementById('smykKanhaWakeBtn');
-      if (spBtn) spBtn.textContent = uiState.voiceListening ? '🔴 Listening...' : '🎤 Speak';
-      if (lgBtn) lgBtn.textContent = uiState.voiceLang === 'hi-IN' ? '🇮🇳 हिंदी' : '🇬🇧 EN';
-      if (mtBtn) mtBtn.textContent = uiState.voiceMuted ? '🔇 Muted' : '🔊 Voice';
-      if (flBtn) flBtn.textContent = fluteState.playing ? '🪈 Flute ON' : '🪈 Focus Flute';
-      if (wkBtn) wkBtn.textContent = prefs.wakeWordEnabled ? '👂 Wake ON' : '👂 Wake Word';
+      if (spBtn) spBtn.textContent = uiState.voiceListening ? '🔴 Listening...' : '🎙️ Talk';
+      if (lgBtn) lgBtn.textContent = uiState.voiceLang === 'hi-IN' ? '🇮🇳 हिंदी' : '🇮🇳 EN | हिंदी';
+      if (flBtn) flBtn.textContent = fluteState.playing ? (prefs.fluteRaga === 'yaman' ? '🪈 Deep Focus' : '🪈 Energy & Drive') : '🪈 Bansuri';
       return;
     }
 
@@ -2490,65 +2506,32 @@
       return;
     }
 
-    // Companions & Audio tab (v12.1.15: Pixar-3D Trio + Focus Flute + Wake-Word + legacy Skins)
-    var compKeys = ['kanha', 'hanuman', 'ganesh'];
+    // Settings & Audio panel (v12.1.16 Delete-First: zero Hanuman/Ganesh switcher clutter — strictly clean Bal Kanha controls!)
+    var emCur = '';
+    try { emCur = (window.STATE && window.STATE.email) || (new URLSearchParams(window.location.search)).get('email') || ''; } catch (_e) {}
     var ch =
-      '<div style="font-weight:800;">✨ Choose Your 3D Companion</div>' +
-      '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;">';
-    for (var ci = 0; ci < compKeys.length; ci++) {
-      var co = COMPANIONS_V12115[compKeys[ci]];
-      var isSel = prefs.companion === co.id;
-      ch +=
-        '<button type="button" class="smyk-muse1080-skin-card ' + (isSel ? 'active' : '') + '" data-pick-companion="' + co.id + '" style="display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;padding:8px 6px;">' +
-          '<img src="' + co.img + '" alt="' + escHtml(co.name) + '" width="56" height="56" loading="lazy" decoding="async" style="width:56px;height:56px;object-fit:contain;background:transparent;" />' +
-          '<div style="font-weight:800;font-size:11.5px;line-height:1.2;">' + co.emoji + ' ' + escHtml(co.shortName) + '</div>' +
-          '<div style="font-size:10px;opacity:0.75;">' + (isSel ? 'Active' : 'Select') + '</div>' +
-        '</button>';
-    }
-    ch += '</div>' +
-      '<div style="padding:10px;border:1px solid #E2DFD9;border-radius:12px;display:flex;flex-direction:column;gap:8px;">' +
+      '<div style="padding:10px;border:1px solid var(--border-subtle,#E2DFD9);border-radius:12px;display:flex;flex-direction:column;gap:8px;">' +
         '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
-          '<span style="font-weight:800;font-size:12.5px;">🪈 Peaceful Focus Flute (Raga)</span>' +
+          '<span style="font-weight:800;font-size:12.5px;">🪈 Bansuri Focus Flute (Raga)</span>' +
           '<button type="button" id="smykKanhaFluteTabToggle" class="smyk-muse1080-cta ' + (fluteState.playing ? '' : 'soft') + '">' + (fluteState.playing ? 'Playing · Pause' : '▶ Play Bansuri') + '</button>' +
         '</div>' +
         '<div style="display:flex;align-items:center;gap:8px;font-size:11.5px;">' +
-          '<button type="button" class="smyk-muse1080-chip" data-pick-raga="bhupali" style="' + (prefs.fluteRaga !== 'yaman' ? 'border-color:#6D5DFB;color:#6D5DFB;font-weight:800;' : '') + '">Raga Bhupali</button>' +
-          '<button type="button" class="smyk-muse1080-chip" data-pick-raga="yaman" style="' + (prefs.fluteRaga === 'yaman' ? 'border-color:#6D5DFB;color:#6D5DFB;font-weight:800;' : '') + '">Raga Yaman</button>' +
+          '<button type="button" class="smyk-muse1080-chip" data-pick-raga="bhupali" style="' + (prefs.fluteRaga !== 'yaman' ? 'border-color:#6D5DFB;color:#6D5DFB;font-weight:800;' : '') + '">⚡ Energy &amp; Drive (Bhupali)</button>' +
+          '<button type="button" class="smyk-muse1080-chip" data-pick-raga="yaman" style="' + (prefs.fluteRaga === 'yaman' ? 'border-color:#6D5DFB;color:#6D5DFB;font-weight:800;' : '') + '">🧘 Deep Focus (Yaman)</button>' +
           '<input type="range" id="smykKanhaFluteVol" min="5" max="100" value="' + Math.round((prefs.fluteVolume != null ? prefs.fluteVolume : 0.32) * 100) + '" style="flex:1;accent-color:#6D5DFB;" aria-label="Focus Flute Volume" />' +
         '</div>' +
       '</div>' +
-      '<label style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;border:1px solid #E2DFD9;border-radius:10px;cursor:pointer;">' +
+      '<label style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;border:1px solid var(--border-subtle,#E2DFD9);border-radius:10px;cursor:pointer;">' +
         '<span style="font-weight:700;font-size:12px;">👂 Hands-Free Wake Word ("Kanha" / "कान्हा")</span>' +
         '<input type="checkbox" id="smykKanhaWakeToggle" ' + (prefs.wakeWordEnabled ? 'checked' : '') + ' style="width:18px;height:18px;accent-color:#6D5DFB;"/>' +
       '</label>' +
-      '<div style="font-weight:800;margin-top:2px;">🎨 Accent Theme Skins</div>' +
-      '<div class="smyk-muse1080-skin-grid">';
-    var skinKeys = Object.keys(SKINS);
-    for (var s = 0; s < skinKeys.length; s++) {
-      var skObj = SKINS[skinKeys[s]];
-      ch +=
-        '<button type="button" class="smyk-muse1080-skin-card ' + (prefs.skin === skObj.id ? 'active' : '') + '" data-pick-skin="' + skObj.id + '">' +
-          '<div style="font-weight:800;font-size:12.5px;">' + skObj.emoji + ' ' + escHtml(skObj.label) + '</div>' +
-          '<div style="font-size:11px;opacity:0.75;">' + escHtml(skObj.tagline) + '</div>' +
-        '</button>';
-    }
-    ch += '</div>' +
-      '<div style="font-weight:800;margin-top:4px;">🧘 Display Mode</div>' +
-      '<div style="display:flex;gap:6px;">' +
-        ['Standard', 'Mini Peek', 'Quiet'].map(function (md) {
-          return '<button type="button" class="smyk-muse1080-cta ' + (prefs.mode === md ? '' : 'soft') + '" style="flex:1;" data-pick-mode="' + md + '">' + md + '</button>';
-        }).join('') +
-      '</div>' +
-      '<div style="font-weight:800;margin-top:4px;">🏷️ Custom Nickname</div>' +
-      '<div style="display:flex;gap:6px;">' +
-        '<input id="smykMuseNickIn" class="smyk-muse1080-in" value="' + escHtml(prefs.nickname) + '" maxlength="28" />' +
-        '<button type="button" id="smykMuseNickSave" class="smyk-muse1080-cta">Save</button>' +
-      '</div>' +
-      '<label style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;border:1px solid #E2DFD9;border-radius:10px;cursor:pointer;">' +
-        '<span style="font-weight:700;">🎵 Gentle Bansuri Chimes</span>' +
-        '<input type="checkbox" id="smykMuseChimeToggle" ' + (prefs.chimesEnabled ? 'checked' : '') + ' style="width:18px;height:18px;accent-color:#6D5DFB;"/>' +
-      '</label>' +
-      '<button type="button" id="smykMuseResetSnap" class="smyk-muse1080-cta soft">📌 Reset Snap Position (Bottom-Right)</button>';
+      '<a class="smyk-muse1080-cta soft" style="text-align:center;text-decoration:none;" href="/api/v12116/role-guide-pdf?email=' + encodeURIComponent(emCur) + '" target="_blank">📄 Download My 1-Page Role Guide (PDF)</a>' +
+      '<button type="button" class="smyk-muse1080-cta soft" onclick="if(window.openPowerSprintModalV12116)window.openPowerSprintModalV12116()">⚡ Launch 5-Minute Power Sprint</button>' +
+      '<button type="button" id="smykMuseVoiceMuteBtn" class="smyk-muse1080-cta soft">' + (uiState.voiceMuted ? '🔇 Voice Muted (Click to Unmute)' : '🔊 Mute All Sounds') + '</button>' +
+      '<button type="button" class="smyk-muse1080-cta soft" data-dtab="guides">🧭 Top 5 Daily Playbooks</button>' +
+      '<button type="button" class="smyk-muse1080-cta soft" data-dtab="today">📅 Today\'s Guide &amp; 6:30 PM Wrap-Up</button>' +
+      '<button type="button" class="smyk-muse1080-cta soft" data-bridge="howto">🔍 How To Finder</button>' +
+      '<button type="button" class="smyk-muse1080-cta soft" data-bridge="voice_issue">🎙️ Voice Issue Logger</button>';
     body.innerHTML = ch;
   }
 
@@ -2601,34 +2584,25 @@
         '<div id="smykMuse1080DrawerTitle" style="font-weight:800;font-size:13.5px;"></div>' +
         '<button type="button" id="smykMuse1080CloseBtn" class="smyk-muse1080-x" aria-label="Close Muse">✕</button>' +
       '</div>' +
-      '<div id="smykMuse1080PortraitStage" class="smyk-muse1080-portrait-stage">' +
-        '<div id="smykMuse1080PortraitSvg" style="width:128px;height:128px;flex-shrink:0;display:flex;align-items:center;justify-content:center;"></div>' +
+      '<div id="smykMuse1080PortraitStage" class="smyk-kanha12116-hero">' +
+        '<div id="smykMuse1080PortraitSvg" style="width:72px;height:72px;flex-shrink:0;display:flex;align-items:center;justify-content:center;"></div>' +
         '<div class="smyk-muse1080-portrait-meta">' +
-          '<div id="smykMuse1080PortraitName" style="font-weight:800;font-size:13.5px;">' + escHtml(getActiveCompanionV12115().emoji + ' ' + getActiveCompanionV12115().name) + '</div>' +
-          '<div style="font-size:11.5px;opacity:0.78;">Playful 3D Portal Guide · Gemini Child Voice · Focus Flute</div>' +
-          '<div id="smykMuse1080PortraitMood" class="smyk-muse1080-mood-pill">🦚 Ready to help</div>' +
+          '<div id="smykMuse1080PortraitName" style="font-weight:900;font-size:14px;">🦚 Bal Kanha · Role Guide</div>' +
+          '<div style="font-size:11.5px;opacity:0.8;">Talk or Type · 🪈 Bansuri Spotlight · 3-Tier Help</div>' +
+          '<div id="smykMuse1080PortraitMood" class="smyk-muse1080-mood-pill">🦚 Ready to guide you</div>' +
         '</div>' +
+        '<button type="button" id="smykKanhaGearBtn" class="smyk-muse1080-cta soft" data-dtab="customize" title="Kanha Settings, 1-Page PDF & Focus Flute" style="padding:6px 10px;">⚙️</button>' +
       '</div>' +
-      '<div id="smykMuseVoiceBarV12113" class="smyk-muse-voice-bar">' +
-        '<button type="button" id="smykMuseVoiceMicBtn" class="smyk-muse1080-cta">🎤 Speak</button>' +
-        '<button type="button" id="smykMuseVoiceLangBtn" class="smyk-muse1080-cta soft">🇬🇧 EN</button>' +
-        '<button type="button" id="smykMuseVoiceMuteBtn" class="smyk-muse1080-cta soft">🔊 Voice</button>' +
-        '<button type="button" id="smykKanhaFluteBtn" class="smyk-muse1080-cta soft" title="Toggle Peaceful Focus Flute (Raga Bansuri)">🪈 Focus Flute</button>' +
-        '<button type="button" id="smykKanhaWakeBtn" class="smyk-muse1080-cta soft" title="Toggle Hands-Free Wake Word (Kanha/कान्हा)">👂 Wake Word</button>' +
-        '<button type="button" class="smyk-muse1080-cta soft" data-bridge="howto">🧭 How To</button>' +
-        '<button type="button" class="smyk-muse1080-cta soft" data-bridge="voice_issue">🎙️ Voice Issue</button>' +
+      '<div id="smykMuseVoiceBarV12113" class="smyk-kanha12116-ctrl-bar" data-muse-bottom-tabs="1">' +
+        '<button type="button" id="smykMuseVoiceMicBtn" class="smyk-muse1080-cta" style="flex:1;">🎙️ Talk</button>' +
+        '<button type="button" id="smykKanhaFluteBtn" class="smyk-muse1080-cta soft" style="flex:1;" title="Cycle Bansuri Focus Flute: Energy & Drive vs Deep Focus">🪈 Bansuri</button>' +
+        '<button type="button" id="smykMuseVoiceLangBtn" class="smyk-muse1080-cta soft" style="flex:1;">🇮🇳 EN | हिंदी</button>' +
       '</div>' +
       '<div id="smykMuse1080DrawerBody" class="smyk-muse1080-body"></div>' +
       '<form id="smykMuse1080DrawerFoot" class="smyk-muse1080-foot">' +
-        '<input id="smykMuse1080AskInput" class="smyk-muse1080-in" placeholder="Ask Kanha or enter Enrollment ID (e.g. 2604-21674)..." autocomplete="off" />' +
+        '<input id="smykMuse1080AskInput" class="smyk-muse1080-in" placeholder="Ask Kanha anything (e.g. settle cash, apply leave, 2604-21674)..." autocomplete="off" />' +
         '<button type="submit" class="smyk-muse1080-cta">Send</button>' +
-      '</form>' +
-      '<div id="smykMuseBottomTabBarV12113" class="smyk-muse1080-tabs" data-muse-bottom-tabs="1">' +
-        '<button type="button" class="smyk-muse1080-tab active" data-dtab="ask">🎤 Ask &amp; Voice</button>' +
-        '<button type="button" class="smyk-muse1080-tab" data-dtab="guides">🧭 Guides 1-2-3</button>' +
-        '<button type="button" class="smyk-muse1080-tab" data-dtab="today">📅 Today</button>' +
-        '<button type="button" class="smyk-muse1080-tab" data-dtab="customize">🎨 Companions</button>' +
-      '</div>';
+      '</form>';
     document.body.appendChild(drawer);
 
     // Drag-to-snap on mascot pod
@@ -2750,7 +2724,8 @@
         return;
       }
       if (target.hasAttribute('data-dtab')) {
-        uiState.activeDrawerTab = target.getAttribute('data-dtab');
+        var reqTab = target.getAttribute('data-dtab');
+        uiState.activeDrawerTab = (target.id === 'smykKanhaGearBtn' && uiState.activeDrawerTab === 'customize') ? 'ask' : reqTab;
         renderDrawerBody();
         return;
       }

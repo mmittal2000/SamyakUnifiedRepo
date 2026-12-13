@@ -237,6 +237,12 @@
   }
 
   function ensureAuditDrawerMountedV990() {
+    // v12.1.16 Delete-First: Physically remove the overlapping bottom-left "Audit & Heal v9.9" floating pill!
+    const strayPill = document.getElementById('smyk990LaunchPill');
+    if (strayPill && strayPill.parentNode) strayPill.parentNode.removeChild(strayPill);
+    return;
+  }
+  function _unusedLegacyAuditMountV990() {
     const email = getViewerEmailV990();
     if (!isAuditAuthorizedV990(email)) return;
     if (document.getElementById('smyk990LaunchPill')) return;
@@ -245,7 +251,7 @@
     pill.id = 'smyk990LaunchPill';
     pill.type = 'button';
     pill.className = 'smyk990-launch-pill';
-    pill.innerHTML = '<span class="smyk990-dot"></span><span>Audit &amp; Heal v9.9</span>';
+    pill.innerHTML = '';
     document.body.appendChild(pill);
 
     const backdrop = document.createElement('div');

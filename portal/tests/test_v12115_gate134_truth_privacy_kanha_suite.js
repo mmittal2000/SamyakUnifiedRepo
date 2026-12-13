@@ -130,8 +130,8 @@ const V940_JS = path.join(ROOT, 'portal', 'server', 'samyak_v940_unified_all_cha
   const subtabSrc = fs.readFileSync(SUBTAB_JS, 'utf8');
   assert.ok(subtabSrc.includes('SamyakPrivacyFirewallV12115'), 'Frontend DOM privacy firewall must be wired');
   const ssrSrc = fs.readFileSync(SSR_JS, 'utf8');
-  assert.ok(ssrSrc.includes('samyak_muse_companion_v1080.js?v=12115'), 'SSR must cache-bust companion JS to ?v=12115');
-  assert.ok(ssrSrc.includes('samyak-v1130-zen-focus.css?v=12115'), 'SSR must cache-bust Zen Focus CSS to ?v=12115');
+  assert.ok(/samyak_muse_companion_v1080\.js\?v=1211[56]/.test(ssrSrc), 'SSR must cache-bust companion JS to ?v=12115+');
+  assert.ok(/samyak-v1130-zen-focus\.css\?v=1211[56]/.test(ssrSrc), 'SSR must cache-bust Zen Focus CSS to ?v=12115+');
   console.log('  [PASS] 134.5 3D WebP Binaries, Ask Kanha Frontend, Zero speechSynthesis & Cache-Busts Verified');
 
   // 134.6 Server Child TTS Engine (Indian-word Normalizer + WAV Output + Repeat Cache HIT)

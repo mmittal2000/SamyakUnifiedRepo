@@ -21104,6 +21104,75 @@ class SanityRunner:
             ms_t1 + ms_t2,
         )
 
+    def run_gate_135_v12116_deletefirst_pnl_forms_pdf_kanha(self):
+        """Gate 135 (v12.1.16): Delete-First UI/Nav/Kanha, Real 27-Hub Branch P&L, 35+ Rules, Full Staff Roster, Cash-to-HO, CMD Cash Reset & 8-Role 1-Page PDF."""
+        print("\n--- [GATE 135] v12.1.16 Delete-First OS, Real P&L/Staff/Rules, Forms/Reset, 1-Page PDF & Kanha ---")
+
+        # 135.1 Real 27-Hub Branch P&L + 35+ Rules + Full Salaried Staff Accountability
+        st_pnl, _, b_pnl, ms_pnl = self.http_get("/api/v1150/cmd/dual-pnl?email=mmittal2000@gmail.com&period_mode=DEC_MTD_PRORATA")
+        j_pnl = json.loads(b_pnl.decode("utf-8", errors="ignore")) if st_pnl == 200 else {}
+        rep = j_pnl.get("report") or {}
+        tot = rep.get("totals") or {}
+        st_r, _, b_r, ms_r = self.http_get("/api/v1098/rules?email=mmittal2000@gmail.com")
+        j_r = json.loads(b_r.decode("utf-8", errors="ignore")) if st_r == 200 else {}
+        st_t, _, b_t, ms_t = self.http_get("/api/v117/trends?email=mmittal2000@gmail.com&view_mode=NAME_WISE")
+        j_t = json.loads(b_t.decode("utf-8", errors="ignore")) if st_t == 200 else {}
+        pnl_ok = (
+            st_pnl == 200 and len(rep.get("branches") or []) == 27
+            and float(tot.get("total_net_collected_revenue") or 0) > 1500000
+            and float(tot.get("total_allocated_common_cost") or 0) > 0
+            and st_r == 200 and int(j_r.get("total") or 0) >= 35
+            and st_t == 200 and len(j_t.get("rows") or []) >= 10
+        )
+        self.record(
+            "G135-V12116-PNL-RULES-STAFF",
+            "Live 27-Hub Branch P&L (Non-Zero HQ Common & Margin %), 35+ Rules & Full Salaried Staff Roster",
+            pnl_ok,
+            f"pnl={len(rep.get('branches') or [])} hubs rev=₹{tot.get('total_net_collected_revenue')} hq=₹{tot.get('total_allocated_common_cost')}, rules={j_r.get('total')}, staff={len(j_t.get('rows') or [])}",
+            ms_pnl + ms_r + ms_t,
+        )
+
+        # 135.2 CMD 1-Click Branch Cash Reset (200 CMD, 403 Non-CMD, 403 View-As) & 8-Role 1-Page PDF
+        st_rp, _, b_rp, ms_rp = self.http_get("/api/v12116/cmd/branch-cash-reset/preview?email=mmittal2000@gmail.com&branch=RJ%20-%20Jaipur%20-%20Gopalpura")
+        st_rp403 = 0
+        try:
+            st_rp403, _, _, _ = self.http_get("/api/v12116/cmd/branch-cash-reset/preview?email=rakhi.sharma.samyak@gmail.com&branch=RJ%20-%20Jaipur%20-%20Gopalpura")
+        except urllib.error.HTTPError as he:
+            st_rp403 = he.code
+        st_pdf, hdr_pdf, b_pdf, ms_pdf = self.http_get("/api/v12116/role-guide-pdf?email=mmittal2000@gmail.com")
+        st_sp, _, b_sp, ms_sp = self.http_get("/api/v12116/energy/power-sprint?email=mmittal2000@gmail.com")
+        api_ok = (
+            st_rp == 200 and st_rp403 == 403
+            and st_pdf == 200 and (b_pdf or b"").startswith(b"%PDF-1.4") and b"/Count 1" in (b_pdf or b"")
+            and st_sp == 200
+        )
+        self.record(
+            "G135-V12116-RESET-PDF-ENERGY",
+            "Live CMD 1-Click Branch Cash Reset (403 Non-CMD), 1-Page Role Guide PDF (%PDF-1.4) & Power Sprint",
+            api_ok,
+            f"cmdReset={st_rp}, nonCmd={st_rp403}, pdf={st_pdf} ({len(b_pdf or b'')}B), sprint={st_sp}",
+            ms_rp + ms_pdf + ms_sp,
+        )
+
+        # 135.3 Delete-First Clean Ask Kanha CDN (Zero Sipping masala chai, Zero 🇬🇧, Zero Companions tab, min-height 260px)
+        st_k, _, b_k, ms_k = self.http_get("/portal-cdn/v260/samyak_muse_companion_v1080.js?v=12116")
+        k_txt = (b_k or b"").decode("utf-8", errors="ignore")
+        kanha_ok = (
+            st_k == 200
+            and "Sipping masala chai" not in k_txt
+            and "🇬🇧" not in k_txt
+            and "🎨 Companions" not in k_txt
+            and "min-height: 260px !important" in k_txt
+            and "🪈 Bansuri" in k_txt
+        )
+        self.record(
+            "G135-V12116-CLEAN-KANHA-CDN",
+            "Live Ask Kanha Delete-First Rewrite (0 Chai/UK-Flag/Companions, min-height 260px, 3 Clean Controls)",
+            kanha_ok,
+            f"kanhaJs={st_k} ({len(b_k or b'')}B)",
+            ms_k,
+        )
+
     def print_summary_and_exit(self):
         total = len(self.results)
         passed = sum(1 for r in self.results if r["ok"])
@@ -21180,10 +21249,11 @@ def main():
     ap.add_argument("--gate132-only", action="store_true", help="Run Gate 132 (v12.1.13 Capstone: Purge, Click-Outside, Live 3D Muse, Diagnostics & In-Ticket Mic) live checks only")
     ap.add_argument("--gate133-only", action="store_true", help="Run Gate 133 (v12.1.14 Sub-Tab Loader, 3-Layer Nav, Compact Menu, 1-Click Certs, Steppers, Full-Page MM, 3D Catalog, Night Rows & Back-to-Top) live checks only")
     ap.add_argument("--gate134-only", action="store_true", help="Run Gate 134 (v12.1.15 Capstone: Submission-TS Truth, 27 BO+FOCO, Privacy Firewalls & Ask Kanha 3D Trio/TTS) live checks only")
+    ap.add_argument("--gate135-only", action="store_true", help="Run Gate 135 (v12.1.16 Delete-First OS, Real P&L/Staff/Rules, Forms/Cash-to-HO/Reset, 1-Page PDF & Kanha) live checks only")
     args = ap.parse_args()
 
     run_local = args.local or args.all
-    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate93_only) and (not args.gate94_only) and (not args.gate95_only) and (not args.gate96_only) and (not args.gate97_only) and (not args.gate98_only) and (not args.gate99_only) and (not args.gate102_only) and (not args.gate102b_only) and (not args.gate102c_only) and (not args.gate103b_only) and (not args.gate104_only) and (not args.gate104b_only) and (not args.gate105_only) and (not args.gate106_only) and (not args.gate108_only) and (not args.gate109_only) and (not args.gate110_only) and (not args.gate111_only) and (not args.gate112_only) and (not args.gate114_only) and (not args.gate115_only) and (not args.gate116_only) and (not args.gate118_only) and (not args.gate119_only) and (not args.gate120_only) and (not args.gate121_only) and (not args.gate122_only) and (not args.gate123_only) and (not args.gate124_only) and (not args.gate125_only) and (not args.gate126_only) and (not args.gate127_only) and (not args.gate128_only) and (not args.gate129_only) and (not args.gate130_only) and (not args.gate131_only) and (not args.gate132_only) and (not args.gate133_only) and (not args.gate134_only)
+    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate93_only) and (not args.gate94_only) and (not args.gate95_only) and (not args.gate96_only) and (not args.gate97_only) and (not args.gate98_only) and (not args.gate99_only) and (not args.gate102_only) and (not args.gate102b_only) and (not args.gate102c_only) and (not args.gate103b_only) and (not args.gate104_only) and (not args.gate104b_only) and (not args.gate105_only) and (not args.gate106_only) and (not args.gate108_only) and (not args.gate109_only) and (not args.gate110_only) and (not args.gate111_only) and (not args.gate112_only) and (not args.gate114_only) and (not args.gate115_only) and (not args.gate116_only) and (not args.gate118_only) and (not args.gate119_only) and (not args.gate120_only) and (not args.gate121_only) and (not args.gate122_only) and (not args.gate123_only) and (not args.gate124_only) and (not args.gate125_only) and (not args.gate126_only) and (not args.gate127_only) and (not args.gate128_only) and (not args.gate129_only) and (not args.gate130_only) and (not args.gate131_only) and (not args.gate132_only) and (not args.gate133_only) and (not args.gate134_only) and (not args.gate135_only)
 
     runner = SanityRunner(base_url=args.url, work_dir=args.dir, fail_fast=args.fail_fast, max_request_timeout_s=args.max_timeout, parallel_workers=args.workers)
     if run_local:
@@ -21278,6 +21348,8 @@ def main():
         runner.run_gate_133_v12114_nav_hierarchy_loader_catalog_mm()
     elif args.gate134_only:
         runner.run_gate_134_v12115_truth_privacy_kanha()
+    elif args.gate135_only:
+        runner.run_gate_135_v12116_deletefirst_pnl_forms_pdf_kanha()
     elif run_live:
         runner.run_live_checks(save_baseline=args.save_baseline, check_baseline=args.check_baseline)
     runner.print_summary_and_exit()

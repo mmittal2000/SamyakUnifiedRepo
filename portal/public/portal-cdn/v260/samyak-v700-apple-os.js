@@ -2057,10 +2057,20 @@
     STATE.menuOpen = false;
     window.__smyk835OpenMoreTray = '';
     document.querySelectorAll('.smyk835-more-popover').forEach(el => el.remove());
-    const pop = document.getElementById('smyk710MenuDrawer');
-    if (pop) pop.remove();
-    STATE.activeTab = tabId || 'HOME';
+    ['smyk710MenuDrawer', 'smyk1211PersonalBackdrop', 'smyk1150ModalOverlay', 'smyk1170Overlay', 'smyk1219HelpdeskBackdrop', 'smyk12116FormsHubModal'].forEach(id => {
+      const n = document.getElementById(id);
+      if (n) n.remove();
+    });
+    const nextTab = tabId || 'HOME';
+    STATE.activeTab = nextTab;
     STATE.subTab = STATE.subTab || {};
+    // v12.1.16 Delete-First: Fix stuck Forms -> Students click #1! Clear ALL_FORMS when navigating to Students cleanly.
+    if (nextTab === 'STUDENTS' && !optSubTab && STATE.subTab.STUDENTS === 'ALL_FORMS') {
+      STATE.subTab.STUDENTS = 'DIRECTORY';
+    }
+    if (nextTab !== 'STUDENTS' && STATE.subTab.STUDENTS === 'ALL_FORMS') {
+      STATE.subTab.STUDENTS = 'DIRECTORY';
+    }
     if (optSubTab) {
       STATE.subTab[STATE.activeTab] = optSubTab;
       if (STATE.activeTab === 'FRANCHISE') STATE.franchiseSubTab = optSubTab;
@@ -2092,6 +2102,8 @@
   };
 function renderMineActionBannerV733() {
     if (STATE.lens !== 'I') return '';
+    // v12.1.16: Remove 5-card Personal Action & Approval Queue from top of Home, Students, Leads & Forms — render ONLY inside Tasks & Admin!
+    if (STATE.activeTab !== 'TASKS' && STATE.activeTab !== 'ADMIN') return '';
     const mq = STATE.mineQueue;
     if (!mq && !STATE._fetchingMine733) {
       STATE._fetchingMine733 = true;
@@ -19251,21 +19263,21 @@ async function renderInfraStage(stage) {
         </div>
       </div>
 
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;padding:12px;background:#f0fdf4;border:1px solid #a7f3d0;border-radius:12px;margin-bottom:12px;">
-        <select id="rbac84TargetType" class="filter700-select">
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;padding:12px;background:var(--bg-elevated,#f0fdf4);border:1px solid var(--border-subtle,#a7f3d0);border-radius:12px;margin-bottom:12px;box-sizing:border-box;">
+        <select id="rbac84TargetType" class="filter700-select" style="width:100%;min-width:0;box-sizing:border-box;">
           <option value="USER">👤 Assign to Specific Person (@gmail.com)</option>
           <option value="ROLE">👥 Assign to Entire Role</option>
         </select>
-        <input id="rbac84TargetVal" class="filter700-input" placeholder="Staff @gmail.com or Role (e.g. Counselor)" />
-        <select id="rbac84ModId" class="filter700-select">
+        <input id="rbac84TargetVal" class="filter700-input" style="width:100%;min-width:0;box-sizing:border-box;" placeholder="Staff @gmail.com or Role (e.g. Counselor)" />
+        <select id="rbac84ModId" class="filter700-select" style="width:100%;min-width:0;box-sizing:border-box;">
           ${(d.assignableModules || []).map(m => `<option value="${esc(m.id)}">${m.icon} ${esc(m.label)} (${esc(m.id)})</option>`).join('')}
         </select>
-        <select id="rbac84GrantFlag" class="filter700-select">
+        <select id="rbac84GrantFlag" class="filter700-select" style="width:100%;min-width:0;box-sizing:border-box;">
           <option value="GRANT">✅ Grant Access (Show Module)</option>
           <option value="REVOKE">⏸ Hide / Revoke Module</option>
         </select>
-        <input id="rbac84Note" class="filter700-input" placeholder="Optional note (e.g. Godown Books Incharge)" />
-        <button type="button" class="btn700 btn700-emerald" onclick="window.savePeacefulModuleAssignmentV840()">✓ Apply Peacefully</button>
+        <input id="rbac84Note" class="filter700-input" style="width:100%;min-width:0;box-sizing:border-box;" placeholder="Optional note (e.g. Godown Books Incharge)" />
+        <button type="button" class="btn700 btn700-emerald" style="width:100%;min-width:0;white-space:nowrap;" onclick="window.savePeacefulModuleAssignmentV840()">✓ Apply Peacefully</button>
       </div>
 
       ${(d.assignments || []).length ? `

@@ -118,34 +118,46 @@
   // ---------------------------------------------------------------------------
   // 1. CMD-ONLY DUAL-LAYER P&L & COMMON COST OPTIMIZER + BENCHMARK EDITOR
   // ---------------------------------------------------------------------------
-  const CMD_STATE = { tab: 'PNL', allocationMode: 'REVENUE_SHARE', report: null, params: null };
+  const CMD_STATE = { tab: 'PNL', allocationMode: 'REVENUE_SHARE', periodMode: 'DEC_MTD_PRORATA', report: null, params: null };
 
-  async function loadAndRenderCmdPnl(allocationMode) {
+  function mountPnlFullPageContainerV12116() {
+    const stage = document.getElementById('smyk700AppleOsStage');
+    const oldOv = document.getElementById('smyk1150ModalOverlay');
+    if (oldOv) oldOv.remove();
+    if (stage) {
+      stage.querySelectorAll('.smyk1137-view-panel').forEach((p) => { p.style.display = 'none'; });
+      let host = document.getElementById('smyk1150ModalCard');
+      if (!host || !stage.contains(host)) {
+        stage.innerHTML = '<section class="smyk12116-fullpage-card" id="smyk1150ModalCard" style="background:var(--bg-card,#FCFBF9);border:1px solid var(--border-subtle,#E2DFD9);border-radius:18px;padding:20px 22px;margin-bottom:24px;"><div style="padding:28px;text-align:center;color:var(--text-secondary);font-weight:700;">⏳ Loading Live 27-Hub Branch P&amp;L &amp; Common Cost Optimizer...</div></section>';
+        host = document.getElementById('smyk1150ModalCard');
+      }
+      return host;
+    }
+    const ov = document.createElement('div');
+    ov.id = 'smyk1150ModalOverlay';
+    ov.className = 'smyk1150-overlay';
+    ov.innerHTML = '<div class="smyk1150-modal" id="smyk1150ModalCard"><div style="padding:28px;text-align:center;">⏳ Loading CMD Dual-Layer Branch P&amp;L...</div></div>';
+    document.body.appendChild(ov);
+    return document.getElementById('smyk1150ModalCard');
+  }
+
+  async function loadAndRenderCmdPnl(allocationMode, periodMode) {
     ensureStylesV1150();
     if (allocationMode) CMD_STATE.allocationMode = allocationMode;
-    let ov = document.getElementById('smyk1150ModalOverlay');
-    if (!ov) {
-      ov = document.createElement('div');
-      ov.id = 'smyk1150ModalOverlay';
-      ov.className = 'smyk1150-overlay';
-      ov.onclick = (e) => { if (e.target === ov) closeModalV1150(); };
-      ov.innerHTML = '<div class="smyk1150-modal" id="smyk1150ModalCard"><div style="padding:28px;text-align:center;color:var(--text-secondary);font-weight:700;">⏳ Loading CMD Dual-Layer Branch P&amp;L...</div></div>';
-      document.body.appendChild(ov);
-    }
+    if (periodMode) CMD_STATE.periodMode = periodMode;
+    const card = mountPnlFullPageContainerV12116();
 
     const auth = getAuthQuery();
     try {
       const [rPnl, rPar] = await Promise.all([
-        fetch(`/api/v1150/cmd/dual-pnl?${auth.qs}&allocation_mode=${encodeURIComponent(CMD_STATE.allocationMode)}`, { headers: auth.headers }).then(r => r.json().then(j => ({ status: r.status, body: j }))),
+        fetch(`/api/v1150/cmd/dual-pnl?${auth.qs}&allocation_mode=${encodeURIComponent(CMD_STATE.allocationMode)}&period_mode=${encodeURIComponent(CMD_STATE.periodMode)}`, { headers: auth.headers }).then(r => r.json().then(j => ({ status: r.status, body: j }))),
         fetch(`/api/v1150/cmd/benchmark-params?${auth.qs}`, { headers: auth.headers }).then(r => r.json().then(j => ({ status: r.status, body: j })))
       ]);
-      const card = document.getElementById('smyk1150ModalCard');
       if (!card) return;
       if (rPnl.status === 403 || !rPnl.body || !rPnl.body.ok) {
         card.innerHTML = `
           <div class="smyk1150-hdr">
             <h3 style="margin:0;font-size:17px;">🔒 CMD-Only Financial Intelligence</h3>
-            <button type="button" class="smyk1150-pill" onclick="document.getElementById('smyk1150ModalOverlay').remove()">✕ Close</button>
           </div>
           <p style="color:var(--text-secondary);">Branch Dual-Layer P&amp;L &amp; HQ Common Cost Allocation is strictly restricted to CMD. Open <b>My Growth &amp; Incentives</b> for your personal growth coach.</p>
           <button type="button" class="smyk1150-pill active" onclick="window.openStaffGrowthCoachV1150()">🌟 Open My Growth &amp; Incentives</button>
@@ -156,7 +168,6 @@
       CMD_STATE.params = rPar.body;
       renderCmdPnlModalBody();
     } catch (e) {
-      const card = document.getElementById('smyk1150ModalCard');
       if (card) card.innerHTML = `<div style="padding:20px;">Error loading Dual-Layer P&amp;L: ${esc(e.message)}</div>`;
     }
   }
@@ -175,35 +186,42 @@
       ? `🟢 LIVE POSTGRES LEDGER (${esc(rep.month_key)})`
       : `🧪 OFFLINE SIMULATION (${esc(rep.month_key)})`;
 
-    const absMarginPct = t.total_net_collected_revenue > 0
-      ? Math.max(0, Math.min(100, Math.round((t.total_absolute_branch_profit / t.total_net_collected_revenue) * 100)))
-      : 0;
-    const netMarginPct = t.total_net_collected_revenue > 0
-      ? Math.max(0, Math.min(100, Math.round((Math.max(0, t.total_net_profit_after_common) / t.total_net_collected_revenue) * 100)))
-      : 0;
+    const absMarginPct = t.abs_margin_pct != null ? Math.round(Number(t.abs_margin_pct)) : (t.total_net_collected_revenue > 0 ? Math.round((t.total_absolute_branch_profit / t.total_net_collected_revenue) * 100) : 0);
+    const netMarginPct = t.net_margin_pct != null ? Math.round(Number(t.net_margin_pct)) : (t.total_net_collected_revenue > 0 ? Math.round((t.total_net_profit_after_common / t.total_net_collected_revenue) * 100) : 0);
+    const sharedMax = Math.max(1, Number(rep.shared_scale_max_inr || 1));
+    const sharedScaleBarsHtml = `
+      <div style="display:flex;flex-direction:column;gap:8px;margin-top:6px;">
+        ${(rep.branches || []).slice(0, 10).map((b) => {
+          const revW = Math.min(100, Math.round((b.net_collected_revenue / sharedMax) * 100));
+          const dirW = Math.min(100, Math.round((b.direct_branch_expense / sharedMax) * 100));
+          const comW = Math.min(100, Math.round((b.allocated_common_cost / sharedMax) * 100));
+          return `
+            <div style="display:grid;grid-template-columns:160px 1fr;gap:10px;align-items:center;font-size:11.5px;">
+              <div style="font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${esc(b.city_branch_label || b.branch_code)}">${esc(b.city_branch_label || b.branch_code)}${b.is_foco ? ' <span style="font-size:9.5px;color:#6D5DFB;">(FOCO)</span>' : ''}</div>
+              <div style="display:flex;flex-direction:column;gap:3px;">
+                <div style="display:flex;align-items:center;gap:6px;"><div style="height:8px;width:${Math.max(2, revW)}%;background:#10B981;border-radius:4px;"></div><span style="font-variant-numeric:tabular-nums;font-weight:700;color:#10B981;">Rev ${fmtInr(b.net_collected_revenue)}</span></div>
+                <div style="display:flex;align-items:center;gap:6px;"><div style="height:8px;width:${Math.max(2, dirW)}%;background:#DC2626;border-radius:4px;"></div><span style="font-variant-numeric:tabular-nums;color:#DC2626;">Dir ${fmtInr(b.direct_branch_expense)}</span></div>
+                <div style="display:flex;align-items:center;gap:6px;"><div style="height:8px;width:${Math.max(2, comW)}%;background:#D97706;border-radius:4px;"></div><span style="font-variant-numeric:tabular-nums;color:#D97706;">HQ ${fmtInr(b.allocated_common_cost)}</span></div>
+              </div>
+            </div>`;
+        }).join('')}
+      </div>
+    `;
 
     const chartStripHtml = charts ? `
       <div class="smyk1136-chart-grid" data-v1136-chart-panel="dual-pnl">
         <div class="smyk1136-chart-card" style="grid-column: span 2;">
           <div class="smyk1136-chart-hdr">
-            <span>📊 Branch Dual-Layer Visual Comparison (Revenue vs Direct vs HQ Common)</span>
+            <span>📊 Shared-Scale Rupee Bars (Net Revenue vs Direct Exp vs HQ Common · Max ${fmtInr(sharedMax)})</span>
             <span class="smyk1136-live-badge">${liveBadgeText}</span>
           </div>
-          ${charts.renderStackedBranchBarsSvgV1136({
-            title: 'Branch Dual-Layer Comparison',
-            items: (rep.branches || []).slice(0, 8).map(b => ({
-              label: b.branch_code,
-              revenue: b.net_collected_revenue,
-              direct: b.direct_branch_expense,
-              common: b.allocated_common_cost
-            }))
-          })}
+          ${sharedScaleBarsHtml}
         </div>
         <div class="smyk1136-chart-card" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;">
-          <div class="smyk1136-chart-hdr" style="width:100%;"><span>🎯 Margin Rings</span></div>
+          <div class="smyk1136-chart-hdr" style="width:100%;"><span>🎯 Live Margin Rings</span></div>
           <div style="display:flex;gap:14px;flex-wrap:wrap;justify-content:center;">
-            ${charts.renderDonutRingSvgV1136({ pct: absMarginPct, valueLabel: `${absMarginPct}%`, subLabel: 'Abs Margin', accent: '#10B981', accent2: '#6D5DFB', size: 108, title: 'Absolute Branch Margin' })}
-            ${charts.renderDonutRingSvgV1136({ pct: netMarginPct, valueLabel: `${netMarginPct}%`, subLabel: 'Net Margin', accent: '#6D5DFB', accent2: '#E0569C', size: 108, title: 'Net Margin After Common' })}
+            ${charts.renderDonutRingSvgV1136({ pct: Math.min(100, Math.abs(absMarginPct)), valueLabel: `${absMarginPct}%`, subLabel: 'Abs Margin', accent: absMarginPct >= 0 ? '#10B981' : '#DC2626', accent2: absMarginPct >= 0 ? '#059669' : '#EF4444', size: 108, title: 'Absolute Branch Margin' })}
+            ${charts.renderDonutRingSvgV1136({ pct: Math.min(100, Math.abs(netMarginPct)), valueLabel: `${netMarginPct}%`, subLabel: 'Net Margin', accent: netMarginPct >= 0 ? '#10B981' : '#DC2626', accent2: netMarginPct >= 0 ? '#6D5DFB' : '#F87171', size: 108, title: 'Net Margin After Common' })}
           </div>
         </div>
       </div>
@@ -226,22 +244,25 @@
 
     const pnlHtml = `
       <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px;">
-        <div style="font-size:12.5px;color:var(--text-secondary);font-weight:700;">
-          HQ Common Cost Allocation Mode:
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+          <span style="font-size:12px;color:var(--text-secondary);font-weight:800;">Window:</span>
+          <button type="button" class="smyk1150-pill ${CMD_STATE.periodMode !== 'COMPLETED_MONTH' ? 'active' : ''}" onclick="window.openCmdDualLayerPnlV1150('${rep.allocation_mode}','DEC_MTD_PRORATA')">📅 Dec MTD (Pro-Rata Expenses)</button>
+          <button type="button" class="smyk1150-pill ${CMD_STATE.periodMode === 'COMPLETED_MONTH' ? 'active' : ''}" onclick="window.openCmdDualLayerPnlV1150('${rep.allocation_mode}','COMPLETED_MONTH')">🗓️ Completed Month</button>
         </div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+          <span style="font-size:12px;color:var(--text-secondary);font-weight:800;">HQ Split:</span>
           ${['REVENUE_SHARE', 'HEADCOUNT', 'EQUAL'].map(m => `
-            <button type="button" class="smyk1150-pill ${rep.allocation_mode === m ? 'active' : ''}" onclick="window.openCmdDualLayerPnlV1150('${m}')">${m.replace('_', ' ')}</button>
+            <button type="button" class="smyk1150-pill ${rep.allocation_mode === m ? 'active' : ''}" onclick="window.openCmdDualLayerPnlV1150('${m}','${CMD_STATE.periodMode}')">${m.replace('_', ' ')}</button>
           `).join('')}
         </div>
       </div>
 
       <div class="smyk1150-kpi-grid">
-        <div class="smyk1150-kpi"><div class="smyk1150-kpi-lbl">Net Collected Revenue</div><div class="smyk1150-kpi-val" style="color:#6D5DFB;">${fmtInr(t.total_net_collected_revenue)}</div></div>
+        <div class="smyk1150-kpi"><div class="smyk1150-kpi-lbl">Net Collected Revenue (27 Hubs)</div><div class="smyk1150-kpi-val" style="color:#6D5DFB;">${fmtInr(t.total_net_collected_revenue)}</div></div>
         <div class="smyk1150-kpi"><div class="smyk1150-kpi-lbl">Direct Branch Expenses</div><div class="smyk1150-kpi-val">${fmtInr(t.total_direct_branch_expense)}</div></div>
-        <div class="smyk1150-kpi"><div class="smyk1150-kpi-lbl">Absolute Branch Profit</div><div class="smyk1150-kpi-val" style="color:#10B981;">${fmtInr(t.total_absolute_branch_profit)}</div></div>
+        <div class="smyk1150-kpi"><div class="smyk1150-kpi-lbl">Absolute Branch Profit</div><div class="smyk1150-kpi-val" style="color:${t.total_absolute_branch_profit >= 0 ? '#10B981' : '#DC2626'};">${t.total_absolute_branch_profit >= 0 ? '+' : ''}${fmtInr(t.total_absolute_branch_profit)}</div></div>
         <div class="smyk1150-kpi"><div class="smyk1150-kpi-lbl">HQ Common Cost Pool</div><div class="smyk1150-kpi-val" style="color:#D97706;">${fmtInr(t.total_allocated_common_cost)}</div></div>
-        <div class="smyk1150-kpi"><div class="smyk1150-kpi-lbl">Net Profit After Common</div><div class="smyk1150-kpi-val" style="color:${t.total_net_profit_after_common >= 0 ? '#10B981' : '#E0569C'};">${fmtInr(t.total_net_profit_after_common)}</div></div>
+        <div class="smyk1150-kpi"><div class="smyk1150-kpi-lbl">Net Profit After Common</div><div class="smyk1150-kpi-val" style="color:${t.total_net_profit_after_common >= 0 ? '#10B981' : '#DC2626'};">${t.total_net_profit_after_common >= 0 ? '+' : ''}${fmtInr(t.total_net_profit_after_common)}</div></div>
       </div>
 
       ${chartStripHtml}
@@ -267,14 +288,14 @@
               return `
                 <tr>
                   <td>
-                    <strong>${esc(b.branch_code)}</strong>
+                    <strong>${esc(b.city_branch_label || b.branch_code)}</strong>${b.is_foco ? ' <span style="font-size:10px;background:rgba(109,93,251,0.12);color:#6D5DFB;padding:1px 6px;border-radius:999px;font-weight:800;">FOCO</span>' : ''}
                     <div style="font-size:11px;color:var(--text-secondary);">Staff: ${b.headcount} · Share: ${b.allocation_share_pct}% · Txns: ${b.ledger_txn_count || 0}</div>
                   </td>
                   <td>${fmtInr(b.net_collected_revenue)}</td>
                   <td>${fmtInr(b.direct_branch_expense)}</td>
-                  <td style="font-weight:800;color:${b.absolute_branch_profit > 0 ? '#10B981' : '#E0569C'};">${b.absolute_branch_profit > 0 ? '+' : ''}${fmtInr(b.absolute_branch_profit)}</td>
+                  <td style="font-weight:800;color:${b.absolute_branch_profit >= 0 ? '#10B981' : '#DC2626'};">${b.absolute_branch_profit >= 0 ? '+' : ''}${fmtInr(b.absolute_branch_profit)}</td>
                   <td>${fmtInr(b.allocated_common_cost)}</td>
-                  <td style="font-weight:800;color:${b.net_profit_after_common > 0 ? '#10B981' : '#D97706'};">${b.net_profit_after_common > 0 ? '+' : ''}${fmtInr(b.net_profit_after_common)}</td>
+                  <td style="font-weight:800;color:${b.net_profit_after_common >= 0 ? '#10B981' : '#DC2626'};">${b.net_profit_after_common >= 0 ? '+' : ''}${fmtInr(b.net_profit_after_common)}</td>
                   <td>
                     <span class="smyk1150-tag ${cls}">${esc(b.tag)}</span>
                     ${b.closure_warning ? `<div class="smyk1150-callout">⚠️ ${esc(b.closure_warning)}</div>` : ''}
@@ -354,7 +375,6 @@
         <div style="display:flex;gap:6px;align-items:center;">
           <button type="button" class="smyk1150-pill ${CMD_STATE.tab === 'PNL' ? 'active' : ''}" onclick="window.__setV1150CmdTab('PNL')">Dual-Layer P&amp;L</button>
           <button type="button" class="smyk1150-pill ${CMD_STATE.tab === 'PARAMS' ? 'active' : ''}" onclick="window.__setV1150CmdTab('PARAMS')">🎛️ Tunable Benchmarks</button>
-          <button type="button" class="smyk1150-pill" onclick="document.getElementById('smyk1150ModalOverlay').remove()">✕ Close</button>
         </div>
       </div>
       ${CMD_STATE.tab === 'PNL' ? pnlHtml : editorHtml}
@@ -399,9 +419,9 @@
     }
   };
 
-  window.openCmdDualLayerPnlV1150 = function (allocMode) {
+  window.openCmdDualLayerPnlV1150 = function (allocMode, periodMode) {
     CMD_STATE.tab = 'PNL';
-    return loadAndRenderCmdPnl(allocMode || CMD_STATE.allocationMode);
+    return loadAndRenderCmdPnl(allocMode || CMD_STATE.allocationMode, periodMode || CMD_STATE.periodMode);
   };
 
   // ---------------------------------------------------------------------------

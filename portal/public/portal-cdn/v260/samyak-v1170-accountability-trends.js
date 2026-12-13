@@ -106,30 +106,37 @@
   // ---------------------------------------------------------------------------
   // 1. CMD / MANAGER-ONLY: Staff Accountability, Anti-Bluff & Multi-Horizon Trends
   // ---------------------------------------------------------------------------
-  async function loadTrendsV117(horizon) {
+  async function loadTrendsV117(horizon, viewMode) {
     ensureStylesV117();
     if (horizon) STATE_V117.horizon = horizon;
-    let ov = document.getElementById('smyk1170Overlay');
-    if (!ov) {
-      ov = document.createElement('div');
+    if (viewMode) STATE_V117.viewMode = viewMode;
+    if (!STATE_V117.viewMode) STATE_V117.viewMode = 'BRANCH_WISE';
+    const oldOv = document.getElementById('smyk1170Overlay');
+    if (oldOv) oldOv.remove();
+    const stage = document.getElementById('smyk700AppleOsStage');
+    let card = null;
+    if (stage) {
+      stage.querySelectorAll('.smyk1137-view-panel').forEach((p) => { p.style.display = 'none'; });
+      stage.innerHTML = '<section class="smyk12116-fullpage-card" id="smyk1170Card" style="background:var(--bg-card,#FCFBF9);border:1px solid var(--border-subtle,#E2DFD9);border-radius:18px;padding:20px 22px;margin-bottom:24px;"><div style="padding:28px;text-align:center;color:var(--text-secondary);font-weight:700;">⏳ Loading Full Salaried Staff Accountability &amp; Multi-Horizon Trends...</div></section>';
+      card = document.getElementById('smyk1170Card');
+    } else {
+      const ov = document.createElement('div');
       ov.id = 'smyk1170Overlay';
       ov.className = 'smyk1170-overlay';
-      ov.onclick = (e) => { if (e.target === ov) ov.remove(); };
-      ov.innerHTML = '<div class="smyk1170-modal" id="smyk1170Card"><div style="padding:28px;text-align:center;color:var(--text-secondary);font-weight:700;">⏳ Loading Staff Accountability &amp; Multi-Horizon Trends...</div></div>';
+      ov.innerHTML = '<div class="smyk1170-modal" id="smyk1170Card"><div style="padding:28px;text-align:center;">⏳ Loading Staff Accountability...</div></div>';
       document.body.appendChild(ov);
+      card = document.getElementById('smyk1170Card');
     }
 
     const auth = getAuthV117();
     try {
-      const r = await fetch(`/api/v117/trends?${auth.qs}&horizon=${encodeURIComponent(STATE_V117.horizon)}`, { headers: auth.headers });
+      const r = await fetch(`/api/v117/trends?${auth.qs}&horizon=${encodeURIComponent(STATE_V117.horizon)}&view_mode=${encodeURIComponent(STATE_V117.viewMode)}`, { headers: auth.headers });
       const j = await r.json();
-      const card = document.getElementById('smyk1170Card');
       if (!card) return;
       if (r.status === 403 || !j.ok) {
         card.innerHTML = `
           <div class="smyk1170-hdr">
             <h3 style="margin:0;font-size:17px;">🔒 CMD &amp; Manager Accountability View</h3>
-            <button type="button" class="smyk1170-pill" onclick="document.getElementById('smyk1170Overlay').remove()">✕ Close</button>
           </div>
           <p style="color:var(--text-secondary);">Multi-Horizon Trends &amp; Anti-Bluff Signals are restricted to CMD and authorized Managers. Open <b>My Tasks &amp; Daily Streak</b> to view your personal tasks.</p>
           <button type="button" class="smyk1170-pill active" onclick="window.openMyTasksStreakV1170()">✅ Open My Tasks &amp; Daily Streak</button>
@@ -139,7 +146,6 @@
       STATE_V117.data = j;
       renderTrendsModalBody();
     } catch (e) {
-      const card = document.getElementById('smyk1170Card');
       if (card) card.innerHTML = `<div style="padding:20px;">Error loading accountability trends: ${esc(e.message)}</div>`;
     }
   }
@@ -162,10 +168,11 @@
           <h3 style="margin:2px 0 0;font-size:18px;font-weight:900;">🎯 Staff Accountability &amp; Trends (${esc(d.period_key)})</h3>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+          <button type="button" class="smyk1170-pill ${STATE_V117.viewMode !== 'NAME_WISE' ? 'active' : ''}" onclick="window.openCmdAccountabilityTrendsV1170('${esc(d.horizon)}','BRANCH_WISE')">🏢 Branch-Wise</button>
+          <button type="button" class="smyk1170-pill ${STATE_V117.viewMode === 'NAME_WISE' ? 'active' : ''}" onclick="window.openCmdAccountabilityTrendsV1170('${esc(d.horizon)}','NAME_WISE')">👤 Name-Wise (Multi-Branch Unified)</button>
           <button type="button" class="smyk1170-pill" onclick="window.recomputeTrendsV1170()">🔄 Recompute</button>
           <a class="smyk1170-pill" style="text-decoration:none;" href="/api/v117/trends/export?${auth.qs}&horizon=${encodeURIComponent(d.horizon)}&format=csv" target="_blank">⬇️ CSV</a>
           <a class="smyk1170-pill" style="text-decoration:none;" href="/api/v117/trends/export?${auth.qs}&horizon=${encodeURIComponent(d.horizon)}&format=pdf_html" target="_blank">🖨️ A4 PDF</a>
-          <button type="button" class="smyk1170-pill" onclick="document.getElementById('smyk1170Overlay').remove()">✕ Close</button>
         </div>
       </div>
 
@@ -298,8 +305,8 @@
     return loadTrendsV117(STATE_V117.horizon);
   };
 
-  window.openCmdAccountabilityTrendsV1170 = function (horizon) {
-    return loadTrendsV117(horizon || STATE_V117.horizon);
+  window.openCmdAccountabilityTrendsV1170 = function (horizon, viewMode) {
+    return loadTrendsV117(horizon || STATE_V117.horizon, viewMode || STATE_V117.viewMode);
   };
 
   // ---------------------------------------------------------------------------

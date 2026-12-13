@@ -12,13 +12,14 @@
   window.__SMYK_V1098_RULES_UI_MOUNTED__ = true;
 
   var CATEGORIES = [
-    { id: 'ALL', label: 'All Policies' },
+    { id: 'ALL', label: 'All Policies (36+)' },
     { id: 'FORMS_RECEIPTS', label: 'Forms & Receipts' },
-    { id: 'PAYMENTS_HISAB', label: 'Payments & Hisab' },
+    { id: 'FINANCIAL_LEDGER', label: 'Finance & Hisab' },
     { id: 'COMMS_WHATSAPP', label: 'Comms & WhatsApp' },
     { id: 'AUTOMATIONS_SYNC', label: 'Automations & Sync' },
     { id: 'RBAC_SECURITY', label: 'RBAC & Security' },
-    { id: 'LEADS_SLA', label: 'Leads & SLA' }
+    { id: 'ATTENDANCE_PAYROLL', label: 'HR & Attendance' },
+    { id: 'BENCHMARKS_INCENTIVES', label: 'Benchmarks & P&L' }
   ];
 
   var state = {
@@ -43,12 +44,21 @@
       .replace(/'/g, '&#39;');
   }
 
+  function getActorEmailV1098() {
+    var st = window.STATE || {};
+    var v = (st.bootstrap && st.bootstrap.viewer) || st.viewer || st.user || window.__samyakCurrentUser || {};
+    var urlEm = '';
+    try { urlEm = (new URLSearchParams(window.location.search || '')).get('email') || ''; } catch (_e) {}
+    return String(st.email || v.email || st.realEmail || localStorage.getItem('smyk733_real_auth_email') || urlEm || '').trim().toLowerCase();
+  }
+
   function getActorHeaders() {
-    var u = (window.STATE && window.STATE.user) || window.__samyakCurrentUser || {};
-    var email = String(u.email || '').trim();
-    var role = String(u.role || u.portalRole || '').trim();
+    var st = window.STATE || {};
+    var u = (st.bootstrap && st.bootstrap.viewer) || st.user || window.__samyakCurrentUser || {};
+    var email = getActorEmailV1098();
+    var role = String(u.role || u.portalRole || st.role || (email === 'mmittal2000@gmail.com' ? 'CMD' : '')).trim();
     var h = { 'Content-Type': 'application/json' };
-    if (email) h['x-samyak-user'] = email;
+    if (email) { h['x-samyak-user'] = email; h['x-samyak-auth-email'] = email; }
     if (role) h['x-samyak-role'] = role;
     return h;
   }
@@ -166,6 +176,8 @@
     render();
     try {
       var params = [];
+      var em = getActorEmailV1098();
+      if (em) params.push('email=' + encodeURIComponent(em));
       if (state.search) params.push('q=' + encodeURIComponent(state.search));
       if (state.category && state.category !== 'ALL') params.push('category=' + encodeURIComponent(state.category));
       var url = '/api/v1098/rules' + (params.length ? ('?' + params.join('&')) : '');
@@ -190,7 +202,8 @@
     state.auditOpen = true;
     render();
     try {
-      var url = '/api/v1098/rules/audit?limit=60' + (ruleKey ? ('&rule_key=' + encodeURIComponent(ruleKey)) : '');
+      var emA = getActorEmailV1098();
+      var url = '/api/v1098/rules/audit?limit=60' + (emA ? ('&email=' + encodeURIComponent(emA)) : '') + (ruleKey ? ('&rule_key=' + encodeURIComponent(ruleKey)) : '');
       var r = await window.fetch(url, { headers: getActorHeaders(), cache: 'no-store' });
       var j = await r.json();
       state.auditEntries = (r.ok && j && j.entries) ? j.entries : [];
@@ -341,22 +354,34 @@
     }
   }
 
-  function mountShell() {
-    if (document.getElementById('smyk1098RulesBackdrop')) return;
+  function mountShell(fullPageStage) {
     injectStyles();
+    var existing = document.getElementById('smyk1098RulesBackdrop');
+    if (fullPageStage) {
+      if (existing && !fullPageStage.contains(existing)) existing.remove();
+      existing = document.getElementById('smyk1098RulesBackdrop');
+      if (existing) return;
+      fullPageStage.querySelectorAll('.smyk1137-view-panel').forEach(function (p) { p.style.display = 'none'; });
+      fullPageStage.innerHTML = '';
+    } else if (existing) {
+      return;
+    }
     var el = document.createElement('div');
     el.id = 'smyk1098RulesBackdrop';
+    if (fullPageStage) {
+      el.style.cssText = 'position:static;display:block;background:transparent;padding:0;backdrop-filter:none;z-index:1;';
+    }
     el.innerHTML =
-      '<section id="smyk1098RulesShell" aria-label="Admin Rules, Automations and Policy Control Center">' +
+      '<section id="smyk1098RulesShell" style="' + (fullPageStage ? 'width:100%;height:auto;min-height:560px;box-shadow:none;' : '') + '" aria-label="Admin Rules, Automations and Policy Control Center">' +
         '<div class="smyk1098-hdr">' +
           '<div>' +
             '<div style="font-weight:800;font-size:16px;">🛡️ Admin → Rules, Automations &amp; Policy Control Center</div>' +
-            '<div style="font-size:12px;opacity:0.75;">Live PostgreSQL Policy Registry · Auto-Expiring 2h/24h/48h Relaxations · Synced with _Portal_Hardening_Rules_Config</div>' +
+            '<div style="font-size:12px;opacity:0.75;">Live PostgreSQL Policy Registry (36+ Rules across 7 Categories) · Auto-Expiring 2h/24h/48h Relaxations · Synced with _Portal_Hardening_Rules_Config</div>' +
           '</div>' +
           '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
             '<button type="button" id="smyk1098SyncSheetBtn" class="smyk1098-btn">🔄 Sync Hardening Sheet</button>' +
             '<button type="button" id="smyk1098OpenAuditBtn" class="smyk1098-btn">📜 Audit History</button>' +
-            '<button type="button" id="smyk1098CloseBtn" class="smyk1098-btn">✕ Close</button>' +
+            (fullPageStage ? '' : '<button type="button" id="smyk1098CloseBtn" class="smyk1098-btn">✕ Close</button>') +
           '</div>' +
         '</div>' +
         '<div class="smyk1098-toolbar">' +
@@ -370,9 +395,10 @@
           '<div id="smyk1098AuditList" style="flex:1;overflow-y:auto;padding:14px;"></div>' +
         '</aside>' +
       '</section>';
-    document.body.appendChild(el);
+    (fullPageStage || document.body).appendChild(el);
 
-    document.getElementById('smyk1098CloseBtn').addEventListener('click', function () { state.open = false; state.auditOpen = false; render(); });
+    var closeBtn = document.getElementById('smyk1098CloseBtn');
+    if (closeBtn) closeBtn.addEventListener('click', function () { state.open = false; state.auditOpen = false; render(); });
     document.getElementById('smyk1098OpenAuditBtn').addEventListener('click', function () { loadAuditHistory(''); });
     document.getElementById('smyk1098CloseAuditBtn').addEventListener('click', function () { state.auditOpen = false; render(); });
     document.getElementById('smyk1098SyncSheetBtn').addEventListener('click', triggerSheetSync);
@@ -437,18 +463,14 @@
   }
 
   window.openRulesControlCenterV1098 = function openRulesControlCenterV1098() {
-    mountShell();
+    var stage = document.getElementById('smyk700AppleOsStage');
+    mountShell(stage || null);
     state.open = true;
     state.toastMsg = '';
     loadRules();
   };
 
   if (typeof document !== 'undefined') {
-    var boot = function () {
-      mountShell();
-      setInterval(injectMenuLinkIfAuthorized, 4000);
-    };
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
-    else boot();
+    // v12.1.16 Delete-First: ZERO background setInterval polling! Mount cleanly on demand.
   }
 })();

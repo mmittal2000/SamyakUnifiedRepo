@@ -333,7 +333,29 @@ const SEEDED_PORTAL_RULES_V1098 = [
     config_json: { cipher: 'aes-256-cbc', compression: 'zstd|gzip', verifyRestoreChecksum: true, rtoTargetMinutes: 10, retentionDays: 30 },
     relax_until_ts: null,
     is_cmd_locked: true
-  }
+  },
+  // v12.1.16: Complete 36-policy catalog mirroring _Portal_Hardening_Rules_Config across all 7 categories
+  { rule_key: 'SINGLE_CANONICAL_FORM_ORIGIN_LOCK', title: 'Single Canonical Portal Form Origin Lock (v12.1.16)', category: 'FORMS_RECEIPTS', what_it_does: 'Blocks external/legacy Google Form bypass submissions lacking an authenticated SSO session + Portal Form Origin Token.', why_created: 'Guarantees 100% of admissions, dues, settlements, and expenses flow through ONE audited Portal form.', affected_scope: 'All Canonical Portal Forms (/api/v12116/forms/*)', mode: 'STRICT', config_json: { requireOriginToken: true, tokenTtlHours: 12 }, relax_until_ts: null, is_cmd_locked: true },
+  { rule_key: 'SUBMISSION_TIMESTAMP_MONTH_ATTRIBUTION', title: 'Form Submission Timestamp Monthly Attribution (Gate 134)', category: 'FINANCIAL_LEDGER', what_it_does: 'Attributes monthly revenue strictly by Form Submission Timestamp (even when payment date was prior month) matching live Google Sheets.', why_created: 'Eliminates month-end cut-off variance between Portal Dashboard and Google Sheets.', affected_scope: 'samyak_v1212_brand_owned_truth_helper.js & Dashboard', mode: 'STRICT', config_json: { timezone: 'Asia/Kolkata', basis: 'FORM_SUBMISSION_TIMESTAMP' }, relax_until_ts: null, is_cmd_locked: true },
+  { rule_key: 'BRAND_OWNED_27_FOCO_CANONICAL_LOCK', title: '27 Active Brand-Owned + 3 FOCO Hub Lock (₹82,20,000 Bmk)', category: 'BENCHMARKS_INCENTIVES', what_it_does: 'Locks active Brand-Owned leaderboard to 24 COCO + 3 FOCO hubs (Mansarovar, Bhankrota, Jhotwara) and excludes closed/HQ hubs from inflating center count.', why_created: 'Preserves ₹0 variance and honest benchmarks across CMD Executive Pulse and Dual-Layer P&L.', affected_scope: 'Home Pulse, Brand-Owned Leaderboard & Dual-Layer P&L', mode: 'STRICT', config_json: { activeHubCount: 27, monthlyBenchmarkRs: 8220000, focoCount: 3 }, relax_until_ts: null, is_cmd_locked: true },
+  { rule_key: 'CUSTODIAN_CASH_TO_HO_3_DESTINATIONS', title: 'Custodian Cash-to-HO 3-Destination Firewall (v12.1.16)', category: 'FINANCIAL_LEDGER', what_it_does: 'Restricts Custodian cash outflow strictly to Bank Deposit (proof required), CMD Office, or Shankar (auto-credits Shankar Hisab +). Hard 403 on custodian-to-custodian.', why_created: 'Prevents circular custodian transfers and preserves ₹0 closed-loop Hisab-Kitab.', affected_scope: 'POST /api/v12116/forms/cash-to-ho & Hisab-Kitab', mode: 'STRICT', config_json: { allowedDestinations: ['BANK_DEPOSIT', 'CMD_OFFICE', 'SHANKAR_HANDOVER'], blockPeerCustodian: true }, relax_until_ts: null, is_cmd_locked: true },
+  { rule_key: 'CMD_ONLY_BRANCH_CASH_RESET_LOCK', title: 'CMD-Only 1-Click Settle & Reset Branch Cash Lock (v12.1.16)', category: 'FINANCIAL_LEDGER', what_it_does: 'Restricts branch cash ledger force-settle & reset strictly to real CMD (mmittal2000@gmail.com, not View As) with zero row deletion and full audit log.', why_created: 'Allows CMD to cleanly close legacy unsettled balances without sacrificing auditability.', affected_scope: '/api/v12116/cmd/branch-cash-reset/*', mode: 'STRICT', config_json: { cmdOnly: true, preserveHistoryRows: true }, relax_until_ts: null, is_cmd_locked: true },
+  { rule_key: 'HO_ONLY_TERMINOLOGY_PRIVACY_FIREWALL', title: 'HO-Only Ownership Terminology Firewall (Gate 134)', category: 'RBAC_SECURITY', what_it_does: 'Redacts Brand-Owned, Partner, Arpita, and JV labels outside CMD/Admin/HR/HO in UI, APIs, Voice, and View As.', why_created: 'Protects corporate structure confidentiality for branch frontline staff and visitors.', affected_scope: 'All Portal APIs, DOM & Ask Kanha Voice', mode: 'STRICT', config_json: { redactInViewAs: true }, relax_until_ts: null, is_cmd_locked: true },
+  { rule_key: 'CMD_ONLY_BRANCH_COUNTS_FIREWALL', title: 'CMD-Only Network Branch Counts Firewall (Gate 134)', category: 'RBAC_SECURITY', what_it_does: 'Hides total network/active branch counts (27, 34, 93, 160) from every role except real CMD not in View As.', why_created: 'Prevents unauthorized disclosure of internal network size metrics.', affected_scope: 'All Portal APIs, Dropdowns, DOM & Voice', mode: 'STRICT', config_json: { realCmdOnly: true }, relax_until_ts: null, is_cmd_locked: true },
+  { rule_key: 'CERT_FEE_ZERO_FIRST_500_SECOND_POLICY', title: 'Official Certificate Fee Policy (₹0 1st Issue/Corr, ₹500 2nd+)', category: 'FORMS_RECEIPTS', what_it_does: 'Enforces ₹0 for 1st certificate issue and 1st error correction, ₹500 from 2nd correction onward, and bans legacy ₹250 text everywhere.', why_created: 'CMD-approved student-friendly transparent certificate policy.', affected_scope: 'Certificate Lifecycle & Student 360°', mode: 'STRICT', config_json: { firstIssueRs: 0, firstCorrectionRs: 0, secondCorrectionOnwardRs: 500 }, relax_until_ts: null, is_cmd_locked: false },
+  { rule_key: 'NO_DEMO_CLASS_POLICY_LOCK', title: 'Strict NO-DEMO / Expert Career Counselling Policy', category: 'COMMS_WHATSAPP', what_it_does: 'Blocks Demo Class / Trial Class language across Portal, Location Kits, WhatsApp templates, Website, and Alumni/Jobsite hubs.', why_created: 'Upholds Samyak brand positioning of structured Expert Career Counselling.', affected_scope: 'Leads, Courses, Location Kits, WA Templates & Public Sites', mode: 'STRICT', config_json: { bannedTerms: ['demo class', 'free demo', 'trial class'] }, relax_until_ts: null, is_cmd_locked: true },
+  { rule_key: 'RETAIL_HELPLINE_9105106105_LOCK', title: 'Retail Student Helpline 9.105.106.105 Lock', category: 'COMMS_WHATSAPP', what_it_does: 'Enforces 9.105.106.105 on all retail student communications and brochures while isolating Franchise B2B to 74138.50777 & 74138.10777.', why_created: 'Prevents cross-routing of student vs franchise investor inquiries.', affected_scope: 'Location Kits, Brochures, WA & Voice AI', mode: 'STRICT', config_json: { retailHelpline: '9.105.106.105', b2bHelplines: ['74138.50777', '74138.10777'] }, relax_until_ts: null, is_cmd_locked: true },
+  { rule_key: 'RAZORPAY_WAIVES_PRINTED_RECEIPT_PHOTO', title: 'Verified Razorpay Payment Auto-Waives Receipt Photo', category: 'FORMS_RECEIPTS', what_it_does: 'Requires printed receipt photo for Cash & non-Razorpay modes, and auto-waives it ONLY when a verified Razorpay Payment/Link ID is confirmed.', why_created: 'Removes staff friction on verified digital payments without weakening cash audit.', affected_scope: 'New Admission & Due Fee Forms', mode: 'STRICT', config_json: { waiveOnlyOnVerifiedRazorpay: true }, relax_until_ts: null, is_cmd_locked: false },
+  { rule_key: 'BRAND_OWNED_ONLY_EXPENSE_AND_HR_GATE', title: 'Brand-Owned Only Center Expense, Onboarding & Leave Gate', category: 'RBAC_SECURITY', what_it_does: 'Returns HTTP 403 for Franchise/JV users attempting to submit Brand-Owned Center Expenses, Staff Onboarding Self-Update, or HR Leave Forms.', why_created: 'Prevents Franchise/JV entries from polluting corporate payroll and P&L.', affected_scope: 'Expense Form, HR Onboarding & Leave APIs', mode: 'STRICT', config_json: { blockFranchiseAndJv: true }, relax_until_ts: null, is_cmd_locked: true },
+  { rule_key: 'STAFF_ONBOARDING_SALARY_LOCK_AND_BACKUP', title: 'Staff Onboarding Read-Only HR Fields + Rakesh/Meghna Approval', category: 'ATTENDANCE_PAYROLL', what_it_does: 'Locks Salary/CTC/Designation/Branch read-only (server 403 on edit), routes Stage 1 to Rakesh (auto-backup Meghna only if Rakesh on leave) and Stage 2 to CMD.', why_created: 'Ensures staff can fix personal info safely without altering payroll terms.', affected_scope: '/api/v12116/hr/onboarding-self*', mode: 'STRICT', config_json: { stage1Primary: 'rklodi95@gmail.com', stage1BackupOnLeave: 'meghnagupta@samyakinfotech.com', stage2Final: 'mmittal2000@gmail.com' }, relax_until_ts: null, is_cmd_locked: true },
+  { rule_key: 'LEAVE_APPROVAL_GATED_TEMP_BRANCH_ACCESS', title: 'Leave Approval-Gated Time-Boxed Branch Coverage Access', category: 'ATTENDANCE_PAYROLL', what_it_does: 'Grants time-boxed auto-expiring branch access to the named replacement strictly AFTER HR/CMD approves the leave request.', why_created: 'Prevents premature cross-branch access while keeping branches covered during approved leaves.', affected_scope: '/api/v12116/hr/leave/*', mode: 'STRICT', config_json: { autoExpireOnEndTs: true, notifyAdminsHrReplacement: true }, relax_until_ts: null, is_cmd_locked: false },
+  { rule_key: 'HELPDESK_PG_ONLY_5_CATEGORY_SLA_ROUTING', title: 'Helpdesk Tickets PG-Only 5-Category SLA Auto-Routing', category: 'AUTOMATIONS_SYNC', what_it_does: 'Routes infra_bills->Zahid+Admins, it_pc_cctv->Ankit, books_material->Admins, website_portal->Afroz+CMD, other->Admins with 4h/48h/7d SLAs in PG only.', why_created: 'Gives instant 2-way task sync and SLA accountability without cluttering Google Sheets.', affected_scope: 'samyak_v1219_tickets & samyak_v1213_tasks', mode: 'STRICT', config_json: { urgentHours: 4, normalHours: 48, lowHours: 168 }, relax_until_ts: null, is_cmd_locked: false },
+  { rule_key: 'FOUR_CANONICAL_TABLES_SSOT_PARITY', title: '4-Canonical-Table Single Source of Truth Watchdog (Gate 126)', category: 'AUTOMATIONS_SYNC', what_it_does: 'Enforces strictly 1 canonical PG table each for Students (admissions), Fees (fee_receipts), Leads (mumbai_leados_leads_v530), and Certs (mumbai_certificates_v34).', why_created: 'Eliminates split-brain mismatches across Portal screens and Google Sheets.', affected_scope: '/api/health/parity & all core modules', mode: 'STRICT', config_json: { maxFailedOutbox: 0 }, relax_until_ts: null, is_cmd_locked: true },
+  { rule_key: 'HOT_CACHE_30S_WRITE_INVALIDATION', title: '30-Second Write-Invalidated Hot Cache + Immutable CDN (Gate 130)', category: 'AUTOMATIONS_SYNC', what_it_does: 'Caches read-only GET bootstrap/leads/fees for 30s, immediately invalidates on POST/PUT/DELETE, and keeps financial endpoints strictly no-store.', why_created: 'Delivers sub-150ms warm portal response without stale financial data.', affected_scope: 'samyak_v12112_speed_hot_cache_engine.js', mode: 'STRICT', config_json: { ttlSeconds: 30, financialNoStore: true }, relax_until_ts: null, is_cmd_locked: false },
+  { rule_key: 'MM_HUB_STRICT_CMD_AND_3_DELEGATES_LOCK', title: '👑 MM Executive Hub CMD-Only + 3-Delegate Assets/Bills Lock', category: 'RBAC_SECURITY', what_it_does: 'Grants full 10-subtab MM Hub to CMD only, strictly Assets + Property Bills to Zahid/Shankar/Rakesh, and hard 403 to all others and View As.', why_created: 'Protects CMD personal banking, EMI, health, and tax data.', affected_scope: '/api/v970/mm/* & /api/v1210/mm/*', mode: 'STRICT', config_json: { delegates: ['khanmdzahid@gmail.com', 'slsharma365@gmail.com', 'rklodi95@gmail.com'] }, relax_until_ts: null, is_cmd_locked: true },
+  { rule_key: 'VOC_RECOVERY_VS_GBP_ROUTING_GATE', title: 'Student VoC <=6 Private Recovery vs >=9 Voluntary GBP Review', category: 'COMMS_WHATSAPP', what_it_does: 'Routes student milestone scores <=6/10 to private Branch Head/CMD recovery tickets and invites voluntary Google Reviews only on >=9/10 (Brand-Owned only).', why_created: 'Turns unhappy experiences into fast internal recovery while organically growing verified GBP reviews.', affected_scope: 'samyak_v1190_brand_owned_student_voc_engine.js', mode: 'STRICT', config_json: { recoveryThreshold: 6, gbpInviteThreshold: 9, brandOwnedOnly: true }, relax_until_ts: null, is_cmd_locked: false },
+  { rule_key: 'COUNSELOR_15M_LEAD_SLA_GUARD', title: '15-Minute Fresh Lead Callback SLA & Auto-Escalation', category: 'AUTOMATIONS_SYNC', what_it_does: 'Tracks every new student inquiry from creation timestamp and alerts branch counselor/head if first callback exceeds 15 minutes during working hours.', why_created: 'Calling within 15 minutes increases Samyak enrollment conversion by >4x.', affected_scope: 'Leads Live Pipeline & Samyak Brain Brief', mode: 'STRICT', config_json: { slaMinutes: 15 }, relax_until_ts: null, is_cmd_locked: false },
+  { rule_key: 'NON_CMD_PRINT_AND_BULK_EXPORT_GUARD', title: 'Non-CMD Bulk Export, Print & Anti-Poaching Watermark Guard', category: 'RBAC_SECURITY', what_it_does: 'Protects student/lead tables from unauthorized bulk copy/print/export for non-CMD staff and logs suspicious mass-view events.', why_created: 'Prevents student and lead database poaching.', affected_scope: 'Student 360°, Leads CRM & Anti-Poaching Middleware', mode: 'STRICT', config_json: { watermarkOpacity: 0.04, blockBulkGridEdit: true }, relax_until_ts: null, is_cmd_locked: true }
 ];
 
 // Runtime state & in-memory cache (15s TTL + instant invalidation on write)
@@ -352,19 +374,21 @@ function cloneObj(o) {
 }
 
 function hydrateSeedMemoryIfEmpty() {
-  if (STATE_V1098.rulesByKey.size > 0) return;
   const nowIso = new Date().toISOString();
+  let added = 0;
   for (const r of SEEDED_PORTAL_RULES_V1098) {
     const normKey = String(r.rule_key || '').trim().toUpperCase();
+    if (STATE_V1098.rulesByKey.has(normKey)) continue;
     STATE_V1098.rulesByKey.set(normKey, Object.assign({}, cloneObj(r), {
       updated_by: 'system@samyakinfotech.com',
-      updated_reason: 'Initial v10.9.8 auto-seed',
+      updated_reason: 'Initial v12.1.16 auto-seed',
       sheet_sync_status: 'SYNCED',
       created_at: nowIso,
       updated_at: nowIso
     }));
+    added++;
   }
-  STATE_V1098.cacheLoadedAt = Date.now();
+  if (added > 0 || !STATE_V1098.cacheLoadedAt) STATE_V1098.cacheLoadedAt = Date.now();
 }
 hydrateSeedMemoryIfEmpty();
 
@@ -382,9 +406,9 @@ function classifyRuleActorV1098(req, deps = {}) {
   const q = (req && req.query) || {};
   const b = (req && req.body) || {};
   const h = (req && req.headers) || {};
-  const email = cleanLow(q.email || b.email || h['x-samyak-user'] || h['x-samyak-user-email'] || '');
+  const email = cleanLow(q.email || q.user || b.email || h['x-samyak-user'] || h['x-samyak-user-email'] || h['x-samyak-auth-email'] || '');
   const realEmail = cleanLow(q.realEmail || b.realEmail || h['x-samyak-real-user'] || email);
-  const viewAsRole = cleanStr(q.viewAsRole || b.viewAsRole || '');
+  const viewAsRole = cleanStr(q.viewAsRole || q.viewAs || b.viewAsRole || b.viewAs || '');
   const headerRole = cleanStr(h['x-samyak-role'] || b.role || q.role || '').toUpperCase();
 
   let classified = null;
@@ -837,8 +861,10 @@ function mountV1098RulesControlCenterRoutes(app, deps = {}) {
       return res.status(403).json({ ok: false, code: 'RBAC_FORBIDDEN', error: 'Rules & Automations Control Center is restricted to CMD, Sub-Admin & Managers.' });
     }
     const pool = poolOf();
+    hydrateSeedMemoryIfEmpty();
     if (pool && (Date.now() - STATE_V1098.cacheLoadedAt) > CACHE_TTL_MS) {
       await refreshRulesCacheFromPg(pool);
+      hydrateSeedMemoryIfEmpty();
     }
     const q = cleanLow(req.query && req.query.q);
     const cat = cleanStr(req.query && req.query.category).toUpperCase();

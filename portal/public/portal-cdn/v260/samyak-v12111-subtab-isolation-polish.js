@@ -571,10 +571,10 @@
     setTimeout(applyV12111PolishPass, 180);
   }
 
-  setInterval(() => {
-    if (document.hidden) return;
-    applyV12111PolishPass();
-  }, 1600);
+  // v12.1.16 Delete-First Anti-Flicker: Strictly event-driven (ZERO setInterval DOM mutation loops!)
+  window.addEventListener('resize', () => {
+    if (typeof fitSubTabsOneLineV12116 === 'function') fitSubTabsOneLineV12116();
+  }, { passive: true });
 
   // ---------------------------------------------------------------------------
   // 5. v12.1.13 (Gate 132) — Lazy Module Loader + Universal Click-Outside &
@@ -818,37 +818,10 @@
       right.insertBefore(dot, right.firstChild);
     }
 
-    // 2. Compact Branch Selector inside top header (syncs with STATE.selectedBranch / setAdminBranchScopeV733)
-    const det = Array.isArray(bs.allBranchesDetailed) ? bs.allBranchesDetailed : [];
-    const allowed = Array.isArray(v.allowedBranches) ? v.allowedBranches.filter((b) => String(b).toUpperCase() !== 'ALL') : [];
-    if (!document.getElementById('smyk12114HdrBranchSelect') && (v.canViewAllBranches || allowed.length > 0)) {
-      const sel = document.createElement('select');
-      sel.id = 'smyk12114HdrBranchSelect';
-      sel.className = 'smyk12114-hdr-branch-sel';
-      sel.setAttribute('aria-label', 'Active Branch Scope');
-      const cnt = (bs.adminBranchCounts && bs.adminBranchCounts.total) || det.length || 160;
-      const bo = det.filter((x) => x.isBrandOwned);
-      const pr = det.filter((x) => !x.isBrandOwned);
-      const curBr = String((window.STATE && (window.STATE.adminBranchScope || window.STATE.selectedBranch)) || 'ALL');
-      if (v.canViewAllBranches) {
-        sel.innerHTML = `
-          <option value="ALL" ${curBr === 'ALL' ? 'selected' : ''}>All Branches (${cnt})</option>
-          <option value="BRAND_OWNED" ${curBr === 'BRAND_OWNED' ? 'selected' : ''}>Brand-Owned (${bo.length || 34})</option>
-          <option value="PARTNER" ${curBr === 'PARTNER' ? 'selected' : ''}>Partners (${pr.length || 126})</option>
-          ${bo.slice(0, 40).map((b) => `<option value="${escHtml(b.branch)}" ${curBr === b.branch ? 'selected' : ''}>🏢 ${escHtml(b.branch)}</option>`).join('')}
-        `;
-      } else {
-        sel.innerHTML = `${allowed.length > 1 ? `<option value="ALL">My Branches (${allowed.length})</option>` : ''}${allowed.map((b) => `<option value="${escHtml(b)}" ${curBr === b ? 'selected' : ''}>${escHtml(b)}</option>`).join('')}`;
-      }
-      sel.addEventListener('change', () => {
-        if (window.STATE) window.STATE.selectedBranch = sel.value;
-        if (typeof window.setAdminBranchScopeV733 === 'function') window.setAdminBranchScopeV733(sel.value);
-        else if (typeof window.renderActiveStage === 'function') window.renderActiveStage({ forceFresh: true });
-      });
-      const navBar = document.getElementById('smyk700TopNavBar');
-      if (navBar && navBar.parentElement === hdr) navBar.insertAdjacentElement('afterend', sel);
-      else right.insertBefore(sel, right.firstChild);
-    }
+    // 2. v12.1.16 Delete-First: Pull "All Branches" OUT of the global top header!
+    // Remove any legacy header branch select cleanly — branch filters live inside each page's filter bar only.
+    const strayHdrBr = document.getElementById('smyk12114HdrBranchSelect');
+    if (strayHdrBr && strayHdrBr.parentNode) strayHdrBr.parentNode.removeChild(strayHdrBr);
   }
 
   // Universal 4-Entity Visual Journey Stepper (100% live PG data driven: green done -> blue current -> muted upcoming)
@@ -1088,28 +1061,478 @@
     scrubDom: enforcePrivacyFirewallsInDomV12115
   };
 
+  // ---------------------------------------------------------------------------
+  // 8. v12.1.16 (Gate 135) — Priority-First 1-Line Adaptive Sub-Tabs,
+  //    Collapsible Urgency Panels, Staff Photo + Momentum Ring, Canonical Forms,
+  //    CMD 1-Click Branch Cash Reset & Always-On Krishna Energy Pack
+  // ---------------------------------------------------------------------------
+  function isMutedAllSoundsV12116() {
+    try { return localStorage.getItem('smyk_mute_all_sounds') === '1'; } catch (_e) { return false; }
+  }
+  window.toggleMuteAllSoundsV12116 = function () {
+    const next = !isMutedAllSoundsV12116();
+    try { localStorage.setItem('smyk_mute_all_sounds', next ? '1' : '0'); } catch (_e) {}
+    if (next && window.SamyakFocusFluteV12115 && window.SamyakFocusFluteV12115.isPlaying()) {
+      window.SamyakFocusFluteV12115.stop();
+    }
+    if (next && window.SamyakKanhaVoiceV12115) window.SamyakKanhaVoiceV12115.stop();
+    return next;
+  };
+
+  function fitSubTabsOneLineV12116() {
+    document.querySelectorAll('.smyk12111-subtab-bar, .smyk12114-l2-bar').forEach((bar) => {
+      if (!bar || bar.offsetWidth <= 0) return;
+      const pills = Array.from(bar.querySelectorAll(':scope > button:not(.smyk12116-more-btn)'));
+      if (!pills.length) return;
+      let moreWrap = bar.querySelector(':scope > .smyk12116-more-wrap');
+      if (moreWrap) {
+        moreWrap.querySelectorAll('button').forEach((b) => bar.insertBefore(b, moreWrap));
+        moreWrap.remove();
+      }
+      pills.forEach((p) => { p.style.display = ''; });
+      const maxW = bar.clientWidth - 96;
+      let used = 0;
+      const overflow = [];
+      for (let i = 0; i < pills.length; i++) {
+        const w = Math.ceil(pills[i].getBoundingClientRect().width) + 8;
+        if (used + w <= maxW || i < 2) {
+          used += w;
+        } else {
+          overflow.push(pills[i]);
+        }
+      }
+      if (overflow.length > 0) {
+        const wrap = document.createElement('div');
+        wrap.className = 'smyk12116-more-wrap';
+        wrap.style.cssText = 'position:relative;display:inline-flex;flex-shrink:0;';
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'smyk12111-subtab-pill smyk12116-more-btn';
+        btn.textContent = `More (${overflow.length}) ▾`;
+        const pop = document.createElement('div');
+        pop.className = 'smyk12116-more-pop';
+        pop.style.cssText = 'display:none;position:absolute;top:calc(100% + 6px);right:0;z-index:8800;min-width:210px;padding:8px;border-radius:14px;background:var(--bg-card,#FCFBF9);border:1px solid var(--border-subtle,#E2DFD9);box-shadow:0 16px 36px rgba(15,23,42,0.16);flex-direction:column;gap:5px;';
+        overflow.forEach((p) => {
+          p.style.width = '100%';
+          p.style.justifyContent = 'flex-start';
+          pop.appendChild(p);
+        });
+        btn.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          pop.style.display = pop.style.display === 'flex' ? 'none' : 'flex';
+        });
+        wrap.appendChild(btn);
+        wrap.appendChild(pop);
+        bar.appendChild(wrap);
+      }
+    });
+  }
+
+  function applyCollapsibleHeavyPanelsV12116() {
+    const targets = [
+      { sel: '#smyk1110BrainBriefStrip', key: 'brain_brief', title: '🧠 Samyak Brain Live Brief', urgency: 'indigo', badge: '🟣 Reference' },
+      { sel: '[data-panel-kind="control-automations"], #smyk77AutomationsCard', key: 'ctrl_auto', title: '⚙️ Control Center Automations', urgency: 'green', badge: '🟢 Clear' }
+    ];
+    const colors = {
+      red: { bg: 'rgba(220,38,38,0.10)', fg: '#DC2626', bd: 'rgba(220,38,38,0.28)' },
+      amber: { bg: 'rgba(217,119,6,0.10)', fg: '#D97706', bd: 'rgba(217,119,6,0.28)' },
+      green: { bg: 'rgba(16,185,129,0.10)', fg: '#059669', bd: 'rgba(16,185,129,0.28)' },
+      indigo: { bg: 'rgba(109,93,251,0.10)', fg: '#6D5DFB', bd: 'rgba(109,93,251,0.28)' }
+    };
+    targets.forEach((t) => {
+      const el = document.querySelector(t.sel);
+      if (!el || el.getAttribute('data-v12116-collapsible') === '1') return;
+      el.setAttribute('data-v12116-collapsible', '1');
+      const lsKey = 'smyk12116_panel_open_' + t.key;
+      const isOpen = localStorage.getItem(lsKey) === '1';
+      const c = colors[t.urgency] || colors.indigo;
+      const hdr = document.createElement('div');
+      hdr.className = 'smyk12116-collapse-hdr';
+      hdr.style.cssText = `display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 14px;border-radius:12px;border:1px solid ${c.bd};background:${c.bg};margin-bottom:${isOpen ? '8px' : '0'};cursor:pointer;`;
+      hdr.innerHTML = `<div style="display:flex;align-items:center;gap:8px;font-weight:800;font-size:12.5px;color:var(--text-primary,#18181B);"><span>${t.title}</span><span style="font-size:11px;font-weight:800;color:${c.fg};">${t.badge}</span></div><button type="button" class="smyk12116-collapse-btn" style="border:1px solid ${c.bd};background:var(--bg-card,#fff);color:${c.fg};border-radius:999px;padding:4px 11px;font-size:11.5px;font-weight:800;cursor:pointer;">${isOpen ? '▴ Collapse' : '▾ Expand'}</button>`;
+      const bodyChildren = Array.from(el.children);
+      bodyChildren.forEach((ch) => { ch.style.display = isOpen ? '' : 'none'; });
+      el.insertBefore(hdr, el.firstChild);
+      hdr.addEventListener('click', () => {
+        const nowOpen = localStorage.getItem(lsKey) !== '1';
+        localStorage.setItem(lsKey, nowOpen ? '1' : '0');
+        bodyChildren.forEach((ch) => { ch.style.display = nowOpen ? '' : 'none'; });
+        hdr.style.marginBottom = nowOpen ? '8px' : '0';
+        const btn = hdr.querySelector('.smyk12116-collapse-btn');
+        if (btn) btn.textContent = nowOpen ? '▴ Collapse' : '▾ Expand';
+      });
+    });
+  }
+
+  // Staff Profile Photo (256x256 <30KB square-crop) + Animated Momentum Ring + De-cluttered Name Menu
+  async function compressSquareAvatarV12116(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Read failed'));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('Invalid image'));
+        img.onload = () => {
+          const c = document.createElement('canvas');
+          c.width = 256; c.height = 256;
+          const ctx = c.getContext('2d');
+          const side = Math.min(img.naturalWidth, img.naturalHeight);
+          const sx = Math.floor((img.naturalWidth - side) / 2);
+          const sy = Math.floor((img.naturalHeight - side) / 2);
+          ctx.drawImage(img, sx, sy, side, side, 0, 0, 256, 256);
+          let out = c.toDataURL('image/webp', 0.78);
+          if (!out.startsWith('data:image/webp') || out.length > 38000) out = c.toDataURL('image/jpeg', 0.74);
+          resolve(out);
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+  window.uploadStaffProfilePhotoV12116 = async function (inputEl) {
+    const file = inputEl && inputEl.files && inputEl.files[0];
+    if (!file) return;
+    const em = cleanStr((window.STATE && window.STATE.email) || (new URLSearchParams(window.location.search)).get('email') || '').toLowerCase();
+    const dataUrl = await compressSquareAvatarV12116(file);
+    const r = await fetch('/api/v12116/profile/photo?email=' + encodeURIComponent(em), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-samyak-user': em },
+      body: JSON.stringify({ email: em, photoDataUrl: dataUrl })
+    });
+    const j = await r.json();
+    if (j && j.ok) {
+      window.__SMYK_PROFILE_V12116 = Object.assign({}, window.__SMYK_PROFILE_V12116 || {}, { photoDataUrl: dataUrl });
+      mountProfileMomentumRingV12116();
+      if (window.triggerMorPankhWinShimmerV12116) window.triggerMorPankhWinShimmerV12116('Profile photo updated!');
+    }
+  };
+
+  function mountProfileMomentumRingV12116() {
+    const profBtn = document.querySelector('#smyk700AppleHeader .smyk700-profile-btn, #smyk700AppleHeader #smyk710ProfileBtn, #smyk700AppleHeader [id*="Profile"]');
+    if (!profBtn) return;
+    const p = window.__SMYK_PROFILE_V12116 || { momentumPct: 60, streakDays: 6, photoDataUrl: '' };
+    const ringCol = p.momentumPct >= 100 ? '#F59E0B' : '#10B981';
+    profBtn.style.position = 'relative';
+    let ring = document.getElementById('smyk12116MomentumAvatar');
+    if (!ring) {
+      ring = document.createElement('span');
+      ring.id = 'smyk12116MomentumAvatar';
+      ring.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;padding:2px;margin-right:4px;flex-shrink:0;';
+      profBtn.insertBefore(ring, profBtn.firstChild);
+    }
+    ring.style.background = `conic-gradient(${ringCol} ${p.momentumPct * 3.6}deg, rgba(148,163,184,0.28) 0deg)`;
+    ring.title = `Today's Momentum: ${p.momentumPct}% · 🔥 ${p.streakDays}d Streak`;
+    ring.innerHTML = p.photoDataUrl
+      ? `<img src="${p.photoDataUrl}" alt="Profile" style="width:24px;height:24px;border-radius:50%;object-fit:cover;display:block;border:1.5px solid #fff;" />`
+      : `<span style="width:24px;height:24px;border-radius:50%;background:var(--bg-card,#fff);display:inline-flex;align-items:center;justify-content:center;font-size:10px;font-weight:900;">🔥${p.streakDays}</span>`;
+  }
+
+  function enhanceNameDropdownV12116() {
+    const menu = document.querySelector('#smyk710AuthModal, .smyk700-profile-dropdown, #smyk1131ProfileMenu');
+    if (!menu || menu.querySelector('#smyk12116NameMenuExtras')) return;
+    const em = cleanStr((window.STATE && window.STATE.email) || (new URLSearchParams(window.location.search)).get('email') || '').toLowerCase();
+    const box = document.createElement('div');
+    box.id = 'smyk12116NameMenuExtras';
+    box.style.cssText = 'margin-top:10px;padding-top:10px;border-top:1px solid var(--border-subtle,#E2DFD9);display:flex;flex-direction:column;gap:8px;';
+    box.innerHTML = `
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <button type="button" class="btn700 btn700-soft" style="flex:1;min-width:92px;" onclick="if(window.setThemeModeV1132)window.setThemeModeV1132('day')">☀️ Light</button>
+        <button type="button" class="btn700 btn700-soft" style="flex:1;min-width:92px;" onclick="if(window.setThemeModeV1132)window.setThemeModeV1132('eyecare')">👁️ Eye-Care</button>
+        <button type="button" class="btn700 btn700-soft" style="flex:1;min-width:92px;" onclick="if(window.setThemeModeV1132)window.setThemeModeV1132('night')">🌙 Night</button>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <label class="btn700 btn700-soft" style="flex:1;text-align:center;cursor:pointer;">📷 Upload Photo (256×256)<input type="file" accept="image/*" style="display:none;" onchange="window.uploadStaffProfilePhotoV12116(this)" /></label>
+        <a class="btn700 btn700-soft" style="flex:1;text-align:center;text-decoration:none;" href="/api/v12116/role-guide-pdf?email=${encodeURIComponent(em)}" target="_blank">📄 My 1-Page Role Guide (PDF)</a>
+      </div>
+      <button type="button" class="btn700 btn700-soft" onclick="const m=window.toggleMuteAllSoundsV12116();this.textContent=m?'🔇 All Sounds Muted':'🔊 Mute All Sounds'">${isMutedAllSoundsV12116() ? '🔇 All Sounds Muted' : '🔊 Mute All Sounds'}</button>
+    `;
+    menu.appendChild(box);
+  }
+
+  // Always-On Krishna Energy Pack (Circadian IST Accents + Mor Pankh Win Shimmer + 5-Min Power Sprint)
+  function applyCircadianKrishnaPhaseV12116() {
+    try {
+      const istH = (new Date(Date.now() + 5.5 * 3600 * 1000)).getUTCHours();
+      const phase = istH < 12 ? 'morning' : (istH < 17 ? 'peak' : 'evening');
+      document.documentElement.setAttribute('data-krishna-phase', phase);
+    } catch (_e) {}
+  }
+
+  window.triggerMorPankhWinShimmerV12116 = function (msg) {
+    const safeMsg = window.SamyakPrivacyFirewallV12115 ? window.SamyakPrivacyFirewallV12115.scrubText(String(msg || 'Milestone unlocked!')) : String(msg || 'Milestone unlocked!');
+    let bar = document.getElementById('smyk12116MorPankhShimmer');
+    if (bar) bar.remove();
+    bar = document.createElement('div');
+    bar.id = 'smyk12116MorPankhShimmer';
+    bar.style.cssText = 'position:fixed;top:62px;right:24px;z-index:9700;padding:10px 16px;border-radius:14px;background:linear-gradient(120deg,#0F766E,#2563EB,#7C3AED,#D97706);background-size:240% 240%;color:#fff;font-weight:800;font-size:13px;box-shadow:0 12px 30px rgba(15,23,42,0.22);animation:smykMorPankh12116 2s ease forwards;';
+    bar.textContent = '🦚 ' + safeMsg;
+    document.body.appendChild(bar);
+    setTimeout(() => { if (bar && bar.parentNode) bar.remove(); }, 2200);
+    if (!isMutedAllSoundsV12116()) {
+      try {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (Ctx) {
+          const ctx = new Ctx();
+          [523.25, 659.25, 783.99].forEach((f, idx) => {
+            const o = ctx.createOscillator(), g = ctx.createGain();
+            o.type = 'sine'; o.frequency.value = f;
+            const t = ctx.currentTime + idx * 0.08;
+            g.gain.setValueAtTime(0.0001, t);
+            g.gain.linearRampToValueAtTime(0.04, t + 0.02);
+            g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
+            o.connect(g); g.connect(ctx.destination);
+            o.start(t); o.stop(t + 0.22);
+          });
+        }
+      } catch (_eA) {}
+    }
+    return { ok: true, shimmer: true, msg: safeMsg };
+  };
+
+  window.openPowerSprintModalV12116 = async function () {
+    const em = cleanStr((window.STATE && window.STATE.email) || (new URLSearchParams(window.location.search)).get('email') || '').toLowerCase();
+    const r = await fetch('/api/v12116/energy/power-sprint?email=' + encodeURIComponent(em));
+    const j = await r.json();
+    const old = document.getElementById('smyk12116SprintPop');
+    if (old) old.remove();
+    const bd = document.createElement('div');
+    bd.id = 'smyk12116SprintPop';
+    bd.style.cssText = 'position:fixed;inset:0;z-index:9650;background:rgba(15,23,42,0.45);display:flex;align-items:center;justify-content:center;padding:16px;';
+    bd.onclick = (e) => { if (e.target === bd) bd.remove(); };
+    let sec = 300;
+    bd.innerHTML = `<div style="width:min(520px,100%);background:var(--bg-card,#FCFBF9);color:var(--text-primary,#18181B);border:1px solid var(--border-subtle,#E2DFD9);border-radius:18px;padding:18px 20px;box-shadow:0 24px 56px rgba(15,23,42,0.22);">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <div><div style="font-size:11px;font-weight:800;color:#D97706;">🦚 KRISHNA ENERGY PACK · 5-MINUTE POWER SPRINT</div><h3 style="margin:2px 0 0;font-size:17px;">⚡ Beat the Clock (<span id="smyk12116SprintTimer">05:00</span>)</h3></div>
+        <button type="button" class="btn700 btn700-soft" onclick="document.getElementById('smyk12116SprintPop').remove()">✕</button>
+      </div>
+      <div style="padding:9px 12px;border-radius:12px;background:rgba(217,119,6,0.09);font-size:12px;font-weight:700;margin-bottom:10px;">✨ ${escHtml(j.morningSpark || '')}</div>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        ${(j.sprintItems || []).map((it, idx) => `<div style="padding:10px 12px;border-radius:12px;border:1px solid var(--border-subtle,#E2DFD9);display:flex;justify-content:space-between;align-items:center;gap:8px;"><div><div style="font-weight:800;font-size:13px;">${idx + 1}. ${escHtml(it.title)}</div><div style="font-size:11.5px;opacity:0.78;">${escHtml(it.sub)}</div></div><button type="button" class="btn700 btn700-violet" onclick="document.getElementById('smyk12116SprintPop').remove();if(window.navV700)window.navV700('${escHtml(it.tab || 'LEADS')}')">Go →</button></div>`).join('')}
+      </div>
+      <div style="margin-top:10px;font-size:11.5px;color:#059669;font-weight:700;">🌿 ${escHtml(j.positivePulse || '')}</div>
+    </div>`;
+    document.body.appendChild(bd);
+    const iv = setInterval(() => {
+      if (!document.getElementById('smyk12116SprintPop')) { clearInterval(iv); return; }
+      sec = Math.max(0, sec - 1);
+      const tEl = document.getElementById('smyk12116SprintTimer');
+      if (tEl) tEl.textContent = String(Math.floor(sec / 60)).padStart(2, '0') + ':' + String(sec % 60).padStart(2, '0');
+      if (sec === 0) { clearInterval(iv); window.triggerMorPankhWinShimmerV12116('5-Minute Power Sprint complete!'); }
+    }, 1000);
+  };
+
+  // v12.1.16: Unified Canonical Forms Launcher + Custodian Cash-to-HO + CMD 1-Click Settle & Reset Branch Cash
+  async function getCanonicalFormTokenV12116(formType) {
+    const em = cleanStr((window.STATE && window.STATE.email) || (new URLSearchParams(window.location.search)).get('email') || '').toLowerCase();
+    const r = await fetch('/api/v12116/forms/origin-token?form_type=' + encodeURIComponent(formType || 'UNIFIED_COUNSELOR') + '&email=' + encodeURIComponent(em), {
+      headers: { 'x-samyak-auth-email': em }
+    });
+    const j = await r.json();
+    return (j && j.ok && j.token) ? j.token : '';
+  }
+
+  window.openV12116FormModal = function (kind) {
+    const em = cleanStr((window.STATE && window.STATE.email) || (new URLSearchParams(window.location.search)).get('email') || '').toLowerCase();
+    const br = cleanStr((window.STATE && window.STATE.activeBranch) || 'Jaipur - Mansarovar');
+    const old = document.getElementById('smyk12116FormModalBd');
+    if (old) old.remove();
+    const bd = document.createElement('div');
+    bd.id = 'smyk12116FormModalBd';
+    bd.style.cssText = 'position:fixed;inset:0;z-index:9680;background:rgba(15,23,42,0.48);display:flex;align-items:center;justify-content:center;padding:16px;';
+    bd.onclick = (e) => { if (e.target === bd) bd.remove(); };
+    let title = '💸 Unified Cash Settlement & Expense', bodyHtml = '';
+    if (kind === 'COUNSELOR_UNIFIED') {
+      bodyHtml = `
+        <div style="display:grid;gap:10px;">
+          <label style="font-size:12px;font-weight:700;">Entry Type
+            <select id="s12116EntryType" class="inp700" style="width:100%;margin-top:4px;"><option value="HANDOVER_DEPOSIT">Cash Handover / Bank Deposit</option><option value="BRANCH_EXPENSE">Branch Expense (Brand-Owned Only)</option></select>
+          </label>
+          <label style="font-size:12px;font-weight:700;">Branch<input id="s12116Branch" class="inp700" style="width:100%;margin-top:4px;" value="${escHtml(br)}" /></label>
+          <label style="font-size:12px;font-weight:700;">Amount (₹)<input id="s12116Amt" type="number" class="inp700" style="width:100%;margin-top:4px;" placeholder="e.g. 5000" /></label>
+          <label style="font-size:12px;font-weight:700;">Recipient / Category<input id="s12116Dest" class="inp700" style="width:100%;margin-top:4px;" placeholder="Zahid / Bank / Electricity Bill" /></label>
+          <label style="font-size:12px;font-weight:700;">Note<input id="s12116Note" class="inp700" style="width:100%;margin-top:4px;" placeholder="Short remark" /></label>
+        </div>`;
+    } else if (kind === 'CASH_TO_HO') {
+      title = '🏛️ Custodian Cash to HO (Strictly 3 Destinations)';
+      bodyHtml = `
+        <div style="display:grid;gap:10px;">
+          <label style="font-size:12px;font-weight:700;">Destination
+            <select id="s12116HoDest" class="inp700" style="width:100%;margin-top:4px;">
+              <option value="BANK_DEPOSIT">Bank Deposit (Proof Required)</option>
+              <option value="CMD_OFFICE">CMD Office Direct</option>
+              <option value="SHANKAR_HO">Shankar HO (Auto-Credits Shankar Hisab +)</option>
+            </select>
+          </label>
+          <label style="font-size:12px;font-weight:700;">Amount (₹)<input id="s12116Amt" type="number" class="inp700" style="width:100%;margin-top:4px;" placeholder="e.g. 25000" /></label>
+          <label style="font-size:12px;font-weight:700;">Bank Slip / Proof Ref (mandatory for Bank Deposit)<input id="s12116Proof" class="inp700" style="width:100%;margin-top:4px;" placeholder="UTR / Receipt URL" /></label>
+          <label style="font-size:12px;font-weight:700;">Note<input id="s12116Note" class="inp700" style="width:100%;margin-top:4px;" placeholder="Branch cash handover to HO" /></label>
+        </div>`;
+    } else if (kind === 'ONBOARDING') {
+      title = '🪪 Staff Onboarding Self-Update (Salary/Designation HR-Locked)';
+      bodyHtml = `
+        <div style="display:grid;gap:10px;">
+          <div style="font-size:11.5px;color:#059669;font-weight:700;">Stage 1: HR Rakesh (auto-backup Meghna if on leave) → Stage 2: CMD Final Merge</div>
+          <label style="font-size:12px;font-weight:700;">Full Name<input id="s12116Name" class="inp700" style="width:100%;margin-top:4px;" /></label>
+          <label style="font-size:12px;font-weight:700;">Phone<input id="s12116Phone" class="inp700" style="width:100%;margin-top:4px;" /></label>
+          <label style="font-size:12px;font-weight:700;">Address<input id="s12116Addr" class="inp700" style="width:100%;margin-top:4px;" /></label>
+          <label style="font-size:12px;font-weight:700;">Emergency Contact<input id="s12116Emg" class="inp700" style="width:100%;margin-top:4px;" /></label>
+        </div>`;
+    } else if (kind === 'LEAVE') {
+      title = '🗓️ Elaborative Leave Form (Auto-Expiring Temp Branch Coverage)';
+      bodyHtml = `
+        <div style="display:grid;gap:10px;">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <label style="font-size:12px;font-weight:700;">From Date<input id="s12116From" type="date" class="inp700" style="width:100%;margin-top:4px;" /></label>
+            <label style="font-size:12px;font-weight:700;">To Date<input id="s12116To" type="date" class="inp700" style="width:100%;margin-top:4px;" /></label>
+          </div>
+          <label style="font-size:12px;font-weight:700;">Leave Type<select id="s12116LType" class="inp700" style="width:100%;margin-top:4px;"><option value="CL">Casual Leave (CL)</option><option value="SL">Sick Leave (SL)</option><option value="EL">Earned Leave (EL)</option><option value="LOP">LOP</option></select></label>
+          <label style="font-size:12px;font-weight:700;">Temp Coverage Staff Email (optional — auto-expires after To Date)<input id="s12116Cov" class="inp700" style="width:100%;margin-top:4px;" placeholder="backup@samyakinfotech.com" /></label>
+          <label style="font-size:12px;font-weight:700;">Reason<input id="s12116Note" class="inp700" style="width:100%;margin-top:4px;" placeholder="Detailed reason + pending handover" /></label>
+        </div>`;
+    } else if (kind === 'CMD_CASH_RESET') {
+      title = '⚡ CMD 1-Click Settle & Reset Branch Cash (Non-Destructive)';
+      bodyHtml = `
+        <div style="display:grid;gap:10px;">
+          <div style="font-size:11.5px;color:#B45309;font-weight:700;">Zero rows deleted — posts immutable CMD_FORCE_SETTLED reconciliation entry after preview.</div>
+          <label style="font-size:12px;font-weight:700;">Branch<input id="s12116Branch" class="inp700" style="width:100%;margin-top:4px;" value="${escHtml(br)}" /></label>
+          <label style="font-size:12px;font-weight:700;">Mandatory Reason<input id="s12116Note" class="inp700" style="width:100%;margin-top:4px;" placeholder="Physical cash verified & handed over to HO" /></label>
+          <div id="s12116ResetPreview" style="padding:10px;border-radius:10px;background:rgba(99,102,241,0.08);font-size:12px;">Click Preview to load live pending cash balance.</div>
+        </div>`;
+    }
+    bd.innerHTML = `<div style="width:min(520px,100%);background:var(--bg-card,#FCFBF9);color:var(--text-primary,#18181B);border:1px solid var(--border-subtle,#E2DFD9);border-radius:18px;padding:18px 20px;box-shadow:0 24px 56px rgba(15,23,42,0.24);">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;"><h3 style="margin:0;font-size:16px;">${title}</h3><button type="button" class="btn700 btn700-soft" onclick="document.getElementById('smyk12116FormModalBd').remove()">✕</button></div>
+      ${bodyHtml}
+      <div id="s12116FormMsg" style="margin-top:10px;font-size:12px;font-weight:700;"></div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
+        <button type="button" class="btn700 btn700-soft" onclick="document.getElementById('smyk12116FormModalBd').remove()">Cancel</button>
+        ${kind === 'CMD_CASH_RESET' ? '<button type="button" class="btn700 btn700-soft" id="s12116PreviewBtn">🔍 Preview Balance</button>' : ''}
+        <button type="button" class="btn700 btn700-violet" id="s12116SubmitBtn">${kind === 'CMD_CASH_RESET' ? '⚡ Confirm Reset' : 'Submit'}</button>
+      </div>
+    </div>`;
+    document.body.appendChild(bd);
+    const msgEl = document.getElementById('s12116FormMsg');
+    if (kind === 'CMD_CASH_RESET') {
+      const pBtn = document.getElementById('s12116PreviewBtn');
+      if (pBtn) pBtn.onclick = async () => {
+        const b = document.getElementById('s12116Branch').value;
+        const r = await fetch('/api/v12116/cmd/branch-cash-reset/preview?branch=' + encodeURIComponent(b) + '&email=' + encodeURIComponent(em), { headers: { 'x-samyak-auth-email': em } });
+        const j = await r.json();
+        document.getElementById('s12116ResetPreview').textContent = j.ok ? `Branch: ${j.branch} · Pending Cash: ₹${Number(j.pendingCashInr || 0).toLocaleString('en-IN')} (${j.unsettledCount || 0} entries)` : (j.error || 'Preview failed');
+      };
+    }
+    const sBtn = document.getElementById('s12116SubmitBtn');
+    if (sBtn) sBtn.onclick = async () => {
+      msgEl.textContent = 'Submitting...';
+      try {
+        const token = await getCanonicalFormTokenV12116(kind);
+        let url = '/api/v12116/forms/counselor-unified', payload = {};
+        if (kind === 'COUNSELOR_UNIFIED') {
+          payload = { email: em, entryType: document.getElementById('s12116EntryType').value, branch: document.getElementById('s12116Branch').value, amountInr: Number(document.getElementById('s12116Amt').value || 0), recipient: document.getElementById('s12116Dest').value, note: document.getElementById('s12116Note').value };
+        } else if (kind === 'CASH_TO_HO') {
+          url = '/api/v12116/forms/cash-to-ho';
+          payload = { email: em, destination: document.getElementById('s12116HoDest').value, amountInr: Number(document.getElementById('s12116Amt').value || 0), bankProofRef: document.getElementById('s12116Proof').value, note: document.getElementById('s12116Note').value };
+        } else if (kind === 'ONBOARDING') {
+          url = '/api/v12116/hr/onboarding-self-update';
+          payload = { email: em, fullName: document.getElementById('s12116Name').value, phone: document.getElementById('s12116Phone').value, address: document.getElementById('s12116Addr').value, emergencyContact: document.getElementById('s12116Emg').value };
+        } else if (kind === 'LEAVE') {
+          url = '/api/v12116/hr/leave-request';
+          payload = { email: em, fromDate: document.getElementById('s12116From').value, toDate: document.getElementById('s12116To').value, leaveType: document.getElementById('s12116LType').value, tempCoverageEmail: document.getElementById('s12116Cov').value, branch: br, reason: document.getElementById('s12116Note').value };
+        } else if (kind === 'CMD_CASH_RESET') {
+          url = '/api/v12116/cmd/branch-cash-reset/execute';
+          payload = { email: em, branch: document.getElementById('s12116Branch').value, reason: document.getElementById('s12116Note').value };
+        }
+        const r = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-samyak-auth-email': em, 'x-samyak-form-origin-token': token },
+          body: JSON.stringify(payload)
+        });
+        const j = await r.json();
+        if (j && j.ok) {
+          msgEl.style.color = '#059669';
+          msgEl.textContent = '✅ ' + (j.message || 'Saved successfully!');
+          if (window.triggerMorPankhWinShimmerV12116) window.triggerMorPankhWinShimmerV12116(j.message || 'Submitted!');
+        } else {
+          msgEl.style.color = '#DC2626';
+          msgEl.textContent = '❌ ' + (j && j.error ? j.error : 'Request rejected');
+        }
+      } catch (e) {
+        msgEl.style.color = '#DC2626';
+        msgEl.textContent = '❌ ' + String(e && e.message || e);
+      }
+    };
+  };
+
+  function mountV12116FormsAndCashResetActions() {
+    const st = window.STATE || {};
+    const stage = document.getElementById('smyk700AppleOsStage');
+    if (!stage) return;
+    const isForms = (st.activeTab === 'FORMS') || (st.activeTab === 'STUDENTS' && st.subTab && st.subTab.STUDENTS === 'ALL_FORMS');
+    const isHisab = (st.activeTab === 'STUDENTS' && st.subTab && st.subTab.STUDENTS === 'CASH_HISAB');
+    const realEm = cleanStr(st.realEmail || st.email || '').toLowerCase();
+    const isCmdReal = isCmdEmailV12115(realEm) && !st.viewAs;
+    const isCustodian = ['khanmdzahid@gmail.com', 'panwarsep@gmail.com', 'ankitsingh.samyak@gmail.com', 'anand@samyakinfotech.com', 'slsharma365@gmail.com', 'mmittal2000@gmail.com'].includes(cleanStr(st.email || '').toLowerCase());
+    if (isForms && !document.getElementById('smyk12116FormsBar')) {
+      const bar = document.createElement('div');
+      bar.id = 'smyk12116FormsBar';
+      bar.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;padding:10px 14px;margin-bottom:12px;border-radius:14px;background:var(--bg-card,#FCFBF9);border:1px solid var(--border-subtle,#E2DFD9);align-items:center;';
+      bar.innerHTML = `<span style="font-size:11.5px;font-weight:800;opacity:0.75;">Canonical Portal Forms:</span>
+        <button type="button" class="btn700 btn700-soft" onclick="window.openV12116FormModal('COUNSELOR_UNIFIED')">💸 Cash Settlement &amp; Expense</button>
+        ${isCustodian ? '<button type="button" class="btn700 btn700-soft" onclick="window.openV12116FormModal(\'CASH_TO_HO\')">🏛️ Cash to HO</button>' : ''}
+        <button type="button" class="btn700 btn700-soft" onclick="window.openV12116FormModal('ONBOARDING')">🪪 Staff Onboarding Update</button>
+        <button type="button" class="btn700 btn700-soft" onclick="window.openV12116FormModal('LEAVE')">🗓️ Leave Form</button>
+        ${isCmdReal ? '<button type="button" class="btn700 btn700-violet" onclick="window.openV12116FormModal(\'CMD_CASH_RESET\')">⚡ 1-Click Settle &amp; Reset Cash</button>' : ''}`;
+      stage.insertBefore(bar, stage.firstChild);
+    } else if (isHisab && isCmdReal && !document.getElementById('smyk12116CmdResetStrip')) {
+      const bar = document.createElement('div');
+      bar.id = 'smyk12116CmdResetStrip';
+      bar.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 14px;margin-bottom:12px;border-radius:14px;background:var(--bg-card,#FCFBF9);border:1px solid #F59E0B;';
+      bar.innerHTML = `<span style="font-size:12px;font-weight:800;">⚡ CMD Reconciliation: Non-destructive branch cash reset (zero deletes)</span>
+        <button type="button" class="btn700 btn700-violet" onclick="window.openV12116FormModal('CMD_CASH_RESET')">⚡ 1-Click Settle &amp; Reset Branch Cash</button>`;
+      stage.insertBefore(bar, stage.firstChild);
+    }
+  }
+
   window.addEventListener('samyak:stage-rendered', () => {
+    applyCircadianKrishnaPhaseV12116();
     unifyLegacyHelpTriggersV12113();
     mountHeaderBranchAndSyncDotV12114();
+    mountProfileMomentumRingV12116();
     mountPartnerCenterSteppersV12114();
     mountBackToTopArrowV12114();
+    applyCollapsibleHeavyPanelsV12116();
+    fitSubTabsOneLineV12116();
+    mountV12116FormsAndCashResetActions();
     enforcePrivacyFirewallsInDomV12115();
-    setTimeout(enforcePrivacyFirewallsInDomV12115, 250);
+    setTimeout(() => {
+      enforcePrivacyFirewallsInDomV12115();
+      fitSubTabsOneLineV12116();
+    }, 220);
   });
+  window.addEventListener('click', () => { setTimeout(enhanceNameDropdownV12116, 40); }, { passive: true });
   setTimeout(() => {
+    applyCircadianKrishnaPhaseV12116();
     unifyLegacyHelpTriggersV12113();
     mountHeaderBranchAndSyncDotV12114();
+    mountProfileMomentumRingV12116();
     mountBackToTopArrowV12114();
+    applyCollapsibleHeavyPanelsV12116();
+    fitSubTabsOneLineV12116();
     enforcePrivacyFirewallsInDomV12115();
+    // Fetch live profile momentum ring & photo once on boot
+    const em = cleanStr((window.STATE && window.STATE.email) || (new URLSearchParams(window.location.search)).get('email') || '').toLowerCase();
+    if (em) {
+      fetch('/api/v12116/profile/me?email=' + encodeURIComponent(em)).then((r) => r.ok ? r.json() : null).then((j) => {
+        if (j && j.ok) { window.__SMYK_PROFILE_V12116 = j; mountProfileMomentumRingV12116(); }
+      }).catch(() => {});
+    }
   }, 350);
-  setInterval(() => {
-    if (!document.hidden) enforcePrivacyFirewallsInDomV12115();
-  }, 1500);
 
   window.SamyakV12111SubTabIsolation = {
     apply: applyV12111PolishPass,
     state: SUBTAB_STATE,
     renderJourneyStepper: renderSamyakJourneyStepperV12114,
-    enforcePrivacy: enforcePrivacyFirewallsInDomV12115
+    enforcePrivacy: enforcePrivacyFirewallsInDomV12115,
+    fitSubTabsOneLine: fitSubTabsOneLineV12116,
+    triggerMorPankhShimmer: window.triggerMorPankhWinShimmerV12116
   };
 })(window, document);

@@ -158,6 +158,13 @@ async function ensureV1219TicketsTable(pool) {
     CREATE INDEX IF NOT EXISTS idx_v1219_tickets_status_sla ON samyak_v1219_tickets (status, sla_due_at);
     CREATE INDEX IF NOT EXISTS idx_v1219_tickets_reporter ON samyak_v1219_tickets (LOWER(TRIM(reporter_email)), created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_v1219_tickets_assigned_gin ON samyak_v1219_tickets USING GIN (assigned_to_emails);
+    UPDATE samyak_v1219_tickets
+       SET status = 'CLOSED',
+           resolution_note = COALESCE(NULLIF(resolution_note, ''), 'Automated verification ticket closed in v12.1.16'),
+           closed_at = COALESCE(closed_at, NOW()),
+           updated_at = NOW()
+     WHERE ticket_id IN ('TKT-2026-1001', 'TKT-2026-1002')
+       AND UPPER(COALESCE(status, '')) <> 'CLOSED';
     CREATE INDEX IF NOT EXISTS idx_v1219_tickets_linked_task ON samyak_v1219_tickets (linked_task_id);
     ALTER TABLE IF EXISTS samyak_v1213_tasks ADD COLUMN IF NOT EXISTS linked_ticket_id TEXT NOT NULL DEFAULT '';
     ALTER TABLE IF EXISTS samyak_v1213_tasks ADD COLUMN IF NOT EXISTS co_owner_emails TEXT[] NOT NULL DEFAULT '{}';
