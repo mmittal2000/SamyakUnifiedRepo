@@ -19431,6 +19431,81 @@ class SanityRunner:
             ms_rl,
         )
 
+    def run_gate_110_v1135_subtab_declutter(self):
+        print("\n=== GATE 110: v11.3.5 Full Subtab Working Audit & Role-First <=4 Declutter ===")
+
+        # 110.1 Live CDN serves samyak-v1135-subtab-declutter-audit.js + updated v700 & zen-focus CSS
+        st_d, _, b_d, ms_d = self.http_get("/portal-cdn/v260/samyak-v1135-subtab-declutter-audit.js?v=11350")
+        d_txt = b_d.decode("utf-8", errors="ignore") if b_d else ""
+        st_a, _, b_a, _ = self.http_get("/portal-cdn/v260/samyak-v700-apple-os.js?r=11350")
+        a_txt = b_a.decode("utf-8", errors="ignore") if b_a else ""
+        st_c, _, b_c, _ = self.http_get("/portal-cdn/v260/samyak-v1130-zen-focus.css?v=11350")
+        c_txt = b_c.decode("utf-8", errors="ignore") if b_c else ""
+        cdn_ok = (
+            st_d == 200 and st_a == 200 and st_c == 200
+            and "MAX_PRIMARY_SUBTABS = 4" in d_txt
+            and "enforceMax4SubtabsOnTrayV1135" in d_txt
+            and "auditAllRolesSubtabMatrixV1135" in d_txt
+            and "fixedLimitV1135 = Math.min(4," in a_txt
+            and "stage.querySelector('#smyk700StudentBody')" in a_txt
+            and "adminSub === 'SYSTEM_DR_COMMS' && isEffCmd" in a_txt
+            and ".smyk1135-more-popover" in c_txt
+        )
+        self.record(
+            "G110-V1135-SUBTAB-DECLUTTER",
+            "Live CDN Serves v11.3.5 <=4 Role-First Subtabs, More ▾ Overflow, Working Audit Fixes & Zero-Overflow CSS",
+            cdn_ok,
+            f"declutterJs={st_d} ({len(b_d or b'')}B), appleOs={st_a}, css={st_c}",
+            ms_d,
+        )
+
+        # 110.2 Live core API endpoints backing every primary subtab return HTTP 200 for CMD & enforce 403 RBAC for Partner/Counselor
+        cmd_eps = [
+            "/api/v70/leads?email=mmittal2000@gmail.com&page=1&pageSize=10",
+            "/api/v70/students?email=mmittal2000@gmail.com&page=1&pageSize=10",
+            "/api/v51/voice/status",
+            "/api/v1098/rules?email=mmittal2000@gmail.com",
+            "/api/v1138/admin/dr-status?realEmail=mmittal2000@gmail.com",
+            "/api/v1150/cmd/dual-pnl?email=mmittal2000@gmail.com&realEmail=mmittal2000@gmail.com",
+            "/api/v117/trends?horizon=WEEKLY&email=mmittal2000@gmail.com&realEmail=mmittal2000@gmail.com",
+        ]
+        cmd_ok = True
+        cmd_res = []
+        for ep in cmd_eps:
+            st_e, _, _, _ = self.http_get(ep)
+            cmd_res.append(f"{ep.split('?')[0].split('/')[-1]}={st_e}")
+            if st_e != 200:
+                cmd_ok = False
+        self.record(
+            "G110-V1135-SUBTAB-DECLUTTER",
+            "All 7 Core Live Subtab Backing APIs (Leads, Students, Voice, Rules, DR, Dual P&L, Trends) Return HTTP 200 for CMD",
+            cmd_ok,
+            ", ".join(cmd_res),
+        )
+
+        # 110.3 Strict RBAC live check: Partner & Counselor blocked (403) on CMD Dual P&L, Trends & DR Status
+        rbac_ok = True
+        rbac_res = {}
+        for tag, ep in (
+            ("cns_pnl", "/api/v1150/cmd/dual-pnl?email=gangwalkarishma59@gmail.com&realEmail=gangwalkarishma59@gmail.com"),
+            ("prt_pnl", "/api/v1150/cmd/dual-pnl?email=shital.shailendraw@gmail.com&realEmail=shital.shailendraw@gmail.com"),
+            ("cns_dr", "/api/v1138/admin/dr-status?email=gangwalkarishma59@gmail.com&realEmail=gangwalkarishma59@gmail.com"),
+            ("prt_trends", "/api/v117/trends?horizon=WEEKLY&email=shital.shailendraw@gmail.com&realEmail=shital.shailendraw@gmail.com"),
+        ):
+            try:
+                st_r, _, _, _ = self.http_get(ep)
+            except urllib.error.HTTPError as he:
+                st_r = he.code
+            rbac_res[tag] = st_r
+            if st_r != 403:
+                rbac_ok = False
+        self.record(
+            "G110-V1135-SUBTAB-DECLUTTER",
+            "Strict RBAC Preserved Live: Partner & Counselor Receive HTTP 403 on Dual P&L, Trends & DR Status",
+            rbac_ok,
+            f"statuses={rbac_res}",
+        )
+
     def print_summary_and_exit(self):
         total = len(self.results)
         passed = sum(1 for r in self.results if r["ok"])
@@ -19484,10 +19559,11 @@ def main():
     ap.add_argument("--gate106-only", action="store_true", help="Run Gate 106 (v11.7.0 Staff Accountability, Anti-Bluff & 5-Horizon Trends) live checks only")
     ap.add_argument("--gate108-only", action="store_true", help="Run Gate 108 (v11.3.7 Instant Nav, 50-Row DOM Cap, Prefetch & Fast /health) live checks only")
     ap.add_argument("--gate109-only", action="store_true", help="Run Gate 109 (v11.3.8 Zero-Trust Origin Lock, Break-Glass CMD Auth & Off-Google DR) live checks only")
+    ap.add_argument("--gate110-only", action="store_true", help="Run Gate 110 (v11.3.5 Full Subtab Working Audit & Role-First <=4 Declutter) live checks only")
     args = ap.parse_args()
 
     run_local = args.local or args.all
-    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate93_only) and (not args.gate94_only) and (not args.gate95_only) and (not args.gate96_only) and (not args.gate97_only) and (not args.gate98_only) and (not args.gate99_only) and (not args.gate102_only) and (not args.gate102b_only) and (not args.gate102c_only) and (not args.gate103b_only) and (not args.gate104_only) and (not args.gate104b_only) and (not args.gate105_only) and (not args.gate106_only) and (not args.gate108_only) and (not args.gate109_only)
+    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate93_only) and (not args.gate94_only) and (not args.gate95_only) and (not args.gate96_only) and (not args.gate97_only) and (not args.gate98_only) and (not args.gate99_only) and (not args.gate102_only) and (not args.gate102b_only) and (not args.gate102c_only) and (not args.gate103b_only) and (not args.gate104_only) and (not args.gate104b_only) and (not args.gate105_only) and (not args.gate106_only) and (not args.gate108_only) and (not args.gate109_only) and (not args.gate110_only)
 
     runner = SanityRunner(base_url=args.url, work_dir=args.dir, fail_fast=args.fail_fast, max_request_timeout_s=args.max_timeout, parallel_workers=args.workers)
     if run_local:
@@ -19536,6 +19612,8 @@ def main():
         runner.run_gate_108_v1137_instant_nav_perf()
     elif args.gate109_only:
         runner.run_gate_109_v1138_dr_security()
+    elif args.gate110_only:
+        runner.run_gate_110_v1135_subtab_declutter()
     elif run_live:
         runner.run_live_checks(save_baseline=args.save_baseline, check_baseline=args.check_baseline)
     runner.print_summary_and_exit()

@@ -867,16 +867,16 @@
     });
     byId.forEach(t => ordered.push(t));
 
-    // v9.8.2: Clean single-row role-tailored subtab bar for Faculties (6), Counselors (7), and Admins (8 + More ▾)!
-    const _vw982 = (window.STATE && window.STATE.bootstrap && window.STATE.bootstrap.viewer) || {};
-    const _rl982 = String(_vw982.role || '').toLowerCase();
-    const isFac982 = _rl982.includes('faculty') || _rl982.includes('trainer');
-    const isCouns982 = !_vw982.isEffectiveCmd && !_vw982.isSubAdmin && (_rl982.includes('counsel') || _rl982.includes('manager') || _rl982.includes('branch'));
-    const roleCap982 = isFac982 ? 6 : (isCouns982 ? 7 : Math.min(8, Math.max(6, Number(maxVisible) || 8)));
-    const fixedLimitV960 = roleCap982;
-    let primary = ordered.slice(0, fixedLimitV960);
-    let overflow = ordered.slice(fixedLimitV960);
+    // v11.3.5: Role-First Declutter — strictly <= 4 primary subtabs visible by default per tab + compact More ▾ overflow!
+    const fixedLimitV1135 = Math.min(4, Math.max(1, Number(maxVisible) || 4));
+    let primary = ordered.slice(0, fixedLimitV1135);
+    let overflow = ordered.slice(fixedLimitV1135);
     let activeOverflowTab = overflow.find(t => t.id === activeId) || null;
+    if (activeOverflowTab && primary.length >= fixedLimitV1135) {
+      const swappedOut = primary.pop();
+      primary.push(activeOverflowTab);
+      overflow = [swappedOut, ...overflow.filter(t => t.id !== activeOverflowTab.id)];
+    }
 
     window.__smyk835TrayRegistry[trayKey] = {
       activeId,
@@ -885,7 +885,7 @@
     };
 
     const renderBtn = (st) => `
-      <button type="button" data-stu-subtab="${esc(st.id)}" class="smyk700-subtab-btn ${activeId === st.id ? 'active' : ''}" onclick="${onSelectExprFn(st.id)}">
+      <button type="button" data-stu-subtab="${esc(st.id)}" data-subtab="${esc(st.id)}" class="smyk700-subtab-btn ${activeId === st.id ? 'active' : ''}" onclick="${onSelectExprFn(st.id)}">
         ${st.iconHtml || (st.icon ? `<span>${st.icon}</span>` : '')}
         <span>${esc(st.label)}</span>
         ${st.cnt !== undefined && st.cnt !== '' ? `<span class="smyk700-subtab-cnt">${esc(String(st.cnt))}</span>` : ''}
@@ -893,12 +893,11 @@
     `;
 
     return `
-      <div class="smyk700-subtab-tray ${extraClass}">
+      <div class="smyk700-subtab-tray ${extraClass}" data-v1135-decluttered="1" data-v1135-primary-count="${primary.length}" data-v1135-overflow-count="${overflow.length}">
         ${primary.map(renderBtn).join('')}
-        ${activeOverflowTab ? renderBtn(activeOverflowTab) : ''}
         ${overflow.length > 0 ? `
-          <span class="smyk835-more-wrap" id="smyk835SubtabMorePopover">
-            <button type="button" id="smyk835MoreBtn_${esc(trayKey)}" class="smyk700-subtab-btn ${activeOverflowTab ? 'active' : ''}" onclick="window.toggleSubtabMoreMenuV835('${esc(trayKey)}', event)" title="More workspace views (${overflow.length})">
+          <span class="smyk835-more-wrap smyk1135-more-wrap" id="smyk835SubtabMorePopover">
+            <button type="button" id="smyk835MoreBtn_${esc(trayKey)}" class="smyk700-subtab-btn smyk1135-more-btn ${activeOverflowTab ? 'active' : ''}" data-v1135-more-btn="1" onclick="window.toggleSubtabMoreMenuV835('${esc(trayKey)}', event)" title="More workspace views (${overflow.length})">
               <span>More</span>
               <span class="smyk700-subtab-cnt">+${overflow.length} ▾</span>
             </button>
@@ -1263,48 +1262,72 @@
     const pop = document.getElementById('smyk710MenuDrawer');
     if (pop) pop.remove();
     if (itemId === 'CMD_ACCOUNTABILITY_TRENDS') {
-      if (typeof window.openCmdAccountabilityTrendsV1170 === 'function') window.openCmdAccountabilityTrendsV1170('WEEKLY');
-      return;
+      if (typeof window.openCmdAccountabilityTrendsV1170 === 'function') return window.openCmdAccountabilityTrendsV1170('WEEKLY');
+      return await window.navV700('ADMIN', 'ACCOUNTABILITY_HR');
     }
     if (itemId === 'MY_TASKS_STREAK') {
-      if (typeof window.openMyTasksStreakV1170 === 'function') window.openMyTasksStreakV1170();
-      return;
+      if (typeof window.openMyTasksStreakV1170 === 'function') return window.openMyTasksStreakV1170();
+      return await window.navV700('TASKS');
     }
     if (itemId === 'CMD_DUAL_PNL') {
-      if (typeof window.openCmdDualLayerPnlV1150 === 'function') window.openCmdDualLayerPnlV1150();
-      return;
+      if (typeof window.openCmdDualLayerPnlV1150 === 'function') return window.openCmdDualLayerPnlV1150();
+      return await window.navV700('ADMIN', 'CMD_DUAL_PNL');
     }
     if (itemId === 'GROWTH_COACH') {
-      if (typeof window.openStaffGrowthCoachV1150 === 'function') window.openStaffGrowthCoachV1150();
-      return;
+      if (typeof window.openStaffGrowthCoachV1150 === 'function') return window.openStaffGrowthCoachV1150();
+      return await window.navV700('HOME');
+    }
+    if (itemId === 'ACADEMIC_QA') {
+      if (typeof window.openAcademicsHubV1090 === 'function') return window.openAcademicsHubV1090();
+      return await window.navV700('STUDENTS', 'ATTENDANCE_QA');
+    }
+    if (itemId === 'PRESENCE_KIOSK') {
+      if (typeof window.openPresenceKioskV1095 === 'function') return window.openPresenceKioskV1095();
+      return await window.navV700('STUDENTS', 'ATTENDANCE_QA');
+    }
+    if (itemId === 'HR_UNIFIED_SUITE') {
+      if (typeof window.openUnifiedHrSuiteV1100 === 'function') return window.openUnifiedHrSuiteV1100('leaves');
+      return await window.navV700('HR');
+    }
+    if (itemId === 'RULES_CONTROL') {
+      if (typeof window.openRulesControlCenterV1098 === 'function') return window.openRulesControlCenterV1098();
+      return await window.navV700('ADMIN', 'RULES_AUDIT');
+    }
+    if (itemId === 'DR_SECURITY_STATUS') {
+      return await window.navV700('ADMIN', 'SYSTEM_DR_COMMS');
     }
     if (itemId === 'EYE_COMFORT_DARK') {
-      if (typeof window.toggleEyeComfortDarkV1145 === 'function') window.toggleEyeComfortDarkV1145();
+      if (typeof window.cycleThemeModeV1132 === 'function') return window.cycleThemeModeV1132();
+      if (typeof window.toggleEyeComfortDarkV1145 === 'function') return window.toggleEyeComfortDarkV1145();
       return;
     }
     if (itemId === 'CHAT_10777') {
-      if (typeof window.open10777ChatInboxV10777 === 'function') window.open10777ChatInboxV10777();
-      return;
+      if (typeof window.open10777ChatInboxV10777 === 'function') return window.open10777ChatInboxV10777();
+      return toast('Opening 10777 WhatsApp Chat...', 'info');
     }
     if (itemId === 'HELP_UNIFIED') {
-      if (typeof window.openSingleUnifiedHelpTabV1049 === 'function') window.openSingleUnifiedHelpTabV1049('SPOTLIGHTS_10');
+      if (typeof window.openSingleUnifiedHelpTabV1049 === 'function') return window.openSingleUnifiedHelpTabV1049('SPOTLIGHTS_10');
+      if (typeof window.ensureSamyakTabBundlesV1064 === 'function') {
+        await window.ensureSamyakTabBundlesV1064('HELP_UNIFIED');
+        if (typeof window.openSingleUnifiedHelpTabV1049 === 'function') return window.openSingleUnifiedHelpTabV1049('SPOTLIGHTS_10');
+      }
       return;
     }
     if (itemId === 'ALL_MY_TOOLS') {
-      if (typeof window.openAllMyToolsLauncherV1070 === 'function') window.openAllMyToolsLauncherV1070();
-      return;
+      if (typeof window.openAllMyToolsLauncherV1070 === 'function') return window.openAllMyToolsLauncherV1070();
+      return await window.navV700('HOME');
     }
     if (itemId === 'EDGE_90S') {
-      if (typeof window.openMuseSamyakEdgeV1063 === 'function') window.openMuseSamyakEdgeV1063();
-      return;
+      if (typeof window.openMuseSamyakEdgeV1063 === 'function') return window.openMuseSamyakEdgeV1063();
+      return await window.navV700('HOME');
     }
     if (itemId === 'STREAK_XP') {
-      if (typeof window.openRightDrawerV710 === 'function') window.openRightDrawerV710('XP');
-      return;
+      if (typeof window.openRightDrawerV710 === 'function') return window.openRightDrawerV710('XP');
+      return await window.navV700('EOD');
     }
     if (itemId === 'AUTOMATION') {
-      if (typeof window.openCentralAutomationTabV1049 === 'function') window.openCentralAutomationTabV1049();
-      return;
+      if (typeof window.openCentralAutomationTabV1049 === 'function') return window.openCentralAutomationTabV1049();
+      return await window.navV700('ADMIN', 'SYSTEM_DR_COMMS');
     }
     if (itemId === 'FRANCHISE_ONB') {
       return await window.navV700('FRANCHISE', 'ONBOARDING_EXCEL_30');
@@ -1348,10 +1371,15 @@
     const effEmMenu = String(STATE.previewEmail || (viewer && viewer.email) || STATE.email || '').trim().toLowerCase();
     const showMmMenu = !viewer.isPartner && ['mmittal2000@gmail.com','m.mittal2000@gmail.com','manish.mittal@samyakinfotech.com','vault.admin@samyakinfotech.com','vault.admin@samyakportal.com','slsharma365@gmail.com','khanmdzahid@gmail.com','rklodi95@gmail.com'].includes(effEmMenu);
     const items = [
-      { id: 'CMD_ACCOUNTABILITY_TRENDS', icon: '🎯', title: 'Staff Accountability & Trends', sub: 'Weekly/Monthly/Quarterly/6M/Annual Rollups & Anti-Bluff Evidence', color: '#E0569C', show: Boolean(viewer.isEffectiveCmd || viewer.isSubAdmin || ['mmittal2000@gmail.com','monikasain223@gmail.com','smilewithmahak@gmail.com','rklodi95@gmail.com','slsharma365@gmail.com'].includes(effEmMenu)) },
+      { id: 'CMD_ACCOUNTABILITY_TRENDS', icon: '🎯', title: 'Staff Accountability & Trends', sub: 'Weekly/Monthly/Quarterly/6M/Annual Rollups & Anti-Bluff Evidence', color: '#E0569C', show: Boolean(viewer.isEffectiveCmd || viewer.isSubAdmin || viewer.isHrHead) },
       { id: 'MY_TASKS_STREAK',        icon: '✅', title: 'My Tasks & Daily Streak', sub: 'Your assigned SLA tasks, proof logs & personal streak', color: '#059669', show: !viewer.isPartner },
-      { id: 'CMD_DUAL_PNL',           icon: '📊', title: 'Branch P&L & Common Cost Optimizer', sub: 'CMD-Only Dual-Layer Absolute Profit vs HQ Overhead & Benchmarks', color: '#6D5DFB', show: Boolean(viewer.isEffectiveCmd || effEmMenu === 'mmittal2000@gmail.com') },
+      { id: 'CMD_DUAL_PNL',           icon: '📊', title: 'Branch P&L & Common Cost Optimizer', sub: 'CMD-Only Dual-Layer Absolute Profit vs HQ Overhead & Benchmarks', color: '#6D5DFB', show: Boolean(viewer.isEffectiveCmd) },
       { id: 'GROWTH_COACH',           icon: '🌟', title: 'My Growth & Incentives Coach', sub: 'Live Tier Ring, Next Milestone Calculator & 3 Action Nudges', color: '#10B981', show: !viewer.isPartner },
+      { id: 'ACADEMIC_QA',            icon: '🎓', title: 'Academic QA & Smart Batches', sub: 'Recorded Class Transcript QA, Micro-Syllabus & 2-Way Faculty Match', color: '#4F46E5', show: hasMenuMod('FACULTY_LMS') || hasMenuMod('STUDENTS') },
+      { id: 'PRESENCE_KIOSK',         icon: '📍', title: 'Attendance Kiosk & Presence', sub: 'Zero-OTP Self Check-In, Split-Shift Tracker & Uptime Ledger', color: '#059669', show: !viewer.isPartner },
+      { id: 'HR_UNIFIED_SUITE',       icon: '🪪', title: 'Unified HR, Leaves & Legal Vault', sub: 'Leaves, SMART Goal Appraisals & 7 A4 Locked Legal Templates', color: '#E11D48', show: !viewer.isPartner },
+      { id: 'RULES_CONTROL',          icon: '🛡️', title: 'Rules & Automations Control', sub: 'Live Thresholds, Temporary Relaxations & CMD Security Locks', color: '#6366F1', show: Boolean(viewer.isEffectiveCmd || viewer.isSubAdmin) },
+      { id: 'DR_SECURITY_STATUS',     icon: '🔐', title: 'Zero-Trust Origin Lock & DR', sub: 'Cloudflare Origin Lock, Break-Glass CMD Auth & Off-Google AES-256 DR', color: '#047857', show: Boolean(viewer.isEffectiveCmd) },
       { id: 'EYE_COMFORT_DARK',       icon: '🌙', title: '12-Hour Eye-Comfort Dark Mode', sub: 'Toggle warm charcoal dark mode (#16171B) saved to device', color: '#3F3F46', show: true },
       { id: 'HELP_UNIFIED',           icon: '❓', title: 'Unified Help · 10 Spotlights · AI Coach', sub: '10 Live DOM Spotlights, 5-Day Track & Talk·Learn·Teach AI', color: '#6D5DFB', show: true },
       { id: 'ALL_MY_TOOLS',           icon: '🧰', title: 'All My Tools (Role-Scoped)', sub: 'Every permitted tool, form & dashboard in one launcher', color: '#E0569C', show: true },
@@ -2730,13 +2758,14 @@ function renderMineActionBannerV733() {
     const hbCounts = bs.homeBento || {};
     const visibleFormDefs = window.getVisibleFormsCatalogV751(viewer);
     const subTabs = [
-      { id: 'DIRECTORY', label: 'Students', icon: '🎓', cnt: '' },
-      ...(!viewer.isPartner ? [{ id: 'ADMISSIONS_INTEL', label: 'Admissions Intel', icon: '🧠', cnt: '2026' }] : []),
-      { id: 'ALL_FORMS', label: 'All Forms', icon: '➕', cnt: String(visibleFormDefs.length) },
-      { id: 'SUBMITTED_FORMS', label: 'Submitted Forms', icon: '📋', cnt: '30d' },
+      { id: 'DIRECTORY', label: 'Admissions & Batches', icon: '🎓', cnt: '' },
+      ...(!viewer.isPartner ? [{ id: 'CASH_HISAB', label: 'Fees & Receipts', icon: '💵', cnt: '' }] : []),
+      { id: 'ATTENDANCE_QA', label: 'Attendance & Academic QA', icon: '📋', cnt: '' },
+      { id: 'CERTIFICATES', label: 'Certificates & Placements', icon: '🏅', cnt: '' },
+      { id: 'ALL_FORMS', label: 'All Operational Forms', icon: '➕', cnt: String(visibleFormDefs.length) },
+      { id: 'SUBMITTED_FORMS', label: 'Submitted Forms', icon: '🗂️', cnt: '30d' },
       { id: 'CORRECTIONS', label: 'Corrections', icon: '✏️', cnt: '' },
-      ...(!viewer.isPartner ? [{ id: 'CASH_HISAB', label: 'Settlement (Branch Cash)', icon: '💵', cnt: '' }] : []),
-      { id: 'CERTIFICATES', label: 'Certificates', icon: '🏅', cnt: '' },
+      ...(!viewer.isPartner ? [{ id: 'ADMISSIONS_INTEL', label: 'Admissions Intel', icon: '🧠', cnt: '2026' }] : []),
       { id: 'COUNSELOR_DESK', label: 'Counselor Desk', icon: '👩‍💼', cnt: '' },
       { id: 'DUE_DESK', label: 'Due Team Desk', icon: '📞', cnt: '' },
       ...((viewer.isEffectiveCmd || viewer.isSubAdmin || viewer.isAudit || viewer.isAccounts) ? [{ id: 'AUDIT_DESK', label: 'Audit Team Desk', icon: '🔍', cnt: '' }] : []),
@@ -2744,7 +2773,7 @@ function renderMineActionBannerV733() {
       { id: 'DEFAULTERS', label: 'Defaulters & Dues', icon: '🚨', cnt: '' },
       ...(!viewer.isPartner ? [{ id: 'BOOKINGS_WATERFALL', label: 'Bookings & Dropout', icon: '📊', cnt: '2026' }] : []),
       { id: 'DAILY_CHECKLIST', label: 'Daily Checklist', icon: '✅', cnt: '35' },
-      { id: 'FEES', label: 'Courses & Fees', icon: '📚', cnt: '177' },
+      { id: 'FEES', label: viewer.isPartner ? 'Fees & Receipts' : 'Courses & Fees', icon: '📚', cnt: '177' },
       { id: 'COURSE_BUILDER', label: 'Course Builder', icon: '🧩', cnt: '' },
       { id: 'ALUMNI', label: 'Alumni & Jobs', icon: '🚀', cnt: '' },
       { id: 'BRANCH_DM', label: 'DM', icon: 'G', cnt: '' }
@@ -2753,31 +2782,60 @@ function renderMineActionBannerV733() {
     const stuTabsPrepared = subTabs.map(st => Object.assign({}, st, {
       iconHtml: st.id === 'BRANCH_DM' ? GOOGLE_G_SVG : `<span>${st.icon}</span>`
     }));
+    const roleFirstStudentsPriority = viewer.isPartner
+      ? ['DIRECTORY', 'FEES', 'ATTENDANCE_QA', 'CERTIFICATES']
+      : ['DIRECTORY', 'CASH_HISAB', 'ATTENDANCE_QA', 'CERTIFICATES'];
     const trayHtml = `
       ${window.renderRoleSmartSubtabTrayV835({
         trayKey: 'STUDENTS',
         tabs: stuTabsPrepared,
         activeId: sub,
-        priorityIds: window.getRoleStudentSubtabOrderV835(viewer),
-        maxVisible: 9,
+        priorityIds: roleFirstStudentsPriority,
+        maxVisible: 4,
         extraClass: 'smyk733-slim-tray',
         onSelectExprFn: (id) => `window.navV700('STUDENTS', '${id}')`,
         onSelectRuntimeFn: (id) => window.navV700('STUDENTS', id)
       })}
-      ${window.isAdmissionFormsEligibleRoleV1053(viewer) ? `
-      <div id="smyk1053GuaranteedAdmissionStrip" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:0 0 10px;padding:8px 12px;border-radius:12px;background:linear-gradient(90deg,#eff6ff,#f0fdf4);border:1px solid #bfdbfe;">
-        <div style="font-size:12px;font-weight:900;color:#1e3a8a;">⚡ Quick Counselor Forms (Always Available):</div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          <button type="button" class="btn700 btn700-blue" style="padding:5px 11px;font-size:11.8px;" onclick="window.openOperationalFormV751('NEW_ADMISSION')">🎓 + New Admission Form</button>
-          <button type="button" class="btn700 btn700-emerald" style="padding:5px 11px;font-size:11.8px;" onclick="window.openOperationalFormV751('DUE_RECEIPT')">💰 + Due Fee Receipt</button>
-          <button type="button" class="btn700 btn700-soft" style="padding:5px 11px;font-size:11.8px;" onclick="window.navV700('STUDENTS','ALL_FORMS')">🗂️ All Operational Forms (${visibleFormDefs.length})</button>
-        </div>
-      </div>` : ''}
       ${window.renderStudentAreaAllFormsQuickStripV751(viewer, sub)}
       <div id="smyk700StudentBody" style="min-height:480px;">Loading unified workspace...</div>
     `;
     stage.innerHTML = trayHtml;
-    const body = document.getElementById('smyk700StudentBody');
+    const body = stage.querySelector('#smyk700StudentBody') || document.getElementById('smyk700StudentBody');
+
+    if (sub === 'ATTENDANCE_QA') {
+      body.innerHTML = `
+        <div class="card700" style="border-top:4px solid #6d5dfb;">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
+            <div>
+              <h2 style="margin:0;font-size:18px;font-weight:900;">📋 Attendance, Batches &amp; Academic QA</h2>
+              <div style="font-size:12.5px;color:var(--text-secondary,#475569);">1-Tap Student Attendance, Micro-Syllabus Coverage, Recorded Class Transcript QA &amp; Zero-Trust Staff Presence Kiosk</div>
+            </div>
+          </div>
+          <div class="smyk1135-admin-subview-grid">
+            <div class="bento700-card" style="border-top-color:#6d5dfb;">
+              <div style="font-size:11.5px;font-weight:800;color:#6d5dfb;">🎓 ACADEMIC INTELLIGENCE (v10.9.0)</div>
+              <div style="font-size:16px;font-weight:900;margin:6px 0;">Batches, Micro-Syllabus &amp; Transcript QA</div>
+              <div style="font-size:12px;color:var(--text-secondary,#475569);margin-bottom:10px;">Run 2-Way Course↔Faculty smart match, record 1-tap attendance, and analyze recorded classes.</div>
+              <button type="button" class="btn700 btn700-violet" onclick="if(window.openAcademicsHubV1090)window.openAcademicsHubV1090();else window.navV700('FACULTY_LMS','STUDENT_ATTENDANCE_PULSE')">🎓 Open Academics &amp; QA Hub →</button>
+            </div>
+            ${!viewer.isPartner ? `
+            <div class="bento700-card" style="border-top-color:#10b981;">
+              <div style="font-size:11.5px;font-weight:800;color:#059669;">📍 ZERO-TRUST ATTENDANCE KIOSK (v10.9.5)</div>
+              <div style="font-size:16px;font-weight:900;margin:6px 0;">Self Check-In &amp; Shift Presence</div>
+              <div style="font-size:12px;color:var(--text-secondary,#475569);margin-bottom:10px;">Zero-OTP live liveness check-in, split-shift tracking, and 60s system uptime ledger.</div>
+              <button type="button" class="btn700 btn700-emerald" onclick="if(window.openPresenceKioskV1095)window.openPresenceKioskV1095();else window.navV700('HR','ATTENDANCE')">📍 Open Attendance Kiosk →</button>
+            </div>` : ''}
+            <div class="bento700-card" style="border-top-color:#2563eb;">
+              <div style="font-size:11.5px;font-weight:800;color:#1d4ed8;">👨‍🏫 CLASSROOM SLOTS &amp; ROLL-CALL</div>
+              <div style="font-size:16px;font-weight:900;margin:6px 0;">Faculty Slots &amp; Student Efficiency</div>
+              <div style="font-size:12px;color:var(--text-secondary,#475569);margin-bottom:10px;">View free faculty slots, batch schedules, and daily roll-call attendance efficiency.</div>
+              <button type="button" class="btn700 btn700-blue" onclick="window.navV700('FACULTY_LMS','STUDENT_ATTENDANCE_PULSE')">🕒 Open Classroom Attendance →</button>
+            </div>
+          </div>
+        </div>
+      `;
+      return;
+    }
 
     if (sub === 'ADMISSIONS_INTEL' && typeof window.renderAdmissions2026IntelWorkspaceV835 === 'function') {
       await window.renderAdmissions2026IntelWorkspaceV835(body, viewer);
@@ -6956,18 +7014,58 @@ async function renderInfraStage(stage) {
       return;
     }
     const sub = (STATE.leadsSubTab === 'FRANCHISE_B2B_CRM' ? 'QUEUE' : (STATE.leadsSubTab || 'QUEUE'));
+    const isLeadPartner = Boolean((STATE.bootstrap && STATE.bootstrap.viewer && STATE.bootstrap.viewer.isPartner) || (STATE.viewer && STATE.viewer.isPartner));
+    const renderLeadsTrayV1135 = (activeId, cntVal) => window.renderRoleSmartSubtabTrayV835({
+      trayKey: 'LEADS',
+      tabs: [
+        { id: 'QUEUE', label: 'Follow-ups & Pipeline', icon: '🔥', cnt: cntVal || '' },
+        { id: 'NEW_LEAD', label: 'New Lead / Quick Intake', icon: '➕', cnt: '' },
+        { id: 'VOICE_STUDIO', label: 'Voice AI Desk', icon: '🎙️', cnt: '' },
+        { id: 'MERITTO_SCORECARD', label: 'Calling & Conversion', icon: '📊', cnt: '' },
+        ...(!isLeadPartner ? [{ id: 'SHADOW_MIC', label: SHADOW_LEARN_STATE_V740.active ? 'Shift Shadow Mic ON' : 'Shift Shadow-Learn Mic', icon: '👂', cnt: '' }] : [])
+      ],
+      activeId,
+      priorityIds: ['QUEUE', 'NEW_LEAD', 'VOICE_STUDIO', 'MERITTO_SCORECARD'],
+      maxVisible: 4,
+      onSelectExprFn: (id) => id === 'SHADOW_MIC'
+        ? 'window.toggleCounselorShadowLearnMicV740()'
+        : (id === 'NEW_LEAD'
+          ? "STATE.leadsSubTab='NEW_LEAD';if(window.openInlineNewLeadEnquiryV970)window.openInlineNewLeadEnquiryV970();else window.navV700('LEADS','NEW_LEAD')"
+          : `window.navV700('LEADS','${id}')`),
+      onSelectRuntimeFn: (id) => id === 'SHADOW_MIC' ? window.toggleCounselorShadowLearnMicV740() : window.navV700('LEADS', id)
+    });
+
     if (sub === 'VOICE_STUDIO') {
       stage.innerHTML = `
         ${renderAdminBranchScopeBarV733()}
-        <div class="smyk700-subtab-tray">
-          <button class="smyk700-subtab-btn" onclick="STATE.leadsSubTab='QUEUE';renderActiveStage()">🔥 Student Leads &amp; 360° Workbench</button>
-          <button class="smyk700-subtab-btn" onclick="STATE.leadsSubTab='MERITTO_SCORECARD';renderActiveStage()">📊 Student Meritto 1.32L Intel</button>
-          <button class="smyk700-subtab-btn active" onclick="STATE.leadsSubTab='VOICE_STUDIO';renderActiveStage()">🎙️ Live 2-Way Human Voice AI Studio</button>
-          <button class="smyk700-subtab-btn" onclick="if(window.openInlineNewLeadEnquiryV970)window.openInlineNewLeadEnquiryV970();else window.navV700('LEADS','QUEUE')">➕ New Student Lead</button>
-        </div>
+        ${renderLeadsTrayV1135('VOICE_STUDIO', '')}
         <div id="smyk731VoiceSubHost"></div>
       `;
-      return renderVoiceAiStudioStageV730(document.getElementById('smyk731VoiceSubHost'));
+      return renderVoiceAiStudioStageV730(stage.querySelector('#smyk731VoiceSubHost') || document.getElementById('smyk731VoiceSubHost'));
+    }
+
+    if (sub === 'NEW_LEAD') {
+      stage.innerHTML = `
+        ${renderAdminBranchScopeBarV733()}
+        ${renderLeadsTrayV1135('NEW_LEAD', '')}
+        <div class="card700" style="border-top:4px solid #10b981;">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
+            <div>
+              <h2 style="margin:0;font-size:18px;font-weight:900;">➕ New Student Lead / Quick Intake</h2>
+              <div style="font-size:12.5px;color:var(--text-secondary,#475569);">Capture walk-in, phone, or WhatsApp enquiries with instant &lt;15m follow-up SLA &amp; NO-DEMO career counselling.</div>
+            </div>
+            <button type="button" class="btn700 btn700-emerald" onclick="if(window.openInlineNewLeadEnquiryV970)window.openInlineNewLeadEnquiryV970();else window.openOperationalFormV751('NEW_LEAD_ENQUIRY')">➕ Open Quick Lead Form</button>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn700 btn700-blue" onclick="window.navV700('LEADS','QUEUE')">🔥 Return to Follow-ups &amp; Pipeline →</button>
+            <button type="button" class="btn700 btn700-violet" onclick="window.navV700('LEADS','VOICE_STUDIO')">🎙️ Test Voice AI Counselor →</button>
+          </div>
+        </div>
+      `;
+      if (typeof window.openInlineNewLeadEnquiryV970 === 'function') {
+        try { window.openInlineNewLeadEnquiryV970(); } catch (_eNl) {}
+      }
+      return;
     }
 
     if (!STATE.leadsFiltersV833) {
@@ -7062,13 +7160,7 @@ async function renderInfraStage(stage) {
 
     stage.innerHTML = `
       ${renderAdminBranchScopeBarV733()}
-      <div class="smyk700-subtab-tray">
-        <button class="smyk700-subtab-btn ${sub === 'QUEUE' ? 'active' : ''}" onclick="STATE.leadsSubTab='QUEUE';renderActiveStage()">🔥 Active Calling & 360° Leads Workbench <span class="smyk700-subtab-cnt">${(qCounts.ALL || 550).toLocaleString('en-IN')}</span></button>
-        <button class="smyk700-subtab-btn ${sub === 'MERITTO_SCORECARD' ? 'active' : ''}" onclick="STATE.leadsSubTab='MERITTO_SCORECARD';renderActiveStage()">📊 Meritto 1.32L Intel & 32 Branch Scorecards</button>
-        <button class="smyk700-subtab-btn" onclick="STATE.leadsSubTab='VOICE_STUDIO';renderActiveStage()">🎙️ Live 2-Way Human Voice AI Studio</button>
-        ${!((STATE.bootstrap && STATE.bootstrap.viewer && STATE.bootstrap.viewer.isPartner) || (STATE.viewer && STATE.viewer.isPartner)) ? `<button class="smyk700-subtab-btn ${SHADOW_LEARN_STATE_V740.active ? 'active' : ''}" onclick="window.toggleCounselorShadowLearnMicV740()">${SHADOW_LEARN_STATE_V740.active ? '🔴 Shift Shadow-Learn Mic ON (' + SHADOW_LEARN_STATE_V740.segmentsLearnedToday + ')' : '👂 Keep Shadow-Learn Mic ON Today'}</button>` : ''}
-        <button class="smyk700-subtab-btn" onclick="if(window.openInlineNewLeadEnquiryV970)window.openInlineNewLeadEnquiryV970();else window.navV700('LEADS','QUEUE')">➕ New Lead / Enquiry</button>
-      </div>
+      ${renderLeadsTrayV1135(sub, (qCounts.ALL || 550).toLocaleString('en-IN'))}
 
       <div class="bento700-grid">
         <div class="bento700-card" style="border-top-color:#ef4444;cursor:pointer;" onclick="window.setLeadsFilterV833('queue','HOT')">
@@ -8102,10 +8194,121 @@ async function renderInfraStage(stage) {
   async function renderAdminStage(stage) {
     const bs = STATE.bootstrap || {};
     const viewer = bs.viewer || {};
-    if (!viewer.canUseViewAs && !viewer.isRealAuthCmd && !viewer.isRealAuthSubAdmin) {
-      stage.innerHTML = `<div class="card700"><h3 style="margin:0;color:#dc2626;">🔒 Restricted Admin Workspace</h3><p style="font-size:13px;color:#475569;">Only CMD and authorized Sub-Admins may access User Permissions & Role Preview.</p></div>`;
+    // v11.3.5 Strict Effective RBAC: blocks Counselor, Faculty, Partner, and View-As Counselor/Partner!
+    const isEffCmd = Boolean(viewer.isEffectiveCmd);
+    const isEffSub = Boolean(!isEffCmd && viewer.isSubAdmin && !viewer.isPartner);
+    const isEffHr = Boolean(!isEffCmd && !isEffSub && viewer.isHrHead && !viewer.isPartner);
+    const isEffAcc = Boolean(!isEffCmd && !isEffSub && (viewer.isAccounts || viewer.isAudit) && !viewer.isPartner);
+    if (!isEffCmd && !isEffSub && !isEffHr && !isEffAcc) {
+      stage.innerHTML = `<div class="card700"><h3 style="margin:0;color:#dc2626;">🔒 Restricted Admin Workspace</h3><p style="font-size:13px;color:var(--text-secondary,#475569);">Only CMD, Sub-Admin, HR, and Accounts may access this role-scoped Admin workspace.</p></div>`;
       return;
     }
+    const defaultSub = isEffCmd ? 'CMD_DUAL_PNL' : (isEffSub ? 'USERS_DIRECTORY' : (isEffHr ? 'ACCOUNTABILITY_HR' : 'RULES_AUDIT'));
+    const adminSub = (STATE.subTab && STATE.subTab.ADMIN) || defaultSub;
+    const adminSubDefs = (window.SamyakSubtabDeclutterV1135 && window.SamyakSubtabDeclutterV1135.getRoleScopedSubtabs)
+      ? window.SamyakSubtabDeclutterV1135.getRoleScopedSubtabs('ADMIN', viewer)
+      : { primary: [], overflow: [] };
+    const allAdminTabs = [...(adminSubDefs.primary || []), ...(adminSubDefs.overflow || [])];
+    const adminTrayHtml = window.renderRoleSmartSubtabTrayV835({
+      trayKey: 'ADMIN',
+      tabs: allAdminTabs,
+      activeId: adminSub,
+      priorityIds: (adminSubDefs.primary || []).map(x => x.id),
+      maxVisible: 4,
+      onSelectExprFn: (id) => (id === 'RAZORPAY' || id === 'EOD') ? `window.navV700('${id}')` : `window.navV700('ADMIN','${id}')`,
+      onSelectRuntimeFn: (id) => (id === 'RAZORPAY' || id === 'EOD') ? window.navV700(id) : window.navV700('ADMIN', id)
+    });
+
+    if (adminSub === 'CMD_DUAL_PNL' && isEffCmd) {
+      stage.innerHTML = `
+        ${adminTrayHtml}
+        <div class="card700" style="border-top:4px solid #6d5dfb;">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
+            <div>
+              <h2 style="margin:0;font-size:19px;font-weight:900;">👑 CMD Command &amp; Dual-Layer Branch P&amp;L</h2>
+              <div style="font-size:12.5px;color:var(--text-secondary,#475569);">Absolute Branch Profit vs. Itemized HQ Common Cost Allocation, Tunable Benchmarks &amp; Staff ROI Matrix</div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn700 btn700-violet" onclick="if(window.openCmdDualLayerPnlV1150)window.openCmdDualLayerPnlV1150('REVENUE_SHARE')">📊 Open Dual-Layer P&amp;L Optimizer →</button>
+              <button type="button" class="btn700 btn700-blue" onclick="if(window.openCmdStaffNetWorthMatrixV1090)window.openCmdStaffNetWorthMatrixV1090()">💎 Staff Net-Worth &amp; ROI Matrix →</button>
+              <button type="button" class="btn700 btn700-soft" onclick="window.navV700('ADMIN','USERS_DIRECTORY')">👥 User Access Directory</button>
+            </div>
+          </div>
+          <div id="smyk770AdminControlPlaneHost"></div>
+        </div>
+      `;
+      if (typeof window.hydrateControlPlaneV770 === 'function') window.hydrateControlPlaneV770('smyk770AdminControlPlaneHost', 'ADMIN');
+      return;
+    }
+
+    if (adminSub === 'ACCOUNTABILITY_HR' && (isEffCmd || isEffSub || isEffHr)) {
+      stage.innerHTML = `
+        ${adminTrayHtml}
+        <div class="card700" style="border-top:4px solid #e0569c;">
+          <h2 style="margin:0 0 6px;font-size:19px;font-weight:900;">🎯 Staff Accountability, Trends &amp; Unified HR</h2>
+          <div style="font-size:12.5px;color:var(--text-secondary,#475569);margin-bottom:14px;">Multi-Horizon Trends (Weekly → Annual), Anti-Bluff Signals, Leaves, SMART Appraisals, Legal Vault &amp; Precision Payroll %</div>
+          <div class="smyk1135-admin-subview-grid">
+            <div class="bento700-card" style="border-top-color:#e0569c;">
+              <div style="font-size:11px;font-weight:800;color:#be185d;">🎯 ACCOUNTABILITY &amp; ANTI-BLUFF (v11.7.0)</div>
+              <div style="font-size:16px;font-weight:900;margin:6px 0;">5-Horizon Staff Trends</div>
+              <button type="button" class="btn700 btn700-rose" onclick="if(window.openCmdAccountabilityTrendsV1170)window.openCmdAccountabilityTrendsV1170('WEEKLY')">🎯 Open Accountability Trends →</button>
+            </div>
+            <div class="bento700-card" style="border-top-color:#6d5dfb;">
+              <div style="font-size:11px;font-weight:800;color:#5b21b6;">🪪 UNIFIED HR &amp; LEGAL VAULT (v11.0.0)</div>
+              <div style="font-size:16px;font-weight:900;margin:6px 0;">Leaves, SMART Goals &amp; 7 A4 Letters</div>
+              <button type="button" class="btn700 btn700-violet" onclick="if(window.openUnifiedHrSuiteV1100)window.openUnifiedHrSuiteV1100('leaves')">🪪 Open Unified HR Suite →</button>
+            </div>
+            <div class="bento700-card" style="border-top-color:#10b981;">
+              <div style="font-size:11px;font-weight:800;color:#059669;">⏱️ PRECISION PAYROLL % (v10.9.5)</div>
+              <div style="font-size:16px;font-weight:900;margin:6px 0;">Split-Shift &amp; Uptime Ledger</div>
+              <button type="button" class="btn700 btn700-emerald" onclick="if(window.openPresenceKioskV1095)window.openPresenceKioskV1095();else window.navV700('HR','ATTENDANCE')">⏱️ Open Presence &amp; Payroll % →</button>
+            </div>
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    if (adminSub === 'SYSTEM_DR_COMMS' && isEffCmd) {
+      const dr = await apiGet('/api/v1138/admin/dr-status', null, { fresh: true }).catch(() => ({}));
+      const ol = (dr && dr.originLock) || {};
+      const bg = (dr && dr.breakGlass) || {};
+      const offDr = (dr && dr.offGoogleDr) || {};
+      stage.innerHTML = `
+        ${adminTrayHtml}
+        <div class="card700" style="border-top:4px solid #059669;">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
+            <div>
+              <h2 style="margin:0;font-size:19px;font-weight:900;">🔐 System Security, Zero-Trust DR &amp; Comms (v11.3.8)</h2>
+              <div style="font-size:12.5px;color:var(--text-secondary,#475569);">Cloudflare Origin Lock, Break-Glass CMD Auth, Off-Google AES-256 DR Backups &amp; Nightly Automations</div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn700 btn700-emerald" onclick="apiPost('/api/v1138/admin/dr-status',{action:'verify_crypto'}).then(r=>toast(r&&r.checksumVerified?'✅ AES-256 DR Checksum Verified 100%!':'⚠️ Checksum error'))">🧪 Verify AES-256 DR Checksum</button>
+              <button type="button" class="btn700 btn700-soft" onclick="if(window.openCentralAutomationTabV1049)window.openCentralAutomationTabV1049()">⚙️ Nightly Automation (8:15 PM+ IST)</button>
+            </div>
+          </div>
+          <div class="smyk1135-admin-subview-grid">
+            <div class="bento700-card" style="border-top-color:#2563eb;">
+              <div style="font-size:11px;font-weight:800;color:#1d4ed8;">🛡️ ZERO-TRUST ORIGIN LOCK</div>
+              <div style="font-size:17px;font-weight:900;margin:5px 0;">${esc(ol.mode || 'FAIL_OPEN_UNSET_SECRET')}</div>
+              <div style="font-size:12px;color:var(--text-secondary,#475569);">Header: <code>${esc(ol.headerName || 'X-Samyak-Origin-Key')}</code> · Blocked hits: ${Number(ol.blockedDirectHitsCount || 0)}</div>
+            </div>
+            <div class="bento700-card" style="border-top-color:#d97706;">
+              <div style="font-size:11px;font-weight:800;color:#b45309;">🔑 BREAK-GLASS CMD AUTH</div>
+              <div style="font-size:17px;font-weight:900;margin:5px 0;">${bg.armed ? 'ARMED (2h Cookie)' : 'STANDBY (Hash Unset)'}</div>
+              <div style="font-size:12px;color:var(--text-secondary,#475569);">Max ${bg.maxAttemptsPer15m || 5} tries / 15m · ${bg.lockoutMinutes || 60}m IP lockout · Locked IPs: ${Number(bg.lockedIpsCount || 0)}</div>
+            </div>
+            <div class="bento700-card" style="border-top-color:#10b981;">
+              <div style="font-size:11px;font-weight:800;color:#059669;">💾 OFF-GOOGLE AES-256 DR</div>
+              <div style="font-size:17px;font-weight:900;margin:5px 0;">RTO &lt; ${offDr.rtoTargetMinutes || 10} Min</div>
+              <div style="font-size:12px;color:var(--text-secondary,#475569);">R2 Configured: ${offDr.r2BucketConfigured ? 'YES' : 'Local iMac'} · Snapshots: ${(offDr.snapshots || []).length}</div>
+            </div>
+          </div>
+        </div>
+      `;
+      return;
+    }
+
     const statusF = STATE.adminUserStatusFilter || 'ALL';
     const roleF = STATE.adminUserRoleFilter || 'ALL';
     const [adm, wishes, dirData, selfHeal] = await Promise.all([
@@ -8118,7 +8321,6 @@ async function renderInfraStage(stage) {
     const usersList = (dirData && dirData.users) || [];
     window.__smyk760DirCache = dirData;
 
-    // Strictly downward-only View-As personas: Sub-Admin NEVER sees CMD / Superadmin!
     const allPreviewPersonas = [
       ['mmittal2000@gmail.com', '', '👑 Superadmin (CMD)', true],
       ['monikasain223@gmail.com', 'Sub-Admin', '🛡️ Sub-Admin (Operations)', true],
@@ -8132,11 +8334,22 @@ async function renderInfraStage(stage) {
       ['khanmdzahid@gmail.com', 'Counselor', '💵 Cash Ledger Custodian', false],
       ['thisishemlatasain@gmail.com', 'Hiring Team', '💼 Smart Hiring Specialist', false],
       ['monikachoudhary223@gmail.com', 'Counselor', '🎓 Brand-Owned Branch Counselor', false]
-    ].filter(p => viewer.isRealAuthCmd || !p[3]);
+    ].filter(p => isEffCmd || !p[3]);
 
     const disMods = new Set((dirData && dirData.disabledUiModules) || []);
 
     stage.innerHTML = `
+      ${adminTrayHtml}
+      ${adminSub === 'RULES_AUDIT' ? `
+      <div class="card700" style="margin-bottom:14px;border-top:4px solid #6d5dfb;">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+          <div>
+            <h2 style="margin:0;font-size:18px;font-weight:900;">🛡️ Rules, Automations &amp; Policy Control Center (v10.9.8)</h2>
+            <div style="font-size:12.5px;color:var(--text-secondary,#475569);">Manage live thresholds, temporary relaxations, CMD Security Locks, and full audit history.</div>
+          </div>
+          <button type="button" class="btn700 btn700-violet" onclick="if(window.openRulesControlCenterV1098)window.openRulesControlCenterV1098()">🛡️ Open Rules &amp; Automations Editor →</button>
+        </div>
+      </div>` : ''}
 <div id="smyk770AdminControlPlaneHost"></div>
 
       <div class="card700" style="margin-bottom:16px;">
