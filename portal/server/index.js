@@ -114,6 +114,7 @@ const samyakV1095Attendance = require('./samyak_v1095_zero_trust_attendance_prec
 const samyakV1100Hr = require('./samyak_v1100_hr_leaves_appraisals_legal_vault_engine');
 const samyakV1090Academics = require('./samyak_v1090_academic_intelligence_net_worth_engine');
 const samyakV1110Brain = require('./samyak_v1110_samyak_brain_mv_engine');
+const samyakV1180Alumni = require('./samyak_v1180_alumni_placements_career_buddy_engine');
 const samyakV1150DualPnl = require('./samyak_v1150_dual_pnl_coach_engine');
 const samyakV1170Accountability = require('./samyak_v1170_accountability_antibluff_trends_engine');
 const samyakV1138ZeroTrustDr = require('./samyak_v1138_zero_trust_breakglass_dr_engine');
@@ -833,6 +834,7 @@ samyakV1090Academics.mountV1090AcademicIntelligenceRoutes(app, { getPool: () => 
 samyakV1150DualPnl.mountV1150DualPnlCoachRoutes(app, { getPool: () => pool, samyakV700, samyakV1098Rules });
 samyakV1170Accountability.mountV1170AccountabilityTrendsRoutes(app, { getPool: () => pool, samyakV700 });
 samyakV1110Brain.mountV1110SamyakBrainRoutes(app, { getPool: () => pool, samyakV700 });
+samyakV1180Alumni.mountV1180AlumniPlacementsRoutes(app, { getPool: () => pool, samyakV700 });
 samyakV1138ZeroTrustDr.mountV1138ZeroTrustDrRoutes(app, () => pool, { samyakV1098Rules });
 if (V1057_MODULES_ENABLED) {
   samyakV10777Chat.mountV10777WhatsappChatInboxRoutes(app, { getPool: () => pool, samyakV700, samyakV1050: samyakV1050Engine });
@@ -887,6 +889,7 @@ const httpServer = app.listen(PORT, HOST, () => {
       .then(() => samyakV800.purgeAllSanityProbesEverywhereV800(pool, { samyakV700, samyakV735, v760Engine: samyakV760, v770Engine: samyakV770 }).catch(() => {}))
       .then(() => mumbaiV34.initV34TablesAndSeed().catch(err => console.warn('[v3.4 seed warn]', err.message)))
       .then(() => samyakV1110Brain.ensureV1110SamyakBrainMaterializedViews(pool).catch(err => console.warn('[v11.1.0 Samyak Brain MV warn]', err.message)))
+      .then(() => samyakV1180Alumni.ensureV1180AlumniPlacementTables(pool).catch(err => console.warn('[v11.8.0 Alumni Tables warn]', err.message)))
       .then(() => Promise.all([
         pool.query(`ALTER TABLE IF EXISTS franchise_b2b_leads_v854 ADD COLUMN IF NOT EXISTS is_canary BOOLEAN NOT NULL DEFAULT FALSE`).catch(() => {}),
         pool.query(`ALTER TABLE IF EXISTS leads_crm ADD COLUMN IF NOT EXISTS is_canary BOOLEAN NOT NULL DEFAULT FALSE`).catch(() => {}),

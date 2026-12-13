@@ -3501,6 +3501,16 @@ function renderMineActionBannerV733() {
       const placed = (alm && alm.alumni) || [];
       const drives = (alm && alm.activeDrives) || [];
       body.innerHTML = `
+        <div class="card700" style="border-top:4px solid #6D5DFB;margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+          <div>
+            <div style="font-size:11px;font-weight:800;color:#6D5DFB;text-transform:uppercase;">v11.8.0 · jobs.samyakinfotech.com + Portal Alumni Hub</div>
+            <h3 style="margin:2px 0 0;font-size:17px;font-weight:900;">🎓 Mobile-First Alumni Career Buddy, Health Check &amp; 1-Tap Placement Drives</h3>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn700 btn700-violet" onclick="window.openAlumniPlacementsHubV1180 && window.openAlumniPlacementsHubV1180()">🎙️ Open Alumni Career Buddy &amp; Drives →</button>
+            <a class="btn700 btn700-soft" style="text-decoration:none;" href="https://jobs.samyakinfotech.com" target="_blank">🌐 jobs.samyakinfotech.com ↗</a>
+          </div>
+        </div>
         <div class="bento700-grid">
           <div class="bento700-card" style="border-top-color:#059669;"><div style="font-size:11px;font-weight:800;">VERIFIED PLACED ALUMNI</div><div style="font-size:26px;font-weight:900;margin:6px 0;">${placed.length}+ Featured</div><div style="font-size:12px;color:#475569;">IT, Banking, Accounting & Design</div></div>
           <div class="bento700-card" style="border-top-color:#2563eb;"><div style="font-size:11px;font-weight:800;">2ND-SATURDAY JOB DRIVES</div><div style="font-size:26px;font-weight:900;margin:6px 0;">${drives.length} Active</div><div style="font-size:12px;color:#475569;">Campus & Corporate Hiring Partners</div></div>

@@ -19660,6 +19660,74 @@ class SanityRunner:
             ms_q,
         )
 
+    def run_gate_114_v1180_alumni_placements(self):
+        print("\n=== GATE 114: v11.8.0 Mobile-First Alumni, Career Health Check, AI Mock Interviews & Placements ===")
+
+        # 114.1 v11.8.0 Alumni status + Open Placement Drives + DPDP/Zero-Demo/Zero-Guarantee policy flags
+        st_s, _, b_s, ms_s = self.http_get("/api/v1180/alumni/status")
+        sj = json.loads(b_s.decode("utf-8", errors="ignore")) if (st_s == 200 and b_s) else {}
+        st_d, _, b_d, _ = self.http_get("/api/v1180/alumni/drives")
+        dj = json.loads(b_d.decode("utf-8", errors="ignore")) if (st_d == 200 and b_d) else {}
+        ok_1 = (
+            st_s == 200 and sj.get("ok") is True and sj.get("dpdpConsentRequired") is True
+            and sj.get("zeroDemoPolicy") is True and sj.get("zeroJobGuaranteePolicy") is True
+            and st_d == 200 and len(dj.get("drives") or []) >= 3
+        )
+        self.record(
+            "G114-V1180-ALUMNI-PLACEMENTS",
+            "v11.8.0 Alumni & Placement Drives Live With DPDP, Zero-Demo & Zero-Job-Guarantee Locks",
+            ok_1,
+            f"status={st_s}, drives={len(dj.get('drives') or [])}",
+            ms_s,
+        )
+
+        # 114.2 Verified Student Linking + DPDP Consent Block (400) + AI Mock Interview Buddy
+        st_v, _, b_v, ms_v = self.http_get("/api/v1180/alumni/verify?enrolment_id=2604-21674")
+        vj = json.loads(b_v.decode("utf-8", errors="ignore")) if (st_v == 200 and b_v) else {}
+        try:
+            st_nd, _, _, _ = self.http_post_json("/api/v1180/alumni/drives/apply", {
+                "drive_id": "DRV-2026-FS-01", "enrolment_id": "2604-21674", "dpdp_consent": False
+            })
+        except urllib.error.HTTPError as e400:
+            st_nd = e400.code
+        st_m, _, b_m, _ = self.http_post_json("/api/v1180/alumni/buddy/mock-interview", {
+            "enrolment_id": "2604-21674",
+            "course_completed": "Full Stack Web Development",
+            "interview_mode": "MIXED",
+            "candidate_answer": "First I optimized SQL indexes and REST API pagination, reducing response time under 80ms."
+        })
+        mj = json.loads(b_m.decode("utf-8", errors="ignore")) if (st_m == 200 and b_m) else {}
+        ok_2 = (
+            st_v == 200 and (vj.get("profile") or {}).get("verified") is True
+            and st_nd == 400
+            and st_m == 200 and int(((mj.get("mock") or {}).get("evaluation") or {}).get("score_pct") or 0) >= 50
+        )
+        self.record(
+            "G114-V1180-ALUMNI-PLACEMENTS",
+            "Verified Student Link, Mandatory DPDP Gate (400) & Alumni Career Buddy Mock Interview Live",
+            ok_2,
+            f"verify={st_v}, noDpdpApply={st_nd}, mockScore={((mj.get('mock') or {}).get('evaluation') or {}).get('score_pct')}",
+            ms_v,
+        )
+
+        # 114.3 Live /jobs Gateway + CDN Hub Asset + Partner Tracker Isolation (Zero Brand-Owned Leaks)
+        st_j, _, b_j, ms_j = self.http_get("/jobs")
+        st_h, _, b_h, _ = self.http_get("/portal-cdn/v260/samyak-v1180-alumni-placements-hub.js?v=11800&b=9998")
+        st_tp, _, b_tp, _ = self.http_get("/api/v1180/alumni/tracker?email=shital.shailendraw@gmail.com&realEmail=shital.shailendraw@gmail.com")
+        tpj = json.loads(b_tp.decode("utf-8", errors="ignore")) if (st_tp == 200 and b_tp) else {}
+        ok_3 = (
+            st_j == 200 and b"samyak-v1180-alumni-placements-hub.js" in (b_j or b"")
+            and st_h == 200 and b"min-height: 44px" in (b_h or b"")
+            and st_tp == 200 and tpj.get("scope") == "PARTNER_OWN_CENTER_ONLY"
+        )
+        self.record(
+            "G114-V1180-ALUMNI-PLACEMENTS",
+            "Mobile-First Hub Live on /jobs & CDN With Strict Partner-Only Tracker Scope Isolation",
+            ok_3,
+            f"jobsHtml={st_j}, hubJs={st_h} ({len(b_h or b'')}B), partnerTrackerScope={tpj.get('scope')}",
+            ms_j,
+        )
+
     def print_summary_and_exit(self):
         total = len(self.results)
         passed = sum(1 for r in self.results if r["ok"])
@@ -19716,10 +19784,11 @@ def main():
     ap.add_argument("--gate110-only", action="store_true", help="Run Gate 110 (v11.3.5 Full Subtab Working Audit & Role-First <=4 Declutter) live checks only")
     ap.add_argument("--gate111-only", action="store_true", help="Run Gate 111 (v11.3.6 Live-Data Rewire, Theme-Aware Pictorial Charts & v10.8.1 Muse) live checks only")
     ap.add_argument("--gate112-only", action="store_true", help="Run Gate 112 (v11.1.0 Samyak Brain 4 PG MVs, Role 3+3 Brief, Muse Q&A & Live UI Fixes) live checks only")
+    ap.add_argument("--gate114-only", action="store_true", help="Run Gate 114 (v11.8.0 Mobile-First Alumni, Career Health, AI Mock Interviews & Placements) live checks only")
     args = ap.parse_args()
 
     run_local = args.local or args.all
-    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate93_only) and (not args.gate94_only) and (not args.gate95_only) and (not args.gate96_only) and (not args.gate97_only) and (not args.gate98_only) and (not args.gate99_only) and (not args.gate102_only) and (not args.gate102b_only) and (not args.gate102c_only) and (not args.gate103b_only) and (not args.gate104_only) and (not args.gate104b_only) and (not args.gate105_only) and (not args.gate106_only) and (not args.gate108_only) and (not args.gate109_only) and (not args.gate110_only) and (not args.gate111_only) and (not args.gate112_only)
+    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate93_only) and (not args.gate94_only) and (not args.gate95_only) and (not args.gate96_only) and (not args.gate97_only) and (not args.gate98_only) and (not args.gate99_only) and (not args.gate102_only) and (not args.gate102b_only) and (not args.gate102c_only) and (not args.gate103b_only) and (not args.gate104_only) and (not args.gate104b_only) and (not args.gate105_only) and (not args.gate106_only) and (not args.gate108_only) and (not args.gate109_only) and (not args.gate110_only) and (not args.gate111_only) and (not args.gate112_only) and (not args.gate114_only)
 
     runner = SanityRunner(base_url=args.url, work_dir=args.dir, fail_fast=args.fail_fast, max_request_timeout_s=args.max_timeout, parallel_workers=args.workers)
     if run_local:
@@ -19774,6 +19843,8 @@ def main():
         runner.run_gate_111_v1136_live_data_charts_muse()
     elif args.gate112_only:
         runner.run_gate_112_v1110_samyak_brain()
+    elif args.gate114_only:
+        runner.run_gate_114_v1180_alumni_placements()
     elif run_live:
         runner.run_live_checks(save_baseline=args.save_baseline, check_baseline=args.check_baseline)
     runner.print_summary_and_exit()

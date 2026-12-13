@@ -1116,6 +1116,7 @@ function renderSamyakJobsLaunchpadHtmlV990(req) {
   <link rel="stylesheet" href="/portal-cdn/v260/samyak-v1050-alumni-career-os.css?v=10500">
   <script src="/portal-cdn/v260/samyak-v990-jobs-launchpad.js?v=10500"></script>
   <script src="/portal-cdn/v260/samyak-v1050-alumni-career-os.js?v=10500"></script>
+  <script defer src="/portal-cdn/v260/samyak-v1180-alumni-placements-hub.js?v=11800&b=9998"></script>
 </body>
 </html>`;
 }
@@ -1155,6 +1156,7 @@ function renderAuthorizedPlacementsVaultHtmlV1050(req) {
   </header>
   <main id="smyk1050CareerOsMount"></main>
   <script src="/portal-cdn/v260/samyak-v1050-alumni-career-os.js?v=10500"></script>
+  <script defer src="/portal-cdn/v260/samyak-v1180-alumni-placements-hub.js?v=11800&b=9998"></script>
 </body>
 </html>`;
 }
@@ -1254,7 +1256,8 @@ function mountV990PreHostSubdomainRouter(app) {
       p.startsWith('/api/v990/jobs/') ||
       p.startsWith('/api/v1050/alumni/') ||
       p.startsWith('/api/v1050/placement-sso/') ||
-      p.startsWith('/api/v1050/placement-portal/')
+      p.startsWith('/api/v1050/placement-portal/') ||
+      p.startsWith('/api/v1180/alumni/')
     ) {
       return next();
     }
