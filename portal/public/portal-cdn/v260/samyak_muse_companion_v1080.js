@@ -1543,11 +1543,17 @@
       '  transform-style: preserve-3d; animation: smykMuseFloat1080 3.6s ease-in-out infinite; will-change: transform;\n' +
       '}\n' +
       '.smyk-muse1217-img {\n' +
-      '  width: 66px; height: 66px; object-fit: contain; pointer-events: none; display: block;\n' +
+      '  width: 66px; height: 66px; object-fit: contain; pointer-events: none; display: block; border-radius: 50%;\n' +
       '  filter: drop-shadow(0 10px 16px rgba(109, 93, 251, 0.24)) drop-shadow(0 3px 6px rgba(15, 23, 42, 0.14));\n' +
-      '  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);\n' +
+      '  transform: rotateY(var(--muse-tilt-y, 0deg)) rotateX(var(--muse-tilt-x, 0deg));\n' +
+      '  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), filter 0.24s ease;\n' +
       '}\n' +
-      '.smyk-muse1080-pod:hover .smyk-muse1217-img { transform: rotateY(-10deg) rotateX(6deg) scale(1.08); }\n' +
+      '#smykMuse1080Root.is-blinking .smyk-muse1217-img { transform: rotateY(var(--muse-tilt-y, 0deg)) rotateX(var(--muse-tilt-x, 0deg)) scaleY(0.95) scaleX(1.03); filter: brightness(1.04) drop-shadow(0 8px 14px rgba(109,93,251,0.22)); }\n' +
+      '#smykMuse1080Root.mood-thinking .smyk-muse1217-img-wrap { animation: smykMusePulse1080 1.2s ease-in-out infinite; }\n' +
+      '#smykMuse1080Root.mood-celebrate .smyk-muse1217-img-wrap { animation: smykMuseCelebrate1218 0.65s cubic-bezier(0.34, 1.56, 0.64, 1) 3; }\n' +
+      '@keyframes smykMuseWave1218 { 0%,100% { transform: rotate(0deg) scale(1.07); } 30% { transform: rotate(-7deg) scale(1.1); } 65% { transform: rotate(6deg) scale(1.09); } }\n' +
+      '@keyframes smykMuseCelebrate1218 { 0%,100% { transform: translateY(0) scale(1); } 45% { transform: translateY(-12px) scale(1.12); } }\n' +
+      '.smyk-muse1080-pod:hover .smyk-muse1217-img { animation: smykMuseWave1218 0.75s ease-in-out 1; transform: rotateY(-10deg) rotateX(6deg) scale(1.08); }\n' +
       '.smyk-muse1217-shadow {\n' +
       '  width: 44px; height: 8px; border-radius: 999px; margin-top: -2px; pointer-events: none;\n' +
       '  background: radial-gradient(ellipse at center, rgba(15, 23, 42, 0.28) 0%, rgba(15, 23, 42, 0) 72%);\n' +
@@ -1751,8 +1757,8 @@
   function buildPlushMuse3dHtml(sizePx, showAskPill) {
     var sz = Number(sizePx || 66);
     return (
-      '<span class="smyk-muse1217-img-wrap" style="width:' + sz + 'px;height:' + sz + 'px;">' +
-        '<img src="/portal-cdn/v260/muse-3d.webp?v=12170" alt="Samyak Muse 3D" width="' + sz + '" height="' + sz + '" decoding="async" class="smyk-muse1217-img" style="width:' + sz + 'px;height:' + sz + 'px;" />' +
+      '<span class="smyk-muse1217-img-wrap" data-muse-living="1" style="width:' + sz + 'px;height:' + sz + 'px;">' +
+        '<img src="/portal-cdn/v260/muse-3d.webp?v=12180" alt="Samyak Muse 3D" width="' + sz + '" height="' + sz + '" decoding="async" class="smyk-muse1217-img" style="width:' + sz + 'px;height:' + sz + 'px;" />' +
       '</span>' +
       '<span class="smyk-muse1217-shadow"></span>' +
       (showAskPill ? '<span class="smyk-muse1217-ask-pill">Ask Muse</span>' : '')
@@ -2214,6 +2220,13 @@
           var ang = Math.atan2(ev.clientY - cy, ev.clientX - cx);
           uiState.eyeDx = Math.cos(ang) * 2.5;
           uiState.eyeDy = Math.sin(ang) * 1.85;
+          // Living 3D cursor-tracking gaze tilt on plush 3D WebP Muse
+          var tiltY = Math.max(-12, Math.min(12, ((ev.clientX - cx) / Math.max(240, window.innerWidth || 1280)) * 18));
+          var tiltX = Math.max(-10, Math.min(10, -((ev.clientY - cy) / Math.max(240, window.innerHeight || 720)) * 14));
+          if (pEl.style && pEl.style.setProperty) {
+            pEl.style.setProperty('--muse-tilt-y', tiltY.toFixed(1) + 'deg');
+            pEl.style.setProperty('--muse-tilt-x', tiltX.toFixed(1) + 'deg');
+          }
           var tr = 'translate(' + uiState.eyeDx.toFixed(2) + ' ' + uiState.eyeDy.toFixed(2) + ')';
           var eyeTracks = document.querySelectorAll('.smyk-muse-eye-track');
           for (var ei = 0; ei < eyeTracks.length; ei++) {
@@ -2222,19 +2235,22 @@
         });
       }, { passive: true });
       window.addEventListener('resize', avoidOverlapV1080, { passive: true });
+      window.addEventListener('samyak:form-submitted', function () { triggerCelebrate('Form saved! Great job!'); });
+      window.addEventListener('samyak:task-done', function () { triggerCelebrate('Task completed!'); });
     }
 
-    // Visibility-aware natural randomized blink (3–5s), idle activity cycle, overlap guard & reminder check
+    // Visibility-aware natural randomized blink (3.5–5.5s) via CSS class (zero DOM flicker!)
     (function scheduleNaturalBlinkV1210() {
-      var delay = 3000 + Math.floor(Math.random() * 2000);
+      var delay = 3500 + Math.floor(Math.random() * 2000);
       setTimeout(function () {
         if (!document.hidden && !prefersReducedMotion() && uiState.mood !== 'celebrate' && uiState.mood !== 'error_empathy') {
+          var rEl = document.getElementById('smykMuse1080Root');
           uiState.blinking = true;
-          refreshMascotVisual();
+          if (rEl && rEl.classList) rEl.classList.add('is-blinking');
           setTimeout(function () {
             uiState.blinking = false;
-            refreshMascotVisual();
-          }, 150);
+            if (rEl && rEl.classList) rEl.classList.remove('is-blinking');
+          }, 160);
         }
         scheduleNaturalBlinkV1210();
       }, delay);

@@ -442,12 +442,14 @@ function classifyViewerAccessV700(rawEmail, overrideRole, rawRealEmail) {
     allowedBranches = _partnerOnly;
   }
 
+  const hasExplicitBranchScopeV1218 = Boolean(matched && matched.canViewAllBranches === false && allowedBranches.length > 0);
   const canViewAllBranches = isFranchisePartnerScoped
     ? false
     : Boolean(
-        isCmd || isSubAdmin || isAccounts || isAudit || isFranchiseTeam || isExamsDesk || isDueTeam || isAfrozOrDm || isNewLeadsIvr ||
+        isCmd || isSubAdmin || isAccounts || isAudit || isFranchiseTeam || isExamsDesk || isDueTeam || isAfrozOrDm ||
+        (isNewLeadsIvr && !hasExplicitBranchScopeV1218) ||
         (matched && matched.canViewAllBranches && !isPartner) ||
-        (!isPartner && isInternalHqTeam && allowedBranches.length === 0)
+        (!isPartner && isInternalHqTeam && !hasExplicitBranchScopeV1218 && allowedBranches.length === 0)
       );
 
   // Order-Independent Compound-Role Tab Union (Dev -> Franchise, Mamta -> Audit/Accounts-Audit, Counselors -> Students/Leads/CashSettlement)
@@ -493,6 +495,8 @@ function classifyViewerAccessV700(rawEmail, overrideRole, rawRealEmail) {
     isRealAuthSubAdmin,
     canUseCmdViewAsV1133: Boolean(isRealAuthCmd),
     canUseViewAs,
+    canUseViewAsV1218: Boolean(isRealAuthCmd || isRealAuthSubAdmin),
+    canBulkGridEdit: Boolean(isEffectiveCmd || isSubAdmin),
     viewAsAllowedRoles: isRealAuthCmd
       ? v760Engine.CANONICAL_14_ROLES_V760.map(r => r.code)
       : (isRealAuthSubAdmin ? v760Engine.CANONICAL_14_ROLES_V760.filter(r => !r.cmdOnlyAssign).map(r => r.code) : []),
@@ -2931,19 +2935,41 @@ function mountV700Routes(app, getPool) {
       q.realEmail || b.realEmail || h['x-samyak-real-user'] ||
       q.email || b.email || h['x-samyak-user'] || ''
     );
+    const isStrictCmd = realEm === 'mmittal2000@gmail.com';
+    const userListDir = Array.isArray(seedAccessV445.users) ? seedAccessV445.users : [];
+    const matchedReal = resolveEffectiveUserRecordV1053(userListDir, realEm);
+    const matchedRoleLow = cleanLow(matchedReal && matchedReal.role);
+    const isRealAdmin = Boolean(
+      !isStrictCmd && (
+        SUBADMIN_EMAILS_V700.has(realEm) ||
+        /\b(sub-?admin|admin)\b/i.test(matchedRoleLow)
+      )
+    );
     return {
       realEmail: realEm,
-      isStrictCmd: realEm === 'mmittal2000@gmail.com'
+      isStrictCmd,
+      isRealAdmin,
+      canUseViewAs: Boolean(isStrictCmd || isRealAdmin)
     };
+  }
+
+  function isTargetCmdOrSuperadminV1218(targetEmail, viewAsRole, presetId) {
+    const em = cleanLow(targetEmail);
+    const r = cleanLow(viewAsRole);
+    const pid = cleanLow(presetId);
+    if (CMD_EMAILS_V700.has(em) || em === 'mmittal2000@gmail.com') return true;
+    if (pid === 'cmd_self' || /\b(cmd|superadmin|super\s*admin)\b/i.test(r)) return true;
+    return false;
   }
 
   app.get('/api/v1133/view-as/directory', async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     const auth = resolveStrictRealCmdEmailV1133(req);
-    if (!auth.isStrictCmd) {
+    if (!auth.canUseViewAs) {
       return res.status(403).json({
         ok: false,
-        error: 'Forbidden: View As is strictly restricted to CMD (mmittal2000@gmail.com).'
+        code: 'VIEW_AS_CMD_ADMIN_ONLY',
+        error: 'Forbidden: View As is strictly restricted to CMD and Admin roles only.'
       });
     }
     const qStr = cleanLow((req.query && req.query.q) || '');
@@ -2956,6 +2982,8 @@ function mountV700Routes(app, getPool) {
       const em = cleanLow(u && u.email);
       if (!em || !em.includes('@')) continue;
       if (u.active === false) continue;
+      // v12.1.8 Anti-CMD Impersonation Lock: NEVER expose CMD / Manish / Superadmin in View-As directory for non-CMD Admins!
+      if (!auth.isStrictCmd && (CMD_EMAILS_V700.has(em) || /\b(cmd|superadmin)\b/i.test(cleanLow(u.role)))) continue;
       const branches = normalizeMultiAllowedBranchesV1053(u.allowedBranches || u.branches || []);
       byEmail.set(em, {
         email: em,
@@ -2977,6 +3005,7 @@ function mountV700Routes(app, getPool) {
         for (const r of (sqlRes.rows || [])) {
           const em = cleanLow(r.email);
           if (!em || !em.includes('@')) continue;
+          if (!auth.isStrictCmd && (CMD_EMAILS_V700.has(em) || /\b(cmd|superadmin)\b/i.test(cleanLow(r.role)))) continue;
           const brList = Array.isArray(r.allowed_branches)
             ? r.allowed_branches
             : (typeof r.allowed_branches === 'string' && r.allowed_branches.trim().startsWith('[')
@@ -2997,6 +3026,9 @@ function mountV700Routes(app, getPool) {
     }
 
     let staffDirectory = Array.from(byEmail.values());
+    if (!auth.isStrictCmd) {
+      staffDirectory = staffDirectory.filter((it) => !CMD_EMAILS_V700.has(cleanLow(it.email)) && !/\b(cmd|superadmin)\b/i.test(cleanLow(it.role)) && !/manish\s+mittal/i.test(cleanStr(it.name)));
+    }
     if (qStr) {
       staffDirectory = staffDirectory.filter((it) => {
         const hay = `${it.name} ${it.email} ${it.role} ${it.branch} ${(it.branches || []).join(' ')}`.toLowerCase();
@@ -3005,11 +3037,19 @@ function mountV700Routes(app, getPool) {
     }
     staffDirectory.sort((a, b) => a.name.localeCompare(b.name));
 
+    const scopedPresets = auth.isStrictCmd
+      ? CMD_VIEW_AS_PRESETS_V1133
+      : CMD_VIEW_AS_PRESETS_V1133
+          .filter((p) => p.id !== 'CMD_SELF' && !/\b(cmd|superadmin)\b/i.test(cleanLow(p.role)))
+          .map((p) => (CMD_EMAILS_V700.has(cleanLow(p.email)) ? Object.assign({}, p, { email: auth.realEmail }) : p));
+
     return res.status(200).json({
       ok: true,
-      version: 'v11.3.3',
-      cmdOnly: true,
-      presets: CMD_VIEW_AS_PRESETS_V1133,
+      version: 'v12.1.8',
+      cmdOnly: auth.isStrictCmd,
+      cmdAndAdminOnly: true,
+      antiCmdLockActive: !auth.isStrictCmd,
+      presets: scopedPresets,
       totalStaff: staffDirectory.length,
       staffDirectory: staffDirectory.slice(0, limit)
     });
@@ -3018,27 +3058,46 @@ function mountV700Routes(app, getPool) {
   app.post('/api/v1133/view-as/preview', express.json(), async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     const auth = resolveStrictRealCmdEmailV1133(req);
-    if (!auth.isStrictCmd) {
+    if (!auth.canUseViewAs) {
       return res.status(403).json({
         ok: false,
-        error: 'Forbidden: Only CMD (mmittal2000@gmail.com) may invoke View As preview.'
+        code: 'VIEW_AS_CMD_ADMIN_ONLY',
+        error: 'Forbidden: Only CMD and Admin roles may invoke View As preview.'
       });
     }
     const b = req.body || {};
-    const exitPreview = Boolean(b.exit || b.reset || cleanLow(b.presetId) === 'cmd_self');
-    const targetEmail = exitPreview ? 'mmittal2000@gmail.com' : cleanLow(b.targetEmail || b.email || 'mmittal2000@gmail.com');
+    const exitPreview = Boolean(b.exit || b.reset || (auth.isStrictCmd && cleanLow(b.presetId) === 'cmd_self'));
+
+    // v12.1.8 Hard Anti-CMD Impersonation Lock: NOBODY (not even Admins/HQ) can impersonate CMD!
+    if (!auth.isStrictCmd && !exitPreview && isTargetCmdOrSuperadminV1218(b.targetEmail || b.email, b.viewAsRole, b.presetId)) {
+      return res.status(403).json({
+        ok: false,
+        code: 'ANTI_CMD_IMPERSONATION_LOCK',
+        error: 'Forbidden: Nobody (including Admins and HQ) is permitted to View As CMD.'
+      });
+    }
+
+    const targetEmail = exitPreview ? auth.realEmail : cleanLow(b.targetEmail || b.email || auth.realEmail);
     const viewAsRole = exitPreview ? '' : cleanStr(b.viewAsRole || '');
     const poolPrev = typeof getPool === 'function' ? getPool() : null;
     const viewer = await enrichViewerFromStaffUsersSqlV734(
       poolPrev,
-      classifyViewerAccessV700(targetEmail, viewAsRole, 'mmittal2000@gmail.com')
+      classifyViewerAccessV700(targetEmail, viewAsRole, auth.realEmail)
     );
-    const isActivePreview = Boolean(!exitPreview && (viewAsRole || targetEmail !== 'mmittal2000@gmail.com'));
+    // Double-check resolved viewer is never effective CMD when caller is not strict CMD
+    if (!auth.isStrictCmd && (viewer.isEffectiveCmd || viewer.isCmd)) {
+      return res.status(403).json({
+        ok: false,
+        code: 'ANTI_CMD_IMPERSONATION_LOCK',
+        error: 'Forbidden: Target resolves to CMD authority and is strictly blocked.'
+      });
+    }
+    const isActivePreview = Boolean(!exitPreview && (viewAsRole || targetEmail !== auth.realEmail));
     return res.status(200).json({
       ok: true,
-      version: 'v11.3.3',
+      version: 'v12.1.8',
       active: isActivePreview,
-      realEmail: 'mmittal2000@gmail.com',
+      realEmail: auth.realEmail,
       targetEmail: viewer.email,
       viewAsRole,
       displayName: viewer.displayName,

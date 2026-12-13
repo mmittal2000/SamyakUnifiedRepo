@@ -442,9 +442,11 @@
           } else if (/(counselor|counsellor|branch|center\s*head|centre\s*head|partner|sub-?admin|admin|cmd|due|operation|telecaller|front\s*desk)/.test(roleLow)) {
             allowedSet.STUDENTS = true;
           }
+          allowedSet.FORMS = true;
+          allowedSet.MENU = true;
           document.querySelectorAll('#smyk700TopNavBar [data-tab]').forEach(function (btn) {
             var tb = String(btn.getAttribute('data-tab') || '').toUpperCase();
-            if (tb && !allowedSet[tb]) {
+            if (tb && tb !== 'FORMS' && tb !== 'MENU' && !allowedSet[tb]) {
               if (btn.style.display !== 'none') btn.style.display = 'none';
             } else if (tb && allowedSet[tb] && btn.style.display === 'none') {
               btn.style.display = '';

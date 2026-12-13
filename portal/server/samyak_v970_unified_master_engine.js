@@ -594,10 +594,15 @@ function registerSamyakV970UnifiedMasterEngine(app, deps = {}) {
               : defaultModulesForRoleV970(payload.viewer.role, em);
             payload.viewer.branchGroups = (ov && ov.branchGroups) || [];
             payload.viewer.customBranches = (ov && ov.customBranches) || [];
+            const hasExplicitScopedBranchesV1218 = Boolean(
+              Array.isArray(payload.viewer.allowedBranches) &&
+              payload.viewer.allowedBranches.length > 0 &&
+              payload.viewer.canViewAllBranches === false
+            );
             if (!payload.viewer.isFranchisePartnerScoped && ov && Array.isArray(ov.allowedBranches) && ov.allowedBranches.length) {
               payload.viewer.allowedBranches = ov.allowedBranches;
-              payload.viewer.canViewAllBranches = Boolean(ov.canViewAllBranches || /ivr\s*team/i.test(payload.viewer.role || '') || em === 'kanuceo@gmail.com');
-            } else if (!payload.viewer.isFranchisePartnerScoped && (/ivr\s*team/i.test(payload.viewer.role || '') || em === 'kanuceo@gmail.com')) {
+              payload.viewer.canViewAllBranches = Boolean(ov.canViewAllBranches || (!hasExplicitScopedBranchesV1218 && /ivr\s*team/i.test(payload.viewer.role || '')) || em === 'kanuceo@gmail.com');
+            } else if (!payload.viewer.isFranchisePartnerScoped && !hasExplicitScopedBranchesV1218 && (/ivr\s*team/i.test(payload.viewer.role || '') || em === 'kanuceo@gmail.com')) {
               payload.viewer.canViewAllBranches = true;
             }
             if (!canSeeCounts) {

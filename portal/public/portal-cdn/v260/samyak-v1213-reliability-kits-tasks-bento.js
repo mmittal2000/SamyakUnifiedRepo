@@ -469,20 +469,41 @@
           });
           return;
         }
-        listEl.innerHTML = tasks.map((t) => `
-          <div class="smyk1213-task-row ${t.status === 'DONE' ? 'is-done' : ''}" data-id="${escHtml(t.taskId)}">
-            <label class="smyk1213-task-check-wrap">
-              <input type="checkbox" class="smyk1213-task-done-cb" ${t.status === 'DONE' ? 'checked' : ''} />
-              <span class="smyk1213-task-title">${escHtml(t.title)}</span>
-            </label>
-            <div class="smyk1213-task-meta">
-              <span class="smyk1213-tag">${escHtml(t.projectName)}</span>
-              <span class="smyk1213-tag prio-${escHtml(t.priority).toLowerCase()}">${escHtml(t.priority)}</span>
-              <span class="smyk1213-due-lbl">📅 ${escHtml(t.dueDate)}</span>
-              ${t.status !== 'DONE' ? `<button type="button" class="smyk1213-snooze-btn" data-id="${escHtml(t.taskId)}">💤 Snooze</button>` : ''}
+        listEl.innerHTML = tasks.map((t) => {
+          const cadence = String(t.cadence || '').toUpperCase();
+          const cadenceBadge = t.isRecurring
+            ? (cadence === 'DAILY'
+                ? '<span class="smyk1218-cadence-pill is-daily" style="background:#FEE2E2;color:#B91C1C;border:1px solid #FCA5A5;border-radius:999px;padding:2px 8px;font-size:11px;font-weight:800;">🔴 DAILY</span>'
+                : (cadence === 'WEEKLY'
+                    ? '<span class="smyk1218-cadence-pill is-weekly" style="background:#FFEDD5;color:#C2410C;border:1px solid #FDBA74;border-radius:999px;padding:2px 8px;font-size:11px;font-weight:800;">🟠 WEEKLY</span>'
+                    : '<span class="smyk1218-cadence-pill is-monthly" style="background:#DCFCE7;color:#15803D;border:1px solid #86EFAC;border-radius:999px;padding:2px 8px;font-size:11px;font-weight:800;">🟢 MONTHLY</span>'))
+            : '';
+          const stepsHtml = t.notes
+            ? `<div class="smyk1218-task-steps" style="margin:6px 0 0 26px;font-size:12px;line-height:1.45;white-space:pre-line;color:var(--text-secondary,#475569);">${escHtml(t.notes)}</div>`
+            : '';
+          const howtoHtml = t.howtoGuide
+            ? `<details class="smyk1218-task-howto" style="margin:6px 0 0 26px;font-size:12px;"><summary style="cursor:pointer;font-weight:700;color:#4F46E5;">📖 How To (30s EN + हिन्दी)</summary><div style="margin-top:6px;padding:8px 10px;border-radius:10px;background:var(--bg-elevated,#F8FAFC);border:1px solid var(--border-subtle,#E2E8F0);white-space:pre-line;line-height:1.5;color:var(--text-primary,#1E293B);">${escHtml(t.howtoGuide)}</div></details>`
+            : '';
+          return `
+          <div class="smyk1213-task-row ${t.status === 'DONE' ? 'is-done' : ''}" data-id="${escHtml(t.taskId)}" style="flex-direction:column;align-items:stretch;">
+            <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+              <label class="smyk1213-task-check-wrap" style="flex:1;min-width:220px;">
+                <input type="checkbox" class="smyk1213-task-done-cb" ${t.status === 'DONE' ? 'checked' : ''} />
+                <span class="smyk1213-task-title" style="font-weight:700;">${escHtml(t.title)}</span>
+              </label>
+              <div class="smyk1213-task-meta">
+                ${cadenceBadge}
+                <span class="smyk1213-tag">${escHtml(t.projectName)}</span>
+                <span class="smyk1213-tag prio-${escHtml(t.priority).toLowerCase()}">${escHtml(t.priority)}</span>
+                <span class="smyk1213-due-lbl">📅 ${escHtml(t.dueDate)}</span>
+                ${t.status !== 'DONE' ? `<button type="button" class="smyk1213-snooze-btn" data-id="${escHtml(t.taskId)}">💤 Snooze</button>` : ''}
+              </div>
             </div>
+            ${stepsHtml}
+            ${howtoHtml}
           </div>
-        `).join('');
+        `;
+        }).join('');
 
         listEl.querySelectorAll('.smyk1213-task-done-cb').forEach((cb) => {
           cb.addEventListener('change', async () => {
@@ -495,6 +516,9 @@
               body: JSON.stringify({ status: nextStatus })
             });
             showCrispToastV1213({ title: cb.checked ? 'Task Completed!' : 'Task Reopened', detail: tid });
+            if (cb.checked) {
+              try { window.dispatchEvent(new CustomEvent('samyak:task-done', { detail: { taskId: tid } })); } catch (_e) {}
+            }
             loadTasks();
           });
         });

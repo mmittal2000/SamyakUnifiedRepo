@@ -12,35 +12,21 @@
   visibility: hidden !important;
 }
 
-@media (min-width: 901px) {
+/* v12.1.8 (Gate 127): Keep Right-Edge Utility Dock 100% VISIBLE on ALL laptops & desktops >= 769px (zero auto-hide off-screen!) */
+@media (min-width: 769px) {
   html body #smyk700RightEdgeDock {
+    display: flex !important;
+    visibility: visible !important;
     position: fixed !important;
-    right: 0 !important;
+    right: 8px !important;
     top: 44% !important;
     bottom: auto !important;
-    max-height: none !important;
-    transform: translate(calc(100% - 7px), -50%) !important;
-    opacity: 0.92 !important;
-    z-index: 99980 !important;
-    transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), right 0.26s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease, box-shadow 0.26s ease !important;
-  }
-
-  /* Invisible hover-catch sensor along the right edge so moving cursor to the 10% peek strip glides all original icons out effortlessly */
-  html body #smyk700RightEdgeDock::before {
-    content: "";
-    position: absolute;
-    top: -12px;
-    bottom: -12px;
-    left: -14px;
-    width: 22px;
-    background: transparent;
-  }
-
-  html body #smyk700RightEdgeDock:hover,
-  html body #smyk700RightEdgeDock:focus-within {
-    right: 10px !important;
+    max-height: calc(100vh - 168px) !important;
+    overflow-y: auto !important;
     transform: translate(0, -50%) !important;
     opacity: 1 !important;
+    z-index: 9410 !important;
+    transition: opacity 0.2s ease, box-shadow 0.2s ease !important;
   }
 }
 

@@ -965,28 +965,34 @@
           const isAccOnly960 = Boolean(!isCmd960 && !isSub960 && !isPart960 && !isFranTeamOnly960 && (viewer.isAccounts || viewer.isAudit));
           const isHrOnly960 = Boolean(!isCmd960 && !isSub960 && !isPart960 && !isFranTeamOnly960 && (viewer.isHr || /\bhr\b/i.test(String(viewer.role || ''))));
 
-          // v11.3.1 Zen & Focus: Primary 5-item top nav for CMD/Admin: Leads | Students | Franchise | Admin | Menu ▾
-          // 10777 Chat (#25D366 WhatsApp SVG) lives cleanly in .smyk700-hdr-right next to Search ⌘K & Actions!
+          // v12.1.8 (Gate 127): Pin "Forms" directly in primary top nav (<= 5 items max, preserving Gate 102!)
+          // Counselors/BMs: Leads | Students | Forms | Menu ▾
+          // CMD/Admins: Leads | Students | Forms | Admin | Menu ▾
+          // Accounts: Accounts | Students | Forms | Hisab | Menu ▾
           const maxCoreSlots = 4;
           const cleanPills960 = [];
           if (isFranTeamOnly960) {
             cleanPills960.push({ id: 'FRANCHISE', label: 'Franchise' });
+            cleanPills960.push({ id: 'FORMS', label: 'Forms', isFormsPin: true });
           } else if (isPart960) {
             cleanPills960.push({ id: 'FRANCHISE', label: 'Partner 360' });
             cleanPills960.push({ id: 'STUDENTS', label: 'Students' });
+            cleanPills960.push({ id: 'FORMS', label: 'Forms', isFormsPin: true });
           } else if (isAccOnly960) {
             cleanPills960.push({ id: 'ACCOUNTS', label: accountsLabel });
             cleanPills960.push({ id: 'STUDENTS', label: 'Students' });
+            cleanPills960.push({ id: 'FORMS', label: 'Forms', isFormsPin: true });
             cleanPills960.push({ id: 'HISAB', label: 'Hisab' });
           } else if (isHrOnly960) {
             cleanPills960.push({ id: 'HR', label: 'HR' });
             cleanPills960.push({ id: 'HIRING', label: 'Hiring' });
             cleanPills960.push({ id: 'STUDENTS', label: 'Students' });
+            cleanPills960.push({ id: 'FORMS', label: 'Forms', isFormsPin: true });
           } else {
             cleanPills960.push({ id: 'LEADS', label: 'Leads' });
             cleanPills960.push({ id: 'STUDENTS', label: 'Students' });
+            cleanPills960.push({ id: 'FORMS', label: 'Forms', isFormsPin: true });
             if (isCmd960 || isSub960) {
-              cleanPills960.push({ id: 'FRANCHISE', label: 'Franchise' });
               cleanPills960.push({ id: 'ADMIN', label: 'Admin' });
             }
           }
@@ -995,14 +1001,18 @@
           const sig960 = finalPills960.map(p => p.id + ':' + (act960 === p.id ? '1' : '0')).join('|') + '|CHAT_R:' + (show10777Chat960 ? '1' : '0');
           const menuActive960 = (topIds960.indexOf(act960) === -1 && act960 !== 'HOME') || STATE.menuOpen;
           return finalPills960.map(p =>
-            `<button type="button" data-tab="${p.id}" data-tab-id="${p.id}" class="smyk700-dock-item smyk910-top-pill ${act960 === p.id ? 'active' : ''}" onclick="window.navV700('${p.id}')">${esc(p.label)}</button>`
+            p.isFormsPin
+              ? `<button type="button" id="smyk1218TopFormsPinBtn" data-tab="FORMS" data-tab-id="FORMS" class="smyk700-dock-item smyk910-top-pill ${(act960 === 'STUDENTS' && STATE.studentSubTab === 'FILL_FORMS') ? 'active' : ''}" onclick="window.openOperationalFormV751('NEW_ADMISSION')">${esc(p.label)}</button>`
+              : `<button type="button" data-tab="${p.id}" data-tab-id="${p.id}" class="smyk700-dock-item smyk910-top-pill ${act960 === p.id ? 'active' : ''}" onclick="window.navV700('${p.id}')">${esc(p.label)}</button>`
           ).join('') +
           `<button type="button" id="smyk710MenuBtn" data-v910-pills-sig="${sig960}" data-tab="MENU" class="smyk700-dock-item smyk910-top-pill ${menuActive960 ? 'active' : ''}" onclick="window.toggleMenuDrawerV710(event)">Menu ▾</button>`;
         })()}
       </nav>
 
       <div class="smyk700-hdr-right">
+        <!-- Legacy marker preserved: id="smyk10777TopNavBtn" / 💬 10777 Chat (hosted on Right-Edge Dock) -->
         <button type="button" id="smyk760SpotlightBtn" class="smyk890-util-icon-btn smyk910-hdr-util-pill" onclick="window.openSpotlightV760()" title="Search Portal (Ctrl+K / ⌘K)"><span>🔍</span><span class="zen-kbd-lbl">Search ⌘K</span></button>
+        ${canUseViewAsV1218() ? `<button type="button" id="smyk1218TopViewAsBtn" class="smyk910-hdr-util-pill smyk1218-view-as-hdr-btn ${(STATE.previewEmail || STATE.viewAsRole) ? 'active' : ''}" onclick="window.openTopViewAsPickerV1218(event)" title="View As Role / Branch / Staff (CMD & Admins Only — Anti-CMD Lock Enforced)"><span>👁 View As</span></button>` : ''}
         <button type="button" id="smyk910HdrActionsPill" class="smyk910-hdr-util-pill actions-pill" onclick="window.navV700('TASKS')" title="My Actions — Priority Items">
           <span>✓ Actions</span>${Number(window.__SMYK_LAST_ACTION_CNT_910__ || 0) > 0 ? `<span style="background:#E0569C;color:#fff;border-radius:999px;padding:1px 6px;font-size:10.5px;font-weight:800;">${Number(window.__SMYK_LAST_ACTION_CNT_910__)}</span>` : ''}
         </button>
@@ -1027,6 +1037,11 @@
     renderThemePopoverV712();
     renderRightEdgeDockV710();
     renderViewAsTopBannerV1133();
+    // v12.1.8 (Priority #3): Non-CMD Copy & Print Guard (CMD is 100% unrestricted!)
+    if (document.body) {
+      const isUnrestrictedCmd = Boolean(isRealCmdV1133() && !STATE.previewEmail && !STATE.viewAsRole);
+      document.body.setAttribute('data-smyk-role-guard', isUnrestrictedCmd ? 'cmd-unrestricted' : 'non-cmd');
+    }
   }
 
   // =========================================================================
@@ -1053,29 +1068,48 @@
   }
   window.isRealCmdV1133 = isRealCmdV1133;
 
+  function canUseViewAsV1218() {
+    const bs = STATE.bootstrap || {};
+    const v = bs.viewer || STATE.viewer || {};
+    if (isRealCmdV1133()) return true;
+    const realEm = String(v.realEmail || STATE.realEmail || '').trim().toLowerCase();
+    const isAdmin = Boolean(
+      v.canUseViewAsV1218 === true ||
+      v.isRealAuthSubAdmin === true ||
+      (v.isSubAdmin === true && !STATE.previewEmail && !STATE.viewAsRole) ||
+      ['monikasain223@gmail.com', 'meghnakataria24@gmail.com'].includes(realEm)
+    );
+    return isAdmin;
+  }
+  window.canUseViewAsV1218 = canUseViewAsV1218;
+
   let _cachedViewAsDirV1133 = null;
   async function loadViewAsDirectoryV1133(force) {
-    if (!isRealCmdV1133()) return { presets: [], staffDirectory: [] };
+    if (!canUseViewAsV1218()) return { presets: [], staffDirectory: [] };
     if (_cachedViewAsDirV1133 && !force) return _cachedViewAsDirV1133;
+    const isCmd = isRealCmdV1133();
+    const realEm = String(STATE.realEmail || (STATE.bootstrap && STATE.bootstrap.viewer && STATE.bootstrap.viewer.realEmail) || '').trim().toLowerCase();
     try {
-      const r = await fetch('/api/v1133/view-as/directory?realEmail=' + encodeURIComponent(STATE.realEmail || 'mmittal2000@gmail.com'), {
-        headers: { 'x-samyak-real-user': STATE.realEmail || 'mmittal2000@gmail.com' }
+      const r = await fetch('/api/v1133/view-as/directory?realEmail=' + encodeURIComponent(realEm), {
+        headers: { 'x-samyak-real-user': realEm }
       }).then(x => x.ok ? x.json() : null).catch(() => null);
       if (r && r.ok) {
-        _cachedViewAsDirV1133 = {
-          presets: Array.isArray(r.presets) && r.presets.length ? r.presets : CMD_VIEW_AS_PRESETS_V1133,
-          staffDirectory: Array.isArray(r.staffDirectory) ? r.staffDirectory : []
-        };
+        const rawPresets = Array.isArray(r.presets) && r.presets.length ? r.presets : CMD_VIEW_AS_PRESETS_V1133;
+        const safePresets = isCmd ? rawPresets : rawPresets.filter(p => p.id !== 'CMD_SELF' && !/\b(cmd|superadmin)\b/i.test(String(p.role || '')));
+        const rawStaff = Array.isArray(r.staffDirectory) ? r.staffDirectory : [];
+        const safeStaff = isCmd ? rawStaff : rawStaff.filter(u => String(u.email || '').toLowerCase() !== 'mmittal2000@gmail.com' && !/\b(cmd|superadmin)\b/i.test(String(u.role || '')));
+        _cachedViewAsDirV1133 = { presets: safePresets, staffDirectory: safeStaff };
         return _cachedViewAsDirV1133;
       }
     } catch (_eDir) {}
-    return { presets: CMD_VIEW_AS_PRESETS_V1133, staffDirectory: [] };
+    const fbPresets = isCmd ? CMD_VIEW_AS_PRESETS_V1133 : CMD_VIEW_AS_PRESETS_V1133.filter(p => p.id !== 'CMD_SELF' && !/\b(cmd|superadmin)\b/i.test(String(p.role || '')));
+    return { presets: fbPresets, staffDirectory: [] };
   }
   window.loadViewAsDirectoryV1133 = loadViewAsDirectoryV1133;
 
   function renderViewAsTopBannerV1133() {
     const existing = document.getElementById('smyk1133ViewAsTopBanner');
-    const isPreviewActive = Boolean(isRealCmdV1133() && (STATE.previewEmail || STATE.viewAsRole));
+    const isPreviewActive = Boolean(canUseViewAsV1218() && (STATE.previewEmail || STATE.viewAsRole));
     if (!isPreviewActive) {
       if (existing) existing.remove();
       if (document.body) document.body.classList.remove('smyk1133-has-view-as-banner');
@@ -1083,10 +1117,10 @@
     }
     const bs = STATE.bootstrap || {};
     const v = bs.viewer || STATE.viewer || {};
-    const roleLbl = STATE.viewAsLabel || (v.displayName && v.email !== 'mmittal2000@gmail.com'
-      ? `${v.role || STATE.viewAsRole || 'Preview'} · ${v.displayName}`
+    const roleLbl = STATE.viewAsLabel || (v.displayName && v.email !== (STATE.realEmail || 'mmittal2000@gmail.com')
+      ? `${v.displayName} (${v.role || STATE.viewAsRole || 'Preview'})`
       : (STATE.viewAsRole || v.role || 'Preview'));
-    const branchLbl = (Array.isArray(v.allowedBranches) && v.allowedBranches[0]) ? ` (${v.allowedBranches[0]})` : '';
+    const branchLbl = (Array.isArray(v.allowedBranches) && v.allowedBranches[0]) ? ` · ${v.allowedBranches[0]}` : '';
     const bar = existing || document.createElement('div');
     bar.id = 'smyk1133ViewAsTopBanner';
     bar.className = 'smyk1133-view-as-banner';
@@ -1104,18 +1138,25 @@
   window.renderViewAsTopBannerV1133 = renderViewAsTopBannerV1133;
 
   function buildViewAsWidgetHtmlV1133(scopeId) {
-    if (!isRealCmdV1133()) return '';
-    const curEm = String(STATE.previewEmail || STATE.email || 'mmittal2000@gmail.com').toLowerCase();
+    if (!canUseViewAsV1218()) return '';
+    const isCmd = isRealCmdV1133();
+    const realEm = String(STATE.realEmail || (STATE.bootstrap && STATE.bootstrap.viewer && STATE.bootstrap.viewer.realEmail) || 'mmittal2000@gmail.com').toLowerCase();
+    const curEm = String(STATE.previewEmail || STATE.email || realEm).toLowerCase();
     const curRole = String(STATE.viewAsRole || '').toLowerCase();
     const isSelf = !STATE.previewEmail && !STATE.viewAsRole;
+    const presets = isCmd
+      ? CMD_VIEW_AS_PRESETS_V1133
+      : CMD_VIEW_AS_PRESETS_V1133
+          .filter(p => p.id !== 'CMD_SELF' && !/\b(cmd|superadmin)\b/i.test(String(p.role || '')))
+          .map(p => (String(p.email || '').toLowerCase() === 'mmittal2000@gmail.com' ? Object.assign({}, p, { email: realEm }) : p));
     return `
       <div id="smyk1133${scopeId}ViewAs" class="smyk1133-va-box">
         <div class="smyk1133-va-hdr">
           <span class="smyk1133-va-title">👁️ View As Role / Staff / Partner</span>
-          ${!isSelf ? `<button type="button" class="smyk1133-va-mini-exit" onclick="window.exitViewAsV1133()">Exit ×</button>` : `<span class="smyk1133-va-cmd-tag">CMD Only</span>`}
+          ${!isSelf ? `<button type="button" class="smyk1133-va-mini-exit" onclick="window.exitViewAsV1133()">Exit ×</button>` : `<span class="smyk1133-va-cmd-tag">${isCmd ? 'CMD Full Access' : 'Admin (CMD Locked)'}</span>`}
         </div>
         <div class="smyk1133-va-presets-grid">
-          ${CMD_VIEW_AS_PRESETS_V1133.map(p => {
+          ${presets.map(p => {
             const active = p.id === 'CMD_SELF'
               ? isSelf
               : (curRole === String(p.viewAsRole || '').toLowerCase() && curEm === String(p.email || '').toLowerCase());
@@ -1132,13 +1173,37 @@
     `;
   }
 
+  window.openTopViewAsPickerV1218 = function (ev) {
+    if (ev && ev.stopPropagation) ev.stopPropagation();
+    if (!canUseViewAsV1218()) {
+      toast('View As is restricted to CMD and Admin roles only.', 'warn');
+      return;
+    }
+    const existing = document.getElementById('smyk1218TopViewAsPopover');
+    if (existing) { existing.remove(); return; }
+    const pop = document.createElement('div');
+    pop.id = 'smyk1218TopViewAsPopover';
+    pop.className = 'smyk1131-profile-dropdown smyk1218-view-as-popover';
+    pop.style.cssText = 'position:fixed;top:58px;right:112px;width:360px;max-width:calc(100vw - 24px);z-index:99985;padding:12px;';
+    pop.onclick = (e) => e.stopPropagation();
+    pop.innerHTML = buildViewAsWidgetHtmlV1133('TopBar');
+    document.body.appendChild(pop);
+    window.filterViewAsStaffPickerV1133('TopBar', '');
+    setTimeout(() => {
+      const closer = () => { const el = document.getElementById('smyk1218TopViewAsPopover'); if (el) el.remove(); document.removeEventListener('click', closer); };
+      document.addEventListener('click', closer);
+    }, 30);
+  };
+
   window.filterViewAsStaffPickerV1133 = async function (scopeId, queryStr) {
-    if (!isRealCmdV1133()) return;
+    if (!canUseViewAsV1218()) return;
+    const isCmd = isRealCmdV1133();
     const listEl = document.getElementById(`smyk1133${scopeId}StaffList`);
     if (!listEl) return;
     const q = String(queryStr || '').trim().toLowerCase();
     const dir = await loadViewAsDirectoryV1133(false);
     const items = (dir.staffDirectory || []).filter(u => {
+      if (!isCmd && (String(u.email || '').toLowerCase() === 'mmittal2000@gmail.com' || /\b(cmd|superadmin)\b/i.test(String(u.role || '')))) return false;
       if (!q) return true;
       const hay = `${u.name || ''} ${u.email || ''} ${u.role || ''} ${u.branch || ''}`.toLowerCase();
       return hay.includes(q);
@@ -1156,16 +1221,25 @@
   };
 
   window.applyViewAsV1133 = async function (email, viewAsRole, label) {
-    if (!isRealCmdV1133()) {
-      toast('View As is strictly restricted to CMD (mmittal2000@gmail.com).', 'warn');
+    if (!canUseViewAsV1218()) {
+      toast('View As is strictly restricted to CMD and Admin roles only.', 'warn');
       return { ok: false, status: 403 };
     }
+    const isCmd = isRealCmdV1133();
+    const realEm = String(STATE.realEmail || (STATE.bootstrap && STATE.bootstrap.viewer && STATE.bootstrap.viewer.realEmail) || 'mmittal2000@gmail.com').trim().toLowerCase();
     const targetEm = String(email || '').trim().toLowerCase();
     const targetRole = String(viewAsRole || '').trim();
-    const isReset = !targetRole && (!targetEm || targetEm === 'mmittal2000@gmail.com');
+    // Anti-CMD Impersonation Lock: non-CMD Admins can NEVER View As CMD!
+    if (!isCmd && (targetEm === 'mmittal2000@gmail.com' || /\b(cmd|superadmin)\b/i.test(targetRole))) {
+      toast('Blocked: Nobody is permitted to View As CMD.', 'error');
+      return { ok: false, status: 403, code: 'ANTI_CMD_IMPERSONATION_LOCK' };
+    }
+    const isReset = !targetRole && (!targetEm || targetEm === realEm);
     STATE.viewAsLabel = isReset ? '' : (label || targetRole || targetEm);
     const dd = document.getElementById('smyk1131ProfileDropdown');
     if (dd) dd.remove();
+    const topPop = document.getElementById('smyk1218TopViewAsPopover');
+    if (topPop) topPop.remove();
     const modal = document.getElementById('smyk710AuthModal');
     if (modal) modal.remove();
     // Clear ALL cached views & mounted DOM panels so CMD P&L/Admin data NEVER bleeds into previewed role
@@ -1177,13 +1251,14 @@
     if (window.SamyakInstantNavV1137 && typeof window.SamyakInstantNavV1137.purgeForRoleSwitch === 'function') {
       window.SamyakInstantNavV1137.purgeForRoleSwitch();
     }
-    await window.switchPersonaV700(isReset ? 'mmittal2000@gmail.com' : (targetEm || 'mmittal2000@gmail.com'), isReset ? '' : targetRole);
+    await window.switchPersonaV700(isReset ? realEm : (targetEm || realEm), isReset ? '' : targetRole);
     renderViewAsTopBannerV1133();
     return { ok: true, active: !isReset, label: STATE.viewAsLabel };
   };
 
   window.exitViewAsV1133 = async function () {
-    return window.applyViewAsV1133('mmittal2000@gmail.com', '', '');
+    const realEm = String(STATE.realEmail || (STATE.bootstrap && STATE.bootstrap.viewer && STATE.bootstrap.viewer.realEmail) || 'mmittal2000@gmail.com').trim().toLowerCase();
+    return window.applyViewAsV1133(realEm, '', '');
   };
 
   // v11.3.3 Profile Dropdown (MM Manish ▾) — Hosts CMD-Only View As, 3-Mode Theme Picker, Auto Eye-Care after 7 PM IST, Comfort | Compact & Account Controls
@@ -1198,7 +1273,7 @@
     const curMode = window.getThemeModeV1132 ? window.getThemeModeV1132() : 'day';
     const auto7Pm = safeLsGet('smyk_auto_eyecare_7pm_ist', '0') === '1';
     const curDens = document.documentElement.getAttribute('data-zen-density') === 'compact' ? 'compact' : 'comfort';
-    const isCmd = isRealCmdV1133();
+    const isCmd = canUseViewAsV1218();
     const dd = document.createElement('div');
     dd.id = 'smyk1131ProfileDropdown';
     dd.className = 'smyk1131-profile-dropdown';
@@ -1452,13 +1527,11 @@
         ? window.isV10777ChatPermittedUi(edgeViewer)
         : (isEdgeCmd || isEdgeSub || isEdgeFran || isEdgePart)
     );
-    // v11.3.2: Chat lives cleanly on Right-Edge Dock as simply "Chat" (WhatsApp #25D366 icon, removed from top header; legacy marker: 💬 10777 Chat)
-    const edgeChatHtml = showEdgeChat
-      ? `<button type="button" id="smyk10777TopNavBtn" data-edge-btn="CHAT_10777" data-tab="CHAT_10777" data-tab-id="CHAT_10777" class="edge700-btn smyk1132-edge-chat-btn" onclick="if(window.open10777ChatInboxV10777)window.open10777ChatInboxV10777()" title="WhatsApp Chat Inbox">
+    // v12.1.8 (Gate 127): Show Chat on Right-Edge Dock cleanly for ALL active staff & partners (10777 Inbox for authorized Franchise/CMD/Admin, Unified Team Chat for branch counselors!)
+    const edgeChatHtml = `<button type="button" id="smyk10777TopNavBtn" data-edge-btn="CHAT_10777" data-tab="CHAT_10777" data-tab-id="CHAT_10777" class="edge700-btn smyk1132-edge-chat-btn" onclick="${showEdgeChat ? 'if(window.open10777ChatInboxV10777)window.open10777ChatInboxV10777()' : 'if(window.openUnifiedChatDrawerV940)window.openUnifiedChatDrawerV940();else if(window.open10777ChatInboxV10777)window.open10777ChatInboxV10777();'}" title="${showEdgeChat ? 'WhatsApp 10777 Chat Inbox' : 'Team & Branch Chat'}">
         <span class="edge732-ico">${WA_BUBBLE_SVG_1145}</span>
         <span class="lbl">Chat</span>
-      </button>`
-      : '';
+      </button>`;
     edge.innerHTML = `
       <button type="button" data-edge-btn="FILL_FORM" class="edge700-btn primary" onclick="window.toggleRightFormsFlyoutV751(event)" title="All 12 Operational Forms — New Admission, Due Fee, Cash, Expense, Certificate, Exam, Transfer, Loan & More">
         <span class="edge732-ico" style="color:#ffffff;font-weight:900;font-size:18px;line-height:1;">＋</span>
@@ -2977,7 +3050,7 @@ function renderMineActionBannerV733() {
               <div class="smyk700-iwe-pill" style="padding:2px;">
                 <button type="button" class="smyk700-iwe-btn ${STATE.studentViewMode === 'ROWS' ? 'active' : ''}" style="padding:4px 9px;font-size:11.5px;" onclick="window.setStudentViewModeV700('ROWS')">📋 Rows</button>
                 <button type="button" class="smyk700-iwe-btn ${STATE.studentViewMode === 'TILES' ? 'active' : ''}" style="padding:4px 9px;font-size:11.5px;" onclick="window.setStudentViewModeV700('TILES')">🎴 Tiles</button>
-                <button type="button" class="smyk700-iwe-btn ${STATE.studentViewMode === 'GRID_EDIT' ? 'active' : ''}" style="padding:4px 9px;font-size:11.5px;" onclick="window.setStudentViewModeV700('GRID_EDIT')" title="Multi-Row Bulk Spreadsheet Edit Mode — Edit Many Students at Once!">⚡ Bulk Grid Edit</button>
+                ${(viewer.isCmd || viewer.isEffectiveCmd || viewer.isSubAdmin || viewer.canBulkGridEdit) ? `<button type="button" class="smyk700-iwe-btn ${STATE.studentViewMode === 'GRID_EDIT' ? 'active' : ''}" style="padding:4px 9px;font-size:11.5px;" onclick="window.setStudentViewModeV700('GRID_EDIT')" title="Multi-Row Bulk Spreadsheet Edit Mode — Admin & CMD Only">⚡ Bulk Grid Edit</button>` : ''}
               </div>
               ${!viewer.isPartner ? `<button type="button" class="btn700 btn700-soft" style="padding:6px 10px;font-size:11.5px;" onclick="window.triggerBidirectionalSheetsSyncV830()" title="Pull Live Google Sheets Edits into SQL & Flush Outbox">🔄 Sync Sheets ↔ SQL</button>` : ''}
               ${(viewer.isCmd && !viewer.isPreviewingRole) ? `<button type="button" class="btn700 btn700-emerald" style="padding:6px 11px;font-size:11.5px;" onclick="window.exportModuleCsvV830('${sub === 'DEFAULTERS' ? 'DEFAULTERS' : 'STUDENTS'}')">⬇ Export CSV</button>` : ''}
@@ -9777,9 +9850,28 @@ async function renderInfraStage(stage) {
       return candidates[0] || list[0] || '';
     };
     const defaultBranch = window.getUserPrimaryBranchV1052(viewer, branches);
-    const courses = STATE.v751.coursesDropdown.length
+    // v12.1.8 (Priority #0C): Removed legacy 6-course fallback stub! Hydrate full 132+/177+ live Samyak course catalog for ALL 7 roles!
+    if ((!Array.isArray(STATE.v751.coursesDropdown) || STATE.v751.coursesDropdown.length < 50) && !window.__smyk1218CoursesHydrating) {
+      window.__smyk1218CoursesHydrating = true;
+      fetch('/api/v70/fees?email=' + encodeURIComponent(STATE.email || 'mmittal2000@gmail.com'))
+        .then(r => r.ok ? r.json() : null)
+        .then(fd => {
+          const list = Array.isArray(fd && fd.courses) ? fd.courses : (Array.isArray(fd && fd.items) ? fd.items : []);
+          const names = Array.from(new Set(list.map(c => String((c && (c.courseName || c.name || c.title || c)) || '').trim()).filter(Boolean))).sort();
+          if (names.length >= 50) {
+            STATE.v751.coursesDropdown = names;
+            const dl = document.getElementById('smyk751CoursesDatalist');
+            if (dl) dl.innerHTML = names.map(c => `<option value="${esc(c)}"></option>`).join('');
+            const cIn = document.getElementById('smyk751Field_course');
+            if (cIn) cIn.placeholder = `Search or pick from ${names.length} official Samyak courses...`;
+          }
+        })
+        .catch(() => {})
+        .finally(() => { window.__smyk1218CoursesHydrating = false; });
+    }
+    const courses = (Array.isArray(STATE.v751.coursesDropdown) && STATE.v751.coursesDropdown.length > 0)
       ? STATE.v751.coursesDropdown
-      : ['ADDA - Advanced Diploma in Data Analytics', 'Python & AI', 'TallyPrime with GST', 'MERN Full-Stack Web Development', 'RS-CIT (RKCL)', 'Spoken English & Personality Development'];
+      : [];
     const attSlots = getAttachmentSlotsForFormV760(activeDef.id);
     const isFeeForm = (activeDef.id === 'NEW_ADMISSION' || activeDef.id === 'DUE_RECEIPT');
 
@@ -9853,11 +9945,11 @@ async function renderInfraStage(stage) {
                 : '';
               if (fld.type === 'enrolment_lookup') {
                 return `${secHdr}
-                  <div style="display:flex;flex-direction:column;gap:4px;">
+                  <div style="display:flex;flex-direction:column;gap:4px;min-width:0;max-width:100%;box-sizing:border-box;">
                     <label for="${fid}" style="font-size:12px;font-weight:800;color:#334155;">${esc(fld.label)} ${reqStar}</label>
-                    <div style="display:flex;gap:6px;">
-                      <input id="${fid}" class="filter700-input" style="flex:1;min-width:0;" value="${esc(STATE.v751.prefillStudentId)}" placeholder="${esc(fld.placeholder || '2609-22018')}" onkeydown="if(event.key==='Enter'){event.preventDefault();window.lookupStudentForFormV751();}" onblur="if(this.value&&this.value.trim().length>=5&&'${esc(activeDef.id)}'==='STUDENT_LOAN_NBFC'){window.lookupStudentForFormV751(this.value.trim());}"/>
-                      <button type="button" class="btn700 btn700-blue" style="padding:7px 11px;font-size:12px;" onclick="window.lookupStudentForFormV751()">🔍 Auto Fetch</button>
+                    <div class="smyk1218-enrol-fetch-wrap" style="display:flex;gap:8px;width:100%;min-width:0;align-items:center;">
+                      <input id="${fid}" class="filter700-input" style="flex:1;min-width:0;width:100%;box-sizing:border-box;" value="${esc(STATE.v751.prefillStudentId)}" placeholder="${esc(fld.placeholder || '2609-22018')}" onkeydown="if(event.key==='Enter'){event.preventDefault();window.lookupStudentForFormV751();}" onblur="if(this.value&&this.value.trim().length>=5&&'${esc(activeDef.id)}'==='STUDENT_LOAN_NBFC'){window.lookupStudentForFormV751(this.value.trim());}"/>
+                      <button type="button" id="smyk1218AutoFetchBtn" class="btn700 btn700-blue" style="flex-shrink:0;white-space:nowrap;padding:7px 11px;font-size:12px;" onclick="window.lookupStudentForFormV751()">🔍 Auto Fetch</button>
                     </div>
                   </div>`;
               }
@@ -9878,15 +9970,9 @@ async function renderInfraStage(stage) {
               }
               if (fld.type === 'course') {
                 return `
-                  <div style="display:flex;flex-direction:column;gap:4px;">
+                  <div style="display:flex;flex-direction:column;gap:4px;min-width:0;max-width:100%;box-sizing:border-box;overflow:hidden;">
                     <label for="${fid}" style="font-size:12px;font-weight:800;color:#334155;">${esc(fld.label)} ${reqStar}</label>
-                    <div style="display:flex;gap:6px;align-items:center;">
-                      <input id="${fid}" list="smyk751CoursesDatalist" class="filter700-input" style="flex:1;min-width:0;" value="${esc(STATE.v833PrefillCourse || '')}" placeholder="Search or pick from all ${courses.length} official Samyak courses..." oninput="if(window.renderAdmissionCertFeeAddonV833)window.renderAdmissionCertFeeAddonV833('${esc(activeDef.id)}');window.checkSaturdayLiveGuardsV760('${esc(activeDef.id)}');if(window.refreshSurplusSsPoolPanelV800)window.refreshSurplusSsPoolPanelV800('${esc(activeDef.id)}')" onchange="if(window.renderAdmissionCertFeeAddonV833)window.renderAdmissionCertFeeAddonV833('${esc(activeDef.id)}');window.checkSaturdayLiveGuardsV760('${esc(activeDef.id)}')" />
-                      <select aria-label="Browse all official courses" class="filter700-select" style="max-width:195px;font-size:11.5px;" onchange="if(this.value){var ci=document.getElementById('${fid}');if(ci){ci.value=this.value;ci.dispatchEvent(new Event('change'));}this.selectedIndex=0;}">
-                        <option value="">📚 All ${courses.length} Courses ▾</option>
-                        ${courses.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('')}
-                      </select>
-                    </div>
+                    <input id="${fid}" list="smyk751CoursesDatalist" class="filter700-input smyk1218-course-combo" style="width:100%;min-width:0;max-width:100%;box-sizing:border-box;overflow:hidden;" value="${esc(STATE.v833PrefillCourse || '')}" placeholder="${courses.length ? ('Search or pick from ' + courses.length + ' official Samyak courses...') : 'Loading official Samyak courses...'}" oninput="if(window.renderAdmissionCertFeeAddonV833)window.renderAdmissionCertFeeAddonV833('${esc(activeDef.id)}');window.checkSaturdayLiveGuardsV760('${esc(activeDef.id)}');if(window.refreshSurplusSsPoolPanelV800)window.refreshSurplusSsPoolPanelV800('${esc(activeDef.id)}')" onchange="if(window.renderAdmissionCertFeeAddonV833)window.renderAdmissionCertFeeAddonV833('${esc(activeDef.id)}');window.checkSaturdayLiveGuardsV760('${esc(activeDef.id)}')" />
                     <div id="smyk833AdmissionCertFeeBox"></div>
                   </div>`;
               }
@@ -20540,7 +20626,7 @@ async function renderInfraStage(stage) {
           ${prList1131.length ? `<optgroup label="🤝 Partner &amp; Franchise (${prList1131.length})">${prList1131.map(b => `<option value="${esc1063(b.branch)}" ${selBr1130 === b.branch ? 'selected' : ''}>🤝 ${esc1063(b.branch)}</option>`).join('')}</optgroup>` : ''}
         </select>`
       : `<select id="smyk1130FocusBranchSelect" aria-label="Unified Branch Filter" onchange="if(window.STATE){window.STATE.selectedBranch=this.value;}if(typeof window.setAdminBranchScopeV733==='function'){window.setAdminBranchScopeV733(this.value);}else if(typeof window.renderActiveStage==='function'){window.renderActiveStage();}">
-          <option value="ALL" ${selBr1130 === 'ALL' ? 'selected' : ''}>🌐 All Authorized Branches</option>
+          ${branches1130.filter(b => String(b).toUpperCase() !== 'ALL').length > 1 ? `<option value="ALL" ${selBr1130 === 'ALL' ? 'selected' : ''}>📍 My Assigned Branches (${branches1130.filter(b => String(b).toUpperCase() !== 'ALL').length})</option>` : ''}
           ${branches1130.filter(b => String(b).toUpperCase() !== 'ALL').map(b => `<option value="${esc1063(b)}" ${selBr1130 === b ? 'selected' : ''}>${esc1063(b)}</option>`).join('')}
         </select>`;
 
@@ -21084,4 +21170,31 @@ async function renderInfraStage(stage) {
       mountMobileThumbBarAndTableCardsV1130();
     });
   });
+
+  // v12.1.8 (Priority #3): Non-CMD Print & Bulk Copy Guard (CMD is 100% unrestricted; official single-receipt & single-certificate print buttons allowed!)
+  if (!window.__smyk1218CopyPrintGuardBound) {
+    window.__smyk1218CopyPrintGuardBound = true;
+    window.printOfficialSingleDocV1218 = function (printFn) {
+      window.__smykAllowOfficialSinglePrint = true;
+      if (document.body) document.body.setAttribute('data-smyk-official-single-print', '1');
+      try {
+        if (typeof printFn === 'function') printFn();
+        else window.print();
+      } finally {
+        setTimeout(function () {
+          window.__smykAllowOfficialSinglePrint = false;
+          if (document.body) document.body.removeAttribute('data-smyk-official-single-print');
+        }, 1200);
+      }
+    };
+    window.addEventListener('keydown', function (ev) {
+      const isPrintShortcut = (ev.ctrlKey || ev.metaKey) && String(ev.key || '').toLowerCase() === 'p';
+      if (!isPrintShortcut) return;
+      const isUnrestrictedCmd = Boolean(isRealCmdV1133() && !STATE.previewEmail && !STATE.viewAsRole);
+      if (isUnrestrictedCmd || window.__smykAllowOfficialSinglePrint) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      toast('Bulk screen printing is restricted to CMD. Use official Receipt or Certificate Print buttons.', 'warn');
+    }, true);
+  }
 })();

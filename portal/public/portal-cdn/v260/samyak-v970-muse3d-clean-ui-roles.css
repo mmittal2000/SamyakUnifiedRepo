@@ -47,23 +47,29 @@
 }
 
 #smyk700AppleOsStage {
-  padding-bottom: 92px !important; /* Clean clearance above bottom-right Muse dock */
-  padding-right: 58px !important;  /* Clean clearance from slim right-edge quick rail */
+  padding-bottom: 136px !important; /* Clean clearance above bottom-right Muse dock */
+  padding-right: 68px !important;   /* v12.1.8 Gate 127: Clean 68px gutter for Right-Edge Dock on ALL laptops >= 769px */
 }
-@media (max-width: 960px) {
+@media (max-width: 768px) {
   #smyk700AppleOsStage { padding-right: 12px !important; }
   #smyk700RightEdgeDock { display: none !important; }
 }
 
-/* Slim non-overlapping Right-Edge Rail (centered vertically, well above bottom-right Muse & +Lead) */
-#smyk700RightEdgeDock {
-  top: 38% !important;
-  bottom: auto !important;
-  right: 8px !important;
-  transform: translateY(-50%) !important;
-  z-index: 9100 !important;
-  gap: 6px !important;
-  max-height: 52vh !important;
+/* Always-Visible Non-Overlapping Right-Edge Rail on ALL Desktops & Laptops >= 769px (incl. 1024px / 1093px / 1280px / 1366px) */
+@media (min-width: 769px) {
+  #smyk700RightEdgeDock {
+    display: flex !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    top: 44% !important;
+    bottom: auto !important;
+    right: 8px !important;
+    transform: translateY(-50%) !important;
+    z-index: 9410 !important;
+    gap: 5px !important;
+    max-height: calc(100vh - 168px) !important;
+    overflow-y: auto !important;
+  }
 }
 
 /* 3. Prominent `+` Quick-Add Lead Pill (Students R48 — auto-hides inside Leads!) */

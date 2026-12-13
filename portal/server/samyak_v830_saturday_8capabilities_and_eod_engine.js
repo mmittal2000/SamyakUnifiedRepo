@@ -1896,10 +1896,20 @@ function mountV830Routes(app, deps) {
     });
   });
 
-  // 8b. Spreadsheet Multi-Cell Quick-Edit Batch Save in Students (v9.2.0: Up to 250 Rows + Due Expert Conf + Audit Status + Sheets Outbox Sync!)
+  // 8b. Spreadsheet Multi-Cell Quick-Edit Batch Save in Students (v9.2.0 + v12.1.8 Gate 127: Admin/CMD ONLY; 403 for Counselors!)
   app.post('/api/v83/students/batch-quick-edit', async (req, res) => {
     const body = req.body || {};
     const viewer = resolveViewerV830(req, body, samyakV700);
+    const isBulkGridAuthorized = Boolean(
+      viewer && (viewer.isCmd || viewer.isEffectiveCmd || viewer.isSubAdmin || /\b(superadmin|cmd|sub-?admin|admin)\b/i.test(cleanStr(viewer.role)))
+    );
+    if (!isBulkGridAuthorized) {
+      return res.status(403).json({
+        ok: false,
+        code: 'BULK_GRID_EDIT_ADMIN_ONLY',
+        error: 'Forbidden: Bulk Grid Edit is restricted to CMD and Admin roles only.'
+      });
+    }
     const edits = Array.isArray(body.edits) ? body.edits : [];
     if (!edits.length) return res.status(400).json({ ok: false, error: 'No student quick-edits supplied.' });
 

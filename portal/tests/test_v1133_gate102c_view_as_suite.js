@@ -100,9 +100,16 @@ async function run() {
   assert.strictEqual(dirSearch.status, 200);
   assert((dirSearch.json.staffDirectory || []).some(u => u.email.includes('karishma')), 'Search query must match staff by name/email');
 
-  // 1b. Non-CMD roles strictly receive HTTP 403 on BOTH directory & preview endpoints
+  // 1b. v12.1.8 (Gate 127): Sub-Admin CAN use View As with CMD strictly excluded & 403 on CMD impersonation; regular roles strictly receive HTTP 403!
+  const admDir = await app.call('GET', '/api/v1133/view-as/directory', { query: { realEmail: 'monikasain223@gmail.com', email: 'monikasain223@gmail.com' } });
+  assert.strictEqual(admDir.status, 200, 'Admin/Sub-Admin must receive HTTP 200 on View As directory');
+  assert.ok(!(admDir.json.staffDirectory || []).some(s => String(s.email || '').toLowerCase() === 'mmittal2000@gmail.com'), 'CMD MUST be excluded from Admin View As directory');
+  const admImpersonateCmd = await app.call('POST', '/api/v1133/view-as/preview', {
+    body: { realEmail: 'monikasain223@gmail.com', email: 'monikasain223@gmail.com', targetEmail: 'mmittal2000@gmail.com', viewAsRole: 'Superadmin' }
+  });
+  assert.strictEqual(admImpersonateCmd.status, 403, 'Admin attempting to View As CMD MUST receive HTTP 403');
+
   const nonCmdCallers = [
-    'monikasain223@gmail.com',    // Sub-Admin
     'gangwalkarishma59@gmail.com', // Counselor
     'rklodi95@gmail.com',          // HR
     'slsharma365@gmail.com',       // Accounts
@@ -110,13 +117,13 @@ async function run() {
   ];
   for (const em of nonCmdCallers) {
     const rDir = await app.call('GET', '/api/v1133/view-as/directory', { query: { realEmail: em, email: em } });
-    assert.strictEqual(rDir.status, 403, `Non-CMD ${em} must receive 403 on directory`);
+    assert.strictEqual(rDir.status, 403, `Non-CMD/Admin ${em} must receive 403 on directory`);
     const rPrev = await app.call('POST', '/api/v1133/view-as/preview', {
       body: { realEmail: em, email: em, targetEmail: 'gangwalkarishma59@gmail.com', viewAsRole: 'Counselor' }
     });
-    assert.strictEqual(rPrev.status, 403, `Non-CMD ${em} must receive 403 on preview`);
+    assert.strictEqual(rPrev.status, 403, `Non-CMD/Admin ${em} must receive 403 on preview`);
   }
-  console.log('  [PASS] 1. CMD gets 200 (8 presets + searchable directory); all 5 non-CMD roles blocked with HTTP 403');
+  console.log('  [PASS] 1. CMD & Admin View-As + Anti-CMD 403 Lock + regular roles 403 verified');
 
   // 2. View As -> Counselor hides ADMIN & CMD P&L (403 on v11.5.0 P&L, 200 on Staff Coach), Exit restores CMD
   const prevCns = await app.call('POST', '/api/v1133/view-as/preview', {

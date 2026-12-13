@@ -20505,6 +20505,71 @@ class SanityRunner:
             ms_hp,
         )
 
+    def run_gate_127_v1218_dock_viewas_dueform_muse_growth(self):
+        """Gate 127 (v12.1.8): Right-Edge Dock >=769px, View-As Anti-CMD Lock, Counselor Scope, Due Form, Living Muse, Growth Tasks & IndexNow."""
+        print("\n--- [GATE 127] v12.1.8 Right-Edge Dock, View-As Matrix, Due Form, Living Muse, Growth Tasks & Print Guard ---")
+
+        # 127A: Live CDN CSS/JS Assets + True-Transparent Muse WebP (<25KB)
+        st_css, _, b_css, ms_css = self.http_get("/portal-cdn/v260/samyak-v1130-zen-focus.css?v=12180")
+        css_txt = (b_css or b"").decode("utf-8", errors="ignore")
+        st_js, _, b_js, ms_js = self.http_get("/portal-cdn/v260/samyak-v700-apple-os.js?v=12180")
+        js_txt = (b_js or b"").decode("utf-8", errors="ignore")
+        st_mw, _, b_mw, ms_mw = self.http_get("/portal-cdn/v260/muse-3d.webp?v=12180")
+        g127a_ok = (
+            st_css == 200 and "@media (min-width: 769px)" in css_txt and "padding-right: 68px" in css_txt and 'data-smyk-role-guard="non-cmd"' in css_txt
+            and st_js == 200 and "smyk1218TopFormsPinBtn" in js_txt and "smyk1218TopViewAsBtn" in js_txt and "smyk1218-course-combo" in js_txt and "All 6 Courses" not in js_txt
+            and st_mw == 200 and 1500 < len(b_mw or b"") < 25000
+        )
+        self.record(
+            "G127A-V1218-DOCK-DUEFORM-MUSE-PRINT-ASSETS",
+            "Live CDN: Right-Edge Dock >=769px + 68px Gutter, Top Forms Pin, Due Form Combobox (0 Stub), Muse WebP & Print Guard",
+            g127a_ok,
+            f"css={st_css}, js={st_js}(stubAbsent={'All 6 Courses' not in js_txt}), museWebp={len(b_mw or b'')}B",
+            ms_css + ms_js + ms_mw,
+        )
+
+        # 127B: View-As Security Matrix (CMD 200, Admin 200 + Anti-CMD 403 Lock, Counselor 403) + Bulk Grid Edit 403
+        st_cmd, _, b_cmd, ms_cmd = self.http_get("/api/v1133/view-as/directory?realEmail=mmittal2000@gmail.com")
+        st_adm, _, b_adm, ms_adm = self.http_get("/api/v1133/view-as/directory?realEmail=monikasain223@gmail.com")
+        adm_j = json.loads((b_adm or b"{}").decode("utf-8", errors="ignore")) if b_adm else {}
+        st_anticmd, _, b_anticmd, ms_ac = self.http_post_json("/api/v1133/view-as/preview", {"realEmail": "monikasain223@gmail.com", "targetEmail": "mmittal2000@gmail.com"}, allow_http_error=True)
+        st_c403, _, _, ms_c403 = self.http_get("/api/v1133/view-as/directory?realEmail=rakhisharma8696901279@gmail.com", allow_http_error=True)
+        st_bge, _, _, ms_bge = self.http_post_json("/api/v83/students/batch-quick-edit?email=rakhisharma8696901279@gmail.com", {"email": "rakhisharma8696901279@gmail.com", "edits": []}, allow_http_error=True)
+        adm_has_cmd = any("mmittal2000@gmail.com" in str(u.get("email", "")).lower() for u in (adm_j.get("staffDirectory") or []))
+        g127b_ok = (
+            st_cmd == 200 and st_adm == 200 and adm_j.get("antiCmdLockActive") is True and (not adm_has_cmd)
+            and st_anticmd == 403 and st_c403 == 403 and st_bge == 403
+        )
+        self.record(
+            "G127B-V1218-VIEWAS-ANTICMD-BULKEDIT-RBAC",
+            "Live Security Matrix: View-As CMD+Admin (Anti-CMD 403), Counselor 403, Bulk Grid Edit 403",
+            g127b_ok,
+            f"cmdDir={st_cmd}, admDir={st_adm}(cmdExcluded={not adm_has_cmd}), antiCmd={st_anticmd}, counselorViewAs={st_c403}, counselorBulkEdit={st_bge}",
+            ms_cmd + ms_adm + ms_ac + ms_c403 + ms_bge,
+        )
+
+        # 127C: Counselor Rakhi Scope (2 Branches Only) + Aggressive Growth Tasks (144+ Branches) + Mon/Thu IndexNow (185+ URLs)
+        st_rak, _, b_rak, ms_rak = self.http_get("/api/v1213/auth/sso-verify", allow_http_error=True)
+        st_rakp, _, b_rakp, ms_rakp = self.http_post_json("/api/v1213/auth/sso-verify", {"email": "rakhisharma8696901279@gmail.com"})
+        rak_j = json.loads((b_rakp or b"{}").decode("utf-8", errors="ignore")) if b_rakp else {}
+        st_gr, _, b_gr, ms_gr = self.http_get("/api/v1218/growth-tasks/summary")
+        gr_j = json.loads((b_gr or b"{}").decode("utf-8", errors="ignore")) if b_gr else {}
+        st_ix, _, b_ix, ms_ix = self.http_get("/api/v1218/seo/indexnow-status")
+        ix_j = json.loads((b_ix or b"{}").decode("utf-8", errors="ignore")) if b_ix else {}
+        g127c_ok = (
+            st_rakp == 200 and rak_j.get("canViewAllBranches") is False
+            and rak_j.get("allowedBranches") == ["Head Office", "RJ - Jaipur - Gopalpura"]
+            and st_gr == 200 and int(gr_j.get("branchCount") or 0) >= 144 and int(gr_j.get("afrozTasksCount") or 0) >= 3 and int(gr_j.get("placementTasksCount") or 0) >= 2
+            and st_ix == 200 and int(ix_j.get("urlCount") or 0) >= 185
+        )
+        self.record(
+            "G127C-V1218-RAKHI-SCOPE-GROWTH-INDEXNOW",
+            "Live Counselor Scope (Rakhi=2 Branches), 144+ Branch Growth Tasks (BO+JV+Franchise+Afroz+Placement) & 185+ IndexNow URLs",
+            g127c_ok,
+            f"rakhiAll={rak_j.get('canViewAllBranches')}, rakhiBranches={rak_j.get('allowedBranches')}, growthBranches={gr_j.get('branchCount')}(db={((gr_j.get('dbCounts') or {}).get('branches_in_db'))}), indexNowUrls={ix_j.get('urlCount')}",
+            ms_rakp + ms_gr + ms_ix,
+        )
+
     def print_summary_and_exit(self):
         total = len(self.results)
         passed = sum(1 for r in self.results if r["ok"])
@@ -20573,10 +20638,11 @@ def main():
     ap.add_argument("--gate124-only", action="store_true", help="Run Gate 124 (v12.1.6 Final E2E Forensics, Outbox & jobs./placements. Subdomain QA) live checks only")
     ap.add_argument("--gate125-only", action="store_true", help="Run Gate 125 (v12.1.7 Plush 3D Muse WebP, Zero-Overlap UI & Complete 932+ Cert Cutoff Sync) live checks only")
     ap.add_argument("--gate126-only", action="store_true", help="Run Gate 126 (v12.1.8 Single Source of Truth 4 Canonical Tables & 3-Way Live Parity) live checks only")
+    ap.add_argument("--gate127-only", action="store_true", help="Run Gate 127 (v12.1.8 Right-Edge Dock >=769px, View-As Matrix, Due Form, Living Muse, Growth Tasks & Print Guard) live checks only")
     args = ap.parse_args()
 
     run_local = args.local or args.all
-    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate93_only) and (not args.gate94_only) and (not args.gate95_only) and (not args.gate96_only) and (not args.gate97_only) and (not args.gate98_only) and (not args.gate99_only) and (not args.gate102_only) and (not args.gate102b_only) and (not args.gate102c_only) and (not args.gate103b_only) and (not args.gate104_only) and (not args.gate104b_only) and (not args.gate105_only) and (not args.gate106_only) and (not args.gate108_only) and (not args.gate109_only) and (not args.gate110_only) and (not args.gate111_only) and (not args.gate112_only) and (not args.gate114_only) and (not args.gate115_only) and (not args.gate116_only) and (not args.gate118_only) and (not args.gate119_only) and (not args.gate120_only) and (not args.gate121_only) and (not args.gate122_only) and (not args.gate123_only) and (not args.gate124_only) and (not args.gate125_only) and (not args.gate126_only)
+    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate93_only) and (not args.gate94_only) and (not args.gate95_only) and (not args.gate96_only) and (not args.gate97_only) and (not args.gate98_only) and (not args.gate99_only) and (not args.gate102_only) and (not args.gate102b_only) and (not args.gate102c_only) and (not args.gate103b_only) and (not args.gate104_only) and (not args.gate104b_only) and (not args.gate105_only) and (not args.gate106_only) and (not args.gate108_only) and (not args.gate109_only) and (not args.gate110_only) and (not args.gate111_only) and (not args.gate112_only) and (not args.gate114_only) and (not args.gate115_only) and (not args.gate116_only) and (not args.gate118_only) and (not args.gate119_only) and (not args.gate120_only) and (not args.gate121_only) and (not args.gate122_only) and (not args.gate123_only) and (not args.gate124_only) and (not args.gate125_only) and (not args.gate126_only) and (not args.gate127_only)
 
     runner = SanityRunner(base_url=args.url, work_dir=args.dir, fail_fast=args.fail_fast, max_request_timeout_s=args.max_timeout, parallel_workers=args.workers)
     if run_local:
@@ -20655,6 +20721,8 @@ def main():
         runner.run_gate_125_v1217_muse3d_zero_overlap_cutoff_sync()
     elif args.gate126_only:
         runner.run_gate_126_v1218_canonical_ssot_3way_parity()
+    elif args.gate127_only:
+        runner.run_gate_127_v1218_dock_viewas_dueform_muse_growth()
     elif run_live:
         runner.run_live_checks(save_baseline=args.save_baseline, check_baseline=args.check_baseline)
     runner.print_summary_and_exit()

@@ -317,6 +317,11 @@ async function ensureV1213TasksTable(pool) {
     );
     CREATE INDEX IF NOT EXISTS idx_v1213_tasks_owner_status_due ON samyak_v1213_tasks (owner_email, status, due_date);
     CREATE INDEX IF NOT EXISTS idx_v1213_tasks_project_status ON samyak_v1213_tasks (project_name, status);
+    ALTER TABLE samyak_v1213_tasks ADD COLUMN IF NOT EXISTS cadence VARCHAR(20) NOT NULL DEFAULT 'DAILY';
+    ALTER TABLE samyak_v1213_tasks ADD COLUMN IF NOT EXISTS color_tag VARCHAR(24) NOT NULL DEFAULT 'RED';
+    ALTER TABLE samyak_v1213_tasks ADD COLUMN IF NOT EXISTS howto_guide TEXT NOT NULL DEFAULT '';
+    ALTER TABLE samyak_v1213_tasks ADD COLUMN IF NOT EXISTS target_role VARCHAR(48) NOT NULL DEFAULT 'BRANCH';
+    ALTER TABLE samyak_v1213_tasks ADD COLUMN IF NOT EXISTS is_recurring BOOLEAN NOT NULL DEFAULT FALSE;
   `).catch(() => {});
   return { ok: true, mode: 'postgres' };
 }
@@ -408,6 +413,11 @@ function formatTaskRowV1213(r) {
     snoozedUntil: r.snoozed_until || r.snoozedUntil || null,
     completedAt: r.completed_at || r.completedAt || null,
     notes: cleanStr(r.notes || ''),
+    cadence: cleanStr(r.cadence || 'DAILY').toUpperCase(),
+    colorTag: cleanStr(r.color_tag || r.colorTag || 'RED').toUpperCase(),
+    howtoGuide: cleanStr(r.howto_guide || r.howtoGuide || ''),
+    targetRole: cleanStr(r.target_role || r.targetRole || 'BRANCH').toUpperCase(),
+    isRecurring: Boolean(r.is_recurring || r.isRecurring),
     createdAt: r.created_at || r.createdAt || new Date().toISOString()
   };
 }
@@ -654,18 +664,31 @@ function mountV1213CommsTasksBridgeRoutes(app, deps = {}) {
 
     try {
       let rows = [];
+      const userBranchesLow = (Array.isArray(viewer && viewer.allowedBranches) ? viewer.allowedBranches : [])
+        .map(cleanLow)
+        .filter((b) => b && b !== 'all');
       if (pool && typeof pool.query === 'function') {
         try {
           await ensureV1213TasksTable(pool);
           const q = isOrgLead
-            ? await pool.query(`SELECT * FROM samyak_v1213_tasks ORDER BY CASE WHEN status='DONE' THEN 1 ELSE 0 END ASC, due_date ASC, created_at DESC LIMIT 300`)
-            : await pool.query(`SELECT * FROM samyak_v1213_tasks WHERE LOWER(TRIM(owner_email)) = $1 OR LOWER(TRIM(assigned_by)) = $1 ORDER BY CASE WHEN status='DONE' THEN 1 ELSE 0 END ASC, due_date ASC, created_at DESC LIMIT 200`, [em]);
+            ? await pool.query(`SELECT * FROM samyak_v1213_tasks ORDER BY CASE WHEN status='DONE' THEN 1 ELSE 0 END ASC, is_recurring DESC, due_date ASC, created_at DESC LIMIT 500`)
+            : await pool.query(
+                `SELECT * FROM samyak_v1213_tasks
+                  WHERE LOWER(TRIM(owner_email)) = $1
+                     OR LOWER(TRIM(assigned_by)) = $1
+                     OR (is_recurring = TRUE AND target_role = 'BRANCH' AND LOWER(TRIM(branch)) = ANY($2::text[]))
+                  ORDER BY CASE WHEN status='DONE' THEN 1 ELSE 0 END ASC,
+                           CASE cadence WHEN 'DAILY' THEN 0 WHEN 'WEEKLY' THEN 1 ELSE 2 END ASC,
+                           due_date ASC, created_at DESC
+                  LIMIT 250`,
+                [em, userBranchesLow]
+              );
           rows = (q && q.rows ? q.rows : []).map(formatTaskRowV1213);
         } catch (_ePgFallback) {
-          rows = MEM_TASKS_V1213.filter((t) => isOrgLead || t.ownerEmail === em || t.assignedBy === em).map(formatTaskRowV1213);
+          rows = MEM_TASKS_V1213.filter((t) => isOrgLead || t.ownerEmail === em || t.assignedBy === em || (t.isRecurring && userBranchesLow.includes(cleanLow(t.branch)))).map(formatTaskRowV1213);
         }
       } else {
-        rows = MEM_TASKS_V1213.filter((t) => isOrgLead || t.ownerEmail === em || t.assignedBy === em).map(formatTaskRowV1213);
+        rows = MEM_TASKS_V1213.filter((t) => isOrgLead || t.ownerEmail === em || t.assignedBy === em || (t.isRecurring && userBranchesLow.includes(cleanLow(t.branch)))).map(formatTaskRowV1213);
       }
 
       const analytics = computeTaskAnalyticsV1213(rows);
@@ -803,7 +826,9 @@ function mountV1213CommsTasksBridgeRoutes(app, deps = {}) {
         if (!row) {
           return res.status(404).json({ ok: false, whatFailed: `Task ${taskId} not found.`, why: 'It may have been deleted.', howToFix: 'Refresh the Tasks list.' });
         }
-        if (!isOrgLead && normalizeSsoEmailV1213(row.owner_email) !== em && normalizeSsoEmailV1213(row.assigned_by) !== em) {
+        const userBranchesLowPatch = (Array.isArray(viewer && viewer.allowedBranches) ? viewer.allowedBranches : []).map(cleanLow).filter(Boolean);
+        const isBranchRecurringMatch = Boolean(row.is_recurring && userBranchesLowPatch.includes(cleanLow(row.branch)));
+        if (!isOrgLead && normalizeSsoEmailV1213(row.owner_email) !== em && normalizeSsoEmailV1213(row.assigned_by) !== em && !isBranchRecurringMatch) {
           return res.status(403).json({ ok: false, whatFailed: 'Cannot update another staff member\'s task.', why: 'Tasks are private to their owner and manager.', howToFix: 'Update only your own tasks.' });
         }
         const updStatus = nextStatus || row.status;

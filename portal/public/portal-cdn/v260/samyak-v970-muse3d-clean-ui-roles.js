@@ -1125,6 +1125,32 @@
 
     const addPill = (id, label, onClickFn) => {
       if (tray.querySelector('#' + id) || document.getElementById(id)) return;
+      // v12.1.8 (Gate 127): NEVER render a second duplicate "More (N) ▾" button!
+      // If the tray already has the canonical #smyk835SubtabMorePopover / [data-v1135-more-btn], merge directly into its registry.
+      const existingMoreBtn = tray.querySelector('[data-v1135-more-btn="1"], .smyk1135-more-btn');
+      if (existingMoreBtn) {
+        const mId = existingMoreBtn.id || '';
+        const trayKey = mId.replace(/^smyk835MoreBtn_/, '');
+        const reg = window.__smyk835TrayRegistry && trayKey ? window.__smyk835TrayRegistry[trayKey] : null;
+        if (reg && Array.isArray(reg.overflow)) {
+          if (!reg.overflow.some(o => o && o.id === id)) {
+            reg.overflow.push({ id, label: String(label || '').replace(/<[^>]+>/g, ''), icon: '', _customClickV970: onClickFn });
+            const origOnSel = reg.onSelect;
+            if (!reg._v1218Wrapped) {
+              reg._v1218Wrapped = true;
+              reg.onSelect = function (pickedId) {
+                const hit = reg.overflow.find(o => o && o.id === pickedId && typeof o._customClickV970 === 'function');
+                if (hit) return hit._customClickV970();
+                return origOnSel ? origOnSel(pickedId) : undefined;
+              };
+            }
+            const cntSpan = existingMoreBtn.querySelector('.smyk700-subtab-cnt');
+            if (cntSpan) cntSpan.textContent = '+' + reg.overflow.length + ' ▾';
+          }
+          return;
+        }
+        return; // Already has canonical More menu — never spawn a 2nd More button!
+      }
       const morePopover = tray.querySelector('.smyk1135-more-popover') || tray.querySelector('.smyk835-more-pop');
       const primaryCount = tray.querySelectorAll(':scope > .smyk700-subtab-btn:not(.smyk835-more-btn)').length;
       const b = document.createElement('button');
@@ -1244,7 +1270,7 @@
     const allowed = new Set(v.allowedModules.map(x => String(x).toUpperCase()));
     document.querySelectorAll('#smyk700TopNavBar [data-tab]').forEach(btn => {
       const tab = String(btn.getAttribute('data-tab') || '').toUpperCase();
-      if (tab && tab !== 'MENU' && tab !== 'HOME' && tab !== 'MY_ACTIONS' && !allowed.has(tab)) {
+      if (tab && tab !== 'MENU' && tab !== 'HOME' && tab !== 'MY_ACTIONS' && tab !== 'FORMS' && !allowed.has(tab)) {
         btn.style.display = 'none';
       }
     });

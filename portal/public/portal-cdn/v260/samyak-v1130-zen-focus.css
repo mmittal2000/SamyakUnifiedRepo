@@ -2666,3 +2666,157 @@ html.smyk1214-mobile-mode #smyk1130MobileBottomNav {
     padding-right: 0 !important;
   }
 }
+
+/* ============================================================================
+ * SAMYAK ONE PORTAL v12.1.8 (GATE 127) — RIGHT-EDGE DOCK >=769px BREAKPOINT FIX,
+ * 68px WORKSPACE GUTTER, BOUNDED FORMS/TABLES, VIEW-AS PILL & NON-CMD COPY GUARD
+ * ============================================================================ */
+@media (min-width: 769px) {
+  html body #smyk700RightEdgeDock {
+    display: flex !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    position: fixed !important;
+    right: 8px !important;
+    top: 42% !important;
+    bottom: auto !important;
+    transform: translate(0, -50%) !important;
+    max-height: calc(100vh - 172px) !important;
+    overflow-y: auto !important;
+    z-index: 9410 !important;
+    gap: 5px !important;
+  }
+  html body #smyk700AppleOsStage {
+    padding-right: 68px !important;
+    max-width: 100vw !important;
+    box-sizing: border-box !important;
+    overflow-x: clip !important;
+  }
+  #smyk751FormsFlyout,
+  .smyk751-forms-flyout {
+    max-height: calc(100vh - 96px) !important;
+    overflow-y: auto !important;
+    right: 66px !important;
+  }
+}
+
+/* Fluid bounded form grid: 2-col below 1200px (1093px/1024px laptops), 3-col >= 1200px, 1-col mobile */
+.smyk751-field-grid {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 14px 16px !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
+}
+.smyk751-field-grid > * {
+  min-width: 0 !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+}
+.smyk751-forms-layout {
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+}
+.smyk751-forms-layout > * {
+  min-width: 0 !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+}
+.smyk1218-course-combo,
+.smyk1218-enrol-fetch-wrap,
+.smyk1218-enrol-fetch-wrap input {
+  min-width: 0 !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+}
+@media (max-width: 1199px) and (min-width: 769px) {
+  .smyk751-field-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 12px 14px !important;
+  }
+  .smyk751-forms-layout {
+    grid-template-columns: 205px minmax(0, 1fr) !important;
+  }
+}
+@media (max-width: 768px) {
+  .smyk751-field-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}
+
+/* Prominent Top-Header View As Button (CMD + Admins ONLY) */
+#smyk1218TopViewAsBtn.smyk1218-view-as-hdr-btn {
+  background: linear-gradient(135deg, rgba(109, 93, 251, 0.14), rgba(224, 86, 156, 0.14)) !important;
+  border: 1px solid rgba(109, 93, 251, 0.35) !important;
+  color: #4F46E5 !important;
+  font-weight: 800 !important;
+  white-space: nowrap !important;
+}
+#smyk1218TopViewAsBtn.smyk1218-view-as-hdr-btn.active {
+  background: linear-gradient(135deg, #6D5DFB, #E0569C) !important;
+  color: #FFFFFF !important;
+  border-color: transparent !important;
+}
+html[data-theme-mode="night"] #smyk1218TopViewAsBtn.smyk1218-view-as-hdr-btn,
+html[data-theme="dark"] #smyk1218TopViewAsBtn.smyk1218-view-as-hdr-btn {
+  color: #C7D2FE !important;
+  border-color: rgba(165, 180, 252, 0.4) !important;
+}
+
+/* Student 360 & Data Table safe horizontal scroll containment so right-edge ACTIONS never clip */
+.tbl700-wrap,
+.table-wrap700,
+.smyk700-table-scroll {
+  max-width: 100% !important;
+  overflow-x: auto !important;
+  box-sizing: border-box !important;
+}
+
+/* Priority #0C: Bounded Enrolment ID + Auto Fetch wrapper & Course combobox (0px overlap on Due Fee Form!) */
+.smyk751-field-grid .smyk1218-enrol-fetch-wrap {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  overflow: hidden !important;
+  box-sizing: border-box !important;
+}
+.smyk751-field-grid .smyk1218-enrol-fetch-wrap input.filter700-input {
+  flex: 1 1 0% !important;
+  min-width: 0 !important;
+  width: 0 !important;
+  max-width: 100% !important;
+}
+.smyk751-field-grid .smyk1218-enrol-fetch-wrap #smyk1218AutoFetchBtn {
+  flex: 0 0 auto !important;
+  white-space: nowrap !important;
+}
+.smyk751-field-grid .smyk1218-course-combo {
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+}
+
+/* Priority #3: Non-CMD Copy & Bulk Table Print Guard (CMD is 100% unrestricted!) */
+body[data-smyk-role-guard="non-cmd"] table.tbl700,
+body[data-smyk-role-guard="non-cmd"] table.tbl700 td,
+body[data-smyk-role-guard="non-cmd"] table.tbl700 th,
+body[data-smyk-role-guard="non-cmd"] .smyk700-data-table {
+  -webkit-user-select: none !important;
+  -moz-user-select: none !important;
+  user-select: none !important;
+}
+body[data-smyk-role-guard="non-cmd"] input,
+body[data-smyk-role-guard="non-cmd"] textarea,
+body[data-smyk-role-guard="non-cmd"] select {
+  -webkit-user-select: text !important;
+  user-select: text !important;
+}
+@media print {
+  body[data-smyk-role-guard="non-cmd"]:not([data-smyk-official-single-print="1"]) #smyk700AppleOsStage {
+    display: none !important;
+  }
+}

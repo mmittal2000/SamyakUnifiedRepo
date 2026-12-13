@@ -129,26 +129,31 @@
         : (isCmd910 || bootV910.isSubAdmin || isFranTeamOnly910 || isPartner)
     );
 
-    // v11.3.1 Zen & Focus: Primary 5-item top nav for CMD/Admin: Leads | Students | Franchise | Admin | Menu ▾
-    // 10777 Chat (#25D366 WhatsApp icon) moves cleanly into the right utility cluster next to Search ⌘K & Actions!
+    // v12.1.8 (Gate 127): Pin "Forms" directly in primary top nav (<= 5 items max, preserving Gate 102!)
+    // Counselors/BMs: Leads | Students | Forms | Menu ▾
+    // CMD/Admins: Leads | Students | Forms | Admin | Menu ▾
+    // Accounts: Accounts | Students | Forms | Hisab | Menu ▾
     const maxCoreSlots910 = 4;
     const isSub910 = Boolean(bootV910.isSubAdmin);
     const isAccOnly910 = Boolean(!isCmd910 && !isSub910 && !isPartner && !isFranTeamOnly910 && (bootV910.isAccounts || bootV910.isAudit));
     const pills = [];
     if (isFranTeamOnly910) {
       pills.push({ id: 'FRANCHISE', label: 'Franchise' });
+      pills.push({ id: 'FORMS', label: 'Forms', isFormsPin: true });
     } else if (isPartner) {
       pills.push({ id: 'FRANCHISE', label: 'Partner 360' });
       pills.push({ id: 'STUDENTS', label: 'Students' });
+      pills.push({ id: 'FORMS', label: 'Forms', isFormsPin: true });
     } else if (isAccOnly910) {
       pills.push({ id: 'ACCOUNTS', label: 'Accounts' });
       pills.push({ id: 'STUDENTS', label: 'Students' });
+      pills.push({ id: 'FORMS', label: 'Forms', isFormsPin: true });
       pills.push({ id: 'HISAB', label: 'Hisab' });
     } else {
       pills.push({ id: 'LEADS', label: 'Leads' });
       pills.push({ id: 'STUDENTS', label: 'Students' });
+      pills.push({ id: 'FORMS', label: 'Forms', isFormsPin: true });
       if (isCmd910 || isSub910) {
-        pills.push({ id: 'FRANCHISE', label: 'Franchise' });
         pills.push({ id: 'ADMIN', label: 'Admin' });
       }
     }
@@ -160,7 +165,9 @@
       nav.setAttribute('data-v910-pills-sig', desiredSig);
       const topIds910 = finalPills910.map((p) => p.id);
       nav.innerHTML = finalPills910.map((p) => (
-        `<button type="button" class="smyk700-dock-item smyk910-top-pill ${activeTab === p.id ? 'active' : ''}" data-tab="${p.id}" data-tab-id="${p.id}" onclick="if(window.navV700)window.navV700('${p.id}')">${esc(p.label)}</button>`
+        p.isFormsPin
+          ? `<button type="button" id="smyk1218TopFormsPinBtn" class="smyk700-dock-item smyk910-top-pill" data-tab="FORMS" data-tab-id="FORMS" onclick="if(window.openOperationalFormV751)window.openOperationalFormV751('NEW_ADMISSION')">${esc(p.label)}</button>`
+          : `<button type="button" class="smyk700-dock-item smyk910-top-pill ${activeTab === p.id ? 'active' : ''}" data-tab="${p.id}" data-tab-id="${p.id}" onclick="if(window.navV700)window.navV700('${p.id}')">${esc(p.label)}</button>`
       )).join('') +
       `<button type="button" id="smyk710MenuBtn" class="smyk700-dock-item smyk910-top-pill ${(topIds910.indexOf(activeTab) === -1 && activeTab !== 'HOME') ? 'active' : ''}" data-tab="MENU" onclick="if(window.toggleMenuDrawerV710)window.toggleMenuDrawerV710(event)">Menu ▾</button>`;
     }
