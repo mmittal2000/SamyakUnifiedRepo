@@ -278,8 +278,9 @@ function decryptAndVerifySnapshotBufferV1138(artifactBuf, encryptionKey, expecte
 // ---------------------------------------------------------------------------
 // 1. Zero-Trust Cloud Run Origin Lock Middleware
 // ---------------------------------------------------------------------------
-// v12.1.3 Read-only Website Bridge allowlist (still strictly requires authenticated X-Samyak-Origin-Key!)
+// v12.1.3 Read-only Website Bridge allowlist + v12.1.10 Public Website Issue Intake (still strictly requires authenticated X-Samyak-Origin-Key!)
 const WEBSITE_BRIDGE_READONLY_PATH_RE_V1213 = /^\/api\/(v70\/fees|v70\/courses|v70\/dl\/brochure\/[^/]+|v1180\/alumni\/verify)\/?$/i;
+const WEBSITE_BRIDGE_PUBLIC_ISSUE_PATH_RE_V1219 = /^\/api\/v1219\/public\/website-issue\/?$/i;
 
 function createOriginLockMiddlewareV1138(opts = {}) {
   const getEnv = typeof opts.getEnv === 'function' ? opts.getEnv : () => process.env;
@@ -313,7 +314,8 @@ function createOriginLockMiddlewareV1138(opts = {}) {
 
     const provided = cleanStr(req && req.headers && (req.headers['x-samyak-origin-key'] || req.headers['X-Samyak-Origin-Key']));
     const isCfValid = Boolean(provided && timingSafeStrEq(provided, expectedSecret));
-    const isWebsiteBridgeRoute = (m === 'GET' || m === 'HEAD') && WEBSITE_BRIDGE_READONLY_PATH_RE_V1213.test(p);
+    const isWebsiteBridgeRoute = ((m === 'GET' || m === 'HEAD') && WEBSITE_BRIDGE_READONLY_PATH_RE_V1213.test(p))
+      || (m === 'POST' && WEBSITE_BRIDGE_PUBLIC_ISSUE_PATH_RE_V1219.test(p));
     const isWebsiteBridgeValid = Boolean(
       isWebsiteBridgeRoute && provided && (
         isCfValid || (websiteBridgeKey && timingSafeStrEq(provided, websiteBridgeKey))

@@ -20570,6 +20570,97 @@ class SanityRunner:
             ms_rakp + ms_gr + ms_ix,
         )
 
+    def run_gate_128_v1219_helpdesk_tickets_sync_bridge(self):
+        """Gate 128 (v12.1.10): Unified Helpdesk & Ticketing (PG-Only, Zero Sheets), 5-Category Routing, 2-Way Task Sync & Website Issue Bridge."""
+        print("\n--- [GATE 128] v12.1.10 Unified Helpdesk Tickets (PG-Only, Zero Sheets), 2-Way Task Sync & Public Website Bridge ---")
+
+        # 128A: Meta & Hard-Wired 5-Category Routing Matrix + Zero Google Sheets + Frontend Helpdesk Asset
+        st_m, _, b_m, ms_m = self.http_get("/api/v1219/tickets/meta")
+        m_j = json.loads((b_m or b"{}").decode("utf-8", errors="ignore")) if b_m else {}
+        cats = {c.get("key"): c for c in (m_j.get("categories") or [])}
+        st_ui, _, b_ui, ms_ui = self.http_get("/portal-cdn/v260/samyak-v1219-helpdesk-tickets.js?v=12190")
+        ui_txt = (b_ui or b"").decode("utf-8", errors="ignore")
+        g128a_ok = (
+            st_m == 200
+            and m_j.get("ok") is True
+            and m_j.get("storageEngine") == "POSTGRESQL_ONLY_ZERO_SHEETS"
+            and m_j.get("googleSheetsMirror") is False
+            and "khanmdzahid@gmail.com" in ((cats.get("infra_bills") or {}).get("assignedToEmails") or [])
+            and "monikasain223@gmail.com" in ((cats.get("infra_bills") or {}).get("assignedToEmails") or [])
+            and "panwarsep@gmail.com" in ((cats.get("it_pc_cctv") or {}).get("assignedToEmails") or [])
+            and "ankitsingh.samyak@gmail.com" in ((cats.get("it_pc_cctv") or {}).get("assignedToEmails") or [])
+            and "monikasain223@gmail.com" in ((cats.get("books_material") or {}).get("assignedToEmails") or [])
+            and "afrojk200@gmail.com" in ((cats.get("website_portal") or {}).get("assignedToEmails") or [])
+            and "mmittal2000@gmail.com" in ((cats.get("website_portal") or {}).get("assignedToEmails") or [])
+            and "monikasain223@gmail.com" in ((cats.get("other") or {}).get("assignedToEmails") or [])
+            and st_ui == 200 and "openHelpdeskTicketsDrawerV1219" in ui_txt and "compressPhotoTo350KbV1219" in ui_txt
+        )
+        self.record(
+            "G128A-V1219-ROUTING-MATRIX-PG-ONLY",
+            "Live 5-Category Auto-Routing Matrix (Zahid+Admins, Ankit, Admins, Afroz+CMD), PG-Only Zero Sheets & Helpdesk Drawer CDN",
+            g128a_ok,
+            f"meta={st_m}, storage={m_j.get('storageEngine')}, sheets={m_j.get('googleSheetsMirror')}, cats={len(cats)}, ui={st_ui}",
+            ms_m + ms_ui,
+        )
+
+        # 128B: Live Authenticated Tickets & Pulse Summary (CMD Full Visibility + Unauth 401 Lock)
+        st_401, _, _, ms_401 = self.http_get("/api/v1219/tickets", allow_http_error=True)
+        st_lst, _, b_lst, ms_lst = self.http_get("/api/v1219/tickets?email=mmittal2000@gmail.com")
+        lst_j = json.loads((b_lst or b"{}").decode("utf-8", errors="ignore")) if b_lst else {}
+        st_pls, _, b_pls, ms_pls = self.http_get("/api/v1219/tickets/pulse-summary?email=mmittal2000@gmail.com")
+        pls_j = json.loads((b_pls or b"{}").decode("utf-8", errors="ignore")) if b_pls else {}
+        g128b_ok = (
+            st_401 == 401
+            and st_lst == 200 and lst_j.get("ok") is True and lst_j.get("canManageAll") is True and lst_j.get("googleSheetsMirror") is False
+            and st_pls == 200 and pls_j.get("ok") is True and "overdueCount" in pls_j
+        )
+        self.record(
+            "G128B-V1219-TICKETS-PULSE-RBAC",
+            "Live Tickets API + SLA Overdue Pulse Summary (Unauth 401, CMD Full Visibility, PG-Only)",
+            g128b_ok,
+            f"unauth={st_401}, list={st_lst}(total={lst_j.get('totalCount')}), pulse={st_pls}(overdue={pls_j.get('overdueCount')})",
+            ms_401 + ms_lst + ms_pls,
+        )
+
+        # 128C: Public Website Issue Intake Bridge (Direct Cloud Run Origin 403 Without Key + Verified Dry-Run 200 Routed to Afroz + CMD)
+        st_pub, _, b_pub, ms_pub = self.http_post_json("/api/v1219/public/website-issue", {
+            "source_surface": "jobs.samyakinfotech.com",
+            "page_url": "https://jobs.samyakinfotech.com/drives",
+            "title": "Gate 128 Dry-Run Verification",
+            "dryRun": True
+        })
+        pub_j = json.loads((b_pub or b"{}").decode("utf-8", errors="ignore")) if b_pub else {}
+        # Verify direct Cloud Run origin rejects missing X-Samyak-Origin-Key with 403
+        direct_403_code = 0
+        try:
+            req_dir = urllib.request.Request(
+                "https://samyak-portal-v3-o2sib3unyq-el.a.run.app/api/v1219/public/website-issue",
+                data=json.dumps({"source_surface": "samyakinfotech.com", "title": "Direct probe"}).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(req_dir, timeout=10) as resp_d:
+                direct_403_code = resp_d.status
+        except urllib.error.HTTPError as he:
+            direct_403_code = he.code
+        except Exception:
+            direct_403_code = 0
+
+        g128c_ok = (
+            st_pub == 200 and pub_j.get("ok") is True
+            and pub_j.get("category") == "website_portal"
+            and "afrojk200@gmail.com" in (pub_j.get("assignedToEmails") or [])
+            and "mmittal2000@gmail.com" in (pub_j.get("assignedToEmails") or [])
+            and direct_403_code == 403
+        )
+        self.record(
+            "G128C-V1219-PUBLIC-WEBSITE-ISSUE-BRIDGE",
+            "Live Public Website Issue Bridge (Direct Missing Key=403, Verified Origin=200 Routed to Afroz+CMD)",
+            g128c_ok,
+            f"directNoKey={direct_403_code}, cfBridgeDryRun={st_pub}(tkt={pub_j.get('ticketId')}, cat={pub_j.get('category')}, assigned={pub_j.get('assignedToRoles')})",
+            ms_pub,
+        )
+
     def print_summary_and_exit(self):
         total = len(self.results)
         passed = sum(1 for r in self.results if r["ok"])
@@ -20639,10 +20730,11 @@ def main():
     ap.add_argument("--gate125-only", action="store_true", help="Run Gate 125 (v12.1.7 Plush 3D Muse WebP, Zero-Overlap UI & Complete 932+ Cert Cutoff Sync) live checks only")
     ap.add_argument("--gate126-only", action="store_true", help="Run Gate 126 (v12.1.8 Single Source of Truth 4 Canonical Tables & 3-Way Live Parity) live checks only")
     ap.add_argument("--gate127-only", action="store_true", help="Run Gate 127 (v12.1.8 Right-Edge Dock >=769px, View-As Matrix, Due Form, Living Muse, Growth Tasks & Print Guard) live checks only")
+    ap.add_argument("--gate128-only", action="store_true", help="Run Gate 128 (v12.1.10 Unified Helpdesk Tickets PG-Only, 2-Way Task Sync & Public Website Issue Bridge) live checks only")
     args = ap.parse_args()
 
     run_local = args.local or args.all
-    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate93_only) and (not args.gate94_only) and (not args.gate95_only) and (not args.gate96_only) and (not args.gate97_only) and (not args.gate98_only) and (not args.gate99_only) and (not args.gate102_only) and (not args.gate102b_only) and (not args.gate102c_only) and (not args.gate103b_only) and (not args.gate104_only) and (not args.gate104b_only) and (not args.gate105_only) and (not args.gate106_only) and (not args.gate108_only) and (not args.gate109_only) and (not args.gate110_only) and (not args.gate111_only) and (not args.gate112_only) and (not args.gate114_only) and (not args.gate115_only) and (not args.gate116_only) and (not args.gate118_only) and (not args.gate119_only) and (not args.gate120_only) and (not args.gate121_only) and (not args.gate122_only) and (not args.gate123_only) and (not args.gate124_only) and (not args.gate125_only) and (not args.gate126_only) and (not args.gate127_only)
+    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate93_only) and (not args.gate94_only) and (not args.gate95_only) and (not args.gate96_only) and (not args.gate97_only) and (not args.gate98_only) and (not args.gate99_only) and (not args.gate102_only) and (not args.gate102b_only) and (not args.gate102c_only) and (not args.gate103b_only) and (not args.gate104_only) and (not args.gate104b_only) and (not args.gate105_only) and (not args.gate106_only) and (not args.gate108_only) and (not args.gate109_only) and (not args.gate110_only) and (not args.gate111_only) and (not args.gate112_only) and (not args.gate114_only) and (not args.gate115_only) and (not args.gate116_only) and (not args.gate118_only) and (not args.gate119_only) and (not args.gate120_only) and (not args.gate121_only) and (not args.gate122_only) and (not args.gate123_only) and (not args.gate124_only) and (not args.gate125_only) and (not args.gate126_only) and (not args.gate127_only) and (not args.gate128_only)
 
     runner = SanityRunner(base_url=args.url, work_dir=args.dir, fail_fast=args.fail_fast, max_request_timeout_s=args.max_timeout, parallel_workers=args.workers)
     if run_local:
@@ -20723,6 +20815,8 @@ def main():
         runner.run_gate_126_v1218_canonical_ssot_3way_parity()
     elif args.gate127_only:
         runner.run_gate_127_v1218_dock_viewas_dueform_muse_growth()
+    elif args.gate128_only:
+        runner.run_gate_128_v1219_helpdesk_tickets_sync_bridge()
     elif run_live:
         runner.run_live_checks(save_baseline=args.save_baseline, check_baseline=args.check_baseline)
     runner.print_summary_and_exit()

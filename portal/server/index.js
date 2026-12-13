@@ -125,6 +125,7 @@ const samyakV1214Mobile = require('./samyak_v1214_mobile_app_attendance_engine')
 const samyakV1215CertHisab = require('./samyak_v1215_cert_forms_settlement_hisab_engine');
 const samyakV1218SsotSync = require('./samyak_v1218_canonical_ssot_sync_engine');
 const samyakV1218GrowthTasks = require('./samyak_v1218_growth_tasks_indexnow_engine');
+const samyakV1219Helpdesk = require('./samyak_v1219_helpdesk_ticketing_engine');
 const samyakV1150DualPnl = require('./samyak_v1150_dual_pnl_coach_engine');
 const samyakV1170Accountability = require('./samyak_v1170_accountability_antibluff_trends_engine');
 const samyakV1138ZeroTrustDr = require('./samyak_v1138_zero_trust_breakglass_dr_engine');
@@ -879,6 +880,7 @@ samyakV1213CommsTasks.mountV1213CommsTasksBridgeRoutes(app, {
   samyakV700,
   samyakV1212Truth,
   samyakV1020: samyakV1020DynamicTruth,
+  onTaskStatusUpdatedV1219: samyakV1219Helpdesk.syncTaskUpdateToTicketV1219,
   v1020Deps: { samyakV700, samyakV710, samyakV735, v760Engine: samyakV760, samyakV780, samyakV820, samyakV854, samyakV930, samyakV950, samyakV990 }
 });
 samyakV1214Mobile.mountV1214MobileAppAttendanceRoutes(app, {
@@ -895,6 +897,11 @@ samyakV1218SsotSync.mountV1218CanonicalSsotSyncRoutes(app, {
 samyakV1218GrowthTasks.mountV1218GrowthTasksIndexNowRoutes(app, {
   getPool: () => pool,
   samyakV700
+});
+samyakV1219Helpdesk.mountV1219HelpdeskTicketingRoutes(app, {
+  getPool: () => pool,
+  samyakV700,
+  samyakV1213: samyakV1213CommsTasks
 });
 samyakV1138ZeroTrustDr.mountV1138ZeroTrustDrRoutes(app, () => pool, { samyakV1098Rules });
 if (V1057_MODULES_ENABLED) {
@@ -958,6 +965,7 @@ const httpServer = app.listen(PORT, HOST, () => {
       .then(() => samyakV1212Truth.ensureV1212CanonicalDecBackfillInPg(pool, { samyakV1020: samyakV1020DynamicTruth }).catch(err => console.warn('[v12.1.2 Dec Backfill warn]', err.message)))
       .then(() => samyakV1213CommsTasks.ensureV1213TasksTable(pool).catch(err => console.warn('[v12.1.3 Tasks Table warn]', err.message)))
       .then(() => samyakV1218GrowthTasks.seedRecurringGrowthTasksV1218(pool, samyakV700).catch(err => console.warn('[v12.1.8 Growth Tasks Seed warn]', err.message)))
+      .then(() => samyakV1219Helpdesk.ensureV1219TicketsTable(pool).catch(err => console.warn('[v12.1.10 Helpdesk Tickets Table warn]', err.message)))
       .then(() => samyakV1215CertHisab.ensureV1215Tables(pool).catch(err => console.warn('[v12.1.5 Cert/Hisab Tables warn]', err.message)))
       .then(() => Promise.all([
         pool.query(`ALTER TABLE IF EXISTS franchise_b2b_leads_v854 ADD COLUMN IF NOT EXISTS is_canary BOOLEAN NOT NULL DEFAULT FALSE`).catch(() => {}),

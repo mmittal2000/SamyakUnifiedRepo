@@ -1538,8 +1538,8 @@
         <span class="lbl">Forms</span>
       </button>
       ${edgeChatHtml}
-      <button type="button" data-edge-btn="LOG_ISSUE" class="edge700-btn wish" onclick="window.openRightDrawerV710('WISH')" title="Log Issue or Feature Idea (Paste or Upload Screenshot)">
-        <span class="edge732-ico">📸</span>
+      <button type="button" data-edge-btn="LOG_ISSUE" class="edge700-btn wish" onclick="if(window.openHelpdeskTicketsDrawerV1219){window.openHelpdeskTicketsDrawerV1219('raise');}else{window.openRightDrawerV710('WISH');}" title="Tickets & Helpdesk — Raise Ticket (4-Tap Camera) or Track My/Assigned Tickets">
+        <span class="edge732-ico">🎫</span>
         <span class="lbl">Issue</span>
       </button>
       <button type="button" data-edge-btn="SCREEN_HELP" class="edge700-btn guide" onclick="window.openRightDrawerV710('GUIDE')" title="Screen Help — Simple 3-Step Visual Guide">

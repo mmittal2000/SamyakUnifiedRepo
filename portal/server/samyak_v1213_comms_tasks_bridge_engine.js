@@ -294,6 +294,21 @@ function buildContextScopedLocationKitV1213({ branchMeta, context = 'VISIT_LOCAT
 // In-memory store fallback when PG is unavailable (unit tests / local dry-run)
 const MEM_TASKS_V1213 = [];
 
+function upsertMemTaskV1213(taskObj) {
+  if (!taskObj || !taskObj.taskId) return null;
+  const idx = MEM_TASKS_V1213.findIndex((t) => t.taskId === taskObj.taskId);
+  if (idx >= 0) MEM_TASKS_V1213[idx] = Object.assign({}, MEM_TASKS_V1213[idx], taskObj);
+  else MEM_TASKS_V1213.unshift(Object.assign({}, taskObj));
+  return taskObj;
+}
+
+function patchMemTaskV1213(taskId, patch) {
+  const idx = MEM_TASKS_V1213.findIndex((t) => t.taskId === taskId);
+  if (idx < 0) return null;
+  MEM_TASKS_V1213[idx] = Object.assign({}, MEM_TASKS_V1213[idx], patch || {});
+  return MEM_TASKS_V1213[idx];
+}
+
 async function ensureV1213TasksTable(pool) {
   if (!pool || typeof pool.query !== 'function') return { ok: true, mode: 'memory' };
   await pool.query(`
@@ -322,6 +337,8 @@ async function ensureV1213TasksTable(pool) {
     ALTER TABLE samyak_v1213_tasks ADD COLUMN IF NOT EXISTS howto_guide TEXT NOT NULL DEFAULT '';
     ALTER TABLE samyak_v1213_tasks ADD COLUMN IF NOT EXISTS target_role VARCHAR(48) NOT NULL DEFAULT 'BRANCH';
     ALTER TABLE samyak_v1213_tasks ADD COLUMN IF NOT EXISTS is_recurring BOOLEAN NOT NULL DEFAULT FALSE;
+    ALTER TABLE samyak_v1213_tasks ADD COLUMN IF NOT EXISTS linked_ticket_id TEXT NOT NULL DEFAULT '';
+    ALTER TABLE samyak_v1213_tasks ADD COLUMN IF NOT EXISTS co_owner_emails TEXT[] NOT NULL DEFAULT '{}';
   `).catch(() => {});
   return { ok: true, mode: 'postgres' };
 }
@@ -418,6 +435,8 @@ function formatTaskRowV1213(r) {
     howtoGuide: cleanStr(r.howto_guide || r.howtoGuide || ''),
     targetRole: cleanStr(r.target_role || r.targetRole || 'BRANCH').toUpperCase(),
     isRecurring: Boolean(r.is_recurring || r.isRecurring),
+    linkedTicketId: cleanStr(r.linked_ticket_id || r.linkedTicketId || ''),
+    coOwnerEmails: Array.isArray(r.co_owner_emails) ? r.co_owner_emails : (Array.isArray(r.coOwnerEmails) ? r.coOwnerEmails : []),
     createdAt: r.created_at || r.createdAt || new Date().toISOString()
   };
 }
@@ -676,6 +695,7 @@ function mountV1213CommsTasksBridgeRoutes(app, deps = {}) {
                 `SELECT * FROM samyak_v1213_tasks
                   WHERE LOWER(TRIM(owner_email)) = $1
                      OR LOWER(TRIM(assigned_by)) = $1
+                     OR $1 = ANY(co_owner_emails)
                      OR (is_recurring = TRUE AND target_role = 'BRANCH' AND LOWER(TRIM(branch)) = ANY($2::text[]))
                   ORDER BY CASE WHEN status='DONE' THEN 1 ELSE 0 END ASC,
                            CASE cadence WHEN 'DAILY' THEN 0 WHEN 'WEEKLY' THEN 1 ELSE 2 END ASC,
@@ -685,10 +705,10 @@ function mountV1213CommsTasksBridgeRoutes(app, deps = {}) {
               );
           rows = (q && q.rows ? q.rows : []).map(formatTaskRowV1213);
         } catch (_ePgFallback) {
-          rows = MEM_TASKS_V1213.filter((t) => isOrgLead || t.ownerEmail === em || t.assignedBy === em || (t.isRecurring && userBranchesLow.includes(cleanLow(t.branch)))).map(formatTaskRowV1213);
+          rows = MEM_TASKS_V1213.filter((t) => isOrgLead || t.ownerEmail === em || t.assignedBy === em || (Array.isArray(t.coOwnerEmails) && t.coOwnerEmails.includes(em)) || (t.isRecurring && userBranchesLow.includes(cleanLow(t.branch)))).map(formatTaskRowV1213);
         }
       } else {
-        rows = MEM_TASKS_V1213.filter((t) => isOrgLead || t.ownerEmail === em || t.assignedBy === em || (t.isRecurring && userBranchesLow.includes(cleanLow(t.branch)))).map(formatTaskRowV1213);
+        rows = MEM_TASKS_V1213.filter((t) => isOrgLead || t.ownerEmail === em || t.assignedBy === em || (Array.isArray(t.coOwnerEmails) && t.coOwnerEmails.includes(em)) || (t.isRecurring && userBranchesLow.includes(cleanLow(t.branch)))).map(formatTaskRowV1213);
       }
 
       const analytics = computeTaskAnalyticsV1213(rows);
@@ -828,7 +848,8 @@ function mountV1213CommsTasksBridgeRoutes(app, deps = {}) {
         }
         const userBranchesLowPatch = (Array.isArray(viewer && viewer.allowedBranches) ? viewer.allowedBranches : []).map(cleanLow).filter(Boolean);
         const isBranchRecurringMatch = Boolean(row.is_recurring && userBranchesLowPatch.includes(cleanLow(row.branch)));
-        if (!isOrgLead && normalizeSsoEmailV1213(row.owner_email) !== em && normalizeSsoEmailV1213(row.assigned_by) !== em && !isBranchRecurringMatch) {
+        const isCoOwnerMatch = Array.isArray(row.co_owner_emails) && row.co_owner_emails.map(cleanLow).includes(em);
+        if (!isOrgLead && normalizeSsoEmailV1213(row.owner_email) !== em && normalizeSsoEmailV1213(row.assigned_by) !== em && !isBranchRecurringMatch && !isCoOwnerMatch) {
           return res.status(403).json({ ok: false, whatFailed: 'Cannot update another staff member\'s task.', why: 'Tasks are private to their owner and manager.', howToFix: 'Update only your own tasks.' });
         }
         const updStatus = nextStatus || row.status;
@@ -844,12 +865,25 @@ function mountV1213CommsTasksBridgeRoutes(app, deps = {}) {
             RETURNING *`,
           [taskId, updStatus, updDue, updProj, updPrio, updComp, updSnooze]
         );
-        return res.status(200).json({ ok: true, task: formatTaskRowV1213(upd.rows[0]), message: `Updated ${taskId} (${updStatus}).` });
+        const updatedRow = formatTaskRowV1213(upd.rows[0]);
+        let syncedTicket = null;
+        if (typeof deps.onTaskStatusUpdatedV1219 === 'function' && (updatedRow.linkedTicketId || taskId.startsWith('TSK-TKT-'))) {
+          syncedTicket = await deps.onTaskStatusUpdatedV1219({
+            pool,
+            taskId,
+            linkedTicketId: updatedRow.linkedTicketId,
+            nextStatus: updatedRow.status,
+            resolutionNote: cleanStr(body.resolutionNote || body.notes || ''),
+            resolutionPhotoUrl: cleanStr(body.resolutionPhotoUrl || '')
+          }).catch(() => null);
+        }
+        return res.status(200).json({ ok: true, task: updatedRow, syncedTicket, message: `Updated ${taskId} (${updStatus}).` });
       } else {
         const idx = MEM_TASKS_V1213.findIndex((t) => t.taskId === taskId);
         if (idx === -1) return res.status(404).json({ ok: false, whatFailed: `Task ${taskId} not found.`, why: 'Unknown task ID.', howToFix: 'Refresh the Tasks list.' });
         const cur = MEM_TASKS_V1213[idx];
-        if (!isOrgLead && cur.ownerEmail !== em && cur.assignedBy !== em) {
+        const isCoOwnerMem = Array.isArray(cur.coOwnerEmails) && cur.coOwnerEmails.map(cleanLow).includes(em);
+        if (!isOrgLead && cur.ownerEmail !== em && cur.assignedBy !== em && !isCoOwnerMem) {
           return res.status(403).json({ ok: false, whatFailed: 'Cannot update another staff member\'s task.', why: 'Permission denied.', howToFix: 'Update only your own tasks.' });
         }
         if (nextStatus) cur.status = nextStatus;
@@ -858,7 +892,19 @@ function mountV1213CommsTasksBridgeRoutes(app, deps = {}) {
         if (body.priority) cur.priority = cleanStr(body.priority).toUpperCase();
         if (completedAt !== undefined) cur.completedAt = completedAt;
         if (snoozedUntil) cur.snoozedUntil = snoozedUntil;
-        return res.status(200).json({ ok: true, task: formatTaskRowV1213(cur), message: `Updated ${taskId} (${cur.status}).` });
+        const updatedRow = formatTaskRowV1213(cur);
+        let syncedTicket = null;
+        if (typeof deps.onTaskStatusUpdatedV1219 === 'function' && (updatedRow.linkedTicketId || taskId.startsWith('TSK-TKT-'))) {
+          syncedTicket = await deps.onTaskStatusUpdatedV1219({
+            pool: null,
+            taskId,
+            linkedTicketId: updatedRow.linkedTicketId,
+            nextStatus: updatedRow.status,
+            resolutionNote: cleanStr(body.resolutionNote || body.notes || ''),
+            resolutionPhotoUrl: cleanStr(body.resolutionPhotoUrl || '')
+          }).catch(() => null);
+        }
+        return res.status(200).json({ ok: true, task: updatedRow, syncedTicket, message: `Updated ${taskId} (${cur.status}).` });
       }
     } catch (err) {
       return res.status(500).json({ ok: false, whatFailed: 'Could not update task.', why: err.message, howToFix: 'Try clicking again.' });
@@ -876,5 +922,7 @@ module.exports = {
   buildContextScopedLocationKitV1213,
   computeTaskAnalyticsV1213,
   ensureV1213TasksTable,
+  upsertMemTaskV1213,
+  patchMemTaskV1213,
   mountV1213CommsTasksBridgeRoutes
 };
