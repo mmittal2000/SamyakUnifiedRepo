@@ -19172,6 +19172,84 @@ class SanityRunner:
             f"status={st_ui}, bytes={len(b_ui or b'')}",
         )
 
+    def run_gate_102c_v1133_view_as(self):
+        print("\n=== GATE 102C: v11.3.3 CMD-Only View As (Profile Dropdown, #smyk710AuthModal, RBAC 403 & P&L Isolation) ===")
+
+        # 102C.1 CMD gets 200 with 8 Quick Role Presets + searchable staff directory; non-CMD gets 403
+        st_dir, _, b_dir, ms_dir = self.http_get("/api/v1133/view-as/directory?realEmail=mmittal2000@gmail.com")
+        dj = json.loads(b_dir.decode("utf-8", errors="ignore")) if (st_dir == 200 and b_dir) else {}
+        preset_labels = [p.get("label") for p in (dj.get("presets") or [])]
+        req_presets = ["CMD (Self)", "Branch Counselor", "Faculty", "Branch Head", "HR (Rakesh)", "Accounts Team", "Sub-Admin", "Franchise Partner"]
+        presets_ok = all(lbl in preset_labels for lbl in req_presets)
+
+        non_cmd_403_ok = True
+        non_cmd_statuses = {}
+        for em in ("monikasain223@gmail.com", "gangwalkarishma59@gmail.com", "shital.shailendraw@gmail.com"):
+            try:
+                st_nc, _, _, _ = self.http_get(f"/api/v1133/view-as/directory?realEmail={em}&email={em}")
+            except urllib.error.HTTPError as he:
+                st_nc = he.code
+            non_cmd_statuses[em.split("@")[0]] = st_nc
+            if st_nc != 403:
+                non_cmd_403_ok = False
+        self.record(
+            "G102C-V1133-VIEW-AS",
+            "CMD-Only View As Directory (8 Presets + Staff Search = 200) & Strict 403 for Non-CMD",
+            st_dir == 200 and presets_ok and int(dj.get("totalStaff") or 0) >= 10 and non_cmd_403_ok,
+            f"cmd={st_dir}, presets={len(preset_labels)}, staff={dj.get('totalStaff')}, nonCmd={non_cmd_statuses}",
+            ms_dir,
+        )
+
+        # 102C.2 View As -> Counselor hides ADMIN & returns 403 on CMD P&L while Staff Coach returns 200; Exit restores CMD
+        st_prev, _, b_prev, ms_prev = self.http_post_json("/api/v1133/view-as/preview", {
+            "realEmail": "mmittal2000@gmail.com",
+            "targetEmail": "gangwalkarishma59@gmail.com",
+            "viewAsRole": "Counselor",
+        })
+        pj = json.loads(b_prev.decode("utf-8", errors="ignore")) if (st_prev == 200 and b_prev) else {}
+        try:
+            st_pnl_cns, _, _, _ = self.http_get("/api/v1150/cmd/dual-pnl?email=gangwalkarishma59@gmail.com&realEmail=mmittal2000@gmail.com&viewAsRole=Counselor")
+        except urllib.error.HTTPError as he:
+            st_pnl_cns = he.code
+        st_coach_cns, _, _, _ = self.http_get("/api/v1150/staff/growth-coach?email=gangwalkarishma59@gmail.com&realEmail=mmittal2000@gmail.com&viewAsRole=Counselor")
+        st_exit, _, b_exit, _ = self.http_post_json("/api/v1133/view-as/preview", {
+            "realEmail": "mmittal2000@gmail.com",
+            "exit": True,
+        })
+        ej = json.loads(b_exit.decode("utf-8", errors="ignore")) if (st_exit == 200 and b_exit) else {}
+        self.record(
+            "G102C-V1133-VIEW-AS",
+            "View As Counselor Hides ADMIN & CMD P&L (403) + Serves Coach (200); Exit Restores CMD",
+            st_prev == 200 and pj.get("isEffectiveCmd") is False and ("ADMIN" not in (pj.get("allowedTabs") or []))
+            and st_pnl_cns == 403 and st_coach_cns == 200
+            and st_exit == 200 and ej.get("isEffectiveCmd") is True and ("ADMIN" in (ej.get("allowedTabs") or [])),
+            f"preview={st_prev}/effCmd={pj.get('isEffectiveCmd')}, pnlCns={st_pnl_cns}, coachCns={st_coach_cns}, exit={st_exit}/effCmd={ej.get('isEffectiveCmd')}",
+            ms_prev,
+        )
+
+        # 102C.3 Live CDN bundles serve Profile Dropdown + #smyk710AuthModal View As + Top Banner + Muse sync
+        st_js, _, b_js, ms_js = self.http_get("/portal-cdn/v260/samyak-v700-apple-os.js?r=11343")
+        js_txt = b_js.decode("utf-8", errors="ignore") if b_js else ""
+        st_css, _, b_css, _ = self.http_get("/portal-cdn/v260/samyak-v1130-zen-focus.css?v=11343")
+        css_txt = b_css.decode("utf-8", errors="ignore") if b_css else ""
+        ui_ok = (
+            st_js == 200 and st_css == 200
+            and "CMD_VIEW_AS_PRESETS_V1133" in js_txt
+            and "smyk1133ViewAsTopBanner" in js_txt
+            and "applyViewAsV1133" in js_txt
+            and "exitViewAsV1133" in js_txt
+            and "buildViewAsWidgetHtmlV1133('AuthModal')" in js_txt
+            and "buildViewAsWidgetHtmlV1133('Profile')" in js_txt
+            and "#smyk1133ViewAsTopBanner.smyk1133-view-as-banner" in css_txt
+        )
+        self.record(
+            "G102C-V1133-VIEW-AS",
+            "Frontend View As Controls (#smyk710AuthModal, Profile Dropdown & Slim Top Banner) Live on CDN",
+            ui_ok,
+            f"js={st_js} ({len(b_js or b'')}B), css={st_css} ({len(b_css or b'')}B)",
+            ms_js,
+        )
+
     def run_gate_103b_v1134_voice_desk(self):
         print("\n=== GATE 103B: v11.3.4 Live 2-Way AI Counselor Phone Desk (End Call Toggle, Ruchita 24kHz Audio & Zero Clipping) ===")
 
@@ -19291,6 +19369,7 @@ def main():
     ap.add_argument("--gate99-only", action="store_true", help="Run Gate 99 (v11.0.1 Legal Letter Vault & Acknowledgment) live checks only")
     ap.add_argument("--gate102-only", action="store_true", help="Run Gate 102 (v11.3.0 Zen & Focus) live checks only")
     ap.add_argument("--gate102b-only", action="store_true", help="Run Gate 102B (v11.3.2 3-Mode Theme Engine & Right-Edge Chat) live checks only")
+    ap.add_argument("--gate102c-only", action="store_true", help="Run Gate 102C (v11.3.3 CMD-Only View As in Profile Dropdown & Auth Modal) live checks only")
     ap.add_argument("--gate103b-only", action="store_true", help="Run Gate 103B (v11.3.4 Live 2-Way AI Counselor Phone Desk) live checks only")
     ap.add_argument("--gate104-only", action="store_true", help="Run Gate 104 (v11.5.0 CMD Dual-Layer P&L, Staff Coach & Tunable Benchmarks) live checks only")
     ap.add_argument("--gate104b-only", action="store_true", help="Run Gate 104B (v11.4.5 Eye-Comfort & 4-Channel WATI Hub) live checks only")
@@ -19299,7 +19378,7 @@ def main():
     args = ap.parse_args()
 
     run_local = args.local or args.all
-    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate93_only) and (not args.gate94_only) and (not args.gate95_only) and (not args.gate96_only) and (not args.gate97_only) and (not args.gate98_only) and (not args.gate99_only) and (not args.gate102_only) and (not args.gate102b_only) and (not args.gate103b_only) and (not args.gate104_only) and (not args.gate104b_only) and (not args.gate105_only) and (not args.gate106_only)
+    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate93_only) and (not args.gate94_only) and (not args.gate95_only) and (not args.gate96_only) and (not args.gate97_only) and (not args.gate98_only) and (not args.gate99_only) and (not args.gate102_only) and (not args.gate102b_only) and (not args.gate102c_only) and (not args.gate103b_only) and (not args.gate104_only) and (not args.gate104b_only) and (not args.gate105_only) and (not args.gate106_only)
 
     runner = SanityRunner(base_url=args.url, work_dir=args.dir, fail_fast=args.fail_fast, max_request_timeout_s=args.max_timeout, parallel_workers=args.workers)
     if run_local:
@@ -19332,6 +19411,8 @@ def main():
         runner.run_gate_102_v1130_zen_focus()
     elif args.gate102b_only:
         runner.run_gate_102b_v1132_theme_engine()
+    elif args.gate102c_only:
+        runner.run_gate_102c_v1133_view_as()
     elif args.gate103b_only:
         runner.run_gate_103b_v1134_voice_desk()
     elif args.gate104_only:

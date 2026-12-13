@@ -314,9 +314,10 @@
     },
     getRoleContext: function () {
       try {
-        var u = (window.STATE && window.STATE.user) || window.__samyakCurrentUser || {};
-        var role = String(u.role || u.portalRole || '').toUpperCase();
-        var email = String(u.email || '').toLowerCase();
+        var st = window.STATE || {};
+        var u = (st.bootstrap && st.bootstrap.viewer) || st.viewer || st.user || window.__samyakCurrentUser || {};
+        var role = String(st.viewAsRole || u.role || u.portalRole || '').toUpperCase();
+        var email = String(st.previewEmail || u.email || st.email || '').toLowerCase();
         var allowedTabs = [];
         var navBtns = document.querySelectorAll('#smyk700TopNavBar [data-tab]');
         for (var i = 0; i < navBtns.length; i++) {

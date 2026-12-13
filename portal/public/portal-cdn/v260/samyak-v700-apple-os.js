@@ -959,10 +959,6 @@
         <button type="button" id="smyk910HdrActionsPill" class="smyk910-hdr-util-pill actions-pill" onclick="window.navV700('TASKS')" title="My Actions — Priority Items">
           <span>✓ Actions</span>${Number(window.__SMYK_LAST_ACTION_CNT_910__ || 0) > 0 ? `<span style="background:#E0569C;color:#fff;border-radius:999px;padding:1px 6px;font-size:10.5px;font-weight:800;">${Number(window.__SMYK_LAST_ACTION_CNT_910__)}</span>` : ''}
         </button>
-        ${(viewer.canUseViewAs && (STATE.previewEmail || STATE.viewAsRole)) ? `
-          <button type="button" class="smyk733-preview-chip" onclick="window.exitRolePreviewV733()" title="Exit temporary role preview">
-            👁️ ${esc(viewer.role || STATE.viewAsRole)} ✕
-          </button>` : ''}
         ${(() => {
           const curM = window.getThemeModeV1132 ? window.getThemeModeV1132() : 'day';
           const metaM = THEME_META_1132[curM] || THEME_META_1132.day;
@@ -983,9 +979,162 @@
     renderMenuPopoverV710(viewer, allAllowedIds);
     renderThemePopoverV712();
     renderRightEdgeDockV710();
+    renderViewAsTopBannerV1133();
   }
 
-  // v11.3.2 Profile Dropdown (MM Manish ▾) — Hosts 3-Mode Theme Picker, Auto Eye-Care after 7 PM IST, Comfort | Compact & Account Controls
+  // =========================================================================
+  // SAMYAK ONE PORTAL v11.3.3 — CMD-ONLY "VIEW AS" (ROLE / BRANCH / STAFF)
+  // Strictly visible & usable ONLY when real authenticated user is CMD
+  // (mmittal2000@gmail.com); completely hidden & 403-blocked for non-CMD.
+  // =========================================================================
+  const CMD_VIEW_AS_PRESETS_V1133 = [
+    { id: 'CMD_SELF', label: 'CMD (Self)', role: 'Superadmin', viewAsRole: '', email: 'mmittal2000@gmail.com', icon: '👑', branch: 'All Network Branches' },
+    { id: 'COUNSELOR', label: 'Branch Counselor', role: 'Counselor', viewAsRole: 'Counselor', email: 'gangwalkarishma59@gmail.com', icon: '🎯', branch: 'RJ - Jaipur - Vaishali Nagar' },
+    { id: 'FACULTY', label: 'Faculty', role: 'Faculty', viewAsRole: 'Faculty', email: 'mmittal2000@gmail.com', icon: '🎓', branch: 'RJ - Jaipur - Gopalpura' },
+    { id: 'BRANCH_HEAD', label: 'Branch Head', role: 'Branch-Manager', viewAsRole: 'Branch-Manager', email: 'mmittal2000@gmail.com', icon: '🏢', branch: 'RJ - Jaipur - Vaishali Nagar' },
+    { id: 'HR_RAKESH', label: 'HR (Rakesh)', role: 'HR-Head', viewAsRole: 'HR-Head', email: 'rklodi95@gmail.com', icon: '🪪', branch: 'Corporate Office (Sodala)' },
+    { id: 'ACCOUNTS', label: 'Accounts Team', role: 'Accounts', viewAsRole: 'Accounts', email: 'slsharma365@gmail.com', icon: '📒', branch: 'Corporate Office (Sodala)' },
+    { id: 'SUB_ADMIN', label: 'Sub-Admin', role: 'Sub-Admin', viewAsRole: 'Sub-Admin', email: 'monikasain223@gmail.com', icon: '🛡️', branch: 'Brand-Owned Network' },
+    { id: 'PARTNER', label: 'Franchise Partner', role: 'Partner', viewAsRole: 'Partner', email: 'shital.shailendraw@gmail.com', icon: '🤝', branch: 'MH - Ahmednagar - Savedi' }
+  ];
+
+  function isRealCmdV1133() {
+    const bs = STATE.bootstrap || {};
+    const v = bs.viewer || STATE.viewer || {};
+    const realEm = String(v.realEmail || STATE.realEmail || '').trim().toLowerCase();
+    return Boolean(realEm === 'mmittal2000@gmail.com' || v.isRealAuthCmd === true || v.canUseCmdViewAsV1133 === true);
+  }
+  window.isRealCmdV1133 = isRealCmdV1133;
+
+  let _cachedViewAsDirV1133 = null;
+  async function loadViewAsDirectoryV1133(force) {
+    if (!isRealCmdV1133()) return { presets: [], staffDirectory: [] };
+    if (_cachedViewAsDirV1133 && !force) return _cachedViewAsDirV1133;
+    try {
+      const r = await fetch('/api/v1133/view-as/directory?realEmail=' + encodeURIComponent(STATE.realEmail || 'mmittal2000@gmail.com'), {
+        headers: { 'x-samyak-real-user': STATE.realEmail || 'mmittal2000@gmail.com' }
+      }).then(x => x.ok ? x.json() : null).catch(() => null);
+      if (r && r.ok) {
+        _cachedViewAsDirV1133 = {
+          presets: Array.isArray(r.presets) && r.presets.length ? r.presets : CMD_VIEW_AS_PRESETS_V1133,
+          staffDirectory: Array.isArray(r.staffDirectory) ? r.staffDirectory : []
+        };
+        return _cachedViewAsDirV1133;
+      }
+    } catch (_eDir) {}
+    return { presets: CMD_VIEW_AS_PRESETS_V1133, staffDirectory: [] };
+  }
+  window.loadViewAsDirectoryV1133 = loadViewAsDirectoryV1133;
+
+  function renderViewAsTopBannerV1133() {
+    const existing = document.getElementById('smyk1133ViewAsTopBanner');
+    const isPreviewActive = Boolean(isRealCmdV1133() && (STATE.previewEmail || STATE.viewAsRole));
+    if (!isPreviewActive) {
+      if (existing) existing.remove();
+      if (document.body) document.body.classList.remove('smyk1133-has-view-as-banner');
+      return;
+    }
+    const bs = STATE.bootstrap || {};
+    const v = bs.viewer || STATE.viewer || {};
+    const roleLbl = STATE.viewAsLabel || (v.displayName && v.email !== 'mmittal2000@gmail.com'
+      ? `${v.role || STATE.viewAsRole || 'Preview'} · ${v.displayName}`
+      : (STATE.viewAsRole || v.role || 'Preview'));
+    const branchLbl = (Array.isArray(v.allowedBranches) && v.allowedBranches[0]) ? ` (${v.allowedBranches[0]})` : '';
+    const bar = existing || document.createElement('div');
+    bar.id = 'smyk1133ViewAsTopBanner';
+    bar.className = 'smyk1133-view-as-banner';
+    bar.setAttribute('role', 'status');
+    bar.setAttribute('aria-live', 'polite');
+    bar.innerHTML = `
+      <span class="smyk1133-va-banner-txt">👁️ <strong>Viewing as:</strong> ${esc(roleLbl)}${esc(branchLbl)}</span>
+      <button type="button" id="smyk1133ExitViewAsBtn" class="smyk1133-va-exit-btn" onclick="window.exitViewAsV1133()">Exit View As ×</button>
+    `;
+    if (!existing && document.body) {
+      document.body.appendChild(bar);
+    }
+    if (document.body) document.body.classList.add('smyk1133-has-view-as-banner');
+  }
+  window.renderViewAsTopBannerV1133 = renderViewAsTopBannerV1133;
+
+  function buildViewAsWidgetHtmlV1133(scopeId) {
+    if (!isRealCmdV1133()) return '';
+    const curEm = String(STATE.previewEmail || STATE.email || 'mmittal2000@gmail.com').toLowerCase();
+    const curRole = String(STATE.viewAsRole || '').toLowerCase();
+    const isSelf = !STATE.previewEmail && !STATE.viewAsRole;
+    return `
+      <div id="smyk1133${scopeId}ViewAs" class="smyk1133-va-box">
+        <div class="smyk1133-va-hdr">
+          <span class="smyk1133-va-title">👁️ View As Role / Staff / Partner</span>
+          ${!isSelf ? `<button type="button" class="smyk1133-va-mini-exit" onclick="window.exitViewAsV1133()">Exit ×</button>` : `<span class="smyk1133-va-cmd-tag">CMD Only</span>`}
+        </div>
+        <div class="smyk1133-va-presets-grid">
+          ${CMD_VIEW_AS_PRESETS_V1133.map(p => {
+            const active = p.id === 'CMD_SELF'
+              ? isSelf
+              : (curRole === String(p.viewAsRole || '').toLowerCase() && curEm === String(p.email || '').toLowerCase());
+            return `<button type="button" class="smyk1133-va-chip ${active ? 'active' : ''}" data-preset-id="${esc(p.id)}" onclick="window.applyViewAsV1133('${esc(p.email)}','${esc(p.viewAsRole)}','${esc(p.label)}')">${p.icon} ${esc(p.label)}</button>`;
+          }).join('')}
+        </div>
+        <div class="smyk1133-va-search-wrap">
+          <input type="search" id="smyk1133${scopeId}StaffSearch" class="smyk1133-va-search" placeholder="Search staff name, email or branch..." autocomplete="off" oninput="window.filterViewAsStaffPickerV1133('${scopeId}', this.value)" />
+          <div id="smyk1133${scopeId}StaffList" class="smyk1133-va-staff-list" data-scope="${scopeId}">
+            <div class="smyk1133-va-hint">Type a staff name, @gmail.com, or branch to preview...</div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  window.filterViewAsStaffPickerV1133 = async function (scopeId, queryStr) {
+    if (!isRealCmdV1133()) return;
+    const listEl = document.getElementById(`smyk1133${scopeId}StaffList`);
+    if (!listEl) return;
+    const q = String(queryStr || '').trim().toLowerCase();
+    const dir = await loadViewAsDirectoryV1133(false);
+    const items = (dir.staffDirectory || []).filter(u => {
+      if (!q) return true;
+      const hay = `${u.name || ''} ${u.email || ''} ${u.role || ''} ${u.branch || ''}`.toLowerCase();
+      return hay.includes(q);
+    }).slice(0, q ? 12 : 6);
+    if (!items.length) {
+      listEl.innerHTML = `<div class="smyk1133-va-hint">No matching staff/branch found for "${esc(queryStr)}".</div>`;
+      return;
+    }
+    listEl.innerHTML = items.map(u => `
+      <button type="button" class="smyk1133-va-staff-row" onclick="window.applyViewAsV1133('${esc(u.email)}','','${esc((u.name || u.email) + ' (' + (u.role || 'Staff') + ')')}')">
+        <div class="smyk1133-va-staff-main"><strong>${esc(u.name || u.email)}</strong> <span class="smyk1133-va-role-tag">${esc(u.role || 'Staff')}</span></div>
+        <div class="smyk1133-va-staff-sub">${esc(u.email)} · ${esc(u.branch || 'Scoped')}</div>
+      </button>
+    `).join('');
+  };
+
+  window.applyViewAsV1133 = async function (email, viewAsRole, label) {
+    if (!isRealCmdV1133()) {
+      toast('View As is strictly restricted to CMD (mmittal2000@gmail.com).', 'warn');
+      return { ok: false, status: 403 };
+    }
+    const targetEm = String(email || '').trim().toLowerCase();
+    const targetRole = String(viewAsRole || '').trim();
+    const isReset = !targetRole && (!targetEm || targetEm === 'mmittal2000@gmail.com');
+    STATE.viewAsLabel = isReset ? '' : (label || targetRole || targetEm);
+    const dd = document.getElementById('smyk1131ProfileDropdown');
+    if (dd) dd.remove();
+    const modal = document.getElementById('smyk710AuthModal');
+    if (modal) modal.remove();
+    // Clear cached views so CMD P&L/Admin data never bleeds into previewed role
+    if (STATE.cache && typeof STATE.cache === 'object') {
+      Object.keys(STATE.cache).forEach(k => delete STATE.cache[k]);
+    }
+    await window.switchPersonaV700(isReset ? 'mmittal2000@gmail.com' : (targetEm || 'mmittal2000@gmail.com'), isReset ? '' : targetRole);
+    renderViewAsTopBannerV1133();
+    return { ok: true, active: !isReset, label: STATE.viewAsLabel };
+  };
+
+  window.exitViewAsV1133 = async function () {
+    return window.applyViewAsV1133('mmittal2000@gmail.com', '', '');
+  };
+
+  // v11.3.3 Profile Dropdown (MM Manish ▾) — Hosts CMD-Only View As, 3-Mode Theme Picker, Auto Eye-Care after 7 PM IST, Comfort | Compact & Account Controls
   window.toggleProfileDropdownV1131 = function (ev) {
     if (ev && ev.stopPropagation) ev.stopPropagation();
     const existing = document.getElementById('smyk1131ProfileDropdown');
@@ -997,6 +1146,7 @@
     const curMode = window.getThemeModeV1132 ? window.getThemeModeV1132() : 'day';
     const auto7Pm = safeLsGet('smyk_auto_eyecare_7pm_ist', '0') === '1';
     const curDens = document.documentElement.getAttribute('data-zen-density') === 'compact' ? 'compact' : 'comfort';
+    const isCmd = isRealCmdV1133();
     const dd = document.createElement('div');
     dd.id = 'smyk1131ProfileDropdown';
     dd.className = 'smyk1131-profile-dropdown';
@@ -1006,6 +1156,7 @@
         <div style="font-weight:800;font-size:13.5px;">${esc(realDisp)}</div>
         <div style="font-size:11.5px;color:var(--text-secondary);">${esc(realEmShow)} · ${esc(viewer.role || 'Staff')}</div>
       </div>
+      ${isCmd ? `<div class="smyk1131-pd-section">${buildViewAsWidgetHtmlV1133('Profile')}</div>` : ''}
       <div class="smyk1131-pd-section">
         <div class="smyk1131-pd-lbl">Theme Mode</div>
         <div class="smyk1132-theme-seg" role="group" aria-label="Select Theme Mode">
@@ -1026,10 +1177,13 @@
         </div>
       </div>
       <div class="smyk1131-pd-section" style="border-top:1px solid var(--border-subtle);padding-top:8px;">
-        <button type="button" class="smyk1131-pd-btn" onclick="const d=document.getElementById('smyk1131ProfileDropdown');if(d)d.remove();window.openSsoAndOtpAuthModalV710(false)">👤 Account · Switch Role / Login</button>
+        <button type="button" class="smyk1131-pd-btn" onclick="const d=document.getElementById('smyk1131ProfileDropdown');if(d)d.remove();window.openSsoAndOtpAuthModalV710(false)">👤 Account · ${isCmd ? 'View As / Login' : 'Switch Login'}</button>
       </div>
     `;
     document.body.appendChild(dd);
+    if (isCmd) {
+      window.filterViewAsStaffPickerV1133('Profile', '');
+    }
     const closeFn = (e2) => {
       if (!dd.contains(e2.target) && !(e2.target && e2.target.closest && e2.target.closest('#smyk1131ProfileBtn'))) {
         dd.remove();
@@ -8035,9 +8189,10 @@ async function renderInfraStage(stage) {
     if (!vNow.isRealAuthCmd && (targetEm === 'mmittal2000@gmail.com' || /superadmin|cmd/i.test(String(viewAsRole || '')))) {
       return toast('Hierarchy Lock: Sub-Admins can only preview downward roles.', 'warn');
     }
-    if (!targetEm || targetEm === STATE.realEmail) {
+    if (!targetEm || (targetEm === STATE.realEmail && !viewAsRole)) {
       STATE.previewEmail = '';
       STATE.viewAsRole = '';
+      STATE.viewAsLabel = '';
       STATE.email = STATE.realEmail;
     } else {
       STATE.previewEmail = targetEm;
@@ -8052,6 +8207,17 @@ async function renderInfraStage(stage) {
     STATE.bootstrap = bs;
     if (gam) STATE.gamification = gam;
     const swV = (bs && bs.viewer) || {};
+    STATE.viewer = swV;
+    STATE.user = {
+      email: swV.email || STATE.email,
+      realEmail: swV.realEmail || STATE.realEmail,
+      role: swV.role || STATE.viewAsRole || 'Staff',
+      portalRole: swV.role || STATE.viewAsRole || 'Staff',
+      displayName: swV.displayName || '',
+      isEffectiveCmd: Boolean(swV.isEffectiveCmd),
+      canSeePnlAndCostFloors: Boolean(swV.canSeePnlAndCostFloors)
+    };
+    window.__samyakCurrentUser = STATE.user;
     const swFranOnly = Boolean(!swV.isEffectiveCmd && !swV.isCmd && !swV.isPartner && (swV.isFranchiseTeamMember || swV.isFranchiseTeam));
     if (swFranOnly) {
       STATE.activeTab = 'FRANCHISE';
@@ -8062,12 +8228,24 @@ async function renderInfraStage(stage) {
     }
     syncBodyModuleThemeV710();
     renderHeaderAndDock();
+    renderViewAsTopBannerV1133();
     await renderActiveStage();
-    toast(STATE.previewEmail ? `👁️ Previewing ${STATE.bootstrap.viewer.role} lens` : `✅ Returned to your Admin view`);
+    try {
+      window.dispatchEvent(new CustomEvent('samyak:view-as-changed', {
+        detail: {
+          active: Boolean(STATE.previewEmail || STATE.viewAsRole),
+          email: STATE.email,
+          viewAsRole: STATE.viewAsRole,
+          role: swV.role || '',
+          isEffectiveCmd: Boolean(swV.isEffectiveCmd)
+        }
+      }));
+    } catch (_eVa) {}
+    toast((STATE.previewEmail || STATE.viewAsRole) ? `👁️ Viewing as ${STATE.viewAsLabel || swV.role || STATE.viewAsRole}` : `✅ Exited View As — back to CMD view`);
   };
 
   window.exitRolePreviewV733 = async function () {
-    return window.switchPersonaV700(STATE.realEmail, '');
+    return window.exitViewAsV1133();
   };
 
   async function renderActiveStage() {
@@ -8156,14 +8334,15 @@ async function renderInfraStage(stage) {
     m.style.cssText = 'position:fixed;inset:0;z-index:100020;background:rgba(15,23,42,0.62);backdrop-filter:blur(10px);display:flex;align-items:center;justify-content:center;padding:16px;';
     const ssoUrl = (document.body && document.body.getAttribute('data-sso-auth-url')) || '';
     const curEm = STATE.hasSavedSession ? (STATE.realEmail || STATE.email) : '';
+    const showCmdViewAs = Boolean(!isMandatoryFreshGate && curEm && isRealCmdV1133());
     m.innerHTML = `
-      <div style="width:100%;max-width:460px;background:#fff;border-radius:24px;border:2px solid #cbd5e1;border-top:5px solid #2563eb;padding:24px;box-shadow:0 30px 70px rgba(15,23,42,0.35);">
+      <div style="width:100%;max-width:480px;max-height:90vh;overflow-y:auto;background:var(--bg-card,#fff);color:var(--text-primary,#0f172a);border-radius:24px;border:2px solid var(--border-subtle,#cbd5e1);border-top:5px solid #2563eb;padding:24px;box-shadow:0 30px 70px rgba(15,23,42,0.35);">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
           <div style="display:flex;align-items:center;gap:10px;">
             <img src="/favicon-32x32.png?v=710" width="32" height="32" style="border-radius:9px;" alt="Samyak" />
             <div>
-              <div style="font-size:18px;font-weight:900;color:#0f172a;">Sign in to Samyak One</div>
-              <div style="font-size:12px;color:#475569;">Authorized Staff, Faculty, Counselors & Partners</div>
+              <div style="font-size:18px;font-weight:900;color:var(--text-primary,#0f172a);">Sign in to Samyak One</div>
+              <div style="font-size:12px;color:var(--text-secondary,#475569);">Authorized Staff, Faculty, Counselors & Partners</div>
             </div>
           </div>
           ${isMandatoryFreshGate ? '' : `<button class="btn700 btn700-soft" style="padding:4px 10px;" onclick="document.getElementById('smyk710AuthModal').remove()">✕</button>`}
@@ -8172,6 +8351,7 @@ async function renderInfraStage(stage) {
           <span>Signed in: <strong>${esc(curEm)}</strong></span>
           <button class="btn700 btn700-rose" style="padding:3px 9px;font-size:11px;" onclick="window.signOutSamyakV710()">Sign Out</button>
         </div>` : ''}
+        ${showCmdViewAs ? `<div style="margin-bottom:14px;">${buildViewAsWidgetHtmlV1133('AuthModal')}</div>` : ''}
         <a href="${esc(ssoUrl || '/?login_sso=1')}" style="display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:13px 16px;border-radius:14px;border:2px solid #93c5fd;background:linear-gradient(180deg,#ffffff,#eff6ff);color:#0f172a;font-size:14.5px;font-weight:900;text-decoration:none;box-shadow:0 4px 0 #bfdbfe,0 10px 20px rgba(37,99,235,0.12);">
           ${GOOGLE_G_SVG}
           <span>Sign in with Google (1-Click SSO)</span>
@@ -8197,6 +8377,9 @@ async function renderInfraStage(stage) {
       </div>
     `;
     document.body.appendChild(m);
+    if (showCmdViewAs) {
+      window.filterViewAsStaffPickerV1133('AuthModal', '');
+    }
   };
 
   window.requestLoginOtpV710 = async function () {

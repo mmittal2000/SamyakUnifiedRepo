@@ -471,7 +471,7 @@ function classifyViewerAccessV700(rawEmail, overrideRole, rawRealEmail) {
   if (!isPartner && !isNewLeadsIvr && !tabSet.has('HISAB') && (hisabEntry || isAccounts || isAudit || isCmd || isSubAdmin || allowedBranches.length > 0)) {
     tabSet.add('HISAB');
   }
-  if (samyakV880.isHrAuthorized4PersonV880(email) && !safeOverrideRole) tabSet.add('HR'); else tabSet.delete('HR');
+  if ((samyakV880.isHrAuthorized4PersonV880(email) && !safeOverrideRole) || isHrHead) tabSet.add('HR'); else tabSet.delete('HR');
   const allowedTabs = CANONICAL_TOP_TABS_V700.map(t => t.id).filter(id => tabSet.has(id));
 
   const isEffectiveCmd = Boolean(isCmd && !safeOverrideRole);
@@ -491,6 +491,7 @@ function classifyViewerAccessV700(rawEmail, overrideRole, rawRealEmail) {
     realDisplayName: isRealAuthCmd ? 'Manish Mittal' : (realMatched ? cleanStr(realMatched.staffName).replace(/^[A-Z]{2,4}\s*-\s*/, '').replace(/\s*\(CMD\)/i, '') : realEmail.split('@')[0]),
     isRealAuthCmd,
     isRealAuthSubAdmin,
+    canUseCmdViewAsV1133: Boolean(isRealAuthCmd),
     canUseViewAs,
     viewAsAllowedRoles: isRealAuthCmd
       ? v760Engine.CANONICAL_14_ROLES_V760.map(r => r.code)
@@ -2906,6 +2907,150 @@ function mountV700Routes(app, getPool) {
       wishes: [],
       negativeReviews: dmData.negativeAndAllReviews || []
     }));
+  });
+
+  // =========================================================================
+  // v11.3.3: CMD-ONLY "VIEW AS" DIRECTORY & PREVIEW ENGINE (STRICT 403 LOCK)
+  // =========================================================================
+  const CMD_VIEW_AS_PRESETS_V1133 = [
+    { id: 'CMD_SELF', label: 'CMD (Self)', role: 'Superadmin', viewAsRole: '', email: 'mmittal2000@gmail.com', icon: '👑', branch: 'All Network Branches' },
+    { id: 'COUNSELOR', label: 'Branch Counselor', role: 'Counselor', viewAsRole: 'Counselor', email: 'gangwalkarishma59@gmail.com', icon: '🎯', branch: 'RJ - Jaipur - Vaishali Nagar' },
+    { id: 'FACULTY', label: 'Faculty', role: 'Faculty', viewAsRole: 'Faculty', email: 'mmittal2000@gmail.com', icon: '🎓', branch: 'RJ - Jaipur - Gopalpura' },
+    { id: 'BRANCH_HEAD', label: 'Branch Head', role: 'Branch-Manager', viewAsRole: 'Branch-Manager', email: 'mmittal2000@gmail.com', icon: '🏢', branch: 'RJ - Jaipur - Vaishali Nagar' },
+    { id: 'HR_RAKESH', label: 'HR (Rakesh)', role: 'HR-Head', viewAsRole: 'HR-Head', email: 'rklodi95@gmail.com', icon: '🪪', branch: 'RJ - Jaipur - Corporate Office (Sodala)' },
+    { id: 'ACCOUNTS', label: 'Accounts Team', role: 'Accounts', viewAsRole: 'Accounts', email: 'slsharma365@gmail.com', icon: '📒', branch: 'RJ - Jaipur - Corporate Office (Sodala)' },
+    { id: 'SUB_ADMIN', label: 'Sub-Admin', role: 'Sub-Admin', viewAsRole: 'Sub-Admin', email: 'monikasain223@gmail.com', icon: '🛡️', branch: 'Brand-Owned Network' },
+    { id: 'PARTNER', label: 'Franchise Partner', role: 'Partner', viewAsRole: 'Partner', email: 'shital.shailendraw@gmail.com', icon: '🤝', branch: 'MH - Ahmednagar - Savedi' }
+  ];
+
+  function resolveStrictRealCmdEmailV1133(req) {
+    const q = (req && req.query) || {};
+    const b = (req && req.body) || {};
+    const h = (req && req.headers) || {};
+    const realEm = cleanLow(
+      q.realEmail || b.realEmail || h['x-samyak-real-user'] ||
+      q.email || b.email || h['x-samyak-user'] || ''
+    );
+    return {
+      realEmail: realEm,
+      isStrictCmd: realEm === 'mmittal2000@gmail.com'
+    };
+  }
+
+  app.get('/api/v1133/view-as/directory', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const auth = resolveStrictRealCmdEmailV1133(req);
+    if (!auth.isStrictCmd) {
+      return res.status(403).json({
+        ok: false,
+        error: 'Forbidden: View As is strictly restricted to CMD (mmittal2000@gmail.com).'
+      });
+    }
+    const qStr = cleanLow((req.query && req.query.q) || '');
+    const limit = Math.min(250, Math.max(10, Number((req.query && req.query.limit) || 120)));
+    const byEmail = new Map();
+
+    // 1. Seeded Portal_Access users
+    const seedUsers = Array.isArray(seedAccessV445.users) ? seedAccessV445.users : [];
+    for (const u of seedUsers) {
+      const em = cleanLow(u && u.email);
+      if (!em || !em.includes('@')) continue;
+      if (u.active === false) continue;
+      const branches = normalizeMultiAllowedBranchesV1053(u.allowedBranches || u.branches || []);
+      byEmail.set(em, {
+        email: em,
+        name: cleanStr(u.staffName || em.split('@')[0]),
+        role: cleanStr(u.role || 'Staff'),
+        branch: branches[0] || (u.canViewAllBranches ? 'All Network Branches' : 'Branch Scoped'),
+        branches,
+        source: 'Portal_Access'
+      });
+    }
+
+    // 2. Live PostgreSQL _HR_Staff_Master / samyak_staff_users_v734 enrichment (non-blocking)
+    const poolDir = typeof getPool === 'function' ? getPool() : null;
+    if (poolDir) {
+      try {
+        const sqlRes = await poolDir.query(
+          `SELECT email, staff_name, role, allowed_branches, active FROM samyak_staff_users_v734 WHERE COALESCE(active, TRUE) = TRUE ORDER BY staff_name ASC LIMIT 300`
+        );
+        for (const r of (sqlRes.rows || [])) {
+          const em = cleanLow(r.email);
+          if (!em || !em.includes('@')) continue;
+          const brList = Array.isArray(r.allowed_branches)
+            ? r.allowed_branches
+            : (typeof r.allowed_branches === 'string' && r.allowed_branches.trim().startsWith('[')
+              ? (() => { try { return JSON.parse(r.allowed_branches); } catch (_e) { return [r.allowed_branches]; } })()
+              : (r.allowed_branches ? [String(r.allowed_branches)] : []));
+          const normBr = normalizeMultiAllowedBranchesV1053(brList);
+          const prev = byEmail.get(em) || {};
+          byEmail.set(em, {
+            email: em,
+            name: cleanStr(r.staff_name || prev.name || em.split('@')[0]),
+            role: cleanStr(r.role || prev.role || 'Staff'),
+            branch: normBr[0] || prev.branch || 'Branch Scoped',
+            branches: normBr.length ? normBr : (prev.branches || []),
+            source: '_HR_Staff_Master'
+          });
+        }
+      } catch (_eSql) {}
+    }
+
+    let staffDirectory = Array.from(byEmail.values());
+    if (qStr) {
+      staffDirectory = staffDirectory.filter((it) => {
+        const hay = `${it.name} ${it.email} ${it.role} ${it.branch} ${(it.branches || []).join(' ')}`.toLowerCase();
+        return hay.includes(qStr);
+      });
+    }
+    staffDirectory.sort((a, b) => a.name.localeCompare(b.name));
+
+    return res.status(200).json({
+      ok: true,
+      version: 'v11.3.3',
+      cmdOnly: true,
+      presets: CMD_VIEW_AS_PRESETS_V1133,
+      totalStaff: staffDirectory.length,
+      staffDirectory: staffDirectory.slice(0, limit)
+    });
+  });
+
+  app.post('/api/v1133/view-as/preview', express.json(), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const auth = resolveStrictRealCmdEmailV1133(req);
+    if (!auth.isStrictCmd) {
+      return res.status(403).json({
+        ok: false,
+        error: 'Forbidden: Only CMD (mmittal2000@gmail.com) may invoke View As preview.'
+      });
+    }
+    const b = req.body || {};
+    const exitPreview = Boolean(b.exit || b.reset || cleanLow(b.presetId) === 'cmd_self');
+    const targetEmail = exitPreview ? 'mmittal2000@gmail.com' : cleanLow(b.targetEmail || b.email || 'mmittal2000@gmail.com');
+    const viewAsRole = exitPreview ? '' : cleanStr(b.viewAsRole || '');
+    const poolPrev = typeof getPool === 'function' ? getPool() : null;
+    const viewer = await enrichViewerFromStaffUsersSqlV734(
+      poolPrev,
+      classifyViewerAccessV700(targetEmail, viewAsRole, 'mmittal2000@gmail.com')
+    );
+    const isActivePreview = Boolean(!exitPreview && (viewAsRole || targetEmail !== 'mmittal2000@gmail.com'));
+    return res.status(200).json({
+      ok: true,
+      version: 'v11.3.3',
+      active: isActivePreview,
+      realEmail: 'mmittal2000@gmail.com',
+      targetEmail: viewer.email,
+      viewAsRole,
+      displayName: viewer.displayName,
+      role: viewer.role,
+      primaryBranch: (viewer.allowedBranches && viewer.allowedBranches[0]) || (viewer.canViewAllBranches ? 'All Network Branches' : 'Branch Scoped'),
+      allowedTabs: viewer.allowedTabs || [],
+      isEffectiveCmd: Boolean(viewer.isEffectiveCmd),
+      canSeePnlAndCostFloors: Boolean(viewer.canSeePnlAndCostFloors),
+      canSeeSalaryFigures: Boolean(viewer.canSeeSalaryFigures),
+      isPartner: Boolean(viewer.isPartner),
+      viewer
+    });
   });
 
   app.get('/api/v70/bootstrap', async (req, res) => {
