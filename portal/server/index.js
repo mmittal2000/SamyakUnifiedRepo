@@ -116,6 +116,7 @@ const samyakV1090Academics = require('./samyak_v1090_academic_intelligence_net_w
 const samyakV1110Brain = require('./samyak_v1110_samyak_brain_mv_engine');
 const samyakV1180Alumni = require('./samyak_v1180_alumni_placements_career_buddy_engine');
 const samyakV1190Voc = require('./samyak_v1190_brand_owned_student_voc_engine');
+const samyakV1200Joyful = require('./samyak_v1200_joyful_os_branch_audit_engine');
 const samyakV1150DualPnl = require('./samyak_v1150_dual_pnl_coach_engine');
 const samyakV1170Accountability = require('./samyak_v1170_accountability_antibluff_trends_engine');
 const samyakV1138ZeroTrustDr = require('./samyak_v1138_zero_trust_breakglass_dr_engine');
@@ -837,6 +838,7 @@ samyakV1170Accountability.mountV1170AccountabilityTrendsRoutes(app, { getPool: (
 samyakV1110Brain.mountV1110SamyakBrainRoutes(app, { getPool: () => pool, samyakV700 });
 samyakV1180Alumni.mountV1180AlumniPlacementsRoutes(app, { getPool: () => pool, samyakV700 });
 samyakV1190Voc.mountV1190StudentVocRoutes(app, { getPool: () => pool, samyakV700 });
+samyakV1200Joyful.mountV1200JoyfulOsRoutes(app, { getPool: () => pool, samyakV700 });
 samyakV1138ZeroTrustDr.mountV1138ZeroTrustDrRoutes(app, () => pool, { samyakV1098Rules });
 if (V1057_MODULES_ENABLED) {
   samyakV10777Chat.mountV10777WhatsappChatInboxRoutes(app, { getPool: () => pool, samyakV700, samyakV1050: samyakV1050Engine });
@@ -893,6 +895,7 @@ const httpServer = app.listen(PORT, HOST, () => {
       .then(() => samyakV1110Brain.ensureV1110SamyakBrainMaterializedViews(pool).catch(err => console.warn('[v11.1.0 Samyak Brain MV warn]', err.message)))
       .then(() => samyakV1180Alumni.ensureV1180AlumniPlacementTables(pool).catch(err => console.warn('[v11.8.0 Alumni Tables warn]', err.message)))
       .then(() => samyakV1190Voc.ensureV1190StudentVocTables(pool).catch(err => console.warn('[v11.9.0 Student VoC Tables warn]', err.message)))
+      .then(() => samyakV1200Joyful.ensureV1200JoyfulOsTables(pool).catch(err => console.warn('[v12.0.0 Joyful OS Tables warn]', err.message)))
       .then(() => Promise.all([
         pool.query(`ALTER TABLE IF EXISTS franchise_b2b_leads_v854 ADD COLUMN IF NOT EXISTS is_canary BOOLEAN NOT NULL DEFAULT FALSE`).catch(() => {}),
         pool.query(`ALTER TABLE IF EXISTS leads_crm ADD COLUMN IF NOT EXISTS is_canary BOOLEAN NOT NULL DEFAULT FALSE`).catch(() => {}),

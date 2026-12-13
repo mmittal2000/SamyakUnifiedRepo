@@ -3564,10 +3564,11 @@ ${HEAD_ANTI_FLICKER_V532}
 <meta name="samyak-v871-counselor-qr" content="/portal-cdn/v260/samyak-v871-counselor-razorpay-bo.js?v=9700&b=9998" />
 <meta name="samyak-v880-unified-bundle" content="/portal-cdn/v260/samyak-v880-unified-care-videos-sims.js?v=9700&b=9998" />
 <script defer src="/portal-cdn/v260/samyak-v860-accounting-nav-emi.js?v=9700&b=9998&r=10640"></script>
-<script defer src="/portal-cdn/v260/samyak_muse_companion_v1080.js?v=11100&b=9998"></script>
+<script defer src="/portal-cdn/v260/samyak_muse_companion_v1080.js?v=12000&b=9998"></script>
 <script defer src="/portal-cdn/v260/samyak-v1110-samyak-brain-ui.js?v=11100&b=9998"></script>
 <script defer src="/portal-cdn/v260/samyak-v1180-alumni-placements-hub.js?v=11800&b=9998"></script>
 <script defer src="/portal-cdn/v260/samyak-v1190-student-voc-dashboard.js?v=11900&b=9998"></script>
+<script defer src="/portal-cdn/v260/samyak-v1200-joyful-os-cmdk-audit.js?v=12000&b=9998"></script>
 <script defer src="/portal-cdn/v260/samyak-v1098-rules-control-center.js?v=10980&b=9998"></script>
 <script defer src="/portal-cdn/v260/samyak_presence_kiosk_v1095.js?v=10950&b=9998"></script>
 <script defer src="/portal-cdn/v260/samyak-v1100-hr-suite.js?v=11000&b=9998"></script>

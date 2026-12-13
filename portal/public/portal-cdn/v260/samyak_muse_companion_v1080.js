@@ -1728,7 +1728,11 @@
           '<span>☀️ Today\'s Guide (' + getIstDateKey() + ')</span>' +
           '<span style="color:#10B981;">' + doneCnt + '/' + items.length + ' (' + pct + '%)</span>' +
         '</div>' +
-        '<div style="height:6px;border-radius:999px;background:#E2DFD9;overflow:hidden;"><div style="height:100%;width:' + pct + '%;background:#10B981;transition:width .25s;"></div></div>';
+        '<div style="height:6px;border-radius:999px;background:#E2DFD9;overflow:hidden;"><div style="height:100%;width:' + pct + '%;background:#10B981;transition:width .25s;"></div></div>' +
+        '<div id="smyk1200MuseWrapUpCard" style="margin-top:8px;padding:10px 12px;border-radius:12px;border:1px solid rgba(109,93,251,0.28);background:rgba(109,93,251,0.08);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">' +
+          '<div><div style="font-weight:800;font-size:12.5px;">🌇 6:30 PM IST Shift-End Wrap-Up (30s)</div><div style="font-size:11px;opacity:0.8;">Calls done, follow-ups left &amp; collections today — 1 click to close day</div></div>' +
+          '<button type="button" class="smyk-muse1080-cta" onclick="if(window.openShiftWrapUpModalV1200)window.openShiftWrapUpModalV1200()">Close Day →</button>' +
+        '</div>';
       for (var t = 0; t < items.length; t++) {
         var it = items[t];
         th +=

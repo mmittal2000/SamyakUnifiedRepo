@@ -19802,6 +19802,66 @@ class SanityRunner:
             ms_dc,
         )
 
+    def run_gate_116_v1200_joyful_os_audit(self):
+        print("\n=== GATE 116: v12.0.0 Joyful Staff OS (Universal ⌘K, My-Day Wrap-Up & 56-Point Mobile Branch Audit) ===")
+
+        # 116.1 Status + 56-Point Branch Audit Checklist exact 5 sections (11+6+19+14+6 = 56)
+        st_s, _, b_s, ms_s = self.http_get("/api/v1200/status")
+        sj = json.loads(b_s.decode("utf-8", errors="ignore")) if (st_s == 200 and b_s) else {}
+        st_c, _, b_c, _ = self.http_get("/api/v1200/branch-audit/checklist")
+        cj = json.loads(b_c.decode("utf-8", errors="ignore")) if (st_c == 200 and b_c) else {}
+        sec_cnts = [int(s.get("count") or len(s.get("points") or [])) for s in (cj.get("sections") or [])]
+        ok_1 = st_s == 200 and int(sj.get("branchAuditTotalPoints") or 0) == 56 and st_c == 200 and sec_cnts == [11, 6, 19, 14, 6]
+        self.record(
+            "G116-V1200-JOYFUL-OS",
+            "v12.0.0 Joyful OS Live With Exact 56-Point Branch Audit (11+6+19+14+6)",
+            ok_1,
+            f"status={st_s}, checklist={st_c}, sectionCounts={sec_cnts}",
+            ms_s,
+        )
+
+        # 116.2 Universal ⌘K Action Routing + Strict RBAC (CMD sees dual_pnl; Counselor/Partner excluded)
+        st_kc, _, b_kc, ms_k = self.http_get("/api/v1200/cmdk/catalog?email=mmittal2000@gmail.com&realEmail=mmittal2000@gmail.com")
+        kcj = json.loads(b_kc.decode("utf-8", errors="ignore")) if (st_kc == 200 and b_kc) else {}
+        st_kp, _, b_kp, _ = self.http_get("/api/v1200/cmdk/catalog?email=shital.shailendraw@gmail.com&realEmail=shital.shailendraw@gmail.com")
+        kpj = json.loads(b_kp.decode("utf-8", errors="ignore")) if (st_kp == 200 and b_kp) else {}
+        cmd_ids = [a.get("id") for a in (kcj.get("actions") or [])]
+        prt_ids = [a.get("id") for a in (kpj.get("actions") or [])]
+        ok_2 = (
+            st_kc == 200 and "branch_audit" in cmd_ids and "dual_pnl" in cmd_ids and "asset_inventory" in cmd_ids
+            and st_kp == 200 and "dual_pnl" not in prt_ids and "accountability_trends" not in prt_ids
+        )
+        self.record(
+            "G116-V1200-JOYFUL-OS",
+            "Universal ⌘K Catalog Enforces Full CMD Actions & Strict Partner/Counselor RBAC Exclusion",
+            ok_2,
+            f"cmdActions={len(cmd_ids)}, partnerActions={len(prt_ids)}",
+            ms_k,
+        )
+
+        # 116.3 My-Day Cockpit + Counselor 403 on Branch Audit Submit + Live CDN Bundle
+        st_md, _, b_md, ms_m = self.http_get("/api/v1200/my-day?email=mmittal2000@gmail.com&realEmail=mmittal2000@gmail.com")
+        mdj = json.loads(b_md.decode("utf-8", errors="ignore")) if (st_md == 200 and b_md) else {}
+        try:
+            st_a403, _, _, _ = self.http_post_json("/api/v1200/branch-audit/submit", {
+                "email": "gangwalkarishma59@gmail.com", "branch_code": "RJ - Jaipur - Gopalpura", "items": []
+            })
+        except urllib.error.HTTPError as e403:
+            st_a403 = e403.code
+        st_ui, _, b_ui, _ = self.http_get("/portal-cdn/v260/samyak-v1200-joyful-os-cmdk-audit.js?v=12000&b=9998")
+        ok_3 = (
+            st_md == 200 and mdj.get("ok") is True and len(mdj.get("data_completeness_pills") or []) == 3
+            and st_a403 == 403
+            and st_ui == 200 and b"openBranchAudit56StudioV1200" in (b_ui or b"")
+        )
+        self.record(
+            "G116-V1200-JOYFUL-OS",
+            "My-Day Cockpit, Buried Gems, Branch Audit 403 Guard & v12.0.0 Frontend Bundle Live",
+            ok_3,
+            f"myDay={st_md}, auditCounselor={st_a403}, uiJs={st_ui} ({len(b_ui or b'')}B)",
+            ms_m,
+        )
+
     def print_summary_and_exit(self):
         total = len(self.results)
         passed = sum(1 for r in self.results if r["ok"])
@@ -19860,10 +19920,11 @@ def main():
     ap.add_argument("--gate112-only", action="store_true", help="Run Gate 112 (v11.1.0 Samyak Brain 4 PG MVs, Role 3+3 Brief, Muse Q&A & Live UI Fixes) live checks only")
     ap.add_argument("--gate114-only", action="store_true", help="Run Gate 114 (v11.8.0 Mobile-First Alumni, Career Health, AI Mock Interviews & Placements) live checks only")
     ap.add_argument("--gate115-only", action="store_true", help="Run Gate 115 (v11.9.0 Brand-Owned Student Milestone Pulses & Consolidated VoC) live checks only")
+    ap.add_argument("--gate116-only", action="store_true", help="Run Gate 116 (v12.0.0 Joyful Staff OS, Universal Cmd+K & 56-Point Branch Audit) live checks only")
     args = ap.parse_args()
 
     run_local = args.local or args.all
-    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate93_only) and (not args.gate94_only) and (not args.gate95_only) and (not args.gate96_only) and (not args.gate97_only) and (not args.gate98_only) and (not args.gate99_only) and (not args.gate102_only) and (not args.gate102b_only) and (not args.gate102c_only) and (not args.gate103b_only) and (not args.gate104_only) and (not args.gate104b_only) and (not args.gate105_only) and (not args.gate106_only) and (not args.gate108_only) and (not args.gate109_only) and (not args.gate110_only) and (not args.gate111_only) and (not args.gate112_only) and (not args.gate114_only) and (not args.gate115_only)
+    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate93_only) and (not args.gate94_only) and (not args.gate95_only) and (not args.gate96_only) and (not args.gate97_only) and (not args.gate98_only) and (not args.gate99_only) and (not args.gate102_only) and (not args.gate102b_only) and (not args.gate102c_only) and (not args.gate103b_only) and (not args.gate104_only) and (not args.gate104b_only) and (not args.gate105_only) and (not args.gate106_only) and (not args.gate108_only) and (not args.gate109_only) and (not args.gate110_only) and (not args.gate111_only) and (not args.gate112_only) and (not args.gate114_only) and (not args.gate115_only) and (not args.gate116_only)
 
     runner = SanityRunner(base_url=args.url, work_dir=args.dir, fail_fast=args.fail_fast, max_request_timeout_s=args.max_timeout, parallel_workers=args.workers)
     if run_local:
@@ -19922,6 +19983,8 @@ def main():
         runner.run_gate_114_v1180_alumni_placements()
     elif args.gate115_only:
         runner.run_gate_115_v1190_student_voc()
+    elif args.gate116_only:
+        runner.run_gate_116_v1200_joyful_os_audit()
     elif run_live:
         runner.run_live_checks(save_baseline=args.save_baseline, check_baseline=args.check_baseline)
     runner.print_summary_and_exit()
