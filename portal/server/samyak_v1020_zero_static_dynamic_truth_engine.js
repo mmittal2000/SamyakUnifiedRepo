@@ -1325,20 +1325,23 @@ function harmonizePayloadV1020(p, req, body, snap, deps = {}) {
       fr.liveSource = 'LIVE_POSTGRES_CANONICAL_V1212';
     }
 
-    // v12.1.2: Also rebuild Top-50 Overall All-India Leaderboard from 100% live canonical PG data!
+    // v12.1.2 + v12.1.23 (Gate 138E Hard Privacy Firewall): Rebuild Top-50 Overall All-India Leaderboard from 100% live canonical PG data
+    // while strictly redacting HO-only segmentTag & other centers' collectedRs for non-CMD/non-SubAdmin roles!
     if (Array.isArray(bm.top50Overall) && hasLiveFormsLedger) {
       const gbpIdxTop = (deps.samyakV700 && deps.samyakV700.BRANCH_GBP_INDEX_V700) || {};
+      const myAllowedTop12123 = new Set(((viewer && viewer.allowedBranches) || []).map(b => cleanLow(b)));
       bm.top50Overall = Array.from(activeWin.byBranch.values())
         .filter(x => x && (x.amtRs > 0 || x.admCount > 0 || x.dueCount > 0))
         .sort((a, b) => b.amtRs - a.amtRs || a.branch.localeCompare(b.branch))
         .slice(0, 50)
         .map((item, idx) => {
           const gbp = gbpIdxTop[item.branch] || null;
+          const canSeeRowMoney = Boolean(isEffectiveCmd || isSubAdmin || (isPartner && myAllowedTop12123.has(cleanLow(item.branch))));
           return {
             overallRank: idx + 1,
             branch: item.branch,
-            segmentTag: isPartner ? 'Samyak All-India Network' : (item.isBrandOwned ? 'Brand-Owned' : 'Franchise'),
-            collectedRs: item.amtRs,
+            segmentTag: (isEffectiveCmd || isSubAdmin) ? (item.isBrandOwned ? 'Brand-Owned' : 'Franchise') : 'Samyak Center',
+            collectedRs: canSeeRowMoney ? item.amtRs : null,
             admCount: item.admCount,
             dueCount: item.dueCount,
             incentiveRs: 0,

@@ -21849,7 +21849,15 @@ class SanityRunner:
             jp = json.loads(raw_p.decode("utf-8", errors="replace")) if sc_p == 200 else {}
             ps = jp.get("student") or {}
             cl = s.get("canonicalLedger") or {}
-            if sc_p != 200 or int(ps.get("totalFeeRs") or -1) != int(cl.get("totalFeeRs") or -2) or int(ps.get("paidFeeRs") or -1) != int(cl.get("feesPaidRs") or -2) or int(ps.get("balanceDueRs") or -1) != int(cl.get("balanceDueRs") or -2):
+            def _num(d, k, fb):
+                v = d.get(k)
+                return int(v) if v is not None else fb
+            if (
+                sc_p != 200
+                or _num(ps, "totalFeeRs", -1) != _num(cl, "totalFeeRs", -2)
+                or _num(ps, "paidFeeRs", -1) != _num(cl, "feesPaidRs", -2)
+                or _num(ps, "balanceDueRs", -1) != _num(cl, "balanceDueRs", -2)
+            ):
                 ten_mismatches.append(f"{eid}:{sc_p}")
         outbox = ((jhp.get("syncWorker") or {}).get("outbox") or {})
         c3_ok = (

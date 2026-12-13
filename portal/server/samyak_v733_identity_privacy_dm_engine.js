@@ -227,9 +227,11 @@ function redactFinancialsFromBootstrapV733(bootPayload, viewer) {
 
   // 3. PARTNERS (Arpita, Mamta, Single-Center Partners): Strictly Own Center(s) ONLY — strip all other 49 centers' collectedRs!
   // v12.1.23 (Gate 138E Hard Privacy Firewall): Strip HO-only terminology, internal partner names, and full Brand-Owned center lists from ALL non-CMD/non-SubAdmin payloads!
-  const ownBoAllowedV12123 = (out.viewer && Array.isArray(out.viewer.brandOwnedBranchesAllowedV871))
+  const rawBoAllowedV12123 = (out.viewer && Array.isArray(out.viewer.brandOwnedBranchesAllowedV871))
     ? out.viewer.brandOwnedBranchesAllowedV871.slice()
     : [];
+  // Never dump the full 27-36 center Brand-Owned list to non-CMD/non-SubAdmin multi-branch roles (e.g. Accounts/Due)
+  const ownBoAllowedV12123 = rawBoAllowedV12123.length <= 5 ? rawBoAllowedV12123 : [];
   if (out.viewer) {
     delete out.viewer.isArpita;
   }
