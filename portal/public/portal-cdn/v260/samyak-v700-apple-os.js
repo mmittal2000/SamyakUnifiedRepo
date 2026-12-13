@@ -1058,6 +1058,14 @@
     STATE.menuOpen = false;
     const pop = document.getElementById('smyk710MenuDrawer');
     if (pop) pop.remove();
+    if (itemId === 'CMD_ACCOUNTABILITY_TRENDS') {
+      if (typeof window.openCmdAccountabilityTrendsV1170 === 'function') window.openCmdAccountabilityTrendsV1170('WEEKLY');
+      return;
+    }
+    if (itemId === 'MY_TASKS_STREAK') {
+      if (typeof window.openMyTasksStreakV1170 === 'function') window.openMyTasksStreakV1170();
+      return;
+    }
     if (itemId === 'CMD_DUAL_PNL') {
       if (typeof window.openCmdDualLayerPnlV1150 === 'function') window.openCmdDualLayerPnlV1150();
       return;
@@ -1136,6 +1144,8 @@
     const effEmMenu = String(STATE.previewEmail || (viewer && viewer.email) || STATE.email || '').trim().toLowerCase();
     const showMmMenu = !viewer.isPartner && ['mmittal2000@gmail.com','m.mittal2000@gmail.com','manish.mittal@samyakinfotech.com','vault.admin@samyakinfotech.com','vault.admin@samyakportal.com','slsharma365@gmail.com','khanmdzahid@gmail.com','rklodi95@gmail.com'].includes(effEmMenu);
     const items = [
+      { id: 'CMD_ACCOUNTABILITY_TRENDS', icon: '🎯', title: 'Staff Accountability & Trends', sub: 'Weekly/Monthly/Quarterly/6M/Annual Rollups & Anti-Bluff Evidence', color: '#E0569C', show: Boolean(viewer.isEffectiveCmd || viewer.isSubAdmin || ['mmittal2000@gmail.com','monikasain223@gmail.com','smilewithmahak@gmail.com','rklodi95@gmail.com','slsharma365@gmail.com'].includes(effEmMenu)) },
+      { id: 'MY_TASKS_STREAK',        icon: '✅', title: 'My Tasks & Daily Streak', sub: 'Your assigned SLA tasks, proof logs & personal streak', color: '#059669', show: !viewer.isPartner },
       { id: 'CMD_DUAL_PNL',           icon: '📊', title: 'Branch P&L & Common Cost Optimizer', sub: 'CMD-Only Dual-Layer Absolute Profit vs HQ Overhead & Benchmarks', color: '#6D5DFB', show: Boolean(viewer.isEffectiveCmd || effEmMenu === 'mmittal2000@gmail.com') },
       { id: 'GROWTH_COACH',           icon: '🌟', title: 'My Growth & Incentives Coach', sub: 'Live Tier Ring, Next Milestone Calculator & 3 Action Nudges', color: '#10B981', show: !viewer.isPartner },
       { id: 'EYE_COMFORT_DARK',       icon: '🌙', title: '12-Hour Eye-Comfort Dark Mode', sub: 'Toggle warm charcoal dark mode (#16171B) saved to device', color: '#3F3F46', show: true },

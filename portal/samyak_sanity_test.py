@@ -17326,6 +17326,7 @@ class SanityRunner:
                 self.run_gate_102_v1130_zen_focus()
                 self.run_gate_102b_v1132_theme_engine()
                 self.run_gate_104_v1150_dual_pnl_coach()
+                self.run_gate_106_v1170_accountability_trends()
                 self.run_gate_104b_v1145()
                 self.run_gate_105_v1160()
                 self.run_gate_96_v1099()
@@ -18503,6 +18504,70 @@ class SanityRunner:
         except Exception as e104:
             self.record("G104-V1150-DUAL-PNL-COACH", "Gate 104 v11.5.0 Suite", False, str(e104))
 
+    def run_gate_106_v1170_accountability_trends(self):
+        print("\n=== GATE 106: Samyak v11.7.0 Staff Accountability, Anti-Bluff Detector & 5-Horizon Trends ===")
+        try:
+            t1 = time.time()
+            st_s, _, bs, _ = self.http_get("/api/v117/status")
+            sj = json.loads(bs.decode("utf-8", errors="ignore")) if (st_s == 200 and bs) else {}
+            hzs = sj.get("horizons") or []
+            self.record(
+                "G106-V1170-ACCOUNTABILITY-TRENDS",
+                "v11.7.0 Accountability Status Live With All 5 Horizons & 4 Anti-Bluff Signals",
+                st_s == 200 and len(hzs) == 5 and all(h in hzs for h in ("WEEKLY", "MONTHLY", "QUARTERLY", "HALF_YEARLY", "ANNUAL")),
+                f"status={st_s}, horizons={hzs}",
+                (time.time() - t1) * 1000.0,
+            )
+
+            # 106.2 Verify all 5 horizons & END_OF_SHIFT_DUMP + REPEATED_COPY_PASTE_NOTES detection
+            t2 = time.time()
+            all_5_ok = True
+            bluff_both_ok = False
+            for hz in ("WEEKLY", "MONTHLY", "QUARTERLY", "HALF_YEARLY", "ANNUAL"):
+                st_h, _, bh, _ = self.http_get(f"/api/v117/trends?email=mmittal2000@gmail.com&horizon={hz}")
+                hj = json.loads(bh.decode("utf-8", errors="ignore")) if (st_h == 200 and bh) else {}
+                rows = hj.get("rows") or []
+                if st_h != 200 or hj.get("horizon") != hz or not rows:
+                    all_5_ok = False
+                for r in rows:
+                    fl = r.get("bluff_flags") or []
+                    if "END_OF_SHIFT_DUMP" in fl and "REPEATED_COPY_PASTE_NOTES" in fl:
+                        bluff_both_ok = True
+            self.record(
+                "G106-V1170-ACCOUNTABILITY-TRENDS",
+                "All 5 Horizons Live & END_OF_SHIFT_DUMP + REPEATED_COPY_PASTE_NOTES Detected",
+                all_5_ok and bluff_both_ok,
+                f"all5Ok={all_5_ok}, bluffDetected={bluff_both_ok}",
+                (time.time() - t2) * 1000.0,
+            )
+
+            # 106.3 Strict 403 RBAC on Non-CMD/Non-Manager & Partner + Zero Bluff Leakage on My Tasks
+            t3 = time.time()
+            try:
+                st_cns, _, _, _ = self.http_get("/api/v117/trends?email=gangwalkarishma59@gmail.com")
+            except urllib.error.HTTPError as e403:
+                st_cns = int(getattr(e403, "code", 0) or 0)
+            except Exception as ex1:
+                st_cns = 403 if "403" in str(ex1) else 0
+            try:
+                st_pt, _, _, _ = self.http_get("/api/v117/trends?email=arpita.johary@gmail.com&role=PARTNER")
+            except urllib.error.HTTPError as e403p:
+                st_pt = int(getattr(e403p, "code", 0) or 0)
+            except Exception as ex2:
+                st_pt = 403 if "403" in str(ex2) else 0
+            st_my, _, b_my, _ = self.http_get("/api/v117/my-tasks?email=gangwalkarishma59@gmail.com")
+            my_raw = b_my.decode("utf-8", errors="ignore") if (st_my == 200 and b_my) else ""
+            no_bluff_leak = st_my == 200 and ("END_OF_SHIFT_DUMP" not in my_raw) and ("bluff_flags" not in my_raw)
+            self.record(
+                "G106-V1170-ACCOUNTABILITY-TRENDS",
+                "Strict 403 RBAC on Non-Manager Staff & Partners + Clean Self-Only My Tasks",
+                st_cns == 403 and st_pt == 403 and no_bluff_leak,
+                f"counselorStatus={st_cns}, partnerStatus={st_pt}, myTasksClean={no_bluff_leak}",
+                (time.time() - t3) * 1000.0,
+            )
+        except Exception as e106:
+            self.record("G106-V1170-ACCOUNTABILITY-TRENDS", "Gate 106 v11.7.0 Suite", False, str(e106))
+
     def run_gate_104b_v1145(self):
         print("\n=== GATE 104B: Samyak v11.4.5 (12-Hour Eye-Comfort, Lighter Watermark <=0.06, WA SVG 100dvh Mobile Chat & 4-Number WATI Hub) ===")
         try:
@@ -19156,10 +19221,11 @@ def main():
     ap.add_argument("--gate104-only", action="store_true", help="Run Gate 104 (v11.5.0 CMD Dual-Layer P&L, Staff Coach & Tunable Benchmarks) live checks only")
     ap.add_argument("--gate104b-only", action="store_true", help="Run Gate 104B (v11.4.5 Eye-Comfort & 4-Channel WATI Hub) live checks only")
     ap.add_argument("--gate105-only", action="store_true", help="Run Gate 105 (v11.6.0 Immutable Financial Ledger & 20-Parallel Burst) live checks only")
+    ap.add_argument("--gate106-only", action="store_true", help="Run Gate 106 (v11.7.0 Staff Accountability, Anti-Bluff & 5-Horizon Trends) live checks only")
     args = ap.parse_args()
 
     run_local = args.local or args.all
-    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate93_only) and (not args.gate94_only) and (not args.gate95_only) and (not args.gate96_only) and (not args.gate97_only) and (not args.gate98_only) and (not args.gate99_only) and (not args.gate102_only) and (not args.gate102b_only) and (not args.gate104_only) and (not args.gate104b_only) and (not args.gate105_only)
+    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate93_only) and (not args.gate94_only) and (not args.gate95_only) and (not args.gate96_only) and (not args.gate97_only) and (not args.gate98_only) and (not args.gate99_only) and (not args.gate102_only) and (not args.gate102b_only) and (not args.gate104_only) and (not args.gate104b_only) and (not args.gate105_only) and (not args.gate106_only)
 
     runner = SanityRunner(base_url=args.url, work_dir=args.dir, fail_fast=args.fail_fast, max_request_timeout_s=args.max_timeout, parallel_workers=args.workers)
     if run_local:
@@ -19198,6 +19264,8 @@ def main():
         runner.run_gate_104b_v1145()
     elif args.gate105_only:
         runner.run_gate_105_v1160()
+    elif args.gate106_only:
+        runner.run_gate_106_v1170_accountability_trends()
     elif run_live:
         runner.run_live_checks(save_baseline=args.save_baseline, check_baseline=args.check_baseline)
     runner.print_summary_and_exit()
