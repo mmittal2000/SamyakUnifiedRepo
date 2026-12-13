@@ -727,26 +727,11 @@ async function synthesizeTrueHumanAudioV520({
   const projId = process.env.GOOGLE_CLOUD_PROJECT || process.env.GCLOUD_PROJECT || 'samyak-one-portal';
 
   // Fast Parallel Race + 10-Min Sticky Winner Cache (Zero Sequential Timeout Lag!)
+  // v11.3.4: Verified live Chirp3-HD + Gemini 2.5 Flash TTS + Neural2 (zero invalid 3.8 model IDs)
   if (gcpTok) {
     const chirpVoiceName = `${langCode}-Chirp3-HD-${geminiVoice}`;
-    const callVertex38Lite = async () => {
-      const r = await httpsJsonPostV510(
-        `https://aiplatform.googleapis.com/v1/projects/${encodeURIComponent(projId)}/locations/global/publishers/google/models/gemini-3.8-flash-lite-tts:generateContent`,
-        { Authorization: `Bearer ${gcpTok}`, 'x-goog-user-project': projId },
-        {
-          contents: [{ role: 'user', parts: [{ text: spokenGemini, speechMetadata: { style: styleDirector } }] }],
-          generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { voice: geminiVoice } } }
-        },
-        4200
-      );
-      const pts = r.body?.candidates?.[0]?.content?.parts;
-      const inl = Array.isArray(pts) ? pts.find(p => p.inlineData && p.inlineData.data) : null;
-      if (inl && inl.inlineData.data.length > 400) {
-        STICKY_FASTEST_TTS_TIER_V740 = { tier: 'v38lite', ts: Date.now() };
-        return finalizeLinear16WavResponse(inl.inlineData.data, `gemini-3.8-flash-lite-tts (${geminiVoice})`, spokenPlain, addRoomTone);
-      }
-      throw new Error(`v38lite:${r.status}`);
-    };
+    const neuralVoiceName = `${langCode}-Neural2-${isMale ? 'B' : 'A'}`;
+    const effectiveRate = Math.min(1.30, Math.max(0.85, Number(tempoRate) || 1.08));
 
     const callChirp3HdFast = async () => {
       const r = await httpsJsonPostV510(
@@ -755,13 +740,13 @@ async function synthesizeTrueHumanAudioV520({
         {
           input: { text: spokenPlain },
           voice: { languageCode: langCode, name: chirpVoiceName },
-          audioConfig: { audioEncoding: 'LINEAR16', sampleRateHertz: 24000, speakingRate: Math.max(1.15, tempoRate) }
+          audioConfig: { audioEncoding: 'LINEAR16', sampleRateHertz: 24000, speakingRate: effectiveRate }
         },
         3800
       );
       if (r.status === 200 && r.body && r.body.audioContent) {
-        if (!STICKY_FASTEST_TTS_TIER_V740.tier) STICKY_FASTEST_TTS_TIER_V740 = { tier: 'chirp3hd', ts: Date.now() };
-        return finalizeLinear16WavResponse(r.body.audioContent, `chirp3-hd-${Math.max(1.15, tempoRate).toFixed(2)}x (${chirpVoiceName})`, spokenPlain, addRoomTone);
+        STICKY_FASTEST_TTS_TIER_V740 = { tier: 'chirp3hd', ts: Date.now() };
+        return finalizeLinear16WavResponse(r.body.audioContent, `chirp3-hd-${effectiveRate.toFixed(2)}x (${chirpVoiceName})`, spokenPlain, addRoomTone);
       }
       throw new Error(`chirp3hd:${r.status}`);
     };
@@ -773,27 +758,45 @@ async function synthesizeTrueHumanAudioV520({
         {
           input: { text: spokenPlain, prompt: styleDirector },
           voice: { languageCode: langCode, name: geminiVoice, modelName: 'gemini-2.5-flash-tts' },
-          audioConfig: { audioEncoding: 'LINEAR16', sampleRateHertz: 24000, speakingRate: Math.max(1.14, tempoRate) }
+          audioConfig: { audioEncoding: 'LINEAR16', sampleRateHertz: 24000, speakingRate: effectiveRate }
         },
         4200
       );
       if (r.status === 200 && r.body && r.body.audioContent) {
+        STICKY_FASTEST_TTS_TIER_V740 = { tier: 'g25tts', ts: Date.now() };
         return finalizeLinear16WavResponse(r.body.audioContent, `gemini-2.5-flash-tts (${geminiVoice})`, spokenPlain, addRoomTone);
       }
       throw new Error(`g25tts:${r.status}`);
     };
 
+    const callNeural2Fast = async () => {
+      const r = await httpsJsonPostV510(
+        'https://texttospeech.googleapis.com/v1/text:synthesize',
+        { Authorization: `Bearer ${gcpTok}`, 'x-goog-user-project': projId },
+        {
+          input: { text: spokenPlain },
+          voice: { languageCode: langCode, name: neuralVoiceName },
+          audioConfig: { audioEncoding: 'LINEAR16', sampleRateHertz: 24000, speakingRate: effectiveRate }
+        },
+        3800
+      );
+      if (r.status === 200 && r.body && r.body.audioContent) {
+        return finalizeLinear16WavResponse(r.body.audioContent, `neural2-hd-${effectiveRate.toFixed(2)}x (${neuralVoiceName})`, spokenPlain, addRoomTone);
+      }
+      throw new Error(`neural2:${r.status}`);
+    };
+
     // If sticky winner was verified in last 10 mins, call it directly first (<300ms)!
     const stickyFresh = (Date.now() - STICKY_FASTEST_TTS_TIER_V740.ts) < 600000;
-    if (stickyFresh && STICKY_FASTEST_TTS_TIER_V740.tier === 'v38lite') {
-      try { return await callVertex38Lite(); } catch (_eS1) { STICKY_FASTEST_TTS_TIER_V740.tier = ''; }
-    } else if (stickyFresh && STICKY_FASTEST_TTS_TIER_V740.tier === 'chirp3hd') {
-      try { return await callChirp3HdFast(); } catch (_eS2) { STICKY_FASTEST_TTS_TIER_V740.tier = ''; }
+    if (stickyFresh && STICKY_FASTEST_TTS_TIER_V740.tier === 'chirp3hd') {
+      try { return await callChirp3HdFast(); } catch (_eS1) { STICKY_FASTEST_TTS_TIER_V740.tier = ''; }
+    } else if (stickyFresh && STICKY_FASTEST_TTS_TIER_V740.tier === 'g25tts') {
+      try { return await callGemini25Tts(); } catch (_eS2) { STICKY_FASTEST_TTS_TIER_V740.tier = ''; }
     }
 
-    // Otherwise race Vertex 3.8 Flash Lite TTS + Chirp 3: HD + Gemini 2.5 TTS concurrently — fastest wins!
+    // Otherwise race Chirp 3: HD + Gemini 2.5 Flash TTS + Neural2 concurrently — fastest verified model wins!
     try {
-      return await Promise.any([callVertex38Lite(), callChirp3HdFast(), callGemini25Tts()]);
+      return await Promise.any([callChirp3HdFast(), callGemini25Tts(), callNeural2Fast()]);
     } catch (aggErr) {
       diagErrors.push('gcp-parallel-race-failed');
     }
@@ -801,22 +804,26 @@ async function synthesizeTrueHumanAudioV520({
 
   if (apiKey) {
     try {
-      const ai38 = await httpsJsonPostV510(
-        'https://generativelanguage.googleapis.com/v1beta/interactions',
-        { 'x-goog-api-key': apiKey },
+      const ai25 = await httpsJsonPostV510(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${encodeURIComponent(apiKey)}`,
+        {},
         {
-          model: 'gemini-3.8-flash-tts',
-          input: `${styleDirector}: ${spokenGemini}`,
-          config: { responseModalities: ['AUDIO'], speechConfig: { voice: geminiVoice } }
+          contents: [{ role: 'user', parts: [{ text: `${styleDirector}\n${spokenGemini}` }] }],
+          generationConfig: {
+            responseModalities: ['AUDIO'],
+            speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: geminiVoice } } }
+          }
         },
         4500
       );
-      const outAudio = ((ai38.body && ai38.body.outputs) || []).find(o => o && (o.type === 'audio' || o.data));
-      if (outAudio && outAudio.data) {
-        return finalizeLinear16WavResponse(outAudio.data, `gemini-3.8-flash-tts-aistudio (${geminiVoice})`, spokenPlain, addRoomTone);
+      const pts = ai25.body?.candidates?.[0]?.content?.parts;
+      const inl = Array.isArray(pts) ? pts.find(p => p && p.inlineData && p.inlineData.data) : null;
+      if (inl && inl.inlineData.data && inl.inlineData.data.length > 400) {
+        return finalizeLinear16WavResponse(inl.inlineData.data, `gemini-2.5-flash-preview-tts (${geminiVoice})`, spokenPlain, addRoomTone);
       }
-    } catch (eAi38) {
-      diagErrors.push(`aistudio-3.8:${eAi38.message}`);
+      diagErrors.push(`aistudio-2.5:${ai25.status}`);
+    } catch (eAi25) {
+      diagErrors.push(`aistudio-2.5:${eAi25.message}`);
     }
   }
 
@@ -3656,7 +3663,7 @@ function mountVoiceAiRoutesV510(router, pool) {
       browserSpeechSynthesisBanned: true,
       zeroBrowserSpeechSynthesis: true,
       liveCallWebSocketPath: '/ws/browser-live-call',
-      primaryTtsModels: ['gemini-live-2.5-flash-native-audio', 'gemini-3.8-flash-lite-tts', 'gemini-3.8-flash-tts', 'gemini-2.5-flash-tts', 'Chirp3-HD@1.14x'],
+      primaryTtsModels: ['gemini-live-2.5-flash-native-audio', 'gemini-2.5-flash-tts', 'gemini-2.5-flash-preview-tts', 'Chirp3-HD@1.14x'],
       departments: ['COURSE_B2C', 'FRANCHISE', 'STUDENT_SUPPORT'],
       websocketEndpoint: '/ws/exotel-stream',
       liveBrowserCallEndpoint: '/ws/browser-live-call',
@@ -3838,7 +3845,8 @@ function mountVoiceAiRoutesV510(router, pool) {
   });
 
   // Single-Shot Zero-Pause Fast Counselor Speech Endpoint (<320ms, trimmed silence, zero mid-sentence gap!)
-  router.post('/api/v51/voice/speak-fast', require('express').json({ limit: '2mb' }), async (req, res) => {
+  // v11.3.4: Also mounted at /api/voice-ai/speak so both legacy & canonical voice callers hit verified Chirp3-HD / Gemini 2.5 TTS
+  const handleFastSpeakV1134 = async (req, res) => {
     try {
       const t0 = Date.now();
       const b = req.body || {};
@@ -3846,8 +3854,8 @@ function mountVoiceAiRoutesV510(router, pool) {
       if (!rawText) return res.status(400).json({ ok: false, error: 'Missing text' });
       const lang = String(b.lang || 'HI').toUpperCase().startsWith('EN') ? 'EN' : 'HI';
       const department = String(b.department || 'COURSE_B2C').toUpperCase();
-      const voiceOverride = String(b.voiceOverride || b.voicePersona || '').trim();
-      const speakingRate = Number(b.speakingRate) || 1.16;
+      const voiceOverride = String(b.voiceOverride || b.voicePersona || 'RUCHITA_STAR').trim();
+      const speakingRate = Number(b.speakingRate) || 1.08;
       const safeText = sanitizeVoiceReplyGuardrailsV510(rawText, { department, isBrandOwned: true, lang });
       global.__SPEAK_FAST_CACHE_V761 = global.__SPEAK_FAST_CACHE_V761 || new Map();
       const sfCacheKey = `${lang}|${department}|${voiceOverride}|${speakingRate}|${safeText}`;
@@ -3875,6 +3883,7 @@ function mountVoiceAiRoutesV510(router, pool) {
         }
       }
       audio = audio || {};
+      const audioBytes = audio.audioBase64 ? Buffer.from(String(audio.audioBase64), 'base64').length : 0;
       res.setHeader('Cache-Control', 'no-store');
       return res.status(200).json({
         ok: true,
@@ -3882,15 +3891,19 @@ function mountVoiceAiRoutesV510(router, pool) {
         fallbackBrowserTts: !audio.audioBase64,
         spokenText: safeText,
         audioBase64: audio.audioBase64 || null,
+        audioBytes,
         mimeType: audio.mimeType || 'audio/wav',
-        voiceEngine: audio.voiceEngine || (audio.audioBase64 ? 'gemini-tts' : 'browser-tts-fallback'),
+        voicePersona: voiceOverride,
+        voiceEngine: audio.voiceEngine || (audio.audioBase64 ? 'gemini-2.5-flash-tts' : 'browser-tts-fallback'),
         speakingRate,
         ttfbMs: Date.now() - t0
       });
     } catch (err) {
       return res.status(200).json({ ok: false, error: err.message });
     }
-  });
+  };
+  router.post('/api/v51/voice/speak-fast', require('express').json({ limit: '2mb' }), handleFastSpeakV1134);
+  router.post('/api/voice-ai/speak', require('express').json({ limit: '2mb' }), handleFastSpeakV1134);
 
   // Shift-Long Brand-Owned & New Leads Team "Counselor Shadow-Learn Mic" Ingestion Endpoint
   router.post('/api/v74/voice/shadow-learn-chunk', require('express').json({ limit: '12mb' }), async (req, res) => {

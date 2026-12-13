@@ -1182,7 +1182,7 @@ function mountV670Routes(router, pool, opts = {}) {
     return res.status(200).json({
       ok: true,
       lang: isEn ? 'en-IN' : 'hi-IN',
-      voiceHint: 'gemini-3.8-flash-lite-tts:Aoede',
+      voiceHint: 'gemini-2.5-flash-tts:Aoede',
       rate: 1.14,
       zeroSpeechSynthesis: true,
       sentences,

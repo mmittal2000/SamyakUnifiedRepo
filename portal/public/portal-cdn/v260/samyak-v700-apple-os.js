@@ -5340,7 +5340,7 @@ async function renderInfraStage(stage) {
     dept: 'COURSE_B2C',
     lang: 'HI',
     voice: 'RUCHITA_STAR',
-    speakingRate: 1.16,
+    speakingRate: 1.08,
     requireIntakeFirst: true,
     recordedLeadId: '',
     callerPhoneMasked: '',
@@ -5350,50 +5350,234 @@ async function renderInfraStage(stage) {
     branch: 'RJ - Jaipur - Vaishali Nagar',
     leadId: '',
     liveConnected: false,
-    liveEngineLabel: 'Ready · Gemini Live Native Audio + Gemini 3.8 Flash TTS (24 kHz)',
+    callState: 'IDLE', // IDLE | CONNECTING | SPEAKING | LISTENING
+    callStartedAt: 0,
+    callTimerInterval: null,
+    wsFallbackTimer: null,
+    greetingGuardTimer: null,
+    muted: false,
+    micError: '',
+    fallbackStarted: false,
+    nativeAudioReceived: false,
+    liveEngineLabel: 'Ready · Gemini 2.5 Flash TTS + Chirp 3: HD (24 kHz)',
     speakingNow: false,
     lastLatencyMs: 0,
-    lastEngineUsed: 'gemini-3.8-flash-lite-tts-vertex-ga',
+    lastEngineUsed: 'chirp3-hd-24khz',
     history: [
       {
         role: 'agent',
         lang: 'HI',
-        text: 'नमस्ते! प्रिया बोल रही हूँ सम्यक कंप्यूटर क्लासेस वैशाली नगर से—बताइये आज किस कोर्स, फीस या बैच स्लॉट में आपकी मदद करूँ?'
+        text: 'नमस्ते! रुचिता बोल रही हूँ सम्यक कंप्यूटर क्लासेस वैशाली नगर से—बताइये आज किस कोर्स या बैच स्लॉट में आपकी मदद करूँ?'
       }
     ],
     ws: null,
     micStream: null,
     micCtx: null,
     playCtx: null,
+    gainNode: null,
+    analyserNode: null,
+    activeSourceNode: null,
+    meterRaf: 0,
     nextPlayTime: 0,
     activeHtmlAudio: null,
     speechRec: null,
     clones: []
   };
 
-  function stopAllVoicePlaybackV730() {
+  function getVoicePersonaDisplayNameV1134() {
+    const v = String(VOICE_AI_STATE_V730.voice || 'RUCHITA_STAR');
+    if (v === 'RUCHITA_STAR') return { en: 'Ruchita', hi: 'रुचिता' };
+    if (v === 'Aoede') return { en: 'Priya', hi: 'प्रिया' };
+    if (v === 'Sulafat') return { en: 'Neha', hi: 'नेहा' };
+    if (v === 'Kore') return { en: 'Ananya', hi: 'अनन्या' };
+    if (v === 'Achird') return { en: 'Rohan', hi: 'रोहन' };
+    if (v === 'Orus') return { en: 'Vikram', hi: 'विक्रम' };
+    return { en: 'Ruchita', hi: 'रुचिता' };
+  }
+
+  function formatVoiceCallTimerV1134(ms) {
+    const totalSec = Math.max(0, Math.floor((Number(ms) || 0) / 1000));
+    const mm = String(Math.floor(totalSec / 60)).padStart(2, '0');
+    const ss = String(totalSec % 60).padStart(2, '0');
+    return `${mm}:${ss}`;
+  }
+
+  function ensureUnlockedAudioCtxV1134() {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      if (!VOICE_AI_STATE_V730.playCtx || VOICE_AI_STATE_V730.playCtx.state === 'closed') {
+        const ctx = new AC({ sampleRate: 24000 });
+        VOICE_AI_STATE_V730.playCtx = ctx;
+        VOICE_AI_STATE_V730.nextPlayTime = 0;
+        if (typeof ctx.createGain === 'function') {
+          const g = ctx.createGain();
+          g.gain.value = VOICE_AI_STATE_V730.muted ? 0 : 1;
+          VOICE_AI_STATE_V730.gainNode = g;
+          if (typeof ctx.createAnalyser === 'function') {
+            const an = ctx.createAnalyser();
+            an.fftSize = 64;
+            VOICE_AI_STATE_V730.analyserNode = an;
+            g.connect(an);
+            an.connect(ctx.destination);
+          } else {
+            VOICE_AI_STATE_V730.analyserNode = null;
+            g.connect(ctx.destination);
+          }
+        } else {
+          VOICE_AI_STATE_V730.gainNode = null;
+          VOICE_AI_STATE_V730.analyserNode = null;
+        }
+      }
+      if (VOICE_AI_STATE_V730.playCtx && VOICE_AI_STATE_V730.playCtx.state === 'suspended' && typeof VOICE_AI_STATE_V730.playCtx.resume === 'function') {
+        try { VOICE_AI_STATE_V730.playCtx.resume(); } catch (_eR) {}
+      }
+      if (VOICE_AI_STATE_V730.gainNode && VOICE_AI_STATE_V730.gainNode.gain) {
+        VOICE_AI_STATE_V730.gainNode.gain.value = VOICE_AI_STATE_V730.muted ? 0 : 1;
+      }
+      return VOICE_AI_STATE_V730.playCtx;
+    } catch (_eAc) {
+      return null;
+    }
+  }
+  window.ensureUnlockedAudioCtxV1134 = ensureUnlockedAudioCtxV1134;
+
+  function stopVoiceVolumeMeterV1134() {
+    if (VOICE_AI_STATE_V730.meterRaf && typeof cancelAnimationFrame === 'function') {
+      try { cancelAnimationFrame(VOICE_AI_STATE_V730.meterRaf); } catch (_e) {}
+    }
+    VOICE_AI_STATE_V730.meterRaf = 0;
+    const fill = document.getElementById('vai1134VolMeterFill');
+    if (fill) fill.style.width = '0%';
+  }
+
+  function startVoiceVolumeMeterV1134() {
+    stopVoiceVolumeMeterV1134();
+    if (typeof requestAnimationFrame !== 'function') return;
+    const tick = () => {
+      if (!VOICE_AI_STATE_V730.speakingNow && !VOICE_AI_STATE_V730.liveConnected) {
+        stopVoiceVolumeMeterV1134();
+        return;
+      }
+      const fill = document.getElementById('vai1134VolMeterFill');
+      if (fill) {
+        let pct = 0;
+        if (VOICE_AI_STATE_V730.muted) {
+          pct = 0;
+        } else if (VOICE_AI_STATE_V730.analyserNode && typeof VOICE_AI_STATE_V730.analyserNode.getByteFrequencyData === 'function') {
+          const arr = new Uint8Array(VOICE_AI_STATE_V730.analyserNode.frequencyBinCount || 32);
+          VOICE_AI_STATE_V730.analyserNode.getByteFrequencyData(arr);
+          let sum = 0;
+          for (let i = 0; i < arr.length; i++) sum += arr[i];
+          const avg = arr.length ? sum / arr.length : 0;
+          pct = Math.min(100, Math.round((avg / 140) * 100));
+        }
+        if (VOICE_AI_STATE_V730.speakingNow && !VOICE_AI_STATE_V730.muted && pct < 18) {
+          pct = 28 + Math.round(Math.abs(Math.sin(Date.now() / 120)) * 52);
+        }
+        fill.style.width = pct + '%';
+      }
+      VOICE_AI_STATE_V730.meterRaf = requestAnimationFrame(tick);
+    };
+    VOICE_AI_STATE_V730.meterRaf = requestAnimationFrame(tick);
+  }
+
+  function updateVoiceCallHudDomV1134() {
+    const persona = getVoicePersonaDisplayNameV1134();
+    const isLive = Boolean(VOICE_AI_STATE_V730.liveConnected);
+    const elapsed = isLive && VOICE_AI_STATE_V730.callStartedAt ? formatVoiceCallTimerV1134(Date.now() - VOICE_AI_STATE_V730.callStartedAt) : '00:00';
+    const btn = document.getElementById('vai1134CallToggleBtn');
+    if (btn) {
+      btn.className = isLive ? 'btn700 vai1134-end-call-btn' : 'btn700 btn700-violet vai1134-start-call-btn';
+      btn.setAttribute('data-call-active', isLive ? '1' : '0');
+      btn.innerHTML = isLive ? `🔴 End Call (${elapsed})` : '🎙️ Start Hands-Free 2-Way Call';
+    }
+    const pill = document.getElementById('vai1134StatePill');
+    if (pill) {
+      let pillText = '⚪ Standby · Click Start for Live 2-Way Call';
+      let pillState = 'idle';
+      if (VOICE_AI_STATE_V730.callState === 'CONNECTING') {
+        pillText = '⏳ Connecting...';
+        pillState = 'connecting';
+      } else if (VOICE_AI_STATE_V730.callState === 'SPEAKING' || VOICE_AI_STATE_V730.speakingNow) {
+        pillText = `🟢 Live · ${persona.en} Speaking`;
+        pillState = 'speaking';
+      } else if (isLive || VOICE_AI_STATE_V730.callState === 'LISTENING') {
+        pillText = '🎙️ Listening to You...';
+        pillState = 'listening';
+      }
+      pill.textContent = pillText;
+      pill.setAttribute('data-state', pillState);
+    }
+    const bars = document.getElementById('vai1134AudioBars');
+    if (bars) {
+      bars.classList.toggle('is-active', Boolean(isLive || VOICE_AI_STATE_V730.speakingNow));
+      bars.classList.toggle('is-speaking', Boolean(VOICE_AI_STATE_V730.speakingNow && !VOICE_AI_STATE_V730.muted));
+    }
+    const muteBtn = document.getElementById('vai1134MuteBtn');
+    if (muteBtn) {
+      muteBtn.textContent = VOICE_AI_STATE_V730.muted ? '🔇 Unmute' : '🔊 Mute';
+      muteBtn.setAttribute('aria-pressed', VOICE_AI_STATE_V730.muted ? 'true' : 'false');
+    }
+    const micBanner = document.getElementById('vai1134MicBanner');
+    if (micBanner) {
+      if (VOICE_AI_STATE_V730.micError) {
+        micBanner.style.display = 'flex';
+        micBanner.innerHTML = `<span>⚠️ <strong>Microphone Unavailable:</strong> ${esc(VOICE_AI_STATE_V730.micError)} — ${esc(persona.en)} can still speak out loud and you can type or click scenarios below.</span><button type="button" class="btn700 btn700-soft" style="padding:2px 8px;font-size:11px;flex-shrink:0;" onclick="VOICE_AI_STATE_V730.micError='';window.updateVoiceCallHudDomV1134();">Dismiss</button>`;
+      } else {
+        micBanner.style.display = 'none';
+        micBanner.innerHTML = '';
+      }
+    }
+    const statusEl = document.getElementById('vai730LiveBadge');
+    if (statusEl && VOICE_AI_STATE_V730.liveEngineLabel) {
+      statusEl.textContent = VOICE_AI_STATE_V730.liveEngineLabel;
+    }
+  }
+  window.updateVoiceCallHudDomV1134 = updateVoiceCallHudDomV1134;
+
+  window.toggleVoiceMuteV1134 = function () {
+    VOICE_AI_STATE_V730.muted = !VOICE_AI_STATE_V730.muted;
+    if (VOICE_AI_STATE_V730.gainNode && VOICE_AI_STATE_V730.gainNode.gain) {
+      VOICE_AI_STATE_V730.gainNode.gain.value = VOICE_AI_STATE_V730.muted ? 0 : 1;
+    }
+    if (VOICE_AI_STATE_V730.activeHtmlAudio) {
+      VOICE_AI_STATE_V730.activeHtmlAudio.muted = VOICE_AI_STATE_V730.muted;
+    }
+    if (VOICE_AI_STATE_V730.muted && typeof window !== 'undefined' && window.speechSynthesis) {
+      try { window.speechSynthesis.cancel(); } catch (_e) {}
+    }
+    updateVoiceCallHudDomV1134();
+  };
+
+  function stopAllVoicePlaybackV730(closeAudioCtx) {
+    if (VOICE_AI_STATE_V730.activeSourceNode) {
+      try { VOICE_AI_STATE_V730.activeSourceNode.onended = null; VOICE_AI_STATE_V730.activeSourceNode.stop(); } catch (_eS) {}
+      VOICE_AI_STATE_V730.activeSourceNode = null;
+    }
     if (VOICE_AI_STATE_V730.activeHtmlAudio) {
       try { VOICE_AI_STATE_V730.activeHtmlAudio.pause(); } catch (_e) {}
       VOICE_AI_STATE_V730.activeHtmlAudio = null;
     }
-    if (VOICE_AI_STATE_V730.playCtx) {
+    if (typeof window !== 'undefined' && window.speechSynthesis) {
+      try { window.speechSynthesis.cancel(); } catch (_eW) {}
+    }
+    VOICE_AI_STATE_V730.nextPlayTime = 0;
+    if (closeAudioCtx && VOICE_AI_STATE_V730.playCtx) {
       try { VOICE_AI_STATE_V730.playCtx.close(); } catch (_e2) {}
       VOICE_AI_STATE_V730.playCtx = null;
-      VOICE_AI_STATE_V730.nextPlayTime = 0;
+      VOICE_AI_STATE_V730.gainNode = null;
+      VOICE_AI_STATE_V730.analyserNode = null;
     }
     VOICE_AI_STATE_V730.speakingNow = false;
+    stopVoiceVolumeMeterV1134();
   }
 
   function enqueuePcm24kBase64ChunkV730(b64) {
     try {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return;
-      if (!VOICE_AI_STATE_V730.playCtx || VOICE_AI_STATE_V730.playCtx.state === 'closed') {
-        VOICE_AI_STATE_V730.playCtx = new AC({ sampleRate: 24000 });
-        VOICE_AI_STATE_V730.nextPlayTime = 0;
-      }
-      const ctx = VOICE_AI_STATE_V730.playCtx;
-      if (ctx.state === 'suspended') ctx.resume();
+      const ctx = ensureUnlockedAudioCtxV1134();
+      if (!ctx) return;
+      VOICE_AI_STATE_V730.nativeAudioReceived = true;
       const bin = atob(b64);
       const len = Math.floor(bin.length / 2);
       const buf = ctx.createBuffer(1, len, 24000);
@@ -5405,35 +5589,48 @@ async function renderInfraStage(stage) {
       }
       const src = ctx.createBufferSource();
       src.buffer = buf;
-      src.connect(ctx.destination);
+      src.connect(VOICE_AI_STATE_V730.gainNode || ctx.destination);
       const startAt = Math.max(ctx.currentTime + 0.015, VOICE_AI_STATE_V730.nextPlayTime);
       src.start(startAt);
+      VOICE_AI_STATE_V730.activeSourceNode = src;
       VOICE_AI_STATE_V730.nextPlayTime = startAt + buf.duration;
       VOICE_AI_STATE_V730.speakingNow = true;
+      VOICE_AI_STATE_V730.callState = 'SPEAKING';
+      startVoiceVolumeMeterV1134();
+      updateVoiceCallHudDomV1134();
       src.onended = function () {
         if (ctx.currentTime >= VOICE_AI_STATE_V730.nextPlayTime - 0.05) {
           VOICE_AI_STATE_V730.speakingNow = false;
+          VOICE_AI_STATE_V730.callState = VOICE_AI_STATE_V730.liveConnected ? 'LISTENING' : 'IDLE';
+          updateVoiceCallHudDomV1134();
         }
       };
     } catch (_ePcm) {}
   }
 
   async function playClauseStreamedHumanVoiceV730(text, optLang) {
-    if (!text) return;
-    stopAllVoicePlaybackV730();
+    if (!text) return false;
+    stopAllVoicePlaybackV730(false);
     const t0 = performance.now();
     const lang = optLang || VOICE_AI_STATE_V730.lang || 'HI';
+    const persona = getVoicePersonaDisplayNameV1134();
     VOICE_AI_STATE_V730.speakingNow = true;
-    const statusEl = document.getElementById('vai730LiveBadge');
-    if (statusEl) statusEl.textContent = '⚡ Speaking (Zero-Gap Single-Shot 24kHz)...';
+    VOICE_AI_STATE_V730.callState = 'SPEAKING';
+    VOICE_AI_STATE_V730.liveEngineLabel = `⚡ Connecting ${persona.en} 24kHz Voice...`;
+    updateVoiceCallHudDomV1134();
+
+    const finishSpeaking = (engineNote) => {
+      VOICE_AI_STATE_V730.speakingNow = false;
+      VOICE_AI_STATE_V730.callState = VOICE_AI_STATE_V730.liveConnected ? 'LISTENING' : 'IDLE';
+      if (engineNote) VOICE_AI_STATE_V730.liveEngineLabel = engineNote;
+      stopVoiceVolumeMeterV1134();
+      updateVoiceCallHudDomV1134();
+    };
 
     try {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (AC && (!VOICE_AI_STATE_V730.playCtx || VOICE_AI_STATE_V730.playCtx.state === 'closed')) {
-        VOICE_AI_STATE_V730.playCtx = new AC({ sampleRate: 24000 });
-      }
-      if (VOICE_AI_STATE_V730.playCtx && VOICE_AI_STATE_V730.playCtx.state === 'suspended') {
-        try { await VOICE_AI_STATE_V730.playCtx.resume(); } catch (_eR) {}
+      const ctx = ensureUnlockedAudioCtxV1134();
+      if (ctx && ctx.state === 'suspended' && typeof ctx.resume === 'function') {
+        try { await ctx.resume(); } catch (_eR) {}
       }
 
       const _ctrlSpk = typeof AbortController === 'function' ? new AbortController() : null;
@@ -5446,63 +5643,82 @@ async function renderInfraStage(stage) {
           text,
           lang,
           department: VOICE_AI_STATE_V730.dept,
-          voiceOverride: VOICE_AI_STATE_V730.voice,
-          speakingRate: VOICE_AI_STATE_V730.speakingRate || 1.16
+          voiceOverride: VOICE_AI_STATE_V730.voice || 'RUCHITA_STAR',
+          speakingRate: VOICE_AI_STATE_V730.speakingRate || 1.08
         })
       }).then(r => r.json()).catch(() => null).finally(() => { if (_tmSpk) clearTimeout(_tmSpk); });
 
       if (!d || !d.audioBase64) {
-        VOICE_AI_STATE_V730.speakingNow = false;
-        // WISH-895391: Graceful browser Web Speech fallback so 2-Way Phone Desk never hangs silently
-        try {
-          if (typeof window !== 'undefined' && window.speechSynthesis) {
+        // Zero-fail browser Web Speech fallback ONLY when server audio errors
+        if (!VOICE_AI_STATE_V730.muted && typeof window !== 'undefined' && window.speechSynthesis && typeof SpeechSynthesisUtterance === 'function') {
+          try {
             window.speechSynthesis.cancel();
             const ut = new SpeechSynthesisUtterance((d && d.spokenText) || text);
             ut.lang = lang === 'EN' ? 'en-IN' : 'hi-IN';
-            ut.rate = Math.min(1.25, Math.max(0.9, Number(VOICE_AI_STATE_V730.speakingRate || 1.05)));
+            ut.rate = Math.min(1.25, Math.max(0.9, Number(VOICE_AI_STATE_V730.speakingRate || 1.08)));
+            ut.onend = () => finishSpeaking('🟢 Ready · Browser Voice Fallback');
+            ut.onerror = () => finishSpeaking('🟢 Ready · Browser Voice Fallback');
+            startVoiceVolumeMeterV1134();
             window.speechSynthesis.speak(ut);
-          }
-        } catch (_eWss) {}
-        if (statusEl) statusEl.textContent = '🟢 Ready · Browser Voice Fallback (Zero Hang)';
-        return;
+            return true;
+          } catch (_eWss) {}
+        }
+        finishSpeaking('🟢 Ready · Gemini 2.5 Flash TTS + Chirp 3: HD');
+        return false;
       }
 
       VOICE_AI_STATE_V730.lastLatencyMs = Math.round(performance.now() - t0);
-      VOICE_AI_STATE_V730.lastEngineUsed = d.voiceEngine || 'gemini-3.8-flash-lite-tts';
-      if (statusEl) {
-        statusEl.textContent = `🔊 Speaking (${VOICE_AI_STATE_V730.lastEngineUsed} · ${VOICE_AI_STATE_V730.lastLatencyMs}ms · Zero Mid-Pause)`;
-      }
+      VOICE_AI_STATE_V730.lastEngineUsed = d.voiceEngine || 'chirp3-hd-24khz';
+      VOICE_AI_STATE_V730.liveEngineLabel = `🔊 ${persona.en} Speaking (${VOICE_AI_STATE_V730.lastEngineUsed} · ${VOICE_AI_STATE_V730.lastLatencyMs}ms)`;
+      startVoiceVolumeMeterV1134();
+      updateVoiceCallHudDomV1134();
 
-      if (VOICE_AI_STATE_V730.playCtx) {
-        const bin = atob(d.audioBase64);
-        const bytes = new Uint8Array(bin.length);
-        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-        const audioBuf = await VOICE_AI_STATE_V730.playCtx.decodeAudioData(bytes.buffer.slice(0));
-        const src = VOICE_AI_STATE_V730.playCtx.createBufferSource();
-        src.buffer = audioBuf;
-        src.connect(VOICE_AI_STATE_V730.playCtx.destination);
-        src.onended = function () {
-          VOICE_AI_STATE_V730.speakingNow = false;
-          if (statusEl) statusEl.textContent = `🟢 Ready · ${VOICE_AI_STATE_V730.lastEngineUsed} (${VOICE_AI_STATE_V730.lastLatencyMs}ms)`;
-        };
-        src.start(0);
-      } else {
-        const a = new Audio('data:' + (d.mimeType || 'audio/wav') + ';base64,' + d.audioBase64);
-        VOICE_AI_STATE_V730.activeHtmlAudio = a;
-        a.onended = function () { VOICE_AI_STATE_V730.speakingNow = false; };
-        await a.play();
+      if (ctx && typeof ctx.decodeAudioData === 'function') {
+        try {
+          const bin = atob(d.audioBase64);
+          const bytes = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          const audioBuf = await ctx.decodeAudioData(bytes.buffer.slice(0));
+          const src = ctx.createBufferSource();
+          src.buffer = audioBuf;
+          src.connect(VOICE_AI_STATE_V730.gainNode || ctx.destination);
+          VOICE_AI_STATE_V730.activeSourceNode = src;
+          src.onended = function () {
+            if (VOICE_AI_STATE_V730.activeSourceNode === src) VOICE_AI_STATE_V730.activeSourceNode = null;
+            finishSpeaking(`🟢 Ready · ${VOICE_AI_STATE_V730.lastEngineUsed} (${VOICE_AI_STATE_V730.lastLatencyMs}ms)`);
+          };
+          src.start(0);
+          return true;
+        } catch (_eDec) {
+          // Fall through cleanly to HTMLAudioElement if decodeAudioData fails
+        }
       }
+      const a = new Audio('data:' + (d.mimeType || 'audio/wav') + ';base64,' + d.audioBase64);
+      a.muted = Boolean(VOICE_AI_STATE_V730.muted);
+      VOICE_AI_STATE_V730.activeHtmlAudio = a;
+      a.onended = function () {
+        if (VOICE_AI_STATE_V730.activeHtmlAudio === a) VOICE_AI_STATE_V730.activeHtmlAudio = null;
+        finishSpeaking(`🟢 Ready · ${VOICE_AI_STATE_V730.lastEngineUsed} (${VOICE_AI_STATE_V730.lastLatencyMs}ms)`);
+      };
+      a.onerror = function () {
+        finishSpeaking(`🟢 Ready · ${VOICE_AI_STATE_V730.lastEngineUsed}`);
+      };
+      await a.play();
+      return true;
     } catch (_eSpk) {
-      VOICE_AI_STATE_V730.speakingNow = false;
+      finishSpeaking(`🟢 Ready · ${VOICE_AI_STATE_V730.lastEngineUsed}`);
+      return false;
     }
   }
 
   window.sendVoiceStudioTurnV730 = async function (presetUtterance) {
+    // v11.3.4: Synchronously unlock AudioContext inside user click before async fetch so ▶ 1..6 always play out loud!
+    ensureUnlockedAudioCtxV1134();
     const inp = document.getElementById('vai730TextInput');
     const utterance = String(presetUtterance != null ? presetUtterance : (inp ? inp.value : '')).trim();
     if (!utterance) return toast('Type or speak a student question first!');
     if (inp && presetUtterance == null) inp.value = '';
-    stopAllVoicePlaybackV730();
+    stopAllVoicePlaybackV730(false);
 
     if (VOICE_AI_STATE_V730.liveConnected && VOICE_AI_STATE_V730.ws && VOICE_AI_STATE_V730.ws.readyState === 1) {
       VOICE_AI_STATE_V730.history.push({ role: 'caller', lang: VOICE_AI_STATE_V730.lang, text: utterance });
@@ -5705,143 +5921,278 @@ async function renderInfraStage(stage) {
     }
   };
 
+  window.endLiveTwoWayPhoneCallV1134 = function (silentToast) {
+    VOICE_AI_STATE_V730.liveConnected = false;
+    VOICE_AI_STATE_V730.callState = 'IDLE';
+    VOICE_AI_STATE_V730.callStartedAt = 0;
+    VOICE_AI_STATE_V730.fallbackStarted = false;
+    VOICE_AI_STATE_V730.nativeAudioReceived = false;
+    if (VOICE_AI_STATE_V730.callTimerInterval) {
+      clearInterval(VOICE_AI_STATE_V730.callTimerInterval);
+      VOICE_AI_STATE_V730.callTimerInterval = null;
+    }
+    if (VOICE_AI_STATE_V730.wsFallbackTimer) {
+      clearTimeout(VOICE_AI_STATE_V730.wsFallbackTimer);
+      VOICE_AI_STATE_V730.wsFallbackTimer = null;
+    }
+    if (VOICE_AI_STATE_V730.greetingGuardTimer) {
+      clearTimeout(VOICE_AI_STATE_V730.greetingGuardTimer);
+      VOICE_AI_STATE_V730.greetingGuardTimer = null;
+    }
+    if (VOICE_AI_STATE_V730.ws) {
+      try { VOICE_AI_STATE_V730.ws.onopen = null; VOICE_AI_STATE_V730.ws.onmessage = null; VOICE_AI_STATE_V730.ws.onerror = null; VOICE_AI_STATE_V730.ws.onclose = null; VOICE_AI_STATE_V730.ws.close(); } catch (_e) {}
+      VOICE_AI_STATE_V730.ws = null;
+    }
+    if (VOICE_AI_STATE_V730.micStream) {
+      try { VOICE_AI_STATE_V730.micStream.getTracks().forEach(t => { try { t.stop(); } catch (_et) {} }); } catch (_em) {}
+      VOICE_AI_STATE_V730.micStream = null;
+    }
+    if (VOICE_AI_STATE_V730.micCtx) {
+      try { VOICE_AI_STATE_V730.micCtx.close(); } catch (_e) {}
+      VOICE_AI_STATE_V730.micCtx = null;
+    }
+    if (VOICE_AI_STATE_V730.speechRec) {
+      try { VOICE_AI_STATE_V730.speechRec.onend = null; VOICE_AI_STATE_V730.speechRec.abort(); } catch (_e) {}
+      VOICE_AI_STATE_V730.speechRec = null;
+    }
+    stopAllVoicePlaybackV730(true);
+    VOICE_AI_STATE_V730.liveEngineLabel = 'Ready · Gemini 2.5 Flash TTS + Chirp 3: HD (24 kHz)';
+    updateVoiceCallHudDomV1134();
+    if (!silentToast) toast('🔴 Ended live 2-way voice call cleanly.');
+  };
+
   window.toggleLiveTwoWayPhoneCallV730 = async function () {
     if (VOICE_AI_STATE_V730.liveConnected) {
-      VOICE_AI_STATE_V730.liveConnected = false;
-      if (VOICE_AI_STATE_V730.ws) { try { VOICE_AI_STATE_V730.ws.close(); } catch (_e) {} VOICE_AI_STATE_V730.ws = null; }
-      if (VOICE_AI_STATE_V730.micStream) { VOICE_AI_STATE_V730.micStream.getTracks().forEach(t => t.stop()); VOICE_AI_STATE_V730.micStream = null; }
-      if (VOICE_AI_STATE_V730.micCtx) { try { VOICE_AI_STATE_V730.micCtx.close(); } catch (_e) {} VOICE_AI_STATE_V730.micCtx = null; }
-      if (VOICE_AI_STATE_V730.speechRec) { try { VOICE_AI_STATE_V730.speechRec.abort(); } catch (_e) {} VOICE_AI_STATE_V730.speechRec = null; }
-      stopAllVoicePlaybackV730();
-      toast('📴 Ended live 2-way voice session.');
-      if (STATE.activeTab === 'VOICE_AI') renderActiveStage();
+      window.endLiveTwoWayPhoneCallV1134(false);
       return;
     }
 
-    stopAllVoicePlaybackV730();
-    VOICE_AI_STATE_V730.liveConnected = true;
-    const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const qs = new URLSearchParams({
-      dept: VOICE_AI_STATE_V730.dept,
-      voice: VOICE_AI_STATE_V730.voice,
-      name: VOICE_AI_STATE_V730.callerName || '',
-      branch: VOICE_AI_STATE_V730.branch || 'RJ - Jaipur - Vaishali Nagar'
-    }).toString();
+    // 1. Synchronously unlock AudioContext inside user gesture before any await!
+    ensureUnlockedAudioCtxV1134();
+    stopAllVoicePlaybackV730(false);
 
-    const ws = new WebSocket(`${proto}//${window.location.host}/ws/browser-live-call?${qs}`);
-    VOICE_AI_STATE_V730.ws = ws;
+    // 2. Immediately flip button to Red End Call (00:00) + start 1s timer + show Connecting...
+    const persona = getVoicePersonaDisplayNameV1134();
+    VOICE_AI_STATE_V730.liveConnected = true;
+    VOICE_AI_STATE_V730.callState = 'CONNECTING';
+    VOICE_AI_STATE_V730.callStartedAt = Date.now();
+    VOICE_AI_STATE_V730.micError = '';
+    VOICE_AI_STATE_V730.fallbackStarted = false;
+    VOICE_AI_STATE_V730.nativeAudioReceived = false;
+    VOICE_AI_STATE_V730.liveEngineLabel = `⏳ Connecting ${persona.en} (${VOICE_AI_STATE_V730.voice}) · 24 kHz Live Audio...`;
+    if (VOICE_AI_STATE_V730.callTimerInterval) clearInterval(VOICE_AI_STATE_V730.callTimerInterval);
+    VOICE_AI_STATE_V730.callTimerInterval = setInterval(() => {
+      if (!VOICE_AI_STATE_V730.liveConnected) {
+        clearInterval(VOICE_AI_STATE_V730.callTimerInterval);
+        VOICE_AI_STATE_V730.callTimerInterval = null;
+        return;
+      }
+      updateVoiceCallHudDomV1134();
+    }, 1000);
+    updateVoiceCallHudDomV1134();
+
+    // 3. Synchronously request microphone permission so browsers accept the user gesture & show clear banner if denied!
+    let micPromise = Promise.resolve(null);
+    if (typeof navigator !== 'undefined' && navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === 'function') {
+      micPromise = navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }).then((stream) => {
+        if (!VOICE_AI_STATE_V730.liveConnected) {
+          try { stream.getTracks().forEach(t => t.stop()); } catch (_e) {}
+          return null;
+        }
+        VOICE_AI_STATE_V730.micStream = stream;
+        VOICE_AI_STATE_V730.micError = '';
+        updateVoiceCallHudDomV1134();
+        return stream;
+      }).catch((err) => {
+        const errName = (err && err.name) || '';
+        if (errName === 'NotAllowedError' || errName === 'PermissionDeniedError') {
+          VOICE_AI_STATE_V730.micError = 'Browser microphone permission was denied. Click the lock icon in your address bar to allow Microphone access.';
+        } else if (errName === 'NotFoundError' || errName === 'DevicesNotFoundError') {
+          VOICE_AI_STATE_V730.micError = 'No microphone hardware was detected on this device.';
+        } else {
+          VOICE_AI_STATE_V730.micError = (err && err.message) || 'Could not access microphone.';
+        }
+        updateVoiceCallHudDomV1134();
+        return null;
+      });
+    } else {
+      VOICE_AI_STATE_V730.micError = 'Microphone API requires HTTPS or a supported browser.';
+      updateVoiceCallHudDomV1134();
+    }
+
+    const startSpeechRecListener = () => {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR || !VOICE_AI_STATE_V730.liveConnected || VOICE_AI_STATE_V730.speechRec) return;
+      const rec = new SR();
+      VOICE_AI_STATE_V730.speechRec = rec;
+      rec.lang = VOICE_AI_STATE_V730.lang === 'EN' ? 'en-IN' : 'hi-IN';
+      rec.continuous = true;
+      rec.interimResults = true;
+      let fastEndpointTimer = null;
+      let pendingTranscript = '';
+      rec.onresult = function (ev) {
+        if (!VOICE_AI_STATE_V730.liveConnected) return;
+        const last = ev.results[ev.results.length - 1];
+        if (!last || !last[0]) return;
+        const txt = String(last[0].transcript || '').trim();
+        if (!txt) return;
+        if (VOICE_AI_STATE_V730.speakingNow && txt.split(/\s+/).length >= 2) {
+          stopAllVoicePlaybackV730(false);
+        }
+        clearTimeout(fastEndpointTimer);
+        if (last.isFinal) {
+          pendingTranscript = '';
+          window.sendVoiceStudioTurnV730(txt);
+        } else {
+          pendingTranscript = txt;
+          fastEndpointTimer = setTimeout(function () {
+            if (VOICE_AI_STATE_V730.liveConnected && pendingTranscript.length >= 4) {
+              const toSend = pendingTranscript;
+              pendingTranscript = '';
+              window.sendVoiceStudioTurnV730(toSend);
+            }
+          }, 450);
+        }
+      };
+      rec.onend = function () {
+        if (VOICE_AI_STATE_V730.liveConnected && VOICE_AI_STATE_V730.speechRec === rec) {
+          try { rec.start(); } catch (_eRe) {}
+        }
+      };
+      try { rec.start(); } catch (_eSr) {}
+    };
 
     const startBrowserHandsFreeFallback = async () => {
-      VOICE_AI_STATE_V730.liveEngineLabel = '🟢 Hands-Free Clause-1 Stream (<480ms · Gemini 3.8 Flash TTS)';
-      if (STATE.activeTab === 'VOICE_AI') renderActiveStage();
+      if (!VOICE_AI_STATE_V730.liveConnected || VOICE_AI_STATE_V730.fallbackStarted) return;
+      VOICE_AI_STATE_V730.fallbackStarted = true;
+      if (VOICE_AI_STATE_V730.wsFallbackTimer) {
+        clearTimeout(VOICE_AI_STATE_V730.wsFallbackTimer);
+        VOICE_AI_STATE_V730.wsFallbackTimer = null;
+      }
+      VOICE_AI_STATE_V730.liveEngineLabel = `🟢 Live 2-Way (${persona.en} · Chirp 3: HD + Gemini 2.5 TTS)`;
+      updateVoiceCallHudDomV1134();
       const greet = (VOICE_AI_STATE_V730.callerName && VOICE_AI_STATE_V730.callerPhone)
-        ? `नमस्ते ${VOICE_AI_STATE_V730.callerName} जी! प्रिया बोल रही हूँ सम्यक क्लासेस से—आपने ${VOICE_AI_STATE_V730.course || 'कोर्स'} के बारे में पूछा था, अभी आप कॉलेज में हैं या जॉब के लिए देख रहे हैं?`
-        : 'हाँ जी नमस्ते! प्रिया बोल रही हूँ सम्यक कंप्यूटर क्लासेस से—आगे पूरी जानकारी और WhatsApp ब्रॉशर भेजने से पहले प्लीज़ अपना शुभ नाम और 10-डिजिट मोबाइल नंबर बता दीजिये?';
+        ? `नमस्ते ${VOICE_AI_STATE_V730.callerName} जी! ${persona.hi} बोल रही हूँ सम्यक क्लासेस से—आपने ${VOICE_AI_STATE_V730.course || 'कोर्स'} के बारे में पूछा था, अभी आप कॉलेज में हैं या जॉब के लिए देख रहे हैं?`
+        : `हाँ जी नमस्ते! ${persona.hi} बोल रही हूँ सम्यक कंप्यूटर क्लासेस से—आगे पूरी जानकारी और WhatsApp ब्रॉशर भेजने से पहले प्लीज़ अपना शुभ नाम और 10-डिजिट मोबाइल नंबर बता दीजिये?`;
       VOICE_AI_STATE_V730.history.push({ role: 'agent', lang: VOICE_AI_STATE_V730.lang, text: greet });
       renderVoiceHistoryDomV730();
       await playClauseStreamedHumanVoiceV730(greet, VOICE_AI_STATE_V730.lang);
-      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (SR && VOICE_AI_STATE_V730.liveConnected) {
-        const rec = new SR();
-        VOICE_AI_STATE_V730.speechRec = rec;
-        rec.lang = VOICE_AI_STATE_V730.lang === 'EN' ? 'en-IN' : 'hi-IN';
-        rec.continuous = true;
-        rec.interimResults = true;
-        let fastEndpointTimer = null;
-        let pendingTranscript = '';
-        rec.onresult = function (ev) {
-          const last = ev.results[ev.results.length - 1];
-          if (!last || !last[0]) return;
-          const txt = String(last[0].transcript || '').trim();
-          if (!txt) return;
-          if (VOICE_AI_STATE_V730.speakingNow && txt.split(/\s+/).length >= 2) {
-            stopAllVoicePlaybackV730();
-          }
-          clearTimeout(fastEndpointTimer);
-          if (last.isFinal) {
-            pendingTranscript = '';
-            window.sendVoiceStudioTurnV730(txt);
-          } else {
-            pendingTranscript = txt;
-            fastEndpointTimer = setTimeout(function () {
-              if (pendingTranscript.length >= 4) {
-                const toSend = pendingTranscript;
-                pendingTranscript = '';
-                window.sendVoiceStudioTurnV730(toSend);
-              }
-            }, 450);
-          }
-        };
-        rec.onend = function () {
-          if (VOICE_AI_STATE_V730.liveConnected) {
-            try { rec.start(); } catch (_eRe) {}
-          }
-        };
-        try { rec.start(); } catch (_eSr) {}
+      if (VOICE_AI_STATE_V730.liveConnected) {
+        VOICE_AI_STATE_V730.callState = 'LISTENING';
+        updateVoiceCallHudDomV1134();
+        startSpeechRecListener();
       }
     };
 
-    ws.onmessage = async function (ev) {
-      try {
-        const d = JSON.parse(ev.data);
-        const evType = d.event || d.type || '';
-        if (evType === 'live_ready') {
-          VOICE_AI_STATE_V730.liveEngineLabel = `🟢 LIVE 2-WAY NATIVE AUDIO (${d.model || 'gemini-live-2.5-flash-native-audio'} · ${d.voice || VOICE_AI_STATE_V730.voice})`;
-          toast('🎙️ Live 2-Way Gemini Native Audio connected! Speak naturally anytime (barge-in active).');
-          if (STATE.activeTab === 'VOICE_AI') renderActiveStage();
-          if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-            const stream = await navigator.mediaDevices.getUserMedia({ audio: { sampleRate: 16000, channelCount: 1, echoCancellation: true, noiseSuppression: true } });
-            VOICE_AI_STATE_V730.micStream = stream;
-            const AC = window.AudioContext || window.webkitAudioContext;
-            const mCtx = new AC({ sampleRate: 16000 });
-            VOICE_AI_STATE_V730.micCtx = mCtx;
-            const src = mCtx.createMediaStreamSource(stream);
-            const proc = mCtx.createScriptProcessor(2048, 1, 1);
-            proc.onaudioprocess = function (ae) {
-              if (!VOICE_AI_STATE_V730.liveConnected || ws.readyState !== 1) return;
-              const f32 = ae.inputBuffer.getChannelData(0);
-              const pcm16 = new Int16Array(f32.length);
-              for (let i = 0; i < f32.length; i++) {
-                const s = Math.max(-1, Math.min(1, f32[i]));
-                pcm16[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
+    // 4. Open Live WebSocket with a 2.0s failsafe so Ruchita ALWAYS speaks immediately even if WS stalls
+    VOICE_AI_STATE_V730.wsFallbackTimer = setTimeout(() => {
+      if (VOICE_AI_STATE_V730.liveConnected && !VOICE_AI_STATE_V730.fallbackStarted) {
+        startBrowserHandsFreeFallback();
+      }
+    }, 2000);
+
+    try {
+      const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const qs = new URLSearchParams({
+        dept: VOICE_AI_STATE_V730.dept,
+        voice: VOICE_AI_STATE_V730.voice || 'RUCHITA_STAR',
+        name: VOICE_AI_STATE_V730.callerName || '',
+        branch: VOICE_AI_STATE_V730.branch || 'RJ - Jaipur - Vaishali Nagar'
+      }).toString();
+
+      const ws = new WebSocket(`${proto}//${window.location.host}/ws/browser-live-call?${qs}`);
+      VOICE_AI_STATE_V730.ws = ws;
+
+      ws.onmessage = async function (ev) {
+        if (!VOICE_AI_STATE_V730.liveConnected) return;
+        try {
+          const d = JSON.parse(ev.data);
+          const evType = d.event || d.type || '';
+          if (evType === 'live_ready') {
+            if (VOICE_AI_STATE_V730.wsFallbackTimer) {
+              clearTimeout(VOICE_AI_STATE_V730.wsFallbackTimer);
+              VOICE_AI_STATE_V730.wsFallbackTimer = null;
+            }
+            VOICE_AI_STATE_V730.liveEngineLabel = `🟢 LIVE 2-WAY NATIVE AUDIO (${d.model || 'gemini-live-2.5-flash-native-audio'} · ${persona.en})`;
+            VOICE_AI_STATE_V730.callState = 'LISTENING';
+            updateVoiceCallHudDomV1134();
+            toast(`🎙️ Live 2-Way call connected with ${persona.en}! Speak naturally anytime.`);
+            const stream = await micPromise;
+            if (stream && VOICE_AI_STATE_V730.liveConnected && ws.readyState === 1) {
+              try {
+                const AC = window.AudioContext || window.webkitAudioContext;
+                const mCtx = new AC({ sampleRate: 16000 });
+                VOICE_AI_STATE_V730.micCtx = mCtx;
+                const src = mCtx.createMediaStreamSource(stream);
+                const proc = mCtx.createScriptProcessor(2048, 1, 1);
+                proc.onaudioprocess = function (ae) {
+                  if (!VOICE_AI_STATE_V730.liveConnected || ws.readyState !== 1) return;
+                  const f32 = ae.inputBuffer.getChannelData(0);
+                  const pcm16 = new Int16Array(f32.length);
+                  for (let i = 0; i < f32.length; i++) {
+                    const s = Math.max(-1, Math.min(1, f32[i]));
+                    pcm16[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
+                  }
+                  const bytes = new Uint8Array(pcm16.buffer);
+                  let bin = '';
+                  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+                  ws.send(JSON.stringify({ event: 'mic_pcm16k', pcmBase64: btoa(bin) }));
+                };
+                src.connect(proc);
+                proc.connect(mCtx.destination);
+              } catch (_ePipe) {}
+            }
+            // Guarantee Ruchita greets out loud immediately if native audio doesn't kick off within 1.6s
+            VOICE_AI_STATE_V730.greetingGuardTimer = setTimeout(() => {
+              if (VOICE_AI_STATE_V730.liveConnected && !VOICE_AI_STATE_V730.nativeAudioReceived && !VOICE_AI_STATE_V730.speakingNow) {
+                const greet = `हाँ जी नमस्ते! ${persona.hi} बोल रही हूँ सम्यक कंप्यूटर क्लासेस से—बताइये आज किस कोर्स में आपकी मदद करूँ?`;
+                VOICE_AI_STATE_V730.history.push({ role: 'agent', lang: VOICE_AI_STATE_V730.lang, text: greet });
+                renderVoiceHistoryDomV730();
+                playClauseStreamedHumanVoiceV730(greet, VOICE_AI_STATE_V730.lang);
               }
-              const bytes = new Uint8Array(pcm16.buffer);
-              let bin = '';
-              for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-              ws.send(JSON.stringify({ event: 'mic_pcm16k', pcmBase64: btoa(bin) }));
-            };
-            src.connect(proc);
-            proc.connect(mCtx.destination);
+            }, 1600);
+          } else if (evType === 'audio_pcm24k' && (d.pcmBase64 || d.audioBase64)) {
+            enqueuePcm24kBase64ChunkV730(d.pcmBase64 || d.audioBase64);
+          } else if (evType === 'interrupted') {
+            stopAllVoicePlaybackV730(false);
+            VOICE_AI_STATE_V730.callState = 'LISTENING';
+            updateVoiceCallHudDomV1134();
+          } else if (evType === 'caller_transcript' && d.text) {
+            VOICE_AI_STATE_V730.history.push({ role: 'caller', lang: VOICE_AI_STATE_V730.lang, text: d.text });
+            renderVoiceHistoryDomV730();
+          } else if (evType === 'agent_transcript' && d.text) {
+            const prev = VOICE_AI_STATE_V730.history[VOICE_AI_STATE_V730.history.length - 1];
+            if (prev && prev.role === 'agent' && prev.streaming) {
+              prev.text += d.text;
+            } else {
+              VOICE_AI_STATE_V730.history.push({ role: 'agent', lang: VOICE_AI_STATE_V730.lang, text: d.text, streaming: true });
+            }
+            renderVoiceHistoryDomV730();
+          } else if (evType === 'hd_turn_fallback' && d.turn) {
+            VOICE_AI_STATE_V730.history.push({ role: 'agent', lang: d.turn.activeLang || 'HI', text: d.turn.replyText });
+            renderVoiceHistoryDomV730();
+            if (d.turn.audioBase64) {
+              const a = new Audio('data:audio/wav;base64,' + d.turn.audioBase64);
+              a.muted = Boolean(VOICE_AI_STATE_V730.muted);
+              VOICE_AI_STATE_V730.activeHtmlAudio = a;
+              a.play().catch(() => {});
+            } else {
+              await playClauseStreamedHumanVoiceV730(d.turn.replyText, d.turn.activeLang || 'HI');
+            }
+          } else if (evType === 'live_fallback_notice') {
+            await startBrowserHandsFreeFallback();
           }
-        } else if (evType === 'audio_pcm24k' && (d.pcmBase64 || d.audioBase64)) {
-          enqueuePcm24kBase64ChunkV730(d.pcmBase64 || d.audioBase64);
-        } else if (evType === 'interrupted') {
-          stopAllVoicePlaybackV730();
-        } else if (evType === 'caller_transcript' && d.text) {
-          VOICE_AI_STATE_V730.history.push({ role: 'caller', lang: VOICE_AI_STATE_V730.lang, text: d.text });
-          renderVoiceHistoryDomV730();
-        } else if (evType === 'agent_transcript' && d.text) {
-          const prev = VOICE_AI_STATE_V730.history[VOICE_AI_STATE_V730.history.length - 1];
-          if (prev && prev.role === 'agent' && prev.streaming) {
-            prev.text += d.text;
-          } else {
-            VOICE_AI_STATE_V730.history.push({ role: 'agent', lang: VOICE_AI_STATE_V730.lang, text: d.text, streaming: true });
-          }
-          renderVoiceHistoryDomV730();
-        } else if (evType === 'hd_turn_fallback' && d.turn) {
-          VOICE_AI_STATE_V730.history.push({ role: 'agent', lang: d.turn.activeLang || 'HI', text: d.turn.replyText });
-          renderVoiceHistoryDomV730();
-          if (d.turn.audioBase64) {
-            const a = new Audio('data:audio/wav;base64,' + d.turn.audioBase64);
-            VOICE_AI_STATE_V730.activeHtmlAudio = a;
-            a.play().catch(() => {});
-          }
-        } else if (evType === 'live_fallback_notice') {
-          await startBrowserHandsFreeFallback();
+        } catch (_eMsg) {}
+      };
+      ws.onerror = function () { startBrowserHandsFreeFallback(); };
+      ws.onclose = function () {
+        if (VOICE_AI_STATE_V730.liveConnected && !VOICE_AI_STATE_V730.fallbackStarted) {
+          startBrowserHandsFreeFallback();
         }
-      } catch (_eMsg) {}
-    };
-    ws.onerror = function () { startBrowserHandsFreeFallback(); };
+      };
+    } catch (_eWs) {
+      await startBrowserHandsFreeFallback();
+    }
   };
 
   window.launchLeadAiVoiceCallV730 = async function (leadId, name, course, branch) {
@@ -6197,9 +6548,9 @@ async function renderInfraStage(stage) {
           <div style="font-size:12px;color:#475569;">Vertex Gemini Live Native Audio + Barge-In</div>
         </div>
         <div class="bento700-card" style="border-top-color:#2563eb;">
-          <div style="font-size:11px;font-weight:800;color:#1d4ed8;">⚡ STUDIO HUMAN TTS (GA OCT 2026)</div>
-          <div style="font-size:22px;font-weight:900;margin:5px 0;">Gemini 3.8 Flash TTS</div>
-          <div style="font-size:12px;color:#475569;">Clause-1 Parallel Stream + Chirp 3: HD @ ${VOICE_AI_STATE_V730.speakingRate}x</div>
+          <div style="font-size:11px;font-weight:800;color:#1d4ed8;">⚡ STUDIO HUMAN TTS (24 kHz LIVE)</div>
+          <div style="font-size:22px;font-weight:900;margin:5px 0;">Chirp 3: HD + Gemini 2.5</div>
+          <div style="font-size:12px;color:#475569;">Verified 24 kHz Cloud Audio @ ${VOICE_AI_STATE_V730.speakingRate}x</div>
         </div>
         <div class="bento700-card" style="border-top-color:#059669;">
           <div style="font-size:11px;font-weight:800;color:#059669;">🇮🇳 PAN-INDIA ACTIVE BRANCHES</div>
@@ -6214,36 +6565,58 @@ async function renderInfraStage(stage) {
       </div>
 
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:14px;">
-        <div class="card700" style="border-top:4px solid #7c3aed;">
-          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
-            <div>
+        <div class="card700" style="border-top:4px solid #7c3aed;min-width:0;">
+          <div class="vai1134-desk-hdr">
+            <div style="min-width:0;flex:1 1 240px;">
               <h2 style="margin:0;font-size:18px;font-weight:900;">📞 Live 2-Way Human AI Counselor Phone Desk</h2>
               <div id="vai730LiveBadge" style="font-size:12px;color:#6d28d9;font-weight:700;margin-top:2px;">${esc(VOICE_AI_STATE_V730.liveEngineLabel)}</div>
             </div>
-            <button type="button" class="btn700 ${VOICE_AI_STATE_V730.liveConnected ? 'btn700-rose' : 'btn700-violet'}" onclick="window.toggleLiveTwoWayPhoneCallV730()">
-              ${VOICE_AI_STATE_V730.liveConnected ? '📴 End Live 2-Way Call' : '🎙️ Start Hands-Free 2-Way Call'}
-            </button>
+            <div class="vai1134-call-actions">
+              <button type="button" id="vai1134CallToggleBtn" class="btn700 ${VOICE_AI_STATE_V730.liveConnected ? 'vai1134-end-call-btn' : 'btn700-violet vai1134-start-call-btn'}" data-call-active="${VOICE_AI_STATE_V730.liveConnected ? '1' : '0'}" onclick="window.toggleLiveTwoWayPhoneCallV730()">
+                ${VOICE_AI_STATE_V730.liveConnected ? '🔴 End Call (' + formatVoiceCallTimerV1134(Date.now() - (VOICE_AI_STATE_V730.callStartedAt || Date.now())) + ')' : '🎙️ Start Hands-Free 2-Way Call'}
+              </button>
+            </div>
           </div>
 
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-bottom:10px;">
-            <select class="filter700-select" onchange="VOICE_AI_STATE_V730.dept=this.value">
+          <div id="vai1134LiveHud" class="vai1134-live-hud">
+            <div class="vai1134-hud-left">
+              <div id="vai1134AudioBars" class="vai1134-audio-bars ${VOICE_AI_STATE_V730.liveConnected || VOICE_AI_STATE_V730.speakingNow ? 'is-active' : ''}" aria-hidden="true">
+                <span></span><span></span><span></span><span></span><span></span>
+              </div>
+              <span id="vai1134StatePill" class="vai1134-state-pill" data-state="${VOICE_AI_STATE_V730.liveConnected ? (VOICE_AI_STATE_V730.speakingNow ? 'speaking' : 'listening') : 'idle'}">
+                ${VOICE_AI_STATE_V730.liveConnected ? (VOICE_AI_STATE_V730.speakingNow ? '🟢 Live · ' + esc(getVoicePersonaDisplayNameV1134().en) + ' Speaking' : '🎙️ Listening to You...') : '⚪ Standby · Click Start for Live 2-Way Call'}
+              </span>
+            </div>
+            <div class="vai1134-hud-right">
+              <div class="vai1134-vol-meter" title="Speaker Audio Output Level">
+                <span class="vai1134-vol-lbl">Speaker</span>
+                <div class="vai1134-vol-track"><div id="vai1134VolMeterFill" class="vai1134-vol-fill"></div></div>
+              </div>
+              <button type="button" id="vai1134MuteBtn" class="btn700 btn700-soft vai1134-mute-btn" aria-pressed="${VOICE_AI_STATE_V730.muted ? 'true' : 'false'}" onclick="window.toggleVoiceMuteV1134()">${VOICE_AI_STATE_V730.muted ? '🔇 Unmute' : '🔊 Mute'}</button>
+            </div>
+          </div>
+
+          <div id="vai1134MicBanner" class="vai1134-mic-banner" style="display:${VOICE_AI_STATE_V730.micError ? 'flex' : 'none'};"></div>
+
+          <div class="vai1134-controls-grid">
+            <select id="vai1134DeptSelect" class="filter700-select vai1134-select" aria-label="Department" onchange="VOICE_AI_STATE_V730.dept=this.value">
               <option value="COURSE_B2C" ${VOICE_AI_STATE_V730.dept === 'COURSE_B2C' ? 'selected' : ''}>🎓 Courses (9.105.106.105)</option>
               <option value="FRANCHISE" ${VOICE_AI_STATE_V730.dept === 'FRANCHISE' ? 'selected' : ''}>🤝 Franchise (74138.50777)</option>
               <option value="STUDENT_SUPPORT" ${VOICE_AI_STATE_V730.dept === 'STUDENT_SUPPORT' ? 'selected' : ''}>🏅 Student Support & Certs</option>
             </select>
-            <select id="vai730VoicePersonaSelect" class="filter700-select" onchange="VOICE_AI_STATE_V730.voice=this.value">
-              <option value="RUCHITA_STAR" ${VOICE_AI_STATE_V730.voice === 'RUCHITA_STAR' ? 'selected' : ''}>⭐ Ruchita — Star Counselor (Natural Hinglish)</option>
-              <option value="Aoede" ${VOICE_AI_STATE_V730.voice === 'Aoede' ? 'selected' : ''}>👩 Priya (Aoede · Warm Jaipur)</option>
+            <select id="vai730VoicePersonaSelect" class="filter700-select vai1134-select" aria-label="AI Counselor Voice" onchange="VOICE_AI_STATE_V730.voice=this.value;window.updateVoiceCallHudDomV1134();">
+              <option value="RUCHITA_STAR" ${VOICE_AI_STATE_V730.voice === 'RUCHITA_STAR' ? 'selected' : ''}>⭐ Ruchita — Star Counselor</option>
+              <option value="Aoede" ${VOICE_AI_STATE_V730.voice === 'Aoede' ? 'selected' : ''}>👩 Priya (Aoede · Jaipur)</option>
               <option value="Sulafat" ${VOICE_AI_STATE_V730.voice === 'Sulafat' ? 'selected' : ''}>👩 Neha (Sulafat · Energetic)</option>
-              <option value="Kore" ${VOICE_AI_STATE_V730.voice === 'Kore' ? 'selected' : ''}>👩 Ananya (Kore · Crisp Metro)</option>
-              <option value="Achird" ${VOICE_AI_STATE_V730.voice === 'Achird' ? 'selected' : ''}>👨 Rohan (Achird · Friendly Male)</option>
-              <option value="Orus" ${VOICE_AI_STATE_V730.voice === 'Orus' ? 'selected' : ''}>👨 Vikram (Orus · Franchise Desk)</option>
+              <option value="Kore" ${VOICE_AI_STATE_V730.voice === 'Kore' ? 'selected' : ''}>👩 Ananya (Kore · Metro)</option>
+              <option value="Achird" ${VOICE_AI_STATE_V730.voice === 'Achird' ? 'selected' : ''}>👨 Rohan (Achird · Male)</option>
+              <option value="Orus" ${VOICE_AI_STATE_V730.voice === 'Orus' ? 'selected' : ''}>👨 Vikram (Orus · Franchise)</option>
               ${VOICE_AI_STATE_V730.clones.map(c => `<option value="CLONE:${esc(c.cloneId)}">⭐ ${esc(c.counselorName)} (Cloned)</option>`).join('')}
             </select>
-            <select class="filter700-select" onchange="VOICE_AI_STATE_V730.speakingRate=Number(this.value)">
+            <select id="vai1134TempoSelect" class="filter700-select vai1134-select" aria-label="Speaking Tempo" onchange="VOICE_AI_STATE_V730.speakingRate=Number(this.value)">
               <option value="1.08" ${VOICE_AI_STATE_V730.speakingRate === 1.08 ? 'selected' : ''}>Tempo: 1.08x Natural</option>
-              <option value="1.14" ${VOICE_AI_STATE_V730.speakingRate === 1.14 ? 'selected' : ''}>Tempo: 1.16x Fast Counselor</option>
-              <option value="1.20" ${VOICE_AI_STATE_V730.speakingRate === 1.20 ? 'selected' : ''}>Tempo: 1.20x Fast Energetic</option>
+              <option value="1.14" ${VOICE_AI_STATE_V730.speakingRate === 1.14 ? 'selected' : ''}>Tempo: 1.14x Counselor</option>
+              <option value="1.20" ${VOICE_AI_STATE_V730.speakingRate === 1.20 ? 'selected' : ''}>Tempo: 1.20x Energetic</option>
             </select>
           </div>
 

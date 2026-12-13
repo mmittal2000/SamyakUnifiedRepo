@@ -4550,7 +4550,7 @@ class SanityRunner:
                 vs_j = json.loads(vs_b.decode("utf-8"))
                 self.record(
                     "G20-HUMAN-VOICE-LEADOS",
-                    "Live Native Audio WebSocket (`/ws/browser-live-call`) & Gemini 3.8 Flash TTS GA Registered",
+                    "Live Native Audio WebSocket (`/ws/browser-live-call`) & Verified Gemini 2.5 / Chirp3-HD TTS Registered",
                     st_vs == 200 and vs_j.get("liveCallWebSocketPath") == "/ws/browser-live-call" and vs_j.get("zeroBrowserSpeechSynthesis") is True,
                     f"ws={vs_j.get('liveCallWebSocketPath')}, models={vs_j.get('primaryTtsModels')}",
                     ms_vs,
@@ -19172,6 +19172,78 @@ class SanityRunner:
             f"status={st_ui}, bytes={len(b_ui or b'')}",
         )
 
+    def run_gate_103b_v1134_voice_desk(self):
+        print("\n=== GATE 103B: v11.3.4 Live 2-Way AI Counselor Phone Desk (End Call Toggle, Ruchita 24kHz Audio & Zero Clipping) ===")
+
+        # 103B.1 Voice status verified models (zero invalid gemini-3.8 strings, RUCHITA_STAR default)
+        st_vs, _, b_vs, ms_vs = self.http_get("/api/v51/voice/status")
+        vs_j = json.loads(b_vs.decode("utf-8", errors="ignore")) if (st_vs == 200 and b_vs) else {}
+        models = vs_j.get("primaryTtsModels") or []
+        zero_38 = not any("3.8" in str(m) for m in models)
+        self.record(
+            "G103B-V1134-VOICE-DESK",
+            "Voice Status Clean: Verified Gemini 2.5 / Chirp3-HD Models (Zero 3.8 Strings) & RUCHITA_STAR Default",
+            st_vs == 200 and zero_38 and vs_j.get("defaultVoicePersona") == "RUCHITA_STAR" and vs_j.get("liveCallWebSocketPath") == "/ws/browser-live-call",
+            f"status={st_vs}, zero38={zero_38}, defaultVoice={vs_j.get('defaultVoicePersona')}, models={models}",
+            ms_vs,
+        )
+
+        # 103B.2 Both /api/v51/voice/speak-fast and /api/voice-ai/speak return playable RIFF WAV > 500 bytes
+        ep_results = []
+        all_audio_ok = True
+        for ep in ("/api/v51/voice/speak-fast", "/api/voice-ai/speak"):
+            st_sp, hdr_sp, b_sp, ms_sp = self.http_post_json(ep, {
+                "text": "नमस्ते! रुचिता बोल रही हूँ सम्यक कंप्यूटर क्लासेस से।",
+                "lang": "HI",
+                "voiceOverride": "RUCHITA_STAR",
+                "speakingRate": 1.08,
+            })
+            sp_j = json.loads(b_sp.decode("utf-8", errors="ignore")) if (st_sp == 200 and b_sp) else {}
+            b64_str = str(sp_j.get("audioBase64") or "")
+            raw_wav = base64.b64decode(b64_str) if b64_str else b""
+            ep_ok = (
+                st_sp == 200
+                and sp_j.get("ok") is True
+                and sp_j.get("hasServerAudio") is True
+                and len(raw_wav) > 500
+                and raw_wav[:4] == b"RIFF"
+                and "3.8" not in str(sp_j.get("voiceEngine") or "")
+            )
+            if not ep_ok:
+                all_audio_ok = False
+            ep_results.append(f"{ep}={st_sp}/{len(raw_wav)}B/{sp_j.get('voiceEngine')}")
+        self.record(
+            "G103B-V1134-VOICE-DESK",
+            "Ruchita TTS Audio Endpoints (`/api/v51/voice/speak-fast` & `/api/voice-ai/speak`) Return Playable 24kHz WAV (>500B)",
+            all_audio_ok,
+            "; ".join(ep_results),
+        )
+
+        # 103B.3 Live frontend CDN assets carry Red End Call HUD, persistent AudioContext unlock, and anti-clipping CSS
+        st_js, _, b_js, ms_js = self.http_get("/portal-cdn/v260/samyak-v700-apple-os.js?r=11340")
+        js_txt = b_js.decode("utf-8", errors="ignore") if b_js else ""
+        st_css, _, b_css, _ = self.http_get("/portal-cdn/v260/samyak-v1130-zen-focus.css?v=11340")
+        css_txt = b_css.decode("utf-8", errors="ignore") if b_css else ""
+        frontend_ok = (
+            st_js == 200
+            and st_css == 200
+            and "vai1134CallToggleBtn" in js_txt
+            and "ensureUnlockedAudioCtxV1134" in js_txt
+            and "endLiveTwoWayPhoneCallV1134" in js_txt
+            and "vai1134MicBanner" in js_txt
+            and "gemini-3.8" not in js_txt
+            and "Gemini 3.8" not in js_txt
+            and ".vai1134-controls-grid" in css_txt
+            and ".vai1134-end-call-btn" in css_txt
+        )
+        self.record(
+            "G103B-V1134-VOICE-DESK",
+            "Frontend Phone Desk HUD (`End Call`, AudioContext Unlock, Mic Banner, Anti-Clipping Grid, Zero 3.8 Strings) Live on CDN",
+            frontend_ok,
+            f"js={st_js} ({len(b_js or b'')}B), css={st_css} ({len(b_css or b'')}B)",
+            ms_js,
+        )
+
 
     def print_summary_and_exit(self):
         total = len(self.results)
@@ -19218,6 +19290,7 @@ def main():
     ap.add_argument("--gate99-only", action="store_true", help="Run Gate 99 (v11.0.1 Legal Letter Vault & Acknowledgment) live checks only")
     ap.add_argument("--gate102-only", action="store_true", help="Run Gate 102 (v11.3.0 Zen & Focus) live checks only")
     ap.add_argument("--gate102b-only", action="store_true", help="Run Gate 102B (v11.3.2 3-Mode Theme Engine & Right-Edge Chat) live checks only")
+    ap.add_argument("--gate103b-only", action="store_true", help="Run Gate 103B (v11.3.4 Live 2-Way AI Counselor Phone Desk) live checks only")
     ap.add_argument("--gate104-only", action="store_true", help="Run Gate 104 (v11.5.0 CMD Dual-Layer P&L, Staff Coach & Tunable Benchmarks) live checks only")
     ap.add_argument("--gate104b-only", action="store_true", help="Run Gate 104B (v11.4.5 Eye-Comfort & 4-Channel WATI Hub) live checks only")
     ap.add_argument("--gate105-only", action="store_true", help="Run Gate 105 (v11.6.0 Immutable Financial Ledger & 20-Parallel Burst) live checks only")
@@ -19225,7 +19298,7 @@ def main():
     args = ap.parse_args()
 
     run_local = args.local or args.all
-    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate93_only) and (not args.gate94_only) and (not args.gate95_only) and (not args.gate96_only) and (not args.gate97_only) and (not args.gate98_only) and (not args.gate99_only) and (not args.gate102_only) and (not args.gate102b_only) and (not args.gate104_only) and (not args.gate104b_only) and (not args.gate105_only) and (not args.gate106_only)
+    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate93_only) and (not args.gate94_only) and (not args.gate95_only) and (not args.gate96_only) and (not args.gate97_only) and (not args.gate98_only) and (not args.gate99_only) and (not args.gate102_only) and (not args.gate102b_only) and (not args.gate103b_only) and (not args.gate104_only) and (not args.gate104b_only) and (not args.gate105_only) and (not args.gate106_only)
 
     runner = SanityRunner(base_url=args.url, work_dir=args.dir, fail_fast=args.fail_fast, max_request_timeout_s=args.max_timeout, parallel_workers=args.workers)
     if run_local:
@@ -19258,6 +19331,8 @@ def main():
         runner.run_gate_102_v1130_zen_focus()
     elif args.gate102b_only:
         runner.run_gate_102b_v1132_theme_engine()
+    elif args.gate103b_only:
+        runner.run_gate_103b_v1134_voice_desk()
     elif args.gate104_only:
         runner.run_gate_104_v1150_dual_pnl_coach()
     elif args.gate104b_only:

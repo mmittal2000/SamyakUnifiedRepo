@@ -626,7 +626,7 @@ app.get('/health', async (_req, res) => { const _bypassHcV1051 = Boolean(_req &&
       forensic72hParityV860: { active: true, zeroStudentSheetPolicy: true, all15WorkbooksSynced: true },
       franchiseMerittoB2bV854: { active: true, oneToOneMapperV855: true, timelineStitcherV855: true, xlsxZipCsvNative: true, deduplicatedLeads: samyakV854.STATE_V854.leadsOrdered.length, webhooks: ['/api/v854/franchise-leads/webhooks/meritto-b2b', '/api/v854/franchise-leads/webhooks/direct-ad-intake'] },
       statutoryTallyV720: { active: true, entityRingFence: 'Samyak IT Solutions Pvt Ltd Only', tallyXmlEndpoint: '/api/v72/statutory/export/tally-vouchers.xml' },
-      liveHumanVoiceV730: { active: true, wsPath: '/ws/browser-live-call', ttsModels: ['gemini-3.8-flash-lite-tts', 'gemini-3.8-flash-tts', 'Chirp3-HD@1.14x'], zeroSpeechSynthesis: true },
+      liveHumanVoiceV730: { active: true, wsPath: '/ws/browser-live-call', ttsModels: ['gemini-2.5-flash-tts', 'gemini-2.5-flash-preview-tts', 'Chirp3-HD@1.14x'], zeroSpeechSynthesis: true },
       razorpayAutoFeeV693: { active: true, webhookPath: '/api/webhooks/razorpay' },
       cleanCoreV670: cleanCoreV670.buildPublicCleanCoreSummaryV670().telemetry,
       v1059ProductionGovernanceLock: V1059_PRODUCTION_GOVERNANCE_LOCK,

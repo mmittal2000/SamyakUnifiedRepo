@@ -1456,3 +1456,228 @@ html[data-theme-mode="eyecare"] ::placeholder {
   color: #7A6552 !important;
   opacity: 1 !important;
 }
+
+/* ============================================================================
+ * SAMYAK ONE PORTAL v11.3.4 — LIVE 2-WAY VOICE DESK HUD, RED END-CALL BUTTON,
+ * PULSING AUDIO BARS & ANTI-CLIPPING 3-SELECT CONTROLS GRID (1440px & 390px)
+ * ============================================================================ */
+.vai1134-desk-hdr {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.vai1134-call-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.vai1134-end-call-btn {
+  background: linear-gradient(135deg, #dc2626 0%, #b91c1c 100%) !important;
+  color: #ffffff !important;
+  border: 1px solid #991b1b !important;
+  box-shadow: 0 4px 14px rgba(220, 38, 38, 0.34) !important;
+  font-weight: 800 !important;
+  font-variant-numeric: tabular-nums;
+  animation: vai1134EndPulse 1.8s ease-in-out infinite;
+}
+
+.vai1134-end-call-btn:hover {
+  background: linear-gradient(135deg, #b91c1c 0%, #991b1b 100%) !important;
+}
+
+@keyframes vai1134EndPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.42); }
+  50% { box-shadow: 0 0 0 6px rgba(220, 38, 38, 0); }
+}
+
+.vai1134-live-hud {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: var(--bg-elevated, #f8fafc);
+  border: 1px solid var(--border-subtle, #e2e8f0);
+  margin-bottom: 10px;
+}
+
+.vai1134-hud-left,
+.vai1134-hud-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.vai1134-audio-bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 18px;
+  padding: 0 2px;
+}
+
+.vai1134-audio-bars span {
+  display: block;
+  width: 3px;
+  height: 5px;
+  border-radius: 99px;
+  background: #94a3b8;
+  transition: height 0.2s ease, background-color 0.2s ease;
+}
+
+.vai1134-audio-bars.is-active span {
+  background: #10b981;
+  animation: vai1134BarPulse 0.9s ease-in-out infinite;
+}
+
+.vai1134-audio-bars.is-speaking span {
+  background: #6d5dfb;
+  animation-duration: 0.55s;
+}
+
+.vai1134-audio-bars.is-active span:nth-child(2) { animation-delay: 0.12s; }
+.vai1134-audio-bars.is-active span:nth-child(3) { animation-delay: 0.24s; }
+.vai1134-audio-bars.is-active span:nth-child(4) { animation-delay: 0.36s; }
+.vai1134-audio-bars.is-active span:nth-child(5) { animation-delay: 0.48s; }
+
+@keyframes vai1134BarPulse {
+  0%, 100% { height: 5px; }
+  50% { height: 17px; }
+}
+
+.vai1134-state-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 800;
+  background: rgba(100, 116, 139, 0.12);
+  color: var(--text-primary, #18181b);
+  white-space: nowrap;
+}
+
+.vai1134-state-pill[data-state="connecting"] {
+  background: rgba(245, 158, 11, 0.16);
+  color: #b45309;
+}
+
+.vai1134-state-pill[data-state="speaking"] {
+  background: rgba(16, 185, 129, 0.16);
+  color: #047857;
+}
+
+.vai1134-state-pill[data-state="listening"] {
+  background: rgba(109, 93, 251, 0.16);
+  color: #5b21b6;
+}
+
+html[data-theme-mode="night"] .vai1134-state-pill[data-state="connecting"] { color: #fcd34d; }
+html[data-theme-mode="night"] .vai1134-state-pill[data-state="speaking"] { color: #6ee7b7; }
+html[data-theme-mode="night"] .vai1134-state-pill[data-state="listening"] { color: #c4b5fd; }
+
+.vai1134-vol-meter {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.vai1134-vol-lbl {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-secondary, #475569);
+}
+
+.vai1134-vol-track {
+  width: 68px;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.28);
+  overflow: hidden;
+}
+
+.vai1134-vol-fill {
+  width: 0%;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #10b981, #6d5dfb);
+  transition: width 80ms linear;
+}
+
+.vai1134-mute-btn {
+  padding: 4px 10px !important;
+  font-size: 11.5px !important;
+  min-height: 30px !important;
+}
+
+.vai1134-mic-banner {
+  display: none;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  margin-bottom: 10px;
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(217, 119, 6, 0.45);
+  color: #92400e;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+html[data-theme-mode="night"] .vai1134-mic-banner {
+  color: #fde68a;
+  background: rgba(245, 158, 11, 0.16);
+}
+
+/* Zero-Clipping 3-Select Controls Grid (1440px -> 3 crisp equal cols; <= 768px -> clean stacked 1fr) */
+.vai1134-controls-grid {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 10px !important;
+  margin-bottom: 10px !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+}
+
+.vai1134-controls-grid .vai1134-select {
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+  height: 40px !important;
+  padding: 0 28px 0 10px !important;
+  font-size: 12.5px !important;
+  font-weight: 700 !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+
+@media (max-width: 768px) {
+  .vai1134-controls-grid {
+    grid-template-columns: 1fr !important;
+    gap: 8px !important;
+  }
+
+  .vai1134-controls-grid .vai1134-select {
+    min-height: 44px !important;
+    height: 44px !important;
+  }
+
+  .vai1134-call-actions,
+  #vai1134CallToggleBtn {
+    width: 100% !important;
+    justify-content: center !important;
+  }
+}
