@@ -574,6 +574,194 @@ function mountV12115PrivacyFirewallAndKanhaRoutes(app, deps = {}) {
       return res.status(200).json({ ok: false, transcript: '', error: String(err && err.message || err) });
     }
   });
+
+  // =========================================================================
+  // v12.1.18 (Gate 137) — PART 5: 🦚 ASK KANHA LIVE HINGLISH ANALYTICS Q&A
+  // =========================================================================
+  const handleKanhaAsk = async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    const q = (req && req.query) || {};
+    const b = (req && req.body) || {};
+    const question = cleanStr(b.question || b.query || b.q || q.q || q.question || '');
+    if (!question) {
+      return res.status(400).json({ ok: false, error: 'Please ask a question in Hinglish or English.' });
+    }
+    const flags = resolvePrivacyViewerFlagsV12115(req, samyakV700);
+    const getPool = typeof deps.getPool === 'function' ? deps.getPool : () => null;
+    const pool = getPool();
+    const low = question.toLowerCase();
+
+    // Resolve viewer branch & role cleanly
+    let viewer = null;
+    if (samyakV700 && typeof samyakV700.classifyViewerAccessV700 === 'function' && (flags.email || flags.realEmail)) {
+      try { viewer = samyakV700.classifyViewerAccessV700(flags.email || flags.realEmail, flags.viewAsRole, flags.realEmail); } catch (_e) {}
+    }
+    const roleStr = cleanStr(flags.viewAsRole || (viewer && viewer.role) || (flags.isRealCmdNotViewAs ? 'CMD' : 'COUNSELOR')).toUpperCase();
+    const primaryBranch = cleanStr((viewer && (viewer.primaryBranch || (Array.isArray(viewer.allowedBranches) && viewer.allowedBranches[0]))) || '');
+    const brLow = cleanLow(primaryBranch);
+    const isAllScope = Boolean(flags.isRealCmdNotViewAs || (!flags.isViewAs && /sub_?admin|accounts/i.test(roleStr)));
+
+    const istNow = new Date(Date.now() + 19800000);
+    const todayYmd = istNow.toISOString().slice(0, 10);
+    const monthPrefix = todayYmd.slice(0, 7);
+    const fmtRs = (n) => `₹${Math.round(Number(n || 0)).toLocaleString('en-IN')}`;
+
+    let intent = 'LIVE_SUMMARY';
+    let hinglishReply = '';
+    let metrics = {};
+    let action = { label: '🏠 Home Pulse Dekhein', tab: 'HOME', subTab: 'DEFAULT' };
+
+    try {
+      // Intent 1: Anti-bluff alerts (CMD / Authorized Managers only)
+      if (/anti[- ]?bluff|bluff|fake\s*call|copy[- ]?paste|ghost\s*batch/i.test(low)) {
+        intent = 'ANTI_BLUFF_ALERTS';
+        if (!flags.isRealCmdNotViewAs && !(!flags.isViewAs && /sub_?admin|hr|manager/i.test(roleStr))) {
+          hinglishReply = 'Namaste! Anti-Bluff review alerts sirf CMD aur authorized HO Managers ke liye restricted hain. Aap apne Green Benchmark tasks par focus kar sakte hain!';
+          action = { label: '✅ Mere Tasks Dekhein', tab: 'HOME', subTab: 'TASKS' };
+        } else {
+          const abMod = deps.samyakV1170Accountability || require('./samyak_v1170_accountability_antibluff_trends_engine');
+          const abRes = await abMod.runLiveAntiBluffDetectionV12118(pool, deps);
+          const openCnt = Number((abRes && abRes.openCount) || 0);
+          const topAlert = abRes && Array.isArray(abRes.alerts) && abRes.alerts[0];
+          metrics = { openAlerts: openCnt, totalAlerts: Number((abRes && abRes.total) || 0) };
+          hinglishReply = openCnt > 0
+            ? `Radhe Radhe! Abhi ${openCnt} live Anti-Bluff alert${openCnt > 1 ? 's' : ''} review ke liye open hain${topAlert ? ` — sabse pehla: ${topAlert.signal_label} (${topAlert.branch})` : ''}. Neeche click karke ek tap mein review ya gentle coaching nudge bhej sakte hain!`
+            : `Radhe Radhe! Shabash — abhi 0 open Anti-Bluff alerts hain. Sabhi live lead follow-ups aur batch logs clean dikh rahe hain!`;
+          action = { label: '🕵️ Anti-Bluff Desk Kholein', fn: 'openAntiBluffWorkspaceV1170', tab: 'ADMIN', subTab: 'STAFF_HR' };
+        }
+      }
+      // Intent 2: Green Benchmark / Efficiency
+      else if (/green\s*benchmark|benchmark|efficiency|green\s*hone|kya\s*karoo?n|kya\s*karu/i.test(low)) {
+        intent = 'GREEN_BENCHMARK';
+        const brainMod = deps.samyakV1110Brain || require('./samyak_v1110_samyak_brain_mv_engine');
+        const eff = await brainMod.computeEfficiencyBenchmarkV12118(pool, {
+          email: flags.email || flags.realEmail || 'staff@samyakinfotech.com',
+          role: roleStr,
+          isCmd: flags.isRealCmdNotViewAs,
+          canViewAllBranches: isAllScope,
+          primaryBranch
+        }, deps);
+        metrics = { userScorePct: eff.userScorePct, greenTargetPct: eff.greenTargetPct, redCount: eff.redCount, amberCount: eff.amberCount };
+        hinglishReply = eff.userScorePct >= eff.greenTargetPct
+          ? `Radhe Radhe! Bahut badhiya — aapka 7-day efficiency score ${eff.userScorePct}% hai, jo 7-Day Green Benchmark (${eff.greenTargetPct}%) se upar hai! Isi momentum ko banaye rakhein.`
+          : `Radhe Radhe! Aapka live efficiency score abhi ${eff.userScorePct}% hai aur 7-Day Green Benchmark ${eff.greenTargetPct}% par hai. Green hone ke liye ${eff.nextActionLabel} — bas upar ya neeche click karein!`;
+        action = { label: '🎯 Pending Tasks Clear Karein', fn: 'openTickTickTasksV1213', tab: eff.targetTab || 'HOME', subTab: eff.targetSubTab || 'TASKS' };
+      }
+      // Intent 3: Today's Collection ("Aaj kitna collection hua?")
+      else if (/\b(aaj|today|todays)\b.*(collect|fee|paisa|revenue|kamai|hua|receipt|admission)|collection.*(aaj|today)/i.test(low)) {
+        intent = 'TODAY_COLLECTION';
+        let todayRs = 0;
+        let todayCnt = 0;
+        if (pool && typeof pool.query === 'function') {
+          const tQ = await pool.query(`
+            SELECT COALESCE(SUM(amount), 0)::bigint AS tot_rs, COUNT(*)::int AS cnt
+            FROM fee_receipts
+            WHERE amount > 0
+              AND COALESCE(student_name,'') !~* '(sanity|probe|dry\\s*check|dry\\s*run|auto\\s*probe)'
+              AND COALESCE(receipt_no,'') !~* '^(FEE-|SH1046-|SH1047-|PGADM-)'
+              AND COALESCE(payload_json->>'voided','false') <> 'true'
+              AND COALESCE(NULLIF(SUBSTRING(submitted_date_ist,1,10),''), TO_CHAR(COALESCE(receipt_date::timestamptz, created_at) AT TIME ZONE 'Asia/Kolkata','YYYY-MM-DD')) = $1
+              AND ($2::boolean = TRUE OR ($3 <> '' AND LOWER(COALESCE(NULLIF(branch_label,''), branch_code, '')) LIKE ('%' || $3 || '%')))
+          `, [todayYmd, isAllScope, brLow]).catch(() => ({ rows: [{}] }));
+          todayRs = Number((tQ.rows && tQ.rows[0] && tQ.rows[0].tot_rs) || 0);
+          todayCnt = Number((tQ.rows && tQ.rows[0] && tQ.rows[0].cnt) || 0);
+        }
+        metrics = { todayYmd, todayCollectionRs: todayRs, todayReceiptsCount: todayCnt };
+        const scopeName = isAllScope ? 'live network' : (primaryBranch || 'aapke center');
+        hinglishReply = todayRs > 0
+          ? `Radhe Radhe! Aaj (${todayYmd}) ${scopeName} par total ${fmtRs(todayRs)} collection hua hai (${todayCnt} verified receipts ke saath). Bahut badhiya raftaar hai — detail dekhne ke liye neeche click karein!`
+          : `Radhe Radhe! Aaj (${todayYmd}) abhi tak ${scopeName} par ${fmtRs(0)} receipt log hui hai (${todayCnt} entries). Naya Admission ya Due Fee entry log karne ke liye neeche button dabayein!`;
+        action = { label: '💵 Fees & Receipts Dekhein', tab: 'STUDENTS', subTab: 'CASH_HISAB' };
+      }
+      // Intent 4: Monthly Collection / Target Remaining ("Is mahine ka collection / target kitna bacha?")
+      else if (/\b(mahine|month|mtd|target|bacha|remaining|kitna\s*collection)\b/i.test(low)) {
+        intent = 'MTD_COLLECTION_TARGET';
+        const truthH = require('./samyak_v1212_brand_owned_truth_helper');
+        let mtdRs = 0;
+        let targetRs = 8220000;
+        if (pool && typeof pool.query === 'function') {
+          if (isAllScope) {
+            const pgT = await truthH.queryDirectPostgresDashboardTruthV1212(pool, { monthPrefix, upToYmd: todayYmd }).catch(() => null);
+            if (pgT && pgT.ok && pgT.brandOwned) {
+              mtdRs = Number(pgT.brandOwned.collectedRs || 0);
+              targetRs = Number(pgT.brandOwned.monthlyBenchmarkRs || 8220000);
+            }
+          } else {
+            const bmk = truthH.getCanonicalBenchmarkRsV1212 ? truthH.getCanonicalBenchmarkRsV1212(primaryBranch) : 0;
+            targetRs = bmk > 0 ? bmk : 300000;
+            const mQ = await pool.query(`
+              SELECT COALESCE(SUM(amount), 0)::bigint AS tot_rs
+              FROM fee_receipts
+              WHERE amount > 0
+                AND COALESCE(student_name,'') !~* '(sanity|probe|dry\\s*check|dry\\s*run)'
+                AND COALESCE(payload_json->>'voided','false') <> 'true'
+                AND COALESCE(NULLIF(SUBSTRING(submitted_date_ist,1,7),''), TO_CHAR(COALESCE(receipt_date::timestamptz, created_at) AT TIME ZONE 'Asia/Kolkata','YYYY-MM')) = $1
+                AND ($2 <> '' AND LOWER(COALESCE(NULLIF(branch_label,''), branch_code, '')) LIKE ('%' || $2 || '%'))
+            `, [monthPrefix, brLow]).catch(() => ({ rows: [{}] }));
+            mtdRs = Number((mQ.rows && mQ.rows[0] && mQ.rows[0].tot_rs) || 0);
+          }
+        }
+        const remainingRs = Math.max(0, targetRs - mtdRs);
+        const pct = targetRs > 0 ? Math.round((mtdRs / targetRs) * 100) : 0;
+        metrics = { monthPrefix, mtdCollectionRs: mtdRs, targetRs, remainingRs, attainmentPct: pct };
+        hinglishReply = `Radhe Radhe! Is mahine (${monthPrefix}) abhi tak ${fmtRs(mtdRs)} collect hua hai, jo monthly target (${fmtRs(targetRs)}) ka ${pct}% hai. Target poora karne ke liye ${fmtRs(remainingRs)} aur baaki hai — 5-Horizon Trends mein daily pace dekhein!`;
+        action = { label: '📈 5-Horizon Trends Dekhein', fn: 'openCmdAccountabilityTrendsV1170', tab: 'ADMIN', subTab: 'STAFF_HR' };
+      }
+      // Intent 5: Pending Leads & Open Dues ("Mere pending leads / dues kitne hain?")
+      else {
+        intent = 'PENDING_LEADS_AND_DUES';
+        let hotLeads = 0;
+        let openDueStudents = 0;
+        let openDueRs = 0;
+        if (pool && typeof pool.query === 'function') {
+          const [lQ, dQ] = await Promise.all([
+            pool.query(`
+              SELECT COUNT(*)::int AS cnt
+              FROM mumbai_leados_leads_v530
+              WHERE COALESCE(is_canary, FALSE) = FALSE
+                AND (UPPER(COALESCE(bucket,''))='HOT' OR UPPER(COALESCE(stage,'')) IN ('NEW','HOT','HOT FOLLOW-UP','CALLBACK SCHEDULED'))
+                AND ($1::boolean = TRUE OR LOWER(COALESCE(owner_email,'')) = $2 OR ($3 <> '' AND LOWER(COALESCE(branch_canon,'')) LIKE ('%' || $3 || '%')))
+            `, [isAllScope, flags.email || '', brLow]).catch(() => ({ rows: [{}] })),
+            pool.query(`
+              SELECT COUNT(*)::int AS cnt,
+                     COALESCE(SUM(GREATEST(0, COALESCE(gross_booked_fee,0) - COALESCE(discount_amount,0) - COALESCE(total_paid,0))), 0)::bigint AS due_rs
+              FROM admissions
+              WHERE UPPER(COALESCE(status,'ACTIVE')) NOT IN ('CANCELLED','VOID','DROPPED')
+                AND COALESCE(student_name,'') !~* '(sanity|probe|dry\\s*check|dry\\s*run)'
+                AND GREATEST(0, COALESCE(gross_booked_fee,0) - COALESCE(discount_amount,0) - COALESCE(total_paid,0)) > 0
+                AND ($1::boolean = TRUE OR ($2 <> '' AND LOWER(COALESCE(branch_code,'')) LIKE ('%' || $2 || '%')))
+            `, [isAllScope, brLow]).catch(() => ({ rows: [{}] }))
+          ]);
+          hotLeads = Number((lQ.rows && lQ.rows[0] && lQ.rows[0].cnt) || 0);
+          openDueStudents = Number((dQ.rows && dQ.rows[0] && dQ.rows[0].cnt) || 0);
+          openDueRs = Number((dQ.rows && dQ.rows[0] && dQ.rows[0].due_rs) || 0);
+        }
+        metrics = { hotLeads, openDueStudents, openDueRs };
+        hinglishReply = `Radhe Radhe! Abhi aapke scope mein ${hotLeads} hot pending leads hain aur ${openDueStudents} students ke ${fmtRs(openDueRs)} installment dues open hain. Pehle hot leads ko 15 minute ke andar call karein — conversion turant badhega!`;
+        action = { label: '🔥 Hot Leads Queue Kholein', tab: 'LEADS', subTab: 'QUEUE' };
+      }
+    } catch (_eAsk) {
+      hinglishReply = 'Radhe Radhe! Main aapka live data check kar raha hoon — kripya Home dashboard par ek baar refresh karein ya dobara poochhein!';
+    }
+
+    // STRICT PRIVACY FIREWALL: Never leak branch counts or HO-only terminology to non-CMD / View As!
+    const safeReply = applyPrivacyFirewallsToTextV12115(hinglishReply, flags);
+    const payload = sanitizeDisplayPayloadV12115({
+      ok: true,
+      version: 'v12.1.18',
+      language: 'hinglish',
+      intent,
+      reply: safeReply,
+      answer: safeReply,
+      metrics,
+      action,
+      actions: [action]
+    }, flags);
+    return res.status(200).json(payload);
+  };
+
+  app.post('/api/v12115/kanha/ask', handleKanhaAsk);
+  app.get('/api/v12115/kanha/ask', handleKanhaAsk);
 }
 
 module.exports = {

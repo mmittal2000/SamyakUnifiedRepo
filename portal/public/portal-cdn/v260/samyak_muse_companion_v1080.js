@@ -1012,9 +1012,34 @@
 
     var localAns = answerUserQueryLocal(q);
     var isDiagnoseQ = /\b(\d{4}-\d{4,6}|branch.*(clos|reopen|working|open|mark)|bagru|screenshot|someone\s*else|third.?party|split\s*payment|cert|certificate|mismatch|should\s*be|showing|wrong\s*fee|pending\s*fee|hiring|opening|trainer\s*req)\b/i.test(q);
-    var isAnalyticsQ = !isDiagnoseQ && /\b(which|top\s*\d*|highest|lowest|pending\s*due|dues|jaipur|kota|ajmer|revenue|contribution|counselor|counsellor|conversion|sla|velocity|attendance|retention|placement|seriousness|anti[- ]?bluff|bluff|common\s*cost|benchmark|summary|brief)\b/i.test(q);
+    var isKanhaHinglishQ = !isDiagnoseQ && /\b(aaj|kitna|kitne|mahine|collection|target|bacha|pending\s*lead|dues|green\s*benchmark|benchmark|kya\s*karoo?n|kya\s*karu|anti[- ]?bluff|bluff|today|mtd|revenue|kamai|paisa)\b/i.test(q);
+    var isAnalyticsQ = !isDiagnoseQ && !isKanhaHinglishQ && /\b(which|top\s*\d*|highest|lowest|jaipur|kota|ajmer|contribution|counselor|counsellor|conversion|sla|velocity|attendance|retention|placement|seriousness|common\s*cost|summary|brief)\b/i.test(q);
     var brainDrilldowns = null;
     var diagnoseActions = null;
+
+    // v12.1.18 (Gate 137): Live Hinglish Analytics Q&A (/api/v12115/kanha/ask) with strict privacy firewall & audio mutex
+    if (isKanhaHinglishQ && typeof window.fetch === 'function') {
+      try {
+        if (typeof window.stopAllKanhaAudio === 'function') window.stopAllKanhaAudio();
+        var stK = window.STATE || {};
+        var effK = stK.previewEmail || stK.realEmail || stK.email || '';
+        var realK = stK.realEmail || stK.email || effK;
+        var vaK = stK.viewAsRole || '';
+        var kResp = await window.fetch('/api/v12115/kanha/ask', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-samyak-user': effK, 'x-samyak-real-user': realK, 'x-samyak-view-as-role': vaK },
+          body: JSON.stringify({ question: q, email: effK, realEmail: realK, viewAsRole: vaK })
+        });
+        var kJson = kResp ? await kResp.json().catch(function () { return null; }) : null;
+        if (kJson && (kJson.reply || kJson.answer)) {
+          localAns.title = '🦚 Kanha Live Analytics (Hinglish)';
+          localAns.text = kJson.reply || kJson.answer;
+          localAns.intent = kJson.intent || 'kanha_hinglish_qa';
+          localAns.mood = 'speaking';
+          diagnoseActions = Array.isArray(kJson.actions) ? kJson.actions : (kJson.action ? [kJson.action] : null);
+        }
+      } catch (_eKanhaAsk) {}
+    }
 
     // v12.1.13 Live Role-Scoped Diagnostics Engine (/api/v12113/muse/diagnose)
     if (isDiagnoseQ && typeof window.fetch === 'function') {
@@ -2455,11 +2480,11 @@
       var snap = observer.getSnapshot();
       var html =
         '<div class="smyk-muse1080-chips">' +
+          '<button type="button" class="smyk-muse1080-chip" data-q="Aaj kitna collection hua?">💰 Aaj Collection?</button>' +
+          '<button type="button" class="smyk-muse1080-chip" data-q="Green benchmark ke liye kya karoon?">🎯 Green Target?</button>' +
           '<button type="button" class="smyk-muse1080-chip" data-q="Check certificate status for 2604-21674">🏅 Cert 2604-21674?</button>' +
           '<button type="button" class="smyk-muse1080-chip" data-q="Due fee screenshot in someone else name or split payment">💳 3rd-Party/Split Pay?</button>' +
-          '<button type="button" class="smyk-muse1080-chip" data-q="Pending fee mismatch showing wrong due for 2604-21674">💰 Fee Mismatch?</button>' +
-          '<button type="button" class="smyk-muse1080-chip" data-q="Jaipur Bagru branch mark closed or working">🏢 Branch Status?</button>' +
-          '<button type="button" class="smyk-muse1080-chip" data-q="Hiring manager missing opening">🧑‍💼 Hiring Opening?</button>' +
+          '<button type="button" class="smyk-muse1080-chip" data-q="Anti-bluff alerts kya hain?">🕵️ Anti-Bluff?</button>' +
           '<button type="button" class="smyk-muse1080-chip" data-q="Why this error?">🩺 Error Doctor (' + snap.errorCount + ')</button>' +
         '</div>';
 
@@ -2483,7 +2508,7 @@
                   if (actObj.type === 'ticket') {
                     html += '<button type="button" class="smyk-muse1080-cta" data-diag-ticket-cat="' + escHtml(actObj.category || 'other') + '" data-diag-ticket-title="' + escHtml(actObj.title || '') + '" data-diag-ticket-desc="' + escHtml(actObj.description || '') + '">' + escHtml(actObj.label || '🎫 Raise Ticket') + '</button>';
                   } else {
-                    html += '<button type="button" class="smyk-muse1080-cta" data-take-tab="' + escHtml(actObj.tab || 'HOME') + '" data-take-sel="' + escHtml(actObj.selector || '') + '" data-take-lbl="' + escHtml(actObj.label || actObj.tab || 'Open') + '" data-take-sub="' + escHtml(actObj.subTab || '') + '">' + escHtml(actObj.label || 'Take Me There →') + '</button>';
+                    html += '<button type="button" class="smyk-muse1080-cta" data-take-tab="' + escHtml(actObj.tab || 'HOME') + '" data-take-sel="' + escHtml(actObj.selector || '') + '" data-take-lbl="' + escHtml(actObj.label || actObj.tab || 'Open') + '" data-take-sub="' + escHtml(actObj.subTab || '') + '" data-take-fn="' + escHtml(actObj.fn || '') + '">' + escHtml(actObj.label || 'Take Me There →') + '</button>';
                   }
                 }
               }
@@ -2848,6 +2873,12 @@
         return;
       }
       if (target.hasAttribute('data-take-tab')) {
+        var tFn = target.getAttribute('data-take-fn');
+        if (tFn && typeof window.__runSamyakBrainActionV1110 === 'function') {
+          closeDrawer();
+          window.__runSamyakBrainActionV1110(tFn, target.getAttribute('data-take-tab'), target.getAttribute('data-take-sub'));
+          return;
+        }
         takeMeThere(target.getAttribute('data-take-tab'), target.getAttribute('data-take-sel'), target.getAttribute('data-take-lbl'));
         return;
       }

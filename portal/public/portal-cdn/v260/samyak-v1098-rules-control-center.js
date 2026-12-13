@@ -181,13 +181,24 @@
       if (state.search) params.push('q=' + encodeURIComponent(state.search));
       if (state.category && state.category !== 'ALL') params.push('category=' + encodeURIComponent(state.category));
       var url = '/api/v1098/rules' + (params.length ? ('?' + params.join('&')) : '');
-      var r = await window.fetch(url, { headers: getActorHeaders(), cache: 'no-store' });
+      var [r, rB] = await Promise.all([
+        window.fetch(url, { headers: getActorHeaders(), cache: 'no-store' }),
+        window.fetch('/api/v1098/rules/benchmarks' + (em ? ('?email=' + encodeURIComponent(em)) : ''), { headers: getActorHeaders(), cache: 'no-store' }).catch(function () { return null; })
+      ]);
       var j = await r.json();
       if (r.ok && j && j.ok) {
         state.rules = j.rules || [];
         state.actor = j.actor || state.actor;
       } else {
         state.toastMsg = (j && j.error) || ('Access denied (HTTP ' + r.status + ')');
+      }
+      if (rB && rB.ok) {
+        var jB = await rB.json().catch(function () { return null; });
+        if (jB && jB.ok) {
+          state.benchmarks = jB.benchmarks || null;
+          state.benchmarksSchema = jB.schema || [];
+          state.canEditBenchmarks = Boolean(jB.canEdit);
+        }
       }
     } catch (e) {
       state.toastMsg = 'Could not load rules: ' + (e && e.message ? e.message : 'network error');
@@ -280,12 +291,33 @@
     }
 
     if (grid) {
+      var benchHtml = '';
+      if (state.benchmarks && Array.isArray(state.benchmarksSchema) && state.benchmarksSchema.length) {
+        var disB = state.canEditBenchmarks ? '' : 'disabled';
+        benchHtml =
+          '<section id="smyk1098BenchmarksSection" style="grid-column:1 / -1;background:linear-gradient(135deg,rgba(109,93,251,0.06),rgba(16,185,129,0.06));border:1.5px solid rgba(109,93,251,0.28);border-radius:16px;padding:14px 16px;margin-bottom:4px;">' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">' +
+              '<div><div style="font-size:14.5px;font-weight:900;">🎯 Tunable Operational Benchmarks (Live PG — Zero Redeploy)</div><div style="font-size:11.5px;opacity:0.8;">Immediately updates the Below-Menu Green Benchmark Bar, Staff Coach &amp; Anti-Bluff Detector across the Portal.</div></div>' +
+              (state.canEditBenchmarks ? '<button type="button" class="smyk1098-btn primary" id="smyk1098SaveBenchmarksBtn">💾 Save Benchmarks to PG</button>' : '<span class="smyk1098-badge cmdlock">🔒 CMD / HO Write-Only</span>') +
+            '</div>' +
+            '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;">' +
+              state.benchmarksSchema.map(function (bDef) {
+                var val = state.benchmarks[bDef.key];
+                return '<label style="background:var(--bg-card,#FFFFFF);border:1px solid var(--border-subtle,#E2DFD9);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:4px;">' +
+                  '<span style="font-size:11.5px;font-weight:800;">' + esc(bDef.label) + '</span>' +
+                  '<div style="display:flex;align-items:center;gap:6px;"><input type="number" class="smyk1098-in" data-bench-key="' + esc(bDef.key) + '" min="' + bDef.min + '" max="' + bDef.max + '" value="' + esc(val) + '" ' + disB + ' style="max-width:96px;font-weight:800;" /><span style="font-size:11.5px;font-weight:700;opacity:0.75;">' + esc(bDef.unit) + '</span></div>' +
+                  '<span style="font-size:10.5px;opacity:0.72;line-height:1.35;">' + esc(bDef.desc) + '</span>' +
+                '</label>';
+              }).join('') +
+            '</div>' +
+          '</section>';
+      }
       if (state.loading) {
         grid.innerHTML = '<div style="padding:24px;font-weight:700;">Loading Portal Rules & Automations...</div>';
       } else if (!state.rules.length) {
-        grid.innerHTML = '<div style="padding:24px;opacity:0.75;">No matching rules found.</div>';
+        grid.innerHTML = benchHtml + '<div style="padding:24px;opacity:0.75;">No matching rules found.</div>';
       } else {
-        grid.innerHTML = state.rules.map(function (r) {
+        grid.innerHTML = benchHtml + state.rules.map(function (r) {
           var lockedForActor = Boolean(r.is_cmd_locked && !state.actor.canEditCmdLocked);
           var modeLow = String(r.mode || 'STRICT').toLowerCase();
           var cfgEntries = Object.keys(r.config_json || {}).map(function (k) {
@@ -333,6 +365,32 @@
           );
         }).join('');
       }
+      var saveBenchBtn = document.getElementById('smyk1098SaveBenchmarksBtn');
+      if (saveBenchBtn) {
+        saveBenchBtn.onclick = async function () {
+          var patch = {};
+          Array.prototype.slice.call(document.querySelectorAll('#smyk1098BenchmarksSection [data-bench-key]')).forEach(function (inp) {
+            patch[inp.getAttribute('data-bench-key')] = Number(inp.value);
+          });
+          saveBenchBtn.disabled = true;
+          saveBenchBtn.textContent = '⏳ Saving...';
+          try {
+            var emB = getActorEmailV1098();
+            var rS = await window.fetch('/api/v1098/rules/benchmarks' + (emB ? ('?email=' + encodeURIComponent(emB)) : ''), {
+              method: 'POST',
+              headers: getActorHeaders(),
+              body: JSON.stringify({ email: emB, benchmarks: patch, change_reason: 'Updated via Rules Control Center Benchmarks panel' })
+            });
+            var jS = await rS.json();
+            state.toastMsg = (rS.ok && jS && jS.ok) ? '✅ Operational Benchmarks saved to PostgreSQL! Green Bar, Coach & Anti-Bluff updated live.' : ((jS && jS.error) || 'Benchmark save blocked.');
+            if (typeof window.hydrateGreenBenchmarkBarV12118 === 'function') window.hydrateGreenBenchmarkBarV12118(true);
+            await loadRules();
+          } catch (_eB) {
+            state.toastMsg = 'Benchmark save failed.';
+            render();
+          }
+        };
+      }
     }
 
     if (auditEl) auditEl.classList.toggle('is-open', state.auditOpen);
@@ -350,6 +408,32 @@
             '</div>'
           );
         }).join('');
+      }
+      var saveBenchBtn = document.getElementById('smyk1098SaveBenchmarksBtn');
+      if (saveBenchBtn) {
+        saveBenchBtn.onclick = async function () {
+          var patch = {};
+          Array.prototype.slice.call(document.querySelectorAll('#smyk1098BenchmarksSection [data-bench-key]')).forEach(function (inp) {
+            patch[inp.getAttribute('data-bench-key')] = Number(inp.value);
+          });
+          saveBenchBtn.disabled = true;
+          saveBenchBtn.textContent = '⏳ Saving...';
+          try {
+            var emB = getActorEmailV1098();
+            var rS = await window.fetch('/api/v1098/rules/benchmarks' + (emB ? ('?email=' + encodeURIComponent(emB)) : ''), {
+              method: 'POST',
+              headers: getActorHeaders(),
+              body: JSON.stringify({ email: emB, benchmarks: patch, change_reason: 'Updated via Rules Control Center Benchmarks panel' })
+            });
+            var jS = await rS.json();
+            state.toastMsg = (rS.ok && jS && jS.ok) ? '✅ Operational Benchmarks saved to PostgreSQL! Green Bar, Coach & Anti-Bluff updated live.' : ((jS && jS.error) || 'Benchmark save blocked.');
+            if (typeof window.hydrateGreenBenchmarkBarV12118 === 'function') window.hydrateGreenBenchmarkBarV12118(true);
+            await loadRules();
+          } catch (_eB) {
+            state.toastMsg = 'Benchmark save failed.';
+            render();
+          }
+        };
       }
     }
   }

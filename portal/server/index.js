@@ -246,7 +246,13 @@ app.use(cors({
 }));
 app.use(express.json({ limit: '45mb', verify: (req, _res, buf) => { if (buf && buf.length) req.rawBody = Buffer.from(buf); } }));
 app.use(samyakV1160Ledger.createFinancialNoStoreMiddlewareV1160());
-samyakV12115PrivacyKanha.mountV12115PrivacyFirewallAndKanhaRoutes(app, { samyakV700 });
+samyakV12115PrivacyKanha.mountV12115PrivacyFirewallAndKanhaRoutes(app, {
+  getPool: () => pool,
+  samyakV700,
+  samyakV1098Rules,
+  samyakV1170Accountability,
+  samyakV1110Brain
+});
 samyakV12116CapstoneOs.mountV12116CapstoneOsRoutes(app, { getPool: () => pool, samyakV700 });
 app.use(samyakV12112Speed.createV12112HotCacheMiddleware());
 samyakV12112Speed.mountV12112SpeedStatusRoutes(app);
@@ -871,8 +877,8 @@ samyakV1095Attendance.mountV1095ZeroTrustAttendanceRoutes(app, { getPool: () => 
 samyakV1100Hr.mountV1100UnifiedHrRoutes(app, { getPool: () => pool, samyakV700 });
 samyakV1090Academics.mountV1090AcademicIntelligenceRoutes(app, { getPool: () => pool, samyakV700 });
 samyakV1150DualPnl.mountV1150DualPnlCoachRoutes(app, { getPool: () => pool, samyakV700, samyakV1098Rules });
-samyakV1170Accountability.mountV1170AccountabilityTrendsRoutes(app, { getPool: () => pool, samyakV700 });
-samyakV1110Brain.mountV1110SamyakBrainRoutes(app, { getPool: () => pool, samyakV700 });
+samyakV1170Accountability.mountV1170AccountabilityTrendsRoutes(app, { getPool: () => pool, samyakV700, samyakV1098Rules });
+samyakV1110Brain.mountV1110SamyakBrainRoutes(app, { getPool: () => pool, samyakV700, samyakV1098Rules, samyakV1170Accountability, samyakV1090Academics });
 samyakV1180Alumni.mountV1180AlumniPlacementsRoutes(app, { getPool: () => pool, samyakV700 });
 samyakV1190Voc.mountV1190StudentVocRoutes(app, { getPool: () => pool, samyakV700 });
 samyakV1200Joyful.mountV1200JoyfulOsRoutes(app, { getPool: () => pool, samyakV700 });

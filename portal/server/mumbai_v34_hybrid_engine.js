@@ -3568,8 +3568,8 @@ ${HEAD_ANTI_FLICKER_V532}
 <meta name="samyak-v871-counselor-qr" content="/portal-cdn/v260/samyak-v871-counselor-razorpay-bo.js?v=9700&b=9998" />
 <meta name="samyak-v880-unified-bundle" content="/portal-cdn/v260/samyak-v880-unified-care-videos-sims.js?v=9700&b=9998" />
 <script defer src="/portal-cdn/v260/samyak-v860-accounting-nav-emi.js?v=9700&b=9998&r=10640"></script>
-<script defer src="/portal-cdn/v260/samyak_muse_companion_v1080.js?v=12116&r=12117"></script>
-<script defer src="/portal-cdn/v260/samyak-v1110-samyak-brain-ui.js?v=11100&b=12117"></script>
+<script defer src="/portal-cdn/v260/samyak_muse_companion_v1080.js?v=12116&r=12118"></script>
+<script defer src="/portal-cdn/v260/samyak-v1110-samyak-brain-ui.js?v=11100&b=12118"></script>
 <script defer src="/portal-cdn/v260/samyak-v1200-joyful-os-cmdk-audit.js?v=12000&b=9998"></script>
 <script defer src="/portal-cdn/v260/samyak-v1211-cmd-personal-hub.js?v=12110&b=12117c"></script>
 <script defer src="/portal-cdn/v260/samyak-v1210-risk-shield-telemetry.min.js?v=12100&b=9998"></script>
@@ -3580,12 +3580,12 @@ ${HEAD_ANTI_FLICKER_V532}
 <script defer src="/portal-cdn/v260/samyak-v1215-cert-forms-settlement-hisab.min.js?v=12150&b=9998"></script>
 <meta name="samyak-lazy-module" data-module="alumni" content="/portal-cdn/v260/samyak-v1180-alumni-placements-hub.js?v=11800&b=9998" />
 <meta name="samyak-lazy-module" data-module="voc" content="/portal-cdn/v260/samyak-v1190-student-voc-dashboard.js?v=11900&b=9998" />
-<meta name="samyak-lazy-module" data-module="rules" content="/portal-cdn/v260/samyak-v1098-rules-control-center.js?v=10980&b=12116" />
+<meta name="samyak-lazy-module" data-module="rules" content="/portal-cdn/v260/samyak-v1098-rules-control-center.js?v=10980&b=12118" />
 <meta name="samyak-lazy-module" data-module="kiosk" content="/portal-cdn/v260/samyak_presence_kiosk_v1095.js?v=10950&b=9998" />
 <meta name="samyak-lazy-module" data-module="hr" content="/portal-cdn/v260/samyak-v1100-hr-suite.js?v=11000&b=9998" />
-<meta name="samyak-lazy-module" data-module="academics" content="/portal-cdn/v260/samyak-v1090-academic-intelligence.js?v=10900&b=9998" />
+<meta name="samyak-lazy-module" data-module="academics" content="/portal-cdn/v260/samyak-v1090-academic-intelligence.js?v=10900&b=12118" />
 <meta name="samyak-lazy-module" data-module="pnl" content="/portal-cdn/v260/samyak-v1150-dual-pnl-coach.js?v=11360&b=12116" />
-<meta name="samyak-lazy-module" data-module="accountability" content="/portal-cdn/v260/samyak-v1170-accountability-trends.js?v=11360&b=12116" />
+<meta name="samyak-lazy-module" data-module="accountability" content="/portal-cdn/v260/samyak-v1170-accountability-trends.js?v=11360&b=12118" />
 </body>
 </html>`;
 

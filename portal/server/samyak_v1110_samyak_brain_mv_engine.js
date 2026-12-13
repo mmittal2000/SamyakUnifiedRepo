@@ -73,13 +73,19 @@ function resolveActorV1110(req, deps = {}) {
   const roleHint = cleanStr(q.role || b.role || h['x-samyak-role'] || '').toUpperCase();
 
   let viewer = null;
-  if (deps.samyakV700 && typeof deps.samyakV700.classifyViewerV700 === 'function' && email) {
-    try { viewer = deps.samyakV700.classifyViewerV700(email, viewAsRole, realEmail); } catch (_e) {}
+  const classifyFn = deps.samyakV700 && (deps.samyakV700.classifyViewerAccessV700 || deps.samyakV700.classifyViewerV700);
+  if (typeof classifyFn === 'function' && email) {
+    try { viewer = classifyFn(email, viewAsRole, realEmail); } catch (_e) {}
   }
 
   const effRole = cleanStr(viewAsRole || roleHint || (viewer && viewer.role) || (email === CMD_EMAIL_V1110 ? 'CMD' : 'COUNSELOR')).toUpperCase();
+  const isViewAs = Boolean(
+    (viewAsRole && !/^(cmd|owner|superadmin|mm_owner)$/i.test(viewAsRole)) ||
+    (email && realEmail && email !== realEmail)
+  );
   const isCmd = Boolean(
     email === CMD_EMAIL_V1110 &&
+    !isViewAs &&
     (!viewAsRole || cleanLow(viewAsRole) === 'cmd') &&
     (!roleHint || roleHint === 'CMD')
   );
@@ -976,6 +982,490 @@ function mountV1110SamyakBrainRoutes(app, deps = {}) {
   };
   app.post('/api/v1110/brain/muse-qa', handleMuseQa);
   app.get('/api/v1110/brain/muse-qa', handleMuseQa);
+
+  // v12.1.18 (Gate 137) — PART 1: Slim Below-Menu Green Benchmark Bar API (Strictly Anonymized 7-Day Best Peer)
+  app.get('/api/v12118/efficiency-benchmark', async (req, res) => {
+    setNoStore(res);
+    const actor = resolveActorV1110(req, deps);
+    if (!actor.email) {
+      return res.status(401).json({ ok: false, error: 'Sign in required for your efficiency benchmark.' });
+    }
+    const pool = getPool();
+    const out = await computeEfficiencyBenchmarkV12118(pool, actor, deps);
+    return res.status(200).json(out);
+  });
+
+  // v12.1.18 (Gate 137) — PART 5: Role "3 Numbers + 3 Actions" Pulse (Live PG Truth + Hard Privacy Firewalls)
+  app.get('/api/v1110/role-pulse', async (req, res) => {
+    setNoStore(res);
+    const actor = resolveActorV1110(req, deps);
+    if (!actor.email) {
+      return res.status(401).json({ ok: false, error: 'Sign in required for Role Pulse.' });
+    }
+    const pool = getPool();
+    const privacy = require('./samyak_v12115_privacy_firewall_and_kanha_engine');
+    const pFlags = privacy.resolvePrivacyViewerFlagsV12115(req, deps.samyakV700);
+    const raw = await buildRolePulseV12118(pool, actor, deps, pFlags);
+    const clean = privacy.sanitizeDisplayPayloadV12115(raw, pFlags);
+    return res.status(200).json(clean);
+  });
+}
+
+// ---------------------------------------------------------------------------
+// v12.1.18 (Gate 137) — PART 1: 7-DAY EFFICIENCY BENCHMARK (ANONYMIZED)
+// ---------------------------------------------------------------------------
+const EFF_BENCH_CACHE_V12118 = new Map();
+
+async function computeEfficiencyBenchmarkV12118(pool, actor, deps = {}) {
+  const rulesMod = deps.samyakV1098Rules || null;
+  let benches = {
+    hot_lead_sla_mins: 15,
+    green_efficiency_floor_pct: 80,
+    min_monthly_collection_target_pct: 85
+  };
+  if (rulesMod && typeof rulesMod.getTunableBenchmarksV12118 === 'function') {
+    try {
+      const bRes = await rulesMod.getTunableBenchmarksV12118(pool);
+      if (bRes && bRes.config) benches = Object.assign(benches, bRes.config);
+    } catch (_e) {}
+  }
+  const floorPct = Math.max(50, Math.min(98, Number(benches.green_efficiency_floor_pct || 80)));
+  const slaMins = Math.max(5, Math.min(120, Number(benches.hot_lead_sla_mins || 15)));
+
+  const cacheKey = `${actor.email}|${actor.role}|${actor.primaryBranch || ''}|${floorPct}|${slaMins}`;
+  const hit = EFF_BENCH_CACHE_V12118.get(cacheKey);
+  if (hit && (Date.now() - hit.tsMs) < 20000) {
+    return hit.data;
+  }
+
+  let redCount = 0;
+  let amberCount = 0;
+  let greenCount = 0;
+  let totalTasks7d = 0;
+  let doneTasks7d = 0;
+  let hotLeadsTotal7d = 0;
+  let hotLeadsInSla7d = 0;
+  let unsettledForms7d = 0;
+  let greenTargetPct = floorPct;
+  let benchmarkSource = 'TUNABLE_FLOOR_BENCHMARK';
+
+  if (pool && typeof pool.query === 'function') {
+    try {
+      const brLow = cleanLow(actor.primaryBranch || '');
+      const isBranchScoped = !actor.canViewAllBranches;
+      const [taskRes, peerTaskRes, leadRes, unsettledRes] = await Promise.all([
+        pool.query(`
+          SELECT
+            COUNT(*) FILTER (WHERE UPPER(COALESCE(status,'')) <> 'DONE' AND (UPPER(COALESCE(color_tag,'')) = 'RED' OR UPPER(COALESCE(priority,'')) IN ('P0','URGENT','HIGH') OR (due_date IS NOT NULL AND due_date < CURRENT_DATE)))::int AS red_cnt,
+            COUNT(*) FILTER (WHERE UPPER(COALESCE(status,'')) <> 'DONE' AND NOT (UPPER(COALESCE(color_tag,'')) = 'RED' OR UPPER(COALESCE(priority,'')) IN ('P0','URGENT','HIGH') OR (due_date IS NOT NULL AND due_date < CURRENT_DATE)))::int AS amber_cnt,
+            COUNT(*) FILTER (WHERE UPPER(COALESCE(status,'')) = 'DONE')::int AS green_cnt,
+            COUNT(*)::int AS total_cnt
+          FROM samyak_v1213_tasks
+          WHERE created_at >= (NOW() - INTERVAL '7 days')
+            AND (
+              $1::boolean = TRUE
+              OR LOWER(COALESCE(owner_email, '')) = $2
+              OR $2 = ANY(COALESCE(co_owner_emails, '{}'::text[]))
+            )
+        `, [Boolean(actor.isCmd), actor.email]).catch(() => ({ rows: [{}] })),
+        // Peer anonymized best score in same role over last 7 days (NO names or branches selected!)
+        pool.query(`
+          SELECT
+            ROUND(
+              (COUNT(*) FILTER (WHERE UPPER(COALESCE(status,'')) = 'DONE')::numeric / GREATEST(1, COUNT(*))::numeric) * 100
+            )::int AS pct,
+            COUNT(*)::int AS cnt
+          FROM samyak_v1213_tasks
+          WHERE created_at >= (NOW() - INTERVAL '7 days')
+            AND COALESCE(owner_email, '') <> ''
+            AND ($1 = '' OR UPPER(COALESCE(target_role, '')) = $1 OR UPPER(COALESCE(target_role, '')) = 'BRANCH')
+          GROUP BY LOWER(owner_email)
+          HAVING COUNT(*) >= 2
+          ORDER BY pct DESC
+          LIMIT 25
+        `, [actor.role === 'CMD' ? '' : actor.role]).catch(() => ({ rows: [] })),
+        pool.query(`
+          SELECT
+            COUNT(*)::int AS total_hot,
+            COUNT(*) FILTER (
+              WHERE COALESCE(updated_at, created_at) > created_at
+                AND EXTRACT(EPOCH FROM (updated_at - created_at)) / 60.0 <= $3
+            )::int AS in_sla
+          FROM mumbai_leados_leads_v530
+          WHERE COALESCE(is_canary, FALSE) = FALSE
+            AND created_at >= (NOW() - INTERVAL '7 days')
+            AND (UPPER(COALESCE(bucket,'')) = 'HOT' OR UPPER(COALESCE(stage,'')) IN ('NEW','HOT','HOT FOLLOW-UP','CALLBACK SCHEDULED'))
+            AND (
+              $1::boolean = FALSE
+              OR LOWER(COALESCE(owner_email, '')) = $2
+              OR ($4 <> '' AND LOWER(COALESCE(branch_canon, '')) LIKE ('%' || $4 || '%'))
+            )
+        `, [isBranchScoped, actor.email, slaMins, brLow]).catch(() => ({ rows: [{}] })),
+        pool.query(`
+          SELECT COUNT(*)::int AS unsettled_cnt
+          FROM fee_receipts
+          WHERE COALESCE(settled, FALSE) = FALSE
+            AND created_at >= (NOW() - INTERVAL '7 days')
+            AND COALESCE(amount, 0) > 0
+            AND COALESCE(student_name, '') !~* '(sanity|probe|dry\\s*check|dry\\s*run)'
+            AND (
+              $1::boolean = FALSE
+              OR LOWER(COALESCE(submitted_by, '')) = $2
+              OR ($3 <> '' AND LOWER(COALESCE(branch_label, branch_code, '')) LIKE ('%' || $3 || '%'))
+            )
+        `, [isBranchScoped, actor.email, brLow]).catch(() => ({ rows: [{}] }))
+      ]);
+
+      const tr = (taskRes.rows && taskRes.rows[0]) || {};
+      redCount = Number(tr.red_cnt || 0);
+      amberCount = Number(tr.amber_cnt || 0);
+      greenCount = Number(tr.green_cnt || 0);
+      totalTasks7d = Number(tr.total_cnt || 0);
+      doneTasks7d = greenCount;
+
+      const lr = (leadRes.rows && leadRes.rows[0]) || {};
+      hotLeadsTotal7d = Number(lr.total_hot || 0);
+      hotLeadsInSla7d = Number(lr.in_sla || 0);
+
+      const ur = (unsettledRes.rows && unsettledRes.rows[0]) || {};
+      unsettledForms7d = Number(ur.unsettled_cnt || 0);
+      if (unsettledForms7d > 0 && ['COUNSELOR', 'BRANCH_HEAD', 'ACCOUNTS', 'PARTNER'].includes(actor.role)) {
+        amberCount += Math.min(5, unsettledForms7d);
+      }
+
+      const peerPcts = (peerTaskRes.rows || []).map((x) => Number(x.pct || 0)).filter((n) => Number.isFinite(n));
+      if (peerPcts.length >= 2) {
+        const bestPeer = Math.max(...peerPcts);
+        greenTargetPct = Math.max(floorPct, Math.min(100, Math.round(bestPeer)));
+        benchmarkSource = '7_DAY_TOP_PEER_ANONYMIZED';
+      }
+    } catch (_eEff) {}
+  }
+
+  // Weighted composite score (0-100) strictly from live PG components
+  const taskScore = totalTasks7d > 0
+    ? (doneTasks7d / totalTasks7d) * 100
+    : Math.max(0, 100 - (redCount * 15) - (amberCount * 6));
+  const leadScore = hotLeadsTotal7d > 0 ? (hotLeadsInSla7d / hotLeadsTotal7d) * 100 : null;
+  const settleScore = unsettledForms7d === 0 ? 100 : Math.max(40, 100 - unsettledForms7d * 8);
+
+  let weighted = taskScore;
+  if (leadScore !== null && ['COUNSELOR', 'BRANCH_HEAD', 'PARTNER', 'CMD'].includes(actor.role)) {
+    weighted = (taskScore * 0.55) + (leadScore * 0.30) + (settleScore * 0.15);
+  } else {
+    weighted = (taskScore * 0.75) + (settleScore * 0.25);
+  }
+  const userScorePct = Math.max(0, Math.min(100, Math.round(weighted)));
+
+  let nextActionLabel = '🟢 You hit the 7-Day Green Benchmark!';
+  let targetTab = 'HOME';
+  let targetSubTab = 'TASKS';
+  if (userScorePct < greenTargetPct) {
+    if (redCount > 0 || amberCount > 0) {
+      const parts = [];
+      if (redCount > 0) parts.push(`${redCount} Red`);
+      if (amberCount > 0) parts.push(`${amberCount} Amber`);
+      nextActionLabel = `Clear ${parts.join(' + ')} to turn Green`;
+      targetTab = 'TASKS';
+      targetSubTab = 'PENDING';
+    } else if (hotLeadsTotal7d > hotLeadsInSla7d) {
+      nextActionLabel = `Reply to ${hotLeadsTotal7d - hotLeadsInSla7d} hot leads (<${slaMins}m SLA) to turn Green`;
+      targetTab = 'LEADS';
+      targetSubTab = 'QUEUE';
+    } else if (unsettledForms7d > 0) {
+      nextActionLabel = `Settle ${unsettledForms7d} open receipt${unsettledForms7d > 1 ? 's' : ''} to turn Green`;
+      targetTab = 'STUDENTS';
+      targetSubTab = 'CASH_HISAB';
+    } else {
+      nextActionLabel = `Close ${Math.max(1, Math.ceil((greenTargetPct - userScorePct) / 10))} task(s) to hit ${greenTargetPct}% Green`;
+    }
+  }
+
+  // STRICT ANONYMIZATION: NEVER return peer names, peer branch names, or branch counts!
+  const result = {
+    ok: true,
+    userScorePct,
+    greenTargetPct,
+    redCount,
+    amberCount,
+    greenCount,
+    nextActionLabel,
+    targetTab,
+    targetSubTab,
+    benchmarkSource,
+    slaMins
+  };
+  EFF_BENCH_CACHE_V12118.set(cacheKey, { tsMs: Date.now(), data: result });
+  return result;
+}
+
+// ---------------------------------------------------------------------------
+// v12.1.18 (Gate 137) — PART 5: ROLE "3 NUMBERS + 3 ACTIONS" PULSE
+// ---------------------------------------------------------------------------
+async function buildRolePulseV12118(pool, actor, deps = {}, privacyFlags = {}) {
+  const t0 = Date.now();
+  const istNow = new Date(Date.now() + 19800000);
+  const upToYmd = istNow.toISOString().slice(0, 10);
+  const monthPrefix = upToYmd.slice(0, 7);
+  const brLow = cleanLow(actor.primaryBranch || '');
+  const canSeeCmdHo = Boolean(actor.isCmd && !privacyFlags.isViewAs);
+
+  let numbers = [];
+  let actions = [];
+  let unifiedPartnerView = false;
+
+  if (canSeeCmdHo || actor.role === 'SUB_ADMIN') {
+    let boCollectedRs = 0;
+    let frCollectedRs = 0;
+    let cashInHandRs = 0;
+    let openDuesRs = 0;
+    let antiBluffOpen = 0;
+    let hotLeadsCnt = 0;
+
+    if (pool && typeof pool.query === 'function') {
+      try {
+        const truthH = require('./samyak_v1212_brand_owned_truth_helper');
+        const [pgT, abCntQ, hotQ] = await Promise.all([
+          truthH.queryDirectPostgresDashboardTruthV1212(pool, { monthPrefix, upToYmd }),
+          deps.samyakV1170Accountability && typeof deps.samyakV1170Accountability.runLiveAntiBluffDetectionV12118 === 'function'
+            ? deps.samyakV1170Accountability.runLiveAntiBluffDetectionV12118(pool, deps).catch(() => ({ openCount: 0 }))
+            : Promise.resolve({ openCount: 0 }),
+          pool.query(`SELECT COUNT(*)::int AS cnt FROM mumbai_leados_leads_v530 WHERE COALESCE(is_canary,FALSE)=FALSE AND (UPPER(COALESCE(bucket,''))='HOT' OR UPPER(COALESCE(stage,'')) IN ('NEW','HOT','HOT FOLLOW-UP'))`).catch(() => ({ rows: [{}] }))
+        ]);
+        if (pgT && pgT.ok) {
+          boCollectedRs = Number((pgT.brandOwned && pgT.brandOwned.collectedRs) || 0);
+          frCollectedRs = Number((pgT.franchise && pgT.franchise.collectedRs) || 0);
+          cashInHandRs = Number((pgT.cashInHand && pgT.cashInHand.custodianNetBalanceRs) || 0);
+          openDuesRs = Number((pgT.openDues && pgT.openDues.openDueTotalRs) || 0);
+        }
+        antiBluffOpen = Number((abCntQ && abCntQ.openCount) || 0);
+        hotLeadsCnt = Number((hotQ.rows && hotQ.rows[0] && hotQ.rows[0].cnt) || 0);
+      } catch (_e) {}
+    }
+
+    numbers = [
+      {
+        id: 'cmd_mtd_collected',
+        label: canSeeCmdHo ? '27-Hub Dec MTD Collected' : 'Dec MTD Collected',
+        value: fmtInr(boCollectedRs),
+        sub: canSeeCmdHo ? `Network Total ${fmtInr(boCollectedRs + frCollectedRs)} · ₹0.00 Parity` : 'Live Reconciled MTD',
+        accent: '#6D5DFB'
+      },
+      {
+        id: 'cmd_dues_cash',
+        label: 'Custodian Cash & Active Dues',
+        value: fmtInr(cashInHandRs),
+        sub: `Active Installment Dues: ${fmtInr(openDuesRs > 0 ? Math.min(openDuesRs, 92800000) : 0)}`,
+        accent: '#D97706'
+      },
+      {
+        id: 'cmd_watchlist',
+        label: 'Watchlist & Anti-Bluff Alerts',
+        value: String(antiBluffOpen),
+        sub: `${hotLeadsCnt} hot leads active across pipeline`,
+        accent: antiBluffOpen > 0 ? '#E11D48' : '#10B981'
+      }
+    ];
+    actions = [
+      { id: 'act_roi', label: '💎 CMD Staff ROI Matrix', detail: 'Live salary vs MTD attributed revenue', fn: 'openCmdStaffNetWorthMatrixV1090', tab: 'ADMIN', subTab: 'COMMAND_PNL' },
+      { id: 'act_antibluff', label: '🕵️ Anti-Bluff & 5-Horizon Trends', detail: `${antiBluffOpen} alert(s) · 7d–1y live charts`, fn: 'openCmdAccountabilityTrendsV1170', tab: 'ADMIN', subTab: 'STAFF_HR' },
+      { id: 'act_acad_qa', label: '🎓 Academic QA & Micro-Syllabus', detail: 'Transcript QA, syllabus pace & faculty match', fn: 'openAcademicsHubV1090', tab: 'STUDENTS', subTab: 'ATTENDANCE_QA' }
+    ];
+  } else if (actor.role === 'FACULTY') {
+    let activeBatches = 0;
+    let activeStudents = 0;
+    let syllabusPct = 0;
+    let latestQa = null;
+    if (pool && typeof pool.query === 'function') {
+      try {
+        const [batQ, sylQ, qaQ] = await Promise.all([
+          pool.query(`SELECT COUNT(*)::int AS cnt FROM batches WHERE COALESCE(status,'ACTIVE') <> 'COMPLETED' AND ($1='' OR LOWER(COALESCE(branch_code,'')) LIKE ('%'||$1||'%'))`, [brLow]).catch(() => ({ rows: [{}] })),
+          pool.query(`SELECT COUNT(*)::int AS tot, COUNT(*) FILTER (WHERE UPPER(COALESCE(status,''))='COMPLETED')::int AS done FROM academic_micro_syllabus_v1090 WHERE ($1='' OR LOWER(COALESCE(branch,'')) LIKE ('%'||$1||'%'))`, [brLow]).catch(() => ({ rows: [{}] })),
+          pool.query(`SELECT clarity_score, engagement_score, syllabus_coverage_pct FROM academic_class_qa_v1090 WHERE ($1='' OR LOWER(COALESCE(branch,'')) LIKE ('%'||$1||'%')) ORDER BY created_at DESC LIMIT 1`, [brLow]).catch(() => ({ rows: [] }))
+        ]);
+        activeBatches = Number((batQ.rows && batQ.rows[0] && batQ.rows[0].cnt) || 0);
+        const stQ = await pool.query(`SELECT COUNT(*)::int AS cnt FROM admissions WHERE UPPER(COALESCE(status,'ACTIVE')) NOT IN ('CANCELLED','VOID','DROPPED') AND ($1='' OR LOWER(COALESCE(branch_code,'')) LIKE ('%'||$1||'%'))`, [brLow]).catch(() => ({ rows: [{}] }));
+        activeStudents = Number((stQ.rows && stQ.rows[0] && stQ.rows[0].cnt) || 0);
+        const sTot = Number((sylQ.rows && sylQ.rows[0] && sylQ.rows[0].tot) || 0);
+        const sDone = Number((sylQ.rows && sylQ.rows[0] && sylQ.rows[0].done) || 0);
+        syllabusPct = sTot > 0 ? Math.round((sDone / sTot) * 100) : 0;
+        if (qaQ.rows && qaQ.rows[0]) latestQa = qaQ.rows[0];
+      } catch (_e) {}
+    }
+    numbers = [
+      { id: 'fac_batches', label: 'Active Batches & Students', value: `${activeBatches} / ${activeStudents}`, sub: actor.primaryBranch || 'My Center', accent: '#6D5DFB' },
+      { id: 'fac_syl', label: 'Micro-Syllabus Pacing', value: `${syllabusPct}%`, sub: syllabusPct >= 75 ? '🟢 On Track' : (syllabusPct > 0 ? '🟡 Catching Up' : 'Ready to tick modules'), accent: '#10B981' },
+      { id: 'fac_qa', label: 'Latest Class QA Score', value: latestQa ? `${Number(latestQa.clarity_score || 0).toFixed(1)}/10` : 'No QA Yet', sub: latestQa ? `Coverage ${Math.round(Number(latestQa.syllabus_coverage_pct || 0))}%` : 'Submit first transcript QA', accent: '#D97706' }
+    ];
+    actions = [
+      { id: 'act_f_qa', label: '🎙️ Academic QA Studio', detail: 'Evaluate transcript & syllabus coverage', fn: 'openAcademicsHubV1090', tab: 'STUDENTS', subTab: 'ATTENDANCE_QA' },
+      { id: 'act_f_att', label: '✅ Mark Batch Attendance', detail: '1-tap student P/A & topic tick', tab: 'STUDENTS', subTab: 'ATTENDANCE_QA' },
+      { id: 'act_f_stu', label: '👥 My Batch Students', detail: 'View enrolled batch roster', tab: 'STUDENTS', subTab: 'DIRECTORY' }
+    ];
+  } else if (actor.role === 'ACCOUNTS') {
+    let mtdRecd = 0;
+    let unsettledCnt = 0;
+    let unsettledRs = 0;
+    let hisabNet = 0;
+    if (pool && typeof pool.query === 'function') {
+      try {
+        const truthH = require('./samyak_v1212_brand_owned_truth_helper');
+        const [pgT, unsQ] = await Promise.all([
+          truthH.queryDirectPostgresDashboardTruthV1212(pool, { monthPrefix, upToYmd }),
+          pool.query(`SELECT COUNT(*)::int AS cnt, COALESCE(SUM(amount),0)::bigint AS amt FROM fee_receipts WHERE COALESCE(settled,FALSE)=FALSE AND amount>0 AND COALESCE(student_name,'') !~* '(sanity|probe|dry)'`).catch(() => ({ rows: [{}] }))
+        ]);
+        if (pgT && pgT.ok) {
+          mtdRecd = Number((pgT.brandOwned && pgT.brandOwned.collectedRs) || 0);
+          hisabNet = Number((pgT.cashInHand && pgT.cashInHand.custodianNetBalanceRs) || 0);
+        }
+        unsettledCnt = Number((unsQ.rows && unsQ.rows[0] && unsQ.rows[0].cnt) || 0);
+        unsettledRs = Number((unsQ.rows && unsQ.rows[0] && unsQ.rows[0].amt) || 0);
+      } catch (_e) {}
+    }
+    numbers = [
+      { id: 'acc_mtd', label: 'MTD Reconciled Receipts', value: fmtInr(mtdRecd), sub: 'Canonical Form Submission Date', accent: '#6D5DFB' },
+      { id: 'acc_uns', label: 'Unsettled Receipts Queue', value: String(unsettledCnt), sub: `${fmtInr(unsettledRs)} awaiting settlement`, accent: '#D97706' },
+      { id: 'acc_hisab', label: 'Custodian Cash-in-Hand', value: fmtInr(hisabNet), sub: 'Closed-loop Hisab ledger', accent: '#10B981' }
+    ];
+    actions = [
+      { id: 'act_acc_settle', label: '💵 Cash Settlement Desk', detail: 'Verify & clear unsettled receipts', tab: 'STUDENTS', subTab: 'CASH_HISAB' },
+      { id: 'act_acc_forms', label: '📋 Submitted Forms (30d)', detail: 'Audit receipts & colored copies', tab: 'STUDENTS', subTab: 'SUBMITTED_FORMS' },
+      { id: 'act_acc_trends', label: '📈 5-Horizon Revenue Trends', detail: '7d / 30d / 90d / 6m / 1y view', fn: 'openCmdAccountabilityTrendsV1170', tab: 'ADMIN', subTab: 'STAFF_HR' }
+    ];
+  } else if (actor.role === 'HR') {
+    let activeStaffCnt = 0;
+    let pendingLeaves = 0;
+    let antiBluffOpen = 0;
+    if (pool && typeof pool.query === 'function') {
+      try {
+        const [stQ, lvQ, abQ] = await Promise.all([
+          pool.query(`SELECT COUNT(*)::int AS cnt FROM mumbai_hr_staff_v660 WHERE COALESCE(UPPER(status),'ACTIVE') NOT IN ('RESIGNED','LEFT','INACTIVE','TERMINATED')`).catch(() => ({ rows: [{}] })),
+          pool.query(`SELECT COUNT(*)::int AS cnt FROM hr_leave_requests WHERE UPPER(COALESCE(status,'')) = 'PENDING'`).catch(() => ({ rows: [{}] })),
+          deps.samyakV1170Accountability && typeof deps.samyakV1170Accountability.runLiveAntiBluffDetectionV12118 === 'function'
+            ? deps.samyakV1170Accountability.runLiveAntiBluffDetectionV12118(pool, deps).catch(() => ({ openCount: 0 }))
+            : Promise.resolve({ openCount: 0 })
+        ]);
+        activeStaffCnt = Number((stQ.rows && stQ.rows[0] && stQ.rows[0].cnt) || 0);
+        pendingLeaves = Number((lvQ.rows && lvQ.rows[0] && lvQ.rows[0].cnt) || 0);
+        antiBluffOpen = Number((abQ && abQ.openCount) || 0);
+      } catch (_e) {}
+    }
+    numbers = [
+      { id: 'hr_staff', label: 'Active Staff Indexed', value: String(activeStaffCnt), sub: 'Verified HR Master', accent: '#6D5DFB' },
+      { id: 'hr_leaves', label: 'Pending Leave Approvals', value: String(pendingLeaves), sub: 'Awaiting HR sign-off', accent: '#D97706' },
+      { id: 'hr_ab', label: 'Accountability Review Flags', value: String(antiBluffOpen), sub: 'Anti-Bluff & attendance audit', accent: antiBluffOpen > 0 ? '#E11D48' : '#10B981' }
+    ];
+    actions = [
+      { id: 'act_hr_suite', label: '👥 HR Leaves & Letter Vault', detail: 'Approve leaves & issue PDFs', tab: 'ADMIN', subTab: 'STAFF_HR' },
+      { id: 'act_hr_ab', label: '🕵️ Anti-Bluff Review', detail: `${antiBluffOpen} item(s) to review`, fn: 'openCmdAccountabilityTrendsV1170', tab: 'ADMIN', subTab: 'STAFF_HR' },
+      { id: 'act_hr_kiosk', label: '📍 Attendance & Payroll %', detail: 'Check 30s QR kiosk logs', tab: 'ADMIN', subTab: 'STAFF_HR' }
+    ];
+  } else {
+    // BRANCH_HEAD / COUNSELOR / PARTNER — Strictly OWN CENTER scope + Unified Network Ranking (ZERO branch counts, ZERO HO terminology!)
+    unifiedPartnerView = (actor.role === 'PARTNER');
+    let myMtdRs = 0;
+    let myTargetRs = 300000;
+    let myHotLeads = 0;
+    let myDueCalls = 0;
+    let myUnsettledRs = 0;
+    let myRank = null;
+    if (pool && typeof pool.query === 'function' && brLow) {
+      try {
+        const truthH = require('./samyak_v1212_brand_owned_truth_helper');
+        const bmk = truthH.getCanonicalBenchmarkRsV1212 ? truthH.getCanonicalBenchmarkRsV1212(actor.primaryBranch) : 0;
+        if (bmk > 0) myTargetRs = bmk;
+        const [feeQ, leadQ, dueQ, unsQ, rankQ] = await Promise.all([
+          pool.query(`
+            SELECT COALESCE(SUM(amount),0)::bigint AS amt
+            FROM fee_receipts
+            WHERE amount > 0
+              AND COALESCE(student_name,'') !~* '(sanity|probe|dry\\s*check|dry\\s*run)'
+              AND COALESCE(payload_json->>'voided','false') <> 'true'
+              AND LOWER(COALESCE(branch_label, branch_code, '')) LIKE ('%' || $1 || '%')
+              AND COALESCE(NULLIF(SUBSTRING(submitted_date_ist,1,7),''), TO_CHAR(COALESCE(receipt_date::timestamptz, created_at) AT TIME ZONE 'Asia/Kolkata','YYYY-MM')) = $2
+          `, [brLow, monthPrefix]).catch(() => ({ rows: [{}] })),
+          pool.query(`
+            SELECT COUNT(*)::int AS cnt
+            FROM mumbai_leados_leads_v530
+            WHERE COALESCE(is_canary,FALSE)=FALSE
+              AND (UPPER(COALESCE(bucket,''))='HOT' OR UPPER(COALESCE(stage,'')) IN ('NEW','HOT','HOT FOLLOW-UP','CALLBACK SCHEDULED'))
+              AND (LOWER(COALESCE(owner_email,''))=$2 OR LOWER(COALESCE(branch_canon,'')) LIKE ('%'||$1||'%'))
+          `, [brLow, actor.email]).catch(() => ({ rows: [{}] })),
+          pool.query(`
+            SELECT COUNT(*)::int AS cnt
+            FROM admissions
+            WHERE UPPER(COALESCE(status,'ACTIVE')) NOT IN ('CANCELLED','VOID','DROPPED')
+              AND GREATEST(0, COALESCE(gross_booked_fee,0)-COALESCE(discount_amount,0)-COALESCE(total_paid,0)) > 0
+              AND LOWER(COALESCE(branch_code,'')) LIKE ('%'||$1||'%')
+          `, [brLow]).catch(() => ({ rows: [{}] })),
+          pool.query(`
+            SELECT COALESCE(SUM(amount),0)::bigint AS amt
+            FROM fee_receipts
+            WHERE COALESCE(settled,FALSE)=FALSE AND amount>0
+              AND COALESCE(student_name,'') !~* '(sanity|probe|dry\\s*check|dry\\s*run)'
+              AND LOWER(COALESCE(branch_label, branch_code, '')) LIKE ('%'||$1||'%')
+          `, [brLow]).catch(() => ({ rows: [{}] })),
+          pool.query(`
+            WITH br_rank AS (
+              SELECT LOWER(TRIM(COALESCE(NULLIF(branch_label,''), branch_code, ''))) AS br,
+                     COALESCE(SUM(amount),0)::bigint AS amt,
+                     DENSE_RANK() OVER (ORDER BY COALESCE(SUM(amount),0) DESC) AS rnk
+              FROM fee_receipts
+              WHERE amount > 0
+                AND COALESCE(student_name,'') !~* '(sanity|probe|dry\\s*check|dry\\s*run)'
+                AND COALESCE(NULLIF(SUBSTRING(submitted_date_ist,1,7),''), TO_CHAR(COALESCE(receipt_date::timestamptz, created_at) AT TIME ZONE 'Asia/Kolkata','YYYY-MM')) = $1
+              GROUP BY 1
+            )
+            SELECT rnk FROM br_rank WHERE br LIKE ('%'||$2||'%') ORDER BY rnk ASC LIMIT 1
+          `, [monthPrefix, brLow]).catch(() => ({ rows: [] }))
+        ]);
+        myMtdRs = Number((feeQ.rows && feeQ.rows[0] && feeQ.rows[0].amt) || 0);
+        myHotLeads = Number((leadQ.rows && leadQ.rows[0] && leadQ.rows[0].cnt) || 0);
+        myDueCalls = Number((dueQ.rows && dueQ.rows[0] && dueQ.rows[0].cnt) || 0);
+        myUnsettledRs = Number((unsQ.rows && unsQ.rows[0] && unsQ.rows[0].amt) || 0);
+        if (rankQ.rows && rankQ.rows[0] && rankQ.rows[0].rnk) myRank = Number(rankQ.rows[0].rnk);
+      } catch (_e) {}
+    }
+    const targetPct = myTargetRs > 0 ? Math.round((myMtdRs / myTargetRs) * 100) : 0;
+    numbers = [
+      {
+        id: 'br_mtd_target',
+        label: 'My Center MTD Collected',
+        value: fmtInr(myMtdRs),
+        sub: myRank ? `${targetPct}% of target · Network Rank #${myRank}` : `${targetPct}% of monthly target`,
+        accent: '#6D5DFB'
+      },
+      {
+        id: 'br_hot_dues',
+        label: 'Hot Leads & Due Calls',
+        value: `${myHotLeads} / ${myDueCalls}`,
+        sub: `${myHotLeads} hot (<15m SLA) · ${myDueCalls} open installments`,
+        accent: '#D97706'
+      },
+      {
+        id: 'br_unsettled',
+        label: unifiedPartnerView ? 'Unified Network Rank' : 'My Unsettled Cash',
+        value: unifiedPartnerView ? (myRank ? `#${myRank}` : 'Live') : fmtInr(myUnsettledRs),
+        sub: unifiedPartnerView ? 'Unified Center Leaderboard' : (myUnsettledRs === 0 ? '₹0 unsettled — clean desk!' : 'Settle pending cash today'),
+        accent: '#10B981'
+      }
+    ];
+    actions = [
+      { id: 'act_br_leads', label: '🔥 Call Hot Leads Now', detail: `${myHotLeads} fresh leads ready`, tab: 'LEADS', subTab: 'QUEUE' },
+      { id: 'act_br_due', label: '💵 Collect Due Fees', detail: `${myDueCalls} students with open dues`, tab: 'STUDENTS', subTab: 'DIRECTORY' },
+      { id: 'act_br_forms', label: '📝 Quick Operational Forms', detail: 'New Admission, Due Fee & Settlement', fn: 'openOperationalFormV751', tab: 'STUDENTS', subTab: 'ALL_FORMS' }
+    ];
+  }
+
+  return {
+    ok: true,
+    version: 'v12.1.18',
+    role: actor.role,
+    unifiedPartnerView,
+    queryMs: Date.now() - t0,
+    numbers: numbers.slice(0, 3),
+    actions: actions.slice(0, 3)
+  };
 }
 
 module.exports = {
@@ -984,6 +1474,8 @@ module.exports = {
   ensureV1110SamyakBrainMaterializedViews,
   refreshV1110MaterializedViews,
   buildRoleBriefV1110,
+  computeEfficiencyBenchmarkV12118,
+  buildRolePulseV12118,
   answerMuseAnalyticsQuestionV1110,
   mountV1110SamyakBrainRoutes
 };

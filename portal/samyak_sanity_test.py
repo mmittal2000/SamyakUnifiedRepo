@@ -21245,6 +21245,81 @@ class SanityRunner:
             ms_mp + ms_mp403 + ms_qr + ms_ht + ms_kc,
         )
 
+    def run_gate_137_v12118_benchmark_qa_antibluff_kanha(self):
+        print("\n--- [GATE 137] v12.1.18 Green Benchmark Bar, Academic QA, CMD Staff ROI, Coach, Anti-Bluff, 5-Horizon Trends & Kanha Hinglish ---")
+        # 1. Slim Below-Menu Green Benchmark Bar (Strictly Anonymized) + Encouraging Coach + Tunable Benchmarks RBAC
+        st_eb, _, b_eb, ms_eb = self.http_get("/api/v12118/efficiency-benchmark?email=rakhi.samyakjaipur@gmail.com")
+        jeb = json.loads(b_eb.decode("utf-8", errors="replace")) if st_eb == 200 else {}
+        eb_txt = b_eb.decode("utf-8", errors="replace") if b_eb else ""
+        st_cp, _, b_cp, ms_cp = self.http_get("/api/v1150/coach-pulse?email=rakhi.samyakjaipur@gmail.com")
+        jcp = json.loads(b_cp.decode("utf-8", errors="replace")) if st_cp == 200 else {}
+        st_bm, _, b_bm, ms_bm = self.http_get("/api/v1098/rules/benchmarks?email=mmittal2000@gmail.com")
+        jbm = json.loads(b_bm.decode("utf-8", errors="replace")) if st_bm == 200 else {}
+        st_bm403, _, _, ms_bm403 = self.http_post_json("/api/v1098/rules/benchmarks?email=rakhi.samyakjaipur@gmail.com", {"email": "rakhi.samyakjaipur@gmail.com", "benchmarks": {"hot_lead_sla_mins": 20}})
+        part13_ok = (
+            st_eb == 200 and jeb.get("ok") is True and isinstance(jeb.get("userScorePct"), (int, float))
+            and isinstance(jeb.get("greenTargetPct"), (int, float))
+            and not re.search(r"peerName|peerBranch|Brand-Owned|27 Centers|160", eb_txt, re.I)
+            and st_cp == 200 and bool(jcp.get("winLine")) and bool(jcp.get("nextFocusLine"))
+            and st_bm == 200 and jbm.get("canEdit") is True and st_bm403 == 403
+        )
+        self.record(
+            "G137-V12118-BENCHMARK-COACH-RULES",
+            "Live 7-Day Anonymized Green Benchmark Bar, Encouraging Coach Pulse & Tunable Benchmarks (Non-CMD 403)",
+            part13_ok,
+            f"you={jeb.get('userScorePct')}% green={jeb.get('greenTargetPct')}%, coachOk={jcp.get('ok')}, benchWriteNonCmd={st_bm403}",
+            ms_eb + ms_cp + ms_bm + ms_bm403,
+        )
+
+        # 2. Academic QA, Micro-Syllabus, Smart Faculty Match & CMD-Only Staff ROI Matrix (403 Non-CMD / View-As)
+        st_qa, _, b_qa, ms_qa = self.http_get("/api/v1090/academic-qa?email=mmittal2000@gmail.com")
+        st_ms, _, b_ms, ms_ms = self.http_get("/api/v1090/micro-syllabus?email=mmittal2000@gmail.com")
+        st_fm, _, b_fm, ms_fm = self.http_get("/api/v1090/faculty-match?email=mmittal2000@gmail.com&course=Python")
+        st_roi, _, b_roi, ms_roi = self.http_get("/api/v1090/cmd-staff-roi?email=mmittal2000@gmail.com")
+        st_roi403, _, _, ms_roi403 = self.http_get("/api/v1090/cmd-staff-roi?email=rakhi.samyakjaipur@gmail.com")
+        st_roiva, _, _, ms_roiva = self.http_get("/api/v1090/cmd-staff-roi?email=mmittal2000@gmail.com&realEmail=mmittal2000@gmail.com&viewAsRole=COUNSELOR")
+        jroi = json.loads(b_roi.decode("utf-8", errors="replace")) if st_roi == 200 else {}
+        jms = json.loads(b_ms.decode("utf-8", errors="replace")) if st_ms == 200 else {}
+        jfm = json.loads(b_fm.decode("utf-8", errors="replace")) if st_fm == 200 else {}
+        part2_ok = (
+            st_qa == 200 and st_ms == 200 and len(jms.get("topics") or []) >= 4
+            and st_fm == 200 and jfm.get("ok") is True
+            and st_roi == 200 and jroi.get("ok") is True and st_roi403 == 403 and st_roiva == 403
+        )
+        self.record(
+            "G137-V12118-ACADEMIC-QA-CMD-ROI",
+            "Live Academic QA, Micro-Syllabus, Faculty Match & CMD-Only Staff ROI Matrix (Non-CMD=403, View-As=403)",
+            part2_ok,
+            f"qa={st_qa}, sylTopics={len(jms.get('topics') or [])}, facMatches={jfm.get('total')}, roiRows={jroi.get('total')}, nonCmd={st_roi403}, viewAs={st_roiva}",
+            ms_qa + ms_ms + ms_fm + ms_roi + ms_roi403 + ms_roiva,
+        )
+
+        # 3. Anti-Bluff Detector, 5-Horizon Trends, Role 3+3 Pulse Privacy & Kanha Live Hinglish Q&A
+        st_ab, _, b_ab, ms_ab = self.http_get("/api/v1170/anti-bluff?email=mmittal2000@gmail.com")
+        st_ab403, _, _, ms_ab403 = self.http_get("/api/v1170/anti-bluff?email=rakhi.samyakjaipur@gmail.com")
+        st_tr, _, b_tr, ms_tr = self.http_get("/api/v1170/trends?email=mmittal2000@gmail.com&horizon=30d")
+        st_rp, _, b_rp, ms_rp = self.http_get("/api/v1110/role-pulse?email=mmittal2000@gmail.com&realEmail=mmittal2000@gmail.com&viewAsRole=COUNSELOR")
+        st_ka, _, b_ka, ms_ka = self.http_post_json("/api/v12115/kanha/ask?email=mmittal2000@gmail.com", {"email": "mmittal2000@gmail.com", "question": "Aaj kitna collection hua?"})
+        jab = json.loads(b_ab.decode("utf-8", errors="replace")) if st_ab == 200 else {}
+        jtr = json.loads(b_tr.decode("utf-8", errors="replace")) if st_tr == 200 else {}
+        jrp = json.loads(b_rp.decode("utf-8", errors="replace")) if st_rp == 200 else {}
+        jka = json.loads(b_ka.decode("utf-8", errors="replace")) if st_ka == 200 else {}
+        rp_txt = b_rp.decode("utf-8", errors="replace") if b_rp else ""
+        va_clean = not bool(re.search(r"\b(27|28|34|93|160)\s*(Hubs?|Centers?|Branches)\b|Brand-Owned|Arpita|\bJV\b", rp_txt, re.I))
+        part45_ok = (
+            st_ab == 200 and jab.get("ok") is True and st_ab403 == 403
+            and st_tr == 200 and jtr.get("ok") is True and len(jtr.get("series") or []) >= 1
+            and st_rp == 200 and len(jrp.get("numbers") or []) == 3 and len(jrp.get("actions") or []) == 3 and va_clean
+            and st_ka == 200 and jka.get("language") == "hinglish" and ("₹" in str(jka.get("reply") or ""))
+        )
+        self.record(
+            "G137-V12118-ANTIBLUFF-TRENDS-KANHA",
+            "Live Anti-Bluff Detector (403 Non-CMD), 5-Horizon Trends, Role 3+3 View-As Privacy & Kanha Hinglish Q&A",
+            part45_ok,
+            f"abOpen={jab.get('openCount')}(nonCmd={st_ab403}), trendPts={len(jtr.get('series') or [])}, viewAsClean={va_clean}, kanhaIntent={jka.get('intent')}",
+            ms_ab + ms_ab403 + ms_tr + ms_rp + ms_ka,
+        )
+
     def print_summary_and_exit(self):
         total = len(self.results)
         passed = sum(1 for r in self.results if r["ok"])
@@ -21323,10 +21398,11 @@ def main():
     ap.add_argument("--gate134-only", action="store_true", help="Run Gate 134 (v12.1.15 Capstone: Submission-TS Truth, 27 BO+FOCO, Privacy Firewalls & Ask Kanha 3D Trio/TTS) live checks only")
     ap.add_argument("--gate135-only", action="store_true", help="Run Gate 135 (v12.1.16 Delete-First OS, Real P&L/Staff/Rules, Forms/Cash-to-HO/Reset, 1-Page PDF & Kanha) live checks only")
     ap.add_argument("--gate136-only", action="store_true", help="Run Gate 136 (v12.1.17 Delete-First UI: Kanha 3D/Audio Mutex, Student 360/Brain Parity, v23.0 Courses, MM Gallery, Forms & HR/Kiosk) live checks only")
+    ap.add_argument("--gate137-only", action="store_true", help="Run Gate 137 (v12.1.18 Green Benchmark Bar, Academic QA, CMD Staff ROI, Coach, Anti-Bluff, 5-Horizon Trends & Kanha Hinglish) live checks only")
     args = ap.parse_args()
 
     run_local = args.local or args.all
-    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate93_only) and (not args.gate94_only) and (not args.gate95_only) and (not args.gate96_only) and (not args.gate97_only) and (not args.gate98_only) and (not args.gate99_only) and (not args.gate102_only) and (not args.gate102b_only) and (not args.gate102c_only) and (not args.gate103b_only) and (not args.gate104_only) and (not args.gate104b_only) and (not args.gate105_only) and (not args.gate106_only) and (not args.gate108_only) and (not args.gate109_only) and (not args.gate110_only) and (not args.gate111_only) and (not args.gate112_only) and (not args.gate114_only) and (not args.gate115_only) and (not args.gate116_only) and (not args.gate118_only) and (not args.gate119_only) and (not args.gate120_only) and (not args.gate121_only) and (not args.gate122_only) and (not args.gate123_only) and (not args.gate124_only) and (not args.gate125_only) and (not args.gate126_only) and (not args.gate127_only) and (not args.gate128_only) and (not args.gate129_only) and (not args.gate130_only) and (not args.gate131_only) and (not args.gate132_only) and (not args.gate133_only) and (not args.gate134_only) and (not args.gate135_only)
+    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate93_only) and (not args.gate94_only) and (not args.gate95_only) and (not args.gate96_only) and (not args.gate97_only) and (not args.gate98_only) and (not args.gate99_only) and (not args.gate102_only) and (not args.gate102b_only) and (not args.gate102c_only) and (not args.gate103b_only) and (not args.gate104_only) and (not args.gate104b_only) and (not args.gate105_only) and (not args.gate106_only) and (not args.gate108_only) and (not args.gate109_only) and (not args.gate110_only) and (not args.gate111_only) and (not args.gate112_only) and (not args.gate114_only) and (not args.gate115_only) and (not args.gate116_only) and (not args.gate118_only) and (not args.gate119_only) and (not args.gate120_only) and (not args.gate121_only) and (not args.gate122_only) and (not args.gate123_only) and (not args.gate124_only) and (not args.gate125_only) and (not args.gate126_only) and (not args.gate127_only) and (not args.gate128_only) and (not args.gate129_only) and (not args.gate130_only) and (not args.gate131_only) and (not args.gate132_only) and (not args.gate133_only) and (not args.gate134_only) and (not args.gate135_only) and (not args.gate136_only) and (not args.gate137_only)
 
     runner = SanityRunner(base_url=args.url, work_dir=args.dir, fail_fast=args.fail_fast, max_request_timeout_s=args.max_timeout, parallel_workers=args.workers)
     if run_local:
@@ -21425,6 +21501,8 @@ def main():
         runner.run_gate_135_v12116_deletefirst_pnl_forms_pdf_kanha()
     elif args.gate136_only:
         runner.run_gate_136_v12117_deletefirst_ui_courses_hr()
+    elif args.gate137_only:
+        runner.run_gate_137_v12118_benchmark_qa_antibluff_kanha()
     elif run_live:
         runner.run_live_checks(save_baseline=args.save_baseline, check_baseline=args.check_baseline)
     runner.print_summary_and_exit()

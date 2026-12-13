@@ -953,6 +953,630 @@ function mountV1090AcademicIntelligenceRoutes(app, deps = {}) {
       staffMatrix: rows
     });
   });
+
+  // =========================================================================
+  // v12.1.18 (Gate 137) — LIVE PG ACADEMIC QA, MICRO-SYLLABUS, SMART MATCH & CMD STAFF ROI MATRIX
+  // =========================================================================
+  const https = require('https');
+  const truthH1090 = require('./samyak_v1212_brand_owned_truth_helper');
+  const privacy1090 = require('./samyak_v12115_privacy_firewall_and_kanha_engine');
+
+  let v12118TablesEnsured = false;
+  async function ensureV1090V12118Tables(pool) {
+    if (!pool || typeof pool.query !== 'function' || v12118TablesEnsured) return;
+    try {
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS academic_class_qa_v1090 (
+          id SERIAL PRIMARY KEY,
+          batch_id TEXT NOT NULL DEFAULT '',
+          branch TEXT NOT NULL DEFAULT '',
+          faculty_name TEXT NOT NULL DEFAULT '',
+          course_name TEXT NOT NULL DEFAULT '',
+          recording_url TEXT NOT NULL DEFAULT '',
+          transcript_text TEXT NOT NULL DEFAULT '',
+          syllabus_coverage_pct NUMERIC(5,2) NOT NULL DEFAULT 0,
+          clarity_score NUMERIC(4,2) NOT NULL DEFAULT 0,
+          engagement_score NUMERIC(4,2) NOT NULL DEFAULT 0,
+          key_gaps_json JSONB NOT NULL DEFAULT '[]'::jsonb,
+          faculty_action_tip TEXT NOT NULL DEFAULT '',
+          evaluated_by TEXT NOT NULL DEFAULT '',
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE INDEX IF NOT EXISTS idx_acad_qa_v1090_created ON academic_class_qa_v1090 (created_at DESC);
+        CREATE INDEX IF NOT EXISTS idx_acad_qa_v1090_branch_fac ON academic_class_qa_v1090 (LOWER(branch), LOWER(faculty_name));
+
+        CREATE TABLE IF NOT EXISTS academic_micro_syllabus_v1090 (
+          id SERIAL PRIMARY KEY,
+          batch_id TEXT NOT NULL,
+          branch TEXT NOT NULL DEFAULT '',
+          course_name TEXT NOT NULL DEFAULT '',
+          faculty_name TEXT NOT NULL DEFAULT '',
+          topic_index INT NOT NULL DEFAULT 1,
+          topic_title TEXT NOT NULL,
+          status TEXT NOT NULL DEFAULT 'PENDING',
+          completed_at TIMESTAMPTZ,
+          updated_by TEXT NOT NULL DEFAULT '',
+          UNIQUE (batch_id, topic_index)
+        );
+        CREATE INDEX IF NOT EXISTS idx_acad_msyl_v1090_batch ON academic_micro_syllabus_v1090 (batch_id, topic_index);
+      `);
+      v12118TablesEnsured = true;
+    } catch (_e) {}
+  }
+
+  function resolveOfficialCourseModulesV1090(courseName) {
+    const qLow = cleanLow(courseName);
+    let mods = [];
+    try {
+      if (deps.samyakV700 && typeof deps.samyakV700.getCanonicalCourseCatalogV700 === 'function') {
+        const cat = deps.samyakV700.getCanonicalCourseCatalogV700();
+        const hit = (cat || []).find((c) => cleanLow(c.name) === qLow || cleanLow(c.code) === qLow || cleanLow(c.name).includes(qLow));
+        if (hit && Array.isArray(hit.modulesHighlights) && hit.modulesHighlights.length) {
+          mods = hit.modulesHighlights.map((m) => cleanStr(m)).filter(Boolean);
+        } else if (hit && Array.isArray(hit.topicDots) && hit.topicDots.length) {
+          mods = hit.topicDots.map((m) => cleanStr(m)).filter(Boolean);
+        }
+      }
+    } catch (_e) {}
+    if (!mods.length) {
+      if (/tally|gst|account|cap/i.test(qLow)) {
+        mods = ['Company Creation, Ledgers & Vouchers', 'GST Configuration (CGST/SGST/IGST & E-Way Bill)', 'GSTR-1 / GSTR-3B Filing & Reconciliation', 'TDS, Payroll & Banking Entries', 'Final Accounts, Balance Sheet & Audit Checks'];
+      } else if (/python|data|ai|ml/i.test(qLow)) {
+        mods = ['Variables, Data Types, Control Flow & Functions', 'Data Structures, File I/O & OOP Basics', 'NumPy Arrays & Pandas DataFrames', 'Data Cleaning, Exploratory Analysis & Visualization', 'Capstone Business Dashboard & Project Review'];
+      } else if (/digital|seo|marketing/i.test(qLow)) {
+        mods = ['Digital Strategy, Funnel & Website Audit', 'On-Page / Off-Page SEO & Keyword Research', 'Google Ads Search & Performance Campaigns', 'Meta Ads (Instagram/Facebook) & Copywriting', 'Google Analytics 4, Reporting & Client Pitch'];
+      } else {
+        mods = ['Core Foundations & Environment Setup', 'Hands-On Practical Lab Workflows', 'Intermediate Techniques & Real-World Scenarios', 'Industry Project Implementation & Debugging', 'Assessment, Portfolio Polish & Career Readiness'];
+      }
+    }
+    return mods.slice(0, 12);
+  }
+
+  function callGeminiQaEvalV1090(courseName, modules, transcriptText, recordingUrl) {
+    return new Promise((resolve) => {
+      const apiKey = cleanStr(process.env.GEMINI_API_KEY || process.env.GOOGLE_AI_API_KEY || '');
+      if (!apiKey || (!transcriptText && !recordingUrl)) return resolve(null);
+      const prompt = [
+        `You are Samyak Academic Quality Auditor. Evaluate this class transcript against official modules for course "${courseName}".`,
+        `Official Modules:\n${modules.map((m, i) => `${i + 1}. ${m}`).join('\n')}`,
+        `Recording URL: ${recordingUrl || 'N/A'}`,
+        `Transcript:\n${String(transcriptText || '').slice(0, 8000)}`,
+        `Return ONLY strict valid JSON with keys: {"syllabus_coverage_pct": number 0..100, "clarity_score": number 0..10, "engagement_score": number 0..10, "key_gaps": string[], "faculty_action_tip": "1 encouraging sentence"}.`
+      ].join('\n\n');
+      const bodyStr = JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: { temperature: 0.2, responseMimeType: 'application/json' }
+      });
+      const reqG = https.request({
+        hostname: 'generativelanguage.googleapis.com',
+        path: `/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(bodyStr) },
+        timeout: 9000
+      }, (resp) => {
+        let data = '';
+        resp.on('data', (c) => { data += c; });
+        resp.on('end', () => {
+          try {
+            const j = JSON.parse(data);
+            const txt = j && j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts && j.candidates[0].content.parts[0] && j.candidates[0].content.parts[0].text;
+            if (!txt) return resolve(null);
+            const parsed = JSON.parse(String(txt).replace(/```json|```/g, '').trim());
+            resolve(parsed);
+          } catch (_e) { resolve(null); }
+        });
+      });
+      reqG.on('error', () => resolve(null));
+      reqG.on('timeout', () => { try { reqG.destroy(); } catch (_e) {} resolve(null); });
+      reqG.write(bodyStr);
+      reqG.end();
+    });
+  }
+
+  function deterministicQaEvalV1090(courseName, modules, transcriptText) {
+    const low = cleanLow(transcriptText);
+    const words = low.split(/\s+/).filter(Boolean);
+    const covered = [];
+    const missed = [];
+    for (const m of modules) {
+      const toks = cleanLow(m).replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter((t) => t.length >= 3);
+      const hits = toks.filter((t) => low.includes(t)).length;
+      if (toks.length && (hits / toks.length) >= 0.3) covered.push(m);
+      else missed.push(m);
+    }
+    const covPct = modules.length ? Math.round((covered.length / modules.length) * 100) : 0;
+    const hasQuestions = /\?|samajh|clear|example|practical|doubt|exercise|demo/i.test(low);
+    const hasSteps = /(step|first|next|then|let us|dekho|pehle|ab)/i.test(low);
+    const clarity = Math.max(4.5, Math.min(9.8, Number((5.2 + (words.length >= 40 ? 1.8 : 0.8) + (hasSteps ? 1.2 : 0) + (covPct / 100) * 1.4).toFixed(1))));
+    const engagement = Math.max(4.5, Math.min(9.8, Number((5.0 + (hasQuestions ? 2.2 : 0.7) + (words.length >= 60 ? 1.3 : 0.5) + (covPct / 100) * 1.1).toFixed(1))));
+    const tip = missed.length
+      ? `Great classroom energy on ${courseName}! Next session, weave in "${missed[0]}" with one live practical example.`
+      : `Excellent structured delivery across all key ${courseName} modules — keep reinforcing hands-on student checkpoints!`;
+    return {
+      syllabus_coverage_pct: covPct,
+      clarity_score: clarity,
+      engagement_score: engagement,
+      key_gaps: missed.slice(0, 5),
+      faculty_action_tip: tip,
+      provider: 'deterministic_syllabus_audit'
+    };
+  }
+
+  // 1. GET /api/v1090/academic-qa (Live PG rows only — 0 rows returns clean emptyState, ZERO dummy rows!)
+  app.get('/api/v1090/academic-qa', async (req, res) => {
+    setNoStore(res);
+    const actor = classifyAcademicActorV109(req, deps);
+    if (!actor.email) return res.status(401).json({ ok: false, error: 'Sign in required.' });
+    const pool = poolOf();
+    const pFlags = privacy1090.resolvePrivacyViewerFlagsV12115(req, deps.samyakV700);
+    const branchFilter = cleanStr(req.query && req.query.branch);
+    let rows = [];
+    if (pool && typeof pool.query === 'function') {
+      await ensureV1090V12118Tables(pool);
+      const qRes = await pool.query(`
+        SELECT id, batch_id, branch, faculty_name, course_name, recording_url,
+               LEFT(transcript_text, 400) AS transcript_preview,
+               syllabus_coverage_pct, clarity_score, engagement_score,
+               key_gaps_json, faculty_action_tip, evaluated_by, created_at
+          FROM academic_class_qa_v1090
+         WHERE ($1 = '' OR LOWER(branch) LIKE ('%' || LOWER($1) || '%'))
+         ORDER BY created_at DESC
+         LIMIT 50
+      `, [branchFilter]).catch(() => ({ rows: [] }));
+      rows = qRes.rows || [];
+    } else {
+      rows = Array.from(STATE_V109.v12118QaMem || []).slice(0, 50);
+    }
+    return res.status(200).json(privacy1090.sanitizeDisplayPayloadV12115({
+      ok: true,
+      version: 'v12.1.18',
+      total: rows.length,
+      emptyState: rows.length === 0,
+      evaluations: rows
+    }, pFlags));
+  });
+
+  // 2. POST /api/v1090/academic-qa/evaluate (Gemini 2.5 Flash + deterministic syllabus fallback -> PG persistence)
+  app.post('/api/v1090/academic-qa/evaluate', async (req, res) => {
+    setNoStore(res);
+    const actor = classifyAcademicActorV109(req, deps);
+    if (!actor.email) return res.status(401).json({ ok: false, error: 'Sign in required.' });
+    const b = req.body || {};
+    const batchId = cleanStr(b.batch_id || b.batchId || `BAT-${Date.now()}`);
+    const branch = cleanStr(b.branch || b.branch_code || 'RJ - Jaipur - Gopalpura');
+    const facultyName = cleanStr(b.faculty_name || b.facultyName || 'Faculty Member');
+    const courseName = cleanStr(b.course_name || b.courseName || 'Python & Data Science');
+    const recordingUrl = cleanStr(b.recording_url || b.recordingUrl || '');
+    const transcriptText = cleanStr(b.transcript_text || b.transcriptText || b.transcript || '');
+    if (!transcriptText && !recordingUrl) {
+      return res.status(400).json({ ok: false, error: 'Paste a class transcript (.txt/.vtt) or attach a recording URL to evaluate.' });
+    }
+    const modules = resolveOfficialCourseModulesV1090(courseName);
+    const gem = await callGeminiQaEvalV1090(courseName, modules, transcriptText, recordingUrl);
+    const det = deterministicQaEvalV1090(courseName, modules, transcriptText);
+    const covPct = gem && Number.isFinite(Number(gem.syllabus_coverage_pct)) ? Math.max(0, Math.min(100, Number(gem.syllabus_coverage_pct))) : det.syllabus_coverage_pct;
+    const clarity = gem && Number.isFinite(Number(gem.clarity_score)) ? Math.max(0, Math.min(10, Number(gem.clarity_score))) : det.clarity_score;
+    const engagement = gem && Number.isFinite(Number(gem.engagement_score)) ? Math.max(0, Math.min(10, Number(gem.engagement_score))) : det.engagement_score;
+    const keyGaps = (gem && Array.isArray(gem.key_gaps)) ? gem.key_gaps.slice(0, 8) : det.key_gaps;
+    const tip = (gem && cleanStr(gem.faculty_action_tip)) || det.faculty_action_tip;
+
+    let savedRow = {
+      id: Date.now(),
+      batch_id: batchId,
+      branch,
+      faculty_name: facultyName,
+      course_name: courseName,
+      recording_url: recordingUrl,
+      transcript_preview: transcriptText.slice(0, 400),
+      syllabus_coverage_pct: covPct,
+      clarity_score: clarity,
+      engagement_score: engagement,
+      key_gaps_json: keyGaps,
+      faculty_action_tip: tip,
+      evaluated_by: actor.email,
+      created_at: new Date().toISOString()
+    };
+    const pool = poolOf();
+    if (pool && typeof pool.query === 'function') {
+      await ensureV1090V12118Tables(pool);
+      const ins = await pool.query(`
+        INSERT INTO academic_class_qa_v1090
+          (batch_id, branch, faculty_name, course_name, recording_url, transcript_text, syllabus_coverage_pct, clarity_score, engagement_score, key_gaps_json, faculty_action_tip, evaluated_by)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb,$11,$12)
+        RETURNING id, batch_id, branch, faculty_name, course_name, recording_url, LEFT(transcript_text, 400) AS transcript_preview,
+                  syllabus_coverage_pct, clarity_score, engagement_score, key_gaps_json, faculty_action_tip, evaluated_by, created_at
+      `, [batchId, branch, facultyName, courseName, recordingUrl, transcriptText, covPct, clarity, engagement, JSON.stringify(keyGaps), tip, actor.email]).catch(() => null);
+      if (ins && ins.rows && ins.rows[0]) savedRow = ins.rows[0];
+    } else {
+      STATE_V109.v12118QaMem = STATE_V109.v12118QaMem || [];
+      STATE_V109.v12118QaMem.unshift(savedRow);
+    }
+    return res.status(200).json({
+      ok: true,
+      version: 'v12.1.18',
+      provider: gem ? 'gemini-2.5-flash' : det.provider,
+      modulesChecked: modules,
+      evaluation: savedRow
+    });
+  });
+
+  // 3. GET & POST /api/v1090/micro-syllabus (Auto-seed course modules + 1-click tick + Completion % vs Elapsed %)
+  app.get('/api/v1090/micro-syllabus', async (req, res) => {
+    setNoStore(res);
+    const actor = classifyAcademicActorV109(req, deps);
+    if (!actor.email) return res.status(401).json({ ok: false, error: 'Sign in required.' });
+    const pool = poolOf();
+    const pFlags = privacy1090.resolvePrivacyViewerFlagsV12115(req, deps.samyakV700);
+    const batchId = cleanStr(req.query && req.query.batch_id);
+    const branch = cleanStr(req.query && req.query.branch);
+    const courseName = cleanStr(req.query && req.query.course_name);
+    const facultyName = cleanStr(req.query && req.query.faculty_name);
+    const elapsedPct = Math.max(5, Math.min(100, Number((req.query && req.query.elapsed_pct) || 50)));
+
+    let topics = [];
+    let batchesList = [];
+    if (pool && typeof pool.query === 'function') {
+      await ensureV1090V12118Tables(pool);
+      // Discover active batches from PG batches table or existing micro-syllabus rows
+      const bRes = await pool.query(`
+        SELECT batch_id, branch_code AS branch, course_name, faculty_name, start_date
+          FROM batches
+         WHERE ($1 = '' OR LOWER(branch_code) LIKE ('%' || LOWER($1) || '%'))
+         ORDER BY created_at DESC NULLS LAST
+         LIMIT 25
+      `, [branch]).catch(() => ({ rows: [] }));
+      batchesList = bRes.rows || [];
+      const activeBatchId = batchId || (batchesList[0] && batchesList[0].batch_id) || 'BATCH-LIVE-01';
+      const activeBatchObj = batchesList.find((x) => x.batch_id === activeBatchId) || {};
+      const resolvedCourse = courseName || activeBatchObj.course_name || 'CAP — Certified Accounts Professional (Tally, GST & Tax)';
+      const resolvedBranch = branch || activeBatchObj.branch || 'RJ - Jaipur - Gopalpura';
+      const resolvedFac = facultyName || activeBatchObj.faculty_name || 'Assigned Faculty';
+
+      let tRes = await pool.query(`
+        SELECT id, batch_id, branch, course_name, faculty_name, topic_index, topic_title, status, completed_at, updated_by
+          FROM academic_micro_syllabus_v1090
+         WHERE batch_id = $1
+         ORDER BY topic_index ASC
+      `, [activeBatchId]).catch(() => ({ rows: [] }));
+      if (!tRes.rows || tRes.rows.length === 0) {
+        const mods = resolveOfficialCourseModulesV1090(resolvedCourse);
+        for (let i = 0; i < mods.length; i++) {
+          await pool.query(`
+            INSERT INTO academic_micro_syllabus_v1090 (batch_id, branch, course_name, faculty_name, topic_index, topic_title, status, updated_by)
+            VALUES ($1,$2,$3,$4,$5,$6,'PENDING','auto_seed')
+            ON CONFLICT (batch_id, topic_index) DO NOTHING
+          `, [activeBatchId, resolvedBranch, resolvedCourse, resolvedFac, i + 1, mods[i]]).catch(() => {});
+        }
+        tRes = await pool.query(`
+          SELECT id, batch_id, branch, course_name, faculty_name, topic_index, topic_title, status, completed_at, updated_by
+            FROM academic_micro_syllabus_v1090
+           WHERE batch_id = $1
+           ORDER BY topic_index ASC
+        `, [activeBatchId]).catch(() => ({ rows: [] }));
+      }
+      topics = tRes.rows || [];
+    } else {
+      STATE_V109.v12118SyllabusMem = STATE_V109.v12118SyllabusMem || new Map();
+      const bid = batchId || 'BATCH-LIVE-01';
+      if (!STATE_V109.v12118SyllabusMem.has(bid)) {
+        const mods = resolveOfficialCourseModulesV1090(courseName || 'Python & Data Science');
+        STATE_V109.v12118SyllabusMem.set(bid, mods.map((t, i) => ({
+          id: i + 1, batch_id: bid, branch: branch || 'RJ - Jaipur - Gopalpura', course_name: courseName || 'Python & Data Science',
+          faculty_name: facultyName || 'Assigned Faculty', topic_index: i + 1, topic_title: t, status: 'PENDING', completed_at: null, updated_by: 'auto_seed'
+        })));
+      }
+      topics = STATE_V109.v12118SyllabusMem.get(bid) || [];
+    }
+
+    const total = topics.length;
+    const completed = topics.filter((t) => String(t.status || '').toUpperCase() === 'COMPLETED').length;
+    const completionPct = total > 0 ? Math.round((completed / total) * 100) : 0;
+    const gap = completionPct - elapsedPct;
+    const pacingPill = gap >= -5 ? '🟢 On Track' : (gap >= -20 ? '🟡 Slightly Behind' : '🔴 Lagging');
+    return res.status(200).json(privacy1090.sanitizeDisplayPayloadV12115({
+      ok: true,
+      version: 'v12.1.18',
+      batch_id: (topics[0] && topics[0].batch_id) || batchId || 'BATCH-LIVE-01',
+      course_name: (topics[0] && topics[0].course_name) || courseName || 'Course Track',
+      branch: (topics[0] && topics[0].branch) || branch || '',
+      totalTopics: total,
+      completedTopics: completed,
+      completionPct,
+      elapsedPct,
+      pacingPill,
+      batches: batchesList,
+      topics
+    }, pFlags));
+  });
+
+  app.post('/api/v1090/micro-syllabus', async (req, res) => {
+    setNoStore(res);
+    const actor = classifyAcademicActorV109(req, deps);
+    if (!actor.email) return res.status(401).json({ ok: false, error: 'Sign in required.' });
+    const b = req.body || {};
+    const batchId = cleanStr(b.batch_id || b.batchId || 'BATCH-LIVE-01');
+    const topicIndex = Number(b.topic_index || b.topicIndex || 1);
+    const nextStatus = cleanStr(b.status || 'COMPLETED').toUpperCase() === 'COMPLETED' ? 'COMPLETED' : 'PENDING';
+    const pool = poolOf();
+    if (pool && typeof pool.query === 'function') {
+      await ensureV1090V12118Tables(pool);
+      await pool.query(`
+        UPDATE academic_micro_syllabus_v1090
+           SET status = $1,
+               completed_at = CASE WHEN $1 = 'COMPLETED' THEN NOW() ELSE NULL END,
+               updated_by = $2
+         WHERE batch_id = $3 AND topic_index = $4
+      `, [nextStatus, actor.email, batchId, topicIndex]);
+      const tRes = await pool.query(`SELECT * FROM academic_micro_syllabus_v1090 WHERE batch_id = $1 ORDER BY topic_index ASC`, [batchId]).catch(() => ({ rows: [] }));
+      const list = tRes.rows || [];
+      const done = list.filter((x) => x.status === 'COMPLETED').length;
+      const pct = list.length ? Math.round((done / list.length) * 100) : 0;
+      return res.status(200).json({ ok: true, batch_id: batchId, topic_index: topicIndex, status: nextStatus, completionPct: pct, completedTopics: done, totalTopics: list.length });
+    }
+    STATE_V109.v12118SyllabusMem = STATE_V109.v12118SyllabusMem || new Map();
+    const list = STATE_V109.v12118SyllabusMem.get(batchId) || [];
+    const hit = list.find((x) => Number(x.topic_index) === topicIndex);
+    if (hit) {
+      hit.status = nextStatus;
+      hit.completed_at = nextStatus === 'COMPLETED' ? new Date().toISOString() : null;
+      hit.updated_by = actor.email;
+    }
+    const done = list.filter((x) => x.status === 'COMPLETED').length;
+    const pct = list.length ? Math.round((done / list.length) * 100) : 0;
+    return res.status(200).json({ ok: true, batch_id: batchId, topic_index: topicIndex, status: nextStatus, completionPct: pct, completedTopics: done, totalTopics: list.length });
+  });
+
+  // 4. GET /api/v1090/faculty-match?course=...&branch=... (Live PG mumbai_hr_staff_v660 + admissions + academic_class_qa_v1090)
+  app.get('/api/v1090/faculty-match', async (req, res) => {
+    setNoStore(res);
+    const actor = classifyAcademicActorV109(req, deps);
+    if (!actor.email) return res.status(401).json({ ok: false, error: 'Sign in required.' });
+    const course = cleanStr(req.query && req.query.course);
+    const branch = cleanStr(req.query && req.query.branch);
+    const pool = poolOf();
+    const pFlags = privacy1090.resolvePrivacyViewerFlagsV12115(req, deps.samyakV700);
+    let matches = [];
+    if (pool && typeof pool.query === 'function') {
+      await ensureV1090V12118Tables(pool);
+      const [facQ, qaQ, batQ, admQ] = await Promise.all([
+        pool.query(`
+          SELECT staff_uid, emp_code, full_name, email, role, department, home_branch, remarks
+            FROM mumbai_hr_staff_v660
+           WHERE COALESCE(UPPER(status),'ACTIVE') NOT IN ('RESIGNED','LEFT','INACTIVE','TERMINATED')
+             AND (UPPER(COALESCE(role,'')) ~ '(FACULTY|TRAINER|TEACHER|INSTRUCTOR|MENTOR|ACADEMIC)' OR UPPER(COALESCE(department,'')) ~ '(ACADEMIC|TRAINING|FACULTY)')
+           LIMIT 300
+        `).catch(() => ({ rows: [] })),
+        pool.query(`
+          SELECT LOWER(TRIM(faculty_name)) AS fn,
+                 ROUND(AVG((COALESCE(clarity_score,0) + COALESCE(engagement_score,0)) * 5), 1) AS avg_qa_pct,
+                 COUNT(*)::int AS qa_cnt
+            FROM academic_class_qa_v1090
+           GROUP BY 1
+        `).catch(() => ({ rows: [] })),
+        pool.query(`
+          SELECT LOWER(TRIM(faculty_name)) AS fn, COUNT(*)::int AS active_batches
+            FROM batches
+           WHERE UPPER(COALESCE(status,'ACTIVE')) <> 'COMPLETED'
+           GROUP BY 1
+        `).catch(() => ({ rows: [] })),
+        course ? pool.query(`
+          SELECT LOWER(TRIM(COALESCE(branch_code,''))) AS br, COUNT(*)::int AS course_adm_cnt
+            FROM admissions
+           WHERE LOWER(COALESCE(course_name,'')) LIKE ('%' || LOWER($1) || '%')
+           GROUP BY 1
+        `, [course]).catch(() => ({ rows: [] })) : Promise.resolve({ rows: [] })
+      ]);
+      const qaMap = new Map((qaQ.rows || []).map((r) => [r.fn, { avgQa: Number(r.avg_qa_pct || 0), cnt: Number(r.qa_cnt || 0) }]));
+      const batMap = new Map((batQ.rows || []).map((r) => [r.fn, Number(r.active_batches || 0)]));
+      const brCourseMap = new Map((admQ.rows || []).map((r) => [r.br, Number(r.course_adm_cnt || 0)]));
+      const courseToks = cleanLow(course).replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter((t) => t.length >= 2);
+      const brLow = cleanLow(branch);
+
+      matches = (facQ.rows || [])
+        .filter((f) => !branch || cleanLow(f.home_branch).includes(brLow) || truthH1090.isCanonicalBrandOwnedBranchV1212(f.home_branch))
+        .map((f) => {
+          const hay = cleanLow(`${f.full_name} ${f.role} ${f.department} ${f.remarks}`);
+          const skillHits = courseToks.length ? courseToks.filter((t) => hay.includes(t)).length : 0;
+          const brHistory = brCourseMap.get(cleanLow(f.home_branch)) || 0;
+          const skillScore = Math.min(45, (courseToks.length ? Math.round((skillHits / courseToks.length) * 35) : 20) + (brHistory > 0 ? 10 : 0));
+          const activeLoad = batMap.get(cleanLow(f.full_name)) || 0;
+          const loadScore = Math.max(5, 30 - activeLoad * 5);
+          const qaInfo = qaMap.get(cleanLow(f.full_name));
+          const qaScore = qaInfo ? Math.round((qaInfo.avgQa / 100) * 25) : 18;
+          const branchBonus = (brLow && cleanLow(f.home_branch).includes(brLow)) ? 12 : 0;
+          const matchScore = Math.min(100, skillScore + loadScore + qaScore + branchBonus);
+          const rationale = [
+            branchBonus > 0 ? `Same branch (${f.home_branch})` : `Available from ${f.home_branch || 'Network'}`,
+            activeLoad <= 2 ? `Balanced load (${activeLoad} active batches)` : `${activeLoad} active batches`,
+            qaInfo ? `Avg QA ${qaInfo.avgQa}% (${qaInfo.cnt} evals)` : 'Verified active faculty'
+          ].join(' · ');
+          return {
+            emp_code: f.emp_code || f.staff_uid,
+            faculty_name: f.full_name,
+            role: f.role,
+            branch: f.home_branch,
+            active_batches: activeLoad,
+            avg_qa_pct: qaInfo ? qaInfo.avgQa : null,
+            match_score: matchScore,
+            rationale
+          };
+        })
+        .sort((a, b) => b.match_score - a.match_score)
+        .slice(0, 5);
+    }
+    return res.status(200).json(privacy1090.sanitizeDisplayPayloadV12115({
+      ok: true,
+      version: 'v12.1.18',
+      course: course || 'All Courses',
+      branch: branch || 'All Active Centers',
+      total: matches.length,
+      emptyState: matches.length === 0,
+      matches
+    }, pFlags));
+  });
+
+  // 5. GET /api/v1090/cmd-staff-roi — STRICTLY CMD-ONLY (HTTP 403 for ALL non-CMD & View As!)
+  app.get('/api/v1090/cmd-staff-roi', async (req, res) => {
+    setNoStore(res);
+    const pFlags = privacy1090.resolvePrivacyViewerFlagsV12115(req, deps.samyakV700);
+    if (!pFlags.isRealCmdNotViewAs) {
+      return res.status(403).json({
+        ok: false,
+        code: 'CMD_ONLY_STAFF_ROI_MATRIX',
+        error: 'CMD Staff Net-Worth / ROI Matrix is strictly restricted to CMD (not in View As).'
+      });
+    }
+    const pool = poolOf();
+    const branchFilter = cleanLow(req.query && req.query.branch);
+    const roleFilter = cleanLow(req.query && req.query.role);
+    const sortBy = cleanStr((req.query && req.query.sortBy) || 'roi_multiple');
+    const sortDir = cleanLow((req.query && req.query.sortDir) || 'desc') === 'asc' ? 1 : -1;
+    const format = cleanLow((req.query && req.query.format) || 'json');
+    const istNow = new Date(Date.now() + 19800000);
+    const monthPrefix = istNow.toISOString().slice(0, 7);
+
+    let rows = [];
+    if (pool && typeof pool.query === 'function') {
+      await ensureV1090V12118Tables(pool);
+      const [hrQ, feeQ, leadQ, qaQ] = await Promise.all([
+        pool.query(`
+          SELECT staff_uid, emp_code, full_name, email, role, department, home_branch, COALESCE(monthly_base_rs, 0)::numeric AS monthly_base_rs, status
+            FROM mumbai_hr_staff_v660
+           WHERE COALESCE(UPPER(status),'ACTIVE') NOT IN ('RESIGNED','LEFT','INACTIVE','TERMINATED')
+           ORDER BY full_name ASC
+           LIMIT 500
+        `).catch(() => ({ rows: [] })),
+        pool.query(`
+          SELECT LOWER(TRIM(COALESCE(submitted_by, ''))) AS em_key,
+                 LOWER(TRIM(COALESCE(counselor, ''))) AS cname_key,
+                 LOWER(TRIM(COALESCE(NULLIF(branch_label,''), branch_code, ''))) AS br_key,
+                 COALESCE(SUM(amount), 0)::bigint AS mtd_rs,
+                 COUNT(*)::int AS rcpt_cnt
+            FROM fee_receipts
+           WHERE amount > 0
+             AND COALESCE(student_name,'') !~* '(sanity|probe|dry\\s*check|dry\\s*run)'
+             AND COALESCE(payload_json->>'voided','false') <> 'true'
+             AND COALESCE(NULLIF(SUBSTRING(submitted_date_ist,1,7),''), TO_CHAR(COALESCE(receipt_date::timestamptz, created_at) AT TIME ZONE 'Asia/Kolkata','YYYY-MM')) = $1
+           GROUP BY 1, 2, 3
+        `, [monthPrefix]).catch(() => ({ rows: [] })),
+        pool.query(`
+          SELECT LOWER(TRIM(COALESCE(owner_email,''))) AS em_key,
+                 COUNT(*)::int AS total_leads,
+                 COUNT(*) FILTER (WHERE UPPER(COALESCE(stage,'')) ~ '(CONVERT|ADMIT|ENROLL|WON|JOIN)')::int AS conv_leads
+            FROM mumbai_leados_leads_v530
+           WHERE COALESCE(is_canary, FALSE) = FALSE
+           GROUP BY 1
+        `).catch(() => ({ rows: [] })),
+        pool.query(`
+          SELECT LOWER(TRIM(faculty_name)) AS fn_key,
+                 ROUND(AVG((COALESCE(clarity_score,0) + COALESCE(engagement_score,0)) * 5), 1) AS avg_qa_pct
+            FROM academic_class_qa_v1090
+           GROUP BY 1
+        `).catch(() => ({ rows: [] }))
+      ]);
+
+      const revByEmail = new Map();
+      const revByName = new Map();
+      const revByBranch = new Map();
+      for (const f of (feeQ.rows || [])) {
+        const amt = Number(f.mtd_rs || 0);
+        if (f.em_key) revByEmail.set(f.em_key, (revByEmail.get(f.em_key) || 0) + amt);
+        if (f.cname_key) revByName.set(f.cname_key, (revByName.get(f.cname_key) || 0) + amt);
+        if (f.br_key) revByBranch.set(f.br_key, (revByBranch.get(f.br_key) || 0) + amt);
+      }
+      const leadByEmail = new Map((leadQ.rows || []).map((l) => [l.em_key, { total: Number(l.total_leads || 0), conv: Number(l.conv_leads || 0) }]));
+      const qaByName = new Map((qaQ.rows || []).map((q) => [q.fn_key, Number(q.avg_qa_pct || 0)]));
+
+      rows = (hrQ.rows || [])
+        .filter((s) => truthH1090.isCanonicalBrandOwnedBranchV1212(s.home_branch) || /ho|head\s*office|corporate|jaipur|kota|gurugram|noida|delhi|mumbai|indore|pune|udaipur/i.test(String(s.home_branch || '')))
+        .filter((s) => (!branchFilter || cleanLow(s.home_branch).includes(branchFilter)))
+        .filter((s) => (!roleFilter || roleFilter === 'all' || cleanLow(s.role).includes(roleFilter)))
+        .map((s) => {
+          const em = cleanLow(s.email);
+          const fn = cleanLow(s.full_name);
+          const br = cleanLow(s.home_branch);
+          const cost = Math.round(Number(s.monthly_base_rs || 0));
+          let mtdRev = (em && revByEmail.get(em)) || (fn && revByName.get(fn)) || 0;
+          if (!mtdRev && fn) {
+            for (const [k, v] of revByName.entries()) {
+              if (k && (k.includes(fn.split(' ')[0]) && k.length >= 4 && fn.split(' ')[0].length >= 4)) {
+                mtdRev += v;
+                break;
+              }
+            }
+          }
+          // For branch heads / faculty with no direct fee submitter credit, attribute proportional branch contribution
+          const isFacOrHead = /faculty|trainer|head|manager|academic/i.test(String(s.role || ''));
+          if (!mtdRev && isFacOrHead && br) {
+            for (const [bk, bv] of revByBranch.entries()) {
+              if (bk && (bk.includes(br) || br.includes(bk))) {
+                mtdRev = Math.round(bv * (/head|manager/i.test(String(s.role || '')) ? 0.35 : 0.20));
+                break;
+              }
+            }
+          }
+          const roiMultiple = cost > 0 ? Number((mtdRev / cost).toFixed(2)) : 0;
+          const ld = em ? leadByEmail.get(em) : null;
+          const qa = qaByName.get(fn);
+          const convOrQaLabel = qa !== undefined
+            ? `QA ${qa}%`
+            : (ld && ld.total > 0 ? `Conv ${Math.round((ld.conv / ld.total) * 100)}% (${ld.conv}/${ld.total})` : (mtdRev > 0 ? 'Active Attributed' : 'Awaiting Logs'));
+          const convOrQaNum = qa !== undefined ? qa : (ld && ld.total > 0 ? Math.round((ld.conv / ld.total) * 100) : 0);
+          let statusTag = 'Steady';
+          if (roiMultiple >= 4.0 || (qa !== undefined && qa >= 85)) statusTag = 'Star';
+          else if (cost > 0 && roiMultiple < 1.5 && mtdRev < cost) statusTag = 'Needs Support';
+          return {
+            staff_code: s.emp_code || s.staff_uid,
+            staff_name: s.full_name,
+            email: s.email || '',
+            role: s.role || 'Staff',
+            branch: s.home_branch || 'Head Office',
+            monthly_cost_inr: cost,
+            mtd_revenue_inr: mtdRev,
+            roi_multiple: roiMultiple,
+            conv_or_qa_score: convOrQaLabel,
+            conv_or_qa_num: convOrQaNum,
+            status_tag: statusTag
+          };
+        });
+
+      rows.sort((a, b) => {
+        if (sortBy === 'staff_name' || sortBy === 'branch' || sortBy === 'status_tag') {
+          return String(a[sortBy] || '').localeCompare(String(b[sortBy] || '')) * sortDir;
+        }
+        return (Number(a[sortBy] || 0) - Number(b[sortBy] || 0)) * sortDir;
+      });
+    }
+
+    if (format === 'csv') {
+      res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+      res.setHeader('Content-Disposition', `attachment; filename="samyak-cmd-staff-roi-${monthPrefix}.csv"`);
+      const hdr = 'Staff Code,Staff Name,Role,Branch,Monthly Cost (INR),MTD Revenue Attributed (INR),ROI Multiple (x),Conversion / QA Score,Status Tag';
+      const lines = rows.map((r) => [
+        r.staff_code, r.staff_name, r.role, r.branch, r.monthly_cost_inr, r.mtd_revenue_inr, r.roi_multiple, r.conv_or_qa_score, r.status_tag
+      ].map((v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`).join(','));
+      return res.status(200).send([hdr, ...lines].join('\n'));
+    }
+
+    const totalCost = rows.reduce((s, r) => s + r.monthly_cost_inr, 0);
+    const totalRev = rows.reduce((s, r) => s + r.mtd_revenue_inr, 0);
+    const starsCount = rows.filter((r) => r.status_tag === 'Star').length;
+    const supportCount = rows.filter((r) => r.status_tag === 'Needs Support').length;
+    return res.status(200).json({
+      ok: true,
+      version: 'v12.1.18',
+      monthPrefix,
+      total: rows.length,
+      summary: {
+        totalMonthlyCostInr: totalCost,
+        totalMtdAttributedInr: totalRev,
+        blendedRoiMultiple: totalCost > 0 ? Number((totalRev / totalCost).toFixed(2)) : 0,
+        starsCount,
+        needsSupportCount: supportCount
+      },
+      staffRoi: rows
+    });
+  });
 }
 
 module.exports = {

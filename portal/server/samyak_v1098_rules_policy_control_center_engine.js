@@ -967,6 +967,167 @@ function mountV1098RulesControlCenterRoutes(app, deps = {}) {
     });
     return res.status(200).json(syncRes);
   });
+
+  // v12.1.18 (Gate 137): Tunable Operational Benchmarks (GET authenticated; POST strictly CMD / Authorized HO, 403 for all others & View As)
+  app.get('/api/v1098/rules/benchmarks', async (req, res) => {
+    setNoStoreHeaders(res);
+    const actor = classifyRuleActorV1098(req, deps);
+    const benches = await getTunableBenchmarksV12118(poolOf());
+    const q = (req && req.query) || {};
+    const viewAsRole = cleanStr(q.viewAsRole || q.viewAs || (req.headers && req.headers['x-samyak-view-as-role']) || '');
+    const isViewAs = Boolean(viewAsRole && !/^(cmd|owner|superadmin|mm_owner)$/i.test(viewAsRole));
+    const canEdit = Boolean(!isViewAs && (actor.isCmd || actor.role === 'SUB_ADMIN'));
+    return res.status(200).json({
+      ok: true,
+      version: 'v12.1.18',
+      canEdit,
+      benchmarks: benches.config,
+      updatedBy: benches.updatedBy,
+      updatedAt: benches.updatedAt,
+      schema: BENCHMARKS_SCHEMA_V12118
+    });
+  });
+
+  app.post('/api/v1098/rules/benchmarks', async (req, res) => {
+    setNoStoreHeaders(res);
+    const actor = classifyRuleActorV1098(req, deps);
+    const q = (req && req.query) || {};
+    const b = (req && req.body) || {};
+    const viewAsRole = cleanStr(q.viewAsRole || q.viewAs || b.viewAsRole || b.viewAs || (req.headers && req.headers['x-samyak-view-as-role']) || '');
+    const isViewAs = Boolean(viewAsRole && !/^(cmd|owner|superadmin|mm_owner)$/i.test(viewAsRole));
+    const isAuthorizedHoWrite = Boolean(!isViewAs && (actor.isCmd || actor.role === 'SUB_ADMIN'));
+    if (!isAuthorizedHoWrite) {
+      return res.status(403).json({
+        ok: false,
+        code: 'BENCHMARKS_WRITE_FORBIDDEN',
+        error: 'Only CMD or Authorized HO Admins (not in View As) may modify operational benchmarks.'
+      });
+    }
+    const patch = (b.benchmarks && typeof b.benchmarks === 'object') ? b.benchmarks : b;
+    const reason = cleanStr(b.change_reason || b.reason || 'Updated operational benchmarks via Rules Control Center');
+    const saved = await updateTunableBenchmarksV12118(poolOf(), actor, patch, reason);
+    return res.status(200).json({
+      ok: true,
+      version: 'v12.1.18',
+      benchmarks: saved.config,
+      updatedBy: saved.updatedBy,
+      updatedAt: saved.updatedAt,
+      persistedToPg: saved.persistedToPg
+    });
+  });
+}
+
+// ---------------------------------------------------------------------------
+// v12.1.18 (Gate 137) — TUNABLE OPERATIONAL BENCHMARKS (PG-PERSISTED)
+// ---------------------------------------------------------------------------
+const DEFAULT_BENCHMARKS_V12118 = Object.freeze({
+  hot_lead_sla_mins: 15,
+  green_efficiency_floor_pct: 80,
+  min_monthly_collection_target_pct: 85,
+  antibluff_rapid_log_seconds: 30,
+  antibluff_max_identical_remarks: 3
+});
+
+const BENCHMARKS_SCHEMA_V12118 = [
+  { key: 'hot_lead_sla_mins', label: 'Hot Lead SLA (Minutes)', min: 5, max: 120, unit: 'min', desc: 'Maximum response time for fresh hot leads before turning Amber/Red.' },
+  { key: 'green_efficiency_floor_pct', label: 'Green Efficiency Floor (%)', min: 50, max: 98, unit: '%', desc: 'Minimum 7-day efficiency floor for the Below-Menu Green Benchmark marker.' },
+  { key: 'min_monthly_collection_target_pct', label: 'Min Monthly Collection Target (%)', min: 40, max: 100, unit: '%', desc: 'Target collection attainment percentage used in Staff Coach & Role Pulse.' },
+  { key: 'antibluff_rapid_log_seconds', label: 'Anti-Bluff Rapid-Log Window (Seconds)', min: 5, max: 300, unit: 'sec', desc: 'Minimum spacing between consecutive lead follow-ups before flagging rapid-fire logging.' },
+  { key: 'antibluff_max_identical_remarks', label: 'Anti-Bluff Max Identical Remarks (24h)', min: 2, max: 15, unit: 'leads', desc: 'Distinct leads receiving identical remarks within 24h before raising a Copy-Paste alert.' }
+];
+
+let BENCHMARKS_MEM_V12118 = {
+  config: Object.assign({}, DEFAULT_BENCHMARKS_V12118),
+  updatedBy: 'system_default',
+  updatedAt: null,
+  loadedAtMs: 0,
+  tableEnsured: false
+};
+
+function clampBenchmarkValV12118(key, rawVal, fallback) {
+  const def = BENCHMARKS_SCHEMA_V12118.find((x) => x.key === key);
+  const num = Number(rawVal);
+  if (!Number.isFinite(num)) return fallback;
+  if (!def) return Math.round(num);
+  return Math.max(def.min, Math.min(def.max, Math.round(num)));
+}
+
+async function ensureV12118BenchmarksTable(pool) {
+  if (!pool || typeof pool.query !== 'function' || BENCHMARKS_MEM_V12118.tableEnsured) return;
+  try {
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS samyak_v12118_benchmarks (
+        bench_key TEXT PRIMARY KEY,
+        config_json JSONB NOT NULL DEFAULT '{}'::jsonb,
+        updated_by TEXT NOT NULL DEFAULT 'system',
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `);
+    BENCHMARKS_MEM_V12118.tableEnsured = true;
+  } catch (_e) {}
+}
+
+async function getTunableBenchmarksV12118(pool) {
+  if (pool && typeof pool.query === 'function' && (Date.now() - BENCHMARKS_MEM_V12118.loadedAtMs) > 15000) {
+    try {
+      await ensureV12118BenchmarksTable(pool);
+      const r = await pool.query(`SELECT config_json, updated_by, updated_at FROM samyak_v12118_benchmarks WHERE bench_key = 'GLOBAL' LIMIT 1`);
+      if (r && r.rows && r.rows[0] && r.rows[0].config_json) {
+        const stored = r.rows[0].config_json;
+        const merged = Object.assign({}, DEFAULT_BENCHMARKS_V12118);
+        for (const item of BENCHMARKS_SCHEMA_V12118) {
+          if (stored[item.key] !== undefined) {
+            merged[item.key] = clampBenchmarkValV12118(item.key, stored[item.key], merged[item.key]);
+          }
+        }
+        BENCHMARKS_MEM_V12118.config = merged;
+        BENCHMARKS_MEM_V12118.updatedBy = cleanStr(r.rows[0].updated_by) || 'cmd';
+        BENCHMARKS_MEM_V12118.updatedAt = r.rows[0].updated_at ? new Date(r.rows[0].updated_at).toISOString() : null;
+      }
+      BENCHMARKS_MEM_V12118.loadedAtMs = Date.now();
+    } catch (_e) {}
+  }
+  return {
+    config: Object.assign({}, BENCHMARKS_MEM_V12118.config),
+    updatedBy: BENCHMARKS_MEM_V12118.updatedBy,
+    updatedAt: BENCHMARKS_MEM_V12118.updatedAt
+  };
+}
+
+async function updateTunableBenchmarksV12118(pool, actor, patch, reason) {
+  const cur = await getTunableBenchmarksV12118(pool);
+  const next = Object.assign({}, cur.config);
+  for (const item of BENCHMARKS_SCHEMA_V12118) {
+    if (patch && patch[item.key] !== undefined) {
+      next[item.key] = clampBenchmarkValV12118(item.key, patch[item.key], next[item.key]);
+    }
+  }
+  const nowIso = new Date().toISOString();
+  const actorEm = (actor && actor.email) || 'mmittal2000@gmail.com';
+  let persistedToPg = false;
+  if (pool && typeof pool.query === 'function') {
+    try {
+      await ensureV12118BenchmarksTable(pool);
+      await pool.query(`
+        INSERT INTO samyak_v12118_benchmarks (bench_key, config_json, updated_by, updated_at)
+        VALUES ('GLOBAL', $1::jsonb, $2, NOW())
+        ON CONFLICT (bench_key) DO UPDATE SET
+          config_json = EXCLUDED.config_json,
+          updated_by = EXCLUDED.updated_by,
+          updated_at = NOW()
+      `, [JSON.stringify(next), actorEm]);
+      await pool.query(`
+        INSERT INTO portal_rules_audit_log (rule_key, action_type, previous_state_json, new_state_json, change_reason, actor_email, actor_role)
+        VALUES ('v12118_operational_benchmarks', 'UPDATE_BENCHMARKS', $1::jsonb, $2::jsonb, $3, $4, $5)
+      `, [JSON.stringify(cur.config), JSON.stringify(next), reason, actorEm, (actor && actor.role) || 'CMD']).catch(() => {});
+      persistedToPg = true;
+    } catch (_e) {}
+  }
+  BENCHMARKS_MEM_V12118.config = next;
+  BENCHMARKS_MEM_V12118.updatedBy = actorEm;
+  BENCHMARKS_MEM_V12118.updatedAt = nowIso;
+  BENCHMARKS_MEM_V12118.loadedAtMs = Date.now();
+  return { config: next, updatedBy: actorEm, updatedAt: nowIso, persistedToPg };
 }
 
 module.exports = {
@@ -975,9 +1136,13 @@ module.exports = {
   ALLOWED_MODES,
   ALLOWED_RELAX_HOURS,
   STATE_V1098,
+  DEFAULT_BENCHMARKS_V12118,
+  BENCHMARKS_SCHEMA_V12118,
   ensureV1098RulesTables,
   getRule,
   getRuleConfigValue,
+  getTunableBenchmarksV12118,
+  updateTunableBenchmarksV12118,
   evaluateAutoExpiry,
   applyRuleMutationV1098,
   syncRulesWithHardeningSheetV1098,

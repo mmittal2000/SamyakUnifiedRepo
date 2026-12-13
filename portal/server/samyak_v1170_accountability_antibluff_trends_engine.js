@@ -966,6 +966,455 @@ function mountV1170AccountabilityTrendsRoutes(app, deps = {}) {
     res.setHeader('Content-Disposition', `attachment; filename="samyak_accountability_${horizon.toLowerCase()}.csv"`);
     return res.status(200).send(buildCsvExport(rows));
   });
+
+  // =========================================================================
+  // v12.1.18 (Gate 137) — PART 4: LIVE SQL ANTI-BLUFF DETECTOR + 5-HORIZON TRENDS
+  // =========================================================================
+  app.get('/api/v1170/anti-bluff', async (req, res) => {
+    setNoStore(res);
+    const actor = resolveActorV1170(req, deps);
+    const privacy = require('./samyak_v12115_privacy_firewall_and_kanha_engine');
+    const pFlags = privacy.resolvePrivacyViewerFlagsV12115(req, deps.samyakV700);
+    if ((!actor.isCmd && !actor.isManagerAllowed) || pFlags.isViewAs) {
+      return res.status(403).json({
+        ok: false,
+        code: 'ANTIBLUFF_REVIEW_FORBIDDEN',
+        error: 'Anti-Bluff Detector review desk is strictly restricted to CMD and Authorized HO Managers (not in View As).'
+      });
+    }
+    const pool = getPool();
+    const out = await runLiveAntiBluffDetectionV12118(pool, deps);
+    return res.status(200).json(out);
+  });
+
+  app.post('/api/v1170/anti-bluff/:id/action', async (req, res) => {
+    setNoStore(res);
+    const actor = resolveActorV1170(req, deps);
+    const privacy = require('./samyak_v12115_privacy_firewall_and_kanha_engine');
+    const pFlags = privacy.resolvePrivacyViewerFlagsV12115(req, deps.samyakV700);
+    if ((!actor.isCmd && !actor.isManagerAllowed) || pFlags.isViewAs) {
+      return res.status(403).json({ ok: false, code: 'ANTIBLUFF_ACTION_FORBIDDEN', error: 'Restricted to CMD / Authorized HO Managers.' });
+    }
+    const alertId = cleanStr(req.params && req.params.id);
+    const b = req.body || {};
+    const rawAct = cleanStr(b.action || b.action_status || 'MARK_REVIEWED').toUpperCase();
+    const allowedActs = ['MARK_REVIEWED', 'SEND_COACHING_NUDGE', 'DISMISS'];
+    const actionStatus = allowedActs.includes(rawAct) ? rawAct : 'MARK_REVIEWED';
+    const note = cleanStr(b.note || b.action_note || '');
+    const pool = getPool();
+
+    MEMORY_V1170.antiBluffActionsV12118 = MEMORY_V1170.antiBluffActionsV12118 || new Map();
+    const rec = {
+      alert_key: alertId,
+      action_status: actionStatus,
+      action_note: note,
+      acted_by: actor.email,
+      acted_at: new Date().toISOString()
+    };
+    MEMORY_V1170.antiBluffActionsV12118.set(alertId, rec);
+
+    let persistedToPg = false;
+    if (pool && typeof pool.query === 'function') {
+      try {
+        await ensureV1170AntiBluffReviewTable(pool);
+        await pool.query(`
+          INSERT INTO samyak_v1170_antibluff_reviews (alert_key, signal_type, staff_email, staff_name, branch, severity, evidence_text, action_status, action_note, acted_by, acted_at, updated_at)
+          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NOW(), NOW())
+          ON CONFLICT (alert_key) DO UPDATE SET
+            action_status = EXCLUDED.action_status,
+            action_note = EXCLUDED.action_note,
+            acted_by = EXCLUDED.acted_by,
+            acted_at = NOW(),
+            updated_at = NOW()
+        `, [
+          alertId,
+          cleanStr(b.signal_type || 'ANOMALY'),
+          cleanLow(b.staff_email || ''),
+          cleanStr(b.staff_name || ''),
+          cleanStr(b.branch || ''),
+          cleanStr(b.severity || 'MEDIUM'),
+          cleanStr(b.evidence_text || ''),
+          actionStatus,
+          note,
+          actor.email
+        ]);
+        if (actionStatus === 'SEND_COACHING_NUDGE' && b.staff_email) {
+          await pool.query(`
+            INSERT INTO samyak_v1213_tasks (task_id, owner_email, owner_name, title, description, project_name, priority, color_tag, status, due_date, created_by)
+            VALUES ($1, $2, $3, $4, $5, 'Coaching', 'MEDIUM', 'AMBER', 'OPEN', CURRENT_DATE + 1, $6)
+            ON CONFLICT DO NOTHING
+          `, [
+            `COACH-${Date.now()}`,
+            cleanLow(b.staff_email),
+            cleanStr(b.staff_name || b.staff_email),
+            '💬 Friendly Follow-Up Quality Check-In',
+            note || 'Please log unique, student-specific notes after each call & follow up on pending commitments.',
+            actor.email
+          ]).catch(() => {});
+        }
+        persistedToPg = true;
+      } catch (_e) {}
+    }
+    return res.status(200).json({ ok: true, version: 'v12.1.18', persistedToPg, review: rec });
+  });
+
+  // 5-HORIZON TRENDS (7d | 30d | 90d | 6m | 1y) — Real PG Time-Series (Form Submission Timestamp)
+  app.get('/api/v1170/trends', async (req, res) => {
+    setNoStore(res);
+    const actor = resolveActorV1170(req, deps);
+    if (!actor.email) {
+      return res.status(401).json({ ok: false, error: 'Sign in required for 5-Horizon Trends.' });
+    }
+    const privacy = require('./samyak_v12115_privacy_firewall_and_kanha_engine');
+    const pFlags = privacy.resolvePrivacyViewerFlagsV12115(req, deps.samyakV700);
+    const rawH = cleanLow((req.query && req.query.horizon) || '30d');
+    const validH = ['7d', '30d', '90d', '6m', '1y'];
+    const horizon = validH.includes(rawH) ? rawH : '30d';
+    const requestedBranch = cleanStr(req.query && req.query.branch);
+    const effectiveBranch = (actor.isCmd || actor.isManagerAllowed) && !pFlags.isViewAs
+      ? requestedBranch
+      : (actor.branch || requestedBranch);
+
+    const pool = getPool();
+    const out = await computeFiveHorizonTrendsV12118(pool, { horizon, branch: effectiveBranch, isCmdAll: Boolean(actor.isCmd && !pFlags.isViewAs && !effectiveBranch) });
+    return res.status(200).json(privacy.sanitizeDisplayPayloadV12115(out, pFlags));
+  });
+}
+
+let antiBluffTableEnsuredV12118 = false;
+async function ensureV1170AntiBluffReviewTable(pool) {
+  if (!pool || typeof pool.query !== 'function' || antiBluffTableEnsuredV12118) return;
+  try {
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS samyak_v1170_antibluff_reviews (
+        alert_key TEXT PRIMARY KEY,
+        signal_type TEXT NOT NULL DEFAULT '',
+        staff_email TEXT NOT NULL DEFAULT '',
+        staff_name TEXT NOT NULL DEFAULT '',
+        branch TEXT NOT NULL DEFAULT '',
+        severity TEXT NOT NULL DEFAULT 'MEDIUM',
+        evidence_text TEXT NOT NULL DEFAULT '',
+        action_status TEXT NOT NULL DEFAULT 'OPEN',
+        action_note TEXT NOT NULL DEFAULT '',
+        acted_by TEXT NOT NULL DEFAULT '',
+        acted_at TIMESTAMPTZ,
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `);
+    antiBluffTableEnsuredV12118 = true;
+  } catch (_e) {}
+}
+
+async function runLiveAntiBluffDetectionV12118(pool, deps = {}) {
+  let benches = { antibluff_rapid_log_seconds: 30, antibluff_max_identical_remarks: 3 };
+  if (deps.samyakV1098Rules && typeof deps.samyakV1098Rules.getTunableBenchmarksV12118 === 'function') {
+    try {
+      const bRes = await deps.samyakV1098Rules.getTunableBenchmarksV12118(pool);
+      if (bRes && bRes.config) benches = Object.assign(benches, bRes.config);
+    } catch (_e) {}
+  }
+  const rapidSec = Math.max(5, Number(benches.antibluff_rapid_log_seconds || 30));
+  const maxIdentical = Math.max(2, Number(benches.antibluff_max_identical_remarks || 3));
+  const alerts = [];
+  const reviewMap = new Map();
+
+  if (MEMORY_V1170.antiBluffActionsV12118) {
+    for (const [k, v] of MEMORY_V1170.antiBluffActionsV12118.entries()) reviewMap.set(k, v);
+  }
+
+  if (pool && typeof pool.query === 'function') {
+    await ensureV1170AntiBluffReviewTable(pool);
+    const [revQ, rapidQ, copyQ, ghostQ, dueQ] = await Promise.all([
+      pool.query(`SELECT alert_key, action_status, action_note, acted_by, acted_at FROM samyak_v1170_antibluff_reviews LIMIT 500`).catch(() => ({ rows: [] })),
+      // 1. Rapid-Fire Fake Calls (>=3 lead follow-ups within < rapidSec seconds)
+      pool.query(`
+        WITH ordered_logs AS (
+          SELECT LOWER(TRIM(COALESCE(owner_email,''))) AS staff_email,
+                 COALESCE(NULLIF(TRIM(owner_name),''), owner_email) AS staff_name,
+                 COALESCE(NULLIF(TRIM(branch_canon),''), 'Network') AS branch,
+                 updated_at,
+                 EXTRACT(EPOCH FROM (updated_at - LAG(updated_at) OVER (PARTITION BY LOWER(TRIM(COALESCE(owner_email,''))) ORDER BY updated_at ASC))) AS gap_sec
+          FROM mumbai_leados_leads_v530
+          WHERE COALESCE(is_canary, FALSE) = FALSE
+            AND COALESCE(owner_email, '') <> ''
+            AND updated_at >= (NOW() - INTERVAL '7 days')
+        )
+        SELECT staff_email, MAX(staff_name) AS staff_name, MAX(branch) AS branch,
+               COUNT(*)::int AS rapid_hits,
+               ROUND(MIN(gap_sec)::numeric, 1) AS min_gap_sec
+        FROM ordered_logs
+        WHERE gap_sec IS NOT NULL AND gap_sec > 0 AND gap_sec < $1
+        GROUP BY staff_email
+        HAVING COUNT(*) >= 3
+        ORDER BY rapid_hits DESC
+        LIMIT 20
+      `, [rapidSec]).catch(() => ({ rows: [] })),
+      // 2. Copy-Paste Remarks (identical non-empty remarks across >= maxIdentical distinct leads in 24h)
+      pool.query(`
+        SELECT LOWER(TRIM(COALESCE(owner_email,''))) AS staff_email,
+               MAX(COALESCE(NULLIF(TRIM(owner_name),''), owner_email)) AS staff_name,
+               MAX(COALESCE(NULLIF(TRIM(branch_canon),''), 'Network')) AS branch,
+               LOWER(TRIM(COALESCE(notes, last_remark, ''))) AS norm_note,
+               COUNT(DISTINCT lead_id)::int AS lead_cnt
+        FROM mumbai_leados_leads_v530
+        WHERE COALESCE(is_canary, FALSE) = FALSE
+          AND updated_at >= (NOW() - INTERVAL '24 hours')
+          AND LENGTH(TRIM(COALESCE(notes, last_remark, ''))) >= 6
+        GROUP BY 1, 4
+        HAVING COUNT(DISTINCT lead_id) >= $1
+        ORDER BY lead_cnt DESC
+        LIMIT 20
+      `, [maxIdentical]).catch(() => ({ rows: [] })),
+      // 3. Ghost Batch Completion (batch marked COMPLETED with 0 micro-syllabus/attendance records)
+      pool.query(`
+        SELECT b.batch_id, b.branch_code AS branch, b.course_name, b.faculty_name
+        FROM batches b
+        WHERE UPPER(COALESCE(b.status,'')) = 'COMPLETED'
+          AND NOT EXISTS (SELECT 1 FROM academic_micro_syllabus_v1090 s WHERE s.batch_id = b.batch_id AND UPPER(s.status) = 'COMPLETED')
+          AND NOT EXISTS (SELECT 1 FROM batch_sessions_attendance a WHERE a.batch_id = b.batch_id)
+        LIMIT 15
+      `).catch(() => ({ rows: [] })),
+      // 4. Unbacked Fee Promises (open dues >7 days old with zero recent follow-up)
+      pool.query(`
+        SELECT COALESCE(NULLIF(TRIM(branch_code),''), 'Network') AS branch,
+               COUNT(*)::int AS overdue_cnt,
+               COALESCE(SUM(GREATEST(0, COALESCE(gross_booked_fee,0) - COALESCE(discount_amount,0) - COALESCE(total_paid,0))), 0)::bigint AS overdue_rs
+        FROM admissions
+        WHERE UPPER(COALESCE(status,'ACTIVE')) NOT IN ('CANCELLED','VOID','DROPPED')
+          AND COALESCE(student_name,'') !~* '(sanity|probe|dry\\s*check|dry\\s*run)'
+          AND GREATEST(0, COALESCE(gross_booked_fee,0) - COALESCE(discount_amount,0) - COALESCE(total_paid,0)) >= 5000
+          AND updated_at < (NOW() - INTERVAL '7 days')
+          AND created_at >= (NOW() - INTERVAL '45 days')
+        GROUP BY 1
+        HAVING COUNT(*) >= 3
+        ORDER BY overdue_rs DESC
+        LIMIT 10
+      `).catch(() => ({ rows: [] }))
+    ]);
+
+    for (const r of (revQ.rows || [])) reviewMap.set(r.alert_key, r);
+
+    for (const r of (rapidQ.rows || [])) {
+      const id = `AB-RAPID-${r.staff_email.replace(/[^a-z0-9]/g, '')}`;
+      alerts.push({
+        id,
+        signal_type: 'RAPID_FIRE_FAKE_CALLS',
+        signal_label: 'Rapid-Fire Follow-Up Logs',
+        staff_email: r.staff_email,
+        staff_name: r.staff_name,
+        branch: r.branch,
+        severity: Number(r.rapid_hits) >= 6 ? 'HIGH' : 'MEDIUM',
+        evidence_text: `${r.rapid_hits} lead follow-ups logged <${rapidSec}s apart (fastest gap: ${r.min_gap_sec}s) in last 7 days.`
+      });
+    }
+    for (const r of (copyQ.rows || [])) {
+      const id = `AB-COPY-${r.staff_email.replace(/[^a-z0-9]/g, '')}-${r.lead_cnt}`;
+      alerts.push({
+        id,
+        signal_type: 'COPY_PASTE_REMARKS',
+        signal_label: 'Copy-Paste Lead Remarks',
+        staff_email: r.staff_email,
+        staff_name: r.staff_name,
+        branch: r.branch,
+        severity: 'HIGH',
+        evidence_text: `Identical note "${String(r.norm_note || '').slice(0, 80)}" pasted across ${r.lead_cnt} distinct leads in 24h (threshold >=${maxIdentical}).`
+      });
+    }
+    for (const r of (ghostQ.rows || [])) {
+      const id = `AB-GHOST-${String(r.batch_id || '').replace(/[^a-zA-Z0-9]/g, '')}`;
+      alerts.push({
+        id,
+        signal_type: 'GHOST_BATCH_COMPLETION',
+        signal_label: 'Ghost Batch Completion',
+        staff_email: '',
+        staff_name: r.faculty_name || 'Faculty',
+        branch: r.branch || 'Branch',
+        severity: 'HIGH',
+        evidence_text: `Batch ${r.batch_id} (${r.course_name}) marked COMPLETED with 0 micro-syllabus & 0 attendance records.`
+      });
+    }
+    for (const r of (dueQ.rows || [])) {
+      const id = `AB-DUE-${String(r.branch || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 24)}`;
+      alerts.push({
+        id,
+        signal_type: 'UNBACKED_FEE_PROMISES',
+        signal_label: 'Unbacked Fee Promises (>7d No Follow-Up)',
+        staff_email: '',
+        staff_name: `${r.branch} Desk`,
+        branch: r.branch,
+        severity: 'MEDIUM',
+        evidence_text: `${r.overdue_cnt} recent enrollments (₹${Number(r.overdue_rs || 0).toLocaleString('en-IN')} open due) have >7 days with zero logged follow-up.`
+      });
+    }
+  }
+
+  const enriched = alerts.map((a) => {
+    const rev = reviewMap.get(a.id);
+    return Object.assign({}, a, {
+      action_status: rev ? rev.action_status : 'OPEN',
+      action_note: rev ? (rev.action_note || '') : '',
+      acted_by: rev ? (rev.acted_by || '') : '',
+      acted_at: rev ? rev.acted_at : null
+    });
+  });
+
+  const openCount = enriched.filter((x) => x.action_status === 'OPEN').length;
+  return {
+    ok: true,
+    version: 'v12.1.18',
+    thresholds: { rapidLogSeconds: rapidSec, maxIdenticalRemarks: maxIdentical },
+    total: enriched.length,
+    openCount,
+    emptyState: enriched.length === 0,
+    alerts: enriched
+  };
+}
+
+async function computeFiveHorizonTrendsV12118(pool, { horizon = '30d', branch = '', isCmdAll = false } = {}) {
+  const cfgMap = {
+    '7d':  { days: 7,   trunc: 'day',   labelFmt: 'DD Mon' },
+    '30d': { days: 30,  trunc: 'day',   labelFmt: 'DD Mon' },
+    '90d': { days: 90,  trunc: 'week',  labelFmt: 'DD Mon' },
+    '6m':  { days: 180, trunc: 'month', labelFmt: 'Mon YY' },
+    '1y':  { days: 365, trunc: 'month', labelFmt: 'Mon YY' }
+  };
+  const cfg = cfgMap[horizon] || cfgMap['30d'];
+  const brLow = cleanLow(branch);
+  let series = [];
+  let mtdReconciledInr = 0;
+
+  if (pool && typeof pool.query === 'function') {
+    const istNow = new Date(Date.now() + 19800000);
+    const upToYmd = istNow.toISOString().slice(0, 10);
+    const monthPrefix = upToYmd.slice(0, 7);
+    const truthH = require('./samyak_v1212_brand_owned_truth_helper');
+
+    const [feeQ, admQ, leadQ, mtdT] = await Promise.all([
+      pool.query(`
+        WITH sub_fees AS (
+          SELECT
+            CASE
+              WHEN COALESCE(submitted_date_ist, '') ~ '^\\d{4}-\\d{2}-\\d{2}' THEN SUBSTRING(submitted_date_ist, 1, 10)::date
+              WHEN COALESCE(payload_json->>'submittedDate', '') ~ '^\\d{4}-\\d{2}-\\d{2}' THEN SUBSTRING(payload_json->>'submittedDate', 1, 10)::date
+              WHEN receipt_date IS NOT NULL THEN receipt_date::date
+              ELSE (created_at AT TIME ZONE 'Asia/Kolkata')::date
+            END AS sub_dt,
+            GREATEST(0, COALESCE(amount, 0))::bigint AS amt
+          FROM fee_receipts
+          WHERE amount > 0
+            AND COALESCE(student_name, '') !~* '(sanity|probe|dry\\s*check|dry\\s*run|auto\\s*probe|dummy\\s*rcpt)'
+            AND COALESCE(receipt_no, '') !~* '^(FEE-|SH1046-|SH1047-|PGADM-)'
+            AND COALESCE(payload_json->>'voided', 'false') <> 'true'
+            AND ($1 = '' OR LOWER(COALESCE(NULLIF(branch_label,''), branch_code, '')) LIKE ('%' || $1 || '%'))
+        )
+        SELECT DATE_TRUNC('${cfg.trunc}', sub_dt)::date AS bucket_dt,
+               TO_CHAR(DATE_TRUNC('${cfg.trunc}', sub_dt), '${cfg.labelFmt}') AS label,
+               COALESCE(SUM(amt), 0)::bigint AS collections_inr,
+               COUNT(*)::int AS receipt_cnt
+        FROM sub_fees
+        WHERE sub_dt >= ((NOW() AT TIME ZONE 'Asia/Kolkata')::date - ($2::int || ' days')::interval)
+          AND sub_dt <= (NOW() AT TIME ZONE 'Asia/Kolkata')::date
+        GROUP BY 1, 2
+        ORDER BY 1 ASC
+      `, [brLow, cfg.days]).catch(() => ({ rows: [] })),
+      pool.query(`
+        WITH sub_adm AS (
+          SELECT
+            CASE
+              WHEN COALESCE(admission_date::text, '') ~ '^\\d{4}-\\d{2}-\\d{2}' THEN SUBSTRING(admission_date::text, 1, 10)::date
+              ELSE (created_at AT TIME ZONE 'Asia/Kolkata')::date
+            END AS adm_dt
+          FROM admissions
+          WHERE UPPER(COALESCE(status,'ACTIVE')) NOT IN ('CANCELLED','VOID','DROPPED')
+            AND COALESCE(student_name,'') !~* '(sanity|probe|dry\\s*check|dry\\s*run)'
+            AND ($1 = '' OR LOWER(COALESCE(branch_code,'')) LIKE ('%' || $1 || '%'))
+        )
+        SELECT DATE_TRUNC('${cfg.trunc}', adm_dt)::date AS bucket_dt,
+               TO_CHAR(DATE_TRUNC('${cfg.trunc}', adm_dt), '${cfg.labelFmt}') AS label,
+               COUNT(*)::int AS adm_cnt
+        FROM sub_adm
+        WHERE adm_dt >= ((NOW() AT TIME ZONE 'Asia/Kolkata')::date - ($2::int || ' days')::interval)
+          AND adm_dt <= (NOW() AT TIME ZONE 'Asia/Kolkata')::date
+        GROUP BY 1, 2
+        ORDER BY 1 ASC
+      `, [brLow, cfg.days]).catch(() => ({ rows: [] })),
+      pool.query(`
+        SELECT DATE_TRUNC('${cfg.trunc}', (created_at AT TIME ZONE 'Asia/Kolkata')::date)::date AS bucket_dt,
+               TO_CHAR(DATE_TRUNC('${cfg.trunc}', (created_at AT TIME ZONE 'Asia/Kolkata')::date), '${cfg.labelFmt}') AS label,
+               COUNT(*)::int AS leads_cnt,
+               COUNT(*) FILTER (WHERE UPPER(COALESCE(stage,'')) ~ '(CONVERT|ADMIT|ENROLL|WON|JOIN)')::int AS conv_cnt
+        FROM mumbai_leados_leads_v530
+        WHERE COALESCE(is_canary, FALSE) = FALSE
+          AND ($1 = '' OR LOWER(COALESCE(branch_canon,'')) LIKE ('%' || $1 || '%'))
+          AND (created_at AT TIME ZONE 'Asia/Kolkata')::date >= ((NOW() AT TIME ZONE 'Asia/Kolkata')::date - ($2::int || ' days')::interval)
+        GROUP BY 1, 2
+        ORDER BY 1 ASC
+      `, [brLow, cfg.days]).catch(() => ({ rows: [] })),
+      isCmdAll ? truthH.queryDirectPostgresDashboardTruthV1212(pool, { monthPrefix, upToYmd }).catch(() => null) : Promise.resolve(null)
+    ]);
+
+    if (mtdT && mtdT.ok && mtdT.brandOwned) {
+      mtdReconciledInr = Number(mtdT.brandOwned.collectedRs || 0) + Number((mtdT.franchise && mtdT.franchise.collectedRs) || 0);
+    }
+
+    const bucketMap = new Map();
+    const upsert = (dt, label) => {
+      const k = String(dt || label);
+      if (!bucketMap.has(k)) bucketMap.set(k, { bucketDate: k, label: cleanStr(label), collectionsInr: 0, admissionsCount: 0, leadsCount: 0, convertedLeads: 0 });
+      return bucketMap.get(k);
+    };
+    for (const r of (feeQ.rows || [])) {
+      const b = upsert(r.bucket_dt ? new Date(r.bucket_dt).toISOString().slice(0, 10) : r.label, r.label);
+      b.collectionsInr += Number(r.collections_inr || 0);
+    }
+    for (const r of (admQ.rows || [])) {
+      const b = upsert(r.bucket_dt ? new Date(r.bucket_dt).toISOString().slice(0, 10) : r.label, r.label);
+      b.admissionsCount += Number(r.adm_cnt || 0);
+    }
+    for (const r of (leadQ.rows || [])) {
+      const b = upsert(r.bucket_dt ? new Date(r.bucket_dt).toISOString().slice(0, 10) : r.label, r.label);
+      b.leadsCount += Number(r.leads_cnt || 0);
+      b.convertedLeads += Number(r.conv_cnt || 0);
+    }
+    series = Array.from(bucketMap.values())
+      .sort((a, b) => a.bucketDate.localeCompare(b.bucketDate))
+      .map((pt) => {
+        const denom = Math.max(pt.leadsCount, pt.admissionsCount);
+        const convPct = denom > 0 ? round2((Math.max(pt.convertedLeads, Math.min(pt.admissionsCount, denom)) / denom) * 100) : 0;
+        return {
+          bucketDate: pt.bucketDate,
+          label: pt.label,
+          collectionsInr: pt.collectionsInr,
+          admissionsCount: pt.admissionsCount,
+          leadsCount: pt.leadsCount,
+          conversionPct: convPct
+        };
+      });
+  }
+
+  const totalCollectionsInr = series.reduce((s, p) => s + p.collectionsInr, 0);
+  const totalAdmissions = series.reduce((s, p) => s + p.admissionsCount, 0);
+  const totalLeads = series.reduce((s, p) => s + p.leadsCount, 0);
+  const avgConversionPct = series.length
+    ? round2(series.reduce((s, p) => s + p.conversionPct, 0) / series.length)
+    : 0;
+
+  return {
+    ok: true,
+    version: 'v12.1.18',
+    horizon,
+    horizonsAllowed: ['7d', '30d', '90d', '6m', '1y'],
+    branch: branch || 'All Authorized Scope',
+    summary: {
+      totalCollectionsInr,
+      mtdReconciledInr: mtdReconciledInr || totalCollectionsInr,
+      totalAdmissions,
+      totalLeads,
+      avgConversionPct,
+      pointsCount: series.length
+    },
+    series
+  };
 }
 
 module.exports = {
@@ -978,5 +1427,7 @@ module.exports = {
   computeSeriousnessAndTrajectory,
   recomputeAllHorizonsInMemory,
   ensureV1170AccountabilityTables,
+  runLiveAntiBluffDetectionV12118,
+  computeFiveHorizonTrendsV12118,
   mountV1170AccountabilityTrendsRoutes
 };

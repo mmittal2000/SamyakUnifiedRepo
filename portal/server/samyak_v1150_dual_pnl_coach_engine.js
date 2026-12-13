@@ -1462,6 +1462,128 @@ function mountV1150DualPnlCoachRoutes(app, deps = {}) {
     });
     return res.status(200).json({ ok: true, data_source: coach.data_source, zeroMockData: coach.zeroMockData, coach });
   });
+
+  // 4. v12.1.18 (Gate 137) — ENCOURAGING 2-LINE STAFF COACH PULSE (100% Live Last-7-Day PG Activity + Tunable Benchmarks)
+  app.get('/api/v1150/coach-pulse', async (req, res) => {
+    setNoStore(res);
+    const actor = resolveActorV1150(req, deps);
+    if (!actor.email) {
+      return res.status(401).json({ ok: false, error: 'Sign in required for Coach Pulse.' });
+    }
+    const pool = getPool();
+    const privacy = require('./samyak_v12115_privacy_firewall_and_kanha_engine');
+    const pFlags = privacy.resolvePrivacyViewerFlagsV12115(req, deps.samyakV700);
+    let benches = { hot_lead_sla_mins: 15, green_efficiency_floor_pct: 80, min_monthly_collection_target_pct: 85 };
+    if (rulesEngine && typeof rulesEngine.getTunableBenchmarksV12118 === 'function') {
+      try {
+        const b = await rulesEngine.getTunableBenchmarksV12118(pool);
+        if (b && b.config) benches = Object.assign(benches, b.config);
+      } catch (_e) {}
+    }
+
+    let adm7d = 0;
+    let fees7dRs = 0;
+    let unsettled7dCnt = 0;
+    let doneTasks7d = 0;
+    let pendingTasks7d = 0;
+    let hotLeadsOpen = 0;
+    const brLow = cleanLow(actor.branch || '');
+    const isAll = Boolean(actor.isCmd && !pFlags.isViewAs);
+
+    if (pool && typeof pool.query === 'function') {
+      try {
+        const [aQ, fQ, tQ, lQ] = await Promise.all([
+          pool.query(`
+            SELECT COUNT(*)::int AS cnt
+            FROM admissions
+            WHERE created_at >= (NOW() - INTERVAL '7 days')
+              AND UPPER(COALESCE(status,'ACTIVE')) NOT IN ('CANCELLED','VOID','DROPPED')
+              AND COALESCE(student_name,'') !~* '(sanity|probe|dry\\s*check|dry\\s*run)'
+              AND ($1::boolean = TRUE OR ($2 <> '' AND LOWER(COALESCE(branch_code,'')) LIKE ('%'||$2||'%')))
+          `, [isAll, brLow]).catch(() => ({ rows: [{}] })),
+          pool.query(`
+            SELECT COALESCE(SUM(amount),0)::bigint AS tot_rs,
+                   COUNT(*) FILTER (WHERE COALESCE(settled,FALSE)=FALSE)::int AS uns_cnt
+            FROM fee_receipts
+            WHERE created_at >= (NOW() - INTERVAL '7 days')
+              AND amount > 0
+              AND COALESCE(student_name,'') !~* '(sanity|probe|dry\\s*check|dry\\s*run)'
+              AND ($1::boolean = TRUE OR LOWER(COALESCE(submitted_by,'')) = $3 OR ($2 <> '' AND LOWER(COALESCE(branch_label, branch_code, '')) LIKE ('%'||$2||'%')))
+          `, [isAll, brLow, actor.email]).catch(() => ({ rows: [{}] })),
+          pool.query(`
+            SELECT COUNT(*) FILTER (WHERE UPPER(COALESCE(status,'')) = 'DONE')::int AS done_cnt,
+                   COUNT(*) FILTER (WHERE UPPER(COALESCE(status,'')) <> 'DONE')::int AS open_cnt
+            FROM samyak_v1213_tasks
+            WHERE created_at >= (NOW() - INTERVAL '7 days')
+              AND ($1::boolean = TRUE OR LOWER(COALESCE(owner_email,'')) = $2 OR $2 = ANY(COALESCE(co_owner_emails,'{}'::text[])))
+          `, [isAll, actor.email]).catch(() => ({ rows: [{}] })),
+          pool.query(`
+            SELECT COUNT(*)::int AS hot_cnt
+            FROM mumbai_leados_leads_v530
+            WHERE COALESCE(is_canary,FALSE)=FALSE
+              AND (UPPER(COALESCE(bucket,''))='HOT' OR UPPER(COALESCE(stage,'')) IN ('NEW','HOT','HOT FOLLOW-UP','CALLBACK SCHEDULED'))
+              AND ($1::boolean = TRUE OR LOWER(COALESCE(owner_email,'')) = $3 OR ($2 <> '' AND LOWER(COALESCE(branch_canon,'')) LIKE ('%'||$2||'%')))
+          `, [isAll, brLow, actor.email]).catch(() => ({ rows: [{}] }))
+        ]);
+        adm7d = Number((aQ.rows && aQ.rows[0] && aQ.rows[0].cnt) || 0);
+        fees7dRs = Number((fQ.rows && fQ.rows[0] && fQ.rows[0].tot_rs) || 0);
+        unsettled7dCnt = Number((fQ.rows && fQ.rows[0] && fQ.rows[0].uns_cnt) || 0);
+        doneTasks7d = Number((tQ.rows && tQ.rows[0] && tQ.rows[0].done_cnt) || 0);
+        pendingTasks7d = Number((tQ.rows && tQ.rows[0] && tQ.rows[0].open_cnt) || 0);
+        hotLeadsOpen = Number((lQ.rows && lQ.rows[0] && lQ.rows[0].hot_cnt) || 0);
+      } catch (_e) {}
+    }
+
+    // Line 1: Celebrate a genuine verified 7-day win (positive-first!)
+    let winLine = '';
+    if (adm7d > 0) {
+      winLine = `Great work — ${adm7d} admission${adm7d > 1 ? 's' : ''} closed over the last 7 days (${fmtInr(fees7dRs)} collected)!`;
+    } else if (unsettled7dCnt === 0) {
+      winLine = `Awesome discipline — ₹0 unsettled cash maintained over the last 7 days!`;
+    } else if (doneTasks7d > 0) {
+      winLine = `Strong momentum — ${doneTasks7d} task${doneTasks7d > 1 ? 's' : ''} completed cleanly this week!`;
+    } else {
+      winLine = `Fresh week ahead — your workspace is synced and ready for your first win today!`;
+    }
+
+    // Line 2: 1 concrete, encouraging next step toward the 7-day Green Benchmark
+    let nextFocusLine = '';
+    let targetTab = 'HOME';
+    let targetSubTab = 'DEFAULT';
+    if (hotLeadsOpen > 0) {
+      nextFocusLine = `Next focus: Connect with ${Math.min(5, hotLeadsOpen)} hot lead${hotLeadsOpen > 1 ? 's' : ''} within ${benches.hot_lead_sla_mins}m SLA to boost your 7-day Green score.`;
+      targetTab = 'LEADS';
+      targetSubTab = 'QUEUE';
+    } else if (unsettled7dCnt > 0) {
+      nextFocusLine = `Next focus: Settle ${unsettled7dCnt} open fee receipt${unsettled7dCnt > 1 ? 's' : ''} today to stay above the ${benches.green_efficiency_floor_pct}% Green Benchmark.`;
+      targetTab = 'STUDENTS';
+      targetSubTab = 'CASH_HISAB';
+    } else if (pendingTasks7d > 0) {
+      nextFocusLine = `Next focus: Clear ${Math.min(3, pendingTasks7d)} open task${pendingTasks7d > 1 ? 's' : ''} to lock in your ${benches.green_efficiency_floor_pct}%+ Green Benchmark streak.`;
+      targetTab = 'TASKS';
+      targetSubTab = 'PENDING';
+    } else {
+      nextFocusLine = `Next focus: Keep aiming for ${benches.min_monthly_collection_target_pct}%+ monthly target attainment — you are setting the pace!`;
+      targetTab = 'STUDENTS';
+      targetSubTab = 'DIRECTORY';
+    }
+
+    const payload = {
+      ok: true,
+      version: 'v12.1.18',
+      winLine,
+      nextFocusLine,
+      targetTab,
+      targetSubTab,
+      metrics7d: { adm7d, fees7dRs, unsettled7dCnt, doneTasks7d, pendingTasks7d, hotLeadsOpen },
+      benchmarksApplied: {
+        hot_lead_sla_mins: benches.hot_lead_sla_mins,
+        green_efficiency_floor_pct: benches.green_efficiency_floor_pct,
+        min_monthly_collection_target_pct: benches.min_monthly_collection_target_pct
+      }
+    };
+    return res.status(200).json(privacy.sanitizeDisplayPayloadV12115(payload, pFlags));
+  });
 }
 
 module.exports = {
