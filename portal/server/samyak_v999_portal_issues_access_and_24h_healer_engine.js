@@ -453,16 +453,7 @@ async function runPgBootHealerV999(pool, deps) {
       `UPDATE samyak_submitted_forms_v751 SET mode = 'Cash' WHERE UPPER(TRIM(form_id)) = 'DUE-18171' AND UPPER(TRIM(enrolment_id)) = '2609-22018'`
     ).catch(() => {});
 
-    await pool.query(
-      `UPDATE admissions
-          SET gross_booked_fee = 1700, total_paid = 1700, discount_amount = 0, mobile = '8299434522'
-        WHERE UPPER(TRIM(enrollment_id)) = '2612-22388'`
-    ).catch(() => {});
-    await pool.query(
-      `UPDATE admissions
-          SET gross_booked_fee = 16000, total_paid = 11500, discount_amount = 0, course_name = 'CAP — Certified Accounts Professional (Tally, GST & Tax)'
-        WHERE UPPER(TRIM(enrollment_id)) = '2612-22390'`
-    ).catch(() => {});
+    // v12.1.19 P0 SSOT LOCK: Retired hardcoded Dec-9 admissions fee overwrites (2612-22388/2612-22390) so live canonical ledger is never reverted!
     await pool.query(`DELETE FROM admissions WHERE UPPER(TRIM(enrollment_id)) = '2612-21509'`).catch(() => {});
     await pool.query(`DELETE FROM samyak_submitted_forms_v751 WHERE UPPER(TRIM(enrolment_id)) = '2612-21509' OR form_id = 'ADM-2612-21509'`).catch(() => {});
 
@@ -511,17 +502,7 @@ async function runPgBootHealerV999(pool, deps) {
         WHERE sync_status IN ('RETRY_BACKOFF', 'FAILED', 'DEAD_LETTER', 'FAILED_NEEDS_GAS_FN', 'DEAD_LETTER_NEEDS_REVIEW')`
     ).catch(() => {});
 
-    // Decision #1 & #2 SQL Healing: Vikas Mewara (2611-21130 -> 10000/7000) & Ragini Mishra (2611-21621 -> 3000/1500) + Wish Resolution
-    await pool.query(
-      `UPDATE admissions
-          SET gross_booked_fee = 10000, discount_amount = 0, total_paid = 7000
-        WHERE UPPER(TRIM(enrollment_id)) = '2611-21130'`
-    ).catch(() => {});
-    await pool.query(
-      `UPDATE admissions
-          SET gross_booked_fee = 3000, discount_amount = 0, total_paid = 1500
-        WHERE UPPER(TRIM(enrollment_id)) = '2611-21621'`
-    ).catch(() => {});
+    // v12.1.19 P0 SSOT LOCK: Retired hardcoded Dec-9 admissions fee overwrites (2611-21130/2611-21621) so live canonical ledger is never reverted!
     await pool.query(
       `UPDATE samyak_wishes_v710
           SET status = 'RESOLVED_DEPLOYED',

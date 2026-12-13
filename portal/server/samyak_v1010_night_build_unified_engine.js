@@ -391,7 +391,7 @@ async function ensureV1010Tables(pool) {
         await pool.query(
           `INSERT INTO admissions (enrollment_id, branch_code, student_name, mobile_raw, course_name, gross_booked_fee, discount_amount, total_paid)
            VALUES ($1, $2, $3, $4, $5, $6, 0, $7)
-           ON CONFLICT (enrollment_id) DO UPDATE SET student_name = EXCLUDED.student_name, mobile_raw = EXCLUDED.mobile_raw, course_name = EXCLUDED.course_name, gross_booked_fee = EXCLUDED.gross_booked_fee, total_paid = EXCLUDED.total_paid`,
+           ON CONFLICT (enrollment_id) DO NOTHING`,
           [stObj.id, bCode, stObj.n, stObj.m, stObj.c, stObj.t, stObj.p]
         ).catch(() => {});
       }

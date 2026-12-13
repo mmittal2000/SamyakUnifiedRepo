@@ -74,67 +74,55 @@ const LIVE_NAV_CATALOG = [
 
 async function fetchLiveEnrollmentTruth(pool, enrollmentId) {
   if (!pool || typeof pool.query !== 'function' || !enrollmentId) return null;
-  const [admRes, feeRes, certRes] = await Promise.all([
-    pool.query(
-      `SELECT enrollment_id, branch_code, student_name, course_name, gross_booked_fee, discount_amount,
-              net_payable_fee, total_paid, balance_due, status, admission_date
-         FROM admissions
-        WHERE UPPER(TRIM(enrollment_id)) = UPPER(TRIM($1))
-        LIMIT 1`,
-      [enrollmentId]
-    ).catch(() => ({ rows: [] })),
-    pool.query(
-      `SELECT receipt_no, receipt_type, payment_mode, amount, receipt_date, audit_status, branch_code
-         FROM fee_receipts
-        WHERE UPPER(TRIM(enrollment_id)) = UPPER(TRIM($1))
-        ORDER BY receipt_date DESC NULLS LAST, created_at DESC
-        LIMIT 12`,
-      [enrollmentId]
-    ).catch(() => ({ rows: [] })),
+  const studentLedgerV12119 = require('./samyak_v12119_canonical_student_fee_ledger_engine');
+  const normId = studentLedgerV12119.normalizeEnrollmentIdV12119(enrollmentId);
+  if (!normId) return null;
+
+  const [ledger, receipts, certRes] = await Promise.all([
+    studentLedgerV12119.getCanonicalStudentFeeByIdV12119(pool, normId).catch(() => null),
+    studentLedgerV12119.getCanonicalStudentReceiptsV12119(pool, normId).catch(() => []),
     pool.query(
       `SELECT cert_uid, sheet_key, row_number, queue_stage, enrollment_id, full_name, cert_course,
               branch, branch_canon, updated_at, row_json
          FROM mumbai_certificates_v34
-        WHERE UPPER(TRIM(enrollment_id)) = UPPER(TRIM($1))
-        ORDER BY CASE WHEN sheet_key = 'SMYK_CERT' THEN 0 ELSE 1 END, updated_at DESC NULLS LAST
+        WHERE ${studentLedgerV12119.sqlNormEnrollmentExprV12119('enrollment_id')} = $1
+        ORDER BY CASE WHEN sheet_key = 'SMYK' THEN 0 WHEN sheet_key = 'SMYK_CERT' THEN 1 ELSE 2 END, row_number DESC, updated_at DESC NULLS LAST
         LIMIT 1`,
-      [enrollmentId]
+      [normId]
     ).catch(() => ({ rows: [] }))
   ]);
 
-  const adm = admRes.rows && admRes.rows[0] ? admRes.rows[0] : null;
-  const fees = feeRes.rows || [];
   const cert = certRes.rows && certRes.rows[0] ? certRes.rows[0] : null;
-  if (!adm && !cert && !fees.length) return null;
+  if (!ledger && !cert && !receipts.length) return null;
 
   const certJson = (cert && cert.row_json && typeof cert.row_json === 'object') ? cert.row_json : {};
-  const branch = cleanStr((adm && adm.branch_code) || (cert && (cert.branch_canon || cert.branch)) || (fees[0] && fees[0].branch_code) || '');
-  const studentName = cleanStr((adm && adm.student_name) || (cert && cert.full_name) || '');
-  const courseName = cleanStr((adm && adm.course_name) || (cert && cert.cert_course) || '');
-  const netFee = adm ? num(adm.net_payable_fee) : num(certJson.netFee || certJson.totalFee || 0);
-  const receiptsPaid = fees.reduce((s, f) => s + num(f.amount), 0);
-  const totalPaid = adm ? Math.max(num(adm.total_paid), receiptsPaid) : Math.max(num(certJson.paidFee || certJson.feesPaid || 0), receiptsPaid);
-  const pendingDue = adm ? Math.max(0, num(adm.balance_due)) : Math.max(0, netFee - totalPaid);
+  const branch = cleanStr((ledger && ledger.branch) || (cert && (cert.branch_canon || cert.branch)) || (receipts[0] && receipts[0].branch) || '');
+  const studentName = cleanStr((ledger && ledger.studentName) || (cert && cert.full_name) || (receipts[0] && receipts[0].studentName) || '');
+  const courseName = cleanStr((ledger && ledger.course) || (cert && cert.cert_course) || '');
+  const netFee = ledger ? ledger.totalFeeRs : Math.round(num(certJson.netFee || certJson.totalFee || 0));
+  const totalPaid = ledger ? ledger.feesPaidRs : Math.round(num(certJson.paidFee || certJson.feesPaid || 0));
+  const pendingDue = ledger ? ledger.balanceDueRs : Math.max(0, netFee - totalPaid);
   const rawStage = cleanStr((cert && cert.queue_stage) || certJson['What To do ?'] || certJson.whatToDo || '');
 
   return {
-    enrollmentId,
+    enrollmentId: (ledger && ledger.enrolmentId) || normId,
     studentName,
     branch,
     courseName,
-    admissionStatus: cleanStr((adm && adm.status) || (cert ? 'Active' : 'Unknown')),
-    grossFee: adm ? num(adm.gross_booked_fee) : netFee,
-    discountAmount: adm ? num(adm.discount_amount) : 0,
+    admissionStatus: cleanStr((ledger && ledger.status) || (cert ? 'Active' : 'Unknown')),
+    grossFee: ledger ? ledger.grossBookedFeeRs : netFee,
+    discountAmount: ledger ? ledger.discountAmountRs : 0,
     netFee,
     totalPaid,
     pendingDue,
-    receiptsCount: fees.length,
-    receipts: fees.map((f) => ({
-      receiptNo: cleanStr(f.receipt_no),
-      type: cleanStr(f.receipt_type),
-      mode: cleanStr(f.payment_mode),
+    canonicalSource: 'v_canonical_student_fee_ledger',
+    receiptsCount: receipts.length,
+    receipts: receipts.slice(0, 12).map((f) => ({
+      receiptNo: cleanStr(f.receiptNo),
+      type: cleanStr(f.type || f.kind),
+      mode: cleanStr(f.mode),
       amount: num(f.amount),
-      date: f.receipt_date ? String(f.receipt_date).slice(0, 10) : ''
+      date: cleanStr(f.date)
     })),
     certificate: cert ? {
       certUid: cleanStr(cert.cert_uid),

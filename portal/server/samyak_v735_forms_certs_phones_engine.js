@@ -11,6 +11,7 @@ const path = require('path');
 const v760Engine = require('./samyak_v760_rbac_isolation_certs_and_sync_engine');
 const v770Engine = require('./samyak_v770_automations_variables_recon_and_approvals_engine');
 const ssotV1218 = require('./samyak_v1218_canonical_ssot_sync_engine');
+const studentLedgerV12119 = require('./samyak_v12119_canonical_student_fee_ledger_engine');
 const crypto = require('crypto');
 
 function safeLoadJson(fileName, fallback) {
@@ -1305,18 +1306,24 @@ function mountV735Routes(app, getPool, v700Api) {
       if (pool && !isSanityDryRun) {
         if (typeof global.__SAMYAK_V913_SAFE_UPSERT_PG_ADMISSION === 'function') {
           await global.__SAMYAK_V913_SAFE_UPSERT_PG_ADMISSION(pool, newTruthObj, v700Api).catch(() => {});
-        } else {
-          try {
-            const bCode735 = (v700Api && typeof v700Api.normBranchCode48V734 === 'function') ? v700Api.normBranchCode48V734(branch) : branch.toUpperCase().replace(/[^A-Z0-9]+/g, '_').slice(0, 48);
-            await pool.query(`INSERT INTO branches (branch_code, branch_name, ownership_group) VALUES ($1, $2, 'Brand Owned') ON CONFLICT DO NOTHING`, [bCode735, branch]).catch(() => {});
-            await pool.query(
-              `INSERT INTO admissions (enrollment_id, branch_code, student_name, mobile_raw, course_name, gross_booked_fee, discount_amount, total_paid)
-               VALUES ($1, $2, $3, $4, $5, $6, 0, $7)
-               ON CONFLICT (enrollment_id) DO UPDATE SET gross_booked_fee = EXCLUDED.gross_booked_fee, discount_amount = 0, total_paid = GREATEST(COALESCE(admissions.total_paid, 0), EXCLUDED.total_paid), mobile_raw = EXCLUDED.mobile_raw`,
-              [enrolmentId, bCode735, studentName, mob10, newTruthObj.c, netTot, amountRs]
-            );
-          } catch (_eSqlAdm) {}
         }
+        // v12.1.19 P0 SSOT Atomic Write-Through: atomically updates admissions + payment_audit_log + mumbai_certificates_v34 + Admissions-2026 outbox
+        await studentLedgerV12119.reconcileAndWriteThroughStudentFeeV12119(pool, {
+          actionType: 'NEW_ADMISSION',
+          enrolmentId,
+          studentName,
+          branch,
+          course: newTruthObj.c,
+          mobile: mob10,
+          counselor: newTruthObj.cns,
+          faculty: newTruthObj.f,
+          newTotalFeeRs: netTot,
+          newPaidRs: amountRs,
+          receiptRef: formId,
+          sourceSurface: 'V735_FORMS_SUBMIT',
+          actorEmail: viewer.email || 'portal',
+          reason: 'New Admission Form Submission'
+        }).catch(() => {});
       }
       settled = !/cash/i.test(mode);
       settlementStatus = settled ? 'VERIFIED_DIGITAL_RECEIPT' : 'UNSETTLED_CASH_IN_HAND';
@@ -1335,14 +1342,18 @@ function mountV735Routes(app, getPool, v700Api) {
       }
 
       if (pool && !isSanityDryRun && !satCheck.cmdHoldOldSs) {
-        try {
-          await pool.query(
-            `UPDATE admissions
-                SET total_paid = LEAST(GREATEST(COALESCE(gross_booked_fee,0) - COALESCE(discount_amount,0), COALESCE(total_paid,0) + $2), COALESCE(total_paid,0) + $2)
-              WHERE UPPER(TRIM(enrollment_id)) = UPPER(TRIM($1))`,
-            [enrolmentId, effectiveGrossDueRs]
-          );
-        } catch (_eSqlDue) {}
+        // v12.1.19 P0 SSOT Atomic Write-Through: atomically updates admissions + payment_audit_log + mumbai_certificates_v34 + Admissions-2026 outbox
+        await studentLedgerV12119.reconcileAndWriteThroughStudentFeeV12119(pool, {
+          actionType: 'DUE_FEE',
+          enrolmentId,
+          studentName,
+          branch,
+          deltaPaidRs: effectiveGrossDueRs,
+          receiptRef: formId,
+          sourceSurface: 'V735_FORMS_SUBMIT',
+          actorEmail: viewer.email || 'portal',
+          reason: 'Due Fee Receipt Submission'
+        }).catch(() => {});
       }
       settled = !/cash/i.test(mode) && Boolean(cleanStr(payload.utrOrReceiptNo));
       settlementStatus = settled ? 'SETTLED_LEDGER_UPDATED' : 'UNSETTLED_CASH_IN_HAND';
@@ -2083,8 +2094,18 @@ function mountV735Routes(app, getPool, v700Api) {
     if (formTypeFilter && formTypeFilter !== 'ALL') {
       list = list.filter(f => cleanStr(f.formType).toUpperCase() === formTypeFilter);
     }
-    if (branchFilter && branchFilter !== 'ALL') {
-      list = list.filter(f => branchMatchesAllowedV733(f.branch, [branchFilter]));
+    const isExplicitEnrolSearchSf12119 = /^\d{4}\s*-\s*\d{4,6}$/.test(rawQ735);
+    if (branchFilter && branchFilter !== 'ALL' && !isExplicitEnrolSearchSf12119) {
+      const bfUp735 = branchFilter.toUpperCase();
+      if (bfUp735 === 'BRAND_OWNED_27' || bfUp735 === 'BRAND_OWNED') {
+        const truthH735 = require('./samyak_v1212_brand_owned_truth_helper');
+        list = list.filter(f => truthH735.isCanonicalBrandOwnedBranchV1212(f.branch));
+      } else if (bfUp735 === 'PARTNER_148' || bfUp735 === 'PARTNER') {
+        const truthH735 = require('./samyak_v1212_brand_owned_truth_helper');
+        list = list.filter(f => !truthH735.isCanonicalBrandOwnedBranchV1212(f.branch));
+      } else {
+        list = list.filter(f => branchMatchesAllowedV733(f.branch, [branchFilter]));
+      }
     }
     if (mineOnly && viewer) {
       const vEm = cleanLow(viewer.email || '');
@@ -2147,7 +2168,34 @@ function mountV735Routes(app, getPool, v700Api) {
 
     const totalMatched = list.length;
     const offset = (page - 1) * pageSize;
-    const items = list.slice(offset, offset + pageSize).map(f => v760Engine.redactFormProofForViewerV760(f, viewer));
+    let items = list.slice(offset, offset + pageSize).map(f => v760Engine.redactFormProofForViewerV760(f, viewer));
+    // v12.1.19 P0 SSOT: Attach live `v_canonical_student_fee_ledger` summary onto every Submitted Form item with an enrollment ID
+    const poolSf12119 = typeof getPool === 'function' ? getPool() : null;
+    if (poolSf12119 && items.length > 0) {
+      const sfEids = items.map(f => studentLedgerV12119.normalizeEnrollmentIdV12119(f.enrolmentId || f.enrollmentId)).filter(Boolean);
+      const sfLedgerMap = await studentLedgerV12119.getCanonicalStudentFeeMapV12119(poolSf12119, sfEids).catch(() => new Map());
+      if (sfLedgerMap.size > 0) {
+        items = items.map(f => {
+          const ne = studentLedgerV12119.normalizeEnrollmentIdV12119(f.enrolmentId || f.enrollmentId);
+          const lg = ne ? sfLedgerMap.get(ne) : null;
+          if (!lg) return f;
+          return Object.assign({}, f, {
+            studentTotalFeeRs: lg.totalFeeRs,
+            studentFeesPaidRs: lg.feesPaidRs,
+            studentBalanceDueRs: lg.balanceDueRs,
+            canonicalLedger: {
+              totalFeeRs: lg.totalFeeRs,
+              feesPaidRs: lg.feesPaidRs,
+              balanceDueRs: lg.balanceDueRs,
+              receiptCount: lg.receiptCount,
+              latestReceiptDate: lg.latestReceiptDate,
+              feeClear: lg.feeClear,
+              source: 'v_canonical_student_fee_ledger'
+            }
+          });
+        });
+      }
+    }
 
     // Count by formType & primary subTag (New | Due | Exp | Corrections | Brand Cert & Exam | More)
     const byTypeCounts = {};
@@ -2335,29 +2383,24 @@ function mountV735Routes(app, getPool, v700Api) {
           pageSize
         });
         if (canonRes && canonRes.ok) {
-          // Enrich ONLY current page items with live `admissions` balanceDueRs (1 fast batch SQL!)
-          const eidsOnPage = Array.from(new Set((canonRes.items || []).map(x => cleanStr(x.enrolmentId).toUpperCase()).filter(Boolean)));
-          const admByEid = new Map();
-          if (eidsOnPage.length) {
-            const aRes = await pool.query(
-              `SELECT UPPER(TRIM(enrollment_id)) AS eid, net_payable_fee::numeric AS net_fee, total_paid::numeric AS paid, balance_due::numeric AS due, faculty_name
-               FROM admissions WHERE UPPER(TRIM(enrollment_id)) = ANY($1::text[])`,
-              [eidsOnPage]
-            ).catch(() => ({ rows: [] }));
-            for (const ar of (aRes.rows || [])) admByEid.set(ar.eid, ar);
-          }
+          // v12.1.19 P0 SSOT: Enrich current page items directly from canonical `v_canonical_student_fee_ledger` (normalized enrollment_id!)
+          const eidsOnPage = Array.from(new Set((canonRes.items || []).map(x => studentLedgerV12119.normalizeEnrollmentIdV12119(x.enrolmentId)).filter(Boolean)));
+          const canonLedgMap12119 = eidsOnPage.length
+            ? await studentLedgerV12119.getCanonicalStudentFeeMapV12119(pool, eidsOnPage).catch(() => new Map())
+            : new Map();
 
           const enrichedItems = (canonRes.items || []).map((c) => {
-            const admRow = admByEid.get(cleanStr(c.enrolmentId).toUpperCase());
-            const totRs = admRow ? Math.round(Number(admRow.net_fee || 0)) : 0;
-            const paidRs = admRow ? Math.round(Number(admRow.paid || 0)) : 0;
-            const dueRs = admRow ? Math.max(0, Math.round(Number(admRow.due || 0))) : 0;
+            const normEid = studentLedgerV12119.normalizeEnrollmentIdV12119(c.enrolmentId);
+            const ledgRow = canonLedgMap12119.get(normEid) || null;
+            const totRs = ledgRow ? ledgRow.totalFeeRs : (c.totalFeeRs || 0);
+            const paidRs = ledgRow ? ledgRow.feesPaidRs : (c.paidFeeRs || 0);
+            const dueRs = ledgRow ? ledgRow.balanceDueRs : Math.max(0, totRs - paidRs);
             const canonBr = humanizeBranchV734(c.branch || 'RJ - Jaipur - Corporate Office');
             const renderUrl = `/api/v735/certificates/render/${encodeURIComponent(c.certUid)}`;
             const directPdfUrl = `/api/v735/certificates/pdf/${encodeURIComponent(c.certUid)}`;
             const gates5 = v760Engine.evaluateStrict5CertificateGatesV760(
               Object.assign({}, c, { branch: canonBr }),
-              { balanceDueRs: dueRs, course: c.course, branch: canonBr, faculty: c.faculty || (admRow && admRow.faculty_name) || '' }
+              { balanceDueRs: dueRs, course: c.course, branch: canonBr, faculty: c.faculty || (ledgRow && ledgRow.faculty) || '' }
             );
             return {
               ...c,
@@ -2366,8 +2409,10 @@ function mountV735Routes(app, getPool, v700Api) {
               officialCertCourse: gates5.officialCertCourse,
               totalFeeRs: totRs,
               paidFeeRs: paidRs,
+              feesPaidRs: paidRs,
               balanceDueRs: dueRs,
               feeClear: dueRs <= 0,
+              canonicalSource: 'v_canonical_student_fee_ledger',
               gates5,
               canDirectIssue: Boolean(c.readyForHqIssue || gates5.canDirectIssue),
               printableCertUrl: directPdfUrl,

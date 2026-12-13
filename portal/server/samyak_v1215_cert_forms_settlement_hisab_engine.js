@@ -9,6 +9,7 @@
 
 const crypto = require('crypto');
 const ssotV1218 = require('./samyak_v1218_canonical_ssot_sync_engine');
+const studentLedgerV12119 = require('./samyak_v12119_canonical_student_fee_ledger_engine');
 
 function cleanStr(v) { return String(v == null ? '' : v).trim(); }
 function cleanLow(v) { return cleanStr(v).toLowerCase(); }
@@ -252,39 +253,28 @@ function mountV1215CertFormsSettlementHisabRoutes(app, deps = {}) {
   }
 
   async function lookupCanonicalStudentV1215(pool, enrolmentId) {
-    const eid = cleanStr(enrolmentId).toUpperCase();
+    const eid = studentLedgerV12119.normalizeEnrollmentIdV12119(enrolmentId);
     if (!eid) return null;
 
-    // 1. Check live PostgreSQL admissions first
+    // 1. v12.1.19 P0 SSOT: Query `v_canonical_student_fee_ledger` first (normalized enrollment_id, live PG truth!)
     if (pool && typeof pool.query === 'function') {
       try {
-        const r = await pool.query(
-          `SELECT a.enrollment_id, a.student_name, a.course_name,
-                  COALESCE(b.branch_name, a.branch_code, '') AS branch_name,
-                  COALESCE(a.gross_booked_fee, 0)::numeric AS gross_fee,
-                  COALESCE(a.discount_amount, 0)::numeric AS discount_amt,
-                  COALESCE(a.total_paid, 0)::numeric AS total_paid,
-                  COALESCE(a.status, 'ACTIVE') AS status
-             FROM admissions a
-             LEFT JOIN branches b ON b.branch_code = a.branch_code
-            WHERE UPPER(TRIM(a.enrollment_id)) = $1
-            LIMIT 1`,
-          [eid]
-        );
-        if (r && r.rows && r.rows[0]) {
-          const row = r.rows[0];
-          const netFee = Math.max(0, safeNum(row.gross_fee) - safeNum(row.discount_amt));
-          const paid = Math.max(0, safeNum(row.total_paid));
+        const canonLedg = await studentLedgerV12119.getCanonicalStudentFeeByIdV12119(pool, eid);
+        if (canonLedg) {
           return {
-            enrolmentId: cleanStr(row.enrollment_id).toUpperCase(),
-            studentName: cleanStr(row.student_name),
-            course: cleanStr(row.course_name),
-            branch: cleanStr(row.branch_name),
-            totalFeeRs: Math.round(netFee),
-            paidFeeRs: Math.round(paid),
-            balanceDueRs: Math.max(0, Math.round(netFee - paid)),
-            status: cleanStr(row.status || 'ACTIVE'),
-            isCancelled: /(cancel|void|drop)/i.test(cleanStr(row.status))
+            enrolmentId: canonLedg.enrolmentId,
+            studentName: canonLedg.studentName,
+            course: canonLedg.course,
+            branch: canonLedg.branch,
+            totalFeeRs: canonLedg.totalFeeRs,
+            paidFeeRs: canonLedg.feesPaidRs,
+            feesPaidRs: canonLedg.feesPaidRs,
+            balanceDueRs: canonLedg.balanceDueRs,
+            receiptCount: canonLedg.receiptCount,
+            latestReceiptDate: canonLedg.latestReceiptDate,
+            status: canonLedg.status,
+            isCancelled: canonLedg.isCancelled,
+            canonicalSource: 'v_canonical_student_fee_ledger'
           };
         }
       } catch (_ePg) {}
@@ -508,6 +498,11 @@ function mountV1215CertFormsSettlementHisabRoutes(app, deps = {}) {
         studentGmail: c.studentEmail,
         courseName: c.course,
         branch: c.branch,
+        totalFeeRs: Number(c.totalFeeRs || 0),
+        paidFeeRs: Number(c.paidFeeRs || 0),
+        feesPaidRs: Number(c.paidFeeRs || 0),
+        balanceDueRs: Number(c.balanceDueRs || 0),
+        feeClear: Number(c.balanceDueRs || 0) <= 0,
         attemptNo: c.attemptNo,
         feeRequiredRs: c.feeRequiredRs,
         status: c.stage,
@@ -635,16 +630,24 @@ function mountV1215CertFormsSettlementHisabRoutes(app, deps = {}) {
 
   app.get('/api/v1215/certificates/student/:enrolmentId', async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
-    const eid = cleanStr(req.params && req.params.enrolmentId).toUpperCase();
+    const eid = studentLedgerV12119.normalizeEnrollmentIdV12119(req.params && req.params.enrolmentId);
     const pool = getPool();
     let certs = [];
+    let canonicalLedger = null;
     if (pool && typeof pool.query === 'function') {
-      const r = await pool.query(
-        `SELECT * FROM mumbai_certificates_v34 WHERE UPPER(TRIM(enrollment_id)) = $1 ORDER BY row_number DESC, updated_at DESC`,
-        [eid]
-      ).catch(() => ({ rows: [] }));
+      const [r, ledg] = await Promise.all([
+        pool.query(
+          `SELECT * FROM mumbai_certificates_v34 WHERE ${studentLedgerV12119.sqlNormEnrollmentExprV12119('enrollment_id')} = $1 ORDER BY row_number DESC, updated_at DESC`,
+          [eid]
+        ).catch(() => ({ rows: [] })),
+        studentLedgerV12119.getCanonicalStudentFeeByIdV12119(pool, eid).catch(() => null)
+      ]);
+      canonicalLedger = ledg;
       certs = (r.rows || []).map((row) => {
         const c = ssotV1218.projectCanonicalCertRowV1218(row);
+        const totRs = ledg ? ledg.totalFeeRs : (c.totalFeeRs || 0);
+        const paidRs = ledg ? ledg.feesPaidRs : (c.paidFeeRs || 0);
+        const dueRs = ledg ? ledg.balanceDueRs : Math.max(0, totRs - paidRs);
         return {
           certId: c.certUid,
           enrolmentId: c.enrolmentId,
@@ -654,6 +657,11 @@ function mountV1215CertFormsSettlementHisabRoutes(app, deps = {}) {
           readyForHqIssue: c.readyForHqIssue,
           courseName: c.course,
           branch: c.branch,
+          totalFeeRs: totRs,
+          paidFeeRs: paidRs,
+          feesPaidRs: paidRs,
+          balanceDueRs: dueRs,
+          feeClear: dueRs <= 0,
           verifyUrl: c.verifyUrl,
           qrSelfVerified: Boolean(c.verifyUrl),
           pdfDownloadUrl: c.pdfUrl || `/api/v1215/certificates/${encodeURIComponent(c.certUid)}/pdf`,
@@ -661,9 +669,9 @@ function mountV1215CertFormsSettlementHisabRoutes(app, deps = {}) {
         };
       });
     } else {
-      certs = MEM_V1215.certs.filter((c) => c.enrolmentId === eid);
+      certs = MEM_V1215.certs.filter((c) => studentLedgerV12119.normalizeEnrollmentIdV12119(c.enrolmentId) === eid);
     }
-    return res.status(200).json({ ok: true, sourceTable: ssotV1218.CANONICAL_TABLES_V1218.certificates, enrolmentId: eid, certificates: certs });
+    return res.status(200).json({ ok: true, sourceTable: ssotV1218.CANONICAL_TABLES_V1218.certificates, enrolmentId: eid, canonicalLedger, certificates: certs });
   });
 
   // =========================================================================
@@ -733,7 +741,7 @@ function mountV1215CertFormsSettlementHisabRoutes(app, deps = {}) {
         txnId: receiptId, kind: 'NEW_ADMISSION', branch, submitter: v.email || 'counselor',
         studentName, amountRs: paidNowRs, mode: paymentMode, settled: false, dateYmd: getIstNowV1215().ymd
       });
-    } else {
+    } else if (!b.sanityDryRun) {
       await pool.query(
         `INSERT INTO samyak_submitted_forms_v751
            (form_id, submitted_date, form_type, form_type_label, enrolment_id, student_or_title, branch, amount_rs, mode, submitted_by, settled, settlement_status, proof_url, remarks, payload_json)
@@ -741,6 +749,23 @@ function mountV1215CertFormsSettlementHisabRoutes(app, deps = {}) {
          ON CONFLICT (form_id) DO NOTHING`,
         [receiptId, getIstNowV1215().ymd, enrolmentId, `${studentName} · ${course}`, branch, paidNowRs, paymentMode, v.email || 'portal', cleanStr(b.receiptPhotoUrl || (isVerifiedRazorpay ? razorpayId : 'camera-upload')), 'Clean Admission v12.1.5', JSON.stringify(record)]
       ).catch(() => {});
+      // v12.1.19 P0 SSOT Atomic Write-Through: admissions + fee_receipts + payment_audit_log + mumbai_certificates_v34 + Admissions-2026 outbox
+      await studentLedgerV12119.reconcileAndWriteThroughStudentFeeV12119(pool, {
+        actionType: 'NEW_ADMISSION',
+        enrolmentId,
+        studentName,
+        branch,
+        course,
+        mobile,
+        studentEmail: studentGmail,
+        newTotalFeeRs: totalFeeRs,
+        newPaidRs: paidNowRs,
+        receiptRef: receiptId,
+        recordReceipt: { amountRs: paidNowRs, paymentMode, hasScreenshot: hasReceiptPhoto, settled: isVerifiedRazorpay },
+        sourceSurface: 'V1215_NEW_ADMISSION',
+        actorEmail: v.email || 'portal',
+        reason: 'v12.1.5 New Admission Form'
+      }).catch(() => {});
     }
 
     return res.status(201).json({
@@ -820,7 +845,7 @@ function mountV1215CertFormsSettlementHisabRoutes(app, deps = {}) {
         txnId: receiptId, kind: 'DUE_RECEIPT', branch, submitter: v.email || 'counselor',
         studentName: (stu && stu.studentName) || enrolmentId, amountRs, mode: paymentMode, settled: false, dateYmd: getIstNowV1215().ymd
       });
-    } else {
+    } else if (!b.sanityDryRun) {
       await pool.query(
         `INSERT INTO samyak_submitted_forms_v751
            (form_id, submitted_date, form_type, form_type_label, enrolment_id, student_or_title, branch, amount_rs, mode, submitted_by, settled, settlement_status, proof_url, remarks, payload_json)
@@ -828,6 +853,19 @@ function mountV1215CertFormsSettlementHisabRoutes(app, deps = {}) {
          ON CONFLICT (form_id) DO NOTHING`,
         [receiptId, getIstNowV1215().ymd, enrolmentId, (stu && stu.studentName) || enrolmentId, branch, amountRs, paymentMode, v.email || 'portal', cleanStr(b.receiptPhotoUrl || (isVerifiedRazorpay ? razorpayId : 'camera-upload')), 'Clean Due Fee v12.1.5', JSON.stringify({ enrolmentId, amountRs, paymentMode, receiptPhotoWaived: isVerifiedRazorpay })]
       ).catch(() => {});
+      // v12.1.19 P0 SSOT Atomic Write-Through: admissions + fee_receipts + payment_audit_log + mumbai_certificates_v34 + Admissions-2026 outbox
+      await studentLedgerV12119.reconcileAndWriteThroughStudentFeeV12119(pool, {
+        actionType: 'DUE_FEE',
+        enrolmentId,
+        studentName: (stu && stu.studentName) || enrolmentId,
+        branch,
+        deltaPaidRs: amountRs,
+        receiptRef: receiptId,
+        recordReceipt: { amountRs, paymentMode, hasScreenshot: hasReceiptPhoto, settled: isVerifiedRazorpay },
+        sourceSurface: 'V1215_DUE_FEE',
+        actorEmail: v.email || 'portal',
+        reason: 'v12.1.5 Due Fee Form'
+      }).catch(() => {});
     }
 
     return res.status(201).json({

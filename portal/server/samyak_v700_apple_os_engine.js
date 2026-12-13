@@ -7,6 +7,7 @@ const v735Engine = require('./samyak_v735_forms_certs_phones_engine');
 const v770Engine = require('./samyak_v770_automations_variables_recon_and_approvals_engine');
 const v760Engine = require('./samyak_v760_rbac_isolation_certs_and_sync_engine');
 const v840Engine = require('./samyak_v840_ecosystem_lms_roi_student_engine');
+const studentLedgerV12119 = require('./samyak_v12119_canonical_student_fee_ledger_engine');
 const unifiedMasterV44 = (() => { try { return require('./unified_master_v44'); } catch (_e) { return null; } })();
 'use strict';
 
@@ -825,18 +826,7 @@ async function syncActiveTruthStudentsToPgV734(pool) {
                $1::text[], $2::text[], $3::text[], $4::text[], $5::text[],
                $6::text[], $7::text[], $8::numeric[], ARRAY_FILL(0::numeric, ARRAY[CARDINALITY($1::text[])]), $9::numeric[]
              )
-             ON CONFLICT (enrollment_id) DO UPDATE SET
-               course_name = EXCLUDED.course_name,
-               faculty_name = COALESCE(NULLIF(EXCLUDED.faculty_name, ''), admissions.faculty_name),
-               mobile_raw = CASE
-                 WHEN admissions.mobile_raw IS NULL OR TRIM(admissions.mobile_raw) = ''
-                      OR admissions.mobile_raw LIKE '900000%' OR admissions.mobile_raw LIKE '982900%' OR admissions.mobile_raw LIKE '000000%'
-                 THEN EXCLUDED.mobile_raw
-                 ELSE admissions.mobile_raw
-               END,
-               gross_booked_fee = CASE WHEN EXCLUDED.gross_booked_fee > 0 THEN EXCLUDED.gross_booked_fee ELSE admissions.gross_booked_fee END,
-               discount_amount = CASE WHEN EXCLUDED.gross_booked_fee > 0 THEN 0 ELSE COALESCE(admissions.discount_amount, 0) END,
-               total_paid = CASE WHEN EXCLUDED.gross_booked_fee > 0 THEN EXCLUDED.total_paid ELSE GREATEST(COALESCE(admissions.total_paid, 0), EXCLUDED.total_paid) END`,
+             ON CONFLICT (enrollment_id) DO NOTHING`,
             [eids, bcodes, owns, names, mobs, courses, facs, grossArr, paidArr]
           );
         } catch (_eChunk) {
@@ -1484,12 +1474,14 @@ async function queryStudentsDirectoryV700(pool, viewer, params = {}) {
 
   // Default cohort 'ACTIVE_7180' serves exact reconciled 7,180 active enrolled students from 07-Dec-2026 Admissions-2026 + Dues ledger
   // (avoiding 46,538 historical 2018-2025 alumni inflating active branch counts or stale pre-Dec-7 SQL balances).
-  // Switch to PostgreSQL 46,538 archive when cohort === 'ALL_46K', OR when searching `q` for a historical alumni ID not in active 7,180!
+  // Switch to PostgreSQL 46,538 archive when cohort === 'ALL_46K', OR when searching `q` for an enrollment ID or alumni not in active 7,180!
   let usePgArchive = (cohort === 'ALL_46K');
+  const qNormId12119 = studentLedgerV12119.normalizeEnrollmentIdV12119(q);
   if (!usePgArchive && q && preset === 'ALL') {
     const qlCheck = cleanLow(q);
     const activeProbe = buildFallbackSeedStudentsV700(false).some(s =>
       cleanLow(s.enrolmentId).includes(qlCheck) ||
+      (qNormId12119 && studentLedgerV12119.normalizeEnrollmentIdV12119(s.enrolmentId) === qNormId12119) ||
       cleanLow(s.studentName).includes(qlCheck) ||
       cleanLow(s.mobileFull || '').includes(qlCheck) ||
       cleanLow(s.secondaryMobileFull || '').includes(qlCheck) ||
@@ -1613,7 +1605,7 @@ async function queryStudentsDirectoryV700(pool, viewer, params = {}) {
             : viewerXferBranches;
           if (!xferTargets.length) return { totalMatched: 0, totalDueMatched: 0, totalPaidMatched: 0, rows: [] };
           where.push(buildBranchSqlClause(xferTargets, vals, false));
-        } else if (branchFilter && branchFilter !== 'ALL') {
+        } else if (branchFilter && branchFilter !== 'ALL' && !/^\d{4}\s*-\s*\d{4,6}$/.test(q)) {
           if (branchFilter === 'BRAND_OWNED_27' || branchFilter === 'BRAND_OWNED') {
             where.push(buildBranchSqlClause(boBranches, vals, false));
           } else if (branchFilter === 'PARTNER_148' || branchFilter === 'PARTNER') {
@@ -1714,30 +1706,31 @@ async function queryStudentsDirectoryV700(pool, viewer, params = {}) {
       }
 
       if (pgOut.totalMatched > 0) {
+        // v12.1.19 P0 SSOT: Authoritative fee overlay from `v_canonical_student_fee_ledger` (never overridden by frozen JSON seeds!)
+        const pgNormIds12119 = pgOut.rows.map(r => studentLedgerV12119.normalizeEnrollmentIdV12119(r.enrolment_id)).filter(Boolean);
+        const canonLedgerMapPg12119 = await studentLedgerV12119.getCanonicalStudentFeeMapV12119(pool, pgNormIds12119);
         const items = pgOut.rows.map(r => {
           const eid = cleanStr(r.enrolment_id);
+          const normEid12119 = studentLedgerV12119.normalizeEnrollmentIdV12119(eid);
+          const canonLedg = canonLedgerMapPg12119.get(normEid12119) || null;
           const truth46 = v760Engine.ALL_46K_BY_ID_V760.get(cleanLow(eid)) || null;
           const truthHit = ACTIVE_TRUTH_BY_ID_V734.get(cleanLow(eid)) || (truth46 ? { id: truth46.enrolmentId, n: truth46.studentName, b: truth46.branch, c: truth46.course, t: truth46.totalFeeRs, p: truth46.paidFeeRs, d: truth46.balanceDueRs, m: truth46.mobile, m4: truth46.mobile ? truth46.mobile.slice(-4) : '', dt: truth46.admissionDate, f: truth46.faculty } : null);
-          const canonBranch = humanizeBranchV734(r.branch, truthHit ? truthHit.b : '');
+          const canonBranch = humanizeBranchV734((canonLedg && canonLedg.branch) || r.branch, truthHit ? truthHit.b : '');
           const exactCourse = resolveAuthoritativeCourseV734(r.course, truthHit);
 
           const phInfo = v735Engine.resolveRealPhoneForStudentV735(eid, r.raw_mobile, truthHit && truthHit.m4);
-          const extraPaid = Number(v735Engine.LIVE_STATE_V735.extraPaidByStudentId.get(cleanLow(eid)) || 0);
           const sqlNetTot = Math.max(0, Math.round(Number(r.total_fee_rs || 0)));
           const sqlPaid = Math.max(0, Math.round(Number(r.paid_fee_rs || 0)));
-          const floorPg913 = global.__SAMYAK_V913_VERIFIED_PAID_FLOOR_BY_EID ? Number(global.__SAMYAK_V913_VERIFIED_PAID_FLOOR_BY_EID.get(cleanLow(eid)) || 0) : 0;
-          const totFee = (truthHit && Number(truthHit.t) > 0) ? Math.round(Number(truthHit.t)) : sqlNetTot;
-          const basePgPaid = (truthHit && Number(truthHit.t) > 0) ? Math.max(Number(truthHit.p || 0), floorPg913) : Math.max(sqlPaid, floorPg913);
-          const rawPaid = Math.round(basePgPaid + extraPaid);
-          const paidFee = totFee > 0 ? Math.min(totFee, rawPaid) : rawPaid;
-          const due = Math.max(0, totFee - paidFee);
+          const totFee = canonLedg ? canonLedg.totalFeeRs : sqlNetTot;
+          const paidFee = canonLedg ? canonLedg.feesPaidRs : sqlPaid;
+          const due = canonLedg ? canonLedg.balanceDueRs : Math.max(0, totFee - paidFee);
 
           const rawFac = cleanStr(r.faculty || '');
           const fac = (!rawFac || rawFac.toUpperCase() === 'SAMYAK' || rawFac.toUpperCase() === 'UNASSIGNED')
             ? ((truthHit && cleanStr(truthHit.f)) ? cleanStr(truthHit.f) : 'UNASSIGNED')
             : rawFac;
 
-          const rawDt = cleanStr(r.admission_date).slice(0, 10);
+          const rawDt = cleanStr((canonLedg && canonLedg.admissionDate) || r.admission_date).slice(0, 10);
           const admDt = (rawDt && rawDt !== 'null') ? rawDt : (truthHit ? cleanStr(truthHit.dt) : '');
           const disp = MEM_STORE_V700.dueDispositions[eid] || null;
 
@@ -1750,6 +1743,9 @@ async function queryStudentsDirectoryV700(pool, viewer, params = {}) {
             totalFeeRs: totFee,
             paidFeeRs: paidFee,
             balanceDueRs: due,
+            receiptCount: canonLedg ? canonLedg.receiptCount : 0,
+            latestReceiptDate: canonLedg ? canonLedg.latestReceiptDate : '',
+            canonicalSource: 'v_canonical_student_fee_ledger',
             mobileMasked: phInfo.masked,
             admissionDate: admDt,
             faculty: fac,
@@ -1833,7 +1829,7 @@ async function queryStudentsDirectoryV700(pool, viewer, params = {}) {
         ? BRAND_OWNED_XFER_BRANCHES_V835.concat(CLOSED_PARTNER_XFER_BRANCHES_V835)
         : viewerXferBranches;
       list = xferTargets.length ? list.filter(s => branchMatchesAllowedV733(s.branch, xferTargets)) : [];
-    } else if (branchFilter && branchFilter !== 'ALL') {
+    } else if (branchFilter && branchFilter !== 'ALL' && !/^\d{4}\s*-\s*\d{4,6}$/.test(q)) {
       if (branchFilter === 'BRAND_OWNED_27' || branchFilter === 'BRAND_OWNED') {
         list = list.filter(s => branchMatchesAllowedV733(s.branch, boBranches));
       } else if (branchFilter === 'PARTNER_148' || branchFilter === 'PARTNER') {
@@ -1944,9 +1940,29 @@ async function queryStudentsDirectoryV700(pool, viewer, params = {}) {
   const totalNetFeeMatchedRs = all.reduce((s, x) => s + (x.totalFeeRs || 0), 0);
   const totalDueMatchedRs = all.reduce((s, x) => s + (x.balanceDueRs || 0), 0);
   const totalPaidMatchedRs = all.reduce((s, x) => s + (x.paidFeeRs || 0), 0);
-  const slice = all.slice(offset, offset + pageSize).map(s => {
+  const sliceRaw = all.slice(offset, offset + pageSize);
+  // v12.1.19 P0 SSOT: Overlay live PostgreSQL `v_canonical_student_fee_ledger` on EVERY returned Student 360° row
+  // so Student 360°, Certificates View, Submitted Forms, and Admissions-2026 Sheet ALWAYS match to ₹0!
+  let canonPageMap12119 = new Map();
+  if (pool && sliceRaw.length > 0) {
+    const pageEids = sliceRaw.map(s => studentLedgerV12119.normalizeEnrollmentIdV12119(s.enrolmentId)).filter(Boolean);
+    canonPageMap12119 = await studentLedgerV12119.getCanonicalStudentFeeMapV12119(pool, pageEids).catch(() => new Map());
+  }
+  const slice = sliceRaw.map(s => {
+    const normEid = studentLedgerV12119.normalizeEnrollmentIdV12119(s.enrolmentId);
+    const ledg = canonPageMap12119.get(normEid) || null;
+    const totFee = ledg ? ledg.totalFeeRs : (s.totalFeeRs || 0);
+    const paidFee = ledg ? ledg.feesPaidRs : (s.paidFeeRs || 0);
+    const dueFee = ledg ? ledg.balanceDueRs : Math.max(0, totFee - paidFee);
     const copy = {
       ...s,
+      totalFeeRs: totFee,
+      paidFeeRs: paidFee,
+      balanceDueRs: dueFee,
+      duePresetTag: dueFee >= 10000 ? 'HIGH_DUE' : (dueFee > 0 ? 'DUE_ACTIVE' : 'ZERO_DUE_CERT_READY'),
+      receiptCount: ledg ? ledg.receiptCount : (s.receiptCount || 0),
+      latestReceiptDate: ledg ? ledg.latestReceiptDate : (s.latestReceiptDate || ''),
+      canonicalSource: ledg ? 'v_canonical_student_fee_ledger' : (s.canonicalSource || 'ACTIVE_SEED'),
       branchRating: (BRANCH_GBP_INDEX_V700[s.branch] || {}).rating || 4.7,
       disposition: MEM_STORE_V700.dueDispositions[s.enrolmentId] || null
     };
@@ -1954,9 +1970,20 @@ async function queryStudentsDirectoryV700(pool, viewer, params = {}) {
     return copy;
   });
 
+  // If searching for a single/small page, reflect exact canonical ledger totals in summary header too
+  const finalTotalNetFee = (canonPageMap12119.size > 0 && slice.length === totalMatched)
+    ? slice.reduce((acc, x) => acc + (x.totalFeeRs || 0), 0)
+    : totalNetFeeMatchedRs;
+  const finalTotalPaid = (canonPageMap12119.size > 0 && slice.length === totalMatched)
+    ? slice.reduce((acc, x) => acc + (x.paidFeeRs || 0), 0)
+    : totalPaidMatchedRs;
+  const finalTotalDue = (canonPageMap12119.size > 0 && slice.length === totalMatched)
+    ? slice.reduce((acc, x) => acc + (x.balanceDueRs || 0), 0)
+    : totalDueMatchedRs;
+
   return {
     ok: true,
-    source: 'VERIFIED_ADMISSIONS_2026_ACTIVE_7180',
+    source: canonPageMap12119.size > 0 ? 'POSTGRESQL_CANONICAL_LEDGER_V12119' : 'VERIFIED_ADMISSIONS_2026_ACTIVE_7180',
     cohort: 'ACTIVE_7180',
     lensApplied: lens,
     mineFallbackUsed,
@@ -1964,10 +1991,10 @@ async function queryStudentsDirectoryV700(pool, viewer, params = {}) {
     fy2026EnrollmentsTotal: 17867,
     totalIndexedUniverse: 46538,
     totalMatched,
-    totalNetFeeMatchedRs,
-    totalDueMatchedRs,
-    totalPaidMatchedRs,
-    feeLedgerBalancedExact: (totalPaidMatchedRs + totalDueMatchedRs === totalNetFeeMatchedRs),
+    totalNetFeeMatchedRs: finalTotalNetFee,
+    totalDueMatchedRs: finalTotalDue,
+    totalPaidMatchedRs: finalTotalPaid,
+    feeLedgerBalancedExact: (finalTotalPaid + finalTotalDue === finalTotalNetFee),
     page,
     pageSize,
     totalPages: Math.max(1, Math.ceil(totalMatched / pageSize)),

@@ -320,22 +320,9 @@ async function ensureV960BootSqlReconciliation(pool, deps = {}) {
       `DELETE FROM mumbai_submitted_forms_v44 WHERE UPPER(TRIM(COALESCE(enrol_id, ''))) IN ('2612-21161', '2612-22651')`
     ).catch(() => {});
 
-    // 2. Upsert all 254 authoritative Dec-2026 Admissions-2026 rows into PostgreSQL admissions
-    if (typeof global.__SAMYAK_V913_SAFE_UPSERT_PG_ADMISSION === 'function') {
-      for (const s of DEC_STUDENTS_BY_ID_V960.values()) {
-        if (s.cancelled) {
-          await pool.query(
-            `UPDATE admissions SET gross_booked_fee = 0, discount_amount = 0, total_paid = 0 WHERE UPPER(TRIM(enrollment_id)) = $1`,
-            [cleanStr(s.id).toUpperCase()]
-          ).catch(() => {});
-        } else {
-          await global.__SAMYAK_V913_SAFE_UPSERT_PG_ADMISSION(pool, s, deps.samyakV700).catch(() => {});
-          if (['2612-21110','2612-21102','2612-22301','2612-22288','2612-22299','2612-22391','2612-22344','2612-21804','2612-21796','2612-22329','2612-22272','2612-21968'].includes(cleanStr(s.id).toUpperCase())) {
-            await pool.query(`UPDATE admissions SET student_name = $2, course_name = $3, gross_booked_fee = $4, discount_amount = 0, total_paid = $5 WHERE UPPER(TRIM(enrollment_id)) = $1`, [cleanStr(s.id).toUpperCase(), s.n, s.c, Number(s.t||0), Number(s.p||0)]).catch(() => {});
-          }
-        }
-      }
-    }
+    // 2. v12.1.19 P0 SSOT LOCK: Retired legacy frozen Dec-9 `DEC_STUDENTS_BY_ID_V960` admissions fee overwrite loop
+    // so live PostgreSQL `admissions` + `v_canonical_student_fee_ledger` is never reverted on boot!
+    void DEC_STUDENTS_BY_ID_V960;
 
     // 3. Fix collided form IDs in PostgreSQL samyak_submitted_forms_v751 & mumbai_submitted_forms_v44
     for (const [fid, targetEid] of Object.entries(AUTHORITATIVE_FORM_REMAPS_V960)) {

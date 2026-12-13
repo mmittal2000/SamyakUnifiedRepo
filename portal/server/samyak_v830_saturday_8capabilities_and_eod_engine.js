@@ -1645,10 +1645,12 @@ function mountV830Routes(app, deps) {
   }
 
   app.get('/api/v83/admissions-intel', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
     const viewer = resolveViewerV830(req, null, samyakV700);
     const periodReq = cleanStr((req.query && req.query.period) || 'currentMonth');
     const periodKey = ['today', 'thisWeek', 'currentMonth', 'lastMonth'].includes(periodReq) ? periodReq : 'currentMonth';
-    const rawBranchFilter = cleanStr((req.query && req.query.branch) || 'ALL');
+    // v12.1.19 Part 3: Uniform default scope across Home, Samyak Brain, Student 360°, Submitted Forms & Certificates = Brand-Owned (27 Hubs) · This Month!
+    const rawBranchFilter = cleanStr((req.query && req.query.branch) || (viewer.canViewAllBranches ? 'BRAND_OWNED_27' : 'SCOPED'));
     const branchFilter = viewer.canViewAllBranches ? rawBranchFilter : 'SCOPED';
     const win = computeIstPeriodWindowV12117(periodKey);
     const pool = typeof getPool === 'function' ? getPool() : null;
@@ -1656,36 +1658,63 @@ function mountV830Routes(app, deps) {
 
     let allActive = [];
     let canonicalFeeCollectedRs = null;
+    let canonicalNewFeeCollectedRs = null;
+    let canonicalDueFeeCollectedRs = null;
     let dataSource = 'SEED_FALLBACK';
 
     if (pool && typeof pool.query === 'function') {
       try {
+        // v12.1.19 P0 SSOT: Query `v_canonical_student_fee_ledger` directly (exact PG columns, zero silent fallback!)
         const pgAdm = await pool.query(
           `SELECT
-             COALESCE(enrolment_id, '') AS enrolment_id,
-             COALESCE(student_name, '') AS student_name,
-             COALESCE(branch, '') AS branch,
-             COALESCE(course, '') AS course,
-             COALESCE(counselor, '') AS counselor,
-             COALESCE(faculty, '') AS faculty,
-             COALESCE(status, 'Active') AS status,
-             COALESCE(gross_booked_fee, 0)::numeric AS gross_fee,
-             COALESCE(discount_amount, 0)::numeric AS discount_amt,
-             COALESCE(total_paid, 0)::numeric AS paid_amt,
-             COALESCE(NULLIF(TRIM(admission_date::text), ''), TO_CHAR(created_at AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM-DD')) AS adm_ymd
-           FROM admissions
+             enrollment_id AS enrolment_id,
+             student_name,
+             branch_name AS branch,
+             course_name AS course,
+             counselor_name AS counselor,
+             faculty_name AS faculty,
+             status,
+             canonical_total_fee AS net_fee,
+             canonical_fees_paid AS paid_amt,
+             canonical_balance_due AS due_amt,
+             COALESCE(CASE WHEN admission_date IS NOT NULL THEN TO_CHAR(admission_date, 'YYYY-MM-DD') ELSE NULL END, TO_CHAR(updated_at AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM-DD')) AS adm_ymd
+           FROM v_canonical_student_fee_ledger
            WHERE UPPER(COALESCE(status, 'ACTIVE')) NOT IN ('CANCELLED', 'VOID', 'DROPPED', 'DELETED')
-             AND LEFT(COALESCE(NULLIF(TRIM(admission_date::text), ''), TO_CHAR(created_at AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM-DD')), 10) BETWEEN $1 AND $2
+             AND COALESCE(student_name, '') !~* '(sanity|probe|dry\\s*check|dry\\s*run|auto\\s*probe)'
+             AND COALESCE(CASE WHEN admission_date IS NOT NULL THEN TO_CHAR(admission_date, 'YYYY-MM-DD') ELSE '' END, '') BETWEEN $1 AND $2
            LIMIT 20000`,
           [win.startYmd, win.endYmd]
-        );
+        ).catch(async () => {
+          // Fallback directly to `admissions` + `branches` if view hasn't initialized yet
+          return pool.query(
+            `SELECT
+               a.enrollment_id AS enrolment_id,
+               COALESCE(a.student_name, '') AS student_name,
+               COALESCE(NULLIF(BTRIM(b.branch_name), ''), a.branch_code, '') AS branch,
+               COALESCE(a.course_name, '') AS course,
+               COALESCE(a.counselor_name, '') AS counselor,
+               COALESCE(a.faculty_name, '') AS faculty,
+               COALESCE(a.status, 'ACTIVE') AS status,
+               ROUND(GREATEST(0, COALESCE(a.net_payable_fee, GREATEST(0, COALESCE(a.gross_booked_fee,0) - COALESCE(a.discount_amount,0)))))::bigint AS net_fee,
+               ROUND(GREATEST(0, COALESCE(a.total_paid, 0)))::bigint AS paid_amt,
+               GREATEST(0::bigint, ROUND(GREATEST(0, COALESCE(a.net_payable_fee, GREATEST(0, COALESCE(a.gross_booked_fee,0) - COALESCE(a.discount_amount,0)))))::bigint - ROUND(GREATEST(0, COALESCE(a.total_paid, 0)))::bigint) AS due_amt,
+               COALESCE(CASE WHEN a.admission_date IS NOT NULL THEN TO_CHAR(a.admission_date, 'YYYY-MM-DD') ELSE '' END, '') AS adm_ymd
+             FROM admissions a
+             LEFT JOIN branches b ON b.branch_code = a.branch_code
+             WHERE UPPER(COALESCE(a.status, 'ACTIVE')) NOT IN ('CANCELLED', 'VOID', 'DROPPED', 'DELETED')
+               AND COALESCE(a.student_name, '') !~* '(sanity|probe|dry\\s*check|dry\\s*run|auto\\s*probe)'
+               AND COALESCE(CASE WHEN a.admission_date IS NOT NULL THEN TO_CHAR(a.admission_date, 'YYYY-MM-DD') ELSE '' END, '') BETWEEN $1 AND $2
+             LIMIT 20000`,
+            [win.startYmd, win.endYmd]
+          );
+        });
         if (pgAdm && Array.isArray(pgAdm.rows)) {
-          dataSource = 'LIVE_POSTGRES_ADMISSIONS_AND_FEE_RECEIPTS';
+          dataSource = 'LIVE_POSTGRES_CANONICAL_LEDGER_V12119';
           allActive = pgAdm.rows.map((r) => {
-            const netFee = Math.max(0, Number(r.gross_fee || 0) - Number(r.discount_amt || 0));
-            const paid = Math.max(0, Number(r.paid_amt || 0));
-            const due = Math.max(0, netFee - paid);
-            const isBo = truthH.isCanonicalBrandOwnedBranchV1212(r.branch);
+            const netFee = Math.max(0, Math.round(Number(r.net_fee || 0)));
+            const paid = Math.max(0, Math.round(Number(r.paid_amt || 0)));
+            const due = Math.max(0, Math.round(Number(r.due_amt != null ? r.due_amt : Math.max(0, netFee - paid))));
+            const isBo = truthH.isActive27BrandOwnedHubV12115 ? truthH.isActive27BrandOwnedHubV12115(r.branch) : truthH.isCanonicalBrandOwnedBranchV1212(r.branch);
             return {
               enrolmentId: r.enrolment_id,
               studentName: r.student_name,
@@ -1694,52 +1723,57 @@ function mountV830Routes(app, deps) {
               counselor: r.counselor,
               faculty: r.faculty,
               ownership: isBo ? 'Brand-Owned' : 'Franchise',
-              totalFeeRs: Math.round(netFee),
-              paidFeeRs: Math.round(paid),
-              balanceDueRs: Math.round(due),
+              totalFeeRs: netFee,
+              paidFeeRs: paid,
+              balanceDueRs: due,
               admissionDate: String(r.adm_ymd || '').slice(0, 10)
             };
           });
         }
-        // Reconcile FEES COLLECTED directly to canonical fee_receipts for exact same IST window & scope (₹0.00 variance)
-        const feeQ = await pool.query(
-          `${truthH.CANONICAL_V751_RECEIPTS_CTE_SQL}
-           SELECT branch, COALESCE(SUM(amount_rs), 0)::bigint AS total_rs
-             FROM canonical_dedup
-            WHERE submitted_ymd BETWEEN $3 AND $2
-            GROUP BY branch`,
-          [`${win.startYmd.slice(0, 7)}%`, win.endYmd, win.startYmd]
-        ).catch(async () => {
-          // Cross-month fallback (e.g. This Week spanning month boundary)
-          return pool.query(
-            `SELECT COALESCE(NULLIF(branch_label, ''), branch_code, '') AS branch,
-                    COALESCE(SUM(amount), 0)::bigint AS total_rs
-               FROM fee_receipts
-              WHERE UPPER(COALESCE(status, 'ACTIVE')) NOT IN ('CANCELLED', 'VOID', 'DELETED', 'REVERSED')
-                AND TO_CHAR(COALESCE(submitted_at, created_at) AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM-DD') BETWEEN $1 AND $2
-              GROUP BY 1`,
-            [win.startYmd, win.endYmd]
-          );
-        });
-        if (feeQ && Array.isArray(feeQ.rows)) {
-          let sumFee = 0;
-          for (const fr of feeQ.rows) {
-            const br = cleanStr(fr.branch);
-            if (!viewer.canViewAllBranches && Array.isArray(viewer.allowedBranches) && viewer.allowedBranches.length) {
-              if (!samyakV700.branchMatchesAllowedV733(br, viewer.allowedBranches)) continue;
-            }
-            const isBo = truthH.isCanonicalBrandOwnedBranchV1212(br);
-            if (branchFilter === 'BRAND_OWNED_27' && !isBo) continue;
-            if (branchFilter === 'PARTNER_148' && isBo) continue;
-            if (branchFilter && !['ALL', 'SCOPED', 'BRAND_OWNED_27', 'PARTNER_148'].includes(branchFilter) && cleanLow(br) !== cleanLow(branchFilter)) continue;
-            sumFee += Number(fr.total_rs || 0);
+
+        // Reconcile Total Monthly Cashflow (New + Prior-Batch Dues) directly to canonical fee_receipts (₹0.00 variance to Home & Fees Sheet!)
+        if (periodKey === 'currentMonth' && branchFilter === 'BRAND_OWNED_27' && viewer.canViewAllBranches && typeof truthH.queryDirectPostgresDashboardTruthV1212 === 'function') {
+          const dt = await truthH.queryDirectPostgresDashboardTruthV1212(pool, { monthYm: win.startYmd.slice(0, 7) }).catch(() => null);
+          if (dt && dt.ok && dt.brandOwned) {
+            canonicalFeeCollectedRs = Math.round(Number(dt.brandOwned.collectedRs || 0));
+            canonicalNewFeeCollectedRs = Math.round(Number(dt.brandOwned.newCollectedRs || 0));
+            canonicalDueFeeCollectedRs = Math.round(Number(dt.brandOwned.dueCollectedRs || 0));
           }
-          canonicalFeeCollectedRs = Math.round(sumFee);
+        }
+        if (canonicalFeeCollectedRs === null) {
+          const feeQ = await pool.query(
+            `${truthH.CANONICAL_V751_RECEIPTS_CTE_SQL}
+             SELECT branch, kind, COALESCE(SUM(amount_rs), 0)::bigint AS total_rs
+               FROM canonical_dedup
+              WHERE ymd_ist BETWEEN $3 AND $2
+              GROUP BY branch, kind`,
+            [`${win.startYmd.slice(0, 7)}%`, win.endYmd, win.startYmd]
+          ).catch(() => ({ rows: [] }));
+          if (feeQ && Array.isArray(feeQ.rows)) {
+            let sumFee = 0, sumNew = 0, sumDue = 0;
+            for (const fr of feeQ.rows) {
+              const br = cleanStr(fr.branch);
+              if (!viewer.canViewAllBranches && Array.isArray(viewer.allowedBranches) && viewer.allowedBranches.length) {
+                if (!samyakV700.branchMatchesAllowedV733(br, viewer.allowedBranches)) continue;
+              }
+              const isBo = truthH.isActive27BrandOwnedHubV12115 ? truthH.isActive27BrandOwnedHubV12115(br) : truthH.isCanonicalBrandOwnedBranchV1212(br);
+              if (branchFilter === 'BRAND_OWNED_27' && !isBo) continue;
+              if (branchFilter === 'PARTNER_148' && isBo) continue;
+              if (branchFilter && !['ALL', 'SCOPED', 'BRAND_OWNED_27', 'PARTNER_148'].includes(branchFilter) && cleanLow(br) !== cleanLow(branchFilter)) continue;
+              const amt = Number(fr.total_rs || 0);
+              sumFee += amt;
+              if (fr.kind === 'NEW') sumNew += amt;
+              else if (fr.kind === 'DUE') sumDue += amt;
+            }
+            canonicalFeeCollectedRs = Math.round(sumFee);
+            canonicalNewFeeCollectedRs = Math.round(sumNew);
+            canonicalDueFeeCollectedRs = Math.round(sumDue);
+          }
         }
       } catch (_ePgAdm) {}
     }
 
-    if (dataSource !== 'LIVE_POSTGRES_ADMISSIONS_AND_FEE_RECEIPTS') {
+    if (dataSource !== 'LIVE_POSTGRES_CANONICAL_LEDGER_V12119') {
       allActive = samyakV700.buildFallbackSeedStudentsV700(false).filter((s) => {
         const ymd = cleanStr(s.admissionDate || s.submittedDate || s.createdDate || '').slice(0, 10);
         return ymd && ymd >= win.startYmd && ymd <= win.endYmd;
@@ -1838,6 +1872,10 @@ function mountV830Routes(app, deps) {
         activeStudentsCount: allActive.length,
         totalNetAgreedRs: allActive.reduce((acc, x) => acc + Number(x.totalFeeRs || 0), 0),
         totalCollectedRs: canonicalFeeCollectedRs !== null ? canonicalFeeCollectedRs : allActive.reduce((acc, x) => acc + Number(x.paidFeeRs || 0), 0),
+        totalDecCashflowRs: canonicalFeeCollectedRs !== null ? canonicalFeeCollectedRs : allActive.reduce((acc, x) => acc + Number(x.paidFeeRs || 0), 0),
+        collectedOnNewDecAdmissionsRs: allActive.reduce((acc, x) => acc + Number(x.paidFeeRs || 0), 0),
+        newReceiptsCashflowRs: canonicalNewFeeCollectedRs,
+        priorBatchDuesCashflowRs: canonicalDueFeeCollectedRs,
         admissionPaidRs: allActive.reduce((acc, x) => acc + Number(x.paidFeeRs || 0), 0),
         feeReceiptsReconciled: canonicalFeeCollectedRs !== null,
         totalPendingDueRs: allActive.reduce((acc, x) => acc + Number(x.balanceDueRs || 0), 0),

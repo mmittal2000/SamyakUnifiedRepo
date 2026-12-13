@@ -707,7 +707,39 @@ function mountV12115PrivacyFirewallAndKanhaRoutes(app, deps = {}) {
         hinglishReply = `Radhe Radhe! Is mahine (${monthPrefix}) abhi tak ${fmtRs(mtdRs)} collect hua hai, jo monthly target (${fmtRs(targetRs)}) ka ${pct}% hai. Target poora karne ke liye ${fmtRs(remainingRs)} aur baaki hai — 5-Horizon Trends mein daily pace dekhein!`;
         action = { label: '📈 5-Horizon Trends Dekhein', fn: 'openCmdAccountabilityTrendsV1170', tab: 'ADMIN', subTab: 'STAFF_HR' };
       }
-      // Intent 5: Pending Leads & Open Dues ("Mere pending leads / dues kitne hain?")
+      // Intent 5: Single-student Enrollment ID Canonical Fee Ledger Lookup (v12.1.19 P0 SSOT)
+      else if (/\b\d{4}\s*-\s*\d{4,6}\b/.test(question)) {
+        intent = 'STUDENT_FEE_LEDGER_LOOKUP';
+        const mEid = question.match(/\b(\d{4}\s*-\s*\d{4,6})\b/);
+        const studentLedgerV12119 = require('./samyak_v12119_canonical_student_fee_ledger_engine');
+        const normEid = studentLedgerV12119.normalizeEnrollmentIdV12119(mEid ? mEid[1] : '');
+        const ledg = (pool && normEid) ? await studentLedgerV12119.getCanonicalStudentFeeByIdV12119(pool, normEid).catch(() => null) : null;
+        if (ledg) {
+          const allowedBranch = isAllScope || (brLow && cleanLow(ledg.branch).includes(brLow));
+          if (!allowedBranch) {
+            metrics = { enrollmentId: normEid, forbidden: true };
+            hinglishReply = `Radhe Radhe! Student ${normEid} doosri branch se belong karta hai — RBAC scope ke kaaran details aapke account mein restricted hain.`;
+            action = { label: '🎓 Student 360° Dekhein', tab: 'STUDENTS', subTab: 'DIRECTORY' };
+          } else {
+            metrics = {
+              enrollmentId: ledg.enrolmentId,
+              studentName: ledg.studentName,
+              branch: ledg.branch,
+              totalFeeRs: ledg.totalFeeRs,
+              feesPaidRs: ledg.feesPaidRs,
+              balanceDueRs: ledg.balanceDueRs,
+              canonicalSource: 'v_canonical_student_fee_ledger'
+            };
+            hinglishReply = `Radhe Radhe! ${ledg.studentName} (${ledg.enrolmentId}, ${ledg.branch}) ka live Canonical Fee Ledger: Total Fee ${fmtRs(ledg.totalFeeRs)}, Paid ${fmtRs(ledg.feesPaidRs)}, Balance Due ${fmtRs(ledg.balanceDueRs)}. ${ledg.balanceDueRs === 0 ? 'Fees 100% clear hain!' : 'Due Fee Form se installment collect kar sakte hain.'}`;
+            action = { label: '🎓 Student 360° Kholein', tab: 'STUDENTS', subTab: 'DIRECTORY' };
+          }
+        } else {
+          metrics = { enrollmentId: normEid, found: false };
+          hinglishReply = `Radhe Radhe! Enrollment ID ${normEid} live canonical ledger mein nahi mila — kripya ID dobara check karein.`;
+          action = { label: '🎓 Student 360° Search Karein', tab: 'STUDENTS', subTab: 'DIRECTORY' };
+        }
+      }
+      // Intent 6: Pending Leads & Open Dues ("Mere pending leads / dues kitne hain?")
       else {
         intent = 'PENDING_LEADS_AND_DUES';
         let hotLeads = 0;
@@ -724,12 +756,12 @@ function mountV12115PrivacyFirewallAndKanhaRoutes(app, deps = {}) {
             `, [isAllScope, flags.email || '', brLow]).catch(() => ({ rows: [{}] })),
             pool.query(`
               SELECT COUNT(*)::int AS cnt,
-                     COALESCE(SUM(GREATEST(0, COALESCE(gross_booked_fee,0) - COALESCE(discount_amount,0) - COALESCE(total_paid,0))), 0)::bigint AS due_rs
-              FROM admissions
+                     COALESCE(SUM(canonical_balance_due), 0)::bigint AS due_rs
+              FROM v_canonical_student_fee_ledger
               WHERE UPPER(COALESCE(status,'ACTIVE')) NOT IN ('CANCELLED','VOID','DROPPED')
                 AND COALESCE(student_name,'') !~* '(sanity|probe|dry\\s*check|dry\\s*run)'
-                AND GREATEST(0, COALESCE(gross_booked_fee,0) - COALESCE(discount_amount,0) - COALESCE(total_paid,0)) > 0
-                AND ($1::boolean = TRUE OR ($2 <> '' AND LOWER(COALESCE(branch_code,'')) LIKE ('%' || $2 || '%')))
+                AND canonical_balance_due > 0
+                AND ($1::boolean = TRUE OR ($2 <> '' AND LOWER(COALESCE(branch_name, branch_code, '')) LIKE ('%' || $2 || '%')))
             `, [isAllScope, brLow]).catch(() => ({ rows: [{}] }))
           ]);
           hotLeads = Number((lQ.rows && lQ.rows[0] && lQ.rows[0].cnt) || 0);

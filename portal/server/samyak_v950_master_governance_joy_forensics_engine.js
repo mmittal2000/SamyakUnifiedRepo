@@ -616,23 +616,9 @@ async function ensureV950BootReconciliation(pool, deps) {
       await pool.query(`UPDATE mumbai_submitted_forms_v44 SET enrol_id = '2612-21968' WHERE sub_id = 'NEW_-147309-9444'`).catch(() => {});
       await pool.query(`DELETE FROM admissions WHERE UPPER(TRIM(enrollment_id)) = '2612-26921'`).catch(() => {});
 
-      // 6b-2. Repair exact fee & identity rows in PostgreSQL admissions for all reconciled Dec-8/9 records
-      for (const stRow of exactDec9TruthV951) {
-        if (typeof global.__SAMYAK_V913_SAFE_UPSERT_PG_ADMISSION === 'function') {
-          await global.__SAMYAK_V913_SAFE_UPSERT_PG_ADMISSION(pool, stRow, samyakV700).catch(() => {});
-        }
-        await pool.query(
-          `UPDATE admissions
-              SET student_name = $2,
-                  course_name = $3,
-                  mobile_raw = $4,
-                  gross_booked_fee = $5,
-                  discount_amount = 0,
-                  total_paid = $6
-            WHERE UPPER(TRIM(enrollment_id)) = $1`,
-          [stRow.id, stRow.n, stRow.c, stRow.m, stRow.t, stRow.p]
-        ).catch(() => {});
-      }
+      // 6b-2. v12.1.19 P0 SSOT LOCK: Retired legacy frozen Dec-8/9 `exactDec9TruthV951` admissions fee overwrite loop
+      // so live PostgreSQL `admissions` + `v_canonical_student_fee_ledger` is never reverted on boot!
+      void exactDec9TruthV951;
 
       // 6c. Associate 2603-21658 Poornima Srivastava certificate in SQL admissions & certificates
       await pool.query(`

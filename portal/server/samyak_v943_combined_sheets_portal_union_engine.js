@@ -1126,21 +1126,8 @@ async function ensureV943CombinedTruthBootSql(pool, deps = {}) {
         WHERE form_id = 'DUE_-867876-2767' AND COALESCE(submitted_by, '') ~* 'Manish Mittal'`
     ).catch(() => {});
 
-    // 4. Purge voided split admissions 2612-21161 / 2612-22651 & upsert verified student balances into PostgreSQL admissions
-    await pool.query(
-      `DELETE FROM admissions WHERE UPPER(TRIM(enrollment_id)) IN ('2612-21161', '2612-22651', '2612-21080', '2612-21509', '2612-22167', '2612-26921')`
-    ).catch(() => {});
-    if (typeof global.__SAMYAK_V913_SAFE_UPSERT_PG_ADMISSION === 'function') {
-      for (const vs of VERIFIED_COMBINED_STUDENTS_V943) {
-        await global.__SAMYAK_V913_SAFE_UPSERT_PG_ADMISSION(pool, vs, deps.samyakV700).catch(() => {});
-        if (vs.exactOverride) {
-          await pool.query(
-            `UPDATE admissions SET student_name = $2, course_name = $3, gross_booked_fee = $4, discount_amount = 0, total_paid = $5 WHERE UPPER(TRIM(enrollment_id)) = $1`,
-            [cleanStr(vs.id).toUpperCase(), vs.n, vs.c, Number(vs.t || 0), Number(vs.p || 0)]
-          ).catch(() => {});
-        }
-      }
-    }
+    // 4. v12.1.19 P0 SSOT LOCK: Retired legacy frozen-array admissions fee overwrite loop (`VERIFIED_COMBINED_STUDENTS_V943`)
+    // so live PostgreSQL `admissions` + `v_canonical_student_fee_ledger` is NEVER reverted on boot or 2.5s refresh!
   } catch (_eBoot943) {}
 }
 

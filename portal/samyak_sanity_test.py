@@ -21331,6 +21331,113 @@ class SanityRunner:
             ms_ab + ms_ab403 + ms_tr + ms_rp + ms_ka,
         )
 
+    def run_gate_138a_v12119_single_student_ssot(self):
+        """Gate 138A (v12.1.19-P0-SSOT): Single-Student Fee Ledger SSOT, 4-Screen ₹0 Parity & Brand-Owned (27) Scope."""
+        print("\n--- GATE 138A (v12.1.19-P0-SSOT): SINGLE-STUDENT FEE LEDGER SSOT & 4-SCREEN PARITY LOCK ---")
+
+        def safe_get(path):
+            try:
+                return self.http_get(path)
+            except urllib.error.HTTPError as e:
+                return e.code, {}, b"", 0.0
+
+        # 1. Release-blocking /api/health/student-fee-parity (0 drifted active 2026 students, ₹0 max diff, 403 non-admin)
+        st_p, _, b_p, ms_p = safe_get("/api/health/student-fee-parity?email=mmittal2000@gmail.com")
+        jp = json.loads(b_p.decode("utf-8", errors="replace")) if st_p == 200 else {}
+        st_p403, _, _, ms_p403 = safe_get("/api/health/student-fee-parity?email=rakhi.samyakjaipur@gmail.com")
+        chk = jp.get("checks") or {}
+        s20 = jp.get("sample20Students") or []
+        p1_ok = (
+            st_p == 200
+            and jp.get("ok") is True
+            and jp.get("driftedCount") == 0
+            and jp.get("maxRupeeDiff") == 0
+            and chk.get("pctPaidCorruptionCount") == 0
+            and chk.get("balanceFormulaDriftCount") == 0
+            and chk.get("certRowJsonDriftCount") == 0
+            and len(s20) >= 15
+            and all(bool(x.get("allZeroDiff")) for x in s20)
+            and st_p403 == 403
+        )
+        self.record(
+            "G138A-V12119-PARITY-HEALTH",
+            "Live /api/health/student-fee-parity: 0 Drifted Active 2026 Students, ₹0 Max Diff, 20-Student Sample & 403 Non-Admin",
+            p1_ok,
+            f"active2026={jp.get('active2026Count')}, certsJoined={jp.get('joined2026CertificatesCount')}, drifted={jp.get('driftedCount')}, maxDiff=₹{jp.get('maxRupeeDiff')}, pctBug={chk.get('pctPaidCorruptionCount')}, certDrift={chk.get('certRowJsonDriftCount')}, sample20={len(s20)}, nonAdmin={st_p403}",
+            ms_p + ms_p403,
+        )
+
+        # 2. Live 4-Screen Cross-Parity on 3 Real Active Students (Pooja Leuva 2604-21674, Parshwa Shah 2609-21154, Karambir Singh 2612-21005)
+        cross_ids = ["2604-21674", "2609-21154", "2612-21005"]
+        cross_ok = True
+        cross_details = []
+        tot_ms = 0.0
+        for eid in cross_ids:
+            st_l, _, b_l, m1 = safe_get(f"/api/v12119/student-fee-ledger/{eid}?email=mmittal2000@gmail.com")
+            st_s, _, b_s, m2 = safe_get(f"/api/v70/students?email=mmittal2000@gmail.com&q={eid}&lens=WE")
+            st_d, _, b_d, m3 = safe_get(f"/api/v1215/forms/due-lookup/{eid}?email=mmittal2000@gmail.com")
+            st_c, _, b_c, m4 = safe_get(f"/api/v735/certificates?email=mmittal2000@gmail.com&tab=ALL&q={eid}")
+            st_f, _, b_f, m5 = safe_get(f"/api/v735/submitted-forms?email=mmittal2000@gmail.com&window=ALL&q={eid}")
+            tot_ms += m1 + m2 + m3 + m4 + m5
+
+            jl = (json.loads(b_l.decode("utf-8", errors="replace")).get("ledger") or {}) if st_l == 200 else {}
+            js_items = (json.loads(b_s.decode("utf-8", errors="replace")).get("items") or []) if st_s == 200 else []
+            js = next((x for x in js_items if str(x.get("enrolmentId", "")).strip().upper() == eid), {})
+            jd = (json.loads(b_d.decode("utf-8", errors="replace")).get("student") or {}) if st_d == 200 else {}
+            jc_items = (json.loads(b_c.decode("utf-8", errors="replace")).get("items") or []) if st_c == 200 else []
+            jc = next((x for x in jc_items if str(x.get("enrolmentId", "")).strip().upper() == eid), None)
+            jf_items = (json.loads(b_f.decode("utf-8", errors="replace")).get("items") or []) if st_f == 200 else []
+            jf = next((x.get("canonicalLedger") for x in jf_items if str(x.get("enrolmentId", "")).strip().upper() == eid and x.get("canonicalLedger")), None)
+
+            lt, lp, ld = int(jl.get("totalFeeRs") or -1), int(jl.get("feesPaidRs") or -1), int(jl.get("balanceDueRs") if jl.get("balanceDueRs") is not None else -1)
+            ok_stu = (
+                st_l == 200 and lt > 0
+                and int(js.get("totalFeeRs") or -2) == lt and int(js.get("paidFeeRs") or -2) == lp and int(js.get("balanceDueRs") if js.get("balanceDueRs") is not None else -2) == ld
+                and int(jd.get("totalFeeRs") or -2) == lt and int(jd.get("paidFeeRs") or -2) == lp and int(jd.get("balanceDueRs") if jd.get("balanceDueRs") is not None else -2) == ld
+            )
+            if jc is not None:
+                ok_stu = ok_stu and int(jc.get("totalFeeRs") or -2) == lt and int(jc.get("paidFeeRs") or -2) == lp and int(jc.get("balanceDueRs") if jc.get("balanceDueRs") is not None else -2) == ld
+            if eid == "2604-21674":
+                ok_stu = ok_stu and jc is not None and lt == 24000 and lp == 24000 and ld == 0
+            if jf is not None:
+                ok_stu = ok_stu and int(jf.get("totalFeeRs") or -2) == lt and int(jf.get("feesPaidRs") or -2) == lp and int(jf.get("balanceDueRs") if jf.get("balanceDueRs") is not None else -2) == ld
+            if not ok_stu:
+                cross_ok = False
+            cross_details.append(f"{eid}:₹{lt}/₹{lp}/₹{ld}(cert={'Y' if jc else 'N'},sf={'Y' if jf else 'N'},ok={ok_stu})")
+        self.record(
+            "G138A-V12119-4SCREEN-CROSS-PARITY",
+            "Live 4-Screen ₹0 Parity (Ledger == Student 360° == Certificates == Due Lookup == Submitted Forms) for 3 Real Students",
+            cross_ok,
+            " | ".join(cross_details),
+            tot_ms,
+        )
+
+        # 3. Uniform Brand-Owned (27) Default Scope + Dual Dec Cashflow Parity on Student 360° == Home/Fees Sheet (₹0 Variance)
+        st_ai, _, b_ai, ms_ai = safe_get("/api/v83/admissions-intel?email=mmittal2000@gmail.com&period=currentMonth")
+        st_par, _, b_par, ms_par = safe_get("/api/health/parity")
+        st_ui, _, b_ui, ms_ui = safe_get("/portal-cdn/v260/samyak-v12111-subtab-isolation-polish.js?v=12111&b=12119a")
+        jai = json.loads(b_ai.decode("utf-8", errors="replace")) if st_ai == 200 else {}
+        jpar = json.loads(b_par.decode("utf-8", errors="replace")) if st_par == 200 else {}
+        ui_txt = b_ui.decode("utf-8", errors="replace") if st_ui == 200 else ""
+        kai = jai.get("kpis") or {}
+        home_bo_rs = int(((jpar.get("dec2026Truth") or {}).get("brandOwnedCollectedRs")) or 0)
+        s360_dec_rs = int(kai.get("totalDecCashflowRs") or 0)
+        p3_ok = (
+            st_ai == 200 and jai.get("ok") is True
+            and jai.get("branchScope") == "BRAND_OWNED_27"
+            and jai.get("dataSource") == "LIVE_POSTGRES_CANONICAL_LEDGER_V12119"
+            and kai.get("collectedOnNewDecAdmissionsRs") is not None
+            and home_bo_rs > 0 and s360_dec_rs == home_bo_rs
+            and "Brand-Owned (27)" in ui_txt and "Brand-Owned (34)" not in ui_txt
+        )
+        self.record(
+            "G138A-V12119-BO27-DUAL-DEC-CASHFLOW",
+            "Uniform Brand-Owned (27) Default Scope + Student 360° Dual Dec Cashflow == Home/Fees Sheet (₹0 Diff)",
+            p3_ok,
+            f"scope={jai.get('branchScope')}, src={jai.get('dataSource')}, newAdmColl=₹{kai.get('collectedOnNewDecAdmissionsRs')}, s360DecCashflow=₹{s360_dec_rs}, homeBo=₹{home_bo_rs}, diff=₹{abs(s360_dec_rs - home_bo_rs)}",
+            ms_ai + ms_par + ms_ui,
+        )
+
     def print_summary_and_exit(self):
         total = len(self.results)
         passed = sum(1 for r in self.results if r["ok"])
@@ -21410,10 +21517,11 @@ def main():
     ap.add_argument("--gate135-only", action="store_true", help="Run Gate 135 (v12.1.16 Delete-First OS, Real P&L/Staff/Rules, Forms/Cash-to-HO/Reset, 1-Page PDF & Kanha) live checks only")
     ap.add_argument("--gate136-only", action="store_true", help="Run Gate 136 (v12.1.17 Delete-First UI: Kanha 3D/Audio Mutex, Student 360/Brain Parity, v23.0 Courses, MM Gallery, Forms & HR/Kiosk) live checks only")
     ap.add_argument("--gate137-only", action="store_true", help="Run Gate 137 (v12.1.18 Green Benchmark Bar, Academic QA, CMD Staff ROI, Coach, Anti-Bluff, 5-Horizon Trends & Kanha Hinglish) live checks only")
+    ap.add_argument("--gate138a-only", action="store_true", help="Run Gate 138A (v12.1.19-P0-SSOT Single-Student Fee Ledger SSOT, 4-Screen ₹0 Parity & Brand-Owned 27 Scope) live checks only")
     args = ap.parse_args()
 
     run_local = args.local or args.all
-    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate93_only) and (not args.gate94_only) and (not args.gate95_only) and (not args.gate96_only) and (not args.gate97_only) and (not args.gate98_only) and (not args.gate99_only) and (not args.gate102_only) and (not args.gate102b_only) and (not args.gate102c_only) and (not args.gate103b_only) and (not args.gate104_only) and (not args.gate104b_only) and (not args.gate105_only) and (not args.gate106_only) and (not args.gate108_only) and (not args.gate109_only) and (not args.gate110_only) and (not args.gate111_only) and (not args.gate112_only) and (not args.gate114_only) and (not args.gate115_only) and (not args.gate116_only) and (not args.gate118_only) and (not args.gate119_only) and (not args.gate120_only) and (not args.gate121_only) and (not args.gate122_only) and (not args.gate123_only) and (not args.gate124_only) and (not args.gate125_only) and (not args.gate126_only) and (not args.gate127_only) and (not args.gate128_only) and (not args.gate129_only) and (not args.gate130_only) and (not args.gate131_only) and (not args.gate132_only) and (not args.gate133_only) and (not args.gate134_only) and (not args.gate135_only) and (not args.gate136_only) and (not args.gate137_only)
+    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate93_only) and (not args.gate94_only) and (not args.gate95_only) and (not args.gate96_only) and (not args.gate97_only) and (not args.gate98_only) and (not args.gate99_only) and (not args.gate102_only) and (not args.gate102b_only) and (not args.gate102c_only) and (not args.gate103b_only) and (not args.gate104_only) and (not args.gate104b_only) and (not args.gate105_only) and (not args.gate106_only) and (not args.gate108_only) and (not args.gate109_only) and (not args.gate110_only) and (not args.gate111_only) and (not args.gate112_only) and (not args.gate114_only) and (not args.gate115_only) and (not args.gate116_only) and (not args.gate118_only) and (not args.gate119_only) and (not args.gate120_only) and (not args.gate121_only) and (not args.gate122_only) and (not args.gate123_only) and (not args.gate124_only) and (not args.gate125_only) and (not args.gate126_only) and (not args.gate127_only) and (not args.gate128_only) and (not args.gate129_only) and (not args.gate130_only) and (not args.gate131_only) and (not args.gate132_only) and (not args.gate133_only) and (not args.gate134_only) and (not args.gate135_only) and (not args.gate136_only) and (not args.gate137_only) and (not args.gate138a_only)
 
     runner = SanityRunner(base_url=args.url, work_dir=args.dir, fail_fast=args.fail_fast, max_request_timeout_s=args.max_timeout, parallel_workers=args.workers)
     if run_local:
@@ -21514,6 +21622,8 @@ def main():
         runner.run_gate_136_v12117_deletefirst_ui_courses_hr()
     elif args.gate137_only:
         runner.run_gate_137_v12118_benchmark_qa_antibluff_kanha()
+    elif args.gate138a_only:
+        runner.run_gate_138a_v12119_single_student_ssot()
     elif run_live:
         runner.run_live_checks(save_baseline=args.save_baseline, check_baseline=args.check_baseline)
     runner.print_summary_and_exit()

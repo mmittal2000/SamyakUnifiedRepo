@@ -542,11 +542,8 @@ async function purgeAllSanityProbesEverywhereV800(pool, deps = {}) {
         sqlPurged += Number(res.rowCount || 0);
       } catch (_eSql) {}
     }
-    // Also persist healed Raj Runwal 2611-21178 (₹2,500 paid / ₹0 due) & Ragini Mishra 2611-21621 (₹3,000 gross / ₹1,500 paid) in PostgreSQL admissions!
+    // v12.1.19 P0 SSOT LOCK: Retired hardcoded Dec-7 admissions fee overwrites (2611-21178/2611-21379/2611-21621) so live canonical ledger is never reverted!
     try {
-      await pool.query(`UPDATE admissions SET total_paid = 2500, gross_booked_fee = 2500, discount_amount = 0 WHERE UPPER(TRIM(enrollment_id)) = '2611-21178'`);
-      await pool.query(`UPDATE admissions SET total_paid = 5000, gross_booked_fee = 5000, discount_amount = 0 WHERE UPPER(TRIM(enrollment_id)) = '2611-21379'`);
-      await pool.query(`UPDATE admissions SET gross_booked_fee = 3000, discount_amount = 0, total_paid = 1500 WHERE UPPER(TRIM(enrollment_id)) = '2611-21621'`);
       await pool.query(`UPDATE samyak_variables_v770 SET value = '2026-12-08 20:00:59', updated_ist = '2026-12-07 18:15:00' WHERE var_id = 'RULE_PAST_FORMS_AMNESTY_UNTIL_IST'`).catch(() => {});
     } catch (_eHeal) {}
   }

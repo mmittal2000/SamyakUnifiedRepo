@@ -535,28 +535,24 @@ async function buildRoleBriefV1110(pool, actor) {
           totalRev = boMtdCollectedRs + frMtdCollectedRs + Number(pgT.brandOwned.corporateOfficeRs || 0);
           totalContrib = boMtdCollectedRs;
         }
-        // Real scoped active 2026 Brand-Owned open installment dues (uses canonical branch_code column)
+        // v12.1.19 P0 SSOT: Real scoped active 2026 Brand-Owned (27 Hubs) open installment dues from `v_canonical_student_fee_ledger`
         const yr4 = upToYmd.slice(0, 4);
         const yr2 = yr4.slice(2, 4);
         const boDueQ = await pool.query(`
-          SELECT COALESCE(NULLIF(TRIM(branch_code), ''), '') AS branch_key,
+          SELECT COALESCE(NULLIF(TRIM(branch_name), ''), branch_code, '') AS branch_key,
                  COUNT(*)::int AS cnt,
-                 COALESCE(SUM(GREATEST(0, COALESCE(gross_booked_fee,0) - COALESCE(discount_amount,0) - COALESCE(total_paid,0))), 0)::bigint AS due_rs
-            FROM admissions
+                 COALESCE(SUM(canonical_balance_due), 0)::bigint AS due_rs
+            FROM v_canonical_student_fee_ledger
            WHERE UPPER(COALESCE(status, 'ACTIVE')) NOT IN ('CANCELLED', 'VOID', 'DROPPED', 'DELETED')
              AND COALESCE(student_name, '') !~* '(sanity|probe|dry\\s*check|dry\\s*run|auto\\s*probe)'
-             AND (
-               COALESCE(enrollment_id, '') LIKE ($2 || '%')
-               OR COALESCE(admission_date::text, '') LIKE ('%' || $1 || '%')
-               OR created_at >= ($1 || '-01-01')::timestamptz
-             )
-             AND GREATEST(0, COALESCE(gross_booked_fee,0) - COALESCE(discount_amount,0) - COALESCE(total_paid,0)) > 0
+             AND COALESCE(enrollment_id, '') LIKE ($1 || '%')
+             AND canonical_balance_due > 0
            GROUP BY 1
-        `, [yr4, yr2]).catch(() => ({ rows: [] }));
+        `, [yr2]).catch(() => ({ rows: [] }));
         let boDueSum = 0;
         let boDueCnt = 0;
         for (const r of (boDueQ.rows || [])) {
-          if (truthH.isCanonicalBrandOwnedBranchV1212(r.branch_key)) {
+          if (truthH.isActive27BrandOwnedHubV12115 ? truthH.isActive27BrandOwnedHubV12115(r.branch_key) : truthH.isCanonicalBrandOwnedBranchV1212(r.branch_key)) {
             boDueSum += Number(r.due_rs || 0);
             boDueCnt += Number(r.cnt || 0);
           }

@@ -947,25 +947,9 @@ async function saveAttachmentDataUrlV760(pool, { formId, formType, enrolmentId, 
 }
 
 async function repair46kAndMdrFeesInPgOnBootV760(pool) {
-  if (!pool) return;
-  try {
-    // Upsert critical historical & MDR-healed records (Dhruv Saboo 2011-21022, Sita Ram Yogi 2609-22018, Neha Lakhera 2609-22195, Prince Shukla 2612-21112, Dec 6-7 admissions) directly into admissions table!
-    const keyIds = ['2011-21022', '2609-22018', '2609-22195', '2611-21598', '2610-21266', '2610-21136', '2611-21586', '2612-21081', '2611-21266', '2612-21112', '2612-21151', '2612-21152', '2612-21153', '2612-21154'];
-    for (const eid of keyIds) {
-      const hit = ALL_46K_BY_ID_V760.get(cleanLow(eid));
-      if (!hit) continue;
-      await pool.query(
-        `UPDATE admissions
-            SET gross_booked_fee = $2,
-                discount_amount = 0,
-                total_paid = $3,
-                mobile_raw = CASE WHEN $4 <> '' THEN $4 ELSE mobile_raw END,
-                course_name = CASE WHEN $5 <> '' THEN $5 ELSE course_name END
-          WHERE UPPER(TRIM(enrollment_id)) = UPPER(TRIM($1))`,
-        [hit.enrolmentId, hit.totalFeeRs, hit.paidFeeRs, hit.mobile, hit.course]
-      ).catch(() => {});
-    }
-  } catch (_e) {}
+  // v12.1.19 P0 SSOT LOCK: Retired legacy frozen-JSON fee overwrite on boot so live canonical `admissions` + `v_canonical_student_fee_ledger` is never reverted to stale Dec-7 JSON!
+  void pool;
+  return;
 }
 
 function mountV760Routes(app, getPool, deps = {}) {
@@ -1265,13 +1249,35 @@ function mountV760Routes(app, getPool, deps = {}) {
               if (st) { st.p = numV; st.d = Math.max(0, Number(st.t || 0) - st.p); }
               if (st46) { st46.paidFeeRs = numV; st46.balanceDueRs = Math.max(0, Number(st46.totalFeeRs || 0) - numV); }
               if (pool) {
-                await pool.query(`UPDATE admissions SET total_paid = $2 WHERE UPPER(TRIM(enrollment_id)) = $1`, [cleanStr(hit.enrolmentId).toUpperCase(), numV]).catch(() => {});
+                const studentLedgerV12119 = require('./samyak_v12119_canonical_student_fee_ledger_engine');
+                await studentLedgerV12119.reconcileAndWriteThroughStudentFeeV12119(pool, {
+                  actionType: 'FEE_CORRECTION',
+                  enrolmentId: hit.enrolmentId,
+                  studentName: hit.studentName,
+                  branch: hit.branch,
+                  newPaidRs: numV,
+                  receiptRef: hit.requestId,
+                  sourceSurface: 'V760_CORRECTION_APPROVED',
+                  actorEmail: viewer.email || 'cmd',
+                  reason: `Approved Paid Fee Correction (${hit.fieldLabel}): ${hit.oldValue} -> ${numV}`
+                }).catch(() => {});
               }
             } else if (flLow.includes('total')) {
               if (st) { st.t = numV; st.d = Math.max(0, st.t - Number(st.p || 0)); }
               if (st46) { st46.totalFeeRs = numV; st46.balanceDueRs = Math.max(0, numV - Number(st46.paidFeeRs || 0)); }
               if (pool) {
-                await pool.query(`UPDATE admissions SET gross_booked_fee = $2, discount_amount = 0 WHERE UPPER(TRIM(enrollment_id)) = $1`, [cleanStr(hit.enrolmentId).toUpperCase(), numV]).catch(() => {});
+                const studentLedgerV12119 = require('./samyak_v12119_canonical_student_fee_ledger_engine');
+                await studentLedgerV12119.reconcileAndWriteThroughStudentFeeV12119(pool, {
+                  actionType: 'FEE_CORRECTION',
+                  enrolmentId: hit.enrolmentId,
+                  studentName: hit.studentName,
+                  branch: hit.branch,
+                  newTotalFeeRs: numV,
+                  receiptRef: hit.requestId,
+                  sourceSurface: 'V760_CORRECTION_APPROVED',
+                  actorEmail: viewer.email || 'cmd',
+                  reason: `Approved Total Fee Correction (${hit.fieldLabel}): ${hit.oldValue} -> ${numV}`
+                }).catch(() => {});
               }
             }
           } else if (flLow.includes('name') && !flLow.includes('father') && !flLow.includes('course')) {

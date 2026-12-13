@@ -36,7 +36,7 @@ assert(v982Js.includes("ch.getAttribute('data-v12111-active') === '1'"), 'v982 A
 console.log('  [PASS] 1. Strict Single-Workspace Isolation (5-Stacked-Tabs Bug fixed)');
 
 // 2. 1-2 Screen Sub-Tab Pill Bar across HOME, LEADS, STUDENTS, ADMIN + Forms Active Highlight
-for (const lbl of ['⚡ Executive Pulse', '🏢 Brand-Owned (34)', '🤝 Franchise & All-India', '🛡️ Actions & Risk Shield', '📥 Live Pipeline', '📊 Funnel & KPIs', '📞 Follow-Up & SLA', '🎓 Student 360°', '💰 Fees & Receipts', '📅 Attendance & Batches', '🏅 Certificates & Placements', '🧩 Module Access', '🎫 Tickets & Helpdesk', '👥 Staff & Roles', '⚙️ System & Parity']) {
+for (const lbl of ['⚡ Executive Pulse', '🏢 Brand-Owned (27)', '🤝 Franchise & All-India', '🛡️ Actions & Risk Shield', '📥 Live Pipeline', '📊 Funnel & KPIs', '📞 Follow-Up & SLA', '🎓 Student 360°', '💰 Fees & Receipts', '📅 Attendance & Batches', '🏅 Certificates & Placements', '🧩 Module Access', '🎫 Tickets & Helpdesk', '👥 Staff & Roles', '⚙️ System & Parity']) {
   assert(subTabJs.includes(lbl), `Missing required sub-tab label: ${lbl}`);
 }
 assert(appleJs.includes('isFormsActive960') && v910Js.includes('isFormsActive910'), 'Forms top pill must highlight cleanly when Forms is active');

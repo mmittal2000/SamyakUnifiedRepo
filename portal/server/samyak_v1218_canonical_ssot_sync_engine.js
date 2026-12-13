@@ -20,6 +20,7 @@
  */
 
 const truthHelperV1212 = require('./samyak_v1212_brand_owned_truth_helper');
+const studentLedgerV12119 = require('./samyak_v12119_canonical_student_fee_ledger_engine');
 
 const CANONICAL_TABLES_V1218 = Object.freeze({
   students: 'admissions',
@@ -151,6 +152,10 @@ function projectCanonicalCertRowV1218(pgRow) {
   const attemptNo = Math.max(1, Number(rj.attemptNo || rj.attempt_no || 1) || 1);
   const feeRequiredRs = attemptNo <= 2 ? 0 : 500; // Strictly v12.1.5: ₹0 1st issue, ₹0 1st correction, ₹500 2nd+
   const verifyUrl = cleanStr(rj.verifyUrl) || `https://samyakinfotech.com/verify?cert=${encodeURIComponent(enrolmentId || certUid)}`;
+  const hasJoinedLedger = pgRow && pgRow.canonical_total_fee != null;
+  const totalFeeRs = hasJoinedLedger ? Math.max(0, Math.round(Number(pgRow.canonical_total_fee || 0))) : Math.max(0, Math.round(Number(rj.totalFee || rj.totalFeeRs || 0)));
+  const paidFeeRs = hasJoinedLedger ? Math.max(0, Math.round(Number(pgRow.canonical_fees_paid || 0))) : Math.max(0, Math.round(Number(rj.paidFee || rj.feesPaid || rj.paidFeeRs || 0)));
+  const balanceDueRs = hasJoinedLedger ? Math.max(0, Math.round(Number(pgRow.canonical_balance_due || 0))) : Math.max(0, totalFeeRs - paidFeeRs);
 
   return {
     certUid,
@@ -170,6 +175,12 @@ function projectCanonicalCertRowV1218(pgRow) {
     studentEmail: cleanStr(rj.email || rj.studentEmail || ''),
     mobile: cleanStr(rj.mobile || ''),
     faculty: cleanStr(rj.faculty || ''),
+    totalFeeRs,
+    paidFeeRs,
+    feesPaidRs: paidFeeRs,
+    balanceDueRs,
+    feeClear: balanceDueRs <= 0,
+    canonicalLedgerJoined: hasJoinedLedger,
     whatToDo: whatToDo || (isBranchApproved ? 'BranchApproved' : (isIssued ? 'PrintOK' : 'PendingBranchApproval')),
     checkVal: checkVal || (isBranchApproved || isIssued ? 'Verified' : ''),
     queueStage,
@@ -216,14 +227,28 @@ async function queryCanonicalCertificatesV1218(pool, opts = {}) {
     whereParts.push(`sheet_key = $${params.length}`);
   }
   const whereSql = whereParts.length ? `WHERE ${whereParts.join(' AND ')}` : '';
-  const { rows } = await pool.query(
-    `SELECT cert_uid, sheet_key, row_number, queue_stage, age_bucket, enrollment_id,
-            full_name, cert_course, branch, branch_canon, is_brand_owned, submit_ms, search_hay, row_json, updated_at
-     FROM mumbai_certificates_v34
-     ${whereSql}
-     ORDER BY row_number DESC, submit_ms DESC`,
+  const normExprC = studentLedgerV12119.sqlNormEnrollmentExprV12119('c.enrollment_id');
+  let queryRes = await pool.query(
+    `SELECT c.cert_uid, c.sheet_key, c.row_number, c.queue_stage, c.age_bucket, c.enrollment_id,
+            c.full_name, c.cert_course, c.branch, c.branch_canon, c.is_brand_owned, c.submit_ms, c.search_hay, c.row_json, c.updated_at,
+            l.canonical_total_fee, l.canonical_fees_paid, l.canonical_balance_due
+     FROM mumbai_certificates_v34 c
+     LEFT JOIN v_canonical_student_fee_ledger l ON l.norm_enrollment_id = ${normExprC}
+     ${whereSql.replace(/\bsheet_key\b/g, 'c.sheet_key')}
+     ORDER BY c.row_number DESC, c.submit_ms DESC`,
     params
-  );
+  ).catch(() => ({ rows: [] }));
+  if (!queryRes || !Array.isArray(queryRes.rows) || queryRes.rows.length === 0) {
+    queryRes = await pool.query(
+      `SELECT cert_uid, sheet_key, row_number, queue_stage, age_bucket, enrollment_id,
+              full_name, cert_course, branch, branch_canon, is_brand_owned, submit_ms, search_hay, row_json, updated_at
+       FROM mumbai_certificates_v34
+       ${whereSql}
+       ORDER BY row_number DESC, submit_ms DESC`,
+      params
+    );
+  }
+  const rows = (queryRes && queryRes.rows) || [];
 
   let certs = rows.map(projectCanonicalCertRowV1218);
 
@@ -267,12 +292,20 @@ async function queryCanonicalCertificatesV1218(pool, opts = {}) {
   else if (tab === 'ADMIN_QUEUE' || tab === 'BRANCH_APPROVED' || tab === 'READY_TO_ISSUE') poolItems = branchApprovedHqReadyCerts;
   else if (tab === 'HELD' || tab === 'HOLD') poolItems = heldCerts;
 
-  if (branchFilter && branchFilter !== 'ALL') {
-    const bfNorm = normBranchCanonV1218(branchFilter);
-    poolItems = poolItems.filter((c) => {
-      const bc = normBranchCanonV1218(c.branch);
-      return bc === bfNorm || bc.includes(bfNorm) || bfNorm.includes(bc);
-    });
+  const isExplicitEnrolSearch12119 = /^\d{4}\s*-\s*\d{4,6}$/.test(qRaw);
+  if (branchFilter && branchFilter !== 'ALL' && !isExplicitEnrolSearch12119) {
+    const bfUp = branchFilter.toUpperCase();
+    if (bfUp === 'BRAND_OWNED_27' || bfUp === 'BRAND_OWNED') {
+      poolItems = poolItems.filter((c) => truthHelperV1212.isCanonicalBrandOwnedBranchV1212(c.branch));
+    } else if (bfUp === 'PARTNER_148' || bfUp === 'PARTNER') {
+      poolItems = poolItems.filter((c) => !truthHelperV1212.isCanonicalBrandOwnedBranchV1212(c.branch));
+    } else {
+      const bfNorm = normBranchCanonV1218(branchFilter);
+      poolItems = poolItems.filter((c) => {
+        const bc = normBranchCanonV1218(c.branch);
+        return bc === bfNorm || bc.includes(bfNorm) || bfNorm.includes(bc);
+      });
+    }
   }
 
   if (qRaw) {
@@ -551,11 +584,26 @@ async function pushCanonicalWriteThroughToGasV1218(pool, domain, entityId, paylo
     SYNC_RUNTIME_STATE_V1218.writeThroughQueuedRetry++;
     if (pool && typeof pool.query === 'function') {
       await pool.query(
-        `INSERT INTO samyak_sheets_sync_outbox_v800 (outbox_id, form_id, form_type, target_tab, payload_json, status, attempts, last_error, created_at, updated_at)
-         VALUES ($1, $2, $3, $4, $5::jsonb, 'QUEUED', 0, $6, NOW(), NOW())
-         ON CONFLICT (outbox_id) DO UPDATE SET status = 'QUEUED', last_error = EXCLUDED.last_error, updated_at = NOW()`,
-        [`WT1218-${domain}-${entityId}-${Date.now()}`, entityId, domain, domain === 'CERTIFICATE' ? 'Smyk Certificate' : domain, JSON.stringify(payload), String(err.message || err).slice(0, 300)]
-      ).catch(() => {});
+        `INSERT INTO samyak_sheets_sync_outbox_v800
+           (sync_id, source_type, form_id, form_type, enrolment_id, student_or_title, branch, amount_rs, target_workbook, target_tab, gas_fn_name, normalized_payload_json, sync_status, attempts, last_error, created_at, updated_at)
+         VALUES ($1, 'CANONICAL_WT_V1218', $2, $3, $4, $5, $6, $7, $8, $9, 'upsertCanonicalFromPortalV335', $10::jsonb, 'QUEUED', 0, $11, NOW(), NOW())
+         ON CONFLICT (sync_id) DO UPDATE SET sync_status = 'QUEUED', last_error = EXCLUDED.last_error, updated_at = NOW()`,
+        [
+          `WT1218-${domain}-${entityId}-${Date.now()}`,
+          entityId,
+          domain,
+          cleanStr((payload && (payload.enrollmentId || payload.enrolmentId)) || ''),
+          cleanStr((payload && (payload.studentName || payload.fullName)) || entityId),
+          cleanStr((payload && payload.branch) || ''),
+          Number((payload && (payload.amountRs || payload.feesPaidRs)) || 0),
+          domain === 'CERTIFICATE' ? 'Samyak Certificates' : 'Admissions-2026',
+          domain === 'CERTIFICATE' ? 'Smyk Certificate' : domain,
+          JSON.stringify(payload || {}),
+          String(err.message || err).slice(0, 300)
+        ]
+      ).catch((eOut) => {
+        console.error('[v12.1.18 OUTBOX_WRITE_ERR]', entityId, eOut && eOut.message);
+      });
     }
     return { status: 'QUEUED_FOR_RETRY', ok: false, warning: `Sheet write-through queued for retry (${String(err.message || err).slice(0, 80)})` };
   }
@@ -641,7 +689,7 @@ async function computeLiveParityWatchdogV1218(pool) {
     pool.query(`SELECT COUNT(*)::int AS c FROM financial_ledger_immutable`).catch(() => ({ rows: [{ c: 0 }] })),
     pool.query(`SELECT cert_uid, queue_stage, enrollment_id, full_name, branch, cert_course, row_json->>'whatToDo' AS what_to_do, row_json->>'checkVal' AS check_val, updated_at FROM mumbai_certificates_v34 WHERE UPPER(TRIM(enrollment_id)) = '2604-21674' AND sheet_key = 'SMYK' ORDER BY row_number DESC LIMIT 1`),
     pool.query(`SELECT enrollment_id, student_name, net_payable_fee::numeric AS net_fee, total_paid::numeric AS paid, balance_due::numeric AS due FROM admissions WHERE UPPER(TRIM(enrollment_id)) = '2604-21674' LIMIT 1`),
-    pool.query(`SELECT status, COUNT(*)::int AS c FROM samyak_sheets_sync_outbox_v800 GROUP BY 1`).catch(() => ({ rows: [] })),
+    pool.query(`SELECT sync_status AS status, COUNT(*)::int AS c FROM samyak_sheets_sync_outbox_v800 GROUP BY 1`).catch(() => ({ rows: [] })),
     truthHelperV1212.queryDirectPostgresDashboardTruthV1212(pool, { monthYm: '2026-12' }).catch(() => ({ ok: false }))
   ]);
 
