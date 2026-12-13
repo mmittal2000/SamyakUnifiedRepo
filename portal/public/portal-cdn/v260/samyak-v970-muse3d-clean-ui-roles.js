@@ -1124,13 +1124,49 @@
     const activeTab = String((window.STATE && window.STATE.activeTab) || '').toUpperCase();
 
     const addPill = (id, label, onClickFn) => {
-      if (document.getElementById(id)) return;
+      if (tray.querySelector('#' + id) || document.getElementById(id)) return;
+      const morePopover = tray.querySelector('.smyk1135-more-popover') || tray.querySelector('.smyk835-more-pop');
+      const primaryCount = tray.querySelectorAll(':scope > .smyk700-subtab-btn:not(.smyk835-more-btn)').length;
       const b = document.createElement('button');
       b.type = 'button';
       b.id = id;
-      b.className = 'smyk700-subtab-btn';
       b.innerHTML = label;
       b.onclick = onClickFn;
+      // v11.1.0: Keep main subtab bar strictly <= 4 primary pills; route secondary items into More ▾ popover
+      if (morePopover || primaryCount >= 4) {
+        b.className = 'smyk835-more-item';
+        b.setAttribute('data-v1110-in-more', '1');
+        if (morePopover) {
+          morePopover.appendChild(b);
+          const moreBtn = tray.querySelector('.smyk835-more-btn');
+          if (moreBtn) {
+            const cnt = morePopover.querySelectorAll('button').length;
+            moreBtn.innerHTML = 'More (' + cnt + ') ▾';
+          }
+          return;
+        }
+        // Build a compact More ▾ wrap cleanly if this tray didn't have one yet
+        const wrap = document.createElement('div');
+        wrap.className = 'smyk835-more-wrap smyk1135-more-wrap';
+        wrap.style.position = 'relative';
+        const mBtn = document.createElement('button');
+        mBtn.type = 'button';
+        mBtn.className = 'smyk700-subtab-btn smyk835-more-btn';
+        mBtn.innerHTML = 'More (1) ▾';
+        const pop = document.createElement('div');
+        pop.className = 'smyk835-more-pop smyk1135-more-popover';
+        pop.style.display = 'none';
+        mBtn.onclick = (ev) => {
+          ev.stopPropagation();
+          pop.style.display = pop.style.display === 'none' ? 'flex' : 'none';
+        };
+        pop.appendChild(b);
+        wrap.appendChild(mBtn);
+        wrap.appendChild(pop);
+        tray.appendChild(wrap);
+        return;
+      }
+      b.className = 'smyk700-subtab-btn';
       tray.appendChild(b);
     };
 

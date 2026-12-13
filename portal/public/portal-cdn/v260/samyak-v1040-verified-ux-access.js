@@ -288,7 +288,7 @@
             <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
               <div>
                 <div style="font-size:13.5px;font-weight:900;color:#0f172a;">🤝 Franchise B2B Investor Conversion &amp; Territory Expansion Intel <span style="font-size:11px;color:#1e40af;background:#dbeafe;padding:2px 8px;border-radius:999px;margin-left:6px;">📞 ${esc1040(f.helplinesLocked)}</span></div>
-                <div style="font-size:11.5px;color:#475569;margin-top:2px;">Top High-Intent Cities: <strong>${(f.topExpansionCities || []).slice(0, 5).map(c => `${esc1040(c.city)} (${c.highIntent} hot)`).join(' · ')}</strong></div>
+                <div style="font-size:11.5px;color:#475569;margin-top:2px;">Top High-Intent Cities: <strong>${(f.topExpansionCities || []).filter(c => c && c.city && !/^(unknown|test|city\s*not\s*available|not\s*available|n\/?a|none|null|nil|unspecified|-|—)$/i.test(String(c.city).trim())).slice(0, 5).map(c => `${esc1040(c.city)} (${c.highIntent} hot)`).join(' · ') || 'Evaluating Expansion Cities'}</strong></div>
               </div>
             </div>
             <div class="smyk1040-kpi-grid">
@@ -1116,15 +1116,11 @@
   };
 
   function injectGuidedHelpLauncherPillV1042() {
-    if (document.getElementById('smyk1042-guided-coach-pill')) return;
-    if (!document.body) return;
-    var btn = document.createElement('button');
-    btn.id = 'smyk1042-guided-coach-pill';
-    btn.type = 'button';
-    btn.onclick = function () { window.smyk1042OpenAllBranchesGuidedHelpModal(); };
-    btn.style.cssText = 'position:fixed;bottom:18px;left:18px;z-index:99990;padding:8px 13px;border-radius:999px;border:1px solid rgba(79,70,229,0.28);background:linear-gradient(135deg,#0f172a,#312e81);color:#ffffff;font-size:12px;font-weight:700;box-shadow:0 8px 20px rgba(15,23,42,0.22);cursor:pointer;display:flex;align-items:center;gap:6px;';
-    btn.innerHTML = '<span>🧭</span><span>Branch Guided Help & DM #1</span>';
-    document.body.appendChild(btn);
+    // v11.1.0: Removed fixed bottom-left floating pill so it never overlaps Franchise
+    // "Network Branch Status Studio" or other workspace cards.
+    // Guided Help remains 1-click accessible via window.smyk1042OpenAllBranchesGuidedHelpModal() inside Help / Menu ▾.
+    var stale = document.getElementById('smyk1042-guided-coach-pill');
+    if (stale) stale.remove();
   }
 
   if (document.readyState === 'loading') {

@@ -310,7 +310,10 @@
     }
 
     var existing = mountedPanels.get(viewKey);
-    if (existing && existing.el && existing.el.parentNode === stageEl && !forceFresh && (existing.el.innerHTML || '').trim().length > 0) {
+    var existingHtml = (existing && existing.el && existing.el.innerHTML) ? String(existing.el.innerHTML) : '';
+    var stuckOnLoading = existingHtml.indexOf('Loading unified workspace') !== -1 ||
+      existingHtml.indexOf('data-v1137-loading="1"') !== -1;
+    if (existing && existing.el && existing.el.parentNode === stageEl && !forceFresh && !stuckOnLoading && existingHtml.trim().length > 0) {
       existing.el.style.display = 'block';
       existing.el.removeAttribute('aria-hidden');
       var t1 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();

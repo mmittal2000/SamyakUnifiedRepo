@@ -19582,6 +19582,84 @@ class SanityRunner:
             ms_m,
         )
 
+    def run_gate_112_v1110_samyak_brain(self):
+        print("\n=== GATE 112: v11.1.0 Samyak Brain (4 PG Materialized Views, Role 3+3 Brief, Muse Q&A & Live UI Fixes) ===")
+
+        # 112.1 All 4 PostgreSQL Materialized Views live & populated
+        st_s, _, b_s, ms_s = self.http_get("/api/v1110/brain/status")
+        sj = json.loads(b_s.decode("utf-8", errors="ignore")) if (st_s == 200 and b_s) else {}
+        mv_ok = (
+            st_s == 200
+            and sj.get("ok") is True
+            and int(sj.get("livePgMatviewCount") or 0) == 4
+            and int(sj.get("queryMs") or 9999) < 2000
+        )
+        self.record(
+            "G112-V1110-SAMYAK-BRAIN",
+            "All 4 PostgreSQL Materialized Views Live & Indexed in pg_matviews",
+            mv_ok,
+            f"status={st_s}, liveMVs={sj.get('livePgMatviewCount')}/4, serverQueryMs={sj.get('queryMs')}ms",
+            ms_s,
+        )
+
+        # 112.2 Role-Tailored 3 Numbers + 3 Actions & Strict RBAC Lock (Counselor/Partner=403 on mv_staff_seriousness_360)
+        st_bc, _, b_bc, ms_bc = self.http_get("/api/v1110/brain/role-brief?email=mmittal2000@gmail.com&realEmail=mmittal2000@gmail.com")
+        bc_j = json.loads(b_bc.decode("utf-8", errors="ignore")) if (st_bc == 200 and b_bc) else {}
+        st_bp, _, b_bp, _ = self.http_get("/api/v1110/brain/role-brief?email=shital.shailendraw@gmail.com&realEmail=shital.shailendraw@gmail.com")
+        bp_raw = b_bp.decode("utf-8", errors="ignore") if (st_bp == 200 and b_bp) else ""
+        bp_j = json.loads(bp_raw) if bp_raw else {}
+        try:
+            st_403_c, _, _, _ = self.http_get("/api/v1110/brain/mv/mv_staff_seriousness_360?email=gangwalkarishma59@gmail.com&realEmail=gangwalkarishma59@gmail.com")
+        except urllib.error.HTTPError as e403:
+            st_403_c = e403.code
+        try:
+            st_403_p, _, _, _ = self.http_get("/api/v1110/brain/mv/mv_staff_seriousness_360?email=shital.shailendraw@gmail.com&realEmail=shital.shailendraw@gmail.com")
+        except urllib.error.HTTPError as e403p:
+            st_403_p = e403p.code
+        brief_ok = (
+            st_bc == 200 and len(bc_j.get("numbers") or []) == 3 and len(bc_j.get("actions") or []) == 3
+            and st_bp == 200 and len(bp_j.get("numbers") or []) == 3 and len(bp_j.get("actions") or []) == 3
+            and ("mv_staff_seriousness_360" not in bp_raw)
+            and st_403_c == 403 and st_403_p == 403
+        )
+        self.record(
+            "G112-V1110-SAMYAK-BRAIN",
+            "Role 3+3 Brief Live Across Roles & Strict 403 RBAC on mv_staff_seriousness_360",
+            brief_ok,
+            f"cmdBrief={st_bc} ({bc_j.get('queryMs')}ms), partnerBrief={st_bp}, staffMv403=({st_403_c},{st_403_p})",
+            ms_bc,
+        )
+
+        # 112.3 Muse Live Analytics Q&A + Live UI Screenshot Fixes Served on CDN
+        st_q, _, b_q, ms_q = self.http_post_json("/api/v1110/brain/muse-qa", {
+            "email": "mmittal2000@gmail.com",
+            "realEmail": "mmittal2000@gmail.com",
+            "question": "Which Jaipur branch has the highest pending dues this week?"
+        })
+        qj = json.loads(b_q.decode("utf-8", errors="ignore")) if (st_q == 200 and b_q) else {}
+        try:
+            st_q403, _, _, _ = self.http_post_json("/api/v1110/brain/muse-qa", {
+                "email": "gangwalkarishma59@gmail.com",
+                "realEmail": "gangwalkarishma59@gmail.com",
+                "question": "Show me staff anti-bluff risk score and payroll"
+            })
+        except urllib.error.HTTPError as eq403:
+            st_q403 = eq403.code
+        st_ui, _, b_ui, _ = self.http_get("/portal-cdn/v260/samyak-v1110-samyak-brain-ui.js?v=11100&b=9998")
+        st_nv, _, b_nv, _ = self.http_get("/portal-cdn/v260/samyak-v1137-instant-nav-perf.js?v=11100&b=9998")
+        ui_ok = (
+            st_q == 200 and qj.get("ok") is True and bool(qj.get("answer")) and st_q403 == 403
+            and st_ui == 200 and b"smyk1110BrainBriefStrip" in (b_ui or b"")
+            and st_nv == 200 and b"stuckOnLoading" in (b_nv or b"")
+        )
+        self.record(
+            "G112-V1110-SAMYAK-BRAIN",
+            "Muse Live Analytics Q&A (200 CMD / 403 Counselor RBAC) & Students Non-Hanging Fix Live on CDN",
+            ui_ok,
+            f"qaCmd={st_q} ({qj.get('queryMs')}ms), qaCounselor={st_q403}, brainUi={st_ui}, navFix={st_nv}",
+            ms_q,
+        )
+
     def print_summary_and_exit(self):
         total = len(self.results)
         passed = sum(1 for r in self.results if r["ok"])
@@ -19637,10 +19715,11 @@ def main():
     ap.add_argument("--gate109-only", action="store_true", help="Run Gate 109 (v11.3.8 Zero-Trust Origin Lock, Break-Glass CMD Auth & Off-Google DR) live checks only")
     ap.add_argument("--gate110-only", action="store_true", help="Run Gate 110 (v11.3.5 Full Subtab Working Audit & Role-First <=4 Declutter) live checks only")
     ap.add_argument("--gate111-only", action="store_true", help="Run Gate 111 (v11.3.6 Live-Data Rewire, Theme-Aware Pictorial Charts & v10.8.1 Muse) live checks only")
+    ap.add_argument("--gate112-only", action="store_true", help="Run Gate 112 (v11.1.0 Samyak Brain 4 PG MVs, Role 3+3 Brief, Muse Q&A & Live UI Fixes) live checks only")
     args = ap.parse_args()
 
     run_local = args.local or args.all
-    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate93_only) and (not args.gate94_only) and (not args.gate95_only) and (not args.gate96_only) and (not args.gate97_only) and (not args.gate98_only) and (not args.gate99_only) and (not args.gate102_only) and (not args.gate102b_only) and (not args.gate102c_only) and (not args.gate103b_only) and (not args.gate104_only) and (not args.gate104b_only) and (not args.gate105_only) and (not args.gate106_only) and (not args.gate108_only) and (not args.gate109_only) and (not args.gate110_only) and (not args.gate111_only)
+    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate93_only) and (not args.gate94_only) and (not args.gate95_only) and (not args.gate96_only) and (not args.gate97_only) and (not args.gate98_only) and (not args.gate99_only) and (not args.gate102_only) and (not args.gate102b_only) and (not args.gate102c_only) and (not args.gate103b_only) and (not args.gate104_only) and (not args.gate104b_only) and (not args.gate105_only) and (not args.gate106_only) and (not args.gate108_only) and (not args.gate109_only) and (not args.gate110_only) and (not args.gate111_only) and (not args.gate112_only)
 
     runner = SanityRunner(base_url=args.url, work_dir=args.dir, fail_fast=args.fail_fast, max_request_timeout_s=args.max_timeout, parallel_workers=args.workers)
     if run_local:
@@ -19693,6 +19772,8 @@ def main():
         runner.run_gate_110_v1135_subtab_declutter()
     elif args.gate111_only:
         runner.run_gate_111_v1136_live_data_charts_muse()
+    elif args.gate112_only:
+        runner.run_gate_112_v1110_samyak_brain()
     elif run_live:
         runner.run_live_checks(save_baseline=args.save_baseline, check_baseline=args.check_baseline)
     runner.print_summary_and_exit()

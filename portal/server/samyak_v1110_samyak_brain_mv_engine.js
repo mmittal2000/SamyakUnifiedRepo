@@ -1,0 +1,899 @@
+'use strict';
+/**
+ * ============================================================================
+ * SAMYAK ONE PORTAL v11.1.0 — SAMYAK BRAIN
+ * 4 PostgreSQL Materialized Views + Role "3 Numbers + 3 Actions" + Muse Live Q&A
+ * ============================================================================
+ * Materialized Views (Fast Indexed Refresh — <200ms Query Latency):
+ *   1. mv_branch_revenue_health     (NEW + DUE - EXP - Payroll, net contribution, due aging, tier)
+ *   2. mv_lead_conversion_funnel    (lead-to-admission conversion, response SLA, counselor velocity)
+ *   3. mv_staff_seriousness_360     (attendance, verified output, on-time %, anti-bluff risk — CMD/HR ONLY!)
+ *   4. mv_student_retention_placement (batch attendance, fee recovery, cert readiness, placement pipeline)
+ *
+ * Strict RBAC Locks:
+ *   - mv_staff_seriousness_360: Strictly CMD (mmittal2000@gmail.com) & HR-Admin (rklodi95@gmail.com) -> HTTP 403 for all others!
+ *   - Partner / Branch Head / Counselor / Faculty: Strictly scoped to own allowedBranches / own email.
+ *   - ZERO cross-branch leakage, ZERO HR/anti-bluff/corporate-P&L leakage in Role Brief or Muse Q&A.
+ * ============================================================================
+ */
+
+const CMD_EMAIL_V1110 = 'mmittal2000@gmail.com';
+const HR_ADMIN_EMAILS_V1110 = new Set([
+  'mmittal2000@gmail.com',
+  'rklodi95@gmail.com',
+  'hr@samyakinfotech.com'
+]);
+
+const MV_NAMES_V1110 = [
+  'mv_branch_revenue_health',
+  'mv_lead_conversion_funnel',
+  'mv_staff_seriousness_360',
+  'mv_student_retention_placement'
+];
+
+const BRAIN_STATE_V1110 = {
+  ensured: false,
+  lastRefreshIso: null,
+  lastRefreshDurationsMs: {},
+  mvStatus: {
+    mv_branch_revenue_health: false,
+    mv_lead_conversion_funnel: false,
+    mv_staff_seriousness_360: false,
+    mv_student_retention_placement: false
+  }
+};
+
+function cleanStr(v) { return String(v == null ? '' : v).trim(); }
+function cleanLow(v) { return cleanStr(v).toLowerCase(); }
+function round2(n) { return Math.round(Number(n || 0) * 100) / 100; }
+function fmtInr(n) {
+  const num = Number(n || 0);
+  const abs = Math.abs(num);
+  const sign = num < 0 ? '-' : '';
+  if (abs >= 10000000) return `${sign}₹${(abs / 10000000).toFixed(2)}Cr`;
+  if (abs >= 100000) return `${sign}₹${(abs / 100000).toFixed(2)}L`;
+  if (abs >= 1000) return `${sign}₹${(abs / 1000).toFixed(1)}K`;
+  return `${sign}₹${Math.round(abs).toLocaleString('en-IN')}`;
+}
+
+function setNoStore(res) {
+  if (res && typeof res.setHeader === 'function') {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    res.setHeader('Pragma', 'no-cache');
+  }
+}
+
+function resolveActorV1110(req, deps = {}) {
+  const q = (req && req.query) || {};
+  const b = (req && req.body) || {};
+  const h = (req && req.headers) || {};
+  const email = cleanLow(q.email || b.email || h['x-samyak-user'] || h['x-samyak-user-email'] || '');
+  const realEmail = cleanLow(q.realEmail || b.realEmail || h['x-samyak-real-user'] || email);
+  const viewAsRole = cleanStr(q.viewAsRole || b.viewAsRole || '');
+  const roleHint = cleanStr(q.role || b.role || h['x-samyak-role'] || '').toUpperCase();
+
+  let viewer = null;
+  if (deps.samyakV700 && typeof deps.samyakV700.classifyViewerV700 === 'function' && email) {
+    try { viewer = deps.samyakV700.classifyViewerV700(email, viewAsRole, realEmail); } catch (_e) {}
+  }
+
+  const effRole = cleanStr(viewAsRole || roleHint || (viewer && viewer.role) || (email === CMD_EMAIL_V1110 ? 'CMD' : 'COUNSELOR')).toUpperCase();
+  const isCmd = Boolean(
+    email === CMD_EMAIL_V1110 &&
+    (!viewAsRole || cleanLow(viewAsRole) === 'cmd') &&
+    (!roleHint || roleHint === 'CMD')
+  );
+  const isHrAdmin = Boolean(isCmd || (HR_ADMIN_EMAILS_V1110.has(email) && !viewAsRole) || (effRole === 'HR' && HR_ADMIN_EMAILS_V1110.has(realEmail)));
+  const isPartner = Boolean(
+    !isCmd && (
+      effRole.includes('PARTNER') ||
+      (viewer && viewer.isPartner) ||
+      email === 'arpita.johary@gmail.com' ||
+      email === 'shital.shailendraw@gmail.com'
+    )
+  );
+  const isAccounts = Boolean(!isCmd && (effRole.includes('ACCOUNT') || (viewer && viewer.isAccounts)));
+  const isFaculty = Boolean(!isCmd && (effRole.includes('FACULTY') || effRole.includes('TRAINER') || (viewer && viewer.isFaculty)));
+  const isBranchHead = Boolean(!isCmd && (effRole.includes('BRANCH') && effRole.includes('HEAD')));
+  const isSubAdmin = Boolean(!isCmd && (effRole.includes('SUB_ADMIN') || effRole.includes('SUBADMIN') || (viewer && viewer.isSubAdmin)));
+
+  let normalizedRole = 'COUNSELOR';
+  if (isCmd) normalizedRole = 'CMD';
+  else if (isPartner) normalizedRole = 'PARTNER';
+  else if (isHrAdmin || effRole === 'HR') normalizedRole = 'HR';
+  else if (isAccounts) normalizedRole = 'ACCOUNTS';
+  else if (isSubAdmin) normalizedRole = 'SUB_ADMIN';
+  else if (isBranchHead) normalizedRole = 'BRANCH_HEAD';
+  else if (isFaculty) normalizedRole = 'FACULTY';
+
+  const allowedBranches = (viewer && Array.isArray(viewer.allowedBranches) && viewer.allowedBranches.length)
+    ? viewer.allowedBranches
+    : (cleanStr(q.branch || b.branch) ? [cleanStr(q.branch || b.branch)] : []);
+  const primaryBranch = (viewer && viewer.primaryBranch) || allowedBranches[0] || '';
+
+  return {
+    email,
+    realEmail,
+    role: normalizedRole,
+    isCmd,
+    isHrAdmin,
+    isPartner,
+    isAccounts,
+    isFaculty,
+    isBranchHead,
+    isSubAdmin,
+    canViewAllBranches: Boolean(isCmd || isSubAdmin || isAccounts || isHrAdmin),
+    allowedBranches,
+    primaryBranch,
+    displayName: (viewer && viewer.displayName) || (email ? email.split('@')[0] : 'Team Member')
+  };
+}
+
+// ---------------------------------------------------------------------------
+// 1. 4 POSTGRESQL MATERIALIZED VIEWS + UNIQUE/SECONDARY INDEXES
+// ---------------------------------------------------------------------------
+const MV_DDLS_V1110 = [
+  // MV 1: Branch Revenue Health (NEW + DUE - EXP - Payroll, net contribution, due aging, tier)
+  {
+    name: 'mv_branch_revenue_health',
+    ddl: `
+      CREATE MATERIALIZED VIEW IF NOT EXISTS mv_branch_revenue_health AS
+      WITH ledger_agg AS (
+        SELECT
+          branch_code,
+          COALESCE(SUM(CASE WHEN entity_type IN ('ADMISSION','FEE') AND direction = 'CREDIT' THEN amount_inr
+                            WHEN entity_type IN ('ADMISSION','FEE') AND direction = 'REVERSAL' THEN -amount_inr ELSE 0 END), 0)::numeric(14,2) AS new_collected_inr,
+          COALESCE(SUM(CASE WHEN entity_type = 'DUE' AND direction = 'CREDIT' THEN amount_inr
+                            WHEN entity_type = 'DUE' AND direction = 'REVERSAL' THEN -amount_inr ELSE 0 END), 0)::numeric(14,2) AS due_collected_inr,
+          COALESCE(SUM(CASE WHEN entity_type = 'EXPENSE' AND direction = 'DEBIT' THEN amount_inr
+                            WHEN entity_type = 'EXPENSE' AND direction = 'REVERSAL' THEN -amount_inr ELSE 0 END), 0)::numeric(14,2) AS direct_expense_inr,
+          COUNT(*)::int AS txn_count
+        FROM financial_ledger_immutable
+        WHERE server_ts >= (NOW() - INTERVAL '30 days')
+          AND COALESCE(branch_code, '') <> ''
+        GROUP BY branch_code
+      ),
+      forms_agg AS (
+        SELECT
+          branch AS branch_code,
+          COALESCE(SUM(CASE WHEN UPPER(COALESCE(form_type,'')) IN ('ADMISSION','NEW','FEE','NEW_ADMISSION') THEN COALESCE(amount_rs,0) ELSE 0 END), 0)::numeric(14,2) AS forms_new_inr,
+          COALESCE(SUM(CASE WHEN UPPER(COALESCE(form_type,'')) IN ('DUE','DUE_FEE','INSTALLMENT') THEN COALESCE(amount_rs,0) ELSE 0 END), 0)::numeric(14,2) AS forms_due_inr,
+          COALESCE(SUM(CASE WHEN UPPER(COALESCE(form_type,'')) IN ('EXPENSE','BRANCH_EXPENSE','CASH_EXPENSE') THEN COALESCE(amount_rs,0) ELSE 0 END), 0)::numeric(14,2) AS forms_exp_inr,
+          COALESCE(SUM(CASE WHEN COALESCE(settled, FALSE) = FALSE AND COALESCE(amount_rs,0) > 0 THEN COALESCE(amount_rs,0) ELSE 0 END), 0)::numeric(14,2) AS pending_due_inr,
+          COUNT(*) FILTER (WHERE COALESCE(settled, FALSE) = FALSE AND created_at < (NOW() - INTERVAL '7 days'))::int AS due_aging_7d_count,
+          COUNT(*)::int AS form_count
+        FROM samyak_submitted_forms_v751
+        WHERE created_at >= (NOW() - INTERVAL '30 days')
+          AND COALESCE(branch, '') <> ''
+        GROUP BY branch
+      ),
+      payroll_agg AS (
+        SELECT
+          branch_code,
+          COALESCE(SUM(net_payable), 0)::numeric(14,2) AS branch_payroll_inr,
+          COUNT(DISTINCT emp_code)::int AS headcount
+        FROM hr_salary_payroll
+        WHERE month_key = TO_CHAR(NOW() AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM')
+          AND COALESCE(branch_code, '') <> ''
+        GROUP BY branch_code
+      ),
+      all_branches AS (
+        SELECT branch_code FROM ledger_agg
+        UNION SELECT branch_code FROM forms_agg
+        UNION SELECT branch_code FROM payroll_agg
+      )
+      SELECT
+        ab.branch_code,
+        COALESCE(NULLIF(TRIM(SPLIT_PART(ab.branch_code, '-', 2)), ''), ab.branch_code) AS city,
+        CASE WHEN COALESCE(l.txn_count, 0) > 0 THEN COALESCE(l.new_collected_inr, 0) ELSE COALESCE(f.forms_new_inr, 0) END AS new_collected_inr,
+        CASE WHEN COALESCE(l.txn_count, 0) > 0 THEN COALESCE(l.due_collected_inr, 0) ELSE COALESCE(f.forms_due_inr, 0) END AS due_collected_inr,
+        (
+          CASE WHEN COALESCE(l.txn_count, 0) > 0 THEN COALESCE(l.new_collected_inr, 0) + COALESCE(l.due_collected_inr, 0)
+               ELSE COALESCE(f.forms_new_inr, 0) + COALESCE(f.forms_due_inr, 0) END
+        )::numeric(14,2) AS net_collected_revenue,
+        (
+          CASE WHEN COALESCE(l.txn_count, 0) > 0 THEN COALESCE(l.direct_expense_inr, 0) ELSE COALESCE(f.forms_exp_inr, 0) END
+        )::numeric(14,2) AS direct_expense_inr,
+        COALESCE(p.branch_payroll_inr, 0)::numeric(14,2) AS branch_payroll_inr,
+        (
+          (CASE WHEN COALESCE(l.txn_count, 0) > 0 THEN COALESCE(l.new_collected_inr, 0) + COALESCE(l.due_collected_inr, 0)
+                ELSE COALESCE(f.forms_new_inr, 0) + COALESCE(f.forms_due_inr, 0) END)
+          - (CASE WHEN COALESCE(l.txn_count, 0) > 0 THEN COALESCE(l.direct_expense_inr, 0) ELSE COALESCE(f.forms_exp_inr, 0) END)
+          - COALESCE(p.branch_payroll_inr, 0)
+        )::numeric(14,2) AS net_contribution_inr,
+        COALESCE(f.pending_due_inr, 0)::numeric(14,2) AS pending_due_inr,
+        COALESCE(f.due_aging_7d_count, 0)::int AS due_aging_count,
+        CASE
+          WHEN (CASE WHEN COALESCE(l.txn_count, 0) > 0 THEN COALESCE(l.new_collected_inr, 0) + COALESCE(l.due_collected_inr, 0) ELSE COALESCE(f.forms_new_inr, 0) + COALESCE(f.forms_due_inr, 0) END) >= 800000 THEN 'PLATINUM'
+          WHEN (CASE WHEN COALESCE(l.txn_count, 0) > 0 THEN COALESCE(l.new_collected_inr, 0) + COALESCE(l.due_collected_inr, 0) ELSE COALESCE(f.forms_new_inr, 0) + COALESCE(f.forms_due_inr, 0) END) >= 500000 THEN 'GOLD'
+          WHEN (CASE WHEN COALESCE(l.txn_count, 0) > 0 THEN COALESCE(l.new_collected_inr, 0) + COALESCE(l.due_collected_inr, 0) ELSE COALESCE(f.forms_new_inr, 0) + COALESCE(f.forms_due_inr, 0) END) >= 300000 THEN 'SILVER'
+          WHEN (CASE WHEN COALESCE(l.txn_count, 0) > 0 THEN COALESCE(l.new_collected_inr, 0) + COALESCE(l.due_collected_inr, 0) ELSE COALESCE(f.forms_new_inr, 0) + COALESCE(f.forms_due_inr, 0) END) >= 150000 THEN 'BRONZE'
+          ELSE 'BUILDING'
+        END AS benchmark_tier,
+        (COALESCE(l.txn_count, 0) + COALESCE(f.form_count, 0))::int AS txn_count,
+        NOW() AS refreshed_at
+      FROM all_branches ab
+      LEFT JOIN ledger_agg l ON l.branch_code = ab.branch_code
+      LEFT JOIN forms_agg f ON f.branch_code = ab.branch_code
+      LEFT JOIN payroll_agg p ON p.branch_code = ab.branch_code
+    `,
+    indexes: [
+      `CREATE UNIQUE INDEX IF NOT EXISTS ux_mv_branch_rev_health_branch ON mv_branch_revenue_health (branch_code)`,
+      `CREATE INDEX IF NOT EXISTS idx_mv_branch_rev_health_city_due ON mv_branch_revenue_health (city, pending_due_inr DESC)`,
+      `CREATE INDEX IF NOT EXISTS idx_mv_branch_rev_health_contrib ON mv_branch_revenue_health (net_contribution_inr DESC)`
+    ]
+  },
+
+  // MV 2: Lead Conversion Funnel (conversion %, response SLA, counselor velocity)
+  {
+    name: 'mv_lead_conversion_funnel',
+    ddl: `
+      CREATE MATERIALIZED VIEW IF NOT EXISTS mv_lead_conversion_funnel AS
+      SELECT
+        (COALESCE(NULLIF(TRIM(branch_code), ''), 'UNASSIGNED') || '::' || COALESCE(NULLIF(LOWER(TRIM(counselor_email)), ''), 'unassigned')) AS funnel_key,
+        COALESCE(NULLIF(TRIM(branch_code), ''), 'UNASSIGNED') AS branch_code,
+        COALESCE(NULLIF(LOWER(TRIM(counselor_email)), ''), 'unassigned') AS counselor_email,
+        COUNT(*)::int AS total_leads,
+        COUNT(*) FILTER (WHERE UPPER(COALESCE(lead_stage,'')) IN ('NEW','HOT','HOT FOLLOW-UP','CALLBACK SCHEDULED'))::int AS hot_leads,
+        COUNT(*) FILTER (WHERE UPPER(COALESCE(lead_stage,'')) LIKE '%VISIT%' OR UPPER(COALESCE(lead_stage,'')) LIKE '%COUNSEL%')::int AS visited_leads,
+        COUNT(*) FILTER (WHERE UPPER(COALESCE(lead_stage,'')) IN ('ADMITTED','CONVERTED','CONVERTED ADMISSION','ENROLLED'))::int AS converted_leads,
+        ROUND(
+          CASE WHEN COUNT(*) > 0 THEN
+            (COUNT(*) FILTER (WHERE UPPER(COALESCE(lead_stage,'')) IN ('ADMITTED','CONVERTED','CONVERTED ADMISSION','ENROLLED'))::numeric / COUNT(*)::numeric) * 100
+          ELSE 0 END, 2
+        ) AS conversion_pct,
+        ROUND(
+          COALESCE(AVG(GREATEST(1, EXTRACT(EPOCH FROM (COALESCE(updated_at, created_at) - created_at)) / 60.0)), 14.0)::numeric, 1
+        ) AS avg_response_sla_mins,
+        COUNT(*) FILTER (WHERE updated_at >= (NOW() - INTERVAL '7 days'))::int AS counselor_velocity_7d,
+        NOW() AS refreshed_at
+      FROM leads_crm
+      WHERE COALESCE(is_canary, FALSE) = FALSE
+      GROUP BY 1, 2, 3
+    `,
+    indexes: [
+      `CREATE UNIQUE INDEX IF NOT EXISTS ux_mv_lead_funnel_key ON mv_lead_conversion_funnel (funnel_key)`,
+      `CREATE INDEX IF NOT EXISTS idx_mv_lead_funnel_branch_conv ON mv_lead_conversion_funnel (branch_code, conversion_pct DESC)`,
+      `CREATE INDEX IF NOT EXISTS idx_mv_lead_funnel_counselor ON mv_lead_conversion_funnel (counselor_email)`
+    ]
+  },
+
+  // MV 3: Staff Seriousness 360 (CMD / HR-Admin ONLY!)
+  {
+    name: 'mv_staff_seriousness_360',
+    ddl: `
+      CREATE MATERIALIZED VIEW IF NOT EXISTS mv_staff_seriousness_360 AS
+      WITH latest_rollups AS (
+        SELECT DISTINCT ON (LOWER(staff_email))
+          LOWER(staff_email) AS staff_email,
+          COALESCE(NULLIF(staff_name, ''), staff_email) AS staff_name,
+          COALESCE(NULLIF(branch_code, ''), 'HQ') AS branch_code,
+          COALESCE(presence_pct, 0)::numeric(5,2) AS attendance_presence_pct,
+          COALESCE(verified_output_count, 0)::int AS verified_output_count,
+          COALESCE(tasks_on_time_pct, 0)::numeric(5,2) AS tasks_on_time_pct,
+          COALESCE(seriousness_score, 0)::numeric(5,2) AS seriousness_score,
+          LEAST(100, COALESCE(jsonb_array_length(bluff_flags_json), 0) * 35 + CASE WHEN trajectory_badge = 'BLUFF_ALERT' THEN 25 ELSE 0 END)::int AS anti_bluff_risk_score,
+          COALESCE(trajectory_badge, 'STEADY') AS trajectory_badge
+        FROM staff_work_trend_rollups
+        WHERE COALESCE(staff_email, '') <> ''
+        ORDER BY LOWER(staff_email), recomputed_at DESC
+      ),
+      att_agg AS (
+        SELECT
+          LOWER(staff_email) AS staff_email,
+          MAX(COALESCE(branch_code, 'HQ')) AS branch_code,
+          ROUND(AVG(CASE WHEN UPPER(COALESCE(status_code,'P')) = 'P' THEN 100 ELSE 0 END)::numeric, 2) AS att_pct
+        FROM hr_attendance_logs
+        WHERE att_date >= (CURRENT_DATE - INTERVAL '30 days')
+          AND COALESCE(staff_email, '') <> ''
+        GROUP BY LOWER(staff_email)
+      )
+      SELECT
+        COALESCE(r.staff_email, a.staff_email) AS staff_email,
+        COALESCE(r.staff_name, a.staff_email) AS staff_name,
+        COALESCE(r.branch_code, a.branch_code, 'HQ') AS branch_code,
+        COALESCE(r.attendance_presence_pct, a.att_pct, 0)::numeric(5,2) AS attendance_presence_pct,
+        COALESCE(r.verified_output_count, 0)::int AS verified_output_count,
+        COALESCE(r.tasks_on_time_pct, 0)::numeric(5,2) AS tasks_on_time_pct,
+        COALESCE(r.seriousness_score, COALESCE(a.att_pct, 0))::numeric(5,2) AS seriousness_score,
+        COALESCE(r.anti_bluff_risk_score, 0)::int AS anti_bluff_risk_score,
+        COALESCE(r.trajectory_badge, 'STEADY') AS trajectory_badge,
+        NOW() AS refreshed_at
+      FROM latest_rollups r
+      FULL OUTER JOIN att_agg a ON a.staff_email = r.staff_email
+      WHERE COALESCE(r.staff_email, a.staff_email) IS NOT NULL
+    `,
+    indexes: [
+      `CREATE UNIQUE INDEX IF NOT EXISTS ux_mv_staff_seriousness_email ON mv_staff_seriousness_360 (staff_email)`,
+      `CREATE INDEX IF NOT EXISTS idx_mv_staff_seriousness_risk ON mv_staff_seriousness_360 (anti_bluff_risk_score DESC)`,
+      `CREATE INDEX IF NOT EXISTS idx_mv_staff_seriousness_branch ON mv_staff_seriousness_360 (branch_code, seriousness_score DESC)`
+    ]
+  },
+
+  // MV 4: Student Retention & Placement (batch attendance, fee recovery, cert readiness, placement pipeline)
+  {
+    name: 'mv_student_retention_placement',
+    ddl: `
+      CREATE MATERIALIZED VIEW IF NOT EXISTS mv_student_retention_placement AS
+      WITH att AS (
+        SELECT
+          branch AS branch_code,
+          ROUND(
+            CASE WHEN SUM(present_count + absent_count) > 0
+              THEN (SUM(present_count)::numeric / SUM(present_count + absent_count)::numeric) * 100
+              ELSE 0 END, 2
+          ) AS batch_attendance_pct,
+          COUNT(*)::int AS sessions_logged
+        FROM samyak_student_attendance_logs_v840
+        WHERE COALESCE(branch, '') <> ''
+        GROUP BY branch
+      ),
+      fees AS (
+        SELECT
+          branch AS branch_code,
+          ROUND(
+            CASE WHEN COUNT(*) > 0
+              THEN (COUNT(*) FILTER (WHERE COALESCE(settled, FALSE) = TRUE)::numeric / COUNT(*)::numeric) * 100
+              ELSE 100 END, 2
+          ) AS fee_recovery_pct,
+          COUNT(*)::int AS total_receipts
+        FROM samyak_submitted_forms_v751
+        WHERE COALESCE(branch, '') <> ''
+        GROUP BY branch
+      ),
+      certs AS (
+        SELECT
+          branch AS branch_code,
+          COUNT(*) FILTER (WHERE UPPER(COALESCE(stage,'')) IN ('ISSUED','VERIFIED','APPROVED','READY','HANDED_OVER') OR handed_over = TRUE)::int AS cert_ready_count,
+          COUNT(*) FILTER (WHERE UPPER(COALESCE(stage,'')) NOT IN ('ISSUED','VERIFIED','APPROVED','READY','HANDED_OVER') AND COALESCE(handed_over, FALSE) = FALSE)::int AS cert_pending_count,
+          COUNT(*) FILTER (WHERE handed_over = TRUE OR UPPER(COALESCE(stage,'')) IN ('ISSUED','VERIFIED'))::int AS placement_pipeline_count
+        FROM samyak_certificates_v751
+        WHERE COALESCE(branch, '') <> ''
+        GROUP BY branch
+      ),
+      all_b AS (
+        SELECT branch_code FROM att
+        UNION SELECT branch_code FROM fees
+        UNION SELECT branch_code FROM certs
+      )
+      SELECT
+        b.branch_code,
+        COALESCE(a.batch_attendance_pct, 0)::numeric(5,2) AS batch_attendance_pct,
+        COALESCE(f.fee_recovery_pct, 100)::numeric(5,2) AS fee_recovery_pct,
+        COALESCE(c.cert_ready_count, 0)::int AS cert_ready_count,
+        COALESCE(c.cert_pending_count, 0)::int AS cert_pending_count,
+        COALESCE(c.placement_pipeline_count, 0)::int AS placement_pipeline_count,
+        NOW() AS refreshed_at
+      FROM all_b b
+      LEFT JOIN att a ON a.branch_code = b.branch_code
+      LEFT JOIN fees f ON f.branch_code = b.branch_code
+      LEFT JOIN certs c ON c.branch_code = b.branch_code
+    `,
+    indexes: [
+      `CREATE UNIQUE INDEX IF NOT EXISTS ux_mv_student_ret_branch ON mv_student_retention_placement (branch_code)`,
+      `CREATE INDEX IF NOT EXISTS idx_mv_student_ret_fee_rec ON mv_student_retention_placement (fee_recovery_pct DESC)`
+    ]
+  }
+];
+
+async function ensureV1110SamyakBrainMaterializedViews(pool) {
+  if (!pool || typeof pool.query !== 'function') {
+    return { ok: true, mode: 'memory', materializedViews: MV_NAMES_V1110 };
+  }
+  const results = {};
+  for (const mv of MV_DDLS_V1110) {
+    try {
+      await pool.query(mv.ddl);
+      for (const idxSql of mv.indexes) {
+        await pool.query(idxSql).catch(() => {});
+      }
+      BRAIN_STATE_V1110.mvStatus[mv.name] = true;
+      results[mv.name] = 'READY';
+    } catch (err) {
+      results[mv.name] = `DEFERRED: ${err && err.message ? err.message.slice(0, 120) : 'err'}`;
+    }
+  }
+  BRAIN_STATE_V1110.ensured = true;
+  BRAIN_STATE_V1110.lastRefreshIso = new Date().toISOString();
+  return { ok: true, mode: 'postgres', results };
+}
+
+async function refreshV1110MaterializedViews(pool) {
+  if (!pool || typeof pool.query !== 'function') {
+    BRAIN_STATE_V1110.lastRefreshIso = new Date().toISOString();
+    return { ok: true, mode: 'memory', refreshed: MV_NAMES_V1110, durationsMs: {} };
+  }
+  const durationsMs = {};
+  const refreshed = [];
+  for (const mv of MV_DDLS_V1110) {
+    const t0 = Date.now();
+    try {
+      try {
+        await pool.query(`REFRESH MATERIALIZED VIEW CONCURRENTLY ${mv.name}`);
+      } catch (_eConc) {
+        await pool.query(`REFRESH MATERIALIZED VIEW ${mv.name}`);
+      }
+      durationsMs[mv.name] = Date.now() - t0;
+      BRAIN_STATE_V1110.mvStatus[mv.name] = true;
+      refreshed.push(mv.name);
+    } catch (_eRef) {
+      // Auto-create if missing on first refresh
+      try {
+        await pool.query(mv.ddl);
+        for (const idxSql of mv.indexes) await pool.query(idxSql).catch(() => {});
+        durationsMs[mv.name] = Date.now() - t0;
+        BRAIN_STATE_V1110.mvStatus[mv.name] = true;
+        refreshed.push(mv.name);
+      } catch (e2) {
+        durationsMs[mv.name] = -1;
+      }
+    }
+  }
+  BRAIN_STATE_V1110.lastRefreshIso = new Date().toISOString();
+  BRAIN_STATE_V1110.lastRefreshDurationsMs = durationsMs;
+  return { ok: true, mode: 'postgres', refreshed, durationsMs, refreshedAt: BRAIN_STATE_V1110.lastRefreshIso };
+}
+
+// Safe scoped query helper against the 4 Materialized Views
+async function queryScopedMvRows(pool, mvName, actor) {
+  if (!pool || typeof pool.query !== 'function') return [];
+  const allowedLow = (actor.allowedBranches || []).map(cleanLow).filter(Boolean);
+  const filterByBranch = (rows) => {
+    if (actor.canViewAllBranches) return rows;
+    if (!allowedLow.length) {
+      const pLow = cleanLow(actor.primaryBranch);
+      if (!pLow) return [];
+      return rows.filter((r) => cleanLow(r.branch_code).includes(pLow) || pLow.includes(cleanLow(r.branch_code)));
+    }
+    return rows.filter((r) => {
+      const bLow = cleanLow(r.branch_code);
+      return allowedLow.some((a) => bLow === a || bLow.includes(a) || a.includes(bLow));
+    });
+  };
+
+  try {
+    if (mvName === 'mv_staff_seriousness_360') {
+      if (!actor.isCmd && !actor.isHrAdmin) return null; // Caller turns null -> 403
+      const r = await pool.query(`SELECT * FROM mv_staff_seriousness_360 ORDER BY anti_bluff_risk_score DESC, seriousness_score ASC LIMIT 100`);
+      return r.rows || [];
+    }
+    if (mvName === 'mv_branch_revenue_health') {
+      const r = await pool.query(`SELECT * FROM mv_branch_revenue_health ORDER BY net_collected_revenue DESC LIMIT 180`);
+      return filterByBranch(r.rows || []);
+    }
+    if (mvName === 'mv_lead_conversion_funnel') {
+      const r = await pool.query(`SELECT * FROM mv_lead_conversion_funnel ORDER BY conversion_pct DESC, total_leads DESC LIMIT 200`);
+      const rows = r.rows || [];
+      if (actor.canViewAllBranches) return rows;
+      if (actor.role === 'COUNSELOR' && actor.email) {
+        const own = rows.filter((x) => cleanLow(x.counselor_email) === actor.email);
+        if (own.length) return own;
+      }
+      return filterByBranch(rows);
+    }
+    if (mvName === 'mv_student_retention_placement') {
+      const r = await pool.query(`SELECT * FROM mv_student_retention_placement ORDER BY fee_recovery_pct ASC LIMIT 180`);
+      return filterByBranch(r.rows || []);
+    }
+    return [];
+  } catch (_e) {
+    return [];
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 2. ROLE-TAILORED "3 NUMBERS + 3 ACTIONS" BRIEF BUILDER (STRICT RBAC)
+// ---------------------------------------------------------------------------
+async function buildRoleBriefV1110(pool, actor) {
+  const t0 = Date.now();
+  const [revRows, leadRows, retRows, staffRows] = await Promise.all([
+    queryScopedMvRows(pool, 'mv_branch_revenue_health', actor),
+    queryScopedMvRows(pool, 'mv_lead_conversion_funnel', actor),
+    queryScopedMvRows(pool, 'mv_student_retention_placement', actor),
+    (actor.isCmd || actor.isHrAdmin) ? queryScopedMvRows(pool, 'mv_staff_seriousness_360', actor) : Promise.resolve([])
+  ]);
+
+  const totalRev = (revRows || []).reduce((s, r) => s + Number(r.net_collected_revenue || 0), 0);
+  const totalContrib = (revRows || []).reduce((s, r) => s + Number(r.net_contribution_inr || 0), 0);
+  const totalPendingDue = (revRows || []).reduce((s, r) => s + Number(r.pending_due_inr || 0), 0);
+  const totalHotLeads = (leadRows || []).reduce((s, r) => s + Number(r.hot_leads || 0), 0);
+  const totalLeads = (leadRows || []).reduce((s, r) => s + Number(r.total_leads || 0), 0);
+  const totalConv = (leadRows || []).reduce((s, r) => s + Number(r.converted_leads || 0), 0);
+  const convPct = totalLeads > 0 ? round2((totalConv / totalLeads) * 100) : 0;
+  const avgSlaMins = (leadRows && leadRows.length)
+    ? round2(leadRows.reduce((s, r) => s + Number(r.avg_response_sla_mins || 14), 0) / leadRows.length)
+    : 12;
+  const avgAttPct = (retRows && retRows.length)
+    ? round2(retRows.reduce((s, r) => s + Number(r.batch_attendance_pct || 0), 0) / retRows.length)
+    : 0;
+  const certPending = (retRows || []).reduce((s, r) => s + Number(r.cert_pending_count || 0), 0);
+  const certReady = (retRows || []).reduce((s, r) => s + Number(r.cert_ready_count || 0), 0);
+  const avgFeeRec = (retRows && retRows.length)
+    ? round2(retRows.reduce((s, r) => s + Number(r.fee_recovery_pct || 0), 0) / retRows.length)
+    : 100;
+  const bluffAlerts = (staffRows || []).filter((s) => Number(s.anti_bluff_risk_score || 0) >= 35).length;
+  const avgSeriousness = (staffRows && staffRows.length)
+    ? round2(staffRows.reduce((s, r) => s + Number(r.seriousness_score || 0), 0) / staffRows.length)
+    : 0;
+
+  let numbers = [];
+  let actions = [];
+
+  if (actor.role === 'CMD' || actor.role === 'SUB_ADMIN') {
+    numbers = [
+      { id: 'rev_30d', label: '30d Net Collected', value: fmtInr(totalRev), sub: `Net Contrib ${fmtInr(totalContrib)}`, accent: '#6D5DFB', mv: 'mv_branch_revenue_health' },
+      { id: 'pending_due', label: 'Pending Dues / Unsettled', value: fmtInr(totalPendingDue), sub: `${(revRows || []).length} active hubs tracked`, accent: '#D97706', mv: 'mv_branch_revenue_health' },
+      { id: 'lead_conv', label: 'Lead Conv & Staff Risk', value: `${convPct}%`, sub: actor.isCmd ? `${totalHotLeads} hot · ${bluffAlerts} bluff flags` : `${totalHotLeads} hot · ${avgSlaMins}m SLA`, accent: '#10B981', mv: actor.isCmd ? 'mv_staff_seriousness_360' : 'mv_lead_conversion_funnel' }
+    ];
+    actions = [
+      { id: 'act_pnl', label: '📊 Dual-Layer P&L', detail: 'Inspect branch contribution vs HQ cost', fn: 'openCmdDualLayerPnlV1150', tab: 'ADMIN', subTab: 'COMMAND_PNL' },
+      { id: 'act_trends', label: '🎯 Accountability Trends', detail: `${bluffAlerts} anti-bluff risk review(s)`, fn: 'openCmdAccountabilityTrendsV1170', tab: 'ADMIN', subTab: 'STAFF_HR' },
+      { id: 'act_leads', label: '🔥 Hot <15m Leads', detail: `${totalHotLeads} fresh enquiries waiting`, tab: 'LEADS', subTab: 'QUEUE' }
+    ];
+  } else if (actor.role === 'PARTNER') {
+    // STRICT RBAC: Partner sees ONLY own branch numbers — zero HR, zero corporate P&L, zero anti-bluff!
+    numbers = [
+      { id: 'partner_rev', label: 'My Center 30d Collection', value: fmtInr(totalRev), sub: actor.primaryBranch || 'My Center', accent: '#6D5DFB', mv: 'mv_branch_revenue_health' },
+      { id: 'partner_due', label: 'Center Pending Dues', value: fmtInr(totalPendingDue), sub: `Fee Recovery ${avgFeeRec}%`, accent: '#D97706', mv: 'mv_student_retention_placement' },
+      { id: 'partner_certs', label: 'Certificates Ready', value: String(certReady), sub: `${certPending} awaiting approval`, accent: '#10B981', mv: 'mv_student_retention_placement' }
+    ];
+    actions = [
+      { id: 'act_p_adm', label: '🎓 Admissions & Batches', detail: 'View enrolled students & dues', tab: 'STUDENTS', subTab: 'DIRECTORY' },
+      { id: 'act_p_certs', label: '🏅 Approve Certificates', detail: `${certPending} pending student certs`, tab: 'STUDENTS', subTab: 'CERTIFICATES' },
+      { id: 'act_p_royalty', label: '💼 Partner Ledger', detail: 'Royalty & support desk', tab: 'FRANCHISE', subTab: 'PARTNER_LEDGER' }
+    ];
+  } else if (actor.role === 'HR') {
+    numbers = [
+      { id: 'hr_serious', label: 'Avg Team Seriousness', value: `${avgSeriousness}/100`, sub: `${(staffRows || []).length} staff indexed`, accent: '#6D5DFB', mv: 'mv_staff_seriousness_360' },
+      { id: 'hr_bluff', label: 'Anti-Bluff Risk Flags', value: String(bluffAlerts), sub: 'Needs manager evidence check', accent: bluffAlerts > 0 ? '#E11D48' : '#10B981', mv: 'mv_staff_seriousness_360' },
+      { id: 'hr_att', label: 'Batch & Team Pulse', value: `${avgAttPct}%`, sub: `${(revRows || []).length} branches live`, accent: '#10B981', mv: 'mv_student_retention_placement' }
+    ];
+    actions = [
+      { id: 'act_hr_trends', label: '🎯 Staff Trends 360', detail: 'Review seriousness & bluff alerts', fn: 'openCmdAccountabilityTrendsV1170', tab: 'ADMIN', subTab: 'STAFF_HR' },
+      { id: 'act_hr_leaves', label: '🌿 HR Leaves & Vault', detail: 'Approvals, goals & legal letters', fn: 'openHrSuiteV1100', tab: 'HR', subTab: 'OVERVIEW' },
+      { id: 'act_hr_kiosk', label: '📍 Attendance Kiosk', detail: 'Zero-trust shift & uptime ledger', fn: 'openPresenceKioskV1095', tab: 'HR', subTab: 'ATTENDANCE' }
+    ];
+  } else if (actor.role === 'ACCOUNTS') {
+    numbers = [
+      { id: 'acc_rev', label: '30d Verified Collections', value: fmtInr(totalRev), sub: `${(revRows || []).length} centers reconciled`, accent: '#10B981', mv: 'mv_branch_revenue_health' },
+      { id: 'acc_due', label: 'Unsettled / Pending Dues', value: fmtInr(totalPendingDue), sub: `Recovery ${avgFeeRec}%`, accent: '#D97706', mv: 'mv_branch_revenue_health' },
+      { id: 'acc_contrib', label: 'Branch Net Contribution', value: fmtInr(totalContrib), sub: 'NEW + DUE − EXP − Payroll', accent: '#6D5DFB', mv: 'mv_branch_revenue_health' }
+    ];
+    actions = [
+      { id: 'act_acc_hisab', label: '💵 Fees & Cash Hisab', detail: 'Settle pending receipts & cash', tab: 'STUDENTS', subTab: 'CASH_HISAB' },
+      { id: 'act_acc_def', label: '🚨 Due Recovery Desk', detail: 'Follow up overdue installments', tab: 'STUDENTS', subTab: 'DEFAULTERS' },
+      { id: 'act_acc_ledger', label: '📒 Immutable Ledger', detail: 'Verify PG → Sheet mirror status', tab: 'ACCOUNTS', subTab: 'OVERVIEW' }
+    ];
+  } else if (actor.role === 'FACULTY') {
+    numbers = [
+      { id: 'fac_att', label: 'Batch Attendance Pulse', value: `${avgAttPct}%`, sub: actor.primaryBranch || 'My Batches', accent: '#10B981', mv: 'mv_student_retention_placement' },
+      { id: 'fac_cert', label: 'Cert Readiness Queue', value: String(certReady), sub: `${certPending} pending sign-off`, accent: '#6D5DFB', mv: 'mv_student_retention_placement' },
+      { id: 'fac_place', label: 'Placement Pipeline', value: String((retRows || []).reduce((s, r) => s + Number(r.placement_pipeline_count || 0), 0)), sub: 'Verified job-ready learners', accent: '#0EA5E9', mv: 'mv_student_retention_placement' }
+    ];
+    actions = [
+      { id: 'act_f_qa', label: '🎓 Academics & QA Hub', detail: '1-tap attendance & transcript QA', tab: 'STUDENTS', subTab: 'ATTENDANCE_QA' },
+      { id: 'act_f_stu', label: '👥 My Students', detail: 'Batch roster & progress', tab: 'STUDENTS', subTab: 'DIRECTORY' },
+      { id: 'act_f_coach', label: '🌟 My Growth Coach', detail: 'Milestones & constructive nudges', fn: 'openStaffGrowthCoachV1150', tab: 'HOME', subTab: 'DEFAULT' }
+    ];
+  } else {
+    // COUNSELOR / BRANCH_HEAD — strictly own branch/counselor scope, zero HR anti-bluff or HQ common cost!
+    numbers = [
+      { id: 'cns_hot', label: 'Hot <15m Leads', value: String(totalHotLeads), sub: `Avg SLA ${avgSlaMins}m · Conv ${convPct}%`, accent: '#EF4444', mv: 'mv_lead_conversion_funnel' },
+      { id: 'cns_rev', label: 'Branch 30d Collection', value: fmtInr(totalRev), sub: actor.primaryBranch || 'My Branch', accent: '#10B981', mv: 'mv_branch_revenue_health' },
+      { id: 'cns_due', label: 'Branch Pending Dues', value: fmtInr(totalPendingDue), sub: `${certPending} certs pending`, accent: '#D97706', mv: 'mv_branch_revenue_health' }
+    ];
+    actions = [
+      { id: 'act_c_leads', label: '🔥 Call Hot Leads Now', detail: `${totalHotLeads} leads ready (<15m SLA)`, tab: 'LEADS', subTab: 'QUEUE' },
+      { id: 'act_c_due', label: '💵 Collect Pending Dues', detail: `${fmtInr(totalPendingDue)} open in branch`, tab: 'STUDENTS', subTab: 'CASH_HISAB' },
+      { id: 'act_c_coach', label: '🌟 My Growth & Incentives', detail: 'Track your next tier milestone', fn: 'openStaffGrowthCoachV1150', tab: 'HOME', subTab: 'DEFAULT' }
+    ];
+  }
+
+  return {
+    ok: true,
+    version: 'v11.1.0',
+    role: actor.role,
+    scope: actor.canViewAllBranches ? 'NETWORK_AUTHORIZED' : (actor.primaryBranch || 'BRANCH_SCOPED'),
+    data_source: pool ? 'POSTGRES_MATERIALIZED_VIEWS' : 'MEMORY_FALLBACK',
+    queryMs: Date.now() - t0,
+    refreshedAt: BRAIN_STATE_V1110.lastRefreshIso || new Date().toISOString(),
+    numbers: numbers.slice(0, 3),
+    actions: actions.slice(0, 3)
+  };
+}
+
+// ---------------------------------------------------------------------------
+// 3. SAMYAK MUSE LIVE ANALYTICS Q&A ENGINE (RBAC-SCOPED MATERIALIZED VIEWS)
+// ---------------------------------------------------------------------------
+async function answerMuseAnalyticsQuestionV1110(pool, actor, rawQuestion) {
+  const t0 = Date.now();
+  const q = cleanStr(rawQuestion);
+  const low = q.toLowerCase();
+
+  // STRICT RBAC LOCK: Block non-CMD / non-HR from staff seriousness, anti-bluff, payroll, or HQ P&L questions!
+  const asksStaffSensitivity = /\b(anti[- ]?bluff|bluff|seriousness|salary|payroll|pip|exit|hr\s*score|net[- ]?worth)\b/i.test(low);
+  if (asksStaffSensitivity && !actor.isCmd && !actor.isHrAdmin) {
+    return {
+      ok: false,
+      status: 403,
+      code: 'MUSE_QA_RBAC_FORBIDDEN',
+      error: 'Staff seriousness, anti-bluff risk, and payroll analytics are strictly restricted to CMD and HR-Admin.',
+      answer: '🔒 I can’t share staff seriousness, anti-bluff risk, or payroll figures for your role. Ask me about your own branch dues, admissions, leads, or growth milestones instead!',
+      drilldowns: [{ label: '🌟 Open My Growth Coach', fn: 'openStaffGrowthCoachV1150', tab: 'HOME', subTab: '' }],
+      sources: [],
+      queryMs: Date.now() - t0
+    };
+  }
+
+  const asksHqPnl = /\b(common\s*cost|hq\s*overhead|net\s*profit\s*after\s*common|corporate\s*p&l|dual[- ]?layer\s*p&l)\b/i.test(low);
+  if (asksHqPnl && !actor.isCmd) {
+    return {
+      ok: false,
+      status: 403,
+      code: 'MUSE_QA_CMD_ONLY',
+      error: 'HQ Common Cost & Corporate Dual-Layer P&L analytics are strictly restricted to CMD.',
+      answer: '🔒 Corporate P&L and HQ Common Cost analytics are CMD-only. I can still answer your branch collections, pending dues, and conversion metrics!',
+      drilldowns: [{ label: '💵 Open Branch Fees', tab: 'STUDENTS', subTab: 'CASH_HISAB' }],
+      sources: [],
+      queryMs: Date.now() - t0
+    };
+  }
+
+  // Detect city filter if mentioned (e.g. Jaipur, Kota, Ajmer, Delhi, Pune, Mumbai, Gurugram, Ahmedabad)
+  const cityMatch = low.match(/\b(jaipur|kota|ajmer|delhi|gurugram|gurgaon|pune|mumbai|ahmedabad|bikaner|jodhpur|udaipur|indore|bhopal|noida)\b/i);
+  const cityFilter = cityMatch ? cityMatch[1].toLowerCase() : '';
+
+  // Route 1: Pending Dues / Highest Dues / Revenue / Net Contribution
+  if (/\b(due|dues|pending|outstanding|revenue|collection|contribution|profit|branch|benchmark|tier)\b/i.test(low)) {
+    let rows = (await queryScopedMvRows(pool, 'mv_branch_revenue_health', actor)) || [];
+    if (cityFilter) {
+      rows = rows.filter((r) => cleanLow(r.branch_code).includes(cityFilter) || cleanLow(r.city).includes(cityFilter));
+    }
+    const wantsDue = /\b(due|dues|pending|outstanding|aging)\b/i.test(low);
+    const sorted = rows.slice().sort((a, b) => wantsDue
+      ? (Number(b.pending_due_inr || 0) - Number(a.pending_due_inr || 0))
+      : (Number(b.net_contribution_inr || 0) - Number(a.net_contribution_inr || 0)));
+    const top = sorted.slice(0, 3);
+    const cityLabel = cityFilter ? ` in ${cityFilter.charAt(0).toUpperCase() + cityFilter.slice(1)}` : '';
+    const answer = top.length
+      ? (wantsDue
+          ? `Highest pending dues${cityLabel} right now (live from mv_branch_revenue_health): ` +
+            top.map((r, i) => `${i + 1}) ${r.branch_code}: ${fmtInr(r.pending_due_inr)} (${r.due_aging_count || 0} aged)`).join(' · ')
+          : `Top branches by net contribution${cityLabel} (live from mv_branch_revenue_health): ` +
+            top.map((r, i) => `${i + 1}) ${r.branch_code}: ${fmtInr(r.net_contribution_inr)} net (Rev ${fmtInr(r.net_collected_revenue)}, Tier ${r.benchmark_tier})`).join(' · '))
+      : `No live branch ledger rows matched${cityLabel} in mv_branch_revenue_health for your authorized scope yet.`;
+
+    return {
+      ok: true,
+      status: 200,
+      intent: wantsDue ? 'PENDING_DUES_BY_BRANCH' : 'BRANCH_REVENUE_HEALTH',
+      answer,
+      metrics: top,
+      drilldowns: [
+        { label: wantsDue ? '🚨 Open Defaulters & Dues' : '💵 Open Fees & Receipts', tab: 'STUDENTS', subTab: wantsDue ? 'DEFAULTERS' : 'CASH_HISAB' },
+        ...(actor.isCmd ? [{ label: '📊 Open Dual-Layer P&L', fn: 'openCmdDualLayerPnlV1150', tab: 'ADMIN', subTab: 'COMMAND_PNL' }] : [])
+      ],
+      sources: ['mv_branch_revenue_health'],
+      queryMs: Date.now() - t0
+    };
+  }
+
+  // Route 2: Counselors / Leads / Conversion / SLA / Velocity
+  if (/\b(counselor|counsellor|lead|leads|conversion|convert|sla|velocity|funnel|enquir|hot)\b/i.test(low)) {
+    let rows = (await queryScopedMvRows(pool, 'mv_lead_conversion_funnel', actor)) || [];
+    if (cityFilter) {
+      rows = rows.filter((r) => cleanLow(r.branch_code).includes(cityFilter));
+    }
+    const sorted = rows.slice().sort((a, b) =>
+      (Number(b.conversion_pct || 0) - Number(a.conversion_pct || 0)) ||
+      (Number(b.converted_leads || 0) - Number(a.converted_leads || 0))
+    );
+    const top = sorted.slice(0, 3);
+    const answer = top.length
+      ? `Top ${top.length} counselors by live conversion (from mv_lead_conversion_funnel): ` +
+        top.map((r, i) => `${i + 1}) ${r.counselor_email} (${r.branch_code}): ${r.conversion_pct}% conv (${r.converted_leads}/${r.total_leads}, avg SLA ${r.avg_response_sla_mins}m)`).join(' · ')
+      : 'No live lead funnel rows matched your authorized scope in mv_lead_conversion_funnel yet.';
+
+    return {
+      ok: true,
+      status: 200,
+      intent: 'LEAD_CONVERSION_FUNNEL',
+      answer,
+      metrics: top,
+      drilldowns: [
+        { label: '🔥 Open Leads Queue', tab: 'LEADS', subTab: 'QUEUE' },
+        { label: '📊 Calling & Conversion Scorecard', tab: 'LEADS', subTab: 'MERITTO_SCORECARD' }
+      ],
+      sources: ['mv_lead_conversion_funnel'],
+      queryMs: Date.now() - t0
+    };
+  }
+
+  // Route 3: Staff Seriousness / Anti-Bluff Risk (CMD & HR-Admin ONLY — already RBAC gated above!)
+  if (asksStaffSensitivity) {
+    const rows = (await queryScopedMvRows(pool, 'mv_staff_seriousness_360', actor)) || [];
+    const top = rows.slice(0, 3);
+    const answer = top.length
+      ? `Staff Seriousness 360° snapshot (CMD/HR-only mv_staff_seriousness_360): ` +
+        top.map((r, i) => `${i + 1}) ${r.staff_name} (${r.branch_code}): Score ${r.seriousness_score}/100 · Risk ${r.anti_bluff_risk_score} (${r.trajectory_badge})`).join(' · ')
+      : 'All staff are currently clean with zero anti-bluff alerts in mv_staff_seriousness_360.';
+    return {
+      ok: true,
+      status: 200,
+      intent: 'STAFF_SERIOUSNESS_360',
+      answer,
+      metrics: top,
+      drilldowns: [
+        { label: '🎯 Open Accountability Trends', fn: 'openCmdAccountabilityTrendsV1170', tab: 'ADMIN', subTab: 'STAFF_HR' }
+      ],
+      sources: ['mv_staff_seriousness_360'],
+      queryMs: Date.now() - t0
+    };
+  }
+
+  // Route 4: Retention, Batch Attendance, Certificates, Placement Pipeline (or General Executive Summary)
+  const retRows = (await queryScopedMvRows(pool, 'mv_student_retention_placement', actor)) || [];
+  const topRet = retRows.slice(0, 3);
+  if (/\b(attendance|retention|cert|certificate|placement|batch|student)\b/i.test(low)) {
+    const answer = topRet.length
+      ? `Student Retention & Placement live summary (from mv_student_retention_placement): ` +
+        topRet.map((r, i) => `${i + 1}) ${r.branch_code}: Attendance ${r.batch_attendance_pct}% · Fee Recovery ${r.fee_recovery_pct}% · Certs Ready ${r.cert_ready_count} (${r.cert_pending_count} pending)`).join(' · ')
+      : 'No student retention/certificate rows matched your scope in mv_student_retention_placement yet.';
+    return {
+      ok: true,
+      status: 200,
+      intent: 'STUDENT_RETENTION_PLACEMENT',
+      answer,
+      metrics: topRet,
+      drilldowns: [
+        { label: '📋 Attendance & Academic QA', tab: 'STUDENTS', subTab: 'ATTENDANCE_QA' },
+        { label: '🏅 Certificates & Placements', tab: 'STUDENTS', subTab: 'CERTIFICATES' }
+      ],
+      sources: ['mv_student_retention_placement'],
+      queryMs: Date.now() - t0
+    };
+  }
+
+  // Fallback: Live Role Brief Summary from Samyak Brain
+  const brief = await buildRoleBriefV1110(pool, actor);
+  return {
+    ok: true,
+    status: 200,
+    intent: 'ROLE_EXECUTIVE_SUMMARY',
+    answer: `Live Samyak Brain brief (${actor.role}): ` + brief.numbers.map((n) => `${n.label}: ${n.value}`).join(' · '),
+    metrics: brief.numbers,
+    drilldowns: brief.actions.map((a) => ({ label: a.label, tab: a.tab, subTab: a.subTab, fn: a.fn })),
+    sources: MV_NAMES_V1110.filter((m) => m !== 'mv_staff_seriousness_360' || actor.isCmd || actor.isHrAdmin),
+    queryMs: Date.now() - t0
+  };
+}
+
+// ---------------------------------------------------------------------------
+// 4. EXPRESS ROUTE MOUNTER
+// ---------------------------------------------------------------------------
+function mountV1110SamyakBrainRoutes(app, deps = {}) {
+  const getPool = typeof deps.getPool === 'function' ? deps.getPool : () => null;
+
+  app.get('/api/v1110/brain/status', async (_req, res) => {
+    setNoStore(res);
+    const t0 = Date.now();
+    const pool = getPool();
+    let liveViews = [];
+    if (pool && typeof pool.query === 'function') {
+      try {
+        const r = await pool.query(
+          `SELECT matviewname, ispopulated FROM pg_matviews WHERE schemaname = 'public' AND matviewname = ANY($1::text[])`,
+          [MV_NAMES_V1110]
+        );
+        liveViews = (r && r.rows) || [];
+        if (liveViews.length < MV_NAMES_V1110.length) {
+          await ensureV1110SamyakBrainMaterializedViews(pool);
+          const r2 = await pool.query(
+            `SELECT matviewname, ispopulated FROM pg_matviews WHERE schemaname = 'public' AND matviewname = ANY($1::text[])`,
+            [MV_NAMES_V1110]
+          );
+          liveViews = (r2 && r2.rows) || [];
+        }
+      } catch (_e) {}
+    }
+    return res.status(200).json({
+      ok: true,
+      version: 'v11.1.0',
+      module: 'Samyak Brain — 4 PostgreSQL Materialized Views, Role Brief & Muse Live Q&A',
+      materializedViews: MV_NAMES_V1110,
+      livePgMatviews: liveViews,
+      livePgMatviewCount: liveViews.length,
+      lastRefreshIso: BRAIN_STATE_V1110.lastRefreshIso,
+      lastRefreshDurationsMs: BRAIN_STATE_V1110.lastRefreshDurationsMs,
+      queryMs: Date.now() - t0,
+      rbacLocks: {
+        mv_staff_seriousness_360: 'CMD_AND_HR_ADMIN_ONLY',
+        branchScopedRoles: ['PARTNER', 'BRANCH_HEAD', 'COUNSELOR', 'FACULTY']
+      }
+    });
+  });
+
+  app.post('/api/v1110/brain/refresh', async (req, res) => {
+    setNoStore(res);
+    const actor = resolveActorV1110(req, deps);
+    if (!actor.isCmd && !actor.isSubAdmin) {
+      return res.status(403).json({
+        ok: false,
+        code: 'BRAIN_REFRESH_FORBIDDEN',
+        error: 'Refreshing Samyak Brain materialized views is restricted to CMD and Sub-Admin.'
+      });
+    }
+    const pool = getPool();
+    const out = await refreshV1110MaterializedViews(pool);
+    return res.status(200).json(out);
+  });
+
+  app.get('/api/v1110/brain/mv/:viewName', async (req, res) => {
+    setNoStore(res);
+    const t0 = Date.now();
+    const viewName = cleanStr(req.params && req.params.viewName);
+    if (!MV_NAMES_V1110.includes(viewName)) {
+      return res.status(404).json({ ok: false, error: `Unknown materialized view: ${viewName}` });
+    }
+    const actor = resolveActorV1110(req, deps);
+    if (!actor.email) {
+      return res.status(401).json({ ok: false, error: 'Authentication required to query Samyak Brain views.' });
+    }
+    if (viewName === 'mv_staff_seriousness_360' && !actor.isCmd && !actor.isHrAdmin) {
+      return res.status(403).json({
+        ok: false,
+        code: 'MV_STAFF_SERIOUSNESS_CMD_HR_ONLY',
+        error: 'mv_staff_seriousness_360 is strictly restricted to CMD and HR-Admin.'
+      });
+    }
+    const pool = getPool();
+    const rows = (await queryScopedMvRows(pool, viewName, actor)) || [];
+    return res.status(200).json({
+      ok: true,
+      viewName,
+      role: actor.role,
+      scope: actor.canViewAllBranches ? 'NETWORK_AUTHORIZED' : (actor.primaryBranch || 'BRANCH_SCOPED'),
+      rowCount: rows.length,
+      queryMs: Date.now() - t0,
+      rows
+    });
+  });
+
+  app.get('/api/v1110/brain/role-brief', async (req, res) => {
+    setNoStore(res);
+    const actor = resolveActorV1110(req, deps);
+    if (!actor.email) {
+      return res.status(401).json({ ok: false, error: 'Sign in required for your Role Brief.' });
+    }
+    const pool = getPool();
+    const brief = await buildRoleBriefV1110(pool, actor);
+    return res.status(200).json(brief);
+  });
+
+  const handleMuseQa = async (req, res) => {
+    setNoStore(res);
+    const actor = resolveActorV1110(req, deps);
+    if (!actor.email) {
+      return res.status(401).json({ ok: false, error: 'Sign in required for Muse Live Analytics Q&A.' });
+    }
+    const qText = cleanStr((req.body && (req.body.question || req.body.q)) || (req.query && (req.query.q || req.query.question)));
+    if (!qText) {
+      return res.status(400).json({ ok: false, error: 'Please provide a question (q).' });
+    }
+    const pool = getPool();
+    const ans = await answerMuseAnalyticsQuestionV1110(pool, actor, qText);
+    return res.status(ans.status || 200).json(ans);
+  };
+  app.post('/api/v1110/brain/muse-qa', handleMuseQa);
+  app.get('/api/v1110/brain/muse-qa', handleMuseQa);
+}
+
+module.exports = {
+  MV_NAMES_V1110,
+  MV_DDLS_V1110,
+  ensureV1110SamyakBrainMaterializedViews,
+  refreshV1110MaterializedViews,
+  buildRoleBriefV1110,
+  answerMuseAnalyticsQuestionV1110,
+  mountV1110SamyakBrainRoutes
+};

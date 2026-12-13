@@ -826,8 +826,38 @@
     renderDrawerBody();
 
     var localAns = answerUserQueryLocal(q);
-    // For deeper domain questions not handled locally by Error Doctor, also enrich via live v10.7.0 Talk API
-    if (localAns.intent === 'general' && typeof window.fetch === 'function') {
+    var isAnalyticsQ = /\b(which|top\s*\d*|highest|lowest|pending\s*due|dues|jaipur|kota|ajmer|revenue|contribution|counselor|counsellor|conversion|sla|velocity|attendance|retention|certificate|placement|seriousness|anti[- ]?bluff|bluff|common\s*cost|benchmark|summary|brief)\b/i.test(q);
+    var brainDrilldowns = null;
+
+    // v11.1.0 Samyak Brain Live Analytics Q&A (RBAC-scoped 4 PostgreSQL Materialized Views)
+    if (isAnalyticsQ && typeof window.fetch === 'function') {
+      try {
+        var stAuth = window.STATE || {};
+        var effEm = stAuth.previewEmail || stAuth.realEmail || stAuth.email || '';
+        var realEm = stAuth.realEmail || stAuth.email || effEm;
+        var vaRole = stAuth.viewAsRole || '';
+        var brResp = await window.fetch('/api/v1110/brain/muse-qa', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-samyak-user': effEm,
+            'x-samyak-real-user': realEm
+          },
+          body: JSON.stringify({ question: q, email: effEm, realEmail: realEm, viewAsRole: vaRole })
+        });
+        var brJson = brResp ? await brResp.json().catch(function () { return null; }) : null;
+        if (brJson && brJson.answer) {
+          localAns.title = brResp.status === 403 ? '🔒 RBAC Scope Guard' : '🧠 Samyak Brain Live Analytics';
+          localAns.text = brJson.answer + (brJson.sources && brJson.sources.length ? '\n(' + brJson.sources.join(', ') + ' · ' + (brJson.queryMs || 0) + 'ms)' : '');
+          localAns.intent = brJson.intent || 'brain_analytics';
+          localAns.mood = brResp.status === 403 ? 'error_empathy' : 'speaking';
+          brainDrilldowns = Array.isArray(brJson.drilldowns) ? brJson.drilldowns : null;
+        }
+      } catch (_eBrain) {}
+    }
+
+    // For deeper domain questions not handled locally by Error Doctor or Brain Q&A, enrich via live v10.7.0 Talk API
+    if (!brainDrilldowns && localAns.intent === 'general' && typeof window.fetch === 'function') {
       try {
         var r = await window.fetch('/api/v1070/ai/talk', {
           method: 'POST',
@@ -848,6 +878,7 @@
       title: localAns.title,
       text: localAns.text,
       route: localAns.route || null,
+      drilldowns: brainDrilldowns,
       showGuide: Boolean(localAns.showGuide),
       intent: localAns.intent,
       ts: Date.now()
@@ -1635,6 +1666,8 @@
       var snap = observer.getSnapshot();
       var html =
         '<div class="smyk-muse1080-chips">' +
+          '<button type="button" class="smyk-muse1080-chip" data-q="Which Jaipur branch has the highest pending dues this week?">📊 Jaipur highest dues?</button>' +
+          '<button type="button" class="smyk-muse1080-chip" data-q="Top 3 counselors by conversion today?">🏆 Top 3 counselors?</button>' +
           '<button type="button" class="smyk-muse1080-chip" data-q="Where is Due Receipt?">📍 Where is...?</button>' +
           '<button type="button" class="smyk-muse1080-chip" data-q="How do I submit Admission with Colored Receipt?">💡 How do I...?</button>' +
           '<button type="button" class="smyk-muse1080-chip" data-q="Why isn\'t this happening?">🔍 Why isn\'t this happening?</button>' +
@@ -1661,8 +1694,14 @@
             html += '<div class="smyk-muse1080-msg muse">' +
               (msg.title ? '<div style="font-weight:800;margin-bottom:4px;">' + escHtml(msg.title) + '</div>' : '') +
               '<div>' + escHtml(msg.text) + '</div>';
-            if (msg.route || msg.showGuide) {
+            if (msg.route || msg.showGuide || (Array.isArray(msg.drilldowns) && msg.drilldowns.length)) {
               html += '<div class="smyk-muse1080-cta-row">';
+              if (Array.isArray(msg.drilldowns) && msg.drilldowns.length) {
+                for (var dd = 0; dd < msg.drilldowns.length; dd++) {
+                  var drItem = msg.drilldowns[dd];
+                  html += '<button type="button" class="smyk-muse1080-cta" data-brain-tab="' + escHtml(drItem.tab || '') + '" data-brain-sub="' + escHtml(drItem.subTab || '') + '" data-brain-fn="' + escHtml(drItem.fn || '') + '">' + escHtml(drItem.label || 'Open →') + '</button>';
+                }
+              }
               if (msg.route) {
                 html += '<button type="button" class="smyk-muse1080-cta" data-take-tab="' + escHtml(msg.route.tab) + '" data-take-sel="' + escHtml(msg.route.selector || '') + '" data-take-lbl="' + escHtml(msg.route.title || msg.route.tab) + '">📍 Take Me There</button>';
               }
@@ -1889,6 +1928,18 @@
       }
       if (target.hasAttribute('data-q')) {
         askMuse(target.getAttribute('data-q'));
+        return;
+      }
+      if (target.hasAttribute('data-brain-tab') || target.hasAttribute('data-brain-fn')) {
+        var bFn = target.getAttribute('data-brain-fn');
+        var bTab = target.getAttribute('data-brain-tab');
+        var bSub = target.getAttribute('data-brain-sub');
+        closeDrawer();
+        if (bFn && typeof window[bFn] === 'function') {
+          window[bFn]();
+        } else if (bTab && typeof window.navV700 === 'function') {
+          window.navV700(bTab, bSub || undefined);
+        }
         return;
       }
       if (target.hasAttribute('data-take-tab')) {

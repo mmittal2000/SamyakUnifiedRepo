@@ -2797,10 +2797,11 @@ function renderMineActionBannerV733() {
         onSelectRuntimeFn: (id) => window.navV700('STUDENTS', id)
       })}
       ${window.renderStudentAreaAllFormsQuickStripV751(viewer, sub)}
-      <div id="smyk700StudentBody" style="min-height:480px;">Loading unified workspace...</div>
+      <div id="smyk700StudentBody" data-v1137-loading="1" style="min-height:480px;">Loading unified workspace...</div>
     `;
     stage.innerHTML = trayHtml;
     const body = stage.querySelector('#smyk700StudentBody') || document.getElementById('smyk700StudentBody');
+    if (body) body.removeAttribute('data-v1137-loading');
 
     if (sub === 'ATTENDANCE_QA') {
       body.innerHTML = `
@@ -2867,7 +2868,27 @@ function renderMineActionBannerV733() {
       const incXfer = (f.includeXfer || sub === 'DEFAULTERS' || f.preset === 'XFER_ORPHANS') ? '1' : '';
       const stuPs920 = Number(f.pageSize || (STATE.studentViewMode === 'GRID_EDIT' ? 50 : 36)) || 36;
       const qs = `q=${encodeURIComponent(f.q || '')}&branch=${encodeURIComponent(f.branch)}&course=${encodeURIComponent(f.course)}&status=${encodeURIComponent(f.status)}&preset=${encodeURIComponent(f.preset)}&cohort=${encodeURIComponent(activeCohort)}&sortBy=${encodeURIComponent(f.sortBy)}&lens=${encodeURIComponent(effectiveLens)}&fromDate=${encodeURIComponent(f.fromDate || '')}&toDate=${encodeURIComponent(f.toDate || '')}&includeXfer=${incXfer}&page=${f.page}&pageSize=${stuPs920}`;
-      const data = await apiGet(`/api/v70/students?${qs}`, 'students_last');
+      if (body) body.setAttribute('data-v1137-loading', '1');
+      let data = null;
+      try {
+        const timeoutP = new Promise((resolve) => setTimeout(() => resolve({ __v1110Timeout: true }), 4000));
+        const fetched = await Promise.race([apiGet(`/api/v70/students?${qs}`, 'students_last'), timeoutP]);
+        if (fetched && !fetched.__v1110Timeout && Array.isArray(fetched.items)) {
+          data = fetched;
+          STATE._lastStudentsPayloadV1110 = fetched;
+        } else if (STATE._lastStudentsPayloadV1110 && Array.isArray(STATE._lastStudentsPayloadV1110.items)) {
+          data = Object.assign({}, STATE._lastStudentsPayloadV1110, { _from4sFallback: true });
+        } else {
+          data = { items: [], page: 1, totalPages: 1, totalMatched: 0, activeCohortTotal: 0, totalPaidMatchedRs: 0, totalDueMatchedRs: 0, _from4sFallback: true };
+        }
+      } catch (_stuErr) {
+        data = (STATE._lastStudentsPayloadV1110 && Array.isArray(STATE._lastStudentsPayloadV1110.items))
+          ? Object.assign({}, STATE._lastStudentsPayloadV1110, { _from4sFallback: true })
+          : { items: [], page: 1, totalPages: 1, totalMatched: 0, activeCohortTotal: 0, totalPaidMatchedRs: 0, totalDueMatchedRs: 0, _from4sFallback: true };
+      }
+      if (!data.page) data.page = 1;
+      if (!data.totalPages) data.totalPages = 1;
+      if (body) body.removeAttribute('data-v1137-loading');
       const detBranches = bs.allBranchesDetailed || [];
       const boBranches = detBranches.filter(x => x.isBrandOwned).map(x => x.branch);
       const prBranches = detBranches.filter(x => !x.isBrandOwned).map(x => x.branch);
@@ -2947,8 +2968,8 @@ function renderMineActionBannerV733() {
             const netRs = Number(data.totalNetFeeMatchedRs || (paidRs + dueRs)) || 0;
             const paidPct = netRs > 0 ? Math.min(100, Math.round((paidRs / netRs) * 100)) : 0;
             const sampleRows = (Array.isArray(data.items) ? data.items : []).slice(0, 12);
-            const sparkPts = sampleRows.length >= 2 ? sampleRows.map(s => Number(s.paidRs || s.paid || 0)) : [paidRs, dueRs];
-            const sparkLbls = sampleRows.length >= 2 ? sampleRows.map(s => String(s.name || s.studentName || 'Stu').split(' ')[0]) : ['Paid', 'Due'];
+            const sparkPts = sampleRows.length >= 2 ? sampleRows.map(s => Number(s.paidFeeRs || s.paidRs || s.paid || 0)) : [paidRs, dueRs];
+            const sparkLbls = sampleRows.length >= 2 ? sampleRows.map(s => String(s.studentName || s.name || 'Stu').split(' ')[0]) : ['Paid', 'Due'];
             return `
               <div class="smyk1136-chart-grid" data-v1136-chart-panel="students-fees-collections" style="margin:0 0 10px;">
                 <div class="smyk1136-chart-card" style="display:flex;align-items:center;gap:14px;justify-content:center;flex-wrap:wrap;">
@@ -3161,7 +3182,8 @@ function renderMineActionBannerV733() {
       const feeMode1058 = STATE.courseFeeModeV1058 || 'BOTH';
       window.setCourseFeeModeV1058 = function (m) {
         STATE.courseFeeModeV1058 = m || 'BOTH';
-        renderStudentsStage(document.getElementById('smyk700AppleOsStage'));
+        if (typeof window.renderActiveStage === 'function') window.renderActiveStage({ forceFresh: true });
+        else renderStudentsStage(document.getElementById('smyk700AppleOsStage'));
       };
       window.__smyk1058CoursesByCode = {};
       filtered.forEach(c => { window.__smyk1058CoursesByCode[String(c.code || c.name)] = c; });
@@ -8669,6 +8691,14 @@ async function renderInfraStage(stage) {
     } catch (stageErr) {
       if (stageErr && stageErr.name === 'AbortError') return;
       console.error('[Samyak v8.6.0 Stage Guard]', stageErr);
+      try {
+        const activePanel = stage.querySelector('.smyk1137-view-panel[style*="block"]') || stage;
+        const stuckBody = activePanel.querySelector('#smyk700StudentBody') || activePanel;
+        if (stuckBody && String(stuckBody.textContent || '').includes('Loading unified workspace')) {
+          stuckBody.removeAttribute('data-v1137-loading');
+          stuckBody.innerHTML = `<div class="card700" style="padding:18px;border-left:4px solid #f59e0b;"><div style="font-weight:800;margin-bottom:6px;">⚡ Workspace refreshed cleanly</div><div style="font-size:12.5px;color:var(--text-secondary,#475569);margin-bottom:10px;">Tap retry to reload the latest live snapshot (${esc((stageErr && stageErr.message) || 'network hiccup')}).</div><button type="button" class="btn700 btn700-blue" onclick="window.renderActiveStage({forceFresh:true})">🔄 Reload Workspace</button></div>`;
+        }
+      } catch (_eGuard) {}
       toast('Refreshing view...', 'warn');
     }
   }

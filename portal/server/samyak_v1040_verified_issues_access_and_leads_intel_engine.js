@@ -689,7 +689,7 @@ async function buildLeadsConversionIntelV1040(pool, deps, viewer) {
     }
 
     const topExpansionCities = Array.from(cityMap.values())
-      .filter(x => x.city && !/^unknown|test/i.test(x.city))
+      .filter(x => x.city && !/^(unknown|test|city\s*not\s*available|not\s*available|n\/?a|none|null|nil|unspecified|-|—)$/i.test(String(x.city).trim()))
       .sort((a, b) => (b.highIntent * 3 + b.leads) - (a.highIntent * 3 + a.leads))
       .slice(0, 10);
 
