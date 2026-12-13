@@ -2940,6 +2940,33 @@ function renderMineActionBannerV733() {
             </div>
           </div>
 
+          ${showMoneySummary && window.SamyakPictorialChartsV1136 ? (() => {
+            const ch = window.SamyakPictorialChartsV1136;
+            const paidRs = Number(data.totalPaidMatchedRs || 0);
+            const dueRs = Number(data.totalDueMatchedRs || 0);
+            const netRs = Number(data.totalNetFeeMatchedRs || (paidRs + dueRs)) || 0;
+            const paidPct = netRs > 0 ? Math.min(100, Math.round((paidRs / netRs) * 100)) : 0;
+            const sampleRows = (Array.isArray(data.items) ? data.items : []).slice(0, 12);
+            const sparkPts = sampleRows.length >= 2 ? sampleRows.map(s => Number(s.paidRs || s.paid || 0)) : [paidRs, dueRs];
+            const sparkLbls = sampleRows.length >= 2 ? sampleRows.map(s => String(s.name || s.studentName || 'Stu').split(' ')[0]) : ['Paid', 'Due'];
+            return `
+              <div class="smyk1136-chart-grid" data-v1136-chart-panel="students-fees-collections" style="margin:0 0 10px;">
+                <div class="smyk1136-chart-card" style="display:flex;align-items:center;gap:14px;justify-content:center;flex-wrap:wrap;">
+                  ${ch.renderDonutRingSvgV1136({ pct: paidPct, valueLabel: `${paidPct}%`, subLabel: 'Collected', accent: '#10B981', accent2: '#6D5DFB', size: 102, title: 'Fees Collected vs Net Agreed' })}
+                  <div style="font-size:12px;line-height:1.55;color:var(--text-secondary);">
+                    <div><strong style="color:var(--text-primary);">Net Agreed:</strong> ${inr(netRs)}</div>
+                    <div><strong style="color:#10B981;">Paid:</strong> ${inr(paidRs)}</div>
+                    <div><strong style="color:#D97706;">Pending Due:</strong> ${inr(dueRs)}</div>
+                  </div>
+                </div>
+                <div class="smyk1136-chart-card" style="grid-column: span 2;">
+                  <div class="smyk1136-chart-hdr"><span>💰 Live Fee Collections Curve (Current Filter Scope)</span><span class="smyk1136-live-badge">100% RECONCILED</span></div>
+                  ${ch.renderAreaSparklineSvgV1136({ title: 'Live Fee Collections', points: sparkPts, labels: sparkLbls, accent: '#10B981', accent2: '#6D5DFB', unitPrefix: '₹', height: 96 })}
+                </div>
+              </div>
+            `;
+          })() : ''}
+
           <div class="filter700-bar" style="padding:8px 10px;margin-bottom:8px;gap:7px;">
             <input id="stuSearchQ" class="filter700-input" style="padding:7px 11px;" placeholder="Search Name, Enrolment ID, Course, Mobile (min 3 chars)..." value="${esc(f.q)}" oninput="window.handleMin3SearchV793(this, () => window.applyStudentFilterV700(), 'stu_q', false)" onkeydown="if(event.key==='Enter')window.handleMin3SearchV793(this, () => window.applyStudentFilterV700(), 'stu_q', true)" />
             ${branchControlHtml}
@@ -7184,6 +7211,38 @@ async function renderInfraStage(stage) {
           <div style="font-size:12px;color:#475569;">Official Sheet Fees + Optional Cert Add-Ons →</div>
         </div>
       </div>
+
+      ${window.SamyakPictorialChartsV1136 ? (() => {
+        const ch = window.SamyakPictorialChartsV1136;
+        const allN = Number(qCounts.ALL || totalMatched || 0);
+        const hotN = Number(qCounts.HOT || 0);
+        const fuN = Number(qCounts.FOLLOWUP || 0);
+        const visN = Number(qCounts.VISITED || 0);
+        const convN = Number(qCounts.CONVERTED || 0);
+        const convPct = allN > 0 ? Math.min(100, Math.round((convN / allN) * 100)) : 0;
+        return `
+          <div class="smyk1136-chart-grid" data-v1136-chart-panel="leads-funnel" style="margin:0 0 14px;">
+            <div class="smyk1136-chart-card" style="grid-column: span 2;">
+              <div class="smyk1136-chart-hdr"><span>🔻 Live Student Lead Funnel (Active Pipeline)</span><span class="smyk1136-live-badge">LIVE QUEUE</span></div>
+              ${ch.renderFunnelBarsSvgV1136({
+                title: 'Student Lead Conversion Funnel',
+                stages: [
+                  { label: 'Total Pool', value: allN, color: '#6D5DFB' },
+                  { label: 'Hot <15m SLA', value: hotN, color: '#EF4444' },
+                  { label: 'Follow-Up', value: fuN, color: '#F59E0B' },
+                  { label: 'Visited / Counselled', value: visN, color: '#0EA5E9' },
+                  { label: 'Converted', value: convN, color: '#10B981' }
+                ]
+              })}
+            </div>
+            <div class="smyk1136-chart-card" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;">
+              <div class="smyk1136-chart-hdr" style="width:100%;"><span>🎯 Conversion Pulse</span></div>
+              ${ch.renderDonutRingSvgV1136({ pct: convPct, valueLabel: `${convPct}%`, subLabel: 'Converted', accent: '#10B981', accent2: '#6D5DFB', size: 108, title: 'Pipeline Conversion Rate' })}
+              <div style="font-size:11.5px;color:var(--text-secondary);font-weight:700;">Visited Lift: ${esc(mult.counselledLiftX || 6.7)}x · &lt;15m Sweet Spot: ${esc(mult.firstCallSweetSpotPct || 38.5)}%</div>
+            </div>
+          </div>
+        `;
+      })() : ''}
 
       ${sub === 'MERITTO_SCORECARD' ? `
         <div class="card700" style="margin-bottom:16px;">

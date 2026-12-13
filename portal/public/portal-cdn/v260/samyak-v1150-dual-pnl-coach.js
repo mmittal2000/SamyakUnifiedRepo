@@ -169,6 +169,60 @@
 
     const t = rep.totals;
     const cc = rep.common_cost_drilldown;
+    const charts = window.SamyakPictorialChartsV1136 || null;
+    const isLivePg = rep.data_source === 'LIVE_POSTGRES_LEDGER';
+    const liveBadgeText = isLivePg
+      ? `🟢 LIVE POSTGRES LEDGER (${esc(rep.month_key)})`
+      : `🧪 OFFLINE SIMULATION (${esc(rep.month_key)})`;
+
+    const absMarginPct = t.total_net_collected_revenue > 0
+      ? Math.max(0, Math.min(100, Math.round((t.total_absolute_branch_profit / t.total_net_collected_revenue) * 100)))
+      : 0;
+    const netMarginPct = t.total_net_collected_revenue > 0
+      ? Math.max(0, Math.min(100, Math.round((Math.max(0, t.total_net_profit_after_common) / t.total_net_collected_revenue) * 100)))
+      : 0;
+
+    const chartStripHtml = charts ? `
+      <div class="smyk1136-chart-grid" data-v1136-chart-panel="dual-pnl">
+        <div class="smyk1136-chart-card" style="grid-column: span 2;">
+          <div class="smyk1136-chart-hdr">
+            <span>📊 Branch Dual-Layer Visual Comparison (Revenue vs Direct vs HQ Common)</span>
+            <span class="smyk1136-live-badge">${liveBadgeText}</span>
+          </div>
+          ${charts.renderStackedBranchBarsSvgV1136({
+            title: 'Branch Dual-Layer Comparison',
+            items: (rep.branches || []).slice(0, 8).map(b => ({
+              label: b.branch_code,
+              revenue: b.net_collected_revenue,
+              direct: b.direct_branch_expense,
+              common: b.allocated_common_cost
+            }))
+          })}
+        </div>
+        <div class="smyk1136-chart-card" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;">
+          <div class="smyk1136-chart-hdr" style="width:100%;"><span>🎯 Margin Rings</span></div>
+          <div style="display:flex;gap:14px;flex-wrap:wrap;justify-content:center;">
+            ${charts.renderDonutRingSvgV1136({ pct: absMarginPct, valueLabel: `${absMarginPct}%`, subLabel: 'Abs Margin', accent: '#10B981', accent2: '#6D5DFB', size: 108, title: 'Absolute Branch Margin' })}
+            ${charts.renderDonutRingSvgV1136({ pct: netMarginPct, valueLabel: `${netMarginPct}%`, subLabel: 'Net Margin', accent: '#6D5DFB', accent2: '#E0569C', size: 108, title: 'Net Margin After Common' })}
+          </div>
+        </div>
+      </div>
+    ` : '';
+
+    const summaryFormulaHtml = (charts && rep.formula_summary)
+      ? charts.renderFormulaDrawerHtmlV1136({
+          title: 'Transparent P&L Formula & Live PostgreSQL Reconciliation',
+          badge: isLivePg ? 'ZERO MOCK DATA' : 'SIMULATION',
+          lines: [
+            { label: 'Absolute Formula', value: rep.formula_summary.absolute_formula },
+            { label: 'Net Formula', value: rep.formula_summary.net_formula },
+            { label: 'Month Reconciliation', value: rep.formula_summary.total_formula },
+            { label: 'Tables Queried', value: (rep.tables_queried || []).join(', ') || 'financial_ledger_immutable' },
+            { label: 'Reconciled At (IST)', value: rep.reconciled_at_ist || '' }
+          ],
+          txnIds: (rep.branches || []).reduce((acc, b) => acc.concat(b.sample_txn_ids || []), []).slice(0, 6)
+        })
+      : '';
 
     const pnlHtml = `
       <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px;">
@@ -190,6 +244,9 @@
         <div class="smyk1150-kpi"><div class="smyk1150-kpi-lbl">Net Profit After Common</div><div class="smyk1150-kpi-val" style="color:${t.total_net_profit_after_common >= 0 ? '#10B981' : '#E0569C'};">${fmtInr(t.total_net_profit_after_common)}</div></div>
       </div>
 
+      ${chartStripHtml}
+      <div style="margin-bottom:14px;">${summaryFormulaHtml}</div>
+
       <div style="overflow-x:auto;border:1px solid var(--border-subtle);border-radius:14px;margin-bottom:18px;">
         <table class="smyk1150-tbl">
           <thead>
@@ -200,15 +257,19 @@
               <th>Absolute Profit</th>
               <th>Allocated HQ Common</th>
               <th>Net After Common</th>
-              <th>Strategic Decision Tag</th>
+              <th>Strategic Decision Tag &amp; Trace</th>
             </tr>
           </thead>
           <tbody>
             ${rep.branches.map(b => {
               const cls = b.tag === 'SCALE_WINNER' ? 'scale' : (b.tag === 'KEEP_BRANCH_CUT_COMMON_COST' ? 'keep' : 'fix');
+              const fb = b.formula_breakdown || null;
               return `
                 <tr>
-                  <td><strong>${esc(b.branch_code)}</strong><div style="font-size:11px;color:var(--text-secondary);">Staff: ${b.headcount} · Share: ${b.allocation_share_pct}%</div></td>
+                  <td>
+                    <strong>${esc(b.branch_code)}</strong>
+                    <div style="font-size:11px;color:var(--text-secondary);">Staff: ${b.headcount} · Share: ${b.allocation_share_pct}% · Txns: ${b.ledger_txn_count || 0}</div>
+                  </td>
                   <td>${fmtInr(b.net_collected_revenue)}</td>
                   <td>${fmtInr(b.direct_branch_expense)}</td>
                   <td style="font-weight:800;color:${b.absolute_branch_profit > 0 ? '#10B981' : '#E0569C'};">${b.absolute_branch_profit > 0 ? '+' : ''}${fmtInr(b.absolute_branch_profit)}</td>
@@ -217,6 +278,16 @@
                   <td>
                     <span class="smyk1150-tag ${cls}">${esc(b.tag)}</span>
                     ${b.closure_warning ? `<div class="smyk1150-callout">⚠️ ${esc(b.closure_warning)}</div>` : ''}
+                    ${fb ? `
+                      <details class="smyk1136-inline-formula">
+                        <summary>🧮 Formula Breakdown</summary>
+                        <div class="smyk1136-inline-formula-body">
+                          <div><b>Abs:</b> ${esc(fb.absolute_formula)}</div>
+                          <div><b>Net:</b> ${esc(fb.net_formula)}</div>
+                          ${(fb.sample_txn_ids && fb.sample_txn_ids.length) ? `<div><b>Txns:</b> ${fb.sample_txn_ids.map(x => `<code>${esc(x)}</code>`).join(' ')}</div>` : ''}
+                        </div>
+                      </details>
+                    ` : ''}
                   </td>
                 </tr>
               `;
@@ -360,9 +431,40 @@
       }
       const c = j.coach;
       const tr = c.tier_ring;
-      const rCirc = 46;
-      const circ = 2 * Math.PI * rCirc;
-      const offset = circ - (Math.max(0, Math.min(100, tr.progress_pct)) / 100) * circ;
+      const charts = window.SamyakPictorialChartsV1136 || null;
+      const ringSvg = charts
+        ? charts.renderDonutRingSvgV1136({
+            pct: tr.progress_pct,
+            valueLabel: `${tr.progress_pct}%`,
+            subLabel: tr.current_tier_label,
+            accent: '#10B981',
+            accent2: '#6D5DFB',
+            size: 120,
+            title: `${tr.current_tier_label} ${tr.progress_pct}%`
+          })
+        : '';
+      const pillarSparkSvg = charts
+        ? charts.renderAreaSparklineSvgV1136({
+            title: 'Your Growth Pillars Trend',
+            points: (c.growth_score.pillars || []).map(p => Number(p.score || 0)),
+            labels: (c.growth_score.pillars || []).map(p => String(p.label || '').split(' ')[0]),
+            accent: '#6D5DFB',
+            accent2: '#10B981',
+            unitSuffix: '/100',
+            height: 108
+          })
+        : '';
+      const coachFormulaHtml = (charts && c.formula_breakdown)
+        ? charts.renderFormulaDrawerHtmlV1136({
+            title: 'Transparent Collection & Benchmark Formula',
+            badge: c.data_source === 'LIVE_POSTGRES_LEDGER' ? 'LIVE PG LEDGER' : 'SIMULATION',
+            lines: [
+              { label: 'Collection Formula', value: c.formula_breakdown.collection_formula },
+              { label: 'Weighted Benchmark Score', value: c.formula_breakdown.score_formula }
+            ],
+            txnIds: c.formula_breakdown.sample_txn_ids || []
+          })
+        : '';
 
       card.innerHTML = `
         <div class="smyk1150-hdr">
@@ -373,24 +475,8 @@
           <button type="button" class="smyk1150-pill" onclick="document.getElementById('smyk1150ModalOverlay').remove()">✕ Close</button>
         </div>
 
-        <div class="smyk1150-coach-hero">
-          <div style="position:relative;width:116px;height:116px;flex-shrink:0;">
-            <svg viewBox="0 0 116 116" width="116" height="116">
-              <circle cx="58" cy="58" r="${rCirc}" fill="none" stroke="var(--border-subtle)" stroke-width="10"/>
-              <circle cx="58" cy="58" r="${rCirc}" fill="none" stroke="url(#smyk1150RingGrad)" stroke-width="10" stroke-linecap="round"
-                stroke-dasharray="${circ.toFixed(1)}" stroke-dashoffset="${offset.toFixed(1)}" transform="rotate(-90 58 58)"/>
-              <defs>
-                <linearGradient id="smyk1150RingGrad" x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0%" stop-color="#10B981"/><stop offset="100%" stop-color="#6D5DFB"/>
-                </linearGradient>
-              </defs>
-            </svg>
-            <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;">
-              <div style="font-size:20px;font-weight:900;color:var(--text-primary);">${tr.progress_pct}%</div>
-              <div style="font-size:10.5px;font-weight:800;color:#10B981;">${esc(tr.current_tier_label)}</div>
-            </div>
-          </div>
-
+        <div class="smyk1150-coach-hero" data-v1136-chart-panel="staff-coach">
+          <div style="flex-shrink:0;">${ringSvg}</div>
           <div style="flex:1;min-width:220px;">
             <span class="smyk1150-tag scale">✨ ${esc(c.growth_score.encouragement_badge)} · Score ${c.growth_score.overall_score}/100</span>
             <div style="font-size:18px;font-weight:900;margin-top:8px;color:var(--text-primary);">${esc(tr.milestone_headline)}</div>
@@ -399,6 +485,10 @@
             </div>
           </div>
         </div>
+
+        <div style="margin-bottom:14px;">${coachFormulaHtml}</div>
+
+        ${pillarSparkSvg ? `<div class="smyk1136-chart-card" style="margin-bottom:14px;"><div class="smyk1136-chart-hdr"><span>📈 4-Pillar Benchmark Profile</span></div>${pillarSparkSvg}</div>` : ''}
 
         <h4 style="margin:0 0 10px;font-size:14px;">🚀 3 Constructive Action Nudges To Unlock Your Next Milestone</h4>
         <div style="margin-bottom:16px;">

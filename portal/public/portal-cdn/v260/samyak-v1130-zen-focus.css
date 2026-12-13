@@ -2061,3 +2061,157 @@ body.smyk1133-has-view-as-banner #smyk700AppleOsStage {
     max-width: calc(100vw - 24px) !important;
   }
 }
+
+/* ============================================================================
+   v11.3.6 — THEME-AWARE PICTORIAL SVG CHARTS & FORMULA BREAKDOWN DRAWERS
+   Bound to Day / Night / Eye-Care CSS tokens (--bg-card, --bg-elevated,
+   --text-primary, --text-secondary, --border-subtle).
+   ============================================================================ */
+.smyk1136-chart-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.smyk1136-chart-card {
+  background: var(--bg-elevated, #FAF8F5);
+  border: 1px solid var(--border-subtle, rgba(24, 24, 27, 0.10));
+  border-radius: 16px;
+  padding: 13px 15px;
+  color: var(--text-primary, #18181B);
+  min-width: 0;
+  overflow: hidden;
+}
+
+.smyk1136-chart-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 12.2px;
+  font-weight: 800;
+  color: var(--text-primary, #18181B);
+  margin-bottom: 8px;
+}
+
+.smyk1136-live-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  background: rgba(16, 185, 129, 0.14);
+  color: #059669;
+  border: 1px solid rgba(16, 185, 129, 0.28);
+}
+
+html[data-theme-mode="night"] .smyk1136-live-badge {
+  color: #34D399;
+  background: rgba(16, 185, 129, 0.18);
+}
+
+html[data-theme-mode="eyecare"] .smyk1136-live-badge {
+  color: #0F766E;
+  background: rgba(15, 118, 110, 0.12);
+}
+
+.smyk1136-chart-svg {
+  display: block;
+  max-width: 100%;
+  overflow: visible;
+}
+
+.smyk1136-chart-empty {
+  padding: 18px 12px;
+  text-align: center;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-secondary, #4B5563);
+}
+
+.smyk1136-formula-drawer {
+  background: var(--bg-elevated, #FAF8F5);
+  border: 1px solid var(--border-subtle, rgba(24, 24, 27, 0.12));
+  border-radius: 14px;
+  padding: 9px 13px;
+  color: var(--text-primary, #18181B);
+}
+
+.smyk1136-formula-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  cursor: pointer;
+  font-size: 12.5px;
+  font-weight: 800;
+  list-style: none;
+}
+
+.smyk1136-formula-body {
+  margin-top: 9px;
+  padding-top: 9px;
+  border-top: 1px solid var(--border-subtle, rgba(24, 24, 27, 0.10));
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--text-secondary, #4B5563);
+}
+
+.smyk1136-formula-line strong {
+  color: var(--text-primary, #18181B);
+}
+
+.smyk1136-formula-txns {
+  margin-top: 6px;
+  font-size: 11.5px;
+}
+
+.smyk1136-formula-txns code,
+.smyk1136-inline-formula-body code {
+  background: var(--bg-card, #FFFFFF);
+  border: 1px solid var(--border-subtle, rgba(24, 24, 27, 0.14));
+  color: var(--text-primary, #18181B);
+  padding: 1px 6px;
+  border-radius: 6px;
+  font-size: 10.8px;
+}
+
+.smyk1136-inline-formula {
+  margin-top: 6px;
+  font-size: 11.2px;
+}
+
+.smyk1136-inline-formula summary {
+  cursor: pointer;
+  font-weight: 800;
+  color: #6D5DFB;
+}
+
+html[data-theme-mode="night"] .smyk1136-inline-formula summary {
+  color: #A5B4FC;
+}
+
+.smyk1136-inline-formula-body {
+  margin-top: 5px;
+  padding: 7px 9px;
+  border-radius: 10px;
+  background: var(--bg-card, #FFFFFF);
+  border: 1px solid var(--border-subtle, rgba(24, 24, 27, 0.12));
+  color: var(--text-secondary, #4B5563);
+  line-height: 1.45;
+}
+
+@media (max-width: 900px) {
+  .smyk1136-chart-grid {
+    grid-template-columns: 1fr !important;
+  }
+  .smyk1136-chart-card[style*="span 2"] {
+    grid-column: span 1 !important;
+  }
+}

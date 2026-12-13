@@ -1012,7 +1012,11 @@
   // ---------------------------------------------------------------------------
   // 6. Pixar / Meta-Muse-Inspired 3D-Shaded Layered SVG Companion Renderer
   //    Multi-stop 3D radial gradients, rim lighting, glossy anime iris eyes with
-  //    animated dual sparkles, expressive eyebrows, morphing smiles & blush
+  // ---------------------------------------------------------------------------
+  // 6. Samyak Muse v10.8.1 Volumetric 3D-Shaded Chibi Companion SVG
+  //    Cohesive sculpted head + plush torso + little paws, multi-stop 3D radial
+  //    lighting, expressive glossy eyes, ZERO clipped corner icons (all props
+  //    strictly centered inside safe viewBox 0 0 128 128 bounds)
   // ---------------------------------------------------------------------------
   function buildMascotSvg(sizePx, idPrefix) {
     var sz = Number(sizePx || 72);
@@ -1020,211 +1024,224 @@
     var skin = SKINS[prefs.skin] || SKINS.mochi_cloud;
     var act = IDLE_ACTIVITIES[uiState.activityIdx % IDLE_ACTIVITIES.length];
     var mood = uiState.mood;
-    var dx = Math.max(-2.8, Math.min(2.8, uiState.eyeDx));
-    var dy = Math.max(-2.1, Math.min(2.1, uiState.eyeDy));
+    var dx = Math.max(-2.6, Math.min(2.6, uiState.eyeDx));
+    var dy = Math.max(-1.9, Math.min(1.9, uiState.eyeDy));
 
     var bodyGradId = 'smykMuse3dBody_' + pfx;
+    var torsoGradId = 'smykMuse3dTorso_' + pfx;
     var earGradId = 'smykMuse3dEar_' + pfx;
     var irisGradId = 'smykMuse3dIris_' + pfx;
     var blushGradId = 'smykMuse3dBlush_' + pfx;
     var rimGradId = 'smykMuse3dRim_' + pfx;
+    var auraGradId = 'smykMuse3dAura_' + pfx;
     var shadowFilterId = 'smykMuse3dSoft_' + pfx;
 
-    // Skin-specific sculpted 3D ears / crown topper
+    // Skin-specific sculpted 3D ears / crown topper (strictly inside safe viewBox x=22..106, y=10..56)
     var earsSvg = '';
     if (skin.id === 'mochi_cloud') {
       earsSvg =
-        '<circle cx="38" cy="31" r="16" fill="url(#' + bodyGradId + ')" stroke="' + skin.stroke + '" stroke-width="1.4"/>' +
-        '<circle cx="60" cy="23" r="19" fill="url(#' + bodyGradId + ')" stroke="' + skin.stroke + '" stroke-width="1.4"/>' +
-        '<circle cx="82" cy="31" r="16" fill="url(#' + bodyGradId + ')" stroke="' + skin.stroke + '" stroke-width="1.4"/>' +
-        '<ellipse cx="60" cy="11" rx="15" ry="3.8" fill="none" stroke="' + skin.accent + '" stroke-width="2.2" opacity="0.72"/>' +
-        '<circle cx="77" cy="12" r="2.2" fill="#FBBF24" class="smyk-muse-sparkle-a"/>';
+        '<circle cx="44" cy="27" r="13.5" fill="url(#' + bodyGradId + ')" stroke="' + skin.stroke + '" stroke-width="1.3"/>' +
+        '<circle cx="64" cy="21" r="15.5" fill="url(#' + bodyGradId + ')" stroke="' + skin.stroke + '" stroke-width="1.3"/>' +
+        '<circle cx="84" cy="27" r="13.5" fill="url(#' + bodyGradId + ')" stroke="' + skin.stroke + '" stroke-width="1.3"/>' +
+        '<ellipse cx="64" cy="11" rx="14" ry="3.2" fill="none" stroke="' + skin.accent + '" stroke-width="2" opacity="0.72"/>' +
+        '<circle cx="81" cy="12" r="2.1" fill="#FBBF24" class="smyk-muse-sparkle-a"/>';
     } else if (skin.id === 'agrippa_bunny_bear') {
       earsSvg =
-        '<ellipse cx="36" cy="24" rx="11.5" ry="22" transform="rotate(-16 36 24)" fill="url(#' + earGradId + ')" stroke="' + skin.stroke + '" stroke-width="1.6"/>' +
-        '<ellipse cx="36" cy="25" rx="5.8" ry="13.5" transform="rotate(-16 36 25)" fill="' + skin.innerEar + '" opacity="0.88"/>' +
-        '<ellipse cx="84" cy="24" rx="11.5" ry="22" transform="rotate(16 84 24)" fill="url(#' + earGradId + ')" stroke="' + skin.stroke + '" stroke-width="1.6"/>' +
-        '<ellipse cx="84" cy="25" rx="5.8" ry="13.5" transform="rotate(16 84 25)" fill="' + skin.innerEar + '" opacity="0.88"/>';
+        '<ellipse cx="42" cy="23" rx="9.5" ry="18.5" transform="rotate(-14 42 23)" fill="url(#' + earGradId + ')" stroke="' + skin.stroke + '" stroke-width="1.5"/>' +
+        '<ellipse cx="42" cy="24" rx="4.6" ry="11.5" transform="rotate(-14 42 24)" fill="' + skin.innerEar + '" opacity="0.88"/>' +
+        '<ellipse cx="86" cy="23" rx="9.5" ry="18.5" transform="rotate(14 86 23)" fill="url(#' + earGradId + ')" stroke="' + skin.stroke + '" stroke-width="1.5"/>' +
+        '<ellipse cx="86" cy="24" rx="4.6" ry="11.5" transform="rotate(14 86 24)" fill="' + skin.innerEar + '" opacity="0.88"/>';
     } else if (skin.id === 'starlight_kitty') {
       earsSvg =
-        '<path d="M25 48 Q26 20 35 15 Q47 22 53 35 Z" fill="url(#' + earGradId + ')" stroke="' + skin.stroke + '" stroke-width="1.6" stroke-linejoin="round"/>' +
-        '<path d="M31 42 Q32 26 37 22 Q44 27 48 35 Z" fill="' + skin.innerEar + '" opacity="0.88"/>' +
-        '<path d="M95 48 Q94 20 85 15 Q73 22 67 35 Z" fill="url(#' + earGradId + ')" stroke="' + skin.stroke + '" stroke-width="1.6" stroke-linejoin="round"/>' +
-        '<path d="M89 42 Q88 26 83 22 Q76 27 72 35 Z" fill="' + skin.innerEar + '" opacity="0.88"/>' +
-        '<polygon points="60,29 62.2,34.5 68,35 63.5,38.8 65,44.5 60,41.2 55,44.5 56.5,38.8 52,35 57.8,34.5" fill="#FBBF24" class="smyk-muse-sparkle-a"/>';
+        '<path d="M31 44 Q32 20 40 16 Q50 22 55 33 Z" fill="url(#' + earGradId + ')" stroke="' + skin.stroke + '" stroke-width="1.5" stroke-linejoin="round"/>' +
+        '<path d="M36 39 Q37 25 42 22 Q48 26 51 33 Z" fill="' + skin.innerEar + '" opacity="0.88"/>' +
+        '<path d="M97 44 Q96 20 88 16 Q78 22 73 33 Z" fill="url(#' + earGradId + ')" stroke="' + skin.stroke + '" stroke-width="1.5" stroke-linejoin="round"/>' +
+        '<path d="M92 39 Q91 25 86 22 Q80 26 77 33 Z" fill="' + skin.innerEar + '" opacity="0.88"/>' +
+        '<polygon points="64,26 66,30.8 71,31.2 67.2,34.4 68.4,39.2 64,36.5 59.6,39.2 60.8,34.4 57,31.2 62,30.8" fill="#FBBF24" class="smyk-muse-sparkle-a"/>';
     } else {
       earsSvg =
-        '<path d="M27 44 Q23 19 46 30 Z" fill="url(#' + earGradId + ')" stroke="' + skin.stroke + '" stroke-width="1.6"/>' +
-        '<path d="M93 44 Q97 19 74 30 Z" fill="url(#' + earGradId + ')" stroke="' + skin.stroke + '" stroke-width="1.6"/>';
+        '<path d="M32 41 Q29 19 50 29 Z" fill="url(#' + earGradId + ')" stroke="' + skin.stroke + '" stroke-width="1.5"/>' +
+        '<path d="M96 41 Q99 19 78 29 Z" fill="url(#' + earGradId + ')" stroke="' + skin.stroke + '" stroke-width="1.5"/>';
     }
 
     // Expressive eyebrows reacting to mood
     var browsSvg = '';
     if (mood === 'error_empathy') {
       browsSvg =
-        '<path d="M35 45 Q43 42 50 47" fill="none" stroke="#52525B" stroke-width="2.4" stroke-linecap="round"/>' +
-        '<path d="M85 45 Q77 42 70 47" fill="none" stroke="#52525B" stroke-width="2.4" stroke-linecap="round"/>';
+        '<path d="M40 44 Q47 41 53 46" fill="none" stroke="#52525B" stroke-width="2.2" stroke-linecap="round"/>' +
+        '<path d="M88 44 Q81 41 75 46" fill="none" stroke="#52525B" stroke-width="2.2" stroke-linecap="round"/>';
     } else if (mood === 'thinking') {
       browsSvg =
-        '<path d="M35 45 Q43 41 51 45" fill="none" stroke="#52525B" stroke-width="2.3" stroke-linecap="round"/>' +
-        '<path d="M69 47 Q77 45 85 44" fill="none" stroke="#52525B" stroke-width="2.3" stroke-linecap="round"/>';
+        '<path d="M40 44 Q47 40 54 44" fill="none" stroke="#52525B" stroke-width="2.1" stroke-linecap="round"/>' +
+        '<path d="M74 46 Q81 44 88 43" fill="none" stroke="#52525B" stroke-width="2.1" stroke-linecap="round"/>';
     } else if (mood === 'listening' || mood === 'speaking' || mood === 'celebrate') {
       browsSvg =
-        '<path d="M35 43 Q43 38 51 43" fill="none" stroke="#52525B" stroke-width="2.2" stroke-linecap="round" opacity="0.85"/>' +
-        '<path d="M69 43 Q77 38 85 43" fill="none" stroke="#52525B" stroke-width="2.2" stroke-linecap="round" opacity="0.85"/>';
+        '<path d="M40 42 Q47 37.5 54 42" fill="none" stroke="#52525B" stroke-width="2.1" stroke-linecap="round" opacity="0.86"/>' +
+        '<path d="M74 42 Q81 37.5 88 42" fill="none" stroke="#52525B" stroke-width="2.1" stroke-linecap="round" opacity="0.86"/>';
     } else {
       browsSvg =
-        '<path d="M37 44 Q44 41 50 44" fill="none" stroke="#64748B" stroke-width="1.9" stroke-linecap="round" opacity="0.72"/>' +
-        '<path d="M70 44 Q76 41 83 44" fill="none" stroke="#64748B" stroke-width="1.9" stroke-linecap="round" opacity="0.72"/>';
+        '<path d="M41 43 Q48 40 54 43" fill="none" stroke="#64748B" stroke-width="1.8" stroke-linecap="round" opacity="0.72"/>' +
+        '<path d="M74 43 Q80 40 87 43" fill="none" stroke="#64748B" stroke-width="1.8" stroke-linecap="round" opacity="0.72"/>';
     }
 
     // Large glossy anime-style eyes with iris radial gradient + animated dual sparkles
     var eyesSvg = '';
     if (mood === 'celebrate') {
       eyesSvg =
-        '<path d="M36 60 Q45 48 54 60" fill="none" stroke="#18181B" stroke-width="3.6" stroke-linecap="round"/>' +
-        '<path d="M66 60 Q75 48 84 60" fill="none" stroke="#18181B" stroke-width="3.6" stroke-linecap="round"/>' +
-        '<circle cx="45" cy="51" r="2" fill="#FBBF24" class="smyk-muse-sparkle-a"/>' +
-        '<circle cx="75" cy="51" r="2" fill="#FBBF24" class="smyk-muse-sparkle-b"/>';
+        '<path d="M41 57 Q49 46 57 57" fill="none" stroke="#18181B" stroke-width="3.3" stroke-linecap="round"/>' +
+        '<path d="M71 57 Q79 46 87 57" fill="none" stroke="#18181B" stroke-width="3.3" stroke-linecap="round"/>' +
+        '<circle cx="49" cy="49" r="1.9" fill="#FBBF24" class="smyk-muse-sparkle-a"/>' +
+        '<circle cx="79" cy="49" r="1.9" fill="#FBBF24" class="smyk-muse-sparkle-b"/>';
     } else if (uiState.blinking) {
       eyesSvg =
-        '<path d="M36 60 Q45 64 54 60" fill="none" stroke="#18181B" stroke-width="3" stroke-linecap="round"/>' +
-        '<path d="M66 60 Q75 64 84 60" fill="none" stroke="#18181B" stroke-width="3" stroke-linecap="round"/>';
+        '<path d="M41 57 Q49 61 57 57" fill="none" stroke="#18181B" stroke-width="2.8" stroke-linecap="round"/>' +
+        '<path d="M71 57 Q79 61 87 57" fill="none" stroke="#18181B" stroke-width="2.8" stroke-linecap="round"/>';
     } else {
-      var lx = (45 + dx).toFixed(1);
-      var rx = (75 + dx).toFixed(1);
-      var ey = (59 + dy).toFixed(1);
+      var lx = (49 + dx).toFixed(1);
+      var rx = (79 + dx).toFixed(1);
+      var ey = (56 + dy).toFixed(1);
       eyesSvg =
-        // Soft eye socket rim & glossy sclera
-        '<ellipse cx="45" cy="59" rx="10.4" ry="11.2" fill="#FFFFFF" stroke="rgba(15,23,42,0.12)" stroke-width="1"/>' +
-        '<ellipse cx="75" cy="59" rx="10.4" ry="11.2" fill="#FFFFFF" stroke="rgba(15,23,42,0.12)" stroke-width="1"/>' +
-        // Multi-stop anime iris radial gradient
-        '<circle class="smyk-muse-pupil" cx="' + lx + '" cy="' + ey + '" r="7.5" fill="url(#' + irisGradId + ')"/>' +
-        '<circle class="smyk-muse-pupil" cx="' + rx + '" cy="' + ey + '" r="7.5" fill="url(#' + irisGradId + ')"/>' +
-        // Deep glossy center pupil
-        '<circle cx="' + lx + '" cy="' + ey + '" r="3.9" fill="#0F172A"/>' +
-        '<circle cx="' + rx + '" cy="' + ey + '" r="3.9" fill="#0F172A"/>' +
-        // Lower luminous iris reflection crescent
-        '<path d="M' + (Number(lx) - 3.6).toFixed(1) + ' ' + (Number(ey) + 3.4).toFixed(1) + ' Q' + lx + ' ' + (Number(ey) + 6.3).toFixed(1) + ' ' + (Number(lx) + 3.6).toFixed(1) + ' ' + (Number(ey) + 3.4).toFixed(1) + '" fill="none" stroke="rgba(255,255,255,0.68)" stroke-width="1.6" stroke-linecap="round"/>' +
-        '<path d="M' + (Number(rx) - 3.6).toFixed(1) + ' ' + (Number(ey) + 3.4).toFixed(1) + ' Q' + rx + ' ' + (Number(ey) + 6.3).toFixed(1) + ' ' + (Number(rx) + 3.6).toFixed(1) + ' ' + (Number(ey) + 3.4).toFixed(1) + '" fill="none" stroke="rgba(255,255,255,0.68)" stroke-width="1.6" stroke-linecap="round"/>' +
-        // Animated dual sparkles (main bright starlight + secondary lower twinkle)
-        '<circle class="smyk-muse-sparkle-a" cx="' + (Number(lx) - 2.6).toFixed(1) + '" cy="' + (Number(ey) - 3.0).toFixed(1) + '" r="2.9" fill="#FFFFFF"/>' +
-        '<circle class="smyk-muse-sparkle-a" cx="' + (Number(rx) - 2.6).toFixed(1) + '" cy="' + (Number(ey) - 3.0).toFixed(1) + '" r="2.9" fill="#FFFFFF"/>' +
-        '<circle class="smyk-muse-sparkle-b" cx="' + (Number(lx) + 2.8).toFixed(1) + '" cy="' + (Number(ey) + 2.2).toFixed(1) + '" r="1.4" fill="#FFFFFF" opacity="0.92"/>' +
-        '<circle class="smyk-muse-sparkle-b" cx="' + (Number(rx) + 2.8).toFixed(1) + '" cy="' + (Number(ey) + 2.2).toFixed(1) + '" r="1.4" fill="#FFFFFF" opacity="0.92"/>' +
-        // Curved anime upper lash line
-        '<path d="M34.5 55 Q45 45.5 55.2 54.5" fill="none" stroke="#18181B" stroke-width="2.4" stroke-linecap="round"/>' +
-        '<path d="M64.8 54.5 Q75 45.5 85.5 55" fill="none" stroke="#18181B" stroke-width="2.4" stroke-linecap="round"/>';
+        '<ellipse cx="49" cy="56" rx="9.4" ry="10.2" fill="#FFFFFF" stroke="rgba(15,23,42,0.12)" stroke-width="1"/>' +
+        '<ellipse cx="79" cy="56" rx="9.4" ry="10.2" fill="#FFFFFF" stroke="rgba(15,23,42,0.12)" stroke-width="1"/>' +
+        '<circle class="smyk-muse-pupil" cx="' + lx + '" cy="' + ey + '" r="6.8" fill="url(#' + irisGradId + ')"/>' +
+        '<circle class="smyk-muse-pupil" cx="' + rx + '" cy="' + ey + '" r="6.8" fill="url(#' + irisGradId + ')"/>' +
+        '<circle cx="' + lx + '" cy="' + ey + '" r="3.5" fill="#0F172A"/>' +
+        '<circle cx="' + rx + '" cy="' + ey + '" r="3.5" fill="#0F172A"/>' +
+        '<path d="M' + (Number(lx) - 3.2).toFixed(1) + ' ' + (Number(ey) + 3.1).toFixed(1) + ' Q' + lx + ' ' + (Number(ey) + 5.7).toFixed(1) + ' ' + (Number(lx) + 3.2).toFixed(1) + ' ' + (Number(ey) + 3.1).toFixed(1) + '" fill="none" stroke="rgba(255,255,255,0.72)" stroke-width="1.5" stroke-linecap="round"/>' +
+        '<path d="M' + (Number(rx) - 3.2).toFixed(1) + ' ' + (Number(ey) + 3.1).toFixed(1) + ' Q' + rx + ' ' + (Number(ey) + 5.7).toFixed(1) + ' ' + (Number(rx) + 3.2).toFixed(1) + ' ' + (Number(ey) + 3.1).toFixed(1) + '" fill="none" stroke="rgba(255,255,255,0.72)" stroke-width="1.5" stroke-linecap="round"/>' +
+        '<circle class="smyk-muse-sparkle-a" cx="' + (Number(lx) - 2.4).toFixed(1) + '" cy="' + (Number(ey) - 2.7).toFixed(1) + '" r="2.7" fill="#FFFFFF"/>' +
+        '<circle class="smyk-muse-sparkle-a" cx="' + (Number(rx) - 2.4).toFixed(1) + '" cy="' + (Number(ey) - 2.7).toFixed(1) + '" r="2.7" fill="#FFFFFF"/>' +
+        '<circle class="smyk-muse-sparkle-b" cx="' + (Number(lx) + 2.5).toFixed(1) + '" cy="' + (Number(ey) + 2.0).toFixed(1) + '" r="1.3" fill="#FFFFFF" opacity="0.92"/>' +
+        '<circle class="smyk-muse-sparkle-b" cx="' + (Number(rx) + 2.5).toFixed(1) + '" cy="' + (Number(ey) + 2.0).toFixed(1) + '" r="1.3" fill="#FFFFFF" opacity="0.92"/>' +
+        '<path d="M39.5 52 Q49 43.5 58.5 51.8" fill="none" stroke="#18181B" stroke-width="2.2" stroke-linecap="round"/>' +
+        '<path d="M69.5 51.8 Q79 43.5 88.5 52" fill="none" stroke="#18181B" stroke-width="2.2" stroke-linecap="round"/>';
     }
 
     // Smooth morphing smiles / expressive mouths
     var mouthSvg = '';
     if (skin.id === 'sage_owl') {
-      mouthSvg = '<path d="M55 68 Q60 64 65 68 L60 76 Z" fill="#F59E0B" stroke="#D97706" stroke-width="1.1" stroke-linejoin="round"/>';
+      mouthSvg = '<path d="M59.5 64.5 Q64 61 68.5 64.5 L64 71.5 Z" fill="#F59E0B" stroke="#D97706" stroke-width="1.1" stroke-linejoin="round"/>';
     } else if (mood === 'error_empathy') {
-      mouthSvg = '<path d="M53 75 Q60 69 67 75" fill="none" stroke="#3F3F46" stroke-width="2.5" stroke-linecap="round"/>';
+      mouthSvg = '<path d="M57.5 70.5 Q64 65.5 70.5 70.5" fill="none" stroke="#3F3F46" stroke-width="2.3" stroke-linecap="round"/>';
     } else if (mood === 'speaking' || mood === 'celebrate') {
       mouthSvg =
-        '<path d="M51 70 Q60 82 69 70 Z" fill="#FB7185" stroke="#3F3F46" stroke-width="1.8" stroke-linejoin="round"/>' +
-        '<path d="M55 75 Q60 79 65 75" fill="none" stroke="#FDA4AF" stroke-width="2" stroke-linecap="round"/>';
+        '<path d="M56 66 Q64 76.5 72 66 Z" fill="#FB7185" stroke="#3F3F46" stroke-width="1.7" stroke-linejoin="round"/>' +
+        '<path d="M59.5 70.5 Q64 74 68.5 70.5" fill="none" stroke="#FDA4AF" stroke-width="1.8" stroke-linecap="round"/>';
     } else if (mood === 'thinking') {
-      mouthSvg = '<ellipse cx="62" cy="73" rx="3.2" ry="2.6" fill="#FDA4AF" stroke="#3F3F46" stroke-width="1.9"/>';
+      mouthSvg = '<ellipse cx="66" cy="69" rx="2.9" ry="2.3" fill="#FDA4AF" stroke="#3F3F46" stroke-width="1.8"/>';
     } else if (mood === 'listening') {
-      mouthSvg = '<path d="M53 71 Q60 76.5 67 71" fill="none" stroke="#3F3F46" stroke-width="2.4" stroke-linecap="round"/>';
+      mouthSvg = '<path d="M57.5 67 Q64 72 70.5 67" fill="none" stroke="#3F3F46" stroke-width="2.2" stroke-linecap="round"/>';
     } else {
-      mouthSvg = '<path d="M52 70 Q56 75.5 60 71 Q64 75.5 68 70" fill="none" stroke="#3F3F46" stroke-width="2.4" stroke-linecap="round"/>';
+      mouthSvg = '<path d="M56.5 66 Q60.2 71 64 67.2 Q67.8 71 71.5 66" fill="none" stroke="#3F3F46" stroke-width="2.2" stroke-linecap="round"/>';
     }
 
-    // Skin charm details (owl glasses, kitty whiskers, bunny cozy ribbon)
+    // Skin charm details (owl glasses, kitty whiskers, bunny ribbon)
     var detailSvg = '';
     if (skin.id === 'sage_owl') {
       detailSvg =
-        '<circle cx="45" cy="59" r="13.2" fill="none" stroke="' + skin.accent + '" stroke-width="1.9" opacity="0.72"/>' +
-        '<circle cx="75" cy="59" r="13.2" fill="none" stroke="' + skin.accent + '" stroke-width="1.9" opacity="0.72"/>' +
-        '<line x1="58.2" y1="59" x2="61.8" y2="59" stroke="' + skin.accent + '" stroke-width="1.9"/>';
+        '<circle cx="49" cy="56" r="12.2" fill="none" stroke="' + skin.accent + '" stroke-width="1.8" opacity="0.72"/>' +
+        '<circle cx="79" cy="56" r="12.2" fill="none" stroke="' + skin.accent + '" stroke-width="1.8" opacity="0.72"/>' +
+        '<line x1="61.2" y1="56" x2="66.8" y2="56" stroke="' + skin.accent + '" stroke-width="1.8"/>';
     } else if (skin.id === 'starlight_kitty') {
       detailSvg =
-        '<line x1="18" y1="65" x2="31" y2="67" stroke="#8B5CF6" stroke-width="1.7" stroke-linecap="round" opacity="0.78"/>' +
-        '<line x1="18" y1="72" x2="31" y2="72" stroke="#8B5CF6" stroke-width="1.7" stroke-linecap="round" opacity="0.78"/>' +
-        '<line x1="102" y1="65" x2="89" y2="67" stroke="#8B5CF6" stroke-width="1.7" stroke-linecap="round" opacity="0.78"/>' +
-        '<line x1="102" y1="72" x2="89" y2="72" stroke="#8B5CF6" stroke-width="1.7" stroke-linecap="round" opacity="0.78"/>';
+        '<line x1="25" y1="62" x2="36" y2="63.5" stroke="#8B5CF6" stroke-width="1.5" stroke-linecap="round" opacity="0.75"/>' +
+        '<line x1="25" y1="68" x2="36" y2="68" stroke="#8B5CF6" stroke-width="1.5" stroke-linecap="round" opacity="0.75"/>' +
+        '<line x1="103" y1="62" x2="92" y2="63.5" stroke="#8B5CF6" stroke-width="1.5" stroke-linecap="round" opacity="0.75"/>' +
+        '<line x1="103" y1="68" x2="92" y2="68" stroke="#8B5CF6" stroke-width="1.5" stroke-linecap="round" opacity="0.75"/>';
     } else if (skin.id === 'agrippa_bunny_bear') {
       detailSvg =
-        '<path d="M34 90 Q60 101 86 90 Q84 98 60 103 Q36 98 34 90 Z" fill="#E0569C" opacity="0.88"/>' +
-        '<circle cx="60" cy="96" r="4" fill="#FDE047"/>';
+        '<path d="M44 82 Q64 90 84 82 Q82 89 64 93 Q46 89 44 82 Z" fill="#E0569C" opacity="0.88"/>' +
+        '<circle cx="64" cy="87" r="3.6" fill="#FDE047"/>';
     }
 
-    // Idle Desk Activity Mini-Prop SVG (or Mood Overlay)
+    // Cohesive Centered Foreground Micro-Accents (ZERO clipped corner props! All inside x=22..106, y=14..112)
+    var pawsSvg =
+      '<ellipse cx="44" cy="96" rx="8.5" ry="6.2" transform="rotate(-18 44 96)" fill="url(#' + bodyGradId + ')" stroke="' + skin.stroke + '" stroke-width="1.3"/>' +
+      '<ellipse cx="84" cy="96" rx="8.5" ry="6.2" transform="rotate(18 84 96)" fill="url(#' + bodyGradId + ')" stroke="' + skin.stroke + '" stroke-width="1.3"/>';
+
     var propSvg = '';
     if (mood === 'error_empathy') {
       propSvg =
         '<g class="smyk-muse-prop">' +
-          '<rect x="78" y="79" width="26" height="17" rx="7" fill="#FEE2E2" stroke="#EF4444" stroke-width="1.8"/>' +
-          '<path d="M91 83 v9 M86.5 87.5 h9" stroke="#EF4444" stroke-width="2.4" stroke-linecap="round"/>' +
+          '<rect x="52" y="90" width="24" height="15" rx="6.5" fill="#FEE2E2" stroke="#EF4444" stroke-width="1.6"/>' +
+          '<path d="M64 93.5 v8 M60 97.5 h8" stroke="#EF4444" stroke-width="2.2" stroke-linecap="round"/>' +
         '</g>';
     } else if (mood === 'thinking') {
       propSvg =
         '<g class="smyk-muse-prop">' +
-          '<circle cx="94" cy="29" r="3.2" fill="#C4B5FD"/>' +
-          '<circle cx="101" cy="20" r="4.8" fill="#A78BFA"/>' +
-          '<circle cx="108" cy="11" r="6.2" fill="#6D5DFB" opacity="0.82"/>' +
+          '<circle cx="94" cy="31" r="2.8" fill="#C4B5FD"/>' +
+          '<circle cx="100" cy="23" r="4.1" fill="#A78BFA"/>' +
+          '<circle cx="106" cy="15" r="5.1" fill="#6D5DFB" opacity="0.84"/>' +
         '</g>';
     } else if (mood === 'listening') {
       propSvg =
         '<g class="smyk-muse-prop">' +
-          '<circle cx="60" cy="60" r="53" fill="none" stroke="' + skin.accent + '" stroke-width="2.4" stroke-dasharray="7 6" opacity="0.72"/>' +
+          '<circle cx="64" cy="64" r="55" fill="none" stroke="' + skin.accent + '" stroke-width="2.2" stroke-dasharray="7 6" opacity="0.68"/>' +
         '</g>';
     } else if (mood === 'celebrate') {
       propSvg =
         '<g class="smyk-muse-confetti">' +
-          '<circle cx="18" cy="18" r="4.2" fill="#E0569C"/><circle cx="102" cy="20" r="4.2" fill="#6D5DFB"/>' +
-          '<rect x="12" y="42" width="6.5" height="6.5" rx="2" fill="#10B981" transform="rotate(20 15 45)"/>' +
-          '<rect x="100" y="46" width="6.5" height="6.5" rx="2" fill="#F59E0B" transform="rotate(-18 103 49)"/>' +
-          '<circle cx="60" cy="8" r="3.8" fill="#38BDF8"/>' +
+          '<circle cx="24" cy="24" r="3.8" fill="#E0569C"/><circle cx="104" cy="24" r="3.8" fill="#6D5DFB"/>' +
+          '<rect x="20" y="48" width="5.5" height="5.5" rx="1.8" fill="#10B981" transform="rotate(20 22 50)"/>' +
+          '<rect x="102" y="48" width="5.5" height="5.5" rx="1.8" fill="#F59E0B" transform="rotate(-18 104 50)"/>' +
+          '<circle cx="64" cy="12" r="3.2" fill="#38BDF8"/>' +
         '</g>';
     } else if (act.id === 'sipping_chai') {
       propSvg =
         '<g class="smyk-muse-prop">' +
-          '<path d="M84 84 L88 100 L100 100 L104 84 Z" fill="#D97706" stroke="#92400E" stroke-width="1.6"/>' +
-          '<path d="M90 80 Q92 75 90 71 M97 80 Q99 75 97 71" fill="none" stroke="#9CA3AF" stroke-width="1.6" stroke-linecap="round"/>' +
+          '<path d="M55 91 L58 104 Q64 106 70 104 L73 91 Z" fill="#F59E0B" stroke="#B45309" stroke-width="1.5"/>' +
+          '<path d="M61 87 Q63 83 61 80 M67 87 Q69 83 67 80" fill="none" stroke="#9CA3AF" stroke-width="1.4" stroke-linecap="round"/>' +
         '</g>';
     } else if (act.id === 'mini_laptop') {
       propSvg =
         '<g class="smyk-muse-prop">' +
-          '<rect x="75" y="82" width="28" height="17" rx="3.5" fill="#E0E7FF" stroke="#6D5DFB" stroke-width="1.8"/>' +
-          '<line x1="71" y1="100" x2="107" y2="100" stroke="#6D5DFB" stroke-width="2.6" stroke-linecap="round"/>' +
-          '<circle cx="89" cy="90" r="2.2" fill="#6D5DFB"/>' +
+          '<rect x="50" y="91" width="28" height="15" rx="4" fill="#EEF2FF" stroke="#6D5DFB" stroke-width="1.6"/>' +
+          '<circle cx="64" cy="98.5" r="2.2" fill="#6D5DFB"/>' +
+          '<line x1="56" y1="103" x2="72" y2="103" stroke="#A5B4FC" stroke-width="1.6" stroke-linecap="round"/>' +
         '</g>';
     } else if (act.id === 'reading_watering') {
       propSvg =
         '<g class="smyk-muse-prop">' +
-          '<rect x="83" y="88" width="16" height="12" rx="3" fill="#F59E0B" stroke="#B45309" stroke-width="1.5"/>' +
-          '<path d="M91 88 Q85 76 79 80 Q85 88 91 88 Z" fill="#10B981"/>' +
-          '<path d="M91 88 Q97 74 104 79 Q97 88 91 88 Z" fill="#34D399"/>' +
+          '<path d="M64 103 Q58 93 52 96 Q58 103 64 103 Z" fill="#10B981"/>' +
+          '<path d="M64 103 Q70 92 76 95 Q70 103 64 103 Z" fill="#34D399"/>' +
+          '<circle cx="64" cy="94" r="2.2" fill="#FBBF24"/>' +
         '</g>';
     } else if (act.id === 'reminder_bell') {
       propSvg =
         '<g class="smyk-muse-prop">' +
-          '<path d="M88 78 Q96 78 98 90 L82 90 Q84 78 88 78 Z" fill="#FBBF24" stroke="#B45309" stroke-width="1.6"/>' +
-          '<circle cx="90" cy="93" r="2.4" fill="#B45309"/>' +
+          '<path d="M60 91 Q64 89 68 91 L70 101 L58 101 Z" fill="#FBBF24" stroke="#B45309" stroke-width="1.4"/>' +
+          '<circle cx="64" cy="103.5" r="2.1" fill="#B45309"/>' +
         '</g>';
     } else if (act.id === 'evening_stretch') {
+      pawsSvg =
+        '<ellipse cx="36" cy="84" rx="7.5" ry="5.5" transform="rotate(-42 36 84)" fill="url(#' + bodyGradId + ')" stroke="' + skin.stroke + '" stroke-width="1.3"/>' +
+        '<ellipse cx="92" cy="84" rx="7.5" ry="5.5" transform="rotate(42 92 84)" fill="url(#' + bodyGradId + ')" stroke="' + skin.stroke + '" stroke-width="1.3"/>';
       propSvg =
         '<g class="smyk-muse-prop">' +
-          '<path d="M20 69 Q14 54 22 46" fill="none" stroke="' + skin.stroke + '" stroke-width="5.5" stroke-linecap="round"/>' +
-          '<path d="M100 69 Q106 54 98 46" fill="none" stroke="' + skin.stroke + '" stroke-width="5.5" stroke-linecap="round"/>' +
+          '<circle cx="28" cy="70" r="2.2" fill="#FBBF24" class="smyk-muse-sparkle-a"/>' +
+          '<circle cx="100" cy="70" r="2.2" fill="#A78BFA" class="smyk-muse-sparkle-b"/>' +
         '</g>';
     }
 
     var blushOp = (mood === 'celebrate' || mood === 'speaking') ? '0.82' : '0.58';
 
     return (
-      '<svg class="smyk-muse1080-svg" data-muse-3d="1" viewBox="0 0 120 120" width="' + sz + '" height="' + sz + '" aria-hidden="true">' +
+      '<svg class="smyk-muse1080-svg" data-muse-3d="1" data-muse-version="v10.8.1" viewBox="0 0 128 128" width="' + sz + '" height="' + sz + '" aria-hidden="true">' +
         '<defs>' +
-          '<radialGradient id="' + bodyGradId + '" cx="36%" cy="28%" r="72%" fx="34%" fy="24%">' +
+          '<radialGradient id="' + auraGradId + '" cx="50%" cy="52%" r="48%">' +
+            '<stop offset="0%" stop-color="' + skin.accent + '" stop-opacity="0.18"/>' +
+            '<stop offset="72%" stop-color="' + skin.rimLight + '" stop-opacity="0.06"/>' +
+            '<stop offset="100%" stop-color="' + skin.rimLight + '" stop-opacity="0"/>' +
+          '</radialGradient>' +
+          '<radialGradient id="' + bodyGradId + '" cx="36%" cy="26%" r="74%" fx="34%" fy="22%">' +
             '<stop offset="0%" stop-color="' + skin.bodyHighlight + '"/>' +
             '<stop offset="34%" stop-color="' + skin.bodyTop + '"/>' +
             '<stop offset="72%" stop-color="' + skin.bodyMid + '"/>' +
+            '<stop offset="100%" stop-color="' + skin.bodyBot + '"/>' +
+          '</radialGradient>' +
+          '<radialGradient id="' + torsoGradId + '" cx="42%" cy="28%" r="74%">' +
+            '<stop offset="0%" stop-color="' + skin.bodyHighlight + '"/>' +
+            '<stop offset="48%" stop-color="' + skin.bodyMid + '"/>' +
             '<stop offset="100%" stop-color="' + skin.bodyBot + '"/>' +
           '</radialGradient>' +
           '<radialGradient id="' + earGradId + '" cx="35%" cy="30%" r="70%">' +
@@ -1242,31 +1259,36 @@
             '<stop offset="100%" stop-color="' + skin.blush + '" stop-opacity="0"/>' +
           '</radialGradient>' +
           '<linearGradient id="' + rimGradId + '" x1="0" y1="0" x2="1" y2="1">' +
-            '<stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.82"/>' +
-            '<stop offset="55%" stop-color="' + skin.rimLight + '" stop-opacity="0.22"/>' +
+            '<stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.86"/>' +
+            '<stop offset="55%" stop-color="' + skin.rimLight + '" stop-opacity="0.24"/>' +
             '<stop offset="100%" stop-color="' + skin.accent + '" stop-opacity="0.28"/>' +
           '</linearGradient>' +
-          '<filter id="' + shadowFilterId + '" x="-15%" y="-15%" width="130%" height="130%">' +
-            '<feDropShadow dx="0" dy="4" stdDeviation="3.5" flood-color="#1E1B4B" flood-opacity="0.18"/>' +
+          '<filter id="' + shadowFilterId + '" x="-14%" y="-14%" width="128%" height="128%">' +
+            '<feDropShadow dx="0" dy="4" stdDeviation="3.2" flood-color="#1E1B4B" flood-opacity="0.18"/>' +
           '</filter>' +
         '</defs>' +
-        // Ambient ground shadow ellipse
-        '<ellipse cx="60" cy="111" rx="28" ry="5.5" fill="rgba(30,27,75,0.16)"/>' +
+        // Soft luminous backdrop halo + ambient ground shadow
+        '<circle cx="64" cy="64" r="56" fill="url(#' + auraGradId + ')"/>' +
+        '<ellipse cx="64" cy="117" rx="28" ry="5" fill="rgba(30,27,75,0.16)"/>' +
         '<g filter="url(#' + shadowFilterId + ')">' +
+          // Plush rounded chibi torso & tummy
+          '<path d="M40 84 C40 74 88 74 88 84 C91 102 82 112 64 112 C46 112 37 102 40 84 Z" fill="url(#' + torsoGradId + ')" stroke="' + skin.stroke + '" stroke-width="1.4"/>' +
+          '<ellipse cx="64" cy="97" rx="15" ry="10.5" fill="#FFFFFF" opacity="0.46"/>' +
+          // Ears & sculpted volumetric chibi head
           earsSvg +
-          // Sculpted 3D rounded plushie head/body with plump cheeks
-          '<path d="M60 28 C84 28 99 44 99 66 C99 88 83 102 60 102 C37 102 21 88 21 66 C21 44 36 28 60 28 Z" fill="url(#' + bodyGradId + ')" stroke="' + skin.stroke + '" stroke-width="1.6"/>' +
-          // Soft 3D rim-light border & forehead glossy highlight arc
-          '<path d="M60 30 C82 30 97 45 97 66 C97 86 82 100 60 100 C38 100 23 86 23 66 C23 45 38 30 60 30 Z" fill="none" stroke="url(#' + rimGradId + ')" stroke-width="2.4"/>' +
-          '<ellipse cx="44" cy="39" rx="14" ry="5.5" transform="rotate(-18 44 39)" fill="#FFFFFF" opacity="0.62"/>' +
-          '<ellipse cx="78" cy="89" rx="12" ry="4" transform="rotate(-16 78 89)" fill="' + skin.rimLight + '" opacity="0.52"/>' +
+          '<path d="M64 26 C88 26 101 40 101 59 C101 77 86 88 64 88 C42 88 27 77 27 59 C27 40 40 26 64 26 Z" fill="url(#' + bodyGradId + ')" stroke="' + skin.stroke + '" stroke-width="1.5"/>' +
+          '<path d="M64 28 C86 28 99 41 99 59 C99 75 85 86 64 86 C43 86 29 75 29 59 C29 41 42 28 64 28 Z" fill="none" stroke="url(#' + rimGradId + ')" stroke-width="2.2"/>' +
+          // Top specular sheen & lower rim bounce light
+          '<ellipse cx="49" cy="36" rx="13" ry="4.8" transform="rotate(-18 49 36)" fill="#FFFFFF" opacity="0.65"/>' +
+          '<ellipse cx="81" cy="78" rx="10" ry="3.4" transform="rotate(-14 81 78)" fill="' + skin.rimLight + '" opacity="0.50"/>' +
           // Sculpted rosy 3D cheek blush
-          '<ellipse cx="32" cy="70" rx="10.5" ry="6.2" fill="url(#' + blushGradId + ')"/>' +
-          '<ellipse cx="88" cy="70" rx="10.5" ry="6.2" fill="url(#' + blushGradId + ')"/>' +
+          '<ellipse cx="38" cy="66" rx="9.5" ry="5.6" fill="url(#' + blushGradId + ')"/>' +
+          '<ellipse cx="90" cy="66" rx="9.5" ry="5.6" fill="url(#' + blushGradId + ')"/>' +
           browsSvg +
           eyesSvg +
           mouthSvg +
           detailSvg +
+          pawsSvg +
           propSvg +
         '</g>' +
       '</svg>'

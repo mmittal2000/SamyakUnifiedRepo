@@ -18460,11 +18460,14 @@ class SanityRunner:
                 (time.time() - t1) * 1000.0,
             )
 
-            # 104.2 Canonical Malviya Nagar Dual-Layer P&L + CMD-Only 403 RBAC
+            # 104.2 Canonical Malviya Nagar Dual-Layer P&L (via /simulate) + Live PG /dual-pnl + CMD-Only 403 RBAC
             t2 = time.time()
-            st_cmd, _, b_cmd, _ = self.http_get("/api/v1150/cmd/dual-pnl?email=mmittal2000@gmail.com&allocation_mode=REVENUE_SHARE")
-            cmd_j = json.loads(b_cmd.decode("utf-8", errors="ignore")) if (st_cmd == 200 and b_cmd) else {}
-            branches = ((cmd_j.get("report") or {}).get("branches") or [])
+            st_sim, _, b_sim, _ = self.http_post_json("/api/v1150/cmd/dual-pnl/simulate", {
+                "email": "mmittal2000@gmail.com",
+                "allocation_mode": "REVENUE_SHARE"
+            })
+            sim_j = json.loads(b_sim.decode("utf-8", errors="ignore")) if (st_sim == 200 and b_sim) else {}
+            branches = ((sim_j.get("report") or {}).get("branches") or [])
             mn = next((b for b in branches if "Malviya Nagar" in str(b.get("branch_code") or "")), None)
             mn_ok = bool(
                 mn
@@ -18473,6 +18476,9 @@ class SanityRunner:
                 and mn.get("tag") == "KEEP_BRANCH_CUT_COMMON_COST"
                 and "Do NOT close branch" in str(mn.get("closure_warning") or "")
             )
+            st_cmd, _, b_cmd, _ = self.http_get("/api/v1150/cmd/dual-pnl?email=mmittal2000@gmail.com&allocation_mode=REVENUE_SHARE")
+            cmd_j = json.loads(b_cmd.decode("utf-8", errors="ignore")) if (st_cmd == 200 and b_cmd) else {}
+            live_pg_ok = bool(st_cmd == 200 and cmd_j.get("ok") is True and cmd_j.get("data_source") == "LIVE_POSTGRES_LEDGER")
             try:
                 st_403, _, _, _ = self.http_get("/api/v1150/cmd/dual-pnl?email=gangwalkarishma59@gmail.com")
             except urllib.error.HTTPError as e403:
@@ -18481,9 +18487,9 @@ class SanityRunner:
                 st_403 = 403 if "403" in str(e403_other) else 0
             self.record(
                 "G104-V1150-DUAL-PNL-COACH",
-                "Malviya Nagar Dual-Layer Math (+₹1L Abs / -₹50K Net -> KEEP_BRANCH_CUT_COMMON_COST) & Non-CMD 403 Lock",
-                st_cmd == 200 and mn_ok and st_403 == 403,
-                f"cmdStatus={st_cmd}, mnOk={mn_ok}, counselorStatus={st_403}",
+                "Malviya Nagar Dual-Layer Math (+₹1L Abs / -₹50K Net -> KEEP_BRANCH_CUT_COMMON_COST), Live PG Ledger & Non-CMD 403 Lock",
+                st_sim == 200 and mn_ok and live_pg_ok and st_403 == 403,
+                f"simStatus={st_sim}, mnOk={mn_ok}, livePgOk={live_pg_ok}, counselorStatus={st_403}",
                 (time.time() - t2) * 1000.0,
             )
 
@@ -19506,6 +19512,76 @@ class SanityRunner:
             f"statuses={rbac_res}",
         )
 
+    def run_gate_111_v1136_live_data_charts_muse(self):
+        print("\n=== GATE 111: v11.3.6 100% Live PG Rewire, Theme-Aware Pictorial Charts & v10.8.1 Samyak Muse Glow-Up ===")
+
+        # 111.1 Live PG Ledger Rewire on Dual P&L & Staff Growth Coach (Zero Mock Data + Formula Breakdown)
+        st_p, _, b_p, ms_p = self.http_get("/api/v1150/cmd/dual-pnl?email=mmittal2000@gmail.com&realEmail=mmittal2000@gmail.com")
+        pj = json.loads(b_p.decode("utf-8", errors="ignore")) if (st_p == 200 and b_p) else {}
+        rep = pj.get("report") or {}
+        st_c, _, b_c, ms_c = self.http_get("/api/v1150/staff/growth-coach?email=gangwalkarishma59@gmail.com&realEmail=gangwalkarishma59@gmail.com")
+        c_raw = b_c.decode("utf-8", errors="ignore") if (st_c == 200 and b_c) else ""
+        cj = json.loads(c_raw) if c_raw else {}
+        coach = cj.get("coach") or {}
+        zero_mock_ok = (
+            st_p == 200 and pj.get("data_source") == "LIVE_POSTGRES_LEDGER" and pj.get("zeroMockData") is True
+            and bool(rep.get("formula_summary"))
+            and st_c == 200 and cj.get("data_source") == "LIVE_POSTGRES_LEDGER" and cj.get("zeroMockData") is True
+            and bool(coach.get("formula_breakdown"))
+            and ("Rohan Sharma" not in c_raw) and ("Ananya Verma" not in c_raw)
+        )
+        self.record(
+            "G111-V1136-LIVE-CHARTS-MUSE",
+            "Live PG Rewire Active on Dual P&L & Staff Coach (Zero Mock Data + Transparent Formula Breakdown)",
+            zero_mock_ok,
+            f"pnlStatus={st_p}, pnlSource={pj.get('data_source')}, branches={len(rep.get('branches') or [])}, coachSource={cj.get('data_source')}",
+            ms_p + ms_c,
+        )
+
+        # 111.2 Live CDN serves v11.3.6 Theme-Aware Pictorial Charts & Day/Night/Eye-Care CSS
+        st_ch, _, b_ch, ms_ch = self.http_get("/portal-cdn/v260/samyak-v1136-pictorial-charts.js?v=11360&b=9998")
+        ch_txt = b_ch.decode("utf-8", errors="ignore") if b_ch else ""
+        st_cs, _, b_cs, _ = self.http_get("/portal-cdn/v260/samyak-v1130-zen-focus.css?v=11360&b=9998")
+        cs_txt = b_cs.decode("utf-8", errors="ignore") if b_cs else ""
+        charts_ok = (
+            st_ch == 200
+            and "renderDonutRingSvgV1136" in ch_txt
+            and "renderAreaSparklineSvgV1136" in ch_txt
+            and "renderStackedBranchBarsSvgV1136" in ch_txt
+            and "renderFunnelBarsSvgV1136" in ch_txt
+            and "renderFormulaDrawerHtmlV1136" in ch_txt
+            and st_cs == 200
+            and ".smyk1136-chart-grid" in cs_txt
+            and 'html[data-theme-mode="night"] .smyk1136-live-badge' in cs_txt
+            and 'html[data-theme-mode="eyecare"] .smyk1136-live-badge' in cs_txt
+        )
+        self.record(
+            "G111-V1136-LIVE-CHARTS-MUSE",
+            "Theme-Aware Pictorial SVG Charts Library & Day/Night/Eye-Care Chart CSS Served Live",
+            charts_ok,
+            f"chartsJs={st_ch} ({len(ch_txt)}B), css={st_cs} ({len(cs_txt)}B)",
+            ms_ch,
+        )
+
+        # 111.3 Live CDN serves Samyak Muse v10.8.1 Volumetric 3D Mascot (Zero Clipped Corner Props)
+        st_m, _, b_m, ms_m = self.http_get("/portal-cdn/v260/samyak_muse_companion_v1080.js?v=11360&b=9998")
+        m_txt = b_m.decode("utf-8", errors="ignore") if b_m else ""
+        muse_ok = (
+            st_m == 200
+            and 'data-muse-version="v10.8.1"' in m_txt
+            and 'viewBox="0 0 128 128"' in m_txt
+            and "smykMuse3dTorso_" in m_txt
+            and 'x1="71" y1="100" x2="107"' not in m_txt
+            and "error_empathy" in m_txt
+        )
+        self.record(
+            "G111-V1136-LIVE-CHARTS-MUSE",
+            "Samyak Muse v10.8.1 Volumetric 3D Mascot Live (128x128 Safe ViewBox, Zero Clipped Props, Error Doctor Intact)",
+            muse_ok,
+            f"museJs={st_m} ({len(m_txt)}B)",
+            ms_m,
+        )
+
     def print_summary_and_exit(self):
         total = len(self.results)
         passed = sum(1 for r in self.results if r["ok"])
@@ -19560,10 +19636,11 @@ def main():
     ap.add_argument("--gate108-only", action="store_true", help="Run Gate 108 (v11.3.7 Instant Nav, 50-Row DOM Cap, Prefetch & Fast /health) live checks only")
     ap.add_argument("--gate109-only", action="store_true", help="Run Gate 109 (v11.3.8 Zero-Trust Origin Lock, Break-Glass CMD Auth & Off-Google DR) live checks only")
     ap.add_argument("--gate110-only", action="store_true", help="Run Gate 110 (v11.3.5 Full Subtab Working Audit & Role-First <=4 Declutter) live checks only")
+    ap.add_argument("--gate111-only", action="store_true", help="Run Gate 111 (v11.3.6 Live-Data Rewire, Theme-Aware Pictorial Charts & v10.8.1 Muse) live checks only")
     args = ap.parse_args()
 
     run_local = args.local or args.all
-    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate93_only) and (not args.gate94_only) and (not args.gate95_only) and (not args.gate96_only) and (not args.gate97_only) and (not args.gate98_only) and (not args.gate99_only) and (not args.gate102_only) and (not args.gate102b_only) and (not args.gate102c_only) and (not args.gate103b_only) and (not args.gate104_only) and (not args.gate104b_only) and (not args.gate105_only) and (not args.gate106_only) and (not args.gate108_only) and (not args.gate109_only) and (not args.gate110_only)
+    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate93_only) and (not args.gate94_only) and (not args.gate95_only) and (not args.gate96_only) and (not args.gate97_only) and (not args.gate98_only) and (not args.gate99_only) and (not args.gate102_only) and (not args.gate102b_only) and (not args.gate102c_only) and (not args.gate103b_only) and (not args.gate104_only) and (not args.gate104b_only) and (not args.gate105_only) and (not args.gate106_only) and (not args.gate108_only) and (not args.gate109_only) and (not args.gate110_only) and (not args.gate111_only)
 
     runner = SanityRunner(base_url=args.url, work_dir=args.dir, fail_fast=args.fail_fast, max_request_timeout_s=args.max_timeout, parallel_workers=args.workers)
     if run_local:
@@ -19614,6 +19691,8 @@ def main():
         runner.run_gate_109_v1138_dr_security()
     elif args.gate110_only:
         runner.run_gate_110_v1135_subtab_declutter()
+    elif args.gate111_only:
+        runner.run_gate_111_v1136_live_data_charts_muse()
     elif run_live:
         runner.run_live_checks(save_baseline=args.save_baseline, check_baseline=args.check_baseline)
     runner.print_summary_and_exit()

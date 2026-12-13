@@ -182,6 +182,31 @@
         <div class="smyk1170-kpi"><div class="smyk1170-kpi-lbl">Anti-Bluff Alerts</div><div class="smyk1170-kpi-val" style="color:${sum.bluff_alert_count > 0 ? '#E11D48' : '#10B981'};">${sum.bluff_alert_count}</div></div>
       </div>
 
+      ${window.SamyakPictorialChartsV1136 ? (() => {
+        const ch = window.SamyakPictorialChartsV1136;
+        const topSlice = rows.slice(0, 10);
+        return `
+          <div class="smyk1136-chart-grid" data-v1136-chart-panel="accountability-trends">
+            <div class="smyk1136-chart-card" style="display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap;">
+              ${ch.renderDonutRingSvgV1136({ pct: Number(sum.avg_seriousness_score || 0), valueLabel: `${Math.round(Number(sum.avg_seriousness_score || 0))}`, subLabel: 'Seriousness', accent: '#6D5DFB', accent2: '#E0569C', size: 108, title: 'Avg Seriousness Score' })}
+              ${ch.renderDonutRingSvgV1136({ pct: Number(sum.avg_tasks_on_time_pct || 0), valueLabel: `${Math.round(Number(sum.avg_tasks_on_time_pct || 0))}%`, subLabel: 'On-Time SLA', accent: '#10B981', accent2: '#38BDF8', size: 108, title: 'Avg Task On-Time SLA' })}
+            </div>
+            <div class="smyk1136-chart-card" style="grid-column: span 2;">
+              <div class="smyk1136-chart-hdr"><span>📈 Team Seriousness Score Distribution (${esc(d.horizon)})</span></div>
+              ${ch.renderAreaSparklineSvgV1136({
+                title: 'Staff Seriousness Score Curve',
+                points: topSlice.length ? topSlice.map(r => Number(r.seriousness_score || 0)) : [0, 0],
+                labels: topSlice.length ? topSlice.map(r => String(r.staff_name || '').split(' ')[0]) : ['—', '—'],
+                accent: '#6D5DFB',
+                accent2: '#10B981',
+                unitSuffix: '/100',
+                height: 112
+              })}
+            </div>
+          </div>
+        `;
+      })() : ''}
+
       <div style="overflow-x:auto;border:1px solid var(--border-subtle);border-radius:14px;">
         <table class="smyk1170-tbl">
           <thead>
