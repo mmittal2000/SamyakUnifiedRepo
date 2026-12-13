@@ -432,39 +432,84 @@
     const sep = path.includes('?') ? '&' : '?';
     const full = `${path}${sep}email=${encodeURIComponent(effectiveEm)}&realEmail=${encodeURIComponent(realEm)}&viewAsRole=${encodeURIComponent(STATE.viewAsRole)}&lens=${encodeURIComponent(STATE.lens)}&branchScope=${encodeURIComponent(STATE.adminBranchScope || 'ALL')}`;
     const bypassTtl = Boolean(opts && opts.fresh);
-    const ttlMs = (opts && typeof opts.ttlMs === 'number') ? opts.ttlMs : 6000;
-    if (!bypassTtl) {
-      const hit = __smykShortTtlCacheV1064.get(full);
+    const navEngine = window.SamyakInstantNavV1137;
+    const isNoStore = navEngine ? navEngine.isNoStoreUrl(full) : false;
+    const captureScope = navEngine ? navEngine.getScopeKey() : `${realEm}||${effectiveEm}||${STATE.viewAsRole || 'SELF'}`;
+    const scopedUrlKey = `${captureScope}::${full}`;
+    const ttlMs = (opts && typeof opts.ttlMs === 'number') ? opts.ttlMs : (isNoStore ? 0 : 120000);
+
+    const fetchLiveJson = async (signalOverride) => {
+      const activeSig = signalOverride !== undefined
+        ? signalOverride
+        : ((opts && opts.keepAlive) ? undefined : (navEngine ? navEngine.getActiveSignal() : undefined));
+      const r = await fetch(full, {
+        signal: activeSig,
+        headers: {
+          'x-samyak-user': effectiveEm,
+          'x-samyak-real-user': realEm,
+          'x-samyak-session-token': STATE.sessionToken || ''
+        }
+      });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const j = await r.json();
+      // Strictly guard against View-As / role switch race before writing to any cache
+      const curScopeNow = navEngine ? navEngine.getScopeKey() : captureScope;
+      if (curScopeNow === captureScope && !isNoStore) {
+        __smykShortTtlCacheV1064.set(scopedUrlKey, { ts: Date.now(), data: j });
+        if (navEngine) navEngine.swrSet(full, j, captureScope);
+      }
+      if (cacheKey && curScopeNow === captureScope) {
+        STATE.cache[cacheKey] = j;
+        try { safeLsSet('smyk700_offline_cache', JSON.stringify(STATE.cache)); } catch (_e) {}
+      }
+      updateOfflineRibbon(false);
+      return j;
+    };
+
+    if (!bypassTtl && !isNoStore) {
+      // 1. Check 120s SWR memory cache (strictly scoped by role/branch/View-As)
+      const swrHit = navEngine ? navEngine.swrGetSync(full, captureScope) : null;
+      if (swrHit) {
+        if (swrHit.stale && !__smykInFlightV1064.has(scopedUrlKey)) {
+          if (window.__samyakInstantNavMetricsV1137) window.__samyakInstantNavMetricsV1137.swrBackgroundRevalidations++;
+          const bgP = fetchLiveJson(undefined).catch(() => null).finally(() => __smykInFlightV1064.delete(scopedUrlKey));
+          __smykInFlightV1064.set(scopedUrlKey, bgP);
+        }
+        return swrHit.data;
+      }
+      const hit = __smykShortTtlCacheV1064.get(scopedUrlKey);
       if (hit && (Date.now() - hit.ts) < ttlMs) return hit.data;
-      if (__smykInFlightV1064.has(full)) return __smykInFlightV1064.get(full);
+      if (__smykInFlightV1064.has(scopedUrlKey)) return __smykInFlightV1064.get(scopedUrlKey);
+
+      // 2. Check IndexedDB L2 120s SWR cache (fast non-blocking read)
+      if (navEngine && typeof navEngine.swrGetAsync === 'function') {
+        const idbHit = await navEngine.swrGetAsync(full, captureScope).catch(() => null);
+        if (idbHit && idbHit.data) {
+          if (idbHit.stale && !__smykInFlightV1064.has(scopedUrlKey)) {
+            if (window.__samyakInstantNavMetricsV1137) window.__samyakInstantNavMetricsV1137.swrBackgroundRevalidations++;
+            const bgIdb = fetchLiveJson(undefined).catch(() => null).finally(() => __smykInFlightV1064.delete(scopedUrlKey));
+            __smykInFlightV1064.set(scopedUrlKey, bgIdb);
+          }
+          return idbHit.data;
+        }
+      }
     }
+
     const reqPromise = (async () => {
       try {
-        const r = await fetch(full, {
-          headers: {
-            'x-samyak-user': effectiveEm,
-            'x-samyak-real-user': realEm,
-            'x-samyak-session-token': STATE.sessionToken || ''
-          }
-        });
-        if (!r.ok) throw new Error('HTTP ' + r.status);
-        const j = await r.json();
-        __smykShortTtlCacheV1064.set(full, { ts: Date.now(), data: j });
-        if (cacheKey) {
-          STATE.cache[cacheKey] = j;
-          try { safeLsSet('smyk700_offline_cache', JSON.stringify(STATE.cache)); } catch (_e) {}
-        }
-        updateOfflineRibbon(false);
-        return j;
+        return await fetchLiveJson(undefined);
       } catch (err) {
+        if (err && err.name === 'AbortError') {
+          throw err;
+        }
         updateOfflineRibbon(true);
         if (cacheKey && STATE.cache[cacheKey]) return STATE.cache[cacheKey];
         throw err;
       } finally {
-        __smykInFlightV1064.delete(full);
+        __smykInFlightV1064.delete(scopedUrlKey);
       }
     })();
-    __smykInFlightV1064.set(full, reqPromise);
+    if (!isNoStore) __smykInFlightV1064.set(scopedUrlKey, reqPromise);
     return reqPromise;
   }
 
@@ -1121,9 +1166,14 @@
     if (dd) dd.remove();
     const modal = document.getElementById('smyk710AuthModal');
     if (modal) modal.remove();
-    // Clear cached views so CMD P&L/Admin data never bleeds into previewed role
+    // Clear ALL cached views & mounted DOM panels so CMD P&L/Admin data NEVER bleeds into previewed role
     if (STATE.cache && typeof STATE.cache === 'object') {
       Object.keys(STATE.cache).forEach(k => delete STATE.cache[k]);
+    }
+    if (typeof __smykShortTtlCacheV1064 !== 'undefined' && __smykShortTtlCacheV1064) __smykShortTtlCacheV1064.clear();
+    if (typeof __smykInFlightV1064 !== 'undefined' && __smykInFlightV1064) __smykInFlightV1064.clear();
+    if (window.SamyakInstantNavV1137 && typeof window.SamyakInstantNavV1137.purgeForRoleSwitch === 'function') {
+      window.SamyakInstantNavV1137.purgeForRoleSwitch();
     }
     await window.switchPersonaV700(isReset ? 'mmittal2000@gmail.com' : (targetEm || 'mmittal2000@gmail.com'), isReset ? '' : targetRole);
     renderViewAsTopBannerV1133();
@@ -1917,6 +1967,11 @@
         STATE.prjView = optSubTab;
       }
     }
+    const activeSubNow = (STATE.subTab && STATE.subTab[STATE.activeTab]) || optSubTab || 'DEFAULT';
+    // v11.3.7: Immediately abort superseded in-flight fetches from previous tab & record navGen
+    const navToken = (window.SamyakInstantNavV1137 && typeof window.SamyakInstantNavV1137.beginNavigation === 'function')
+      ? window.SamyakInstantNavV1137.beginNavigation(STATE.activeTab, activeSubNow)
+      : null;
     syncBodyModuleThemeV710();
     renderHeaderAndDock();
     window.scrollTo({ top: 0, behavior: 'instant' });
@@ -1924,7 +1979,10 @@
     if (typeof window.ensureSamyakTabBundlesV1064 === 'function') {
       try { await window.ensureSamyakTabBundlesV1064(STATE.activeTab, optSubTab); } catch (_eLz) {}
     }
-    await (window.renderActiveStage || renderActiveStage)();
+    if (navToken && window.SamyakInstantNavV1137 && !window.SamyakInstantNavV1137.isCurrentNav(navToken.navGen, navToken.viewKey)) {
+      return;
+    }
+    await (window.renderActiveStage || renderActiveStage)({ fromNav: true, navToken });
   };
 function renderMineActionBannerV733() {
     if (STATE.lens !== 'I') return '';
@@ -8199,6 +8257,11 @@ async function renderInfraStage(stage) {
       STATE.viewAsRole = viewAsRole || '';
       STATE.email = targetEm;
     }
+    if (typeof __smykShortTtlCacheV1064 !== 'undefined' && __smykShortTtlCacheV1064) __smykShortTtlCacheV1064.clear();
+    if (typeof __smykInFlightV1064 !== 'undefined' && __smykInFlightV1064) __smykInFlightV1064.clear();
+    if (window.SamyakInstantNavV1137 && typeof window.SamyakInstantNavV1137.purgeForRoleSwitch === 'function') {
+      window.SamyakInstantNavV1137.purgeForRoleSwitch();
+    }
     try { window.localStorage.removeItem('smyk700_view_as_role'); } catch (_e) {}
     const [bs, gam] = await Promise.all([
       apiGet('/api/v70/bootstrap', 'bootstrap'),
@@ -8248,44 +8311,91 @@ async function renderInfraStage(stage) {
     return window.exitViewAsV1133();
   };
 
-  async function renderActiveStage() {
+  async function renderActiveStage(opts) {
     const stage = document.getElementById('smyk700AppleOsStage');
     if (!stage) return;
     if (!stage.style.minHeight) stage.style.minHeight = '520px';
     syncBodyModuleThemeV710();
-    const emitStageDone = () => {
+    const t = STATE.activeTab || 'HOME';
+    const curSub = (STATE.subTab && STATE.subTab[t]) || 'DEFAULT';
+    const navEngine = window.SamyakInstantNavV1137;
+    const fromNav = Boolean(opts && opts.fromNav);
+    const navGen = (opts && opts.navToken && opts.navToken.navGen) || (navEngine ? navEngine.getActiveNavGen() : 0);
+
+    const runStageRendererInto = async (targetEl) => {
+      if (t === 'HOME') return await renderHomeStage(targetEl);
+      if (t === 'STUDENTS') return await renderStudentsStage(targetEl);
+      if (t === 'LEADS') return await renderLeadsStage(targetEl);
+      if (t === 'FRANCHISE') return await window.renderFranchiseStageV780(targetEl);
+      if (t === 'ACCOUNTS') return await renderAccountsStage(targetEl);
+      if (t === 'HR') return await window.renderHrStageV780(targetEl);
+      if (t === 'FACULTY_LMS') return await window.renderFacultyLmsStageV780(targetEl);
+      if (t === 'HIRING') return await renderHiringStage(targetEl);
+      if (t === 'OPERATIONS') return await renderOperationsStage(targetEl);
+      if (t === 'INFRA') return await renderInfraStage(targetEl);
+      if (t === 'PROJECTS') return await renderProjectsOrTasksStage(targetEl, true);
+      if (t === 'DM') return await renderDmStage(targetEl, false);
+      if (t === 'TASKS') return await renderProjectsOrTasksStage(targetEl, false);
+      if (t === 'HISAB') return await renderHisabStage(targetEl);
+      if (t === 'EOD') return await renderEodStage(targetEl);
+      if (t === 'RAZORPAY') return await renderRazorpayStage(targetEl);
+      if (t === 'MOBILE_COMPANION') return await renderMobileCompanionStage(targetEl, false);
+      if (t === 'VOICE_AI') return await renderVoiceAiStudioStageV730(targetEl);
+      if (t === 'ADMIN') return await renderAdminStage(targetEl);
+      return await renderHomeStage(targetEl);
+    };
+
+    const emitStageDone = (panelEl) => {
       try {
+        if (navEngine && panelEl) navEngine.applyTableDomCap(panelEl, 50);
         window.dispatchEvent(new CustomEvent('samyak:stage-rendered', {
-          detail: { tab: STATE.activeTab, subTab: (STATE.subTab && STATE.subTab[STATE.activeTab]) || '' }
+          detail: { tab: t, subTab: curSub === 'DEFAULT' ? '' : curSub }
         }));
       } catch (_eEvt) {}
     };
+
     try {
-    const t = STATE.activeTab;
-    let resStage;
-    if (t === 'HOME') resStage = await renderHomeStage(stage);
-    else if (t === 'STUDENTS') resStage = await renderStudentsStage(stage);
-    else if (t === 'LEADS') resStage = await renderLeadsStage(stage);
-    else if (t === 'FRANCHISE') resStage = await window.renderFranchiseStageV780(stage);
-    else if (t === 'ACCOUNTS') resStage = await renderAccountsStage(stage);
-    else if (t === 'HR') resStage = await window.renderHrStageV780(stage);
-    else if (t === 'FACULTY_LMS') resStage = await window.renderFacultyLmsStageV780(stage);
-    else if (t === 'HIRING') resStage = await renderHiringStage(stage);
-    else if (t === 'OPERATIONS') resStage = await renderOperationsStage(stage);
-    else if (t === 'INFRA') resStage = await renderInfraStage(stage);
-    else if (t === 'PROJECTS') resStage = await renderProjectsOrTasksStage(stage, true);
-    else if (t === 'DM') resStage = await renderDmStage(stage, false);
-    else if (t === 'TASKS') resStage = await renderProjectsOrTasksStage(stage, false);
-    else if (t === 'HISAB') resStage = await renderHisabStage(stage);
-    else if (t === 'EOD') resStage = await renderEodStage(stage);
-    else if (t === 'RAZORPAY') resStage = await renderRazorpayStage(stage);
-    else if (t === 'MOBILE_COMPANION') resStage = await renderMobileCompanionStage(stage, false);
-    else if (t === 'VOICE_AI') resStage = await renderVoiceAiStudioStageV730(stage);
-    else if (t === 'ADMIN') resStage = await renderAdminStage(stage);
-    else resStage = await renderHomeStage(stage);
-    emitStageDone();
-    return resStage;
+      // v11.3.7: Mounted DOM view cache — keep already-rendered panels mounted (display:none/block toggle <80ms!)
+      if (navEngine && typeof navEngine.getOrActivatePanel === 'function') {
+        const isFinancialTab = (t === 'HISAB' || t === 'ACCOUNTS' || t === 'RAZORPAY');
+        const panelState = navEngine.getOrActivatePanel(stage, t, curSub, {
+          forceFresh: !fromNav || isFinancialTab
+        });
+        const targetPanel = panelState.panel || stage;
+
+        // Instant <80ms cache hit on tab/subtab switch!
+        if (panelState.hit && !isFinancialTab) {
+          emitStageDone(targetPanel);
+          // Silently revalidate delta in background if >15s stale without blocking or flashing spinners!
+          if (panelState.needsBackgroundRefresh) {
+            setTimeout(async () => {
+              if (!navEngine.isCurrentNav(navGen, panelState.viewKey)) return;
+              try {
+                await runStageRendererInto(targetPanel);
+                if (navEngine.isCurrentNav(navGen, panelState.viewKey)) {
+                  navEngine.markPanelFresh(panelState.viewKey);
+                  emitStageDone(targetPanel);
+                }
+              } catch (_eBg) {}
+            }, 30);
+          }
+          return;
+        }
+
+        const resStage = await runStageRendererInto(targetPanel);
+        if (navGen && !navEngine.isCurrentNav(navGen, panelState.viewKey)) {
+          return resStage;
+        }
+        navEngine.markPanelFresh(panelState.viewKey);
+        emitStageDone(targetPanel);
+        return resStage;
+      }
+
+      const resStage = await runStageRendererInto(stage);
+      emitStageDone(stage);
+      return resStage;
     } catch (stageErr) {
+      if (stageErr && stageErr.name === 'AbortError') return;
       console.error('[Samyak v8.6.0 Stage Guard]', stageErr);
       toast('Refreshing view...', 'warn');
     }

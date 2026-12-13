@@ -197,7 +197,12 @@
             </tr>
           </thead>
           <tbody>
-            ${rows.map(r => `
+            ${(() => {
+              const pageSz = 50;
+              const pageIdx = Math.max(0, Number(STATE_V117.pageIdx || 0));
+              const startIdx = pageIdx * pageSz;
+              const pageRows = rows.slice(startIdx, startIdx + pageSz);
+              return pageRows.map(r => `
               <tr>
                 <td><strong>${esc(r.staff_name)}</strong><div style="font-size:11px;color:var(--text-secondary);">${esc(r.branch_code)} · ${esc(r.role)}</div></td>
                 <td style="font-weight:900;font-size:14px;">${r.seriousness_score}</td>
@@ -210,10 +215,25 @@
                   <button type="button" class="smyk1170-pill" onclick="window.__openV1170Evidence('${esc(r.staff_email)}')">🔍 Evidence</button>
                 </td>
               </tr>
-            `).join('')}
+            `).join('');
+            })()}
           </tbody>
         </table>
       </div>
+      ${rows.length > 50 ? (() => {
+        const pageSz = 50;
+        const pageIdx = Math.max(0, Number(STATE_V117.pageIdx || 0));
+        const totalPages = Math.ceil(rows.length / pageSz);
+        const sN = pageIdx * pageSz + 1;
+        const eN = Math.min(rows.length, (pageIdx + 1) * pageSz);
+        return `<div class="smyk1137-pager-bar">
+          <span class="smyk1137-pager-info">⚡ Showing <strong>${sN}–${eN}</strong> of <strong>${rows.length}</strong> staff rows (Page ${pageIdx + 1}/${totalPages} · 50-row DOM cap)</span>
+          <div class="smyk1137-pager-btns">
+            <button type="button" class="smyk1137-pg-btn" ${pageIdx === 0 ? 'disabled' : ''} onclick="window.__setV1170Page(${pageIdx - 1})">← Prev 50</button>
+            <button type="button" class="smyk1137-pg-btn primary" ${pageIdx >= totalPages - 1 ? 'disabled' : ''} onclick="window.__setV1170Page(${pageIdx + 1})">Load Next 50 →</button>
+          </div>
+        </div>`;
+      })() : ''}
 
       ${selectedRow ? `
         <div class="smyk1170-evidence-box">
@@ -235,6 +255,11 @@
 
   window.__openV1170Evidence = function (em) {
     STATE_V117.selectedEmail = em;
+    renderTrendsModalBody();
+  };
+
+  window.__setV1170Page = function (pIdx) {
+    STATE_V117.pageIdx = Math.max(0, Number(pIdx || 0));
     renderTrendsModalBody();
   };
 

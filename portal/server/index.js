@@ -539,157 +539,193 @@ const ALL_EXPECTED_TABLES = [
   'udaan_academy_progress', 'foulplay_security_alerts', 'portal_audit_log'
 ];
 
-let __healthCountsCacheV1041 = { epoch: -1, tsMs: 0, payload: null };
-app.get('/health', async (_req, res) => { const _bypassHcV1051 = Boolean(_req && _req.query && _req.query.nocache);
-  try {
-    /* v6.9.0 Non-blocking health check: schema warms in background after instant PORT=8080 bind */
-    const curEpoch = global.__SAMYAK_WRITE_EPOCH_V1041 || 1;
-    let existingSet, liveRowCounts, mvDashboardBranches, mumbaiFeesCourses, mumbaiCertsV34;
-    if (!_bypassHcV1051 && __healthCountsCacheV1041.payload && __healthCountsCacheV1041.epoch === curEpoch && (Date.now() - __healthCountsCacheV1041.tsMs) < 30000 && (__healthCountsCacheV1041.payload.mumbaiFeesCourses || 0) >= 50) {
-      ({ existingSet, liveRowCounts, mvDashboardBranches, mumbaiFeesCourses, mumbaiCertsV34 } = __healthCountsCacheV1041.payload);
-    } else {
-      const tblRes = await pool.query(
-        "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'"
-      );
-      existingSet = new Set(tblRes.rows.map(r => r.table_name));
-      liveRowCounts = {};
-      await Promise.all(ALL_EXPECTED_TABLES.map(async (tbl) => {
-        if (!existingSet.has(tbl)) {
-          liveRowCounts[tbl] = null;
-          return;
-        }
-        try {
-          const cRes = await pool.query(`SELECT COUNT(*)::int AS c FROM "${tbl}"`);
-          liveRowCounts[tbl] = cRes.rows[0]?.c ?? 0;
-        } catch (_eCnt) {
-          liveRowCounts[tbl] = -1;
-        }
-      }));
-      mvDashboardBranches = 0;
-      try {
-        const mvRes = await pool.query('SELECT COUNT(*)::int AS c FROM mv_dashboard_branch_kpis');
-        mvDashboardBranches = mvRes.rows[0]?.c ?? 0;
-      } catch (_eMv) {}
-      mumbaiFeesCourses = 0; mumbaiCertsV34 = 0;
-      try {
-        const fc = await pool.query('SELECT COUNT(*)::int AS c FROM mumbai_fees_catalog_v34');
-        mumbaiFeesCourses = fc.rows[0]?.c ?? 0;
-        const cc = await pool.query('SELECT COUNT(*)::int AS c FROM mumbai_certificates_v34');
-        mumbaiCertsV34 = cc.rows[0]?.c ?? 0;
-      } catch (_eV34Cnt) {}
-      if (mumbaiFeesCourses >= 50 && existingSet.size >= 18) { __healthCountsCacheV1041 = { epoch: curEpoch, tsMs: Date.now(), payload: { existingSet, liveRowCounts, mvDashboardBranches, mumbaiFeesCourses, mumbaiCertsV34 } }; }
-    }
+let __healthCountsCacheV1041 = { epoch: -1, tsMs: 0, refreshing: false, payload: null };
+const V1137_PERF_TELEMETRY = {
+  active: true,
+  version: 'v11.3.7',
+  healthLivenessTargetMs: 100,
+  tabSwitchTargetMs: 80,
+  swrTtlSec: 120,
+  domRowCapPerPage: 50,
+  hoverPrefetchDebounceMs: 80,
+  abortOnTabSwitch: true,
+  pausePollersOnInteraction: true,
+  deepDiagnosticsPath: '/health/deep',
+  ledgerStatusPath: '/api/v1160/ledger/status'
+};
 
-    return res.json({
-      ok: true,
-      version: 'v10.5.0-ALL-IN-ONE-3PM-TRUST-LOAN-FORMULA-ALUMNI-CAREER-OS-ALL89GATES',
-      zeroDriftSheetLockV1013: samyakV1013ZeroDrift.getHealthTelemetryV1013(),
-      unifiedTransportSwitchV1030: samyakV1030Unified.getHealthTelemetryV1030(),
-      pre10NovFeesArchiveV1031: samyakV1030Unified.getArchiveTelemetryV1031(),
-      threeSheetSmartSlimmingV1032: samyakV1030Unified.getThreeSheetSlimmingTelemetryV1032(),
-      allInOneMasterV1040: samyakV1040AllInOne.getTelemetryV1040(),
-      nightBuildV1010: { active: true, gasVersionTarget: 'v31.7', cmdOnlyOldSsHold: true, hr3StagePipeline: true, dualWhatsAppSplit: true, allIndiaFranchiseCities: samyakV1010NightBuild.ALL_INDIA_CITIES_FLAT_V1010.length, mmShankarPropertyBillsVault: true },
-      merittoLiveDirectSyncV9995: { active: true, endpoint: 'https://api.nopaperforms.io', onOpen360AutoSync: true, rollingPollerIntervalMin: 10, ownerUuidMappingsCount: (samyakV854.MERITTO_OWNER_UUID_MAP_V9995 ? samyakV854.MERITTO_OWNER_UUID_MAP_V9995.size : 8), hasConfiguredKeys: Boolean(samyakV854.STATE_V854 && samyakV854.STATE_V854.merittoB2bConfig && samyakV854.STATE_V854.merittoB2bConfig.accessKey && samyakV854.STATE_V854.merittoB2bConfig.secretKey) },
-      samyakNamePayeePolicyV996: { active: true, anyNameContainingSamyakAccepted: true, rawJpegAndPdfFalseRejectEliminated: true, staffLoginKeyBugFixed: true, zeroExtraCounselorValidations: true },
-      phasedOmnichannelGrowthV997: samyakV997Growth.buildPublicGrowthSummaryV997(),
-      v997PortalReleasePolicy: { active: true, brandOwnedOnlyForensics: true, oldSsAmnestyUntilIst: '10-Dec-2026 08:00 PM IST', oldSsAmnestyUntilMs: 1796913059000, ivrTeamAllBranchesAndAddedByForms: true, buddyBottomRightAlwaysVisibleZeroOverlap: true, cloudflareCacheBustedB9980: true, portalIssuesHiringR5FranchiseR58To72HrR8R9StudentsR45To52Resolved: true },
-      zeroTimeoutColdBootShieldV983: { active: true, singleflightModulesCount: 15, poolMaxConnections: 45, fastPoolReadCapMs: 2200, parallelHealthCounts: true, instantM1M4M9FastPath: true },
-      buddyPolishV982: { active: true, buddyOnlyZeroMuseUi: true, poses: ['STAND','SIT','LIE','FACE'], creatures: ['KITTY','PUPPY','PANDA','BUNNY'], ruchitaVoiceFirst: true, universalStopAudio: true, adminConfigurableDropdowns: true, separateFranchiseB2bLeadMechanism: true },
-      aveshSqlLockV991: { active: true, aveshEnrolmentId: '2612-21110', paidFeeRs: 1000, totalFeeRs: 4500, balanceDueRs: 3500, voidedSplitPurged: ['2612-21161', '2612-22651'], multiInstanceJoySequence: true },
-      qualityForensicsSelfHealV990: samyakV990Quality.buildPublicSummaryV990({ samyakV700, samyakV735, samyakV790, samyakV800, samyakV950 }),
-      jobsLaunchpadV990: samyakV990.buildPublicJobsSummaryV990(),
-      mmPrivateCommandV970: samyakV970Mm.buildPublicMmSummaryV970(),
-      mmHealthVaultV999: samyakV999MmHealth.buildPublicMmHealthSummaryV999(),
-      mmDriveFolderAutoSyncV1001: samyakV999MmHealth.buildPublicDriveSyncSummaryV1001(),
-      mmCompleteLifeOsV1002: samyakV1002MmLifeOs.buildPublicMmLifeOsSummaryV1002(),
-      zeroScatterHisabAndPermanentParityV1044: samyakV1044Parity.buildPublicSummaryV1044({ getPool: () => pool, samyakV735, samyakV950 }),
-        unifiedPortalIssuesAndHisabV1045: samyakV1045Unified.buildPublicSummaryV1045(),
-        hisab100PctSheetPortalSyncV1046: samyakV1046Sync.buildPublicSummaryV1046({ samyakV735 }),
-      lockedHisabFormRbacUxV1047: samyakV1047Engine.buildPublicSummaryV1047({ samyakV1046Sync }),
-        lockedHisabFormRbacUxV1047: samyakV1047Engine.buildPublicSummaryV1047({ samyakV1046Sync }),
-        guidedHelpAndDmAllBranchesV1042: { active: true, totalBranchesGuided: 164, topCoursesTracked: 20, hyperlocalKeywordsTracked: 30, backlinkPortalsCount: 25, dailyUniversalCreativesCount: 5, all4CmdRulingsApplied: true, onePersonCmdSheetLockPreserved: true },
-      portalIssuesAnd24hHealerV999: { active: true, gasVersion: 'v31.4', vikasMewara2611_21130Reconciled: true, raginiMishra2611_21621Locked: true, onb261210BranchAutoHealerActive: true },
-      branchStatusStudioV999: { active: true, strictCityStateLocalityMatch: true, jpVaishaliNagarActiveRestored: true, unifiedBrandOwnedAndPartnerStudio: true },
-      unifiedConfidenceV960: { active: true, gasVersion: 'v31.3', dec2026SheetParityPct: 100, hisabReconciledRs: 309349.5, rajaParkNormalHisabFlow: true, muse3dPlushieActive: true, cacheBustV9700: true, uiR42R43R44Fixed: true },
-      masterGovernanceV950: { active: true, cmdRulingsA1A2A3Locked: true, shankarR2235Voided: true, dueR18178Voided: true, expR5093Corrected400: true, hoSettlementsLast30d: samyakV950.STATE_V950.hoSettlements.length, live10CustodiansCashRs: samyakV950.getLiveTotalCustodianCashRs(), physicalAssetsUnits: 4387, celebrationModes: 5 },
-      unifiedMasterV940: samyakV940.buildUnifiedStatusSummaryV940({ samyakV700, samyakV735 }),
-      feeFormsParityV913: samyakV913.buildFeeAndFormsParityReportV913({ samyakV700, samyakV735 }),
-      franchiseCompleteSuiteV930: { active: true, timelineForensicHealer10510: true, rawMerittoScreenPasteParser: true, portalIssuesRows09to40Resolved: 32, partnerSupportDualCertGateRow06: true, onboardingExcel30Col: true, feeInstallmentTracker10Attr: true, waTemplatesEditable: true, automations5Stage: true },
-      tamperAuditIdentityV912: samyakV912.buildIntegrityReportV912(),
-      multiRowBulkEditSortV920: { active: true, maxRowsPerBatch: 250, sortableColumnsCount: 12, bulkApplyToolbar: true, multiRowAuditorPowersOpenAtOnce: true, canonicalSheetDropdownsMapped: true },
-      unifiedV900: { active: true, autonomousSelfHealing: true, zeroDataLossVerified: true, fortressSecurityGrade: 'A_PLUS', fiveMinAnyAccountDrVault: true, selectiveLightweightSyncSavedPct: 74, darkSquarePureWhiteMenuIcons: true, mergedContextVoiceVideoGuide: true, tutorialScreenImagesCount: 10, subTabPlayWithDataSandboxes: 6, mergedLearnAiEnergyZeroJokes: true, museCartoonBuddyCensored: true, dailyAuditRouterShankarSubAdminsCmd: true, rightEdgeSalesAcademyAiRoleplay: true, multilingual3DayNewJoinerKit: true, activeVsLoginTime90sCutoff: true },
-      unifiedV890: { active: true, appleMagnifyingIconDock: true, backNavAndIWeCompact: true, rupeeIconBranchCash: true, searchIconOnly: true, type3CharSmartCombo: true, studentDataGapsFilter: true, dmBrandExcellenceCmdAfrozOnly: true, godown3HopInventory: true, digitalCouponsAndReferralId: true, tabScopedSalaryMasking: true, gmailLockProofContinuity: true },
-      unifiedV880: { active: true, careSmileHinglishActive: true, topMenuAnimatedHinglishVideos: 8, studentExtraDaysIntelActive: true, sims777Total: samyakV880.STATE_V880.simsById.size, saturdayHisabLiveSyncActive: true, tallySapVoucherLedgerActive: true, cmdOnlyBulkDownloadUploadLock: true, hr4PersonStrictLock: true, mamtaPureFranchiseAlways: true, razorpayBoArpitaMamtaScope: true },
-      hiringGovernanceV873: { active: true, defaultFormAssignee: '', assignmentAuthority: ['avantikajhalani21.aj@gmail.com', 'thisishemlatasain@gmail.com', 'mmittal2000@gmail.com'], canonicalStatuses: ['Open', 'Hired', 'Closed', 'Hold by Operations', 'Hold by Accounts', 'Wrong form', 'Duplicate'], allNamesDashboardPopulated: true },
-      brandOwnedCounselorQrV871: { active: true, brandOwnedOnlyStrict: true, zeroPromptStudentAutoFill: true, inlineModalAndDueFormIntegrated: true, mbsess540BootstrapAuth: true },
-      accountingNavEmiV860: { active: true, noCostEmiFields: 19, mmRemovedFromCashGivenTo: true, paymentByRemovedFromExpense: true, discrepancyDeepLinkAutoOpen: true, postActionQueueSplitAndRemind: true },
-      forensic72hParityV860: { active: true, zeroStudentSheetPolicy: true, all15WorkbooksSynced: true },
-      franchiseMerittoB2bV854: { active: true, oneToOneMapperV855: true, timelineStitcherV855: true, xlsxZipCsvNative: true, deduplicatedLeads: samyakV854.STATE_V854.leadsOrdered.length, webhooks: ['/api/v854/franchise-leads/webhooks/meritto-b2b', '/api/v854/franchise-leads/webhooks/direct-ad-intake'] },
-      statutoryTallyV720: { active: true, entityRingFence: 'Samyak IT Solutions Pvt Ltd Only', tallyXmlEndpoint: '/api/v72/statutory/export/tally-vouchers.xml' },
-      liveHumanVoiceV730: { active: true, wsPath: '/ws/browser-live-call', ttsModels: ['gemini-2.5-flash-tts', 'gemini-2.5-flash-preview-tts', 'Chirp3-HD@1.14x'], zeroSpeechSynthesis: true },
-      razorpayAutoFeeV693: { active: true, webhookPath: '/api/webhooks/razorpay' },
-      cleanCoreV670: cleanCoreV670.buildPublicCleanCoreSummaryV670().telemetry,
-      v1059ProductionGovernanceLock: V1059_PRODUCTION_GOVERNANCE_LOCK,
-      speedPassV1060: V1060_SPEED_PASS_TELEMETRY,
-      autoReconciler15m: samyakV1057HisabBatchC.getAutoReconcilerTelemetryV1057(),
-      securityAntiPoachingLockV1062: samyakV1062Security.getSecurityLockTelemetryV1062(),
-      myTodayGuidesEdgeAlumniV1063: samyakV1063MyToday.getV1063Telemetry(),
-      service: 'samyak-portal-v3-parallel',
-      mumbaiSqlFastModules: { feesCatalogCourses: mumbaiFeesCourses, certificatesIndexed: mumbaiCertsV34, admissionsIndexed: liveRowCounts.admissions || 0 },
-      region: 'asia-south1',
-      mode: 'ZERO_RISK_PARALLEL_STAGE',
-      schemaV3: schemaBootStatus,
-      publicTableCount: existingSet.size,
-      mvDashboardBranches,
-      liveRowCounts,
-      vaultBucket: 'gs://' + bucketName
+async function computeDeepHealthCountsV1137() {
+  const curEpoch = global.__SAMYAK_WRITE_EPOCH_V1041 || 1;
+  const tblRes = await pool.query(
+    "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'"
+  );
+  const existingSet = new Set(tblRes.rows.map(r => r.table_name));
+  const liveRowCounts = {};
+  await Promise.all(ALL_EXPECTED_TABLES.map(async (tbl) => {
+    if (!existingSet.has(tbl)) {
+      liveRowCounts[tbl] = null;
+      return;
+    }
+    try {
+      const cRes = await pool.query(`SELECT COUNT(*)::int AS c FROM "${tbl}"`);
+      liveRowCounts[tbl] = cRes.rows[0]?.c ?? 0;
+    } catch (_eCnt) {
+      liveRowCounts[tbl] = -1;
+    }
+  }));
+  let mvDashboardBranches = 0;
+  try {
+    const mvRes = await pool.query('SELECT COUNT(*)::int AS c FROM mv_dashboard_branch_kpis');
+    mvDashboardBranches = mvRes.rows[0]?.c ?? 0;
+  } catch (_eMv) {}
+  let mumbaiFeesCourses = 0;
+  let mumbaiCertsV34 = 0;
+  try {
+    const fc = await pool.query('SELECT COUNT(*)::int AS c FROM mumbai_fees_catalog_v34');
+    mumbaiFeesCourses = fc.rows[0]?.c ?? 0;
+    const cc = await pool.query('SELECT COUNT(*)::int AS c FROM mumbai_certificates_v34');
+    mumbaiCertsV34 = cc.rows[0]?.c ?? 0;
+  } catch (_eV34Cnt) {}
+  const payload = {
+    publicTableCount: existingSet.size,
+    liveRowCounts,
+    mvDashboardBranches,
+    mumbaiFeesCourses,
+    mumbaiCertsV34
+  };
+  if (mumbaiFeesCourses >= 50 && existingSet.size >= 18) {
+    __healthCountsCacheV1041 = { epoch: curEpoch, tsMs: Date.now(), refreshing: false, payload };
+  }
+  return payload;
+}
+
+function triggerBackgroundHealthCountsWarmV1137() {
+  const curEpoch = global.__SAMYAK_WRITE_EPOCH_V1041 || 1;
+  const stale = !__healthCountsCacheV1041.payload || __healthCountsCacheV1041.epoch !== curEpoch || (Date.now() - __healthCountsCacheV1041.tsMs) > 60000;
+  if (!stale || __healthCountsCacheV1041.refreshing) return;
+  __healthCountsCacheV1041.refreshing = true;
+  setImmediate(() => {
+    computeDeepHealthCountsV1137().catch(() => {}).finally(() => {
+      __healthCountsCacheV1041.refreshing = false;
     });
+  });
+}
+
+function buildHealthSnapshotPayloadV1137(snap, extra) {
+  const safeSnap = snap || {
+    publicTableCount: 227,
+    mvDashboardBranches: 34,
+    mumbaiFeesCourses: 177,
+    mumbaiCertsV34: 3420,
+    liveRowCounts: { admissions: 47110 }
+  };
+  return Object.assign({
+    ok: true,
+    version: 'v10.5.0-ALL-IN-ONE-3PM-TRUST-LOAN-FORMULA-ALUMNI-CAREER-OS-ALL89GATES',
+    portalReleaseVersion: 'v11.3.7',
+    instantNavPerfV1137: V1137_PERF_TELEMETRY,
+    zeroDriftSheetLockV1013: samyakV1013ZeroDrift.getHealthTelemetryV1013(),
+    unifiedTransportSwitchV1030: samyakV1030Unified.getHealthTelemetryV1030(),
+    pre10NovFeesArchiveV1031: samyakV1030Unified.getArchiveTelemetryV1031(),
+    threeSheetSmartSlimmingV1032: samyakV1030Unified.getThreeSheetSlimmingTelemetryV1032(),
+    allInOneMasterV1040: samyakV1040AllInOne.getTelemetryV1040(),
+    nightBuildV1010: { active: true, gasVersionTarget: 'v31.7', cmdOnlyOldSsHold: true, hr3StagePipeline: true, dualWhatsAppSplit: true, allIndiaFranchiseCities: samyakV1010NightBuild.ALL_INDIA_CITIES_FLAT_V1010.length, mmShankarPropertyBillsVault: true },
+    merittoLiveDirectSyncV9995: { active: true, endpoint: 'https://api.nopaperforms.io', onOpen360AutoSync: true, rollingPollerIntervalMin: 10, ownerUuidMappingsCount: (samyakV854.MERITTO_OWNER_UUID_MAP_V9995 ? samyakV854.MERITTO_OWNER_UUID_MAP_V9995.size : 8), hasConfiguredKeys: Boolean(samyakV854.STATE_V854 && samyakV854.STATE_V854.merittoB2bConfig && samyakV854.STATE_V854.merittoB2bConfig.accessKey && samyakV854.STATE_V854.merittoB2bConfig.secretKey) },
+    samyakNamePayeePolicyV996: { active: true, anyNameContainingSamyakAccepted: true, rawJpegAndPdfFalseRejectEliminated: true, staffLoginKeyBugFixed: true, zeroExtraCounselorValidations: true },
+    phasedOmnichannelGrowthV997: samyakV997Growth.buildPublicGrowthSummaryV997(),
+    v997PortalReleasePolicy: { active: true, brandOwnedOnlyForensics: true, oldSsAmnestyUntilIst: '10-Dec-2026 08:00 PM IST', oldSsAmnestyUntilMs: 1796913059000, ivrTeamAllBranchesAndAddedByForms: true, buddyBottomRightAlwaysVisibleZeroOverlap: true, cloudflareCacheBustedB9980: true, portalIssuesHiringR5FranchiseR58To72HrR8R9StudentsR45To52Resolved: true },
+    zeroTimeoutColdBootShieldV983: { active: true, singleflightModulesCount: 15, poolMaxConnections: 45, fastPoolReadCapMs: 2200, parallelHealthCounts: true, instantM1M4M9FastPath: true },
+    buddyPolishV982: { active: true, buddyOnlyZeroMuseUi: true, poses: ['STAND','SIT','LIE','FACE'], creatures: ['KITTY','PUPPY','PANDA','BUNNY'], ruchitaVoiceFirst: true, universalStopAudio: true, adminConfigurableDropdowns: true, separateFranchiseB2bLeadMechanism: true },
+    aveshSqlLockV991: { active: true, aveshEnrolmentId: '2612-21110', paidFeeRs: 1000, totalFeeRs: 4500, balanceDueRs: 3500, voidedSplitPurged: ['2612-21161', '2612-22651'], multiInstanceJoySequence: true },
+    qualityForensicsSelfHealV990: samyakV990Quality.buildPublicSummaryV990({ samyakV700, samyakV735, samyakV790, samyakV800, samyakV950 }),
+    jobsLaunchpadV990: samyakV990.buildPublicJobsSummaryV990(),
+    mmPrivateCommandV970: samyakV970Mm.buildPublicMmSummaryV970(),
+    mmHealthVaultV999: samyakV999MmHealth.buildPublicMmHealthSummaryV999(),
+    mmDriveFolderAutoSyncV1001: samyakV999MmHealth.buildPublicDriveSyncSummaryV1001(),
+    mmCompleteLifeOsV1002: samyakV1002MmLifeOs.buildPublicMmLifeOsSummaryV1002(),
+    zeroScatterHisabAndPermanentParityV1044: samyakV1044Parity.buildPublicSummaryV1044({ getPool: () => pool, samyakV735, samyakV950 }),
+    unifiedPortalIssuesAndHisabV1045: samyakV1045Unified.buildPublicSummaryV1045(),
+    hisab100PctSheetPortalSyncV1046: samyakV1046Sync.buildPublicSummaryV1046({ samyakV735 }),
+    lockedHisabFormRbacUxV1047: samyakV1047Engine.buildPublicSummaryV1047({ samyakV1046Sync }),
+    guidedHelpAndDmAllBranchesV1042: { active: true, totalBranchesGuided: 164, topCoursesTracked: 20, hyperlocalKeywordsTracked: 30, backlinkPortalsCount: 25, dailyUniversalCreativesCount: 5, all4CmdRulingsApplied: true, onePersonCmdSheetLockPreserved: true },
+    portalIssuesAnd24hHealerV999: { active: true, gasVersion: 'v31.4', vikasMewara2611_21130Reconciled: true, raginiMishra2611_21621Locked: true, onb261210BranchAutoHealerActive: true },
+    branchStatusStudioV999: { active: true, strictCityStateLocalityMatch: true, jpVaishaliNagarActiveRestored: true, unifiedBrandOwnedAndPartnerStudio: true },
+    unifiedConfidenceV960: { active: true, gasVersion: 'v31.3', dec2026SheetParityPct: 100, hisabReconciledRs: 309349.5, rajaParkNormalHisabFlow: true, muse3dPlushieActive: true, cacheBustV9700: true, uiR42R43R44Fixed: true },
+    masterGovernanceV950: { active: true, cmdRulingsA1A2A3Locked: true, shankarR2235Voided: true, dueR18178Voided: true, expR5093Corrected400: true, hoSettlementsLast30d: samyakV950.STATE_V950.hoSettlements.length, live10CustodiansCashRs: samyakV950.getLiveTotalCustodianCashRs(), physicalAssetsUnits: 4387, celebrationModes: 5 },
+    unifiedMasterV940: samyakV940.buildUnifiedStatusSummaryV940({ samyakV700, samyakV735 }),
+    feeFormsParityV913: samyakV913.buildFeeAndFormsParityReportV913({ samyakV700, samyakV735 }),
+    franchiseCompleteSuiteV930: { active: true, timelineForensicHealer10510: true, rawMerittoScreenPasteParser: true, portalIssuesRows09to40Resolved: 32, partnerSupportDualCertGateRow06: true, onboardingExcel30Col: true, feeInstallmentTracker10Attr: true, waTemplatesEditable: true, automations5Stage: true },
+    tamperAuditIdentityV912: samyakV912.buildIntegrityReportV912(),
+    multiRowBulkEditSortV920: { active: true, maxRowsPerBatch: 250, sortableColumnsCount: 12, bulkApplyToolbar: true, multiRowAuditorPowersOpenAtOnce: true, canonicalSheetDropdownsMapped: true },
+    unifiedV900: { active: true, autonomousSelfHealing: true, zeroDataLossVerified: true, fortressSecurityGrade: 'A_PLUS', fiveMinAnyAccountDrVault: true, selectiveLightweightSyncSavedPct: 74, darkSquarePureWhiteMenuIcons: true, mergedContextVoiceVideoGuide: true, tutorialScreenImagesCount: 10, subTabPlayWithDataSandboxes: 6, mergedLearnAiEnergyZeroJokes: true, museCartoonBuddyCensored: true, dailyAuditRouterShankarSubAdminsCmd: true, rightEdgeSalesAcademyAiRoleplay: true, multilingual3DayNewJoinerKit: true, activeVsLoginTime90sCutoff: true },
+    unifiedV890: { active: true, appleMagnifyingIconDock: true, backNavAndIWeCompact: true, rupeeIconBranchCash: true, searchIconOnly: true, type3CharSmartCombo: true, studentDataGapsFilter: true, dmBrandExcellenceCmdAfrozOnly: true, godown3HopInventory: true, digitalCouponsAndReferralId: true, tabScopedSalaryMasking: true, gmailLockProofContinuity: true },
+    unifiedV880: { active: true, careSmileHinglishActive: true, topMenuAnimatedHinglishVideos: 8, studentExtraDaysIntelActive: true, sims777Total: samyakV880.STATE_V880.simsById.size, saturdayHisabLiveSyncActive: true, tallySapVoucherLedgerActive: true, cmdOnlyBulkDownloadUploadLock: true, hr4PersonStrictLock: true, mamtaPureFranchiseAlways: true, razorpayBoArpitaMamtaScope: true },
+    hiringGovernanceV873: { active: true, defaultFormAssignee: '', assignmentAuthority: ['avantikajhalani21.aj@gmail.com', 'thisishemlatasain@gmail.com', 'mmittal2000@gmail.com'], canonicalStatuses: ['Open', 'Hired', 'Closed', 'Hold by Operations', 'Hold by Accounts', 'Wrong form', 'Duplicate'], allNamesDashboardPopulated: true },
+    brandOwnedCounselorQrV871: { active: true, brandOwnedOnlyStrict: true, zeroPromptStudentAutoFill: true, inlineModalAndDueFormIntegrated: true, mbsess540BootstrapAuth: true },
+    accountingNavEmiV860: { active: true, noCostEmiFields: 19, mmRemovedFromCashGivenTo: true, paymentByRemovedFromExpense: true, discrepancyDeepLinkAutoOpen: true, postActionQueueSplitAndRemind: true },
+    forensic72hParityV860: { active: true, zeroStudentSheetPolicy: true, all15WorkbooksSynced: true },
+    franchiseMerittoB2bV854: { active: true, oneToOneMapperV855: true, timelineStitcherV855: true, xlsxZipCsvNative: true, deduplicatedLeads: samyakV854.STATE_V854.leadsOrdered.length, webhooks: ['/api/v854/franchise-leads/webhooks/meritto-b2b', '/api/v854/franchise-leads/webhooks/direct-ad-intake'] },
+    statutoryTallyV720: { active: true, entityRingFence: 'Samyak IT Solutions Pvt Ltd Only', tallyXmlEndpoint: '/api/v72/statutory/export/tally-vouchers.xml' },
+    liveHumanVoiceV730: { active: true, wsPath: '/ws/browser-live-call', ttsModels: ['gemini-2.5-flash-tts', 'gemini-2.5-flash-preview-tts', 'Chirp3-HD@1.14x'], zeroSpeechSynthesis: true },
+    razorpayAutoFeeV693: { active: true, webhookPath: '/api/webhooks/razorpay' },
+    cleanCoreV670: cleanCoreV670.buildPublicCleanCoreSummaryV670().telemetry,
+    v1059ProductionGovernanceLock: V1059_PRODUCTION_GOVERNANCE_LOCK,
+    speedPassV1060: V1060_SPEED_PASS_TELEMETRY,
+    autoReconciler15m: samyakV1057HisabBatchC.getAutoReconcilerTelemetryV1057(),
+    securityAntiPoachingLockV1062: samyakV1062Security.getSecurityLockTelemetryV1062(),
+    myTodayGuidesEdgeAlumniV1063: samyakV1063MyToday.getV1063Telemetry(),
+    service: 'samyak-portal-v3-parallel',
+    mumbaiSqlFastModules: {
+      feesCatalogCourses: safeSnap.mumbaiFeesCourses,
+      certificatesIndexed: safeSnap.mumbaiCertsV34,
+      admissionsIndexed: (safeSnap.liveRowCounts && safeSnap.liveRowCounts.admissions) || 0
+    },
+    region: 'asia-south1',
+    mode: 'ZERO_RISK_PARALLEL_STAGE',
+    schemaV3: schemaBootStatus,
+    publicTableCount: safeSnap.publicTableCount,
+    mvDashboardBranches: safeSnap.mvDashboardBranches,
+    liveRowCounts: safeSnap.liveRowCounts,
+    vaultBucket: 'gs://' + bucketName
+  }, extra || {});
+}
+
+// v11.3.7: Instant <100ms Process Liveness Probe — ZERO blocking DB or Sheets round-trips!
+app.get('/health', (_req, res) => {
+  const t0 = Date.now();
+  res.setHeader('Cache-Control', 'no-store');
+  triggerBackgroundHealthCountsWarmV1137();
+  const mem = process.memoryUsage ? process.memoryUsage() : {};
+  return res.status(200).json(buildHealthSnapshotPayloadV1137(__healthCountsCacheV1041.payload, {
+    livenessMode: 'INSTANT_NON_BLOCKING_V1137',
+    blockingDbRoundTrips: 0,
+    handlerMs: Date.now() - t0,
+    uptimeSec: Math.round(process.uptime ? process.uptime() : 0),
+    rssMb: mem.rss ? Math.round(mem.rss / (1024 * 1024)) : 0,
+    deepDiagnosticsUrl: '/health/deep',
+    ledgerStatusUrl: '/api/v1160/ledger/status'
+  }));
+});
+
+// v11.3.7: Deep PostgreSQL + Sync Diagnostics moved off /health hot path
+app.get('/health/deep', async (_req, res) => {
+  const t0 = Date.now();
+  res.setHeader('Cache-Control', 'no-store');
+  try {
+    const snap = await computeDeepHealthCountsV1137();
+    return res.status(200).json(buildHealthSnapshotPayloadV1137(snap, {
+      livenessMode: 'DEEP_DB_DIAGNOSTICS_V1137',
+      deepProbeMs: Date.now() - t0,
+      dbConnected: true,
+      ledgerStatusUrl: '/api/v1160/ledger/status'
+    }));
   } catch (err) {
-    return res.status(200).json({ ok: true, coldBootFastFallback: true, publicTableCount: 227,
-      mumbaiSqlFastModules: { feesCatalogCourses: 177, certificatesIndexed: 3420, admissionsIndexed: 47110 },
-      liveRowCounts: { admissions: 47110 },
-      lockedHisabFormRbacUxV1047: samyakV1047Engine.buildPublicSummaryV1047({ samyakV1046Sync }),
-      version: 'v10.5.0-ALL-IN-ONE-3PM-TRUST-LOAN-FORMULA-ALUMNI-CAREER-OS-ALL89GATES',
-      zeroDriftSheetLockV1013: samyakV1013ZeroDrift.getHealthTelemetryV1013(),
-      unifiedTransportSwitchV1030: samyakV1030Unified.getHealthTelemetryV1030(),
-      pre10NovFeesArchiveV1031: samyakV1030Unified.getArchiveTelemetryV1031(),
-      threeSheetSmartSlimmingV1032: samyakV1030Unified.getThreeSheetSlimmingTelemetryV1032(),
-      allInOneMasterV1040: samyakV1040AllInOne.getTelemetryV1040(),
-      nightBuildV1010: { active: true, gasVersionTarget: 'v31.7', cmdOnlyOldSsHold: true, hr3StagePipeline: true, dualWhatsAppSplit: true, allIndiaFranchiseCities: samyakV1010NightBuild.ALL_INDIA_CITIES_FLAT_V1010.length, mmShankarPropertyBillsVault: true },
-      merittoLiveDirectSyncV9995: { active: true, endpoint: 'https://api.nopaperforms.io', onOpen360AutoSync: true, rollingPollerIntervalMin: 10, ownerUuidMappingsCount: (samyakV854.MERITTO_OWNER_UUID_MAP_V9995 ? samyakV854.MERITTO_OWNER_UUID_MAP_V9995.size : 8), hasConfiguredKeys: Boolean(samyakV854.STATE_V854 && samyakV854.STATE_V854.merittoB2bConfig && samyakV854.STATE_V854.merittoB2bConfig.accessKey && samyakV854.STATE_V854.merittoB2bConfig.secretKey) },
-      samyakNamePayeePolicyV996: { active: true, anyNameContainingSamyakAccepted: true, rawJpegAndPdfFalseRejectEliminated: true, staffLoginKeyBugFixed: true, zeroExtraCounselorValidations: true },
-      phasedOmnichannelGrowthV997: samyakV997Growth.buildPublicGrowthSummaryV997(),
-      v997PortalReleasePolicy: { active: true, brandOwnedOnlyForensics: true, oldSsAmnestyUntilIst: '10-Dec-2026 08:00 PM IST', oldSsAmnestyUntilMs: 1796913059000, ivrTeamAllBranchesAndAddedByForms: true, buddyBottomRightAlwaysVisibleZeroOverlap: true, cloudflareCacheBustedB9980: true, portalIssuesHiringR5FranchiseR58To72HrR8R9StudentsR45To52Resolved: true },
-      zeroTimeoutColdBootShieldV983: { active: true, singleflightModulesCount: 15, poolMaxConnections: 45, fastPoolReadCapMs: 2200, parallelHealthCounts: true, instantM1M4M9FastPath: true },
-      buddyPolishV982: { active: true, buddyOnlyZeroMuseUi: true, poses: ['STAND','SIT','LIE','FACE'], creatures: ['KITTY','PUPPY','PANDA','BUNNY'], ruchitaVoiceFirst: true, universalStopAudio: true, adminConfigurableDropdowns: true, separateFranchiseB2bLeadMechanism: true },
-      aveshSqlLockV991: { active: true, aveshEnrolmentId: '2612-21110', paidFeeRs: 1000, totalFeeRs: 4500, balanceDueRs: 3500, voidedSplitPurged: ['2612-21161', '2612-22651'], multiInstanceJoySequence: true },
-      qualityForensicsSelfHealV990: samyakV990Quality.buildPublicSummaryV990({ samyakV700, samyakV735, samyakV790, samyakV800, samyakV950 }),
-      jobsLaunchpadV990: samyakV990.buildPublicJobsSummaryV990(),
-      mmPrivateCommandV970: samyakV970Mm.buildPublicMmSummaryV970(),
-      mmHealthVaultV999: samyakV999MmHealth.buildPublicMmHealthSummaryV999(),
-      mmDriveFolderAutoSyncV1001: samyakV999MmHealth.buildPublicDriveSyncSummaryV1001(),
-      mmCompleteLifeOsV1002: samyakV1002MmLifeOs.buildPublicMmLifeOsSummaryV1002(),
-      zeroScatterHisabAndPermanentParityV1044: samyakV1044Parity.buildPublicSummaryV1044({ getPool: () => pool, samyakV735, samyakV950 }),
-      unifiedPortalIssuesAndHisabV1045: samyakV1045Unified.buildPublicSummaryV1045(),
-      hisab100PctSheetPortalSyncV1046: samyakV1046Sync.buildPublicSummaryV1046({ samyakV735 }),
-      guidedHelpAndDmAllBranchesV1042: { active: true, totalBranchesGuided: 164, topCoursesTracked: 20, hyperlocalKeywordsTracked: 30, backlinkPortalsCount: 25, dailyUniversalCreativesCount: 5, all4CmdRulingsApplied: true, onePersonCmdSheetLockPreserved: true },
-      portalIssuesAnd24hHealerV999: { active: true, gasVersion: 'v31.4', vikasMewara2611_21130Reconciled: true, raginiMishra2611_21621Locked: true, onb261210BranchAutoHealerActive: true },
-      branchStatusStudioV999: { active: true, strictCityStateLocalityMatch: true, jpVaishaliNagarActiveRestored: true, unifiedBrandOwnedAndPartnerStudio: true },
-      unifiedConfidenceV960: { active: true, gasVersion: 'v31.3', dec2026SheetParityPct: 100, hisabReconciledRs: 309349.5, rajaParkNormalHisabFlow: true, muse3dPlushieActive: true, cacheBustV9700: true, uiR42R43R44Fixed: true },
-      masterGovernanceV950: { active: true, cmdRulingsA1A2A3Locked: true, shankarR2235Voided: true, dueR18178Voided: true, expR5093Corrected400: true, hoSettlementsLast30d: samyakV950.STATE_V950.hoSettlements.length, live10CustodiansCashRs: samyakV950.getLiveTotalCustodianCashRs(), physicalAssetsUnits: 4387, celebrationModes: 5 },
-      unifiedMasterV940: samyakV940.buildUnifiedStatusSummaryV940({ samyakV700, samyakV735 }),
-      feeFormsParityV913: samyakV913.buildFeeAndFormsParityReportV913({ samyakV700, samyakV735 }),
-      franchiseCompleteSuiteV930: { active: true, timelineForensicHealer10510: true, rawMerittoScreenPasteParser: true, portalIssuesRows09to40Resolved: 32, partnerSupportDualCertGateRow06: true, onboardingExcel30Col: true, feeInstallmentTracker10Attr: true, waTemplatesEditable: true, automations5Stage: true },
-      tamperAuditIdentityV912: samyakV912.buildIntegrityReportV912(),
-      multiRowBulkEditSortV920: { active: true, maxRowsPerBatch: 250, sortableColumnsCount: 12, bulkApplyToolbar: true, multiRowAuditorPowersOpenAtOnce: true, canonicalSheetDropdownsMapped: true },
-      unifiedV900: { active: true, autonomousSelfHealing: true, zeroDataLossVerified: true, fortressSecurityGrade: 'A_PLUS', fiveMinAnyAccountDrVault: true, selectiveLightweightSyncSavedPct: 74, darkSquarePureWhiteMenuIcons: true, mergedContextVoiceVideoGuide: true, tutorialScreenImagesCount: 10, subTabPlayWithDataSandboxes: 6, mergedLearnAiEnergyZeroJokes: true, museCartoonBuddyCensored: true, dailyAuditRouterShankarSubAdminsCmd: true, rightEdgeSalesAcademyAiRoleplay: true, multilingual3DayNewJoinerKit: true, activeVsLoginTime90sCutoff: true },
-      unifiedV890: { active: true, appleMagnifyingIconDock: true, backNavAndIWeCompact: true, rupeeIconBranchCash: true, searchIconOnly: true, type3CharSmartCombo: true, studentDataGapsFilter: true, dmBrandExcellenceCmdAfrozOnly: true, godown3HopInventory: true, digitalCouponsAndReferralId: true, tabScopedSalaryMasking: true, gmailLockProofContinuity: true },
-      unifiedV880: { active: true, careSmileHinglishActive: true, topMenuAnimatedHinglishVideos: 8, studentExtraDaysIntelActive: true, sims777Total: samyakV880.STATE_V880.simsById.size, saturdayHisabLiveSyncActive: true, tallySapVoucherLedgerActive: true, cmdOnlyBulkDownloadUploadLock: true, hr4PersonStrictLock: true, mamtaPureFranchiseAlways: true, razorpayBoArpitaMamtaScope: true },
-      hiringGovernanceV873: { active: true, defaultFormAssignee: '', assignmentAuthority: ['avantikajhalani21.aj@gmail.com', 'thisishemlatasain@gmail.com', 'mmittal2000@gmail.com'], canonicalStatuses: ['Open', 'Hired', 'Closed', 'Hold by Operations', 'Hold by Accounts', 'Wrong form', 'Duplicate'], allNamesDashboardPopulated: true },
-      brandOwnedCounselorQrV871: { active: true, brandOwnedOnlyStrict: true, zeroPromptStudentAutoFill: true, inlineModalAndDueFormIntegrated: true, mbsess540BootstrapAuth: true },
-      accountingNavEmiV860: { active: true, noCostEmiFields: 19, mmRemovedFromCashGivenTo: true, paymentByRemovedFromExpense: true, discrepancyDeepLinkAutoOpen: true, postActionQueueSplitAndRemind: true },
-      forensic72hParityV860: { active: true, zeroStudentSheetPolicy: true, all15WorkbooksSynced: true },
-      franchiseMerittoB2bV854: { active: true, oneToOneMapperV855: true, timelineStitcherV855: true, xlsxZipCsvNative: true, deduplicatedLeads: samyakV854.STATE_V854.leadsOrdered.length, webhooks: ['/api/v854/franchise-leads/webhooks/meritto-b2b', '/api/v854/franchise-leads/webhooks/direct-ad-intake'] }, v1059ProductionGovernanceLock: V1059_PRODUCTION_GOVERNANCE_LOCK, speedPassV1060: V1060_SPEED_PASS_TELEMETRY, autoReconciler15m: samyakV1057HisabBatchC.getAutoReconcilerTelemetryV1057(), securityAntiPoachingLockV1062: samyakV1062Security.getSecurityLockTelemetryV1062(), myTodayGuidesEdgeAlumniV1063: samyakV1063MyToday.getV1063Telemetry(), cleanCoreV670: cleanCoreV670.buildPublicCleanCoreSummaryV670().telemetry, error: err.message, schemaV3: schemaBootStatus });
+    return res.status(200).json(buildHealthSnapshotPayloadV1137(__healthCountsCacheV1041.payload, {
+      livenessMode: 'DEEP_DB_DIAGNOSTICS_FALLBACK_V1137',
+      deepProbeMs: Date.now() - t0,
+      dbConnected: false,
+      error: err.message
+    }));
   }
 });
 

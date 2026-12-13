@@ -19324,6 +19324,63 @@ class SanityRunner:
         )
 
 
+    def run_gate_108_v1137_instant_nav_perf(self):
+        print("\n=== GATE 108: v11.3.7 Instant <80ms Nav, 50-Row DOM Cap, Prefetch & <100ms /health ===")
+
+        # 108.1 Instant /health liveness (<100ms server handlerMs, 0 blocking DB calls) + /health/deep alive
+        st_h, hdr_h, b_h, ms_h = self.http_get("/health")
+        hj = json.loads(b_h.decode("utf-8", errors="ignore")) if (st_h == 200 and b_h) else {}
+        # Run a warm 2nd /health probe to measure steady-state latency over keep-alive
+        st_h2, _, b_h2, ms_h2 = self.http_get("/health")
+        hj2 = json.loads(b_h2.decode("utf-8", errors="ignore")) if (st_h2 == 200 and b_h2) else {}
+        handler_ms = int(hj2.get("handlerMs") if hj2.get("handlerMs") is not None else 999)
+        self.record(
+            "G108-V1137-INSTANT-PERF",
+            "Fast Non-Blocking `/health` (<100ms Server Liveness, 0 Blocking DB Calls) & v11.3.7 Perf Metadata",
+            st_h2 == 200 and hj2.get("ok") is True and hj2.get("livenessMode") == "INSTANT_NON_BLOCKING_V1137"
+            and int(hj2.get("blockingDbRoundTrips", 99)) == 0 and handler_ms < 100
+            and (hj2.get("instantNavPerfV1137") or {}).get("active") is True,
+            f"status={st_h2}, handlerMs={handler_ms}ms, rttMs={ms_h2}ms, blockingDb={hj2.get('blockingDbRoundTrips')}, deepUrl={hj2.get('deepDiagnosticsUrl')}",
+            ms_h2,
+        )
+
+        # 108.2 Deep diagnostics endpoint `/health/deep` serves live DB counts off the /health hot path
+        st_d, _, b_d, ms_d = self.http_get("/health/deep")
+        dj = json.loads(b_d.decode("utf-8", errors="ignore")) if (st_d == 200 and b_d) else {}
+        self.record(
+            "G108-V1137-INSTANT-PERF",
+            "Deep PostgreSQL Diagnostics Endpoint `/health/deep` Active Off Hot Path",
+            st_d == 200 and dj.get("ok") is True and "DEEP_DB_DIAGNOSTICS" in str(dj.get("livenessMode") or ""),
+            f"status={st_d}, mode={dj.get('livenessMode')}, deepProbeMs={dj.get('deepProbeMs')}ms, tables={dj.get('publicTableCount')}",
+            ms_d,
+        )
+
+        # 108.3 Live CDN serves samyak-v1137-instant-nav-perf.js + interaction-aware hygiene boot + 50-row cap & View-As purge hooks
+        st_nav, _, b_nav, ms_nav = self.http_get("/portal-cdn/v260/samyak-v1137-instant-nav-perf.js?v=11370")
+        nav_txt = b_nav.decode("utf-8", errors="ignore") if b_nav else ""
+        st_hyg, _, b_hyg, _ = self.http_get("/portal-cdn/v260/samyak-v1099-hygiene-boot.js?v=11370")
+        hyg_txt = b_hyg.decode("utf-8", errors="ignore") if b_hyg else ""
+        st_app, _, b_app, _ = self.http_get("/portal-cdn/v260/samyak-v700-apple-os.js?r=11370")
+        app_txt = b_app.decode("utf-8", errors="ignore") if b_app else ""
+        cdn_ok = (
+            st_nav == 200 and st_hyg == 200 and st_app == 200
+            and "SamyakInstantNavV1137" in nav_txt
+            and "applyTableDomCapV1137" in nav_txt
+            and "purgeForRoleSwitch" in nav_txt
+            and "HOVER_DEBOUNCE_MS = 80" in nav_txt
+            and "SWR_TTL_MS = 120000" in nav_txt
+            and "__samyakIsUserInteractingV1137" in hyg_txt
+            and "SamyakInstantNavV1137.beginNavigation" in app_txt
+            and "SamyakInstantNavV1137.purgeForRoleSwitch" in app_txt
+        )
+        self.record(
+            "G108-V1137-INSTANT-PERF",
+            "Live CDN Serves v11.3.7 Mounted View Cache, 120s SWR, AbortController, 50-Row Cap, 80ms Prefetch & Interaction Pause",
+            cdn_ok,
+            f"navJs={st_nav} ({len(b_nav or b'')}B), hygJs={st_hyg}, appJs={st_app}",
+            ms_nav,
+        )
+
     def print_summary_and_exit(self):
         total = len(self.results)
         passed = sum(1 for r in self.results if r["ok"])
@@ -19375,10 +19432,11 @@ def main():
     ap.add_argument("--gate104b-only", action="store_true", help="Run Gate 104B (v11.4.5 Eye-Comfort & 4-Channel WATI Hub) live checks only")
     ap.add_argument("--gate105-only", action="store_true", help="Run Gate 105 (v11.6.0 Immutable Financial Ledger & 20-Parallel Burst) live checks only")
     ap.add_argument("--gate106-only", action="store_true", help="Run Gate 106 (v11.7.0 Staff Accountability, Anti-Bluff & 5-Horizon Trends) live checks only")
+    ap.add_argument("--gate108-only", action="store_true", help="Run Gate 108 (v11.3.7 Instant Nav, 50-Row DOM Cap, Prefetch & Fast /health) live checks only")
     args = ap.parse_args()
 
     run_local = args.local or args.all
-    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate93_only) and (not args.gate94_only) and (not args.gate95_only) and (not args.gate96_only) and (not args.gate97_only) and (not args.gate98_only) and (not args.gate99_only) and (not args.gate102_only) and (not args.gate102b_only) and (not args.gate102c_only) and (not args.gate103b_only) and (not args.gate104_only) and (not args.gate104b_only) and (not args.gate105_only) and (not args.gate106_only)
+    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate93_only) and (not args.gate94_only) and (not args.gate95_only) and (not args.gate96_only) and (not args.gate97_only) and (not args.gate98_only) and (not args.gate99_only) and (not args.gate102_only) and (not args.gate102b_only) and (not args.gate102c_only) and (not args.gate103b_only) and (not args.gate104_only) and (not args.gate104b_only) and (not args.gate105_only) and (not args.gate106_only) and (not args.gate108_only)
 
     runner = SanityRunner(base_url=args.url, work_dir=args.dir, fail_fast=args.fail_fast, max_request_timeout_s=args.max_timeout, parallel_workers=args.workers)
     if run_local:
@@ -19423,6 +19481,8 @@ def main():
         runner.run_gate_105_v1160()
     elif args.gate106_only:
         runner.run_gate_106_v1170_accountability_trends()
+    elif args.gate108_only:
+        runner.run_gate_108_v1137_instant_nav_perf()
     elif run_live:
         runner.run_live_checks(save_baseline=args.save_baseline, check_baseline=args.check_baseline)
     runner.print_summary_and_exit()

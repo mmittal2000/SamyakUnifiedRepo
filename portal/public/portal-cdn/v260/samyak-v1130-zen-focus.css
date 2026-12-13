@@ -1905,3 +1905,65 @@ html[data-theme-mode="night"] .smyk1133-va-role-tag {
 body.smyk1133-has-view-as-banner #smyk700AppleOsStage {
   padding-top: 46px !important;
 }
+
+/* ============================================================================
+ * SAMYAK ONE PORTAL v11.3.7 — MOUNTED DOM VIEW PANELS & 50-ROW PAGINATION BAR
+ * ============================================================================ */
+.smyk1137-view-panel {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.smyk1137-pager-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 10px;
+  padding: 9px 14px;
+  border-radius: 12px;
+  background: var(--bg-elevated, #f8fafc);
+  border: 1px solid var(--border-subtle, rgba(15, 23, 42, 0.10));
+  font-size: 12px;
+  color: var(--text-secondary, #475569);
+}
+
+.smyk1137-pager-info strong {
+  color: var(--text-primary, #18181b);
+  font-variant-numeric: tabular-nums;
+}
+
+.smyk1137-pager-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.smyk1137-pg-btn {
+  padding: 6px 12px;
+  border-radius: 9px;
+  border: 1px solid var(--border-subtle, rgba(15, 23, 42, 0.16));
+  background: var(--bg-card, #ffffff);
+  color: var(--text-primary, #18181b);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.smyk1137-pg-btn:hover:not(:disabled) {
+  border-color: #6d5dfb;
+}
+
+.smyk1137-pg-btn.primary {
+  background: #6d5dfb;
+  border-color: #6d5dfb;
+  color: #ffffff;
+}
+
+.smyk1137-pg-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}

@@ -184,15 +184,31 @@
   // 2. Visibility-Aware Background Poller Governor (pauses when document.hidden)
   // ---------------------------------------------------------------------------
   var pollerStats = {
-    version: 'v10.9.9',
+    version: 'v11.3.7',
     registered: 0,
     active: 0,
     skippedWhileHidden: 0,
+    skippedWhileInteracting: 0,
     visibilityPaused: typeof document !== 'undefined' ? Boolean(document.hidden) : false,
     visibilityChanges: 0
   };
   window.__samyakPollerStatsV1099 = pollerStats;
   window.__samyakPauseAllPollersOnHidden = true;
+
+  // v11.3.7: Pause non-critical background pollers while user is mid-interaction (2.5s rolling window)
+  var INTERACTION_PAUSE_WINDOW_MS = 2500;
+  var lastUserInteractionTs = 0;
+  window.__samyakMarkUserInteractionV1137 = function () {
+    lastUserInteractionTs = Date.now();
+  };
+  window.__samyakIsUserInteractingV1137 = function () {
+    return lastUserInteractionTs > 0 && (Date.now() - lastUserInteractionTs) < INTERACTION_PAUSE_WINDOW_MS;
+  };
+  if (typeof document !== 'undefined' && document.addEventListener) {
+    ['pointerdown', 'keydown', 'input', 'scroll', 'wheel', 'touchstart'].forEach(function (evtName) {
+      document.addEventListener(evtName, window.__samyakMarkUserInteractionV1137, { passive: true, capture: true });
+    });
+  }
 
   var nativeSetInterval = typeof window.setInterval === 'function' ? window.setInterval.bind(window) : null;
   var nativeClearInterval = typeof window.clearInterval === 'function' ? window.clearInterval.bind(window) : null;
@@ -209,6 +225,10 @@
         var guarded = function () {
           if (typeof document !== 'undefined' && document.hidden === true) {
             pollerStats.skippedWhileHidden++;
+            return;
+          }
+          if (ms >= 2000 && window.__samyakIsUserInteractingV1137()) {
+            pollerStats.skippedWhileInteracting++;
             return;
           }
           return fn.apply(this, args);
