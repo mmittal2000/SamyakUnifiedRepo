@@ -668,11 +668,15 @@
     sheet.className = 'smyk1213-modal-backdrop';
     sheet.innerHTML = `
       <div class="smyk1214-more-sheet smyk1213-bento-3d">
-        <div class="smyk1214-card-title" style="margin-bottom:10px">⚙️ Mobile View & Quick Tools</div>
+        <div class="smyk1214-card-title" style="margin-bottom:10px">⚙️ Mobile Tools &amp; Quick Actions</div>
         <div class="smyk1214-action-stack">
-          <button type="button" class="smyk1214-primary-btn" id="smyk1214SwitchDesktopBtn">🖥️ Desktop / Full View</button>
+          <button type="button" class="smyk1214-primary-btn" id="smyk1214MoreTicketsBtn">🎫 Tickets &amp; Helpdesk (Issue)</button>
+          <button type="button" class="smyk1214-action-btn" id="smyk1214MoreChatBtn">💬 Chat (10777 / Team)</button>
           <button type="button" class="smyk1214-action-btn" id="smyk1214MoreKitBtn">📍 Send Branch Location Kit</button>
-          <button type="button" class="smyk1214-action-btn" id="smyk1214MoreGuideBtn">? Guide Me Tour</button>
+          <button type="button" class="smyk1214-action-btn" id="smyk1214MoreCoursesBtn">📚 Courses &amp; Fees</button>
+          <button type="button" class="smyk1214-action-btn" id="smyk1214MoreHelpBtn">❓ Help, Learn &amp; 60s Guide</button>
+          <button type="button" class="smyk1214-action-btn" id="smyk1214MoreRelaxBtn">🧘 Relax &amp; Eye Break</button>
+          <button type="button" class="smyk1214-action-btn" id="smyk1214SwitchDesktopBtn">🖥️ Desktop / Full View</button>
           <button type="button" class="smyk1214-action-btn" id="smyk1214MoreCloseBtn">✕ Close</button>
         </div>
       </div>
@@ -680,9 +684,13 @@
     document.body.appendChild(sheet);
     sheet.addEventListener('click', (e) => { if (e.target === sheet) sheet.remove(); });
     sheet.querySelector('#smyk1214MoreCloseBtn').addEventListener('click', () => sheet.remove());
+    sheet.querySelector('#smyk1214MoreTicketsBtn').addEventListener('click', () => { sheet.remove(); if (typeof window.openHelpdeskTicketsDrawerV1219 === 'function') window.openHelpdeskTicketsDrawerV1219('raise'); });
+    sheet.querySelector('#smyk1214MoreChatBtn').addEventListener('click', () => { sheet.remove(); if (typeof window.openSamyak10777ChatDrawerV10777 === 'function') window.openSamyak10777ChatDrawerV10777(); else if (typeof window.openUnifiedChatDrawerV940 === 'function') window.openUnifiedChatDrawerV940(); });
+    sheet.querySelector('#smyk1214MoreCoursesBtn').addEventListener('click', () => { sheet.remove(); setDesktopOverrideV1214(true); if (typeof window.openSmartCourseFinder234 === 'function') window.openSmartCourseFinder234(); });
+    sheet.querySelector('#smyk1214MoreHelpBtn').addEventListener('click', () => { sheet.remove(); if (typeof window.openRightDrawerV710 === 'function') window.openRightDrawerV710('GUIDE'); else if (typeof window.startSamyakGuideMeTourV1213 === 'function') window.startSamyakGuideMeTourV1213(); });
+    sheet.querySelector('#smyk1214MoreRelaxBtn').addEventListener('click', () => { sheet.remove(); if (typeof window.openRightDrawerV710 === 'function') window.openRightDrawerV710('RELAX'); });
     sheet.querySelector('#smyk1214SwitchDesktopBtn').addEventListener('click', () => { sheet.remove(); setDesktopOverrideV1214(true); });
     sheet.querySelector('#smyk1214MoreKitBtn').addEventListener('click', () => { sheet.remove(); if (typeof window.openBranchLocationKitDrawerV1213 === 'function') window.openBranchLocationKitDrawerV1213({}); });
-    sheet.querySelector('#smyk1214MoreGuideBtn').addEventListener('click', () => { sheet.remove(); if (typeof window.startSamyakGuideMeTourV1213 === 'function') window.startSamyakGuideMeTourV1213(); });
   }
 
   async function initMobileAppShellV1214() {

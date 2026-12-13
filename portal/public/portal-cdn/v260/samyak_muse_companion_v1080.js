@@ -1396,9 +1396,9 @@
   function applySnapPosition(rootEl) {
     if (!rootEl) return;
     var isMobile = (window.innerWidth || 1440) <= 768;
-    // v12.1.7 Zero-Overlap Lift: bottom 80px desktop / 84px mobile so Muse NEVER covers pagination ("Next ->") or bottom action bars!
-    var safeBottom = isMobile ? 84 : 80;
-    var safeSide = isMobile ? 12 : 18;
+    // v12.1.11 Compact Corner Clearance (replacing v12.1.7 bottom: 80px lift): bottom 12px desktop / 74px mobile above Mobile Bottom Nav with >= 24px gap from 6:30 PM Wrap-Up & table ACTIONS!
+    var safeBottom = isMobile ? 74 : 12;
+    var safeSide = isMobile ? 10 : 14;
     var corner = prefs.snapCorner || 'bottom-right';
     if (uiState.autoShiftedLeft && corner.indexOf('right') !== -1) {
       corner = corner.replace('right', 'left');
@@ -1755,7 +1755,7 @@
   }
 
   function buildPlushMuse3dHtml(sizePx, showAskPill) {
-    var sz = Number(sizePx || 66);
+    var sz = Number(sizePx || 50);
     return (
       '<span class="smyk-muse1217-img-wrap" data-muse-living="1" style="width:' + sz + 'px;height:' + sz + 'px;">' +
         '<img src="/portal-cdn/v260/muse-3d.webp?v=12180" alt="Samyak Muse 3D" width="' + sz + '" height="' + sz + '" decoding="async" class="smyk-muse1217-img" style="width:' + sz + 'px;height:' + sz + 'px;" />' +

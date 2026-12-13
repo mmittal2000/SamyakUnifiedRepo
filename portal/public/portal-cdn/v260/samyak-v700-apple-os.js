@@ -996,14 +996,15 @@
               cleanPills960.push({ id: 'ADMIN', label: 'Admin' });
             }
           }
+          const isFormsActive960 = (act960 === 'FORMS') || (act960 === 'STUDENTS' && (STATE.studentSubTab === 'ALL_FORMS' || STATE.studentSubTab === 'FILL_FORMS' || (STATE.subTab && STATE.subTab.STUDENTS === 'ALL_FORMS')));
           const finalPills960 = cleanPills960.slice(0, maxCoreSlots);
           const topIds960 = finalPills960.map(p => p.id);
-          const sig960 = finalPills960.map(p => p.id + ':' + (act960 === p.id ? '1' : '0')).join('|') + '|CHAT_R:' + (show10777Chat960 ? '1' : '0');
-          const menuActive960 = (topIds960.indexOf(act960) === -1 && act960 !== 'HOME') || STATE.menuOpen;
+          const sig960 = finalPills960.map(p => p.id + ':' + ((p.isFormsPin ? isFormsActive960 : (act960 === p.id && !isFormsActive960)) ? '1' : '0')).join('|') + '|CHAT_R:' + (show10777Chat960 ? '1' : '0');
+          const menuActive960 = (!isFormsActive960 && topIds960.indexOf(act960) === -1 && act960 !== 'HOME') || STATE.menuOpen;
           return finalPills960.map(p =>
             p.isFormsPin
-              ? `<button type="button" id="smyk1218TopFormsPinBtn" data-tab="FORMS" data-tab-id="FORMS" class="smyk700-dock-item smyk910-top-pill ${(act960 === 'STUDENTS' && STATE.studentSubTab === 'FILL_FORMS') ? 'active' : ''}" onclick="window.openOperationalFormV751('NEW_ADMISSION')">${esc(p.label)}</button>`
-              : `<button type="button" data-tab="${p.id}" data-tab-id="${p.id}" class="smyk700-dock-item smyk910-top-pill ${act960 === p.id ? 'active' : ''}" onclick="window.navV700('${p.id}')">${esc(p.label)}</button>`
+              ? `<button type="button" id="smyk1218TopFormsPinBtn" data-tab="FORMS" data-tab-id="FORMS" class="smyk700-dock-item smyk910-top-pill ${isFormsActive960 ? 'active' : ''}" onclick="window.openOperationalFormV751('NEW_ADMISSION')">${esc(p.label)}</button>`
+              : `<button type="button" data-tab="${p.id}" data-tab-id="${p.id}" class="smyk700-dock-item smyk910-top-pill ${(act960 === p.id && !isFormsActive960) ? 'active' : ''}" onclick="window.navV700('${p.id}')">${esc(p.label)}</button>`
           ).join('') +
           `<button type="button" id="smyk710MenuBtn" data-v910-pills-sig="${sig960}" data-tab="MENU" class="smyk700-dock-item smyk910-top-pill ${menuActive960 ? 'active' : ''}" onclick="window.toggleMenuDrawerV710(event)">Menu ▾</button>`;
         })()}
@@ -7512,42 +7513,42 @@ async function renderInfraStage(stage) {
                   const curStage = l.stage || l.queue || 'Hot Follow-Up';
                   const stageOpts = stageOptionsManage.includes(curStage) ? stageOptionsManage : [curStage, ...stageOptionsManage];
                   return `<tr>
-                    <td style="min-width:115px;">
+                    <td style="min-width:92px;">
                       <code>${esc(lid)}</code>
-                      <div style="font-size:10.8px;color:#64748b;margin-top:2px;">${esc(l.createdIst || '28-Nov-2026')}</div>
-                      <div style="font-size:10.5px;color:#0284c7;font-weight:700;">${Number(l.followupCount || 1)}x touch · ${esc(l.batchMode || 'Offline')}</div>
+                      <div style="font-size:10.5px;color:#64748b;margin-top:2px;">${esc(l.createdIst || '28-Nov-2026')}</div>
+                      <div style="font-size:10.2px;color:#0284c7;font-weight:700;">${Number(l.followupCount || 1)}x · ${esc(l.batchMode || 'Offline')}</div>
                     </td>
-                    <td style="min-width:155px;">
+                    <td style="min-width:118px;">
                       <strong>${esc(nm)}</strong>
-                      <div style="font-size:11.5px;color:#475569;margin-top:2px;">${esc(l.mobileMasked || l.phone || '••••••4210')}</div>
+                      <div style="font-size:11px;color:#475569;margin-top:2px;">${esc(l.mobileMasked || l.phone || '••••••4210')}</div>
                     </td>
-                    <td style="min-width:170px;">
+                    <td style="min-width:120px;">
                       <strong>${esc(crs)}</strong>
-                      <div style="font-size:11px;color:#64748b;margin-top:2px;">${esc(cat)}${Number(l.quotedFeeRs || 0) > 0 ? ` · <strong style="color:#059669;">${inr(l.quotedFeeRs)}</strong>` : ''}</div>
+                      <div style="font-size:10.8px;color:#64748b;margin-top:2px;">${esc(cat)}${Number(l.quotedFeeRs || 0) > 0 ? ` · <strong style="color:#059669;">${inr(l.quotedFeeRs)}</strong>` : ''}</div>
                     </td>
-                    <td style="min-width:165px;">
-                      <div style="font-weight:700;font-size:12px;">${esc(br)}</div>
-                      <div style="font-size:11px;color:#0f766e;font-weight:700;margin-top:2px;">👩‍💼 ${esc(l.counselor || 'Branch Desk')}</div>
+                    <td style="min-width:120px;">
+                      <div style="font-weight:700;font-size:11.5px;">${esc(br)}</div>
+                      <div style="font-size:10.8px;color:#0f766e;font-weight:700;margin-top:2px;">👩‍💼 ${esc(l.counselor || 'Branch Desk')}</div>
                     </td>
-                    <td style="min-width:130px;">
-                      <div style="font-size:12px;font-weight:700;">${esc(l.source || 'Meritto CRM')}</div>
-                      <div style="font-size:11.5px;margin-top:2px;">AI Score: <strong style="color:${Number(l.aiScore||78)>=85?'#059669':(Number(l.aiScore||78)>=70?'#0284c7':'#d97706')};">${l.aiScore || 78}/100</strong></div>
+                    <td style="min-width:98px;">
+                      <div style="font-size:11.5px;font-weight:700;">${esc(l.source || 'Meritto CRM')}</div>
+                      <div style="font-size:11px;margin-top:2px;">AI: <strong style="color:${Number(l.aiScore||78)>=85?'#059669':(Number(l.aiScore||78)>=70?'#0284c7':'#d97706')};">${l.aiScore || 78}/100</strong></div>
                     </td>
-                    <td style="min-width:175px;">
-                      <select class="filter700-select" style="width:100%;padding:4px 7px;font-size:11.5px;font-weight:700;"
+                    <td class="smyk12111-quick-stage-cell" style="min-width:128px;max-width:160px;">
+                      <select class="filter700-select" style="width:100%;max-width:100%;padding:4px 6px;font-size:11px;font-weight:700;box-sizing:border-box;"
                         onchange="window.quickUpdateLeadFieldV833('${esc(lid)}', { stage: this.value })">
                         ${stageOpts.map(so => `<option value="${esc(so)}" ${so === curStage ? 'selected' : ''}>${esc(so)}</option>`).join('')}
                       </select>
-                      ${l.followupDate ? `<div style="font-size:10.5px;color:#b45309;font-weight:700;margin-top:3px;">📅 Next: ${esc(l.followupDate)}</div>` : ''}
+                      ${l.followupDate ? `<div style="font-size:10.2px;color:#b45309;font-weight:700;margin-top:3px;">📅 ${esc(l.followupDate)}</div>` : ''}
                     </td>
-                    <td style="min-width:235px;">
-                      <div style="display:flex;gap:5px;flex-wrap:wrap;">
-                        <button type="button" class="btn700 btn700-blue" style="padding:4px 8px;font-size:11.2px;" onclick="window.openLead360TimelineDrawerV730('${esc(lid)}','${esc(nm)}','${esc(crs)}','${esc(br)}')">🕒 Timeline (${l.timelineCount || 3})</button>
-                        <button type="button" class="btn700 btn700-violet" style="padding:4px 8px;font-size:11.2px;" onclick="window.launchLeadAiVoiceCallV730('${esc(lid)}','${esc(nm)}','${esc(crs)}','${esc(br)}')">🎙️ AI Call</button>
-                        <button type="button" class="btn700 btn700-emerald" style="padding:4px 8px;font-size:11.2px;" onclick="window.dialLeadViaTelephonyV730('${esc(lid)}','${esc(nm)}','${esc(br)}')">📞 Dial</button>
-                        ${(typeof window.isV10777ChatPermittedUi === 'function' && window.isV10777ChatPermittedUi() && !(typeof window.isFranchiseTeamMemberUi === 'function' && window.isFranchiseTeamMemberUi())) ? `<button type="button" class="btn700 btn700-emerald" style="padding:4px 8px;font-size:11.2px;background:#0f766e;" data-lead-id="${esc(lid)}" data-contact-name="${esc(nm)}" data-branch="${esc(br)}" data-mobile="${esc(l.mobileFull || l.mobile || l.phone || '')}" onclick="window.open10777ChatForEntityV10777(this)">💬 Chat on 10777</button>` : ''}
-                        <button type="button" class="btn700 btn700-soft" style="padding:4px 8px;font-size:11.2px;" onclick="window.openLeadInlineNoteEditorV833('${esc(lid)}','${esc(nm)}','${esc(l.counselor || '')}')">✏️ Note</button>
-                        <button type="button" class="btn700 btn700-amber" style="padding:4px 8px;font-size:11.2px;" onclick="window.convertLeadToAdmissionV833('${esc(lid)}','${esc(nm)}','${esc(crs)}','${esc(br)}')">➕ Admit</button>
+                    <td class="smyk12111-lead-actions-cell" style="min-width:158px;">
+                      <div style="display:flex;gap:4px;flex-wrap:wrap;max-width:100%;">
+                        <button type="button" class="btn700 btn700-blue" style="padding:3px 7px;font-size:10.8px;" onclick="window.openLead360TimelineDrawerV730('${esc(lid)}','${esc(nm)}','${esc(crs)}','${esc(br)}')">🕒 360 (${l.timelineCount || 3})</button>
+                        <button type="button" class="btn700 btn700-violet" style="padding:3px 7px;font-size:10.8px;" onclick="window.launchLeadAiVoiceCallV730('${esc(lid)}','${esc(nm)}','${esc(crs)}','${esc(br)}')">🎙️ AI</button>
+                        <button type="button" class="btn700 btn700-emerald" style="padding:3px 7px;font-size:10.8px;" onclick="window.dialLeadViaTelephonyV730('${esc(lid)}','${esc(nm)}','${esc(br)}')">📞 Dial</button>
+                        ${(typeof window.isV10777ChatPermittedUi === 'function' && window.isV10777ChatPermittedUi() && !(typeof window.isFranchiseTeamMemberUi === 'function' && window.isFranchiseTeamMemberUi())) ? `<button type="button" class="btn700 btn700-emerald" style="padding:3px 7px;font-size:10.8px;background:#0f766e;" data-lead-id="${esc(lid)}" data-contact-name="${esc(nm)}" data-branch="${esc(br)}" data-mobile="${esc(l.mobileFull || l.mobile || l.phone || '')}" onclick="window.open10777ChatForEntityV10777(this)">💬 WA</button>` : ''}
+                        <button type="button" class="btn700 btn700-soft" style="padding:3px 7px;font-size:10.8px;" onclick="window.openLeadInlineNoteEditorV833('${esc(lid)}','${esc(nm)}','${esc(l.counselor || '')}')">✏️ Note</button>
+                        <button type="button" class="btn700 btn700-amber" style="padding:3px 7px;font-size:10.8px;" onclick="window.convertLeadToAdmissionV833('${esc(lid)}','${esc(nm)}','${esc(crs)}','${esc(br)}')">➕ Admit</button>
                       </div>
                     </td>
                   </tr>`;
@@ -20641,7 +20642,7 @@ async function renderInfraStage(stage) {
         <div class="smyk1130-focus-title-group">
           <span class="smyk1130-focus-badge">✨ Focus Today · ${esc1063(d.persona.replace('_', ' '))}</span>
           <span class="smyk1063-date-lbl" style="font-size:11.5px;white-space:nowrap;">${esc1063(d.istDate)}</span>
-          <span id="smyk1160LedgerMirrorBadge" style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:rgba(16,185,129,0.12);color:#047857;white-space:nowrap;">🛡️ PG Master Ledger: LIVE | Sheet Mirror: SYNCED</span>
+          ${(viewer1130.isCmd || viewer1130.isEffectiveCmd || viewer1130.isSubAdmin || viewer1130.isAccounts || viewer1130.isAudit) ? `<span id="smyk1160LedgerMirrorBadge" style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:rgba(16,185,129,0.12);color:#047857;white-space:nowrap;">🛡️ PG Master Ledger: LIVE | Sheet Mirror: SYNCED</span>` : ''}
         </div>
         <div class="smyk1130-focus-controls">
           ${branchSelectHtml1130}

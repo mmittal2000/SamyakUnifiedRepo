@@ -282,6 +282,18 @@
     activeViewKey = viewKey;
     var forceFresh = Boolean(opts && opts.forceFresh);
 
+    // v12.1.11 (Gate 129): Strictly isolate ONLY the single active .smyk1137-view-panel!
+    if (stageEl && typeof stageEl.querySelectorAll === 'function') {
+      var allDomPanels = stageEl.querySelectorAll('.smyk1137-view-panel');
+      for (var dp = 0; dp < allDomPanels.length; dp++) {
+        var pEl = allDomPanels[dp];
+        if (pEl.getAttribute('data-v1137-view-key') !== viewKey) {
+          if (pEl.style) pEl.style.display = 'none';
+          pEl.setAttribute('aria-hidden', 'true');
+          pEl.setAttribute('data-v12111-active', '0');
+        }
+      }
+    }
     // Hide all other mounted panels (never tear down their DOM!)
     mountedPanels.forEach(function (entry, k) {
       if (entry.el) {
@@ -291,6 +303,7 @@
           }
           if (entry.el.style) entry.el.style.display = 'none';
           entry.el.setAttribute('aria-hidden', 'true');
+          entry.el.setAttribute('data-v12111-active', '0');
         }
       }
     });
@@ -317,6 +330,7 @@
     if (existing && existing.el && existing.el.parentNode === stageEl && !forceFresh && !stuckOnLoading && existingHtml.trim().length > 0) {
       existing.el.style.display = 'block';
       existing.el.removeAttribute('aria-hidden');
+      existing.el.setAttribute('data-v12111-active', '1');
       var t1 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
       metrics.instantPanelHits++;
       metrics.lastSwitchMs = Math.round((t1 - t0) * 100) / 100;
@@ -344,6 +358,7 @@
     if (panel) {
       if (panel.style) panel.style.display = 'block';
       panel.removeAttribute('aria-hidden');
+      panel.setAttribute('data-v12111-active', '1');
       if (stageEl && panel.parentNode !== stageEl && typeof stageEl.appendChild === 'function') {
         stageEl.appendChild(panel);
       }

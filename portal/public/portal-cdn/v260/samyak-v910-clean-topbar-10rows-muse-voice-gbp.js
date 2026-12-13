@@ -157,19 +157,21 @@
         pills.push({ id: 'ADMIN', label: 'Admin' });
       }
     }
+    const curStuSub910 = String((window.STATE && window.STATE.subTab && window.STATE.subTab.STUDENTS) || (window.STATE && window.STATE.studentSubTab) || '').toUpperCase();
+    const isFormsActive910 = (activeTab === 'FORMS') || (activeTab === 'STUDENTS' && (curStuSub910 === 'ALL_FORMS' || curStuSub910 === 'FILL_FORMS'));
     const finalPills910 = pills.slice(0, maxCoreSlots910);
 
-    const desiredSig = finalPills910.map((p) => `${p.id}:${activeTab === p.id ? '1' : '0'}`).join('|') + `|CHAT_R:${show10777Chat910 ? '1' : '0'}`;
+    const desiredSig = finalPills910.map((p) => `${p.id}:${(p.isFormsPin ? isFormsActive910 : (activeTab === p.id && !isFormsActive910)) ? '1' : '0'}`).join('|') + `|CHAT_R:${show10777Chat910 ? '1' : '0'}`;
     const waSvg910 = '<svg class="smyk1145-wa-svg" viewBox="0 0 32 32" width="16" height="16" aria-hidden="true"><path fill="#25D366" d="M16 2.5C8.55 2.5 2.5 8.46 2.5 15.8c0 2.58.75 5.08 2.16 7.22L3 29.5l6.7-1.74A13.62 13.62 0 0 0 16 29.1c7.45 0 13.5-5.96 13.5-13.3C29.5 8.46 23.45 2.5 16 2.5z"/><path fill="#ffffff" d="M22.42 19.35c-.31-.16-1.85-.91-2.14-1.01-.29-.11-.5-.16-.71.16-.21.31-.81 1.01-.99 1.22-.18.21-.37.24-.68.08-.31-.16-1.32-.48-2.51-1.54-.93-.82-1.56-1.84-1.74-2.15-.18-.31-.02-.48.14-.64.14-.14.31-.37.47-.55.16-.18.21-.31.31-.52.1-.21.05-.39-.03-.55-.08-.16-.71-1.71-.97-2.34-.26-.62-.52-.54-.71-.55h-.6c-.21 0-.55.08-.84.39-.29.31-1.1 1.07-1.1 2.61s1.13 3.03 1.29 3.24c.16.21 2.22 3.39 5.38 4.75.75.32 1.34.52 1.8.66.76.24 1.44.21 1.99.13.61-.09 1.85-.76 2.11-1.49.26-.73.26-1.36.18-1.49-.08-.13-.29-.21-.6-.37z"/></svg>';
     if (nav.getAttribute('data-v910-pills-sig') !== desiredSig) {
       nav.setAttribute('data-v910-pills-sig', desiredSig);
       const topIds910 = finalPills910.map((p) => p.id);
       nav.innerHTML = finalPills910.map((p) => (
         p.isFormsPin
-          ? `<button type="button" id="smyk1218TopFormsPinBtn" class="smyk700-dock-item smyk910-top-pill" data-tab="FORMS" data-tab-id="FORMS" onclick="if(window.openOperationalFormV751)window.openOperationalFormV751('NEW_ADMISSION')">${esc(p.label)}</button>`
-          : `<button type="button" class="smyk700-dock-item smyk910-top-pill ${activeTab === p.id ? 'active' : ''}" data-tab="${p.id}" data-tab-id="${p.id}" onclick="if(window.navV700)window.navV700('${p.id}')">${esc(p.label)}</button>`
+          ? `<button type="button" id="smyk1218TopFormsPinBtn" class="smyk700-dock-item smyk910-top-pill ${isFormsActive910 ? 'active' : ''}" data-tab="FORMS" data-tab-id="FORMS" onclick="if(window.openOperationalFormV751)window.openOperationalFormV751('NEW_ADMISSION')">${esc(p.label)}</button>`
+          : `<button type="button" class="smyk700-dock-item smyk910-top-pill ${(activeTab === p.id && !isFormsActive910) ? 'active' : ''}" data-tab="${p.id}" data-tab-id="${p.id}" onclick="if(window.navV700)window.navV700('${p.id}')">${esc(p.label)}</button>`
       )).join('') +
-      `<button type="button" id="smyk710MenuBtn" class="smyk700-dock-item smyk910-top-pill ${(topIds910.indexOf(activeTab) === -1 && activeTab !== 'HOME') ? 'active' : ''}" data-tab="MENU" onclick="if(window.toggleMenuDrawerV710)window.toggleMenuDrawerV710(event)">Menu ▾</button>`;
+      `<button type="button" id="smyk710MenuBtn" class="smyk700-dock-item smyk910-top-pill ${(!isFormsActive910 && topIds910.indexOf(activeTab) === -1 && activeTab !== 'HOME') ? 'active' : ''}" data-tab="MENU" onclick="if(window.toggleMenuDrawerV710)window.toggleMenuDrawerV710(event)">Menu ▾</button>`;
     }
 
     // Upgrade Right Header Utility Buttons: 10777 Chat (#25D366), Search ⌘K, Actions, Profile

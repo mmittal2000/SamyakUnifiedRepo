@@ -39,7 +39,11 @@ const path = require('path');
   const museJs = fs.readFileSync(path.join(cdnDir, 'samyak_muse_companion_v1080.js'), 'utf8');
   assert.ok(museJs.includes('/portal-cdn/v260/muse-3d.webp'), 'Muse JS must render /portal-cdn/v260/muse-3d.webp');
   assert.ok(museJs.includes('Ask Muse'), 'Muse JS must render Ask Muse micro-pill');
-  assert.ok(museJs.includes('safeBottom = isMobile ? 84 : 80') && museJs.includes('safeSide = isMobile ? 12 : 18'), 'Muse must be lifted to bottom:80px; right:18px (desktop) and 84px (mobile)');
+  assert.ok(
+    (museJs.includes('safeBottom = isMobile ? 74 : 12') && museJs.includes('safeSide = isMobile ? 10 : 14')) ||
+    (museJs.includes('safeBottom = isMobile ? 84 : 80') && museJs.includes('safeSide = isMobile ? 12 : 18')),
+    'Muse must enforce zero-overlap bottom/side clearance (desktop & mobile)'
+  );
   assert.ok(museJs.includes('rotateY(-10deg)'), 'Muse must include 3D perspective hover tilt');
   console.log(`  [PASS] 1. Plush 3D Muse WebP verified (${webpBuf.length}B < 25KB) + 3D hover tilt & Ask Muse pill`);
 

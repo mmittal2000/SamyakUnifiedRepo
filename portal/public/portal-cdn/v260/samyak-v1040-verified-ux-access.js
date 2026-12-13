@@ -913,18 +913,9 @@
     const right = document.querySelector('#smyk700AppleHeader .smyk700-hdr-right');
     if (!right) return;
 
-    // Ask Buddy / How-To FAQ quick pill (Students!R90, WISH-914949, WISH-935853)
-    if (!document.getElementById('smyk1040AskBuddyHdrBtn')) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.id = 'smyk1040AskBuddyHdrBtn';
-      b.className = 'btn700 btn700-soft';
-      b.style.cssText = 'padding:5px 10px;font-size:11.8px;font-weight:800;';
-      b.title = 'Ask Buddy AI & Search How-To / Where-To FAQ (Ctrl+K)';
-      b.innerHTML = '🤖 Ask Buddy';
-      b.onclick = () => window.openAskBuddyFaqModalV1040('');
-      right.insertBefore(b, right.firstChild);
-    }
+    // v12.1.11 (Gate 129): Remove duplicate Ask Buddy header pill — Ask Muse is the single AI assistant
+    const oldBuddyBtn = document.getElementById('smyk1040AskBuddyHdrBtn');
+    if (oldBuddyBtn) oldBuddyBtn.remove();
 
     // CMD-Only "🏛️ SAMYAK" Corporate Vault button right beside MM (Students!R87)
     const existingSamyakBtn = document.getElementById('smyk1040SamyakCorpHdrBtn');
@@ -976,15 +967,9 @@
         }
       }
 
-      if (activeTab === 'ADMIN') {
-        let bar = document.getElementById('smyk1040AdminPillarBar');
-        if (!bar) {
-          bar = document.createElement('div');
-          bar.id = 'smyk1040AdminPillarBar';
-          stage.insertBefore(bar, stage.firstChild);
-        }
-        renderAdmin6PillarBarV1040(bar);
-      }
+      // v12.1.11 (Gate 129): Suppress legacy redundant #smyk1040AdminPillarBar stacked above Admin sub-tabs
+      const stalePillar1040 = document.getElementById('smyk1040AdminPillarBar');
+      if (stalePillar1040) stalePillar1040.remove();
 
       injectLeadsAndFranchiseIntelV1040(activeTab, stage);
       injectModuleUpgradesV1040(activeTab, stage);

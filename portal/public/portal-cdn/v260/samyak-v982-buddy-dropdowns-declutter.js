@@ -1719,9 +1719,20 @@
       <div id="smyk982AdminDropdownStudio" style="display:${subView === 'DROPDOWNS_CONSTRAINTS' ? 'block' : 'none'};margin-bottom:18px;"></div>
     `;
 
+    // v12.1.11 (Gate 129): NEVER un-hide inactive .smyk1137-view-panel workspaces!
+    // Only toggle the single currently active panel when switching to DROPDOWNS_CONSTRAINTS.
     Array.from(stage.children).forEach((ch) => {
       if (ch.id === 'smyk982AdminTopSwitchBar') return;
-      ch.style.display = subView === 'DROPDOWNS_CONSTRAINTS' ? 'none' : '';
+      if (ch.classList && ch.classList.contains('smyk1137-view-panel')) {
+        const isActivePanel = ch.getAttribute('data-v12111-active') === '1' && ch.getAttribute('aria-hidden') !== 'true';
+        if (!isActivePanel) {
+          ch.style.display = 'none';
+          return;
+        }
+        ch.style.display = subView === 'DROPDOWNS_CONSTRAINTS' ? 'none' : 'block';
+        return;
+      }
+      if (subView === 'DROPDOWNS_CONSTRAINTS') ch.style.display = 'none';
     });
 
     if (subView === 'DROPDOWNS_CONSTRAINTS' || forceRedraw) renderAdminDropdownStudioBodyV982();

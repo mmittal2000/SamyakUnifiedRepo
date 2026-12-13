@@ -2820,3 +2820,174 @@ body[data-smyk-role-guard="non-cmd"] select {
     display: none !important;
   }
 }
+
+/* ============================================================================
+ * SAMYAK ONE PORTAL v12.1.11 (GATE 129) — STRICT SINGLE-WORKSPACE ISOLATION,
+ * 1–2 SCREEN SUB-TAB BAR, MOBILE ZERO-DOUBLE-BOTTOM-BAR, HOVER-ONLY DESKTOP
+ * RIGHT-EDGE DOCK, LEADS QUICK-STAGE 0px CLIPPING & ASK MUSE CLEARANCE
+ * ============================================================================ */
+
+/* 1. Strict Single-Workspace Isolation: NEVER stack inactive top-level tabs! */
+#smyk700AppleOsStage > .smyk1137-view-panel[aria-hidden="true"],
+#smyk700AppleOsStage > .smyk1137-view-panel[data-v12111-active="0"] {
+  display: none !important;
+}
+
+/* 2. Sleek Top-Menu-Style Sub-Tab Pill Bar */
+.smyk12111-subtab-bar {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  flex-wrap: wrap !important;
+  padding: 6px 8px !important;
+  margin: 0 0 12px 0 !important;
+  border-radius: 14px !important;
+  background: var(--bg-card, #FFFFFF) !important;
+  border: 1px solid var(--border-subtle, rgba(24, 24, 27, 0.10)) !important;
+  box-shadow: var(--zen-shadow-card, 0 2px 10px rgba(24, 24, 27, 0.04)) !important;
+}
+.smyk12111-subtab-pill {
+  min-height: 36px !important;
+  padding: 6px 14px !important;
+  border-radius: 999px !important;
+  border: 1px solid transparent !important;
+  background: transparent !important;
+  color: var(--text-secondary, #4B5563) !important;
+  font-size: 12.5px !important;
+  font-weight: 800 !important;
+  cursor: pointer !important;
+  white-space: nowrap !important;
+  transition: background-color 0.16s ease, color 0.16s ease, transform 0.12s ease !important;
+}
+.smyk12111-subtab-pill:hover {
+  background: var(--bg-elevated, #F4F2EE) !important;
+  color: var(--text-primary, #18181B) !important;
+}
+.smyk12111-subtab-pill.active {
+  background: linear-gradient(135deg, #6D5DFB, #E0569C) !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 4px 12px rgba(109, 93, 251, 0.25) !important;
+}
+
+/* 3. Leads Table Compact Fit (0px Right-Edge Clipping on QUICK STAGE & Actions at 1093px/1366px) */
+#smyk700AppleOsStage [data-v1137-tab="LEADS"] table.tbl700 {
+  table-layout: fixed !important;
+  width: 100% !important;
+  max-width: 100% !important;
+}
+#smyk700AppleOsStage [data-v1137-tab="LEADS"] table.tbl700 th,
+#smyk700AppleOsStage [data-v1137-tab="LEADS"] table.tbl700 td {
+  min-width: 0 !important;
+  padding: 6px 6px !important;
+  font-size: 11.4px !important;
+  white-space: normal !important;
+  word-break: break-word !important;
+  overflow-wrap: anywhere !important;
+}
+#smyk700AppleOsStage [data-v1137-tab="LEADS"] table.tbl700 th:nth-child(1) { width: 11% !important; }
+#smyk700AppleOsStage [data-v1137-tab="LEADS"] table.tbl700 th:nth-child(2) { width: 14% !important; }
+#smyk700AppleOsStage [data-v1137-tab="LEADS"] table.tbl700 th:nth-child(3) { width: 15% !important; }
+#smyk700AppleOsStage [data-v1137-tab="LEADS"] table.tbl700 th:nth-child(4) { width: 15% !important; }
+#smyk700AppleOsStage [data-v1137-tab="LEADS"] table.tbl700 th:nth-child(5) { width: 10% !important; }
+#smyk700AppleOsStage [data-v1137-tab="LEADS"] table.tbl700 th:nth-child(6) { width: 15% !important; }
+#smyk700AppleOsStage [data-v1137-tab="LEADS"] table.tbl700 th:nth-child(7) { width: 20% !important; }
+.smyk12111-quick-stage-cell,
+.smyk12111-lead-actions-cell {
+  white-space: normal !important;
+  word-break: break-word !important;
+}
+
+/* 4. Mobile (<= 768px): ZERO Double Bottom Bar — hide #smyk700RightEdgeDock completely! */
+@media (max-width: 768px) {
+  html body #smyk700RightEdgeDock,
+  #smyk12111RightEdgeTrigger {
+    display: none !important;
+    visibility: hidden !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+  }
+  /* Keep View As visibly mounted for CMD & Admins on mobile too */
+  #smyk700AppleHeader #smyk1218TopViewAsBtn {
+    display: inline-flex !important;
+    visibility: visible !important;
+    padding: 4px 8px !important;
+    font-size: 11px !important;
+  }
+  /* Compact Ask Muse cleanly above Mobile Bottom Nav (bottom: 74px, 0px overlap) */
+  html body #smykMuse1080Root {
+    bottom: 74px !important;
+    right: 10px !important;
+    top: auto !important;
+  }
+  html body #smykMuse1080Root .smyk-muse1217-img-wrap,
+  html body #smykMuse1080Root .smyk-muse1217-img {
+    width: 48px !important;
+    height: 48px !important;
+  }
+}
+
+/* 5. Desktop (>= 769px): Hover-Only Right-Edge Dock Auto-Tuck + Remove 68px Dead-Space + Ask Muse Clearance */
+@media (min-width: 769px) {
+  #smyk12111RightEdgeTrigger {
+    position: fixed !important;
+    right: 0 !important;
+    top: 16% !important;
+    height: 68% !important;
+    width: 20px !important;
+    z-index: 9405 !important;
+    background: transparent !important;
+    pointer-events: auto !important;
+  }
+  html body #smyk700RightEdgeDock {
+    display: flex !important;
+    visibility: visible !important;
+    opacity: 0.96 !important;
+    position: fixed !important;
+    right: 0 !important;
+    top: 44% !important;
+    bottom: auto !important;
+    transform: translate(calc(100% - 8px), -50%) !important;
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease !important;
+    border-left: 3px solid #6D5DFB !important;
+    border-radius: 16px 0 0 16px !important;
+    max-height: calc(100vh - 172px) !important;
+    overflow-y: auto !important;
+    z-index: 9410 !important;
+  }
+  html body #smyk700RightEdgeDock::before {
+    content: '' !important;
+    position: absolute !important;
+    left: -20px !important;
+    top: 0 !important;
+    bottom: 0 !important;
+    width: 20px !important;
+  }
+  html body #smyk700RightEdgeDock:hover,
+  html body #smyk700RightEdgeDock:focus-within,
+  html body #smyk700RightEdgeDock.is-hover-open {
+    transform: translate(-8px, -50%) !important;
+    opacity: 1 !important;
+    border-radius: 18px !important;
+    box-shadow: -8px 12px 32px rgba(15, 23, 42, 0.22) !important;
+  }
+  /* Remove permanent 68px dead-space gutter on workspace container */
+  html body #smyk700AppleOsStage {
+    padding-right: 16px !important;
+    padding-bottom: 112px !important;
+  }
+  /* Compact Ask Muse (50px) in far bottom-right with >= 24px gap from 6:30 PM Wrap-Up & table ACTIONS */
+  html body #smykMuse1080Root {
+    bottom: 12px !important;
+    right: 14px !important;
+    top: auto !important;
+  }
+  html body #smykMuse1080Root .smyk-muse1217-img-wrap,
+  html body #smykMuse1080Root .smyk-muse1217-img {
+    width: 50px !important;
+    height: 50px !important;
+  }
+  #smyk1200MyDayStrip {
+    margin-bottom: 32px !important;
+    padding-right: 110px !important;
+  }
+}

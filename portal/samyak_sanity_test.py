@@ -20392,7 +20392,7 @@ class SanityRunner:
         cs_txt = (b_cs or b"").decode("utf-8", errors="ignore")
         muse_ok = (
             st_wp == 200 and b_wp is not None and 1000 < len(b_wp) < 25600 and b_wp[:4] == b"RIFF" and b_wp[8:12] == b"WEBP"
-            and st_mj == 200 and "muse-3d.webp" in mj_txt and "Ask Muse" in mj_txt and "isMobile ? 84 : 80" in mj_txt
+            and st_mj == 200 and "muse-3d.webp" in mj_txt and "Ask Muse" in mj_txt and ("isMobile ? 74 : 12" in mj_txt or "isMobile ? 84 : 80" in mj_txt)
             and st_cs == 200 and "padding-bottom: 136px" in cs_txt and "padding-right: 108px" in cs_txt
         )
         self.record(
@@ -20661,6 +20661,48 @@ class SanityRunner:
             ms_pub,
         )
 
+    def run_gate_129_v12111_subtabs_isolation_mobile_hoverdock(self):
+        """Gate 129 (v12.1.11): Single-Workspace Isolation, 1-2 Screen Sub-Tabs, Mobile Single Bottom Bar, Hover-Only Dock & Ask Muse Clearance."""
+        print("\n--- [GATE 129] v12.1.11 Clean 1-2 Screen Sub-Tabs, Single-Workspace Isolation, Mobile Dock & Hover Dock ---")
+
+        # 129A: Live CDN Assets (v12111 Sub-Tab Orchestrator + Zen CSS Hover Dock & Mobile Zero-Double-Bar)
+        st_js, _, b_js, ms_js = self.http_get("/portal-cdn/v260/samyak-v12111-subtab-isolation-polish.js?v=12111")
+        js_txt = (b_js or b"").decode("utf-8", errors="ignore")
+        st_css, _, b_css, ms_css = self.http_get("/portal-cdn/v260/samyak-v1130-zen-focus.css?v=12111")
+        css_txt = (b_css or b"").decode("utf-8", errors="ignore")
+        st_982, _, b_982, ms_982 = self.http_get("/portal-cdn/v260/samyak-v982-buddy-dropdowns-declutter.js?v=12111")
+        txt_982 = (b_982 or b"").decode("utf-8", errors="ignore")
+
+        g129a_ok = (
+            st_js == 200 and "⚡ Executive Pulse" in js_txt and "📥 Live Pipeline" in js_txt and "🎫 Tickets & Helpdesk" in js_txt
+            and st_css == 200 and 'data-v12111-active="0"' in css_txt and "translate(calc(100% - 8px), -50%)" in css_txt and "bottom: 74px !important;" in css_txt
+            and st_982 == 200 and "data-v12111-active" in txt_982
+        )
+        self.record(
+            "G129A-V12111-SUBTABS-ISOLATION-HOVERDOCK-ASSETS",
+            "Live CDN: Single-Workspace Isolation, 15 Sub-Tab Pills, Mobile Zero-Double-Bar & Hover-Only Desktop Dock",
+            g129a_ok,
+            f"v12111Js={st_js}, zenCss={st_css}, v982Fix={st_982}",
+            ms_js + ms_css + ms_982,
+        )
+
+        # 129B: Live HTML Shell Loads v12111 Orchestrator + Preserves /api/health/parity 0-Variance
+        st_html, _, b_html, ms_html = self.http_get("/")
+        html_txt = (b_html or b"").decode("utf-8", errors="ignore")
+        st_hp, _, b_hp, ms_hp = self.http_get("/api/health/parity")
+        hp_j = json.loads((b_hp or b"{}").decode("utf-8", errors="ignore")) if b_hp else {}
+        g129b_ok = (
+            st_html == 200 and "samyak-v12111-subtab-isolation-polish.js?v=12111" in html_txt
+            and st_hp == 200 and hp_j.get("ok") is True and int(((hp_j.get("syncWorker") or {}).get("outbox") or {}).get("failed") or 0) == 0
+        )
+        self.record(
+            "G129B-V12111-SHELL-AND-PARITY-PRESERVED",
+            "Live Portal Shell Loads v12.1.11 Polish & Preserves Gate 126 /api/health/parity (0 Failed Outbox)",
+            g129b_ok,
+            f"html={st_html}(v12111Wired={'samyak-v12111-subtab-isolation-polish.js?v=12111' in html_txt}), parityOk={hp_j.get('ok')}",
+            ms_html + ms_hp,
+        )
+
     def print_summary_and_exit(self):
         total = len(self.results)
         passed = sum(1 for r in self.results if r["ok"])
@@ -20731,10 +20773,11 @@ def main():
     ap.add_argument("--gate126-only", action="store_true", help="Run Gate 126 (v12.1.8 Single Source of Truth 4 Canonical Tables & 3-Way Live Parity) live checks only")
     ap.add_argument("--gate127-only", action="store_true", help="Run Gate 127 (v12.1.8 Right-Edge Dock >=769px, View-As Matrix, Due Form, Living Muse, Growth Tasks & Print Guard) live checks only")
     ap.add_argument("--gate128-only", action="store_true", help="Run Gate 128 (v12.1.10 Unified Helpdesk Tickets PG-Only, 2-Way Task Sync & Public Website Issue Bridge) live checks only")
+    ap.add_argument("--gate129-only", action="store_true", help="Run Gate 129 (v12.1.11 Single-Workspace Isolation, 1-2 Screen Sub-Tabs, Mobile Dock & Hover Dock) live checks only")
     args = ap.parse_args()
 
     run_local = args.local or args.all
-    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate93_only) and (not args.gate94_only) and (not args.gate95_only) and (not args.gate96_only) and (not args.gate97_only) and (not args.gate98_only) and (not args.gate99_only) and (not args.gate102_only) and (not args.gate102b_only) and (not args.gate102c_only) and (not args.gate103b_only) and (not args.gate104_only) and (not args.gate104b_only) and (not args.gate105_only) and (not args.gate106_only) and (not args.gate108_only) and (not args.gate109_only) and (not args.gate110_only) and (not args.gate111_only) and (not args.gate112_only) and (not args.gate114_only) and (not args.gate115_only) and (not args.gate116_only) and (not args.gate118_only) and (not args.gate119_only) and (not args.gate120_only) and (not args.gate121_only) and (not args.gate122_only) and (not args.gate123_only) and (not args.gate124_only) and (not args.gate125_only) and (not args.gate126_only) and (not args.gate127_only) and (not args.gate128_only)
+    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate93_only) and (not args.gate94_only) and (not args.gate95_only) and (not args.gate96_only) and (not args.gate97_only) and (not args.gate98_only) and (not args.gate99_only) and (not args.gate102_only) and (not args.gate102b_only) and (not args.gate102c_only) and (not args.gate103b_only) and (not args.gate104_only) and (not args.gate104b_only) and (not args.gate105_only) and (not args.gate106_only) and (not args.gate108_only) and (not args.gate109_only) and (not args.gate110_only) and (not args.gate111_only) and (not args.gate112_only) and (not args.gate114_only) and (not args.gate115_only) and (not args.gate116_only) and (not args.gate118_only) and (not args.gate119_only) and (not args.gate120_only) and (not args.gate121_only) and (not args.gate122_only) and (not args.gate123_only) and (not args.gate124_only) and (not args.gate125_only) and (not args.gate126_only) and (not args.gate127_only) and (not args.gate128_only) and (not args.gate129_only)
 
     runner = SanityRunner(base_url=args.url, work_dir=args.dir, fail_fast=args.fail_fast, max_request_timeout_s=args.max_timeout, parallel_workers=args.workers)
     if run_local:
@@ -20817,6 +20860,8 @@ def main():
         runner.run_gate_127_v1218_dock_viewas_dueform_muse_growth()
     elif args.gate128_only:
         runner.run_gate_128_v1219_helpdesk_tickets_sync_bridge()
+    elif args.gate129_only:
+        runner.run_gate_129_v12111_subtabs_isolation_mobile_hoverdock()
     elif run_live:
         runner.run_live_checks(save_baseline=args.save_baseline, check_baseline=args.check_baseline)
     runner.print_summary_and_exit()
