@@ -318,7 +318,7 @@
       if (filt === 'LOAN') return Number(p.emi_inr || 0) > 0;
       return true;
     });
-    const authEm = encodeURIComponent(getActiveEmail());
+    const authEm = encodeURIComponent((getAuthV12112 && getAuthV12112().realEm) || '');
 
     // v12.1.17 Full-Page In-Portal Property Gallery & Docs Workspace (replaces text-only cards!)
     if (STATE_MM.selectedAssetIdV12117) {
