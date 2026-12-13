@@ -1670,8 +1670,9 @@ function mountV830Routes(app, deps) {
         const ymPrefix2 = win.startYmd.slice(2, 4) + win.startYmd.slice(5, 7);
         const isMonthlyCohort = (periodKey === 'currentMonth' || periodKey === 'lastMonth');
         const cohortWhereSql = isMonthlyCohort
-          ? `enrollment_id LIKE ($3 || '-%')`
+          ? `enrollment_id LIKE ($1 || '-%')`
           : `(enrollment_id LIKE ($3 || '-%') AND COALESCE(CASE WHEN admission_date IS NOT NULL THEN TO_CHAR(admission_date, 'YYYY-MM-DD') ELSE '' END, '') BETWEEN $1 AND $2)`;
+        const cohortParams = isMonthlyCohort ? [ymPrefix2] : [win.startYmd, win.endYmd, ymPrefix2];
         const pgAdm = await pool.query(
           `SELECT
              enrollment_id AS enrolment_id,
@@ -1690,7 +1691,7 @@ function mountV830Routes(app, deps) {
              AND COALESCE(student_name, '') !~* '(sanity|probe|dry\\s*check|dry\\s*run|auto\\s*probe)'
              AND ${cohortWhereSql}
            LIMIT 20000`,
-          [win.startYmd, win.endYmd, ymPrefix2]
+          cohortParams
         ).catch(async () => {
           // Fallback directly to `admissions` + `branches` if view hasn't initialized yet
           return pool.query(
@@ -1710,9 +1711,9 @@ function mountV830Routes(app, deps) {
              LEFT JOIN branches b ON b.branch_code = a.branch_code
              WHERE UPPER(COALESCE(a.status, 'ACTIVE')) NOT IN ('CANCELLED', 'VOID', 'DROPPED', 'DELETED')
                AND COALESCE(a.student_name, '') !~* '(sanity|probe|dry\\s*check|dry\\s*run|auto\\s*probe)'
-               AND a.enrollment_id LIKE ($3 || '-%')
+               AND a.enrollment_id LIKE ($1 || '-%')
              LIMIT 20000`,
-            [win.startYmd, win.endYmd, ymPrefix2]
+            [ymPrefix2]
           );
         });
         if (pgAdm && Array.isArray(pgAdm.rows)) {
