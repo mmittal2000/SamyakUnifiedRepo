@@ -126,6 +126,7 @@ const samyakV1215CertHisab = require('./samyak_v1215_cert_forms_settlement_hisab
 const samyakV1218SsotSync = require('./samyak_v1218_canonical_ssot_sync_engine');
 const samyakV1218GrowthTasks = require('./samyak_v1218_growth_tasks_indexnow_engine');
 const samyakV1219Helpdesk = require('./samyak_v1219_helpdesk_ticketing_engine');
+const samyakV12112Speed = require('./samyak_v12112_speed_hot_cache_engine');
 const samyakV1150DualPnl = require('./samyak_v1150_dual_pnl_coach_engine');
 const samyakV1170Accountability = require('./samyak_v1170_accountability_antibluff_trends_engine');
 const samyakV1138ZeroTrustDr = require('./samyak_v1138_zero_trust_breakglass_dr_engine');
@@ -184,7 +185,7 @@ app.use((req, res, next) => {
   };
   return next();
 });
-app.use(compression());
+app.use(compression({ level: 6 }));
 // [v11.3.7 Ultra-Fast <100ms /health Pre-Serialized Snapshot Cache]
 // Bypass all 10 stacked /health res.json decorators on warm hits (<0.5ms server CPU, 0 DB calls) while preserving 100% of telemetry fields!
 const __fastHealthCacheV1137 = { tsMs: 0, rawBuf: null, gzBuf: null, brBuf: null };
@@ -242,6 +243,8 @@ app.use(cors({
 }));
 app.use(express.json({ limit: '45mb', verify: (req, _res, buf) => { if (buf && buf.length) req.rawBody = Buffer.from(buf); } }));
 app.use(samyakV1160Ledger.createFinancialNoStoreMiddlewareV1160());
+app.use(samyakV12112Speed.createV12112HotCacheMiddleware());
+samyakV12112Speed.mountV12112SpeedStatusRoutes(app);
 app.use(samyakV51.createSecurityShieldMiddlewareV51((cat, sum, team, det) => samyakV51.logAutonomousResolution(pool, cat, sum, team, det)));
 app.use(samyakV1062Security.createSecurityAntiPoachingMiddlewareV1062({ getPool: () => pool, samyakV854 }));
 
@@ -933,7 +936,11 @@ app.use(mumbaiV34.router);
 app.use(express.static(path.join(__dirname, '..', 'public'), {
   etag: true,
   setHeaders: (res, filePath) => {
-    if (/(\.html|sw\.js|\.js|\.css)$/i.test(filePath)) {
+    if (/[\\/]portal-cdn[\\/]/i.test(filePath) && !/(\.html|sw\.js)$/i.test(filePath)) {
+      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      res.setHeader('CDN-Cache-Control', 'public, max-age=31536000, immutable');
+      res.setHeader('Cloudflare-CDN-Cache-Control', 'public, max-age=31536000, immutable');
+    } else if (/(\.html|sw\.js|\.js|\.css)$/i.test(filePath)) {
       res.setHeader('Cache-Control', 'no-cache, max-age=0, s-maxage=0, must-revalidate');
       res.setHeader('CDN-Cache-Control', 'no-store');
       res.setHeader('Cloudflare-CDN-Cache-Control', 'no-store');
@@ -967,6 +974,7 @@ const httpServer = app.listen(PORT, HOST, () => {
       .then(() => samyakV1218GrowthTasks.seedRecurringGrowthTasksV1218(pool, samyakV700).catch(err => console.warn('[v12.1.8 Growth Tasks Seed warn]', err.message)))
       .then(() => samyakV1219Helpdesk.ensureV1219TicketsTable(pool).catch(err => console.warn('[v12.1.10 Helpdesk Tickets Table warn]', err.message)))
       .then(() => samyakV1215CertHisab.ensureV1215Tables(pool).catch(err => console.warn('[v12.1.5 Cert/Hisab Tables warn]', err.message)))
+      .then(() => samyakV12112Speed.ensureV12112CompositeIndexes(pool).catch(err => console.warn('[v12.1.12 Speed Indexes warn]', err.message)))
       .then(() => Promise.all([
         pool.query(`ALTER TABLE IF EXISTS franchise_b2b_leads_v854 ADD COLUMN IF NOT EXISTS is_canary BOOLEAN NOT NULL DEFAULT FALSE`).catch(() => {}),
         pool.query(`ALTER TABLE IF EXISTS leads_crm ADD COLUMN IF NOT EXISTS is_canary BOOLEAN NOT NULL DEFAULT FALSE`).catch(() => {}),

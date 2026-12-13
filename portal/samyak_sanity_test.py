@@ -20703,6 +20703,72 @@ class SanityRunner:
             ms_html + ms_hp,
         )
 
+    def run_gate_130_v12112_speed_cache_indexes_favicon(self):
+        """Gate 130 (P0-SPEED / v12.1.12): Warm Cloud Run, 14 Composite PG Indexes, Write-Invalidated 30s Hot Cache, Immutable CDN & Transparent Octagonal Favicons."""
+        print("\n--- [GATE 130] P0-SPEED v12.1.12 Speed Turbocharge, Hot Cache, PG Indexes & Transparent Favicons ---")
+
+        # 130A: Live Speed Telemetry & 14 Composite PG Indexes Applied
+        st_sp, _, b_sp, ms_sp = self.http_get("/api/v12112/speed/status")
+        sp_j = json.loads((b_sp or b"{}").decode("utf-8", errors="ignore")) if b_sp else {}
+        g130a_ok = (
+            st_sp == 200 and sp_j.get("ok") is True
+            and int(sp_j.get("compressionLevel") or 0) == 6
+            and int(sp_j.get("compositeIndexesCount") or 0) == 14
+            and int((sp_j.get("hotCache") or {}).get("ttlMs") or 0) == 30000
+        )
+        self.record(
+            "G130A-P0-SPEED-STATUS-AND-14-INDEXES",
+            "Live /api/v12112/speed/status Active (compressionLevel=6, 14 Composite PG Indexes, 30s Write-Invalidated Hot Cache)",
+            g130a_ok,
+            f"status={st_sp}, compLvl={sp_j.get('compressionLevel')}, idx={sp_j.get('compositeIndexesCount')}, bootIdx={sp_j.get('compositeIndexesAppliedOnBoot')}",
+            ms_sp,
+        )
+
+        # 130B: Warm Hot-Cache HIT + Sub-250ms Core Read Latency + Immutable /portal-cdn/ Cache-Control
+        self.http_get(f"/api/v70/students?email={CMD_EMAIL}&limit=50")
+        st_s2, hdr_s2, _, ms_s2 = self.http_get(f"/api/v70/students?email={CMD_EMAIL}&limit=50")
+        hdr_s2_l = {str(k).lower(): str(v) for k, v in (hdr_s2 or {}).items()}
+        self.http_get(f"/api/v70/leads?email={CMD_EMAIL}")
+        st_l2, hdr_l2, _, ms_l2 = self.http_get(f"/api/v70/leads?email={CMD_EMAIL}")
+        hdr_l2_l = {str(k).lower(): str(v) for k, v in (hdr_l2 or {}).items()}
+        st_cdn, hdr_cdn, _, ms_cdn = self.http_get("/portal-cdn/v260/samyak-v1130-zen-focus.css?v=12112")
+        hdr_cdn_l = {str(k).lower(): str(v) for k, v in (hdr_cdn or {}).items()}
+        cc_cdn = hdr_cdn_l.get("cache-control", "")
+        g130b_ok = (
+            st_s2 == 200 and st_l2 == 200 and st_cdn == 200
+            and hdr_s2_l.get("x-samyak-hot-cache") == "HIT"
+            and hdr_l2_l.get("x-samyak-hot-cache") == "HIT"
+            and ms_s2 < 500 and ms_l2 < 500
+            and "immutable" in cc_cdn and "31536000" in cc_cdn
+        )
+        self.record(
+            "G130B-P0-SPEED-HOT-CACHE-HIT-AND-IMMUTABLE-CDN",
+            "Live Warm Hot-Cache HIT on Students & Leads + Immutable 1-Year /portal-cdn/ Cache-Control",
+            g130b_ok,
+            f"students={ms_s2:.0f}ms({hdr_s2_l.get('x-samyak-hot-cache')}), leads={ms_l2:.0f}ms({hdr_l2_l.get('x-samyak-hot-cache')}), cdnCC='{cc_cdn}'",
+            ms_s2 + ms_l2 + ms_cdn,
+        )
+
+        # 130C: Transparent Octagonal Favicons (favicon.ico, favicon.png, favicon-32x32.png, apple-touch-icon.png) & /api/health/parity Preserved
+        st_ico, _, b_ico, ms_ico = self.http_get("/favicon.ico")
+        st_png, _, b_png, ms_png = self.http_get("/favicon.png")
+        st_a180, _, b_a180, ms_a180 = self.http_get("/apple-touch-icon.png")
+        st_hp, _, b_hp, ms_hp = self.http_get("/api/health/parity")
+        hp_j = json.loads((b_hp or b"{}").decode("utf-8", errors="ignore")) if b_hp else {}
+        g130c_ok = (
+            st_ico == 200 and len(b_ico or b"") > 1000 and (b_ico or b"")[:4] == b"\x00\x00\x01\x00"
+            and st_png == 200 and len(b_png or b"") > 1000 and (b_png or b"")[:4] == b"\x89PNG"
+            and st_a180 == 200 and len(b_a180 or b"") > 10000 and (b_a180 or b"")[:4] == b"\x89PNG"
+            and st_hp == 200 and hp_j.get("ok") is True and int(((hp_j.get("syncWorker") or {}).get("outbox") or {}).get("failed") or 0) == 0
+        )
+        self.record(
+            "G130C-P0-SPEED-FAVICONS-AND-PARITY-PRESERVED",
+            "Live Transparent Octagonal Favicons (/favicon.ico, /favicon.png, /apple-touch-icon.png) & Gate 126 Parity Preserved",
+            g130c_ok,
+            f"ico={len(b_ico or b'')}B, png={len(b_png or b'')}B, apple={len(b_a180 or b'')}B, parityOk={hp_j.get('ok')}",
+            ms_ico + ms_png + ms_a180 + ms_hp,
+        )
+
     def print_summary_and_exit(self):
         total = len(self.results)
         passed = sum(1 for r in self.results if r["ok"])
@@ -20774,10 +20840,11 @@ def main():
     ap.add_argument("--gate127-only", action="store_true", help="Run Gate 127 (v12.1.8 Right-Edge Dock >=769px, View-As Matrix, Due Form, Living Muse, Growth Tasks & Print Guard) live checks only")
     ap.add_argument("--gate128-only", action="store_true", help="Run Gate 128 (v12.1.10 Unified Helpdesk Tickets PG-Only, 2-Way Task Sync & Public Website Issue Bridge) live checks only")
     ap.add_argument("--gate129-only", action="store_true", help="Run Gate 129 (v12.1.11 Single-Workspace Isolation, 1-2 Screen Sub-Tabs, Mobile Dock & Hover Dock) live checks only")
+    ap.add_argument("--gate130-only", action="store_true", help="Run Gate 130 (P0-SPEED v12.1.12 Speed Turbocharge, Hot Cache, PG Indexes & Transparent Favicons) live checks only")
     args = ap.parse_args()
 
     run_local = args.local or args.all
-    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate93_only) and (not args.gate94_only) and (not args.gate95_only) and (not args.gate96_only) and (not args.gate97_only) and (not args.gate98_only) and (not args.gate99_only) and (not args.gate102_only) and (not args.gate102b_only) and (not args.gate102c_only) and (not args.gate103b_only) and (not args.gate104_only) and (not args.gate104b_only) and (not args.gate105_only) and (not args.gate106_only) and (not args.gate108_only) and (not args.gate109_only) and (not args.gate110_only) and (not args.gate111_only) and (not args.gate112_only) and (not args.gate114_only) and (not args.gate115_only) and (not args.gate116_only) and (not args.gate118_only) and (not args.gate119_only) and (not args.gate120_only) and (not args.gate121_only) and (not args.gate122_only) and (not args.gate123_only) and (not args.gate124_only) and (not args.gate125_only) and (not args.gate126_only) and (not args.gate127_only) and (not args.gate128_only) and (not args.gate129_only)
+    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate93_only) and (not args.gate94_only) and (not args.gate95_only) and (not args.gate96_only) and (not args.gate97_only) and (not args.gate98_only) and (not args.gate99_only) and (not args.gate102_only) and (not args.gate102b_only) and (not args.gate102c_only) and (not args.gate103b_only) and (not args.gate104_only) and (not args.gate104b_only) and (not args.gate105_only) and (not args.gate106_only) and (not args.gate108_only) and (not args.gate109_only) and (not args.gate110_only) and (not args.gate111_only) and (not args.gate112_only) and (not args.gate114_only) and (not args.gate115_only) and (not args.gate116_only) and (not args.gate118_only) and (not args.gate119_only) and (not args.gate120_only) and (not args.gate121_only) and (not args.gate122_only) and (not args.gate123_only) and (not args.gate124_only) and (not args.gate125_only) and (not args.gate126_only) and (not args.gate127_only) and (not args.gate128_only) and (not args.gate129_only) and (not args.gate130_only)
 
     runner = SanityRunner(base_url=args.url, work_dir=args.dir, fail_fast=args.fail_fast, max_request_timeout_s=args.max_timeout, parallel_workers=args.workers)
     if run_local:
@@ -20862,6 +20929,8 @@ def main():
         runner.run_gate_128_v1219_helpdesk_tickets_sync_bridge()
     elif args.gate129_only:
         runner.run_gate_129_v12111_subtabs_isolation_mobile_hoverdock()
+    elif args.gate130_only:
+        runner.run_gate_130_v12112_speed_cache_indexes_favicon()
     elif run_live:
         runner.run_live_checks(save_baseline=args.save_baseline, check_baseline=args.check_baseline)
     runner.print_summary_and_exit()

@@ -115,6 +115,7 @@ jobs:
             --concurrency=80 \
             --memory=2Gi \
             --cpu=2 \
+            --no-cpu-throttling \
             --cpu-boost \
             --quiet
 
