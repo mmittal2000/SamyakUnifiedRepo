@@ -243,7 +243,7 @@ function hydrateRamTruthAndCert21311V999({ samyakV700, samyakV735 }) {
         feeChargedRs: 0,
         feePolicyRule: 'CMD_A1_1ST_ISSUE_FREE_ZERO_CHARGE',
         verifiedBy: 'Chinchwad Branch Desk',
-        statusLabel: '1st Issue FREE (₹0 — No ₹250 Fee) · Ready for Issue',
+        statusLabel: '1st Issue FREE (₹0) · 1st Correction FREE (₹0) · Ready for Issue',
         discrepancyReason: '',
         stage: 'PENDING_BRANCH_APPROVAL',
         certTrack: 'STANDARD_COURSE_COMPLETION',
@@ -480,7 +480,7 @@ async function runPgBootHealerV999(pool, deps) {
     await pool.query(
       `INSERT INTO samyak_certificates_v751
         (cert_uid, enrolment_id, student_name, course, branch, start_date, end_date, submitted_date, student_email, mobile_raw, faculty, stage, status_label, discrepancy_reason, verify_url)
-       VALUES ('SMYK-CERT-2609-21311','2609-21311','Bhagyashri Amol Madke','DTP-Basic Graphics','MH - Pune - Chinchwad Station','2026-09-09','2026-12-09','2026-12-09','','7420992101','Samyak','PENDING_BRANCH_APPROVAL','1st Issue FREE (₹0 — No ₹250 Fee) · Ready for Issue','','https://samyakinfotech.com/verify-certificate-with-id?student-id=2609-21311')
+       VALUES ('SMYK-CERT-2609-21311','2609-21311','Bhagyashri Amol Madke','DTP-Basic Graphics','MH - Pune - Chinchwad Station','2026-09-09','2026-12-09','2026-12-09','','7420992101','Samyak','PENDING_BRANCH_APPROVAL','1st Issue FREE (₹0) · Ready for Issue','','https://samyakinfotech.com/verify?cert=SMYK-CERT-2609-21311')
        ON CONFLICT (cert_uid) DO NOTHING`
     ).catch(() => {});
 

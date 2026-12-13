@@ -11937,18 +11937,18 @@ class SanityRunner:
                     ms_54_1,
                 )
 
-                # 54.2 CMD Ruling A1: Certificate Re-Application Policy (1st + 2nd Free, 3rd-5th Rs.250, 6th Blocked)
+                # 54.2 CMD Ruling A1 (v12.1.5): Certificate Policy (1st Issue & 1st Correction Free ₹0, 2nd Correction/Re-issue onward ₹500, 6th Blocked)
                 _, _, a1_1_b, ms_54_2 = self.http_post_json("/api/v950/certificates/evaluate-reapply", {"enrolmentId": "2603-21658", "course": "Tally + GST", "attemptNo": 1, "sanityDryRun": True})
                 _, _, a1_2_b, _ = self.http_post_json("/api/v950/certificates/evaluate-reapply", {"enrolmentId": "2603-21658", "course": "Tally + GST", "attemptNo": 2, "sanityDryRun": True})
                 st_a1_3_unpaid, _, _, _ = self.http_post_json("/api/v950/certificates/evaluate-reapply", {"enrolmentId": "2603-21658", "course": "Tally + GST", "attemptNo": 3, "paidReapplyFeeRs": 0, "sanityDryRun": True}, allow_http_error=True)
-                st_a1_3_paid, _, a1_3_b, _ = self.http_post_json("/api/v950/certificates/evaluate-reapply", {"enrolmentId": "2603-21658", "course": "Tally + GST", "attemptNo": 3, "paidReapplyFeeRs": 250, "sanityDryRun": True})
-                st_a1_6_blk, _, _, _ = self.http_post_json("/api/v950/certificates/evaluate-reapply", {"enrolmentId": "2603-21658", "course": "Tally + GST", "attemptNo": 6, "paidReapplyFeeRs": 250, "sanityDryRun": True}, allow_http_error=True)
+                st_a1_3_paid, _, a1_3_b, _ = self.http_post_json("/api/v950/certificates/evaluate-reapply", {"enrolmentId": "2603-21658", "course": "Tally + GST", "attemptNo": 3, "paidReapplyFeeRs": 500, "sanityDryRun": True})
+                st_a1_6_blk, _, _, _ = self.http_post_json("/api/v950/certificates/evaluate-reapply", {"enrolmentId": "2603-21658", "course": "Tally + GST", "attemptNo": 6, "paidReapplyFeeRs": 500, "sanityDryRun": True}, allow_http_error=True)
                 self.record(
                     "G54-V950-MASTER-20PT-GOVERNANCE-JOY-FORENSICS",
-                    "CMD Ruling A1 (`Students Row 11`): 1st Issue & 1st Correction Free (`₹0`), `₹250` Enforced from 3rd Attempt (`HTTP 402` if Unpaid), `>5` Hard-Blocked (`HTTP 400`)",
+                    "CMD Ruling A1 (`v12.1.5`): 1st Issue & 1st Correction Free (`₹0`), `₹500` Enforced from 2nd Correction/Re-issue (`HTTP 402` if Unpaid), `>5` Hard-Blocked (`HTTP 400`)",
                     json.loads(a1_1_b.decode()).get("feeRequiredRs") == 0
                     and json.loads(a1_2_b.decode()).get("feeRequiredRs") == 0
-                    and st_a1_3_unpaid == 402 and st_a1_3_paid == 200 and json.loads(a1_3_b.decode()).get("feeRequiredRs") == 250
+                    and st_a1_3_unpaid == 402 and st_a1_3_paid == 200 and json.loads(a1_3_b.decode()).get("feeRequiredRs") == 500
                     and st_a1_6_blk == 400,
                     f"att3_unpaid={st_a1_3_unpaid}, att3_paid={st_a1_3_paid}, att6_blk={st_a1_6_blk}",
                     ms_54_2,
@@ -20233,6 +20233,68 @@ class SanityRunner:
             ms_mf + ms_js + ms_css,
         )
 
+    def run_gate_123_v1215_cert_forms_settlement_hisab(self):
+        """Gate 123 (v12.1.5): Canonical Cert Cycle (₹0/₹500, 0 ₹250), Clean Forms, Settlement Custodians & Closed-Loop Hisab-Kitab."""
+        print("\n--- [GATE 123] v12.1.5 Canonical Certs, Clean Forms, Settlement & Closed-Loop Custodian Hisab-Kitab ---")
+
+        # 123.1 Certificate Queue & Updated ₹0/₹500 Policy (legacy250Removed=True)
+        st_cq, _, b_cq, ms_cq = self.http_get("/api/v1215/certificates/queue?email=mmittal2000@gmail.com")
+        cq = json.loads((b_cq or b"{}").decode("utf-8", errors="ignore")) if b_cq else {}
+        fp = cq.get("feePolicy") or {}
+        cert_ok = (
+            st_cq == 200 and cq.get("ok") is True
+            and fp.get("firstIssueRs") == 0
+            and fp.get("firstCorrectionRs") == 0
+            and fp.get("secondCorrectionOnwardRs") == 500
+            and fp.get("legacy250Removed") is True
+        )
+        self.record(
+            "G123-V1215-CERT-POLICY",
+            "Canonical Certificate Lifecycle & Updated Fee Policy (₹0 1st Issue/Correction, ₹500 2nd+, Zero ₹250)",
+            cert_ok,
+            f"status={st_cq}, policy={fp}",
+            ms_cq,
+        )
+
+        # 123.2 Settlement Pending + Exact 4 Designated Cash Custodians + Closed-Loop Passbook RBAC
+        st_sp, _, b_sp, ms_sp = self.http_get("/api/v1215/finance/settlement/pending?email=mmittal2000@gmail.com")
+        sp = json.loads((b_sp or b"{}").decode("utf-8", errors="ignore")) if b_sp else {}
+        cust_names = [c.get("name") for c in (sp.get("designatedCashCustodians") or [])]
+        st_pb, _, b_pb, ms_pb = self.http_get("/api/v1215/hisab-kitab/passbook?email=mmittal2000@gmail.com")
+        pb = json.loads((b_pb or b"{}").decode("utf-8", errors="ignore")) if b_pb else {}
+        st_pb_403 = 0
+        try:
+            st_pb_403, _, _, _ = self.http_get("/api/v1215/hisab-kitab/passbook?email=khanmdzahid@gmail.com&custodian=Ankit")
+        except urllib.error.HTTPError as he:
+            st_pb_403 = he.code
+        fin_ok = (
+            st_sp == 200 and sp.get("ok") is True
+            and cust_names == ["Zahid", "Ankit", "Anand", "Shankar"]
+            and st_pb == 200 and pb.get("ok") is True and len(pb.get("rollup") or []) == 4
+            and st_pb_403 == 403
+        )
+        self.record(
+            "G123-V1215-SETTLEMENT-HISAB",
+            "Settlement Pending, 4 Designated Cash Custodians (Zahid/Ankit/Anand/Shankar) & Custodian Passbook RBAC",
+            fin_ok,
+            f"pending={st_sp}, custodians={cust_names}, passbook={st_pb}, crossCustodian403={st_pb_403}",
+            ms_sp + ms_pb,
+        )
+
+        # 123.3 Live v12.1.5 Minified CDN Bundle (Zero ₹250 strings)
+        st_js, _, b_js, ms_js = self.http_get("/portal-cdn/v260/samyak-v1215-cert-forms-settlement-hisab.min.js?v=12150&b=9998")
+        js_txt = (b_js or b"").decode("utf-8", errors="ignore")
+        cdn_ok = (
+            st_js == 200 and "SamyakV1215ImpactSuite" in js_txt and "₹250" not in js_txt
+        )
+        self.record(
+            "G123-V1215-CDN-BUNDLE",
+            "Live esbuild v12.1.5 Impact Suite CDN Bundle Verified (Zero ₹250 Policy Leakage)",
+            cdn_ok,
+            f"js={st_js} ({len(js_txt)}B)",
+            ms_js,
+        )
+
     def print_summary_and_exit(self):
         total = len(self.results)
         passed = sum(1 for r in self.results if r["ok"])
@@ -20297,10 +20359,11 @@ def main():
     ap.add_argument("--gate120-only", action="store_true", help="Run Gate 120 (v12.1.2 Zero-Rupee CMD Dashboard Data-Truth Parity) live checks only")
     ap.add_argument("--gate121-only", action="store_true", help="Run Gate 121 (v12.1.3 Cross-Module Parity, 7-Role SSO, Location Kits, 2-in-1 Tasks & 3D Bento) live checks only")
     ap.add_argument("--gate122-only", action="store_true", help="Run Gate 122 (v12.1.4 Role-Wise Mobile App Mode, Direct Camera Capture, 1-Tap Attendance & PWA) live checks only")
+    ap.add_argument("--gate123-only", action="store_true", help="Run Gate 123 (v12.1.5 Canonical Cert Cycle, Clean Forms, Settlement & Closed-Loop Custodian Hisab-Kitab) live checks only")
     args = ap.parse_args()
 
     run_local = args.local or args.all
-    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate93_only) and (not args.gate94_only) and (not args.gate95_only) and (not args.gate96_only) and (not args.gate97_only) and (not args.gate98_only) and (not args.gate99_only) and (not args.gate102_only) and (not args.gate102b_only) and (not args.gate102c_only) and (not args.gate103b_only) and (not args.gate104_only) and (not args.gate104b_only) and (not args.gate105_only) and (not args.gate106_only) and (not args.gate108_only) and (not args.gate109_only) and (not args.gate110_only) and (not args.gate111_only) and (not args.gate112_only) and (not args.gate114_only) and (not args.gate115_only) and (not args.gate116_only) and (not args.gate118_only) and (not args.gate119_only) and (not args.gate120_only) and (not args.gate121_only) and (not args.gate122_only)
+    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate93_only) and (not args.gate94_only) and (not args.gate95_only) and (not args.gate96_only) and (not args.gate97_only) and (not args.gate98_only) and (not args.gate99_only) and (not args.gate102_only) and (not args.gate102b_only) and (not args.gate102c_only) and (not args.gate103b_only) and (not args.gate104_only) and (not args.gate104b_only) and (not args.gate105_only) and (not args.gate106_only) and (not args.gate108_only) and (not args.gate109_only) and (not args.gate110_only) and (not args.gate111_only) and (not args.gate112_only) and (not args.gate114_only) and (not args.gate115_only) and (not args.gate116_only) and (not args.gate118_only) and (not args.gate119_only) and (not args.gate120_only) and (not args.gate121_only) and (not args.gate122_only) and (not args.gate123_only)
 
     runner = SanityRunner(base_url=args.url, work_dir=args.dir, fail_fast=args.fail_fast, max_request_timeout_s=args.max_timeout, parallel_workers=args.workers)
     if run_local:
@@ -20371,6 +20434,8 @@ def main():
         runner.run_gate_121_v1213_reliability_kits_tasks_bento()
     elif args.gate122_only:
         runner.run_gate_122_v1214_mobile_camera_attendance()
+    elif args.gate123_only:
+        runner.run_gate_123_v1215_cert_forms_settlement_hisab()
     elif run_live:
         runner.run_live_checks(save_baseline=args.save_baseline, check_baseline=args.check_baseline)
     runner.print_summary_and_exit()

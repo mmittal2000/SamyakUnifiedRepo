@@ -122,6 +122,7 @@ const samyakV1210RiskHardening = require('./samyak_v1210_risk_shield_brief_harde
 const samyakV1212Truth = require('./samyak_v1212_brand_owned_truth_helper');
 const samyakV1213CommsTasks = require('./samyak_v1213_comms_tasks_bridge_engine');
 const samyakV1214Mobile = require('./samyak_v1214_mobile_app_attendance_engine');
+const samyakV1215CertHisab = require('./samyak_v1215_cert_forms_settlement_hisab_engine');
 const samyakV1150DualPnl = require('./samyak_v1150_dual_pnl_coach_engine');
 const samyakV1170Accountability = require('./samyak_v1170_accountability_antibluff_trends_engine');
 const samyakV1138ZeroTrustDr = require('./samyak_v1138_zero_trust_breakglass_dr_engine');
@@ -872,6 +873,10 @@ samyakV1214Mobile.mountV1214MobileAppAttendanceRoutes(app, {
   getPool: () => pool,
   samyakV700
 });
+samyakV1215CertHisab.mountV1215CertFormsSettlementHisabRoutes(app, {
+  getPool: () => pool,
+  samyakV700
+});
 samyakV1138ZeroTrustDr.mountV1138ZeroTrustDrRoutes(app, () => pool, { samyakV1098Rules });
 if (V1057_MODULES_ENABLED) {
   samyakV10777Chat.mountV10777WhatsappChatInboxRoutes(app, { getPool: () => pool, samyakV700, samyakV1050: samyakV1050Engine });
@@ -933,6 +938,7 @@ const httpServer = app.listen(PORT, HOST, () => {
       .then(() => samyakV1210RiskHardening.ensureV1210HardeningTables(pool).catch(err => console.warn('[v12.1.0 Risk/Hardening Tables warn]', err.message)))
       .then(() => samyakV1212Truth.ensureV1212CanonicalDecBackfillInPg(pool, { samyakV1020: samyakV1020DynamicTruth }).catch(err => console.warn('[v12.1.2 Dec Backfill warn]', err.message)))
       .then(() => samyakV1213CommsTasks.ensureV1213TasksTable(pool).catch(err => console.warn('[v12.1.3 Tasks Table warn]', err.message)))
+      .then(() => samyakV1215CertHisab.ensureV1215Tables(pool).catch(err => console.warn('[v12.1.5 Cert/Hisab Tables warn]', err.message)))
       .then(() => Promise.all([
         pool.query(`ALTER TABLE IF EXISTS franchise_b2b_leads_v854 ADD COLUMN IF NOT EXISTS is_canary BOOLEAN NOT NULL DEFAULT FALSE`).catch(() => {}),
         pool.query(`ALTER TABLE IF EXISTS leads_crm ADD COLUMN IF NOT EXISTS is_canary BOOLEAN NOT NULL DEFAULT FALSE`).catch(() => {}),

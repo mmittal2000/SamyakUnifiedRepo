@@ -78,6 +78,22 @@ async function buildAll() {
     results.push({ name: 'samyak-v1214-mobile-app-camera-attendance.min.js', raw: fs.statSync(v1214In).size, min: fs.statSync(v1214Out).size, gz: zlib.gzipSync(fs.readFileSync(v1214Out)).length });
   }
 
+  // 1d. Minify v12.1.5 Canonical Cert, Admission/Due, Student 360 & Closed-Loop Hisab-Kitab
+  const v1215In = path.join(CDN_DIR, 'samyak-v1215-cert-forms-settlement-hisab.js');
+  const v1215Out = path.join(CDN_DIR, 'samyak-v1215-cert-forms-settlement-hisab.min.js');
+  if (fs.existsSync(v1215In)) {
+    await esbuild.build({
+      entryPoints: [v1215In],
+      outfile: v1215Out,
+      bundle: false,
+      minify: true,
+      target: ['es2020'],
+      charset: 'utf8',
+      legalComments: 'none'
+    });
+    results.push({ name: 'samyak-v1215-cert-forms-settlement-hisab.min.js', raw: fs.statSync(v1215In).size, min: fs.statSync(v1215Out).size, gz: zlib.gzipSync(fs.readFileSync(v1215Out)).length });
+  }
+
   // 2. Combined v12.1.0 Core Minified Bundle (Personal Hub + Risk Shield + Pictorial Charts)
   const bundleEntry = [
     `import './samyak-v1136-pictorial-charts.js';`,

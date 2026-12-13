@@ -3579,6 +3579,7 @@ ${HEAD_ANTI_FLICKER_V532}
 <script defer src="/portal-cdn/v260/samyak-v1210-risk-shield-telemetry.min.js?v=12100&b=9998"></script>
 <script defer src="/portal-cdn/v260/samyak-v1213-reliability-kits-tasks-bento.min.js?v=12130&b=9998"></script>
 <script defer src="/portal-cdn/v260/samyak-v1214-mobile-app-camera-attendance.min.js?v=12140&b=9998"></script>
+<script defer src="/portal-cdn/v260/samyak-v1215-cert-forms-settlement-hisab.min.js?v=12150&b=9998"></script>
 <script defer src="/portal-cdn/v260/samyak-v1098-rules-control-center.js?v=10980&b=9998"></script>
 <script defer src="/portal-cdn/v260/samyak_presence_kiosk_v1095.js?v=10950&b=9998"></script>
 <script defer src="/portal-cdn/v260/samyak-v1100-hr-suite.js?v=11000&b=9998"></script>

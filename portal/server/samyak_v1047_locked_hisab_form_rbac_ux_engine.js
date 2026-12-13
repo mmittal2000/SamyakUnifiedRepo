@@ -1482,7 +1482,7 @@ function mountSamyakV1047Routes(app, deps = {}) {
           balanceDueRs: due,
           archiveStatus: st.archiveStatus || 'ACTIVE_ADMISSIONS_2026',
           eligibleForCertificate: due <= 0,
-          feePolicyNote: '1st Certificate Free (₹0) + 1st Correction Free (₹0); ₹250 from 3rd attempt up to max 5 attempts.'
+          feePolicyNote: '1st Certificate Free (₹0) + 1st Error Correction Free (₹0); ₹500 from 2nd correction / re-issue onward (max 5 attempts).'
         });
         if (matches.length >= 15) break;
       }

@@ -6,7 +6,7 @@
  * Rebased directly atop v9.4.3 (53 Gates / 564 Checks) + GAS v30.8 -> v30.9.
  * Implements 100% of CMD's 20 Master Directives, all valid "Portal Issues" sheet rows,
  * all live logged issues/wishes, and CMD's 3 locked policy rulings (A1, A2, A3):
- *  - A1 (Students Row 11): 1st cert issue FREE + 1st correction/re-apply FREE; ₹250 from 3rd attempt (max 5).
+ *  - A1 (Students Row 11): 1st cert issue FREE (₹0) + 1st error correction FREE (₹0); 2nd correction / re-issue onward = ₹500 (max 5).
  *  - A2 (Students Row 16): Remove Internship option everywhere; issue ONLY Standard Course Completion
  *        Certificate (24-Nov-2026 QR layout) and standardize all auto-issued certs from last 2 weeks.
  *  - A3 (Franchise Rows 59-61): Mandatory fields on new entries; Dev Maker-Checker on existing Fee &
@@ -334,7 +334,7 @@ function inspectPayeeQrAuthenticityV950(input) {
  * Evaluates CMD Ruling A1 Certificate Re-Application Fee Policy (Students Row 11):
  * Attempt 1 (1st Issue) = Rs.0
  * Attempt 2 (1st Correction / 1st Re-apply) = Rs.0
- * Attempts 3, 4, 5 = Rs.250 required
+ * Attempts 3, 4, 5 (2nd correction / re-issue onward) = Rs.500 required
  * Attempt >= 6 = Blocked (max 5 total per student+course)
  */
 function evaluateCertificateAttemptPolicyV950({ enrolmentId, course, attemptNo, paidReapplyFeeRs, cmdOverride }) {
@@ -357,18 +357,18 @@ function evaluateCertificateAttemptPolicyV950({ enrolmentId, course, attemptNo, 
       error: 'Maximum 5 certificate applications allowed for the same course.'
     };
   }
-  const feeRequiredRs = effectiveAttempt <= 2 ? 0 : 250;
+  const feeRequiredRs = effectiveAttempt <= 2 ? 0 : 500;
   if (feeRequiredRs > 0 && paidRs < feeRequiredRs && !cmdOverride) {
     return {
       ok: false,
       httpStatus: 402,
       attemptNo: effectiveAttempt,
       maxAttemptsAllowed: 5,
-      feeRequiredRs: 250,
+      feeRequiredRs: 500,
       paidReapplyFeeRs: paidRs,
       allowed: false,
-      policyRule: 'A1_RS250_FROM_3RD_ATTEMPT',
-      error: '1st issue and 1st correction/re-apply are free; ₹250 re-application charge applies from the 3rd attempt onwards (up to 5 max).'
+      policyRule: 'A1_RS500_FROM_2ND_CORRECTION_ONWARD',
+      error: '1st issue and 1st error correction are ₹0 free; ₹500 applies from 2nd correction / re-issue onward (up to 5 max).'
     };
   }
   return {
@@ -379,7 +379,7 @@ function evaluateCertificateAttemptPolicyV950({ enrolmentId, course, attemptNo, 
     feeRequiredRs,
     paidReapplyFeeRs: paidRs,
     allowed: true,
-    policyRule: effectiveAttempt === 1 ? '1ST_ISSUE_FREE' : (effectiveAttempt === 2 ? '1ST_REAPPLY_CORRECTION_FREE' : '3RD_TO_5TH_ATTEMPT_RS250_VERIFIED')
+    policyRule: effectiveAttempt === 1 ? '1ST_ISSUE_FREE' : (effectiveAttempt === 2 ? '1ST_CORRECTION_FREE' : '2ND_CORRECTION_ONWARD_RS500_VERIFIED')
   };
 }
 
@@ -1046,7 +1046,7 @@ function mountV950Routes(app, deps) {
       bootHealed: STATE_V950.bootHealed,
       lastHealedAtIst: STATE_V950.lastHealedAtIst,
       cmdRulingsLocked: {
-        A1_certificateReapply: '1st issue free + 1st correction/re-apply free; ₹250 from 3rd attempt (max 5 attempts per course)',
+        A1_certificateReapply: '1st issue free (₹0) + 1st error correction free (₹0); ₹500 from 2nd correction / re-issue onward (max 5 attempts per course)',
         A2_standardCertificateOnly: 'Internship option removed everywhere; only Standard Course Completion Certificate issued + last 2 weeks (199 certs + 2609-22203) standardized',
         A3_franchiseFinancialMakerChecker: 'Dev Maker-Checker on existing Fee & Royalty financial edits -> Shankar (slsharma365@gmail.com) / CMD approves; all fields mandatory on new entries'
       },
@@ -1687,7 +1687,7 @@ function mountV950Routes(app, deps) {
     const faqs = [
       { category: 'COUNSELING', q: 'Student asks for a 2-3 day free demo class before joining. What do we say?', a: 'Follow Samyak Strict NO-DEMO Policy: offer immediate 1-on-1 Expert Technical Consultation with our Senior Faculty + show live student projects & 4-page official brochure, or enroll via ₹1,000 fee-adjusted Career Orientation.' },
       { category: 'COUNSELING', q: 'Which courses have optional physical books?', a: 'Physical books are optional inventory items only for 7 courses: Tally, RS-CIT, Spoken English, DTP, Web Design, Python, and IELTS.' },
-      { category: 'CERTIFICATES', q: 'What is the certificate re-application fee and Internship rule?', a: 'Only our Standard Course Completion Certificate (with QR verification) is issued. 1st issue and 1st correction/re-apply are ₹0 free; ₹250 applies from the 3rd attempt up to a maximum of 5 attempts.' },
+      { category: 'CERTIFICATES', q: 'What is the certificate re-application fee and Internship rule?', a: 'Only our Standard Course Completion Certificate (with QR verification) is issued. 1st issue and 1st error correction are ₹0 free; ₹500 applies from 2nd correction / re-issue onward (up to a maximum of 5 attempts).' },
       { category: 'FRANCHISE', q: 'What are Samyak Franchise helplines and partner onboarding milestones?', a: 'Official Franchise Helpline: 74138.50777 & 74138.10777 (Student Helpline: 9.105.106.105). Pre-inauguration covers 10 milestones from LOI & Location to Welcome Kit, TalentOS Hiring, GBP/Ads, and Readiness Checklist.' },
       { category: 'ACCOUNTS_FORMS', q: 'What happens if a student pays on a non-Samyak or personal QR?', a: 'Portal AI immediately blocks/flags the screenshot with "Payment Not Received in Samyak Account – Payment made to a personal or unauthorized account" and alerts Shankar & CMD My Actions.' }
     ];

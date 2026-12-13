@@ -535,7 +535,7 @@
         const b = document.createElement('div');
         b.id = 'smyk999FreeFirstCertBanner';
         b.style.cssText = 'margin:8px 0 12px;padding:10px 14px;border-radius:12px;background:#ecfdf5;border:1.5px solid #10b981;color:#065f46;font-size:12.3px;font-weight:800;';
-        b.innerHTML = '🏅 <strong>Official Fee Rule (CMD Policy A1):</strong> 1st-Time Certificate Application &amp; 1st Correction are <strong>₹0 FREE</strong> — Do <u>NOT</u> charge ₹250 on 1st-time apply! (₹250 applies only from 3rd attempt onwards, max 5).';
+        b.innerHTML = '🏅 <strong>Official Fee Rule (CMD Policy v12.1.5):</strong> 1st Certificate Issue &amp; 1st Error Correction are <strong>₹0 FREE</strong>; 2nd Correction / Re-issue onward = <strong>₹500</strong> (max 5 attempts).';
         anchor.insertAdjacentElement('afterend', b);
       }
     }
