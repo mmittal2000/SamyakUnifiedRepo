@@ -619,13 +619,14 @@ async function computeCrossModuleParityV1213(pool, { branch = '', monthPrefix, u
     pool.query(
       `SELECT
          COUNT(*)::int AS active_students,
-         COUNT(*) FILTER (WHERE GREATEST(0, COALESCE(gross_booked_fee,0) - COALESCE(discount_amount,0) - COALESCE(total_paid,0)) > 0)::int AS open_due_students,
-         COALESCE(SUM(GREATEST(0, COALESCE(total_paid,0))), 0)::bigint AS total_paid_rs,
-         COALESCE(SUM(GREATEST(0, COALESCE(gross_booked_fee,0) - COALESCE(discount_amount,0) - COALESCE(total_paid,0))), 0)::bigint AS pending_due_rs
-       FROM admissions
-       WHERE COALESCE(student_name,'') !~* '(sanity|probe|dry check|dry run|auto probe)'
-         AND COALESCE(status,'') !~* '(cancel|void|drop)'
-         AND ($1 = '' OR LOWER(TRIM(COALESCE(branch,''))) = $1)`,
+         COUNT(*) FILTER (WHERE GREATEST(0, COALESCE(a.gross_booked_fee,0) - COALESCE(a.discount_amount,0) - COALESCE(a.total_paid,0)) > 0)::int AS open_due_students,
+         COALESCE(SUM(GREATEST(0, COALESCE(a.total_paid,0))), 0)::bigint AS total_paid_rs,
+         COALESCE(SUM(GREATEST(0, COALESCE(a.gross_booked_fee,0) - COALESCE(a.discount_amount,0) - COALESCE(a.total_paid,0))), 0)::bigint AS pending_due_rs
+       FROM admissions a
+       LEFT JOIN branches b ON b.branch_code = a.branch_code
+       WHERE COALESCE(a.student_name,'') !~* '(sanity|probe|dry check|dry run|auto probe)'
+         AND COALESCE(a.status,'') !~* '(cancel|void|drop)'
+         AND ($1 = '' OR LOWER(TRIM(COALESCE(b.branch_name, a.branch_code, ''))) = $1 OR LOWER(TRIM(COALESCE(a.branch_code, ''))) = $1)`,
       [brLow]
     ).catch(() => ({ rows: [{}] })),
     pool.query(
