@@ -297,6 +297,42 @@ const SEEDED_PORTAL_RULES_V1098 = [
     config_json: { mode: 'REVENUE_SHARE', allowed: ['REVENUE_SHARE', 'HEADCOUNT', 'EQUAL'] },
     relax_until_ts: null,
     is_cmd_locked: true
+  },
+  {
+    rule_key: 'ZERO_TRUST_CF_ORIGIN_LOCK',
+    title: 'Cloud Run Zero-Trust Origin Lock (Block Direct *.a.run.app Bypass — v11.3.8)',
+    category: 'RBAC_SECURITY',
+    what_it_does: 'When CF_ORIGIN_SECRET is configured, enforces constant-time verification of X-Samyak-Origin-Key injected by Cloudflare on portal.samyakinfotech.com and returns HTTP 403 on direct *.a.run.app bypass hits while keeping GET /health (<100ms) exempt.',
+    why_created: 'Prevents attackers from bypassing Cloudflare WAF, DDoS protection, and rate limits by calling the raw Cloud Run URL directly.',
+    affected_scope: 'portal/server/index.js global pre-router middleware & Cloudflare Transform Rule',
+    mode: 'STRICT',
+    config_json: { headerName: 'X-Samyak-Origin-Key', envVar: 'CF_ORIGIN_SECRET', failOpenWhenUnset: true, healthProbeExempt: true },
+    relax_until_ts: null,
+    is_cmd_locked: true
+  },
+  {
+    rule_key: 'CMD_BREAK_GLASS_AUTH_LOCK',
+    title: 'Emergency Break-Glass CMD Login Rate-Limit & 1-Hour Lockout (v11.3.8)',
+    category: 'RBAC_SECURITY',
+    what_it_does: 'Protects POST /api/v1138/auth/break-glass (mmittal2000@gmail.com only) with max 5 attempts per 15 minutes, automatic 60-minute IP lockout + audit log, and short-lived 2-hour signed CMD cookie independent of Google OAuth.',
+    why_created: 'Guarantees CMD can still access and administer Samyak One Portal if Google OAuth has an outage or account lock, without opening a brute-force vector.',
+    affected_scope: 'POST /api/v1138/auth/break-glass & security_audit_logs',
+    mode: 'STRICT',
+    config_json: { allowedEmail: 'mmittal2000@gmail.com', maxAttemptsPer15m: 5, windowMinutes: 15, lockoutMinutes: 60, sessionTtlHours: 2, emergencyModeEnabled: false },
+    relax_until_ts: null,
+    is_cmd_locked: true
+  },
+  {
+    rule_key: 'OFF_GOOGLE_DR_ENCRYPTED_BACKUP',
+    title: 'Off-Google AES-256 Encrypted PostgreSQL DR Backup & <10m Standup (v11.3.8)',
+    category: 'AUTOMATIONS_SYNC',
+    what_it_does: 'Governs pg_dump --no-owner --no-acl compression (zstd/gzip), AES-256 encryption (BACKUP_ENCRYPTION_KEY), mandatory restore checksum verification, and off-Google replication to Cloudflare R2 / iMac DR vault.',
+    why_created: 'Ensures total cloud independence and <10-minute recovery on any fresh Linux/VPS/Render/Railway server even if Google Cloud is unavailable.',
+    affected_scope: 'scripts/dr_off_google_backup.sh, scripts/dr_standup_anywhere.sh & /api/v1138/admin/dr-status',
+    mode: 'STRICT',
+    config_json: { cipher: 'aes-256-cbc', compression: 'zstd|gzip', verifyRestoreChecksum: true, rtoTargetMinutes: 10, retentionDays: 30 },
+    relax_until_ts: null,
+    is_cmd_locked: true
   }
 ];
 

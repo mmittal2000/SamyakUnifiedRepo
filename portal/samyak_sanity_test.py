@@ -19381,6 +19381,56 @@ class SanityRunner:
             ms_nav,
         )
 
+    def run_gate_109_v1138_dr_security(self):
+        print("\n=== GATE 109: v11.3.8 Zero-Trust Origin Lock, Break-Glass CMD Auth & Off-Google DR ===")
+
+        # 109.1 Fast /health (<100ms server liveness) reports zeroTrustDrV1138 active
+        st_h, _, b_h, ms_h = self.http_get("/health")
+        hj = json.loads(b_h.decode("utf-8", errors="ignore")) if (st_h == 200 and b_h) else {}
+        zt = hj.get("zeroTrustDrV1138") or {}
+        self.record(
+            "G109-V1138-DR-SECURITY",
+            "Live `/health` (<100ms) Reports Zero-Trust Origin Lock, Break-Glass & DR Metadata",
+            st_h == 200 and zt.get("active") is True and zt.get("originLockHeader") == "X-Samyak-Origin-Key"
+            and zt.get("breakGlassEndpoint") == "/api/v1138/auth/break-glass",
+            f"status={st_h}, release={hj.get('portalReleaseVersion')}, handlerMs={hj.get('handlerMs')}ms, originEnforced={zt.get('originLockEnforced')}",
+            ms_h,
+        )
+
+        # 109.2 CMD-only /api/v1138/admin/dr-status (CMD=200 + AES-256 self-check verified; non-CMD=403)
+        st_dr_cmd, _, b_dr_cmd, ms_dr = self.http_get("/api/v1138/admin/dr-status?realEmail=mmittal2000@gmail.com")
+        drj = json.loads(b_dr_cmd.decode("utf-8", errors="ignore")) if (st_dr_cmd == 200 and b_dr_cmd) else {}
+        try:
+            st_dr_cns, _, _, _ = self.http_get("/api/v1138/admin/dr-status?realEmail=gangwalkarishma59@gmail.com&email=gangwalkarishma59@gmail.com")
+        except urllib.error.HTTPError as he:
+            st_dr_cns = he.code
+        st_vc, _, b_vc, _ = self.http_post_json("/api/v1138/admin/dr-status", {
+            "realEmail": "mmittal2000@gmail.com",
+            "action": "verify_crypto",
+        })
+        vcj = json.loads(b_vc.decode("utf-8", errors="ignore")) if (st_vc == 200 and b_vc) else {}
+        self.record(
+            "G109-V1138-DR-SECURITY",
+            "CMD-Only `/api/v1138/admin/dr-status` RBAC (CMD=200, Counselor=403) & Live AES-256 Checksum Self-Check",
+            st_dr_cmd == 200 and st_dr_cns == 403 and st_vc == 200 and vcj.get("checksumVerified") is True,
+            f"cmd={st_dr_cmd}, counselor={st_dr_cns}, verifyCrypto={st_vc}/verified={vcj.get('checksumVerified')}",
+            ms_dr,
+        )
+
+        # 109.3 Rules registered in portal_rules_registry (v10.9.8) with is_cmd_locked=True
+        st_rl, _, b_rl, ms_rl = self.http_get("/api/v1098/rules?email=mmittal2000@gmail.com")
+        rlj = json.loads(b_rl.decode("utf-8", errors="ignore")) if (st_rl == 200 and b_rl) else {}
+        rmap = {r.get("rule_key"): r for r in (rlj.get("rules") or [])}
+        req_rules = ("ZERO_TRUST_CF_ORIGIN_LOCK", "CMD_BREAK_GLASS_AUTH_LOCK", "OFF_GOOGLE_DR_ENCRYPTED_BACKUP")
+        rules_ok = all((k in rmap and rmap[k].get("is_cmd_locked") is True) for k in req_rules)
+        self.record(
+            "G109-V1138-DR-SECURITY",
+            "All 3 v11.3.8 Zero-Trust & DR Rules Seeded & CMD-Locked in `portal_rules_registry`",
+            st_rl == 200 and rules_ok,
+            f"status={st_rl}, found={[k for k in req_rules if k in rmap]}",
+            ms_rl,
+        )
+
     def print_summary_and_exit(self):
         total = len(self.results)
         passed = sum(1 for r in self.results if r["ok"])
@@ -19433,10 +19483,11 @@ def main():
     ap.add_argument("--gate105-only", action="store_true", help="Run Gate 105 (v11.6.0 Immutable Financial Ledger & 20-Parallel Burst) live checks only")
     ap.add_argument("--gate106-only", action="store_true", help="Run Gate 106 (v11.7.0 Staff Accountability, Anti-Bluff & 5-Horizon Trends) live checks only")
     ap.add_argument("--gate108-only", action="store_true", help="Run Gate 108 (v11.3.7 Instant Nav, 50-Row DOM Cap, Prefetch & Fast /health) live checks only")
+    ap.add_argument("--gate109-only", action="store_true", help="Run Gate 109 (v11.3.8 Zero-Trust Origin Lock, Break-Glass CMD Auth & Off-Google DR) live checks only")
     args = ap.parse_args()
 
     run_local = args.local or args.all
-    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate93_only) and (not args.gate94_only) and (not args.gate95_only) and (not args.gate96_only) and (not args.gate97_only) and (not args.gate98_only) and (not args.gate99_only) and (not args.gate102_only) and (not args.gate102b_only) and (not args.gate102c_only) and (not args.gate103b_only) and (not args.gate104_only) and (not args.gate104b_only) and (not args.gate105_only) and (not args.gate106_only) and (not args.gate108_only)
+    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate93_only) and (not args.gate94_only) and (not args.gate95_only) and (not args.gate96_only) and (not args.gate97_only) and (not args.gate98_only) and (not args.gate99_only) and (not args.gate102_only) and (not args.gate102b_only) and (not args.gate102c_only) and (not args.gate103b_only) and (not args.gate104_only) and (not args.gate104b_only) and (not args.gate105_only) and (not args.gate106_only) and (not args.gate108_only) and (not args.gate109_only)
 
     runner = SanityRunner(base_url=args.url, work_dir=args.dir, fail_fast=args.fail_fast, max_request_timeout_s=args.max_timeout, parallel_workers=args.workers)
     if run_local:
@@ -19483,6 +19534,8 @@ def main():
         runner.run_gate_106_v1170_accountability_trends()
     elif args.gate108_only:
         runner.run_gate_108_v1137_instant_nav_perf()
+    elif args.gate109_only:
+        runner.run_gate_109_v1138_dr_security()
     elif run_live:
         runner.run_live_checks(save_baseline=args.save_baseline, check_baseline=args.check_baseline)
     runner.print_summary_and_exit()
