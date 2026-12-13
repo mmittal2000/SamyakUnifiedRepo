@@ -14,10 +14,65 @@
   window.__SMYK_MUSE_V1080_MOUNTED__ = true;
 
   var PREFS_KEY = 'samyak_muse_v1080_prefs';
+  var COMPANION_KEY_V12115 = 'smyk_companion_trio_v12115';
   var REMINDERS_KEY = 'samyak_muse_v1080_reminders';
   var TODAY_KEY_PREFIX = 'samyak_muse_v1080_today_';
   var MAX_ERROR_RING = 10;
   var SPOTLIGHT_DURATION_MS = 3000;
+
+  var COMPANIONS_V12115 = {
+    kanha: {
+      id: 'kanha',
+      name: 'Bal Kanha',
+      shortName: 'Kanha',
+      askLabel: '🦚 Ask Kanha',
+      emoji: '🦚',
+      img: '/portal-cdn/kanha-3d.webp?v=12115',
+      accent: '#6D5DFB',
+      glow: 'rgba(245, 158, 11, 0.34)',
+      tagline: 'Playful natkhat flute companion',
+      wakeWords: ['kanha', 'krishna', 'कान्हा', 'कृष्णा'],
+      cheers: [
+        'Waah! Ek aur zabardast kaam poora! 🦚✨',
+        'Shabaash! Aaj toh kamal kar diya! 🪈✨',
+        'Balle balle! Kanha bohot khush hua! 🦚🌟'
+      ]
+    },
+    hanuman: {
+      id: 'hanuman',
+      name: 'Bal Hanuman (Maruti)',
+      shortName: 'Hanuman',
+      askLabel: '🙏 Ask Hanuman',
+      emoji: '🙏',
+      img: '/portal-cdn/hanuman-3d.webp?v=12115',
+      accent: '#EA580C',
+      glow: 'rgba(234, 88, 12, 0.34)',
+      tagline: 'Super-fast fearless helper',
+      wakeWords: ['hanuman', 'maruti', 'बजरंग', 'हनुमान', 'मारुति'],
+      cheers: [
+        'Jai Bajrangbali! Kaam bijli ki raftaar se poora! 🙏⚡',
+        'Shabaash veer! Ek aur sankat hal! 🔥✨',
+        'Kamaal kar diya! Maruti salutes your energy! 🙏🌟'
+      ]
+    },
+    ganesh: {
+      id: 'ganesh',
+      name: 'Bal Ganesh (Gannu)',
+      shortName: 'Ganesh',
+      askLabel: '🐘 Ask Ganesh',
+      emoji: '🐘',
+      img: '/portal-cdn/ganesh-3d.webp?v=12115',
+      accent: '#D97706',
+      glow: 'rgba(217, 119, 6, 0.34)',
+      tagline: 'Wise obstacle-remover & guide',
+      wakeWords: ['ganesh', 'gannu', 'ganesha', 'गणेश', 'गन्नू'],
+      cheers: [
+        'Shubh Labh! Ek aur kaam bina rukawat poora! 🐘✨',
+        'Waah! Buddhi aur mehnat dono zabardast! 🪔🌟',
+        'Gannu bohot khush! Aise hi aage badhte raho! 🐘✨'
+      ]
+    }
+  };
 
   var SKINS = {
     mochi_cloud: {
@@ -108,10 +163,15 @@
   ];
 
   var DEFAULT_PREFS = {
+    companion: 'kanha',
     skin: 'mochi_cloud',
     mode: 'Standard', // 'Standard' | 'Mini Peek' | 'Quiet'
-    nickname: 'Samyak Muse',
+    nickname: 'Bal Kanha',
     chimesEnabled: true,
+    wakeWordEnabled: false,
+    fluteEnabled: false,
+    fluteRaga: 'bhupali',
+    fluteVolume: 0.32,
     snapCorner: 'bottom-right' // 'bottom-right' | 'bottom-left' | 'mid-right' | 'mid-left'
   };
 
@@ -156,9 +216,19 @@
 
   // State
   var prefs = Object.assign({}, DEFAULT_PREFS, safeStorageGet(PREFS_KEY, {}));
+  try {
+    var savedComp = window.localStorage ? window.localStorage.getItem(COMPANION_KEY_V12115) : '';
+    if (savedComp && COMPANIONS_V12115[savedComp]) prefs.companion = savedComp;
+  } catch (_eComp) {}
+  if (!COMPANIONS_V12115[prefs.companion]) prefs.companion = 'kanha';
   if (!SKINS[prefs.skin]) prefs.skin = 'mochi_cloud';
   if (['Standard', 'Mini Peek', 'Quiet'].indexOf(prefs.mode) === -1) prefs.mode = 'Standard';
-  if (!prefs.nickname || !String(prefs.nickname).trim()) prefs.nickname = 'Samyak Muse';
+  if (!prefs.nickname || !String(prefs.nickname).trim() || prefs.nickname === 'Samyak Muse') {
+    prefs.nickname = COMPANIONS_V12115[prefs.companion].name;
+  }
+  function getActiveCompanionV12115() {
+    return COMPANIONS_V12115[prefs.companion] || COMPANIONS_V12115.kanha;
+  }
 
   var reminders = safeStorageGet(REMINDERS_KEY, []);
   if (!Array.isArray(reminders)) reminders = [];
@@ -183,38 +253,149 @@
   var LEGACY_MUSE_POSTER_URL = '/portal-cdn/v260/muse-3d.webp';
 
   // ---------------------------------------------------------------------------
-  // 1. Gentle Web Audio Chimes (zero external files, respects Quiet + toggle)
+  // 1. Gentle Bansuri Chimes & Ambient Focus Flute (Raga Bhupali / Yaman, Web Audio)
   // ---------------------------------------------------------------------------
   var audioCtx = null;
-  function playGentleChime(kind) {
-    if (!prefs.chimesEnabled || prefs.mode === 'Quiet') return false;
+  var fluteState = {
+    playing: false,
+    ducked: false,
+    timer: null,
+    masterGain: null,
+    droneOsc: null,
+    droneGain: null,
+    stepIdx: 0
+  };
+  var RAGA_SCALES_V12115 = {
+    // Raga Bhupali pentatonic (Sa Re Ga Pa Dha Sa')
+    bhupali: [523.25, 587.33, 659.25, 783.99, 880.00, 1046.50, 880.00, 783.99, 659.25, 587.33],
+    // Raga Yaman (Sa Re Ga Ma# Pa Dha Ni Sa')
+    yaman: [523.25, 587.33, 659.25, 739.99, 783.99, 880.00, 987.77, 1046.50, 987.77, 783.99]
+  };
+  function ensureAudioCtxV12115() {
     try {
       var Ctx = window.AudioContext || window.webkitAudioContext;
-      if (!Ctx) return false;
+      if (!Ctx) return null;
       if (!audioCtx) audioCtx = new Ctx();
       if (audioCtx.state === 'suspended' && audioCtx.resume) {
         audioCtx.resume().catch(function () {});
       }
-      var now = audioCtx.currentTime;
+      return audioCtx;
+    } catch (_eA) { return null; }
+  }
+  function updateFluteMasterGainV12115() {
+    if (!fluteState.masterGain || !audioCtx) return;
+    var vol = Math.max(0, Math.min(1, Number(prefs.fluteVolume != null ? prefs.fluteVolume : 0.32)));
+    var target = (fluteState.ducked || uiState.voiceMuted || document.hidden) ? 0.0001 : Math.max(0.0001, vol * 0.14);
+    try {
+      fluteState.masterGain.gain.cancelScheduledValues(audioCtx.currentTime);
+      fluteState.masterGain.gain.setTargetAtTime(target, audioCtx.currentTime, 0.25);
+    } catch (_eG) {}
+  }
+  function scheduleFlutePhraseV12115() {
+    if (!fluteState.playing || !audioCtx || !fluteState.masterGain) return;
+    if (!document.hidden && !fluteState.ducked && !uiState.voiceMuted) {
+      try {
+        var scale = RAGA_SCALES_V12115[prefs.fluteRaga] || RAGA_SCALES_V12115.bhupali;
+        var noteFreq = scale[fluteState.stepIdx % scale.length];
+        fluteState.stepIdx = (fluteState.stepIdx + 1 + (Math.random() > 0.65 ? 1 : 0)) % scale.length;
+        var now = audioCtx.currentTime;
+        var dur = 1.6 + Math.random() * 1.1;
+        // Warm bansuri tone: fundamental sine + soft octave-harmonic triangle + gentle vibrato
+        var osc = audioCtx.createOscillator();
+        var harm = audioCtx.createOscillator();
+        var vib = audioCtx.createOscillator();
+        var vibGain = audioCtx.createGain();
+        var lp = audioCtx.createBiquadFilter();
+        var env = audioCtx.createGain();
+        osc.type = 'sine';
+        harm.type = 'triangle';
+        osc.frequency.setValueAtTime(noteFreq, now);
+        harm.frequency.setValueAtTime(noteFreq * 2, now);
+        vib.frequency.setValueAtTime(4.8, now);
+        vibGain.gain.setValueAtTime(3.2, now);
+        vib.connect(vibGain);
+        vibGain.connect(osc.frequency);
+        lp.type = 'lowpass';
+        lp.frequency.setValueAtTime(1650, now);
+        var hGain = audioCtx.createGain();
+        hGain.gain.setValueAtTime(0.11, now);
+        osc.connect(lp);
+        harm.connect(hGain);
+        hGain.connect(lp);
+        lp.connect(env);
+        env.connect(fluteState.masterGain);
+        env.gain.setValueAtTime(0.0001, now);
+        env.gain.linearRampToValueAtTime(0.85, now + 0.35);
+        env.gain.exponentialRampToValueAtTime(0.45, now + dur * 0.7);
+        env.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+        osc.start(now); harm.start(now); vib.start(now);
+        osc.stop(now + dur + 0.05); harm.stop(now + dur + 0.05); vib.stop(now + dur + 0.05);
+      } catch (_eN) {}
+    }
+    fluteState.timer = setTimeout(scheduleFlutePhraseV12115, 2200 + Math.floor(Math.random() * 1100));
+  }
+  function startFocusFluteV12115() {
+    var ctx = ensureAudioCtxV12115();
+    if (!ctx) return false;
+    stopFocusFluteV12115();
+    fluteState.playing = true;
+    prefs.fluteEnabled = true;
+    try {
+      fluteState.masterGain = ctx.createGain();
+      fluteState.masterGain.gain.setValueAtTime(0.0001, ctx.currentTime);
+      fluteState.masterGain.connect(ctx.destination);
+      // Soft peaceful tanpura Sa drone (130.81 Hz)
+      fluteState.droneOsc = ctx.createOscillator();
+      fluteState.droneGain = ctx.createGain();
+      fluteState.droneOsc.type = 'sine';
+      fluteState.droneOsc.frequency.setValueAtTime(130.81, ctx.currentTime);
+      fluteState.droneGain.gain.setValueAtTime(0.16, ctx.currentTime);
+      fluteState.droneOsc.connect(fluteState.droneGain);
+      fluteState.droneGain.connect(fluteState.masterGain);
+      fluteState.droneOsc.start(ctx.currentTime);
+      updateFluteMasterGainV12115();
+      scheduleFlutePhraseV12115();
+    } catch (_eF) {}
+    return true;
+  }
+  function stopFocusFluteV12115() {
+    fluteState.playing = false;
+    if (fluteState.timer) { clearTimeout(fluteState.timer); fluteState.timer = null; }
+    try { if (fluteState.droneOsc) fluteState.droneOsc.stop(); } catch (_e1) {}
+    fluteState.droneOsc = null;
+    fluteState.droneGain = null;
+    fluteState.masterGain = null;
+  }
+  function setFocusFluteDuckV12115(isDucked) {
+    fluteState.ducked = Boolean(isDucked);
+    updateFluteMasterGainV12115();
+  }
+  function playGentleChime(kind) {
+    if (!prefs.chimesEnabled || prefs.mode === 'Quiet') return false;
+    try {
+      var ctx = ensureAudioCtxV12115();
+      if (!ctx) return false;
+      var now = ctx.currentTime;
+      // Gentle 3-note Bansuri chime (Raga Bhupali Sa-Ga-Pa / Pa-Dha-Sa')
       var notes = kind === 'celebrate'
-        ? [523.25, 659.25, 783.99, 1046.5]
+        ? [523.25, 659.25, 783.99, 1046.50]
         : kind === 'reminder'
-          ? [659.25, 783.99, 659.25]
+          ? [659.25, 783.99, 1046.50]
           : kind === 'error'
             ? [440, 392]
-            : [587.33, 783.99];
+            : [659.25, 783.99, 880.00];
       for (var i = 0; i < notes.length; i++) {
-        var osc = audioCtx.createOscillator();
-        var gain = audioCtx.createGain();
+        var osc = ctx.createOscillator();
+        var gain = ctx.createGain();
         osc.type = 'sine';
-        osc.frequency.setValueAtTime(notes[i], now + i * 0.09);
-        gain.gain.setValueAtTime(0.0001, now + i * 0.09);
-        gain.gain.exponentialRampToValueAtTime(0.045, now + i * 0.09 + 0.02);
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.09 + 0.28);
+        osc.frequency.setValueAtTime(notes[i], now + i * 0.095);
+        gain.gain.setValueAtTime(0.0001, now + i * 0.095);
+        gain.gain.linearRampToValueAtTime(0.048, now + i * 0.095 + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.095 + 0.34);
         osc.connect(gain);
-        gain.connect(audioCtx.destination);
-        osc.start(now + i * 0.09);
-        osc.stop(now + i * 0.09 + 0.3);
+        gain.connect(ctx.destination);
+        osc.start(now + i * 0.095);
+        osc.stop(now + i * 0.095 + 0.36);
       }
       return true;
     } catch (_e) {
@@ -923,17 +1104,148 @@
     return localAns;
   }
 
-  function speakMuseReplyV12113(text) {
-    if (uiState.voiceMuted || !text || typeof window.speechSynthesis === 'undefined') return;
+  var kanhaAudioElV12115 = null;
+  var kanhaLastVoiceMetaV12115 = null;
+  function stopKanhaVoiceV12115() {
+    if (kanhaAudioElV12115) {
+      try { kanhaAudioElV12115.pause(); } catch (_eP) {}
+      try { if (kanhaAudioElV12115._objUrl) URL.revokeObjectURL(kanhaAudioElV12115._objUrl); } catch (_eU) {}
+      kanhaAudioElV12115 = null;
+    }
+    setFocusFluteDuckV12115(false);
+    if (uiState.mood === 'speaking') setMood('idle');
+  }
+  function scrubForPrivacyV12115(rawText) {
+    var txt = String(rawText || '');
     try {
-      window.speechSynthesis.cancel();
-      var u = new SpeechSynthesisUtterance(String(text).replace(/\s+/g, ' ').slice(0, 320));
-      u.lang = uiState.voiceLang || 'en-IN';
-      u.rate = 1.04;
-      u.onstart = function () { setMood('speaking'); };
-      u.onend = function () { if (uiState.mood === 'speaking') setMood('idle'); };
-      window.speechSynthesis.speak(u);
-    } catch (_eSp) {}
+      if (window.SamyakPrivacyFirewallV12115 && typeof window.SamyakPrivacyFirewallV12115.scrubText === 'function') {
+        txt = window.SamyakPrivacyFirewallV12115.scrubText(txt);
+      }
+    } catch (_eSc) {}
+    return txt;
+  }
+  function speakMuseReplyV12113(text, moodOverride) {
+    if (uiState.voiceMuted || !text || typeof window.fetch !== 'function') return Promise.resolve(false);
+    var safeText = scrubForPrivacyV12115(text).replace(/\s+/g, ' ').trim().slice(0, 320);
+    if (!safeText) return Promise.resolve(false);
+    stopKanhaVoiceV12115();
+    var comp = getActiveCompanionV12115();
+    setMood('speaking');
+    setFocusFluteDuckV12115(true);
+    return window.fetch('/api/v12115/companion/speak', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        text: safeText,
+        companion: comp.id,
+        lang: uiState.voiceLang || 'en-IN',
+        mood: moodOverride || 'helpful'
+      })
+    }).then(function (resp) {
+      if (!resp || !resp.ok) throw new Error('TTS HTTP ' + (resp ? resp.status : 0));
+      kanhaLastVoiceMetaV12115 = {
+        provider: resp.headers && resp.headers.get ? (resp.headers.get('X-Samyak-TTS-Engine') || resp.headers.get('X-Samyak-TTS-Provider')) : '',
+        cache: resp.headers && resp.headers.get ? resp.headers.get('X-Samyak-TTS-Cache') : '',
+        companion: comp.id,
+        contentType: resp.headers && resp.headers.get ? resp.headers.get('Content-Type') : ''
+      };
+      return resp.blob();
+    }).then(function (blob) {
+      if (uiState.voiceMuted || !blob || !blob.size) {
+        setFocusFluteDuckV12115(false);
+        if (uiState.mood === 'speaking') setMood('idle');
+        return false;
+      }
+      var objUrl = URL.createObjectURL(blob);
+      var audio = new Audio(objUrl);
+      audio._objUrl = objUrl;
+      kanhaAudioElV12115 = audio;
+      var finish = function () {
+        if (kanhaAudioElV12115 === audio) kanhaAudioElV12115 = null;
+        try { URL.revokeObjectURL(objUrl); } catch (_eR) {}
+        setFocusFluteDuckV12115(false);
+        if (uiState.mood === 'speaking') setMood('idle');
+      };
+      audio.onended = finish;
+      audio.onerror = finish;
+      var p = audio.play();
+      if (p && typeof p.catch === 'function') p.catch(finish);
+      return true;
+    }).catch(function () {
+      setFocusFluteDuckV12115(false);
+      if (uiState.mood === 'speaking') setMood('idle');
+      playGentleChime('tap');
+      return false;
+    });
+  }
+  window.SamyakKanhaVoiceV12115 = {
+    speak: speakMuseReplyV12113,
+    stop: stopKanhaVoiceV12115,
+    getLastMeta: function () { return kanhaLastVoiceMetaV12115; }
+  };
+
+  // Opt-in Wake-Word Listener ("Kanha" / "Krishna" / "कान्हा" / "कृष्णा" + Hanuman / Ganesh)
+  var wakeRecV12115 = null;
+  function stopWakeWordListenerV12115() {
+    prefs.wakeWordEnabled = false;
+    if (wakeRecV12115) {
+      try { wakeRecV12115.onend = null; wakeRecV12115.stop(); } catch (_eW) {}
+      wakeRecV12115 = null;
+    }
+  }
+  function startWakeWordListenerV12115() {
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) return false;
+    stopWakeWordListenerV12115();
+    prefs.wakeWordEnabled = true;
+    try {
+      var rec = new SR();
+      rec.continuous = true;
+      rec.interimResults = false;
+      rec.lang = uiState.voiceLang || 'en-IN';
+      rec.onresult = function (ev) {
+        if (!prefs.wakeWordEnabled) return;
+        var last = ev.results && ev.results[ev.results.length - 1];
+        var spoken = last && last[0] ? String(last[0].transcript || '').trim() : '';
+        if (!spoken) return;
+        var low = spoken.toLowerCase();
+        var comp = getActiveCompanionV12115();
+        var allWords = [].concat(comp.wakeWords || [], ['kanha', 'krishna', 'कान्हा', 'कृष्णा']);
+        var matched = '';
+        for (var i = 0; i < allWords.length; i++) {
+          if (low.indexOf(allWords[i]) !== -1) { matched = allWords[i]; break; }
+        }
+        if (matched) {
+          playGentleChime('tap');
+          openDrawer('ask');
+          var idx = low.indexOf(matched);
+          var remainder = spoken.slice(idx + matched.length).replace(/^[,:\s!?-]+/, '').trim();
+          if (remainder.length >= 3) {
+            askMuse(remainder);
+          } else {
+            var inp = document.getElementById('smykMuse1080AskInput');
+            if (inp) inp.focus();
+            speakMuseReplyV12113('Haan ji! Boliye, ' + comp.shortName + ' sun raha hai!', 'helpful');
+          }
+        }
+      };
+      rec.onerror = function () {};
+      rec.onend = function () {
+        if (prefs.wakeWordEnabled && !document.hidden) {
+          setTimeout(function () {
+            if (prefs.wakeWordEnabled && wakeRecV12115 === rec) {
+              try { rec.start(); } catch (_eRe) {}
+            }
+          }, 800);
+        }
+      };
+      wakeRecV12115 = rec;
+      rec.start();
+      return true;
+    } catch (_eWs) {
+      prefs.wakeWordEnabled = false;
+      return false;
+    }
   }
 
   function startMuseVoiceInputV12113() {
@@ -990,7 +1302,7 @@
     var isHi = uiState.voiceLang === 'hi-IN';
     if (role.includes('cmd') || role.includes('admin')) {
       return [
-        { title: isHi ? '1. कार्यकारी पल्स और ब्रांच प्रदर्शन देखें' : '1. Review Executive Pulse & Brand-Owned (34)', steps: isHi ? 'Home → ⚡ Executive Pulse खोलें → 🏢 Brand-Owned (34) पर क्लिक करें' : 'Home → ⚡ Executive Pulse → Switch to 🏢 Brand-Owned (34)', tab: 'HOME', subTab: 'PULSE' },
+        { title: isHi ? '1. कार्यकारी पल्स और ब्रांच प्रदर्शन देखें' : '1. Review Executive Pulse & Branch Performance', steps: isHi ? 'Home → ⚡ Executive Pulse खोलें → ब्रांच प्रदर्शन देखें' : 'Home → ⚡ Executive Pulse → Review live branch collections & benchmarks', tab: 'HOME', subTab: 'PULSE' },
         { title: isHi ? '2. हेल्पडेस्क टिकट और SLA ट्रैक करें' : '2. Resolve Helpdesk Tickets & Overdue SLAs', steps: isHi ? 'Admin → 🎫 Tickets & Helpdesk खोलें → टिकट अपडेट करें' : 'Admin → 🎫 Tickets & Helpdesk → Update status or photo proof', tab: 'ADMIN', subTab: 'TICKETS_HELPDESK' },
         { title: isHi ? '3. सभी ब्रांच स्टेटस (Active/Closed) बदलें' : '3. Mark Branch Active / Closed / Reopened', steps: isHi ? 'Franchise → All Branches & Status स्टूडियो खोलें' : 'Franchise → All Branches & Status Studio → Toggle status', tab: 'FRANCHISE', subTab: 'PARTNER_360' },
         { title: isHi ? '4. लाइव शीट-PG ₹0.00 पैरिटी जाँचें' : '4. Verify 4-Table ₹0.00 Live Parity', steps: isHi ? 'Admin → ⚙️ System & Parity टैब देखें' : 'Admin → ⚙️ System & Parity → Check 0 Failed Outbox', tab: 'ADMIN', subTab: 'SYSTEM_PARITY' },
@@ -1528,9 +1840,9 @@
   function applySnapPosition(rootEl) {
     if (!rootEl) return;
     var isMobile = (window.innerWidth || 1440) <= 768;
-    // v12.1.11 Compact Corner Clearance (replacing v12.1.7 bottom: 80px lift): bottom 12px desktop / 74px mobile above Mobile Bottom Nav with >= 24px gap from 6:30 PM Wrap-Up & table ACTIONS!
-    var safeBottom = isMobile ? 74 : 12;
-    var safeSide = isMobile ? 10 : 14;
+    // v12.1.15: >= 24px clean margin from right edge, 6:30 PM Wrap-Up, Back-to-Top & Mobile Bottom Nav!
+    var safeBottom = isMobile ? 86 : 24;
+    var safeSide = isMobile ? 24 : 24;
     var corner = prefs.snapCorner || 'bottom-right';
     if (uiState.autoShiftedLeft && corner.indexOf('right') !== -1) {
       corner = corner.replace('right', 'left');
@@ -1667,17 +1979,35 @@
       '}\n' +
       '#smykMuse1080Root.is-mini-peek .smyk-muse1080-pod { width: 46px; height: 54px; }\n' +
       '#smykMuse1080Root.is-mini-peek .smyk-muse1080-svg { width: 44px; height: 44px; }\n' +
-      '/* v12.1.7: Plush 3D Muse WebP companion with 60fps floating bob, 3D hover tilt, dynamic ground shadow & "Ask Muse" micro-pill */\n' +
+      '/* v12.1.15: Pixar-3D Ask Kanha / Bal Hanuman / Bal Ganesh transparent cutouts with float, hover tilt, voice-wave aura & sparkle celebration */\n' +
       '.smyk-muse1080-pod {\n' +
-      '  position: relative; width: 78px; height: 92px; border-radius: 22px; border: none;\n' +
-      '  background: transparent; box-shadow: none; perspective: 420px;\n' +
+      '  position: relative; width: 86px; height: 102px; border-radius: 22px; border: none;\n' +
+      '  background: transparent; box-shadow: none; perspective: 460px;\n' +
       '  display: flex; flex-direction: column; align-items: center; justify-content: flex-end; cursor: grab; padding: 0;\n' +
       '  transition: transform 0.32s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.25s ease;\n' +
       '}\n' +
       '.smyk-muse1217-img-wrap {\n' +
-      '  position: relative; width: 68px; height: 68px; display: flex; align-items: center; justify-content: center;\n' +
+      '  position: relative; width: 76px; height: 76px; display: flex; align-items: center; justify-content: center;\n' +
       '  transform-style: preserve-3d; animation: smykMuseFloat1080 3.6s ease-in-out infinite; will-change: transform;\n' +
       '}\n' +
+      '.smyk-kanha12115-img {\n' +
+      '  width: 100%; height: 100%; object-fit: contain; pointer-events: none; display: block; background: transparent;\n' +
+      '  filter: drop-shadow(0 10px 18px rgba(109, 93, 251, 0.28)) drop-shadow(0 3px 6px rgba(15, 23, 42, 0.16));\n' +
+      '  transform: rotateY(var(--muse-tilt-y, 0deg)) rotateX(var(--muse-tilt-x, 0deg));\n' +
+      '  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), filter 0.24s ease;\n' +
+      '}\n' +
+      '.smyk-kanha-aura {\n' +
+      '  position: absolute; inset: -4px; border-radius: 50%; pointer-events: none; opacity: 0;\n' +
+      '  background: radial-gradient(circle, rgba(245,158,11,0.28) 0%, rgba(109,93,251,0.16) 55%, transparent 74%);\n' +
+      '  transition: opacity 0.25s ease;\n' +
+      '}\n' +
+      '#smykMuse1080Root.mood-speaking .smyk-kanha-aura, #smykMuse1080Root.mood-listening .smyk-kanha-aura, #smykMuse1080Root.mood-celebrate .smyk-kanha-aura {\n' +
+      '  opacity: 1; animation: smykMuseListenRipple 1.0s ease-in-out infinite;\n' +
+      '}\n' +
+      '#smykMuse1080Root.mood-celebrate .smyk-kanha12115-img { animation: smykMuseCelebrate1218 0.58s cubic-bezier(0.34, 1.56, 0.64, 1) 4; }\n' +
+      '.smyk-muse1080-pod:hover .smyk-kanha12115-img { animation: smykMuseWave1218 0.75s ease-in-out 1; transform: rotateY(-10deg) rotateX(6deg) scale(1.08); }\n' +
+      '.smyk-kanha-sparkle-burst { position: fixed; pointer-events: none; z-index: 9999; font-size: 18px; animation: smykKanhaBurst12115 1.15s ease-out forwards; }\n' +
+      '@keyframes smykKanhaBurst12115 { 0% { opacity: 1; transform: translate(0, 0) scale(0.7); } 100% { opacity: 0; transform: translate(var(--tx, 0px), var(--ty, -64px)) scale(1.35) rotate(24deg); } }\n' +
       '.smyk-muse1217-img {\n' +
       '  width: 66px; height: 66px; object-fit: contain; pointer-events: none; display: block; border-radius: 50%;\n' +
       '  filter: drop-shadow(0 10px 16px rgba(109, 93, 251, 0.24)) drop-shadow(0 3px 6px rgba(15, 23, 42, 0.14));\n' +
@@ -1878,16 +2208,62 @@
   }
 
   var celebrateTimer = null;
-  function triggerCelebrate(note) {
+  function spawnKanhaSparklesV12115() {
+    if (typeof document === 'undefined' || !document.body) return;
+    var rootEl = document.getElementById('smykMuse1080Root');
+    var rect = rootEl && rootEl.getBoundingClientRect ? rootEl.getBoundingClientRect() : { left: (window.innerWidth || 1200) - 90, top: (window.innerHeight || 720) - 110, width: 80, height: 80 };
+    var cx = rect.left + rect.width / 2;
+    var cy = rect.top + rect.height / 2;
+    var glyphs = ['✨', '🌟', '🦚', '🎉', '✨', '💛'];
+    for (var i = 0; i < glyphs.length; i++) {
+      var sp = document.createElement('span');
+      sp.className = 'smyk-kanha-sparkle-burst';
+      sp.textContent = glyphs[i];
+      var ang = (-Math.PI * 0.95) + (i / (glyphs.length - 1)) * (Math.PI * 0.9);
+      var dist = 54 + Math.random() * 38;
+      sp.style.left = Math.round(cx) + 'px';
+      sp.style.top = Math.round(cy) + 'px';
+      if (sp.style && typeof sp.style.setProperty === 'function') {
+        sp.style.setProperty('--tx', Math.round(Math.cos(ang) * dist) + 'px');
+        sp.style.setProperty('--ty', Math.round(Math.sin(ang) * dist - 14) + 'px');
+      }
+      document.body.appendChild(sp);
+      setTimeout((function (node) { return function () { if (node && node.parentNode) node.parentNode.removeChild(node); }; })(sp), 1200);
+    }
+  }
+  function triggerCelebrate(note, opts) {
+    var comp = getActiveCompanionV12115();
+    var cheers = comp.cheers || ['Waah! Ek aur kaam poora! ✨'];
+    var defaultCheer = cheers[Math.floor(Math.random() * cheers.length)];
+    var safeNote = scrubForPrivacyV12115(note || defaultCheer);
     setMood('celebrate');
     playGentleChime('celebrate');
+    spawnKanhaSparklesV12115();
     var pill = document.getElementById('smykMuse1080Pill');
-    if (pill && note) pill.textContent = '🎉 ' + note;
+    if (pill) {
+      pill.textContent = '🎉 ' + safeNote;
+      pill.style.opacity = '1';
+      pill.style.visibility = 'visible';
+    }
+    if (opts && opts.speak && !uiState.voiceMuted && prefs.mode !== 'Quiet') {
+      speakMuseReplyV12113(safeNote, 'celebrate');
+    }
     if (celebrateTimer) clearTimeout(celebrateTimer);
     celebrateTimer = setTimeout(function () {
+      if (pill) { pill.style.opacity = ''; pill.style.visibility = ''; }
       setMood(observer.errors.length > 0 ? 'error_empathy' : 'idle');
-    }, 3200);
+    }, 3400);
   }
+  function triggerKanhaWinCelebrationV12115(payload) {
+    var info = payload && typeof payload === 'object' ? payload : { label: String(payload || '') };
+    var comp = getActiveCompanionV12115();
+    var cheers = comp.cheers || ['Waah! Shabash! ✨'];
+    var baseCheer = cheers[Math.floor(Math.random() * cheers.length)];
+    var text = info.label ? (baseCheer + ' (' + String(info.label).slice(0, 60) + ')') : baseCheer;
+    triggerCelebrate(text, { speak: Boolean(info.speak) });
+    return { celebrated: true, companion: comp.id, message: scrubForPrivacyV12115(text) };
+  }
+  window.triggerKanhaWinCelebrationV12115 = triggerKanhaWinCelebrationV12115;
 
   function updateErrorBadgeUi() {
     var dot = document.getElementById('smykMuse1080ErrDot');
@@ -1901,38 +2277,46 @@
   }
 
   function buildPlushMuse3dHtml(sizePx, showAskPill, idPrefix) {
-    var sz = Number(sizePx || 64);
+    var sz = Number(sizePx || 74);
+    var comp = getActiveCompanionV12115();
     var sk = SKINS[prefs.skin] || SKINS.mochi_cloud;
+    var imgId = showAskPill ? 'smykKanha3dImg' : 'smykKanha3dHeroImg';
     return (
-      '<span class="smyk-muse1217-img-wrap" data-muse-living="1" data-muse-skin="' + sk.id + '" data-legacy-poster="' + LEGACY_MUSE_POSTER_URL + '" style="width:' + sz + 'px;height:' + sz + 'px;">' +
-        buildMascotSvg(sz, idPrefix || (showAskPill ? 'pod' : 'hero')) +
+      '<span class="smyk-muse1217-img-wrap" data-muse-living="1" data-muse-skin="' + sk.id + '" data-companion-id="' + comp.id + '" style="width:' + sz + 'px;height:' + sz + 'px;">' +
+        '<span class="smyk-kanha-aura smyk-muse-wave-arm" aria-hidden="true"></span>' +
+        '<img id="' + imgId + '" class="smyk-kanha12115-img" src="' + comp.img + '" alt="' + escHtml(comp.name) + '" width="' + sz + '" height="' + sz + '" decoding="async" />' +
       '</span>' +
       '<span class="smyk-muse1217-shadow"></span>' +
-      (showAskPill ? '<span class="smyk-muse1217-ask-pill">' + sk.emoji + ' Ask Muse</span>' : '')
+      (showAskPill ? '<span class="smyk-muse1217-ask-pill" style="background:linear-gradient(135deg,' + comp.accent + ',#4F46E5);">' + escHtml(comp.askLabel) + '</span>' : '')
     );
   }
 
   function refreshMascotVisual() {
+    var comp = getActiveCompanionV12115();
     var slot = document.getElementById('smykMuse1080SvgSlot');
-    if (slot) slot.innerHTML = buildPlushMuse3dHtml(64, true, 'pod');
+    if (slot) slot.innerHTML = buildPlushMuse3dHtml(74, true, 'pod');
     var portraitSlot = document.getElementById('smykMuse1080PortraitSvg');
     if (portraitSlot) portraitSlot.innerHTML = buildPlushMuse3dHtml(128, false, 'hero');
+    var pod = document.getElementById('smykMuse1080Pod');
+    if (pod) pod.setAttribute('aria-label', 'Open ' + comp.name + ' Companion (Alt+K)');
     var act = IDLE_ACTIVITIES[uiState.activityIdx % IDLE_ACTIVITIES.length];
     var moodLabels = {
-      idle: act.icon + ' ' + act.label,
+      idle: comp.emoji + ' ' + act.label,
       listening: '👂 Listening closely...',
       thinking: '💭 Thinking through your screen...',
-      speaking: '✨ Sharing answer',
+      speaking: '✨ ' + comp.shortName + ' speaking...',
       error_empathy: '🩺 Error Doctor ready',
-      celebrate: '🎉 Woohoo! Task completed!'
+      celebrate: '🎉 Waah! Task completed!'
     };
     var moodBadge = document.getElementById('smykMuse1080PortraitMood');
     if (moodBadge) moodBadge.textContent = moodLabels[uiState.mood] || moodLabels.idle;
+    var pName = document.getElementById('smykMuse1080PortraitName');
+    if (pName) pName.textContent = comp.emoji + ' ' + comp.name;
     var pill = document.getElementById('smykMuse1080Pill');
     if (pill && uiState.mood !== 'celebrate') {
       if (uiState.mood === 'error_empathy') pill.textContent = '🩺 Error Doctor ready';
-      else if (prefs.mode === 'Quiet') pill.textContent = '🌙 ' + prefs.nickname;
-      else pill.textContent = act.icon + ' ' + prefs.nickname;
+      else if (prefs.mode === 'Quiet') pill.textContent = '🌙 ' + comp.name;
+      else pill.textContent = comp.askLabel + ' (Alt+K)';
     }
   }
 
@@ -1942,8 +2326,8 @@
     var titleEl = document.getElementById('smykMuse1080DrawerTitle');
     if (!body) return;
     if (titleEl) {
-      var sk = SKINS[prefs.skin] || SKINS.mochi_cloud;
-      titleEl.textContent = sk.emoji + ' ' + prefs.nickname + ' · ' + sk.label;
+      var compHdr = getActiveCompanionV12115();
+      titleEl.textContent = compHdr.askLabel + ' · ' + compHdr.name;
     }
 
     var tabBtns = document.querySelectorAll('#smykMuseDrawerV1080 .smyk-muse1080-tab');
@@ -1965,7 +2349,8 @@
         '</div>';
 
       if (uiState.messages.length === 0) {
-        html += '<div class="smyk-muse1080-msg muse"><strong>Hi! I\'m ' + escHtml(prefs.nickname) + ' ✨</strong>\nActive screen: <b>' + escHtml(snap.activeTab) + '</b> · Errors spotted: <b>' + snap.errorCount + '</b>.\nTap 🎤 Speak or ask anything (e.g. an Enrollment ID, Due Fee rule, or Branch Status)!</div>';
+        var compMsg = getActiveCompanionV12115();
+        html += '<div class="smyk-muse1080-msg muse"><strong>Namaste! I\'m ' + escHtml(compMsg.name) + ' ' + compMsg.emoji + '</strong>\nActive screen: <b>' + escHtml(snap.activeTab) + '</b> · Errors spotted: <b>' + snap.errorCount + '</b>.\nTap 🎤 Speak, press <b>Alt+K</b>, or ask anything (Enrollment ID, Due Fee rule, or Branch Status)!</div>';
       } else {
         for (var m = 0; m < uiState.messages.length; m++) {
           var msg = uiState.messages[m];
@@ -2011,9 +2396,13 @@
       var spBtn = document.getElementById('smykMuseVoiceMicBtn');
       var lgBtn = document.getElementById('smykMuseVoiceLangBtn');
       var mtBtn = document.getElementById('smykMuseVoiceMuteBtn');
+      var flBtn = document.getElementById('smykKanhaFluteBtn');
+      var wkBtn = document.getElementById('smykKanhaWakeBtn');
       if (spBtn) spBtn.textContent = uiState.voiceListening ? '🔴 Listening...' : '🎤 Speak';
       if (lgBtn) lgBtn.textContent = uiState.voiceLang === 'hi-IN' ? '🇮🇳 हिंदी' : '🇬🇧 EN';
       if (mtBtn) mtBtn.textContent = uiState.voiceMuted ? '🔇 Muted' : '🔊 Voice';
+      if (flBtn) flBtn.textContent = fluteState.playing ? '🪈 Flute ON' : '🪈 Focus Flute';
+      if (wkBtn) wkBtn.textContent = prefs.wakeWordEnabled ? '👂 Wake ON' : '👂 Wake Word';
       return;
     }
 
@@ -2101,9 +2490,38 @@
       return;
     }
 
-    // Customize tab
+    // Companions & Audio tab (v12.1.15: Pixar-3D Trio + Focus Flute + Wake-Word + legacy Skins)
+    var compKeys = ['kanha', 'hanuman', 'ganesh'];
     var ch =
-      '<div style="font-weight:800;">🎨 Companion Skin</div>' +
+      '<div style="font-weight:800;">✨ Choose Your 3D Companion</div>' +
+      '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;">';
+    for (var ci = 0; ci < compKeys.length; ci++) {
+      var co = COMPANIONS_V12115[compKeys[ci]];
+      var isSel = prefs.companion === co.id;
+      ch +=
+        '<button type="button" class="smyk-muse1080-skin-card ' + (isSel ? 'active' : '') + '" data-pick-companion="' + co.id + '" style="display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;padding:8px 6px;">' +
+          '<img src="' + co.img + '" alt="' + escHtml(co.name) + '" width="56" height="56" loading="lazy" decoding="async" style="width:56px;height:56px;object-fit:contain;background:transparent;" />' +
+          '<div style="font-weight:800;font-size:11.5px;line-height:1.2;">' + co.emoji + ' ' + escHtml(co.shortName) + '</div>' +
+          '<div style="font-size:10px;opacity:0.75;">' + (isSel ? 'Active' : 'Select') + '</div>' +
+        '</button>';
+    }
+    ch += '</div>' +
+      '<div style="padding:10px;border:1px solid #E2DFD9;border-radius:12px;display:flex;flex-direction:column;gap:8px;">' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
+          '<span style="font-weight:800;font-size:12.5px;">🪈 Peaceful Focus Flute (Raga)</span>' +
+          '<button type="button" id="smykKanhaFluteTabToggle" class="smyk-muse1080-cta ' + (fluteState.playing ? '' : 'soft') + '">' + (fluteState.playing ? 'Playing · Pause' : '▶ Play Bansuri') + '</button>' +
+        '</div>' +
+        '<div style="display:flex;align-items:center;gap:8px;font-size:11.5px;">' +
+          '<button type="button" class="smyk-muse1080-chip" data-pick-raga="bhupali" style="' + (prefs.fluteRaga !== 'yaman' ? 'border-color:#6D5DFB;color:#6D5DFB;font-weight:800;' : '') + '">Raga Bhupali</button>' +
+          '<button type="button" class="smyk-muse1080-chip" data-pick-raga="yaman" style="' + (prefs.fluteRaga === 'yaman' ? 'border-color:#6D5DFB;color:#6D5DFB;font-weight:800;' : '') + '">Raga Yaman</button>' +
+          '<input type="range" id="smykKanhaFluteVol" min="5" max="100" value="' + Math.round((prefs.fluteVolume != null ? prefs.fluteVolume : 0.32) * 100) + '" style="flex:1;accent-color:#6D5DFB;" aria-label="Focus Flute Volume" />' +
+        '</div>' +
+      '</div>' +
+      '<label style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;border:1px solid #E2DFD9;border-radius:10px;cursor:pointer;">' +
+        '<span style="font-weight:700;font-size:12px;">👂 Hands-Free Wake Word ("Kanha" / "कान्हा")</span>' +
+        '<input type="checkbox" id="smykKanhaWakeToggle" ' + (prefs.wakeWordEnabled ? 'checked' : '') + ' style="width:18px;height:18px;accent-color:#6D5DFB;"/>' +
+      '</label>' +
+      '<div style="font-weight:800;margin-top:2px;">🎨 Accent Theme Skins</div>' +
       '<div class="smyk-muse1080-skin-grid">';
     var skinKeys = Object.keys(SKINS);
     for (var s = 0; s < skinKeys.length; s++) {
@@ -2127,7 +2545,7 @@
         '<button type="button" id="smykMuseNickSave" class="smyk-muse1080-cta">Save</button>' +
       '</div>' +
       '<label style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;border:1px solid #E2DFD9;border-radius:10px;cursor:pointer;">' +
-        '<span style="font-weight:700;">🎵 Gentle Web Audio Chimes</span>' +
+        '<span style="font-weight:700;">🎵 Gentle Bansuri Chimes</span>' +
         '<input type="checkbox" id="smykMuseChimeToggle" ' + (prefs.chimesEnabled ? 'checked' : '') + ' style="width:18px;height:18px;accent-color:#6D5DFB;"/>' +
       '</label>' +
       '<button type="button" id="smykMuseResetSnap" class="smyk-muse1080-cta soft">📌 Reset Snap Position (Bottom-Right)</button>';
@@ -2186,28 +2604,30 @@
       '<div id="smykMuse1080PortraitStage" class="smyk-muse1080-portrait-stage">' +
         '<div id="smykMuse1080PortraitSvg" style="width:128px;height:128px;flex-shrink:0;display:flex;align-items:center;justify-content:center;"></div>' +
         '<div class="smyk-muse1080-portrait-meta">' +
-          '<div style="font-weight:800;font-size:13.5px;">' + escHtml(prefs.nickname) + '</div>' +
-          '<div style="font-size:11.5px;opacity:0.78;">Unified 3D Portal Guide &amp; Live Diagnostics</div>' +
-          '<div id="smykMuse1080PortraitMood" class="smyk-muse1080-mood-pill">☕ Ready to help</div>' +
+          '<div id="smykMuse1080PortraitName" style="font-weight:800;font-size:13.5px;">' + escHtml(getActiveCompanionV12115().emoji + ' ' + getActiveCompanionV12115().name) + '</div>' +
+          '<div style="font-size:11.5px;opacity:0.78;">Playful 3D Portal Guide · Gemini Child Voice · Focus Flute</div>' +
+          '<div id="smykMuse1080PortraitMood" class="smyk-muse1080-mood-pill">🦚 Ready to help</div>' +
         '</div>' +
       '</div>' +
       '<div id="smykMuseVoiceBarV12113" class="smyk-muse-voice-bar">' +
         '<button type="button" id="smykMuseVoiceMicBtn" class="smyk-muse1080-cta">🎤 Speak</button>' +
         '<button type="button" id="smykMuseVoiceLangBtn" class="smyk-muse1080-cta soft">🇬🇧 EN</button>' +
         '<button type="button" id="smykMuseVoiceMuteBtn" class="smyk-muse1080-cta soft">🔊 Voice</button>' +
+        '<button type="button" id="smykKanhaFluteBtn" class="smyk-muse1080-cta soft" title="Toggle Peaceful Focus Flute (Raga Bansuri)">🪈 Focus Flute</button>' +
+        '<button type="button" id="smykKanhaWakeBtn" class="smyk-muse1080-cta soft" title="Toggle Hands-Free Wake Word (Kanha/कान्हा)">👂 Wake Word</button>' +
         '<button type="button" class="smyk-muse1080-cta soft" data-bridge="howto">🧭 How To</button>' +
         '<button type="button" class="smyk-muse1080-cta soft" data-bridge="voice_issue">🎙️ Voice Issue</button>' +
       '</div>' +
       '<div id="smykMuse1080DrawerBody" class="smyk-muse1080-body"></div>' +
       '<form id="smykMuse1080DrawerFoot" class="smyk-muse1080-foot">' +
-        '<input id="smykMuse1080AskInput" class="smyk-muse1080-in" placeholder="Ask or enter Enrollment ID (e.g. 2604-21674)..." autocomplete="off" />' +
+        '<input id="smykMuse1080AskInput" class="smyk-muse1080-in" placeholder="Ask Kanha or enter Enrollment ID (e.g. 2604-21674)..." autocomplete="off" />' +
         '<button type="submit" class="smyk-muse1080-cta">Send</button>' +
       '</form>' +
       '<div id="smykMuseBottomTabBarV12113" class="smyk-muse1080-tabs" data-muse-bottom-tabs="1">' +
         '<button type="button" class="smyk-muse1080-tab active" data-dtab="ask">🎤 Ask &amp; Voice</button>' +
         '<button type="button" class="smyk-muse1080-tab" data-dtab="guides">🧭 Guides 1-2-3</button>' +
         '<button type="button" class="smyk-muse1080-tab" data-dtab="today">📅 Today</button>' +
-        '<button type="button" class="smyk-muse1080-tab" data-dtab="customize">🎨 Skins</button>' +
+        '<button type="button" class="smyk-muse1080-tab" data-dtab="customize">🎨 Companions</button>' +
       '</div>';
     document.body.appendChild(drawer);
 
@@ -2276,7 +2696,44 @@
       }
       if (target.id === 'smykMuseVoiceMuteBtn') {
         uiState.voiceMuted = !uiState.voiceMuted;
-        if (uiState.voiceMuted && window.speechSynthesis) try { window.speechSynthesis.cancel(); } catch (_e) {}
+        if (uiState.voiceMuted) stopKanhaVoiceV12115();
+        updateFluteMasterGainV12115();
+        renderDrawerBody();
+        return;
+      }
+      if (target.id === 'smykKanhaFluteBtn' || target.id === 'smykKanhaFluteTabToggle') {
+        if (fluteState.playing) {
+          stopFocusFluteV12115();
+          prefs.fluteEnabled = false;
+        } else {
+          startFocusFluteV12115();
+        }
+        persistPrefs();
+        renderDrawerBody();
+        return;
+      }
+      if (target.id === 'smykKanhaWakeBtn' || target.id === 'smykKanhaWakeToggle') {
+        if (prefs.wakeWordEnabled) stopWakeWordListenerV12115();
+        else startWakeWordListenerV12115();
+        persistPrefs();
+        renderDrawerBody();
+        return;
+      }
+      if (target.hasAttribute('data-pick-companion')) {
+        var cid = target.getAttribute('data-pick-companion');
+        if (COMPANIONS_V12115[cid]) {
+          prefs.companion = cid;
+          prefs.nickname = COMPANIONS_V12115[cid].name;
+          try { if (window.localStorage) window.localStorage.setItem(COMPANION_KEY_V12115, cid); } catch (_eLs) {}
+          persistPrefs();
+          playGentleChime('celebrate');
+          renderDrawerBody();
+        }
+        return;
+      }
+      if (target.hasAttribute('data-pick-raga')) {
+        prefs.fluteRaga = target.getAttribute('data-pick-raga') === 'yaman' ? 'yaman' : 'bhupali';
+        persistPrefs();
         renderDrawerBody();
         return;
       }
@@ -2409,6 +2866,14 @@
       }
     });
 
+    drawer.addEventListener('input', function (ev) {
+      if (ev.target && ev.target.id === 'smykKanhaFluteVol') {
+        prefs.fluteVolume = Math.max(0.05, Math.min(1, Number(ev.target.value || 32) / 100));
+        updateFluteMasterGainV12115();
+        safeStorageSet(PREFS_KEY, prefs);
+      }
+    });
+
     document.getElementById('smykMuse1080DrawerFoot').addEventListener('submit', function (ev) {
       ev.preventDefault();
       var inp = document.getElementById('smykMuse1080AskInput');
@@ -2455,8 +2920,23 @@
         });
       }, { passive: true });
       window.addEventListener('resize', avoidOverlapV1080, { passive: true });
-      window.addEventListener('samyak:form-submitted', function () { triggerCelebrate('Form saved! Great job!'); });
-      window.addEventListener('samyak:task-done', function () { triggerCelebrate('Task completed!'); });
+      window.addEventListener('samyak:form-submitted', function () { triggerKanhaWinCelebrationV12115({ label: 'Form saved!' }); });
+      window.addEventListener('samyak:task-done', function () { triggerKanhaWinCelebrationV12115({ label: 'Task completed!' }); });
+      window.addEventListener('samyak:fee-saved', function () { triggerKanhaWinCelebrationV12115({ label: 'Fee receipt logged!' }); });
+      window.addEventListener('samyak:admission-saved', function () { triggerKanhaWinCelebrationV12115({ label: 'New admission confirmed!' }); });
+      window.addEventListener('samyak:cert-issued', function () { triggerKanhaWinCelebrationV12115({ label: 'Certificate issued!' }); });
+      window.addEventListener('samyak:ticket-resolved', function () { triggerKanhaWinCelebrationV12115({ label: 'Ticket resolved!' }); });
+      window.addEventListener('keydown', function (ev) {
+        if (ev && ev.altKey && !ev.ctrlKey && !ev.metaKey && String(ev.key || '').toLowerCase() === 'k') {
+          ev.preventDefault();
+          openDrawer('ask');
+          var inp = document.getElementById('smykMuse1080AskInput');
+          if (inp) inp.focus();
+        }
+      });
+      document.addEventListener('visibilitychange', function () {
+        updateFluteMasterGainV12115();
+      });
     }
 
     // Visibility-aware natural randomized blink (3.5–5.5s) via CSS class (zero DOM flicker!)
@@ -2506,13 +2986,45 @@
     updateErrorBadgeUi();
   }
 
-  // Public API for programmatic testing, Gate 93 & cross-module triggers
+  // Public API for programmatic testing, Gate 93, Gate 132, Gate 134 & cross-module triggers
+  window.SamyakFocusFluteV12115 = {
+    start: startFocusFluteV12115,
+    stop: stopFocusFluteV12115,
+    isPlaying: function () { return Boolean(fluteState.playing); },
+    setRaga: function (r) { prefs.fluteRaga = r === 'yaman' ? 'yaman' : 'bhupali'; persistPrefs(); return prefs.fluteRaga; },
+    setVolume: function (v) { prefs.fluteVolume = Math.max(0.05, Math.min(1, Number(v || 0.32))); updateFluteMasterGainV12115(); persistPrefs(); return prefs.fluteVolume; }
+  };
   window.SamyakMuseV1080 = {
-    version: 'v12.1.0',
+    version: 'v12.1.15',
+    companions: Object.keys(COMPANIONS_V12115),
     skins: Object.keys(SKINS),
     activities: IDLE_ACTIVITIES.map(function (a) { return a.id; }),
     buildMascotSvg: buildMascotSvg,
     getPrefs: function () { return Object.assign({}, prefs); },
+    getCompanion: function () { return Object.assign({}, getActiveCompanionV12115()); },
+    setCompanion: function (compId) {
+      if (!COMPANIONS_V12115[compId]) return false;
+      prefs.companion = compId;
+      prefs.nickname = COMPANIONS_V12115[compId].name;
+      try { if (window.localStorage) window.localStorage.setItem(COMPANION_KEY_V12115, compId); } catch (_eLs) {}
+      persistPrefs();
+      if (uiState.drawerOpen) renderDrawerBody();
+      return true;
+    },
+    toggleFocusFlute: function () {
+      if (fluteState.playing) { stopFocusFluteV12115(); prefs.fluteEnabled = false; }
+      else startFocusFluteV12115();
+      persistPrefs();
+      return fluteState.playing;
+    },
+    toggleWakeWord: function () {
+      if (prefs.wakeWordEnabled) stopWakeWordListenerV12115();
+      else startWakeWordListenerV12115();
+      persistPrefs();
+      return prefs.wakeWordEnabled;
+    },
+    triggerWinCelebration: triggerKanhaWinCelebrationV12115,
+    speak: speakMuseReplyV12113,
     setSkin: function (skinId) {
       if (!SKINS[skinId]) return false;
       prefs.skin = skinId;

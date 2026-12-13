@@ -27,7 +27,7 @@ const APPLE_OS_PATH = path.join(ROOT, 'portal', 'public', 'portal-cdn', 'v260', 
   // 120.1 Strict Brand-Owned Classifier (Zero Arpita/Mamta JV or Delhi/Indore Franchise Leakage)
   assert.strictEqual(truthV1212.CANONICAL_DEC26_BRAND_OWNED_HUBS_V1212.length, 27, 'Canonical 27 active Brand-Owned hubs must be defined');
   const sumBmk27 = truthV1212.CANONICAL_DEC26_BRAND_OWNED_HUBS_V1212.reduce((s, h) => s + h.monthlyBenchmarkRs, 0);
-  assert.strictEqual(sumBmk27, 6417688, 'Official Dec-26 capped 27-hub benchmark must equal ₹64,17,688');
+  assert.strictEqual(sumBmk27, 8220000, 'Official Dec-26 27-hub benchmark must equal ₹82,20,000');
   for (const h of truthV1212.CANONICAL_DEC26_BRAND_OWNED_HUBS_V1212) {
     assert.strictEqual(truthV1212.isCanonicalBrandOwnedBranchV1212(h.branch), true, `${h.branch} must be Brand-Owned`);
   }
@@ -151,11 +151,12 @@ const APPLE_OS_PATH = path.join(ROOT, 'portal', 'public', 'portal-cdn', 'v260', 
   assert.strictEqual(bo.collectedRs, pgTruth.brandOwned.collectedRs, 'BO collectedRs MUST match raw PG SUM() to ₹0');
   assert.strictEqual(bo.admCount, pgTruth.brandOwned.admCount, 'BO admCount MUST match raw PG COUNT() to 0');
   assert.strictEqual(bo.dueCount, pgTruth.brandOwned.dueCount, 'BO dueCount MUST match raw PG COUNT() to 0');
-  assert.strictEqual(bo.centersCount, pgTruth.brandOwned.centersCount, 'BO centersCount MUST match active canonical centers (27 + HQ = 28)');
-  assert.strictEqual(bo.centersCount, 28, 'Corporate Office MTD activity must dynamically expand count from 27 to 28');
-  assert.strictEqual(bo.collectedRs, bo.hubs27.reduce((s, h) => s + h.mtdCollectedRs, 0), 'BO card header MUST equal exact SUM of listed hubs');
-  assert.strictEqual(bo.monthlyBenchmarkRs, 6417688, 'BO Monthly Bmk MUST match official Dec-26 capped ₹64,17,688');
-  assert.strictEqual(bo.incentivePoolRs, 1963, 'BO Bonus Pool MUST equal official 10% full-month surplus (Muhana ₹1,963 only!)');
+  assert.strictEqual(bo.centersCount, pgTruth.brandOwned.centersCount, 'BO centersCount MUST match active canonical centers (strictly 27)');
+  assert.strictEqual(bo.centersCount, 27, 'Active Brand-Owned count must stay strictly 27 (Corporate Office tracked separately)');
+  assert.strictEqual(bo.collectedRs, bo.hubs27.reduce((s, h) => s + h.mtdCollectedRs, 0), 'BO card header MUST equal exact SUM of listed 27 hubs');
+  assert.strictEqual(bo.monthlyBenchmarkRs, 8220000, 'BO Monthly Bmk MUST match official Dec-26 ₹82,20,000');
+  const expectedMuhanaInc = truthV1212.computeProRataIncentiveRsV12115(169625, 225000, ist.dayOfMonth / ist.daysInMonth);
+  assert.strictEqual(bo.incentivePoolRs, expectedMuhanaInc, `BO Pro-Rata Bonus Pool MUST equal exact ₹${expectedMuhanaInc}`);
   assert.strictEqual(fr.collectedRs, pgTruth.franchise.collectedRs, 'Franchise collectedRs MUST match raw PG SUM() to ₹0');
   assert.strictEqual(fr.admCount, pgTruth.franchise.admCount, 'Franchise admCount MUST match raw PG COUNT() to 0');
   assert.strictEqual(fr.dueCount, pgTruth.franchise.dueCount, 'Franchise dueCount MUST match raw PG COUNT() to 0');
@@ -170,7 +171,7 @@ const APPLE_OS_PATH = path.join(ROOT, 'portal', 'public', 'portal-cdn', 'v260', 
   assert.ok(!appleOs.includes('🏢 COMPANY BRAND-OWNED (27 CENTERS)'), 'Hardcoded (27 CENTERS) label must be replaced with dynamic count');
   assert.ok(!appleOs.includes('Monthly Bmk: <strong>₹82,00,000</strong>'), 'Hardcoded ₹82,00,000 Monthly Bmk must be replaced with dynamic bo.monthlyBenchmarkRs');
   assert.ok(!appleOs.includes('Number(rating || 4.6)'), 'starBadge must NOT default null ratings to fake 4.6★');
-  assert.ok(appleOs.includes('★ —'), 'starBadge must render honest muted ★ — when rating is unverified');
+  assert.ok(!appleOs.includes("★ —</span>"), 'starBadge must hide empty ★ — pill when rating is unverified');
   console.log('  [PASS] 120.4 Honest Unverified ★ Ratings & Dynamic Frontend Card Labels Verified');
 
   console.log('\nALL 4 GATE 120 (v12.1.2 ₹0-TOLERANCE DASHBOARD DATA-TRUTH PARITY) CHECKS PASSED!\n');

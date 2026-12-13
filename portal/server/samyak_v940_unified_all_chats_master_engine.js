@@ -830,6 +830,8 @@ function mountV940PreMiddlewares(app, deps) {
                 const alertItem = {
                   id: 'AUDIT-SS-RECEIPTS-FORMS-V940',
                   type: 'CRITICAL_FORENSIC_AUDIT',
+                  category: 'FORENSIC_AUDIT',
+                  categoryLabel: 'Forensic Audit',
                   priority: 'CRITICAL',
                   title: `🛡️ CMD Forensic Audit: ${openCnt} Historical SS, Receipt & Form Incidents Assigned to Shankar & Shamshad Alam`,
                   subtitle: `Verify SAMYAK payee, amount mismatches, personal-number modes & missing receipt/form scans (/api/v940/audit/historical-ss-receipts-forms)`,

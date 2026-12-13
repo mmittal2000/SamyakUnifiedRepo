@@ -123,6 +123,7 @@ const samyakV1212Truth = require('./samyak_v1212_brand_owned_truth_helper');
 const samyakV1213CommsTasks = require('./samyak_v1213_comms_tasks_bridge_engine');
 const samyakV1214Mobile = require('./samyak_v1214_mobile_app_attendance_engine');
 const samyakV1215CertHisab = require('./samyak_v1215_cert_forms_settlement_hisab_engine');
+const samyakV12115PrivacyKanha = require('./samyak_v12115_privacy_firewall_and_kanha_engine');
 const samyakV1218SsotSync = require('./samyak_v1218_canonical_ssot_sync_engine');
 const samyakV1218GrowthTasks = require('./samyak_v1218_growth_tasks_indexnow_engine');
 const samyakV1219Helpdesk = require('./samyak_v1219_helpdesk_ticketing_engine');
@@ -832,6 +833,7 @@ samyakV1044Parity.mountSamyakV1044Routes(app, { getPool: () => pool, samyakV700,
   samyakV1013ZeroDrift.mountSamyakV1013Routes(app, { getPool: () => pool, samyakV700, samyakV735, v760Engine: samyakV760, samyakV790, samyakV800, samyakV880, samyakV950, samyakV1001SyncLock });
 samyakV880.mountV880PrePolicyGuards(app);
 samyakV880.mountV880Routes(app, { getPool: () => pool, samyakV700, samyakV735, v760Engine: samyakV760, samyakV800 });
+samyakV12115PrivacyKanha.mountV12115PrivacyFirewallAndKanhaRoutes(app, { samyakV700 });
 samyakV700.mountV700Routes(app, () => pool);
 samyakV812Gbp.mountV812GbpRoutes(app, samyakV700);
 samyakV760.mountV760Routes(app, () => pool, { v700Api: samyakV700, v735Api: samyakV735 });

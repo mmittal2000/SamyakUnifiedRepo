@@ -984,21 +984,128 @@
     updateVisibility();
   }
 
+  // ---------------------------------------------------------------------------
+  // 7. v12.1.15 (Gate 134) — Two Hard Frontend Privacy Firewalls (UI + View As)
+  //    Firewall 1: HO-Only Terminology (no Brand-Owned / Partner / Arpita / JV
+  //                outside real CMD, Admins, HR, HO/Corporate Office, or in View As)
+  //    Firewall 2: CMD-Only Branch Counts (no 27/28/34/93/160/(160)/74/93 outside
+  //                real CMD NOT in View As)
+  // ---------------------------------------------------------------------------
+  function getPrivacyFlagsUiV12115() {
+    const st = window.STATE || {};
+    const v = (st.bootstrap && st.bootstrap.viewer) || st.viewer || {};
+    const realEm = cleanStr(st.realEmail || v.realEmail || localStorage.getItem('smyk733_real_auth_email') || st.email || '').toLowerCase();
+    const effEm = cleanStr(st.previewEmail || st.email || v.email || realEm).toLowerCase();
+    const vaRole = cleanStr(st.viewAsRole || (window.__SAMYAK_VIEW_AS__ && window.__SAMYAK_VIEW_AS__.role) || '');
+    const isViewAs = Boolean(
+      v.isPreviewingRole ||
+      (vaRole && !/^(cmd|owner|superadmin|mm_owner)$/i.test(vaRole)) ||
+      (realEm && effEm && realEm !== effEm)
+    );
+    const isRealCmdNotViewAs = Boolean(!isViewAs && realEm === 'mmittal2000@gmail.com' && (!effEm || effEm === 'mmittal2000@gmail.com'));
+    const roleLow = cleanStr(v.role || vaRole || '').toLowerCase();
+    const brs = Array.isArray(v.allowedBranches) ? v.allowedBranches : [];
+    const isHoBr = brs.some((b) => /corporate\s*office|head\s*office|\bho\b/i.test(String(b || '')));
+    const isHoTermAllowed = Boolean(
+      isRealCmdNotViewAs ||
+      (!isViewAs && (v.isSubAdmin || v.isHr || v.isHrHead || v.isAccounts || v.isAudit || /\b(sub[\s-]?admin|admin|hr|corporate\s*office|head\s*office)\b/i.test(roleLow) || isHoBr))
+    );
+    const isBranchCountsAllowed = isRealCmdNotViewAs;
+    return { isViewAs, isRealCmdNotViewAs, isHoTermAllowed, isBranchCountsAllowed };
+  }
+
+  function scrubPrivacyTextUiV12115(raw, flags) {
+    if (typeof raw !== 'string' || !raw) return raw;
+    let out = raw;
+    if (!flags.isHoTermAllowed) {
+      out = out.replace(/\bCOMPANY\s+BRAND[\s-]+OWNED\b/gi, 'Samyak Network');
+      out = out.replace(/\bBrand[\s-]+Owned\s+(?:Centers?|Branches|Hubs?)\b/gi, 'Samyak Branches');
+      out = out.replace(/\bBrand[\s-]+Owned\b/gi, 'Branch');
+      out = out.replace(/\bPartner\s*&\s*Franchise\b/gi, 'Samyak Network');
+      out = out.replace(/\bPartners\s*&\s*Franchise\b/gi, 'Samyak Network');
+      out = out.replace(/\bPartner\s+Centers?\b/gi, 'Center');
+      out = out.replace(/\bPartner\s+Network\b/gi, 'Samyak Network');
+      out = out.replace(/\bMy\s+Partner\s+Center\b/gi, 'My Center');
+      out = out.replace(/\bPartners?\b/gi, 'Center');
+      out = out.replace(/\bArpita(?:'s|’s)?\s*(?:4\s*)?(?:NCR\s*)?(?:JV\s*)?(?:centers?|branches)?\b/gi, 'Network Center');
+      out = out.replace(/\bJoint\s+Ventures?\b/gi, 'Center');
+      out = out.replace(/\bJV\b/g, 'Center');
+    }
+    if (!flags.isBranchCountsAllowed) {
+      out = out.replace(/\(\s*(?:27|28|34|36|93|108|116|126|133|144|148|150\+?|160)\s*(?:Centers?|Branches|Hubs?|Active)?\s*\)/gi, '');
+      out = out.replace(/\b(?:27|28|34|36|93|108|116|126|133|144|148|160)\s+(?:Active\s+)?(?:Brand[\s-]+Owned\s+|Partner\s+|Samyak\s+|Network\s+)?(?:Centers?|Branches|Hubs?)\b/gi, 'Samyak Network');
+      out = out.replace(/\b\d{1,3}\s*\/\s*(?:93|108|116|133|144|148|160)\s*(?:Active|Operating|Branches|Centers)?\b/gi, 'Network');
+      out = out.replace(/\bAll\s+Authorized\s+Branches\s*\(\s*\d+\s*\)/gi, 'All Authorized Branches');
+      out = out.replace(/\bAll\s+Network\s+Branches\s*\(\s*\d+\s*\)/gi, 'All Authorized Branches');
+      out = out.replace(/\b(?:Branch|Branches|Network)\s*\(\s*(?:27|28|34|93|126|133|144|148|160)\s*\)/gi, 'Samyak Network');
+    }
+    return out;
+  }
+
+  function enforcePrivacyFirewallsInDomV12115() {
+    const flags = getPrivacyFlagsUiV12115();
+    if (flags.isHoTermAllowed && flags.isBranchCountsAllowed) return;
+    const roots = [
+      document.getElementById('smyk700AppleHeader'),
+      document.getElementById('smyk700AppleOsStage'),
+      document.getElementById('smyk710MenuDrawer'),
+      document.getElementById('smykMuseDrawerV1080'),
+      document.getElementById('smyk1214MobileShell')
+    ].filter(Boolean);
+    for (const root of roots) {
+      try {
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+        let node;
+        while ((node = walker.nextNode())) {
+          const val = node.nodeValue;
+          if (!val || val.trim().length < 2) continue;
+          const pTag = node.parentElement && node.parentElement.tagName;
+          if (pTag === 'SCRIPT' || pTag === 'STYLE' || pTag === 'CODE') continue;
+          const next = scrubPrivacyTextUiV12115(val, flags);
+          if (next !== val) node.nodeValue = next;
+        }
+        // Scrub <option> and <optgroup> labels (e.g. Branch filter dropdowns)
+        root.querySelectorAll('optgroup[label]').forEach((og) => {
+          const cur = og.getAttribute('label') || '';
+          const nxt = scrubPrivacyTextUiV12115(cur, flags);
+          if (nxt !== cur) og.setAttribute('label', nxt);
+        });
+        root.querySelectorAll('option').forEach((op) => {
+          const cur = op.textContent || '';
+          const nxt = scrubPrivacyTextUiV12115(cur, flags);
+          if (nxt !== cur) op.textContent = nxt;
+        });
+      } catch (_eWalk) {}
+    }
+  }
+  window.SamyakPrivacyFirewallV12115 = {
+    getFlags: getPrivacyFlagsUiV12115,
+    scrubText: (t) => scrubPrivacyTextUiV12115(t, getPrivacyFlagsUiV12115()),
+    enforceDom: enforcePrivacyFirewallsInDomV12115
+  };
+
   window.addEventListener('samyak:stage-rendered', () => {
     unifyLegacyHelpTriggersV12113();
     mountHeaderBranchAndSyncDotV12114();
     mountPartnerCenterSteppersV12114();
     mountBackToTopArrowV12114();
+    enforcePrivacyFirewallsInDomV12115();
+    setTimeout(enforcePrivacyFirewallsInDomV12115, 250);
   });
   setTimeout(() => {
     unifyLegacyHelpTriggersV12113();
     mountHeaderBranchAndSyncDotV12114();
     mountBackToTopArrowV12114();
+    enforcePrivacyFirewallsInDomV12115();
   }, 350);
+  setInterval(() => {
+    if (!document.hidden) enforcePrivacyFirewallsInDomV12115();
+  }, 1500);
 
   window.SamyakV12111SubTabIsolation = {
     apply: applyV12111PolishPass,
     state: SUBTAB_STATE,
-    renderJourneyStepper: renderSamyakJourneyStepperV12114
+    renderJourneyStepper: renderSamyakJourneyStepperV12114,
+    enforcePrivacy: enforcePrivacyFirewallsInDomV12115
   };
 })(window, document);

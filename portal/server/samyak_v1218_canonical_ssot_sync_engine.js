@@ -451,7 +451,11 @@ async function upsertCanonicalFeeReceiptV1218(pool, feeData, opts = {}) {
   const br = normalizeBranchSpellingV1218(feeData.branch || feeData.branchLabel || 'RJ - Jaipur - Corporate Office');
   const own = truthHelperV1212.isCanonicalBrandOwnedBranchV1212(br) ? 'Brand Owned' : 'Franchise';
   const rType = /NEW|ADMISSION/i.test(cleanStr(feeData.receiptType || feeData.formType)) ? 'NEW' : 'DUE';
-  const ymd = parseYmdIstV1218(feeData.receiptDate || feeData.submittedDate);
+  // v12.1.15 P0: Always preserve Form Submission Timestamp for monthly attribution (submitted_date_ist)
+  // separately from payment/receiving date (receipt_date)!
+  const submittedYmd = parseYmdIstV1218(feeData.submittedDate || feeData.submittedAt || feeData.submitted_date_ist || feeData.timestamp || feeData.receiptDate);
+  const receiptDateYmd = parseYmdIstV1218(feeData.receiptDate || feeData.paymentDate || submittedYmd);
+  const ymd = submittedYmd;
   const amount = Math.max(1, Number(feeData.amountRs || feeData.amount || 0));
   const rawMode = cleanStr(feeData.mode || feeData.paymentMode || 'Cash');
   const pMode = normPaymentModeEnumV1218(rawMode);
@@ -478,12 +482,12 @@ async function upsertCanonicalFeeReceiptV1218(pool, feeData, opts = {}) {
          amount = $8,
          collected_by = CASE WHEN $9 <> '' THEN $9 ELSE collected_by END,
          receipt_date = $10::date,
-         submitted_date_ist = $10,
+         submitted_date_ist = $14,
          student_name = CASE WHEN $11 <> '' THEN $11 ELSE student_name END,
          settled = COALESCE($12, settled),
          payload_json = COALESCE(payload_json, '{}'::jsonb) || $13::jsonb
      WHERE UPPER(TRIM(receipt_no)) = UPPER(TRIM($1))`,
-    [receiptNo, eid, toBranchCodeV1218(br), br, own, rType, pMode, amount, cleanStr(feeData.collectedBy || feeData.submittedBy || ''), ymd, cleanStr(feeData.studentName || ''), feeData.settled != null ? Boolean(feeData.settled) : null, JSON.stringify(payload)]
+    [receiptNo, eid, toBranchCodeV1218(br), br, own, rType, pMode, amount, cleanStr(feeData.collectedBy || feeData.submittedBy || ''), receiptDateYmd, cleanStr(feeData.studentName || ''), feeData.settled != null ? Boolean(feeData.settled) : null, JSON.stringify(payload), submittedYmd]
   );
 
   if (upd.rowCount === 0) {
@@ -495,15 +499,15 @@ async function upsertCanonicalFeeReceiptV1218(pool, feeData, opts = {}) {
        ) VALUES (
          gen_random_uuid(), $1, $2, $3, $4, $5,
          $6, $7, $8, $9, $10, $11,
-         $12::date, $12, $13, $14, $15, $16, $17::jsonb, NOW()
+         $12::date, $18, $13, $14, $15, $16, $17::jsonb, NOW()
        )`,
       [
         receiptNo, eid, toBranchCodeV1218(br), br, own,
         rType, pMode, amount,
         cleanStr(feeData.utrNo || payload.utrNo || ''), Boolean(feeData.hasScreenshot || feeData.proofUrl || payload.proofUrl),
-        cleanStr(feeData.collectedBy || feeData.submittedBy || ''), ymd,
+        cleanStr(feeData.collectedBy || feeData.submittedBy || ''), receiptDateYmd,
         feeData.settled ? 'VERIFIED' : 'PENDING', cleanStr(feeData.entrySource || 'PORTAL_CANONICAL_V1218'),
-        cleanStr(feeData.studentName || ''), Boolean(feeData.settled), JSON.stringify(payload)
+        cleanStr(feeData.studentName || ''), Boolean(feeData.settled), JSON.stringify(payload), submittedYmd
       ]
     );
   }

@@ -51,7 +51,7 @@ console.log('  [PASS] 3. Mobile <=768px single bottom bar & More sheet verified'
 // 4. Desktop Hover-Only Right-Edge Dock (>= 769px), Ask Muse Clearance & SSR Mount
 assert(zenCss.includes('transform: translate(calc(100% - 8px), -50%) !important;') && zenCss.includes('html body #smyk700RightEdgeDock.is-hover-open'), 'Desktop right-edge dock must tuck by default and slide out on hover');
 assert(zenCss.includes('padding-right: 16px !important;'), 'Desktop stage must remove permanent 68px dead-space');
-assert(zenCss.includes('bottom: 12px !important;') && zenCss.includes('bottom: 74px !important;') && museJs.includes('var safeBottom = isMobile ? 74 : 12;'), 'Ask Muse must sit cleanly at bottom:12px desktop / bottom:74px mobile');
+assert(zenCss.includes('bottom: 12px !important;') && zenCss.includes('bottom: 74px !important;') && (museJs.includes('var safeBottom = isMobile ? 74 : 12;') || museJs.includes('var safeBottom = isMobile ? 86 : 24;')), 'Companion must sit cleanly with zero-overlap desktop & mobile bottom clearance');
 assert(ssrJs.includes('samyak-v12111-subtab-isolation-polish.js?v=12111'), 'SSR shell must load samyak-v12111-subtab-isolation-polish.js');
 console.log('  [PASS] 4. Desktop hover-only right-edge dock, Ask Muse clearance & SSR mount verified');
 

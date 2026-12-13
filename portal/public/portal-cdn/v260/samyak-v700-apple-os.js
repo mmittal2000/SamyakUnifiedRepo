@@ -301,7 +301,7 @@
   }
   function starBadge(rating, count) {
     if (rating == null || !Number.isFinite(Number(rating)) || Number(rating) <= 0) {
-      return `<span class="gbp700-star" style="opacity:0.65;background:transparent;border:1px solid var(--border-subtle,#cbd5e1);color:var(--text-secondary,#64748b);" title="Google Business Profile Rating Unverified">★ —</span>`;
+      return '';
     }
     const r = Number(rating).toFixed(1);
     const cls = Number(r) < 4.4 ? 'gbp700-star low' : 'gbp700-star';
@@ -1014,8 +1014,8 @@
         <!-- Legacy marker preserved: id="smyk10777TopNavBtn" / 💬 10777 Chat (hosted on Right-Edge Dock) -->
         <button type="button" id="smyk760SpotlightBtn" class="smyk890-util-icon-btn smyk910-hdr-util-pill" onclick="window.openSpotlightV760()" title="Search Portal (Ctrl+K / ⌘K)"><span>🔍</span><span class="zen-kbd-lbl">Search ⌘K</span></button>
         ${canUseViewAsV1218() ? `<button type="button" id="smyk1218TopViewAsBtn" class="smyk910-hdr-util-pill smyk1218-view-as-hdr-btn ${(STATE.previewEmail || STATE.viewAsRole) ? 'active' : ''}" onclick="window.openTopViewAsPickerV1218(event)" title="View As Role / Branch / Staff (CMD & Admins Only — Anti-CMD Lock Enforced)"><span>👁 View As</span></button>` : ''}
-        <button type="button" id="smyk910HdrActionsPill" class="smyk910-hdr-util-pill actions-pill" onclick="window.navV700('TASKS')" title="My Actions — Priority Items">
-          <span>✓ Actions</span>${Number(window.__SMYK_LAST_ACTION_CNT_910__ || 0) > 0 ? `<span style="background:#E0569C;color:#fff;border-radius:999px;padding:1px 6px;font-size:10.5px;font-weight:800;">${Number(window.__SMYK_LAST_ACTION_CNT_910__)}</span>` : ''}
+        <button type="button" id="smyk910HdrActionsPill" class="smyk910-hdr-util-pill actions-pill" onclick="window.navV700('TASKS')" title="My Action Queue — Personal Tasks &amp; Priority Items">
+          <span>✓ My Action Queue</span>${Number(window.__SMYK_LAST_ACTION_CNT_910__ || 0) > 0 ? `<span style="background:#E0569C;color:#fff;border-radius:999px;padding:1px 6px;font-size:10.5px;font-weight:800;">${Number(window.__SMYK_LAST_ACTION_CNT_910__)}</span>` : ''}
         </button>
         ${(() => {
           const curM = window.getThemeModeV1132 ? window.getThemeModeV1132() : 'day';
@@ -2486,10 +2486,10 @@ function renderMineActionBannerV733() {
 
         <div class="bento700-card" style="border-top-color:#d97706;" onclick="window.navV700('ACCOUNTS', 'CMD_MODIFICATION_APPROVALS')">
           <div style="display:flex;justify-content:space-between;font-size:11.5px;font-weight:800;color:#475569;">
-            <span>⚡ ${viewer.isEffectiveCmd ? 'APPROVALS & DM ALERTS' : 'SUB-ADMIN APPROVALS & ONBOARDING'}</span><span style="color:#d97706;">FULL ACTION</span>
+            <span>⚡ ${viewer.isEffectiveCmd ? 'NETWORK PENDING APPROVALS' : 'APPROVALS & ONBOARDING'}</span><span style="color:#d97706;">FULL ACTION</span>
           </div>
-          <div style="font-size:24px;font-weight:900;margin:8px 0 4px;">${Number(subDash.pendingModificationsCount != null ? subDash.pendingModificationsCount : (hb.pendingCmdApprovals || 0))} Pending Approvals</div>
-          <div style="font-size:12px;color:#475569;font-weight:600;">${viewer.isEffectiveCmd ? 'Fee/Hisab Edits · <4★ Google Reviews Queue →' : 'Approve Edits · Corrections · Franchise & Staff Onboarding →'}</div>
+          <div style="font-size:24px;font-weight:900;margin:8px 0 4px;">${Number(subDash.pendingModificationsCount != null ? subDash.pendingModificationsCount : (hb.pendingCmdApprovals || 0))} Network Pending Approvals</div>
+          <div style="font-size:12px;color:#475569;font-weight:600;">${viewer.isEffectiveCmd ? 'Fee/Hisab Edits · <4★ Google Reviews Queue →' : 'Approve Edits · Corrections · Onboarding →'}</div>
         </div>
       </div>
 

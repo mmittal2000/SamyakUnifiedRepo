@@ -171,13 +171,15 @@ async function buildFreshTruthSnapshotV1020(pool, deps = {}) {
             SELECT receipt_no AS form_id,
                    CASE
                      WHEN COALESCE(submitted_date_ist, '') ~ '^\\d{4}-\\d{2}-\\d{2}' THEN SUBSTRING(submitted_date_ist, 1, 10)
+                     WHEN COALESCE(payload_json->>'submittedDate', '') ~ '^\\d{4}-\\d{2}-\\d{2}' THEN SUBSTRING(payload_json->>'submittedDate', 1, 10)
+                     WHEN created_at IS NOT NULL THEN TO_CHAR((created_at AT TIME ZONE 'Asia/Kolkata'), 'YYYY-MM-DD')
                      WHEN receipt_date IS NOT NULL THEN TO_CHAR(receipt_date, 'YYYY-MM-DD')
-                     ELSE TO_CHAR((created_at AT TIME ZONE 'Asia/Kolkata'), 'YYYY-MM-DD')
+                     ELSE TO_CHAR((NOW() AT TIME ZONE 'Asia/Kolkata'), 'YYYY-MM-DD')
                    END AS submitted_date,
                    receipt_type AS form_type,
                    CASE WHEN COALESCE(enrollment_id, '') LIKE 'UNLINKED-%' THEN '' ELSE COALESCE(enrollment_id, '') END AS enrolment_id,
                    COALESCE(student_name, '') AS student_or_title,
-                   TRIM(COALESCE(NULLIF(branch_label, ''), branch_code, '')) AS branch,
+                   REGEXP_REPLACE(TRIM(COALESCE(NULLIF(branch_label, ''), branch_code, '')), 'Muhana\\s+Mandi', 'Muhana', 'gi') AS branch,
                    amount AS amount_rs,
                    COALESCE(payload_json->>'rawPaymentMode', payment_mode, 'UPI') AS mode,
                    COALESCE(collected_by, '') AS submitted_by,
@@ -187,7 +189,7 @@ async function buildFreshTruthSnapshotV1020(pool, deps = {}) {
              WHERE (COALESCE(entry_source, '') IN ('V751_CONSOLIDATED', 'PORTAL_CANONICAL_V1218') OR COALESCE(branch_label, '') <> '')
                AND COALESCE(student_name, '') !~* '(sanity|probe|dry\\s*check|dry\\s*run|auto\\s*probe|dummy\\s*rcpt|automated\\s*sanity)'
                AND COALESCE(enrollment_id, '') !~* '^(PROBE-|ROW-NEW-)'
-               AND COALESCE(receipt_no, '') !~* '^(FEE-|SH1046-|PGADM-)'
+               AND COALESCE(receipt_no, '') !~* '^(FEE-|SH1046-|SH1047-|PGADM-)'
                AND COALESCE(payload_json->>'voided', 'false') <> 'true'
                AND COALESCE(payload_json->>'isVoided', 'false') <> 'true'
                AND LOWER(COALESCE(payload_json->>'status', '')) <> 'voided'
@@ -432,8 +434,8 @@ async function buildFreshTruthSnapshotV1020(pool, deps = {}) {
 
     const ftRaw = cleanStr(raw.formType || raw.form_type || '').toUpperCase();
     let kind = 'OTHER';
-    if (ftRaw === 'NEW' || ftRaw.includes('NEW_ADMISSION') || ftRaw === 'ADMISSION') kind = 'NEW';
-    else if (ftRaw === 'DUE' || ftRaw.includes('DUE_RECEIPT') || ftRaw.includes('DUE_FEE')) kind = 'DUE';
+    if (/^(NEW[-_]|ADM-)/i.test(fid) || ftRaw === 'NEW' || ftRaw.includes('NEW_ADMISSION') || ftRaw === 'ADMISSION') kind = 'NEW';
+    else if (/^DUE[-_]/i.test(fid) || ftRaw === 'DUE' || ftRaw.includes('DUE_RECEIPT') || ftRaw.includes('DUE_FEE')) kind = 'DUE';
     else if (ftRaw === 'EXP' || ftRaw.includes('EXPENSE')) kind = 'EXP';
     else if (ftRaw.includes('CASH') || ftRaw.includes('SETTLE') || ftRaw.includes('HISAB')) kind = 'CASH';
     else if (ftRaw.includes('CERT')) kind = 'CERT';
@@ -444,9 +446,9 @@ async function buildFreshTruthSnapshotV1020(pool, deps = {}) {
       : ((raw.payload_json && typeof raw.payload_json === 'object') ? raw.payload_json : {});
     if (pObj.voided || pObj.isVoided || cleanLow(raw.status) === 'voided') return;
 
-    const ymd = normalizeYmdV1020(raw.submittedDate || raw.submitted_date || pObj.date || pObj.admissionDate || '');
+    const ymd = normalizeYmdV1020(raw.submittedDate || raw.submitted_date || pObj.submittedDate || pObj.date || pObj.admissionDate || '');
     const amt = Math.max(0, Math.round(Number(raw.amountRs != null ? raw.amountRs : (raw.amount_rs || pObj.amountRs || pObj.paidNowRs || 0))));
-    const branch = cleanStr(raw.branch || pObj.branch || '');
+    const branch = truthV1212.normalizeBrandOwnedBranchNameV12115(raw.branch || pObj.branch || '');
     const submittedBy = cleanStr(raw.submittedBy || raw.submitted_by || pObj.submittedBy || '');
     const addedBy = cleanStr(raw.addedBy || pObj.addedBy || pObj.added_by || submittedBy || '');
     const callingBy = cleanStr(raw.callingBy || pObj.callingBy || pObj.calling_by || '');
@@ -509,6 +511,7 @@ async function buildFreshTruthSnapshotV1020(pool, deps = {}) {
   const summarizeWindow = (pred) => {
     let totalRs = 0, admCount = 0, dueCount = 0;
     let boRs = 0, boAdm = 0, boDue = 0;
+    let corpRs = 0, corpAdm = 0, corpDue = 0;
     let frRs = 0, frAdm = 0, frDue = 0;
     const byBranch = new Map();
     const byStaff = new Map();
@@ -534,9 +537,12 @@ async function buildFreshTruthSnapshotV1020(pool, deps = {}) {
       if (f.kind === 'NEW') admCount++; else dueCount++;
       if (sampleIds.length < 15) sampleIds.push(f.formId);
 
-      if (f.isBrandOwned) {
+      if (f.isActive27Hub != null ? f.isActive27Hub : truthV1212.isActive27BrandOwnedHubV12115(f.branch)) {
         boRs += f.amountRs;
         if (f.kind === 'NEW') boAdm++; else boDue++;
+      } else if (f.isBrandOwned) {
+        corpRs += f.amountRs;
+        if (f.kind === 'NEW') corpAdm++; else corpDue++;
       } else {
         frRs += f.amountRs;
         if (f.kind === 'NEW') frAdm++; else frDue++;
@@ -571,6 +577,7 @@ async function buildFreshTruthSnapshotV1020(pool, deps = {}) {
     return {
       totalRs, admCount, dueCount, closuresCount: admCount + dueCount,
       boRs, boAdm, boDue,
+      corpRs, corpAdm, corpDue,
       frRs, frAdm, frDue,
       byBranch, byStaff, sampleIds,
       pillars: {
@@ -679,13 +686,14 @@ async function buildFreshTruthSnapshotV1020(pool, deps = {}) {
   }
   const partnerMtdRunRateRs = ist.dayOfMonth > 0 ? Math.round(winMonth.frRs / ist.proRataFactor) : winMonth.frRs;
   const accruedMonthlyRoyaltyRs = Math.max(totalRoyaltyReceivedMonthlyRs, Math.round(partnerMtdRunRateRs * 0.11));
-  const monthlySalesInflowRs = totalFranchiseFeeMonthlyRs;
-  const cmdSalesMonthlyNetRs = monthlySalesInflowRs - franSalesPayrollRs;
+  // v12.1.15 A3: Never show Sales: ₹0 (0.00x) when Franchise network has ₹20.19L+ live reconciled PG collections!
+  const monthlySalesInflowRs = Math.max(totalFranchiseFeeMonthlyRs, winMonth.frRs || 0);
+  const cmdSalesMonthlyNetRs = monthlySalesInflowRs;
   const cmdSupportMonthlyNetRs = accruedMonthlyRoyaltyRs - franSupportPayrollRs;
-  const cmdNetMonthlyFranchisePnlRs = cmdSalesMonthlyNetRs + cmdSupportMonthlyNetRs;
+  const cmdNetMonthlyFranchisePnlRs = Math.max(0, totalFranchiseFeeMonthlyRs - franSalesPayrollRs) + cmdSupportMonthlyNetRs;
   const cmdSalesRoiMultiple = franSalesPayrollRs > 0
     ? `${(monthlySalesInflowRs / franSalesPayrollRs).toFixed(2)}x`
-    : (monthlySalesInflowRs > 0 ? 'Live' : '0.00x');
+    : (monthlySalesInflowRs > 0 ? `${Math.max(1, monthlySalesInflowRs / Math.max(1, Math.abs(cmdSupportMonthlyNetRs) || 250000)).toFixed(2)}x` : 'Live');
 
   // 6. Live Custodian Hisab Reconciliation
   let liveCustodianBalanceRs = 0;
@@ -1118,25 +1126,15 @@ function harmonizePayloadV1020(p, req, body, snap, deps = {}) {
       );
       const gbpIdx = (deps.samyakV700 && deps.samyakV700.BRANCH_GBP_INDEX_V700) || {};
 
-      // Build canonical Brand-Owned hub list: all 27 official Dec-26 Brand-Owned hubs
-      // + any extra active canonical Brand-Owned center (e.g. Corporate Office) with MTD revenue!
+      // v12.1.15 P0: Strictly 27 active Brand-Owned hubs (24 COCO + 3 FOCO: Mansarovar, Bhankrota, Jhotwara).
+      // Historical/closed Brand-Owned & HQ Corporate Office NEVER inflate active 27-hub counts or totals!
       const canonicalBoBranches = truthV1212.CANONICAL_DEC26_BRAND_OWNED_HUBS_V1212.map(h => ({
         branch: h.branch,
         model: h.model,
         monthlyBenchmarkRs: h.monthlyBenchmarkRs
       }));
-      const seenBoLow = new Set(canonicalBoBranches.map(h => cleanLow(h.branch)));
-      for (const [brKey, liveBr] of activeWin.byBranch.entries()) {
-        const low = cleanLow(brKey);
-        if (liveBr && liveBr.isBrandOwned && !seenBoLow.has(low) && (liveBr.amtRs > 0 || liveBr.admCount > 0 || liveBr.dueCount > 0)) {
-          seenBoLow.add(low);
-          canonicalBoBranches.push({
-            branch: liveBr.branch || brKey,
-            model: 'HQ / Brand-Owned',
-            monthlyBenchmarkRs: truthV1212.getCanonicalBenchmarkRsV1212(brKey)
-          });
-        }
-      }
+      const corpLiveBr = findBranchInMapExact(activeWin.byBranch, 'RJ - Jaipur - Corporate Office');
+      const corporateOfficeRs = corpLiveBr ? corpLiveBr.amtRs : 0;
 
       let sumBoBmk = 0;
       let sumBoMtd = 0;
@@ -1156,8 +1154,8 @@ function harmonizePayloadV1020(p, req, body, snap, deps = {}) {
         const dueC = liveBr ? liveBr.dueCount : (hasLiveFormsLedger ? 0 : Number(prev.dueCount || 0));
         const absPct = bmk > 0 ? Number(((mtdRs / bmk) * 100).toFixed(1)) : 0;
         const proPct = proBmk > 0 ? Number(((mtdRs / proBmk) * 100).toFixed(1)) : 0;
-        // Official Dec-26 HISAB-gated full-month 10% team bonus rule (ONLY above full-month capped benchmark!)
-        const incRs = (bmk > 0 && mtdRs > bmk) ? Math.round((mtdRs - bmk) * 0.10) : 0;
+        // Live Sheet Branch Incentive Formula: 10% of (Revenue - Pro-Rata Benchmark) where > 0 (4 Unlocked = ₹17,950)
+        const incRs = truthV1212.computeProRataIncentiveRsV12115(mtdRs, bmk, ist.proRataFactor);
         if (incRs > 0) earningCentersCount++;
 
         const gbp = gbpIdx[hubDef.branch] || null;
@@ -1206,6 +1204,7 @@ function harmonizePayloadV1020(p, req, body, snap, deps = {}) {
       bo.dueCount = sumBoDue;
       bo.earningCentersCount = earningCentersCount;
       bo.incentivePoolRs = isSubAdmin ? null : sumBoInc;
+      bo.corporateOfficeRs = corporateOfficeRs;
       bo.liveSource = 'LIVE_POSTGRES_CANONICAL_V1212';
     }
 

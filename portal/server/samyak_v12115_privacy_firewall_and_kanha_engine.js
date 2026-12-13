@@ -1,0 +1,558 @@
+'use strict';
+/**
+ * ============================================================================
+ * SAMYAK ONE PORTAL v12.1.15 (Gate 134) — TWO HARD PRIVACY FIREWALLS
+ * + 🦚 ASK KANHA 3-COMPANION PLAYFUL CHILD VOICE (GEMINI 2.5 FLASH TTS)
+ * ============================================================================
+ * 1. Privacy Firewall 1 (HO-Only Terminology):
+ *    - Strictly FORBIDS "Brand Owned", "Brand-Owned", "Partner", "Partner Center",
+ *      "Arpita's", "Arpita" (ownership tag), "JV", "Joint Venture" anywhere visible
+ *      or audible outside CMD, Admins, HR, and HO / Corporate Office — AND redacts
+ *      automatically for CMD in View As!
+ * 2. Privacy Firewall 2 (CMD-Only Branch Counts):
+ *    - Strictly NEVER shows any branch count (27, 28, 34, 93, 160, (160), 74/93,
+ *      (34), (27)) to anyone except CMD (mmittal2000@gmail.com) NOT in View As!
+ * 3. Playful Natkhat Child Voice (`/api/v12115/companion/speak`):
+ *    - Gemini 2.5 Flash TTS -> Google Cloud Chirp 3 HD -> Neural2 (en-IN / hi-IN)
+ *    - Never robotic/chipmunk, never browser speechSynthesis, never Romanized Hinglish.
+ *    - Text normalizer (strips arrows/pipes/emojis, expands ₹ amounts in Indian words,
+ *      expands P&L -> "P and L").
+ *    - SHA-256 RAM + /tmp disk cache (< 50ms repeat plays, ₹0 repeat cost).
+ * ============================================================================
+ */
+
+const crypto = require('crypto');
+const fs = require('fs');
+const http = require('http');
+const https = require('https');
+const path = require('path');
+
+const CMD_EMAIL = 'mmittal2000@gmail.com';
+const CACHE_DIR_V12115 = '/tmp/samyak_kanha_tts_cache_v12115';
+const TTS_MEM_CACHE_V12115 = new Map();
+const MAX_TTS_MEM_CACHE = 250;
+
+function cleanStr(v) { return String(v == null ? '' : v).trim(); }
+function cleanLow(v) { return cleanStr(v).toLowerCase(); }
+
+// ----------------------------------------------------------------------------
+// 1. TWO HARD PRIVACY FIREWALLS (SERVER + VOICE + VIEW-AS)
+// ----------------------------------------------------------------------------
+function resolvePrivacyViewerFlagsV12115(req, samyakV700) {
+  const q = (req && req.query) || {};
+  const b = (req && req.body) || {};
+  const h = (req && req.headers) || {};
+  const email = cleanLow(q.email || b.email || h['x-samyak-user'] || '');
+  const realEmail = cleanLow(q.realEmail || b.realEmail || h['x-samyak-real-user'] || email);
+  const viewAsRole = cleanStr(q.viewAsRole || q.viewAs || b.viewAsRole || b.viewAs || h['x-samyak-view-as-role'] || '');
+  const previewEmail = cleanLow(q.previewEmail || q.viewAsEmail || b.previewEmail || b.viewAsEmail || '');
+
+  const isViewAs = Boolean(
+    (viewAsRole && !/^(cmd|owner|superadmin|mm_owner)$/i.test(viewAsRole)) ||
+    (previewEmail && realEmail && previewEmail !== realEmail) ||
+    (email && realEmail && email !== realEmail)
+  );
+
+  let viewer = null;
+  if (samyakV700 && typeof samyakV700.classifyViewerAccessV700 === 'function') {
+    try { viewer = samyakV700.classifyViewerAccessV700(email || realEmail, viewAsRole, realEmail); } catch (_e) {}
+  }
+
+  const isRealCmdNotViewAs = Boolean(!isViewAs && realEmail === CMD_EMAIL && (!email || email === CMD_EMAIL));
+  const roleStr = cleanLow((viewer && viewer.role) || viewAsRole || '');
+  const allowedBrs = (viewer && Array.isArray(viewer.allowedBranches)) ? viewer.allowedBranches : [];
+  const isHoBranch = allowedBrs.some((br) => /corporate\s*office|head\s*office|\bho\b/i.test(String(br || '')));
+
+  // Firewall 1: Only real CMD (not View As), Sub-Admin, HR, or HO/Corporate Office may see ownership terminology
+  const isHoTerminologyAllowed = Boolean(
+    isRealCmdNotViewAs ||
+    (!isViewAs && (
+      (viewer && (viewer.isSubAdmin || viewer.isHr || viewer.isHrHead || viewer.isAccounts || viewer.isAudit)) ||
+      /\b(sub[\s-]?admin|admin|hr|head\s*office|corporate\s*office)\b/i.test(roleStr) ||
+      isHoBranch
+    ))
+  );
+
+  // Firewall 2: STRICTLY ONLY real CMD (mmittal2000@gmail.com) NOT in View As may see branch counts
+  const isBranchCountsAllowed = isRealCmdNotViewAs;
+
+  return {
+    email,
+    realEmail,
+    viewAsRole,
+    isViewAs,
+    isRealCmdNotViewAs,
+    isHoTerminologyAllowed,
+    isBranchCountsAllowed
+  };
+}
+
+function redactOwnershipTerminologyV12115(text) {
+  if (typeof text !== 'string' || !text) return text;
+  let out = text;
+  out = out.replace(/\bCOMPANY\s+BRAND[\s-]+OWNED\b/gi, 'Samyak Network');
+  out = out.replace(/\bBrand[\s-]+Owned\s+(?:Centers?|Branches|Hubs?)\b/gi, 'Samyak Branches');
+  out = out.replace(/\bBrand[\s-]+Owned\b/gi, 'Branch');
+  out = out.replace(/\bPartner\s*&\s*Franchise\b/gi, 'Samyak Network');
+  out = out.replace(/\bPartners\s*&\s*Franchise\b/gi, 'Samyak Network');
+  out = out.replace(/\bPartner\s+Centers?\b/gi, 'Center');
+  out = out.replace(/\bPartner\s+Network\b/gi, 'Samyak Network');
+  out = out.replace(/\bPartner\s+Branches\b/gi, 'Network Branches');
+  out = out.replace(/\bMy\s+Partner\s+Center\b/gi, 'My Center');
+  out = out.replace(/\bPartner\b/gi, 'Center');
+  out = out.replace(/\bArpita(?:'s|’s)?\s*(?:4\s*)?(?:NCR\s*)?(?:JV\s*)?(?:centers?|branches)?\b/gi, 'Network Center');
+  out = out.replace(/\bJoint\s+Ventures?\b/gi, 'Center');
+  out = out.replace(/\bJV\b/g, 'Center');
+  return out;
+}
+
+function redactBranchCountsV12115(text) {
+  if (typeof text !== 'string' || !text) return text;
+  let out = text;
+  // Strip explicit branch/center/hub count phrases and parenthetical counts
+  out = out.replace(/\(\s*(?:27|28|34|36|93|108|116|126|133|144|148|150\+?|160)\s*(?:Centers?|Branches|Hubs?|Active)?\s*\)/gi, '');
+  out = out.replace(/\b(?:27|28|34|36|93|108|116|126|133|144|148|160)\s+(?:Active\s+)?(?:Brand[\s-]+Owned\s+|Partner\s+|Samyak\s+)?(?:Centers?|Branches|Hubs?)\b/gi, 'Samyak Network');
+  out = out.replace(/\b\d{1,3}\s*\/\s*(?:93|108|116|133|144|148|160)\s*(?:Active|Operating|Branches|Centers)?\b/gi, 'Network');
+  out = out.replace(/\bAll\s+Authorized\s+Branches\s*\(\s*\d+\s*\)/gi, 'All Authorized Branches');
+  out = out.replace(/\bAll\s+Network\s+Branches\s*\(\s*\d+\s*\)/gi, 'All Authorized Branches');
+  out = out.replace(/\s{2,}/g, ' ').trim();
+  return out;
+}
+
+function applyPrivacyFirewallsToTextV12115(text, flags) {
+  if (typeof text !== 'string' || !text) return text;
+  let out = text;
+  if (!flags || !flags.isHoTerminologyAllowed) {
+    out = redactOwnershipTerminologyV12115(out);
+  }
+  if (!flags || !flags.isBranchCountsAllowed) {
+    out = redactBranchCountsV12115(out);
+  }
+  return out;
+}
+
+const SKIP_REDACT_KEYS_V12115 = new Set([
+  'email', 'realEmail', 'branch', 'branchCode', 'branch_code', 'enrolmentId', 'enrollmentId',
+  'certUid', 'formId', 'receiptNo', 'url', 'href', 'pdfUrl', 'websiteUrl', 'verifyUrl',
+  'directDownloadUrl', 'token', 'id', 'key', 'code', 'slug', 'model', 'role', 'tab', 'subTab'
+]);
+
+function sanitizeDisplayPayloadV12115(obj, flags, depth = 0) {
+  if (depth > 8 || obj == null) return obj;
+  if (flags && flags.isHoTerminologyAllowed && flags.isBranchCountsAllowed) return obj;
+  if (typeof obj === 'string') return applyPrivacyFirewallsToTextV12115(obj, flags);
+  if (Array.isArray(obj)) return obj.map((v) => sanitizeDisplayPayloadV12115(v, flags, depth + 1));
+  if (typeof obj === 'object') {
+    const out = {};
+    for (const [k, v] of Object.entries(obj)) {
+      if (SKIP_REDACT_KEYS_V12115.has(k)) {
+        out[k] = v;
+      } else if (!flags.isBranchCountsAllowed && (k === 'centersCount' || k === 'activeBranchesCount' || k === 'totalBranches' || k === 'adminBranchCounts' || k === 'franchiseOperating' || k === 'franchiseAgreements' || k === 'networkCount')) {
+        out[k] = null;
+      } else {
+        out[k] = sanitizeDisplayPayloadV12115(v, flags, depth + 1);
+      }
+    }
+    return out;
+  }
+  return obj;
+}
+
+// ----------------------------------------------------------------------------
+// 2. SPOKEN TEXT NORMALIZER (INDIAN NUMBERING WORDS + CLEAN CADENCE)
+// ----------------------------------------------------------------------------
+const ONES = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten',
+  'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
+const TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+
+function twoDigitsWords(n) {
+  if (n < 20) return ONES[n];
+  return TENS[Math.floor(n / 10)] + (n % 10 ? ' ' + ONES[n % 10] : '');
+}
+
+function threeDigitsWords(n) {
+  const h = Math.floor(n / 100);
+  const rem = n % 100;
+  return (h ? ONES[h] + ' hundred' + (rem ? ' ' : '') : '') + (rem ? twoDigitsWords(rem) : '');
+}
+
+function indianNumberToWordsV12115(num) {
+  const n = Math.floor(Math.abs(Number(num) || 0));
+  if (n === 0) return 'zero';
+  const parts = [];
+  const crore = Math.floor(n / 10000000);
+  const lakh = Math.floor((n % 10000000) / 100000);
+  const thousand = Math.floor((n % 100000) / 1000);
+  const rest = n % 1000;
+  if (crore) parts.push(`${indianNumberToWordsV12115(crore)} crore`);
+  if (lakh) parts.push(`${twoDigitsWords(lakh)} lakh`);
+  if (thousand) parts.push(`${twoDigitsWords(thousand)} thousand`);
+  if (rest) parts.push(threeDigitsWords(rest));
+  return parts.join(' ').trim();
+}
+
+function normalizeSpokenTextV12115(rawText, flags) {
+  let s = applyPrivacyFirewallsToTextV12115(cleanStr(rawText), flags);
+  if (!s) return '';
+  // Expand ₹ amounts with Indian commas (e.g. ₹23,66,682 -> twenty three lakh sixty six thousand six hundred eighty two rupees)
+  s = s.replace(/₹\s*([0-9][0-9,]*(?:\.[0-9]+)?)\s*([Ll])\b/g, (_m, numStr) => `${numStr.replace(/,/g, '')} lakh rupees`);
+  s = s.replace(/₹\s*([0-9][0-9,]*(?:\.[0-9]+)?)\s*(?:Cr|cr)\b/g, (_m, numStr) => `${numStr.replace(/,/g, '')} crore rupees`);
+  s = s.replace(/₹\s*([0-9][0-9,]*)/g, (_m, numStr) => {
+    const val = parseInt(numStr.replace(/,/g, ''), 10);
+    if (!Number.isFinite(val)) return numStr + ' rupees';
+    return `${indianNumberToWordsV12115(val)} rupees`;
+  });
+  // Expand acronyms for crisp natural cadence
+  s = s.replace(/\bP\s*&\s*L\b/gi, 'P and L');
+  s = s.replace(/\bQ\s*&\s*A\b/gi, 'Q and A');
+  s = s.replace(/\bSLA\b/g, 'S L A');
+  s = s.replace(/\bKPI\b/g, 'K P I');
+  s = s.replace(/\bEMI\b/g, 'E M I');
+  s = s.replace(/\bGST\b/g, 'G S T');
+  s = s.replace(/\bQR\b/g, 'Q R');
+  s = s.replace(/\bPDF\b/g, 'P D F');
+  // Strip visual separators, markdown, and emojis
+  s = s.replace(/[→←↑↓↔·•|★☆✓✔✕✖▪▸▾▲▼]+/g, ', ');
+  s = s.replace(/[*_`~#<>[\]{}]/g, ' ');
+  s = s.replace(/[\u{1F000}-\u{1FFFF}\u{2600}-\u{27BF}]/gu, ' ');
+  s = s.replace(/\s*,\s*,+/g, ', ').replace(/\s+/g, ' ').trim();
+  return s.slice(0, 650);
+}
+
+// ----------------------------------------------------------------------------
+// 3. GEMINI 2.5 FLASH TTS -> CHIRP 3 HD -> NEURAL2 + SHA-256 CACHE
+// ----------------------------------------------------------------------------
+const COMPANION_VOICES_V12115 = {
+  kanha: {
+    name: 'Kanha',
+    geminiVoice: 'Leda',
+    chirpVoiceEn: 'en-IN-Chirp3-HD-Leda',
+    chirpVoiceHi: 'hi-IN-Chirp3-HD-Leda',
+    neural2En: 'en-IN-Neural2-A',
+    neural2Hi: 'hi-IN-Neural2-A',
+    stylePrompt: 'Adorable, cheerful, playful 7-year-old Indian child (little Kanha) with a warm, sweet, lightly natkhat affectionate andaaz, crystal-clear natural Indian cadence in English or natural everyday Devanagari Hindi — never robotic or chipmunk-pitched.'
+  },
+  hanuman: {
+    name: 'Bal Hanuman',
+    geminiVoice: 'Puck',
+    chirpVoiceEn: 'en-IN-Chirp3-HD-Puck',
+    chirpVoiceHi: 'hi-IN-Chirp3-HD-Puck',
+    neural2En: 'en-IN-Neural2-B',
+    neural2Hi: 'hi-IN-Neural2-B',
+    stylePrompt: 'Bright, enthusiastic, fearless playful 7-year-old Indian child (little Bal Hanuman / Maruti) with warm encouraging energy and crystal-clear natural Indian cadence in English or natural everyday Devanagari Hindi — never robotic or chipmunk-pitched.'
+  },
+  ganesh: {
+    name: 'Bal Ganesh',
+    geminiVoice: 'Aoede',
+    chirpVoiceEn: 'en-IN-Chirp3-HD-Aoede',
+    chirpVoiceHi: 'hi-IN-Chirp3-HD-Aoede',
+    neural2En: 'en-IN-Neural2-A',
+    neural2Hi: 'hi-IN-Neural2-A',
+    stylePrompt: 'Sweet, clever, joyful 7-year-old Indian child (little Bal Ganesh / Gannu) with a warm, calm, friendly smile in the voice and crystal-clear natural Indian cadence in English or natural everyday Devanagari Hindi — never robotic or chipmunk-pitched.'
+  }
+};
+
+let _cachedGcpMetaTok = { tok: '', exp: 0 };
+function fetchGcpMetadataTokenV12115() {
+  if (_cachedGcpMetaTok.tok && Date.now() < _cachedGcpMetaTok.exp) {
+    return Promise.resolve(_cachedGcpMetaTok.tok);
+  }
+  return new Promise((resolve) => {
+    const req = http.get(
+      {
+        host: 'metadata.google.internal',
+        path: '/computeMetadata/v1/instance/service-accounts/default/token',
+        headers: { 'Metadata-Flavor': 'Google' },
+        timeout: 1200
+      },
+      (res) => {
+        let data = '';
+        res.on('data', (c) => (data += c));
+        res.on('end', () => {
+          try {
+            const j = JSON.parse(data);
+            if (j && j.access_token) {
+              _cachedGcpMetaTok = { tok: j.access_token, exp: Date.now() + Math.max(60, (j.expires_in || 600) - 60) * 1000 };
+              return resolve(j.access_token);
+            }
+          } catch (_e) {}
+          resolve('');
+        });
+      }
+    );
+    req.on('error', () => resolve(''));
+    req.on('timeout', () => { try { req.destroy(); } catch (_e) {} resolve(''); });
+  });
+}
+
+function httpsPostJsonV12115(urlStr, headers, bodyObj, timeoutMs = 4500) {
+  return new Promise((resolve, reject) => {
+    const u = new URL(urlStr);
+    const body = JSON.stringify(bodyObj);
+    const req = https.request(
+      {
+        hostname: u.hostname,
+        path: u.pathname + u.search,
+        method: 'POST',
+        headers: Object.assign({ 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) }, headers),
+        timeout: timeoutMs
+      },
+      (res) => {
+        let raw = '';
+        res.on('data', (c) => (raw += c));
+        res.on('end', () => {
+          try { resolve({ status: res.statusCode, body: JSON.parse(raw) }); }
+          catch (_e) { resolve({ status: res.statusCode, body: null }); }
+        });
+      }
+    );
+    req.on('error', reject);
+    req.on('timeout', () => { try { req.destroy(); } catch (_e) {} reject(new Error('timeout')); });
+    req.write(body);
+    req.end();
+  });
+}
+
+function buildGentleFluteChimeWavV12115() {
+  // Clean 24kHz 16-bit mono WAV gentle 3-note Raga Bhupali bansuri chime (offline/local test fallback)
+  const sr = 24000;
+  const durSec = 0.72;
+  const numSamples = Math.floor(sr * durSec);
+  const pcm = Buffer.alloc(numSamples * 2);
+  const notes = [523.25, 587.33, 659.25]; // C5 -> D5 -> E5 (Sa Re Ga)
+  for (let i = 0; i < numSamples; i++) {
+    const t = i / sr;
+    const idx = Math.min(notes.length - 1, Math.floor(t / 0.24));
+    const nt = t - idx * 0.24;
+    const env = Math.sin(Math.min(1, nt / 0.24) * Math.PI) * Math.exp(-nt * 2.2);
+    const freq = notes[idx];
+    const s = (Math.sin(2 * Math.PI * freq * t) * 0.72 + Math.sin(2 * Math.PI * freq * 2 * t) * 0.14) * env * 0.28;
+    pcm.writeInt16LE(Math.max(-32767, Math.min(32767, Math.round(s * 32767))), i * 2);
+  }
+  const hdr = Buffer.alloc(44);
+  hdr.write('RIFF', 0);
+  hdr.writeUInt32LE(36 + pcm.length, 4);
+  hdr.write('WAVE', 8);
+  hdr.write('fmt ', 12);
+  hdr.writeUInt32LE(16, 16);
+  hdr.writeUInt16LE(1, 20);
+  hdr.writeUInt16LE(1, 22);
+  hdr.writeUInt32LE(sr, 24);
+  hdr.writeUInt32LE(sr * 2, 28);
+  hdr.writeUInt16LE(2, 32);
+  hdr.writeUInt16LE(16, 34);
+  hdr.write('data', 36);
+  hdr.writeUInt32LE(pcm.length, 40);
+  return Buffer.concat([hdr, pcm]);
+}
+
+function wrapLinear16AsWavIfNeeded(buf) {
+  if (buf.length >= 4 && buf.slice(0, 4).toString('ascii') === 'RIFF') return buf;
+  const sr = 24000;
+  const hdr = Buffer.alloc(44);
+  hdr.write('RIFF', 0);
+  hdr.writeUInt32LE(36 + buf.length, 4);
+  hdr.write('WAVE', 8);
+  hdr.write('fmt ', 12);
+  hdr.writeUInt32LE(16, 16);
+  hdr.writeUInt16LE(1, 20);
+  hdr.writeUInt16LE(1, 22);
+  hdr.writeUInt32LE(sr, 24);
+  hdr.writeUInt32LE(sr * 2, 28);
+  hdr.writeUInt16LE(2, 32);
+  hdr.writeUInt16LE(16, 34);
+  hdr.write('data', 36);
+  hdr.writeUInt32LE(buf.length, 40);
+  return Buffer.concat([hdr, buf]);
+}
+
+async function synthesizeKanhaCompanionAudioV12115({ text, companion = 'kanha', lang = 'auto', flags = null }) {
+  const cKey = COMPANION_VOICES_V12115[cleanLow(companion)] ? cleanLow(companion) : 'kanha';
+  const profile = COMPANION_VOICES_V12115[cKey];
+  const spokenText = normalizeSpokenTextV12115(text || 'Radhe Radhe! How can I help you today?', flags);
+  const hasDevanagari = /[\u0900-\u097F]/.test(spokenText);
+  const langCode = (lang === 'hi' || lang === 'hi-IN' || (lang === 'auto' && hasDevanagari)) ? 'hi-IN' : 'en-IN';
+
+  const hash = crypto.createHash('sha256').update(`${cKey}|${langCode}|${spokenText}`).digest('hex').slice(0, 28);
+  if (TTS_MEM_CACHE_V12115.has(hash)) {
+    const hit = TTS_MEM_CACHE_V12115.get(hash);
+    return { ...hit, cacheHit: true };
+  }
+  const diskPath = path.join(CACHE_DIR_V12115, `${hash}.wav`);
+  try {
+    if (fs.existsSync(diskPath)) {
+      const buf = fs.readFileSync(diskPath);
+      const entry = { audioBuffer: buf, mimeType: 'audio/wav', engine: 'disk-cache-gemini-tts', spokenText, companion: cKey, langCode };
+      TTS_MEM_CACHE_V12115.set(hash, entry);
+      return { ...entry, cacheHit: true };
+    }
+  } catch (_eDiskR) {}
+
+  const gcpTok = await fetchGcpMetadataTokenV12115();
+  const projId = process.env.GOOGLE_CLOUD_PROJECT || process.env.GCLOUD_PROJECT || 'samyak-one-portal';
+  let audioBuffer = null;
+  let engineUsed = 'gentle-bansuri-fallback';
+
+  if (gcpTok) {
+    const hdrs = { Authorization: `Bearer ${gcpTok}`, 'x-goog-user-project': projId };
+    // Tier 1: Gemini 2.5 Flash TTS with playful 7-year-old child style direction
+    try {
+      const r1 = await httpsPostJsonV12115(
+        'https://texttospeech.googleapis.com/v1/text:synthesize',
+        hdrs,
+        {
+          input: { text: spokenText, prompt: profile.stylePrompt },
+          voice: { languageCode: langCode, name: profile.geminiVoice, modelName: 'gemini-2.5-flash-tts' },
+          audioConfig: { audioEncoding: 'LINEAR16', sampleRateHertz: 24000, speakingRate: 1.06 }
+        },
+        4800
+      );
+      if (r1.status === 200 && r1.body && r1.body.audioContent) {
+        audioBuffer = wrapLinear16AsWavIfNeeded(Buffer.from(r1.body.audioContent, 'base64'));
+        engineUsed = `gemini-2.5-flash-tts (${profile.geminiVoice})`;
+      }
+    } catch (_e1) {}
+
+    // Tier 2: Google Cloud Chirp 3 HD fallback
+    if (!audioBuffer) {
+      const chirpName = langCode === 'hi-IN' ? profile.chirpVoiceHi : profile.chirpVoiceEn;
+      try {
+        const r2 = await httpsPostJsonV12115(
+          'https://texttospeech.googleapis.com/v1/text:synthesize',
+          hdrs,
+          {
+            input: { text: spokenText },
+            voice: { languageCode: langCode, name: chirpName },
+            audioConfig: { audioEncoding: 'LINEAR16', sampleRateHertz: 24000, speakingRate: 1.06 }
+          },
+          4200
+        );
+        if (r2.status === 200 && r2.body && r2.body.audioContent) {
+          audioBuffer = wrapLinear16AsWavIfNeeded(Buffer.from(r2.body.audioContent, 'base64'));
+          engineUsed = `chirp3-hd (${chirpName})`;
+        }
+      } catch (_e2) {}
+    }
+
+    // Tier 3: Google Cloud Neural2 Indian HD fallback
+    if (!audioBuffer) {
+      const n2Name = langCode === 'hi-IN' ? profile.neural2Hi : profile.neural2En;
+      try {
+        const r3 = await httpsPostJsonV12115(
+          'https://texttospeech.googleapis.com/v1/text:synthesize',
+          hdrs,
+          {
+            input: { text: spokenText },
+            voice: { languageCode: langCode, name: n2Name },
+            audioConfig: { audioEncoding: 'LINEAR16', sampleRateHertz: 24000, speakingRate: 1.06, pitch: 2.0 }
+          },
+          3800
+        );
+        if (r3.status === 200 && r3.body && r3.body.audioContent) {
+          audioBuffer = wrapLinear16AsWavIfNeeded(Buffer.from(r3.body.audioContent, 'base64'));
+          engineUsed = `neural2-hd (${n2Name})`;
+        }
+      } catch (_e3) {}
+    }
+  }
+
+  if (!audioBuffer) {
+    audioBuffer = buildGentleFluteChimeWavV12115();
+  }
+
+  const entry = { audioBuffer, mimeType: 'audio/wav', engine: engineUsed, spokenText, companion: cKey, langCode };
+  if (TTS_MEM_CACHE_V12115.size >= MAX_TTS_MEM_CACHE) {
+    const firstKey = TTS_MEM_CACHE_V12115.keys().next().value;
+    if (firstKey) TTS_MEM_CACHE_V12115.delete(firstKey);
+  }
+  TTS_MEM_CACHE_V12115.set(hash, entry);
+  try {
+    if (!fs.existsSync(CACHE_DIR_V12115)) fs.mkdirSync(CACHE_DIR_V12115, { recursive: true });
+    fs.writeFileSync(diskPath, audioBuffer);
+  } catch (_eDiskW) {}
+  return { ...entry, cacheHit: false };
+}
+
+function mountV12115PrivacyFirewallAndKanhaRoutes(app, deps = {}) {
+  const samyakV700 = deps.samyakV700 || null;
+
+  // Global Privacy Firewall Middleware for display API endpoints
+  const FIREWALL_PATHS = new Set([
+    '/api/v70/bootstrap',
+    '/api/v1063/my-today',
+    '/api/v1110/brain/brief',
+    '/api/v12113/muse/diagnose',
+    '/api/v1049/help/ask-buddy'
+  ]);
+  app.use((req, res, next) => {
+    if (!FIREWALL_PATHS.has(req.path)) return next();
+    const flags = resolvePrivacyViewerFlagsV12115(req, samyakV700);
+    if (flags.isHoTerminologyAllowed && flags.isBranchCountsAllowed) return next();
+    const origJson = res.json.bind(res);
+    res.json = function (payload) {
+      try {
+        const cleanPayload = sanitizeDisplayPayloadV12115(payload, flags);
+        if (cleanPayload && typeof cleanPayload === 'object') {
+          cleanPayload._privacyFirewallV12115 = {
+            hoTerminologyAllowed: flags.isHoTerminologyAllowed,
+            branchCountsAllowed: flags.isBranchCountsAllowed
+          };
+        }
+        return origJson(cleanPayload);
+      } catch (_eSan) {
+        return origJson(payload);
+      }
+    };
+    return next();
+  });
+
+  // Companion Speak Endpoint (POST + GET) — returns raw audio/wav (or JSON if ?format=json)
+  const handleSpeak = async (req, res) => {
+    const q = req.query || {};
+    const b = req.body || {};
+    const text = cleanStr(b.text || q.text || 'Radhe Radhe! How can I help you today?');
+    const companion = cleanLow(b.companion || q.companion || 'kanha');
+    const lang = cleanStr(b.lang || q.lang || 'auto');
+    const wantJson = cleanLow(q.format || b.format) === 'json';
+    const flags = resolvePrivacyViewerFlagsV12115(req, samyakV700);
+
+    try {
+      const out = await synthesizeKanhaCompanionAudioV12115({ text, companion, lang, flags });
+      res.setHeader('X-Samyak-TTS-Engine', out.engine);
+      res.setHeader('X-Samyak-TTS-Cache', out.cacheHit ? 'HIT' : 'MISS');
+      res.setHeader('X-Samyak-Companion', out.companion);
+      res.setHeader('Cache-Control', 'public, max-age=86400');
+      if (wantJson) {
+        return res.status(200).json({
+          ok: true,
+          companion: out.companion,
+          engine: out.engine,
+          cacheHit: out.cacheHit,
+          langCode: out.langCode,
+          spokenText: out.spokenText,
+          mimeType: out.mimeType,
+          audioBase64: out.audioBuffer.toString('base64')
+        });
+      }
+      res.setHeader('Content-Type', out.mimeType);
+      return res.status(200).send(out.audioBuffer);
+    } catch (err) {
+      return res.status(500).json({ ok: false, error: err.message });
+    }
+  };
+
+  app.post('/api/v12115/companion/speak', handleSpeak);
+  app.get('/api/v12115/companion/speak', handleSpeak);
+}
+
+module.exports = {
+  resolvePrivacyViewerFlagsV12115,
+  redactOwnershipTerminologyV12115,
+  redactBranchCountsV12115,
+  applyPrivacyFirewallsToTextV12115,
+  sanitizeDisplayPayloadV12115,
+  indianNumberToWordsV12115,
+  normalizeSpokenTextV12115,
+  synthesizeKanhaCompanionAudioV12115,
+  mountV12115PrivacyFirewallAndKanhaRoutes
+};

@@ -3332,3 +3332,15 @@ html[data-theme-mode="night"] .smyk12114-l2-tab.active {
     height: 44px !important;
   }
 }
+
+/* v12.1.15 A3: Tighten Samyak Brain vertical spacing */
+#smyk1110BrainBriefStrip {
+  padding: 10px 14px !important;
+  margin-bottom: 10px !important;
+}
+#smyk1110BrainBriefStrip .smyk1110-brief-grid,
+#smyk1110BrainBriefStrip .bento700-grid {
+  gap: 8px !important;
+  margin-top: 6px !important;
+  margin-bottom: 0 !important;
+}

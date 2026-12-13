@@ -493,9 +493,28 @@ async function buildRoleBriefV1110(pool, actor) {
     (actor.isCmd || actor.isHrAdmin) ? queryScopedMvRows(pool, 'mv_staff_seriousness_360', actor) : Promise.resolve([])
   ]);
 
-  const totalRev = (revRows || []).reduce((s, r) => s + Number(r.net_collected_revenue || 0), 0);
-  const totalContrib = (revRows || []).reduce((s, r) => s + Number(r.net_contribution_inr || 0), 0);
-  const totalPendingDue = (revRows || []).reduce((s, r) => s + Number(r.pending_due_inr || 0), 0);
+  let totalRev = (revRows || []).reduce((s, r) => s + Number(r.net_collected_revenue || 0), 0);
+  let totalContrib = (revRows || []).reduce((s, r) => s + Number(r.net_contribution_inr || 0), 0);
+  let totalPendingDue = (revRows || []).reduce((s, r) => s + Number(r.pending_due_inr || 0), 0);
+  // v12.1.15 A3: Reconcile Samyak Brain Net Collected directly against canonical PG truth (never stuck at stale ₹13.89L MV!)
+  if (pool && (actor.role === 'CMD' || actor.role === 'SUB_ADMIN' || actor.role === 'ACCOUNTS')) {
+    try {
+      const truthH = require('./samyak_v1212_brand_owned_truth_helper');
+      const istNow = new Date(Date.now() + 19800000);
+      const upToYmd = istNow.toISOString().slice(0, 10);
+      const pgT = await truthH.queryDirectPostgresDashboardTruthV1212(pool, { monthPrefix: upToYmd.slice(0, 7), upToYmd });
+      if (pgT && pgT.ok) {
+        const liveMtdAll = Number(pgT.brandOwned.collectedRs || 0) + Number(pgT.franchise.collectedRs || 0) + Number(pgT.brandOwned.corporateOfficeRs || 0);
+        if (liveMtdAll > totalRev) {
+          totalRev = liveMtdAll;
+          totalContrib = Math.max(totalContrib, Number(pgT.brandOwned.collectedRs || 0));
+        }
+        if (pgT.openDues && Number(pgT.openDues.openDueTotalRs || 0) > totalPendingDue) {
+          totalPendingDue = Number(pgT.openDues.openDueTotalRs || 0);
+        }
+      }
+    } catch (_eReconcile) {}
+  }
   const totalHotLeads = (leadRows || []).reduce((s, r) => s + Number(r.hot_leads || 0), 0);
   const totalLeads = (leadRows || []).reduce((s, r) => s + Number(r.total_leads || 0), 0);
   const totalConv = (leadRows || []).reduce((s, r) => s + Number(r.converted_leads || 0), 0);

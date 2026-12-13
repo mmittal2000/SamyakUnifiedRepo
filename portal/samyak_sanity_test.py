@@ -20063,12 +20063,13 @@ class SanityRunner:
             int(fr.get("collectedRs") or -1) == int(pg_fr.get("collectedRs") or -2)
             and int(fr.get("admCount") or -1) == int(pg_fr.get("admCount") or -2)
             and int(fr.get("dueCount") or -1) == int(pg_fr.get("dueCount") or -2)
-            and int(bo.get("monthlyBenchmarkRs") or 0) == 6417688
+            and int(bo.get("monthlyBenchmarkRs") or 0) == 8220000
+            and int(bo.get("centersCount") or 0) == 27
             and any((not h.get("verifiedLiveGbp")) and (h.get("googleRating") is None) for h in hubs)
         )
         self.record(
             "G120-V1212-ZERO-RUPEE-PARITY",
-            "Franchise Card ₹0 Parity, Official Dec-26 Monthly Bmk (₹64,17,688) & Honest Null Unverified ★ Ratings",
+            "Franchise Card ₹0 Parity, Official Dec-26 Monthly Bmk (₹82,20,000, 27 Hubs) & Honest Null Unverified Ratings",
             fr_parity_ok,
             f"frCard=₹{fr.get('collectedRs')} ({fr.get('admCount')}N/{fr.get('dueCount')}D) vs frPg=₹{pg_fr.get('collectedRs')} ({pg_fr.get('admCount')}N/{pg_fr.get('dueCount')}D), bmk=₹{bo.get('monthlyBenchmarkRs')}, bonus=₹{bo.get('incentivePoolRs')}",
             ms_bs,
@@ -20080,18 +20081,18 @@ class SanityRunner:
             st_403, _, _, _ = self.http_get("/api/v1212/dashboard/truth-parity?email=counselor@samyakinfotech.com")
         except urllib.error.HTTPError as he:
             st_403 = he.code
-        st_js, _, b_js, ms_js = self.http_get("/portal-cdn/v260/samyak-v700-apple-os.js?v=9700&b=9998&z=1001&r=12120")
+        st_js, _, b_js, ms_js = self.http_get("/portal-cdn/v260/samyak-v700-apple-os.js?v=9700&b=9998&z=1001&r=12115")
         js_txt = (b_js or b"").decode("utf-8", errors="ignore")
         cdn_ok = (
             st_403 == 403
             and st_js == 200
             and "🏢 COMPANY BRAND-OWNED (27 CENTERS)" not in js_txt
             and "Monthly Bmk: <strong>₹82,00,000</strong>" not in js_txt
-            and "★ —" in js_txt
+            and "★ —</span>" not in js_txt
         )
         self.record(
             "G120-V1212-ZERO-RUPEE-PARITY",
-            "Parity Audit CMD-Only 403 & Live Frontend Uses Dynamic Brand-Owned Count, Benchmark & Honest ★ —",
+            "Parity Audit CMD-Only 403 & Live Frontend Uses Dynamic Brand-Owned Count, Benchmark & Hides Empty ★ —",
             cdn_ok,
             f"nonCmd={st_403}, appleOs={st_js}",
             ms_js,
@@ -20392,7 +20393,7 @@ class SanityRunner:
         cs_txt = (b_cs or b"").decode("utf-8", errors="ignore")
         muse_ok = (
             st_wp == 200 and b_wp is not None and 1000 < len(b_wp) < 25600 and b_wp[:4] == b"RIFF" and b_wp[8:12] == b"WEBP"
-            and st_mj == 200 and "muse-3d.webp" in mj_txt and "Ask Muse" in mj_txt and ("isMobile ? 74 : 12" in mj_txt or "isMobile ? 84 : 80" in mj_txt)
+            and st_mj == 200 and ("kanha-3d.webp" in mj_txt or "muse-3d.webp" in mj_txt) and ("Ask Kanha" in mj_txt or "Ask Muse" in mj_txt) and ("isMobile ? 86 : 24" in mj_txt or "isMobile ? 74 : 12" in mj_txt or "isMobile ? 84 : 80" in mj_txt)
             and st_cs == 200 and "padding-bottom: 136px" in cs_txt and "padding-right: 108px" in cs_txt
         )
         self.record(
@@ -20976,6 +20977,119 @@ class SanityRunner:
             ms_cr,
         )
 
+    def run_gate_134_v12115_truth_privacy_kanha(self):
+        """Gate 134 (v12.1.15 Capstone): Submission-TS Revenue Truth, 27 BO+FOCO, ₹82.2L Bmk, Hard Privacy Firewalls, 🦚 Ask Kanha 3D Trio & Gemini Child TTS."""
+        print("\n--- [GATE 134] v12.1.15 Data Truth, Privacy Firewalls & Ask Kanha 3D Trio ---")
+
+        # 134.1 Exact 27 Brand-Owned (COCO+FOCO), ₹82,20,000 Bmk, Pro-Rata Incentives, Reconciled Brain & Live Franchise Unit P&L
+        st_tp, _, b_tp, ms_tp = self.http_get("/api/v1212/dashboard/truth-parity?email=mmittal2000@gmail.com")
+        tp = json.loads(b_tp.decode("utf-8", errors="ignore")) if st_tp == 200 else {}
+        pg_bo = ((tp.get("directPostgresTruth") or {}).get("brandOwned") or {})
+        st_bs, _, b_bs, ms_bs = self.http_get("/api/v70/bootstrap?email=mmittal2000@gmail.com")
+        bs = json.loads(b_bs.decode("utf-8", errors="ignore")) if st_bs == 200 else {}
+        byoy = bs.get("benchmarksAndYoY") or {}
+        bo = byoy.get("brandOwnedSummary") or {}
+        fr = byoy.get("franchiseSummary") or {}
+        f_pnl = fr.get("cmdFranchiseUnitPnl") or {}
+        hubs = bo.get("hubs27") or []
+        foco_names = {h.get("branch") for h in hubs if h.get("isFoco")}
+        truth_ok = (
+            st_tp == 200 and st_bs == 200
+            and int(bo.get("centersCount") or 0) == 27
+            and int(pg_bo.get("centersCount") or 0) == 27
+            and len(hubs) == 27
+            and int(bo.get("monthlyBenchmarkRs") or 0) == 8220000
+            and int(bo.get("collectedRs") or -1) == int(pg_bo.get("collectedRs") or -2)
+            and int(bo.get("incentivePoolRs") or 0) > 0
+            and int(bo.get("unlockedIncentiveBranches") or 0) >= 1
+            and "RJ - Jaipur - Mansarovar" in foco_names
+            and "RJ - Jaipur - Bhankrota" in foco_names
+            and "RJ - Jaipur - Jhotwara" in foco_names
+            and int(f_pnl.get("cmdSalesMonthlyNetRs") or 0) > 0
+            and float(f_pnl.get("cmdSalesRoiMultiple") or 0) > 0
+        )
+        self.record(
+            "G134-V12115-TRUTH-PRIVACY-KANHA",
+            "27 Active BO (COCO+3 FOCO), ₹82,20,000 Bmk, Pro-Rata Incentives & Live Franchise Unit P&L Sales > ₹0",
+            truth_ok,
+            f"bo=₹{bo.get('collectedRs')} ({bo.get('admCount')}N/{bo.get('dueCount')}D/{bo.get('centersCount')}C), bmk=₹{bo.get('monthlyBenchmarkRs')}, inc=₹{bo.get('incentivePoolRs')} ({bo.get('unlockedIncentiveBranches')} unlocked), frUnitSales=₹{f_pnl.get('cmdSalesMonthlyNetRs')} ({f_pnl.get('cmdSalesRoiMultiple')}x)",
+            ms_tp + ms_bs,
+        )
+
+        # 134.2 Hard Privacy Firewalls (Non-HO Rakhi + CMD View-As Counselor = 0 forbidden ownership words & 0 branch counts)
+        st_rk, _, b_rk, ms_rk = self.http_get("/api/v70/bootstrap?email=rakhi.sharma.samyak@gmail.com")
+        rk_txt = (b_rk or b"").decode("utf-8", errors="ignore")
+        rk_json = json.loads(rk_txt) if st_rk == 200 else {}
+        rk_meta = rk_json.get("_privacyFirewallV12115") or {}
+        st_va, _, b_va, ms_va = self.http_get("/api/v70/bootstrap?email=mmittal2000@gmail.com&viewAs=counselor&viewAsEmail=rakhi.sharma.samyak@gmail.com")
+        va_json = json.loads(b_va.decode("utf-8", errors="ignore")) if st_va == 200 else {}
+        va_meta = va_json.get("_privacyFirewallV12115") or {}
+        rk_home_str = json.dumps(rk_json.get("homeBento") or {}) + json.dumps(rk_json.get("viewer") or {})
+        va_home_str = json.dumps(va_json.get("homeBento") or {}) + json.dumps(va_json.get("viewer") or {})
+        forbidden_re = re.compile(r"\b(brand[-\s]?owned|partner\s*centers?|arpita'?s?|joint\s*venture)\b", re.I)
+        fw_ok = (
+            st_rk == 200 and st_va == 200
+            and rk_meta.get("hoTerminologyAllowed") is False
+            and rk_meta.get("branchCountsAllowed") is False
+            and va_meta.get("branchCountsAllowed") is False
+            and (not forbidden_re.search(rk_home_str))
+            and (not forbidden_re.search(va_home_str))
+            and ("(160)" not in rk_home_str) and ("74/93" not in rk_home_str)
+            and ("(160)" not in va_home_str) and ("74/93" not in va_home_str)
+        )
+        self.record(
+            "G134-V12115-TRUTH-PRIVACY-KANHA",
+            "Hard Privacy Firewalls: Zero Ownership Terms & Zero Branch Counts for Counselor Rakhi and CMD View-As",
+            fw_ok,
+            f"rakhi={st_rk} (ho={rk_meta.get('hoTerminologyAllowed')}, counts={rk_meta.get('branchCountsAllowed')}), viewAs={st_va} (counts={va_meta.get('branchCountsAllowed')})",
+            ms_rk + ms_va,
+        )
+
+        # 134.3 Pixar-3D Transparent WebPs (Kanha/Hanuman/Ganesh) + Cache-Busted Companion JS (Zero speechSynthesis)
+        st_k, hdr_k, b_k, ms_k = self.http_get("/portal-cdn/kanha-3d.webp?v=12115")
+        st_h, hdr_h, b_h, ms_h = self.http_get("/portal-cdn/hanuman-3d.webp?v=12115")
+        st_g, hdr_g, b_g, ms_g = self.http_get("/portal-cdn/ganesh-3d.webp?v=12115")
+        st_m, _, b_m, ms_m = self.http_get("/portal-cdn/v260/samyak_muse_companion_v1080.js?v=12115")
+        m_txt = (b_m or b"").decode("utf-8", errors="ignore")
+        webp_ok = (
+            st_k == 200 and len(b_k or b"") > 10000 and (b_k or b"")[:4] == b"RIFF"
+            and st_h == 200 and len(b_h or b"") > 10000 and (b_h or b"")[:4] == b"RIFF"
+            and st_g == 200 and len(b_g or b"") > 10000 and (b_g or b"")[:4] == b"RIFF"
+            and st_m == 200
+            and "Ask Kanha" in m_txt
+            and "/api/v12115/companion/speak" in m_txt
+            and "Focus Flute" in m_txt
+            and "speechSynthesis" not in m_txt
+        )
+        self.record(
+            "G134-V12115-TRUTH-PRIVACY-KANHA",
+            "3D Companion WebPs (Kanha/Hanuman/Ganesh 200 OK) & Ask Kanha JS (Server TTS, Focus Flute, Zero speechSynthesis)",
+            webp_ok,
+            f"kanha={len(b_k or b'')}B, hanuman={len(b_h or b'')}B, ganesh={len(b_g or b'')}B",
+            ms_k + ms_h + ms_g + ms_m,
+        )
+
+        # 134.4 Live Server Child TTS (/api/v12115/companion/speak) Returns Real audio/* & Instant Cache HIT on Repeat
+        payload = json.dumps({"text": "Namaste! Samyak Jaipur fees ready hain!", "companion": "kanha", "lang": "en-IN"}).encode("utf-8")
+        st_t1, hdr_t1, b_t1, ms_t1 = self.http_post("/api/v12115/companion/speak", payload, headers={"Content-Type": "application/json"})
+        st_t2, hdr_t2, b_t2, ms_t2 = self.http_post("/api/v12115/companion/speak", payload, headers={"Content-Type": "application/json"})
+        ct1 = str((hdr_t1 or {}).get("Content-Type") or (hdr_t1 or {}).get("content-type") or "")
+        prov1 = str((hdr_t1 or {}).get("X-Samyak-TTS-Engine") or (hdr_t1 or {}).get("x-samyak-tts-engine") or "")
+        cache2 = str((hdr_t2 or {}).get("X-Samyak-TTS-Cache") or (hdr_t2 or {}).get("x-samyak-tts-cache") or "")
+        tts_ok = (
+            st_t1 == 200 and st_t2 == 200
+            and ct1.lower().startswith("audio/")
+            and len(b_t1 or b"") > 1000
+            and cache2.upper().startswith("HIT")
+        )
+        self.record(
+            "G134-V12115-TRUTH-PRIVACY-KANHA",
+            "Live Companion Child TTS (/api/v12115/companion/speak) Returns audio/* & Fast Cache HIT on Repeat",
+            tts_ok,
+            f"t1={st_t1} {ct1} {len(b_t1 or b'')}B prov={prov1} ({ms_t1:.0f}ms), t2={st_t2} cache={cache2} ({ms_t2:.0f}ms)",
+            ms_t1 + ms_t2,
+        )
+
     def print_summary_and_exit(self):
         total = len(self.results)
         passed = sum(1 for r in self.results if r["ok"])
@@ -21051,10 +21165,11 @@ def main():
     ap.add_argument("--gate131-only", action="store_true", help="Run Gate 131 (v12.1.12 '👑 MM' 10-Subtab Hub & Strict Delegation RBAC) live checks only")
     ap.add_argument("--gate132-only", action="store_true", help="Run Gate 132 (v12.1.13 Capstone: Purge, Click-Outside, Live 3D Muse, Diagnostics & In-Ticket Mic) live checks only")
     ap.add_argument("--gate133-only", action="store_true", help="Run Gate 133 (v12.1.14 Sub-Tab Loader, 3-Layer Nav, Compact Menu, 1-Click Certs, Steppers, Full-Page MM, 3D Catalog, Night Rows & Back-to-Top) live checks only")
+    ap.add_argument("--gate134-only", action="store_true", help="Run Gate 134 (v12.1.15 Capstone: Submission-TS Truth, 27 BO+FOCO, Privacy Firewalls & Ask Kanha 3D Trio/TTS) live checks only")
     args = ap.parse_args()
 
     run_local = args.local or args.all
-    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate93_only) and (not args.gate94_only) and (not args.gate95_only) and (not args.gate96_only) and (not args.gate97_only) and (not args.gate98_only) and (not args.gate99_only) and (not args.gate102_only) and (not args.gate102b_only) and (not args.gate102c_only) and (not args.gate103b_only) and (not args.gate104_only) and (not args.gate104b_only) and (not args.gate105_only) and (not args.gate106_only) and (not args.gate108_only) and (not args.gate109_only) and (not args.gate110_only) and (not args.gate111_only) and (not args.gate112_only) and (not args.gate114_only) and (not args.gate115_only) and (not args.gate116_only) and (not args.gate118_only) and (not args.gate119_only) and (not args.gate120_only) and (not args.gate121_only) and (not args.gate122_only) and (not args.gate123_only) and (not args.gate124_only) and (not args.gate125_only) and (not args.gate126_only) and (not args.gate127_only) and (not args.gate128_only) and (not args.gate129_only) and (not args.gate130_only) and (not args.gate131_only) and (not args.gate132_only) and (not args.gate133_only)
+    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate93_only) and (not args.gate94_only) and (not args.gate95_only) and (not args.gate96_only) and (not args.gate97_only) and (not args.gate98_only) and (not args.gate99_only) and (not args.gate102_only) and (not args.gate102b_only) and (not args.gate102c_only) and (not args.gate103b_only) and (not args.gate104_only) and (not args.gate104b_only) and (not args.gate105_only) and (not args.gate106_only) and (not args.gate108_only) and (not args.gate109_only) and (not args.gate110_only) and (not args.gate111_only) and (not args.gate112_only) and (not args.gate114_only) and (not args.gate115_only) and (not args.gate116_only) and (not args.gate118_only) and (not args.gate119_only) and (not args.gate120_only) and (not args.gate121_only) and (not args.gate122_only) and (not args.gate123_only) and (not args.gate124_only) and (not args.gate125_only) and (not args.gate126_only) and (not args.gate127_only) and (not args.gate128_only) and (not args.gate129_only) and (not args.gate130_only) and (not args.gate131_only) and (not args.gate132_only) and (not args.gate133_only) and (not args.gate134_only)
 
     runner = SanityRunner(base_url=args.url, work_dir=args.dir, fail_fast=args.fail_fast, max_request_timeout_s=args.max_timeout, parallel_workers=args.workers)
     if run_local:
@@ -21147,6 +21262,8 @@ def main():
         runner.run_gate_132_v12113_capstone_muse3d_clickoutside_diagnose_mic()
     elif args.gate133_only:
         runner.run_gate_133_v12114_nav_hierarchy_loader_catalog_mm()
+    elif args.gate134_only:
+        runner.run_gate_134_v12115_truth_privacy_kanha()
     elif run_live:
         runner.run_live_checks(save_baseline=args.save_baseline, check_baseline=args.check_baseline)
     runner.print_summary_and_exit()
