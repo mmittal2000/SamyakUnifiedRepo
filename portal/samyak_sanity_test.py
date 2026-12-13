@@ -21521,11 +21521,13 @@ class SanityRunner:
         st_sp, _, b_sp, ms_sp = self.http_get(f"/api/health/student-fee-parity?email={CMD_EMAIL}&realEmail={CMD_EMAIL}")
         jhp = json.loads(b_hp.decode("utf-8", errors="replace")) if st_hp == 200 else {}
         jsp = json.loads(b_sp.decode("utf-8", errors="replace")) if st_sp == 200 else {}
+        drifted_val = jsp.get("driftedCount")
+        max_diff_val = jsp.get("maxRupeeDiff")
         c3_ok = (
             st_hp == 200 and jhp.get("ok") is True
             and st_sp == 200 and jsp.get("ok") is True
-            and int(jsp.get("driftedCount") or -1) == 0
-            and int(jsp.get("maxRupeeDiff") or -1) == 0
+            and drifted_val is not None and int(drifted_val) == 0
+            and max_diff_val is not None and int(max_diff_val) == 0
         )
         self.record(
             "G138B-V12120-ZERO-REGRESSION-PARITY",
