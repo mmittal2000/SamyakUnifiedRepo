@@ -20380,6 +20380,49 @@ class SanityRunner:
             ms_cl,
         )
 
+    def run_gate_125_v1217_muse3d_zero_overlap_cutoff_sync(self):
+        """Gate 125 (v12.1.7): Plush 3D Muse WebP (<25KB), Zero-Overlap Positioning & Complete 932+ Certificates Sync (2604-21674 Pooja Leuva)."""
+        print("\n--- [GATE 125] v12.1.7 Plush 3D Muse, Zero-Overlap UI & Complete Sheet-to-PG Cutoff Sync ---")
+
+        # 125.1 /portal-cdn/v260/muse-3d.webp served HTTP 200 (<25KB, valid WebP) + Muse JS & Zero-Overlap CSS
+        st_wp, _, b_wp, ms_wp = self.http_get("/portal-cdn/v260/muse-3d.webp?v=12170")
+        st_mj, _, b_mj, ms_mj = self.http_get("/portal-cdn/v260/samyak_muse_companion_v1080.js?v=12170&b=9998")
+        st_cs, _, b_cs, ms_cs = self.http_get("/portal-cdn/v260/samyak-v1130-zen-focus.css?v=12170&b=9998")
+        mj_txt = (b_mj or b"").decode("utf-8", errors="ignore")
+        cs_txt = (b_cs or b"").decode("utf-8", errors="ignore")
+        muse_ok = (
+            st_wp == 200 and b_wp is not None and 1000 < len(b_wp) < 25600 and b_wp[:4] == b"RIFF" and b_wp[8:12] == b"WEBP"
+            and st_mj == 200 and "muse-3d.webp" in mj_txt and "Ask Muse" in mj_txt and "isMobile ? 84 : 80" in mj_txt
+            and st_cs == 200 and "padding-bottom: 136px" in cs_txt and "padding-right: 108px" in cs_txt
+        )
+        self.record(
+            "G125-V1217-MUSE3D-ZERO-OVERLAP",
+            "Plush 3D Muse WebP (<25KB), Ask Muse Pill & Zero-Overlap Lifted Positioning (bottom:80px + 136px clearance)",
+            muse_ok,
+            f"webp={st_wp} ({len(b_wp or b'')}B), museJs={st_mj}, css={st_cs}",
+            ms_wp + ms_mj + ms_cs,
+        )
+
+        # 125.2 Searching 2604-21674 in Certificates API returns Pooja Leuva + Full Registry >= 930 rows (zero 812-row cutoff!)
+        st_cp, _, b_cp, ms_cp = self.http_get("/api/v735/certificates?email=mmittal2000@gmail.com&q=2604-21674")
+        cp = json.loads((b_cp or b"{}").decode("utf-8", errors="ignore")) if b_cp else {}
+        certs_match = cp.get("certificates") or cp.get("items") or []
+        pooja_hit = any("2604-21674" in str(c.get("enrolmentId") or "") and "pooja" in str(c.get("studentName") or "").lower() for c in certs_match)
+
+        st_ca, _, b_ca, ms_ca = self.http_get("/api/v735/certificates?email=mmittal2000@gmail.com")
+        ca = json.loads((b_ca or b"{}").decode("utf-8", errors="ignore")) if b_ca else {}
+        all_cnt = len(ca.get("certificates") or ca.get("items") or [])
+        kpis = ca.get("kpis") or ca.get("summary") or {}
+        total_reg = max(all_cnt, int(kpis.get("total") or kpis.get("totalRegistry") or kpis.get("allCount") or 0))
+        certs_ok = st_cp == 200 and pooja_hit and st_ca == 200 and total_reg >= 930
+        self.record(
+            "G125-V1217-CERT-CUTOFF-SYNC",
+            "Complete Smyk Certificate Cutoff Sync (>=930 Rows) & Instant Search Returns 2604-21674 Pooja Leuva",
+            certs_ok,
+            f"poojaHit={pooja_hit} (matches={len(certs_match)}), totalRegistry={total_reg}",
+            ms_cp + ms_ca,
+        )
+
     def print_summary_and_exit(self):
         total = len(self.results)
         passed = sum(1 for r in self.results if r["ok"])
@@ -20446,10 +20489,11 @@ def main():
     ap.add_argument("--gate122-only", action="store_true", help="Run Gate 122 (v12.1.4 Role-Wise Mobile App Mode, Direct Camera Capture, 1-Tap Attendance & PWA) live checks only")
     ap.add_argument("--gate123-only", action="store_true", help="Run Gate 123 (v12.1.5 Canonical Cert Cycle, Clean Forms, Settlement & Closed-Loop Custodian Hisab-Kitab) live checks only")
     ap.add_argument("--gate124-only", action="store_true", help="Run Gate 124 (v12.1.6 Final E2E Forensics, Outbox & jobs./placements. Subdomain QA) live checks only")
+    ap.add_argument("--gate125-only", action="store_true", help="Run Gate 125 (v12.1.7 Plush 3D Muse WebP, Zero-Overlap UI & Complete 932+ Cert Cutoff Sync) live checks only")
     args = ap.parse_args()
 
     run_local = args.local or args.all
-    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate93_only) and (not args.gate94_only) and (not args.gate95_only) and (not args.gate96_only) and (not args.gate97_only) and (not args.gate98_only) and (not args.gate99_only) and (not args.gate102_only) and (not args.gate102b_only) and (not args.gate102c_only) and (not args.gate103b_only) and (not args.gate104_only) and (not args.gate104b_only) and (not args.gate105_only) and (not args.gate106_only) and (not args.gate108_only) and (not args.gate109_only) and (not args.gate110_only) and (not args.gate111_only) and (not args.gate112_only) and (not args.gate114_only) and (not args.gate115_only) and (not args.gate116_only) and (not args.gate118_only) and (not args.gate119_only) and (not args.gate120_only) and (not args.gate121_only) and (not args.gate122_only) and (not args.gate123_only) and (not args.gate124_only)
+    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate93_only) and (not args.gate94_only) and (not args.gate95_only) and (not args.gate96_only) and (not args.gate97_only) and (not args.gate98_only) and (not args.gate99_only) and (not args.gate102_only) and (not args.gate102b_only) and (not args.gate102c_only) and (not args.gate103b_only) and (not args.gate104_only) and (not args.gate104b_only) and (not args.gate105_only) and (not args.gate106_only) and (not args.gate108_only) and (not args.gate109_only) and (not args.gate110_only) and (not args.gate111_only) and (not args.gate112_only) and (not args.gate114_only) and (not args.gate115_only) and (not args.gate116_only) and (not args.gate118_only) and (not args.gate119_only) and (not args.gate120_only) and (not args.gate121_only) and (not args.gate122_only) and (not args.gate123_only) and (not args.gate124_only) and (not args.gate125_only)
 
     runner = SanityRunner(base_url=args.url, work_dir=args.dir, fail_fast=args.fail_fast, max_request_timeout_s=args.max_timeout, parallel_workers=args.workers)
     if run_local:
@@ -20524,6 +20568,8 @@ def main():
         runner.run_gate_123_v1215_cert_forms_settlement_hisab()
     elif args.gate124_only:
         runner.run_gate_124_v1216_e2e_forensics_subdomains()
+    elif args.gate125_only:
+        runner.run_gate_125_v1217_muse3d_zero_overlap_cutoff_sync()
     elif run_live:
         runner.run_live_checks(save_baseline=args.save_baseline, check_baseline=args.check_baseline)
     runner.print_summary_and_exit()

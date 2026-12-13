@@ -2639,3 +2639,30 @@ html.smyk1214-mobile-mode #smyk1130MobileBottomNav {
   box-shadow: 0 8px 20px rgba(109, 93, 251, 0.35);
   cursor: pointer;
 }
+
+/* ============================================================================
+ * SAMYAK ONE PORTAL v12.1.7 — ZERO-OVERLAP WORKSPACE BOTTOM SCROLL CLEARANCE
+ * Guarantees floating Muse (bottom:80px; right:18px) & Mobile Dock NEVER cover
+ * "Next ->", "Previous", "Save", or table row action buttons on any viewport.
+ * ============================================================================ */
+#smyk700AppleOsStage,
+.smyk1137-view-panel {
+  padding-bottom: 136px !important;
+}
+.smyk1137-pager,
+.pager700,
+.pagination {
+  padding-right: 108px !important;
+  box-sizing: border-box !important;
+}
+@media (max-width: 768px) {
+  #smyk700AppleOsStage,
+  .smyk1137-view-panel {
+    padding-bottom: calc(156px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  .smyk1137-pager,
+  .pager700,
+  .pagination {
+    padding-right: 0 !important;
+  }
+}

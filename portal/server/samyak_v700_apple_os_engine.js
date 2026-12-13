@@ -2972,7 +2972,7 @@ function mountV700Routes(app, getPool) {
     if (poolDir) {
       try {
         const sqlRes = await poolDir.query(
-          `SELECT email, staff_name, role, allowed_branches, active FROM samyak_staff_users_v734 WHERE COALESCE(active, TRUE) = TRUE ORDER BY staff_name ASC LIMIT 300`
+          `SELECT email, staff_name, role, allowed_branches, active FROM samyak_staff_users_v734 WHERE COALESCE(active, TRUE) = TRUE ORDER BY staff_name ASC LIMIT 2500`
         );
         for (const r of (sqlRes.rows || [])) {
           const em = cleanLow(r.email);
@@ -3745,13 +3745,13 @@ function mountV700Routes(app, getPool) {
                     GREATEST(2, COALESCE(l.timeline_count, 2)) AS tl_cnt
                FROM mumbai_leados_leads_v530 l
               ORDER BY l.updated_at DESC NULLS LAST, l.lead_id DESC
-              LIMIT 2500`
+              LIMIT 15000`
           ).then(r => ({ ok: true, rows: r.rows || [] })).catch(() => ({ ok: false, rows: [] })),
           dbPool.query(
             `SELECT lead_id, student_name, mobile10, gmail_id, course_interest, branch, source, followup_date, notes, created_by, created_at_ist
                FROM portal_inline_leads_v970
               ORDER BY created_at DESC, lead_id DESC
-              LIMIT 300`
+              LIMIT 5000`
           ).then(r => ({ ok: true, rows: r.rows || [] })).catch(() => ({ ok: false, rows: [] }))
         ]);
         dbSharedLeadsActive = Boolean(qr.ok);

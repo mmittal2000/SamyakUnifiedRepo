@@ -631,7 +631,7 @@ async function ensureV735Tables(pool) {
          AND COALESCE(enrolment_id, '') !~ '^PROBE-DRY-'
          AND UPPER(TRIM(COALESCE(enrolment_id, ''))) NOT IN ('2612-23793','2612-25660','2612-23789','2612-24318','2612-23275','2612-26633','2612-24537','2612-29091','2612-24171','2612-27383','2612-26548','2612-25855','2612-25774','2612-28221','2612-26446','2612-28302','2612-27635','2612-24115','2612-27474','2612-28891','2612-24387','2612-23147')
          AND UPPER(TRIM(form_id)) NOT IN ('EXP-388207-235','NEW_-021132-1182','NEW_-367838-8078','EXP-5052','EXP-5098','EXP-5099','EXP-2026-5052','EXP-2026-5098','EXP-2026-5099')
-       ORDER BY created_at DESC LIMIT 5000
+       ORDER BY created_at DESC LIMIT 25000
     `);
     for (const r of (sfRes.rows || [])) {
       if (r.form_id === 'CASH-976761-4820' || (String(r.form_id || '').startsWith('CASH-') && String(r.student_or_title || '').trim() === 'Operational Entry' && Number(r.amount_rs || 0) === 1000)) continue;
@@ -731,7 +731,47 @@ async function ensureV735Tables(pool) {
     }
     invalidateStudentSeedCacheV735();
 
-    const ctRes = await pool.query(`SELECT * FROM samyak_certificates_v751 WHERE COALESCE(student_name, '') !~* '(sanity|probe|dry check|dry run|auto probe)' AND COALESCE(enrolment_id, '') !~ '^PROBE-DRY-' AND UPPER(TRIM(COALESCE(enrolment_id, ''))) NOT IN ('2612-23793','2612-25660','2612-23789','2612-24318','2612-23275','2612-26633','2612-24537','2612-29091','2612-24171','2612-27383','2612-26548','2612-25855','2612-25774','2612-28221','2612-26446','2612-28302','2612-27635','2612-24115','2612-27474','2612-28891','2612-24387','2612-23147') ORDER BY updated_at DESC LIMIT 1000`);
+    // v12.1.7: Idempotently backfill ALL 932+ live Smyk Certificate rows (incl. Row 855: 2604-21674 Pooja Leuva) into PostgreSQL samyak_certificates_v751 (ON CONFLICT DO NOTHING)
+    const allSeedCertsV1217 = Array.isArray(seedCertsFormsV735.certificates) ? seedCertsFormsV735.certificates : [];
+    const certChunkSizeV1217 = 100;
+    for (let ci = 0; ci < allSeedCertsV1217.length; ci += certChunkSizeV1217) {
+      const chunk = allSeedCertsV1217.slice(ci, ci + certChunkSizeV1217);
+      const vals = [];
+      const prms = [];
+      let pIdx = 1;
+      for (const c of chunk) {
+        if (!c || !c.certUid) continue;
+        vals.push(`($${pIdx++},$${pIdx++},$${pIdx++},$${pIdx++},$${pIdx++},$${pIdx++},$${pIdx++},$${pIdx++},$${pIdx++},$${pIdx++},$${pIdx++},$${pIdx++},$${pIdx++},$${pIdx++},$${pIdx++})`);
+        prms.push(
+          cleanStr(c.certUid),
+          cleanStr(c.enrolmentId || ''),
+          cleanStr(c.studentName || ''),
+          cleanStr(c.course || ''),
+          cleanStr(c.branch || ''),
+          cleanStr(c.startDate || ''),
+          cleanStr(c.endDate || ''),
+          cleanStr(c.submittedDate || ''),
+          cleanStr(c.studentEmail || ''),
+          cleanStr(c.mobile || ''),
+          cleanStr(c.faculty || ''),
+          cleanStr(c.stage || 'PENDING_BRANCH_APPROVAL'),
+          cleanStr(c.statusLabel || c.whatToDo || ''),
+          cleanStr(c.discrepancyReason || ''),
+          cleanStr(c.verifyUrl || `https://samyakinfotech.com/verify?cert=${encodeURIComponent(c.certUid)}`)
+        );
+      }
+      if (vals.length) {
+        await pool.query(
+          `INSERT INTO samyak_certificates_v751
+             (cert_uid, enrolment_id, student_name, course, branch, start_date, end_date, submitted_date, student_email, mobile_raw, faculty, stage, status_label, discrepancy_reason, verify_url)
+           VALUES ${vals.join(',')}
+           ON CONFLICT (cert_uid) DO NOTHING`,
+          prms
+        ).catch(() => {});
+      }
+    }
+
+    const ctRes = await pool.query(`SELECT * FROM samyak_certificates_v751 WHERE COALESCE(student_name, '') !~* '(sanity|probe|dry check|dry run|auto probe)' AND COALESCE(enrolment_id, '') !~ '^PROBE-DRY-' AND UPPER(TRIM(COALESCE(enrolment_id, ''))) NOT IN ('2612-23793','2612-25660','2612-23789','2612-24318','2612-23275','2612-26633','2612-24537','2612-29091','2612-24171','2612-27383','2612-26548','2612-25855','2612-25774','2612-28221','2612-26446','2612-28302','2612-27635','2612-24115','2612-27474','2612-28891','2612-24387','2612-23147') ORDER BY updated_at DESC LIMIT 25000`);
     for (const r of (ctRes.rows || [])) {
       const existing = LIVE_STATE_V735.certificatesByUid.get(r.cert_uid) || {};
       LIVE_STATE_V735.certificatesByUid.set(r.cert_uid, {

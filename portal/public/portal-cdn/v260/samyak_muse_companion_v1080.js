@@ -1396,8 +1396,9 @@
   function applySnapPosition(rootEl) {
     if (!rootEl) return;
     var isMobile = (window.innerWidth || 1440) <= 768;
-    var safeBottom = isMobile ? 78 : 16;
-    var safeSide = isMobile ? 10 : 16;
+    // v12.1.7 Zero-Overlap Lift: bottom 80px desktop / 84px mobile so Muse NEVER covers pagination ("Next ->") or bottom action bars!
+    var safeBottom = isMobile ? 84 : 80;
+    var safeSide = isMobile ? 12 : 18;
     var corner = prefs.snapCorner || 'bottom-right';
     if (uiState.autoShiftedLeft && corner.indexOf('right') !== -1) {
       corner = corner.replace('right', 'left');
@@ -1461,7 +1462,10 @@
       '#smyk1063MyTodayStrip',
       '#smyk700AppleHeader',
       '#smyk1130MobileBottomNav',
+      '#smyk1214MobileDock',
       '.smyk1137-pager',
+      '.pager700',
+      '.pagination',
       '.modal button[type="submit"]',
       '[role="dialog"] button[type="submit"]',
       'button.smyk-primary-submit'
@@ -1485,7 +1489,23 @@
     }
 
     var hits = checkCollisions();
-    if (hits.length > 0) {
+    var submitNearCorner = false;
+    if (hits.length === 0) {
+      var vw = window.innerWidth || 1440;
+      var vh = window.innerHeight || 900;
+      var submitSelectors = ['.modal button[type="submit"]', '[role="dialog"] button[type="submit"]', 'button.smyk-primary-submit'];
+      for (var si = 0; si < submitSelectors.length && !submitNearCorner; si++) {
+        var sEls = document.querySelectorAll(submitSelectors[si]);
+        for (var sj = 0; sj < sEls.length; sj++) {
+          var sr = sEls[sj] && sEls[sj].getBoundingClientRect ? sEls[sj].getBoundingClientRect() : null;
+          if (sr && sr.width > 0 && sr.height > 0 && sr.right >= vw - 220 && sr.bottom >= vh - 160) {
+            submitNearCorner = true;
+            break;
+          }
+        }
+      }
+    }
+    if (hits.length > 0 || submitNearCorner) {
       uiState.autoShiftedLeft = true;
       applySnapPosition(rootEl);
       hits = checkCollisions();
@@ -1511,15 +1531,35 @@
       '}\n' +
       '#smykMuse1080Root.is-mini-peek .smyk-muse1080-pod { width: 46px; height: 54px; }\n' +
       '#smykMuse1080Root.is-mini-peek .smyk-muse1080-svg { width: 44px; height: 44px; }\n' +
-      '/* v11.3.1: Rich 3D-shaded floating companion with ZERO white square card behind her */\n' +
+      '/* v12.1.7: Plush 3D Muse WebP companion with 60fps floating bob, 3D hover tilt, dynamic ground shadow & "Ask Muse" micro-pill */\n' +
       '.smyk-muse1080-pod {\n' +
-      '  position: relative; width: 74px; height: 74px; border-radius: 50%; border: none;\n' +
-      '  background: transparent; box-shadow: none;\n' +
-      '  filter: drop-shadow(0 10px 18px rgba(109, 93, 251, 0.22)) drop-shadow(0 3px 6px rgba(15, 23, 42, 0.14));\n' +
-      '  display: flex; align-items: center; justify-content: center; cursor: grab; padding: 0;\n' +
+      '  position: relative; width: 78px; height: 92px; border-radius: 22px; border: none;\n' +
+      '  background: transparent; box-shadow: none; perspective: 420px;\n' +
+      '  display: flex; flex-direction: column; align-items: center; justify-content: flex-end; cursor: grab; padding: 0;\n' +
       '  transition: transform 0.32s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.25s ease;\n' +
       '}\n' +
-      '.smyk-muse1080-pod:hover { transform: translateY(-5px) scale(1.07); filter: drop-shadow(0 16px 26px rgba(109, 93, 251, 0.34)) drop-shadow(0 5px 10px rgba(224, 86, 156, 0.22)); }\n' +
+      '.smyk-muse1217-img-wrap {\n' +
+      '  position: relative; width: 68px; height: 68px; display: flex; align-items: center; justify-content: center;\n' +
+      '  transform-style: preserve-3d; animation: smykMuseFloat1080 3.6s ease-in-out infinite; will-change: transform;\n' +
+      '}\n' +
+      '.smyk-muse1217-img {\n' +
+      '  width: 66px; height: 66px; object-fit: contain; pointer-events: none; display: block;\n' +
+      '  filter: drop-shadow(0 10px 16px rgba(109, 93, 251, 0.24)) drop-shadow(0 3px 6px rgba(15, 23, 42, 0.14));\n' +
+      '  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);\n' +
+      '}\n' +
+      '.smyk-muse1080-pod:hover .smyk-muse1217-img { transform: rotateY(-10deg) rotateX(6deg) scale(1.08); }\n' +
+      '.smyk-muse1217-shadow {\n' +
+      '  width: 44px; height: 8px; border-radius: 999px; margin-top: -2px; pointer-events: none;\n' +
+      '  background: radial-gradient(ellipse at center, rgba(15, 23, 42, 0.28) 0%, rgba(15, 23, 42, 0) 72%);\n' +
+      '  animation: smykMuseShadowScale1210 3.6s ease-in-out infinite; will-change: transform, opacity;\n' +
+      '}\n' +
+      '.smyk-muse1217-ask-pill {\n' +
+      '  margin-top: 2px; padding: 2px 9px; border-radius: 999px; font-size: 10.5px; font-weight: 800;\n' +
+      '  letter-spacing: -0.01em; white-space: nowrap; pointer-events: none;\n' +
+      '  background: linear-gradient(135deg, #6D5DFB, #5B4CF0); color: #FFFFFF;\n' +
+      '  box-shadow: 0 4px 10px rgba(109, 93, 251, 0.32), inset 0 1px 0 rgba(255,255,255,0.35);\n' +
+      '}\n' +
+      '.smyk-muse1080-pod:hover { transform: translateY(-4px); }\n' +
       '.smyk-muse1080-pod:active { cursor: grabbing; transform: scale(0.95); }\n' +
       '/* v11.3.1: ZERO permanent floating label/pill outside drawer — brief non-blocking hover tooltip only */\n' +
       '.smyk-muse1080-pill {\n' +
@@ -1580,8 +1620,8 @@
       '}\n' +
       'html[data-theme="dark"] .smyk-muse1080-mood-pill { background: rgba(165,180,252,0.16); color: #A5B4FC; }\n' +
       '#smykMuseDrawerV1080 {\n' +
-      '  position: fixed; right: 16px; bottom: 96px; z-index: 9450; width: 372px; max-width: calc(100vw - 24px);\n' +
-      '  max-height: min(600px, calc(100dvh - 130px)); display: none; flex-direction: column;\n' +
+      '  position: fixed; right: 18px; bottom: 174px; z-index: 9450; width: 372px; max-width: calc(100vw - 24px);\n' +
+      '  max-height: min(560px, calc(100dvh - 200px)); display: none; flex-direction: column;\n' +
       '  background: #FCFBF9; color: #18181B; border: 1px solid #E2DFD9; border-radius: 18px;\n' +
       '  box-shadow: 0 22px 54px rgba(15, 23, 42, 0.18); overflow: hidden;\n' +
       '  font-family: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, sans-serif;\n' +
@@ -1656,8 +1696,11 @@
       '.smyk-muse1080-toast-btns button.primary { background: #10B981; border-color: #10B981; color: #FFF; }\n' +
       '.smyk-muse1080-x { border: none; background: transparent; color: inherit; cursor: pointer; font-size: 14px; font-weight: 800; padding: 2px 6px; }\n' +
       '@media (max-width: 768px) {\n' +
-      '  #smykMuseDrawerV1080 { right: 8px; left: 8px; width: auto; bottom: 76px; max-height: calc(100dvh - 130px); }\n' +
-      '  .smyk-muse1080-pod { width: 58px; height: 58px; border-radius: 18px; }\n' +
+      '  #smykMuseDrawerV1080 { right: 8px; left: 8px; width: auto; bottom: calc(86px + env(safe-area-inset-bottom, 0px)); max-height: calc(100dvh - 140px); }\n' +
+      '  .smyk-muse1080-pod { width: 60px; height: 74px; border-radius: 18px; }\n' +
+      '  .smyk-muse1217-img-wrap { width: 52px; height: 52px; }\n' +
+      '  .smyk-muse1217-img { width: 50px; height: 50px; }\n' +
+      '  .smyk-muse1217-ask-pill { font-size: 9.5px; padding: 1px 7px; }\n' +
       '  .smyk-muse1080-svg { width: 54px; height: 54px; }\n' +
       '  .smyk-muse1080-pill { display: none; }\n' +
       '}\n';
@@ -1705,11 +1748,22 @@
     }
   }
 
+  function buildPlushMuse3dHtml(sizePx, showAskPill) {
+    var sz = Number(sizePx || 66);
+    return (
+      '<span class="smyk-muse1217-img-wrap" style="width:' + sz + 'px;height:' + sz + 'px;">' +
+        '<img src="/portal-cdn/v260/muse-3d.webp?v=12170" alt="Samyak Muse 3D" width="' + sz + '" height="' + sz + '" decoding="async" class="smyk-muse1217-img" style="width:' + sz + 'px;height:' + sz + 'px;" />' +
+      '</span>' +
+      '<span class="smyk-muse1217-shadow"></span>' +
+      (showAskPill ? '<span class="smyk-muse1217-ask-pill">Ask Muse</span>' : '')
+    );
+  }
+
   function refreshMascotVisual() {
     var slot = document.getElementById('smykMuse1080SvgSlot');
-    if (slot) slot.innerHTML = buildMascotSvg(72, 'pod');
+    if (slot) slot.innerHTML = buildPlushMuse3dHtml(64, true);
     var portraitSlot = document.getElementById('smykMuse1080PortraitSvg');
-    if (portraitSlot) portraitSlot.innerHTML = buildMascotSvg(128, 'portrait');
+    if (portraitSlot) portraitSlot.innerHTML = buildPlushMuse3dHtml(128, false);
     var act = IDLE_ACTIVITIES[uiState.activityIdx % IDLE_ACTIVITIES.length];
     var moodLabels = {
       idle: act.icon + ' ' + act.label,

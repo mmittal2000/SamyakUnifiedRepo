@@ -697,7 +697,7 @@ async function fetchMergedOnboardingQueueV820(pool) {
                TO_CHAR(created_at AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM-DD HH24:MI') AS created_at_ist
         FROM samyak_staff_onboarding_v710
         ORDER BY created_at DESC
-        LIMIT 250
+        LIMIT 2500
       `);
       for (const row of (q.rows || [])) {
         if (/probe|sanity|dryrun/i.test(cleanStr(row.full_name) + ' ' + cleanStr(row.email))) continue;

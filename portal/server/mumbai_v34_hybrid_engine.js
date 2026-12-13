@@ -3493,7 +3493,7 @@ input,select,textarea{width:100%;box-sizing:border-box;padding:10px 12px;border:
   <link rel="stylesheet" href="/portal-cdn/v260/samyak-v1047-locked-hisab-rbac-ux.css?v=10470&b=9998">
   <link rel="stylesheet" href="/portal-cdn/v260/samyak-v1048-unified-master.css?v=10480&b=9998">
   <link rel="stylesheet" href="/portal-cdn/v260/samyak-v1049-automation-and-unified-help.css?v=10490&b=9998&r=10640">
-  <link rel="stylesheet" href="/portal-cdn/v260/samyak-v1130-zen-focus.css?v=12140&b=9998">
+  <link rel="stylesheet" href="/portal-cdn/v260/samyak-v1130-zen-focus.css?v=12170&b=9998">
 <meta name="samyak-v890-complete-bundle" content="/portal-cdn/v260/samyak-v890-complete-ux-actions-analytics-videos.js?v=9700&b=9998&z=1001">
 <meta name="samyak-v900-world-class-bundle" content="/portal-cdn/v260/samyak-v900-buddy-academy-onboarding-pulse.js?v=9700&b=9998">
 <meta name="samyak-v910-master-bundle" content="/portal-cdn/v260/samyak-v910-clean-topbar-10rows-muse-voice-gbp.js?v=9700&b=9998&r=11320">
@@ -3570,7 +3570,7 @@ ${HEAD_ANTI_FLICKER_V532}
 <meta name="samyak-v871-counselor-qr" content="/portal-cdn/v260/samyak-v871-counselor-razorpay-bo.js?v=9700&b=9998" />
 <meta name="samyak-v880-unified-bundle" content="/portal-cdn/v260/samyak-v880-unified-care-videos-sims.js?v=9700&b=9998" />
 <script defer src="/portal-cdn/v260/samyak-v860-accounting-nav-emi.js?v=9700&b=9998&r=10640"></script>
-<script defer src="/portal-cdn/v260/samyak_muse_companion_v1080.js?v=12100&b=9998"></script>
+<script defer src="/portal-cdn/v260/samyak_muse_companion_v1080.js?v=12170&b=9998"></script>
 <script defer src="/portal-cdn/v260/samyak-v1110-samyak-brain-ui.js?v=11100&b=9998"></script>
 <script defer src="/portal-cdn/v260/samyak-v1180-alumni-placements-hub.js?v=11800&b=9998"></script>
 <script defer src="/portal-cdn/v260/samyak-v1190-student-voc-dashboard.js?v=11900&b=9998"></script>

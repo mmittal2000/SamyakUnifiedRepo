@@ -836,7 +836,7 @@ async function ensureV854FranchiseB2bTables(pool) {
           STATE_V854.savedMappings = Object.assign(STATE_V854.savedMappings, c.saved_mappings_json);
         }
       }
-      const dbLeads = await pool.query(`SELECT * FROM franchise_b2b_leads_v854 ORDER BY updated_at DESC LIMIT 3000`).catch(() => ({ rows: [] }));
+      const dbLeads = await pool.query(`SELECT * FROM franchise_b2b_leads_v854 ORDER BY updated_at DESC LIMIT 15000`).catch(() => ({ rows: [] }));
       for (const r of (dbLeads.rows || [])) {
         const mob = cleanMob10V854(r.mobile_10);
         if (!mob) continue;
