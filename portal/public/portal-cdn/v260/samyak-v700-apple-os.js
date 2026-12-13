@@ -2061,7 +2061,11 @@
       const n = document.getElementById(id);
       if (n) n.remove();
     });
-    const nextTab = tabId || 'HOME';
+    let nextTab = tabId || 'HOME';
+    if (nextTab === 'FORMS') {
+      nextTab = 'STUDENTS';
+      optSubTab = 'ALL_FORMS';
+    }
     STATE.activeTab = nextTab;
     STATE.subTab = STATE.subTab || {};
     // v12.1.16 Delete-First: Fix stuck Forms -> Students click #1! Clear ALL_FORMS when navigating to Students cleanly.

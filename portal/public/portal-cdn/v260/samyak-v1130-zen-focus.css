@@ -3379,7 +3379,9 @@ html body .smyk1137-view-panel {
   visibility: hidden !important;
   pointer-events: none !important;
 }
-#smyk700AppleHeader #smyk12114HdrBranchSelect {
+#smyk700AppleHeader #smyk12114HdrBranchSelect,
+#smyk700AppleHeader #smyk1218TopViewAsBtn,
+#smyk700AppleHeader #smyk1132ThemeOrbBtn {
   display: none !important;
 }
 .smyk12111-subtab-bar,
@@ -3387,7 +3389,8 @@ html body .smyk1137-view-panel {
   flex-wrap: nowrap !important;
   white-space: nowrap !important;
 }
-#smyk710AuthModal button,
+#smyk710AuthModal .smyk1133-va-chip,
+.smyk1133-va-presets-grid button,
 .smyk1133-viewas-presets button,
 [data-view-as-preset] {
   min-width: 158px !important;

@@ -951,10 +951,11 @@ async function loadLiveDualPnlFromPostgresV1136(pool, rawMonthKey, deps = {}) {
   const daysInMonth = new Date(istNow.getUTCFullYear(), istNow.getUTCMonth() + 1, 0).getDate();
   const proRataFactor = periodMode === 'COMPLETED_MONTH' ? 1.0 : Math.min(1.0, Math.max(0.03, istNow.getUTCDate() / Math.max(28, daysInMonth)));
 
+  const upToYmd = periodMode === 'COMPLETED_MONTH' ? `${monthKey}-31` : istNow.toISOString().slice(0, 10);
   let pgTruthBo = null;
   let truthHubs = [];
   try {
-    const tRes = await truthV1212.queryDirectPostgresDashboardTruthV1212(pool, { monthPrefix: `${monthKey}-` });
+    const tRes = await truthV1212.queryDirectPostgresDashboardTruthV1212(pool, { monthPrefix: `${monthKey}-`, upToYmd });
     const hList = (tRes && tRes.ok && tRes.brandOwned) ? (tRes.brandOwned.hubs || tRes.brandOwned.hubs27 || []) : [];
     if (Array.isArray(hList) && hList.length === 27 && Number(tRes.brandOwned.collectedRs || 0) > 0) {
       pgTruthBo = tRes.brandOwned;
