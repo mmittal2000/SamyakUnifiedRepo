@@ -19728,6 +19728,80 @@ class SanityRunner:
             ms_j,
         )
 
+    def run_gate_115_v1190_student_voc(self):
+        print("\n=== GATE 115: v11.9.0 Brand-Owned-Only Student Milestone Pulses & Consolidated VoC ===")
+
+        # 115.1 Status + v11.4.0 Brand-Owned Firewall active + 403 block on Arpita's NCR JV & Franchise centers
+        st_s, _, b_s, ms_s = self.http_get("/api/v1190/voc/status")
+        sj = json.loads(b_s.decode("utf-8", errors="ignore")) if (st_s == 200 and b_s) else {}
+        try:
+            st_arp, _, _, _ = self.http_post_json("/api/v1190/voc/pulse/trigger", {
+                "branch_code": "HR - Gurugram - Sector-14", "milestone_key": "DAY3_COUNSELOR_CHECKIN"
+            })
+        except urllib.error.HTTPError as e_a:
+            st_arp = e_a.code
+        try:
+            st_dwk, _, _, _ = self.http_post_json("/api/v1190/voc/pulse/trigger", {
+                "branch_code": "DL - Delhi - Dwarka", "milestone_key": "COMPLETION_NPS"
+            })
+        except urllib.error.HTTPError as e_d:
+            st_dwk = e_d.code
+        ok_1 = (
+            st_s == 200 and sj.get("brandOwnedFirewallActive") is True
+            and len(sj.get("milestones") or []) == 4
+            and st_arp == 403 and st_dwk == 403
+        )
+        self.record(
+            "G115-V1190-STUDENT-VOC",
+            "v11.9.0 Brand-Owned Firewall Live (4 Milestones, 403 Block on Arpita JV Sector-14 & Dwarka)",
+            ok_1,
+            f"status={st_s}, sector14={st_arp}, dwarka={st_dwk}",
+            ms_s,
+        )
+
+        # 115.2 Batch Firewall Sweep (skips non-Brand-Owned, dispatches Brand-Owned) + Partner 403 on VoC Dashboard
+        st_b, _, b_b, ms_b = self.http_post_json("/api/v1190/voc/pulse/batch", {
+            "email": "mmittal2000@gmail.com",
+            "realEmail": "mmittal2000@gmail.com",
+            "students": [
+                {"enrolment_id": "G115-BO", "branch_code": "RJ - Jaipur - Gopalpura", "milestone_key": "DAY3_COUNSELOR_CHECKIN"},
+                {"enrolment_id": "G115-JV", "branch_code": "HR - Gurugram - Badshahpur", "milestone_key": "DAY3_COUNSELOR_CHECKIN"}
+            ]
+        })
+        bj = json.loads(b_b.decode("utf-8", errors="ignore")) if (st_b == 200 and b_b) else {}
+        try:
+            st_dp, _, _, _ = self.http_get("/api/v1190/voc/dashboard?email=arpita.johary@gmail.com&realEmail=arpita.johary@gmail.com")
+        except urllib.error.HTTPError as e_p:
+            st_dp = e_p.code
+        ok_2 = (
+            st_b == 200 and bj.get("sentCount") == 1 and bj.get("skippedNonBrandOwnedCount") == 1
+            and st_dp == 403
+        )
+        self.record(
+            "G115-V1190-STUDENT-VOC",
+            "Batch Pulse Sweep Enforces Brand-Owned-Only Dispatch & Partner Blocked (403) on VoC Dashboard",
+            ok_2,
+            f"batchStatus={st_b}, sent={bj.get('sentCount')}, skipped={bj.get('skippedNonBrandOwnedCount')}, partnerDash={st_dp}",
+            ms_b,
+        )
+
+        # 115.3 CMD Consolidated 5-Dimension VoC Dashboard Live + Theme-Aware SVG Chart UI on CDN
+        st_dc, _, b_dc, ms_dc = self.http_get("/api/v1190/voc/dashboard?email=mmittal2000@gmail.com&realEmail=mmittal2000@gmail.com")
+        dcj = json.loads(b_dc.decode("utf-8", errors="ignore")) if (st_dc == 200 and b_dc) else {}
+        dims = ((dcj.get("report") or {}).get("dimensions") or {})
+        st_ui, _, b_ui, _ = self.http_get("/portal-cdn/v260/samyak-v1190-student-voc-dashboard.js?v=11900&b=9998")
+        ok_3 = (
+            st_dc == 200 and all(k in dims for k in ("by_zone", "by_branch", "by_counselor", "by_faculty", "by_parameter"))
+            and st_ui == 200 and b"SamyakPictorialChartsV1136" in (b_ui or b"")
+        )
+        self.record(
+            "G115-V1190-STUDENT-VOC",
+            "CMD 5-Dimension Consolidated VoC Dashboard & v11.3.6 SVG Chart UI Live",
+            ok_3,
+            f"cmdDash={st_dc}, dims={list(dims.keys())}, vocUi={st_ui} ({len(b_ui or b'')}B)",
+            ms_dc,
+        )
+
     def print_summary_and_exit(self):
         total = len(self.results)
         passed = sum(1 for r in self.results if r["ok"])
@@ -19785,10 +19859,11 @@ def main():
     ap.add_argument("--gate111-only", action="store_true", help="Run Gate 111 (v11.3.6 Live-Data Rewire, Theme-Aware Pictorial Charts & v10.8.1 Muse) live checks only")
     ap.add_argument("--gate112-only", action="store_true", help="Run Gate 112 (v11.1.0 Samyak Brain 4 PG MVs, Role 3+3 Brief, Muse Q&A & Live UI Fixes) live checks only")
     ap.add_argument("--gate114-only", action="store_true", help="Run Gate 114 (v11.8.0 Mobile-First Alumni, Career Health, AI Mock Interviews & Placements) live checks only")
+    ap.add_argument("--gate115-only", action="store_true", help="Run Gate 115 (v11.9.0 Brand-Owned Student Milestone Pulses & Consolidated VoC) live checks only")
     args = ap.parse_args()
 
     run_local = args.local or args.all
-    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate93_only) and (not args.gate94_only) and (not args.gate95_only) and (not args.gate96_only) and (not args.gate97_only) and (not args.gate98_only) and (not args.gate99_only) and (not args.gate102_only) and (not args.gate102b_only) and (not args.gate102c_only) and (not args.gate103b_only) and (not args.gate104_only) and (not args.gate104b_only) and (not args.gate105_only) and (not args.gate106_only) and (not args.gate108_only) and (not args.gate109_only) and (not args.gate110_only) and (not args.gate111_only) and (not args.gate112_only) and (not args.gate114_only)
+    run_live = (args.live or args.all or (not args.local)) and (not args.gate88_only) and (not args.gate89_only) and (not args.gate90_only) and (not args.gate91_only) and (not args.gate92_only) and (not args.gate93_only) and (not args.gate94_only) and (not args.gate95_only) and (not args.gate96_only) and (not args.gate97_only) and (not args.gate98_only) and (not args.gate99_only) and (not args.gate102_only) and (not args.gate102b_only) and (not args.gate102c_only) and (not args.gate103b_only) and (not args.gate104_only) and (not args.gate104b_only) and (not args.gate105_only) and (not args.gate106_only) and (not args.gate108_only) and (not args.gate109_only) and (not args.gate110_only) and (not args.gate111_only) and (not args.gate112_only) and (not args.gate114_only) and (not args.gate115_only)
 
     runner = SanityRunner(base_url=args.url, work_dir=args.dir, fail_fast=args.fail_fast, max_request_timeout_s=args.max_timeout, parallel_workers=args.workers)
     if run_local:
@@ -19845,6 +19920,8 @@ def main():
         runner.run_gate_112_v1110_samyak_brain()
     elif args.gate114_only:
         runner.run_gate_114_v1180_alumni_placements()
+    elif args.gate115_only:
+        runner.run_gate_115_v1190_student_voc()
     elif run_live:
         runner.run_live_checks(save_baseline=args.save_baseline, check_baseline=args.check_baseline)
     runner.print_summary_and_exit()

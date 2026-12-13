@@ -8394,6 +8394,12 @@ async function renderInfraStage(stage) {
               <div style="font-size:17px;font-weight:900;margin:5px 0;">RTO &lt; ${offDr.rtoTargetMinutes || 10} Min</div>
               <div style="font-size:12px;color:var(--text-secondary,#475569);">R2 Configured: ${offDr.r2BucketConfigured ? 'YES' : 'Local iMac'} · Snapshots: ${(offDr.snapshots || []).length}</div>
             </div>
+            <div class="bento700-card" style="border-top-color:#6d5dfb;">
+              <div style="font-size:11px;font-weight:800;color:#6d5dfb;">📣 BRAND-OWNED STUDENT VoC (v11.9.0)</div>
+              <div style="font-size:17px;font-weight:900;margin:5px 0;">4 Milestone Pulses &amp; NPS</div>
+              <div style="font-size:12px;color:var(--text-secondary,#475569);margin-bottom:8px;">Strict v11.4.0 Brand-Owned Firewall · ≤6 Private Recovery vs ≥9 Verified GBP Review</div>
+              <button type="button" class="btn700 btn700-violet" onclick="window.openBrandOwnedVocDashboardV1190 && window.openBrandOwnedVocDashboardV1190()">📣 Open Consolidated VoC Dashboard →</button>
+            </div>
           </div>
         </div>
       `;

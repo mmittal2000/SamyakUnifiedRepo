@@ -3567,6 +3567,7 @@ ${HEAD_ANTI_FLICKER_V532}
 <script defer src="/portal-cdn/v260/samyak_muse_companion_v1080.js?v=11100&b=9998"></script>
 <script defer src="/portal-cdn/v260/samyak-v1110-samyak-brain-ui.js?v=11100&b=9998"></script>
 <script defer src="/portal-cdn/v260/samyak-v1180-alumni-placements-hub.js?v=11800&b=9998"></script>
+<script defer src="/portal-cdn/v260/samyak-v1190-student-voc-dashboard.js?v=11900&b=9998"></script>
 <script defer src="/portal-cdn/v260/samyak-v1098-rules-control-center.js?v=10980&b=9998"></script>
 <script defer src="/portal-cdn/v260/samyak_presence_kiosk_v1095.js?v=10950&b=9998"></script>
 <script defer src="/portal-cdn/v260/samyak-v1100-hr-suite.js?v=11000&b=9998"></script>
