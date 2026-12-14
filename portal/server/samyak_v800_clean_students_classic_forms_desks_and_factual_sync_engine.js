@@ -2306,6 +2306,7 @@ async function runScheduledSheetsOutboxSweepV800(pool, { maxBatch = 4, allowUpst
     };
 
     const markItemRetry = async (item, errMsg, statusOverride) => {
+      if (Number(item.sheetRow || 0) > 1) return;
       item.attempts = (item.attempts || 0) + 1;
       item.lastError = cleanStr(errMsg).slice(0, 260);
       item.syncStatus = statusOverride || 'RETRY_BACKOFF';
@@ -2314,7 +2315,11 @@ async function runScheduledSheetsOutboxSweepV800(pool, { maxBatch = 4, allowUpst
       queuedRetryCount++;
       if (pool) {
         await pool.query(
-          `UPDATE samyak_sheets_sync_outbox_v800 SET sync_status=$2, attempts=$3, last_error=$4, updated_at=NOW() WHERE sync_id=$1`,
+          `UPDATE samyak_sheets_sync_outbox_v800
+              SET sync_status=$2, attempts=$3, last_error=$4, updated_at=NOW()
+            WHERE sync_id=$1
+              AND COALESCE(sheet_row, 0) <= 1
+              AND COALESCE(UPPER(sync_status), '') NOT IN ('SYNCED','DONE','COMPLETED','POSTED','VOID_DUPLICATE','VOID_DUPLICATE_RETRY','QUARANTINED_DUPLICATE','SKIPPED_SHEET_ECHO','VALIDATION_HOLD_STAFF_ACTION')`,
           [item.syncId, item.syncStatus, item.attempts, item.lastError]
         ).catch(() => {});
       }
