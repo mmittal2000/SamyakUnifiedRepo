@@ -64,25 +64,28 @@
 
   function getViewerInfoV2() {
     var st = window.STATE || {};
-    var real = String(st.realEmail || st.email || (window.localStorage && localStorage.getItem('smyk733_real_auth_email')) || '').trim().toLowerCase();
+    var vObj = (st.bootstrap && st.bootstrap.viewer) || st.viewer || {};
+    var real = String(vObj.realEmail || st.realEmail || vObj.email || st.email || (window.localStorage && localStorage.getItem('smyk733_real_auth_email')) || '').trim().toLowerCase();
+    var effEmail = String(st.previewEmail || vObj.email || st.email || real).trim().toLowerCase();
     var viewAsRole = String(st.viewAsRole || '').trim();
-    var role = String(viewAsRole || st.role || st.effectiveRole || (real === 'mmittal2000@gmail.com' ? 'CMD' : 'COUNSELOR')).trim();
-    var isViewAs = Boolean(viewAsRole && !/^(cmd|owner|superadmin|mm_owner)$/i.test(viewAsRole));
-    var rawName = String(st.name || st.userName || st.displayName || '').trim();
+    var role = String(viewAsRole || vObj.role || st.role || st.effectiveRole || (real === 'mmittal2000@gmail.com' ? 'CMD' : 'COUNSELOR')).trim();
+    var isViewAs = Boolean((viewAsRole && !/^(cmd|owner|superadmin|mm_owner)$/i.test(viewAsRole)) || (effEmail && real && effEmail !== real));
+    var rawName = String(vObj.displayName || vObj.name || st.name || st.userName || st.displayName || '').trim();
     if (!rawName && real) {
       rawName = real.split('@')[0].replace(/[._0-9]+/g, ' ').trim();
     }
     var firstName = (rawName.split(/\s+/)[0] || 'Saathi');
     firstName = firstName.charAt(0).toUpperCase() + firstName.slice(1).toLowerCase();
     return {
-      email: String(st.email || real).trim().toLowerCase(),
+      email: effEmail,
       realEmail: real,
       role: role,
       roleUpper: role.toUpperCase(),
+      isHr: Boolean(vObj.isHr || /^(hr|human_resources|rakesh)/i.test(role) || effEmail === 'rklodi95@gmail.com' || effEmail === 'hr@samyakinfotech.com'),
       isViewAs: isViewAs,
       isCmdUnmasked: (!isViewAs && real === 'mmittal2000@gmail.com'),
       firstName: firstName,
-      branch: String(st.primaryBranch || (Array.isArray(st.branches) && st.branches[0]) || '').trim()
+      branch: String((Array.isArray(vObj.allowedBranches) && vObj.allowedBranches[0]) || st.primaryBranch || (Array.isArray(st.branches) && st.branches[0]) || '').trim()
     };
   }
 
@@ -195,11 +198,7 @@
   // =========================================================================
   function syncHeaderV2() {
     var v = getViewerInfoV2();
-    var canVideo = Boolean(
-      v.isCmdUnmasked ||
-      /^(hr|human_resources|rakesh)/i.test(v.roleUpper) ||
-      /^rakesh/i.test(v.email)
-    );
+    var canVideo = Boolean(v.isCmdUnmasked || v.isHr);
     if (document.body) {
       document.body.setAttribute('data-smyk-can-video-guide', canVideo ? '1' : '0');
     }
@@ -210,9 +209,9 @@
       if (el && el.parentNode) el.parentNode.removeChild(el);
     });
 
-    // Hide any non-HR video guide buttons directly too
+    // Hide any non-HR/non-CMD video guide buttons directly too
     if (!canVideo) {
-      document.querySelectorAll('#smykVideoGuideBtn, [data-hr-video-guide="1"]').forEach(function (btn) {
+      document.querySelectorAll('#smykVideoGuideBtn, #smyk12127RakeshVideoGuideBtn, [data-hr-video-guide="1"]').forEach(function (btn) {
         btn.style.display = 'none';
       });
     }
@@ -426,8 +425,8 @@
       if (tasksBtn) {
         tasksBtn.onclick = function (ev) {
           ev.stopPropagation();
-          if (typeof window.selectTopTabV700 === 'function') {
-            window.selectTopTabV700('TASKS');
+          if (typeof window.navV700 === 'function') {
+            window.navV700('TASKS');
           } else {
             openBansuriProgressDrawerV2();
           }
@@ -452,6 +451,39 @@
     });
   }
 
+  function paintProgressDrawerBodyV2(body, j) {
+    if (!body) return;
+    if (!j || !j.ok) {
+      body.textContent = 'Could not load progress metrics right now.';
+      return;
+    }
+    var t = j.today || { done: 0, total: 0, pct: 0, pending: [] };
+    var pend = (t.pending || []).map(function (p) {
+      return '<div class="s137-row"><span>' + (p.overdue ? '🔴 ' : '🟡 ') + esc(p.title) + '</span><span>' + esc(p.due || '') + '</span></div>';
+    }).join('') || '<div class="s137-row"><span>All today\'s tasks complete 🎉</span></div>';
+
+    var log = (j.log7 || []).map(function (r) {
+      return '<div class="s137-row"><span>' + esc(r.date) + '</span><span>✅ ' + Number(r.tasksDone || 0) + ' tasks · 📝 ' + Number(r.formsSubmitted || 0) + ' forms</span></div>';
+    }).join('') || '<div class="s137-row"><span>No verified actions in the last 7 days yet.</span></div>';
+
+    var pr = j.peers || {};
+    var peerHtml = pr.yourRank
+      ? ('<div class="s137-row"><span>Rank among ' + Number(pr.peerCount || 0) + ' ' + esc(pr.role) + ' peers</span><b>#' + pr.yourRank + '</b></div>' +
+         '<div class="s137-row"><span>Percentile</span><b>' + Number(pr.percentile || 0) + 'th</b></div>' +
+         '<div class="s137-row"><span>Peer median (7d)</span><b>' + Number(pr.medianPct || 0) + '%</b></div>')
+      : ('<div class="s137-row"><span>' + esc(pr.note || 'Fair same-role benchmark builds automatically as peers log work.') + '</span></div>');
+
+    var ms = (j.milestones || []).map(function (m) {
+      return '<span class="' + (m.reached ? 'on' : '') + '">' + (m.reached ? '✓ ' : '') + esc(m.label) + '</span>';
+    }).join('') || '<span class="' + ((t.pct >= 50) ? 'on' : '') + '">50% Radha Ji ✨</span><span class="' + ((t.pct >= 100) ? 'on' : '') + '">100% Bansuri Champion</span>';
+
+    body.innerHTML =
+      '<div class="s137-sec"><h4>1 · Why you are at ' + Number(t.pct || 0) + '%</h4><div class="s137-row"><span>Completed today</span><b>' + Number(t.done || 0) + ' / ' + Number(t.total || 0) + '</b></div><div class="s137-row"><span>Each task weight</span><b>' + Number(t.perTaskContributionPct || 0) + '%</b></div>' + pend + '</div>' +
+      '<div class="s137-sec"><h4>2 · 7-Day verified work log</h4>' + log + '<div class="s137-row"><span>30-day verified actions</span><b>' + Number(j.log30Total || 0) + '</b></div></div>' +
+      '<div class="s137-sec"><h4>3 · Fair same-role comparison</h4>' + peerHtml + '<div style="font-size:11px;opacity:.75;margin-top:6px">Anonymous same-role comparison only — zero peer names or financials.</div></div>' +
+      '<div class="s137-sec"><h4>4 · Milestones</h4><div class="s137-ms">' + ms + '</div></div>';
+  }
+
   function openBansuriProgressDrawerV2() {
     var existing = document.getElementById('s137ProgressDrawer');
     if (existing) {
@@ -470,38 +502,13 @@
     document.body.appendChild(d);
     d.querySelector('#s137PdClose').onclick = function () { d.remove(); };
 
+    var body = d.querySelector('#s137PdBody');
+    if (progressCache.data && progressCache.data.ok) {
+      paintProgressDrawerBodyV2(body, progressCache.data);
+    }
     fetchProgressMeV2(true).then(function (j) {
-      var body = d.querySelector('#s137PdBody');
-      if (!body) return;
-      if (!j || !j.ok) {
-        body.textContent = 'Could not load progress metrics right now.';
-        return;
-      }
-      var t = j.today || { done: 0, total: 0, pct: 0, pending: [] };
-      var pend = (t.pending || []).map(function (p) {
-        return '<div class="s137-row"><span>' + (p.overdue ? '🔴 ' : '🟡 ') + esc(p.title) + '</span><span>' + esc(p.due || '') + '</span></div>';
-      }).join('') || '<div class="s137-row"><span>All today\'s tasks complete 🎉</span></div>';
-
-      var log = (j.log7 || []).map(function (r) {
-        return '<div class="s137-row"><span>' + esc(r.date) + '</span><span>✅ ' + Number(r.tasksDone || 0) + ' tasks · 📝 ' + Number(r.formsSubmitted || 0) + ' forms</span></div>';
-      }).join('') || '<div class="s137-row"><span>No verified actions in the last 7 days yet.</span></div>';
-
-      var pr = j.peers || {};
-      var peerHtml = pr.yourRank
-        ? ('<div class="s137-row"><span>Rank among ' + Number(pr.peerCount || 0) + ' ' + esc(pr.role) + ' peers</span><b>#' + pr.yourRank + '</b></div>' +
-           '<div class="s137-row"><span>Percentile</span><b>' + Number(pr.percentile || 0) + 'th</b></div>' +
-           '<div class="s137-row"><span>Peer median (7d)</span><b>' + Number(pr.medianPct || 0) + '%</b></div>')
-        : ('<div class="s137-row"><span>' + esc(pr.note || 'Fair same-role benchmark builds automatically as peers log work.') + '</span></div>');
-
-      var ms = (j.milestones || []).map(function (m) {
-        return '<span class="' + (m.reached ? 'on' : '') + '">' + (m.reached ? '✓ ' : '') + esc(m.label) + '</span>';
-      }).join('') || '<span class="' + ((t.pct >= 50) ? 'on' : '') + '">50% Radha Ji ✨</span><span class="' + ((t.pct >= 100) ? 'on' : '') + '">100% Bansuri Champion</span>';
-
-      body.innerHTML =
-        '<div class="s137-sec"><h4>1 · Why you are at ' + Number(t.pct || 0) + '%</h4><div class="s137-row"><span>Completed today</span><b>' + Number(t.done || 0) + ' / ' + Number(t.total || 0) + '</b></div><div class="s137-row"><span>Each task weight</span><b>' + Number(t.perTaskContributionPct || 0) + '%</b></div>' + pend + '</div>' +
-        '<div class="s137-sec"><h4>2 · 7-Day verified work log</h4>' + log + '<div class="s137-row"><span>30-day verified actions</span><b>' + Number(j.log30Total || 0) + '</b></div></div>' +
-        '<div class="s137-sec"><h4>3 · Fair same-role comparison</h4>' + peerHtml + '<div style="font-size:11px;opacity:.75;margin-top:6px">Anonymous same-role comparison only — zero peer names or financials.</div></div>' +
-        '<div class="s137-sec"><h4>4 · Milestones</h4><div class="s137-ms">' + ms + '</div></div>';
+      if (j && j.ok) paintProgressDrawerBodyV2(d.querySelector('#s137PdBody'), j);
+      else if (!progressCache.data) paintProgressDrawerBodyV2(d.querySelector('#s137PdBody'), j);
     });
   }
 
@@ -557,8 +564,9 @@
       }
     };
     tryApply();
-    setTimeout(tryApply, 90);
-    setTimeout(tryApply, 260);
+    setTimeout(tryApply, 150);
+    setTimeout(tryApply, 450);
+    setTimeout(tryApply, 950);
     return applied;
   }
 
@@ -568,10 +576,10 @@
     // Strictly evaluate explicit course queries BEFORE anything else
     if (/\b(course|courses|syllabus|brochure|fee\s*catalog|digital\s*marketing|data\s*science|tally|python|autocad|rs-?cit|cap)\b/i.test(low)) {
       var term = extractCourseSearchTermV2(raw);
-      if (typeof window.openCoursesCatalogV12114 === 'function') {
-        try { window.openCoursesCatalogV12114(); } catch (_eC) {}
-      } else if (typeof window.selectTopTabV700 === 'function') {
-        try { window.selectTopTabV700('STUDENTS', 'COURSES'); } catch (_eT) {}
+      if (term) window.__SMYK_PENDING_COURSE_FILTER_V2 = term;
+      if (window.STATE && window.STATE.feeFilter) window.STATE.feeFilter.q = term || '';
+      if (typeof window.navV700 === 'function') {
+        try { window.navV700('STUDENTS', 'COURSES_FEES'); } catch (_eT) {}
       }
       if (term) applyPendingCourseFilterV2(term);
       return {
@@ -582,24 +590,24 @@
           : '399-Course Catalog & Fees khol diya hai!'
       };
     }
-    if (/\b(leads?|pipeline|inquiries|follow\s*-?up)\b/i.test(low) && /\b(open|show|dikha|khol|chalo)\b/i.test(low)) {
-      if (typeof window.selectTopTabV700 === 'function') window.selectTopTabV700('LEADS');
+    if (/\b(leads?|pipeline|inquiries|follow\s*-?up)\b/i.test(low) && /\b(open|show|dikha[a-z]*|khol[a-z]*|bata[a-z]*|chalo)\b/i.test(low)) {
+      if (typeof window.navV700 === 'function') window.navV700('LEADS');
       return { handled: true, reply: 'Leads Pipeline khol diya hai!' };
     }
-    if (/\b(students?|student\s*360|directory|dues?)\b/i.test(low) && /\b(open|show|dikha|khol|chalo)\b/i.test(low)) {
-      if (typeof window.selectTopTabV700 === 'function') window.selectTopTabV700('STUDENTS');
+    if (/\b(students?|student\s*360|directory|dues?)\b/i.test(low) && /\b(open|show|dikha[a-z]*|khol[a-z]*|bata[a-z]*|chalo)\b/i.test(low)) {
+      if (typeof window.navV700 === 'function') window.navV700('STUDENTS');
       return { handled: true, reply: 'Students Workspace khol diya hai!' };
     }
-    if (/\b(recurring\s*expense|rent|electricity|bills?)\b/i.test(low) && /\b(open|show|dikha|khol|chalo)\b/i.test(low)) {
-      if (typeof window.selectTopTabV700 === 'function') window.selectTopTabV700('ACCOUNTS', 'RECURRING');
+    if (/\b(recurring\s*expense|rent|electricity|bills?)\b/i.test(low) && /\b(open|show|dikha[a-z]*|khol[a-z]*|bata[a-z]*|chalo)\b/i.test(low)) {
+      if (typeof window.navV700 === 'function') window.navV700('ACCOUNTS', 'RECURRING_EXPENSES');
       return { handled: true, reply: 'Brand-Owned Recurring Expenses tracker khol diya hai!' };
     }
-    if (/\b(tasks?|my\s*tasks|pending\s*tasks)\b/i.test(low) && /\b(open|show|dikha|khol|chalo)\b/i.test(low)) {
-      if (typeof window.selectTopTabV700 === 'function') window.selectTopTabV700('TASKS');
+    if (/\b(tasks?|my\s*tasks|pending\s*tasks)\b/i.test(low) && /\b(open|show|dikha[a-z]*|khol[a-z]*|bata[a-z]*|chalo)\b/i.test(low)) {
+      if (typeof window.navV700 === 'function') window.navV700('TASKS');
       return { handled: true, reply: 'My Tasks & Action Queue khol diya hai!' };
     }
-    if (/\b(franchise)\b/i.test(low) && /\b(open|show|dikha|khol|chalo)\b/i.test(low)) {
-      if (typeof window.selectTopTabV700 === 'function') window.selectTopTabV700('FRANCHISE');
+    if (/\b(franchise)\b/i.test(low) && /\b(open|show|dikha[a-z]*|khol[a-z]*|bata[a-z]*|chalo)\b/i.test(low)) {
+      if (typeof window.navV700 === 'function') window.navV700('FRANCHISE');
       return { handled: true, reply: 'Franchise Workspace khol diya hai!' };
     }
     return { handled: false };
@@ -699,10 +707,11 @@
       appendChatMsgV2('kanha', replyText);
       if (data && data.directAction && data.directAction.tool === 'open_course' && data.directAction.args) {
         var courseQ = data.directAction.args.search || data.directAction.args.course || extractCourseSearchTermV2(q);
-        if (typeof window.openCoursesCatalogV12114 === 'function') window.openCoursesCatalogV12114();
+        if (courseQ) window.__SMYK_PENDING_COURSE_FILTER_V2 = courseQ;
+        if (typeof window.navV700 === 'function') window.navV700('STUDENTS', 'COURSES_FEES');
         if (courseQ) applyPendingCourseFilterV2(courseQ);
-      } else if (data && data.action && data.action.tab && typeof window.selectTopTabV700 === 'function') {
-        window.selectTopTabV700(data.action.tab, data.action.subTab || '');
+      } else if (data && data.action && data.action.tab && typeof window.navV700 === 'function') {
+        window.navV700(data.action.tab, data.action.subTab || '');
       }
       playStageClipV2('sarathi', { caption: replyText.slice(0, 120), restoreClip: 'diya', ms: 4500 });
       if (voiceEnabled && fromMic) speakKanhaClickOnlyV2(replyText);
@@ -803,7 +812,7 @@
     if (drawerTab === 'chat') {
       if (foot) foot.style.display = 'flex';
       if (!document.getElementById('smykK2ChatLog')) {
-        turnCount = 1;
+        turnCount = 0;
         body.innerHTML =
           '<div id="smykK2ChatLog" style="display:flex;flex-direction:column;gap:8px;">' +
             '<div class="smyk-k2-msg is-kanha">' + esc('Radhe Radhe, ' + v.firstName + ' Ji! Main aapka Ask Kanha saathi hoon (' + v.role + '). Hinglish mein kuch bhi poochein ya seedha bole — "Digital Marketing course dikhao", "Tasks dikhao".') + '</div>' +

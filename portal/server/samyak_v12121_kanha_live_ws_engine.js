@@ -247,15 +247,17 @@ function extractExactCourseQueryV12127(rawText) {
     }
   }
   // Dynamic match against all 399 Official Courses when user mentions "course", "fees", "syllabus", "brochure", or "diploma"
-  if (/\b(course|fees?|syllabus|brochure|diploma|training|classes?|khol[a-z]*|dikha[a-z]*|open|show|search)\b/i.test(low)) {
+  const isNavNonCourse = /\b(tasks?|my\s*tasks?|leads?|pipeline|students?|student\s*360|franchise|hisab|accounts?|recurring|attendance|payroll|salary|tickets?|helpdesk)\b/i.test(low) &&
+    !/\b(course|courses|syllabus|brochure|diploma)\b/i.test(low);
+  if (!isNavNonCourse && /\b(course|fees?|syllabus|brochure|diploma|training|classes?|khol[a-z]*|dikha[a-z]*|open|show|search)\b/i.test(low)) {
     const cleanedSubject = low
-      .replace(/\b(please|plz|mujhe|show|open|search|find|tell|about|kholo|khol|dikhao|dikha|batao|bata|course|courses|fees?|fee|structure|syllabus|brochure|pdf|details?|ka|ki|ke|mein|me|for|of|the|a|an)\b/g, ' ')
+      .replace(/\b(please|plz|mujhe|show|open|search|find|tell|about|kholo|khol|dikhao|dikha|batao|bata|course|courses|fees?|fee|structure|syllabus|brochure|pdf|details?|ka|ki|ke|mein|me|for|of|the|a|an|my|mera|meri|aaj|today|pending|list|status|report|all|tasks?|leads?|students?)\b/g, ' ')
       .replace(/\s+/g, ' ')
       .trim();
     if (cleanedSubject.length >= 3) {
       let best = null;
       let bestScore = 0;
-      const toks = cleanedSubject.split(' ').filter(t => t.length >= 2);
+      const toks = cleanedSubject.split(' ').filter(t => t.length >= 3);
       for (const c of KANHA_COURSE_CATALOG_V12127) {
         let sc = 0;
         if (c.low.includes(cleanedSubject)) sc += 50;

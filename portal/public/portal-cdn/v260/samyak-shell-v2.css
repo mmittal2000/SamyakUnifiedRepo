@@ -64,7 +64,20 @@ html[data-theme-mode="eyecare"] {
   gap: 6px !important;
   flex: 0 0 auto !important;
   min-width: 0 !important;
+  max-width: none !important;
   white-space: nowrap !important;
+  overflow: visible !important;
+}
+
+#smyk700AppleHeader .smyk700-brand-btn {
+  padding: 4px 9px 4px 6px !important;
+  font-size: 13.5px !important;
+  gap: 6px !important;
+}
+
+#smyk700AppleHeader .smyk700-brand-crest {
+  width: 24px !important;
+  height: 24px !important;
 }
 
 #smyk700AppleHeader .smyk700-brand-title {
@@ -72,32 +85,50 @@ html[data-theme-mode="eyecare"] {
   flex-shrink: 0 !important;
 }
 
-#smyk700TopNavBar {
-  display: flex !important;
+#smyk700AppleHeader .smyk700-iwe-btn {
+  padding: 3px 7px !important;
+  font-size: 11px !important;
+}
+
+html body #smyk700AppleHeader #smyk700TopNavBar,
+html body #smyk700TopNavBar.smyk910-clean-pill-bar {
+  display: inline-flex !important;
   align-items: center !important;
-  flex: 1 1 auto !important;
+  justify-content: flex-start !important;
+  flex: 0 1 auto !important;
   min-width: 0 !important;
-  gap: 5px !important;
+  max-width: none !important;
+  gap: 3px !important;
   flex-wrap: nowrap !important;
   overflow-x: auto !important;
   overflow-y: hidden !important;
   scrollbar-width: none !important;
-  padding: 2px 4px !important;
+  padding: 3px 5px !important;
+  height: 40px !important;
+  min-height: 40px !important;
+  max-height: 40px !important;
+  box-sizing: border-box !important;
 }
 #smyk700TopNavBar::-webkit-scrollbar { display: none !important; }
 
-#smyk700TopNavBar .smyk910-top-pill,
-#smyk700TopNavBar button,
-#smyk700TopNavBar a {
+html body #smyk700TopNavBar .smyk910-top-pill,
+html body #smyk700TopNavBar > button,
+html body #smyk700TopNavBar .smyk700-dock-item,
+html body #smyk700TopNavBar a {
   flex: 0 0 auto !important;
   white-space: nowrap !important;
+  padding: 0 9px !important;
+  font-size: 12px !important;
+  gap: 4px !important;
+  height: 32px !important;
+  min-height: 32px !important;
 }
 
 #smyk700AppleHeader .smyk700-hdr-right {
   display: inline-flex !important;
   align-items: center !important;
   justify-content: flex-end !important;
-  gap: 5px !important;
+  gap: 4px !important;
   flex: 0 0 auto !important;
   min-width: 0 !important;
   white-space: nowrap !important;
@@ -105,9 +136,36 @@ html[data-theme-mode="eyecare"] {
 
 #smyk700AppleHeader .smyk700-hdr-right > * {
   flex: 0 0 auto !important;
+  height: 32px !important;
+  min-height: 32px !important;
 }
 
-/* Remove 2 stray inner buttons inside Pay pill; Copy sits cleanly inside checkout modal */
+#smyk700AppleHeader .smyk700-hdr-right button,
+#smyk700AppleHeader .smyk700-hdr-right a,
+#smyk700AppleHeader .smyk910-hdr-util-pill {
+  font-size: 11.5px !important;
+  padding: 3px 8px !important;
+  height: 32px !important;
+  box-sizing: border-box !important;
+}
+
+#smyk700AppleHeader .smyk12124-hdr-icon-btn,
+#smyk700AppleHeader #smyk760SpotlightBtn,
+#smyk700AppleHeader #smyk1132ThemeOrbBtn {
+  width: 32px !important;
+  min-width: 32px !important;
+  padding: 0 !important;
+}
+
+#smyk12132TopCashPill,
+#smyk12130PayOnlineWrap {
+  padding: 2px 8px !important;
+  font-size: 11.2px !important;
+  height: 32px !important;
+}
+
+/* Remove duplicate Help overlay pill & stray inner Pay buttons; Copy sits inside checkout modal */
+#smyk12135UnifiedHelpBtn,
 #smyk12130PayCopyBtn,
 #smyk12130PayEditBtn {
   display: none !important;
@@ -115,6 +173,7 @@ html[data-theme-mode="eyecare"] {
 
 /* Video Guide button: visible ONLY for HR & CMD (never general counselors/branches) */
 body:not([data-smyk-can-video-guide="1"]) #smykVideoGuideBtn,
+body:not([data-smyk-can-video-guide="1"]) #smyk12127RakeshVideoGuideBtn,
 body:not([data-smyk-can-video-guide="1"]) [data-hr-video-guide="1"] {
   display: none !important;
 }
