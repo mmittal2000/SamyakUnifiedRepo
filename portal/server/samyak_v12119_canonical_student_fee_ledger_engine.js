@@ -570,7 +570,8 @@ async function reconcileAndWriteThroughStudentFeeV12119(pool, opts = {}) {
       const rType = actionType === 'NEW_ADMISSION' ? 'NEW' : 'DUE';
       const rMode = cleanStr(rr.paymentMode || rr.mode || 'CASH').toUpperCase();
       const rAmt = Math.round(safeNum(rr.amountRs));
-      const rId = `FR-${crypto.createHash('sha1').update(`${receiptRef}:${normId}:${rAmt}`).digest('hex').slice(0, 16).toUpperCase()}`;
+      const rHash = crypto.createHash('sha1').update(`${receiptRef}:${normId}:${rAmt}`).digest('hex');
+      const rId = `${rHash.slice(0, 8)}-${rHash.slice(8, 12)}-4${rHash.slice(13, 16)}-8${rHash.slice(17, 20)}-${rHash.slice(20, 32)}`;
       await client.query(
         `INSERT INTO fee_receipts
            (receipt_id, receipt_no, enrollment_id, branch_code, ownership_group, receipt_type,
