@@ -147,7 +147,7 @@ function isCurfewExemptV12137(viewer, cfg) {
   if (c.exemptMultiBranchLeaders !== false) {
     const brs = Array.isArray(viewer.allowedBranches) ? viewer.allowedBranches : [];
     const roles = Array.isArray(viewer.roles) ? viewer.roles : [];
-    if (viewer.canViewAllBranches || brs.length >= 3 || roles.length >= 2 || viewer.isHr || viewer.isAccounts || viewer.isAudit || viewer.isFranchiseTeam) return true;
+    if (viewer.canViewAllBranches || brs.length >= 3 || roles.length >= 2 || viewer.isHr || viewer.isHrHead || em === 'rklodi95@gmail.com' || em === 'hr@samyakinfotech.com' || (Array.isArray(viewer.allowedTabs) && viewer.allowedTabs.includes('HR')) || viewer.isAccounts || viewer.isAudit || viewer.isFranchiseTeam) return true;
   }
   return false;
 }

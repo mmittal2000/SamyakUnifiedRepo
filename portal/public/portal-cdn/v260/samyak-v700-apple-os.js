@@ -1075,7 +1075,7 @@
           const showRakeshVidBtn = Boolean(
             curEmR === 'rklodi95@gmail.com' ||
             curEmR === 'hr@samyakinfotech.com' ||
-            (viewer && viewer.isHr)
+            (viewer && (viewer.isHr || viewer.isEffectiveCmd || viewer.isCmd))
           );
           const rzpCfg = window.__SMYK_RAZORPAY_CFG_V12130 || {
             razorpay_pay_url: 'https://rzp.io/l/Samyak',

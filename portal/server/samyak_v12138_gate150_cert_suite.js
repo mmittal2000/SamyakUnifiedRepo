@@ -326,7 +326,7 @@ async function runChromeAudit(cmdCookie, hrCookie, nonHrCookie) {
       JSON.stringify({ dockBad: audit1280.dockBadBtns, stageCount: audit1280.stageCount, stickers: audit1280.visibleStickers, askPill: audit1280.askKanhaPillBelow, drawerOpen: audit1280.drawerOpen, enHi: audit1280.hasEnHiToggle, mic: audit1280.micBtnText })
     );
     rec('Chrome 1280x800: Kanha Digital Marketing Strict Course Filter & Zero Turn-2 Radhe/C++',
-      audit1280 && /digital\\s*marketing/i.test(audit1280.feeVal) && !/tally/i.test(audit1280.feeVal) && !audit1280.t2HasRadhe && !audit1280.t2HasCpp && /task/i.test(audit1280.t2Reply),
+      audit1280 && /digital\s*marketing/i.test(audit1280.feeVal) && !/tally/i.test(audit1280.feeVal) && !audit1280.t2HasRadhe && !audit1280.t2HasCpp && /task/i.test(audit1280.t2Reply),
       JSON.stringify({ feeVal: audit1280.feeVal, t1Reply: audit1280.t1Reply, t2Reply: audit1280.t2Reply, t2HasRadhe: audit1280.t2HasRadhe, t2HasCpp: audit1280.t2HasCpp })
     );
 
@@ -470,7 +470,7 @@ async function runChromeAudit(cmdCookie, hrCookie, nonHrCookie) {
   const frPg = await req('/api/v12128/franchise-leads/pg-page?page=1&pageSize=10&dateBy=ASSIGNED&datePreset=THIS_MONTH', { cookie: dev });
   const firstFrLeadId = (frPg.j && frPg.j.items && frPg.j.items[0] && frPg.j.items[0].leadId) || '';
   const frBulk = await req('/api/v854/franchise-leads/bulk-action', {
-    method: 'POST', cookie: cmd, body: { action: 'BULK_REASSIGN_OWNER', leadIds: firstFrLeadId ? [firstFrLeadId] : [], ownerEmail: 'rathoredev136@gmail.com', sanityDryRun: true }
+    method: 'POST', cookie: cmd, body: { action: 'BULK_REASSIGN_OWNER', leadIds: firstFrLeadId ? [firstFrLeadId] : [], toOwner: 'Dev Rathore', sanityDryRun: true }
   });
 
   const stuRows = (stuCmd.j && stuCmd.j.items) || [];

@@ -2065,9 +2065,40 @@ async function queryStudentsDirectoryV700(pool, viewer, params = {}) {
   // v12.1.19 P0 SSOT: Overlay live PostgreSQL `v_canonical_student_fee_ledger` on EVERY returned Student 360° row
   // so Student 360°, Certificates View, Submitted Forms, and Admissions-2026 Sheet ALWAYS match to ₹0!
   let canonPageMap12119 = new Map();
+  const nextDueMap12138 = new Map();
   if (pool && sliceRaw.length > 0) {
     const pageEids = sliceRaw.map(s => studentLedgerV12119.normalizeEnrollmentIdV12119(s.enrolmentId)).filter(Boolean);
-    canonPageMap12119 = await studentLedgerV12119.getCanonicalStudentFeeMapV12119(pool, pageEids).catch(() => new Map());
+    const [lMap, ndQ] = await Promise.all([
+      studentLedgerV12119.getCanonicalStudentFeeMapV12119(pool, pageEids).catch(() => new Map()),
+      pageEids.length > 0
+        ? pool.query(
+            `SELECT a.enrollment_id,
+                    COALESCE(
+                      NULLIF(CAST(a.next_due_date AS TEXT), ''),
+                      (SELECT NULLIF(COALESCE(fr.payload_json->>'nextDueDate', fr.payload_json->>'inst1Date', ''), '')
+                         FROM fee_receipts fr
+                        WHERE UPPER(fr.enrollment_id) = UPPER(a.enrollment_id)
+                          AND COALESCE(fr.payload_json->>'nextDueDate', fr.payload_json->>'inst1Date', '') <> ''
+                        ORDER BY fr.created_at DESC LIMIT 1),
+                      (SELECT NULLIF(COALESCE(sf.payload_json->>'nextDueDate', sf.payload_json->>'inst1Date', sf.payload_json->>'nextInstDate', ''), '')
+                         FROM samyak_submitted_forms_v751 sf
+                        WHERE UPPER(COALESCE(sf.enrolment_id, '')) = UPPER(a.enrollment_id)
+                          AND COALESCE(sf.payload_json->>'nextDueDate', sf.payload_json->>'inst1Date', sf.payload_json->>'nextInstDate', '') <> ''
+                        ORDER BY sf.created_at DESC LIMIT 1),
+                      ''
+                    ) AS next_due_date
+               FROM admissions a
+              WHERE REGEXP_REPLACE(UPPER(TRIM(COALESCE(a.enrollment_id, ''))), '\\s+', '', 'g') = ANY($1::text[])`,
+            [pageEids]
+          ).catch(() => ({ rows: [] }))
+        : Promise.resolve({ rows: [] })
+    ]);
+    canonPageMap12119 = lMap;
+    for (const r of (ndQ && ndQ.rows) || []) {
+      const nId = studentLedgerV12119.normalizeEnrollmentIdV12119(r.enrollment_id);
+      const dt = cleanStr(r.next_due_date).slice(0, 10);
+      if (nId && dt && dt !== 'null') nextDueMap12138.set(nId, dt);
+    }
   }
   const slice = sliceRaw.map(s => {
     const normEid = studentLedgerV12119.normalizeEnrollmentIdV12119(s.enrolmentId);
@@ -2075,8 +2106,10 @@ async function queryStudentsDirectoryV700(pool, viewer, params = {}) {
     const totFee = ledg ? ledg.totalFeeRs : (s.totalFeeRs || 0);
     const paidFee = ledg ? ledg.feesPaidRs : (s.paidFeeRs || 0);
     const dueFee = ledg ? ledg.balanceDueRs : Math.max(0, totFee - paidFee);
+    const resolvedNextDue = cleanStr(nextDueMap12138.get(normEid) || (ledg && ledg.nextDueDate) || s.nextDueDate || '').slice(0, 10);
     const copy = {
       ...s,
+      nextDueDate: (resolvedNextDue && resolvedNextDue !== 'null') ? resolvedNextDue : '',
       totalFeeRs: totFee,
       paidFeeRs: paidFee,
       balanceDueRs: dueFee,
