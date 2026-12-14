@@ -1003,17 +1003,25 @@ function mountV840Routes(app, deps) {
     return res.json({ ok: true, dryRunIsolated: dryRun, entry });
   });
 
-  // 5C. Franchise Expansion Hot Leads CRM (Strictly CMD, Sub-Admin & Franchise Team — 0 Partner Leakage!)
+  // 5C. Franchise Expansion Hot Leads CRM (v12.1.26: Merged & deduplicated into Canonical Franchise Leads CRM v854; duplicate widget removed)
   app.get('/api/v84/franchise-expansion-leads', (req, res) => {
     const viewer = resolveViewer(req);
     if (viewer.isPartner || (!viewer.isCmd && !viewer.isSubAdmin && !viewer.isFranchiseTeam)) {
       return res.status(403).json({ ok: false, error: 'Confidential B2B Pipeline: Franchise Expansion Hot Leads are restricted to CMD, Sub-Admins & HQ Franchise Team.' });
     }
+    const rawIntel = seedV840.franchiseExpansionIntel || {};
+    const STRICT_5 = new Set(['dev', 'komal', 'karan', 'gautam', 'shilpa']);
+    const cleanedHot = (rawIntel.hotLeads || []).map(l => {
+      const oLow = String(l.owner || '').trim().toLowerCase().split(/\s+/)[0];
+      return Object.assign({}, l, { owner: STRICT_5.has(oLow) ? l.owner : 'Unassigned' });
+    });
     return res.json({
       ok: true,
-      version: 'v8.4.0-FRANCHISE-EXPANSION-CRM',
+      version: 'v12.1.26-MERGED-INTO-CANONICAL-FRANCHISE-CRM',
+      deprecatedWidget: true,
+      mergedIntoCanonicalCrm: true,
       franchiseHelpline: '74138.50777 & 74138.10777',
-      intel: seedV840.franchiseExpansionIntel || {}
+      intel: Object.assign({}, rawIntel, { hotLeads: cleanedHot })
     });
   });
 

@@ -2147,6 +2147,13 @@
       }
     }
     const activeSubNow = (STATE.subTab && STATE.subTab[STATE.activeTab]) || optSubTab || 'DEFAULT';
+    // v12.1.26: Sync URL hash cleanly on every tab/subtab switch (so Franchise views show #/franchise/..., never stuck on #/students/all_forms!)
+    try {
+      const nextHash = `#/${String(STATE.activeTab || 'HOME').toLowerCase()}/${String(activeSubNow || 'default').toLowerCase()}`;
+      if (window.location && window.location.hash !== nextHash && window.history && typeof window.history.replaceState === 'function') {
+        window.history.replaceState(null, '', nextHash);
+      }
+    } catch (_eHash) {}
     // v11.3.7: Immediately abort superseded in-flight fetches from previous tab & record navGen
     const navToken = (window.SamyakInstantNavV1137 && typeof window.SamyakInstantNavV1137.beginNavigation === 'function')
       ? window.SamyakInstantNavV1137.beginNavigation(STATE.activeTab, activeSubNow)
@@ -6409,6 +6416,11 @@ async function renderInfraStage(stage) {
 
   async function playClauseStreamedHumanVoiceV730(text, optLang) {
     if (!text) return false;
+    // v12.1.26 P0: Strictly Click-Only Audio/TTS — never auto-speak without a trusted user click/gesture!
+    const hasTrustedGesture = (typeof window.isTrustedAudioGestureV12126 === 'function')
+      ? window.isTrustedAudioGestureV12126()
+      : (Number(window.__smykLastTrustedGestureTsV12126 || 0) > 0 && (Date.now() - Number(window.__smykLastTrustedGestureTsV12126 || 0)) <= 15000);
+    if (!hasTrustedGesture && !VOICE_AI_STATE_V730.liveConnected) return false;
     stopAllVoicePlaybackV730(false);
     const t0 = performance.now();
     const lang = optLang || VOICE_AI_STATE_V730.lang || 'HI';
@@ -11505,7 +11517,49 @@ async function renderInfraStage(stage) {
       : ((bs && bs.allBranchesList) || []);
     const editingItem = STATE.v751.editingCertUid ? items.find(x => x.certUid === STATE.v751.editingCertUid) : null;
 
+    const CERT_FORM_TYPES_V12126 = [
+      { key: 'SAMYAK_OFFICIAL_QR', label: '🏅 Samyak Official QR Certificate (CCF)', formId: 'CERTIFICATE_CCF', filterTab: 'ALL', qHint: '' },
+      { key: 'TALLY_GLOBAL', label: '📊 Tally Global Certificate', formId: 'BRAND_GOVT_EXAM', filterTab: 'BRAND_EXAMS', qHint: 'Tally' },
+      { key: 'MOS_ADOBE_AUTODESK_SAP', label: '💼 MOS / Adobe / Autodesk / SAP', formId: 'BRAND_GOVT_EXAM', filterTab: 'BRAND_EXAMS', qHint: 'MOS' },
+      { key: 'REDHAT_COMPTIA_AWS', label: '☁️ RedHat / CompTIA / AWS', formId: 'BRAND_GOVT_EXAM', filterTab: 'BRAND_EXAMS', qHint: 'AWS' },
+      { key: 'INTERNSHIP_PROJECT', label: '🚀 Internship / Project Certificate', formId: 'CERTIFICATE_CCF', filterTab: 'ALL', qHint: 'Internship' },
+      { key: 'RSCIT_NIELIT', label: '🏛️ RS-CIT / NIELIT / Govt Exam', formId: 'BRAND_GOVT_EXAM', filterTab: 'BRAND_EXAMS', qHint: 'RS-CIT' },
+      { key: 'BRAND_UNIVERSITY_DIPLOMA', label: '📜 Brand / University / Diploma', formId: 'BRAND_GOVT_EXAM', filterTab: 'BRAND_EXAMS', qHint: 'Diploma' }
+    ];
+    const selectedCertFormType = STATE.v751.selectedCertFormType || 'SAMYAK_OFFICIAL_QR';
+    window.onCertFormTypeDropdownActionV12126 = function (mode) {
+      const sel = document.getElementById('smyk12126CertFormTypeDropdown');
+      const val = (sel && sel.value) || 'SAMYAK_OFFICIAL_QR';
+      STATE.v751.selectedCertFormType = val;
+      const spec = CERT_FORM_TYPES_V12126.find(x => x.key === val) || CERT_FORM_TYPES_V12126[0];
+      if (mode === 'OPEN_FORM') {
+        if (typeof window.openOperationalFormV751 === 'function') {
+          window.openOperationalFormV751(spec.formId, { certFormType: spec.key, certFormLabel: spec.label });
+        } else {
+          window.navV700('STUDENTS', 'ALL_FORMS');
+        }
+        return;
+      }
+      STATE.v751.certFilter.tab = spec.filterTab || 'ALL';
+      STATE.v751.certFilter.q = spec.qHint || '';
+      STATE.v751.certFilter.page = 1;
+      window.renderCertificatesCommandCenterV751(document.getElementById('smyk700StudentBody'), (STATE.bootstrap || {}).viewer, STATE.bootstrap);
+    };
+
     container.innerHTML = `
+      <div class="card700" style="padding:12px 14px;margin-bottom:12px;border-left:4px solid #6D5DFB;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;" data-v12126-cert-form-bar="1">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;flex:1;min-width:260px;">
+          <label for="smyk12126CertFormTypeDropdown" style="font-size:12.5px;font-weight:900;color:var(--text-primary,#0f172a);white-space:nowrap;">🏅 Certificate Form Type:</label>
+          <select id="smyk12126CertFormTypeDropdown" class="filter700-select" style="min-width:260px;font-weight:800;" onchange="window.STATE.v751.selectedCertFormType=this.value;">
+            ${CERT_FORM_TYPES_V12126.map(opt => `<option value="${esc(opt.key)}" ${selectedCertFormType === opt.key ? 'selected' : ''}>${esc(opt.label)}</option>`).join('')}
+          </select>
+        </div>
+        <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">
+          <button type="button" class="btn700 btn700-blue" style="padding:7px 13px;font-size:12px;font-weight:800;" onclick="window.onCertFormTypeDropdownActionV12126('OPEN_FORM')">📝 Open / Submit Certificate Form</button>
+          <button type="button" class="btn700 btn700-soft" style="padding:7px 12px;font-size:12px;font-weight:800;" onclick="window.onCertFormTypeDropdownActionV12126('FILTER')">🔍 Filter Registry</button>
+        </div>
+      </div>
+
       <div class="smyk751-kpi-strip">
         <div class="smyk751-kpi-box" style="border-top:3px solid #2563eb;cursor:pointer;" onclick="window.setCertTabV751('ALL')">
           <div style="font-size:11px;font-weight:800;color:#475569;">🏅 2026 CERTIFICATE REGISTRY</div>
@@ -17701,7 +17755,7 @@ async function renderInfraStage(stage) {
             </div>
             <button type="button" class="btn700 btn700-blue" style="padding:6px 11px;font-size:12px;" onclick="window.openUnifiedStudentTimelineV833('${esc830(s.enrolmentId)}','smyk833S360TimelineBox')">🕒 Full Timeline</button>
             ${d.canAdminRevert ? `<button type="button" class="btn700 btn700-amber" style="padding:6px 11px;font-size:12px;" data-enrol-id="${esc830(s.enrolmentId)}" data-branch="${esc830(s.branch)}" onclick="window.openAdminRevertRecorrectModalV1057(this)">↩️ Admin Revert / Re-correct</button>` : ''}
-            ${(typeof window.isV10777ChatPermittedUi === 'function' && window.isV10777ChatPermittedUi() && !(typeof window.isFranchiseTeamMemberUi === 'function' && window.isFranchiseTeamMemberUi())) ? `<button type="button" class="btn700 btn700-emerald" style="padding:6px 11px;font-size:12px;background:#0f766e;" data-student-id="${esc830(s.enrolmentId)}" data-contact-name="${esc830(s.studentName)}" data-branch="${esc830(s.branch)}" data-mobile="${esc830(s.mobileFull || s.mobile || s.mobileMasked || '')}" onclick="window.open10777ChatForEntityV10777(this)">💬 Chat on 10777</button>` : ''}
+            <!-- v12.1.26: Chat 10777 is 100% Franchise B2B Only (removed from Student 360) -->
             <button type="button" class="btn700 btn700-soft" onclick="window.closeStudent360DrawerV830()">✕ Close 360°</button>
           </div>
         </div>
@@ -20447,40 +20501,10 @@ async function renderInfraStage(stage) {
 
   window.mountFranchiseHotLeadsPanelV840 = async function () {
     const viewer = (window.STATE && window.STATE.bootstrap && window.STATE.bootstrap.viewer) || {};
-    if (viewer.isPartner || (!viewer.isCmd && !viewer.isSubAdmin && !viewer.isFranchiseTeam)) return;
-    const stage = document.getElementById('smyk700AppleOsStage');
-    if (!stage || (window.STATE && window.STATE.activeTab !== 'FRANCHISE')) return;
-    if (document.getElementById('smyk840FranchiseHotLeadsCard')) return;
-
-    const d = await apiGet840('/api/v84/franchise-expansion-leads');
-    if (!d || !d.ok || !d.intel) return;
-    const intel = d.intel;
-    const card = document.createElement('div');
-    card.id = 'smyk840FranchiseHotLeadsCard';
-    card.className = 'card700';
-    card.style.cssText = 'border-top:4px solid #0d9488;margin-top:16px;';
-    card.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
-        <div>
-          <span class="sev710-pill sev710-ok">🔥 HQ FRANCHISE EXPANSION PIPELINE (ZERO PARTNER VISIBILITY)</span>
-          <h3 style="margin:5px 0 2px;font-size:17.5px;font-weight:900;">Live Hot Franchise Leads (${intel.hotLeadsCount || 46}) &amp; LinkedIn B2B Expansion (${intel.linkedinB2bOutreachCount || 173} Contacts)</h3>
-          <div style="font-size:12px;color:#475569;">Franchise Helpline: <strong>${esc(d.franchiseHelpline || '74138.50777 & 74138.10777')}</strong> · Top LinkedIn Cities: ${(intel.topLinkedinCities || []).slice(0, 6).map(c => `${esc(c.city)} (${c.leads})`).join(', ')}</div>
-        </div>
-      </div>
-      <div class="tbl700-wrap" style="max-height:300px;overflow:auto;"><table class="tbl700">
-        <thead><tr><th>Lead ID</th><th>Date</th><th>Investor Name</th><th>Contact</th><th>Target Territory</th><th>Stage &amp; Owner</th><th>Latest Discussion</th></tr></thead>
-        <tbody>${(intel.hotLeads || []).slice(0, 30).map(l => `<tr>
-          <td><code>${esc(l.leadId)}</code></td>
-          <td>${esc(l.leadDate)}</td>
-          <td><strong>${esc(l.fullName)}</strong></td>
-          <td><code>${esc(l.mobileMasked)}</code></td>
-          <td><strong>${esc(l.targetTerritory)}</strong></td>
-          <td><span class="sev710-pill sev710-info">${esc(l.stage)}</span><div style="font-size:11px;color:#64748b;">${esc(l.owner)}</div></td>
-          <td style="font-size:12px;">${esc(l.comment)}</td>
-        </tr>`).join('')}</tbody>
-      </table></div>
-    `;
-    stage.appendChild(card);
+    // v12.1.26: Duplicate "HQ FRANCHISE EXPANSION PIPELINE (46 Hot + 173 LinkedIn)" widget permanently removed (merged into canonical Franchise Leads CRM!)
+    const dupCard = document.getElementById('smyk840FranchiseHotLeadsCard');
+    if (dupCard) dupCard.remove();
+    return;
   };
 
   // ===========================================================================

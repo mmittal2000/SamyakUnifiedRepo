@@ -41,6 +41,9 @@
   var origMediaPlay = window.HTMLMediaElement && window.HTMLMediaElement.prototype.play;
   if (origMediaPlay && !origMediaPlay.__v950Wrapped) {
     var wrappedPlay = function () {
+      if (String((this && this.tagName) || '').toUpperCase() === 'VIDEO') {
+        return origMediaPlay.apply(this, arguments);
+      }
       stopAllOtherAudios(this);
       activeMediaSet.add(this);
       return origMediaPlay.apply(this, arguments);
@@ -49,12 +52,13 @@
     window.HTMLMediaElement.prototype.play = wrappedPlay;
   }
   document.addEventListener('play', function (ev) {
-    if (ev && ev.target) stopAllOtherAudios(ev.target);
+    if (ev && ev.target && String(ev.target.tagName || '').toUpperCase() !== 'VIDEO') stopAllOtherAudios(ev.target);
   }, true);
 
   window.SamyakAudioBusV950 = {
     stopAll: function () { stopAllOtherAudios(null); },
     playExclusiveMp3: function (src) {
+      if (typeof window.isTrustedAudioGestureV12126 === 'function' && !window.isTrustedAudioGestureV12126()) return null;
       stopAllOtherAudios(null);
       var a = new Audio(src);
       activeMediaSet.add(a);

@@ -1521,10 +1521,10 @@
 
   window.mountFranchiseHotLeadsPanelV840 = async function () {
     const viewer = (window.STATE && window.STATE.bootstrap && window.STATE.bootstrap.viewer) || {};
-    if (viewer.isPartner || (!viewer.isCmd && !viewer.isSubAdmin && !viewer.isFranchiseTeam)) return;
-    const stage = document.getElementById('smyk700AppleOsStage');
-    if (!stage || (window.STATE && window.STATE.activeTab !== 'FRANCHISE')) return;
-    if (document.getElementById('smyk840FranchiseHotLeadsCard')) return;
+    // v12.1.26: Duplicate HQ FRANCHISE EXPANSION PIPELINE widget permanently removed
+    const dupCard840 = document.getElementById('smyk840FranchiseHotLeadsCard');
+    if (dupCard840) dupCard840.remove();
+    return;
 
     const d = await apiGet840('/api/v84/franchise-expansion-leads');
     if (!d || !d.ok || !d.intel) return;

@@ -472,10 +472,11 @@
 
   function speakTextHinglish900(text) {
     if (!VG900.voiceReplyOn || !window.speechSynthesis || !text) return;
+    if (typeof window.isTrustedAudioGestureV12126 === 'function' && !window.isTrustedAudioGestureV12126()) return;
     try {
       window.speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(text);
-      u.lang = 'hi-IN';
+      u.lang = 'en-IN';
       u.rate = 1.02;
       window.SamyakNaturalHinglishAudioV982 ? window.SamyakNaturalHinglishAudioV982.speak(u && u.text) : (u);
     } catch (_e) {}

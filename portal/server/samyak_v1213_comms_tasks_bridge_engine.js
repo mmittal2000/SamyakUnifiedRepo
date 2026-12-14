@@ -711,6 +711,24 @@ function mountV1213CommsTasksBridgeRoutes(app, deps = {}) {
         rows = MEM_TASKS_V1213.filter((t) => isOrgLead || t.ownerEmail === em || t.assignedBy === em || (Array.isArray(t.coOwnerEmails) && t.coOwnerEmails.includes(em)) || (t.isRecurring && userBranchesLow.includes(cleanLow(t.branch)))).map(formatTaskRowV1213);
       }
 
+      // v12.1.26 Franchise Tasks Isolation: Hard-exclude ALL Student/Counselor tasks, Counselor checklists,
+      // Student Follow-Ups, Due Calls, Physical Forms <24h, and Certificates for {Dev, Komal, Karan, Gautam, Shilpa}!
+      const FRANCHISE_CORE_5_EMAILS_V12126 = new Set([
+        'rathoredev136@gmail.com', 'dev@samyakinfotech.com', 'partner@samyakinfotech.com',
+        'kanishkakanwar1122@gmail.com', 'komal@samyakinfotech.com', 'komalkumawat96728@gmail.com',
+        'karansin6563@gmail.com', 'karan@samyakinfotech.com',
+        'speedwapen@gmail.com', 'gautam@samyakinfotech.com', 'gautamjain.prince@gmail.com', 'gautamjain.samyak@gmail.com',
+        'shilpagoyal511@gmail.com', 'shilpa@samyakinfotech.com', 'shilpagoyal.samyak@gmail.com', 'goyalshilpa859@gmail.com'
+      ]);
+      const isFranchiseCore5 = !isOrgLead && (FRANCHISE_CORE_5_EMAILS_V12126.has(em) || Boolean(viewer && (viewer.isFranchiseTeamMember || viewer.isFranchiseTeam)));
+      if (isFranchiseCore5) {
+        const COUNSELOR_TASK_BLOCK_RE = /\b(counselor|counsellor|student\s*follow[\s-]*up|due\s*call|physical\s*form|24h|certificate|ccf|admission\s*form|fee\s*receipt|daily[\s_]*role[\s_]*checklist|rs[\s-]*cit|batch\s*attendance)\b/i;
+        rows = rows.filter((t) => {
+          const blob = `${t.title || ''} ${t.projectName || ''} ${t.category || ''} ${t.description || ''} ${t.targetRole || ''}`;
+          return !COUNSELOR_TASK_BLOCK_RE.test(blob);
+        });
+      }
+
       const analytics = computeTaskAnalyticsV1213(rows);
       let filtered = rows;
       if (projectFilter && projectFilter !== 'ALL') {

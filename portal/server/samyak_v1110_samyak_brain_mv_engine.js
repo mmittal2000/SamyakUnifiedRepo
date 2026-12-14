@@ -1395,11 +1395,37 @@ async function buildRolePulseV12118(pool, actor, deps = {}, privacyFlags = {}) {
               AND LOWER(COALESCE(branch_code,'')) LIKE ('%'||$1||'%')
           `, [brLow]).catch(() => ({ rows: [{}] })),
           pool.query(`
-            SELECT COALESCE(SUM(amount),0)::bigint AS amt
-            FROM fee_receipts
-            WHERE COALESCE(settled,FALSE)=FALSE AND amount>0
-              AND COALESCE(student_name,'') !~* '(sanity|probe|dry\\s*check|dry\\s*run)'
-              AND LOWER(COALESCE(branch_label, branch_code, '')) LIKE ('%'||$1||'%')
+            WITH form_net AS (
+              SELECT
+                COALESCE(SUM(CASE
+                  WHEN UPPER(COALESCE(form_type,'')) ~ '(NEW|DUE|ADMISSION)'
+                   AND LOWER(COALESCE(mode,'cash')) !~ '(upi|online|neft|imps|rtgs|bank|cheque|card|razorpay|loan|byloan|paytm|gpay|phonepe)'
+                  THEN COALESCE(amount_rs, 0) ELSE 0 END), 0)::bigint AS cash_in,
+                COALESCE(SUM(CASE
+                  WHEN UPPER(COALESCE(form_type,'')) ~ '(EXPENSE|PARTIAL|SETTLEMENT)'
+                   AND LOWER(COALESCE(mode,'branch cash')) !~ '(upi|online|neft|imps|rtgs|bank|ho\\s*accounts)'
+                  THEN COALESCE(amount_rs, 0) ELSE 0 END), 0)::bigint AS cash_out,
+                COUNT(*)::int AS open_cnt
+              FROM samyak_submitted_forms_v751
+              WHERE COALESCE(settled, FALSE) = FALSE
+                AND COALESCE(amount_rs, 0) > 0
+                AND COALESCE(student_or_title, '') !~* '(sanity|probe|dry\\s*check|dry\\s*run)'
+                AND LOWER(COALESCE(branch, '')) LIKE ('%' || $1 || '%')
+            ),
+            rec_net AS (
+              SELECT COALESCE(SUM(amount), 0)::bigint AS rec_amt
+              FROM fee_receipts
+              WHERE COALESCE(settled, FALSE) = FALSE AND amount > 0
+                AND LOWER(COALESCE(payment_mode, 'cash')) !~ '(upi|online|neft|imps|rtgs|bank|cheque|card|razorpay|loan|byloan|paytm|gpay|phonepe)'
+                AND COALESCE(student_name, '') !~* '(sanity|probe|dry\\s*check|dry\\s*run)'
+                AND LOWER(COALESCE(branch_label, branch_code, '')) LIKE ('%' || $1 || '%')
+            )
+            SELECT
+              CASE
+                WHEN fn.open_cnt > 0 THEN GREATEST(0, fn.cash_in - fn.cash_out)::bigint
+                ELSE GREATEST(0, rn.rec_amt - fn.cash_out)::bigint
+              END AS amt
+            FROM form_net fn, rec_net rn
           `, [brLow]).catch(() => ({ rows: [{}] })),
           pool.query(`
             WITH br_rank AS (

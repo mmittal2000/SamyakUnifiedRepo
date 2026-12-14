@@ -1145,7 +1145,14 @@ function mountV1215CertFormsSettlementHisabRoutes(app, deps = {}) {
         }
         settledAmountRs = Math.max(0, Math.round(recSum - expSum));
         if (settledItemIds.length) {
-          await pool.query(`UPDATE samyak_submitted_forms_v751 SET settled = TRUE, settlement_status = 'SETTLED_FULL_V1215' WHERE form_id = ANY($1::text[])`, [settledItemIds]).catch(() => {});
+          await pool.query(`UPDATE samyak_submitted_forms_v751 SET settled = TRUE, settlement_status = 'SETTLED_FULL_V1215', updated_at = NOW() WHERE form_id = ANY($1::text[])`, [settledItemIds]).catch(() => {});
+          await pool.query(
+            `UPDATE fee_receipts SET settled = TRUE
+              WHERE COALESCE(settled, FALSE) = FALSE
+                AND LOWER(TRIM(COALESCE(branch_label, branch_code, ''))) = LOWER(TRIM($1))
+                AND LOWER(COALESCE(payment_mode, 'cash')) !~ '(upi|online|neft|imps|rtgs|bank|cheque|card|razorpay|loan)'`,
+            [branch]
+          ).catch(() => {});
         }
       } else {
         const recs = MEM_V1215.unsettledTxns.filter((t) => !t.settled && cleanLow(t.branch) === cleanLow(branch));

@@ -643,37 +643,16 @@
   };
 
   /**
-   * Strict Frontend RBAC Gate (mirrors server classifyV10777ChatRbac):
-   * - CMD: TRUE (all branches + both Franchise & Student threads)
-   * - Franchise Team (Dev, Komal, Karan, Gautam, Shilpa + role): TRUE (FRANCHISE_ONLY team-wide threads)
-   * - Sub-Admin (incl. Monika): TRUE (STUDENT_ONLY all branches)
-   * - Branch Counselor / Branch Manager / Center Head (incl. Karishma): TRUE (STUDENT_ONLY allowed_branches)
-   * - Partner: TRUE (STUDENT_ONLY own Franchise branch)
-   * - Faculty / Accounts / Audit / HR / Hiring / Due / Exams / others: FALSE (hidden completely!)
+   * v12.1.26 Strict Frontend RBAC Gate (mirrors server classifyV10777ChatRbac):
+   * - 100% B2B Franchise-Only: ONLY CMD, Dev, Komal, Karan, Gautam, Shilpa (+ Franchise Team role)!
+   * - ALL Non-Franchise Roles (Counselors, Branch Managers, Sub-Admins, Faculty, HR, Accounts, Partners) -> FALSE (hidden completely!)
    */
   window.isV10777ChatPermittedUi = function (optViewer) {
     var v = getActiveViewerObjV10777(optViewer);
     var em = String((v && v.email) || getViewerEmail() || '').trim().toLowerCase();
-    if (!em) return false;
-    if (CMD_OR_SUBADMIN_EMAILS[em] || em === 'monikasain223@gmail.com' || em === 'smilewithmahak@gmail.com') return true;
-    if (v.isEffectiveCmd || v.isCmd || v.isSubAdmin) return true;
-    if (window.isFranchiseTeamMemberUi(v)) return true;
-
-    var rolesJoined = (Array.isArray(v.rolesArray) ? v.rolesArray.join(' ') : '') + ' ' + String(v.effectiveRole || v.role || '');
-    var rLow = rolesJoined.toLowerCase();
-    if (/\b(superadmin|cmd|sub[\s_-]*admin|subadmin|admin)\b/i.test(rLow)) return true;
-
-    var hasCounselorOrMgr = Boolean(
-      v.isCounselor ||
-      /\b(counselor|counsellor|branch[\s_-]*counselor|branch[\s_-]*manager|center[\s_-]*head|centre[\s_-]*head|front[\s_-]*desk|telecaller|ivr)\b/i.test(rLow)
-    );
-    var hasPartner = Boolean(v.isPartner || /\b(partner|franchisee?|equal[\s_-]*partner)\b/i.test(rLow));
-
-    if (!hasCounselorOrMgr && !hasPartner) {
-      return false;
-    }
-    if (em === 'slsharma365@gmail.com' && !hasCounselorOrMgr && !hasPartner) return false;
-    return true;
+    if (!em || v.isPartner) return false;
+    if (v.isEffectiveCmd || v.isCmd || em === 'mmittal2000@gmail.com' || em === 'manish.mittal@samyakinfotech.com' || em === 'cmd@samyakinfotech.com') return true;
+    return Boolean(window.isFranchiseTeamMemberUi(v));
   };
 
   function isWa10777AuthorizedViewerV1050() {
@@ -811,38 +790,51 @@
       '<div class="smyk10777-modal">' +
         '<div class="smyk10777-topbar">' +
           '<div class="smyk10777-topbar-title">' +
-            '<strong style="display:flex;align-items:center;gap:7px;">' + waSvg1145 + '<span>Samyak 4-Number WhatsApp Hub (10777 &middot; 9.105.106.105)</span></strong>' +
-            '<div id="smyk10777ScopeSub" class="smyk10777-topbar-sub">Direct Meta Cloud API (0% Markup) &middot; WATI-Style Shared Inbox &middot; Brand-Owned Entity Gate</div>' +
+            '<strong style="display:flex;align-items:center;gap:7px;">' + waSvg1145 + '<span>Samyak 10777 Franchise WhatsApp Hub (+91 74138 10777)</span></strong>' +
+            '<div id="smyk10777ScopeSub" class="smyk10777-topbar-sub">100% B2B Franchise Desk &middot; Direct Meta Cloud API (0% Markup) &middot; Instant Optimistic Real-Time</div>' +
           '</div>' +
-          '<button type="button" class="smyk10777-close-btn" onclick="window.close10777ChatInboxV10777()">&#10005; Close</button>' +
+          '<div style="display:flex;align-items:center;gap:8px;">' +
+            '<button id="smyk10777CommsCfgBtn" type="button" class="smyk10777-close-btn" style="display:none;background:rgba(255,255,255,0.22);" onclick="window.openFranchiseCommsConfiguratorV12126()">&#9881;&#65039; Configure Franchise Comms</button>' +
+            '<button type="button" class="smyk10777-close-btn" onclick="window.close10777ChatInboxV10777()">&#10005; Close</button>' +
+          '</div>' +
         '</div>' +
-        '<div id="smyk1145ChannelTabsBar" class="smyk1145-ch-bar" aria-label="4 Isolated WhatsApp Channels"></div>' +
         '<div id="smyk10777Shell" class="smyk10777-shell" data-mobile-view="list">' +
-          '<aside class="smyk10777-list-pane" aria-label="10777 Thread List">' +
+          '<aside class="smyk10777-list-pane" aria-label="10777 Franchise Thread List">' +
             '<div class="smyk10777-filters">' +
-              '<input id="smyk10777SearchInp" class="smyk10777-input" type="search" placeholder="Search name, mobile, Student/Lead ID..." />' +
+              '<input id="smyk10777SearchInp" class="smyk10777-input" type="search" autocomplete="off" name="smyk_franchise_chat_search_q" placeholder="Search investor name, mobile, Lead ID, city..." />' +
               '<div class="smyk10777-filter-row">' +
-                '<select id="smyk10777BranchSel" class="smyk10777-select" aria-label="Filter by branch"><option value="ALL">All Assigned Branches</option></select>' +
-                '<button id="smyk10777UnreadBtn" type="button" class="smyk10777-unread-btn">Unread</button>' +
+                '<button id="smyk10777UnreadBtn" type="button" class="smyk10777-unread-btn" style="flex:1;">Unread Only</button>' +
+                '<button id="smyk10777KitQuickBtn" type="button" class="smyk10777-unread-btn" onclick="window.toggle10777KitBarV12126()" title="1-Click Official Franchise Kit">&#128230; Franchise Kit</button>' +
               '</div>' +
             '</div>' +
-            '<div id="smyk10777ThreadList" class="smyk10777-thread-list"><div class="smyk10777-empty">Loading 10777 threads...</div></div>' +
+            '<div id="smyk10777ThreadList" class="smyk10777-thread-list"><div class="smyk10777-empty">Loading 10777 Franchise threads...</div></div>' +
             '<div id="smyk10777Pager" class="smyk10777-pager"></div>' +
           '</aside>' +
-          '<section class="smyk10777-chat-pane" aria-label="Active WhatsApp Conversation">' +
+          '<section class="smyk10777-chat-pane" aria-label="Active 10777 Franchise Conversation">' +
             '<div id="smyk10777ChatHdr" class="smyk10777-chat-hdr">' +
               '<div class="smyk10777-chat-hdr-left">' +
                 '<button type="button" class="smyk10777-back-btn" onclick="window.set10777MobileViewV10777(\'list\')">&#8592; Back</button>' +
-                '<div class="smyk10777-chat-contact"><strong id="smyk10777ContactTitle">Select a conversation</strong><div id="smyk10777ContactSub" class="smyk10777-chat-contact-sub">Tap any thread to view live 10777 WhatsApp timeline</div></div>' +
+                '<div class="smyk10777-chat-contact">' +
+                  '<strong id="smyk10777ContactTitle" style="cursor:pointer;" title="Double-click to open Lead details">Select a Franchise conversation</strong>' +
+                  '<div id="smyk10777ContactSub" class="smyk10777-chat-contact-sub">Double-click investor name to open full Lead Timeline &amp; 360&deg;</div>' +
+                '</div>' +
               '</div>' +
               '<div id="smyk10777ChatActions" class="smyk10777-chat-actions"></div>' +
             '</div>' +
-            '<div id="smyk10777Timeline" class="smyk10777-timeline"><div class="smyk10777-empty">Select a thread from the left list to view messages and reply.</div></div>' +
+            '<div id="smyk10777Timeline" class="smyk10777-timeline"><div class="smyk10777-empty">Select a Franchise thread from the left list to view messages and reply.</div></div>' +
             '<div id="smyk10777Alert" class="smyk10777-alert"></div>' +
+            '<div id="smyk10777ReplyQuoteBar" style="display:none;padding:6px 12px;background:#ecfdf5;border-top:1px solid #a7f3d0;font-size:11.5px;color:#065f46;align-items:center;justify-content:space-between;gap:8px;"></div>' +
+            '<div id="smyk10777AttachPreview" style="display:none;padding:6px 12px;background:#f0f9ff;border-top:1px solid #bae6fd;font-size:12px;color:#0c4a6e;align-items:center;justify-content:space-between;gap:8px;"></div>' +
+            '<div id="smyk10777KitBar" class="smyk10777-tpl-bar"></div>' +
+            '<div id="smyk10777EmojiBar" class="smyk10777-tpl-bar"></div>' +
             '<div id="smyk10777TplBar" class="smyk10777-tpl-bar"></div>' +
             '<form id="smyk10777ComposerForm" class="smyk10777-composer" autocomplete="off">' +
-              '<button id="smyk10777TplToggleBtn" type="button" class="smyk10777-tpl-toggle" title="Approved Quick Templates">&#9889; Templates</button>' +
-              '<input id="smyk10777ReplyInp" class="smyk10777-reply-inp" type="text" placeholder="Type WhatsApp reply on +91 74138 10777..." />' +
+              '<input id="smyk10777FileInp" type="file" accept="image/jpeg,image/png,image/webp,application/pdf,.docx,.xlsx,.csv,.txt,video/mp4,audio/*" style="display:none;" />' +
+              '<button id="smyk10777AttachBtn" type="button" class="smyk10777-tpl-toggle" title="Attach Photo, PDF/Doc, Video or Audio">&#128206;</button>' +
+              '<button id="smyk10777EmojiBtn" type="button" class="smyk10777-tpl-toggle" title="Emoji Picker">&#128522;</button>' +
+              '<button id="smyk10777TplToggleBtn" type="button" class="smyk10777-tpl-toggle" title="Franchise Templates & Kit">&#9889;</button>' +
+              '<button id="smyk10777VoiceNoteBtn" type="button" class="smyk10777-tpl-toggle" title="Record Voice Note">&#127908;</button>' +
+              '<textarea id="smyk10777ReplyInp" class="smyk10777-reply-inp" rows="1" style="resize:none;line-height:1.35;" placeholder="Type WhatsApp reply on +91 74138 10777 (Enter to send, Shift+Enter newline)..."></textarea>' +
               '<button id="smyk10777SendBtn" type="submit" class="smyk10777-send-btn">Send &#10148;</button>' +
             '</form>' +
           '</section>' +
@@ -854,6 +846,15 @@
     });
     document.body.appendChild(bd);
 
+    // Double-click Header Contact Name -> Close Chat & Open Franchise Lead 360°!
+    var hdrTitle = document.getElementById('smyk10777ContactTitle');
+    if (hdrTitle) {
+      hdrTitle.addEventListener('dblclick', function () {
+        var t = __v10777State.activeThread;
+        if (t) window.openFranchiseLead360From10777V12126(t.matchedLeadId || '', t.mobile10 || '');
+      });
+    }
+
     var searchDebounce = null;
     var sInp = document.getElementById('smyk10777SearchInp');
     if (sInp) {
@@ -863,15 +864,7 @@
           __v10777State.q = String(sInp.value || '').trim();
           __v10777State.page = 1;
           loadV10777Threads(false);
-        }, 220);
-      });
-    }
-    var brSel = document.getElementById('smyk10777BranchSel');
-    if (brSel) {
-      brSel.addEventListener('change', function () {
-        __v10777State.branch = brSel.value || 'ALL';
-        __v10777State.page = 1;
-        loadV10777Threads(false);
+        }, 160);
       });
     }
     var unBtn = document.getElementById('smyk10777UnreadBtn');
@@ -889,6 +882,52 @@
         __v10777State.templatesOpen = !__v10777State.templatesOpen;
         var bar = document.getElementById('smyk10777TplBar');
         if (bar) bar.className = 'smyk10777-tpl-bar' + (__v10777State.templatesOpen ? ' open' : '');
+      });
+    }
+    var emojiBtn = document.getElementById('smyk10777EmojiBtn');
+    if (emojiBtn) {
+      emojiBtn.addEventListener('click', function () { window.toggle10777EmojiBarV12126(); });
+    }
+    var attachBtn = document.getElementById('smyk10777AttachBtn');
+    var fileInp = document.getElementById('smyk10777FileInp');
+    if (attachBtn && fileInp) {
+      attachBtn.addEventListener('click', function () { fileInp.click(); });
+      fileInp.addEventListener('change', function () {
+        if (fileInp.files && fileInp.files[0]) window.handle10777FileSelectedV12126(fileInp.files[0]);
+        fileInp.value = '';
+      });
+    }
+    var voiceBtn = document.getElementById('smyk10777VoiceNoteBtn');
+    if (voiceBtn) {
+      voiceBtn.addEventListener('click', function () { window.toggle10777VoiceNoteV12126(); });
+    }
+    // Drag-drop & Cmd/Ctrl+V paste image attachment directly in composer/timeline
+    var chatPane = bd.querySelector('.smyk10777-chat-pane');
+    if (chatPane) {
+      chatPane.addEventListener('dragover', function (e) { e.preventDefault(); });
+      chatPane.addEventListener('drop', function (e) {
+        e.preventDefault();
+        if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
+          window.handle10777FileSelectedV12126(e.dataTransfer.files[0]);
+        }
+      });
+    }
+    var replyInp = document.getElementById('smyk10777ReplyInp');
+    if (replyInp) {
+      replyInp.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Enter' && !ev.shiftKey) {
+          ev.preventDefault();
+          window.send10777ReplyV10777();
+        }
+      });
+      replyInp.addEventListener('paste', function (ev) {
+        var items = (ev.clipboardData && ev.clipboardData.items) || [];
+        for (var i = 0; i < items.length; i++) {
+          if (items[i] && items[i].type && items[i].type.indexOf('image/') === 0) {
+            var f = items[i].getAsFile();
+            if (f) { ev.preventDefault(); window.handle10777FileSelectedV12126(f); break; }
+          }
+        }
       });
     }
     var form = document.getElementById('smyk10777ComposerForm');
@@ -923,6 +962,10 @@
       clearInterval(__v10777State.pollTimer);
       __v10777State.pollTimer = null;
     }
+    if (__v10777State.sseSource) {
+      try { __v10777State.sseSource.close(); } catch (_eSse) {}
+      __v10777State.sseSource = null;
+    }
   };
 
   function updateV10777NavUnreadBadge(count) {
@@ -943,22 +986,7 @@
   }
 
   function renderV10777BranchSelect() {
-    var sel = document.getElementById('smyk10777BranchSel');
-    if (!sel) return;
-    var prev = __v10777State.branch || 'ALL';
-    var brs = __v10777State.availableBranches || [];
-    var sig = brs.join('|');
-    if (sel.getAttribute('data-sig') === sig) {
-      if (sel.value !== prev) sel.value = prev;
-      return;
-    }
-    sel.setAttribute('data-sig', sig);
-    var html = '<option value="ALL">All Assigned Branches (' + brs.length + ')</option>';
-    for (var i = 0; i < brs.length; i++) {
-      html += '<option value="' + esc(brs[i]) + '">' + esc(brs[i]) + '</option>';
-    }
-    sel.innerHTML = html;
-    sel.value = prev;
+    // v12.1.26: Branch filter dropdown permanently removed from 10777 (100% B2B Franchise-only Hub)
   }
 
   function renderV10777TemplatesBar() {
@@ -1028,51 +1056,53 @@
     var actEl = document.getElementById('smyk10777ChatActions');
     if (!titleEl || !subEl || !actEl) return;
     if (!thread) {
-      titleEl.textContent = 'Select a conversation';
-      subEl.textContent = 'Tap any thread to view live 10777 WhatsApp timeline';
+      titleEl.textContent = 'Select a Franchise conversation';
+      subEl.textContent = 'Double-click investor name to open full Lead Timeline & 360°';
       actEl.innerHTML = '';
       return;
     }
     titleEl.textContent = thread.contactName + ' (+91 ' + thread.mobile10 + ')';
-    subEl.textContent = thread.branch + (thread.matchedStudentId ? ' · Student ' + thread.matchedStudentId : (thread.matchedLeadId ? ' · Lead ' + thread.matchedLeadId : ''));
+    titleEl.title = 'Double-click to open Lead details';
+    subEl.textContent = (thread.branch || 'Franchise B2B') + (thread.matchedLeadId ? ' · Lead ' + thread.matchedLeadId : '') + ' · Double-click name for Lead 360°';
 
     actEl.innerHTML = '';
-    if (thread.matchedStudentId && (!__v10777State.rbac || __v10777State.rbac.leadTypeScope !== 'FRANCHISE_ONLY')) {
-      var s360Btn = document.createElement('button');
-      s360Btn.type = 'button';
-      s360Btn.className = 'smyk10777-btn-360';
-      s360Btn.textContent = '🔭 Open Student 360';
-      s360Btn.onclick = function () { window.openStudent360From10777V10777(thread.matchedStudentId); };
-      actEl.appendChild(s360Btn);
-    }
+    var openLeadBtn = document.createElement('button');
+    openLeadBtn.type = 'button';
+    openLeadBtn.className = 'smyk10777-btn-360';
+    openLeadBtn.textContent = '🎯 Lead 360°';
+    openLeadBtn.title = 'Open Franchise Lead Timeline & 360° Drawer';
+    openLeadBtn.onclick = function () { window.openFranchiseLead360From10777V12126(thread.matchedLeadId || '', thread.mobile10 || ''); };
+    actEl.appendChild(openLeadBtn);
 
-    var owners = __v10777State.assignableOwners || [];
-    var sel = document.createElement('select');
-    sel.className = 'smyk10777-assign-sel';
-    sel.setAttribute('aria-label', 'Assign thread owner');
-    var hasCur = false;
-    owners.forEach(function (ow) {
-      var opt = document.createElement('option');
-      opt.value = ow.email + '||' + ow.name;
-      opt.textContent = '👤 ' + ow.name;
-      if ((ow.email && ow.email === String(thread.assignedOwnerEmail || '').toLowerCase()) || (!ow.email && ow.name === thread.assignedOwnerName)) {
-        opt.selected = true;
-        hasCur = true;
+    if (__v10777State.rbac && __v10777State.rbac.canAssign) {
+      var owners = __v10777State.assignableOwners || [];
+      var sel = document.createElement('select');
+      sel.className = 'smyk10777-assign-sel';
+      sel.setAttribute('aria-label', 'Assign thread owner');
+      var hasCur = false;
+      owners.forEach(function (ow) {
+        var opt = document.createElement('option');
+        opt.value = ow.email + '||' + ow.name;
+        opt.textContent = '👤 ' + ow.name;
+        if ((ow.email && ow.email === String(thread.assignedOwnerEmail || '').toLowerCase()) || (!ow.email && ow.name === thread.assignedOwnerName)) {
+          opt.selected = true;
+          hasCur = true;
+        }
+        sel.appendChild(opt);
+      });
+      if (!hasCur && thread.assignedOwnerName) {
+        var curOpt = document.createElement('option');
+        curOpt.value = (thread.assignedOwnerEmail || '') + '||' + thread.assignedOwnerName;
+        curOpt.textContent = '👤 ' + thread.assignedOwnerName;
+        curOpt.selected = true;
+        sel.insertBefore(curOpt, sel.firstChild);
       }
-      sel.appendChild(opt);
-    });
-    if (!hasCur && thread.assignedOwnerName) {
-      var curOpt = document.createElement('option');
-      curOpt.value = (thread.assignedOwnerEmail || '') + '||' + thread.assignedOwnerName;
-      curOpt.textContent = '👤 ' + thread.assignedOwnerName;
-      curOpt.selected = true;
-      sel.insertBefore(curOpt, sel.firstChild);
+      sel.onchange = function () {
+        var parts = String(sel.value || '').split('||');
+        window.assign10777ThreadOwnerV10777(thread.threadId, parts[1] || '', parts[0] || '');
+      };
+      actEl.appendChild(sel);
     }
-    sel.onchange = function () {
-      var parts = String(sel.value || '').split('||');
-      window.assign10777ThreadOwnerV10777(thread.threadId, parts[1] || '', parts[0] || '');
-    };
-    actEl.appendChild(sel);
   }
 
   /**
@@ -1107,21 +1137,85 @@
         div.appendChild(senderDiv);
       }
 
+      if (m.replyToText) {
+        var qDiv = document.createElement('div');
+        qDiv.style.cssText = 'font-size:11px;padding:4px 8px;margin-bottom:4px;border-left:3px solid #0f766e;background:rgba(15,118,110,0.08);border-radius:6px;color:#334155;';
+        qDiv.textContent = '↩ ' + String(m.replyToText).slice(0, 120);
+        div.appendChild(qDiv);
+      }
+
       var bodyDiv = document.createElement('div');
+      bodyDiv.style.whiteSpace = 'pre-wrap';
       bodyDiv.textContent = m.text || '';
       div.appendChild(bodyDiv);
 
-      if (m.attachmentUrl) {
+      var att = m.attachment || (m.attachmentUrl ? { url: m.attachmentUrl, name: 'Attachment', mediaType: 'document' } : null);
+      if (att && att.url) {
         var attDiv = document.createElement('div');
-        attDiv.style.marginTop = '5px';
-        var a = document.createElement('a');
-        a.href = m.attachmentUrl;
-        a.target = '_blank';
-        a.rel = 'noopener noreferrer';
-        a.style.cssText = 'color:#0f766e;font-weight:800;text-decoration:underline;';
-        a.textContent = '📄 Open Attachment';
-        attDiv.appendChild(a);
+        attDiv.style.marginTop = '6px';
+        if (att.mediaType === 'image' || /^data:image\//i.test(att.url) || /\.(png|jpe?g|webp)$/i.test(att.url)) {
+          var img = document.createElement('img');
+          img.src = att.url;
+          img.alt = att.name || 'Image';
+          img.style.cssText = 'max-width:220px;max-height:160px;border-radius:10px;display:block;border:1px solid #cbd5e1;';
+          attDiv.appendChild(img);
+        } else if (att.mediaType === 'audio' || /^data:audio\//i.test(att.url)) {
+          var aud = document.createElement('audio');
+          aud.controls = true;
+          aud.src = att.url;
+          aud.style.maxWidth = '240px';
+          attDiv.appendChild(aud);
+        } else if (att.mediaType === 'video' || /^data:video\//i.test(att.url)) {
+          var vid = document.createElement('video');
+          vid.controls = true;
+          vid.src = att.url;
+          vid.style.cssText = 'max-width:240px;max-height:160px;border-radius:10px;';
+          attDiv.appendChild(vid);
+        } else {
+          var a = document.createElement('a');
+          a.href = att.url;
+          a.target = '_blank';
+          a.rel = 'noopener noreferrer';
+          a.style.cssText = 'color:#0f766e;font-weight:800;text-decoration:underline;';
+          a.textContent = '📄 ' + (att.name || 'Open Attachment');
+          attDiv.appendChild(a);
+        }
         div.appendChild(attDiv);
+      }
+
+      // Quick Reactions + Quote/Reply hover bar
+      if (m.dir !== 'SYSTEM') {
+        var rxRow = document.createElement('div');
+        rxRow.className = 'smyk10777-rx-row';
+        rxRow.style.cssText = 'display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-top:4px;';
+        var rxMap = m.reactions && typeof m.reactions === 'object' ? m.reactions : {};
+        Object.keys(rxMap).forEach(function (emj) {
+          var cnt = Array.isArray(rxMap[emj]) ? rxMap[emj].length : 0;
+          if (!cnt) return;
+          var chip = document.createElement('button');
+          chip.type = 'button';
+          chip.style.cssText = 'border:1px solid #cbd5e1;background:#fff;border-radius:999px;padding:1px 6px;font-size:11px;cursor:pointer;';
+          chip.textContent = emj + ' ' + cnt;
+          chip.onclick = function () { window.react10777MessageV12126(mid, emj); };
+          rxRow.appendChild(chip);
+        });
+        ['👍', '❤️', '🙏'].forEach(function (emj) {
+          var rb = document.createElement('button');
+          rb.type = 'button';
+          rb.title = 'React ' + emj;
+          rb.style.cssText = 'border:none;background:transparent;font-size:11px;cursor:pointer;opacity:0.55;padding:0 2px;';
+          rb.textContent = emj;
+          rb.onclick = function () { window.react10777MessageV12126(mid, emj); };
+          rxRow.appendChild(rb);
+        });
+        var qb = document.createElement('button');
+        qb.type = 'button';
+        qb.title = 'Quote / Reply';
+        qb.style.cssText = 'border:none;background:transparent;font-size:11px;cursor:pointer;opacity:0.65;color:#0f766e;font-weight:800;padding:0 3px;';
+        qb.textContent = '↩';
+        qb.onclick = function () { window.set10777ReplyQuoteV12126(mid, m.text || ''); };
+        rxRow.appendChild(qb);
+        div.appendChild(rxRow);
       }
 
       var metaDiv = document.createElement('div');
@@ -1133,9 +1227,10 @@
       if (m.dir === 'OUTBOUND') {
         var st = String(m.deliveryStatus || 'SENT').toUpperCase();
         var tick = document.createElement('span');
+        tick.setAttribute('data-tick-for', mid);
         tick.className = st === 'READ' ? 'smyk10777-tick-read' : '';
         tick.title = 'Delivery Status: ' + st;
-        tick.textContent = st === 'READ' ? '✓✓ Read' : (st === 'DELIVERED' ? '✓✓' : '✓');
+        tick.textContent = st === 'PENDING' ? '🕒' : (st === 'READ' ? '✓✓ Read' : (st === 'DELIVERED' ? '✓✓' : '✓'));
         metaDiv.appendChild(tick);
       }
       div.appendChild(metaDiv);
@@ -1154,8 +1249,7 @@
     var em = detectViewerEmail();
     if (!em || !window.isV10777ChatPermittedUi()) return;
     var qs = '?email=' + encodeURIComponent(em) +
-      '&limit=50&page=' + encodeURIComponent(__v10777State.page) +
-      '&branch=' + encodeURIComponent(__v10777State.branch || 'ALL') +
+      '&limit=30&page=' + encodeURIComponent(__v10777State.page) +
       '&q=' + encodeURIComponent(__v10777State.q || '') +
       (__v10777State.unreadOnly ? '&unreadOnly=1' : '');
 
@@ -1171,22 +1265,22 @@
         __v10777State.unreadTotal = Number(d.totalUnread || 0);
         __v10777State.total = Number(d.total || 0);
         __v10777State.totalPages = Number(d.totalPages || 1);
-        __v10777State.availableBranches = d.availableBranches || [];
         __v10777State.assignableOwners = d.assignableOwners || [];
         __v10777State.quickTemplates = d.quickTemplates || [];
+        __v10777State.kitAssets = d.kitAssets || [];
         __v10777State.rbac = d.rbac || null;
+
+        var cfgBtn = document.getElementById('smyk10777CommsCfgBtn');
+        if (cfgBtn) cfgBtn.style.display = (d.rbac && d.rbac.canManageCommsConfig) ? 'inline-flex' : 'none';
 
         var sub = document.getElementById('smyk10777ScopeSub');
         if (sub && d.rbac) {
-          var scopeTxt = d.rbac.leadTypeScope === 'FRANCHISE_ONLY'
-            ? 'Franchise Team B2B Inbox (All Team Threads · Zero Student Leads)'
-            : (d.rbac.scope === 'ALL_BRANCHES'
-              ? (d.rbac.leadTypeScope === 'ALL' ? 'CMD Executive Oversight (All Threads)' : 'All Branches · Student Inbox (' + d.rbac.roleLabel + ')')
-              : (d.rbac.allowedBranches || []).join(', ') + ' · Student Inbox');
-          sub.textContent = 'Scope: ' + scopeTxt + ' · Unread: ' + __v10777State.unreadTotal + ' · Compliance Gate Active';
+          var scopeTxt = d.rbac.scope === 'FRANCHISE_ALL'
+            ? 'All 10777 Franchise B2B Threads (' + d.rbac.roleLabel + ')'
+            : 'My Assigned + Unassigned Franchise Threads (' + d.rbac.roleLabel + ')';
+          sub.textContent = scopeTxt + ' · Unread: ' + __v10777State.unreadTotal + ' · Instant Real-Time';
         }
         updateV10777NavUnreadBadge(__v10777State.unreadTotal);
-        renderV10777BranchSelect();
         renderV10777TemplatesBar();
         renderV10777ThreadList();
 
@@ -1202,7 +1296,8 @@
   function fetchV10777ThreadMessages(threadId, isThreadSwitch) {
     var em = detectViewerEmail();
     if (!em || !threadId) return;
-    fetch('/api/v10777/threads/' + encodeURIComponent(threadId) + '/messages?email=' + encodeURIComponent(em))
+    var sinceQs = (!isThreadSwitch && __v10777State.lastTsMs > 0) ? ('&since=' + encodeURIComponent(__v10777State.lastTsMs)) : '';
+    fetch('/api/v10777/threads/' + encodeURIComponent(threadId) + '/messages?email=' + encodeURIComponent(em) + sinceQs)
       .then(function (r) { return r.json().then(function (d) { return { status: r.status, data: d }; }); })
       .then(function (res) {
         var d = res.data || {};
@@ -1210,11 +1305,11 @@
           showV10777Alert(d.error || 'Unable to load thread messages.', 'error');
           return;
         }
+        if (d.lastTsMs) __v10777State.lastTsMs = Math.max(__v10777State.lastTsMs || 0, Number(d.lastTsMs));
         __v10777State.activeThread = d.thread || null;
         if (isThreadSwitch) {
           showV10777Alert('', '');
           renderV10777ActiveHeader(__v10777State.activeThread);
-          // Mark thread read in local summary list
           __v10777State.threads.forEach(function (t) {
             if (t.threadId === threadId && t.unreadCount > 0) {
               __v10777State.unreadTotal = Math.max(0, __v10777State.unreadTotal - t.unreadCount);
@@ -1233,6 +1328,7 @@
     if (!threadId) return;
     var isSwitch = __v10777State.activeThreadId !== threadId;
     __v10777State.activeThreadId = threadId;
+    if (isSwitch) __v10777State.lastTsMs = 0;
     if (openMobileChat) window.set10777MobileViewV10777('chat');
     renderV10777ThreadList();
     fetchV10777ThreadMessages(threadId, isSwitch);
@@ -1245,18 +1341,45 @@
     loadV10777Threads(false);
   };
 
-  window.send10777ReplyV10777 = function (templateId, templateText) {
-    if (__v10777State.isSending) return;
+  // v12.1.26 Optimistic Send (<50ms) with 🕒 -> ✓✓ ACK flip, Attachments, Franchise Kit, Quote/Reply & Emoji
+  window.send10777ReplyV10777 = function (templateId, templateText, optAttachment) {
     var tid = __v10777State.activeThreadId;
-    if (!tid) { showV10777Alert('Select a conversation first.', 'error'); return; }
+    if (!tid) { showV10777Alert('Select a Franchise conversation first.', 'error'); return; }
     var inp = document.getElementById('smyk10777ReplyInp');
     var txt = templateId ? String(templateText || '') : (inp ? String(inp.value || '').trim() : '');
-    if (!txt && !templateId) return;
+    var att = optAttachment || __v10777State.pendingAttachment || null;
+    if (!txt && !templateId && !att) return;
 
-    __v10777State.isSending = true;
-    var sendBtn = document.getElementById('smyk10777SendBtn');
-    if (sendBtn) sendBtn.disabled = true;
+    var quoteObj = __v10777State.pendingReplyQuote || null;
+    if (inp && !templateId) inp.value = '';
+    __v10777State.pendingAttachment = null;
+    __v10777State.pendingReplyQuote = null;
+    var ap = document.getElementById('smyk10777AttachPreview');
+    if (ap) { ap.style.display = 'none'; ap.innerHTML = ''; }
+    var qb = document.getElementById('smyk10777ReplyQuoteBar');
+    if (qb) { qb.style.display = 'none'; qb.innerHTML = ''; }
+    if (templateId) {
+      __v10777State.templatesOpen = false;
+      var bar = document.getElementById('smyk10777TplBar');
+      if (bar) bar.className = 'smyk10777-tpl-bar';
+    }
     showV10777Alert('', '');
+
+    // Render optimistic outbound bubble IMMEDIATELY (<50ms) with pending clock tick 🕒!
+    var tempId = 'TMP10777-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5);
+    var optimisticMsg = {
+      msgId: tempId,
+      dir: 'OUTBOUND',
+      sender: 'You',
+      text: txt || (att ? ('📎 ' + (att.name || 'Attachment')) : ''),
+      templateId: templateId || '',
+      attachment: att,
+      replyToMsgId: quoteObj ? quoteObj.msgId : '',
+      replyToText: quoteObj ? quoteObj.text : '',
+      deliveryStatus: 'PENDING',
+      atIst: 'Sending...'
+    };
+    appendMessagesIncrementalV10777([optimisticMsg], false, true);
 
     fetch('/api/v10777/threads/' + encodeURIComponent(tid) + '/reply', {
       method: 'POST',
@@ -1264,44 +1387,246 @@
       body: JSON.stringify({
         email: detectViewerEmail(),
         text: txt,
-        templateId: templateId || ''
+        templateId: templateId || '',
+        attachment: att,
+        clientTempId: tempId,
+        replyToMsgId: quoteObj ? quoteObj.msgId : '',
+        replyToText: quoteObj ? quoteObj.text : ''
       })
     })
       .then(function (r) { return r.json().then(function (d) { return { status: r.status, data: d }; }); })
       .then(function (res) {
-        __v10777State.isSending = false;
-        if (sendBtn) sendBtn.disabled = false;
         var d = res.data || {};
+        var tempBubble = document.querySelector('[data-msg-id="' + tempId + '"]');
         if (!d.ok) {
+          if (tempBubble) tempBubble.remove();
           showV10777Alert('⛔ ' + (d.error || 'Message blocked by RBAC or Compliance Gate.'), 'error');
           return;
         }
-        if (inp && !templateId) inp.value = '';
-        if (templateId) {
-          __v10777State.templatesOpen = false;
-          var bar = document.getElementById('smyk10777TplBar');
-          if (bar) bar.className = 'smyk10777-tpl-bar';
-        }
         if (d.message) {
-          appendMessagesIncrementalV10777([d.message], false, true);
-        }
-        if (d.compliance && d.compliance.rewrittenToMinimal) {
-          showV10777Alert('✓ Sent with Compliance Gate minimal Brand-Owned confirmation wording.', 'info');
-        }
-        // Update thread preview in list without wiping chat scroll
-        __v10777State.threads.forEach(function (t) {
-          if (t.threadId === tid && d.message) {
-            t.lastMessagePreview = d.message.text;
-            t.lastUpdatedAtIst = d.message.atIst;
+          __v10777State.renderedMsgIds[d.message.msgId] = true;
+          if (d.message.tsMs) __v10777State.lastTsMs = Math.max(__v10777State.lastTsMs || 0, Number(d.message.tsMs));
+          if (tempBubble) {
+            tempBubble.setAttribute('data-msg-id', d.message.msgId);
+            var tickEl = tempBubble.querySelector('[data-tick-for]');
+            if (tickEl) {
+              tickEl.setAttribute('data-tick-for', d.message.msgId);
+              tickEl.textContent = d.message.deliveryStatus === 'READ' ? '✓✓ Read' : '✓✓';
+            }
           }
-        });
-        renderV10777ThreadList();
+          __v10777State.threads.forEach(function (t) {
+            if (t.threadId === tid) {
+              t.lastMessagePreview = d.message.text;
+              t.lastUpdatedAtIst = d.message.atIst;
+            }
+          });
+          renderV10777ThreadList();
+        }
       })
       .catch(function () {
-        __v10777State.isSending = false;
-        if (sendBtn) sendBtn.disabled = false;
+        var tempBubble = document.querySelector('[data-msg-id="' + tempId + '"]');
+        if (tempBubble) tempBubble.style.opacity = '0.55';
         showV10777Alert('Network error while sending 10777 reply. Please retry.', 'error');
       });
+  };
+
+  // Double-Click Header Contact Name -> Open exact Franchise Lead in Portal with Timeline & 360° drawer!
+  window.openFranchiseLead360From10777V12126 = function (leadId, mobile10) {
+    window.close10777ChatInboxV10777();
+    jumpToTabSubtabV1051('FRANCHISE', 'FRANCHISE_LEADS_CRM');
+    var mobClean = String(mobile10 || '').replace(/\D/g, '').slice(-10);
+    setTimeout(function () {
+      var openWithLead = function (resolvedLeadId) {
+        if (resolvedLeadId && typeof window.smyk854OpenLead360 === 'function') {
+          window.smyk854OpenLead360(resolvedLeadId);
+        } else if (mobClean) {
+          var sEl = document.getElementById('smyk854SearchInp');
+          if (sEl) { sEl.value = mobClean; sEl.dispatchEvent(new Event('input', { bubbles: true })); }
+        }
+      };
+      fetch('/api/v854/franchise-leads/lookup?email=' + encodeURIComponent(detectViewerEmail()) + '&leadId=' + encodeURIComponent(leadId || '') + '&mobile=' + encodeURIComponent(mobClean))
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+          if (d && d.ok && d.lead && d.lead.leadId) openWithLead(d.lead.leadId);
+          else openWithLead(leadId);
+        })
+        .catch(function () { openWithLead(leadId); });
+    }, 180);
+  };
+
+  window.set10777ReplyQuoteV12126 = function (msgId, text) {
+    __v10777State.pendingReplyQuote = { msgId: msgId, text: String(text || '').slice(0, 140) };
+    var qb = document.getElementById('smyk10777ReplyQuoteBar');
+    if (qb) {
+      qb.style.display = 'flex';
+      qb.innerHTML = '<span>↩ Replying to: <strong>' + esc(__v10777State.pendingReplyQuote.text) + '</strong></span><button type="button" style="border:none;background:none;font-weight:900;cursor:pointer;" onclick="window.clear10777ReplyQuoteV12126()">✕</button>';
+    }
+    var inp = document.getElementById('smyk10777ReplyInp');
+    if (inp) inp.focus();
+  };
+  window.clear10777ReplyQuoteV12126 = function () {
+    __v10777State.pendingReplyQuote = null;
+    var qb = document.getElementById('smyk10777ReplyQuoteBar');
+    if (qb) { qb.style.display = 'none'; qb.innerHTML = ''; }
+  };
+
+  window.react10777MessageV12126 = function (msgId, emoji) {
+    var tid = __v10777State.activeThreadId;
+    if (!tid || !msgId) return;
+    fetch('/api/v10777/threads/' + encodeURIComponent(tid) + '/react', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: detectViewerEmail(), msgId: msgId, emoji: emoji })
+    }).then(function () { fetchV10777ThreadMessages(tid, true); }).catch(function () {});
+  };
+
+  window.toggle10777EmojiBarV12126 = function () {
+    var bar = document.getElementById('smyk10777EmojiBar');
+    if (!bar) return;
+    var isOpen = bar.classList.contains('open');
+    bar.className = 'smyk10777-tpl-bar' + (isOpen ? '' : ' open');
+    if (!isOpen && !bar.getAttribute('data-built')) {
+      bar.setAttribute('data-built', '1');
+      var emojis = ['👍', '❤️', '😂', '🙏', '🎉', '👀', '🔥', '🚀', '✅', '📄', '📞', '🤝', '📍', '💼', '🏆', '✨', '😊', '👌'];
+      bar.innerHTML = '<input type="text" placeholder="Filter emoji..." style="width:110px;padding:3px 7px;border:1px solid #cbd5e1;border-radius:8px;font-size:11.5px;" />' +
+        emojis.map(function (emj) {
+          return '<button type="button" class="smyk10777-tpl-chip" style="padding:4px 8px;font-size:15px;" onclick="window.insert10777EmojiV12126(\'' + emj + '\')">' + emj + '</button>';
+        }).join('');
+    }
+  };
+  window.insert10777EmojiV12126 = function (emj) {
+    var inp = document.getElementById('smyk10777ReplyInp');
+    if (!inp) return;
+    var s = inp.selectionStart || inp.value.length;
+    inp.value = inp.value.slice(0, s) + emj + inp.value.slice(s);
+    inp.focus();
+  };
+
+  window.toggle10777KitBarV12126 = function () {
+    var bar = document.getElementById('smyk10777KitBar');
+    if (!bar) return;
+    var isOpen = bar.classList.contains('open');
+    bar.className = 'smyk10777-tpl-bar' + (isOpen ? '' : ' open');
+    if (!isOpen) {
+      var kits = __v10777State.kitAssets || [];
+      bar.innerHTML = kits.length ? kits.map(function (k, idx) {
+        return '<button type="button" class="smyk10777-tpl-chip" onclick="window.attach10777KitAssetV12126(' + idx + ')">' + esc(k.label || k.name) + '</button>';
+      }).join('') : '<span style="font-size:12px;color:#475569;">No Franchise Kit assets configured yet.</span>';
+    }
+  };
+  window.attach10777KitAssetV12126 = function (idx) {
+    var k = (__v10777State.kitAssets || [])[idx];
+    if (!k) return;
+    __v10777State.pendingAttachment = { name: k.name, mimeType: k.mimeType, mediaType: k.mediaType, url: k.url, kitAssetId: k.assetId };
+    var ap = document.getElementById('smyk10777AttachPreview');
+    if (ap) {
+      ap.style.display = 'flex';
+      ap.innerHTML = '<span>📎 Ready to send: <strong>' + esc(k.name) + '</strong></span><button type="button" style="border:none;background:none;font-weight:900;cursor:pointer;" onclick="window.clear10777AttachV12126()">✕</button>';
+    }
+    var bar = document.getElementById('smyk10777KitBar');
+    if (bar) bar.className = 'smyk10777-tpl-bar';
+  };
+  window.clear10777AttachV12126 = function () {
+    __v10777State.pendingAttachment = null;
+    var ap = document.getElementById('smyk10777AttachPreview');
+    if (ap) { ap.style.display = 'none'; ap.innerHTML = ''; }
+  };
+  window.handle10777FileSelectedV12126 = function (file) {
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      var dataUrl = String(reader.result || '');
+      fetch('/api/v10777/media/upload', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: detectViewerEmail(), name: file.name, mimeType: file.type || 'application/octet-stream', dataUrl: dataUrl })
+      }).then(function (r) { return r.json(); }).then(function (d) {
+        if (!d || !d.ok || !d.attachment) { showV10777Alert((d && d.error) || 'Attachment upload failed.', 'error'); return; }
+        __v10777State.pendingAttachment = d.attachment;
+        var ap = document.getElementById('smyk10777AttachPreview');
+        if (ap) {
+          ap.style.display = 'flex';
+          ap.innerHTML = '<span>📎 Attached: <strong>' + esc(file.name) + '</strong></span><button type="button" style="border:none;background:none;font-weight:900;cursor:pointer;" onclick="window.clear10777AttachV12126()">✕</button>';
+        }
+      }).catch(function () {});
+    };
+    reader.readAsDataURL(file);
+  };
+
+  window.toggle10777VoiceNoteV12126 = function () {
+    var btn = document.getElementById('smyk10777VoiceNoteBtn');
+    if (__v10777State.voiceRec && __v10777State.voiceRec.state === 'recording') {
+      __v10777State.voiceRec.stop();
+      if (btn) btn.textContent = '🎤';
+      return;
+    }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof window.MediaRecorder !== 'function') {
+      showV10777Alert('Voice note recording requires Chrome/Edge microphone permission.', 'error');
+      return;
+    }
+    navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+      var chunks = [];
+      var mr = new MediaRecorder(stream);
+      __v10777State.voiceRec = mr;
+      if (btn) btn.textContent = '⏹';
+      mr.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
+      mr.onstop = function () {
+        try { stream.getTracks().forEach(function (t) { t.stop(); }); } catch (_e) {}
+        if (btn) btn.textContent = '🎤';
+        if (!chunks.length) return;
+        var blob = new Blob(chunks, { type: mr.mimeType || 'audio/webm' });
+        window.handle10777FileSelectedV12126(new File([blob], 'voice-note-' + Date.now() + '.webm', { type: blob.type }));
+      };
+      mr.start();
+    }).catch(function () { showV10777Alert('Microphone permission denied for voice note.', 'error'); });
+  };
+
+  // Komal, Dev & Admins/CMD Only: In-Portal Franchise Communication Configurator
+  window.openFranchiseCommsConfiguratorV12126 = function () {
+    var old = document.getElementById('smyk10777CommsCfgModal');
+    if (old) old.remove();
+    var m = document.createElement('div');
+    m.id = 'smyk10777CommsCfgModal';
+    m.style.cssText = 'position:fixed;inset:0;z-index:100120;background:rgba(15,23,42,0.65);display:flex;align-items:center;justify-content:center;padding:16px;';
+    var tpls = (__v10777State.quickTemplates || []).slice();
+    var kits = (__v10777State.kitAssets || []).slice();
+    m.innerHTML =
+      '<div style="background:#fff;border-radius:16px;padding:18px;width:min(680px,96vw);max-height:88vh;overflow:auto;box-shadow:0 24px 60px rgba(15,23,42,0.35);">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">' +
+          '<strong style="font-size:15.5px;color:#0f172a;">⚙️ Configure Franchise Comms (Brochures, Images &amp; Templates)</strong>' +
+          '<button type="button" style="border:1px solid #cbd5e1;background:#f8fafc;border-radius:8px;padding:5px 10px;font-weight:800;cursor:pointer;" onclick="document.getElementById(\'smyk10777CommsCfgModal\').remove()">✕ Close</button>' +
+        '</div>' +
+        '<div style="font-size:12px;color:#475569;margin-bottom:10px;">Supports dynamic merge tokens: <code>{{investor_name}}</code>, <code>{{target_city}}</code>, <code>{{bdm_name}}</code>. Restricted to Komal, Dev &amp; CMD.</div>' +
+        '<div style="margin-bottom:12px;"><strong>📦 Default Franchise Kit Assets (' + kits.length + ')</strong><div style="margin-top:6px;display:flex;flex-direction:column;gap:5px;">' +
+          kits.map(function (k) { return '<div style="padding:7px 10px;border:1px solid #e2e8f0;border-radius:9px;font-size:12px;">' + esc(k.label || k.name) + ' · <code>' + esc(k.url) + '</code></div>'; }).join('') +
+        '</div></div>' +
+        '<div style="margin-bottom:10px;"><strong>➕ Add Franchise Template</strong>' +
+          '<input id="smykCfgTplLabel" placeholder="Template title (e.g. Unit FOFO Investment Brief)" style="width:100%;margin-top:6px;padding:8px;border:1px solid #cbd5e1;border-radius:9px;font-size:12.5px;" />' +
+          '<textarea id="smykCfgTplText" rows="3" placeholder="Namaste {{investor_name}}, sharing Samyak Franchise details for {{target_city}}..." style="width:100%;margin-top:6px;padding:8px;border:1px solid #cbd5e1;border-radius:9px;font-size:12.5px;"></textarea>' +
+          '<button type="button" style="margin-top:8px;padding:8px 14px;border:none;border-radius:9px;background:#0f766e;color:#fff;font-weight:800;cursor:pointer;" onclick="window.saveFranchiseCommsCfgV12126()">💾 Save Template</button>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(m);
+  };
+  window.saveFranchiseCommsCfgV12126 = function () {
+    var lbl = String((document.getElementById('smykCfgTplLabel') || {}).value || '').trim();
+    var txt = String((document.getElementById('smykCfgTplText') || {}).value || '').trim();
+    if (!lbl || !txt) return;
+    var nextTpls = (__v10777State.quickTemplates || []).concat([{ id: 'TPL_FRAN_' + Date.now(), label: lbl, category: 'FRANCHISE', text: txt }]);
+    fetch('/api/v10777/comms-config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: detectViewerEmail(), templates: nextTpls, kitAssets: __v10777State.kitAssets || [] })
+    }).then(function (r) { return r.json(); }).then(function (d) {
+      if (!d || !d.ok) { showV10777Alert((d && d.error) || 'Not authorized.', 'error'); return; }
+      __v10777State.quickTemplates = (d.commsConfig && d.commsConfig.templates) || nextTpls;
+      var bar = document.getElementById('smyk10777TplBar');
+      if (bar) bar.removeAttribute('data-count');
+      renderV10777TemplatesBar();
+      var m = document.getElementById('smyk10777CommsCfgModal');
+      if (m) m.remove();
+      showV10777Alert('✓ Franchise communication template saved!', 'info');
+    }).catch(function () {});
   };
 
   window.assign10777ThreadOwnerV10777 = function (threadId, ownerName, ownerEmail) {
@@ -1399,12 +1724,26 @@
     if (!window.isV10777ChatPermittedUi()) return;
     var bd = ensureV10777ModalDom();
     bd.style.display = 'flex';
-    hydrateV1145ChannelTabsBar();
     var focusThreadId = (opts && typeof opts === 'object') ? (opts.threadId || '') : '';
     window.set10777MobileViewV10777(focusThreadId ? 'chat' : 'list');
     loadV10777Threads(false);
     if (focusThreadId) {
       window.select10777ThreadV10777(focusThreadId, true);
+    }
+    // v12.1.26 Sub-Second SSE Live Push (with 2.5s active-thread delta fallback)
+    if (typeof window.EventSource === 'function' && !__v10777State.sseSource) {
+      try {
+        var es = new EventSource('/api/v10777/stream?email=' + encodeURIComponent(detectViewerEmail()));
+        __v10777State.sseSource = es;
+        es.addEventListener('message', function (ev) {
+          try {
+            var p = JSON.parse(ev.data || '{}');
+            if (p.threadId === __v10777State.activeThreadId && p.message) {
+              appendMessagesIncrementalV10777([p.message], false, false);
+            }
+          } catch (_eP) {}
+        });
+      } catch (_eEs) {}
     }
     if (__v10777State.pollTimer) clearInterval(__v10777State.pollTimer);
     __v10777State.pollTimer = setInterval(function () {
@@ -1415,8 +1754,8 @@
         __v10777State.pollTimer = null;
         return;
       }
-      loadV10777Threads(true);
-    }, 8000);
+      if (__v10777State.activeThreadId) fetchV10777ThreadMessages(__v10777State.activeThreadId, false);
+    }, 2500);
   };
 
   /**

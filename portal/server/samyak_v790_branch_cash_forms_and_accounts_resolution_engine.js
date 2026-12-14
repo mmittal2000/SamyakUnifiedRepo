@@ -449,13 +449,24 @@ function buildBranchCashWorkspacePayloadV790({ viewer, branchFilter, v700Api, v7
     'rj - jaipur - hathoj': '2026-12-03',
     'rj - kota - borkheda': '2026-12-02',
     'rj - kota - station road': '2026-12-03',
-    'rj - kota - gumanpura': '2026-12-03'
+    'rj - kota - gumanpura': '2026-12-14'
   };
+  const GUMANPURA_FULL_SETTLED_IDS_V12126 = new Set([
+    'ADM-2612-22296', 'NEW-18567', 'NEW-18577', 'SH1046-EXP-394', 'EXP-024192-381'
+  ]);
   for (const f of allForms) {
     if (f.settled) continue;
     const fid = cleanStr(f.formId);
     const fdt = cleanStr(f.submittedDate).slice(0, 10);
     const fbrLow = cleanLow(f.branch);
+    // 0. v12.1.26 P0: Gumanpura Full Settlement [HK-261214-1114] atomic close-out (₹7,000 -> ₹0)
+    if (GUMANPURA_FULL_SETTLED_IDS_V12126.has(fid) || /\[HK-261214-1114\]/i.test(`${f.studentOrTitle || ''} ${f.remarks || ''}`)) {
+      f.settled = true;
+      f.settlementStatus = 'SETTLED_FULL_HK_261214_1114';
+      f.settledBy = f.settledBy || 'Full Settlement [HK-261214-1114]';
+      f.settledRef = f.settledRef || 'EXP-024192-381 (HK-261214-1114)';
+      continue;
+    }
     // 1. Pre-Portal manual Hisab Kitab era (< 2026-11-25) seed receipts (NEW-17xxx / DUE-17xxx) are all Checked=YES in Hisab Kitab
     if (fdt && fdt < '2026-11-25' && /^(NEW|DUE)-1[0-7]/i.test(fid)) {
       f.settled = true;
@@ -712,10 +723,37 @@ function mountV790Routes(app, { getPool, samyakV700, samyakV710, samyakV735, v76
     return samyakV700.classifyViewerAccessV700(rawTarget, rawRole, rawAuth);
   };
 
-  // Run boot auto-heal asynchronously on first mount
-  setTimeout(() => {
+  // Run boot auto-heal asynchronously on first mount (includes v12.1.26 Gumanpura [HK-261214-1114] PG & RAM atomic close-out)
+  setTimeout(async () => {
     const pool = typeof getPool === 'function' ? getPool() : null;
-    healYuvrajAndSqlTruthOnBootV790(pool, samyakV735).catch(() => {});
+    await healYuvrajAndSqlTruthOnBootV790(pool, samyakV735).catch(() => {});
+    if (pool && typeof pool.query === 'function') {
+      try {
+        await pool.query(
+          `UPDATE samyak_submitted_forms_v751
+              SET settled = TRUE,
+                  settlement_status = 'SETTLED_FULL_HK_261214_1114',
+                  settled_by = COALESCE(NULLIF(settled_by,''), 'Full Settlement [HK-261214-1114]'),
+                  settled_ref = COALESCE(NULLIF(settled_ref,''), 'EXP-024192-381 (HK-261214-1114)'),
+                  updated_at = NOW()
+            WHERE COALESCE(settled, FALSE) = FALSE
+              AND (
+                form_id = ANY($1::text[])
+                OR remarks ILIKE '%HK-261214-1114%'
+                OR student_or_title ILIKE '%HK-261214-1114%'
+                OR (LOWER(COALESCE(branch,'')) LIKE '%gumanpura%' AND COALESCE(submitted_date,'') <= '2026-12-14')
+              )`,
+          [['ADM-2612-22296', 'NEW-18567', 'NEW-18577', 'SH1046-EXP-394', 'EXP-024192-381']]
+        ).catch(() => {});
+        await pool.query(
+          `UPDATE fee_receipts
+              SET settled = TRUE
+            WHERE COALESCE(settled, FALSE) = FALSE
+              AND LOWER(COALESCE(branch_label, branch_code, '')) LIKE '%gumanpura%'
+              AND COALESCE(NULLIF(SUBSTRING(submitted_date_ist,1,10),''), TO_CHAR(COALESCE(receipt_date::timestamptz, created_at) AT TIME ZONE 'Asia/Kolkata','YYYY-MM-DD')) <= '2026-12-14'`
+        ).catch(() => {});
+      } catch (_eGum) {}
+    }
   }, 50);
 
   // -------------------------------------------------------------------------
@@ -862,8 +900,21 @@ function mountV790Routes(app, { getPool, samyakV700, samyakV710, samyakV735, v76
     if (!body.sanityDryRun && samyakV735 && samyakV735.LIVE_STATE_V735) {
       samyakV735.LIVE_STATE_V735.submittedFormsById.set(formId, newRecord);
 
-      if (isFullOrSelective && tickedIds.length > 0) {
-        for (const tid of tickedIds) {
+      // v12.1.26 P0: When mode === 'FULL', atomically include ALL open unsettled branch cash/expense/partial rows (even if tickedIds omitted some!)
+      let idsToStamp = isFullOrSelective ? tickedIds.slice() : [];
+      if (mode === 'FULL') {
+        for (const f of samyakV735.LIVE_STATE_V735.submittedFormsById.values()) {
+          if (!f || f.settled || f.formId === formId) continue;
+          const cls = classifyBranchCashFormV790(f);
+          if (!cls) continue;
+          if (samyakV700.branchMatchesAllowedV733(f.branch, [branch]) && !idsToStamp.includes(f.formId)) {
+            idsToStamp.push(f.formId);
+          }
+        }
+      }
+
+      if (isFullOrSelective && idsToStamp.length > 0) {
+        for (const tid of idsToStamp) {
           const hit = samyakV735.LIVE_STATE_V735.submittedFormsById.get(tid);
           if (!hit) continue;
           if (!viewer.canViewAllBranches && viewer.allowedBranches && viewer.allowedBranches.length > 0) {
@@ -909,6 +960,54 @@ function mountV790Routes(app, { getPool, samyakV700, samyakV710, samyakV735, v76
             newRecord.settledBy, newRecord.settledRef, newRecord.remarks
           ]
         ).catch(() => {});
+
+        // v12.1.26 P0: If mode === 'FULL' OR if this Partial/Expense brought Net Unsettled Cash to exact ₹0,
+        // atomically stamp ALL open rows for this branch (including newRecord itself + fee_receipts) as Settled!
+        let netAfterRs = null;
+        if (!isFullOrSelective) {
+          let openIn = 0, openOut = 0;
+          const branchOpenRows = [];
+          for (const f of samyakV735.LIVE_STATE_V735.submittedFormsById.values()) {
+            if (!f || f.settled) continue;
+            if (!samyakV700.branchMatchesAllowedV733(f.branch, [branch])) continue;
+            const cls = classifyBranchCashFormV790(f);
+            if (!cls) continue;
+            branchOpenRows.push(f);
+            if (cls === 'IN') openIn += Number(f.amountRs || 0);
+            else if (cls === 'OUT') openOut += Number(f.amountRs || 0);
+          }
+          netAfterRs = Math.round(openIn - openOut);
+          if (branchOpenRows.length > 0 && openIn > 0 && netAfterRs === 0) {
+            for (const f of branchOpenRows) {
+              f.settled = true;
+              f.settlementStatus = 'SETTLED_FULL_EXACT_ZERO_V12126';
+              f.settledBy = viewer.displayName || viewer.email;
+              f.settledRef = `${formId} (${hkRef})`;
+              if (!stampedFormIds.includes(f.formId)) stampedFormIds.push(f.formId);
+              await pool.query(
+                `UPDATE samyak_submitted_forms_v751 SET settled = TRUE, settlement_status = 'SETTLED_FULL_EXACT_ZERO_V12126', settled_by = $2, settled_ref = $3, updated_at = NOW() WHERE form_id = $1`,
+                [f.formId, f.settledBy, f.settledRef]
+              ).catch(() => {});
+            }
+          }
+        }
+        if (mode === 'FULL' || netAfterRs === 0) {
+          await pool.query(
+            `UPDATE samyak_submitted_forms_v751
+                SET settled = TRUE, settlement_status = COALESCE(NULLIF(settlement_status,''), 'SETTLED_FULL_V12126'),
+                    settled_by = $2, settled_ref = $3, updated_at = NOW()
+              WHERE COALESCE(settled, FALSE) = FALSE
+                AND LOWER(TRIM(COALESCE(branch,''))) = LOWER(TRIM($1))`,
+            [branch, viewer.displayName || viewer.email, `${formId} (${hkRef})`]
+          ).catch(() => {});
+          await pool.query(
+            `UPDATE fee_receipts SET settled = TRUE
+              WHERE COALESCE(settled, FALSE) = FALSE
+                AND LOWER(TRIM(COALESCE(branch_label, branch_code, ''))) = LOWER(TRIM($1))
+                AND LOWER(COALESCE(payment_mode, 'cash')) !~ '(upi|online|neft|imps|rtgs|bank|cheque|card|razorpay|loan)'`,
+            [branch]
+          ).catch(() => {});
+        }
       }
       // v8.1.1 Zero-Miss Sheets Sync: Enqueue EVERY Branch Expense & Cash Settlement to Google Sheets Outbox!
       if (typeof global.__SAMYAK_V800_ENQUEUE_SHEET_OUTBOX === 'function') {

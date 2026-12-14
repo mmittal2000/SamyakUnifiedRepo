@@ -1321,8 +1321,24 @@
     } catch (_eSc) {}
     return txt;
   }
+  function isTrustedUserAudioClickV12126() {
+    if (typeof window.isTrustedAudioGestureV12126 === 'function') {
+      return Boolean(window.isTrustedAudioGestureV12126());
+    }
+    var ts = Number(window.__smykLastTrustedGestureTsV12126 || 0);
+    return ts > 0 && (Date.now() - ts) <= 15000;
+  }
+  if (!window.__smykTrustedGestureTrackerV12126) {
+    window.__smykTrustedGestureTrackerV12126 = true;
+    window.__smykLastTrustedGestureTsV12126 = 0;
+    document.addEventListener('click', function (ev) { if (ev && ev.isTrusted === true) window.__smykLastTrustedGestureTsV12126 = Date.now(); }, true);
+    document.addEventListener('pointerdown', function (ev) { if (ev && ev.isTrusted === true) window.__smykLastTrustedGestureTsV12126 = Date.now(); }, true);
+    document.addEventListener('keydown', function (ev) { if (ev && ev.isTrusted === true && (ev.key === 'Enter' || ev.key === ' ')) window.__smykLastTrustedGestureTsV12126 = Date.now(); }, true);
+  }
   function speakMuseReplyV12113(text, moodOverride) {
     if (uiState.voiceMuted || !text || typeof window.fetch !== 'function') return Promise.resolve(false);
+    // v12.1.26 P0: Strictly Click-Only Voice/TTS — never auto-speak on load, refresh, tab switch, polling or idle nudges!
+    if (!isTrustedUserAudioClickV12126()) return Promise.resolve(false);
     var safeText = scrubForPrivacyV12115(text).replace(/\s+/g, ' ').trim().slice(0, 320);
     if (!safeText) return Promise.resolve(false);
     stopAllKanhaAudioV12117({ stopFlute: false });
@@ -2733,7 +2749,7 @@
       pill.style.opacity = '1';
       pill.style.visibility = 'visible';
     }
-    if (opts && opts.speak && !uiState.voiceMuted && prefs.mode !== 'Quiet') {
+    if (opts && opts.speak && opts.userInitiated === true && !uiState.voiceMuted && prefs.mode !== 'Quiet' && isTrustedUserAudioClickV12126()) {
       speakMuseReplyV12113(safeNote, 'celebrate');
     }
     if (celebrateTimer) clearTimeout(celebrateTimer);

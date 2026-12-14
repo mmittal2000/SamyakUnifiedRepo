@@ -259,26 +259,19 @@
 
     host.innerHTML = `
       <div class="smyk854-wrap">
-        <div class="smyk854-top-banner">
-          <div>
-            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-              <strong style="font-size:15px;color:#0f172a;">🎯 Franchise Leads CRM — 1-to-1 Meritto B2B Mapper &amp; Full 360° Timeline</strong>
-              <span class="smyk854-pill" style="background:#dbeafe;color:#1e40af;">${(bc.ALL_9429 || 0).toLocaleString('en-IN')} Deduplicated B2B Leads</span>
-              <span class="smyk854-pill" style="background:#dcfce7;color:#166534;">100% Custom Fields &amp; Audio Timeline</span>
-              <span class="smyk854-pill" style="background:#fef3c7;color:#92400e;">Franchise Helpline: 74138.50777 · 74138.10777</span>
+        <div class="smyk854-top-banner" style="padding:10px 14px;">
+          <div class="smyk854-mode-strip" style="width:100%;justify-content:space-between;">
+            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+              <button type="button" class="smyk854-mode-btn ${ST854.viewMode === 'WORKDESK' ? 'active' : ''}" onclick="window.smyk854SetMode('WORKDESK')">📋 Workdesk (${(bc.ALL_ACTIVE || 0).toLocaleString('en-IN')})</button>
+              <button type="button" class="smyk854-mode-btn ${ST854.viewMode === 'SCORECARD' ? 'active' : ''}" onclick="window.smyk854SetMode('SCORECARD')">📊 BDM &amp; Incentive Matrix</button>
+              <button type="button" class="smyk854-mode-btn ${ST854.viewMode === 'TERRITORY' ? 'active' : ''}" onclick="window.smyk854SetMode('TERRITORY')">🗺️ Territory &amp; Battlecard</button>
+              <button type="button" class="smyk854-mode-btn ${ST854.viewMode === 'AUTOMATIONS_WA' ? 'active' : ''}" onclick="window.smyk854SetMode('AUTOMATIONS_WA')">⚡ 5-Stage Automations &amp; WA Templates</button>
+              ${acl.canImportMeritto ? `<button type="button" class="smyk854-mode-btn ${ST854.viewMode === 'MERITTO_SYNC' ? 'active' : ''}" onclick="window.smyk854SetMode('MERITTO_SYNC')">🔌 Import &amp; Map Meritto B2B</button>` : ''}
             </div>
-            <div style="font-size:11.8px;color:#334155;margin-top:3px;">
-              Replaces separate <strong>${esc(sync.entityName || 'Samyak IT Solutions Pvt Ltd (B2B)')}</strong> Meritto login (${esc(sync.mouRef || 'MOU/25-26/001315')} · expiring <strong>${esc(sync.contractExpiryDate || '2026-12-09')}</strong> · saves ₹1.26L+GST/yr &amp; METs top-ups).
+            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+              <button type="button" id="smyk854FranchiseWaChatBtn" class="smyk854-btn" style="background:#059669;color:#ffffff;border-color:#047857;font-weight:800;" title="Open 10777 Franchise WhatsApp Inbox (+91 74138 10777)" onclick="if(window.open10777ChatInboxV10777){window.open10777ChatInboxV10777();}else if(window.openLive10777WhatsappInboxV1050){window.openLive10777WhatsappInboxV1050();}">💬 10777 WA Chat</button>
+              <button type="button" class="smyk854-btn smyk854-btn-primary" onclick="window.smyk854OpenQuickAddModal()">➕ Add Franchise Lead</button>
             </div>
-          </div>
-          <div class="smyk854-mode-strip">
-            <button type="button" class="smyk854-mode-btn ${ST854.viewMode === 'WORKDESK' ? 'active' : ''}" onclick="window.smyk854SetMode('WORKDESK')">📋 Meritto Workdesk (${(bc.ALL_ACTIVE || 0).toLocaleString('en-IN')})</button>
-            <button type="button" class="smyk854-mode-btn ${ST854.viewMode === 'SCORECARD' ? 'active' : ''}" onclick="window.smyk854SetMode('SCORECARD')">📊 BDM &amp; Incentive Matrix</button>
-            <button type="button" class="smyk854-mode-btn ${ST854.viewMode === 'TERRITORY' ? 'active' : ''}" onclick="window.smyk854SetMode('TERRITORY')">🗺️ Territory &amp; Battlecard</button>
-            <button type="button" class="smyk854-mode-btn ${ST854.viewMode === 'AUTOMATIONS_WA' ? 'active' : ''}" onclick="window.smyk854SetMode('AUTOMATIONS_WA')">⚡ 5-Stage Automations &amp; WA Templates</button>
-            <button type="button" class="smyk854-mode-btn ${ST854.viewMode === 'MERITTO_SYNC' ? 'active' : ''}" onclick="window.smyk854SetMode('MERITTO_SYNC')">🔌 Import &amp; Map Meritto B2B</button>
-            <button type="button" id="smyk854FranchiseWaChatBtn" class="smyk854-btn" style="background:#059669;color:#ffffff;border-color:#047857;font-weight:800;" title="Open 10777 Franchise WhatsApp Inbox (+91 74138 10777)" onclick="if(window.open10777ChatInboxV10777){window.open10777ChatInboxV10777();}else if(window.openLive10777WhatsappInboxV1050){window.openLive10777WhatsappInboxV1050();}">💬 10777 WA Chat</button>
-            <button type="button" class="smyk854-btn smyk854-btn-primary" onclick="window.smyk854OpenQuickAddModal()">➕ Add Franchise Lead</button>
           </div>
         </div>
         ${bodyHtml}
@@ -310,29 +303,28 @@
       ['INTERESTED', '⭐ Interested', bc.INTERESTED || 0],
       ['UNTOUCHED', '🆕 Untouched (0-Call)', bc.UNTOUCHED || 0],
       ['TODAY_OVERDUE', '⏰ Today & Overdue', bc.TODAY_OVERDUE || 0],
-      ['PROPOSAL_ZOOM', '📄 Proposal / Zoom / Visit', bc.PROPOSAL_ZOOM || 0],
       ['NURTURE_LATER', '🌤️ Average & Later', bc.NURTURE_LATER || 0],
-      ['LEGACY_REASSIGN', '🔄 Former Callers Pool', bc.LEGACY_REASSIGN || 0],
       ['DEAL_DONE', '✅ Deal Done / LOI', bc.DEAL_DONE || 0],
-      ['MISROUTED', '🔀 Student / Job Rescue', bc.MISROUTED || 0],
       ['COLD_ARCHIVE', '❄️ Cold / Never Archive', bc.COLD_ARCHIVE || 0],
       ['ALL_9429', '📚 All Vault', bc.ALL_9429 || 0]
     ];
 
     const selCnt = ST854.selectedIds.size;
+    const rrPool = data.roundRobin11AmPool || {};
+    const rrEligibleNames = Array.isArray(rrPool.eligible) ? rrPool.eligible.map(m => m.name.replace(/^JP\s*-\s*/i, '')) : [];
     const bulkHtml = acl.canBulkManage ? `
       <div class="smyk854-bulk-bar">
         <div>
-          <strong>${selCnt > 0 ? `${selCnt} Lead(s) Selected` : '⚡ Manager Lead Allocation & Former-Caller Rescue:'}</strong>
-          <span style="color:#475569;margin-left:6px;">${(bc.LEGACY_REASSIGN || 0).toLocaleString('en-IN')} active leads under former Meritto B2B callers · ${(bc.UNTOUCHED || 0).toLocaleString('en-IN')} 0-Call leads.</span>
+          <strong>${selCnt > 0 ? `${selCnt} Lead(s) Selected` : '⚡ Manager Lead Allocation (11:00 AM IST Login-Gated Pool):'}</strong>
+          <span style="color:#475569;margin-left:6px;">${rrEligibleNames.length ? `Eligible today (≤11 AM IST): ${rrEligibleNames.join(', ')}` : 'Unassigned-only · 11 AM IST login gate active'} · ${(bc.UNTOUCHED || 0).toLocaleString('en-IN')} 0-Call leads.</span>
         </div>
         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
           <select id="smyk854BulkOwnerSel" class="smyk854-sel" style="width:auto;min-width:175px;">
             <option value="">Assign Selected To BDM...</option>
-            ${(facets.activeTeam || []).map(t => `<option value="${esc(t.name)}">${esc(t.name)} (${esc(t.role.split(' ')[0])})</option>`).join('')}
+            ${(facets.activeTeam || []).map(t => `<option value="${esc(t.name)}">${esc(t.name)}</option>`).join('')}
           </select>
           <button type="button" class="smyk854-btn smyk854-btn-primary" onclick="window.smyk854RunBulkReassign()">👤 Assign Selected</button>
-          <button type="button" class="smyk854-btn smyk854-btn-green" onclick="window.smyk854RunRoundRobin(${selCnt > 0 ? 'false' : 'true'})">⚖️ ${selCnt > 0 ? 'Round-Robin Selected' : 'Auto Round-Robin 100 Unassigned/Former Hot Leads'}</button>
+          <button type="button" class="smyk854-btn smyk854-btn-green" onclick="window.smyk854RunRoundRobin(${selCnt > 0 ? 'false' : 'true'})">⚖️ ${selCnt > 0 ? 'Round-Robin Selected Unassigned' : 'Auto Round-Robin Unassigned (11 AM IST Pool)'}</button>
         </div>
       </div>
     ` : '';
@@ -348,7 +340,7 @@
       </div>
 
       <div class="smyk854-filter-bar">
-        <input id="smyk854SearchIn" class="smyk854-inp" value="${esc(ST854.q)}" placeholder="🔍 Search Name, Meritto ID, 10-Digit / Last-4 Mobile, City, Source, Custom Field..." onkeydown="if(event.key==='Enter')window.smyk854ApplyFilters()" />
+        <input id="smyk854SearchIn" name="smyk854_b2b_lookup_q" type="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" class="smyk854-inp" value="${esc(ST854.q)}" placeholder="🔍 Search Name, Mobile (All Vault), Lead ID, Source, Notes..." onkeydown="if(event.key==='Enter')window.smyk854ApplyFilters()" />
         <select id="smyk854StageSel" class="smyk854-sel" onchange="window.smyk854ApplyFilters()">
           <option value="ALL">Stage: All Meritto Stages</option>
           ${(facets.stages || []).map(s => `<option value="${esc(s.name)}" ${ST854.stage === s.name ? 'selected' : ''}>${esc(s.name)} (${s.count})</option>`).join('')}
@@ -406,7 +398,7 @@
         <table class="smyk854-tbl">
           <thead>
             <tr>
-              <th style="width:28px;"><input type="checkbox" onchange="window.smyk854ToggleSelectPage(this.checked)" /></th>
+              ${acl.canBulkManage ? '<th style="width:28px;"><input type="checkbox" onchange="window.smyk854ToggleSelectPage(this.checked)" /></th>' : ''}
               <th>Investor &amp; Contact</th>
               <th>Target City &amp; Territory Radar</th>
               <th>Meritto Stage &amp; Details</th>
@@ -417,14 +409,14 @@
             </tr>
           </thead>
           <tbody>
-            ${items.length === 0 ? `<tr><td colspan="8" style="text-align:center;padding:28px;color:#64748b;font-weight:700;">No Franchise B2B leads match current filters. Click Reset or switch Bucket above.</td></tr>` : items.map(ld => {
+            ${items.length === 0 ? `<tr><td colspan="${acl.canBulkManage ? 8 : 7}" style="text-align:center;padding:28px;color:#64748b;font-weight:700;">No Franchise B2B leads match current filters. Click Reset or switch Bucket above.</td></tr>` : items.map(ld => {
               const revealed = activeUnmaskedPhone854(ld.leadId);
               const tr = ld.territory || {};
               const checked = ST854.selectedIds.has(ld.leadId) ? 'checked' : '';
               const showRawOwner = ld.merittoRawOwner && ld.merittoRawOwner !== ld.ownerName && !String(ld.ownerName || '').includes(ld.merittoRawOwner);
               return `
-                <tr>
-                  <td><input type="checkbox" ${checked} onchange="window.smyk854ToggleRow('${esc(ld.leadId)}', this.checked)" /></td>
+                <tr data-lead-row-id="${esc(ld.leadId)}">
+                  ${acl.canBulkManage ? `<td><input type="checkbox" ${checked} onchange="window.smyk854ToggleRow('${esc(ld.leadId)}', this.checked)" /></td>` : ''}
                   <td>
                     <div style="font-weight:800;color:#0f172a;cursor:pointer;" onclick="window.openFranchiseLead360V854('${esc(ld.leadId)}')">${esc(ld.investorName)}</div>
                     <div style="font-size:11px;color:#64748b;">
@@ -1355,14 +1347,13 @@
                   </select>
                 </label>
                 <label style="font-size:11px;font-weight:700;">Lead Source (incl. FA/FSE/RE)
-                  <input id="smyk854DispSource" list="smyk930SrcDatalist" class="smyk854-inp" style="margin-top:2px;" value="${esc(ld.source || '')}" />
-                  <datalist id="smyk930SrcDatalist">${canonicalSources.map(s => `<option value="${esc(s)}"></option>`).join('')}</datalist>
+                  <input id="smyk854DispSource" name="smyk854_disp_src_token" autocomplete="off" class="smyk854-inp" style="margin-top:2px;" value="${esc(ld.source || '')}" />
                 </label>
                 <label style="font-size:11px;font-weight:700;">Next Follow-Up Date
                   <input id="smyk854DispNextFu" type="date" class="smyk854-inp" style="margin-top:2px;" value="${esc((ld.nextFollowUp || '').slice(0, 10))}" />
                 </label>
-                <label style="font-size:11px;font-weight:700;">Target City
-                  <input id="smyk854DispCity" class="smyk854-inp" style="margin-top:2px;" value="${esc(ld.city || '')}" />
+                <label style="font-size:11px;font-weight:700;">Target Location
+                  <input id="smyk854DispCity" name="smyk854_target_loc_token" autocomplete="off" class="smyk854-inp" style="margin-top:2px;" value="${esc(ld.city || '')}" />
                 </label>
                 <input id="smyk854DispBudget" type="hidden" value="${esc(ld.budgetSlab || '')}" />
                 <input id="smyk854DispSpace" type="hidden" value="${esc(ld.spaceReady || '')}" />
@@ -1372,13 +1363,8 @@
                 ${[['Tomorrow', 1], ['+2 Days', 2], ['+7 Days', 7], ['+15 Days', 15], ['+30 Days', 30]].map(([lbl, d]) => `<button type="button" class="smyk854-btn" style="padding:2px 7px;font-size:10.5px;" onclick="document.getElementById('smyk854DispNextFu').value='${addDaysYmd854(d)}'">${lbl}</button>`).join('')}
               </div>
               <textarea id="smyk854DispNote" class="smyk854-inp" rows="2" style="margin-top:7px;" placeholder="Enter call comment, investor response, budget/space notes..."></textarea>
-              <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-top:7px;">
+              <div style="display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:8px;margin-top:7px;">
                 <button type="button" class="smyk854-btn smyk854-btn-primary" onclick="window.smyk854SaveDisposition('${esc(ld.leadId)}')">💾 Save Comment &amp; Append to Timeline</button>
-                <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                  <button type="button" class="smyk854-btn smyk854-btn-green" onclick="window.smyk854PromptConvertOnboarding('${esc(ld.leadId)}','${esc(ld.city || '')}')">🚀 Convert → Onboarding</button>
-                  <button type="button" class="smyk854-btn" onclick="window.smyk854RerouteLead('${esc(ld.leadId)}','TO_STUDENT_B2C')">🎓 Student Leads</button>
-                  <button type="button" class="smyk854-btn" onclick="window.smyk854RerouteLead('${esc(ld.leadId)}','TO_HIRING_TALENTOS')">💼 Hiring</button>
-                </div>
               </div>
             </div>
           ` : curTab === 'DETAILS' ? `
@@ -1918,15 +1904,32 @@
       recordingUrl: recUrl,
       logCall: /CALL/i.test(evType)
     };
+    const savedScrollY = window.scrollY || 0;
     const r = await apiPost854('/api/v854/franchise-leads/disposition', payload);
     if (!r || !r.ok) {
       notify854((r && r.error) || 'Could not save disposition.', true);
       return;
     }
-    notify854(`Saved! Stage -> ${r.lead.stage} (${r.lead.subStage}) · Timeline updated`);
+    notify854(`Saved in-place! Stage -> ${r.lead.stage} (${r.lead.subStage}) · Timeline updated`);
+    // v12.1.26 Sticky View & In-Place Commit: update the row & drawer IN-PLACE without resetting sort/filters/search/scroll/drawer!
+    if (ST854.lastData && Array.isArray(ST854.lastData.items)) {
+      const idx = ST854.lastData.items.findIndex(it => it && it.leadId === leadId);
+      if (idx !== -1 && r.lead) {
+        ST854.lastData.items[idx] = Object.assign({}, ST854.lastData.items[idx], r.lead);
+      }
+    }
+    const rowEl = document.querySelector(`tr[data-lead-row-id="${leadId}"]`);
+    if (rowEl && r.lead) {
+      const stagePill = rowEl.querySelector('.smyk854-pill');
+      if (stagePill) stagePill.textContent = r.lead.stage || stagePill.textContent;
+      rowEl.style.transition = 'background 0.25s';
+      rowEl.style.background = '#ecfdf5';
+      setTimeout(() => { rowEl.style.background = ''; }, 900);
+    }
     await window.openFranchiseLead360V854(leadId, true);
-    refreshHost854();
+    try { window.scrollTo({ top: savedScrollY, behavior: 'instant' }); } catch (_eSc) {}
   };
+  window.smyk854OpenLead360 = window.openFranchiseLead360V854;
 
   window.smyk854SendProposal = async function (leadId, channel, modelCode) {
     const r = await apiPost854('/api/v854/franchise-leads/send-proposal', {

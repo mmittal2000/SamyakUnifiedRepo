@@ -3705,3 +3705,115 @@ html[data-krishna-phase="evening"] {
   85% { opacity: 1; transform: translateY(0) scale(1); background-position: 100% 50%; }
   100% { opacity: 0; transform: translateY(-6px) scale(0.98); }
 }
+
+/* ==========================================================================
+   v12.1.26 WCAG AA+ (>= 4.5:1) HIGH-CONTRAST VISIBILITY FOR LEADS & STUDENTS
+   Across Light (Day), Dark (Night), and Eye-Care Shield Themes
+   ========================================================================== */
+#smyk700TopNavBar .smyk910-top-pill[data-tab="LEADS"],
+#smyk700TopNavBar .smyk910-top-pill[data-tab="STUDENTS"] {
+  color: #0f172a !important;
+  font-weight: 800 !important;
+  border: 1.5px solid #94a3b8 !important;
+  background: #ffffff !important;
+}
+#smyk700TopNavBar .smyk910-top-pill[data-tab="LEADS"].active,
+#smyk700TopNavBar .smyk910-top-pill[data-tab="STUDENTS"].active {
+  background: #1d4ed8 !important;
+  color: #ffffff !important;
+  border-color: #1e40af !important;
+  box-shadow: 0 3px 10px rgba(29, 78, 216, 0.28) !important;
+}
+body[data-mod-theme="LEADS"] .smyk700-subtab-btn,
+body[data-mod-theme="STUDENTS"] .smyk700-subtab-btn,
+body[data-mod-theme="LEADS"] .smyk12111-subtab-btn,
+body[data-mod-theme="STUDENTS"] .smyk12111-subtab-btn {
+  color: #0f172a !important;
+  border-color: #94a3b8 !important;
+  font-weight: 800 !important;
+}
+body[data-mod-theme="LEADS"] .smyk700-subtab-btn.active,
+body[data-mod-theme="STUDENTS"] .smyk700-subtab-btn.active,
+body[data-mod-theme="LEADS"] .smyk12111-subtab-btn.active,
+body[data-mod-theme="STUDENTS"] .smyk12111-subtab-btn.active {
+  background: #1e40af !important;
+  color: #ffffff !important;
+  border-color: #1e3a8a !important;
+}
+body[data-mod-theme="LEADS"] .tbl700 th,
+body[data-mod-theme="STUDENTS"] .tbl700 th {
+  color: #0f172a !important;
+  background: #e2e8f0 !important;
+  font-weight: 800 !important;
+}
+body[data-mod-theme="LEADS"] .tbl700 td,
+body[data-mod-theme="STUDENTS"] .tbl700 td {
+  color: #0f172a !important;
+}
+body[data-mod-theme="LEADS"] .muted,
+body[data-mod-theme="STUDENTS"] .muted,
+body[data-mod-theme="LEADS"] .sub700,
+body[data-mod-theme="STUDENTS"] .sub700 {
+  color: #334155 !important;
+}
+body[data-mod-theme="LEADS"] .sev710-pill,
+body[data-mod-theme="STUDENTS"] .sev710-pill {
+  font-weight: 800 !important;
+  border: 1px solid rgba(15, 23, 42, 0.18) !important;
+}
+html[data-theme="dark"] #smyk700TopNavBar .smyk910-top-pill[data-tab="LEADS"],
+html[data-theme="dark"] #smyk700TopNavBar .smyk910-top-pill[data-tab="STUDENTS"],
+html[data-theme-mode="night"] #smyk700TopNavBar .smyk910-top-pill[data-tab="LEADS"],
+html[data-theme-mode="night"] #smyk700TopNavBar .smyk910-top-pill[data-tab="STUDENTS"] {
+  background: #1e293b !important;
+  color: #f8fafc !important;
+  border-color: #64748b !important;
+}
+html[data-theme="dark"] #smyk700TopNavBar .smyk910-top-pill[data-tab="LEADS"].active,
+html[data-theme="dark"] #smyk700TopNavBar .smyk910-top-pill[data-tab="STUDENTS"].active,
+html[data-theme-mode="night"] #smyk700TopNavBar .smyk910-top-pill[data-tab="LEADS"].active,
+html[data-theme-mode="night"] #smyk700TopNavBar .smyk910-top-pill[data-tab="STUDENTS"].active {
+  background: #3b82f6 !important;
+  color: #ffffff !important;
+  border-color: #93c5fd !important;
+}
+html[data-theme-mode="night"] body[data-mod-theme="LEADS"] .tbl700 th,
+html[data-theme-mode="night"] body[data-mod-theme="STUDENTS"] .tbl700 th {
+  background: #1e293b !important;
+  color: #f8fafc !important;
+}
+html[data-theme-mode="night"] body[data-mod-theme="LEADS"] .tbl700 td,
+html[data-theme-mode="night"] body[data-mod-theme="STUDENTS"] .tbl700 td,
+html[data-theme-mode="night"] body[data-mod-theme="LEADS"] .smyk700-subtab-btn,
+html[data-theme-mode="night"] body[data-mod-theme="STUDENTS"] .smyk700-subtab-btn {
+  color: #f1f5f9 !important;
+}
+html[data-theme-mode="night"] body[data-mod-theme="LEADS"] .muted,
+html[data-theme-mode="night"] body[data-mod-theme="STUDENTS"] .muted {
+  color: #cbd5e1 !important;
+}
+html[data-theme-mode="eyecare"] #smyk700TopNavBar .smyk910-top-pill[data-tab="LEADS"],
+html[data-theme-mode="eyecare"] #smyk700TopNavBar .smyk910-top-pill[data-tab="STUDENTS"] {
+  background: #fef9ef !important;
+  color: #1c1917 !important;
+  border-color: #a8a29e !important;
+}
+html[data-theme-mode="eyecare"] #smyk700TopNavBar .smyk910-top-pill[data-tab="LEADS"].active,
+html[data-theme-mode="eyecare"] #smyk700TopNavBar .smyk910-top-pill[data-tab="STUDENTS"].active {
+  background: #1e40af !important;
+  color: #ffffff !important;
+  border-color: #1e3a8a !important;
+}
+html[data-theme-mode="eyecare"] body[data-mod-theme="LEADS"] .tbl700 th,
+html[data-theme-mode="eyecare"] body[data-mod-theme="STUDENTS"] .tbl700 th {
+  background: #efe4cc !important;
+  color: #1c1917 !important;
+}
+html[data-theme-mode="eyecare"] body[data-mod-theme="LEADS"] .tbl700 td,
+html[data-theme-mode="eyecare"] body[data-mod-theme="STUDENTS"] .tbl700 td {
+  color: #1c1917 !important;
+}
+html[data-theme-mode="eyecare"] body[data-mod-theme="LEADS"] .muted,
+html[data-theme-mode="eyecare"] body[data-mod-theme="STUDENTS"] .muted {
+  color: #44403c !important;
+}

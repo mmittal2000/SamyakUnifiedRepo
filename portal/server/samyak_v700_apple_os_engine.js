@@ -4299,7 +4299,19 @@ function mountV700Routes(app, getPool) {
 
   app.get('/api/v70/tasks-projects', (req, res) => {
     const viewer = classifyViewerAccessV700(req.query.email || req.headers['x-samyak-user'], req.query.viewAsRole);
-    return res.json({ ok: true, ...buildTasksWorkspaceV700(viewer, req.query.lens || 'I') });
+    const ws = buildTasksWorkspaceV700(viewer, req.query.lens || 'I');
+    // v12.1.26 Franchise Tasks Isolation: Hard-exclude ALL Student/Counselor tasks, Counselor checklists,
+    // Student Follow-Ups, Due Calls, Physical Forms <24h, and Certificates for {Dev, Komal, Karan, Gautam, Shilpa}!
+    const isFranCore5 = !viewer.isEffectiveCmd && (viewer.isFranchiseTeamMember || viewer.isFranchiseTeam || (v760Engine && v760Engine.isFranchiseTeamMemberV1056 && v760Engine.isFranchiseTeamMemberV1056(viewer)));
+    if (isFranCore5 && ws) {
+      const BLOCK_RE = /\b(counselor|counsellor|student\s*follow[\s-]*up|due\s*call|physical\s*form|24h|certificate|ccf|admission\s*form|fee\s*receipt|daily[\s_]*role[\s_]*checklist|rs[\s-]*cit|batch\s*attendance)\b/i;
+      const keepItem = (it) => !BLOCK_RE.test(`${(it && (it.title || it.label || it.name || '')) || ''} ${(it && (it.projectName || it.department || it.category || it.notes || it.role || '')) || ''}`);
+      if (Array.isArray(ws.tasks)) ws.tasks = ws.tasks.filter(keepItem);
+      if (Array.isArray(ws.myActions)) ws.myActions = ws.myActions.filter(keepItem);
+      if (Array.isArray(ws.dailyChecklists)) ws.dailyChecklists = ws.dailyChecklists.filter(keepItem);
+      if (Array.isArray(ws.projects)) ws.projects = ws.projects.filter(keepItem);
+    }
+    return res.json({ ok: true, ...ws });
   });
 
   const seedLeadOsV530 = (() => {

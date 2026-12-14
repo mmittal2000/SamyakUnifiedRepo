@@ -84,6 +84,30 @@
     lastClickedTriggerBtn: null
   };
 
+  // v12.1.26 P0: Strictly Click-Only Audio/TTS Gate (event.isTrusted === true) & ZERO Floating Voice Pill!
+  if (!window.__smykTrustedGestureTrackerV12126) {
+    window.__smykTrustedGestureTrackerV12126 = true;
+    window.__smykLastTrustedGestureTsV12126 = 0;
+    const markTrustedV12126 = (ev) => {
+      if (ev && ev.isTrusted === true) {
+        window.__smykLastTrustedGestureTsV12126 = Date.now();
+      }
+    };
+    document.addEventListener('click', markTrustedV12126, true);
+    document.addEventListener('pointerdown', markTrustedV12126, true);
+    document.addEventListener('keydown', (ev) => {
+      if (ev && ev.isTrusted === true && (ev.key === 'Enter' || ev.key === ' ')) {
+        window.__smykLastTrustedGestureTsV12126 = Date.now();
+      }
+    }, true);
+  }
+  function isExplicitTrustedAudioGestureV12126(explicitEvt) {
+    if (explicitEvt && explicitEvt.isTrusted === true) return true;
+    const ts = Number(window.__smykLastTrustedGestureTsV12126 || 0);
+    return ts > 0 && (Date.now() - ts) <= 15000;
+  }
+  window.isTrustedAudioGestureV12126 = isExplicitTrustedAudioGestureV12126;
+
   document.addEventListener('click', (ev) => {
     const btn = ev.target && ev.target.closest ? ev.target.closest('button') : null;
     if (!btn || btn.id === 'smyk982GlobalStopBtn' || btn.getAttribute('data-smyk982-stop-btn') === '1') return;
@@ -93,26 +117,16 @@
       stopAllPortalAudioV982();
       return;
     }
-    AUDIO_BUS_982.lastClickedTriggerBtn = btn;
+    if (ev && ev.isTrusted === true) {
+      AUDIO_BUS_982.lastClickedTriggerBtn = btn;
+    }
   }, true);
 
   function ensureGlobalAudioStopBarV982() {
-    let bar = document.getElementById('smyk982GlobalAudioStopBar');
-    if (!bar && document.body) {
-      bar = document.createElement('div');
-      bar.id = 'smyk982GlobalAudioStopBar';
-      bar.innerHTML = `
-        <span class="smyk982-eq-dot"></span>
-        <span id="smyk982GlobalAudioLbl">🔊 Natural Hinglish Audio</span>
-        <button type="button" id="smyk982GlobalStopBtn" data-smyk982-stop-btn="1" title="Stop Audio Immediately">⏹ Stop</button>
-      `;
-      document.body.appendChild(bar);
-      document.getElementById('smyk982GlobalStopBtn').onclick = function (e) {
-        if (e) { e.preventDefault(); e.stopPropagation(); }
-        stopAllPortalAudioV982();
-      };
-    }
-    return bar;
+    // v12.1.26 P0: Never render floating "Natural Hinglish Voice Playing [■ Stop]" pill anywhere on screen!
+    const existing = document.getElementById('smyk982GlobalAudioStopBar');
+    if (existing) existing.remove();
+    return null;
   }
 
   function restoreActiveTriggerBtnV982() {
@@ -125,14 +139,9 @@
     AUDIO_BUS_982.activeBtnOrigHtml = '';
   }
 
-  function setAudioPlayingUiStateV982(isPlaying, labelText, explicitBtn) {
+  function setAudioPlayingUiStateV982(isPlaying, _labelText, explicitBtn) {
     AUDIO_BUS_982.speaking = Boolean(isPlaying);
-    const bar = ensureGlobalAudioStopBarV982();
-    if (bar) {
-      bar.classList.toggle('is-playing', Boolean(isPlaying));
-      const lbl = document.getElementById('smyk982GlobalAudioLbl');
-      if (lbl && labelText) lbl.textContent = '🔊 ' + labelText;
-    }
+    ensureGlobalAudioStopBarV982();
     const buddyHdrStop = document.getElementById('smyk982BuddyHdrStopBtn');
     if (buddyHdrStop) buddyHdrStop.style.display = isPlaying ? 'inline-flex' : 'none';
 
@@ -177,6 +186,11 @@
     : null;
   if (origMediaPlay982 && !HTMLMediaElement.prototype.play.__v982Hooked) {
     const wrappedPlay = function () {
+      // v12.1.26 P0: Never intercept silent ambient <video> loops (e.g. 3D Bal Krishna) and NEVER show any floating pill!
+      const isVideoEl = String(this && this.tagName || '').toUpperCase() === 'VIDEO';
+      if (isVideoEl) {
+        return origMediaPlay982.apply(this, arguments);
+      }
       AUDIO_BUS_982.activeMediaSet.forEach((other) => {
         if (other !== this) { try { other.pause(); } catch (_e) {} }
       });
@@ -190,7 +204,7 @@
       this.addEventListener('ended', onDone, { once: true });
       this.addEventListener('pause', () => { if (this.paused) onDone(); }, { once: true });
 
-      setAudioPlayingUiStateV982(true, 'Natural Hinglish Voice Playing');
+      setAudioPlayingUiStateV982(true, '');
       const p = origMediaPlay982.apply(this, arguments);
       if (p && typeof p.catch === 'function') p.catch(() => onDone());
       return p;
@@ -201,6 +215,10 @@
 
   async function speakNaturalHinglishV982(rawText, opts) {
     const options = opts || {};
+    // v12.1.26 P0: Strictly Click-Only Audio/TTS — block all page-load, refresh, tab-switch, polling & idle auto-TTS!
+    if (!isExplicitTrustedAudioGestureV12126(options.event)) {
+      return false;
+    }
     const triggerBtn = options.button || AUDIO_BUS_982.lastClickedTriggerBtn;
     stopAllPortalAudioV982();
 
@@ -257,6 +275,7 @@
   if (window.speechSynthesis) {
     try {
       window.speechSynthesis.speak = function (utterance) {
+        if (!isExplicitTrustedAudioGestureV12126()) return;
         speakNaturalHinglishV982((utterance && utterance.text) || '');
       };
     } catch (_eSs) {}

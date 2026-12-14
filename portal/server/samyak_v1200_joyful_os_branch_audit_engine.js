@@ -111,11 +111,17 @@ const FLAT_56_CHECKPOINTS_V1200 = BRANCH_AUDIT_SECTIONS_V1200.reduce((acc, sec) 
 
 // Universal ⌘K / Ctrl+K Action Palette Catalog (Strictly RBAC-Tagged)
 const CMDK_ACTION_CATALOG_V1200 = [
-  { id: 'new_admission', label: 'New Admission Form (Colored Receipt)', keywords: 'new admission enroll student fee cash receipt', icon: '🆕', roles: ['ALL'], actionType: 'FORM', formKey: 'NEW_ADMISSION' },
-  { id: 'collect_due', label: 'Collect Due / Installment Receipt', keywords: 'collect due fee payment installment receipt', icon: '💵', roles: ['ALL'], actionType: 'FORM', formKey: 'DUE_RECEIPT' },
+  { id: 'new_admission', label: 'New Admission Form (Colored Receipt)', keywords: 'new admission enroll student fee cash receipt', icon: '🆕', roles: ['CMD', 'SUB_ADMIN', 'BRANCH_HEAD', 'COUNSELOR', 'PARTNER'], actionType: 'FORM', formKey: 'NEW_ADMISSION' },
+  { id: 'collect_due', label: 'Collect Due / Installment Receipt', keywords: 'collect due fee payment installment receipt', icon: '💵', roles: ['CMD', 'SUB_ADMIN', 'BRANCH_HEAD', 'COUNSELOR', 'PARTNER'], actionType: 'FORM', formKey: 'DUE_RECEIPT' },
+  { id: 'cash_settlement', label: 'Branch Cash Settlement & Handover', keywords: 'cash settlement handover hisab custodian deposit', icon: '🏦', roles: ['CMD', 'SUB_ADMIN', 'ACCOUNTS', 'BRANCH_HEAD', 'COUNSELOR'], actionType: 'FORM', formKey: 'CASH_SETTLEMENT' },
+  { id: 'log_expense', label: 'Log Center Expense / Voucher', keywords: 'expense voucher bill spend hisab kitab', icon: '🧾', roles: ['CMD', 'SUB_ADMIN', 'ACCOUNTS', 'BRANCH_HEAD', 'COUNSELOR'], actionType: 'FORM', formKey: 'CENTER_EXPENSE' },
   { id: 'create_batch', label: 'Create Batch & Smart Faculty Match', keywords: 'create batch timetable faculty academic syllabus', icon: '🎓', roles: ['CMD', 'SUB_ADMIN', 'BRANCH_HEAD', 'FACULTY', 'COUNSELOR', 'PARTNER'], actionType: 'FN', fn: 'openAcademicsHubV1090', tab: 'STUDENTS', subTab: 'ATTENDANCE_QA' },
-  { id: 'mark_attendance', label: 'Mark 1-Tap Attendance / Self Check-In', keywords: 'mark attendance kiosk checkin batch roll call', icon: '📍', roles: ['ALL'], actionType: 'TAB', tab: 'STUDENTS', subTab: 'ATTENDANCE_QA' },
-  { id: 'issue_cert', label: 'Issue / Verify Student Certificate', keywords: 'issue cert certificate verification handover', icon: '🏅', roles: ['ALL'], actionType: 'TAB', tab: 'STUDENTS', subTab: 'CERTIFICATES' },
+  { id: 'mark_attendance', label: 'Mark 1-Tap Attendance / Self Check-In', keywords: 'mark attendance kiosk checkin batch roll call', icon: '📍', roles: ['CMD', 'SUB_ADMIN', 'BRANCH_HEAD', 'FACULTY', 'COUNSELOR', 'PARTNER', 'HR'], actionType: 'TAB', tab: 'STUDENTS', subTab: 'ATTENDANCE_QA' },
+  { id: 'issue_cert', label: 'Issue / Verify Student Certificate (All Form Types)', keywords: 'issue cert certificate verification tally mos aws rscit ccf handover', icon: '🏅', roles: ['CMD', 'SUB_ADMIN', 'BRANCH_HEAD', 'COUNSELOR', 'PARTNER'], actionType: 'TAB', tab: 'STUDENTS', subTab: 'CERTIFICATES' },
+  { id: 'courses_fees', label: 'Official Courses & Fees Catalog (177+ Courses)', keywords: 'courses fees brochure pdf metro non metro emi', icon: '📚', roles: ['CMD', 'SUB_ADMIN', 'BRANCH_HEAD', 'COUNSELOR', 'PARTNER', 'FACULTY'], actionType: 'TAB', tab: 'STUDENTS', subTab: 'FEES' },
+  { id: 'franchise_leads', label: 'Franchise Leads CRM (B2B Vault & 360°)', keywords: 'franchise leads b2b meritto investor expansion', icon: '🤝', roles: ['CMD', 'FRANCHISE_TEAM'], actionType: 'TAB', tab: 'FRANCHISE', subTab: 'FRANCHISE_LEADS_CRM' },
+  { id: 'chat_10777', label: 'Chat 10777 Franchise WhatsApp Hub', keywords: '10777 whatsapp chat franchise inbox brochure template', icon: '💬', roles: ['CMD', 'FRANCHISE_TEAM'], actionType: 'FN', fn: 'open10777ChatInboxV10777' },
+  { id: 'log_issue', label: 'Log Issue / Raise Helpdesk Ticket (Hinglish Voice)', keywords: 'log issue ticket helpdesk bug problem complaint speak', icon: '🎫', roles: ['ALL'], actionType: 'FN', fn: 'openHelpdeskTicketsDrawerV1219', fnArg: 'raise' },
   { id: 'voucher_stock', label: 'Tally / SAP / Brand Exam Voucher Stock', keywords: 'voucher stock tally sap exam cert inventory', icon: '🎟️', roles: ['CMD', 'SUB_ADMIN', 'ACCOUNTS', 'BRANCH_HEAD', 'COUNSELOR'], actionType: 'TAB', tab: 'STUDENTS', subTab: 'CERTIFICATES' },
   { id: 'asset_inventory', label: 'Self-Branches Physical Asset Inventory (v9.5.0)', keywords: 'asset inventory computer ac pc furniture self branch', icon: '🖥️', roles: ['CMD', 'SUB_ADMIN', 'BRANCH_HEAD', 'ACCOUNTS'], actionType: 'FN', fn: 'openV970FeatureModalDrawer', fnArg: 'SELF_ASSETS', tab: 'ADMIN', subTab: 'SYSTEM_DR_COMMS' },
   { id: 'branch_audit', label: '56-Point Mobile Branch Audit Studio', keywords: 'branch audit 56 point checklist inspection sla photo', icon: '📋', roles: ['CMD', 'SUB_ADMIN', 'FRANCHISE_TEAM', 'BRANCH_HEAD', 'AUDIT'], actionType: 'FN', fn: 'openBranchAudit56StudioV1200', tab: 'FRANCHISE', subTab: 'BRANCH_PERF' },
@@ -327,7 +333,7 @@ function mountV1200JoyfulOsRoutes(app, deps = {}) {
     // Optional live RBAC-scoped student/lead entity hits when query >= 3 chars
     const entityMatches = [];
     const pool = getPool();
-    if (q.length >= 3 && pool && typeof pool.query === 'function' && actor.email) {
+    if (q.length >= 3 && pool && typeof pool.query === 'function' && actor.email && !actor.isFranchiseTeam) {
       try {
         const likeQ = `%${q}%`;
         const rStu = await pool.query(
