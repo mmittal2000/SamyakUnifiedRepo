@@ -444,6 +444,9 @@
           }
           allowedSet.FORMS = true;
           allowedSet.MENU = true;
+          if (allowedSet.FRANCHISE || /(partner|sub-?admin|admin|cmd|franchise|account)/i.test(roleLow)) {
+            allowedSet.PARTNERS = true;
+          }
           document.querySelectorAll('#smyk700TopNavBar [data-tab]').forEach(function (btn) {
             var tb = String(btn.getAttribute('data-tab') || '').toUpperCase();
             if (tb && tb !== 'FORMS' && tb !== 'MENU' && !allowedSet[tb]) {

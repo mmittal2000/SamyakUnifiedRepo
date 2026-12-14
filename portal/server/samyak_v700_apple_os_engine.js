@@ -4453,7 +4453,7 @@ function mountV700Routes(app, getPool) {
             aiCoach: 'Invite to center for customized course/cert mapping & exact figure + highlight No-Cost EMI (0 extra charges)'
           };
         };
-        const [qr, qrTotalDb] = await Promise.all([
+        const [qr, qrTotalDb, qrAdm26Cnt] = await Promise.all([
           dbPool.query(
             `SELECT l.lead_id, l.student_name, l.mobile_10, l.mobile_masked, l.branch_canon, l.primary_course,
                     l.course_category, l.primary_source, l.bucket, l.stage, l.ai_score, l.counselor_name, l.ivr_member_name,
@@ -4463,10 +4463,11 @@ function mountV700Routes(app, getPool) {
                FROM mumbai_leados_leads_v530 l
               ORDER BY l.updated_at DESC NULLS LAST, l.lead_id DESC`
           ).then(r => ({ ok: true, rows: r.rows || [] })).catch(() => ({ ok: false, rows: [] })),
-          dbPool.query(`SELECT COUNT(*)::INT AS c FROM mumbai_leados_leads_v530`).then(r => Number(r.rows && r.rows[0] && r.rows[0].c || 0)).catch(() => 0)
+          dbPool.query(`SELECT COUNT(*)::INT AS c FROM mumbai_leados_leads_v530`).then(r => Number(r.rows && r.rows[0] && r.rows[0].c || 0)).catch(() => 0),
+          dbPool.query(`SELECT COUNT(*)::INT AS c FROM admissions WHERE enrollment_id ~ '^26(0[1-9]|1[0-2])-' AND UPPER(COALESCE(status,'ACTIVE')) NOT IN ('CANCELLED','VOID','DROPPED')`).then(r => Number(r.rows && r.rows[0] && r.rows[0].c || 0)).catch(() => 0)
         ]);
         dbSharedLeadsActive = Boolean(qr.ok);
-        var totalDbLeadCountV12128 = Number(qrTotalDb || (qr.rows || []).length || 0);
+        var totalDbLeadCountV12128 = Number(qrTotalDb || 0) + Number(qrAdm26Cnt || 0);
         const seenDbIds = new Set();
         for (const r of (qr.rows || [])) {
           if (!r || !r.lead_id || seenDbIds.has(String(r.lead_id))) continue;

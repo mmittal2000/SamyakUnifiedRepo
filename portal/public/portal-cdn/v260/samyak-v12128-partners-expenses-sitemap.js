@@ -256,7 +256,8 @@
             '<button type="button" class="smyk12128-btn indigo" onclick="if(window.launchFranchiseRoyaltyCalcV12127)window.launchFranchiseRoyaltyCalcV12127();">🏛️ Open Monthly Automated Royalty Calculator (Franchise!R85)</button>' +
             '<button type="button" class="smyk12128-btn primary" onclick="if(window.loadPulseHrmsModuleV12127)window.loadPulseHrmsModuleV12127().then(()=>window.mountSamyakPulseCockpitV12127&&window.mountSamyakPulseCockpitV12127(\'smyk12128PartnerOnbHost\',{initialTab:\'onboarding\'}))">⏳ Load Non-Brand-Owned Onboarding (Priyanka L1 / Admin Approve)</button>' +
           '</div>' +
-          '<div id="smyk12128PartnerOnbHost" style="font-size:12.5px;color:#475569;">Click above to inspect Non-Brand-Owned Staff Onboarding Queue (Priyanka 1st-level review → Monika/Meghna/CMD final approval or override) or Monthly Royalty Calculator.</div>';
+          '<div id="smyk12128PartnerOnbHost" style="font-size:12.5px;color:#475569;margin-bottom:12px;">Click above to inspect Non-Brand-Owned Staff Onboarding Queue (Priyanka 1st-level review → Monika/Meghna/CMD final approval or override) or Monthly Royalty Calculator.</div>' +
+          '<div id="smyk12129PartnerExamRoyaltyHost">Loading Third-Party &amp; Govt Exam Fee Royalty Deductions (Partner Support!R9)...</div>';
       }
 
       host.innerHTML =
@@ -288,6 +289,22 @@
       host.querySelectorAll('[data-ptab]').forEach(function (b) {
         b.onclick = function () { state.subTab = b.getAttribute('data-ptab'); render(); };
       });
+      if (state.subTab === 'ONB_ROYALTY' && host.querySelector('#smyk12129PartnerExamRoyaltyHost')) {
+        var mountR9 = function () {
+          if (typeof window.renderPartnerExamRoyaltyDeductionsV12129 === 'function') {
+            window.renderPartnerExamRoyaltyDeductionsV12129('smyk12129PartnerExamRoyaltyHost');
+          }
+        };
+        if (typeof window.renderPartnerExamRoyaltyDeductionsV12129 === 'function') mountR9();
+        else {
+          var meta29 = document.querySelector('meta[name="samyak-lazy-module"][data-module="v12129-hub"]');
+          var src29 = (meta29 && meta29.getAttribute('content')) || '/portal-cdn/v260/samyak-v12129-hr-letters-and-pagination.js?v=12129';
+          var sc29 = document.createElement('script');
+          sc29.src = src29;
+          sc29.onload = mountR9;
+          document.head.appendChild(sc29);
+        }
+      }
       host.querySelectorAll('[data-pstatus-pill]').forEach(function (b) {
         b.onclick = function () { state.statusFilter = b.getAttribute('data-pstatus-pill'); render(); };
       });

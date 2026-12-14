@@ -137,19 +137,27 @@
     // Any clicked Menu ▾ tab IMMEDIATELY promotes into the center bar with its crisp icon as the active pill!
     const PROMOTE_LABELS_910 = {
       ADMIN: '🛡️ Admin', ACCOUNTS: '🏦 Accounts', HR: '🪪 HR', HIRING: '💼 Hiring', DM: '📈 DM',
-      HISAB: '📒 Hisab', TASKS: '✅ Tasks', FRANCHISE: isPartner ? '🤝 Partner 360' : '🤝 Franchise',
+      HISAB: '📒 Hisab', TASKS: '✅ Tasks', FRANCHISE: '🏢 Franchise Leads', PARTNERS: '🤝 Partners',
       LEADS: '🔥 Leads', STUDENTS: '🎓 Students', COURSES: '📚 Courses', CERTIFICATES: '🏅 Certificates',
+      RECURRING_EXPENSES: '💸 Recurring Exp', SHEET_SUNSET: '🌅 Sheet Sunset',
       RAZORPAY: '⚡ Razorpay', EOD: '📊 EOD', HELP: '❓ Help', AUTOMATION: '⚙️ Automation',
       VOC: '📣 VoC', ALUMNI: '🎓 Alumni', SEO_CMD: '🌐 SEO', INFRA: '🏢 Infra'
     };
     const isSub910 = Boolean(bootV910.isSubAdmin);
+    const emLow910 = String(bootV910.email || (window.STATE && (window.STATE.previewEmail || window.STATE.email)) || '').trim().toLowerCase();
+    const isPartnerSup910 = !isCmd910 && !isSub910 && ['priyankajoshi.samyak@gmail.com', 'priyanka@samyakinfotech.com', 'pkg70431@gmail.com', 'jpriyanka8561@gmail.com', 'ggoyal75top@gmail.com', 'girish.goyal@samyakinfotech.com'].includes(emLow910);
+    const isDevOrKomal910 = ['rathoredev136@gmail.com', 'dev@samyakinfotech.com', 'partner@samyakinfotech.com', 'kanishkakanwar1122@gmail.com', 'komal@samyakinfotech.com', 'komalkumawat96728@gmail.com'].includes(emLow910);
     const isAccOnly910 = Boolean(!isCmd910 && !isSub910 && !isPartner && !isFranTeamOnly910 && (bootV910.isAccounts || bootV910.isAudit));
     const isHrOnly910 = Boolean(!isCmd910 && !isSub910 && !isPartner && !isFranTeamOnly910 && (bootV910.isHr || /\bhr\b/i.test(String(bootV910.role || ''))));
     const pills = [];
-    if (isFranTeamOnly910) {
-      pills.push({ id: 'FRANCHISE', label: '🤝 Franchise' });
+    if (isPartnerSup910) {
+      pills.push({ id: 'PARTNERS', label: '🤝 Partners' });
+      pills.push({ id: 'STUDENTS', label: '🎓 Students' });
+    } else if (isFranTeamOnly910) {
+      pills.push({ id: 'FRANCHISE', label: '🏢 Franchise Leads' });
+      if (isDevOrKomal910) pills.push({ id: 'PARTNERS', label: '🤝 Partners' });
     } else if (isPartner) {
-      pills.push({ id: 'FRANCHISE', label: '🤝 Partner 360' });
+      pills.push({ id: 'PARTNERS', label: '🤝 Partners' });
       pills.push({ id: 'STUDENTS', label: '🎓 Students' });
     } else if (isAccOnly910) {
       pills.push({ id: 'ACCOUNTS', label: '🏦 Accounts' });
@@ -163,15 +171,17 @@
       pills.push({ id: 'LEADS', label: '🔥 Leads' });
       pills.push({ id: 'STUDENTS', label: '🎓 Students' });
       if (isCmd910 || isSub910) {
-        pills.push({ id: 'FRANCHISE', label: '🤝 Franchise' });
+        pills.push({ id: 'FRANCHISE', label: '🏢 Franchise Leads' });
+        pills.push({ id: 'PARTNERS', label: '🤝 Partners' });
       }
     }
     const curStuSub910 = String((window.STATE && window.STATE.subTab && window.STATE.subTab.STUDENTS) || (window.STATE && window.STATE.studentSubTab) || '').toUpperCase();
     const isFormsActive910 = (activeTab === 'FORMS') || (activeTab === 'STUDENTS' && (curStuSub910 === 'ALL_FORMS' || curStuSub910 === 'FILL_FORMS'));
-    const finalPills910 = pills.slice(0, 3);
+    const maxPills910 = (isCmd910 || isSub910) ? 4 : 3;
+    const finalPills910 = pills.slice(0, maxPills910);
     if (!isFormsActive910 && activeTab && activeTab !== 'HOME' && activeTab !== 'FORMS' && !finalPills910.some((p) => p.id === activeTab)) {
       const promLbl = PROMOTE_LABELS_910[activeTab] || (activeTab.charAt(0) + activeTab.slice(1).toLowerCase().replace(/_/g, ' '));
-      if (finalPills910.length >= 3) {
+      if (finalPills910.length >= maxPills910) {
         finalPills910[finalPills910.length - 1] = { id: activeTab, label: promLbl, promoted: true };
       } else {
         finalPills910.push({ id: activeTab, label: promLbl, promoted: true });

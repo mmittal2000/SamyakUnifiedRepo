@@ -613,24 +613,25 @@
   // 5. v12.1.13 (Gate 132) — Lazy Module Loader + Universal Click-Outside &
   //    Escape Key Close Controller + Unified Help -> Ask Muse Router
   // ---------------------------------------------------------------------------
-  const loadedLazyModulesV12113 = new Set();
+  const loadedLazyModulesV12113 = new Map();
   function loadSamyakLazyModuleV12113(modName) {
     const key = cleanStr(modName).toLowerCase();
     if (!key) return Promise.resolve(false);
-    if (loadedLazyModulesV12113.has(key)) return Promise.resolve(true);
+    if (loadedLazyModulesV12113.has(key)) return loadedLazyModulesV12113.get(key);
     const meta = document.querySelector(`meta[name="samyak-lazy-module"][data-module="${key}"]`);
     if (!meta) return Promise.resolve(false);
     const src = meta.getAttribute('content');
     if (!src) return Promise.resolve(false);
-    loadedLazyModulesV12113.add(key);
-    return new Promise((resolve) => {
+    const prom = new Promise((resolve) => {
       const s = document.createElement('script');
       s.src = src;
       s.defer = true;
       s.onload = () => resolve(true);
-      s.onerror = () => resolve(false);
+      s.onerror = () => { loadedLazyModulesV12113.delete(key); resolve(false); };
       document.body.appendChild(s);
     });
+    loadedLazyModulesV12113.set(key, prom);
+    return prom;
   }
   window.loadSamyakLazyModuleV12113 = loadSamyakLazyModuleV12113;
   window.ensureAndRunLazyModuleV12122 = async function ensureAndRunLazyModuleV12122(modName, fnName, ...args) {

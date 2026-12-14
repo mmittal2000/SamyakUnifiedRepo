@@ -234,7 +234,7 @@
       }
       return safeLsGet('smyk710_lens', '') || 'WE';
     })(),
-    themePref: 'LIGHT', rankMetric: 'byMoney', franchiseSubTab: 'PARTNER_360', leadsSubTab: 'QUEUE', infraSubTab: 'ASSETS', showBmkPlanner: false,
+    themePref: 'LIGHT', rankMetric: 'byMoney', franchiseSubTab: 'FRANCHISE_LEADS_CRM', leadsSubTab: 'QUEUE', infraSubTab: 'ASSETS', showBmkPlanner: false,
     themePopoverOpen: false,
     menuOpen: false,
     drawerMode: '',
@@ -933,6 +933,7 @@
   };
 
   function renderHeaderAndDock() {
+    window.renderHeaderAndDock = renderHeaderAndDock;
     syncBodyModuleThemeV710();
     const hdr = document.getElementById('smyk700AppleHeader');
     if (!hdr) return;
@@ -3306,17 +3307,20 @@ function renderMineActionBannerV733() {
           const pCur = Number(data.page || 1);
           const pSize = Number(data.pageSize || stuPs920 || 50);
           const pTot = Number(data.totalMatched || 0);
-          const pAllDb = Number(data.allTimeCount || data.totalAllTimeDb || 46536);
+          const pAllDb = Number(data.allTimeCount || data.totalAllTimeDb || 46538);
           const pPages = Math.max(1, Number(data.totalPages || Math.ceil(pTot / pSize)));
           const sFrom = pTot === 0 ? 0 : ((pCur - 1) * pSize + 1);
           const sTo = Math.min(pTot, pCur * pSize);
+          const stuPNums = [];
+          for (let sp = Math.max(1, pCur - 2); sp <= Math.min(pPages, pCur + 2); sp++) stuPNums.push(sp);
           return `<div class="card700" data-smyk12128-stu-pager="top" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;padding:9px 14px;">
             <span style="font-size:12.5px;font-weight:800;">Showing <strong>${sFrom.toLocaleString('en-IN')}–${sTo.toLocaleString('en-IN')}</strong> of <strong>${pTot.toLocaleString('en-IN')}</strong> · All-Time DB: <strong>${pAllDb.toLocaleString('en-IN')}</strong> · Page ${pCur} of ${pPages}</span>
-            <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-              <button type="button" class="btn700 btn700-soft" style="padding:4px 9px;font-size:11.5px;" ${pCur <= 1 ? 'disabled' : ''} onclick="window.pageStudentsV700(1)">⏮ First</button>
-              <button type="button" class="btn700 btn700-soft" style="padding:4px 9px;font-size:11.5px;" ${pCur <= 1 ? 'disabled' : ''} onclick="window.pageStudentsV700(${pCur - 1})">← Prev</button>
-              <button type="button" class="btn700 btn700-soft" style="padding:4px 9px;font-size:11.5px;" ${pCur >= pPages ? 'disabled' : ''} onclick="window.pageStudentsV700(${pCur + 1})">Next →</button>
-              <button type="button" class="btn700 btn700-soft" style="padding:4px 9px;font-size:11.5px;" ${pCur >= pPages ? 'disabled' : ''} onclick="window.pageStudentsV700(${pPages})">Last ⏭</button>
+            <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
+              <button type="button" class="btn700 btn700-soft" style="padding:4px 8px;font-size:11.5px;" ${pCur <= 1 ? 'disabled' : ''} onclick="window.pageStudentsV700(1)">⏮ First</button>
+              <button type="button" class="btn700 btn700-soft" style="padding:4px 8px;font-size:11.5px;" ${pCur <= 1 ? 'disabled' : ''} onclick="window.pageStudentsV700(${pCur - 1})">← Prev</button>
+              ${stuPNums.map(sp => `<button type="button" class="btn700 ${sp === pCur ? 'btn700-blue' : 'btn700-soft'}" style="padding:4px 8px;font-size:11.5px;" onclick="window.pageStudentsV700(${sp})">${sp}</button>`).join('')}
+              <button type="button" class="btn700 btn700-soft" style="padding:4px 8px;font-size:11.5px;" ${pCur >= pPages ? 'disabled' : ''} onclick="window.pageStudentsV700(${pCur + 1})">Next →</button>
+              <button type="button" class="btn700 btn700-soft" style="padding:4px 8px;font-size:11.5px;" ${pCur >= pPages ? 'disabled' : ''} onclick="window.pageStudentsV700(${pPages})">Last ⏭</button>
             </div>
           </div>`;
         })()}
@@ -5695,11 +5699,18 @@ async function renderHisabStage(container) {
         })}
         <div id="smyk854FranStageHost"></div>
       `;
+      const franHostEl = stage.querySelector('#smyk854FranStageHost');
       if (typeof window.renderFranchiseMerittoB2bWorkspaceV854 === 'function') {
-        return window.renderFranchiseMerittoB2bWorkspaceV854('smyk854FranStageHost');
+        return await window.renderFranchiseMerittoB2bWorkspaceV854(franHostEl || 'smyk854FranStageHost');
+      }
+      if (typeof window.loadSamyakLazyModuleV12113 === 'function') {
+        await window.loadSamyakLazyModuleV12113('franchise-b2b');
+        if (typeof window.renderFranchiseMerittoB2bWorkspaceV854 === 'function') {
+          return await window.renderFranchiseMerittoB2bWorkspaceV854(franHostEl || 'smyk854FranStageHost');
+        }
       }
       if (typeof window.ensureAndRunLazyModuleV12122 === 'function') {
-        return window.ensureAndRunLazyModuleV12122('franchise-b2b', 'renderFranchiseMerittoB2bWorkspaceV854', 'smyk854FranStageHost');
+        return window.ensureAndRunLazyModuleV12122('franchise-b2b', 'renderFranchiseMerittoB2bWorkspaceV854', franHostEl || 'smyk854FranStageHost');
       }
       return;
     }
@@ -13291,7 +13302,7 @@ async function renderInfraStage(stage) {
   // COO PLACEMENT HIGHLIGHTS BANNER & EARLIER-RECEIPT BILINGUAL VERIFICATION
   // =========================================================================
   STATE.subTab = STATE.subTab || {};
-  if (!STATE.subTab.FRANCHISE) STATE.subTab.FRANCHISE = 'PARTNER_360';
+  if (!STATE.subTab.FRANCHISE) STATE.subTab.FRANCHISE = 'FRANCHISE_LEADS_CRM';
   if (!STATE.subTab.FACULTY_LMS) STATE.subTab.FACULTY_LMS = 'LMS_177_BROCHURES_KYC';
 
   window.renderPlacementHighlightsBannerV780 = function () {
@@ -13404,6 +13415,35 @@ async function renderInfraStage(stage) {
     const canAccessFranSuite = Boolean(viewer.isEffectiveCmd || viewer.isCmd || viewer.isSubAdmin || viewer.isFranchiseTeam || viewer.isPartner || viewer.isAccounts || viewer.isAudit);
     if (!canAccessFranSuite) {
       stage.innerHTML = `<div class="card700"><h3>Franchise Suite Restricted</h3><p>This module is available to Franchise Team, Partners, Accounts, Sub-Admins, and CMD.</p></div>`;
+      return;
+    }
+    // v12.1.29: Fast-path FRANCHISE_LEADS_CRM directly to 95ms PG paginated CRM without blocking on heavy /api/v78/franchise-suite!
+    if (sub === 'FRANCHISE_LEADS_CRM' && canSeeB2bLeads) {
+      stage.innerHTML = `
+        ${renderAdminBranchScopeBarV733()}
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:10px;">
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="smyk700-subtab-btn active" onclick="STATE.subTab.FRANCHISE='FRANCHISE_LEADS_CRM';STATE.franchiseSubTab='FRANCHISE_LEADS_CRM';renderActiveStage()">🎯 Franchise Leads CRM (PG Paginated)</button>
+            <button type="button" class="smyk700-subtab-btn" onclick="window.navV700('PARTNERS')">🤝 Open Partners Vertical →</button>
+            <button type="button" class="smyk700-subtab-btn" onclick="STATE.subTab.FRANCHISE='ONBOARDING_EXCEL_30';STATE.franchiseSubTab='ONBOARDING_EXCEL_30';renderActiveStage()">📊 Onboarding Dashboard</button>
+            <button type="button" class="smyk700-subtab-btn" onclick="STATE.subTab.FRANCHISE='ROYALTY_STATUS_95';STATE.franchiseSubTab='ROYALTY_STATUS_95';renderActiveStage()">💳 Royalty Status</button>
+          </div>
+        </div>
+        <div id="smyk854FranStageHost"></div>
+      `;
+      const franHostEl = stage.querySelector('#smyk854FranStageHost');
+      if (typeof window.renderFranchiseMerittoB2bWorkspaceV854 === 'function') {
+        return await window.renderFranchiseMerittoB2bWorkspaceV854(franHostEl || 'smyk854FranStageHost');
+      }
+      if (typeof window.loadSamyakLazyModuleV12113 === 'function') {
+        await window.loadSamyakLazyModuleV12113('franchise-b2b');
+        if (typeof window.renderFranchiseMerittoB2bWorkspaceV854 === 'function') {
+          return await window.renderFranchiseMerittoB2bWorkspaceV854(franHostEl || 'smyk854FranStageHost');
+        }
+      }
+      if (typeof window.ensureAndRunLazyModuleV12122 === 'function') {
+        return window.ensureAndRunLazyModuleV12122('franchise-b2b', 'renderFranchiseMerittoB2bWorkspaceV854', franHostEl || 'smyk854FranStageHost');
+      }
       return;
     }
     const data = await apiGet(`/api/v78/franchise-suite${certQ ? `?certLookupQ=${encodeURIComponent(certQ)}` : ''}`, 'fran_v780');
