@@ -1085,8 +1085,17 @@ function mountSamyakV12132AdminPeacefulReceiptRoutes(app, deps = {}) {
     return rec;
   }
 
+  // ==========================================================================
+  // TRACK E: OFFICIAL DIGITAL FEE RECEIPT GENERATOR + PUBLIC `/verify-receipt/:receiptNo`
+  // v12.1.33 P0-2: STRICTLY PAUSED BY CMD (returns 403 unless SAMYAK_DIGITAL_FEE_RECEIPT_ENABLED=1)
+  // ==========================================================================
+  const isDigitalFeeReceiptEnabledV12133 = () => String(process.env.SAMYAK_DIGITAL_FEE_RECEIPT_ENABLED || '0').trim() === '1';
+
   app.post('/api/v12132/receipts/generate', async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
+    if (!isDigitalFeeReceiptEnabledV12133()) {
+      return res.status(403).json({ ok: false, disabledByCmd: true, error: 'Digital Fee Receipt is paused by CMD' });
+    }
     const b = req.body || {};
     const rec = await createOrFetchReceiptRecord(b, getPool());
     const originBase = (req.headers.host && !req.headers.host.includes('127.0.0.1'))
@@ -1115,8 +1124,11 @@ function mountSamyakV12132AdminPeacefulReceiptRoutes(app, deps = {}) {
   });
 
   app.get('/api/v12132/receipts/render/:receiptNo', async (req, res) => {
-    res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.setHeader('Cache-Control', 'no-store');
+    if (!isDigitalFeeReceiptEnabledV12133()) {
+      return res.status(403).json({ ok: false, disabledByCmd: true, error: 'Digital Fee Receipt is paused by CMD' });
+    }
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
     const rNo = cleanStr(req.params && req.params.receiptNo);
     let rec = MEM_ADMIN_32.receiptsByNo.get(rNo) || null;
     const pool = getPool();
@@ -1146,8 +1158,11 @@ function mountSamyakV12132AdminPeacefulReceiptRoutes(app, deps = {}) {
   });
 
   app.get('/verify-receipt/:receiptNo', async (req, res) => {
-    res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.setHeader('Cache-Control', 'no-store');
+    if (!isDigitalFeeReceiptEnabledV12133()) {
+      return res.status(403).json({ ok: false, disabledByCmd: true, error: 'Digital Fee Receipt is paused by CMD' });
+    }
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
     const rNo = cleanStr(req.params && req.params.receiptNo);
     let rec = MEM_ADMIN_32.receiptsByNo.get(rNo) || null;
     const pool = getPool();

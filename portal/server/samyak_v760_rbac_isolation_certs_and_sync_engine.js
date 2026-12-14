@@ -963,7 +963,7 @@ function mountV760Routes(app, getPool, deps = {}) {
     const pool = typeof getPool === 'function' ? getPool() : null;
     if (pool && !STATE_V760.tablesReady) await ensureV760Tables(pool);
     const b = body || req.body || {};
-    const email = cleanLow(b.email || req.query.email || req.headers['x-samyak-user'] || 'mmittal2000@gmail.com');
+    const email = cleanLow(b.email || req.query.email || req.headers['x-samyak-user'] || '');
     const realEmail = cleanLow(b.realEmail || req.query.realEmail || req.headers['x-samyak-real-user'] || email);
     const viewAsRole = cleanStr(b.viewAsRole || req.query.viewAsRole || '');
     return v700Api.classifyViewerAccessV700(email, viewAsRole, realEmail);

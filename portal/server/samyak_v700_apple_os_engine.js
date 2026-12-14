@@ -305,8 +305,40 @@ function resolveEffectiveUserRecordV1053(userList, emLow) {
 
 function classifyViewerAccessV700(rawEmail, overrideRole, rawRealEmail) {
   const userList = Array.isArray(seedAccessV445.users) ? seedAccessV445.users : [];
-  const requestedEmail = cleanLow(rawEmail || 'mmittal2000@gmail.com');
-  const realEmail = cleanLow(rawRealEmail || requestedEmail || 'mmittal2000@gmail.com');
+  const requestedEmail = cleanLow(rawEmail || '');
+  const realEmail = cleanLow(rawRealEmail || requestedEmail || '');
+  if (!realEmail || !realEmail.includes('@')) {
+    return {
+      authorized: false,
+      authenticated: false,
+      email: '',
+      realEmail: '',
+      displayName: '',
+      realDisplayName: '',
+      role: 'Unauthenticated',
+      roles: [],
+      isCmd: false,
+      isEffectiveCmd: false,
+      isRealAuthCmd: false,
+      isRealAuthSubAdmin: false,
+      isSubAdmin: false,
+      isAdmin: false,
+      isAuthority: false,
+      isAccounts: false,
+      isAudit: false,
+      isHr: false,
+      isPartner: false,
+      isFranchiseTeam: false,
+      canUseViewAs: false,
+      canUseCmdViewAsV1133: false,
+      canUseViewAsV1218: false,
+      canViewAllBranches: false,
+      canSeePnlAndCostFloors: false,
+      canSeeSalaryFigures: false,
+      allowedBranches: [],
+      allowedTabs: []
+    };
+  }
   const realMatched = resolveEffectiveUserRecordV1053(userList, realEmail);
 
   const isRealAuthCmd = CMD_EMAILS_V700.has(realEmail);
@@ -3528,48 +3560,55 @@ function mountV700Routes(app, getPool) {
   if (app._smykV700Mounted) return;
   app._smykV700Mounted = true;
   // 1. Instant Unified Shell Bootstrap (Everything needed for initial Home & Role ACL in 1 fast call!)
-  // v7.3.3 Cryptographic Real-Identity Resolver & Persona-Pollution Healer
+  // v12.1.33 P0-1 Strict Cryptographic Real-Identity Resolver (ZERO default CMD fallback, ZERO 500s!)
   app.post('/api/v73/auth/whoami', express.json(), async (req, res) => {
-    const body = req.body || {};
-    const sessionToken = cleanStr(body.sessionToken || req.headers['x-samyak-session-token'] || '');
-    const storedEmail = cleanLow(body.storedEmail || '');
-    const hadLegacyViewAs = Boolean(body.hadLegacyViewAs);
-    let verifiedEmail = null;
-    if (sessionToken && unifiedMasterV44 && typeof unifiedMasterV44.verifyCryptographicSessionEmailV540 === 'function') {
-      try {
-        const pool = typeof getPool === 'function' ? getPool() : null;
-        verifiedEmail = await unifiedMasterV44.verifyCryptographicSessionEmailV540({ sessionToken, email: storedEmail || 'mmittal2000@gmail.com' }, pool, null);
-      } catch (_e) {}
-    }
-    let healedFromPersonaPollution = false;
-    let finalRealEmail = cleanLow(verifiedEmail || '');
-    if (!finalRealEmail && storedEmail) {
-      if (hadLegacyViewAs && v733Engine.PREVIEW_PERSONA_EMAILS_V733.has(storedEmail)) {
-        finalRealEmail = 'mmittal2000@gmail.com';
-        healedFromPersonaPollution = true;
-      } else {
-        finalRealEmail = storedEmail;
+    res.setHeader('Cache-Control', 'private, no-store, no-cache, must-revalidate');
+    res.setHeader('Vary', 'Cookie, Authorization');
+    try {
+      const p0Auth = require('./samyak_v12133_p0_emergency_engine');
+      const pool = typeof getPool === 'function' ? getPool() : null;
+      const sess = await p0Auth.resolveVerifiedSessionV12133(req, pool, { allowTrustedProbeHeader: false });
+      if (!sess.authenticated || !sess.email) {
+        return res.status(401).json({
+          ok: false,
+          authenticated: false,
+          verifiedByToken: false,
+          user: null,
+          realEmail: null,
+          displayName: null,
+          role: null,
+          isRealCmd: false,
+          healedFromPersonaPollution: false
+        });
       }
+      const viewer = classifyViewerAccessV700(sess.email, '', sess.email);
+      return res.status(200).json({
+        ok: true,
+        authenticated: true,
+        verifiedByToken: true,
+        user: p0Auth.buildPublicUserObjectV12133(viewer),
+        realEmail: sess.email,
+        displayName: viewer.realDisplayName,
+        role: viewer.role,
+        isRealCmd: Boolean(viewer.isRealAuthCmd),
+        healedFromPersonaPollution: false
+      });
+    } catch (_eWho) {
+      return res.status(401).json({
+        ok: false,
+        authenticated: false,
+        verifiedByToken: false,
+        user: null,
+        realEmail: null,
+        isRealCmd: false
+      });
     }
-    if (verifiedEmail && storedEmail && verifiedEmail !== storedEmail) {
-      healedFromPersonaPollution = true;
-    }
-    const viewer = classifyViewerAccessV700(finalRealEmail || 'mmittal2000@gmail.com', '', finalRealEmail || 'mmittal2000@gmail.com');
-    return res.json({
-      ok: true,
-      authenticated: Boolean(verifiedEmail || (finalRealEmail && !healedFromPersonaPollution)),
-      verifiedByToken: Boolean(verifiedEmail),
-      realEmail: finalRealEmail || 'mmittal2000@gmail.com',
-      displayName: viewer.realDisplayName,
-      role: viewer.role,
-      isRealCmd: viewer.isRealAuthCmd,
-      healedFromPersonaPollution
-    });
   });
 
   app.get('/api/v73/mine-queue', (req, res) => {
-    const email = cleanLow(req.query.email || req.headers['x-samyak-user'] || 'mmittal2000@gmail.com');
+    const email = cleanLow(req.query.email || req.headers['x-samyak-user'] || '');
     const realEmail = cleanLow(req.query.realEmail || req.headers['x-samyak-real-user'] || email);
+    if (!email) return res.status(401).json({ ok: false, authenticated: false, error: 'Authentication required' });
     const viewer = classifyViewerAccessV700(email, req.query.viewAsRole, realEmail);
     const dmData = buildDmAndReviewsWorkspaceV700(viewer, '', 'ALL');
     return res.json(v733Engine.buildMinePersonalActionQueueV733(viewer, {
@@ -3779,14 +3818,40 @@ function mountV700Routes(app, getPool) {
   });
 
   app.get('/api/v70/bootstrap', async (req, res) => {
-    const email = cleanLow(req.query.email || req.headers['x-samyak-user'] || 'mmittal2000@gmail.com');
-    const realEmail = cleanLow(req.query.realEmail || req.headers['x-samyak-real-user'] || email);
+    res.setHeader('Cache-Control', 'private, no-store, no-cache, must-revalidate');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('CDN-Cache-Control', 'no-store');
+    res.setHeader('Cloudflare-CDN-Cache-Control', 'no-store');
+    res.setHeader('Vary', 'Cookie, Authorization');
+    const p0Auth = require('./samyak_v12133_p0_emergency_engine');
+    const poolBoot = typeof getPool === 'function' ? getPool() : null;
+    const sess = await p0Auth.resolveVerifiedSessionV12133(req, poolBoot, { allowTrustedProbeHeader: true });
+    if (!sess.authenticated || !sess.email) {
+      return res.status(401).json({
+        ok: false,
+        authenticated: false,
+        user: null,
+        viewer: null,
+        error: 'Authentication required'
+      });
+    }
+    const realEmail = sess.email;
+    const requestedEm = cleanLow(req.query.email || req.headers['x-samyak-user'] || realEmail);
+    const email = requestedEm || realEmail;
     const overrideRole = cleanStr(req.query.viewAsRole || '');
     const period = cleanStr(req.query.period || 'currentMonth');
     const branchScope = cleanStr(req.query.branchScope || 'ALL');
     const lens = cleanStr(req.query.lens || 'I').toUpperCase() === 'WE' ? 'WE' : 'I';
-    const poolBoot = typeof getPool === 'function' ? getPool() : null;
     const viewer = await enrichViewerFromStaffUsersSqlV734(poolBoot, classifyViewerAccessV700(email, overrideRole, realEmail));
+    if (!viewer || viewer.authorized === false || !viewer.email) {
+      return res.status(401).json({
+        ok: false,
+        authenticated: false,
+        user: null,
+        viewer: null,
+        error: 'Unauthorized user session'
+      });
+    }
     viewer.xferBranches = getViewerAuthorizedXferBranchesV835(viewer);
     viewer.canUseXferToggle = Boolean(viewer.xferBranches && viewer.xferBranches.length > 0);
     if (!samyakV880.isHrAuthorized4PersonV880(viewer) && Array.isArray(viewer.allowedTabs)) {
@@ -5313,7 +5378,7 @@ function mountV700Routes(app, getPool) {
 }
 
 async function tryHandleV700Rpc(fnName, args, req, getPool) {
-  const email = (req && req.headers && req.headers['x-samyak-user']) || 'mmittal2000@gmail.com';
+  const email = (req && req.headers && req.headers['x-samyak-user']) || '';
   const viewer = classifyViewerAccessV700(email);
   if (fnName === 'getV700Bootstrap') {
     return { ok: true, version: '8.5.2', viewer, benchmarks: buildYoYAndBenchmarksV700(viewer, 'currentMonth') };

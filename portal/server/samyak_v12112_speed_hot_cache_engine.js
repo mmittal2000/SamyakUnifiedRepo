@@ -21,7 +21,6 @@ const HOT_CACHEABLE_PREFIXES = Object.freeze([
   '/api/v70/students',
   '/api/v70/leads',
   '/api/v70/fees',
-  '/api/v70/bootstrap',
   '/api/v70/dm-reviews',
   '/api/v735/certificates',
   '/api/v78/franchise-suite',
@@ -43,6 +42,10 @@ const HOT_CACHEABLE_PREFIXES = Object.freeze([
 const NEVER_CACHE_PREFIXES = Object.freeze([
   '/api/health/parity',
   '/api/health/student-fee-parity',
+  '/api/bootstrap',
+  '/api/v70/bootstrap',
+  '/api/auth',
+  '/api/v73/auth',
   '/api/v1160/ledger',
   '/api/v970/mm',
   '/api/v1002/mm',

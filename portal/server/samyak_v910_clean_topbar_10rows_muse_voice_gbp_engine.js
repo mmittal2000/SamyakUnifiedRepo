@@ -456,7 +456,7 @@ function mountV910Routes(app, { getPool, callUpstreamGasRpc } = {}) {
 
   // 6. 160-Branch Google Business Profile Centralization & GBP Write API Setup Hub
   app.get('/api/v91/gbp/centralization-plan', (req, res) => {
-    const em = String(req.query.email || 'mmittal2000@gmail.com').trim().toLowerCase();
+    const em = String(req.query.email || req.headers['x-samyak-user'] || '').trim().toLowerCase();
     const isAllowed = ['mmittal2000@gmail.com', 'afrojk200@gmail.com', 'dm@samyakinfotech.com', 'monikasain223@gmail.com', 'meghna@samyakinfotech.com'].includes(em);
     if (!isAllowed) {
       return res.status(403).json({ ok: false, error: '160-Branch GBP Centralization & Write API Hub is restricted to CMD, Afroj Khan (DM HQ), and Sub-Admins.' });

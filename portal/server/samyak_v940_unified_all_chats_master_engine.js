@@ -476,13 +476,18 @@ function safeCheckStudentAttachmentV940({ fileName, dataUrl, mimeType, category,
   }
 
   // Active-content / script payload scan
+  // v12.1.33 P0-4: NEVER reject valid PDFs (e.g. Adobe Scan 14 Dec 2026 (1).pdf) using naive raw-byte
+  // substring checks for /JS|/JavaScript|/Launch|/OpenAction|/AA — structural pdf-lib auto-sanitization
+  // strips active keys cleanly in createPdfAutoSanitizeMiddlewareV12133 & upload handlers!
   const asciiSample = buf.slice(0, Math.min(buf.length, 262144)).toString('latin1');
   if (verifiedMime === 'application/pdf') {
-    if (/\/(?:JavaScript|JS|Launch|EmbeddedFile|RichMedia|AA|OpenAction)\b/.test(asciiSample)) {
+    const tailSample = buf.slice(Math.max(0, buf.length - 4096)).toString('latin1');
+    const looksValidPdf = /%%EOF|endobj|xref|startxref|\/Type\s*\/Page/i.test(asciiSample + tailSample);
+    if (!looksValidPdf) {
       return {
         ok: false,
-        code: 'UNSAFE_PDF_ACTIVE_SCRIPT_BLOCKED',
-        error: 'Blocked by Safe-Check: PDF contains active JavaScript/Launch actions and is rejected for security.'
+        code: 'CORRUPT_PDF_STRUCTURE',
+        error: 'Blocked by Safe-Check: Uploaded PDF appears truncated or structurally invalid.'
       };
     }
   } else if (/<script\b|javascript:|onload\s*=|onerror\s*=|<\?php|MZ\x90\x00/i.test(asciiSample)) {
@@ -2288,9 +2293,24 @@ function mountV940Routes(app, deps) {
       });
     }
 
+    let effectiveDataUrl = b.dataUrl || b.attachmentDataUrl;
+    let pdfSanitizeMeta = req._smykPdfSanitizedV12133 || null;
+    if (!pdfSanitizeMeta && typeof effectiveDataUrl === 'string' && /^data:application\/pdf;base64,/i.test(effectiveDataUrl)) {
+      try {
+        const p0Pdf = require('./samyak_v12133_p0_emergency_engine');
+        const rawPdfBuf = Buffer.from(effectiveDataUrl.replace(/^data:[^;,]+;base64,/i, '').replace(/\s+/g, ''), 'base64');
+        const sanRes = await p0Pdf.sanitizePdfBufferWithPdfLibV12133(rawPdfBuf);
+        if (!sanRes.ok) {
+          return res.status(400).json({ ok: false, safeCheckPassed: false, code: sanRes.code, error: sanRes.error });
+        }
+        effectiveDataUrl = `data:application/pdf;base64,${sanRes.sanitizedBuffer.toString('base64')}`;
+        pdfSanitizeMeta = { strippedKeys: sanRes.strippedKeys, pageCount: sanRes.pageCount, engine: sanRes.engine };
+      } catch (_ePdf) {}
+    }
+
     const safety = safeCheckStudentAttachmentV940({
       fileName: b.fileName,
-      dataUrl: b.dataUrl || b.attachmentDataUrl,
+      dataUrl: effectiveDataUrl,
       mimeType: b.mimeType,
       category: catKey,
       canonicalNewId

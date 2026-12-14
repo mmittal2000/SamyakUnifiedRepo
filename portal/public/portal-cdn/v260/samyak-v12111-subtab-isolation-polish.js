@@ -730,6 +730,7 @@
       close: () => {
         ['smyk710AuthModal', 'smyk710ProfileMenu', 'smyk1133ViewAsMenu', 'smyk710MenuDrawer'].forEach((id) => {
           const el = document.getElementById(id);
+          if (el && el.getAttribute('data-mandatory-login-wall') === '1') return;
           if (el) { el.classList.remove('open', 'is-open'); el.style.display = 'none'; }
         });
       }

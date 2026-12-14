@@ -370,35 +370,13 @@
   };
 
   /**
-   * 3. Official Digital Fee Receipt Opener (Rectangle Logo + GSTIN 08AASCS9156N2Z7 + ISO 18004 QR Code)
+   * 3. v12.1.33 P0-2: Official Digital Fee Receipt Generator is strictly paused by CMD.
    */
-  window.openOfficialFeeReceiptV12132 = async function (params) {
-    try {
-      const p = params || {};
-      const resp = await fetch('/api/v12132/receipts/generate', {
-        method: 'POST',
-        headers: getViewerHeaders(),
-        body: JSON.stringify(p)
-      }).then(r => r.json());
-      if (resp && resp.ok && resp.renderUrl) {
-        window.open(resp.renderUrl, '_blank', 'noopener');
-        return resp;
-      }
-    } catch (_eR) {}
-    const qs = new URLSearchParams({
-      enrolmentId: String((params && params.enrolmentId) || ''),
-      studentName: String((params && params.studentName) || 'Student'),
-      branch: String((params && params.branch) || ''),
-      course: String((params && params.course) || ''),
-      paymentMode: String((params && (params.paymentMode || params.mode)) || 'Cash'),
-      utrOrRef: String((params && (params.utrOrRef || params.utrNo || params.formId)) || ''),
-      amountRs: String((params && (params.amountRs || params.paidNowRs)) || 0),
-      totalFeeRs: String((params && params.totalFeeRs) || 0),
-      totalPaidRs: String((params && params.totalPaidRs) || 0),
-      balanceDueRs: String((params && params.balanceDueRs) || 0),
-      receivedBy: String((params && params.receivedBy) || '')
-    }).toString();
-    window.open('/api/v12132/receipts/render/SMYK-RCPT-2026-' + String(Date.now()).slice(-6) + '?' + qs, '_blank', 'noopener');
+  window.openOfficialFeeReceiptV12132 = async function () {
+    if (typeof window.toast === 'function') {
+      window.toast('Digital Fee Receipt is paused by CMD', 'warn');
+    }
+    return { ok: false, disabledByCmd: true, error: 'Digital Fee Receipt is paused by CMD' };
   };
 
   /**
@@ -524,17 +502,8 @@
           </div>
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;">
             <div style="padding:12px;border:1px solid #cbd5e1;border-radius:12px;background:#f8fafc;">
-              <div style="font-weight:900;font-size:13px;margin-bottom:8px;">🧾 Official Digital Fee Receipt Settings (Pvt Ltd + GSTIN)</div>
-              <div style="display:flex;flex-direction:column;gap:7px;font-size:12px;">
-                <label>Pvt Ltd Entity Name<input id="adm_rcpt_name" class="filter700-input" style="width:100%;" value="${esc(rs.pvtLtdName || 'SAMYAK IT SOLUTIONS PVT. LTD.')}" /></label>
-                <label>GSTIN<input id="adm_rcpt_gstin" class="filter700-input" style="width:100%;" value="${esc(rs.gstin || '08AASCS9156N2Z7')}" /></label>
-                <label>HSN/SAC<input id="adm_rcpt_hsn" class="filter700-input" style="width:100%;" value="${esc(rs.hsnSac || '999293 (Inclusive of Applicable GST)')}" /></label>
-                <div style="display:flex;gap:8px;margin-top:4px;flex-wrap:wrap;">
-                  <button type="button" class="btn700 btn700-blue" style="font-size:11.5px;" onclick="window.saveAdminReceiptSettingsV12132()">💾 Save Receipt Settings</button>
-                  <button type="button" class="btn700 btn700-soft" style="font-size:11.5px;" onclick="window.openOfficialFeeReceiptV12132({studentName:'Sample Student',enrolmentId:'2612-22510',branch:'RJ - Jaipur - Gopalpura',course:'CAP',paymentMode:'UPI',amountRs:4000,totalFeeRs:15000,totalPaidRs:4000,balanceDueRs:11000,sanityDryRun:true})">👁 Preview Official Receipt (Logo + GSTIN + QR)</button>
-                </div>
-                <div id="adm_rcpt_msg" style="font-weight:800;"></div>
-              </div>
+              <div style="font-weight:900;font-size:13px;margin-bottom:6px;">⏸️ Official Digital Fee Receipt</div>
+              <div style="font-size:12px;color:#475569;">Digital Fee Receipt generation and verification are paused by CMD.</div>
             </div>
             <div style="padding:12px;border:1px solid #cbd5e1;border-radius:12px;background:#f8fafc;">
               <div style="font-weight:900;font-size:13px;margin-bottom:8px;">💳 Pvt Ltd Razorpay "Pay Online" Link Config</div>

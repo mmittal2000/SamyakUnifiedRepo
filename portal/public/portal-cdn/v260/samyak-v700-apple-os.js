@@ -198,22 +198,16 @@
     String(_legacyBridgeCreds734.email || '')
   ).trim().toLowerCase();
   const _hadLegacyViewAs733 = Boolean(safeLsGet('smyk700_view_as_role', ''));
-  // Auto-heal browsers where legacy switchPersonaV700 overwrote smyk_user_email with afrojk200@gmail.com!
-  const _initialRealEmail733 = (_hadLegacyViewAs733 && PREVIEW_PERSONAS_SET_V733.has(_rawStoredEmail733))
-    ? 'mmittal2000@gmail.com'
-    : (_rawStoredEmail733 || 'mmittal2000@gmail.com');
+  // v12.1.33 P0-1 CRITICAL SECURITY: NEVER default unauthenticated browsers to mmittal2000@gmail.com / Manish Mittal!
+  const _initialRealEmail733 = _rawStoredEmail733 || '';
   if (_hadLegacyViewAs733) {
     try { window.localStorage.removeItem('smyk700_view_as_role'); } catch (_e) {}
-    if (PREVIEW_PERSONAS_SET_V733.has(_rawStoredEmail733)) {
-      safeLsSet('smyk_user_email', 'mmittal2000@gmail.com');
-      safeLsSet('samyak_user_email', 'mmittal2000@gmail.com');
-      safeLsSet('smyk733_real_auth_email', 'mmittal2000@gmail.com');
-    }
   }
 
   const STATE = {
+    authenticated: false,
     realEmail: _initialRealEmail733,
-    realDisplayName: _initialRealEmail733 === 'mmittal2000@gmail.com' ? 'Manish Mittal' : '',
+    realDisplayName: '',
     email: _initialRealEmail733,
     previewEmail: '',
     viewAsRole: '',
@@ -223,7 +217,7 @@
     hadLegacyViewAsBoot: _hadLegacyViewAs733,
     rawStoredEmailBoot: _rawStoredEmail733,
     sessionToken: safeLsGet('smyk_session_token', '') || safeLsGet('samyak_session_token', '') || String(_legacyBridgeCreds734.sessionToken || ''),
-    hasSavedSession: Boolean(safeLsGet('smyk_session_token', '') || safeLsGet('samyak_session_token', '') || safeLsGet('smyk_user_email', '') || safeLsGet('samyak_user_email', '') || _legacyBridgeCreds734.sessionToken || _legacyBridgeCreds734.email),
+    hasSavedSession: Boolean(safeLsGet('smyk_session_token', '') || safeLsGet('samyak_session_token', '') || _legacyBridgeCreds734.sessionToken),
     lens: (function () {
       if (!safeLsGet('smyk734_lens_and_fees_reset_v4', '')) {
         safeLsSet('smyk734_lens_and_fees_reset_v4', '1');
@@ -462,6 +456,7 @@
         ? signalOverride
         : ((opts && opts.keepAlive) ? undefined : (navEngine ? navEngine.getActiveSignal() : undefined));
       const r = await fetch(full, {
+        credentials: 'include',
         signal: activeSig,
         headers: {
           'x-samyak-user': effectiveEm,
@@ -469,6 +464,14 @@
           'x-samyak-session-token': STATE.sessionToken || ''
         }
       });
+      if (r.status === 401) {
+        if (!window.__SMYK_AUTH_IN_PROGRESS && path.indexOf('/bootstrap') !== -1) {
+          STATE.authenticated = false;
+          STATE.bootstrap = null;
+          if (typeof window.showHardBlankLoginWallV12133 === 'function') window.showHardBlankLoginWallV12133();
+        }
+        throw new Error('HTTP 401');
+      }
       if (!r.ok) throw new Error('HTTP ' + r.status);
       const j = await r.json();
       // Strictly guard against View-As / role switch race before writing to any cache
@@ -540,6 +543,7 @@
     try {
       const r = await fetch(path, {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json', 'x-samyak-user': effectiveEm, 'x-samyak-real-user': realEm, 'x-samyak-session-token': STATE.sessionToken || '' },
         body: JSON.stringify(body)
       });
@@ -945,8 +949,12 @@
     syncBodyModuleThemeV710();
     const hdr = document.getElementById('smyk700AppleHeader');
     if (!hdr) return;
-    const bs = STATE.bootstrap || {};
-    const viewer = bs.viewer || { displayName: 'Manish Mittal', role: 'Superadmin', isCmd: true, isAuthority: true };
+    const bs = STATE.bootstrap || null;
+    if (!STATE.authenticated || !bs || !bs.viewer || !bs.viewer.email) {
+      hdr.innerHTML = '';
+      return;
+    }
+    const viewer = bs.viewer;
     const gam = STATE.gamification || { totalXp: viewer.isCmd ? 4820 : 1640, streakDays: 6, progressPct: 76, trafficLight: 'GREEN' };
 
     // Role-smart, uncluttered Top Apple Dock: branch/staff see only their daily tabs; zero overflow at 1024px–1920px!
@@ -1281,7 +1289,7 @@
     }
     const bs = STATE.bootstrap || {};
     const v = bs.viewer || STATE.viewer || {};
-    const roleLbl = STATE.viewAsLabel || (v.displayName && v.email !== (STATE.realEmail || 'mmittal2000@gmail.com')
+    const roleLbl = STATE.viewAsLabel || (v.displayName && v.email !== (STATE.realEmail || '')
       ? `${v.displayName} (${v.role || STATE.viewAsRole || 'Preview'})`
       : (STATE.viewAsRole || v.role || 'Preview'));
     const branchLbl = (Array.isArray(v.allowedBranches) && v.allowedBranches[0]) ? ` · ${v.allowedBranches[0]}` : '';
@@ -1304,7 +1312,7 @@
   function buildViewAsWidgetHtmlV1133(scopeId) {
     if (!canUseViewAsV1218()) return '';
     const isCmd = isRealCmdV1133();
-    const realEm = String(STATE.realEmail || (STATE.bootstrap && STATE.bootstrap.viewer && STATE.bootstrap.viewer.realEmail) || 'mmittal2000@gmail.com').toLowerCase();
+    const realEm = String(STATE.realEmail || (STATE.bootstrap && STATE.bootstrap.viewer && STATE.bootstrap.viewer.realEmail) || '').toLowerCase();
     const curEm = String(STATE.previewEmail || STATE.email || realEm).toLowerCase();
     const curRole = String(STATE.viewAsRole || '').toLowerCase();
     const isSelf = !STATE.previewEmail && !STATE.viewAsRole;
@@ -1390,7 +1398,7 @@
       return { ok: false, status: 403 };
     }
     const isCmd = isRealCmdV1133();
-    const realEm = String(STATE.realEmail || (STATE.bootstrap && STATE.bootstrap.viewer && STATE.bootstrap.viewer.realEmail) || 'mmittal2000@gmail.com').trim().toLowerCase();
+    const realEm = String(STATE.realEmail || (STATE.bootstrap && STATE.bootstrap.viewer && STATE.bootstrap.viewer.realEmail) || '').trim().toLowerCase();
     const targetEm = String(email || '').trim().toLowerCase();
     const targetRole = String(viewAsRole || '').trim();
     // Anti-CMD Impersonation Lock: non-CMD Admins can NEVER View As CMD!
@@ -1433,7 +1441,7 @@
   };
 
   window.exitViewAsV1133 = async function () {
-    const realEm = String(STATE.realEmail || (STATE.bootstrap && STATE.bootstrap.viewer && STATE.bootstrap.viewer.realEmail) || 'mmittal2000@gmail.com').trim().toLowerCase();
+    const realEm = String(STATE.realEmail || (STATE.bootstrap && STATE.bootstrap.viewer && STATE.bootstrap.viewer.realEmail) || '').trim().toLowerCase();
     return window.applyViewAsV1133(realEm, '', '');
   };
 
@@ -1479,8 +1487,9 @@
           <button type="button" class="smyk1145-density-btn ${curDens === 'compact' ? 'active' : ''}" data-density="compact" onclick="window.setTableDensityV1145('compact')">Compact</button>
         </div>
       </div>
-      <div class="smyk1131-pd-section" style="border-top:1px solid var(--border-subtle);padding-top:8px;">
+      <div class="smyk1131-pd-section" style="border-top:1px solid var(--border-subtle);padding-top:8px;display:flex;flex-direction:column;gap:6px;">
         <button type="button" class="smyk1131-pd-btn" onclick="const d=document.getElementById('smyk1131ProfileDropdown');if(d)d.remove();window.openSsoAndOtpAuthModalV710(false)">👤 Account · ${isCmd ? 'View As / Login' : 'Switch Login'}</button>
+        <button type="button" id="smyk12133SignOutBtn" class="smyk1131-pd-btn" style="background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;font-weight:900;" onclick="const d=document.getElementById('smyk1131ProfileDropdown');if(d)d.remove();window.signOutSamyakV710()">🚪 Sign Out / Switch Account</button>
       </div>
     `;
     document.body.appendChild(dd);
@@ -9540,48 +9549,66 @@ async function renderInfraStage(stage) {
     }
   };
 
+  window.showHardBlankLoginWallV12133 = function () {
+    if (document.body) document.body.setAttribute('data-smyk-auth-state', 'unauthenticated');
+    const hdr = document.getElementById('smyk700AppleHeader');
+    if (hdr) hdr.innerHTML = '';
+    const stg = document.getElementById('smyk700AppleOsStage');
+    if (stg) stg.innerHTML = '';
+    ['smyk710RightDock', 'smyk1131ProfileDropdown', 'smyk710MenuDrawer', 'smyk1133ViewAsTopBanner', 'smyk1218TopViewAsPopover'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.remove();
+    });
+    document.querySelectorAll('.smyk-portal-sitemap-footer').forEach(el => el.remove());
+    window.openSsoAndOtpAuthModalV710(true);
+  };
+
   window.openSsoAndOtpAuthModalV710 = function (isMandatoryFreshGate) {
     let m = document.getElementById('smyk710AuthModal');
     if (m) m.remove();
     m = document.createElement('div');
     m.id = 'smyk710AuthModal';
-    m.style.cssText = 'position:fixed;inset:0;z-index:100020;background:rgba(15,23,42,0.62);backdrop-filter:blur(10px);display:flex;align-items:center;justify-content:center;padding:16px;';
+    if (isMandatoryFreshGate) {
+      m.setAttribute('data-mandatory-login-wall', '1');
+      if (document.body) document.body.setAttribute('data-smyk-auth-state', 'unauthenticated');
+    }
+    m.style.cssText = isMandatoryFreshGate
+      ? 'position:fixed;inset:0;z-index:100020;background:linear-gradient(180deg,#f8fafc 0%,#eef2ff 100%);display:flex;align-items:center;justify-content:center;padding:16px;'
+      : 'position:fixed;inset:0;z-index:100020;background:rgba(15,23,42,0.62);backdrop-filter:blur(10px);display:flex;align-items:center;justify-content:center;padding:16px;';
     const ssoUrl = (document.body && document.body.getAttribute('data-sso-auth-url')) || '';
-    const curEm = STATE.hasSavedSession ? (STATE.realEmail || STATE.email) : '';
-    const showCmdViewAs = Boolean(!isMandatoryFreshGate && curEm && isRealCmdV1133());
+    const curEm = (STATE.authenticated && STATE.realEmail) ? STATE.realEmail : '';
+    const showCmdViewAs = Boolean(!isMandatoryFreshGate && STATE.authenticated && curEm && isRealCmdV1133());
     m.innerHTML = `
-      <div style="width:100%;max-width:480px;max-height:90vh;overflow-y:auto;background:var(--bg-card,#fff);color:var(--text-primary,#0f172a);border-radius:24px;border:2px solid var(--border-subtle,#cbd5e1);border-top:5px solid #2563eb;padding:24px;box-shadow:0 30px 70px rgba(15,23,42,0.35);">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
-          <div style="display:flex;align-items:center;gap:10px;">
-            <img src="/favicon-32x32.png?v=710" width="32" height="32" style="border-radius:9px;" alt="Samyak" />
-            <div>
-              <div style="font-size:18px;font-weight:900;color:var(--text-primary,#0f172a);">Sign in to Samyak One</div>
-              <div style="font-size:12px;color:var(--text-secondary,#475569);">Authorized Staff, Faculty, Counselors & Partners</div>
-            </div>
+      <div class="smyk710-auth-card" id="smyk710AuthCard" style="width:100%;max-width:460px;max-height:92vh;overflow-y:auto;background:#ffffff;color:#0f172a;border-radius:24px;border:1.5px solid #cbd5e1;border-top:5px solid #2563eb;padding:26px 24px;box-shadow:0 28px 64px rgba(15,23,42,0.18);">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px;">
+          <div style="flex:1;text-align:${isMandatoryFreshGate ? 'center' : 'left'};">
+            <img src="/assets/Samyak_Official_Logo_Banner.jpg" alt="Samyak Computer Classes" style="max-height:54px;max-width:260px;object-fit:contain;margin:${isMandatoryFreshGate ? '0 auto 10px' : '0 0 8px'};display:block;border-radius:8px;" onerror="this.src='/favicon-32x32.png?v=710';this.style.height='36px';" />
+            <div style="font-size:19px;font-weight:900;color:#0f172a;">Sign in to Samyak One</div>
+            <div style="font-size:12px;color:#475569;margin-top:2px;">Authorized Staff, Faculty, Counselors &amp; Partners Only</div>
           </div>
-          ${isMandatoryFreshGate ? '' : `<button class="btn700 btn700-soft" style="padding:4px 10px;" onclick="document.getElementById('smyk710AuthModal').remove()">✕</button>`}
+          ${isMandatoryFreshGate ? '' : `<button type="button" class="btn700 btn700-soft" style="padding:4px 10px;" onclick="document.getElementById('smyk710AuthModal').remove()">✕</button>`}
         </div>
         ${curEm ? `<div style="background:#f0fdf4;border:1px solid #86efac;color:#166534;padding:9px 12px;border-radius:12px;font-size:12px;font-weight:700;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;">
           <span>Signed in: <strong>${esc(curEm)}</strong></span>
-          <button class="btn700 btn700-rose" style="padding:3px 9px;font-size:11px;" onclick="window.signOutSamyakV710()">Sign Out</button>
+          <button type="button" class="btn700 btn700-rose" style="padding:3px 9px;font-size:11px;" onclick="window.signOutSamyakV710()">Sign Out</button>
         </div>` : ''}
         ${showCmdViewAs ? `<div style="margin-bottom:14px;">${buildViewAsWidgetHtmlV1133('AuthModal')}</div>` : ''}
-        <a href="${esc(ssoUrl || '/?login_sso=1')}" style="display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:13px 16px;border-radius:14px;border:2px solid #93c5fd;background:linear-gradient(180deg,#ffffff,#eff6ff);color:#0f172a;font-size:14.5px;font-weight:900;text-decoration:none;box-shadow:0 4px 0 #bfdbfe,0 10px 20px rgba(37,99,235,0.12);">
+        <a id="smyk12133GoogleSsoBtn" href="${esc(ssoUrl || '/?login_sso=1')}" style="display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:13px 16px;border-radius:14px;border:2px solid #93c5fd;background:linear-gradient(180deg,#ffffff,#eff6ff);color:#0f172a;font-size:14.5px;font-weight:900;text-decoration:none;box-shadow:0 4px 0 #bfdbfe,0 10px 20px rgba(37,99,235,0.12);box-sizing:border-box;">
           ${GOOGLE_G_SVG}
           <span>Sign in with Google (1-Click SSO)</span>
         </a>
         <div style="display:flex;align-items:center;gap:10px;margin:16px 0;color:#64748b;font-size:11px;font-weight:800;text-transform:uppercase;">
           <span style="flex:1;height:1px;background:#e2e8f0;"></span>
-          <span>Or Worst-Case 6-Digit Email OTP</span>
+          <span>Or 6-Digit Email OTP</span>
           <span style="flex:1;height:1px;background:#e2e8f0;"></span>
         </div>
         <div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap;align-items:center;">
           <input id="smyk710OtpEmailIn" type="email" class="filter700-input" style="flex:1 1 180px;min-width:0;box-sizing:border-box;" value="${esc(curEm)}" placeholder="Enter your authorized @gmail.com..." />
-          <button id="smyk710SendOtpBtn" class="btn700 btn700-blue" style="flex:0 0 auto;white-space:nowrap;" onclick="window.requestLoginOtpV710()">Send OTP</button>
+          <button type="button" id="smyk710SendOtpBtn" class="btn700 btn700-blue" style="flex:0 0 auto;white-space:nowrap;" onclick="window.requestLoginOtpV710()">Send OTP</button>
         </div>
         <div id="smyk710OtpCodeWrap" style="display:none;gap:8px;margin-bottom:10px;">
           <input id="smyk710OtpCodeIn" maxlength="6" inputmode="numeric" class="filter700-input" style="flex:1;font-size:17px;font-weight:900;letter-spacing:4px;text-align:center;" placeholder="6-digit code" />
-          <button id="smyk710VerOtpBtn" class="btn700 btn700-emerald" onclick="window.verifyLoginOtpV710()">Verify & Sign In →</button>
+          <button type="button" id="smyk710VerOtpBtn" class="btn700 btn700-emerald" onclick="window.verifyLoginOtpV710()">Verify &amp; Sign In →</button>
         </div>
         <div id="smyk710AuthMsg" style="font-size:12px;font-weight:700;margin-bottom:10px;"></div>
         <div style="padding-top:12px;border-top:1px solid #e2e8f0;display:flex;justify-content:space-between;align-items:center;font-size:12px;">
@@ -9605,23 +9632,27 @@ async function renderInfraStage(stage) {
       return;
     }
     if (btn) { btn.disabled = true; btn.textContent = 'Sending...'; }
+    window.__SMYK_AUTH_IN_PROGRESS = true;
     try {
-      const r = await fetch('/api/v34/rpc/sendPortalLoginOtpV102', {
+      const r = await fetch('/api/auth/otp/send', {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ args: [em, false, {}] })
+        body: JSON.stringify({ email: em })
       }).then(x => x.json());
       if (btn) { btn.disabled = false; btn.textContent = 'Resend OTP'; }
       if (!r || r.ok === false) {
-        if (msg) { msg.style.color = '#be123c'; msg.textContent = (r && r.rpcError) || 'Email not registered.'; }
+        if (msg) { msg.style.color = '#be123c'; msg.textContent = (r && r.error) || 'Email not registered.'; }
         return;
       }
       const w = document.getElementById('smyk710OtpCodeWrap');
       if (w) w.style.display = 'flex';
-      if (msg) { msg.style.color = '#047857'; msg.textContent = (r.rpcResult && r.rpcResult.message) || `6-digit OTP sent to ${em}!`; }
-    } catch (e) {
+      if (msg) { msg.style.color = '#047857'; msg.textContent = r.message || `6-digit OTP sent to ${em}!`; }
+    } catch (_e) {
       if (btn) { btn.disabled = false; btn.textContent = 'Send OTP'; }
       if (msg) { msg.style.color = '#be123c'; msg.textContent = 'Network error — please try once more.'; }
+    } finally {
+      window.__SMYK_AUTH_IN_PROGRESS = false;
     }
   };
 
@@ -9635,51 +9666,83 @@ async function renderInfraStage(stage) {
       return;
     }
     if (btn) { btn.disabled = true; btn.textContent = 'Verifying...'; }
+    window.__SMYK_AUTH_IN_PROGRESS = true;
     try {
-      const r = await fetch('/api/v34/rpc/verifyPortalLoginOtpV102', {
+      const r = await fetch('/api/auth/otp/verify', {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ args: [em, cd] })
+        body: JSON.stringify({ email: em, otp: cd })
       }).then(x => x.json());
       if (btn) { btn.disabled = false; btn.textContent = 'Verify & Sign In →'; }
-      if (!r || r.ok === false || !r.rpcResult) {
-        if (msg) { msg.style.color = '#be123c'; msg.textContent = (r && r.rpcError) || 'Invalid or expired OTP.'; }
+      if (!r || r.ok === false || !r.authenticated || !r.email) {
+        if (msg) { msg.style.color = '#be123c'; msg.textContent = (r && r.error) || 'Invalid or expired OTP.'; }
         return;
       }
-      const boot = r.rpcResult;
-      const resolvedEmail = (boot.email || (boot.user && boot.user.email) || em).trim().toLowerCase();
+      const resolvedEmail = String(r.email || (r.user && r.user.email) || em).trim().toLowerCase();
+      STATE.authenticated = true;
       STATE.realEmail = resolvedEmail;
       STATE.email = resolvedEmail;
+      STATE.realDisplayName = (r.user && r.user.displayName) || '';
       STATE.previewEmail = '';
-      STATE.sessionToken = boot.sessionToken || '';
+      STATE.sessionToken = r.sessionToken || '';
       STATE.hasSavedSession = true;
       STATE.viewAsRole = '';
+      STATE.cache = {};
       safeLsSet('smyk733_real_auth_email', resolvedEmail);
       safeLsSet('smyk_user_email', resolvedEmail);
       safeLsSet('samyak_user_email', resolvedEmail);
       if (STATE.sessionToken) safeLsSet('smyk_session_token', STATE.sessionToken);
       safeLsSet('smyk700_view_as_role', '');
+      try { window.localStorage.removeItem('smyk700_offline_cache'); } catch (_eC) {}
+      if (document.body) document.body.setAttribute('data-smyk-auth-state', 'authenticated');
       const modal = document.getElementById('smyk710AuthModal');
       if (modal) modal.remove();
-      STATE.bootstrap = await apiGet('/api/v70/bootstrap', 'bootstrap');
+      STATE.bootstrap = await apiGet('/api/v70/bootstrap', 'bootstrap', { fresh: true });
       renderHeaderAndDock();
       await (window.renderActiveStage || renderActiveStage)();
       if (typeof window.processPendingDiscrepancyDeepLinkV860 === 'function') setTimeout(() => window.processPendingDiscrepancyDeepLinkV860(), 60);
-      toast(`✅ Signed in as ${STATE.bootstrap.viewer.displayName}!`);
+      toast(`✅ Signed in as ${(STATE.bootstrap && STATE.bootstrap.viewer && STATE.bootstrap.viewer.displayName) || resolvedEmail}!`);
     } catch (_e) {
       if (btn) { btn.disabled = false; btn.textContent = 'Verify & Sign In →'; }
       if (msg) { msg.style.color = '#be123c'; msg.textContent = 'Could not verify OTP — please retry.'; }
+    } finally {
+      window.__SMYK_AUTH_IN_PROGRESS = false;
     }
   };
 
-  window.signOutSamyakV710 = function () {
+  window.signOutSamyakV710 = async function () {
+    window.__SMYK_AUTH_IN_PROGRESS = true;
     try {
-      ['smyk_session_token', 'samyak_session_token', 'smyk_user_email', 'samyak_user_email', 'smyk733_real_auth_email', 'smyk700_view_as_role'].forEach(k => window.localStorage.removeItem(k));
+      await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' }).catch(() => {});
+    } catch (_eLo) {}
+    try {
+      window.localStorage.clear();
+      window.sessionStorage.clear();
     } catch (_e) {}
+    try {
+      window.__smykActiveCredsV630 = null;
+      window.__smykLastLoginUser = null;
+      window.__SMYK_RAZORPAY_HYDRATED_V12130 = false;
+      window.__SMYK_CASH_PILL_HYDRATED_V12132 = false;
+      __smykShortTtlCacheV1064.clear();
+      __smykInFlightV1064.clear();
+      if (window.SamyakInstantNavV1137 && typeof window.SamyakInstantNavV1137.purgeForRoleSwitch === 'function') {
+        window.SamyakInstantNavV1137.purgeForRoleSwitch();
+      }
+    } catch (_eC) {}
+    STATE.authenticated = false;
+    STATE.bootstrap = null;
+    STATE.realEmail = '';
+    STATE.realDisplayName = '';
+    STATE.email = '';
+    STATE.previewEmail = '';
     STATE.sessionToken = '';
     STATE.hasSavedSession = false;
     STATE.viewAsRole = '';
-    window.openSsoAndOtpAuthModalV710(true);
+    STATE.cache = {};
+    window.__SMYK_AUTH_IN_PROGRESS = false;
+    window.showHardBlankLoginWallV12133();
   };
 
   async function consumeGoogleSsoFragmentIfPresentV710() {
@@ -9689,34 +9752,41 @@ async function renderInfraStage(stage) {
     if (!m || !m[1]) return false;
     const idToken = decodeURIComponent(m[1]);
     try { history.replaceState(null, '', window.location.pathname + window.location.search); } catch (_e) {}
+    window.__SMYK_AUTH_IN_PROGRESS = true;
     try {
-      const r = await fetch('/api/v34/rpc/portalGoogleGisLoginV196', {
+      const r = await fetch('/api/auth/google', {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ args: [idToken, ''] })
+        body: JSON.stringify({ idToken })
       }).then(x => x.json());
-      if (r && r.ok && r.rpcResult) {
-        const boot = r.rpcResult;
-        const resolvedEmail = boot.email || (boot.user && boot.user.email) || '';
+      if (r && r.ok && r.authenticated && r.email) {
+        const resolvedEmail = String(r.email || (r.user && r.user.email) || '').trim().toLowerCase();
         if (resolvedEmail) {
+          STATE.authenticated = true;
           STATE.realEmail = resolvedEmail;
           STATE.email = resolvedEmail;
+          STATE.realDisplayName = (r.user && r.user.displayName) || '';
           STATE.previewEmail = '';
-          STATE.sessionToken = boot.sessionToken || '';
-          safeLsSet('smyk733_real_auth_email', resolvedEmail);
+          STATE.sessionToken = r.sessionToken || '';
           STATE.hasSavedSession = true;
           STATE.viewAsRole = '';
+          safeLsSet('smyk733_real_auth_email', resolvedEmail);
           safeLsSet('smyk_user_email', resolvedEmail);
           safeLsSet('samyak_user_email', resolvedEmail);
           if (STATE.sessionToken) safeLsSet('smyk_session_token', STATE.sessionToken);
           safeLsSet('smyk700_view_as_role', '');
+          try { window.localStorage.removeItem('smyk700_offline_cache'); } catch (_eC) {}
           toast(`✅ Signed in via Google SSO (${resolvedEmail})`);
           return true;
         }
-      } else if (r && r.rpcError) {
-        toast('⚠️ ' + r.rpcError, 'err');
+      } else if (r && r.error) {
+        toast('⚠️ ' + r.error, 'err');
       }
     } catch (_eSso) {}
+    finally {
+      window.__SMYK_AUTH_IN_PROGRESS = false;
+    }
     return false;
   }
 
@@ -10040,61 +10110,70 @@ async function renderInfraStage(stage) {
     if ('serviceWorker' in navigator) {
       try {
         if ('caches' in window) {
-          caches.keys().then(keys => keys.forEach(k => { if (!k.includes('v7341')) caches.delete(k); })).catch(() => {});
+          caches.keys().then(keys => keys.forEach(k => { if (!k.includes('v12133')) caches.delete(k); })).catch(() => {});
         }
-        navigator.serviceWorker.register('/pulse-sw.js?v=9401').catch(() => {});
+        navigator.serviceWorker.register('/pulse-sw.js?v=12133').catch(() => {});
       } catch (_e) {}
     }
 
-    syncBodyModuleThemeV710();
-    renderHeaderAndDock();
-    // [v10.6.4 Parallel Boot Coalescing] Run whoami + bootstrap + gamification in parallel (no serial waterfall!)
-    const initialBootEmail = STATE.realEmail;
+    // v12.1.33 P0-1 CRITICAL SECURITY: Verify real authenticated session via /api/auth/me BEFORE rendering ANY dashboard DOM or fetching bootstrap/KPIs!
+    let meResp = null;
     try {
-      const whoPromise = fetch('/api/v73/auth/whoami', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          sessionToken: STATE.sessionToken || '',
-          storedEmail: STATE.rawStoredEmailBoot || STATE.realEmail,
-          hadLegacyViewAs: STATE.hadLegacyViewAsBoot
-        })
-      }).then(r => r.json()).catch(() => null);
+      const meHeaders = {};
+      if (STATE.sessionToken) meHeaders['x-samyak-session-token'] = STATE.sessionToken;
+      if (STATE.realEmail) meHeaders['x-samyak-real-user'] = STATE.realEmail;
+      const rMe = await fetch('/api/auth/me', {
+        method: 'GET',
+        credentials: 'include',
+        cache: 'no-store',
+        headers: meHeaders
+      });
+      if (rMe.ok) {
+        meResp = await rMe.json().catch(() => null);
+      }
+    } catch (_eMe) {}
 
-      // [v12.1.14 Gate 133] Eagerly prefetch /api/v70/students in parallel with boot so Students tab paints in < 1.5s!
-      const eagerStudentsPromise = apiGet(
-        '/api/v70/students?q=&branch=ALL&course=ALL&status=ALL&preset=ALL&cohort=ACTIVE_7180&sortBy=NEWEST&lens=WE&fromDate=&toDate=&includeXfer=&page=1&pageSize=50',
-        'students_last',
-        { keepAlive: true }
-      ).then((stD) => {
-        if (stD && Array.isArray(stD.items) && stD.items.length > 0) STATE._lastStudentsPayloadV1110 = stD;
-        return stD;
-      }).catch(() => null);
-      void eagerStudentsPromise;
+    if (!meResp || meResp.authenticated !== true || !meResp.user || !meResp.user.email) {
+      STATE.authenticated = false;
+      STATE.bootstrap = null;
+      STATE.realEmail = '';
+      STATE.realDisplayName = '';
+      STATE.email = '';
+      STATE.previewEmail = '';
+      STATE.viewAsRole = '';
+      STATE.hasSavedSession = false;
+      window.showHardBlankLoginWallV12133();
+      return;
+    }
 
-      const [who, bsInitial, gam] = await Promise.all([
-        whoPromise,
-        apiGet(`/api/v70/bootstrap?period=${encodeURIComponent(STATE.period)}`, 'bootstrap'),
+    const verifiedUser = meResp.user;
+    const verifiedEmail = String(verifiedUser.realEmail || verifiedUser.email || '').trim().toLowerCase();
+    STATE.authenticated = true;
+    STATE.realEmail = verifiedEmail;
+    STATE.realDisplayName = String(verifiedUser.realDisplayName || verifiedUser.displayName || '').trim();
+    STATE.email = verifiedEmail;
+    STATE.previewEmail = '';
+    STATE.viewAsRole = '';
+    STATE.hasSavedSession = true;
+    safeLsSet('smyk733_real_auth_email', verifiedEmail);
+    safeLsSet('smyk_user_email', verifiedEmail);
+    safeLsSet('samyak_user_email', verifiedEmail);
+    if (document.body) document.body.setAttribute('data-smyk-auth-state', 'authenticated');
+    const existingWall = document.getElementById('smyk710AuthModal');
+    if (existingWall) existingWall.remove();
+
+    syncBodyModuleThemeV710();
+    try {
+      const [bs, gam] = await Promise.all([
+        apiGet(`/api/v70/bootstrap?period=${encodeURIComponent(STATE.period)}`, 'bootstrap', { fresh: true }),
         apiGet('/api/v71/gamification', 'gam_v71').catch(() => null)
       ]);
-
-      let bs = bsInitial;
-      if (who && who.ok && who.realEmail) {
-        const healedChanged = String(who.realEmail).trim().toLowerCase() !== String(initialBootEmail || '').trim().toLowerCase();
-        STATE.realEmail = who.realEmail;
-        STATE.realDisplayName = who.displayName || STATE.realDisplayName;
-        if (!STATE.previewEmail) STATE.email = who.realEmail;
-        if (who.verifiedByToken || who.healedFromPersonaPollution) {
-          safeLsSet('smyk_user_email', who.realEmail);
-          safeLsSet('samyak_user_email', who.realEmail);
-          safeLsSet('smyk733_real_auth_email', who.realEmail);
-          STATE.hasSavedSession = true;
-        }
-        if (healedChanged) {
-          bs = await apiGet(`/api/v70/bootstrap?period=${encodeURIComponent(STATE.period)}`, 'bootstrap', { fresh: true }).catch(() => bsInitial);
-        }
+      if (!bs || bs.authenticated === false || !bs.viewer || !bs.viewer.email) {
+        STATE.authenticated = false;
+        STATE.bootstrap = null;
+        window.showHardBlankLoginWallV12133();
+        return;
       }
-
       STATE.bootstrap = bs;
       clearStaleSingleBranchCacheForMultiBranchV1053(bs);
       if (gam) STATE.gamification = gam;
@@ -10105,16 +10184,24 @@ async function renderInfraStage(stage) {
         STATE.franchiseSubTab = 'FRANCHISE_LEADS_CRM';
         if (STATE.subTab) STATE.subTab.FRANCHISE = 'FRANCHISE_LEADS_CRM';
       }
-      // [v10.6.4] /api/v70/fees deferred out of critical boot waterfall (fetched lazily on Courses/Fees/Students Forms)
+      // Eagerly prefetch /api/v70/students ONLY after verified authentication!
+      void apiGet(
+        '/api/v70/students?q=&branch=ALL&course=ALL&status=ALL&preset=ALL&cohort=ACTIVE_7180&sortBy=NEWEST&lens=WE&fromDate=&toDate=&includeXfer=&page=1&pageSize=50',
+        'students_last',
+        { keepAlive: true }
+      ).then((stD) => {
+        if (stD && Array.isArray(stD.items) && stD.items.length > 0) STATE._lastStudentsPayloadV1110 = stD;
+        return stD;
+      }).catch(() => null);
     } catch (_e) {
-      STATE.bootstrap = STATE.cache.bootstrap || { viewer: { displayName: 'Manish Mittal', role: 'Superadmin', isCmd: true } };
+      STATE.authenticated = false;
+      STATE.bootstrap = null;
+      window.showHardBlankLoginWallV12133();
+      return;
     }
     renderHeaderAndDock();
     await (window.renderActiveStage || renderActiveStage)();
     updateOfflineRibbon(false);
-    if (!STATE.hasSavedSession && !/[?&](autotest|preview)=1/.test(location.search)) {
-      window.openSsoAndOtpAuthModalV710(true);
-    }
   }
 
   document.addEventListener('click', function () { if (STATE.themePopoverOpen) { STATE.themePopoverOpen = false; renderThemePopoverV712(); } });
@@ -11711,7 +11798,7 @@ async function renderInfraStage(stage) {
             <div style="font-weight:900;color:#065f46;font-size:14px;">✓ Saved Reference: <code>${esc(r.formId)}</code>${r.ledger_txn_id ? ` · Ledger Txn: <code>${esc(r.ledger_txn_id)}</code>` : ''}${r.serverTsIst ? ` <span style="font-size:11px;font-weight:700;color:#3F3F46;">(${esc(r.serverTsIst)})</span>` : ''}${r.enrolmentId ? ` · Enrolment ID: <code>${esc(r.enrolmentId)}</code>` : ''} ${apprHtml}</div>
             ${u ? `<div style="font-size:12.5px;color:#047857;margin-top:4px;">Student Fee Summary: Total <strong>${inr(u.totalFeeRs)}</strong> · Paid <strong>${inr(u.paidFeeRs)}</strong> · Pending <strong>${inr(u.balanceDueRs)}</strong></div>` : ''}
             <div style="display:flex;gap:8px;margin-top:9px;flex-wrap:wrap;">
-              ${(formId === 'NEW_ADMISSION' || formId === 'DUE_RECEIPT') ? `<button type="button" class="btn700 btn700-emerald" data-v12132-receipt-btn="1" style="padding:6px 12px;font-size:12px;" onclick="window.openOfficialFeeReceiptV12132&&window.openOfficialFeeReceiptV12132({enrolmentId:'${esc(r.enrolmentId || payload.enrolmentId || '')}',studentName:'${esc(payload.studentName || (u && u.studentName) || 'Student')}',branch:'${esc(payload.branch || (u && u.branch) || '')}',course:'${esc(payload.course || (u && u.course) || '')}',paymentMode:'${esc(payload.mode || 'Cash')}',utrOrRef:'${esc(r.receiptNo || payload.utrNo || r.formId || '')}',amountRs:${Number(payload.paidNowRs || 0)},totalFeeRs:${Number((u && u.totalFeeRs) || payload.netTotalFeeRs || payload.paidNowRs || 0)},totalPaidRs:${Number((u && u.paidFeeRs) || payload.paidNowRs || 0)},balanceDueRs:${Number((u && u.balanceDueRs) || 0)},receivedBy:'${esc((viewer && viewer.displayName) || '')}'})">🧾 Official Digital Receipt (PDF + QR)</button>` : ''}
+              <!-- v12.1.33 P0-2: Official Digital Fee Receipt paused by CMD -->
               <button type="button" class="btn700 btn700-blue" style="padding:6px 12px;font-size:12px;" onclick="window.navV700('STUDENTS','SUBMITTED_FORMS')">📋 Submitted Forms</button>
               ${issList.length > 0 && (viewer.isEffectiveCmd || viewer.isSubAdmin || viewer.isAccounts || viewer.isAudit) ? `<button type="button" class="btn700 btn700-amber" style="padding:6px 12px;font-size:12px;" onclick="window.navV700('ACCOUNTS','DEPT_ISSUES_INBOX')">📥 Open Department Approvals</button>` : ''}
               ${formId === 'DATA_FEE_CORRECTION' ? `<button type="button" class="btn700 btn700-violet" style="padding:6px 12px;font-size:12px;" onclick="window.navV700('STUDENTS','CORRECTIONS')">✏️ View Update Requests</button>` : ''}
@@ -12170,8 +12257,31 @@ async function renderInfraStage(stage) {
   window.settleSubmittedFormV751 = async function (formId, action) {
     const r = await apiPost('/api/v735/submitted-forms/settle', { formId, action: action || 'SETTLE' }, 'SETTLE_SF_' + formId);
     if (!r || !r.ok) return toast((r && r.error) || 'Could not settle form', 'warn');
-    toast(`✅ Form ${formId} marked Settled & Verified!`);
+    if (r.form && r.form.settlementStatus === 'PENDING_SHEET_SYNC') {
+      toast(`⏳ ${formId}: Pending Sheet Sync — click Retry Sync once confirmed in Sheets.`, 'warn');
+    } else {
+      toast(`✅ Form ${formId} marked Settled & Verified!`);
+    }
     renderActiveStage();
+  };
+
+  window.retryFormSheetSyncV12133 = async function (formId, btnEl) {
+    if (btnEl) { btnEl.disabled = true; btnEl.textContent = 'Syncing...'; }
+    try {
+      const r = await apiPost('/api/v12133/forms/' + encodeURIComponent(formId) + '/retry-sheet-sync', {});
+      const hit = r && Array.isArray(r.syncedNow) && r.syncedNow.find(x => x.formId === formId);
+      const already = r && Array.isArray(r.alreadySynced) && r.alreadySynced.find(x => x.formId === formId);
+      const rowHit = hit || already;
+      if (rowHit && rowHit.sheetRowNum > 1) {
+        toast(`✅ ${formId} synced to ${rowHit.sheetTab || 'Exp'} Row #${rowHit.sheetRowNum}!`);
+      } else {
+        toast(`⏳ ${formId} queued for Sheet sync retry.`, 'warn');
+      }
+      renderActiveStage();
+    } catch (_e) {
+      toast('Could not retry Sheet sync right now.', 'err');
+      if (btnEl) { btnEl.disabled = false; btnEl.textContent = '🔄 Retry Sync'; }
+    }
   };
 
   window.toggleExpandSubmittedFormV751 = function (formId) {
@@ -12338,8 +12448,12 @@ async function renderInfraStage(stage) {
                   </td>
                   <td>
                     <div style="display:flex;gap:5px;flex-wrap:wrap;">
-                      <span class="sev710-pill ${f.settled ? 'sev710-ok' : 'sev710-warn'}">${f.settled ? '✓ SETTLED' : '⚠️ UNSETTLED'}</span>
-                      ${!f.settled && data.canApproveOrSettle
+                      ${(String(f.settlementStatus || '').toUpperCase() === 'PENDING_SHEET_SYNC' || String(f.sheetSyncStatus || '').toUpperCase() === 'PENDING_SHEET_SYNC')
+                        ? `<span class="sev710-pill sev710-warn" title="Awaiting confirmed Google Sheet row receipt">⏳ Pending Sheet Sync</span>
+                           <button type="button" class="btn700 btn700-blue" style="padding:4px 8px;font-size:11px;" onclick="window.retryFormSheetSyncV12133('${esc(f.formId)}', this)">🔄 Retry Sync</button>`
+                        : `<span class="sev710-pill ${f.settled ? 'sev710-ok' : 'sev710-warn'}">${f.settled ? '✓ SETTLED' : '⚠️ UNSETTLED'}</span>`}
+                      ${Number(f.sheetRowNum || 0) > 1 ? `<span class="sev710-pill sev710-info" style="font-size:10.5px;">📄 ${esc(f.sheetTab || 'Sheet')} R${Number(f.sheetRowNum)}</span>` : ''}
+                      ${!f.settled && data.canApproveOrSettle && String(f.settlementStatus || '').toUpperCase() !== 'PENDING_SHEET_SYNC'
                         ? `<button type="button" class="btn700 btn700-emerald" style="padding:4px 8px;font-size:11px;" onclick="window.settleSubmittedFormV751('${esc(f.formId)}','APPROVE')">✅ Settle</button>`
                         : ''}
                       ${(/NEW|DUE|ADMISSION|RECEIPT/i.test(String(f.formType || '')) && Number(f.amountRs || 0) > 0)
@@ -19513,7 +19627,7 @@ async function renderInfraStage(stage) {
     if (window.STATE && window.STATE.bootstrap && window.STATE.bootstrap.viewer && window.STATE.bootstrap.viewer.email) {
       return window.STATE.bootstrap.viewer.email;
     }
-    try { return (window.localStorage.getItem('smyk733_real_auth_email') || window.localStorage.getItem('smyk_user_email') || window.localStorage.getItem('samyak_user_email') || window.localStorage.getItem('smyk700_user_email')) || 'mmittal2000@gmail.com'; } catch (_e) { return 'mmittal2000@gmail.com'; }
+    try { return (window.localStorage.getItem('smyk733_real_auth_email') || window.localStorage.getItem('smyk_user_email') || window.localStorage.getItem('samyak_user_email') || window.localStorage.getItem('smyk700_user_email')) || ''; } catch (_e) { return ''; }
   }
 
   function getRealAuthEmail() {
@@ -20521,7 +20635,7 @@ async function renderInfraStage(stage) {
                 <td>${esc(rc.typeLabel)}</td>
                 <td>${esc(rc.mode)}</td>
                 <td><strong style="color:#059669;">${inr(rc.amountRs)}</strong></td>
-                <td><a class="btn700 btn700-soft" style="padding:3px 9px;font-size:11px;text-decoration:none;" target="_blank" rel="noopener" href="/api/v12132/receipts/render/${encodeURIComponent(rc.receiptNo || ('SMYK-RCPT-2026-' + String(Date.now()).slice(-6)))}?enrolmentId=${encodeURIComponent(s.enrolmentId || '')}&studentName=${encodeURIComponent(s.studentName || '')}&branch=${encodeURIComponent(s.branch || '')}&course=${encodeURIComponent(s.course || '')}&paymentMode=${encodeURIComponent(rc.mode || 'Cash')}&amountRs=${encodeURIComponent(rc.amountRs || 0)}&totalFeeRs=${encodeURIComponent(fl.totalFeeRs || 0)}&totalPaidRs=${encodeURIComponent(fl.totalPaidFeeRs || 0)}&balanceDueRs=${encodeURIComponent(fl.balanceDueRs || 0)}&preview=1">🧾 Receipt</a></td>
+                <td style="color:#94a3b8;font-size:11px;">—</td>
               </tr>`).join('')}</tbody>
             </table>
           ` : `<div style="font-size:13px;color:#475569;">Cumulative Verified Fee Paid on Ledger: <strong style="color:#059669;">${inr(fl.totalPaidFeeRs)}</strong> (Admission Date: ${esc(s.admissionDate)}).</div>`}
@@ -21069,9 +21183,9 @@ async function renderInfraStage(stage) {
   function activeEmailW() {
     try {
       const st = window.STATE || {};
-      return (st.email || (st.bootstrap && st.bootstrap.viewer && st.bootstrap.viewer.email) || (window.localStorage.getItem('smyk733_real_auth_email') || window.localStorage.getItem('smyk_user_email') || window.localStorage.getItem('samyak_user_email') || window.localStorage.getItem('smyk700_user_email')) || 'mmittal2000@gmail.com');
+      return (st.email || (st.bootstrap && st.bootstrap.viewer && st.bootstrap.viewer.email) || (window.localStorage.getItem('smyk733_real_auth_email') || window.localStorage.getItem('smyk_user_email') || window.localStorage.getItem('samyak_user_email') || window.localStorage.getItem('smyk700_user_email')) || '');
     } catch (_e) {
-      return 'mmittal2000@gmail.com';
+      return '';
     }
   }
 

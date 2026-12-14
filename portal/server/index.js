@@ -134,6 +134,7 @@ const samyakV12130Engine = require('./samyak_v12130_partner360_meetings_royalty_
 const samyakV12131Hotfix = require('./samyak_v12131_hotfix_rollup_kuchaman_targets_engine');
 const samyakV12132CashSsot = require('./samyak_v12132_cash_ssot_forms_audit_engine');
 const samyakV12132AdminReceipt = require('./samyak_v12132_admin_peaceful_receipt_engine');
+const samyakV12133P0 = require('./samyak_v12133_p0_emergency_engine');
 const samyakV12116CapstoneOs = require('./samyak_v12116_capstone_os_engine');
 const samyakV1218SsotSync = require('./samyak_v1218_canonical_ssot_sync_engine');
 const samyakV1218GrowthTasks = require('./samyak_v1218_growth_tasks_indexnow_engine');
@@ -170,8 +171,10 @@ const V1060_SPEED_PASS_TELEMETRY = Object.freeze({
   bootCoalescingV1064: true
 });
 const app = express();
+app.set('trust proxy', 1);
 mountSamyakV891LiveSplitHealer(app);
 app.disable('x-powered-by');
+app.use(samyakV12133P0.createAuthAndCacheIsolationMiddlewareV12133());
 crestFaviconsV651.mountCrestFaviconRoutesV651(app);
 samyakV990.mountV990PreHostSubdomainRouter(app);
 app.use(cleanCoreV670.createCleanCoreStaticMiddlewareV670(require('path').join(__dirname, '..', 'public')));
@@ -253,10 +256,12 @@ app.use(cors({
     return cb(new Error('Cross-Origin Request Blocked by Samyak Fortress Policy'));
   },
   credentials: true,
-  allowedHeaders: ['Content-Type', 'Authorization', 'X-Samyak-Origin-Key', 'X-Samyak-Sync-Key', 'X-Samyak-User', 'X-Samyak-Real-User', 'X-Samyak-Auth-Email', 'X-Samyak-Session', 'X-Samyak-Form-Origin-Token', 'X-Requested-With']
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Samyak-Origin-Key', 'X-Samyak-Sync-Key', 'X-Samyak-User', 'X-Samyak-Real-User', 'X-Samyak-Auth-Email', 'X-Samyak-Session', 'X-Samyak-Session-Token', 'X-Samyak-Sanity-Token', 'X-Samyak-Form-Origin-Token', 'X-Requested-With']
 }));
 app.use(express.json({ limit: '45mb', verify: (req, _res, buf) => { if (buf && buf.length) req.rawBody = Buffer.from(buf); } }));
+app.use(samyakV12133P0.createPdfAutoSanitizeMiddlewareV12133());
 app.use(samyakV1160Ledger.createFinancialNoStoreMiddlewareV1160());
+samyakV12133P0.mountSamyakV12133P0EmergencyRoutes(app, { getPool: () => pool, samyakV700, samyakV735, samyakV800 });
 samyakV12115PrivacyKanha.mountV12115PrivacyFirewallAndKanhaRoutes(app, {
   getPool: () => pool,
   samyakV700,
@@ -1018,6 +1023,7 @@ const httpServer = app.listen(PORT, HOST, () => {
       .then(() => samyakV1215CertHisab.ensureV1215Tables(pool).catch(err => console.warn('[v12.1.5 Cert/Hisab Tables warn]', err.message)))
       .then(() => samyakV12112Speed.ensureV12112CompositeIndexes(pool).catch(err => console.warn('[v12.1.12 Speed Indexes warn]', err.message)))
       .then(() => samyakV12119StudentLedger.ensureCanonicalStudentFeeLedgerV12119(pool).catch(err => console.warn('[v12.1.19 Student Fee Ledger View warn]', err.message)))
+      .then(() => samyakV12133P0.ensureV12133SchemaColumns(pool).catch(err => console.warn('[v12.1.33 P0 Schema warn]', err.message)))
       .then(() => Promise.all([
         pool.query(`ALTER TABLE IF EXISTS franchise_b2b_leads_v854 ADD COLUMN IF NOT EXISTS is_canary BOOLEAN NOT NULL DEFAULT FALSE`).catch(() => {}),
         pool.query(`ALTER TABLE IF EXISTS leads_crm ADD COLUMN IF NOT EXISTS is_canary BOOLEAN NOT NULL DEFAULT FALSE`).catch(() => {}),

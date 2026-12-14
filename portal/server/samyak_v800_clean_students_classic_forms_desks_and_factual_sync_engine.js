@@ -2175,6 +2175,18 @@ async function runScheduledSheetsOutboxSweepV800(pool, { maxBatch = 4, allowUpst
         if (item.formId) {
           await pool.query(`UPDATE mumbai_submitted_forms_v44 SET sync_status='SYNCED', sync_last_error='' WHERE sub_id=$1`, [item.formId]).catch(() => {});
           await pool.query(`UPDATE mumbai_form_sync_watchdog_v670 SET sheet_mirror_status='VERIFIED_SHEET', diagnostic_note=$2, updated_at=NOW() WHERE sub_id=$1`, [item.formId, (note || 'Synced via v10.5.2 Confirmed Sheet Row Outbox') + (item.sheetRow > 1 ? ` [Sheet Row ${item.sheetRow}]` : '')]).catch(() => {});
+          if (item.sheetRow > 1) {
+            await pool.query(
+              `UPDATE samyak_submitted_forms_v751
+                  SET sheet_sync_status = 'SYNCED',
+                      sheet_tab = COALESCE(NULLIF($2, ''), sheet_tab, 'Exp'),
+                      sheet_row_num = $3,
+                      sheet_synced_at = NOW(),
+                      updated_at = NOW()
+                WHERE form_id = $1`,
+              [item.formId, cleanStr(item.targetTab || 'Exp'), item.sheetRow]
+            ).catch(() => {});
+          }
         }
       }
       return true;
@@ -2420,6 +2432,7 @@ async function runScheduledSheetsOutboxSweepV800(pool, { maxBatch = 4, allowUpst
             if (!expPay.proofUrl && expPay.existingProofUrl) {
               expPay.proofUrl = expPay.existingProofUrl;
             }
+            expPay.portalVerifiedOutboxV12133 = true;
             const slotsExp = await hydrateMultiSlotVaultProofsV851(pool, item.formId);
             const vaultProof = slotsExp.bill || slotsExp.any;
             if (vaultProof && vaultProof.b64 && vaultProof.b64.length < 110000) {

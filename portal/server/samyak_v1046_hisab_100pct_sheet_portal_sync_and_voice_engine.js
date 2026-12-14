@@ -660,7 +660,12 @@ async function persistAuthoritativeTruthToSqlV1046(pool, deps = {}) {
                 updated_at = NOW()
           WHERE settled = FALSE
             AND LOWER(TRIM(COALESCE(branch, ''))) = ANY($1::text[])
-            AND NOT (form_id = ANY($2::text[]))`,
+            AND NOT (form_id = ANY($2::text[]))
+            AND (
+              COALESCE(sheet_row_num, 0) > 1
+              OR UPPER(COALESCE(sheet_sync_status, '')) = 'SYNCED'
+              OR form_id ~* '^(SH1046-|EXP-[0-9]{2,5}$|EXP-2026-|NEW-[0-9]{2,5}$|DUE-[0-9]{2,5}$|FEE-[0-9]{8}-|ADM-)'
+            )`,
         [Array.from(CANONICAL_34_LOW_SET_V1046), activeIds]
       ).catch(() => {});
     }

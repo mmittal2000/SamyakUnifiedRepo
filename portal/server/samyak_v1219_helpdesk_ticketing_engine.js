@@ -643,19 +643,29 @@ function mountV1219HelpdeskTicketingRoutes(app, deps = {}) {
 
     try {
       let rows = [];
+      let usedMemFallback = false;
       if (pool && typeof pool.query === 'function') {
-        await ensureV1219TicketsTable(pool);
-        const q = fullVis
-          ? await pool.query(`SELECT * FROM samyak_v1219_tickets ORDER BY CASE WHEN status IN ('OPEN','REOPENED','IN_PROGRESS') THEN 0 WHEN status='RESOLVED' THEN 1 ELSE 2 END ASC, sla_due_at ASC LIMIT 400`)
-          : await pool.query(
-              `SELECT * FROM samyak_v1219_tickets
-                WHERE LOWER(TRIM(reporter_email)) = $1 OR $1 = ANY(assigned_to_emails)
-                ORDER BY CASE WHEN status IN ('OPEN','REOPENED','IN_PROGRESS') THEN 0 WHEN status='RESOLVED' THEN 1 ELSE 2 END ASC, sla_due_at ASC
-                LIMIT 250`,
-              [em]
-            );
-        rows = (q && q.rows ? q.rows : []).map(formatTicketRowV1219);
+        try {
+          await ensureV1219TicketsTable(pool);
+          const q = fullVis
+            ? await pool.query(`SELECT * FROM samyak_v1219_tickets ORDER BY CASE WHEN status IN ('OPEN','REOPENED','IN_PROGRESS') THEN 0 WHEN status='RESOLVED' THEN 1 ELSE 2 END ASC, sla_due_at ASC LIMIT 400`)
+            : await pool.query(
+                `SELECT * FROM samyak_v1219_tickets
+                  WHERE LOWER(TRIM(reporter_email)) = $1 OR $1 = ANY(assigned_to_emails)
+                  ORDER BY CASE WHEN status IN ('OPEN','REOPENED','IN_PROGRESS') THEN 0 WHEN status='RESOLVED' THEN 1 ELSE 2 END ASC, sla_due_at ASC
+                  LIMIT 250`,
+                [em]
+              );
+          rows = (q && q.rows ? q.rows : []).map(formatTicketRowV1219);
+        } catch (_ePgTickets) {
+          usedMemFallback = true;
+          rows = Array.from(MEM_TICKETS_V1219.values())
+            .filter((t) => fullVis || t.reporterEmail === em || (t.assignedToEmails || []).includes(em))
+            .map(formatTicketRowV1219)
+            .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+        }
       } else {
+        usedMemFallback = true;
         rows = Array.from(MEM_TICKETS_V1219.values())
           .filter((t) => fullVis || t.reporterEmail === em || (t.assignedToEmails || []).includes(em))
           .map(formatTicketRowV1219)

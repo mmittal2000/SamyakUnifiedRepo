@@ -35,7 +35,7 @@
   function getViewerEmail910() {
     const v = getViewer910();
     const st = window.STATE || {};
-    return String(v.email || st.email || v.realEmail || st.realEmail || 'mmittal2000@gmail.com').trim().toLowerCase();
+    return String(v.email || st.email || v.realEmail || st.realEmail || '').trim().toLowerCase();
   }
 
   function isHr4Authorized910() {

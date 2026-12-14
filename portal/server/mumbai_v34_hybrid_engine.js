@@ -3512,8 +3512,8 @@ input,select,textarea{width:100%;box-sizing:border-box;padding:10px 12px;border:
   document.documentElement.setAttribute('data-theme-pref', 'LIGHT');
   document.documentElement.style.colorScheme = 'light';
   try {
-    if (window.localStorage.getItem('smyk_cache_ver') !== 'v9920') {
-      window.localStorage.setItem('smyk_cache_ver', 'v9920');
+    if (window.localStorage.getItem('smyk_cache_ver') !== 'v12133') {
+      window.localStorage.setItem('smyk_cache_ver', 'v12133');
       window.localStorage.removeItem('smyk700_offline_cache');
       if ('caches' in window) { caches.keys().then(function(ks){ ks.forEach(function(k){ caches.delete(k); }); }); }
       if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
@@ -3523,6 +3523,23 @@ input,select,textarea{width:100%;box-sizing:border-box;padding:10px 12px;border:
   } catch (_eSw) {}
 })();
 </script>
+<style id="smyk12133AuthWallStyle">
+body[data-smyk-auth-state="checking"] > :not(#smyk710AuthModal):not(#smyk700Toast),
+body[data-smyk-auth-state="unauthenticated"] > :not(#smyk710AuthModal):not(#smyk700Toast),
+body[data-smyk-auth-state="checking"] #smyk700AppleHeader,
+body[data-smyk-auth-state="checking"] #smyk700AppleOsStage,
+body[data-smyk-auth-state="unauthenticated"] #smyk700AppleHeader,
+body[data-smyk-auth-state="unauthenticated"] #smyk700AppleOsStage {
+  display: none !important;
+  visibility: hidden !important;
+}
+body[data-smyk-auth-state="checking"],
+body[data-smyk-auth-state="unauthenticated"] {
+  background: #f8fafc !important;
+  margin: 0 !important;
+  min-height: 100vh !important;
+}
+</style>
 <link rel="stylesheet" href="/portal-cdn/v260/samyak-v700-apple-os.css?v=12124&b=12124">
 <link rel="stylesheet" href="/portal-cdn/v260/samyak-v854-franchise-meritto-b2b.css?v=12124&b=12124">
 <link rel="stylesheet" href="/portal-cdn/v260/samyak-v860-accounting-nav-emi.css?v=9700&b=9998">
@@ -3541,7 +3558,7 @@ input,select,textarea{width:100%;box-sizing:border-box;padding:10px 12px;border:
   <link rel="stylesheet" href="/portal-cdn/v260/samyak-v1130-zen-focus.css?v=12126&b=12126">
 <meta name="samyak-v890-complete-bundle" content="/portal-cdn/v260/samyak-v890-complete-ux-actions-analytics-videos.js?v=12132&b=12132&z=12132">
 <meta name="samyak-v900-world-class-bundle" content="/portal-cdn/v260/samyak-v900-buddy-academy-onboarding-pulse.js?v=12126&b=12126">
-<meta name="samyak-v910-master-bundle" content="/portal-cdn/v260/samyak-v910-clean-topbar-10rows-muse-voice-gbp.js?v=12132&b=12132&r=12132">
+<meta name="samyak-v910-master-bundle" content="/portal-cdn/v260/samyak-v910-clean-topbar-10rows-muse-voice-gbp.js?v=12133&b=12133&r=12133">
 <meta name="samyak-v940-unified-bundle" content="/portal-cdn/v260/samyak-v940-unified-all-chats.js?v=9700&b=9998">
 <meta name="samyak-v950-master-bundle" content="/portal-cdn/v260/samyak-v950-governance-joy-forensics.js?v=12126&b=12126">
 <meta name="samyak-v970-unified-bundle" content="/portal-cdn/v260/samyak-v970-muse3d-clean-ui-roles.js?v=12180&b=9998&r=12180">
@@ -3577,7 +3594,7 @@ ${HEAD_ANTI_FLICKER_V532}
 <script defer src="/portal-cdn/v260/samyak-v1135-subtab-declutter-audit.js?v=11350&b=9998"></script>
 <script id="smykMumbaiHybridV34">${CLIENT_HYBRID_HEAD_JS}</script>
 </head>
-<body data-smyk-otp-fallback="all-authorized" data-v700-clean-os="1" data-v710-spatial-dock="1" data-mod-theme="HOME" data-sso-auth-url="${ssoUrl}" data-google-client-id="${escHtmlSafe(GOOGLE_OAUTH_CLIENT_ID)}">
+<body data-smyk-auth-state="checking" data-smyk-otp-fallback="all-authorized" data-v700-clean-os="1" data-v710-spatial-dock="1" data-mod-theme="HOME" data-sso-auth-url="${ssoUrl}" data-google-client-id="${escHtmlSafe(GOOGLE_OAUTH_CLIENT_ID)}">
 <header id="smyk700AppleHeader">
   <div class="smyk700-hdr-left">
     <button type="button" class="smyk700-brand-btn" onclick="if(window.navV700)window.navV700('HOME')" title="Go to Samyak One Home">
@@ -3610,7 +3627,7 @@ ${HEAD_ANTI_FLICKER_V532}
 <main id="smyk700AppleOsStage"></main>
 <!-- Samyak Unified Master v7.0.0 Instant Offline-Ready SSR Shell: Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture -->
 <script defer src="/portal-cdn/v260/samyak-v1136-pictorial-charts.js?v=11360&b=9998"></script>
-<script defer src="/portal-cdn/v260/samyak-v700-apple-os.js?v=12132&b=12132&z=12132&r=12132"></script>
+<script defer src="/portal-cdn/v260/samyak-v700-apple-os.js?v=12133&b=12133&z=12133&r=12133"></script>
 <meta name="samyak-v871-counselor-qr" content="/portal-cdn/v260/samyak-v871-counselor-razorpay-bo.js?v=9700&b=12123" />
 <meta name="samyak-v880-unified-bundle" content="/portal-cdn/v260/samyak-v880-unified-care-videos-sims.js?v=9700&b=9998" />
 <script defer src="/portal-cdn/v260/samyak-v860-accounting-nav-emi.js?v=9700&b=9998&r=10640"></script>
@@ -3621,13 +3638,13 @@ ${HEAD_ANTI_FLICKER_V532}
 <script defer src="/portal-cdn/v260/samyak-v1210-risk-shield-telemetry.min.js?v=12100&b=9998"></script>
 <script defer src="/portal-cdn/v260/samyak-v1213-reliability-kits-tasks-bento.min.js?v=12180&b=9998"></script>
 <script defer src="/portal-cdn/v260/samyak-v1219-helpdesk-tickets.js?v=12125c&b=12125c"></script>
-<script defer src="/portal-cdn/v260/samyak-v12111-subtab-isolation-polish.js?v=12129&b=12129"></script>
+<script defer src="/portal-cdn/v260/samyak-v12111-subtab-isolation-polish.js?v=12133&b=12133"></script>
 <script defer src="/portal-cdn/v260/samyak-v1214-mobile-app-camera-attendance.min.js?v=12127&b=12127"></script>
 <script defer src="/portal-cdn/v260/samyak-v1215-cert-forms-settlement-hisab.min.js?v=12150&b=9998"></script>
 <meta name="samyak-lazy-module" data-module="pulse-hrms" content="/portal-cdn/v260/samyak-v12127-pulse-hrms-cockpit.js?v=12129" />
 <meta name="samyak-lazy-module" data-module="v12128-hub" content="/portal-cdn/v260/samyak-v12128-partners-expenses-sitemap.js?v=12132" />
 <meta name="samyak-lazy-module" data-module="v12129-hub" content="/portal-cdn/v260/samyak-v12129-hr-letters-and-pagination.js?v=12132" />
-<meta name="samyak-lazy-module" data-module="v12132-cash-forms" content="/portal-cdn/v260/samyak-v12132-cash-ssot-and-3forms.js?v=12132" />
+<meta name="samyak-lazy-module" data-module="v12132-cash-forms" content="/portal-cdn/v260/samyak-v12132-cash-ssot-and-3forms.js?v=12133" />
 <meta name="samyak-lazy-module" data-module="franchise-b2b" content="/portal-cdn/v260/samyak-v854-franchise-meritto-b2b.js?v=12132&b=12132&z=12132" />
 <meta name="samyak-lazy-module" data-module="alumni" content="/portal-cdn/v260/samyak-v1180-alumni-placements-hub.js?v=12125c&b=12125c" />
 <meta name="samyak-lazy-module" data-module="voc" content="/portal-cdn/v260/samyak-v1190-student-voc-dashboard.js?v=11900&b=12122" />
@@ -3643,7 +3660,12 @@ ${HEAD_ANTI_FLICKER_V532}
 </html>`;
 
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
-    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Cache-Control', 'private, no-store, no-cache, must-revalidate');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('CDN-Cache-Control', 'no-store');
+    res.setHeader('Cloudflare-CDN-Cache-Control', 'no-store');
+    res.setHeader('Vary', 'Cookie, Authorization');
+    res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
     return res.status(200).send(fullHtml);
   });
 
@@ -3685,6 +3707,12 @@ ${HEAD_ANTI_FLICKER_V532}
       if (!fnFromBody) return res.status(400).json({ ok: false, rpcError: 'Missing fnName' });
       const args = Array.isArray(req.body?.args) ? req.body.args : [];
       const rpcResult = await executeHybridRpc(fnFromBody, args);
+      if (rpcResult && rpcResult.sessionToken && /^(portalGoogleGisLogin|verifyPortalLoginOtp)/i.test(fnFromBody)) {
+        try {
+          const p0Auth = require('./samyak_v12133_p0_emergency_engine');
+          p0Auth.setAuthSessionCookieV12133(res, req, rpcResult.sessionToken, rpcResult.email || (rpcResult.user && rpcResult.user.email) || '');
+        } catch (_eCk) {}
+      }
       return res.json({ ok: true, rpcResult });
     } catch (err) {
       return res.status(200).json({ ok: false, rpcError: err.message || 'RPC execution failed' });
@@ -3696,6 +3724,12 @@ ${HEAD_ANTI_FLICKER_V532}
       const fnName = String(req.params.fnName || '').trim();
       const args = Array.isArray(req.body?.args) ? req.body.args : [];
       const rpcResult = await executeHybridRpc(fnName, args);
+      if (rpcResult && rpcResult.sessionToken && /^(portalGoogleGisLogin|verifyPortalLoginOtp)/i.test(fnName)) {
+        try {
+          const p0Auth = require('./samyak_v12133_p0_emergency_engine');
+          p0Auth.setAuthSessionCookieV12133(res, req, rpcResult.sessionToken, rpcResult.email || (rpcResult.user && rpcResult.user.email) || '');
+        } catch (_eCk) {}
+      }
       return res.json({ ok: true, rpcResult });
     } catch (err) {
       return res.status(200).json({ ok: false, rpcError: err.message || 'RPC execution failed' });
@@ -3709,6 +3743,12 @@ ${HEAD_ANTI_FLICKER_V532}
       const fnName = String(body.fnName || '').trim();
       const args = Array.isArray(body.args) ? body.args : [];
       const rpcResult = await executeHybridRpc(fnName, args);
+      if (rpcResult && rpcResult.sessionToken && /^(portalGoogleGisLogin|verifyPortalLoginOtp)/i.test(fnName)) {
+        try {
+          const p0Auth = require('./samyak_v12133_p0_emergency_engine');
+          p0Auth.setAuthSessionCookieV12133(res, req, rpcResult.sessionToken, rpcResult.email || (rpcResult.user && rpcResult.user.email) || '');
+        } catch (_eCk) {}
+      }
       return res.json({ ok: true, rpcResult });
     } catch (err) {
       return res.status(200).json({ ok: false, rpcError: err.message || 'Bridge execution failed' });

@@ -688,11 +688,22 @@ async function ensureV735Tables(pool) {
       LIVE_STATE_V735.submittedFormsById.delete(_vfid);
     }
 
+    // v12.1.33 P0-3: Ensure confirmed Sheet sync receipt columns exist on samyak_submitted_forms_v751
+    await pool.query(`
+      ALTER TABLE IF EXISTS samyak_submitted_forms_v751 ADD COLUMN IF NOT EXISTS sheet_sync_status VARCHAR(32) DEFAULT '';
+      ALTER TABLE IF EXISTS samyak_submitted_forms_v751 ADD COLUMN IF NOT EXISTS sheet_tab VARCHAR(64) DEFAULT '';
+      ALTER TABLE IF EXISTS samyak_submitted_forms_v751 ADD COLUMN IF NOT EXISTS sheet_row_num INT DEFAULT 0;
+      ALTER TABLE IF EXISTS samyak_submitted_forms_v751 ADD COLUMN IF NOT EXISTS sheet_synced_at TIMESTAMPTZ;
+    `).catch(() => {});
+
     // Hydrate any non-probe live DB rows into LIVE_STATE_V735 on boot (with slimmed payload_json)
     const sfRes = await pool.query(`
       SELECT form_id, submitted_date, form_type, form_type_label, enrolment_id, student_or_title,
              branch, amount_rs, mode, submitted_by, settled, settlement_status, settled_by, settled_ref,
              proof_url, remarks,
+             COALESCE(sheet_sync_status, '') AS sheet_sync_status,
+             COALESCE(sheet_tab, '') AS sheet_tab,
+             COALESCE(sheet_row_num, 0) AS sheet_row_num,
              (COALESCE(payload_json, '{}'::jsonb) - 'paymentScreenshotDataUrl' - 'receiptScanDataUrl' - 'admissionFormScanDataUrl' - 'billOrSlipDataUrl' - 'completionProofDataUrl' - 'proofDataUrl' - 'screenshotDataUrl' - 'photoDataUrl') AS payload_json
         FROM samyak_submitted_forms_v751
        WHERE COALESCE(student_or_title, '') !~* '(sanity|probe|dry check|dry run|auto probe|escalate probe|scan probe)'
@@ -727,6 +738,9 @@ async function ensureV735Tables(pool) {
         settledRef: r.settled_ref || '',
         proofUrl: r.proof_url || '',
         remarks: r.remarks || '',
+        sheetSyncStatus: r.sheet_sync_status || '',
+        sheetTab: r.sheet_tab || '',
+        sheetRowNum: parseInt(r.sheet_row_num || 0, 10) || 0,
         payload: typeof v760Engine.stripInlineBase64FromPayloadV791 === 'function' ? v760Engine.stripInlineBase64FromPayloadV791(r.payload_json || {}) : (r.payload_json || {})
       });
       const pHyd = (r.payload_json && typeof r.payload_json === 'object') ? r.payload_json : {};
@@ -1204,7 +1218,7 @@ function mountV735Routes(app, getPool, v700Api) {
     if ((formType === 'NEW_ADMISSION' || formType === 'DUE_RECEIPT') && /razorpay/i.test(cleanStr(rawPayloadIn.mode || ''))) {
       const v700Sub = (typeof v700Api !== 'undefined' && v700Api) ? v700Api : getV700LazyV871();
       const subBr = cleanStr(rawPayloadIn.branch || '');
-      const canBoSub = Boolean(v700Sub && v700Sub.canViewerUseBrandOwnedRazorpayV871(viewer)) && (!subBr || Boolean(v700Sub && (typeof v700Sub.isRazorpayEligibleBranchV880 === 'function' ? v700Sub.isRazorpayEligibleBranchV880(subBr) : v700Sub.isBrandOwnedBranchV871(subBr))));
+      const canBoSub = Boolean(v700Sub && typeof v700Sub.canViewerUseBrandOwnedRazorpayV871 === 'function' ? v700Sub.canViewerUseBrandOwnedRazorpayV871(viewer) : (viewer && (viewer.canUseBrandOwnedRazorpayV871 || viewer.isCmd || viewer.isEffectiveCmd || viewer.isSubAdmin))) && (!subBr || Boolean(v700Sub && (typeof v700Sub.isRazorpayEligibleBranchV880 === 'function' ? v700Sub.isRazorpayEligibleBranchV880(subBr) : (typeof v700Sub.isBrandOwnedBranchV871 === 'function' ? v700Sub.isBrandOwnedBranchV871(subBr) : true))));
       if (!canBoSub) {
         return res.status(403).json({
           ok: false,
@@ -2548,9 +2562,24 @@ function mountV735Routes(app, getPool, v700Api) {
       hit.approvedByCmdAtIst = new Date(Date.now() + 19800000).toISOString().slice(0, 19).replace('T', ' ') + ' IST';
     }
 
+    const isPortalFinancialFormV12133 = ['CENTER_EXPENSE', 'EXPENSE', 'NEW_ADMISSION', 'DUE_RECEIPT'].includes(cleanStr(hit.formType).toUpperCase())
+      && !/^(SH1046-|EXP-[0-9]{2,5}$|EXP-2026-|NEW-[0-9]{2,5}$|DUE-[0-9]{2,5}$|FEE-[0-9]{8}-|ADM-)/i.test(cleanStr(hit.formId));
+    const hasConfirmedSheetReceiptV12133 = Boolean(
+      Number(hit.sheetRowNum || 0) > 1 ||
+      cleanStr(hit.sheetSyncStatus).toUpperCase() === 'SYNCED' ||
+      Boolean(body.forceSheetConfirmedOverride)
+    );
+
     if (action === 'REOPEN') {
       hit.settled = false;
       hit.settlementStatus = 'REOPENED_FOR_AUDIT';
+    } else if (isPortalFinancialFormV12133 && !hasConfirmedSheetReceiptV12133) {
+      // v12.1.33 P0-3: Never mark Portal expenses/fees SETTLED without a confirmed Google Sheet row receipt!
+      hit.settled = false;
+      hit.settlementStatus = 'PENDING_SHEET_SYNC';
+      hit.sheetSyncStatus = 'PENDING_SHEET_SYNC';
+      hit.settledBy = viewer.displayName || viewer.email;
+      hit.settledRef = ref;
     } else {
       hit.settled = true;
       hit.settlementStatus = action === 'APPROVE' ? 'APPROVED_AND_SETTLED' : 'SETTLED_VERIFIED';
