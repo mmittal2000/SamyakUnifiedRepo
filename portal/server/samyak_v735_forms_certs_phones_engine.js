@@ -1531,7 +1531,7 @@ function mountV735Routes(app, getPool, v700Api) {
         if (typeof global.__SAMYAK_V913_SAFE_UPSERT_PG_ADMISSION === 'function') {
           await global.__SAMYAK_V913_SAFE_UPSERT_PG_ADMISSION(pool, newTruthObj, v700Api).catch(() => {});
         }
-        // v12.1.19 P0 SSOT Atomic Write-Through: atomically updates admissions + payment_audit_log + mumbai_certificates_v34 + Admissions-2026 outbox
+        // v12.1.19 + v12.1.31 P0 SSOT Atomic Write-Through: atomically updates admissions + fee_receipts + payment_audit_log + mumbai_certificates_v34 + Admissions-2026 outbox
         await studentLedgerV12119.reconcileAndWriteThroughStudentFeeV12119(pool, {
           actionType: 'NEW_ADMISSION',
           enrolmentId,
@@ -1544,6 +1544,13 @@ function mountV735Routes(app, getPool, v700Api) {
           newTotalFeeRs: netTot,
           newPaidRs: amountRs,
           receiptRef: formId,
+          recordReceipt: amountRs > 0 ? {
+            amountRs,
+            paymentMode: mode,
+            utrNo: cleanStr(payload.utrNo || payload.utrDetails || ''),
+            hasScreenshot: Boolean(payload.paymentScreenshotDataUrl || payload.proofUrl),
+            settled: !/cash/i.test(mode)
+          } : null,
           sourceSurface: 'V735_FORMS_SUBMIT',
           actorEmail: viewer.email || 'portal',
           reason: 'New Admission Form Submission'
@@ -1566,7 +1573,7 @@ function mountV735Routes(app, getPool, v700Api) {
       }
 
       if (pool && !isSanityDryRun && !satCheck.cmdHoldOldSs) {
-        // v12.1.19 P0 SSOT Atomic Write-Through: atomically updates admissions + payment_audit_log + mumbai_certificates_v34 + Admissions-2026 outbox
+        // v12.1.19 + v12.1.31 P0 SSOT Atomic Write-Through: atomically updates admissions + fee_receipts + payment_audit_log + mumbai_certificates_v34 + Admissions-2026 outbox
         await studentLedgerV12119.reconcileAndWriteThroughStudentFeeV12119(pool, {
           actionType: 'DUE_FEE',
           enrolmentId,
@@ -1574,6 +1581,13 @@ function mountV735Routes(app, getPool, v700Api) {
           branch,
           deltaPaidRs: effectiveGrossDueRs,
           receiptRef: formId,
+          recordReceipt: effectiveGrossDueRs > 0 ? {
+            amountRs: effectiveGrossDueRs,
+            paymentMode: mode,
+            utrNo: cleanStr(payload.utrNo || payload.utrDetails || payload.utrOrReceiptNo || ''),
+            hasScreenshot: Boolean(payload.paymentScreenshotDataUrl || payload.proofUrl),
+            settled: !/cash/i.test(mode) && Boolean(cleanStr(payload.utrOrReceiptNo || payload.utrNo))
+          } : null,
           sourceSurface: 'V735_FORMS_SUBMIT',
           actorEmail: viewer.email || 'portal',
           reason: 'Due Fee Receipt Submission'

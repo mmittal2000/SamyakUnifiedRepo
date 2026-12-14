@@ -1669,10 +1669,10 @@ async function runPeriodicSheetToPortalSyncV460(pool, callUpstreamGasRpc, forceA
               SET student_name = CASE WHEN $2 <> '' THEN $2 ELSE student_name END,
                   branch = CASE WHEN $3 <> '' THEN $3 ELSE branch END,
                   course_name = CASE WHEN $4 <> '' THEN $4 ELSE course_name END,
-                  gross_booked_fee = $5,
-                  total_paid = $6
+                  gross_booked_fee = GREATEST(COALESCE(gross_booked_fee, 0), $5),
+                  total_paid = GREATEST(COALESCE(total_paid, 0), $6)
             WHERE UPPER(TRIM(enrollment_id)) = $1
-              AND (COALESCE(gross_booked_fee, -1) <> $5 OR COALESCE(total_paid, -1) <> $6)`,
+              AND (COALESCE(gross_booked_fee, -1) < $5 OR COALESCE(total_paid, -1) < $6)`,
           [a.enrolId, cleanStr(a.studentName), typeof canonicalizeSamyakBranchV490 === 'function' ? canonicalizeSamyakBranchV490(a.branch) : cleanStr(a.branch), cleanStr(a.course), Number(a.totalFees || 0), Number(a.totalPaid || 0)]
         ).catch(() => ({ rowCount: 0 }));
         updatedCount += (r.rowCount || 0);

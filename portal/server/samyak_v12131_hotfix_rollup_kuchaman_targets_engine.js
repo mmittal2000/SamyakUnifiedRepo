@@ -138,7 +138,7 @@ async function reconcileDec2026PaidFeeRollupV12131(pool, actorEmail = 'system_v1
   try {
     await ensureTablesV12131(pool);
 
-    // Step 1: Pull all non-voided, non-probe NEW / DUE submissions from samyak_submitted_forms_v751
+    // Step 1: Pull all non-voided, non-probe NEW / DUE submissions from samyak_submitted_forms_v751 (plus LIVE_STATE_V735)
     const formsRes = await pool.query(`
       SELECT
         form_id,
@@ -162,9 +162,82 @@ async function reconcileDec2026PaidFeeRollupV12131(pool, actorEmail = 'system_v1
         AND LOWER(COALESCE(payload_json->>'status', '')) NOT IN ('voided', 'cancelled', 'reversed')
       ORDER BY submitted_date DESC, form_id DESC
       LIMIT 4000
-    `).catch(() => ({ rows: [] }));
+    `).catch((e) => { report.formsQueryErr = e && e.message; return { rows: [] }; });
 
-    for (const f of (formsRes.rows || [])) {
+    const allFormRows = [...(formsRes.rows || [])];
+    // Also merge from mumbai_submitted_forms_v44 (in case a submission exists there and not in v751)
+    try {
+      const v44Res = await pool.query(`
+        SELECT
+          sub_id AS form_id,
+          SUBSTRING(COALESCE(submitted_at_ist, ''), 1, 10) AS submitted_date,
+          UPPER(TRIM(COALESCE(form_type, ''))) AS form_type,
+          UPPER(BTRIM(REGEXP_REPLACE(REGEXP_REPLACE(COALESCE(enrol_id, ''), '^ID\\s*[:\\-]?\\s*', '', 'i'), '\\s+', '', 'g'))) AS norm_eid,
+          COALESCE(enrol_id, '') AS raw_eid,
+          COALESCE(student_name, '') AS student_or_title,
+          COALESCE(branch, '') AS branch,
+          ROUND(GREATEST(0, COALESCE(amount, 0)))::BIGINT AS amount_rs,
+          COALESCE(payment_mode, 'Cash') AS mode,
+          COALESCE(submitted_by_name, submitted_by_email, '') AS submitted_by,
+          COALESCE(payload_json, '{}'::jsonb) AS payload_json
+        FROM mumbai_submitted_forms_v44
+        WHERE UPPER(TRIM(COALESCE(form_type, ''))) IN ('NEW', 'NEW_ADMISSION', 'DUE', 'DUE_RECEIPT', 'DUE_FEE')
+          AND COALESCE(amount, 0) > 0
+          AND COALESCE(enrol_id, '') ~ '^26(0[1-9]|1[0-2])-'
+          AND COALESCE(student_name, '') !~* '(sanity|probe|dry\\s*check|dry\\s*run|auto\\s*probe|dummy\\s*rcpt|automated\\s*sanity)'
+          AND LOWER(COALESCE(sync_status, '')) NOT IN ('voided', 'cancelled', 'reversed')
+        ORDER BY submitted_at_ist DESC, sub_id DESC
+        LIMIT 4000
+      `).catch(() => ({ rows: [] }));
+      const seenFids44 = new Set(allFormRows.map(x => cleanStr(x.form_id)));
+      for (const r44 of (v44Res.rows || [])) {
+        const fid44 = cleanStr(r44.form_id);
+        if (!fid44 || seenFids44.has(fid44)) continue;
+        seenFids44.add(fid44);
+        allFormRows.push(r44);
+      }
+    } catch (_e44) {}
+
+    // Also merge any in-memory submittedFormsById (LIVE_STATE_V735) not yet in formsRes
+    try {
+      const v735 = require('./samyak_v735_forms_certs_phones_engine');
+      const fMap = v735 && v735.LIVE_STATE_V735 && v735.LIVE_STATE_V735.submittedFormsById;
+      if (fMap) {
+        const seenFids = new Set(allFormRows.map(x => cleanStr(x.form_id)));
+        for (const frm of fMap.values()) {
+          const fid = cleanStr(frm.formId);
+          const ft = cleanStr(frm.formType).toUpperCase();
+          const eid = cleanStr(frm.enrolmentId).toUpperCase().replace(/\s+/g, '');
+          const amt = Math.round(numVal(frm.amountRs));
+          if (!fid || seenFids.has(fid) || amt <= 0 || !/^26(0[1-9]|1[0-2])-/.test(eid)) continue;
+          if (!['NEW_ADMISSION', 'NEW', 'DUE_RECEIPT', 'DUE', 'DUE_FEE'].includes(ft)) continue;
+          if (/(sanity|probe|dry\s*check|dry\s*run|auto\s*probe|dummy)/i.test(String(frm.studentOrTitle || ''))) continue;
+          seenFids.add(fid);
+          allFormRows.push({
+            form_id: fid,
+            submitted_date: cleanStr(frm.submittedDate || nowIstDate().toISOString().slice(0, 10)),
+            form_type: ft,
+            norm_eid: eid,
+            raw_eid: eid,
+            student_or_title: cleanStr(frm.studentOrTitle || ''),
+            branch: cleanStr(frm.branch || ''),
+            amount_rs: amt,
+            mode: cleanStr(frm.mode || 'Cash'),
+            submitted_by: cleanStr(frm.submittedBy || ''),
+            payload_json: (frm.payload && typeof frm.payload === 'object') ? frm.payload : {}
+          });
+        }
+      }
+    } catch (_e735) {}
+
+    report.scannedFormsCount = allFormRows.length;
+    report.receiptInsertErrors = [];
+
+    // Aggregate deduplicated verified form payments by normalized enrollment_id
+    const formSumByEid = new Map();
+    const seenDedupFormKey = new Set();
+
+    for (const f of allFormRows) {
       const eid = cleanStr(f.norm_eid);
       const fid = cleanStr(f.form_id);
       const amt = Number(f.amount_rs || 0);
@@ -172,13 +245,30 @@ async function reconcileDec2026PaidFeeRollupV12131(pool, actorEmail = 'system_v1
 
       const rType = f.form_type.startsWith('DUE') ? 'DUE' : 'NEW';
       const subDate = /^\d{4}-\d{2}-\d{2}/.test(cleanStr(f.submitted_date)) ? cleanStr(f.submitted_date).slice(0, 10) : nowIstDate().toISOString().slice(0, 10);
-      const br = cleanStr(f.branch) || 'RJ - Jaipur - Corporate Office';
-      const brCode = br.toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 48) || 'HO';
-      const pJson = (f.payload_json && typeof f.payload_json === 'object') ? f.payload_json : {};
-      const stuName = cleanStr(pJson.studentName || String(f.student_or_title || '').split('·')[0] || 'Student');
-      const pMode = cleanStr(f.mode || pJson.paymentMode || 'Cash');
+      const dedupKey = `${eid}|${rType}|${subDate}|${amt}`;
+      if (!seenDedupFormKey.has(dedupKey)) {
+        seenDedupFormKey.add(dedupKey);
+        formSumByEid.set(eid, (formSumByEid.get(eid) || 0) + amt);
+      }
 
-      // Check if an equivalent receipt (same receipt_no OR same enrollment+kind+date+amount) already exists
+      // Fetch REAL FK-valid branch_code & ownership_group from admissions row!
+      const admR = await pool.query(
+        `SELECT enrollment_id, branch_code, ownership_group, student_name
+           FROM admissions
+          WHERE UPPER(BTRIM(REGEXP_REPLACE(COALESCE(enrollment_id,''), '\\s+', '', 'g'))) = $1
+          LIMIT 1`,
+        [eid]
+      ).catch(() => ({ rows: [] }));
+      const admRow = admR.rows && admR.rows[0];
+      if (!admRow) continue;
+
+      const br = cleanStr(f.branch) || admRow.branch_code || 'RJ - Jaipur - Corporate Office';
+      const brCode = admRow.branch_code; // Guaranteed FK-valid against branches(branch_code)!
+      const ownGrp = admRow.ownership_group || 'Brand Owned';
+      const pJson = (f.payload_json && typeof f.payload_json === 'object') ? f.payload_json : {};
+      const stuName = cleanStr(admRow.student_name || pJson.studentName || String(f.student_or_title || '').split('·')[0] || 'Student');
+      const pMode = cleanStr(f.mode || pJson.paymentMode || 'CASH').toUpperCase();
+
       const exR = await pool.query(
         `SELECT 1 FROM fee_receipts
           WHERE UPPER(TRIM(receipt_no)) = UPPER(TRIM($1))
@@ -195,29 +285,34 @@ async function reconcileDec2026PaidFeeRollupV12131(pool, actorEmail = 'system_v1
       ).catch(() => ({ rows: [{}] }));
 
       if (!exR.rows || exR.rows.length === 0) {
-        const insR = await pool.query(
-          `INSERT INTO fee_receipts (
-             receipt_id, receipt_no, enrollment_id, branch_code, branch_label, ownership_group,
-             receipt_type, payment_mode, amount, utr_number, has_screenshot, collected_by,
-             receipt_date, submitted_date_ist, audit_status, entry_source, student_name, settled, payload_json, created_at
-           ) VALUES (
-             gen_random_uuid(), $1, $2, $3, $4, 'Brand-Owned',
-             $5, $6, $7, $8, $9, $10,
-             $11::date, $11, 'VERIFIED', 'PORTAL_V12119_CANONICAL', $12, FALSE, $13::jsonb, NOW()
-           )`,
-          [
-            fid, eid, brCode, br,
-            rType, pMode, amt, cleanStr(pJson.utrNo || pJson.txnDetails || ''),
-            Boolean(pJson.paymentScreenshotDataUrl || pJson.proofUrl),
-            cleanStr(f.submitted_by || pJson.collectedBy || 'Portal Counselor'),
-            subDate, stuName, JSON.stringify({ ...pJson, reconciledByV12131: true })
-          ]
-        ).catch(() => ({ rowCount: 0 }));
-        if (insR && insR.rowCount > 0) report.insertedReceiptsCount++;
+        try {
+          const rId = `FR-${crypto.createHash('sha1').update(`${fid}:${eid}:${amt}`).digest('hex').slice(0, 16).toUpperCase()}`;
+          const insR = await pool.query(
+            `INSERT INTO fee_receipts (
+               receipt_id, receipt_no, enrollment_id, branch_code, branch_label, ownership_group,
+               receipt_type, payment_mode, amount, utr_number, has_screenshot, collected_by,
+               receipt_date, submitted_date_ist, audit_status, entry_source, student_name, settled, payload_json, created_at
+             ) VALUES (
+               $1, $2, $3, $4, $5, $6,
+               $7, $8, $9, $10, $11, $12,
+               $13::date, $13, 'ACTIVE', 'PORTAL_V12119_CANONICAL', $14, $15, $16::jsonb, NOW()
+             ) ON CONFLICT (receipt_id) DO NOTHING`,
+            [
+              rId, fid, admRow.enrollment_id, brCode, br, ownGrp,
+              rType, pMode, amt, cleanStr(pJson.utrNo || pJson.txnDetails || ''),
+              Boolean(pJson.paymentScreenshotDataUrl || pJson.proofUrl),
+              cleanStr(f.submitted_by || pJson.collectedBy || 'Portal Counselor'),
+              subDate, stuName, !/CASH/i.test(pMode), JSON.stringify({ ...pJson, reconciledByV12131: true })
+            ]
+          );
+          if (insR && insR.rowCount > 0) report.insertedReceiptsCount++;
+        } catch (eIns) {
+          if (report.receiptInsertErrors.length < 10) report.receiptInsertErrors.push(`${eid}/${fid}: ${eIns && eIns.message}`);
+        }
       }
     }
 
-    // Step 2: Reconcile EVERY student in admissions where receipts_sum_dedup > total_paid (especially Dec-2026!)
+    // Step 2: Reconcile EVERY student in admissions where GREATEST(receipts_sum_dedup, form_paid_sum) > total_paid!
     const driftRes = await pool.query(`
       SELECT
         l.enrollment_id,
@@ -229,17 +324,23 @@ async function reconcileDec2026PaidFeeRollupV12131(pool, actorEmail = 'system_v1
         l.receipts_sum_dedup
       FROM v_canonical_student_fee_ledger l
       JOIN admissions a ON a.enrollment_id = l.enrollment_id
-      WHERE l.receipts_sum_dedup > ROUND(GREATEST(0, COALESCE(a.total_paid, 0)))::BIGINT
+      WHERE (
+        l.receipts_sum_dedup > ROUND(GREATEST(0, COALESCE(a.total_paid, 0)))::BIGINT
+        OR l.norm_enrollment_id = ANY($1::text[])
+      )
         AND UPPER(COALESCE(a.status, 'ACTIVE')) NOT IN ('CANCELLED', 'VOID', 'DROPPED')
       ORDER BY l.enrollment_id DESC
-      LIMIT 500
-    `).catch(() => ({ rows: [] }));
+      LIMIT 1000
+    `, [Array.from(formSumByEid.keys())]).catch(() => ({ rows: [] }));
 
     for (const r of (driftRes.rows || [])) {
       const prevPaid = Number(r.raw_total_paid || 0);
       const totalFee = Number(r.canonical_total_fee || 0);
       const rcptSum = Number(r.receipts_sum_dedup || 0);
-      const newPaid = Math.max(prevPaid, rcptSum);
+      const formSum = Number(formSumByEid.get(r.norm_enrollment_id) || 0);
+      const verifiedPaid = Math.max(rcptSum, formSum);
+      if (verifiedPaid <= prevPaid) continue;
+      const newPaid = verifiedPaid;
       const newBal = Math.max(0, totalFee - newPaid);
 
       await pool.query(
@@ -250,6 +351,15 @@ async function reconcileDec2026PaidFeeRollupV12131(pool, actorEmail = 'system_v1
           WHERE enrollment_id = $1`,
         [r.enrollment_id, newPaid]
       );
+
+      // Immediately update v700 in-memory cache so UI Students table reflects newPaid with 0s lag!
+      try {
+        const v700 = require('./samyak_v700_apple_os_engine');
+        if (v700 && v700.ACTIVE_TRUTH_BY_ID_V734) {
+          const hit = v700.ACTIVE_TRUTH_BY_ID_V734.get(cleanLow(r.enrollment_id));
+          if (hit) { hit.p = newPaid; hit.d = newBal; }
+        }
+      } catch (_eMemHit) {}
 
       await pool.query(
         `INSERT INTO payment_audit_log (
@@ -262,7 +372,7 @@ async function reconcileDec2026PaidFeeRollupV12131(pool, actorEmail = 'system_v1
           r.enrollment_id, r.norm_enrollment_id,
           totalFee, prevPaid, Math.max(0, totalFee - prevPaid),
           newPaid, newBal, actorEmail,
-          `v12.1.31 P0 rollup repair: receipts_sum_dedup ₹${rcptSum} > admissions.total_paid ₹${prevPaid}`
+          `v12.1.31 P0 rollup repair: verified ₹${verifiedPaid} (rcpts ₹${rcptSum}, forms ₹${formSum}) > admissions.total_paid ₹${prevPaid}`
         ]
       ).catch(() => {});
 
@@ -300,6 +410,16 @@ async function reconcileDec2026PaidFeeRollupV12131(pool, actorEmail = 'system_v1
          )
     `).catch(() => ({ rowCount: 0 }));
     report.repairedCertificatesCount = Number((certFix && certFix.rowCount) || 0);
+
+    // Step 3b: Bump cross-instance mutation epoch when any student or receipt was repaired
+    if (report.repairedStudentsCount > 0 || report.insertedReceiptsCount > 0) {
+      try {
+        const v12127 = require('./samyak_v12127_pulse_hrms_rbac_royalty_hardening_engine');
+        if (v12127 && typeof v12127.bumpMutationEpochV12127 === 'function') {
+          await v12127.bumpMutationEpochV12127(pool, actorEmail, 'v12131_rollup_reconcile').catch(() => {});
+        }
+      } catch (_eBump) {}
+    }
 
     // Step 4: Inspect 2612-22510 Khemraj Jangid post-repair
     const khRes = await pool.query(
