@@ -36,7 +36,7 @@ const ACCOUNTS_RAZORPAY_EDITOR_EMAILS = new Set([
 
 const DEFAULT_RAZORPAY_SETTINGS_V12130 = Object.freeze({
   razorpay_pay_url: 'https://rzp.io/l/Samyak',
-  razorpay_pay_label: 'Pay Online',
+  razorpay_pay_label: 'Pay',
   razorpay_pay_enabled: true,
   entity: 'Samyak IT Solutions Pvt Ltd'
 });
@@ -425,9 +425,10 @@ async function ensureTablesV12130(pool) {
       INSERT INTO portal_settings (setting_key, setting_value, updated_by)
       VALUES
         ('razorpay_pay_url', 'https://rzp.io/l/Samyak', 'seed_v12130'),
-        ('razorpay_pay_label', 'Pay Online', 'seed_v12130'),
+        ('razorpay_pay_label', 'Pay', 'seed_v12130'),
         ('razorpay_pay_enabled', 'true', 'seed_v12130')
       ON CONFLICT (setting_key) DO NOTHING;
+      UPDATE portal_settings SET setting_value = 'Pay', updated_by = 'v12.1.37-declutter', updated_at = NOW() WHERE setting_key = 'razorpay_pay_label' AND setting_value = 'Pay Online';
     `);
     _ddlEnsuredV12130 = true;
   } catch (err) {

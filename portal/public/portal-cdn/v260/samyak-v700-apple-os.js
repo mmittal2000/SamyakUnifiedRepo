@@ -1075,11 +1075,11 @@
           const showRakeshVidBtn = Boolean(
             curEmR === 'rklodi95@gmail.com' ||
             curEmR === 'hr@samyakinfotech.com' ||
-            (viewer && (viewer.isEffectiveCmd || viewer.isCmd))
+            (viewer && viewer.isHr)
           );
           const rzpCfg = window.__SMYK_RAZORPAY_CFG_V12130 || {
             razorpay_pay_url: 'https://rzp.io/l/Samyak',
-            razorpay_pay_label: 'Pay Online',
+            razorpay_pay_label: 'Pay',
             razorpay_pay_enabled: true,
             canEdit: Boolean(
               (viewer && (viewer.isEffectiveCmd || viewer.isCmd)) ||
@@ -1105,7 +1105,7 @@
                 if (aEl) {
                   aEl.href = d.razorpay_pay_url || 'https://rzp.io/l/Samyak';
                   const lblSpan = aEl.querySelector('.smyk12130-pay-lbl');
-                  if (lblSpan) lblSpan.textContent = d.razorpay_pay_label || 'Pay Online';
+                  if (lblSpan) lblSpan.textContent = (d.razorpay_pay_label && d.razorpay_pay_label !== 'Pay Online') ? d.razorpay_pay_label : 'Pay';
                 }
               }
             }).catch(() => {});
@@ -1163,7 +1163,7 @@
           }
           return `
             <span id="smyk12130PayOnlineWrap" data-v12130-pay-online="1" style="display:${rzpCfg.razorpay_pay_enabled !== false ? 'inline-flex' : 'none'};align-items:center;gap:2px;background:linear-gradient(135deg,#0f766e,#0d9488);border-radius:999px;padding:2px 4px 2px 8px;color:#fff;font-size:11.5px;font-weight:800;white-space:nowrap;">
-              <a id="smyk12130PayOnlineBtn" href="${esc(rzpCfg.razorpay_pay_url || 'https://rzp.io/l/Samyak')}" target="_blank" rel="noopener noreferrer" style="color:#fff;text-decoration:none;display:inline-flex;align-items:center;gap:4px;" title="Samyak IT Solutions Pvt Ltd — Official Razorpay Payment Link"><span>💳</span><span class="smyk12130-pay-lbl">${esc(rzpCfg.razorpay_pay_label || 'Pay Online')}</span></a>
+              <a id="smyk12130PayOnlineBtn" href="${esc(rzpCfg.razorpay_pay_url || 'https://rzp.io/l/Samyak')}" target="_blank" rel="noopener noreferrer" onclick="if(window.openPayCheckoutV12137){event.preventDefault();window.openPayCheckoutV12137(event);}" style="color:#fff;text-decoration:none;display:inline-flex;align-items:center;gap:4px;" title="Samyak IT Solutions Pvt Ltd — Pay via Razorpay (or Other Mode)"><span>💳</span><span class="smyk12130-pay-lbl">${esc((rzpCfg.razorpay_pay_label && rzpCfg.razorpay_pay_label !== 'Pay Online') ? rzpCfg.razorpay_pay_label : 'Pay')}</span></a>
               <button type="button" id="smyk12130PayCopyBtn" onclick="window.copyRazorpayPayLinkV12130(event)" title="Copy Razorpay Link for WhatsApp" aria-label="Copy Razorpay Link" style="background:rgba(255,255,255,0.2);border:none;color:#fff;border-radius:999px;padding:2px 5px;cursor:pointer;font-size:10.5px;">📋</button>
               ${canEditRzp ? `<button type="button" id="smyk12130PayEditBtn" onclick="window.editRazorpayPayConfigV12130(event)" title="Edit Pvt Ltd Razorpay Link (CMD &amp; Accounts Only)" aria-label="Edit Razorpay Link" style="background:rgba(255,255,255,0.2);border:none;color:#fff;border-radius:999px;padding:2px 5px;cursor:pointer;font-size:10.5px;">⚙️</button>` : ''}
             </span>

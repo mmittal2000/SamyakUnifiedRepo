@@ -685,6 +685,42 @@ function buildKanhaLiveSystemInstructionV12121(flags, viewer) {
   return applyFullKanhaPrivacyFirewallV12121(lines.join('\n'), flags);
 }
 
+async function buildLiveBrainContextV12137(pool, viewer, qObj, flags) {
+  const em = cleanLow((viewer && (viewer.realEmail || viewer.email)) || (flags && flags.email) || '');
+  const tab = cleanStr((qObj && (qObj.tab || qObj.activeTab)) || '').slice(0, 40);
+  const subTab = cleanStr((qObj && qObj.subTab) || '').slice(0, 40);
+  const brs = (viewer && Array.isArray(viewer.allowedBranches)) ? viewer.allowedBranches : [];
+  const isCounselor = Boolean(viewer && !viewer.canViewAllBranches && brs.length >= 1 && brs.length <= 2 && /counsel|branch/i.test(cleanStr(viewer.role)));
+  const lines = [
+    'LIVE CONTEXT (v12.1.37 Unified Samyak Brain — use it, never read it out verbatim):',
+    `- Role: ${cleanStr((viewer && viewer.role) || 'Staff')}; branches in scope: ${brs.length ? brs.slice(0, 2).join(', ') : (viewer && viewer.canViewAllBranches ? 'network-wide' : 'n/a')}.`,
+    `- Active Portal page right now: ${tab || 'HOME'}${subTab ? ' › ' + subTab : ''}.`,
+    '- 18 Operational Forms are available (New Admission, Due Fee, Expense, Cash Settlement, Certificate, Brand/Govt Exam, Data/Fee Correction, Branch/Batch Transfer, Student Loan/NBFC, Trainer Request, Staff Onboarding, Hiring, Custodian Debit, Leave, Ticket, Asset, Voucher, Feedback). Use open_form for any of them.',
+    '- Phones: Students 9.105.106.105 only; Franchise 74138.50777 / 74138.10777 only. Never offer demos — offer Expert Career Counselling or a Technical Team Consultation.'
+  ];
+  if (pool && em) {
+    const todayYmd = new Date(Date.now() + 19800000).toISOString().slice(0, 10);
+    const t = await pool.query(
+      `SELECT COUNT(*) FILTER (WHERE UPPER(status) <> 'DONE')::int AS open_cnt,
+              COUNT(*) FILTER (WHERE UPPER(status) <> 'DONE' AND due_date < $2)::int AS overdue_cnt,
+              COUNT(*) FILTER (WHERE UPPER(status) = 'DONE' AND (completed_at AT TIME ZONE 'Asia/Kolkata')::date::text = $2)::int AS done_today
+         FROM samyak_v1213_tasks WHERE LOWER(owner_email) = $1`, [em, todayYmd]
+    ).catch(() => ({ rows: [] }));
+    const tr = (t.rows && t.rows[0]) || {};
+    lines.push(`- Live tasks for this user: ${Number(tr.open_cnt || 0)} open (${Number(tr.overdue_cnt || 0)} overdue), ${Number(tr.done_today || 0)} completed today.`);
+    if (isCounselor) {
+      const brKeys = brs.slice(0, 2).map(b => cleanStr(b).toUpperCase().replace(/\s*-\s*/g, '_').replace(/[^A-Z0-9]+/g, '_'));
+      const d = await pool.query(
+        `SELECT COUNT(*)::int AS n, COALESCE(SUM(balance_due),0)::bigint AS rs FROM admissions WHERE status = 'ACTIVE' AND balance_due > 0 AND UPPER(branch_code) = ANY($1::text[])`, [brKeys]
+      ).catch(() => ({ rows: [] }));
+      const dr = (d.rows && d.rows[0]) || {};
+      lines.push(`- Branch dues in scope: ${Number(dr.n || 0)} students with pending fees.`);
+      lines.push('- Counselor playbook (mined from 38 Meritto patterns): quoting the exact fee early converts ~4.4x better; securing a center visit converts ~6.7x better. Nudge toward a visit + clear fee quote.');
+    }
+  }
+  return lines.join('\n');
+}
+
 function computePcm16RmsBase64(pcmBase64) {
   try {
     const buf = Buffer.from(pcmBase64, 'base64');
@@ -752,7 +788,12 @@ function attachKanhaLiveWebSocketV12121(httpServer, deps = {}) {
       }
     };
 
-    const sysPrompt = buildKanhaLiveSystemInstructionV12121(flags, viewer);
+    let sysPrompt = buildKanhaLiveSystemInstructionV12121(flags, viewer);
+    // v12.1.37 Unified Brain: append live page + live PG context so Kanha shares the Domain AI's real-time view
+    try {
+      const liveCtx = await buildLiveBrainContextV12137(typeof deps.getPool === 'function' ? deps.getPool() : null, viewer, qObj, flags);
+      if (liveCtx) sysPrompt = applyFullKanhaPrivacyFirewallV12121(`${sysPrompt}\n${liveCtx}`, flags);
+    } catch (_eCtx) {}
     const apiKey = cleanStr(process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '');
     const projId = cleanStr(process.env.GOOGLE_CLOUD_PROJECT || process.env.GCLOUD_PROJECT || 'samyak-one-portal');
     let upstreamWs = null;

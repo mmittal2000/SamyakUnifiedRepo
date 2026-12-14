@@ -137,6 +137,8 @@ const samyakV12132AdminReceipt = require('./samyak_v12132_admin_peaceful_receipt
 const samyakV12133P0 = require('./samyak_v12133_p0_emergency_engine');
 const samyakV12135Night = require('./samyak_v12135_night_build_master_engine');
 const samyakV12136TruthLock = require('./samyak_v12136_global_truth_lock_engine');
+const samyakV12137ZeroHold = require('./samyak_v12137_zero_hold_form_lock_engine');
+const samyakV12137Platform = require('./samyak_v12137_platform_engine');
 const samyakV12116CapstoneOs = require('./samyak_v12116_capstone_os_engine');
 const samyakV1218SsotSync = require('./samyak_v1218_canonical_ssot_sync_engine');
 const samyakV1218GrowthTasks = require('./samyak_v1218_growth_tasks_indexnow_engine');
@@ -177,9 +179,18 @@ app.set('trust proxy', 1);
 mountSamyakV891LiveSplitHealer(app);
 app.disable('x-powered-by');
 app.use(samyakV12133P0.createAuthAndCacheIsolationMiddlewareV12133());
+app.use(samyakV12137Platform.createSessionAndCurfewMiddlewareV12137({ getPool: () => pool, samyakV700 }));
 crestFaviconsV651.mountCrestFaviconRoutesV651(app);
 samyakV990.mountV990PreHostSubdomainRouter(app);
 app.use(cleanCoreV670.createCleanCoreStaticMiddlewareV670(require('path').join(__dirname, '..', 'public')));
+// v12.1.37: versioned Kanha/Radha clips & gift art are immutable (faststart MP4s, instant frame-1 from CDN/browser cache)
+app.use('/assets/kanha', (req, res, next) => {
+  if ((req.method === 'GET' || req.method === 'HEAD') && req.query && req.query.v) {
+    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    res.setHeader('CDN-Cache-Control', 'public, max-age=31536000, immutable');
+  }
+  next();
+});
 // [v10.6.0 Speed Pass] Fast Brotli-q4 compression for JSON APIs (>=2KB) when client supports `br`, with gzip fallback
 app.use((req, res, next) => {
   const ae = String(req.headers['accept-encoding'] || '').toLowerCase();
@@ -262,6 +273,9 @@ app.use(cors({
 }));
 app.use(express.json({ limit: '45mb', verify: (req, _res, buf) => { if (buf && buf.length) req.rawBody = Buffer.from(buf); } }));
 app.use(samyakV12133P0.createPdfAutoSanitizeMiddlewareV12133());
+app.use(samyakV12137ZeroHold.createZeroHoldSubmitGuardMiddlewareV12137(() => pool));
+samyakV12137ZeroHold.registerV12137ZeroHoldRoutes(app, { getPool: () => pool });
+samyakV12137Platform.mountV12137PlatformRoutes(app, { getPool: () => pool, samyakV700, samyakV693: razorpayAutoFeeV693 });
 app.use(samyakV1160Ledger.createFinancialNoStoreMiddlewareV1160());
 samyakV12133P0.mountSamyakV12133P0EmergencyRoutes(app, { getPool: () => pool, samyakV700, samyakV735, samyakV800 });
 samyakV12135Night.mountSamyakV12135NightBuildRoutes(app, { getPool: () => pool, samyakV700, samyakV12133P0 });
@@ -987,7 +1001,7 @@ app.use(mumbaiV34.router);
 app.use(express.static(path.join(__dirname, '..', 'public'), {
   etag: true,
   setHeaders: (res, filePath) => {
-    if (/[\\/]portal-cdn[\\/]/i.test(filePath) && !/(\.html|sw\.js)$/i.test(filePath)) {
+    if ((/[\\/]portal-cdn[\\/]/i.test(filePath) && !/(\.html|sw\.js)$/i.test(filePath)) || /[\\/]assets[\\/]kanha[\\/].+\.(mp4|png|jpg|webp)$/i.test(filePath)) {
       res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
       res.setHeader('CDN-Cache-Control', 'public, max-age=31536000, immutable');
       res.setHeader('Cloudflare-CDN-Cache-Control', 'public, max-age=31536000, immutable');

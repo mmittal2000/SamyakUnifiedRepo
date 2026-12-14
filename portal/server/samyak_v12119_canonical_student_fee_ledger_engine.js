@@ -1038,12 +1038,60 @@ function mountV12119CanonicalStudentFeeLedgerRoutes(app, deps = {}) {
       return res.status(200).json(Object.assign({}, _parityCacheV12123.report, { cacheHit: true }));
     }
     const pool = getPool();
-    const report = await computeStudentFeeParityReportV12119(pool);
+    // v12.1.37: never 500 on cold containers — persist last-good report in PG (cross-instance SSOT) and
+    // serve it transparently (staleSnapshot flag) if the heavy view query hits the 6.5s pool fast-guard.
+    let report = null;
+    try {
+      report = await computeStudentFeeParityReportV12119(pool);
+    } catch (eParity) {
+      report = { ok: false, error: cleanStr(eParity && eParity.message) };
+    }
     if (report && report.ok) {
       _parityCacheV12123 = { ts: Date.now(), report };
+      if (pool && typeof pool.query === 'function') {
+        pool.query(
+          `INSERT INTO samyak_v12137_parity_snapshots (snapshot_id, report_json, computed_at) VALUES ('student_fee_parity', $1::jsonb, NOW())
+           ON CONFLICT (snapshot_id) DO UPDATE SET report_json = EXCLUDED.report_json, computed_at = NOW()`,
+          [JSON.stringify(report)]
+        ).catch(() => {});
+      }
+      return res.status(200).json(report);
     }
-    return res.status(200).json(report);
+    if (pool && typeof pool.query === 'function') {
+      const snap = await pool.query(
+        `SELECT report_json, EXTRACT(EPOCH FROM (NOW() - computed_at))::int AS age_sec FROM samyak_v12137_parity_snapshots WHERE snapshot_id = 'student_fee_parity'`
+      ).catch(() => ({ rows: [] }));
+      const row = snap.rows && snap.rows[0];
+      if (row && row.report_json && Number(row.age_sec) <= 1800) {
+        return res.status(200).json(Object.assign({}, row.report_json, { staleSnapshot: true, snapshotAgeSec: Number(row.age_sec), liveError: report && report.error }));
+      }
+    }
+    res.setHeader('Retry-After', '10');
+    return res.status(503).json({ ok: false, code: 'PARITY_WARMING_UP', error: (report && report.error) || 'Parity report is warming up, retry shortly.' });
   });
+
+  // v12.1.37 Boot warm-up: prime PG buffers + persist a fresh snapshot shortly after container start
+  if (process.env.DISABLE_BG_WORKERS !== '1' && process.env.NODE_ENV !== 'test') {
+    const warmV12137 = async (attempt) => {
+      const pool = getPool();
+      if (!pool || typeof pool.query !== 'function') return;
+      await pool.query(`CREATE TABLE IF NOT EXISTS samyak_v12137_parity_snapshots (snapshot_id VARCHAR(60) PRIMARY KEY, report_json JSONB NOT NULL, computed_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`).catch(() => {});
+      try {
+        const rep = await computeStudentFeeParityReportV12119(pool);
+        if (rep && rep.ok) {
+          _parityCacheV12123 = { ts: Date.now(), report: rep };
+          await pool.query(
+            `INSERT INTO samyak_v12137_parity_snapshots (snapshot_id, report_json, computed_at) VALUES ('student_fee_parity', $1::jsonb, NOW())
+             ON CONFLICT (snapshot_id) DO UPDATE SET report_json = EXCLUDED.report_json, computed_at = NOW()`,
+            [JSON.stringify(rep)]
+          ).catch(() => {});
+          return;
+        }
+      } catch (_eWarm) {}
+      if (attempt < 4) setTimeout(() => warmV12137(attempt + 1), 12000).unref();
+    };
+    setTimeout(() => warmV12137(1), 20000).unref();
+  }
 
   // Canonical single-student fee ledger lookup (normalized ID + RBAC branch check)
   app.get('/api/v12119/student-fee-ledger/:enrolmentId', async (req, res) => {

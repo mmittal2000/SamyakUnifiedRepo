@@ -491,7 +491,12 @@
       ]);
       const rs = (rcptRes && rcptRes.settings) || {};
       const rz = rzpRes || {};
+      setTimeout(function () {
+        var pcHost = document.getElementById('smyk12137PlatformControls');
+        if (pcHost && typeof window.renderPlatformControlsV12137 === 'function') window.renderPlatformControlsV12137(pcHost);
+      }, 0);
       subHost.innerHTML = `
+        <div id="smyk12137PlatformControls" data-v12137-platform-controls="1"></div>
         <div class="card700" style="padding:16px;margin-bottom:12px;">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
             <div>
@@ -506,7 +511,7 @@
               <div style="font-size:12px;color:#475569;">Digital Fee Receipt generation and verification are paused by CMD.</div>
             </div>
             <div style="padding:12px;border:1px solid #cbd5e1;border-radius:12px;background:#f8fafc;">
-              <div style="font-weight:900;font-size:13px;margin-bottom:8px;">💳 Pvt Ltd Razorpay "Pay Online" Link Config</div>
+              <div style="font-weight:900;font-size:13px;margin-bottom:8px;">💳 Pvt Ltd Razorpay "Pay" Link Config</div>
               <div style="font-size:12px;color:#334155;margin-bottom:8px;">Current URL: <code>${esc(rz.razorpay_pay_url || 'https://rzp.io/l/Samyak')}</code> · Label: <strong>${esc(rz.razorpay_pay_label || 'Pay Online')}</strong></div>
               <button type="button" class="btn700 btn700-emerald" style="font-size:11.5px;" onclick="if(window.editRazorpayPayConfigV12130)window.editRazorpayPayConfigV12130(event)">⚙️ Edit Pay Online URL / Label</button>
             </div>

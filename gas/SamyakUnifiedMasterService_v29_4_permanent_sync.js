@@ -10432,6 +10432,22 @@ return { ok: false, error: 'Unauthorized bridgeKey for sub-RPC' };
 var a = Array.isArray(subArgs) ? subArgs : [];
 var arg1 = a.length > 1 ? a[1] : (a.length === 1 && typeof a[0] === 'object' ? a[0] : {});
 switch (subFnName) {
+case 'writeStudentSheetDashTelemetryV12137':
+var dashP = arg1 || {};
+var dashRows = Array.isArray(dashP.rows) ? dashP.rows.slice(0, 24) : [];
+if (!dashRows.length) return { ok: false, error: 'No telemetry rows' };
+var dashSh = SpreadsheetApp.openById('1uq7opKw-JjoK9us7ucRD4d5N4OSJv4iHDvTjv6FY-Q0').getSheetByName('Dash');
+if (!dashSh) return { ok: false, error: 'Dash tab missing' };
+var dashVals = dashRows.map(function(r) { return [String((r && r[0]) || '').slice(0, 80), (r && r[1] !== undefined && r[1] !== null) ? r[1] : '']; });
+dashSh.getRange(1, 9, dashVals.length, 2).setValues(dashVals);
+return { ok: true, written: dashVals.length, range: 'Dash!I1:J' + dashVals.length };
+case 'sendFormEscalationAlertV12137':
+var escP = arg1 || {};
+var escTo = String(escP.to || '').split(',').map(function(x) { return String(x || '').trim().toLowerCase(); }).filter(function(x) { return /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/.test(x); }).slice(0, 8).join(',');
+if (!escTo) return { ok: false, sent: false, error: 'No valid recipients' };
+if (typeof safeCompliantSendMailV142_ !== 'function') return { ok: false, sent: false, error: 'Mail gateway unavailable' };
+var escRes = safeCompliantSendMailV142_({ to: escTo, subject: String(escP.subject || 'Samyak One Portal - Form Needs Review').slice(0, 180), body: String(escP.body || '').slice(0, 8000), htmlBody: String(escP.htmlBody || '').slice(0, 20000), category: 'FOUNDER_ALERT', contextLabel: 'Form Escalation V12137', name: 'Samyak One Portal' });
+return { ok: Boolean(escRes && escRes.sent), sent: Boolean(escRes && escRes.sent), gateway: escRes && escRes.gateway, reason: escRes && escRes.reason };
 case 'getFullSheetRupeeParityAuditV318':
 return getFullSheetRupeeParityAuditV318(bridgeKey);
 case 'auditLiveNewTabAndHisabStructureV324':

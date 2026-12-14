@@ -2363,6 +2363,20 @@ function mountV735Routes(app, getPool, v700Api) {
     let all = (canonicalFormsListV12136 || [])
       .filter(f => f && !_voidSet735.has(cleanStr(f.formId).toUpperCase()) && !/^SH1046-/i.test(cleanStr(f.formId)) && truthLockV12136.isActiveNonVoidStatusV12136(f.settlementStatus))
       .map(enrichFormAttributionV997);
+    // v12.1.37: amber date-mismatch verification badge for Accounts / Audit (receipt/payment date vs submission date > 1 day)
+    const canSeeDateBadgeV12137 = Boolean(viewer && (viewer.isAccounts || viewer.isAudit || viewer.isCmd || viewer.isEffectiveCmd || viewer.isSubAdmin));
+    all = all.map(f => {
+      const p = (f && f.payload && typeof f.payload === 'object') ? f.payload : {};
+      const rawPay = cleanStr(p.paymentAtIst || p.receiptDate || p.paymentDate || p.txnDate || '').slice(0, 10);
+      const sub = normalizeSubmittedDateYmdV735(f.submittedDate);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(rawPay) || !/^\d{4}-\d{2}-\d{2}$/.test(sub)) return f;
+      const diffDays = Math.round(Math.abs(Date.parse(sub + 'T00:00:00Z') - Date.parse(rawPay + 'T00:00:00Z')) / 86400000);
+      if (diffDays <= 1) return f;
+      return Object.assign({}, f, {
+        dateMismatchV12137: { receiptDate: rawPay, submittedDate: sub, days: diffDays },
+        formTypeLabel: canSeeDateBadgeV12137 ? `${cleanStr(f.formTypeLabel || f.formType)} \u00b7 \u26a0\ufe0f Receipt date ${diffDays}d off` : f.formTypeLabel
+      });
+    });
 
     // Students!R124: Merge v760 corrections queue entries so ALL correction forms appear under Submitted Forms -> Corrections!
     if (v760Engine && v760Engine.STATE_V760 && v760Engine.STATE_V760.correctionsById) {

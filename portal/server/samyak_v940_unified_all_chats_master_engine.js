@@ -1266,12 +1266,25 @@ const FORENSIC_STATE_V940 = {
   resolvedIncidentIds: new Map(),
   usedPaymentUtrsByOwner: new Map()
 };
+const V23_CATALOG_EXACT_KEYS_V12137 = (() => {
+  const m = new Map();
+  try {
+    const g = require('./seed_v12137_gas_canonical_courses.json');
+    for (const c of (g.courses || [])) if (c && c.name) m.set(cleanLow(c.name).replace(/[^a-z0-9]+/g, ''), c.name);
+  } catch (_e) {}
+  return m;
+})();
 
 function canonicalizeSingleOfficialCourseV940(rawCourse) {
   const s = cleanStr(rawCourse);
   if (!s) return { ok: false, isBannedCategory: false, officialCourse: '', reason: 'Course name is required.' };
   const low = s.toLowerCase();
   const nk = low.replace(/[^a-z0-9]+/g, '');
+  // v12.1.37: exact v23 catalog course names (e.g. "Digital Marketing, SEO & Meta/Google Ads") are REAL courses even
+  // when an old category header shared the same text — accept them before the banned-header check.
+  if (V23_CATALOG_EXACT_KEYS_V12137.has(nk)) {
+    return { ok: true, isBannedCategory: false, officialCourse: V23_CATALOG_EXACT_KEYS_V12137.get(nk) };
+  }
   if (BANNED_COURSE_CATEGORY_SET_V940.has(nk)) {
     // Reject category headers & dual marketing titles when explicitly submitted as a course!
     return {

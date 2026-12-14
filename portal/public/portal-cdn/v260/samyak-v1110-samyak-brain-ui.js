@@ -275,6 +275,9 @@
       hdr.parentNode.insertBefore(bar, hdr.nextSibling);
     }
     const youPct = Math.max(0, Math.min(100, Math.round(Number(bench.userScorePct || 0))));
+    if (typeof window.paintBansuriV12137 === 'function') {
+      try { window.paintBansuriV12137(bar, bench); return; } catch (_eV12137) {}
+    }
     const greenPct = Math.max(50, Math.min(100, Math.round(Number(bench.greenTargetPct || 80))));
     const isGreen = youPct >= greenPct;
     const clampedYouLeft = Math.max(3, Math.min(97, youPct));

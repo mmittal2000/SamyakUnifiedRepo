@@ -2487,6 +2487,8 @@ function getRoyaltyAutoCreditsMapV693() {
 module.exports = {
   SANITY_DRYRUN_WEBHOOK_SECRET,
   PUBLIC_WEBHOOK_URL,
+  resolveActiveRazorpayConfigV693,
+  callRazorpayRestApiV693,
   ensureRazorpayAutoFeeTablesV693,
   verifyPaymentProofTokenV693,
   mintPaymentProofTokenV693,

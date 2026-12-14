@@ -6,6 +6,7 @@
 const fs = require('fs');
 const path = require('path');
 const truthLockV12136 = require('./samyak_v12136_global_truth_lock_engine');
+const zeroHoldV12137 = require('./samyak_v12137_zero_hold_form_lock_engine');
 function _getV700SafeV1012() { try { return require('./samyak_v700_apple_os_engine'); } catch (_e) { return null; } }
 function _getV735SafeV1012() { try { return require('./samyak_v735_forms_certs_phones_engine'); } catch (_e) { return null; } }
 
@@ -817,6 +818,7 @@ async function enqueueFormToSheetsOutboxV800(pool, formRow, viewer = {}) {
   if (!formRow || !formRow.formId) return null;
   if (formRow.payload && formRow.payload.sanityDryRun) return null;
   const truthLockV12136 = require('./samyak_v12136_global_truth_lock_engine');
+const zeroHoldV12137 = require('./samyak_v12137_zero_hold_form_lock_engine');
   // v12.1.36 Hard Sheet-Echo Guard: NEVER enqueue Sheet-imported echo rows (`SH1046-*`, `EXP-NNN`, `NEW-NNN`, `DUE-NNN`, `ADM-*`) back to Sheets!
   if (truthLockV12136.isSheetImportedEchoIdV12136(formRow.formId)) {
     truthLockV12136.STATE_V12136.telemetry.echoGuardBlocked++;
@@ -2444,6 +2446,7 @@ async function runScheduledSheetsOutboxSweepV800(pool, { maxBatch = 4, allowUpst
             existingReceiptUrl: resolvedReceiptUrl,
             existingFormUrl: resolvedFormUrl,
             portalVerifiedOutboxV12136: true,
+            portalOfficialCourseVerifiedV12137: zeroHoldV12137.isOfficialCourseV12137(p.course) ? true : undefined,
             proofBase64: '',
             proofMime: '',
             proofName: '',
@@ -2542,8 +2545,26 @@ async function runScheduledSheetsOutboxSweepV800(pool, { maxBatch = 4, allowUpst
               await markItemSynced(it, 'ALREADY_IN_FEES_SHEET_VERIFIED', confirmedRowDup, true);
             } else {
               const outErrStr = cleanStr((out && out.error) || 'RECON_BATCH_UNMATCHED');
-              const isPermanentStaffInputHold = /belongs to .* not .* Please click Find Student|select a valid Course Name from the standard Samyak course list/i.test(outErrStr);
-              await markItemRetry(it, outErrStr, isPermanentStaffInputHold ? 'VALIDATION_HOLD_STAFF_ACTION' : undefined);
+              // v12.1.37 STRICT ZERO-HOLD: never park entries in a hold bucket — auto-resolve deterministically
+              // (unique PG student match / official course verification) and retry immediately; only if
+              // genuinely unresolvable, escalate by email and keep visible in normal retry (never hidden).
+              if (/belongs to .* not .*Find Student|valid Course Name/i.test(outErrStr)) {
+                const zhRes = await zeroHoldV12137.autoResolveOutboxValidationV12137(pool, it, outErrStr).catch(() => ({ resolved: false }));
+                if (zhRes && zhRes.resolved) {
+                  it.syncStatus = 'QUEUED';
+                  it.attempts = 0;
+                  it.lastError = '';
+                  it.nextRetryAtMs = 0;
+                  if (pool) {
+                    await pool.query(
+                      `UPDATE samyak_sheets_sync_outbox_v800 SET enrolment_id=$2, normalized_payload_json=$3::jsonb, sync_status='QUEUED', attempts=0, last_error='', updated_at=NOW() WHERE sync_id=$1`,
+                      [it.syncId, cleanStr(it.enrolmentId), JSON.stringify(it.normalizedPayload || {})]
+                    ).catch(() => {});
+                  }
+                  continue;
+                }
+              }
+              await markItemRetry(it, outErrStr);
             }
           }
         } catch (eBatch) {

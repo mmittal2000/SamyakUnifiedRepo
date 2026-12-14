@@ -3636,10 +3636,15 @@ function mountV700Routes(app, getPool) {
     const q = (req && req.query) || {};
     const b = (req && req.body) || {};
     const h = (req && req.headers) || {};
-    const realEm = cleanLow(
-      q.realEmail || b.realEmail || h['x-samyak-real-user'] ||
-      q.email || b.email || h['x-samyak-user'] || ''
-    );
+    // v12.1.37: identity for View As comes ONLY from the cryptographically verified `samyak_sid` cookie
+    // (or a trusted non-browser origin-key probe) — client-supplied realEmail/x-samyak-real-user headers are never trusted.
+    let realEm = cleanLow((req && req.samyakVerifiedEmail) || '');
+    if (!realEm) {
+      const cfSec = cleanStr(process.env.CF_ORIGIN_SECRET || '');
+      const probeKey = cleanStr(h['x-samyak-origin-key'] || '');
+      const isProbe = Boolean(cfSec && probeKey === cfSec && !h['sec-fetch-mode'] && !h['sec-fetch-site']);
+      if (isProbe) realEm = cleanLow(q.realEmail || b.realEmail || h['x-samyak-real-user'] || q.email || b.email || h['x-samyak-user'] || '');
+    }
     const isStrictCmd = realEm === 'mmittal2000@gmail.com';
     const userListDir = Array.isArray(seedAccessV445.users) ? seedAccessV445.users : [];
     const matchedReal = resolveEffectiveUserRecordV1053(userListDir, realEm);
@@ -3654,8 +3659,24 @@ function mountV700Routes(app, getPool) {
       realEmail: realEm,
       isStrictCmd,
       isRealAdmin,
-      canUseViewAs: Boolean(isStrictCmd || isRealAdmin)
+      isPartnerBranchViewAsOnly: Boolean(!isStrictCmd && !isRealAdmin && samyakV890.PARTNER_ONLY_VIEW_AS_EMAILS_V890.has(realEm)),
+      canUseViewAs: Boolean(isStrictCmd || isRealAdmin || (!isStrictCmd && samyakV890.PARTNER_ONLY_VIEW_AS_EMAILS_V890.has(realEm)))
     };
+  }
+
+  // v12.1.37 (P19): Girish & Priyanka may View As ONLY Partner-branch logins (never CMD/Admin/HR/Accounts/Brand-Owned).
+  function isPartnerBranchTargetV12137(targetEmail, viewAsRole) {
+    const userListPb = Array.isArray(seedAccessV445.users) ? seedAccessV445.users : [];
+    const em = cleanLow(targetEmail);
+    if (!em || CMD_EMAILS_V700.has(em) || SUBADMIN_EMAILS_V700.has(em) || samyakV890.BRANCH_ONLY_VIEW_AS_EMAILS_V890.has(em)) return false;
+    const rec = resolveEffectiveUserRecordV1053(userListPb, em);
+    if (!rec) return false;
+    const roleLow = cleanLow(rec.role || '');
+    if (/(cmd|superadmin|admin|hr|accounts|audit|director|head\s*office|franchise\s*team)/i.test(roleLow)) return false;
+    if (viewAsRole && !/^(partner|branch|counselor|branch-manager)$/i.test(cleanLow(viewAsRole))) return false;
+    const brs = normalizeMultiAllowedBranchesV1053(rec.allowedBranches || rec.branches || []);
+    if (!brs.length || rec.canViewAllBranches) return false;
+    return brs.every(br => !samyakV890.isBrandOwnedBranchV890(br) && !/gurugram.*(sector[\s-]*14|badshahpur)|delhi.*dwarka|dehradun.*dharampur/i.test(cleanLow(br)));
   }
 
   function isTargetCmdOrSuperadminV1218(targetEmail, viewAsRole, presetId) {
@@ -3731,6 +3752,9 @@ function mountV700Routes(app, getPool) {
     }
 
     let staffDirectory = Array.from(byEmail.values());
+    if (auth.isPartnerBranchViewAsOnly) {
+      staffDirectory = staffDirectory.filter(it => isPartnerBranchTargetV12137(it.email, ''));
+    }
     if (!auth.isStrictCmd) {
       staffDirectory = staffDirectory.filter((it) => !CMD_EMAILS_V700.has(cleanLow(it.email)) && !/\b(cmd|superadmin)\b/i.test(cleanLow(it.role)) && !/manish\s+mittal/i.test(cleanStr(it.name)));
     }
@@ -3744,9 +3768,11 @@ function mountV700Routes(app, getPool) {
 
     const scopedPresets = auth.isStrictCmd
       ? CMD_VIEW_AS_PRESETS_V1133
-      : CMD_VIEW_AS_PRESETS_V1133
+      : (auth.isPartnerBranchViewAsOnly
+        ? CMD_VIEW_AS_PRESETS_V1133.filter((p) => p.id === 'PARTNER')
+        : CMD_VIEW_AS_PRESETS_V1133
           .filter((p) => p.id !== 'CMD_SELF' && !/\b(cmd|superadmin)\b/i.test(cleanLow(p.role)))
-          .map((p) => (CMD_EMAILS_V700.has(cleanLow(p.email)) ? Object.assign({}, p, { email: auth.realEmail }) : p));
+          .map((p) => (CMD_EMAILS_V700.has(cleanLow(p.email)) ? Object.assign({}, p, { email: auth.realEmail }) : p)));
 
     return res.status(200).json({
       ok: true,
@@ -3784,6 +3810,13 @@ function mountV700Routes(app, getPool) {
 
     const targetEmail = exitPreview ? auth.realEmail : cleanLow(b.targetEmail || b.email || auth.realEmail);
     const viewAsRole = exitPreview ? '' : cleanStr(b.viewAsRole || '');
+    if (auth.isPartnerBranchViewAsOnly && !exitPreview && !isPartnerBranchTargetV12137(targetEmail, viewAsRole)) {
+      return res.status(403).json({
+        ok: false,
+        code: 'VIEW_AS_PARTNER_BRANCH_ONLY',
+        error: 'Forbidden: you may View As Partner-branch logins only (not CMD, Admins, HR, Accounts or Brand-Owned branches).'
+      });
+    }
     const poolPrev = typeof getPool === 'function' ? getPool() : null;
     const viewer = await enrichViewerFromStaffUsersSqlV734(
       poolPrev,
