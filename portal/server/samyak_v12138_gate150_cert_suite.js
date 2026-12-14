@@ -482,7 +482,7 @@ async function runChromeAudit(cmdCookie, hrCookie, nonHrCookie) {
           body: JSON.stringify({ query })
         });
         const j = await r.json().catch(() => ({}));
-        return { status: r.status, ok: j.ok, source: j.source, route: j.route, reply: j.reply || '' };
+        return { status: r.status, ok: j.ok, source: j.source, route: j.route, metrics: j.metrics || {}, reply: j.reply || '' };
       };
       const [dmInfo, boCollection, openQ] = await Promise.all([
         ask('Digital Marketing course ki fee aur duration kya hai?'),
@@ -508,7 +508,7 @@ async function runChromeAudit(cmdCookie, hrCookie, nonHrCookie) {
     rec('v12.1.38g: Digital Marketing Fee/Duration, Brand-Owned Live ₹ Collection & Open LLM Brain',
       k38g && k38g.dmInfo && k38g.dmInfo.ok && /(17,500|22,500)/.test(k38g.dmInfo.reply) && /3\.5|Month/i.test(k38g.dmInfo.reply)
       && k38g.boCollection && k38g.boCollection.ok && /₹/.test(k38g.boCollection.reply) && !/Admin Governance Hub active hai/i.test(k38g.boCollection.reply)
-      && k38g.openQ && k38g.openQ.ok && k38g.openQ.reply.length > 20 && !/Admin Governance Hub active hai/i.test(k38g.openQ.reply),
+      && k38g.openQ && k38g.openQ.ok && k38g.openQ.metrics && /gemini/i.test(String(k38g.openQ.metrics.llmProvider || '')) && k38g.openQ.reply.length > 20 && !/Admin Governance Hub active hai/i.test(k38g.openQ.reply),
       JSON.stringify({ dmInfo: k38g && k38g.dmInfo, boCollection: k38g && k38g.boCollection, openQ: k38g && k38g.openQ })
     );
 

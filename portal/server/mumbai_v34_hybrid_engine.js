@@ -3632,7 +3632,7 @@ ${HEAD_ANTI_FLICKER_V532}
 <meta name="samyak-v871-counselor-qr" content="/portal-cdn/v260/samyak-v871-counselor-razorpay-bo.js?v=9700&b=12123" />
 <meta name="samyak-v880-unified-bundle" content="/portal-cdn/v260/samyak-v880-unified-care-videos-sims.js?v=9700&b=9998" />
 <script defer src="/portal-cdn/v260/samyak-v860-accounting-nav-emi.js?v=9700&b=9998&r=10640"></script>
-<script defer src="/portal-cdn/v260/samyak-shell-v2.js?v=12138g"></script>
+<script defer src="/portal-cdn/v260/samyak-shell-v2.js?v=12138g2"></script>
 <script defer src="/portal-cdn/v260/samyak_muse_companion_v1080.js?v=12138&r=12138"></script>
 <script defer src="/portal-cdn/v260/samyak-v1110-samyak-brain-ui.js?v=12138e&b=12138e"></script>
 <script defer src="/portal-cdn/v260/samyak-v12137-platform.js?v=12138g"></script>

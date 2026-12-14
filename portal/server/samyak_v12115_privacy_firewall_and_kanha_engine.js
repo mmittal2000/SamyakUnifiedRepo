@@ -581,36 +581,46 @@ function mountV12115PrivacyFirewallAndKanhaRoutes(app, deps = {}) {
   async function callKanhaGeminiLlmV12138g({ question, systemPrompt, liveContext }) {
     const apiKey = cleanStr(process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '');
     const projId = cleanStr(process.env.GOOGLE_CLOUD_PROJECT || process.env.GCLOUD_PROJECT || 'samyak-one-portal');
-    const gcpTok = apiKey ? '' : await fetchGcpMetadataTokenV12115();
+    const gcpTok = await fetchGcpMetadataTokenV12115();
     const endpoints = [];
+    if (gcpTok) {
+      endpoints.push({
+        provider: 'vertex-gemini-3-flash-preview',
+        url: `https://aiplatform.googleapis.com/v1/projects/${encodeURIComponent(projId)}/locations/global/publishers/google/models/gemini-3-flash-preview:generateContent`,
+        headers: { Authorization: `Bearer ${gcpTok}`, 'x-goog-user-project': projId },
+        generationConfig: { temperature: 0.35, maxOutputTokens: 320, thinkingConfig: { thinkingLevel: 'MINIMAL' } }
+      });
+    }
     if (apiKey) {
       endpoints.push({
+        provider: 'gemini-2.5-flash-api',
         url: `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
-        headers: {}
+        headers: {},
+        generationConfig: { temperature: 0.35, maxOutputTokens: 280 }
       });
     }
     if (gcpTok) {
       endpoints.push({
+        provider: 'vertex-gemini-2.5-flash',
         url: `https://aiplatform.googleapis.com/v1/projects/${encodeURIComponent(projId)}/locations/global/publishers/google/models/gemini-2.5-flash:generateContent`,
-        headers: { Authorization: `Bearer ${gcpTok}`, 'x-goog-user-project': projId }
-      });
-      endpoints.push({
-        url: `https://us-central1-aiplatform.googleapis.com/v1/projects/${encodeURIComponent(projId)}/locations/us-central1/publishers/google/models/gemini-2.5-flash:generateContent`,
-        headers: { Authorization: `Bearer ${gcpTok}`, 'x-goog-user-project': projId }
+        headers: { Authorization: `Bearer ${gcpTok}`, 'x-goog-user-project': projId },
+        generationConfig: { temperature: 0.35, maxOutputTokens: 280 }
       });
     }
-    const reqBody = {
-      systemInstruction: { parts: [{ text: `${systemPrompt}\n\n${liveContext}` }] },
-      contents: [{ role: 'user', parts: [{ text: String(question || '') }] }],
-      generationConfig: { temperature: 0.35, maxOutputTokens: 240 }
-    };
     for (const ep of endpoints) {
       try {
-        const r = await httpsPostJsonV12115(ep.url, ep.headers, reqBody, 7500);
+        const reqBody = {
+          systemInstruction: { parts: [{ text: `${systemPrompt}\n\n${liveContext}` }] },
+          contents: [{ role: 'user', parts: [{ text: String(question || '') }] }],
+          generationConfig: ep.generationConfig
+        };
+        const r = await httpsPostJsonV12115(ep.url, ep.headers, reqBody, 8500);
         const parts = r && r.body && r.body.candidates && r.body.candidates[0] &&
           r.body.candidates[0].content && r.body.candidates[0].content.parts;
-        const txt = Array.isArray(parts) ? parts.map((p) => cleanStr(p && p.text)).filter(Boolean).join(' ').trim() : '';
-        if (txt) return { ok: true, text: txt, provider: 'gemini-2.5-flash' };
+        const txt = Array.isArray(parts)
+          ? parts.filter((p) => p && !p.thought && cleanStr(p.text)).map((p) => cleanStr(p.text)).join(' ').trim()
+          : '';
+        if (txt) return { ok: true, text: txt, provider: ep.provider };
       } catch (_eLlm) {}
     }
     return { ok: false, text: '', provider: 'offline' };
@@ -947,7 +957,8 @@ function mountV12115PrivacyFirewallAndKanhaRoutes(app, deps = {}) {
           roleCtx.scope === 'HR' ? '- Focus for HR: Samyak Pulse attendance (/?form=punch), Missing-Out regularizations, Brand-Owned Onboarding, and monthly payroll finalize.' : '',
           flags.isRealCmdNotViewAs ? `- Executive snapshot: ${frLeadsCnt} live Franchise B2B leads, ${monthPrefix} Brand-Owned MTD collection ${fmtRs(mtdBoRs)}.` : '',
           '- Portal navigation tabs: HOME (Focus & Approvals), LEADS (Student Leads Pipeline), STUDENTS (Student 360°, Courses & Fees, Certificates, Submitted Forms), FRANCHISE (Franchise Leads CRM, Centers, Royalty), PARTNERS, HR (Samyak Pulse), ADMIN (Unified 5-Tab Hub), TASKS.',
-          '- Answer the EXACT question directly in 1–2 natural Hinglish sentences (do NOT start with "Radhe Radhe", do NOT recite a generic role summary unless asked what to work on today).'
+          '- Answer the EXACT question directly in 1–2 natural Hinglish sentences (do NOT start with "Radhe Radhe", do NOT recite a generic role summary unless asked what to work on today).',
+          '- NEVER use the words "demo" or "trial" (even negatively); recommend 1-on-1 Expert Career Counselling directly.'
         ].filter(Boolean).join('\n');
 
         const llmRes = await callKanhaGeminiLlmV12138g({

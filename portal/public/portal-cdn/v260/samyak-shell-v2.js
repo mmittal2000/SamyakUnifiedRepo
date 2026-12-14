@@ -13,7 +13,7 @@
   window.__SMYK_SHELL_V2_BOOTED__ = true;
   window.__SMYK_SHELL_V2_ACTIVE = true;
 
-  var VER = '12138g';
+  var VER = '12138g2';
   var IS_SAFARI = typeof navigator !== 'undefined' && /^((?!chrome|android).)*safari/i.test(navigator.userAgent || '');
   var ALPHA_EXT = IS_SAFARI ? '.mov' : '.webm';
   var CLIPS = {
@@ -1202,12 +1202,12 @@
     }
 
     if (drawerTab === 'gifts') {
-      body.innerHTML = '<div style="font-size:12px;opacity:.8">Loading Sacred Gifts Vault...</div>';
+      body.innerHTML = '<div data-k2-panel="gifts"><div style="font-size:12px;opacity:.8">Loading Sacred Gifts Vault...</div></div>';
       if (progressCache.data && progressCache.data.ok) {
-        body.innerHTML = buildSacredGiftsVaultHtmlV2(progressCache.data);
+        body.innerHTML = '<div data-k2-panel="gifts">' + buildSacredGiftsVaultHtmlV2(progressCache.data) + '</div>';
       }
       fetchProgressMeV2(true).then(function (j) {
-        if (j && j.ok && drawerTab === 'gifts') body.innerHTML = buildSacredGiftsVaultHtmlV2(j);
+        if (j && j.ok && drawerTab === 'gifts') body.innerHTML = '<div data-k2-panel="gifts">' + buildSacredGiftsVaultHtmlV2(j) + '</div>';
       });
       return;
     }
