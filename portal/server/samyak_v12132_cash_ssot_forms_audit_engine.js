@@ -30,8 +30,8 @@ const ADMIN_EMAILS_V12132 = new Set([
 // Canonical Cutoff Timestamp matching live `2026 Fees Received Form!HISAB` & `Hisab Kitab!Individual_Cash_In_Hand`
 // audited on 14-Dec-2026 17:17 IST (2026-12-14T11:55:00Z). Any verified PG cash transaction committed AFTER
 // this timestamp dynamically adjusts live balances on top of the exact sheet baseline with ₹0 drift!
-const BASELINE_CUTOFF_ISO_V12132 = '2026-12-14T12:15:00.000Z';
-const BASELINE_STAMP_IST_V12132 = '14-Dec-2026 17:45 IST';
+const BASELINE_CUTOFF_ISO_V12132 = '2026-12-14T12:55:00.000Z';
+const BASELINE_STAMP_IST_V12132 = '14-Dec-2026 18:25 IST';
 
 // Exact 34 Brand-Owned / HISAB Branches verified live from `2026 Fees Received Form!HISAB` (1L-1w-VqKiI7ElO55D5JMQk9LqkQ_trzvNSkgA-dyOUc)
 // Grand Total Balance = ₹134,499
@@ -345,9 +345,12 @@ async function ensureV12132TablesAndSchemaAudit(pool) {
       `ALTER TABLE IF EXISTS mumbai_submitted_forms_v44 ADD COLUMN IF NOT EXISTS sync_status VARCHAR(40) DEFAULT 'COMMITTED_POSTGRES'`,
       `ALTER TABLE IF EXISTS mumbai_submitted_forms_v44 ADD COLUMN IF NOT EXISTS payload_json JSONB DEFAULT '{}'::jsonb`,
       `ALTER TABLE IF EXISTS samyak_v1215_cert_applications ADD COLUMN IF NOT EXISTS status VARCHAR(48) DEFAULT 'PENDING'`,
+      `ALTER TABLE IF EXISTS samyak_v1215_cert_applications ADD COLUMN IF NOT EXISTS course VARCHAR(200) DEFAULT ''`,
       `ALTER TABLE IF EXISTS samyak_v12116_onboarding_updates ADD COLUMN IF NOT EXISTS branch VARCHAR(160) DEFAULT ''`,
       `ALTER TABLE IF EXISTS samyak_v12116_onboarding_updates ADD COLUMN IF NOT EXISTS status VARCHAR(48) DEFAULT 'PENDING'`,
       `ALTER TABLE IF EXISTS samyak_v12116_leave_requests ADD COLUMN IF NOT EXISTS branch VARCHAR(160) DEFAULT ''`,
+      `ALTER TABLE IF EXISTS samyak_v12116_leave_requests ADD COLUMN IF NOT EXISTS from_date VARCHAR(32) DEFAULT ''`,
+      `ALTER TABLE IF EXISTS samyak_v12116_leave_requests ADD COLUMN IF NOT EXISTS to_date VARCHAR(32) DEFAULT ''`,
       `ALTER TABLE IF EXISTS samyak_v12116_leave_requests ADD COLUMN IF NOT EXISTS status VARCHAR(48) DEFAULT 'PENDING'`
     ];
 
@@ -509,7 +512,8 @@ async function computeCanonicalCashSsotV12132(pool, opts = {}) {
           ROUND(GREATEST(0, COALESCE(amount_rs, 0)))::BIGINT AS amt,
           COALESCE(settled, FALSE) AS settled
         FROM samyak_submitted_forms_v751
-        WHERE updated_at > $1::timestamptz
+        WHERE created_at > $1::timestamptz
+          AND COALESCE(submitted_date, '') >= '2026-12-14'
           AND COALESCE(amount_rs, 0) > 0
           AND COALESCE(student_or_title, '') !~* '(sanity|probe|dry\\s*check|dry\\s*run|auto\\s*probe|dummy)'
           AND COALESCE(payload_json->>'voided', 'false') <> 'true'
