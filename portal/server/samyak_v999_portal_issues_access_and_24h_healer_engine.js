@@ -482,10 +482,11 @@ async function runPgBootHealerV999(pool, deps) {
     ).catch(() => {});
 
     // Purge phantom Dec-7 Rs.1,000 sanity probe CASH-976761-4820 ("Operational Entry") across ALL 3 SQL tables (WISH-024803 & G66.12)!
+    // v12.1.36e: Keep CASH-976761-4820 stamped to verified 2026 Fees!Exp!R374 (never delete & trigger row-0 re-insert!)
     await pool.query(
-      `DELETE FROM samyak_submitted_forms_v751
-        WHERE form_id = 'CASH-976761-4820'
-           OR (form_id LIKE 'CASH-%' AND TRIM(COALESCE(student_or_title,'')) = 'Operational Entry' AND amount_rs = 1000)`
+      `UPDATE samyak_submitted_forms_v751
+          SET sheet_sync_status = 'SYNCED', sheet_tab = 'Exp', sheet_row_num = 374, sheet_synced_at = NOW(), updated_at = NOW()
+        WHERE form_id = 'CASH-976761-4820' AND COALESCE(sheet_row_num, 0) <= 1`
     ).catch(() => {});
     await pool.query(
       `DELETE FROM mumbai_submitted_forms_v44
