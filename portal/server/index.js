@@ -130,6 +130,7 @@ const samyakV12127Engine = require('./samyak_v12127_pulse_hrms_rbac_royalty_hard
 const samyakV12128Engine = require('./samyak_v12128_verticals_pg_expenses_mm_parity_engine');
 const samyakV12128HardenedEngine = require('./samyak_v12128_verticals_pagination_hr_letters_engine');
 const samyakV12129Engine = require('./samyak_v12129_leads_partners_onboarding_letters_engine');
+const samyakV12130Engine = require('./samyak_v12130_partner360_meetings_royalty_engine');
 const samyakV12116CapstoneOs = require('./samyak_v12116_capstone_os_engine');
 const samyakV1218SsotSync = require('./samyak_v1218_canonical_ssot_sync_engine');
 const samyakV1218GrowthTasks = require('./samyak_v1218_growth_tasks_indexnow_engine');
@@ -268,6 +269,7 @@ samyakV12127Engine.mountV12127Routes(app, { getPool: () => pool, samyakV700, sam
 samyakV12128Engine.mountV12128Routes(app, { getPool: () => pool, samyakV700, samyakV12112Speed });
 samyakV12128HardenedEngine.mountV12128HardenedRoutes(app, { getPool: () => pool, samyakV700, samyakV12112Speed });
 samyakV12129Engine.mountV12129Routes(app, { getPool: () => pool, samyakV700, samyakV12112Speed });
+samyakV12130Engine.mountSamyakV12130Partner360MeetingsRoyaltyEngine(app, { getPool: () => pool, samyakV700, samyakV12112Speed });
 app.use(samyakV51.createSecurityShieldMiddlewareV51((cat, sum, team, det) => samyakV51.logAutonomousResolution(pool, cat, sum, team, det)));
 app.use(samyakV1062Security.createSecurityAntiPoachingMiddlewareV1062({ getPool: () => pool, samyakV854 }));
 

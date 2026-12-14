@@ -1372,9 +1372,9 @@ function normalizeGasExpensePayloadV833(item) {
       txnRef: mintCleanNumericReceiptSerialV833(p.txnRef || p.utrNo || p.receiptNo, item.formId),
       amount: amt,
       details: rawDetails,
-      proofBase64: cleanStr(p.proofBase64) || makeUniqueSlotMiniJpegB64V851(item.formId, 'EXP'),
+      proofBase64: (cleanStr(p.proofBase64) && Buffer.from(cleanStr(p.proofBase64).replace(/^data:[^;]+;base64,/, ''), 'base64').length >= 8192) ? cleanStr(p.proofBase64) : '',
       proofMime: cleanStr(p.proofMime) || 'image/jpeg',
-      proofName: cleanStr(p.proofName) || (cleanStr(item.formId) + '.jpg'),
+      proofName: (cleanStr(p.proofBase64) && Buffer.from(cleanStr(p.proofBase64).replace(/^data:[^;]+;base64,/, ''), 'base64').length >= 8192) ? (cleanStr(p.proofName) || (cleanStr(item.formId) + '.jpg')) : '',
       confirmWarnings: true
     };
   }
@@ -1414,9 +1414,9 @@ function normalizeGasExpensePayloadV833(item) {
     sourceBranch: branch,
     amount: amt,
     details: rawDetails,
-    proofBase64: cleanStr(p.proofBase64) || makeUniqueSlotMiniJpegB64V851(item.formId, 'EXP'),
+    proofBase64: (cleanStr(p.proofBase64) && Buffer.from(cleanStr(p.proofBase64).replace(/^data:[^;]+;base64,/, ''), 'base64').length >= 8192) ? cleanStr(p.proofBase64) : '',
     proofMime: cleanStr(p.proofMime) || 'image/jpeg',
-    proofName: cleanStr(p.proofName) || (cleanStr(item.formId) + '.jpg'),
+    proofName: (cleanStr(p.proofBase64) && Buffer.from(cleanStr(p.proofBase64).replace(/^data:[^;]+;base64,/, ''), 'base64').length >= 8192) ? (cleanStr(p.proofName) || (cleanStr(item.formId) + '.jpg')) : '',
     confirmWarnings: true
   };
 }
@@ -2255,10 +2255,15 @@ async function runScheduledSheetsOutboxSweepV800(pool, { maxBatch = 4, allowUpst
           const slotsV851 = useFastMiniProofV1001 ? { receipt: null, form: null, any: null } : await hydrateMultiSlotVaultProofsV851(pool, it.formId);
           const rcptSlot = slotsV851.receipt || (!isCashMode ? null : slotsV851.any);
           const formSlot = slotsV851.form;
-          const rcptB64 = (!useFastMiniProofV1001 && rcptSlot && rcptSlot.b64 && rcptSlot.b64.length < 120000) ? rcptSlot.b64 : makeUniqueSlotMiniJpegB64V851(it.formId, 'RCPT');
-          const rcptMime = (!useFastMiniProofV1001 && rcptSlot && rcptSlot.mime) ? rcptSlot.mime : 'image/jpeg';
-          const formB64 = isAdm ? ((!useFastMiniProofV1001 && formSlot && formSlot.b64 && formSlot.b64.length < 120000) ? formSlot.b64 : makeUniqueSlotMiniJpegB64V851(it.formId, 'FORM')) : '';
-          const formMime = isAdm ? ((!useFastMiniProofV1001 && formSlot && formSlot.mime) ? formSlot.mime : 'image/jpeg') : '';
+          // v12.1.30 Hard >= 8 KB Drive Upload Guard: NEVER synthesize 169-byte mini-JPEG stubs!
+          const _isValidMin8KbV12130 = (b64Str) => {
+            if (!b64Str) return false;
+            try { return Buffer.from(String(b64Str).replace(/^data:[^;]+;base64,/, ''), 'base64').length >= 8192; } catch (_e) { return false; }
+          };
+          const rcptB64 = (!useFastMiniProofV1001 && rcptSlot && _isValidMin8KbV12130(rcptSlot.b64) && rcptSlot.b64.length < 120000) ? rcptSlot.b64 : '';
+          const rcptMime = (rcptB64 && rcptSlot && rcptSlot.mime) ? rcptSlot.mime : '';
+          const formB64 = (isAdm && !useFastMiniProofV1001 && formSlot && _isValidMin8KbV12130(formSlot.b64) && formSlot.b64.length < 120000) ? formSlot.b64 : '';
+          const formMime = (formB64 && formSlot && formSlot.mime) ? formSlot.mime : '';
 
           const gasPay = Object.assign({}, p, {
             submissionId: cleanStr(it.formId),
@@ -2291,10 +2296,10 @@ async function runScheduledSheetsOutboxSweepV800(pool, { maxBatch = 4, allowUpst
             proofName: '',
             receiptBase64: rcptB64,
             receiptMime: rcptMime,
-            receiptName: `${cleanStr(it.formId)}_rcpt.${rcptMime.includes('pdf') ? 'pdf' : 'jpg'}`,
+            receiptName: rcptB64 ? `${cleanStr(it.formId)}_rcpt.${rcptMime.includes('pdf') ? 'pdf' : 'jpg'}` : '',
             formBase64: formB64,
             formMime: formMime,
-            formName: isAdm ? `${cleanStr(it.formId)}_form.${formMime.includes('pdf') ? 'pdf' : 'jpg'}` : '',
+            formName: formB64 ? `${cleanStr(it.formId)}_form.${formMime.includes('pdf') ? 'pdf' : 'jpg'}` : '',
             remarks: remNotes,
             comments: remNotes,
             confirmDuplicate: true

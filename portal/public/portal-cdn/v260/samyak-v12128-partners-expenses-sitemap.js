@@ -383,8 +383,28 @@
         el.onclick = function (ev) {
           if (ev) ev.stopPropagation();
           var code = el.getAttribute('data-open-p360');
-          var hit = dir.find(function (p) { return p.branchCode === code; });
-          if (hit) { state.selectedPartner360 = hit; state.p360Tab = 'OVERVIEW'; render(); }
+          var hit = dir.find(function (p) { return p.branchCode === code; }) || { branchCode: code, branchName: code };
+          var launchFullP360 = function () {
+            if (typeof window.openPartner360PageV12130 === 'function') {
+              window.openPartner360PageV12130(hit);
+            } else {
+              state.selectedPartner360 = hit; state.p360Tab = 'OVERVIEW'; render();
+            }
+          };
+          if (typeof window.openPartner360PageV12130 === 'function') {
+            launchFullP360();
+          } else {
+            if (!window.__smykV12130P360LoadProm) {
+              window.__smykV12130P360LoadProm = new Promise(function (resolve) {
+                var sc30 = document.createElement('script');
+                sc30.src = '/portal-cdn/v260/samyak-v12130-partner360-meetings-royalty.js?v=12130';
+                sc30.onload = resolve;
+                sc30.onerror = resolve;
+                document.head.appendChild(sc30);
+              });
+            }
+            window.__smykV12130P360LoadProm.then(launchFullP360);
+          }
         };
       });
       var closeP360 = host.querySelector('#smyk12130CloseP360');

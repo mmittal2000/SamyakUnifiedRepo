@@ -886,7 +886,7 @@ function mountV12128Routes(app, deps = {}) {
   // ==========================================================================
   // 2. INSTANT PG-ONLY PAGINATED FRANCHISE LEADS CRM (50/PAGE, <200ms)
   // ==========================================================================
-  app.get('/api/v12128/franchise-leads/pg-page', async (req, res) => {
+  app.get(['/api/v12128/franchise-leads/pg-page', '/api/v854/franchise-leads/pg-page'], async (req, res) => {
     const t0 = Date.now();
     res.setHeader('Cache-Control', 'no-store');
     const viewer = resolveViewer(req);

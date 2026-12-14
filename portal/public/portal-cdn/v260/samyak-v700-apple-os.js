@@ -7796,7 +7796,7 @@ async function renderInfraStage(stage) {
         </div>
         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
           <select class="filter700-select" style="padding:5px 8px;font-size:12px;" onchange="window.setLeadsFilterV833('pageSize', Number(this.value))">
-            ${[25, 50, 100].map(sz => `<option value="${sz}" ${pageSize === sz ? 'selected' : ''}>${sz} / page</option>`).join('')}
+            ${[25, 50, 100, 200].map(sz => `<option value="${sz}" ${pageSize === sz ? 'selected' : ''}>${sz} / page</option>`).join('')}
           </select>
           <button type="button" class="btn700 btn700-soft" style="padding:5px 10px;font-size:12px;" ${curPage <= 1 ? 'disabled' : ''} onclick="window.pageLeadsV833(1)">⏮ First</button>
           <button type="button" class="btn700 btn700-soft" style="padding:5px 10px;font-size:12px;" ${curPage <= 1 ? 'disabled' : ''} onclick="window.pageLeadsV833(${curPage - 1})">← Prev</button>

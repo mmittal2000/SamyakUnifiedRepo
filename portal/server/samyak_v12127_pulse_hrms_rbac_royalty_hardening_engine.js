@@ -763,14 +763,15 @@ function mountV12127Routes(app, deps = {}) {
       if (!isDry) {
         const proofKeys = [
           'paymentScreenshotDataUrl', 'receiptScanDataUrl', 'admissionFormScanDataUrl',
-          'billOrSlipDataUrl', 'completionProofDataUrl', 'proofDataUrl', 'fileDataUrl'
+          'billOrSlipDataUrl', 'completionProofDataUrl', 'proofDataUrl', 'fileDataUrl',
+          'proofBase64', 'receiptBase64', 'formBase64'
         ];
         for (const k of proofKeys) {
           const val = payload[k] || b[k];
-          if (typeof val === 'string' && val.trim().startsWith('data:')) {
+          if (typeof val === 'string' && val.trim().length > 0 && (val.trim().startsWith('data:') || /Base64$/.test(k))) {
             const commaIdx = val.indexOf(',');
             const rawB64 = commaIdx >= 0 ? val.slice(commaIdx + 1) : val;
-            const byteLen = Math.floor((rawB64.replace(/\s+/g, '').length * 3) / 4);
+            const byteLen = Buffer.from(rawB64.replace(/\s+/g, ''), 'base64').length;
             if (byteLen < 8192) {
               return res.status(400).json({
                 ok: false,
@@ -778,7 +779,7 @@ function mountV12127Routes(app, deps = {}) {
                 field: k,
                 detectedBytes: byteLen,
                 minRequiredBytes: 8192,
-                error: `Upload rejected (${byteLen} bytes): Real receipt/proof files must be at least 8 KB (8,192 bytes). Dummy/corrupted 169-byte images are blocked.`
+                error: `Please attach a clear photo/scan (>= 8 KB). Detected ${byteLen} bytes — dummy/corrupted <8 KB images are blocked.`
               });
             }
           }

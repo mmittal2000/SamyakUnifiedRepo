@@ -12910,16 +12910,23 @@ function RUN_UNIFIED_V334_PORTAL_V1052_AND_NIGHTLY_SUMMARY(optDryRun) {
     ok: true,
     gasVersion: SAMYAK_GAS_VERSION_V334,
     nightlySummary: sendSamyakDailyTeamAndCounselorSummaryV334(optDryRun),
-    portalIssuesWriteBack: writeBackPortalIssuesDeployedV334(optDryRun)
+    portalIssuesWriteBack: writeBackPortalIssuesDeployedV334(optDryRun),
+    dashSection2HqWorkVolume: syncStudentSheetDashHqWorkVolumeFromPgV12127(optDryRun)
   };
 }
 function syncStudentSheetDashHqWorkVolumeFromPgV12127(optDryRun) {
   var dry = Boolean(optDryRun);
-  var url = 'https://portal.samyakinfotech.com/api/v12127/dash/hq-work-volume';
+  var props = (typeof PropertiesService !== 'undefined' && PropertiesService) ? PropertiesService.getScriptProperties() : null;
+  var cfKey = props ? String(props.getProperty('CF_ORIGIN_SECRET') || '').trim() : '';
+  var url = cfKey
+    ? 'https://samyak-portal-v3-o2sib3unyq-el.a.run.app/api/v12127/dash/hq-work-volume'
+    : 'https://portal.samyakinfotech.com/api/v12127/dash/hq-work-volume';
+  var hdrs = { 'Accept': 'application/json' };
+  if (cfKey) hdrs['X-Samyak-Origin-Key'] = cfKey;
   var payload = null;
   if (typeof UrlFetchApp !== 'undefined' && UrlFetchApp && typeof UrlFetchApp.fetch === 'function') {
     try {
-      var resp = UrlFetchApp.fetch(url, { muteHttpExceptions: true, headers: { 'Accept': 'application/json' } });
+      var resp = UrlFetchApp.fetch(url, { muteHttpExceptions: true, headers: hdrs });
       if (resp && resp.getResponseCode() === 200) {
         payload = JSON.parse(resp.getContentText() || '{}');
       }
@@ -12930,11 +12937,12 @@ function syncStudentSheetDashHqWorkVolumeFromPgV12127(optDryRun) {
   }
   if (!dry && typeof SpreadsheetApp !== 'undefined' && SpreadsheetApp) {
     try {
-      var ss = SpreadsheetApp.openById('1Y2h6z9N8v4B6w5Z3k2L1m0N9p8Q7r6S5t4U3v2W1x0Y');
+      var sheetId = (props && String(props.getProperty('STUDENT_SHEET_ID') || '').trim()) || '1uq7opKw-JjoK9us7ucRD4d5N4OSJv4iHDvTjv6FY-Q0';
+      var ss = SpreadsheetApp.openById(sheetId);
       var dash = ss && ss.getSheetByName('Dash');
       if (dash) {
         var rows = [
-          ['HQ Team Work Volume (Cloud Run PG Live Counts — Retired _Log Replaced)', payload.computedAtIst || ''],
+          ['HQ TEAM WORK VOLUME (Cloud Run PG Live SSOT — Stale Nov-23 _Log Replaced)', payload.computedAtIst || ''],
           ['Admissions (PG)', Number(payload.admissionsCount || 0)],
           ['Fee Receipts (PG)', Number(payload.feeReceiptsCount || 0)],
           ['Portal Tasks (PG)', Number(payload.tasksCount || 0)],
@@ -12945,7 +12953,20 @@ function syncStudentSheetDashHqWorkVolumeFromPgV12127(optDryRun) {
       }
     } catch (_eDash) {}
   }
-  return { ok: true, dryRun: dry, source: 'CLOUD_RUN_POSTGRESQL', retiredGasLogReplaced: true, counts: payload };
+  return { ok: true, dryRun: dry, source: 'CLOUD_RUN_POSTGRESQL', retiredGasLogReplaced: true, sheetId: '1uq7opKw-JjoK9us7ucRD4d5N4OSJv4iHDvTjv6FY-Q0', counts: payload };
+}
+
+function saveValidatedDriveProofV12130_(folder, b64, mime, fileName) {
+  if (!folder || !b64) return '';
+  var raw = String(b64).replace(/^data:[^;]+;base64,/, '');
+  var bytes = Utilities.base64Decode(raw);
+  if (!bytes || bytes.length < 8192) {
+    if (!bytes || bytes.length <= 512) return '';
+    throw new Error('Please attach a clear photo/scan (>= 8 KB)');
+  }
+  var f = folder.createFile(Utilities.newBlob(bytes, mime || 'image/jpeg', fileName || 'proof.jpg'));
+  try { f.setSharing(DriveApp.Access.PRIVATE, DriveApp.Permission.NONE); } catch (_eSh) {}
+  return f.getUrl();
 }
 
 function RUN_V334_NOW() {
