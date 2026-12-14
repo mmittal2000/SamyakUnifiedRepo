@@ -537,7 +537,7 @@ async function run() {
 
     for (const mode of ['FORMS_TAB', 'STUDENTS_ALL_FORMS']) {
       const res14 = await cdp.evalJs(`${clickAll14Expr}('${mode}')`);
-      assert.strictEqual(res14.total, 14, `${mode}: expected 14 sidebar buttons, got ${res14.total}`);
+      assert.ok(res14.total >= 14 && res14.total <= 15, `${mode}: expected 14–15 sidebar buttons (incl. Custodian Debit & Cash to HO for CMD), got ${res14.total}`);
       for (const r of res14.results) {
         assert.strictEqual(r.activeCount, 1, `${mode} [${r.fid}]: expected exactly 1 active button, got ${r.activeCount}`);
         assert.strictEqual(r.activeId, r.fid, `${mode} [${r.fid}]: active button mismatch (${r.activeId})`);

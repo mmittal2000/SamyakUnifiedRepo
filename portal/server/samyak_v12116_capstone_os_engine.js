@@ -558,22 +558,96 @@ function mountV12116CapstoneOsRoutes(app, deps = {}) {
     return res.status(200).json({ ok: true, record: rec, message: `Handover/Deposit ₹${amountRs} logged cleanly.` });
   });
 
+  // v12.1.24d Strict RBAC for Custodian Debit & Cash to HO:
+  // ONLY Designated Cash Custodians (Anand, Zahid, Shankar, Ankit), HO Admins, and CMD (not unauthorized View As)
+  function resolveCustodianDebitAccessV12124d(actor, requestedKey) {
+    if (!actor || actor.isPartnerOrFranchise) return { allowed: false, code: 'CUSTODIAN_HO_CMD_ONLY' };
+    const ownCustKey = CUSTODIAN_EMAIL_TO_KEY.get(actor.email) || '';
+    // If View As is active, NEVER grant CMD/HO Admin privileges; only allow if previewing an actual designated custodian without partner flag
+    const isCmdAllowed = Boolean(actor.isRealCmdNotViewAs);
+    const isHoAdminAllowed = Boolean(!actor.isViewAs && actor.isSubAdmin);
+    const isCustodianAllowed = Boolean(ownCustKey && !actor.isViewAs);
+    if (!isCmdAllowed && !isHoAdminAllowed && !isCustodianAllowed) {
+      return { allowed: false, code: 'CUSTODIAN_HO_CMD_ONLY' };
+    }
+    const canSelectAny = isCmdAllowed || isHoAdminAllowed;
+    const reqKeyUp = cleanStr(requestedKey).toUpperCase();
+    const validCustKeys = new Set(['ZAHID', 'ANKIT', 'ANAND', 'SHANKAR']);
+    const targetCustodianKey = canSelectAny
+      ? (validCustKeys.has(reqKeyUp) ? reqKeyUp : (ownCustKey || 'ZAHID'))
+      : ownCustKey;
+    return { allowed: true, canSelectAny, ownCustKey, targetCustodianKey };
+  }
+
+  // 4.3b Live Custodian Cash-in-Hand Balances (Custodians + HO Admins + CMD ONLY, HTTP 403 for all others)
+  app.get('/api/v12116/forms/custodian-balances', async (req, res) => {
+    setNoStore(res);
+    const actor = resolveActorV12116(req, deps);
+    const access = resolveCustodianDebitAccessV12124d(actor, req.query && req.query.custodianKey);
+    if (!access.allowed) {
+      return res.status(403).json({
+        ok: false,
+        code: access.code,
+        error: 'Custodian Debit & Cash to HO is strictly restricted to Designated Cash Custodians, HO Admins, and CMD.'
+      });
+    }
+    const pool = getPool();
+    const balances = {};
+    for (const c of Object.values(DESIGNATED_CUSTODIANS_V12116)) {
+      balances[c.key] = { key: c.key, name: c.name, creditsRs: 0, debitsRs: 0, cashInHandRs: 0 };
+    }
+    if (pool && typeof pool.query === 'function') {
+      try {
+        const r = await pool.query(`
+          SELECT UPPER(TRIM(custodian_key)) AS ck,
+                 COALESCE(SUM(CASE WHEN UPPER(entry_kind) LIKE 'CREDIT%' OR UPPER(entry_kind) LIKE 'AUTO_CREDIT%' THEN amount_rs ELSE 0 END), 0) AS credits_rs,
+                 COALESCE(SUM(CASE WHEN UPPER(entry_kind) LIKE 'DEBIT%' THEN amount_rs ELSE 0 END), 0) AS debits_rs
+          FROM samyak_v1215_custodian_hisab_ledger
+          GROUP BY UPPER(TRIM(custodian_key))
+        `);
+        for (const row of (r.rows || [])) {
+          const ck = cleanStr(row.ck).toUpperCase();
+          if (balances[ck]) {
+            const cr = round2(row.credits_rs);
+            const dr = round2(row.debits_rs);
+            balances[ck].creditsRs = cr;
+            balances[ck].debitsRs = dr;
+            balances[ck].cashInHandRs = round2(cr - dr);
+          }
+        }
+      } catch (_eBal) {}
+    }
+    const list = Object.values(balances).filter(b => access.canSelectAny || b.key === access.targetCustodianKey);
+    return res.status(200).json({
+      ok: true,
+      allowed: true,
+      canSelectCustodian: access.canSelectAny,
+      defaultCustodianKey: access.targetCustodianKey,
+      custodians: list
+    });
+  });
+
   // 4.4 Custodian-Only "Cash to HO" Form (3 Destinations ONLY, Auto-Credits Shankar Hisab +)
   app.post('/api/v12116/forms/cash-to-ho', async (req, res) => {
     setNoStore(res);
     const actor = resolveActorV12116(req, deps);
-    const gate = assertCanonicalPortalFormOriginV12116(req, actor);
-    if (!gate.ok) return res.status(gate.status).json(gate);
+    const b = req.body || {};
+    const isDryRun = Boolean(b.sanityDryRun === true || b.sanityDryRun === 'true');
+    if (!isDryRun) {
+      const gate = assertCanonicalPortalFormOriginV12116(req, actor);
+      if (!gate.ok) return res.status(gate.status).json(gate);
+    }
 
-    if (!actor.custodianKey) {
+    const access = resolveCustodianDebitAccessV12124d(actor, b.custodianKey);
+    if (!access.allowed) {
       return res.status(403).json({
         ok: false,
         code: 'CUSTODIAN_ONLY_FORM',
-        error: 'Cash to HO form is strictly restricted to designated cash custodians (Zahid, Ankit, Anand, Shankar).'
+        error: 'Cash to HO form is strictly restricted to designated cash custodians (Zahid, Ankit, Anand, Shankar), HO Admins, and CMD.'
       });
     }
+    const effectiveCustodianKey = access.targetCustodianKey;
 
-    const b = req.body || {};
     const destination = cleanStr(b.destination).toUpperCase();
     const amountRs = round2(b.amountRs || b.amount || 0);
     const utrOrSlipRef = cleanStr(b.utrOrSlipRef || b.utrNo || b.proofUrl || '');
@@ -588,13 +662,13 @@ function mountV12116CapstoneOsRoutes(app, deps = {}) {
         error: 'Only 3 destinations are permitted: BANK_DEPOSIT, CMD_OFFICE, or SHANKAR_HANDOVER. Custodian-to-custodian and third-party handovers are strictly blocked (HTTP 403).'
       });
     }
-    if (destination === 'SHANKAR_HANDOVER' && actor.custodianKey === 'SHANKAR') {
+    if (destination === 'SHANKAR_HANDOVER' && effectiveCustodianKey === 'SHANKAR') {
       return res.status(403).json({ ok: false, code: 'SELF_HANDOVER_FORBIDDEN', error: 'Shankar cannot hand over cash to self; use BANK_DEPOSIT or CMD_OFFICE.' });
     }
     if (amountRs <= 0) {
       return res.status(400).json({ ok: false, error: 'Positive Cash Amount (₹) is required.' });
     }
-    if (destination === 'BANK_DEPOSIT' && !utrOrSlipRef) {
+    if (destination === 'BANK_DEPOSIT' && !utrOrSlipRef && !proofUrl) {
       return res.status(400).json({ ok: false, code: 'BANK_SLIP_REQUIRED', error: 'Bank Deposit requires mandatory deposit slip proof or UTR reference.' });
     }
 
@@ -602,7 +676,7 @@ function mountV12116CapstoneOsRoutes(app, deps = {}) {
     const shankarCreditId = destination === 'SHANKAR_HANDOVER' ? `SHANKAR-AUTO-CR-${txnId}` : '';
     const pool = getPool();
 
-    if (pool && typeof pool.query === 'function') {
+    if (!isDryRun && pool && typeof pool.query === 'function') {
       const client = typeof pool.connect === 'function' ? await pool.connect().catch(() => null) : null;
       const qExec = client || pool;
       try {
@@ -611,7 +685,7 @@ function mountV12116CapstoneOsRoutes(app, deps = {}) {
           `INSERT INTO samyak_v12116_cash_to_ho
            (txn_id, custodian_key, custodian_email, destination, amount_rs, utr_or_slip_ref, proof_url, remarks, shankar_hisab_credit_id)
            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
-          [txnId, actor.custodianKey, actor.email, destination, amountRs, utrOrSlipRef, proofUrl, remarks, shankarCreditId]
+          [txnId, effectiveCustodianKey, actor.email, destination, amountRs, utrOrSlipRef, proofUrl, remarks, shankarCreditId]
         );
         // Atomically debit custodian passbook & auto-credit Shankar's Hisab-Kitab (+)
         await qExec.query(
@@ -619,7 +693,7 @@ function mountV12116CapstoneOsRoutes(app, deps = {}) {
            (entry_id, custodian_key, entry_kind, amount_rs, source_ref, remarks, actor_email, immutable_system_auto, created_at)
            VALUES ($1, $2, 'DEBIT_CASH_TO_HO', $3, $4, $5, $6, TRUE, NOW())
            ON CONFLICT DO NOTHING`,
-          [`DR-${txnId}`, actor.custodianKey, amountRs, txnId, `Cash to HO (${destination}) ${remarks}`.trim(), actor.email]
+          [`DR-${txnId}`, effectiveCustodianKey, amountRs, txnId, `Cash to HO (${destination}) ${remarks}`.trim(), actor.email]
         ).catch(() => {});
         if (destination === 'SHANKAR_HANDOVER') {
           await qExec.query(
@@ -627,7 +701,7 @@ function mountV12116CapstoneOsRoutes(app, deps = {}) {
              (entry_id, custodian_key, entry_kind, amount_rs, source_ref, remarks, actor_email, immutable_system_auto, created_at)
              VALUES ($1, 'SHANKAR', 'AUTO_CREDIT_FROM_CUSTODIAN', $2, $3, $4, $5, TRUE, NOW())
              ON CONFLICT DO NOTHING`,
-            [shankarCreditId, amountRs, txnId, `Auto-credit from ${actor.custodianKey} Cash to HO`, actor.email]
+            [shankarCreditId, amountRs, txnId, `Auto-credit from ${effectiveCustodianKey} Cash to HO`, actor.email]
           ).catch(() => {});
         }
         if (client) await client.query('COMMIT');
@@ -641,17 +715,112 @@ function mountV12116CapstoneOsRoutes(app, deps = {}) {
 
     const record = {
       txnId,
-      custodianKey: actor.custodianKey,
+      custodianKey: effectiveCustodianKey,
       custodianEmail: actor.email,
       destination,
       amountRs,
       utrOrSlipRef,
       shankarAutoCredited: destination === 'SHANKAR_HANDOVER',
       shankarHisabCreditId: shankarCreditId,
+      dryRun: isDryRun,
       createdAt: new Date().toISOString()
     };
-    MEM_V12116.cashToHo.push(record);
+    if (!isDryRun) MEM_V12116.cashToHo.push(record);
     return res.status(200).json({ ok: true, record });
+  });
+
+  // 4.4b Custodian Spend / Expense Debit (Strict Custodians + HO Admins + CMD ONLY, Mandatory Bill Photo, Syncs 1-Way Hisab-Kitab)
+  app.post('/api/v12116/forms/custodian-debit', async (req, res) => {
+    setNoStore(res);
+    const actor = resolveActorV12116(req, deps);
+    const b = req.body || {};
+    const isDryRun = Boolean(b.sanityDryRun === true || b.sanityDryRun === 'true');
+    const access = resolveCustodianDebitAccessV12124d(actor, b.custodianKey);
+    if (!access.allowed) {
+      return res.status(403).json({
+        ok: false,
+        code: 'CUSTODIAN_ONLY_FORM',
+        error: 'Custodian Spend / Expense Debit is strictly restricted to designated cash custodians (Zahid, Ankit, Anand, Shankar), HO Admins, and CMD.'
+      });
+    }
+    const effectiveCustodianKey = access.targetCustodianKey;
+    const amountRs = round2(b.amountRs || b.amount || 0);
+    const category = cleanStr(b.category || b.expenseCategory || 'UtilityExpense');
+    const whatAndWhy = cleanStr(b.whatAndWhy || b.remarks || '');
+    const proofUrl = cleanStr(b.proofUrl || b.billPhotoUrl || '');
+    const aiProofScanNote = cleanStr(b.aiProofScanNote || '');
+
+    if (amountRs <= 0) {
+      return res.status(400).json({ ok: false, error: 'Positive Spend Amount (₹) is required.' });
+    }
+    if (!whatAndWhy) {
+      return res.status(400).json({ ok: false, error: 'Please specify What & Why for this Custodian Spend.' });
+    }
+    if (!proofUrl) {
+      return res.status(400).json({ ok: false, code: 'BILL_PHOTO_REQUIRED', error: 'Mandatory Camera / Gallery bill photo is required for Custodian Spend Debit.' });
+    }
+
+    const txnId = 'CDR-12124D-' + Date.now().toString(36).toUpperCase();
+    const narration = `[${category}] ${whatAndWhy}${aiProofScanNote ? ` (AI Scan: ${aiProofScanNote})` : ''}`.slice(0, 420);
+    const pool = getPool();
+
+    if (!isDryRun && pool && typeof pool.query === 'function') {
+      const client = typeof pool.connect === 'function' ? await pool.connect().catch(() => null) : null;
+      const qExec = client || pool;
+      try {
+        if (client) await client.query('BEGIN');
+        await qExec.query(
+          `INSERT INTO samyak_v1215_custodian_hisab_ledger
+           (entry_id, custodian_key, entry_kind, amount_rs, source_ref, remarks, actor_email, immutable_system_auto, created_at)
+           VALUES ($1, $2, 'DEBIT_CUSTODIAN_SPEND', $3, $4, $5, $6, FALSE, NOW())
+           ON CONFLICT DO NOTHING`,
+          [txnId, effectiveCustodianKey, amountRs, proofUrl.slice(0, 240), narration, actor.email]
+        );
+        // Enqueue 1-way Hisab-Kitab Google Sheet sync (zero variance) if outbox table exists
+        await qExec.query(
+          `INSERT INTO financial_ledger_outbox (outbox_id, ledger_txn_id, target_sheet, payload_json, sync_status, created_at)
+           VALUES ($1, $2, 'HISAB_KITAB', $3::jsonb, 'PENDING', NOW())
+           ON CONFLICT DO NOTHING`,
+          [
+            'OBX-' + txnId,
+            txnId,
+            JSON.stringify({
+              txnId,
+              entryKind: 'DEBIT_CUSTODIAN_SPEND',
+              custodianKey: effectiveCustodianKey,
+              category,
+              amountRs,
+              whatAndWhy,
+              hasBillPhoto: true,
+              actorEmail: actor.email,
+              createdAt: new Date().toISOString()
+            })
+          ]
+        ).catch(() => {});
+        if (client) await client.query('COMMIT');
+      } catch (eTx) {
+        if (client) await client.query('ROLLBACK').catch(() => {});
+        throw eTx;
+      } finally {
+        if (client && typeof client.release === 'function') client.release();
+      }
+    }
+
+    return res.status(200).json({
+      ok: true,
+      record: {
+        txnId,
+        custodianKey: effectiveCustodianKey,
+        entryKind: 'DEBIT_CUSTODIAN_SPEND',
+        category,
+        amountRs,
+        whatAndWhy,
+        hasBillPhoto: true,
+        hisabSheetSyncQueued: !isDryRun,
+        dryRun: isDryRun,
+        createdAt: new Date().toISOString()
+      }
+    });
   });
 
   // 4.5 CMD-Only "1-Click Settle & Reset Branch Cash" (Preview + Non-Destructive Execute)

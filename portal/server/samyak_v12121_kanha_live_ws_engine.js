@@ -572,15 +572,23 @@ async function executeScopedKpiToolV12121(args, flags, viewer, deps) {
 // ----------------------------------------------------------------------------
 function buildKanhaLiveSystemInstructionV12121(flags, viewer) {
   const displayName = cleanStr((viewer && viewer.displayName) || flags.email || 'Team Member');
+  const firstName = (() => {
+    const raw = displayName.replace(/^(mr\.?|mrs\.?|ms\.?|dr\.?|cmd|jp\s*-|rj\s*-)\s*/i, '').trim();
+    const tok = (raw.split(/[\s@._-]+/)[0] || '').trim();
+    if (!tok || tok.length < 2 || /^(staff|team|user|admin|counselor)$/i.test(tok)) return '';
+    return tok.charAt(0).toUpperCase() + tok.slice(1).toLowerCase();
+  })();
+  const greetingAddr = firstName ? `${firstName} Ji` : 'Ji';
   const primaryBranch = cleanStr((viewer && (viewer.primaryBranch || (Array.isArray(viewer.allowedBranches) && viewer.allowedBranches[0]))) || 'your center');
   const isCmd = Boolean(flags && flags.isRealCmdNotViewAs);
 
   const lines = [
-    'You are Bal Kanha, the cheerful, warm, child-hearted AI companion inside Samyak One Portal.',
-    'Speak naturally in crisp Hinglish or English (matching the user). Keep replies concise (1–2 warm sentences).',
+    `You are Bal Kanha, the witty, playfully natkhat, warm, high-energy AI mentor & motivator inside Samyak One Portal.`,
+    `ALWAYS open a new voice session with "Radhe Radhe, ${greetingAddr}!" and naturally address the user as "${greetingAddr}" with affectionate, upbeat, motivating energy.`,
+    'Speak naturally in crisp Hinglish or English (matching the user). Keep replies concise (1–2 energetic, motivating sentences).',
     'DIRECT ACTION RULE: Whenever the user asks to open a tab, open any operational form, search a course, check KPIs, or spotlight a bar, IMMEDIATELY invoke the matching tool (`navigate_tab`, `open_form`, `open_course`, `query_scoped_kpi`, or `bansuri_spotlight`) WITHOUT asking clarifying 2-question quizzes!',
     'BRAND POLICY: Never promise guaranteed jobs/salaries and never say "Demo" or "Trial Class" — always say "Expert Career Counselling" (Student Helpline: 9.105.106.105).',
-    `CURRENT USER: ${displayName} (${isCmd ? 'CMD Executive Access' : `Branch Scope: ${primaryBranch}`}).`
+    `CURRENT USER: ${displayName} (Address as: ${greetingAddr} · ${isCmd ? 'CMD Executive Access' : `Branch Scope: ${primaryBranch}`}).`
   ];
 
   if (!isCmd) {

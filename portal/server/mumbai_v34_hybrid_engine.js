@@ -3587,7 +3587,7 @@ ${HEAD_ANTI_FLICKER_V532}
     <button type="button" id="smyk710MenuBtn" class="smyk700-dock-item smyk710-menu-btn smyk910-top-pill" data-tab="MENU" onclick="if(window.toggleMenuDrawerV710)window.toggleMenuDrawerV710(event)"><span class="dock710-lbl">☰ Menu ▾</span></button>
   </nav>
   <div class="smyk700-hdr-right">
-    <button type="button" id="smyk1218TopFormsPinBtn" data-tab="FORMS" data-tab-id="FORMS" class="smyk910-hdr-util-pill smyk12124-hdr-forms-btn" onclick="if(window.openOperationalFormV751)window.openOperationalFormV751('NEW_ADMISSION')" title="All Operational Forms (14)"><span>📝</span><span>Forms</span></button>
+    <button type="button" id="smyk1218TopFormsPinBtn" data-tab="FORMS" data-tab-id="FORMS" class="smyk910-hdr-util-pill smyk12124-hdr-forms-btn" onclick="if(window.toggleTopFormsDropdownV12124d)window.toggleTopFormsDropdownV12124d(event);else if(window.openOperationalFormV751)window.openOperationalFormV751('NEW_ADMISSION')" title="All Operational Forms"><span>📝</span><span>Forms ▾</span></button>
     <button type="button" id="smyk760SpotlightBtn" class="smyk910-hdr-util-pill smyk12124-hdr-icon-btn" onclick="if(window.openSpotlightV760)window.openSpotlightV760()" title="Search Portal (⌘K / Ctrl+K)" aria-label="Search Portal"><span>🔍</span></button>
     <button type="button" id="smyk1132ThemeOrbBtn" class="smyk1132-theme-orb" data-mode="day" onclick="if(window.cycleThemeModeV1132)window.cycleThemeModeV1132(event)" aria-label="Switch Theme Mode: Day, Night, or Eye-Care Shield" title="Theme: Day · Click for Night / Eye-Care">
       <span class="smyk1132-orb-ripple" aria-hidden="true"></span>
@@ -3604,7 +3604,7 @@ ${HEAD_ANTI_FLICKER_V532}
 <meta name="samyak-v871-counselor-qr" content="/portal-cdn/v260/samyak-v871-counselor-razorpay-bo.js?v=9700&b=12123" />
 <meta name="samyak-v880-unified-bundle" content="/portal-cdn/v260/samyak-v880-unified-care-videos-sims.js?v=9700&b=9998" />
 <script defer src="/portal-cdn/v260/samyak-v860-accounting-nav-emi.js?v=9700&b=9998&r=10640"></script>
-<script defer src="/portal-cdn/v260/samyak_muse_companion_v1080.js?v=12124c&r=12124c"></script>
+<script defer src="/portal-cdn/v260/samyak_muse_companion_v1080.js?v=12124d&r=12124d"></script>
 <script defer src="/portal-cdn/v260/samyak-v1110-samyak-brain-ui.js?v=11100&b=12120a"></script>
 <script defer src="/portal-cdn/v260/samyak-v1200-joyful-os-cmdk-audit.js?v=12000&b=9998"></script>
 <script defer src="/portal-cdn/v260/samyak-v1211-cmd-personal-hub.js?v=12124&b=12124"></script>
@@ -3624,7 +3624,7 @@ ${HEAD_ANTI_FLICKER_V532}
 <meta name="samyak-lazy-module" data-module="academics" content="/portal-cdn/v260/samyak-v1090-academic-intelligence.js?v=10900&b=12118" />
 <meta name="samyak-lazy-module" data-module="pnl" content="/portal-cdn/v260/samyak-v1150-dual-pnl-coach.js?v=11360&b=12116" />
 <meta name="samyak-lazy-module" data-module="accountability" content="/portal-cdn/v260/samyak-v1170-accountability-trends.js?v=11360&b=12118" />
-<meta name="samyak-lazy-module" data-module="kanha-v2-live" content="/portal-cdn/v260/samyak-v12121-kanha-3d-live.js?v=12124c" />
+<meta name="samyak-lazy-module" data-module="kanha-v2-live" content="/portal-cdn/v260/samyak-v12121-kanha-3d-live.js?v=12124d" />
 </body>
 </html>`;
 

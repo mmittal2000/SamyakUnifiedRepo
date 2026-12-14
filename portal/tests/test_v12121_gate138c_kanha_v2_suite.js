@@ -245,17 +245,21 @@ function createHarnessServer() {
       res.writeHead(200, { 'Content-Type': 'image/webp' });
       return res.end(fs.readFileSync(path.join(PORTAL_DIR, 'public', 'portal-cdn', 'kanha-3d.webp')));
     }
-    if (u.pathname === '/portal-cdn/v260/kanha-3d-floating.webm') {
-      res.writeHead(200, { 'Content-Type': 'video/webm' });
-      return res.end(fs.readFileSync(path.join(PORTAL_DIR, 'public', 'portal-cdn', 'v260', 'kanha-3d-floating.webm')));
-    }
-    if (u.pathname === '/portal-cdn/v260/kanha-3d-floating.mov') {
-      res.writeHead(200, { 'Content-Type': 'video/quicktime' });
-      return res.end(fs.readFileSync(path.join(PORTAL_DIR, 'public', 'portal-cdn', 'v260', 'kanha-3d-floating.mov')));
-    }
-    if (u.pathname === '/portal-cdn/v260/kanha-3d-floating-poster.png') {
-      res.writeHead(200, { 'Content-Type': 'image/png' });
-      return res.end(fs.readFileSync(path.join(PORTAL_DIR, 'public', 'portal-cdn', 'v260', 'kanha-3d-floating-poster.png')));
+    const floatingAssetMap = {
+      '/portal-cdn/v260/kanha-3d-floating.webm': ['kanha-3d-floating.webm', 'video/webm'],
+      '/portal-cdn/v260/kanha-3d-floating.mov': ['kanha-3d-floating.mov', 'video/quicktime'],
+      '/portal-cdn/v260/kanha-3d-floating-poster.png': ['kanha-3d-floating-poster.png', 'image/png'],
+      '/portal-cdn/v260/kanha-3d-namaste.webm': ['kanha-3d-namaste.webm', 'video/webm'],
+      '/portal-cdn/v260/kanha-3d-namaste.mov': ['kanha-3d-namaste.mov', 'video/quicktime'],
+      '/portal-cdn/v260/kanha-3d-namaste-poster.png': ['kanha-3d-namaste-poster.png', 'image/png'],
+      '/portal-cdn/v260/kanha-3d-playful.webm': ['kanha-3d-playful.webm', 'video/webm'],
+      '/portal-cdn/v260/kanha-3d-playful.mov': ['kanha-3d-playful.mov', 'video/quicktime'],
+      '/portal-cdn/v260/kanha-3d-playful-poster.png': ['kanha-3d-playful-poster.png', 'image/png']
+    };
+    if (floatingAssetMap[u.pathname]) {
+      const [fname, ctype] = floatingAssetMap[u.pathname];
+      res.writeHead(200, { 'Content-Type': ctype });
+      return res.end(fs.readFileSync(path.join(PORTAL_DIR, 'public', 'portal-cdn', 'v260', fname)));
     }
     if (u.pathname === '/portal-cdn/v260/kanha-3d-loop.webm') {
       res.writeHead(200, { 'Content-Type': 'video/webm' });

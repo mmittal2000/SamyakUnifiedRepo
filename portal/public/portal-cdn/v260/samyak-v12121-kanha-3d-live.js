@@ -95,14 +95,17 @@
   function normalizeRigState(mood) {
     var m = String(mood || 'idle').toLowerCase();
     if (m === 'celebrate' || m === 'celebrating') return 'celebrating';
+    if (m === 'greeting' || m === 'namaste') return 'greeting';
+    if (m === 'playful') return 'playful';
+    if (m === 'thinking') return 'thinking';
     if (m === 'listening') return 'listening';
     if (m === 'speaking') return 'speaking';
     return 'idle';
   }
 
-  var PIXAR_KANHA_3D_ASSET_URL_V12123B = '/portal-cdn/v260/kanha-3d-floating-poster.png?v=12124c';
-  var PIXAR_KANHA_LOOP_MOV_V12124C = '/portal-cdn/v260/kanha-3d-floating.mov?v=12124c';
-  var PIXAR_KANHA_LOOP_WEBM_V12124C = '/portal-cdn/v260/kanha-3d-floating.webm?v=12124c';
+  var PIXAR_KANHA_3D_ASSET_URL_V12123B = '/portal-cdn/v260/kanha-3d-floating-poster.png?v=12124d';
+  var PIXAR_KANHA_LOOP_MOV_V12124C = '/portal-cdn/v260/kanha-3d-floating.mov?v=12124d';
+  var PIXAR_KANHA_LOOP_WEBM_V12124C = '/portal-cdn/v260/kanha-3d-floating.webm?v=12124d';
 
   function applyPixarRigFrameV12123b(mediaEl) {
     if (!mediaEl || !mediaEl.style) return;
