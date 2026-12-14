@@ -292,7 +292,8 @@ async function run() {
   for (const k of inv.DUE_RECEIPT.required) {
     assert.ok(dueKeys.has(k), `DUE_RECEIPT missing canonical field: ${k}`);
   }
-  assert.deepStrictEqual(byId.DUE_RECEIPT.hiddenFieldsR128, ['addedBy', 'addingBy', 'counselingBy', 'motivatedBy'], 'R128 Due Form hidden fields regressed');
+  assert.ok(!dueKeys.has('cashGivenTo') && !dueKeys.has('callingBy'), 'v12.1.24: DUE_RECEIPT must not expose cashGivenTo or callingBy in UI');
+  assert.ok(Array.isArray(byId.DUE_RECEIPT.hiddenFieldsR128) && ['addedBy', 'addingBy', 'counselingBy', 'motivatedBy'].every((k) => byId.DUE_RECEIPT.hiddenFieldsR128.includes(k)), 'R128 Due Form hidden fields regressed');
 
   const settleKeys = new Set((byId.CASH_SETTLEMENT.fields || []).map((f) => f.key));
   for (const k of inv.CASH_SETTLEMENT.required) {

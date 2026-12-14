@@ -237,11 +237,11 @@ async function testAll14FormsDryRunAndPrefill() {
     // 1. Verify ALL 14 operational forms + DUE_RECEIPT (both Cash and UPI) pass sanityDryRun with HTTP 200
     const formsToTest = [
       { formType: 'NEW_ADMISSION', payload: { studentName: 'Sanity Probe Student', branch: 'RJ - Jaipur - Vaishali Nagar', course: 'Python & AI', totalFeeRs: 15000, paidNowRs: 5000, mode: 'Cash', cashGivenTo: 'Branch Cash Box', receiptNo: 'RCP-138E-01', receiptProofUrl: 'data:image/png;base64,iVBORw0KGgo=', mobile: '9829001122', addedBy: 'JP - Rakhi', counselingBy: 'JP - Rakhi', motivatedBy: 'Self' } },
-      { formType: 'DUE_RECEIPT', label: 'DUE_RECEIPT_CASH', payload: { enrolmentId: '2612-25244', studentName: 'Musib Bhati', branch: 'RJ - Jaipur - Vaishali Nagar', course: 'Spoken English', paidNowRs: 1000, mode: 'Cash', cashGivenTo: 'Branch Cash Box', receiptNo: 'RCP-138E-02', receiptProofUrl: 'data:image/png;base64,iVBORw0KGgo=' } },
-      { formType: 'DUE_RECEIPT', label: 'DUE_RECEIPT_UPI', payload: { enrolmentId: '2612-25244', studentName: 'Musib Bhati', branch: 'RJ - Jaipur - Vaishali Nagar', course: 'Spoken English', paidNowRs: 1000, mode: 'UPI / QR', utrNo: 'UTR138E998877', paymentScreenshotUrl: 'data:image/png;base64,iVBORw0KGgo=' } },
+      { formType: 'DUE_RECEIPT', label: 'DUE_RECEIPT_CASH', payload: { enrolmentId: '2612-25244', studentName: 'Musib Bhati', branch: 'RJ - Jaipur - Vaishali Nagar', course: 'Spoken English & Public Speaking', paidNowRs: 1000, mode: 'Cash', receiptNo: 'RCP-138E-02', receiptProofUrl: 'data:image/png;base64,iVBORw0KGgo=' } },
+      { formType: 'DUE_RECEIPT', label: 'DUE_RECEIPT_UPI', payload: { enrolmentId: '2612-25244', studentName: 'Musib Bhati', branch: 'RJ - Jaipur - Vaishali Nagar', course: 'Spoken English & Public Speaking', paidNowRs: 1000, mode: 'UPI / QR', utrNo: 'UTR138E998877', paymentScreenshotUrl: 'data:image/png;base64,iVBORw0KGgo=' } },
       { formType: 'CASH_SETTLEMENT', payload: { studentName: 'Vaishali Cash Handover', branch: 'RJ - Jaipur - Vaishali Nagar', amountRs: 5000, settlementChannel: 'Cash Handover to Zahid', cashGivenTo: 'Zahid' } },
       { formType: 'CENTER_EXPENSE', payload: { vendorName: 'Electricity Utility', branch: 'RJ - Jaipur - Vaishali Nagar', expenseCategory: 'Electricity Bill', amountRs: 1200, mode: 'Branch Cash (Fees Received)', remarks: 'Monthly bill' } },
-      { formType: 'CERTIFICATE_CCF', payload: { enrolmentId: '2604-21674', studentName: 'Pooja Leuva', branch: 'GJ - Ahmedabad - Maninagar', course: 'Data Science' } },
+      { formType: 'CERTIFICATE_CCF', payload: { enrolmentId: '2612-25244', studentName: 'Musib Bhati', branch: 'RJ - Jaipur - Raja Park', course: 'Spoken English & Public Speaking' } },
       { formType: 'BRAND_GOVT_EXAM', payload: { enrolmentId: '2604-21674', studentName: 'Pooja Leuva', branch: 'RJ - Jaipur - Vaishali Nagar', examBody: 'Microsoft', amountRs: 3500 } },
       { formType: 'BRANCH_BATCH_TRANSFER', payload: { enrolmentId: '2612-25244', studentName: 'Musib Bhati', branch: 'RJ - Jaipur - Vaishali Nagar', transferType: 'Branch Transfer', targetBranch: 'RJ - Jaipur - Gopalpura' } },
       { formType: 'DATA_FEE_CORRECTION', payload: { enrolmentId: '2612-25244', studentName: 'Musib Bhati', branch: 'RJ - Jaipur - Vaishali Nagar', correctionType: 'Fee Update', remarks: 'Dry run correction' } },
@@ -270,6 +270,23 @@ async function testAll14FormsDryRunAndPrefill() {
     assert.strictEqual(pre.json.student.totalFeeRs, 4000, 'prefill totalFeeRs mismatch');
     assert.strictEqual(pre.json.student.paidFeeRs, 1000, 'prefill paidFeeRs mismatch');
     assert.strictEqual(pre.json.student.balanceDueRs, 3000, 'prefill balanceDueRs mismatch');
+    assert.ok(Array.isArray(pre.json.student.enrolledCourses) && pre.json.student.enrolledCourses.length >= 1, 'prefill must return enrolledCourses array');
+
+    // v12.1.24: Certificate & CCF MUST reject arbitrary free-text typos (e.g. "jav") with HTTP 400!
+    const badCert = await httpReqJson(port, 'POST', '/api/v735/forms/submit', {
+      email: 'mmittal2000@gmail.com',
+      formType: 'CERTIFICATE_CCF',
+      sanityDryRun: true,
+      payload: {
+        enrolmentId: '2612-25244',
+        studentName: 'Musib Bhati',
+        branch: 'RJ - Jaipur - Raja Park',
+        course: 'jav',
+        sanityDryRun: true
+      }
+    });
+    assert.strictEqual(badCert.status, 400, `CERTIFICATE_CCF typo "jav" MUST return HTTP 400, got ${badCert.status}: ${JSON.stringify(badCert.json)}`);
+    assert.strictEqual(badCert.json && badCert.json.code, 'CERT_COURSE_MISMATCH', 'expected CERT_COURSE_MISMATCH error code');
 
     console.log('[PASS] Gate 138E.1: All 14 operational forms (incl. DUE_RECEIPT Cash+UPI) HTTP 200 dry-run + live-PG prefill-student 2612-25244 exact ₹0 parity');
   } finally {
@@ -462,6 +479,7 @@ async function testAll8RolesHeadlessChromeWalkthrough() {
           }
         }
 
+        const printCssCount = document.querySelectorAll('link[rel="stylesheet"][media="print"]').length;
         const mmVisible = Array.from(document.querySelectorAll('#smyk1211PersonalBtn, #smyk700TopNavBar [data-tab="MM"]'))
           .some((b) => b.offsetParent !== null);
         const bansuri = document.getElementById('smyk12118GreenBenchmarkBar');
@@ -479,6 +497,7 @@ async function testAll8RolesHeadlessChromeWalkthrough() {
         return {
           clickedTabs,
           maxOv1366,
+          printCssCount,
           mmVisible,
           bansuriH: bRect ? Math.round(bRect.height) : null,
           bansuriTxtLen: bansuri ? (bansuri.innerText || '').trim().length : null,
@@ -520,6 +539,7 @@ async function testAll8RolesHeadlessChromeWalkthrough() {
       assert.strictEqual(cdp.badApis.length, 0, `${role.key}: 404/500 APIs detected: ${cdp.badApis.join(' | ')}`);
       assert.strictEqual(res.badDom.length, 0, `${role.key}: broken DOM tokens detected: ${res.badDom.join(' | ')}`);
       assert.strictEqual(res.leaks.length, 0, `${role.key}: privacy firewall leak detected: ${res.leaks.join(' | ')}`);
+      assert.strictEqual(res.printCssCount, 0, `${role.key}: Found ${res.printCssCount} media="print" stylesheet link(s) — must be 0!`);
       assert.strictEqual(res.mmVisible, role.expectMm, `${role.key}: 👑 MM visibility mismatch (got ${res.mmVisible}, expected ${role.expectMm})`);
       if (!role.expectMm) {
         assert.strictEqual(mobCheck.mobMm, false, `${role.key}: Mobile bottom dock leaked 👑 MM for non-CMD/View-As role!`);

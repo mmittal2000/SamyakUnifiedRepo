@@ -21458,7 +21458,7 @@ class SanityRunner:
             "dob", "gender", "qualification", "address", "batchSlot", "assignedFaculty",
             "casteCategory", "remarks"
         }
-        req_due = {"enrolmentId", "branch", "studentName", "course", "feeReceivingDate", "paidNowRs", "mode", "cashGivenTo", "utrNo", "nextDueDate", "receiptNo", "remarks"}
+        req_due = {"enrolmentId", "branch", "studentName", "course", "feeReceivingDate", "paidNowRs", "mode", "utrNo", "nextDueDate", "receiptNo", "remarks"}
         req_settle = {"branch", "settlementChannel", "custodianOrBank", "paidNowRs", "settlementDate", "utrOrReceiptNo", "remarks"}
         req_exp = {"branch", "expenseCategory", "vendorName", "paidNowRs", "expenseDate", "remarks", "paidFromBranch", "expenseForBranch"}
         miss_adm = sorted(req_adm - adm_keys)
@@ -21745,11 +21745,11 @@ class SanityRunner:
         # 1. All-14-Forms Live Non-Destructive POST Dry-Run (incl. DUE_RECEIPT Cash+UPI) + Live Dec-2026 Prefill
         dry_cases = [
             ("NEW_ADMISSION", {"studentName": "Sanity Probe Student", "branch": "RJ - Jaipur - Vaishali Nagar", "course": "Python & AI", "totalFeeRs": 15000, "paidNowRs": 5000, "mode": "Cash", "cashGivenTo": "Branch Cash Box", "receiptNo": "RCP-138E-01", "receiptProofUrl": "data:image/png;base64,iVBORw0KGgo=", "mobile": "9829001122", "addedBy": "JP - Rakhi", "counselingBy": "JP - Rakhi", "motivatedBy": "Self"}),
-            ("DUE_RECEIPT", {"enrolmentId": "2612-25244", "studentName": "Musib Bhati", "branch": "RJ - Jaipur - Vaishali Nagar", "course": "Spoken English", "paidNowRs": 1000, "mode": "Cash", "cashGivenTo": "Branch Cash Box", "receiptNo": "RCP-138E-02", "receiptProofUrl": "data:image/png;base64,iVBORw0KGgo="}),
-            ("DUE_RECEIPT", {"enrolmentId": "2612-25244", "studentName": "Musib Bhati", "branch": "RJ - Jaipur - Vaishali Nagar", "course": "Spoken English", "paidNowRs": 1000, "mode": "UPI / QR", "utrNo": "UTR138E998877", "paymentScreenshotUrl": "data:image/png;base64,iVBORw0KGgo="}),
+            ("DUE_RECEIPT", {"enrolmentId": "2612-25244", "studentName": "Musib Bhati", "branch": "RJ - Jaipur - Vaishali Nagar", "course": "Spoken English & Public Speaking", "paidNowRs": 1000, "mode": "Cash", "receiptNo": "RCP-138E-02", "receiptProofUrl": "data:image/png;base64,iVBORw0KGgo="}),
+            ("DUE_RECEIPT", {"enrolmentId": "2612-25244", "studentName": "Musib Bhati", "branch": "RJ - Jaipur - Vaishali Nagar", "course": "Spoken English & Public Speaking", "paidNowRs": 1000, "mode": "UPI / QR", "utrNo": "UTR138E998877", "paymentScreenshotUrl": "data:image/png;base64,iVBORw0KGgo="}),
             ("CASH_SETTLEMENT", {"studentName": "Vaishali Cash Handover", "branch": "RJ - Jaipur - Vaishali Nagar", "amountRs": 5000, "settlementChannel": "Cash Handover to Zahid", "cashGivenTo": "Zahid"}),
             ("CENTER_EXPENSE", {"vendorName": "Electricity Utility", "branch": "RJ - Jaipur - Vaishali Nagar", "expenseCategory": "Electricity Bill", "amountRs": 1200, "mode": "Branch Cash (Fees Received)", "remarks": "Monthly bill"}),
-            ("CERTIFICATE_CCF", {"enrolmentId": "2604-21674", "studentName": "Pooja Leuva", "branch": "GJ - Ahmedabad - Maninagar", "course": "Data Science"}),
+            ("CERTIFICATE_CCF", {"enrolmentId": "2612-25244", "studentName": "Musib Bhati", "branch": "RJ - Jaipur - Raja Park", "course": "Spoken English & Public Speaking"}),
             ("BRAND_GOVT_EXAM", {"enrolmentId": "2604-21674", "studentName": "Pooja Leuva", "branch": "RJ - Jaipur - Vaishali Nagar", "examBody": "Microsoft", "amountRs": 3500}),
             ("BRANCH_BATCH_TRANSFER", {"enrolmentId": "2612-25244", "studentName": "Musib Bhati", "branch": "RJ - Jaipur - Vaishali Nagar", "transferType": "Branch Transfer", "targetBranch": "RJ - Jaipur - Gopalpura"}),
             ("DATA_FEE_CORRECTION", {"enrolmentId": "2612-25244", "studentName": "Musib Bhati", "branch": "RJ - Jaipur - Vaishali Nagar", "correctionType": "Fee Update", "remarks": "Dry run correction"}),

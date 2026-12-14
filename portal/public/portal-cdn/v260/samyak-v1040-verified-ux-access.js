@@ -262,44 +262,150 @@
         const d = ST1040.leadsIntelCache;
         if (!d || !d.ok) return;
 
+        if (!document.getElementById('smyk1040IntelBentoStylesV12124')) {
+          const stI = document.createElement('style');
+          stI.id = 'smyk1040IntelBentoStylesV12124';
+          stI.textContent = `
+            .smyk1040-intel-strip {
+              background: var(--bg-card, #ffffff);
+              border: 1px solid var(--border-subtle, #e2e8f0);
+              border-radius: 14px;
+              padding: 8px 14px;
+              margin-bottom: 10px;
+              box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+            }
+            .smyk1040-intel-summary {
+              display: flex;
+              align-items: center;
+              justify-content: space-between;
+              gap: 10px;
+              flex-wrap: nowrap;
+              cursor: pointer;
+              user-select: none;
+              min-height: 32px;
+            }
+            .smyk1040-intel-summary-left {
+              display: flex;
+              align-items: center;
+              gap: 8px;
+              min-width: 0;
+              flex: 1;
+              overflow: hidden;
+              white-space: nowrap;
+              text-overflow: ellipsis;
+              font-size: 12.6px;
+              font-weight: 800;
+              color: var(--text-primary, #0f172a);
+            }
+            .smyk1040-intel-pill {
+              font-size: 10.8px;
+              font-weight: 800;
+              padding: 2px 8px;
+              border-radius: 999px;
+              flex-shrink: 0;
+            }
+            .smyk1040-intel-toggle-btn {
+              border: 1px solid var(--border-subtle, #cbd5e1);
+              background: var(--bg-elevated, #f8fafc);
+              color: var(--text-primary, #1e293b);
+              border-radius: 999px;
+              padding: 4px 11px;
+              font-size: 11.2px;
+              font-weight: 800;
+              cursor: pointer;
+              flex-shrink: 0;
+              white-space: nowrap;
+            }
+            .smyk1040-intel-body {
+              margin-top: 10px;
+              padding-top: 10px;
+              border-top: 1px solid var(--border-subtle, #e2e8f0);
+            }
+            .smyk1040-kpi-grid {
+              display: grid;
+              grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+              gap: 10px;
+              margin-top: 8px;
+            }
+            .smyk1040-kpi-tile {
+              background: var(--bg-elevated, #f8fafc);
+              border: 1px solid var(--border-subtle, #e2e8f0);
+              border-radius: 12px;
+              padding: 11px 12px;
+              display: flex;
+              flex-direction: column;
+              gap: 4px;
+            }
+            .smyk1040-kpi-lbl { font-size: 11.5px; font-weight: 800; color: var(--text-secondary, #475569); }
+            .smyk1040-kpi-val { font-size: 20px; font-weight: 900; color: var(--text-primary, #0f172a); font-variant-numeric: tabular-nums; }
+            @media (max-width: 768px) {
+              .smyk1040-intel-summary { flex-wrap: wrap; }
+              .smyk1040-intel-summary-left { white-space: normal; }
+            }
+          `;
+          document.head.appendChild(stI);
+        }
+        window.toggleIntelStripV12124 = function (tabKey) {
+          const bd = document.getElementById('smyk1040IntelBody_' + tabKey);
+          const btn = document.getElementById('smyk1040IntelToggle_' + tabKey);
+          if (!bd) return;
+          const willOpen = bd.style.display === 'none';
+          bd.style.display = willOpen ? '' : 'none';
+          if (btn) btn.textContent = willOpen ? '▴ Hide Intel' : '▾ Expand Intel';
+        };
+
         if (activeTab === 'LEADS') {
           const s = d.studentIntel;
+          const totalCohortLeads = (s.nurtureCohorts || []).reduce((acc, c) => acc + Number(c.leadsCount || 0), 0);
+          box.setAttribute('data-collapsed-default', '1');
           box.innerHTML = `
-            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-              <div>
-                <div style="font-size:13.5px;font-weight:900;color:#0f172a;">🎯 Student Leads Conversion &amp; Smart Nurture Intelligence <span style="font-size:11px;color:#047857;background:#dcfce7;padding:2px 8px;border-radius:999px;margin-left:6px;">📞 9.105.106.105 · 1-on-1 Expert Tech Consultation</span></div>
-                <div style="font-size:11.5px;color:#475569;margin-top:2px;">1,32,481-Lead Proven Multipliers: <strong>1st Follow-Up = 38.5%</strong> · <strong>Fee Quoted = 35.5%</strong> · <strong>1-on-1 Tech Consultation = 39.6%</strong> (vs 5.2% untouched)</div>
+            <div class="smyk1040-intel-summary" onclick="window.toggleIntelStripV12124('LEADS')" role="button" tabindex="0" aria-expanded="false">
+              <div class="smyk1040-intel-summary-left">
+                <span>🎯 Student Leads Conversion &amp; Smart Nurture Intelligence</span>
+                <span class="smyk1040-intel-pill" style="color:#047857;background:#dcfce7;">📞 9.105.106.105</span>
+                <span style="font-size:11.5px;font-weight:700;color:var(--text-secondary,#475569);overflow:hidden;text-overflow:ellipsis;">${totalCohortLeads.toLocaleString('en-IN')} nurture targets · 1-on-1 Tech Consultation = 39.6%</span>
               </div>
+              <button type="button" id="smyk1040IntelToggle_LEADS" class="smyk1040-intel-toggle-btn" onclick="event.stopPropagation();window.toggleIntelStripV12124('LEADS')">▾ Expand Intel</button>
             </div>
-            <div class="smyk1040-kpi-grid">
-              ${(s.nurtureCohorts || []).map(c => `
-                <div class="smyk1040-kpi-tile">
-                  <div class="smyk1040-kpi-lbl">${esc1040(c.title)}</div>
-                  <div class="smyk1040-kpi-val">${Number(c.leadsCount || 0).toLocaleString('en-IN')}</div>
-                  <div style="font-size:10.8px;color:#047857;font-weight:700;margin:2px 0 6px;">${esc1040(c.conversionMultiplier)}</div>
-                  <button type="button" class="btn700 btn700-blue" style="padding:4px 9px;font-size:11px;width:100%;" onclick="window.triggerLeadNurtureCohortV1040('STUDENT','${esc1040(c.cohortId)}')">⚡ Nurture Cohort →</button>
-                </div>
-              `).join('')}
+            <div id="smyk1040IntelBody_LEADS" class="smyk1040-intel-body" style="display:none;">
+              <div style="font-size:11.8px;color:var(--text-secondary,#475569);margin-bottom:6px;">1,32,481-Lead Proven Multipliers: <strong>1st Follow-Up = 38.5%</strong> · <strong>Fee Quoted = 35.5%</strong> · <strong>1-on-1 Tech Consultation = 39.6%</strong> (vs 5.2% untouched)</div>
+              <div class="smyk1040-kpi-grid">
+                ${(s.nurtureCohorts || []).map(c => `
+                  <div class="smyk1040-kpi-tile">
+                    <div class="smyk1040-kpi-lbl">${esc1040(c.title)}</div>
+                    <div class="smyk1040-kpi-val">${Number(c.leadsCount || 0).toLocaleString('en-IN')}</div>
+                    <div style="font-size:10.8px;color:#047857;font-weight:700;margin:2px 0 6px;">${esc1040(c.conversionMultiplier)}</div>
+                    <button type="button" class="btn700 btn700-blue" style="padding:4px 9px;font-size:11px;width:100%;margin-top:auto;" onclick="window.triggerLeadNurtureCohortV1040('STUDENT','${esc1040(c.cohortId)}')">⚡ Nurture Cohort →</button>
+                  </div>
+                `).join('')}
+              </div>
             </div>
           `;
         } else if (activeTab === 'FRANCHISE' && d.franchiseIntel) {
           const f = d.franchiseIntel;
+          const cleanCities = (f.topExpansionCities || []).filter(c => c && c.city && !/^(unknown|test|city\s*not\s*available|not\s*available|n\/?a|none|null|nil|unspecified|-|—)$/i.test(String(c.city).trim())).slice(0, 5);
+          box.setAttribute('data-collapsed-default', '1');
           box.innerHTML = `
-            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-              <div>
-                <div style="font-size:13.5px;font-weight:900;color:#0f172a;">🤝 Franchise B2B Investor Conversion &amp; Territory Expansion Intel <span style="font-size:11px;color:#1e40af;background:#dbeafe;padding:2px 8px;border-radius:999px;margin-left:6px;">📞 ${esc1040(f.helplinesLocked)}</span></div>
-                <div style="font-size:11.5px;color:#475569;margin-top:2px;">Top High-Intent Cities: <strong>${(f.topExpansionCities || []).filter(c => c && c.city && !/^(unknown|test|city\s*not\s*available|not\s*available|n\/?a|none|null|nil|unspecified|-|—)$/i.test(String(c.city).trim())).slice(0, 5).map(c => `${esc1040(c.city)} (${c.highIntent} hot)`).join(' · ') || 'Evaluating Expansion Cities'}</strong></div>
+            <div class="smyk1040-intel-summary" onclick="window.toggleIntelStripV12124('FRANCHISE')" role="button" tabindex="0" aria-expanded="false">
+              <div class="smyk1040-intel-summary-left">
+                <span>🤝 Franchise B2B Investor Conversion &amp; Territory Expansion Intel</span>
+                <span class="smyk1040-intel-pill" style="color:#1e40af;background:#dbeafe;">📞 ${esc1040(f.helplinesLocked)}</span>
+                <span style="font-size:11.5px;font-weight:700;color:var(--text-secondary,#475569);overflow:hidden;text-overflow:ellipsis;">${Number(f.totalB2bLeads || 0).toLocaleString('en-IN')} B2B leads · ${cleanCities.slice(0, 3).map(c => esc1040(c.city)).join(', ') || 'Expansion Pipeline'}</span>
               </div>
+              <button type="button" id="smyk1040IntelToggle_FRANCHISE" class="smyk1040-intel-toggle-btn" onclick="event.stopPropagation();window.toggleIntelStripV12124('FRANCHISE')">▾ Expand Intel</button>
             </div>
-            <div class="smyk1040-kpi-grid">
-              <div class="smyk1040-kpi-tile"><div class="smyk1040-kpi-lbl">Total B2B Investor Leads</div><div class="smyk1040-kpi-val">${Number(f.totalB2bLeads || 0).toLocaleString('en-IN')}</div><div style="font-size:11px;color:#64748b;">${Number(f.stitchedTimelineLeads || 0).toLocaleString('en-IN')} with call timeline</div></div>
-              ${(f.b2bNurturePlaybooks || []).map(pb => `
-                <div class="smyk1040-kpi-tile">
-                  <div class="smyk1040-kpi-lbl">${esc1040(pb.title)}</div>
-                  <div class="smyk1040-kpi-val">${Number(pb.targetCount || 0).toLocaleString('en-IN')}</div>
-                  <button type="button" class="btn700 btn700-emerald" style="padding:4px 9px;font-size:11px;width:100%;margin-top:5px;" onclick="window.triggerLeadNurtureCohortV1040('FRANCHISE','${esc1040(pb.playbookId)}')">🚀 Run Investor Playbook</button>
-                </div>
-              `).join('')}
+            <div id="smyk1040IntelBody_FRANCHISE" class="smyk1040-intel-body" style="display:none;">
+              <div style="font-size:11.8px;color:var(--text-secondary,#475569);margin-bottom:6px;">Top High-Intent Cities: <strong>${cleanCities.map(c => `${esc1040(c.city)} (${c.highIntent} hot)`).join(' · ') || 'Evaluating Expansion Cities'}</strong></div>
+              <div class="smyk1040-kpi-grid">
+                <div class="smyk1040-kpi-tile"><div class="smyk1040-kpi-lbl">Total B2B Investor Leads</div><div class="smyk1040-kpi-val">${Number(f.totalB2bLeads || 0).toLocaleString('en-IN')}</div><div style="font-size:11px;color:var(--text-secondary,#64748b);">${Number(f.stitchedTimelineLeads || 0).toLocaleString('en-IN')} with call timeline</div></div>
+                ${(f.b2bNurturePlaybooks || []).map(pb => `
+                  <div class="smyk1040-kpi-tile">
+                    <div class="smyk1040-kpi-lbl">${esc1040(pb.title)}</div>
+                    <div class="smyk1040-kpi-val">${Number(pb.targetCount || 0).toLocaleString('en-IN')}</div>
+                    <button type="button" class="btn700 btn700-emerald" style="padding:4px 9px;font-size:11px;width:100%;margin-top:auto;" onclick="window.triggerLeadNurtureCohortV1040('FRANCHISE','${esc1040(pb.playbookId)}')">🚀 Run Investor Playbook</button>
+                  </div>
+                `).join('')}
+              </div>
             </div>
           `;
         } else {

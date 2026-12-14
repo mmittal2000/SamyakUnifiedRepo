@@ -249,7 +249,7 @@ const CANONICAL_FORM_FIELD_INVENTORY_V12120 = Object.freeze({
     attachments: ['paymentScreenshotDataUrl', 'receiptScanDataUrl', 'admissionFormScanDataUrl']
   }),
   DUE_RECEIPT: Object.freeze({
-    required: ['enrolmentId', 'branch', 'studentName', 'course', 'feeReceivingDate', 'paidNowRs', 'mode', 'cashGivenTo', 'utrNo', 'nextDueDate', 'receiptNo', 'remarks'],
+    required: ['enrolmentId', 'branch', 'studentName', 'course', 'feeReceivingDate', 'paidNowRs', 'mode', 'utrNo', 'nextDueDate', 'receiptNo', 'remarks'],
     attachments: ['paymentScreenshotDataUrl', 'receiptScanDataUrl']
   }),
   CASH_SETTLEMENT: Object.freeze({
@@ -315,11 +315,11 @@ const OPERATIONAL_FORMS_CATALOG_V735 = [
     accent: '#059669',
     category: 'STUDENT_FEE',
     badge: 'Live SSOT Balance Sync',
-    desc: 'Search by Enrollment ID or Mobile (auto-loads live canonical_balance_due from Gate 138A SSOT); Cash shows Cash Given To, Online shows UTR + Proof.',
+    desc: 'Search by Enrollment ID or Mobile (auto-loads live canonical_balance_due from Gate 138A SSOT); Online shows UTR + Proof.',
     visibleToPartner: true,
     needsStudentPrefill: true,
     supportsSurplusSsPool: true,
-    hiddenFieldsR128: ['addedBy', 'addingBy', 'counselingBy', 'motivatedBy'],
+    hiddenFieldsR128: ['addedBy', 'addingBy', 'counselingBy', 'motivatedBy', 'cashGivenTo', 'callingBy'],
     preserveSheetColumnOrderR128: true,
     fields: [
       { key: 'enrolmentId', label: 'Student / Enrollment Search', type: 'enrolment_lookup', required: true, placeholder: 'Type Enrollment ID (e.g. 2612-21005) or 10-digit Mobile' },
@@ -329,7 +329,6 @@ const OPERATIONAL_FORMS_CATALOG_V735 = [
       { key: 'feeReceivingDate', label: 'Fee Receiving Date', type: 'date', required: true, defaultTodayIst: true },
       { key: 'paidNowRs', label: 'Fees Received Today (₹)', type: 'number', required: true, placeholder: 'Enter collected amount ₹' },
       { key: 'mode', label: 'Payment Mode', type: 'select', required: true, options: CANONICAL_PAYMENT_MODES_V12120 },
-      { key: 'cashGivenTo', label: 'Cash Given To', type: 'select', required: false, showForCashOnly: true, requiredForCash: true, options: CANONICAL_CASH_CUSTODIANS_V12120 },
       { key: 'utrNo', label: 'UTR / Transaction Reference', type: 'text', required: false, hideForCash: true, requiredForNonCash: true, placeholder: '12-digit UTR / Ref (shown for non-Cash modes)' },
       { key: 'nextDueDate', label: 'Next Due Date', type: 'date', required: false },
       { key: 'receiptNo', label: 'Colored Physical Receipt Number', type: 'text', required: false, requiredForBrandOwned: true, waivedForRazorpay: true, placeholder: 'Mandatory printed colored receipt # (e.g. 6720)' },
@@ -398,7 +397,7 @@ const OPERATIONAL_FORMS_CATALOG_V735 = [
       { key: 'enrolmentId', label: 'Enrolment ID', type: 'enrolment_lookup', required: true, placeholder: 'e.g. 2606-22817' },
       { key: 'studentName', label: 'Student Full Name (As on Certificate)', type: 'text', required: true },
       { key: 'branch', label: 'Center / Branch', type: 'branch', required: true },
-      { key: 'course', label: 'Completed Course Title', type: 'text', required: true },
+      { key: 'course', label: 'Completed Course Title', type: 'student_locked_course', required: true, lockedToStudentId: true },
       { key: 'faculty', label: 'Trainer / Faculty Name', type: 'text', required: false, placeholder: 'e.g. ALO - Pinak Deka (Optional for Partner)' },
       { key: 'startDate', label: 'Course Start Date', type: 'date', required: true },
       { key: 'endDate', label: 'Course Completion Date', type: 'date', required: true },
@@ -966,8 +965,8 @@ function mountV735Routes(app, getPool, v700Api) {
     });
   });
 
-  // 2. GET /api/v735/forms/prefill-student — Instant Student 360° + Secondary Mobile + Sibling/Multi-Course Lookup
-  app.get('/api/v735/forms/prefill-student', async (req, res) => {
+  // 2. GET /api/v735/forms/prefill-student (+ alias /api/v735/prefill-student) — Instant Student 360° + Secondary Mobile + Sibling/Multi-Course Lookup
+  app.get(['/api/v735/forms/prefill-student', '/api/v735/prefill-student'], async (req, res) => {
     const viewer = await resolveViewer(req);
     let eid = cleanStr(req.query.enrolmentId || req.query.q || '').replace(/^(?:ID\s*[:\-]?\s*|[:\-\s·]+)/i, '').replace(/[\s·]+$/, '').trim();
     if (global.__SAMYAK_V860_SPLIT_ID_REMAP && global.__SAMYAK_V860_SPLIT_ID_REMAP[eid.toUpperCase()]) {
@@ -1134,16 +1133,43 @@ function mountV735Routes(app, getPool, v700Api) {
     const totF860 = Math.max(0, Math.round(Number(stu.totalFeeRs || 0)));
     const pdF860 = Math.max(0, Math.round(Number(stu.paidFeeRs || 0)));
     const balF860 = Math.max(0, totF860 - pdF860);
+    // v12.1.24: Collect exact enrolled course(s) from PG admissions for Student-ID-locked Certificate & CCF
+    const enrolledCourseSet = new Map();
+    const pushEnrolledCrs = (cVal) => {
+      const sC = cleanStr(cVal);
+      if (!sC) return;
+      const kC = cleanLow(sC).replace(/\s+/g, ' ');
+      if (!enrolledCourseSet.has(kC)) enrolledCourseSet.set(kC, sC);
+    };
+    if (pool && stu.enrolmentId) {
+      try {
+        const crRes = await pool.query(
+          `SELECT DISTINCT TRIM(course_name) AS course_name
+             FROM admissions
+            WHERE UPPER(TRIM(enrollment_id)) = UPPER(TRIM($1))
+              AND TRIM(COALESCE(course_name, '')) <> ''
+              AND UPPER(COALESCE(current_status, 'ACTIVE')) NOT IN ('CANCELLED', 'VOID', 'DELETED')`,
+          [stu.enrolmentId]
+        );
+        for (const rC of (crRes.rows || [])) pushEnrolledCrs(rC.course_name);
+      } catch (_eCrsPg) {}
+    }
+    if (stu.course) pushEnrolledCrs(stu.course);
+    for (const sm of (siblingMatches || [])) {
+      if (sm && cleanLow(sm.enrolmentId) === cleanLow(stu.enrolmentId) && sm.course) pushEnrolledCrs(sm.course);
+    }
+    const enrolledCourses = Array.from(enrolledCourseSet.values());
     const enrichedStu = Object.assign({}, stu, {
       totalFeeRs: totF860,
       paidFeeRs: pdF860,
       balanceDueRs: balF860,
+      enrolledCourses,
       mobileFull: cleanStr(phReal860.phone || stu.mobileFull || ''),
       alternateMobile: cleanStr(stu.secondaryMobileFull || stu.alternateMobile || ''),
       defaultLoanAmountRs: balF860,
       allowedLoanTenures: ['3 Months', '6 Months', '9 Months', '12 Months']
     }, isXferStu ? { isXferClosedBranch: true, xferOriginalBranch: stu.branch, xferReceivingBranch } : {});
-    return res.json({ ok: true, student: enrichedStu, isXferClosedBranch: isXferStu, xferReceivingBranch, relatedEnrollments: siblingMatches.length ? siblingMatches : [enrichedStu], multiCourseCount: Math.max(1, siblingMatches.length) });
+    return res.json({ ok: true, student: enrichedStu, enrolledCourses, isXferClosedBranch: isXferStu, xferReceivingBranch, relatedEnrollments: siblingMatches.length ? siblingMatches : [enrichedStu], multiCourseCount: Math.max(1, siblingMatches.length) });
   });
 
   // 3. POST /api/v735/forms/submit — Unified Native Submission + Immediate Student Balance / Queue Sync
@@ -1296,6 +1322,62 @@ function mountV735Routes(app, getPool, v700Api) {
 
     const pool = typeof getPool === 'function' ? getPool() : null;
     const existingStuForCheck = enrolmentId ? getReconciledStudentById(enrolmentId) : null;
+    // v12.1.24: Certificate & CCF — Server-side Student-ID Course Lock against PostgreSQL admissions
+    // Rejects arbitrary free-text typos (e.g. "jav") with HTTP 400!
+    if (formType === 'CERTIFICATE_CCF') {
+      if (!enrolmentId) {
+        return res.status(400).json({ ok: false, code: 'CERT_ENROLMENT_ID_REQUIRED', error: 'Student Enrolment ID is required for Certificate & CCF.' });
+      }
+      if (!course) {
+        return res.status(400).json({ ok: false, code: 'CERT_COURSE_REQUIRED', error: 'Completed Course Title is required — fetch Student ID to auto-populate the verified course.' });
+      }
+      const actualCrsMap = new Map();
+      const addActualCrs = (cVal) => {
+        const sC = cleanStr(cVal);
+        if (!sC) return;
+        const kC = cleanLow(sC).replace(/\s+/g, ' ');
+        if (!actualCrsMap.has(kC)) actualCrsMap.set(kC, sC);
+      };
+      if (pool) {
+        try {
+          const rAdmCrs = await pool.query(
+            `SELECT DISTINCT TRIM(course_name) AS course_name
+               FROM admissions
+              WHERE UPPER(TRIM(enrollment_id)) = UPPER(TRIM($1))
+                AND TRIM(COALESCE(course_name, '')) <> ''
+                AND UPPER(COALESCE(current_status, 'ACTIVE')) NOT IN ('CANCELLED', 'VOID', 'DELETED')`,
+            [enrolmentId]
+          );
+          for (const rc of (rAdmCrs.rows || [])) addActualCrs(rc.course_name);
+        } catch (_eAdmCrs) {}
+        if (actualCrsMap.size === 0 && studentLedgerV12119 && typeof studentLedgerV12119.getCanonicalStudentFeeByIdV12119 === 'function') {
+          try {
+            const canonCrs = await studentLedgerV12119.getCanonicalStudentFeeByIdV12119(pool, enrolmentId);
+            if (canonCrs && canonCrs.course) addActualCrs(canonCrs.course);
+          } catch (_eCanonCrs) {}
+        }
+      }
+      if (existingStuForCheck && existingStuForCheck.course) {
+        addActualCrs(existingStuForCheck.course);
+      }
+      const actualCourses = Array.from(actualCrsMap.values());
+      const submittedNorm = cleanLow(course).replace(/\s+/g, ' ');
+      if (actualCourses.length > 0 && !actualCrsMap.has(submittedNorm)) {
+        return res.status(400).json({
+          ok: false,
+          code: 'CERT_COURSE_MISMATCH',
+          enrolledCourses: actualCourses,
+          error: `Completed Course Title "${course}" does not match Student ID ${enrolmentId}'s enrolled course (${actualCourses.join(', ')}). Please click Auto Fetch on Student ID.`
+        });
+      }
+      if (actualCourses.length === 0 && !isSanityDryRun) {
+        return res.status(400).json({
+          ok: false,
+          code: 'CERT_STUDENT_NOT_FOUND',
+          error: `Student Enrolment ID "${enrolmentId}" was not found in Admissions. Please verify the ID before submitting Certificate & CCF.`
+        });
+      }
+    }
     // R128 (Zero Sheet Column Shift — v12.1.23 Gate 138E TDZ Fix): Moved cleanly AFTER existingStuForCheck init!
     // Due form UI hides Adding By / Counselling By / Motivated By while server preserves exact 2026 Fees!DUE payload slots.
     if (formType === 'DUE_RECEIPT') {

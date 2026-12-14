@@ -945,7 +945,6 @@
         <button type="button" class="smyk700-brand-btn" onclick="window.navV700('HOME')" title="Samyak Home Dashboard">
           <img class="smyk700-brand-crest" src="/favicon-32x32.png?v=710" alt="Samyak" />
           <span class="smyk700-brand-title">Samyak One</span>
-          <span class="smyk700-live-dot"></span>
         </button>
         <div class="smyk700-iwe-pill" title="Toggle between items needing your personal action (Mine) and all allowed records (All)">
           <button type="button" data-lens="I" class="smyk890-iwe-btn smyk700-iwe-btn ${STATE.lens === 'I' ? 'active' : ''}" onclick="window.setLensV700('I')" data-dock-tip="I — Assigned to Me">I</button>
@@ -953,7 +952,7 @@
         </div>
       </div>
 
-      <nav class="smyk700-apple-dock smyk910-clean-pill-bar" id="smyk700TopNavBar" aria-label="Primary Modules" data-v960-zero-jump="1" data-v1130-zen-max5="1">
+      <nav class="smyk700-apple-dock smyk910-clean-pill-bar" id="smyk700TopNavBar" aria-label="Primary Modules" data-v960-zero-jump="1" data-v1130-zen-max5="1" data-v12124-clean-hdr="1">
         ${(() => {
           const act960 = String(STATE.activeTab || 'HOME').toUpperCase();
           const isPart960 = Boolean(viewer && viewer.isPartner);
@@ -973,58 +972,75 @@
           const isAccOnly960 = Boolean(!isCmd960 && !isSub960 && !isPart960 && !isFranTeamOnly960 && (viewer.isAccounts || viewer.isAudit));
           const isHrOnly960 = Boolean(!isCmd960 && !isSub960 && !isPart960 && !isFranTeamOnly960 && (viewer.isHr || /\bhr\b/i.test(String(viewer.role || ''))));
 
-          // v12.1.8 (Gate 127): Pin "Forms" directly in primary top nav (<= 5 items max, preserving Gate 102!)
-          // Counselors/BMs: Leads | Students | Forms | Menu ▾
-          // CMD/Admins: Leads | Students | Forms | Admin | Menu ▾
-          // Accounts: Accounts | Students | Forms | Hisab | Menu ▾
-          const maxCoreSlots = 4;
+          // v12.1.24 Ultra-Clean Top Header:
+          // CMD/HO default: Leads | Students | Franchise | Menu ▾ (Forms moved cleanly to right cluster!)
+          // Any clicked Menu ▾ tab IMMEDIATELY promotes into the center bar as the highlighted active pill!
+          const PROMOTE_LABELS_V12124 = {
+            ADMIN: 'Admin', ACCOUNTS: accountsLabel, HR: 'HR', HIRING: 'Hiring', DM: 'DM',
+            HISAB: 'Hisab', TASKS: 'Tasks', FRANCHISE: franchiseLabel, LEADS: 'Leads',
+            STUDENTS: 'Students', COURSES: 'Courses', CERTIFICATES: 'Certificates',
+            RAZORPAY: 'Razorpay', EOD: 'EOD', HELP: 'Help', AUTOMATION: 'Automation',
+            VOC: 'VoC', ALUMNI: 'Alumni', SEO_CMD: 'SEO', INFRA: 'Infra'
+          };
           const cleanPills960 = [];
           if (isFranTeamOnly960) {
             cleanPills960.push({ id: 'FRANCHISE', label: 'Franchise' });
-            cleanPills960.push({ id: 'FORMS', label: 'Forms', isFormsPin: true });
           } else if (isPart960) {
             cleanPills960.push({ id: 'FRANCHISE', label: 'Partner 360' });
             cleanPills960.push({ id: 'STUDENTS', label: 'Students' });
-            cleanPills960.push({ id: 'FORMS', label: 'Forms', isFormsPin: true });
           } else if (isAccOnly960) {
             cleanPills960.push({ id: 'ACCOUNTS', label: accountsLabel });
             cleanPills960.push({ id: 'STUDENTS', label: 'Students' });
-            cleanPills960.push({ id: 'FORMS', label: 'Forms', isFormsPin: true });
             cleanPills960.push({ id: 'HISAB', label: 'Hisab' });
           } else if (isHrOnly960) {
             cleanPills960.push({ id: 'HR', label: 'HR' });
             cleanPills960.push({ id: 'HIRING', label: 'Hiring' });
             cleanPills960.push({ id: 'STUDENTS', label: 'Students' });
-            cleanPills960.push({ id: 'FORMS', label: 'Forms', isFormsPin: true });
           } else {
             cleanPills960.push({ id: 'LEADS', label: 'Leads' });
             cleanPills960.push({ id: 'STUDENTS', label: 'Students' });
-            cleanPills960.push({ id: 'FORMS', label: 'Forms', isFormsPin: true });
             if (isCmd960 || isSub960) {
-              cleanPills960.push({ id: 'ADMIN', label: 'Admin' });
+              cleanPills960.push({ id: 'FRANCHISE', label: 'Franchise' });
             }
           }
           const isFormsActive960 = (act960 === 'FORMS') || (act960 === 'STUDENTS' && (STATE.studentSubTab === 'ALL_FORMS' || STATE.studentSubTab === 'FILL_FORMS' || (STATE.subTab && STATE.subTab.STUDENTS === 'ALL_FORMS')));
-          const finalPills960 = cleanPills960.slice(0, maxCoreSlots);
-          const topIds960 = finalPills960.map(p => p.id);
-          const sig960 = finalPills960.map(p => p.id + ':' + ((p.isFormsPin ? isFormsActive960 : (act960 === p.id && !isFormsActive960)) ? '1' : '0')).join('|') + '|CHAT_R:' + (show10777Chat960 ? '1' : '0');
-          const menuActive960 = (!isFormsActive960 && topIds960.indexOf(act960) === -1 && act960 !== 'HOME') || STATE.menuOpen;
+          const finalPills960 = cleanPills960.slice(0, 3);
+          // Dynamic Menu Promotion: swap lowest-priority non-active pill if tight, never leaving generic Menu ▾ as sole active indicator
+          if (!isFormsActive960 && act960 && act960 !== 'HOME' && act960 !== 'FORMS' && !finalPills960.some(p => p.id === act960)) {
+            const promLbl = PROMOTE_LABELS_V12124[act960] || (canonTabsMap.get(act960) && canonTabsMap.get(act960).label) || (act960.charAt(0) + act960.slice(1).toLowerCase().replace(/_/g, ' '));
+            if (finalPills960.length >= 3) {
+              finalPills960[finalPills960.length - 1] = { id: act960, label: promLbl, promoted: true };
+            } else {
+              finalPills960.push({ id: act960, label: promLbl, promoted: true });
+            }
+          }
+          const sig960 = finalPills960.map(p => p.id + ':' + ((act960 === p.id && !isFormsActive960) ? '1' : '0')).join('|') + '|F:' + (isFormsActive960 ? '1' : '0') + '|CHAT_R:' + (show10777Chat960 ? '1' : '0');
           return finalPills960.map(p =>
-            p.isFormsPin
-              ? `<button type="button" id="smyk1218TopFormsPinBtn" data-tab="FORMS" data-tab-id="FORMS" class="smyk700-dock-item smyk910-top-pill ${isFormsActive960 ? 'active' : ''}" onclick="window.openOperationalFormV751('NEW_ADMISSION')">${esc(p.label)}</button>`
-              : `<button type="button" data-tab="${p.id}" data-tab-id="${p.id}" class="smyk700-dock-item smyk910-top-pill ${(act960 === p.id && !isFormsActive960) ? 'active' : ''}" onclick="window.navV700('${p.id}')">${esc(p.label)}</button>`
+            `<button type="button" data-tab="${p.id}" data-tab-id="${p.id}" ${p.promoted ? 'data-promoted-from-menu="1"' : ''} class="smyk700-dock-item smyk910-top-pill ${(act960 === p.id && !isFormsActive960) ? 'active' : ''}" onclick="window.navV700('${p.id}')">${esc(p.label)}</button>`
           ).join('') +
-          `<button type="button" id="smyk710MenuBtn" data-v910-pills-sig="${sig960}" data-tab="MENU" class="smyk700-dock-item smyk910-top-pill ${menuActive960 ? 'active' : ''}" onclick="window.toggleMenuDrawerV710(event)">Menu ▾</button>`;
+          `<button type="button" id="smyk710MenuBtn" data-v910-pills-sig="${sig960}" data-tab="MENU" class="smyk700-dock-item smyk910-top-pill ${STATE.menuOpen ? 'active' : ''}" onclick="window.toggleMenuDrawerV710(event)">Menu ▾</button>`;
         })()}
       </nav>
 
       <div class="smyk700-hdr-right">
         <!-- Legacy marker preserved: id="smyk10777TopNavBtn" / 💬 10777 Chat (hosted on Right-Edge Dock) -->
-        <button type="button" id="smyk760SpotlightBtn" class="smyk890-util-icon-btn smyk910-hdr-util-pill" onclick="window.openSpotlightV760()" title="Search Portal (Ctrl+K / ⌘K)"><span>🔍</span><span class="zen-kbd-lbl">Search ⌘K</span></button>
-        ${canUseViewAsV1218() ? `<button type="button" id="smyk1218TopViewAsBtn" class="smyk910-hdr-util-pill smyk1218-view-as-hdr-btn ${(STATE.previewEmail || STATE.viewAsRole) ? 'active' : ''}" onclick="window.openTopViewAsPickerV1218(event)" title="View As Role / Branch / Staff (CMD & Admins Only — Anti-CMD Lock Enforced)"><span>👁 View As</span></button>` : ''}
-        <button type="button" id="smyk910HdrActionsPill" class="smyk910-hdr-util-pill actions-pill" onclick="window.navV700('TASKS')" title="My Action Queue — Personal Tasks &amp; Priority Items">
-          <span>✓ My Action Queue</span>${Number(window.__SMYK_LAST_ACTION_CNT_910__ || 0) > 0 ? `<span style="background:#E0569C;color:#fff;border-radius:999px;padding:1px 6px;font-size:10.5px;font-weight:800;">${Number(window.__SMYK_LAST_ACTION_CNT_910__)}</span>` : ''}
-        </button>
+        ${(() => {
+          const actF = String(STATE.activeTab || 'HOME').toUpperCase();
+          const isFormsActR = (actF === 'FORMS') || (actF === 'STUDENTS' && (STATE.studentSubTab === 'ALL_FORMS' || STATE.studentSubTab === 'FILL_FORMS' || (STATE.subTab && STATE.subTab.STUDENTS === 'ALL_FORMS')));
+          const actCntR = Number(window.__SMYK_LAST_ACTION_CNT_910__ || 0);
+          const streakR = Number((window.__SMYK_PROFILE_V12116 && window.__SMYK_PROFILE_V12116.streakDays) || gam.streakDays || 6);
+          return `
+            <button type="button" id="smyk1218TopFormsPinBtn" data-tab="FORMS" data-tab-id="FORMS" class="smyk910-hdr-util-pill smyk12124-hdr-forms-btn ${isFormsActR ? 'active' : ''}" onclick="window.openOperationalFormV751('NEW_ADMISSION')" title="All Operational Forms (14)"><span>📝</span><span>Forms</span></button>
+            <button type="button" id="smyk760SpotlightBtn" class="smyk890-util-icon-btn smyk910-hdr-util-pill smyk12124-hdr-icon-btn" onclick="window.openSpotlightV760()" title="Search Portal (Ctrl+K / ⌘K)" aria-label="Search Portal"><span>🔍</span></button>
+            <button type="button" id="smyk910HdrActionsPill" class="smyk910-hdr-util-pill actions-pill smyk12124-hdr-compact-pill" onclick="window.navV700('TASKS')" title="My Action Queue — Personal Tasks &amp; Priority Items" aria-label="My Action Queue">
+              <span>✓</span>${actCntR > 0 ? `<span class="smyk12124-cnt-badge">${actCntR}</span>` : ''}
+            </button>
+            <button type="button" id="smyk12124StreakHdrBtn" class="smyk910-hdr-util-pill smyk12124-hdr-compact-pill" onclick="window.navV700('TASKS')" title="Active Daily Streak: ${streakR} Days · Click for Today's Momentum" aria-label="Daily Streak ${streakR}">
+              <span>🔥</span><span class="smyk12124-streak-num">${streakR}</span>
+            </button>
+            ${canUseViewAsV1218() ? `<button type="button" id="smyk1218TopViewAsBtn" class="smyk910-hdr-util-pill smyk12124-hdr-icon-btn smyk1218-view-as-hdr-btn ${(STATE.previewEmail || STATE.viewAsRole) ? 'active' : ''}" onclick="window.openTopViewAsPickerV1218(event)" title="View As Role / Branch / Staff (CMD &amp; Admins Only — Anti-CMD Lock Enforced)" aria-label="View As"><span>👁</span></button>` : ''}
+          `;
+        })()}
         ${(() => {
           const curM = window.getThemeModeV1132 ? window.getThemeModeV1132() : 'day';
           const metaM = THEME_META_1132[curM] || THEME_META_1132.day;
@@ -1041,6 +1057,11 @@
         })()}
       </div>
     `;
+
+    // v12.1.24: Synchronously mount 👑 MM icon button immediately after header render so it NEVER flickers across tab switches!
+    if (typeof window.syncCmdPersonalEntryDomV1211 === 'function') {
+      try { window.syncCmdPersonalEntryDomV1211(); } catch (_eMmSync) {}
+    }
 
     renderMenuPopoverV710(viewer, allAllowedIds);
     renderThemePopoverV712();
@@ -3328,7 +3349,6 @@ function renderMineActionBannerV733() {
       const fees = await apiGet('/api/v70/fees', 'fees_177');
       const ff = STATE.feeFilter || {};
       const activeTab12114 = ff.catalogTabV12114 || 'ALL_TRENDING';
-      const activeColorV12117 = ff.colorTabV12117 || 'ALL';
       const allItems = Array.isArray(fees.items) ? fees.items : [];
       const archived12mItems = allItems.filter(c => Boolean(c.isArchived12m));
       const activeCatalogItems = allItems.filter(c => !c.isArchived12m);
@@ -3336,15 +3356,8 @@ function renderMineActionBannerV733() {
       const govtItems = activeCatalogItems.filter(c => Boolean(c.isGovtCourse) || c.fieldGroup === 'Govt / RS-CIT');
       const qLow = String(ff.q || '').trim().toLowerCase();
 
-      const COLOR_TABS_V12117 = [
-        { id: 'ALL', label: 'All Readiness', count: nonGovtActiveItems.length, color: '#6D5DFB', hint: 'All active commercial programs' },
-        { id: 'G', label: '🟢 Green', count: activeCatalogItems.filter(x => x.batchCode === 'G').length, color: '#10B981', hint: 'Core / Ready-to-Start (in-house branch faculty available)' },
-        { id: 'Y', label: '🟡 Yellow', count: activeCatalogItems.filter(x => x.batchCode === 'Y').length, color: '#F59E0B', hint: 'Specialist / Batch-Check (check batch schedule before committing start date)' },
-        { id: 'R', label: '🔴 Red', count: activeCatalogItems.filter(x => x.batchCode === 'R').length, color: '#EF4444', hint: 'On-Demand / HO-Approval (confirm trainer & fee with HO before confirming admission)' }
-      ];
-
       const FIELD_TABS_V12114 = [
-        { id: 'ALL_TRENDING', label: '🔥 Trending (6m Revenue)', accent: '#6D5DFB', count: nonGovtActiveItems.length },
+        { id: 'ALL_TRENDING', label: '🔥 Trending (6m Top-Sold)', accent: '#6D5DFB', count: nonGovtActiveItems.length },
         { id: 'IT & Coding', label: '💻 IT & Coding', accent: '#2563EB', count: nonGovtActiveItems.filter(x => x.fieldGroup === 'IT & Coding').length },
         { id: 'Data & AI', label: '🤖 Data & AI', accent: '#7C3AED', count: nonGovtActiveItems.filter(x => x.fieldGroup === 'Data & AI').length },
         { id: 'Accounts & Tally', label: '📊 Accounts & Tally', accent: '#059669', count: nonGovtActiveItems.filter(x => x.fieldGroup === 'Accounts & Tally').length },
@@ -3361,19 +3374,12 @@ function renderMineActionBannerV733() {
         if (typeof window.renderActiveStage === 'function') window.renderActiveStage({ forceFresh: true });
         else renderActiveStage({ forceFresh: true });
       };
-      window.setCatalogColorTabV12117 = function (colId) {
-        STATE.feeFilter.colorTabV12117 = colId || 'ALL';
-        STATE.feeFilter.detailCodeV12117 = '';
-        if (typeof window.renderActiveStage === 'function') window.renderActiveStage({ forceFresh: true });
-        else renderActiveStage({ forceFresh: true });
-      };
 
       const basePool = activeTab12114 === 'ARCHIVED_12M'
         ? archived12mItems
         : (activeTab12114 === 'Govt / RS-CIT' ? govtItems : nonGovtActiveItems);
 
       const filtered = basePool.filter(c => {
-        if (activeColorV12117 !== 'ALL' && c.batchCode !== activeColorV12117) return false;
         if (activeTab12114 !== 'ALL_TRENDING' && activeTab12114 !== 'ARCHIVED_12M' && activeTab12114 !== 'GLOBAL_CERTS_USPS' && activeTab12114 !== 'Govt / RS-CIT') {
           if (c.fieldGroup !== activeTab12114) return false;
         }
@@ -3534,22 +3540,15 @@ function renderMineActionBannerV733() {
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
             <div>
               <h2 style="margin:0;font-size:19px;font-weight:900;">📚 Courses &amp; Fees v23.0 (${fees.totalCourses} Canonical 2026 Programs)</h2>
-              <div style="font-size:12px;color:var(--text-secondary,#475569);">Sorted by <strong>🔥 6-Month All-India Revenue Booked</strong> · Govt/RKCL isolated in Govt Tab · Verified Live Website Links &amp; Exact Per-Course Certifications</div>
+              <div style="font-size:12px;color:var(--text-secondary,#475569);">Sorted by <strong>🔥 6-Month Top-Sold (Amount + Student Count)</strong> · Govt/RKCL isolated in Govt Tab · Verified Live Website Links &amp; Exact Per-Course Certifications</div>
             </div>
             <button type="button" class="btn700 btn700-blue" onclick="window.navV700('STUDENTS', 'COURSE_BUILDER')">✨ Smart Course Suggester</button>
           </div>
 
-          <div class="smyk12114-segmented-track" role="tablist" aria-label="Color Readiness Tabs" style="margin-bottom:8px;display:flex;flex-wrap:wrap;gap:6px;">
-            ${COLOR_TABS_V12117.map(ct => `
-              <button type="button" data-color-tab="${ct.id}" title="${esc(ct.hint)}" class="smyk12114-seg-btn ${activeColorV12117 === ct.id ? 'active' : ''}" style="${activeColorV12117 === ct.id ? `background:${ct.color};color:#fff;` : `border-left:3px solid ${ct.color};`}" onclick="window.setCatalogColorTabV12117('${ct.id}')">
-                ${ct.label} <span style="opacity:0.85;font-size:11px;">(${ct.count})</span>
-              </button>
-            `).join('')}
-          </div>
-          <div style="display:flex;flex-wrap:wrap;gap:10px;font-size:11.2px;color:var(--text-secondary,#475569);margin-bottom:10px;padding:6px 10px;border-radius:10px;background:var(--bg-elevated,#f8fafc);">
-            <span><strong>🟢 Green:</strong> Core / Ready-to-Start (in-house branch faculty)</span>
-            <span><strong>🟡 Yellow:</strong> Specialist / Batch-Check (confirm batch schedule)</span>
-            <span><strong>🔴 Red:</strong> On-Demand / HO-Approval (confirm trainer &amp; fee with HO)</span>
+          <div id="smyk12124CourseReadinessLegend" style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:11.2px;line-height:1.4;color:var(--text-secondary,#475569);margin-bottom:10px;padding:6px 10px;border-radius:10px;background:var(--bg-elevated,#f8fafc);border:1px solid var(--border-subtle,#e2e8f0);max-width:100%;box-sizing:border-box;">
+            <span><strong>🟢 Green:</strong> Core / Ready-to-Start</span>
+            <span><strong>🟡 Yellow:</strong> Specialist / Batch-Check</span>
+            <span><strong>🔴 Red:</strong> On-Demand / HO-Approval</span>
           </div>
 
           <div class="smyk12114-segmented-track" role="tablist" aria-label="Course Catalog Field Tabs" style="margin-bottom:10px;">
@@ -3641,11 +3640,11 @@ function renderMineActionBannerV733() {
                     <a class="btn700 btn700-blue" style="text-decoration:none;" href="${esc(pdfHref)}" download title="Latest 4-Page 150+ Branches Brochure PDF">📄 4-Page PDF</a>
                     <a class="btn700 btn700-soft" style="text-decoration:none;" href="${esc(webHref)}" target="_blank" rel="noopener" title="Verified Live Course Page on samyakinfotech.com">🌐 Website ↗</a>
                     <button type="button" class="btn700 btn700-soft" onclick="window.openCourseDetailsExpandedV1058('${cKey}')">Details</button>
-                    <button type="button" class="btn700 btn700-soft" title="Share 4-Page Brochure on WhatsApp" style="flex:0 0 auto;padding:6px 8px;" data-wa-phone="" data-wa-context="STUDENT" data-wa-template="STU_COURSE_PDF" data-wa-course="${esc(c.name)}" data-wa-pdf="${esc(pdfHref)}" onclick="if(window.openWhatsAppQuickSendPopoverV1058)window.openWhatsAppQuickSendPopoverV1058({context:'STUDENT',templateId:'STU_COURSE_PDF',course:'${esc(c.name)}',pdfUrl:'${esc(pdfHref)}'})">💬</button>
+                    <button type="button" class="btn700 btn700-soft" title="Share 4-Page Brochure &amp; Verified Website Link on WhatsApp" style="flex:0 0 auto;padding:6px 8px;" data-wa-phone="" data-wa-context="STUDENT" data-wa-template="STU_COURSE_PDF" data-wa-course="${esc(c.name)}" data-wa-pdf="${esc(pdfHref)}" data-wa-website="${esc(webHref)}" onclick="if(window.openWhatsAppQuickSendPopoverV1058)window.openWhatsAppQuickSendPopoverV1058({context:'STUDENT',templateId:'STU_COURSE_PDF',course:'${esc(c.name)}',pdfUrl:'${esc(pdfHref)}',websiteUrl:'${esc(webHref)}'})">💬</button>
                   </div>
                 </div>
               </article>`;
-            }).join('') || `<div class="card700" style="grid-column:1/-1;text-align:center;padding:24px;color:var(--text-secondary,#64748b);">No courses matched "${esc(ff.q || '')}" in this tab. Try switching to 🔥 Trending or All Readiness.</div>`}
+            }).join('') || `<div class="card700" style="grid-column:1/-1;text-align:center;padding:24px;color:var(--text-secondary,#64748b);">No courses matched "${esc(ff.q || '')}" in this tab. Try switching to 🔥 Trending (6m Top-Sold).</div>`}
           </div>
         `}
       `;
@@ -8704,7 +8703,7 @@ async function renderInfraStage(stage) {
       stage.innerHTML = `<div class="card700"><h3 style="margin:0;color:#dc2626;">🔒 Restricted Admin Workspace</h3><p style="font-size:13px;color:var(--text-secondary,#475569);">Only CMD, Sub-Admin, HR, and Accounts may access this role-scoped Admin workspace.</p></div>`;
       return;
     }
-    const defaultSub = isEffCmd ? 'CMD_DUAL_PNL' : (isEffSub ? 'USERS_DIRECTORY' : (isEffHr ? 'ACCOUNTABILITY_HR' : 'RULES_AUDIT'));
+    const defaultSub = (isEffCmd || isEffSub) ? 'USERS_DIRECTORY' : (isEffHr ? 'ACCOUNTABILITY_HR' : 'RULES_AUDIT');
     const adminSub = (STATE.subTab && STATE.subTab.ADMIN) || defaultSub;
     const adminSubDefs = (window.SamyakSubtabDeclutterV1135 && window.SamyakSubtabDeclutterV1135.getRoleScopedSubtabs)
       ? window.SamyakSubtabDeclutterV1135.getRoleScopedSubtabs('ADMIN', viewer)
@@ -9792,7 +9791,7 @@ async function renderInfraStage(stage) {
       attachments: ['paymentScreenshotDataUrl', 'receiptScanDataUrl', 'admissionFormScanDataUrl']
     },
     DUE_RECEIPT: {
-      required: ['enrolmentId', 'branch', 'studentName', 'course', 'feeReceivingDate', 'paidNowRs', 'mode', 'cashGivenTo', 'utrNo', 'nextDueDate', 'receiptNo', 'remarks'],
+      required: ['enrolmentId', 'branch', 'studentName', 'course', 'feeReceivingDate', 'paidNowRs', 'mode', 'utrNo', 'nextDueDate', 'receiptNo', 'remarks'],
       attachments: ['paymentScreenshotDataUrl', 'receiptScanDataUrl']
     },
     CASH_SETTLEMENT: {
@@ -9885,8 +9884,8 @@ async function renderInfraStage(stage) {
     {
       id: 'DUE_RECEIPT', shortLabel: 'Due Fee Receipt', title: 'Due Fee Receipt', icon: '💰', accent: '#059669', badge: 'Live SSOT Balance Sync', visibleToPartner: true,
       needsStudentPrefill: true,
-      desc: 'Search by Enrollment ID or Mobile (auto-loads live canonical_balance_due from Gate 138A SSOT); Cash shows Cash Given To, Online shows UTR + Proof.',
-      hiddenFieldsR128: ['addedBy', 'addingBy', 'counselingBy', 'motivatedBy'],
+      desc: 'Search by Enrollment ID or Mobile (auto-loads live canonical_balance_due from Gate 138A SSOT); Online shows UTR + Proof.',
+      hiddenFieldsR128: ['addedBy', 'addingBy', 'counselingBy', 'motivatedBy', 'cashGivenTo', 'callingBy'],
       fields: [
         { key: 'enrolmentId', label: 'Student / Enrollment Search', type: 'enrolment_lookup', required: true, placeholder: '2612-21005 or 10-digit Mobile' },
         { key: 'branch', label: 'Branch', type: 'branch', required: true },
@@ -9895,7 +9894,6 @@ async function renderInfraStage(stage) {
         { key: 'feeReceivingDate', label: 'Fee Receiving Date', type: 'date', required: true, defaultTodayIst: true },
         { key: 'paidNowRs', label: 'Fees Received Today (₹)', type: 'number', required: true, placeholder: 'Enter collected amount' },
         { key: 'mode', label: 'Payment Mode', type: 'select', required: true, options: CANONICAL_PAYMENT_MODES_V12120 },
-        { key: 'cashGivenTo', label: 'Cash Given To', type: 'select', required: false, showForCashOnly: true, requiredForCash: true, options: CANONICAL_CASH_CUSTODIANS_V12120 },
         { key: 'utrNo', label: 'UTR / Transaction Reference', type: 'text', required: false, hideForCash: true, requiredForNonCash: true, placeholder: '12-digit UTR / Ref' },
         { key: 'nextDueDate', label: 'Next Due Date', type: 'date', required: false },
         { key: 'receiptNo', label: 'Colored Physical Receipt Number', type: 'text', required: false, requiredForBrandOwned: true, waivedForRazorpay: true, placeholder: 'Mandatory printed colored receipt #' },
@@ -9905,7 +9903,7 @@ async function renderInfraStage(stage) {
     },
     { id: 'CASH_SETTLEMENT', shortLabel: 'Cash Settlement', title: 'Cash Settlement & Note Counter', icon: '💵', accent: '#d97706', badge: 'Cash Deposit', visibleToPartner: false, hasNoteCounter: true, fields: [{ key: 'branch', label: 'Branch', type: 'branch', required: true }, { key: 'settlementChannel', label: 'Settlement Channel', type: 'select', required: true, options: ['Bank Cash Deposit Slip', 'Handover to Authorized Cash Custodian', 'Petty Cash Approved Offset'] }, { key: 'custodianOrBank', label: 'Custodian / Recipient', type: 'select', required: true, options: ['Official Bank Deposit (CDM / Branch)', 'Zahid', 'Anand', 'Ankit', 'Rakesh', 'Shankar', 'Krishna', 'Sarwar', 'Dev', 'Ajit'] }, { key: 'paidNowRs', label: 'Cash Settled Amount (₹)', type: 'number', required: true }, { key: 'settlementDate', label: 'Settlement Date', type: 'date', required: true, defaultTodayIst: true }, { key: 'utrOrReceiptNo', label: 'Deposit Slip / Ack Reference No.', type: 'text', required: true }, { key: 'remarks', label: 'Deposit / Custodian Remarks', type: 'text', required: false }] },
     { id: 'CENTER_EXPENSE', shortLabel: 'Center Expense', title: 'Center Expense Voucher', icon: '🧾', accent: '#dc2626', badge: 'Branch Expense', visibleToPartner: false, fields: [{ key: 'branch', label: 'Branch', type: 'branch', required: true }, { key: 'expenseCategory', label: 'Expense Head', type: 'select', required: true, options: ['Electricity/Internet', 'Water', 'Mobile Recharge', 'Printing/Stationery', 'Stationery', 'Utility Items', 'Cleaner/Office Boy Salary', 'Reward', 'Fees Refund'] }, { key: 'vendorName', label: 'Custodian / Recipient / Vendor', type: 'text', required: false }, { key: 'paidNowRs', label: 'Expense Amount (₹)', type: 'number', required: true }, { key: 'expenseDate', label: 'Expense Date', type: 'date', required: true, defaultTodayIst: true }, { key: 'utrOrReceiptNo', label: 'Bill / Invoice / UTR Ref (Optional)', type: 'text', required: false }, { key: 'remarks', label: 'Remarks / Expense Narration', type: 'text', required: true }, { key: 'paidFromBranch', label: 'Paid From Branch (Optional Cross-Branch)', type: 'branch', required: false, optionalCrossBranch: true }, { key: 'expenseForBranch', label: 'Expense For Branch (Optional Cross-Branch)', type: 'branch', required: false, optionalCrossBranch: true }] },
-    { id: 'CERTIFICATE_CCF', shortLabel: 'Certificate & CCF', title: 'Samyak Internationally Valid Certificate & CCF', icon: '🏅', accent: '#0d9488', badge: '₹0-Due Verified', visibleToPartner: true, fields: [{ key: 'enrolmentId', label: 'Student Enrolment ID', type: 'enrolment_lookup', required: true }, { key: 'branch', label: 'Branch', type: 'branch', required: true }, { key: 'studentName', label: 'Student Name', type: 'text', required: true }, { key: 'course', label: 'Course', type: 'course', required: true }] },
+    { id: 'CERTIFICATE_CCF', shortLabel: 'Certificate & CCF', title: 'Samyak Internationally Valid Certificate & CCF', icon: '🏅', accent: '#0d9488', badge: '₹0-Due Verified', visibleToPartner: true, fields: [{ key: 'enrolmentId', label: 'Student Enrolment ID', type: 'enrolment_lookup', required: true }, { key: 'branch', label: 'Branch', type: 'branch', required: true }, { key: 'studentName', label: 'Student Name', type: 'text', required: true }, { key: 'course', label: 'Completed Course Title', type: 'student_locked_course', required: true, lockedToStudentId: true }] },
     { id: 'BRAND_GOVT_EXAM', shortLabel: 'Brand / Govt Exam', title: 'Brand & Govt Exam (NSDC / Tally / NIELIT / RKCL)', icon: '🏛️', accent: '#7c3aed', badge: 'Global Credentials', visibleToPartner: true, fields: [{ key: 'enrolmentId', label: 'Student Enrolment ID', type: 'enrolment_lookup', required: true }, { key: 'branch', label: 'Branch', type: 'branch', required: true }, { key: 'studentName', label: 'Student Name', type: 'text', required: true }, { key: 'course', label: 'Exam / Course', type: 'course', required: true }] },
     { id: 'BRANCH_BATCH_TRANSFER', shortLabel: 'Student Transfer', title: 'Branch / Batch / Course Transfer', icon: '🔀', accent: '#0284c7', badge: 'Zero Fee Loss', visibleToPartner: true, fields: [{ key: 'enrolmentId', label: 'Student Enrolment ID', type: 'enrolment_lookup', required: true }, { key: 'branch', label: 'Current Branch', type: 'branch', required: true }, { key: 'targetBranch', label: 'Target Branch', type: 'branch', required: true }, { key: 'remarks', label: 'Transfer Reason', type: 'text', required: true }] },
     { id: 'DATA_FEE_CORRECTION', shortLabel: 'Correction / Due Ext.', title: 'Profile / Fee Correction & Due Extension', icon: '✏️', accent: '#ea580c', badge: 'Update Request', visibleToPartner: true, fields: [{ key: 'enrolmentId', label: 'Student Enrolment ID', type: 'enrolment_lookup', required: true }, { key: 'branch', label: 'Branch', type: 'branch', required: true }, { key: 'correctionType', label: 'Correction Category', type: 'select', required: true, options: ['Branch Name Correction', 'Lead Added By (Credit / Leaderboard Update)', 'Added By / Counselor Attribution Correction', 'Installment Due Date Extension', 'Student Name / Email / Mobile Correction', 'Course / Batch Slot Update', 'Fee / Scholarship Revision', 'Branch Cash / Expense Amount Correction', 'Missing Payment Screenshot Attachment', 'Cancellation / Dropout Status Review'] }, { key: 'remarks', label: 'Requested Correction Details', type: 'text', required: true }] },
@@ -10089,7 +10087,34 @@ async function renderInfraStage(stage) {
     setVal('enrolmentId', s.enrolmentId);
     setVal('studentName', s.studentName);
     setVal('branch', s.branch);
-    setVal('course', s.course);
+    if (STATE.v751.activeFormId === 'CERTIFICATE_CCF') {
+      const host = document.getElementById('smyk12124CertCourseLockHost');
+      const badge = document.getElementById('smyk12124CertCourseBadge');
+      const enrolledList = Array.isArray(s.enrolledCourses) && s.enrolledCourses.length
+        ? s.enrolledCourses
+        : (Array.isArray(r.enrolledCourses) && r.enrolledCourses.length ? r.enrolledCourses : (s.course ? [s.course] : []));
+      if (host && enrolledList.length > 0) {
+        if (enrolledList.length === 1) {
+          host.innerHTML = `<input id="smyk751Field_course" type="text" readonly class="filter700-input" data-locked-from-student-id="1" value="${esc(enrolledList[0])}" style="width:100%;min-width:0;max-width:100%;box-sizing:border-box;background:var(--bg-elevated,#f1f5f9);font-weight:800;cursor:not-allowed;" />`;
+          if (badge) {
+            badge.textContent = '✓ Fetched from Student ID';
+            badge.style.background = '#dcfce7';
+            badge.style.color = '#166534';
+          }
+        } else {
+          host.innerHTML = `<select id="smyk751Field_course" class="filter700-select" data-locked-from-student-id="1" style="width:100%;min-width:0;max-width:100%;box-sizing:border-box;font-weight:800;">${enrolledList.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join('')}</select>`;
+          if (badge) {
+            badge.textContent = `✓ Fetched from Student ID (${enrolledList.length} courses)`;
+            badge.style.background = '#dcfce7';
+            badge.style.color = '#166534';
+          }
+        }
+      } else {
+        setVal('course', s.course);
+      }
+    } else {
+      setVal('course', s.course);
+    }
     setVal('mobile', s.mobileFull || '');
     setVal('alternateMobile', s.alternateMobile || s.secondaryMobileFull || '');
     setVal('totalFeesRs', s.totalFeeRs != null ? String(s.totalFeeRs) : '0');
@@ -10335,12 +10360,39 @@ async function renderInfraStage(stage) {
       : '';
 
     if (fld.type === 'enrolment_lookup') {
+      const certResetHook = activeDef.id === 'CERTIFICATE_CCF'
+        ? "if(window.resetCertLockedCourseV12124)window.resetCertLockedCourseV12124();"
+        : '';
       return `${secHdr}
         <div data-field-wrap="${esc(fld.key)}" style="display:flex;flex-direction:column;gap:4px;min-width:0;max-width:100%;box-sizing:border-box;">
           <label for="${fid}" style="font-size:12px;font-weight:800;color:var(--text-primary,#334155);">${esc(fld.label)} ${reqStar}</label>
           <div class="smyk1218-enrol-fetch-wrap" style="display:flex;gap:8px;width:100%;min-width:0;align-items:center;">
-            <input id="${fid}" class="filter700-input" style="flex:1;min-width:0;width:100%;box-sizing:border-box;" value="${esc(STATE.v751.prefillStudentId)}" placeholder="${esc(fld.placeholder || '2612-21005')}" onkeydown="if(event.key==='Enter'){event.preventDefault();window.lookupStudentForFormV751();}" onblur="if(this.value&&this.value.trim().length>=5&&'${esc(activeDef.id)}'==='STUDENT_LOAN_NBFC'){window.lookupStudentForFormV751(this.value.trim());}"/>
+            <input id="${fid}" class="filter700-input" style="flex:1;min-width:0;width:100%;box-sizing:border-box;" value="${esc(STATE.v751.prefillStudentId)}" placeholder="${esc(fld.placeholder || '2612-21005')}" oninput="${certResetHook}" onkeydown="if(event.key==='Enter'){event.preventDefault();window.lookupStudentForFormV751();}" onblur="if(this.value&&this.value.trim().length>=5&&('${esc(activeDef.id)}'==='STUDENT_LOAN_NBFC'||'${esc(activeDef.id)}'==='CERTIFICATE_CCF')){window.lookupStudentForFormV751(this.value.trim());}"/>
             <button type="button" id="smyk1218AutoFetchBtn" class="btn700 btn700-blue" style="flex-shrink:0;white-space:nowrap;padding:7px 11px;font-size:12px;" onclick="window.lookupStudentForFormV751()">🔍 Auto Fetch</button>
+          </div>
+        </div>`;
+    }
+    if (fld.type === 'student_locked_course' || (activeDef.id === 'CERTIFICATE_CCF' && fld.key === 'course')) {
+      window.resetCertLockedCourseV12124 = function () {
+        const host = document.getElementById('smyk12124CertCourseLockHost');
+        const badge = document.getElementById('smyk12124CertCourseBadge');
+        if (host) {
+          host.innerHTML = `<input id="smyk751Field_course" type="text" disabled readonly class="filter700-input" data-locked-from-student-id="1" value="" placeholder="Fetch Student ID first to load enrolled course..." style="width:100%;min-width:0;max-width:100%;box-sizing:border-box;background:var(--bg-elevated,#f1f5f9);opacity:0.8;cursor:not-allowed;" />`;
+        }
+        if (badge) {
+          badge.textContent = '🔒 Fetch Student ID first';
+          badge.style.background = '#fef3c7';
+          badge.style.color = '#92400e';
+        }
+      };
+      return `${secHdr}
+        <div data-field-wrap="${esc(fld.key)}" style="display:flex;flex-direction:column;gap:4px;min-width:0;max-width:100%;box-sizing:border-box;">
+          <label for="${fid}" style="font-size:12px;font-weight:800;color:var(--text-primary,#334155);display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <span>${esc(fld.label)} ${reqStar}</span>
+            <span id="smyk12124CertCourseBadge" style="font-size:10.5px;font-weight:800;padding:2px 7px;border-radius:999px;background:#fef3c7;color:#92400e;">🔒 Fetch Student ID first</span>
+          </label>
+          <div id="smyk12124CertCourseLockHost">
+            <input id="${fid}" type="text" disabled readonly class="filter700-input" data-locked-from-student-id="1" value="" placeholder="Fetch Student ID first to load enrolled course..." style="width:100%;min-width:0;max-width:100%;box-sizing:border-box;background:var(--bg-elevated,#f1f5f9);opacity:0.8;cursor:not-allowed;" />
           </div>
         </div>`;
     }
@@ -10416,8 +10468,8 @@ async function renderInfraStage(stage) {
     const attSlots = getAttachmentSlotsForFormV760(activeDef.id);
     const isFeeForm = (activeDef.id === 'NEW_ADMISSION' || activeDef.id === 'DUE_RECEIPT');
     const filteredFields = (activeDef.fields || []).filter(fld => {
-      // R128: Remove/hide "Adding By", "Counselling By", and "Motivated By" inputs from Due Form UI ONLY (zero sheet column shift!)
-      if (activeDef.id === 'DUE_RECEIPT' && ['addedBy', 'addingBy', 'counselingBy', 'motivatedBy'].includes(fld.key)) {
+      // R128 + v12.1.24: Remove/hide Adding By, Counselling By, Motivated By, Cash Given To, and Calling By from Due Form UI ONLY (zero sheet column shift!)
+      if (activeDef.id === 'DUE_RECEIPT' && ['addedBy', 'addingBy', 'counselingBy', 'motivatedBy', 'cashGivenTo', 'callingBy'].includes(fld.key)) {
         return false;
       }
       return true;
@@ -10521,7 +10573,7 @@ async function renderInfraStage(stage) {
 
       ${isFeeForm ? `
         <div style="margin-top:10px;padding:8px 12px;border-radius:10px;background:#ecfdf5;border:1px solid #a7f3d0;font-size:12px;color:#065f46;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;max-width:100%;box-sizing:border-box;">
-          <span style="min-width:0;overflow-wrap:anywhere;">🟢 <strong>Canonical Fee Form Active</strong> · Cash shows Cash Given To · Non-Cash shows UTR &amp; Payment Proof · Multi-Student Split Supported</span>
+          <span style="min-width:0;overflow-wrap:anywhere;">🟢 <strong>Canonical Fee Form Active</strong> · ${activeDef.id === 'DUE_RECEIPT' ? 'Live SSOT Balance Sync' : 'Cash shows Cash Given To'} · Non-Cash shows UTR &amp; Payment Proof · Multi-Student Split Supported</span>
           <button type="button" class="btn700 btn700-blue" style="padding:4px 10px;font-size:11.5px;flex-shrink:0;" onclick="window.openRetroactiveSsPoolDrawerV800()">🔗 Allot Remaining SS / UTR</button>
         </div>
         <div id="smyk800SurplusSsHost" style="margin-top:10px;"></div>
@@ -10795,7 +10847,7 @@ async function renderInfraStage(stage) {
       const isCashSubmit = /\bcash\b/i.test(String(payload.mode || ''));
       if (isCashSubmit) {
         delete payload.utrNo;
-        if ((formId === 'NEW_ADMISSION' || formId === 'DUE_RECEIPT') && !String(payload.cashGivenTo || '').trim()) {
+        if (formId === 'NEW_ADMISSION' && !String(payload.cashGivenTo || '').trim()) {
           const cgEl = formScope.querySelector('#smyk751Field_cashGivenTo') || document.getElementById('smyk751Field_cashGivenTo');
           if (cgEl && cgEl.focus) cgEl.focus();
           return toast('Please select Cash Given To (required for Cash payments).', 'warn');

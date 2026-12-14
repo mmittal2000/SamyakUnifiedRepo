@@ -2020,14 +2020,55 @@ function isGovtRkclCourseV12117(c, domain, name) {
   return /\b(rs-?cit|rscit|rkcl|rajasthan\s*state\s*certificate|rs-?cfa|nielit|ccc|o-?level|vmou|patwari|cpct|govt\.?\s*exam|government\s*scheme)\b/i.test(txt);
 }
 
+const VERIFIED_COURSE_SLUG_HINTS_V12124 = [
+  [/\bmongo\s*db\b/i, 'mongodb-nosql-database-architecture-aggregation-course'],
+  [/\b^dart\b|\bdart\s*programming\b/i, 'dart-programming-for-cross-platform-apps-course'],
+  [/\bccnp\b/i, 'cisco-ccnp-enterprise-core-advanced-networking-course'],
+  [/\bhvac\b/i, 'hvac-air-conditioning-load-calculation-duct-design-course'],
+  [/\bmx\s*road\b/i, 'bentley-mxroad-highway-corridor-alignment-design-course'],
+  [/\boet\b/i, 'oet-for-healthcare-professionals-course'],
+  [/\bpte\b/i, 'pte-academic-fast-track-computer-based-test-prep'],
+  [/\bpcb\s*design/i, 'pcb-schematic-capture-multi-layer-board-layout-design-course'],
+  [/\bquick\s*book/i, 'intuit-quickbooks-global-bookkeeping-us-uk-accounting-course'],
+  [/\bb\.?\s*com\b/i, 'b-com-3-year-bachelor-of-commerce-course'],
+  [/\bbba\b/i, 'bba-3-year-bachelor-of-business-administration-course'],
+  [/\bbca\b/i, 'bca-3-year-bachelor-of-computer-applications-course'],
+  [/\bmba\b/i, 'mba-2-year-master-of-business-administration-course'],
+  [/\bmca\b/i, 'mca-2-year-master-of-computer-applications-course'],
+  [/\bmajmc\b/i, 'ugc-entitled-m-a-journalism-vgu-jaipur-course'],
+  [/\bsap\b.*\bfico\b/i, 'sap-fico-course'],
+  [/\btally\s*(erp\s*9|pro|authorized|prime)/i, 'tallyprime-with-complete-gst-return-filing-course'],
+  [/\bgst\b.*\btally\b/i, 'practical-gst-return-filing-e-invoicing-e-way-bill-course'],
+  [/\bfigma\b/i, 'figma-ui-ux-design-interactive-prototyping-course'],
+  [/\bangular/i, 'angular-enterprise-frontend-framework-typescript-course'],
+  [/\brs-?cit\b|\brscit\b/i, 'rs-cit-rajasthan-state-certificate-in-information-technology-course'],
+  [/\bc#\b|\bc\s*sharp\b/i, 'c-sharp-dotnet-core-enterprise-application-development-course'],
+  [/\bcatia\b/i, 'catia-v5-mechanical-3d-cad-surface-assembly-design-course'],
+  [/\bunigraphic|\bsiemens\s*nx\b/i, 'siemens-nx-unigraphics-cad-cam-3d-modeling-course'],
+  [/\bselenium\b/i, 'selenium-automation-testing-java-python-qa-course'],
+  [/\bpgdca\b/i, 'pgdca-post-graduate-diploma-in-computer-applications-course'],
+  [/\b(nielit|doeacc)\b.*\bo[\s-]*level\b/i, 'nielit-o-level-government-it-diploma-course'],
+  [/\b(nielit|doeacc)\b.*\ba[\s-]*level\b/i, 'nielit-a-level-advanced-government-it-diploma-course'],
+  [/\bcss\s*5|\bcss3\b|\bhtml\b/i, 'html5-css3-responsive-web-design-course'],
+  [/\bhardware\b.*\bnetworking\b/i, 'adchn-1-year-advanced-diploma-in-hardware-ccna-course'],
+  [/\bhuman\s*resource\b/i, 'adhrm-advanced-diploma-human-resource-management'],
+  [/\bsales\b.*\bmarketing\b/i, 'adsms-advanced-diploma-sales-marketing-skills'],
+  [/\bcertified\s*in[sd]+ustrial\s*accountant\b|\bcia\b/i, 'dafa-1-year-diploma-in-corporate-finance-tallyprime-gst-sap-fico']
+];
+
 function resolveVerifiedWebsiteUrlV12117(courseObj, courseName, code) {
-  // Ignore stale asia-east1.hosted.app URLs — verify strictly against live https://samyakinfotech.com/sitemap.xml slugs!
+  // Verify strictly against live https://samyakinfotech.com/sitemap.xml slugs (ZERO hosted.app, ZERO 404s!)
   const candidates = [];
   const rawSeo = cleanLow(courseObj && courseObj.seoSlug || '').replace(/^\/+|\/+$/g, '');
   if (rawSeo) candidates.push(rawSeo);
   const rawWeb = cleanStr(courseObj && courseObj.websiteUrl || '');
   const mWeb = rawWeb.match(/\/courses\/([a-z0-9-]+)/i);
   if (mWeb && mWeb[1]) candidates.push(cleanLow(mWeb[1]));
+  const lockedWeb = (lockedBrochuresV491 && lockedBrochuresV491.LOCKED_WEBSITE_COURSE_URL_MAP && code)
+    ? cleanStr(lockedBrochuresV491.LOCKED_WEBSITE_COURSE_URL_MAP[code] || '')
+    : '';
+  const mLocked = lockedWeb.match(/\/courses\/([a-z0-9-]+)/i);
+  if (mLocked && mLocked[1]) candidates.push(cleanLow(mLocked[1]));
   const built = buildCourseSlugV12114(courseName, code);
   if (built) candidates.push(built, `${built}-course`);
 
@@ -2036,19 +2077,42 @@ function resolveVerifiedWebsiteUrlV12117(courseObj, courseName, code) {
       return { slug: cand, url: `https://samyakinfotech.com/courses/${cand}`, verifiedSitemap: true };
     }
   }
-  // Best verified slug match by significant tokens (>= 2 matching tokens, >= 60% overlap)
-  const stop = new Set(['course', 'courses', 'training', 'program', 'with', 'and', 'for', 'the', 'in', 'of', 'by', 'to', 'a', 'an']);
-  const cToks = built.split('-').filter((w) => w.length >= 2 && !stop.has(w));
-  if (cToks.length >= 2 && LIVE_WEBSITE_SLUGS_V12117.length) {
+  // Check verified explicit acronym/typo overrides against live sitemap set
+  for (const [re, sl] of VERIFIED_COURSE_SLUG_HINTS_V12124) {
+    if (re.test(String(courseName || '')) && LIVE_WEBSITE_SLUG_SET_V12117.has(sl)) {
+      return { slug: sl, url: `https://samyakinfotech.com/courses/${sl}`, verifiedSitemap: true };
+    }
+  }
+  // Smart normalized token matching against all live sitemap slugs (fixes legacy sheet typos like Intelligency/Rasberry/Insdustrial)
+  const stop = new Set(['course', 'courses', 'training', 'program', 'with', 'and', 'for', 'the', 'in', 'of', 'by', 'to', 'a', 'an', 'from', 'certification', 'certificate', 'complete', 'basic', 'advanced', 'diploma', 'level', 'online', 'tool', 'depth', 'professional']);
+  const normName = cleanLow(courseName || '')
+    .replace(/intelligency/g, 'intelligence')
+    .replace(/insdustrial/g, 'industrial')
+    .replace(/bengluru/g, 'bengaluru')
+    .replace(/rasberry/g, 'raspberry')
+    .replace(/handwritting/g, 'handwriting')
+    .replace(/unigraphic/g, 'nx')
+    .replace(/mongo\s*db/g, 'mongodb')
+    .replace(/mx\s*road/g, 'mxroad')
+    .replace(/quick\s*book/g, 'quickbooks')
+    .replace(/c#/g, 'c-sharp')
+    .replace(/\+\+/g, 'plus-plus')
+    .replace(/[^a-z0-9]+/g, ' ').trim();
+  const cToks = normName.split(/\s+/).filter((w) => w.length >= 2 && !stop.has(w));
+  if (cToks.length >= 1 && LIVE_WEBSITE_SLUGS_V12117.length) {
     let bestSlug = '';
     let bestScore = 0;
     for (const sl of LIVE_WEBSITE_SLUGS_V12117) {
       const sSet = new Set(sl.split('-'));
-      let hit = 0;
-      for (const t of cToks) if (sSet.has(t)) hit++;
-      const ratio = hit / cToks.length;
-      if (hit >= 2 && ratio >= 0.65 && (hit > bestScore || (hit === bestScore && sl.length < (bestSlug.length || 999)))) {
-        bestScore = hit;
+      let score = 0;
+      let exactHits = 0;
+      for (const t of cToks) {
+        if (sSet.has(t)) { score += (t.length >= 5 ? 3.2 : 2.2); exactHits++; }
+        else if (t.length >= 4 && sl.includes(t)) { score += 1.6; }
+      }
+      const minThreshold = cToks.length === 1 ? 2.1 : 2.5;
+      if (score >= minThreshold && (exactHits >= 1 || score >= 3.2) && (score > bestScore || (score === bestScore && sl.length < (bestSlug.length || 999)))) {
+        bestScore = score;
         bestSlug = sl;
       }
     }
@@ -2174,8 +2238,8 @@ async function loadLivePgCourseTrendingStatsV12114(pool) {
     const dateExpr = cDate
       ? `(CASE WHEN CAST("${cDate}" AS TEXT) ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN SUBSTRING(CAST("${cDate}" AS TEXT), 1, 10)::date ELSE NULL END)`
       : `NULL::date`;
-    const date6mWhere = cDate ? `AND (${dateExpr} IS NULL OR ${dateExpr} >= ((NOW() AT TIME ZONE 'Asia/Kolkata')::date - INTERVAL '6 months'))` : '';
-    const date12mWhere = cDate ? `AND (${dateExpr} IS NULL OR ${dateExpr} >= ((NOW() AT TIME ZONE 'Asia/Kolkata')::date - INTERVAL '12 months'))` : '';
+    const date6mWhere = cDate ? `AND (${dateExpr} IS NULL OR ${dateExpr} >= ((NOW() AT TIME ZONE 'Asia/Kolkata')::date - INTERVAL '180 days'))` : '';
+    const date12mWhere = cDate ? `AND (${dateExpr} IS NULL OR ${dateExpr} >= ((NOW() AT TIME ZONE 'Asia/Kolkata')::date - INTERVAL '365 days'))` : '';
 
     const cGross = cols.has('gross_booked_fee') ? 'gross_booked_fee' : (cols.has('total_fee') ? 'total_fee' : null);
     const cDisc = cols.has('discount_amount') ? 'discount_amount' : null;
@@ -2261,6 +2325,90 @@ function buildColorCodedFeesCatalogV700(sqlMap = null, liveTrendingStats = null)
   const seenCanonicalNames = new Set();
   const items = [];
 
+  // v12.1.24: Canonical Course Alias Roll-Up for 180-Day Active Admissions (Combined Amount + Student Count)
+  // Every admission alias rolls into AT MOST ONE canonical catalog course (zero double-counting; Govt/RS-CIT isolated).
+  const aliasStopV12124 = new Set(['course', 'courses', 'training', 'program', 'programme', 'with', 'and', 'for', 'the', 'in', 'of', 'by', 'to', 'a', 'an', 'certificate', 'certification', 'complete', 'samyak', 'class', 'classes']);
+  const canonCatalogList = [];
+  for (const c of raw) {
+    const code0 = cleanStr(c.code || c.courseCode || c.id || '');
+    const sqlHit0 = (sqlMap && code0) ? sqlMap.get(code0.toUpperCase()) : null;
+    const nm0 = cleanStr((sqlHit0 && sqlHit0.course_name) || c.name || c.courseName || c.title);
+    const ck0 = normalizeCourseMatchKeyV12114(nm0);
+    if (!ck0) continue;
+    const toks0 = new Set(ck0.split(/\s+/).filter(w => w.length >= 2 && !aliasStopV12124.has(w)));
+    canonCatalogList.push({ ck: ck0, codeLow: cleanLow(code0), toks: toks0, isGovt: isGovtRkclCourseV12117(c, cleanStr((sqlHit0 && sqlHit0.domain_track) || c.domain || ''), nm0) });
+  }
+  const canonSetV12124 = new Set(canonCatalogList.map(x => x.ck));
+  const rollUpAdmMapV12124 = (rowsArr) => {
+    const out = new Map();
+    if (!Array.isArray(rowsArr) || !rowsArr.length) return out;
+    const addTo = (ck, cnt, revRs) => {
+      const cur = out.get(ck) || { cnt: 0, revRs: 0 };
+      cur.cnt += Number(cnt || 0);
+      cur.revRs += Number(revRs || 0);
+      out.set(ck, cur);
+    };
+    const findByPattern = (re) => {
+      const hit = canonCatalogList.find(x => re.test(x.ck) || re.test(x.codeLow));
+      return hit ? hit.ck : '';
+    };
+    const ALIAS_RULES = [
+      [/\b(rs\s*cit|rscit)\b/i, /\b(rs\s*cit|rscit)\b/i],
+      [/\btally\b.*\b(prime|gst|erp)\b|\btally\s*prime\b|\btally$/i, /\btallyprime\b.*\bgst\b|\btally\b.*\bgst\b/i],
+      [/\b(basic\s*computer|ms\s*office|computer\s*fundamental)\b/i, /\b(computer\s*fundamentals|ms\s*office)\b/i],
+      [/\b(advance[d]?\s*excel|ms\s*excel|excel)\b/i, /\badvanced\s*ms\s*excel\b|\bcomplete\s*ms\s*excel\b/i],
+      [/\b(data\s*analytics|adda)\b/i, /\badda\b|\bdata\s*.*analytics\b/i],
+      [/\b(data\s*science|apds)\b/i, /\bapds\b|\bdata\s*science\b/i],
+      [/\b(digital\s*marketing|mpdm)\b/i, /\bdigital\s*.*marketing\b/i],
+      [/\b(spoken\s*english|english\s*speaking)\b/i, /\bspoken\s*english\b/i],
+      [/\b(graphic\s*design|photoshop|corel)\b/i, /\bgraphic\s*design/i],
+      [/\b(full\s*stack|mern\s*stack|mern)\b/i, /\bmern\b|\bfull\s*stack\b/i],
+      [/\b(web\s*design|web\s*development)\b/i, /\bweb\s*design|\bweb\s*development/i],
+      [/\b(auto\s*cad|autocad)\b/i, /\bautocad\b/i],
+      [/\b(python)\b/i, /\bpython\b/i],
+      [/\b(java)\b/i, /\bjava\b/i],
+      [/\b(sap\s*fico)\b/i, /\bsap\s*fico\b/i],
+      [/\b(adca)\b/i, /\badca\b/i],
+      [/\b(pgdca)\b/i, /\bpgdca\b/i],
+      [/\b(ccc|nielit\s*ccc)\b/i, /\bccc\b/i],
+      [/\b(o\s*level)\b/i, /\bo\s*level\b/i]
+    ];
+    for (const row of rowsArr) {
+      const k = row.key;
+      if (!k) continue;
+      if (canonSetV12124.has(k)) {
+        addTo(k, row.cnt, row.revRs);
+        continue;
+      }
+      let targetCk = '';
+      for (const [srcRe, dstRe] of ALIAS_RULES) {
+        if (srcRe.test(k)) {
+          targetCk = findByPattern(dstRe);
+          if (targetCk) break;
+        }
+      }
+      if (!targetCk) {
+        const rToks = k.split(/\s+/).filter(w => w.length >= 2 && !aliasStopV12124.has(w));
+        if (rToks.length >= 1) {
+          let bestScore = 0;
+          for (const cat of canonCatalogList) {
+            let hit = 0;
+            for (const rt of rToks) if (cat.toks.has(rt)) hit++;
+            const score = hit / Math.max(1, rToks.length);
+            if (hit >= 1 && score >= 0.6 && (hit > bestScore || (hit === bestScore && cat.ck.length < (targetCk.length || 999)))) {
+              bestScore = hit;
+              targetCk = cat.ck;
+            }
+          }
+        }
+      }
+      if (targetCk) addTo(targetCk, row.cnt, row.revRs);
+    }
+    return out;
+  };
+  const rolled6mMapV12124 = hasLivePg ? rollUpAdmMapV12124(liveTrendingStats.adm6mRows) : null;
+  const rolled12mMapV12124 = hasLivePg ? rollUpAdmMapV12124(liveTrendingStats.adm12mRows) : null;
+
   for (const c of raw) {
     const code = cleanStr(c.code || c.courseCode || c.id || '');
     const sqlHit = (sqlMap && code) ? sqlMap.get(code.toUpperCase()) : null;
@@ -2300,22 +2448,25 @@ function buildColorCodedFeesCatalogV700(sqlMap = null, liveTrendingStats = null)
     const webResolved = resolveVerifiedWebsiteUrlV12117(c, courseName, code);
     const directDownloadUrl = `/api/v70/dl/brochure/${encodeURIComponent(code || 'SMYK-034')}`;
 
-    // Exact canonical course-name 6-month All-India Gross Revenue Booked (ZERO fuzzy substring matches!)
-    const exact6m = hasLivePg && liveTrendingStats.adm6mExactMap ? liveTrendingStats.adm6mExactMap.get(canonKey) : null;
-    const exact12m = hasLivePg && liveTrendingStats.adm12mExactMap ? liveTrendingStats.adm12mExactMap.get(canonKey) : null;
-    const sold6m = exact6m ? exact6m.cnt : 0;
-    const sold12m = exact12m ? exact12m.cnt : 0;
-    const revenue6mRs = hasLivePg
+    // v12.1.24: True 180-Day Active Admissions with Canonical Course Alias Roll-Up (Amount + Student Count)
+    const exact6m = (rolled6mMapV12124 && rolled6mMapV12124.get(canonKey)) || (hasLivePg && liveTrendingStats.adm6mExactMap ? liveTrendingStats.adm6mExactMap.get(canonKey) : null);
+    const exact12m = (rolled12mMapV12124 && rolled12mMapV12124.get(canonKey)) || (hasLivePg && liveTrendingStats.adm12mExactMap ? liveTrendingStats.adm12mExactMap.get(canonKey) : null);
+    const salesCount6m = hasLivePg ? (exact6m ? exact6m.cnt : 0) : Number(c.admissions2026Count || 0);
+    const sold6m = salesCount6m;
+    const sold12m = exact12m ? exact12m.cnt : salesCount6m;
+    const salesAmount6m = hasLivePg
       ? (exact6m ? exact6m.revRs : 0)
-      : Math.round(Number(c.admissions2026Count || 0) * nonMetroFeeRs);
+      : Math.round(salesCount6m * nonMetroFeeRs);
+    const revenue6mRs = salesAmount6m;
+    const combinedScore6m = isGovt ? -1 : Math.round(Math.sqrt(Math.max(0, salesAmount6m) * Math.max(0, salesCount6m)));
     const enquired6m = (hasLivePg && liveTrendingStats.lead6mExactMap) ? (liveTrendingStats.lead6mExactMap.get(canonKey) || 0) : Number(c.enquiries2026 || 0);
-    const trendingScore = isGovt ? -1 : revenue6mRs;
+    const trendingScore = combinedScore6m;
     const isArchived12m = Boolean(c.isArchived || c.isDiscarded);
     const trendingBadge = isGovt
       ? '🏛️ Govt / RKCL Track'
-      : (revenue6mRs >= 100000
-          ? `🔥 Top Revenue (₹${(revenue6mRs / 100000).toFixed(1)}L · 6m)`
-          : (revenue6mRs > 0 ? `⭐ Booked ₹${Math.round(revenue6mRs / 1000)}K (6m)` : ''));
+      : (salesAmount6m >= 100000
+          ? `🔥 Top-Sold (₹${(salesAmount6m / 100000).toFixed(1)}L · ${salesCount6m} stu)`
+          : (salesCount6m > 0 ? `⭐ ${salesCount6m} Students · ₹${Math.round(salesAmount6m / 1000)}K (6m)` : ''));
 
     const scrubCopy = (s) => cleanStr(s).replace(/Samyak\s*QR/gi, 'Samyak Verified').replace(/\(\s*If\s*Fee\s*>\s*₹?\s*16,?000\s*\)/gi, '').trim();
 
@@ -2367,6 +2518,9 @@ function buildColorCodedFeesCatalogV700(sqlMap = null, liveTrendingStats = null)
       pdfUrl: directDownloadUrl,
       sold6m,
       sold12m,
+      salesCount6m,
+      salesAmount6m,
+      combinedScore6m,
       revenue6mRs,
       enquired6m,
       trendingScore,
@@ -2375,11 +2529,12 @@ function buildColorCodedFeesCatalogV700(sqlMap = null, liveTrendingStats = null)
     });
   }
 
-  // Default sort: Exact 6-Month All-India Gross Revenue Booked DESC (non-Govt first, then G->Y->R)
+  // Default sort: 180-Day Top-Sold Combined Amount + Student Count (Math.sqrt(salesAmount6m * salesCount6m)), Govt isolated
   items.sort((a, b) => {
     if (a.isGovtCourse !== b.isGovtCourse) return a.isGovtCourse ? 1 : -1;
-    if (b.revenue6mRs !== a.revenue6mRs) return b.revenue6mRs - a.revenue6mRs;
-    if (b.sold6m !== a.sold6m) return b.sold6m - a.sold6m;
+    if (b.combinedScore6m !== a.combinedScore6m) return b.combinedScore6m - a.combinedScore6m;
+    if (b.salesAmount6m !== a.salesAmount6m) return b.salesAmount6m - a.salesAmount6m;
+    if (b.salesCount6m !== a.salesCount6m) return b.salesCount6m - a.salesCount6m;
     const rank = { G: 0, Y: 1, R: 2 };
     const rDiff = (rank[a.batchCode] ?? 1) - (rank[b.batchCode] ?? 1);
     if (rDiff !== 0) return rDiff;

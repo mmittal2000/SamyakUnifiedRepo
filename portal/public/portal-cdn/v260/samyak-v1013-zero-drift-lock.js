@@ -231,7 +231,7 @@
       var sc1042 = document.createElement('script');
       sc1042.id = 'smyk-v1042-guided-ux-js';
       sc1042.defer = true;
-      sc1042.src = '/portal-cdn/v260/samyak-v1040-verified-ux-access.js?v=1042';
+      sc1042.src = '/portal-cdn/v260/samyak-v1040-verified-ux-access.js?v=12124';
       document.head.appendChild(sc1042);
     }
   } catch (_eLoad1042) {}

@@ -13,7 +13,7 @@
   const SUBTAB_STATE = {
     HOME: 'EXEC_PULSE',
     LEADS: 'LIVE_PIPELINE',
-    ADMIN: 'MODULE_ACCESS'
+    ADMIN: 'USERS_DIRECTORY'
   };
 
   function getViewerV12111() {
@@ -103,18 +103,16 @@
       }
     }
 
-    // Highlight exact active Top Pill (Forms pill highlighted when on Forms, NOT Students!)
+    // Highlight exact active Top Pill (Forms pill in right header highlighted when on Forms, NOT Students!)
     const nav = document.getElementById('smyk700TopNavBar');
-    if (nav) {
-      const formsOn = isFormsActiveNowV12111();
-      const formsBtn = document.getElementById('smyk1218TopFormsPinBtn') || nav.querySelector('[data-tab="FORMS"]');
-      const stuBtn = nav.querySelector('[data-tab="STUDENTS"]');
-      if (formsOn) {
-        if (formsBtn) formsBtn.classList.add('active');
-        if (stuBtn) stuBtn.classList.remove('active');
-      } else {
-        if (formsBtn) formsBtn.classList.remove('active');
-      }
+    const formsOn = isFormsActiveNowV12111();
+    const formsBtn = document.getElementById('smyk1218TopFormsPinBtn') || (nav && nav.querySelector('[data-tab="FORMS"]'));
+    const stuBtn = nav && nav.querySelector('[data-tab="STUDENTS"]');
+    if (formsOn) {
+      if (formsBtn) formsBtn.classList.add('active');
+      if (stuBtn) stuBtn.classList.remove('active');
+    } else {
+      if (formsBtn) formsBtn.classList.remove('active');
     }
   }
 
@@ -457,11 +455,14 @@
   function applyAdminSubTabsV12111(panel) {
     if (!isCmdOrAdminV12111()) return;
     const pills = [
-      { id: 'MODULE_ACCESS', label: '🧩 Module Access' },
+      { id: 'USERS_DIRECTORY', label: '🛡️ Master Registry' },
+      { id: 'CMD_DUAL_PNL', label: '📊 Dual P&L & Command' },
       { id: 'TICKETS_HELPDESK', label: '🎫 Tickets & Helpdesk' },
-      { id: 'STAFF_ROLES', label: '👥 Staff & Roles' },
       { id: 'SYSTEM_PARITY', label: '⚙️ System & Parity' }
     ];
+    if (!SUBTAB_STATE.ADMIN || SUBTAB_STATE.ADMIN === 'MODULE_ACCESS' || SUBTAB_STATE.ADMIN === 'STAFF_ROLES') {
+      SUBTAB_STATE.ADMIN = 'USERS_DIRECTORY';
+    }
     const isStrictCmdOrHoNotViewAsV12122 = (() => {
       const st = window.STATE || {};
       const realEm = cleanStr(st.realEmail || (st.bootstrap && st.bootstrap.viewer && st.bootstrap.viewer.realEmail) || st.email || '').toLowerCase();
@@ -471,7 +472,6 @@
       return ['mmittal2000@gmail.com', 'afrojk200@gmail.com', 'afroz@samyakinfotech.com', 'monikasain223@gmail.com', 'smilewithmahak@gmail.com'].includes(realEm);
     })();
     const adminMore = [
-      { id: 'CMD_DUAL_PNL', label: '📊 Branch P&L & Common Cost', onClick: () => window.ensureAndRunLazyModuleV12122('pnl', 'openCmdDualLayerPnlV1150') },
       { id: 'ACCOUNTABILITY', label: '🎯 Staff Accountability & Trends', onClick: () => window.ensureAndRunLazyModuleV12122('accountability', 'openCmdAccountabilityTrendsV1170', 'WEEKLY') },
       { id: 'STUDENT_VOC', label: '📣 Brand-Owned Student VoC', onClick: () => {
         SUBTAB_STATE.ADMIN = 'STUDENT_VOC';
@@ -490,6 +490,17 @@
     ];
     mountSubTabBarInPanel(panel, 'ADMIN', pills, SUBTAB_STATE.ADMIN, (nextId) => {
       SUBTAB_STATE.ADMIN = nextId;
+      if (nextId === 'CMD_DUAL_PNL') {
+        if (window.navV700) {
+          window.navV700('ADMIN', 'CMD_DUAL_PNL');
+          return;
+        }
+      } else if (nextId === 'USERS_DIRECTORY') {
+        if (window.STATE && window.STATE.subTab && window.STATE.subTab.ADMIN && window.STATE.subTab.ADMIN !== 'USERS_DIRECTORY' && window.navV700) {
+          window.navV700('ADMIN', 'USERS_DIRECTORY');
+          return;
+        }
+      }
       applyAdminSubTabsV12111(panel);
     }, adminMore);
 
@@ -516,8 +527,8 @@
       renderAdminSystemParityV12111(dynHost);
     } else {
       dynHost.style.display = 'none';
-      baseCards.forEach((el, idx) => {
-        el.style.display = idx === 0 ? '' : 'none';
+      baseCards.forEach((el) => {
+        el.style.display = '';
       });
       capVisibleTableRowsInPanel(panel, 12);
     }
@@ -829,26 +840,9 @@
   //    Universal 4-Entity Visual Journey Steppers & Floating ↑ Back-to-Top
   // ---------------------------------------------------------------------------
   function mountHeaderBranchAndSyncDotV12114() {
-    const hdr = document.getElementById('smyk700AppleHeader');
-    if (!hdr) return;
-    const right = hdr.querySelector('.smyk700-hdr-right');
-    if (!right) return;
-    const bs = (window.STATE && window.STATE.bootstrap) || {};
-    const v = bs.viewer || {};
-
-    // 1. Live PG/Sheets green sync dot (replaces bulky banner badge)
-    if ((v.isCmd || v.isEffectiveCmd || v.isSubAdmin || v.isAccounts || v.isAudit) && !document.getElementById('smyk12114HdrSyncDot')) {
-      const dot = document.createElement('span');
-      dot.id = 'smyk12114HdrSyncDot';
-      dot.className = 'smyk12114-hdr-sync-dot';
-      dot.title = 'PG Master Ledger: LIVE | Sheet Mirror: SYNCED';
-      dot.setAttribute('aria-label', 'PG Master Ledger Live and Sheet Mirror Synced');
-      dot.innerHTML = '<span class="smyk12114-dot-pulse"></span><span>Live</span>';
-      right.insertBefore(dot, right.firstChild);
-    }
-
-    // 2. v12.1.16 Delete-First: Pull "All Branches" OUT of the global top header!
-    // Remove any legacy header branch select cleanly — branch filters live inside each page's filter bar only.
+    // v12.1.24: Green "● Live" pill removed completely from top header; keep branch filters inside page bars only.
+    const straySyncDot = document.getElementById('smyk12114HdrSyncDot');
+    if (straySyncDot && straySyncDot.parentNode) straySyncDot.parentNode.removeChild(straySyncDot);
     const strayHdrBr = document.getElementById('smyk12114HdrBranchSelect');
     if (strayHdrBr && strayHdrBr.parentNode) strayHdrBr.parentNode.removeChild(strayHdrBr);
   }
@@ -1237,23 +1231,24 @@
   };
 
   function mountProfileMomentumRingV12116() {
-    const profBtn = document.querySelector('#smyk700AppleHeader .smyk700-profile-btn, #smyk700AppleHeader #smyk710ProfileBtn, #smyk700AppleHeader [id*="Profile"]');
-    if (!profBtn) return;
     const p = window.__SMYK_PROFILE_V12116 || { momentumPct: 60, streakDays: 6, photoDataUrl: '' };
-    const ringCol = p.momentumPct >= 100 ? '#F59E0B' : '#10B981';
-    profBtn.style.position = 'relative';
-    let ring = document.getElementById('smyk12116MomentumAvatar');
-    if (!ring) {
-      ring = document.createElement('span');
-      ring.id = 'smyk12116MomentumAvatar';
-      ring.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;padding:2px;margin-right:4px;flex-shrink:0;';
-      profBtn.insertBefore(ring, profBtn.firstChild);
+    // Update dedicated compact header streak button (🔥 6) rather than duplicating inside Profile button
+    const streakBtn = document.getElementById('smyk12124StreakHdrBtn');
+    if (streakBtn) {
+      streakBtn.title = `Active Daily Streak: ${p.streakDays} Days · Today's Momentum: ${p.momentumPct}%`;
+      const numEl = streakBtn.querySelector('.smyk12124-streak-num');
+      if (numEl) numEl.textContent = String(p.streakDays);
     }
-    ring.style.background = `conic-gradient(${ringCol} ${p.momentumPct * 3.6}deg, rgba(148,163,184,0.28) 0deg)`;
-    ring.title = `Today's Momentum: ${p.momentumPct}% · 🔥 ${p.streakDays}d Streak`;
-    ring.innerHTML = p.photoDataUrl
-      ? `<img src="${p.photoDataUrl}" alt="Profile" style="width:24px;height:24px;border-radius:50%;object-fit:cover;display:block;border:1.5px solid #fff;" />`
-      : `<span style="width:24px;height:24px;border-radius:50%;background:var(--bg-card,#fff);display:inline-flex;align-items:center;justify-content:center;font-size:10px;font-weight:900;">🔥${p.streakDays}</span>`;
+    const staleRing = document.getElementById('smyk12116MomentumAvatar');
+    if (staleRing) staleRing.remove();
+    const profBtn = document.querySelector('#smyk700AppleHeader #smyk1131ProfileBtn, #smyk700AppleHeader .smyk700-profile-pill');
+    if (!profBtn || !p.photoDataUrl) return;
+    const av = profBtn.querySelector('.smyk700-avatar-circle');
+    if (av) {
+      av.style.padding = '0';
+      av.style.overflow = 'hidden';
+      av.innerHTML = `<img src="${p.photoDataUrl}" alt="Profile" style="width:100%;height:100%;border-radius:50%;object-fit:cover;display:block;" />`;
+    }
   }
 
   function enhanceNameDropdownV12116() {

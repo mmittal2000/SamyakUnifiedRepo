@@ -132,52 +132,66 @@
     // v12.1.8 (Gate 127): Pin "Forms" directly in primary top nav (<= 5 items max, preserving Gate 102!)
     // Counselors/BMs: Leads | Students | Forms | Menu ▾
     // CMD/Admins: Leads | Students | Forms | Admin | Menu ▾
-    // Accounts: Accounts | Students | Forms | Hisab | Menu ▾
-    const maxCoreSlots910 = 4;
+    // v12.1.24 Ultra-Clean Top Header:
+    // CMD/HO default: Leads | Students | Franchise | Menu ▾ (Forms pinned compactly in right cluster)
+    // Any clicked Menu ▾ tab IMMEDIATELY promotes into the center bar as the active pill!
+    const PROMOTE_LABELS_910 = {
+      ADMIN: 'Admin', ACCOUNTS: 'Accounts', HR: 'HR', HIRING: 'Hiring', DM: 'DM',
+      HISAB: 'Hisab', TASKS: 'Tasks', FRANCHISE: isPartner ? 'Partner 360' : 'Franchise',
+      LEADS: 'Leads', STUDENTS: 'Students', COURSES: 'Courses', CERTIFICATES: 'Certificates',
+      RAZORPAY: 'Razorpay', EOD: 'EOD', HELP: 'Help', AUTOMATION: 'Automation',
+      VOC: 'VoC', ALUMNI: 'Alumni', SEO_CMD: 'SEO', INFRA: 'Infra'
+    };
     const isSub910 = Boolean(bootV910.isSubAdmin);
     const isAccOnly910 = Boolean(!isCmd910 && !isSub910 && !isPartner && !isFranTeamOnly910 && (bootV910.isAccounts || bootV910.isAudit));
+    const isHrOnly910 = Boolean(!isCmd910 && !isSub910 && !isPartner && !isFranTeamOnly910 && (bootV910.isHr || /\bhr\b/i.test(String(bootV910.role || ''))));
     const pills = [];
     if (isFranTeamOnly910) {
       pills.push({ id: 'FRANCHISE', label: 'Franchise' });
-      pills.push({ id: 'FORMS', label: 'Forms', isFormsPin: true });
     } else if (isPartner) {
       pills.push({ id: 'FRANCHISE', label: 'Partner 360' });
       pills.push({ id: 'STUDENTS', label: 'Students' });
-      pills.push({ id: 'FORMS', label: 'Forms', isFormsPin: true });
     } else if (isAccOnly910) {
       pills.push({ id: 'ACCOUNTS', label: 'Accounts' });
       pills.push({ id: 'STUDENTS', label: 'Students' });
-      pills.push({ id: 'FORMS', label: 'Forms', isFormsPin: true });
       pills.push({ id: 'HISAB', label: 'Hisab' });
+    } else if (isHrOnly910) {
+      pills.push({ id: 'HR', label: 'HR' });
+      pills.push({ id: 'HIRING', label: 'Hiring' });
+      pills.push({ id: 'STUDENTS', label: 'Students' });
     } else {
       pills.push({ id: 'LEADS', label: 'Leads' });
       pills.push({ id: 'STUDENTS', label: 'Students' });
-      pills.push({ id: 'FORMS', label: 'Forms', isFormsPin: true });
       if (isCmd910 || isSub910) {
-        pills.push({ id: 'ADMIN', label: 'Admin' });
+        pills.push({ id: 'FRANCHISE', label: 'Franchise' });
       }
     }
     const curStuSub910 = String((window.STATE && window.STATE.subTab && window.STATE.subTab.STUDENTS) || (window.STATE && window.STATE.studentSubTab) || '').toUpperCase();
     const isFormsActive910 = (activeTab === 'FORMS') || (activeTab === 'STUDENTS' && (curStuSub910 === 'ALL_FORMS' || curStuSub910 === 'FILL_FORMS'));
-    const finalPills910 = pills.slice(0, maxCoreSlots910);
+    const finalPills910 = pills.slice(0, 3);
+    if (!isFormsActive910 && activeTab && activeTab !== 'HOME' && activeTab !== 'FORMS' && !finalPills910.some((p) => p.id === activeTab)) {
+      const promLbl = PROMOTE_LABELS_910[activeTab] || (activeTab.charAt(0) + activeTab.slice(1).toLowerCase().replace(/_/g, ' '));
+      if (finalPills910.length >= 3) {
+        finalPills910[finalPills910.length - 1] = { id: activeTab, label: promLbl, promoted: true };
+      } else {
+        finalPills910.push({ id: activeTab, label: promLbl, promoted: true });
+      }
+    }
 
-    const desiredSig = finalPills910.map((p) => `${p.id}:${(p.isFormsPin ? isFormsActive910 : (activeTab === p.id && !isFormsActive910)) ? '1' : '0'}`).join('|') + `|CHAT_R:${show10777Chat910 ? '1' : '0'}`;
+    const desiredSig = finalPills910.map((p) => `${p.id}:${(activeTab === p.id && !isFormsActive910) ? '1' : '0'}`).join('|') + `|F:${isFormsActive910 ? '1' : '0'}|CHAT_R:${show10777Chat910 ? '1' : '0'}`;
     const waSvg910 = '<svg class="smyk1145-wa-svg" viewBox="0 0 32 32" width="16" height="16" aria-hidden="true"><path fill="#25D366" d="M16 2.5C8.55 2.5 2.5 8.46 2.5 15.8c0 2.58.75 5.08 2.16 7.22L3 29.5l6.7-1.74A13.62 13.62 0 0 0 16 29.1c7.45 0 13.5-5.96 13.5-13.3C29.5 8.46 23.45 2.5 16 2.5z"/><path fill="#ffffff" d="M22.42 19.35c-.31-.16-1.85-.91-2.14-1.01-.29-.11-.5-.16-.71.16-.21.31-.81 1.01-.99 1.22-.18.21-.37.24-.68.08-.31-.16-1.32-.48-2.51-1.54-.93-.82-1.56-1.84-1.74-2.15-.18-.31-.02-.48.14-.64.14-.14.31-.37.47-.55.16-.18.21-.31.31-.52.1-.21.05-.39-.03-.55-.08-.16-.71-1.71-.97-2.34-.26-.62-.52-.54-.71-.55h-.6c-.21 0-.55.08-.84.39-.29.31-1.1 1.07-1.1 2.61s1.13 3.03 1.29 3.24c.16.21 2.22 3.39 5.38 4.75.75.32 1.34.52 1.8.66.76.24 1.44.21 1.99.13.61-.09 1.85-.76 2.11-1.49.26-.73.26-1.36.18-1.49-.08-.13-.29-.21-.6-.37z"/></svg>';
     if (nav.getAttribute('data-v910-pills-sig') !== desiredSig) {
       nav.setAttribute('data-v910-pills-sig', desiredSig);
-      const topIds910 = finalPills910.map((p) => p.id);
       nav.innerHTML = finalPills910.map((p) => (
-        p.isFormsPin
-          ? `<button type="button" id="smyk1218TopFormsPinBtn" class="smyk700-dock-item smyk910-top-pill ${isFormsActive910 ? 'active' : ''}" data-tab="FORMS" data-tab-id="FORMS" onclick="if(window.openOperationalFormV751)window.openOperationalFormV751('NEW_ADMISSION')">${esc(p.label)}</button>`
-          : `<button type="button" class="smyk700-dock-item smyk910-top-pill ${(activeTab === p.id && !isFormsActive910) ? 'active' : ''}" data-tab="${p.id}" data-tab-id="${p.id}" onclick="if(window.navV700)window.navV700('${p.id}')">${esc(p.label)}</button>`
+        `<button type="button" class="smyk700-dock-item smyk910-top-pill ${(activeTab === p.id && !isFormsActive910) ? 'active' : ''}" data-tab="${p.id}" data-tab-id="${p.id}" ${p.promoted ? 'data-promoted-from-menu="1"' : ''} onclick="if(window.navV700)window.navV700('${p.id}')">${esc(p.label)}</button>`
       )).join('') +
-      `<button type="button" id="smyk710MenuBtn" class="smyk700-dock-item smyk910-top-pill ${(!isFormsActive910 && topIds910.indexOf(activeTab) === -1 && activeTab !== 'HOME') ? 'active' : ''}" data-tab="MENU" onclick="if(window.toggleMenuDrawerV710)window.toggleMenuDrawerV710(event)">Menu ▾</button>`;
+      `<button type="button" id="smyk710MenuBtn" class="smyk700-dock-item smyk910-top-pill ${window.STATE && window.STATE.menuOpen ? 'active' : ''}" data-tab="MENU" onclick="if(window.toggleMenuDrawerV710)window.toggleMenuDrawerV710(event)">Menu ▾</button>`;
     }
 
-    // Upgrade Right Header Utility Buttons: 10777 Chat (#25D366), Search ⌘K, Actions, Profile
+    // Upgrade Right Header Utility Buttons: compact icon buttons with hover tooltips
     const hdrRight = header.querySelector('.smyk700-hdr-right');
     if (hdrRight) {
-      ['smyk880HinglishVideoBtn', 'smyk880GuideTopBtn', 'smyk880CareTopBtn', 'smyk890CareTopBtn', 'smyk710StreakPill', 'smyk890RupeeCashBtn', 'smyk890VideoTopBtn'].forEach((id) => {
+      ['smyk880HinglishVideoBtn', 'smyk880GuideTopBtn', 'smyk880CareTopBtn', 'smyk890CareTopBtn', 'smyk710StreakPill', 'smyk890RupeeCashBtn', 'smyk890VideoTopBtn', 'smyk12114HdrSyncDot'].forEach((id) => {
         const el = document.getElementById(id);
         if (el) el.remove();
       });
@@ -212,13 +226,16 @@
         }
       }
 
+      const formsPinRight = document.getElementById('smyk1218TopFormsPinBtn');
+      if (formsPinRight) formsPinRight.classList.toggle('active', isFormsActive910);
+
       let actQuick = document.getElementById('smyk910HdrActionsPill');
       if (!actQuick) {
         actQuick = document.createElement('button');
         actQuick.type = 'button';
         actQuick.id = 'smyk910HdrActionsPill';
-        actQuick.className = 'smyk910-hdr-util-pill actions-pill';
-        actQuick.title = 'My Actions — Priority Items Depending on Me';
+        actQuick.className = 'smyk910-hdr-util-pill actions-pill smyk12124-hdr-compact-pill';
+        actQuick.title = 'My Action Queue — Priority Items Depending on Me';
         actQuick.onclick = () => { if (window.navV700) window.navV700('TASKS'); };
         const spotEl = document.getElementById('smyk760SpotlightBtn');
         if (spotEl && spotEl.parentNode === hdrRight && spotEl.nextSibling) {
@@ -228,13 +245,15 @@
         }
       }
       const cnt = Number((window.__SMYK_LAST_ACTION_CNT_910__ != null ? window.__SMYK_LAST_ACTION_CNT_910__ : 0));
-      actQuick.innerHTML = `<span>✓ Actions</span>${cnt > 0 ? `<span style="background:#E0569C;color:#fff;border-radius:999px;padding:1px 6px;font-size:10.5px;font-weight:800;">${cnt}</span>` : ''}`;
+      actQuick.classList.add('smyk12124-hdr-compact-pill');
+      actQuick.innerHTML = `<span>✓</span>${cnt > 0 ? `<span class="smyk12124-cnt-badge">${cnt}</span>` : ''}`;
 
       const spotBtn = document.getElementById('smyk760SpotlightBtn');
-      if (spotBtn && spotBtn.getAttribute('data-v1130-zen') !== '1') {
-        spotBtn.setAttribute('data-v1130-zen', '1');
-        spotBtn.className = 'smyk910-hdr-util-pill';
-        spotBtn.innerHTML = '<span>🔍</span><span class="zen-kbd-lbl">Search ⌘K</span>';
+      if (spotBtn && spotBtn.getAttribute('data-v12124-icon') !== '1') {
+        spotBtn.setAttribute('data-v12124-icon', '1');
+        spotBtn.className = 'smyk910-hdr-util-pill smyk12124-hdr-icon-btn';
+        spotBtn.title = 'Search Portal (Ctrl+K / ⌘K)';
+        spotBtn.innerHTML = '<span>🔍</span>';
       }
     }
   }

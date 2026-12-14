@@ -844,7 +844,8 @@
       : '👑 MM Property & Bills Hub (Delegated Assets & Property Bills Only)';
     if (existingBtn) {
       existingBtn.title = titleTxt;
-      if (existingBtn.textContent.trim() !== '👑 MM') existingBtn.innerHTML = '<span>👑</span><span>MM</span>';
+      existingBtn.setAttribute('aria-label', titleTxt);
+      if (existingBtn.textContent.trim() !== '👑') existingBtn.innerHTML = '<span>👑</span>';
       return;
     }
     const rightHdr = document.querySelector('#smyk700AppleHeader .smyk700-hdr-right');
@@ -852,13 +853,18 @@
     const btn = document.createElement('button');
     btn.id = 'smyk1211PersonalBtn';
     btn.type = 'button';
-    btn.className = 'smyk890-util-icon-btn smyk910-hdr-util-pill';
+    btn.className = 'smyk890-util-icon-btn smyk910-hdr-util-pill smyk12124-hdr-icon-btn';
     btn.setAttribute('data-mm-brand-v12112', '1');
     btn.title = titleTxt;
-    btn.style.cssText = 'min-height:36px;padding:0 12px;border-radius:999px;font-weight:900;font-size:12.4px;cursor:pointer;';
-    btn.innerHTML = '<span>👑</span><span>MM</span>';
+    btn.setAttribute('aria-label', titleTxt);
+    btn.style.cssText = 'min-width:34px;width:34px;height:34px;padding:0;border-radius:999px;font-weight:900;font-size:15px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;';
+    btn.innerHTML = '<span>👑</span>';
     btn.onclick = () => window.openCmdPersonalHubV1211();
-    rightHdr.insertBefore(btn, rightHdr.firstChild);
+    const themeOrb = document.getElementById('smyk1132ThemeOrbBtn');
+    const profBtn = document.getElementById('smyk1131ProfileBtn');
+    const anchor = (themeOrb && themeOrb.parentNode === rightHdr) ? themeOrb : ((profBtn && profBtn.parentNode === rightHdr) ? profBtn : null);
+    if (anchor) rightHdr.insertBefore(btn, anchor);
+    else rightHdr.appendChild(btn);
   }
 
   window.syncCmdPersonalEntryDomV1211 = syncCmdPersonalEntryDomV1211;
