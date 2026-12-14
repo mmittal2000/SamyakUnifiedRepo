@@ -2232,7 +2232,33 @@ async function runScheduledSheetsOutboxSweepV800(pool, { maxBatch = 4, allowUpst
             cur.sheetRow = Math.max(Number(cur.sheetRow || 0), Number(r.sheet_row || 0));
             cur.attempts = Number(r.attempts || 0);
             cur.lastError = cleanStr(r.last_error || '');
+            if (cur.syncStatus === 'QUEUED' && Number(r.attempts || 0) === 0) cur.nextRetryAtMs = 0;
           }
+        }
+        // v12.1.37: hydrate rows re-queued in PG AFTER boot (e.g. auto-resolved older entries) that are not in RAM yet
+        const missingQ = await pool.query(`
+          SELECT * FROM samyak_sheets_sync_outbox_v800
+           WHERE created_at >= NOW() - INTERVAL '30 days'
+             AND UPPER(COALESCE(sync_status, '')) IN ('QUEUED','RETRY_BACKOFF','PENDING_SHEET_ROW_CONFIRM')
+           LIMIT 200
+        `).catch(() => ({ rows: [] }));
+        for (const o of (missingQ.rows || [])) {
+          const prevItem = STATE_V800.sheetsOutboxById.get(o.sync_id);
+          if (prevItem && prevItem.normalizedPayload && Object.keys(prevItem.normalizedPayload).length) {
+            if (cleanStr(o.sync_status).toUpperCase() === 'QUEUED' && Number(o.attempts || 0) === 0) {
+              prevItem.normalizedPayload = o.normalized_payload_json || prevItem.normalizedPayload;
+              prevItem.enrolmentId = o.enrolment_id || prevItem.enrolmentId;
+            }
+            continue;
+          }
+          STATE_V800.sheetsOutboxById.set(o.sync_id, {
+            syncId: o.sync_id, sourceType: o.source_type, formId: o.form_id, formType: o.form_type,
+            enrolmentId: o.enrolment_id, studentOrTitle: o.student_or_title, branch: o.branch,
+            amountRs: Number(o.amount_rs || 0), targetWorkbook: o.target_workbook, targetTab: o.target_tab,
+            gasFnName: cleanStr(o.gas_fn_name), normalizedPayload: o.normalized_payload_json || {},
+            syncStatus: cleanStr(o.sync_status || 'QUEUED'), sheetRow: Number(o.sheet_row || 0),
+            attempts: Number(o.attempts || 0), lastError: o.last_error || '', nextRetryAtMs: 0, syncedAtIst: ''
+          });
         }
       } catch (_eRefresh) {}
     }

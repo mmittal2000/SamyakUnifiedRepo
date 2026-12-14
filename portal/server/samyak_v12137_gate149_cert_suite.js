@@ -89,7 +89,7 @@ function rec(name, pass, detail) { results.push({ name, pass: !!pass, detail });
   // Courses + assets
   const cc = await req('/api/v12137/courses/canonical');
   rec('T6 canonical courses list', cc.status === 200 && cc.j && cc.j.count >= 350, `count=${cc.j && cc.j.count}`);
-  const clip = await fetch(BASE + '/assets/kanha/opt/radha-krishna-blessing.mp4?v=12137', { method: 'HEAD' });
+  const clip = await fetch(BASE + '/assets/kanha/opt/radha-krishna-blessing.mp4?v=12137', { method: 'HEAD', headers: { 'X-Samyak-Origin-Key': CF } });
   rec('T1 clip immutable cache', clip.status === 200 && /immutable/.test(clip.headers.get('cache-control') || ''), `status=${clip.status} cc=${clip.headers.get('cache-control')} len=${clip.headers.get('content-length')}`);
   const js = await fetch(BASE + '/portal-cdn/v260/samyak-v12137-platform.js?v=12137');
   rec('T1-6 platform JS served', js.status === 200, `status=${js.status}`);
