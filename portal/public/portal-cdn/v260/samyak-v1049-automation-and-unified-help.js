@@ -109,7 +109,15 @@
           '<table class="smyk1049-table">' +
             '<thead><tr><th>Automation &amp; Purpose</th><th>Status</th><th>IST Window</th><th>Last Execution</th><th>Controls</th></tr></thead>' +
             '<tbody>' + rowsHtml + '</tbody>' +
-          '</table>';
+          '</table>' +
+          '<div id="smyk12128AutoSunsetHost" style="margin-top:16px;"></div>';
+        var mountAutoSunset = function () {
+          if (typeof window.renderSheetSunsetTrackerV12128 === 'function') {
+            window.renderSheetSunsetTrackerV12128('smyk12128AutoSunsetHost');
+          }
+        };
+        if (typeof window.renderSheetSunsetTrackerV12128 === 'function') mountAutoSunset();
+        else if (typeof window.loadV12128HubModule === 'function') window.loadV12128HubModule().then(mountAutoSunset).catch(function () {});
       });
   };
 

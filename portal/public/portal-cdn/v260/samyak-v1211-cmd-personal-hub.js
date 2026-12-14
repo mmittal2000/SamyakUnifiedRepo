@@ -383,6 +383,7 @@
           <div class="smyk1211-card"><div style="font-size:11px;color:var(--text-secondary);font-weight:700;">Monthly EMI Outflow</div><div style="font-size:22px;font-weight:900;color:#D97706;font-variant-numeric:tabular-nums;">${fmtInr(sub.totalMonthlyEmiInr)}</div></div>
         ` : `<div class="smyk1211-card"><div style="font-size:11px;color:var(--text-secondary);font-weight:700;">Delegated Access Lock</div><div style="font-size:14px;font-weight:900;color:#10B981;">ASSETS &amp; PROPERTY BILLS ONLY</div></div>`}
       </div>
+      ${!isDelegate ? `<div id="smyk12128MmRentSyncHost" style="margin-bottom:12px;"></div>` : ''}
       ${!isDelegate ? `
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
           <button type="button" class="smyk1211-btn sm ${filt === 'ALL' ? 'active' : ''}" onclick="window.__setPropFilterV1210('ALL')">All (${allProps.length})</button>
@@ -719,6 +720,15 @@
       </div>
       <div data-mm-active-panel="${esc(tab)}">${sectionHtml}</div>
     `;
+    if (tab === 'PROPERTIES' && !isDelegate && document.getElementById('smyk12128MmRentSyncHost')) {
+      const mountMmRent = () => {
+        if (typeof window.renderMmPropertiesRentPanelV12128 === 'function') {
+          window.renderMmPropertiesRentPanelV12128('smyk12128MmRentSyncHost');
+        }
+      };
+      if (typeof window.renderMmPropertiesRentPanelV12128 === 'function') mountMmRent();
+      else if (typeof window.loadV12128HubModule === 'function') window.loadV12128HubModule().then(mountMmRent).catch(() => {});
+    }
   }
 
   window.__setPersonalTabV1211 = (t) => { STATE_MM.tab = t; renderPersonalModalBody(); };

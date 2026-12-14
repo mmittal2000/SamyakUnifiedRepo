@@ -991,16 +991,22 @@
           // Any clicked Menu ▾ tab IMMEDIATELY promotes into the center bar with its crisp icon as the active pill!
           const PROMOTE_LABELS_V12124 = {
             ADMIN: '🛡️ Admin', ACCOUNTS: '🏦 ' + accountsLabel, HR: '🪪 HR', HIRING: '💼 Hiring', DM: '📈 DM',
-            HISAB: '📒 Hisab', TASKS: '✅ Tasks', FRANCHISE: '🤝 ' + franchiseLabel, LEADS: '🔥 Leads',
+            HISAB: '📒 Hisab', TASKS: '✅ Tasks', FRANCHISE: '🏢 Franchise Leads', PARTNERS: '🤝 Partners', LEADS: '🔥 Leads',
             STUDENTS: '🎓 Students', COURSES: '📚 Courses', CERTIFICATES: '🏅 Certificates',
+            RECURRING_EXPENSES: '💸 Recurring Exp', SHEET_SUNSET: '🌅 Sheet Sunset',
             RAZORPAY: '⚡ Razorpay', EOD: '📊 EOD', HELP: '❓ Help', AUTOMATION: '⚙️ Automation',
             VOC: '📣 VoC', ALUMNI: '🎓 Alumni', SEO_CMD: '🌐 SEO', INFRA: '🏢 Infra'
           };
+          const emLow960 = String((viewer && viewer.email) || STATE.previewEmail || STATE.email || '').trim().toLowerCase();
+          const isPartnerSupport960 = !isCmd960 && !isSub960 && ['priyankajoshi.samyak@gmail.com', 'priyanka@samyakinfotech.com', 'pkg70431@gmail.com', 'jpriyanka8561@gmail.com', 'ggoyal75top@gmail.com', 'girish.goyal@samyakinfotech.com'].includes(emLow960);
           const cleanPills960 = [];
-          if (isFranTeamOnly960) {
-            cleanPills960.push({ id: 'FRANCHISE', label: '🤝 Franchise' });
+          if (isPartnerSupport960) {
+            cleanPills960.push({ id: 'PARTNERS', label: '🤝 Partners' });
+            cleanPills960.push({ id: 'STUDENTS', label: '🎓 Students' });
+          } else if (isFranTeamOnly960) {
+            cleanPills960.push({ id: 'FRANCHISE', label: '🏢 Franchise Leads' });
           } else if (isPart960) {
-            cleanPills960.push({ id: 'FRANCHISE', label: '🤝 Partner 360' });
+            cleanPills960.push({ id: 'PARTNERS', label: '🤝 Partners' });
             cleanPills960.push({ id: 'STUDENTS', label: '🎓 Students' });
           } else if (isAccOnly960) {
             cleanPills960.push({ id: 'ACCOUNTS', label: '🏦 ' + accountsLabel });
@@ -1014,11 +1020,12 @@
             cleanPills960.push({ id: 'LEADS', label: '🔥 Leads' });
             cleanPills960.push({ id: 'STUDENTS', label: '🎓 Students' });
             if (isCmd960 || isSub960) {
-              cleanPills960.push({ id: 'FRANCHISE', label: '🤝 Franchise' });
+              cleanPills960.push({ id: 'FRANCHISE', label: '🏢 Franchise Leads' });
+              cleanPills960.push({ id: 'PARTNERS', label: '🤝 Partners' });
             }
           }
           const isFormsActive960 = (act960 === 'FORMS') || (act960 === 'STUDENTS' && (STATE.studentSubTab === 'ALL_FORMS' || STATE.studentSubTab === 'FILL_FORMS' || (STATE.subTab && STATE.subTab.STUDENTS === 'ALL_FORMS')));
-          const finalPills960 = cleanPills960.slice(0, 3);
+          const finalPills960 = cleanPills960.slice(0, (isCmd960 || isSub960) ? 4 : 3);
           // Dynamic Menu Promotion: swap lowest-priority non-active pill if tight, never leaving generic Menu ▾ as sole active indicator
           if (!isFormsActive960 && act960 && act960 !== 'HOME' && act960 !== 'FORMS' && !finalPills960.some(p => p.id === act960)) {
             const promLbl = PROMOTE_LABELS_V12124[act960] || (canonTabsMap.get(act960) && canonTabsMap.get(act960).label) || (act960.charAt(0) + act960.slice(1).toLowerCase().replace(/_/g, ' '));
@@ -1088,6 +1095,9 @@
     renderThemePopoverV712();
     renderRightEdgeDockV710();
     renderViewAsTopBannerV1133();
+    if (typeof window.renderPortalSitemapFooterV12128 === 'function') {
+      try { window.renderPortalSitemapFooterV12128(viewer); } catch (_eSf) {}
+    }
     // v12.1.8 (Priority #3): Non-CMD Copy & Print Guard (CMD is 100% unrestricted!)
     if (document.body) {
       const isUnrestrictedCmd = Boolean(isRealCmdV1133() && !STATE.previewEmail && !STATE.viewAsRole);
@@ -1419,8 +1429,20 @@
       return await window.navV700('HOME');
     }
     if (itemId === 'ACADEMIC_QA') {
-      if (typeof window.openAcademicsHubV1090 === 'function') return window.openAcademicsHubV1090();
-      return await window.navV700('STUDENTS', 'ATTENDANCE_QA');
+      return await window.navV700('STUDENTS', 'ACADEMIC_QA');
+    }
+    if (itemId === 'PARTNERS') {
+      return await window.navV700('PARTNERS');
+    }
+    if (itemId === 'RECURRING_EXPENSES') {
+      return await window.navV700('ACCOUNTS', 'RECURRING_EXPENSES');
+    }
+    if (itemId === 'SHEET_SUNSET') {
+      return await window.navV700('SHEET_SUNSET');
+    }
+    if (itemId === 'MM_PERSONAL') {
+      if (typeof window.openCmdPersonalHubV1211 === 'function') return window.openCmdPersonalHubV1211();
+      return await window.navV700('HOME');
     }
     if (itemId === 'SAMYAK_PULSE_ADMIN') {
       if (typeof window.openSamyakPulseAttendanceV1048 === 'function') return window.openSamyakPulseAttendanceV1048();
@@ -1524,36 +1546,33 @@
     const gamMenu = STATE.gamification || { streakDays: 6, totalXp: viewer.isCmd ? 4820 : 1640 };
     const effEmMenu = String(STATE.previewEmail || (viewer && viewer.email) || STATE.email || '').trim().toLowerCase();
     const showMmMenu = !viewer.isPartner && ['mmittal2000@gmail.com','m.mittal2000@gmail.com','manish.mittal@samyakinfotech.com','vault.admin@samyakinfotech.com','vault.admin@samyakportal.com','slsharma365@gmail.com','khanmdzahid@gmail.com','rklodi95@gmail.com'].includes(effEmMenu);
+    const isPartnerSupMenu = ['priyankajoshi.samyak@gmail.com', 'priyanka@samyakinfotech.com', 'pkg70431@gmail.com', 'jpriyanka8561@gmail.com', 'ggoyal75top@gmail.com', 'girish.goyal@samyakinfotech.com'].includes(effEmMenu);
+    const canSeeFranchiseLeadsMenu = Boolean(!viewer.isPartner && !isPartnerSupMenu && (isAdmin840 || viewer.isFranchiseTeam || viewer.isFranchiseTeamMember));
+    const canSeePartnersMenu = Boolean(isAdmin840 || isPartnerSupMenu || viewer.isPartner || viewer.isAccounts);
+    const canSeeHiringMenu = Boolean(!viewer.isPartner && (isAdmin840 || viewer.isHiringTeam || viewer.isHr || hasMenuMod('HIRING')));
+    const canSeeRecurringExpMenu = Boolean(!viewer.isPartner && (isAdmin840 || viewer.isAccounts || viewer.isAudit));
+    const canSeeHrMenu = Boolean(!viewer.isPartner && (isAdmin840 || viewer.isHr || viewer.isAccounts || ['rklodi95@gmail.com', 'hr@samyakinfotech.com'].includes(effEmMenu)));
     const items = [
-      // v12.1.14 (Gate 133): Strictly ZERO duplicates of items already accessible in Top Header, Admin, Students, Actions, or Ask Muse.
-      // Secondary-only standalone tools rendered in a compact single-viewport 3/4-column grid:
-      { id: 'COURSES_FEES',           icon: '📚', title: 'Courses & Fees Catalog', sub: '3D Trending 2026 courses, Global Certs & 4-page PDFs', color: '#2563EB', show: true },
-      { id: 'SAMYAK_PULSE_ADMIN',     icon: '📍', title: 'Samyak Pulse (Punch, Kiosk & HR Admin)', sub: 'Daily Punch (?form=punch, Wi-Fi NOT mandatory), Kiosk & HR Pulse Admin Desk', color: '#059669', show: !viewer.isPartner },
-      { id: 'PRESENCE_KIOSK',         icon: '🖥️', title: 'Attendance Kiosk Mode', sub: 'Shared Reception Kiosk (?form=kiosk) — Employee Code / Last-4 Mobile', color: '#047857', show: false },
-      { id: 'CHAT_10777',             icon: '💬', title: '10777 WhatsApp Inbox', sub: 'Live +91 74138 10777 B2B & branch WhatsApp hub', color: '#10B981', show: showChat10777Menu },
-      { id: 'GROWTH_COACH',           icon: '🌟', title: 'My Growth & Incentives', sub: 'Live tier ring, milestone calculator & action nudges', color: '#0EA5E9', show: !viewer.isPartner },
-      { id: 'EDGE_90S',               icon: '⚡', title: '90s Samyak Edge', sub: 'Quick daily focus pulse & wellbeing booster', color: '#14B8A6', show: true },
-      { id: 'ALUMNI_PLACEMENTS',      icon: '🎓', title: 'Alumni & Placements', sub: 'Career buddy, AI mock interviews & placement drives', color: '#7C3AED', show: true },
-      { id: 'FRANCHISE',              icon: '🤝', title: viewer.isPartner ? 'My Partner Center Hub' : 'Franchise & Partners', sub: viewer.isPartner ? 'My royalty, tickets, cert lookup & FAQs' : 'B2B leads, agreements, royalty & all-India centers', color: '#0D9488', show: hasMenuMod('FRANCHISE') },
-      { id: 'FRANCHISE_ONB',          icon: '📋', title: 'Franchise Onboarding', sub: '30-day partner launch checklist & milestones', color: '#0F766E', show: isAdmin840 || viewer.isFranchiseTeam || viewer.isFranchiseTeamMember },
-      { id: 'ACCOUNTS',               icon: '🏦', title: viewer.isAudit && !viewer.isAccounts ? 'Audit & Corrections' : 'Accounts & Cash Hisab', sub: 'Settlement passbook, proof audit & Tally ledger', color: '#4F46E5', show: hasMenuMod('ACCOUNTS') },
+      // v12.1.28: 100% Capability Restoration — 2-Vertical Franchise/Partners Split, Hiring, HR & Pulse, Accounts & Recurring Expenses, Academic QA, Rules, Automation/Sheet-Sunset, Help & CMD MM!
+      { id: 'FRANCHISE',              icon: '🏢', title: 'Franchise Leads (B2B CRM)', sub: '9,430+ / 19K+ PG-paginated B2B leads, Chat 10777 & 11AM RR', color: '#059669', show: canSeeFranchiseLeadsMenu },
+      { id: 'PARTNERS',               icon: '🤝', title: 'Partners Hub (Existing Franchises)', sub: 'Directory (144+), 4-Cat Support, Welcome Kits, MOMs & Royalty', color: '#0D9488', show: canSeePartnersMenu },
+      { id: 'HIRING',                 icon: '💼', title: 'Hiring & Ready Bench', sub: 'Recruiter scorecard, candidate archive & open faculty reqs', color: '#9333EA', show: canSeeHiringMenu },
+      { id: 'HR',                     icon: '🪪', title: 'HR & Samyak Pulse', sub: 'Pulse Attendance Cockpit, Onboarding Split & Dec-26 Payroll', color: '#E11D48', show: canSeeHrMenu },
+      { id: 'ACCOUNTS',               icon: '🏦', title: viewer.isAudit && !viewer.isAccounts ? 'Audit & Corrections' : 'Accounts & Expenses', sub: 'Settlement passbook, Audit, NBFC Loan Recon & Tally ledger', color: '#4F46E5', show: hasMenuMod('ACCOUNTS') },
+      { id: 'RECURRING_EXPENSES',     icon: '💸', title: 'Recurring Expenses (Brand-Owned)', sub: 'Branch × Month Rent, Electricity, Internet & Spike Alerts', color: '#1D4ED8', show: canSeeRecurringExpMenu },
+      { id: 'COURSES_FEES',           icon: '📚', title: 'Courses & Fees Catalog', sub: '399 Official 2026 courses, Global Certs & 4-page PDFs', color: '#2563EB', show: true },
+      { id: 'SAMYAK_PULSE_ADMIN',     icon: '📍', title: 'Samyak Pulse (Punch & Kiosk)', sub: 'Daily Punch (?form=punch, Wi-Fi NOT mandatory) & Kiosk', color: '#059669', show: !viewer.isPartner },
+      { id: 'ACADEMIC_QA',            icon: '🎓', title: 'Academic QA & Micro-Syllabus', sub: 'Recorded Class Transcript QA & Smart Faculty Matcher', color: '#4F46E5', show: !viewer.isPartner || isAdmin840 },
+      { id: 'ALUMNI_PLACEMENTS',      icon: '🚀', title: 'Certificates & Placements', sub: 'QR Certs, Career Buddy, AI Mock Interviews & Drives', color: '#7C3AED', show: true },
+      { id: 'DM',                     icon: 'G',  title: 'Digital Marketing & SEO', sub: 'GBP star ratings, <4★ alerts & SEO Visibility Command', color: '#DC2626', show: hasMenuMod('DM') },
+      { id: 'CHAT_10777',             icon: '💬', title: '10777 WhatsApp Inbox', sub: 'Live +91 74138 10777 B2B Franchise WhatsApp hub', color: '#10B981', show: showChat10777Menu },
       { id: 'OPERATIONS',             icon: '⚙️', title: 'Center Operations', sub: 'Books godown, trainer payouts, NBFC & vouchers', color: '#0284C7', show: hasMenuMod('OPERATIONS') },
-      { id: 'DM',                     icon: 'G',  title: 'Google Reviews & SEO', sub: 'Branch star ratings, <4★ alerts & Maps rank-up', color: '#DC2626', show: hasMenuMod('DM') },
+      { id: 'RULES_CONTROL',          icon: '🛡️', title: 'Rules Control Center', sub: 'Live portal policies, RBAC walls & governance toggles', color: '#6366F1', show: isAdmin840 },
+      { id: 'SHEET_SUNSET',           icon: '🌅', title: 'Automation & Sheet-Read Sunset', sub: 'Phase 1 PG-Only Read Tracker & Async Write-Only Outbox', color: '#475569', show: isAdmin840 },
+      { id: 'HELP_UNIFIED',           icon: '❓', title: 'Help & 24-Day Training', sub: 'Unified Help KB, Samyak Pulse Guide & 24-Day Fresher Track', color: '#6D5DFB', show: true },
       { id: 'VOICE_AI',               icon: '🎙️', title: 'Live Voice AI Studio', sub: '2-way phone counselor & scenario practice desk', color: '#6D28D9', show: !viewer.isPartner && (isAdmin840 || menuAllow840.has('VOICE_AI')) },
-      { id: 'AUTOMATION',             icon: '⏱️', title: 'Nightly Automation', sub: 'Governed 8:15 PM+ IST jobs (zero daytime triggers)', color: '#475569', show: false },
-      { id: 'HIRING',                 icon: '💼', title: 'Hiring & Ready Bench', sub: 'Recruiter scorecard & open faculty reqs', color: '#9333EA', show: false },
-      // Legacy duplicates intentionally suppressed (accessible in Header / Admin / Students / Actions / Ask Muse):
-      { id: 'CMD_ACCOUNTABILITY_TRENDS', icon: '🎯', title: 'Staff Accountability & Trends', sub: 'Moved to Admin', color: '#E0569C', show: false },
-      { id: 'MY_TASKS_STREAK',        icon: '✅', title: 'My Tasks & Daily Streak', sub: 'Moved to Actions', color: '#059669', show: false },
-      { id: 'CMD_DUAL_PNL',           icon: '📊', title: 'Branch P&L', sub: 'Moved to Admin', color: '#6D5DFB', show: false },
-      { id: 'ACADEMIC_QA',            icon: '🎓', title: 'Academic QA & Smart Batches', sub: 'Moved to Students', color: '#4F46E5', show: false },
-      { id: 'HR_UNIFIED_SUITE',       icon: '🪪', title: 'Unified HR', sub: 'Moved to Admin', color: '#E11D48', show: false },
-      { id: 'RULES_CONTROL',          icon: '🛡️', title: 'Rules & Automations', sub: 'Moved to Admin', color: '#6366F1', show: false },
-      { id: 'DR_SECURITY_STATUS',     icon: '🔐', title: 'Zero-Trust Origin Lock & DR', sub: 'Moved to Admin', color: '#047857', show: false },
-      { id: 'EYE_COMFORT_DARK',       icon: '🌙', title: '12-Hour Eye-Comfort Dark Mode', sub: 'Moved to Header Theme Orb', color: '#3F3F46', show: false },
-      { id: 'HELP_UNIFIED',           icon: '❓', title: 'Unified Help', sub: 'Moved to Ask Muse', color: '#6D5DFB', show: false },
-      { id: 'ALL_MY_TOOLS',           icon: '🧰', title: 'All My Tools', sub: 'Consolidated', color: '#E0569C', show: false },
-      { id: 'STREAK_XP',              icon: '🔥', title: `Daily Streak (${gamMenu.streakDays || 6}d · ${(gamMenu.totalXp || 1640).toLocaleString('en-IN')} XP)`, sub: 'Moved to Actions', color: '#F59E0B', show: false }
+      { id: 'GROWTH_COACH',           icon: '🌟', title: 'My Growth & Incentives', sub: 'Live tier ring, milestone calculator & action nudges', color: '#0EA5E9', show: !viewer.isPartner },
+      { id: 'MM_PERSONAL',            icon: '👑', title: '👑 MM Executive Hub', sub: 'CMD Private Properties (Last/Expected Rent), Vault & Life OS', color: '#B45309', show: Boolean(viewer.isEffectiveCmd || viewer.isCmd) }
     ].filter(x => x.show);
 
     pop.setAttribute('data-v12114-compact-menu', '1');
@@ -5081,6 +5100,7 @@ async function renderDmStage(container, forceBranchKitOnly) {
         trayKey: 'ACCOUNTS',
         tabs: [
           ['SELF_HEAL_COCKPIT', '🩺 Self-Heal & Re-Verify', '8'],
+          ['RECURRING_EXPENSES', '💸 Recurring Expenses (Brand-Owned)', 'Matrix'],
           ['BRANCH_CASH_DESK', '💵 Settlement (Branch Cash)', 'Live'],
           ['DEPT_ISSUES_INBOX', '📥 Approvals & Auto-Approvals', (STATE.v770 && STATE.v770.pendingCount != null) ? STATE.v770.pendingCount : 'Live'],
           ['RECON_AND_BUFFERS', '🔄 Reconciliations & Buffers', '8'],
@@ -5117,7 +5137,9 @@ async function renderDmStage(container, forceBranchKitOnly) {
           <button type="button" class="btn700 btn700-emerald" style="padding:5px 11px;font-size:11.5px;" onclick="window.exportModuleCsvV830(STATE.subTab.ACCOUNTS==='BOOKINGS_WATERFALL'?'BOOKINGS_WATERFALL':'ACCOUNTS')">⬇ Export CSV</button>
         </div>
       </div>
-      ${sub === 'BOOKINGS_WATERFALL' ? `
+      ${sub === 'RECURRING_EXPENSES' ? `
+        <div id="smyk12128RecurringExpHost"><div class="card700">Loading Brand-Owned Recurring Expenses Matrix...</div></div>
+      ` : sub === 'BOOKINGS_WATERFALL' ? `
         <div id="smyk830AccountsWaterfallHost"><div class="card700">Loading 2026 Bookings &amp; Dropout Waterfall...</div></div>
       ` : sub === 'LATE_RECEIPT_VERIFY' ? `
         <div id="smyk780LateReceiptHost"><div class="card700">Loading Earlier-Receipt Verification Queue...</div></div>
@@ -9205,8 +9227,22 @@ async function renderInfraStage(stage) {
       if (t === 'HOME') return await renderHomeStage(targetEl);
       if (t === 'STUDENTS') return await renderStudentsStage(targetEl);
       if (t === 'LEADS') return await renderLeadsStage(targetEl);
+      if (t === 'PARTNERS') {
+        targetEl.innerHTML = '<div id="smyk12128PartnersStageHost" class="card700">Loading 🤝 Partners Hub...</div>';
+        return window.loadV12128HubModule().then(() => window.renderPartnersVerticalV12128 && window.renderPartnersVerticalV12128('smyk12128PartnersStageHost'));
+      }
+      if (t === 'SHEET_SUNSET') {
+        targetEl.innerHTML = '<div id="smyk12128SheetSunsetStageHost" class="card700">Loading Phase 1 Sheet-Read Sunset Tracker...</div>';
+        return window.loadV12128HubModule().then(() => window.renderSheetSunsetTrackerV12128 && window.renderSheetSunsetTrackerV12128('smyk12128SheetSunsetStageHost'));
+      }
       if (t === 'FRANCHISE') return await window.renderFranchiseStageV780(targetEl);
-      if (t === 'ACCOUNTS') return await renderAccountsStage(targetEl);
+      if (t === 'ACCOUNTS') {
+        await renderAccountsStage(targetEl);
+        if (STATE.subTab && STATE.subTab.ACCOUNTS === 'RECURRING_EXPENSES') {
+          window.loadV12128HubModule().then(() => window.renderRecurringExpensesV12128 && window.renderRecurringExpensesV12128('smyk12128RecurringExpHost'));
+        }
+        return;
+      }
       if (t === 'HR') return await window.renderHrStageV780(targetEl);
       if (t === 'FACULTY_LMS') return await window.renderFacultyLmsStageV780(targetEl);
       if (t === 'HIRING') return await renderHiringStage(targetEl);
@@ -17618,6 +17654,104 @@ async function renderInfraStage(stage) {
       ${tabBodyHtml}
     `;
   }
+
+  window.loadV12128HubModule = function () {
+    if (window.renderPartnersVerticalV12128) return Promise.resolve();
+    if (window.__smykV12128HubLoadPromise) return window.__smykV12128HubLoadPromise;
+    window.__smykV12128HubLoadPromise = new Promise(function (resolve) {
+      var s = document.createElement('script');
+      s.src = '/portal-cdn/v260/samyak-v12128-partners-expenses-sitemap.js?v=12128';
+      s.onload = function () { resolve(); };
+      s.onerror = function () { resolve(); };
+      document.head.appendChild(s);
+    });
+    return window.__smykV12128HubLoadPromise;
+  };
+
+  // v12.1.28: Persistent Collapsible Portal Sitemap Footer (100% Role-Accessible Module Links Grouped by Vertical)
+  window.renderPortalSitemapFooterV12128 = function (viewerObj) {
+    if (typeof document === 'undefined' || !document.body) return;
+    var v = viewerObj || (STATE.bootstrap && STATE.bootstrap.viewer) || STATE.viewer || {};
+    var em = String(STATE.previewEmail || v.email || STATE.email || '').trim().toLowerCase();
+    var isCmd = Boolean(v.isEffectiveCmd || v.isCmd);
+    var isAdmin = Boolean(isCmd || v.isSubAdmin || ['monikasain223@gmail.com', 'smilewithmahak@gmail.com', 'meghnagupta@samyakinfotech.com'].includes(em));
+    var isPartner = Boolean(v.isPartner);
+    var isPartnerSup = ['priyankajoshi.samyak@gmail.com', 'priyanka@samyakinfotech.com', 'pkg70431@gmail.com', 'jpriyanka8561@gmail.com', 'ggoyal75top@gmail.com', 'girish.goyal@samyakinfotech.com'].includes(em);
+    var isFranSales = Boolean(!isPartner && !isPartnerSup && (isAdmin || v.isFranchiseTeam || v.isFranchiseTeamMember));
+    var isAcc = Boolean(!isPartner && (isAdmin || v.isAccounts || v.isAudit));
+    var isHr = Boolean(!isPartner && (isAdmin || v.isHr || ['rklodi95@gmail.com', 'hr@samyakinfotech.com'].includes(em)));
+    var isHiring = Boolean(!isPartner && (isAdmin || v.isHiringTeam || isHr));
+
+    var groups = [
+      {
+        title: 'Core Operations',
+        links: [
+          ['🔥 Leads', "window.navV700('LEADS')"],
+          ['🎓 Students & Admissions', "window.navV700('STUDENTS','DIRECTORY')"],
+          ['📅 Attendance & Batches', "window.navV700('STUDENTS','ATTENDANCE_QA')"],
+          ['🎓 Academic QA', "window.navV700('STUDENTS','ACADEMIC_QA')"],
+          ['🏅 Certificates & Placements', "window.navV700('STUDENTS','CERTIFICATES')"],
+          ['📚 Courses & Fees (399)', "window.navV700('STUDENTS','COURSES_FEES')"]
+        ]
+      },
+      {
+        title: 'Franchise & Partners',
+        links: [
+          ...(isFranSales ? [['🏢 Franchise Leads (B2B CRM)', "window.navV700('FRANCHISE')"]] : []),
+          ...((isAdmin || isPartnerSup || isPartner || isAcc) ? [['🤝 Partners Hub', "window.navV700('PARTNERS')"]] : []),
+          ...((isAdmin || isPartnerSup || isAcc) ? [['🏛️ Monthly Royalty Calc (R85)', "window.launchFranchiseRoyaltyCalcV12127&&window.launchFranchiseRoyaltyCalcV12127()"]] : [])
+        ]
+      },
+      {
+        title: 'People, Hiring & Accounts',
+        links: [
+          ...(isHiring ? [['💼 Hiring & Ready Bench', "window.navV700('HIRING')"]] : []),
+          ...(isHr ? [['🪪 HR & Samyak Pulse', "window.navV700('HR')"]] : []),
+          ...(isAcc ? [['🏦 Accounts & Expenses', "window.navV700('ACCOUNTS')"], ['💸 Recurring Expenses (Brand-Owned)', "window.navV700('ACCOUNTS','RECURRING_EXPENSES')"]] : []),
+          ...(!isPartner ? [['📈 Digital Marketing & SEO', "window.navV700('DM')"]] : [])
+        ]
+      },
+      {
+        title: 'Governance, Help & Executive',
+        links: [
+          ...(isAdmin ? [['🛡️ Rules Control Center', "window.selectMenuTileV732('RULES_CONTROL',event)"], ['🌅 Automation & Sheet-Read Sunset', "window.navV700('SHEET_SUNSET')"]] : []),
+          ['❓ Help & 24-Day Training', "window.selectMenuTileV732('HELP_UNIFIED',event)"],
+          ...(isCmd ? [['👑 MM Executive Hub', "window.selectMenuTileV732('MM_PERSONAL',event)"]] : [])
+        ]
+      }
+    ].filter(g => g.links.length > 0);
+
+    var footer = document.getElementById('smyk12128SitemapFooter');
+    if (!footer) {
+      footer = document.createElement('footer');
+      footer.id = 'smyk12128SitemapFooter';
+      footer.setAttribute('data-v12128-sitemap', '1');
+      footer.style.cssText = 'margin:24px auto 72px;max-width:1360px;padding:12px 16px;border-radius:14px;background:var(--bg-card,#f8fafc);border:1px solid var(--border-subtle,#e2e8f0);font-family:system-ui,-apple-system,sans-serif;font-size:12px;color:var(--text-secondary,#475569);';
+      document.body.appendChild(footer);
+    }
+    var collapsed = window.__SMYK_SITEMAP_COLLAPSED_V12128 === true;
+    footer.innerHTML =
+      '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">' +
+        '<div style="font-weight:900;color:var(--text-primary,#0f172a);">🗺️ Samyak One Portal Sitemap — Quick Jump to All Role-Accessible Modules</div>' +
+        '<button type="button" id="smyk12128SitemapToggleBtn" style="padding:4px 10px;border-radius:999px;border:1px solid #cbd5e1;background:#fff;color:#0f172a;font-size:11px;font-weight:800;cursor:pointer;">' + (collapsed ? '▾ Expand Sitemap' : '▴ Collapse') + '</button>' +
+      '</div>' +
+      (collapsed ? '' : (
+        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin-top:10px;padding-top:10px;border-top:1px solid #e2e8f0;">' +
+          groups.map(function (g) {
+            return '<div><div style="font-size:11px;font-weight:900;text-transform:uppercase;color:#64748b;margin-bottom:5px;">' + esc(g.title) + '</div>' +
+              '<div style="display:flex;flex-direction:column;gap:4px;">' +
+              g.links.map(function (lk) {
+                return '<a href="#" onclick="event.preventDefault();' + lk[1] + ';" style="color:var(--text-primary,#1e293b);text-decoration:none;font-weight:700;font-size:12px;">' + lk[0] + '</a>';
+              }).join('') + '</div></div>';
+          }).join('') +
+        '</div>'
+      ));
+    var tBtn = footer.querySelector('#smyk12128SitemapToggleBtn');
+    if (tBtn) tBtn.onclick = function () {
+      window.__SMYK_SITEMAP_COLLAPSED_V12128 = !window.__SMYK_SITEMAP_COLLAPSED_V12128;
+      window.renderPortalSitemapFooterV12128(v);
+    };
+  };
 
   window.loadPulseHrmsModuleV12127 = function () {
     if (window.mountSamyakPulseCockpitV12127) return Promise.resolve();

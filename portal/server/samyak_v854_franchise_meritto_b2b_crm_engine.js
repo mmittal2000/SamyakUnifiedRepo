@@ -2485,7 +2485,8 @@ function serializeLeadRowForClientV854(lead, samyakV780) {
       const hit = list.find(e => e && e.note && !samyakV930.isSyntheticCsvBoilerplateEventV930(e) && e.type !== 'LEAD_REGISTERED') || list[0];
       return hit ? cleanStr(hit.note) : cleanStr(lead.notesSummary);
     })(),
-    timelinePreview: (lead.timeline || []).slice(0, 3),
+    timelinePreview: [],
+    timelineLazyLoadedOnClick: true,
     timelineCount: (lead.timeline || []).length,
     customFieldsCount: Object.keys(lead.customFields || {}).length,
     sourceTabs: lead.sourceTabs,
@@ -2649,7 +2650,7 @@ function mountV854FranchiseB2bRoutes(app, { getPool, samyakV700, samyakV780 }) {
     const followUpFilter = cleanStr(req.query.followUpFilter || 'ALL').toUpperCase();
     const sortBy = cleanStr(req.query.sortBy || 'SMART_PRIORITY').toUpperCase();
     const page = Math.max(1, parseInt(req.query.page || '1', 10) || 1);
-    const pageSize = Math.min(100, Math.max(10, parseInt(req.query.pageSize || '25', 10) || 25));
+    const pageSize = Math.min(100, Math.max(10, parseInt(req.query.pageSize || '50', 10) || 50));
     const todayYmd = todayIstYmdV854();
     const addDaysYmdLocal = (baseYmd, delta) => {
       const dt = new Date(baseYmd + 'T00:00:00Z');

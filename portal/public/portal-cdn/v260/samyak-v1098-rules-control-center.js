@@ -463,11 +463,13 @@
             '<div style="font-size:12px;opacity:0.75;">Live PostgreSQL Policy Registry (36+ Rules across 7 Categories) · Auto-Expiring 2h/24h/48h Relaxations · Synced with _Portal_Hardening_Rules_Config</div>' +
           '</div>' +
           '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+            '<button type="button" id="smyk1098SunsetBtn" class="smyk1098-btn" style="background:rgba(14,165,233,0.14);border-color:rgba(14,165,233,0.45);color:#0369a1;font-weight:800;">🗄️ Sheet-Read Sunset Tracker</button>' +
             '<button type="button" id="smyk1098SyncSheetBtn" class="smyk1098-btn">🔄 Sync Hardening Sheet</button>' +
             '<button type="button" id="smyk1098OpenAuditBtn" class="smyk1098-btn">📜 Audit History</button>' +
             (fullPageStage ? '' : '<button type="button" id="smyk1098CloseBtn" class="smyk1098-btn">✕ Close</button>') +
           '</div>' +
         '</div>' +
+        '<div id="smyk1098SunsetHost" style="display:none;padding:14px 18px;border-bottom:1px solid rgba(148,163,184,0.2);"></div>' +
         '<div class="smyk1098-toolbar">' +
           '<input id="smyk1098SearchIn" class="smyk1098-search" placeholder="Search rules, thresholds, R128-R130, 120s dedup, 10777, IST automation..." />' +
           '<div id="smyk1098CatBar" style="display:flex;gap:6px;flex-wrap:wrap;"></div>' +
@@ -486,6 +488,24 @@
     document.getElementById('smyk1098OpenAuditBtn').addEventListener('click', function () { loadAuditHistory(''); });
     document.getElementById('smyk1098CloseAuditBtn').addEventListener('click', function () { state.auditOpen = false; render(); });
     document.getElementById('smyk1098SyncSheetBtn').addEventListener('click', triggerSheetSync);
+    var sunsetBtn = document.getElementById('smyk1098SunsetBtn');
+    if (sunsetBtn) {
+      sunsetBtn.addEventListener('click', function () {
+        var host = document.getElementById('smyk1098SunsetHost');
+        if (!host) return;
+        var nextShow = host.style.display === 'none';
+        host.style.display = nextShow ? 'block' : 'none';
+        if (nextShow) {
+          var go = function () {
+            if (typeof window.renderSheetSunsetTrackerV12128 === 'function') {
+              window.renderSheetSunsetTrackerV12128('smyk1098SunsetHost');
+            }
+          };
+          if (typeof window.renderSheetSunsetTrackerV12128 === 'function') go();
+          else if (typeof window.loadV12128HubModule === 'function') window.loadV12128HubModule().then(go).catch(function () {});
+        }
+      });
+    }
     document.getElementById('smyk1098SearchIn').addEventListener('input', function (ev) {
       state.search = String(ev.target.value || '').trim();
       loadRules();

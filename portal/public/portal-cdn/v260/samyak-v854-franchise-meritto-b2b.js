@@ -26,7 +26,7 @@
     model: 'ALL',
     sortBy: 'SMART_PRIORITY',
     page: 1,
-    pageSize: 25,
+    pageSize: 50,
     selectedIds: new Set(),
     unmaskedMap: {}, // leadId -> { mobile10, expiresAt }
     lastData: null,
@@ -108,8 +108,22 @@
 
   async function apiGet854(pathUrl, params) {
     const qs = buildAuthQs854(params);
-    const r = await fetch(pathUrl + (qs ? '?' + qs : ''), { credentials: 'same-origin' });
-    return r.json();
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), 10000) : null;
+    try {
+      const r = await fetch(pathUrl + (qs ? '?' + qs : ''), { credentials: 'same-origin', signal: ctrl ? ctrl.signal : undefined });
+      return await r.json();
+    } catch (err) {
+      return {
+        ok: false,
+        timedOut: Boolean(err && err.name === 'AbortError'),
+        error: (err && err.name === 'AbortError')
+          ? 'Franchise Leads CRM request timed out after 10s. Click Retry to load paginated PG records.'
+          : ((err && err.message) || 'Network error loading Franchise Leads CRM.')
+      };
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
   }
 
   async function apiPost854(pathUrl, bodyObj) {
@@ -232,7 +246,8 @@
     });
 
     if (!data || !data.ok) {
-      host.innerHTML = `<div class="smyk854-card"><h3 style="margin:0 0 6px;">🔒 Franchise B2B Leads Restricted</h3><p style="margin:0;color:#475569;">${esc((data && data.error) || 'Access restricted to Franchise Sales Team, Sub-Admin & CMD.')}</p></div>`;
+      const isErrRetry = Boolean(data && (data.timedOut || /timed out|network|error/i.test(String(data.error || ''))));
+      host.innerHTML = `<div class="smyk854-card"><h3 style="margin:0 0 6px;">${isErrRetry ? '⚠️ Franchise Leads CRM Load Interrupted' : '🔒 Franchise B2B Leads Restricted'}</h3><p style="margin:0 0 10px;color:#475569;">${esc((data && data.error) || 'Access restricted to Franchise Sales Team, Sub-Admin & CMD.')}</p>${isErrRetry ? `<button type="button" class="smyk854-btn smyk854-btn-primary" onclick="window.renderFranchiseMerittoB2bWorkspaceV854('${esc(host.id || 'smyk854FranStageHost')}')">🔄 Retry Paginated PG Load</button>` : ''}</div>`;
       return;
     }
 
@@ -1756,7 +1771,7 @@
     refreshHost854();
   };
   window.smyk854SetPageSize = function (sz) {
-    ST854.pageSize = Number(sz) || 25;
+    ST854.pageSize = Number(sz) || 50;
     ST854.page = 1;
     refreshHost854();
   };
