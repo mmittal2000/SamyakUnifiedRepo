@@ -176,6 +176,7 @@ function setAuthSessionCookieV12133(res, req, sessionTokenOrEmail, optEmail) {
     secure,
     maxAge: 7 * 24 * 3600
   }));
+  return cookieVal;
 }
 
 function clearAuthSessionCookiesV12133(res, req) {
@@ -1235,7 +1236,20 @@ function mountSamyakV12133P0EmergencyRoutes(app, deps = {}) {
       }
     }
     const signedTok = unifiedMasterV44.signSessionTokenV540(targetEmail);
-    setAuthSessionCookieV12133(res, req, signedTok, targetEmail);
+    const probeCookieVal = setAuthSessionCookieV12133(res, req, signedTok, targetEmail);
+    // v12.1.37d: sanity/gate probe sessions are registered as PROBE so the 1-PC + 1-Mobile device cap
+    // never lets an automated test session kick a real user's live browser session (and vice versa).
+    try {
+      const poolP = getPool();
+      if (probeCookieVal && poolP && typeof poolP.query === 'function') {
+        await poolP.query(
+          `INSERT INTO samyak_user_sessions (token_hash, email, device_class, user_agent, ip, status)
+           VALUES ($1, $2, 'probe', 'gate-session', '', 'PROBE')
+           ON CONFLICT (token_hash) DO UPDATE SET status = 'PROBE'`,
+          [crypto.createHash('sha256').update(String(probeCookieVal)).digest('hex'), targetEmail]
+        ).catch(() => {});
+      }
+    } catch (_eProbe) {}
     let viewer = null;
     if (samyakV700 && typeof samyakV700.classifyViewerAccessV700 === 'function') {
       viewer = samyakV700.classifyViewerAccessV700(targetEmail, '', targetEmail);
