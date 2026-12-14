@@ -71,16 +71,84 @@ const V12112_COMPOSITE_INDEX_DDL = Object.freeze([
 ]);
 
 const hotCacheStore = new Map();
+let localMutationEpochV12127 = Date.now();
+let pgEpochLastCheckedMsV12127 = 0;
+let pgEpochSyncInitializedV12127 = false;
 const speedStats = {
   hits: 0,
   misses: 0,
   invalidations: 0,
+  crossInstanceInvalidations: 0,
+  dryRunSkips: 0,
   lastInvalidatedAt: null,
   lastInvalidatedReason: null,
+  localMutationEpoch: localMutationEpochV12127,
   compressionLevel: 6,
   ttlMs: HOT_CACHE_TTL_MS,
   indexesApplied: 0
 };
+
+async function ensureEpochTableV12127(pool) {
+  if (pgEpochSyncInitializedV12127 || !pool || typeof pool.query !== 'function') return;
+  try {
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS samyak_v12127_cache_sync_epoch (
+        singleton_id SMALLINT PRIMARY KEY DEFAULT 1,
+        last_mutation_epoch BIGINT NOT NULL DEFAULT 0,
+        updated_by VARCHAR(160) DEFAULT '',
+        reason TEXT DEFAULT '',
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      INSERT INTO samyak_v12127_cache_sync_epoch (singleton_id, last_mutation_epoch, updated_by, reason)
+      VALUES (1, (EXTRACT(EPOCH FROM NOW()) * 1000)::BIGINT, 'system', 'boot')
+      ON CONFLICT (singleton_id) DO NOTHING;
+    `);
+    pgEpochSyncInitializedV12127 = true;
+  } catch (_e) {}
+}
+
+async function bumpPgMutationEpochV12127(pool, reason, actorEmail) {
+  const nextEpoch = Date.now();
+  localMutationEpochV12127 = Math.max(localMutationEpochV12127 + 1, nextEpoch);
+  speedStats.localMutationEpoch = localMutationEpochV12127;
+  invalidateHotCacheV12112(reason || 'pg_mutation_bump');
+  if (pool && typeof pool.query === 'function') {
+    try {
+      await ensureEpochTableV12127(pool);
+      await pool.query(
+        `INSERT INTO samyak_v12127_cache_sync_epoch (singleton_id, last_mutation_epoch, updated_by, reason, updated_at)
+         VALUES (1, $1, $2, $3, NOW())
+         ON CONFLICT (singleton_id) DO UPDATE
+           SET last_mutation_epoch = GREATEST(samyak_v12127_cache_sync_epoch.last_mutation_epoch + 1, EXCLUDED.last_mutation_epoch),
+               updated_by = EXCLUDED.updated_by,
+               reason = EXCLUDED.reason,
+               updated_at = NOW()`,
+        [localMutationEpochV12127, String(actorEmail || 'system').slice(0, 150), String(reason || 'write').slice(0, 200)]
+      );
+    } catch (_e) {}
+  }
+  return localMutationEpochV12127;
+}
+
+async function checkCrossInstanceEpochV12127(pool) {
+  if (!pool || typeof pool.query !== 'function' || hotCacheStore.size === 0) return false;
+  const now = Date.now();
+  // Lightweight PK lookup on 1-row table (throttled max 1 query per 250ms per instance so --min-instances=2 stays 0s lag!)
+  if ((now - pgEpochLastCheckedMsV12127) < 250) return false;
+  pgEpochLastCheckedMsV12127 = now;
+  try {
+    const q = await pool.query(`SELECT last_mutation_epoch FROM samyak_v12127_cache_sync_epoch WHERE singleton_id = 1`);
+    const pgEpoch = Number((q && q.rows && q.rows[0] && q.rows[0].last_mutation_epoch) || 0);
+    if (pgEpoch > localMutationEpochV12127) {
+      localMutationEpochV12127 = pgEpoch;
+      speedStats.localMutationEpoch = pgEpoch;
+      speedStats.crossInstanceInvalidations++;
+      invalidateHotCacheV12112(`cross_instance_pg_epoch_${pgEpoch}`);
+      return true;
+    }
+  } catch (_e) {}
+  return false;
+}
 
 function isPathHotCacheable(pathname) {
   const p = String(pathname || '');
@@ -113,17 +181,42 @@ function invalidateHotCacheV12112(reason) {
   return cleared;
 }
 
-function createV12112HotCacheMiddleware() {
-  return function samyakV12112HotCacheMiddleware(req, res, next) {
+function isSanityDryRunRequestV12127(req) {
+  try {
+    const b = (req && req.body && typeof req.body === 'object') ? req.body : {};
+    const p = (b.payload && typeof b.payload === 'object') ? b.payload : {};
+    const q = (req && req.query) || {};
+    const h = (req && req.headers) || {};
+    return Boolean(
+      b.sanityDryRun === true || b.sanityDryRun === 'true' ||
+      p.sanityDryRun === true || p.sanityDryRun === 'true' ||
+      q.sanityDryRun === '1' || q.sanityDryRun === 'true' ||
+      h['x-samyak-sanity-dryrun'] === '1'
+    );
+  } catch (_e) {
+    return false;
+  }
+}
+
+function createV12112HotCacheMiddleware(opts = {}) {
+  const getPool = typeof opts.getPool === 'function' ? opts.getPool : () => null;
+  return async function samyakV12112HotCacheMiddleware(req, res, next) {
     const method = String(req.method || 'GET').toUpperCase();
     const pathname = String(req.path || '');
 
-    // Instant write invalidation on ANY mutating API request (Admissions, Dues, Expenses, Settlements, Certs, Tasks, Tickets, GAS sync)
+    // Instant write invalidation + cross-instance PG last_mutation_epoch bump on real mutating API requests
+    // (Skip 40s cache invalidation when sanityDryRun === true!)
     if (pathname.startsWith('/api/') && (method === 'POST' || method === 'PUT' || method === 'PATCH' || method === 'DELETE')) {
+      if (isSanityDryRunRequestV12127(req)) {
+        speedStats.dryRunSkips++;
+        res.setHeader('X-Samyak-Hot-Cache-Invalidation', 'SKIPPED_DRY_RUN');
+        return next();
+      }
       invalidateHotCacheV12112(`${method} ${pathname}`);
       res.on('finish', () => {
         if (res.statusCode < 500) {
-          invalidateHotCacheV12112(`${method} ${pathname} (post-finish)`);
+          const actor = String((req.headers && req.headers['x-samyak-user']) || (req.body && req.body.email) || 'api').toLowerCase();
+          bumpPgMutationEpochV12127(getPool(), `${method} ${pathname} (post-finish)`, actor).catch(() => {});
         }
       });
       return next();
@@ -134,6 +227,9 @@ function createV12112HotCacheMiddleware() {
       res.setHeader('X-Samyak-Hot-Cache', 'BYPASS');
       return next();
     }
+
+    // Cross-instance PG last_mutation_epoch check (0s lag across --min-instances=2!)
+    await checkCrossInstanceEpochV12127(getPool());
 
     const key = buildHotCacheKey(req);
     const now = Date.now();
@@ -218,7 +314,7 @@ function mountV12112SpeedStatusRoutes(app) {
       ok: true,
       version: 'v12.1.12-P0-SPEED',
       cloudRunWarmTarget: {
-        minInstances: 1,
+        minInstances: 2,
         cpu: 2,
         memory: '2Gi',
         cpuThrottling: false
@@ -232,6 +328,10 @@ function mountV12112SpeedStatusRoutes(app) {
         hits: speedStats.hits,
         misses: speedStats.misses,
         invalidations: speedStats.invalidations,
+        crossInstanceInvalidations: speedStats.crossInstanceInvalidations,
+        dryRunSkips: speedStats.dryRunSkips,
+        localMutationEpoch: speedStats.localMutationEpoch,
+        pgCrossInstanceSyncActive: true,
         lastInvalidatedAt: speedStats.lastInvalidatedAt,
         lastInvalidatedReason: speedStats.lastInvalidatedReason,
         prefixes: HOT_CACHEABLE_PREFIXES
@@ -249,6 +349,8 @@ module.exports = {
   V12112_COMPOSITE_INDEX_DDL,
   createV12112HotCacheMiddleware,
   invalidateHotCacheV12112,
+  bumpPgMutationEpochV12127,
+  checkCrossInstanceEpochV12127,
   ensureV12112CompositeIndexes,
   mountV12112SpeedStatusRoutes
 };

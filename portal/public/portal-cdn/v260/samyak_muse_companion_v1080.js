@@ -1111,7 +1111,7 @@
         }
         if (directHit.tool) {
           var execRes = kv2.executePortalAction({ tool: directHit.tool, args: directHit.args });
-          var safeDirectReply = scrubForPrivacyV12115(directHit.reply || 'Radhe Radhe! Kaam turant kar diya hai!');
+          var safeDirectReply = stripRepeatRadheV12127(scrubForPrivacyV12115(directHit.reply || 'Kaam turant kar diya hai!'));
           var badgeMs = execRes && typeof execRes.execMs === 'number' ? (' · ⚡ ' + execRes.execMs + 'ms') : '';
           uiState.messages.push({
             role: 'muse',
@@ -1159,7 +1159,7 @@
         var kJson = kResp ? await kResp.json().catch(function () { return null; }) : null;
         if (kJson && (kJson.reply || kJson.answer)) {
           localAns.title = kJson.privacyBlocked ? '🔒 Privacy Guard' : '🦚 Kanha Live Analytics (Hinglish)';
-          localAns.text = kJson.reply || kJson.answer;
+          localAns.text = stripRepeatRadheV12127(kJson.reply || kJson.answer);
           localAns.intent = kJson.intent || 'kanha_hinglish_qa';
           localAns.mood = kJson.privacyBlocked ? 'error_empathy' : 'speaking';
           diagnoseActions = Array.isArray(kJson.actions) ? kJson.actions : (kJson.action ? [kJson.action] : null);
@@ -2802,14 +2802,65 @@
   var PIXAR_KANHA_VIDEO_MOV_V12124C = PIXAR_KANHA_CLIPS_V12124D.idle.mov;
   var PIXAR_KANHA_VIDEO_WEBM_V12124C = PIXAR_KANHA_CLIPS_V12124D.idle.webm;
 
-  var KANHA_MOTIVATOR_SPARKS_V12124D = [
-    'Aaj ek bhi hot lead thandi nahi padne denge — makkhan jaisa smooth din banate hain! ✨',
-    'Chalo aaj record todte hain! Jo kaam 2 minute mein ho sakta hai, use abhi niptate hain! 🚀',
-    'Ek pyari muskaan + ek crisp follow-up call = aaj ka sabse bada jeet! 🎯',
-    'Bansuri ready, energy 100% — bolo kaunsa form ya report chutki mein kholun? 🪈',
-    'Har student ka career sapna aapke ek sahi guidance se chamakta hai — shuru karein! 🌟',
-    'Thoda natkhat mood, poora focus — aaj Green Benchmark paar karke hi rukenge! 💚'
-  ];
+  // v12.1.27: Strict Role-Wise Kanha Classifier (1-2 branch Counselors vs HR, Accounts, Franchise, New Lead Team, HQ/Ops/Tech, Hiring, DM, Partner Support, Admins/CMD)
+  function resolveKanhaRoleScopeUiV12127() {
+    try {
+      var st = window.STATE || {};
+      var v = (st.bootstrap && st.bootstrap.viewer) || st.viewer || {};
+      var em = String(v.email || st.previewEmail || st.email || '').trim().toLowerCase();
+      var rLow = String(v.role || st.viewAsRole || '').trim().toLowerCase();
+      var brs = Array.isArray(v.allowedBranches) ? v.allowedBranches.filter(function (b) { return b && String(b).toLowerCase() !== 'all'; }) : [];
+      if (em === 'rklodi95@gmail.com' || em === 'hr@samyakinfotech.com' || /\b(hr|human[\s_-]*resource|payroll)\b/.test(rLow)) return 'HR';
+      if (['rathoredev136@gmail.com', 'dev@samyakinfotech.com', 'kanishkakanwar1122@gmail.com', 'komal@samyakinfotech.com', 'karansin6563@gmail.com', 'speedwapen@gmail.com', 'shilpagoyal511@gmail.com'].indexOf(em) >= 0 || v.isFranchiseTeamMember || v.isFranchiseTeam) return 'FRANCHISE_B2B';
+      if (/\b(new\s*lead|lead\s*intake|fresh\s*lead|ivr\s*routing)\b/.test(rLow) || ['newleads@samyakinfotech.com', 'leadintake@samyakinfotech.com', 'calling@samyakinfotech.com'].indexOf(em) >= 0) return 'NEW_LEAD_TEAM';
+      if (['slsharma365@gmail.com', 'sham9549813971@gmail.com', 'ajitsingh7023@gmail.com'].indexOf(em) >= 0 || v.isAccounts || v.isAudit || /\b(account|audit|hisab)\b/.test(rLow)) return 'ACCOUNTS_AUDIT';
+      if (['khanmdzahid@gmail.com', 'panwarsep@gmail.com', 'ankitsingh.samyak@gmail.com', 'mahiprathore444@gmail.com'].indexOf(em) >= 0 || /\b(tech|ops|infra)\b/.test(rLow)) return 'HQ_OPS_TECH';
+      if (['avantikajhalani21.aj@gmail.com', 'hemlata.samyak@gmail.com', 'thisishemlatasain@gmail.com'].indexOf(em) >= 0 || v.isHiringTeam || /\bhiring|recruit\b/.test(rLow)) return 'HIRING';
+      if (['afrojk200@gmail.com', 'dm@samyakinfotech.com', 'digital@samyakinfotech.com'].indexOf(em) >= 0 || v.isDmTeam || /\bdigital\s*marketing|\bdm\b|seo|gbp\b/.test(rLow)) return 'DM';
+      if (['ggoyal75top@gmail.com', 'priyankajoshi.samyak@gmail.com', 'priyanka@samyakinfotech.com'].indexOf(em) >= 0 || /\bpartner\s*support\b/.test(rLow)) return 'PARTNER_SUPPORT';
+      if (isRealCmdNotViewAsLocalV12121() || ['monikasain223@gmail.com', 'smilewithmahak@gmail.com', 'meghnagupta@samyakinfotech.com'].indexOf(em) >= 0 || v.isSubAdmin || /\b(sub[\s-]*admin|super[\s-]*admin)\b/.test(rLow)) return 'ADMIN_CMD';
+      if ((brs.length >= 1 && brs.length <= 2) || /\b(counselor|counsellor|branch\s*manager|front\s*desk)\b/.test(rLow)) return 'BRANCH_COUNSELOR';
+      return 'HQ_OPS_TECH';
+    } catch (_e) { return 'HQ_OPS_TECH'; }
+  }
+  window.resolveKanhaRoleScopeUiV12127 = resolveKanhaRoleScopeUiV12127;
+
+  var ROLE_SPARKS_V12127 = {
+    BRANCH_COUNSELOR: [
+      'Aaj ek bhi hot lead thandi nahi padne denge — Expert Career Counselling (No-Demo Policy) se smooth din banate hain! ✨',
+      'Har student ka career sapna aapke sahi guidance se chamakta hai — shuru karein! 🌟'
+    ],
+    HR: [
+      'Samyak Pulse HR Cockpit ready hai — attendance, regularization, Pending Onboarding aur Dec-26 Payroll 1 click mein! 📍',
+      'Brand-Owned staff attendance, shifts aur leaves sab live sync mein hain — bolo kya check karein? ✅'
+    ],
+    ACCOUNTS_AUDIT: [
+      'Accounts & Audit desk ready — Payment Audit, Saturday Hisab, Custodians aur Monthly Royalty Calculator 1 click mein! 🏦',
+      '₹0 variance aur clean audit trail — kaunsa financial report kholun? 📊'
+    ],
+    FRANCHISE_B2B: [
+      'Franchise B2B desk ready — apni assigned B2B leads, Chat 10777 aur Partner Onboarding track karein! 🤝',
+      '74138.50777 & 74138.10777 par naye partners ko smooth discovery briefing dein! 🚀'
+    ],
+    NEW_LEAD_TEAM: [
+      'Fresh Lead Intake desk ready — naye enquiries ko 10 min mein introduce karke nearest branch par route karein! 📞'
+    ],
+    HQ_OPS_TECH: [
+      'HQ Ops & Tech workspace ready — apne tasks, asset tickets aur Custodian entries track karein! ⚙️'
+    ],
+    HIRING: [
+      'Hiring pipeline active hai — open trainer & counselor requisitions review karein! 💼'
+    ],
+    DM: [
+      'DM & SEO Command Center live hai — GBP reviews, campaigns aur organic visibility check karein! 📈'
+    ],
+    PARTNER_SUPPORT: [
+      'Partner Support Desk active — partner tickets, Non-Brand-Owned onboarding aur Royalty status check karein! 🤝'
+    ],
+    ADMIN_CMD: [
+      'Admin Governance Hub ready — Portal_Correction_Queue, Non-Brand-Owned Onboarding aur approvals 1 click mein! 🛡️'
+    ]
+  };
   var kanhaSparkCursorV12124d = 0;
 
   function getKanhaUserFirstNameV12124d() {
@@ -2838,13 +2889,29 @@
   }
   window.getKanhaUserFirstNameV12124d = getKanhaUserFirstNameV12124d;
 
+  // v12.1.27: "Radhe Radhe, <FirstName> Ji!" strictly ONCE per session; strip from all subsequent Q&A replies!
+  var KANHA_GREETED_SESSION_KEY_V12127 = 'smykKanhaGreetedOnceV12127';
+  function stripRepeatRadheV12127(text) {
+    return String(text || '').replace(/^\s*Radhe\s+Radhe[,!.\s🙏-]*/i, '').trim();
+  }
+  window.stripRepeatRadheV12127 = stripRepeatRadheV12127;
+
   function formatKanhaGreetingV12124d() {
     var fn = getKanhaUserFirstNameV12124d();
+    var already = false;
+    try { already = window.sessionStorage && window.sessionStorage.getItem(KANHA_GREETED_SESSION_KEY_V12127) === '1'; } catch (_eSg) {}
+    if (already || uiState.greetedOnceV12127) {
+      return fn ? (fn + ' Ji, kya madad karoon?') : 'Kya madad karoon?';
+    }
+    uiState.greetedOnceV12127 = true;
+    try { if (window.sessionStorage) window.sessionStorage.setItem(KANHA_GREETED_SESSION_KEY_V12127, '1'); } catch (_eSs) {}
     return fn ? ('Radhe Radhe, ' + fn + ' Ji! 🙏') : 'Radhe Radhe Ji! 🙏';
   }
 
   function nextKanhaSparkV12124d() {
-    var s = KANHA_MOTIVATOR_SPARKS_V12124D[kanhaSparkCursorV12124d % KANHA_MOTIVATOR_SPARKS_V12124D.length];
+    var sc = resolveKanhaRoleScopeUiV12127();
+    var arr = ROLE_SPARKS_V12127[sc] || ROLE_SPARKS_V12127.HQ_OPS_TECH;
+    var s = arr[kanhaSparkCursorV12124d % arr.length];
     kanhaSparkCursorV12124d++;
     return s;
   }
@@ -3023,11 +3090,11 @@
     if (moodBadge) moodBadge.textContent = moodLabels[uiState.mood] || moodLabels.idle;
     var pName = document.getElementById('smykMuse1080PortraitName');
     if (pName) pName.textContent = comp.emoji + ' ' + comp.name;
+    // v12.1.27: Keep floating 3D Bal Krishna 100% clean — NO "Ask Kanha" text pill below the character!
     var pill = document.getElementById('smykMuse1080Pill');
-    if (pill && uiState.mood !== 'celebrate') {
-      if (uiState.mood === 'error_empathy') pill.textContent = '🩺 Error Doctor ready';
-      else if (prefs.mode === 'Quiet') pill.textContent = '🌙 ' + comp.name;
-      else pill.textContent = comp.askLabel + ' (Alt+K)';
+    if (pill) {
+      pill.style.display = 'none';
+      pill.textContent = '';
     }
   }
 
@@ -3050,13 +3117,70 @@
     if (uiState.activeDrawerTab === 'ask') {
       var snap = observer.getSnapshot();
       var showCmdChips = isRealCmdNotViewAsLocalV12121();
+      var roleSc = resolveKanhaRoleScopeUiV12127();
+      var roleChipsMap = {
+        BRANCH_COUNSELOR: [
+          ['New Admission form kholo', '🎓 New Admission'],
+          ['Leads kholo', '🔥 Leads Kholo'],
+          ['Digital Marketing course', '📚 Digital Marketing'],
+          ['No-Demo Policy kya hai?', '📋 No-Demo SOP'],
+          ['Aaj kitna collection hua?', '💰 Aaj Collection?']
+        ],
+        HR: [
+          ['Samyak Pulse punch admin kholo', '📍 Samyak Pulse'],
+          ['Samyak Pulse SOP kya hai?', '📘 Pulse SOP'],
+          ['Staff Leave form kholo', '🌴 Leave Form'],
+          ['Green benchmark ke liye kya karoon?', '🎯 My Pace']
+        ],
+        ACCOUNTS_AUDIT: [
+          ['Franchise Royalty calculator kholo', '🏛️ Royalty Calc (R85)'],
+          ['Hisab aur NBFC SOP kya hai?', '📘 Hisab & NBFC SOP'],
+          ['Cash Settlement form kholo', '💵 Cash Settlement'],
+          ['Aaj kitna collection hua?', '💰 Today Collection']
+        ],
+        FRANCHISE_B2B: [
+          ['Franchise workspace kholo', '🤝 Franchise B2B'],
+          ['Franchise playbook aur 74138.10777 SOP', '📘 Franchise Playbook'],
+          ['Franchise Royalty calculator kholo', '🏛️ Royalty Calc']
+        ],
+        NEW_LEAD_TEAM: [
+          ['Leads kholo', '📞 Fresh Lead Intake'],
+          ['No-Demo Policy kya hai?', '📋 No-Demo SOP'],
+          ['Digital Marketing course', '📚 Course Info']
+        ],
+        HQ_OPS_TECH: [
+          ['My Tasks kholo', '✅ HQ Tasks'],
+          ['Samyak Pulse punch kholo', '📍 Daily Punch'],
+          ['Samyak SOP overview', '📘 Portal SOPs']
+        ],
+        HIRING: [
+          ['My Tasks kholo', '💼 Hiring Tasks'],
+          ['Samyak Pulse punch kholo', '📍 Daily Punch'],
+          ['Samyak SOP overview', '📘 HR & Hiring SOP']
+        ],
+        DM: [
+          ['My Tasks kholo', '📈 DM Tasks'],
+          ['Digital Marketing course', '📚 Courses Catalog'],
+          ['No-Demo Policy kya hai?', '📋 Brand Policy']
+        ],
+        PARTNER_SUPPORT: [
+          ['Franchise workspace kholo', '🤝 Partner Support'],
+          ['Franchise Royalty calculator kholo', '🏛️ Royalty Calc (R85)'],
+          ['Franchise playbook aur 74138.10777 SOP', '📘 Partner SOP']
+        ],
+        ADMIN_CMD: [
+          ['My Tasks kholo', '🛡️ Admin Approvals'],
+          ['Franchise Royalty calculator kholo', '🏛️ Royalty Calc (R85)'],
+          ['Samyak Pulse punch admin kholo', '📍 Samyak Pulse'],
+          ['Digital Marketing course', '📚 Courses & Fees']
+        ]
+      };
+      var pickedChips = roleChipsMap[roleSc] || roleChipsMap.HQ_OPS_TECH;
       var html =
-        '<div class="smyk-muse1080-chips">' +
-          '<button type="button" class="smyk-muse1080-chip" data-q="New Admission form kholo">🎓 New Admission</button>' +
-          '<button type="button" class="smyk-muse1080-chip" data-q="Leads kholo">🔥 Leads Kholo</button>' +
-          '<button type="button" class="smyk-muse1080-chip" data-q="Aaj kitna collection hua?">💰 Aaj Collection?</button>' +
-          '<button type="button" class="smyk-muse1080-chip" data-q="Green benchmark ke liye kya karoon?">🎯 Green Target?</button>' +
-          '<button type="button" class="smyk-muse1080-chip" data-q="Check certificate status for 2604-21674">🏅 Cert 2604-21674?</button>' +
+        '<div class="smyk-muse1080-chips" data-kanha-role-scope="' + escHtml(roleSc) + '">' +
+          pickedChips.map(function (c) {
+            return '<button type="button" class="smyk-muse1080-chip" data-q="' + escHtml(c[0]) + '">' + c[1] + '</button>';
+          }).join('') +
           (showCmdChips ? '<button type="button" class="smyk-muse1080-chip" data-q="Anti-bluff alerts kya hain?">🕵️ Anti-Bluff?</button>' : '') +
           '<button type="button" class="smyk-muse1080-chip" data-q="Why this error?">🩺 Error Doctor (' + snap.errorCount + ')</button>' +
         '</div>';
@@ -3118,7 +3242,7 @@
       if (lBar) lBar.classList.toggle('is-on', Boolean(uiState.voiceListening));
       if (flBtn) flBtn.title = fluteState.playing ? ('Bansuri On (' + (prefs.fluteRaga === 'yaman' ? 'Deep Focus' : 'Energy & Drive') + ')') : 'Play Bansuri Focus Flute';
       if (audBtn) {
-        audBtn.textContent = uiState.voiceMuted ? '🔇' : '🔊';
+        audBtn.textContent = uiState.voiceMuted ? '🔇 Muted' : '🔊 Voice';
         audBtn.title = uiState.voiceMuted ? 'Audio Muted (Tap to Unmute)' : 'Audio On (Tap to Mute)';
       }
       return;
@@ -3283,8 +3407,8 @@
     root.id = 'smykMuse1080Root';
     root.setAttribute('data-v1080-companion', '1');
     root.innerHTML =
-      '<div id="smykMuse1080Pill" class="smyk-muse1080-pill"></div>' +
-      '<button type="button" id="smykMuse1080Pod" class="smyk-muse1080-pod" aria-label="Ask Kanha" title="Radhe Radhe! Click to chat with Kanha">' +
+      '<div id="smykMuse1080Pill" class="smyk-muse1080-pill" style="display:none !important;"></div>' +
+      '<button type="button" id="smykMuse1080Pod" class="smyk-muse1080-pod" aria-label="Ask Kanha" title="Click to chat with Kanha">' +
         '<span id="smykMuse1080SvgSlot"></span>' +
         '<span id="smykMuse1080ErrDot" class="smyk-muse1080-err-dot">0</span>' +
       '</button>';
@@ -3303,12 +3427,12 @@
             '<div id="smykMuse1080DrawerTitle" style="font-weight:900;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">🦚 Bal Kanha</div>' +
             '<button type="button" id="smykMuse1080CloseBtn" class="smyk-kanha12117-ic" aria-label="Close Kanha" title="Close">✕</button>' +
           '</div>' +
-          '<div id="smykMuseVoiceBarV12113" class="smyk-kanha12117-icons" data-muse-bottom-tabs="1">' +
-            '<button type="button" id="smykMuseVoiceMicBtn" class="smyk-kanha12117-ic primary" title="Speak in Hinglish">🎤 Talk</button>' +
-            '<button type="button" id="smykKanhaFluteBtn" class="smyk-kanha12117-ic" title="Play Bansuri Focus Flute">🪈</button>' +
-            '<a id="smykKanhaPdfBtn" class="smyk-kanha12117-ic" href="/api/v12116/role-guide-pdf?email=' + encodeURIComponent(pdfEmInit) + '" target="_blank" title="My 1-Page Role Guide PDF">📄</a>' +
-            '<button type="button" id="smykKanhaAudioToggleBtn" class="smyk-kanha12117-ic" title="Audio On/Off">🔊</button>' +
-            '<button type="button" id="smykKanhaGearBtn" class="smyk-kanha12117-ic" data-dtab="customize" title="Kanha Settings & Playbooks">⚙</button>' +
+          '<div id="smykMuseVoiceBarV12113" class="smyk-kanha12117-icons" data-muse-bottom-tabs="1" style="flex-wrap:wrap;gap:5px;">' +
+            '<button type="button" id="smykMuseVoiceMicBtn" class="smyk-kanha12117-ic primary" title="Speak in Hinglish (Click-Only Mic)">🎤 Talk</button>' +
+            '<button type="button" id="smykKanhaAudioToggleBtn" class="smyk-kanha12117-ic" title="Toggle Voice Audio On/Off">🔊 Voice</button>' +
+            '<a id="smykKanhaPdfBtn" class="smyk-kanha12117-ic" href="/api/v12116/role-guide-pdf?email=' + encodeURIComponent(pdfEmInit) + '" target="_blank" title="Open My Role Guide PDF">📄 Role PDF</a>' +
+            '<button type="button" id="smykKanhaRelaxBtn" class="smyk-kanha12117-ic" title="2-Minute Eye Rest, Breathing &amp; Bansuri Relax">🧘 Relax</button>' +
+            '<button type="button" id="smykKanhaLearnBtn" class="smyk-kanha12117-ic" title="Role Playbooks &amp; Quick Learning Hub">📚 Learn</button>' +
           '</div>' +
         '</div>' +
       '</div>' +
@@ -3385,6 +3509,24 @@
         uiState.voiceMuted = !uiState.voiceMuted;
         if (uiState.voiceMuted) stopAllKanhaAudioV12117({ stopFlute: true });
         updateFluteMasterGainV12115();
+        renderDrawerBody();
+        return;
+      }
+      if (target.id === 'smykKanhaRelaxBtn') {
+        if (typeof window.openWellnessCoachV713 === 'function') {
+          closeDrawer();
+          window.openWellnessCoachV713(true);
+        } else if (typeof window.openUnifiedEnergyLearnAiHubV900 === 'function') {
+          closeDrawer();
+          window.openUnifiedEnergyLearnAiHubV900();
+        } else {
+          uiState.activeDrawerTab = 'customize';
+          renderDrawerBody();
+        }
+        return;
+      }
+      if (target.id === 'smykKanhaLearnBtn') {
+        uiState.activeDrawerTab = (uiState.activeDrawerTab === 'guides') ? 'ask' : 'guides';
         renderDrawerBody();
         return;
       }

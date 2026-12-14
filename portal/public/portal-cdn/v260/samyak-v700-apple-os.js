@@ -1043,7 +1043,14 @@
           const isFormsActR = (actF === 'FORMS') || (actF === 'STUDENTS' && (STATE.studentSubTab === 'ALL_FORMS' || STATE.studentSubTab === 'FILL_FORMS' || (STATE.subTab && STATE.subTab.STUDENTS === 'ALL_FORMS')));
           const actCntR = Number(window.__SMYK_LAST_ACTION_CNT_910__ || 0);
           const streakR = Number((window.__SMYK_PROFILE_V12116 && window.__SMYK_PROFILE_V12116.streakDays) || gam.streakDays || 6);
+          const curEmR = String((viewer && viewer.email) || STATE.email || '').trim().toLowerCase();
+          const showRakeshVidBtn = Boolean(
+            curEmR === 'rklodi95@gmail.com' ||
+            curEmR === 'hr@samyakinfotech.com' ||
+            (viewer && (viewer.isEffectiveCmd || viewer.isCmd))
+          );
           return `
+            ${showRakeshVidBtn ? `<button type="button" id="smyk12127RakeshVideoGuideBtn" class="smyk910-hdr-util-pill" style="background:linear-gradient(135deg,#059669,#0f766e);color:#fff;border:none;font-weight:800;padding:5px 10px;border-radius:999px;cursor:pointer;" onclick="window.launchRakeshPulseVideoGuideV12127(event)" title="Samyak Pulse HRMS &amp; Staff Attendance — 6-Chapter Hinglish Video Guide (Click-Only Audio)"><span>🎬</span><span>HR &amp; Pulse Video Guide</span></button>` : ''}
             <button type="button" id="smyk1218TopFormsPinBtn" data-tab="FORMS" data-tab-id="FORMS" class="smyk910-hdr-util-pill smyk12124-hdr-forms-btn ${isFormsActR ? 'active' : ''}" onclick="window.toggleTopFormsDropdownV12124d(event)" title="All Operational Forms"><span>📝</span><span>Forms ▾</span></button>
             <button type="button" id="smyk760SpotlightBtn" class="smyk890-util-icon-btn smyk910-hdr-util-pill smyk12124-hdr-icon-btn" onclick="window.openSpotlightV760()" title="Search Portal (Ctrl+K / ⌘K)" aria-label="Search Portal"><span>🔍</span></button>
             <button type="button" id="smyk910HdrActionsPill" class="smyk910-hdr-util-pill actions-pill smyk12124-hdr-compact-pill" onclick="window.navV700('TASKS')" title="My Action Queue — Personal Tasks &amp; Priority Items" aria-label="My Action Queue">
@@ -1415,9 +1422,16 @@
       if (typeof window.openAcademicsHubV1090 === 'function') return window.openAcademicsHubV1090();
       return await window.navV700('STUDENTS', 'ATTENDANCE_QA');
     }
+    if (itemId === 'SAMYAK_PULSE_ADMIN') {
+      if (typeof window.openSamyakPulseAttendanceV1048 === 'function') return window.openSamyakPulseAttendanceV1048();
+      window.open('/?form=punch_admin', '_blank', 'noopener');
+      return;
+    }
     if (itemId === 'PRESENCE_KIOSK') {
+      if (typeof window.openSamyakPulseAttendanceV1048 === 'function') return window.openSamyakPulseAttendanceV1048();
       if (typeof window.openPresenceKioskV1095 === 'function') return window.openPresenceKioskV1095();
-      return await window.navV700('STUDENTS', 'ATTENDANCE_QA');
+      window.open('/?form=punch', '_blank', 'noopener');
+      return;
     }
     if (itemId === 'HR_UNIFIED_SUITE') {
       if (typeof window.openUnifiedHrSuiteV1100 === 'function') return window.openUnifiedHrSuiteV1100('leaves');
@@ -1514,7 +1528,8 @@
       // v12.1.14 (Gate 133): Strictly ZERO duplicates of items already accessible in Top Header, Admin, Students, Actions, or Ask Muse.
       // Secondary-only standalone tools rendered in a compact single-viewport 3/4-column grid:
       { id: 'COURSES_FEES',           icon: '📚', title: 'Courses & Fees Catalog', sub: '3D Trending 2026 courses, Global Certs & 4-page PDFs', color: '#2563EB', show: true },
-      { id: 'PRESENCE_KIOSK',         icon: '📍', title: 'Attendance Kiosk', sub: 'Zero-OTP self check-in & shift presence tracker', color: '#059669', show: !viewer.isPartner },
+      { id: 'SAMYAK_PULSE_ADMIN',     icon: '📍', title: 'Samyak Pulse (Punch, Kiosk & HR Admin)', sub: 'Daily Punch (?form=punch, Wi-Fi NOT mandatory), Kiosk & HR Pulse Admin Desk', color: '#059669', show: !viewer.isPartner },
+      { id: 'PRESENCE_KIOSK',         icon: '🖥️', title: 'Attendance Kiosk Mode', sub: 'Shared Reception Kiosk (?form=kiosk) — Employee Code / Last-4 Mobile', color: '#047857', show: false },
       { id: 'CHAT_10777',             icon: '💬', title: '10777 WhatsApp Inbox', sub: 'Live +91 74138 10777 B2B & branch WhatsApp hub', color: '#10B981', show: showChat10777Menu },
       { id: 'GROWTH_COACH',           icon: '🌟', title: 'My Growth & Incentives', sub: 'Live tier ring, milestone calculator & action nudges', color: '#0EA5E9', show: !viewer.isPartner },
       { id: 'EDGE_90S',               icon: '⚡', title: '90s Samyak Edge', sub: 'Quick daily focus pulse & wellbeing booster', color: '#14B8A6', show: true },
@@ -1607,20 +1622,26 @@
         <span class="edge732-ico">✅</span>
         <span class="lbl">Tasks</span>
       </button>
-      <button type="button" data-edge-btn="COURSE_FEE" class="edge700-btn" onclick="window.navV700('STUDENTS', 'COURSES_FEES')" title="Courses &amp; Fees — Official 2026 Fee Schedule, Certifications, Smart Course Suggester &amp; 4-Page PDFs">
-        <span class="edge732-ico">📚</span>
-        <span class="lbl">Courses</span>
+      <button type="button" data-edge-btn="COURSE_FEE" class="edge700-btn" onclick="window.navV700('STUDENTS', 'COURSES_FEES')" title="Fees &amp; Courses — Official 2026 Fee Schedule, Certifications, Smart Course Suggester &amp; 4-Page PDFs">
+        <span class="edge732-ico">💰</span>
+        <span class="lbl">Fees</span>
       </button>
-      ${!(((STATE.bootstrap && STATE.bootstrap.disabledUiModulesV760) || []).includes('WELLNESS_2M')) ? `<button type="button" id="smyk713EdgeCareBtn" data-edge-btn="RELAX_2M" class="edge700-btn care ${STATE.wellnessDue ? 'due' : ''}" onclick="window.openWellnessCoachV713(true)" title="2-Minute Seated Eye, Breathing & Hydration Refresh">
-        <span class="edge732-ico">🌿</span>
-        <span class="lbl">Relax</span>
-      </button>` : ''}
-      ${!((STATE.bootstrap && STATE.bootstrap.viewer && STATE.bootstrap.viewer.isPartner) || (STATE.viewer && STATE.viewer.isPartner)) ? `<button type="button" data-edge-btn="SHADOW_MIC" class="edge700-btn ${typeof SHADOW_LEARN_STATE_V740 !== 'undefined' && SHADOW_LEARN_STATE_V740.active ? 'primary' : ''}" onclick="window.toggleCounselorShadowLearnMicV740()" title="Keep Shift Shadow-Learn Mic ON for New Leads & Brand-Owned Counselors to Teach AI Live">
-        <span class="edge732-ico">${typeof SHADOW_LEARN_STATE_V740 !== 'undefined' && SHADOW_LEARN_STATE_V740.active ? '🔴' : '👂'}</span>
-        <span class="lbl">${typeof SHADOW_LEARN_STATE_V740 !== 'undefined' && SHADOW_LEARN_STATE_V740.active ? 'Learning' : 'Learn'}</span>
+      ${!((STATE.bootstrap && STATE.bootstrap.viewer && STATE.bootstrap.viewer.isPartner) || (STATE.viewer && STATE.viewer.isPartner)) ? `<button type="button" id="smyk12127EdgeTalkingAgentBtn" data-edge-btn="TALKING_AI_AGENT" class="edge700-btn" onclick="if(window.openTalkingHumanAiAgentV12127){window.openTalkingHumanAiAgentV12127(event);}else if(window.navV700){window.navV700('LEADS','VOICE_STUDIO');}" title="Talking Human AI Agent (Click-Only Audio · Hinglish Counselor Studio)">
+        <span class="edge732-ico">🎙️</span>
+        <span class="lbl">AI Agent</span>
       </button>` : ''}
     `;
   }
+
+  // v12.1.27: Strictly Click-Only Talking Human AI Agent launcher (never auto-plays on load/refresh/polling!)
+  window.openTalkingHumanAiAgentV12127 = function (ev) {
+    if (!ev || ev.isTrusted !== true) return;
+    if (typeof window.navV700 === 'function') {
+      window.navV700('LEADS', 'VOICE_STUDIO');
+    } else if (typeof window.openSalesAcademyAndRoleplayV900 === 'function') {
+      window.openSalesAcademyAndRoleplayV900();
+    }
+  };
 
   window.toggleMenuDrawerV710 = function (ev) {
     if (ev && ev.preventDefault) ev.preventDefault();
@@ -2974,46 +2995,52 @@ function renderMineActionBannerV733() {
     const body = stage.querySelector('#smyk700StudentBody') || document.getElementById('smyk700StudentBody');
     if (body) body.removeAttribute('data-v1137-loading');
 
-    // v12.1.14 (Gate 133): Normalize sub-tab aliases so ZERO sub-tab ever stalls on "Loading unified workspace..."
-    if (sub === 'ACADEMICS' || sub === 'ATTENDANCE' || sub === 'BATCHES') sub = 'ATTENDANCE_QA';
+    // v12.1.27: Separate Student Attendance & Batches (ATTENDANCE_QA) from Academic QA Studio (ACADEMIC_QA)
+    if (sub === 'ATTENDANCE' || sub === 'BATCHES') sub = 'ATTENDANCE_QA';
+    if (sub === 'ACADEMICS') sub = 'ACADEMIC_QA';
     if (sub === 'FEES_RECEIPTS' || sub === 'DUE_FEES') sub = viewer.isPartner ? 'SUBMITTED_FORMS' : 'CASH_HISAB';
     if (sub === 'PLACEMENTS') sub = 'ALUMNI';
+
+    if (sub === 'ACADEMIC_QA') {
+      body.innerHTML = `<div class="card700" data-v12127-subtab-loaded="ACADEMIC_QA"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;"><div><h2 style="margin:0;font-size:18px;font-weight:900;">🎓 Academic QA, Micro-Syllabus &amp; Smart Faculty Match</h2><div style="font-size:12.5px;color:var(--text-secondary,#475569);">Recorded Class Transcript QA, Micro-Syllabus Pacing &amp; Smart Faculty Matcher (Dedicated View)</div></div><button type="button" class="btn700 btn700-blue" onclick="if(window.openAcademicsHubV1090)window.openAcademicsHubV1090();else if(window.loadSamyakLazyModuleV12113){window.loadSamyakLazyModuleV12113('academics').then(()=>window.openAcademicsHubV1090&&window.openAcademicsHubV1090());}">🎓 Open Academic QA Studio</button></div></div>`;
+      if (typeof window.openAcademicsHubV1090 === 'function') {
+        window.openAcademicsHubV1090();
+      } else if (typeof window.loadSamyakLazyModuleV12113 === 'function') {
+        window.loadSamyakLazyModuleV12113('academics').then(() => window.openAcademicsHubV1090 && window.openAcademicsHubV1090());
+      }
+      return;
+    }
 
     if (sub === 'ATTENDANCE_QA') {
       const liveStu = (STATE._lastStudentsPayloadV1110 && Array.isArray(STATE._lastStudentsPayloadV1110.items)) ? STATE._lastStudentsPayloadV1110 : null;
       const activeCnt12114 = liveStu ? Number(liveStu.totalMatched || liveStu.activeCohortTotal || liveStu.items.length || 0) : 0;
       body.innerHTML = `
-        <div class="card700" data-v12114-subtab-loaded="ATTENDANCE_QA" style="border-top:4px solid #6d5dfb;">
+        <div class="card700" data-v12114-subtab-loaded="ATTENDANCE_QA" data-v12127-student-attendance="1" style="border-top:4px solid #2563eb;">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
             <div>
-              <h2 style="margin:0;font-size:18px;font-weight:900;">📅 Attendance, Batches &amp; Academic QA</h2>
-              <div style="font-size:12.5px;color:var(--text-secondary,#475569);">Live PostgreSQL Batches, 1-Tap Roll-Call Attendance, Micro-Syllabus Coverage &amp; Staff Presence Kiosk</div>
+              <h2 style="margin:0;font-size:18px;font-weight:900;">📅 Student Attendance &amp; Active Batches</h2>
+              <div style="font-size:12.5px;color:var(--text-secondary,#475569);">Live PostgreSQL Student Batches, 1-Tap Classroom Roll-Call Attendance &amp; Batch Schedules</div>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
               <span id="smyk12114AcadLiveBadge" class="sev710-pill sev710-ok">🟢 Live PG Batches${activeCnt12114 ? ` · ${activeCnt12114.toLocaleString('en-IN')} Active Students` : ''}</span>
-              <button type="button" class="btn700 btn700-blue" onclick="if(window.openAcademicsHubV1090)window.openAcademicsHubV1090();else if(window.loadSamyakLazyModuleV12113){window.loadSamyakLazyModuleV12113('academics').then(()=>window.openAcademicsHubV1090&&window.openAcademicsHubV1090());}">🎓 Launch Full Academics Studio</button>
+              <button type="button" class="btn700 btn700-blue" onclick="window.navV700('FACULTY_LMS','STUDENT_ATTENDANCE_PULSE')">✅ Mark Student Roll-Call</button>
+              <button type="button" class="btn700 btn700-soft" onclick="window.navV700('STUDENTS','ACADEMIC_QA')">🎓 Academic QA Tab →</button>
             </div>
           </div>
           <div id="smyk12114LiveBatchesGrid" class="smyk1135-admin-subview-grid">
-            <div class="bento700-card" style="border-top-color:#6d5dfb;">
-              <div style="font-size:11.5px;font-weight:800;color:#6d5dfb;">🎓 ACADEMIC INTELLIGENCE (LIVE PG)</div>
-              <div style="font-size:16px;font-weight:900;margin:6px 0;">Batches, Micro-Syllabus &amp; Transcript QA</div>
-              <div id="smyk12114BatchStatLine" style="font-size:12px;color:var(--text-secondary,#475569);margin-bottom:10px;">Run 2-Way Course↔Faculty smart match, record 1-tap attendance, and analyze recorded classes.</div>
-              <button type="button" class="btn700 btn700-soft" onclick="if(window.openAcademicsHubV1090)window.openAcademicsHubV1090();else if(window.loadSamyakLazyModuleV12113){window.loadSamyakLazyModuleV12113('academics').then(()=>window.openAcademicsHubV1090&&window.openAcademicsHubV1090());}">🎓 Open Academics &amp; QA Hub →</button>
+            <div class="bento700-card" style="border-top-color:#2563eb;">
+              <div style="font-size:11.5px;font-weight:800;color:#1d4ed8;">👨‍🏫 CLASSROOM SLOTS &amp; ROLL-CALL</div>
+              <div style="font-size:16px;font-weight:900;margin:6px 0;">Student Daily Attendance &amp; Active Batches</div>
+              <div id="smyk12114BatchStatLine" style="font-size:12px;color:var(--text-secondary,#475569);margin-bottom:10px;">View active student batches, faculty slots, and mark 1-tap classroom roll-call attendance.</div>
+              <button type="button" class="btn700 btn700-soft" onclick="window.navV700('FACULTY_LMS','STUDENT_ATTENDANCE_PULSE')">🕒 Open Classroom Attendance →</button>
             </div>
             ${!viewer.isPartner ? `
             <div class="bento700-card" style="border-top-color:#10b981;">
-              <div style="font-size:11.5px;font-weight:800;color:#059669;">📍 ZERO-TRUST ATTENDANCE KIOSK</div>
-              <div style="font-size:16px;font-weight:900;margin:6px 0;">Self Check-In &amp; Shift Presence</div>
-              <div style="font-size:12px;color:var(--text-secondary,#475569);margin-bottom:10px;">Zero-OTP live liveness check-in, split-shift tracking, and 60s system uptime ledger.</div>
-              <button type="button" class="btn700 btn700-soft" onclick="if(window.openPresenceKioskV1095)window.openPresenceKioskV1095();else if(window.loadSamyakLazyModuleV12113){window.loadSamyakLazyModuleV12113('kiosk').then(()=>window.openPresenceKioskV1095&&window.openPresenceKioskV1095());}">📍 Open Attendance Kiosk →</button>
+              <div style="font-size:11.5px;font-weight:800;color:#059669;">📍 SAMYAK PULSE STAFF ATTENDANCE</div>
+              <div style="font-size:16px;font-weight:900;margin:6px 0;">Selfie + GPS Punch (No Wi-Fi Needed)</div>
+              <div style="font-size:12px;color:var(--text-secondary,#475569);margin-bottom:10px;">Staff Daily Punch (/?form=punch) &amp; Reception Kiosk (/?form=kiosk) for internal Samyak team.</div>
+              <button type="button" class="btn700 btn700-soft" onclick="window.open('/?form=punch','_blank','noopener')">📍 Open Staff Punch →</button>
             </div>` : ''}
-            <div class="bento700-card" style="border-top-color:#2563eb;">
-              <div style="font-size:11.5px;font-weight:800;color:#1d4ed8;">👨‍🏫 CLASSROOM SLOTS &amp; ROLL-CALL</div>
-              <div style="font-size:16px;font-weight:900;margin:6px 0;">Faculty Slots &amp; Student Efficiency</div>
-              <div style="font-size:12px;color:var(--text-secondary,#475569);margin-bottom:10px;">View free faculty slots, batch schedules, and daily roll-call attendance efficiency.</div>
-              <button type="button" class="btn700 btn700-soft" onclick="window.navV700('FACULTY_LMS','STUDENT_ATTENDANCE_PULSE')">🕒 Open Classroom Attendance →</button>
-            </div>
           </div>
           <div id="smyk12114LiveBatchRows" style="margin-top:12px;"></div>
         </div>
@@ -10072,10 +10099,12 @@ async function renderInfraStage(stage) {
     expandedFormId: ''
   };
 
-  // v12.1.24d Strict RBAC: Custodian Debit & Cash to HO visible ONLY to Custodians (Anand/Zahid/Shankar/Ankit), HO Admins, and CMD (never in unauthorized View As!)
+  // v12.1.27 Strict RBAC: Custodian Debit & Cash to HO visible ONLY to Custodians (Anand/Zahid/Shankar/Ankit/Rakesh/Krishna/Sarwar), HO Admins, and CMD (never in unauthorized View As!)
   const CUSTODIAN_EMAILS_V12124D = new Set([
     'khanmdzahid@gmail.com', 'panwarsep@gmail.com', 'ankitsingh.samyak@gmail.com',
-    'anand@samyakinfotech.com', 'anand.samyak@gmail.com', 'slsharma365@gmail.com'
+    'anand@samyakinfotech.com', 'anand.samyak@gmail.com', 'anandvj2@gmail.com', 'slsharma365@gmail.com',
+    'rklodi95@gmail.com', 'hr@samyakinfotech.com', 'singhkannu94@gmail.com',
+    'sarwar.samyak@gmail.com', 'sarwarkhan.samyak@gmail.com', 'sarwar@samyakinfotech.com', 'mumbai@samyakinfotech.com'
   ]);
   const CUSTODIAN_DEBIT_HO_FORM_DEF_V12124D = {
     id: 'CUSTODIAN_DEBIT_HO',
@@ -17590,21 +17619,55 @@ async function renderInfraStage(stage) {
     `;
   }
 
+  window.loadPulseHrmsModuleV12127 = function () {
+    if (window.mountSamyakPulseCockpitV12127) return Promise.resolve();
+    if (window.__smykPulseHrmsLoadPromise) return window.__smykPulseHrmsLoadPromise;
+    window.__smykPulseHrmsLoadPromise = new Promise(function (resolve) {
+      var s = document.createElement('script');
+      s.src = '/portal-cdn/v260/samyak-v12127-pulse-hrms-cockpit.js?v=12127';
+      s.onload = function () { resolve(); };
+      s.onerror = function () { resolve(); };
+      document.head.appendChild(s);
+    });
+    return window.__smykPulseHrmsLoadPromise;
+  };
+  window.launchRakeshPulseVideoGuideV12127 = function (ev) {
+    window.loadPulseHrmsModuleV12127().then(function () {
+      if (typeof window.openRakeshPulseVideoGuideV12127 === 'function') {
+        window.openRakeshPulseVideoGuideV12127(ev);
+      }
+    });
+  };
+  window.launchFranchiseRoyaltyCalcV12127 = function (targetEl) {
+    window.loadPulseHrmsModuleV12127().then(function () {
+      if (typeof window.openFranchiseRoyaltyCalculatorV12127 === 'function') {
+        window.openFranchiseRoyaltyCalculatorV12127(targetEl);
+      }
+    });
+  };
+
   window.renderHrStageV820 = async function (stage) {
     const vHr = (window.STATE && window.STATE.bootstrap && window.STATE.bootstrap.viewer) || {};
     const hrEm = String(vHr.email || '').trim().toLowerCase();
-    const canSeeHr4 = Boolean(vHr.isEffectiveCmd || ['mmittal2000@gmail.com', 'rklodi95@gmail.com', 'smilewithmahak@gmail.com', 'slsharma365@gmail.com'].includes(hrEm));
+    const canSeeHr4 = Boolean(vHr.isEffectiveCmd || ['mmittal2000@gmail.com', 'rklodi95@gmail.com', 'hr@samyakinfotech.com', 'monikasain223@gmail.com', 'smilewithmahak@gmail.com', 'slsharma365@gmail.com'].includes(hrEm));
     if (!canSeeHr4) {
       stage.innerHTML = `<div class="card700"><h3>HR &amp; Payroll Restricted</h3><p>Corporate HR &amp; Payroll is strictly restricted to authorized HR &amp; Executive leadership.</p></div>`;
       return;
     }
     const d = await apiGet820('/api/v82/hr-master-suite');
     if (!d || d.ok === false) {
-      stage.innerHTML = `<div class="card700"><h3>HR &amp; Payroll Restricted</h3><p>${esc((d && d.error) || 'Corporate HR & Payroll is isolated from external Partner accounts.')}</p></div>`;
+      stage.innerHTML = `<div id="smyk12127HrPulseCockpitHost" style="margin-bottom:14px;"></div><div class="card700"><h3>HR &amp; Payroll Notice</h3><p>${esc((d && d.error) || 'Corporate HR & Payroll is isolated from external Partner accounts.')}</p></div>`;
+      window.loadPulseHrmsModuleV12127().then(() => window.mountSamyakPulseCockpitV12127 && window.mountSamyakPulseCockpitV12127('smyk12127HrPulseCockpitHost'));
       return;
     }
     HR820.data = d;
     paintHrWorkspaceV820(stage, d);
+    // v12.1.27: Mount Unified Samyak Pulse HRMS & Attendance Cockpit cleanly at the top of HR & Payroll!
+    const pulseHost = document.createElement('div');
+    pulseHost.id = 'smyk12127HrPulseCockpitHost';
+    pulseHost.style.marginBottom = '16px';
+    stage.insertBefore(pulseHost, stage.firstChild);
+    window.loadPulseHrmsModuleV12127().then(() => window.mountSamyakPulseCockpitV12127 && window.mountSamyakPulseCockpitV12127(pulseHost));
   };
 
   // Seamless hook into Samyak Apple OS stage router (preserves symbol renderHrStageV780 for Gate 26.10!)
@@ -21665,30 +21728,13 @@ async function renderInfraStage(stage) {
     return _wmInFlight1062;
   }
 
+  // v12.1.27 P0: Permanently disable & remove repeating diagonal screen watermark across all screens/drawers/modals
+  // (keeps masked mobile numbers, strict RBAC/403 walls, anti-scraping & zero bulk CSV exports 100% intact).
   function renderForensicWatermark1062() {
-    if (typeof document === 'undefined' || !document.body) return;
-    const S = window.STATE || {};
-    const activeTab = String(S.activeTab || '').toUpperCase();
-    let layer = document.getElementById('smyk1062ForensicWatermark');
-    if (!WATERMARK_TABS.has(activeTab) || !getActiveEmail1062()) {
-      if (layer) layer.style.display = 'none';
-      return;
-    }
-    if (!layer) {
-      layer = document.createElement('div');
-      layer.id = 'smyk1062ForensicWatermark';
-      layer.setAttribute('aria-hidden', 'true');
-      layer.style.cssText = 'position:fixed;inset:0;pointer-events:none !important;z-index:99980;opacity:0.04;background-repeat:repeat;user-select:none;';
-      document.body.appendChild(layer);
-    }
-    const em = wmCtx.email || getActiveEmail1062();
-    const sid = wmCtx.staffId || ('SMYK-' + em.split('@')[0].slice(0, 8).toUpperCase());
-    const ip = wmCtx.ipAddress || 'LIVE';
-    const ts = nowIstLabel1062();
-    const label = `${em} • ${sid} • ${ts} • ${ip}`.replace(/[<>&"]/g, '');
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="460" height="220"><text x="20" y="120" fill="#0f172a" font-family="system-ui,-apple-system,sans-serif" font-size="13" font-weight="700" transform="rotate(-24 230 110)">${label}</text></svg>`;
-    layer.style.backgroundImage = `url("data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}")`;
-    layer.style.display = 'block';
+    if (typeof document === 'undefined') return;
+    document.querySelectorAll('#smyk1062ForensicWatermark, [data-smyk-watermark="1"]').forEach(function (el) {
+      try { el.remove(); } catch (_eRm) {}
+    });
   }
 
   function applyAntiScrapingDomShield1062() {
@@ -21772,11 +21818,6 @@ async function renderInfraStage(stage) {
   };
 
   async function syncSecurityOverlay1062() {
-    const activeTab = String((window.STATE && window.STATE.activeTab) || 'HOME').toUpperCase();
-    // [v10.6.4] Only fetch watermark-context when viewing a watermarked workspace tab (saves boot request on HOME)
-    if (WATERMARK_TABS.has(activeTab)) {
-      await refreshWatermarkContext1062();
-    }
     renderForensicWatermark1062();
     applyAntiScrapingDomShield1062();
   }
@@ -21784,9 +21825,6 @@ async function renderInfraStage(stage) {
   window.addEventListener('samyak:stage-rendered', function () {
     requestAnimationFrame(function () { syncSecurityOverlay1062(); });
   });
-  setInterval(function () {
-    if (!document.hidden) renderForensicWatermark1062();
-  }, 5 * 60 * 1000);
 })();
 
 // ============================================================================

@@ -126,6 +126,13 @@
     if (!inputEl || inputEl.tagName !== 'INPUT' || inputEl.type !== 'file') return;
     if (inputEl.getAttribute('data-smyk1214-cam-wired') === '1') return;
     if (inputEl.getAttribute('data-smyk1214-hidden-cam') === '1') return;
+    if (inputEl.getAttribute('data-no-camera') === '1') return;
+    // v12.1.27: Never inject Camera/Gallery buttons onto non-image text/transcript/data file inputs or inside Academic QA!
+    const accAttr = String(inputEl.getAttribute('accept') || '').toLowerCase();
+    if ((accAttr && /\.(txt|vtt|srt|csv|json|xlsx|xls|doc|docx)\b/.test(accAttr) && !/image\//.test(accAttr)) || (inputEl.closest && inputEl.closest('#smyk1090FullPageWorkspace'))) {
+      inputEl.setAttribute('data-smyk1214-cam-wired', '1');
+      return;
+    }
     inputEl.setAttribute('data-smyk1214-cam-wired', '1');
 
     const captureMode = classifyCaptureModeV1214(inputEl);

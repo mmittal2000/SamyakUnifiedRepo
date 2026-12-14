@@ -767,49 +767,120 @@ function mountV12115PrivacyFirewallAndKanhaRoutes(app, deps = {}) {
           action = { label: '🎓 Student 360° Search Karein', tab: 'STUDENTS', subTab: 'DIRECTORY' };
         }
       }
-      // Intent 6: Pending Leads & Open Dues ("Mere pending leads / dues kitne hain?")
-      else {
-        intent = 'PENDING_LEADS_AND_DUES';
-        let hotLeads = 0;
-        let openDueStudents = 0;
-        let openDueRs = 0;
-        if (pool && typeof pool.query === 'function') {
-          const [lQ, dQ] = await Promise.all([
-            pool.query(`
-              SELECT COUNT(*)::int AS cnt
-              FROM mumbai_leados_leads_v530
-              WHERE COALESCE(is_canary, FALSE) = FALSE
-                AND (UPPER(COALESCE(bucket,''))='HOT' OR UPPER(COALESCE(stage,'')) IN ('NEW','HOT','HOT FOLLOW-UP','CALLBACK SCHEDULED'))
-                AND ($1::boolean = TRUE OR LOWER(COALESCE(owner_email,'')) = $2 OR ($3 <> '' AND LOWER(COALESCE(branch_canon,'')) LIKE ('%' || $3 || '%')))
-            `, [isAllScope, flags.email || '', brLow]).catch(() => ({ rows: [{}] })),
-            pool.query(`
-              SELECT COUNT(*)::int AS cnt,
-                     COALESCE(SUM(canonical_balance_due), 0)::bigint AS due_rs
-              FROM v_canonical_student_fee_ledger
-              WHERE UPPER(COALESCE(status,'ACTIVE')) NOT IN ('CANCELLED','VOID','DROPPED')
-                AND COALESCE(student_name,'') !~* '(sanity|probe|dry\\s*check|dry\\s*run)'
-                AND canonical_balance_due > 0
-                AND ($1::boolean = TRUE OR ($2 <> '' AND LOWER(COALESCE(branch_name, branch_code, '')) LIKE ('%' || $2 || '%')))
-            `, [isAllScope, brLow]).catch(() => ({ rows: [{}] }))
-          ]);
-          hotLeads = Number((lQ.rows && lQ.rows[0] && lQ.rows[0].cnt) || 0);
-          openDueStudents = Number((dQ.rows && dQ.rows[0] && dQ.rows[0].cnt) || 0);
-          openDueRs = Number((dQ.rows && dQ.rows[0] && dQ.rows[0].due_rs) || 0);
+      // Intent 5B (v12.1.27): Unified Human AI Domain Knowledge Base (399 Courses, 164 Branches, 14 Forms, SOPs, Franchise Playbook, Pulse HR, No-Demo & Phone Separation)
+      else if (/\b(no[\s-]*demo|demo\s*class|phone\s*number|helpline|contact\s*number|franchise\s*playbook|74138|9\.?105\.?106\.?105|nbfc|byloan|emi|hisab|samyak\s*pulse|kiosk|punch|how\s*many\s*courses|399|14\s*forms|operational\s*forms|sop|royalty|gst|sim\s*charge)\b/i.test(low)) {
+        intent = 'UNIFIED_HUMAN_AI_DOMAIN_KB';
+        if (/\b(no[\s-]*demo|demo\s*class)\b/i.test(low)) {
+          hinglishReply = 'Samyak ki strict No-Demo Policy hai: kabhi free demo class promise na karein. Hamesha 1-on-1 Expert Career Counselling & Technical Team Consultation (8 AM–8 PM) book karein. Student queries ke liye sirf 9.105.106.105 share karein.';
+          action = { label: '📚 Courses & Fees Kholein', tab: 'STUDENTS', subTab: 'COURSES_FEES' };
+        } else if (/\b(franchise|74138|royalty|sim\s*charge)\b/i.test(low)) {
+          hinglishReply = 'Franchise Playbook & Royalty SOP: Franchise enquiries ke liye strictly 74138.50777 aur 74138.10777 (Chat 10777) use karein — kabhi student number (9.105.106.105) mix na karein. Monthly Royalty formula (Franchise!R85): 11% of Monthly Revenue + 18% GST on Royalty + ₹354 SIM charge per active center.';
+          action = { label: '🤝 Franchise Workspace', tab: 'FRANCHISE', subTab: 'FRANCHISE_LEADS_CRM' };
+        } else if (/\b(samyak\s*pulse|punch|kiosk|attendance\s*sop|hr\s*sop|salary\s*slip)\b/i.test(low)) {
+          hinglishReply = 'Samyak Pulse HRMS SOP: Staff Daily Punch (/?form=punch) aur Reception Kiosk (/?form=kiosk) live Selfie + GPS se chalte hain — Branch Wi-Fi strictly NOT mandatory hai (4G/5G par chalta hai). GPS/selfie fail hone par request HR Exception Approval Queue mein jati hai. Rakesh (HR) Brand-Owned onboarding & monthly finalize handle karte hain.';
+          action = { label: '📍 Samyak Pulse Kholein', fn: 'openSamyakPulseAttendanceV1048', tab: 'HR' };
+        } else if (/\b(nbfc|byloan|emi|hisab|receipt|utr|fee\s*sop)\b/i.test(low)) {
+          hinglishReply = 'Admissions, Fees, Hisab & NBFC SOP: Brand-Owned admissions/dues ke liye Colored Physical Receipt + >=8 KB genuine scan upload mandatory hai. 0% EMI / ByLoan cases Accounts NBFC desk se reconcile hote hain. Saturday Hisab aur Custodian Cash-to-HO ₹0 variance par locked hain.';
+          action = { label: '🏦 Accounts & Hisab', tab: 'ACCOUNTS' };
+        } else {
+          hinglishReply = 'Samyak Unified Domain Knowledge Base live hai: 399 Official Courses & Fees, 14 Operational Forms, No-Demo Policy (Expert Counselling & Technical Consultation only), Admissions/Fees/Hisab/NBFC SOPs, Samyak Pulse HRMS SOPs, aur strict Phone Separation (Student: 9.105.106.105 | Franchise: 74138.50777 & 74138.10777). Kisi bhi specific course ya module ka naam bolein, main turant khol doonga!';
+          action = { label: '📚 Courses & Fees Catalog', tab: 'STUDENTS', subTab: 'COURSES_FEES' };
         }
-        metrics = { hotLeads, openDueStudents, openDueRs };
-        hinglishReply = `Radhe Radhe! Abhi aapke scope mein ${hotLeads} hot pending leads hain aur ${openDueStudents} students ke ${fmtRs(openDueRs)} installment dues open hain. Pehle hot leads ko 15 minute ke andar call karein — conversion turant badhega!`;
-        action = { label: '🔥 Hot Leads Queue Kholein', tab: 'LEADS', subTab: 'QUEUE' };
+      }
+      // Intent 6: Strict Role-Wise Default Guidance (Stop Talking Admissions to Non-Counselors!)
+      else {
+        let v12127Mod = null;
+        try { v12127Mod = require('./samyak_v12127_pulse_hrms_rbac_royalty_hardening_engine'); } catch (_eMod) {}
+        const roleCtx = v12127Mod ? v12127Mod.resolveStrictRoleScopeV12127(viewer, req) : { scope: 'BRANCH_COUNSELOR', isCounselor: true };
+        if (roleCtx.scope !== 'BRANCH_COUNSELOR') {
+          intent = `ROLE_SCOPED_GUIDANCE_${roleCtx.scope}`;
+          const ROLE_KANHA_GUIDANCE = {
+            HR: {
+              reply: 'Aapke HR & Samyak Pulse workspace mein aaj ke KPIs, Missing-Out Regularizations, Pending Onboarding (Brand-Owned), Shift/Leave approvals aur Dec-26 Payroll Finalize ready hain. Top-right "HR & Pulse Video Guide" se 6-chapter walkthrough bhi dekh sakte hain!',
+              action: { label: '📍 Samyak Pulse HR Cockpit', fn: 'openSamyakPulseAttendanceV1048', tab: 'HR' }
+            },
+            ACCOUNTS_AUDIT: {
+              reply: 'Accounts & Audit workspace ready hai: Payment Audit (future-dated receipt flags), Saturday Hisab, Custodian Cash-to-HO, aur Monthly Franchise Royalty Calculator (11% + 18% GST + ₹354 SIM) 1 click mein review karein.',
+              action: { label: '🏦 Accounts & Audit Desk', tab: 'ACCOUNTS' }
+            },
+            FRANCHISE_B2B: {
+              reply: 'Franchise B2B desk active hai: apni assigned B2B leads, Chat 10777 (+91 74138 10777), 30-day Franchise Onboarding aur Partner ROI Booklet follow-ups yahan manage karein. Hamesha 74138.50777 / 74138.10777 share karein.',
+              action: { label: '🤝 Franchise B2B Pipeline', tab: 'FRANCHISE', subTab: 'FRANCHISE_LEADS_CRM' }
+            },
+            NEW_LEAD_TEAM: {
+              reply: 'New Lead Team intake desk ready hai: fresh enquiries ko 10 minute ke andar introduce karke nearest Samyak branch mein route karein (strictly fresh intake & routing only; Student Helpline: 9.105.106.105, No-Demo Policy).',
+              action: { label: '🔥 Fresh Lead Intake', tab: 'LEADS', subTab: 'QUEUE' }
+            },
+            HQ_OPS_TECH: {
+              reply: 'HQ Ops & Tech workspace active hai: apne assigned HQ tasks, infrastructure/asset tickets, aur Custodian settlements track karein.',
+              action: { label: '✅ HQ Tasks & Ops', tab: 'TASKS' }
+            },
+            HIRING: {
+              reply: 'Hiring & TalentOS workspace active hai: open trainer/counselor requisitions, candidate screening aur interview pipeline review karein.',
+              action: { label: '💼 Hiring Pipeline', tab: 'HIRING' }
+            },
+            DM: {
+              reply: 'Digital Marketing Command Center active hai: GBP reviews, SEO coverage, aur campaign performance check karein.',
+              action: { label: '📈 DM & GBP Hub', tab: 'DM' }
+            },
+            PARTNER_SUPPORT: {
+              reply: 'Partner Support Desk active hai: Partner Support tickets, Non-Brand-Owned 1st-level Onboarding review aur Monthly Royalty status yahan track karein.',
+              action: { label: '🤝 Partner Support & Tickets', tab: 'FRANCHISE' }
+            },
+            ADMIN_CMD: {
+              reply: 'Admin Governance Hub active hai: Portal_Correction_Queue, Non-Brand-Owned Onboarding approvals/overrides, HQ escalations aur executive approvals 1 click mein action karein.',
+              action: { label: '🛡️ Admin Approvals & Corrections', tab: 'TASKS' }
+            }
+          };
+          const pickedRole = ROLE_KANHA_GUIDANCE[roleCtx.scope] || ROLE_KANHA_GUIDANCE.HQ_OPS_TECH;
+          hinglishReply = pickedRole.reply;
+          action = pickedRole.action;
+          metrics = { roleScope: roleCtx.scope, domainKbUnified: true };
+        } else {
+          intent = 'PENDING_LEADS_AND_DUES';
+          let hotLeads = 0;
+          let openDueStudents = 0;
+          let openDueRs = 0;
+          if (pool && typeof pool.query === 'function') {
+            const [lQ, dQ] = await Promise.all([
+              pool.query(`
+                SELECT COUNT(*)::int AS cnt
+                FROM mumbai_leados_leads_v530
+                WHERE COALESCE(is_canary, FALSE) = FALSE
+                  AND (UPPER(COALESCE(bucket,''))='HOT' OR UPPER(COALESCE(stage,'')) IN ('NEW','HOT','HOT FOLLOW-UP','CALLBACK SCHEDULED'))
+                  AND ($1::boolean = TRUE OR LOWER(COALESCE(owner_email,'')) = $2 OR ($3 <> '' AND LOWER(COALESCE(branch_canon,'')) LIKE ('%' || $3 || '%')))
+              `, [isAllScope, flags.email || '', brLow]).catch(() => ({ rows: [{}] })),
+              pool.query(`
+                SELECT COUNT(*)::int AS cnt,
+                       COALESCE(SUM(canonical_balance_due), 0)::bigint AS due_rs
+                FROM v_canonical_student_fee_ledger
+                WHERE UPPER(COALESCE(status,'ACTIVE')) NOT IN ('CANCELLED','VOID','DROPPED')
+                  AND COALESCE(student_name,'') !~* '(sanity|probe|dry\\s*check|dry\\s*run)'
+                  AND canonical_balance_due > 0
+                  AND ($1::boolean = TRUE OR ($2 <> '' AND LOWER(COALESCE(branch_name, branch_code, '')) LIKE ('%' || $2 || '%')))
+              `, [isAllScope, brLow]).catch(() => ({ rows: [{}] }))
+            ]);
+            hotLeads = Number((lQ.rows && lQ.rows[0] && lQ.rows[0].cnt) || 0);
+            openDueStudents = Number((dQ.rows && dQ.rows[0] && dQ.rows[0].cnt) || 0);
+            openDueRs = Number((dQ.rows && dQ.rows[0] && dQ.rows[0].due_rs) || 0);
+          }
+          metrics = { hotLeads, openDueStudents, openDueRs, roleScope: 'BRANCH_COUNSELOR' };
+          hinglishReply = `Abhi aapke branch scope mein ${hotLeads} hot pending leads hain aur ${openDueStudents} students ke ${fmtRs(openDueRs)} installment dues open hain. Pehle hot leads ko 15 minute ke andar call karein (No-Demo Policy: Expert Counselling book karein; Helpline: 9.105.106.105)!`;
+          action = { label: '🔥 Hot Leads Queue Kholein', tab: 'LEADS', subTab: 'QUEUE' };
+        }
       }
     } catch (_eAsk) {
       hinglishReply = 'Radhe Radhe! Main aapka live data check kar raha hoon — kripya Home dashboard par ek baar refresh karein ya dobara poochhein!';
     }
 
+    // v12.1.27: "Radhe Radhe" greeting is strictly once on session open — strip leading "Radhe Radhe" from all Q&A replies!
+    const strippedReply = String(hinglishReply || '').replace(/^\s*Radhe\s+Radhe[,!.\s🙏-]*/i, '').trim();
     // STRICT 3-LAYER PRIVACY FIREWALL: Never leak branch counts, HO-only terminology, or CMD-only salary/ROI/Net-Worth to non-CMD / View As!
     let kanhaLiveMod = null;
     try { kanhaLiveMod = require('./samyak_v12121_kanha_live_ws_engine'); } catch (_eKl) {}
     const safeReply = kanhaLiveMod
-      ? kanhaLiveMod.applyFullKanhaPrivacyFirewallV12121(hinglishReply, flags)
-      : applyPrivacyFirewallsToTextV12115(hinglishReply, flags);
+      ? kanhaLiveMod.applyFullKanhaPrivacyFirewallV12121(strippedReply, flags)
+      : applyPrivacyFirewallsToTextV12115(strippedReply, flags);
     const rawPayload = {
       ok: true,
       version: 'v12.1.21',

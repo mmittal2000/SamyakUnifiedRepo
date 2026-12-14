@@ -199,6 +199,80 @@ const KANHA_LIVE_TOOL_DECLARATIONS_V12121 = Object.freeze([
   }
 ]);
 
+// v12.1.27: Live Index of all 399 Official Courses & 164 Branches for Accurate Entity Routing (Zero Tally Misfire!)
+const KANHA_COURSE_CATALOG_V12127 = (() => {
+  try {
+    const d = require('./seed_fees_v259.json');
+    const arr = Array.isArray(d && d.courses) ? d.courses : [];
+    return arr.map(c => ({
+      code: cleanStr(c.code || c.id || ''),
+      name: cleanStr(c.name || c.title || c.courseName || ''),
+      low: cleanStr(c.name || c.title || c.courseName || '').toLowerCase(),
+      category: cleanStr(c.category || c.domain || '')
+    })).filter(c => c.name);
+  } catch (_e) { return []; }
+})();
+
+const KANHA_BRANCH_CATALOG_V12127 = (() => {
+  try {
+    const d = require('./seed_active_india_branches_v750.json');
+    return Array.isArray(d && d.branches) ? d.branches.map(b => cleanStr(b)).filter(Boolean) : [];
+  } catch (_e) { return []; }
+})();
+
+function stripLeadRadheV12127(text) {
+  return String(text || '').replace(/^\s*Radhe\s+Radhe[,!.\s🙏-]*/i, '').trim();
+}
+
+function extractExactCourseQueryV12127(rawText) {
+  const q = cleanStr(rawText);
+  if (!q) return null;
+  const low = q.toLowerCase();
+  // Explicit common multi-word course patterns checked longest-first so "Digital Marketing course" NEVER misfires to "Tally"!
+  const PRIORITY_COURSES = [
+    'Digital Marketing', 'Data Science', 'Data Analytics', 'Full Stack', 'MERN Stack', 'Mean Stack',
+    'Graphic Design', 'Video Editing', 'Interior Design', 'Web Designing', 'Web Development',
+    'Cyber Security', 'Ethical Hacking', 'Cloud Computing', 'Machine Learning', 'Artificial Intelligence',
+    'Spoken English', 'Business Analytics', 'Software Testing', 'Mobile App Development',
+    'TallyPrime', 'Tally', 'AutoCAD', 'SolidWorks', 'Revit', '3ds Max', 'Power BI', 'Tableau',
+    'Python', 'Java', 'React', 'Node.js', 'Angular', 'PHP', 'SQL', 'Oracle', 'SAP', 'AWS', 'Azure', 'DevOps',
+    'RS-CIT', 'RSCIT', 'PGDCA', 'DCA', 'CCC', 'O-Level', 'ADFA', 'ADCA', 'ADCE', 'ADID', 'ADHRM',
+    'UI/UX', 'Photoshop', 'Illustrator', 'CorelDraw', 'After Effects', 'Premiere Pro', 'Excel', 'MS Office', 'C++'
+  ];
+  for (const pc of PRIORITY_COURSES) {
+    const escRe = pc.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+');
+    if (new RegExp(`(^|[^a-z0-9])${escRe}([^a-z0-9]|$)`, 'i').test(q)) {
+      const catHit = KANHA_COURSE_CATALOG_V12127.find(c => c.low.includes(pc.toLowerCase()));
+      return { query: pc, matchedCourseName: catHit ? catHit.name : pc, catalogSize: KANHA_COURSE_CATALOG_V12127.length };
+    }
+  }
+  // Dynamic match against all 399 Official Courses when user mentions "course", "fees", "syllabus", "brochure", or "diploma"
+  if (/\b(course|fees?|syllabus|brochure|diploma|training|classes?|khol[a-z]*|dikha[a-z]*|open|show|search)\b/i.test(low)) {
+    const cleanedSubject = low
+      .replace(/\b(please|plz|mujhe|show|open|search|find|tell|about|kholo|khol|dikhao|dikha|batao|bata|course|courses|fees?|fee|structure|syllabus|brochure|pdf|details?|ka|ki|ke|mein|me|for|of|the|a|an)\b/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (cleanedSubject.length >= 3) {
+      let best = null;
+      let bestScore = 0;
+      const toks = cleanedSubject.split(' ').filter(t => t.length >= 2);
+      for (const c of KANHA_COURSE_CATALOG_V12127) {
+        let sc = 0;
+        if (c.low.includes(cleanedSubject)) sc += 50;
+        for (const t of toks) {
+          if (c.low.includes(t)) sc += 10;
+        }
+        if (sc > bestScore) { bestScore = sc; best = c; }
+      }
+      if (best && bestScore >= 10) {
+        const displayQ = cleanedSubject.replace(/\b\w/g, ch => ch.toUpperCase());
+        return { query: displayQ, matchedCourseName: best.name, catalogSize: KANHA_COURSE_CATALOG_V12127.length };
+      }
+    }
+  }
+  return null;
+}
+
 // ----------------------------------------------------------------------------
 // 3. ULTRA-FAST (<5ms) DIRECT PORTAL ACTION CLASSIFIER (ZERO 2-QUESTION QUIZZES)
 // ----------------------------------------------------------------------------
@@ -216,7 +290,7 @@ function classifyDirectPortalActionV12121(rawText, flags) {
       tool: null,
       args: null,
       intent: 'PRIVACY_FIREWALL_BLOCKED',
-      reply: 'Radhe Radhe! Ye details sirf authorized leadership ke liye restricted hain. Main aapke center ke leads, admissions, due fees, certificates ya daily tasks mein turant madad kar sakta hoon!'
+      reply: 'Ye details sirf authorized leadership ke liye restricted hain. Main aapke center ke leads, admissions, due fees, certificates ya daily tasks mein turant madad kar sakta hoon!'
     };
   }
 
@@ -226,7 +300,7 @@ function classifyDirectPortalActionV12121(rawText, flags) {
       tool: 'open_form',
       args: { formId: 'NEW_ADMISSION', enrolmentId },
       intent: 'DIRECT_OPEN_FORM',
-      reply: 'Radhe Radhe! New Student Admission form turant khol diya hai — details bharke submit karein!'
+      reply: 'New Student Admission form turant khol diya hai — details bharke submit karein!'
     };
   }
   if (/\b(due\s*fee|due\s*receipt|installment\s*receipt|due\s*form|bakaya\s*fee|fee\s*receipt\s*form)\b/i.test(low) && !/\b(how\s*much|kitna|kitni|total\s*due|list|report)\b/i.test(low)) {
@@ -235,8 +309,8 @@ function classifyDirectPortalActionV12121(rawText, flags) {
       args: { formId: 'DUE_RECEIPT', enrolmentId },
       intent: 'DIRECT_OPEN_FORM',
       reply: enrolmentId
-        ? `Radhe Radhe! Due Fee Receipt form ${enrolmentId} ke saath khol diya hai!`
-        : 'Radhe Radhe! Due Fee Receipt form turant khol diya hai — Student ID ya Mobile daalein!'
+        ? `Due Fee Receipt form ${enrolmentId} ke saath khol diya hai!`
+        : 'Due Fee Receipt form turant khol diya hai — Student ID ya Mobile daalein!'
     };
   }
   if (/\b(cash\s*settlement|cash\s*deposit\s*form|hisab\s*settlement\s*form|note\s*counter)\b/i.test(low)) {
@@ -244,7 +318,7 @@ function classifyDirectPortalActionV12121(rawText, flags) {
       tool: 'open_form',
       args: { formId: 'CASH_SETTLEMENT', enrolmentId: '' },
       intent: 'DIRECT_OPEN_FORM',
-      reply: 'Radhe Radhe! Cash Settlement & Note Counter form khol diya hai!'
+      reply: 'Cash Settlement & Note Counter form khol diya hai!'
     };
   }
   if (/\b(center\s*expense|expense\s*form|expense\s*voucher|kharcha\s*form|bill\s*entry)\b/i.test(low)) {
@@ -252,7 +326,7 @@ function classifyDirectPortalActionV12121(rawText, flags) {
       tool: 'open_form',
       args: { formId: 'CENTER_EXPENSE', enrolmentId: '' },
       intent: 'DIRECT_OPEN_FORM',
-      reply: 'Radhe Radhe! Center Expense Voucher form turant khol diya hai!'
+      reply: 'Center Expense Voucher form turant khol diya hai!'
     };
   }
   if (/\b(brand\s*exam|govt\s*exam|nsdc\s*form|rkcl\s*form|tally\s*exam)\b/i.test(low)) {
@@ -260,7 +334,7 @@ function classifyDirectPortalActionV12121(rawText, flags) {
       tool: 'open_form',
       args: { formId: 'BRAND_GOVT_EXAM', enrolmentId },
       intent: 'DIRECT_OPEN_FORM',
-      reply: 'Radhe Radhe! Brand & Govt Exam form khol diya hai!'
+      reply: 'Brand & Govt Exam form khol diya hai!'
     };
   }
   if (/\b(ccf\s*form|certificate\s*form|apply\s*certificate)\b/i.test(low)) {
@@ -268,7 +342,7 @@ function classifyDirectPortalActionV12121(rawText, flags) {
       tool: 'open_form',
       args: { formId: 'CERTIFICATE_CCF', enrolmentId },
       intent: 'DIRECT_OPEN_FORM',
-      reply: 'Radhe Radhe! Certificate & CCF form turant khol diya hai!'
+      reply: 'Certificate & CCF form turant khol diya hai!'
     };
   }
   if (/\b(branch\s*transfer|student\s*transfer|batch\s*transfer)\b/i.test(low)) {
@@ -276,7 +350,7 @@ function classifyDirectPortalActionV12121(rawText, flags) {
       tool: 'open_form',
       args: { formId: 'BRANCH_BATCH_TRANSFER', enrolmentId },
       intent: 'DIRECT_OPEN_FORM',
-      reply: 'Radhe Radhe! Student Branch/Batch Transfer form khol diya hai!'
+      reply: 'Student Branch/Batch Transfer form khol diya hai!'
     };
   }
   if (/\b(correction\s*form|fee\s*correction|due\s*extension)\b/i.test(low)) {
@@ -284,7 +358,7 @@ function classifyDirectPortalActionV12121(rawText, flags) {
       tool: 'open_form',
       args: { formId: 'DATA_FEE_CORRECTION', enrolmentId },
       intent: 'DIRECT_OPEN_FORM',
-      reply: 'Radhe Radhe! Data & Fee Correction form khol diya hai!'
+      reply: 'Data & Fee Correction form khol diya hai!'
     };
   }
   if (/\b(leave\s*form|chhutti|apply\s*leave|staff\s*leave)\b/i.test(low)) {
@@ -292,7 +366,16 @@ function classifyDirectPortalActionV12121(rawText, flags) {
       tool: 'open_form',
       args: { formId: 'STAFF_LEAVE', enrolmentId: '' },
       intent: 'DIRECT_OPEN_FORM',
-      reply: 'Radhe Radhe! Staff Leave form turant khol diya hai!'
+      reply: 'Staff Leave form turant khol diya hai!'
+    };
+  }
+  if (/\b(samyak\s*pulse|punch\s*in|punch\s*out|punch\s*admin|kiosk\s*mode)\b/i.test(low)) {
+    const mode = /admin/i.test(low) ? 'punch_admin' : (/kiosk/i.test(low) ? 'kiosk' : 'punch');
+    return {
+      tool: 'navigate_tab',
+      args: { tab: 'HR', subTab: 'PULSE', pulseMode: mode, label: 'Samyak Pulse' },
+      intent: 'DIRECT_OPEN_PULSE',
+      reply: `Samyak Pulse (${mode}) ready hai — Staff Daily Punch (/?form=punch, Branch Wi-Fi NOT mandatory), Kiosk (/?form=kiosk), aur HR Pulse Admin Desk (/?form=punch_admin) 1 click mein khol sakte hain!`
     };
   }
   if (/\b(all\s*forms|sab\s*forms|forms\s*tab|forms\s*khol[a-z]*)\b/i.test(low)) {
@@ -300,21 +383,18 @@ function classifyDirectPortalActionV12121(rawText, flags) {
       tool: 'navigate_tab',
       args: { tab: 'STUDENTS', subTab: 'ALL_FORMS', label: 'All Operational Forms (14)' },
       intent: 'DIRECT_NAVIGATE_TAB',
-      reply: 'Radhe Radhe! All Operational Forms studio khol diya hai!'
+      reply: 'All Operational Forms studio khol diya hai!'
     };
   }
 
-  // 2. Direct `open_course` intents
-  const courseMatch = q.match(/\b(python|tally|data\s*science|data\s*analytics|autocad|rs-?cit|mern|react|java|excel|digital\s*marketing|graphic\s*design|sap|power\s*bi|spoken\s*english|dca|pgdca|ccc|o-level|ui[\s/-]*ux|cyber\s*security|ethical\s*hacking|java\s*full\s*stack|c\+\+)\b.*\b(course|fees?|syllabus|brochure|khol[a-z]*|dikha[a-z]*|open|show)\b/i)
-    || q.match(/\b(open|show|search|khol[a-z]*|dikha[a-z]*)\b.*\b(python|tally|data\s*science|data\s*analytics|autocad|rs-?cit|mern|react|java|excel|digital\s*marketing|graphic\s*design|sap|power\s*bi|spoken\s*english|dca|pgdca|ui[\s/-]*ux)\b/i);
-  if (courseMatch) {
-    const picked = (courseMatch[1] && !/^(open|show|search|khol[a-z]*|dikha[a-z]*)$/i.test(courseMatch[1])) ? courseMatch[1] : courseMatch[2];
-    const cleanCourse = cleanStr(picked);
+  // 2. Direct `open_course` intents grounded in all 399 Official Courses (extract exact entity BEFORE navigating!)
+  const exactCourse = extractExactCourseQueryV12127(q);
+  if (exactCourse && !enrolmentId) {
     return {
       tool: 'open_course',
-      args: { query: cleanCourse },
+      args: { query: exactCourse.query, matchedCourseName: exactCourse.matchedCourseName, domain: 'ALL' },
       intent: 'DIRECT_OPEN_COURSE',
-      reply: `Radhe Radhe! Courses & Fees catalog mein "${cleanCourse}" khol diya hai!`
+      reply: `Courses & Fees catalog mein "${exactCourse.query}" (${exactCourse.matchedCourseName}) filter karke khol diya hai!`
     };
   }
 
@@ -324,7 +404,7 @@ function classifyDirectPortalActionV12121(rawText, flags) {
       tool: 'navigate_tab',
       args: { tab: 'LEADS', subTab: 'QUEUE', label: 'Leads Pipeline' },
       intent: 'DIRECT_NAVIGATE_TAB',
-      reply: 'Radhe Radhe! Leads workspace khol diya hai — kisi bhi row par click karke actions expand karein!'
+      reply: 'Leads workspace khol diya hai — kisi bhi row par click karke actions expand karein!'
     };
   }
   if (/\b(certificates?|certs?|diploma)\b/i.test(low) && /\b(khol[a-z]*|dikha[a-z]*|open|show|go\s*to|le\s*chal[a-z]*|tab|queue)\b/i.test(low) && !enrolmentId) {
@@ -332,15 +412,16 @@ function classifyDirectPortalActionV12121(rawText, flags) {
       tool: 'navigate_tab',
       args: { tab: 'STUDENTS', subTab: 'CERTIFICATES', label: 'Certificates & Placements' },
       intent: 'DIRECT_NAVIGATE_TAB',
-      reply: 'Radhe Radhe! Certificates Command Center khol diya hai!'
+      reply: 'Certificates Command Center khol diya hai!'
     };
   }
-  if (/\b(franchise|b2b\s*leads?)\b/i.test(low) && /\b(khol[a-z]*|dikha[a-z]*|open|show|go\s*to|le\s*chal[a-z]*|tab)\b/i.test(low)) {
+  if (/\b(franchise|b2b\s*leads?|royalty)\b/i.test(low) && /\b(khol[a-z]*|dikha[a-z]*|open|show|go\s*to|le\s*chal[a-z]*|tab|calculator)\b/i.test(low)) {
+    const sub = /royalty/i.test(low) ? 'ROYALTY_CALC' : 'FRANCHISE_LEADS_CRM';
     return {
       tool: 'navigate_tab',
-      args: { tab: 'FRANCHISE', subTab: 'FRANCHISE_LEADS_CRM', label: 'Franchise Workspace' },
+      args: { tab: 'FRANCHISE', subTab: sub, label: sub === 'ROYALTY_CALC' ? 'Franchise Royalty Calculator' : 'Franchise Workspace' },
       intent: 'DIRECT_NAVIGATE_TAB',
-      reply: 'Radhe Radhe! Franchise workspace khol diya hai!'
+      reply: sub === 'ROYALTY_CALC' ? 'Franchise Monthly Royalty Calculator (11% + 18% GST + ₹354 SIM) khol diya hai!' : 'Franchise workspace khol diya hai!'
     };
   }
   if (/\b(student\s*360|students?\s*tab|admissions?\s*&?\s*batches|students?\s*list)\b/i.test(low) && /\b(khol[a-z]*|dikha[a-z]*|open|show|go\s*to|le\s*chal[a-z]*|tab|page)\b/i.test(low)) {
@@ -348,15 +429,15 @@ function classifyDirectPortalActionV12121(rawText, flags) {
       tool: 'navigate_tab',
       args: { tab: 'STUDENTS', subTab: 'DIRECTORY', label: 'Student 360°' },
       intent: 'DIRECT_NAVIGATE_TAB',
-      reply: 'Radhe Radhe! Student 360° directory khol diya hai!'
+      reply: 'Student 360° directory khol diya hai!'
     };
   }
   if (/\b(courses?\s*&?\s*fees?|course\s*catalog|fee\s*structure|fees?\s*list)\b/i.test(low) && /\b(khol[a-z]*|dikha[a-z]*|open|show|go\s*to|le\s*chal[a-z]*|tab)\b/i.test(low)) {
     return {
       tool: 'navigate_tab',
-      args: { tab: 'STUDENTS', subTab: 'FEES', label: 'Courses & Fees Catalog' },
+      args: { tab: 'STUDENTS', subTab: 'COURSES_FEES', label: 'Courses & Fees Catalog' },
       intent: 'DIRECT_NAVIGATE_TAB',
-      reply: 'Radhe Radhe! 398-Course Catalog & Fees workspace khol diya hai!'
+      reply: '399-Course Catalog & Fees workspace khol diya hai!'
     };
   }
   if (/\b(submitted\s*forms?|fees?\s*&?\s*receipts?|hisab|passbook)\b/i.test(low) && /\b(khol[a-z]*|dikha[a-z]*|open|show|go\s*to|le\s*chal[a-z]*|tab)\b/i.test(low)) {
@@ -365,7 +446,7 @@ function classifyDirectPortalActionV12121(rawText, flags) {
       tool: 'navigate_tab',
       args: { tab: 'STUDENTS', subTab: sub, label: sub === 'SUBMITTED_FORMS' ? 'Submitted Forms' : 'Fees & Receipts' },
       intent: 'DIRECT_NAVIGATE_TAB',
-      reply: sub === 'SUBMITTED_FORMS' ? 'Radhe Radhe! Submitted Forms (30d) khol diya hai!' : 'Radhe Radhe! Fees & Receipts Passbook khol diya hai!'
+      reply: sub === 'SUBMITTED_FORMS' ? 'Submitted Forms (30d) khol diya hai!' : 'Fees & Receipts Passbook khol diya hai!'
     };
   }
   if (/\b(attendance|batches|academic\s*qa)\b/i.test(low) && /\b(khol[a-z]*|dikha[a-z]*|open|show|go\s*to|le\s*chal[a-z]*|tab)\b/i.test(low)) {
@@ -373,7 +454,7 @@ function classifyDirectPortalActionV12121(rawText, flags) {
       tool: 'navigate_tab',
       args: { tab: 'STUDENTS', subTab: 'ATTENDANCE_QA', label: 'Attendance & Batches' },
       intent: 'DIRECT_NAVIGATE_TAB',
-      reply: 'Radhe Radhe! Attendance & Batches workspace khol diya hai!'
+      reply: 'Attendance & Batches workspace khol diya hai!'
     };
   }
   if (/\b(tasks?|my\s*tasks?|to-?do|action\s*queue)\b/i.test(low) && /\b(khol|dikha|open|show|go\s*to|le\s*chal|tab)\b/i.test(low)) {
@@ -389,7 +470,7 @@ function classifyDirectPortalActionV12121(rawText, flags) {
       tool: 'navigate_tab',
       args: { tab: 'HOME', subTab: 'DEFAULT', label: 'Home Pulse' },
       intent: 'DIRECT_NAVIGATE_TAB',
-      reply: 'Radhe Radhe! Home dashboard khol diya hai!'
+      reply: 'Home dashboard khol diya hai!'
     };
   }
 
@@ -399,7 +480,7 @@ function classifyDirectPortalActionV12121(rawText, flags) {
       tool: 'bansuri_spotlight',
       args: { selector: '#smyk12118GreenBenchmarkBar', label: 'Bansuri 7-Day Pace Bar' },
       intent: 'DIRECT_SPOTLIGHT',
-      reply: 'Radhe Radhe! Upar Bansuri Flute bar par spotlight laga diya hai — hover karke apna live score dekhein!'
+      reply: 'Upar Bansuri Flute bar par spotlight laga diya hai — hover karke apna live score dekhein!'
     };
   }
 
@@ -584,10 +665,11 @@ function buildKanhaLiveSystemInstructionV12121(flags, viewer) {
 
   const lines = [
     `You are Bal Kanha, the witty, playfully natkhat, warm, high-energy AI mentor & motivator inside Samyak One Portal.`,
-    `ALWAYS open a new voice session with "Radhe Radhe, ${greetingAddr}!" and naturally address the user as "${greetingAddr}" with affectionate, upbeat, motivating energy.`,
+    `GREETING RULE (v12.1.27): Greet "Radhe Radhe, ${greetingAddr}!" STRICTLY ONCE on the very first turn of a session — NEVER repeat "Radhe Radhe" in subsequent Q&A replies!`,
     'Speak naturally in crisp Hinglish or English (matching the user). Keep replies concise (1–2 energetic, motivating sentences).',
-    'DIRECT ACTION RULE: Whenever the user asks to open a tab, open any operational form, search a course, check KPIs, or spotlight a bar, IMMEDIATELY invoke the matching tool (`navigate_tab`, `open_form`, `open_course`, `query_scoped_kpi`, or `bansuri_spotlight`) WITHOUT asking clarifying 2-question quizzes!',
-    'BRAND POLICY: Never promise guaranteed jobs/salaries and never say "Demo" or "Trial Class" — always say "Expert Career Counselling" (Student Helpline: 9.105.106.105).',
+    'STRICT ROLE-WISE SCOPING: Only discuss student admissions, due fees, batches, or student follow-ups if the user is a Branch Counselor (1–2 branches). For HR (Rakesh), Accounts (Shankar/Ajit/Shamshad), Franchise B2B (Dev/Komal/Karan/Gautam/Shilpa), New Lead Team (intake/routing only), HQ/Ops/Tech (Zahid/Ankit/Mahip), Hiring, DM, Partner Support, or Admins/CMD — speak strictly to their own department/role!',
+    'UNIFIED HUMAN AI DOMAIN KNOWLEDGE BASE: You have full mastery of all 399 Official Samyak Courses & Fees, 164 Branches, 14 Operational Forms, Admissions/Fees/Hisab/NBFC SOPs, Franchise Playbook (74138.10777 & 74138.50777), Monthly Royalty Formula (11% + 18% GST + ₹354 SIM), HR/Samyak Pulse SOPs (/?form=punch, /?form=kiosk — Branch Wi-Fi strictly NOT mandatory), strict No-Demo Policy (Expert Career Counselling & Technical Team Consultation only — NEVER offer demo classes), and strict phone-number separation (9.105.106.105 for Students ONLY vs 74138.50777 / 74138.10777 for Franchise ONLY).',
+    'DIRECT ACTION RULE: Whenever the user asks to open a tab, open any operational form, search a course (extract the EXACT course entity before navigating — e.g. "Digital Marketing course" -> "Digital Marketing", never Tally!), check KPIs, or spotlight a bar, IMMEDIATELY invoke the matching tool (`navigate_tab`, `open_form`, `open_course`, `query_scoped_kpi`, or `bansuri_spotlight`) WITHOUT asking clarifying 2-question quizzes!',
     `CURRENT USER: ${displayName} (Address as: ${greetingAddr} · ${isCmd ? 'CMD Executive Access' : `Branch Scope: ${primaryBranch}`}).`
   ];
 

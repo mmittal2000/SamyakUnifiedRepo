@@ -34,15 +34,19 @@
       if (dock.getAttribute('data-smyk1048-peek-10pct') !== '1') dock.setAttribute('data-smyk1048-peek-10pct', '1');
     }
     const em = getActiveViewerEmail();
-    if (em === 'rklodi95@gmail.com') {
+    if (em === 'rklodi95@gmail.com' || em === 'hr@samyakinfotech.com') {
       document.querySelectorAll('[data-tab*="PARTNER_ONBOARD"], [data-subtab*="PARTNER_ONBOARD"]').forEach(function (el) {
         if (el.style.display !== 'none') el.style.display = 'none';
       });
     }
-    // HR!R15: Hide any Samyak-Pulse UI controls for non-HR / non-Sub-Admin / non-CMD users
+    // v12.1.27: Ensure Samyak Pulse stays 100% visible for Rakesh (rklodi95@gmail.com / hr@samyakinfotech.com), HR, Admin & eligible Internal Staff (hidden only for Partners)
     if (!window.isSamyakPulseAuthorizedUiV1057()) {
       document.querySelectorAll('[data-tab*="PULSE"], [data-subtab*="PULSE"], [onclick*="openSamyakPulse"]').forEach(function (el) {
         if (el.style.display !== 'none') el.style.display = 'none';
+      });
+    } else {
+      document.querySelectorAll('[data-menu-tile="SAMYAK_PULSE_ADMIN"], [data-menu-tile="PRESENCE_KIOSK"], [data-pulse-launcher="1"]').forEach(function (el) {
+        if (el.style.display === 'none') el.style.display = '';
       });
     }
   }
@@ -90,39 +94,78 @@
     document.body.appendChild(wrap);
   }
 
-  // HR!R15 Strict RBAC: Samyak-Pulse is restricted strictly to HR, Sub-Admin, and CMD (and HR Module only!)
+  // v12.1.27: Samyak-Pulse enabled for Rakesh Kumar Bairwa (rklodi95@gmail.com / hr@samyakinfotech.com, SMYK00288),
+  // HR, Sub-Admin, CMD, and all eligible Internal Staff roles (non-Partner).
   window.isSamyakPulseAuthorizedUiV1057 = function (optViewer) {
     try {
       const b = (window.STATE && window.STATE.bootstrap) || window.__SAMYAK_BOOT_V700__ || window.BOOT_DATA || {};
       const v = (optViewer && typeof optViewer === 'object') ? optViewer : ((b && b.viewer) || {});
       const em = String((v && v.email) || getActiveViewerEmail() || '').trim().toLowerCase();
       if (!em || v.isPartner) return false;
-      if (v.isEffectiveCmd || v.isCmd || v.isSubAdmin || v.isHiringTeam) return true;
-      if (['mmittal2000@gmail.com', 'm.mittal2000@gmail.com', 'manish.mittal@samyakinfotech.com', 'rklodi95@gmail.com', 'monikasain223@gmail.com', 'smilewithmahak@gmail.com'].includes(em)) {
+      if (v.isEffectiveCmd || v.isCmd || v.isSubAdmin || v.isHiringTeam || v.isHr) return true;
+      if (['mmittal2000@gmail.com', 'm.mittal2000@gmail.com', 'manish.mittal@samyakinfotech.com', 'rklodi95@gmail.com', 'hr@samyakinfotech.com', 'monikasain223@gmail.com', 'smilewithmahak@gmail.com'].includes(em)) {
         return true;
       }
       const rLow = String((v && v.role) || getActiveViewerRole() || '').toLowerCase();
-      return /\b(hr|human[\s_-]*resource|hiring|sub[\s_-]*admin|superadmin|cmd)\b/.test(rLow);
+      if (!rLow || /\b(hr|human[\s_-]*resource|hiring|sub[\s_-]*admin|superadmin|cmd|admin|accounts|audit|manager|head|counselor|counsellor|faculty|trainer|staff|coordinator|executive|operations|franchise[\s_-]*team)\b/.test(rLow)) {
+        return true;
+      }
+      return false;
     } catch (_e) {
       return false;
     }
   };
 
-  // 4. Samyak Pulse Selfie + GPS Geofencing + Monthly Calendar + Shift Modal (HR!R14 & HR!R15)
+  window.isSamyakPulseHrAdminUiV12127 = function (optViewer) {
+    try {
+      const b = (window.STATE && window.STATE.bootstrap) || window.__SAMYAK_BOOT_V700__ || window.BOOT_DATA || {};
+      const v = (optViewer && typeof optViewer === 'object') ? optViewer : ((b && b.viewer) || {});
+      const em = String((v && v.email) || getActiveViewerEmail() || '').trim().toLowerCase();
+      if (!em || v.isPartner) return false;
+      if (['mmittal2000@gmail.com', 'm.mittal2000@gmail.com', 'manish.mittal@samyakinfotech.com', 'rklodi95@gmail.com', 'hr@samyakinfotech.com', 'monikasain223@gmail.com', 'smilewithmahak@gmail.com'].includes(em)) return true;
+      const rLow = String((v && v.role) || getActiveViewerRole() || '').toLowerCase();
+      return Boolean(v.isEffectiveCmd || v.isCmd || v.isSubAdmin || v.isHr || /\b(hr|human[\s_-]*resource|sub[\s_-]*admin|superadmin|cmd)\b/.test(rLow));
+    } catch (_e) { return false; }
+  };
+
+  // 4. Samyak Pulse Selfie + GPS Geofencing + Monthly Calendar + Shift Modal + Direct ?form=punch / ?form=kiosk / ?form=punch_admin Launchers (v12.1.27)
   window.openSamyakPulseAttendanceV1048 = function () {
     if (!window.isSamyakPulseAuthorizedUiV1057()) {
-      alert('Samyak-Pulse is strictly restricted to HR, Sub-Admin, and CMD inside the HR Module (HR!R15).');
+      alert('Samyak-Pulse is available to eligible Samyak HR & Internal Staff.');
       return;
     }
     const em = getActiveViewerEmail();
-    openModalV1048('Samyak Pulse — Selfie + GPS Geofence Attendance, Calendar & Shifts', '<div>Loading your attendance calendar &amp; shift...</div>');
+    const isHrAdmin = window.isSamyakPulseHrAdminUiV12127();
+    const launcherStrip =
+      '<div data-pulse-launcher="1" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;padding:10px 12px;border-radius:12px;background:#f0fdf4;border:1px solid #bbf7d0;">' +
+        '<a href="/?form=punch" target="_blank" rel="noopener" class="smyk1048-pill-btn primary" style="text-decoration:none;">📍 Staff Daily Punch (?form=punch)</a>' +
+        '<a href="/?form=kiosk" target="_blank" rel="noopener" class="smyk1048-pill-btn" style="text-decoration:none;">🖥️ Branch Reception Kiosk (?form=kiosk)</a>' +
+        (isHrAdmin ? '<a href="/?form=punch_admin" target="_blank" rel="noopener" class="smyk1048-pill-btn" style="text-decoration:none;background:#4338ca;color:#fff;border-color:#4338ca;">🛡️ HR Pulse Admin Desk (?form=punch_admin)</a>' : '') +
+        '<a href="/api/v12116/role-guide-pdf?email=' + encodeURIComponent(em) + '" target="_blank" rel="noopener" class="smyk1048-pill-btn" style="text-decoration:none;">📄 Role PDF + Pulse How-To</a>' +
+      '</div>' +
+      '<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:12px;color:#334155;line-height:1.45;">' +
+        '<div style="font-weight:900;color:#0f172a;margin-bottom:4px;">📘 Samyak Pulse — Quick How-To Guide (Rakesh / HR &amp; Staff)</div>' +
+        '<div><strong>1. Staff Daily Punch (/?form=punch):</strong> Mobile/Desktop 1-tap Selfie + GPS Punch-In/Out — <strong>Branch Wi-Fi is NOT mandatory</strong> (works on 4G/5G mobile data).</div>' +
+        '<div><strong>2. Branch Reception Kiosk (/?form=kiosk):</strong> Shared desk kiosk using Employee Code (e.g. SMYK00288) or last-4 mobile passcode.</div>' +
+        '<div><strong>3. HR Pulse Admin Desk (/?form=punch_admin):</strong> Live daily branch attendance summary, 1-click Missing-Out Regularization approval, and manual payroll sync trigger to Dec-26 Payroll.</div>' +
+        '<div><strong>4. Multi-Branch Slots &amp; Troubleshooting:</strong> Visiting faculty/multi-branch staff punch per slot; if GPS drifts, refresh location outside elevator/basement or use Kiosk fallback.</div>' +
+      '</div>';
+    openModalV1048('Samyak Pulse HRMS — Attendance, Kiosk & HR Admin Cockpit', '<div id="smyk12127PulseModalHost">' + launcherStrip + '<div>Loading full Samyak Pulse HRMS Cockpit...</div></div>');
+    if (typeof window.loadPulseHrmsModuleV12127 === 'function') {
+      window.loadPulseHrmsModuleV12127().then(function () {
+        if (typeof window.mountSamyakPulseCockpitV12127 === 'function') {
+          window.mountSamyakPulseCockpitV12127('smyk12127PulseModalHost', { initialTab: isHrAdmin ? 'dashboard' : 'punch' });
+        }
+      });
+      return;
+    }
     fetch('/api/v1048/pulse/my-attendance?email=' + encodeURIComponent(em))
       .then(function (r) { return r.json(); })
       .then(function (d) {
         const body = document.getElementById('smyk1048ModalBody');
         if (!body) return;
         if (!d || !d.ok) {
-          body.innerHTML = '<div style="color:#dc2626;font-weight:700;">' + esc((d && d.error) || 'Unable to load Pulse attendance.') + '</div>';
+          body.innerHTML = launcherStrip + '<div style="color:#dc2626;font-weight:700;">' + esc((d && d.error) || 'Unable to load Pulse attendance.') + '</div>';
           return;
         }
         const sh = d.assignedShift || {};
@@ -134,9 +177,10 @@
           '</div>';
         }).join('');
         body.innerHTML =
+          launcherStrip +
           '<div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;background:#eff6ff;border:1px solid #bfdbfe;padding:10px 14px;border-radius:12px;margin-bottom:12px;color:#1e3a8a;font-size:12.5px;">' +
             '<div><strong>Assigned Shift:</strong> ' + esc(sh.shiftName || '09:30 – 18:30') + ' (Break: ' + esc(sh.breakDurationMins || 45) + ' mins)</div>' +
-            '<div><strong>Verification:</strong> Live Selfie + Branch GPS Geofence</div>' +
+            '<div><strong>Verification:</strong> Live Selfie + Branch GPS (Branch Wi-Fi NOT mandatory)</div>' +
           '</div>' +
           '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px;">' +
             '<input type="file" id="smyk1048SelfieIn" accept="image/*" capture="user" style="max-width:260px;font-size:12px;">' +

@@ -311,12 +311,20 @@
       } else if (tool === 'open_course') {
         var qCourse = String(args.query || '').trim();
         if (window.STATE) {
-          window.STATE.feeFilter = window.STATE.feeFilter || {};
-          window.STATE.feeFilter.q = qCourse;
+          window.STATE.feeFilter = Object.assign({}, window.STATE.feeFilter || {}, { q: qCourse, domain: 'ALL', batch: 'ALL' });
         }
         if (typeof window.navV700 === 'function') {
-          window.navV700('STUDENTS', 'FEES');
+          window.navV700('STUDENTS', 'COURSES_FEES');
           executed = true;
+          setTimeout(function () {
+            try {
+              var inp = document.querySelector('#smyk700StudentBody input[type="search"], #smyk700StudentBody input[placeholder*="course" i], #smyk700StudentBody input[placeholder*="Search" i]');
+              if (inp && qCourse) {
+                inp.value = qCourse;
+                inp.dispatchEvent(new Event('input', { bubbles: true }));
+              }
+            } catch (_eCIn) {}
+          }, 120);
         }
       } else if (tool === 'bansuri_spotlight') {
         executed = runBansuriSpotlightV12121(args.selector, args.label);
@@ -345,64 +353,75 @@
     var eidMatch = q.match(/\b(\d{4}\s*-\s*\d{4,6})\b/);
     var enrolmentId = eidMatch ? eidMatch[1].replace(/\s+/g, '') : '';
 
-    // Strict client-side privacy guard mirroring server
+    // Strict client-side privacy guard mirroring server (v12.1.27: zero repeated "Radhe Radhe" in Q&A replies!)
     if (!ctx.isRealCmdNotViewAs && /\b(salary|salaries|ctc|payroll|net\s*worth|roi\s*matrix|staff\s*roi|increment|hike|common\s*cost|dual[\s-]*layer\s*p&l|how\s*many\s*(?:branch|branches|center|centers|hub|hubs)|kitni\s*branch|kitne\s*center|brand[\s-]*owned|arpita|joint\s*venture|\bjv\b)\b/i.test(low)) {
       return {
         blockedByPrivacyFirewall: true,
         tool: null,
         args: null,
         intent: 'PRIVACY_FIREWALL_BLOCKED',
-        reply: 'Radhe Radhe! Ye details sirf authorized leadership ke liye restricted hain. Main aapke center ke leads, admissions, due fees, certificates ya tasks mein turant madad kar sakta hoon!'
+        reply: 'Ye details sirf authorized leadership ke liye restricted hain. Main aapke center ke leads, admissions, due fees, certificates ya tasks mein turant madad kar sakta hoon!'
       };
     }
 
     if (/\b(new\s*admission|naya\s*admission|admission\s*form|admit\s*student|student\s*admission)\b/i.test(low)) {
-      return { tool: 'open_form', args: { formId: 'NEW_ADMISSION', enrolmentId: enrolmentId }, intent: 'DIRECT_OPEN_FORM', reply: 'Radhe Radhe! New Student Admission form turant khol diya hai!' };
+      return { tool: 'open_form', args: { formId: 'NEW_ADMISSION', enrolmentId: enrolmentId }, intent: 'DIRECT_OPEN_FORM', reply: 'New Student Admission form turant khol diya hai!' };
     }
     if (/\b(due\s*fee|due\s*receipt|installment\s*receipt|due\s*form|bakaya\s*fee|fee\s*receipt\s*form)\b/i.test(low) && !/\b(how\s*much|kitna|kitni|total\s*due|list|report)\b/i.test(low)) {
-      return { tool: 'open_form', args: { formId: 'DUE_RECEIPT', enrolmentId: enrolmentId }, intent: 'DIRECT_OPEN_FORM', reply: 'Radhe Radhe! Due Fee Receipt form turant khol diya hai!' };
+      return { tool: 'open_form', args: { formId: 'DUE_RECEIPT', enrolmentId: enrolmentId }, intent: 'DIRECT_OPEN_FORM', reply: 'Due Fee Receipt form turant khol diya hai!' };
     }
     if (/\b(cash\s*settlement|cash\s*deposit\s*form|note\s*counter)\b/i.test(low)) {
-      return { tool: 'open_form', args: { formId: 'CASH_SETTLEMENT', enrolmentId: '' }, intent: 'DIRECT_OPEN_FORM', reply: 'Radhe Radhe! Cash Settlement form khol diya hai!' };
+      return { tool: 'open_form', args: { formId: 'CASH_SETTLEMENT', enrolmentId: '' }, intent: 'DIRECT_OPEN_FORM', reply: 'Cash Settlement form khol diya hai!' };
     }
     if (/\b(center\s*expense|expense\s*form|expense\s*voucher|kharcha\s*form)\b/i.test(low)) {
-      return { tool: 'open_form', args: { formId: 'CENTER_EXPENSE', enrolmentId: '' }, intent: 'DIRECT_OPEN_FORM', reply: 'Radhe Radhe! Center Expense form khol diya hai!' };
+      return { tool: 'open_form', args: { formId: 'CENTER_EXPENSE', enrolmentId: '' }, intent: 'DIRECT_OPEN_FORM', reply: 'Center Expense form khol diya hai!' };
     }
     if (/\b(brand\s*exam|govt\s*exam|nsdc\s*form|rkcl\s*form)\b/i.test(low)) {
-      return { tool: 'open_form', args: { formId: 'BRAND_GOVT_EXAM', enrolmentId: enrolmentId }, intent: 'DIRECT_OPEN_FORM', reply: 'Radhe Radhe! Brand & Govt Exam form khol diya hai!' };
+      return { tool: 'open_form', args: { formId: 'BRAND_GOVT_EXAM', enrolmentId: enrolmentId }, intent: 'DIRECT_OPEN_FORM', reply: 'Brand & Govt Exam form khol diya hai!' };
     }
     if (/\b(ccf\s*form|certificate\s*form|apply\s*certificate)\b/i.test(low)) {
-      return { tool: 'open_form', args: { formId: 'CERTIFICATE_CCF', enrolmentId: enrolmentId }, intent: 'DIRECT_OPEN_FORM', reply: 'Radhe Radhe! Certificate & CCF form khol diya hai!' };
+      return { tool: 'open_form', args: { formId: 'CERTIFICATE_CCF', enrolmentId: enrolmentId }, intent: 'DIRECT_OPEN_FORM', reply: 'Certificate & CCF form khol diya hai!' };
     }
     if (/\b(leave\s*form|chhutti|apply\s*leave|staff\s*leave)\b/i.test(low)) {
-      return { tool: 'open_form', args: { formId: 'STAFF_LEAVE', enrolmentId: '' }, intent: 'DIRECT_OPEN_FORM', reply: 'Radhe Radhe! Staff Leave form khol diya hai!' };
+      return { tool: 'open_form', args: { formId: 'STAFF_LEAVE', enrolmentId: '' }, intent: 'DIRECT_OPEN_FORM', reply: 'Staff Leave form khol diya hai!' };
     }
     if (/\b(all\s*forms|sab\s*forms|forms\s*tab|forms\s*khol[a-z]*)\b/i.test(low)) {
-      return { tool: 'navigate_tab', args: { tab: 'STUDENTS', subTab: 'ALL_FORMS', label: 'All Operational Forms' }, intent: 'DIRECT_NAVIGATE_TAB', reply: 'Radhe Radhe! All Operational Forms studio khol diya hai!' };
+      return { tool: 'navigate_tab', args: { tab: 'STUDENTS', subTab: 'ALL_FORMS', label: 'All Operational Forms' }, intent: 'DIRECT_NAVIGATE_TAB', reply: 'All Operational Forms studio khol diya hai!' };
     }
-    var cm = q.match(/\b(python|tally|data\s*science|data\s*analytics|autocad|rs-?cit|mern|react|java|excel|digital\s*marketing|graphic\s*design|sap|power\s*bi|spoken\s*english|dca|pgdca)\b.*\b(course|fees?|syllabus|brochure|khol[a-z]*|dikha[a-z]*|open|show)\b/i)
-      || q.match(/\b(open|show|search|khol[a-z]*|dikha[a-z]*)\b.*\b(python|tally|data\s*science|data\s*analytics|autocad|rs-?cit|mern|react|java|excel|digital\s*marketing|graphic\s*design|sap|power\s*bi|spoken\s*english)\b/i);
-    if (cm) {
-      var picked = (cm[1] && !/^(open|show|search|khol[a-z]*|dikha[a-z]*)$/i.test(cm[1])) ? cm[1] : cm[2];
-      return { tool: 'open_course', args: { query: String(picked || '').trim() }, intent: 'DIRECT_OPEN_COURSE', reply: 'Radhe Radhe! Courses & Fees mein "' + String(picked || '').trim() + '" khol diya hai!' };
+    // v12.1.27: Accurate course entity extraction (longest-first; "Digital Marketing course" -> "Digital Marketing", never Tally!)
+    var priorityCourses = [
+      'Digital Marketing', 'Data Science', 'Data Analytics', 'Full Stack', 'MERN Stack',
+      'Graphic Design', 'Video Editing', 'Interior Design', 'Web Designing', 'Web Development',
+      'Cyber Security', 'Ethical Hacking', 'Cloud Computing', 'Machine Learning', 'Artificial Intelligence',
+      'Spoken English', 'Business Analytics', 'Software Testing', 'TallyPrime', 'Tally',
+      'AutoCAD', 'SolidWorks', 'Revit', 'Power BI', 'Tableau', 'Python', 'Java', 'React',
+      'SAP', 'AWS', 'Azure', 'DevOps', 'RS-CIT', 'PGDCA', 'DCA', 'CCC', 'O-Level', 'ADFA', 'ADCA',
+      'UI/UX', 'Photoshop', 'Illustrator', 'CorelDraw', 'Excel', 'MS Office', 'C++'
+    ];
+    for (var pci = 0; pci < priorityCourses.length; pci++) {
+      var pc = priorityCourses[pci];
+      var pcRe = new RegExp('(^|[^a-z0-9])' + pc.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+') + '([^a-z0-9]|$)', 'i');
+      if (pcRe.test(q) && !enrolmentId) {
+        return { tool: 'open_course', args: { query: pc, domain: 'ALL' }, intent: 'DIRECT_OPEN_COURSE', reply: 'Courses & Fees mein "' + pc + '" filter karke khol diya hai!' };
+      }
     }
     if (/\b(leads?|pipeline|hot\s*queue|follow[\s-]*ups?)\b/i.test(low) && /\b(khol[a-z]*|dikha[a-z]*|open|show|go\s*to|le\s*chal[a-z]*|tab|page)\b/i.test(low)) {
-      return { tool: 'navigate_tab', args: { tab: 'LEADS', subTab: 'QUEUE', label: 'Leads Pipeline' }, intent: 'DIRECT_NAVIGATE_TAB', reply: 'Radhe Radhe! Leads workspace khol diya hai!' };
+      return { tool: 'navigate_tab', args: { tab: 'LEADS', subTab: 'QUEUE', label: 'Leads Pipeline' }, intent: 'DIRECT_NAVIGATE_TAB', reply: 'Leads workspace khol diya hai!' };
     }
     if (/\b(certificates?|certs?)\b/i.test(low) && /\b(khol[a-z]*|dikha[a-z]*|open|show|go\s*to|le\s*chal[a-z]*|tab|queue)\b/i.test(low) && !enrolmentId) {
-      return { tool: 'navigate_tab', args: { tab: 'STUDENTS', subTab: 'CERTIFICATES', label: 'Certificates' }, intent: 'DIRECT_NAVIGATE_TAB', reply: 'Radhe Radhe! Certificates workspace khol diya hai!' };
+      return { tool: 'navigate_tab', args: { tab: 'STUDENTS', subTab: 'CERTIFICATES', label: 'Certificates' }, intent: 'DIRECT_NAVIGATE_TAB', reply: 'Certificates workspace khol diya hai!' };
     }
     if (/\b(franchise|b2b\s*leads?)\b/i.test(low) && /\b(khol[a-z]*|dikha[a-z]*|open|show|go\s*to|le\s*chal[a-z]*|tab)\b/i.test(low)) {
-      return { tool: 'navigate_tab', args: { tab: 'FRANCHISE', subTab: 'FRANCHISE_LEADS_CRM', label: 'Franchise' }, intent: 'DIRECT_NAVIGATE_TAB', reply: 'Radhe Radhe! Franchise workspace khol diya hai!' };
+      return { tool: 'navigate_tab', args: { tab: 'FRANCHISE', subTab: 'FRANCHISE_LEADS_CRM', label: 'Franchise' }, intent: 'DIRECT_NAVIGATE_TAB', reply: 'Franchise workspace khol diya hai!' };
     }
     if (/\b(student\s*360|students?\s*tab|admissions?\s*&?\s*batches)\b/i.test(low) && /\b(khol[a-z]*|dikha[a-z]*|open|show|go\s*to|le\s*chal[a-z]*|tab|page)\b/i.test(low)) {
-      return { tool: 'navigate_tab', args: { tab: 'STUDENTS', subTab: 'DIRECTORY', label: 'Student 360°' }, intent: 'DIRECT_NAVIGATE_TAB', reply: 'Radhe Radhe! Student 360° khol diya hai!' };
+      return { tool: 'navigate_tab', args: { tab: 'STUDENTS', subTab: 'DIRECTORY', label: 'Student 360°' }, intent: 'DIRECT_NAVIGATE_TAB', reply: 'Student 360° khol diya hai!' };
     }
     if (/\b(courses?\s*&?\s*fees?|course\s*catalog|fee\s*structure)\b/i.test(low) && /\b(khol[a-z]*|dikha[a-z]*|open|show|go\s*to|le\s*chal[a-z]*|tab)\b/i.test(low)) {
-      return { tool: 'navigate_tab', args: { tab: 'STUDENTS', subTab: 'FEES', label: 'Courses & Fees' }, intent: 'DIRECT_NAVIGATE_TAB', reply: 'Radhe Radhe! Courses & Fees catalog khol diya hai!' };
+      return { tool: 'navigate_tab', args: { tab: 'STUDENTS', subTab: 'COURSES_FEES', label: 'Courses & Fees' }, intent: 'DIRECT_NAVIGATE_TAB', reply: 'Courses & Fees catalog khol diya hai!' };
     }
     if (/\b(bansuri|flute\s*bar|green\s*bar|benchmark\s*bar|mor\s*pankh)\b/i.test(low) && /\b(spotlight|highlight|kaha[a-z]*|where|dikha[a-z]*|show)\b/i.test(low)) {
-      return { tool: 'bansuri_spotlight', args: { selector: '#smyk12118GreenBenchmarkBar', label: 'Bansuri 7-Day Pace' }, intent: 'DIRECT_SPOTLIGHT', reply: 'Radhe Radhe! Upar Bansuri Flute bar par spotlight laga diya hai!' };
+      return { tool: 'bansuri_spotlight', args: { selector: '#smyk12118GreenBenchmarkBar', label: 'Bansuri 7-Day Pace' }, intent: 'DIRECT_SPOTLIGHT', reply: 'Upar Bansuri Flute bar par spotlight laga diya hai!' };
     }
     return null;
   }

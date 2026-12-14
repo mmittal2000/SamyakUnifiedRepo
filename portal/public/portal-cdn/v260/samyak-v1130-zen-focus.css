@@ -134,11 +134,13 @@ html[data-theme="eyecare"], html[data-theme="eyecare"] body {
   color: var(--text-primary) !important;
 }
 
-/* Subtle Watermarking (0.035–0.05 range, strictly <= 0.06 for 12-hour eye comfort) */
+/* v12.1.27 P0: Permanently disable diagonal screen watermark overlay across all screens, drawers & modals */
 #smyk1062ForensicWatermark,
-.watermark,
 [data-smyk-watermark="1"] {
-  opacity: 0.04 !important;
+  display: none !important;
+  visibility: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
 }
 
 /* High-Contrast Data Visibility: Crisp #E2DFD9 Borders, Zebra Rows, Sticky Headers, Tabular Numerals */

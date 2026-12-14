@@ -388,7 +388,7 @@ const UNIFIED_HELP_KB_29_V1049 = [
   { ruleId: 'HELP_MOD_07', category: 'Module Guides', title: 'Placement Drives, Offer Letter Vault & Career Launchpad', roles: ['ALL'], keywords: 'placements, jobs, offer letter, interview', steps: ['Match eligible final-month students to active hiring drives and archive verified offer letters.'], jumpTab: 'STUDENTS' },
   { ruleId: 'HELP_MOD_08', category: 'Module Guides', title: 'Partner 360, Partners Directory & Partner Support Tickets', roles: ['FRANCHISE', 'PARTNER', 'CMD', 'SUBADMIN'], keywords: 'partner 360, partner support, royalty, partners directory', steps: ['Partners raise & track support tickets directly; Girish & Priyanka manage Partners Directory & SLA resolutions.'], jumpTab: 'FRANCHISE' },
   { ruleId: 'HELP_MOD_09', category: 'Module Guides', title: 'Accounts Audit, Saturday HISAB & Locked Hisab Kitab Custodians', roles: ['ACCOUNTS', 'AUDIT', 'CMD', 'SUBADMIN'], keywords: 'hisab, cash in hand, custodian, cash settlement, saturday hisab', steps: ['34 Brand-Owned branch Cash in Hand equals Saturday HISAB to the exact Rupee.', 'Custodians file outflows via "HO Expenses / Custodians Settlement Form" (view-only last 30 days, zero negative balance).'], jumpTab: 'ACCOUNTS' },
-  { ruleId: 'HELP_MOD_10', category: 'Module Guides', title: 'Samyak Pulse Selfie + GPS Geofence Attendance, Calendar & Shifts', roles: ['ALL'], keywords: 'pulse, selfie punch, gps geofence, shift, attendance calendar', steps: ['Capture live selfie inside branch geofence to Punch In/Out; view full monthly attendance calendar & assigned shift anytime.'], jumpTab: 'HR' },
+  { ruleId: 'HELP_MOD_10', category: 'Module Guides', title: 'Samyak Pulse — Step-by-Step How-To Guide (Punch, Kiosk & HR Admin Desk)', roles: ['ALL'], keywords: 'pulse, samyak pulse, selfie punch, gps geofence, shift, attendance calendar, form=punch, form=kiosk, form=punch_admin, rakesh, dec-26 payroll', steps: ['1. Staff Daily Punch-In / Punch-Out (/?form=punch) — capture live selfie + GPS; Branch Wi-Fi is NOT mandatory (works on 4G/5G mobile data).', '2. Branch Reception Kiosk Mode (/?form=kiosk) — enter Employee Code (e.g. SMYK00288) or last-4 mobile passcode.', '3. HR Pulse Admin Desk (/?form=punch_admin) — inspect live daily branch attendance summary, approve Missing-Out Regularizations in 1 click, and trigger manual sync to Dec-26 Payroll.', '4. Slot-Aware Multi-Branch & Troubleshooting — multi-branch/visiting staff punch per slot; if GPS drifts indoors, refresh outside basement or use Kiosk mode.'], jumpTab: 'HR' },
   { ruleId: 'HELP_MOD_11', category: 'Module Guides', title: 'Smart Hiring Gate, Candidate Archive Master & Trainer Onboarding', roles: ['HR', 'HIRING', 'CMD', 'SUBADMIN'], keywords: 'smart hiring, onboarding, mandatory branch', steps: ['Select explicit mandatory branch on Staff Onboarding (no blank/default branch) and review Pending Onboarding tab.'], jumpTab: 'HR' },
   { ruleId: 'HELP_MOD_12', category: 'Module Guides', title: 'Books, Hardware Inventory & Central Godown Tickets', roles: ['ALL'], keywords: 'books, inventory, godown, asset ticket', steps: ['Log branch book/hardware requests and verify dispatch receipts on arrival.'], jumpTab: 'HOME' },
   { ruleId: 'HELP_MOD_13', category: 'Module Guides', title: 'Unified Help Tab, Ask Buddy & 24-Day Fresher Mastery Track', roles: ['ALL'], keywords: '24 day flow, fresher, training, ask buddy, udaan', steps: ['Complete 1 guided day card daily from Day 1 to Day 24 and ask Buddy any question in plain English or Hinglish.'], jumpTab: 'HELP' },
@@ -1193,6 +1193,21 @@ function mountSamyakV1049Routes(app, deps = {}) {
       knowledgeBaseTotalTopicsCount: UNIFIED_HELP_KB_29_V1049.length,
       knowledgeBaseVisibleTopicsCount: roleFilteredKb.length,
       knowledgeBaseTopics: roleFilteredKb,
+      samyakPulseHowToGuideV12127: {
+        title: 'Samyak Pulse — Step-by-Step How-To Guide',
+        targetUser: 'Rakesh Kumar Bairwa (rklodi95@gmail.com / hr@samyakinfotech.com, SMYK00288) & Eligible HR / Internal Staff',
+        launchers: [
+          { label: 'Staff Daily Punch-In / Punch-Out', url: '/?form=punch', note: 'Branch Wi-Fi is NOT mandatory — works over 4G/5G mobile data with GPS + Selfie.' },
+          { label: 'Branch Reception Kiosk Mode', url: '/?form=kiosk', note: 'Shared reception tablet/PC using Employee Code (SMYK00288) or last-4 mobile passcode.' },
+          { label: 'HR Pulse Admin Desk', url: '/?form=punch_admin', note: 'Live daily branch attendance summary, 1-click Missing-Out Regularization approval & manual payroll sync trigger to Dec-26 Payroll.' }
+        ],
+        steps: [
+          '1. Staff Daily Punch-In / Punch-Out (/?form=punch) — Branch Wi-Fi is NOT mandatory; allow browser GPS + camera once and tap Punch In / Punch Out.',
+          '2. Branch Reception Kiosk Mode (/?form=kiosk) — Enter Employee Code or last-4 mobile passcode for shared branch desk check-in.',
+          '3. Rakesh HR Pulse Admin Desk (/?form=punch_admin) — Review live daily branch attendance summary, click Approve on Missing-Out Regularizations, and click Sync to Dec-26 Payroll.',
+          '4. Slot-Aware Multi-Branch Rules & Troubleshooting — Multi-branch staff punch per slot; if GPS drifts indoors, tap Retry GPS or use Kiosk Mode.'
+        ]
+      },
       askBuddyQuickPrompts: [
         'How does Branch Cash in Hand match Saturday HISAB?',
         'Student paid via PayTM QR Code — what are the steps?',

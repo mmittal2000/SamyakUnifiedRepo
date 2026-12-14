@@ -285,15 +285,19 @@
     const edge = document.getElementById('smyk700RightEdgeDock');
     if (!edge) return;
 
+    // v12.1.27: Remove standalone Relax & Learn buttons from Right-Edge Dock (both live inside Ask Kanha Ji!)
+    edge.querySelectorAll('#smyk713EdgeCareBtn, [data-edge-btn="RELAX_2M"], [data-edge-btn="SHADOW_MIC"]').forEach((el) => {
+      try { el.remove(); } catch (_eRm) {}
+    });
+
     const specs = [
       { sel: '[data-edge-btn="FILL_FORM"]', cls: 'edge700-btn primary', ico: '＋', lbl: 'Forms', icoStyle: 'color:#ffffff;font-weight:900;font-size:18px;' },
       { sel: '[data-edge-btn="LOG_ISSUE"]', cls: 'edge700-btn wish', ico: '📸', lbl: 'Issue' },
       { sel: '[data-edge-btn="SCREEN_HELP"]', cls: 'edge700-btn guide', ico: '❓', lbl: 'Help', onClick: () => (window.openContextVoiceVideoGuideV900 ? window.openContextVoiceVideoGuideV900() : window.openRightDrawerV710 && window.openRightDrawerV710('GUIDE')) },
       { sel: '[data-edge-btn="DAILY_CHECKLIST"]', cls: 'edge700-btn', ico: '✅', lbl: 'Tasks', onClick: () => window.navV700 && window.navV700('TASKS') },
-      { sel: '[data-edge-btn="COURSE_FEE"]', cls: 'edge700-btn', ico: '📚', lbl: 'Courses' },
-      { sel: '#smyk713EdgeCareBtn, [data-edge-btn="RELAX_2M"]', cls: 'edge700-btn', ico: '🌿', lbl: 'Relax', onClick: () => (window.openUnifiedEnergyLearnAiHubV900 ? window.openUnifiedEnergyLearnAiHubV900() : null) },
-      { sel: '#smyk900EdgeSalesBtn', cls: 'edge700-btn', ico: '🎯', lbl: 'Sales', onClick: () => window.openSalesAcademyAndRoleplayV900 && window.openSalesAcademyAndRoleplayV900() },
-      { sel: '[data-edge-btn="SHADOW_MIC"]', cls: 'edge700-btn', ico: '👂', lbl: 'Learn', onClick: () => window.openAmbientCounselorMicModalV910() }
+      { sel: '[data-edge-btn="COURSE_FEE"]', cls: 'edge700-btn', ico: '💰', lbl: 'Fees' },
+      { sel: '#smyk12127EdgeTalkingAgentBtn, [data-edge-btn="TALKING_AI_AGENT"]', cls: 'edge700-btn', ico: '🎙️', lbl: 'AI Agent', onClick: (ev) => window.openTalkingHumanAiAgentV12127 && window.openTalkingHumanAiAgentV12127(ev) },
+      { sel: '#smyk900EdgeSalesBtn', cls: 'edge700-btn', ico: '🎯', lbl: 'Sales', onClick: () => window.openSalesAcademyAndRoleplayV900 && window.openSalesAcademyAndRoleplayV900() }
     ];
 
     specs.forEach((sp) => {
@@ -305,7 +309,7 @@
         btn.innerHTML = `<span class="edge732-ico" style="${sp.icoStyle || ''}">${sp.ico}</span><span class="lbl">${esc(sp.lbl)}</span>`;
       }
       if (sp.onClick) {
-        btn.onclick = (e) => { e.preventDefault(); e.stopPropagation(); sp.onClick(); };
+        btn.onclick = (e) => { e.preventDefault(); e.stopPropagation(); sp.onClick(e); };
       }
     });
   }

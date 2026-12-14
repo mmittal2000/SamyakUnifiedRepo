@@ -12913,6 +12913,41 @@ function RUN_UNIFIED_V334_PORTAL_V1052_AND_NIGHTLY_SUMMARY(optDryRun) {
     portalIssuesWriteBack: writeBackPortalIssuesDeployedV334(optDryRun)
   };
 }
+function syncStudentSheetDashHqWorkVolumeFromPgV12127(optDryRun) {
+  var dry = Boolean(optDryRun);
+  var url = 'https://portal.samyakinfotech.com/api/v12127/dash/hq-work-volume';
+  var payload = null;
+  if (typeof UrlFetchApp !== 'undefined' && UrlFetchApp && typeof UrlFetchApp.fetch === 'function') {
+    try {
+      var resp = UrlFetchApp.fetch(url, { muteHttpExceptions: true, headers: { 'Accept': 'application/json' } });
+      if (resp && resp.getResponseCode() === 200) {
+        payload = JSON.parse(resp.getContentText() || '{}');
+      }
+    } catch (_eFetch) {}
+  }
+  if (!payload || !payload.ok) {
+    return { ok: false, source: 'CLOUD_RUN_POSTGRESQL', error: 'Unable to fetch /api/v12127/dash/hq-work-volume' };
+  }
+  if (!dry && typeof SpreadsheetApp !== 'undefined' && SpreadsheetApp) {
+    try {
+      var ss = SpreadsheetApp.openById('1Y2h6z9N8v4B6w5Z3k2L1m0N9p8Q7r6S5t4U3v2W1x0Y');
+      var dash = ss && ss.getSheetByName('Dash');
+      if (dash) {
+        var rows = [
+          ['HQ Team Work Volume (Cloud Run PG Live Counts — Retired _Log Replaced)', payload.computedAtIst || ''],
+          ['Admissions (PG)', Number(payload.admissionsCount || 0)],
+          ['Fee Receipts (PG)', Number(payload.feeReceiptsCount || 0)],
+          ['Portal Tasks (PG)', Number(payload.tasksCount || 0)],
+          ['Corrections Queue (PG)', Number(payload.correctionsCount || 0)],
+          ['Audit Events (PG)', Number(payload.auditEventsCount || 0)]
+        ];
+        dash.getRange(15, 1, rows.length, 2).setValues(rows);
+      }
+    } catch (_eDash) {}
+  }
+  return { ok: true, dryRun: dry, source: 'CLOUD_RUN_POSTGRESQL', retiredGasLogReplaced: true, counts: payload };
+}
+
 function RUN_V334_NOW() {
   return RUN_UNIFIED_V334_PORTAL_V1052_AND_NIGHTLY_SUMMARY(false);
 }

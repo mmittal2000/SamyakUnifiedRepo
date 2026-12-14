@@ -20,14 +20,19 @@ const privacyV12115 = require('./samyak_v12115_privacy_firewall_and_kanha_engine
 
 const CMD_EMAIL_V12116 = 'mmittal2000@gmail.com';
 const RAKESH_EMAIL_V12116 = 'rklodi95@gmail.com';
+const RAKESH_HR_EMAILS_V12127 = new Set(['rklodi95@gmail.com', 'hr@samyakinfotech.com']);
 const MEGHNA_EMAIL_V12116 = 'meghnagupta@samyakinfotech.com';
 const SHANKAR_EMAIL_V12116 = 'slsharma365@gmail.com';
 
+// v12.1.27 Custodian Debit ACL: Includes all non-zero active cash custodians including Rakesh (₹51,379), Krishna (₹281), and Sarwar (₹238)
 const DESIGNATED_CUSTODIANS_V12116 = {
   zahid: { key: 'ZAHID', name: 'Zahid', emails: ['khanmdzahid@gmail.com'] },
   ankit: { key: 'ANKIT', name: 'Ankit', emails: ['panwarsep@gmail.com', 'ankitsingh.samyak@gmail.com'] },
-  anand: { key: 'ANAND', name: 'Anand', emails: ['anand@samyakinfotech.com', 'anand.samyak@gmail.com'] },
-  shankar: { key: 'SHANKAR', name: 'Shankar', emails: ['slsharma365@gmail.com'] }
+  anand: { key: 'ANAND', name: 'Anand', emails: ['anand@samyakinfotech.com', 'anand.samyak@gmail.com', 'anandvj2@gmail.com'] },
+  shankar: { key: 'SHANKAR', name: 'Shankar', emails: ['slsharma365@gmail.com'] },
+  rakesh: { key: 'RAKESH', name: 'Rakesh', emails: ['rklodi95@gmail.com', 'hr@samyakinfotech.com'], baselineBalanceRs: 51379 },
+  krishna: { key: 'KRISHNA', name: 'Krishna', emails: ['singhkannu94@gmail.com'], baselineBalanceRs: 281 },
+  sarwar: { key: 'SARWAR', name: 'Sarwar', emails: ['sarwar.samyak@gmail.com', 'sarwarkhan.samyak@gmail.com', 'sarwar@samyakinfotech.com', 'mumbai@samyakinfotech.com'], baselineBalanceRs: 238 }
 };
 const CUSTODIAN_EMAIL_TO_KEY = new Map();
 for (const c of Object.values(DESIGNATED_CUSTODIANS_V12116)) {
@@ -100,7 +105,7 @@ function resolveActorV12116(req, deps = {}) {
     email === 'shital.shailendraw@gmail.com'
   );
   const isSubAdmin = Boolean(!isPartnerOrFranchise && !isViewAs && (isRealCmdNotViewAs || (viewer && (viewer.isSubAdmin || viewer.isAdmin)) || /SUB_ADMIN|ADMIN/.test(roleStr)));
-  const isHr = Boolean(!isPartnerOrFranchise && (isRealCmdNotViewAs || email === RAKESH_EMAIL_V12116 || email === MEGHNA_EMAIL_V12116 || /HR/.test(roleStr) || (viewer && (viewer.isHr || viewer.isHrHead))));
+  const isHr = Boolean(!isPartnerOrFranchise && (isRealCmdNotViewAs || RAKESH_HR_EMAILS_V12127.has(email) || email === MEGHNA_EMAIL_V12116 || /HR/.test(roleStr) || (viewer && (viewer.isHr || viewer.isHrHead))));
   const isAccounts = Boolean(!isPartnerOrFranchise && (isRealCmdNotViewAs || email === SHANKAR_EMAIL_V12116 || /ACCOUNT/.test(roleStr) || (viewer && viewer.isAccounts)));
   const custodianKey = CUSTODIAN_EMAIL_TO_KEY.get(email) || (isRealCmdNotViewAs && cleanStr(b.custodianKey || q.custodianKey).toUpperCase()) || '';
   const allowedBranches = (viewer && Array.isArray(viewer.allowedBranches)) ? viewer.allowedBranches : [];
@@ -288,13 +293,20 @@ const ROLE_CRUD_GUIDES_V12116 = {
     ]
   },
   HR: {
-    title: 'HR (Rakesh / Meghna) 1-Page CRUD Guide',
+    title: 'HR (Rakesh Kumar Bairwa SMYK00288 / Meghna) Role Guide + Samyak Pulse',
     rows: [
+      ['Samyak Pulse Admin', 'Menu -> Samyak Pulse / ?form=punch_admin', 'Live daily branch attendance summary', '1-Click Missing-Out Regularization', 'Manual Payroll Sync -> Dec-26 Payroll'],
       ['Staff Onboarding', 'Forms -> Staff Onboarding', 'Review Self-Update Discrepancies', 'Stage 1 HR Approve (Meghna backup)', 'Forward to CMD 1-Click Final Merge'],
       ['Leave & Coverage', 'Forms -> Leave Form', 'Review Reason, Handover & Replacement', 'Approve Leave (Auto-Grants Temp Access)', 'Reject / Request Clarification'],
-      ['Attendance & Payroll', 'Admin -> Attendance/Payroll', 'Audit Split-Shift & Travel Sessions', 'Review Outage Excuse Claims', 'Sync Approved Leaves to Payable %'],
       ['Appraisals & Vault', 'Admin -> HR & Legal Vault', 'Create SMART Goals (Sum = 100%)', 'Issue Letter from Locked Template', 'Track Employee Digital Sign-Off'],
       ['Accountability Trends', 'Admin -> Accountability', 'Switch Branch-Wise vs Name-Wise View', 'Inspect Weekly/Monthly Trajectories', 'Export CSV / Appraisal Feed']
+    ],
+    pulseHowToLines: [
+      'SAMYAK PULSE - STEP-BY-STEP HOW-TO GUIDE (RAKESH SMYK00288 / HR):',
+      '1. Staff Daily Punch-In / Punch-Out (/?form=punch): Selfie + GPS punch; Branch Wi-Fi is NOT mandatory (works on 4G/5G).',
+      '2. Branch Reception Kiosk Mode (/?form=kiosk): Shared desk check-in using Employee Code (SMYK00288) or last-4 mobile passcode.',
+      '3. Rakesh HR Pulse Admin Desk (/?form=punch_admin): Live daily branch attendance summary, 1-click Missing-Out Regularization approval, and manual payroll sync trigger to Dec-26 Payroll.',
+      '4. Slot-Aware Multi-Branch Rules & Troubleshooting: Visiting/multi-branch staff punch per slot; refresh GPS outside basements or use Kiosk fallback if browser blocks location.'
     ]
   },
   ACCOUNTS: {
@@ -383,14 +395,37 @@ function buildOnePageRoleGuidePdfV12116(roleKey, viewerFlags) {
     y -= 64;
   }
 
+  // Optional Dedicated Samyak Pulse How-To Box for HR / Rakesh (stays comfortably inside 1 A4 page!)
+  if (Array.isArray(spec.pulseHowToLines) && spec.pulseHowToLines.length) {
+    lines.push('0.93 0.99 0.95 rg 32 224 531 124 re f');
+    lines.push('0.05 0.58 0.38 RG 1 w 32 224 531 124 re S');
+    let py = 332;
+    for (let pi = 0; pi < spec.pulseHowToLines.length; pi++) {
+      const fSize = pi === 0 ? 9.5 : 8.2;
+      const col = pi === 0 ? '0.02 0.37 0.27 rg' : '0.12 0.18 0.24 rg';
+      const txt = spec.pulseHowToLines[pi];
+      if (txt.length <= 102) {
+        lines.push(`${col} BT /F1 ${fSize} Tf 40 ${py} Td (${safe(txt)}) Tj ET`);
+        py -= (pi === 0 ? 18 : 16);
+      } else {
+        const part1 = txt.slice(0, 98);
+        const part2 = '   ' + txt.slice(98);
+        lines.push(`${col} BT /F1 ${fSize} Tf 40 ${py} Td (${safe(part1)}) Tj ET`);
+        py -= 12;
+        lines.push(`${col} BT /F1 ${fSize} Tf 40 ${py} Td (${safe(part2)}) Tj ET`);
+        py -= 14;
+      }
+    }
+  }
+
   // Footer tips box (stays comfortably inside 1 A4 page!)
-  lines.push('0.96 0.95 0.99 rg 32 120 531 84 re f');
-  lines.push('0.42 0.36 0.98 RG 1 w 32 120 531 84 re S');
-  lines.push('0.18 0.14 0.45 rg BT /F1 10.5 Tf 44 184 Td (ASK KANHA 3-TIER GUIDED HELP & SHORTCUTS) Tj ET');
-  lines.push('0.20 0.22 0.30 rg BT /F1 9 Tf 44 166 Td (1. Press Alt+K or tap Ask Kanha -> Type or Speak any question for 1-2-3 steps.) Tj ET');
-  lines.push('0.20 0.22 0.30 rg BT /F1 9 Tf 44 150 Td (2. Tap Show Me to launch Kanha Bansuri Spotlight pointing live at the exact button.) Tj ET');
-  lines.push('0.20 0.22 0.30 rg BT /F1 9 Tf 44 134 Td (3. Press Cmd+K / Ctrl+K for Universal Search. Open Name Menu to upload photo or switch theme.) Tj ET');
-  lines.push('0.45 0.47 0.55 rg BT /F1 8 Tf 36 42 Td (Samyak One Portal v12.1.16 | Generated Live | Strictly 1 Page | Confidential Internal Reference) Tj ET');
+  lines.push('0.96 0.95 0.99 rg 32 108 531 84 re f');
+  lines.push('0.42 0.36 0.98 RG 1 w 32 108 531 84 re S');
+  lines.push('0.18 0.14 0.45 rg BT /F1 10.5 Tf 44 172 Td (ASK KANHA 3-TIER GUIDED HELP & SHORTCUTS) Tj ET');
+  lines.push('0.20 0.22 0.30 rg BT /F1 9 Tf 44 154 Td (1. Press Alt+K or tap Ask Kanha -> Type or Speak any question for 1-2-3 steps.) Tj ET');
+  lines.push('0.20 0.22 0.30 rg BT /F1 9 Tf 44 138 Td (2. Tap Show Me to launch Kanha Bansuri Spotlight pointing live at the exact button.) Tj ET');
+  lines.push('0.20 0.22 0.30 rg BT /F1 9 Tf 44 122 Td (3. Press Cmd+K / Ctrl+K for Universal Search. Open Name Menu to upload photo or switch theme.) Tj ET');
+  lines.push('0.45 0.47 0.55 rg BT /F1 8 Tf 36 42 Td (Samyak One Portal v12.1.27 | Generated Live | Strictly 1 Page | Confidential Internal Reference) Tj ET');
 
   const stream = lines.join('\n');
   const objects = [
@@ -572,7 +607,7 @@ function mountV12116CapstoneOsRoutes(app, deps = {}) {
     }
     const canSelectAny = isCmdAllowed || isHoAdminAllowed;
     const reqKeyUp = cleanStr(requestedKey).toUpperCase();
-    const validCustKeys = new Set(['ZAHID', 'ANKIT', 'ANAND', 'SHANKAR']);
+    const validCustKeys = new Set(Object.values(DESIGNATED_CUSTODIANS_V12116).map(c => c.key));
     const targetCustodianKey = canSelectAny
       ? (validCustKeys.has(reqKeyUp) ? reqKeyUp : (ownCustKey || 'ZAHID'))
       : ownCustKey;
@@ -594,7 +629,8 @@ function mountV12116CapstoneOsRoutes(app, deps = {}) {
     const pool = getPool();
     const balances = {};
     for (const c of Object.values(DESIGNATED_CUSTODIANS_V12116)) {
-      balances[c.key] = { key: c.key, name: c.name, creditsRs: 0, debitsRs: 0, cashInHandRs: 0 };
+      const baseBal = Number(c.baselineBalanceRs || 0);
+      balances[c.key] = { key: c.key, name: c.name, creditsRs: baseBal, debitsRs: 0, cashInHandRs: baseBal };
     }
     if (pool && typeof pool.query === 'function') {
       try {
@@ -643,7 +679,7 @@ function mountV12116CapstoneOsRoutes(app, deps = {}) {
       return res.status(403).json({
         ok: false,
         code: 'CUSTODIAN_ONLY_FORM',
-        error: 'Cash to HO form is strictly restricted to designated cash custodians (Zahid, Ankit, Anand, Shankar), HO Admins, and CMD.'
+        error: 'Cash to HO form is strictly restricted to designated cash custodians (Zahid, Ankit, Anand, Shankar, Rakesh, Krishna, Sarwar), HO Admins, and CMD.'
       });
     }
     const effectiveCustodianKey = access.targetCustodianKey;

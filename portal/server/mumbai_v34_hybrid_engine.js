@@ -3463,6 +3463,15 @@ input,select,textarea{width:100%;box-sizing:border-box;padding:10px 12px;border:
     if (isCcfFeedbackQuery(q)) {
       return renderNativeCcfHtml(req, res);
     }
+    const pulseFormQ = String(q.form || '').trim().toLowerCase();
+    if (pulseFormQ === 'punch' || pulseFormQ === 'kiosk' || pulseFormQ === 'punch_admin') {
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-store');
+      const modeTitle = pulseFormQ === 'punch_admin'
+        ? 'Samyak Pulse — HR Pulse Admin Desk (Rakesh / HR)'
+        : (pulseFormQ === 'kiosk' ? 'Samyak Pulse — Branch Reception Kiosk Mode' : 'Samyak Pulse — Staff Daily Punch-In / Punch-Out');
+      return res.status(200).send(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escHtmlSafe(modeTitle)}</title><style>body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:#f8fafc;color:#0f172a;padding:18px;} .wrap{max-width:1060px;margin:0 auto;} .hdr{background:linear-gradient(135deg,#059669,#0f766e);color:#fff;padding:18px 20px;border-radius:16px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;} .nav a{display:inline-block;padding:7px 12px;border-radius:999px;background:rgba(255,255,255,0.18);color:#fff;text-decoration:none;font-weight:800;font-size:12px;margin-left:6px;} .nav a.active{background:#fff;color:#065f46;} .card{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:16px;margin-bottom:14px;box-shadow:0 4px 14px rgba(15,23,42,0.05);} .note{background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46;border-radius:10px;padding:10px 12px;font-size:13px;font-weight:700;margin-bottom:14px;}</style></head><body data-samyak-pulse-mode="${escHtmlSafe(pulseFormQ)}"><div class="wrap"><div class="hdr"><div><div style="font-size:19px;font-weight:900;">📍 ${escHtmlSafe(modeTitle)}</div><div style="font-size:12px;opacity:.92;margin-top:3px;">Samyak One Portal v12.1.27 · Live Cloud Run Attendance, Kiosk &amp; Payroll Sync</div></div><div class="nav"><a href="/?form=punch" class="${pulseFormQ === 'punch' ? 'active' : ''}">Daily Punch</a><a href="/?form=kiosk" class="${pulseFormQ === 'kiosk' ? 'active' : ''}">Reception Kiosk</a><a href="/?form=punch_admin" class="${pulseFormQ === 'punch_admin' ? 'active' : ''}">HR Admin Desk</a><a href="/">← Portal Home</a></div></div><div class="note">${pulseFormQ === 'punch' ? '✅ Branch Wi-Fi is NOT mandatory — punch directly over 4G/5G mobile data using Live Selfie + GPS.' : (pulseFormQ === 'kiosk' ? '🖥️ Shared Branch Reception Kiosk Mode — sign in using Employee Code (e.g. SMYK00288) or last-4 mobile digits. Branch Wi-Fi is NOT mandatory.' : '🛡️ Rakesh HR Pulse Admin Desk — live daily branch attendance summary, inline edits (Old->New audit), 1-click Missing-Out Regularization approval, and Finalize Dec-26 Payroll.')}</div><div class="card"><div id="smyk12127PulseStandaloneHost" data-pulse-mode="${escHtmlSafe(pulseFormQ)}">Loading Samyak Pulse HRMS...</div></div></div><script src="/portal-cdn/v260/samyak-v12127-pulse-hrms-cockpit.js?v=12127"></script><script src="/portal-cdn/v260/samyak_presence_kiosk_v1095.js?v=12127"></script><script>window.addEventListener('DOMContentLoaded',function(){if(window.mountSamyakPulseCockpitV12127){window.mountSamyakPulseCockpitV12127('smyk12127PulseStandaloneHost',{initialTab:'${pulseFormQ === 'punch_admin' ? 'dashboard' : 'punch'}'});}});</script></body></html>`);
+    }
     if (!isInPortalDeepLinkQuery(q) && isStandaloneGasGetQuery(q)) {
       const qs = extractRawQueryString(req);
       return res.redirect(302, LIVE_GAS_EXEC_URL + (qs ? ('?' + qs) : ''));
@@ -3604,16 +3613,17 @@ ${HEAD_ANTI_FLICKER_V532}
 <meta name="samyak-v871-counselor-qr" content="/portal-cdn/v260/samyak-v871-counselor-razorpay-bo.js?v=9700&b=12123" />
 <meta name="samyak-v880-unified-bundle" content="/portal-cdn/v260/samyak-v880-unified-care-videos-sims.js?v=9700&b=9998" />
 <script defer src="/portal-cdn/v260/samyak-v860-accounting-nav-emi.js?v=9700&b=9998&r=10640"></script>
-<script defer src="/portal-cdn/v260/samyak_muse_companion_v1080.js?v=12126&r=12126"></script>
+<script defer src="/portal-cdn/v260/samyak_muse_companion_v1080.js?v=12127&r=12127"></script>
 <script defer src="/portal-cdn/v260/samyak-v1110-samyak-brain-ui.js?v=11100&b=12120a"></script>
 <script defer src="/portal-cdn/v260/samyak-v1200-joyful-os-cmdk-audit.js?v=12000&b=9998"></script>
 <script defer src="/portal-cdn/v260/samyak-v1211-cmd-personal-hub.js?v=12124&b=12124"></script>
 <script defer src="/portal-cdn/v260/samyak-v1210-risk-shield-telemetry.min.js?v=12100&b=9998"></script>
 <script defer src="/portal-cdn/v260/samyak-v1213-reliability-kits-tasks-bento.min.js?v=12180&b=9998"></script>
 <script defer src="/portal-cdn/v260/samyak-v1219-helpdesk-tickets.js?v=12125c&b=12125c"></script>
-<script defer src="/portal-cdn/v260/samyak-v12111-subtab-isolation-polish.js?v=12124&b=12124"></script>
-<script defer src="/portal-cdn/v260/samyak-v1214-mobile-app-camera-attendance.min.js?v=12123&b=12123"></script>
+<script defer src="/portal-cdn/v260/samyak-v12111-subtab-isolation-polish.js?v=12127&b=12127"></script>
+<script defer src="/portal-cdn/v260/samyak-v1214-mobile-app-camera-attendance.min.js?v=12127&b=12127"></script>
 <script defer src="/portal-cdn/v260/samyak-v1215-cert-forms-settlement-hisab.min.js?v=12150&b=9998"></script>
+<meta name="samyak-lazy-module" data-module="pulse-hrms" content="/portal-cdn/v260/samyak-v12127-pulse-hrms-cockpit.js?v=12127" />
 <meta name="samyak-lazy-module" data-module="franchise-b2b" content="/portal-cdn/v260/samyak-v854-franchise-meritto-b2b.js?v=12126&b=12126&z=12126" />
 <meta name="samyak-lazy-module" data-module="alumni" content="/portal-cdn/v260/samyak-v1180-alumni-placements-hub.js?v=12125c&b=12125c" />
 <meta name="samyak-lazy-module" data-module="voc" content="/portal-cdn/v260/samyak-v1190-student-voc-dashboard.js?v=11900&b=12122" />
@@ -3624,7 +3634,7 @@ ${HEAD_ANTI_FLICKER_V532}
 <meta name="samyak-lazy-module" data-module="academics" content="/portal-cdn/v260/samyak-v1090-academic-intelligence.js?v=10900&b=12118" />
 <meta name="samyak-lazy-module" data-module="pnl" content="/portal-cdn/v260/samyak-v1150-dual-pnl-coach.js?v=11360&b=12116" />
 <meta name="samyak-lazy-module" data-module="accountability" content="/portal-cdn/v260/samyak-v1170-accountability-trends.js?v=11360&b=12118" />
-<meta name="samyak-lazy-module" data-module="kanha-v2-live" content="/portal-cdn/v260/samyak-v12121-kanha-3d-live.js?v=12124d" />
+<meta name="samyak-lazy-module" data-module="kanha-v2-live" content="/portal-cdn/v260/samyak-v12121-kanha-3d-live.js?v=12127" />
 </body>
 </html>`;
 

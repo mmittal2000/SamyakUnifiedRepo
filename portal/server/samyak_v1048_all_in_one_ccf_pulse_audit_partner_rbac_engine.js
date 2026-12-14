@@ -962,12 +962,15 @@ function mountSamyakV1048Routes(app, deps = {}) {
     };
   }
 
-  // HR!R15 Strict RBAC: Samyak-Pulse is accessible ONLY to HR, Sub-Admin, and CMD!
+  // v12.1.27: Samyak-Pulse enabled for Rakesh Kumar Bairwa (rklodi95@gmail.com / hr@samyakinfotech.com, SMYK00288),
+  // HR, Sub-Admin, CMD, and all eligible Internal Staff roles (non-Partner).
   function isSamyakPulseAuthorizedV1057(viewer) {
     if (!viewer || !viewer.email || viewer.isPartner) return false;
+    const em = cleanLow(viewer.email);
+    if (em === 'rklodi95@gmail.com' || em === 'hr@samyakinfotech.com') return true;
     if (viewer.isCmd || viewer.isSubAdmin || viewer.isRakesh || viewer.isMonika || viewer.isMeghna) return true;
     const rLow = cleanLow(viewer.role || '');
-    if (/\b(hr|human[\s_-]*resource|hiring|sub[\s_-]*admin|superadmin|cmd)\b/.test(rLow)) return true;
+    if (/\b(hr|human[\s_-]*resource|hiring|sub[\s_-]*admin|superadmin|cmd|admin|accounts|audit|manager|head|counselor|counsellor|faculty|trainer|staff|coordinator|executive|operations|franchise[\s_-]*team)\b/.test(rLow)) return true;
     return false;
   }
 

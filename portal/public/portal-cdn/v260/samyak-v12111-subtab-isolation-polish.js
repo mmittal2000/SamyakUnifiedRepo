@@ -359,9 +359,9 @@
     const curSub = cleanStr((window.STATE && window.STATE.subTab && window.STATE.subTab.STUDENTS) || (window.STATE && window.STATE.studentSubTab) || 'DIRECTORY').toUpperCase();
     const activePill =
       (curSub === 'CASH_HISAB' || curSub === 'DUE_FEES' || curSub === 'FEES_RECEIPTS') ? feesTargetSub :
-      (curSub === 'ATTENDANCE_QA' || curSub === 'ACADEMICS' || curSub === 'ATTENDANCE' || curSub === 'BATCHES') ? 'ATTENDANCE_QA' :
+      (curSub === 'ATTENDANCE_QA' || curSub === 'ATTENDANCE' || curSub === 'BATCHES') ? 'ATTENDANCE_QA' :
       (curSub === 'CERTIFICATES' || curSub === 'PLACEMENTS') ? 'CERTIFICATES' :
-      (curSub === 'FEES' || curSub === 'COURSES_FEES' || curSub === 'ALUMNI' || curSub === 'SUBMITTED_FORMS' || curSub === 'CORRECTIONS') ? curSub :
+      (curSub === 'ACADEMIC_QA' || curSub === 'ACADEMICS' || curSub === 'FEES' || curSub === 'COURSES_FEES' || curSub === 'ALUMNI' || curSub === 'SUBMITTED_FORMS' || curSub === 'CORRECTIONS') ? curSub :
       'DIRECTORY';
 
     const pills = [
@@ -371,6 +371,7 @@
       { id: 'CERTIFICATES', label: '🏅 Certificates & Placements' }
     ];
     const moreItems = [
+      { id: 'ACADEMIC_QA', label: '🎓 Academic QA & Micro-Syllabus', onClick: () => window.navV700 && window.navV700('STUDENTS', 'ACADEMIC_QA') },
       { id: 'ALL_FORMS', label: '➕ All Operational Forms (14)', onClick: () => window.navV700 && window.navV700('STUDENTS', 'ALL_FORMS') },
       { id: 'COURSES_FEES', label: '📚 3D Courses & Fees Catalog', onClick: () => window.navV700 && window.navV700('STUDENTS', 'COURSES_FEES') },
       { id: 'SUBMITTED_FORMS', label: '📋 Submitted Forms (30d)', onClick: () => window.navV700 && window.navV700('STUDENTS', 'SUBMITTED_FORMS') },

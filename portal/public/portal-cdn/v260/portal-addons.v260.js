@@ -1671,7 +1671,19 @@ else if(act==="mark_done")markCheck258(t.getAttribute("data-chk"),"Resolved",tru
 });
 function injectMegaMenuCard258(){
 var pop=document.getElementById("smykMegaMenuPopV231");
-if(!pop||document.getElementById("smykMegaZohoChecksCard258"))return;
+if(!pop)return;
+if(!document.getElementById("smykMegaPulseCard12127")){
+var pAllow=(typeof window.isSamyakPulseAuthorizedUiV1057==="function")?window.isSamyakPulseAuthorizedUiV1057():true;
+if(pAllow){
+var pCard=document.createElement("div");
+pCard.id="smykMegaPulseCard12127";
+pCard.setAttribute("data-pulse-launcher","1");
+pCard.style.cssText="margin:8px 10px;padding:10px 12px;border-radius:10px;background:linear-gradient(135deg,#ecfdf5,#eff6ff);border:1px solid #6ee7b7;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;";
+pCard.innerHTML="<div><div style=\"font-size:12.5px;font-weight:900;color:#065f46\">📍 Samyak Pulse — Attendance, Kiosk &amp; HR Admin</div><div style=\"font-size:11px;color:#334155\">Daily Punch (Wi-Fi NOT mandatory), Kiosk Mode &amp; HR Pulse Admin Desk</div></div><div style=\"display:flex;gap:6px;flex-wrap:wrap;\"><a href=\"/?form=punch\" target=\"_blank\" rel=\"noopener\" style=\"padding:4px 9px;border-radius:999px;background:#059669;color:#fff;font-size:11px;font-weight:800;text-decoration:none;\">Punch</a><a href=\"/?form=kiosk\" target=\"_blank\" rel=\"noopener\" style=\"padding:4px 9px;border-radius:999px;background:#0284c7;color:#fff;font-size:11px;font-weight:800;text-decoration:none;\">Kiosk</a><a href=\"/?form=punch_admin\" target=\"_blank\" rel=\"noopener\" style=\"padding:4px 9px;border-radius:999px;background:#4338ca;color:#fff;font-size:11px;font-weight:800;text-decoration:none;\">HR Admin</a></div>";
+pop.insertBefore(pCard,pop.firstChild);
+}
+}
+if(document.getElementById("smykMegaZohoChecksCard258"))return;
 var card=document.createElement("div");
 card.id="smykMegaZohoChecksCard258";
 card.style.cssText="margin:8px 10px;padding:10px 12px;border-radius:10px;background:linear-gradient(135deg,#eff6ff,#f0fdf4);border:1px solid #bfdbfe;display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer";

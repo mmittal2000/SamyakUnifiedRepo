@@ -269,6 +269,7 @@
               ${acl.canImportMeritto ? `<button type="button" class="smyk854-mode-btn ${ST854.viewMode === 'MERITTO_SYNC' ? 'active' : ''}" onclick="window.smyk854SetMode('MERITTO_SYNC')">🔌 Import &amp; Map Meritto B2B</button>` : ''}
             </div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+              <button type="button" id="smyk12127FranchiseRoyaltyBtn" class="smyk854-btn" style="background:#1e3a8a;color:#ffffff;border-color:#1e3a8a;font-weight:800;" title="Monthly Automated Royalty Calculator (Franchise!R85: 11% + 18% GST + ₹354 SIM)" onclick="if(window.launchFranchiseRoyaltyCalcV12127){window.launchFranchiseRoyaltyCalcV12127();}else if(window.openFranchiseRoyaltyCalculatorV12127){window.openFranchiseRoyaltyCalculatorV12127();}">🏛️ Royalty Calc (R85)</button>
               <button type="button" id="smyk854FranchiseWaChatBtn" class="smyk854-btn" style="background:#059669;color:#ffffff;border-color:#047857;font-weight:800;" title="Open 10777 Franchise WhatsApp Inbox (+91 74138 10777)" onclick="if(window.open10777ChatInboxV10777){window.open10777ChatInboxV10777();}else if(window.openLive10777WhatsappInboxV1050){window.openLive10777WhatsappInboxV1050();}">💬 10777 WA Chat</button>
               <button type="button" class="smyk854-btn smyk854-btn-primary" onclick="window.smyk854OpenQuickAddModal()">➕ Add Franchise Lead</button>
             </div>

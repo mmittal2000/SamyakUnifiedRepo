@@ -126,6 +126,7 @@ const samyakV1215CertHisab = require('./samyak_v1215_cert_forms_settlement_hisab
 const samyakV12115PrivacyKanha = require('./samyak_v12115_privacy_firewall_and_kanha_engine');
 const samyakV12121KanhaLive = require('./samyak_v12121_kanha_live_ws_engine');
 const samyakV12122SeoCommand = require('./samyak_v12122_seo_visibility_command_engine');
+const samyakV12127Engine = require('./samyak_v12127_pulse_hrms_rbac_royalty_hardening_engine');
 const samyakV12116CapstoneOs = require('./samyak_v12116_capstone_os_engine');
 const samyakV1218SsotSync = require('./samyak_v1218_canonical_ssot_sync_engine');
 const samyakV1218GrowthTasks = require('./samyak_v1218_growth_tasks_indexnow_engine');
@@ -258,8 +259,9 @@ samyakV12115PrivacyKanha.mountV12115PrivacyFirewallAndKanhaRoutes(app, {
 });
 samyakV12121KanhaLive.mountV12121KanhaLiveStatusRoutes(app);
 samyakV12116CapstoneOs.mountV12116CapstoneOsRoutes(app, { getPool: () => pool, samyakV700 });
-app.use(samyakV12112Speed.createV12112HotCacheMiddleware());
+app.use(samyakV12112Speed.createV12112HotCacheMiddleware({ getPool: () => pool }));
 samyakV12112Speed.mountV12112SpeedStatusRoutes(app);
+samyakV12127Engine.mountV12127Routes(app, { getPool: () => pool, samyakV700, samyakV12112Speed });
 app.use(samyakV51.createSecurityShieldMiddlewareV51((cat, sum, team, det) => samyakV51.logAutonomousResolution(pool, cat, sum, team, det)));
 app.use(samyakV1062Security.createSecurityAntiPoachingMiddlewareV1062({ getPool: () => pool, samyakV854 }));
 
