@@ -137,7 +137,7 @@
     // Any clicked Menu ▾ tab IMMEDIATELY promotes into the center bar with its crisp icon as the active pill!
     const PROMOTE_LABELS_910 = {
       ADMIN: '🛡️ Admin', ACCOUNTS: '🏦 Accounts', HR: '🪪 HR', HIRING: '💼 Hiring', DM: '📈 DM',
-      HISAB: '📒 Hisab', TASKS: '✅ Tasks', FRANCHISE: '🏢 Franchise Leads', PARTNERS: '🤝 Partners',
+      HISAB: '📒 Hisab', TASKS: '✅ Tasks', FRANCHISE: '🏢 Franchise', PARTNERS: '🤝 Partners',
       LEADS: '🔥 Leads', STUDENTS: '🎓 Students', COURSES: '📚 Courses', CERTIFICATES: '🏅 Certificates',
       RECURRING_EXPENSES: '💸 Recurring Exp', SHEET_SUNSET: '🌅 Sheet Sunset',
       RAZORPAY: '⚡ Razorpay', EOD: '📊 EOD', HELP: '❓ Help', AUTOMATION: '⚙️ Automation',
@@ -154,7 +154,7 @@
       pills.push({ id: 'PARTNERS', label: '🤝 Partners' });
       pills.push({ id: 'STUDENTS', label: '🎓 Students' });
     } else if (isFranTeamOnly910) {
-      pills.push({ id: 'FRANCHISE', label: '🏢 Franchise Leads' });
+      pills.push({ id: 'FRANCHISE', label: '🏢 Franchise' });
       if (isDevOrKomal910) pills.push({ id: 'PARTNERS', label: '🤝 Partners' });
     } else if (isPartner) {
       pills.push({ id: 'PARTNERS', label: '🤝 Partners' });
@@ -171,7 +171,7 @@
       pills.push({ id: 'LEADS', label: '🔥 Leads' });
       pills.push({ id: 'STUDENTS', label: '🎓 Students' });
       if (isCmd910 || isSub910) {
-        pills.push({ id: 'FRANCHISE', label: '🏢 Franchise Leads' });
+        pills.push({ id: 'FRANCHISE', label: '🏢 Franchise' });
         pills.push({ id: 'PARTNERS', label: '🤝 Partners' });
       }
     }
@@ -179,7 +179,8 @@
     const isFormsActive910 = (activeTab === 'FORMS') || (activeTab === 'STUDENTS' && (curStuSub910 === 'ALL_FORMS' || curStuSub910 === 'FILL_FORMS'));
     const maxPills910 = (isCmd910 || isSub910) ? 4 : 3;
     const finalPills910 = pills.slice(0, maxPills910);
-    if (!isFormsActive910 && activeTab && activeTab !== 'HOME' && activeTab !== 'FORMS' && !finalPills910.some((p) => p.id === activeTab)) {
+    const isSheetSunsetTab910 = (activeTab === 'SHEET_SUNSET');
+    if (!isFormsActive910 && !isSheetSunsetTab910 && activeTab && activeTab !== 'HOME' && activeTab !== 'FORMS' && !finalPills910.some((p) => p.id === activeTab)) {
       const promLbl = PROMOTE_LABELS_910[activeTab] || (activeTab.charAt(0) + activeTab.slice(1).toLowerCase().replace(/_/g, ' '));
       if (finalPills910.length >= maxPills910) {
         finalPills910[finalPills910.length - 1] = { id: activeTab, label: promLbl, promoted: true };

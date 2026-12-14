@@ -49,13 +49,14 @@
     var st = document.createElement('style');
     st.id = 'smyk12128HubStyles';
     st.textContent = [
-      '.smyk12128-wrap{background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:16px;box-shadow:0 6px 20px rgba(15,23,42,.05);font-family:system-ui,-apple-system,sans-serif;color:#0f172a;}',
-      '.smyk12128-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px;margin:10px 0 12px;}',
-      '.smyk12128-kpi{background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:10px 12px;}',
+      '.smyk12128-wrap{box-sizing:border-box;width:100%;max-width:100%;overflow-x:hidden;margin:0;background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:16px;box-shadow:0 6px 20px rgba(15,23,42,.05);font-family:system-ui,-apple-system,sans-serif;color:#0f172a;}',
+      '.smyk12128-wrap *{box-sizing:border-box;max-width:100%;}',
+      '.smyk12128-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:10px 0 12px;width:100%;}',
+      '.smyk12128-kpi{background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:10px 12px;min-width:0;}',
       '.smyk12128-kpi .lbl{font-size:11px;font-weight:800;color:#475569;text-transform:uppercase;}',
       '.smyk12128-kpi .val{font-size:20px;font-weight:900;margin-top:3px;}',
-      '.smyk12128-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 12px;}',
-      '.smyk12128-tab{padding:7px 12px;border-radius:999px;border:1px solid #cbd5e1;background:#f8fafc;color:#1e293b;font-size:12px;font-weight:800;cursor:pointer;}',
+      '.smyk12128-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 12px;width:100%;}',
+      '.smyk12128-tab{padding:7px 11px;border-radius:999px;border:1px solid #cbd5e1;background:#f8fafc;color:#1e293b;font-size:11.8px;font-weight:800;cursor:pointer;}',
       '.smyk12128-tab.active{background:#0f766e;color:#fff;border-color:#0f766e;}',
       '.smyk12128-btn{padding:6px 11px;border-radius:9px;border:1px solid #cbd5e1;background:#fff;color:#0f172a;font-size:12px;font-weight:800;cursor:pointer;}',
       '.smyk12128-btn.primary{background:#0f766e;color:#fff;border-color:#0f766e;}',
@@ -65,9 +66,10 @@
       '.smyk12128-tbl th,.smyk12128-tbl td{padding:8px 9px;border-bottom:1px solid #e2e8f0;text-align:left;}',
       '.smyk12128-tbl th{background:#f8fafc;font-weight:800;color:#334155;}',
       '.smyk12128-pill{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:800;}',
-      '.smyk12128-pill.ok{background:#dcfce7;color:#166534;}',
-      '.smyk12128-pill.warn{background:#fef3c7;color:#92400e;}',
-      '.smyk12128-pill.bad{background:#fee2e2;color:#991b1b;}'
+      '.smyk12128-pill.ok{background:#dcfce7!important;color:#166534!important;border:1px solid #16A34A!important;}',
+      '.smyk12128-pill.warn{background:#fef3c7!important;color:#92400e!important;border:1px solid #D97706!important;}',
+      '.smyk12128-pill.bad{background:#fee2e2!important;color:#991b1b!important;border:1px solid #DC2626!important;}',
+      '.smyk12128-pill.blue{background:#dbeafe!important;color:#1e40af!important;border:1px solid #2563EB!important;}'
     ].join('');
     document.head.appendChild(st);
   }
@@ -87,6 +89,8 @@
       q: '',
       statusFilter: 'ACTIVE_AND_DEAL_DONE',
       commAudience: 'Active',
+      selectedPartner360: null,
+      p360Tab: 'OVERVIEW',
       toast: '',
       certResult: null,
       data: LAST_GOOD_PARTNERS_V12128
@@ -127,12 +131,53 @@
         ActivePlusDealDone: dir.filter(function (x) { return x.status === 'Active' || x.status === 'Deal Done'; }).length,
         All: dir.length
       };
+      var statusColorHex = function (st) {
+        if (st === 'Active') return '#16A34A';
+        if (st === 'Hold') return '#D97706';
+        if (st === 'Closed') return '#DC2626';
+        if (st === 'Deal Done') return '#2563EB';
+        return '#475569';
+      };
+      var statusBadgeClass = function (st) {
+        if (st === 'Active') return 'ok';
+        if (st === 'Hold') return 'warn';
+        if (st === 'Closed') return 'bad';
+        if (st === 'Deal Done') return 'blue';
+        return '';
+      };
       var statusBadgeStyle = function (st) {
-        if (st === 'Active') return 'background:#dcfce7;color:#166534;border:1px solid #16A34A;';
-        if (st === 'Hold') return 'background:#fef3c7;color:#92400e;border:1px solid #D97706;';
-        if (st === 'Closed') return 'background:#fee2e2;color:#991b1b;border:1px solid #DC2626;';
-        if (st === 'Deal Done') return 'background:#dbeafe;color:#1e40af;border:1px solid #2563EB;';
+        if (st === 'Active') return 'background:#dcfce7!important;color:#166534!important;border:1px solid #16A34A!important;';
+        if (st === 'Hold') return 'background:#fef3c7!important;color:#92400e!important;border:1px solid #D97706!important;';
+        if (st === 'Closed') return 'background:#fee2e2!important;color:#991b1b!important;border:1px solid #DC2626!important;';
+        if (st === 'Deal Done') return 'background:#dbeafe!important;color:#1e40af!important;border:1px solid #2563EB!important;';
         return 'background:#f1f5f9;color:#334155;';
+      };
+      var audOptsAll = [
+        { id: 'Active', color: '#16A34A', cnt: stCounts.Active },
+        { id: 'Hold', color: '#D97706', cnt: stCounts.Hold },
+        { id: 'Closed', color: '#DC2626', cnt: stCounts.Closed },
+        { id: 'Deal Done', color: '#2563EB', cnt: stCounts['Deal Done'] },
+        { id: 'All', color: '#475569', cnt: stCounts.All }
+      ];
+      var selAudTop = audOptsAll.find(function (a) { return a.id === state.commAudience; }) || audOptsAll[0];
+      var renderBroadcastBar = function () {
+        return '<div style="background:#f0fdfa;border:1px solid #99f6e4;border-radius:12px;padding:10px 12px;margin-bottom:10px;" data-partner-comm-composer="1">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">' +
+            '<div style="font-weight:900;font-size:13px;color:#0f766e;">📣 Partner Broadcast &amp; Notice Audience (Default: Active · Live Preview: ' + Number(selAudTop.cnt || 0) + ' ' + esc(selAudTop.id) + ' Partners)</div>' +
+            '<div style="display:flex;gap:5px;flex-wrap:wrap;">' +
+              audOptsAll.map(function (a) {
+                var on = state.commAudience === a.id;
+                return '<button type="button" data-comm-aud="' + esc(a.id) + '" style="padding:4px 10px;border-radius:999px;font-size:11px;font-weight:800;cursor:pointer;border:1.5px solid ' + a.color + ';background:' + (on ? a.color : '#fff') + ';color:' + (on ? '#fff' : a.color) + ';">' + esc(a.id) + ' (' + Number(a.cnt || 0) + ')</button>';
+              }).join('') +
+            '</div>' +
+          '</div>' +
+          '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">' +
+            '<select id="smyk12128CommChan" class="smyk12128-in"><option value="WhatsApp + Portal Notice">WhatsApp + Portal Notice</option><option value="Email Broadcast">Email Broadcast</option><option value="Partner Review Meeting Invite">Partner Review Meeting Invite</option></select>' +
+            '<input id="smyk12128CommSubj" class="smyk12128-in" style="min-width:170px;" placeholder="Notice / Broadcast Subject">' +
+            '<input id="smyk12128CommMsg" class="smyk12128-in" style="flex:1;min-width:210px;" placeholder="Message for ' + esc(selAudTop.id) + ' partner branches...">' +
+            '<button type="button" class="smyk12128-btn primary" id="smyk12128CommSendBtn" data-rec-cnt="' + Number(selAudTop.cnt || 0) + '">🚀 Broadcast (' + Number(selAudTop.cnt || 0) + ')</button>' +
+          '</div>' +
+        '</div>';
       };
       var filteredDir = dir.filter(function (p) {
         if (state.statusFilter === 'ACTIVE_AND_DEAL_DONE') {
@@ -160,6 +205,7 @@
           { id: 'ALL', label: 'All', cnt: stCounts.All, color: '#475569' }
         ];
         bodyHtml =
+          renderBroadcastBar() +
           '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;" data-partner-status-pills="1">' +
             pillDef.map(function (pd) {
               var on = state.statusFilter === pd.id;
@@ -167,41 +213,49 @@
             }).join('') +
           '</div>' +
           '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">' +
-            '<input id="smyk12128PDirQ" class="smyk12128-in" placeholder="Search Partner branch, city, contact..." value="' + esc(state.q) + '" style="min-width:240px;">' +
+            '<input id="smyk12128PDirQ" class="smyk12128-in" placeholder="Search Partner branch, city, contact..." value="' + esc(state.q) + '" style="min-width:220px;flex:1;max-width:360px;">' +
             '<button type="button" class="smyk12128-btn primary" id="smyk12128PDirApply">Search</button>' +
+            '<span style="font-size:11.5px;color:#475569;align-self:center;font-weight:700;">💡 Click any Partner row to open 6-Tab Partner 360° Workspace</span>' +
           '</div>' +
-          '<div style="overflow:auto;max-height:420px;"><table class="smyk12128-tbl"><thead><tr><th>Partner Center</th><th>City / State</th><th>Status</th><th>Contact Person</th><th>Support Official</th><th>Royalty Rule</th></tr></thead><tbody>' +
+          '<div style="width:100%;overflow-x:auto;max-height:420px;"><table class="smyk12128-tbl"><thead><tr><th>Partner Center</th><th>City / State</th><th>Status</th><th>Contact Person</th><th>Support Official</th><th>Royalty Rule</th><th>360°</th></tr></thead><tbody>' +
           filteredDir.slice(0, 150).map(function (p) {
-            return '<tr style="border-left:4px solid ' + esc(p.statusColor || '#16A34A') + ';"><td><strong>' + esc(p.branchCode) + '</strong></td><td>' + esc(p.city) + ' · ' + esc(p.state) + '</td><td><span class="smyk12128-pill" style="' + statusBadgeStyle(p.status) + '">' + esc(p.status) + '</span></td><td>' + esc(p.contactPerson || 'Partner') + '</td><td>' + esc(p.supportOfficial) + '</td><td>' + esc(p.royaltyRule) + '</td></tr>';
+            var stCol = statusColorHex(p.status);
+            var stCls = statusBadgeClass(p.status);
+            return '<tr data-open-p360="' + esc(p.branchCode) + '" style="cursor:pointer;border-left:4px solid ' + stCol + ';"><td><strong style="color:#0f766e;text-decoration:underline;">' + esc(p.branchCode) + '</strong></td><td>' + esc(p.city) + ' · ' + esc(p.state) + '</td><td><span class="smyk12128-pill ' + stCls + '" data-partner-status="' + esc(p.status) + '" style="' + statusBadgeStyle(p.status) + '">' + esc(p.status) + '</span></td><td>' + esc(p.contactPerson || 'Partner') + '</td><td>' + esc(p.supportOfficial) + '</td><td>' + esc(p.royaltyRule) + '</td><td><button type="button" class="smyk12128-btn" style="padding:3px 8px;font-size:11px;" data-open-p360="' + esc(p.branchCode) + '">🔭 360°</button></td></tr>';
           }).join('') +
           '</tbody></table></div>';
-      } else if (state.subTab === 'COMMS') {
-        var audOpts = [
-          { id: 'Active', color: '#16A34A', cnt: stCounts.Active },
-          { id: 'Hold', color: '#D97706', cnt: stCounts.Hold },
-          { id: 'Closed', color: '#DC2626', cnt: stCounts.Closed },
-          { id: 'Deal Done', color: '#2563EB', cnt: stCounts['Deal Done'] },
-          { id: 'All', color: '#475569', cnt: stCounts.All }
-        ];
-        var selAud = audOpts.find(function (a) { return a.id === state.commAudience; }) || audOpts[0];
+      } else if (state.subTab === 'ONBOARDING_WORKFLOW') {
+        var dealDoneRows = dir.filter(function (p) { return p.status === 'Deal Done'; });
         bodyHtml =
-          '<div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:12px;padding:14px;" data-partner-comm-composer="1">' +
-            '<div style="font-weight:900;font-size:14px;margin-bottom:6px;">📣 Partner Broadcast / Notice / WhatsApp / Email / Meeting Composer</div>' +
-            '<div style="font-size:12px;color:#475569;margin-bottom:8px;">Mandatory Status Audience Selector (defaults to <strong>Active</strong>):</div>' +
-            '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">' +
-              audOpts.map(function (a) {
-                var on = state.commAudience === a.id;
-                return '<button type="button" data-comm-aud="' + esc(a.id) + '" style="padding:5px 11px;border-radius:999px;font-size:11.5px;font-weight:800;cursor:pointer;border:1.5px solid ' + a.color + ';background:' + (on ? a.color : '#fff') + ';color:' + (on ? '#fff' : a.color) + ';">' + esc(a.id) + ' (' + Number(a.cnt || 0) + ')</button>';
-              }).join('') +
-            '</div>' +
-            '<div style="margin-bottom:8px;padding:7px 10px;border-radius:8px;background:#ecfdf5;border:1px solid #86efac;font-size:12px;font-weight:800;color:#166534;">Live Recipient Preview: <strong>' + Number(selAud.cnt || 0) + '</strong> ' + esc(selAud.id) + ' Partner Branch(es)</div>' +
-            '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin-bottom:8px;">' +
-              '<select id="smyk12128CommChan" class="smyk12128-in"><option value="WhatsApp + Portal Notice">WhatsApp + Portal Notice</option><option value="Email Broadcast">Email Broadcast</option><option value="Partner Review Meeting Invite">Partner Review Meeting Invite</option></select>' +
-              '<input id="smyk12128CommSubj" class="smyk12128-in" placeholder="Subject / Notice Title">' +
-            '</div>' +
-            '<textarea id="smyk12128CommMsg" class="smyk12128-in" rows="3" style="width:100%;box-sizing:border-box;margin-bottom:8px;" placeholder="Enter partner broadcast, notice, or meeting agenda..."></textarea>' +
-            '<button type="button" class="smyk12128-btn primary" id="smyk12128CommSendBtn" data-rec-cnt="' + Number(selAud.cnt || 0) + '">🚀 Send to ' + Number(selAud.cnt || 0) + ' ' + esc(selAud.id) + ' Partners</button>' +
-          '</div>';
+          '<div style="background:#eff6ff;border:1px solid #93c5fd;border-radius:12px;padding:12px;margin-bottom:10px;" data-partner-onboarding-workflow="1">' +
+            '<div style="font-weight:900;color:#1e40af;font-size:14px;margin-bottom:4px;">🚀 Partner Launch &amp; Onboarding Workflow (' + dealDoneRows.length + ' Deal-Done Centers)</div>' +
+            '<div style="font-size:12px;color:#334155;">5-Stage Pipeline: <strong>1. Deal Done (Blue)</strong> → <strong>2. Agreement Signed</strong> → <strong>3. Center Setup &amp; Branding</strong> → <strong>4. Welcome Kit &amp; 777 SIM</strong> → <strong>5. Center Live (Green)</strong></div>' +
+          '</div>' +
+          '<div style="width:100%;overflow-x:auto;max-height:420px;"><table class="smyk12128-tbl"><thead><tr><th>Center / Investor</th><th>Stage Badge</th><th>1. Deal Done</th><th>2. Agreement</th><th>3. Setup</th><th>4. Welcome Kit</th><th>5. Go-Live</th><th>360°</th></tr></thead><tbody>' +
+          dealDoneRows.slice(0, 80).map(function (p) {
+            return '<tr data-open-p360="' + esc(p.branchCode) + '" style="cursor:pointer;border-left:4px solid #2563EB;"><td><strong>' + esc(p.branchCode) + '</strong><div style="font-size:11px;color:#64748b;">' + esc(p.contactPerson) + ' · ' + esc(p.supportOfficial) + '</div></td><td><span class="smyk12128-pill blue" data-partner-status="Deal Done" style="' + statusBadgeStyle('Deal Done') + '">Deal Done</span></td><td>✅ Done</td><td>⏳ In Review</td><td>⏳ Pending</td><td>📦 Queued</td><td>🎯 Launch</td><td><button type="button" class="smyk12128-btn" style="padding:3px 8px;font-size:11px;" data-open-p360="' + esc(p.branchCode) + '">🔭 360°</button></td></tr>';
+          }).join('') + '</tbody></table></div>';
+      } else if (state.subTab === 'ALL_BRANCHES_STATUS') {
+        bodyHtml =
+          '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-bottom:10px;" data-partner-all-branches="1">' +
+            '<div class="smyk12128-kpi" style="border-top:3px solid #16A34A;"><div class="lbl">Active Centers</div><div class="val" style="color:#16A34A;">' + stCounts.Active + '</div></div>' +
+            '<div class="smyk12128-kpi" style="border-top:3px solid #2563EB;"><div class="lbl">Deal Done / Onboarding</div><div class="val" style="color:#2563EB;">' + stCounts['Deal Done'] + '</div></div>' +
+            '<div class="smyk12128-kpi" style="border-top:3px solid #D97706;"><div class="lbl">On Hold</div><div class="val" style="color:#D97706;">' + stCounts.Hold + '</div></div>' +
+            '<div class="smyk12128-kpi" style="border-top:3px solid #DC2626;"><div class="lbl">Closed</div><div class="val" style="color:#DC2626;">' + stCounts.Closed + '</div></div>' +
+          '</div>' +
+          '<div style="width:100%;overflow-x:auto;max-height:420px;"><table class="smyk12128-tbl"><thead><tr><th>Branch Code</th><th>City / State</th><th>Status</th><th>Support Official</th><th>Royalty Rule</th><th>360°</th></tr></thead><tbody>' +
+          dir.slice(0, 180).map(function (p) {
+            return '<tr data-open-p360="' + esc(p.branchCode) + '" style="cursor:pointer;border-left:4px solid ' + statusColorHex(p.status) + ';"><td><strong>' + esc(p.branchCode) + '</strong></td><td>' + esc(p.city) + ' · ' + esc(p.state) + '</td><td><span class="smyk12128-pill ' + statusBadgeClass(p.status) + '" data-partner-status="' + esc(p.status) + '" style="' + statusBadgeStyle(p.status) + '">' + esc(p.status) + '</span></td><td>' + esc(p.supportOfficial) + '</td><td>' + esc(p.royaltyRule) + '</td><td><button type="button" class="smyk12128-btn" style="padding:3px 8px;font-size:11px;" data-open-p360="' + esc(p.branchCode) + '">🔭 360°</button></td></tr>';
+          }).join('') + '</tbody></table></div>';
+      } else if (state.subTab === 'STAFF_ONB_L1') {
+        bodyHtml =
+          '<div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:12px;padding:12px;margin-bottom:10px;" data-partner-staff-onb-l1="1">' +
+            '<div style="font-weight:900;font-size:14px;color:#0f766e;">🛡️ Non-Brand-Owned / Partner Staff Onboarding (Priyanka L1 → Admin Final Approval / Override)</div>' +
+            '<div style="font-size:12px;color:#475569;margin-top:3px;">Priyanka Joshi completes 1st-level verification; Monika, Meghna &amp; CMD approve or override anytime. Rakesh (HR) is strictly 403 isolated.</div>' +
+          '</div>' +
+          '<div id="smyk12128PartnerOnbHost">Loading Non-Brand-Owned Staff Onboarding Queue...</div>';
+      } else if (state.subTab === 'COMMS') {
+        bodyHtml = renderBroadcastBar();
       } else if (state.subTab === 'SUPPORT') {
         bodyHtml =
           '<div style="background:#f0fdfa;border:1px solid #99f6e4;border-radius:12px;padding:12px;margin-bottom:12px;">' +
@@ -276,19 +330,77 @@
             '<div class="smyk12128-kpi"><div class="lbl">Welcome Kits</div><div class="val">' + Number(c.welcomeKitsCount || kits.length) + '</div></div>' +
           '</div>' +
           '<div class="smyk12128-tabs">' +
-            '<button type="button" class="smyk12128-tab ' + (state.subTab === 'DIRECTORY' ? 'active' : '') + '" data-ptab="DIRECTORY">🏢 Partner Directory (' + dir.length + ')</button>' +
-            '<button type="button" class="smyk12128-tab ' + (state.subTab === 'COMMS' ? 'active' : '') + '" data-ptab="COMMS">📣 Broadcast &amp; Comms</button>' +
+            '<button type="button" class="smyk12128-tab ' + (state.subTab === 'DIRECTORY' ? 'active' : '') + '" data-ptab="DIRECTORY">🤝 Partner Directory (' + dir.length + ')</button>' +
+            '<button type="button" class="smyk12128-tab ' + (state.subTab === 'ONBOARDING_WORKFLOW' ? 'active' : '') + '" data-ptab="ONBOARDING_WORKFLOW">🚀 Onboarding Workflow (' + stCounts['Deal Done'] + ')</button>' +
+            '<button type="button" class="smyk12128-tab ' + (state.subTab === 'ALL_BRANCHES_STATUS' ? 'active' : '') + '" data-ptab="ALL_BRANCHES_STATUS">🏢 All Branches &amp; Status (' + dir.length + ')</button>' +
+            '<button type="button" class="smyk12128-tab ' + (state.subTab === 'STAFF_ONB_L1' ? 'active' : '') + '" data-ptab="STAFF_ONB_L1">🛡️ Partner Staff Onboarding (L1)</button>' +
             '<button type="button" class="smyk12128-tab ' + (state.subTab === 'SUPPORT' ? 'active' : '') + '" data-ptab="SUPPORT">🎫 4-Cat Support Desk (' + tickets.length + ')</button>' +
             '<button type="button" class="smyk12128-tab ' + (state.subTab === 'KITS_MOMS' ? 'active' : '') + '" data-ptab="KITS_MOMS">📦 Welcome Kits &amp; MOMs</button>' +
             '<button type="button" class="smyk12128-tab ' + (state.subTab === 'CERTS_ARCHIVE' ? 'active' : '') + '" data-ptab="CERTS_ARCHIVE">🏅 Dual Cert Gate &amp; Archive</button>' +
-            '<button type="button" class="smyk12128-tab ' + (state.subTab === 'ONB_ROYALTY' ? 'active' : '') + '" data-ptab="ONB_ROYALTY">🏛️ Onboarding &amp; Royalty (R85)</button>' +
+            '<button type="button" class="smyk12128-tab ' + (state.subTab === 'ONB_ROYALTY' ? 'active' : '') + '" data-ptab="ONB_ROYALTY">🏛️ Royalty &amp; Exam Deductions (R85+R9)</button>' +
           '</div>' +
           bodyHtml +
+          (state.selectedPartner360 ? (function () {
+            var p = state.selectedPartner360;
+            var pTabs = [
+              ['OVERVIEW', '1. Overview'],
+              ['MILESTONES', '2. Onboarding Milestones'],
+              ['STUDENTS_REV', '3. Students & Revenue'],
+              ['TICKETS', '4. Support Tickets'],
+              ['ROYALTY', '5. Royalty & Ledger'],
+              ['DOCS', '6. Documents']
+            ];
+            var pTickets = tickets.filter(function (t) { return String(t.branch || '').toLowerCase().indexOf(String(p.city || p.branchCode || '').toLowerCase()) >= 0; });
+            var pBody = state.p360Tab === 'OVERVIEW'
+              ? '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;"><div><strong>Branch Code:</strong> ' + esc(p.branchCode) + '</div><div><strong>City / State:</strong> ' + esc(p.city) + ', ' + esc(p.state) + '</div><div><strong>Partner Contact:</strong> ' + esc(p.contactPerson || 'Partner') + '</div><div><strong>Support Official:</strong> ' + esc(p.supportOfficial) + '</div><div><strong>Royalty Rule:</strong> ' + esc(p.royaltyRule) + '</div><div><strong>Helpline:</strong> ' + esc(p.branchNumber || '74138.10777') + '</div></div>'
+              : state.p360Tab === 'MILESTONES'
+                ? '<div><strong>5-Stage Center Launch Tracker:</strong><ul style="margin:8px 0;padding-left:18px;line-height:1.8;"><li>1. Deal Done &amp; Token Confirmed — ✅ Completed</li><li>2. Franchise Agreement Execution — ' + (p.status === 'Active' ? '✅ Signed' : '⏳ In Progress') + '</li><li>3. Signage, Lab &amp; Portal Setup — ' + (p.status === 'Active' ? '✅ Completed' : '⏳ Scheduled') + '</li><li>4. Welcome Kit &amp; 777 SIM Dispatch — ' + (p.status === 'Active' ? '✅ Delivered' : '📦 Queued') + '</li><li>5. Center Live &amp; Monthly Royalty Billing — ' + (p.status === 'Active' ? '🟢 Live' : '🔵 Pre-Launch') + '</li></ul></div>'
+                : state.p360Tab === 'STUDENTS_REV'
+                  ? '<div><strong>Live Students &amp; Revenue Link:</strong> Open filtered Student Directory &amp; Single-Student Fee Ledger for <strong>' + esc(p.branchCode) + '</strong>.<div style="margin-top:8px;"><button type="button" class="smyk12128-btn primary" onclick="if(window.STATE&&window.STATE.studentFilters){window.STATE.studentFilters.branch=\'' + esc(p.branchCode) + '\';window.navV700(\'STUDENTS\',\'DIRECTORY\');}">🎓 View Branch Students →</button></div></div>'
+                  : state.p360Tab === 'TICKETS'
+                    ? '<div><strong>Partner Support Tickets (' + pTickets.length + '):</strong>' + (pTickets.length ? pTickets.map(function (t) { return '<div style="padding:6px 0;border-bottom:1px solid #e2e8f0;"><strong>' + esc(t.ticketId) + '</strong> · ' + esc(t.category) + ' · ' + esc(t.subject) + ' (' + esc(t.status) + ')</div>'; }).join('') : '<div style="color:#64748b;margin-top:6px;">No open support tickets for this center.</div>') + '</div>'
+                    : state.p360Tab === 'ROYALTY'
+                      ? '<div><strong>Royalty &amp; Exam Fee Deduction Ledger (R85 + R9):</strong> Rule: <code>' + esc(p.royaltyRule) + '</code> (11% Early / 15% Standard + 18% GST + ₹354 SIM − Auto-Deducted Exam Fees).<div style="margin-top:8px;"><button type="button" class="smyk12128-btn indigo" onclick="if(window.launchFranchiseRoyaltyCalcV12127)window.launchFranchiseRoyaltyCalcV12127();">🏛️ Open Monthly Royalty Calculator →</button></div></div>'
+                      : '<div><strong>Partner Compliance &amp; Agreement Documents:</strong> KYC, Franchise Agreement, Welcome Kit POD, 777 SIM Allocation, and Non-Brand-Owned Staff Onboarding files stored in Samyak PG SSOT.</div>';
+            return '<div id="smyk12130Partner360Modal" data-partner-360-workspace="1" style="position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:99992;display:flex;align-items:center;justify-content:center;padding:16px;">' +
+              '<div style="background:#fff;border-radius:16px;max-width:860px;width:100%;max-height:88vh;overflow:auto;padding:18px;border-top:5px solid ' + statusColorHex(p.status) + ';box-shadow:0 24px 60px rgba(0,0,0,.35);">' +
+                '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">' +
+                  '<div><div style="font-size:17px;font-weight:900;">🔭 Partner 360° Workspace — ' + esc(p.branchCode) + ' <span class="smyk12128-pill ' + statusBadgeClass(p.status) + '" style="' + statusBadgeStyle(p.status) + '">' + esc(p.status) + '</span></div><div style="font-size:12px;color:#475569;">' + esc(p.city) + ', ' + esc(p.state) + ' · Contact: ' + esc(p.contactPerson || 'Partner') + '</div></div>' +
+                  '<button type="button" class="smyk12128-btn" id="smyk12130CloseP360">✕ Close</button>' +
+                '</div>' +
+                '<div class="smyk12128-tabs">' +
+                  pTabs.map(function (pt) { return '<button type="button" class="smyk12128-tab ' + (state.p360Tab === pt[0] ? 'active' : '') + '" data-p360-tab="' + pt[0] + '">' + pt[1] + '</button>'; }).join('') +
+                '</div>' +
+                '<div style="padding:10px 4px;font-size:13px;">' + pBody + '</div>' +
+              '</div></div>';
+          })() : '') +
         '</div>';
 
       host.querySelectorAll('[data-ptab]').forEach(function (b) {
         b.onclick = function () { state.subTab = b.getAttribute('data-ptab'); render(); };
       });
+      host.querySelectorAll('[data-open-p360]').forEach(function (el) {
+        el.onclick = function (ev) {
+          if (ev) ev.stopPropagation();
+          var code = el.getAttribute('data-open-p360');
+          var hit = dir.find(function (p) { return p.branchCode === code; });
+          if (hit) { state.selectedPartner360 = hit; state.p360Tab = 'OVERVIEW'; render(); }
+        };
+      });
+      var closeP360 = host.querySelector('#smyk12130CloseP360');
+      if (closeP360) closeP360.onclick = function () { state.selectedPartner360 = null; render(); };
+      host.querySelectorAll('[data-p360-tab]').forEach(function (b) {
+        b.onclick = function () { state.p360Tab = b.getAttribute('data-p360-tab'); render(); };
+      });
+      if (state.subTab === 'STAFF_ONB_L1' && host.querySelector('#smyk12128PartnerOnbHost')) {
+        if (typeof window.loadPulseHrmsModuleV12127 === 'function') {
+          window.loadPulseHrmsModuleV12127().then(function () {
+            if (typeof window.mountSamyakPulseCockpitV12127 === 'function') {
+              window.mountSamyakPulseCockpitV12127('smyk12128PartnerOnbHost', { initialTab: 'onboarding' });
+            }
+          }).catch(function () {});
+        }
+      }
       if (state.subTab === 'ONB_ROYALTY' && host.querySelector('#smyk12129PartnerExamRoyaltyHost')) {
         var mountR9 = function () {
           if (typeof window.renderPartnerExamRoyaltyDeductionsV12129 === 'function') {

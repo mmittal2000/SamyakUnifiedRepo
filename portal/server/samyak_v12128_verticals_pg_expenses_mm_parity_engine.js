@@ -911,54 +911,206 @@ function mountV12128Routes(app, deps = {}) {
     const pageSize = Math.min(50, Math.max(10, parseInt(req.query.pageSize || '50', 10) || 50));
     const offset = (page - 1) * pageSize;
     const qStr = cleanLow(req.query.q || '');
+    const bucketF = cleanStr(req.query.bucket || 'ALL_ACTIVE').toUpperCase();
     const stageF = cleanStr(req.query.stage || 'ALL');
     const ownerF = cleanStr(req.query.owner || 'ALL');
+    const sourceF = cleanStr(req.query.source || 'ALL');
+    const stateF = cleanStr(req.query.state || 'ALL');
+    const sortByF = cleanStr(req.query.sortBy || 'SMART_PRIORITY').toUpperCase();
 
-    // Enforce BDM own-lead isolation for Karan/Gautam/Shilpa (Dev/Komal/CMD/Admin see all)
+    // Enforce BDM own-lead isolation for Karan/Gautam/Shilpa (Dev/Komal/CMD/Admin see all & get Bulk Assign / Round-Robin!)
     const isAllFranchiseLeadViewer = Boolean(
       viewer.isStrictCmd || viewer.isAdmin ||
       ['rathoredev136@gmail.com', 'dev@samyakinfotech.com', 'kanishkakanwar1122@gmail.com', 'komal@samyakinfotech.com', 'komalkumawat96728@gmail.com'].includes(viewer.email)
     );
+    const acl = {
+      canBulkManage: isAllFranchiseLeadViewer,
+      canBulkAssign: isAllFranchiseLeadViewer,
+      canAutoRoundRobin: isAllFranchiseLeadViewer,
+      canReassign: isAllFranchiseLeadViewer,
+      canImportMeritto: Boolean(viewer.isStrictCmd || viewer.isAdmin || ['rathoredev136@gmail.com', 'dev@samyakinfotech.com'].includes(viewer.email))
+    };
+    const ACTIVE_TEAM_LIST = [
+      { name: 'JP - Dev Rathore', email: 'rathoredev136@gmail.com' },
+      { name: 'JP - Komal Rathore', email: 'kanishkakanwar1122@gmail.com' },
+      { name: 'JP - Karan Singh', email: 'karansin6563@gmail.com' },
+      { name: 'JP - Gautam Jain', email: 'speedwapen@gmail.com' },
+      { name: 'JP - Shilpa Goyal', email: 'shilpagoyal511@gmail.com' }
+    ];
 
     const pool = getPool();
     let totalMatched = 0;
     let items = [];
     let storageMode = 'POSTGRESQL_INDEXED_PAGINATED';
+    let facets = {
+      stages: [
+        { name: 'Untouched', count: 0 }, { name: 'Interested', count: 0 },
+        { name: 'HighInterest', count: 0 }, { name: 'Later', count: 0 }, { name: 'Deal Done', count: 0 }
+      ],
+      owners: ACTIVE_TEAM_LIST.map(t => ({ name: t.name, count: 0 })),
+      bdms: ACTIVE_TEAM_LIST.map(t => ({ name: t.name, count: 0 })),
+      assignedTo: ACTIVE_TEAM_LIST.map(t => ({ name: t.name, count: 0 })),
+      sources: [{ name: 'FB Ads', count: 0 }, { name: 'Franchise Apply', count: 0 }, { name: 'Meritto B2B', count: 0 }],
+      states: [{ name: 'Rajasthan', count: 0 }, { name: 'Gujarat', count: 0 }, { name: 'Maharashtra', count: 0 }],
+      territories: ['VIRGIN_OPEN', 'EXPANSION_AVAILABLE', 'RUNNING_OR_EXPANSION', 'CLOSED_REVIVAL_OPPORTUNITY'],
+      activeTeam: ACTIVE_TEAM_LIST
+    };
+    let bucketCounts = {
+      ALL_ACTIVE: 0, MINE: 0, HOT: 0, INTERESTED: 0, UNTOUCHED: 0, TODAY_OVERDUE: 0, NURTURE_LATER: 0, DEAL_DONE: 0, COLD_ARCHIVE: 0, ALL_9429: 0,
+      activePipeline: 0, myBucket: 0, hot: 0, interested: 0, untouched: 0, todayOverdue: 0, averageLater: 0, dealDone: 0, coldNever: 0, allVault: 0
+    };
 
     if (pool && typeof pool.query === 'function') {
       try {
-        const where = [];
-        const params = [];
-        let idx = 1;
+        const scopeWhere = [];
+        const scopeParams = [];
+        let sIdx = 1;
         if (!isAllFranchiseLeadViewer) {
+          scopeWhere.push(`(LOWER(TRIM(COALESCE(owner_email, ''))) = $${sIdx} OR TRIM(COALESCE(owner_email, '')) = '')`);
+          scopeParams.push(viewer.email);
+          sIdx++;
+        }
+        const scopeSql = scopeWhere.length ? `WHERE ${scopeWhere.join(' AND ')}` : '';
+
+        const where = [...scopeWhere];
+        const params = [...scopeParams];
+        let idx = sIdx;
+
+        // Bucket SQL filter
+        if (bucketF === 'ALL_ACTIVE') {
+          where.push(`NOT (LOWER(COALESCE(stage,'')) ~ '(cold|never|invalid|junk|duplicate|closed\\s*lost|not\\s*interested)')`);
+        } else if (bucketF === 'MINE') {
           where.push(`LOWER(TRIM(COALESCE(owner_email, ''))) = $${idx++}`);
           params.push(viewer.email);
+        } else if (bucketF === 'HOT') {
+          where.push(`(LOWER(COALESCE(stage,'')) ~ '(hot|high|loi|visit|proposal|ready)' OR COALESCE(ai_score,0) >= 75)`);
+        } else if (bucketF === 'INTERESTED') {
+          where.push(`LOWER(COALESCE(stage,'')) ~ 'interest'`);
+        } else if (bucketF === 'UNTOUCHED') {
+          where.push(`(COALESCE(call_count, 0) = 0 OR LOWER(COALESCE(stage,'')) ~ 'untouch|new')`);
+        } else if (bucketF === 'TODAY_OVERDUE') {
+          where.push(`(COALESCE(next_follow_up, '') <> '' AND COALESCE(next_follow_up, '') <= $${idx++})`);
+          params.push(todayYmdIst());
+        } else if (bucketF === 'NURTURE_LATER') {
+          where.push(`LOWER(COALESCE(stage,'')) ~ '(later|average|future|nurture|follow)'`);
+        } else if (bucketF === 'DEAL_DONE') {
+          where.push(`LOWER(COALESCE(stage,'')) ~ '(deal\\s*done|won|signed|onboard|loi)'`);
+        } else if (bucketF === 'COLD_ARCHIVE') {
+          where.push(`LOWER(COALESCE(stage,'')) ~ '(cold|never|invalid|junk|not\\s*interested|closed\\s*lost)'`);
         }
+
         if (stageF && stageF !== 'ALL') {
-          where.push(`stage = $${idx++}`);
-          params.push(stageF);
+          where.push(`LOWER(TRIM(COALESCE(stage, ''))) = $${idx++}`);
+          params.push(cleanLow(stageF));
         }
         if (ownerF && ownerF !== 'ALL') {
-          where.push(`LOWER(COALESCE(owner_name, '')) LIKE $${idx++}`);
-          params.push(`%${cleanLow(ownerF)}%`);
+          if (cleanLow(ownerF) === 'unassigned') {
+            where.push(`(TRIM(COALESCE(owner_name, '')) = '' OR LOWER(COALESCE(owner_name,'')) = 'unassigned')`);
+          } else {
+            where.push(`LOWER(COALESCE(owner_name, '')) LIKE $${idx++}`);
+            params.push(`%${cleanLow(ownerF)}%`);
+          }
+        }
+        if (sourceF && sourceF !== 'ALL') {
+          where.push(`LOWER(TRIM(COALESCE(source, ''))) = $${idx++}`);
+          params.push(cleanLow(sourceF));
+        }
+        if (stateF && stateF !== 'ALL') {
+          where.push(`LOWER(TRIM(COALESCE(state, ''))) = $${idx++}`);
+          params.push(cleanLow(stateF));
         }
         if (qStr) {
-          where.push(`(LOWER(COALESCE(investor_name,'')) LIKE $${idx} OR LOWER(COALESCE(city,'')) LIKE $${idx} OR COALESCE(mobile_10,'') LIKE $${idx} OR LOWER(COALESCE(lead_id,'')) LIKE $${idx})`);
+          where.push(`(LOWER(COALESCE(investor_name,'')) LIKE $${idx} OR LOWER(COALESCE(city,'')) LIKE $${idx} OR LOWER(COALESCE(state,'')) LIKE $${idx} OR COALESCE(mobile_10,'') LIKE $${idx} OR LOWER(COALESCE(lead_id,'')) LIKE $${idx} OR LOWER(COALESCE(source,'')) LIKE $${idx})`);
           params.push(`%${qStr}%`);
           idx++;
         }
         const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
-        const [cntRes, rowsRes] = await Promise.all([
+        const orderSql = sortByF === 'FOLLOWUP_DUE'
+          ? `ORDER BY CASE WHEN COALESCE(next_follow_up,'') <> '' THEN 0 ELSE 1 END, next_follow_up ASC, updated_at DESC NULLS LAST`
+          : sortByF === 'LATEST_CALLED'
+            ? `ORDER BY last_called DESC NULLS LAST, updated_at DESC NULLS LAST`
+            : sortByF === 'NEWEST'
+              ? `ORDER BY lead_date DESC NULLS LAST, updated_at DESC NULLS LAST`
+              : `ORDER BY COALESCE(ai_score, 50) DESC, updated_at DESC NULLS LAST, lead_date DESC NULLS LAST`;
+
+        const todayYmd = todayYmdIst();
+        const myParamIdx = scopeParams.length + 1;
+        const dtParamIdx = scopeParams.length + 2;
+
+        const [cntRes, rowsRes, bcRes, stgRes, ownRes, srcRes, stateRes] = await Promise.all([
           pool.query(`SELECT COUNT(*)::INT AS c FROM franchise_b2b_leads_v854 ${whereSql}`, params),
           pool.query(
             `SELECT lead_id, meritto_lead_id, lead_date, investor_name, mobile_10, city, state, stage, sub_stage, source, owner_name, owner_email, last_called, next_follow_up, ai_score, call_count, notes_summary
                FROM franchise_b2b_leads_v854 ${whereSql}
-              ORDER BY updated_at DESC NULLS LAST, lead_date DESC NULLS LAST
+              ${orderSql}
               LIMIT $${idx} OFFSET $${idx + 1}`,
             [...params, pageSize, offset]
-          )
+          ),
+          pool.query(
+            `SELECT
+               COUNT(*)::INT AS all_vault,
+               COUNT(*) FILTER (WHERE NOT (LOWER(COALESCE(stage,'')) ~ '(cold|never|invalid|junk|duplicate|closed\\s*lost|not\\s*interested)'))::INT AS active_pipeline,
+               COUNT(*) FILTER (WHERE LOWER(TRIM(COALESCE(owner_email,''))) = $${myParamIdx})::INT AS my_bucket,
+               COUNT(*) FILTER (WHERE LOWER(COALESCE(stage,'')) ~ '(hot|high|loi|visit|proposal|ready)' OR COALESCE(ai_score,0) >= 75)::INT AS hot_cnt,
+               COUNT(*) FILTER (WHERE LOWER(COALESCE(stage,'')) ~ 'interest')::INT AS interested_cnt,
+               COUNT(*) FILTER (WHERE COALESCE(call_count,0) = 0 OR LOWER(COALESCE(stage,'')) ~ 'untouch|new')::INT AS untouched_cnt,
+               COUNT(*) FILTER (WHERE COALESCE(next_follow_up,'') <> '' AND COALESCE(next_follow_up,'') <= $${dtParamIdx})::INT AS today_overdue_cnt,
+               COUNT(*) FILTER (WHERE LOWER(COALESCE(stage,'')) ~ '(later|average|future|nurture|follow)')::INT AS average_later_cnt,
+               COUNT(*) FILTER (WHERE LOWER(COALESCE(stage,'')) ~ '(deal\\s*done|won|signed|onboard|loi)')::INT AS deal_done_cnt,
+               COUNT(*) FILTER (WHERE LOWER(COALESCE(stage,'')) ~ '(cold|never|invalid|junk|not\\s*interested|closed\\s*lost)')::INT AS cold_never_cnt
+              FROM franchise_b2b_leads_v854 ${scopeSql}`,
+            [...scopeParams, viewer.email, todayYmd]
+          ).catch(() => ({ rows: [{}] })),
+          pool.query(`SELECT COALESCE(NULLIF(TRIM(stage),''),'Untouched') AS name, COUNT(*)::INT AS count FROM franchise_b2b_leads_v854 ${scopeSql} GROUP BY 1 ORDER BY 2 DESC LIMIT 60`, scopeParams).catch(() => ({ rows: [] })),
+          pool.query(`SELECT COALESCE(NULLIF(TRIM(owner_name),''),'Unassigned') AS name, COUNT(*)::INT AS count FROM franchise_b2b_leads_v854 ${scopeSql} GROUP BY 1 ORDER BY 2 DESC LIMIT 60`, scopeParams).catch(() => ({ rows: [] })),
+          pool.query(`SELECT COALESCE(NULLIF(TRIM(source),''),'Meritto B2B') AS name, COUNT(*)::INT AS count FROM franchise_b2b_leads_v854 ${scopeSql} GROUP BY 1 ORDER BY 2 DESC LIMIT 60`, scopeParams).catch(() => ({ rows: [] })),
+          pool.query(`SELECT COALESCE(NULLIF(TRIM(state),''),'Other / Pan-India') AS name, COUNT(*)::INT AS count FROM franchise_b2b_leads_v854 ${scopeSql} GROUP BY 1 ORDER BY 2 DESC LIMIT 60`, scopeParams).catch(() => ({ rows: [] }))
         ]);
+
         totalMatched = Number((cntRes.rows && cntRes.rows[0] && cntRes.rows[0].c) || 0);
+        const br = (bcRes.rows && bcRes.rows[0]) || {};
+        bucketCounts = {
+          ALL_ACTIVE: Number(br.active_pipeline || 0),
+          MINE: Number(br.my_bucket || 0),
+          HOT: Number(br.hot_cnt || 0),
+          INTERESTED: Number(br.interested_cnt || 0),
+          UNTOUCHED: Number(br.untouched_cnt || 0),
+          TODAY_OVERDUE: Number(br.today_overdue_cnt || 0),
+          DUE_FOLLOWUP: Number(br.today_overdue_cnt || 0),
+          NURTURE_LATER: Number(br.average_later_cnt || 0),
+          DEAL_DONE: Number(br.deal_done_cnt || 0),
+          COLD_ARCHIVE: Number(br.cold_never_cnt || 0),
+          ALL_9429: Number(br.all_vault || 0),
+          activePipeline: Number(br.active_pipeline || 0),
+          myBucket: Number(br.my_bucket || 0),
+          hot: Number(br.hot_cnt || 0),
+          interested: Number(br.interested_cnt || 0),
+          untouched: Number(br.untouched_cnt || 0),
+          todayOverdue: Number(br.today_overdue_cnt || 0),
+          averageLater: Number(br.average_later_cnt || 0),
+          dealDone: Number(br.deal_done_cnt || 0),
+          coldNever: Number(br.cold_never_cnt || 0),
+          allVault: Number(br.all_vault || 0)
+        };
+        const ownerRows = (ownRes.rows || []).map(r => ({ name: r.name, count: Number(r.count || 0) }));
+        for (const tm of ACTIVE_TEAM_LIST) {
+          if (!ownerRows.some(o => cleanLow(o.name).includes(cleanLow(tm.name.replace(/^JP\s*-\s*/i, ''))))) {
+            ownerRows.push({ name: tm.name, count: 0 });
+          }
+        }
+        if (!ownerRows.some(o => cleanLow(o.name) === 'unassigned')) ownerRows.push({ name: 'Unassigned', count: 0 });
+
+        facets = {
+          stages: (stgRes.rows || []).length ? stgRes.rows.map(r => ({ name: r.name, count: Number(r.count || 0) })) : facets.stages,
+          owners: ownerRows,
+          bdms: ownerRows,
+          assignedTo: ownerRows,
+          sources: (srcRes.rows || []).length ? srcRes.rows.map(r => ({ name: r.name, count: Number(r.count || 0) })) : facets.sources,
+          states: (stateRes.rows || []).length ? stateRes.rows.map(r => ({ name: r.name, count: Number(r.count || 0) })) : facets.states,
+          territories: ['VIRGIN_OPEN', 'EXPANSION_AVAILABLE', 'RUNNING_OR_EXPANSION', 'CLOSED_REVIVAL_OPPORTUNITY'],
+          activeTeam: ACTIVE_TEAM_LIST
+        };
+
         items = (rowsRes.rows || []).map(r => ({
           leadId: r.lead_id,
           merittoLeadId: r.meritto_lead_id || '',
@@ -972,6 +1124,7 @@ function mountV12128Routes(app, deps = {}) {
           source: r.source || 'Meritto B2B',
           ownerName: r.owner_name || 'Unassigned',
           ownerEmail: r.owner_email || '',
+          ownerActive: Boolean(r.owner_email),
           lastCalled: r.last_called || '',
           nextFollowUp: r.next_follow_up || '',
           aiScore: Number(r.ai_score || 50),
@@ -994,10 +1147,14 @@ function mountV12128Routes(app, deps = {}) {
       zeroSyncMerittoOrSheetCalls: true,
       timelineLazyLoadedOnClick: true,
       latencyMs: Date.now() - t0,
+      bucket: bucketF,
       page,
       pageSize,
       totalMatched,
       totalPages: Math.max(1, Math.ceil(totalMatched / pageSize)),
+      acl,
+      bucketCounts,
+      facets,
       items
     });
   });
@@ -1006,8 +1163,7 @@ function mountV12128Routes(app, deps = {}) {
   // 3. PHASE 1 SHEET-READ SUNSET TRACKER & ASYNC WRITE-ONLY OUTBOX
   // ==========================================================================
   app.get('/api/v12128/sheet-sunset/tracker', async (req, res) => {
-    const viewer = resolveViewer(req);
-    if (!viewer.email) return res.status(401).json({ ok: false, error: 'Login required.' });
+    res.setHeader('Cache-Control', 'no-store');
     const pool = getPool();
     await ensureV12128Tables(pool);
     let outboxRecent = MEM_V12128.outboxMem.slice(0, 20);

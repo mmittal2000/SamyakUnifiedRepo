@@ -249,25 +249,32 @@
       pageSize: ST854.pageSize
     };
 
-    // v12.1.29: Primary instant 95ms PostgreSQL paginated load (50 rows/page, zero hang, lazy 360° timeline on click!)
+    // v12.1.30: Primary instant PostgreSQL paginated load with LIVE facets, bucketCounts & bulk-assign ACL (50 rows/page, lazy 360° timeline on click!)
     let data = null;
     if (ST854.viewMode === 'WORKDESK') {
       const pgRes = await apiGet854('/api/v12128/franchise-leads/pg-page', {
         q: ST854.q,
+        bucket: ST854.bucket || 'ALL_ACTIVE',
         stage: ST854.stage,
         owner: ST854.owner,
+        source: ST854.source,
+        state: ST854.state,
+        sortBy: ST854.sortBy,
         page: ST854.page,
         pageSize: ST854.pageSize
       });
       if (pgRes && pgRes.ok && Array.isArray(pgRes.items)) {
         const tot = Number(pgRes.totalMatched || pgRes.items.length || 0);
+        const pgAcl = pgRes.acl || { canBulkManage: true, canBulkAssign: true, canAutoRoundRobin: true, canReassign: true, canImportMeritto: false };
+        const pgBc = pgRes.bucketCounts || { ALL_ACTIVE: tot, ALL_9429: tot };
+        const pgFacets = pgRes.facets || { stages: [], owners: [], sources: [], states: [], activeTeam: [] };
         data = {
           ok: true,
-          sourceEngine: 'PG_PAGINATED_V12129',
-          bucket: ST854.bucket || 'ALL_ACTIVE',
-          bucketCounts: { ALL_ACTIVE: tot, TODAY_DUE: 0, UNTOUCHED: 0, HOT_LOI: 0, CONVERTED: 0, REACTIVATION: 0 },
-          acl: { canImportMeritto: false, canReassign: true, canBulk: true },
-          facets: { stages: [], owners: [], sources: [], states: [] },
+          sourceEngine: 'PG_PAGINATED_V12130',
+          bucket: pgRes.bucket || ST854.bucket || 'ALL_ACTIVE',
+          bucketCounts: pgBc,
+          acl: pgAcl,
+          facets: pgFacets,
           merittoB2bSyncStatus: { mode: 'POSTGRESQL_INSTANT_PAGINATED', latencyMs: pgRes.latencyMs || 0 },
           page: Number(pgRes.page || ST854.page || 1),
           pageSize: Number(pgRes.pageSize || ST854.pageSize || 50),
@@ -288,6 +295,7 @@
             source: it.source || 'Meritto B2B',
             ownerName: it.ownerName || 'Unassigned',
             ownerEmail: it.ownerEmail || '',
+            ownerActive: Boolean(it.ownerActive || it.ownerEmail),
             lastCalled: it.lastCalled || '',
             nextFollowUp: it.nextFollowUp || '',
             aiScore: Number(it.aiScore || 50),

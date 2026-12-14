@@ -262,7 +262,7 @@
     wishDraftScreenshot: '',
     wishDraftMeta: null,
     studentViewMode: 'ROWS', // ROWS | TILES
-    studentFilters: { q: '', branch: 'BRAND_OWNED_27', course: 'ALL', status: 'ALL', preset: 'ALL', sortBy: 'NEWEST', page: 1 },
+    studentFilters: { q: '', branch: 'BRAND_OWNED_27', course: 'ALL', status: 'ALL', preset: 'ALL', sortBy: 'NEWEST', page: 1, pageSize: 50 },
     selectedStudentIds: [],
     unmaskedPhones: {},
     feeFilter: { q: '', domain: 'ALL', batch: 'ALL', tier: 'METRO' },
@@ -348,6 +348,8 @@
     STATE.adminBranchScope = v;
     if (v === 'ALL') {
       STATE.studentFilters.branch = 'ALL';
+      STATE.studentFilters.page = 1;
+      if (STATE.leadsFiltersV833) { STATE.leadsFiltersV833.branch = 'ALL'; STATE.leadsFiltersV833.page = 1; }
       if (STATE.v751 && STATE.v751.subFormsFilter) STATE.v751.subFormsFilter.branch = 'ALL';
       if (STATE.v751 && STATE.v751.certFilter) STATE.v751.certFilter.branch = 'ALL';
       if (STATE.v760) STATE.v760.cashBranch = 'ALL';
@@ -358,6 +360,8 @@
     } else if (v === 'BRAND_OWNED' || v === 'BRAND_OWNED_27') {
       STATE.adminBranchScope = 'BRAND_OWNED';
       STATE.studentFilters.branch = 'BRAND_OWNED_27';
+      STATE.studentFilters.page = 1;
+      if (STATE.leadsFiltersV833) { STATE.leadsFiltersV833.branch = 'BRAND_OWNED_27'; STATE.leadsFiltersV833.page = 1; }
       if (STATE.v751 && STATE.v751.subFormsFilter) STATE.v751.subFormsFilter.branch = 'BRAND_OWNED_27';
       if (STATE.v751 && STATE.v751.certFilter) STATE.v751.certFilter.branch = 'BRAND_OWNED_27';
       window.__smyk850AdmIntelBranch = 'BRAND_OWNED_27';
@@ -366,6 +370,8 @@
     } else if (v === 'PARTNER' || v === 'PARTNER_148') {
       STATE.adminBranchScope = 'PARTNER';
       STATE.studentFilters.branch = 'PARTNER_148';
+      STATE.studentFilters.page = 1;
+      if (STATE.leadsFiltersV833) { STATE.leadsFiltersV833.branch = 'PARTNER_148'; STATE.leadsFiltersV833.page = 1; }
       if (STATE.v751 && STATE.v751.subFormsFilter) STATE.v751.subFormsFilter.branch = 'PARTNER_148';
       if (STATE.v751 && STATE.v751.certFilter) STATE.v751.certFilter.branch = 'PARTNER_148';
       window.__smyk850AdmIntelBranch = 'PARTNER_148';
@@ -373,6 +379,8 @@
       STATE.dmSelectedBranch = '';
     } else {
       STATE.studentFilters.branch = v;
+      STATE.studentFilters.page = 1;
+      if (STATE.leadsFiltersV833) { STATE.leadsFiltersV833.branch = v; STATE.leadsFiltersV833.page = 1; }
       if (STATE.v751 && STATE.v751.subFormsFilter) STATE.v751.subFormsFilter.branch = v;
       if (STATE.v751 && STATE.v751.certFilter) STATE.v751.certFilter.branch = v;
       if (STATE.v760) STATE.v760.cashBranch = v;
@@ -992,7 +1000,7 @@
           // Any clicked Menu ▾ tab IMMEDIATELY promotes into the center bar with its crisp icon as the active pill!
           const PROMOTE_LABELS_V12124 = {
             ADMIN: '🛡️ Admin', ACCOUNTS: '🏦 ' + accountsLabel, HR: '🪪 HR', HIRING: '💼 Hiring', DM: '📈 DM',
-            HISAB: '📒 Hisab', TASKS: '✅ Tasks', FRANCHISE: '🏢 Franchise Leads', PARTNERS: '🤝 Partners', LEADS: '🔥 Leads',
+            HISAB: '📒 Hisab', TASKS: '✅ Tasks', FRANCHISE: '🏢 Franchise', PARTNERS: '🤝 Partners', LEADS: '🔥 Leads',
             STUDENTS: '🎓 Students', COURSES: '📚 Courses', CERTIFICATES: '🏅 Certificates',
             RECURRING_EXPENSES: '💸 Recurring Exp', SHEET_SUNSET: '🌅 Sheet Sunset',
             RAZORPAY: '⚡ Razorpay', EOD: '📊 EOD', HELP: '❓ Help', AUTOMATION: '⚙️ Automation',
@@ -1006,7 +1014,7 @@
             cleanPills960.push({ id: 'PARTNERS', label: '🤝 Partners' });
             cleanPills960.push({ id: 'STUDENTS', label: '🎓 Students' });
           } else if (isFranTeamOnly960) {
-            cleanPills960.push({ id: 'FRANCHISE', label: '🏢 Franchise Leads' });
+            cleanPills960.push({ id: 'FRANCHISE', label: '🏢 Franchise' });
             if (isDevOrKomal960) cleanPills960.push({ id: 'PARTNERS', label: '🤝 Partners' });
           } else if (isPart960) {
             cleanPills960.push({ id: 'PARTNERS', label: '🤝 Partners' });
@@ -1023,14 +1031,15 @@
             cleanPills960.push({ id: 'LEADS', label: '🔥 Leads' });
             cleanPills960.push({ id: 'STUDENTS', label: '🎓 Students' });
             if (isCmd960 || isSub960) {
-              cleanPills960.push({ id: 'FRANCHISE', label: '🏢 Franchise Leads' });
+              cleanPills960.push({ id: 'FRANCHISE', label: '🏢 Franchise' });
               cleanPills960.push({ id: 'PARTNERS', label: '🤝 Partners' });
             }
           }
           const isFormsActive960 = (act960 === 'FORMS') || (act960 === 'STUDENTS' && (STATE.studentSubTab === 'ALL_FORMS' || STATE.studentSubTab === 'FILL_FORMS' || (STATE.subTab && STATE.subTab.STUDENTS === 'ALL_FORMS')));
           const finalPills960 = cleanPills960.slice(0, (isCmd960 || isSub960) ? 4 : 3);
-          // Dynamic Menu Promotion: swap lowest-priority non-active pill if tight, never leaving generic Menu ▾ as sole active indicator
-          if (!isFormsActive960 && act960 && act960 !== 'HOME' && act960 !== 'FORMS' && !finalPills960.some(p => p.id === act960)) {
+          const isSheetSunset960 = (act960 === 'SHEET_SUNSET');
+          // Dynamic Menu Promotion: swap lowest-priority non-active pill if tight, never leaving generic Menu ▾ as sole active indicator (and NEVER let SHEET_SUNSET replace Partners!)
+          if (!isFormsActive960 && !isSheetSunset960 && act960 && act960 !== 'HOME' && act960 !== 'FORMS' && !finalPills960.some(p => p.id === act960)) {
             const promLbl = PROMOTE_LABELS_V12124[act960] || (canonTabsMap.get(act960) && canonTabsMap.get(act960).label) || (act960.charAt(0) + act960.slice(1).toLowerCase().replace(/_/g, ' '));
             if (finalPills960.length >= 3) {
               finalPills960[finalPills960.length - 1] = { id: act960, label: promLbl, promoted: true };
@@ -1441,7 +1450,9 @@
       return await window.navV700('ACCOUNTS', 'RECURRING_EXPENSES');
     }
     if (itemId === 'SHEET_SUNSET') {
-      return await window.navV700('SHEET_SUNSET');
+      if (typeof window.openAutomationSheetSunsetV12130 === 'function') return window.openAutomationSheetSunsetV12130();
+      if (typeof window.openCentralAutomationTabV1049 === 'function') return window.openCentralAutomationTabV1049('SHEET_SUNSET');
+      return;
     }
     if (itemId === 'MM_PERSONAL') {
       if (typeof window.openCmdPersonalHubV1211 === 'function') return window.openCmdPersonalHubV1211();
@@ -3128,7 +3139,7 @@ function renderMineActionBannerV733() {
       const activeCohort = f.cohort || 'ACTIVE_7180';
       const effectiveLens = (sub === 'DIRECTORY' && f.preset === 'ALL' && !f.q && !STATE.forceMineStudentsV751) ? 'WE' : STATE.lens;
       const incXfer = (f.includeXfer || sub === 'DEFAULTERS' || f.preset === 'XFER_ORPHANS') ? '1' : '';
-      const stuPs920 = Number(f.pageSize || (STATE.studentViewMode === 'GRID_EDIT' ? 50 : 36)) || 36;
+      const stuPs920 = Number(f.pageSize || 50) || 50;
       const qs = `q=${encodeURIComponent(f.q || '')}&branch=${encodeURIComponent(f.branch)}&course=${encodeURIComponent(f.course)}&status=${encodeURIComponent(f.status)}&preset=${encodeURIComponent(f.preset)}&cohort=${encodeURIComponent(activeCohort)}&sortBy=${encodeURIComponent(f.sortBy)}&lens=${encodeURIComponent(effectiveLens)}&fromDate=${encodeURIComponent(f.fromDate || '')}&toDate=${encodeURIComponent(f.toDate || '')}&includeXfer=${incXfer}&page=${f.page}&pageSize=${stuPs920}`;
       if (body) body.setAttribute('data-v1137-loading', '1');
       let data = null;
@@ -9266,12 +9277,12 @@ async function renderInfraStage(stage) {
       if (t === 'STUDENTS') return await renderStudentsStage(targetEl);
       if (t === 'LEADS') return await renderLeadsStage(targetEl);
       if (t === 'PARTNERS') {
-        targetEl.innerHTML = '<div id="smyk12128PartnersStageHost" class="card700">Loading 🤝 Partners Hub...</div>';
-        return window.loadV12128HubModule().then(() => window.renderPartnersVerticalV12128 && window.renderPartnersVerticalV12128('smyk12128PartnersStageHost'));
+        targetEl.innerHTML = '<div id="smyk12128PartnersStageHost" style="width:100%;max-width:100%;box-sizing:border-box;margin:0;padding:0;">Loading 🤝 Partners Hub...</div>';
+        return window.loadV12128HubModule().then(() => window.renderPartnersVerticalV12128 && window.renderPartnersVerticalV12128(targetEl.querySelector('#smyk12128PartnersStageHost') || 'smyk12128PartnersStageHost'));
       }
       if (t === 'SHEET_SUNSET') {
-        targetEl.innerHTML = '<div id="smyk12128SheetSunsetStageHost" class="card700">Loading Phase 1 Sheet-Read Sunset Tracker...</div>';
-        return window.loadV12128HubModule().then(() => window.renderSheetSunsetTrackerV12128 && window.renderSheetSunsetTrackerV12128('smyk12128SheetSunsetStageHost'));
+        if (typeof window.openAutomationSheetSunsetV12130 === 'function') window.openAutomationSheetSunsetV12130();
+        return;
       }
       if (t === 'FRANCHISE') return await window.renderFranchiseStageV780(targetEl);
       if (t === 'ACCOUNTS') {
@@ -9930,7 +9941,7 @@ async function renderInfraStage(stage) {
 
       // [v12.1.14 Gate 133] Eagerly prefetch /api/v70/students in parallel with boot so Students tab paints in < 1.5s!
       const eagerStudentsPromise = apiGet(
-        '/api/v70/students?q=&branch=ALL&course=ALL&status=ALL&preset=ALL&cohort=ACTIVE_7180&sortBy=NEWEST&lens=WE&fromDate=&toDate=&includeXfer=&page=1&pageSize=36',
+        '/api/v70/students?q=&branch=ALL&course=ALL&status=ALL&preset=ALL&cohort=ACTIVE_7180&sortBy=NEWEST&lens=WE&fromDate=&toDate=&includeXfer=&page=1&pageSize=50',
         'students_last',
         { keepAlive: true }
       ).then((stD) => {
@@ -13406,14 +13417,23 @@ async function renderInfraStage(stage) {
     if (!viewer.isPartner && typeof window.canViewerSeeFranchiseB2bLeadsV854 !== 'function' && typeof window.loadSamyakLazyModuleV12113 === 'function') {
       await window.loadSamyakLazyModuleV12113('franchise-b2b');
     }
-    const canSeeB2bLeads = !viewer.isPartner && (typeof window.canViewerSeeFranchiseB2bLeadsV854 === 'function' ? window.canViewerSeeFranchiseB2bLeadsV854(viewer) : Boolean(viewer.isEffectiveCmd || viewer.isCmd || viewer.isSubAdmin || viewer.isFranchiseTeam));
+    const storedAuthEm12130 = String(
+      viewer.email || STATE.email || window.__SMYK_AUTH_EMAIL ||
+      (typeof localStorage !== 'undefined' && (localStorage.getItem('smyk733_real_auth_email') || localStorage.getItem('smyk_user_email'))) || ''
+    ).trim().toLowerCase();
+    const isBootPrivileged12130 = ['mmittal2000@gmail.com', 'm.mittal2000@gmail.com', 'manish.mittal@samyakinfotech.com', 'cmd@samyakinfotech.com', 'monikasain223@gmail.com', 'smilewithmahak@gmail.com', 'meghnagupta@samyakinfotech.com', 'meghna@samyakinfotech.com'].includes(storedAuthEm12130);
+    const canSeeB2bLeads = !viewer.isPartner && (isBootPrivileged12130 || (typeof window.canViewerSeeFranchiseB2bLeadsV854 === 'function' ? window.canViewerSeeFranchiseB2bLeadsV854(viewer) : Boolean(viewer.isEffectiveCmd || viewer.isCmd || viewer.isSubAdmin || viewer.isFranchiseTeam)));
     // v12.1.1: Clean Franchise Home shows B2B Investor KPI strip + Franchise Leads CRM first!
     // Unified All-Network Branch Status Studio (144 Centers) lives strictly in its dedicated "All Branches & Status" (PARTNER_360) subtab.
     const defaultFranSub = canSeeB2bLeads ? 'FRANCHISE_LEADS_CRM' : 'PARTNER_360';
     const sub = STATE.subTab.FRANCHISE || STATE.franchiseSubTab || defaultFranSub;
     const certQ = STATE.franCertLookupQ780 || '';
-    const canAccessFranSuite = Boolean(viewer.isEffectiveCmd || viewer.isCmd || viewer.isSubAdmin || viewer.isFranchiseTeam || viewer.isPartner || viewer.isAccounts || viewer.isAudit);
+    const canAccessFranSuite = Boolean(isBootPrivileged12130 || viewer.isEffectiveCmd || viewer.isCmd || viewer.isSubAdmin || viewer.isFranchiseTeam || viewer.isPartner || viewer.isAccounts || viewer.isAudit);
     if (!canAccessFranSuite) {
+      if (!STATE.bootstrap && storedAuthEm12130) {
+        stage.innerHTML = `<div class="card700">Loading 🏢 Franchise Workspace...</div>`;
+        return;
+      }
       stage.innerHTML = `<div class="card700"><h3>Franchise Suite Restricted</h3><p>This module is available to Franchise Team, Partners, Accounts, Sub-Admins, and CMD.</p></div>`;
       return;
     }
@@ -17764,7 +17784,7 @@ async function renderInfraStage(stage) {
       {
         title: 'Franchise & Partners',
         links: [
-          ...(isFranSales ? [['🏢 Franchise Leads (B2B CRM)', "window.navV700('FRANCHISE')"]] : []),
+          ...(isFranSales ? [['🏢 Franchise (B2B CRM)', "window.navV700('FRANCHISE')"]] : []),
           ...((isAdmin || isPartnerSup || isPartner || isAcc) ? [['🤝 Partners Hub', "window.navV700('PARTNERS')"]] : []),
           ...((isAdmin || isPartnerSup || isAcc) ? [['🏛️ Monthly Royalty Calc (R85)', "window.launchFranchiseRoyaltyCalcV12127&&window.launchFranchiseRoyaltyCalcV12127()"]] : [])
         ]
@@ -17781,12 +17801,31 @@ async function renderInfraStage(stage) {
       {
         title: 'Governance, Help & Executive',
         links: [
-          ...(isAdmin ? [['🛡️ Rules Control Center', "window.selectMenuTileV732('RULES_CONTROL',event)"], ['🌅 Automation & Sheet-Read Sunset', "window.navV700('SHEET_SUNSET')"]] : []),
+          ...(isAdmin ? [['🛡️ Rules Control Center', "window.selectMenuTileV732('RULES_CONTROL',event)"], ['🌅 Automation & Sheet-Read Sunset', "window.openAutomationSheetSunsetV12130()"]] : []),
           ['❓ Help & 24-Day Training', "window.selectMenuTileV732('HELP_UNIFIED',event)"],
           ...(isCmd ? [['👑 MM Executive Hub', "window.selectMenuTileV732('MM_PERSONAL',event)"]] : [])
         ]
       }
     ].filter(g => g.links.length > 0);
+
+    window.openAutomationSheetSunsetV12130 = async function () {
+      if (typeof window.openCentralAutomationTabV1049 === 'function') {
+        return window.openCentralAutomationTabV1049('SHEET_SUNSET');
+      }
+      var meta1049 = document.querySelector('meta[name="samyak-v1049-automation-help-bundle"]');
+      if (meta1049 && meta1049.getAttribute('content')) {
+        await new Promise(function (resolve) {
+          var s = document.createElement('script');
+          s.src = meta1049.getAttribute('content');
+          s.onload = resolve;
+          s.onerror = resolve;
+          document.head.appendChild(s);
+        });
+      }
+      if (typeof window.openCentralAutomationTabV1049 === 'function') {
+        return window.openCentralAutomationTabV1049('SHEET_SUNSET');
+      }
+    };
 
     var footer = document.getElementById('smyk12128SitemapFooter');
     if (!footer) {

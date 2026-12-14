@@ -12,7 +12,8 @@
     'monikasain223@gmail.com': 1,
     'smilewithmahak@gmail.com': 1,
     'mahiprathore444@gmail.com': 1,
-    'meghna.samyak@gmail.com': 1
+    'meghna.samyak@gmail.com': 1,
+    'meghnagupta@samyakinfotech.com': 1
   };
 
   function esc(s) {
@@ -57,16 +58,45 @@
   // ==========================================================================
   // 1. DEDICATED `⚙️ AUTOMATION` TAB (CMD & SUB-ADMIN ONLY)
   // ==========================================================================
-  window.openCentralAutomationTabV1049 = function () {
+  window.openCentralAutomationTabV1049 = function (focusSection) {
     var em = getViewerEmail();
-    openOverlayV1049('⚙️ Automation — Central Nightly & Event Automation Control Plane', '<div>Loading central Automation governance...</div>');
-    fetch('/api/v1049/automations/hub?email=' + encodeURIComponent(em))
+    var isSunsetFocus = String(focusSection || '').toUpperCase() === 'SHEET_SUNSET';
+    var titleTxt = isSunsetFocus
+      ? '⚙️ Automation & 🌅 Sheet-Read Sunset Control Plane'
+      : '⚙️ Automation — Central Nightly & Event Automation Control Plane';
+    openOverlayV1049(
+      titleTxt,
+      '<div id="smyk12128AutoSunsetHostTop" style="' + (isSunsetFocus ? 'margin-bottom:16px;' : 'display:none;') + '"></div>' +
+      '<div id="smyk1049AutoHubInner">Loading central Automation governance...</div>' +
+      '<div id="smyk12128AutoSunsetHost" style="' + (isSunsetFocus ? 'display:none;' : 'margin-top:16px;') + '"></div>'
+    );
+    var sunsetHostId = isSunsetFocus ? 'smyk12128AutoSunsetHostTop' : 'smyk12128AutoSunsetHost';
+    var mountAutoSunset = function () {
+      if (typeof window.renderSheetSunsetTrackerV12128 === 'function') {
+        window.renderSheetSunsetTrackerV12128(sunsetHostId);
+      }
+    };
+    if (typeof window.renderSheetSunsetTrackerV12128 === 'function') {
+      mountAutoSunset();
+    } else if (typeof window.loadV12128HubModule === 'function') {
+      window.loadV12128HubModule().then(mountAutoSunset).catch(function () {});
+    } else {
+      var s12128 = document.createElement('script');
+      s12128.src = '/portal-cdn/v260/samyak-v12128-partners-expenses-sitemap.js?v=12130';
+      s12128.onload = mountAutoSunset;
+      document.head.appendChild(s12128);
+    }
+
+    fetch('/api/v1049/automations/hub?email=' + encodeURIComponent(em), {
+      credentials: 'same-origin',
+      headers: em ? { 'x-samyak-user': em } : {}
+    })
       .then(function (r) { return r.json(); })
       .then(function (d) {
-        var body = document.getElementById('smyk1049OverlayBody');
-        if (!body) return;
+        var inner = document.getElementById('smyk1049AutoHubInner');
+        if (!inner) return;
         if (!d || !d.ok) {
-          body.innerHTML = '<div style="color:#dc2626;font-weight:800;">' + esc((d && d.error) || 'Restricted to CMD & Sub-Admins.') + '</div>';
+          inner.innerHTML = '<div style="color:#dc2626;font-weight:800;margin-top:10px;">' + esc((d && d.error) || 'Restricted to CMD & Sub-Admins.') + '</div>';
           return;
         }
         var rowsHtml = (d.automations || []).map(function (a) {
@@ -91,7 +121,7 @@
           '</tr>';
         }).join('');
 
-        body.innerHTML =
+        inner.innerHTML =
           '<div class="smyk1049-banner">' +
             '<div>' +
               '<div style="font-weight:900;font-size:14px;">All Automations Governed From This Single Tab — Zero Daytime Disturbance (9:00 AM – 8:14 PM IST Protected)</div>' +
@@ -109,15 +139,10 @@
           '<table class="smyk1049-table">' +
             '<thead><tr><th>Automation &amp; Purpose</th><th>Status</th><th>IST Window</th><th>Last Execution</th><th>Controls</th></tr></thead>' +
             '<tbody>' + rowsHtml + '</tbody>' +
-          '</table>' +
-          '<div id="smyk12128AutoSunsetHost" style="margin-top:16px;"></div>';
-        var mountAutoSunset = function () {
-          if (typeof window.renderSheetSunsetTrackerV12128 === 'function') {
-            window.renderSheetSunsetTrackerV12128('smyk12128AutoSunsetHost');
-          }
-        };
-        if (typeof window.renderSheetSunsetTrackerV12128 === 'function') mountAutoSunset();
-        else if (typeof window.loadV12128HubModule === 'function') window.loadV12128HubModule().then(mountAutoSunset).catch(function () {});
+          '</table>';
+      }).catch(function () {
+        var inner = document.getElementById('smyk1049AutoHubInner');
+        if (inner) inner.innerHTML = '<div style="color:#64748b;font-size:12px;">Automation schedule list unavailable in offline preview.</div>';
       });
   };
 
