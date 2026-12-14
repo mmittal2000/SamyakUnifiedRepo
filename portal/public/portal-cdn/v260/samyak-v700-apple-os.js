@@ -1135,12 +1135,30 @@
               alert((r && r.error) || 'Only CMD & Shankar/Accounts can edit Pay Online settings.');
             }
           };
+          if (!viewer.isPartner && !window.__SMYK_CASH_PILL_HYDRATED_V12132) {
+            window.__SMYK_CASH_PILL_HYDRATED_V12132 = true;
+            fetch('/api/v12132/cash/ssot?email=' + encodeURIComponent(curEmR), {
+              headers: { 'x-samyak-user': curEmR, 'x-samyak-real-user': String(STATE.realEmail || curEmR) },
+              cache: 'no-store'
+            }).then(r => r.ok ? r.json() : null).then(d => {
+              if (!d || !d.ok) return;
+              window.__SMYK_CASH_SSOT_V12132 = d;
+              const pill = document.getElementById('smyk12132TopCashPill');
+              if (pill) {
+                const aEl = pill.querySelector('.smyk12132-cash-amt');
+                if (aEl) aEl.textContent = '₹' + Math.round(Number(d.topPillCashInHandRs || 0)).toLocaleString('en-IN');
+                pill.setAttribute('data-cash-rs', String(Math.round(Number(d.topPillCashInHandRs || 0))));
+                pill.setAttribute('data-cash-epoch', String(d.cashLedgerEpoch || 1));
+              }
+            }).catch(() => {});
+          }
           return `
             <span id="smyk12130PayOnlineWrap" data-v12130-pay-online="1" style="display:${rzpCfg.razorpay_pay_enabled !== false ? 'inline-flex' : 'none'};align-items:center;gap:2px;background:linear-gradient(135deg,#0f766e,#0d9488);border-radius:999px;padding:2px 4px 2px 8px;color:#fff;font-size:11.5px;font-weight:800;white-space:nowrap;">
               <a id="smyk12130PayOnlineBtn" href="${esc(rzpCfg.razorpay_pay_url || 'https://rzp.io/l/Samyak')}" target="_blank" rel="noopener noreferrer" style="color:#fff;text-decoration:none;display:inline-flex;align-items:center;gap:4px;" title="Samyak IT Solutions Pvt Ltd — Official Razorpay Payment Link"><span>💳</span><span class="smyk12130-pay-lbl">${esc(rzpCfg.razorpay_pay_label || 'Pay Online')}</span></a>
               <button type="button" id="smyk12130PayCopyBtn" onclick="window.copyRazorpayPayLinkV12130(event)" title="Copy Razorpay Link for WhatsApp" aria-label="Copy Razorpay Link" style="background:rgba(255,255,255,0.2);border:none;color:#fff;border-radius:999px;padding:2px 5px;cursor:pointer;font-size:10.5px;">📋</button>
               ${canEditRzp ? `<button type="button" id="smyk12130PayEditBtn" onclick="window.editRazorpayPayConfigV12130(event)" title="Edit Pvt Ltd Razorpay Link (CMD &amp; Accounts Only)" aria-label="Edit Razorpay Link" style="background:rgba(255,255,255,0.2);border:none;color:#fff;border-radius:999px;padding:2px 5px;cursor:pointer;font-size:10.5px;">⚙️</button>` : ''}
             </span>
+            ${!viewer.isPartner ? `<button type="button" id="smyk12132TopCashPill" data-v12132-top-cash-pill="1" data-cash-rs="${window.__SMYK_CASH_SSOT_V12132 ? Math.round(Number(window.__SMYK_CASH_SSOT_V12132.topPillCashInHandRs || 0)) : ''}" data-cash-epoch="${window.__SMYK_CASH_SSOT_V12132 ? String(window.__SMYK_CASH_SSOT_V12132.cashLedgerEpoch || 1) : ''}" class="smyk910-hdr-util-pill" style="display:inline-flex;align-items:center;gap:4px;background:linear-gradient(135deg,#065f46,#059669);color:#fff;border:none;border-radius:999px;padding:4px 9px;font-size:11.5px;font-weight:900;cursor:pointer;white-space:nowrap;" onclick="if(window.openOperationalFormV751)window.openOperationalFormV751('CASH_SETTLEMENT');" title="Live Branch Cash-in-Hand (Canonical ₹0-Drift SSOT)"><span>💵</span><span class="smyk12132-cash-amt">${window.__SMYK_CASH_SSOT_V12132 ? ('₹' + Math.round(Number(window.__SMYK_CASH_SSOT_V12132.topPillCashInHandRs || 0)).toLocaleString('en-IN')) : '₹...'}</span></button>` : ''}
             ${showRakeshVidBtn ? `<button type="button" id="smyk12127RakeshVideoGuideBtn" class="smyk910-hdr-util-pill" style="background:linear-gradient(135deg,#059669,#0f766e);color:#fff;border:none;font-weight:800;padding:5px 10px;border-radius:999px;cursor:pointer;" onclick="window.launchRakeshPulseVideoGuideV12127(event)" title="Samyak Pulse HRMS &amp; Staff Attendance — 6-Chapter Hinglish Video Guide (Click-Only Audio)"><span>🎬</span><span>HR &amp; Pulse Video Guide</span></button>` : ''}
             <button type="button" id="smyk1218TopFormsPinBtn" data-tab="FORMS" data-tab-id="FORMS" class="smyk910-hdr-util-pill smyk12124-hdr-forms-btn ${isFormsActR ? 'active' : ''}" onclick="window.toggleTopFormsDropdownV12124d(event)" title="All Operational Forms"><span>📝</span><span>Forms ▾</span></button>
             <button type="button" id="smyk760SpotlightBtn" class="smyk890-util-icon-btn smyk910-hdr-util-pill smyk12124-hdr-icon-btn" onclick="window.openSpotlightV760()" title="Search Portal (Ctrl+K / ⌘K)" aria-label="Search Portal"><span>🔍</span></button>
@@ -10247,7 +10265,10 @@ async function renderInfraStage(stage) {
     { id: 'REQUEST_TRAINER', shortLabel: 'Request Trainer', title: 'Request Trainer / Faculty', icon: '👩‍🏫', accent: '#9333ea', badge: 'Trainer Request', visibleToPartner: true, fields: [{ key: 'branch', label: 'Branch', type: 'branch', required: true }, { key: 'course', label: 'Course / Skill Needed', type: 'course', required: true }, { key: 'remarks', label: 'Batch Timing & Details', type: 'text', required: true }] },
     { id: 'WALKIN_QUICK_LEAD', shortLabel: 'Walk-In / Quick Lead', title: 'Walk-In / Phone Inquiry Quick Lead', icon: '📞', accent: '#0891b2', badge: '<15m SLA', visibleToPartner: true, fields: [{ key: 'branch', label: 'Branch', type: 'branch', required: true }, { key: 'studentName', label: 'Enquirer Name', type: 'text', required: true }, { key: 'mobile', label: 'Mobile (10-digit)', type: 'tel', required: true }, { key: 'course', label: 'Interested Course', type: 'course', required: true }] },
     { id: 'STAFF_ONBOARDING', shortLabel: 'Staff Onboarding', title: 'Staff & Faculty Onboarding Request', icon: '🪪', accent: '#334155', badge: 'Onboarding', visibleToPartner: false, fields: [{ key: 'branch', label: 'Branch', type: 'branch', required: true }, { key: 'studentName', label: 'Staff Full Name', type: 'text', required: true }, { key: 'mobile', label: 'Mobile', type: 'tel', required: true }] },
-    { id: 'STAFF_LEAVE', shortLabel: 'Staff Leave', title: 'Prior-Day Staff / Faculty Leave Plan', icon: '🗓️', accent: '#64748b', badge: 'Pre-5 PM Rule', visibleToPartner: false, fields: [{ key: 'branch', label: 'Branch', type: 'branch', required: true }, { key: 'remarks', label: 'Leave Dates & Reason', type: 'text', required: true }] }
+    { id: 'STAFF_LEAVE', shortLabel: 'Staff Leave', title: 'Prior-Day Staff / Faculty Leave Plan', icon: '🗓️', accent: '#64748b', badge: 'Pre-5 PM Rule', visibleToPartner: false, fields: [{ key: 'branch', label: 'Branch', type: 'branch', required: true }, { key: 'remarks', label: 'Leave Dates & Reason', type: 'text', required: true }] },
+    { id: 'FREE_WOMAN_RSCIT', shortLabel: 'Free Woman RS-CIT/CFA', title: 'Free Woman RS-CIT / RS-CFA Form', icon: '👩‍💻', accent: '#db2777', badge: 'Govt RKCL Scheme', visibleToPartner: true, isV12132LegacyForm: true, fields: [] },
+    { id: 'CATALYSTS_INCENTIVE_EXP', shortLabel: 'Catalysts Incentive', title: 'Catalysts Incentive Expense Form', icon: '🏆', accent: '#d97706', badge: 'Incentive Exp', visibleToPartner: false, isV12132LegacyForm: true, fields: [] },
+    { id: 'STUDENT_RESUME_SUBMISSION', shortLabel: 'Student Resume', title: 'Resume Submission by Samyak Students', icon: '📄', accent: '#2563eb', badge: 'Placements Vault', visibleToPartner: true, isV12132LegacyForm: true, fields: [] }
   ];
 
   STATE.v751 = {
@@ -10287,13 +10308,16 @@ async function renderInfraStage(stage) {
   window.canAccessCustodianDebitFormV12124d = function (viewer) {
     const v = viewer || (STATE.bootstrap && STATE.bootstrap.viewer) || {};
     const isViewAs = Boolean(STATE.previewEmail || STATE.viewAsRole || v.isPreviewingRole);
-    if (isViewAs) return false;
     if (v.isPartner) return false;
     const em = String(v.email || STATE.email || '').trim().toLowerCase();
     const realEm = String(v.realEmail || STATE.realEmail || em).trim().toLowerCase();
+    const isCust = CUSTODIAN_EMAILS_V12124D.has(em);
+    if (isViewAs) {
+      // Allow real CMD to inspect a designated custodian via View As (e.g. View As Shankar), block all other View As
+      return Boolean(realEm === 'mmittal2000@gmail.com' && isCust);
+    }
     const isCmd = Boolean(v.isEffectiveCmd || realEm === 'mmittal2000@gmail.com');
     const isHoAdmin = Boolean(v.isSubAdmin || v.isAdmin);
-    const isCust = CUSTODIAN_EMAILS_V12124D.has(em);
     return Boolean(isCmd || isHoAdmin || isCust);
   };
 
@@ -10313,6 +10337,13 @@ async function renderInfraStage(stage) {
       const idxSettle = filtered.findIndex(f => f.id === 'CASH_SETTLEMENT');
       if (idxSettle >= 0) filtered.splice(idxSettle + 1, 0, CUSTODIAN_DEBIT_HO_FORM_DEF_V12124D);
       else filtered.unshift(CUSTODIAN_DEBIT_HO_FORM_DEF_V12124D);
+    }
+    // Always include the 3 v12.1.32 native legacy forms (`15 -> 18`) respecting Partner visibility
+    for (const lfId of ['FREE_WOMAN_RSCIT', 'CATALYSTS_INCENTIVE_EXP', 'STUDENT_RESUME_SUBMISSION']) {
+      if (!filtered.some(f => f.id === lfId)) {
+        const lfDef = FORMS_META_FALLBACK_V751.find(x => x.id === lfId);
+        if (lfDef && (!isPartner || lfDef.visibleToPartner !== false)) filtered.push(lfDef);
+      }
     }
     return filtered;
   };
@@ -10958,6 +10989,10 @@ async function renderInfraStage(stage) {
         <div id="smyk12124dCustodianDebitHost" data-smyk-custodian-debit-form="1">
           <div class="card700" style="padding:16px;text-align:center;color:var(--text-secondary,#64748b);">Loading live Custodian Cash-in-Hand passbook...</div>
         </div>
+      ` : (activeDef.isV12132LegacyForm || activeDef.id === 'FREE_WOMAN_RSCIT' || activeDef.id === 'CATALYSTS_INCENTIVE_EXP' || activeDef.id === 'STUDENT_RESUME_SUBMISSION') ? `
+        <div id="smyk12132LegacyFormHost" data-v12132-legacy-form-host="${esc(activeDef.id)}">
+          <div class="card700" style="padding:16px;text-align:center;color:var(--text-secondary,#64748b);">Loading form...</div>
+        </div>
       ` : activeDef.id === 'CASH_SETTLEMENT' ? `
         <!-- v12.1.24d: Deduplicated Cash Settlement — strictly ONE canonical Smart Branch Cash Settlement form (with expandable Optional Cash Note Counter) -->
         <div id="smyk790EmbeddedSmartCashHost" data-smyk-single-cash-settlement="1"></div>
@@ -11072,11 +11107,19 @@ async function renderInfraStage(stage) {
       return;
     }
     // Render form immediately at 0ms (zero spinner), then hydrate live Cash-in-Hand balances silently!
-    const em0 = String(viewer.email || STATE.email || '').trim().toLowerCase();
-    const isCmdOrHo0 = Boolean(viewer.isEffectiveCmd || viewer.isSubAdmin || viewer.isAdmin || String(STATE.realEmail || '').toLowerCase() === 'mmittal2000@gmail.com');
+    const em0 = String(STATE.previewEmail || viewer.email || STATE.email || '').trim().toLowerCase();
+    const isCmdOrHo0 = Boolean(!STATE.previewEmail && (viewer.isEffectiveCmd || viewer.isSubAdmin || viewer.isAdmin || String(STATE.realEmail || '').toLowerCase() === 'mmittal2000@gmail.com'));
     STATE.v12124dCustDebit.canSelect = isCmdOrHo0;
-    if (!STATE.v12124dCustDebit.custodianKey) {
-      STATE.v12124dCustDebit.custodianKey = em0 === 'slsharma365@gmail.com' ? 'SHANKAR' : (em0 === 'panwarsep@gmail.com' || em0 === 'ankitsingh.samyak@gmail.com' ? 'ANKIT' : (em0.indexOf('anand') !== -1 ? 'ANAND' : 'ZAHID'));
+    const mappedCust0 = em0 === 'slsharma365@gmail.com' ? 'SHANKAR'
+      : ((em0 === 'panwarsep@gmail.com' || em0 === 'ankitsingh.samyak@gmail.com') ? 'ANKIT'
+      : (em0.indexOf('anand') !== -1 ? 'ANAND'
+      : ((em0 === 'rklodi95@gmail.com' || em0 === 'hr@samyakinfotech.com') ? 'RAKESH'
+      : (em0 === 'singhkannu94@gmail.com' ? 'KRISHNA'
+      : (em0.indexOf('sarwar') !== -1 ? 'SARWAR' : (em0 === 'khanmdzahid@gmail.com' ? 'ZAHID' : ''))))));
+    if (mappedCust0) {
+      STATE.v12124dCustDebit.custodianKey = mappedCust0;
+    } else if (!STATE.v12124dCustDebit.custodianKey) {
+      STATE.v12124dCustDebit.custodianKey = 'ZAHID';
     }
     window.renderCustodianDebitHoFormV12124d();
     try {
@@ -11084,8 +11127,8 @@ async function renderInfraStage(stage) {
       if (res && res.ok) {
         STATE.v12124dCustDebit.balances = res.custodians || [];
         STATE.v12124dCustDebit.canSelect = Boolean(res.canSelectCustodian);
-        if (!STATE.v12124dCustDebit.custodianKey) {
-          STATE.v12124dCustDebit.custodianKey = res.defaultCustodianKey || (res.custodians && res.custodians[0] && res.custodians[0].key) || 'ZAHID';
+        if (!res.canSelectCustodian || mappedCust0 || !STATE.v12124dCustDebit.custodianKey) {
+          STATE.v12124dCustDebit.custodianKey = res.defaultCustodianKey || mappedCust0 || (res.custodians && res.custodians[0] && res.custodians[0].key) || 'ZAHID';
         }
         window.renderCustodianDebitHoFormV12124d();
       }
@@ -11265,6 +11308,7 @@ async function renderInfraStage(stage) {
         if (resBox) resBox.innerHTML = `<div style="padding:10px 12px;border-radius:10px;background:#ecfdf5;border:1px solid #86efac;color:#065f46;font-size:12.5px;font-weight:800;">✅ Saved! Ref: ${esc(resp.record && resp.record.txnId)}${resp.record && resp.record.shankarAutoCredited ? ' · Shankar Hisab-Kitab auto-credited (+)' : ''}</div>`;
         if (window.triggerKanhaWinCelebrateV12124d) window.triggerKanhaWinCelebrateV12124d();
         window.mountCustodianDebitHoFormV12124d();
+        if (typeof window.refreshTopCashPillV12132 === 'function') window.refreshTopCashPillV12132(true);
       } else if (resBox) {
         resBox.innerHTML = `<div style="padding:10px 12px;border-radius:10px;background:#fef2f2;border:1px solid #fecaca;color:#991b1b;font-size:12.5px;font-weight:700;">⚠️ ${esc((resp && resp.error) || 'Could not submit entry')}</div>`;
       }
@@ -11333,6 +11377,23 @@ async function renderInfraStage(stage) {
     }
     if (activeDef.id === 'CUSTODIAN_DEBIT_HO' && typeof window.mountCustodianDebitHoFormV12124d === 'function') {
       window.mountCustodianDebitHoFormV12124d();
+    }
+    if (activeDef.isV12132LegacyForm || activeDef.id === 'FREE_WOMAN_RSCIT' || activeDef.id === 'CATALYSTS_INCENTIVE_EXP' || activeDef.id === 'STUDENT_RESUME_SUBMISSION') {
+      const mount3 = () => {
+        if (typeof window.mountV12132LegacyForm === 'function') {
+          window.mountV12132LegacyForm(activeDef.id, document.getElementById('smyk12132LegacyFormHost'));
+        }
+      };
+      if (typeof window.mountV12132LegacyForm === 'function') {
+        mount3();
+      } else {
+        const meta = document.querySelector('meta[name="samyak-lazy-module"][data-module="v12132-cash-forms"]');
+        const src = (meta && meta.getAttribute('content')) || '/portal-cdn/v260/samyak-v12132-cash-ssot-and-3forms.js?v=12132';
+        const s = document.createElement('script');
+        s.src = src;
+        s.onload = mount3;
+        document.head.appendChild(s);
+      }
     }
     if ((activeDef.id === 'CASH_SETTLEMENT' || activeDef.id === 'CENTER_EXPENSE') && typeof window.mountEmbeddedSmartCashInFormV790 === 'function') {
       window.mountEmbeddedSmartCashInFormV790(activeDef.id);
@@ -15184,6 +15245,12 @@ async function renderInfraStage(stage) {
               </div>
             </div>
           </div>
+          ${data && data.canonicalBranchBreakdown ? `
+            <div data-v12132-cash-breakdown="1" style="margin-bottom:10px;padding:9px 12px;border-radius:10px;background:linear-gradient(135deg,#ecfdf5,#eff6ff);border:1px solid #86efac;font-size:11.8px;color:#064e3b;">
+              <div style="font-weight:900;margin-bottom:3px;">🧮 How this ${inr790(data.canonicalBranchBreakdown.liveCashInHandRs)} Live Cash-in-Hand is calculated (Canonical ₹0-Drift SSOT · Epoch #${esc790(data.cashLedgerEpoch || 1)}):</div>
+              <div style="font-weight:700;color:#1e293b;">${esc790(data.canonicalBranchBreakdown.formulaText || '')}</div>
+            </div>
+          ` : ''}
 
           ${calc.totRows > 0 ? `
             <div style="max-height:260px;overflow-y:auto;border:1px solid #cbd5e1;border-radius:9px;background:#ffffff;">
@@ -15438,6 +15505,26 @@ async function renderInfraStage(stage) {
   };
 
   window.rerenderActiveCashSurfaceV790 = async function (refetch) {
+    if (refetch) {
+      if (typeof window.refreshTopCashPillV12132 === 'function') {
+        window.refreshTopCashPillV12132(true);
+      } else {
+        const curEm = String((S.bootstrap && S.bootstrap.viewer && S.bootstrap.viewer.email) || S.email || '').trim();
+        fetch('/api/v12132/cash/ssot?fresh=1&email=' + encodeURIComponent(curEm), { headers: { 'x-samyak-user': curEm }, cache: 'no-store' })
+          .then(r => r.ok ? r.json() : null)
+          .then(d => {
+            if (!d || !d.ok) return;
+            window.__SMYK_CASH_SSOT_V12132 = d;
+            const pill = document.getElementById('smyk12132TopCashPill');
+            if (pill) {
+              const aEl = pill.querySelector('.smyk12132-cash-amt');
+              if (aEl) aEl.textContent = '₹' + Math.round(Number(d.topPillCashInHandRs || 0)).toLocaleString('en-IN');
+              pill.setAttribute('data-cash-rs', String(Math.round(Number(d.topPillCashInHandRs || 0))));
+              pill.setAttribute('data-cash-epoch', String(d.cashLedgerEpoch || 1));
+            }
+          }).catch(() => {});
+      }
+    }
     const emb = document.getElementById('smyk790EmbeddedSmartCashHost');
     const bs = S.bootstrap || {};
     const viewer = bs.viewer || {};

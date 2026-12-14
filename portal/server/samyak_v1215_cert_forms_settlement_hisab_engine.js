@@ -37,7 +37,7 @@ const DESIGNATED_CASH_CUSTODIANS_V1215 = Object.freeze([
   },
   {
     id: 'Anand', name: 'Anand', label: 'Anand (HQ Cash Custodian)', emails: ['anandvj2@gmail.com'],
-    baselineCreditsRs: 17054151, baselineDebitsRs: 17003896, baselineCashInHandRs: 50255
+    baselineCreditsRs: 17054151, baselineDebitsRs: 17015396, baselineCashInHandRs: 38755
   },
   {
     id: 'Shankar', name: 'Shankar', label: 'Shankar (Accounts Cash Custodian)', emails: ['slsharma365@gmail.com'],

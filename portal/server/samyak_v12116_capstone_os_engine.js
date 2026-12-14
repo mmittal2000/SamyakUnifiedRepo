@@ -24,15 +24,17 @@ const RAKESH_HR_EMAILS_V12127 = new Set(['rklodi95@gmail.com', 'hr@samyakinfotec
 const MEGHNA_EMAIL_V12116 = 'meghnagupta@samyakinfotech.com';
 const SHANKAR_EMAIL_V12116 = 'slsharma365@gmail.com';
 
-// v12.1.27 Custodian Debit ACL: Includes all non-zero active cash custodians including Rakesh (₹51,379), Krishna (₹281), and Sarwar (₹238)
+// v12.1.32 Custodian Debit ACL: Exact 9 Hisab Kitab Custodians synced to `Hisab Kitab!Individual_Cash_In_Hand` (₹3,07,040 total)
 const DESIGNATED_CUSTODIANS_V12116 = {
-  zahid: { key: 'ZAHID', name: 'Zahid', emails: ['khanmdzahid@gmail.com'] },
-  ankit: { key: 'ANKIT', name: 'Ankit', emails: ['panwarsep@gmail.com', 'ankitsingh.samyak@gmail.com'] },
-  anand: { key: 'ANAND', name: 'Anand', emails: ['anand@samyakinfotech.com', 'anand.samyak@gmail.com', 'anandvj2@gmail.com'] },
-  shankar: { key: 'SHANKAR', name: 'Shankar', emails: ['slsharma365@gmail.com'] },
+  zahid: { key: 'ZAHID', name: 'Zahid', emails: ['khanmdzahid@gmail.com'], baselineBalanceRs: 155890 },
+  ankit: { key: 'ANKIT', name: 'Ankit', emails: ['panwarsep@gmail.com', 'ankitsingh.samyak@gmail.com'], baselineBalanceRs: 30830.5 },
+  anand: { key: 'ANAND', name: 'Anand', emails: ['anand@samyakinfotech.com', 'anand.samyak@gmail.com', 'anandvj2@gmail.com'], baselineBalanceRs: 38755 },
+  shankar: { key: 'SHANKAR', name: 'Shankar', emails: ['slsharma365@gmail.com'], baselineBalanceRs: 29666 },
   rakesh: { key: 'RAKESH', name: 'Rakesh', emails: ['rklodi95@gmail.com', 'hr@samyakinfotech.com'], baselineBalanceRs: 51379 },
   krishna: { key: 'KRISHNA', name: 'Krishna', emails: ['singhkannu94@gmail.com'], baselineBalanceRs: 281 },
-  sarwar: { key: 'SARWAR', name: 'Sarwar', emails: ['sarwar.samyak@gmail.com', 'sarwarkhan.samyak@gmail.com', 'sarwar@samyakinfotech.com', 'mumbai@samyakinfotech.com'], baselineBalanceRs: 238 }
+  sarwar: { key: 'SARWAR', name: 'Sarwar', emails: ['sarwar.samyak@gmail.com', 'sarwarkhan.samyak@gmail.com', 'sarwar@samyakinfotech.com', 'mumbai@samyakinfotech.com'], baselineBalanceRs: 238 },
+  dev: { key: 'DEV', name: 'Dev', emails: ['rathoredev136@gmail.com', 'dev@samyakinfotech.com'], baselineBalanceRs: 0 },
+  ajit: { key: 'AJIT', name: 'Ajit', emails: ['ajit.samyak@gmail.com', 'ajit@samyakinfotech.com'], baselineBalanceRs: 0 }
 };
 const CUSTODIAN_EMAIL_TO_KEY = new Map();
 for (const c of Object.values(DESIGNATED_CUSTODIANS_V12116)) {
@@ -601,7 +603,9 @@ function mountV12116CapstoneOsRoutes(app, deps = {}) {
     // If View As is active, NEVER grant CMD/HO Admin privileges; only allow if previewing an actual designated custodian without partner flag
     const isCmdAllowed = Boolean(actor.isRealCmdNotViewAs);
     const isHoAdminAllowed = Boolean(!actor.isViewAs && actor.isSubAdmin);
-    const isCustodianAllowed = Boolean(ownCustKey && !actor.isViewAs);
+    // Allow direct custodian login OR real CMD previewing a designated custodian via View As (e.g. View As Shankar)
+    const isCmdViewAsCustodian = Boolean(actor.isViewAs && actor.realEmail === CMD_EMAIL_V12116 && ownCustKey);
+    const isCustodianAllowed = Boolean(ownCustKey && (!actor.isViewAs || isCmdViewAsCustodian));
     if (!isCmdAllowed && !isHoAdminAllowed && !isCustodianAllowed) {
       return { allowed: false, code: 'CUSTODIAN_HO_CMD_ONLY' };
     }
@@ -723,23 +727,47 @@ function mountV12116CapstoneOsRoutes(app, deps = {}) {
            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
           [txnId, effectiveCustodianKey, actor.email, destination, amountRs, utrOrSlipRef, proofUrl, remarks, shankarCreditId]
         );
-        // Atomically debit custodian passbook & auto-credit Shankar's Hisab-Kitab (+)
+        // Atomically debit custodian passbook & auto-credit Shankar's Hisab-Kitab (+) with harmonized v1215+v12116 columns
+        const custDisplay = effectiveCustodianKey.charAt(0) + effectiveCustodianKey.slice(1).toLowerCase();
+        const drNarration = `Cash to HO (${destination}) ${remarks}`.trim();
         await qExec.query(
           `INSERT INTO samyak_v1215_custodian_hisab_ledger
-           (entry_id, custodian_key, entry_kind, amount_rs, source_ref, remarks, actor_email, immutable_system_auto, created_at)
-           VALUES ($1, $2, 'DEBIT_CASH_TO_HO', $3, $4, $5, $6, TRUE, NOW())
-           ON CONFLICT DO NOTHING`,
-          [`DR-${txnId}`, effectiveCustodianKey, amountRs, txnId, `Cash to HO (${destination}) ${remarks}`.trim(), actor.email]
-        ).catch(() => {});
+           (entry_id, custodian_id, custodian_key, direction, entry_kind, amount_rs, is_system_credit, immutable_system_auto, source_ref, purpose, remarks, proof_url, actor_email, created_by, created_at)
+           VALUES ($1, $2, $3, 'DEBIT', 'DEBIT_CASH_TO_HO', $4, FALSE, TRUE, $5, $6, $6, $7, $8, $8, NOW())
+           ON CONFLICT (entry_id) DO NOTHING`,
+          [`DR-${txnId}`, custDisplay, effectiveCustodianKey, amountRs, txnId, drNarration, proofUrl.slice(0, 240), actor.email]
+        );
         if (destination === 'SHANKAR_HANDOVER') {
+          const crNarration = `Auto-credit from ${effectiveCustodianKey} Cash to HO`;
           await qExec.query(
             `INSERT INTO samyak_v1215_custodian_hisab_ledger
-             (entry_id, custodian_key, entry_kind, amount_rs, source_ref, remarks, actor_email, immutable_system_auto, created_at)
-             VALUES ($1, 'SHANKAR', 'AUTO_CREDIT_FROM_CUSTODIAN', $2, $3, $4, $5, TRUE, NOW())
-             ON CONFLICT DO NOTHING`,
-            [shankarCreditId, amountRs, txnId, `Auto-credit from ${effectiveCustodianKey} Cash to HO`, actor.email]
-          ).catch(() => {});
+             (entry_id, custodian_id, custodian_key, direction, entry_kind, amount_rs, is_system_credit, immutable_system_auto, source_ref, purpose, remarks, proof_url, actor_email, created_by, created_at)
+             VALUES ($1, 'Shankar', 'SHANKAR', 'CREDIT', 'AUTO_CREDIT_FROM_CUSTODIAN', $2, TRUE, TRUE, $3, $4, $4, $5, $6, $6, NOW())
+             ON CONFLICT (entry_id) DO NOTHING`,
+            [shankarCreditId, amountRs, txnId, crNarration, proofUrl.slice(0, 240), actor.email]
+          );
         }
+        // Enqueue 1-way Hisab-Kitab Google Sheet sync
+        await qExec.query(
+          `INSERT INTO financial_ledger_outbox (outbox_id, ledger_txn_id, target_sheet, payload_json, sync_status, created_at)
+           VALUES ($1, $2, 'HISAB_KITAB', $3::jsonb, 'PENDING', NOW())
+           ON CONFLICT DO NOTHING`,
+          [
+            'OBX-' + txnId,
+            txnId,
+            JSON.stringify({
+              txnId,
+              entryKind: 'DEBIT_CASH_TO_HO',
+              custodianKey: effectiveCustodianKey,
+              destination,
+              amountRs,
+              utrOrSlipRef,
+              shankarAutoCredited: destination === 'SHANKAR_HANDOVER',
+              actorEmail: actor.email,
+              createdAt: new Date().toISOString()
+            })
+          ]
+        ).catch(() => {});
         if (client) await client.query('COMMIT');
       } catch (eTx) {
         if (client) await client.query('ROLLBACK').catch(() => {});
@@ -805,12 +833,13 @@ function mountV12116CapstoneOsRoutes(app, deps = {}) {
       const qExec = client || pool;
       try {
         if (client) await client.query('BEGIN');
+        const custDisplayDeb = effectiveCustodianKey.charAt(0) + effectiveCustodianKey.slice(1).toLowerCase();
         await qExec.query(
           `INSERT INTO samyak_v1215_custodian_hisab_ledger
-           (entry_id, custodian_key, entry_kind, amount_rs, source_ref, remarks, actor_email, immutable_system_auto, created_at)
-           VALUES ($1, $2, 'DEBIT_CUSTODIAN_SPEND', $3, $4, $5, $6, FALSE, NOW())
-           ON CONFLICT DO NOTHING`,
-          [txnId, effectiveCustodianKey, amountRs, proofUrl.slice(0, 240), narration, actor.email]
+           (entry_id, custodian_id, custodian_key, direction, entry_kind, amount_rs, is_system_credit, immutable_system_auto, source_ref, purpose, remarks, proof_url, actor_email, created_by, created_at)
+           VALUES ($1, $2, $3, 'DEBIT', 'DEBIT_CUSTODIAN_SPEND', $4, FALSE, FALSE, $5, $6, $6, $5, $7, $7, NOW())
+           ON CONFLICT (entry_id) DO NOTHING`,
+          [txnId, custDisplayDeb, effectiveCustodianKey, amountRs, proofUrl.slice(0, 240), narration, actor.email]
         );
         // Enqueue 1-way Hisab-Kitab Google Sheet sync (zero variance) if outbox table exists
         await qExec.query(
