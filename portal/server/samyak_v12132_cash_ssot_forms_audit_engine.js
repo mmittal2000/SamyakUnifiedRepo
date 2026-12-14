@@ -718,6 +718,7 @@ function mountSamyakV12132CashSsotAndFormsRoutes(app, deps = {}) {
       isRealCmd,
       isAdmin,
       isPartner: Boolean(v && v.isPartner),
+      isAccounts: Boolean(v && (v.isAccounts || v.isAudit)),
       canViewAllBranches: Boolean(isCmd || isAdmin || (v && v.canViewAllBranches)),
       allowedBranches: Array.isArray(v && v.allowedBranches) ? v.allowedBranches : []
     };
@@ -996,19 +997,44 @@ function mountSamyakV12132CashSsotAndFormsRoutes(app, deps = {}) {
       ? activeBranch.liveCashInHandRs
       : scopedBranches.reduce((s, b) => s + b.liveCashInHandRs, 0);
 
+    // v12.1.37c CUSTODIAN ACL: network-wide custodian ledgers & totals only for CMD / HO Admin /
+    // Accounts-Audit. Designated custodians see ONLY their own row; everyone else sees none.
+    // Non-privileged viewers also get branch totals recomputed over their own scoped branches only.
+    const isCashPrivileged = Boolean(viewer.isCmd || viewer.isAdmin || viewer.isAccounts);
+    const vEm = cleanLow(viewer.email);
+    const scopedCustodians = isCashPrivileged
+      ? ssot.custodians
+      : ssot.custodians.filter(c => vEm && Array.isArray(c.emails) && c.emails.map(cleanLow).includes(vEm));
+    const scopedCustRs = scopedCustodians.reduce((s, c) => s + Number(c.liveCashInHandRs || 0), 0);
+    const scopedBranchSummary = isCashPrivileged ? ssot.branchSummary : {
+      branchCount: scopedBranches.length,
+      totalNewCashRs: scopedBranches.reduce((s, b) => s + Number(b.cashNew || 0), 0),
+      totalDueCashRs: scopedBranches.reduce((s, b) => s + Number(b.cashDue || 0), 0),
+      totalExpensesRs: scopedBranches.reduce((s, b) => s + Number(b.cashExp || 0), 0),
+      totalSettlementsRs: scopedBranches.reduce((s, b) => s + Number(b.cashSettled || 0), 0),
+      totalLiveCashInHandRs: scopedBranches.reduce((s, b) => s + Number(b.liveCashInHandRs || 0), 0)
+    };
+    const scopedCustodianSummary = isCashPrivileged ? ssot.custodianSummary : {
+      custodianCount: scopedCustodians.length,
+      totalLiveCashInHandRs: Math.round(scopedCustRs),
+      exactTotalRs: scopedCustRs
+    };
+    const safeActiveBranch = (activeBranch && !viewer.canViewAllBranches &&
+      !scopedBranches.some(b => normBranchKey(b.branch) === normBranchKey(activeBranch.branch))) ? null : activeBranch;
+
     return res.json({
       ok: true,
       version: ssot.version,
       cashLedgerEpoch: ssot.cashLedgerEpoch,
       baselineStampIst: ssot.baselineStampIst,
       computedAtIst: ssot.computedAtIst,
-      topPillLabel: activeBranch ? activeBranch.branch.split(' - ').pop() : 'Branch Cash',
-      topPillCashInHandRs: topPillBranchTotalRs,
-      activeBranch,
-      branchSummary: ssot.branchSummary,
-      custodianSummary: ssot.custodianSummary,
+      topPillLabel: safeActiveBranch ? safeActiveBranch.branch.split(' - ').pop() : 'Branch Cash',
+      topPillCashInHandRs: safeActiveBranch ? safeActiveBranch.liveCashInHandRs : (activeBranch ? 0 : topPillBranchTotalRs),
+      activeBranch: safeActiveBranch,
+      branchSummary: scopedBranchSummary,
+      custodianSummary: scopedCustodianSummary,
       branches: scopedBranches,
-      custodians: ssot.custodians
+      custodians: scopedCustodians
     });
   });
 

@@ -368,11 +368,34 @@ function createAuthAndCacheIsolationMiddlewareV12133() {
           const verifiedEm = verifyStatelessCookieTokenV12133(rawTok);
           if (verifiedEm) {
             req.samyakVerifiedEmail = verifiedEm;
-            if (!cleanStr(req.headers['x-samyak-real-user'])) req.headers['x-samyak-real-user'] = verifiedEm;
+            // v12.1.37c ANTI-SPOOF: the REAL (authenticated) identity is ALWAYS the verified cookie email.
+            // Client-supplied real-identity headers / ?realEmail= can never override it. The EFFECTIVE
+            // identity (x-samyak-user / ?email=) is left as-is because classifyViewerAccessV700 already
+            // enforces View-As rights strictly against the real identity (CMD anyone; Admin/Partner-desk
+            // branch-level only; everyone else -> forced back to their own email).
+            req.headers['x-samyak-real-user'] = verifiedEm;
+            req.headers['x-samyak-real-email'] = verifiedEm;
+            req.headers['x-samyak-auth-email'] = verifiedEm;
+            if (req.query && typeof req.query === 'object' && cleanStr(req.query.realEmail)) req.query.realEmail = verifiedEm;
             if (!cleanStr(req.headers['x-samyak-user'])) req.headers['x-samyak-user'] = verifiedEm;
             if (!cleanStr(req.headers['x-samyak-user-email'])) req.headers['x-samyak-user-email'] = verifiedEm;
-            if (!cleanStr(req.headers['x-samyak-real-email'])) req.headers['x-samyak-real-email'] = verifiedEm;
-            if (!cleanStr(req.headers['x-samyak-auth-email'])) req.headers['x-samyak-auth-email'] = verifiedEm;
+            // Legacy routes call classifyViewerAccessV700(req.query.email || x-samyak-user) WITHOUT a real
+            // email, so a differing effective identity is only kept when v700's own View-As rules (evaluated
+            // against the verified real identity) actually grant that target; otherwise forced to self.
+            try {
+              const v700Ref = require('./samyak_v700_apple_os_engine');
+              const vaRole = cleanStr((req.query && (req.query.viewAsRole || req.query.viewAs)) || req.headers['x-samyak-view-as-role'] || '');
+              const allowEff = (cand) => {
+                const c = cleanLow(cand);
+                if (!c || c === cleanLow(verifiedEm)) return true;
+                if (!v700Ref || typeof v700Ref.classifyViewerAccessV700 !== 'function') return false;
+                const v = v700Ref.classifyViewerAccessV700(c, vaRole, verifiedEm);
+                return Boolean(v && cleanLow(v.email) === c);
+              };
+              if (req.query && typeof req.query === 'object' && cleanStr(req.query.email) && !allowEff(req.query.email)) req.query.email = verifiedEm;
+              if (!allowEff(req.headers['x-samyak-user'])) req.headers['x-samyak-user'] = verifiedEm;
+              if (!allowEff(req.headers['x-samyak-user-email'])) req.headers['x-samyak-user-email'] = verifiedEm;
+            } catch (_eEff) {}
           }
         }
       } catch (_eCookieProp) {}
