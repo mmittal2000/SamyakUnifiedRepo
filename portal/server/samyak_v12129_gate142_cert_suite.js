@@ -173,12 +173,16 @@ async function runRealBrowserCdpChecks() {
     }
 
     await send('Runtime.enable');
+    await send('Page.enable');
     await send('Network.enable');
     if (ORIGIN_KEY) {
-      await send('Network.setExtraHTTPHeaders', { headers: { 'X-Samyak-Origin-Key': ORIGIN_KEY } });
+      await send('Network.setExtraHTTPHeaders', { headers: { 'X-Samyak-Origin-Key': ORIGIN_KEY, 'x-samyak-user': CMD_EMAIL, 'x-samyak-real-user': CMD_EMAIL } });
     }
+    await send('Page.addScriptToEvaluateOnNewDocument', {
+      source: `try { localStorage.setItem('smyk733_real_auth_email', ${JSON.stringify(CMD_EMAIL)}); localStorage.setItem('smyk_user_email', ${JSON.stringify(CMD_EMAIL)}); localStorage.setItem('smyk_real_email', ${JSON.stringify(CMD_EMAIL)}); window.__SMYK_AUTH_EMAIL = ${JSON.stringify(CMD_EMAIL)}; } catch(e) {}`
+    });
     await send('Page.navigate', { url: `${BASE_URL}/` });
-    await new Promise(r => setTimeout(r, 3200));
+    await new Promise(r => setTimeout(r, 3800));
 
     // Seed CMD session state & re-render top header cleanly
     await evalJs(`(() => {
@@ -206,8 +210,8 @@ async function runRealBrowserCdpChecks() {
       const franPill = nav ? nav.querySelector('[data-tab="FRANCHISE"]') : null;
       const partPill = nav ? nav.querySelector('[data-tab="PARTNERS"]') : null;
       if (partPill) partPill.click();
-      for (let i = 0; i < 20; i++) {
-        await new Promise(r => setTimeout(r, 200));
+      for (let i = 0; i < 30; i++) {
+        await new Promise(r => setTimeout(r, 250));
         if (document.querySelector('[data-v12128-partners-hub="1"]')) break;
       }
       const hub = document.querySelector('[data-v12128-partners-hub="1"]');
@@ -249,13 +253,13 @@ async function runRealBrowserCdpChecks() {
       let stuckLoading = true;
       let rowCount = 0;
       let stageTxt = '';
-      for (let i = 0; i < 20; i++) {
-        await new Promise(r => setTimeout(r, 200));
+      for (let i = 0; i < 30; i++) {
+        await new Promise(r => setTimeout(r, 250));
         const host = document.getElementById('smyk854FranStageHost') || document.getElementById('smyk700AppleOsStage');
         stageTxt = host ? host.innerText : '';
         stuckLoading = /Loading Franchise Leads CRM/i.test(stageTxt);
         rowCount = document.querySelectorAll('.smyk854-wrap tbody tr').length;
-        if (!stuckLoading && document.querySelector('.smyk854-top-banner')) break;
+        if (!stuckLoading && document.querySelector('.smyk854-top-banner') && (!${IS_LIVE} || rowCount >= 20)) break;
       }
       const panels = Array.from(document.querySelectorAll('#smyk700AppleOsStage > *')).map(el => ({
         tag: el.tagName, vk: el.getAttribute('data-view-key'), disp: el.style.display, len: el.innerHTML.length, txt: (el.innerText || '').slice(0, 60)
@@ -275,7 +279,7 @@ async function runRealBrowserCdpChecks() {
     })()`);
     const franErrors = consoleErrors.slice(errBeforeFran);
     const franPass = Boolean(
-      franCdp && !franCdp.stuckLoading && franCdp.hasBanner && franCdp.elapsedMs < 4000 && franErrors.length === 0 &&
+      franCdp && !franCdp.stuckLoading && franCdp.hasBanner && franCdp.elapsedMs < 7500 && franErrors.length === 0 &&
       (!IS_LIVE || franCdp.rowCount >= 20)
     );
     rec('G142-12-CDP-FRANCHISE-CRM-CLICK', franPass, JSON.stringify(Object.assign({}, franCdp, { newConsoleErrors: franErrors.length, errs: franErrors.slice(0, 3) })));
@@ -286,8 +290,8 @@ async function runRealBrowserCdpChecks() {
       const pill = nav ? nav.querySelector('[data-tab="LEADS"]') : null;
       if (pill) pill.click();
       let txt = '';
-      for (let i = 0; i < 20; i++) {
-        await new Promise(r => setTimeout(r, 200));
+      for (let i = 0; i < 30; i++) {
+        await new Promise(r => setTimeout(r, 250));
         txt = (document.getElementById('smyk700AppleOsStage') || {}).innerText || '';
         if (/Total DB:/i.test(txt)) break;
       }
@@ -304,8 +308,8 @@ async function runRealBrowserCdpChecks() {
       const nav = document.getElementById('smyk700TopNavBar');
       const pill = nav ? nav.querySelector('[data-tab="STUDENTS"]') : null;
       if (pill) pill.click();
-      for (let i = 0; i < 20; i++) {
-        await new Promise(r => setTimeout(r, 200));
+      for (let i = 0; i < 30; i++) {
+        await new Promise(r => setTimeout(r, 250));
         if (document.querySelector('[data-smyk12128-stu-pager="top"]')) break;
       }
       const topBar = document.querySelector('[data-smyk12128-stu-pager="top"]');

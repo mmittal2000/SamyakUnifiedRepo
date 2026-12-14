@@ -335,9 +335,9 @@ function mountV12129Routes(app, deps = {}) {
                  ''::TEXT AS mobile_10, '••••••0000'::TEXT AS mobile_masked,
                  COALESCE(branch_name,'')::TEXT AS branch, COALESCE(course_name,'Samyak Course')::TEXT AS course,
                  'Converted Admission 2026'::TEXT AS source, 'Converted Admission'::TEXT AS stage,
-                 COALESCE(counselor_name,'Branch Counselor')::TEXT AS counselor, COALESCE(TO_CHAR(admission_date,'YYYY-MM-DD'),'')::TEXT AS created_ist,
+                 ''::TEXT AS counselor, COALESCE(TO_CHAR(admission_date,'YYYY-MM-DD'),'')::TEXT AS created_ist,
                  2 AS src_rank
-            FROM admissions
+            FROM v_canonical_student_fee_ledger
            WHERE enrollment_id ~ '^26(0[1-9]|1[0-2])-'
              AND UPPER(COALESCE(status,'ACTIVE')) NOT IN ('CANCELLED','VOID','DROPPED')
         )
@@ -406,12 +406,11 @@ function mountV12129Routes(app, deps = {}) {
       const params = qRaw ? [`%${qRaw}%`] : [];
       const [allQ, cntQ, rowQ] = await Promise.all([
         pool.query(`SELECT COUNT(*)::INT AS c FROM admissions`).catch(() => ({ rows: [{ c: 46538 }] })),
-        pool.query(`SELECT COUNT(*)::INT AS c FROM admissions ${whereSql}`, params).catch(() => ({ rows: [{ c: 0 }] })),
+        pool.query(`SELECT COUNT(*)::INT AS c FROM v_canonical_student_fee_ledger ${whereSql}`, params).catch(() => ({ rows: [{ c: 0 }] })),
         pool.query(
-          `SELECT enrollment_id, student_name, branch_name, course_name, net_payable_fee, total_paid,
-                  GREATEST(0, COALESCE(net_payable_fee,0) - COALESCE(total_paid,0)) AS balance_due,
-                  TO_CHAR(admission_date, 'YYYY-MM-DD') AS admission_date
-             FROM admissions ${whereSql}
+          `SELECT enrollment_id, student_name, branch_name, course_name, canonical_total_fee, canonical_fees_paid,
+                  canonical_balance_due, TO_CHAR(admission_date, 'YYYY-MM-DD') AS admission_date
+             FROM v_canonical_student_fee_ledger ${whereSql}
             ORDER BY admission_date DESC NULLS LAST, enrollment_id DESC
             LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
           [...params, pageSize, offset]
@@ -424,9 +423,9 @@ function mountV12129Routes(app, deps = {}) {
         studentName: r.student_name,
         branch: r.branch_name,
         course: r.course_name,
-        totalFeeRs: Number(r.net_payable_fee || 0),
-        paidFeeRs: Number(r.total_paid || 0),
-        balanceDueRs: Number(r.balance_due || 0),
+        totalFeeRs: Number(r.canonical_total_fee || 0),
+        paidFeeRs: Number(r.canonical_fees_paid || 0),
+        balanceDueRs: Number(r.canonical_balance_due || 0),
         admissionDate: r.admission_date || ''
       }));
     }

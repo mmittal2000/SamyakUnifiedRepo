@@ -84,8 +84,8 @@
   function getAuthParams854() {
     const st = window.SAMYAK_OS_STATE_V700 || window.STATE || {};
     const viewer = (st.bootstrap && st.bootstrap.viewer) || {};
-    const email = st.viewAsEmail || viewer.email || localStorage.getItem('smyk_user_email') || '';
-    const realEmail = viewer.realEmail || localStorage.getItem('smyk_real_email') || email;
+    const email = st.viewAsEmail || viewer.email || window.__SMYK_AUTH_EMAIL || localStorage.getItem('smyk733_real_auth_email') || localStorage.getItem('smyk_user_email') || '';
+    const realEmail = viewer.realEmail || localStorage.getItem('smyk733_real_auth_email') || localStorage.getItem('smyk_real_email') || email;
     const viewAsRole = st.viewAsRole || '';
     return { email, realEmail, viewAsRole, viewer };
   }
@@ -107,11 +107,15 @@
   }
 
   async function apiGet854(pathUrl, params) {
+    const a = getAuthParams854();
     const qs = buildAuthQs854(params);
     const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
     const timer = ctrl ? setTimeout(() => ctrl.abort(), 10000) : null;
     try {
-      const r = await fetch(pathUrl + (qs ? '?' + qs : ''), { credentials: 'same-origin', signal: ctrl ? ctrl.signal : undefined });
+      const hdrs = {};
+      if (a.email) hdrs['x-samyak-user'] = a.email;
+      if (a.realEmail) hdrs['x-samyak-real-user'] = a.realEmail;
+      const r = await fetch(pathUrl + (qs ? '?' + qs : ''), { credentials: 'same-origin', headers: hdrs, signal: ctrl ? ctrl.signal : undefined });
       return await r.json();
     } catch (err) {
       return {
