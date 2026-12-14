@@ -515,7 +515,10 @@ function mountV960RoutesAndGuards(app, deps = {}) {
       await pool.query(
         `UPDATE samyak_sheets_sync_outbox_v800
             SET sync_status = 'QUEUED', updated_at = NOW()
-          WHERE sync_status IN ('RETRY_BACKOFF', 'FAILED', 'DEAD_LETTER', 'FAILED_NEEDS_GAS_FN', 'DEAD_LETTER_NEEDS_REVIEW')`
+          WHERE sync_status IN ('RETRY_BACKOFF', 'FAILED', 'DEAD_LETTER', 'FAILED_NEEDS_GAS_FN', 'DEAD_LETTER_NEEDS_REVIEW')
+            AND COALESCE(sheet_row, 0) <= 1
+            AND form_id !~* '^SH1046-'
+            AND COALESCE(last_error, '') !~* '(belongs to .* not .* Please click Find Student|select a valid Course Name from the standard Samyak course list|Photo of Bill.*mandatory)'`
       ).catch(() => {});
       const qOut = await pool.query(
         `SELECT COUNT(*)::int AS c FROM samyak_sheets_sync_outbox_v800 WHERE sync_status IN ('RETRY_BACKOFF', 'FAILED', 'DEAD_LETTER')`

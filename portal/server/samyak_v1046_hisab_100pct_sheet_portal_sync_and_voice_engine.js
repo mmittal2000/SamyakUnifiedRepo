@@ -471,7 +471,11 @@ function reconcileAuthoritativeFormsMapSyncV1046(deps = {}) {
         settlementStatus: 'UNSETTLED',
         authoritativeUnsettledSheetV1046: true
       });
-      fmap.set(clone.formId, clone);
+      // v12.1.36d: NEVER inject RAM-only SH1046-* echo rows into Instance A's submittedFormsById
+      // (causes multi-instance count drift across --min-instances=2!). v12132 Cash SSOT owns cash parity.
+      if (!/^SH1046-/i.test(cleanStr(clone.formId))) {
+        fmap.set(clone.formId, clone);
+      }
       matchedExistingIds.add(clone.formId);
     }
   }

@@ -12,6 +12,7 @@ const v760Engine = require('./samyak_v760_rbac_isolation_certs_and_sync_engine')
 const v770Engine = require('./samyak_v770_automations_variables_recon_and_approvals_engine');
 const ssotV1218 = require('./samyak_v1218_canonical_ssot_sync_engine');
 const studentLedgerV12119 = require('./samyak_v12119_canonical_student_fee_ledger_engine');
+const truthLockV12136 = require('./samyak_v12136_global_truth_lock_engine');
 const crypto = require('crypto');
 
 function safeLoadJson(fileName, fallback) {
@@ -710,6 +711,8 @@ async function ensureV735Tables(pool) {
          AND COALESCE(enrolment_id, '') !~ '^PROBE-DRY-'
          AND UPPER(TRIM(COALESCE(enrolment_id, ''))) NOT IN ('2612-23793','2612-25660','2612-23789','2612-24318','2612-23275','2612-26633','2612-24537','2612-29091','2612-24171','2612-27383','2612-26548','2612-25855','2612-25774','2612-28221','2612-26446','2612-28302','2612-27635','2612-24115','2612-27474','2612-28891','2612-24387','2612-23147')
          AND UPPER(TRIM(form_id)) NOT IN ('EXP-388207-235','NEW_-021132-1182','NEW_-367838-8078','EXP-5052','EXP-5098','EXP-5099','EXP-2026-5052','EXP-2026-5098','EXP-2026-5099')
+         AND form_id !~* '^SH1046-'
+         AND COALESCE(UPPER(settlement_status), '') NOT IN ('VOID','VOIDED','VOID_DUPLICATE','VOID_DUPLICATE_RETRY','QUARANTINED_DUPLICATE','DUPLICATE','CANCELLED')
        ORDER BY created_at DESC LIMIT 25000
     `);
     for (const r of (sfRes.rows || [])) {
@@ -2190,8 +2193,66 @@ function mountV735Routes(app, getPool, v700Api) {
     }
   });
 
+  // v12.1.36d Cross-Instance PG Epoch Sync for LIVE_STATE_V735.submittedFormsById
+  truthLockV12136.registerEpochCacheV12136('v735_submittedFormsMap', () => {
+    LIVE_STATE_V735.pgSyncedEpochV12136 = 0;
+  }, ['GLOBAL', 'FORMS_OUTBOX', 'FEES_DUES', 'ADMISSIONS', 'EXPENSES_CASH']);
+
+  async function syncSubmittedFormsEpochDeltaV12136() {
+    const pool = typeof getPool === 'function' ? getPool() : null;
+    if (!pool || typeof pool.query !== 'function') return;
+    const curEpoch = Number(truthLockV12136.STATE_V12136.localGlobalEpoch || 1);
+    if (LIVE_STATE_V735.pgSyncedEpochV12136 === curEpoch) return;
+    try {
+      const rDelta = await pool.query(`
+        SELECT form_id, submitted_date, form_type, form_type_label, enrolment_id, student_or_title,
+               branch, amount_rs, mode, submitted_by, settled, settlement_status, settled_by, settled_ref,
+               proof_url, remarks,
+               COALESCE(sheet_sync_status, '') AS sheet_sync_status,
+               COALESCE(sheet_tab, '') AS sheet_tab,
+               COALESCE(sheet_row_num, 0) AS sheet_row_num
+          FROM samyak_submitted_forms_v751
+         WHERE updated_at >= NOW() - INTERVAL '72 hours' OR created_at >= NOW() - INTERVAL '72 hours'
+         LIMIT 2000
+      `);
+      for (const r of (rDelta.rows || [])) {
+        const fid = cleanStr(r.form_id);
+        if (!fid) continue;
+        const stUp = cleanStr(r.settlement_status).toUpperCase();
+        if (/^SH1046-/i.test(fid) || !truthLockV12136.isActiveNonVoidStatusV12136(stUp)) {
+          LIVE_STATE_V735.submittedFormsById.delete(fid);
+          continue;
+        }
+        const prev = LIVE_STATE_V735.submittedFormsById.get(fid) || {};
+        LIVE_STATE_V735.submittedFormsById.set(fid, Object.assign({}, prev, {
+          formId: fid,
+          submittedDate: r.submitted_date,
+          formType: r.form_type,
+          formTypeLabel: r.form_type_label,
+          enrolmentId: r.enrolment_id || '',
+          studentOrTitle: r.student_or_title,
+          branch: r.branch,
+          amountRs: Math.round(Number(r.amount_rs || 0)),
+          mode: r.mode || '',
+          submittedBy: r.submitted_by || '',
+          settled: Boolean(r.settled),
+          settlementStatus: r.settlement_status || (r.settled ? 'SETTLED' : 'UNSETTLED'),
+          settledBy: r.settled_by || '',
+          settledRef: r.settled_ref || '',
+          proofUrl: r.proof_url || '',
+          remarks: r.remarks || '',
+          sheetSyncStatus: r.sheet_sync_status || '',
+          sheetTab: r.sheet_tab || '',
+          sheetRowNum: parseInt(r.sheet_row_num || 0, 10) || 0
+        }));
+      }
+      LIVE_STATE_V735.pgSyncedEpochV12136 = curEpoch;
+    } catch (_eSync) {}
+  }
+
   // 4. GET /api/v735/submitted-forms — Default: Last 30 Days (Nov 7 – Dec 7, 2026) + ALL Unsettled (Any Age!)
   app.get('/api/v735/submitted-forms', async (req, res) => {
+    await syncSubmittedFormsEpochDeltaV12136();
     if (typeof enforceSodala6720SplitPairV892 === 'function') enforceSodala6720SplitPairV892();
     const viewer = await resolveViewer(req);
     const windowMode = cleanStr(req.query.window || 'LAST_30D_AND_UNSETTLED').toUpperCase();
@@ -2257,7 +2318,7 @@ function mountV735Routes(app, getPool, v700Api) {
     }
     const _voidSet735 = new Set(['EXP-5052','EXP-5098','EXP-5099','EXP-2026-5052','EXP-2026-5098','EXP-2026-5099']);
     let all = Array.from(LIVE_STATE_V735.submittedFormsById.values())
-      .filter(f => f && !_voidSet735.has(cleanStr(f.formId).toUpperCase()))
+      .filter(f => f && !_voidSet735.has(cleanStr(f.formId).toUpperCase()) && !/^SH1046-/i.test(cleanStr(f.formId)) && truthLockV12136.isActiveNonVoidStatusV12136(f.settlementStatus))
       .map(enrichFormAttributionV997);
 
     // Students!R124: Merge v760 corrections queue entries so ALL correction forms appear under Submitted Forms -> Corrections!

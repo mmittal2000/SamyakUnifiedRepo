@@ -1187,9 +1187,14 @@ async function backfillUnsyncedPortalFormsIntoOutboxV800(pool, samyakV735) {
 
 async function healAllStaleOutboxItemsV832(pool) {
   let healed = 0;
+  const TERMINAL_HEAL_V12136 = new Set([
+    'SYNCED', 'DONE', 'COMPLETED', 'POSTED',
+    'VOID_DUPLICATE', 'VOID_DUPLICATE_RETRY', 'QUARANTINED_DUPLICATE',
+    'SKIPPED_SHEET_ECHO', 'VALIDATION_HOLD_STAFF_ACTION'
+  ]);
   for (const item of STATE_V800.sheetsOutboxById.values()) {
     const st = cleanStr(item.syncStatus);
-    if (st === 'SYNCED') continue;
+    if (TERMINAL_HEAL_V12136.has(st.toUpperCase())) continue;
     const gFn = cleanStr(item.gasFnName);
     const ft = cleanStr(item.formType).toUpperCase();
     const isFinancial = ['NEW_ADMISSION', 'NEW', 'DUE_RECEIPT', 'DUE', 'CENTER_EXPENSE', 'EXPENSE', 'CASH_SETTLEMENT', 'CASH', 'HISAB_ENTRY', 'HISAB'].includes(ft);
@@ -2536,7 +2541,9 @@ async function runScheduledSheetsOutboxSweepV800(pool, { maxBatch = 4, allowUpst
               const confirmedRowDup = extractConfirmedSheetRowV1052(out);
               await markItemSynced(it, 'ALREADY_IN_FEES_SHEET_VERIFIED', confirmedRowDup, true);
             } else {
-              await markItemRetry(it, (out && out.error) || 'RECON_BATCH_UNMATCHED');
+              const outErrStr = cleanStr((out && out.error) || 'RECON_BATCH_UNMATCHED');
+              const isPermanentStaffInputHold = /belongs to .* not .* Please click Find Student|select a valid Course Name from the standard Samyak course list/i.test(outErrStr);
+              await markItemRetry(it, outErrStr, isPermanentStaffInputHold ? 'VALIDATION_HOLD_STAFF_ACTION' : undefined);
             }
           }
         } catch (eBatch) {
