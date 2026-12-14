@@ -245,6 +245,14 @@ function createHarnessServer() {
       res.writeHead(200, { 'Content-Type': 'image/webp' });
       return res.end(fs.readFileSync(path.join(PORTAL_DIR, 'public', 'portal-cdn', 'kanha-3d.webp')));
     }
+    if (u.pathname === '/portal-cdn/v260/kanha-3d-loop.webm') {
+      res.writeHead(200, { 'Content-Type': 'video/webm' });
+      return res.end(fs.readFileSync(path.join(PORTAL_DIR, 'public', 'portal-cdn', 'v260', 'kanha-3d-loop.webm')));
+    }
+    if (u.pathname === '/portal-cdn/v260/kanha-3d-loop.mp4') {
+      res.writeHead(200, { 'Content-Type': 'video/mp4' });
+      return res.end(fs.readFileSync(path.join(PORTAL_DIR, 'public', 'portal-cdn', 'v260', 'kanha-3d-loop.mp4')));
+    }
     if (u.pathname === '/api/v12115/kanha/ask') {
       let raw = '';
       req.on('data', (c) => { raw += c; });
@@ -471,30 +479,33 @@ async function main() {
         await cdp.setViewport(1366, 768, false);
         await cdp.send('Page.navigate', { url: `http://127.0.0.1:${port}/` });
 
-        // Wait for Pixar-3D Bal Krishna WebP rig to mount on launcher
+        // Wait for circular animated Pixar-3D Bal Krishna <video> medallion to mount on launcher
         const rigBoot = await cdp.evalJs(`(async () => {
-          for (let i = 0; i < 60; i++) {
-            const img = document.querySelector('#smykMuse1080SvgSlot img[data-kanha-3d-rig="1"]');
-            if (img && img.complete && img.naturalWidth > 0 && window.SamyakKanhaV2Live) break;
+          for (let i = 0; i < 70; i++) {
+            const v = document.querySelector('#smykMuse1080SvgSlot video[data-kanha-3d-rig="1"]');
+            if (v && v.readyState >= 2 && window.SamyakKanhaV2Live) break;
             await new Promise(r => setTimeout(r, 80));
           }
           await new Promise(r => setTimeout(r, 250));
-          const launcherImg = document.querySelector('#smykMuse1080SvgSlot img[data-kanha-3d-rig="1"]');
+          const launcherVid = document.querySelector('#smykMuse1080SvgSlot video[data-kanha-3d-rig="1"]');
           const cartoonSvgs = document.querySelectorAll('#smykMuse1080Root svg.smyk-kanha12121-svg-boot, #smykMuseDrawerV1080 svg.smyk-kanha12121-svg-boot').length;
           const cartoonCanvases = document.querySelectorAll('#smykMuse1080Root canvas[data-kanha-3d-rig="1"], #smykMuseDrawerV1080 canvas[data-kanha-3d-rig="1"]').length;
+          const sources = launcherVid ? Array.from(launcherVid.querySelectorAll('source')).map(s => s.getAttribute('src') || '') : [];
           return {
-            hasLauncherImg: Boolean(launcherImg),
-            src: launcherImg ? (launcherImg.getAttribute('src') || '') : '',
-            naturalWidth: launcherImg ? Number(launcherImg.naturalWidth || 0) : 0,
-            renderer: launcherImg ? launcherImg.getAttribute('data-kanha-renderer') : '',
-            state: launcherImg ? launcherImg.getAttribute('data-kanha-rig-state') : '',
+            hasLauncherVideo: Boolean(launcherVid),
+            poster: launcherVid ? (launcherVid.getAttribute('poster') || '') : '',
+            readyState: launcherVid ? Number(launcherVid.readyState || 0) : 0,
+            sources,
+            renderer: launcherVid ? launcherVid.getAttribute('data-kanha-renderer') : '',
+            state: launcherVid ? launcherVid.getAttribute('data-kanha-rig-state') : '',
             cartoonSvgs,
             cartoonCanvases
           };
         })()`);
-        assert.strictEqual(rigBoot.hasLauncherImg, true, 'Launcher must render Pixar-3D Bal Krishna <img>');
-        assert.ok(rigBoot.src.includes('/portal-cdn/kanha-3d.webp'), `Expected kanha-3d.webp src, got ${rigBoot.src}`);
-        assert.ok(rigBoot.naturalWidth > 0, `Pixar-3D kanha-3d.webp must load with naturalWidth > 0, got ${rigBoot.naturalWidth}`);
+        assert.strictEqual(rigBoot.hasLauncherVideo, true, 'Launcher must render circular animated Pixar-3D Bal Krishna <video>');
+        assert.ok(rigBoot.poster.includes('/portal-cdn/kanha-3d.webp'), `Expected kanha-3d.webp poster, got ${rigBoot.poster}`);
+        assert.ok(rigBoot.sources.some(s => s.includes('kanha-3d-loop.webm')) && rigBoot.sources.some(s => s.includes('kanha-3d-loop.mp4')), `Expected WebM+MP4 sources, got ${JSON.stringify(rigBoot.sources)}`);
+        assert.ok(rigBoot.readyState >= 2, `Animated Pixar-3D Bal Krishna <video> must reach readyState >= 2, got ${rigBoot.readyState}`);
         assert.strictEqual(rigBoot.cartoonSvgs, 0, `Must have ZERO hand-coded 2D cartoon SVGs, got ${rigBoot.cartoonSvgs}`);
         assert.strictEqual(rigBoot.cartoonCanvases, 0, `Must have ZERO procedural 2D cartoon canvases, got ${rigBoot.cartoonCanvases}`);
         if (screenshotsDir) await cdp.screenshot(path.join(screenshotsDir, 'cmd_1366_launcher_idle.png'));
@@ -502,34 +513,38 @@ async function main() {
         // Open drawer & test all 4 animated states (idle -> listening -> speaking -> celebrating)
         const stateAudit = await cdp.evalJs(`(async () => {
           document.getElementById('smykMuse1080Pod').click();
-          await new Promise(r => setTimeout(r, 260));
-          const heroImg = document.querySelector('#smykMuse1080PortraitSvg img[data-kanha-3d-rig="1"]');
+          for (let i = 0; i < 40; i++) {
+            const hv = document.querySelector('#smykMuse1080PortraitSvg video[data-kanha-3d-rig="1"]');
+            if (hv && hv.readyState >= 2) break;
+            await new Promise(r => setTimeout(r, 80));
+          }
+          const heroVid = document.querySelector('#smykMuse1080PortraitSvg video[data-kanha-3d-rig="1"]');
           const states = [];
           let speakAmpProp = '';
           for (const st of ['idle', 'listening', 'speaking', 'celebrating']) {
             window.SamyakKanhaV2Live.setState(st);
             if (st === 'speaking') window.SamyakKanhaV2Live.setAmplitude(0.8);
             await new Promise(r => setTimeout(r, 110));
-            states.push(heroImg ? heroImg.getAttribute('data-kanha-rig-state') : '');
-            if (st === 'speaking' && heroImg) speakAmpProp = heroImg.style.getPropertyValue('--kanha-amp');
+            states.push(heroVid ? heroVid.getAttribute('data-kanha-rig-state') : '');
+            if (st === 'speaking' && heroVid) speakAmpProp = heroVid.style.getPropertyValue('--kanha-amp');
           }
           window.SamyakKanhaV2Live.setAmplitude(0);
           window.SamyakKanhaV2Live.setState('idle');
           return {
             drawerOpen: document.getElementById('smykMuseDrawerV1080').classList.contains('is-open'),
-            hasHeroImg: Boolean(heroImg),
-            heroNaturalWidth: heroImg ? Number(heroImg.naturalWidth || 0) : 0,
+            hasHeroVideo: Boolean(heroVid),
+            heroReadyState: heroVid ? Number(heroVid.readyState || 0) : 0,
             speakAmpProp,
             states,
             cartoonSvgsAfterOpen: document.querySelectorAll('svg.smyk-kanha12121-svg-boot').length
           };
         })()`);
         assert.strictEqual(stateAudit.drawerOpen, true);
-        assert.strictEqual(stateAudit.hasHeroImg, true);
-        assert.ok(stateAudit.heroNaturalWidth > 0, `Hero Pixar-3D kanha-3d.webp must load with naturalWidth > 0, got ${stateAudit.heroNaturalWidth}`);
+        assert.strictEqual(stateAudit.hasHeroVideo, true);
+        assert.ok(stateAudit.heroReadyState >= 2, `Hero animated <video> must reach readyState >= 2, got ${stateAudit.heroReadyState}`);
         assert.deepStrictEqual(stateAudit.states, ['idle', 'listening', 'speaking', 'celebrating']);
         assert.strictEqual(stateAudit.cartoonSvgsAfterOpen, 0);
-        console.log(`  [PASS] 138C.4 Headless Chrome Pixar-3D Bal Krishna verified (renderer=${rigBoot.renderer}, naturalWidth=${rigBoot.naturalWidth}, heroWidth=${stateAudit.heroNaturalWidth}, states=4/4, cartoonSvg=0, cartoonCanvas=0)`);
+        console.log(`  [PASS] 138C.4 Headless Chrome Animated Pixar-3D Bal Krishna Medallion verified (renderer=${rigBoot.renderer}, readyState=${rigBoot.readyState}, heroReadyState=${stateAudit.heroReadyState}, states=4/4, cartoonSvg=0, cartoonCanvas=0)`);
 
         // 138C.5 <300ms Direct Portal Action Execution (open_form, navigate_tab, open_course) + Multi-Viewport Audit
         const directRes = await cdp.evalJs(`(async () => {

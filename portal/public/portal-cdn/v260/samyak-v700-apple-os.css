@@ -1111,6 +1111,7 @@ html, body, html[data-theme="dark"], html[data-theme="dark"] body {
 .sales700-split {
   display: grid !important;
   grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  align-items: start !important;
   gap: 16px !important;
   margin-bottom: 18px !important;
 }

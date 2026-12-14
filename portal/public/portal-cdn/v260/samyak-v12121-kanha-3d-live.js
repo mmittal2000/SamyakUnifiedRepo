@@ -100,20 +100,42 @@
     return 'idle';
   }
 
-  var PIXAR_KANHA_3D_ASSET_URL_V12123B = '/portal-cdn/kanha-3d.webp?v=12123b';
+  var PIXAR_KANHA_3D_ASSET_URL_V12123B = '/portal-cdn/kanha-3d.webp?v=12123c';
+  var PIXAR_KANHA_LOOP_WEBM_V12123C = '/portal-cdn/v260/kanha-3d-loop.webm?v=12123c';
+  var PIXAR_KANHA_LOOP_MP4_V12123C = '/portal-cdn/v260/kanha-3d-loop.mp4?v=12123c';
 
-  function applyPixarRigFrameV12123b(imgEl) {
-    if (!imgEl || !imgEl.style) return;
+  function applyPixarRigFrameV12123b(mediaEl) {
+    if (!mediaEl || !mediaEl.style) return;
     var st = globalRigState.state;
     var amp = globalRigState.amplitude;
     var tiltY = (globalRigState.gazeX * 10).toFixed(2) + 'deg';
     var tiltX = (-globalRigState.gazeY * 7).toFixed(2) + 'deg';
-    imgEl.style.setProperty('--kanha-tilt-y', tiltY);
-    imgEl.style.setProperty('--kanha-tilt-x', tiltX);
-    imgEl.style.setProperty('--kanha-amp', amp.toFixed(3));
-    if (imgEl.getAttribute('data-kanha-rig-state') !== st) {
-      imgEl.setAttribute('data-kanha-rig-state', st);
+    var targets = [mediaEl];
+    if (mediaEl.parentElement && mediaEl.parentElement.classList && mediaEl.parentElement.classList.contains('smyk-kanha-medallion')) {
+      targets.push(mediaEl.parentElement);
     }
+    for (var ti = 0; ti < targets.length; ti++) {
+      var tEl = targets[ti];
+      tEl.style.setProperty('--kanha-tilt-y', tiltY);
+      tEl.style.setProperty('--kanha-tilt-x', tiltX);
+      tEl.style.setProperty('--kanha-amp', amp.toFixed(3));
+      if (tEl.getAttribute('data-kanha-rig-state') !== st) {
+        tEl.setAttribute('data-kanha-rig-state', st);
+      }
+    }
+  }
+
+  function ensureVideoPlayingV12123c(videoEl) {
+    if (!videoEl || videoEl.tagName !== 'VIDEO') return;
+    try {
+      videoEl.muted = true;
+      videoEl.loop = true;
+      videoEl.playsInline = true;
+      if (videoEl.paused && typeof videoEl.play === 'function') {
+        var p = videoEl.play();
+        if (p && typeof p.catch === 'function') p.catch(function () {});
+      }
+    } catch (_ePl) {}
   }
 
   function stepRigAnimationLoop(nowMs) {
@@ -152,26 +174,47 @@
   function mountKanha3dRigInto(containerEl, sizePx, opts) {
     if (!containerEl) return null;
     var sz = Math.max(44, Number(sizePx || 74));
-    var existing = containerEl.querySelector('img[data-kanha-3d-rig="1"]');
+    if (containerEl.classList && !containerEl.classList.contains('smyk-kanha-medallion')) {
+      containerEl.classList.add('smyk-kanha-medallion');
+      containerEl.style.borderRadius = '50%';
+      containerEl.style.overflow = 'hidden';
+    }
+    var existing = containerEl.querySelector('video[data-kanha-3d-rig="1"]');
     if (!existing) {
-      var img = document.createElement('img');
-      img.className = 'smyk-kanha12115-img smyk-kanha-3d-pixar';
-      img.setAttribute('data-kanha-3d-rig', '1');
-      img.setAttribute('data-kanha-rig-state', globalRigState.state);
-      img.setAttribute('data-kanha-renderer', 'pixar-3d-webp-gpu');
-      img.setAttribute('data-rig-size', String(sz));
-      img.setAttribute('src', PIXAR_KANHA_3D_ASSET_URL_V12123B);
-      img.setAttribute('alt', (opts && opts.ariaLabel) || 'Bal Kanha 3D Companion');
-      img.setAttribute('decoding', 'async');
-      img.width = sz;
-      img.height = sz;
+      var vid = document.createElement('video');
+      vid.className = 'smyk-kanha12115-img smyk-kanha-3d-pixar smyk-kanha-3d-video';
+      vid.setAttribute('data-kanha-3d-rig', '1');
+      vid.setAttribute('data-kanha-rig-state', globalRigState.state);
+      vid.setAttribute('data-kanha-renderer', 'pixar-3d-video-medallion');
+      vid.setAttribute('data-rig-size', String(sz));
+      vid.setAttribute('autoplay', '');
+      vid.setAttribute('loop', '');
+      vid.setAttribute('muted', '');
+      vid.setAttribute('playsinline', '');
+      vid.setAttribute('preload', 'metadata');
+      vid.setAttribute('poster', PIXAR_KANHA_3D_ASSET_URL_V12123B);
+      vid.setAttribute('aria-label', (opts && opts.ariaLabel) || 'Bal Kanha 3D Companion');
+      vid.muted = true;
+      vid.loop = true;
+      vid.playsInline = true;
+      vid.width = sz;
+      vid.height = sz;
+      var sWebm = document.createElement('source');
+      sWebm.src = PIXAR_KANHA_LOOP_WEBM_V12123C;
+      sWebm.type = 'video/webm';
+      var sMp4 = document.createElement('source');
+      sMp4.src = PIXAR_KANHA_LOOP_MP4_V12123C;
+      sMp4.type = 'video/mp4';
+      vid.appendChild(sWebm);
+      vid.appendChild(sMp4);
       containerEl.innerHTML = '';
-      containerEl.appendChild(img);
-      existing = img;
+      containerEl.appendChild(vid);
+      existing = vid;
     } else {
       existing.setAttribute('data-kanha-rig-state', globalRigState.state);
-      existing.setAttribute('data-kanha-renderer', 'pixar-3d-webp-gpu');
+      existing.setAttribute('data-kanha-renderer', 'pixar-3d-video-medallion');
     }
+    ensureVideoPlayingV12123c(existing);
     var alreadyTracked = false;
     activeRigs.forEach(function (e) { if (e.el === existing) alreadyTracked = true; });
     if (!alreadyTracked) activeRigs.add({ el: existing, w: sz, h: sz });
@@ -186,7 +229,7 @@
     var norm = normalizeRigState(nextState);
     globalRigState.state = norm;
     globalRigState.celebrateUntil = (norm === 'celebrating' && durationMs) ? (Date.now() + durationMs) : 0;
-    document.querySelectorAll('[data-kanha-3d-rig="1"]').forEach(function (el) {
+    document.querySelectorAll('[data-kanha-3d-rig="1"], .smyk-kanha-medallion').forEach(function (el) {
       el.setAttribute('data-kanha-rig-state', norm);
     });
     var rootEl = document.getElementById('smykMuse1080Root');
@@ -196,7 +239,7 @@
 
   function setRigAmplitudeV12121(amp) {
     globalRigState.targetAmp = Math.max(0, Math.min(1, Number(amp || 0)));
-    document.querySelectorAll('[data-kanha-3d-rig="1"]').forEach(function (el) {
+    document.querySelectorAll('[data-kanha-3d-rig="1"], .smyk-kanha-medallion').forEach(function (el) {
       if (el && el.style) el.style.setProperty('--kanha-amp', globalRigState.targetAmp.toFixed(3));
     });
   }

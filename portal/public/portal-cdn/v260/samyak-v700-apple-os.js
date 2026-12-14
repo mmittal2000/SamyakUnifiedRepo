@@ -2462,7 +2462,14 @@ function renderMineActionBannerV733() {
     const top50 = (bm.top50Overall || []).filter(r => matchesAdminBranchScopeV733(r.branch));
     const shownTop = STATE.showAllTop50 ? top50 : top50.slice(0, 12);
     const filteredHubs27 = (bo.hubs27 || []).filter(h => matchesAdminBranchScopeV733(h.branch));
-    const filteredFrTop = (fr.topBranches || []).filter(f => matchesAdminBranchScopeV733(f.branch));
+    // v12.1.23c: Home renders BOTH Brand-Owned & Franchise split cards side-by-side even while adminBranchScope defaults to 'BRAND_OWNED'.
+    // Never filter out Franchise centers from the dedicated FRANCHISE & JV NETWORK card unless CMD selected one specific branch!
+    const isSpecificBranchFilter12123c = Boolean(
+      STATE.adminBranchScope && !['ALL', 'BRAND_OWNED', 'BRAND_OWNED_27', 'PARTNER', 'PARTNER_148'].includes(STATE.adminBranchScope)
+    );
+    const filteredFrTop = isSpecificBranchFilter12123c
+      ? (fr.topBranches || []).filter(f => matchesAdminBranchScopeV733(f.branch))
+      : (fr.topBranches || []);
     const boW1 = hb.boWidget1 || { eyebrow: `🏢 BRAND-OWNED REVENUE (${(bo.hubs27 || []).length || 27} CENTERS)`, badge: 'Live MTD', collectedRs: bo.collectedRs || 0, monthlyBenchmarkRs: bo.monthlyBenchmarkRs || 8200000, proRataBenchmarkRs: bo.proRataBenchmarkRs || 0, incentivePoolRs: bo.incentivePoolRs || 0 };
     const boW2 = hb.boWidget2 || { eyebrow: '🎓 BRAND-OWNED ADMISSIONS & DUES', badge: `${(bo.hubs27 || []).length || 27} COCO HUBS`, admCount: bo.admCount || 0, dueCount: bo.dueCount || 0, subtitle: 'Live SQL · Dues · Books · Certs · Transfer' };
 
@@ -2643,12 +2650,16 @@ function renderMineActionBannerV733() {
           <div style="background:#d1fae5;height:9px;border-radius:999px;overflow:hidden;margin:10px 0 14px;">
             <div style="background:linear-gradient(90deg,#047857,#10b981);height:100%;width:${Math.min(100, Math.round((fr.collectedRs / Math.max(1, (yoy.sameMonthPartnerNetwork && yoy.sameMonthPartnerNetwork.dec2025ProRataRs) || fr.collectedRs || 1)) * 100))}%;"></div>
           </div>
-          ${filteredFrTop.slice(0, 7).map(f => `
+          ${filteredFrTop.length > 0 ? filteredFrTop.slice(0, 7).map((f, idx) => `
             <div style="display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px dashed #d1fae5;font-size:13px;">
-              <div><strong>#${f.rank} ${esc(f.branch.replace(/^[A-Z]{2} - /, ''))}</strong> ${starBadge(f.googleRating)}</div>
-              <div style="font-weight:800;color:#065f46;">${inr(f.collectedRs)} <span style="font-size:11.5px;color:#475569;">(${f.admCount} Adm)</span></div>
+              <div><strong>#${f.rank || (idx + 1)} ${esc(String(f.branch || '').replace(/^[A-Z]{2} - /, ''))}</strong> ${starBadge(f.googleRating)}</div>
+              <div style="font-weight:800;color:#065f46;">${inr(f.collectedRs)} <span style="font-size:11.5px;color:#475569;">(${f.admCount || 0} Adm${f.dueCount ? ' · ' + f.dueCount + ' Due' : ''})</span></div>
             </div>
-          `).join('')}
+          `).join('') : `
+            <div style="padding:10px 12px;border-radius:10px;background:#f0fdf4;border:1px solid #bbf7d0;font-size:12.5px;color:#065f46;font-weight:700;">
+              ${fr.activeCount || 0} active Franchise &amp; JV centers logged ${inr(fr.collectedRs)} (${fr.admCount || 0} Admissions · ${fr.dueCount || 0} Dues) in this window.
+            </div>
+          `}
         </section>` : ''}
       </div>
 

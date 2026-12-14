@@ -260,7 +260,7 @@
       var meta = document.querySelector && document.querySelector('meta[name="samyak-lazy-module"][data-module="kanha-v2-live"]');
       if (meta && meta.getAttribute('content')) return meta.getAttribute('content');
     } catch (_eM) {}
-    return '/portal-cdn/v260/samyak-v12121-kanha-3d-live.js?v=12123b';
+    return '/portal-cdn/v260/samyak-v12121-kanha-3d-live.js?v=12123c';
   }
   function ensureKanhaV2LiveLoadedV12121() {
     if (window.SamyakKanhaV2Live) return Promise.resolve(window.SamyakKanhaV2Live);
@@ -2288,40 +2288,47 @@
       '  position: relative; width: 76px; height: 76px; display: flex; align-items: center; justify-content: center;\n' +
       '  transform-style: preserve-3d; animation: smykMuseFloat1080 3.6s ease-in-out infinite; will-change: transform;\n' +
       '}\n' +
-      '.smyk-kanha12115-img, .smyk-kanha-3d-pixar {\n' +
-      '  width: 100%; height: 100%; object-fit: contain; pointer-events: none; display: block; background: transparent !important; border: none !important; border-radius: 0 !important;\n' +
-      '  filter: drop-shadow(0 10px 18px rgba(15, 23, 42, 0.22)) drop-shadow(0 4px 10px rgba(13, 148, 136, 0.24));\n' +
+      '.smyk-kanha-medallion {\n' +
+      '  position: relative; width: 100%; height: 100%; border-radius: 50% !important; overflow: hidden !important;\n' +
+      '  border: 2.5px solid rgba(245, 158, 11, 0.88); background: radial-gradient(circle, #FFF7ED 0%, #FEF3C7 100%);\n' +
+      '  box-shadow: 0 0 0 2.5px rgba(13, 148, 136, 0.36), 0 10px 22px rgba(15, 23, 42, 0.24), inset 0 0 10px rgba(254, 240, 138, 0.4);\n' +
       '  transform: perspective(520px) rotateY(var(--kanha-tilt-y, var(--muse-tilt-y, 0deg))) rotateX(var(--kanha-tilt-x, var(--muse-tilt-x, 0deg))) scale(calc(1 + var(--kanha-amp, 0) * 0.14));\n' +
-      '  transform-origin: center bottom; will-change: transform, filter;\n' +
-      '  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), filter 0.22s ease;\n' +
+      '  transform-origin: center center; will-change: transform, box-shadow; transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, border-color 0.22s ease;\n' +
       '}\n' +
-      '.smyk-kanha-3d-pixar[data-kanha-rig-state="idle"] {\n' +
+      '.smyk-kanha-medallion[data-kanha-rig-state="idle"] {\n' +
       '  animation: smykKanhaBreath12123b 3.6s ease-in-out infinite;\n' +
       '}\n' +
-      '.smyk-kanha-3d-pixar[data-kanha-rig-state="listening"] {\n' +
-      '  filter: drop-shadow(0 0 14px rgba(13, 148, 136, 0.65)) drop-shadow(0 0 24px rgba(245, 158, 11, 0.45)) drop-shadow(0 10px 18px rgba(15, 23, 42, 0.24));\n' +
+      '.smyk-kanha-medallion[data-kanha-rig-state="listening"] {\n' +
+      '  border-color: #14B8A6;\n' +
+      '  box-shadow: 0 0 0 3px rgba(20, 184, 166, 0.55), 0 0 20px rgba(245, 158, 11, 0.58), 0 10px 22px rgba(15, 23, 42, 0.26);\n' +
       '  transform: perspective(520px) rotateY(var(--kanha-tilt-y, 0deg)) rotateX(calc(var(--kanha-tilt-x, 0deg) + 5deg)) scale(calc(1.06 + var(--kanha-amp, 0.08) * 0.14));\n' +
       '}\n' +
-      '.smyk-kanha-3d-pixar[data-kanha-rig-state="speaking"] {\n' +
-      '  filter: drop-shadow(0 0 16px rgba(245, 158, 11, 0.72)) drop-shadow(0 0 28px rgba(13, 148, 136, 0.52)) drop-shadow(0 10px 18px rgba(15, 23, 42, 0.24));\n' +
-      '  transform: perspective(520px) rotateY(var(--kanha-tilt-y, 0deg)) rotateX(var(--kanha-tilt-x, 0deg)) translateY(calc(var(--kanha-amp, 0.18) * -6px)) scale(calc(1.04 + var(--kanha-amp, 0.18) * 0.16));\n' +
+      '.smyk-kanha-medallion[data-kanha-rig-state="speaking"] {\n' +
+      '  border-color: #F59E0B;\n' +
+      '  box-shadow: 0 0 0 3.5px rgba(245, 158, 11, 0.65), 0 0 24px rgba(13, 148, 136, 0.58), 0 10px 22px rgba(15, 23, 42, 0.26);\n' +
+      '  transform: perspective(520px) rotateY(var(--kanha-tilt-y, 0deg)) rotateX(var(--kanha-tilt-x, 0deg)) translateY(calc(var(--kanha-amp, 0.18) * -5px)) scale(calc(1.04 + var(--kanha-amp, 0.18) * 0.16));\n' +
       '}\n' +
-      '.smyk-kanha-3d-pixar[data-kanha-rig-state="celebrating"] {\n' +
+      '.smyk-kanha-medallion[data-kanha-rig-state="celebrating"] {\n' +
+      '  border-color: #FACC15;\n' +
       '  animation: smykMuseCelebrate1218 0.56s cubic-bezier(0.34, 1.56, 0.64, 1) infinite;\n' +
-      '  filter: drop-shadow(0 0 20px rgba(250, 204, 21, 0.85)) drop-shadow(0 0 32px rgba(13, 148, 136, 0.55));\n' +
+      '  box-shadow: 0 0 0 4px rgba(250, 204, 21, 0.78), 0 0 28px rgba(13, 148, 136, 0.62);\n' +
       '}\n' +
+      '.smyk-kanha12115-img, .smyk-kanha-3d-pixar, .smyk-kanha-3d-video {\n' +
+      '  width: 100% !important; height: 100% !important; object-fit: cover !important; pointer-events: none; display: block; background: transparent !important; border: none !important; border-radius: 50% !important;\n' +
+      '}\n' +
+      '.smyk-kanha12117-stage video, .smyk-muse1217-img-wrap video { width: 100% !important; height: 100% !important; object-fit: cover !important; border-radius: 50% !important; display: block; pointer-events: none; }\n' +
       '@keyframes smykKanhaBreath12123b {\n' +
       '  0%, 100% { transform: perspective(520px) rotateY(var(--kanha-tilt-y, 0deg)) rotateX(var(--kanha-tilt-x, 0deg)) translateY(0px) scale(1); }\n' +
-      '  50% { transform: perspective(520px) rotateY(var(--kanha-tilt-y, 0deg)) rotateX(var(--kanha-tilt-x, 0deg)) translateY(-3.5px) scale(1.025); }\n' +
+      '  50% { transform: perspective(520px) rotateY(var(--kanha-tilt-y, 0deg)) rotateX(var(--kanha-tilt-x, 0deg)) translateY(-3px) scale(1.025); }\n' +
       '}\n' +
       '.smyk-kanha-aura {\n' +
-      '  position: absolute; inset: -6px; border-radius: 50%; pointer-events: none; opacity: 0.36;\n' +
-      '  background: radial-gradient(circle, rgba(245,158,11,0.34) 0%, rgba(13,148,136,0.24) 48%, transparent 74%);\n' +
+      '  position: absolute; inset: -7px; border-radius: 50%; pointer-events: none; opacity: 0.45;\n' +
+      '  background: radial-gradient(circle, rgba(245,158,11,0.38) 0%, rgba(13,148,136,0.28) 52%, transparent 74%);\n' +
       '  transition: opacity 0.22s ease, transform 0.18s ease;\n' +
       '}\n' +
       '#smykMuse1080Root[data-kanha-rig-state="listening"] .smyk-kanha-aura, #smykMuse1080Root[data-kanha-rig-state="speaking"] .smyk-kanha-aura, #smykMuse1080Root[data-kanha-rig-state="celebrating"] .smyk-kanha-aura,\n' +
       '#smykMuse1080Root.mood-speaking .smyk-kanha-aura, #smykMuse1080Root.mood-listening .smyk-kanha-aura, #smykMuse1080Root.mood-celebrate .smyk-kanha-aura {\n' +
-      '  opacity: 1; transform: scale(calc(1.06 + var(--kanha-amp, 0.15) * 0.35)); animation: smykMuseListenRipple 1.0s ease-in-out infinite;\n' +
+      '  opacity: 1; transform: scale(calc(1.08 + var(--kanha-amp, 0.15) * 0.36)); animation: smykMuseListenRipple 1.0s ease-in-out infinite;\n' +
       '}\n' +
       '#smykMuse1080Root.mood-celebrate .smyk-kanha12115-img { animation: smykMuseCelebrate1218 0.58s cubic-bezier(0.34, 1.56, 0.64, 1) 4; }\n' +
       '.smyk-muse1080-pod:hover .smyk-kanha12115-img { animation: smykMuseWave1218 0.75s ease-in-out 1; transform: rotateY(-10deg) rotateX(6deg) scale(1.08); }\n' +
@@ -2616,7 +2623,9 @@
     }
   }
 
-  var PIXAR_KANHA_3D_URL_V12123B = '/portal-cdn/kanha-3d.webp?v=12123b';
+  var PIXAR_KANHA_3D_URL_V12123B = '/portal-cdn/kanha-3d.webp?v=12123c';
+  var PIXAR_KANHA_VIDEO_WEBM_V12123C = '/portal-cdn/v260/kanha-3d-loop.webm?v=12123c';
+  var PIXAR_KANHA_VIDEO_MP4_V12123C = '/portal-cdn/v260/kanha-3d-loop.mp4?v=12123c';
 
   function buildPlushMuse3dHtml(sizePx, showAskPill, idPrefix) {
     var sz = Number(sizePx || 74);
@@ -2627,8 +2636,11 @@
     return (
       '<span class="smyk-muse1217-img-wrap" data-muse-living="1" data-muse-skin="' + sk.id + '" data-companion-id="kanha" style="width:' + cssBox + 'px;height:' + cssBox + 'px;">' +
         '<span class="smyk-kanha-aura" aria-hidden="true"></span>' +
-        '<span class="smyk-kanha12121-rig-host" data-kanha-rig-slot="' + slotKind + '" data-kanha-rig-size="' + cssBox + '" style="width:' + cssBox + 'px;height:' + cssBox + 'px;">' +
-          '<img class="smyk-kanha12115-img smyk-kanha-3d-pixar" data-kanha-3d-rig="1" data-kanha-renderer="pixar-3d-webp-gpu" data-kanha-rig-state="' + curState + '" data-rig-size="' + cssBox + '" src="' + PIXAR_KANHA_3D_URL_V12123B + '" width="' + sz + '" height="' + sz + '" alt="Bal Kanha 3D Companion" decoding="async" />' +
+        '<span class="smyk-kanha12121-rig-host smyk-kanha-medallion" data-kanha-rig-slot="' + slotKind + '" data-kanha-rig-size="' + cssBox + '" data-kanha-rig-state="' + curState + '" style="width:' + cssBox + 'px;height:' + cssBox + 'px;border-radius:50%;overflow:hidden;">' +
+          '<video class="smyk-kanha12115-img smyk-kanha-3d-pixar smyk-kanha-3d-video" data-kanha-3d-rig="1" data-kanha-renderer="pixar-3d-video-medallion" data-kanha-rig-state="' + curState + '" data-rig-size="' + cssBox + '" width="' + sz + '" height="' + sz + '" autoplay loop muted playsinline preload="metadata" poster="' + PIXAR_KANHA_3D_URL_V12123B + '" aria-label="Bal Kanha 3D Companion">' +
+            '<source src="' + PIXAR_KANHA_VIDEO_WEBM_V12123C + '" type="video/webm" />' +
+            '<source src="' + PIXAR_KANHA_VIDEO_MP4_V12123C + '" type="video/mp4" />' +
+          '</video>' +
         '</span>' +
       '</span>' +
       (showAskPill ? '<span class="smyk-muse1217-ask-pill" style="background:linear-gradient(135deg,#F59E0B,#6D5DFB);">🦚 Ask Kanha</span>' : '')
