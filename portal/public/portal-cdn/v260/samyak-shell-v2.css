@@ -157,6 +157,10 @@ html body #smyk700TopNavBar a {
   padding: 0 !important;
 }
 
+#smyk700AppleHeader #smyk12127RakeshVideoGuideBtn {
+  min-width: 32px !important;
+}
+
 #smyk12132TopCashPill,
 #smyk12130PayOnlineWrap {
   padding: 2px 8px !important;
@@ -204,6 +208,13 @@ body:not([data-smyk-can-video-guide="1"]) [data-hr-video-guide="1"] {
   #smyk700AppleHeader .smyk910-hdr-util-pill {
     font-size: 11px !important;
     padding: 3px 6px !important;
+  }
+  #smyk700AppleHeader .smyk12124-hdr-icon-btn,
+  #smyk700AppleHeader #smyk760SpotlightBtn,
+  #smyk700AppleHeader #smyk1132ThemeOrbBtn {
+    width: 30px !important;
+    min-width: 30px !important;
+    padding: 0 !important;
   }
   #smyk12132TopCashPill,
   #smyk12130PayOnlineWrap {
