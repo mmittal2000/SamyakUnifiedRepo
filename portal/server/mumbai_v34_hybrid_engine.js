@@ -3556,13 +3556,13 @@ body[data-smyk-auth-state="unauthenticated"] {
   <link rel="stylesheet" href="/portal-cdn/v260/samyak-v1048-unified-master.css?v=10480&b=9998">
   <link rel="stylesheet" href="/portal-cdn/v260/samyak-v1049-automation-and-unified-help.css?v=10490&b=9998&r=10640">
   <link rel="stylesheet" href="/portal-cdn/v260/samyak-v1130-zen-focus.css?v=12126&b=12126">
-  <link rel="stylesheet" href="/portal-cdn/v260/samyak-shell-v2.css?v=12138e">
+  <link rel="stylesheet" href="/portal-cdn/v260/samyak-shell-v2.css?v=12138e2">
 <meta name="samyak-v890-complete-bundle" content="/portal-cdn/v260/samyak-v890-complete-ux-actions-analytics-videos.js?v=12132&b=12132&z=12132">
 <meta name="samyak-v900-world-class-bundle" content="/portal-cdn/v260/samyak-v900-buddy-academy-onboarding-pulse.js?v=12126&b=12126">
 <meta name="samyak-v910-master-bundle" content="/portal-cdn/v260/samyak-v910-clean-topbar-10rows-muse-voice-gbp.js?v=12133&b=12133&r=12133">
 <meta name="samyak-v940-unified-bundle" content="/portal-cdn/v260/samyak-v940-unified-all-chats.js?v=9700&b=9998">
 <meta name="samyak-v950-master-bundle" content="/portal-cdn/v260/samyak-v950-governance-joy-forensics.js?v=12126&b=12126">
-<meta name="samyak-v970-unified-bundle" content="/portal-cdn/v260/samyak-v970-muse3d-clean-ui-roles.js?v=12180&b=9998&r=12180">
+<meta name="samyak-v970-unified-bundle" content="/portal-cdn/v260/samyak-v970-muse3d-clean-ui-roles.js?v=12138e2&b=12138e2&r=12138e2">
 <meta name="samyak-v970-mm-command-bundle" content="/portal-cdn/v260/samyak-v970-mm-command-assets.js?v=9700&b=9998&z=10020">
   <meta name="samyak-v990-quality-bundle" content="/portal-cdn/v260/samyak-v990-quality-forensics-ux.js?v=9700&b=9998&r=12116c">
   <meta name="samyak-v982-polish-bundle" content="/portal-cdn/v260/samyak-v982-buddy-dropdowns-declutter.js?v=12138e&b=12138e&z=12138e">
@@ -3632,7 +3632,7 @@ ${HEAD_ANTI_FLICKER_V532}
 <meta name="samyak-v871-counselor-qr" content="/portal-cdn/v260/samyak-v871-counselor-razorpay-bo.js?v=9700&b=12123" />
 <meta name="samyak-v880-unified-bundle" content="/portal-cdn/v260/samyak-v880-unified-care-videos-sims.js?v=9700&b=9998" />
 <script defer src="/portal-cdn/v260/samyak-v860-accounting-nav-emi.js?v=9700&b=9998&r=10640"></script>
-<script defer src="/portal-cdn/v260/samyak-shell-v2.js?v=12138e"></script>
+<script defer src="/portal-cdn/v260/samyak-shell-v2.js?v=12138e2"></script>
 <script defer src="/portal-cdn/v260/samyak_muse_companion_v1080.js?v=12138&r=12138"></script>
 <script defer src="/portal-cdn/v260/samyak-v1110-samyak-brain-ui.js?v=12138e&b=12138e"></script>
 <script defer src="/portal-cdn/v260/samyak-v12137-platform.js?v=12138e"></script>

@@ -405,18 +405,21 @@ html[data-theme-mode="night"] .smyk-v2-bansuri-pill {
 /* ============================================================================
  * 3. SUPPRESS DUPLICATE LEGACY FLOATING CLUTTER & BARS
  * ============================================================================ */
-#smykMuse1080Root,
-#smykMuse1080Pod,
-#smykMuse1080Pill,
-#smyk970Muse3dDock,
-#smyk982BuddyRig,
-#smyk982BuddyMicroBubble,
-#smyk982BuddyQuickHoverActions,
-.smyk970-muse-pill-lbl,
-#smyk982GlobalAudioStopBar,
-#smyk12118GreenBenchmarkBar,
-#smyk840PeacefulRbacCard,
-#smyk982AdminTopSwitchBar,
+html body #smykMuse1080Root,
+html body #smykMuse1080Pod,
+html body #smykMuse1080Pill,
+html body div#smyk970Muse3dDock,
+html body #smyk970Muse3dDock,
+html body #smyk982BuddyRig,
+html body #smyk982BuddyMicroBubble,
+html body #smyk982BuddyQuickHoverActions,
+html body .smyk970-muse-pill-lbl,
+html body #smyk900BuddyLauncher,
+html body #smyk910MuseBuddyLauncher,
+html body #smyk982GlobalAudioStopBar,
+html body #smyk12118GreenBenchmarkBar,
+html body #smyk840PeacefulRbacCard,
+html body #smyk982AdminTopSwitchBar,
 .smyk1080-launcher,
 [data-smyk-legacy-kanha-sticker="1"],
 [data-v1213-dock-relax="1"],
@@ -425,6 +428,7 @@ html[data-theme-mode="night"] .smyk-v2-bansuri-pill {
 #smyk700RightEdgeDock [data-dock-action="learn"] {
   display: none !important;
   visibility: hidden !important;
+  opacity: 0 !important;
   pointer-events: none !important;
 }
 

@@ -264,6 +264,8 @@
     purgeDuplicateBansuriBarsV2();
     // Hard-remove legacy floating Buddy / Muse / Admin switchbars so zero duplicates survive lazy loads
     [
+      'smyk900BuddyLauncher',
+      'smyk910MuseBuddyLauncher',
       'smyk970Muse3dDock',
       'smyk982BuddyRig',
       'smyk982BuddyMicroBubble',
@@ -1143,10 +1145,12 @@
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', function () {
       setTimeout(syncAllV2, 60);
+      setTimeout(removeDuplicateStageClutterV2, 2200);
       scheduleLazyModulesV2();
     });
   } else {
     setTimeout(syncAllV2, 60);
+    setTimeout(removeDuplicateStageClutterV2, 2200);
     scheduleLazyModulesV2();
   }
 })(window, document);

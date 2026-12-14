@@ -213,14 +213,14 @@
   }
 
   function mountMuse3dDockAndQuickLeadFabV970() {
-    // Remove any legacy 2D launchers immediately
-    ['smyk900BuddyLauncher', 'smyk910MuseBuddyLauncher'].forEach(id => {
+    // Remove all legacy Buddy / Muse launchers immediately (Shell v2 owns Kanha Stage exclusively)
+    ['smyk900BuddyLauncher', 'smyk910MuseBuddyLauncher', 'smyk970Muse3dDock'].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.remove();
     });
 
-    // 1. Mount Stylized 3D Plushie Muse Stage
-    if (!document.getElementById('smyk970Muse3dDock')) {
+    // 1. Stylized 3D Plushie Muse Stage permanently unplugged when Shell v2 is active (zero Buddy · Lv widgets)
+    if (!window.__SMYK_SHELL_V2_ACTIVE && false && !document.getElementById('smyk970Muse3dDock')) {
       const dock = document.createElement('div');
       dock.id = 'smyk970Muse3dDock';
       dock.title = 'Buddy — Joyful Hinglish Companion, Reminders & Well-Being';
