@@ -85,7 +85,8 @@
     var state = {
       subTab: opts.subTab || 'DIRECTORY',
       q: '',
-      statusFilter: 'ALL',
+      statusFilter: 'ACTIVE_AND_DEAL_DONE',
+      commAudience: 'Active',
       toast: '',
       certResult: null,
       data: LAST_GOOD_PARTNERS_V12128
@@ -118,8 +119,27 @@
       var d = state.data || {};
       var c = d.counts || {};
       var dir = Array.isArray(d.partnerDirectory) ? d.partnerDirectory : [];
+      var stCounts = d.statusCounts || {
+        Active: dir.filter(function (x) { return x.status === 'Active'; }).length,
+        Hold: dir.filter(function (x) { return x.status === 'Hold'; }).length,
+        Closed: dir.filter(function (x) { return x.status === 'Closed'; }).length,
+        'Deal Done': dir.filter(function (x) { return x.status === 'Deal Done'; }).length,
+        ActivePlusDealDone: dir.filter(function (x) { return x.status === 'Active' || x.status === 'Deal Done'; }).length,
+        All: dir.length
+      };
+      var statusBadgeStyle = function (st) {
+        if (st === 'Active') return 'background:#dcfce7;color:#166534;border:1px solid #16A34A;';
+        if (st === 'Hold') return 'background:#fef3c7;color:#92400e;border:1px solid #D97706;';
+        if (st === 'Closed') return 'background:#fee2e2;color:#991b1b;border:1px solid #DC2626;';
+        if (st === 'Deal Done') return 'background:#dbeafe;color:#1e40af;border:1px solid #2563EB;';
+        return 'background:#f1f5f9;color:#334155;';
+      };
       var filteredDir = dir.filter(function (p) {
-        if (state.statusFilter !== 'ALL' && String(p.status || '').toLowerCase() !== state.statusFilter.toLowerCase()) return false;
+        if (state.statusFilter === 'ACTIVE_AND_DEAL_DONE') {
+          if (p.status !== 'Active' && p.status !== 'Deal Done') return false;
+        } else if (state.statusFilter !== 'ALL' && String(p.status || '').toLowerCase() !== state.statusFilter.toLowerCase()) {
+          return false;
+        }
         if (state.q && (String(p.branchCode + ' ' + p.city + ' ' + p.state + ' ' + p.contactPerson).toLowerCase().indexOf(state.q.toLowerCase()) < 0)) return false;
         return true;
       });
@@ -131,18 +151,57 @@
 
       var bodyHtml = '';
       if (state.subTab === 'DIRECTORY') {
+        var pillDef = [
+          { id: 'ACTIVE_AND_DEAL_DONE', label: 'Active + Deal Done', cnt: stCounts.ActivePlusDealDone, color: '#0f766e' },
+          { id: 'Active', label: 'Active', cnt: stCounts.Active, color: '#16A34A' },
+          { id: 'Deal Done', label: 'Deal Done', cnt: stCounts['Deal Done'], color: '#2563EB' },
+          { id: 'Hold', label: 'Hold', cnt: stCounts.Hold, color: '#D97706' },
+          { id: 'Closed', label: 'Closed', cnt: stCounts.Closed, color: '#DC2626' },
+          { id: 'ALL', label: 'All', cnt: stCounts.All, color: '#475569' }
+        ];
         bodyHtml =
+          '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;" data-partner-status-pills="1">' +
+            pillDef.map(function (pd) {
+              var on = state.statusFilter === pd.id;
+              return '<button type="button" data-pstatus-pill="' + esc(pd.id) + '" style="padding:5px 11px;border-radius:999px;font-size:11.5px;font-weight:800;cursor:pointer;border:1.5px solid ' + pd.color + ';background:' + (on ? pd.color : '#fff') + ';color:' + (on ? '#fff' : pd.color) + ';">' + esc(pd.label) + ' (' + Number(pd.cnt || 0) + ')</button>';
+            }).join('') +
+          '</div>' +
           '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">' +
             '<input id="smyk12128PDirQ" class="smyk12128-in" placeholder="Search Partner branch, city, contact..." value="' + esc(state.q) + '" style="min-width:240px;">' +
-            '<select id="smyk12128PDirSt" class="smyk12128-in"><option value="ALL">All Status</option><option value="Active"' + (state.statusFilter === 'Active' ? ' selected' : '') + '>Active</option><option value="Hold"' + (state.statusFilter === 'Hold' ? ' selected' : '') + '>Hold</option><option value="Closed"' + (state.statusFilter === 'Closed' ? ' selected' : '') + '>Closed</option></select>' +
-            '<button type="button" class="smyk12128-btn primary" id="smyk12128PDirApply">Filter</button>' +
+            '<button type="button" class="smyk12128-btn primary" id="smyk12128PDirApply">Search</button>' +
           '</div>' +
           '<div style="overflow:auto;max-height:420px;"><table class="smyk12128-tbl"><thead><tr><th>Partner Center</th><th>City / State</th><th>Status</th><th>Contact Person</th><th>Support Official</th><th>Royalty Rule</th></tr></thead><tbody>' +
-          filteredDir.slice(0, 120).map(function (p) {
-            var cls = /active/i.test(p.status) ? 'ok' : (/hold/i.test(p.status) ? 'warn' : 'bad');
-            return '<tr><td><strong>' + esc(p.branchCode) + '</strong></td><td>' + esc(p.city) + ' · ' + esc(p.state) + '</td><td><span class="smyk12128-pill ' + cls + '">' + esc(p.status) + '</span></td><td>' + esc(p.contactPerson || 'Partner') + '</td><td>' + esc(p.supportOfficial) + '</td><td>' + esc(p.royaltyRule) + '</td></tr>';
+          filteredDir.slice(0, 150).map(function (p) {
+            return '<tr style="border-left:4px solid ' + esc(p.statusColor || '#16A34A') + ';"><td><strong>' + esc(p.branchCode) + '</strong></td><td>' + esc(p.city) + ' · ' + esc(p.state) + '</td><td><span class="smyk12128-pill" style="' + statusBadgeStyle(p.status) + '">' + esc(p.status) + '</span></td><td>' + esc(p.contactPerson || 'Partner') + '</td><td>' + esc(p.supportOfficial) + '</td><td>' + esc(p.royaltyRule) + '</td></tr>';
           }).join('') +
           '</tbody></table></div>';
+      } else if (state.subTab === 'COMMS') {
+        var audOpts = [
+          { id: 'Active', color: '#16A34A', cnt: stCounts.Active },
+          { id: 'Hold', color: '#D97706', cnt: stCounts.Hold },
+          { id: 'Closed', color: '#DC2626', cnt: stCounts.Closed },
+          { id: 'Deal Done', color: '#2563EB', cnt: stCounts['Deal Done'] },
+          { id: 'All', color: '#475569', cnt: stCounts.All }
+        ];
+        var selAud = audOpts.find(function (a) { return a.id === state.commAudience; }) || audOpts[0];
+        bodyHtml =
+          '<div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:12px;padding:14px;" data-partner-comm-composer="1">' +
+            '<div style="font-weight:900;font-size:14px;margin-bottom:6px;">📣 Partner Broadcast / Notice / WhatsApp / Email / Meeting Composer</div>' +
+            '<div style="font-size:12px;color:#475569;margin-bottom:8px;">Mandatory Status Audience Selector (defaults to <strong>Active</strong>):</div>' +
+            '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">' +
+              audOpts.map(function (a) {
+                var on = state.commAudience === a.id;
+                return '<button type="button" data-comm-aud="' + esc(a.id) + '" style="padding:5px 11px;border-radius:999px;font-size:11.5px;font-weight:800;cursor:pointer;border:1.5px solid ' + a.color + ';background:' + (on ? a.color : '#fff') + ';color:' + (on ? '#fff' : a.color) + ';">' + esc(a.id) + ' (' + Number(a.cnt || 0) + ')</button>';
+              }).join('') +
+            '</div>' +
+            '<div style="margin-bottom:8px;padding:7px 10px;border-radius:8px;background:#ecfdf5;border:1px solid #86efac;font-size:12px;font-weight:800;color:#166534;">Live Recipient Preview: <strong>' + Number(selAud.cnt || 0) + '</strong> ' + esc(selAud.id) + ' Partner Branch(es)</div>' +
+            '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin-bottom:8px;">' +
+              '<select id="smyk12128CommChan" class="smyk12128-in"><option value="WhatsApp + Portal Notice">WhatsApp + Portal Notice</option><option value="Email Broadcast">Email Broadcast</option><option value="Partner Review Meeting Invite">Partner Review Meeting Invite</option></select>' +
+              '<input id="smyk12128CommSubj" class="smyk12128-in" placeholder="Subject / Notice Title">' +
+            '</div>' +
+            '<textarea id="smyk12128CommMsg" class="smyk12128-in" rows="3" style="width:100%;box-sizing:border-box;margin-bottom:8px;" placeholder="Enter partner broadcast, notice, or meeting agenda..."></textarea>' +
+            '<button type="button" class="smyk12128-btn primary" id="smyk12128CommSendBtn" data-rec-cnt="' + Number(selAud.cnt || 0) + '">🚀 Send to ' + Number(selAud.cnt || 0) + ' ' + esc(selAud.id) + ' Partners</button>' +
+          '</div>';
       } else if (state.subTab === 'SUPPORT') {
         bodyHtml =
           '<div style="background:#f0fdfa;border:1px solid #99f6e4;border-radius:12px;padding:12px;margin-bottom:12px;">' +
@@ -217,6 +276,7 @@
           '</div>' +
           '<div class="smyk12128-tabs">' +
             '<button type="button" class="smyk12128-tab ' + (state.subTab === 'DIRECTORY' ? 'active' : '') + '" data-ptab="DIRECTORY">🏢 Partner Directory (' + dir.length + ')</button>' +
+            '<button type="button" class="smyk12128-tab ' + (state.subTab === 'COMMS' ? 'active' : '') + '" data-ptab="COMMS">📣 Broadcast &amp; Comms</button>' +
             '<button type="button" class="smyk12128-tab ' + (state.subTab === 'SUPPORT' ? 'active' : '') + '" data-ptab="SUPPORT">🎫 4-Cat Support Desk (' + tickets.length + ')</button>' +
             '<button type="button" class="smyk12128-tab ' + (state.subTab === 'KITS_MOMS' ? 'active' : '') + '" data-ptab="KITS_MOMS">📦 Welcome Kits &amp; MOMs</button>' +
             '<button type="button" class="smyk12128-tab ' + (state.subTab === 'CERTS_ARCHIVE' ? 'active' : '') + '" data-ptab="CERTS_ARCHIVE">🏅 Dual Cert Gate &amp; Archive</button>' +
@@ -228,12 +288,32 @@
       host.querySelectorAll('[data-ptab]').forEach(function (b) {
         b.onclick = function () { state.subTab = b.getAttribute('data-ptab'); render(); };
       });
+      host.querySelectorAll('[data-pstatus-pill]').forEach(function (b) {
+        b.onclick = function () { state.statusFilter = b.getAttribute('data-pstatus-pill'); render(); };
+      });
+      host.querySelectorAll('[data-comm-aud]').forEach(function (b) {
+        b.onclick = function () { state.commAudience = b.getAttribute('data-comm-aud'); render(); };
+      });
+      var sendCommBtn = host.querySelector('#smyk12128CommSendBtn');
+      if (sendCommBtn) sendCommBtn.onclick = async function () {
+        var r = await fetchJsonWithTimeoutV12128('/api/v12128/partners/communications', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            channel: (host.querySelector('#smyk12128CommChan') || {}).value || 'WhatsApp + Portal Notice',
+            audienceStatus: state.commAudience || 'Active',
+            recipientCount: Number(sendCommBtn.getAttribute('data-rec-cnt') || 0),
+            subject: (host.querySelector('#smyk12128CommSubj') || {}).value || 'Partner Notice',
+            message: (host.querySelector('#smyk12128CommMsg') || {}).value || 'Official Samyak Partner Broadcast'
+          })
+        }, 10000);
+        state.toast = r.ok ? '✅ Broadcast queued to ' + r.communication.recipientCount + ' ' + r.communication.audienceStatus + ' Partners (' + r.communication.commId + ')!' : (r.error || 'Error');
+        render();
+      };
       var rfBtn = host.querySelector('#smyk12128PartnersRefreshBtn');
       if (rfBtn) rfBtn.onclick = function () { refresh(true); };
       var applyDir = host.querySelector('#smyk12128PDirApply');
       if (applyDir) applyDir.onclick = function () {
         state.q = (host.querySelector('#smyk12128PDirQ') || {}).value || '';
-        state.statusFilter = (host.querySelector('#smyk12128PDirSt') || {}).value || 'ALL';
         render();
       };
       var createTk = host.querySelector('#smyk12128TkCreateBtn');
@@ -406,6 +486,143 @@
           paint();
         };
       });
+    }
+    await paint();
+  };
+
+  // =========================================================================
+  // 5. TWO-GATE BRAND-OWNED ONBOARDING APPROVAL (MONIKA PORTAL + RAKESH HR)
+  // =========================================================================
+  window.renderTwoGateOnboardingPanelV12128 = async function (hostElOrId) {
+    injectStyles();
+    var host = typeof hostElOrId === 'string' ? document.getElementById(hostElOrId) : hostElOrId;
+    if (!host) return;
+    var toast = '';
+    async function paint() {
+      var d = await fetchJsonWithTimeoutV12128('/api/v12128/onboarding/brand-owned/two-gate', {}, 10000);
+      if (!d || !d.ok) {
+        host.innerHTML = '<div style="padding:10px;border-radius:10px;background:#fef2f2;color:#991b1b;font-size:12px;font-weight:700;">' + esc((d && d.error) || 'Two-Gate Onboarding restricted.') + '</div>';
+        return;
+      }
+      var perms = d.viewerPermissions || {};
+      host.innerHTML =
+        '<div style="border:1.5px solid #6366f1;border-radius:12px;padding:12px;background:#eef2ff;">' +
+          '<div style="font-weight:900;font-size:14px;color:#312e81;">🔐 Brand-Owned Two-Gate Onboarding Approval (Hard Payroll Lock)</div>' +
+          '<div style="font-size:11.5px;color:#475569;margin:3px 0 8px;">Gate 1 (Portal-Only Access): <strong>Monika Sain + CMD</strong> · Gate 2 (HR/Salary/Shift): <strong>Rakesh (SMYK00288) + CMD</strong> · BOTH required for Salary - 2026 Payroll.</div>' +
+          (toast ? '<div style="margin-bottom:8px;padding:6px 10px;border-radius:8px;background:#ecfdf5;border:1px solid #6ee7b7;font-size:12px;font-weight:800;color:#065f46;">' + esc(toast) + '</div>' : '') +
+          '<div style="overflow:auto;"><table class="smyk12128-tbl" style="background:#fff;border-radius:8px;"><thead><tr><th>Staff &amp; Branch</th><th>Gate 1: Portal Access</th><th>Gate 2: HR &amp; Salary</th><th>Payroll Status</th><th>Actions</th></tr></thead><tbody>' +
+          (d.items || []).map(function (r) {
+            return '<tr>' +
+              '<td><strong>' + esc(r.employeeName) + '</strong> (' + esc(r.empCode) + ')<div style="font-size:11px;color:#64748b;">' + esc(r.branch) + ' · ' + esc(r.role) + '</div></td>' +
+              '<td><span class="smyk12128-pill ' + (r.portalAccessApproved ? 'ok' : 'warn') + '">' + (r.portalAccessApproved ? 'Portal: ✅' : 'Portal: ⏳') + '</span></td>' +
+              '<td><span class="smyk12128-pill ' + (r.hrPayrollApproved ? 'ok' : 'warn') + '">' + (r.hrPayrollApproved ? 'HR/Salary: ✅' : 'HR/Salary: ⏳') + '</span></td>' +
+              '<td><span class="smyk12128-pill ' + (r.payrollEligible ? 'ok' : 'bad') + '">' + (r.payrollEligible ? 'Unlocked' : '🔒 Locked') + '</span></td>' +
+              '<td>' +
+                (perms.canApprovePortalGate1 && !r.portalAccessApproved ? '<button type="button" class="smyk12128-btn indigo" style="padding:3px 8px;font-size:11px;margin-right:4px;" data-g1-id="' + esc(r.onbId) + '">✅ Approve Portal</button>' : '') +
+                (perms.canApproveHrPayrollGate2 && !r.hrPayrollApproved ? '<button type="button" class="smyk12128-btn primary" style="padding:3px 8px;font-size:11px;" data-g2-id="' + esc(r.onbId) + '">✅ Approve HR/Salary</button>' : '') +
+              '</td></tr>';
+          }).join('') + '</tbody></table></div>' +
+        '</div>';
+      host.querySelectorAll('[data-g1-id]').forEach(function (b) {
+        b.onclick = async function () {
+          var r = await fetchJsonWithTimeoutV12128('/api/v12128/onboarding/brand-owned/approve-portal', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ onbId: b.getAttribute('data-g1-id') }) }, 10000);
+          toast = r.ok ? '✅ Gate 1 Portal Access approved & added to Brand-Owned Staff (Payroll stays locked until Rakesh HR Gate 2)!' : (r.error || '403');
+          paint();
+        };
+      });
+      host.querySelectorAll('[data-g2-id]').forEach(function (b) {
+        b.onclick = async function () {
+          var r = await fetchJsonWithTimeoutV12128('/api/v12128/onboarding/brand-owned/approve-hr-payroll', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ onbId: b.getAttribute('data-g2-id') }) }, 10000);
+          toast = r.ok ? '✅ Gate 2 HR/Salary approved! Payroll status: ' + r.payrollLockStatus : (r.error || '403');
+          paint();
+        };
+      });
+    }
+    await paint();
+  };
+
+  // =========================================================================
+  // 6. RAKESH VARIABLE-ONLY 1-CLICK OFFER & APPOINTMENT LETTER PDF GENERATOR
+  // =========================================================================
+  window.renderHrLettersTabV12128 = async function (hostElOrId) {
+    injectStyles();
+    var host = typeof hostElOrId === 'string' ? document.getElementById(hostElOrId) : hostElOrId;
+    if (!host) return;
+    var toast = '';
+    var lastLetter = null;
+    async function paint() {
+      var d = await fetchJsonWithTimeoutV12128('/api/v12128/hr-letters/bootstrap', {}, 10000);
+      if (!d || !d.ok) {
+        host.innerHTML = '<div class="smyk12128-wrap" style="color:#991b1b;font-weight:800;">' + esc((d && d.error) || '📄 HR Letters restricted to Rakesh (SMYK00288), Admins & CMD.') + '</div>';
+        return;
+      }
+      var v = getViewer();
+      var today = new Date(Date.now() + 19800000).toISOString().slice(0, 10);
+      var exp7 = new Date(Date.now() + 7 * 86400000 + 19800000).toISOString().slice(0, 10);
+      host.innerHTML =
+        '<div class="smyk12128-wrap" data-hr-letters-ui="1">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">' +
+            '<div><div style="font-size:17px;font-weight:900;">📄 HR Letters — Variable-Only Offer &amp; Appointment PDF Generator</div>' +
+            '<div style="font-size:12px;color:#475569;">Samyak IT Solutions Pvt. Ltd. (Jaipur) · Revised Minimum-Liability Clauses · Auto Annexure-A · Legal Templates Locked to CMD/Admin</div></div>' +
+            '<span class="smyk12128-pill ok">🔒 Legal Clauses Locked (Variable-Only)</span>' +
+          '</div>' +
+          (toast ? '<div style="margin-bottom:8px;padding:8px 10px;border-radius:9px;background:#ecfdf5;border:1px solid #6ee7b7;font-size:12px;font-weight:800;color:#065f46;">' + esc(toast) + (lastLetter ? ' <a href="' + esc(lastLetter.pdfUrl) + '?email=' + encodeURIComponent(v.email) + '&realEmail=' + encodeURIComponent(v.realEmail) + '" target="_blank" rel="noopener" style="margin-left:8px;text-decoration:underline;color:#1d4ed8;">⬇️ Download PDF (' + esc(lastLetter.letterId) + ')</a>' : '') + '</div>' : '') +
+          '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin-bottom:10px;">' +
+            '<select id="smykHrLType" class="smyk12128-in"><option value="OFFER_LETTER">Offer Letter (1-Page)</option><option value="APPOINTMENT_LETTER">Appointment Letter + Annexure-A</option></select>' +
+            '<input id="smykHrLName" class="smyk12128-in" placeholder="Candidate / Employee Name *">' +
+            '<input id="smykHrLEmpId" class="smyk12128-in" placeholder="Employee ID (e.g. SMYK00950)">' +
+            '<input id="smykHrLDesig" class="smyk12128-in" placeholder="Designation *" value="Branch Counselor">' +
+            '<input id="smykHrLDept" class="smyk12128-in" placeholder="Department" value="Admissions & Counselling">' +
+            '<input id="smykHrLBranch" class="smyk12128-in" placeholder="Branch *" value="RJ - Jaipur - Vaishali Nagar">' +
+            '<input id="smykHrLMgr" class="smyk12128-in" placeholder="Reporting Manager" value="Branch Head">' +
+            '<input id="smykHrLDate" type="date" class="smyk12128-in" value="' + today + '" title="Letter Date">' +
+            '<input id="smykHrLJoin" type="date" class="smyk12128-in" value="' + today + '" title="Joining / Effective Date">' +
+            '<input id="smykHrLExp" type="date" class="smyk12128-in" value="' + exp7 + '" title="Offer Expiry Date">' +
+            '<input id="smykHrLCtc" type="number" class="smyk12128-in" placeholder="Annual CTC (Rs.) *" value="360000">' +
+            '<select id="smykHrLPf" class="smyk12128-in"><option value="true">PF / ESIC: Applicable</option><option value="false">PF / ESIC: Exempt</option></select>' +
+            '<select id="smykHrLProb" class="smyk12128-in"><option value="3" selected>Probation: 3 Months</option><option value="1">Probation: 1 Month</option><option value="6">Probation: 6 Months</option></select>' +
+            '<select id="smykHrLNot" class="smyk12128-in"><option value="45" selected>Notice: 45 Days</option><option value="30">Notice: 30 Days</option><option value="60">Notice: 60 Days</option></select>' +
+            '<input id="smykHrLSig" class="smyk12128-in" placeholder="Signatory" value="Authorized Signatory — HR & Management">' +
+            '<input id="smykHrLEmail" type="email" class="smyk12128-in" placeholder="Optional Candidate Email">' +
+          '</div>' +
+          '<button type="button" class="smyk12128-btn primary" id="smykHrLGenBtn">📄 Generate &amp; Log Official PDF (PG SSOT)</button>' +
+          '<div style="font-weight:900;margin:14px 0 6px;">Issued HR Letters Log (' + (d.issuedLetters || []).length + ')</div>' +
+          '<div style="overflow:auto;max-height:240px;"><table class="smyk12128-tbl"><thead><tr><th>Letter ID / Type</th><th>Candidate &amp; Role</th><th>Branch</th><th>Annual CTC</th><th>Issued By</th><th>PDF</th></tr></thead><tbody>' +
+          (d.issuedLetters || []).map(function (l) {
+            return '<tr><td><strong>' + esc(l.letterId) + '</strong><div style="font-size:11px;color:#64748b;">' + esc(l.letterType) + '</div></td><td><strong>' + esc(l.candidateName) + '</strong><div style="font-size:11px;color:#64748b;">' + esc(l.designation) + '</div></td><td>' + esc(l.branch) + '</td><td>' + inr(l.annualCtcRs) + '</td><td>' + esc(l.generatedBy) + '</td><td><a class="smyk12128-btn" style="padding:3px 8px;font-size:11px;text-decoration:none;" href="' + esc(l.pdfUrl) + '?email=' + encodeURIComponent(v.email) + '&realEmail=' + encodeURIComponent(v.realEmail) + '" target="_blank" rel="noopener">⬇️ PDF</a></td></tr>';
+          }).join('') + '</tbody></table></div>' +
+        '</div>';
+      var genBtn = host.querySelector('#smykHrLGenBtn');
+      if (genBtn) genBtn.onclick = async function () {
+        var r = await fetchJsonWithTimeoutV12128('/api/v12128/hr-letters/generate', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            letterType: (host.querySelector('#smykHrLType') || {}).value,
+            candidateName: (host.querySelector('#smykHrLName') || {}).value,
+            employeeId: (host.querySelector('#smykHrLEmpId') || {}).value,
+            designation: (host.querySelector('#smykHrLDesig') || {}).value,
+            department: (host.querySelector('#smykHrLDept') || {}).value,
+            branch: (host.querySelector('#smykHrLBranch') || {}).value,
+            reportingManager: (host.querySelector('#smykHrLMgr') || {}).value,
+            letterDate: (host.querySelector('#smykHrLDate') || {}).value,
+            joiningDate: (host.querySelector('#smykHrLJoin') || {}).value,
+            offerExpiryDate: (host.querySelector('#smykHrLExp') || {}).value,
+            annualCtcRs: Number((host.querySelector('#smykHrLCtc') || {}).value || 0),
+            pfEsicEnabled: (host.querySelector('#smykHrLPf') || {}).value === 'true',
+            probationMonths: Number((host.querySelector('#smykHrLProb') || {}).value || 3),
+            noticePeriodDays: Number((host.querySelector('#smykHrLNot') || {}).value || 45),
+            signatory: (host.querySelector('#smykHrLSig') || {}).value,
+            emailRecipient: (host.querySelector('#smykHrLEmail') || {}).value
+          })
+        }, 10000);
+        if (r && r.ok) {
+          lastLetter = r.letter;
+          toast = '✅ Generated ' + r.letter.letterType + ' (' + r.letter.pdfBytesLength + ' bytes PDF) & logged in hr_generated_letters!';
+        } else {
+          toast = '⚠️ ' + ((r && r.error) || 'Failed');
+        }
+        paint();
+      };
     }
     await paint();
   };

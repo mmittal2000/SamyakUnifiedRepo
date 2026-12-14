@@ -23,7 +23,10 @@ const REQUIRE_LIVE_PARITY_ZERO = process.env.REQUIRE_LIVE_PARITY_ZERO === '1';
 const CMD_EMAIL = 'mmittal2000@gmail.com';
 const DEV_EMAIL = 'rathoredev136@gmail.com';
 const PRIYANKA_EMAIL = 'priyankajoshi.samyak@gmail.com';
-const MONIKA_EMAIL = 'monikasain.samyak@gmail.com';
+const MONIKA_EMAIL = 'monikasain223@gmail.com';
+const KOMAL_EMAIL = 'kanishkakanwar1122@gmail.com';
+const GIRISH_EMAIL = 'ggoyal75top@gmail.com';
+const ACCOUNTS_EMAIL = 'slsharma365@gmail.com';
 const RAKESH_EMAIL = 'rklodi95@gmail.com';
 
 async function httpReq(pathUrl, opts = {}) {
@@ -157,6 +160,75 @@ async function runApiChecks() {
   const pulse = await httpReq(`/api/v12127/pulse/dashboard?email=${encodeURIComponent(RAKESH_EMAIL)}`, { email: RAKESH_EMAIL });
   const roy = await httpReq(`/api/v12127/franchise/royalty-calculator?email=${encodeURIComponent(CMD_EMAIL)}`, { email: CMD_EMAIL });
   rec('G141-17-V12127-ZERO-REGRESS', pulse.status === 200 && roy.status === 200 && roy.data && roy.data.ok === true, `pulse=${pulse.status} royaltyR85=${roy.status}`);
+
+  // 10. Hardened Workstream 1: Dev, Komal & Girish access Partners + Status UX + Partner Audience Comms
+  const [devPart, komalPart, girishPart] = await Promise.all([
+    httpReq(`/api/v12128/partners/hub?email=${encodeURIComponent(DEV_EMAIL)}`, { email: DEV_EMAIL }),
+    httpReq(`/api/v12128/partners/hub?email=${encodeURIComponent(KOMAL_EMAIL)}`, { email: KOMAL_EMAIL }),
+    httpReq(`/api/v12128/partners/hub?email=${encodeURIComponent(GIRISH_EMAIL)}`, { email: GIRISH_EMAIL })
+  ]);
+  const stC = (devPart.data && devPart.data.statusColors) || {};
+  const colorsOk = stC['Active'] === '#16A34A' && stC['Hold'] === '#D97706' && stC['Closed'] === '#DC2626' && stC['Deal Done'] === '#2563EB';
+  rec('G141-21-PARTNERS-4USERS-COLORS', devPart.status === 200 && komalPart.status === 200 && girishPart.status === 200 && devPart.data.defaultFilter === 'ACTIVE_AND_DEAL_DONE' && colorsOk, `dev=${devPart.status} komal=${komalPart.status} girish=${girishPart.status} colorsOk=${colorsOk}`);
+
+  const pComm = await httpReq(`/api/v12128/partners/communications?email=${encodeURIComponent(PRIYANKA_EMAIL)}`, { email: PRIYANKA_EMAIL });
+  const pCommPost = await httpReq(`/api/v12128/partners/communications?email=${encodeURIComponent(PRIYANKA_EMAIL)}`, {
+    method: 'POST', email: PRIYANKA_EMAIL,
+    body: { email: PRIYANKA_EMAIL, audienceStatus: 'Active', recipientCount: 118, subject: 'Gate 141 Test Notice', message: 'Test active audience broadcast', sanityDryRun: true }
+  });
+  rec('G141-22-PARTNER-AUDIENCE-COMMS', pComm.status === 200 && pComm.data && pComm.data.defaultAudienceStatus === 'Active' && pCommPost.status === 200 && pCommPost.data && pCommPost.data.ok === true, `get=${pComm.status} defaultAud=${pComm.data && pComm.data.defaultAudienceStatus} post=${pCommPost.status}`);
+
+  // 11. Hardened Workstream 2: Student Leads Zero-Cap Full-DB + Strict Brand-Owned (27 Hubs) 0 Partner Leakage
+  const stuLeadsBo = await httpReq(`/api/v70/leads?branch=BRAND_OWNED_27&page=1&pageSize=50&email=${encodeURIComponent(CMD_EMAIL)}`, { email: CMD_EMAIL });
+  const boItems = (stuLeadsBo.data && stuLeadsBo.data.items) || [];
+  const boPartnerLeak = boItems.some(it => /Chomu|Sikar|Ajmer\s*-|Udaipur|Alwar|Vadodara|Baran|Dehradun|Jabalpur|Bapu Nagar|Sitapura|Tonk Phatak/i.test(String(it.branch || '')));
+  rec('G141-23-LEADS-ZEROCAP-BO27', stuLeadsBo.status === 200 && stuLeadsBo.data && stuLeadsBo.data.zeroPoolCapEnforced === true && !boPartnerLeak, `status=${stuLeadsBo.status} totalMatched=${stuLeadsBo.data && stuLeadsBo.data.totalMatched} totalDb=${stuLeadsBo.data && stuLeadsBo.data.totalDbCount} partnerLeak=${boPartnerLeak}`);
+
+  // 12. Hardened Workstream 4: Two-Gate Brand-Owned Onboarding (Monika Portal Gate 1 + Rakesh HR Gate 2 + Hard Lock)
+  const monGate1 = await httpReq(`/api/v12128/onboarding/brand-owned/approve-portal?email=${encodeURIComponent(MONIKA_EMAIL)}`, {
+    method: 'POST', email: MONIKA_EMAIL, body: { email: MONIKA_EMAIL, onbId: 'ONB-BO-2612-01', sanityDryRun: true }
+  });
+  const monGate2Block = await httpReq(`/api/v12128/onboarding/brand-owned/approve-hr-payroll?email=${encodeURIComponent(MONIKA_EMAIL)}`, {
+    method: 'POST', email: MONIKA_EMAIL, body: { email: MONIKA_EMAIL, onbId: 'ONB-BO-2612-01', sanityDryRun: true }
+  });
+  const rakGate2 = await httpReq(`/api/v12128/onboarding/brand-owned/approve-hr-payroll?email=${encodeURIComponent(RAKESH_EMAIL)}`, {
+    method: 'POST', email: RAKESH_EMAIL, body: { email: RAKESH_EMAIL, onbId: 'ONB-BO-2612-02', sanityDryRun: true }
+  });
+  const rakGate1Block = await httpReq(`/api/v12128/onboarding/brand-owned/approve-portal?email=${encodeURIComponent(RAKESH_EMAIL)}`, {
+    method: 'POST', email: RAKESH_EMAIL, body: { email: RAKESH_EMAIL, onbId: 'ONB-BO-2612-01', sanityDryRun: true }
+  });
+  rec('G141-24-TWOGATE-ONBOARDING', monGate1.status === 200 && monGate1.data.portal_access_approved === true && monGate1.data.added_to_brand_owned_staff === true && monGate1.data.payroll_eligible === false && monGate2Block.status === 403 && rakGate2.status === 200 && rakGate2.data.hr_payroll_approved === true && rakGate1Block.status === 403, `monG1=${monGate1.status}(payroll=${monGate1.data && monGate1.data.payroll_eligible}) monG2=${monGate2Block.status} rakG2=${rakGate2.status} rakG1=${rakGate1Block.status}`);
+
+  // 13. Hardened Workstream 6: Accounts 403 on Baseline Rent Edit (CMD/Admin Only), 200 on actualPaid
+  const accBaseBlock = await httpReq(`/api/v12128/accounts/recurring-expenses?email=${encodeURIComponent(ACCOUNTS_EMAIL)}`, {
+    method: 'POST', email: ACCOUNTS_EMAIL,
+    body: { email: ACCOUNTS_EMAIL, expId: 'REXP-2026-12-VAISH-RENT', branch: 'RJ - Jaipur - Vaishali Nagar', monthYm: '2026-12', category: 'Rent', agreedAmountRs: 99000, actualPaidRs: 65000, sanityDryRun: true }
+  });
+  const accPaidOk = await httpReq(`/api/v12128/accounts/recurring-expenses?email=${encodeURIComponent(ACCOUNTS_EMAIL)}`, {
+    method: 'POST', email: ACCOUNTS_EMAIL,
+    body: { email: ACCOUNTS_EMAIL, expId: 'REXP-2026-12-VAISH-RENT', branch: 'RJ - Jaipur - Vaishali Nagar', monthYm: '2026-12', category: 'Rent', actualPaidRs: 65000, paymentMode: 'Bank Transfer', utrNo: 'UTR-DRYRUN-01', sanityDryRun: true }
+  });
+  rec('G141-25-BASELINE-LOCK-403', accBaseBlock.status === 403 && accBaseBlock.data && accBaseBlock.data.code === 'BASELINE_RENT_EDIT_CMD_ADMIN_ONLY' && accPaidOk.status === 200, `accBaselineEdit=${accBaseBlock.status} accActualPaid=${accPaidOk.status}`);
+
+  // 14. Hardened Workstream 7: Rakesh Variable-Only HR Letters PDF (Offer + Appointment + Annexure-A) & 403 Master Template Lock
+  const ofrGen = await httpReq(`/api/v12128/hr-letters/generate?email=${encodeURIComponent(RAKESH_EMAIL)}`, {
+    method: 'POST', email: RAKESH_EMAIL,
+    body: { email: RAKESH_EMAIL, letterType: 'OFFER_LETTER', candidateName: 'Priya Sharma', employeeId: 'SMYK00991', designation: 'Branch Counselor', department: 'Admissions', branch: 'RJ - Jaipur - Vaishali Nagar', annualCtcRs: 360000, pfEsicEnabled: true, probationMonths: 3, noticePeriodDays: 45, sanityDryRun: true }
+  });
+  const aptGen = await httpReq(`/api/v12128/hr-letters/generate?email=${encodeURIComponent(RAKESH_EMAIL)}`, {
+    method: 'POST', email: RAKESH_EMAIL,
+    body: { email: RAKESH_EMAIL, letterType: 'APPOINTMENT_LETTER', candidateName: 'Priya Sharma', employeeId: 'SMYK00991', designation: 'Branch Counselor', department: 'Admissions', branch: 'RJ - Jaipur - Vaishali Nagar', annualCtcRs: 480000, pfEsicEnabled: true, probationMonths: 3, noticePeriodDays: 45, sanityDryRun: true }
+  });
+  const rakTplBlock = await httpReq(`/api/v12128/hr-letters/templates?email=${encodeURIComponent(RAKESH_EMAIL)}`, {
+    method: 'POST', email: RAKESH_EMAIL, body: { email: RAKESH_EMAIL, templateKey: 'OFFER_LETTER', sanityDryRun: true }
+  });
+  const rakClauseBlock = await httpReq(`/api/v12128/hr-letters/generate?email=${encodeURIComponent(RAKESH_EMAIL)}`, {
+    method: 'POST', email: RAKESH_EMAIL,
+    body: { email: RAKESH_EMAIL, letterType: 'OFFER_LETTER', candidateName: 'Test', designation: 'Dev', branch: 'RJ - Jaipur - Vaishali Nagar', annualCtcRs: 300000, customClauses: 'Attempt edit', sanityDryRun: true }
+  });
+  const ofrPdfOk = ofrGen.status === 200 && ofrGen.data && ofrGen.data.letter && String(ofrGen.data.letter.pdfHeader || '').startsWith('%PDF-') && Number(ofrGen.data.letter.pdfBytesLength || 0) > 1500;
+  const aptPdfOk = aptGen.status === 200 && aptGen.data && aptGen.data.letter && String(aptGen.data.letter.pdfHeader || '').startsWith('%PDF-') && Array.isArray(aptGen.data.letter.annexureA && aptGen.data.letter.annexureA.rows) && aptGen.data.letter.annexureA.rows.length === 10;
+  rec('G141-26-HR-LETTERS-PDF-403', ofrPdfOk && aptPdfOk && rakTplBlock.status === 403 && rakClauseBlock.status === 403, `ofrBytes=${ofrGen.data && ofrGen.data.letter && ofrGen.data.letter.pdfBytesLength} aptBytes=${aptGen.data && aptGen.data.letter && aptGen.data.letter.pdfBytesLength} tplLock=${rakTplBlock.status} clauseLock=${rakClauseBlock.status}`);
 }
 
 async function runCdpChecks() {
@@ -247,21 +319,27 @@ async function runCdpChecks() {
       const host = document.createElement('div');
       host.id = 'smyk141TestHost';
       document.body.appendChild(host);
-      host.innerHTML = '<div id="tSunset"></div><div id="tRecExp"></div><div id="tMmRent"></div>';
+      host.innerHTML = '<div id="tSunset"></div><div id="tRecExp"></div><div id="tMmRent"></div><div id="tHrLet"></div><div id="tTwoGate"></div>';
       await window.renderSheetSunsetTrackerV12128('tSunset');
       await window.renderRecurringExpensesV12128('tRecExp');
       await window.renderMmPropertiesRentPanelV12128('tMmRent');
+      await window.renderHrLettersTabV12128('tHrLet');
+      await window.renderTwoGateOnboardingPanelV12128('tTwoGate');
       const sTxt = document.getElementById('tSunset').innerText || '';
       const eTxt = document.getElementById('tRecExp').innerText || '';
       const mTxt = document.getElementById('tMmRent').innerText || '';
+      const hTxt = document.getElementById('tHrLet').innerText || '';
+      const gTxt = document.getElementById('tTwoGate').innerText || '';
       host.remove();
       return {
-        sunsetOk: /Phase 1/i.test(sTxt) && /PG-Only/i.test(sTxt),
+        sunsetOk: /Phase 1/i.test(sTxt) && /HR Letters/i.test(sTxt),
         recExpOk: /Brand-Owned/i.test(eTxt) && !/Partner Franchise/i.test(eTxt),
-        mmRentOk: /Last Rent/i.test(mTxt) && /Expected Rent/i.test(mTxt) && /Urban Suites/i.test(mTxt)
+        mmRentOk: /Last Rent/i.test(mTxt) && /Expected Rent/i.test(mTxt) && /Urban Suites/i.test(mTxt),
+        hrLettersOk: /Variable-Only/i.test(hTxt) && /Legal Clauses Locked/i.test(hTxt),
+        twoGateOk: /Two-Gate/i.test(gTxt) && /Portal:/i.test(gTxt) && /HR.Salary:/i.test(gTxt)
       };
     })()`);
-    rec('G141-19-CDP-CMD-PANELS', Boolean(cmdPanels && cmdPanels.sunsetOk && cmdPanels.recExpOk && cmdPanels.mmRentOk), JSON.stringify(cmdPanels));
+    rec('G141-19-CDP-CMD-PANELS', Boolean(cmdPanels && cmdPanels.sunsetOk && cmdPanels.recExpOk && cmdPanels.mmRentOk && cmdPanels.hrLettersOk && cmdPanels.twoGateOk), JSON.stringify(cmdPanels));
 
     // C. Priyanka Zero-Vanish Check across hard refresh + 2 consecutive polling cycles (incl. simulated transient failure)
     const priZeroVanish = await evalJs(`(async () => {
@@ -283,6 +361,7 @@ async function runCdpChecks() {
       await window.renderPartnersVerticalV12128('smyk141PriHost');
       const len1 = host.innerText.length;
       const hasHub1 = /Partners/i.test(host.innerText) && /Support Desk/i.test(host.innerText);
+      const hasStatusPills = Boolean(host.querySelector('[data-partner-status-pills="1"]') && host.querySelector('[data-pstatus-pill="ACTIVE_AND_DEAL_DONE"]') && host.querySelector('[data-pstatus-pill="Deal Done"]'));
       // Cycle 2: Normal refresh
       await window.renderPartnersVerticalV12128('smyk141PriHost');
       const len2 = host.innerText.length;
@@ -299,9 +378,9 @@ async function runCdpChecks() {
       const len3 = host.innerText.length;
       const hasHub3 = /Partners/i.test(host.innerText) && /Support Desk/i.test(host.innerText);
       host.remove();
-      return { hasHub1, hasHub3, len1, len2, len3, zeroDrop: len1 > 200 && len2 >= len1 * 0.9 && len3 >= len1 * 0.9 };
+      return { hasHub1, hasHub3, hasStatusPills, len1, len2, len3, zeroDrop: len1 > 200 && len2 >= len1 * 0.9 && len3 >= len1 * 0.9 };
     })()`);
-    rec('G141-20-CDP-PRIYANKA-ZERO-VANISH', Boolean(priZeroVanish && priZeroVanish.hasHub1 && priZeroVanish.hasHub3 && priZeroVanish.zeroDrop), JSON.stringify(priZeroVanish));
+    rec('G141-20-CDP-PRIYANKA-ZERO-VANISH', Boolean(priZeroVanish && priZeroVanish.hasHub1 && priZeroVanish.hasHub3 && priZeroVanish.hasStatusPills && priZeroVanish.zeroDrop), JSON.stringify(priZeroVanish));
 
     ws.close();
   } finally {

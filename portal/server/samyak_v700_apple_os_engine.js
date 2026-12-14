@@ -4453,7 +4453,7 @@ function mountV700Routes(app, getPool) {
             aiCoach: 'Invite to center for customized course/cert mapping & exact figure + highlight No-Cost EMI (0 extra charges)'
           };
         };
-        const [qr] = await Promise.all([
+        const [qr, qrTotalDb] = await Promise.all([
           dbPool.query(
             `SELECT l.lead_id, l.student_name, l.mobile_10, l.mobile_masked, l.branch_canon, l.primary_course,
                     l.course_category, l.primary_source, l.bucket, l.stage, l.ai_score, l.counselor_name, l.ivr_member_name,
@@ -4461,11 +4461,12 @@ function mountV700Routes(app, getPool) {
                     l.created_at_ist AS created_ist, l.notes,
                     GREATEST(2, COALESCE(l.timeline_count, 2)) AS tl_cnt
                FROM mumbai_leados_leads_v530 l
-              ORDER BY l.updated_at DESC NULLS LAST, l.lead_id DESC
-              LIMIT 15000`
-          ).then(r => ({ ok: true, rows: r.rows || [] })).catch(() => ({ ok: false, rows: [] }))
+              ORDER BY l.updated_at DESC NULLS LAST, l.lead_id DESC`
+          ).then(r => ({ ok: true, rows: r.rows || [] })).catch(() => ({ ok: false, rows: [] })),
+          dbPool.query(`SELECT COUNT(*)::INT AS c FROM mumbai_leados_leads_v530`).then(r => Number(r.rows && r.rows[0] && r.rows[0].c || 0)).catch(() => 0)
         ]);
         dbSharedLeadsActive = Boolean(qr.ok);
+        var totalDbLeadCountV12128 = Number(qrTotalDb || (qr.rows || []).length || 0);
         const seenDbIds = new Set();
         for (const r of (qr.rows || [])) {
           if (!r || !r.lead_id || seenDbIds.has(String(r.lead_id))) continue;
@@ -4642,6 +4643,28 @@ function mountV700Routes(app, getPool) {
 
     const viewerFirst = cleanLow((viewer.displayName || viewer.email || '').split(/[\s.@_-]+/)[0] || '');
 
+    // Canonical 27 Brand-Owned + FOCO branches (ZERO Partner branch leakage — e.g. Jaipur Chomu / Bapu Nagar strictly excluded!)
+    const CANONICAL_BRAND_OWNED_27_SET = new Set([
+      'rj - jaipur - corporate office', 'rj - jaipur - vaishali nagar', 'rj - jaipur - pratap nagar',
+      'rj - jaipur - mansarovar', 'rj - jaipur - gopalpura', 'rj - jaipur - raja park',
+      'rj - jaipur - malviya nagar', 'rj - jaipur - sodala', 'rj - jaipur - vidhyadhar nagar',
+      'rj - jaipur - jhotwara', 'rj - jaipur - murlipura', 'rj - jaipur - jagatpura',
+      'rj - jaipur - muhana', 'rj - jaipur - niwaru road', 'rj - jaipur - bhankrota',
+      'rj - jaipur - sanganer', 'rj - jaipur - brahmpuri', 'rj - jaipur - sirsi road',
+      'rj - jaipur - hathoj', 'rj - jaipur - dcm ajmer rd', 'rj - jaipur - vatika',
+      'rj - jaipur - banipark', 'rj - jaipur - tonk road',
+      'rj - kota - talwandi', 'rj - kota - gumanpura', 'rj - kota - borkheda', 'rj - kota - station road',
+      'rj - dausa - agra road', 'rj - jodhpur - ratanada',
+      'dl - delhi - kalkaji', 'dl - delhi - dwarka', 'hr - gurugram - sector-14', 'hr - gurugram - badshahpur',
+      'gj - ahmedabad - south bopal', 'mh - pune - lohegaon', 'mh - mumbai - mira road'
+    ]);
+    if (typeof OFFICIAL_BRAND_OWNED_27 !== 'undefined' && OFFICIAL_BRAND_OWNED_27) {
+      for (const bo of Array.from(OFFICIAL_BRAND_OWNED_27)) {
+        const lowBo = cleanLow(bo);
+        if (lowBo) CANONICAL_BRAND_OWNED_27_SET.add(lowBo);
+      }
+    }
+
     let filtered = allPool.filter(l => {
       if (queueF && queueF !== 'ALL') {
         if (queueF === 'HOT' && l.queueBucketV833 !== 'HOT') return false;
@@ -4651,13 +4674,12 @@ function mountV700Routes(app, getPool) {
         else if (queueF === 'CONVERTED' && l.queueBucketV833 !== 'CONVERTED') return false;
       }
       if (branchF && branchF !== 'ALL') {
+        const bLow = cleanLow(l.branch);
         if (branchF === 'BRAND_OWNED_27') {
-          const bLow = cleanLow(l.branch);
-          if (!Array.from((typeof OFFICIAL_BRAND_OWNED_27 !== 'undefined' && OFFICIAL_BRAND_OWNED_27) || []).some(bo => cleanLow(bo) === bLow) && !/jaipur|dwarka|kalkaji|sector-14|badshahpur|mira road|lohegaon|south bopal|agra road|borkheda|talwandi/i.test(bLow)) return false;
+          if (!CANONICAL_BRAND_OWNED_27_SET.has(bLow)) return false;
         } else if (branchF === 'PARTNER_148') {
-          const bLow = cleanLow(l.branch);
-          if (/jaipur - (vaishali|gopalpura|pratap|sodala|jhotwara|vidhyadhar|jagatpura|raja park|brahmpuri|mansarovar|malviya|banipark|sanganer|murlipura|niwaru|bhankrota|hathoj|sirsi|muhana|vatika|corporate)/i.test(bLow)) return false;
-        } else if (cleanLow(l.branch) !== cleanLow(branchF)) {
+          if (CANONICAL_BRAND_OWNED_27_SET.has(bLow)) return false;
+        } else if (bLow !== cleanLow(branchF)) {
           return false;
         }
       }
@@ -4706,8 +4728,10 @@ function mountV700Routes(app, getPool) {
       ...base,
       zeroTimelineLeads: 0,
       merittoRetired: false,
-      totalPoolCount: allPool.length,
+      totalDbCount: Math.max(Number(typeof totalDbLeadCountV12128 !== 'undefined' ? totalDbLeadCountV12128 : 0), allPool.length),
+      totalPoolCount: Math.max(Number(typeof totalDbLeadCountV12128 !== 'undefined' ? totalDbLeadCountV12128 : 0), allPool.length),
       totalMatched,
+      zeroPoolCapEnforced: true,
       page,
       pageSize,
       totalPages,

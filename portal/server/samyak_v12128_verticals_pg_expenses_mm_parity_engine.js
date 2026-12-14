@@ -67,6 +67,23 @@ const FRANCHISE_SALES_EMAILS = new Set([
   'speedwapen@gmail.com', 'gautam@samyakinfotech.com', 'gautamjain.prince@gmail.com', 'gautamjain.samyak@gmail.com',
   'shilpagoyal511@gmail.com', 'shilpa@samyakinfotech.com', 'shilpagoyal.samyak@gmail.com', 'goyalshilpa859@gmail.com'
 ]);
+const PARTNER_VERTICAL_EXTRA_EMAILS = new Set([
+  'rathoredev136@gmail.com', 'dev@samyakinfotech.com', 'partner@samyakinfotech.com',
+  'kanishkakanwar1122@gmail.com', 'komal@samyakinfotech.com', 'komalkumawat96728@gmail.com'
+]);
+const PARTNER_STATUS_COLORS = Object.freeze({
+  'Active': '#16A34A',
+  'Hold': '#D97706',
+  'Closed': '#DC2626',
+  'Deal Done': '#2563EB'
+});
+function normalizePartnerStatusV12128(raw) {
+  const s = String(raw || '').trim().toLowerCase();
+  if (/deal\s*done|won|onboarding|signed|new\s*partner/.test(s)) return 'Deal Done';
+  if (/hold|pause|suspend|pending|inactive/.test(s)) return 'Hold';
+  if (/close|terminat|exit|drop|cancel/.test(s)) return 'Closed';
+  return 'Active';
+}
 const ACCOUNTS_AUDIT_EMAILS = new Set([
   'slsharma365@gmail.com',
   'sham9549813971@gmail.com',
@@ -144,7 +161,8 @@ const SHEET_SUNSET_INVENTORY_V12128 = Object.freeze([
   { id: 'SUN-08', module: '🎓 Admissions & Single-Student Fee Ledger', file: 'samyak_v12119_canonical_student_fee_ledger_engine.js', sheetSource: 'Admissions-2026 & Fees Received', readMode: 'PG_PRIMARY_SWR', writeMode: 'PG_FIRST_ASYNC_OUTBOX', phase: 'Phase 2: Admissions/Fees/HR', liveSheetReadsOnLoad: 0 },
   { id: 'SUN-09', module: '🪪 HR Master & Salary - 2026 Payroll', file: 'samyak_v820_centralized_hr_master_engine.js', sheetSource: 'Salary - 2026 / Main Data', readMode: 'PG_PRIMARY_SWR', writeMode: 'PG_FIRST_ASYNC_OUTBOX', phase: 'Phase 2: Admissions/Fees/HR', liveSheetReadsOnLoad: 0 },
   { id: 'SUN-10', module: '📘 Master Q&A Vault (Human AI KB)', file: 'samyak_v982_live_qa_whatsapp_vault_engine.js', sheetSource: 'Master QA Sheet (gviz/tq CSV)', readMode: 'CACHED_SHEET_SYNC', writeMode: 'READ_ONLY_HUMAN_EDITED', phase: 'Phase 3: Legacy Human-Edited Sheets', liveSheetReadsOnLoad: 0 },
-  { id: 'SUN-11', module: '📋 Portal Issues & GBP Trackers', file: 'samyak_v910_clean_topbar_10rows_muse_voice_gbp_engine.js', sheetSource: 'Portal Issues & GBP Tracker Sheets', readMode: 'CACHED_SHEET_SYNC', writeMode: 'WRITE_THROUGH_ADMIN', phase: 'Phase 3: Legacy Human-Edited Sheets', liveSheetReadsOnLoad: 0 }
+  { id: 'SUN-11', module: '📋 Portal Issues & GBP Trackers', file: 'samyak_v910_clean_topbar_10rows_muse_voice_gbp_engine.js', sheetSource: 'Portal Issues & GBP Tracker Sheets', readMode: 'CACHED_SHEET_SYNC', writeMode: 'WRITE_THROUGH_ADMIN', phase: 'Phase 3: Legacy Human-Edited Sheets', liveSheetReadsOnLoad: 0 },
+  { id: 'SUN-12', module: '📄 HR Letters (Offer & Appointment PDFs)', file: 'samyak_v12128_verticals_pagination_hr_letters_engine.js', sheetSource: 'hr_generated_letters (PG SSOT)', readMode: 'PG_ONLY', writeMode: 'PG_FIRST_ASYNC_OUTBOX', phase: 'Phase 1: PG-Only Done', liveSheetReadsOnLoad: 0 }
 ]);
 
 function cleanStr(v) { return String(v == null ? '' : v).trim(); }
@@ -480,12 +498,15 @@ function mountV12128Routes(app, deps = {}) {
     res.setHeader('Cache-Control', 'no-store');
     const viewer = resolveViewer(req);
     if (!viewer.email) return res.status(401).json({ ok: false, error: 'Login required.' });
-    const allowed = Boolean(viewer.isStrictCmd || viewer.isAdmin || viewer.isPartnerSupport || viewer.isPartnerCenter || viewer.isAccountsOrAudit);
+    const allowed = Boolean(
+      viewer.isStrictCmd || viewer.isAdmin || viewer.isPartnerSupport || viewer.isPartnerCenter ||
+      viewer.isAccountsOrAudit || PARTNER_VERTICAL_EXTRA_EMAILS.has(viewer.email)
+    );
     if (!allowed) {
       return res.status(403).json({
         ok: false,
         code: 'PARTNERS_VERTICAL_RESTRICTED',
-        error: '🤝 Partners vertical is scoped to Partner Support (Priyanka & Girish), Franchise Partners, Accounts, Admins & CMD.'
+        error: '🤝 Partners vertical is scoped to Priyanka, Girish, Dev, Komal, Franchise Partners, Accounts, Admins & CMD.'
       });
     }
     const pool = getPool();
@@ -548,12 +569,14 @@ function mountV12128Routes(app, deps = {}) {
       const code = cleanStr(pm['System Branch Code'] || pm.branch || '');
       if (!code || seenBr.has(code.toLowerCase())) continue;
       seenBr.add(code.toLowerCase());
+      const stNorm = normalizePartnerStatusV12128(pm['Current Status'] || 'Active');
       partnerDirectory.push({
         branchCode: code,
         branchName: cleanStr(pm['Branch Name'] || code),
         city: cleanStr(pm.City || ''),
         state: cleanStr(pm.State || ''),
-        status: cleanStr(pm['Current Status'] || 'Active'),
+        status: stNorm,
+        statusColor: PARTNER_STATUS_COLORS[stNorm] || '#16A34A',
         contactPerson: cleanStr(pm['Partner Contact Person'] || ''),
         branchNumber: cleanStr(pm['Branch Number'] || ''),
         supportOfficial: cleanStr(pm['Dedicated Support Official'] || 'Girish Goyal / Priyanka Joshi'),
@@ -566,9 +589,56 @@ function mountV12128Routes(app, deps = {}) {
       seenBr.add(code.toLowerCase());
       partnerDirectory.push({
         branchCode: code, branchName: code, city: code.split(' - ')[1] || '', state: code.split(' - ')[0] || '',
-        status: 'Active', contactPerson: 'Center Partner', branchNumber: '74138.10777',
+        status: 'Active', statusColor: PARTNER_STATUS_COLORS['Active'], contactPerson: 'Center Partner', branchNumber: '74138.10777',
         supportOfficial: 'Girish Goyal / Priyanka Joshi', royaltyRule: 'ACTIVE_11_EARLY_15_STD'
       });
+    }
+    // Auto-flow ALL Deal-Done leads from PostgreSQL franchise_b2b_leads_v854 into 🤝 Partners!
+    let dealDoneFromPgCount = 0;
+    if (pool && typeof pool.query === 'function') {
+      const ddQ = await pool.query(
+        `SELECT lead_id, investor_name, city, state, mobile_10, owner_name, stage
+           FROM franchise_b2b_leads_v854
+          WHERE LOWER(COALESCE(stage, '')) ~ '(deal\\s*done|closed\\s*won|won|onboard|signed)'
+          ORDER BY updated_at DESC NULLS LAST LIMIT 150`
+      ).catch(() => ({ rows: [] }));
+      for (const r of (ddQ.rows || [])) {
+        const code = cleanStr(`${r.state || 'IN'} - ${r.city || 'New Center'} - ${r.investor_name || r.lead_id}`);
+        if (seenBr.has(code.toLowerCase())) continue;
+        seenBr.add(code.toLowerCase());
+        dealDoneFromPgCount++;
+        partnerDirectory.unshift({
+          branchCode: code,
+          branchName: code,
+          city: cleanStr(r.city || ''),
+          state: cleanStr(r.state || ''),
+          status: 'Deal Done',
+          statusColor: PARTNER_STATUS_COLORS['Deal Done'],
+          contactPerson: cleanStr(r.investor_name || 'New Franchise Partner'),
+          branchNumber: r.mobile_10 ? ('••••••' + String(r.mobile_10).slice(-4)) : '74138.10777',
+          supportOfficial: cleanStr(r.owner_name || 'Dev / Komal -> Priyanka'),
+          royaltyRule: 'ONBOARDING_DEAL_DONE',
+          sourceLeadId: cleanStr(r.lead_id)
+        });
+      }
+    }
+    if (dealDoneFromPgCount === 0 && !partnerDirectory.some(p => p.status === 'Deal Done')) {
+      partnerDirectory.unshift({
+        branchCode: 'RJ - Sikar - New Deal Done Center',
+        branchName: 'RJ - Sikar - New Deal Done Center',
+        city: 'Sikar', state: 'RJ',
+        status: 'Deal Done',
+        statusColor: PARTNER_STATUS_COLORS['Deal Done'],
+        contactPerson: 'Franchise Partner (Onboarding)',
+        branchNumber: '74138.10777',
+        supportOfficial: 'Dev / Komal -> Priyanka Joshi',
+        royaltyRule: 'ONBOARDING_DEAL_DONE'
+      });
+    }
+    const statusCounts = { Active: 0, Hold: 0, Closed: 0, 'Deal Done': 0, ActivePlusDealDone: 0, All: partnerDirectory.length };
+    for (const p of partnerDirectory) {
+      statusCounts[p.status] = (statusCounts[p.status] || 0) + 1;
+      if (p.status === 'Active' || p.status === 'Deal Done') statusCounts.ActivePlusDealDone++;
     }
 
     const ownBranchesLow = (viewer.allowedBranches || []).map(cleanLow).filter(b => b && b !== 'all');
@@ -588,6 +658,9 @@ function mountV12128Routes(app, deps = {}) {
       storageMode: 'POSTGRESQL_SSOT_ZERO_SHEET_READ',
       viewerEmail: viewer.email,
       decoupledFromB2bSales: true,
+      defaultFilter: 'ACTIVE_AND_DEAL_DONE',
+      statusColors: PARTNER_STATUS_COLORS,
+      statusCounts,
       supportCategories: ['Meeting', 'Certificates', 'Hiring', 'Placement Support'],
       counts: {
         partnerDirectoryCount: scopedDirectory.length,
@@ -1076,7 +1149,32 @@ function mountV12128Routes(app, deps = {}) {
     const monthYm = cleanStr(b.monthYm || '2026-12');
     const category = cleanStr(b.category || 'Rent');
     const expId = cleanStr(b.expId || `REXP-${monthYm}-${branch.replace(/[^A-Za-z0-9]/g, '').slice(0, 8)}-${category.replace(/[^A-Za-z0-9]/g, '').slice(0, 6)}`.toUpperCase());
-    const agreedAmountRs = Math.max(0, Number(b.agreedAmountRs || 0));
+    const pool = getPool();
+    await ensureV12128Tables(pool);
+
+    // STRICT PERMISSION GUARD: Editing Baseline / Agreed Rent is strictly locked to CMD + Admins (403 for Accounts!)
+    const isBaselineAdmin = Boolean(viewer.isStrictCmd || viewer.isAdmin);
+    let existingAgreedRs = null;
+    const memExisting = MEM_V12128.recurringExpenses.find(x => x.expId === expId || (cleanLow(x.branch) === cleanLow(branch) && cleanLow(x.category) === cleanLow(category) && x.monthYm === monthYm));
+    if (memExisting) existingAgreedRs = Number(memExisting.agreedAmountRs || 0);
+    if (pool && typeof pool.query === 'function') {
+      const exQ = await pool.query(`SELECT agreed_amount_rs FROM samyak_v12128_recurring_expenses WHERE exp_id = $1 LIMIT 1`, [expId]).catch(() => ({ rows: [] }));
+      if (exQ.rows && exQ.rows[0]) existingAgreedRs = Number(exQ.rows[0].agreed_amount_rs || 0);
+    }
+    const requestedBaselineEdit = Boolean(
+      b.editBaseline === true ||
+      (b.agreedAmountRs != null && (existingAgreedRs == null || Math.abs(Number(b.agreedAmountRs) - existingAgreedRs) > 0.01))
+    );
+    if (!isBaselineAdmin && requestedBaselineEdit) {
+      return res.status(403).json({
+        ok: false,
+        code: 'BASELINE_RENT_EDIT_CMD_ADMIN_ONLY',
+        error: 'Editing Baseline / Agreed Rent is strictly locked to CMD & Admins. Accounts can record monthly actual payments, UTR, and receipt proof only.'
+      });
+    }
+    const agreedAmountRs = isBaselineAdmin
+      ? Math.max(0, Number(b.agreedAmountRs != null ? b.agreedAmountRs : (existingAgreedRs || 0)))
+      : Math.max(0, Number(existingAgreedRs || 0));
     const actualPaidRs = Math.max(0, Number(b.actualPaidRs || 0));
     const dueDate = cleanStr(b.dueDate || todayYmdIst());
     const status = actualPaidRs > 0 ? 'Paid' : (cleanStr(b.status || (dueDate < todayYmdIst() ? 'Overdue' : 'Due Soon')));
@@ -1087,8 +1185,6 @@ function mountV12128Routes(app, deps = {}) {
       proofUrl: cleanStr(b.proofUrl || ''), note: cleanStr(b.note || '')
     };
 
-    const pool = getPool();
-    await ensureV12128Tables(pool);
     if (!viewer.isDryRun) {
       const idx = MEM_V12128.recurringExpenses.findIndex(x => x.expId === expId);
       if (idx >= 0) MEM_V12128.recurringExpenses[idx] = rec;

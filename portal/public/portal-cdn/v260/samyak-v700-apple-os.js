@@ -999,12 +999,14 @@
           };
           const emLow960 = String((viewer && viewer.email) || STATE.previewEmail || STATE.email || '').trim().toLowerCase();
           const isPartnerSupport960 = !isCmd960 && !isSub960 && ['priyankajoshi.samyak@gmail.com', 'priyanka@samyakinfotech.com', 'pkg70431@gmail.com', 'jpriyanka8561@gmail.com', 'ggoyal75top@gmail.com', 'girish.goyal@samyakinfotech.com'].includes(emLow960);
+          const isDevOrKomal960 = ['rathoredev136@gmail.com', 'dev@samyakinfotech.com', 'partner@samyakinfotech.com', 'kanishkakanwar1122@gmail.com', 'komal@samyakinfotech.com', 'komalkumawat96728@gmail.com'].includes(emLow960);
           const cleanPills960 = [];
           if (isPartnerSupport960) {
             cleanPills960.push({ id: 'PARTNERS', label: '🤝 Partners' });
             cleanPills960.push({ id: 'STUDENTS', label: '🎓 Students' });
           } else if (isFranTeamOnly960) {
             cleanPills960.push({ id: 'FRANCHISE', label: '🏢 Franchise Leads' });
+            if (isDevOrKomal960) cleanPills960.push({ id: 'PARTNERS', label: '🤝 Partners' });
           } else if (isPart960) {
             cleanPills960.push({ id: 'PARTNERS', label: '🤝 Partners' });
             cleanPills960.push({ id: 'STUDENTS', label: '🎓 Students' });
@@ -1547,8 +1549,9 @@
     const effEmMenu = String(STATE.previewEmail || (viewer && viewer.email) || STATE.email || '').trim().toLowerCase();
     const showMmMenu = !viewer.isPartner && ['mmittal2000@gmail.com','m.mittal2000@gmail.com','manish.mittal@samyakinfotech.com','vault.admin@samyakinfotech.com','vault.admin@samyakportal.com','slsharma365@gmail.com','khanmdzahid@gmail.com','rklodi95@gmail.com'].includes(effEmMenu);
     const isPartnerSupMenu = ['priyankajoshi.samyak@gmail.com', 'priyanka@samyakinfotech.com', 'pkg70431@gmail.com', 'jpriyanka8561@gmail.com', 'ggoyal75top@gmail.com', 'girish.goyal@samyakinfotech.com'].includes(effEmMenu);
+    const isDevOrKomalMenu = ['rathoredev136@gmail.com', 'dev@samyakinfotech.com', 'partner@samyakinfotech.com', 'kanishkakanwar1122@gmail.com', 'komal@samyakinfotech.com', 'komalkumawat96728@gmail.com'].includes(effEmMenu);
     const canSeeFranchiseLeadsMenu = Boolean(!viewer.isPartner && !isPartnerSupMenu && (isAdmin840 || viewer.isFranchiseTeam || viewer.isFranchiseTeamMember));
-    const canSeePartnersMenu = Boolean(isAdmin840 || isPartnerSupMenu || viewer.isPartner || viewer.isAccounts);
+    const canSeePartnersMenu = Boolean(isAdmin840 || isPartnerSupMenu || isDevOrKomalMenu || viewer.isPartner || viewer.isAccounts);
     const canSeeHiringMenu = Boolean(!viewer.isPartner && (isAdmin840 || viewer.isHiringTeam || viewer.isHr || hasMenuMod('HIRING')));
     const canSeeRecurringExpMenu = Boolean(!viewer.isPartner && (isAdmin840 || viewer.isAccounts || viewer.isAudit));
     const canSeeHrMenu = Boolean(!viewer.isPartner && (isAdmin840 || viewer.isHr || viewer.isAccounts || ['rklodi95@gmail.com', 'hr@samyakinfotech.com'].includes(effEmMenu)));
@@ -3283,8 +3286,8 @@ function renderMineActionBannerV733() {
               <option value="BRANCH_ASC" ${f.sortBy === 'BRANCH_ASC' ? 'selected' : ''}>Branch A → Z</option>
               <option value="EXTRA_DAYS_DESC" ${f.sortBy === 'EXTRA_DAYS_DESC' ? 'selected' : ''}>Most Extra Days ↓</option>
             </select>
-            <select id="stuPageSizeSel920" data-smyk920-fast-cell="1" class="filter700-select" style="padding:7px 8px;max-width:112px;" title="Rows visible at once" onchange="window.STATE.studentFilters.pageSize=Number(this.value)||50;window.STATE.studentFilters.page=1;window.renderActiveStage()">
-              ${[36, 50, 100, 200].map(n => `<option value="${n}" ${stuPs920 === n ? 'selected' : ''}>${n} Rows</option>`).join('')}
+            <select id="stuPageSizeSel920" data-smyk920-fast-cell="1" class="filter700-select" style="padding:7px 8px;max-width:118px;" title="Rows visible at once" onchange="window.STATE.studentFilters.pageSize=Number(this.value)||50;window.STATE.studentFilters.page=1;window.renderActiveStage()">
+              ${[25, 50, 100, 200].map(n => `<option value="${n}" ${(stuPs920 === n || (![25, 50, 100, 200].includes(stuPs920) && n === 50)) ? 'selected' : ''}>${n} / page</option>`).join('')}
             </select>
             <input id="stuFromDateV830" type="date" class="filter700-input" style="padding:6px 8px;max-width:138px;" value="${esc(f.fromDate || '')}" title="Admission From Date" onchange="window.applyStudentFilterV700()" />
             <input id="stuToDateV830" type="date" class="filter700-input" style="padding:6px 8px;max-width:138px;" value="${esc(f.toDate || '')}" title="Admission To Date" onchange="window.applyStudentFilterV700()" />
@@ -3299,6 +3302,24 @@ function renderMineActionBannerV733() {
         </div>
 
         <div id="smyk830InlineStudent360Host"></div>
+        ${(() => {
+          const pCur = Number(data.page || 1);
+          const pSize = Number(data.pageSize || stuPs920 || 50);
+          const pTot = Number(data.totalMatched || 0);
+          const pAllDb = Number(data.allTimeCount || data.totalAllTimeDb || 46536);
+          const pPages = Math.max(1, Number(data.totalPages || Math.ceil(pTot / pSize)));
+          const sFrom = pTot === 0 ? 0 : ((pCur - 1) * pSize + 1);
+          const sTo = Math.min(pTot, pCur * pSize);
+          return `<div class="card700" data-smyk12128-stu-pager="top" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;padding:9px 14px;">
+            <span style="font-size:12.5px;font-weight:800;">Showing <strong>${sFrom.toLocaleString('en-IN')}–${sTo.toLocaleString('en-IN')}</strong> of <strong>${pTot.toLocaleString('en-IN')}</strong> · All-Time DB: <strong>${pAllDb.toLocaleString('en-IN')}</strong> · Page ${pCur} of ${pPages}</span>
+            <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+              <button type="button" class="btn700 btn700-soft" style="padding:4px 9px;font-size:11.5px;" ${pCur <= 1 ? 'disabled' : ''} onclick="window.pageStudentsV700(1)">⏮ First</button>
+              <button type="button" class="btn700 btn700-soft" style="padding:4px 9px;font-size:11.5px;" ${pCur <= 1 ? 'disabled' : ''} onclick="window.pageStudentsV700(${pCur - 1})">← Prev</button>
+              <button type="button" class="btn700 btn700-soft" style="padding:4px 9px;font-size:11.5px;" ${pCur >= pPages ? 'disabled' : ''} onclick="window.pageStudentsV700(${pCur + 1})">Next →</button>
+              <button type="button" class="btn700 btn700-soft" style="padding:4px 9px;font-size:11.5px;" ${pCur >= pPages ? 'disabled' : ''} onclick="window.pageStudentsV700(${pPages})">Last ⏭</button>
+            </div>
+          </div>`;
+        })()}
         ${STATE.studentViewMode === 'GRID_EDIT' ? window.renderStudentsQuickEditGridHtmlV830(data.items || []) : STATE.studentViewMode === 'ROWS' ? `
           <div class="tbl700-wrap">
             <table class="tbl700">
@@ -3407,10 +3428,16 @@ function renderMineActionBannerV733() {
           </div>
         `}
 
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;padding:10px 14px;" class="card700">
-          <button class="btn700 btn700-soft" ${data.page <= 1 ? 'disabled' : ''} onclick="window.pageStudentsV700(${data.page - 1})">← Previous</button>
-          <span style="font-size:12.5px;font-weight:800;">Page ${data.page} of ${data.totalPages} · ${(data.totalMatched || 0).toLocaleString('en-IN')} shown</span>
-          <button class="btn700 btn700-soft" ${data.page >= data.totalPages ? 'disabled' : ''} onclick="window.pageStudentsV700(${data.page + 1})">Next →</button>
+        <div data-smyk12128-stu-pager="bottom" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-top:12px;padding:10px 14px;" class="card700">
+          <div style="display:flex;gap:6px;">
+            <button class="btn700 btn700-soft" ${data.page <= 1 ? 'disabled' : ''} onclick="window.pageStudentsV700(1)">⏮ First</button>
+            <button class="btn700 btn700-soft" ${data.page <= 1 ? 'disabled' : ''} onclick="window.pageStudentsV700(${data.page - 1})">← Previous</button>
+          </div>
+          <span style="font-size:12.5px;font-weight:800;">Showing ${((Number(data.totalMatched || 0) === 0) ? 0 : ((Number(data.page || 1) - 1) * Number(data.pageSize || stuPs920 || 50) + 1)).toLocaleString('en-IN')}–${Math.min(Number(data.totalMatched || 0), Number(data.page || 1) * Number(data.pageSize || stuPs920 || 50)).toLocaleString('en-IN')} of ${(data.totalMatched || 0).toLocaleString('en-IN')} · All-Time DB: ${(Number(data.allTimeCount || data.totalAllTimeDb || 46536)).toLocaleString('en-IN')} · Page ${data.page} of ${data.totalPages}</span>
+          <div style="display:flex;gap:6px;">
+            <button class="btn700 btn700-soft" ${data.page >= data.totalPages ? 'disabled' : ''} onclick="window.pageStudentsV700(${data.page + 1})">Next →</button>
+            <button class="btn700 btn700-soft" ${data.page >= data.totalPages ? 'disabled' : ''} onclick="window.pageStudentsV700(${data.totalPages})">Last ⏭</button>
+          </div>
         </div>
       `;
       return;
@@ -7742,8 +7769,8 @@ async function renderInfraStage(stage) {
     const renderPagerHtml = () => `
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;padding:10px 12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;">
         <div style="font-size:12.5px;color:#334155;font-weight:700;">
-          Showing <strong>${showFrom.toLocaleString('en-IN')}–${showTo.toLocaleString('en-IN')}</strong> of <strong>${totalMatched.toLocaleString('en-IN')}</strong> leads
-          <span style="color:#64748b;font-weight:600;">(Pool: ${(ld70 && ld70.totalPoolCount || totalMatched).toLocaleString('en-IN')} · Page ${curPage} of ${totalPages})</span>
+          Showing <strong>${showFrom.toLocaleString('en-IN')}–${showTo.toLocaleString('en-IN')}</strong> of <strong>${totalMatched.toLocaleString('en-IN')}</strong> filtered leads
+          <span style="color:#64748b;font-weight:600;">(Total DB: ${(ld70 && (ld70.totalDbCount || ld70.totalPoolCount) || totalMatched).toLocaleString('en-IN')} · Page ${curPage} of ${totalPages})</span>
         </div>
         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
           <select class="filter700-select" style="padding:5px 8px;font-size:12px;" onchange="window.setLeadsFilterV833('pageSize', Number(this.value))">

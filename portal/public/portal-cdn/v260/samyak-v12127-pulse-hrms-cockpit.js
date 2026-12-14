@@ -158,6 +158,7 @@
           '<button type="button" class="smyk12127-tab ' + (state.tab === 'corrections' ? 'active' : '') + '" data-ptab="corrections">🛠️ Corrections &amp; Exceptions (' + Number(k.pendingCorrections || 0) + ')</button>' +
           '<button type="button" class="smyk12127-tab ' + (state.tab === 'leaves' ? 'active' : '') + '" data-ptab="leaves">🌴 Leaves, Shifts &amp; Holidays</button>' +
           '<button type="button" class="smyk12127-tab ' + (state.tab === 'onboarding' ? 'active' : '') + '" data-ptab="onboarding">⏳ Pending Onboarding &amp; Split</button>' +
+          (isHr ? '<button type="button" class="smyk12127-tab ' + (state.tab === 'hr_letters' ? 'active' : '') + '" data-ptab="hr_letters">📄 HR Letters (Offer &amp; Appt PDF)</button>' : '') +
           (isHr ? '<button type="button" class="smyk12127-tab ' + (state.tab === 'finalize' ? 'active' : '') + '" data-ptab="finalize">🔒 Finalize Dec-26 Payroll</button>' : '') +
         '</div>';
 
@@ -256,11 +257,14 @@
                 : '<span style="font-size:11px;color:#64748b;font-weight:700;">👁 View-Only</span>') + '</td></tr>';
           }).join('') +
           '</tbody></table>' +
+          '<div id="smyk12128TwoGateHost" style="margin-bottom:14px;"></div>' +
           '<div style="font-weight:900;margin-bottom:6px;">⏳ Pending Onboarding — Main Data Staff Not Yet Submitted (' + state.pendingOnb.length + ')</div>' +
           '<div style="max-height:220px;overflow:auto;"><table class="smyk12127-tbl"><thead><tr><th>Code</th><th>Name</th><th>Branch</th><th>Status</th></tr></thead><tbody>' +
           state.pendingOnb.slice(0, 40).map(function (p) {
             return '<tr><td>' + esc(p.empCode) + '</td><td><strong>' + esc(p.name) + '</strong></td><td>' + esc(p.branch) + '</td><td><span class="smyk12127-badge warn">Not Submitted</span></td></tr>';
           }).join('') + '</tbody></table></div>';
+      } else if (state.tab === 'hr_letters') {
+        bodyHtml = '<div id="smyk12128HrLettersHost" style="margin-top:4px;">Loading 📄 HR Letters PDF Generator...</div>';
       } else if (state.tab === 'finalize') {
         var lk = d.monthFinalized;
         bodyHtml =
@@ -273,6 +277,16 @@
       }
 
       el.innerHTML = '<div class="smyk12127-wrap">' + hdrHtml + bodyHtml + '</div>';
+      if (state.tab === 'onboarding' && el.querySelector('#smyk12128TwoGateHost')) {
+        var mountTwoGate = function () { if (typeof window.renderTwoGateOnboardingPanelV12128 === 'function') window.renderTwoGateOnboardingPanelV12128('smyk12128TwoGateHost'); };
+        if (typeof window.renderTwoGateOnboardingPanelV12128 === 'function') mountTwoGate();
+        else if (typeof window.loadV12128HubModule === 'function') window.loadV12128HubModule().then(mountTwoGate).catch(function () {});
+      }
+      if (state.tab === 'hr_letters' && el.querySelector('#smyk12128HrLettersHost')) {
+        var mountLetters = function () { if (typeof window.renderHrLettersTabV12128 === 'function') window.renderHrLettersTabV12128('smyk12128HrLettersHost'); };
+        if (typeof window.renderHrLettersTabV12128 === 'function') mountLetters();
+        else if (typeof window.loadV12128HubModule === 'function') window.loadV12128HubModule().then(mountLetters).catch(function () {});
+      }
 
       el.querySelectorAll('[data-ptab]').forEach(function (btn) {
         btn.onclick = function () { state.tab = btn.getAttribute('data-ptab'); loadAndRender(); };
