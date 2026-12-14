@@ -432,21 +432,23 @@ html body #smyk982AdminTopSwitchBar,
   pointer-events: none !important;
 }
 
-/* Single Live-3D Bottom-Left Floating Kanha Stage (no label pill, no grey box) */
+/* Single Live-3D Bottom-Right Completely Frameless Kanha Stage (160x160 desktop, 116x116 mobile) */
 #s137KanhaStage {
   position: fixed !important;
-  left: 16px !important;
-  right: auto !important;
-  bottom: 18px !important;
+  right: 16px !important;
+  bottom: 16px !important;
+  left: auto !important;
   top: auto !important;
-  width: 104px !important;
-  height: 104px !important;
+  width: 160px !important;
+  height: 160px !important;
   z-index: 2147483300 !important;
   cursor: pointer !important;
   user-select: none !important;
   background: transparent !important;
   border: none !important;
+  border-radius: 0 !important;
   box-shadow: none !important;
+  overflow: visible !important;
   opacity: 1 !important;
   visibility: visible !important;
   display: block !important;
@@ -456,23 +458,11 @@ html body #smyk982AdminTopSwitchBar,
 }
 
 #s137KanhaStage:hover {
-  transform: translate3d(0, -3px, 0) scale(1.03) !important;
-}
-
-#s137KanhaStage.is-speaking .s137-glow,
-#s137KanhaStage.is-listening .s137-glow {
-  opacity: 1 !important;
-  transform: scale(1.08);
+  transform: translate3d(0, -4px, 0) scale(1.03) !important;
 }
 
 #s137KanhaStage .s137-glow {
-  position: absolute;
-  inset: -8%;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(253, 224, 71, 0.42) 0%, rgba(16, 185, 129, 0.2) 48%, transparent 72%);
-  filter: blur(7px);
-  pointer-events: none;
-  transition: opacity 0.25s ease, transform 0.25s ease;
+  display: none !important;
 }
 
 #s137KanhaStage video {
@@ -481,18 +471,41 @@ html body #smyk982AdminTopSwitchBar,
   width: 100% !important;
   height: 100% !important;
   object-fit: cover !important;
-  border-radius: 50% !important;
-  -webkit-mask-image: radial-gradient(circle, #000 66%, transparent 98%) !important;
-  mask-image: radial-gradient(circle, #000 66%, transparent 98%) !important;
-  box-shadow: 0 8px 24px rgba(15, 118, 110, 0.26) !important;
-  transition: opacity 0.32s ease !important;
+  border-radius: 0 !important;
+  border: none !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  -webkit-mask-image: radial-gradient(ellipse 68% 72% at 50% 50%, #000 42%, rgba(0, 0, 0, 0.65) 62%, rgba(0, 0, 0, 0.16) 80%, transparent 96%) !important;
+  mask-image: radial-gradient(ellipse 68% 72% at 50% 50%, #000 42%, rgba(0, 0, 0, 0.65) 62%, rgba(0, 0, 0, 0.16) 80%, transparent 96%) !important;
+  filter: drop-shadow(0 10px 18px rgba(15, 23, 42, 0.18)) !important;
+  transition: opacity 0.36s ease !important;
   pointer-events: none !important;
 }
 
+#s137KanhaStage[data-clip-alpha="1"] video {
+  object-fit: contain !important;
+  -webkit-mask-image: none !important;
+  mask-image: none !important;
+  filter: drop-shadow(0 10px 18px rgba(15, 23, 42, 0.22)) !important;
+}
+
+#s137KanhaStage.is-listening video {
+  filter: drop-shadow(0 0 14px rgba(16, 185, 129, 0.55)) drop-shadow(0 10px 18px rgba(15, 23, 42, 0.2)) !important;
+}
+
+#s137KanhaStage.is-speaking video {
+  filter: drop-shadow(0 0 14px rgba(245, 158, 11, 0.55)) drop-shadow(0 10px 18px rgba(15, 23, 42, 0.2)) !important;
+}
+
+#s137KanhaStage.is-celebrating video {
+  filter: drop-shadow(0 0 16px rgba(250, 204, 21, 0.72)) drop-shadow(0 10px 18px rgba(15, 23, 42, 0.2)) !important;
+}
+
 #s137KanhaStage .s137-cap {
-  position: absolute;
-  left: 0;
-  bottom: calc(100% + 10px);
+  position: absolute !important;
+  right: 0 !important;
+  left: auto !important;
+  bottom: calc(100% + 10px) !important;
   width: max-content;
   max-width: min(300px, 78vw);
   background: rgba(255, 251, 235, 0.98);
@@ -508,12 +521,26 @@ html body #smyk982AdminTopSwitchBar,
   display: none !important;
 }
 
+html body #smyk12114BackToTopBtn,
+html body .smyk12114-back-to-top {
+  right: 24px !important;
+  bottom: 186px !important;
+  left: auto !important;
+}
+
 @media (max-width: 768px) {
   #s137KanhaStage {
-    left: 10px !important;
+    right: 12px !important;
+    left: auto !important;
     bottom: 76px !important;
-    width: 74px !important;
-    height: 74px !important;
+    width: 116px !important;
+    height: 116px !important;
+  }
+  html body #smyk12114BackToTopBtn,
+  html body .smyk12114-back-to-top {
+    right: 16px !important;
+    bottom: 204px !important;
+    left: auto !important;
   }
 }
 

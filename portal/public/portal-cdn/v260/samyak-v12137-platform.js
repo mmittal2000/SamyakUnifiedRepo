@@ -4,13 +4,23 @@
   if (window.__SMYK_V12137_PLATFORM_LOADED) return;
   window.__SMYK_V12137_PLATFORM_LOADED = true;
 
-  var VER = '12137';
+  var VER = '12138f';
   var CLIP_BASE = '/assets/kanha/opt/';
+  var ALPHA_EXT = /^((?!chrome|android).)*safari/i.test(navigator.userAgent || '') ? '.mov' : '.webm';
   var CLIPS = {
-    radha: 'radha-krishna-blessing', radhaDiya: 'radha-krishna-diya', celebrate: 'kanha-celebrate',
-    makkhan: 'kanha-makkhan-chori', asura: 'kanha-asura-vadh', gift: 'kanha-sacred-gift', sarathi: 'kanha-sarathi-guide'
+    radha: CLIP_BASE + 'radha-krishna-blessing.mp4?v=' + VER,
+    radhaDiya: CLIP_BASE + 'radha-krishna-diya.mp4?v=' + VER,
+    diya: CLIP_BASE + 'radha-krishna-diya.mp4?v=' + VER,
+    celebrate: CLIP_BASE + 'kanha-celebrate.mp4?v=' + VER,
+    makkhan: CLIP_BASE + 'kanha-makkhan-chori.mp4?v=' + VER,
+    asura: CLIP_BASE + 'kanha-asura-vadh.mp4?v=' + VER,
+    gift: CLIP_BASE + 'kanha-sacred-gift.mp4?v=' + VER,
+    sarathi: CLIP_BASE + 'kanha-sarathi-guide.mp4?v=' + VER,
+    floating: '/portal-cdn/v260/kanha-3d-floating' + ALPHA_EXT + '?v=' + VER,
+    namaste: '/portal-cdn/v260/kanha-3d-namaste' + ALPHA_EXT + '?v=' + VER,
+    playful: '/portal-cdn/v260/kanha-3d-playful' + ALPHA_EXT + '?v=' + VER
   };
-  function clipUrl(k) { return CLIP_BASE + (CLIPS[k] || CLIPS.sarathi) + '.mp4?v=' + VER; }
+  function clipUrl(k) { return CLIPS[k] || CLIPS.sarathi; }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function viewer() { var st = window.STATE || {}; return (st.bootstrap && st.bootstrap.viewer) || {}; }
   function myEmail() { var v = viewer(); return String(v.realEmail || v.email || (window.STATE && window.STATE.email) || '').toLowerCase(); }
@@ -135,7 +145,10 @@
     opts = opts || {};
     if (window.__SMYK_SHELL_V2_ACTIVE) {
       if (window.SamyakKanhaV2 && typeof window.SamyakKanhaV2.playClip === 'function') {
-        window.SamyakKanhaV2.playClip(kind === 'radhaDiya' ? 'diya' : kind, opts);
+        var mapped = kind === 'radhaDiya' ? 'diya' : kind;
+        var nextOpts = Object.assign({}, opts);
+        if (/^(celebrate|gift|asura)$/i.test(String(mapped))) nextOpts.state = 'celebrating';
+        window.SamyakKanhaV2.playClip(mapped, nextOpts);
       }
       return;
     }

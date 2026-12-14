@@ -241,8 +241,65 @@ async function runChromeAudit(cmdCookie, hrCookie, nonHrCookie) {
         return s.display !== 'none' && /^(relax|learn|🧘\\s*relax|📚\\s*learn)$/i.test((b.textContent || '').trim());
       }).length : 0;
 
-      // Single Kanha stage, zero webp stickers, zero EN/HI, mic off
+      // Single frameless bottom-right Kanha stage (160x160), 10-clip cycling, 0 scroll-top overlap, 0 Buddy, 1 Bansuri
       const stageCount = document.querySelectorAll('[data-kanha-stage="1"]').length;
+      const stage = document.getElementById('s137KanhaStage');
+      const kr = stage ? stage.getBoundingClientRect() : null;
+      const kcs = stage ? getComputedStyle(stage) : null;
+      const activeVid = stage ? (Array.from(stage.querySelectorAll('video')).find(v => getComputedStyle(v).opacity === '1') || stage.querySelector('video')) : null;
+      const vcs = activeVid ? getComputedStyle(activeVid) : { borderRadius: '0px', borderTopWidth: '0px', boxShadow: 'none' };
+      const kanhaWidth = kr ? Math.round(kr.width) : 0;
+      const kanhaRightOffset = kr ? Math.round(window.innerWidth - kr.right) : 999;
+      const borderRadius = kcs ? kcs.borderRadius : '';
+      const hasCircleOrBorder = Boolean(
+        !kcs ||
+        kcs.borderRadius !== '0px' ||
+        vcs.borderRadius !== '0px' ||
+        kcs.borderTopWidth !== '0px' ||
+        vcs.borderTopWidth !== '0px' ||
+        kcs.boxShadow !== 'none' ||
+        vcs.boxShadow !== 'none' ||
+        (kcs.backgroundColor && kcs.backgroundColor !== 'rgba(0, 0, 0, 0)' && kcs.backgroundColor !== 'transparent') ||
+        (stage && stage.querySelector('.s137-glow'))
+      );
+      const loadedClipCount = Number((stage && stage.getAttribute('data-clip-count')) || (window.SamyakKanhaV2 && window.SamyakKanhaV2.clipCount) || 0);
+      const clipBefore = stage ? (stage.getAttribute('data-clip-key') || '') : '';
+      if (window.SamyakKanhaV2 && typeof window.SamyakKanhaV2.nextIdleClip === 'function') {
+        window.SamyakKanhaV2.nextIdleClip();
+        await new Promise(r => setTimeout(r, 500));
+      }
+      const clipAfter = stage ? (stage.getAttribute('data-clip-key') || '') : '';
+      const clipCycled = Boolean(clipBefore && clipAfter && clipAfter !== clipBefore);
+
+      // Measure scroll-to-top button overlap after scrolling down briefly
+      window.scrollTo(0, 600);
+      await new Promise(r => setTimeout(r, 150));
+      const bttBtn = document.getElementById('smyk12114BackToTopBtn');
+      const bttRect = bttBtn ? bttBtn.getBoundingClientRect() : null;
+      let scrollTopBtnOverlapPx = 0;
+      if (bttRect && kr && bttRect.width > 0 && bttRect.height > 0 && overlaps(bttRect, kr)) {
+        scrollTopBtnOverlapPx = Math.max(1, Math.round(Math.min(bttRect.bottom, kr.bottom) - Math.max(bttRect.top, kr.top)));
+      }
+      window.scrollTo(0, 0);
+
+      const buddyNodes = Array.from(document.querySelectorAll('#smyk970Muse3dDock, #smyk982BuddyRig, #smyk982BuddyMicroBubble, #smyk982BuddyQuickHoverActions, .smyk970-muse-pill-lbl, #smyk900BuddyLauncher, #smyk910MuseBuddyLauncher')).filter(el => {
+        const s = getComputedStyle(el);
+        return s.display !== 'none' && s.visibility !== 'hidden';
+      });
+      const buddyWidgetCount = buddyNodes.length + (/Buddy\\s*·\\s*Lv\\./i.test(document.body ? document.body.innerText : '') ? 1 : 0);
+      const bansuriBarCount = Array.from(document.querySelectorAll('#smyk1110BansuriBar, #smyk12118GreenBenchmarkBar, [data-v12138-bansuri], [data-v12120-bansuri-bar], [data-v12137-bansuri]')).filter(el => {
+        const s = getComputedStyle(el); const r = el.getBoundingClientRect();
+        return s.display !== 'none' && s.visibility !== 'hidden' && r.width > 10 && r.height > 4;
+      }).length;
+      const kanhaBottomRightVisible = Boolean(
+        stageCount === 1 && stage && kr && kcs &&
+        kanhaWidth >= 150 && kanhaRightOffset >= 0 && kanhaRightOffset <= 30 &&
+        borderRadius === '0px' && !hasCircleOrBorder &&
+        Number(kcs.opacity) === 1 && kcs.visibility === 'visible' &&
+        loadedClipCount >= 7 && scrollTopBtnOverlapPx === 0 &&
+        buddyWidgetCount === 0 && bansuriBarCount === 1
+      );
+
       const visibleStickers = Array.from(document.querySelectorAll('img[src*="kanha-3d.webp"],img[src*="muse-3d.webp"]')).filter(el => {
         const s = getComputedStyle(el); const r = el.getBoundingClientRect();
         return s.display !== 'none' && s.visibility !== 'hidden' && r.width > 0;
@@ -250,7 +307,6 @@ async function runChromeAudit(cmdCookie, hrCookie, nonHrCookie) {
       const askKanhaPillBelow = Array.from(document.querySelectorAll('#s137KanhaStage *, [data-kanha-stage="1"] *')).filter(el => /ask\\s*kanha/i.test(el.textContent || '')).length;
 
       // Open Kanha Drawer
-      const stage = document.getElementById('s137KanhaStage');
       if (stage) stage.click();
       await new Promise(r => setTimeout(r, 350));
       const drawer = document.getElementById('smykKanhaDrawerV2');
@@ -296,6 +352,18 @@ async function runChromeAudit(cmdCookie, hrCookie, nonHrCookie) {
         progSections,
         dockBadBtns,
         stageCount,
+        kanhaBottomRightVisible,
+        kanhaWidth,
+        kanhaRightOffset,
+        borderRadius,
+        hasCircleOrBorder,
+        loadedClipCount,
+        clipCycled,
+        clipBefore,
+        clipAfter,
+        scrollTopBtnOverlapPx,
+        buddyWidgetCount,
+        bansuriBarCount,
         visibleStickers,
         askKanhaPillBelow,
         drawerOpen,
@@ -321,9 +389,27 @@ async function runChromeAudit(cmdCookie, hrCookie, nonHrCookie) {
       audit1280 && audit1280.shaftW > 460 && !audit1280.bansuriOverlap && audit1280.progSections === 4,
       JSON.stringify({ shaftW: audit1280.shaftW, bansuriOverlap: audit1280.bansuriOverlap, progSections: audit1280.progSections })
     );
-    rec('Chrome 1280x800: Right Dock Hygiene & Single Clean Kanha Stage',
-      audit1280 && audit1280.dockBadBtns === 0 && audit1280.stageCount === 1 && audit1280.visibleStickers === 0 && audit1280.askKanhaPillBelow === 0 && audit1280.drawerOpen && !audit1280.hasEnHiToggle && /Talk/i.test(audit1280.micBtnText),
-      JSON.stringify({ dockBad: audit1280.dockBadBtns, stageCount: audit1280.stageCount, stickers: audit1280.visibleStickers, askPill: audit1280.askKanhaPillBelow, drawerOpen: audit1280.drawerOpen, enHi: audit1280.hasEnHiToggle, mic: audit1280.micBtnText })
+    rec('Chrome 1280x800: Right Dock Hygiene & Frameless Bottom-Right 10-Clip Kanha Stage',
+      audit1280 && audit1280.dockBadBtns === 0 && audit1280.kanhaBottomRightVisible && audit1280.clipCycled && audit1280.visibleStickers === 0 && audit1280.askKanhaPillBelow === 0 && audit1280.drawerOpen && !audit1280.hasEnHiToggle && /Talk/i.test(audit1280.micBtnText),
+      JSON.stringify({
+        dockBad: audit1280.dockBadBtns,
+        kanhaBottomRightVisible: audit1280.kanhaBottomRightVisible,
+        w: audit1280.kanhaWidth,
+        right: audit1280.kanhaRightOffset,
+        borderRadius: audit1280.borderRadius,
+        hasCircleOrBorder: audit1280.hasCircleOrBorder,
+        loadedClipCount: audit1280.loadedClipCount,
+        clipCycled: audit1280.clipCycled,
+        clips: audit1280.clipBefore + '->' + audit1280.clipAfter,
+        scrollTopBtnOverlapPx: audit1280.scrollTopBtnOverlapPx,
+        buddyWidgetCount: audit1280.buddyWidgetCount,
+        bansuriBarCount: audit1280.bansuriBarCount,
+        stickers: audit1280.visibleStickers,
+        askPill: audit1280.askKanhaPillBelow,
+        drawerOpen: audit1280.drawerOpen,
+        enHi: audit1280.hasEnHiToggle,
+        mic: audit1280.micBtnText
+      })
     );
     rec('Chrome 1280x800: Kanha Digital Marketing Strict Course Filter & Zero Turn-2 Radhe/C++',
       audit1280 && /digital\s*marketing/i.test(audit1280.feeVal) && !/tally/i.test(audit1280.feeVal) && !audit1280.t2HasRadhe && !audit1280.t2HasCpp && /task/i.test(audit1280.t2Reply),

@@ -13,7 +13,9 @@
   window.__SMYK_SHELL_V2_BOOTED__ = true;
   window.__SMYK_SHELL_V2_ACTIVE = true;
 
-  var VER = '12138';
+  var VER = '12138f';
+  var IS_SAFARI = typeof navigator !== 'undefined' && /^((?!chrome|android).)*safari/i.test(navigator.userAgent || '');
+  var ALPHA_EXT = IS_SAFARI ? '.mov' : '.webm';
   var CLIPS = {
     radha: '/assets/kanha/opt/radha-krishna-blessing.mp4?v=' + VER,
     diya: '/assets/kanha/opt/radha-krishna-diya.mp4?v=' + VER,
@@ -21,8 +23,14 @@
     makkhan: '/assets/kanha/opt/kanha-makkhan-chori.mp4?v=' + VER,
     sarathi: '/assets/kanha/opt/kanha-sarathi-guide.mp4?v=' + VER,
     gift: '/assets/kanha/opt/kanha-sacred-gift.mp4?v=' + VER,
-    asura: '/assets/kanha/opt/kanha-asura-vadh.mp4?v=' + VER
+    asura: '/assets/kanha/opt/kanha-asura-vadh.mp4?v=' + VER,
+    floating: '/portal-cdn/v260/kanha-3d-floating' + ALPHA_EXT + '?v=' + VER,
+    namaste: '/portal-cdn/v260/kanha-3d-namaste' + ALPHA_EXT + '?v=' + VER,
+    playful: '/portal-cdn/v260/kanha-3d-playful' + ALPHA_EXT + '?v=' + VER
   };
+  var ALPHA_CLIPS = { floating: true, namaste: true, playful: true };
+  var IDLE_CLIPS_PRE50 = ['floating', 'makkhan', 'namaste', 'sarathi', 'playful', 'gift', 'celebrate', 'asura'];
+  var IDLE_CLIPS_RADHA = ['radha', 'floating', 'diya', 'makkhan', 'namaste', 'sarathi', 'playful', 'celebrate', 'gift', 'asura'];
 
   var audioGen = 0;
   var activeAudioEl = null;
@@ -38,7 +46,12 @@
   var drawerTab = 'chat';
   var turnCount = 0;
   var progressCache = { ts: 0, data: null, pending: null };
+  var lastBansuriPct = 0;
   var currentClipKey = '';
+  var stageMoodState = 'idle';
+  var idleCycleTimer = 0;
+  var idleCycleIdx = 0;
+  var swapGen = 0;
   var activeBufIdx = 0;
   var momentTimer = 0;
   var relaxTimer = 0;
@@ -141,8 +154,9 @@
     if (!opts.keepMic) {
       stopMicV2();
     }
-    var stEl = document.getElementById('s137KanhaStage');
-    if (stEl) stEl.classList.remove('is-speaking', 'is-listening');
+    if (stageMoodState !== 'celebrating') {
+      setStageMoodStateV2(micOn ? 'listening' : 'idle');
+    }
     updateDrawerButtonStatesV2();
     return audioGen;
   }
@@ -158,8 +172,7 @@
     var text = stripNonFirstTurnRadhe(rawText, turnCount <= 1);
     if (!text) return false;
     var gen = stopAllKanhaAudio({ keepMic: micOn });
-    var stEl = document.getElementById('s137KanhaStage');
-    if (stEl) stEl.classList.add('is-speaking');
+    playStageClipV2('namaste', { state: 'speaking' });
     try {
       var res = await window.fetch('/api/v12115/companion/speak?format=json', {
         method: 'POST',
@@ -170,25 +183,25 @@
       if (gen !== audioGen) return false;
       var data = await res.json().catch(function () { return null; });
       if (gen !== audioGen || !data || !data.audioBase64) {
-        if (stEl) stEl.classList.remove('is-speaking');
+        setStageMoodStateV2(micOn ? 'listening' : 'idle');
         return false;
       }
       var audio = new window.Audio('data:' + (data.mimeType || 'audio/wav') + ';base64,' + data.audioBase64);
       activeAudioEl = audio;
       audio.onended = function () {
         if (activeAudioEl === audio) activeAudioEl = null;
-        if (stEl) stEl.classList.remove('is-speaking');
+        setStageMoodStateV2(micOn ? 'listening' : 'idle');
       };
       audio.onerror = function () {
         if (activeAudioEl === audio) activeAudioEl = null;
-        if (stEl) stEl.classList.remove('is-speaking');
+        setStageMoodStateV2(micOn ? 'listening' : 'idle');
       };
       await audio.play().catch(function () {
-        if (stEl) stEl.classList.remove('is-speaking');
+        setStageMoodStateV2(micOn ? 'listening' : 'idle');
       });
       return true;
     } catch (_eSp) {
-      if (stEl) stEl.classList.remove('is-speaking');
+      setStageMoodStateV2(micOn ? 'listening' : 'idle');
       return false;
     }
   }
@@ -299,31 +312,92 @@
   }
 
   // =========================================================================
-  // 3. SINGLE BOTTOM-LEFT LIVE-3D KANHA STAGE (MUTED LOOP ONLY)
+  // 3. SINGLE BOTTOM-RIGHT FRAMELESS KANHA STAGE + 10-CLIP IDLE CYCLING
   // =========================================================================
+  function setStageMoodStateV2(nextState) {
+    stageMoodState = nextState || 'idle';
+    var stEl = document.getElementById('s137KanhaStage');
+    if (!stEl) return;
+    stEl.classList.remove('is-listening', 'is-speaking', 'is-celebrating');
+    if (stageMoodState === 'listening') stEl.classList.add('is-listening');
+    else if (stageMoodState === 'speaking') stEl.classList.add('is-speaking');
+    else if (stageMoodState === 'celebrating') stEl.classList.add('is-celebrating');
+    stEl.setAttribute('data-kanha-state', stageMoodState);
+  }
+
+  function advanceIdleClipV2() {
+    var pool = lastBansuriPct >= 50 ? IDLE_CLIPS_RADHA : IDLE_CLIPS_PRE50;
+    var nextKey = '';
+    for (var step = 0; step < pool.length; step++) {
+      idleCycleIdx = (idleCycleIdx + 1) % pool.length;
+      if (pool[idleCycleIdx] !== currentClipKey) {
+        nextKey = pool[idleCycleIdx];
+        break;
+      }
+    }
+    if (!nextKey) nextKey = pool[0] || 'floating';
+    playStageClipV2(nextKey, { state: 'idle' });
+    return nextKey;
+  }
+
+  function startIdleCycleV2() {
+    if (idleCycleTimer) return;
+    idleCycleTimer = setInterval(function () {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      if (stageMoodState !== 'idle') return;
+      if (drawerOpen && micOn) return;
+      advanceIdleClipV2();
+    }, 15000);
+  }
+
   function playStageClipV2(clipKey, opts) {
     opts = opts || {};
     var stage = ensureKanhaStageV2();
     if (!stage) return;
-    var url = CLIPS[clipKey] || CLIPS.diya;
+    if (opts.state) setStageMoodStateV2(opts.state);
+    var resolvedKey = CLIPS[clipKey] ? clipKey : 'floating';
+    var url = CLIPS[resolvedKey] || CLIPS.floating;
+    stage.setAttribute('data-clip-count', String(Object.keys(CLIPS).length));
+    stage.setAttribute('data-clip-key', resolvedKey);
+
     var vids = stage.querySelectorAll('video');
-    if (vids.length >= 2 && currentClipKey !== clipKey) {
+    if (vids.length >= 2 && currentClipKey !== resolvedKey) {
+      swapGen += 1;
+      var myGen = swapGen;
       var nextIdx = activeBufIdx === 0 ? 1 : 0;
       var nextVid = vids[nextIdx];
       var curVid = vids[activeBufIdx];
+      var crossfade = function () {
+        if (myGen !== swapGen) return;
+        nextVid.play().catch(function () {});
+        stage.setAttribute('data-clip-alpha', ALPHA_CLIPS[resolvedKey] ? '1' : '0');
+        nextVid.style.opacity = '1';
+        curVid.style.opacity = '0';
+        activeBufIdx = nextIdx;
+        setTimeout(function () {
+          if (myGen === swapGen) {
+            try { curVid.pause(); } catch (_eP) {}
+          }
+        }, 420);
+      };
+      nextVid.oncanplay = crossfade;
+      nextVid.onloadeddata = crossfade;
+      nextVid.onerror = function () {
+        if (myGen === swapGen && resolvedKey !== 'diya') {
+          playStageClipV2('diya', { state: stageMoodState });
+        }
+      };
       nextVid.src = url;
       nextVid.muted = true;
       nextVid.playsInline = true;
       nextVid.loop = true;
-      nextVid.oncanplay = function () {
-        nextVid.style.opacity = '1';
-        curVid.style.opacity = '0';
-        activeBufIdx = nextIdx;
-        nextVid.play().catch(function () {});
-      };
       nextVid.load();
-      currentClipKey = clipKey;
+      currentClipKey = resolvedKey;
+      stage.setAttribute('data-clip-alpha', ALPHA_CLIPS[resolvedKey] ? '1' : '0');
+    } else if (vids.length >= 1) {
+      stage.setAttribute('data-clip-alpha', ALPHA_CLIPS[resolvedKey] ? '1' : '0');
     }
+
     var cap = stage.querySelector('.s137-cap');
     if (cap) {
       if (opts.caption) {
@@ -331,8 +405,11 @@
         clearTimeout(momentTimer);
         momentTimer = setTimeout(function () {
           cap.textContent = '';
-          if (opts.restoreClip) playStageClipV2(opts.restoreClip);
-        }, opts.ms || 4200);
+          if (stageMoodState === 'celebrating' || opts.state === 'celebrating') {
+            setStageMoodStateV2(micOn ? 'listening' : 'idle');
+          }
+          if (opts.restoreClip) playStageClipV2(opts.restoreClip, { state: 'idle' });
+        }, opts.ms || 4500);
       } else {
         cap.textContent = '';
       }
@@ -344,10 +421,13 @@
     var stage = document.getElementById('s137KanhaStage');
     if (stage) {
       stage.setAttribute('data-kanha-stage', '1');
+      stage.setAttribute('data-clip-count', String(Object.keys(CLIPS).length));
+      if (!stage.getAttribute('data-clip-key')) stage.setAttribute('data-clip-key', currentClipKey || 'floating');
       stage.classList.add('show');
       stage.style.opacity = '1';
       stage.style.visibility = 'visible';
       stage.style.display = 'block';
+      startIdleCycleV2();
       return stage;
     }
     if (!document.body) return null;
@@ -355,6 +435,10 @@
     stage.id = 's137KanhaStage';
     stage.className = 'show';
     stage.setAttribute('data-kanha-stage', '1');
+    stage.setAttribute('data-clip-count', String(Object.keys(CLIPS).length));
+    stage.setAttribute('data-clip-key', 'floating');
+    stage.setAttribute('data-clip-alpha', '1');
+    stage.setAttribute('data-kanha-state', 'idle');
     stage.setAttribute('role', 'button');
     stage.setAttribute('tabindex', '0');
     stage.setAttribute('aria-label', 'Ask Kanha AI Companion');
@@ -363,14 +447,24 @@
     stage.style.visibility = 'visible';
     stage.style.display = 'block';
     stage.innerHTML =
-      '<div class="s137-glow"></div>' +
-      '<video muted playsinline loop preload="auto" style="opacity:1" src="' + CLIPS.diya + '"></video>' +
+      '<video muted playsinline loop preload="auto" style="opacity:1" src="' + CLIPS.floating + '"></video>' +
       '<video muted playsinline loop preload="none" style="opacity:0"></video>' +
       '<div class="s137-cap"></div>';
     document.body.appendChild(stage);
-    currentClipKey = 'diya';
+    currentClipKey = 'floating';
     var v0 = stage.querySelector('video');
-    if (v0) v0.play().catch(function () {});
+    if (v0) {
+      v0.onerror = function () {
+        if (currentClipKey === 'floating') {
+          currentClipKey = 'diya';
+          stage.setAttribute('data-clip-key', 'diya');
+          stage.setAttribute('data-clip-alpha', '0');
+          v0.src = CLIPS.diya;
+          v0.play().catch(function () {});
+        }
+      };
+      v0.play().catch(function () {});
+    }
     stage.addEventListener('click', function (ev) {
       ev.stopPropagation();
       toggleDrawerV2();
@@ -381,6 +475,7 @@
         toggleDrawerV2();
       }
     });
+    startIdleCycleV2();
     return stage;
   }
 
@@ -486,8 +581,12 @@
         };
       }
 
-      // Sync resting Kanha video mood cleanly without playing sound
-      playStageClipV2(pct >= 50 ? 'radha' : 'diya');
+      // Unlock Radha-Krishna clips seamlessly at >= 50% progress while keeping autonomous cycling active
+      var justUnlockedRadha = lastBansuriPct < 50 && pct >= 50;
+      lastBansuriPct = pct;
+      if (justUnlockedRadha && stageMoodState === 'idle') {
+        playStageClipV2('radha', { state: 'idle' });
+      }
       return j;
     });
   }
@@ -724,7 +823,7 @@
     if (localAct.handled) {
       replyText = stripNonFirstTurnRadhe(localAct.reply, isFirst);
       appendChatMsgV2('kanha', replyText);
-      playStageClipV2('sarathi', { caption: replyText.slice(0, 120), restoreClip: 'diya', ms: 4200 });
+      playStageClipV2('sarathi', { state: 'speaking', caption: replyText.slice(0, 120), restoreClip: 'floating', ms: 4200 });
       if (voiceEnabled && fromMic) speakKanhaClickOnlyV2(replyText);
       return;
     }
@@ -754,7 +853,7 @@
       } else if (data && data.action && data.action.tab && typeof window.navV700 === 'function') {
         window.navV700(data.action.tab, data.action.subTab || '');
       }
-      playStageClipV2('sarathi', { caption: replyText.slice(0, 120), restoreClip: 'diya', ms: 4500 });
+      playStageClipV2('sarathi', { state: 'speaking', caption: replyText.slice(0, 120), restoreClip: 'floating', ms: 4500 });
       if (voiceEnabled && fromMic) speakKanhaClickOnlyV2(replyText);
     } catch (_eAsk) {
       appendChatMsgV2('kanha', 'Network busy lag raha hai — ek second baad dobara poochein.');
@@ -800,8 +899,7 @@
         recInstance = rec;
         micOn = true;
         rec.start();
-        var stEl = document.getElementById('s137KanhaStage');
-        if (stEl) stEl.classList.add('is-listening');
+        playStageClipV2('sarathi', { state: 'listening' });
         updateDrawerButtonStatesV2();
         return;
       } catch (_eSr) {}
@@ -1107,6 +1205,12 @@
   };
 
   window.SamyakKanhaV2 = {
+    version: 'v12.1.38f',
+    clips: Object.keys(CLIPS),
+    clipCount: Object.keys(CLIPS).length,
+    currentClip: function () { return currentClipKey; },
+    nextIdleClip: advanceIdleClipV2,
+    setState: setStageMoodStateV2,
     open: openDrawerV2,
     close: closeDrawerV2,
     toggle: toggleDrawerV2,
