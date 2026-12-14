@@ -876,7 +876,9 @@ async function ensureV854FranchiseB2bTables(pool) {
       `ALTER TABLE IF EXISTS franchise_b2b_leads_v854 ADD COLUMN IF NOT EXISTS inbound_calls INT DEFAULT 0`,
       `ALTER TABLE IF EXISTS franchise_b2b_leads_v854 ADD COLUMN IF NOT EXISTS follow_up_status VARCHAR(64)`,
       `ALTER TABLE IF EXISTS franchise_b2b_leads_v854 ADD COLUMN IF NOT EXISTS custom_fields_json JSONB DEFAULT '{}'::jsonb`,
-      `ALTER TABLE IF EXISTS franchise_b2b_leads_v854 ADD COLUMN IF NOT EXISTS is_canary BOOLEAN NOT NULL DEFAULT FALSE`
+      `ALTER TABLE IF EXISTS franchise_b2b_leads_v854 ADD COLUMN IF NOT EXISTS is_canary BOOLEAN NOT NULL DEFAULT FALSE`,
+      `ALTER TABLE IF EXISTS franchise_b2b_leads_v854 ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`,
+      `ALTER TABLE IF EXISTS franchise_b2b_leads_v854 ADD COLUMN IF NOT EXISTS assigned_at TIMESTAMPTZ`
     ]) {
       await pool.query(colStmt).catch(() => {});
     }
@@ -884,6 +886,42 @@ async function ensureV854FranchiseB2bTables(pool) {
     await pool.query(`CREATE INDEX IF NOT EXISTS idx_v854_franchise_canary_stage_upd ON franchise_b2b_leads_v854 (is_canary, stage, updated_at DESC)`).catch(() => {});
     await pool.query(`CREATE INDEX IF NOT EXISTS idx_v854_franchise_followup_stage ON franchise_b2b_leads_v854 (next_follow_up, stage, updated_at DESC)`).catch(() => {});
     await pool.query(`CREATE INDEX IF NOT EXISTS idx_v854_franchise_source_upd ON franchise_b2b_leads_v854 (source, updated_at DESC)`).catch(() => {});
+    await pool.query(`CREATE INDEX IF NOT EXISTS idx_v12135_fran_newest_ssot ON franchise_b2b_leads_v854 ((COALESCE(assigned_at, created_at, updated_at)) DESC, lead_id DESC)`).catch(() => {});
+    await pool.query(`CREATE INDEX IF NOT EXISTS idx_v12135_fran_owner_low ON franchise_b2b_leads_v854 (LOWER(COALESCE(owner_email, '')))`).catch(() => {});
+    // v12.1.35 P0: Idempotently normalize BDM owner email/name aliases & backfill assigned_at in PG (ZERO destructive truncate/delete!)
+    if (!STATE_V854.v12135OwnerNormDone) {
+      STATE_V854.v12135OwnerNormDone = true;
+      const bdmAliasSql = [
+        [`JP - Gautam Jain`, `speedwapen@gmail.com`, ['speedwapen@gmail.com', 'gautamjain.prince@gmail.com', 'gautamjain.samyak@gmail.com', 'gautam', 'gautam jain', 'jp - gautam jain']],
+        [`JP - Dev Rathore`, `rathoredev136@gmail.com`, ['rathoredev136@gmail.com', 'dev@samyakinfotech.com', 'partner@samyakinfotech.com', 'dev', 'dev rathore', 'jp - dev rathore']],
+        [`JP - Shilpa Goyal`, `shilpagoyal511@gmail.com`, ['shilpagoyal511@gmail.com', 'shilpagoyal.samyak@gmail.com', 'goyalshilpa859@gmail.com', 'shilpa', 'shilpa goyal', 'jp - shilpa goyal']],
+        [`JP - Komal Rathore`, `kanishkakanwar1122@gmail.com`, ['kanishkakanwar1122@gmail.com', 'komal@samyakinfotech.com', 'komalkumawat96728@gmail.com', 'komal', 'komal rathore', 'komal kanwar', 'kanishka', 'jp - komal rathore']],
+        [`JP - Karan Singh`, `karansin6563@gmail.com`, ['karansin6563@gmail.com', 'karan', 'karan singh', 'jp - karan singh']]
+      ];
+      for (const [canonName, canonEmail, aliases] of bdmAliasSql) {
+        await pool.query(
+          `UPDATE franchise_b2b_leads_v854
+              SET owner_name = $1, owner_email = $2, owner_active = TRUE
+            WHERE (LOWER(TRIM(COALESCE(owner_email, ''))) = ANY($3::text[])
+                   OR LOWER(TRIM(COALESCE(owner_name, ''))) = ANY($3::text[]))
+              AND (COALESCE(owner_email, '') <> $2 OR COALESCE(owner_name, '') <> $1)`,
+          [canonName, canonEmail, aliases]
+        ).catch(() => {});
+      }
+      await pool.query(
+        `UPDATE franchise_b2b_leads_v854
+            SET assigned_at = COALESCE(
+              assigned_at,
+              CASE
+                WHEN lead_date ~ '^\\d{4}-\\d{2}-\\d{2}$' THEN (lead_date || ' 09:00:00+05:30')::timestamptz
+                ELSE created_at
+              END,
+              updated_at,
+              NOW()
+            )
+          WHERE assigned_at IS NULL`
+      ).catch(() => {});
+    }
     await pool.query(`
       CREATE TABLE IF NOT EXISTS franchise_b2b_meritto_config_v854 (
         config_key VARCHAR(32) PRIMARY KEY,
@@ -1116,6 +1154,47 @@ async function ensureV854FranchiseB2bTables(pool) {
             [nonRosterIdsToUnassign]
           ).catch(() => {});
         }
+        // v12.1.35 P0: Idempotently backfill any RAM seed/Afroz leads missing from PostgreSQL SSOT (INSERT ... ON CONFLICT DO NOTHING, zero loss!)
+        const pgMobSet = new Set(allDbRows.map(r => cleanMob10V854(r.mobile_10)).filter(Boolean));
+        const missingForPg = STATE_V854.leadsOrdered.filter(ld => ld && ld.mobile10 && !pgMobSet.has(ld.mobile10) && !ld.isCanary && !ld.is_canary);
+        if (missingForPg.length > 0 && pool) {
+          setImmediate(async () => {
+            let insertedCnt = 0;
+            for (const ld of missingForPg) {
+              try {
+                const rIns = await pool.query(
+                  `INSERT INTO franchise_b2b_leads_v854 (
+                    lead_id, mobile_10, alt_mobile, investor_name, email, city, state, locality,
+                    lead_date, stage, sub_stage, source, medium, campaign, owner_name, owner_email,
+                    owner_active, last_called, next_follow_up, budget_slab, space_ready,
+                    franchise_model, target_branch, ai_score, call_count, proposal_sent_count,
+                    zoom_scheduled_at, converted_deal_id, notes_summary, timeline_json, source_tabs,
+                    assigned_at, created_at, updated_at
+                  ) VALUES (
+                    $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,
+                    $22,$23,$24,$25,$26,$27,$28,$29,$30::jsonb,$31,
+                    CASE WHEN $9 ~ '^\\d{4}-\\d{2}-\\d{2}$' THEN ($9 || ' 09:00:00+05:30')::timestamptz ELSE NOW() END,
+                    CASE WHEN $9 ~ '^\\d{4}-\\d{2}-\\d{2}$' THEN ($9 || ' 09:00:00+05:30')::timestamptz ELSE NOW() END,
+                    NOW()
+                  ) ON CONFLICT (mobile_10) DO NOTHING`,
+                  [
+                    ld.leadId, ld.mobile10, ld.altMobile || '', ld.investorName || 'Franchise Prospect', ld.email || '',
+                    ld.city || '', ld.state || '', ld.locality || '', ld.leadDate || todayIstYmdV854(),
+                    ld.stage || 'Untouched', ld.subStage || '', ld.source || 'Meritto B2B', ld.medium || '',
+                    ld.campaign || '', ld.ownerName || 'Unassigned', ld.ownerEmail || '',
+                    ld.ownerActive !== false, ld.lastCalled || '', ld.nextFollowUp || '',
+                    ld.budgetSlab || '', ld.spaceReady || '', ld.franchiseModel || 'UNIT_FOFO',
+                    ld.targetBranch || '', Number(ld.aiScore || 65), Number(ld.callCount || 0),
+                    Number(ld.proposalSentCount || 0), ld.zoomScheduledAt || '', ld.convertedDealId || '',
+                    ld.notesSummary || '', JSON.stringify(ld.timeline || []), ld.sourceTabs || 'Seed Backfill v12.1.35'
+                  ]
+                );
+                if (rIns && rIns.rowCount > 0) insertedCnt++;
+              } catch (_eBf) {}
+            }
+            if (insertedCnt > 0) console.log(`[v12.1.35 FRANCHISE_PG_SSOT_BACKFILL] Idempotently restored ${insertedCnt}/${missingForPg.length} missing seed/Afroz leads into PG.`);
+          });
+        }
       }
     }
     if (STATE_V854.dbHydrated) v854TablesEnsured = true;
@@ -1170,6 +1249,12 @@ async function persistLeadToPgV854(pool, lead, dry) {
         owner_name = EXCLUDED.owner_name,
         owner_email = EXCLUDED.owner_email,
         owner_active = EXCLUDED.owner_active,
+        assigned_at = CASE
+          WHEN COALESCE(LOWER(TRIM(EXCLUDED.owner_email)), '') <> ''
+               AND COALESCE(LOWER(TRIM(EXCLUDED.owner_email)), '') <> COALESCE(LOWER(TRIM(franchise_b2b_leads_v854.owner_email)), '')
+          THEN NOW()
+          ELSE COALESCE(franchise_b2b_leads_v854.assigned_at, NOW())
+        END,
         last_called = EXCLUDED.last_called,
         next_follow_up = EXCLUDED.next_follow_up,
         budget_slab = EXCLUDED.budget_slab,
@@ -2512,6 +2597,71 @@ function mountV854FranchiseB2bRoutes(app, { getPool, samyakV700, samyakV780 }) {
     return samyakV700.classifyViewerAccessV700(qEmail, qRole, qReal);
   }
 
+  // A0. v12.1.35 P0: Exact PostgreSQL SSOT Audit Endpoint (COUNT(*) total, by owner, unassigned, today IST)
+  app.get('/api/v12135/franchise/pg-audit', async (req, res) => {
+    try {
+      const pool = typeof getPool === 'function' ? getPool() : null;
+      await ensureV854FranchiseB2bTables(pool);
+      const viewer = getViewer(req);
+      const acl = resolveFranchiseB2bAclV854(viewer);
+      if (!acl.allowed) return res.status(403).json({ ok: false, error: 'Franchise Team / CMD access required' });
+      const todayYmd = todayIstYmdV854();
+      if (!pool || typeof pool.query !== 'function' || !STATE_V854.dbHydrated) {
+        const list = STATE_V854.leadsOrdered.filter(x => x && !x.isCanary && !x.is_canary);
+        return res.json({
+          ok: true,
+          pgSsot: false,
+          todayIstYmd: todayYmd,
+          totalCount: list.length,
+          activeCount: list.filter(x => x.stage !== 'Never' && x.stage !== 'NumberIssue' && x.stage !== 'Misrouted').length,
+          unassignedCount: list.filter(x => !x.ownerEmail || cleanLow(x.ownerName) === 'unassigned').length,
+          todayIstCount: list.filter(x => x.leadDate === todayYmd).length,
+          byOwner: []
+        });
+      }
+      const [totRes, ownRes] = await Promise.all([
+        pool.query(`
+          SELECT
+            COUNT(*)::int AS total_count,
+            COUNT(*) FILTER (WHERE stage NOT IN ('Never','NumberIssue','Misrouted'))::int AS active_count,
+            COUNT(*) FILTER (WHERE stage IN ('Never','NumberIssue'))::int AS archived_count,
+            COUNT(*) FILTER (WHERE COALESCE(TRIM(owner_email),'') = '' OR LOWER(TRIM(COALESCE(owner_name,''))) IN ('','unassigned'))::int AS unassigned_count,
+            COUNT(*) FILTER (WHERE TO_CHAR(COALESCE(assigned_at, created_at, updated_at) AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM-DD') = $1 OR lead_date = $1)::int AS today_ist_count,
+            COUNT(*) FILTER (WHERE TO_CHAR(assigned_at AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM-DD') = $1)::int AS assigned_today_ist_count
+          FROM franchise_b2b_leads_v854
+          WHERE COALESCE(is_canary, FALSE) = FALSE
+        `, [todayYmd]),
+        pool.query(`
+          SELECT
+            COALESCE(NULLIF(TRIM(owner_name),''), 'Unassigned') AS owner_name,
+            COALESCE(MAX(NULLIF(TRIM(owner_email),'')), '') AS owner_email,
+            COUNT(*)::int AS total_count,
+            COUNT(*) FILTER (WHERE stage NOT IN ('Never','NumberIssue','Misrouted'))::int AS active_count,
+            COUNT(*) FILTER (WHERE TO_CHAR(COALESCE(assigned_at, created_at, updated_at) AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM-DD') = $1 OR lead_date = $1)::int AS today_ist_count
+          FROM franchise_b2b_leads_v854
+          WHERE COALESCE(is_canary, FALSE) = FALSE
+          GROUP BY 1
+          ORDER BY total_count DESC
+        `, [todayYmd])
+      ]);
+      const t = (totRes.rows && totRes.rows[0]) || {};
+      return res.json({
+        ok: true,
+        pgSsot: true,
+        todayIstYmd: todayYmd,
+        totalCount: t.total_count || 0,
+        activeCount: t.active_count || 0,
+        archivedCount: t.archived_count || 0,
+        unassignedCount: t.unassigned_count || 0,
+        todayIstCount: t.today_ist_count || 0,
+        assignedTodayIstCount: t.assigned_today_ist_count || 0,
+        byOwner: ownRes.rows || []
+      });
+    } catch (err) {
+      return res.status(500).json({ ok: false, error: cleanStr(err && err.message) });
+    }
+  });
+
   // A. PRIMARY WORKSPACE & PAGINATED FILTERED LIST
   app.get('/api/v854/franchise-leads', async (req, res) => {
     const pool = typeof getPool === 'function' ? getPool() : null;
@@ -2648,7 +2798,7 @@ function mountV854FranchiseB2bRoutes(app, { getPool, samyakV700, samyakV780 }) {
     let dateFrom = cleanStr(req.query.dateFrom || '');
     let dateTo = cleanStr(req.query.dateTo || '');
     const followUpFilter = cleanStr(req.query.followUpFilter || 'ALL').toUpperCase();
-    const sortBy = cleanStr(req.query.sortBy || 'SMART_PRIORITY').toUpperCase();
+    const sortBy = cleanStr(req.query.sortBy || 'NEWEST').toUpperCase();
     const page = Math.max(1, parseInt(req.query.page || '1', 10) || 1);
     const pageSize = Math.min(100, Math.max(10, parseInt(req.query.pageSize || '50', 10) || 50));
     const todayYmd = todayIstYmdV854();
@@ -2658,7 +2808,7 @@ function mountV854FranchiseB2bRoutes(app, { getPool, samyakV700, samyakV780 }) {
       return dt.toISOString().slice(0, 10);
     };
     const next7Ymd = addDaysYmdLocal(todayYmd, 7);
-    if (datePreset === 'TODAY') {
+    if (datePreset === 'TODAY' || datePreset === 'ASSIGNED_TODAY') {
       dateFrom = todayYmd; dateTo = todayYmd;
     } else if (datePreset === 'LAST_7_DAYS') {
       dateFrom = addDaysYmdLocal(todayYmd, -6); dateTo = todayYmd;
@@ -2670,6 +2820,365 @@ function mountV854FranchiseB2bRoutes(app, { getPool, samyakV700, samyakV780 }) {
       const prevYm = lastPrev.toISOString().slice(0, 7);
       dateFrom = prevYm + '-01';
       dateTo = lastPrev.toISOString().slice(0, 10);
+    }
+
+    // v12.1.35 P0: 100% DIRECT POSTGRESQL SSOT READS (ZERO RAM DRIFT ACROSS --min-instances=2, TRUE COUNT(*) + LIMIT/OFFSET, IST DATES, NEWEST-FIRST!)
+    if (pool && typeof pool.query === 'function' && terrF === 'ALL') {
+      try {
+        const viewerRosterMemPg = resolveStrictFiveRosterMemberV12126(viewer.email) || resolveStrictFiveRosterMemberV12126(acl.ownerCanonicalName);
+        const viewerAliasesPg = viewerRosterMemPg
+          ? Array.from(new Set([cleanLow(viewerRosterMemPg.email), cleanLow(viewerRosterMemPg.name), ...(viewerRosterMemPg.aliases || []).map(cleanLow)]))
+          : [cleanLow(viewer.email)];
+
+        const baseConds = [`COALESCE(is_canary, FALSE) = FALSE`];
+        const baseParams = [];
+        const addBaseParam = (val) => { baseParams.push(val); return `$${baseParams.length}`; };
+
+        if (!acl.canViewAllOwners && qDigits.length < 6) {
+          const pAl = addBaseParam(viewerAliasesPg);
+          baseConds.push(`(COALESCE(TRIM(owner_email), '') = '' OR LOWER(TRIM(COALESCE(owner_name, ''))) IN ('', 'unassigned') OR LOWER(TRIM(COALESCE(owner_email, ''))) = ANY(${pAl}::text[]) OR LOWER(TRIM(COALESCE(owner_name, ''))) = ANY(${pAl}::text[]))`);
+        }
+        const baseWhere = baseConds.join(' AND ');
+
+        const pToday = addBaseParam(todayYmd);
+        const pNext7 = addBaseParam(next7Ymd);
+        const pViewerAl = addBaseParam(viewerAliasesPg);
+
+        const aggSql = `
+          SELECT
+            COUNT(*)::int AS all_vault,
+            COUNT(*) FILTER (WHERE stage NOT IN ('Never','NumberIssue','Misrouted'))::int AS all_active,
+            COUNT(*) FILTER (WHERE stage NOT IN ('Never','NumberIssue') AND (LOWER(TRIM(COALESCE(owner_email,''))) = ANY(${pViewerAl}::text[]) OR LOWER(TRIM(COALESCE(owner_name,''))) = ANY(${pViewerAl}::text[])))::int AS mine_cnt,
+            COUNT(*) FILTER (WHERE stage = 'HighInterest')::int AS hot_cnt,
+            COUNT(*) FILTER (WHERE stage IN ('Interested','Good Lead'))::int AS interested_cnt,
+            COUNT(*) FILTER (WHERE stage NOT IN ('Never','NumberIssue','Misrouted') AND (stage = 'Untouched' OR COALESCE(call_count,0) = 0 OR LOWER(TRIM(COALESCE(owner_name,''))) IN ('','unassigned')))::int AS untouched_cnt,
+            COUNT(*) FILTER (WHERE stage NOT IN ('Never','NumberIssue','Misrouted','DealDone') AND NULLIF(next_follow_up,'') IS NOT NULL AND next_follow_up <= ${pToday})::int AS today_overdue_cnt,
+            COUNT(*) FILTER (WHERE stage NOT IN ('Never','NumberIssue','DealDone') AND NULLIF(next_follow_up,'') IS NOT NULL AND next_follow_up >= ${pToday} AND next_follow_up <= ${pNext7})::int AS next7_cnt,
+            COUNT(*) FILTER (WHERE stage NOT IN ('Never','NumberIssue','Misrouted') AND (COALESCE(proposal_sent_count,0) > 0 OR COALESCE(sub_stage,'') ~* '(proposal|zoom|visit|loi)'))::int AS prop_zoom_cnt,
+            COUNT(*) FILTER (WHERE stage IN ('Average','Later','NotPicked'))::int AS nurture_cnt,
+            COUNT(*) FILTER (WHERE stage NOT IN ('Never','NumberIssue','Misrouted','DealDone') AND COALESCE(owner_active,TRUE) = FALSE)::int AS legacy_cnt,
+            COUNT(*) FILTER (WHERE stage = 'DealDone')::int AS deal_done_cnt,
+            COUNT(*) FILTER (WHERE stage = 'Misrouted')::int AS misrouted_cnt,
+            COUNT(*) FILTER (WHERE stage IN ('Never','NumberIssue'))::int AS cold_archive_cnt,
+            COUNT(*) FILTER (WHERE stage NOT IN ('Never','NumberIssue','Misrouted') AND (
+              TO_CHAR(COALESCE(assigned_at, created_at, updated_at) AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM-DD') = ${pToday}
+              OR lead_date = ${pToday}
+            ))::int AS assigned_today_cnt
+          FROM franchise_b2b_leads_v854
+          WHERE ${baseWhere}
+        `;
+        const [aggRes, ownerRes, stageRes, sourceRes, stateRes] = await Promise.all([
+          pool.query(aggSql, baseParams),
+          pool.query(`
+            SELECT
+              COALESCE(NULLIF(TRIM(owner_name), ''), 'Unassigned') AS owner_name,
+              COALESCE(MAX(NULLIF(TRIM(owner_email), '')), '') AS owner_email,
+              BOOL_OR(COALESCE(owner_active, TRUE)) AS owner_active,
+              COUNT(*)::int AS total_all,
+              COUNT(*) FILTER (WHERE stage NOT IN ('Never','NumberIssue'))::int AS total_active,
+              COUNT(*) FILTER (WHERE stage = 'HighInterest')::int AS hot_count,
+              COUNT(*) FILTER (WHERE stage IN ('Interested','Good Lead'))::int AS interested_count,
+              COUNT(*) FILTER (WHERE stage NOT IN ('Never','NumberIssue') AND (stage = 'Untouched' OR COALESCE(call_count,0) = 0))::int AS untouched_count,
+              COUNT(*) FILTER (WHERE stage NOT IN ('Never','NumberIssue','DealDone') AND NULLIF(next_follow_up,'') IS NOT NULL AND next_follow_up <= ${pToday})::int AS overdue_followups,
+              COUNT(*) FILTER (WHERE stage NOT IN ('Never','NumberIssue') AND COALESCE(proposal_sent_count,0) > 0)::int AS proposals_sent,
+              COUNT(*) FILTER (WHERE stage = 'DealDone')::int AS deals_closed,
+              COUNT(*) FILTER (WHERE stage NOT IN ('Never','NumberIssue') AND (TO_CHAR(COALESCE(assigned_at, created_at, updated_at) AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM-DD') = ${pToday} OR lead_date = ${pToday}))::int AS assigned_today_count
+            FROM franchise_b2b_leads_v854
+            WHERE ${baseWhere}
+            GROUP BY 1
+          `, baseParams),
+          pool.query(`SELECT COALESCE(NULLIF(TRIM(stage),''),'Untouched') AS name, COUNT(*)::int AS count FROM franchise_b2b_leads_v854 WHERE ${baseWhere} GROUP BY 1 ORDER BY count DESC`, baseParams),
+          pool.query(`SELECT COALESCE(NULLIF(TRIM(source),''),'Meritto B2B') AS name, COUNT(*)::int AS count FROM franchise_b2b_leads_v854 WHERE ${baseWhere} GROUP BY 1 ORDER BY count DESC`, baseParams),
+          pool.query(`SELECT TRIM(state) AS name, COUNT(*)::int AS count FROM franchise_b2b_leads_v854 WHERE ${baseWhere} AND NULLIF(TRIM(state),'') IS NOT NULL GROUP BY 1 ORDER BY count DESC LIMIT 36`, baseParams)
+        ]);
+
+        const ag = (aggRes.rows && aggRes.rows[0]) || {};
+        const pgBucketCounts = {
+          ALL_ACTIVE: ag.all_active || 0,
+          MINE: ag.mine_cnt || 0,
+          ASSIGNED_TODAY: ag.assigned_today_cnt || 0,
+          HOT: ag.hot_cnt || 0,
+          INTERESTED: ag.interested_cnt || 0,
+          UNTOUCHED: ag.untouched_cnt || 0,
+          TODAY_OVERDUE: ag.today_overdue_cnt || 0,
+          DUE_FOLLOWUP: ag.today_overdue_cnt || 0,
+          NEXT_7_DAYS_FU: ag.next7_cnt || 0,
+          PROPOSAL_ZOOM: ag.prop_zoom_cnt || 0,
+          NURTURE_LATER: ag.nurture_cnt || 0,
+          LEGACY_REASSIGN: ag.legacy_cnt || 0,
+          DEAL_DONE: ag.deal_done_cnt || 0,
+          MISROUTED: ag.misrouted_cnt || 0,
+          COLD_ARCHIVE: ag.cold_archive_cnt || 0,
+          ALL_9429: ag.all_vault || 0
+        };
+
+        // Build filtered WHERE clause for exact SELECT COUNT(*) + LIMIT/OFFSET pagination!
+        const fConds = [...baseConds];
+        const fParams = baseParams.slice(0, baseParams.length - 3);
+        const addF = (val) => { fParams.push(val); return `$${fParams.length}`; };
+        const effectiveBucketPg = (isMobileLookup || (q && q.length >= 4 && bucket === 'ALL_ACTIVE')) ? 'ALL_9429' : bucket;
+
+        if (effectiveBucketPg === 'COLD_ARCHIVE') {
+          fConds.push(`stage IN ('Never','NumberIssue')`);
+        } else if (effectiveBucketPg === 'MISROUTED') {
+          fConds.push(`stage = 'Misrouted'`);
+        } else if (effectiveBucketPg === 'DEAL_DONE') {
+          fConds.push(`stage = 'DealDone'`);
+        } else if (effectiveBucketPg === 'MINE') {
+          const pMe = addF(viewerAliasesPg);
+          fConds.push(`stage NOT IN ('Never','NumberIssue') AND (LOWER(TRIM(COALESCE(owner_email,''))) = ANY(${pMe}::text[]) OR LOWER(TRIM(COALESCE(owner_name,''))) = ANY(${pMe}::text[]))`);
+        } else if (effectiveBucketPg === 'ASSIGNED_TODAY') {
+          const pTd = addF(todayYmd);
+          fConds.push(`stage NOT IN ('Never','NumberIssue','Misrouted') AND (TO_CHAR(COALESCE(assigned_at, created_at, updated_at) AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM-DD') = ${pTd} OR lead_date = ${pTd})`);
+        } else if (effectiveBucketPg !== 'ALL_9429') {
+          fConds.push(`stage NOT IN ('Never','NumberIssue','Misrouted')`);
+          if (effectiveBucketPg === 'HOT') fConds.push(`stage = 'HighInterest'`);
+          else if (effectiveBucketPg === 'INTERESTED') fConds.push(`stage IN ('Interested','Good Lead')`);
+          else if (effectiveBucketPg === 'UNTOUCHED') fConds.push(`(stage = 'Untouched' OR COALESCE(call_count,0) = 0 OR LOWER(TRIM(COALESCE(owner_name,''))) IN ('','unassigned'))`);
+          else if (effectiveBucketPg === 'TODAY_OVERDUE') { const pTd = addF(todayYmd); fConds.push(`stage <> 'DealDone' AND NULLIF(next_follow_up,'') IS NOT NULL AND next_follow_up <= ${pTd}`); }
+          else if (effectiveBucketPg === 'PROPOSAL_ZOOM') fConds.push(`(COALESCE(proposal_sent_count,0) > 0 OR COALESCE(sub_stage,'') ~* '(proposal|zoom|visit|loi)')`);
+          else if (effectiveBucketPg === 'NURTURE_LATER') fConds.push(`stage IN ('Average','Later','NotPicked')`);
+          else if (effectiveBucketPg === 'LEGACY_REASSIGN') fConds.push(`COALESCE(owner_active,TRUE) = FALSE AND stage <> 'DealDone'`);
+        }
+
+        if (!isMobileLookup) {
+          if (stageF !== 'ALL') { const p = addF(stageF); fConds.push(`stage = ${p}`); }
+          if (subStageF !== 'ALL') { const p = addF(subStageF); fConds.push(`sub_stage = ${p}`); }
+          if (ownerF !== 'ALL') {
+            const ownMem = resolveStrictFiveRosterMemberV12126(ownerF);
+            if (ownMem) {
+              const p = addF([cleanLow(ownMem.email), cleanLow(ownMem.name), ...(ownMem.aliases || []).map(cleanLow)]);
+              fConds.push(`(LOWER(TRIM(COALESCE(owner_email,''))) = ANY(${p}::text[]) OR LOWER(TRIM(COALESCE(owner_name,''))) = ANY(${p}::text[]))`);
+            } else {
+              const p = addF(cleanLow(ownerF));
+              fConds.push(`(LOWER(TRIM(COALESCE(owner_name,''))) = ${p} OR LOWER(TRIM(COALESCE(owner_email,''))) = ${p})`);
+            }
+          }
+          if (sourceF !== 'ALL') {
+            const sfLow = cleanLow(sourceF);
+            if (sfLow === 'meta ads') {
+              fConds.push(`(LOWER(COALESCE(source,'')) IN ('meta ads','meta franchise ads','facebook','fb ads') OR LOWER(COALESCE(source_tabs,'')) LIKE '%meta ads%')`);
+            } else {
+              const p = addF(sfLow);
+              fConds.push(`LOWER(COALESCE(source,'')) = ${p}`);
+            }
+          }
+          if (stateF !== 'ALL') { const p = addF(cleanLow(stateF)); fConds.push(`LOWER(TRIM(COALESCE(state,''))) = ${p}`); }
+          if (modelF !== 'ALL') { const p = addF(modelF); fConds.push(`COALESCE(franchise_model,'UNIT_FOFO') = ${p}`); }
+          if (dateFrom) {
+            const pDf = addF(dateFrom);
+            fConds.push(`(TO_CHAR(COALESCE(assigned_at, created_at, updated_at) AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM-DD') >= ${pDf} OR COALESCE(lead_date,'') >= ${pDf})`);
+          }
+          if (dateTo) {
+            const pDt = addF(dateTo);
+            fConds.push(`(TO_CHAR(COALESCE(assigned_at, created_at, updated_at) AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM-DD') <= ${pDt} OR (NULLIF(lead_date,'') IS NOT NULL AND lead_date <= ${pDt}))`);
+          }
+          if (followUpFilter === 'DUE_FOLLOWUP') { const p = addF(todayYmd); fConds.push(`stage NOT IN ('DealDone','Never') AND NULLIF(next_follow_up,'') IS NOT NULL AND next_follow_up <= ${p}`); }
+          else if (followUpFilter === 'OVERDUE_ONLY') { const p = addF(todayYmd); fConds.push(`stage NOT IN ('DealDone','Never') AND NULLIF(next_follow_up,'') IS NOT NULL AND next_follow_up < ${p}`); }
+          else if (followUpFilter === 'TODAY_ONLY') { const p = addF(todayYmd); fConds.push(`stage <> 'DealDone' AND next_follow_up = ${p}`); }
+          else if (followUpFilter === 'NEXT_7_DAYS') { const p1 = addF(todayYmd); const p2 = addF(next7Ymd); fConds.push(`stage NOT IN ('DealDone','Never') AND next_follow_up >= ${p1} AND next_follow_up <= ${p2}`); }
+        }
+
+        if (q) {
+          if (qDigits.length >= 4) {
+            const pDig = addF(`%${qDigits}%`);
+            const pTxt = addF(`%${q}%`);
+            fConds.push(`(mobile_10 LIKE ${pDig} OR COALESCE(alt_mobile,'') LIKE ${pDig} OR COALESCE(investor_name,'') ILIKE ${pTxt} OR COALESCE(lead_id,'') ILIKE ${pTxt} OR COALESCE(city,'') ILIKE ${pTxt})`);
+          } else {
+            const pTxt = addF(`%${q}%`);
+            fConds.push(`(COALESCE(lead_id,'') ILIKE ${pTxt} OR COALESCE(meritto_lead_id,'') ILIKE ${pTxt} OR COALESCE(investor_name,'') ILIKE ${pTxt} OR COALESCE(email,'') ILIKE ${pTxt} OR COALESCE(city,'') ILIKE ${pTxt} OR COALESCE(state,'') ILIKE ${pTxt} OR COALESCE(campaign,'') ILIKE ${pTxt} OR COALESCE(owner_name,'') ILIKE ${pTxt} OR COALESCE(notes_summary,'') ILIKE ${pTxt})`);
+          }
+        }
+
+        const fWhere = fConds.join(' AND ');
+        let orderSql = `COALESCE(assigned_at, created_at, updated_at) DESC, lead_date DESC, lead_id DESC`;
+        if (sortBy === 'AI_SCORE') orderSql = `COALESCE(ai_score, 0) DESC, COALESCE(assigned_at, created_at, updated_at) DESC`;
+        else if (sortBy === 'FOLLOWUP_DUE') orderSql = `COALESCE(NULLIF(next_follow_up,''), '9999-99-99') ASC, COALESCE(assigned_at, created_at, updated_at) DESC`;
+        else if (sortBy === 'LATEST_CALLED') orderSql = `COALESCE(NULLIF(last_called,''), lead_date, '') DESC, updated_at DESC`;
+        else if (sortBy === 'SMART_PRIORITY') orderSql = `CASE WHEN stage = 'HighInterest' THEN 1 ELSE 0 END DESC, COALESCE(ai_score, 0) DESC, COALESCE(assigned_at, created_at, updated_at) DESC`;
+
+        const cntRes = await pool.query(`SELECT COUNT(*)::int AS cnt FROM franchise_b2b_leads_v854 WHERE ${fWhere}`, fParams);
+        const totalMatchedPg = Number((cntRes.rows && cntRes.rows[0] && cntRes.rows[0].cnt) || 0);
+        const totalPagesPg = Math.max(1, Math.ceil(totalMatchedPg / pageSize));
+        const safePagePg = Math.min(page, totalPagesPg);
+        const offsetPg = (safePagePg - 1) * pageSize;
+
+        const pageParams = [...fParams, pageSize, offsetPg];
+        const rowsRes = await pool.query(
+          `SELECT * FROM franchise_b2b_leads_v854 WHERE ${fWhere} ORDER BY ${orderSql} LIMIT $${pageParams.length - 1} OFFSET $${pageParams.length}`,
+          pageParams
+        );
+
+        const slicePg = (rowsRes.rows || []).map(r => {
+          const mob = cleanMob10V854(r.mobile_10);
+          const rosterMem = resolveStrictFiveRosterMemberV12126(r.owner_email) || resolveStrictFiveRosterMemberV12126(r.owner_name);
+          const assignedIso = r.assigned_at ? new Date(r.assigned_at).toISOString() : (r.created_at ? new Date(r.created_at).toISOString() : '');
+          const assignedIstYmd = assignedIso ? new Date(new Date(assignedIso).getTime() + 19800000).toISOString().slice(0, 10) : (r.lead_date || '');
+          const ldObj = {
+            leadId: r.lead_id,
+            merittoLeadId: r.meritto_lead_id || '',
+            leadDate: r.lead_date || assignedIstYmd || todayYmd,
+            assignedAt: assignedIso,
+            assignedAtIst: assignedIstYmd,
+            createdAt: r.created_at ? new Date(r.created_at).toISOString() : assignedIso,
+            investorName: r.investor_name || 'Franchise Prospect',
+            mobile10: mob,
+            altMobile: cleanMob10V854(r.alt_mobile),
+            email: r.email || '',
+            city: r.city || '',
+            state: r.state || '',
+            locality: r.locality || '',
+            pinCode: r.pin_code || '',
+            stage: r.stage || 'Untouched',
+            subStage: r.sub_stage || '',
+            merittoRawStage: r.meritto_raw_stage || r.stage || '',
+            merittoScore: r.meritto_score || '',
+            verificationStatus: r.verification_status || '',
+            source: r.source || 'Meritto B2B',
+            merittoRawSource: r.meritto_raw_source || r.source || '',
+            secondarySource: r.secondary_source || '',
+            tertiarySource: r.tertiary_source || '',
+            medium: r.medium || '',
+            campaign: r.campaign || '',
+            ownerName: rosterMem ? rosterMem.name : (r.owner_name || 'Unassigned'),
+            ownerEmail: rosterMem ? rosterMem.email : (r.owner_email || ''),
+            ownerActive: r.owner_active !== false,
+            merittoRawOwner: r.meritto_raw_owner || '',
+            counselledBy: r.counselled_by || '',
+            createdBy: r.created_by || '',
+            lastCalled: r.last_called || '',
+            nextFollowUp: r.next_follow_up || '',
+            followUpStatus: r.follow_up_status || '',
+            budgetSlab: r.budget_slab || '',
+            spaceReady: r.space_ready || '',
+            occupation: r.occupation || '',
+            howSoon: r.how_soon || '',
+            franchiseModel: r.franchise_model || 'UNIT_FOFO',
+            targetBranch: r.target_branch || '',
+            isHotTab: r.stage === 'HighInterest',
+            aiScore: Number(r.ai_score || 65),
+            callCount: Number(r.call_count || 0),
+            outboundCalls: Number(r.outbound_calls || 0),
+            inboundCalls: Number(r.inbound_calls || 0),
+            proposalSentCount: Number(r.proposal_sent_count || 0),
+            zoomScheduledAt: r.zoom_scheduled_at || '',
+            convertedDealId: r.converted_deal_id || '',
+            notesSummary: r.notes_summary || '',
+            timeline: Array.isArray(r.timeline_json) ? r.timeline_json : [],
+            customFields: (r.custom_fields_json && typeof r.custom_fields_json === 'object') ? r.custom_fields_json : {},
+            sourceTabs: r.source_tabs || 'PostgreSQL SSOT',
+            updatedAtIst: r.updated_at ? new Date(new Date(r.updated_at).getTime() + 19800000).toISOString().slice(0, 19).replace('T', ' ') + ' IST' : nowIstStrV854()
+          };
+          return Object.assign(serializeLeadRowForClientV854(ldObj, samyakV780), {
+            assignedAt: assignedIso,
+            assignedAtIst: assignedIstYmd,
+            createdAt: ldObj.createdAt
+          });
+        });
+
+        // Build BDM scorecard directly from PG GROUP BY (100% consistent across --min-instances=2!)
+        const bdmMapPg = new Map();
+        for (const tm of ACTIVE_TEAM_LIST_V854) {
+          if (/BDM|Franchise Head|Caller/i.test(tm.role)) {
+            bdmMapPg.set(tm.name, {
+              ownerName: tm.name, ownerEmail: tm.email, role: tm.role, isActiveStaff: true,
+              totalActive: 0, hotCount: 0, interestedCount: 0, untouchedCount: 0,
+              overdueFollowUps: 0, proposalsSent: 0, dealsClosed: 0, assignedTodayCount: 0
+            });
+          }
+        }
+        const ownersFacetPg = [];
+        for (const orow of (ownerRes.rows || [])) {
+          ownersFacetPg.push({ name: orow.owner_name, count: orow.total_all });
+          const ex = bdmMapPg.get(orow.owner_name) || {
+            ownerName: orow.owner_name,
+            ownerEmail: orow.owner_email || '',
+            role: orow.owner_name === 'Unassigned' ? 'Franchise Team' : (orow.owner_active ? 'Franchise Team' : 'Former Meritto B2B Caller'),
+            isActiveStaff: Boolean(orow.owner_active && orow.owner_name !== 'Unassigned'),
+            totalActive: 0, hotCount: 0, interestedCount: 0, untouchedCount: 0,
+            overdueFollowUps: 0, proposalsSent: 0, dealsClosed: 0, assignedTodayCount: 0
+          };
+          ex.totalActive = orow.total_active || 0;
+          ex.hotCount = orow.hot_count || 0;
+          ex.interestedCount = orow.interested_count || 0;
+          ex.untouchedCount = orow.untouched_count || 0;
+          ex.overdueFollowUps = orow.overdue_followups || 0;
+          ex.proposalsSent = orow.proposals_sent || 0;
+          ex.dealsClosed = orow.deals_closed || 0;
+          ex.assignedTodayCount = orow.assigned_today_count || 0;
+          bdmMapPg.set(orow.owner_name, ex);
+        }
+        const bdmScorecardPg = Array.from(bdmMapPg.values())
+          .map(bm => ({ ...bm, incentiveCalc: computeIncentiveForClosuresV854(bm.dealsClosed) }))
+          .sort((a, b) => (a.isActiveStaff !== b.isActiveStaff ? (a.isActiveStaff ? -1 : 1) : b.totalActive - a.totalActive));
+
+        const srcListPg = (sourceRes.rows || []).map(x => ({ name: x.name, count: x.count }));
+        for (const reqSrc of (samyakV930.CANONICAL_NEW_SOURCES_V930 || ['FA', 'FSE', 'RE'])) {
+          if (!srcListPg.some(s => s.name === reqSrc)) srcListPg.push({ name: reqSrc, count: 0 });
+        }
+
+        const cfgPg = STATE_V854.merittoB2bConfig;
+        return res.json({
+          ok: true,
+          version: 'v12.1.35-FRANCHISE-PG-SSOT',
+          pgSsot: true,
+          sortBy,
+          todayIstYmd: todayYmd,
+          acl,
+          bucket,
+          page: safePagePg,
+          pageSize,
+          totalMatched: totalMatchedPg,
+          totalPages: totalPagesPg,
+          showingFrom: totalMatchedPg ? offsetPg + 1 : 0,
+          showingTo: Math.min(totalMatchedPg, offsetPg + slicePg.length),
+          bucketCounts: pgBucketCounts,
+          items: slicePg,
+          facets: {
+            stages: (stageRes.rows || []).map(x => ({ name: x.name, count: x.count })),
+            owners: ownersFacetPg.sort((a, b) => b.count - a.count),
+            sources: srcListPg.sort((a, b) => b.count - a.count),
+            states: (stateRes.rows || []).map(x => ({ name: x.name, count: x.count })),
+            subStages: (seedB2bV854.masterDropdowns && seedB2bV854.masterDropdowns.subStages) || [],
+            activeTeam: ROUND_ROBIN_BDMS_V854.map(m => ({ name: m.name, email: m.email, role: 'Franchise BDM' }))
+          },
+          roundRobin11AmPool: await getEligible11AmRoundRobinPoolV12126(pool).catch(() => ({ eligible: [], reason: 'UNKNOWN' })),
+          savedMappings: STATE_V854.savedMappings,
+          merittoTargetFieldCatalog: {
+            leads: merittoMapperV855.MERITTO_LEADS_TARGET_FIELDS_V855,
+            timeline: merittoMapperV855.MERITTO_TIMELINE_TARGET_FIELDS_V855
+          },
+          bdmScorecard: bdmScorecardPg,
+          incentivePolicy: seedB2bV854.incentivePolicyMar2026,
+          franchiseModels: seedB2bV854.franchiseModels,
+          onboardingHandoffQueue: STATE_V854.onboardingHandoffQueue.slice(0, 30),
+          waTemplates: Array.from(samyakV930.STATE_V930.waTemplatesById.values()),
+          automations5Stage: Array.from(samyakV930.STATE_V930.automationsById.values()),
+          collateralDocs: samyakV930.STATE_V930.collateralDocs,
+          merittoB2bSyncStatus: {
+            entityName: cfgPg.accountName,
+            mouRef: cfgPg.mouRef,
+            contractExpiryDate: cfgPg.contractExpiryDate,
+            annualSavingsExGstRs: 126000,
+            merittoSubdomain: cfgPg.merittoSubdomain,
+            hasApiKeys: Boolean(cfgPg.accessKey && cfgPg.secretKey),
+            maskedAccessKey: cfgPg.accessKey ? `${cfgPg.accessKey.slice(0, 6)}••••${cfgPg.accessKey.slice(-4)}` : '',
+            autoRoundRobin: cfgPg.autoRoundRobin,
+            coexistenceStatus: cfgPg.coexistenceStatus,
+            lastSyncIst: cfgPg.lastSyncIst,
+            lastSyncSummary: cfgPg.lastSyncSummary,
+            totalImportedBatches: cfgPg.totalImportedBatches,
+            totalTimelineEventsStitched: cfgPg.totalTimelineEventsStitched || 0,
+            coldFaDataVaultCount: 45674,
+            webhooks: {
+              merittoB2bLiveUrl: 'https://portal.samyakinfotech.com/api/v854/franchise-leads/webhooks/meritto-b2b',
+              directAdsAndIvrUrl: 'https://portal.samyakinfotech.com/api/v854/franchise-leads/webhooks/direct-ad-intake'
+            }
+          }
+        });
+      } catch (errPgSsot) {
+        console.warn('[v12.1.35 FRANCHISE_PG_SSOT_FALLBACK]', errPgSsot && errPgSsot.message);
+      }
     }
 
     const bucketCounts = {

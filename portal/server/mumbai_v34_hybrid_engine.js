@@ -3512,8 +3512,8 @@ input,select,textarea{width:100%;box-sizing:border-box;padding:10px 12px;border:
   document.documentElement.setAttribute('data-theme-pref', 'LIGHT');
   document.documentElement.style.colorScheme = 'light';
   try {
-    if (window.localStorage.getItem('smyk_cache_ver') !== 'v12133b') {
-      window.localStorage.setItem('smyk_cache_ver', 'v12133b');
+    if (window.localStorage.getItem('smyk_cache_ver') !== 'v12135') {
+      window.localStorage.setItem('smyk_cache_ver', 'v12135');
       window.localStorage.removeItem('smyk700_offline_cache');
       if ('caches' in window) { caches.keys().then(function(ks){ ks.forEach(function(k){ caches.delete(k); }); }); }
       if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
@@ -3641,11 +3641,12 @@ ${HEAD_ANTI_FLICKER_V532}
 <script defer src="/portal-cdn/v260/samyak-v12111-subtab-isolation-polish.js?v=12133&b=12133"></script>
 <script defer src="/portal-cdn/v260/samyak-v1214-mobile-app-camera-attendance.min.js?v=12127&b=12127"></script>
 <script defer src="/portal-cdn/v260/samyak-v1215-cert-forms-settlement-hisab.min.js?v=12150&b=9998"></script>
+<script defer src="/portal-cdn/v260/samyak-v12135-night-build-os.js?v=12135"></script>
 <meta name="samyak-lazy-module" data-module="pulse-hrms" content="/portal-cdn/v260/samyak-v12127-pulse-hrms-cockpit.js?v=12129" />
 <meta name="samyak-lazy-module" data-module="v12128-hub" content="/portal-cdn/v260/samyak-v12128-partners-expenses-sitemap.js?v=12132" />
 <meta name="samyak-lazy-module" data-module="v12129-hub" content="/portal-cdn/v260/samyak-v12129-hr-letters-and-pagination.js?v=12132" />
 <meta name="samyak-lazy-module" data-module="v12132-cash-forms" content="/portal-cdn/v260/samyak-v12132-cash-ssot-and-3forms.js?v=12133" />
-<meta name="samyak-lazy-module" data-module="franchise-b2b" content="/portal-cdn/v260/samyak-v854-franchise-meritto-b2b.js?v=12132&b=12132&z=12132" />
+<meta name="samyak-lazy-module" data-module="franchise-b2b" content="/portal-cdn/v260/samyak-v854-franchise-meritto-b2b.js?v=12135&b=12135&z=12135" />
 <meta name="samyak-lazy-module" data-module="alumni" content="/portal-cdn/v260/samyak-v1180-alumni-placements-hub.js?v=12125c&b=12125c" />
 <meta name="samyak-lazy-module" data-module="voc" content="/portal-cdn/v260/samyak-v1190-student-voc-dashboard.js?v=11900&b=12122" />
 <meta name="samyak-lazy-module" data-module="seo-command" content="/portal-cdn/v260/samyak-v12122-seo-visibility-command.js?v=12122" />

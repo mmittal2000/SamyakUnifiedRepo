@@ -454,14 +454,15 @@
           <option value="CLOSED_REVIVAL_OPPORTUNITY" ${ST854.territoryStatus === 'CLOSED_REVIVAL_OPPORTUNITY' ? 'selected' : ''}>🔵 Closed Center Revival</option>
         </select>
         <select id="smyk854SortSel" class="smyk854-sel" onchange="window.smyk854ApplyFilters()">
+          <option value="NEWEST" ${ST854.sortBy === 'NEWEST' ? 'selected' : ''}>Sort: Newest Assigned / Created First</option>
           <option value="SMART_PRIORITY" ${ST854.sortBy === 'SMART_PRIORITY' ? 'selected' : ''}>Sort: AI Closing Priority</option>
           <option value="FOLLOWUP_DUE" ${ST854.sortBy === 'FOLLOWUP_DUE' ? 'selected' : ''}>Sort: Follow-Up Due First</option>
           <option value="LATEST_CALLED" ${ST854.sortBy === 'LATEST_CALLED' ? 'selected' : ''}>Sort: Recently Worked</option>
-          <option value="NEWEST" ${ST854.sortBy === 'NEWEST' ? 'selected' : ''}>Sort: Newest Lead Date</option>
         </select>
         <select id="smyk854DatePresetSel" class="smyk854-sel" onchange="window.smyk854ApplyFilters()">
           <option value="ALL" ${ST854.datePreset === 'ALL' ? 'selected' : ''}>Lead Date: All Time</option>
-          <option value="TODAY" ${ST854.datePreset === 'TODAY' ? 'selected' : ''}>📅 Today</option>
+          <option value="ASSIGNED_TODAY" ${ST854.datePreset === 'ASSIGNED_TODAY' ? 'selected' : ''}>⚡ Assigned Today (IST)</option>
+          <option value="TODAY" ${ST854.datePreset === 'TODAY' ? 'selected' : ''}>📅 Today (IST)</option>
           <option value="LAST_7_DAYS" ${ST854.datePreset === 'LAST_7_DAYS' ? 'selected' : ''}>📅 Last 7 Days</option>
           <option value="THIS_MONTH" ${ST854.datePreset === 'THIS_MONTH' ? 'selected' : ''}>📅 This Month</option>
           <option value="LAST_MONTH" ${ST854.datePreset === 'LAST_MONTH' ? 'selected' : ''}>📅 Last Month</option>
@@ -1834,7 +1835,7 @@
     ST854.dateFrom = '';
     ST854.dateTo = '';
     ST854.followUpFilter = 'ALL';
-    ST854.sortBy = 'SMART_PRIORITY';
+    ST854.sortBy = 'NEWEST';
     ST854.page = 1;
     ST854.selectedIds.clear();
     refreshHost854();
