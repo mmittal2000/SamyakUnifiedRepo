@@ -303,7 +303,10 @@ async function autoResolveOutboxValidationV12137(pool, item, errMsg) {
     }
   }
   if (/valid Course Name/i.test(msg)) {
-    if (isOfficialCourseV12137(p.course)) {
+    // v12.1.37c: if the verified flag was ALREADY sent and GAS still rejected the course, the live
+    // Apps Script deployment does not honor the flag yet -> do NOT re-queue (tight 1-min loop);
+    // fall through to escalation + normal exponential retry backoff instead.
+    if (isOfficialCourseV12137(p.course) && p.portalOfficialCourseVerifiedV12137 !== true) {
       p.portalOfficialCourseVerifiedV12137 = true;
       item.normalizedPayload = p;
       return { resolved: true, action: 'COURSE_VERIFIED_OFFICIAL', course: p.course };
