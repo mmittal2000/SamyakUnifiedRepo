@@ -9603,14 +9603,14 @@ async function renderInfraStage(stage) {
           <span style="flex:1;height:1px;background:#e2e8f0;"></span>
         </div>
         <div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap;align-items:center;">
-          <input id="smyk710OtpEmailIn" type="email" class="filter700-input" style="flex:1 1 180px;min-width:0;box-sizing:border-box;" value="${esc(curEm)}" placeholder="Enter your authorized @gmail.com..." />
+          <input id="smyk710OtpEmailIn" type="email" class="filter700-input" style="flex:1 1 180px;min-width:0;box-sizing:border-box;" value="${esc(curEm)}" placeholder="Enter your authorized @gmail.com..." onkeydown="if(event.key==='Enter'){event.preventDefault();window.requestLoginOtpV710();}" />
           <button type="button" id="smyk710SendOtpBtn" class="btn700 btn700-blue" style="flex:0 0 auto;white-space:nowrap;" onclick="window.requestLoginOtpV710()">Send OTP</button>
         </div>
         <div id="smyk710OtpCodeWrap" style="display:none;gap:8px;margin-bottom:10px;">
-          <input id="smyk710OtpCodeIn" maxlength="6" inputmode="numeric" class="filter700-input" style="flex:1;font-size:17px;font-weight:900;letter-spacing:4px;text-align:center;" placeholder="6-digit code" />
+          <input id="smyk710OtpCodeIn" maxlength="6" inputmode="numeric" class="filter700-input" style="flex:1;font-size:17px;font-weight:900;letter-spacing:4px;text-align:center;" placeholder="6-digit code" onkeydown="if(event.key==='Enter'){event.preventDefault();window.verifyLoginOtpV710();}" />
           <button type="button" id="smyk710VerOtpBtn" class="btn700 btn700-emerald" onclick="window.verifyLoginOtpV710()">Verify &amp; Sign In →</button>
         </div>
-        <div id="smyk710AuthMsg" style="font-size:12px;font-weight:700;margin-bottom:10px;"></div>
+        <div id="smyk710AuthMsg" style="font-size:12px;font-weight:700;margin-bottom:10px;${STATE._lastAuthErrorV12133 ? 'color:#be123c;' : ''}">${STATE._lastAuthErrorV12133 ? esc(STATE._lastAuthErrorV12133) : ''}</div>
         <div style="padding-top:12px;border-top:1px solid #e2e8f0;display:flex;justify-content:space-between;align-items:center;font-size:12px;">
           <span style="color:#475569;">New team member or faculty?</span>
           <a href="/?form=onboarding" style="font-weight:900;color:#2563eb;text-decoration:none;">Complete Staff Onboarding →</a>
@@ -9680,6 +9680,7 @@ async function renderInfraStage(stage) {
         return;
       }
       const resolvedEmail = String(r.email || (r.user && r.user.email) || em).trim().toLowerCase();
+      STATE._lastAuthErrorV12133 = '';
       STATE.authenticated = true;
       STATE.realEmail = resolvedEmail;
       STATE.email = resolvedEmail;
@@ -9763,6 +9764,7 @@ async function renderInfraStage(stage) {
       if (r && r.ok && r.authenticated && r.email) {
         const resolvedEmail = String(r.email || (r.user && r.user.email) || '').trim().toLowerCase();
         if (resolvedEmail) {
+          STATE._lastAuthErrorV12133 = '';
           STATE.authenticated = true;
           STATE.realEmail = resolvedEmail;
           STATE.email = resolvedEmail;
@@ -9771,6 +9773,11 @@ async function renderInfraStage(stage) {
           STATE.sessionToken = r.sessionToken || '';
           STATE.hasSavedSession = true;
           STATE.viewAsRole = '';
+          window.__SMYK_FRESH_LOGIN_USER_V12133 = {
+            email: resolvedEmail,
+            user: r.user || { email: resolvedEmail, realEmail: resolvedEmail, displayName: STATE.realDisplayName || resolvedEmail.split('@')[0] },
+            ts: Date.now()
+          };
           safeLsSet('smyk733_real_auth_email', resolvedEmail);
           safeLsSet('smyk_user_email', resolvedEmail);
           safeLsSet('samyak_user_email', resolvedEmail);
@@ -9781,9 +9788,12 @@ async function renderInfraStage(stage) {
           return true;
         }
       } else if (r && r.error) {
+        STATE._lastAuthErrorV12133 = 'Google Sign-In failed: ' + r.error;
         toast('⚠️ ' + r.error, 'err');
       }
-    } catch (_eSso) {}
+    } catch (_eSso) {
+      STATE._lastAuthErrorV12133 = 'Google Sign-In network error — please click Sign in with Google once more.';
+    }
     finally {
       window.__SMYK_AUTH_IN_PROGRESS = false;
     }
@@ -10132,6 +10142,11 @@ async function renderInfraStage(stage) {
         meResp = await rMe.json().catch(() => null);
       }
     } catch (_eMe) {}
+
+    if ((!meResp || meResp.authenticated !== true) && window.__SMYK_FRESH_LOGIN_USER_V12133 && (Date.now() - window.__SMYK_FRESH_LOGIN_USER_V12133.ts < 8000)) {
+      meResp = { ok: true, authenticated: true, user: window.__SMYK_FRESH_LOGIN_USER_V12133.user };
+    }
+    window.__SMYK_FRESH_LOGIN_USER_V12133 = null;
 
     if (!meResp || meResp.authenticated !== true || !meResp.user || !meResp.user.email) {
       STATE.authenticated = false;

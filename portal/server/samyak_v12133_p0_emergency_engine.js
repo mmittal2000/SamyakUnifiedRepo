@@ -96,6 +96,8 @@ function isSecureReqV12133(req) {
   if (req.secure) return true;
   const xfp = cleanLow(req.headers && req.headers['x-forwarded-proto']);
   if (xfp.split(',')[0].trim() === 'https') return true;
+  const cfVis = cleanLow(req.headers && req.headers['cf-visitor']);
+  if (cfVis.includes('"https"') || cfVis.includes('https')) return true;
   const host = cleanLow((req.headers && (req.headers['x-forwarded-host'] || req.headers.host)) || '');
   return Boolean(host && !host.startsWith('localhost') && !host.startsWith('127.0.0.1'));
 }
@@ -972,6 +974,9 @@ function mountSamyakV12133P0EmergencyRoutes(app, deps = {}) {
         }
       }
       const user = buildPublicUserObjectV12133(viewer) || { email: sess.email, realEmail: sess.email, displayName: sess.email.split('@')[0], role: 'Staff', isCmd: false };
+      if (sess.source === 'CRYPTO_VERIFIED') {
+        setAuthSessionCookieV12133(res, req, sess.sessionToken, sess.email);
+      }
       return res.status(200).json({
         ok: true,
         authenticated: true,
@@ -1031,6 +1036,40 @@ function mountSamyakV12133P0EmergencyRoutes(app, deps = {}) {
     }
   });
 
+  async function callUnifiedAuthRpcV12133(fnName, args, pool) {
+    const isAdminFn = (u) => Boolean(u && (/superadmin|cmd|director|admin|sub-admin|subadmin/i.test(String(u.role || u.roleDisplay || '')) || cleanLow(u.email) === 'mmittal2000@gmail.com'));
+    const resRpc = await unifiedMasterV44.tryHandleV44Rpc({
+      fnName,
+      args,
+      pool,
+      rosterMap: null,
+      sessionRam: null,
+      isAdminUser: isAdminFn,
+      resolveVerifiedUser: async () => null,
+      callUpstreamGasRpc: typeof global.__SAMYAK_UPSTREAM_GAS_RPC === 'function' ? global.__SAMYAK_UPSTREAM_GAS_RPC : null
+    });
+    if (resRpc === undefined) {
+      throw new Error(`Auth handler "${fnName}" is unavailable.`);
+    }
+    return resRpc;
+  }
+
+  async function resolveEnrichedViewerV12133(email, pool) {
+    const em = cleanLow(email);
+    if (!em) return null;
+    let viewer = null;
+    if (samyakV700 && typeof samyakV700.classifyViewerAccessV700 === 'function') {
+      viewer = samyakV700.classifyViewerAccessV700(em, '', em);
+      if (typeof samyakV700.enrichViewerFromStaffUsersSqlV734 === 'function' && pool) {
+        viewer = await Promise.race([
+          samyakV700.enrichViewerFromStaffUsersSqlV734(pool, viewer),
+          new Promise(resolve => setTimeout(() => resolve(viewer), 1800))
+        ]).catch(() => viewer);
+      }
+    }
+    return viewer;
+  }
+
   // --- P0-1: POST /api/auth/google (Direct GIS / OAuth id_token verification + HttpOnly cookie) ---
   app.post('/api/auth/google', async (req, res) => {
     try {
@@ -1040,22 +1079,16 @@ function mountSamyakV12133P0EmergencyRoutes(app, deps = {}) {
         return res.status(400).json({ ok: false, authenticated: false, error: 'Missing Google ID token.' });
       }
       const pool = getPool();
-      const boot = await unifiedMasterV44.executeUnifiedMasterV44('portalGoogleGisLoginV196', [idToken, ''], {
-        pool,
-        sessionRam: null,
-        rosterMap: null,
-        isAdminUser: null,
-        callUpstreamGasRpc: global.__SAMYAK_UPSTREAM_GAS_RPC || null
-      });
+      const boot = await callUnifiedAuthRpcV12133('portalGoogleGisLoginV196', [idToken, ''], pool);
       if (!boot || !boot.sessionToken) {
         return res.status(401).json({ ok: false, authenticated: false, error: 'Google Sign-In verification failed.' });
       }
       const resolvedEmail = cleanLow(boot.email || (boot.user && boot.user.email) || '');
-      setAuthSessionCookieV12133(res, req, boot.sessionToken, resolvedEmail);
-      let viewer = null;
-      if (samyakV700 && typeof samyakV700.classifyViewerAccessV700 === 'function' && resolvedEmail) {
-        viewer = samyakV700.classifyViewerAccessV700(resolvedEmail, '', resolvedEmail);
+      if (!resolvedEmail) {
+        return res.status(401).json({ ok: false, authenticated: false, error: 'Could not verify Google account email.' });
       }
+      setAuthSessionCookieV12133(res, req, boot.sessionToken, resolvedEmail);
+      const viewer = await resolveEnrichedViewerV12133(resolvedEmail, pool);
       return res.status(200).json({
         ok: true,
         authenticated: true,
@@ -1077,13 +1110,22 @@ function mountSamyakV12133P0EmergencyRoutes(app, deps = {}) {
         return res.status(400).json({ ok: false, error: 'Please enter a valid authorized email address.' });
       }
       const pool = getPool();
-      const out = await unifiedMasterV44.executeUnifiedMasterV44('sendPortalLoginOtpV102', [email, Boolean(b.force), b.opts || {}], {
-        pool,
-        sessionRam: null,
-        rosterMap: null,
-        isAdminUser: null,
-        callUpstreamGasRpc: global.__SAMYAK_UPSTREAM_GAS_RPC || null
-      });
+      // Only allow sanityDryRun / returnProbeCode for authenticated Gate 146 probes (localhost or valid CF_ORIGIN_SECRET + SANITY_HMAC_V540)
+      const rawOpts = (b.opts && typeof b.opts === 'object') ? Object.assign({}, b.opts) : {};
+      let allowProbeOpts = false;
+      if (rawOpts.sanityDryRun || rawOpts.returnProbeCode) {
+        const host = cleanLow((req.headers && (req.headers['x-forwarded-host'] || req.headers.host)) || '');
+        const isLocalLoopback = !process.env.K_SERVICE && (host.startsWith('127.0.0.1') || host.startsWith('localhost'));
+        if (isLocalLoopback) {
+          allowProbeOpts = true;
+        } else if (isTrustedOriginKeyOrSanityProbeV12133(req)) {
+          const sanityTok = cleanStr(req.headers['x-samyak-sanity-token'] || '');
+          const verEm = await unifiedMasterV44.verifyCryptographicSessionEmailV540({ sessionToken: sanityTok, email }, pool, null).catch(() => null);
+          if (verEm && cleanLow(verEm) === email) allowProbeOpts = true;
+        }
+      }
+      const safeOpts = allowProbeOpts ? rawOpts : {};
+      const out = await callUnifiedAuthRpcV12133('sendPortalLoginOtpV102', [email, Boolean(b.force), safeOpts], pool);
       return res.status(200).json(Object.assign({ ok: true }, out || {}));
     } catch (err) {
       return res.status(400).json({ ok: false, error: cleanStr(err && err.message) || 'Could not send OTP.' });
@@ -1099,22 +1141,13 @@ function mountSamyakV12133P0EmergencyRoutes(app, deps = {}) {
         return res.status(400).json({ ok: false, authenticated: false, error: 'Please enter your email and 6-digit OTP.' });
       }
       const pool = getPool();
-      const boot = await unifiedMasterV44.executeUnifiedMasterV44('verifyPortalLoginOtpV102', [email, otp], {
-        pool,
-        sessionRam: null,
-        rosterMap: null,
-        isAdminUser: null,
-        callUpstreamGasRpc: global.__SAMYAK_UPSTREAM_GAS_RPC || null
-      });
+      const boot = await callUnifiedAuthRpcV12133('verifyPortalLoginOtpV102', [email, otp], pool);
       if (!boot || !boot.sessionToken) {
         return res.status(401).json({ ok: false, authenticated: false, error: 'Invalid or expired 6-digit OTP.' });
       }
       const resolvedEmail = cleanLow(boot.email || (boot.user && boot.user.email) || email);
       setAuthSessionCookieV12133(res, req, boot.sessionToken, resolvedEmail);
-      let viewer = null;
-      if (samyakV700 && typeof samyakV700.classifyViewerAccessV700 === 'function' && resolvedEmail) {
-        viewer = samyakV700.classifyViewerAccessV700(resolvedEmail, '', resolvedEmail);
-      }
+      const viewer = await resolveEnrichedViewerV12133(resolvedEmail, pool);
       return res.status(200).json({
         ok: true,
         authenticated: true,

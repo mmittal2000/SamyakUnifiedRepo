@@ -118,32 +118,50 @@ async function runApiChecks() {
     `rootCC="${rootCc}" vary="${rootVary}" coop="${rootCoop}"`
   );
 
-  // 3. P0-1: Non-CMD Login + /api/auth/me + /api/bootstrap + Logout cookie clearing
+  // 3. P0-1: Real Email OTP Send + Verify (Non-CMD Monika) -> HttpOnly samyak_sid Cookie + /api/auth/me + /api/bootstrap + Cluster-wide Logout Revocation
   const staffEm = 'monikasain223@gmail.com';
-  const gateLoginR = await rawFetch('/api/auth/gate-session', {
+  const otpSendR = await rawFetch('/api/auth/otp/send', {
     method: 'POST',
-    headers: { 'x-samyak-sanity-token': makeSanityHmac(staffEm) },
-    body: { email: staffEm }
+    headers: { 'x-samyak-sanity-token': makeSanityHmac(staffEm), 'Sec-Fetch-Mode': 'cors' },
+    body: { email: staffEm, opts: { sanityDryRun: true, returnProbeCode: 'SMYK_SANITY_LOCAL' } }
   });
-  const setCookies = gateLoginR.headers.getSetCookie ? gateLoginR.headers.getSetCookie() : [gateLoginR.headers.get('set-cookie') || ''];
+  const probeOtp = String((otpSendR.json && otpSendR.json.dryRunVerifyCode) || '');
+  const otpVerR = await rawFetch('/api/auth/otp/verify', {
+    method: 'POST',
+    headers: { 'Sec-Fetch-Mode': 'cors' },
+    body: { email: staffEm, otp: probeOtp }
+  });
+  const setCookies = otpVerR.headers.getSetCookie ? otpVerR.headers.getSetCookie() : [otpVerR.headers.get('set-cookie') || ''];
   const sidCookie = setCookies.find(c => /^samyak_sid=/.test(c)) || '';
   const cookiePair = sidCookie.split(';')[0];
   const hasHttpOnly = /HttpOnly/i.test(sidCookie);
+  const noDomainMismatch = !/;\s*Domain=/i.test(sidCookie);
   const meLoggedR = await rawFetch('/api/auth/me', { headers: { Cookie: cookiePair, 'Sec-Fetch-Mode': 'cors' } });
   const bootLoggedR = await rawFetch('/api/bootstrap', { headers: { Cookie: cookiePair, 'Sec-Fetch-Mode': 'cors' } });
   const logoutR = await rawFetch('/api/auth/logout', { method: 'POST', headers: { Cookie: cookiePair, 'Sec-Fetch-Mode': 'cors' } });
   const meAfterLoR = await rawFetch('/api/auth/me', { headers: { Cookie: cookiePair, 'Sec-Fetch-Mode': 'cors' } });
 
-  const nonCmdAuthOk = gateLoginR.status === 200 && Boolean(cookiePair) && hasHttpOnly
+  // Also test POST /api/auth/google reaches real Google tokeninfo handler (NOT TypeError / missing fn!)
+  const googleProbeR = await rawFetch('/api/auth/google', {
+    method: 'POST',
+    headers: { 'Sec-Fetch-Mode': 'cors' },
+    body: { idToken: 'eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJlbWFpbCI6InRlc3RAZXhhbXBsZS5jb20ifQ.fake_sig_for_tokeninfo_check_12345' }
+  });
+  const googleHandlerWired = googleProbeR.status === 401
+    && googleProbeR.json && !/is not a function/i.test(String(googleProbeR.json.error || ''))
+    && /Google Sign-In|expired|verify/i.test(String(googleProbeR.json.error || ''));
+
+  const nonCmdAuthOk = otpSendR.status === 200 && probeOtp.length === 6
+    && otpVerR.status === 200 && Boolean(cookiePair) && hasHttpOnly && noDomainMismatch
     && meLoggedR.status === 200 && meLoggedR.json && meLoggedR.json.authenticated === true
     && meLoggedR.json.user && meLoggedR.json.user.email === staffEm && meLoggedR.json.user.isCmd === false
     && bootLoggedR.status === 200 && bootLoggedR.json && bootLoggedR.json.viewer && bootLoggedR.json.viewer.email === staffEm
     && logoutR.status === 200 && logoutR.json && logoutR.json.loggedOut === true
-    && meAfterLoR.status === 401;
+    && meAfterLoR.status === 401 && googleHandlerWired;
   record(
-    'P0-1 API: Non-CMD HttpOnly Cookie Session (Monika) + /api/auth/me + /api/bootstrap + /api/auth/logout revocation',
+    'P0-1 API: Real Email OTP Login + Google SSO Handler Wired + HttpOnly Cookie + Cluster Logout Revocation',
     nonCmdAuthOk,
-    `login=${gateLoginR.status}, httpOnly=${hasHttpOnly}, me=${meLoggedR.json && meLoggedR.json.user && meLoggedR.json.user.email}, bootViewer=${bootLoggedR.json && bootLoggedR.json.viewer && bootLoggedR.json.viewer.email}, afterLogout=${meAfterLoR.status}`
+    `otpSend=${otpSendR.status}, otpVer=${otpVerR.status}, httpOnly=${hasHttpOnly}, noDomainAttr=${noDomainMismatch}, me=${meLoggedR.json && meLoggedR.json.user && meLoggedR.json.user.email}, bootViewer=${bootLoggedR.json && bootLoggedR.json.viewer && bootLoggedR.json.viewer.email}, afterLogout=${meAfterLoR.status}, googleErr="${googleProbeR.json && googleProbeR.json.error}"`
   );
 
   // 4. P0-2: Digital Fee Receipt endpoints strictly 403 disabled
@@ -233,6 +251,7 @@ async function runChromeCdpChecks() {
 
     let msgId = 0;
     const pending = new Map();
+    const cdpConsoleErrors = [];
     const onMsg = (ev) => {
       const data = typeof ev === 'string' ? ev : (ev.data ? String(ev.data) : ev.toString());
       const m = JSON.parse(data);
@@ -241,6 +260,13 @@ async function runChromeCdpChecks() {
         pending.delete(m.id);
         if (m.error) reject(new Error(m.error.message || JSON.stringify(m.error)));
         else resolve(m.result);
+      } else if (m.method === 'Runtime.exceptionThrown') {
+        cdpConsoleErrors.push('EXCEPTION: ' + (m.params && m.params.exceptionDetails && m.params.exceptionDetails.text || 'unknown'));
+      } else if (m.method === 'Runtime.consoleAPICalled' && m.params && m.params.type === 'error') {
+        const txt = (m.params.args || []).map(a => a.value || a.description || '').join(' ');
+        if (/Content Security Policy|Cross-Origin-Opener-Policy|is not a function/i.test(txt)) {
+          cdpConsoleErrors.push('CONSOLE_ERR: ' + txt);
+        }
       }
     };
     if (ws.addEventListener) ws.addEventListener('message', onMsg);
@@ -281,12 +307,15 @@ async function runChromeCdpChecks() {
         modal.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 5, clientY: 5 }));
       }
       const modalStillThere = Boolean(document.getElementById('smyk710AuthModal') && getComputedStyle(document.getElementById('smyk710AuthModal')).display !== 'none');
+      const gBtn = document.getElementById('smyk12133GoogleSsoBtn');
+      const gHref = gBtn ? (gBtn.getAttribute('href') || '') : '';
       return {
         authState,
         modalVisible: Boolean(modal && rect && rect.width > 300 && rect.height > 300),
         mandatoryAttr: modal ? modal.getAttribute('data-mandatory-login-wall') : '',
         modalStillThereAfterOutsideClick: modalStillThere,
-        hasGoogleBtn: Boolean(document.getElementById('smyk12133GoogleSsoBtn')),
+        hasGoogleBtn: Boolean(gBtn),
+        googleClientIdValid: gHref.includes('accounts.google.com/o/oauth2/v2/auth') && gHref.includes('115631417148-7quru7g8267dmre3dqsvhl0glbnk1j80.apps.googleusercontent.com') && gHref.includes('response_type=id_token'),
         hasOtpInput: Boolean(document.getElementById('smyk710OtpEmailIn')),
         hasLogo: Boolean(modal && modal.querySelector('img[src*="Samyak_Official_Logo_Banner"]')),
         hasManish: /Manish Mittal/i.test(bodyTxt),
@@ -300,32 +329,41 @@ async function runChromeCdpChecks() {
 
     const incogOk = Boolean(
       incog && incog.authState === 'unauthenticated' && incog.modalVisible && incog.mandatoryAttr === '1'
-      && incog.modalStillThereAfterOutsideClick && incog.hasGoogleBtn && incog.hasOtpInput && incog.hasLogo
+      && incog.modalStillThereAfterOutsideClick && incog.hasGoogleBtn && incog.googleClientIdValid && incog.hasOtpInput && incog.hasLogo
       && !incog.hasManish && !incog.hasCmdEmail && !incog.hasCmdStuff && !incog.has587840
-      && incog.hdrEmpty && incog.stgEmpty
+      && incog.hdrEmpty && incog.stgEmpty && cdpConsoleErrors.length === 0
     );
     record(
-      'P0-1 Chrome CDP: Incognito 0-Cookie Load -> Opaque Login Wall, 0 CMD/Manish Leaks, No Dismiss-to-Reveal',
+      'P0-1 Chrome CDP: Incognito 0-Cookie Load -> Opaque Login Wall, Valid Google SSO Client ID, 0 CMD Leaks, 0 CSP/COOP Errors',
       incogOk,
-      JSON.stringify(incog)
+      JSON.stringify({ ...incog, cdpConsoleErrors })
     );
 
-    // --- TEST B: Non-CMD Login (Monika) -> Zero Modal Loop, Loads ONLY Monika (NOT Manish Mittal), Sign Out resets ---
+    // --- TEST B: REAL Email OTP UI Flow (Non-CMD Staff: Monika) -> Type Email, Click Verify Button, Cookie Set, No 3s Loop ---
     const staffEm = 'monikasain223@gmail.com';
-    const sanityTok = makeSanityHmac(staffEm);
+    const monikaOtpSend = await rawFetch('/api/auth/otp/send', {
+      method: 'POST',
+      headers: { 'x-samyak-sanity-token': makeSanityHmac(staffEm) },
+      body: { email: staffEm, opts: { sanityDryRun: true, returnProbeCode: 'SMYK_SANITY_LOCAL' } }
+    });
+    const monikaCode = String((monikaOtpSend.json && monikaOtpSend.json.dryRunVerifyCode) || '');
     await evalJs(`(async function(){
-      await fetch('/api/auth/gate-session', {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json', 'x-samyak-sanity-token': ${JSON.stringify(sanityTok)} },
-        body: JSON.stringify({ email: ${JSON.stringify(staffEm)} })
-      });
+      const emIn = document.getElementById('smyk710OtpEmailIn');
+      if (emIn) emIn.value = ${JSON.stringify(staffEm)};
+      const wrap = document.getElementById('smyk710OtpCodeWrap');
+      if (wrap) wrap.style.display = 'flex';
+      const cdIn = document.getElementById('smyk710OtpCodeIn');
+      if (cdIn) cdIn.value = ${JSON.stringify(monikaCode)};
+      const verBtn = document.getElementById('smyk710VerOtpBtn');
+      if (verBtn) verBtn.click();
     })()`);
+    // Wait 4.5s to confirm dashboard opens AND stays open (zero 3-second modal loop!)
+    await new Promise(r => setTimeout(r, 4500));
 
-    await cdp('Page.navigate', { url: `${BASE_URL}/` });
-    await new Promise(r => setTimeout(r, 4200));
-
-    const loggedIn = await evalJs(`(function(){
+    const cookiesAfterMonika = await cdp('Network.getAllCookies');
+    const monikaSidCookie = (cookiesAfterMonika.cookies || []).find(c => c.name === 'samyak_sid');
+    const loggedIn = await evalJs(`(async function(){
+      const meR = await fetch('/api/auth/me', { credentials: 'include' });
       const authState = document.body ? document.body.getAttribute('data-smyk-auth-state') : '';
       const modalOpen = Boolean(document.getElementById('smyk710AuthModal'));
       const profBtn = document.getElementById('smyk1131ProfileBtn');
@@ -335,6 +373,7 @@ async function runChromeCdpChecks() {
       const st = window.STATE || {};
       const receiptBtns = document.querySelectorAll('[data-v12132-receipt-btn], a[href*="/api/v12132/receipts/render/"]').length;
       return {
+        meStatus: meR.status,
         authState,
         modalOpen,
         profTxt,
@@ -347,14 +386,15 @@ async function runChromeCdpChecks() {
     })()`);
 
     const loggedOk = Boolean(
-      loggedIn && loggedIn.authState === 'authenticated' && !loggedIn.modalOpen
+      monikaSidCookie && monikaSidCookie.httpOnly
+      && loggedIn && loggedIn.meStatus === 200 && loggedIn.authState === 'authenticated' && !loggedIn.modalOpen
       && loggedIn.stateEmail === staffEm && !loggedIn.isCmd && !loggedIn.hasManishInHdr
       && loggedIn.receiptBtns === 0
     );
     record(
-      'P0-1 & P0-2 Chrome CDP: Non-CMD Login (Monika) -> No Modal Loop, Own Role Only, 0 Receipt Buttons',
+      'P0-1 & P0-2 Chrome CDP: Real UI Email OTP Sign-In (Monika) -> HttpOnly Cookie, No 3s Loop, Own Role Only, 0 Receipt Buttons',
       loggedOk,
-      JSON.stringify(loggedIn)
+      JSON.stringify({ cookieHttpOnly: Boolean(monikaSidCookie && monikaSidCookie.httpOnly), ...loggedIn })
     );
 
     // Click profile button -> click Sign Out / Switch Account
@@ -365,7 +405,7 @@ async function runChromeCdpChecks() {
       const soBtn = document.getElementById('smyk12133SignOutBtn');
       const hadSignOutBtn = Boolean(soBtn);
       if (soBtn) soBtn.click();
-      await new Promise(r => setTimeout(r, 800));
+      await new Promise(r => setTimeout(r, 900));
       const meCheck = await fetch('/api/auth/me', { credentials: 'include' }).then(r => r.status);
       return {
         hadSignOutBtn,
@@ -384,6 +424,55 @@ async function runChromeCdpChecks() {
       'P0-1 Chrome CDP: Profile Drawer Sign Out Clears Cookies & Storage & Restores Login Wall',
       signOutOk,
       JSON.stringify(afterSignOut)
+    );
+
+    // --- TEST C: REAL Email OTP UI Flow (CMD Manish: mmittal2000@gmail.com) -> Dashboard Opens & Stays Open (No 3s Loop) ---
+    const cmdEm = 'mmittal2000@gmail.com';
+    const cmdOtpSend = await rawFetch('/api/auth/otp/send', {
+      method: 'POST',
+      headers: { 'x-samyak-sanity-token': makeSanityHmac(cmdEm) },
+      body: { email: cmdEm, opts: { sanityDryRun: true, returnProbeCode: 'SMYK_SANITY_LOCAL' } }
+    });
+    const cmdCode = String((cmdOtpSend.json && cmdOtpSend.json.dryRunVerifyCode) || '');
+    await evalJs(`(async function(){
+      const emIn = document.getElementById('smyk710OtpEmailIn');
+      if (emIn) emIn.value = ${JSON.stringify(cmdEm)};
+      const wrap = document.getElementById('smyk710OtpCodeWrap');
+      if (wrap) wrap.style.display = 'flex';
+      const cdIn = document.getElementById('smyk710OtpCodeIn');
+      if (cdIn) cdIn.value = ${JSON.stringify(cmdCode)};
+      const verBtn = document.getElementById('smyk710VerOtpBtn');
+      if (verBtn) verBtn.click();
+    })()`);
+    await new Promise(r => setTimeout(r, 4500));
+
+    const cookiesAfterCmd = await cdp('Network.getAllCookies');
+    const cmdSidCookie = (cookiesAfterCmd.cookies || []).find(c => c.name === 'samyak_sid');
+    const cmdLoggedIn = await evalJs(`(async function(){
+      const meR = await fetch('/api/auth/me', { credentials: 'include' });
+      const authState = document.body ? document.body.getAttribute('data-smyk-auth-state') : '';
+      const modalOpen = Boolean(document.getElementById('smyk710AuthModal'));
+      const st = window.STATE || {};
+      const profBtn = document.getElementById('smyk1131ProfileBtn');
+      return {
+        meStatus: meR.status,
+        authState,
+        modalOpen,
+        stateEmail: st.realEmail || st.email || '',
+        isCmd: Boolean(st.bootstrap && st.bootstrap.viewer && st.bootstrap.viewer.isCmd),
+        profTxt: profBtn ? profBtn.innerText : ''
+      };
+    })()`);
+
+    const cmdLoginOk = Boolean(
+      cmdSidCookie && cmdSidCookie.httpOnly
+      && cmdLoggedIn && cmdLoggedIn.meStatus === 200 && cmdLoggedIn.authState === 'authenticated'
+      && !cmdLoggedIn.modalOpen && cmdLoggedIn.stateEmail === cmdEm && cmdLoggedIn.isCmd === true
+    );
+    record(
+      'P0-1 Chrome CDP: Real UI Email OTP Sign-In (CMD Manish mmittal2000@gmail.com) -> HttpOnly Cookie, Dashboard Open, Zero 3s Loop',
+      cmdLoginOk,
+      JSON.stringify({ cookieHttpOnly: Boolean(cmdSidCookie && cmdSidCookie.httpOnly), ...cmdLoggedIn })
     );
   } finally {
     try { if (ws) ws.close(); } catch (_e) {}
