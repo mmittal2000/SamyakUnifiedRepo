@@ -595,15 +595,19 @@ function validateSaturdayFormChecksV760({ formType, payload, viewer, existingStu
       warnings.push(cmdHoldWarning);
     }
   }
-  // v7.8.0 CMD Governance: Block new admissions on Closed centers & pause HO Trainer Hiring on Hold / 7.5% centers
+  // v12.1.32 Peaceful-Work 3-Tier Branch Capability Matrix (Active / Hold keep Admissions & Due 100% OPEN; block ONLY confirmed Closed w/o Always_Active_Lock)
+  const v32Peaceful = (() => { try { return require('./samyak_v12132_admin_peaceful_receipt_engine'); } catch (_e) { return null; } })();
   const v780Gov = (() => { try { return require('./samyak_v780_restored_franchise_hr_faculty_lms_engine'); } catch (_e) { return null; } })();
   const targetBr780 = cleanStr(p.branch || (viewer && viewer.allowedBranches && viewer.allowedBranches[0]) || '');
-  if (v780Gov && targetBr780 && !(viewer && viewer.isEffectiveCmd)) {
-    const pol780 = v780Gov.evaluatePartnerCenterPolicyV780(targetBr780);
-    if (formType === 'NEW_ADMISSION' && pol780.admissionsBlocked) {
+  if (targetBr780 && !(viewer && viewer.isEffectiveCmd)) {
+    const pol32 = (v32Peaceful && typeof v32Peaceful.evaluatePeacefulBranchPolicyV12132 === 'function')
+      ? v32Peaceful.evaluatePeacefulBranchPolicyV12132(targetBr780)
+      : null;
+    const pol780 = pol32 || (v780Gov ? v780Gov.evaluatePartnerCenterPolicyV780(targetBr780) : null);
+    if (pol780 && formType === 'NEW_ADMISSION' && pol780.admissionsBlocked && !pol780.alwaysActiveLock) {
       return { ok: false, error: 'This franchise center is marked Closed/Inactive. New admissions are disabled on closed centers.' };
     }
-    if (formType === 'REQUEST_TRAINER' && pol780.hoHiringPaused) {
+    if (pol780 && formType === 'REQUEST_TRAINER' && pol780.hoHiringPaused && !pol780.alwaysActiveLock) {
       return { ok: false, error: `HO Trainer Hiring is paused for ${pol780.branch || targetBr780} (${pol780.status}). Hold & 7.5% Hiring-Opt-Out centers manage local faculty directly or require royalty clearance.` };
     }
   }

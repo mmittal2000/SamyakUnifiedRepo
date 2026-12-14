@@ -143,7 +143,7 @@
       RAZORPAY: '⚡ Razorpay', EOD: '📊 EOD', HELP: '❓ Help', AUTOMATION: '⚙️ Automation',
       VOC: '📣 VoC', ALUMNI: '🎓 Alumni', SEO_CMD: '🌐 SEO', INFRA: '🏢 Infra'
     };
-    const isSub910 = Boolean(bootV910.isSubAdmin);
+    const isSub910 = Boolean(bootV910.isSubAdmin || bootV910.isAdmin || ['monikasain223@gmail.com', 'smilewithmahak@gmail.com', 'smilewithmahk@gmail.com', 'meghnagupta@samyakinfotech.com'].includes(String(bootV910.email || (window.STATE && (window.STATE.previewEmail || window.STATE.email)) || '').trim().toLowerCase()));
     const emLow910 = String(bootV910.email || (window.STATE && (window.STATE.previewEmail || window.STATE.email)) || '').trim().toLowerCase();
     const isPartnerSup910 = !isCmd910 && !isSub910 && ['priyankajoshi.samyak@gmail.com', 'priyanka@samyakinfotech.com', 'pkg70431@gmail.com', 'jpriyanka8561@gmail.com', 'ggoyal75top@gmail.com', 'girish.goyal@samyakinfotech.com'].includes(emLow910);
     const isDevOrKomal910 = ['rathoredev136@gmail.com', 'dev@samyakinfotech.com', 'partner@samyakinfotech.com', 'kanishkakanwar1122@gmail.com', 'komal@samyakinfotech.com', 'komalkumawat96728@gmail.com'].includes(emLow910);
@@ -173,11 +173,12 @@
       if (isCmd910 || isSub910) {
         pills.push({ id: 'FRANCHISE', label: '🏢 Franchise' });
         pills.push({ id: 'PARTNERS', label: '🤝 Partners' });
+        pills.push({ id: 'ADMIN', label: '🛡️ Admin' });
       }
     }
     const curStuSub910 = String((window.STATE && window.STATE.subTab && window.STATE.subTab.STUDENTS) || (window.STATE && window.STATE.studentSubTab) || '').toUpperCase();
     const isFormsActive910 = (activeTab === 'FORMS') || (activeTab === 'STUDENTS' && (curStuSub910 === 'ALL_FORMS' || curStuSub910 === 'FILL_FORMS'));
-    const maxPills910 = (isCmd910 || isSub910) ? 4 : 3;
+    const maxPills910 = (isCmd910 || isSub910) ? 5 : 3;
     const finalPills910 = pills.slice(0, maxPills910);
     const isSheetSunsetTab910 = (activeTab === 'SHEET_SUNSET');
     if (!isFormsActive910 && !isSheetSunsetTab910 && activeTab && activeTab !== 'HOME' && activeTab !== 'FORMS' && !finalPills910.some((p) => p.id === activeTab)) {

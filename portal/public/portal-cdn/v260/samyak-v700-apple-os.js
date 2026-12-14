@@ -1030,13 +1030,14 @@
           } else {
             cleanPills960.push({ id: 'LEADS', label: '🔥 Leads' });
             cleanPills960.push({ id: 'STUDENTS', label: '🎓 Students' });
-            if (isCmd960 || isSub960) {
+            if (isCmd960 || isSub960 || Boolean(viewer && viewer.isAdmin)) {
               cleanPills960.push({ id: 'FRANCHISE', label: '🏢 Franchise' });
               cleanPills960.push({ id: 'PARTNERS', label: '🤝 Partners' });
+              cleanPills960.push({ id: 'ADMIN', label: '🛡️ Admin' });
             }
           }
           const isFormsActive960 = (act960 === 'FORMS') || (act960 === 'STUDENTS' && (STATE.studentSubTab === 'ALL_FORMS' || STATE.studentSubTab === 'FILL_FORMS' || (STATE.subTab && STATE.subTab.STUDENTS === 'ALL_FORMS')));
-          const finalPills960 = cleanPills960.slice(0, (isCmd960 || isSub960) ? 4 : 3);
+          const finalPills960 = cleanPills960.slice(0, (isCmd960 || isSub960 || Boolean(viewer && viewer.isAdmin)) ? 5 : 3);
           const isSheetSunset960 = (act960 === 'SHEET_SUNSET');
           // Dynamic Menu Promotion: swap lowest-priority non-active pill if tight, never leaving generic Menu ▾ as sole active indicator (and NEVER let SHEET_SUNSET replace Partners!)
           if (!isFormsActive960 && !isSheetSunset960 && act960 && act960 !== 'HOME' && act960 !== 'FORMS' && !finalPills960.some(p => p.id === act960)) {
@@ -1659,6 +1660,7 @@
     const canSeeHrMenu = Boolean(!viewer.isPartner && (isAdmin840 || viewer.isHr || viewer.isAccounts || ['rklodi95@gmail.com', 'hr@samyakinfotech.com'].includes(effEmMenu)));
     const items = [
       // v12.1.28: 100% Capability Restoration — 2-Vertical Franchise/Partners Split, Hiring, HR & Pulse, Accounts & Recurring Expenses, Academic QA, Rules, Automation/Sheet-Sunset, Help & CMD MM!
+      { id: 'ADMIN',                  icon: '🛡️', title: 'Unified Admin & Settings Hub', sub: 'All Users, Peaceful-Work Branches, 35+ Rules, Master Data & Parity Logs', color: '#4338CA', show: Boolean(isAdmin840 || viewer.isAdmin) },
       { id: 'FRANCHISE',              icon: '🏢', title: 'Franchise Leads (B2B CRM)', sub: '9,430+ / 19K+ PG-paginated B2B leads, Chat 10777 & 11AM RR', color: '#059669', show: canSeeFranchiseLeadsMenu },
       { id: 'PARTNERS',               icon: '🤝', title: 'Partners Hub (Existing Franchises)', sub: 'Directory (144+), 4-Cat Support, Welcome Kits, MOMs & Royalty', color: '#0D9488', show: canSeePartnersMenu },
       { id: 'HIRING',                 icon: '💼', title: 'Hiring & Ready Bench', sub: 'Recruiter scorecard, candidate archive & open faculty reqs', color: '#9333EA', show: canSeeHiringMenu },
@@ -9023,13 +9025,35 @@ async function renderInfraStage(stage) {
   async function renderAdminStage(stage) {
     const bs = STATE.bootstrap || {};
     const viewer = bs.viewer || {};
-    // v11.3.5 Strict Effective RBAC: blocks Counselor, Faculty, Partner, and View-As Counselor/Partner!
+    const effEmAdm = String(STATE.previewEmail || viewer.email || STATE.email || '').trim().toLowerCase();
+    const isKnownSubAdmin = ['monikasain223@gmail.com', 'smilewithmahak@gmail.com', 'smilewithmahk@gmail.com', 'meghnagupta@samyakinfotech.com', 'meghna@samyakinfotech.com'].includes(effEmAdm);
+    // v12.1.32: Superadmin & ALL Sub-Admin users (CMD, Meghna, Monika) see the Single Unified 5-Tab Admin Hub!
     const isEffCmd = Boolean(viewer.isEffectiveCmd);
-    const isEffSub = Boolean(!isEffCmd && viewer.isSubAdmin && !viewer.isPartner);
+    const isEffSub = Boolean(!isEffCmd && (viewer.isSubAdmin || viewer.isAdmin || isKnownSubAdmin) && !viewer.isPartner);
     const isEffHr = Boolean(!isEffCmd && !isEffSub && viewer.isHrHead && !viewer.isPartner);
     const isEffAcc = Boolean(!isEffCmd && !isEffSub && (viewer.isAccounts || viewer.isAudit) && !viewer.isPartner);
     if (!isEffCmd && !isEffSub && !isEffHr && !isEffAcc) {
       stage.innerHTML = `<div class="card700"><h3 style="margin:0;color:#dc2626;">🔒 Restricted Admin Workspace</h3><p style="font-size:13px;color:var(--text-secondary,#475569);">Only CMD, Sub-Admin, HR, and Accounts may access this role-scoped Admin workspace.</p></div>`;
+      return;
+    }
+    if (isEffCmd || isEffSub) {
+      const reqSub = (STATE.subTab && STATE.subTab.ADMIN) || '';
+      const mountHub = () => {
+        if (typeof window.renderUnifiedAdminHubV12132 === 'function') {
+          window.renderUnifiedAdminHubV12132(stage, viewer, bs, reqSub);
+        }
+      };
+      if (typeof window.renderUnifiedAdminHubV12132 === 'function') {
+        mountHub();
+      } else {
+        stage.innerHTML = `<div class="card700" style="padding:18px;text-align:center;color:#64748b;">Loading Unified Admin &amp; Settings Hub...</div>`;
+        const meta = document.querySelector('meta[name="samyak-lazy-module"][data-module="v12132-cash-forms"]');
+        const src = (meta && meta.getAttribute('content')) || '/portal-cdn/v260/samyak-v12132-cash-ssot-and-3forms.js?v=12132';
+        const s = document.createElement('script');
+        s.src = src;
+        s.onload = mountHub;
+        document.head.appendChild(s);
+      }
       return;
     }
     const defaultSub = (isEffCmd || isEffSub) ? 'USERS_DIRECTORY' : (isEffHr ? 'ACCOUNTABILITY_HR' : 'RULES_AUDIT');
@@ -11351,9 +11375,21 @@ async function renderInfraStage(stage) {
       return window.renderAllFormsStudioV751(container, viewer, bs);
     }
 
-    const rawBranches = (viewer && !viewer.canViewAllBranches && viewer.allowedBranches && viewer.allowedBranches.length)
-      ? viewer.allowedBranches
-      : ((bs && Array.isArray(bs.allBranchesList) && bs.allBranchesList.length) ? bs.allBranchesList : []);
+    let rawBranches = (viewer && !viewer.canViewAllBranches && viewer.allowedBranches && viewer.allowedBranches.length)
+      ? viewer.allowedBranches.slice()
+      : ((bs && Array.isArray(bs.allBranchesList) && bs.allBranchesList.length) ? bs.allBranchesList.slice() : []);
+    // v12.1.32 Peaceful-Work Matrix Pre-Gate: Filter confirmed Closed centers out of New Admission dropdown upfront!
+    if (activeDef.id === 'NEW_ADMISSION' && bs && Array.isArray(bs.allBranchesDetailed)) {
+      const closedLowSet = new Set(
+        bs.allBranchesDetailed
+          .filter(x => x && x.admissionsOpen === false && !x.alwaysActiveLock)
+          .map(x => String(x.branch || '').trim().toLowerCase())
+      );
+      if (closedLowSet.size > 0) {
+        const filteredOpen = rawBranches.filter(b => !closedLowSet.has(String(b || '').trim().toLowerCase()));
+        if (filteredOpen.length > 0) rawBranches = filteredOpen;
+      }
+    }
     const defaultBranch = (typeof window.getUserPrimaryBranchV1052 === 'function')
       ? window.getUserPrimaryBranchV1052(viewer, rawBranches)
       : (rawBranches[0] || '');
@@ -11657,6 +11693,7 @@ async function renderInfraStage(stage) {
 
       submitSucceeded = true;
       STATE.v760.attachments = {};
+      if (typeof window.refreshTopCashPillV12132 === 'function') window.refreshTopCashPillV12132(true);
       const receiptBadgeId = String(r.receiptNo || payload.receiptNo || r.utrOrReceiptNo || '').trim();
       const ledgerTxnShow = String(r.ledger_txn_id || '').trim();
       toast(`✅ ${def.shortLabel} committed — ${receiptBadgeId ? `Receipt #${receiptBadgeId} · ` : ''}${ledgerTxnShow ? `Ledger ${ledgerTxnShow} · ` : ''}Ref ${r.formId}`);
@@ -11674,6 +11711,7 @@ async function renderInfraStage(stage) {
             <div style="font-weight:900;color:#065f46;font-size:14px;">✓ Saved Reference: <code>${esc(r.formId)}</code>${r.ledger_txn_id ? ` · Ledger Txn: <code>${esc(r.ledger_txn_id)}</code>` : ''}${r.serverTsIst ? ` <span style="font-size:11px;font-weight:700;color:#3F3F46;">(${esc(r.serverTsIst)})</span>` : ''}${r.enrolmentId ? ` · Enrolment ID: <code>${esc(r.enrolmentId)}</code>` : ''} ${apprHtml}</div>
             ${u ? `<div style="font-size:12.5px;color:#047857;margin-top:4px;">Student Fee Summary: Total <strong>${inr(u.totalFeeRs)}</strong> · Paid <strong>${inr(u.paidFeeRs)}</strong> · Pending <strong>${inr(u.balanceDueRs)}</strong></div>` : ''}
             <div style="display:flex;gap:8px;margin-top:9px;flex-wrap:wrap;">
+              ${(formId === 'NEW_ADMISSION' || formId === 'DUE_RECEIPT') ? `<button type="button" class="btn700 btn700-emerald" data-v12132-receipt-btn="1" style="padding:6px 12px;font-size:12px;" onclick="window.openOfficialFeeReceiptV12132&&window.openOfficialFeeReceiptV12132({enrolmentId:'${esc(r.enrolmentId || payload.enrolmentId || '')}',studentName:'${esc(payload.studentName || (u && u.studentName) || 'Student')}',branch:'${esc(payload.branch || (u && u.branch) || '')}',course:'${esc(payload.course || (u && u.course) || '')}',paymentMode:'${esc(payload.mode || 'Cash')}',utrOrRef:'${esc(r.receiptNo || payload.utrNo || r.formId || '')}',amountRs:${Number(payload.paidNowRs || 0)},totalFeeRs:${Number((u && u.totalFeeRs) || payload.netTotalFeeRs || payload.paidNowRs || 0)},totalPaidRs:${Number((u && u.paidFeeRs) || payload.paidNowRs || 0)},balanceDueRs:${Number((u && u.balanceDueRs) || 0)},receivedBy:'${esc((viewer && viewer.displayName) || '')}'})">🧾 Official Digital Receipt (PDF + QR)</button>` : ''}
               <button type="button" class="btn700 btn700-blue" style="padding:6px 12px;font-size:12px;" onclick="window.navV700('STUDENTS','SUBMITTED_FORMS')">📋 Submitted Forms</button>
               ${issList.length > 0 && (viewer.isEffectiveCmd || viewer.isSubAdmin || viewer.isAccounts || viewer.isAudit) ? `<button type="button" class="btn700 btn700-amber" style="padding:6px 12px;font-size:12px;" onclick="window.navV700('ACCOUNTS','DEPT_ISSUES_INBOX')">📥 Open Department Approvals</button>` : ''}
               ${formId === 'DATA_FEE_CORRECTION' ? `<button type="button" class="btn700 btn700-violet" style="padding:6px 12px;font-size:12px;" onclick="window.navV700('STUDENTS','CORRECTIONS')">✏️ View Update Requests</button>` : ''}
@@ -20476,13 +20514,14 @@ async function renderInfraStage(stage) {
           <h3 style="margin:0 0 10px;font-size:16.5px;font-weight:900;">🧾 Fee Payment &amp; Receipt History</h3>
           ${(fl.receipts || []).length ? `
             <table class="tbl700 stu-tbl">
-              <thead><tr><th>Receipt Ref</th><th>Date</th><th>Category</th><th>Payment Mode</th><th>Amount Paid</th></tr></thead>
+              <thead><tr><th>Receipt Ref</th><th>Date</th><th>Category</th><th>Payment Mode</th><th>Amount Paid</th><th>Official PDF</th></tr></thead>
               <tbody>${fl.receipts.map(rc => `<tr>
                 <td><code>${esc(rc.receiptNo)}</code></td>
                 <td>${esc(rc.dateIst)}</td>
                 <td>${esc(rc.typeLabel)}</td>
                 <td>${esc(rc.mode)}</td>
                 <td><strong style="color:#059669;">${inr(rc.amountRs)}</strong></td>
+                <td><a class="btn700 btn700-soft" style="padding:3px 9px;font-size:11px;text-decoration:none;" target="_blank" rel="noopener" href="/api/v12132/receipts/render/${encodeURIComponent(rc.receiptNo || ('SMYK-RCPT-2026-' + String(Date.now()).slice(-6)))}?enrolmentId=${encodeURIComponent(s.enrolmentId || '')}&studentName=${encodeURIComponent(s.studentName || '')}&branch=${encodeURIComponent(s.branch || '')}&course=${encodeURIComponent(s.course || '')}&paymentMode=${encodeURIComponent(rc.mode || 'Cash')}&amountRs=${encodeURIComponent(rc.amountRs || 0)}&totalFeeRs=${encodeURIComponent(fl.totalFeeRs || 0)}&totalPaidRs=${encodeURIComponent(fl.totalPaidFeeRs || 0)}&balanceDueRs=${encodeURIComponent(fl.balanceDueRs || 0)}&preview=1">🧾 Receipt</a></td>
               </tr>`).join('')}</tbody>
             </table>
           ` : `<div style="font-size:13px;color:#475569;">Cumulative Verified Fee Paid on Ledger: <strong style="color:#059669;">${inr(fl.totalPaidFeeRs)}</strong> (Admission Date: ${esc(s.admissionDate)}).</div>`}

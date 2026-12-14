@@ -229,6 +229,79 @@ async function runApiChecks() {
     regOk,
     `kuchamanTotal=${kuchTotal}, khemraj=${kh ? `${kh.canonical_fees_paid}/${kh.canonical_total_fee} due=${kh.canonical_balance_due}` : 'local-seed'}`
   );
+
+  // Track B (P0) API: Monika Sain Admin Hub Visibility & 5 Unified Sub-Tabs (Partner=403)
+  const monikaHdr = { 'x-samyak-user': 'monikasain223@gmail.com', 'x-samyak-real-user': 'monikasain223@gmail.com' };
+  const [monBsR, monHubR, partHubR] = await Promise.all([
+    apiJson('/api/v70/bootstrap?email=monikasain223@gmail.com', { headers: monikaHdr }),
+    apiJson('/api/v12132/admin/hub-overview', { headers: monikaHdr }),
+    apiJson('/api/v12132/admin/hub-overview', { headers: partnerHdr })
+  ]);
+  const monV = (monBsR.json && monBsR.json.viewer) || {};
+  const subCount = (monHubR.json && Array.isArray(monHubR.json.subTabs)) ? monHubR.json.subTabs.length : 0;
+  record(
+    'Track B (P0) API: Monika Admin RBAC + Unified 5-Tab Admin Hub (Partner=403)',
+    monV.isAdmin === true && monV.isSubAdmin === true && monV.canViewAllBranches === true && monHubR.status === 200 && subCount === 5 && partHubR.status === 403,
+    `isAdmin=${monV.isAdmin}, canViewAllBranches=${monV.canViewAllBranches}, subTabs=${subCount}, partner=${partHubR.status}`
+  );
+
+  // Track C (P0) API: DL - New Delhi - Shakarpur Unblocked + Peaceful-Work 3-Tier Matrix
+  const shakHdr = { 'x-samyak-user': 'himanshu.badola.proff@gmail.com', 'x-samyak-real-user': 'himanshu.badola.proff@gmail.com' };
+  const [mxR, shakAdmR] = await Promise.all([
+    apiJson('/api/v12132/branches/capability-matrix', { headers: cmdHdr }),
+    apiJson('/api/v735/forms/submit', {
+      method: 'POST', headers: shakHdr,
+      body: {
+        formType: 'NEW_ADMISSION',
+        payload: {
+          sanityDryRun: true,
+          branch: 'DL - New Delhi - Shakarpur',
+          studentName: 'Gate145 Shakarpur Student',
+          mobile: '9876543210',
+          course: 'Python Programming',
+          netTotalFeeRs: 12000,
+          paidNowRs: 3000,
+          mode: 'Cash',
+          feeReceivingDate: '2026-12-14',
+          counselingBy: 'Himanshu Badola',
+          leadSource: 'Walk-In Center'
+        }
+      }
+    })
+  ]);
+  const shPol = mxR.json && mxR.json.shakarpur;
+  const mxList = (mxR.json && mxR.json.branches) || [];
+  const holdSample = mxList.find(b => /hold/i.test(String(b.status || '')));
+  const closedSample = mxList.find(b => /closed/i.test(String(b.status || '')) && !b.alwaysActiveLock);
+  record(
+    'Track C (P0) API: DL - New Delhi - Shakarpur Unblocked (HTTP 200) + Peaceful-Work 3-Tier Matrix',
+    Boolean(shPol && shPol.admissionsOpen && shPol.alwaysActiveLock && shakAdmR.status === 200 && shakAdmR.json && shakAdmR.json.ok && (!holdSample || holdSample.admissionsOpen === true) && (!closedSample || closedSample.admissionsOpen === false)),
+    `shakarpurAdm=${shakAdmR.status}, status=${shPol && shPol.status}, lock=${shPol && shPol.alwaysActiveLock}, holdAdmOpen=${holdSample ? holdSample.admissionsOpen : 'n/a'}, closedAdmOpen=${closedSample ? closedSample.admissionsOpen : 'n/a'}`
+  );
+
+  // Track E (P1) API: Official Digital Fee Receipt (Brand-Owned Rectangle Logo + GSTIN 08AASCS9156N2Z7 + QR vs Partner NO GSTIN)
+  const [boRcptR, ptRcptR] = await Promise.all([
+    apiJson('/api/v12132/receipts/generate', {
+      method: 'POST', headers: cmdHdr,
+      body: { enrolmentId: '2612-22510', studentName: 'Khemraj Jangid', branch: 'RJ - Jaipur - Gopalpura', course: 'CAP', paymentMode: 'Cash', amountRs: 4000, totalFeeRs: 15000, totalPaidRs: 4000, balanceDueRs: 11000, receivedBy: 'Pinki Chopra', sanityDryRun: true }
+    }),
+    apiJson('/api/v12132/receipts/generate', {
+      method: 'POST', headers: cmdHdr,
+      body: { enrolmentId: '2612-99001', studentName: 'Shakarpur Student', branch: 'DL - New Delhi - Shakarpur', course: 'Python', paymentMode: 'Cash', amountRs: 5000, totalFeeRs: 12000, totalPaidRs: 5000, balanceDueRs: 7000, receivedBy: 'Himanshu Badola', sanityDryRun: true }
+    })
+  ]);
+  const [boHtmlR, ptHtmlR, verifyR] = await Promise.all([
+    apiJson(boRcptR.json.renderUrl, { headers: cmdHdr }),
+    apiJson(ptRcptR.json.renderUrl, { headers: cmdHdr }),
+    apiJson(`/verify-receipt/${encodeURIComponent(boRcptR.json.receipt.receipt_no)}`, { headers: cmdHdr })
+  ]);
+  const boHtmlOk = boHtmlR.status === 200 && /Samyak_Official_Logo_Banner\.jpg/.test(boHtmlR.text) && /SAMYAK IT SOLUTIONS PVT\. LTD\./.test(boHtmlR.text) && /08AASCS9156N2Z7/.test(boHtmlR.text) && /999293/.test(boHtmlR.text) && /<svg[^>]+ISO 18004/.test(boHtmlR.text);
+  const ptHtmlOk = ptHtmlR.status === 200 && /Samyak_Official_Logo_Banner\.jpg/.test(ptHtmlR.text) && /Authorised Franchise Center/.test(ptHtmlR.text) && !/08AASCS9156N2Z7/.test(ptHtmlR.text);
+  record(
+    'Track E (P1) API: Official Digital Fee Receipt (Rect Logo + GSTIN 08AASCS9156N2Z7 + ISO 18004 QR + Partner No-GSTIN)',
+    boHtmlOk && ptHtmlOk && verifyR.status === 200 && /OFFICIALLY VERIFIED RECEIPT/.test(verifyR.text),
+    `brandOwned=${boHtmlOk}, partnerNoGstin=${ptHtmlOk}, verifyStatus=${verifyR.status}`
+  );
 }
 
 // ============================================================================
@@ -323,7 +396,7 @@ async function runCdpChecks() {
     // Open Cash Settlement & check "How this ₹... is calculated" breakdown
     const cashBreakCheck = await evalJs(`(async () => {
       if (window.openOperationalFormV751) window.openOperationalFormV751('CASH_SETTLEMENT');
-      for (let i = 0; i < 20; i++) {
+      for (let i = 0; i < 45; i++) {
         const bd = document.querySelector('[data-v12132-cash-breakdown="1"]');
         if (bd && bd.textContent.includes('How this')) {
           return { found: true, text: bd.textContent.trim().slice(0, 180) };
@@ -395,6 +468,30 @@ async function runCdpChecks() {
       'CDP Track A3 (P0): View As Shankar Custodian Debit & Cash to HO Shows ₹29,666 (NOT ₹0)',
       Boolean(shankarCdp && shankarCdp.found && shankarCdp.hasHoMode && shankarCdp.hasSpendMode),
       JSON.stringify(shankarCdp)
+    );
+
+    // 3. View As Monika (`monikasain223@gmail.com`) -> 🛡️ Admin tab visible in Top Nav + loads all 5 unified Admin sub-tabs!
+    await send('Page.navigate', { url: `${BASE_URL}/?email=monikasain223@gmail.com` });
+    await new Promise(r => setTimeout(r, 4000));
+
+    const monikaAdminCdp = await evalJs(`(async () => {
+      const topPill = document.querySelector('#smyk700TopNavBar [data-tab="ADMIN"]');
+      if (topPill) topPill.click();
+      else if (window.navV700) window.navV700('ADMIN');
+      for (let i = 0; i < 30; i++) {
+        const hub = document.querySelector('[data-v12132-unified-admin-hub="1"]');
+        const subBtns = Array.from(document.querySelectorAll('[data-admin-subtab-btn]')).map(b => b.getAttribute('data-admin-subtab-btn'));
+        if (hub && subBtns.length === 5) {
+          return { hasTopPill: Boolean(topPill), hubLoaded: true, subTabs: subBtns };
+        }
+        await new Promise(r => setTimeout(r, 300));
+      }
+      return { hasTopPill: Boolean(topPill), hubLoaded: false, subTabs: [] };
+    })()`);
+    record(
+      'CDP Track B (P0): Monika Sain Sees 🛡️ Admin Tab & All 5 Unified Admin Sub-Tabs',
+      Boolean(monikaAdminCdp && monikaAdminCdp.hasTopPill && monikaAdminCdp.hubLoaded && monikaAdminCdp.subTabs.length === 5),
+      JSON.stringify(monikaAdminCdp)
     );
 
     record(

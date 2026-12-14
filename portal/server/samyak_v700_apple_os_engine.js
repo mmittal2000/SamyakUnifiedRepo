@@ -1004,7 +1004,10 @@ const CLOSED_PARTNER_XFER_BRANCHES_V835 = (function buildClosedPartnerSetV835() 
     const pm = (v780Seed && v780Seed.franchiseAndPartners && v780Seed.franchiseAndPartners.partnerMaster) || [];
     pm.forEach(r => {
       const br = cleanStr(r['System Branch Code']);
+      const brNm = cleanStr(r['Branch Name'] || '');
       const st = cleanLow(r['Current Status'] || '');
+      // Skip legacy Closed Laxmi Nagar row that collided with active DL - New Delhi - Shakarpur
+      if (/shakarpur/i.test(br) && /laxmi/i.test(brNm)) return;
       if (br && (r.simBillingStopped || st === 'closed' || st.includes('terminat'))) {
         s.add(humanizeBranchV734(br));
       }
@@ -1049,10 +1052,22 @@ function lookupLiveBranchStatusOverrideV999(branchName) {
 
 function isClosedXferBranchV835(branchName) {
   if (/vaishali\s*nagar/i.test(String(branchName || '')) && (/jaipur|^rj/i.test(String(branchName || '')) || !/ajmer|alwar|delhi|indore/i.test(String(branchName || '')))) return false;
+  if (/shakar?pur/i.test(String(branchName || ''))) return false;
   const raw = cleanStr(branchName);
   if (!raw) return false;
+  try {
+    const v32Adm = require('./samyak_v12132_admin_peaceful_receipt_engine');
+    if (v32Adm && typeof v32Adm.evaluatePeacefulBranchPolicyV12132 === 'function') {
+      const pol32 = v32Adm.evaluatePeacefulBranchPolicyV12132(raw);
+      if (pol32 && pol32.found) {
+        if (pol32.alwaysActiveLock || pol32.admissionsOpen) return false;
+        return Boolean(pol32.admissionsBlocked);
+      }
+    }
+  } catch (_e32) {}
   const ov = lookupLiveBranchStatusOverrideV999(raw);
   if (ov && typeof ov === 'object') {
+    if (ov.alwaysActiveSupportLocked || cleanLow(ov.Always_Active_Lock) === 'yes') return false;
     const stLow = cleanLow(ov['Current Status'] || ov.status || '');
     return Boolean(ov.simBillingStopped || stLow === 'closed' || stLow.includes('closed') || stLow.includes('terminat'));
   }
