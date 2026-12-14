@@ -462,7 +462,7 @@ function classifyDirectPortalActionV12121(rawText, flags) {
       tool: 'navigate_tab',
       args: { tab: 'TASKS', subTab: 'DEFAULT', label: 'Tasks & Actions' },
       intent: 'DIRECT_NAVIGATE_TAB',
-      reply: 'Radhe Radhe! Aapke Tasks & Actions khol diye hain!'
+      reply: 'Aapke Tasks & Actions khol diye hain!'
     };
   }
   if (/\b(home|dashboard|pulse)\b/i.test(low) && /\b(khol|dikha|open|show|go\s*to|le\s*chal|tab)\b/i.test(low)) {
@@ -1064,7 +1064,7 @@ function attachKanhaLiveWebSocketV12121(httpServer, deps = {}) {
         });
         sendClient({
           event: 'agent_transcript',
-          text: applyFullKanhaPrivacyFirewallV12121('Radhe Radhe! ' + (kpiRes.summary || 'Live status check complete!'), flags),
+          text: applyFullKanhaPrivacyFirewallV12121(kpiRes.summary || 'Live status check complete!', flags),
           latencyMs: Date.now() - t0
         });
         sendClient({ event: 'turn_complete' });

@@ -504,47 +504,98 @@
     var host = typeof hostElOrId === 'string' ? document.getElementById(hostElOrId) : hostElOrId;
     if (!host) return;
     var monthYm = '2026-12';
+    var branchFilter = '';
+    var categoryFilter = '';
+    var statusFilter = '';
+    var showAddModal = false;
     var toast = '';
 
     async function load() {
       host.innerHTML = '<div class="smyk12128-wrap">Loading Brand-Owned Recurring Expenses Matrix...</div>';
-      var d = await fetchJsonWithTimeoutV12128('/api/v12128/accounts/recurring-expenses?month=' + encodeURIComponent(monthYm), {}, 10000);
+      var qs = 'month=' + encodeURIComponent(monthYm) +
+        (branchFilter ? '&branch=' + encodeURIComponent(branchFilter) : '') +
+        (categoryFilter ? '&category=' + encodeURIComponent(categoryFilter) : '') +
+        (statusFilter ? '&status=' + encodeURIComponent(statusFilter) : '');
+      var d = await fetchJsonWithTimeoutV12128('/api/v12128/accounts/recurring-expenses?' + qs, {}, 10000);
       if (!d || !d.ok) {
         host.innerHTML = '<div class="smyk12128-wrap" style="color:#991b1b;font-weight:800;">🔒 ' + esc((d && d.error) || 'Access restricted') + '</div>';
         return;
       }
       var t = d.totals || {};
       var items = d.items || [];
+      var canEditBaseline = d.canEditBaseline !== false;
+      var branchOpts = (d.allowedBranches || []).map(function (b) { return '<option value="' + esc(b) + '"' + (branchFilter === b ? ' selected' : '') + '>' + esc(b) + '</option>'; }).join('');
+      var catOpts = (d.categories || []).map(function (c) { return '<option value="' + esc(c) + '"' + (categoryFilter === c ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('');
       host.innerHTML =
         '<div class="smyk12128-wrap" data-v12128-recurring-expenses="1">' +
           '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:8px;">' +
             '<div><div style="font-size:17px;font-weight:900;color:#1e3a8a;">💸 Brand-Owned Regular / Recurring Expenses (Branch × Month Matrix)</div>' +
-            '<div style="font-size:12px;color:#475569;">Strictly Brand-Owned + FOCO + Corporate Office (<strong>0 Franchise/Partner branches</strong>) · Zero Double-Entry (PG SSOT → Async Outbox → 2026 Fees!Exp)</div></div>' +
-            '<select id="smyk12128RexpMo" class="smyk12128-in"><option value="2026-12"' + (monthYm === '2026-12' ? ' selected' : '') + '>Dec-2026</option><option value="2026-11"' + (monthYm === '2026-11' ? ' selected' : '') + '>Nov-2026</option></select>' +
+            '<div style="font-size:12px;color:#475569;">Strictly Brand-Owned + FOCO + Corporate Office (<strong>0 Franchise/Partner branches</strong>)' + (d.scopedToOwnBranchOnly ? ' · <strong>Scoped to Your Assigned Branch</strong>' : '') + ' · 1-Click Mark Paid links directly to Expense Ledger</div></div>' +
+            '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">' +
+              '<select id="smyk12128RexpMo" class="smyk12128-in"><option value="2026-12"' + (monthYm === '2026-12' ? ' selected' : '') + '>Dec-2026</option><option value="2026-11"' + (monthYm === '2026-11' ? ' selected' : '') + '>Nov-2026</option><option value="2027-01"' + (monthYm === '2027-01' ? ' selected' : '') + '>Jan-2027</option></select>' +
+              '<select id="smyk12128RexpFBr" class="smyk12128-in"><option value="">All Branches</option>' + branchOpts + '</select>' +
+              '<select id="smyk12128RexpFCat" class="smyk12128-in"><option value="">All Categories</option>' + catOpts + '</select>' +
+              '<select id="smyk12128RexpFSt" class="smyk12128-in"><option value="">All Status</option><option value="Paid"' + (statusFilter === 'Paid' ? ' selected' : '') + '>Paid</option><option value="Pending"' + (statusFilter === 'Pending' ? ' selected' : '') + '>Pending</option><option value="Overdue"' + (statusFilter === 'Overdue' ? ' selected' : '') + '>Overdue</option></select>' +
+              '<button type="button" class="smyk12128-btn primary" id="smyk12128RexpOpenAdd">＋ Add / Record Bill</button>' +
+            '</div>' +
           '</div>' +
           (toast ? '<div style="margin:6px 0;padding:8px 10px;border-radius:9px;background:#ecfdf5;border:1px solid #6ee7b7;font-size:12px;font-weight:800;">' + esc(toast) + '</div>' : '') +
           '<div class="smyk12128-kpis">' +
-            '<div class="smyk12128-kpi"><div class="lbl">Agreed Baseline</div><div class="val">' + inr(t.agreedRs) + '</div></div>' +
+            '<div class="smyk12128-kpi"><div class="lbl">Budget / Baseline</div><div class="val">' + inr(t.agreedRs) + '</div></div>' +
             '<div class="smyk12128-kpi"><div class="lbl">Actual Paid</div><div class="val" style="color:#059669;">' + inr(t.paidRs) + '</div></div>' +
             '<div class="smyk12128-kpi"><div class="lbl">&gt;20% Utility Spikes</div><div class="val" style="color:#dc2626;">' + Number(t.spikeAlertsCount || 0) + '</div></div>' +
-            '<div class="smyk12128-kpi"><div class="lbl">Overdue Alerts</div><div class="val" style="color:#d97706;">' + Number(t.overdueAlertsCount || 0) + '</div></div>' +
+            '<div class="smyk12128-kpi"><div class="lbl">Pending / Overdue</div><div class="val" style="color:#d97706;">' + Number(t.unpaidCount || 0) + ' <span style="font-size:11px;color:#dc2626;">(' + Number(t.overdueAlertsCount || 0) + ' overdue)</span></div></div>' +
           '</div>' +
-          '<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:10px;margin-bottom:12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;align-items:center;">' +
-            '<select id="smyk12128RexpBr" class="smyk12128-in">' + (d.allowedBranches || []).map(function (b) { return '<option value="' + esc(b) + '">' + esc(b) + '</option>'; }).join('') + '</select>' +
-            '<select id="smyk12128RexpCat" class="smyk12128-in">' + (d.categories || []).map(function (c) { return '<option value="' + esc(c) + '">' + esc(c) + '</option>'; }).join('') + '</select>' +
-            '<input id="smyk12128RexpAgr" type="number" class="smyk12128-in" placeholder="Agreed ₹" value="18000">' +
-            '<input id="smyk12128RexpPaid" type="number" class="smyk12128-in" placeholder="Actual Paid ₹" value="18000">' +
-            '<input id="smyk12128RexpUtr" class="smyk12128-in" placeholder="UTR / Ref">' +
-            '<button type="button" class="smyk12128-btn primary" id="smyk12128RexpSave">💾 Save &amp; Mirror to Exp</button>' +
-          '</div>' +
-          '<div style="overflow:auto;"><table class="smyk12128-tbl"><thead><tr><th>Brand-Owned Branch</th><th>Category</th><th>Agreed</th><th>Actual Paid</th><th>Variance</th><th>Due / Status</th><th>Alerts &amp; Mode</th></tr></thead><tbody>' +
-          items.map(function (r) {
-            var stCls = r.status === 'Paid' ? 'ok' : (r.overdueAlert ? 'bad' : 'warn');
-            return '<tr><td><strong>' + esc(r.branch) + '</strong></td><td>' + esc(r.category) + '</td><td>' + inr(r.agreedAmountRs) + '</td><td style="font-weight:800;">' + inr(r.actualPaidRs) + '</td><td>' + (r.varianceRs ? ((r.varianceRs > 0 ? '+' : '') + inr(r.varianceRs) + ' (' + r.variancePct + '%)') : '₹0') + '</td><td>' + esc(r.dueDate) + ' <span class="smyk12128-pill ' + stCls + '">' + esc(r.status) + '</span></td><td>' + (r.utilitySpikeAlert ? '<span class="smyk12128-pill bad">⚡ &gt;20% Spike</span> ' : '') + (r.overdueAlert ? '<span class="smyk12128-pill bad">🚨 Overdue</span> ' : '') + esc(r.paymentMode || '') + '</td></tr>';
-          }).join('') + '</tbody></table></div>' +
+          (showAddModal ? (
+            '<div id="smyk12128RexpAddCard" style="background:#f8fafc;border:1.5px solid #93c5fd;border-radius:12px;padding:12px;margin-bottom:12px;">' +
+              '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">' +
+                '<div style="font-weight:900;font-size:13px;color:#1e3a8a;">＋ Add / Record Recurring Branch Expense (' + esc(monthYm) + ')</div>' +
+                '<button type="button" class="smyk12128-btn" id="smyk12128RexpCloseAdd">✕ Close</button>' +
+              '</div>' +
+              '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;align-items:center;">' +
+                '<select id="smyk12128RexpBr" class="smyk12128-in">' + (d.allowedBranches || []).map(function (b) { return '<option value="' + esc(b) + '">' + esc(b) + '</option>'; }).join('') + '</select>' +
+                '<select id="smyk12128RexpCat" class="smyk12128-in">' + (d.categories || []).map(function (c) { return '<option value="' + esc(c) + '">' + esc(c) + '</option>'; }).join('') + '</select>' +
+                '<input id="smyk12128RexpAgr" type="number" class="smyk12128-in" placeholder="Budget / Agreed ₹" value="18000"' + (canEditBaseline ? '' : ' readonly title="Baseline rent locked to CMD/Admin"') + '>' +
+                '<input id="smyk12128RexpPaid" type="number" class="smyk12128-in" placeholder="Actual Paid ₹ (0 if Pending)" value="0">' +
+                '<input id="smyk12128RexpDue" type="date" class="smyk12128-in" value="2026-12-15">' +
+                '<input id="smyk12128RexpUtr" class="smyk12128-in" placeholder="UTR / Ref (optional)">' +
+                '<button type="button" class="smyk12128-btn primary" id="smyk12128RexpSave">💾 Save Expense Row</button>' +
+              '</div>' +
+            '</div>'
+          ) : '') +
+          '<div style="overflow:auto;"><table class="smyk12128-tbl"><thead><tr><th>Brand-Owned Branch</th><th>Category</th><th>Budget / Agreed</th><th>Actual Paid</th><th>Variance</th><th>Due / Status</th><th>Alerts &amp; Mode</th><th>Action</th></tr></thead><tbody>' +
+          (items.length ? items.map(function (r) {
+            var stCls = r.status === 'Paid' ? 'ok' : (r.overdueAlert || r.status === 'Overdue' ? 'bad' : 'warn');
+            var isPaid = r.status === 'Paid';
+            return '<tr>' +
+              '<td><strong>' + esc(r.branch) + '</strong></td>' +
+              '<td>' + esc(r.categoryCanonical || r.category) + (r.categoryCanonical && r.categoryCanonical !== r.category ? ' <span style="font-size:10px;color:#64748b;">(' + esc(r.category) + ')</span>' : '') + '</td>' +
+              '<td>' + inr(r.agreedAmountRs) + '</td>' +
+              '<td style="font-weight:800;">' + inr(r.actualPaidRs) + '</td>' +
+              '<td>' + (r.varianceRs ? ((r.varianceRs > 0 ? '+' : '') + inr(r.varianceRs) + ' (' + r.variancePct + '%)') : '₹0') + '</td>' +
+              '<td>' + esc(r.dueDate) + ' <span class="smyk12128-pill ' + stCls + '">' + esc(r.status) + '</span></td>' +
+              '<td>' + (r.utilitySpikeAlert ? '<span class="smyk12128-pill bad">⚡ &gt;20% Spike</span> ' : '') + (r.overdueAlert ? '<span class="smyk12128-pill bad">🚨 Overdue</span> ' : '') + esc(r.paymentMode || '') + '</td>' +
+              '<td style="white-space:nowrap;">' +
+                (isPaid
+                  ? '<span class="smyk12128-pill ok">✓ Settled</span>'
+                  : '<button type="button" class="smyk12128-btn primary smyk12128-mark-paid-btn" data-exp-id="' + esc(r.expId) + '" data-default-amt="' + Number(r.agreedAmountRs || 0) + '">✓ Mark Paid</button>') +
+              '</td>' +
+            '</tr>';
+          }).join('') : '<tr><td colspan="8" style="text-align:center;color:#64748b;padding:18px;">No recurring bills matched these filters. Click "+ Add / Record Bill" to add one.</td></tr>') +
+          '</tbody></table></div>' +
         '</div>';
       var moSel = host.querySelector('#smyk12128RexpMo');
       if (moSel) moSel.onchange = function () { monthYm = moSel.value; load(); };
+      var brSel = host.querySelector('#smyk12128RexpFBr');
+      if (brSel) brSel.onchange = function () { branchFilter = brSel.value; load(); };
+      var catSel = host.querySelector('#smyk12128RexpFCat');
+      if (catSel) catSel.onchange = function () { categoryFilter = catSel.value; load(); };
+      var stSel = host.querySelector('#smyk12128RexpFSt');
+      if (stSel) stSel.onchange = function () { statusFilter = stSel.value; load(); };
+      var addBtn = host.querySelector('#smyk12128RexpOpenAdd');
+      if (addBtn) addBtn.onclick = function () { showAddModal = !showAddModal; load(); };
+      var closeAddBtn = host.querySelector('#smyk12128RexpCloseAdd');
+      if (closeAddBtn) closeAddBtn.onclick = function () { showAddModal = false; load(); };
       var svBtn = host.querySelector('#smyk12128RexpSave');
       if (svBtn) svBtn.onclick = async function () {
         var r = await fetchJsonWithTimeoutV12128('/api/v12128/accounts/recurring-expenses', {
@@ -555,13 +606,35 @@
             category: (host.querySelector('#smyk12128RexpCat') || {}).value,
             agreedAmountRs: Number((host.querySelector('#smyk12128RexpAgr') || {}).value || 0),
             actualPaidRs: Number((host.querySelector('#smyk12128RexpPaid') || {}).value || 0),
+            dueDate: (host.querySelector('#smyk12128RexpDue') || {}).value || undefined,
             utrNo: (host.querySelector('#smyk12128RexpUtr') || {}).value || '',
-            paymentMode: 'Bank Transfer'
+            paymentMode: Number((host.querySelector('#smyk12128RexpPaid') || {}).value || 0) > 0 ? 'Bank Transfer' : ''
           })
         }, 10000);
-        toast = r.ok ? '✅ Saved to PostgreSQL SSOT & queued one-way mirror to 2026 Fees!Exp!' : (r.error || 'Error');
+        if (r && r.ok) showAddModal = false;
+        toast = r && r.ok ? '✅ Saved to PostgreSQL SSOT & queued one-way mirror to 2026 Fees!Exp!' : ((r && r.error) || 'Error');
         load();
       };
+      host.querySelectorAll('.smyk12128-mark-paid-btn').forEach(function (btn) {
+        btn.onclick = async function () {
+          var id = btn.getAttribute('data-exp-id');
+          var defAmt = Number(btn.getAttribute('data-default-amt') || 0);
+          var amtRaw = window.prompt('Confirm Actual Paid amount (₹) to mark Paid & post linked Expense:', String(defAmt || ''));
+          if (amtRaw === null) return;
+          var paidVal = Number(amtRaw || defAmt || 0);
+          var utr = window.prompt('UTR / Payment Reference (optional):', '') || '';
+          btn.disabled = true;
+          btn.textContent = 'Saving...';
+          var res = await fetchJsonWithTimeoutV12128('/api/v12128/accounts/recurring-expenses/' + encodeURIComponent(id) + '/mark-paid', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ actualPaidRs: paidVal, utrNo: utr, paymentMode: utr ? 'Bank Transfer / UPI' : 'Cash / Transfer' })
+          }, 10000);
+          toast = res && res.ok
+            ? '✅ Marked Paid & linked Expense ' + (res.linkedExpenseFormId || '') + ' recorded!'
+            : ((res && res.error) || 'Could not mark Paid');
+          load();
+        };
+      });
     }
     await load();
   };

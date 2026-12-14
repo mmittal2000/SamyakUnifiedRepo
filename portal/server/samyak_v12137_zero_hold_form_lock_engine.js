@@ -250,16 +250,23 @@ async function escalateUnresolvableFormV12137(pool, info = {}) {
     'The entry is NOT hidden: it stays visible in Submitted Forms and retries automatically once corrected.'
   ].join('\n');
   let sent = false;
-  let gateway = '';
-  const rpcFn = typeof global.__SAMYAK_UPSTREAM_GAS_RPC === 'function' ? global.__SAMYAK_UPSTREAM_GAS_RPC : null;
-  if (rpcFn && process.env.DISABLE_EXTERNAL_GAS_SYNC !== '1') {
+  let gateway = 'pg-ticket-fallback';
+  if (process.env.DISABLE_EXTERNAL_GAS_SYNC !== '1') {
     try {
-      const r = await Promise.race([
-        rpcFn('reconcileBatchPortalFormsV282', ['SMYK_RECON_BRIDGE_2026_V282', { __adminSubRpcV324: 'sendFormEscalationAlertV12137', args: ['SMYK_RECON_BRIDGE_2026_V282', { to: recips.join(','), subject, body }] }]),
-        new Promise((_, rej) => setTimeout(() => rej(new Error('ESC_MAIL_TIMEOUT')), 30000))
-      ]);
-      sent = Boolean(r && (r.sent || (r.result && r.result.sent)));
-      gateway = cleanStr((r && (r.gateway || (r.result && r.result.gateway))) || '');
+      const directGoogleMail = require('./samyak_v12138_direct_google_mail_helper');
+      const r = await directGoogleMail.sendEscalationAlertDirectV12138(pool, {
+        recipients: recips,
+        to: recips.join(','),
+        subject,
+        body,
+        formId,
+        branch: info.branch,
+        amountRs: amt,
+        reason: info.reason,
+        submitterEmail: info.submitterEmail
+      });
+      sent = Boolean(r && r.sent);
+      gateway = cleanStr((r && r.gateway) || 'pg-ticket-fallback');
     } catch (_e) {}
   }
   if (pool) {

@@ -1162,10 +1162,8 @@
             }).catch(() => {});
           }
           return `
-            <span id="smyk12130PayOnlineWrap" data-v12130-pay-online="1" style="display:${rzpCfg.razorpay_pay_enabled !== false ? 'inline-flex' : 'none'};align-items:center;gap:2px;background:linear-gradient(135deg,#0f766e,#0d9488);border-radius:999px;padding:2px 4px 2px 8px;color:#fff;font-size:11.5px;font-weight:800;white-space:nowrap;">
+            <span id="smyk12130PayOnlineWrap" data-v12130-pay-online="1" style="display:${rzpCfg.razorpay_pay_enabled !== false ? 'inline-flex' : 'none'};align-items:center;gap:4px;background:linear-gradient(135deg,#0f766e,#0d9488);border-radius:999px;padding:3px 10px;color:#fff;font-size:11.5px;font-weight:800;white-space:nowrap;">
               <a id="smyk12130PayOnlineBtn" href="${esc(rzpCfg.razorpay_pay_url || 'https://rzp.io/l/Samyak')}" target="_blank" rel="noopener noreferrer" onclick="if(window.openPayCheckoutV12137){event.preventDefault();window.openPayCheckoutV12137(event);}" style="color:#fff;text-decoration:none;display:inline-flex;align-items:center;gap:4px;" title="Samyak IT Solutions Pvt Ltd — Pay via Razorpay (or Other Mode)"><span>💳</span><span class="smyk12130-pay-lbl">${esc((rzpCfg.razorpay_pay_label && rzpCfg.razorpay_pay_label !== 'Pay Online') ? rzpCfg.razorpay_pay_label : 'Pay')}</span></a>
-              <button type="button" id="smyk12130PayCopyBtn" onclick="window.copyRazorpayPayLinkV12130(event)" title="Copy Razorpay Link for WhatsApp" aria-label="Copy Razorpay Link" style="background:rgba(255,255,255,0.2);border:none;color:#fff;border-radius:999px;padding:2px 5px;cursor:pointer;font-size:10.5px;">📋</button>
-              ${canEditRzp ? `<button type="button" id="smyk12130PayEditBtn" onclick="window.editRazorpayPayConfigV12130(event)" title="Edit Pvt Ltd Razorpay Link (CMD &amp; Accounts Only)" aria-label="Edit Razorpay Link" style="background:rgba(255,255,255,0.2);border:none;color:#fff;border-radius:999px;padding:2px 5px;cursor:pointer;font-size:10.5px;">⚙️</button>` : ''}
             </span>
             ${!viewer.isPartner ? `<button type="button" id="smyk12132TopCashPill" data-v12132-top-cash-pill="1" data-cash-rs="${window.__SMYK_CASH_SSOT_V12132 ? Math.round(Number(window.__SMYK_CASH_SSOT_V12132.topPillCashInHandRs || 0)) : ''}" data-cash-epoch="${window.__SMYK_CASH_SSOT_V12132 ? String(window.__SMYK_CASH_SSOT_V12132.cashLedgerEpoch || 1) : ''}" class="smyk910-hdr-util-pill" style="display:inline-flex;align-items:center;gap:4px;background:linear-gradient(135deg,#065f46,#059669);color:#fff;border:none;border-radius:999px;padding:4px 9px;font-size:11.5px;font-weight:900;cursor:pointer;white-space:nowrap;" onclick="if(window.openOperationalFormV751)window.openOperationalFormV751('CASH_SETTLEMENT');" title="Live Branch Cash-in-Hand (Canonical ₹0-Drift SSOT)"><span>💵</span><span class="smyk12132-cash-amt">${window.__SMYK_CASH_SSOT_V12132 ? ('₹' + Math.round(Number(window.__SMYK_CASH_SSOT_V12132.topPillCashInHandRs || 0)).toLocaleString('en-IN')) : '₹...'}</span></button>` : ''}
             ${showRakeshVidBtn ? `<button type="button" id="smyk12127RakeshVideoGuideBtn" class="smyk910-hdr-util-pill" style="background:linear-gradient(135deg,#059669,#0f766e);color:#fff;border:none;font-weight:800;padding:5px 10px;border-radius:999px;cursor:pointer;" onclick="window.launchRakeshPulseVideoGuideV12127(event)" title="Samyak Pulse HRMS &amp; Staff Attendance — 6-Chapter Hinglish Video Guide (Click-Only Audio)"><span>🎬</span><span>HR &amp; Pulse Video Guide</span></button>` : ''}
@@ -1213,6 +1211,9 @@
     if (document.body) {
       const isUnrestrictedCmd = Boolean(isRealCmdV1133() && !STATE.previewEmail && !STATE.viewAsRole);
       document.body.setAttribute('data-smyk-role-guard', isUnrestrictedCmd ? 'cmd-unrestricted' : 'non-cmd');
+    }
+    if (window.SamyakShellV2 && typeof window.SamyakShellV2.syncAll === 'function') {
+      try { window.SamyakShellV2.syncAll(); } catch (_eSv2) {}
     }
   }
 
@@ -1665,7 +1666,8 @@
     const canSeeFranchiseLeadsMenu = Boolean(!viewer.isPartner && !isPartnerSupMenu && (isAdmin840 || viewer.isFranchiseTeam || viewer.isFranchiseTeamMember));
     const canSeePartnersMenu = Boolean(isAdmin840 || isPartnerSupMenu || isDevOrKomalMenu || viewer.isPartner || viewer.isAccounts);
     const canSeeHiringMenu = Boolean(!viewer.isPartner && (isAdmin840 || viewer.isHiringTeam || viewer.isHr || hasMenuMod('HIRING')));
-    const canSeeRecurringExpMenu = Boolean(!viewer.isPartner && (isAdmin840 || viewer.isAccounts || viewer.isAudit));
+    const isBoBmMenu = Boolean(!viewer.isPartner && /\b(branch[\s_-]*manager|branch[\s_-]*head|cent(?:er|re)[\s_-]*head|hub[\s_-]*head)\b/i.test(String(viewer.role || '') + ' ' + (Array.isArray(viewer.rolesArray) ? viewer.rolesArray.join(' ') : '')) && Array.isArray(viewer.allowedBranches) && viewer.allowedBranches.length > 0);
+    const canSeeRecurringExpMenu = Boolean(!viewer.isPartner && (isAdmin840 || viewer.isAccounts || viewer.isAudit || isBoBmMenu));
     const canSeeHrMenu = Boolean(!viewer.isPartner && (isAdmin840 || viewer.isHr || viewer.isAccounts || ['rklodi95@gmail.com', 'hr@samyakinfotech.com'].includes(effEmMenu)));
     const items = [
       // v12.1.28: 100% Capability Restoration — 2-Vertical Franchise/Partners Split, Hiring, HR & Pulse, Accounts & Recurring Expenses, Academic QA, Rules, Automation/Sheet-Sunset, Help & CMD MM!
@@ -3111,14 +3113,16 @@ function renderMineActionBannerV733() {
     }));
     const roleFirstStudentsPriority = viewer.isPartner
       ? ['DIRECTORY', 'FEES', 'ATTENDANCE_QA', 'CERTIFICATES']
-      : ['DIRECTORY', 'CASH_HISAB', 'ATTENDANCE_QA', 'CERTIFICATES'];
+      : (viewer.isDueTeam
+        ? ['DUE_DESK', 'DIRECTORY', 'CASH_HISAB', 'COUNSELOR_DESK', 'ATTENDANCE_QA', 'CERTIFICATES']
+        : ['DIRECTORY', 'COUNSELOR_DESK', 'DUE_DESK', 'CASH_HISAB', 'ATTENDANCE_QA', 'CERTIFICATES']);
     const trayHtml = `
       ${window.renderRoleSmartSubtabTrayV835({
         trayKey: 'STUDENTS',
         tabs: stuTabsPrepared,
         activeId: sub,
         priorityIds: roleFirstStudentsPriority,
-        maxVisible: 4,
+        maxVisible: viewer.isPartner ? 4 : 6,
         extraClass: 'smyk733-slim-tray',
         onSelectExprFn: (id) => `window.navV700('STUDENTS', '${id}')`,
         onSelectRuntimeFn: (id) => window.navV700('STUDENTS', id)
@@ -3471,7 +3475,7 @@ function renderMineActionBannerV733() {
                     <td><strong>${esc(s.branch)}</strong>${s.isXferClosedBranch ? `<div><span class="smyk835-xfer-pill">⇄ X-FER · Closed Branch</span></div>` : `<div>${starBadge(s.branchRating)}</div>`}</td>
                     <td><strong>${esc(s.course)}</strong><div style="font-size:11.5px;color:#64748b;">${esc(s.batchSlot)} · Trainer: ${esc(s.faculty)}</div><div style="margin-top:3px;font-size:10.8px;">${s.standardCourseDays ? `<span style="background:#f1f5f9;color:#475569;padding:1px 6px;border-radius:5px;font-weight:700;">${s.daysSinceJoining || 1}d / ${s.standardCourseDays}d</span>` : ''}${s.extraDaysAttended > 0 ? ` <span style="background:#fef3c7;color:#b45309;border:1px solid #fcd34d;padding:1px 7px;border-radius:5px;font-weight:900;" title="Attending +${s.extraDaysAttended} extra days beyond standard duration">+${s.extraDaysAttended} Extra Days</span>` : ''}</div></td>
                     <td><strong style="color:#059669;">${inr(s.paidFeeRs)}</strong> / ${inr(s.totalFeeRs)}</td>
-                    <td style="font-weight:900;color:${s.balanceDueRs > 0 ? '#d97706' : '#059669'};">${s.balanceDueRs > 0 ? inr(s.balanceDueRs) : '✓ ₹0 Due'}</td>
+                    <td style="font-weight:900;color:${s.balanceDueRs > 0 ? '#d97706' : '#059669'};">${s.balanceDueRs > 0 ? `${inr(s.balanceDueRs)}${s.nextDueDate ? `<div style="font-size:10.4px;color:var(--text-secondary,#64748b);font-weight:700;margin-top:2px;">📅 Due: ${esc(s.nextDueDate)}</div>` : ''}` : '✓ ₹0 Due'}</td>
                     <td>
                       ${unm ? `<strong style="color:#059669;">📞 ${esc(unm)}</strong>` : `<button class="btn700 btn700-soft" style="padding:4px 8px;font-size:11.5px;" onclick="window.unmaskStudentPhoneV700('${esc(s.enrolmentId)}')">${esc(s.mobileMasked)} 🔓 45s</button>`}
                       ${s.secondaryMobileMasked ? `<div style="font-size:10.5px;color:#64748b;margin-top:2px;">Alt: ${esc(s.secondaryMobileMasked)}</div>` : ''}
@@ -3572,7 +3576,11 @@ function renderMineActionBannerV733() {
       const activeCatalogItems = allItems.filter(c => !c.isArchived12m);
       const nonGovtActiveItems = activeCatalogItems.filter(c => !c.isGovtCourse && c.fieldGroup !== 'Govt / RS-CIT');
       const govtItems = activeCatalogItems.filter(c => Boolean(c.isGovtCourse) || c.fieldGroup === 'Govt / RS-CIT');
-      const qLow = String(ff.q || '').trim().toLowerCase();
+      const qLow = String(window.__SMYK_PENDING_COURSE_FILTER_V2 || ff.q || '').trim().toLowerCase();
+      if (window.__SMYK_PENDING_COURSE_FILTER_V2) {
+        STATE.feeFilter = STATE.feeFilter || {};
+        STATE.feeFilter.q = window.__SMYK_PENDING_COURSE_FILTER_V2;
+      }
 
       const FIELD_TABS_V12114 = [
         { id: 'ALL_TRENDING', label: '🔥 Trending (6m Top-Sold)', accent: '#6D5DFB', count: nonGovtActiveItems.length },
@@ -3856,7 +3864,7 @@ function renderMineActionBannerV733() {
 
           ${activeTab12114 !== 'GLOBAL_CERTS_USPS' ? `
           <div class="filter700-bar" style="margin-bottom:0;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-            <input id="feeSearchInput" class="filter700-input" style="flex:1;min-width:210px;" placeholder="Search ${activeTab12114 === 'ARCHIVED_12M' ? 'Archived' : 'Active'} courses (e.g. Tally, Python, Data Science, AutoCAD, CAP)..." value="${esc(ff.q || '')}" oninput="window.updateFeeSearchV700(this.value, this, false)" onkeydown="if(event.key==='Enter')window.updateFeeSearchV700(this.value, this, true)" />
+            <input id="feeSearchInput" class="filter700-input" style="flex:1;min-width:210px;" placeholder="Search ${activeTab12114 === 'ARCHIVED_12M' ? 'Archived' : 'Active'} courses (e.g. Tally, Python, Data Science, AutoCAD, CAP)..." value="${esc(window.__SMYK_PENDING_COURSE_FILTER_V2 || ff.q || '')}" oninput="window.__SMYK_PENDING_COURSE_FILTER_V2='';window.updateFeeSearchV700(this.value, this, false)" onkeydown="if(event.key==='Enter'){window.__SMYK_PENDING_COURSE_FILTER_V2='';window.updateFeeSearchV700(this.value, this, true);}" />
             <div id="smyk1058FeeToggleBar" class="smyk12114-segmented-track" role="group" aria-label="Fee Tier Toggle">
               <button type="button" class="smyk12114-seg-btn ${feeMode1058 === 'NON_METRO' ? 'active' : ''}" onclick="window.setCourseFeeModeV1058('NON_METRO')">Non-Metro</button>
               <button type="button" class="smyk12114-seg-btn ${feeMode1058 === 'METRO' ? 'active' : ''}" onclick="window.setCourseFeeModeV1058('METRO')">Metro</button>
@@ -15180,6 +15188,17 @@ async function renderInfraStage(stage) {
   };
 
   window.submitSmartBranchCashOrExpenseV790 = async function () {
+    const fbEl = document.getElementById('smyk790SubmitFeedback');
+    const setFb = (msg, isErr) => {
+      if (fbEl) {
+        fbEl.style.display = msg ? 'block' : 'none';
+        fbEl.style.color = isErr ? '#991b1b' : '#065f46';
+        fbEl.style.background = isErr ? '#fef2f2' : '#ecfdf5';
+        fbEl.style.borderColor = isErr ? '#fecaca' : '#86efac';
+        fbEl.textContent = msg || '';
+      }
+      if (msg && typeof toast790 === 'function') toast790(msg, Boolean(isErr));
+    };
     const br = ((document.getElementById('smyk790BranchSel') || {}).value) || S.v790.cashBranch || 'RJ - Jaipur - Corporate Office';
     const mode = S.v790.cashMode || 'FULL';
     const methodOrCat = ((document.getElementById('smyk790MethodOrCatSel') || {}).value) || S.v790.methodOrCategory;
@@ -15195,36 +15214,44 @@ async function renderInfraStage(stage) {
     const isTickMode = (mode === 'FULL' || mode === 'SELECTIVE');
     const allowZero = isTickMode && amt === 0 && calc.tickedIds.length > 0;
 
-    if (br === 'ALL') return toast790('Please select a specific Branch from the Branch dropdown before submitting.', true);
-    if (!allowZero && amt <= 0) return toast790('Please enter a valid Amount (> ₹0) or tick unsettled cash rows below.', true);
+    if (br === 'ALL') return setFb('Please select a specific Branch from the Branch dropdown before submitting.', true);
+    if (!allowZero && amt <= 0) return setFb('Please enter a valid Amount (> ₹0) or tick unsettled cash rows below.', true);
     if (mode !== 'EXPENSE' && methodOrCat === 'CASH TO HEAD OFFICE' && !allowZero && !custOrBank) {
-      return toast790('Please select the Person / Custodian receiving the physical cash handover.', true);
+      return setFb('Please select the Person / Custodian receiving the physical cash handover.', true);
     }
-    if ((methodOrCat === 'CASH to Bank Deposit' || methodOrCat === 'UPI to Samyak QR/Number') && !allowZero && ref.length < 4) {
-      return toast790('Please enter the exact Bank Deposit Slip / 12-Digit UTR Reference Number.', true);
+    if (mode !== 'EXPENSE' && (methodOrCat === 'CASH to Bank Deposit' || methodOrCat === 'UPI to Samyak QR/Number') && !allowZero && ref.length < 4) {
+      return setFb('Please enter the exact Bank Deposit Slip / 12-Digit UTR Reference Number.', true);
     }
     if (!allowZero && (!att || !att.dataUrl)) {
-      return toast790('Mandatory Proof Missing: Please attach Deposit Slip, Signed Custodian Voucher, or Expense Bill photo.', true);
+      return setFb('Mandatory Proof Missing: Please attach Deposit Slip, Signed Custodian Voucher, or Expense Bill photo.', true);
     }
 
-    const r = await post790('/api/v79/branch-cash/submit-smart', {
-      branch: br,
-      settlementMode: mode,
-      methodOrCategory: methodOrCat,
-      custodianOrBank: mode === 'EXPENSE' ? '' : custOrBank,
-      paidVia,
-      amountRs: amt,
-      utrOrReceiptNo: ref,
-      details: details || (isTickMode ? `Cash Settlement (${calc.nCnt} NEW, ${calc.dCnt} DUE, less ${calc.eCnt} Exp/Partial)` : mode),
-      noteCounterSummary: S.v790.lastNoteSummary || '',
-      tickedFormIds: isTickMode ? calc.tickedIds : [],
-      billOrSlipDataUrl: att ? att.dataUrl : '',
-      enforceUiAttachments: true
-    });
-    if (!r || !r.ok) return toast790((r && r.error) || 'Submission failed', true);
-    if (S.v760 && S.v760.attachments) delete S.v760.attachments.cashSettleSlipDataUrl;
-    S.v790.noteCounts = {};
-    S.v790.userToggledTicks = false;
+    const subBtn = document.getElementById('smyk790SmartSubmitBtn');
+    const origBtnHtml = subBtn ? subBtn.innerHTML : '';
+    if (subBtn) { subBtn.disabled = true; subBtn.textContent = 'Submitting...'; }
+    try {
+      const r = await post790('/api/v79/branch-cash/submit-smart', {
+        branch: br,
+        settlementMode: mode,
+        methodOrCategory: methodOrCat,
+        custodianOrBank: mode === 'EXPENSE' ? '' : custOrBank,
+        paidVia,
+        amountRs: amt,
+        utrOrReceiptNo: ref,
+        details: details || (isTickMode ? `Cash Settlement (${calc.nCnt} NEW, ${calc.dCnt} DUE, less ${calc.eCnt} Exp/Partial)` : mode),
+        noteCounterSummary: S.v790.lastNoteSummary || '',
+        tickedFormIds: isTickMode ? calc.tickedIds : [],
+        billOrSlipDataUrl: att ? att.dataUrl : '',
+        enforceUiAttachments: true
+      });
+      if (!r || !r.ok) return setFb((r && r.error) || 'Submission failed — check required fields and proof photo.', true);
+      if (S.v760 && S.v760.attachments) delete S.v760.attachments.cashSettleSlipDataUrl;
+      S.v790.noteCounts = {};
+      S.v790.userToggledTicks = false;
+      setFb(`✅ Saved! Ref: ${r.formId || r.settlementId || 'OK'}`, false);
+    } finally {
+      if (subBtn) { subBtn.disabled = false; subBtn.innerHTML = origBtnHtml; }
+    }
     toast790(isTickMode
       ? `✅ Settlement ${r.formId} saved & ${r.stampedSettledCount} ticked NEW/DUE/Exp row(s) stamped Settled!`
       : `✅ ${mode === 'PARTIAL' ? 'Partial Settlement' : 'Branch Expense'} ${r.formId} (${r.hkRef}) recorded!`);
@@ -15476,11 +15503,12 @@ async function renderInfraStage(stage) {
             <div id="smyk760AttStatus_cashSettleSlipDataUrl" style="font-size:11px;color:#64748b;">Mandatory proof photo</div>
           </div>
           <div style="display:flex;align-items:flex-end;">
-            <button type="button" class="btn700 btn700-emerald" style="width:100%;padding:10px 14px;font-size:13px;justify-content:center;" onclick="window.submitSmartBranchCashOrExpenseV790()">
+            <button id="smyk790SmartSubmitBtn" type="button" class="btn700 btn700-emerald" style="width:100%;padding:10px 14px;font-size:13px;justify-content:center;" onclick="window.submitSmartBranchCashOrExpenseV790()">
               ${isTickMode ? '✅ Submit Settlement &amp; Stamp Ticked Rows Settled' : (mode === 'PARTIAL' ? '◐ Save Partial Cash Settlement' : '🧾 Verify &amp; Save Branch Expense')}
             </button>
           </div>
         </div>
+        <div id="smyk790SubmitFeedback" style="display:none;margin-top:10px;padding:9px 12px;border-radius:10px;border:1px solid #cbd5e1;font-size:12.5px;font-weight:800;"></div>
       </div>
     `;
   }
@@ -18084,8 +18112,9 @@ async function renderInfraStage(stage) {
     if (window.renderPartnersVerticalV12128) return Promise.resolve();
     if (window.__smykV12128HubLoadPromise) return window.__smykV12128HubLoadPromise;
     window.__smykV12128HubLoadPromise = new Promise(function (resolve) {
+      var meta12128 = document.querySelector('meta[name="samyak-lazy-module"][data-module="v12128-hub"]');
       var s = document.createElement('script');
-      s.src = '/portal-cdn/v260/samyak-v12128-partners-expenses-sitemap.js?v=12128';
+      s.src = (meta12128 && meta12128.getAttribute('content')) || '/portal-cdn/v260/samyak-v12128-partners-expenses-sitemap.js?v=12138';
       s.onload = function () { resolve(); };
       s.onerror = function () { resolve(); };
       document.head.appendChild(s);

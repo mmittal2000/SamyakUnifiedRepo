@@ -537,8 +537,6 @@ function mountV12137PlatformRoutes(app, deps = {}) {
     const pool = getPool();
     if (!pool || process.env.DISABLE_EXTERNAL_GAS_SYNC === '1') return { ok: false, skipped: 'NO_POOL' };
     if (!(await truthLockV12136.isActiveRevisionWorkerLeaderV12136(pool))) return { ok: false, skipped: 'FALLBACK_REVISION' };
-    const rpcFn = typeof global.__SAMYAK_UPSTREAM_GAS_RPC === 'function' ? global.__SAMYAK_UPSTREAM_GAS_RPC : null;
-    if (!rpcFn) return { ok: false, skipped: 'NO_GAS_RPC' };
     const lockClient = await pool.connect().catch(() => null);
     if (!lockClient) return { ok: false, skipped: 'NO_CONN' };
     try {
@@ -555,7 +553,7 @@ function mountV12137PlatformRoutes(app, deps = {}) {
       `);
       const k = q.rows[0] || {};
       const rows = [
-        ['PORTAL PG SSOT TELEMETRY (auto)', 'v12.1.37'],
+        ['PORTAL PG SSOT TELEMETRY (auto)', 'v12.1.38'],
         ['Last Synced (IST)', truthLockV12136.getIstNowStampV12136()],
         ['Active Students (PG)', Number(k.active_students || 0)],
         ['Students With Dues', Number(k.students_with_dues || 0)],
@@ -564,11 +562,9 @@ function mountV12137PlatformRoutes(app, deps = {}) {
         ['Collected Today Rs.', Number(k.collected_today_rs || 0)],
         ['Sheet Outbox Pending (30d)', Number(k.outbox_pending || 0)]
       ];
-      const r = await Promise.race([
-        rpcFn('reconcileBatchPortalFormsV282', ['SMYK_RECON_BRIDGE_2026_V282', { __adminSubRpcV324: 'writeStudentSheetDashTelemetryV12137', args: ['SMYK_RECON_BRIDGE_2026_V282', { rows }] }]),
-        new Promise((_, rej) => setTimeout(() => rej(new Error('DASH_TIMEOUT')), 45000))
-      ]).catch(e => ({ ok: false, error: e && e.message }));
-      return { ok: Boolean(r && (r.ok || (r.result && r.result.ok))), rows, gas: r };
+      const directGoogleMail = require('./samyak_v12138_direct_google_mail_helper');
+      const r = await directGoogleMail.writeStudentSheetDashTelemetryDirectV12138(rows).catch(e => ({ ok: false, error: e && e.message }));
+      return { ok: Boolean(r && r.ok), rows, directSheets: r };
     } finally {
       await lockClient.query(`SELECT pg_advisory_unlock(12137501)`).catch(() => {});
       lockClient.release();

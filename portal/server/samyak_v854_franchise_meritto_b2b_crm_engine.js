@@ -2591,9 +2591,11 @@ function serializeLeadRowForClientV854(lead, samyakV780) {
 // ----------------------------------------------------------------------------
 function mountV854FranchiseB2bRoutes(app, { getPool, samyakV700, samyakV780 }) {
   function getViewer(req) {
-    const qEmail = cleanStr((req.query && req.query.email) || (req.body && req.body.email) || req.headers['x-samyak-email'] || 'mmittal2000@gmail.com');
-    const qReal = cleanStr((req.query && req.query.realEmail) || (req.body && req.body.realEmail) || req.headers['x-samyak-real-email'] || qEmail);
+    const actor = cleanStr((req && (req.samyakActorEmail || req.samyakVerifiedEmail)) || '');
+    const qEmail = actor || cleanStr((req.query && req.query.email) || req.headers['x-samyak-user'] || req.headers['x-samyak-email'] || '');
+    const qReal = cleanStr((req && req.samyakVerifiedEmail) || (req.query && req.query.realEmail) || req.headers['x-samyak-real-user'] || req.headers['x-samyak-real-email'] || qEmail);
     const qRole = cleanStr((req.query && req.query.viewAsRole) || (req.body && req.body.viewAsRole) || req.headers['x-samyak-view-as-role'] || '');
+    if (!qEmail) return { email: '', realEmail: '', allowed: false, isPartner: false, isCmd: false };
     return samyakV700.classifyViewerAccessV700(qEmail, qRole, qReal);
   }
 
@@ -3845,27 +3847,99 @@ function mountV854FranchiseB2bRoutes(app, { getPool, samyakV700, samyakV780 }) {
     const fromOwner = cleanStr(body.fromOwner || '');
 
     let targets = [];
+    const loadMissingFromPgByIds = async (ids) => {
+      if (!pool || !ids.length) return [];
+      const r = await pool.query(
+        `SELECT * FROM franchise_b2b_leads_v854 WHERE lead_id = ANY($1::text[])`,
+        [ids]
+      ).catch(() => ({ rows: [] }));
+      return (r.rows || []).map(row => {
+        const mem = STATE_V854.leadsById.get(row.lead_id);
+        if (mem) return mem;
+        const hydrated = {
+          leadId: row.lead_id,
+          mobile10: cleanStr(row.mobile_10),
+          altMobile: cleanStr(row.alt_mobile || ''),
+          investorName: cleanStr(row.investor_name || ''),
+          email: cleanStr(row.email || ''),
+          city: cleanStr(row.city || ''),
+          state: cleanStr(row.state || ''),
+          locality: cleanStr(row.locality || ''),
+          leadDate: cleanStr(row.lead_date || ''),
+          stage: cleanStr(row.stage || 'Untouched'),
+          subStage: cleanStr(row.sub_stage || ''),
+          source: cleanStr(row.source || ''),
+          medium: cleanStr(row.medium || ''),
+          campaign: cleanStr(row.campaign || ''),
+          ownerName: cleanStr(row.owner_name || 'Unassigned'),
+          ownerEmail: cleanStr(row.owner_email || ''),
+          ownerActive: row.owner_active !== false,
+          lastCalled: cleanStr(row.last_called || ''),
+          nextFollowUp: cleanStr(row.next_follow_up || ''),
+          budgetSlab: cleanStr(row.budget_slab || ''),
+          spaceReady: cleanStr(row.space_ready || ''),
+          franchiseModel: cleanStr(row.franchise_model || ''),
+          targetBranch: cleanStr(row.target_branch || ''),
+          aiScore: Number(row.ai_score || 50),
+          callCount: Number(row.call_count || 0),
+          notesSummary: cleanStr(row.notes_summary || ''),
+          timeline: Array.isArray(row.timeline_json) ? row.timeline_json : [],
+          merittoLeadId: cleanStr(row.meritto_lead_id || '')
+        };
+        STATE_V854.leadsById.set(hydrated.leadId, hydrated);
+        return hydrated;
+      });
+    };
+
     if (leadIds.length > 0) {
-      targets = leadIds.map(id => STATE_V854.leadsById.get(id)).filter(Boolean);
+      const memHits = leadIds.map(id => STATE_V854.leadsById.get(id)).filter(Boolean);
+      const missingIds = leadIds.filter(id => !STATE_V854.leadsById.has(id));
+      const pgHits = missingIds.length ? await loadMissingFromPgByIds(missingIds) : [];
+      targets = memHits.concat(pgHits);
     } else if (fromOwner) {
-      targets = STATE_V854.leadsOrdered.filter(ld =>
-        ld.ownerName === fromOwner && ld.stage !== 'Never' && ld.stage !== 'NumberIssue' && ld.stage !== 'DealDone'
-      );
+      if (pool) {
+        const rf = await pool.query(
+          `SELECT lead_id FROM franchise_b2b_leads_v854
+            WHERE LOWER(COALESCE(owner_name,'')) LIKE $1
+              AND COALESCE(stage,'') NOT IN ('Never','NumberIssue','DealDone','Deal Done')
+            LIMIT 500`,
+          [`%${cleanLow(fromOwner)}%`]
+        ).catch(() => ({ rows: [] }));
+        targets = await loadMissingFromPgByIds((rf.rows || []).map(x => x.lead_id));
+      }
+      if (!targets.length) {
+        targets = STATE_V854.leadsOrdered.filter(ld =>
+          ld.ownerName === fromOwner && ld.stage !== 'Never' && ld.stage !== 'NumberIssue' && ld.stage !== 'DealDone'
+        );
+      }
     } else if (action === 'ROUND_ROBIN_UNASSIGNED') {
-      // v12.1.26: Round-Robin strictly touches UNASSIGNED leads ONLY (never steals already-assigned leads!)
-      targets = STATE_V854.leadsOrdered.filter(ld =>
-        (!isStrictFiveRosterOwnerV12126(ld.ownerName, ld.ownerEmail) || cleanLow(ld.ownerName) === 'unassigned') &&
-        ['HighInterest', 'Interested', 'Good Lead', 'Untouched'].includes(ld.stage)
-      ).slice(0, Number(body.maxCount || 250));
+      if (pool) {
+        const ru = await pool.query(
+          `SELECT lead_id FROM franchise_b2b_leads_v854
+            WHERE (TRIM(COALESCE(owner_name,'')) = '' OR LOWER(owner_name) = 'unassigned' OR LOWER(COALESCE(owner_email,'')) = '')
+              AND LOWER(COALESCE(stage,'')) NOT IN ('never','numberissue','dealdone','deal done','cold','junk')
+            ORDER BY updated_at DESC NULLS LAST LIMIT $1`,
+          [Math.min(500, Number(body.maxCount || 250) || 250)]
+        ).catch(() => ({ rows: [] }));
+        targets = await loadMissingFromPgByIds((ru.rows || []).map(x => x.lead_id));
+      }
+      if (!targets.length) {
+        targets = STATE_V854.leadsOrdered.filter(ld =>
+          (!isStrictFiveRosterOwnerV12126(ld.ownerName, ld.ownerEmail) || cleanLow(ld.ownerName) === 'unassigned') &&
+          ['HighInterest', 'Interested', 'Good Lead', 'Untouched'].includes(ld.stage)
+        ).slice(0, Number(body.maxCount || 250));
+      }
     }
 
+    // Round-Robin distributes ONLY unassigned leads; explicit BULK_REASSIGN_OWNER cleanly reassigns ANY lead (assigned or unassigned)!
     if (action === 'ROUND_ROBIN_DISTRIBUTE' || action === 'ROUND_ROBIN_UNASSIGNED') {
-      // Strictly filter out already-assigned 5-person leads even when leadIds were passed
-      targets = targets.filter(ld => !isStrictFiveRosterOwnerV12126(ld.ownerName, ld.ownerEmail) || cleanLow(ld.ownerName) === 'unassigned');
+      if (!fromOwner) {
+        targets = targets.filter(ld => !isStrictFiveRosterOwnerV12126(ld.ownerName, ld.ownerEmail) || cleanLow(ld.ownerName) === 'unassigned');
+      }
     }
 
     if (targets.length === 0) {
-      return res.status(400).json({ ok: false, error: 'No matching unassigned Franchise leads selected for action.' });
+      return res.status(400).json({ ok: false, error: 'No matching Franchise leads selected for action.' });
     }
 
     // v12.1.26: 11:00 AM IST Login-Gated Round-Robin Pool (strictly those among the 5 who logged in by 11:00 AM IST today)

@@ -617,7 +617,9 @@ function mountV12115PrivacyFirewallAndKanhaRoutes(app, deps = {}) {
       const kanhaLiveV12121 = require('./samyak_v12121_kanha_live_ws_engine');
       const fastHit = kanhaLiveV12121.classifyDirectPortalActionV12121(question, flags);
       if (fastHit) {
-        const safeFastReply = kanhaLiveV12121.applyFullKanhaPrivacyFirewallV12121(fastHit.reply, flags);
+        const allowRadheFast = Boolean(b.isFirstTurn === true || Number(b.turnNumber) === 1);
+        let safeFastReply = kanhaLiveV12121.applyFullKanhaPrivacyFirewallV12121(fastHit.reply, flags);
+        if (!allowRadheFast) safeFastReply = String(safeFastReply || '').replace(/^\s*Radhe\s+Radhe[,!.\s🙏-]*/i, '').trim() || safeFastReply;
         const fastPayload = kanhaLiveV12121.sanitizeKanhaPayloadV12121({
           ok: true,
           version: 'v12.1.21',

@@ -405,6 +405,13 @@
       syncDraftInputs();
       let captured = '';
       const isHeadless = Boolean(navigator.webdriver || /HeadlessChrome/i.test(navigator.userAgent || ''));
+      const stageEl = document.getElementById('smyk700AppleOsStage') || document.querySelector('main');
+      const snapTitle = cleanStr(document.title || 'Samyak One Portal');
+      const stageTxtSnapshot = cleanStr((stageEl && stageEl.innerText) || '').replace(/\s+/g, ' ').slice(0, 900);
+      bd.style.visibility = 'hidden';
+      bd.style.opacity = '0';
+      bd.style.pointerEvents = 'none';
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
       try {
         // Primary: Native display/tab frame capture via getDisplayMedia (preferCurrentTab)
         if (!isHeadless && navigator.mediaDevices && typeof navigator.mediaDevices.getDisplayMedia === 'function') {
@@ -415,9 +422,7 @@
               audio: false,
               preferCurrentTab: true
             });
-            bd.style.visibility = 'hidden';
-            bd.style.pointerEvents = 'none';
-            await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+            await new Promise((r) => setTimeout(r, 120));
             const vid = document.createElement('video');
             vid.srcObject = stream;
             vid.muted = true;
@@ -429,18 +434,15 @@
             c.getContext('2d').drawImage(vid, 0, 0, c.width, c.height);
             captured = compressCanvasTo350KbV1219(c);
           } catch (_eDisp) {
-            // User cancelled or browser lacks getDisplayMedia -> fall back to clean DOM viewport canvas snapshot
+            // User cancelled or browser lacks getDisplayMedia -> fall back to clean underlying workspace snapshot
           } finally {
             if (stream && typeof stream.getTracks === 'function') {
               stream.getTracks().forEach((tr) => { try { tr.stop(); } catch (_e) {} });
             }
           }
         }
-        // Fallback: Native on-device Canvas viewport summary capture (zero external dependency)
+        // Fallback: Render underlying background stage content cleanly (excluding Helpdesk modal)
         if (!captured) {
-          bd.style.visibility = 'hidden';
-          bd.style.pointerEvents = 'none';
-          await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
           const vw = Math.min(1280, window.innerWidth || 1280);
           const vh = Math.min(720, window.innerHeight || 720);
           const c = document.createElement('canvas');
@@ -449,18 +451,18 @@
           const g = c.getContext('2d');
           g.fillStyle = '#F8FAFC';
           g.fillRect(0, 0, vw, vh);
-          g.fillStyle = '#1E1B4B';
+          g.fillStyle = '#0F766E';
           g.fillRect(0, 0, vw, 52);
           g.fillStyle = '#FFFFFF';
           g.font = 'bold 18px system-ui, -apple-system, sans-serif';
-          g.fillText('Samyak One Portal · Screen Snapshot (' + (new Date().toLocaleString()) + ')', 20, 32);
+          g.fillText(snapTitle + ' · Underlying Screen Snapshot (' + (new Date().toLocaleString()) + ')', 20, 32);
           g.fillStyle = '#334155';
           g.font = '13px monospace';
           g.fillText('URL: ' + window.location.href.slice(0, 110), 20, 78);
-          const pageTxt = cleanStr((document.body && document.body.innerText) || '').replace(/\s+/g, ' ').slice(0, 900);
+          const pageTxt = stageTxtSnapshot || cleanStr((document.body && document.body.innerText) || '').replace(/\s+/g, ' ').slice(0, 900);
           g.fillStyle = '#0F172A';
           g.font = '14px system-ui, -apple-system, sans-serif';
-          for (let li = 0; li < 12; li++) {
+          for (let li = 0; li < 14; li++) {
             const line = pageTxt.slice(li * 82, (li + 1) * 82);
             if (!line) break;
             g.fillText(line, 20, 114 + li * 26);
@@ -469,6 +471,7 @@
         }
       } finally {
         bd.style.visibility = '';
+        bd.style.opacity = '';
         bd.style.pointerEvents = '';
       }
       if (captured) {

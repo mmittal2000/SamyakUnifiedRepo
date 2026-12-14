@@ -1254,6 +1254,7 @@
       var metaDiv = document.createElement('div');
       metaDiv.className = 'smyk10777-bubble-meta';
       var tSpan = document.createElement('span');
+      tSpan.setAttribute('data-time-for', mid);
       tSpan.textContent = m.atIst || '';
       metaDiv.appendChild(tSpan);
 
@@ -1441,11 +1442,21 @@
           if (d.message.tsMs) __v10777State.lastTsMs = Math.max(__v10777State.lastTsMs || 0, Number(d.message.tsMs));
           if (tempBubble) {
             tempBubble.setAttribute('data-msg-id', d.message.msgId);
+            var timeEl = tempBubble.querySelector('[data-time-for]');
+            if (timeEl) {
+              timeEl.setAttribute('data-time-for', d.message.msgId);
+              timeEl.textContent = d.message.atIst || 'Saved';
+            }
             var tickEl = tempBubble.querySelector('[data-tick-for]');
             if (tickEl) {
               tickEl.setAttribute('data-tick-for', d.message.msgId);
-              tickEl.textContent = d.message.deliveryStatus === 'READ' ? '✓✓ Read' : '✓✓';
+              tickEl.textContent = d.message.deliveryStatus === 'READ' ? '✓✓ Read' : (d.metaSent ? '✓✓' : (d.message.deliveryStatus === 'QUEUED_META_CONFIG_NEEDED' ? '✓ Saved (Meta Token Needed)' : '✓✓'));
             }
+          }
+          if (d.metaConfigured === false) {
+            showV10777Alert('Reply saved in Inbox. Note: Configure WA_FRANCHISE_10777_PHONE_ID & WA_FRANCHISE_10777_ACCESS_TOKEN on Cloud Run for live WhatsApp delivery.', 'warn');
+          } else if (d.metaError) {
+            showV10777Alert('Reply saved in Inbox, Meta API returned: ' + d.metaError, 'warn');
           }
           __v10777State.threads.forEach(function (t) {
             if (t.threadId === tid) {
@@ -1458,7 +1469,11 @@
       })
       .catch(function () {
         var tempBubble = document.querySelector('[data-msg-id="' + tempId + '"]');
-        if (tempBubble) tempBubble.style.opacity = '0.55';
+        if (tempBubble) {
+          tempBubble.style.opacity = '0.55';
+          var timeEl = tempBubble.querySelector('[data-time-for]');
+          if (timeEl) timeEl.textContent = 'Failed · Retry';
+        }
         showV10777Alert('Network error while sending 10777 reply. Please retry.', 'error');
       });
   };

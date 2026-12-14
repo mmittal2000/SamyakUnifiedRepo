@@ -699,8 +699,9 @@ function mountSamyakV12132CashSsotAndFormsRoutes(app, deps = {}) {
     const q = (req && req.query) || {};
     const b = (req && req.body) || {};
     const h = (req && req.headers) || {};
-    const email = cleanLow(q.email || b.email || h['x-samyak-user'] || h['x-samyak-auth-email'] || '');
-    const realEmail = cleanLow(q.realEmail || b.realEmail || h['x-samyak-real-user'] || email);
+    const actor = cleanLow((req && (req.samyakActorEmail || req.samyakVerifiedEmail)) || '');
+    const email = actor || cleanLow(q.email || h['x-samyak-user'] || h['x-samyak-auth-email'] || '');
+    const realEmail = cleanLow((req && req.samyakVerifiedEmail) || q.realEmail || h['x-samyak-real-user'] || email);
     const viewAsRole = cleanStr(q.viewAsRole || q.viewAs || b.viewAsRole || b.viewAs || '');
     let v = null;
     if (samyakV700 && typeof samyakV700.classifyViewerAccessV700 === 'function' && (email || realEmail)) {

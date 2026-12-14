@@ -492,7 +492,7 @@ function classifyViewerAccessV700(rawEmail, overrideRole, rawRealEmail) {
     ['LEADS', 'STUDENTS', 'FRANCHISE', 'ACCOUNTS', 'HR', 'HIRING', 'FACULTY_LMS', 'OPERATIONS', 'INFRA', 'PROJECTS', 'DM', 'TASKS', 'HISAB', 'ADMIN'].forEach(t => tabSet.add(t));
   } else {
     if (isPartner) ['LEADS', 'STUDENTS', 'FRANCHISE', 'FACULTY_LMS', 'HIRING', 'OPERATIONS', 'DM', 'TASKS'].forEach(t => tabSet.add(t));
-    if (isFranchiseTeam) ['FRANCHISE', 'FACULTY_LMS', 'OPERATIONS', 'DM', 'TASKS'].forEach(t => tabSet.add(t));
+    if (isFranchiseTeam) ['FRANCHISE', ...(isFranchiseSupportOnly ? ['STUDENTS'] : []), 'FACULTY_LMS', 'OPERATIONS', 'DM', 'TASKS'].forEach(t => tabSet.add(t));
     if (isAccounts) ['STUDENTS', 'ACCOUNTS', 'FRANCHISE', 'HR', 'OPERATIONS', 'HISAB', 'TASKS'].forEach(t => tabSet.add(t));
     if (isHrHead) ['HR', 'HIRING', 'STUDENTS', 'FACULTY_LMS', 'OPERATIONS', 'TASKS'].forEach(t => tabSet.add(t));
     if (isAudit) ['STUDENTS', 'ACCOUNTS', 'FACULTY_LMS', 'OPERATIONS', 'DM', 'TASKS'].forEach(t => tabSet.add(t));
@@ -942,7 +942,10 @@ function extractStatePrefixFromBranchV999(canonBr) {
 
 function branchMatchesAllowedV733(rowBranch, allowedList) {
   if (!Array.isArray(allowedList) || allowedList.length === 0) return false;
-  const _canonKcm = (x) => (/kuchaman/i.test(String(x || '')) ? 'RJ - KuchamanCity - Mirdha Nagar' : x);
+  const _canonKcm = (x) => {
+    const s = String(x || '').replace(/\s*-\s*/g, ' - ').trim();
+    return /kuchaman/i.test(s) ? 'RJ - KuchamanCity - Mirdha Nagar' : s;
+  };
   const rCanon = humanizeBranchV734(_canonKcm(rowBranch));
   const rSlug = normBranchSlugV734(rCanon);
   const rCode48 = normBranchCode48V734(rCanon).toLowerCase().replace(/[^a-z0-9]+/g, '');
@@ -1618,6 +1621,7 @@ async function queryStudentsDirectoryV700(pool, viewer, params = {}) {
       const cCouns = pick(['counselor_name', 'counselled_by', 'added_by'], null);
       const cSlot = pick(['batch_time', 'slot'], null);
       const cStatus = pick(['current_status', 'status'], null);
+      const cNextDue = pick(['next_due_date', 'next_inst_date'], null);
 
       const rawGrossExpr = safePgNumericExprV733(cTot);
       const discExpr = safePgNumericExprV733(cDisc);
@@ -1790,7 +1794,20 @@ async function queryStudentsDirectoryV700(pool, viewer, params = {}) {
             ${cDate ? `CAST("${cDate}" AS TEXT)` : `''`} AS admission_date,
             ${cFac ? `COALESCE(CAST("${cFac}" AS TEXT), 'UNASSIGNED')` : `'UNASSIGNED'`} AS faculty,
             ${cSlot ? `COALESCE(CAST("${cSlot}" AS TEXT), 'Regular Batch')` : `'Regular Batch'`} AS batch_slot,
-            ${cStatus ? `COALESCE(CAST("${cStatus}" AS TEXT), 'Active')` : `'Active'`} AS status
+            ${cStatus ? `COALESCE(CAST("${cStatus}" AS TEXT), 'Active')` : `'Active'`} AS status,
+            COALESCE(
+              ${cNextDue ? `NULLIF(CAST("${cNextDue}" AS TEXT), ''),` : ''}
+              (SELECT NULLIF(COALESCE(fr.payload_json->>'nextDueDate', fr.payload_json->>'inst1Date', ''), '')
+                 FROM fee_receipts fr
+                WHERE UPPER(fr.enrollment_id) = UPPER(CAST("${cId}" AS TEXT))
+                  AND COALESCE(fr.payload_json->>'nextDueDate', fr.payload_json->>'inst1Date', '') <> ''
+                ORDER BY fr.created_at DESC LIMIT 1),
+              (SELECT NULLIF(COALESCE(sf.payload_json->>'nextDueDate', sf.payload_json->>'inst1Date', sf.payload_json->>'nextInstDate', ''), '')
+                 FROM samyak_submitted_forms_v751 sf
+                WHERE UPPER(COALESCE(sf.enrolment_id, '')) = UPPER(CAST("${cId}" AS TEXT))
+                  AND COALESCE(sf.payload_json->>'nextDueDate', sf.payload_json->>'inst1Date', sf.payload_json->>'nextInstDate', '') <> ''
+                ORDER BY sf.created_at DESC LIMIT 1)
+            ) AS next_due_date
           FROM admissions
           WHERE ${where.join(' AND ')}
           ORDER BY ${orderSql}
@@ -1833,6 +1850,7 @@ async function queryStudentsDirectoryV700(pool, viewer, params = {}) {
             : rawFac;
 
           const rawDt = cleanStr((canonLedg && canonLedg.admissionDate) || r.admission_date).slice(0, 10);
+          const nextDueDt = cleanStr(r.next_due_date || (canonLedg && canonLedg.nextDueDate) || '').slice(0, 10);
           const admDt = (rawDt && rawDt !== 'null') ? rawDt : (truthHit ? cleanStr(truthHit.dt) : '');
           const disp = MEM_STORE_V700.dueDispositions[eid] || null;
 
@@ -1850,6 +1868,7 @@ async function queryStudentsDirectoryV700(pool, viewer, params = {}) {
             canonicalSource: 'v_canonical_student_fee_ledger',
             mobileMasked: phInfo.masked,
             admissionDate: admDt,
+            nextDueDate: (nextDueDt && nextDueDt !== 'null') ? nextDueDt : '',
             faculty: fac,
             batchSlot: cleanStr(r.batch_slot || 'Regular Batch'),
             status: cleanStr(r.status || 'Active'),
@@ -2425,7 +2444,7 @@ async function loadLivePgCourseTrendingStatsV12114(pool) {
 
 function buildColorCodedFeesCatalogV700(sqlMap = null, liveTrendingStats = null) {
   const raw = Array.isArray(seedFeesV259.courses) ? seedFeesV259.courses : [];
-  const brochureMap = (lockedBrochuresV491 && lockedBrochuresV491.LOCKED_4PAGE_BROCHURE_MAP) || {};
+  const brochureMap = (lockedBrochuresV491 && (lockedBrochuresV491.PURE_MODULAR_132_IDS_V491 || lockedBrochuresV491.LOCKED_4PAGE_BROCHURE_MAP)) || {};
   const hasLivePg = Boolean(liveTrendingStats && liveTrendingStats.hasLiveData);
   const seenCanonicalNames = new Set();
   const items = [];
@@ -4148,28 +4167,74 @@ function mountV700Routes(app, getPool) {
 
   app.get('/api/v70/dl/brochure/:code', async (req, res) => {
     const code = cleanStr(req.params.code || 'SMYK-034');
-    const brochureMap = (lockedBrochuresV491 && lockedBrochuresV491.LOCKED_4PAGE_BROCHURE_MAP) || {};
+    const brochureMap = (lockedBrochuresV491 && (lockedBrochuresV491.PURE_MODULAR_132_IDS_V491 || lockedBrochuresV491.LOCKED_4PAGE_BROCHURE_MAP)) || {};
     const seedCourseHit = (Array.isArray(seedFeesV259.courses) ? seedFeesV259.courses : []).find(
       c => cleanLow(c.code || c.courseCode) === cleanLow(code)
     ) || null;
-    const fileId = brochureMap[code] || (seedCourseHit && (seedCourseHit.coursePdfFileId || seedCourseHit.brochureFileId || seedCourseHit.pdfFileId)) || Object.values(brochureMap)[0] || '';
-    const safeFn = `Samyak_2026_4Page_Brochure_${code.replace(/[^A-Za-z0-9_-]/g, '')}.pdf`;
+    const upperCode = code.toUpperCase();
+    const shortAlias = cleanStr(seedCourseHit && (seedCourseHit.shortCode || seedCourseHit.brochureKey || '')).toUpperCase();
+    const fileId = brochureMap[code] || brochureMap[upperCode] || (shortAlias && brochureMap[shortAlias]) || (seedCourseHit && (seedCourseHit.coursePdfFileId || seedCourseHit.brochureFileId || seedCourseHit.pdfFileId)) || '';
+    const safeFn = `Samyak_2026_Brochure_${code.replace(/[^A-Za-z0-9_-]/g, '')}.pdf`;
     if (fileId) {
       try {
         const { buf, contentType } = await fetchGoogleDriveBinaryBuffer(fileId);
-        res.setHeader('Content-Type', contentType || 'application/pdf');
-        res.setHeader('Content-Disposition', `attachment; filename="${safeFn}"`);
-        res.setHeader('Cache-Control', 'public, max-age=604800, immutable');
-        return res.status(200).send(buf);
-      } catch (_e) {
-        return res.redirect(302, `https://drive.google.com/uc?export=download&id=${encodeURIComponent(fileId)}`);
-      }
+        if (buf && buf.length > 512) {
+          res.setHeader('Content-Type', contentType || 'application/pdf');
+          res.setHeader('Content-Disposition', `attachment; filename="${safeFn}"`);
+          res.setHeader('Cache-Control', 'public, max-age=604800, immutable');
+          return res.status(200).send(buf);
+        }
+      } catch (_e) {}
     }
-    // Offline VM deterministic valid PDF header fallback so sanity & browser downloads succeed in <10ms
-    const minimalPdf = Buffer.from('%PDF-1.4\n1 0 obj<< /Type /Catalog /Pages 2 0 R >>endobj\n2 0 obj<< /Type /Pages /Kids [3 0 R] /Count 1 >>endobj\n3 0 obj<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] >>endobj\nxref\n0 4\n0000000000 65535 f \n0000000009 00000 n \n0000000058 00000 n \n0000000115 00000 n \ntrailer<< /Size 4 /Root 1 0 R >>\nstartxref\n190\n%%EOF\n');
-    res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `attachment; filename="${safeFn}"`);
-    return res.status(200).send(minimalPdf);
+    // Rich real pdf-lib Samyak Course Brochure fallback (never blank 190-byte empty PDF!)
+    try {
+      const { PDFDocument, StandardFonts, rgb } = require('pdf-lib');
+      const pdfDoc = await PDFDocument.create();
+      const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+      const fontReg = await pdfDoc.embedFont(StandardFonts.Helvetica);
+      const page = pdfDoc.addPage([595.28, 841.89]);
+      const safeTxt = (s) => String(s || '').replace(/[^\x20-\x7E]/g, ' ').replace(/\s+/g, ' ').trim();
+      const cName = safeTxt((seedCourseHit && (seedCourseHit.name || seedCourseHit.courseName || seedCourseHit.title)) || code);
+      const cTrack = safeTxt((seedCourseHit && (seedCourseHit.fieldGroup || seedCourseHit.domain)) || 'Career & Job-Oriented Training');
+      const cDur = safeTxt((seedCourseHit && (seedCourseHit.duration || seedCourseHit.durationHours)) || 'Modular Fast-Track / Regular Track');
+      const nmFee = Number((seedCourseHit && (seedCourseHit.nonMetroFeeRs || seedCourseHit.fee)) || 0);
+      const mFee = Number((seedCourseHit && seedCourseHit.metroFeeRs) || nmFee);
+      const mods = Array.isArray(seedCourseHit && seedCourseHit.modules) ? seedCourseHit.modules : ['Core Foundations & Hands-On Tools', 'Real Industry Case Studies', 'Live Capstone Project & Portfolio', 'Mock Interviews & Placement Support'];
+      const usp = safeTxt((seedCourseHit && seedCourseHit.usp) || 'Practical lab training with verified faculty, real projects & NSDC/ISO-aligned certification.');
+
+      page.drawRectangle({ x: 0, y: 742, width: 595.28, height: 100, color: rgb(0.06, 0.46, 0.43) });
+      page.drawText('SAMYAK INFOTECH - OFFICIAL 2026 COURSE BROCHURE', { x: 36, y: 806, size: 11, font: fontBold, color: rgb(0.85, 0.98, 0.95) });
+      page.drawText(cName.slice(0, 56), { x: 36, y: 778, size: 17, font: fontBold, color: rgb(1, 1, 1) });
+      page.drawText(`Code: ${safeTxt(code)}  |  Track: ${cTrack}`, { x: 36, y: 756, size: 10, font: fontReg, color: rgb(0.9, 1, 0.98) });
+
+      let y = 708;
+      page.drawText(`Duration: ${cDur}`, { x: 36, y, size: 11, font: fontBold, color: rgb(0.1, 0.14, 0.22) }); y -= 22;
+      if (nmFee > 0) {
+        page.drawText(`Program Fee: Rs.${nmFee.toLocaleString('en-IN')} (Non-Metro)  |  Rs.${mFee.toLocaleString('en-IN')} (Metro)`, { x: 36, y, size: 11, font: fontBold, color: rgb(0.05, 0.45, 0.35) });
+        y -= 24;
+      }
+      page.drawText('Program Highlight:', { x: 36, y, size: 11, font: fontBold, color: rgb(0.15, 0.2, 0.35) }); y -= 16;
+      page.drawText(usp.slice(0, 92), { x: 36, y, size: 10, font: fontReg, color: rgb(0.25, 0.3, 0.4) }); y -= 26;
+
+      page.drawText('Structured Curriculum Modules:', { x: 36, y, size: 12, font: fontBold, color: rgb(0.06, 0.46, 0.43) }); y -= 20;
+      mods.slice(0, 14).forEach((m, idx) => {
+        if (y < 140) return;
+        page.drawText(`${idx + 1}. ${safeTxt(m).slice(0, 82)}`, { x: 44, y, size: 10, font: fontReg, color: rgb(0.15, 0.18, 0.25) });
+        y -= 17;
+      });
+
+      page.drawRectangle({ x: 36, y: 42, width: 523, height: 64, color: rgb(0.95, 0.98, 0.97) });
+      page.drawText('Career Counselling Helpline: 9.105.106.105  |  https://samyakinfotech.com', { x: 48, y: 82, size: 10.5, font: fontBold, color: rgb(0.06, 0.46, 0.43) });
+      page.drawText('1-on-1 Expert Career Consultation (No-Demo Policy) · ISO 9001:2015 Certified · Live QR Verification', { x: 48, y: 60, size: 9, font: fontReg, color: rgb(0.3, 0.35, 0.42) });
+
+      const pdfBytes = Buffer.from(await pdfDoc.save());
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `attachment; filename="${safeFn}"`);
+      return res.status(200).send(pdfBytes);
+    } catch (_ePdf) {
+      if (fileId) return res.redirect(302, `https://drive.google.com/uc?export=download&id=${encodeURIComponent(fileId)}`);
+      return res.status(404).json({ ok: false, error: 'Brochure unavailable' });
+    }
   });
 
   app.get('/api/v70/dl/attachment/:fileId', async (req, res) => {

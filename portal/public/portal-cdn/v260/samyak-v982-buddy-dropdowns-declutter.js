@@ -275,6 +275,7 @@
   if (window.speechSynthesis) {
     try {
       window.speechSynthesis.speak = function (utterance) {
+        if (window.__SMYK_SHELL_V2_ACTIVE) return;
         if (!isExplicitTrustedAudioGestureV12126()) return;
         speakNaturalHinglishV982((utterance && utterance.text) || '');
       };
@@ -807,7 +808,7 @@
     // 5. Autonomous Living Activity Scheduler (Walks, Climbs/Peeks Edge, Sits at Laptop Desk, Lies Down)
     const ROAM_SEQUENCE = ['DESK', 'WALK', 'SIT', 'EDGE_PEEK', 'DESK', 'LIE'];
     let seqIdx = 0;
-    setInterval(() => {
+    if (!window.__SMYK_SHELL_V2_ACTIVE) setInterval(() => {
       if (!BUDDY_LIVE.roamEnabled || BUDDY_LIVE.focusSecondsLeft > 0) return;
       if (Date.now() < BUDDY_LIVE.typingHoldUntilMs) return;
       if (document.getElementById('smyk970MusePanel')) return;

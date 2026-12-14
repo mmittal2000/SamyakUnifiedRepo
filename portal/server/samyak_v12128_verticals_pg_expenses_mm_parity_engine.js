@@ -35,6 +35,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const truthLockV12136 = require('./samyak_v12136_global_truth_lock_engine');
 
 const VER_V12128 = 'v12.1.28';
 
@@ -127,6 +128,21 @@ const BRAND_OWNED_FOCO_BRANCHES = Object.freeze([
   'MH - Mumbai - Mira Road'
 ]);
 const BRAND_OWNED_FOCO_SET = new Set(BRAND_OWNED_FOCO_BRANCHES.map(b => b.toLowerCase()));
+const normalizeBrKeyV12138 = (s) => String(s || '').trim().toLowerCase().replace(/\s*-\s*/g, ' - ').replace(/\s+/g, ' ');
+const BRAND_OWNED_FOCO_NORM_SET = new Set(BRAND_OWNED_FOCO_BRANCHES.map(normalizeBrKeyV12138));
+const RECURRING_EXPENSE_CATEGORIES_V12138 = Object.freeze(['Rent', 'Electricity', 'Internet', 'Cleaning', 'Maintenance', 'Fixed Bills']);
+
+function normalizeRecurringCategoryV12138(rawCat) {
+  const c = cleanLow(rawCat);
+  if (!c) return 'Fixed Bills';
+  if (c.includes('rent') || c.includes('lease')) return 'Rent';
+  if (c.includes('electric') || c.includes('power') || c.includes('bijli')) return 'Electricity';
+  if (c.includes('internet') || c.includes('broadband') || c.includes('wifi') || c.includes('fiber')) return 'Internet';
+  if (c.includes('clean') || c.includes('housekeep') || c.includes('sweeper') || c.includes('water')) return 'Cleaning';
+  if (c.includes('maint') || c.includes('repair') || c.includes('ac service')) return 'Maintenance';
+  if (c.includes('sim') || c.includes('fixed') || c.includes('777')) return 'Fixed Bills';
+  return cleanStr(rawCat);
+}
 
 // Seeded from live MM Assets & Tenant Details (1mMsDqsgeg1h7mrAhzsWaqfCDs6_d4XTcrrzj_a96nKA, Sheet1!A1:L10)
 const SEED_MM_PROPERTIES_SHEET1 = Object.freeze([
@@ -462,8 +478,9 @@ function mountV12128Routes(app, deps = {}) {
     const q = (req && req.query) || {};
     const b = bodyOverride || (req && req.body) || {};
     const h = (req && req.headers) || {};
-    const email = cleanLow(q.email || b.email || h['x-samyak-user'] || h['x-samyak-user-email'] || '');
-    const realEmail = cleanLow(q.realEmail || b.realEmail || h['x-samyak-real-user'] || email);
+    const actor = cleanLow((req && (req.samyakActorEmail || req.samyakVerifiedEmail)) || '');
+    const email = actor || cleanLow(q.email || h['x-samyak-user'] || h['x-samyak-user-email'] || '');
+    const realEmail = cleanLow((req && req.samyakVerifiedEmail) || q.realEmail || h['x-samyak-real-user'] || email);
     const viewAsRole = cleanStr(q.viewAsRole || q.viewAs || b.viewAsRole || b.viewAs || '');
     let v = null;
     if (samyakV700 && typeof samyakV700.classifyViewerAccessV700 === 'function' && email) {
@@ -480,6 +497,13 @@ function mountV12128Routes(app, deps = {}) {
     base.isFranchiseSales = Boolean(FRANCHISE_SALES_EMAILS.has(base.email) || base.isFranchiseTeamMember || base.isFranchiseTeam);
     base.isAccountsOrAudit = Boolean(ACCOUNTS_AUDIT_EMAILS.has(base.email) || base.isAccounts || base.isAudit || /\b(account|audit)\b/i.test(cleanLow(base.role)));
     base.isPartnerCenter = Boolean(base.isPartner);
+    const roleBlob = `${cleanLow(base.role)} ${Array.isArray(base.rolesArray) ? base.rolesArray.join(' ').toLowerCase() : ''}`;
+    const isBmRole = /\b(branch[\s_-]*manager|branch[\s_-]*head|cent(?:er|re)[\s_-]*head|hub[\s_-]*head)\b/i.test(roleBlob);
+    const rawAllowedBrs = Array.isArray(base.allowedBranches) ? base.allowedBranches : [];
+    const matchedBoBrs = rawAllowedBrs.filter(br => BRAND_OWNED_FOCO_SET.has(cleanLow(br)) || BRAND_OWNED_FOCO_NORM_SET.has(normalizeBrKeyV12138(br)));
+    base.bmBrandOwnedBranches = (!base.isPartnerCenter && !base.isFranchisePartnerScoped && isBmRole && matchedBoBrs.length > 0) ? matchedBoBrs : [];
+    base.bmBrandOwnedNormSet = new Set(base.bmBrandOwnedBranches.map(normalizeBrKeyV12138));
+    base.isBrandOwnedBranchManager = base.bmBrandOwnedBranches.length > 0;
     base.isDryRun = Boolean(b.sanityDryRun === true || q.sanityDryRun === '1' || q.sanityDryRun === 'true' || h['x-samyak-sanity-dryrun'] === '1');
     return base;
   }
@@ -917,6 +941,7 @@ function mountV12128Routes(app, deps = {}) {
     const sourceF = cleanStr(req.query.source || 'ALL');
     const stateF = cleanStr(req.query.state || 'ALL');
     const datePresetF = cleanStr(req.query.datePreset || 'ALL').toUpperCase();
+    const dateByF = cleanStr(req.query.dateBy || 'CREATED').toUpperCase();
     const followUpFilterF = cleanStr(req.query.followUpFilter || req.query.fuFilter || 'ALL').toUpperCase();
     const fromDateF = cleanStr(req.query.fromDate || '');
     const toDateF = cleanStr(req.query.toDate || '');
@@ -1028,31 +1053,54 @@ function mountV12128Routes(app, deps = {}) {
           where.push(`LOWER(TRIM(COALESCE(state, ''))) = $${idx++}`);
           params.push(cleanLow(stateF));
         }
-        // Track B2: Wire LAST_7_DAYS, LAST_MONTH, NEXT_7_DAYS, DUE_FOLLOWUP & custom fromDate/toDate into SQL!
+        // Track B2 + TKT-1020/1021: Wire TODAY, ASSIGNED_TODAY, THIS_MONTH, LAST_7_DAYS, LAST_MONTH, NEXT_7_DAYS, DUE_FOLLOWUP, TODAY_ONLY, OVERDUE_ONLY & dateBy (CREATED|ASSIGNED|FOLLOWUP)!
         const todayYmdFilter = todayYmdIst();
-        if (datePresetF === 'LAST_7_DAYS') {
+        if (datePresetF === 'TODAY') {
+          where.push(`COALESCE(NULLIF(LEFT(lead_date,10),''), TO_CHAR(created_at AT TIME ZONE 'Asia/Kolkata','YYYY-MM-DD')) = $${idx++}`);
+          params.push(todayYmdFilter);
+        } else if (datePresetF === 'ASSIGNED_TODAY') {
+          where.push(`COALESCE(TO_CHAR(assigned_at AT TIME ZONE 'Asia/Kolkata','YYYY-MM-DD'), LEFT(COALESCE(lead_date,''),10), '') = $${idx++}`);
+          params.push(todayYmdFilter);
+        } else if (datePresetF === 'THIS_MONTH') {
+          where.push(`COALESCE(NULLIF(LEFT(lead_date,7),''), TO_CHAR(created_at AT TIME ZONE 'Asia/Kolkata','YYYY-MM')) = $${idx++}`);
+          params.push(todayYmdFilter.slice(0, 7));
+        } else if (datePresetF === 'LAST_7_DAYS') {
           const d7 = new Date(Date.now() + 19800000 - 7 * 86400000).toISOString().slice(0, 10);
-          where.push(`(COALESCE(lead_date, '') >= $${idx++} OR created_at >= NOW() - INTERVAL '7 days')`);
+          where.push(`(LEFT(COALESCE(lead_date, ''),10) >= $${idx++} OR created_at >= NOW() - INTERVAL '7 days')`);
           params.push(d7);
         } else if (datePresetF === 'LAST_MONTH') {
           const d30 = new Date(Date.now() + 19800000 - 30 * 86400000).toISOString().slice(0, 10);
-          where.push(`(COALESCE(lead_date, '') >= $${idx++} OR created_at >= NOW() - INTERVAL '30 days')`);
+          where.push(`(LEFT(COALESCE(lead_date, ''),10) >= $${idx++} OR created_at >= NOW() - INTERVAL '30 days')`);
           params.push(d30);
-        } else if (datePresetF === 'NEXT_7_DAYS' || followUpFilterF === 'NEXT_7_DAYS') {
+        }
+
+        if (datePresetF === 'NEXT_7_DAYS' || followUpFilterF === 'NEXT_7_DAYS') {
           const plus7 = new Date(Date.now() + 19800000 + 7 * 86400000).toISOString().slice(0, 10);
-          where.push(`(COALESCE(next_follow_up, '') >= $${idx} AND COALESCE(next_follow_up, '') <= $${idx + 1})`);
+          where.push(`(LEFT(COALESCE(next_follow_up, ''),10) >= $${idx} AND LEFT(COALESCE(next_follow_up, ''),10) <= $${idx + 1})`);
           params.push(todayYmdFilter, plus7);
           idx += 2;
         } else if (datePresetF === 'DUE_FOLLOWUP' || followUpFilterF === 'DUE_FOLLOWUP' || followUpFilterF === 'TODAY_OVERDUE') {
-          where.push(`(COALESCE(next_follow_up, '') <> '' AND COALESCE(next_follow_up, '') <= $${idx++})`);
+          where.push(`(COALESCE(next_follow_up, '') <> '' AND LEFT(COALESCE(next_follow_up, ''),10) <= $${idx++})`);
+          params.push(todayYmdFilter);
+        } else if (followUpFilterF === 'TODAY_ONLY') {
+          where.push(`LEFT(COALESCE(next_follow_up, ''),10) = $${idx++}`);
+          params.push(todayYmdFilter);
+        } else if (followUpFilterF === 'OVERDUE_ONLY') {
+          where.push(`(COALESCE(next_follow_up, '') <> '' AND LEFT(COALESCE(next_follow_up, ''),10) < $${idx++})`);
           params.push(todayYmdFilter);
         }
+
+        const customDateExpr = dateByF === 'FOLLOWUP'
+          ? `LEFT(COALESCE(next_follow_up, ''), 10)`
+          : dateByF === 'ASSIGNED'
+            ? `COALESCE(TO_CHAR(assigned_at AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM-DD'), LEFT(COALESCE(lead_date,''),10), '')`
+            : `LEFT(COALESCE(lead_date, ''), 10)`;
         if (/^\d{4}-\d{2}-\d{2}$/.test(fromDateF)) {
-          where.push(`COALESCE(lead_date, '') >= $${idx++}`);
+          where.push(`(${customDateExpr} <> '' AND ${customDateExpr} >= $${idx++})`);
           params.push(fromDateF);
         }
         if (/^\d{4}-\d{2}-\d{2}$/.test(toDateF)) {
-          where.push(`COALESCE(lead_date, '') <= $${idx++}`);
+          where.push(`(${customDateExpr} <> '' AND ${customDateExpr} <= $${idx++})`);
           params.push(toDateF);
         }
         if (qStr) {
@@ -1242,14 +1290,19 @@ function mountV12128Routes(app, deps = {}) {
     res.setHeader('Cache-Control', 'no-store');
     const viewer = resolveViewer(req);
     if (!viewer.email) return res.status(401).json({ ok: false, error: 'Login required.' });
-    if (viewer.isPartnerCenter || (!viewer.isStrictCmd && !viewer.isAdmin && !viewer.isAccountsOrAudit)) {
+    const hasGlobalAccess = Boolean(viewer.isStrictCmd || viewer.isAdmin || viewer.isAccountsOrAudit);
+    const hasBmAccess = Boolean(!viewer.isPartnerCenter && viewer.isBrandOwnedBranchManager);
+    if (viewer.isPartnerCenter || (!hasGlobalAccess && !hasBmAccess)) {
       return res.status(403).json({
         ok: false,
         code: 'RECURRING_EXPENSES_BRAND_OWNED_ADMIN_ACCOUNTS_ONLY',
-        error: 'Brand-Owned Recurring Expenses Tracker is strictly restricted to CMD, Admins & Accounts/Audit.'
+        error: 'Brand-Owned Recurring Expenses Tracker is strictly restricted to CMD, Admins, Accounts/Audit & Brand-Owned Branch Managers.'
       });
     }
     const monthYm = cleanStr(req.query.month || '2026-12');
+    const branchFilter = cleanStr(req.query.branch || '');
+    const categoryFilter = cleanStr(req.query.category || '');
+    const statusFilter = cleanStr(req.query.status || '');
     const pool = getPool();
     await ensureV12128Tables(pool);
 
@@ -1281,32 +1334,49 @@ function mountV12128Routes(app, deps = {}) {
     // Strictly filter to Brand-Owned + FOCO + Corporate Office (ZERO Partner/Franchise centers ever!)
     const today = todayYmdIst();
     const enriched = rows
-      .filter(r => BRAND_OWNED_FOCO_SET.has(cleanLow(r.branch)))
+      .filter(r => {
+        const brNorm = normalizeBrKeyV12138(r.branch);
+        if (!BRAND_OWNED_FOCO_SET.has(cleanLow(r.branch)) && !BRAND_OWNED_FOCO_NORM_SET.has(brNorm)) return false;
+        if (!hasGlobalAccess && hasBmAccess && !viewer.bmBrandOwnedNormSet.has(brNorm)) return false;
+        if (branchFilter && brNorm !== normalizeBrKeyV12138(branchFilter)) return false;
+        if (categoryFilter && normalizeRecurringCategoryV12138(r.category) !== normalizeRecurringCategoryV12138(categoryFilter)) return false;
+        return true;
+      })
       .map(r => {
         const agreed = Number(r.agreedAmountRs || 0);
         const paid = Number(r.actualPaidRs || 0);
         const varianceRs = paid > 0 ? (paid - agreed) : 0;
         const variancePct = (agreed > 0 && paid > 0) ? Math.round(((paid - agreed) / agreed) * 1000) / 10 : 0;
-        const isUtility = /electricity|internet|broadband|utility/i.test(r.category);
+        const canonicalCat = normalizeRecurringCategoryV12138(r.category);
+        const isUtility = /electricity|internet|broadband|utility/i.test(`${r.category} ${canonicalCat}`);
         const utilitySpikeAlert = Boolean(isUtility && variancePct > 20);
         const overdueAlert = Boolean(cleanLow(r.status) === 'overdue' || (paid <= 0 && r.dueDate && r.dueDate < today));
+        const resolvedStatus = cleanLow(r.status) === 'paid' ? 'Paid' : (overdueAlert && paid <= 0 ? 'Overdue' : (r.status === 'Due Soon' ? 'Pending' : r.status));
         return {
           ...r,
-          status: overdueAlert && paid <= 0 ? 'Overdue' : r.status,
+          categoryCanonical: canonicalCat,
+          status: resolvedStatus,
           varianceRs,
           variancePct,
           utilitySpikeAlert,
           overdueAlert
         };
+      })
+      .filter(r => {
+        if (!statusFilter) return true;
+        if (cleanLow(statusFilter) === 'pending') return r.status === 'Pending' || r.status === 'Due Soon';
+        return cleanLow(r.status) === cleanLow(statusFilter);
       });
 
     const totals = enriched.reduce((acc, r) => {
       acc.agreedRs += r.agreedAmountRs;
       acc.paidRs += r.actualPaidRs;
+      if (r.status === 'Paid') acc.paidCount++;
+      else acc.unpaidCount++;
       if (r.utilitySpikeAlert) acc.spikeAlertsCount++;
       if (r.overdueAlert) acc.overdueAlertsCount++;
       return acc;
-    }, { agreedRs: 0, paidRs: 0, spikeAlertsCount: 0, overdueAlertsCount: 0 });
+    }, { agreedRs: 0, paidRs: 0, paidCount: 0, unpaidCount: 0, spikeAlertsCount: 0, overdueAlertsCount: 0 });
 
     return res.json({
       ok: true,
@@ -1314,8 +1384,10 @@ function mountV12128Routes(app, deps = {}) {
       monthYm,
       strictlyBrandOwnedOnly: true,
       zeroFranchisePartnerBranches: true,
-      categories: ['Rent', 'Electricity Bill', 'Internet / Broadband', 'Housekeeping / Water / Maintenance', 'SIM / Fixed Bills'],
-      allowedBranches: BRAND_OWNED_FOCO_BRANCHES,
+      scopedToOwnBranchOnly: Boolean(!hasGlobalAccess && hasBmAccess),
+      canEditBaseline: Boolean(viewer.isStrictCmd || viewer.isAdmin),
+      categories: RECURRING_EXPENSE_CATEGORIES_V12138,
+      allowedBranches: (!hasGlobalAccess && hasBmAccess) ? viewer.bmBrandOwnedBranches : BRAND_OWNED_FOCO_BRANCHES,
       totals,
       items: enriched
     });
@@ -1324,15 +1396,26 @@ function mountV12128Routes(app, deps = {}) {
   app.post('/api/v12128/accounts/recurring-expenses', async (req, res) => {
     const b = req.body || {};
     const viewer = resolveViewer(req, b);
-    if (!viewer.isStrictCmd && !viewer.isAdmin && !viewer.isAccountsOrAudit) {
-      return res.status(403).json({ ok: false, error: 'Only CMD, Admins & Accounts/Audit can save Brand-Owned Recurring Expenses.' });
+    if (!viewer.email) return res.status(401).json({ ok: false, error: 'Login required.' });
+    const hasGlobalAccess = Boolean(viewer.isStrictCmd || viewer.isAdmin || viewer.isAccountsOrAudit);
+    const hasBmAccess = Boolean(!viewer.isPartnerCenter && viewer.isBrandOwnedBranchManager);
+    if (viewer.isPartnerCenter || (!hasGlobalAccess && !hasBmAccess)) {
+      return res.status(403).json({ ok: false, error: 'Only CMD, Admins, Accounts/Audit & Brand-Owned Branch Managers can save Brand-Owned Recurring Expenses.' });
     }
     const branch = cleanStr(b.branch);
-    if (!BRAND_OWNED_FOCO_SET.has(cleanLow(branch))) {
+    const brNorm = normalizeBrKeyV12138(branch);
+    if (!BRAND_OWNED_FOCO_SET.has(cleanLow(branch)) && !BRAND_OWNED_FOCO_NORM_SET.has(brNorm)) {
       return res.status(403).json({
         ok: false,
         code: 'PARTNER_BRANCH_FORBIDDEN_IN_RECURRING_EXPENSES',
         error: `Branch "${branch}" is not a Samyak Brand-Owned / FOCO / Corporate Office center. Franchise/Partner branches are strictly excluded from Recurring Expenses.`
+      });
+    }
+    if (!hasGlobalAccess && hasBmAccess && !viewer.bmBrandOwnedNormSet.has(brNorm)) {
+      return res.status(403).json({
+        ok: false,
+        code: 'BRANCH_MANAGER_OWN_BRANCH_ONLY',
+        error: `Branch Managers may only update Recurring Expenses for their assigned Brand-Owned branch (${viewer.bmBrandOwnedBranches.join(', ')}).`
       });
     }
     // Enforce >=8 KB proof guard on real proof uploads
@@ -1397,9 +1480,116 @@ function mountV12128Routes(app, deps = {}) {
       }
       // Zero double-entry: async one-way mirror to `2026 Fees Received Form!Exp`
       await enqueueSheetOutboxV12128(pool, 'RECURRING_EXPENSES', '2026 Fees Received Form!Exp', 'MIRROR_APPEND', rec, viewer.email, false);
+      await truthLockV12136.bumpGlobalMutationEpochV12136(pool, branch, 'v12128_recurring_expenses', viewer.email).catch(() => {});
       await bumpCache(pool, 'POST /api/v12128/accounts/recurring-expenses', viewer.email, false);
     }
     return res.json({ ok: true, sanityDryRun: viewer.isDryRun, mirroredOneWayToExpOutbox: true, expense: rec });
+  });
+
+  app.post('/api/v12128/accounts/recurring-expenses/:expId/mark-paid', async (req, res) => {
+    const b = req.body || {};
+    const viewer = resolveViewer(req, b);
+    if (!viewer.email) return res.status(401).json({ ok: false, error: 'Login required.' });
+    const hasGlobalAccess = Boolean(viewer.isStrictCmd || viewer.isAdmin || viewer.isAccountsOrAudit);
+    const hasBmAccess = Boolean(!viewer.isPartnerCenter && viewer.isBrandOwnedBranchManager);
+    if (viewer.isPartnerCenter || (!hasGlobalAccess && !hasBmAccess)) {
+      return res.status(403).json({ ok: false, error: 'Only CMD, Admins, Accounts/Audit & Brand-Owned Branch Managers can mark recurring bills Paid.' });
+    }
+    const expId = cleanStr(req.params.expId || '');
+    if (!expId) return res.status(400).json({ ok: false, error: 'Missing recurring expense expId.' });
+    const pool = getPool();
+    await ensureV12128Tables(pool);
+
+    let row = MEM_V12128.recurringExpenses.find(x => x.expId === expId) || null;
+    if (pool && typeof pool.query === 'function') {
+      const q = await pool.query(`SELECT * FROM samyak_v12128_recurring_expenses WHERE exp_id = $1 LIMIT 1`, [expId]).catch(() => ({ rows: [] }));
+      if (q.rows && q.rows[0]) {
+        const r = q.rows[0];
+        row = {
+          expId: r.exp_id, monthYm: r.month_ym, branch: r.branch, category: r.category,
+          agreedAmountRs: Number(r.agreed_amount_rs || 0), actualPaidRs: Number(r.actual_paid_rs || 0),
+          dueDate: r.due_date || '', status: r.status || 'Pending', paymentMode: r.payment_mode || '',
+          utrNo: r.utr_no || '', paidBy: r.paid_by || '', proofUrl: r.proof_url || '', note: r.note || ''
+        };
+      }
+    }
+    if (!row) return res.status(404).json({ ok: false, error: `Recurring expense "${expId}" not found.` });
+    const brNorm = normalizeBrKeyV12138(row.branch);
+    if (!BRAND_OWNED_FOCO_SET.has(cleanLow(row.branch)) && !BRAND_OWNED_FOCO_NORM_SET.has(brNorm)) {
+      return res.status(403).json({ ok: false, error: 'Partner/Franchise branches cannot be paid under Brand-Owned Recurring Expenses.' });
+    }
+    if (!hasGlobalAccess && hasBmAccess && !viewer.bmBrandOwnedNormSet.has(brNorm)) {
+      return res.status(403).json({ ok: false, error: 'Branch Managers may only mark Paid for their assigned Brand-Owned branch.' });
+    }
+
+    const paidAmountRs = Math.max(0, Number(b.actualPaidRs != null && b.actualPaidRs !== '' ? b.actualPaidRs : (row.actualPaidRs > 0 ? row.actualPaidRs : row.agreedAmountRs)));
+    const paymentMode = cleanStr(b.paymentMode || row.paymentMode || 'Bank Transfer');
+    const utrNo = cleanStr(b.utrNo || row.utrNo || '');
+    const paidBy = cleanStr(b.paidBy || viewer.displayName || viewer.email);
+    const note = cleanStr(b.note || row.note || `Marked Paid via Recurring Expenses (${row.monthYm})`);
+    const updated = {
+      ...row,
+      actualPaidRs: paidAmountRs,
+      status: 'Paid',
+      paymentMode,
+      utrNo,
+      paidBy,
+      note
+    };
+    const linkedFormId = `EXP-${expId}`.slice(0, 64);
+
+    if (!viewer.isDryRun) {
+      const idx = MEM_V12128.recurringExpenses.findIndex(x => x.expId === expId);
+      if (idx >= 0) MEM_V12128.recurringExpenses[idx] = updated;
+      else MEM_V12128.recurringExpenses.unshift(updated);
+
+      if (pool && typeof pool.query === 'function') {
+        await pool.query(
+          `UPDATE samyak_v12128_recurring_expenses
+              SET actual_paid_rs = $2, status = 'Paid', payment_mode = $3, utr_no = $4, paid_by = $5, note = $6, updated_by = $7, updated_at = NOW()
+            WHERE exp_id = $1`,
+          [expId, paidAmountRs, paymentMode, utrNo, paidBy, note, viewer.email]
+        ).catch(() => {});
+
+        await pool.query(
+          `INSERT INTO samyak_submitted_forms_v751
+             (form_id, submitted_date, form_type, form_type_label, enrolment_id, student_or_title, branch, amount_rs, mode, submitted_by, settled, settlement_status, settled_by, settled_ref, proof_url, remarks, payload_json, created_at, updated_at, sheet_sync_status, idempotency_key)
+           VALUES ($1,$2,'EXPENSE','Recurring Branch Expense','',$3,$4,$5,$6,$7,TRUE,'SETTLED',$7,$8,$9,$10,$11::jsonb,NOW(),NOW(),'QUEUED',$12)
+           ON CONFLICT (form_id) DO UPDATE SET
+             amount_rs = EXCLUDED.amount_rs,
+             mode = EXCLUDED.mode,
+             settled_ref = EXCLUDED.settled_ref,
+             remarks = EXCLUDED.remarks,
+             payload_json = EXCLUDED.payload_json,
+             updated_at = NOW()`,
+          [
+            linkedFormId,
+            todayYmdIst(),
+            `${row.branch} — ${row.category} (${row.monthYm})`,
+            row.branch,
+            paidAmountRs,
+            paymentMode,
+            viewer.email,
+            utrNo,
+            row.proofUrl || '',
+            note,
+            JSON.stringify({ source: 'RECURRING_EXPENSES_V12128', expId, monthYm: row.monthYm, category: row.category, agreedAmountRs: row.agreedAmountRs, actualPaidRs: paidAmountRs, utrNo, paidBy }),
+            `REXP-PAID-${expId}-${row.monthYm}`
+          ]
+        ).catch(() => {});
+      }
+      await enqueueSheetOutboxV12128(pool, 'RECURRING_EXPENSES', '2026 Fees Received Form!Exp', 'MIRROR_APPEND', { ...updated, linkedFormId }, viewer.email, false);
+      await truthLockV12136.bumpGlobalMutationEpochV12136(pool, row.branch, 'v12128_recurring_expenses_mark_paid', viewer.email).catch(() => {});
+      await bumpCache(pool, `POST /api/v12128/accounts/recurring-expenses/${expId}/mark-paid`, viewer.email, false);
+    }
+
+    return res.json({
+      ok: true,
+      sanityDryRun: viewer.isDryRun,
+      expId,
+      linkedExpenseFormId: linkedFormId,
+      expense: updated
+    });
   });
 
   // ==========================================================================

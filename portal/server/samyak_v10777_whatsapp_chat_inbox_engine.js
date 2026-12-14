@@ -561,8 +561,9 @@ function mountV10777WhatsappChatInboxRoutes(app, deps = {}) {
   async function resolveViewer(req) {
     const b = (req.body && typeof req.body === 'object') ? req.body : {};
     const q = req.query || {};
-    const email = cleanLow(q.email || b.email || req.headers['x-samyak-user'] || '');
-    const realEmail = cleanLow(q.realEmail || b.realEmail || req.headers['x-samyak-real-user'] || email);
+    const actor = cleanLow((req && (req.samyakActorEmail || req.samyakVerifiedEmail)) || '');
+    const email = actor || cleanLow(q.email || req.headers['x-samyak-user'] || '');
+    const realEmail = cleanLow((req && req.samyakVerifiedEmail) || q.realEmail || req.headers['x-samyak-real-user'] || email);
     const viewAsRole = cleanStr(q.viewAsRole || b.viewAsRole || '');
     if (!email || !samyakV700 || typeof samyakV700.classifyViewerAccessV700 !== 'function') {
       return null;
@@ -733,6 +734,19 @@ function mountV10777WhatsappChatInboxRoutes(app, deps = {}) {
 
     if (pool) {
       try {
+        // Also import any threads from legacy samyak_wa_10777_conversations_v1048 table into PG + memory (TKT-1016)
+        await pool.query(
+          `INSERT INTO samyak_v10777_chat_threads
+             (thread_id, mobile10, contact_name, branch, entity_type, lead_type, matched_student_id, matched_lead_id, assigned_owner_name, assigned_owner_email, status, unread_count, last_message_at, updated_at)
+           SELECT 'WA10777-' || mobile_10, mobile_10, COALESCE(NULLIF(investor_name,''), 'Franchise Investor'), COALESCE(NULLIF(city,''), 'Franchise B2B'),
+                  'FRANCHISE_LEAD', 'FRANCHISE', '', COALESCE(lead_id,''), COALESCE(NULLIF(assigned_to_name,''), COALESCE(NULLIF(picked_by_name,''), 'Unassigned')),
+                  LOWER(COALESCE(NULLIF(assigned_to_email,''), COALESCE(picked_by_email,''))), COALESCE(NULLIF(status,''), 'OPEN'), COALESCE(unread_count,0),
+                  COALESCE(last_message_at, NOW()), COALESCE(updated_at, NOW())
+             FROM samyak_wa_10777_conversations_v1048
+            WHERE LENGTH(COALESCE(mobile_10,'')) = 10
+           ON CONFLICT (thread_id) DO NOTHING`
+        ).catch(() => {});
+
         const sqlRes = await pool.query(
           `SELECT * FROM samyak_v10777_chat_threads WHERE lead_type = 'FRANCHISE' ORDER BY last_message_at DESC LIMIT 60`
         );
@@ -1004,8 +1018,47 @@ function mountV10777WhatsappChatInboxRoutes(app, deps = {}) {
     text = text.replace(/\bfree\s+demo(\s+class|\s+session)?\b/gi, '1-on-1 Expert Career Consultation');
 
     const nowTsMs = Date.now();
+    // Optional direct Meta Cloud API dispatch when env vars are configured on Cloud Run
+    const metaPhoneId = cleanStr(process.env.WA_FRANCHISE_10777_PHONE_ID || '');
+    const metaToken = cleanStr(process.env.WA_FRANCHISE_10777_ACCESS_TOKEN || '');
+    let metaConfigured = Boolean(metaPhoneId && metaToken);
+    let metaSent = false;
+    let metaMessageId = '';
+    let metaError = '';
+    let deliveryStatus = metaConfigured ? 'SENT' : 'QUEUED_META_CONFIG_NEEDED';
+
+    if (!b.sanityDryRun && metaConfigured && cleanStr(thread.mobile10).length === 10 && text) {
+      try {
+        const metaRes = await fetch(`https://graph.facebook.com/v20.0/${encodeURIComponent(metaPhoneId)}/messages`, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${metaToken}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            messaging_product: 'whatsapp',
+            to: `91${cleanStr(thread.mobile10)}`,
+            type: 'text',
+            text: { body: text }
+          })
+        });
+        const metaJson = await metaRes.json().catch(() => ({}));
+        if (metaRes.ok && metaJson && Array.isArray(metaJson.messages) && metaJson.messages[0]) {
+          metaSent = true;
+          metaMessageId = cleanStr(metaJson.messages[0].id || '');
+          deliveryStatus = 'SENT';
+        } else {
+          metaError = cleanStr((metaJson && metaJson.error && metaJson.error.message) || `Meta HTTP ${metaRes.status}`);
+          deliveryStatus = 'META_API_ERROR';
+        }
+      } catch (errMeta) {
+        metaError = cleanStr(errMeta && errMeta.message || 'Meta network error');
+        deliveryStatus = 'META_API_ERROR';
+      }
+    }
+
     const msgObj = {
-      msgId: 'M10777-' + nowTsMs + '-' + Math.random().toString(36).slice(2, 6),
+      msgId: metaMessageId || ('M10777-' + nowTsMs + '-' + Math.random().toString(36).slice(2, 6)),
       clientTempId: cleanStr(b.clientTempId || ''),
       dir: 'OUTBOUND',
       sender: cleanStr(viewer.displayName || viewer.email),
@@ -1017,7 +1070,10 @@ function mountV10777WhatsappChatInboxRoutes(app, deps = {}) {
       replyToMsgId,
       replyToText,
       reactions: {},
-      deliveryStatus: 'DELIVERED',
+      deliveryStatus,
+      metaConfigured,
+      metaSent,
+      metaError,
       tsMs: nowTsMs,
       atIst: nowIstStamp()
     };
@@ -1057,6 +1113,9 @@ function mountV10777WhatsappChatInboxRoutes(app, deps = {}) {
     return res.json({
       ok: true,
       complianceGateVerified: true,
+      metaConfigured,
+      metaSent,
+      metaError,
       compliance: {
         checked: true,
         isFeeAck: Boolean(gateRes.isFeeAck),

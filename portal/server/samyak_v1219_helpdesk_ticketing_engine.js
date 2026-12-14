@@ -534,8 +534,9 @@ function mountV1219HelpdeskTicketingRoutes(app, deps = {}) {
   const getEnv = typeof deps.getEnv === 'function' ? deps.getEnv : () => process.env;
 
   function resolveViewer(req) {
-    const email = cleanLow((req.query && req.query.email) || (req.body && req.body.email) || (req.headers && req.headers['x-samyak-user']) || '');
-    const realEmail = cleanLow((req.query && req.query.realEmail) || (req.body && req.body.realEmail) || (req.headers && req.headers['x-samyak-real-user']) || email);
+    const actor = cleanLow((req && (req.samyakActorEmail || req.samyakVerifiedEmail)) || '');
+    const email = actor || cleanLow((req.query && req.query.email) || (req.headers && req.headers['x-samyak-user']) || '');
+    const realEmail = cleanLow((req && req.samyakVerifiedEmail) || (req.query && req.query.realEmail) || (req.headers && req.headers['x-samyak-real-user']) || email);
     const viewAsRole = cleanStr((req.query && req.query.viewAsRole) || (req.body && req.body.viewAsRole) || '');
     if (samyakV700 && typeof samyakV700.classifyViewerAccessV700 === 'function' && email) {
       return samyakV700.classifyViewerAccessV700(email, viewAsRole, realEmail);

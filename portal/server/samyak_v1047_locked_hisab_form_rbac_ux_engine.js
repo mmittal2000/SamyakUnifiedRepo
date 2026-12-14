@@ -1847,6 +1847,35 @@ function mountSamyakV1047Routes(app, deps = {}) {
     }
     if (!isDryRun && processed.length) {
       STATE_V1047.meta10777Events.unshift(...processed.slice(0, 25));
+      // Persist every inbound Meta 10777 message into PG samyak_v10777_chat_threads & chat_messages (fixes TKT-1016!)
+      const pool1047 = typeof getPool === 'function' ? getPool() : null;
+      if (pool1047 && typeof pool1047.query === 'function') {
+        for (const ev of processed) {
+          const ph10 = cleanStr(ev.mobile10).replace(/\D/g, '').slice(-10);
+          if (ph10.length !== 10) continue;
+          const thId = `WA10777-${ph10}`;
+          const msgId = `MINB-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+          const nowIst = nowIstV1047();
+          await pool1047.query(
+            `INSERT INTO samyak_v10777_chat_threads
+               (thread_id, mobile10, contact_name, branch, entity_type, lead_type, matched_student_id, matched_lead_id, assigned_owner_name, assigned_owner_email, status, unread_count, last_message_at, updated_at)
+             VALUES ($1,$2,$3,$4,'FRANCHISE_LEAD','FRANCHISE','',$5,'Unassigned','','OPEN',1,NOW(),NOW())
+             ON CONFLICT (thread_id) DO UPDATE SET
+               contact_name = COALESCE(NULLIF(EXCLUDED.contact_name,''), samyak_v10777_chat_threads.contact_name),
+               unread_count = COALESCE(samyak_v10777_chat_threads.unread_count, 0) + 1,
+               last_message_at = NOW(),
+               updated_at = NOW()`,
+            [thId, ph10, cleanStr(ev.investorName || 'Franchise Investor'), cleanStr(ev.city || 'Franchise B2B'), crmSyncedLeadId || thId]
+          ).catch(() => {});
+          await pool1047.query(
+            `INSERT INTO samyak_v10777_chat_messages
+               (msg_id, thread_id, direction, sender, body, template_id, delivery_status, created_at_ist, attachment_json, reply_to_msg_id)
+             VALUES ($1,$2,'INBOUND',$3,$4,$5,'RECEIVED',$6,'null'::jsonb,'')
+             ON CONFLICT (msg_id) DO NOTHING`,
+            [msgId, thId, cleanStr(ev.investorName || ph10), cleanStr(ev.inboundText || `Franchise Inquiry (${ev.city || 'India'})`), cleanStr(ev.autoReplyTemplate || ''), nowIst]
+          ).catch(() => {});
+        }
+      }
     }
     return res.json({
       ok: true,

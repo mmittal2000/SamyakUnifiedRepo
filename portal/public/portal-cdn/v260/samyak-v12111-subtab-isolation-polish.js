@@ -361,11 +361,15 @@
       (curSub === 'CASH_HISAB' || curSub === 'DUE_FEES' || curSub === 'FEES_RECEIPTS') ? feesTargetSub :
       (curSub === 'ATTENDANCE_QA' || curSub === 'ATTENDANCE' || curSub === 'BATCHES') ? 'ATTENDANCE_QA' :
       (curSub === 'CERTIFICATES' || curSub === 'PLACEMENTS') ? 'CERTIFICATES' :
-      (curSub === 'ACADEMIC_QA' || curSub === 'ACADEMICS' || curSub === 'FEES' || curSub === 'COURSES_FEES' || curSub === 'ALUMNI' || curSub === 'SUBMITTED_FORMS' || curSub === 'CORRECTIONS') ? curSub :
+      (curSub === 'COUNSELOR_DESK' || curSub === 'DUE_DESK' || curSub === 'ACADEMIC_QA' || curSub === 'ACADEMICS' || curSub === 'FEES' || curSub === 'COURSES_FEES' || curSub === 'ALUMNI' || curSub === 'SUBMITTED_FORMS' || curSub === 'CORRECTIONS') ? curSub :
       'DIRECTORY';
 
     const pills = [
       { id: 'DIRECTORY', label: '🎓 Student 360°' },
+      ...(!viewer.isPartner ? [
+        { id: 'COUNSELOR_DESK', label: '👩‍💼 Counselor Desk' },
+        { id: 'DUE_DESK', label: '📞 Due Team Desk' }
+      ] : []),
       { id: feesTargetSub, label: '💰 Fees & Receipts' },
       { id: 'ATTENDANCE_QA', label: '📅 Attendance & Batches' },
       { id: 'CERTIFICATES', label: '🏅 Certificates & Placements' }

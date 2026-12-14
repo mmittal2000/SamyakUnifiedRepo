@@ -500,7 +500,7 @@
     }
   }
 
-  setInterval(syncV12135UiHooks, 1200);
+  if (!window.__SMYK_SHELL_V2_ACTIVE) setInterval(syncV12135UiHooks, 5000);
   window.addEventListener('hashchange', function () { setTimeout(syncV12135UiHooks, 200); });
   setTimeout(syncV12135UiHooks, 800);
 })();

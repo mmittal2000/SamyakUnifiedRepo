@@ -34,6 +34,7 @@
     territoryQuery: '',
     activeHostId: '',
     datePreset: 'ALL',
+    dateBy: 'CREATED',
     dateFrom: '',
     dateTo: '',
     followUpFilter: 'ALL',
@@ -207,6 +208,7 @@
   function timelineEventBadge855(evType) {
     const t = String(evType || '').toUpperCase();
     if (t.includes('WHATSAPP_INBOUND') || t.includes('WA_REPLY')) return { icon: '💬', label: 'Investor WhatsApp Reply', cls: 'smyk854-tl-prop', cat: 'PROPOSALS' };
+    if (t.includes('BOLNA')) return { icon: '🤖', label: 'Bolna AI Call (74138.10777)', cls: 'smyk854-tl-call', cat: 'CALLS' };
     if (t.includes('INBOUND')) return { icon: '📲', label: 'Inbound Call', cls: 'smyk854-tl-inbound', cat: 'CALLS' };
     if (t.includes('OUTBOUND') || t.includes('TELEPHONY') || t.includes('CALL')) return { icon: '📞', label: t === 'CALL_DISPOSITION' ? 'Call Disposition' : 'Telephony Call', cls: 'smyk854-tl-call', cat: 'CALLS' };
     if (t.includes('REGISTERED')) return { icon: '🆕', label: 'Registered in Meritto', cls: 'smyk854-tl-origin', cat: 'STAGE' };
@@ -260,9 +262,10 @@
         source: ST854.source,
         state: ST854.state,
         datePreset: ST854.datePreset || 'ALL',
+        dateBy: ST854.dateBy || 'CREATED',
         followUpFilter: ST854.followUpFilter || 'ALL',
-        fromDate: ST854.fromDate || '',
-        toDate: ST854.toDate || '',
+        fromDate: ST854.dateFrom || ST854.fromDate || '',
+        toDate: ST854.dateTo || ST854.toDate || '',
         sortBy: ST854.sortBy,
         page: ST854.page,
         pageSize: ST854.pageSize
@@ -467,8 +470,13 @@
           <option value="THIS_MONTH" ${ST854.datePreset === 'THIS_MONTH' ? 'selected' : ''}>📅 This Month</option>
           <option value="LAST_MONTH" ${ST854.datePreset === 'LAST_MONTH' ? 'selected' : ''}>📅 Last Month</option>
         </select>
-        <input id="smyk854DateFromIn" type="date" class="smyk854-inp" style="width:136px;" title="Lead Date From" value="${esc(ST854.dateFrom)}" onchange="ST854.datePreset='ALL';window.smyk854ApplyFilters()" />
-        <input id="smyk854DateToIn" type="date" class="smyk854-inp" style="width:136px;" title="Lead Date To" value="${esc(ST854.dateTo)}" onchange="ST854.datePreset='ALL';window.smyk854ApplyFilters()" />
+        <select id="smyk854DateBySel" class="smyk854-sel" onchange="window.smyk854ApplyFilters()">
+          <option value="CREATED" ${ST854.dateBy === 'CREATED' ? 'selected' : ''}>Dates: Lead Created</option>
+          <option value="ASSIGNED" ${ST854.dateBy === 'ASSIGNED' ? 'selected' : ''}>Dates: Assigned Date</option>
+          <option value="FOLLOWUP" ${ST854.dateBy === 'FOLLOWUP' ? 'selected' : ''}>Dates: Follow-Up Date</option>
+        </select>
+        <input id="smyk854DateFromIn" type="date" class="smyk854-inp" style="width:136px;" title="Date From" value="${esc(ST854.dateFrom)}" onchange="ST854.datePreset='ALL';window.smyk854ApplyFilters()" />
+        <input id="smyk854DateToIn" type="date" class="smyk854-inp" style="width:136px;" title="Date To" value="${esc(ST854.dateTo)}" onchange="ST854.datePreset='ALL';window.smyk854ApplyFilters()" />
         <select id="smyk854FuFilterSel" class="smyk854-sel" onchange="window.smyk854ApplyFilters()">
           <option value="ALL" ${ST854.followUpFilter === 'ALL' ? 'selected' : ''}>Follow-Up: All</option>
           <option value="DUE_FOLLOWUP" ${ST854.followUpFilter === 'DUE_FOLLOWUP' ? 'selected' : ''}>⏰ Due Follow-Up (${bc.DUE_FOLLOWUP || 0})</option>
@@ -569,6 +577,7 @@
                       <div style="display:flex;gap:4px;">
                         <button type="button" class="smyk854-btn smyk854-btn-green" title="Share Official 24-Page Booklet" onclick="window.smyk930ShareLeadCollateral('${esc(ld.leadId)}','BOOKLET')">📘 Booklet</button>
                         <button type="button" class="smyk854-btn" title="Share Partner Review Video" onclick="window.smyk930ShareLeadCollateral('${esc(ld.leadId)}','PARTNER_VIDEO')">🎬 Video</button>
+                        <button type="button" class="smyk854-btn" style="background:#eef2ff;color:#3730a3;border-color:#c7d2fe;font-weight:800;" title="Trigger 1-Click Bolna AI Call from 74138.10777" onclick="window.smyk12138TriggerBolnaAiCall('${esc(ld.leadId)}', this)">🤖 AI Call</button>
                       </div>
                     </div>
                   </td>
@@ -1216,6 +1225,26 @@
     renderDrawerFromCachedRes855();
   };
 
+  window.smyk12138TriggerBolnaAiCall = async function (leadId, btnEl) {
+    if (!leadId) return;
+    if (btnEl) { btnEl.disabled = true; btnEl.dataset.origTxt = btnEl.textContent; btnEl.textContent = '⏳ Calling...'; }
+    try {
+      const r = await apiPost854('/api/v12138/bolna/call-lead', { leadId });
+      if (r && r.ok) {
+        notify854('🤖 ' + (r.summary || ('Bolna AI call logged (' + (r.status || 'OK') + ')')));
+        if (ST854.activeDrawerLeadRes && ST854.activeDrawerLeadRes.lead && ST854.activeDrawerLeadRes.lead.leadId === leadId) {
+          await window.openFranchiseLead360V854(leadId, true);
+        }
+      } else {
+        notify854((r && r.error) || 'Bolna AI call blocked or failed.', true);
+      }
+    } catch (err) {
+      notify854('Bolna AI call error: ' + (err && err.message ? err.message : err), true);
+    } finally {
+      if (btnEl) { btnEl.disabled = false; btnEl.textContent = btnEl.dataset.origTxt || '🤖 AI Call'; }
+    }
+  };
+
   window.smyk9995SyncSingleLeadMerittoLive = async function (leadId) {
     if (!leadId) return;
     notify854('Syncing live timeline & custom fields directly from Meritto API...');
@@ -1308,6 +1337,7 @@
                     : `<button type="button" class="smyk854-btn smyk854-btn-primary" onclick="window.smyk854RevealPhone('${esc(ld.leadId)}', true)">📞 Reveal &amp; Call (${esc(ld.mobileMasked)})</button>`
                   }
                   <button type="button" class="smyk854-btn" style="background:#eff6ff;color:#1d4ed8;border-color:#93c5fd;" onclick="window.smyk854CopyLeadPhone('${esc(ld.leadId)}', true)">📋 Copy Phone</button>
+                  <button type="button" class="smyk854-btn" style="background:#eef2ff;color:#3730a3;border-color:#c7d2fe;font-weight:800;" onclick="window.smyk12138TriggerBolnaAiCall('${esc(ld.leadId)}', this)">🤖 AI Call (74138.10777)</button>
                 </span>
                 <button type="button" class="smyk854-btn smyk854-btn-green" onclick="window.smyk930ShareLeadCollateral('${esc(ld.leadId)}','BOOKLET')">📘 Share Booklet</button>
                 <button type="button" class="smyk854-btn" onclick="window.smyk930ShareLeadCollateral('${esc(ld.leadId)}','PARTNER_VIDEO')">🎬 Partner Video</button>
@@ -1813,11 +1843,13 @@
     if (saEl) ST854.state = saEl.value;
     if (trEl) ST854.territoryStatus = trEl.value;
     const dpEl = document.getElementById('smyk854DatePresetSel');
+    const dbEl = document.getElementById('smyk854DateBySel');
     const dfEl = document.getElementById('smyk854DateFromIn');
     const dtEl = document.getElementById('smyk854DateToIn');
     const fuEl = document.getElementById('smyk854FuFilterSel');
     if (soEl) ST854.sortBy = soEl.value;
     if (dpEl) ST854.datePreset = dpEl.value;
+    if (dbEl) ST854.dateBy = dbEl.value;
     if (dfEl) ST854.dateFrom = dfEl.value;
     if (dtEl) ST854.dateTo = dtEl.value;
     if (fuEl) ST854.followUpFilter = fuEl.value;

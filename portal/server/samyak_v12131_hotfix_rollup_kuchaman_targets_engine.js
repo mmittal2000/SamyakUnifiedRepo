@@ -464,9 +464,9 @@ function mountSamyakV12131HotfixRoutes(app, deps = {}) {
 
   function resolveViewer(req) {
     const email = cleanLow(
+      (req && (req.samyakActorEmail || req.samyakVerifiedEmail)) ||
       (req.headers && (req.headers['x-samyak-user'] || req.headers['x-user-email'])) ||
-      (req.query && (req.query.email || req.query.realEmail)) ||
-      (req.body && (req.body.actorEmail || req.body.email)) || ''
+      (req.query && (req.query.email || req.query.realEmail)) || ''
     );
     const isCmd = CMD_EMAILS.has(email);
     const isAdmin = isCmd || ADMIN_EMAILS.has(email);

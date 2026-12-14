@@ -456,10 +456,12 @@
             <span id="adm_u_msg" style="font-size:12px;font-weight:800;"></span>
           </div>
         </div>
-        <div id="smyk12132LegacyUsersDirHost"></div>
+        <div id="smyk12132LegacyUsersDirHost">
+          <div class="card700" style="padding:16px;">Loading Editable User Access Directory...</div>
+        </div>
       `;
-      if (typeof window.hydrateControlPlaneV770 === 'function') {
-        window.hydrateControlPlaneV770('smyk12132LegacyUsersDirHost', 'USERS_DIRECTORY');
+      if (typeof window.loadAdminUsersDirectoryV12132 === 'function') {
+        window.loadAdminUsersDirectoryV12132();
       }
       return;
     }
@@ -605,6 +607,90 @@
     }
   };
 
+  window.__SMYK_ADMIN_USERS_STATUS_F = window.__SMYK_ADMIN_USERS_STATUS_F || 'ALL';
+  window.__SMYK_ADMIN_USERS_Q_F = window.__SMYK_ADMIN_USERS_Q_F || '';
+
+  window.loadAdminUsersDirectoryV12132 = async function () {
+    const host = document.getElementById('smyk12132LegacyUsersDirHost');
+    if (!host) return;
+    const stF = window.__SMYK_ADMIN_USERS_STATUS_F || 'ALL';
+    const qF = window.__SMYK_ADMIN_USERS_Q_F || '';
+    const d = await fetch(`/api/v76/admin/users?status=${encodeURIComponent(stF)}&q=${encodeURIComponent(qF)}`, { headers: getViewerHeaders(), cache: 'no-store' }).then(r => r.json()).catch(() => null);
+    if (!d || !d.ok) {
+      host.innerHTML = `<div class="card700" style="padding:14px;color:#b91c1c;">⚠️ Unable to load User Access Directory: ${esc((d && d.error) || 'Access denied')}</div>`;
+      return;
+    }
+    const sm = d.summary || {};
+    const users = Array.isArray(d.users) ? d.users : [];
+    window.__SMYK_ADMIN_USERS_LIST_V12132 = users;
+    host.innerHTML = `
+      <div class="card700" style="padding:16px;" data-v12132-users-dir="1">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
+          <div>
+            <h3 style="margin:0;font-size:15.5px;font-weight:900;">🔐 Staff &amp; Partner Access Directory — ${Number(sm.totalAuthorizedUsers || 0)} Active / ${Number(sm.deactivatedUsersInData || 0)} Deactivated (${Number(sm.totalRecordsInData || users.length)} Total)</h3>
+            <div style="font-size:11.5px;color:#059669;font-weight:700;">See all staff Activated (YES) or Deactivated (NO) live · Click Edit or Activate/Deactivate any row.</div>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+            <input id="adm_dir_search" type="search" class="filter700-input" placeholder="Search staff name, email, role, branch..." value="${esc(qF)}" oninput="window.__SMYK_ADMIN_USERS_Q_F=this.value;clearTimeout(window.__smykAdmUT);window.__smykAdmUT=setTimeout(window.loadAdminUsersDirectoryV12132,220);" />
+            <button type="button" class="btn700 ${stF === 'ALL' ? 'btn700-blue' : 'btn700-soft'}" style="padding:5px 10px;font-size:11.5px;" onclick="window.__SMYK_ADMIN_USERS_STATUS_F='ALL';window.loadAdminUsersDirectoryV12132()">All (${Number(sm.totalRecordsInData || users.length)})</button>
+            <button type="button" class="btn700 ${stF === 'ACTIVE' ? 'btn700-emerald' : 'btn700-soft'}" style="padding:5px 10px;font-size:11.5px;" onclick="window.__SMYK_ADMIN_USERS_STATUS_F='ACTIVE';window.loadAdminUsersDirectoryV12132()">✓ Active (${Number(sm.totalAuthorizedUsers || 0)})</button>
+            <button type="button" class="btn700 ${stF === 'DEACTIVATED' ? 'btn700-rose' : 'btn700-soft'}" style="padding:5px 10px;font-size:11.5px;" onclick="window.__SMYK_ADMIN_USERS_STATUS_F='DEACTIVATED';window.loadAdminUsersDirectoryV12132()">✕ Deactivated (${Number(sm.deactivatedUsersInData || 0)})</button>
+          </div>
+        </div>
+        <div style="overflow-x:auto;max-height:500px;overflow-y:auto;">
+          <table class="tbl700">
+            <thead><tr><th>Staff / Partner</th><th>Email</th><th>Role(s)</th><th>Branch Scope</th><th>Login Status</th><th>Actions</th></tr></thead>
+            <tbody>
+              ${users.slice(0, 150).map((u) => `
+                <tr style="${!u.active ? 'opacity:0.75;background:rgba(244,63,94,0.06);' : ''}">
+                  <td><strong>${esc(u.staffName)}</strong></td>
+                  <td><code>${esc(u.email)}</code></td>
+                  <td>${esc(u.role)}</td>
+                  <td style="font-size:11.5px;">${u.canViewAllBranches ? '🌐 All Branches' : esc((u.allowedBranches || []).slice(0, 2).join(', ') || 'Scoped')}</td>
+                  <td>${u.active ? '<span class="sev710-pill sev710-ok">✓ Active (YES)</span>' : '<span class="sev710-pill sev710-crit">✕ Deactivated (NO)</span>'}</td>
+                  <td>
+                    <div style="display:flex;gap:5px;flex-wrap:wrap;">
+                      <button type="button" class="btn700 btn700-blue" style="padding:3px 8px;font-size:11px;" onclick="window.prefillAdminUserEditV12132('${esc(u.email)}')">✏️ Edit</button>
+                      <button type="button" class="btn700 ${u.active ? 'btn700-rose' : 'btn700-emerald'}" style="padding:3px 8px;font-size:11px;" onclick="window.quickToggleAdminUserV12132('${esc(u.email)}', ${u.active ? 'false' : 'true'})">${u.active ? 'Deactivate' : 'Activate'}</button>
+                    </div>
+                  </td>
+                </tr>
+              `).join('') || '<tr><td colspan="6" style="text-align:center;padding:18px;color:#64748b;">No matching staff records.</td></tr>'}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+  };
+
+  window.prefillAdminUserEditV12132 = function (email) {
+    const u = (window.__SMYK_ADMIN_USERS_LIST_V12132 || []).find(x => String(x.email || '').toLowerCase() === String(email || '').toLowerCase());
+    if (!u) return;
+    if (document.getElementById('adm_u_email')) document.getElementById('adm_u_email').value = u.email || '';
+    if (document.getElementById('adm_u_name')) document.getElementById('adm_u_name').value = u.staffName || '';
+    if (document.getElementById('adm_u_role')) document.getElementById('adm_u_role').value = u.role || 'Counselor';
+    if (document.getElementById('adm_u_branches')) document.getElementById('adm_u_branches').value = u.canViewAllBranches ? 'ALL' : (u.allowedBranches || []).join(', ');
+    if (document.getElementById('adm_u_active')) document.getElementById('adm_u_active').checked = u.active !== false;
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  window.quickToggleAdminUserV12132 = async function (email, nextActive) {
+    const u = (window.__SMYK_ADMIN_USERS_LIST_V12132 || []).find(x => String(x.email || '').toLowerCase() === String(email || '').toLowerCase());
+    const msg = document.getElementById('adm_u_msg');
+    const resp = await fetch('/api/admin/users/update', {
+      method: 'POST', headers: getViewerHeaders(),
+      body: JSON.stringify({
+        email,
+        staffName: (u && u.staffName) || email,
+        role: (u && u.role) || 'Counselor',
+        allowedBranches: (u && u.allowedBranches) || [],
+        active: Boolean(nextActive)
+      })
+    }).then(r => r.json()).catch(() => null);
+    if (msg) msg.textContent = (resp && resp.ok) ? `✅ ${email} set to ${nextActive ? 'Active' : 'Deactivated'}!` : ('⚠️ ' + ((resp && resp.error) || 'Failed'));
+    if (resp && resp.ok) window.loadAdminUsersDirectoryV12132();
+  };
+
   window.saveAdminUserEditV12132 = async function () {
     const msg = document.getElementById('adm_u_msg');
     const resp = await fetch('/api/admin/users/update', {
@@ -618,6 +704,7 @@
       })
     }).then(r => r.json()).catch(() => null);
     if (msg) msg.textContent = (resp && resp.ok) ? '✅ Saved atomically to PG + Portal_Access outbox!' : ('⚠️ ' + ((resp && resp.error) || 'Failed'));
+    if (resp && resp.ok) window.loadAdminUsersDirectoryV12132();
   };
 
   window.saveAdminReceiptSettingsV12132 = async function () {

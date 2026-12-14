@@ -728,11 +728,11 @@
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', () => {
       mountV1213WorkspacePills();
-      setInterval(mountV1213WorkspacePills, 2500);
+      if (!window.__SMYK_SHELL_V2_ACTIVE) setInterval(mountV1213WorkspacePills, 2500);
     });
   } else {
     mountV1213WorkspacePills();
-    setInterval(mountV1213WorkspacePills, 2500);
+    if (!window.__SMYK_SHELL_V2_ACTIVE) setInterval(mountV1213WorkspacePills, 2500);
   }
 
   window.SamyakV1213FormGuard = {

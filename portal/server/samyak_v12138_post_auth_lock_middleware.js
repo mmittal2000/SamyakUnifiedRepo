@@ -1,0 +1,175 @@
+/* ============================================================================
+ * SAMYAK ONE PORTAL v12.1.38 — POST/PUT/PATCH/DELETE AUTH IDENTITY LOCK
+ * Enforces verified `req.samyakVerifiedEmail` on every mutating /api/ call.
+ * Prevents identity spoofing via req.body.email / actor headers while NEVER
+ * clobbering payload target emails (student email, lead email, staff update email).
+ * ============================================================================ */
+'use strict';
+
+const crypto = require('crypto');
+
+const CMD_EMAIL_V12138 = 'mmittal2000@gmail.com';
+const VIEW_AS_ADMIN_EMAILS_V12138 = new Set([
+  CMD_EMAIL_V12138,
+  'monikasain223@gmail.com',
+  'meghna@samyakinfotech.com',
+  'meghnagupta@samyakinfotech.com',
+  'meghna.samyak@gmail.com',
+  'slsharma365@gmail.com'
+]);
+
+const MUTATE_METHODS_V12138 = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+
+const EXEMPT_MUTATION_PATH_RE_V12138 = /^\/api\/(auth\/(logout|google|otp|gate-session|login|verify|refresh)|v73\/auth|v70\/auth|v76\/auth|v1010\/auth|v1138\/(auth|admin\/dr-status)|v1213\/website|v12137\/(pay\/webhook|platform\/(curfew-status|heartbeat))|v693\/razorpay\/webhook|v871\/razorpay|health|v854\/meta-webhook|v1047\/whatsapp\/meta-franchise-10777|v1145\/wa\/webhook|v12138\/bolna\/webhook|wa-webhook|public|v70\/public|v1219\/public|v1190\/public|v990\/public|v1180\/public|feedback|v12115\/companion\/(speak|stt)|v44\/gas-sync)/i;
+
+function cleanStr(v) {
+  return v == null ? '' : String(v).trim();
+}
+function cleanLow(v) {
+  return cleanStr(v).toLowerCase();
+}
+
+function isTrustedInternalSyncOrSanityTokenV12138(req) {
+  const hdrSync = cleanStr(req.headers['x-samyak-sync-key']);
+  const syncSecret = cleanStr(process.env.GAS_SYNC_SECRET || process.env.SAMYAK_SYNC_SECRET);
+  if (hdrSync && syncSecret && hdrSync === syncSecret) return true;
+
+  const hdrSanity = cleanStr(req.headers['x-samyak-sanity-token']);
+  const sanitySecret = cleanStr(process.env.SAMYAK_SANITY_HMAC_SECRET);
+  if (hdrSanity && sanitySecret) {
+    // 1. Standard V540 format: SANITY_HMAC_V540:<minuteBucket>:<hmacHex>
+    if (hdrSanity.startsWith('SANITY_HMAC_V540:')) {
+      try {
+        const parts = hdrSanity.split(':');
+        const bucket = Number(parts[1]);
+        const sig = cleanLow(parts[2] || '');
+        const nowBucket = Math.floor(Date.now() / 60000);
+        if (Number.isFinite(bucket) && Math.abs(nowBucket - bucket) <= 2 && sig) {
+          const candidates = Array.from(new Set([
+            cleanLow(req.query && req.query.email),
+            cleanLow(req.body && req.body.email),
+            cleanLow(req.headers['x-samyak-user']),
+            cleanLow(req.headers['x-samyak-real-user']),
+            CMD_EMAIL_V12138
+          ].filter(Boolean)));
+          for (const em of candidates) {
+            const expected = crypto.createHmac('sha256', sanitySecret).update(`${em}:${bucket}`).digest('hex');
+            if (sig === expected) return true;
+          }
+        }
+      } catch (_eV540) {}
+    }
+    // 2. Compact ts.sig format
+    try {
+      const [tsStr, sig] = hdrSanity.split('.');
+      if (tsStr && sig && Math.abs(Date.now() - Number(tsStr)) < 600000) {
+        const expected = crypto.createHmac('sha256', sanitySecret).update(tsStr).digest('hex');
+        if (sig === expected) return true;
+      }
+    } catch (_eSan) {}
+  }
+  return false;
+}
+
+function canClassifyViewAsV12138(targetEmail, vaRole, verifiedReal) {
+  try {
+    const v700 = require('./samyak_v700_apple_os_engine');
+    if (v700 && typeof v700.classifyViewerAccessV700 === 'function') {
+      const v = v700.classifyViewerAccessV700(targetEmail, vaRole, verifiedReal);
+      return Boolean(v && cleanLow(v.email) === cleanLow(targetEmail));
+    }
+  } catch (_eV7) {}
+  return VIEW_AS_ADMIN_EMAILS_V12138.has(cleanLow(verifiedReal)) && (cleanLow(targetEmail) !== CMD_EMAIL_V12138 || cleanLow(verifiedReal) === CMD_EMAIL_V12138);
+}
+
+function createPostAuthIdentityLockMiddlewareV12138() {
+  return function postAuthIdentityLockV12138(req, res, next) {
+    if (!req || !MUTATE_METHODS_V12138.has(String(req.method || '').toUpperCase())) return next();
+    const p = cleanStr(req.path || req.originalUrl || '');
+    if (!p.startsWith('/api/')) return next();
+    if (EXEMPT_MUTATION_PATH_RE_V12138.test(p)) return next();
+    if (isTrustedInternalSyncOrSanityTokenV12138(req)) return next();
+
+    const verifiedReal = cleanLow(req.samyakVerifiedEmail || '');
+    if (!verifiedReal || !/@/.test(verifiedReal)) {
+      return res.status(401).json({ ok: false, error: 'Authentication required for Portal mutations (v12.1.38).' });
+    }
+
+    if (req.samyakUnauthorizedUserAttempt) {
+      return res.status(403).json({
+        ok: false,
+        code: 'IDENTITY_SPOOF_BLOCKED_V12138',
+        error: 'Identity spoof / unauthorized View-As blocked (403).'
+      });
+    }
+
+    const vaRole = cleanStr(
+      (req.query && (req.query.viewAsRole || req.query.viewAs)) ||
+      (req.body && (req.body.viewAsRole || req.body.viewAs)) ||
+      req.headers['x-samyak-view-as-role'] ||
+      ''
+    );
+    const reqAs = cleanLow(
+      (req.body && req.body.previewEmail) ||
+      (req.query && (req.query.previewEmail || req.query.viewAsEmail)) ||
+      req.headers['x-samyak-user'] ||
+      ''
+    );
+
+    const isSelfOrBlank = !reqAs || reqAs === verifiedReal;
+    let canPreviewTarget = true;
+    if (!isSelfOrBlank) {
+      if (reqAs === CMD_EMAIL_V12138 && verifiedReal !== CMD_EMAIL_V12138) {
+        return res.status(403).json({ ok: false, error: 'Anti-CMD Lock: Only CMD can act as CMD (403).' });
+      }
+      canPreviewTarget = canClassifyViewAsV12138(reqAs, vaRole, verifiedReal);
+      if (!canPreviewTarget) {
+        return res.status(403).json({ ok: false, error: 'Identity spoof / unauthorized View-As blocked (403).' });
+      }
+    }
+
+    const bodyActor = cleanLow((req.body && req.body.actorEmail) || '');
+    const bodyReal = cleanLow((req.body && req.body.realEmail) || '');
+    const isPrivAdmin = VIEW_AS_ADMIN_EMAILS_V12138.has(verifiedReal);
+    if (!isPrivAdmin) {
+      if (bodyReal && bodyReal !== verifiedReal) {
+        return res.status(403).json({ ok: false, error: 'Spoofed realEmail blocked (403).' });
+      }
+      if (bodyActor && bodyActor !== verifiedReal && (!reqAs || bodyActor !== reqAs || !canPreviewTarget)) {
+        return res.status(403).json({ ok: false, error: 'Spoofed actorEmail blocked (403).' });
+      }
+    }
+
+    const actorEmail = (!isSelfOrBlank && canPreviewTarget) ? reqAs : verifiedReal;
+
+    req.samyakVerifiedEmail = verifiedReal;
+    req.samyakActorEmail = actorEmail;
+
+    // Lock downstream headers & query props to verified identity (never trust spoofed incoming headers)
+    req.headers['x-samyak-real-user'] = verifiedReal;
+    req.headers['x-samyak-user'] = actorEmail;
+    req.headers['x-samyak-auth-email'] = verifiedReal;
+    if (req.query && typeof req.query === 'object') {
+      req.query.realEmail = verifiedReal;
+    }
+
+    // Lock caller-actor body fields for non-privileged callers while PRESERVING req.body.email payload data
+    if (req.body && typeof req.body === 'object' && !Array.isArray(req.body)) {
+      if (!isPrivAdmin) {
+        if ('actorEmail' in req.body) req.body.actorEmail = actorEmail;
+        if ('realEmail' in req.body) req.body.realEmail = verifiedReal;
+        if ('userEmail' in req.body) req.body.userEmail = actorEmail;
+        if ('submittedByEmail' in req.body) req.body.submittedByEmail = actorEmail;
+      } else {
+        req.body.realEmail = verifiedReal;
+      }
+    }
+
+    return next();
+  };
+}
+
+module.exports = {
+  createPostAuthIdentityLockMiddlewareV12138,
+  EXEMPT_MUTATION_PATH_RE_V12138
+};

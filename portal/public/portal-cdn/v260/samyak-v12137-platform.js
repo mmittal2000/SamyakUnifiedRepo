@@ -118,6 +118,7 @@
   var stage = null, bufA = null, bufB = null, frontIsA = true, hideTimer = null, lastMomentAt = {};
   var kanhaCfg = { cmdTestToggle: false };
   function ensureStage() {
+    if (window.__SMYK_SHELL_V2_ACTIVE) return null;
     if (stage) return stage;
     stage = document.createElement('div'); stage.id = 's137KanhaStage'; stage.setAttribute('aria-live', 'polite');
     stage.innerHTML = '<div class="s137-glow"></div><video muted playsinline loop preload="auto"></video><video muted playsinline loop preload="auto"></video><div class="s137-cap"></div>';
@@ -183,7 +184,7 @@
 
   var lastActivity = Date.now();
   ['pointerdown', 'keydown', 'scroll'].forEach(function (ev) { window.addEventListener(ev, function () { lastActivity = Date.now(); }, { passive: true }); });
-  setInterval(function () {
+  if (!window.__SMYK_SHELL_V2_ACTIVE) setInterval(function () {
     if (document.hidden) return;
     if (Date.now() - lastActivity > 12 * 60 * 1000 && progressCache && progressCache.today && progressCache.today.total > progressCache.today.done) {
       moment('makkhan', { caption: 'Psst… ' + (firstName() || '') + ' Ji, ek pending task makkhan jaisa wait kar raha hai 🧈', ms: 4200, minGapMs: 60 * 60 * 1000 });
@@ -241,6 +242,9 @@
     bar.onclick = function () { openProgressDrawer(); };
   }
   window.paintBansuriV12137 = function (bar) {
+    if (window.__SMYK_SHELL_V2_ACTIVE && window.SamyakShellV2 && typeof window.SamyakShellV2.renderBansuri === 'function') {
+      return window.SamyakShellV2.renderBansuri(bar);
+    }
     barRef = bar; renderBar(bar); refreshProgress(false);
   };
   function openProgressDrawer() {
@@ -290,7 +294,7 @@
       '<div class="s137-bd" id="s137PayBd">Enter an amount to see the breakdown.</div>' +
       '<div id="s137OtherBox" style="display:none"><label>Mode</label><select id="s137PayMode"><option>UPI</option><option>NEFT</option><option>IMPS</option><option>Cash</option><option>Cheque</option></select>' +
       '<label>UTR / Cheque / Reference No.</label><input id="s137PayUtr"><label>Payment screenshot / slip (mandatory, min 8 KB)</label><input id="s137PayFile" type="file" accept="image/*,application/pdf" capture="environment"></div>' +
-      '<div style="display:flex;gap:8px;margin-top:12px"><button class="s137-btn pri" id="s137PayGo" style="flex:1">Pay with Razorpay</button></div>' +
+      '<div style="display:flex;gap:8px;margin-top:12px"><button class="s137-btn pri" id="s137PayGo" style="flex:1">Pay with Razorpay</button><button type="button" class="s137-btn ghost" id="s137PayCopyModal" onclick="if(window.copyRazorpayPayLinkV12130)window.copyRazorpayPayLinkV12130(event);else if(navigator.clipboard)navigator.clipboard.writeText(\'https://rzp.io/l/Samyak\');">📋 Copy Link</button></div>' +
       '<div style="font-size:11px;color:#64748b;margin-top:8px">Samyak IT Solutions Pvt Ltd · Secure Razorpay checkout. Digital Fee Receipt Generator remains paused.</div></div>';
     document.body.appendChild(m);
     var tab = 'rzp', stu = null;
@@ -394,7 +398,8 @@
         '<div style="margin-top:10px;font-size:12px">Active now: <b>' + ((s && s.activeCount) || 0) + '</b> (💻 ' + ((s && s.desktopActive) || 0) + ' · 📱 ' + ((s && s.mobileActive) || 0) + ')</div>' +
         (c.canEditKanhaTest ? '<label style="display:flex;gap:6px;align-items:center;margin-top:10px"><input type="checkbox" id="s137KzT" ' + (kz.cmdTestToggle ? 'checked' : '') + '> CMD-only Kanha test mode</label>' : '') +
         '</div></div>' +
-        '<div style="overflow:auto;margin-top:10px;max-height:260px"><table style="width:100%;font-size:12px;border-collapse:collapse"><thead><tr style="text-align:left"><th>User</th><th>Device</th><th>Status</th><th>Last seen</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div></div>';
+        '<div style="overflow:auto;margin-top:10px;max-height:260px"><table style="width:100%;font-size:12px;border-collapse:collapse"><thead><tr style="text-align:left"><th>User</th><th>Device</th><th>Status</th><th>Last seen</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+        '<div id="s137BolnaCardHost" style="margin-top:12px"></div></div>';
       var save = function (key, value) { return api('/api/v12137/platform/config', { method: 'POST', body: JSON.stringify({ key: key, value: value }) }).then(function (j) { toast(j && j.ok ? '✅ Saved' : ((j && j.error) || 'Save failed')); }); };
       host.querySelector('#s137CfSave').onclick = function () {
         save('curfew', { enabled: host.querySelector('#s137CfOn').checked, startHourIst: Number(host.querySelector('#s137CfS').value), endHourIst: Number(host.querySelector('#s137CfE').value),
@@ -406,6 +411,42 @@
       host.querySelectorAll('[data-revoke]').forEach(function (b) {
         b.onclick = function () { api('/api/v12137/platform/sessions/revoke', { method: 'POST', body: JSON.stringify({ sessionRef: b.getAttribute('data-revoke') }) }).then(function (j) { toast(j && j.ok ? '✅ Session revoked' : 'Revoke failed'); window.renderPlatformControlsV12137(host); }); };
       });
+      var bHost = host.querySelector('#s137BolnaCardHost');
+      if (bHost) {
+        api('/api/v12138/bolna/config').then(function (bj) {
+          if (!bj || !bj.ok || !bj.config) return;
+          var bc = bj.config;
+          bHost.innerHTML = '<div style="border:1px solid #c7d2fe;background:#eef2ff22;border-radius:12px;padding:12px" data-v12138-bolna-config="1">' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px">' +
+              '<b>🤖 Bolna AI Franchise Calling (74138.10777)</b>' +
+              '<span style="font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;background:' + (bc.bolnaApiKeyConfigured ? '#dcfce7;color:#166534' : '#fef3c7;color:#92400e') + '">' +
+                (bc.bolnaApiKeyConfigured ? '✅ BOLNA_API_KEY Active' : '⚠️ Set BOLNA_API_KEY in Cloud Run env for live calls') + '</span>' +
+            '</div>' +
+            '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;align-items:end;font-size:12px">' +
+              '<label style="display:flex;gap:6px;align-items:center;padding:6px 0"><input type="checkbox" id="s138BolnaOn" ' + (bc.enabled ? 'checked' : '') + '> AI Auto-Dialer Enabled</label>' +
+              '<label>Bolna Agent ID<input id="s138BolnaAgent" value="' + esc(bc.agentId || '') + '" placeholder="agent_xxx" style="width:100%"></label>' +
+              '<label>Caller SIM<input id="s138BolnaCaller" value="' + esc(bc.callerId || '7413810777') + '" style="width:100%"></label>' +
+              '<label>Hours IST (Start)<input id="s138BolnaStart" value="' + esc(bc.workingStartIst || '10:00') + '" style="width:100%"></label>' +
+              '<label>Hours IST (End)<input id="s138BolnaEnd" value="' + esc(bc.workingEndIst || '19:30') + '" style="width:100%"></label>' +
+              '<label>Webhook Secret<input id="s138BolnaSec" type="password" placeholder="' + (bc.hasWebhookSecret ? '•••• Configured (leave blank to keep)' : 'Set webhook secret') + '" style="width:100%"></label>' +
+              '<button type="button" class="s137-btn pri" id="s138BolnaSave">Save Bolna Config</button>' +
+            '</div>' +
+          '</div>';
+          bHost.querySelector('#s138BolnaSave').onclick = function () {
+            api('/api/v12138/bolna/config', {
+              method: 'POST',
+              body: JSON.stringify({
+                enabled: bHost.querySelector('#s138BolnaOn').checked,
+                agentId: bHost.querySelector('#s138BolnaAgent').value.trim(),
+                callerId: bHost.querySelector('#s138BolnaCaller').value.trim() || '7413810777',
+                workingStartIst: bHost.querySelector('#s138BolnaStart').value.trim() || '10:00',
+                workingEndIst: bHost.querySelector('#s138BolnaEnd').value.trim() || '19:30',
+                webhookSecret: bHost.querySelector('#s138BolnaSec').value.trim()
+              })
+            }).then(function (r) { toast(r && r.ok ? '✅ Bolna AI config saved' : ((r && r.error) || 'Save failed')); });
+          };
+        });
+      }
     });
   };
 
@@ -435,6 +476,7 @@
       prewarmClips();
       var tries = 0;
       (function waitAuth() {
+        if (window.__SMYK_SHELL_V2_ACTIVE) return;
         if (myEmail()) { dailyRadhaGreeting(); refreshProgress(false); patchSarathiHub(); return; }
         if (++tries < 40) setTimeout(waitAuth, 750);
       })();

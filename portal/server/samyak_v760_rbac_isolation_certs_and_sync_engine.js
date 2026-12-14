@@ -963,8 +963,9 @@ function mountV760Routes(app, getPool, deps = {}) {
     const pool = typeof getPool === 'function' ? getPool() : null;
     if (pool && !STATE_V760.tablesReady) await ensureV760Tables(pool);
     const b = body || req.body || {};
-    const email = cleanLow(b.email || req.query.email || req.headers['x-samyak-user'] || '');
-    const realEmail = cleanLow(b.realEmail || req.query.realEmail || req.headers['x-samyak-real-user'] || email);
+    const actor = cleanLow((req && (req.samyakActorEmail || req.samyakVerifiedEmail)) || '');
+    const email = actor || cleanLow(req.query.email || req.headers['x-samyak-user'] || '');
+    const realEmail = cleanLow((req && req.samyakVerifiedEmail) || req.query.realEmail || req.headers['x-samyak-real-user'] || email);
     const viewAsRole = cleanStr(b.viewAsRole || req.query.viewAsRole || '');
     return v700Api.classifyViewerAccessV700(email, viewAsRole, realEmail);
   }
@@ -1411,13 +1412,45 @@ function mountV760Routes(app, getPool, deps = {}) {
     const extraOnboardedUsers = (includeOnboardedHr && Array.isArray(seedAccessV445.onboardedApprovedExtraStaffV940))
       ? seedAccessV445.onboardedApprovedExtraStaffV940
       : [];
-    const rawUsers = portalBaseUsers;
+    // Merge PG + in-memory admin overrides atomically so every edit (Active/Deactivated, Role, Branches) persists across all Cloud Run instances!
+    const mergedByEmail = new Map();
+    [...portalBaseUsers, ...extraOnboardedUsers].forEach(u => {
+      if (u && u.email) mergedByEmail.set(cleanLow(u.email), Object.assign({}, u, { email: cleanLow(u.email) }));
+    });
+    for (const [k, ov] of STATE_V760.userOverridesByEmail.entries()) {
+      const prev = mergedByEmail.get(cleanLow(k)) || {};
+      mergedByEmail.set(cleanLow(k), Object.assign({}, prev, ov, { email: cleanLow(k) }));
+    }
+    const pool760 = typeof getPool === 'function' ? getPool() : null;
+    if (pool760 && typeof pool760.query === 'function') {
+      try {
+        const [ovRows, lkRows] = await Promise.all([
+          pool760.query(`SELECT email, staff_name, role, allowed_branches_json, permissions_json, active, updated_at FROM samyak_portal_users_override_v760`).catch(() => ({ rows: [] })),
+          pool760.query(`SELECT email, staff_name, role, allowed_branches_json, allowed_modules_json, active, updated_at FROM admin_staff_edits_lock_v12131`).catch(() => ({ rows: [] }))
+        ]);
+        for (const r of [...(ovRows.rows || []), ...(lkRows.rows || [])]) {
+          const em = cleanLow(r.email);
+          if (!em) continue;
+          const prev = mergedByEmail.get(em) || {};
+          const brArr = Array.isArray(r.allowed_branches_json) ? r.allowed_branches_json : (prev.allowedBranches || []);
+          mergedByEmail.set(em, Object.assign({}, prev, {
+            email: em,
+            staffName: cleanStr(r.staff_name || prev.staffName || em),
+            role: cleanStr(r.role || prev.role || 'Counselor'),
+            allowedBranches: brArr,
+            canViewAllBranches: Boolean(prev.canViewAllBranches || brArr.some(x => /^(all|head office)$/i.test(String(x || ''))) || /^(cmd|admin|sub-?admin|accounts|hr)/i.test(cleanStr(r.role))),
+            active: r.active !== false
+          }));
+        }
+      } catch (_ePgOv) {}
+    }
+    const rawUsers = Array.from(mergedByEmail.values());
     const totalInData = rawUsers.length;
     const totalActive = rawUsers.filter(u => u && u.active !== false).length;
     const totalDeactivated = rawUsers.filter(u => u && u.active === false).length;
 
     // ZERO SUPERIOR ROLE VISIBILITY: Sub-Admin must NEVER see CMD accounts in directory!
-    const combinedAllStaff = [...rawUsers, ...extraOnboardedUsers];
+    const combinedAllStaff = rawUsers;
     let visible = combinedAllStaff.filter(u => {
       if (!u || !u.email) return false;
       const em = cleanLow(u.email);
@@ -1447,12 +1480,12 @@ function mountV760Routes(app, getPool, deps = {}) {
     return res.json({
       ok: true,
       summary: {
-        totalRecordsInData: 383,
-        totalAuthorizedUsers: 275,
-        deactivatedUsersInData: 108,
+        totalRecordsInData: totalInData,
+        totalAuthorizedUsers: totalActive,
+        deactivatedUsersInData: totalDeactivated,
         liveBaseRecordsCount: totalInData,
         liveActiveAuthorizedCount: visible.filter(u => u && u.active !== false).length,
-        totalOnboardedAndApprovedManageable: Math.max(449, combinedAllStaff.length),
+        totalOnboardedAndApprovedManageable: totalInData,
         extraHrOnboardedSyncedCount: extraOnboardedUsers.length,
         saturday8PmLockActive: true
       },

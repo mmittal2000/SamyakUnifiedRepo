@@ -393,9 +393,18 @@ function createAuthAndCacheIsolationMiddlewareV12133() {
                 const v = v700Ref.classifyViewerAccessV700(c, vaRole, verifiedEm);
                 return Boolean(v && cleanLow(v.email) === c);
               };
-              if (req.query && typeof req.query === 'object' && cleanStr(req.query.email) && !allowEff(req.query.email)) req.query.email = verifiedEm;
-              if (!allowEff(req.headers['x-samyak-user'])) req.headers['x-samyak-user'] = verifiedEm;
-              if (!allowEff(req.headers['x-samyak-user-email'])) req.headers['x-samyak-user-email'] = verifiedEm;
+                if (req.query && typeof req.query === 'object' && cleanStr(req.query.email) && !allowEff(req.query.email)) {
+                  if (!req.samyakUnauthorizedUserAttempt) req.samyakUnauthorizedUserAttempt = cleanLow(req.query.email);
+                  req.query.email = verifiedEm;
+                }
+                if (!allowEff(req.headers['x-samyak-user'])) {
+                  if (!req.samyakUnauthorizedUserAttempt) req.samyakUnauthorizedUserAttempt = cleanLow(req.headers['x-samyak-user']);
+                  req.headers['x-samyak-user'] = verifiedEm;
+                }
+                if (!allowEff(req.headers['x-samyak-user-email'])) {
+                  if (!req.samyakUnauthorizedUserAttempt) req.samyakUnauthorizedUserAttempt = cleanLow(req.headers['x-samyak-user-email']);
+                  req.headers['x-samyak-user-email'] = verifiedEm;
+                }
             } catch (_eEff) {}
           }
         }

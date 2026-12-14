@@ -1,0 +1,1097 @@
+/* ============================================================================
+ * SAMYAK ONE PORTAL v12.1.38 — SHELL V2 & SEAMLESS KANHA ENGINE
+ * Sole, idempotent owner of:
+ *   1. Top Header hygiene (zero overlap/clipping, HR-only Video Guide, clean Pay pill)
+ *   2. Full-Width Decorated Golden Bansuri Bar + 4-Section Progress Drawer
+ *   3. Right-Edge Dock hygiene (AI Agent click-only, zero external Relax/Learn)
+ *   4. Single Live-3D Bottom-Left Floating Kanha Stage + Hinglish-Only Voice/Action Hub
+ * ============================================================================ */
+(function (window, document) {
+  'use strict';
+  if (typeof window === 'undefined' || typeof document === 'undefined') return;
+  if (window.__SMYK_SHELL_V2_BOOTED__) return;
+  window.__SMYK_SHELL_V2_BOOTED__ = true;
+  window.__SMYK_SHELL_V2_ACTIVE = true;
+
+  var VER = '12138';
+  var CLIPS = {
+    radha: '/assets/kanha/opt/radha-krishna-blessing.mp4?v=' + VER,
+    diya: '/assets/kanha/opt/radha-krishna-diya.mp4?v=' + VER,
+    celebrate: '/assets/kanha/opt/kanha-celebrate.mp4?v=' + VER,
+    makkhan: '/assets/kanha/opt/kanha-makkhan-chori.mp4?v=' + VER,
+    sarathi: '/assets/kanha/opt/kanha-sarathi-guide.mp4?v=' + VER,
+    gift: '/assets/kanha/opt/kanha-sacred-gift.mp4?v=' + VER,
+    asura: '/assets/kanha/opt/kanha-asura-vadh.mp4?v=' + VER
+  };
+
+  var audioGen = 0;
+  var activeAudioEl = null;
+  var fluteCtx = null;
+  var fluteNodes = [];
+  var flutePlaying = false;
+  var micOn = false;
+  var voiceEnabled = false;
+  var recInstance = null;
+  var mediaRec = null;
+  var mediaStream = null;
+  var drawerOpen = false;
+  var drawerTab = 'chat';
+  var turnCount = 0;
+  var progressCache = { ts: 0, data: null, pending: null };
+  var currentClipKey = '';
+  var activeBufIdx = 0;
+  var momentTimer = 0;
+  var relaxTimer = 0;
+  var relaxSecLeft = 120;
+  var errLog = [];
+
+  // Capture lightweight runtime errors for Error Doctor tab
+  try {
+    window.addEventListener('error', function (ev) {
+      errLog.unshift({ ts: new Date().toLocaleTimeString(), msg: String((ev && ev.message) || 'Script error').slice(0, 140) });
+      if (errLog.length > 10) errLog.length = 10;
+    });
+  } catch (_eErr) {}
+
+  function esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function getViewerInfoV2() {
+    var st = window.STATE || {};
+    var real = String(st.realEmail || st.email || (window.localStorage && localStorage.getItem('smyk733_real_auth_email')) || '').trim().toLowerCase();
+    var viewAsRole = String(st.viewAsRole || '').trim();
+    var role = String(viewAsRole || st.role || st.effectiveRole || (real === 'mmittal2000@gmail.com' ? 'CMD' : 'COUNSELOR')).trim();
+    var isViewAs = Boolean(viewAsRole && !/^(cmd|owner|superadmin|mm_owner)$/i.test(viewAsRole));
+    var rawName = String(st.name || st.userName || st.displayName || '').trim();
+    if (!rawName && real) {
+      rawName = real.split('@')[0].replace(/[._0-9]+/g, ' ').trim();
+    }
+    var firstName = (rawName.split(/\s+/)[0] || 'Saathi');
+    firstName = firstName.charAt(0).toUpperCase() + firstName.slice(1).toLowerCase();
+    return {
+      email: String(st.email || real).trim().toLowerCase(),
+      realEmail: real,
+      role: role,
+      roleUpper: role.toUpperCase(),
+      isViewAs: isViewAs,
+      isCmdUnmasked: (!isViewAs && real === 'mmittal2000@gmail.com'),
+      firstName: firstName,
+      branch: String(st.primaryBranch || (Array.isArray(st.branches) && st.branches[0]) || '').trim()
+    };
+  }
+
+  // =========================================================================
+  // 1. GLOBAL AUDIO MUTEX (ZERO WINDOW.SPEECHSYNTHESIS.SPEAK EVER)
+  // =========================================================================
+  function stopFluteAudioV2() {
+    flutePlaying = false;
+    while (fluteNodes.length) {
+      var n = fluteNodes.pop();
+      try { if (typeof n.stop === 'function') n.stop(); } catch (_eS) {}
+      try { if (typeof n.disconnect === 'function') n.disconnect(); } catch (_eD) {}
+    }
+    if (fluteCtx) {
+      try { fluteCtx.close(); } catch (_eC) {}
+      fluteCtx = null;
+    }
+  }
+
+  function stopMicV2() {
+    micOn = false;
+    if (recInstance) {
+      try { recInstance.onresult = null; recInstance.onend = null; recInstance.stop(); } catch (_eR) {}
+      recInstance = null;
+    }
+    if (mediaRec && mediaRec.state !== 'inactive') {
+      try { mediaRec.stop(); } catch (_eM) {}
+    }
+    mediaRec = null;
+    if (mediaStream) {
+      try { mediaStream.getTracks().forEach(function (t) { t.stop(); }); } catch (_eT) {}
+      mediaStream = null;
+    }
+    updateDrawerButtonStatesV2();
+  }
+
+  function stopAllKanhaAudio(opts) {
+    opts = opts || {};
+    audioGen += 1;
+    if (activeAudioEl) {
+      try { activeAudioEl.pause(); activeAudioEl.src = ''; } catch (_eA) {}
+      activeAudioEl = null;
+    }
+    stopFluteAudioV2();
+    try {
+      if (window.speechSynthesis && typeof window.speechSynthesis.cancel === 'function') {
+        window.speechSynthesis.cancel();
+      }
+    } catch (_eSyn) {}
+    if (!opts.skipLiveWsStop && window.SamyakKanhaV2Live && typeof window.SamyakKanhaV2Live.stopLiveSession === 'function') {
+      try { window.SamyakKanhaV2Live.stopLiveSession({ silentStateCallback: true }); } catch (_eWs) {}
+    }
+    if (!opts.keepMic) {
+      stopMicV2();
+    }
+    var stEl = document.getElementById('s137KanhaStage');
+    if (stEl) stEl.classList.remove('is-speaking', 'is-listening');
+    updateDrawerButtonStatesV2();
+    return audioGen;
+  }
+  window.stopAllKanhaAudio = stopAllKanhaAudio;
+
+  function stripNonFirstTurnRadhe(text, isTurnOne) {
+    var t = String(text || '').trim();
+    if (isTurnOne) return t;
+    return t.replace(/^\s*(?:🦚\s*)?(?:radhe[\s-]*radhe|jai\s*shri\s*krishna|jai\s*kanha)[!.,:\s—-]*/i, '').trim() || t;
+  }
+
+  async function speakKanhaClickOnlyV2(rawText) {
+    var text = stripNonFirstTurnRadhe(rawText, turnCount <= 1);
+    if (!text) return false;
+    var gen = stopAllKanhaAudio({ keepMic: micOn });
+    var stEl = document.getElementById('s137KanhaStage');
+    if (stEl) stEl.classList.add('is-speaking');
+    try {
+      var res = await window.fetch('/api/v12115/companion/speak?format=json', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: text.slice(0, 420), companion: 'kanha', lang: 'hi-IN' })
+      });
+      if (gen !== audioGen) return false;
+      var data = await res.json().catch(function () { return null; });
+      if (gen !== audioGen || !data || !data.audioBase64) {
+        if (stEl) stEl.classList.remove('is-speaking');
+        return false;
+      }
+      var audio = new window.Audio('data:' + (data.mimeType || 'audio/wav') + ';base64,' + data.audioBase64);
+      activeAudioEl = audio;
+      audio.onended = function () {
+        if (activeAudioEl === audio) activeAudioEl = null;
+        if (stEl) stEl.classList.remove('is-speaking');
+      };
+      audio.onerror = function () {
+        if (activeAudioEl === audio) activeAudioEl = null;
+        if (stEl) stEl.classList.remove('is-speaking');
+      };
+      await audio.play().catch(function () {
+        if (stEl) stEl.classList.remove('is-speaking');
+      });
+      return true;
+    } catch (_eSp) {
+      if (stEl) stEl.classList.remove('is-speaking');
+      return false;
+    }
+  }
+
+  // =========================================================================
+  // 2. HEADER, RIGHT DOCK & BANSURI SINGLE-OWNER SYNC
+  // =========================================================================
+  function syncHeaderV2() {
+    var v = getViewerInfoV2();
+    var canVideo = Boolean(
+      v.isCmdUnmasked ||
+      /^(hr|human_resources|rakesh)/i.test(v.roleUpper) ||
+      /^rakesh/i.test(v.email)
+    );
+    if (document.body) {
+      document.body.setAttribute('data-smyk-can-video-guide', canVideo ? '1' : '0');
+    }
+
+    // Remove the 2 stray inner buttons inside header Pay pill cleanly
+    ['smyk12130PayCopyBtn', 'smyk12130PayEditBtn'].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el && el.parentNode) el.parentNode.removeChild(el);
+    });
+
+    // Hide any non-HR video guide buttons directly too
+    if (!canVideo) {
+      document.querySelectorAll('#smykVideoGuideBtn, [data-hr-video-guide="1"]').forEach(function (btn) {
+        btn.style.display = 'none';
+      });
+    }
+
+    // Remove duplicate Pay pills or duplicate 10777 chat pills if legacy script mounted two
+    var payWraps = document.querySelectorAll('#smyk12130PayOnlineWrap, [data-v12130-pay-online="1"]');
+    for (var i = 1; i < payWraps.length; i++) {
+      if (payWraps[i].parentNode) payWraps[i].parentNode.removeChild(payWraps[i]);
+    }
+  }
+
+  function syncRightDockV2() {
+    var dock = document.getElementById('smyk700RightEdgeDock');
+    if (!dock) return;
+    var btns = dock.querySelectorAll('button, a');
+    btns.forEach(function (b) {
+      var txt = String(b.textContent || b.getAttribute('aria-label') || b.title || '').trim();
+      if (/^(relax|learn|🧘\s*relax|📚\s*learn)$/i.test(txt) || b.getAttribute('data-v1213-dock-relax') === '1' || b.getAttribute('data-v1213-dock-learn') === '1') {
+        b.style.display = 'none';
+      }
+      if (/ai\s*agent|kanha|muse/i.test(txt)) {
+        b.onmouseenter = null;
+        if (!b.getAttribute('data-v2-agent-wired')) {
+          b.setAttribute('data-v2-agent-wired', '1');
+          b.addEventListener('click', function (ev) {
+            ev.preventDefault();
+            ev.stopPropagation();
+            toggleDrawerV2();
+          });
+        }
+      }
+    });
+  }
+
+  function removeDuplicateStageClutterV2() {
+    // Suppress legacy floating Muse/Audio pills cleanly
+    ['smykMuse1080Root', 'smykMuse1080Pod', 'smykMuse1080Pill', 'smyk970Muse3dDock', 'smyk982GlobalAudioStopBar'].forEach(function (id) {
+      var n = document.getElementById(id);
+      if (n && n.parentNode) n.style.display = 'none';
+    });
+    document.querySelectorAll('img[src*="kanha-3d.webp"], img[src*="muse-3d.webp"]').forEach(function (img) {
+      var wrap = img.closest('[data-kanha-stage="1"], #smykMuse1080Root, .smyk1080-launcher');
+      if (wrap && wrap.id !== 's137KanhaStage') {
+        wrap.style.display = 'none';
+        wrap.removeAttribute('data-kanha-stage');
+      }
+    });
+    // Ensure at most ONE [data-kanha-stage="1"] exists
+    var stages = document.querySelectorAll('[data-kanha-stage="1"]');
+    for (var i = 0; i < stages.length; i++) {
+      if (stages[i].id !== 's137KanhaStage') {
+        stages[i].removeAttribute('data-kanha-stage');
+        if (stages[i].parentNode) stages[i].parentNode.removeChild(stages[i]);
+      }
+    }
+  }
+
+  // =========================================================================
+  // 3. SINGLE BOTTOM-LEFT LIVE-3D KANHA STAGE (MUTED LOOP ONLY)
+  // =========================================================================
+  function playStageClipV2(clipKey, opts) {
+    opts = opts || {};
+    var stage = ensureKanhaStageV2();
+    if (!stage) return;
+    var url = CLIPS[clipKey] || CLIPS.diya;
+    var vids = stage.querySelectorAll('video');
+    if (vids.length >= 2 && currentClipKey !== clipKey) {
+      var nextIdx = activeBufIdx === 0 ? 1 : 0;
+      var nextVid = vids[nextIdx];
+      var curVid = vids[activeBufIdx];
+      nextVid.src = url;
+      nextVid.muted = true;
+      nextVid.playsInline = true;
+      nextVid.loop = true;
+      nextVid.oncanplay = function () {
+        nextVid.style.opacity = '1';
+        curVid.style.opacity = '0';
+        activeBufIdx = nextIdx;
+        nextVid.play().catch(function () {});
+      };
+      nextVid.load();
+      currentClipKey = clipKey;
+    }
+    var cap = stage.querySelector('.s137-cap');
+    if (cap) {
+      if (opts.caption) {
+        cap.textContent = String(opts.caption);
+        clearTimeout(momentTimer);
+        momentTimer = setTimeout(function () {
+          cap.textContent = '';
+          if (opts.restoreClip) playStageClipV2(opts.restoreClip);
+        }, opts.ms || 4200);
+      } else {
+        cap.textContent = '';
+      }
+    }
+  }
+
+  function ensureKanhaStageV2() {
+    removeDuplicateStageClutterV2();
+    var stage = document.getElementById('s137KanhaStage');
+    if (stage) {
+      stage.setAttribute('data-kanha-stage', '1');
+      return stage;
+    }
+    if (!document.body) return null;
+    stage = document.createElement('div');
+    stage.id = 's137KanhaStage';
+    stage.setAttribute('data-kanha-stage', '1');
+    stage.setAttribute('role', 'button');
+    stage.setAttribute('tabindex', '0');
+    stage.setAttribute('aria-label', 'Ask Kanha AI Companion');
+    stage.title = 'Click to open Ask Kanha';
+    stage.innerHTML =
+      '<div class="s137-glow"></div>' +
+      '<video muted playsinline loop preload="auto" style="opacity:1" src="' + CLIPS.diya + '"></video>' +
+      '<video muted playsinline loop preload="none" style="opacity:0"></video>' +
+      '<div class="s137-cap"></div>';
+    document.body.appendChild(stage);
+    currentClipKey = 'diya';
+    var v0 = stage.querySelector('video');
+    if (v0) v0.play().catch(function () {});
+    stage.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      toggleDrawerV2();
+    });
+    stage.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter' || ev.key === ' ') {
+        ev.preventDefault();
+        toggleDrawerV2();
+      }
+    });
+    return stage;
+  }
+
+  // =========================================================================
+  // 4. FULL-WIDTH DECORATED GOLDEN BANSURI + 4-SECTION PROGRESS DRAWER
+  // =========================================================================
+  function fetchProgressMeV2(force) {
+    var now = Date.now();
+    if (!force && progressCache.data && (now - progressCache.ts) < 15000) {
+      return Promise.resolve(progressCache.data);
+    }
+    if (!force && progressCache.pending) return progressCache.pending;
+    progressCache.pending = window.fetch('/api/v12137/progress/me', {
+      credentials: 'include',
+      headers: { Accept: 'application/json' }
+    })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) {
+        progressCache.pending = null;
+        if (j && j.ok) {
+          progressCache.data = j;
+          progressCache.ts = Date.now();
+        }
+        return j;
+      })
+      .catch(function () {
+        progressCache.pending = null;
+        return progressCache.data;
+      });
+    return progressCache.pending;
+  }
+
+  function ensureBansuriHostV2() {
+    var bar = document.getElementById('smyk1110BansuriBar');
+    if (bar) return bar;
+    var hdr = document.getElementById('smyk700AppleHeader') || document.querySelector('header');
+    bar = document.createElement('div');
+    bar.id = 'smyk1110BansuriBar';
+    bar.setAttribute('data-v12138-bansuri', '1');
+    if (hdr && hdr.parentNode) {
+      hdr.parentNode.insertBefore(bar, hdr.nextSibling);
+    } else if (document.body) {
+      document.body.insertBefore(bar, document.body.firstChild);
+    }
+    return bar;
+  }
+
+  function renderBansuriV2(optionalBarOrForce) {
+    var force = optionalBarOrForce === true;
+    var bar = (optionalBarOrForce && optionalBarOrForce.nodeType === 1) ? optionalBarOrForce : ensureBansuriHostV2();
+    if (!bar) return Promise.resolve(null);
+
+    return fetchProgressMeV2(force).then(function (j) {
+      var today = (j && j.today) || { done: 0, total: 0, pct: 0 };
+      var pct = Math.max(0, Math.min(100, Number(today.pct || 0)));
+      var handiLeft = Math.max(4, Math.min(96, pct));
+      bar.setAttribute('data-v12138-bansuri', '1');
+      bar.innerHTML =
+        '<div class="smyk-v2-bansuri-row">' +
+          '<button type="button" class="smyk-v2-bansuri-pill" data-s137-tasks="1" title="Open My Tasks & Actions">🧾 My Tasks · ' + Number(today.done || 0) + '/' + Number(today.total || 0) + '</button>' +
+          '<div class="smyk-v2-bansuri-center" role="button" tabindex="0" aria-label="Bansuri 7-day pace ' + pct + '%">' +
+            '<div class="smyk-v2-bansuri-markers">' +
+              '<span class="smyk-v2-radha-tick" data-bansuri-radha-tick="1">50% Radha Ji ✨</span>' +
+            '</div>' +
+            '<div class="smyk-v2-bansuri-shaft">' +
+              '<div class="smyk-v2-bansuri-fill" style="width:' + pct + '%"></div>' +
+              '<div class="smyk-v2-bansuri-holes" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div>' +
+              '<img class="smyk-v2-bansuri-endcaps" alt="" src="/assets/kanha/gifts/morpankh.png?v=' + VER + '">' +
+              '<img class="smyk-v2-bansuri-handi" alt="" data-bansuri-handi="1" src="/assets/kanha/gifts/makkhan.png?v=' + VER + '" style="left:' + handiLeft + '%">' +
+            '</div>' +
+          '</div>' +
+          '<button type="button" class="smyk-v2-bansuri-pill" data-s137-progress="1" title="View 4-Section Progress Details">' + pct + '% · Progress ▾</button>' +
+        '</div>';
+
+      var tasksBtn = bar.querySelector('[data-s137-tasks="1"]');
+      var center = bar.querySelector('.smyk-v2-bansuri-center');
+      var progBtn = bar.querySelector('[data-s137-progress="1"]');
+
+      if (tasksBtn) {
+        tasksBtn.onclick = function (ev) {
+          ev.stopPropagation();
+          if (typeof window.selectTopTabV700 === 'function') {
+            window.selectTopTabV700('TASKS');
+          } else {
+            openBansuriProgressDrawerV2();
+          }
+        };
+      }
+      if (center) {
+        center.onclick = function (ev) {
+          ev.stopPropagation();
+          openBansuriProgressDrawerV2();
+        };
+      }
+      if (progBtn) {
+        progBtn.onclick = function (ev) {
+          ev.stopPropagation();
+          openBansuriProgressDrawerV2();
+        };
+      }
+
+      // Sync resting Kanha video mood cleanly without playing sound
+      playStageClipV2(pct >= 50 ? 'radha' : 'diya');
+      return j;
+    });
+  }
+
+  function openBansuriProgressDrawerV2() {
+    var existing = document.getElementById('s137ProgressDrawer');
+    if (existing) {
+      existing.remove();
+      return;
+    }
+    var d = document.createElement('div');
+    d.className = 's137-drawer';
+    d.id = 's137ProgressDrawer';
+    d.innerHTML =
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">' +
+        '<h3 style="margin:0;font-size:16px">🪈 My Progress &amp; Accountability</h3>' +
+        '<button type="button" id="s137PdClose" style="border:1px solid #cbd5e1;background:transparent;border-radius:999px;padding:4px 10px;cursor:pointer;font-weight:800">✕</button>' +
+      '</div>' +
+      '<div id="s137PdBody" style="font-size:13px;color:var(--smyk-v2-drawer-muted,#64748b)">Loading live metrics…</div>';
+    document.body.appendChild(d);
+    d.querySelector('#s137PdClose').onclick = function () { d.remove(); };
+
+    fetchProgressMeV2(true).then(function (j) {
+      var body = d.querySelector('#s137PdBody');
+      if (!body) return;
+      if (!j || !j.ok) {
+        body.textContent = 'Could not load progress metrics right now.';
+        return;
+      }
+      var t = j.today || { done: 0, total: 0, pct: 0, pending: [] };
+      var pend = (t.pending || []).map(function (p) {
+        return '<div class="s137-row"><span>' + (p.overdue ? '🔴 ' : '🟡 ') + esc(p.title) + '</span><span>' + esc(p.due || '') + '</span></div>';
+      }).join('') || '<div class="s137-row"><span>All today\'s tasks complete 🎉</span></div>';
+
+      var log = (j.log7 || []).map(function (r) {
+        return '<div class="s137-row"><span>' + esc(r.date) + '</span><span>✅ ' + Number(r.tasksDone || 0) + ' tasks · 📝 ' + Number(r.formsSubmitted || 0) + ' forms</span></div>';
+      }).join('') || '<div class="s137-row"><span>No verified actions in the last 7 days yet.</span></div>';
+
+      var pr = j.peers || {};
+      var peerHtml = pr.yourRank
+        ? ('<div class="s137-row"><span>Rank among ' + Number(pr.peerCount || 0) + ' ' + esc(pr.role) + ' peers</span><b>#' + pr.yourRank + '</b></div>' +
+           '<div class="s137-row"><span>Percentile</span><b>' + Number(pr.percentile || 0) + 'th</b></div>' +
+           '<div class="s137-row"><span>Peer median (7d)</span><b>' + Number(pr.medianPct || 0) + '%</b></div>')
+        : ('<div class="s137-row"><span>' + esc(pr.note || 'Fair same-role benchmark builds automatically as peers log work.') + '</span></div>');
+
+      var ms = (j.milestones || []).map(function (m) {
+        return '<span class="' + (m.reached ? 'on' : '') + '">' + (m.reached ? '✓ ' : '') + esc(m.label) + '</span>';
+      }).join('') || '<span class="' + ((t.pct >= 50) ? 'on' : '') + '">50% Radha Ji ✨</span><span class="' + ((t.pct >= 100) ? 'on' : '') + '">100% Bansuri Champion</span>';
+
+      body.innerHTML =
+        '<div class="s137-sec"><h4>1 · Why you are at ' + Number(t.pct || 0) + '%</h4><div class="s137-row"><span>Completed today</span><b>' + Number(t.done || 0) + ' / ' + Number(t.total || 0) + '</b></div><div class="s137-row"><span>Each task weight</span><b>' + Number(t.perTaskContributionPct || 0) + '%</b></div>' + pend + '</div>' +
+        '<div class="s137-sec"><h4>2 · 7-Day verified work log</h4>' + log + '<div class="s137-row"><span>30-day verified actions</span><b>' + Number(j.log30Total || 0) + '</b></div></div>' +
+        '<div class="s137-sec"><h4>3 · Fair same-role comparison</h4>' + peerHtml + '<div style="font-size:11px;opacity:.75;margin-top:6px">Anonymous same-role comparison only — zero peer names or financials.</div></div>' +
+        '<div class="s137-sec"><h4>4 · Milestones</h4><div class="s137-ms">' + ms + '</div></div>';
+    });
+  }
+
+  window.paintBansuriV12137 = renderBansuriV2;
+  window.openBansuriProgressDrawerV12137 = openBansuriProgressDrawerV2;
+
+  // =========================================================================
+  // 5. <300MS COURSE & PORTAL ACTION-FIRST ROUTER
+  // =========================================================================
+  var COURSE_KEYWORDS_LONGEST_FIRST = [
+    'Digital Marketing', 'Full Stack Development', 'Full Stack Java', 'Full Stack Python',
+    'MERN Stack', 'MEAN Stack', 'Python Full Stack', 'Data Science', 'Machine Learning',
+    'Artificial Intelligence', 'Data Analytics', 'Cloud Computing', 'Cyber Security',
+    'Ethical Hacking', 'Web Designing', 'Graphic Designing', 'UI/UX Designing', 'UI UX',
+    'Video Editing', 'Motion Graphics', 'PCB Designing', 'Embedded Systems',
+    'Robotics & IoT', 'SolidWorks', 'CorelDRAW', 'Photoshop', 'Illustrator',
+    'Tally Prime', 'SAP FICO', 'Advance Excel', 'Advanced Excel', 'MS Office',
+    'RS-CIT', 'RSCIT', 'AutoCAD', 'Revit', 'CATIA', '3ds Max', 'Power BI',
+    'Tableau', 'Flutter', 'React', 'Node.js', 'Java', 'Python', 'C++', 'PHP', 'Tally', 'SQL', 'CAP', 'CCC', 'O Level', 'ADCA', 'DCA'
+  ].sort(function (a, b) { return b.length - a.length; });
+
+  function extractCourseSearchTermV2(text) {
+    var raw = String(text || '').trim();
+    if (!raw) return '';
+    for (var i = 0; i < COURSE_KEYWORDS_LONGEST_FIRST.length; i++) {
+      var cand = COURSE_KEYWORDS_LONGEST_FIRST[i];
+      var re = new RegExp('(?:^|[^a-z0-9])' + cand.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?:$|[^a-z0-9])', 'i');
+      if (re.test(raw)) return cand;
+    }
+    // Generic pattern: "<Course Phrase> course / fees / dikhao"
+    var cleaned = raw
+      .replace(/^(kanha|hey\s+kanha|please|plz|mujhe|show\s+me|open|find)\s+/i, '')
+      .replace(/\b(ka|ki|ke|the|course|courses|fees?|syllabus|brochure|dikha[a-z]*|bata[a-z]*|khol[a-z]*|chahiye|show|open|search)\b/gi, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (cleaned && cleaned.length >= 2 && cleaned.length <= 42) return cleaned;
+    return '';
+  }
+
+  function applyPendingCourseFilterV2(term) {
+    if (!term) return false;
+    window.__SMYK_PENDING_COURSE_FILTER_V2 = term;
+    var applied = false;
+    var tryApply = function () {
+      var inp = document.getElementById('feeSearchInput');
+      if (inp) {
+        if (inp.value !== term) inp.value = term;
+        if (typeof window.updateFeeSearchV700 === 'function') {
+          try { window.updateFeeSearchV700(term, inp, true); applied = true; } catch (_eUp) {}
+        } else {
+          try { inp.dispatchEvent(new Event('input', { bubbles: true })); applied = true; } catch (_eEv) {}
+        }
+      }
+    };
+    tryApply();
+    setTimeout(tryApply, 90);
+    setTimeout(tryApply, 260);
+    return applied;
+  }
+
+  function routeDirectActionV2(query) {
+    var raw = String(query || '').trim();
+    var low = raw.toLowerCase();
+    // Strictly evaluate explicit course queries BEFORE anything else
+    if (/\b(course|courses|syllabus|brochure|fee\s*catalog|digital\s*marketing|data\s*science|tally|python|autocad|rs-?cit|cap)\b/i.test(low)) {
+      var term = extractCourseSearchTermV2(raw);
+      if (typeof window.openCoursesCatalogV12114 === 'function') {
+        try { window.openCoursesCatalogV12114(); } catch (_eC) {}
+      } else if (typeof window.selectTopTabV700 === 'function') {
+        try { window.selectTopTabV700('STUDENTS', 'COURSES'); } catch (_eT) {}
+      }
+      if (term) applyPendingCourseFilterV2(term);
+      return {
+        handled: true,
+        term: term,
+        reply: term
+          ? ('Courses & Fees Catalog khol kar "' + term + '" filter kar diya hai!')
+          : '399-Course Catalog & Fees khol diya hai!'
+      };
+    }
+    if (/\b(leads?|pipeline|inquiries|follow\s*-?up)\b/i.test(low) && /\b(open|show|dikha|khol|chalo)\b/i.test(low)) {
+      if (typeof window.selectTopTabV700 === 'function') window.selectTopTabV700('LEADS');
+      return { handled: true, reply: 'Leads Pipeline khol diya hai!' };
+    }
+    if (/\b(students?|student\s*360|directory|dues?)\b/i.test(low) && /\b(open|show|dikha|khol|chalo)\b/i.test(low)) {
+      if (typeof window.selectTopTabV700 === 'function') window.selectTopTabV700('STUDENTS');
+      return { handled: true, reply: 'Students Workspace khol diya hai!' };
+    }
+    if (/\b(recurring\s*expense|rent|electricity|bills?)\b/i.test(low) && /\b(open|show|dikha|khol|chalo)\b/i.test(low)) {
+      if (typeof window.selectTopTabV700 === 'function') window.selectTopTabV700('ACCOUNTS', 'RECURRING');
+      return { handled: true, reply: 'Brand-Owned Recurring Expenses tracker khol diya hai!' };
+    }
+    if (/\b(tasks?|my\s*tasks|pending\s*tasks)\b/i.test(low) && /\b(open|show|dikha|khol|chalo)\b/i.test(low)) {
+      if (typeof window.selectTopTabV700 === 'function') window.selectTopTabV700('TASKS');
+      return { handled: true, reply: 'My Tasks & Action Queue khol diya hai!' };
+    }
+    if (/\b(franchise)\b/i.test(low) && /\b(open|show|dikha|khol|chalo)\b/i.test(low)) {
+      if (typeof window.selectTopTabV700 === 'function') window.selectTopTabV700('FRANCHISE');
+      return { handled: true, reply: 'Franchise Workspace khol diya hai!' };
+    }
+    return { handled: false };
+  }
+
+  // =========================================================================
+  // 6. UNIFIED ASK KANHA V2 DRAWER (HINGLISH ONLY, MIC OFF DEFAULT)
+  // =========================================================================
+  function getRoleLearningPackV2(roleUpper) {
+    if (/PARTNER|FRANCHISE/.test(roleUpper)) {
+      return [
+        { title: '1 · Student Inquiry Golden Rule', body: 'Pitch Expert Career Counselling only (zero free demo promises). Share helpline 9.105.106.105 cleanly.' },
+        { title: '2 · Partner Billing & Royalty', body: 'Use Pay button for Portal payments; track partner invoices & certificates cleanly inside Center Portal.' }
+      ];
+    }
+    if (/ACCOUNTS|HISAB/.test(roleUpper)) {
+      return [
+        { title: '1 · Closed-Loop Custodian Parity', body: 'Verify NEW + DUE minus Approved Branch EXP minus Bank/UPI equals Custodian Cash-in-Hand (Rs.0 variance).' },
+        { title: '2 · Brand-Owned Recurring Bills', body: 'Track Rent, Electricity, Internet & Cleaning for all 27 Brand-Owned hubs under Financials -> Recurring Expenses.' }
+      ];
+    }
+    if (/FACULTY/.test(roleUpper)) {
+      return [
+        { title: '1 · 1-Tap Batch Attendance', body: 'Mark every running batch P/A inside Students -> Attendance & Batches within 10 mins of class start.' },
+        { title: '2 · Micro-Syllabus & Quality', body: 'Keep syllabus bullets ticked daily and help due students complete timely fee installments.' }
+      ];
+    }
+    return [
+      { title: '1 · High-Converting Career Counseling', body: 'Never promise demo classes — invite students for 1-on-1 Expert Tech Consultation & show verified placement portfolio.' },
+      { title: '2 · Same-Day Follow-Up SLA', body: 'Check pending callbacks on Home / Leads every morning and keep Bansuri progress >= 50% Radha Ji milestone.' }
+    ];
+  }
+
+  function updateDrawerButtonStatesV2() {
+    var d = document.getElementById('smykKanhaDrawerV2');
+    if (!d) return;
+    var micBtn = d.querySelector('[data-k2-btn="mic"]');
+    var voiceBtn = d.querySelector('[data-k2-btn="voice"]');
+    if (micBtn) {
+      micBtn.classList.toggle('is-mic-live', micOn);
+      micBtn.textContent = micOn ? '🔴 Mic On' : '🎤 Talk';
+    }
+    if (voiceBtn) {
+      voiceBtn.classList.toggle('is-active', voiceEnabled);
+      voiceBtn.textContent = voiceEnabled ? '🔊 Voice On' : '🔊 Voice';
+    }
+    d.querySelectorAll('[data-k2-tab]').forEach(function (t) {
+      t.classList.toggle('is-active', t.getAttribute('data-k2-tab') === drawerTab);
+    });
+  }
+
+  function appendChatMsgV2(who, text) {
+    var log = document.getElementById('smykK2ChatLog');
+    if (!log) return;
+    var div = document.createElement('div');
+    div.className = 'smyk-k2-msg ' + (who === 'user' ? 'is-user' : 'is-kanha');
+    div.textContent = text;
+    log.appendChild(div);
+    log.scrollTop = log.scrollHeight;
+  }
+
+  async function askKanhaQueryV2(rawQuery, fromMic) {
+    var q = String(rawQuery || '').trim();
+    if (!q) return;
+    turnCount += 1;
+    var isFirst = turnCount === 1;
+    appendChatMsgV2('user', q);
+
+    // <300ms local action-first check first
+    var localAct = routeDirectActionV2(q);
+    var v = getViewerInfoV2();
+    var replyText = '';
+    if (localAct.handled) {
+      replyText = stripNonFirstTurnRadhe(localAct.reply, isFirst);
+      appendChatMsgV2('kanha', replyText);
+      playStageClipV2('sarathi', { caption: replyText.slice(0, 120), restoreClip: 'diya', ms: 4200 });
+      if (voiceEnabled && fromMic) speakKanhaClickOnlyV2(replyText);
+      return;
+    }
+
+    try {
+      var res = await window.fetch('/api/v12115/kanha/ask', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          question: q,
+          language: 'hinglish',
+          turnNumber: turnCount,
+          isFirstTurn: isFirst,
+          role: v.role,
+          branch: v.branch
+        })
+      });
+      var data = await res.json().catch(function () { return null; });
+      replyText = stripNonFirstTurnRadhe((data && (data.reply || data.answer)) || 'Ji bataiye, kis student, lead ya course ke baare mein madad karun?', isFirst);
+      appendChatMsgV2('kanha', replyText);
+      if (data && data.directAction && data.directAction.tool === 'open_course' && data.directAction.args) {
+        var courseQ = data.directAction.args.search || data.directAction.args.course || extractCourseSearchTermV2(q);
+        if (typeof window.openCoursesCatalogV12114 === 'function') window.openCoursesCatalogV12114();
+        if (courseQ) applyPendingCourseFilterV2(courseQ);
+      } else if (data && data.action && data.action.tab && typeof window.selectTopTabV700 === 'function') {
+        window.selectTopTabV700(data.action.tab, data.action.subTab || '');
+      }
+      playStageClipV2('sarathi', { caption: replyText.slice(0, 120), restoreClip: 'diya', ms: 4500 });
+      if (voiceEnabled && fromMic) speakKanhaClickOnlyV2(replyText);
+    } catch (_eAsk) {
+      appendChatMsgV2('kanha', 'Network busy lag raha hai — ek second baad dobara poochein.');
+    }
+  }
+
+  function startHinglishMicV2() {
+    if (micOn) {
+      stopMicV2();
+      return;
+    }
+    // Barge-in: immediately stop any Kanha playback when mic starts
+    stopAllKanhaAudio({ keepMic: true });
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (SR) {
+      try {
+        var rec = new SR();
+        rec.lang = 'hi-IN';
+        rec.continuous = true;
+        rec.interimResults = true;
+        rec.onresult = function (ev) {
+          stopAllKanhaAudio({ keepMic: true, skipLiveWsStop: true });
+          var finalStr = '';
+          var interimStr = '';
+          for (var i = ev.resultIndex; i < ev.results.length; i++) {
+            var tr = ev.results[i][0] && ev.results[i][0].transcript ? ev.results[i][0].transcript : '';
+            if (ev.results[i].isFinal) finalStr += ' ' + tr;
+            else interimStr += ' ' + tr;
+          }
+          var inp = document.getElementById('smykK2Input');
+          if (inp && interimStr.trim()) inp.value = interimStr.trim();
+          if (finalStr.trim()) {
+            if (inp) inp.value = '';
+            askKanhaQueryV2(finalStr.trim(), true);
+          }
+        };
+        rec.onend = function () {
+          if (micOn) {
+            try { rec.start(); } catch (_eRestart) { stopMicV2(); }
+          }
+        };
+        rec.onerror = function () { stopMicV2(); };
+        recInstance = rec;
+        micOn = true;
+        rec.start();
+        var stEl = document.getElementById('s137KanhaStage');
+        if (stEl) stEl.classList.add('is-listening');
+        updateDrawerButtonStatesV2();
+        return;
+      } catch (_eSr) {}
+    }
+
+    // Fallback MediaRecorder -> /api/v12115/companion/stt
+    if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+      navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+        mediaStream = stream;
+        micOn = true;
+        updateDrawerButtonStatesV2();
+        var chunks = [];
+        var mr = new window.MediaRecorder(stream);
+        mediaRec = mr;
+        mr.ondataavailable = function (e) { if (e.data && e.data.size > 0) chunks.push(e.data); };
+        mr.onstop = function () {
+          if (!chunks.length) return;
+          var blob = new Blob(chunks, { type: mr.mimeType || 'audio/webm' });
+          var fr = new FileReader();
+          fr.onloadend = function () {
+            window.fetch('/api/v12115/companion/stt', {
+              method: 'POST',
+              credentials: 'include',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ audioBase64: fr.result, mimeType: blob.type })
+            })
+              .then(function (r) { return r.json(); })
+              .then(function (d) { if (d && d.transcript) askKanhaQueryV2(d.transcript, true); })
+              .catch(function () {});
+          };
+          fr.readAsDataURL(blob);
+        };
+        mr.start();
+      }).catch(function () {
+        appendChatMsgV2('kanha', 'Browser mic permission blocked hai — neeche Hinglish type karke pooch sakte hain.');
+        stopMicV2();
+      });
+    } else {
+      appendChatMsgV2('kanha', 'Voice mic is device par available nahi hai — type karke poochein.');
+    }
+  }
+
+  function renderDrawerTabContentV2() {
+    var body = document.getElementById('smykK2Body');
+    var foot = document.getElementById('smykK2Foot');
+    if (!body) return;
+    var v = getViewerInfoV2();
+
+    if (drawerTab === 'chat') {
+      if (foot) foot.style.display = 'flex';
+      if (!document.getElementById('smykK2ChatLog')) {
+        turnCount = 1;
+        body.innerHTML =
+          '<div id="smykK2ChatLog" style="display:flex;flex-direction:column;gap:8px;">' +
+            '<div class="smyk-k2-msg is-kanha">' + esc('Radhe Radhe, ' + v.firstName + ' Ji! Main aapka Ask Kanha saathi hoon (' + v.role + '). Hinglish mein kuch bhi poochein ya seedha bole — "Digital Marketing course dikhao", "Tasks dikhao".') + '</div>' +
+          '</div>';
+      }
+      return;
+    }
+
+    if (foot) foot.style.display = 'none';
+    if (drawerTab === 'relax') {
+      body.innerHTML =
+        '<div class="s137-sec"><h4>🧘 2-Minute Prana Breathing &amp; Focus Reset</h4>' +
+          '<p style="font-size:12.5px;margin:4px 0 10px;opacity:.85">Inhale gently 4s · Hold 4s · Exhale 6s — calm reset before counselor calls.</p>' +
+          '<div id="smykK2RelaxClock" style="font-size:28px;font-weight:900;text-align:center;margin:10px 0">' + relaxSecLeft + 's</div>' +
+          '<div style="display:flex;gap:8px;justify-content:center">' +
+            '<button type="button" class="smyk-k2-btn is-active" id="smykK2RelaxStart">▶ Start / Pause</button>' +
+            '<button type="button" class="smyk-k2-btn" id="smykK2FluteToggle">' + (flutePlaying ? '🔇 Stop Flute' : '🪈 Soft Bansuri') + '</button>' +
+          '</div>' +
+        '</div>';
+      var rsBtn = document.getElementById('smykK2RelaxStart');
+      if (rsBtn) {
+        rsBtn.onclick = function () {
+          if (relaxTimer) {
+            clearInterval(relaxTimer); relaxTimer = 0; return;
+          }
+          relaxTimer = setInterval(function () {
+            relaxSecLeft = relaxSecLeft > 1 ? relaxSecLeft - 1 : 120;
+            var clk = document.getElementById('smykK2RelaxClock');
+            if (clk) clk.textContent = relaxSecLeft + 's';
+          }, 1000);
+        };
+      }
+      var ftBtn = document.getElementById('smykK2FluteToggle');
+      if (ftBtn) {
+        ftBtn.onclick = function () {
+          if (flutePlaying) {
+            stopFluteAudioV2();
+            ftBtn.textContent = '🪈 Soft Bansuri';
+            return;
+          }
+          stopAllKanhaAudio({ keepMic: micOn });
+          try {
+            var Ctx = window.AudioContext || window.webkitAudioContext;
+            if (!Ctx) return;
+            fluteCtx = new Ctx();
+            flutePlaying = true;
+            var osc = fluteCtx.createOscillator();
+            var gain = fluteCtx.createGain();
+            osc.type = 'sine';
+            osc.frequency.value = 392; // G4 gentle tanpura/bansuri drone
+            gain.gain.value = 0.035;
+            osc.connect(gain);
+            gain.connect(fluteCtx.destination);
+            osc.start();
+            fluteNodes.push(osc, gain);
+            ftBtn.textContent = '🔇 Stop Flute';
+          } catch (_eFl) {}
+        };
+      }
+      return;
+    }
+
+    if (drawerTab === 'learn') {
+      var cards = getRoleLearningPackV2(v.roleUpper);
+      body.innerHTML =
+        '<div style="font-size:12px;font-weight:800;opacity:.78">Role-Matched Micro-Lessons (' + esc(v.role) + ')</div>' +
+        cards.map(function (c) {
+          return '<div class="s137-sec"><h4>' + esc(c.title) + '</h4><div style="font-size:12.5px;line-height:1.45">' + esc(c.body) + '</div></div>';
+        }).join('') +
+        '<button type="button" class="smyk-k2-btn is-active" onclick="window.open(\'/api/v12116/role-guide-pdf\',\'_blank\')">📄 Open 1-Page Role Cheat-Sheet PDF</button>';
+      return;
+    }
+
+    if (drawerTab === 'error') {
+      body.innerHTML =
+        '<div class="s137-sec"><h4>🩺 Live Screen &amp; Fetch Diagnostics</h4>' +
+          '<div class="s137-row"><span>Role / View-As</span><b>' + esc(v.role) + (v.isViewAs ? ' (View As)' : '') + '</b></div>' +
+          '<div class="s137-row"><span>Viewport</span><b>' + window.innerWidth + '×' + window.innerHeight + '</b></div>' +
+          (errLog.length
+            ? errLog.map(function (e) { return '<div class="s137-row"><span>' + esc(e.ts) + '</span><span>' + esc(e.msg) + '</span></div>'; }).join('')
+            : '<div class="s137-row"><span>Zero runtime JS errors captured 🎉</span></div>') +
+        '</div>';
+    }
+  }
+
+  function ensureDrawerV2() {
+    var d = document.getElementById('smykKanhaDrawerV2');
+    if (d) return d;
+    var v = getViewerInfoV2();
+    d = document.createElement('aside');
+    d.id = 'smykKanhaDrawerV2';
+    d.setAttribute('aria-label', 'Ask Kanha AI Companion');
+    d.innerHTML =
+      '<div class="smyk-k2-hdr">' +
+        '<div class="smyk-k2-avatar"><video muted playsinline loop autoplay src="' + CLIPS.sarathi + '"></video></div>' +
+        '<div style="flex:1;min-width:0">' +
+          '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">' +
+            '<b style="font-size:15px">🦚 Ask Kanha</b>' +
+            '<span class="smyk-k2-role-badge" id="smykK2RoleBadge">' + esc(v.role) + '</span>' +
+          '</div>' +
+          '<div style="font-size:11px;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Hinglish Only · Instant Portal Navigation &amp; Guidance</div>' +
+        '</div>' +
+        '<button type="button" class="smyk-k2-btn" id="smykK2CloseBtn" aria-label="Close Ask Kanha">✕</button>' +
+      '</div>' +
+      '<div class="smyk-k2-controls">' +
+        '<button type="button" class="smyk-k2-btn" data-k2-btn="mic">🎤 Talk</button>' +
+        '<button type="button" class="smyk-k2-btn" data-k2-btn="voice">🔊 Voice</button>' +
+        '<button type="button" class="smyk-k2-btn" data-k2-btn="guide">🎯 Guide Me</button>' +
+        '<button type="button" class="smyk-k2-btn" data-k2-btn="pdf">📄 Role PDF</button>' +
+      '</div>' +
+      '<div class="smyk-k2-tabs">' +
+        '<button type="button" class="smyk-k2-tab is-active" data-k2-tab="chat">💬 Chat</button>' +
+        '<button type="button" class="smyk-k2-tab" data-k2-tab="relax">🧘 Relax</button>' +
+        '<button type="button" class="smyk-k2-tab" data-k2-tab="learn">📚 Learn</button>' +
+        '<button type="button" class="smyk-k2-tab" data-k2-tab="error">🩺 Error</button>' +
+      '</div>' +
+      '<div class="smyk-k2-body" id="smykK2Body"></div>' +
+      '<div class="smyk-k2-foot" id="smykK2Foot">' +
+        '<input type="text" class="smyk-k2-input" id="smykK2Input" placeholder="Hinglish mein poochein (e.g. Digital Marketing course dikhao)..." />' +
+        '<button type="button" class="smyk-k2-btn is-active" id="smykK2SendBtn">Send</button>' +
+      '</div>';
+
+    document.body.appendChild(d);
+
+    d.querySelector('#smykK2CloseBtn').onclick = function () { closeDrawerV2(); };
+    d.querySelector('[data-k2-btn="mic"]').onclick = function () { startHinglishMicV2(); };
+    d.querySelector('[data-k2-btn="voice"]').onclick = function () {
+      if (activeAudioEl) {
+        stopAllKanhaAudio({ keepMic: micOn });
+        voiceEnabled = false;
+        updateDrawerButtonStatesV2();
+        return;
+      }
+      voiceEnabled = !voiceEnabled;
+      updateDrawerButtonStatesV2();
+      if (voiceEnabled) {
+        var msgs = d.querySelectorAll('#smykK2ChatLog .smyk-k2-msg.is-kanha');
+        var last = msgs.length ? msgs[msgs.length - 1].textContent : '';
+        if (last) speakKanhaClickOnlyV2(last);
+      } else {
+        stopAllKanhaAudio({ keepMic: micOn });
+      }
+    };
+    d.querySelector('[data-k2-btn="guide"]').onclick = function () {
+      drawerTab = 'chat';
+      renderDrawerTabContentV2();
+      var guideMsg = 'Apne current tab par pending items check karein, upar Bansuri bar par hover/click karke 4-section Progress dekhein, aur Right Dock se Forms ya Helpdesk kholein.';
+      appendChatMsgV2('kanha', guideMsg);
+    };
+    d.querySelector('[data-k2-btn="pdf"]').onclick = function () {
+      window.open('/api/v12116/role-guide-pdf', '_blank', 'noopener');
+    };
+
+    d.querySelectorAll('[data-k2-tab]').forEach(function (btn) {
+      btn.onclick = function () {
+        drawerTab = btn.getAttribute('data-k2-tab') || 'chat';
+        updateDrawerButtonStatesV2();
+        renderDrawerTabContentV2();
+      };
+    });
+
+    var inp = d.querySelector('#smykK2Input');
+    var sendBtn = d.querySelector('#smykK2SendBtn');
+    var submitInput = function () {
+      var val = inp ? inp.value.trim() : '';
+      if (!val) return;
+      inp.value = '';
+      drawerTab = 'chat';
+      updateDrawerButtonStatesV2();
+      renderDrawerTabContentV2();
+      askKanhaQueryV2(val, false);
+    };
+    if (sendBtn) sendBtn.onclick = submitInput;
+    if (inp) {
+      inp.onkeydown = function (ev) {
+        if (ev.key === 'Enter') { ev.preventDefault(); submitInput(); }
+      };
+    }
+
+    renderDrawerTabContentV2();
+    updateDrawerButtonStatesV2();
+    return d;
+  }
+
+  function openDrawerV2(tab) {
+    if (tab) drawerTab = tab;
+    var d = ensureDrawerV2();
+    var rb = document.getElementById('smykK2RoleBadge');
+    if (rb) rb.textContent = getViewerInfoV2().role;
+    drawerOpen = true;
+    d.classList.add('is-open');
+    updateDrawerButtonStatesV2();
+    renderDrawerTabContentV2();
+  }
+
+  function closeDrawerV2() {
+    drawerOpen = false;
+    var d = document.getElementById('smykKanhaDrawerV2');
+    if (d) d.classList.remove('is-open');
+    stopAllKanhaAudio();
+  }
+
+  function toggleDrawerV2() {
+    if (drawerOpen) closeDrawerV2();
+    else openDrawerV2();
+  }
+
+  // Click-outside & Esc close for Ask Kanha & Progress Drawers
+  document.addEventListener('click', function (ev) {
+    if (drawerOpen) {
+      var d = document.getElementById('smykKanhaDrawerV2');
+      var st = document.getElementById('s137KanhaStage');
+      if (d && !d.contains(ev.target) && (!st || !st.contains(ev.target))) {
+        closeDrawerV2();
+      }
+    }
+    var pd = document.getElementById('s137ProgressDrawer');
+    var bar = document.getElementById('smyk1110BansuriBar');
+    if (pd && !pd.contains(ev.target) && (!bar || !bar.contains(ev.target))) {
+      pd.remove();
+    }
+  });
+
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Escape') {
+      if (drawerOpen) closeDrawerV2();
+      var pd = document.getElementById('s137ProgressDrawer');
+      if (pd) pd.remove();
+    }
+  });
+
+  // =========================================================================
+  // 7. BOOT & PUBLIC API
+  // =========================================================================
+  function syncAllV2() {
+    syncHeaderV2();
+    syncRightDockV2();
+    ensureKanhaStageV2();
+    renderBansuriV2(false);
+  }
+
+  window.SamyakShellV2 = {
+    version: 'v12.1.38',
+    syncAll: syncAllV2,
+    syncHeader: syncHeaderV2,
+    syncRightDock: syncRightDockV2,
+    renderBansuri: renderBansuriV2,
+    openProgressDrawer: openBansuriProgressDrawerV2,
+    extractCourseSearchTerm: extractCourseSearchTermV2,
+    applyPendingCourseFilter: applyPendingCourseFilterV2
+  };
+
+  window.SamyakKanhaV2 = {
+    open: openDrawerV2,
+    close: closeDrawerV2,
+    toggle: toggleDrawerV2,
+    ask: askKanhaQueryV2,
+    speakClickOnly: speakKanhaClickOnlyV2,
+    stopAllAudio: stopAllKanhaAudio,
+    playClip: playStageClipV2,
+    extractCourseSearchTerm: extractCourseSearchTermV2
+  };
+
+  function loadNightBuildLazyV2() {
+    if (window.__SMYK_V12135_NIGHT_OS_LOADED || window.__SMYK_NIGHT_OS_LOADING_V2) return;
+    var meta = document.querySelector('meta[name="samyak-lazy-module"][data-module="night-build-os"]');
+    var src = meta && meta.getAttribute('content');
+    if (!src || !document.head) return;
+    window.__SMYK_NIGHT_OS_LOADING_V2 = true;
+    var sc = document.createElement('script');
+    sc.defer = true;
+    sc.src = src;
+    document.head.appendChild(sc);
+  }
+
+  function scheduleLazyModulesV2() {
+    var ric = window.requestIdleCallback || function (fn) { return setTimeout(fn, 900); };
+    ric(function () { loadNightBuildLazyV2(); });
+  }
+
+  // Run cleanly once DOM is interactive/complete (no heavy MutationObserver/polling loops)
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', function () {
+      setTimeout(syncAllV2, 60);
+      scheduleLazyModulesV2();
+    });
+  } else {
+    setTimeout(syncAllV2, 60);
+    scheduleLazyModulesV2();
+  }
+})(window, document);
