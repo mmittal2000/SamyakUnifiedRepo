@@ -6,12 +6,16 @@
 (function initSamyakV1137InstantNavPerf(globalScope) {
   if (!globalScope || globalScope.SamyakInstantNavV1137) return;
 
-  var SWR_TTL_MS = 120000; // 120s stale-while-revalidate window
-  var REVALIDATE_AFTER_MS = 15000; // silent background refresh if panel >15s old
+  var SWR_FRESH_TTL_MS = 90000; // v12.1.24d: 90s fresh TTL (0ms instant paint, no re-fetch needed)
+  var SWR_STALE_WINDOW_MS = 600000; // v12.1.24d: 10m stale-while-revalidate window (instant paint + silent bg refresh)
+  var SWR_TTL_MS = SWR_STALE_WINDOW_MS;
+  var REVALIDATE_AFTER_MS = SWR_FRESH_TTL_MS; // silent background refresh only after 90s fresh TTL
   var MAX_MOUNTED_PANELS = 14;
   var MAX_SWR_ENTRIES = 160;
   var DEFAULT_DOM_ROW_CAP = 50;
   var HOVER_DEBOUNCE_MS = 80;
+  var SESSION_STORAGE_PREFIX = 'smyk_swr_v12124d::';
+  var SESSION_STORAGE_MAX_BYTES = 180000;
   var IDB_NAME = 'samyak_v1137_swr_cache';
   var IDB_STORE = 'entries';
 
@@ -30,7 +34,9 @@
   var idbHandlePromise = null;
 
   var metrics = {
-    version: 'v11.3.7',
+    version: 'v12.1.24d',
+    swrFreshTtlMs: SWR_FRESH_TTL_MS,
+    swrStaleWindowMs: SWR_STALE_WINDOW_MS,
     swrTtlMs: SWR_TTL_MS,
     domRowCap: DEFAULT_DOM_ROW_CAP,
     hoverDebounceMs: HOVER_DEBOUNCE_MS,
@@ -39,14 +45,74 @@
     lastSwitchMs: 0,
     abortedNavFetches: 0,
     swrMemoryHits: 0,
+    swrSessionHits: 0,
     swrIdbHits: 0,
     swrBackgroundRevalidations: 0,
+    swrHashNoChangeSkips: 0,
+    swrInvalidations: 0,
+    idlePrewarmRuns: 0,
     prefetchHits: 0,
     tablesCappedCount: 0,
     totalRowsVirtualDeferred: 0,
     roleScopePurges: 0
   };
   globalScope.__samyakInstantNavMetricsV1137 = metrics;
+
+  function hashPayloadV12124d(data) {
+    try {
+      var s = typeof data === 'string' ? data : JSON.stringify(data);
+      var h = 2166136261;
+      for (var i = 0; i < s.length; i++) {
+        h ^= s.charCodeAt(i);
+        h = (h + ((h << 1) + (h << 4) + (h << 7) + (h << 8) + (h << 24))) >>> 0;
+      }
+      return s.length + ':' + h.toString(36);
+    } catch (_eH) {
+      return '';
+    }
+  }
+
+  function ssKey(scopedKey) {
+    return SESSION_STORAGE_PREFIX + scopedKey;
+  }
+
+  function sessionPut(scopedKey, scopeKey, data, hash) {
+    try {
+      if (typeof sessionStorage === 'undefined' || !sessionStorage) return;
+      var raw = JSON.stringify({ ts: Date.now(), scopeKey: scopeKey, hash: hash, data: data });
+      if (raw.length > SESSION_STORAGE_MAX_BYTES) return;
+      sessionStorage.setItem(ssKey(scopedKey), raw);
+    } catch (_eSs) {}
+  }
+
+  function sessionGet(scopedKey, expectedScope) {
+    try {
+      if (typeof sessionStorage === 'undefined' || !sessionStorage) return null;
+      var raw = sessionStorage.getItem(ssKey(scopedKey));
+      if (!raw) return null;
+      var parsed = JSON.parse(raw);
+      if (!parsed || parsed.scopeKey !== expectedScope) return null;
+      if ((Date.now() - Number(parsed.ts || 0)) > SWR_STALE_WINDOW_MS) {
+        sessionStorage.removeItem(ssKey(scopedKey));
+        return null;
+      }
+      return parsed;
+    } catch (_eSsG) {
+      return null;
+    }
+  }
+
+  function sessionClearAll() {
+    try {
+      if (typeof sessionStorage === 'undefined' || !sessionStorage) return;
+      var toDel = [];
+      for (var i = 0; i < sessionStorage.length; i++) {
+        var k = sessionStorage.key(i);
+        if (k && k.indexOf(SESSION_STORAGE_PREFIX) === 0) toDel.push(k);
+      }
+      for (var j = 0; j < toDel.length; j++) sessionStorage.removeItem(toDel[j]);
+    } catch (_eSsC) {}
+  }
 
   function isNoStoreUrl(urlStr) {
     if (!urlStr) return true;
@@ -139,25 +205,42 @@
   }
 
   // ---------------------------------------------------------------------------
-  // 2. Role / View-As Scoped 120s SWR Cache (ZERO Cross-Role Leakage)
+  // 2. Role / View-As Scoped SWR Cache (90s Fresh / 10m Stale, Memory + sessionStorage + IDB)
   // ---------------------------------------------------------------------------
   function swrGetSync(urlStr, optScopeKey) {
     if (isNoStoreUrl(urlStr)) return null;
     var sk = optScopeKey || getScopeKey();
     var scopedKey = sk + '::' + String(urlStr);
     var entry = swrMemory.get(scopedKey);
-    if (!entry) return null;
-    if ((Date.now() - entry.ts) > SWR_TTL_MS) {
-      swrMemory.delete(scopedKey);
-      return null;
+    if (entry) {
+      var ageMem = Date.now() - entry.ts;
+      if (ageMem > SWR_STALE_WINDOW_MS) {
+        swrMemory.delete(scopedKey);
+      } else {
+        metrics.swrMemoryHits++;
+        return {
+          data: entry.data,
+          hash: entry.hash || '',
+          ageMs: ageMem,
+          stale: ageMem > SWR_FRESH_TTL_MS,
+          source: 'memory'
+        };
+      }
     }
-    metrics.swrMemoryHits++;
-    return {
-      data: entry.data,
-      ageMs: Date.now() - entry.ts,
-      stale: (Date.now() - entry.ts) > REVALIDATE_AFTER_MS,
-      source: 'memory'
-    };
+    var ssRow = sessionGet(scopedKey, sk);
+    if (ssRow && ssRow.data !== undefined) {
+      var ageSs = Date.now() - Number(ssRow.ts || 0);
+      swrMemory.set(scopedKey, { ts: ssRow.ts, scopeKey: sk, hash: ssRow.hash || '', data: ssRow.data });
+      metrics.swrSessionHits++;
+      return {
+        data: ssRow.data,
+        hash: ssRow.hash || '',
+        ageMs: ageSs,
+        stale: ageSs > SWR_FRESH_TTL_MS,
+        source: 'sessionStorage'
+      };
+    }
+    return null;
   }
 
   function swrGetAsync(urlStr, optScopeKey) {
@@ -168,28 +251,81 @@
     var scopedKey = sk + '::' + String(urlStr);
     return idbGet(scopedKey).then(function (row) {
       if (!row || row.scopeKey !== sk) return null;
-      swrMemory.set(scopedKey, { ts: row.ts, scopeKey: sk, data: row.data });
+      var h = row.hash || hashPayloadV12124d(row.data);
+      swrMemory.set(scopedKey, { ts: row.ts, scopeKey: sk, hash: h, data: row.data });
       metrics.swrIdbHits++;
       return {
         data: row.data,
+        hash: h,
         ageMs: Date.now() - row.ts,
-        stale: (Date.now() - row.ts) > REVALIDATE_AFTER_MS,
+        stale: (Date.now() - row.ts) > SWR_FRESH_TTL_MS,
         source: 'indexeddb'
       };
     });
   }
 
   function swrSet(urlStr, data, optScopeKey) {
-    if (isNoStoreUrl(urlStr) || data == null) return false;
+    if (isNoStoreUrl(urlStr) || data == null) return { stored: false, changed: true, hash: '' };
     var sk = optScopeKey || getScopeKey();
     var scopedKey = sk + '::' + String(urlStr);
+    var prev = swrMemory.get(scopedKey);
+    var nextHash = hashPayloadV12124d(data);
+    var changed = !prev || !prev.hash || prev.hash !== nextHash;
+    if (!changed) metrics.swrHashNoChangeSkips++;
     if (swrMemory.size >= MAX_SWR_ENTRIES) {
       var oldestKey = swrMemory.keys().next().value;
       if (oldestKey !== undefined) swrMemory.delete(oldestKey);
     }
-    swrMemory.set(scopedKey, { ts: Date.now(), scopeKey: sk, data: data });
+    swrMemory.set(scopedKey, { ts: Date.now(), scopeKey: sk, hash: nextHash, data: data });
+    sessionPut(scopedKey, sk, data, nextHash);
     idbPut(scopedKey, sk, data);
-    return true;
+    return { stored: true, changed: changed, hash: nextHash };
+  }
+
+  function swrInvalidate(patternOrDomain) {
+    metrics.swrInvalidations++;
+    var pat = patternOrDomain ? String(patternOrDomain).toLowerCase() : '';
+    var domainMatchers = {
+      LEADS: ['/api/v70/leads', '/api/v70/bootstrap', '/api/v1110/brain'],
+      STUDENTS: ['/api/v70/students', '/api/v70/fees', '/api/v735/certificates', '/api/v83/admissions-intel', '/api/v70/bootstrap', '/api/v1212/dashboard'],
+      FRANCHISE: ['/api/v78/franchise-suite', '/api/v854/franchise-leads', '/api/v854/franchise-territory', '/api/v70/bootstrap'],
+      COURSES: ['/api/v70/fees'],
+      HOME: ['/api/v70/bootstrap', '/api/v1212/dashboard', '/api/v1110/brain', '/api/v1020/dashboard'],
+      DM: ['/api/v70/dm-reviews', '/api/v812/dm-gbp-command']
+    };
+    var needles = (pat && domainMatchers[pat.toUpperCase()]) ? domainMatchers[pat.toUpperCase()] : (pat ? [pat] : []);
+    swrMemory.forEach(function (_v, k) {
+      var low = String(k).toLowerCase();
+      if (!needles.length || needles.some(function (n) { return low.indexOf(n) !== -1; })) {
+        swrMemory.delete(k);
+      }
+    });
+    try {
+      if (typeof sessionStorage !== 'undefined' && sessionStorage) {
+        var delKeys = [];
+        for (var i = 0; i < sessionStorage.length; i++) {
+          var sk = sessionStorage.key(i);
+          if (!sk || sk.indexOf(SESSION_STORAGE_PREFIX) !== 0) continue;
+          var lowSk = sk.toLowerCase();
+          if (!needles.length || needles.some(function (n) { return lowSk.indexOf(n) !== -1; })) {
+            delKeys.push(sk);
+          }
+        }
+        for (var j = 0; j < delKeys.length; j++) sessionStorage.removeItem(delKeys[j]);
+      }
+    } catch (_eInvSs) {}
+    if (!needles.length) {
+      idbClearAll();
+      mountedPanels.forEach(function (entry) { entry.updatedAt = 0; });
+    } else {
+      var tabHint = pat.toUpperCase();
+      mountedPanels.forEach(function (entry) {
+        if (!tabHint || entry.tabId === tabHint || entry.tabId === 'HOME') {
+          entry.updatedAt = 0;
+        }
+      });
+    }
+    prefetchedKeys.clear();
   }
 
   function purgeForRoleSwitch(newScopeKey) {
@@ -209,7 +345,8 @@
       if (entry.scopeKey !== keepScope) swrMemory.delete(k);
     });
     prefetchedKeys.clear();
-    // 3. Clear IndexedDB + v10.9.9 fetch coalescer on explicit View-As / role switch
+    // 3. Clear sessionStorage + IndexedDB + v10.9.9 fetch coalescer on explicit View-As / role switch
+    sessionClearAll();
     idbClearAll();
     if (globalScope.__samyakFetchOnce && typeof globalScope.__samyakFetchOnce.clearCache === 'function') {
       try { globalScope.__samyakFetchOnce.clearCache(); } catch (_eFc) {}
@@ -229,10 +366,10 @@
       activeScopeKey = nowScope;
     }
 
-    // Abort any superseded in-flight fetches from the previous tab/subtab
+    // Abort any superseded in-flight fetches from the previous tab/subtab using standard DOMException AbortError
     if (activeNavController) {
       try {
-        activeNavController.abort('tab_switched');
+        activeNavController.abort();
         metrics.abortedNavFetches++;
       } catch (_eAb) {}
     }
@@ -526,15 +663,98 @@
   // ---------------------------------------------------------------------------
   // 5. Hover / Focus Intent Prefetch (Debounced 80ms) on Top-Nav & Subtab Pills
   // ---------------------------------------------------------------------------
-  var TAB_PREFETCH_ENDPOINTS = {
-    LEADS: ['/api/v70/leads?page=1&pageSize=50'],
-    STUDENTS: ['/api/v70/students?page=1&pageSize=50'],
-    FRANCHISE: ['/api/v780/franchise/hub'],
-    HIRING: ['/api/v70/hiring'],
-    OPERATIONS: ['/api/v70/operations'],
-    DM: ['/api/v70/dm'],
-    ADMIN: ['/api/v76/admin/users?status=ACTIVE']
-  };
+  function getPrefetchEndpointsForTabV12124d(tabId) {
+    var t = String(tabId || '').toUpperCase();
+    var st = globalScope.STATE || {};
+    var v = (st.bootstrap && st.bootstrap.viewer) || {};
+    if (t === 'LEADS') {
+      var lf = st.leadsFiltersV833 || {};
+      var lBr = lf.branch || (v.canViewAllBranches ? 'BRAND_OWNED_27' : 'ALL');
+      var lQs = 'q=' + encodeURIComponent(lf.q || '') +
+        '&queue=' + encodeURIComponent(lf.queue || 'ALL') +
+        '&branch=' + encodeURIComponent(lBr) +
+        '&source=' + encodeURIComponent(lf.source || 'ALL') +
+        '&category=' + encodeURIComponent(lf.category || 'ALL') +
+        '&stage=' + encodeURIComponent(lf.stage || 'ALL') +
+        '&counselor=' + encodeURIComponent(lf.counselor || 'ALL') +
+        '&scoreBand=' + encodeURIComponent(lf.scoreBand || 'ALL') +
+        '&batchMode=' + encodeURIComponent(lf.batchMode || 'ALL') +
+        '&lens=' + encodeURIComponent(lf.lens || 'WE') +
+        '&sortBy=' + encodeURIComponent(lf.sortBy || 'NEWEST') +
+        '&page=' + (lf.page || 1) +
+        '&pageSize=' + (lf.pageSize || 25);
+      return ['/api/v70/leads?' + lQs];
+    }
+    if (t === 'STUDENTS') {
+      var sf = st.studentFilters || {};
+      var sPs = Number(sf.pageSize || (st.studentViewMode === 'GRID_EDIT' ? 50 : 36)) || 36;
+      var sQs = 'q=' + encodeURIComponent(sf.q || '') +
+        '&branch=' + encodeURIComponent(sf.branch || 'ALL') +
+        '&course=' + encodeURIComponent(sf.course || 'ALL') +
+        '&status=' + encodeURIComponent(sf.status || 'ALL') +
+        '&preset=' + encodeURIComponent(sf.preset || 'ALL') +
+        '&cohort=' + encodeURIComponent(sf.cohort || 'ACTIVE_7180') +
+        '&sortBy=' + encodeURIComponent(sf.sortBy || 'NEWEST') +
+        '&lens=WE&fromDate=' + encodeURIComponent(sf.fromDate || '') +
+        '&toDate=' + encodeURIComponent(sf.toDate || '') +
+        '&includeXfer=&page=' + (sf.page || 1) +
+        '&pageSize=' + sPs;
+      return ['/api/v70/students?' + sQs, '/api/v70/fees'];
+    }
+    if (t === 'FRANCHISE') return ['/api/v78/franchise-suite', '/api/v854/franchise-leads?page=1&pageSize=25'];
+    if (t === 'COURSES') return ['/api/v70/fees'];
+    if (t === 'HIRING') return ['/api/v70/hiring'];
+    if (t === 'OPERATIONS') return ['/api/v70/operations'];
+    if (t === 'DM') return ['/api/v70/dm-reviews?branch=&segment=ALL', '/api/v812/dm-gbp-command'];
+    if (t === 'ADMIN') return ['/api/v76/admin/users?status=ACTIVE'];
+    return [];
+  }
+
+  function isTabAllowedForCurrentViewerV12124d(tabId) {
+    var t = String(tabId || '').toUpperCase();
+    var st = globalScope.STATE || {};
+    var v = (st.bootstrap && st.bootstrap.viewer) || {};
+    var viewAs = String(st.viewAsRole || '').toUpperCase();
+    var isRealCmdNotViewAs = Boolean(v.isEffectiveCmd && !st.previewEmail && !viewAs);
+    var isSub = Boolean(v.isSubAdmin && !viewAs);
+    var isPartner = Boolean(v.isPartner || /PARTNER|FRANCHISE/i.test(viewAs));
+    var isFranTeam = Boolean(v.isFranchiseTeamMember || v.isFranchiseTeam);
+    if (t === 'FRANCHISE') return Boolean(isRealCmdNotViewAs || isSub || isPartner || isFranTeam);
+    if (t === 'ADMIN' || t === 'DM') return Boolean(isRealCmdNotViewAs || isSub);
+    if (t === 'LEADS') return !Boolean(v.isAccounts || v.isAudit || /ACCOUNTS|FACULTY/i.test(viewAs));
+    if (t === 'STUDENTS' || t === 'COURSES') return true;
+    return false;
+  }
+
+  var idlePrewarmTimer = null;
+  var idlePrewarmDoneScope = '';
+  function scheduleIdlePrewarmAfterHomeV12124d() {
+    var captureScope = getScopeKey();
+    if (!captureScope || captureScope.indexOf('anon||') === 0) return;
+    if (idlePrewarmDoneScope === captureScope) return;
+    if (idlePrewarmTimer) clearTimeout(idlePrewarmTimer);
+    idlePrewarmTimer = setTimeout(function () {
+      idlePrewarmTimer = null;
+      if (getScopeKey() !== captureScope) return;
+      var runWarm = function () {
+        if (getScopeKey() !== captureScope) return;
+        idlePrewarmDoneScope = captureScope;
+        metrics.idlePrewarmRuns++;
+        var targets = ['LEADS', 'STUDENTS'];
+        if (isTabAllowedForCurrentViewerV12124d('FRANCHISE')) targets.push('FRANCHISE');
+        for (var i = 0; i < targets.length; i++) {
+          if (isTabAllowedForCurrentViewerV12124d(targets[i])) {
+            prefetchTabIntent(targets[i], '');
+          }
+        }
+      };
+      if (typeof globalScope.requestIdleCallback === 'function') {
+        globalScope.requestIdleCallback(runWarm, { timeout: 1500 });
+      } else {
+        setTimeout(runWarm, 60);
+      }
+    }, 1200);
+  }
 
   function buildScopedApiUrl(path) {
     var st = globalScope.STATE || {};
@@ -553,6 +773,7 @@
   function prefetchTabIntent(tabId, subTabId) {
     var t = String(tabId || '').toUpperCase();
     if (!t || t === 'MENU') return;
+    if (!isTabAllowedForCurrentViewerV12124d(t)) return;
     var sk = getScopeKey();
     var pKey = sk + '::' + t + '::' + String(subTabId || '');
     var lastTs = prefetchedKeys.get(pKey) || 0;
@@ -562,21 +783,31 @@
 
     // Warm lazy bundle chunks if present
     if (typeof globalScope.ensureSamyakTabBundlesV1064 === 'function') {
-      try { globalScope.ensureSamyakTabBundlesV1064(t, subTabId); } catch (_eLb) {}
+      try { Promise.resolve(globalScope.ensureSamyakTabBundlesV1064(t, subTabId)).catch(function () {}); } catch (_eLb) {}
     }
 
-    // Warm primary read-only non-financial endpoint into 120s SWR cache
-    var eps = TAB_PREFETCH_ENDPOINTS[t] || [];
+    // Warm primary read-only non-financial endpoint into 90s/10m SWR cache
+    var eps = getPrefetchEndpointsForTabV12124d(t);
+    var st = globalScope.STATE || {};
+    var effEm = st.previewEmail || st.realEmail || st.email || '';
+    var rEm = st.realEmail || st.email || effEm;
     for (var i = 0; i < eps.length; i++) {
       var fullUrl = buildScopedApiUrl(eps[i]);
       if (!fullUrl || isNoStoreUrl(fullUrl) || swrGetSync(fullUrl, sk)) continue;
       (function (u, captureScope) {
         if (typeof globalScope.fetch !== 'function') return;
-        globalScope.fetch(u, { priority: 'low' }).then(function (r) {
+        globalScope.fetch(u, {
+          priority: 'low',
+          headers: {
+            'x-samyak-user': effEm,
+            'x-samyak-real-user': rEm,
+            'x-samyak-session-token': st.sessionToken || ''
+          }
+        }).then(function (r) {
           if (!r || !r.ok) return null;
           return r.json();
         }).then(function (j) {
-          if (j && getScopeKey() === captureScope) {
+          if (j && j.ok !== false && getScopeKey() === captureScope) {
             swrSet(u, j, captureScope);
           }
         }).catch(function () {});
@@ -624,12 +855,20 @@
 
     // Auto-purge view cache & SWR whenever CMD switches or exits View As!
     if (typeof globalScope.addEventListener === 'function') {
+      globalScope.addEventListener('unhandledrejection', function (ev) {
+        var r = ev && ev.reason;
+        if (r === 'tab_switched' || (r && (r.name === 'AbortError' || /signal is aborted|tab_switched/i.test(String(r.message || r))))) {
+          if (typeof ev.preventDefault === 'function') ev.preventDefault();
+        }
+      });
       globalScope.addEventListener('samyak:view-as-changed', function () {
         purgeForRoleSwitch(getScopeKey());
       });
-      globalScope.addEventListener('samyak:stage-rendered', function () {
+      globalScope.addEventListener('samyak:stage-rendered', function (ev) {
         var stg = document.getElementById('smyk700AppleOsStage');
         if (stg) applyTableDomCapV1137(stg, DEFAULT_DOM_ROW_CAP);
+        var tab = ev && ev.detail && String(ev.detail.tab || '').toUpperCase();
+        if (tab === 'HOME') scheduleIdlePrewarmAfterHomeV12124d();
       });
     }
   }
@@ -637,16 +876,20 @@
   bindHoverPrefetchListeners();
 
   globalScope.SamyakInstantNavV1137 = {
-    version: 'v11.3.7',
+    version: 'v12.1.24d',
+    SWR_FRESH_TTL_MS: SWR_FRESH_TTL_MS,
+    SWR_STALE_WINDOW_MS: SWR_STALE_WINDOW_MS,
     SWR_TTL_MS: SWR_TTL_MS,
     DEFAULT_DOM_ROW_CAP: DEFAULT_DOM_ROW_CAP,
     HOVER_DEBOUNCE_MS: HOVER_DEBOUNCE_MS,
     isNoStoreUrl: isNoStoreUrl,
     getScopeKey: getScopeKey,
     makeViewKey: makeViewKey,
+    hashPayload: hashPayloadV12124d,
     swrGetSync: swrGetSync,
     swrGetAsync: swrGetAsync,
     swrSet: swrSet,
+    swrInvalidate: swrInvalidate,
     purgeForRoleSwitch: purgeForRoleSwitch,
     beginNavigation: beginNavigation,
     getActiveSignal: getActiveSignal,
@@ -657,6 +900,8 @@
     invalidatePanel: invalidatePanel,
     applyTableDomCap: applyTableDomCapV1137,
     prefetchTabIntent: prefetchTabIntent,
+    scheduleIdlePrewarm: scheduleIdlePrewarmAfterHomeV12124d,
+    isTabAllowedForViewer: isTabAllowedForCurrentViewerV12124d,
     getMetrics: function () { return Object.assign({}, metrics, { mountedPanelsCount: mountedPanels.size, swrMemoryCount: swrMemory.size }); }
   };
 })(typeof window !== 'undefined' ? window : globalThis);

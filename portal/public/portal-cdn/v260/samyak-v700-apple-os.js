@@ -510,7 +510,7 @@
       try {
         return await fetchLiveJson(undefined);
       } catch (err) {
-        if (err && err.name === 'AbortError') {
+        if (err === 'tab_switched' || (err && err.name === 'AbortError')) {
           throw err;
         }
         updateOfflineRibbon(true);
@@ -520,6 +520,7 @@
         __smykInFlightV1064.delete(scopedUrlKey);
       }
     })();
+    reqPromise.catch(() => {});
     if (!isNoStore) __smykInFlightV1064.set(scopedUrlKey, reqPromise);
     return reqPromise;
   }
@@ -539,6 +540,19 @@
         toast(j.error, 'err');
         return j;
       }
+      // v12.1.24d: Immediately invalidate affected SWR caches after ANY mutating write so live data reflects instantly
+      try {
+        __smykShortTtlCacheV1064.clear();
+        const navEng = window.SamyakInstantNavV1137;
+        if (navEng && typeof navEng.swrInvalidate === 'function') {
+          const pLow = String(path || '').toLowerCase();
+          if (/lead|walkin|call/.test(pLow)) navEng.swrInvalidate('LEADS');
+          else if (/student|fee|form|cert|adm|due|hisab|settle/.test(pLow)) navEng.swrInvalidate('STUDENTS');
+          else if (/franchise|partner|branch/.test(pLow)) navEng.swrInvalidate('FRANCHISE');
+          else if (/dm|gbp|review/.test(pLow)) navEng.swrInvalidate('DM');
+          else navEng.swrInvalidate('');
+        }
+      } catch (_eInvW) {}
       updateOfflineRibbon(false);
       return j;
     } catch (_netErr) {
@@ -3415,7 +3429,26 @@ function renderMineActionBannerV733() {
           '.smyk1058-fee-row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:7px 10px;border-radius:10px;background:var(--bg-elevated,#f8fafc);border:1px solid var(--border-subtle,#e2e8f0);font-size:12.2px;}',
           '.smyk1058-act-row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;min-width:0;}',
           '.smyk1058-act-row .btn700{padding:6px 9px;font-size:11.4px;line-height:1.2;min-height:34px;white-space:nowrap;flex:1 1 auto;text-align:center;box-sizing:border-box;}',
-          '.smyk230-detail-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:14px;margin-top:14px;}'
+          '.smyk230-detail-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-top:16px;width:100%;box-sizing:border-box;min-width:0;}',
+          '.smyk12124d-hero{border-radius:16px;padding:18px 20px;background:linear-gradient(135deg,rgba(99,102,241,0.095) 0%,rgba(148,163,184,0.085) 100%),var(--bg-card,#ffffff);border:1px solid rgba(99,102,241,0.24);display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:14px;box-sizing:border-box;overflow:hidden;}',
+          '.smyk12124d-fee-pill{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px;padding:7px 12px;border-radius:10px;background:var(--bg-card,#ffffff);border:1px solid rgba(99,102,241,0.24);font-size:12.4px;font-weight:800;box-shadow:0 2px 8px rgba(15,23,42,0.04);}',
+          '.smyk12124d-bento{border-radius:14px;overflow:hidden;box-sizing:border-box;min-width:0;max-width:100%;background:var(--bg-card,#ffffff);border:1px solid var(--border-subtle,#e2e8f0);border-top:3.5px solid var(--bento-accent,#6366f1);box-shadow:0 6px 18px rgba(15,23,42,0.05);display:flex;flex-direction:column;}',
+          '.smyk12124d-bento-hd{padding:12px 16px;background:var(--bento-hd-bg,rgba(99,102,241,0.07));border-bottom:1px solid var(--border-subtle,#e2e8f0);display:flex;align-items:center;justify-content:space-between;gap:8px;}',
+          '.smyk12124d-bento-hd h3{margin:0;font-size:14.8px;font-weight:900;color:var(--text-primary,#0f172a);}',
+          '.smyk12124d-bento-bd{padding:14px 16px;flex:1;box-sizing:border-box;min-width:0;overflow:hidden;}',
+          '.smyk12124d-mod-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;}',
+          '.smyk12124d-mod-item{display:flex;align-items:flex-start;gap:10px;font-size:12.8px;line-height:1.44;color:var(--text-primary,#1e293b);}',
+          '.smyk12124d-mod-num{flex:0 0 22px;height:22px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:900;background:rgba(99,102,241,0.14);color:#4f46e5;margin-top:1px;}',
+          '.smyk12124d-capstone-box{margin-top:12px;padding:10px 12px;border-radius:10px;background:rgba(99,102,241,0.075);border:1px solid rgba(99,102,241,0.24);font-size:12.2px;line-height:1.45;}',
+          '.smyk12124d-career-kit{margin-top:10px;padding:10px 12px;border-radius:10px;background:rgba(16,185,129,0.085);border:1px solid rgba(16,185,129,0.28);font-size:12.2px;line-height:1.45;color:var(--text-primary,#065f46);}',
+          '.smyk12124d-ladder-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(195px,1fr));gap:10px;width:100%;box-sizing:border-box;min-width:0;}',
+          '.smyk12124d-ladder-col{padding:11px;border-radius:11px;background:var(--bg-elevated,#f8fafc);border:1px solid var(--border-subtle,#e2e8f0);box-sizing:border-box;min-width:0;max-width:100%;overflow:hidden;}',
+          '.smyk12124d-ladder-btn{display:flex;flex-direction:column;align-items:flex-start;gap:5px;width:100%;max-width:100%;box-sizing:border-box;text-align:left;padding:9px 10px;margin-bottom:7px;border-radius:10px;background:var(--bg-card,#ffffff);border:1px solid var(--border-subtle,#dbe3ef);color:var(--text-primary,#0f172a);cursor:pointer;white-space:normal;word-break:break-word;overflow:hidden;transition:border-color 0.15s ease,transform 0.15s ease;}',
+          '.smyk12124d-ladder-btn:hover{border-color:#6366f1;transform:translateY(-1px);}',
+          '.smyk12124d-ladder-title{font-size:12px;font-weight:800;line-height:1.3;width:100%;overflow-wrap:anywhere;}',
+          '.smyk12124d-ladder-meta{display:flex;flex-wrap:wrap;gap:5px;align-items:center;width:100%;max-width:100%;}',
+          '.smyk12124d-ladder-pill{display:inline-flex;align-items:center;padding:2px 7px;border-radius:999px;font-size:10.8px;font-weight:800;background:rgba(99,102,241,0.10);color:#4338ca;white-space:nowrap;}',
+          '.smyk12124d-ladder-pill.dur{background:rgba(148,163,184,0.16);color:var(--text-secondary,#475569);}'
         ].join('');
         document.head.appendChild(st1058);
       }
@@ -3431,7 +3464,7 @@ function renderMineActionBannerV733() {
 
       // v12.1.20: window.getActiveStudentBodyElV12117 is defined globally top-level (never buried inside sub === 'FEES')!
 
-      // v12.1.17 DELETE-FIRST: Deleted tiny × Close modal popup — render full-width in-place v23.0 Sales Workspace!
+      // v12.1.24d: Full-Page Sales Details Workspace Redesign (Hero Banner + 3 Distinct Bento Cards + Real Modules + Zero Clipping)
       window.openCourseDetailsExpandedV1058 = function (codeKey) {
         const c = (window.__smyk1058CoursesByCode && window.__smyk1058CoursesByCode[codeKey]) || null;
         if (!c) return;
@@ -3441,27 +3474,47 @@ function renderMineActionBannerV733() {
         if (oldPopup) oldPopup.remove();
         const host = window.getActiveStudentBodyElV12117();
         if (!host) return;
-        const batchCol = c.accentHex || (c.batchCode === 'R' ? '#EF4444' : (c.batchCode === 'Y' ? '#F59E0B' : '#10B981'));
-        const mods = (Array.isArray(c.modulesHighlights) && c.modulesHighlights.length) ? c.modulesHighlights : (Array.isArray(c.topicDots) && c.topicDots.length ? c.topicDots : ['Core Foundations & Practical Labs', 'Industry Projects & Case Studies', 'Certification & Interview Readiness']);
+        const bCode = String(c.batchCode || 'G').toUpperCase();
+        const sigD = bCode === 'R'
+          ? { dot: '#f87171', ring: 'rgba(248,113,113,0.22)', label: 'On-Demand / HO-Approval' }
+          : (bCode === 'Y'
+            ? { dot: '#f59e0b', ring: 'rgba(245,158,11,0.22)', label: 'Specialist / Batch-Check' }
+            : { dot: '#4ade80', ring: 'rgba(74,222,128,0.22)', label: 'Core / Ready-to-Start' });
+        const mods = (Array.isArray(c.modulesHighlights) && c.modulesHighlights.length)
+          ? c.modulesHighlights
+          : ((Array.isArray(c.projects) && c.projects.length) ? c.projects : [`${c.name} — Core Practical Lab & Workflows`, `${c.domain || 'Industry'} Applied Case Studies & Portfolio`, `${c.certBadge || 'Official Samyak'} Assessment & Interview Readiness`]);
+        const capstones = (Array.isArray(c.projects) && c.projects.length) ? c.projects : [];
+        const stages = (Array.isArray(c.careerStages) && c.careerStages.length) ? c.careerStages : [];
         const jobs = (Array.isArray(c.jobs) && c.jobs.length) ? c.jobs : ['Junior Specialist', 'Executive Analyst', 'Project Associate'];
+        const rolePills = stages.length ? stages : jobs;
         const smallerCourses = (c.smallerIds || []).map(id => window.__smyk1058CoursesByCode[id]).filter(Boolean);
         const biggerCourses = (c.biggerIds || []).map(id => window.__smyk1058CoursesByCode[id]).filter(Boolean);
         const nmInst = Math.max(1500, Math.round(Number(c.nonMetroFeeRs || 0) / 3));
         const mInst = Math.max(2000, Math.round(Number(c.metroFeeRs || 0) / 3));
         const waPitch = `Hello! Here are the official 2026 details for *${c.name}* (${c.duration}) at Samyak Computer Classes (150+ Branches):\n• Certification: ${c.certBadge}\n• Fee: ₹${Number(c.nonMetroFeeRs || 0).toLocaleString('en-IN')} (Non-Metro) | ₹${Number(c.metroFeeRs || 0).toLocaleString('en-IN')} (Metro) — Easy installments available\n• Expert Career Counselling (Call 9.105.106.105)\n• Course Page: ${c.websiteUrl}`;
         host.innerHTML = `
-          <section id="smyk230CourseSalesWorkspace" data-v23-sales-workspace="1" data-course-code="${esc(c.code)}" class="card700" style="border-top:5px solid ${batchCol};padding:20px 22px;">
-            <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px;border-bottom:1px solid var(--border-subtle,#e2e8f0);padding-bottom:14px;">
-              <div>
-                <button type="button" class="btn700 btn700-soft" style="margin-bottom:8px;" onclick="STATE.feeFilter.detailCodeV12117='';if(window.renderActiveStage)window.renderActiveStage({forceFresh:true});">← Back to Courses &amp; Fees</button>
-                <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:4px;">
-                  <span style="padding:3px 10px;border-radius:999px;font-size:11.5px;font-weight:900;background:${batchCol}1A;color:${batchCol};">${esc(c.batchBadge)}</span>
-                  <span style="font-size:12px;font-weight:800;opacity:0.8;">${esc(c.fieldGroup || c.domain)} · ${esc(c.duration)} · Code: ${esc(c.code)}</span>
+          <section id="smyk230CourseSalesWorkspace" data-v23-sales-workspace="1" data-course-code="${esc(c.code)}" style="width:100%;box-sizing:border-box;min-width:0;">
+            <div class="smyk12124d-hero">
+              <div style="flex:1 1 380px;min-width:0;">
+                <button type="button" class="btn700 btn700-soft" style="margin-bottom:10px;" onclick="STATE.feeFilter.detailCodeV12117='';if(window.renderActiveStage)window.renderActiveStage({forceFresh:true});">← Back to Courses &amp; Fees</button>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:6px;">
+                  <span class="smyk12124c-signal-meta" title="${esc(sigD.label + (c.batchDesc ? ' — ' + c.batchDesc : ''))}" style="--signal-dot:${sigD.dot};--signal-ring:${sigD.ring};">
+                    <span class="smyk12124c-signal-dot" aria-hidden="true"></span><span>${esc(sigD.label)}</span>
+                  </span>
+                  <span style="font-size:12px;font-weight:800;color:var(--text-secondary,#475569);">${esc(c.fieldGroup || c.domain)} · ${esc(c.duration)}</span>
+                  <span style="padding:2px 9px;border-radius:999px;font-size:11px;font-weight:900;background:rgba(99,102,241,0.14);color:#4338ca;border:1px solid rgba(99,102,241,0.26);">${esc(c.code)}</span>
                 </div>
-                <h2 style="margin:4px 0 0;font-size:22px;font-weight:900;">${esc(c.name)}</h2>
-                <div style="font-size:12.5px;color:var(--text-secondary,#475569);margin-top:4px;">${esc(c.batchDesc || '')}</div>
+                <h2 style="margin:2px 0 0;font-size:22px;font-weight:900;line-height:1.25;color:var(--text-primary,#0f172a);">${esc(c.name)}</h2>
+                <div style="font-size:12.6px;color:var(--text-secondary,#475569);margin-top:4px;">${esc(c.batchDesc || 'Practical lab training with verified certification')}</div>
+                <div class="smyk12124d-fee-pill">
+                  <span style="color:#059669;">Non-Metro: ${inr(c.nonMetroFeeRs)}</span>
+                  <span style="opacity:0.35;">|</span>
+                  <span>Metro: ${inr(c.metroFeeRs)}</span>
+                  <span style="opacity:0.35;">·</span>
+                  <span style="font-size:11.4px;font-weight:700;color:var(--text-secondary,#475569);">3× ~${inr(nmInst)} / mo</span>
+                </div>
               </div>
-              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:flex-end;">
                 <a class="btn700 btn700-blue" href="${esc(c.pdfUrl || c.directDownloadUrl)}" download style="text-decoration:none;">📄 4-Page PDF Brochure</a>
                 <a class="btn700 btn700-soft" href="${esc(c.websiteUrl)}" target="_blank" rel="noopener" style="text-decoration:none;">🌐 Website ↗</a>
                 <button type="button" class="btn700 btn700-soft" onclick="navigator.clipboard&&navigator.clipboard.writeText(${JSON.stringify(waPitch)});if(window.triggerMorPankhWinShimmerV12116)window.triggerMorPankhWinShimmerV12116('WhatsApp Pitch Copied!');">📋 Copy WhatsApp Pitch</button>
@@ -3470,49 +3523,85 @@ function renderMineActionBannerV733() {
             </div>
 
             <div class="smyk230-detail-grid">
-              <div class="card700" style="padding:14px 16px;background:var(--bg-elevated,#f8fafc);">
-                <h3 style="margin:0 0 10px;font-size:15px;font-weight:900;">1. Numbered Syllabus, Modules &amp; Tools Covered</h3>
-                <ol style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;font-size:12.8px;line-height:1.45;">
-                  ${mods.map(m => `<li>${esc(m)}</li>`).join('')}
-                </ol>
-                ${(c.projects && c.projects.length) ? `<div style="margin-top:10px;padding:8px 10px;border-radius:10px;background:var(--bg-card,#fff);border:1px solid var(--border-subtle,#e2e8f0);font-size:12px;"><strong>🛠️ Capstone Projects:</strong> ${esc(c.projects.join(' · '))}</div>` : ''}
-              </div>
-
-              <div class="card700" style="padding:14px 16px;background:var(--bg-elevated,#f8fafc);">
-                <h3 style="margin:0 0 10px;font-size:15px;font-weight:900;">2. Career Roles, Target Audience &amp; Key USPs</h3>
-                <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;">
-                  ${jobs.map(j => `<span style="padding:3px 9px;border-radius:999px;background:rgba(109,93,251,0.12);color:#6D5DFB;font-size:11.5px;font-weight:800;">💼 ${esc(j)}</span>`).join('')}
+              <div class="smyk12124d-bento" style="--bento-accent:#6366f1;--bento-hd-bg:rgba(99,102,241,0.075);">
+                <div class="smyk12124d-bento-hd">
+                  <h3>1. Numbered Syllabus, Modules &amp; Tools</h3>
+                  <span style="font-size:11px;font-weight:800;color:#4f46e5;">${mods.length} Modules</span>
                 </div>
-                <div style="font-size:12.5px;line-height:1.5;margin-bottom:8px;"><strong>🎯 Target Audience:</strong> ${esc(c.prereq || 'Students, Graduates & Job Seekers')}</div>
-                ${c.employers ? `<div style="font-size:12.5px;line-height:1.5;margin-bottom:8px;"><strong>🏢 Hiring Sectors:</strong> ${esc(c.employers)}</div>` : ''}
-                ${c.usp ? `<div style="font-size:12.5px;line-height:1.5;margin-bottom:8px;"><strong>✨ Key USP:</strong> ${esc(c.usp)}</div>` : ''}
-                ${c.freeBonus ? `<div style="font-size:12px;color:#059669;font-weight:700;">🎁 ${esc(c.freeBonus)}</div>` : ''}
-              </div>
-
-              <div class="card700" style="padding:14px 16px;background:var(--bg-elevated,#f8fafc);">
-                <h3 style="margin:0 0 10px;font-size:15px;font-weight:900;">3. Smaller vs. Bigger Course Upgrade Ladder</h3>
-                <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-                  <div style="padding:10px;border-radius:10px;background:var(--bg-card,#fff);border:1px solid var(--border-subtle,#e2e8f0);">
-                    <div style="font-size:11px;font-weight:900;color:#0284C7;margin-bottom:6px;">⬇️ SMALLER / ENTRY OPTIONS</div>
-                    ${smallerCourses.length ? smallerCourses.map(sc => `<button type="button" class="btn700 btn700-soft" style="width:100%;text-align:left;margin-bottom:6px;font-size:11.5px;" onclick="window.openCourseDetailsExpandedV1058('${esc(sc.code)}')"><strong>${esc(sc.name)}</strong><br/><span>${inr(sc.nonMetroFeeRs)} · ${esc(sc.duration)}</span></button>`).join('') : '<div style="font-size:11.8px;opacity:0.75;">Ideal entry-level standalone program.</div>'}
-                  </div>
-                  <div style="padding:10px;border-radius:10px;background:var(--bg-card,#fff);border:1px solid #10B981;">
-                    <div style="font-size:11px;font-weight:900;color:#059669;margin-bottom:6px;">⬆️ BIGGER / CAREER UPGRADES</div>
-                    ${biggerCourses.length ? biggerCourses.map(bc => `<button type="button" class="btn700 btn700-soft" style="width:100%;text-align:left;margin-bottom:6px;font-size:11.5px;" onclick="window.openCourseDetailsExpandedV1058('${esc(bc.code)}')"><strong>${esc(bc.name)}</strong><br/><span>${inr(bc.nonMetroFeeRs)} · ${esc(bc.duration)}</span></button>`).join('') : '<div style="font-size:11.8px;opacity:0.75;">Flagship comprehensive career track.</div>'}
-                  </div>
+                <div class="smyk12124d-bento-bd">
+                  <ol class="smyk12124d-mod-list">
+                    ${mods.map((m, idx) => `<li class="smyk12124d-mod-item"><span class="smyk12124d-mod-num">${idx + 1}</span><span>${esc(m)}</span></li>`).join('')}
+                  </ol>
+                  ${capstones.length ? `<div class="smyk12124d-capstone-box"><strong style="color:#4338ca;">🛠️ Capstone Projects:</strong> ${esc(capstones.join(' · '))}</div>` : ''}
                 </div>
               </div>
 
-              <div class="card700" style="padding:14px 16px;background:var(--bg-elevated,#f8fafc);">
-                <h3 style="margin:0 0 10px;font-size:15px;font-weight:900;">4. Official Certifications, Exam Fees &amp; Duration</h3>
-                <div style="padding:10px 12px;border-radius:10px;background:rgba(37,99,235,0.08);border:1px solid rgba(37,99,235,0.22);font-size:12.8px;font-weight:800;margin-bottom:8px;">🏅 ${esc(c.certBadge)}</div>
-                ${c.certRule ? `<div style="font-size:12.2px;margin-bottom:8px;">${esc(c.certRule)}</div>` : ''}
-                ${c.hasOptionalCertFee ? `<div style="padding:8px 10px;border-radius:10px;background:rgba(245,158,11,0.12);font-size:12px;margin-bottom:8px;"><strong>Optional External Exam (+${inr(c.certificationFeeRs)}):</strong> ${esc(c.certificationFeeLabel || 'Optional Brand/Global Exam')}</div>` : '<div style="font-size:12px;color:#059669;font-weight:700;margin-bottom:8px;">✓ Official certificate included in course fee</div>'}
-                <div style="font-size:12.5px;"><strong>⏱️ Duration:</strong> ${esc(c.duration)} · <strong>Readiness:</strong> ${esc(c.batchBadge)}</div>
+              <div class="smyk12124d-bento" style="--bento-accent:#10b981;--bento-hd-bg:rgba(16,185,129,0.08);">
+                <div class="smyk12124d-bento-hd">
+                  <h3>2. Career Roles, Target Audience &amp; Key USPs</h3>
+                  <span style="font-size:11px;font-weight:800;color:#059669;">Career Track</span>
+                </div>
+                <div class="smyk12124d-bento-bd">
+                  <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;">
+                    ${rolePills.map(j => `<span style="padding:4px 10px;border-radius:999px;background:rgba(16,185,129,0.11);color:#047857;border:1px solid rgba(16,185,129,0.25);font-size:11.4px;font-weight:800;line-height:1.3;">💼 ${esc(j)}</span>`).join('')}
+                  </div>
+                  <div style="display:flex;flex-direction:column;gap:8px;font-size:12.6px;line-height:1.48;">
+                    <div style="display:flex;gap:8px;align-items:flex-start;"><span>🎯</span><div><strong>Target Audience:</strong> ${esc(c.prereq || 'Students, Graduates & Job Seekers')}</div></div>
+                    ${c.employers ? `<div style="display:flex;gap:8px;align-items:flex-start;"><span>🏢</span><div><strong>Hiring Sectors:</strong> ${esc(c.employers)}</div></div>` : ''}
+                    ${c.usp ? `<div style="display:flex;gap:8px;align-items:flex-start;"><span>✨</span><div><strong>Key USP:</strong> ${esc(c.usp)}</div></div>` : ''}
+                  </div>
+                  ${c.freeBonus ? `<div class="smyk12124d-career-kit"><strong>🎁 Complimentary Career Kit:</strong> ${esc(String(c.freeBonus).replace(/^Complimentary Career Kit:\s*/i, ''))}</div>` : ''}
+                </div>
+              </div>
+
+              <div class="smyk12124d-bento" style="--bento-accent:#8b5cf6;--bento-hd-bg:linear-gradient(90deg,rgba(139,92,246,0.08),rgba(245,158,11,0.08));">
+                <div class="smyk12124d-bento-hd">
+                  <h3>3. Smaller vs. Bigger Course Upgrade Ladder</h3>
+                  <span style="font-size:11px;font-weight:800;color:#7c3aed;">Pathways</span>
+                </div>
+                <div class="smyk12124d-bento-bd">
+                  <div class="smyk12124d-ladder-grid">
+                    <div class="smyk12124d-ladder-col">
+                      <div style="font-size:11px;font-weight:900;color:#0284c7;margin-bottom:8px;">⬇️ SMALLER / ENTRY OPTIONS</div>
+                      ${smallerCourses.length ? smallerCourses.map(sc => `
+                        <button type="button" class="smyk12124d-ladder-btn" onclick="window.openCourseDetailsExpandedV1058('${esc(sc.code)}')">
+                          <span class="smyk12124d-ladder-title">${esc(sc.name)}</span>
+                          <span class="smyk12124d-ladder-meta">
+                            <span class="smyk12124d-ladder-pill">${inr(sc.nonMetroFeeRs)}</span>
+                            <span class="smyk12124d-ladder-pill dur">${esc(sc.duration)}</span>
+                          </span>
+                        </button>`).join('') : '<div style="font-size:11.8px;color:var(--text-secondary,#64748b);">Ideal entry-level standalone program.</div>'}
+                    </div>
+                    <div class="smyk12124d-ladder-col" style="border-color:rgba(16,185,129,0.45);">
+                      <div style="font-size:11px;font-weight:900;color:#059669;margin-bottom:8px;">⬆️ BIGGER / CAREER UPGRADES</div>
+                      ${biggerCourses.length ? biggerCourses.map(bc => `
+                        <button type="button" class="smyk12124d-ladder-btn" onclick="window.openCourseDetailsExpandedV1058('${esc(bc.code)}')">
+                          <span class="smyk12124d-ladder-title">${esc(bc.name)}</span>
+                          <span class="smyk12124d-ladder-meta">
+                            <span class="smyk12124d-ladder-pill" style="background:rgba(16,185,129,0.12);color:#047857;">${inr(bc.nonMetroFeeRs)}</span>
+                            <span class="smyk12124d-ladder-pill dur">${esc(bc.duration)}</span>
+                          </span>
+                        </button>`).join('') : '<div style="font-size:11.8px;color:var(--text-secondary,#64748b);">Flagship comprehensive career track.</div>'}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="smyk12124d-bento" style="--bento-accent:#0ea5e9;--bento-hd-bg:rgba(14,165,233,0.075);">
+                <div class="smyk12124d-bento-hd">
+                  <h3>4. Official Certifications, Exam Fees &amp; Duration</h3>
+                  <span style="font-size:11px;font-weight:800;color:#0284c7;">Verified</span>
+                </div>
+                <div class="smyk12124d-bento-bd">
+                  <div style="padding:10px 12px;border-radius:10px;background:rgba(37,99,235,0.08);border:1px solid rgba(37,99,235,0.22);font-size:12.8px;font-weight:800;margin-bottom:10px;">🏅 ${esc(c.certBadge)}</div>
+                  ${c.certRule ? `<div style="font-size:12.2px;margin-bottom:8px;">${esc(c.certRule)}</div>` : ''}
+                  ${c.hasOptionalCertFee ? `<div style="padding:8px 10px;border-radius:10px;background:rgba(245,158,11,0.12);font-size:12px;margin-bottom:8px;"><strong>Optional External Exam (+${inr(c.certificationFeeRs)}):</strong> ${esc(c.certificationFeeLabel || 'Optional Brand/Global Exam')}</div>` : '<div style="font-size:12.2px;color:#059669;font-weight:700;margin-bottom:8px;">✓ Official certificate included in course fee</div>'}
+                  <div style="font-size:12.5px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;"><strong>⏱️ Duration:</strong> ${esc(c.duration)} · <span class="smyk12124c-signal-meta" style="--signal-dot:${sigD.dot};--signal-ring:${sigD.ring};"><span class="smyk12124c-signal-dot"></span><span>${esc(sigD.label)}</span></span></div>
+                </div>
               </div>
             </div>
 
-            <div class="card700" style="margin-top:14px;padding:14px 16px;background:linear-gradient(135deg,rgba(16,185,129,0.08),rgba(109,93,251,0.07));display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+            <div class="card700" style="margin-top:16px;padding:16px 18px;border-radius:14px;background:linear-gradient(135deg,rgba(16,185,129,0.08),rgba(99,102,241,0.08));border:1px solid rgba(99,102,241,0.2);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
               <div>
                 <h3 style="margin:0 0 4px;font-size:15px;font-weight:900;">5. Non-Metro / Metro Fee &amp; Easy Installment Breakdown</h3>
                 <div style="font-size:13px;">
@@ -4594,42 +4683,50 @@ async function renderDmStage(container, forceBranchKitOnly) {
       </div>` : ''}
 
       ${(activeSub === 'COMMAND' && isNetworkDm && cmp) ? `
-        <div class="sales700-split">
+        <div class="sales700-split" data-v12124d-web-presence="1">
           <div class="sales700-brand-owned">
             <span style="background:#312e81;color:#fff;padding:3px 10px;border-radius:999px;font-size:11px;font-weight:800;">🏢 BRAND-OWNED WEB PRESENCE (${cmp.brandOwned27.centersCount} CENTERS)</span>
-            <div style="display:flex;gap:18px;align-items:baseline;margin:10px 0;">
-              <div style="font-size:28px;font-weight:900;">⭐ ${cmp.brandOwned27.avgGoogleRating}</div>
-              <div style="font-size:13px;color:#475569;">${cmp.brandOwned27.totalReviews} Reviews · ${cmp.brandOwned27.centersUnder4_5} Under 4.5★ · ${cmp.brandOwned27.appleMapsClaimedCount} Apple Maps · ${cmp.brandOwned27.aiSearchIndexedCount} AI-Cited</div>
+            <div style="display:flex;gap:16px;align-items:baseline;flex-wrap:wrap;margin:10px 0;">
+              <div style="font-size:28px;font-weight:900;" data-gbp-bo-avg="1">⭐ ${cmp.brandOwned27.avgGoogleRating != null ? Number(cmp.brandOwned27.avgGoogleRating).toFixed(2) : '—'}</div>
+              <div style="font-size:13px;color:var(--text-secondary,#475569);line-height:1.45;">
+                <strong>${cmp.brandOwned27.syncedCount}/${cmp.brandOwned27.centersCount} GBP Synced</strong>
+                ${cmp.brandOwned27.notLinkedCount > 0 ? ` · <span style="opacity:0.82;">${cmp.brandOwned27.notLinkedCount} Not Linked</span>` : ''}
+                · ${cmp.brandOwned27.totalReviews} Reviews · ${cmp.brandOwned27.centersUnder4_5} Under 4.5★ · ${cmp.brandOwned27.appleMapsClaimedCount} Apple Maps · ${cmp.brandOwned27.aiSearchIndexedCount} AI-Cited
+              </div>
             </div>
             <div style="font-size:12.5px;font-weight:800;margin-bottom:6px;">Priority Steps to Improve (Brand-Owned):</div>
-            ${cmp.brandOwned27.topDailyActions.map(a => `<div style="padding:7px 10px;background:#fff;border-radius:9px;border:1px solid #c7d2fe;font-size:12.5px;margin-bottom:6px;">✅ ${esc(a)}</div>`).join('')}
+            ${cmp.brandOwned27.topDailyActions.map(a => `<div style="padding:7px 10px;background:var(--bg-card,#fff);border-radius:9px;border:1px solid #c7d2fe;font-size:12.5px;margin-bottom:6px;">✅ ${esc(a)}</div>`).join('')}
           </div>
 
           <div class="sales700-franchise">
-            <span style="background:#047857;color:#fff;padding:3px 10px;border-radius:999px;font-size:11px;font-weight:800;">🤝 PARTNER & FRANCHISE WEB PRESENCE (${cmp.franchise148.centersCount} CENTERS)</span>
-            <div style="display:flex;gap:18px;align-items:baseline;margin:10px 0;">
-              <div style="font-size:28px;font-weight:900;">⭐ ${cmp.franchise148.avgGoogleRating}</div>
-              <div style="font-size:13px;color:#475569;">${cmp.franchise148.totalReviews} Reviews · ${cmp.franchise148.centersUnder4_5} Under 4.5★ · ${cmp.franchise148.appleMapsClaimedCount} Apple Maps · ${cmp.franchise148.aiSearchIndexedCount} AI-Cited</div>
+            <span style="background:#047857;color:#fff;padding:3px 10px;border-radius:999px;font-size:11px;font-weight:800;">🤝 PARTNER &amp; FRANCHISE WEB PRESENCE (${cmp.franchise148.centersCount} CENTERS)</span>
+            <div style="display:flex;gap:16px;align-items:baseline;flex-wrap:wrap;margin:10px 0;">
+              <div style="font-size:28px;font-weight:900;" data-gbp-fr-avg="1">⭐ ${cmp.franchise148.avgGoogleRating != null ? Number(cmp.franchise148.avgGoogleRating).toFixed(2) : '—'}</div>
+              <div style="font-size:13px;color:var(--text-secondary,#475569);line-height:1.45;">
+                <strong>${cmp.franchise148.syncedCount}/${cmp.franchise148.centersCount} GBP Synced</strong>
+                ${cmp.franchise148.notLinkedCount > 0 ? ` · <span style="opacity:0.82;">${cmp.franchise148.notLinkedCount} Not Linked</span>` : ''}
+                · ${cmp.franchise148.totalReviews} Reviews · ${cmp.franchise148.centersUnder4_5} Under 4.5★ · ${cmp.franchise148.appleMapsClaimedCount} Apple Maps · ${cmp.franchise148.aiSearchIndexedCount} AI-Cited
+              </div>
             </div>
             <div style="font-size:12.5px;font-weight:800;margin-bottom:6px;">Priority Steps to Improve (Partner Network):</div>
-            ${cmp.franchise148.topDailyActions.map(a => `<div style="padding:7px 10px;background:#fff;border-radius:9px;border:1px solid #a7f3d0;font-size:12.5px;margin-bottom:6px;">✅ ${esc(a)}</div>`).join('')}
+            ${cmp.franchise148.topDailyActions.map(a => `<div style="padding:7px 10px;background:var(--bg-card,#fff);border-radius:9px;border:1px solid #a7f3d0;font-size:12.5px;margin-bottom:6px;">✅ ${esc(a)}</div>`).join('')}
           </div>
         </div>
 
         <div class="card700">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
             <h3 style="margin:0;font-size:16.5px;font-weight:900;">📉 Priority Centers Ranked Lowest-to-Highest Rating (${(dm.branchSelectorList || []).length} in Filter)</h3>
-            <span style="font-size:12px;color:#475569;">Synced with ${cmp.afrozBranchPagesCount} Branch Pages & ${cmp.afrozCourseCatalogCount} Course Pages</span>
+            <span style="font-size:12px;color:#475569;">Synced with ${cmp.afrozBranchPagesCount} Branch Pages &amp; ${cmp.afrozCourseCatalogCount} Course Pages</span>
           </div>
           <div class="tbl700-wrap">
             <table class="tbl700">
-              <thead><tr><th>Branch</th><th>Segment</th><th>Google Rating</th><th>&lt;4★ Alerts</th><th>Steps & Action Kit</th></tr></thead>
+              <thead><tr><th>Branch</th><th>Segment</th><th>Google Rating</th><th>&lt;4★ Alerts</th><th>Steps &amp; Action Kit</th></tr></thead>
               <tbody>
                 ${(dm.branchSelectorList || []).slice(0, 35).map(b => `
                   <tr>
                     <td><strong>${esc(b.branch)}</strong></td>
                     <td><span style="padding:2px 8px;border-radius:999px;font-size:11px;font-weight:800;background:${b.isBrandOwned ? '#e0e7ff;color:#312e81' : '#dcfce7;color:#065f46'};">${b.isBrandOwned ? 'Brand-Owned' : 'Partner'}</span></td>
-                    <td>${starBadge(b.rating, b.reviewCount)}</td>
+                    <td>${starBadge(b.rating, b.reviewCount) || '<span style="display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;background:rgba(148,163,184,0.16);color:#64748b;">Not Linked</span>'}</td>
                     <td>${b.criticalUnder4 > 0 ? `<span style="color:#be123c;font-weight:900;">⚠️ ${b.criticalUnder4} Urgent</span>` : '✓ Clean'}</td>
                     <td><button class="btn700 btn700-blue" style="padding:4px 10px;font-size:11.5px;" onclick="window.openBranchDmStepsV733('${esc(b.branch)}')">Steps to Improve →</button></td>
                   </tr>
@@ -9090,18 +9187,28 @@ async function renderInfraStage(stage) {
         });
         const targetPanel = panelState.panel || stage;
 
-        // Instant <80ms cache hit on tab/subtab switch!
+        // Instant 0ms cache hit on tab/subtab switch!
         if (panelState.hit && !isFinancialTab) {
           emitStageDone(targetPanel);
-          // Silently revalidate delta in background if >15s stale without blocking or flashing spinners!
+          // v12.1.24d: Silently revalidate in background ONLY if >90s stale, NEVER resetting scroll, active inputs/filters, or open modals!
           if (panelState.needsBackgroundRefresh) {
             setTimeout(async () => {
               if (!navEngine.isCurrentNav(navGen, panelState.viewKey)) return;
+              const ae = document.activeElement;
+              const userTyping = Boolean(ae && /^(INPUT|TEXTAREA|SELECT)$/i.test(ae.tagName || ''));
+              const modalOpen = Boolean(document.querySelector('.modal.open, [role="dialog"]:not([aria-hidden="true"]), #smyk710AuthModal.open, #smyk1219HelpdeskModal[style*="flex"]'));
+              if (userTyping || modalOpen) return;
+              const prevScroll = window.scrollY || 0;
+              const prevHash = navEngine.hashPayload ? navEngine.hashPayload(targetPanel.innerHTML || '') : '';
               try {
                 await runStageRendererInto(targetPanel);
                 if (navEngine.isCurrentNav(navGen, panelState.viewKey)) {
+                  const nextHash = navEngine.hashPayload ? navEngine.hashPayload(targetPanel.innerHTML || '') : '';
                   navEngine.markPanelFresh(panelState.viewKey);
-                  emitStageDone(targetPanel);
+                  if (prevScroll > 0 && Math.abs((window.scrollY || 0) - prevScroll) > 10) {
+                    window.scrollTo(0, prevScroll);
+                  }
+                  if (!prevHash || nextHash !== prevHash) emitStageDone(targetPanel);
                 }
               } catch (_eBg) {}
             }, 30);

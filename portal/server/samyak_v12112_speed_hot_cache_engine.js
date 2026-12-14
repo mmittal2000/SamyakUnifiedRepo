@@ -14,15 +14,21 @@
 const zlib = require('zlib');
 const crypto = require('crypto');
 
-const HOT_CACHE_TTL_MS = 30 * 1000;
-const HOT_CACHE_MAX_ENTRIES = 400;
+const HOT_CACHE_TTL_MS = 40 * 1000;
+const HOT_CACHE_MAX_ENTRIES = 500;
 
 const HOT_CACHEABLE_PREFIXES = Object.freeze([
   '/api/v70/students',
   '/api/v70/leads',
   '/api/v70/fees',
   '/api/v70/bootstrap',
+  '/api/v70/dm-reviews',
   '/api/v735/certificates',
+  '/api/v78/franchise-suite',
+  '/api/v812/dm-gbp-command',
+  '/api/v83/admissions-intel',
+  '/api/v854/franchise-leads',
+  '/api/v854/franchise-territory-catalog',
   '/api/v1218/growth-tasks/summary',
   '/api/v1213/tasks',
   '/api/v1212/dashboard/truth',
@@ -36,6 +42,7 @@ const HOT_CACHEABLE_PREFIXES = Object.freeze([
 
 const NEVER_CACHE_PREFIXES = Object.freeze([
   '/api/health/parity',
+  '/api/health/student-fee-parity',
   '/api/v1160/ledger',
   '/api/v970/mm',
   '/api/v1002/mm',

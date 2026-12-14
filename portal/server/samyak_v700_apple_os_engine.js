@@ -596,18 +596,59 @@ function classifyViewerAccessV700(rawEmail, overrideRole, rawRealEmail) {
 const BRANCH_GBP_INDEX_V700 = (() => {
   const map = {};
   const verified = (seedV700Bundle.dmEcosystem && seedV700Bundle.dmEcosystem.gbpVerifiedProfiles) || [];
-  verified.forEach(p => {
-    if (p.mappedBranch) {
-      map[p.mappedBranch] = {
-        branch: p.mappedBranch,
-        listingTitle: p.title,
-        rating: Number(p.avgRating || 4.4),
-        reviewCount: Number(p.reviewCount || 8),
-        criticalUnder4: Number(p.criticalUnder4Count || 0),
+  const normBrKey = (s) => cleanLow(s).replace(/[^a-z0-9]+/g, ' ').trim();
+  const addProfileRating = (brName, title, ratingNum, revCnt, critCnt, reviewsArr) => {
+    const r = Number(ratingNum || 0);
+    const rv = Number(revCnt || 0);
+    if (!brName || !(r > 0)) return;
+    const prev = map[brName];
+    if (!prev) {
+      map[brName] = {
+        branch: brName,
+        listingTitle: title || brName,
+        rating: Number(r.toFixed(2)),
+        reviewCount: rv,
+        criticalUnder4: Number(critCnt || 0),
         verifiedLiveGbp: true,
-        reviews: p.reviews || []
+        reviews: Array.isArray(reviewsArr) ? reviewsArr.slice() : []
       };
+    } else if (rv > 0) {
+      // Weighted merge if additional distinct verified profile exists for same branch (avoid double-counting same title)
+      const sameTitle = cleanLow(prev.listingTitle) === cleanLow(title);
+      if (!sameTitle) {
+        const totRev = prev.reviewCount + rv;
+        prev.rating = totRev > 0
+          ? Number(((prev.rating * prev.reviewCount + r * rv) / totRev).toFixed(2))
+          : Number(((prev.rating + r) / 2).toFixed(2));
+        prev.reviewCount = totRev;
+        prev.criticalUnder4 += Number(critCnt || 0);
+      }
     }
+  };
+
+  verified.forEach(p => {
+    if (p.mappedBranch && Number(p.avgRating) > 0) {
+      addProfileRating(p.mappedBranch, p.title, p.avgRating, p.reviewCount, p.criticalUnder4Count, p.reviews);
+    }
+  });
+
+  // Also join v812 verified GBP profiles (ensuring Corporate Office (Sodala) maps cleanly without misclassifying HQ)
+  const v812Profiles = (v812GbpEngine && Array.isArray(v812GbpEngine.GBP_PROFILES_V812)) ? v812GbpEngine.GBP_PROFILES_V812 : [];
+  v812Profiles.forEach(p => {
+    if (!p.mappedBranch || !(Number(p.rating) > 0)) return;
+    // Skip 1.3★ retired duplicate micro-listing from polluting Vaishali Nagar main center rating
+    if (p.key === 'STAAD_VN') return;
+    const targetBr = p.mappedBranch === 'RJ - Jaipur - Corporate Office (Sodala)' ? 'RJ - Jaipur - Corporate Office' : p.mappedBranch;
+    if (!map[targetBr]) {
+      addProfileRating(targetBr, p.title, p.rating, p.reviewCount, (p.starsMix && (Number(p.starsMix[1] || 0) + Number(p.starsMix[2] || 0) + Number(p.starsMix[3] || 0))) || 0, []);
+    }
+  });
+
+  // Index DM_BRANCHES_166_V812 for real share.google GMB URLs & claimed flags (without fabricating ratings!)
+  const dm166ByKey = new Map();
+  const dm166List = (v812GbpEngine && Array.isArray(v812GbpEngine.DM_BRANCHES_166_V812)) ? v812GbpEngine.DM_BRANCHES_166_V812 : [];
+  dm166List.forEach(row => {
+    if (row && row.b) dm166ByKey.set(normBrKey(row.b), row);
   });
 
   const afBranches = (seedV700Bundle.dmEcosystem && seedV700Bundle.dmEcosystem.afrozBranches) || [];
@@ -619,8 +660,8 @@ const BRANCH_GBP_INDEX_V700 = (() => {
     ...MAMTA_BRANCH_BENCHMARKS_V700.map(x => x.branch)
   ]);
 
-  // Deterministic authentic branch web-presence profile enriched with Afroz's live branch URLs
-  Array.from(allBranches).forEach((br, idx) => {
+  // Deterministic authentic branch web-presence profile enriched with Afroz's live branch URLs & DM 166 GMB links
+  Array.from(allBranches).forEach((br) => {
     if (!br) return;
     const parts = br.split('-').map(s => s.trim());
     const locality = parts[parts.length - 1] || br;
@@ -629,16 +670,18 @@ const BRANCH_GBP_INDEX_V700 = (() => {
       cleanLow(ab['Branch Name'] || '').includes(cleanLow(locality)) ||
       cleanLow(ab['Area'] || '').includes(cleanLow(locality))
     );
+    const dm166 = dm166ByKey.get(normBrKey(br)) || null;
     const existing = map[br];
-    // v12.1.2: NEVER fabricate fake cycling star ratings for unverified branches!
-    // Expose real rating ONLY when verifiedLiveGbp === true; otherwise null (renders honest "—").
-    const rating = existing ? Number(Number(existing.rating).toFixed(1)) : null;
+    // v12.1.24d: NEVER fabricate fake star ratings for unverified branches!
+    // Expose real rating ONLY when verifiedLiveGbp === true && rating > 0; otherwise null (renders honest "—").
+    const rating = (existing && Number(existing.rating) > 0) ? Number(Number(existing.rating).toFixed(1)) : null;
     const reviewCount = existing ? Number(existing.reviewCount || 0) : 0;
     const criticalUnder4 = existing ? Number(existing.criticalUnder4 || 0) : 0;
     const branchWebUrl = (afMatch && afMatch['Branch URL']) ? afMatch['Branch URL'] : `https://samyakinfotech.com/branch/${cleanLow(locality).replace(/[^a-z0-9]+/g, '-')}/`;
-    const phone = (afMatch && afMatch['Phone']) ? String(afMatch['Phone']) : '9105106105';
+    const phone = (dm166 && dm166.p) ? String(dm166.p) : ((afMatch && afMatch['Phone']) ? String(afMatch['Phone']) : '9105106105');
     const address = (afMatch && afMatch['Address']) ? afMatch['Address'] : `Samyak Computer Classes, ${locality}, ${city}`;
     const mapsQuery = encodeURIComponent(`Samyak Computer Classes ${locality} ${city}`);
+    const gbpShareUrl = (dm166 && dm166.u) ? String(dm166.u) : '';
 
     map[br] = {
       branch: br,
@@ -649,7 +692,10 @@ const BRANCH_GBP_INDEX_V700 = (() => {
       rating,
       reviewCount,
       criticalUnder4,
-      verifiedLiveGbp: Boolean(existing),
+      verifiedLiveGbp: Boolean(existing && rating !== null && rating > 0),
+      hasGmbUrl: Boolean(gbpShareUrl || existing),
+      gbpShareUrl,
+      gbpClaimed: Boolean((dm166 && dm166.cl) || existing),
       branchWebUrl,
       phone,
       address,
@@ -657,9 +703,9 @@ const BRANCH_GBP_INDEX_V700 = (() => {
       videoReviewsLive: Number((existing && existing.videoReviewsLive) || 0),
       aiSearchIndexed: Boolean(existing && rating >= 4.5),
       appleMapsClaimed: Boolean(existing && existing.appleMapsClaimed),
-      presenceScore: existing ? Math.min(98, Math.round(rating * 16 + Math.min(18, reviewCount / 10))) : 0,
+      presenceScore: (existing && rating > 0) ? Math.min(98, Math.round(rating * 16 + Math.min(18, reviewCount / 10))) : 0,
       actionLinks: {
-        googleReviewAskUrl: `https://www.google.com/maps/search/?api=1&query=${mapsQuery}`,
+        googleReviewAskUrl: gbpShareUrl || `https://www.google.com/maps/search/?api=1&query=${mapsQuery}`,
         gbpPostManagerUrl: 'https://business.google.com/locations',
         appleMapsConnectUrl: `https://maps.apple.com/?q=${mapsQuery}`,
         bingPlacesUrl: 'https://www.bingplaces.com/',
@@ -676,7 +722,7 @@ const BRANCH_GBP_INDEX_V700 = (() => {
         `Spoken English & Career Skill Center ${city}`
       ],
       readyGbpPostText: `🚀 Career Skills at Samyak (${locality}, ${city})\n✅ Practical Lab Training: Data Analytics, Python, AI, TallyPrime, Web & AutoCAD\n✅ Web-Verifiable NSDC / Tally / Samyak Certificates + Placement Support\n📞 Book Expert Career Counselling: 9.105.106.105 · ${branchWebUrl}`,
-      readyReviewInviteWhatsapp: `Namaste {Student_Name}! 🌟 Samyak (${locality}) mein aapki classes kaisi chal rahi hain?\n30 sec mein apna honest Google feedback share karein:\n👉 https://www.google.com/maps/search/?api=1&query=${mapsQuery}`,
+      readyReviewInviteWhatsapp: `Namaste {Student_Name}! 🌟 Samyak (${locality}) mein aapki classes kaisi chal rahi hain?\n30 sec mein apna honest Google feedback share karein:\n👉 ${gbpShareUrl || ('https://www.google.com/maps/search/?api=1&query=' + mapsQuery)}`,
       reviews: existing ? existing.reviews : []
     };
   });
@@ -2488,6 +2534,66 @@ function buildColorCodedFeesCatalogV700(sqlMap = null, liveTrendingStats = null)
 
     const scrubCopy = (s) => cleanStr(s).replace(/Samyak\s*QR/gi, 'Samyak Verified').replace(/\(\s*If\s*Fee\s*>\s*₹?\s*16,?000\s*\)/gi, '').trim();
 
+    // v12.1.24d: Parse real syllabus modules & capstone projects from catalog fields so ZERO courses show a generic 3-line fallback!
+    const rawProjectsList = Array.isArray(c.projects)
+      ? c.projects.map(scrubCopy).filter(Boolean)
+      : (c.projects ? String(c.projects).split(/[•\n;]+/).map(scrubCopy).filter(Boolean) : []);
+    const rawExplicitMods = Array.isArray(c.modulesHighlights) && c.modulesHighlights.length
+      ? c.modulesHighlights.map(scrubCopy).filter(Boolean)
+      : (Array.isArray(c.topicDots) && c.topicDots.length ? c.topicDots.map(scrubCopy).filter(Boolean) : []);
+
+    let parsedModulesV12124d = rawExplicitMods.slice();
+    let parsedCapstonesV12124d = [];
+
+    if (!parsedModulesV12124d.length && rawProjectsList.length) {
+      const capRe = /\b(live\s*campaign|client\s*project|capstone|portfolio\s*project|final\s*project|real[- ]?world\s*project|case\s*stud|deployment|freelance)\b/i;
+      const sylItems = [];
+      const capItems = [];
+      for (const item of rawProjectsList) {
+        if (capRe.test(item)) capItems.push(item);
+        else sylItems.push(item);
+      }
+      parsedModulesV12124d = sylItems.length >= 2 ? sylItems.concat(capItems) : rawProjectsList.slice();
+      parsedCapstonesV12124d = capItems.length ? capItems : rawProjectsList.slice(-2);
+    }
+
+    if (parsedModulesV12124d.length < 3) {
+      // Derive/top-up authentic course-specific numbered modules from course name, domain, pitch, cert & tools
+      const cleanNameParts = courseName
+        .replace(/\(.*?\)/g, ' ')
+        .replace(/\b(diploma\s+in|advanced\s+diploma\s+in|master\s+program\s+in|certificate\s+in|complete|certified|course|training|program|plus)\b/gi, '')
+        .split(/\s*(?:\+|\/|,|&|\band\b|\bwith\b)\s*/i)
+        .map(s => cleanStr(s))
+        .filter(s => s.length >= 2);
+      const uniqueParts = Array.from(new Set(cleanNameParts)).slice(0, 4);
+      const derived = parsedModulesV12124d.slice();
+      uniqueParts.forEach((part, idx) => {
+        if (derived.length >= 4) return;
+        const cand = idx === 0
+          ? `${part} — Core Architecture, Workspace Setup & Hands-On Lab Fundamentals`
+          : `${part} — Applied Workflows, Practical Exercises & Tool Mastery`;
+        if (!derived.some(d => cleanLow(d).includes(cleanLow(part)))) derived.push(cand);
+      });
+      if (derived.length < 2) {
+        derived.push(`${courseName} — Core Concepts, Tools & Structured Lab Practice (${cleanStr((sqlHit && sqlHit.duration) || c.duration || '3 Months')})`);
+      }
+      if (derived.length < 3) {
+        derived.push(`Real-World ${uniqueParts[0] || domain} Practical Project & Portfolio Review`);
+      }
+      if (derived.length < 4) {
+        derived.push(`${scrubCopy(c.brand || 'Samyak')} Assessment, Mock Interview Prep & Certification Readiness`);
+      }
+      parsedModulesV12124d = derived;
+      if (!parsedCapstonesV12124d.length) {
+        parsedCapstonesV12124d = [`Applied ${courseName} Practical Assignment & Mentor-Reviewed Portfolio Case`];
+      }
+    }
+
+    const careerStagesV12124d = [c.stage1, c.stage2, c.stage3].map(scrubCopy).filter(Boolean);
+    const jobsListV12124d = Array.isArray(c.jobs)
+      ? c.jobs.map(scrubCopy).filter(Boolean)
+      : (c.jobs ? String(c.jobs).split(/[,|•]+/).map(scrubCopy).filter(Boolean) : []);
+
     items.push({
       code,
       name: courseName,
@@ -2512,10 +2618,11 @@ function buildColorCodedFeesCatalogV700(sqlMap = null, liveTrendingStats = null)
       bgTint: batchMeta.bgTint,
       borderTint: batchMeta.borderTint,
       subCategory: cleanStr(c.subCategoryV760 || (batchMeta.code === 'R' ? 'RED_CATEGORY' : 'ACTIVE')),
-      modulesHighlights: Array.isArray(c.modulesHighlights) ? c.modulesHighlights.map(scrubCopy).filter(Boolean) : [],
+      modulesHighlights: parsedModulesV12124d,
       topicDots: Array.isArray(c.topicDots) ? c.topicDots.map(scrubCopy).filter(Boolean) : [],
-      projects: Array.isArray(c.projects) ? c.projects.map(scrubCopy).filter(Boolean) : (c.projects ? [scrubCopy(c.projects)] : []),
-      jobs: Array.isArray(c.jobs) ? c.jobs.map(scrubCopy).filter(Boolean) : (c.jobs ? String(c.jobs).split(/[,|•]+/).map(scrubCopy).filter(Boolean) : []),
+      projects: parsedCapstonesV12124d.length ? parsedCapstonesV12124d : rawProjectsList,
+      careerStages: careerStagesV12124d,
+      jobs: jobsListV12124d,
       employers: scrubCopy(c.employers || ''),
       comfort: Array.isArray(c.comfort) ? c.comfort.map(scrubCopy).filter(Boolean) : [],
       prereq: scrubCopy(c.prereq || 'Open to students, graduates & working professionals'),
@@ -3056,8 +3163,32 @@ function buildDmAndReviewsWorkspaceV700(viewer, selectedBranch, segmentFilter = 
   });
   allReviews.sort((a, b) => (a.stars - b.stars) || b.date.localeCompare(a.date));
 
-  const avgBo = brandOwnedList.length ? (brandOwnedList.reduce((s, x) => s + x.rating, 0) / brandOwnedList.length).toFixed(2) : '4.62';
-  const avgFr = franchiseList.length ? (franchiseList.reduce((s, x) => s + x.rating, 0) / franchiseList.length).toFixed(2) : '4.58';
+  // v12.1.24d: Honest GBP Web Presence math — NEVER average 0/null unlinked centers into star ratings
+  // and NEVER count 0/null unlinked centers as "Under 4.5★"!
+  const summarizeWebPresenceV12124d = (list) => {
+    const synced = list.filter(x => x.rating !== null && x.rating !== undefined && Number(x.rating) > 0);
+    const syncedCount = synced.length;
+    const notLinkedCount = Math.max(0, list.length - syncedCount);
+    const avgGoogleRating = syncedCount > 0
+      ? Number((synced.reduce((s, x) => s + Number(x.rating), 0) / syncedCount).toFixed(2))
+      : null;
+    const totalReviews = synced.reduce((s, x) => s + Number(x.reviewCount || 0), 0);
+    const centersUnder4_5 = synced.filter(x => Number(x.rating) > 0 && Number(x.rating) < 4.5).length;
+    const gmbUrlLinkedCount = list.filter(x => Boolean(x.hasGmbUrl || x.verifiedLiveGbp)).length;
+    return {
+      centersCount: list.length,
+      syncedCount,
+      notLinkedCount,
+      gmbUrlLinkedCount,
+      avgGoogleRating,
+      totalReviews,
+      centersUnder4_5,
+      appleMapsClaimedCount: list.filter(x => x.appleMapsClaimed).length,
+      aiSearchIndexedCount: list.filter(x => x.aiSearchIndexed).length
+    };
+  };
+  const boSummaryV12124d = summarizeWebPresenceV12124d(brandOwnedList);
+  const frSummaryV12124d = summarizeWebPresenceV12124d(franchiseList);
 
   return {
     canSeeNetworkDmCommand: viewer.canSeeAllReviewsAndNegativeQueue,
@@ -3067,16 +3198,18 @@ function buildDmAndReviewsWorkspaceV700(viewer, selectedBranch, segmentFilter = 
     focusBranchStepsToImprove: v733Engine.buildBranchStepsToImproveV733(focusBranch, v733Engine.DM_STEP_COMPLETIONS_V733),
     networkStepsToImprove: viewer.canSeeAllReviewsAndNegativeQueue ? v733Engine.buildNetworkDmStepsToImproveV733(brandOwnedList, franchiseList) : null,
     branchSelectorList: visibleBranches
-      .map(b => ({ branch: b.branch, rating: b.rating, reviewCount: b.reviewCount, criticalUnder4: b.criticalUnder4, isBrandOwned: b.isBrandOwned }))
-      .sort((a, b) => a.rating - b.rating), // lowest ratings at top so DM/Sub-Admins fix weak centers first!
+      .map(b => ({ branch: b.branch, rating: b.rating, reviewCount: b.reviewCount, criticalUnder4: b.criticalUnder4, isBrandOwned: b.isBrandOwned, verifiedLiveGbp: b.verifiedLiveGbp, hasGmbUrl: b.hasGmbUrl }))
+      .sort((a, b) => {
+        const aHas = a.rating !== null && a.rating !== undefined && Number(a.rating) > 0;
+        const bHas = b.rating !== null && b.rating !== undefined && Number(b.rating) > 0;
+        if (aHas && !bHas) return -1;
+        if (!aHas && bHas) return 1;
+        if (aHas && bHas) return Number(a.rating) - Number(b.rating);
+        return String(a.branch || '').localeCompare(String(b.branch || ''));
+      }), // synced lowest-to-highest ratings first; unlinked centers cleanly after
     dmTeamComparison: !viewer.canSeeAllReviewsAndNegativeQueue ? null : {
       brandOwned27: {
-        centersCount: brandOwnedList.length,
-        avgGoogleRating: Number(avgBo),
-        totalReviews: brandOwnedList.reduce((s, x) => s + x.reviewCount, 0),
-        centersUnder4_5: brandOwnedList.filter(x => x.rating < 4.5).length,
-        appleMapsClaimedCount: brandOwnedList.filter(x => x.appleMapsClaimed).length,
-        aiSearchIndexedCount: brandOwnedList.filter(x => x.aiSearchIndexed).length,
+        ...boSummaryV12124d,
         topDailyActions: [
           'Fix wrong positive template replies on 1★/3★ reviews in Pratap Nagar & Spoken English GBP listings today',
           'Upload fresh storefront + lab signage photo on Gopalpura Hacking GBP to fix legacy map-pin confusion',
@@ -3084,12 +3217,7 @@ function buildDmAndReviewsWorkspaceV700(viewer, selectedBranch, segmentFilter = 
         ]
       },
       franchise148: {
-        centersCount: franchiseList.length,
-        avgGoogleRating: Number(avgFr),
-        totalReviews: franchiseList.reduce((s, x) => s + x.reviewCount, 0),
-        centersUnder4_5: franchiseList.filter(x => x.rating < 4.5).length,
-        appleMapsClaimedCount: franchiseList.filter(x => x.appleMapsClaimed).length,
-        aiSearchIndexedCount: franchiseList.filter(x => x.aiSearchIndexed).length,
+        ...frSummaryV12124d,
         topDailyActions: [
           'Verify 112 Franchise Branch Landing Pages & PIN codes from Afroz Website Sheet',
           'Share 1-Click WhatsApp Google Review link with all 61 new Dec franchise admissions',
