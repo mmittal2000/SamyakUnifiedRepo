@@ -136,6 +136,7 @@ const samyakV12132CashSsot = require('./samyak_v12132_cash_ssot_forms_audit_engi
 const samyakV12132AdminReceipt = require('./samyak_v12132_admin_peaceful_receipt_engine');
 const samyakV12133P0 = require('./samyak_v12133_p0_emergency_engine');
 const samyakV12135Night = require('./samyak_v12135_night_build_master_engine');
+const samyakV12136TruthLock = require('./samyak_v12136_global_truth_lock_engine');
 const samyakV12116CapstoneOs = require('./samyak_v12116_capstone_os_engine');
 const samyakV1218SsotSync = require('./samyak_v1218_canonical_ssot_sync_engine');
 const samyakV1218GrowthTasks = require('./samyak_v1218_growth_tasks_indexnow_engine');
@@ -272,6 +273,8 @@ samyakV12115PrivacyKanha.mountV12115PrivacyFirewallAndKanhaRoutes(app, {
   samyakV1110Brain
 });
 samyakV12121KanhaLive.mountV12121KanhaLiveStatusRoutes(app);
+app.use(samyakV12136TruthLock.createGlobalTruthEpochMiddlewareV12136(() => pool));
+samyakV12136TruthLock.registerV12136GlobalTruthLockRoutes(app, { getPool: () => pool });
 samyakV12132CashSsot.mountSamyakV12132CashSsotAndFormsRoutes(app, { getPool: () => pool, samyakV700, samyakV12112Speed });
 samyakV12132AdminReceipt.mountSamyakV12132AdminPeacefulReceiptRoutes(app, { getPool: () => pool, samyakV700, samyakV12112Speed });
 samyakV12116CapstoneOs.mountV12116CapstoneOsRoutes(app, { getPool: () => pool, samyakV700 });
@@ -1027,6 +1030,7 @@ const httpServer = app.listen(PORT, HOST, () => {
       .then(() => samyakV12119StudentLedger.ensureCanonicalStudentFeeLedgerV12119(pool).catch(err => console.warn('[v12.1.19 Student Fee Ledger View warn]', err.message)))
       .then(() => samyakV12133P0.ensureV12133SchemaColumns(pool).catch(err => console.warn('[v12.1.33 P0 Schema warn]', err.message)))
       .then(() => samyakV12135Night.ensureV12135TablesAndSeeds(pool).catch(err => console.warn('[v12.1.35 Schema warn]', err.message)))
+      .then(() => samyakV12136TruthLock.ensureGlobalEpochTablesV12136(pool).catch(err => console.warn('[v12.1.36 Truth Lock warn]', err.message)))
       .then(() => Promise.all([
         pool.query(`ALTER TABLE IF EXISTS franchise_b2b_leads_v854 ADD COLUMN IF NOT EXISTS is_canary BOOLEAN NOT NULL DEFAULT FALSE`).catch(() => {}),
         pool.query(`ALTER TABLE IF EXISTS leads_crm ADD COLUMN IF NOT EXISTS is_canary BOOLEAN NOT NULL DEFAULT FALSE`).catch(() => {}),

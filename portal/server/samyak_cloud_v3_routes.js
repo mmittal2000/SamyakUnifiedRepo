@@ -302,7 +302,7 @@ module.exports = function createSamyakV3Router({ pool, storageBucket = null }) {
         }
         const ins = await pool.query(
           `INSERT INTO fee_receipts (receipt_no, enrollment_id, student_name, branch, receipt_type, payment_mode, amount, utr_number, collected_by, receipt_date, entry_source, proof_gcs_path)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,CURRENT_DATE,'PORTAL_LIVE',$10)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,(NOW() AT TIME ZONE 'Asia/Kolkata')::date,'PORTAL_LIVE',$10)
            ON CONFLICT (receipt_no) DO NOTHING
            RETURNING receipt_no`,
           [rcptNo, p.enrollmentId, p.studentName, p.branch, p.receiptType || 'DUE', p.paymentMode || 'UPI', Number(p.amount || 0), utrNo || null, auth.email, p.proofGcsPath || null]

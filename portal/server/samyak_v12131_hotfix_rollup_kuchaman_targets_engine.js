@@ -252,7 +252,7 @@ async function reconcileDec2026PaidFeeRollupV12131(pool, actorEmail = 'system_v1
       did_upd AS (
         UPDATE admissions a
            SET total_paid = GREATEST(COALESCE(a.total_paid, 0), t.new_paid),
-               last_payment_date = COALESCE(a.last_payment_date, CURRENT_DATE),
+               last_payment_date = COALESCE(a.last_payment_date, (NOW() AT TIME ZONE 'Asia/Kolkata')::date),
                updated_at = NOW()
           FROM targets t
          WHERE a.enrollment_id = t.enrollment_id

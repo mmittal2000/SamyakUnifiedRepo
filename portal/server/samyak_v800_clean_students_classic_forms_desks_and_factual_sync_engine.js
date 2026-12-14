@@ -808,16 +808,43 @@ function buildNormalizedSheetSyncDescriptorV800(formRow, viewer = {}) {
 async function enqueueFormToSheetsOutboxV800(pool, formRow, viewer = {}) {
   if (!formRow || !formRow.formId) return null;
   if (formRow.payload && formRow.payload.sanityDryRun) return null;
+  const truthLockV12136 = require('./samyak_v12136_global_truth_lock_engine');
+  // v12.1.36 Hard Sheet-Echo Guard: NEVER enqueue Sheet-imported echo rows (`SH1046-*`, `EXP-NNN`, `NEW-NNN`, `DUE-NNN`, `ADM-*`) back to Sheets!
+  if (truthLockV12136.isSheetImportedEchoIdV12136(formRow.formId)) {
+    truthLockV12136.STATE_V12136.telemetry.echoGuardBlocked++;
+    return null;
+  }
   if (isProbeRecordV800(formRow.studentOrTitle, formRow.enrolmentId, '')) return null;
   if (isRzpSanityOrDupHisabFormV872(formRow.formId, formRow.studentOrTitle, formRow.enrolmentId, formRow.amountRs)) return null;
 
   const syncId = `OUTBOX-${formRow.formId}`;
-  const idemKey = cleanStr(formRow.idempotencyKey || (formRow.payload && formRow.payload.idempotencyKey) || syncId).slice(0, 155);
+  const detKey = truthLockV12136.buildDeterministicIdempotencyKeyV12136({
+    formType: formRow.formType,
+    branch: formRow.branch,
+    enrolmentId: formRow.enrolmentId,
+    amountRs: formRow.amountRs,
+    mode: formRow.mode || (formRow.payload && formRow.payload.paymentMode),
+    submittedDate: formRow.submittedDate,
+    bucketMin: 15
+  });
+  const idemKey = cleanStr(formRow.idempotencyKey || (formRow.payload && formRow.payload.idempotencyKey) || detKey).slice(0, 155);
   if (STATE_V800.sheetsOutboxById.has(syncId)) return STATE_V800.sheetsOutboxById.get(syncId);
   if (idemKey) {
     for (const existingIt of STATE_V800.sheetsOutboxById.values()) {
       if (existingIt && existingIt.idempotencyKey && existingIt.idempotencyKey === idemKey) {
+        truthLockV12136.STATE_V12136.telemetry.idempotencyBlocked++;
         return existingIt;
+      }
+    }
+    // Cross-instance PG idempotency check (`--min-instances=2`) so retry twins NEVER enqueue twice!
+    if (pool && typeof pool.query === 'function') {
+      const pgDup = await pool.query(
+        `SELECT sync_id, form_id, sync_status, sheet_row FROM samyak_sheets_sync_outbox_v800 WHERE idempotency_key = $1 AND created_at >= NOW() - INTERVAL '30 minutes' LIMIT 1`,
+        [idemKey]
+      ).catch(() => ({ rows: [] }));
+      if (pgDup.rows && pgDup.rows[0]) {
+        truthLockV12136.STATE_V12136.telemetry.idempotencyBlocked++;
+        return { syncId: pgDup.rows[0].sync_id, formId: pgDup.rows[0].form_id, syncStatus: pgDup.rows[0].sync_status, sheetRow: pgDup.rows[0].sheet_row, idempotentReuse: true };
       }
     }
   }
@@ -2013,9 +2040,9 @@ async function rescueOrphaned48hRecordsOnBootV855(pool, { sanityDryRun = false, 
                course_category, primary_source, stage, counselor_name, followup_date, batch_mode,
                quoted_fee, notes, created_ist
           FROM mumbai_leados_leads_v530
-         WHERE updated_at >= NOW() - INTERVAL '72 hours'
+         WHERE created_at >= NOW() - INTERVAL '72 hours'
             OR COALESCE(mobile_10, '') IN ('7976737292','9116928658','6367263700','7665680576','8058166204','8955793727')
-         ORDER BY updated_at DESC NULLS LAST LIMIT 200
+         ORDER BY created_at DESC NULLS LAST LIMIT 200
       `).catch(() => ({ rows: [] }));
       for (const lr of (qLeads.rows || [])) {
         const lid = cleanStr(lr.lead_id);
@@ -2262,14 +2289,24 @@ async function runScheduledSheetsOutboxSweepV800(pool, { maxBatch = 4, allowUpst
             remNotes = remNotes ? `${remNotes} ${fidStamp1000}` : fidStamp1000;
           }
 
-          // Use Portal Vault URL in existingProofUrl and NEVER duplicate proofBase64 into receiptBase64/formBase64 (prevents MD5 collision & cuts 24s Drive/OCR overhead!)
+          // v12.1.36 Fix: ALWAYS pass canonical Portal Vault URLs (`existingProofUrl`, `existingReceiptUrl`, `existingFormUrl`)
+          // so GAS `assertMandatoryDocsForPayloadV239_` accepts Portal-verified forms instead of rejecting Dec-14 Admissions/Dues!
           const rawProofUrl = cleanStr(p.existingProofUrl || p.proofUrl || '');
           const resolvedProofUrl = rawProofUrl
             ? (rawProofUrl.startsWith('/') ? ('https://portal.samyakinfotech.com' + rawProofUrl) : rawProofUrl)
             : (isCashMode ? '' : `https://portal.samyakinfotech.com/api/v76/forms/proof/PRF-${cleanStr(it.formId)}`);
+          const rawRcptUrl = cleanStr(p.existingReceiptUrl || p.receiptScanUrl || p.receiptUrl || '');
+          const resolvedReceiptUrl = rawRcptUrl
+            ? (rawRcptUrl.startsWith('/') ? ('https://portal.samyakinfotech.com' + rawRcptUrl) : rawRcptUrl)
+            : `https://portal.samyakinfotech.com/api/v76/forms/proof/PRF-${cleanStr(it.formId)}-RECEIPTSCAN`;
+          const rawFormUrl = cleanStr(p.existingFormUrl || p.admissionFormUrl || p.formPhotoUrl || '');
+          const resolvedFormUrl = isAdm
+            ? (rawFormUrl
+              ? (rawFormUrl.startsWith('/') ? ('https://portal.samyakinfotech.com' + rawFormUrl) : rawFormUrl)
+              : `https://portal.samyakinfotech.com/api/v76/forms/proof/PRF-${cleanStr(it.formId)}-ADMFORM`)
+            : '';
 
-          const useFastMiniProofV1001 = Boolean(resolvedProofUrl);
-          const slotsV851 = useFastMiniProofV1001 ? { receipt: null, form: null, any: null } : await hydrateMultiSlotVaultProofsV851(pool, it.formId);
+          const slotsV851 = await hydrateMultiSlotVaultProofsV851(pool, it.formId);
           const rcptSlot = slotsV851.receipt || (!isCashMode ? null : slotsV851.any);
           const formSlot = slotsV851.form;
           // v12.1.30 Hard >= 8 KB Drive Upload Guard: NEVER synthesize 169-byte mini-JPEG stubs!
@@ -2277,9 +2314,9 @@ async function runScheduledSheetsOutboxSweepV800(pool, { maxBatch = 4, allowUpst
             if (!b64Str) return false;
             try { return Buffer.from(String(b64Str).replace(/^data:[^;]+;base64,/, ''), 'base64').length >= 8192; } catch (_e) { return false; }
           };
-          const rcptB64 = (!useFastMiniProofV1001 && rcptSlot && _isValidMin8KbV12130(rcptSlot.b64) && rcptSlot.b64.length < 120000) ? rcptSlot.b64 : '';
+          const rcptB64 = (rcptSlot && _isValidMin8KbV12130(rcptSlot.b64) && rcptSlot.b64.length < 450000) ? rcptSlot.b64 : '';
           const rcptMime = (rcptB64 && rcptSlot && rcptSlot.mime) ? rcptSlot.mime : '';
-          const formB64 = (isAdm && !useFastMiniProofV1001 && formSlot && _isValidMin8KbV12130(formSlot.b64) && formSlot.b64.length < 120000) ? formSlot.b64 : '';
+          const formB64 = (isAdm && formSlot && _isValidMin8KbV12130(formSlot.b64) && formSlot.b64.length < 450000) ? formSlot.b64 : '';
           const formMime = (formB64 && formSlot && formSlot.mime) ? formSlot.mime : '';
 
           const gasPay = Object.assign({}, p, {
@@ -2308,6 +2345,9 @@ async function runScheduledSheetsOutboxSweepV800(pool, { maxBatch = 4, allowUpst
             teleCaller: canonTeleC,
             motivatedBy: canonMotiv,
             existingProofUrl: resolvedProofUrl,
+            existingReceiptUrl: resolvedReceiptUrl,
+            existingFormUrl: resolvedFormUrl,
+            portalVerifiedOutboxV12136: true,
             proofBase64: '',
             proofMime: '',
             proofName: '',

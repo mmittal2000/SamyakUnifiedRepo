@@ -251,7 +251,7 @@ const MV_DDLS_V1110 = [
         ROUND(
           COALESCE(AVG(GREATEST(1, EXTRACT(EPOCH FROM (COALESCE(updated_at, created_at) - created_at)) / 60.0)), 14.0)::numeric, 1
         ) AS avg_response_sla_mins,
-        COUNT(*) FILTER (WHERE updated_at >= (NOW() - INTERVAL '7 days'))::int AS counselor_velocity_7d,
+        COUNT(*) FILTER (WHERE created_at >= (NOW() - INTERVAL '7 days'))::int AS counselor_velocity_7d,
         NOW() AS refreshed_at
       FROM mumbai_leados_leads_v530
       WHERE COALESCE(is_canary, FALSE) = FALSE
@@ -290,7 +290,7 @@ const MV_DDLS_V1110 = [
           MAX(COALESCE(branch_code, 'HQ')) AS branch_code,
           ROUND(AVG(CASE WHEN UPPER(COALESCE(status_code,'P')) = 'P' THEN 100 ELSE 0 END)::numeric, 2) AS att_pct
         FROM hr_attendance_logs
-        WHERE att_date >= (CURRENT_DATE - INTERVAL '30 days')
+        WHERE att_date >= ((NOW() AT TIME ZONE 'Asia/Kolkata')::date - INTERVAL '30 days')
           AND COALESCE(staff_email, '') <> ''
         GROUP BY LOWER(staff_email)
       )
@@ -493,6 +493,14 @@ async function queryScopedMvRows(pool, mvName, actor) {
 // ---------------------------------------------------------------------------
 const ROLE_BRIEF_CACHE_V12117 = new Map();
 const ROLE_BRIEF_TTL_MS_V12117 = 30000;
+try {
+  require('./samyak_v12136_global_truth_lock_engine').registerEpochCacheV12136('v1110_roleBriefAndBenchCache', () => {
+    ROLE_BRIEF_CACHE_V12117.clear();
+    if (typeof EFF_BENCH_CACHE_V12118 !== 'undefined' && EFF_BENCH_CACHE_V12118 && typeof EFF_BENCH_CACHE_V12118.clear === 'function') {
+      EFF_BENCH_CACHE_V12118.clear();
+    }
+  });
+} catch (_eReg1110) {}
 
 async function buildRoleBriefV1110(pool, actor) {
   const t0 = Date.now();

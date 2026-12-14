@@ -1032,11 +1032,11 @@ function mountV12128Routes(app, deps = {}) {
         const todayYmdFilter = todayYmdIst();
         if (datePresetF === 'LAST_7_DAYS') {
           const d7 = new Date(Date.now() + 19800000 - 7 * 86400000).toISOString().slice(0, 10);
-          where.push(`(COALESCE(lead_date, '') >= $${idx++} OR updated_at >= NOW() - INTERVAL '7 days')`);
+          where.push(`(COALESCE(lead_date, '') >= $${idx++} OR created_at >= NOW() - INTERVAL '7 days')`);
           params.push(d7);
         } else if (datePresetF === 'LAST_MONTH') {
           const d30 = new Date(Date.now() + 19800000 - 30 * 86400000).toISOString().slice(0, 10);
-          where.push(`(COALESCE(lead_date, '') >= $${idx++} OR updated_at >= NOW() - INTERVAL '30 days')`);
+          where.push(`(COALESCE(lead_date, '') >= $${idx++} OR created_at >= NOW() - INTERVAL '30 days')`);
           params.push(d30);
         } else if (datePresetF === 'NEXT_7_DAYS' || followUpFilterF === 'NEXT_7_DAYS') {
           const plus7 = new Date(Date.now() + 19800000 + 7 * 86400000).toISOString().slice(0, 10);

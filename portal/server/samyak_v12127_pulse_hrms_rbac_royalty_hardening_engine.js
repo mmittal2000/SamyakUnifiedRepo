@@ -1996,9 +1996,9 @@ function mountV12127Routes(app, deps = {}) {
     if (pool && typeof pool.query === 'function') {
       try {
         const q = await pool.query(
-          `SELECT enrollment_id, branch_code, amount_rs, TO_CHAR(receipt_date, 'YYYY-MM-DD') AS rdate
+          `SELECT enrollment_id, branch_code, amount AS amount_rs, TO_CHAR(receipt_date, 'YYYY-MM-DD') AS rdate
              FROM fee_receipts
-            WHERE receipt_date > CURRENT_DATE
+            WHERE receipt_date > (NOW() AT TIME ZONE 'Asia/Kolkata')::date
             ORDER BY receipt_date DESC
             LIMIT 25`
         );

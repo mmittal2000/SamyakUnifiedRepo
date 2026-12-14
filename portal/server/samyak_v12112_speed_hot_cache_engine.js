@@ -13,9 +13,11 @@
 
 const zlib = require('zlib');
 const crypto = require('crypto');
+const truthLockV12136 = require('./samyak_v12136_global_truth_lock_engine');
 
 const HOT_CACHE_TTL_MS = 40 * 1000;
 const HOT_CACHE_MAX_ENTRIES = 500;
+const EPOCH_GUARDED_V12136 = true;
 
 const HOT_CACHEABLE_PREFIXES = Object.freeze([
   '/api/v70/students',
@@ -30,18 +32,24 @@ const HOT_CACHEABLE_PREFIXES = Object.freeze([
   '/api/v854/franchise-territory-catalog',
   '/api/v1218/growth-tasks/summary',
   '/api/v1213/tasks',
-  '/api/v1212/dashboard/truth',
   '/api/v1110/brain/brief',
   '/api/v1150/cmd/dual-pnl',
-  '/api/v1020/dashboard/summary',
-  '/api/v1020/branch-hisab',
-  '/api/v1047/hisab/summary',
-  '/api/v1047/hisab/ledger'
+  '/api/v1020/dashboard/summary'
 ]);
 
 const NEVER_CACHE_PREFIXES = Object.freeze([
   '/api/health/parity',
   '/api/health/student-fee-parity',
+  '/api/v12136/truth',
+  '/api/v12132/cash',
+  '/api/v76/cash-settlement',
+  '/api/v12116/forms/custodian-balances',
+  '/api/v70/hisab',
+  '/api/v1020/branch-hisab',
+  '/api/v1047/hisab',
+  '/api/v1047/hisab-kitab',
+  '/api/v1212/dashboard/truth',
+  '/api/v735/submitted-forms',
   '/api/bootstrap',
   '/api/v70/bootstrap',
   '/api/auth',
@@ -74,6 +82,7 @@ const V12112_COMPOSITE_INDEX_DDL = Object.freeze([
 ]);
 
 const hotCacheStore = new Map();
+truthLockV12136.registerEpochCacheV12136('v12112_hotCacheStore', (reason) => invalidateHotCacheV12112(reason || 'global_epoch_sync'));
 let localMutationEpochV12127 = Date.now();
 let pgEpochLastCheckedMsV12127 = 0;
 let pgEpochSyncInitializedV12127 = false;
@@ -117,6 +126,7 @@ async function bumpPgMutationEpochV12127(pool, reason, actorEmail) {
   invalidateHotCacheV12112(reason || 'pg_mutation_bump');
   if (pool && typeof pool.query === 'function') {
     try {
+      await truthLockV12136.bumpGlobalMutationEpochV12136(pool, truthLockV12136.inferDomainFromPathV12136(reason || ''), reason || 'write', actorEmail || 'system');
       await ensureEpochTableV12127(pool);
       await pool.query(
         `INSERT INTO samyak_v12127_cache_sync_epoch (singleton_id, last_mutation_epoch, updated_by, reason, updated_at)
@@ -135,9 +145,17 @@ async function bumpPgMutationEpochV12127(pool, reason, actorEmail) {
 
 async function checkCrossInstanceEpochV12127(pool) {
   if (!pool || typeof pool.query !== 'function' || hotCacheStore.size === 0) return false;
+  // v12.1.36: Check shared `samyak_global_mutation_epoch` first (100ms throttle -> 0s lag across --min-instances=2!)
+  try {
+    const globRes = await truthLockV12136.syncGlobalMutationEpochV12136(pool, { minIntervalMs: 100 });
+    if (globRes && globRes.changed) {
+      speedStats.crossInstanceInvalidations++;
+      return true;
+    }
+  } catch (_eGlob) {}
   const now = Date.now();
-  // Lightweight PK lookup on 1-row table (throttled max 1 query per 250ms per instance so --min-instances=2 stays 0s lag!)
-  if ((now - pgEpochLastCheckedMsV12127) < 250) return false;
+  // Lightweight PK lookup on 1-row table (throttled max 1 query per 100ms per instance so --min-instances=2 stays 0s lag!)
+  if ((now - pgEpochLastCheckedMsV12127) < 100) return false;
   pgEpochLastCheckedMsV12127 = now;
   try {
     const q = await pool.query(`SELECT last_mutation_epoch FROM samyak_v12127_cache_sync_epoch WHERE singleton_id = 1`);
@@ -346,12 +364,14 @@ function mountV12112SpeedStatusRoutes(app) {
 }
 
 module.exports = {
+  EPOCH_GUARDED_V12136,
   HOT_CACHE_TTL_MS,
   HOT_CACHEABLE_PREFIXES,
   NEVER_CACHE_PREFIXES,
   V12112_COMPOSITE_INDEX_DDL,
   createV12112HotCacheMiddleware,
   invalidateHotCacheV12112,
+  invalidateAllV12112Caches: () => invalidateHotCacheV12112('external_invalidate_all'),
   bumpPgMutationEpochV12127,
   checkCrossInstanceEpochV12127,
   ensureV12112CompositeIndexes,

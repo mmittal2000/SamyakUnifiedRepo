@@ -223,6 +223,11 @@ const STATE_V1057 = {
   reconciliationCache: new Map(),
   adminRevertsLog: []
 };
+try {
+  require('./samyak_v12136_global_truth_lock_engine').registerEpochCacheV12136('v1057_reconciliationCache', () => {
+    STATE_V1057.reconciliationCache.clear();
+  }, ['GLOBAL', 'EXPENSES_CASH', 'CUSTODIANS', 'FEES_DUES']);
+} catch (_eReg1057) {}
 
 function invalidateAccountingCachesV1057(branch) {
   if (!branch || cleanLow(branch) === 'all') {

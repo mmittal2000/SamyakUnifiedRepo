@@ -336,6 +336,12 @@ function mountSamyakV1040AllInOneEngine(app, deps) {
   // Instantaneous epoch bump on ANY POST/PUT/PATCH/DELETE (entry + finish) guarantees ZERO stale reads after mutations!
   global.__SAMYAK_WRITE_EPOCH_V1041 = global.__SAMYAK_WRITE_EPOCH_V1041 || 1;
   const FAST_READ_CACHE_V1041 = new Map();
+  try {
+    require('./samyak_v12136_global_truth_lock_engine').registerEpochCacheV12136('v1040_fastReadCache', () => {
+      FAST_READ_CACHE_V1041.clear();
+      global.__SAMYAK_WRITE_EPOCH_V1041 = (global.__SAMYAK_WRITE_EPOCH_V1041 || 1) + 1;
+    });
+  } catch (_eReg1040) {}
   const FAST_CACHEABLE_PATHS_V1041 = new Set(['/api/v70/students', '/api/v73/mine-queue']);
 
   // Middleware: Write-Invalidated Sub-80ms Cache + Enrich /health, /api/v76/spotlight, /api/v73/mine-queue,

@@ -193,7 +193,8 @@ const CANONICAL_V751_RECEIPTS_CTE_SQL = `
       AND COALESCE(receipt_no, '') !~* '^(FEE-|SH1046-|SH1047-|PGADM-)'
       AND COALESCE(payload_json->>'voided', 'false') <> 'true'
       AND COALESCE(payload_json->>'isVoided', 'false') <> 'true'
-      AND LOWER(COALESCE(payload_json->>'status', '')) <> 'voided'
+      AND LOWER(COALESCE(payload_json->>'status', '')) NOT IN ('voided', 'cancelled', 'reversed', 'void_duplicate_retry', 'quarantined_duplicate')
+      AND COALESCE(UPPER(audit_status), '') NOT IN ('VOID', 'VOIDED', 'VOID_DUPLICATE', 'VOID_DUPLICATE_RETRY', 'QUARANTINED_DUPLICATE', 'DUPLICATE', 'CANCELLED', 'REJECTED')
   ),
   scoped_rows AS (
     SELECT *

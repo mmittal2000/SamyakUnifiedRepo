@@ -931,6 +931,65 @@ class SanityRunner:
         except Exception as e_g1_983:
             self.record("G1-LOCAL", "v9.8.3 Cold-Boot Singleflight Lock & Non-Blocking M1/M4 SQL Fast-Path Verified", False, str(e_g1_983))
 
+        # 11. v12.1.36 Permanent Zero-Discrepancy Static Guardrails
+        #     Blocks re-introduction of:
+        #       - Runtime Google Sheet read fallbacks on PG SSOT engines
+        #       - `updated_at` financial/cash cutoffs or UTC `CURRENT_DATE` on canonical fee ledgers
+        #       - Un-epoched hot-cache prefixes or financial endpoints inside HOT_CACHEABLE_PREFIXES
+        #       - Missing Sheet-echo guard / missing existingReceiptUrl+existingFormUrl in outbox
+        try:
+            srv_root = os.path.join(self.work_dir, "server")
+            v12136_p = os.path.join(srv_root, "samyak_v12136_global_truth_lock_engine.js")
+            v12112_s = open(os.path.join(srv_root, "samyak_v12112_speed_hot_cache_engine.js"), "r", encoding="utf-8").read()
+            v12132_s = open(os.path.join(srv_root, "samyak_v12132_cash_ssot_forms_audit_engine.js"), "r", encoding="utf-8").read()
+            v12119_s = open(os.path.join(srv_root, "samyak_v12119_canonical_student_fee_ledger_engine.js"), "r", encoding="utf-8").read()
+            v1212_s = open(os.path.join(srv_root, "samyak_v1212_brand_owned_truth_helper.js"), "r", encoding="utf-8").read()
+            v12135_s = open(os.path.join(srv_root, "samyak_v12135_night_build_master_engine.js"), "r", encoding="utf-8").read()
+            v800_s2 = open(os.path.join(srv_root, "samyak_v800_clean_students_classic_forms_desks_and_factual_sync_engine.js"), "r", encoding="utf-8").read()
+            idx_s2 = open(os.path.join(srv_root, "index.js"), "r", encoding="utf-8").read()
+
+            zd_failures = []
+            if not os.path.isfile(v12136_p):
+                zd_failures.append("missing_samyak_v12136_global_truth_lock_engine.js")
+            if "createGlobalTruthEpochMiddlewareV12136" not in idx_s2:
+                zd_failures.append("index:missing_v12136_global_epoch_middleware")
+            if "EPOCH_GUARDED_V12136 = true" not in v12112_s or "syncGlobalMutationEpochV12136" not in v12112_s:
+                zd_failures.append("v12112:hot_cache_missing_global_epoch_guard")
+
+            hc_match = re.search(r"HOT_CACHEABLE_PREFIXES\s*=\s*Object\.freeze\(\[(.*?)\]\)", v12112_s, re.S)
+            hc_block = hc_match.group(1) if hc_match else ""
+            for forbidden_fin in ("/api/v1047/hisab", "/api/v1020/branch-hisab", "/api/v12132/cash", "/api/v76/cash-settlement", "/api/v1212/dashboard/truth"):
+                if forbidden_fin in hc_block:
+                    zd_failures.append(f"v12112:financial_endpoint_in_hot_cache:{forbidden_fin}")
+
+            for fn_chk, src_chk in (
+                ("v12119", v12119_s),
+                ("v12132", v12132_s),
+                ("v1212", v1212_s),
+                ("v12135", v12135_s),
+            ):
+                if re.search(r"gviz/tq|spreadsheets\.values\.get", src_chk):
+                    zd_failures.append(f"{fn_chk}:runtime_sheet_read_fallback_forbidden")
+                if re.search(r"\bCURRENT_DATE\b", src_chk):
+                    zd_failures.append(f"{fn_chk}:utc_CURRENT_DATE_forbidden_use_Asia_Kolkata")
+                if re.search(r"(?:WHERE|AND)\s+[^\n]*\bupdated_at\s*(?:>=|>|<=|<|BETWEEN)", src_chk, re.I):
+                    zd_failures.append(f"{fn_chk}:updated_at_financial_cutoff_forbidden")
+
+            if "samyak_hisab_kitab_entries_v1047" not in v12132_s or "isSheetImportedEchoIdV12136" not in v12132_s:
+                zd_failures.append("v12132:missing_hisab_v1047_or_echo_guard")
+            if "isSheetImportedEchoIdV12136" not in v800_s2 or "existingReceiptUrl" not in v800_s2 or "existingFormUrl" not in v800_s2:
+                zd_failures.append("v800:missing_echo_guard_or_vault_proof_urls")
+
+            self.record(
+                "G1-LOCAL",
+                "v12.1.36 Zero-Discrepancy Static Guardrails (Global Epoch, Zero Sheet-Read Fallback, Zero UTC/updated_at Cutoffs, Outbox Echo Guard)",
+                len(zd_failures) == 0,
+                "All 4 structural zero-discrepancy invariants locked across PG SSOT, Hot Cache, Cash SSOT & Outbox" if not zd_failures else f"Violations: {zd_failures}",
+                1.0,
+            )
+        except Exception as e_g1_zd:
+            self.record("G1-LOCAL", "v12.1.36 Zero-Discrepancy Static Guardrails", False, str(e_g1_zd))
+
     def run_live_checks(self, save_baseline: bool = False, check_baseline: bool = False):
         self.prewarm_readonly_endpoints_parallel()
         print(f"\n=== GATES 2–7: Live Non-Destructive Sanity Suite ({self.base_url}) ===")

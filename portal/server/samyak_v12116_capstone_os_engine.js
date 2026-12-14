@@ -827,13 +827,44 @@ function mountV12116CapstoneOsRoutes(app, deps = {}) {
     const txnId = 'CDR-12124D-' + Date.now().toString(36).toUpperCase();
     const narration = `[${category}] ${whatAndWhy}${aiProofScanNote ? ` (AI Scan: ${aiProofScanNote})` : ''}`.slice(0, 420);
     const pool = getPool();
+    const truthLock = require('./samyak_v12136_global_truth_lock_engine');
+    const istDateYmd = truthLock.getIstTodayYmdV12136();
+    let hisabGasSync = { queued: false };
 
     if (!isDryRun && pool && typeof pool.query === 'function') {
+      // v12.1.36 Idempotency guard: block accidental double-click twins within 10 minutes
+      const dupCheck = await pool.query(
+        `SELECT entry_id FROM samyak_v1215_custodian_hisab_ledger
+          WHERE UPPER(TRIM(COALESCE(custodian_key, custodian_id, ''))) = $1
+            AND ROUND(COALESCE(amount_rs, 0)::numeric, 2) = ROUND($2::numeric, 2)
+            AND LOWER(TRIM(COALESCE(remarks, purpose, ''))) = LOWER(TRIM($3))
+            AND created_at >= NOW() - INTERVAL '10 minutes'
+          LIMIT 1`,
+        [effectiveCustodianKey, amountRs, narration]
+      ).catch(() => ({ rows: [] }));
+      if (dupCheck.rows && dupCheck.rows[0]) {
+        return res.status(200).json({
+          ok: true,
+          idempotentDuplicatePrevented: true,
+          record: {
+            txnId: dupCheck.rows[0].entry_id,
+            custodianKey: effectiveCustodianKey,
+            entryKind: 'DEBIT_CUSTODIAN_SPEND',
+            category,
+            amountRs,
+            whatAndWhy,
+            hasBillPhoto: true,
+            hisabSheetSyncQueued: true,
+            dryRun: false
+          }
+        });
+      }
+
       const client = typeof pool.connect === 'function' ? await pool.connect().catch(() => null) : null;
       const qExec = client || pool;
+      const custDisplayDeb = effectiveCustodianKey.charAt(0) + effectiveCustodianKey.slice(1).toLowerCase();
       try {
         if (client) await client.query('BEGIN');
-        const custDisplayDeb = effectiveCustodianKey.charAt(0) + effectiveCustodianKey.slice(1).toLowerCase();
         await qExec.query(
           `INSERT INTO samyak_v1215_custodian_hisab_ledger
            (entry_id, custodian_id, custodian_key, direction, entry_kind, amount_rs, is_system_credit, immutable_system_auto, source_ref, purpose, remarks, proof_url, actor_email, created_by, created_at)
@@ -841,7 +872,15 @@ function mountV12116CapstoneOsRoutes(app, deps = {}) {
            ON CONFLICT (entry_id) DO NOTHING`,
           [txnId, custDisplayDeb, effectiveCustodianKey, amountRs, proofUrl.slice(0, 240), narration, actor.email]
         );
-        // Enqueue 1-way Hisab-Kitab Google Sheet sync (zero variance) if outbox table exists
+        // Mirror into canonical `samyak_hisab_kitab_entries_v1047` with same entry_id so all 4 Cash Surfaces agree to ₹0
+        await qExec.query(
+          `INSERT INTO samyak_hisab_kitab_entries_v1047
+           (entry_id, custodian, entry_type, date_ymd, from_to_person, for_branch, purpose_category, narration, amount_received_rs, amount_spent_rs, balance_after_rs, utr_or_slip_ref, proof_key, checked_status, submitted_by_email, payload_json)
+           VALUES ($1, $2, 'HO_EXPENSE_PAID', $3, $4, 'CO', $5, $6, 0, $7, 0, '', $1, 'PENDING', $8, $9::jsonb)
+           ON CONFLICT (entry_id) DO NOTHING`,
+          [txnId, custDisplayDeb, istDateYmd, custDisplayDeb, category, narration, amountRs, actor.email, JSON.stringify({ txnId, custodianKey: effectiveCustodianKey, category, amountRs, whatAndWhy, source: 'V12116_CUSTODIAN_DEBIT' })]
+        ).catch(() => {});
+        // Enqueue durable 1-way Hisab-Kitab outbox row (drained immediately below + retried by v12.1.36 reconciler)
         await qExec.query(
           `INSERT INTO financial_ledger_outbox (outbox_id, ledger_txn_id, target_sheet, payload_json, sync_status, created_at)
            VALUES ($1, $2, 'HISAB_KITAB', $3::jsonb, 'PENDING', NOW())
@@ -853,9 +892,12 @@ function mountV12116CapstoneOsRoutes(app, deps = {}) {
               txnId,
               entryKind: 'DEBIT_CUSTODIAN_SPEND',
               custodianKey: effectiveCustodianKey,
+              custodian: custDisplayDeb,
+              dateYmd: istDateYmd,
               category,
               amountRs,
               whatAndWhy,
+              narration,
               hasBillPhoto: true,
               actorEmail: actor.email,
               createdAt: new Date().toISOString()
@@ -869,6 +911,35 @@ function mountV12116CapstoneOsRoutes(app, deps = {}) {
       } finally {
         if (client && typeof client.release === 'function') client.release();
       }
+
+      // Immediately push to locked Hisab Kitab Sheet via GAS `appendValidatedHisabKitabEntryV329`!
+      try {
+        const callSubRpc = global.__SAMYAK_CALL_GAS_SUBRPC_V1044;
+        if (typeof callSubRpc === 'function' && process.env.DISABLE_EXTERNAL_GAS_SYNC !== '1') {
+          const gRes = await callSubRpc('appendValidatedHisabKitabEntryV329', ['SMYK_RECON_BRIDGE_2026_V282', {
+            entryId: txnId,
+            custodian: custDisplayDeb,
+            entryType: 'HO_EXPENSE_PAID',
+            dateYmd: istDateYmd,
+            fromToPerson: 'Exp.',
+            forBranch: 'CO',
+            purposeCategory: category,
+            narration: `${narration} [${txnId}]`,
+            utrOrSlipRef: '',
+            amountRs,
+            checkedStatus: 'PENDING'
+          }], 20000);
+          if (gRes && gRes.ok) {
+            hisabGasSync = { synced: true, sheetRow: gRes.sheetRow || gRes.row || 0 };
+            await pool.query(`UPDATE financial_ledger_outbox SET sync_status = 'SYNCED' WHERE outbox_id = $1`, ['OBX-' + txnId]).catch(() => {});
+          }
+        }
+      } catch (_eHisabGas) {
+        hisabGasSync = { synced: false, queuedForRetry: true };
+      }
+
+      // Bump global + cash mutation epochs immediately across --min-instances=2
+      await truthLock.bumpGlobalMutationEpochV12136(pool, 'CUSTODIANS', `CUSTODIAN_DEBIT_${txnId}`, actor.email).catch(() => {});
     }
 
     return res.status(200).json({

@@ -679,11 +679,32 @@ async function persistAuthoritativeTruthToSqlV1046(pool, deps = {}) {
           if (!r) continue;
           const normDt = normalizeYmdV1046(r.submittedDate || '2026-12-08');
           const cleanTitle = sanitizeStudentOrTitleV1046(r.studentOrTitle, r.studentName, r.course, r.enrolmentId);
+          const amtNum = Math.max(0, Number(r.amountRs || 0));
+          const brClean = cleanStr(r.branch);
+          const eidClean = cleanStr(r.enrolmentId || '');
+          // v12.1.36 Anti-Duplicate-Echo Guard: NEVER insert a Sheet-echo twin (`SH1046-*` / `DUE-10xxx`)
+          // when an active live Portal row for the same `(branch, amount, submitted_date, enrolment_id)` already exists!
+          if (/^(SH1046-|DUE-[0-9]{2,5}$|NEW-[0-9]{2,5}$|EXP-[0-9]{2,5}$)/i.test(cleanStr(r.formId)) && amtNum > 0) {
+            const twinHit = await pool.query(
+              `SELECT form_id FROM samyak_submitted_forms_v751
+                WHERE form_id <> $1
+                  AND submitted_date = $2
+                  AND LOWER(TRIM(COALESCE(branch, ''))) = LOWER(TRIM($3))
+                  AND ROUND(COALESCE(amount_rs, 0)) = ROUND($4)
+                  AND ($5 = '' OR UPPER(TRIM(COALESCE(enrolment_id, ''))) = UPPER(TRIM($5)))
+                  AND COALESCE(UPPER(settlement_status), '') NOT IN ('VOID','VOIDED','VOID_DUPLICATE_RETRY','QUARANTINED_DUPLICATE','CANCELLED')
+                LIMIT 1`,
+              [r.formId, normDt, brClean, amtNum, eidClean]
+            ).catch(() => ({ rows: [] }));
+            if (twinHit.rows && twinHit.rows.length > 0) continue;
+          }
+          // Preserve business-date IST timestamp on Sheet imports so historical imports NEVER look like post-baseline live mutations!
+          const sheetBusinessTs = `${normDt}T00:05:00+05:30`;
           await pool.query(
             `INSERT INTO samyak_submitted_forms_v751 (
                form_id, submitted_date, form_type, form_type_label, enrolment_id, student_or_title,
-               branch, amount_rs, mode, submitted_by, settled, settlement_status, remarks, payload_json
-             ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,FALSE,'UNSETTLED',$11,$12::jsonb)
+               branch, amount_rs, mode, submitted_by, settled, settlement_status, remarks, payload_json, created_at
+             ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,FALSE,'UNSETTLED',$11,$12::jsonb,$13::timestamptz)
              ON CONFLICT (form_id) DO UPDATE SET
                submitted_date = EXCLUDED.submitted_date,
                student_or_title = EXCLUDED.student_or_title,
@@ -699,16 +720,17 @@ async function persistAuthoritativeTruthToSqlV1046(pool, deps = {}) {
               normDt,
               cleanStr(r.formType || 'NEW_ADMISSION'),
               cleanStr(r.formTypeLabel || 'Submitted Form'),
-              cleanStr(r.enrolmentId || ''),
+              eidClean,
               cleanTitle,
-              cleanStr(r.branch),
-              Math.max(0, Number(r.amountRs || 0)),
+              brClean,
+              amtNum,
               cleanStr(r.mode || 'Cash'),
               cleanStr(r.submittedBy || 'Branch Staff'),
               cleanStr(r.remarks || ''),
               JSON.stringify(Object.assign({}, r.payload || { formId: r.formId, fromSheetTruth: true }, {
                 course: sanitizeSingleCourseV1046(r.course || (r.payload && r.payload.course), r.enrolmentId)
-              }))
+              })),
+              sheetBusinessTs
             ]
           ).catch(() => {});
         }

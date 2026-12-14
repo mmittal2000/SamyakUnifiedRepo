@@ -1094,7 +1094,8 @@ function mountSamyakV1047Routes(app, deps = {}) {
   // ==========================================================================
   // A. LOCKED HISAB KITAB: LAST-30-DAYS VIEW-ONLY CUSTODIAN LEDGER (RULING A1)
   // ==========================================================================
-  app.get('/api/v1047/hisab-kitab/custodian-ledger-30d', (req, res) => {
+  app.get('/api/v1047/hisab-kitab/custodian-ledger-30d', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
     const viewer = resolveViewerV1047(req);
     const canViewAllCustodians = Boolean(viewer.isCmd || viewer.isShankar || viewer.isAccounts || viewer.isAudit || viewer.isSubAdmin);
     if (!canViewAllCustodians && !viewer.isCustodian) {
@@ -1105,7 +1106,22 @@ function mountSamyakV1047Routes(app, deps = {}) {
       });
     }
 
-    const liveCustMap = (samyakV1046Sync && samyakV1046Sync.STATE_V1046 && samyakV1046Sync.STATE_V1046.custodians10) || seedHk30d.custodianBalancesRs || seedHk30d.custodians10 || {};
+    // v12.1.36: Read custodian balances from unified Cash SSOT (`v12132`) so ALL 4 Cash Surfaces agree to ₹0.00!
+    let ssotCustMap = null;
+    try {
+      const cashSsotMod = require('./samyak_v12132_cash_ssot_forms_audit_engine');
+      const pool = typeof getPool === 'function' ? getPool() : null;
+      if (cashSsotMod && typeof cashSsotMod.computeCanonicalCashSsotV12132 === 'function') {
+        const ssot = await cashSsotMod.computeCanonicalCashSsotV12132(pool);
+        if (ssot && Array.isArray(ssot.custodians)) {
+          ssotCustMap = {};
+          for (const c of ssot.custodians) {
+            if (c && c.name) ssotCustMap[c.name] = Number(c.cashInHandRs || 0);
+          }
+        }
+      }
+    } catch (_eSsot47) {}
+    const liveCustMap = ssotCustMap || (samyakV1046Sync && samyakV1046Sync.STATE_V1046 && samyakV1046Sync.STATE_V1046.custodians10) || seedHk30d.custodianBalancesRs || seedHk30d.custodians10 || {};
     const cutoffYmd = cutoff30DaysYmdIstV1047();
 
     // Non-CMD / Non-Accounts/Audit/Sub-Admin custodians are STRICTLY locked to their own custodian tab & max 30 days!
@@ -1357,6 +1373,11 @@ function mountSamyakV1047Routes(app, deps = {}) {
       if (samyakV1046Sync && typeof samyakV1046Sync.persistAuthoritativeTruthToSqlV1046 === 'function') {
         samyakV1046Sync.persistAuthoritativeTruthToSqlV1046(pool, deps).catch(() => {});
       }
+      // v12.1.36: Immediately bump shared PG global + cash epochs across --min-instances=2!
+      try {
+        const truthLock = require('./samyak_v12136_global_truth_lock_engine');
+        await truthLock.bumpGlobalMutationEpochV12136(pool, 'CUSTODIANS', `HISAB_KITAB_V1047_${entryId}`, viewer.email).catch(() => {});
+      } catch (_eEp47) {}
     }
 
     let gasWriteResult = { queuedOrLocal: true };

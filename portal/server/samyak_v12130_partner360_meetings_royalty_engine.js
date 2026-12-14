@@ -772,7 +772,7 @@ function mountSamyakV12130Partner360MeetingsRoyaltyEngine(app, deps = {}) {
     let royaltyHistory = [];
 
     const periodDateClauseAdm = period === 'WEEKLY'
-      ? `AND a.admission_date >= (CURRENT_DATE - INTERVAL '7 days')`
+      ? `AND a.admission_date >= ((NOW() AT TIME ZONE 'Asia/Kolkata')::date - INTERVAL '7 days')`
       : (period === 'MONTHLY' ? `AND TO_CHAR(a.admission_date,'YYYY-MM') = '${curMonthYmIst()}'` : '');
     const periodDateClauseLead = period === 'WEEKLY'
       ? `AND created_at >= (NOW() - INTERVAL '7 days')`

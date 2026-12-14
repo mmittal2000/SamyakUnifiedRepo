@@ -16,6 +16,7 @@
  */
 
 const crypto = require('crypto');
+const truthLockV12136 = require('./samyak_v12136_global_truth_lock_engine');
 
 const CMD_EMAILS_V12132 = new Set([
   'mmittal2000@gmail.com', 'm.mittal2000@gmail.com',
@@ -28,13 +29,15 @@ const ADMIN_EMAILS_V12132 = new Set([
 ]);
 
 // Canonical Cutoff Timestamp matching live `2026 Fees Received Form!HISAB` & `Hisab Kitab!Individual_Cash_In_Hand`
-// audited on 14-Dec-2026 17:17 IST (2026-12-14T11:55:00Z). Any verified PG cash transaction committed AFTER
-// this timestamp dynamically adjusts live balances on top of the exact sheet baseline with ₹0 drift!
-const BASELINE_CUTOFF_ISO_V12132 = '2026-12-14T12:55:00.000Z';
-const BASELINE_STAMP_IST_V12132 = '14-Dec-2026 18:25 IST';
+// reconciled during v12.1.36 30-day forensic audit on 14-Dec-2026 21:10 IST (2026-12-14T15:40:00Z).
+// Any genuine Portal PG cash/custodian transaction committed AFTER this timestamp dynamically adjusts
+// live balances on top of the exact reconciled Sheet baseline with ₹0 drift (Sheet-reimported echo rows
+// & quarantined duplicate twins are strictly excluded!).
+const BASELINE_CUTOFF_ISO_V12132 = '2026-12-14T15:55:00.000Z';
+const BASELINE_STAMP_IST_V12132 = '14-Dec-2026 21:25 IST';
 
 // Exact 34 Brand-Owned / HISAB Branches verified live from `2026 Fees Received Form!HISAB` (1L-1w-VqKiI7ElO55D5JMQk9LqkQ_trzvNSkgA-dyOUc)
-// Grand Total Balance = ₹134,499
+// Grand Total Balance = ₹124,789 (NEW ₹193,500 | DUE ₹241,995 | EXP ₹369,206)
 const CANONICAL_HISAB_34_BRANCHES_V12132 = Object.freeze([
   { branch: 'DL - Delhi - KalkaJi',           newRs: 7000,  dueRs: 21000, expRs: 15000, balRs: 13000, zeroOn: '30-Nov' },
   { branch: 'GJ - Ahmedabad - South Bopal',   newRs: 17900, dueRs: 0,     expRs: 6987,  balRs: 10913, zeroOn: '18-Nov' },
@@ -48,7 +51,7 @@ const CANONICAL_HISAB_34_BRANCHES_V12132 = Object.freeze([
   { branch: 'RJ - Jaipur - Bhankrota',        newRs: 8500,  dueRs: 84999, expRs: 74500, balRs: 18999, zeroOn: '09-Dec' },
   { branch: 'RJ - Jaipur - Chitrakoot',       newRs: 0,     dueRs: 0,     expRs: 0,     balRs: 0,     zeroOn: '09-Dec' },
   { branch: 'RJ - Jaipur - Gopalpura',        newRs: 9500,  dueRs: 5000,  expRs: 5135,  balRs: 9365,  zeroOn: '03-Dec' },
-  { branch: 'RJ - Jaipur - Jagatpura',        newRs: 4200,  dueRs: 0,     expRs: 0,     balRs: 4200,  zeroOn: '09-Dec' },
+  { branch: 'RJ - Jaipur - Jagatpura',        newRs: 4200,  dueRs: 0,     expRs: 5000,  balRs: 0,     zeroOn: '09-Dec' },
   { branch: 'RJ - Jaipur - Jhotwara',         newRs: 10900, dueRs: 25496, expRs: 20220, balRs: 16176, zeroOn: '03-Dec' },
   { branch: 'RJ - Jaipur - Kalwar Road',      newRs: 0,     dueRs: 0,     expRs: 0,     balRs: 0,     zeroOn: '24-Nov' },
   { branch: 'RJ - Jaipur - Khatipura',        newRs: 0,     dueRs: 0,     expRs: 0,     balRs: 0,     zeroOn: '28-Nov' },
@@ -57,36 +60,37 @@ const CANONICAL_HISAB_34_BRANCHES_V12132 = Object.freeze([
   { branch: 'RJ - Jaipur - Muhana Mandi',     newRs: 0,     dueRs: 0,     expRs: 0,     balRs: 0,     zeroOn: '19-Nov' },
   { branch: 'RJ - Jaipur - Murlipura',        newRs: 8000,  dueRs: 3000,  expRs: 11000, balRs: 0,     zeroOn: '08-Dec' },
   { branch: 'RJ - Jaipur - Niwaru Road',      newRs: 1000,  dueRs: 0,     expRs: 1000,  balRs: 0,     zeroOn: '09-Dec' },
-  { branch: 'RJ - Jaipur - Pratap Nagar',     newRs: 13000, dueRs: 500,   expRs: 6500,  balRs: 7000,  zeroOn: '04-Dec' },
+  { branch: 'RJ - Jaipur - Pratap Nagar',     newRs: 13000, dueRs: 500,   expRs: 7460,  balRs: 6040,  zeroOn: '04-Dec' },
   { branch: 'RJ - Jaipur - Raja Park',        newRs: 4500,  dueRs: 0,     expRs: 1472,  balRs: 3028,  zeroOn: '09-Dec' },
-  { branch: 'RJ - Jaipur - Sanganer',         newRs: 2000,  dueRs: 8500,  expRs: 3250,  balRs: 7250,  zeroOn: '24-Nov' },
+  { branch: 'RJ - Jaipur - Sanganer',         newRs: 2000,  dueRs: 8500,  expRs: 7500,  balRs: 3000,  zeroOn: '24-Nov' },
   { branch: 'RJ - Jaipur - Sirsi Road',       newRs: 12000, dueRs: 0,     expRs: 8450,  balRs: 3550,  zeroOn: '20-Nov' },
   { branch: 'RJ - Jaipur - Sodala',           newRs: 0,     dueRs: 5000,  expRs: 3000,  balRs: 2000,  zeroOn: '09-Dec' },
   { branch: 'RJ - Jaipur - Vaishali Nagar',   newRs: 0,     dueRs: 5000,  expRs: 5000,  balRs: 0,     zeroOn: '10-Dec' },
   { branch: 'RJ - Jaipur - Vatika',           newRs: 0,     dueRs: 0,     expRs: 0,     balRs: 0,     zeroOn: '09-Dec' },
   { branch: 'RJ - Jaipur - Vidhyadhar Nagar', newRs: 20000, dueRs: 1000,  expRs: 12500, balRs: 8500,  zeroOn: '30-Nov' },
   { branch: 'RJ - Jodhpur - Ratanada',        newRs: 0,     dueRs: 0,     expRs: 0,     balRs: 0,     zeroOn: '09-Dec' },
-  { branch: 'RJ - Kota - Borkheda',           newRs: 13000, dueRs: 10000, expRs: 12700, balRs: 10300, zeroOn: '11-Dec' },
+  { branch: 'RJ - Kota - Borkheda',           newRs: 13000, dueRs: 10000, expRs: 13000, balRs: 10000, zeroOn: '11-Dec' },
   { branch: 'RJ - Kota - Gumanpura',          newRs: 7000,  dueRs: 0,     expRs: 7000,  balRs: 0,     zeroOn: '03-Dec' },
   { branch: 'RJ - Kota - Station Road',       newRs: 0,     dueRs: 4000,  expRs: 263,   balRs: 3737,  zeroOn: '09-Dec' },
   { branch: 'RJ - Kota - Talwandi',           newRs: 27500, dueRs: 52500, expRs: 71000, balRs: 9000,  zeroOn: '03-Dec' }
 ]);
 
 // Exact 9 Custodians verified live from `Hisab Kitab!Individual_Cash_In_Hand` & `Dashboard` (113VEkNIcCGdsG-3dm7Q5TFDipUrAe8lzo1vSj5JtT78)
-// Total Live Cash-in-Hand = ₹307,040 (exact sum 307,039.50; Ankit exact = 30,830.50 -> 30,831 display)
+// Reconciled in v12.1.36: includes Anand ₹4,000 (HKF-261214-10316-293) + Shankar ₹790 (CDR-12124D-MXNAYMSH synced to Hisab Kitab!Shankar)
+// Total Live Cash-in-Hand = ₹302,249.50 (display ₹302,250; Ankit exact = 30,830.50 -> 30,831 display)
 const CANONICAL_HISAB_CUSTODIANS_V12132 = Object.freeze([
   { key: 'ZAHID',   id: 'Zahid',   name: 'Zahid',   label: 'Zahid (HQ Cash Custodian)',       emails: ['khanmdzahid@gmail.com'], creditsRs: 24443952, debitsRs: 24288062, cashInHandRs: 155890 },
   { key: 'RAKESH',  id: 'Rakesh',  name: 'Rakesh',  label: 'Rakesh (HR & Cash Custodian)',    emails: ['rklodi95@gmail.com', 'hr@samyakinfotech.com'], creditsRs: 1890807, debitsRs: 1839428, cashInHandRs: 51379 },
-  { key: 'ANAND',   id: 'Anand',   name: 'Anand',   label: 'Anand (HQ Cash Custodian)',       emails: ['anand@samyakinfotech.com', 'anand.samyak@gmail.com', 'anandvj2@gmail.com'], creditsRs: 17054151, debitsRs: 17015396, cashInHandRs: 38755 },
+  { key: 'ANAND',   id: 'Anand',   name: 'Anand',   label: 'Anand (HQ Cash Custodian)',       emails: ['anand@samyakinfotech.com', 'anand.samyak@gmail.com', 'anandvj2@gmail.com'], creditsRs: 17054151, debitsRs: 17019396, cashInHandRs: 34755 },
   { key: 'ANKIT',   id: 'Ankit',   name: 'Ankit',   label: 'Ankit (HQ Cash Custodian)',       emails: ['panwarsep@gmail.com', 'ankitsingh.samyak@gmail.com'], creditsRs: 12774231, debitsRs: 12743400.5, cashInHandRs: 30830.5 },
-  { key: 'SHANKAR', id: 'Shankar', name: 'Shankar', label: 'Shankar (Accounts Cash Custodian)', emails: ['slsharma365@gmail.com'], creditsRs: 26653368, debitsRs: 26623702, cashInHandRs: 29666 },
+  { key: 'SHANKAR', id: 'Shankar', name: 'Shankar', label: 'Shankar (Accounts Cash Custodian)', emails: ['slsharma365@gmail.com'], creditsRs: 26653368, debitsRs: 26624492, cashInHandRs: 28876 },
   { key: 'KRISHNA', id: 'Krishna', name: 'Krishna', label: 'Krishna (Cash Custodian)',        emails: ['singhkannu94@gmail.com'], creditsRs: 1247493, debitsRs: 1247212, cashInHandRs: 281 },
   { key: 'SARWAR',  id: 'Sarwar',  name: 'Sarwar',  label: 'Sarwar (Cash Custodian)',         emails: ['sarwar.samyak@gmail.com', 'sarwarkhan.samyak@gmail.com', 'sarwar@samyakinfotech.com', 'mumbai@samyakinfotech.com'], creditsRs: 96518, debitsRs: 96280, cashInHandRs: 238 },
   { key: 'DEV',     id: 'Dev',     name: 'Dev',     label: 'Dev (Franchise Cash Custodian)',  emails: ['rathoredev136@gmail.com', 'dev@samyakinfotech.com'], creditsRs: 9328620, debitsRs: 9328620, cashInHandRs: 0 },
   { key: 'AJIT',    id: 'Ajit',    name: 'Ajit',    label: 'Ajit (Accounts Cash Custodian)',  emails: ['ajit.samyak@gmail.com', 'ajit@samyakinfotech.com'], creditsRs: 8200505, debitsRs: 8200505, cashInHandRs: 0 }
 ]);
 
-// In-memory cache keyed by PG `cash_ledger_epoch` (zero cross-instance drift across --min-instances=2!)
+// In-memory cache keyed by PG `samyak_global_mutation_epoch` + `cash_ledger_epoch` (0s cross-instance lag!)
 const MEM_V12132 = {
   ddlDone: false,
   lastEpoch: 0,
@@ -96,6 +100,10 @@ const MEM_V12132 = {
   catalystsIncentive: [],
   studentResumes: []
 };
+truthLockV12136.registerEpochCacheV12136('v12132_cashSsot', () => {
+  MEM_V12132.cachedSsot = null;
+  MEM_V12132.cachedAtMs = 0;
+}, ['GLOBAL', 'EXPENSES_CASH', 'CUSTODIANS', 'FEES_DUES']);
 
 function cleanStr(v) { return String(v == null ? '' : v).trim(); }
 function cleanLow(v) { return cleanStr(v).toLowerCase(); }
@@ -106,12 +114,7 @@ function nowIstStr() {
   return `${ist.toISOString().slice(0, 10)} ${ist.toISOString().slice(11, 19)} IST`;
 }
 function normBranchKey(b) {
-  return cleanLow(b)
-    .replace(/\s*-\s*/g, ' - ')
-    .replace(/\s+/g, ' ')
-    .replace(/muhana$/i, 'muhana mandi')
-    .replace(/khatipura/i, 'khatipura')
-    .trim();
+  return truthLockV12136.normalizeCanonicalBranchKeyV12136(b);
 }
 function estimateBase64Bytes(dataUrl) {
   const s = cleanStr(dataUrl);
@@ -398,13 +401,7 @@ async function bumpCashLedgerEpochV12132(pool, actorEmail = 'system', eventName 
       if (r.rows && r.rows[0]) {
         nextEpoch = Number(r.rows[0].cash_ledger_epoch || nextEpoch);
       }
-      // Also bump v12.1.27 general cache mutation epoch so ALL instances flush 40s hot caches
-      try {
-        const v12127 = require('./samyak_v12127_pulse_hrms_rbac_royalty_hardening_engine');
-        if (v12127 && typeof v12127.bumpMutationEpochV12127 === 'function') {
-          await v12127.bumpMutationEpochV12127(pool, actorEmail, eventName).catch(() => {});
-        }
-      } catch (_e27) {}
+      await truthLockV12136.bumpGlobalMutationEpochV12136(pool, 'EXPENSES_CASH', eventName, actorEmail).catch(() => {});
     } catch (_eEp) {}
   }
   MEM_V12132.lastEpoch = nextEpoch;
@@ -503,9 +500,12 @@ async function computeCanonicalCashSsotV12132(pool, opts = {}) {
     await ensureV12132TablesAndSchemaAudit(pool);
 
     // 3a. Post-cutoff Branch Cash deltas from `samyak_submitted_forms_v751`
+    // v12.1.36: STRICTLY exclude Sheet-reimported echo IDs (`SH1046-*`, `EXP-NNN`, `NEW-NNN`, `DUE-NNN`, `ADM-*`)
+    // and voided/quarantined retry twins so periodic Sheet imports NEVER double-count on top of baseline!
     try {
       const bfRes = await pool.query(`
         SELECT
+          form_id,
           branch,
           UPPER(TRIM(COALESCE(form_type, ''))) AS ft,
           COALESCE(mode, '') AS mode,
@@ -515,6 +515,9 @@ async function computeCanonicalCashSsotV12132(pool, opts = {}) {
         WHERE created_at > $1::timestamptz
           AND COALESCE(submitted_date, '') >= '2026-12-14'
           AND COALESCE(amount_rs, 0) > 0
+          AND form_id !~* '^(SH1046-|EXP-[0-9]{2,5}$|EXP-2026-[0-9]+$|NEW-[0-9]{2,5}$|DUE-[0-9]{2,5}$|FEE-[0-9]{8}-|ADM-[0-9]{4}-[0-9]+$)'
+          AND COALESCE(UPPER(settlement_status), '') NOT IN ('VOID','VOIDED','VOID_DUPLICATE','VOID_DUPLICATE_RETRY','QUARANTINED_DUPLICATE','DUPLICATE','CANCELLED','DELETED')
+          AND COALESCE(UPPER(sheet_sync_status), '') NOT IN ('VOID_DUPLICATE','VOID_DUPLICATE_RETRY','QUARANTINED_DUPLICATE')
           AND COALESCE(student_or_title, '') !~* '(sanity|probe|dry\\s*check|dry\\s*run|auto\\s*probe|dummy)'
           AND COALESCE(payload_json->>'voided', 'false') <> 'true'
           AND COALESCE(payload_json->>'sanityDryRun', 'false') <> 'true'
@@ -522,6 +525,7 @@ async function computeCanonicalCashSsotV12132(pool, opts = {}) {
       `, [BASELINE_CUTOFF_ISO_V12132]).catch(() => ({ rows: [] }));
 
       for (const row of (bfRes.rows || [])) {
+        if (truthLockV12136.isSheetImportedEchoIdV12136(row.form_id)) continue;
         const bKey = normBranchKey(row.branch);
         const st = branchMap.get(bKey);
         if (!st) continue;
@@ -544,20 +548,27 @@ async function computeCanonicalCashSsotV12132(pool, opts = {}) {
       }
     } catch (_eBrDelta) {}
 
-    // 3b. Post-cutoff Custodian Hisab deltas from `samyak_v1215_custodian_hisab_ledger`
+    // 3b. Post-cutoff Custodian Hisab deltas unified across BOTH `samyak_v1215_custodian_hisab_ledger`
+    //     AND `samyak_hisab_kitab_entries_v1047` (deduplicated by entry_id so Anand/Shankar/all 9 custodians
+    //     stay at ₹0.00 variance across ALL 4 Portal Cash surfaces & Hisab Kitab Sheet!)
+    const seenCustEntryIds = new Set();
     try {
       const custRes = await pool.query(`
         SELECT
+          entry_id,
           UPPER(TRIM(COALESCE(NULLIF(custodian_key, ''), custodian_id, ''))) AS ck,
           UPPER(TRIM(COALESCE(NULLIF(entry_kind, ''), direction, ''))) AS ek,
           COALESCE(amount_rs, 0)::numeric AS amt
         FROM samyak_v1215_custodian_hisab_ledger
         WHERE created_at > $1::timestamptz
           AND COALESCE(amount_rs, 0) > 0
+          AND COALESCE(UPPER(review_status), '') NOT IN ('VOID','VOIDED','VOID_DUPLICATE_RETRY','QUARANTINED_DUPLICATE','REJECTED')
           AND COALESCE(remarks, purpose, '') !~* '(sanity|probe|dry\\s*run|gate145)'
       `, [BASELINE_CUTOFF_ISO_V12132]).catch(() => ({ rows: [] }));
 
       for (const row of (custRes.rows || [])) {
+        const eid = cleanStr(row.entry_id);
+        if (eid) seenCustEntryIds.add(eid);
         const ck = cleanStr(row.ck).toUpperCase();
         const c = custMap.get(ck);
         if (!c) continue;
@@ -568,6 +579,37 @@ async function computeCanonicalCashSsotV12132(pool, opts = {}) {
           c.postCutoffEntriesCount++;
         } else if (ek.includes('DEBIT')) {
           c.postCutoffDebitsRs = round2(c.postCutoffDebitsRs + amt);
+          c.postCutoffEntriesCount++;
+        }
+      }
+
+      const hk1047Res = await pool.query(`
+        SELECT
+          entry_id,
+          UPPER(TRIM(COALESCE(custodian, ''))) AS ck,
+          COALESCE(amount_received_rs, 0)::numeric AS recd,
+          COALESCE(amount_spent_rs, 0)::numeric AS spent
+        FROM samyak_hisab_kitab_entries_v1047
+        WHERE created_at > $1::timestamptz
+          AND COALESCE(UPPER(checked_status), '') NOT IN ('VOID','VOIDED','VOID_DUPLICATE_RETRY','QUARANTINED_DUPLICATE','REJECTED')
+          AND COALESCE(narration, '') !~* '(sanity|probe|dry\\s*run|gate145)'
+      `, [BASELINE_CUTOFF_ISO_V12132]).catch(() => ({ rows: [] }));
+
+      for (const row of (hk1047Res.rows || [])) {
+        const eid = cleanStr(row.entry_id);
+        if (eid && seenCustEntryIds.has(eid)) continue;
+        if (eid) seenCustEntryIds.add(eid);
+        const ck = cleanStr(row.ck).toUpperCase();
+        const c = custMap.get(ck);
+        if (!c) continue;
+        const recd = round2(row.recd);
+        const spent = round2(row.spent);
+        if (recd > 0) {
+          c.postCutoffCreditsRs = round2(c.postCutoffCreditsRs + recd);
+          c.postCutoffEntriesCount++;
+        }
+        if (spent > 0) {
+          c.postCutoffDebitsRs = round2(c.postCutoffDebitsRs + spent);
           c.postCutoffEntriesCount++;
         }
       }
@@ -693,6 +735,7 @@ function mountSamyakV12132CashSsotAndFormsRoutes(app, deps = {}) {
     '/api/v79/branch-cash/workspace',
     '/api/v12116/forms/custodian-balances',
     '/api/v1215/hisab-kitab/passbook',
+    '/api/v1047/hisab-kitab/custodian-ledger-30d',
     '/api/v70/hisab',
     '/api/v1052/counselor/my-today'
   ]);
@@ -700,6 +743,7 @@ function mountSamyakV12132CashSsotAndFormsRoutes(app, deps = {}) {
     '/api/v735/forms/submit',
     '/api/v79/branch-cash/submit-smart',
     '/api/v79/branch-cash/stamp-zero',
+    '/api/v1047/hisab-kitab/submit-entry',
     '/api/v12116/forms/cash-to-ho',
     '/api/v12116/forms/custodian-debit',
     '/api/v12116/forms/counselor-cash-expense',
@@ -844,7 +888,7 @@ function mountSamyakV12132CashSsotAndFormsRoutes(app, deps = {}) {
               if (unifiedCustList.length > 0) {
                 body.custodians = unifiedCustList;
               }
-              body.totalCustodianCashInHandRs = ssot.custodianSummary.totalLiveCashInHandRs;
+              body.totalCustodianCashInHandRs = ssot.custodianSummary.exactTotalRs;
             }
 
             // 3. Custodian Passbook (`/api/v1215/hisab-kitab/passbook`)
@@ -873,7 +917,7 @@ function mountSamyakV12132CashSsotAndFormsRoutes(app, deps = {}) {
                 flaggedMismatchCount: 0,
                 entriesCount: c.postCutoffEntriesCount
               }));
-              body.totalCustodianCashInHandRs = ssot.custodianSummary.totalLiveCashInHandRs;
+              body.totalCustodianCashInHandRs = ssot.custodianSummary.exactTotalRs;
               body.branchCashBalanceRs = ssot.branchSummary.totalLiveCashInHandRs;
             }
 
@@ -892,6 +936,21 @@ function mountSamyakV12132CashSsotAndFormsRoutes(app, deps = {}) {
               }
               body.totalCustodianBalanceRs = ssot.custodianSummary.exactTotalRs;
               body.branchCashTotalRs = ssot.branchSummary.totalLiveCashInHandRs;
+            }
+
+            // 4b. Locked Hisab Kitab 30-Day Custodian Ledger (`/api/v1047/hisab-kitab/custodian-ledger-30d`)
+            if (p === '/api/v1047/hisab-kitab/custodian-ledger-30d' && body.custodianBalancesRs && typeof body.custodianBalancesRs === 'object') {
+              const nextMap = {};
+              for (const c of ssot.custodians) {
+                if (Object.prototype.hasOwnProperty.call(body.custodianBalancesRs, c.name) || Object.keys(body.custodianBalancesRs).length > 1) {
+                  nextMap[c.name] = c.liveCashInHandRs;
+                }
+              }
+              if (Object.prototype.hasOwnProperty.call(body.custodianBalancesRs, 'Ranjeet')) {
+                nextMap.Ranjeet = 0;
+              }
+              body.custodianBalancesRs = nextMap;
+              body.totalCustodianCashInHandRs = ssot.custodianSummary.exactTotalRs;
             }
 
             // 5. My Today / Counselor Branch Cash card (`/api/v1052/counselor/my-today`)

@@ -88,7 +88,8 @@ WITH canon_receipts_base AS (
     AND COALESCE(receipt_no, '') !~* '^(FEE-|SH1046-|SH1047-|PGADM-)'
     AND COALESCE(payload_json->>'voided', 'false') <> 'true'
     AND COALESCE(payload_json->>'isVoided', 'false') <> 'true'
-    AND LOWER(COALESCE(payload_json->>'status', '')) NOT IN ('voided', 'cancelled', 'reversed')
+    AND LOWER(COALESCE(payload_json->>'status', '')) NOT IN ('voided', 'cancelled', 'reversed', 'void_duplicate_retry', 'quarantined_duplicate')
+    AND COALESCE(UPPER(audit_status), '') NOT IN ('VOID', 'VOIDED', 'VOID_DUPLICATE', 'VOID_DUPLICATE_RETRY', 'QUARANTINED_DUPLICATE', 'DUPLICATE', 'CANCELLED', 'REJECTED')
     AND COALESCE(amount, 0) > 0
 ),
 canon_receipts_dedup AS (
@@ -490,7 +491,7 @@ async function reconcileAndWriteThroughStudentFeeV12119(pool, opts = {}) {
               SET gross_booked_fee = $2,
                   discount_amount = $3,
                   total_paid = $4,
-                  last_payment_date = CURRENT_DATE,
+                  last_payment_date = (NOW() AT TIME ZONE 'Asia/Kolkata')::date,
                   updated_at = NOW()
             WHERE enrollment_id = $1`,
           [canonicalEid, nextGross, nextDiscount, nextPaid]
@@ -501,12 +502,12 @@ async function reconcileAndWriteThroughStudentFeeV12119(pool, opts = {}) {
              (enrollment_id, branch_code, ownership_group, student_name, mobile_raw, email, course_name,
               counselor_name, faculty_name, gross_booked_fee, discount_amount, total_paid,
               admission_date, last_payment_date, status, source_tab, created_at, updated_at)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13::date,CURRENT_DATE,'ACTIVE',$14,NOW(),NOW())
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13::date,(NOW() AT TIME ZONE 'Asia/Kolkata')::date,'ACTIVE',$14,NOW(),NOW())
            ON CONFLICT (enrollment_id) DO UPDATE SET
              gross_booked_fee = EXCLUDED.gross_booked_fee,
              discount_amount = EXCLUDED.discount_amount,
              total_paid = GREATEST(COALESCE(admissions.total_paid, 0), EXCLUDED.total_paid),
-             last_payment_date = CURRENT_DATE,
+             last_payment_date = (NOW() AT TIME ZONE 'Asia/Kolkata')::date,
              updated_at = NOW()`,
           [
             canonicalEid,
@@ -534,7 +535,7 @@ async function reconcileAndWriteThroughStudentFeeV12119(pool, opts = {}) {
         await client.query(
           `UPDATE admissions
               SET total_paid = $2,
-                  last_payment_date = CURRENT_DATE,
+                  last_payment_date = (NOW() AT TIME ZONE 'Asia/Kolkata')::date,
                   updated_at = NOW()
             WHERE enrollment_id = $1`,
           [canonicalEid, nextPaid]
@@ -1008,6 +1009,11 @@ function mountV12119CanonicalStudentFeeLedgerRoutes(app, deps = {}) {
   // Release-blocking single-student fee parity health endpoint (CMD / Admin / Sanity Probe)
   // v12.1.23 (Gate 138E): 15s warm TTL cache (bypassed via ?fresh=1) prevents cold/load PG thrash
   let _parityCacheV12123 = { ts: 0, report: null };
+  try {
+    require('./samyak_v12136_global_truth_lock_engine').registerEpochCacheV12136('v12119_studentFeeParityCache', () => {
+      _parityCacheV12123 = { ts: 0, report: null };
+    }, ['GLOBAL', 'ADMISSIONS', 'FEES_DUES']);
+  } catch (_eReg19) {}
   app.get('/api/health/student-fee-parity', async (req, res) => {
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
     const syncKey = cleanStr(req.headers['x-samyak-sync-key'] || req.query.syncKey || '');

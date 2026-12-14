@@ -356,6 +356,27 @@ function createAuthAndCacheIsolationMiddlewareV12133() {
       res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
     }
 
+    // v12.1.36: Cryptographically propagate verified `samyak_sid` HttpOnly cookie email onto
+    // `req.samyakVerifiedEmail` and `req.headers['x-samyak-user']` (ONLY if valid & non-revoked,
+    // ZERO default fallback when unauthenticated!) so cookie-authenticated API calls work uniformly
+    // across all legacy engines (`v700/hisab`, `v12116/custodian-balances`, `health/student-fee-parity`).
+    if (p.startsWith('/api/') && !p.startsWith('/api/auth/logout')) {
+      try {
+        const rawTok = extractRawSessionTokenV12133(req);
+        if (rawTok && !REVOKED_TOKENS_V12133.has(rawTok) && !REVOKED_TOKENS_V12133.has(hashSessionTokenV12133(rawTok))) {
+          const verifiedEm = verifyStatelessCookieTokenV12133(rawTok);
+          if (verifiedEm) {
+            req.samyakVerifiedEmail = verifiedEm;
+            if (!cleanStr(req.headers['x-samyak-real-user'])) req.headers['x-samyak-real-user'] = verifiedEm;
+            if (!cleanStr(req.headers['x-samyak-user'])) req.headers['x-samyak-user'] = verifiedEm;
+            if (!cleanStr(req.headers['x-samyak-user-email'])) req.headers['x-samyak-user-email'] = verifiedEm;
+            if (!cleanStr(req.headers['x-samyak-real-email'])) req.headers['x-samyak-real-email'] = verifiedEm;
+            if (!cleanStr(req.headers['x-samyak-auth-email'])) req.headers['x-samyak-auth-email'] = verifiedEm;
+          }
+        }
+      } catch (_eCookieProp) {}
+    }
+
     const isRootOrAuthOrApi = (
       p === '/' ||
       p === '/index.html' ||
@@ -734,15 +755,17 @@ async function runAdvisoryLockedExpenseOutboxReconcilerV12133(pool, deps = {}, o
       }
     }
 
-    // 2. Query last-7-day Portal expenses (plus EXP-557012-497 / requested formId)
-    const cutoff7d = new Date(Date.now() + 19800000 - 7 * 86400000).toISOString().slice(0, 10);
-    const params = onlyFormId ? [onlyFormId] : [cutoff7d];
+    // 2. Query last-30-day Portal expenses & settlements (excluding Sheet-reimported echo IDs & quarantined duplicates)
+    const cutoff30d = new Date(Date.now() + 19800000 - 30 * 86400000).toISOString().slice(0, 10);
+    const params = onlyFormId ? [onlyFormId] : [cutoff30d];
     const sqlWhere = onlyFormId
       ? `UPPER(TRIM(s.form_id)) = UPPER(TRIM($1))`
       : `(UPPER(TRIM(s.form_id)) = 'EXP-557012-497'
           OR (COALESCE(s.submitted_date, '') >= $1
-              AND UPPER(COALESCE(s.form_type, '')) IN ('CENTER_EXPENSE', 'EXPENSE')
-              AND UPPER(TRIM(s.form_id)) !~ '^(SH1046-|EXP-[0-9]{2,5}$|EXP-2026-[0-9]+$)'
+              AND UPPER(COALESCE(s.form_type, '')) IN ('CENTER_EXPENSE', 'EXPENSE', 'CASH_SETTLEMENT')
+              AND UPPER(TRIM(s.form_id)) !~ '^(SH1046-|EXP-[0-9]{2,5}$|EXP-2026-[0-9]+$|NEW-[0-9]{2,5}$|DUE-[0-9]{2,5}$|ADM-)'
+              AND COALESCE(UPPER(s.settlement_status), '') NOT IN ('VOID','VOIDED','VOID_DUPLICATE','VOID_DUPLICATE_RETRY','QUARANTINED_DUPLICATE','DUPLICATE','CANCELLED')
+              AND COALESCE(UPPER(s.sheet_sync_status), '') NOT IN ('VOID_DUPLICATE','VOID_DUPLICATE_RETRY','QUARANTINED_DUPLICATE')
               AND UPPER(TRIM(s.form_id)) NOT IN ('EXP-5052','EXP-5098','EXP-5099','EXP-2026-5052','EXP-2026-5098','EXP-2026-5099')))`;
 
     const qExp = await pool.query(
