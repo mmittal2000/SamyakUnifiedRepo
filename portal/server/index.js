@@ -250,7 +250,7 @@ app.use(samyakV1138ZeroTrustDr.createOriginLockMiddlewareV1138({ getRule: samyak
 app.use(cors({
   origin: function (origin, cb) {
     if (!origin) return cb(null, true);
-    if (/^https:\/\/([a-z0-9-]+\.)?samyakinfotech\.com$/i.test(origin) || /^https:\/\/[a-z0-9-]+\.run\.app$/i.test(origin) || /^http:\/\/(localhost|127\.0\.0\.1|samyak-local\.test)(:\d+)?$/i.test(origin)) {
+    if (/^https:\/\/([a-z0-9-]+\.)?samyakinfotech\.com$/i.test(origin) || /^https:\/\/([a-z0-9-]+\.)+run\.app$/i.test(origin) || /^http:\/\/(localhost|127\.0\.0\.1|samyak-local\.test)(:\d+)?$/i.test(origin)) {
       return cb(null, true);
     }
     return cb(new Error('Cross-Origin Request Blocked by Samyak Fortress Policy'));

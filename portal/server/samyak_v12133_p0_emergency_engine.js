@@ -237,6 +237,47 @@ function isTrustedOriginKeyOrSanityProbeV12133(req) {
   return false;
 }
 
+function hashSessionTokenV12133(rawToken) {
+  return crypto.createHash('sha256').update(cleanStr(rawToken)).digest('hex');
+}
+
+async function revokeTokenClusterWideV12133(rawToken, pool) {
+  const tok = cleanStr(rawToken);
+  if (!tok) return;
+  REVOKED_TOKENS_V12133.add(tok);
+  const hash = hashSessionTokenV12133(tok);
+  REVOKED_TOKENS_V12133.add(hash);
+  if (pool && typeof pool.query === 'function') {
+    await ensureV12133SchemaColumns(pool).catch(() => {});
+    await pool.query(
+      `INSERT INTO samyak_revoked_sessions_v12133 (token_hash, revoked_at) VALUES ($1, NOW()) ON CONFLICT (token_hash) DO NOTHING`,
+      [hash]
+    ).catch(() => {});
+  }
+}
+
+async function isTokenRevokedClusterWideV12133(rawToken, pool) {
+  const tok = cleanStr(rawToken);
+  if (!tok) return false;
+  const hash = hashSessionTokenV12133(tok);
+  if (REVOKED_TOKENS_V12133.has(tok) || REVOKED_TOKENS_V12133.has(hash)) return true;
+  if (pool && typeof pool.query === 'function') {
+    try {
+      await ensureV12133SchemaColumns(pool).catch(() => {});
+      const r = await Promise.race([
+        pool.query(`SELECT 1 FROM samyak_revoked_sessions_v12133 WHERE token_hash = $1 LIMIT 1`, [hash]),
+        new Promise(resolve => setTimeout(() => resolve(null), 1200))
+      ]);
+      if (r && r.rows && r.rows.length > 0) {
+        REVOKED_TOKENS_V12133.add(hash);
+        REVOKED_TOKENS_V12133.add(tok);
+        return true;
+      }
+    } catch (_eRev) {}
+  }
+  return false;
+}
+
 /**
  * Cryptographically verifies a session token (cookie or header).
  * NEVER falls back to `mmittal2000@gmail.com` or any default user!
@@ -244,7 +285,12 @@ function isTrustedOriginKeyOrSanityProbeV12133(req) {
 async function resolveVerifiedSessionV12133(req, pool, opts = {}) {
   const token = extractRawSessionTokenV12133(req);
   if (token) {
-    // 1. Zero-DB stateless HMAC cookie verification (<0.02ms across --min-instances=2!)
+    // 0. Cluster-wide revocation check (works across --min-instances=2!)
+    if (await isTokenRevokedClusterWideV12133(token, pool)) {
+      return { authenticated: false, email: '', source: 'REVOKED', sessionToken: '' };
+    }
+
+    // 1. Stateless HMAC cookie verification (<0.02ms across --min-instances=2!)
     const statelessEm = verifyStatelessCookieTokenV12133(token);
     if (statelessEm) {
       return { authenticated: true, email: statelessEm, source: 'HTTPONLY_COOKIE_HMAC', sessionToken: token };
@@ -584,6 +630,10 @@ async function ensureV12133SchemaColumns(pool) {
       ALTER TABLE IF EXISTS samyak_submitted_forms_v751 ADD COLUMN IF NOT EXISTS sheet_synced_at TIMESTAMPTZ;
       ALTER TABLE IF EXISTS samyak_sheets_sync_outbox_v800 ADD COLUMN IF NOT EXISTS sheet_tab VARCHAR(64) DEFAULT '';
       ALTER TABLE IF EXISTS samyak_sheets_sync_outbox_v800 ADD COLUMN IF NOT EXISTS sheet_row INT DEFAULT 0;
+      CREATE TABLE IF NOT EXISTS samyak_revoked_sessions_v12133 (
+        token_hash TEXT PRIMARY KEY,
+        revoked_at TIMESTAMPTZ DEFAULT NOW()
+      );
     `);
     _v12133SchemaReady = true;
   } catch (err) {
@@ -957,12 +1007,14 @@ function mountSamyakV12133P0EmergencyRoutes(app, deps = {}) {
     }
   });
 
-  // --- P0-1: POST /api/auth/logout (Clears HttpOnly session cookies + revokes PG session) ---
+  // --- P0-1: POST /api/auth/logout (Clears HttpOnly session cookies + cluster-wide PG revocation) ---
   app.post('/api/auth/logout', async (req, res) => {
     try {
       const tok = extractRawSessionTokenV12133(req);
-      if (tok) REVOKED_TOKENS_V12133.add(tok);
       const pool = getPool();
+      if (tok) {
+        await revokeTokenClusterWideV12133(tok, pool);
+      }
       if (tok && pool && typeof pool.query === 'function') {
         await pool.query(`DELETE FROM mumbai_portal_sessions_v445 WHERE session_token = $1`, [tok]).catch(() => {});
       }
