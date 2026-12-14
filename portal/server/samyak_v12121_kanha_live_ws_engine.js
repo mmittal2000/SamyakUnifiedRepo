@@ -208,7 +208,13 @@ const KANHA_COURSE_CATALOG_V12127 = (() => {
       code: cleanStr(c.code || c.id || ''),
       name: cleanStr(c.name || c.title || c.courseName || ''),
       low: cleanStr(c.name || c.title || c.courseName || '').toLowerCase(),
-      category: cleanStr(c.category || c.domain || '')
+      category: cleanStr(c.category || c.domain || ''),
+      duration: cleanStr(c.duration || ''),
+      metroRs: Number(c.metro || c.officialSheetMaxMetroRs || 0),
+      nonMetroRs: Number(c.nonMetro || c.officialSheetMaxNonMetroRs || 0),
+      cert: cleanStr(c.cert || ''),
+      teachingModes: cleanStr(c.teachingModes || ''),
+      isArchived: Boolean(c.isArchived)
     })).filter(c => c.name);
   } catch (_e) { return []; }
 })();
@@ -220,12 +226,76 @@ const KANHA_BRANCH_CATALOG_V12127 = (() => {
   } catch (_e) { return []; }
 })();
 
+function normalizeKanhaQueryV12138g(rawText) {
+  let out = cleanStr(rawText);
+  if (!out) return '';
+  const pairs = [
+    [/(?:फ्रेंचाइजी|फ्रैंचाइजी|फ्रेंचाइज़ी|फ्रैंचाइज़ी|फ्रेंचाइज)/gu, ' franchise '],
+    [/(?:लीड्स|लीड|इन्क्वायरी|इंक्वायरी)/gu, ' leads '],
+    [/(?:कहां पर है|कहाँ पर है|कहां है|कहाँ है|किधर है|कहा है)/gu, ' kahan hai open show '],
+    [/(?:खोलो|खोलिए|खोलें|दिखाओ|दिखाइए|दिखाएं|ले चलो|बताओ|बताइए)/gu, ' open show '],
+    [/(?:डिजिटल मार्केटिंग)/gu, ' digital marketing '],
+    [/(?:डेटा साइंस|डाटा साइंस)/gu, ' data science '],
+    [/(?:डेटा एनालिटिक्स|डाटा एनालिटिक्स)/gu, ' data analytics '],
+    [/(?:फुल स्टैक)/gu, ' full stack '],
+    [/(?:टैली प्राइम|टैली)/gu, ' tally '],
+    [/(?:पायथन|पाइथन)/gu, ' python '],
+    [/(?:कोर्सेस|कोर्स)/gu, ' course '],
+    [/(?:फीस|फी|फिस|शुल्क)/gu, ' fee '],
+    [/(?:ड्यूरेशन|अवधि|कितने महीने|कितने समय)/gu, ' duration '],
+    [/(?:पेंडिंग)/gu, ' pending '],
+    [/(?:अप्रूवल्स|अप्रूवल|मंजूरी)/gu, ' approval '],
+    [/(?:स्टूडेंट्स|स्टूडेंट|छात्र)/gu, ' students '],
+    [/(?:एडमिशन|दाखिला)/gu, ' admission '],
+    [/(?:ब्रांड[\s-]*ओन्ड)/gu, ' brand-owned '],
+    [/(?:कलेक्शन|वसूली)/gu, ' collection '],
+    [/(?:आज का|आज की|आज)/gu, ' aaj today '],
+    [/(?:टास्क्स|टास्क|काम)/gu, ' tasks '],
+    [/(?:सर्टिफिकेट|डिप्लोमा)/gu, ' certificate '],
+    [/(?:हिसाब|खर्चा|एक्सपेंस|कैश)/gu, ' hisab expense cash '],
+    [/(?:अटेंडेंस|पंच|छुट्टी)/gu, ' attendance punch leave '],
+    [/(?:रॉयल्टी)/gu, ' royalty '],
+    [/(?:सपोर्ट|टिकट)/gu, ' ticket support ']
+  ];
+  for (const [re, rep] of pairs) {
+    out = out.replace(re, rep);
+  }
+  return out.replace(/\s+/g, ' ').trim();
+}
+
 function stripLeadRadheV12127(text) {
   return String(text || '').replace(/^\s*Radhe\s+Radhe[,!.\s🙏-]*/i, '').trim();
 }
 
+function formatCourseCatalogHitV12138g(queryLabel, catHit) {
+  const nonMetro = catHit && catHit.nonMetroRs ? catHit.nonMetroRs : 0;
+  const metro = catHit && catHit.metroRs ? catHit.metroRs : 0;
+  const dur = (catHit && catHit.duration) || '';
+  return {
+    query: queryLabel,
+    matchedCourseName: catHit ? catHit.name : queryLabel,
+    code: (catHit && catHit.code) || '',
+    duration: dur,
+    nonMetroRs: nonMetro,
+    metroRs: metro,
+    cert: (catHit && catHit.cert) || '',
+    teachingModes: (catHit && catHit.teachingModes) || '',
+    catalogSize: KANHA_COURSE_CATALOG_V12127.length
+  };
+}
+
+function pickBestCourseHitV12138g(searchLow) {
+  const active = KANHA_COURSE_CATALOG_V12127.filter(c => !c.isArchived && c.low.includes(searchLow));
+  const poolList = active.length ? active : KANHA_COURSE_CATALOG_V12127.filter(c => c.low.includes(searchLow));
+  if (!poolList.length) return null;
+  // Prefer flagship tracks with both fee & duration populated (e.g. SMYK-073 for Digital Marketing)
+  const priced = poolList.filter(c => (c.nonMetroRs > 0 || c.metroRs > 0) && c.duration);
+  if (priced.length) return priced[0];
+  return poolList[0];
+}
+
 function extractExactCourseQueryV12127(rawText) {
-  const q = cleanStr(rawText);
+  const q = normalizeKanhaQueryV12138g(rawText);
   if (!q) return null;
   const low = q.toLowerCase();
   // Explicit common multi-word course patterns checked longest-first so "Digital Marketing course" NEVER misfires to "Tally"!
@@ -242,8 +312,8 @@ function extractExactCourseQueryV12127(rawText) {
   for (const pc of PRIORITY_COURSES) {
     const escRe = pc.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+');
     if (new RegExp(`(^|[^a-z0-9])${escRe}([^a-z0-9]|$)`, 'i').test(q)) {
-      const catHit = KANHA_COURSE_CATALOG_V12127.find(c => c.low.includes(pc.toLowerCase()));
-      return { query: pc, matchedCourseName: catHit ? catHit.name : pc, catalogSize: KANHA_COURSE_CATALOG_V12127.length };
+      const catHit = pickBestCourseHitV12138g(pc.toLowerCase());
+      return formatCourseCatalogHitV12138g(pc, catHit);
     }
   }
   // Dynamic match against all 399 Official Courses when user mentions "course", "fees", "syllabus", "brochure", or "diploma"
@@ -251,7 +321,7 @@ function extractExactCourseQueryV12127(rawText) {
     !/\b(course|courses|syllabus|brochure|diploma)\b/i.test(low);
   if (!isNavNonCourse && /\b(course|fees?|syllabus|brochure|diploma|training|classes?|khol[a-z]*|dikha[a-z]*|open|show|search)\b/i.test(low)) {
     const cleanedSubject = low
-      .replace(/\b(please|plz|mujhe|show|open|search|find|tell|about|kholo|khol|dikhao|dikha|batao|bata|course|courses|fees?|fee|structure|syllabus|brochure|pdf|details?|ka|ki|ke|mein|me|for|of|the|a|an|my|mera|meri|aaj|today|pending|list|status|report|all|tasks?|leads?|students?)\b/g, ' ')
+      .replace(/\b(please|plz|mujhe|show|open|search|find|tell|about|kholo|khol|dikhao|dikha|batao|bata|course|courses|fees?|fee|structure|syllabus|brochure|pdf|details?|duration|aur|kitna|kitni|kya|hai|ka|ki|ke|mein|me|for|of|the|a|an|my|mera|meri|aaj|today|pending|list|status|report|all|tasks?|leads?|students?)\b/g, ' ')
       .replace(/\s+/g, ' ')
       .trim();
     if (cleanedSubject.length >= 3) {
@@ -268,7 +338,7 @@ function extractExactCourseQueryV12127(rawText) {
       }
       if (best && bestScore >= 10) {
         const displayQ = cleanedSubject.replace(/\b\w/g, ch => ch.toUpperCase());
-        return { query: displayQ, matchedCourseName: best.name, catalogSize: KANHA_COURSE_CATALOG_V12127.length };
+        return formatCourseCatalogHitV12138g(displayQ, best);
       }
     }
   }
@@ -279,7 +349,7 @@ function extractExactCourseQueryV12127(rawText) {
 // 3. ULTRA-FAST (<5ms) DIRECT PORTAL ACTION CLASSIFIER (ZERO 2-QUESTION QUIZZES)
 // ----------------------------------------------------------------------------
 function classifyDirectPortalActionV12121(rawText, flags) {
-  const q = cleanStr(rawText);
+  const q = normalizeKanhaQueryV12138g(rawText);
   if (!q) return null;
   const low = q.toLowerCase();
   const eidMatch = q.match(/\b(\d{4}\s*-\s*\d{4,6})\b/);
@@ -392,16 +462,31 @@ function classifyDirectPortalActionV12121(rawText, flags) {
   // 2. Direct `open_course` intents grounded in all 399 Official Courses (extract exact entity BEFORE navigating!)
   const exactCourse = extractExactCourseQueryV12127(q);
   if (exactCourse && !enrolmentId) {
+    const feeParts = [];
+    if (exactCourse.nonMetroRs > 0) feeParts.push(`₹${Number(exactCourse.nonMetroRs).toLocaleString('en-IN')} Non-Metro`);
+    if (exactCourse.metroRs > 0) feeParts.push(`₹${Number(exactCourse.metroRs).toLocaleString('en-IN')} Metro`);
+    const feeStr = feeParts.length ? `official fee ${feeParts.join(' / ')}` : 'official fee catalog ke mutabik hai';
+    const durStr = exactCourse.duration ? `duration ${exactCourse.duration}` : 'standard batch duration';
+    const replyMsg = `${exactCourse.matchedCourseName}${exactCourse.code ? ` (${exactCourse.code})` : ''} ki ${durStr} hai aur ${feeStr}${exactCourse.cert ? ` (${exactCourse.cert})` : ''}. Courses & Fees catalog mein "${exactCourse.query}" filter khol diya hai!`;
     return {
       tool: 'open_course',
-      args: { query: exactCourse.query, matchedCourseName: exactCourse.matchedCourseName, domain: 'ALL' },
+      args: {
+        query: exactCourse.query,
+        search: exactCourse.query,
+        matchedCourseName: exactCourse.matchedCourseName,
+        code: exactCourse.code,
+        duration: exactCourse.duration,
+        nonMetroRs: exactCourse.nonMetroRs,
+        metroRs: exactCourse.metroRs,
+        domain: 'ALL'
+      },
       intent: 'DIRECT_OPEN_COURSE',
-      reply: `Courses & Fees catalog mein "${exactCourse.query}" (${exactCourse.matchedCourseName}) filter karke khol diya hai!`
+      reply: replyMsg
     };
   }
 
   // 3. Direct `navigate_tab` intents
-  if (/\b(leads?|pipeline|hot\s*queue|follow[\s-]*ups?)\b/i.test(low) && /\b(khol[a-z]*|dikha[a-z]*|open|show|go\s*to|le\s*chal[a-z]*|tab|page)\b/i.test(low)) {
+  if (!/\bfranchise\b/i.test(low) && /\b(leads?|pipeline|hot\s*queue|follow[\s-]*ups?)\b/i.test(low) && /\b(khol[a-z]*|dikha[a-z]*|open|show|go\s*to|le\s*chal[a-z]*|tab|page)\b/i.test(low)) {
     return {
       tool: 'navigate_tab',
       args: { tab: 'LEADS', subTab: 'QUEUE', label: 'Leads Pipeline' },
@@ -417,13 +502,12 @@ function classifyDirectPortalActionV12121(rawText, flags) {
       reply: 'Certificates Command Center khol diya hai!'
     };
   }
-  if (/\b(franchise|b2b\s*leads?|royalty)\b/i.test(low) && /\b(khol[a-z]*|dikha[a-z]*|open|show|go\s*to|le\s*chal[a-z]*|tab|calculator)\b/i.test(low)) {
-    const sub = /royalty/i.test(low) ? 'ROYALTY_CALC' : 'FRANCHISE_LEADS_CRM';
+  if (/\bfranchise\b/i.test(low) && /\broyalty\b/i.test(low) && /\b(khol[a-z]*|dikha[a-z]*|open|show|go\s*to|le\s*chal[a-z]*|tab|calculator)\b/i.test(low)) {
     return {
       tool: 'navigate_tab',
-      args: { tab: 'FRANCHISE', subTab: sub, label: sub === 'ROYALTY_CALC' ? 'Franchise Royalty Calculator' : 'Franchise Workspace' },
+      args: { tab: 'FRANCHISE', subTab: 'ROYALTY_CALC', label: 'Franchise Royalty Calculator' },
       intent: 'DIRECT_NAVIGATE_TAB',
-      reply: sub === 'ROYALTY_CALC' ? 'Franchise Monthly Royalty Calculator (11% + 18% GST + ₹354 SIM) khol diya hai!' : 'Franchise workspace khol diya hai!'
+      reply: 'Franchise Monthly Royalty Calculator (11% + 18% GST + ₹354 SIM) khol diya hai!'
     };
   }
   if (/\b(student\s*360|students?\s*tab|admissions?\s*&?\s*batches|students?\s*list)\b/i.test(low) && /\b(khol[a-z]*|dikha[a-z]*|open|show|go\s*to|le\s*chal[a-z]*|tab|page)\b/i.test(low)) {
@@ -1121,12 +1205,16 @@ function mountV12121KanhaLiveStatusRoutes(app) {
 module.exports = {
   DEFAULT_LIVE_MODELS_V12121,
   KANHA_LIVE_TOOL_DECLARATIONS_V12121,
+  KANHA_COURSE_CATALOG_V12127,
+  normalizeKanhaQueryV12138g,
+  extractExactCourseQueryV12127,
   redactCmdSalaryRoiNetWorthV12121,
   applyFullKanhaPrivacyFirewallV12121,
   sanitizeKanhaPayloadV12121,
   classifyDirectPortalActionV12121,
   executeScopedKpiToolV12121,
   buildKanhaLiveSystemInstructionV12121,
+  buildLiveBrainContextV12137,
   attachKanhaLiveWebSocketV12121,
   mountV12121KanhaLiveStatusRoutes
 };

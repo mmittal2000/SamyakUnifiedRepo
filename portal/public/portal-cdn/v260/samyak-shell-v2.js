@@ -13,7 +13,7 @@
   window.__SMYK_SHELL_V2_BOOTED__ = true;
   window.__SMYK_SHELL_V2_ACTIVE = true;
 
-  var VER = '12138f';
+  var VER = '12138g';
   var IS_SAFARI = typeof navigator !== 'undefined' && /^((?!chrome|android).)*safari/i.test(navigator.userAgent || '');
   var ALPHA_EXT = IS_SAFARI ? '.mov' : '.webm';
   var CLIPS = {
@@ -39,6 +39,11 @@
   var flutePlaying = false;
   var micOn = false;
   var voiceEnabled = false;
+  var ttsPlaying = false;
+  var lastTtsEndedAt = 0;
+  var lastSpokenTextNorm = '';
+  var spokenMessageIds = typeof Set !== 'undefined' ? new Set() : null;
+  var micResumeTimer = 0;
   var recInstance = null;
   var mediaRec = null;
   var mediaStream = null;
@@ -53,6 +58,7 @@
   var idleCycleIdx = 0;
   var swapGen = 0;
   var activeBufIdx = 0;
+  var heroBufIdx = 0;
   var momentTimer = 0;
   var relaxTimer = 0;
   var relaxSecLeft = 120;
@@ -120,6 +126,7 @@
 
   function stopMicV2() {
     micOn = false;
+    clearTimeout(micResumeTimer);
     if (recInstance) {
       try { recInstance.onresult = null; recInstance.onend = null; recInstance.stop(); } catch (_eR) {}
       recInstance = null;
@@ -138,6 +145,8 @@
   function stopAllKanhaAudio(opts) {
     opts = opts || {};
     audioGen += 1;
+    ttsPlaying = false;
+    clearTimeout(micResumeTimer);
     if (activeAudioEl) {
       try { activeAudioEl.pause(); activeAudioEl.src = ''; } catch (_eA) {}
       activeAudioEl = null;
@@ -168,11 +177,38 @@
     return t.replace(/^\s*(?:🦚\s*)?(?:radhe[\s-]*radhe|jai\s*shri\s*krishna|jai\s*kanha)[!.,:\s—-]*/i, '').trim() || t;
   }
 
-  async function speakKanhaClickOnlyV2(rawText) {
-    var text = stripNonFirstTurnRadhe(rawText, turnCount <= 1);
+  async function speakKanhaClickOnlyV2(rawText, opts) {
+    opts = opts || {};
+    if (!opts.fromUserTurn) return false;
+    var text = stripNonFirstTurnRadhe(rawText, false);
     if (!text) return false;
+    var normText = text.toLowerCase().replace(/[^a-z0-9\u0900-\u097f]+/g, ' ').trim();
+    var msgKey = String(opts.msgId || '') + '|' + normText.slice(0, 96);
+    if (spokenMessageIds && spokenMessageIds.has(msgKey)) return false;
+    if (spokenMessageIds) spokenMessageIds.add(msgKey);
+
     var gen = stopAllKanhaAudio({ keepMic: micOn });
+    ttsPlaying = true;
+    lastSpokenTextNorm = normText;
+    // Pause Web Speech dictation cleanly while audio plays so speakers NEVER self-transcribe
+    if (recInstance) {
+      try { recInstance.abort(); } catch (_eAbrt) {}
+    }
     playStageClipV2('namaste', { state: 'speaking' });
+    var finishTts = function () {
+      if (activeAudioEl) activeAudioEl = null;
+      ttsPlaying = false;
+      lastTtsEndedAt = Date.now();
+      setStageMoodStateV2(micOn ? 'listening' : 'idle');
+      if (micOn && drawerOpen && recInstance) {
+        clearTimeout(micResumeTimer);
+        micResumeTimer = setTimeout(function () {
+          if (micOn && drawerOpen && !ttsPlaying && recInstance) {
+            try { recInstance.start(); } catch (_eRes) {}
+          }
+        }, 900);
+      }
+    };
     try {
       var res = await window.fetch('/api/v12115/companion/speak?format=json', {
         method: 'POST',
@@ -180,28 +216,20 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ text: text.slice(0, 420), companion: 'kanha', lang: 'hi-IN' })
       });
-      if (gen !== audioGen) return false;
+      if (gen !== audioGen) { ttsPlaying = false; return false; }
       var data = await res.json().catch(function () { return null; });
       if (gen !== audioGen || !data || !data.audioBase64) {
-        setStageMoodStateV2(micOn ? 'listening' : 'idle');
+        finishTts();
         return false;
       }
       var audio = new window.Audio('data:' + (data.mimeType || 'audio/wav') + ';base64,' + data.audioBase64);
       activeAudioEl = audio;
-      audio.onended = function () {
-        if (activeAudioEl === audio) activeAudioEl = null;
-        setStageMoodStateV2(micOn ? 'listening' : 'idle');
-      };
-      audio.onerror = function () {
-        if (activeAudioEl === audio) activeAudioEl = null;
-        setStageMoodStateV2(micOn ? 'listening' : 'idle');
-      };
-      await audio.play().catch(function () {
-        setStageMoodStateV2(micOn ? 'listening' : 'idle');
-      });
+      audio.onended = finishTts;
+      audio.onerror = finishTts;
+      await audio.play().catch(finishTts);
       return true;
     } catch (_eSp) {
-      setStageMoodStateV2(micOn ? 'listening' : 'idle');
+      finishTts();
       return false;
     }
   }
@@ -316,13 +344,15 @@
   // =========================================================================
   function setStageMoodStateV2(nextState) {
     stageMoodState = nextState || 'idle';
-    var stEl = document.getElementById('s137KanhaStage');
-    if (!stEl) return;
-    stEl.classList.remove('is-listening', 'is-speaking', 'is-celebrating');
-    if (stageMoodState === 'listening') stEl.classList.add('is-listening');
-    else if (stageMoodState === 'speaking') stEl.classList.add('is-speaking');
-    else if (stageMoodState === 'celebrating') stEl.classList.add('is-celebrating');
-    stEl.setAttribute('data-kanha-state', stageMoodState);
+    ['s137KanhaStage', 'smykK2HeroStage'].forEach(function (id) {
+      var stEl = document.getElementById(id);
+      if (!stEl) return;
+      stEl.classList.remove('is-listening', 'is-speaking', 'is-celebrating');
+      if (stageMoodState === 'listening') stEl.classList.add('is-listening');
+      else if (stageMoodState === 'speaking') stEl.classList.add('is-speaking');
+      else if (stageMoodState === 'celebrating') stEl.classList.add('is-celebrating');
+      stEl.setAttribute('data-kanha-state', stageMoodState);
+    });
   }
 
   function advanceIdleClipV2() {
@@ -394,6 +424,34 @@
       nextVid.load();
       currentClipKey = resolvedKey;
       stage.setAttribute('data-clip-alpha', ALPHA_CLIPS[resolvedKey] ? '1' : '0');
+
+      // Mirror crossfade into open Kanha Drawer Live-3D Hero Stage seamlessly
+      var hero = document.getElementById('smykK2HeroStage');
+      if (hero) {
+        hero.setAttribute('data-clip-count', String(Object.keys(CLIPS).length));
+        hero.setAttribute('data-clip-key', resolvedKey);
+        var hvids = hero.querySelectorAll('video');
+        if (hvids.length >= 2) {
+          var hNextIdx = heroBufIdx === 0 ? 1 : 0;
+          var hNext = hvids[hNextIdx];
+          var hCur = hvids[heroBufIdx];
+          var hFade = function () {
+            if (myGen !== swapGen) return;
+            hNext.play().catch(function () {});
+            hero.setAttribute('data-clip-alpha', ALPHA_CLIPS[resolvedKey] ? '1' : '0');
+            hNext.style.opacity = '1';
+            hCur.style.opacity = '0';
+            heroBufIdx = hNextIdx;
+          };
+          hNext.oncanplay = hFade;
+          hNext.onloadeddata = hFade;
+          hNext.src = url;
+          hNext.muted = true;
+          hNext.playsInline = true;
+          hNext.loop = true;
+          hNext.load();
+        }
+      }
     } else if (vids.length >= 1) {
       stage.setAttribute('data-clip-alpha', ALPHA_CLIPS[resolvedKey] ? '1' : '0');
     }
@@ -581,14 +639,101 @@
         };
       }
 
-      // Unlock Radha-Krishna clips seamlessly at >= 50% progress while keeping autonomous cycling active
+      // Unlock Radha-Krishna clips seamlessly at >= 50% progress + trigger earned Sacred Gift toast
       var justUnlockedRadha = lastBansuriPct < 50 && pct >= 50;
       lastBansuriPct = pct;
       if (justUnlockedRadha && stageMoodState === 'idle') {
         playStageClipV2('radha', { state: 'idle' });
       }
+      if (j && Array.isArray(j.sacredGifts)) {
+        try {
+          var seenRaw = sessionStorage.getItem('smyk12138gSeenGifts');
+          var seenArr = seenRaw ? JSON.parse(seenRaw) : null;
+          var earnedNow = j.sacredGifts.filter(function (g) { return g && g.earned; });
+          if (!seenArr) {
+            sessionStorage.setItem('smyk12138gSeenGifts', JSON.stringify(earnedNow.map(function (g) { return g.id; })));
+          } else {
+            var newGift = earnedNow.find(function (g) { return seenArr.indexOf(g.id) === -1; });
+            if (newGift) {
+              seenArr.push(newGift.id);
+              sessionStorage.setItem('smyk12138gSeenGifts', JSON.stringify(seenArr));
+              showSacredGiftAwardToastV2(newGift);
+            }
+          }
+        } catch (_eGift) {}
+      }
       return j;
     });
+  }
+
+  function defaultSacredGiftsListV2(j) {
+    if (j && Array.isArray(j.sacredGifts) && j.sacredGifts.length) return j.sacredGifts;
+    var pct = Number((j && j.today && j.today.pct) || 0);
+    var tot = Number((j && j.today && j.today.total) || 0);
+    return [
+      { id: 'morpankh', name: 'Mor Pankh', emoji: '🦚', icon: '/assets/kanha/gifts/morpankh.png', earned: pct >= 25, progressPct: Math.min(100, pct >= 25 ? 100 : Math.round((pct / 25) * 100)), reason: 'Clean zero-drift audit / fast <15m lead follow-up & daily task momentum' },
+      { id: 'makkhan', name: 'Makkhan Handi', emoji: '🏺', icon: '/assets/kanha/gifts/makkhan.png', earned: pct >= 50, progressPct: Math.min(100, pct >= 50 ? 100 : Math.round((pct / 50) * 100)), reason: 'Unlock >= 50% Radha Ji milestone or 5-day active streak' },
+      { id: 'bansuri', name: 'Golden Bansuri', emoji: '🪈', icon: '/assets/kanha/gifts/bansuri.png', earned: pct >= 100 && tot > 0, progressPct: pct, reason: '100% daily task completion or 10+ verified 7-day actions' },
+      { id: 'kamal', name: 'Lotus / Crown', emoji: '🪷', icon: '/assets/kanha/gifts/kamal.png', earned: false, progressPct: 20, reason: 'Peer Kudos received or Top-25% weekly champion' }
+    ];
+  }
+
+  function buildSacredGiftsVaultHtmlV2(j) {
+    var gifts = defaultSacredGiftsListV2(j);
+    var earnedCount = gifts.filter(function (g) { return g.earned; }).length;
+    return (
+      '<div data-v12138g-gifts-vault="1">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:800;">' +
+          '<span>🏆 Sacred Gifts Vault</span>' +
+          '<span>' + earnedCount + ' / ' + gifts.length + ' Unlocked · ' + Number((j && j.karmaXp) || 120) + ' Karma XP</span>' +
+        '</div>' +
+        '<div class="smyk-gifts-grid">' +
+          gifts.map(function (g) {
+            return (
+              '<div class="smyk-gift-card ' + (g.earned ? 'is-earned' : '') + '" data-gift-id="' + esc(g.id) + '">' +
+                '<div class="smyk-gift-top">' +
+                  '<img src="' + esc(g.icon) + '?v=' + VER + '" alt="' + esc(g.name) + '" />' +
+                  '<div style="min-width:0;flex:1">' +
+                    '<div style="font-size:12px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(g.name) + '</div>' +
+                    '<span class="smyk-gift-badge">' + (g.earned ? '✓ Earned' : (Number(g.progressPct || 0) + '% Progress')) + '</span>' +
+                  '</div>' +
+                '</div>' +
+                '<div class="smyk-gift-prog-bar"><span style="width:' + Math.max(4, Math.min(100, Number(g.progressPct || 0))) + '%"></span></div>' +
+                '<div style="font-size:10.5px;opacity:.8;line-height:1.3">' + esc(g.reason) + '</div>' +
+              '</div>'
+            );
+          }).join('') +
+        '</div>' +
+      '</div>'
+    );
+  }
+
+  function showSacredGiftAwardToastV2(gift) {
+    if (!gift || !document.body) return;
+    var old = document.getElementById('smyk12138gGiftToast');
+    if (old) old.remove();
+    playStageClipV2('gift', { state: 'celebrating', caption: 'Sacred Gift Unlocked: ' + gift.name + '!', restoreClip: 'radha', ms: 5200 });
+    var t = document.createElement('div');
+    t.id = 'smyk12138gGiftToast';
+    t.className = 'smyk-gift-toast';
+    t.innerHTML =
+      '<img src="' + esc(gift.icon || '/assets/kanha/gifts/morpankh.png') + '?v=' + VER + '" width="44" height="44" style="object-fit:contain;flex-shrink:0" alt="" />' +
+      '<div style="flex:1;min-width:0">' +
+        '<div style="font-size:12.5px;font-weight:900">' + esc(gift.emoji || '🎁') + ' Sacred Gift Unlocked: ' + esc(gift.name) + '</div>' +
+        '<div style="font-size:11px;opacity:.85;margin-top:2px">' + esc(gift.reason || '') + '</div>' +
+        '<div style="display:flex;gap:6px;margin-top:6px">' +
+          '<button type="button" class="smyk-k2-btn is-active" data-gift-hear="1">🔊 Blessing</button>' +
+          '<button type="button" class="smyk-k2-btn" data-gift-close="1">✕</button>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(t);
+    var hb = t.querySelector('[data-gift-hear="1"]');
+    if (hb) hb.onclick = function (ev) {
+      if (ev && ev.isTrusted) speakKanhaClickOnlyV2('Shabash! Aapne ' + gift.name + ' Sacred Gift unlock kiya hai!', { fromUserTurn: true, msgId: 'gift-' + gift.id + '-' + Date.now() });
+    };
+    var cb = t.querySelector('[data-gift-close="1"]');
+    if (cb) cb.onclick = function () { t.remove(); };
+    setTimeout(function () { if (t.parentNode) t.remove(); }, 6500);
   }
 
   function paintProgressDrawerBodyV2(body, j) {
@@ -621,7 +766,7 @@
       '<div class="s137-sec"><h4>1 · Why you are at ' + Number(t.pct || 0) + '%</h4><div class="s137-row"><span>Completed today</span><b>' + Number(t.done || 0) + ' / ' + Number(t.total || 0) + '</b></div><div class="s137-row"><span>Each task weight</span><b>' + Number(t.perTaskContributionPct || 0) + '%</b></div>' + pend + '</div>' +
       '<div class="s137-sec"><h4>2 · 7-Day verified work log</h4>' + log + '<div class="s137-row"><span>30-day verified actions</span><b>' + Number(j.log30Total || 0) + '</b></div></div>' +
       '<div class="s137-sec"><h4>3 · Fair same-role comparison</h4>' + peerHtml + '<div style="font-size:11px;opacity:.75;margin-top:6px">Anonymous same-role comparison only — zero peer names or financials.</div></div>' +
-      '<div class="s137-sec"><h4>4 · Milestones</h4><div class="s137-ms">' + ms + '</div></div>';
+      '<div class="s137-sec"><h4>4 · Milestones &amp; Sacred Gifts</h4><div class="s137-ms">' + ms + '</div>' + buildSacredGiftsVaultHtmlV2(j) + '</div>';
   }
 
   function openBansuriProgressDrawerV2() {
@@ -710,12 +855,35 @@
     return applied;
   }
 
+  function normalizeDevanagariClientV2(str) {
+    var out = String(str || '').trim();
+    if (!out) return '';
+    var pairs = [
+      [/(?:फ्रेंचाइजी|फ्रैंचाइजी|फ्रेंचाइज़ी|फ्रैंचाइज़ी|फ्रेंचाइज)/g, ' franchise '],
+      [/(?:लीड्स|लीड|इन्क्वायरी|इंक्वायरी)/g, ' leads '],
+      [/(?:कहां पर है|कहाँ पर है|कहां है|कहाँ है|किधर है|कहा है)/g, ' kahan hai open show '],
+      [/(?:खोलो|खोलिए|खोलें|दिखाओ|दिखाइए|दिखाएं|ले चलो)/g, ' open show '],
+      [/(?:डिजिटल मार्केटिंग)/g, ' digital marketing '],
+      [/(?:डेटा साइंस|डाटा साइंस)/g, ' data science '],
+      [/(?:टैली प्राइम|टैली)/g, ' tally '],
+      [/(?:पायथन|पाइथन)/g, ' python '],
+      [/(?:कोर्सेस|कोर्स)/g, ' course '],
+      [/(?:फीस|फी|फिस|शुल्क)/g, ' fee '],
+      [/(?:ड्यूरेशन|अवधि|कितने महीने)/g, ' duration '],
+      [/(?:स्टूडेंट्स|स्टूडेंट|छात्र)/g, ' students '],
+      [/(?:टास्क्स|टास्क|काम)/g, ' tasks ']
+    ];
+    for (var i = 0; i < pairs.length; i++) out = out.replace(pairs[i][0], pairs[i][1]);
+    return out.replace(/\s+/g, ' ').trim();
+  }
+
   function routeDirectActionV2(query) {
     var raw = String(query || '').trim();
-    var low = raw.toLowerCase();
-    // Strictly evaluate explicit course queries BEFORE anything else
-    if (/\b(course|courses|syllabus|brochure|fee\s*catalog|digital\s*marketing|data\s*science|tally|python|autocad|rs-?cit|cap)\b/i.test(low)) {
-      var term = extractCourseSearchTermV2(raw);
+    var low = normalizeDevanagariClientV2(raw).toLowerCase();
+    // Questions asking fee / duration / details ("...ki fee aur duration kya hai?") MUST hit server LLM/KB for exact fee & duration figures!
+    var isInfoQuestion = /\b(fee|fees|duration|kitna|kitni|kya|syllabus|cert|mahine|months|price|cost|charges?|kahan|where|how\s*much|how\s*many)\b/i.test(low) || /\?$/.test(raw);
+    if (!isInfoQuestion && /\b(course|courses|syllabus|brochure|fee\s*catalog|digital\s*marketing|data\s*science|tally|python|autocad|rs-?cit|cap)\b/i.test(low)) {
+      var term = extractCourseSearchTermV2(low);
       if (term) window.__SMYK_PENDING_COURSE_FILTER_V2 = term;
       if (window.STATE && window.STATE.feeFilter) window.STATE.feeFilter.q = term || '';
       if (typeof window.navV700 === 'function') {
@@ -730,7 +898,7 @@
           : '399-Course Catalog & Fees khol diya hai!'
       };
     }
-    if (/\b(leads?|pipeline|inquiries|follow\s*-?up)\b/i.test(low) && /\b(open|show|dikha[a-z]*|khol[a-z]*|bata[a-z]*|chalo)\b/i.test(low)) {
+    if (!/\bfranchise\b/i.test(low) && /\b(leads?|pipeline|inquiries|follow\s*-?up)\b/i.test(low) && /\b(open|show|dikha[a-z]*|khol[a-z]*|bata[a-z]*|chalo)\b/i.test(low)) {
       if (typeof window.navV700 === 'function') window.navV700('LEADS');
       return { handled: true, reply: 'Leads Pipeline khol diya hai!' };
     }
@@ -745,10 +913,6 @@
     if (/\b(tasks?|my\s*tasks|pending\s*tasks)\b/i.test(low) && /\b(open|show|dikha[a-z]*|khol[a-z]*|bata[a-z]*|chalo)\b/i.test(low)) {
       if (typeof window.navV700 === 'function') window.navV700('TASKS');
       return { handled: true, reply: 'My Tasks & Action Queue khol diya hai!' };
-    }
-    if (/\b(franchise)\b/i.test(low) && /\b(open|show|dikha[a-z]*|khol[a-z]*|bata[a-z]*|chalo)\b/i.test(low)) {
-      if (typeof window.navV700 === 'function') window.navV700('FRANCHISE');
-      return { handled: true, reply: 'Franchise Workspace khol diya hai!' };
     }
     return { handled: false };
   }
@@ -809,22 +973,23 @@
     log.scrollTop = log.scrollHeight;
   }
 
-  async function askKanhaQueryV2(rawQuery, fromMic) {
+  async function askKanhaQueryV2(rawQuery, fromMic, fromUserEvent) {
     var q = String(rawQuery || '').trim();
     if (!q) return;
     turnCount += 1;
-    var isFirst = turnCount === 1;
+    var msgId = 'turn-' + turnCount;
     appendChatMsgV2('user', q);
 
     // <300ms local action-first check first
     var localAct = routeDirectActionV2(q);
     var v = getViewerInfoV2();
     var replyText = '';
+    var shouldSpeak = Boolean(voiceEnabled && (fromMic || fromUserEvent));
     if (localAct.handled) {
-      replyText = stripNonFirstTurnRadhe(localAct.reply, isFirst);
+      replyText = stripNonFirstTurnRadhe(localAct.reply, false);
       appendChatMsgV2('kanha', replyText);
-      playStageClipV2('sarathi', { state: 'speaking', caption: replyText.slice(0, 120), restoreClip: 'floating', ms: 4200 });
-      if (voiceEnabled && fromMic) speakKanhaClickOnlyV2(replyText);
+      playStageClipV2('sarathi', { state: shouldSpeak ? 'speaking' : 'idle', caption: replyText.slice(0, 120), restoreClip: 'floating', ms: 4200 });
+      if (shouldSpeak) speakKanhaClickOnlyV2(replyText, { fromUserTurn: true, msgId: msgId });
       return;
     }
 
@@ -837,24 +1002,35 @@
           question: q,
           language: 'hinglish',
           turnNumber: turnCount,
-          isFirstTurn: isFirst,
+          isFirstTurn: turnCount === 1,
           role: v.role,
           branch: v.branch
         })
       });
       var data = await res.json().catch(function () { return null; });
-      replyText = stripNonFirstTurnRadhe((data && (data.reply || data.answer)) || 'Ji bataiye, kis student, lead ya course ke baare mein madad karun?', isFirst);
+      replyText = stripNonFirstTurnRadhe((data && (data.reply || data.answer)) || 'Ji bataiye, kis student, lead ya course ke baare mein madad karun?', false);
       appendChatMsgV2('kanha', replyText);
       if (data && data.directAction && data.directAction.tool === 'open_course' && data.directAction.args) {
-        var courseQ = data.directAction.args.search || data.directAction.args.course || extractCourseSearchTermV2(q);
+        var courseQ = data.directAction.args.search || data.directAction.args.query || data.directAction.args.course || extractCourseSearchTermV2(normalizeDevanagariClientV2(q));
         if (courseQ) window.__SMYK_PENDING_COURSE_FILTER_V2 = courseQ;
+        if (window.STATE && window.STATE.feeFilter && courseQ) window.STATE.feeFilter.q = courseQ;
         if (typeof window.navV700 === 'function') window.navV700('STUDENTS', 'COURSES_FEES');
         if (courseQ) applyPendingCourseFilterV2(courseQ);
+      } else if (data && data.directAction && data.directAction.tool === 'open_form' && data.directAction.args && typeof window.openOperationalFormV751 === 'function') {
+        window.openOperationalFormV751(data.directAction.args.formId, data.directAction.args.enrolmentId || '');
+      } else if (data && data.directAction && data.directAction.tool === 'navigate_tab' && data.directAction.args && typeof window.navV700 === 'function') {
+        if (data.directAction.args.tab === 'FRANCHISE' && data.directAction.args.subTab) {
+          window.STATE = window.STATE || {};
+          window.STATE.subTab = window.STATE.subTab || {};
+          window.STATE.subTab.FRANCHISE = data.directAction.args.subTab;
+          window.STATE.franchiseSubTab = data.directAction.args.subTab;
+        }
+        window.navV700(data.directAction.args.tab, data.directAction.args.subTab || '');
       } else if (data && data.action && data.action.tab && typeof window.navV700 === 'function') {
         window.navV700(data.action.tab, data.action.subTab || '');
       }
-      playStageClipV2('sarathi', { state: 'speaking', caption: replyText.slice(0, 120), restoreClip: 'floating', ms: 4500 });
-      if (voiceEnabled && fromMic) speakKanhaClickOnlyV2(replyText);
+      playStageClipV2('sarathi', { state: shouldSpeak ? 'speaking' : 'idle', caption: replyText.slice(0, 120), restoreClip: 'floating', ms: 4500 });
+      if (shouldSpeak) speakKanhaClickOnlyV2(replyText, { fromUserTurn: true, msgId: msgId });
     } catch (_eAsk) {
       appendChatMsgV2('kanha', 'Network busy lag raha hai — ek second baad dobara poochein.');
     }
@@ -872,10 +1048,11 @@
       try {
         var rec = new SR();
         rec.lang = 'hi-IN';
-        rec.continuous = true;
+        rec.continuous = false;
         rec.interimResults = true;
         rec.onresult = function (ev) {
-          stopAllKanhaAudio({ keepMic: true, skipLiveWsStop: true });
+          // Strict acoustic echo firewall: ignore any recognition while TTS plays or within 900ms cooldown
+          if (ttsPlaying || (Date.now() - lastTtsEndedAt) < 900) return;
           var finalStr = '';
           var interimStr = '';
           for (var i = ev.resultIndex; i < ev.results.length; i++) {
@@ -885,14 +1062,24 @@
           }
           var inp = document.getElementById('smykK2Input');
           if (inp && interimStr.trim()) inp.value = interimStr.trim();
-          if (finalStr.trim()) {
+          var cleanFinal = finalStr.trim();
+          if (cleanFinal) {
+            var finNorm = cleanFinal.toLowerCase().replace(/[^a-z0-9\u0900-\u097f]+/g, ' ').trim();
+            if (lastSpokenTextNorm && finNorm && (lastSpokenTextNorm.indexOf(finNorm) !== -1 || finNorm.indexOf(lastSpokenTextNorm.slice(0, 32)) !== -1)) {
+              return;
+            }
             if (inp) inp.value = '';
-            askKanhaQueryV2(finalStr.trim(), true);
+            askKanhaQueryV2(cleanFinal, true, true);
           }
         };
         rec.onend = function () {
-          if (micOn) {
-            try { rec.start(); } catch (_eRestart) { stopMicV2(); }
+          if (micOn && drawerOpen && !ttsPlaying && (Date.now() - lastTtsEndedAt) >= 900) {
+            clearTimeout(micResumeTimer);
+            micResumeTimer = setTimeout(function () {
+              if (micOn && drawerOpen && !ttsPlaying && recInstance) {
+                try { rec.start(); } catch (_eRestart) { stopMicV2(); }
+              }
+            }, 350);
           }
         };
         rec.onerror = function () { stopMicV2(); };
@@ -1014,6 +1201,17 @@
       return;
     }
 
+    if (drawerTab === 'gifts') {
+      body.innerHTML = '<div style="font-size:12px;opacity:.8">Loading Sacred Gifts Vault...</div>';
+      if (progressCache.data && progressCache.data.ok) {
+        body.innerHTML = buildSacredGiftsVaultHtmlV2(progressCache.data);
+      }
+      fetchProgressMeV2(true).then(function (j) {
+        if (j && j.ok && drawerTab === 'gifts') body.innerHTML = buildSacredGiftsVaultHtmlV2(j);
+      });
+      return;
+    }
+
     if (drawerTab === 'learn') {
       var cards = getRoleLearningPackV2(v.roleUpper);
       body.innerHTML =
@@ -1044,17 +1242,21 @@
     d = document.createElement('aside');
     d.id = 'smykKanhaDrawerV2';
     d.setAttribute('aria-label', 'Ask Kanha AI Companion');
+    var curInitKey = currentClipKey || 'floating';
+    var curInitUrl = CLIPS[curInitKey] || CLIPS.floating;
     d.innerHTML =
-      '<div class="smyk-k2-hdr">' +
-        '<div class="smyk-k2-avatar"><video muted playsinline loop autoplay src="' + CLIPS.sarathi + '"></video></div>' +
-        '<div style="flex:1;min-width:0">' +
-          '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">' +
-            '<b style="font-size:15px">🦚 Ask Kanha</b>' +
+      '<div class="smyk-k2-hero">' +
+        '<div class="smyk-k2-hero-top">' +
+          '<div class="smyk-k2-hero-title">' +
+            '<b style="font-size:14px">🦚 Ask Kanha</b>' +
             '<span class="smyk-k2-role-badge" id="smykK2RoleBadge">' + esc(v.role) + '</span>' +
           '</div>' +
-          '<div style="font-size:11px;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Hinglish Only · Instant Portal Navigation &amp; Guidance</div>' +
+          '<button type="button" class="smyk-k2-btn" id="smykK2CloseBtn" aria-label="Close Ask Kanha">✕</button>' +
         '</div>' +
-        '<button type="button" class="smyk-k2-btn" id="smykK2CloseBtn" aria-label="Close Ask Kanha">✕</button>' +
+        '<div id="smykK2HeroStage" data-hero-stage="1" data-clip-count="' + Object.keys(CLIPS).length + '" data-clip-key="' + esc(curInitKey) + '" data-clip-alpha="' + (ALPHA_CLIPS[curInitKey] ? '1' : '0') + '">' +
+          '<video muted playsinline loop autoplay preload="auto" style="opacity:1" src="' + curInitUrl + '"></video>' +
+          '<video muted playsinline loop preload="none" style="opacity:0"></video>' +
+        '</div>' +
       '</div>' +
       '<div class="smyk-k2-controls">' +
         '<button type="button" class="smyk-k2-btn" data-k2-btn="mic">🎤 Talk</button>' +
@@ -1064,13 +1266,13 @@
       '</div>' +
       '<div class="smyk-k2-tabs">' +
         '<button type="button" class="smyk-k2-tab is-active" data-k2-tab="chat">💬 Chat</button>' +
+        '<button type="button" class="smyk-k2-tab" data-k2-tab="gifts">🏆 Gifts</button>' +
         '<button type="button" class="smyk-k2-tab" data-k2-tab="relax">🧘 Relax</button>' +
         '<button type="button" class="smyk-k2-tab" data-k2-tab="learn">📚 Learn</button>' +
-        '<button type="button" class="smyk-k2-tab" data-k2-tab="error">🩺 Error</button>' +
       '</div>' +
       '<div class="smyk-k2-body" id="smykK2Body"></div>' +
       '<div class="smyk-k2-foot" id="smykK2Foot">' +
-        '<input type="text" class="smyk-k2-input" id="smykK2Input" placeholder="Hinglish mein poochein (e.g. Digital Marketing course dikhao)..." />' +
+        '<input type="text" class="smyk-k2-input" id="smykK2Input" placeholder="Hindi, Hinglish ya English mein poochein..." />' +
         '<button type="button" class="smyk-k2-btn is-active" id="smykK2SendBtn">Send</button>' +
       '</div>';
 
@@ -1087,11 +1289,7 @@
       }
       voiceEnabled = !voiceEnabled;
       updateDrawerButtonStatesV2();
-      if (voiceEnabled) {
-        var msgs = d.querySelectorAll('#smykK2ChatLog .smyk-k2-msg.is-kanha');
-        var last = msgs.length ? msgs[msgs.length - 1].textContent : '';
-        if (last) speakKanhaClickOnlyV2(last);
-      } else {
+      if (!voiceEnabled) {
         stopAllKanhaAudio({ keepMic: micOn });
       }
     };
@@ -1115,19 +1313,20 @@
 
     var inp = d.querySelector('#smykK2Input');
     var sendBtn = d.querySelector('#smykK2SendBtn');
-    var submitInput = function () {
+    var submitInput = function (ev) {
       var val = inp ? inp.value.trim() : '';
       if (!val) return;
       inp.value = '';
       drawerTab = 'chat';
       updateDrawerButtonStatesV2();
       renderDrawerTabContentV2();
-      askKanhaQueryV2(val, false);
+      var trusted = true;
+      askKanhaQueryV2(val, false, trusted);
     };
     if (sendBtn) sendBtn.onclick = submitInput;
     if (inp) {
       inp.onkeydown = function (ev) {
-        if (ev.key === 'Enter') { ev.preventDefault(); submitInput(); }
+        if (ev.key === 'Enter') { ev.preventDefault(); submitInput(ev); }
       };
     }
 
@@ -1205,12 +1404,13 @@
   };
 
   window.SamyakKanhaV2 = {
-    version: 'v12.1.38f',
+    version: 'v12.1.38g',
     clips: Object.keys(CLIPS),
     clipCount: Object.keys(CLIPS).length,
     currentClip: function () { return currentClipKey; },
     nextIdleClip: advanceIdleClipV2,
     setState: setStageMoodStateV2,
+    awardGiftToast: showSacredGiftAwardToastV2,
     open: openDrawerV2,
     close: closeDrawerV2,
     toggle: toggleDrawerV2,

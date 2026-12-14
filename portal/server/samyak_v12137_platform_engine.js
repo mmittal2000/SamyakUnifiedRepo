@@ -347,10 +347,14 @@ function mountV12137PlatformRoutes(app, deps = {}) {
     const pool = getPool();
     const em = cleanLow(v.realEmail);
     const role = cleanStr(v.role || 'Staff');
-    const out = { ok: true, email: em, role, today: { total: 0, done: 0, pct: 0, pending: [] }, log7: [], log30Total: 0, peers: null, milestones: [] };
+    const out = { ok: true, email: em, role, today: { total: 0, done: 0, pct: 0, pending: [] }, log7: [], log30Total: 0, peers: null, milestones: [], sacredGifts: [], karmaXp: 120, streakDays: 1, kudosReceived: 0 };
+    let trophies = [];
+    let streakDays = 1;
+    let kudosReceived = 0;
+    let karmaXp = 120;
     if (pool) {
       const todayYmd = truthLockV12136.getIstTodayYmdV12136();
-      const [tToday, logRows, formRows, peerRows] = await Promise.all([
+      const [tToday, logRows, formRows, peerRows, sarathiRows] = await Promise.all([
         pool.query(
           `SELECT task_id, title, status, priority, due_date FROM samyak_v1213_tasks
             WHERE (LOWER(owner_email) = $1 OR $1 = ANY(COALESCE(co_owner_emails, '{}'::text[])))
@@ -371,8 +375,18 @@ function mountV12137PlatformRoutes(app, deps = {}) {
           `SELECT LOWER(owner_email) AS owner, ROUND(100.0 * COUNT(*) FILTER (WHERE UPPER(status) = 'DONE') / GREATEST(1, COUNT(*)))::int AS pct
              FROM samyak_v1213_tasks WHERE created_at >= NOW() - INTERVAL '7 days' AND COALESCE(owner_email, '') <> ''
             GROUP BY 1 HAVING COUNT(*) >= 2`
+        ).catch(() => ({ rows: [] })),
+        pool.query(
+          `SELECT karma_xp, streak_days, trophies_json, kudos_received FROM samyak_kanha_sarathi_profile_v12135 WHERE email = $1 LIMIT 1`, [em]
         ).catch(() => ({ rows: [] }))
       ]);
+      const prof = (sarathiRows && sarathiRows.rows && sarathiRows.rows[0]) || null;
+      if (prof) {
+        karmaXp = Number(prof.karma_xp || 120);
+        streakDays = Number(prof.streak_days || 1);
+        kudosReceived = Number(prof.kudos_received || 0);
+        if (Array.isArray(prof.trophies_json)) trophies = prof.trophies_json;
+      }
       const tasks = tToday.rows || [];
       const done = tasks.filter(t => cleanStr(t.status).toUpperCase() === 'DONE').length;
       out.today = {
@@ -406,6 +420,49 @@ function mountV12137PlatformRoutes(app, deps = {}) {
       }
     }
     const pct = out.today.pct;
+    const log7Total = out.log7.reduce((s, d) => s + Number(d.tasksDone || 0) + Number(d.formsSubmitted || 0), 0);
+    const peerPctile = Number((out.peers && out.peers.percentile) || 0);
+    out.karmaXp = karmaXp;
+    out.streakDays = streakDays;
+    out.kudosReceived = kudosReceived;
+    out.sacredGifts = [
+      {
+        id: 'morpankh',
+        name: 'Mor Pankh',
+        emoji: '🦚',
+        icon: '/assets/kanha/gifts/morpankh.png',
+        earned: Boolean(trophies.includes('morpankh') || out.log30Total > 0 || pct >= 25),
+        progressPct: Math.min(100, (trophies.includes('morpankh') || pct >= 25 || out.log30Total > 0) ? 100 : Math.round((pct / 25) * 100)),
+        reason: 'Clean zero-drift audit / fast <15m lead follow-up & daily task momentum'
+      },
+      {
+        id: 'makkhan',
+        name: 'Makkhan Handi',
+        emoji: '🏺',
+        icon: '/assets/kanha/gifts/makkhan.png',
+        earned: Boolean(trophies.includes('makkhan') || pct >= 50 || streakDays >= 5),
+        progressPct: Math.min(100, (trophies.includes('makkhan') || pct >= 50 || streakDays >= 5) ? 100 : Math.round((pct / 50) * 100)),
+        reason: 'Unlock >= 50% Radha Ji milestone or 5-day active streak'
+      },
+      {
+        id: 'bansuri',
+        name: 'Golden Bansuri',
+        emoji: '🪈',
+        icon: '/assets/kanha/gifts/bansuri.png',
+        earned: Boolean(trophies.includes('bansuri') || (pct >= 100 && out.today.total > 0) || log7Total >= 10),
+        progressPct: Math.min(100, (trophies.includes('bansuri') || (pct >= 100 && out.today.total > 0) || log7Total >= 10) ? 100 : pct),
+        reason: '100% daily task completion or 10+ verified 7-day actions'
+      },
+      {
+        id: 'kamal',
+        name: 'Lotus / Crown',
+        emoji: '🪷',
+        icon: '/assets/kanha/gifts/kamal.png',
+        earned: Boolean(trophies.includes('kamal') || trophies.includes('mala') || kudosReceived > 0 || peerPctile >= 75),
+        progressPct: Math.min(100, (trophies.includes('kamal') || trophies.includes('mala') || kudosReceived > 0 || peerPctile >= 75) ? 100 : Math.max(20, peerPctile)),
+        reason: 'Peer Kudos received or Top-25% weekly champion'
+      }
+    ];
     out.milestones = [
       { pct: 0, label: 'Morning Blessing', reached: true },
       { pct: 50, label: 'Radha Ji Return', reached: pct >= 50 },

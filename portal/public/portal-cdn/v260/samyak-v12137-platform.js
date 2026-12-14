@@ -144,6 +144,15 @@
   function moment(kind, opts) {
     opts = opts || {};
     if (window.__SMYK_SHELL_V2_ACTIVE) {
+      if (kind === 'gift' && opts.gift && window.SamyakKanhaV2 && typeof window.SamyakKanhaV2.awardGiftToast === 'function') {
+        window.SamyakKanhaV2.awardGiftToast({
+          id: opts.gift,
+          name: opts.gift === 'bansuri' ? 'Golden Bansuri' : 'Mor Pankh',
+          icon: '/assets/kanha/gifts/' + opts.gift + '.png',
+          reason: opts.caption || 'Milestone unlocked!'
+        });
+        return;
+      }
       if (window.SamyakKanhaV2 && typeof window.SamyakKanhaV2.playClip === 'function') {
         var mapped = kind === 'radhaDiya' ? 'diya' : kind;
         var nextOpts = Object.assign({}, opts);

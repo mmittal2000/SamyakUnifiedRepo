@@ -231,6 +231,7 @@ async function runChromeAudit(cmdCookie, hrCookie, nonHrCookie) {
       if (progBtn) progBtn.click();
       await new Promise(r => setTimeout(r, 900));
       const progSections = document.querySelectorAll('#s137ProgressDrawer .s137-sec').length;
+      const progGiftCards = document.querySelectorAll('#s137ProgressDrawer .smyk-gift-card').length;
       const closePd = document.getElementById('s137PdClose');
       if (closePd) closePd.click();
 
@@ -313,6 +314,23 @@ async function runChromeAudit(cmdCookie, hrCookie, nonHrCookie) {
       const drawerOpen = Boolean(drawer && drawer.classList.contains('is-open'));
       const hasEnHiToggle = Boolean(drawer && /\\bEN\\b.*\\bHI\\b/i.test(drawer.innerText || ''));
       const micBtnText = drawer && drawer.querySelector('[data-k2-btn="mic"]') ? drawer.querySelector('[data-k2-btn="mic"]').textContent : '';
+      const heroEl = document.getElementById('smykK2HeroStage');
+      const heroRect = heroEl ? heroEl.getBoundingClientRect() : { height: 0 };
+      const heroStyle = heroEl ? getComputedStyle(heroEl) : null;
+      const heroHasVideo = Boolean(heroEl && heroEl.querySelector('video'));
+      const oldStickersInDrawer = document.querySelectorAll('#smykKanhaDrawerV2 .smyk-k2-avatar').length;
+      const firstGreet = (document.querySelector('#smykK2ChatLog .smyk-k2-msg.is-kanha') || { textContent: '' }).textContent;
+
+      // Inspect Sacred Gifts Tab (🏆 Gifts) then return to Chat
+      const giftsTab = drawer ? drawer.querySelector('[data-k2-tab="gifts"]') : null;
+      const chatTab = drawer ? drawer.querySelector('[data-k2-tab="chat"]') : null;
+      if (giftsTab) giftsTab.click();
+      await new Promise(r => setTimeout(r, 700));
+      const giftsPanel = drawer ? drawer.querySelector('[data-k2-panel="gifts"]') : null;
+      const drawerGiftCards = giftsPanel ? giftsPanel.querySelectorAll('.smyk-gift-card').length : 0;
+      const drawerGiftsText = giftsPanel ? (giftsPanel.innerText || '') : '';
+      if (chatTab) chatTab.click();
+      await new Promise(r => setTimeout(r, 150));
 
       // Turn 1: Course Routing ("Digital Marketing course dikhao") -> must filter #feeSearchInput strictly to Digital Marketing
       const inp = document.getElementById('smykK2Input');
@@ -337,6 +355,17 @@ async function runChromeAudit(cmdCookie, hrCookie, nonHrCookie) {
       await new Promise(r => setTimeout(r, 900));
       const msgsAfterT2 = Array.from(document.querySelectorAll('#smykK2ChatLog .smyk-k2-msg.is-kanha')).map(m => m.textContent);
       const t2Reply = msgsAfterT2.length > cntBeforeT2 ? msgsAfterT2[msgsAfterT2.length - 1] : '';
+
+      window.__GATE150_KANHA_38G = {
+        progGiftCards: typeof progGiftCards === 'number' ? progGiftCards : 0,
+        heroStageH: Math.round(heroRect.height || 0),
+        heroBorderRadius: heroStyle ? heroStyle.borderRadius : '',
+        heroHasVideo,
+        oldStickersInDrawer,
+        firstGreet,
+        drawerGiftCards,
+        drawerGiftsText
+      };
 
       return {
         authState: document.body ? document.body.getAttribute('data-smyk-auth-state') : '',
@@ -414,6 +443,73 @@ async function runChromeAudit(cmdCookie, hrCookie, nonHrCookie) {
     rec('Chrome 1280x800: Kanha Digital Marketing Strict Course Filter & Zero Turn-2 Radhe/C++',
       audit1280 && /digital\s*marketing/i.test(audit1280.feeVal) && !/tally/i.test(audit1280.feeVal) && !audit1280.t2HasRadhe && !audit1280.t2HasCpp && /task/i.test(audit1280.t2Reply),
       JSON.stringify({ feeVal: audit1280.feeVal, t1Reply: audit1280.t1Reply, t2Reply: audit1280.t2Reply, t2HasRadhe: audit1280.t2HasRadhe, t2HasCpp: audit1280.t2HasCpp })
+    );
+
+    const t3Res = await evalJs(`(async function(){
+      const ui = Object.assign({}, window.__GATE150_KANHA_38G || {});
+      const drawer = document.getElementById('smykKanhaDrawerV2');
+      const inp = document.getElementById('smykK2Input');
+      const sendBtn = document.getElementById('smykK2SendBtn');
+      let synthWatchCount = 0;
+      const origSynthSpeak = (window.speechSynthesis && window.speechSynthesis.speak) ? window.speechSynthesis.speak.bind(window.speechSynthesis) : null;
+      if (origSynthSpeak && window.speechSynthesis) {
+        window.speechSynthesis.speak = function(u) { synthWatchCount++; return origSynthSpeak(u); };
+      }
+      const voiceBtn = drawer ? drawer.querySelector('[data-k2-btn="voice"]') : null;
+      if (voiceBtn && !voiceBtn.classList.contains('is-active')) voiceBtn.click();
+      const audioBeforeDeva = (window.__SMYK_GATE150_AUDIO_CALLS || []).filter(x => x.startsWith('unmuted_play:')).length;
+      const cntBeforeT3 = document.querySelectorAll('#smykK2ChatLog .smyk-k2-msg.is-kanha').length;
+      if (inp && sendBtn) {
+        inp.value = 'फ्रेंचाइजी लीड्स कहां पर है';
+        sendBtn.click();
+      }
+      await new Promise(r => setTimeout(r, 2800));
+      ui.devaActiveTab = (window.STATE && window.STATE.activeTab) || '';
+      const msgsAfterT3 = Array.from(document.querySelectorAll('#smykK2ChatLog .smyk-k2-msg.is-kanha')).map(m => m.textContent);
+      ui.t3Reply = msgsAfterT3.length > cntBeforeT3 ? msgsAfterT3[msgsAfterT3.length - 1] : '';
+      await new Promise(r => setTimeout(r, 9200));
+      const audioAfterDeva12s = (window.__SMYK_GATE150_AUDIO_CALLS || []).filter(x => x.startsWith('unmuted_play:')).length;
+      ui.devaAudioPlays12s = (audioAfterDeva12s - audioBeforeDeva) + synthWatchCount;
+      if (voiceBtn && voiceBtn.classList.contains('is-active')) voiceBtn.click();
+      if (origSynthSpeak && window.speechSynthesis) window.speechSynthesis.speak = origSynthSpeak;
+      return ui;
+    })()`);
+    const apiRes = await evalJs(`(async function(){
+      const ask = async (query) => {
+        const r = await fetch('/api/v12115/kanha/ask', {
+          method: 'POST', credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ query })
+        });
+        const j = await r.json().catch(() => ({}));
+        return { status: r.status, ok: j.ok, source: j.source, route: j.route, reply: j.reply || '' };
+      };
+      const [dmInfo, boCollection, openQ] = await Promise.all([
+        ask('Digital Marketing course ki fee aur duration kya hai?'),
+        ask('Aaj ka Brand-Owned collection kitna hai?'),
+        ask('Which daily counseling habit improves student admissions without offering any demos?')
+      ]);
+      return { dmInfo, boCollection, openQ };
+    })()`);
+    const k38g = { ui: t3Res, dmInfo: apiRes && apiRes.dmInfo, boCollection: apiRes && apiRes.boCollection, openQ: apiRes && apiRes.openQ };
+    const ui38 = (k38g && k38g.ui) || {};
+    rec('v12.1.38g: Kanha Drawer Hero Stage (>=140px, 0px radius, 0 2D sticker) & Initial Greeting',
+      ui38.heroStageH >= 140 && ui38.heroBorderRadius === '0px' && ui38.heroHasVideo && ui38.oldStickersInDrawer === 0 && /^Radhe\s+Radhe/i.test(ui38.firstGreet || ''),
+      JSON.stringify({ heroStageH: ui38.heroStageH, heroBorderRadius: ui38.heroBorderRadius, heroHasVideo: ui38.heroHasVideo, oldStickersInDrawer: ui38.oldStickersInDrawer, firstGreet: ui38.firstGreet })
+    );
+    rec('v12.1.38g: Sacred Gifts Tab & Bansuri Section 4 Vault (Mor Pankh, Makkhan Handi, Golden Bansuri)',
+      ui38.progGiftCards >= 3 && ui38.drawerGiftCards >= 3 && /Mor\s*Pankh/i.test(ui38.drawerGiftsText || '') && /Makkhan/i.test(ui38.drawerGiftsText || '') && /Bansuri/i.test(ui38.drawerGiftsText || ''),
+      JSON.stringify({ progGiftCards: ui38.progGiftCards, drawerGiftCards: ui38.drawerGiftCards })
+    );
+    rec('v12.1.38g: Devanagari Franchise Leads Route, Zero Canned Fallback & <=1 Audio in 12s',
+      ui38.devaActiveTab === 'FRANCHISE' && !/Admin Governance Hub active hai/i.test(ui38.t3Reply || '') && !/^Radhe\s+Radhe/i.test(ui38.t3Reply || '') && typeof ui38.devaAudioPlays12s === 'number' && ui38.devaAudioPlays12s <= 1,
+      JSON.stringify({ devaActiveTab: ui38.devaActiveTab, t3Reply: ui38.t3Reply, devaAudioPlays12s: ui38.devaAudioPlays12s })
+    );
+    rec('v12.1.38g: Digital Marketing Fee/Duration, Brand-Owned Live ₹ Collection & Open LLM Brain',
+      k38g && k38g.dmInfo && k38g.dmInfo.ok && /(17,500|22,500)/.test(k38g.dmInfo.reply) && /3\.5|Month/i.test(k38g.dmInfo.reply)
+      && k38g.boCollection && k38g.boCollection.ok && /₹/.test(k38g.boCollection.reply) && !/Admin Governance Hub active hai/i.test(k38g.boCollection.reply)
+      && k38g.openQ && k38g.openQ.ok && k38g.openQ.reply.length > 20 && !/Admin Governance Hub active hai/i.test(k38g.openQ.reply),
+      JSON.stringify({ dmInfo: k38g && k38g.dmInfo, boCollection: k38g && k38g.boCollection, openQ: k38g && k38g.openQ })
     );
 
     // 2. CMD Desktop 1440x900 check + Pay modal Copy Link

@@ -576,20 +576,63 @@ function mountV12115PrivacyFirewallAndKanhaRoutes(app, deps = {}) {
   });
 
   // =========================================================================
-  // v12.1.18 (Gate 137) — PART 5: 🦚 ASK KANHA LIVE HINGLISH ANALYTICS Q&A
+  // v12.1.18 (Gate 137) — PART 5: 🦚 ASK KANHA LIVE HINGLISH + GEMINI LLM Q&A
   // =========================================================================
+  async function callKanhaGeminiLlmV12138g({ question, systemPrompt, liveContext }) {
+    const apiKey = cleanStr(process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '');
+    const projId = cleanStr(process.env.GOOGLE_CLOUD_PROJECT || process.env.GCLOUD_PROJECT || 'samyak-one-portal');
+    const gcpTok = apiKey ? '' : await fetchGcpMetadataTokenV12115();
+    const endpoints = [];
+    if (apiKey) {
+      endpoints.push({
+        url: `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+        headers: {}
+      });
+    }
+    if (gcpTok) {
+      endpoints.push({
+        url: `https://aiplatform.googleapis.com/v1/projects/${encodeURIComponent(projId)}/locations/global/publishers/google/models/gemini-2.5-flash:generateContent`,
+        headers: { Authorization: `Bearer ${gcpTok}`, 'x-goog-user-project': projId }
+      });
+      endpoints.push({
+        url: `https://us-central1-aiplatform.googleapis.com/v1/projects/${encodeURIComponent(projId)}/locations/us-central1/publishers/google/models/gemini-2.5-flash:generateContent`,
+        headers: { Authorization: `Bearer ${gcpTok}`, 'x-goog-user-project': projId }
+      });
+    }
+    const reqBody = {
+      systemInstruction: { parts: [{ text: `${systemPrompt}\n\n${liveContext}` }] },
+      contents: [{ role: 'user', parts: [{ text: String(question || '') }] }],
+      generationConfig: { temperature: 0.35, maxOutputTokens: 240 }
+    };
+    for (const ep of endpoints) {
+      try {
+        const r = await httpsPostJsonV12115(ep.url, ep.headers, reqBody, 7500);
+        const parts = r && r.body && r.body.candidates && r.body.candidates[0] &&
+          r.body.candidates[0].content && r.body.candidates[0].content.parts;
+        const txt = Array.isArray(parts) ? parts.map((p) => cleanStr(p && p.text)).filter(Boolean).join(' ').trim() : '';
+        if (txt) return { ok: true, text: txt, provider: 'gemini-2.5-flash' };
+      } catch (_eLlm) {}
+    }
+    return { ok: false, text: '', provider: 'offline' };
+  }
+
   const handleKanhaAsk = async (req, res) => {
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
     const q = (req && req.query) || {};
     const b = (req && req.body) || {};
     const question = cleanStr(b.question || b.query || b.q || q.q || q.question || '');
     if (!question) {
-      return res.status(400).json({ ok: false, error: 'Please ask a question in Hinglish or English.' });
+      return res.status(400).json({ ok: false, error: 'Please ask a question in Hinglish, Hindi, or English.' });
     }
     const flags = resolvePrivacyViewerFlagsV12115(req, samyakV700);
     const getPool = typeof deps.getPool === 'function' ? deps.getPool : () => null;
     const pool = getPool();
-    const low = question.toLowerCase();
+    let kanhaLiveV12121 = null;
+    try { kanhaLiveV12121 = require('./samyak_v12121_kanha_live_ws_engine'); } catch (_eKReq) {}
+    const normQ = (kanhaLiveV12121 && typeof kanhaLiveV12121.normalizeKanhaQueryV12138g === 'function')
+      ? kanhaLiveV12121.normalizeKanhaQueryV12138g(question)
+      : question;
+    const low = normQ.toLowerCase();
 
     // Resolve viewer branch & role cleanly
     let viewer = null;
@@ -614,22 +657,20 @@ function mountV12115PrivacyFirewallAndKanhaRoutes(app, deps = {}) {
 
     // v12.1.21 (Gate 138C): <5ms Direct Portal Action & 3-Layer Privacy Firewall Check (Zero 2-Question Quizzes!)
     try {
-      const kanhaLiveV12121 = require('./samyak_v12121_kanha_live_ws_engine');
-      const fastHit = kanhaLiveV12121.classifyDirectPortalActionV12121(question, flags);
+      const fastHit = kanhaLiveV12121 && kanhaLiveV12121.classifyDirectPortalActionV12121(question, flags);
       if (fastHit) {
-        const allowRadheFast = Boolean(b.isFirstTurn === true || Number(b.turnNumber) === 1);
         let safeFastReply = kanhaLiveV12121.applyFullKanhaPrivacyFirewallV12121(fastHit.reply, flags);
-        if (!allowRadheFast) safeFastReply = String(safeFastReply || '').replace(/^\s*Radhe\s+Radhe[,!.\s🙏-]*/i, '').trim() || safeFastReply;
+        safeFastReply = String(safeFastReply || '').replace(/^\s*Radhe\s+Radhe[,!.\s🙏-]*/i, '').trim() || safeFastReply;
         const fastPayload = kanhaLiveV12121.sanitizeKanhaPayloadV12121({
           ok: true,
-          version: 'v12.1.21',
+          version: 'v12.1.38g',
           language: 'hinglish',
           intent: fastHit.intent,
           privacyBlocked: Boolean(fastHit.blockedByPrivacyFirewall),
           reply: safeFastReply,
           answer: safeFastReply,
           directAction: fastHit.tool ? { tool: fastHit.tool, args: fastHit.args } : null,
-          metrics: {},
+          metrics: fastHit.tool === 'open_course' ? fastHit.args : {},
           action: fastHit.tool === 'navigate_tab'
             ? { label: fastHit.args.label || fastHit.args.tab, tab: fastHit.args.tab, subTab: fastHit.args.subTab || '' }
             : (fastHit.tool === 'open_form'
@@ -642,8 +683,37 @@ function mountV12115PrivacyFirewallAndKanhaRoutes(app, deps = {}) {
     } catch (_eFast12121) {}
 
     try {
+      // Intent 0A: Direct Franchise Leads Navigation + Live Count (Hindi / Hinglish / English)
+      if (/\bfranchise\b/i.test(low) && /\b(leads?|crm|pipeline|kahan|open|show|khol|dikha|tab|kitn|center)\b/i.test(low) && !/\broyalty\b/i.test(low)) {
+        intent = 'FRANCHISE_LEADS_NAV';
+        let frCnt = 0;
+        if (pool && typeof pool.query === 'function') {
+          const fq = await pool.query(`SELECT COUNT(*)::int AS cnt FROM franchise_b2b_leads_v854`).catch(() => ({ rows: [{}] }));
+          frCnt = Number((fq.rows && fq.rows[0] && fq.rows[0].cnt) || 0);
+        }
+        metrics = { franchiseLeadsTotal: frCnt, route: 'FRANCHISE -> FRANCHISE_LEADS_CRM' };
+        directAction = { tool: 'navigate_tab', args: { tab: 'FRANCHISE', subTab: 'FRANCHISE_LEADS_CRM', label: 'Franchise Leads CRM' } };
+        action = { label: '🤝 Franchise Leads CRM', tab: 'FRANCHISE', subTab: 'FRANCHISE_LEADS_CRM' };
+        hinglishReply = `Franchise Leads CRM ("🏢 Franchise → Franchise Leads") khol diya hai! Abhi live ${frCnt.toLocaleString('en-IN')} Franchise B2B leads pipeline mein hain. Top menu ke Franchise tab se kabhi bhi open kar sakte hain (Franchise helpline: 74138.50777 / 74138.10777).`;
+      }
+      // Intent 0B: Pending Approvals / Open Queue Navigation (Hindi / Hinglish / English)
+      else if (/\b(pending\b.*\bapproval|approval\b.*\b(open|show|khol|dikha|pending|kahan))\b/i.test(low)) {
+        intent = 'PENDING_APPROVALS_NAV';
+        let openCnt = 0;
+        if (pool && typeof pool.query === 'function') {
+          const tq = await pool.query(
+            `SELECT COUNT(*)::int AS cnt FROM samyak_v1213_tasks WHERE UPPER(COALESCE(status,'')) <> 'DONE' AND ($1::boolean = TRUE OR LOWER(COALESCE(owner_email,'')) = $2)`,
+            [isAllScope, flags.email || '']
+          ).catch(() => ({ rows: [{}] }));
+          openCnt = Number((tq.rows && tq.rows[0] && tq.rows[0].cnt) || 0);
+        }
+        metrics = { openPendingItems: openCnt };
+        directAction = { tool: 'navigate_tab', args: { tab: 'TASKS', subTab: 'DEFAULT', label: 'Pending Approvals & Tasks' } };
+        action = { label: '✅ Pending Approvals & Tasks', tab: 'TASKS', subTab: 'DEFAULT' };
+        hinglishReply = `Pending Approvals & Tasks queue khol diya hai — abhi ${openCnt.toLocaleString('en-IN')} active items review/action ke liye open hain.`;
+      }
       // Intent 1: Anti-bluff alerts (CMD / Authorized Managers only)
-      if (/anti[- ]?bluff|bluff|fake\s*call|copy[- ]?paste|ghost\s*batch/i.test(low)) {
+      else if (/anti[- ]?bluff|bluff|fake\s*call|copy[- ]?paste|ghost\s*batch/i.test(low)) {
         intent = 'ANTI_BLUFF_ALERTS';
         if (!flags.isRealCmdNotViewAs && !(!flags.isViewAs && /sub_?admin|hr|manager/i.test(roleStr))) {
           hinglishReply = 'Namaste! Anti-Bluff review alerts sirf CMD aur authorized HO Managers ke liye restricted hain. Aap apne Green Benchmark tasks par focus kar sakte hain!';
@@ -677,30 +747,61 @@ function mountV12115PrivacyFirewallAndKanhaRoutes(app, deps = {}) {
           : `Radhe Radhe! Aapka live efficiency score abhi ${eff.userScorePct}% hai aur 7-Day Green Benchmark ${eff.greenTargetPct}% par hai. Green hone ke liye ${eff.nextActionLabel} — bas upar ya neeche click karein!`;
         action = { label: '🎯 Pending Tasks Clear Karein', fn: 'openTickTickTasksV1213', tab: eff.targetTab || 'HOME', subTab: eff.targetSubTab || 'TASKS' };
       }
-      // Intent 3: Today's Collection ("Aaj kitna collection hua?")
-      else if (/\b(aaj|today|todays)\b.*(collect|fee|paisa|revenue|kamai|hua|receipt|admission)|collection.*(aaj|today)/i.test(low)) {
+      // Intent 3: Today's Collection ("Aaj kitna collection hua?" / "Aaj ka Brand-Owned collection kitna hai?")
+      else if (/\b(aaj|today|todays)\b.*(collect|fee|paisa|revenue|kamai|hua|receipt|admission|brand[\s-]*owned)|collection.*(aaj|today)/i.test(low)) {
         intent = 'TODAY_COLLECTION';
+        const truthH = require('./samyak_v1212_brand_owned_truth_helper');
         let todayRs = 0;
         let todayCnt = 0;
+        let mtdBoRs = 0;
+        const askedBrandOwned = /\bbrand[\s-]*owned\b/i.test(low) && isAllScope;
         if (pool && typeof pool.query === 'function') {
-          const tQ = await pool.query(`
-            SELECT COALESCE(SUM(amount), 0)::bigint AS tot_rs, COUNT(*)::int AS cnt
-            FROM fee_receipts
-            WHERE amount > 0
-              AND COALESCE(student_name,'') !~* '(sanity|probe|dry\\s*check|dry\\s*run|auto\\s*probe)'
-              AND COALESCE(receipt_no,'') !~* '^(FEE-|SH1046-|SH1047-|PGADM-)'
-              AND COALESCE(payload_json->>'voided','false') <> 'true'
-              AND COALESCE(NULLIF(SUBSTRING(submitted_date_ist,1,10),''), TO_CHAR(COALESCE(receipt_date::timestamptz, created_at) AT TIME ZONE 'Asia/Kolkata','YYYY-MM-DD')) = $1
-              AND ($2::boolean = TRUE OR ($3 <> '' AND LOWER(COALESCE(NULLIF(branch_label,''), branch_code, '')) LIKE ('%' || $3 || '%')))
-          `, [todayYmd, isAllScope, brLow]).catch(() => ({ rows: [{}] }));
-          todayRs = Number((tQ.rows && tQ.rows[0] && tQ.rows[0].tot_rs) || 0);
-          todayCnt = Number((tQ.rows && tQ.rows[0] && tQ.rows[0].cnt) || 0);
+          if (askedBrandOwned) {
+            const [rowsQ, pgT] = await Promise.all([
+              pool.query(`
+                SELECT COALESCE(NULLIF(branch_label,''), branch_code, '') AS branch_nm, COALESCE(amount, 0)::numeric AS amt
+                FROM fee_receipts
+                WHERE amount > 0
+                  AND COALESCE(student_name,'') !~* '(sanity|probe|dry\\s*check|dry\\s*run|auto\\s*probe)'
+                  AND COALESCE(receipt_no,'') !~* '^(FEE-|SH1046-|SH1047-|PGADM-)'
+                  AND COALESCE(payload_json->>'voided','false') <> 'true'
+                  AND COALESCE(NULLIF(SUBSTRING(submitted_date_ist,1,10),''), TO_CHAR(COALESCE(receipt_date::timestamptz, created_at) AT TIME ZONE 'Asia/Kolkata','YYYY-MM-DD')) = $1
+              `, [todayYmd]).catch(() => ({ rows: [] })),
+              truthH.queryDirectPostgresDashboardTruthV1212(pool, { monthPrefix, upToYmd: todayYmd }).catch(() => null)
+            ]);
+            for (const row of (rowsQ.rows || [])) {
+              if (truthH.isCanonicalBrandOwnedBranchV1212(row.branch_nm)) {
+                todayRs += Number(row.amt || 0);
+                todayCnt += 1;
+              }
+            }
+            mtdBoRs = Number((pgT && pgT.brandOwned && pgT.brandOwned.collectedRs) || 0);
+          } else {
+            const tQ = await pool.query(`
+              SELECT COALESCE(SUM(amount), 0)::bigint AS tot_rs, COUNT(*)::int AS cnt
+              FROM fee_receipts
+              WHERE amount > 0
+                AND COALESCE(student_name,'') !~* '(sanity|probe|dry\\s*check|dry\\s*run|auto\\s*probe)'
+                AND COALESCE(receipt_no,'') !~* '^(FEE-|SH1046-|SH1047-|PGADM-)'
+                AND COALESCE(payload_json->>'voided','false') <> 'true'
+                AND COALESCE(NULLIF(SUBSTRING(submitted_date_ist,1,10),''), TO_CHAR(COALESCE(receipt_date::timestamptz, created_at) AT TIME ZONE 'Asia/Kolkata','YYYY-MM-DD')) = $1
+                AND ($2::boolean = TRUE OR ($3 <> '' AND LOWER(COALESCE(NULLIF(branch_label,''), branch_code, '')) LIKE ('%' || $3 || '%')))
+            `, [todayYmd, isAllScope, brLow]).catch(() => ({ rows: [{}] }));
+            todayRs = Number((tQ.rows && tQ.rows[0] && tQ.rows[0].tot_rs) || 0);
+            todayCnt = Number((tQ.rows && tQ.rows[0] && tQ.rows[0].cnt) || 0);
+          }
         }
-        metrics = { todayYmd, todayCollectionRs: todayRs, todayReceiptsCount: todayCnt };
-        const scopeName = isAllScope ? 'live network' : (primaryBranch || 'aapke center');
-        hinglishReply = todayRs > 0
-          ? `Radhe Radhe! Aaj (${todayYmd}) ${scopeName} par total ${fmtRs(todayRs)} collection hua hai (${todayCnt} verified receipts ke saath). Bahut badhiya raftaar hai — detail dekhne ke liye neeche click karein!`
-          : `Radhe Radhe! Aaj (${todayYmd}) abhi tak ${scopeName} par ${fmtRs(0)} receipt log hui hai (${todayCnt} entries). Naya Admission ya Due Fee entry log karne ke liye neeche button dabayein!`;
+        metrics = askedBrandOwned
+          ? { todayYmd, brandOwnedTodayCollectionRs: todayRs, brandOwnedTodayReceipts: todayCnt, brandOwnedMtdRs: mtdBoRs, monthPrefix }
+          : { todayYmd, todayCollectionRs: todayRs, todayReceiptsCount: todayCnt };
+        if (askedBrandOwned) {
+          hinglishReply = `Aaj (${todayYmd} IST) Brand-Owned hubs ka live PG collection ${fmtRs(todayRs)} (${todayCnt} verified receipts) hai; aur is mahine (${monthPrefix}) ka live Brand-Owned MTD collection ${fmtRs(mtdBoRs)} hai.`;
+        } else {
+          const scopeName = isAllScope ? 'live network' : (primaryBranch || 'aapke center');
+          hinglishReply = todayRs > 0
+            ? `Aaj (${todayYmd}) ${scopeName} par total ${fmtRs(todayRs)} collection hua hai (${todayCnt} verified receipts ke saath). Bahut badhiya raftaar hai — detail dekhne ke liye neeche click karein!`
+            : `Aaj (${todayYmd}) abhi tak ${scopeName} par ${fmtRs(0)} receipt log hui hai (${todayCnt} entries). Naya Admission ya Due Fee entry log karne ke liye neeche button dabayein!`;
+        }
         action = { label: '💵 Fees & Receipts Dekhein', tab: 'STUDENTS', subTab: 'CASH_HISAB' };
       }
       // Intent 4: Monthly Collection / Target Remaining ("Is mahine ka collection / target kitna bacha?")
@@ -789,86 +890,85 @@ function mountV12115PrivacyFirewallAndKanhaRoutes(app, deps = {}) {
           action = { label: '📚 Courses & Fees Catalog', tab: 'STUDENTS', subTab: 'COURSES_FEES' };
         }
       }
-      // Intent 6: Strict Role-Wise Default Guidance (Stop Talking Admissions to Non-Counselors!)
+      // Intent 6: Real Vertex AI / Gemini 2.5 Flash LLM Brain + Live Role-Scoped Context (ZERO canned role banners!)
       else {
         let v12127Mod = null;
         try { v12127Mod = require('./samyak_v12127_pulse_hrms_rbac_royalty_hardening_engine'); } catch (_eMod) {}
         const roleCtx = v12127Mod ? v12127Mod.resolveStrictRoleScopeV12127(viewer, req) : { scope: 'BRANCH_COUNSELOR', isCounselor: true };
-        if (roleCtx.scope !== 'BRANCH_COUNSELOR') {
-          intent = `ROLE_SCOPED_GUIDANCE_${roleCtx.scope}`;
-          const ROLE_KANHA_GUIDANCE = {
-            HR: {
-              reply: 'Aapke HR & Samyak Pulse workspace mein aaj ke KPIs, Missing-Out Regularizations, Pending Onboarding (Brand-Owned), Shift/Leave approvals aur Dec-26 Payroll Finalize ready hain. Top-right "HR & Pulse Video Guide" se 6-chapter walkthrough bhi dekh sakte hain!',
-              action: { label: '📍 Samyak Pulse HR Cockpit', fn: 'openSamyakPulseAttendanceV1048', tab: 'HR' }
-            },
-            ACCOUNTS_AUDIT: {
-              reply: 'Accounts & Audit workspace ready hai: Payment Audit (future-dated receipt flags), Saturday Hisab, Custodian Cash-to-HO, aur Monthly Franchise Royalty Calculator (11% + 18% GST + ₹354 SIM) 1 click mein review karein.',
-              action: { label: '🏦 Accounts & Audit Desk', tab: 'ACCOUNTS' }
-            },
-            FRANCHISE_B2B: {
-              reply: 'Franchise B2B desk active hai: apni assigned B2B leads, Chat 10777 (+91 74138 10777), 30-day Franchise Onboarding aur Partner ROI Booklet follow-ups yahan manage karein. Hamesha 74138.50777 / 74138.10777 share karein.',
-              action: { label: '🤝 Franchise B2B Pipeline', tab: 'FRANCHISE', subTab: 'FRANCHISE_LEADS_CRM' }
-            },
-            NEW_LEAD_TEAM: {
-              reply: 'New Lead Team intake desk ready hai: fresh enquiries ko 10 minute ke andar introduce karke nearest Samyak branch mein route karein (strictly fresh intake & routing only; Student Helpline: 9.105.106.105, No-Demo Policy).',
-              action: { label: '🔥 Fresh Lead Intake', tab: 'LEADS', subTab: 'QUEUE' }
-            },
-            HQ_OPS_TECH: {
-              reply: 'HQ Ops & Tech workspace active hai: apne assigned HQ tasks, infrastructure/asset tickets, aur Custodian settlements track karein.',
-              action: { label: '✅ HQ Tasks & Ops', tab: 'TASKS' }
-            },
-            HIRING: {
-              reply: 'Hiring & TalentOS workspace active hai: open trainer/counselor requisitions, candidate screening aur interview pipeline review karein.',
-              action: { label: '💼 Hiring Pipeline', tab: 'HIRING' }
-            },
-            DM: {
-              reply: 'Digital Marketing Command Center active hai: GBP reviews, SEO coverage, aur campaign performance check karein.',
-              action: { label: '📈 DM & GBP Hub', tab: 'DM' }
-            },
-            PARTNER_SUPPORT: {
-              reply: 'Partner Support Desk active hai: Partner Support tickets, Non-Brand-Owned 1st-level Onboarding review aur Monthly Royalty status yahan track karein.',
-              action: { label: '🤝 Partner Support & Tickets', tab: 'FRANCHISE' }
-            },
-            ADMIN_CMD: {
-              reply: 'Admin Governance Hub active hai: Portal_Correction_Queue, Non-Brand-Owned Onboarding approvals/overrides, HQ escalations aur executive approvals 1 click mein action karein.',
-              action: { label: '🛡️ Admin Approvals & Corrections', tab: 'TASKS' }
-            }
-          };
-          const pickedRole = ROLE_KANHA_GUIDANCE[roleCtx.scope] || ROLE_KANHA_GUIDANCE.HQ_OPS_TECH;
-          hinglishReply = pickedRole.reply;
-          action = pickedRole.action;
-          metrics = { roleScope: roleCtx.scope, domainKbUnified: true };
-        } else {
-          intent = 'PENDING_LEADS_AND_DUES';
-          let hotLeads = 0;
-          let openDueStudents = 0;
-          let openDueRs = 0;
-          if (pool && typeof pool.query === 'function') {
-            const [lQ, dQ] = await Promise.all([
-              pool.query(`
-                SELECT COUNT(*)::int AS cnt
-                FROM mumbai_leados_leads_v530
-                WHERE COALESCE(is_canary, FALSE) = FALSE
-                  AND (UPPER(COALESCE(bucket,''))='HOT' OR UPPER(COALESCE(stage,'')) IN ('NEW','HOT','HOT FOLLOW-UP','CALLBACK SCHEDULED'))
-                  AND ($1::boolean = TRUE OR LOWER(COALESCE(owner_email,'')) = $2 OR ($3 <> '' AND LOWER(COALESCE(branch_canon,'')) LIKE ('%' || $3 || '%')))
-              `, [isAllScope, flags.email || '', brLow]).catch(() => ({ rows: [{}] })),
-              pool.query(`
-                SELECT COUNT(*)::int AS cnt,
-                       COALESCE(SUM(canonical_balance_due), 0)::bigint AS due_rs
-                FROM v_canonical_student_fee_ledger
-                WHERE UPPER(COALESCE(status,'ACTIVE')) NOT IN ('CANCELLED','VOID','DROPPED')
-                  AND COALESCE(student_name,'') !~* '(sanity|probe|dry\\s*check|dry\\s*run)'
-                  AND canonical_balance_due > 0
-                  AND ($1::boolean = TRUE OR ($2 <> '' AND LOWER(COALESCE(branch_name, branch_code, '')) LIKE ('%' || $2 || '%')))
-              `, [isAllScope, brLow]).catch(() => ({ rows: [{}] }))
+        intent = `GEMINI_LLM_${roleCtx.scope}`;
+
+        let openTasksCnt = 0;
+        let frLeadsCnt = 0;
+        let hotLeads = 0;
+        let openDueStudents = 0;
+        let openDueRs = 0;
+        let mtdBoRs = 0;
+        if (pool && typeof pool.query === 'function') {
+          const [tRes, lRes, dRes] = await Promise.all([
+            pool.query(
+              `SELECT COUNT(*)::int AS cnt FROM samyak_v1213_tasks WHERE UPPER(COALESCE(status,'')) <> 'DONE' AND ($1::boolean = TRUE OR LOWER(COALESCE(owner_email,'')) = $2)`,
+              [isAllScope, flags.email || '']
+            ).catch(() => ({ rows: [{}] })),
+            pool.query(
+              `SELECT COUNT(*)::int AS cnt FROM mumbai_leados_leads_v530 WHERE COALESCE(is_canary, FALSE) = FALSE AND (UPPER(COALESCE(bucket,''))='HOT' OR UPPER(COALESCE(stage,'')) IN ('NEW','HOT','HOT FOLLOW-UP','CALLBACK SCHEDULED')) AND ($1::boolean = TRUE OR LOWER(COALESCE(owner_email,'')) = $2 OR ($3 <> '' AND LOWER(COALESCE(branch_canon,'')) LIKE ('%' || $3 || '%')))`,
+              [isAllScope, flags.email || '', brLow]
+            ).catch(() => ({ rows: [{}] })),
+            roleCtx.scope === 'BRANCH_COUNSELOR'
+              ? pool.query(
+                  `SELECT COUNT(*)::int AS cnt, COALESCE(SUM(canonical_balance_due), 0)::bigint AS due_rs FROM v_canonical_student_fee_ledger WHERE UPPER(COALESCE(status,'ACTIVE')) NOT IN ('CANCELLED','VOID','DROPPED') AND COALESCE(student_name,'') !~* '(sanity|probe|dry\\s*check|dry\\s*run)' AND canonical_balance_due > 0 AND ($1::boolean = TRUE OR ($2 <> '' AND LOWER(COALESCE(branch_name, branch_code, '')) LIKE ('%' || $2 || '%')))`,
+                  [isAllScope, brLow]
+                ).catch(() => ({ rows: [{}] }))
+              : Promise.resolve({ rows: [{}] })
+          ]);
+          openTasksCnt = Number((tRes.rows && tRes.rows[0] && tRes.rows[0].cnt) || 0);
+          hotLeads = Number((lRes.rows && lRes.rows[0] && lRes.rows[0].cnt) || 0);
+          openDueStudents = Number((dRes.rows && dRes.rows[0] && dRes.rows[0].cnt) || 0);
+          openDueRs = Number((dRes.rows && dRes.rows[0] && dRes.rows[0].due_rs) || 0);
+          if (flags.isRealCmdNotViewAs) {
+            const truthH = require('./samyak_v1212_brand_owned_truth_helper');
+            const [fq, pgT] = await Promise.all([
+              pool.query(`SELECT COUNT(*)::int AS cnt FROM franchise_b2b_leads_v854`).catch(() => ({ rows: [{}] })),
+              truthH.queryDirectPostgresDashboardTruthV1212(pool, { monthPrefix, upToYmd: todayYmd }).catch(() => null)
             ]);
-            hotLeads = Number((lQ.rows && lQ.rows[0] && lQ.rows[0].cnt) || 0);
-            openDueStudents = Number((dQ.rows && dQ.rows[0] && dQ.rows[0].cnt) || 0);
-            openDueRs = Number((dQ.rows && dQ.rows[0] && dQ.rows[0].due_rs) || 0);
+            frLeadsCnt = Number((fq.rows && fq.rows[0] && fq.rows[0].cnt) || 0);
+            mtdBoRs = Number((pgT && pgT.brandOwned && pgT.brandOwned.collectedRs) || 0);
           }
-          metrics = { hotLeads, openDueStudents, openDueRs, roleScope: 'BRANCH_COUNSELOR' };
-          hinglishReply = `Abhi aapke branch scope mein ${hotLeads} hot pending leads hain aur ${openDueStudents} students ke ${fmtRs(openDueRs)} installment dues open hain. Pehle hot leads ko 15 minute ke andar call karein (No-Demo Policy: Expert Counselling book karein; Helpline: 9.105.106.105)!`;
+        }
+
+        const sysPrompt = kanhaLiveV12121
+          ? kanhaLiveV12121.buildKanhaLiveSystemInstructionV12121(flags, viewer || { role: roleStr, primaryBranch })
+          : 'You are Bal Kanha inside Samyak One Portal. Answer the user directly in crisp Hinglish.';
+        const brainCtx = kanhaLiveV12121
+          ? await kanhaLiveV12121.buildLiveBrainContextV12137(pool, viewer || { role: roleStr, allowedBranches: primaryBranch ? [primaryBranch] : [] }, b, flags).catch(() => '')
+          : '';
+        const extraFacts = [
+          brainCtx,
+          `- Role Scope: ${roleCtx.scope}; Today (${todayYmd} IST); Open tasks in scope: ${openTasksCnt}.`,
+          roleCtx.scope === 'HR' ? '- Focus for HR: Samyak Pulse attendance (/?form=punch), Missing-Out regularizations, Brand-Owned Onboarding, and monthly payroll finalize.' : '',
+          flags.isRealCmdNotViewAs ? `- Executive snapshot: ${frLeadsCnt} live Franchise B2B leads, ${monthPrefix} Brand-Owned MTD collection ${fmtRs(mtdBoRs)}.` : '',
+          '- Portal navigation tabs: HOME (Focus & Approvals), LEADS (Student Leads Pipeline), STUDENTS (Student 360°, Courses & Fees, Certificates, Submitted Forms), FRANCHISE (Franchise Leads CRM, Centers, Royalty), PARTNERS, HR (Samyak Pulse), ADMIN (Unified 5-Tab Hub), TASKS.',
+          '- Answer the EXACT question directly in 1–2 natural Hinglish sentences (do NOT start with "Radhe Radhe", do NOT recite a generic role summary unless asked what to work on today).'
+        ].filter(Boolean).join('\n');
+
+        const llmRes = await callKanhaGeminiLlmV12138g({
+          question,
+          systemPrompt: sysPrompt,
+          liveContext: extraFacts
+        });
+
+        metrics = { roleScope: roleCtx.scope, domainKbUnified: true, llmProvider: llmRes.provider, openTasksCnt, hotLeads };
+        if (llmRes.ok && llmRes.text) {
+          hinglishReply = llmRes.text;
+          if (roleCtx.scope === 'HR') action = { label: '📍 Samyak Pulse HR Cockpit', fn: 'openSamyakPulseAttendanceV1048', tab: 'HR' };
+        } else if (roleCtx.scope === 'HR') {
+          hinglishReply = `Samyak Pulse HR cockpit ready hai — abhi ${openTasksCnt} open HR tasks review ke liye pending hain. Missing-Out regularizations, Onboarding aur Payroll Finalize upar HR tab se action karein!`;
+          action = { label: '📍 Samyak Pulse HR Cockpit', fn: 'openSamyakPulseAttendanceV1048', tab: 'HR' };
+        } else if (roleCtx.scope === 'BRANCH_COUNSELOR') {
+          hinglishReply = `Abhi aapke branch scope mein ${hotLeads} hot pending leads hain aur ${openDueStudents} students ke ${fmtRs(openDueRs)} dues open hain. Pehle hot leads par 15 min mein call karein (Student Helpline: 9.105.106.105).`;
           action = { label: '🔥 Hot Leads Queue Kholein', tab: 'LEADS', subTab: 'QUEUE' };
+        } else {
+          hinglishReply = `Aapka question "${question}" note kar liya hai. Abhi aapke scope mein ${openTasksCnt} active tasks open hain — kis specific module, course ya metric (jaise "Digital Marketing course ki fee", "Franchise Leads", ya "Aaj ka collection") par detail chahiye?`;
+          action = { label: '✅ Active Tasks & Queue', tab: 'TASKS' };
         }
       }
     } catch (_eAsk) {

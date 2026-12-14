@@ -572,27 +572,89 @@ html body .smyk12114-back-to-top {
   pointer-events: auto;
 }
 
-.smyk-k2-hdr {
-  padding: 12px 14px;
-  border-bottom: 1px solid var(--smyk-v2-drawer-border);
+.smyk-k2-hero {
+  position: relative;
+  width: 100%;
+  height: 170px;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: 0 !important;
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+.smyk-k2-hero-top {
+  position: absolute;
+  top: 8px;
+  left: 12px;
+  right: 10px;
+  z-index: 4;
   display: flex;
   align-items: center;
-  gap: 10px;
-  background: linear-gradient(135deg, rgba(15, 118, 110, 0.09), rgba(245, 158, 11, 0.08));
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
 }
-.smyk-k2-avatar {
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  overflow: hidden;
-  border: 2px solid #f59e0b;
-  flex-shrink: 0;
-  background: #fffbeb;
+.smyk-k2-hero-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.86);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  color: #18181b;
+  pointer-events: auto;
 }
-.smyk-k2-avatar video {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
+html[data-theme="dark"] .smyk-k2-hero-title,
+html[data-theme-mode="night"] .smyk-k2-hero-title {
+  background: rgba(24, 24, 27, 0.82);
+  color: #f4f4f5;
+}
+.smyk-k2-hero-top .smyk-k2-btn {
+  pointer-events: auto;
+  background: rgba(255, 255, 255, 0.88);
+  color: #18181b;
+}
+#smykK2HeroStage {
+  position: relative !important;
+  width: 100% !important;
+  height: 170px !important;
+  border-radius: 0 !important;
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  overflow: hidden !important;
+}
+#smykK2HeroStage video {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+  border-radius: 0 !important;
+  border: none !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  -webkit-mask-image: linear-gradient(to bottom, #000 68%, transparent 100%) !important;
+  mask-image: linear-gradient(to bottom, #000 68%, transparent 100%) !important;
+  transition: opacity 0.36s ease !important;
+}
+#smykK2HeroStage[data-clip-alpha="1"] video {
+  object-fit: contain !important;
+  -webkit-mask-image: none !important;
+  mask-image: none !important;
+  filter: drop-shadow(0 8px 18px rgba(15, 23, 42, 0.22)) !important;
+}
+#smykK2HeroStage.is-listening video {
+  filter: drop-shadow(0 0 14px rgba(16, 185, 129, 0.55)) !important;
+}
+#smykK2HeroStage.is-speaking video {
+  filter: drop-shadow(0 0 14px rgba(245, 158, 11, 0.55)) !important;
+}
+#smykK2HeroStage.is-celebrating video {
+  filter: drop-shadow(0 0 16px rgba(250, 204, 21, 0.72)) !important;
 }
 .smyk-k2-role-badge {
   display: inline-flex;
@@ -604,6 +666,87 @@ html body .smyk12114-back-to-top {
   background: rgba(15, 118, 110, 0.12);
   color: #0f766e;
   border: 1px solid rgba(15, 118, 110, 0.28);
+}
+
+/* Sacred Gifts Vault (Mor Pankh / Makkhan Handi / Golden Bansuri / Lotus-Crown) */
+.smyk-gifts-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+.smyk-gift-card {
+  border: 1px solid var(--smyk-v2-drawer-border, #e2e8f0);
+  border-radius: 12px;
+  padding: 9px;
+  background: rgba(255, 255, 255, 0.6);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+html[data-theme="dark"] .smyk-gift-card,
+html[data-theme-mode="night"] .smyk-gift-card {
+  background: rgba(30, 32, 42, 0.75);
+}
+.smyk-gift-card.is-earned {
+  border-color: rgba(245, 158, 11, 0.65);
+  background: linear-gradient(135deg, rgba(255, 251, 235, 0.85), rgba(236, 253, 245, 0.72));
+}
+html[data-theme="dark"] .smyk-gift-card.is-earned,
+html[data-theme-mode="night"] .smyk-gift-card.is-earned {
+  background: linear-gradient(135deg, rgba(66, 32, 6, 0.38), rgba(6, 78, 59, 0.35));
+}
+.smyk-gift-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.smyk-gift-top img {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+.smyk-gift-badge {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.18);
+  color: var(--smyk-v2-drawer-muted, #475569);
+}
+.smyk-gift-card.is-earned .smyk-gift-badge {
+  background: #dcfce7;
+  color: #166534;
+}
+.smyk-gift-prog-bar {
+  height: 5px;
+  width: 100%;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.25);
+  overflow: hidden;
+}
+.smyk-gift-prog-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #f59e0b, #10b981);
+}
+.smyk-gift-toast {
+  position: fixed;
+  right: 20px;
+  bottom: 186px;
+  z-index: 2147483510;
+  width: min(330px, 90vw);
+  border-radius: 16px;
+  padding: 12px 14px;
+  background: var(--smyk-v2-drawer-bg, #fffbeb);
+  color: var(--smyk-v2-drawer-ink, #18181b);
+  border: 1.5px solid #f59e0b;
+  box-shadow: 0 18px 44px rgba(146, 64, 14, 0.28);
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 
 .smyk-k2-controls {
