@@ -246,9 +246,36 @@
     });
   }
 
+  function purgeDuplicateBansuriBarsV2() {
+    var nodes = document.querySelectorAll('#smyk12118GreenBenchmarkBar, [data-v12138-bansuri], [data-v12120-bansuri-bar], [data-v12137-bansuri], #smyk1110BansuriBar');
+    var keptMain = false;
+    for (var i = 0; i < nodes.length; i++) {
+      var el = nodes[i];
+      if (!el || !el.parentNode) continue;
+      if (el.id === 'smyk1110BansuriBar' && !keptMain) {
+        keptMain = true;
+        continue;
+      }
+      el.parentNode.removeChild(el);
+    }
+  }
+
   function removeDuplicateStageClutterV2() {
-    // Suppress legacy floating Muse/Audio pills cleanly
-    ['smykMuse1080Root', 'smykMuse1080Pod', 'smykMuse1080Pill', 'smyk970Muse3dDock', 'smyk982GlobalAudioStopBar'].forEach(function (id) {
+    purgeDuplicateBansuriBarsV2();
+    // Hard-remove legacy floating Buddy / Muse / Admin switchbars so zero duplicates survive lazy loads
+    [
+      'smyk970Muse3dDock',
+      'smyk982BuddyRig',
+      'smyk982BuddyMicroBubble',
+      'smyk982BuddyQuickHoverActions',
+      'smyk982GlobalAudioStopBar',
+      'smyk840PeacefulRbacCard',
+      'smyk982AdminTopSwitchBar'
+    ].forEach(function (id) {
+      var n = document.getElementById(id);
+      if (n && n.parentNode) n.parentNode.removeChild(n);
+    });
+    ['smykMuse1080Root', 'smykMuse1080Pod', 'smykMuse1080Pill'].forEach(function (id) {
       var n = document.getElementById(id);
       if (n && n.parentNode) n.style.display = 'none';
     });
@@ -315,16 +342,24 @@
     var stage = document.getElementById('s137KanhaStage');
     if (stage) {
       stage.setAttribute('data-kanha-stage', '1');
+      stage.classList.add('show');
+      stage.style.opacity = '1';
+      stage.style.visibility = 'visible';
+      stage.style.display = 'block';
       return stage;
     }
     if (!document.body) return null;
     stage = document.createElement('div');
     stage.id = 's137KanhaStage';
+    stage.className = 'show';
     stage.setAttribute('data-kanha-stage', '1');
     stage.setAttribute('role', 'button');
     stage.setAttribute('tabindex', '0');
     stage.setAttribute('aria-label', 'Ask Kanha AI Companion');
     stage.title = 'Click to open Ask Kanha';
+    stage.style.opacity = '1';
+    stage.style.visibility = 'visible';
+    stage.style.display = 'block';
     stage.innerHTML =
       '<div class="s137-glow"></div>' +
       '<video muted playsinline loop preload="auto" style="opacity:1" src="' + CLIPS.diya + '"></video>' +
@@ -377,6 +412,7 @@
   }
 
   function ensureBansuriHostV2() {
+    purgeDuplicateBansuriBarsV2();
     var bar = document.getElementById('smyk1110BansuriBar');
     if (bar) return bar;
     var hdr = document.getElementById('smyk700AppleHeader') || document.querySelector('header');
@@ -393,7 +429,10 @@
 
   function renderBansuriV2(optionalBarOrForce) {
     var force = optionalBarOrForce === true;
-    var bar = (optionalBarOrForce && optionalBarOrForce.nodeType === 1) ? optionalBarOrForce : ensureBansuriHostV2();
+    if (optionalBarOrForce && optionalBarOrForce.nodeType === 1 && optionalBarOrForce.id !== 'smyk1110BansuriBar' && optionalBarOrForce.parentNode) {
+      optionalBarOrForce.parentNode.removeChild(optionalBarOrForce);
+    }
+    var bar = ensureBansuriHostV2();
     if (!bar) return Promise.resolve(null);
 
     return fetchProgressMeV2(force).then(function (j) {
@@ -1094,6 +1133,13 @@
   }
 
   // Run cleanly once DOM is interactive/complete (no heavy MutationObserver/polling loops)
+  window.addEventListener('samyak:stage-rendered', function () {
+    purgeDuplicateBansuriBarsV2();
+    removeDuplicateStageClutterV2();
+    syncHeaderV2();
+    ensureKanhaStageV2();
+  });
+
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', function () {
       setTimeout(syncAllV2, 60);

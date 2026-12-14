@@ -262,6 +262,14 @@
 
   // PART 3 (v12.1.20 Gate 138B): Ultra-Clean Zero-Text Bansuri Flute + Gliding Mor Pankh Bar
   function paintGreenBenchmarkBarV12118(bench) {
+    if (window.__SMYK_SHELL_V2_ACTIVE) {
+      const legacyBar = document.getElementById('smyk12118GreenBenchmarkBar');
+      if (legacyBar && legacyBar.parentNode) legacyBar.parentNode.removeChild(legacyBar);
+      if (window.SamyakShellV2 && typeof window.SamyakShellV2.renderBansuri === 'function') {
+        window.SamyakShellV2.renderBansuri(false);
+      }
+      return;
+    }
     ensureStylesV1110();
     const hdr = document.getElementById('smyk700AppleHeader') || document.querySelector('header');
     if (!hdr || !hdr.parentNode) return;

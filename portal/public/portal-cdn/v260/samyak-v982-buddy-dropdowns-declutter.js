@@ -578,124 +578,24 @@
 
   function showBuddyMicroBubbleV982(msgText, ms) {
     const b = document.getElementById('smyk982BuddyMicroBubble');
-    if (!b) return;
-    b.textContent = msgText;
-    b.classList.add('is-shown');
-    clearTimeout(b.__t);
-    b.__t = setTimeout(() => b.classList.remove('is-shown'), ms || 3800);
+    if (b && b.parentNode) b.parentNode.removeChild(b);
+    return;
   }
 
   function renderLivingBuddyDesktopPetV982() {
-    let dock = document.getElementById('smyk970Muse3dDock');
-    if (!dock && document.body) {
-      dock = document.createElement('div');
-      dock.id = 'smyk970Muse3dDock';
-      dock.innerHTML = '<div id="smyk970Muse3dStudioStage"><div class="smyk970-muse-shadow"></div><span id="smyk970MuseTodoBadge" style="display:none;">0</span><span class="smyk970-muse-pill-lbl">Buddy ✨</span></div>';
-      dock.onclick = function () {
-        if (typeof window.toggleMuse3dStudioPanelV970 === 'function') window.toggleMuse3dStudioPanelV970();
-      };
-      document.body.appendChild(dock);
-    }
-    if (!dock) return;
-    dock.style.setProperty('display', 'block', 'important');
-    dock.style.setProperty('visibility', 'visible', 'important');
-    dock.style.setProperty('opacity', '1', 'important');
-
-    const ch = CHARACTERS_982[BUDDY_LIVE.characterId] || CHARACTERS_982.FLUFF_CREAM;
-    const act = BUDDY_LIVE.activity || 'DESK';
-    const outfit = effectiveOutfitKeyV982();
-    const scale = (BUDDY_LIVE.growth && BUDDY_LIVE.growth.scaleFactor) || 1.0;
-
-    dock.setAttribute('data-buddy-pose', act === 'FACE' ? 'FACE' : act);
-    dock.classList.toggle('is-edge-peeking', act === 'EDGE_PEEK');
-    dock.title = `Buddy (${BUDDY_LIVE.growth.stageTitle} · ${BUDDY_LIVE.weather.outfitLabel}) — Click to open Proactive Hinglish Co-Pilot`;
-
-    const oldPlush = document.getElementById('smyk970MusePlushImg');
-    const oldCal = document.getElementById('smyk970MuseCalImg');
-    if (oldPlush) oldPlush.style.display = 'none';
-    if (oldCal) oldCal.style.display = 'none';
-
-    let stage = document.getElementById('smyk970Muse3dStudioStage') || dock;
-    let rig = document.getElementById('smyk982BuddyRig');
-    if (!rig) {
-      rig = document.createElement('div');
-      rig.id = 'smyk982BuddyRig';
-      stage.insertBefore(rig, stage.firstChild);
-
-      const bubble = document.createElement('div');
-      bubble.id = 'smyk982BuddyMicroBubble';
-      dock.appendChild(bubble);
-
-      const qRing = document.createElement('div');
-      qRing.id = 'smyk982BuddyQuickHoverActions';
-      qRing.innerHTML = `
-        <button type="button" title="Pet Buddy (+Joy)" onclick="event.stopPropagation();window.interactWithBuddyV982('PET_HEAD')">🤚</button>
-        <button type="button" title="Give Treat (+15 XP)" onclick="event.stopPropagation();window.interactWithBuddyV982('GIVE_TREAT')">🍪</button>
-        <button type="button" title="Switch Activity / Pose" onclick="event.stopPropagation();window.cycleBuddyActivityQuickV982()">💻</button>
-        <button type="button" title="Toggle Screen Roam vs Corner" onclick="event.stopPropagation();window.toggleBuddyScreenRoamV982()">🏃</button>
-      `;
-      dock.appendChild(qRing);
-    }
-
-    rig.style.transform = `scale(${scale.toFixed(2)})`;
-    rig.classList.toggle('is-walking', act === 'WALK');
-
-    if (ch.kind === 'FLUFF_RIG') {
-      rig.innerHTML = buildFluffyHoodedBuddySvgV982(ch, act, outfit);
-    } else {
-      // 3D Studio Plush Pet (`KITTY`, `PUPPY`, `PANDA`, `BUNNY`, `BEAR`)
-      const poseInfo = (ch.altPoses && ch.altPoses[act]) ? ch.altPoses[act] : { sprite: ch.sprite, eyes: ch.eyes };
-      const dPct = (poseInfo.eyes.r * 2).toFixed(2) + '%';
-      rig.innerHTML = `
-        <div style="position:relative;width:88px;height:88px;margin:0 auto;">
-          <img id="smyk982BuddyBaseSprite" src="${poseInfo.sprite}" alt="Buddy" />
-          <div id="smyk982EyeLeft" class="smyk982-eye-socket" style="left:${poseInfo.eyes.lx}%;top:${poseInfo.eyes.ly}%;width:${dPct};height:${dPct};">
-            <div class="smyk982-eye-iris"><span class="smyk982-eye-spark1"></span><span class="smyk982-eye-spark2"></span></div>
-          </div>
-          <div id="smyk982EyeRight" class="smyk982-eye-socket" style="left:${poseInfo.eyes.rx}%;top:${poseInfo.eyes.ry}%;width:${dPct};height:${dPct};">
-            <div class="smyk982-eye-iris"><span class="smyk982-eye-spark1"></span><span class="smyk982-eye-spark2"></span></div>
-          </div>
-          ${act === 'DESK' ? `
-            <svg viewBox="0 0 100 32" style="position:absolute;bottom:-5px;left:0;width:100%;height:26px;pointer-events:none;">
-              <ellipse cx="50" cy="22" rx="46" ry="8" fill="#e6ccb2" stroke="#b08968" stroke-width="1.2"/>
-              <rect x="38" y="8" width="24" height="14" rx="2" fill="#f1f5f9" stroke="#64748b" stroke-width="1"/>
-              <rect x="74" y="13" width="8" height="9" rx="2" fill="#d97706" stroke="#92400e" stroke-width="0.9"/>
-            </svg>
-          ` : ''}
-        </div>
-      `;
-    }
-
-    const pillLbl = dock.querySelector('.smyk970-muse-pill-lbl');
-    if (pillLbl) {
-      if (BUDDY_LIVE.focusSecondsLeft > 0) {
-        const mm = String(Math.floor(BUDDY_LIVE.focusSecondsLeft / 60)).padStart(2, '0');
-        const ss = String(BUDDY_LIVE.focusSecondsLeft % 60).padStart(2, '0');
-        pillLbl.textContent = `🔮 Buddy ${mm}:${ss}`;
-      } else {
-        pillLbl.textContent = `Buddy · Lv.${BUDDY_LIVE.growth.level || 3}`;
-      }
-    }
-
-    startBuddyDesktopPetPhysicsLoopV982();
+    ['smyk970Muse3dDock', 'smyk982BuddyRig', 'smyk982BuddyMicroBubble', 'smyk982BuddyQuickHoverActions'].forEach((id) => {
+      const n = document.getElementById(id);
+      if (n && n.parentNode) n.parentNode.removeChild(n);
+    });
+    return;
   }
 
   function triggerBuddyCheerEmotionV982() {
-    const dock = document.getElementById('smyk970Muse3dDock');
-    const rig = document.getElementById('smyk982BuddyRig');
-    if (dock) {
-      dock.classList.remove('smyk982-buddy-cheer');
-      void dock.offsetWidth;
-      dock.classList.add('smyk982-buddy-cheer');
-      setTimeout(() => dock.classList.remove('smyk982-buddy-cheer'), 1300);
-    }
-    if (rig) {
-      rig.classList.add('is-happy-crescent');
-      setTimeout(() => rig.classList.remove('is-happy-crescent'), 950);
-    }
+    return;
   }
 
   function startBuddyDesktopPetPhysicsLoopV982() {
+    return;
     if (BUDDY_LIVE.rafStarted) return;
     BUDDY_LIVE.rafStarted = true;
 
@@ -1689,12 +1589,17 @@
   async function mountAdminDropdownsAndConstraintsStudioV982(forceRedraw) {
     const activeTab = String((window.STATE && window.STATE.activeTab) || '').toUpperCase();
     if (activeTab !== 'ADMIN') return;
+    const subView = (window.STATE && window.STATE.adminSubViewV982) || 'USERS_AND_ROLES';
+    if ((window.__SMYK_SHELL_V2_ACTIVE || document.querySelector('[data-v12132-unified-admin-hub="1"]')) && subView !== 'DROPDOWNS_CONSTRAINTS') {
+      const legacyBar = document.getElementById('smyk982AdminTopSwitchBar');
+      if (legacyBar && legacyBar.parentNode) legacyBar.parentNode.removeChild(legacyBar);
+      return;
+    }
     const stage = document.getElementById('smyk700AppleOsStage');
     if (!stage) return;
 
     await ensureMasterDropdownsLoadedV982(false);
     const reg = window.SAMYAK_MASTER_DROPDOWNS_V982;
-    const subView = (window.STATE && window.STATE.adminSubViewV982) || 'USERS_AND_ROLES';
 
     let navHost = document.getElementById('smyk982AdminTopSwitchBar');
     let freshlyCreatedNav = false;

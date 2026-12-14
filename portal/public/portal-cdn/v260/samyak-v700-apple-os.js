@@ -2482,7 +2482,7 @@ function renderMineActionBannerV733() {
         <div class="card700">
           <h3 style="margin:0 0 12px;font-size:17px;font-weight:900;">🏆 Overall Samyak All-India Top 50 Branch Rank (Other Centers' Revenue Confidential)</h3>
           <div class="tbl700-wrap">
-            <table class="tbl700">
+            <table class="tbl700 smyk-stu360-table" data-smyk-stu360-table="1">
               <thead><tr><th>Overall Rank</th><th>Center Name</th><th>Google Rating</th><th>Admissions</th><th>Due Receipts</th><th>Your Center Revenue</th></tr></thead>
               <tbody>
                 ${top50.map(r => `
@@ -2566,7 +2566,7 @@ function renderMineActionBannerV733() {
           </div>
           ${cdBranches.length > 1 ? `
           <div class="tbl700-wrap">
-            <table class="tbl700">
+            <table class="tbl700 smyk-stu360-table" data-smyk-stu360-table="1">
               <thead><tr><th>Assigned Branch</th><th>Active Students</th><th>MTD Admissions</th><th>MTD Due Receipts</th><th>Today Forms</th><th>Open Due Students</th><th>Unsettled</th></tr></thead>
               <tbody>
                 ${activeCdRows.map(b => `
@@ -2634,7 +2634,7 @@ function renderMineActionBannerV733() {
             <button class="btn700 btn700-blue" onclick="window.toggleTop50V700()">${STATE.showAllTop50 ? 'Show Top 12' : 'Expand All Top 50 ↓'}</button>
           </div>
           <div class="tbl700-wrap">
-            <table class="tbl700">
+            <table class="tbl700 smyk-stu360-table" data-smyk-stu360-table="1">
               <thead><tr><th>Rank</th><th>Branch Name</th><th>Google Rating</th><th>Admissions</th><th>Follow-Up Receipts</th></tr></thead>
               <tbody>
                 ${top50.map(r => `
@@ -3446,7 +3446,7 @@ function renderMineActionBannerV733() {
         })()}
         ${STATE.studentViewMode === 'GRID_EDIT' ? window.renderStudentsQuickEditGridHtmlV830(data.items || []) : STATE.studentViewMode === 'ROWS' ? `
           <div class="tbl700-wrap">
-            <table class="tbl700">
+            <table class="tbl700 smyk-stu360-table" data-smyk-stu360-table="1">
               <thead>
                 <tr>
                   <th>Enrolment ID & Student</th>
@@ -4121,7 +4121,7 @@ function renderMineActionBannerV733() {
         <div class="card700">
           <h3 style="margin:0 0 10px;font-size:16px;font-weight:900;">📊 Live Counselor Course-Builder Demand Intelligence (What Students Are Asking For)</h3>
           <div class="tbl700-wrap">
-            <table class="tbl700">
+            <table class="tbl700 smyk-stu360-table" data-smyk-stu360-table="1">
               <thead><tr><th>Custom Career Track / Combo</th><th>Times Built</th><th>Enrollment Conversion</th><th>Leading Demand Hub</th></tr></thead>
               <tbody>
                 ${(intel.topRequestedCombos || []).map(it => `
@@ -4182,7 +4182,7 @@ function renderMineActionBannerV733() {
         <div class="card700">
           <h3 style="margin:0 0 12px;font-size:18px;font-weight:900;">🚀 Placed Alumni Wall & Active Placement Drives</h3>
           <div class="tbl700-wrap">
-            <table class="tbl700">
+            <table class="tbl700 smyk-stu360-table" data-smyk-stu360-table="1">
               <thead><tr><th>Alumni Name</th><th>Course Completed</th><th>Company &amp; Role</th><th>Package</th><th>Alumni Journey</th></tr></thead>
               <tbody>
                 ${placed.map(a => `<tr>
@@ -4614,7 +4614,7 @@ function renderMineActionBannerV733() {
         <div class="card700">
           <h3 style="margin:0 0 12px;font-size:18px;font-weight:900;">⚡ TalentOS Pre-Screened Trainer Bench (${(hw.readyBench || []).length})</h3>
           <div class="tbl700-wrap">
-            <table class="tbl700">
+            <table class="tbl700 smyk-stu360-table" data-smyk-stu360-table="1">
               <thead><tr><th>Candidate</th><th>Track</th><th>Domain &amp; Skills</th><th>Location</th><th>Expected Pay</th><th>Notes</th></tr></thead>
               <tbody>
                 ${(hw.readyBench || []).map(b => `
@@ -4692,7 +4692,7 @@ function renderMineActionBannerV733() {
             `).join('')}
           </div>
           <div class="tbl700-wrap">
-            <table class="tbl700">
+            <table class="tbl700 smyk-stu360-table" data-smyk-stu360-table="1">
               <thead><tr><th>Req ID &amp; Age</th><th>Branch</th><th>Position / Course</th><th>Shift</th><th>Impact</th><th>Assigned To</th><th>Status (7 Canonical)</th></tr></thead>
               <tbody>
                 ${reqRows.map(r => `
@@ -4935,7 +4935,7 @@ async function renderDmStage(container, forceBranchKitOnly) {
             <span style="font-size:12px;color:#475569;">Synced with ${cmp.afrozBranchPagesCount} Branch Pages &amp; ${cmp.afrozCourseCatalogCount} Course Pages</span>
           </div>
           <div class="tbl700-wrap">
-            <table class="tbl700">
+            <table class="tbl700 smyk-stu360-table" data-smyk-stu360-table="1">
               <thead><tr><th>Branch</th><th>Segment</th><th>Google Rating</th><th>&lt;4★ Alerts</th><th>Steps &amp; Action Kit</th></tr></thead>
               <tbody>
                 ${(dm.branchSelectorList || []).slice(0, 35).map(b => `
@@ -5005,7 +5005,7 @@ async function renderDmStage(container, forceBranchKitOnly) {
           <h3 style="margin:0 0 8px;font-size:17.5px;font-weight:900;">🏆 Unified Branch GBP Performance Score, Leaderboard &amp; 28-Day Call Clicks</h3>
           <div style="font-size:12.5px;color:#475569;margin-bottom:12px;">Live 28d Totals across 8 Verified Profiles: <strong>15 Phone Call Clicks</strong> · <strong>215 Direction Requests</strong> · <strong>1,921 Search Views</strong> · <strong>486 Maps Views</strong> · <strong style="color:#be123c;">0 Website Clicks (Fix Blank/HTTP URLs!)</strong></div>
           <div class="tbl700-wrap">
-            <table class="tbl700">
+            <table class="tbl700 smyk-stu360-table" data-smyk-stu360-table="1">
               <thead><tr><th>Rank</th><th>GBP Profile &amp; Campus</th><th>Score</th><th>Rating</th><th>Call Clicks</th><th>Directions</th><th>Search + Maps Views</th><th>Phone &amp; Website Audit</th></tr></thead>
               <tbody>
                 ${((gbp812 && gbp812.leaderboard) || []).map((p, i) => `
@@ -5028,7 +5028,7 @@ async function renderDmStage(container, forceBranchKitOnly) {
         <div class="card700">
           <h3 style="margin:0 0 8px;font-size:17.5px;font-weight:900;">🔎 54 Real Google Search Keywords Triggering Samyak GBP Listings (₹0 Native API)</h3>
           <div class="tbl700-wrap">
-            <table class="tbl700">
+            <table class="tbl700 smyk-stu360-table" data-smyk-stu360-table="1">
               <thead><tr><th>#</th><th>Student Google Search Query</th><th>Matched Profile</th><th>Monthly Impressions</th><th>Intent &amp; Action</th></tr></thead>
               <tbody>
                 ${((gbp812 && gbp812.keywords) || []).map((k, i) => `
@@ -5051,7 +5051,7 @@ async function renderDmStage(container, forceBranchKitOnly) {
             ${[['ALL','All (166)'],['ACTIVE_SHARE_LINK','Active GMB (107)'],['CLOSED_BRANCH_GMB_LIVE','🚨 Closed — GMB Live (35)'],['HOLD_PARTNER_GMB','Hold GMB (18)'],['MISSING_GMB','Missing GMB (6)']].map(([code, lbl]) => `<button type="button" class="btn700 ${((window.STATE_GBP_V812&&window.STATE_GBP_V812.brFilter)||'ALL')===code?'btn700-blue':'btn700-soft'}" style="padding:4px 10px;font-size:11.5px;" onclick="window.setGbpBrFilterV812('${code}')">${lbl}</button>`).join('')}
           </div>
           <div class="tbl700-wrap">
-            <table class="tbl700">
+            <table class="tbl700 smyk-stu360-table" data-smyk-stu360-table="1">
               <thead><tr><th>Branch</th><th>Ops Status</th><th>Listing Audit</th><th>Phone (777 Check)</th><th>Owner Gmail</th><th>GMB Link</th></tr></thead>
               <tbody>
                 ${((gbp812 && gbp812.branches166) || []).filter(b => ((window.STATE_GBP_V812 && window.STATE_GBP_V812.brFilter) || 'ALL') === 'ALL' || b.st === window.STATE_GBP_V812.brFilter).map(b => `
@@ -5076,7 +5076,7 @@ async function renderDmStage(container, forceBranchKitOnly) {
             <button type="button" class="btn700 ${(window.STATE_GBP_V812&&window.STATE_GBP_V812.status)==='MISREPLIED_FIX_NOW'?'btn700-blue':'btn700-soft'}" style="padding:4px 10px;font-size:11.5px;color:#be123c;" onclick="window.setGbpStatusFilterV812((window.STATE_GBP_V812&&window.STATE_GBP_V812.status)==='MISREPLIED_FIX_NOW'?'ALL':'MISREPLIED_FIX_NOW')">🚨 Wrong Positive Reply on &lt;4★ (4)</button>
           </div>
           <div class="tbl700-wrap">
-            <table class="tbl700">
+            <table class="tbl700 smyk-stu360-table" data-smyk-stu360-table="1">
               <thead><tr><th>Stars</th><th>Branch & GBP Listing</th><th>Reviewer & Date</th><th>Customer Review Comment</th><th>Status</th><th>Direct Action</th></tr></thead>
               <tbody>
                 ${((gbp812 && gbp812.reviews) || dm.negativeAndAllReviews || []).filter(rv => {
@@ -5313,7 +5313,7 @@ async function renderDmStage(container, forceBranchKitOnly) {
             </div>
           </div>
           <div class="tbl700-wrap">
-            <table class="tbl700">
+            <table class="tbl700 smyk-stu360-table" data-smyk-stu360-table="1">
               <thead>
                 <tr><th>Student / Enrolment</th><th>Branch & Source</th><th>Claimed ₹ & Mode</th><th>Audit Finding (Plain English)</th><th>Verdict</th><th>Audit Team Actions</th></tr>
               </thead>
@@ -5363,7 +5363,7 @@ async function renderDmStage(container, forceBranchKitOnly) {
           <h3 style="margin:0 0 4px;font-size:18.5px;font-weight:900;">🏦 NBFC Student Loan & Subvention Charge Reconciliation</h3>
           <div style="font-size:12.5px;color:#475569;margin-bottom:12px;">Separates legitimate NBFC subvention charges from genuine student dues so counselors never chase already-settled loan students.</div>
           <div class="tbl700-wrap">
-            <table class="tbl700">
+            <table class="tbl700 smyk-stu360-table" data-smyk-stu360-table="1">
               <thead><tr><th>Student & ID</th><th>Branch & Course</th><th>NBFC Partner</th><th>Booked / Disbursed</th><th>Bank Subvention</th><th>Genuine Student Due</th><th>Status & Action</th></tr></thead>
               <tbody>
                 ${(q.NBFC_BYLOAN_RECON || []).slice(0, 60).map(r => `
@@ -5390,7 +5390,7 @@ async function renderDmStage(container, forceBranchKitOnly) {
         <div class="card700">
           <h3 style="margin:0 0 12px;font-size:18.5px;font-weight:900;">🏢 Center Audit Risk Scorecard</h3>
           <div class="tbl700-wrap">
-            <table class="tbl700">
+            <table class="tbl700 smyk-stu360-table" data-smyk-stu360-table="1">
               <thead><tr><th>Rank</th><th>Branch</th><th>Duplicate Proofs</th><th>Over-Claimed Gap</th><th>Total Flagged ₹</th><th>ByLoan Cases</th><th>Watch Tier</th></tr></thead>
               <tbody>
                 ${(q.BRANCH_RISK_SCORECARD || []).map(r => `
@@ -5413,7 +5413,7 @@ async function renderDmStage(container, forceBranchKitOnly) {
           <h3 style="margin:0 0 6px;font-size:18.5px;font-weight:900;">👑 Fee & Ledger Change Requests</h3>
           <div style="font-size:12.5px;color:#475569;margin-bottom:12px;">Requested edits apply to live ledgers once approved.</div>
           <div class="tbl700-wrap">
-            <table class="tbl700">
+            <table class="tbl700 smyk-stu360-table" data-smyk-stu360-table="1">
               <thead><tr><th>Ref</th><th>Type</th><th>Student / Ledger</th><th>Branch</th><th>Requested Change</th><th>Reason & Raised By</th><th>Action</th></tr></thead>
               <tbody>
                 ${mods.map(m => `
@@ -5442,7 +5442,7 @@ async function renderDmStage(container, forceBranchKitOnly) {
         <div class="card700">
           <h3 style="margin:0 0 12px;font-size:18px;font-weight:900;">🔍 ${sub === 'DUE_HQ_STAGING' ? 'HQ Expert Due Confirmation Queue' : 'Faculty & Batch Documentation Audit'}</h3>
           <div class="tbl700-wrap">
-            <table class="tbl700">
+            <table class="tbl700 smyk-stu360-table" data-smyk-stu360-table="1">
               <thead>
                 <tr><th>Enrolment ID</th><th>Student</th><th>Branch</th><th>Detail / Amount</th><th>Assigned Auditor</th><th>Status & Verdict</th></tr>
               </thead>
@@ -5536,7 +5536,7 @@ async function renderDmStage(container, forceBranchKitOnly) {
         <div class="card700" style="margin-bottom:14px;">
           <h3 style="margin:0 0 8px;font-size:17.5px;font-weight:900;">🛡️ Twelve Autonomous Self-Audit Gates (Continuous 15-Min Sweep)</h3>
           <div class="tbl700-wrap">
-            <table class="tbl700">
+            <table class="tbl700 smyk-stu360-table" data-smyk-stu360-table="1">
               <thead><tr><th>Gate</th><th>Statutory Control</th><th>Invariant Formula</th><th>Status</th><th>Live Finding</th></tr></thead>
               <tbody>
                 ${(st.gates12 || []).map(g => `
@@ -5557,7 +5557,7 @@ async function renderDmStage(container, forceBranchKitOnly) {
           <h3 style="margin:0 0 6px;font-size:17.5px;font-weight:900;">🏠 Pre-Computed Branch Rent TDS (Sec 194-I) & 18% Unregistered RCM Homework (24 COCO Branches)</h3>
           <div style="font-size:12.5px;color:#475569;margin-bottom:10px;">Synced with <code>Cost Analysis → PvtLtd_Rent_TDS_RCM_Homework</code>. Fill Landlord PAN & GSTIN in Prerequisites & KYB Vault (or mark Non-Pvt-Ltd to exclude from Tally).</div>
           <div class="tbl700-wrap">
-            <table class="tbl700">
+            <table class="tbl700 smyk-stu360-table" data-smyk-stu360-table="1">
               <thead><tr><th>Branch</th><th>Monthly Rent</th><th>Paid From Pvt Ltd?</th><th>Landlord PAN & GSTIN</th><th>Sec 194-I TDS (10%)</th><th>18% GST / RCM Rule</th></tr></thead>
               <tbody>
                 ${(st.vendorLeaseKyb || []).filter(x => x.partyType === 'BRANCH_LANDLORD').map(l => `
@@ -5582,7 +5582,7 @@ async function renderDmStage(container, forceBranchKitOnly) {
           <h3 style="margin:0 0 6px;font-size:17.5px;font-weight:900;">📋 24 Prerequisites Tracker (Synced with Cost Analysis Sheet)</h3>
           <div style="font-size:12.5px;color:#475569;margin-bottom:10px;">Update values or mark items Verified as credentials, GSTINs, TAN, and Tally Masters arrive from bank/CA portals.</div>
           <div class="tbl700-wrap">
-            <table class="tbl700">
+            <table class="tbl700 smyk-stu360-table" data-smyk-stu360-table="1">
               <thead><tr><th>ID & Priority</th><th>Source & Prerequisite</th><th>Portal Homework Already Done</th><th>Value / Ref</th><th>Status & Action</th></tr></thead>
               <tbody>
                 ${(st.prerequisites24 || []).map(p => `
@@ -5970,7 +5970,7 @@ async function renderHisabStage(container) {
         <div class="card700">
           <h3 style="margin:0 0 10px;font-size:17px;font-weight:900;">📋 Recent Staff Onboarding Queue (${((accAudit && accAudit.pendingOnboarding) || []).length} Listed — SSO & OTP Pre-Enabled)</h3>
           <div class="tbl700-wrap">
-            <table class="tbl700">
+            <table class="tbl700 smyk-stu360-table" data-smyk-stu360-table="1">
               <thead><tr><th>Samyak ID & Name</th><th>Email & Mobile</th><th>Role & Type</th><th>Primary Branch</th><th>Shift</th><th>Access Status</th><th>Action</th></tr></thead>
               <tbody>
                 ${((accAudit && accAudit.pendingOnboarding) || []).slice(0, 35).map(r => `
@@ -6051,7 +6051,7 @@ async function renderInfraStage(stage) {
         <div class="card700">
           <h3 style="margin:0 0 10px;font-size:18px;font-weight:900;">📅 Active Classroom Batches & 10-Second Faculty Roll-Call</h3>
           <div class="tbl700-wrap">
-            <table class="tbl700">
+            <table class="tbl700 smyk-stu360-table" data-smyk-stu360-table="1">
               <thead><tr><th>Batch ID</th><th>Branch</th><th>Course</th><th>Slot</th><th>Faculty</th><th>Students</th><th>Progress</th></tr></thead>
               <tbody>
                 ${(((ecoRes && ecoRes.batches) || [
@@ -6205,7 +6205,7 @@ async function renderInfraStage(stage) {
       ` : view === 'TABLE' ? `
         <div class="card700">
           <div class="tbl700-wrap">
-            <table class="tbl700">
+            <table class="tbl700 smyk-stu360-table" data-smyk-stu360-table="1">
               <thead><tr><th>Project & ID</th><th>Task & Subtasks</th><th>Priority</th><th>Assignees & Team</th><th>Stage</th><th>Latest Log</th><th>Actions</th></tr></thead>
               <tbody>
                 ${tasks.slice(0, 60).map(t => `
@@ -8000,7 +8000,7 @@ async function renderInfraStage(stage) {
         <div class="card700" style="margin-bottom:16px;">
           <h3 style="margin:0 0 10px;font-size:18px;font-weight:900;">📈 Follow-Up Sweet-Spot Analysis (Mined from 1,32,481 Meritto Leads & 18,548 Conversions)</h3>
           <div class="tbl700-wrap">
-            <table class="tbl700">
+            <table class="tbl700 smyk-stu360-table" data-smyk-stu360-table="1">
               <thead><tr><th>Follow-Up Bucket</th><th>Total Leads</th><th>Converted</th><th>Conversion %</th><th>Playbook Action</th></tr></thead>
               <tbody>
                 ${((lm690 && lm690.followUpSweetSpot) || []).map(b => `<tr>
@@ -8017,7 +8017,7 @@ async function renderInfraStage(stage) {
         <div class="card700">
           <h3 style="margin:0 0 10px;font-size:18px;font-weight:900;">🏢 32-Branch Meritto Lifecycle Conversion Scorecard</h3>
           <div class="tbl700-wrap">
-            <table class="tbl700">
+            <table class="tbl700 smyk-stu360-table" data-smyk-stu360-table="1">
               <thead><tr><th>Branch</th><th>Total Leads</th><th>Counselled</th><th>Fee Conveyed</th><th>Admissions</th><th>Conv %</th></tr></thead>
               <tbody>
                 ${((lm690 && lm690.branchScorecards) || []).map(s => `<tr>
@@ -8499,7 +8499,7 @@ async function renderInfraStage(stage) {
             `).join('')}
           </div>
           <div class="tbl700-wrap">
-            <table class="tbl700">
+            <table class="tbl700 smyk-stu360-table" data-smyk-stu360-table="1">
               <thead><tr><th>New Launch Center</th><th>Partner</th><th>Sign-Up Contracted</th><th>Collected</th><th>Balance Milestone</th><th>38-Step Progress</th></tr></thead>
               <tbody>
                 ${(((fj && fj.dealsSummary) || (sd.onboardingDeals || []))).map(d => `<tr>
@@ -8524,7 +8524,7 @@ async function renderInfraStage(stage) {
             ${(viewer.isCmd && !viewer.isPartner) ? `<button class="btn700 btn700-blue" onclick="window.navV700('RAZORPAY')">⚡ Generate Partner Royalty Razorpay Link</button>` : ''}
           </div>
           <div class="tbl700-wrap">
-            <table class="tbl700">
+            <table class="tbl700 smyk-stu360-table" data-smyk-stu360-table="1">
               <thead><tr><th>Partner Center</th><th>Status</th><th>Royalty Slab</th><th>Billed Till Date</th><th>Verified Paid</th><th>Net Receivable</th><th>Action</th></tr></thead>
               <tbody>
                 ${partners.slice(0, 65).map(p => `<tr>
@@ -8565,7 +8565,7 @@ async function renderInfraStage(stage) {
             </div>
           </div>
           <div class="tbl700-wrap">
-            <table class="tbl700">
+            <table class="tbl700 smyk-stu360-table" data-smyk-stu360-table="1">
               <thead><tr><th>Branch & Google Rating</th><th>City / State</th><th>Status</th><th>Royalty Slab</th><th>Royalty Billed</th><th>Royalty Paid</th><th>Royalty Due</th><th>DM Kit</th></tr></thead>
               <tbody>
                 ${partners.slice(0, 75).map(p => `
@@ -8971,7 +8971,7 @@ async function renderInfraStage(stage) {
           ` : `<div style="padding:12px;border-radius:14px;background:#f8fafc;border:1px solid #cbd5e1;font-size:12.5px;color:#475569;">Razorpay QR scans &amp; WhatsApp link payments automatically mark student receipts verified and sync to Google Sheets with zero screenshot upload needed. All other payment modes remain available as usual.</div>`}
           <div style="font-size:13px;font-weight:900;margin:10px 0 6px;">Recent QR & Link Orders</div>
           <div class="tbl700-wrap">
-            <table class="tbl700">
+            <table class="tbl700 smyk-stu360-table" data-smyk-stu360-table="1">
               <thead><tr><th>Ref</th><th>Student / Center</th><th>Amount</th><th>Status</th></tr></thead>
               <tbody>
                 ${recentList.slice(0, 8).map(o => `
@@ -9321,9 +9321,6 @@ async function renderInfraStage(stage) {
     `;
     if (typeof window.hydrateControlPlaneV770 === 'function') {
       window.hydrateControlPlaneV770('smyk770AdminControlPlaneHost', 'ADMIN');
-    }
-    if (typeof window.mountAdminPeacefulRbacStudioV840 === 'function') {
-      window.mountAdminPeacefulRbacStudioV840();
     }
   }
 
@@ -13928,7 +13925,7 @@ async function renderInfraStage(stage) {
             <button type="button" class="btn700 btn700-blue" onclick="window.saveFranchiseOnboardingDealV780()">➕ Save Phase-1/2 Deal</button>
           </div>` : ''}
           <div class="tbl700-wrap">
-            <table class="tbl700">
+            <table class="tbl700 smyk-stu360-table" data-smyk-stu360-table="1">
               <thead><tr><th>Deal ID &amp; Center</th><th>Partner &amp; SSO Gmail</th><th>PIN &amp; Slab</th><th>Contracted vs Paid</th><th>₹650 e-Stamp [L5]</th><th>Portal Status</th><th>Action</th></tr></thead>
               <tbody>
                 ${(data.onboardingIntel.deals || []).map(d => {
@@ -13966,7 +13963,7 @@ async function renderInfraStage(stage) {
           </div>
           <div id="roy780CalcOut" style="margin-bottom:12px;"></div>
           <div class="tbl700-wrap">
-            <table class="tbl700">
+            <table class="tbl700 smyk-stu360-table" data-smyk-stu360-table="1">
               <thead><tr><th>Ref ID</th><th>Partner Center</th><th>Month &amp; Paid Date</th><th>Verified Ex-GST Base</th><th>Auto Slab</th><th>Royalty Paid</th><th>UTR / Razorpay Ref</th><th>Status</th></tr></thead>
               <tbody>
                 ${(data.royaltyPayments || []).map(r => `<tr>
@@ -17956,7 +17953,7 @@ async function renderInfraStage(stage) {
         <div class="card700">
           <h3 style="margin:0 0 10px;font-size:17px;font-weight:900;">📋 Employee Update Verification &amp; Approval Queue (${(d.changeRequests || []).length})</h3>
           <div class="tbl700-wrap">
-            <table class="tbl700">
+            <table class="tbl700 smyk-stu360-table" data-smyk-stu360-table="1">
               <thead>
                 <tr>
                   <th>Request ID</th>
@@ -19195,7 +19192,7 @@ async function renderInfraStage(stage) {
             <strong>Active Revival Governance (_Cancellation_Policy_Config_V26):</strong> Revoking a cancelled admission adds <strong>MAX(10% of Original Total Fees, ₹1,000)</strong> and requires a Due Fee payment &ge; ₹1 with Receipt/UTR (CMD &amp; Sub-Admins may execute Direct Admin Revoke).
           </div>
           <div class="tbl700-wrap">
-            <table class="tbl700">
+            <table class="tbl700 smyk-stu360-table" data-smyk-stu360-table="1">
               <thead><tr><th>Enrolment ID &amp; Student</th><th>Branch &amp; Course</th><th>Orig Fee</th><th>Written-Off</th><th>Revival Add-On</th><th>New Total</th><th>Status &amp; Action</th></tr></thead>
               <tbody>
                 ${(d.cancellableRevivableCases || []).map(c => `
@@ -19218,7 +19215,7 @@ async function renderInfraStage(stage) {
           </div>
         ` : `
           <div class="tbl700-wrap">
-            <table class="tbl700">
+            <table class="tbl700 smyk-stu360-table" data-smyk-stu360-table="1">
               <thead><tr><th>#</th><th>${dim === 'BRANCHES' ? 'Branch Name' : dim === 'COURSES' ? 'Course Name' : 'Staff Name'}</th><th>Total Enr</th><th>Dropped (%)</th><th>Gross Booked</th><th>Dropout Write-Off (%)</th><th>Retained Starter</th><th>Net Billable</th></tr></thead>
               <tbody>
                 ${dimList.map(r => `
@@ -21064,82 +21061,9 @@ async function renderInfraStage(stage) {
   //    FRANCHISE HOT LEADS INJECTION IN `🤝 FRANCHISE`
   // ===========================================================================
   window.mountAdminPeacefulRbacStudioV840 = async function () {
-    const stage = document.getElementById('smyk700AppleOsStage');
-    if (!stage || (window.STATE && window.STATE.activeTab !== 'ADMIN')) return;
-    if (document.getElementById('smyk840PeacefulRbacCard') || window.__smyk840RbacMounting) return;
-    window.__smyk840RbacMounting = true;
-    try {
-      const d = await apiGet840('/api/v84/module-access');
-      if (!d || !d.ok) return;
-      if (!document.getElementById('smyk700AppleOsStage') || (window.STATE && window.STATE.activeTab !== 'ADMIN')) return;
-      if (document.getElementById('smyk840PeacefulRbacCard')) return;
-
-    const card = document.createElement('div');
-    card.id = 'smyk840PeacefulRbacCard';
-    card.className = 'card700';
-    card.style.cssText = 'border-top:4px solid #059669;margin-bottom:16px;';
-    card.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
-        <div>
-          <span class="sev710-pill sev710-ok">🔐 PEACEFUL ROLE-BASED MODULE VISIBILITY (v8.4.0)</span>
-          <h3 style="margin:6px 0 2px;font-size:18px;font-weight:900;">Peaceful Module Assignment Studio — Show Specialized Modules Only to Assigned People</h3>
-          <div style="font-size:12.5px;color:#475569;">Non-common modules (Franchise, HR, Accounts, Hiring, Operations, Infra, DM, Voice AI, Razorpay${d.isRealCmd ? ', Salary-vs-Revenue ROI' : ''}) stay hidden from general Counselors &amp; Faculty unless their role owns it or you peacefully assign them below.</div>
-        </div>
-      </div>
-
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;padding:12px;background:var(--bg-elevated,#f0fdf4);border:1px solid var(--border-subtle,#a7f3d0);border-radius:12px;margin-bottom:12px;box-sizing:border-box;">
-        <select id="rbac84TargetType" class="filter700-select" style="width:100%;min-width:0;box-sizing:border-box;">
-          <option value="USER">👤 Assign to Specific Person (@gmail.com)</option>
-          <option value="ROLE">👥 Assign to Entire Role</option>
-        </select>
-        <input id="rbac84TargetVal" class="filter700-input" style="width:100%;min-width:0;box-sizing:border-box;" placeholder="Staff @gmail.com or Role (e.g. Counselor)" />
-        <select id="rbac84ModId" class="filter700-select" style="width:100%;min-width:0;box-sizing:border-box;">
-          ${(d.assignableModules || []).map(m => `<option value="${esc(m.id)}">${m.icon} ${esc(m.label)} (${esc(m.id)})</option>`).join('')}
-        </select>
-        <select id="rbac84GrantFlag" class="filter700-select" style="width:100%;min-width:0;box-sizing:border-box;">
-          <option value="GRANT">✅ Grant Access (Show Module)</option>
-          <option value="REVOKE">⏸ Hide / Revoke Module</option>
-        </select>
-        <input id="rbac84Note" class="filter700-input" style="width:100%;min-width:0;box-sizing:border-box;" placeholder="Optional note (e.g. Godown Books Incharge)" />
-        <button type="button" class="btn700 btn700-emerald" style="width:100%;min-width:0;white-space:nowrap;" onclick="window.savePeacefulModuleAssignmentV840()">✓ Apply Peacefully</button>
-      </div>
-
-      ${(d.assignments || []).length ? `
-        <div style="margin-bottom:12px;">
-          <div style="font-size:12.5px;font-weight:900;color:#0f172a;margin-bottom:6px;">Active Peaceful Module Overrides (${d.assignments.length}):</div>
-          <div class="tbl700-wrap"><table class="tbl700">
-            <thead><tr><th>Scope</th><th>Staff Email / Role</th><th>Module</th><th>Permission</th><th>Assigned By</th><th>Action</th></tr></thead>
-            <tbody>${d.assignments.map(a => `<tr>
-              <td><code>${esc(a.targetType)}</code></td>
-              <td><strong>${esc(a.targetValue)}</strong></td>
-              <td><strong>${esc(a.moduleId)}</strong></td>
-              <td><span class="sev710-pill ${a.granted ? 'sev710-ok' : 'sev710-crit'}">${a.granted ? '✓ GRANTED' : '✕ HIDDEN'}</span></td>
-              <td style="font-size:11.5px;">${esc(a.assignedBy)} · ${esc(a.note || '')}</td>
-              <td><button type="button" class="btn700 btn700-soft" style="padding:3px 9px;font-size:11px;" onclick="window.clearPeacefulModuleAssignmentV840('${esc(a.targetType)}','${esc(a.targetValue)}','${esc(a.moduleId)}')">Reset Default</button></td>
-            </tr>`).join('')}</tbody>
-          </table></div>
-        </div>
-      ` : ''}
-
-      <details style="font-size:12px;color:#334155;">
-        <summary style="cursor:pointer;font-weight:800;color:#065f46;">📋 View Clean Default Role Visibility Matrix (Zero Unassigned Clutter)</summary>
-        <div class="tbl700-wrap" style="margin-top:8px;"><table class="tbl700">
-          <thead><tr><th>Role Profile</th><th>Clean Daily Visible Modules</th><th>Hidden Unless Peacefully Assigned</th></tr></thead>
-          <tbody>${(d.defaultRoleMatrix || []).map(r => `<tr>
-            <td><strong>${esc(r.role)}</strong></td>
-            <td style="color:#065f46;font-weight:700;">${esc((r.visibleModules || []).join(' · '))}</td>
-            <td style="color:#64748b;">${esc((r.hiddenByDefault || []).join(', '))}</td>
-          </tr>`).join('')}</tbody>
-        </table></div>
-      </details>
-    `;
-
-    const host = document.getElementById('smyk770AdminControlPlaneHost');
-    if (host && host.parentNode) host.insertAdjacentElement('afterend', card);
-    else stage.prepend(card);
-    } finally {
-      window.__smyk840RbacMounting = false;
-    }
+    const legacy = document.getElementById('smyk840PeacefulRbacCard');
+    if (legacy && legacy.parentNode) legacy.parentNode.removeChild(legacy);
+    return;
   };
 
   window.savePeacefulModuleAssignmentV840 = async function () {
@@ -21197,7 +21121,6 @@ async function renderInfraStage(stage) {
           return await window.renderFacultyLmsStageV840(stage);
         }
         const res = await prevRender.apply(this, arguments);
-        if (t === 'ADMIN') setTimeout(window.mountAdminPeacefulRbacStudioV840, 60);
         if (t === 'FRANCHISE') setTimeout(window.mountFranchiseHotLeadsPanelV840, 60);
         return res;
       };
