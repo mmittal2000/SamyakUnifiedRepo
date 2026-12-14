@@ -190,15 +190,19 @@ body:not([data-smyk-can-video-guide="1"]) [data-hr-video-guide="1"] {
   #smyk700AppleHeader .smyk700-brand-title {
     font-size: 13px !important;
   }
-  #smyk700AppleHeader .zen-prof-name {
+  #smyk700AppleHeader .zen-prof-name,
+  #smyk700AppleHeader #smyk12124StreakHdrBtn {
     display: none !important;
   }
+  html body #smyk700AppleHeader #smyk700TopNavBar.smyk910-clean-pill-bar .smyk910-top-pill,
+  html body #smyk700TopNavBar.smyk910-clean-pill-bar > button,
   html body #smyk700TopNavBar .smyk910-top-pill,
   html body #smyk700TopNavBar > button,
   html body #smyk700TopNavBar .smyk700-dock-item {
     padding: 0 7px !important;
     font-size: 11.4px !important;
     gap: 3px !important;
+    min-width: 0 !important;
   }
   #smyk700AppleHeader .smyk700-hdr-right {
     gap: 3px !important;
