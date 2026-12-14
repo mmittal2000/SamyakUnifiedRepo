@@ -1176,7 +1176,7 @@ async function ensureV854FranchiseB2bTables(pool) {
                     CASE WHEN $9 ~ '^\\d{4}-\\d{2}-\\d{2}$' THEN ($9 || ' 09:00:00+05:30')::timestamptz ELSE NOW() END,
                     CASE WHEN $9 ~ '^\\d{4}-\\d{2}-\\d{2}$' THEN ($9 || ' 09:00:00+05:30')::timestamptz ELSE NOW() END,
                     NOW()
-                  ) ON CONFLICT (mobile_10) DO NOTHING`,
+                  ) ON CONFLICT DO NOTHING`,
                   [
                     ld.leadId, ld.mobile10, ld.altMobile || '', ld.investorName || 'Franchise Prospect', ld.email || '',
                     ld.city || '', ld.state || '', ld.locality || '', ld.leadDate || todayIstYmdV854(),
@@ -2831,8 +2831,8 @@ function mountV854FranchiseB2bRoutes(app, { getPool, samyakV700, samyakV780 }) {
           : [cleanLow(viewer.email)];
 
         const baseConds = [`COALESCE(is_canary, FALSE) = FALSE`];
-        const baseParams = [];
-        const addBaseParam = (val) => { baseParams.push(val); return `$${baseParams.length}`; };
+        const baseWhereParams = [];
+        const addBaseParam = (val) => { baseWhereParams.push(val); return `$${baseWhereParams.length}`; };
 
         if (!acl.canViewAllOwners && qDigits.length < 6) {
           const pAl = addBaseParam(viewerAliasesPg);
@@ -2840,9 +2840,12 @@ function mountV854FranchiseB2bRoutes(app, { getPool, samyakV700, samyakV780 }) {
         }
         const baseWhere = baseConds.join(' AND ');
 
-        const pToday = addBaseParam(todayYmd);
-        const pNext7 = addBaseParam(next7Ymd);
-        const pViewerAl = addBaseParam(viewerAliasesPg);
+        const aggParams = [...baseWhereParams, todayYmd, next7Ymd, viewerAliasesPg];
+        const pToday = `$${baseWhereParams.length + 1}`;
+        const pNext7 = `$${baseWhereParams.length + 2}`;
+        const pViewerAl = `$${baseWhereParams.length + 3}`;
+        const ownerParams = [...baseWhereParams, todayYmd];
+        const pOwnerToday = `$${baseWhereParams.length + 1}`;
 
         const aggSql = `
           SELECT
@@ -2868,7 +2871,7 @@ function mountV854FranchiseB2bRoutes(app, { getPool, samyakV700, samyakV780 }) {
           WHERE ${baseWhere}
         `;
         const [aggRes, ownerRes, stageRes, sourceRes, stateRes] = await Promise.all([
-          pool.query(aggSql, baseParams),
+          pool.query(aggSql, aggParams),
           pool.query(`
             SELECT
               COALESCE(NULLIF(TRIM(owner_name), ''), 'Unassigned') AS owner_name,
@@ -2879,17 +2882,17 @@ function mountV854FranchiseB2bRoutes(app, { getPool, samyakV700, samyakV780 }) {
               COUNT(*) FILTER (WHERE stage = 'HighInterest')::int AS hot_count,
               COUNT(*) FILTER (WHERE stage IN ('Interested','Good Lead'))::int AS interested_count,
               COUNT(*) FILTER (WHERE stage NOT IN ('Never','NumberIssue') AND (stage = 'Untouched' OR COALESCE(call_count,0) = 0))::int AS untouched_count,
-              COUNT(*) FILTER (WHERE stage NOT IN ('Never','NumberIssue','DealDone') AND NULLIF(next_follow_up,'') IS NOT NULL AND next_follow_up <= ${pToday})::int AS overdue_followups,
+              COUNT(*) FILTER (WHERE stage NOT IN ('Never','NumberIssue','DealDone') AND NULLIF(next_follow_up,'') IS NOT NULL AND next_follow_up <= ${pOwnerToday})::int AS overdue_followups,
               COUNT(*) FILTER (WHERE stage NOT IN ('Never','NumberIssue') AND COALESCE(proposal_sent_count,0) > 0)::int AS proposals_sent,
               COUNT(*) FILTER (WHERE stage = 'DealDone')::int AS deals_closed,
-              COUNT(*) FILTER (WHERE stage NOT IN ('Never','NumberIssue') AND (TO_CHAR(COALESCE(assigned_at, created_at, updated_at) AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM-DD') = ${pToday} OR lead_date = ${pToday}))::int AS assigned_today_count
+              COUNT(*) FILTER (WHERE stage NOT IN ('Never','NumberIssue') AND (TO_CHAR(COALESCE(assigned_at, created_at, updated_at) AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM-DD') = ${pOwnerToday} OR lead_date = ${pOwnerToday}))::int AS assigned_today_count
             FROM franchise_b2b_leads_v854
             WHERE ${baseWhere}
             GROUP BY 1
-          `, baseParams),
-          pool.query(`SELECT COALESCE(NULLIF(TRIM(stage),''),'Untouched') AS name, COUNT(*)::int AS count FROM franchise_b2b_leads_v854 WHERE ${baseWhere} GROUP BY 1 ORDER BY count DESC`, baseParams),
-          pool.query(`SELECT COALESCE(NULLIF(TRIM(source),''),'Meritto B2B') AS name, COUNT(*)::int AS count FROM franchise_b2b_leads_v854 WHERE ${baseWhere} GROUP BY 1 ORDER BY count DESC`, baseParams),
-          pool.query(`SELECT TRIM(state) AS name, COUNT(*)::int AS count FROM franchise_b2b_leads_v854 WHERE ${baseWhere} AND NULLIF(TRIM(state),'') IS NOT NULL GROUP BY 1 ORDER BY count DESC LIMIT 36`, baseParams)
+          `, ownerParams),
+          pool.query(`SELECT COALESCE(NULLIF(TRIM(stage),''),'Untouched') AS name, COUNT(*)::int AS count FROM franchise_b2b_leads_v854 WHERE ${baseWhere} GROUP BY 1 ORDER BY count DESC`, baseWhereParams),
+          pool.query(`SELECT COALESCE(NULLIF(TRIM(source),''),'Meritto B2B') AS name, COUNT(*)::int AS count FROM franchise_b2b_leads_v854 WHERE ${baseWhere} GROUP BY 1 ORDER BY count DESC`, baseWhereParams),
+          pool.query(`SELECT TRIM(state) AS name, COUNT(*)::int AS count FROM franchise_b2b_leads_v854 WHERE ${baseWhere} AND NULLIF(TRIM(state),'') IS NOT NULL GROUP BY 1 ORDER BY count DESC LIMIT 36`, baseWhereParams)
         ]);
 
         const ag = (aggRes.rows && aggRes.rows[0]) || {};
@@ -2914,7 +2917,7 @@ function mountV854FranchiseB2bRoutes(app, { getPool, samyakV700, samyakV780 }) {
 
         // Build filtered WHERE clause for exact SELECT COUNT(*) + LIMIT/OFFSET pagination!
         const fConds = [...baseConds];
-        const fParams = baseParams.slice(0, baseParams.length - 3);
+        const fParams = [...baseWhereParams];
         const addF = (val) => { fParams.push(val); return `$${fParams.length}`; };
         const effectiveBucketPg = (isMobileLookup || (q && q.length >= 4 && bucket === 'ALL_ACTIVE')) ? 'ALL_9429' : bucket;
 
