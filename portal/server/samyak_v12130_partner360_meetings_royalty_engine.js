@@ -29,6 +29,18 @@ const PARTNER_SUPPORT_TEAM_EMAILS = new Set([
   'slsharma365@gmail.com', 'sham9549813971@gmail.com', 'ajitsingh7023@gmail.com'
 ]);
 
+const ACCOUNTS_RAZORPAY_EDITOR_EMAILS = new Set([
+  'slsharma365@gmail.com', 'shankar@samyakinfotech.com', 'accounts@samyakinfotech.com',
+  'sham9549813971@gmail.com', 'ajitsingh7023@gmail.com'
+]);
+
+const DEFAULT_RAZORPAY_SETTINGS_V12130 = Object.freeze({
+  razorpay_pay_url: 'https://rzp.io/l/Samyak',
+  razorpay_pay_label: 'Pay Online',
+  razorpay_pay_enabled: true,
+  entity: 'Samyak IT Solutions Pvt Ltd'
+});
+
 const TIER_7_BRANCH_TOKENS = ['7%', 'tier 7', 'legacy 7', 'founding partner', 'ahmednagar', 'dhule', 'jabalpur'];
 const MIN_UPLOAD_BYTES_V12130 = 8192;
 const MIN_UPLOAD_ERR_MSG_V12130 = 'Please attach a clear photo/scan (>= 8 KB)';
@@ -308,7 +320,14 @@ const MEM_V12130 = {
       updatedAt: '2026-12-14 15:45:00 IST'
     }
   },
-  royaltyLedger: {}
+  royaltyLedger: {},
+  portalSettings: {
+    razorpay_pay_url: DEFAULT_RAZORPAY_SETTINGS_V12130.razorpay_pay_url,
+    razorpay_pay_label: DEFAULT_RAZORPAY_SETTINGS_V12130.razorpay_pay_label,
+    razorpay_pay_enabled: 'true',
+    updated_by: 'system_default',
+    updated_at: '2026-12-14 16:00:00 IST'
+  }
 };
 
 let _ddlEnsuredV12130 = false;
@@ -396,6 +415,19 @@ async function ensureTablesV12130(pool) {
         updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
       );
       CREATE INDEX IF NOT EXISTS idx_partner_royalty_branch_ym ON partner_royalty_ledger_v12130 (branch_code, billing_ym DESC);
+
+      CREATE TABLE IF NOT EXISTS portal_settings (
+        setting_key VARCHAR(120) PRIMARY KEY,
+        setting_value TEXT NOT NULL,
+        updated_by VARCHAR(160) DEFAULT '',
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      INSERT INTO portal_settings (setting_key, setting_value, updated_by)
+      VALUES
+        ('razorpay_pay_url', 'https://rzp.io/l/Samyak', 'seed_v12130'),
+        ('razorpay_pay_label', 'Pay Online', 'seed_v12130'),
+        ('razorpay_pay_enabled', 'true', 'seed_v12130')
+      ON CONFLICT (setting_key) DO NOTHING;
     `);
     _ddlEnsuredV12130 = true;
   } catch (err) {
@@ -559,6 +591,118 @@ function mountSamyakV12130Partner360MeetingsRoyaltyEngine(app, deps = {}) {
   // 1. TRACK A2 NOTE: /api/v854/franchise-leads/pg-page is mounted directly
   //    alongside /api/v12128/franchise-leads/pg-page in v12128 engine.
   // =========================================================================
+
+  // =========================================================================
+  // 1B. TRACK A: GENERAL EDITABLE `💳 Pay Online` RAZORPAY SETTINGS (PVT LTD ONLY)
+  // =========================================================================
+  function canEditRazorpaySettings(viewer) {
+    return Boolean(viewer && (viewer.isCmd || ACCOUNTS_RAZORPAY_EDITOR_EMAILS.has(viewer.email)));
+  }
+
+  app.get('/api/v12130/settings/razorpay-pay', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const viewer = resolveViewer(req);
+    const pool = getPool();
+    await ensureTablesV12130(pool);
+
+    let cfg = {
+      razorpay_pay_url: MEM_V12130.portalSettings.razorpay_pay_url || DEFAULT_RAZORPAY_SETTINGS_V12130.razorpay_pay_url,
+      razorpay_pay_label: MEM_V12130.portalSettings.razorpay_pay_label || DEFAULT_RAZORPAY_SETTINGS_V12130.razorpay_pay_label,
+      razorpay_pay_enabled: String(MEM_V12130.portalSettings.razorpay_pay_enabled) !== 'false',
+      updatedBy: MEM_V12130.portalSettings.updated_by || 'system_default',
+      updatedAt: MEM_V12130.portalSettings.updated_at || nowIstStr()
+    };
+
+    if (pool && typeof pool.query === 'function') {
+      try {
+        const r = await pool.query(
+          `SELECT setting_key, setting_value, updated_by, updated_at
+             FROM portal_settings
+            WHERE setting_key IN ('razorpay_pay_url','razorpay_pay_label','razorpay_pay_enabled')`
+        );
+        for (const row of (r.rows || [])) {
+          if (row.setting_key === 'razorpay_pay_url' && cleanStr(row.setting_value)) cfg.razorpay_pay_url = cleanStr(row.setting_value);
+          if (row.setting_key === 'razorpay_pay_label' && cleanStr(row.setting_value)) cfg.razorpay_pay_label = cleanStr(row.setting_value);
+          if (row.setting_key === 'razorpay_pay_enabled') cfg.razorpay_pay_enabled = String(row.setting_value).toLowerCase() !== 'false';
+          if (row.updated_by) cfg.updatedBy = row.updated_by;
+          if (row.updated_at) cfg.updatedAt = new Date(row.updated_at).toISOString();
+        }
+      } catch (_eCfg) {}
+    }
+
+    return res.json({
+      ok: true,
+      ...cfg,
+      entity: 'Samyak IT Solutions Pvt Ltd',
+      pvtLtdOnly: true,
+      canEdit: canEditRazorpaySettings(viewer)
+    });
+  });
+
+  app.put('/api/v12130/settings/razorpay-pay', async (req, res) => {
+    const viewer = resolveViewer(req);
+    if (!viewer.email) return res.status(401).json({ ok: false, error: 'Login required.' });
+    if (!canEditRazorpaySettings(viewer)) {
+      return res.status(403).json({
+        ok: false,
+        code: 'RAZORPAY_SETTINGS_CMD_OR_ACCOUNTS_ONLY',
+        error: 'Strictly restricted to CMD & Shankar / Accounts team.'
+      });
+    }
+
+    const b = req.body || {};
+    const nextUrl = cleanStr(b.razorpay_pay_url || b.url || DEFAULT_RAZORPAY_SETTINGS_V12130.razorpay_pay_url);
+    const nextLabel = cleanStr(b.razorpay_pay_label || b.label || DEFAULT_RAZORPAY_SETTINGS_V12130.razorpay_pay_label).slice(0, 40) || 'Pay Online';
+    const nextEnabled = b.razorpay_pay_enabled != null ? Boolean(b.razorpay_pay_enabled) : (b.enabled != null ? Boolean(b.enabled) : true);
+
+    if (!/^https:\/\/[a-z0-9.-]+/i.test(nextUrl)) {
+      return res.status(400).json({ ok: false, error: 'Razorpay payment URL must be a valid https:// URL.' });
+    }
+    if (/proprietor|prop\b/i.test(nextUrl) || /proprietor/i.test(nextLabel)) {
+      return res.status(400).json({ ok: false, error: 'Strictly Samyak IT Solutions Pvt Ltd Razorpay links only (never proprietorship).' });
+    }
+
+    const pool = getPool();
+    await ensureTablesV12130(pool);
+    const entries = [
+      ['razorpay_pay_url', nextUrl],
+      ['razorpay_pay_label', nextLabel],
+      ['razorpay_pay_enabled', nextEnabled ? 'true' : 'false']
+    ];
+    let savedPg = false;
+    if (pool && typeof pool.query === 'function') {
+      try {
+        for (const [k, v] of entries) {
+          await pool.query(
+            `INSERT INTO portal_settings (setting_key, setting_value, updated_by, updated_at)
+             VALUES ($1,$2,$3,NOW())
+             ON CONFLICT (setting_key) DO UPDATE SET setting_value = EXCLUDED.setting_value, updated_by = EXCLUDED.updated_by, updated_at = NOW()`,
+            [k, v, viewer.email]
+          );
+        }
+        await bumpMutationEpoch('portal_settings');
+        savedPg = true;
+      } catch (_eSaveCfg) {}
+    }
+    MEM_V12130.portalSettings = {
+      razorpay_pay_url: nextUrl,
+      razorpay_pay_label: nextLabel,
+      razorpay_pay_enabled: nextEnabled ? 'true' : 'false',
+      updated_by: viewer.email,
+      updated_at: nowIstStr()
+    };
+
+    return res.json({
+      ok: true,
+      storageMode: savedPg ? 'POSTGRESQL_PORTAL_SETTINGS' : 'MEMORY_FALLBACK',
+      razorpay_pay_url: nextUrl,
+      razorpay_pay_label: nextLabel,
+      razorpay_pay_enabled: nextEnabled,
+      entity: 'Samyak IT Solutions Pvt Ltd',
+      updatedBy: viewer.email,
+      updatedAt: nowIstStr()
+    });
+  });
 
   // =========================================================================
   // 2. TRACK E1: HARD >= 8 KB PROOF UPLOAD VALIDATION ENDPOINT

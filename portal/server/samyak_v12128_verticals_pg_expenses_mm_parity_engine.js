@@ -916,6 +916,10 @@ function mountV12128Routes(app, deps = {}) {
     const ownerF = cleanStr(req.query.owner || 'ALL');
     const sourceF = cleanStr(req.query.source || 'ALL');
     const stateF = cleanStr(req.query.state || 'ALL');
+    const datePresetF = cleanStr(req.query.datePreset || 'ALL').toUpperCase();
+    const followUpFilterF = cleanStr(req.query.followUpFilter || req.query.fuFilter || 'ALL').toUpperCase();
+    const fromDateF = cleanStr(req.query.fromDate || '');
+    const toDateF = cleanStr(req.query.toDate || '');
     const sortByF = cleanStr(req.query.sortBy || 'SMART_PRIORITY').toUpperCase();
 
     // Enforce BDM own-lead isolation for Karan/Gautam/Shilpa (Dev/Komal/CMD/Admin see all & get Bulk Assign / Round-Robin!)
@@ -950,7 +954,12 @@ function mountV12128Routes(app, deps = {}) {
       owners: ACTIVE_TEAM_LIST.map(t => ({ name: t.name, count: 0 })),
       bdms: ACTIVE_TEAM_LIST.map(t => ({ name: t.name, count: 0 })),
       assignedTo: ACTIVE_TEAM_LIST.map(t => ({ name: t.name, count: 0 })),
-      sources: [{ name: 'FB Ads', count: 0 }, { name: 'Franchise Apply', count: 0 }, { name: 'Meritto B2B', count: 0 }],
+      sources: [
+        { name: 'FA', count: 0 }, { name: 'FSE', count: 0 }, { name: 'RE', count: 0 },
+        { name: 'Meta Ads', count: 0 }, { name: 'Google', count: 0 },
+        { name: 'WhatsApp', count: 0 }, { name: 'Referral', count: 0 },
+        { name: 'FB Ads', count: 0 }, { name: 'Franchise Apply', count: 0 }, { name: 'Meritto B2B', count: 0 }
+      ],
       states: [{ name: 'Rajasthan', count: 0 }, { name: 'Gujarat', count: 0 }, { name: 'Maharashtra', count: 0 }],
       territories: ['VIRGIN_OPEN', 'EXPANSION_AVAILABLE', 'RUNNING_OR_EXPANSION', 'CLOSED_REVIVAL_OPPORTUNITY'],
       activeTeam: ACTIVE_TEAM_LIST
@@ -1018,6 +1027,33 @@ function mountV12128Routes(app, deps = {}) {
         if (stateF && stateF !== 'ALL') {
           where.push(`LOWER(TRIM(COALESCE(state, ''))) = $${idx++}`);
           params.push(cleanLow(stateF));
+        }
+        // Track B2: Wire LAST_7_DAYS, LAST_MONTH, NEXT_7_DAYS, DUE_FOLLOWUP & custom fromDate/toDate into SQL!
+        const todayYmdFilter = todayYmdIst();
+        if (datePresetF === 'LAST_7_DAYS') {
+          const d7 = new Date(Date.now() + 19800000 - 7 * 86400000).toISOString().slice(0, 10);
+          where.push(`(COALESCE(lead_date, '') >= $${idx++} OR updated_at >= NOW() - INTERVAL '7 days')`);
+          params.push(d7);
+        } else if (datePresetF === 'LAST_MONTH') {
+          const d30 = new Date(Date.now() + 19800000 - 30 * 86400000).toISOString().slice(0, 10);
+          where.push(`(COALESCE(lead_date, '') >= $${idx++} OR updated_at >= NOW() - INTERVAL '30 days')`);
+          params.push(d30);
+        } else if (datePresetF === 'NEXT_7_DAYS' || followUpFilterF === 'NEXT_7_DAYS') {
+          const plus7 = new Date(Date.now() + 19800000 + 7 * 86400000).toISOString().slice(0, 10);
+          where.push(`(COALESCE(next_follow_up, '') >= $${idx} AND COALESCE(next_follow_up, '') <= $${idx + 1})`);
+          params.push(todayYmdFilter, plus7);
+          idx += 2;
+        } else if (datePresetF === 'DUE_FOLLOWUP' || followUpFilterF === 'DUE_FOLLOWUP' || followUpFilterF === 'TODAY_OVERDUE') {
+          where.push(`(COALESCE(next_follow_up, '') <> '' AND COALESCE(next_follow_up, '') <= $${idx++})`);
+          params.push(todayYmdFilter);
+        }
+        if (/^\d{4}-\d{2}-\d{2}$/.test(fromDateF)) {
+          where.push(`COALESCE(lead_date, '') >= $${idx++}`);
+          params.push(fromDateF);
+        }
+        if (/^\d{4}-\d{2}-\d{2}$/.test(toDateF)) {
+          where.push(`COALESCE(lead_date, '') <= $${idx++}`);
+          params.push(toDateF);
         }
         if (qStr) {
           where.push(`(LOWER(COALESCE(investor_name,'')) LIKE $${idx} OR LOWER(COALESCE(city,'')) LIKE $${idx} OR LOWER(COALESCE(state,'')) LIKE $${idx} OR COALESCE(mobile_10,'') LIKE $${idx} OR LOWER(COALESCE(lead_id,'')) LIKE $${idx} OR LOWER(COALESCE(source,'')) LIKE $${idx})`);
@@ -1100,12 +1136,18 @@ function mountV12128Routes(app, deps = {}) {
         }
         if (!ownerRows.some(o => cleanLow(o.name) === 'unassigned')) ownerRows.push({ name: 'Unassigned', count: 0 });
 
+        const sourceRows = (srcRes.rows || []).map(r => ({ name: r.name, count: Number(r.count || 0) }));
+        for (const canonSrc of ['FA', 'FSE', 'RE', 'Meta Ads', 'Google', 'WhatsApp', 'Referral']) {
+          if (!sourceRows.some(s => cleanLow(s.name) === cleanLow(canonSrc))) {
+            sourceRows.push({ name: canonSrc, count: 0 });
+          }
+        }
         facets = {
           stages: (stgRes.rows || []).length ? stgRes.rows.map(r => ({ name: r.name, count: Number(r.count || 0) })) : facets.stages,
           owners: ownerRows,
           bdms: ownerRows,
           assignedTo: ownerRows,
-          sources: (srcRes.rows || []).length ? srcRes.rows.map(r => ({ name: r.name, count: Number(r.count || 0) })) : facets.sources,
+          sources: sourceRows,
           states: (stateRes.rows || []).length ? stateRes.rows.map(r => ({ name: r.name, count: Number(r.count || 0) })) : facets.states,
           territories: ['VIRGIN_OPEN', 'EXPANSION_AVAILABLE', 'RUNNING_OR_EXPANSION', 'CLOSED_REVIVAL_OPPORTUNITY'],
           activeTeam: ACTIVE_TEAM_LIST

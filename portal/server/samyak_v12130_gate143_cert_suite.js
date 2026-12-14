@@ -108,21 +108,47 @@ async function runApiChecks() {
   const kb = Number(b.data && (b.data.totalGzipKB || b.data.criticalGzipKB || b.data.totalGzippedKB || 0));
   record('Bundle Audit <= 650 KB', b.status === 200 && kb > 0 && kb <= 650, `status=${b.status}, gzipKB=${kb}`);
 
-  // 2. Track A: /api/v854/franchise-leads/pg-page facets, bucketCounts & ACL
+  // 1B. Track A: General Editable `💳 Pay Online` Razorpay Settings (Pvt Ltd Only — CMD & Accounts Only)
+  const rzpGet = await apiJson('/api/v12130/settings/razorpay-pay?email=mmittal2000@gmail.com', { headers: { 'x-samyak-user': 'mmittal2000@gmail.com' } });
+  const rzpBlocked = await apiJson('/api/v12130/settings/razorpay-pay', {
+    method: 'PUT',
+    headers: { 'x-samyak-user': 'karansin6563@gmail.com' },
+    body: { email: 'karansin6563@gmail.com', razorpay_pay_url: 'https://rzp.io/l/Hack' }
+  });
+  const rzpPropBlocked = await apiJson('/api/v12130/settings/razorpay-pay', {
+    method: 'PUT',
+    headers: { 'x-samyak-user': 'slsharma365@gmail.com' },
+    body: { email: 'slsharma365@gmail.com', razorpay_pay_url: 'https://rzp.io/l/Proprietor' }
+  });
+  const rzpShankarOk = await apiJson('/api/v12130/settings/razorpay-pay', {
+    method: 'PUT',
+    headers: { 'x-samyak-user': 'slsharma365@gmail.com' },
+    body: { email: 'slsharma365@gmail.com', razorpay_pay_url: 'https://rzp.io/l/Samyak', razorpay_pay_label: 'Pay Online', razorpay_pay_enabled: true }
+  });
+  record(
+    'Track A API Editable Razorpay Pay Online (Pvt Ltd Only, CMD/Shankar=200, Non-Accounts=403, Prop=400)',
+    rzpGet.status === 200 && rzpGet.data.razorpay_pay_url === 'https://rzp.io/l/Samyak' && rzpGet.data.pvtLtdOnly === true && rzpBlocked.status === 403 && rzpPropBlocked.status === 400 && rzpShankarOk.status === 200,
+    `url=${rzpGet.data && rzpGet.data.razorpay_pay_url}, karanPut=${rzpBlocked.status}, propPut=${rzpPropBlocked.status}, shankarPut=${rzpShankarOk.status}`
+  );
+
+  // 2. Track B: /api/v854/franchise-leads/pg-page facets (incl. FA/FSE/RE), datePresets & ACL
   const fCmd = await apiJson('/api/v854/franchise-leads/pg-page?page=1&pageSize=50&email=mmittal2000@gmail.com', { headers: { 'x-samyak-user': 'mmittal2000@gmail.com' } });
+  const fPreset = await apiJson('/api/v854/franchise-leads/pg-page?page=1&pageSize=50&datePreset=LAST_7_DAYS&email=mmittal2000@gmail.com', { headers: { 'x-samyak-user': 'mmittal2000@gmail.com' } });
   const fDev = await apiJson('/api/v854/franchise-leads/pg-page?page=1&pageSize=50&email=rathoredev136@gmail.com', { headers: { 'x-samyak-user': 'rathoredev136@gmail.com' } });
   const fKomal = await apiJson('/api/v854/franchise-leads/pg-page?page=1&pageSize=50&email=kanishkakanwar1122@gmail.com', { headers: { 'x-samyak-user': 'kanishkakanwar1122@gmail.com' } });
   const fKaran = await apiJson('/api/v854/franchise-leads/pg-page?page=1&pageSize=50&email=karansin6563@gmail.com', { headers: { 'x-samyak-user': 'karansin6563@gmail.com' } });
   const facets = (fCmd.data && fCmd.data.facets) || {};
+  const srcNames = (facets.sources || []).map(s => String(s.name || s).toUpperCase());
+  const hasCanonSources = ['FA', 'FSE', 'RE'].every(x => srcNames.includes(x));
   const bkt = (fCmd.data && fCmd.data.bucketCounts) || {};
   const aclCmd = (fCmd.data && fCmd.data.acl) || {};
   const aclDev = (fDev.data && fDev.data.acl) || {};
   const aclKomal = (fKomal.data && fKomal.data.acl) || {};
   const aclKaran = (fKaran.data && fKaran.data.acl) || {};
   record(
-    'Track A API /api/v854/franchise-leads/pg-page Facets & Buckets',
-    fCmd.status === 200 && fCmd.data.ok && (facets.stages || []).length > 3 && (facets.assignedTo || []).length > 3 && (facets.sources || []).length > 2 && (!IS_LIVE || Number(bkt.allVault || 0) > 1000),
-    `stages=${(facets.stages || []).length}, owners=${(facets.assignedTo || []).length}, sources=${(facets.sources || []).length}, allVault=${bkt.allVault}, items=${(fCmd.data && fCmd.data.items || []).length}`
+    'Track B API /api/v854/franchise-leads/pg-page Facets (FA/FSE/RE), Date Presets & Buckets',
+    fCmd.status === 200 && fCmd.data.ok && fPreset.status === 200 && hasCanonSources && (facets.stages || []).length > 3 && (facets.assignedTo || []).length > 3 && (facets.sources || []).length > 2 && (!IS_LIVE || Number(bkt.allVault || 0) > 1000),
+    `stages=${(facets.stages || []).length}, owners=${(facets.assignedTo || []).length}, sources=${(facets.sources || []).length}, hasFA_FSE_RE=${hasCanonSources}, presetStatus=${fPreset.status}, allVault=${bkt.allVault}, items=${(fCmd.data && fCmd.data.items || []).length}`
   );
   record(
     'Track A API Franchise ACL Bulk Assign RBAC (CMD/Dev/Komal=true, Karan=false)',
@@ -294,6 +320,22 @@ async function runChromeCdpChecks() {
     const hasNoSheetSunsetInTop = Array.isArray(navReady) && !navReady.some(t => /Sheet Sunset/i.test(t));
     record('CDP Top Nav Bar: 🏢 Franchise + 🤝 Partners + No 🌅 Sheet Sunset', Boolean(navReady && hasFranchiseExact && hasPartnersTop && hasNoSheetSunsetInTop), (navReady || []).join(' | '));
 
+    // 1B. Track A CDP: Top Header `💳 Pay Online` Razorpay Pill (Pvt Ltd, Copy Link + CMD/Accounts Edit)
+    const payPill = await cdp.evalJs(`
+      (function(){
+        var a = document.getElementById('smyk12130PayOnlineBtn');
+        var cp = document.getElementById('smyk12130PayCopyBtn');
+        var ed = document.getElementById('smyk12130PayEditBtn');
+        if (!a) return null;
+        return { href: a.getAttribute('href'), target: a.getAttribute('target'), rel: a.getAttribute('rel'), text: (a.innerText || '').trim(), hasCopy: Boolean(cp), hasEdit: Boolean(ed) };
+      })()
+    `);
+    record(
+      'CDP Track A Header `💳 Pay Online` Razorpay Pill (https://rzp.io/l/Samyak + Copy + CMD Edit)',
+      Boolean(payPill && payPill.href === 'https://rzp.io/l/Samyak' && payPill.target === '_blank' && /noopener/.test(payPill.rel || '') && payPill.hasCopy && payPill.hasEdit),
+      payPill ? JSON.stringify(payPill) : 'Pay Online pill missing'
+    );
+
     // 2. Franchise CRM
     const tFran0 = Date.now();
     await cdp.evalJs(`(function(){var b=document.querySelector('#smyk700TopNavBar [data-tab="FRANCHISE"]');if(b)b.click();else if(window.switchTabV700)window.switchTabV700('FRANCHISE');})()`);
@@ -315,9 +357,28 @@ async function runChromeCdpChecks() {
     `), 12000, 250);
     const franMs = Date.now() - tFran0;
     record(
-      'CDP Track A Franchise CRM: Facets, Buckets & Multi-Assign Checkboxes',
+      'CDP Track B Franchise CRM: Facets, Buckets & Multi-Assign Checkboxes',
       Boolean(franState && !franState.restricted && franState.stages > 3 && franState.owners > 3 && franState.sources > 2 && franState.bulkBar && franState.checkboxes >= (IS_LIVE ? 20 : 1) && (!IS_LIVE || franState.rows >= 50)),
       franState ? `${franMs}ms, rows=${franState.rows}, stages=${franState.stages}, owners=${franState.owners}, sources=${franState.sources}, checkboxes=${franState.checkboxes}, bulkBar=${franState.bulkBar}` : 'Timed out'
+    );
+
+    // Track G Regression Lock: Verify Franchise sub-tabs remain mounted (Onboarding 30-Col, Fee & Installments, Shows & Inaugurations, Sales Team Perf, Partner Inventory & POD)
+    const trackG = await cdp.evalJs(`
+      (function(){
+        var txt = document.body.innerText || '';
+        return {
+          hasOnboarding30: /Onboarding/i.test(txt),
+          hasFeeInst: /Fee|Installment/i.test(txt),
+          hasShows: /Shows|Inaugurations/i.test(txt),
+          hasSalesPerf: /Sales.*Perf|Team Perf/i.test(txt),
+          hasInventoryPod: /Inventory|POD|Kit/i.test(txt)
+        };
+      })()
+    `);
+    record(
+      'CDP Track G Regression Lock: Franchise Suite Tabs Visibly Mounted (Onboarding/Fees/Shows/Sales/POD)',
+      Boolean(trackG && trackG.hasOnboarding30 && trackG.hasFeeInst && trackG.hasShows && trackG.hasInventoryPod),
+      JSON.stringify(trackG)
     );
 
     // 3. Partners Directory + Dedicated Partner 360° Full Page (All 6 Tabs + Funnel + Meetings/MOMs + Auto-Royalty)

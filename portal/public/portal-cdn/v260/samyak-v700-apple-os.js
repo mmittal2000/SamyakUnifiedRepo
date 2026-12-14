@@ -1068,7 +1068,79 @@
             curEmR === 'hr@samyakinfotech.com' ||
             (viewer && (viewer.isEffectiveCmd || viewer.isCmd))
           );
+          const rzpCfg = window.__SMYK_RAZORPAY_CFG_V12130 || {
+            razorpay_pay_url: 'https://rzp.io/l/Samyak',
+            razorpay_pay_label: 'Pay Online',
+            razorpay_pay_enabled: true,
+            canEdit: Boolean(
+              (viewer && (viewer.isEffectiveCmd || viewer.isCmd)) ||
+              ['mmittal2000@gmail.com', 'slsharma365@gmail.com', 'shankar@samyakinfotech.com', 'sham9549813971@gmail.com', 'ajitsingh7023@gmail.com'].includes(curEmR)
+            )
+          };
+          const canEditRzp = Boolean(
+            rzpCfg.canEdit ||
+            (viewer && (viewer.isEffectiveCmd || viewer.isCmd)) ||
+            ['mmittal2000@gmail.com', 'slsharma365@gmail.com', 'shankar@samyakinfotech.com', 'sham9549813971@gmail.com', 'ajitsingh7023@gmail.com'].includes(curEmR)
+          );
+          if (!window.__SMYK_RAZORPAY_HYDRATED_V12130) {
+            window.__SMYK_RAZORPAY_HYDRATED_V12130 = true;
+            fetch('/api/v12130/settings/razorpay-pay?email=' + encodeURIComponent(curEmR), {
+              credentials: 'same-origin',
+              headers: curEmR ? { 'x-samyak-user': curEmR } : {}
+            }).then(r => r.json()).then(d => {
+              if (d && d.ok) {
+                window.__SMYK_RAZORPAY_CFG_V12130 = d;
+                const aEl = document.getElementById('smyk12130PayOnlineBtn');
+                const wEl = document.getElementById('smyk12130PayOnlineWrap');
+                if (wEl) wEl.style.display = d.razorpay_pay_enabled ? 'inline-flex' : 'none';
+                if (aEl) {
+                  aEl.href = d.razorpay_pay_url || 'https://rzp.io/l/Samyak';
+                  const lblSpan = aEl.querySelector('.smyk12130-pay-lbl');
+                  if (lblSpan) lblSpan.textContent = d.razorpay_pay_label || 'Pay Online';
+                }
+              }
+            }).catch(() => {});
+          }
+          window.copyRazorpayPayLinkV12130 = function (ev) {
+            if (ev) { ev.preventDefault(); ev.stopPropagation(); }
+            const url = (window.__SMYK_RAZORPAY_CFG_V12130 && window.__SMYK_RAZORPAY_CFG_V12130.razorpay_pay_url) || 'https://rzp.io/l/Samyak';
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(url).catch(() => {});
+            }
+            if (typeof toast === 'function') toast('💳 Copied Samyak IT Solutions Pvt Ltd Razorpay link for WhatsApp: ' + url);
+          };
+          window.editRazorpayPayConfigV12130 = async function (ev) {
+            if (ev) { ev.preventDefault(); ev.stopPropagation(); }
+            const cur = window.__SMYK_RAZORPAY_CFG_V12130 || { razorpay_pay_url: 'https://rzp.io/l/Samyak', razorpay_pay_label: 'Pay Online', razorpay_pay_enabled: true };
+            const newUrl = prompt('Edit Samyak IT Solutions Pvt Ltd Razorpay URL (https://...):', cur.razorpay_pay_url || 'https://rzp.io/l/Samyak');
+            if (!newUrl) return;
+            const newLabel = prompt('Edit Button Label (e.g. Pay Online):', cur.razorpay_pay_label || 'Pay Online') || 'Pay Online';
+            const emNow = String((STATE.bootstrap && STATE.bootstrap.viewer && STATE.bootstrap.viewer.email) || STATE.email || '').trim().toLowerCase();
+            const r = await fetch('/api/v12130/settings/razorpay-pay', {
+              method: 'PUT',
+              credentials: 'same-origin',
+              headers: { 'Content-Type': 'application/json', 'x-samyak-user': emNow },
+              body: JSON.stringify({ email: emNow, razorpay_pay_url: newUrl.trim(), razorpay_pay_label: newLabel.trim(), razorpay_pay_enabled: true })
+            }).then(x => x.json()).catch(() => ({ ok: false, error: 'Network error' }));
+            if (r && r.ok) {
+              window.__SMYK_RAZORPAY_CFG_V12130 = Object.assign({}, r, { canEdit: true });
+              const aEl = document.getElementById('smyk12130PayOnlineBtn');
+              if (aEl) {
+                aEl.href = r.razorpay_pay_url;
+                const lblSpan = aEl.querySelector('.smyk12130-pay-lbl');
+                if (lblSpan) lblSpan.textContent = r.razorpay_pay_label;
+              }
+              if (typeof toast === 'function') toast('✅ Razorpay Pay Online link updated in PostgreSQL (zero redeploy)!');
+            } else {
+              alert((r && r.error) || 'Only CMD & Shankar/Accounts can edit Pay Online settings.');
+            }
+          };
           return `
+            <span id="smyk12130PayOnlineWrap" data-v12130-pay-online="1" style="display:${rzpCfg.razorpay_pay_enabled !== false ? 'inline-flex' : 'none'};align-items:center;gap:2px;background:linear-gradient(135deg,#0f766e,#0d9488);border-radius:999px;padding:2px 4px 2px 8px;color:#fff;font-size:11.5px;font-weight:800;white-space:nowrap;">
+              <a id="smyk12130PayOnlineBtn" href="${esc(rzpCfg.razorpay_pay_url || 'https://rzp.io/l/Samyak')}" target="_blank" rel="noopener noreferrer" style="color:#fff;text-decoration:none;display:inline-flex;align-items:center;gap:4px;" title="Samyak IT Solutions Pvt Ltd — Official Razorpay Payment Link"><span>💳</span><span class="smyk12130-pay-lbl">${esc(rzpCfg.razorpay_pay_label || 'Pay Online')}</span></a>
+              <button type="button" id="smyk12130PayCopyBtn" onclick="window.copyRazorpayPayLinkV12130(event)" title="Copy Razorpay Link for WhatsApp" aria-label="Copy Razorpay Link" style="background:rgba(255,255,255,0.2);border:none;color:#fff;border-radius:999px;padding:2px 5px;cursor:pointer;font-size:10.5px;">📋</button>
+              ${canEditRzp ? `<button type="button" id="smyk12130PayEditBtn" onclick="window.editRazorpayPayConfigV12130(event)" title="Edit Pvt Ltd Razorpay Link (CMD &amp; Accounts Only)" aria-label="Edit Razorpay Link" style="background:rgba(255,255,255,0.2);border:none;color:#fff;border-radius:999px;padding:2px 5px;cursor:pointer;font-size:10.5px;">⚙️</button>` : ''}
+            </span>
             ${showRakeshVidBtn ? `<button type="button" id="smyk12127RakeshVideoGuideBtn" class="smyk910-hdr-util-pill" style="background:linear-gradient(135deg,#059669,#0f766e);color:#fff;border:none;font-weight:800;padding:5px 10px;border-radius:999px;cursor:pointer;" onclick="window.launchRakeshPulseVideoGuideV12127(event)" title="Samyak Pulse HRMS &amp; Staff Attendance — 6-Chapter Hinglish Video Guide (Click-Only Audio)"><span>🎬</span><span>HR &amp; Pulse Video Guide</span></button>` : ''}
             <button type="button" id="smyk1218TopFormsPinBtn" data-tab="FORMS" data-tab-id="FORMS" class="smyk910-hdr-util-pill smyk12124-hdr-forms-btn ${isFormsActR ? 'active' : ''}" onclick="window.toggleTopFormsDropdownV12124d(event)" title="All Operational Forms"><span>📝</span><span>Forms ▾</span></button>
             <button type="button" id="smyk760SpotlightBtn" class="smyk890-util-icon-btn smyk910-hdr-util-pill smyk12124-hdr-icon-btn" onclick="window.openSpotlightV760()" title="Search Portal (Ctrl+K / ⌘K)" aria-label="Search Portal"><span>🔍</span></button>
@@ -13442,11 +13514,15 @@ async function renderInfraStage(stage) {
       stage.innerHTML = `
         ${renderAdminBranchScopeBarV733()}
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:10px;">
-          <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            <button type="button" class="smyk700-subtab-btn active" onclick="STATE.subTab.FRANCHISE='FRANCHISE_LEADS_CRM';STATE.franchiseSubTab='FRANCHISE_LEADS_CRM';renderActiveStage()">🎯 Franchise Leads CRM (PG Paginated)</button>
-            <button type="button" class="smyk700-subtab-btn" onclick="window.navV700('PARTNERS')">🤝 Open Partners Vertical →</button>
-            <button type="button" class="smyk700-subtab-btn" onclick="STATE.subTab.FRANCHISE='ONBOARDING_EXCEL_30';STATE.franchiseSubTab='ONBOARDING_EXCEL_30';renderActiveStage()">📊 Onboarding Dashboard</button>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;" data-v12130-franchise-subtabs="1">
+            <button type="button" class="smyk700-subtab-btn active" onclick="STATE.subTab.FRANCHISE='FRANCHISE_LEADS_CRM';STATE.franchiseSubTab='FRANCHISE_LEADS_CRM';renderActiveStage()">🎯 Franchise Leads CRM</button>
+            <button type="button" class="smyk700-subtab-btn" onclick="STATE.subTab.FRANCHISE='ONBOARDING_EXCEL_30';STATE.franchiseSubTab='ONBOARDING_EXCEL_30';renderActiveStage()">📊 Onboarding 30-Col</button>
+            <button type="button" class="smyk700-subtab-btn" onclick="STATE.subTab.FRANCHISE='FEE_INSTALLMENTS_10';STATE.franchiseSubTab='FEE_INSTALLMENTS_10';renderActiveStage()">💰 Franchise Fee &amp; Installments</button>
+            <button type="button" class="smyk700-subtab-btn" onclick="STATE.subTab.FRANCHISE='SHOWS_INAUGURATIONS';STATE.franchiseSubTab='SHOWS_INAUGURATIONS';renderActiveStage()">🎪 Shows &amp; Inaugurations</button>
+            <button type="button" class="smyk700-subtab-btn" onclick="STATE.subTab.FRANCHISE='SALES_TEAM_PERF';STATE.franchiseSubTab='SALES_TEAM_PERF';renderActiveStage()">🏆 Sales Team Performance</button>
+            <button type="button" class="smyk700-subtab-btn" onclick="STATE.subTab.FRANCHISE='PARTNER_INVENTORY_POD';STATE.franchiseSubTab='PARTNER_INVENTORY_POD';renderActiveStage()">📦 Partner Inventory &amp; 61 Courier POD</button>
             <button type="button" class="smyk700-subtab-btn" onclick="STATE.subTab.FRANCHISE='ROYALTY_STATUS_95';STATE.franchiseSubTab='ROYALTY_STATUS_95';renderActiveStage()">💳 Royalty Status</button>
+            <button type="button" class="smyk700-subtab-btn" onclick="window.navV700('PARTNERS')">🤝 Open Partners Vertical →</button>
           </div>
         </div>
         <div id="smyk854FranStageHost"></div>

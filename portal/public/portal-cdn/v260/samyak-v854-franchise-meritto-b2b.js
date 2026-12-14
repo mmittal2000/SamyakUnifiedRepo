@@ -252,13 +252,17 @@
     // v12.1.30: Primary instant PostgreSQL paginated load with LIVE facets, bucketCounts & bulk-assign ACL (50 rows/page, lazy 360° timeline on click!)
     let data = null;
     if (ST854.viewMode === 'WORKDESK') {
-      const pgRes = await apiGet854('/api/v12128/franchise-leads/pg-page', {
+      const pgRes = await apiGet854('/api/v854/franchise-leads/pg-page', {
         q: ST854.q,
         bucket: ST854.bucket || 'ALL_ACTIVE',
         stage: ST854.stage,
         owner: ST854.owner,
         source: ST854.source,
         state: ST854.state,
+        datePreset: ST854.datePreset || 'ALL',
+        followUpFilter: ST854.followUpFilter || 'ALL',
+        fromDate: ST854.fromDate || '',
+        toDate: ST854.toDate || '',
         sortBy: ST854.sortBy,
         page: ST854.page,
         pageSize: ST854.pageSize
