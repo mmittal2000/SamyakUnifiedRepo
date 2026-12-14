@@ -2083,8 +2083,8 @@ function resolveVerifiedWebsiteUrlV12117(courseObj, courseName, code) {
       return { slug: sl, url: `https://samyakinfotech.com/courses/${sl}`, verifiedSitemap: true };
     }
   }
-  // Smart normalized token matching against all live sitemap slugs (fixes legacy sheet typos like Intelligency/Rasberry/Insdustrial)
-  const stop = new Set(['course', 'courses', 'training', 'program', 'with', 'and', 'for', 'the', 'in', 'of', 'by', 'to', 'a', 'an', 'from', 'certification', 'certificate', 'complete', 'basic', 'advanced', 'diploma', 'level', 'online', 'tool', 'depth', 'professional']);
+  // Smart normalized token matching against all live sitemap slugs (fixes legacy sheet typos while preventing false generic-word hits)
+  const stop = new Set(['course', 'courses', 'training', 'program', 'with', 'and', 'for', 'the', 'in', 'of', 'by', 'to', 'a', 'an', 'from', 'certification', 'certificate', 'complete', 'basic', 'advanced', 'diploma', 'level', 'online', 'tool', 'depth', 'professional', 'combo', 'english', 'language', 'test', 'testing', 'spoken', 'written', 'kids']);
   const normName = cleanLow(courseName || '')
     .replace(/intelligency/g, 'intelligence')
     .replace(/insdustrial/g, 'industrial')
@@ -2102,7 +2102,9 @@ function resolveVerifiedWebsiteUrlV12117(courseObj, courseName, code) {
   if (cToks.length >= 1 && LIVE_WEBSITE_SLUGS_V12117.length) {
     let bestSlug = '';
     let bestScore = 0;
+    const allowTypingSlug = /\btyping\b/i.test(normName);
     for (const sl of LIVE_WEBSITE_SLUGS_V12117) {
+      if (!allowTypingSlug && /\btyping\b/.test(sl)) continue;
       const sSet = new Set(sl.split('-'));
       let score = 0;
       let exactHits = 0;
@@ -2110,8 +2112,9 @@ function resolveVerifiedWebsiteUrlV12117(courseObj, courseName, code) {
         if (sSet.has(t)) { score += (t.length >= 5 ? 3.2 : 2.2); exactHits++; }
         else if (t.length >= 4 && sl.includes(t)) { score += 1.6; }
       }
-      const minThreshold = cToks.length === 1 ? 2.1 : 2.5;
-      if (score >= minThreshold && (exactHits >= 1 || score >= 3.2) && (score > bestScore || (score === bestScore && sl.length < (bestSlug.length || 999)))) {
+      const minThreshold = cToks.length === 1 ? 2.2 : 3.2;
+      const minExact = cToks.length === 1 ? 1 : 2;
+      if (score >= minThreshold && exactHits >= minExact && (score > bestScore || (score === bestScore && sl.length < (bestSlug.length || 999)))) {
         bestScore = score;
         bestSlug = sl;
       }
@@ -2327,16 +2330,22 @@ function buildColorCodedFeesCatalogV700(sqlMap = null, liveTrendingStats = null)
 
   // v12.1.24: Canonical Course Alias Roll-Up for 180-Day Active Admissions (Combined Amount + Student Count)
   // Every admission alias rolls into AT MOST ONE canonical catalog course (zero double-counting; Govt/RS-CIT isolated).
-  const aliasStopV12124 = new Set(['course', 'courses', 'training', 'program', 'programme', 'with', 'and', 'for', 'the', 'in', 'of', 'by', 'to', 'a', 'an', 'certificate', 'certification', 'complete', 'samyak', 'class', 'classes']);
+  const aliasStopV12124 = new Set(['course', 'courses', 'training', 'program', 'programme', 'with', 'and', 'for', 'the', 'in', 'of', 'by', 'to', 'a', 'an', 'certificate', 'certification', 'complete', 'samyak', 'class', 'classes', 'diploma', 'basic', 'advanced', 'mode', 'from', 'only']);
   const canonCatalogList = [];
+  const canonByCodeLowV12124 = new Map();
   for (const c of raw) {
     const code0 = cleanStr(c.code || c.courseCode || c.id || '');
     const sqlHit0 = (sqlMap && code0) ? sqlMap.get(code0.toUpperCase()) : null;
     const nm0 = cleanStr((sqlHit0 && sqlHit0.course_name) || c.name || c.courseName || c.title);
     const ck0 = normalizeCourseMatchKeyV12114(nm0);
     if (!ck0) continue;
+    const codeLow0 = cleanLow(code0);
+    const numMatch = codeLow0.match(/^smyk-(\d+)/);
+    const isLegacyNote = Boolean((numMatch && Number(numMatch[1]) >= 300) || /discountinued|discontinued|for kids/i.test(nm0));
     const toks0 = new Set(ck0.split(/\s+/).filter(w => w.length >= 2 && !aliasStopV12124.has(w)));
-    canonCatalogList.push({ ck: ck0, codeLow: cleanLow(code0), toks: toks0, isGovt: isGovtRkclCourseV12117(c, cleanStr((sqlHit0 && sqlHit0.domain_track) || c.domain || ''), nm0) });
+    const entry0 = { ck: ck0, codeLow: codeLow0, isLegacyNote, toks: toks0, isGovt: isGovtRkclCourseV12117(c, cleanStr((sqlHit0 && sqlHit0.domain_track) || c.domain || ''), nm0) };
+    canonCatalogList.push(entry0);
+    if (codeLow0 && !canonByCodeLowV12124.has(codeLow0)) canonByCodeLowV12124.set(codeLow0, ck0);
   }
   const canonSetV12124 = new Set(canonCatalogList.map(x => x.ck));
   const rollUpAdmMapV12124 = (rowsArr) => {
@@ -2348,30 +2357,34 @@ function buildColorCodedFeesCatalogV700(sqlMap = null, liveTrendingStats = null)
       cur.revRs += Number(revRs || 0);
       out.set(ck, cur);
     };
-    const findByPattern = (re) => {
-      const hit = canonCatalogList.find(x => re.test(x.ck) || re.test(x.codeLow));
-      return hit ? hit.ck : '';
+    const pickPreferred = (codeHint, re) => {
+      if (codeHint && canonByCodeLowV12124.has(codeHint)) return canonByCodeLowV12124.get(codeHint);
+      const primary = canonCatalogList.find(x => !x.isLegacyNote && (re.test(x.ck) || re.test(x.codeLow)));
+      if (primary) return primary.ck;
+      const anyHit = canonCatalogList.find(x => re.test(x.ck) || re.test(x.codeLow));
+      return anyHit ? anyHit.ck : '';
     };
     const ALIAS_RULES = [
-      [/\b(rs\s*cit|rscit)\b/i, /\b(rs\s*cit|rscit)\b/i],
-      [/\btally\b.*\b(prime|gst|erp)\b|\btally\s*prime\b|\btally$/i, /\btallyprime\b.*\bgst\b|\btally\b.*\bgst\b/i],
-      [/\b(basic\s*computer|ms\s*office|computer\s*fundamental)\b/i, /\b(computer\s*fundamentals|ms\s*office)\b/i],
-      [/\b(advance[d]?\s*excel|ms\s*excel|excel)\b/i, /\badvanced\s*ms\s*excel\b|\bcomplete\s*ms\s*excel\b/i],
-      [/\b(data\s*analytics|adda)\b/i, /\badda\b|\bdata\s*.*analytics\b/i],
-      [/\b(data\s*science|apds)\b/i, /\bapds\b|\bdata\s*science\b/i],
-      [/\b(digital\s*marketing|mpdm)\b/i, /\bdigital\s*.*marketing\b/i],
-      [/\b(spoken\s*english|english\s*speaking)\b/i, /\bspoken\s*english\b/i],
-      [/\b(graphic\s*design|photoshop|corel)\b/i, /\bgraphic\s*design/i],
-      [/\b(full\s*stack|mern\s*stack|mern)\b/i, /\bmern\b|\bfull\s*stack\b/i],
-      [/\b(web\s*design|web\s*development)\b/i, /\bweb\s*design|\bweb\s*development/i],
-      [/\b(auto\s*cad|autocad)\b/i, /\bautocad\b/i],
-      [/\b(python)\b/i, /\bpython\b/i],
-      [/\b(java)\b/i, /\bjava\b/i],
-      [/\b(sap\s*fico)\b/i, /\bsap\s*fico\b/i],
-      [/\b(adca)\b/i, /\badca\b/i],
-      [/\b(pgdca)\b/i, /\bpgdca\b/i],
-      [/\b(ccc|nielit\s*ccc)\b/i, /\bccc\b/i],
-      [/\b(o\s*level)\b/i, /\bo\s*level\b/i]
+      [/\b(rs\s*cit|rscit)\b/i, '', /\b(rs\s*cit|rscit)\b/i],
+      [/\bpgdca\b/i, 'smyk-171', /\bpgdca\b/i],
+      [/\bcap\b|\bcertified\s*accounts\s*professional\b/i, 'smyk-239', /\bcertified\s*accounts\s*professional\b/i],
+      [/\btally\b.*\b(prime|gst|erp)\b|\btally\s*prime\b|^tally$/i, 'smyk-034', /\btally\s*prime\b.*\bgst\b|\btallyprime\b.*\bgst\b/i],
+      [/\b(spoken\s*english|english\s*speaking)\b|^english$/i, 'smyk-021', /\bspoken\s*english\b/i],
+      [/\b(basic\s*computer|ms\s*office|computer\s*fundamental)\b/i, 'smyk-026', /\b(computer\s*fundamentals|ms\s*office)\b/i],
+      [/\b(advance[d]?\s*excel|ms\s*excel|^excel$)\b/i, 'smyk-028', /\badvanced\s*ms\s*excel\b|\bcomplete\s*ms\s*excel\b/i],
+      [/\b(data\s*analytics|adda)\b/i, 'smyk-043', /\bdata\s*analytics\b|\badda\b/i],
+      [/\b(data\s*science|apds)\b/i, 'apds', /\bdata\s*science\b|\bapds\b/i],
+      [/\b(digital\s*marketing|mpdm)\b/i, 'smyk-073', /\bdigital\s*.*marketing\b/i],
+      [/\b(graphic\s*design|photoshop|corel)\b/i, '', /\bgraphic\s*design/i],
+      [/\b(full\s*stack|mern\s*stack|mern)\b/i, '', /\bmern\b|\bfull\s*stack\b/i],
+      [/\b(web\s*design|web\s*development)\b/i, '', /\bweb\s*design|\bweb\s*development/i],
+      [/\b(auto\s*cad|autocad)\b/i, '', /\bautocad\b/i],
+      [/\b(python)\b/i, '', /\bpython\b/i],
+      [/\b(java)\b/i, '', /\bjava\b/i],
+      [/\b(sap\s*fico)\b/i, 'smyk-036', /\bsap\s*fico\b/i],
+      [/\b(adca)\b/i, 'adca', /\badca\b/i],
+      [/\b(ccc|nielit\s*ccc)\b/i, '', /\bccc\b/i],
+      [/\b(o\s*level)\b/i, '', /\bo\s*level\b/i]
     ];
     for (const row of rowsArr) {
       const k = row.key;
@@ -2381,23 +2394,28 @@ function buildColorCodedFeesCatalogV700(sqlMap = null, liveTrendingStats = null)
         continue;
       }
       let targetCk = '';
-      for (const [srcRe, dstRe] of ALIAS_RULES) {
+      for (const [srcRe, codeHint, dstRe] of ALIAS_RULES) {
         if (srcRe.test(k)) {
-          targetCk = findByPattern(dstRe);
+          targetCk = pickPreferred(codeHint, dstRe);
           if (targetCk) break;
         }
       }
       if (!targetCk) {
         const rToks = k.split(/\s+/).filter(w => w.length >= 2 && !aliasStopV12124.has(w));
-        if (rToks.length >= 1) {
+        if (rToks.length >= 2) {
           let bestScore = 0;
+          let bestIsLegacy = true;
           for (const cat of canonCatalogList) {
             let hit = 0;
             for (const rt of rToks) if (cat.toks.has(rt)) hit++;
             const score = hit / Math.max(1, rToks.length);
-            if (hit >= 1 && score >= 0.6 && (hit > bestScore || (hit === bestScore && cat.ck.length < (targetCk.length || 999)))) {
-              bestScore = hit;
-              targetCk = cat.ck;
+            if (hit >= 2 && score >= 0.72) {
+              const better = (!cat.isLegacyNote && bestIsLegacy) || (cat.isLegacyNote === bestIsLegacy && (hit > bestScore || (hit === bestScore && cat.ck.length < (targetCk.length || 999))));
+              if (better) {
+                bestScore = hit;
+                bestIsLegacy = cat.isLegacyNote;
+                targetCk = cat.ck;
+              }
             }
           }
         }

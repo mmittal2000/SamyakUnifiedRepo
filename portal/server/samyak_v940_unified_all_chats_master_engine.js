@@ -848,7 +848,8 @@ function mountV940PreMiddlewares(app, deps) {
         const dry = isDryRunV940(req, b) && !pay.enforceForensicsV940 && !b.enforceForensicsV940;
 
         // Canonicalize course & reject banned category headers (Accounting & MIS, Basics & Professional, Career Certificate Program, etc.)
-        if ((ft === 'NEW_ADMISSION' || ft === 'DUE_RECEIPT' || ft === 'CERTIFICATE_CCF') && cleanStr(pay.course)) {
+        // v12.1.24: Keep CERTIFICATE_CCF course verbatim so server-side Student-ID Course Lock validates exact admissions course & rejects typos like "jav"!
+        if ((ft === 'NEW_ADMISSION' || ft === 'DUE_RECEIPT') && cleanStr(pay.course)) {
           const cRes = canonicalizeSingleOfficialCourseV940(pay.course);
           const mustRejectUnofficial = (ft === 'NEW_ADMISSION') || Boolean(pay.enforceOfficialCourseV940);
           if (!cRes.ok && (cRes.isBannedCategory || (mustRejectUnofficial && !dry))) {
