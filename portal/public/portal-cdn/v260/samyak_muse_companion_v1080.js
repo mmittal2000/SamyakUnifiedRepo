@@ -1445,14 +1445,40 @@
     }
   }
 
-  // v12.1.21 (Gate 138C): Sub-second Real-Time /ws/kanha-live Voice Engine + Barge-In + Graceful SpeechRecognition/STT Fallback
+  // v12.1.24c: Single-bubble streaming merge for Kanha Live Voice (1 active bubble per turn)
+  var activeLiveAssistantBubbleEl = null;
+  var activeLiveUserBubbleEl = null;
+  var activeLiveAssistantMsg = null;
+  var activeLiveUserMsg = null;
+
+  function resetActiveLiveBubblesV12124c() {
+    activeLiveAssistantBubbleEl = null;
+    activeLiveUserBubbleEl = null;
+    activeLiveAssistantMsg = null;
+    activeLiveUserMsg = null;
+  }
+
+  function mergeLiveTranscriptChunkV12124c(prevText, nextChunk) {
+    var prev = String(prevText || '');
+    var chunk = String(nextChunk || '');
+    if (!chunk) return prev;
+    if (!prev) return chunk;
+    if (chunk.indexOf(prev) === 0) return chunk;
+    if (prev.endsWith(chunk)) return prev;
+    var sep = (/[\s\n]$/.test(prev) || /^[\s.,!?;:\n]/.test(chunk)) ? '' : ' ';
+    return prev + sep + chunk;
+  }
+
+  // v12.1.21 (Gate 138C) + v12.1.24c: Sub-second Real-Time /ws/kanha-live Voice Engine + Single-Bubble Stream + 60s Idle Auto-Stop
   function startMuseVoiceInputV12113() {
     if (uiState.voiceListening) {
+      resetActiveLiveBubblesV12124c();
       stopAllKanhaAudioV12117({ stopFlute: false });
       renderDrawerBody();
       return;
     }
     stopAllKanhaAudioV12117({ stopFlute: true });
+    resetActiveLiveBubblesV12124c();
     ensureKanhaV2LiveLoadedV12121().then(function (kv2) {
       if (kv2 && typeof kv2.startLiveVoice === 'function' && typeof window.WebSocket === 'function') {
         uiState.voiceListening = true;
@@ -1461,27 +1487,93 @@
         kv2.startLiveVoice({
           onStateChange: function (st) {
             uiState.voiceListening = Boolean(st && st.liveActive);
+            if (!uiState.voiceListening) resetActiveLiveBubblesV12124c();
             setMood((st && st.mood) || (uiState.voiceListening ? 'listening' : 'idle'));
+            renderDrawerBody();
+          },
+          onTurnComplete: function () {
+            resetActiveLiveBubblesV12124c();
+          },
+          onInterrupted: function () {
+            resetActiveLiveBubblesV12124c();
+          },
+          onIdleAutoStop: function (msgText) {
+            resetActiveLiveBubblesV12124c();
+            uiState.voiceListening = false;
+            var note = msgText || 'Auto-paused after 1 min idle · Tap 🎤 Talk to resume';
+            uiState.messages.push({
+              role: 'muse',
+              title: '🦚 Kanha Live Voice',
+              text: note,
+              intent: 'kanha_live_idle_pause',
+              ts: Date.now()
+            });
+            if (uiState.messages.length > 24) uiState.messages = uiState.messages.slice(-24);
+            setMood('idle');
+            safeKanhaToastV12121(note, 'info');
             renderDrawerBody();
           },
           onUserTranscript: function (uTxt) {
             if (!uTxt) return;
-            uiState.messages.push({ role: 'user', text: String(uTxt), ts: Date.now() });
-            if (uiState.messages.length > 24) uiState.messages = uiState.messages.slice(-24);
-            renderDrawerBody();
+            activeLiveAssistantBubbleEl = null;
+            activeLiveAssistantMsg = null;
+            if (!activeLiveUserMsg) {
+              activeLiveUserMsg = { role: 'user', text: String(uTxt), liveTurn: 'user', ts: Date.now() };
+              uiState.messages.push(activeLiveUserMsg);
+              if (uiState.messages.length > 24) uiState.messages = uiState.messages.slice(-24);
+              renderDrawerBody();
+              var bodyU = document.getElementById('smykMuse1080DrawerBody');
+              if (bodyU) {
+                var uBubbles = bodyU.querySelectorAll('.smyk-muse1080-msg.user');
+                activeLiveUserBubbleEl = uBubbles.length ? uBubbles[uBubbles.length - 1] : null;
+              }
+            } else {
+              activeLiveUserMsg.text = mergeLiveTranscriptChunkV12124c(activeLiveUserMsg.text, uTxt);
+              activeLiveUserMsg.ts = Date.now();
+              if (activeLiveUserBubbleEl && activeLiveUserBubbleEl.isConnected) {
+                activeLiveUserBubbleEl.textContent = activeLiveUserMsg.text;
+                var bodyU2 = document.getElementById('smykMuse1080DrawerBody');
+                if (bodyU2) bodyU2.scrollTop = bodyU2.scrollHeight;
+              } else {
+                renderDrawerBody();
+              }
+            }
           },
           onAgentTranscript: function (aTxt, meta) {
             if (!aTxt) return;
             var clean = scrubForPrivacyV12115(aTxt);
-            uiState.messages.push({
-              role: 'muse',
-              title: (meta && meta.privacyBlocked) ? '🔒 Privacy Guard' : '🦚 Kanha Live Voice',
-              text: clean,
-              intent: 'kanha_live_voice',
-              ts: Date.now()
-            });
-            if (uiState.messages.length > 24) uiState.messages = uiState.messages.slice(-24);
-            renderDrawerBody();
+            activeLiveUserBubbleEl = null;
+            activeLiveUserMsg = null;
+            if (!activeLiveAssistantMsg) {
+              activeLiveAssistantMsg = {
+                role: 'muse',
+                title: (meta && meta.privacyBlocked) ? '🔒 Privacy Guard' : '🦚 Kanha Live Voice',
+                text: clean,
+                intent: 'kanha_live_voice',
+                liveTurn: 'assistant',
+                ts: Date.now()
+              };
+              uiState.messages.push(activeLiveAssistantMsg);
+              if (uiState.messages.length > 24) uiState.messages = uiState.messages.slice(-24);
+              renderDrawerBody();
+              var bodyA = document.getElementById('smykMuse1080DrawerBody');
+              if (bodyA) {
+                var aBubbles = bodyA.querySelectorAll('.smyk-muse1080-msg.muse');
+                activeLiveAssistantBubbleEl = aBubbles.length ? aBubbles[aBubbles.length - 1] : null;
+              }
+            } else {
+              activeLiveAssistantMsg.text = scrubForPrivacyV12115(mergeLiveTranscriptChunkV12124c(activeLiveAssistantMsg.text, clean));
+              activeLiveAssistantMsg.ts = Date.now();
+              if (activeLiveAssistantBubbleEl && activeLiveAssistantBubbleEl.isConnected) {
+                var txtNode = activeLiveAssistantBubbleEl.querySelector('.smyk-muse-msg-txt');
+                if (txtNode) txtNode.textContent = activeLiveAssistantMsg.text;
+                else activeLiveAssistantBubbleEl.textContent = activeLiveAssistantMsg.text;
+                var bodyA2 = document.getElementById('smykMuse1080DrawerBody');
+                if (bodyA2) bodyA2.scrollTop = bodyA2.scrollHeight;
+              } else {
+                renderDrawerBody();
+              }
+            }
           },
           onPortalAction: function (msg, execRes) {
             var lbl = (msg && msg.tool) ? ('⚡ ' + msg.tool + (execRes && typeof execRes.execMs === 'number' ? (' · ' + execRes.execMs + 'ms') : '')) : '⚡ Direct Action';
@@ -1496,6 +1588,7 @@
         }).then(function (res) {
           if (res && res.fallback) {
             uiState.voiceListening = false;
+            resetActiveLiveBubblesV12124c();
             startLegacySpeechFallbackV12121();
           }
         });
@@ -2277,55 +2370,54 @@
       '}\n' +
       '#smykMuse1080Root.is-mini-peek .smyk-muse1080-pod { width: 46px; height: 54px; }\n' +
       '#smykMuse1080Root.is-mini-peek .smyk-muse1080-svg { width: 44px; height: 44px; }\n' +
-      '/* v12.1.15: Pixar-3D Ask Kanha / Bal Hanuman / Bal Ganesh transparent cutouts with float, hover tilt, voice-wave aura & sparkle celebration */\n' +
+      '/* v12.1.24c: Borderless Floating Transparent Full-Body Pixar-3D Bal Krishna (zero circular frame/box) */\n' +
       '.smyk-muse1080-pod {\n' +
-      '  position: relative; width: 86px; height: 102px; border-radius: 22px; border: none;\n' +
-      '  background: transparent; box-shadow: none; perspective: 460px;\n' +
+      '  position: relative; width: 88px; height: 128px; border-radius: 0; border: none;\n' +
+      '  background: transparent; box-shadow: none; perspective: 520px;\n' +
       '  display: flex; flex-direction: column; align-items: center; justify-content: flex-end; cursor: grab; padding: 0;\n' +
       '  transition: transform 0.32s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.25s ease;\n' +
       '}\n' +
       '.smyk-muse1217-img-wrap {\n' +
-      '  position: relative; width: 76px; height: 76px; display: flex; align-items: center; justify-content: center;\n' +
+      '  position: relative; width: 82px; height: 108px; display: flex; align-items: center; justify-content: center;\n' +
+      '  background: transparent !important; border: none !important; border-radius: 0 !important; box-shadow: none !important;\n' +
       '  transform-style: preserve-3d; animation: smykMuseFloat1080 3.6s ease-in-out infinite; will-change: transform;\n' +
       '}\n' +
-      '.smyk-kanha-medallion {\n' +
-      '  position: relative; width: 100%; height: 100%; border-radius: 50% !important; overflow: hidden !important;\n' +
-      '  border: 2.5px solid rgba(245, 158, 11, 0.88); background: radial-gradient(circle, #FFF7ED 0%, #FEF3C7 100%);\n' +
-      '  box-shadow: 0 0 0 2.5px rgba(13, 148, 136, 0.36), 0 10px 22px rgba(15, 23, 42, 0.24), inset 0 0 10px rgba(254, 240, 138, 0.4);\n' +
-      '  transform: perspective(520px) rotateY(var(--kanha-tilt-y, var(--muse-tilt-y, 0deg))) rotateX(var(--kanha-tilt-x, var(--muse-tilt-x, 0deg))) scale(calc(1 + var(--kanha-amp, 0) * 0.14));\n' +
-      '  transform-origin: center center; will-change: transform, box-shadow; transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, border-color 0.22s ease;\n' +
+      '.smyk-kanha-medallion, .smyk-kanha-floating {\n' +
+      '  position: relative; width: 100%; height: 100%; border-radius: 0 !important; overflow: visible !important;\n' +
+      '  border: none !important; background: transparent !important; box-shadow: none !important;\n' +
+      '  transform: perspective(520px) rotateY(var(--kanha-tilt-y, var(--muse-tilt-y, 0deg))) rotateX(var(--kanha-tilt-x, var(--muse-tilt-x, 0deg))) scale(calc(1 + var(--kanha-amp, 0) * 0.10));\n' +
+      '  transform-origin: center bottom; will-change: transform, filter; transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), filter 0.22s ease;\n' +
       '}\n' +
-      '.smyk-kanha-medallion[data-kanha-rig-state="idle"] {\n' +
+      '.smyk-kanha-medallion[data-kanha-rig-state="idle"], .smyk-kanha-floating[data-kanha-rig-state="idle"] {\n' +
       '  animation: smykKanhaBreath12123b 3.6s ease-in-out infinite;\n' +
+      '  filter: drop-shadow(0 8px 16px rgba(15, 23, 42, 0.22));\n' +
       '}\n' +
-      '.smyk-kanha-medallion[data-kanha-rig-state="listening"] {\n' +
-      '  border-color: #14B8A6;\n' +
-      '  box-shadow: 0 0 0 3px rgba(20, 184, 166, 0.55), 0 0 20px rgba(245, 158, 11, 0.58), 0 10px 22px rgba(15, 23, 42, 0.26);\n' +
-      '  transform: perspective(520px) rotateY(var(--kanha-tilt-y, 0deg)) rotateX(calc(var(--kanha-tilt-x, 0deg) + 5deg)) scale(calc(1.06 + var(--kanha-amp, 0.08) * 0.14));\n' +
+      '.smyk-kanha-medallion[data-kanha-rig-state="listening"], .smyk-kanha-floating[data-kanha-rig-state="listening"] {\n' +
+      '  filter: drop-shadow(0 0 12px rgba(20, 184, 166, 0.58)) drop-shadow(0 8px 16px rgba(15, 23, 42, 0.22));\n' +
+      '  transform: perspective(520px) rotateY(var(--kanha-tilt-y, 0deg)) rotateX(calc(var(--kanha-tilt-x, 0deg) + 4deg)) scale(calc(1.05 + var(--kanha-amp, 0.08) * 0.12));\n' +
       '}\n' +
-      '.smyk-kanha-medallion[data-kanha-rig-state="speaking"] {\n' +
-      '  border-color: #F59E0B;\n' +
-      '  box-shadow: 0 0 0 3.5px rgba(245, 158, 11, 0.65), 0 0 24px rgba(13, 148, 136, 0.58), 0 10px 22px rgba(15, 23, 42, 0.26);\n' +
-      '  transform: perspective(520px) rotateY(var(--kanha-tilt-y, 0deg)) rotateX(var(--kanha-tilt-x, 0deg)) translateY(calc(var(--kanha-amp, 0.18) * -5px)) scale(calc(1.04 + var(--kanha-amp, 0.18) * 0.16));\n' +
+      '.smyk-kanha-medallion[data-kanha-rig-state="speaking"], .smyk-kanha-floating[data-kanha-rig-state="speaking"] {\n' +
+      '  filter: drop-shadow(0 0 14px rgba(245, 158, 11, 0.62)) drop-shadow(0 8px 16px rgba(15, 23, 42, 0.22));\n' +
+      '  transform: perspective(520px) rotateY(var(--kanha-tilt-y, 0deg)) rotateX(var(--kanha-tilt-x, 0deg)) translateY(calc(var(--kanha-amp, 0.18) * -4px)) scale(calc(1.04 + var(--kanha-amp, 0.18) * 0.14));\n' +
       '}\n' +
-      '.smyk-kanha-medallion[data-kanha-rig-state="celebrating"] {\n' +
-      '  border-color: #FACC15;\n' +
+      '.smyk-kanha-medallion[data-kanha-rig-state="celebrating"], .smyk-kanha-floating[data-kanha-rig-state="celebrating"] {\n' +
       '  animation: smykMuseCelebrate1218 0.56s cubic-bezier(0.34, 1.56, 0.64, 1) infinite;\n' +
-      '  box-shadow: 0 0 0 4px rgba(250, 204, 21, 0.78), 0 0 28px rgba(13, 148, 136, 0.62);\n' +
+      '  filter: drop-shadow(0 0 16px rgba(250, 204, 21, 0.72)) drop-shadow(0 8px 16px rgba(15, 23, 42, 0.22));\n' +
       '}\n' +
       '.smyk-kanha12115-img, .smyk-kanha-3d-pixar, .smyk-kanha-3d-video {\n' +
-      '  width: 100% !important; height: 100% !important; object-fit: cover !important; pointer-events: none; display: block; background: transparent !important; border: none !important; border-radius: 50% !important;\n' +
+      '  width: 100% !important; height: 100% !important; object-fit: contain !important; pointer-events: none; display: block;\n' +
+      '  background: transparent !important; border: none !important; border-radius: 0 !important; box-shadow: none !important;\n' +
+      '  filter: drop-shadow(0 8px 16px rgba(15, 23, 42, 0.22));\n' +
       '}\n' +
-      '.smyk-kanha12117-stage video, .smyk-muse1217-img-wrap video { width: 100% !important; height: 100% !important; object-fit: cover !important; border-radius: 50% !important; display: block; pointer-events: none; }\n' +
+      '.smyk-kanha12117-stage video, .smyk-muse1217-img-wrap video {\n' +
+      '  width: 100% !important; height: 100% !important; object-fit: contain !important; border-radius: 0 !important;\n' +
+      '  background: transparent !important; border: none !important; box-shadow: none !important; display: block; pointer-events: none;\n' +
+      '}\n' +
       '@keyframes smykKanhaBreath12123b {\n' +
       '  0%, 100% { transform: perspective(520px) rotateY(var(--kanha-tilt-y, 0deg)) rotateX(var(--kanha-tilt-x, 0deg)) translateY(0px) scale(1); }\n' +
       '  50% { transform: perspective(520px) rotateY(var(--kanha-tilt-y, 0deg)) rotateX(var(--kanha-tilt-x, 0deg)) translateY(-3px) scale(1.025); }\n' +
       '}\n' +
-      '.smyk-kanha-aura {\n' +
-      '  position: absolute; inset: -7px; border-radius: 50%; pointer-events: none; opacity: 0.45;\n' +
-      '  background: radial-gradient(circle, rgba(245,158,11,0.38) 0%, rgba(13,148,136,0.28) 52%, transparent 74%);\n' +
-      '  transition: opacity 0.22s ease, transform 0.18s ease;\n' +
-      '}\n' +
+      '.smyk-kanha-aura { display: none !important; }\n' +
       '#smykMuse1080Root[data-kanha-rig-state="listening"] .smyk-kanha-aura, #smykMuse1080Root[data-kanha-rig-state="speaking"] .smyk-kanha-aura, #smykMuse1080Root[data-kanha-rig-state="celebrating"] .smyk-kanha-aura,\n' +
       '#smykMuse1080Root.mood-speaking .smyk-kanha-aura, #smykMuse1080Root.mood-listening .smyk-kanha-aura, #smykMuse1080Root.mood-celebrate .smyk-kanha-aura {\n' +
       '  opacity: 1; transform: scale(calc(1.08 + var(--kanha-amp, 0.15) * 0.36)); animation: smykMuseListenRipple 1.0s ease-in-out infinite;\n' +
@@ -2523,9 +2615,9 @@
       '.smyk-muse1080-x { border: none; background: transparent; color: inherit; cursor: pointer; font-size: 14px; font-weight: 800; padding: 2px 6px; }\n' +
       '@media (max-width: 768px) {\n' +
       '  #smykMuseDrawerV1080 { right: 8px; left: 8px; width: auto; bottom: calc(86px + env(safe-area-inset-bottom, 0px)); max-height: calc(100dvh - 140px); }\n' +
-      '  .smyk-muse1080-pod { width: 60px; height: 74px; border-radius: 18px; }\n' +
-      '  .smyk-muse1217-img-wrap { width: 52px; height: 52px; }\n' +
-      '  .smyk-muse1217-img { width: 50px; height: 50px; }\n' +
+      '  .smyk-muse1080-pod { width: 64px; height: 92px; border-radius: 0; background: transparent; }\n' +
+      '  .smyk-muse1217-img-wrap { width: 58px; height: 76px; }\n' +
+      '  .smyk-muse1217-img { width: 58px; height: 76px; }\n' +
       '  .smyk-muse1217-ask-pill { font-size: 9.5px; padding: 1px 7px; }\n' +
       '  .smyk-muse1080-svg { width: 54px; height: 54px; }\n' +
       '  .smyk-muse1080-pill { display: none; }\n' +
@@ -2623,23 +2715,49 @@
     }
   }
 
-  var PIXAR_KANHA_3D_URL_V12123B = '/portal-cdn/kanha-3d.webp?v=12123c';
-  var PIXAR_KANHA_VIDEO_WEBM_V12123C = '/portal-cdn/v260/kanha-3d-loop.webm?v=12123c';
-  var PIXAR_KANHA_VIDEO_MP4_V12123C = '/portal-cdn/v260/kanha-3d-loop.mp4?v=12123c';
+  var PIXAR_KANHA_3D_URL_V12123B = '/portal-cdn/v260/kanha-3d-floating-poster.png?v=12124c';
+  var PIXAR_KANHA_VIDEO_MOV_V12124C = '/portal-cdn/v260/kanha-3d-floating.mov?v=12124c';
+  var PIXAR_KANHA_VIDEO_WEBM_V12124C = '/portal-cdn/v260/kanha-3d-floating.webm?v=12124c';
+
+  function forcePlayKanhaVideosV12124c(scopeEl) {
+    var root = scopeEl || document;
+    if (!root || typeof root.querySelectorAll !== 'function') return;
+    var vids = root.querySelectorAll('video.smyk-kanha-3d-video');
+    for (var i = 0; i < vids.length; i++) {
+      var v = vids[i];
+      try {
+        v.muted = true;
+        v.defaultMuted = true;
+        v.playsInline = true;
+        v.loop = true;
+        if (typeof v.play === 'function') {
+          var p = v.play();
+          if (p && typeof p.catch === 'function') p.catch(function () {});
+        }
+      } catch (_eFp) {}
+    }
+  }
+  window.forcePlayKanhaVideosV12124c = forcePlayKanhaVideosV12124c;
+
+  if (typeof window !== 'undefined' && !window.__smykKanhaGesturePlayWiredV12124c) {
+    window.__smykKanhaGesturePlayWiredV12124c = true;
+    var kickOnce = function () { forcePlayKanhaVideosV12124c(document); };
+    window.addEventListener('pointerdown', kickOnce, { passive: true, once: true });
+    window.addEventListener('click', kickOnce, { passive: true, once: true });
+  }
 
   function buildPlushMuse3dHtml(sizePx, showAskPill, idPrefix) {
-    var sz = Number(sizePx || 74);
+    var wPx = (idPrefix === 'hero') ? 74 : Math.max(66, Number(sizePx || 82));
+    var hPx = Math.round(wPx * 4 / 3);
     var sk = SKINS[prefs.skin] || SKINS.mochi_cloud;
     var slotKind = (idPrefix === 'hero') ? 'hero' : 'pod';
-    var cssBox = (idPrefix === 'hero') ? 82 : sz;
     var curState = (uiState.mood === 'celebrate') ? 'celebrating' : (uiState.mood === 'listening' || uiState.mood === 'speaking' ? uiState.mood : 'idle');
     return (
-      '<span class="smyk-muse1217-img-wrap" data-muse-living="1" data-muse-skin="' + sk.id + '" data-companion-id="kanha" style="width:' + cssBox + 'px;height:' + cssBox + 'px;">' +
-        '<span class="smyk-kanha-aura" aria-hidden="true"></span>' +
-        '<span class="smyk-kanha12121-rig-host smyk-kanha-medallion" data-kanha-rig-slot="' + slotKind + '" data-kanha-rig-size="' + cssBox + '" data-kanha-rig-state="' + curState + '" style="width:' + cssBox + 'px;height:' + cssBox + 'px;border-radius:50%;overflow:hidden;">' +
-          '<video class="smyk-kanha12115-img smyk-kanha-3d-pixar smyk-kanha-3d-video" data-kanha-3d-rig="1" data-kanha-renderer="pixar-3d-video-medallion" data-kanha-rig-state="' + curState + '" data-rig-size="' + cssBox + '" width="' + sz + '" height="' + sz + '" autoplay loop muted playsinline preload="metadata" poster="' + PIXAR_KANHA_3D_URL_V12123B + '" aria-label="Bal Kanha 3D Companion">' +
-            '<source src="' + PIXAR_KANHA_VIDEO_WEBM_V12123C + '" type="video/webm" />' +
-            '<source src="' + PIXAR_KANHA_VIDEO_MP4_V12123C + '" type="video/mp4" />' +
+      '<span class="smyk-muse1217-img-wrap" data-muse-living="1" data-muse-skin="' + sk.id + '" data-companion-id="kanha" style="width:' + wPx + 'px;height:' + hPx + 'px;background:transparent;border:none;border-radius:0;">' +
+        '<span class="smyk-kanha12121-rig-host smyk-kanha-floating" data-kanha-rig-slot="' + slotKind + '" data-kanha-rig-size="' + wPx + '" data-kanha-rig-state="' + curState + '" style="width:' + wPx + 'px;height:' + hPx + 'px;background:transparent;border:none;border-radius:0;overflow:visible;">' +
+          '<video class="smyk-kanha12115-img smyk-kanha-3d-pixar smyk-kanha-3d-video" data-kanha-3d-rig="1" data-kanha-renderer="pixar-3d-floating-alpha" data-kanha-rig-state="' + curState + '" data-rig-size="' + wPx + '" width="' + wPx + '" height="' + hPx + '" autoplay loop muted playsinline preload="auto" poster="' + PIXAR_KANHA_3D_URL_V12123B + '" aria-label="Bal Kanha 3D Companion">' +
+            '<source src="' + PIXAR_KANHA_VIDEO_MOV_V12124C + '" type="video/mp4; codecs=hvc1" />' +
+            '<source src="' + PIXAR_KANHA_VIDEO_WEBM_V12124C + '" type="video/webm" />' +
           '</video>' +
         '</span>' +
       '</span>' +
@@ -2652,13 +2770,16 @@
     var slot = document.getElementById('smykMuse1080SvgSlot');
     var slotHasRig = Boolean(slot && typeof slot.querySelector === 'function' && slot.querySelector('[data-kanha-3d-rig="1"]'));
     if (slot && !slotHasRig) {
-      slot.innerHTML = buildPlushMuse3dHtml(74, true, 'pod');
+      slot.innerHTML = buildPlushMuse3dHtml(82, true, 'pod');
+      forcePlayKanhaVideosV12124c(slot);
     }
     var portraitSlot = document.getElementById('smykMuse1080PortraitSvg');
     var portHasRig = Boolean(portraitSlot && typeof portraitSlot.querySelector === 'function' && portraitSlot.querySelector('[data-kanha-3d-rig="1"]'));
     if (portraitSlot && !portHasRig) {
-      portraitSlot.innerHTML = buildPlushMuse3dHtml(128, false, 'hero');
+      portraitSlot.innerHTML = buildPlushMuse3dHtml(74, false, 'hero');
+      forcePlayKanhaVideosV12124c(portraitSlot);
     }
+    forcePlayKanhaVideosV12124c(document);
     if (!mountKanha3dRigSlotsV12121()) {
       ensureKanhaV2LiveLoadedV12121();
     }
@@ -2725,7 +2846,7 @@
           } else {
             html += '<div class="smyk-muse1080-msg muse">' +
               (msg.title ? '<div style="font-weight:800;margin-bottom:4px;">' + escHtml(msg.title) + '</div>' : '') +
-              '<div>' + escHtml(msg.text) + '</div>';
+              '<div class="smyk-muse-msg-txt">' + escHtml(msg.text) + '</div>';
             var hasDiagActs = Array.isArray(msg.diagnoseActions) && msg.diagnoseActions.length > 0;
             if (hasDiagActs || msg.route || msg.showGuide || (Array.isArray(msg.drilldowns) && msg.drilldowns.length)) {
               html += '<div class="smyk-muse1080-cta-row">';

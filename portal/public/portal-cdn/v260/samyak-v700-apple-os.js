@@ -972,35 +972,35 @@
           const isAccOnly960 = Boolean(!isCmd960 && !isSub960 && !isPart960 && !isFranTeamOnly960 && (viewer.isAccounts || viewer.isAudit));
           const isHrOnly960 = Boolean(!isCmd960 && !isSub960 && !isPart960 && !isFranTeamOnly960 && (viewer.isHr || /\bhr\b/i.test(String(viewer.role || ''))));
 
-          // v12.1.24 Ultra-Clean Top Header:
-          // CMD/HO default: Leads | Students | Franchise | Menu ▾ (Forms moved cleanly to right cluster!)
-          // Any clicked Menu ▾ tab IMMEDIATELY promotes into the center bar as the highlighted active pill!
+          // v12.1.24c Ultra-Clean Top Header with Crisp Icons:
+          // CMD/HO default: 🔥 Leads | 🎓 Students | 🤝 Franchise | ☰ Menu ▾ (📝 Forms pinned cleanly in right cluster!)
+          // Any clicked Menu ▾ tab IMMEDIATELY promotes into the center bar with its crisp icon as the active pill!
           const PROMOTE_LABELS_V12124 = {
-            ADMIN: 'Admin', ACCOUNTS: accountsLabel, HR: 'HR', HIRING: 'Hiring', DM: 'DM',
-            HISAB: 'Hisab', TASKS: 'Tasks', FRANCHISE: franchiseLabel, LEADS: 'Leads',
-            STUDENTS: 'Students', COURSES: 'Courses', CERTIFICATES: 'Certificates',
-            RAZORPAY: 'Razorpay', EOD: 'EOD', HELP: 'Help', AUTOMATION: 'Automation',
-            VOC: 'VoC', ALUMNI: 'Alumni', SEO_CMD: 'SEO', INFRA: 'Infra'
+            ADMIN: '🛡️ Admin', ACCOUNTS: '🏦 ' + accountsLabel, HR: '🪪 HR', HIRING: '💼 Hiring', DM: '📈 DM',
+            HISAB: '📒 Hisab', TASKS: '✅ Tasks', FRANCHISE: '🤝 ' + franchiseLabel, LEADS: '🔥 Leads',
+            STUDENTS: '🎓 Students', COURSES: '📚 Courses', CERTIFICATES: '🏅 Certificates',
+            RAZORPAY: '⚡ Razorpay', EOD: '📊 EOD', HELP: '❓ Help', AUTOMATION: '⚙️ Automation',
+            VOC: '📣 VoC', ALUMNI: '🎓 Alumni', SEO_CMD: '🌐 SEO', INFRA: '🏢 Infra'
           };
           const cleanPills960 = [];
           if (isFranTeamOnly960) {
-            cleanPills960.push({ id: 'FRANCHISE', label: 'Franchise' });
+            cleanPills960.push({ id: 'FRANCHISE', label: '🤝 Franchise' });
           } else if (isPart960) {
-            cleanPills960.push({ id: 'FRANCHISE', label: 'Partner 360' });
-            cleanPills960.push({ id: 'STUDENTS', label: 'Students' });
+            cleanPills960.push({ id: 'FRANCHISE', label: '🤝 Partner 360' });
+            cleanPills960.push({ id: 'STUDENTS', label: '🎓 Students' });
           } else if (isAccOnly960) {
-            cleanPills960.push({ id: 'ACCOUNTS', label: accountsLabel });
-            cleanPills960.push({ id: 'STUDENTS', label: 'Students' });
-            cleanPills960.push({ id: 'HISAB', label: 'Hisab' });
+            cleanPills960.push({ id: 'ACCOUNTS', label: '🏦 ' + accountsLabel });
+            cleanPills960.push({ id: 'STUDENTS', label: '🎓 Students' });
+            cleanPills960.push({ id: 'HISAB', label: '📒 Hisab' });
           } else if (isHrOnly960) {
-            cleanPills960.push({ id: 'HR', label: 'HR' });
-            cleanPills960.push({ id: 'HIRING', label: 'Hiring' });
-            cleanPills960.push({ id: 'STUDENTS', label: 'Students' });
+            cleanPills960.push({ id: 'HR', label: '🪪 HR' });
+            cleanPills960.push({ id: 'HIRING', label: '💼 Hiring' });
+            cleanPills960.push({ id: 'STUDENTS', label: '🎓 Students' });
           } else {
-            cleanPills960.push({ id: 'LEADS', label: 'Leads' });
-            cleanPills960.push({ id: 'STUDENTS', label: 'Students' });
+            cleanPills960.push({ id: 'LEADS', label: '🔥 Leads' });
+            cleanPills960.push({ id: 'STUDENTS', label: '🎓 Students' });
             if (isCmd960 || isSub960) {
-              cleanPills960.push({ id: 'FRANCHISE', label: 'Franchise' });
+              cleanPills960.push({ id: 'FRANCHISE', label: '🤝 Franchise' });
             }
           }
           const isFormsActive960 = (act960 === 'FORMS') || (act960 === 'STUDENTS' && (STATE.studentSubTab === 'ALL_FORMS' || STATE.studentSubTab === 'FILL_FORMS' || (STATE.subTab && STATE.subTab.STUDENTS === 'ALL_FORMS')));
@@ -1014,11 +1014,11 @@
               finalPills960.push({ id: act960, label: promLbl, promoted: true });
             }
           }
-          const sig960 = finalPills960.map(p => p.id + ':' + ((act960 === p.id && !isFormsActive960) ? '1' : '0')).join('|') + '|F:' + (isFormsActive960 ? '1' : '0') + '|CHAT_R:' + (show10777Chat960 ? '1' : '0');
+          const sig960 = finalPills960.map(p => p.id + ':' + ((act960 === p.id && !isFormsActive960) ? '1' : '0')).join('|') + '|F:' + (isFormsActive960 ? '1' : '0') + '|CHAT_R:' + (show10777Chat960 ? '1' : '0') + '|ICO:12124c';
           return finalPills960.map(p =>
             `<button type="button" data-tab="${p.id}" data-tab-id="${p.id}" ${p.promoted ? 'data-promoted-from-menu="1"' : ''} class="smyk700-dock-item smyk910-top-pill ${(act960 === p.id && !isFormsActive960) ? 'active' : ''}" onclick="window.navV700('${p.id}')">${esc(p.label)}</button>`
           ).join('') +
-          `<button type="button" id="smyk710MenuBtn" data-v910-pills-sig="${sig960}" data-tab="MENU" class="smyk700-dock-item smyk910-top-pill ${STATE.menuOpen ? 'active' : ''}" onclick="window.toggleMenuDrawerV710(event)">Menu ▾</button>`;
+          `<button type="button" id="smyk710MenuBtn" data-v910-pills-sig="${sig960}" data-tab="MENU" class="smyk700-dock-item smyk910-top-pill ${STATE.menuOpen ? 'active' : ''}" onclick="window.toggleMenuDrawerV710(event)">☰ Menu ▾</button>`;
         })()}
       </nav>
 
@@ -3399,9 +3399,11 @@ function renderMineActionBannerV733() {
           '.smyk1058-course-grid{display:grid;grid-template-columns:repeat(1,minmax(0,1fr));gap:20px;width:100%;box-sizing:border-box;}',
           '@media (min-width:768px){.smyk1058-course-grid{grid-template-columns:repeat(2,minmax(0,1fr));}}',
           '@media (min-width:1280px){.smyk1058-course-grid{grid-template-columns:repeat(3,minmax(0,1fr));}}',
-          '.smyk1058-course-card{display:flex;flex-direction:column;height:100%;overflow:hidden;min-width:0;box-sizing:border-box;border-radius:16px;padding:15px 16px;border:1px solid var(--border-subtle,#dbe3ef);border-top:4px solid var(--card-accent,#10B981);background:var(--bg-card,#ffffff);box-shadow:0 8px 22px rgba(15,23,42,0.06);transition:box-shadow 0.2s ease,transform 0.2s ease;}',
-          '.smyk1058-course-card:hover{box-shadow:0 16px 32px rgba(15,23,42,0.12);transform:translateY(-3px);}',
+          '.smyk1058-course-card{display:flex;flex-direction:column;height:100%;overflow:hidden;min-width:0;box-sizing:border-box;border-radius:16px;padding:15px 16px;border:1px solid var(--border-subtle,#dbe3ef);border-top:3px solid var(--card-accent,rgba(74,222,128,0.52));background:linear-gradient(180deg,var(--card-tint,rgba(74,222,128,0.038)),var(--card-tint,rgba(74,222,128,0.038))),var(--bg-card,#ffffff);box-shadow:0 6px 18px rgba(15,23,42,0.05);transition:box-shadow 0.2s ease,transform 0.2s ease;}',
+          '.smyk1058-course-card:hover{box-shadow:0 14px 28px rgba(15,23,42,0.10);transform:translateY(-2px);}',
           '.smyk1058-z1{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:8px;min-width:0;flex-wrap:wrap;}',
+          '.smyk12124c-signal-meta{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:700;color:var(--text-secondary,#475569);padding:3px 9px;border-radius:999px;background:var(--bg-elevated,rgba(148,163,184,0.10));border:1px solid var(--border-subtle,rgba(148,163,184,0.22));white-space:nowrap;max-width:74%;overflow:hidden;text-overflow:ellipsis;cursor:help;}',
+          '.smyk12124c-signal-dot{width:8px;height:8px;border-radius:50%;flex:0 0 8px;display:inline-block;background:var(--signal-dot,#4ade80);box-shadow:0 0 0 2px var(--signal-ring,rgba(74,222,128,0.18));}',
           '.smyk1058-cat-pill{font-size:10.8px;font-weight:800;padding:3px 9px;border-radius:999px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:72%;}',
           '.smyk12114-trend-pill{font-size:10.6px;font-weight:900;padding:3px 8px;border-radius:999px;background:rgba(245,158,11,0.15);color:#B45309;white-space:nowrap;}',
           '.smyk1058-title{font-size:15.5px;font-weight:900;color:var(--text-primary,#0f172a);line-height:1.3;margin:0;word-break:break-word;}',
@@ -3545,10 +3547,10 @@ function renderMineActionBannerV733() {
             <button type="button" class="btn700 btn700-blue" onclick="window.navV700('STUDENTS', 'COURSE_BUILDER')">✨ Smart Course Suggester</button>
           </div>
 
-          <div id="smyk12124CourseReadinessLegend" style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:11.2px;line-height:1.4;color:var(--text-secondary,#475569);margin-bottom:10px;padding:6px 10px;border-radius:10px;background:var(--bg-elevated,#f8fafc);border:1px solid var(--border-subtle,#e2e8f0);max-width:100%;box-sizing:border-box;">
-            <span><strong>🟢 Green:</strong> Core / Ready-to-Start</span>
-            <span><strong>🟡 Yellow:</strong> Specialist / Batch-Check</span>
-            <span><strong>🔴 Red:</strong> On-Demand / HO-Approval</span>
+          <div id="smyk12124CourseReadinessLegend" style="display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;font-size:11.2px;line-height:1.4;color:var(--text-secondary,#475569);margin-bottom:10px;padding:6px 10px;border-radius:10px;background:var(--bg-elevated,#f8fafc);border:1px solid var(--border-subtle,#e2e8f0);max-width:100%;box-sizing:border-box;">
+            <span style="display:inline-flex;align-items:center;gap:6px;"><span class="smyk12124c-signal-dot" style="--signal-dot:#4ade80;--signal-ring:rgba(74,222,128,0.22);"></span><strong>Green:</strong> Core / Ready-to-Start</span>
+            <span style="display:inline-flex;align-items:center;gap:6px;"><span class="smyk12124c-signal-dot" style="--signal-dot:#f59e0b;--signal-ring:rgba(245,158,11,0.22);"></span><strong>Amber:</strong> Specialist / Batch-Check</span>
+            <span style="display:inline-flex;align-items:center;gap:6px;"><span class="smyk12124c-signal-dot" style="--signal-dot:#f87171;--signal-ring:rgba(248,113,113,0.22);"></span><strong>Rose:</strong> On-Demand / HO-Approval</span>
           </div>
 
           <div class="smyk12114-segmented-track" role="tablist" aria-label="Course Catalog Field Tabs" style="margin-bottom:10px;">
@@ -3612,14 +3614,20 @@ function renderMineActionBannerV733() {
           <div class="smyk1058-course-grid">
             ${filtered.map(c => {
               const cKey = esc(String(c.code || c.name));
-              const colorAccent = c.accentHex || (c.batchCode === 'R' ? '#EF4444' : (c.batchCode === 'Y' ? '#F59E0B' : '#10B981'));
+              const bCode = String(c.batchCode || 'G').toUpperCase();
+              const sigMeta = bCode === 'R'
+                ? { dot: '#f87171', ring: 'rgba(248,113,113,0.22)', accent: 'rgba(248,113,113,0.48)', tint: 'rgba(248,113,113,0.042)', tip: 'On-Demand / HO-Approval — Confirm with HO Academic team before committing batch start' }
+                : (bCode === 'Y'
+                  ? { dot: '#f59e0b', ring: 'rgba(245,158,11,0.22)', accent: 'rgba(245,158,11,0.48)', tint: 'rgba(245,158,11,0.042)', tip: 'Specialist / Batch-Check — Confirm specialist faculty availability & batch slot' }
+                  : { dot: '#4ade80', ring: 'rgba(74,222,128,0.22)', accent: 'rgba(74,222,128,0.50)', tint: 'rgba(74,222,128,0.038)', tip: 'Core / Ready-to-Start — Instant enrollment & regular batches available' });
+              const signalTooltip = c.batchDesc ? `${sigMeta.tip} (${c.batchDesc})` : sigMeta.tip;
               const shortCertExtra = c.hasOptionalCertFee ? `+${inr(c.certificationFeeRs)} ${/mos/i.test(String(c.certificationFeeLabel || '')) ? 'MOS' : 'Exam'}` : '';
               const pdfHref = c.pdfUrl || c.directDownloadUrl || `/api/v70/dl/brochure/${encodeURIComponent(c.code || 'SMYK-034')}`;
               const webHref = c.websiteUrl || `https://samyakinfotech.com/courses?q=${encodeURIComponent(c.name || '')}`;
               return `
-              <article class="smyk1058-course-card" data-course-code="${esc(c.code)}" data-batch-code="${esc(c.batchCode || 'G')}" data-field-group="${esc(c.fieldGroup || '')}" data-archived-12m="${c.isArchived12m ? '1' : '0'}" style="--card-accent:${colorAccent};">
+              <article class="smyk1058-course-card" data-course-code="${esc(c.code)}" data-batch-code="${esc(bCode)}" data-field-group="${esc(c.fieldGroup || '')}" data-archived-12m="${c.isArchived12m ? '1' : '0'}" style="--card-accent:${sigMeta.accent};--card-tint:${sigMeta.tint};--signal-dot:${sigMeta.dot};--signal-ring:${sigMeta.ring};">
                 <div class="smyk1058-z1">
-                  <span class="smyk1058-cat-pill" style="background:${colorAccent}1A;color:${colorAccent};" title="${esc(c.batchDesc || '')}">${esc(c.batchBadge || '🟢 Core')} &bull; ${esc(c.duration)}</span>
+                  <span class="smyk12124c-signal-meta" title="${esc(signalTooltip)}" aria-label="${esc(signalTooltip)}"><span class="smyk12124c-signal-dot" aria-hidden="true"></span><span>${esc(c.duration)}</span></span>
                   ${c.trendingBadge ? `<span class="smyk12114-trend-pill">${esc(c.trendingBadge)}</span>` : `<span style="font-size:10.8px;font-weight:800;color:var(--text-secondary,#64748b);">${esc(c.code)}</span>`}
                 </div>
                 <div>

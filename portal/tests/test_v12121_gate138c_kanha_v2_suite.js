@@ -245,6 +245,18 @@ function createHarnessServer() {
       res.writeHead(200, { 'Content-Type': 'image/webp' });
       return res.end(fs.readFileSync(path.join(PORTAL_DIR, 'public', 'portal-cdn', 'kanha-3d.webp')));
     }
+    if (u.pathname === '/portal-cdn/v260/kanha-3d-floating.webm') {
+      res.writeHead(200, { 'Content-Type': 'video/webm' });
+      return res.end(fs.readFileSync(path.join(PORTAL_DIR, 'public', 'portal-cdn', 'v260', 'kanha-3d-floating.webm')));
+    }
+    if (u.pathname === '/portal-cdn/v260/kanha-3d-floating.mov') {
+      res.writeHead(200, { 'Content-Type': 'video/quicktime' });
+      return res.end(fs.readFileSync(path.join(PORTAL_DIR, 'public', 'portal-cdn', 'v260', 'kanha-3d-floating.mov')));
+    }
+    if (u.pathname === '/portal-cdn/v260/kanha-3d-floating-poster.png') {
+      res.writeHead(200, { 'Content-Type': 'image/png' });
+      return res.end(fs.readFileSync(path.join(PORTAL_DIR, 'public', 'portal-cdn', 'v260', 'kanha-3d-floating-poster.png')));
+    }
     if (u.pathname === '/portal-cdn/v260/kanha-3d-loop.webm') {
       res.writeHead(200, { 'Content-Type': 'video/webm' });
       return res.end(fs.readFileSync(path.join(PORTAL_DIR, 'public', 'portal-cdn', 'v260', 'kanha-3d-loop.webm')));
@@ -479,22 +491,27 @@ async function main() {
         await cdp.setViewport(1366, 768, false);
         await cdp.send('Page.navigate', { url: `http://127.0.0.1:${port}/` });
 
-        // Wait for circular animated Pixar-3D Bal Krishna <video> medallion to mount on launcher
+        // Wait for borderless floating transparent Pixar-3D Bal Krishna <video> to mount & play on launcher
         const rigBoot = await cdp.evalJs(`(async () => {
           for (let i = 0; i < 70; i++) {
-            const v = document.querySelector('#smykMuse1080SvgSlot video[data-kanha-3d-rig="1"]');
-            if (v && v.readyState >= 2 && window.SamyakKanhaV2Live) break;
+            const v = document.querySelector('#smykMuse1080SvgSlot video.smyk-kanha-3d-video[data-kanha-3d-rig="1"]');
+            if (v && v.readyState >= 2 && !v.paused && v.currentTime > 0 && window.SamyakKanhaV2Live) break;
+            if (v && v.paused) { try { v.muted = true; v.play().catch(() => {}); } catch (_e) {} }
             await new Promise(r => setTimeout(r, 80));
           }
           await new Promise(r => setTimeout(r, 250));
-          const launcherVid = document.querySelector('#smykMuse1080SvgSlot video[data-kanha-3d-rig="1"]');
+          const launcherVid = document.querySelector('#smykMuse1080SvgSlot video.smyk-kanha-3d-video[data-kanha-3d-rig="1"]');
           const cartoonSvgs = document.querySelectorAll('#smykMuse1080Root svg.smyk-kanha12121-svg-boot, #smykMuseDrawerV1080 svg.smyk-kanha12121-svg-boot').length;
           const cartoonCanvases = document.querySelectorAll('#smykMuse1080Root canvas[data-kanha-3d-rig="1"], #smykMuseDrawerV1080 canvas[data-kanha-3d-rig="1"]').length;
           const sources = launcherVid ? Array.from(launcherVid.querySelectorAll('source')).map(s => s.getAttribute('src') || '') : [];
+          const cs = launcherVid ? getComputedStyle(launcherVid) : null;
           return {
             hasLauncherVideo: Boolean(launcherVid),
             poster: launcherVid ? (launcherVid.getAttribute('poster') || '') : '',
             readyState: launcherVid ? Number(launcherVid.readyState || 0) : 0,
+            paused: launcherVid ? Boolean(launcherVid.paused) : true,
+            currentTime: launcherVid ? Number(launcherVid.currentTime || 0) : 0,
+            borderRadius: cs ? cs.borderRadius : '',
             sources,
             renderer: launcherVid ? launcherVid.getAttribute('data-kanha-renderer') : '',
             state: launcherVid ? launcherVid.getAttribute('data-kanha-rig-state') : '',
@@ -502,10 +519,12 @@ async function main() {
             cartoonCanvases
           };
         })()`);
-        assert.strictEqual(rigBoot.hasLauncherVideo, true, 'Launcher must render circular animated Pixar-3D Bal Krishna <video>');
-        assert.ok(rigBoot.poster.includes('/portal-cdn/kanha-3d.webp'), `Expected kanha-3d.webp poster, got ${rigBoot.poster}`);
-        assert.ok(rigBoot.sources.some(s => s.includes('kanha-3d-loop.webm')) && rigBoot.sources.some(s => s.includes('kanha-3d-loop.mp4')), `Expected WebM+MP4 sources, got ${JSON.stringify(rigBoot.sources)}`);
-        assert.ok(rigBoot.readyState >= 2, `Animated Pixar-3D Bal Krishna <video> must reach readyState >= 2, got ${rigBoot.readyState}`);
+        assert.strictEqual(rigBoot.hasLauncherVideo, true, 'Launcher must render borderless floating Pixar-3D Bal Krishna <video>');
+        assert.ok(rigBoot.poster.includes('kanha-3d-floating-poster.png'), `Expected kanha-3d-floating-poster.png poster, got ${rigBoot.poster}`);
+        assert.ok(rigBoot.sources.some(s => s.includes('kanha-3d-floating.webm')) && rigBoot.sources.some(s => s.includes('kanha-3d-floating.mov')), `Expected floating WebM+MOV alpha sources, got ${JSON.stringify(rigBoot.sources)}`);
+        assert.ok(rigBoot.readyState >= 2, `Floating Pixar-3D Bal Krishna <video> must reach readyState >= 2, got ${rigBoot.readyState}`);
+        assert.strictEqual(rigBoot.paused, false, 'Floating Pixar-3D Bal Krishna <video> must be actively playing (paused === false)');
+        assert.ok(rigBoot.currentTime > 0, `Floating Pixar-3D Bal Krishna <video> currentTime must be > 0, got ${rigBoot.currentTime}`);
         assert.strictEqual(rigBoot.cartoonSvgs, 0, `Must have ZERO hand-coded 2D cartoon SVGs, got ${rigBoot.cartoonSvgs}`);
         assert.strictEqual(rigBoot.cartoonCanvases, 0, `Must have ZERO procedural 2D cartoon canvases, got ${rigBoot.cartoonCanvases}`);
         if (screenshotsDir) await cdp.screenshot(path.join(screenshotsDir, 'cmd_1366_launcher_idle.png'));

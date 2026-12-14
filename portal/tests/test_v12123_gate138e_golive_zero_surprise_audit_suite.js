@@ -485,6 +485,23 @@ async function testAll8RolesHeadlessChromeWalkthrough() {
         const bansuri = document.getElementById('smyk12118GreenBenchmarkBar');
         const bRect = bansuri ? bansuri.getBoundingClientRect() : null;
         const kanhaPod = document.getElementById('smykMuse1080Pod');
+        const hdrEl = document.getElementById('smyk700AppleHeader');
+        const hdrHeight = hdrEl ? Math.round(hdrEl.getBoundingClientRect().height) : 0;
+
+        // v12.1.24c: Verify floating animated Bal Krishna <video> plays actively (paused === false && currentTime > 0)
+        let kanhaVideoOk = true;
+        let kanhaVideoDiag = null;
+        if (${JSON.stringify(role.key)} === 'CMD') {
+          for (let vi = 0; vi < 20; vi++) {
+            const kv = document.querySelector('#smykMuse1080Root video.smyk-kanha-3d-video');
+            if (kv && !kv.paused && kv.currentTime > 0) break;
+            if (kv && kv.paused) { try { kv.muted = true; kv.play().catch(() => {}); } catch (_e) {} }
+            await wait(120);
+          }
+          const kv = document.querySelector('#smykMuse1080Root video.smyk-kanha-3d-video');
+          kanhaVideoDiag = kv ? { paused: Boolean(kv.paused), currentTime: Number(kv.currentTime || 0), readyState: Number(kv.readyState || 0) } : null;
+          kanhaVideoOk = Boolean(kv && kv.paused === false && kv.currentTime > 0);
+        }
 
         // Measure Kanha v2 direct action execution (<300ms) on CMD
         let kanhaActionMs = null;
@@ -497,11 +514,14 @@ async function testAll8RolesHeadlessChromeWalkthrough() {
         return {
           clickedTabs,
           maxOv1366,
+          hdrHeight,
           printCssCount,
           mmVisible,
           bansuriH: bRect ? Math.round(bRect.height) : null,
           bansuriTxtLen: bansuri ? (bansuri.innerText || '').trim().length : null,
           kanhaMounted: Boolean(kanhaPod),
+          kanhaVideoOk,
+          kanhaVideoDiag,
           kanhaActionMs,
           badDom: Array.from(new Set(badDom)),
           leaks: Array.from(new Set(leaks))
@@ -512,6 +532,7 @@ async function testAll8RolesHeadlessChromeWalkthrough() {
       await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1093, height: 614, deviceScaleFactor: 1, mobile: false });
       await new Promise((r) => setTimeout(r, 200));
       const ov1093 = await cdp.evalJs(`Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth)`);
+      const hdrH1093 = await cdp.evalJs(`(() => { const h = document.getElementById('smyk700AppleHeader'); return h ? Math.round(h.getBoundingClientRect().height) : 0; })()`);
       await cdp.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
       await new Promise((r) => setTimeout(r, 450));
       const mobCheck = await cdp.evalJs(`(() => {
@@ -546,6 +567,10 @@ async function testAll8RolesHeadlessChromeWalkthrough() {
         assert.strictEqual(mobCheck.mobCmdHome, false, `${role.key}: Mobile shell leaked CMD MOBILE HOME for non-CMD/View-As role!`);
       }
       assert.ok(res.maxOv1366 <= 2 && ov1093 <= 2 && ov390 <= 2, `${role.key}: horizontal overflow [${res.maxOv1366}, ${ov1093}, ${ov390}] > 2px`);
+      assert.ok(res.hdrHeight <= 64 && hdrH1093 <= 64, `${role.key}: top header wrapped > 1 line (1366=${res.hdrHeight}px, 1093=${hdrH1093}px)`);
+      if (role.key === 'CMD') {
+        assert.strictEqual(res.kanhaVideoOk, true, `CMD: .smyk-kanha-3d-video must be playing (paused===false && currentTime>0), got ${JSON.stringify(res.kanhaVideoDiag)}`);
+      }
       if (res.bansuriH != null) {
         assert.ok(res.bansuriH <= 34, `${role.key}: Bansuri bar height ${res.bansuriH}px > 34px`);
         assert.strictEqual(res.bansuriTxtLen, 0, `${role.key}: Bansuri bar must have 0 text chars`);

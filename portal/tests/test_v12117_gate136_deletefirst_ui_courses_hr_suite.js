@@ -73,7 +73,7 @@ function reqRaw(port, method, reqPath, body, headers = {}) {
 
   // 136.3 Part 3 — Courses & Fees v23.0 (🟢/🟡/🔴 Color Coding, Zero Govt in Trending, Zero Duplicates, Verified Sitemap URLs, Zero Samyak QR, Full-Page Sales Workspace)
   const v700UiSrc = fs.readFileSync(path.join(CDN, 'samyak-v700-apple-os.js'), 'utf8');
-  assert.ok(v700UiSrc.includes('COLOR_TABS_V12117') && v700UiSrc.includes('smyk230CourseSalesWorkspace'), 'v23.0 Color Tabs & Full-Page Sales Workspace must exist');
+  assert.ok((v700UiSrc.includes('COLOR_TABS_V12117') || v700UiSrc.includes('smyk12124CourseReadinessLegend')) && v700UiSrc.includes('smyk12124c-signal-dot') && v700UiSrc.includes('smyk230CourseSalesWorkspace'), 'v23.0 Readiness Signal Legend/Dots & Full-Page Sales Workspace must exist');
   assert.ok(!v700UiSrc.includes('🏅 Samyak ISO + NSDC'), 'Hardcoded Samyak ISO + NSDC chip must be deleted');
   const cat = v700.buildColorCodedFeesCatalogV700();
   const names = cat.items.map((x) => x.name.toLowerCase().trim());

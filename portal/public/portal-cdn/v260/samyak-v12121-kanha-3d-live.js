@@ -100,9 +100,9 @@
     return 'idle';
   }
 
-  var PIXAR_KANHA_3D_ASSET_URL_V12123B = '/portal-cdn/kanha-3d.webp?v=12123c';
-  var PIXAR_KANHA_LOOP_WEBM_V12123C = '/portal-cdn/v260/kanha-3d-loop.webm?v=12123c';
-  var PIXAR_KANHA_LOOP_MP4_V12123C = '/portal-cdn/v260/kanha-3d-loop.mp4?v=12123c';
+  var PIXAR_KANHA_3D_ASSET_URL_V12123B = '/portal-cdn/v260/kanha-3d-floating-poster.png?v=12124c';
+  var PIXAR_KANHA_LOOP_MOV_V12124C = '/portal-cdn/v260/kanha-3d-floating.mov?v=12124c';
+  var PIXAR_KANHA_LOOP_WEBM_V12124C = '/portal-cdn/v260/kanha-3d-floating.webm?v=12124c';
 
   function applyPixarRigFrameV12123b(mediaEl) {
     if (!mediaEl || !mediaEl.style) return;
@@ -111,7 +111,7 @@
     var tiltY = (globalRigState.gazeX * 10).toFixed(2) + 'deg';
     var tiltX = (-globalRigState.gazeY * 7).toFixed(2) + 'deg';
     var targets = [mediaEl];
-    if (mediaEl.parentElement && mediaEl.parentElement.classList && mediaEl.parentElement.classList.contains('smyk-kanha-medallion')) {
+    if (mediaEl.parentElement && mediaEl.parentElement.classList && (mediaEl.parentElement.classList.contains('smyk-kanha-floating') || mediaEl.parentElement.classList.contains('smyk-kanha-medallion'))) {
       targets.push(mediaEl.parentElement);
     }
     for (var ti = 0; ti < targets.length; ti++) {
@@ -129,6 +129,7 @@
     if (!videoEl || videoEl.tagName !== 'VIDEO') return;
     try {
       videoEl.muted = true;
+      videoEl.defaultMuted = true;
       videoEl.loop = true;
       videoEl.playsInline = true;
       if (videoEl.paused && typeof videoEl.play === 'function') {
@@ -173,11 +174,15 @@
 
   function mountKanha3dRigInto(containerEl, sizePx, opts) {
     if (!containerEl) return null;
-    var sz = Math.max(44, Number(sizePx || 74));
-    if (containerEl.classList && !containerEl.classList.contains('smyk-kanha-medallion')) {
-      containerEl.classList.add('smyk-kanha-medallion');
-      containerEl.style.borderRadius = '50%';
-      containerEl.style.overflow = 'hidden';
+    var wPx = Math.max(54, Number(sizePx || 82));
+    var hPx = Math.round(wPx * 4 / 3);
+    if (containerEl.classList) {
+      containerEl.classList.remove('smyk-kanha-medallion');
+      containerEl.classList.add('smyk-kanha-floating');
+      containerEl.style.borderRadius = '0';
+      containerEl.style.overflow = 'visible';
+      containerEl.style.background = 'transparent';
+      containerEl.style.border = 'none';
     }
     var existing = containerEl.querySelector('video[data-kanha-3d-rig="1"]');
     if (!existing) {
@@ -185,39 +190,40 @@
       vid.className = 'smyk-kanha12115-img smyk-kanha-3d-pixar smyk-kanha-3d-video';
       vid.setAttribute('data-kanha-3d-rig', '1');
       vid.setAttribute('data-kanha-rig-state', globalRigState.state);
-      vid.setAttribute('data-kanha-renderer', 'pixar-3d-video-medallion');
-      vid.setAttribute('data-rig-size', String(sz));
+      vid.setAttribute('data-kanha-renderer', 'pixar-3d-floating-alpha');
+      vid.setAttribute('data-rig-size', String(wPx));
       vid.setAttribute('autoplay', '');
       vid.setAttribute('loop', '');
       vid.setAttribute('muted', '');
       vid.setAttribute('playsinline', '');
-      vid.setAttribute('preload', 'metadata');
+      vid.setAttribute('preload', 'auto');
       vid.setAttribute('poster', PIXAR_KANHA_3D_ASSET_URL_V12123B);
       vid.setAttribute('aria-label', (opts && opts.ariaLabel) || 'Bal Kanha 3D Companion');
       vid.muted = true;
+      vid.defaultMuted = true;
       vid.loop = true;
       vid.playsInline = true;
-      vid.width = sz;
-      vid.height = sz;
+      vid.width = wPx;
+      vid.height = hPx;
+      var sMov = document.createElement('source');
+      sMov.src = PIXAR_KANHA_LOOP_MOV_V12124C;
+      sMov.type = 'video/mp4; codecs=hvc1';
       var sWebm = document.createElement('source');
-      sWebm.src = PIXAR_KANHA_LOOP_WEBM_V12123C;
+      sWebm.src = PIXAR_KANHA_LOOP_WEBM_V12124C;
       sWebm.type = 'video/webm';
-      var sMp4 = document.createElement('source');
-      sMp4.src = PIXAR_KANHA_LOOP_MP4_V12123C;
-      sMp4.type = 'video/mp4';
+      vid.appendChild(sMov);
       vid.appendChild(sWebm);
-      vid.appendChild(sMp4);
       containerEl.innerHTML = '';
       containerEl.appendChild(vid);
       existing = vid;
     } else {
       existing.setAttribute('data-kanha-rig-state', globalRigState.state);
-      existing.setAttribute('data-kanha-renderer', 'pixar-3d-video-medallion');
+      existing.setAttribute('data-kanha-renderer', 'pixar-3d-floating-alpha');
     }
     ensureVideoPlayingV12123c(existing);
     var alreadyTracked = false;
     activeRigs.forEach(function (e) { if (e.el === existing) alreadyTracked = true; });
-    if (!alreadyTracked) activeRigs.add({ el: existing, w: sz, h: sz });
+    if (!alreadyTracked) activeRigs.add({ el: existing, w: wPx, h: hPx });
     applyPixarRigFrameV12123b(existing);
     if (!globalRigState.rafId && typeof window.requestAnimationFrame === 'function') {
       globalRigState.rafId = window.requestAnimationFrame(stepRigAnimationLoop);
@@ -229,7 +235,7 @@
     var norm = normalizeRigState(nextState);
     globalRigState.state = norm;
     globalRigState.celebrateUntil = (norm === 'celebrating' && durationMs) ? (Date.now() + durationMs) : 0;
-    document.querySelectorAll('[data-kanha-3d-rig="1"], .smyk-kanha-medallion').forEach(function (el) {
+    document.querySelectorAll('[data-kanha-3d-rig="1"], .smyk-kanha-floating, .smyk-kanha-medallion').forEach(function (el) {
       el.setAttribute('data-kanha-rig-state', norm);
     });
     var rootEl = document.getElementById('smykMuse1080Root');
@@ -239,7 +245,7 @@
 
   function setRigAmplitudeV12121(amp) {
     globalRigState.targetAmp = Math.max(0, Math.min(1, Number(amp || 0)));
-    document.querySelectorAll('[data-kanha-3d-rig="1"], .smyk-kanha-medallion').forEach(function (el) {
+    document.querySelectorAll('[data-kanha-3d-rig="1"], .smyk-kanha-floating, .smyk-kanha-medallion').forEach(function (el) {
       if (el && el.style) el.style.setProperty('--kanha-amp', globalRigState.targetAmp.toFixed(3));
     });
   }
@@ -410,6 +416,29 @@
   var livePlaying = false;
   var liveActive = false;
   var liveCallbacks = {};
+  var LIVE_IDLE_TIMEOUT_MS_V12124C = 60000;
+  var liveIdleTimerV12124c = null;
+
+  function clearLiveIdleWatchdogV12124c() {
+    if (liveIdleTimerV12124c) {
+      clearTimeout(liveIdleTimerV12124c);
+      liveIdleTimerV12124c = null;
+    }
+  }
+
+  function resetLiveIdleWatchdogV12124c() {
+    clearLiveIdleWatchdogV12124c();
+    if (!liveActive) return;
+    liveIdleTimerV12124c = setTimeout(function () {
+      if (!liveActive) return;
+      var cbIdle = liveCallbacks.onIdleAutoStop;
+      var cbNotice = liveCallbacks.onNotice;
+      stopLiveSessionV12121({ reason: 'idle_timeout', silentStateCallback: typeof cbIdle === 'function' });
+      var msg = 'Auto-paused after 1 min idle · Tap 🎤 Talk to resume';
+      if (typeof cbIdle === 'function') cbIdle(msg);
+      else if (typeof cbNotice === 'function') cbNotice(msg);
+    }, LIVE_IDLE_TIMEOUT_MS_V12124C);
+  }
 
   function ensureLiveAudioCtx() {
     var AC = window.AudioContext || window.webkitAudioContext;
@@ -483,7 +512,8 @@
     return { pcmBase64: window.btoa(bin), rms: Math.sqrt(sumSq / outLen) };
   }
 
-  function stopLiveSessionV12121() {
+  function stopLiveSessionV12121(opts) {
+    clearLiveIdleWatchdogV12124c();
     liveActive = false;
     clearAudioPlaybackQueueV12121();
     if (liveMicProcessor) {
@@ -499,7 +529,9 @@
       liveWs = null;
     }
     setRigStateV12121('idle');
-    if (typeof liveCallbacks.onStateChange === 'function') liveCallbacks.onStateChange({ liveActive: false, mood: 'idle' });
+    if (!(opts && opts.silentStateCallback) && typeof liveCallbacks.onStateChange === 'function') {
+      liveCallbacks.onStateChange({ liveActive: false, mood: 'idle', reason: (opts && opts.reason) || 'stopped' });
+    }
     return { ok: true, liveActive: false };
   }
 
@@ -531,6 +563,7 @@
         var done = function (val) { if (!resolved) { resolved = true; resolve(val); } };
 
         ws.onopen = function () {
+          resetLiveIdleWatchdogV12124c();
           // Request live microphone stream for real-time PCM16k + barge-in
           if (navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === 'function') {
             navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
@@ -549,11 +582,13 @@
                     if (!liveActive || !liveWs || liveWs.readyState !== 1) return;
                     var ch0 = ev.inputBuffer.getChannelData(0);
                     var pack = downsampleFloatToPcm16kBase64(ch0, aCtx.sampleRate || 24000);
+                    if (pack.rms > 0.025) resetLiveIdleWatchdogV12124c();
                     if (globalRigState.state === 'listening') setRigAmplitudeV12121(Math.min(1, pack.rms * 5));
                     // Instant Barge-In: user speech energy interrupts Kanha playback immediately!
                     if (livePlaying && pack.rms > 0.055) {
                       clearAudioPlaybackQueueV12121();
                       setRigStateV12121('listening');
+                      if (typeof liveCallbacks.onInterrupted === 'function') liveCallbacks.onInterrupted();
                       try { liveWs.send(JSON.stringify({ event: 'barge_in' })); } catch (_eBi) {}
                     }
                     try { liveWs.send(JSON.stringify({ event: 'mic_pcm16k', pcmBase64: pack.pcmBase64 })); } catch (_eSendM) {}
@@ -576,16 +611,25 @@
           try { msg = JSON.parse(String(ev.data || '{}')); } catch (_eP) {}
           if (!msg) return;
           if (msg.event === 'interrupted') {
+            resetLiveIdleWatchdogV12124c();
             clearAudioPlaybackQueueV12121();
             setRigStateV12121(liveActive ? 'listening' : 'idle');
+            if (typeof liveCallbacks.onInterrupted === 'function') liveCallbacks.onInterrupted();
+          } else if (msg.event === 'turn_complete' || msg.turnComplete) {
+            resetLiveIdleWatchdogV12124c();
+            if (typeof liveCallbacks.onTurnComplete === 'function') liveCallbacks.onTurnComplete();
           } else if (msg.event === 'audio_pcm24k' && msg.pcmBase64) {
+            resetLiveIdleWatchdogV12124c();
             playPcm24kChunkV12121(msg.pcmBase64, msg.rms);
           } else if (msg.event === 'portal_action' && msg.tool) {
+            resetLiveIdleWatchdogV12124c();
             var execRes = executeKanhaPortalActionV12121({ tool: msg.tool, args: msg.args });
             if (typeof liveCallbacks.onPortalAction === 'function') liveCallbacks.onPortalAction(msg, execRes);
           } else if (msg.event === 'user_transcript' && msg.text) {
+            resetLiveIdleWatchdogV12124c();
             if (typeof liveCallbacks.onUserTranscript === 'function') liveCallbacks.onUserTranscript(msg.text);
           } else if (msg.event === 'agent_transcript' && msg.text) {
+            resetLiveIdleWatchdogV12124c();
             var cleanTxt = scrubKanhaClientTextV12121(msg.text);
             if (typeof liveCallbacks.onAgentTranscript === 'function') liveCallbacks.onAgentTranscript(cleanTxt, msg);
           }
@@ -608,6 +652,7 @@
 
   function sendLiveTextTurnV12121(text) {
     if (liveWs && liveWs.readyState === 1 && text) {
+      resetLiveIdleWatchdogV12124c();
       try {
         liveWs.send(JSON.stringify({ event: 'text_input', text: String(text) }));
         return true;
