@@ -260,7 +260,7 @@
       var meta = document.querySelector && document.querySelector('meta[name="samyak-lazy-module"][data-module="kanha-v2-live"]');
       if (meta && meta.getAttribute('content')) return meta.getAttribute('content');
     } catch (_eM) {}
-    return '/portal-cdn/v260/samyak-v12121-kanha-3d-live.js?v=12121';
+    return '/portal-cdn/v260/samyak-v12121-kanha-3d-live.js?v=12123b';
   }
   function ensureKanhaV2LiveLoadedV12121() {
     if (window.SamyakKanhaV2Live) return Promise.resolve(window.SamyakKanhaV2Live);
@@ -316,10 +316,11 @@
       for (var i = 0; i < hosts.length; i++) {
         var h = hosts[i];
         if (!h) continue;
-        var hasRig = (typeof h.querySelector === 'function') && h.querySelector('[data-kanha-3d-rig="1"]');
-        if (!hasRig) {
+        var isBound = (typeof h.getAttribute === 'function') && h.getAttribute('data-kanha-rig-bound') === '1' && (typeof h.querySelector === 'function') && h.querySelector('[data-kanha-3d-rig="1"]');
+        if (!isBound) {
           var sz = Number((typeof h.getAttribute === 'function' && h.getAttribute('data-kanha-rig-size')) || 76);
           window.SamyakKanhaV2Live.mountRig(h, sz);
+          if (typeof h.setAttribute === 'function') h.setAttribute('data-kanha-rig-bound', '1');
         }
         mounted = true;
       }
@@ -2287,19 +2288,40 @@
       '  position: relative; width: 76px; height: 76px; display: flex; align-items: center; justify-content: center;\n' +
       '  transform-style: preserve-3d; animation: smykMuseFloat1080 3.6s ease-in-out infinite; will-change: transform;\n' +
       '}\n' +
-      '.smyk-kanha12115-img {\n' +
-      '  width: 100%; height: 100%; object-fit: contain; pointer-events: none; display: block; background: transparent;\n' +
-      '  filter: drop-shadow(0 10px 18px rgba(109, 93, 251, 0.28)) drop-shadow(0 3px 6px rgba(15, 23, 42, 0.16));\n' +
-      '  transform: rotateY(var(--muse-tilt-y, 0deg)) rotateX(var(--muse-tilt-x, 0deg));\n' +
-      '  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), filter 0.24s ease;\n' +
+      '.smyk-kanha12115-img, .smyk-kanha-3d-pixar {\n' +
+      '  width: 100%; height: 100%; object-fit: contain; pointer-events: none; display: block; background: transparent !important; border: none !important; border-radius: 0 !important;\n' +
+      '  filter: drop-shadow(0 10px 18px rgba(15, 23, 42, 0.22)) drop-shadow(0 4px 10px rgba(13, 148, 136, 0.24));\n' +
+      '  transform: perspective(520px) rotateY(var(--kanha-tilt-y, var(--muse-tilt-y, 0deg))) rotateX(var(--kanha-tilt-x, var(--muse-tilt-x, 0deg))) scale(calc(1 + var(--kanha-amp, 0) * 0.14));\n' +
+      '  transform-origin: center bottom; will-change: transform, filter;\n' +
+      '  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), filter 0.22s ease;\n' +
+      '}\n' +
+      '.smyk-kanha-3d-pixar[data-kanha-rig-state="idle"] {\n' +
+      '  animation: smykKanhaBreath12123b 3.6s ease-in-out infinite;\n' +
+      '}\n' +
+      '.smyk-kanha-3d-pixar[data-kanha-rig-state="listening"] {\n' +
+      '  filter: drop-shadow(0 0 14px rgba(13, 148, 136, 0.65)) drop-shadow(0 0 24px rgba(245, 158, 11, 0.45)) drop-shadow(0 10px 18px rgba(15, 23, 42, 0.24));\n' +
+      '  transform: perspective(520px) rotateY(var(--kanha-tilt-y, 0deg)) rotateX(calc(var(--kanha-tilt-x, 0deg) + 5deg)) scale(calc(1.06 + var(--kanha-amp, 0.08) * 0.14));\n' +
+      '}\n' +
+      '.smyk-kanha-3d-pixar[data-kanha-rig-state="speaking"] {\n' +
+      '  filter: drop-shadow(0 0 16px rgba(245, 158, 11, 0.72)) drop-shadow(0 0 28px rgba(13, 148, 136, 0.52)) drop-shadow(0 10px 18px rgba(15, 23, 42, 0.24));\n' +
+      '  transform: perspective(520px) rotateY(var(--kanha-tilt-y, 0deg)) rotateX(var(--kanha-tilt-x, 0deg)) translateY(calc(var(--kanha-amp, 0.18) * -6px)) scale(calc(1.04 + var(--kanha-amp, 0.18) * 0.16));\n' +
+      '}\n' +
+      '.smyk-kanha-3d-pixar[data-kanha-rig-state="celebrating"] {\n' +
+      '  animation: smykMuseCelebrate1218 0.56s cubic-bezier(0.34, 1.56, 0.64, 1) infinite;\n' +
+      '  filter: drop-shadow(0 0 20px rgba(250, 204, 21, 0.85)) drop-shadow(0 0 32px rgba(13, 148, 136, 0.55));\n' +
+      '}\n' +
+      '@keyframes smykKanhaBreath12123b {\n' +
+      '  0%, 100% { transform: perspective(520px) rotateY(var(--kanha-tilt-y, 0deg)) rotateX(var(--kanha-tilt-x, 0deg)) translateY(0px) scale(1); }\n' +
+      '  50% { transform: perspective(520px) rotateY(var(--kanha-tilt-y, 0deg)) rotateX(var(--kanha-tilt-x, 0deg)) translateY(-3.5px) scale(1.025); }\n' +
       '}\n' +
       '.smyk-kanha-aura {\n' +
-      '  position: absolute; inset: -4px; border-radius: 50%; pointer-events: none; opacity: 0;\n' +
-      '  background: radial-gradient(circle, rgba(245,158,11,0.28) 0%, rgba(109,93,251,0.16) 55%, transparent 74%);\n' +
-      '  transition: opacity 0.25s ease;\n' +
+      '  position: absolute; inset: -6px; border-radius: 50%; pointer-events: none; opacity: 0.36;\n' +
+      '  background: radial-gradient(circle, rgba(245,158,11,0.34) 0%, rgba(13,148,136,0.24) 48%, transparent 74%);\n' +
+      '  transition: opacity 0.22s ease, transform 0.18s ease;\n' +
       '}\n' +
+      '#smykMuse1080Root[data-kanha-rig-state="listening"] .smyk-kanha-aura, #smykMuse1080Root[data-kanha-rig-state="speaking"] .smyk-kanha-aura, #smykMuse1080Root[data-kanha-rig-state="celebrating"] .smyk-kanha-aura,\n' +
       '#smykMuse1080Root.mood-speaking .smyk-kanha-aura, #smykMuse1080Root.mood-listening .smyk-kanha-aura, #smykMuse1080Root.mood-celebrate .smyk-kanha-aura {\n' +
-      '  opacity: 1; animation: smykMuseListenRipple 1.0s ease-in-out infinite;\n' +
+      '  opacity: 1; transform: scale(calc(1.06 + var(--kanha-amp, 0.15) * 0.35)); animation: smykMuseListenRipple 1.0s ease-in-out infinite;\n' +
       '}\n' +
       '#smykMuse1080Root.mood-celebrate .smyk-kanha12115-img { animation: smykMuseCelebrate1218 0.58s cubic-bezier(0.34, 1.56, 0.64, 1) 4; }\n' +
       '.smyk-muse1080-pod:hover .smyk-kanha12115-img { animation: smykMuseWave1218 0.75s ease-in-out 1; transform: rotateY(-10deg) rotateX(6deg) scale(1.08); }\n' +
@@ -2594,39 +2616,19 @@
     }
   }
 
-  function buildInlineKanhaVectorPlaceholderV12121(sz) {
-    // Ultra-lightweight procedural Bal Krishna vector shown ONLY for <100ms while lazy 3D canvas rig loads (NO static WebP sticker!)
-    var s = Number(sz || 74);
-    return (
-      '<svg class="smyk-kanha12121-svg-boot" viewBox="0 0 100 100" width="' + s + '" height="' + s + '" aria-hidden="true">' +
-        '<defs><radialGradient id="kBootSkin" cx="38%" cy="32%" r="65%"><stop offset="0%" stop-color="#8FD8FF"/><stop offset="55%" stop-color="#4A9EE6"/><stop offset="100%" stop-color="#2769B5"/></radialGradient>' +
-        '<linearGradient id="kBootGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#FEF08A"/><stop offset="55%" stop-color="#F59E0B"/><stop offset="100%" stop-color="#B45309"/></linearGradient></defs>' +
-        '<ellipse cx="50" cy="84" rx="22" ry="12" fill="url(#kBootGold)"/>' +
-        '<circle cx="50" cy="52" r="24" fill="url(#kBootSkin)"/>' +
-        '<path d="M30 42 Q50 22 70 42 Q66 31 50 28 Q34 31 30 42 Z" fill="#1E1B4B"/>' +
-        '<path d="M35 35 L42 22 L50 29 L58 22 L65 35 Z" fill="url(#kBootGold)"/>' +
-        '<ellipse cx="64" cy="18" rx="9" ry="12" transform="rotate(20 64 18)" fill="#0D9488"/>' +
-        '<ellipse cx="64" cy="17" rx="5" ry="7" transform="rotate(20 64 17)" fill="#F59E0B"/>' +
-        '<circle cx="64" cy="17" r="3" fill="#1E3A8A"/>' +
-        '<path d="M47 39 L50 46 L53 39" fill="none" stroke="#FEF08A" stroke-width="2" stroke-linecap="round"/>' +
-        '<circle cx="42" cy="53" r="4" fill="#0F172A"/><circle cx="58" cy="53" r="4" fill="#0F172A"/>' +
-        '<circle cx="41" cy="51.5" r="1.4" fill="#FFFFFF"/><circle cx="57" cy="51.5" r="1.4" fill="#FFFFFF"/>' +
-        '<path d="M44 63 Q50 68 56 63" fill="none" stroke="#1E1B4B" stroke-width="2" stroke-linecap="round"/>' +
-        '<line x1="22" y1="73" x2="78" y2="66" stroke="#D97706" stroke-width="4" stroke-linecap="round"/>' +
-      '</svg>'
-    );
-  }
+  var PIXAR_KANHA_3D_URL_V12123B = '/portal-cdn/kanha-3d.webp?v=12123b';
 
   function buildPlushMuse3dHtml(sizePx, showAskPill, idPrefix) {
     var sz = Number(sizePx || 74);
     var sk = SKINS[prefs.skin] || SKINS.mochi_cloud;
     var slotKind = (idPrefix === 'hero') ? 'hero' : 'pod';
     var cssBox = (idPrefix === 'hero') ? 82 : sz;
+    var curState = (uiState.mood === 'celebrate') ? 'celebrating' : (uiState.mood === 'listening' || uiState.mood === 'speaking' ? uiState.mood : 'idle');
     return (
       '<span class="smyk-muse1217-img-wrap" data-muse-living="1" data-muse-skin="' + sk.id + '" data-companion-id="kanha" style="width:' + cssBox + 'px;height:' + cssBox + 'px;">' +
         '<span class="smyk-kanha-aura" aria-hidden="true"></span>' +
         '<span class="smyk-kanha12121-rig-host" data-kanha-rig-slot="' + slotKind + '" data-kanha-rig-size="' + cssBox + '" style="width:' + cssBox + 'px;height:' + cssBox + 'px;">' +
-          buildInlineKanhaVectorPlaceholderV12121(sz) +
+          '<img class="smyk-kanha12115-img smyk-kanha-3d-pixar" data-kanha-3d-rig="1" data-kanha-renderer="pixar-3d-webp-gpu" data-kanha-rig-state="' + curState + '" data-rig-size="' + cssBox + '" src="' + PIXAR_KANHA_3D_URL_V12123B + '" width="' + sz + '" height="' + sz + '" alt="Bal Kanha 3D Companion" decoding="async" />' +
         '</span>' +
       '</span>' +
       (showAskPill ? '<span class="smyk-muse1217-ask-pill" style="background:linear-gradient(135deg,#F59E0B,#6D5DFB);">🦚 Ask Kanha</span>' : '')

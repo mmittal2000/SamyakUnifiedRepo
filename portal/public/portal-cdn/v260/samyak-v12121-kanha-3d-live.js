@@ -100,383 +100,20 @@
     return 'idle';
   }
 
-  // Draws a rich, volumetric 3D-shaded Bal Krishna character at 60fps
-  function drawBalKrishna3dFrame(ctx, w, h, nowMs) {
-    var t = nowMs * 0.001;
+  var PIXAR_KANHA_3D_ASSET_URL_V12123B = '/portal-cdn/kanha-3d.webp?v=12123b';
+
+  function applyPixarRigFrameV12123b(imgEl) {
+    if (!imgEl || !imgEl.style) return;
     var st = globalRigState.state;
     var amp = globalRigState.amplitude;
-    var blink = globalRigState.blinkAmt;
-    var gx = globalRigState.gazeX;
-    var gy = globalRigState.gazeY;
-
-    ctx.clearRect(0, 0, w, h);
-    var cx = w * 0.5;
-    var cy = h * 0.54;
-    var sc = Math.min(w, h) / 140;
-
-    // Breathing, lean-in, speaking rhythm, celebration bounce
-    var breathY = Math.sin(t * 2.1) * 2.2;
-    var speakNod = st === 'speaking' ? Math.sin(t * 11.5) * (1.8 + amp * 3.2) : 0;
-    var celebHop = st === 'celebrating' ? -Math.abs(Math.sin(t * 7.2)) * 8.5 : 0;
-    var listenScale = st === 'listening' ? 1.055 : (st === 'celebrating' ? 1.07 : 1.0);
-    var headTilt = st === 'listening' ? 0.075 : (st === 'speaking' ? Math.sin(t * 5.2) * (0.04 + amp * 0.05) : Math.sin(t * 1.1) * 0.025);
-
-    ctx.save();
-    ctx.translate(cx, cy + (breathY + speakNod + celebHop) * sc);
-    ctx.scale(sc * listenScale, sc * listenScale);
-
-    // 1. Dynamic 3D Ground Shadow
-    var shadowScale = 1 - Math.max(0, -(breathY + celebHop)) * 0.025;
-    var shadowGrad = ctx.createRadialGradient(0, 56, 4, 0, 56, 36 * shadowScale);
-    shadowGrad.addColorStop(0, 'rgba(30, 27, 75, 0.28)');
-    shadowGrad.addColorStop(1, 'rgba(30, 27, 75, 0)');
-    ctx.fillStyle = shadowGrad;
-    ctx.beginPath();
-    ctx.ellipse(0, 56, 36 * shadowScale, 8.5 * shadowScale, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // 2. State-Reactive Divine Aura Halo (glowing mic rings on listening, golden glow on celebrating, soft wave on speaking)
-    if (st === 'listening') {
-      for (var rIdx = 0; rIdx < 2; rIdx++) {
-        var rPhase = (t * 1.5 + rIdx * 0.5) % 1;
-        var rad = 42 + rPhase * (24 + amp * 16);
-        ctx.strokeStyle = 'rgba(14, 165, 233, ' + ((1 - rPhase) * 0.65).toFixed(3) + ')';
-        ctx.lineWidth = 2.6;
-        ctx.beginPath();
-        ctx.arc(0, -4, rad, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-    } else if (st === 'speaking') {
-      var spRad = 48 + amp * 12 + Math.sin(t * 9) * 2.5;
-      var spAura = ctx.createRadialGradient(0, -4, 18, 0, -4, spRad);
-      spAura.addColorStop(0, 'rgba(250, 204, 21, 0.26)');
-      spAura.addColorStop(0.65, 'rgba(99, 102, 241, 0.16)');
-      spAura.addColorStop(1, 'rgba(99, 102, 241, 0)');
-      ctx.fillStyle = spAura;
-      ctx.beginPath();
-      ctx.arc(0, -4, spRad, 0, Math.PI * 2);
-      ctx.fill();
-    } else if (st === 'celebrating') {
-      var cAura = ctx.createRadialGradient(0, -4, 14, 0, -4, 64);
-      cAura.addColorStop(0, 'rgba(250, 204, 21, 0.42)');
-      cAura.addColorStop(0.55, 'rgba(16, 185, 129, 0.22)');
-      cAura.addColorStop(1, 'rgba(16, 185, 129, 0)');
-      ctx.fillStyle = cAura;
-      ctx.beginPath();
-      ctx.arc(0, -4, 64, 0, Math.PI * 2);
-      ctx.fill();
-    } else {
-      var iAura = ctx.createRadialGradient(0, -4, 14, 0, -4, 52);
-      iAura.addColorStop(0, 'rgba(253, 224, 71, 0.22)');
-      iAura.addColorStop(0.6, 'rgba(56, 189, 248, 0.10)');
-      iAura.addColorStop(1, 'rgba(56, 189, 248, 0)');
-      ctx.fillStyle = iAura;
-      ctx.beginPath();
-      ctx.arc(0, -4, 52, 0, Math.PI * 2);
-      ctx.fill();
+    var tiltY = (globalRigState.gazeX * 10).toFixed(2) + 'deg';
+    var tiltX = (-globalRigState.gazeY * 7).toFixed(2) + 'deg';
+    imgEl.style.setProperty('--kanha-tilt-y', tiltY);
+    imgEl.style.setProperty('--kanha-tilt-x', tiltX);
+    imgEl.style.setProperty('--kanha-amp', amp.toFixed(3));
+    if (imgEl.getAttribute('data-kanha-rig-state') !== st) {
+      imgEl.setAttribute('data-kanha-rig-state', st);
     }
-
-    // 3. Pitambara Torso (Saffron-Gold Silk Robe + Volumetric Shading + Pearl Mala)
-    var bodyGrad = ctx.createRadialGradient(-8, 28, 4, 0, 38, 30);
-    bodyGrad.addColorStop(0, '#FEF08A');
-    bodyGrad.addColorStop(0.45, '#F59E0B');
-    bodyGrad.addColorStop(1, '#B45309');
-    ctx.fillStyle = bodyGrad;
-    ctx.beginPath();
-    ctx.moveTo(-22, 48);
-    ctx.quadraticCurveTo(-24, 24, -13, 18);
-    ctx.lineTo(13, 18);
-    ctx.quadraticCurveTo(24, 24, 22, 48);
-    ctx.quadraticCurveTo(0, 54, -22, 48);
-    ctx.closePath();
-    ctx.fill();
-
-    // Angavastra sash across shoulder
-    ctx.strokeStyle = 'rgba(236, 72, 153, 0.78)';
-    ctx.lineWidth = 4.5;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(-14, 21);
-    ctx.quadraticCurveTo(0, 33, 16, 44);
-    ctx.stroke();
-
-    // Vaijayanti Pearl Mala necklace
-    ctx.strokeStyle = '#FFFBEB';
-    ctx.lineWidth = 2.4;
-    ctx.beginPath();
-    ctx.arc(0, 20, 12.5, 0.22 * Math.PI, 0.78 * Math.PI);
-    ctx.stroke();
-
-    // 4. Articulated Head Group (Tilts gently in idle/listening/speaking)
-    ctx.save();
-    ctx.rotate(headTilt);
-
-    // Iridescent 3D Swaying Mor Pankh (Peacock Feather) behind crown
-    var featherSway = Math.sin(t * (st === 'celebrating' ? 8.5 : 2.3)) * (st === 'celebrating' ? 0.22 : 0.08);
-    ctx.save();
-    ctx.translate(14, -34);
-    ctx.rotate(0.32 + featherSway);
-    // Feather stem
-    ctx.strokeStyle = '#D97706';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(0, 8);
-    ctx.quadraticCurveTo(5, -8, 12, -22);
-    ctx.stroke();
-    // Outer emerald feather plume
-    var mpOuter = ctx.createRadialGradient(12, -20, 2, 12, -20, 15);
-    mpOuter.addColorStop(0, '#34D399');
-    mpOuter.addColorStop(0.6, '#0D9488');
-    mpOuter.addColorStop(1, '#065F46');
-    ctx.fillStyle = mpOuter;
-    ctx.beginPath();
-    ctx.ellipse(12, -20, 10.5, 14.5, 0.25, 0, Math.PI * 2);
-    ctx.fill();
-    // Bronze-gold mid halo
-    var mpGold = ctx.createRadialGradient(12, -21, 1, 12, -21, 9);
-    mpGold.addColorStop(0, '#FEF08A');
-    mpGold.addColorStop(0.65, '#F59E0B');
-    mpGold.addColorStop(1, '#0D9488');
-    ctx.fillStyle = mpGold;
-    ctx.beginPath();
-    ctx.ellipse(12, -21, 6.8, 9.2, 0.25, 0, Math.PI * 2);
-    ctx.fill();
-    // Sapphire peacock eye
-    var mpEye = ctx.createRadialGradient(11.5, -22, 0.5, 12, -21, 5);
-    mpEye.addColorStop(0, '#38BDF8');
-    mpEye.addColorStop(0.55, '#1D4ED8');
-    mpEye.addColorStop(1, '#1E1B4B');
-    ctx.fillStyle = mpEye;
-    ctx.beginPath();
-    ctx.ellipse(12, -21, 4.1, 5.4, 0.25, 0, Math.PI * 2);
-    ctx.fill();
-    // Specular highlight
-    ctx.fillStyle = '#E0F2FE';
-    ctx.beginPath();
-    ctx.arc(10.8, -23.2, 1.3, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-
-    // Curly dark hair back silhouette
-    ctx.fillStyle = '#1E1B4B';
-    var curlPos = [[-28, -10], [-29, 3], [-24, 14], [28, -10], [29, 3], [24, 14], [-18, -26], [0, -30], [18, -26]];
-    for (var ci = 0; ci < curlPos.length; ci++) {
-      ctx.beginPath();
-      ctx.arc(curlPos[ci][0], curlPos[ci][1], 10.5, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    // Golden Kundal Earrings
-    ctx.fillStyle = '#FBBF24';
-    ctx.beginPath();
-    ctx.arc(-29, 8, 4.2, 0, Math.PI * 2);
-    ctx.arc(29, 8, 4.2, 0, Math.PI * 2);
-    ctx.fill();
-
-    // 3D Volumetric Bal Krishna Head (Radiant Sky-Sapphire Skin Tone with Top-Left Key Light & Rim Light)
-    var headGrad = ctx.createRadialGradient(-10, -14, 4, 0, -2, 31);
-    headGrad.addColorStop(0, '#BAE6FD');
-    headGrad.addColorStop(0.35, '#7DD3FC');
-    headGrad.addColorStop(0.75, '#38BDF8');
-    headGrad.addColorStop(1, '#0284C7');
-    ctx.fillStyle = headGrad;
-    ctx.beginPath();
-    ctx.ellipse(0, -3, 27.5, 25.5, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Subtle warm golden rim light on upper edge
-    ctx.strokeStyle = 'rgba(254, 249, 195, 0.45)';
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.arc(0, -3, 26.2, -Math.PI * 0.85, -Math.PI * 0.15);
-    ctx.stroke();
-
-    // Forehead Curly Hair Fringe (Alak)
-    ctx.fillStyle = '#1E1B4B';
-    ctx.beginPath();
-    ctx.arc(-14, -22, 8.5, 0, Math.PI * 2);
-    ctx.arc(0, -25, 9.5, 0, Math.PI * 2);
-    ctx.arc(14, -22, 8.5, 0, Math.PI * 2);
-    ctx.fill();
-
-    // 3D Shaded Golden Mukut Crown
-    var crownGrad = ctx.createLinearGradient(-18, -38, 18, -22);
-    crownGrad.addColorStop(0, '#FEF08A');
-    crownGrad.addColorStop(0.5, '#F59E0B');
-    crownGrad.addColorStop(1, '#B45309');
-    ctx.fillStyle = crownGrad;
-    ctx.beginPath();
-    ctx.moveTo(-18, -24);
-    ctx.lineTo(-14, -36);
-    ctx.lineTo(-5, -31);
-    ctx.lineTo(0, -40);
-    ctx.lineTo(5, -31);
-    ctx.lineTo(14, -36);
-    ctx.lineTo(18, -24);
-    ctx.closePath();
-    ctx.fill();
-    // Ruby jewel in crown center
-    ctx.fillStyle = '#E11D48';
-    ctx.beginPath();
-    ctx.ellipse(0, -29, 3, 4.2, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#FECDD3';
-    ctx.beginPath();
-    ctx.arc(-0.9, -30.5, 1, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Sacred Vaishnav Tilak on forehead
-    ctx.strokeStyle = '#FFFBEB';
-    ctx.lineWidth = 2;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(-2.8, -19.5);
-    ctx.quadraticCurveTo(-2.5, -13, 0, -12.5);
-    ctx.quadraticCurveTo(2.5, -13, 2.8, -19.5);
-    ctx.stroke();
-    ctx.fillStyle = '#F59E0B';
-    ctx.beginPath();
-    ctx.ellipse(0, -15.2, 1.3, 2.2, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Soft Rosy Cheeks
-    var cheekL = ctx.createRadialGradient(-14.5, 5, 1, -14.5, 5, 7);
-    cheekL.addColorStop(0, 'rgba(244, 114, 182, 0.45)');
-    cheekL.addColorStop(1, 'rgba(244, 114, 182, 0)');
-    ctx.fillStyle = cheekL;
-    ctx.beginPath();
-    ctx.arc(-14.5, 5, 7, 0, Math.PI * 2);
-    ctx.fill();
-
-    var cheekR = ctx.createRadialGradient(14.5, 5, 1, 14.5, 5, 7);
-    cheekR.addColorStop(0, 'rgba(244, 114, 182, 0.45)');
-    cheekR.addColorStop(1, 'rgba(244, 114, 182, 0)');
-    ctx.fillStyle = cheekR;
-    ctx.beginPath();
-    ctx.arc(14.5, 5, 7, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Glossy 3D Cursor-Tracking Eyes + Natural Blink
-    var eyeCenters = [-10.2, 10.2];
-    for (var ei = 0; ei < 2; ei++) {
-      var ex = eyeCenters[ei];
-      var ey = -2.5;
-      if (blink > 0.72 || st === 'celebrating') {
-        // Happy curved blink / joyful smile eyes
-        ctx.strokeStyle = '#0F172A';
-        ctx.lineWidth = 2.4;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.arc(ex, ey + 1.5, 5.2, Math.PI * 1.15, Math.PI * 1.85);
-        ctx.stroke();
-      } else {
-        var eyeH = 6.6 * (1 - blink * 0.85);
-        // Sclera
-        ctx.fillStyle = '#FFFFFF';
-        ctx.beginPath();
-        ctx.ellipse(ex, ey, 6.2, eyeH, 0, 0, Math.PI * 2);
-        ctx.fill();
-        // Rich dark iris shifted by gaze
-        var px = ex + gx * 1.8;
-        var py = ey + gy * 1.3;
-        var irisG = ctx.createRadialGradient(px - 1, py - 1, 0.8, px, py, 4.4);
-        irisG.addColorStop(0, '#312E81');
-        irisG.addColorStop(0.6, '#1E1B4B');
-        irisG.addColorStop(1, '#090D16');
-        ctx.fillStyle = irisG;
-        ctx.beginPath();
-        ctx.ellipse(px, py, 4.2, Math.min(eyeH * 0.9, 4.6), 0, 0, Math.PI * 2);
-        ctx.fill();
-        // Dual specular catchlights
-        ctx.fillStyle = '#FFFFFF';
-        ctx.beginPath();
-        ctx.arc(px - 1.5, py - 1.5, 1.55, 0, Math.PI * 2);
-        ctx.arc(px + 1.4, py + 1.1, 0.75, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-
-    // Dynamic Lip-Sync Mouth (Driven by real audio RMS in `speaking`!)
-    if (st === 'speaking') {
-      var mouthOpen = 2.2 + amp * 7.8 + Math.abs(Math.sin(t * 15)) * (1.5 + amp * 3.5);
-      ctx.fillStyle = '#9F1239';
-      ctx.beginPath();
-      ctx.ellipse(0, 10.5, 6.4, Math.min(8.5, mouthOpen), 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#FDA4AF';
-      ctx.beginPath();
-      ctx.ellipse(0, 10.5 + Math.min(3.5, mouthOpen * 0.35), 3.8, Math.min(3, mouthOpen * 0.42), 0, 0, Math.PI);
-      ctx.fill();
-    } else if (st === 'celebrating') {
-      ctx.fillStyle = '#9F1239';
-      ctx.beginPath();
-      ctx.arc(0, 9.5, 7.2, 0.08 * Math.PI, 0.92 * Math.PI);
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = '#FFFFFF';
-      ctx.fillRect(-4.6, 10.4, 9.2, 2.2);
-    } else if (st === 'listening') {
-      ctx.strokeStyle = '#0F172A';
-      ctx.lineWidth = 2.1;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.arc(0, 9.2, 5.2, 0.18 * Math.PI, 0.82 * Math.PI);
-      ctx.stroke();
-    } else {
-      ctx.strokeStyle = '#0F172A';
-      ctx.lineWidth = 2.2;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.arc(0, 8.2, 6.6, 0.16 * Math.PI, 0.84 * Math.PI);
-      ctx.stroke();
-    }
-    ctx.restore(); // end head group
-
-    // 5. Golden Bansuri Flute held gently across front with subtle sway
-    var fluteSway = Math.sin(t * 2.0 + 0.8) * 0.045 + (st === 'speaking' ? amp * 0.07 : 0);
-    ctx.save();
-    ctx.translate(2, 29);
-    ctx.rotate(-0.18 + fluteSway);
-    var flGrad = ctx.createLinearGradient(-34, -3, 34, 3);
-    flGrad.addColorStop(0, '#D97706');
-    flGrad.addColorStop(0.5, '#FDE047');
-    flGrad.addColorStop(1, '#B45309');
-    ctx.fillStyle = flGrad;
-    ctx.beginPath();
-    ctx.roundRect ? ctx.roundRect(-34, -3.2, 68, 6.4, 3.2) : ctx.rect(-34, -3.2, 68, 6.4);
-    ctx.fill();
-    // Flute finger holes & red silk bands
-    ctx.fillStyle = '#991B1B';
-    ctx.fillRect(-24, -3.4, 3, 6.8);
-    ctx.fillRect(21, -3.4, 3, 6.8);
-    ctx.fillStyle = '#1E1B4B';
-    for (var fi = -10; fi <= 14; fi += 6) {
-      ctx.beginPath();
-      ctx.arc(fi, 0, 1.35, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    // Little divine hands holding the Bansuri
-    ctx.fillStyle = '#38BDF8';
-    ctx.beginPath();
-    ctx.arc(-15, 2.5, 5.2, 0, Math.PI * 2);
-    ctx.arc(14, 2.5, 5.2, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-
-    // 6. Celebration Orbiting Sparkles
-    if (st === 'celebrating') {
-      for (var si = 0; si < 6; si++) {
-        var ang = t * 2.8 + si * (Math.PI / 3);
-        var sx = Math.cos(ang) * 48;
-        var sy = Math.sin(ang) * 34 - 8;
-        ctx.fillStyle = si % 2 === 0 ? '#FACC15' : '#34D399';
-        ctx.beginPath();
-        ctx.arc(sx, sy, 2.8 + Math.sin(t * 9 + si) * 1.1, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-
-    ctx.restore();
   }
 
   function stepRigAnimationLoop(nowMs) {
@@ -485,34 +122,27 @@
       return;
     }
     if (!document.hidden) {
-      // Smooth amplitude interpolation
       var target = globalRigState.state === 'speaking'
         ? Math.max(0.18, globalRigState.targetAmp)
         : (globalRigState.state === 'listening' ? Math.max(0.08, globalRigState.targetAmp) : 0);
       globalRigState.amplitude += (target - globalRigState.amplitude) * 0.28;
 
-      // Natural blink state machine
-      if (nowMs >= globalRigState.nextBlinkAt) {
-        var elapsedBlink = nowMs - globalRigState.nextBlinkAt;
-        if (elapsedBlink < 140) {
-          globalRigState.blinkAmt = Math.sin((elapsedBlink / 140) * Math.PI);
-        } else {
-          globalRigState.blinkAmt = 0;
-          globalRigState.nextBlinkAt = nowMs + 3200 + Math.floor(Math.random() * 2200);
-        }
-      }
-
       if (globalRigState.state === 'celebrating' && globalRigState.celebrateUntil > 0 && nowMs > globalRigState.celebrateUntil) {
         setRigStateV12121('idle');
       }
 
+      var rootEl = document.getElementById('smykMuse1080Root');
+      if (rootEl && rootEl.style) {
+        rootEl.style.setProperty('--kanha-amp', globalRigState.amplitude.toFixed(3));
+      }
+
       activeRigs.forEach(function (entry) {
-        if (!entry.canvas || !entry.canvas.isConnected) {
+        if (!entry.el || !entry.el.isConnected) {
           activeRigs.delete(entry);
           return;
         }
         try {
-          drawBalKrishna3dFrame(entry.ctx, entry.w, entry.h, nowMs);
+          applyPixarRigFrameV12123b(entry.el);
         } catch (_eDr) {}
       });
     }
@@ -522,43 +152,42 @@
   function mountKanha3dRigInto(containerEl, sizePx, opts) {
     if (!containerEl) return null;
     var sz = Math.max(44, Number(sizePx || 74));
-    var dpr = Math.min(2, window.devicePixelRatio || 1);
-    var existing = containerEl.querySelector('canvas[data-kanha-3d-rig="1"]');
-    if (existing && Number(existing.getAttribute('data-rig-size')) === sz) {
+    var existing = containerEl.querySelector('img[data-kanha-3d-rig="1"]');
+    if (!existing) {
+      var img = document.createElement('img');
+      img.className = 'smyk-kanha12115-img smyk-kanha-3d-pixar';
+      img.setAttribute('data-kanha-3d-rig', '1');
+      img.setAttribute('data-kanha-rig-state', globalRigState.state);
+      img.setAttribute('data-kanha-renderer', 'pixar-3d-webp-gpu');
+      img.setAttribute('data-rig-size', String(sz));
+      img.setAttribute('src', PIXAR_KANHA_3D_ASSET_URL_V12123B);
+      img.setAttribute('alt', (opts && opts.ariaLabel) || 'Bal Kanha 3D Companion');
+      img.setAttribute('decoding', 'async');
+      img.width = sz;
+      img.height = sz;
+      containerEl.innerHTML = '';
+      containerEl.appendChild(img);
+      existing = img;
+    } else {
       existing.setAttribute('data-kanha-rig-state', globalRigState.state);
-      return existing;
+      existing.setAttribute('data-kanha-renderer', 'pixar-3d-webp-gpu');
     }
-    var canvas = document.createElement('canvas');
-    canvas.setAttribute('data-kanha-3d-rig', '1');
-    canvas.setAttribute('data-kanha-rig-state', globalRigState.state);
-    canvas.setAttribute('data-kanha-renderer', HAS_WEBGL_V12121 ? 'webgl-hybrid-3d' : 'canvas3d-fallback');
-    canvas.setAttribute('data-rig-size', String(sz));
-    canvas.setAttribute('aria-label', (opts && opts.ariaLabel) || 'Interactive 3D Bal Krishna Companion');
-    canvas.width = Math.round(sz * dpr);
-    canvas.height = Math.round(sz * dpr);
-    canvas.style.cssText = 'width:' + sz + 'px;height:' + sz + 'px;display:block;pointer-events:none;';
-
-    var ctx = canvas.getContext('2d');
-    if (ctx) {
-      ctx.scale(dpr, dpr);
-      drawBalKrishna3dFrame(ctx, sz, sz, Date.now());
-      activeRigs.add({ canvas: canvas, ctx: ctx, w: sz, h: sz });
-      if (!globalRigState.rafId && typeof window.requestAnimationFrame === 'function') {
-        globalRigState.rafId = window.requestAnimationFrame(stepRigAnimationLoop);
-      }
+    var alreadyTracked = false;
+    activeRigs.forEach(function (e) { if (e.el === existing) alreadyTracked = true; });
+    if (!alreadyTracked) activeRigs.add({ el: existing, w: sz, h: sz });
+    applyPixarRigFrameV12123b(existing);
+    if (!globalRigState.rafId && typeof window.requestAnimationFrame === 'function') {
+      globalRigState.rafId = window.requestAnimationFrame(stepRigAnimationLoop);
     }
-
-    containerEl.innerHTML = '';
-    containerEl.appendChild(canvas);
-    return canvas;
+    return existing;
   }
 
   function setRigStateV12121(nextState, durationMs) {
     var norm = normalizeRigState(nextState);
     globalRigState.state = norm;
     globalRigState.celebrateUntil = (norm === 'celebrating' && durationMs) ? (Date.now() + durationMs) : 0;
-    document.querySelectorAll('canvas[data-kanha-3d-rig="1"]').forEach(function (c) {
-      c.setAttribute('data-kanha-rig-state', norm);
+    document.querySelectorAll('[data-kanha-3d-rig="1"]').forEach(function (el) {
+      el.setAttribute('data-kanha-rig-state', norm);
     });
     var rootEl = document.getElementById('smykMuse1080Root');
     if (rootEl) rootEl.setAttribute('data-kanha-rig-state', norm);
@@ -567,6 +196,9 @@
 
   function setRigAmplitudeV12121(amp) {
     globalRigState.targetAmp = Math.max(0, Math.min(1, Number(amp || 0)));
+    document.querySelectorAll('[data-kanha-3d-rig="1"]').forEach(function (el) {
+      if (el && el.style) el.style.setProperty('--kanha-amp', globalRigState.targetAmp.toFixed(3));
+    });
   }
 
   // --------------------------------------------------------------------------
