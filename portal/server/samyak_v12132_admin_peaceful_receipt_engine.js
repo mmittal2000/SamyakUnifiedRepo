@@ -1092,10 +1092,24 @@ function mountSamyakV12132AdminPeacefulReceiptRoutes(app, deps = {}) {
     const originBase = (req.headers.host && !req.headers.host.includes('127.0.0.1'))
       ? 'https://portal.samyakinfotech.com'
       : `http://${req.headers.host || '127.0.0.1:8080'}`;
+    const dryQs = b.sanityDryRun ? ('?' + new URLSearchParams({
+      enrolmentId: rec.enrolment_id,
+      studentName: rec.student_name,
+      branch: rec.branch,
+      course: rec.course,
+      paymentMode: rec.payment_mode,
+      utrOrRef: rec.utr_or_ref,
+      amountRs: String(rec.amount_rs),
+      totalFeeRs: String(rec.total_fee_rs),
+      totalPaidRs: String(rec.total_paid_rs),
+      balanceDueRs: String(rec.balance_due_rs),
+      receivedBy: rec.received_by,
+      preview: '1'
+    }).toString()) : '';
     return res.json({
       ok: true,
       receipt: rec,
-      renderUrl: `/api/v12132/receipts/render/${encodeURIComponent(rec.receipt_no)}`,
+      renderUrl: `/api/v12132/receipts/render/${encodeURIComponent(rec.receipt_no)}${dryQs}`,
       verifyUrl: `${originBase}/verify-receipt/${encodeURIComponent(rec.receipt_no)}`
     });
   });
