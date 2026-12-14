@@ -43,8 +43,22 @@ const URGENCY_META_V1219 = {
   low_7d: { key: 'low_7d', label: 'Low (7d)', badge: '🟢 Low 7d', slaHours: 168, taskPriority: 'MEDIUM', cadence: 'MONTHLY', colorTag: 'GREEN' }
 };
 
-// Hard-Wired 5-Category Auto-Routing Matrix
+// Hard-Wired Auto-Routing Matrix (v12.1.23d: separate `portal` & `website` first; `website_portal` kept for backward compatibility)
 const CATEGORY_ROUTING_V1219 = {
+  portal: {
+    key: 'portal',
+    label: 'Portal',
+    description: 'Samyak One Portal bugs, forms, dashboards, login, or UI issues',
+    assignedToEmails: [CMD_EMAIL_V1219, ...ANKIT_EMAILS_V1219],
+    assignedToRoles: ['CMD', 'TECH']
+  },
+  website: {
+    key: 'website',
+    label: 'Website',
+    description: 'Website bugs/wrong info across samyakinfotech.com, jobs., placements.',
+    assignedToEmails: [...AFROZ_EMAILS_V1219, CMD_EMAIL_V1219],
+    assignedToRoles: ['AFROZ_SEO_WEB', 'CMD']
+  },
   infra_bills: {
     key: 'infra_bills',
     label: 'Infra & Bills',

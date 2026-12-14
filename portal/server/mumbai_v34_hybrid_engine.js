@@ -3611,7 +3611,7 @@ ${HEAD_ANTI_FLICKER_V532}
 <script defer src="/portal-cdn/v260/samyak-v1211-cmd-personal-hub.js?v=12110&b=12117c"></script>
 <script defer src="/portal-cdn/v260/samyak-v1210-risk-shield-telemetry.min.js?v=12100&b=9998"></script>
 <script defer src="/portal-cdn/v260/samyak-v1213-reliability-kits-tasks-bento.min.js?v=12180&b=9998"></script>
-<script defer src="/portal-cdn/v260/samyak-v1219-helpdesk-tickets.js?v=12113&b=12113"></script>
+<script defer src="/portal-cdn/v260/samyak-v1219-helpdesk-tickets.js?v=12123d&b=12123d"></script>
 <script defer src="/portal-cdn/v260/samyak-v12111-subtab-isolation-polish.js?v=12111&b=12123"></script>
 <script defer src="/portal-cdn/v260/samyak-v1214-mobile-app-camera-attendance.min.js?v=12123&b=12123"></script>
 <script defer src="/portal-cdn/v260/samyak-v1215-cert-forms-settlement-hisab.min.js?v=12150&b=9998"></script>

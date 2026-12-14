@@ -12,15 +12,43 @@
 
   function getAuthCtxV1219() {
     const st = window.STATE || {};
-    const v = (st.bootstrap && st.bootstrap.viewer) || st.viewer || {};
+    const bs = st.bootstrap || {};
+    const v = bs.viewer || st.viewer || {};
     const email = cleanStr(v.email || st.email || localStorage.getItem('smyk733_real_auth_email') || localStorage.getItem('smyk_user_email') || '').toLowerCase();
     const realEmail = cleanStr(v.realEmail || st.realEmail || localStorage.getItem('smyk733_real_auth_email') || email).toLowerCase();
-    const branch = cleanStr((Array.isArray(v.allowedBranches) && v.allowedBranches[0]) || st.selectedBranch || 'Head Office');
-    const name = cleanStr(v.displayName || v.staffName || (email ? email.split('@')[0] : 'Staff'));
-    const canViewAll = Boolean(v.canViewAllBranches);
-    const branches = Array.isArray(v.allowedBranches) && v.allowedBranches.length ? v.allowedBranches : [branch];
     const isAdmin = Boolean(v.isCmd || v.isEffectiveCmd || v.isSubAdmin || email === 'mmittal2000@gmail.com');
-    return { email, realEmail, branch, name, canViewAll, branches, isAdmin };
+    const canViewAll = Boolean(v.canViewAllBranches || isAdmin);
+    const name = cleanStr(v.displayName || v.staffName || (email ? email.split('@')[0] : 'Staff'));
+
+    // Build user-scoped canonical branch dropdown options (strictly RBAC-scoped)
+    const branchSet = new Set();
+    const addBr = (b) => {
+      const s = cleanStr(b);
+      if (s && !/^(all|brand_owned|brand_owned_27|partner|partner_148|--|select)$/i.test(s)) branchSet.add(s);
+    };
+    if (canViewAll) {
+      branchSet.add('Head Office');
+      const allList = Array.isArray(bs.allBranchesList) ? bs.allBranchesList : [];
+      const detList = Array.isArray(bs.allBranchesDetailed) ? bs.allBranchesDetailed.map((x) => x && x.branch) : [];
+      allList.forEach(addBr);
+      detList.forEach(addBr);
+      if (Array.isArray(v.allowedBranches)) v.allowedBranches.forEach(addBr);
+    } else {
+      if (Array.isArray(v.allowedBranches) && v.allowedBranches.length) {
+        v.allowedBranches.forEach(addBr);
+      } else {
+        addBr(st.selectedBranch || 'Head Office');
+      }
+    }
+    if (branchSet.size === 0) branchSet.add('Head Office');
+
+    const sortedOthers = Array.from(branchSet).filter((b) => b !== 'Head Office').sort((a, b) => a.localeCompare(b));
+    const branches = branchSet.has('Head Office') ? ['Head Office', ...sortedOthers] : sortedOthers;
+    const defaultBranch = canViewAll
+      ? 'Head Office'
+      : cleanStr((Array.isArray(v.allowedBranches) && v.allowedBranches[0]) || branches[0] || 'Head Office');
+
+    return { email, realEmail, branch: defaultBranch, name, canViewAll, branches, isAdmin };
   }
 
   function buildAuthQsV1219(extra) {
@@ -35,10 +63,11 @@
   }
 
   const CATEGORIES_UI = [
+    { key: 'portal', icon: '🖥️', label: 'Portal', hint: 'Samyak One Portal bugs, forms, dashboards, login, or UI issues', route: 'CMD + Tech' },
+    { key: 'website', icon: '🌐', label: 'Website', hint: 'samyakinfotech.com, jobs.samyakinfotech.com, or placements. page/content issue', route: 'Afroz + CMD' },
     { key: 'infra_bills', icon: '🏢', label: 'Infra & Bills', hint: 'Fan, AC, Light, Plumbing, Rent, Electricity/Internet Bills', route: 'Zahid + Admins' },
     { key: 'it_pc_cctv', icon: '💻', label: 'IT / PC / CCTV', hint: 'PC, Laptop, CCTV, Projector, Printer, Biometric, Router', route: 'Ankit (IT)' },
     { key: 'books_material', icon: '📚', label: 'Books & Material', hint: 'Books, Study Kits, Certificates/Stationery Supplies', route: 'Admins' },
-    { key: 'website_portal', icon: '🌐', label: 'Website & Portal', hint: 'Portal bug or samyakinfotech.com / jobs. / placements. issue', route: 'Afroz + CMD' },
     { key: 'other', icon: '📌', label: 'Other / General', hint: 'Anything else / General / Beyond Hiring', route: 'Admins' }
   ];
 
@@ -130,27 +159,30 @@
       .smyk1219-tab-btn.active {
         background: linear-gradient(135deg, #6D5DFB, #E0569C); color: #fff; border-color: transparent;
       }
-      .smyk1219-body { padding: 16px 18px; overflow-y: auto; flex: 1; }
+      .smyk1219-body { padding: 13px 16px; overflow-y: auto; flex: 1; }
       .smyk1219-cat-grid {
-        display: grid; grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)); gap: 8px; margin-bottom: 12px;
+        display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; margin-bottom: 6px;
+      }
+      @media (max-width: 600px) {
+        .smyk1219-cat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       }
       .smyk1219-cat-pill {
-        min-height: 48px; padding: 9px 10px; border-radius: 12px; text-align: left; cursor: pointer;
+        min-height: 44px; padding: 7px 9px; border-radius: 11px; text-align: left; cursor: pointer;
         border: 1.5px solid var(--border-subtle, rgba(15,23,42,0.14));
         background: var(--bg-elevated, #FAF8F5); color: var(--text-primary, #18181B);
       }
       .smyk1219-cat-pill.active {
         border-color: #6D5DFB; background: rgba(109,93,251,0.12); box-shadow: 0 0 0 2px rgba(109,93,251,0.18);
       }
-      .smyk1219-urg-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+      .smyk1219-urg-row { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 4px; }
       .smyk1219-urg-pill {
-        min-height: 40px; padding: 6px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 800;
+        min-height: 36px; padding: 5px 11px; border-radius: 999px; font-size: 12px; font-weight: 800;
         border: 1.5px solid var(--border-subtle, #CBD5E1); background: var(--bg-card, #fff);
         color: var(--text-primary, #18181B); cursor: pointer;
       }
       .smyk1219-urg-pill.active { outline: 2px solid #6D5DFB; outline-offset: 1px; }
       .smyk1219-inp, .smyk1219-sel, .smyk1219-ta {
-        width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 11px; font-size: 13.5px;
+        width: 100%; box-sizing: border-box; padding: 8px 11px; border-radius: 10px; font-size: 13px;
         border: 1.5px solid var(--border-subtle, #CBD5E1);
         background: var(--bg-input, #fff); color: var(--text-primary, #18181B);
       }
@@ -183,15 +215,158 @@
     const ctx = getAuthCtxV1219();
     const pf = (prefill && typeof prefill === 'object') ? prefill : {};
     let activeTab = initialTab === 'list' ? 'list' : 'raise';
-    let selectedCategory = cleanStr(pf.category) || 'infra_bills';
+    let selectedCategory = cleanStr(pf.category).toLowerCase() || 'portal';
+    if (!CATEGORIES_UI.some((c) => c.key === selectedCategory)) selectedCategory = 'portal';
     let selectedUrgency = cleanStr(pf.urgency) || 'normal_48h';
     let draftTitle = cleanStr(pf.title || '');
     let draftDesc = cleanStr(pf.description || '');
+    let draftBranch = cleanStr(pf.branch || ctx.branch || 'Head Office');
     let voiceLang = 'en-IN';
     let voiceRec = null;
     let isDictating = false;
     let compressedPhotoDataUrl = '';
     let activeStatusFilter = 'ALL';
+
+    function compressCanvasTo350KbV1219(srcCanvas) {
+      const maxDim = 1280;
+      let w = srcCanvas.width || 1280;
+      let h = srcCanvas.height || 720;
+      if (w > maxDim || h > maxDim) {
+        if (w >= h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+        else { w = Math.round((w * maxDim) / h); h = maxDim; }
+      }
+      const out = document.createElement('canvas');
+      out.width = Math.max(1, w);
+      out.height = Math.max(1, h);
+      const octx = out.getContext('2d');
+      octx.drawImage(srcCanvas, 0, 0, out.width, out.height);
+      let q = 0.78;
+      let dataUrl = out.toDataURL('image/jpeg', q);
+      while (dataUrl.length > 460000 && q > 0.35) {
+        q -= 0.1;
+        dataUrl = out.toDataURL('image/jpeg', q);
+      }
+      return dataUrl;
+    }
+
+    async function captureCurrentScreenV1219() {
+      syncDraftInputs();
+      let captured = '';
+      const isHeadless = Boolean(navigator.webdriver || /HeadlessChrome/i.test(navigator.userAgent || ''));
+      try {
+        // Primary: Native display/tab frame capture via getDisplayMedia (preferCurrentTab)
+        if (!isHeadless && navigator.mediaDevices && typeof navigator.mediaDevices.getDisplayMedia === 'function') {
+          let stream = null;
+          try {
+            stream = await navigator.mediaDevices.getDisplayMedia({
+              video: { cursor: 'never', preferCurrentTab: true },
+              audio: false,
+              preferCurrentTab: true
+            });
+            bd.style.visibility = 'hidden';
+            bd.style.pointerEvents = 'none';
+            await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+            const vid = document.createElement('video');
+            vid.srcObject = stream;
+            vid.muted = true;
+            await vid.play();
+            await new Promise((r) => setTimeout(r, 150));
+            const c = document.createElement('canvas');
+            c.width = vid.videoWidth || window.innerWidth || 1280;
+            c.height = vid.videoHeight || window.innerHeight || 720;
+            c.getContext('2d').drawImage(vid, 0, 0, c.width, c.height);
+            captured = compressCanvasTo350KbV1219(c);
+          } catch (_eDisp) {
+            // User cancelled or browser lacks getDisplayMedia -> fall back to clean DOM viewport canvas snapshot
+          } finally {
+            if (stream && typeof stream.getTracks === 'function') {
+              stream.getTracks().forEach((tr) => { try { tr.stop(); } catch (_e) {} });
+            }
+          }
+        }
+        // Fallback: Native on-device Canvas viewport summary capture (zero external dependency)
+        if (!captured) {
+          bd.style.visibility = 'hidden';
+          bd.style.pointerEvents = 'none';
+          await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+          const vw = Math.min(1280, window.innerWidth || 1280);
+          const vh = Math.min(720, window.innerHeight || 720);
+          const c = document.createElement('canvas');
+          c.width = vw;
+          c.height = vh;
+          const g = c.getContext('2d');
+          g.fillStyle = '#F8FAFC';
+          g.fillRect(0, 0, vw, vh);
+          g.fillStyle = '#1E1B4B';
+          g.fillRect(0, 0, vw, 52);
+          g.fillStyle = '#FFFFFF';
+          g.font = 'bold 18px system-ui, -apple-system, sans-serif';
+          g.fillText('Samyak One Portal · Screen Snapshot (' + (new Date().toLocaleString()) + ')', 20, 32);
+          g.fillStyle = '#334155';
+          g.font = '13px monospace';
+          g.fillText('URL: ' + window.location.href.slice(0, 110), 20, 78);
+          const pageTxt = cleanStr((document.body && document.body.innerText) || '').replace(/\s+/g, ' ').slice(0, 900);
+          g.fillStyle = '#0F172A';
+          g.font = '14px system-ui, -apple-system, sans-serif';
+          for (let li = 0; li < 12; li++) {
+            const line = pageTxt.slice(li * 82, (li + 1) * 82);
+            if (!line) break;
+            g.fillText(line, 20, 114 + li * 26);
+          }
+          captured = compressCanvasTo350KbV1219(c);
+        }
+      } finally {
+        bd.style.visibility = '';
+        bd.style.pointerEvents = '';
+      }
+      if (captured) {
+        compressedPhotoDataUrl = captured;
+        showToastV1219('Screen Captured!', 'Compressed screenshot attached (<= 350 KB).');
+        renderRaiseForm();
+      }
+    }
+
+    function syncDraftInputs() {
+      const tEl = document.getElementById('smyk1219Title');
+      const dEl = document.getElementById('smyk1219Desc');
+      const bEl = document.getElementById('smyk1219Branch');
+      if (tEl) draftTitle = cleanStr(tEl.value);
+      if (dEl) draftDesc = cleanStr(dEl.value);
+      if (bEl) draftBranch = cleanStr(bEl.value) || draftBranch;
+    }
+
+    async function handlePasteScreenshotV1219(ev) {
+      if (!document.getElementById('smyk1219HelpdeskBackdrop')) {
+        window.removeEventListener('paste', handlePasteScreenshotV1219);
+        return;
+      }
+      const items = (ev.clipboardData && ev.clipboardData.items) || [];
+      for (let i = 0; i < items.length; i++) {
+        if (items[i] && items[i].type && items[i].type.indexOf('image/') === 0) {
+          ev.preventDefault();
+          const blob = items[i].getAsFile();
+          if (!blob) return;
+          syncDraftInputs();
+          const stEl = document.getElementById('smyk1219PhotoStatus');
+          if (stEl) stEl.textContent = 'Compressing pasted screenshot...';
+          try {
+            compressedPhotoDataUrl = await compressPhotoTo350KbV1219(blob);
+            showToastV1219('Screenshot Pasted!', 'Clipboard image compressed & attached.');
+            renderRaiseForm();
+          } catch (err) {
+            showToastV1219('Paste Error', err.message, true);
+          }
+          return;
+        }
+      }
+    }
+
+    function closeHelpdeskModalV1219() {
+      window.removeEventListener('paste', handlePasteScreenshotV1219);
+      if (voiceRec) { try { voiceRec.stop(); } catch (_e) {} voiceRec = null; }
+      bd.remove();
+    }
+    window.addEventListener('paste', handlePasteScreenshotV1219);
 
     const bd = document.createElement('div');
     bd.id = 'smyk1219HelpdeskBackdrop';
@@ -213,8 +388,8 @@
     `;
     document.body.appendChild(bd);
 
-    bd.querySelector('#smyk1219CloseBtn').addEventListener('click', () => bd.remove());
-    bd.addEventListener('click', (e) => { if (e.target === bd) bd.remove(); });
+    bd.querySelector('#smyk1219CloseBtn').addEventListener('click', closeHelpdeskModalV1219);
+    bd.addEventListener('click', (e) => { if (e.target === bd) closeHelpdeskModalV1219(); });
 
     function syncTabs() {
       bd.querySelectorAll('.smyk1219-tab-btn').forEach((b) => {
@@ -234,23 +409,24 @@
     function renderRaiseForm() {
       const body = document.getElementById('smyk1219Body');
       const catMeta = CATEGORIES_UI.find((c) => c.key === selectedCategory) || CATEGORIES_UI[0];
+      const branchOpts = ctx.branches.includes(draftBranch) ? ctx.branches : [draftBranch, ...ctx.branches];
       body.innerHTML = `
-        <form id="smyk1219RaiseForm" style="display:flex;flex-direction:column;gap:12px;">
+        <form id="smyk1219RaiseForm" style="display:flex;flex-direction:column;gap:10px;">
           <div>
-            <div style="font-size:12px;font-weight:800;margin-bottom:6px;">1. Pick Category · <span style="color:#6D5DFB;">Auto-routes to: ${escHtml(catMeta.route)}</span></div>
+            <div style="font-size:12px;font-weight:800;margin-bottom:5px;">1. Pick Category · <span style="color:#6D5DFB;">Auto-routes to: ${escHtml(catMeta.route)}</span></div>
             <div class="smyk1219-cat-grid">
               ${CATEGORIES_UI.map((c) => `
                 <button type="button" class="smyk1219-cat-pill ${c.key === selectedCategory ? 'active' : ''}" data-cat="${c.key}">
-                  <div style="font-size:13px;font-weight:800;">${c.icon} ${escHtml(c.label)}</div>
-                  <div style="font-size:10.5px;color:var(--text-secondary,#4B5563);margin-top:2px;">→ ${escHtml(c.route)}</div>
+                  <div style="font-size:12.5px;font-weight:800;">${c.icon} ${escHtml(c.label)}</div>
+                  <div style="font-size:10.5px;color:var(--text-secondary,#4B5563);margin-top:1px;">→ ${escHtml(c.route)}</div>
                 </button>
               `).join('')}
             </div>
-            <div style="font-size:11.5px;color:var(--text-secondary,#4B5563);">${escHtml(catMeta.hint)}</div>
+            <div style="font-size:11px;color:var(--text-secondary,#4B5563);">${escHtml(catMeta.hint)}</div>
           </div>
 
           <div>
-            <div style="font-size:12px;font-weight:800;margin-bottom:6px;">2. Urgency &amp; SLA</div>
+            <div style="font-size:12px;font-weight:800;margin-bottom:5px;">2. Urgency &amp; SLA</div>
             <div class="smyk1219-urg-row">
               ${URGENCIES_UI.map((u) => `
                 <button type="button" class="smyk1219-urg-pill ${u.key === selectedUrgency ? 'active' : ''}" data-urg="${u.key}" style="background:${u.bg};color:${u.fg};border-color:${u.bd};">${u.label}</button>
@@ -258,19 +434,21 @@
             </div>
           </div>
 
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;">
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:9px;">
             <div>
               <label style="font-size:12px;font-weight:800;display:block;margin-bottom:4px;">3. Issue Headline *</label>
-              <input id="smyk1219Title" class="smyk1219-inp" required minlength="3" maxlength="180" value="${escHtml(draftTitle)}" placeholder="e.g. Lab-2 AC not cooling / Website page error" />
+              <input id="smyk1219Title" class="smyk1219-inp" required minlength="3" maxlength="180" value="${escHtml(draftTitle)}" placeholder="e.g. Due form button not responding / Website link error" />
             </div>
             <div>
-              <label style="font-size:12px;font-weight:800;display:block;margin-bottom:4px;">Branch</label>
-              <input id="smyk1219Branch" class="smyk1219-inp" value="${escHtml(ctx.branch)}" placeholder="Branch name" />
+              <label for="smyk1219Branch" style="font-size:12px;font-weight:800;display:block;margin-bottom:4px;">Branch</label>
+              <select id="smyk1219Branch" class="smyk1219-sel" aria-label="Branch">
+                ${branchOpts.map((b) => `<option value="${escHtml(b)}" ${b === draftBranch ? 'selected' : ''}>${escHtml(b)}</option>`).join('')}
+              </select>
             </div>
           </div>
 
           ${selectedCategory === 'infra_bills' ? `
-            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;">
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:9px;">
               <div>
                 <label style="font-size:12px;font-weight:800;display:block;margin-bottom:4px;">Bill Amount (₹, optional)</label>
                 <input id="smyk1219BillAmt" type="number" min="0" step="1" class="smyk1219-inp" placeholder="e.g. 4850" />
@@ -283,55 +461,59 @@
           ` : ''}
 
           <div>
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:5px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
               <label style="font-size:12px;font-weight:800;">Details / Room / Asset / Website URL</label>
               <div style="display:flex;gap:6px;align-items:center;">
-                <button type="button" id="smyk1219VoiceMicBtn" class="smyk1219-btn ${isDictating ? 'smyk1219-btn-warn' : 'smyk1219-btn-pri'}" style="min-height:34px;padding:5px 11px;font-size:12px;" data-ticket-mic="1">${isDictating ? '🔴 Listening... Stop' : '🎤 Speak Issue (EN/HI)'}</button>
-                <button type="button" id="smyk1219VoiceLangBtn" class="smyk1219-btn smyk1219-btn-ghost" style="min-height:34px;padding:5px 10px;font-size:11.5px;">${voiceLang === 'hi-IN' ? '🇮🇳 हिंदी' : '🇬🇧 EN'}</button>
+                <button type="button" id="smyk1219VoiceMicBtn" class="smyk1219-btn ${isDictating ? 'smyk1219-btn-warn' : 'smyk1219-btn-pri'}" style="min-height:32px;padding:4px 10px;font-size:11.5px;" data-ticket-mic="1">${isDictating ? '🔴 Listening... Stop' : '🎤 Speak Issue (EN/HI)'}</button>
+                <button type="button" id="smyk1219VoiceLangBtn" class="smyk1219-btn smyk1219-btn-ghost" style="min-height:32px;padding:4px 9px;font-size:11.5px;">${voiceLang === 'hi-IN' ? '🇮🇳 हिंदी' : '🇬🇧 EN'}</button>
               </div>
             </div>
-            <textarea id="smyk1219Desc" class="smyk1219-ta" rows="3" placeholder="Speak with 🎤 mic or type exact room, PC #, bill number, or website page issue...">${escHtml(draftDesc)}</textarea>
-            <div id="smyk1219MicHint" style="font-size:11px;color:var(--text-secondary,#4B5563);margin-top:3px;">${isDictating ? '🎙️ Listening live — speak clearly in English or Hindi...' : 'Tip: Tap 🎤 Speak Issue to dictate hands-free without typing.'}</div>
+            <textarea id="smyk1219Desc" class="smyk1219-ta" rows="2" placeholder="Speak with 🎤 mic or type exact page, room, PC #, bill number, or error message...">${escHtml(draftDesc)}</textarea>
+            <div id="smyk1219MicHint" style="font-size:10.5px;color:var(--text-secondary,#4B5563);margin-top:2px;">${isDictating ? '🎙️ Listening live — speak clearly in English or Hindi...' : 'Tip: Tap 🎤 Speak Issue to dictate hands-free or press Cmd+V / Ctrl+V to paste a screenshot.'}</div>
           </div>
 
           <div>
-            <div style="font-size:12px;font-weight:800;margin-bottom:6px;">4. Attach Photo (Camera / Gallery · Auto-compressed ≤ 350 KB)</div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-              <label class="smyk1219-btn smyk1219-btn-ghost" style="display:inline-flex;align-items:center;gap:6px;">
-                📷 Take Photo
-                <input id="smyk1219CamInput" type="file" accept="image/*" capture="environment" style="display:none;" />
+            <div style="font-size:12px;font-weight:800;margin-bottom:5px;">4. Attach Screenshot / Photo · Auto-compressed ≤ 350 KB</div>
+            <div style="display:flex;gap:7px;flex-wrap:wrap;align-items:center;">
+              <button type="button" id="smyk1219CaptureScreenBtn" class="smyk1219-btn smyk1219-btn-pri" style="min-height:36px;padding:6px 11px;font-size:12px;">📸 Capture Current Screen</button>
+              <button type="button" id="smyk1219PasteBtn" class="smyk1219-btn smyk1219-btn-ghost" style="min-height:36px;padding:6px 11px;font-size:12px;">📋 Paste Screenshot (Cmd+V)</button>
+              <label class="smyk1219-btn smyk1219-btn-ghost" style="min-height:36px;padding:6px 11px;font-size:12px;display:inline-flex;align-items:center;gap:5px;box-sizing:border-box;">
+                🖼️ Upload / Camera
+                <input id="smyk1219UploadInput" type="file" accept="image/*" data-smyk1214-cam-wired="1" style="display:none;" />
               </label>
-              <label class="smyk1219-btn smyk1219-btn-ghost" style="display:inline-flex;align-items:center;gap:6px;">
-                🖼️ Gallery
-                <input id="smyk1219GalInput" type="file" accept="image/*" style="display:none;" />
-              </label>
-              <span id="smyk1219PhotoStatus" style="font-size:11.5px;color:var(--text-secondary,#4B5563);">${compressedPhotoDataUrl ? '✅ Photo ready (compressed)' : 'Optional'}</span>
+              <span id="smyk1219PhotoStatus" style="font-size:11.5px;color:var(--text-secondary,#4B5563);">${compressedPhotoDataUrl ? '✅ Screenshot ready' : 'Optional'}</span>
             </div>
-            ${compressedPhotoDataUrl ? `<img src="${compressedPhotoDataUrl}" alt="Ticket preview" style="margin-top:8px;max-height:110px;border-radius:10px;border:1px solid var(--border-subtle,#CBD5E1);" />` : ''}
+            ${compressedPhotoDataUrl ? `
+              <div style="margin-top:8px;display:inline-flex;align-items:flex-start;gap:8px;position:relative;">
+                <img src="${compressedPhotoDataUrl}" alt="Ticket preview" style="max-height:96px;border-radius:10px;border:1px solid var(--border-subtle,#CBD5E1);" />
+                <button type="button" id="smyk1219RemovePhotoBtn" class="smyk1219-btn smyk1219-btn-warn" style="min-height:28px;padding:2px 8px;font-size:11.5px;" aria-label="Remove screenshot">× Remove</button>
+              </div>
+            ` : ''}
           </div>
 
-          <div style="display:flex;justify-content:flex-end;gap:8px;padding-top:4px;">
-            <button type="submit" id="smyk1219SubmitBtn" class="smyk1219-btn smyk1219-btn-pri" style="min-height:44px;padding:10px 20px;font-size:13.5px;">🚀 Raise Ticket &amp; Sync Task</button>
+          <div style="display:flex;justify-content:flex-end;gap:8px;padding-top:2px;">
+            <button type="submit" id="smyk1219SubmitBtn" class="smyk1219-btn smyk1219-btn-pri" style="min-height:42px;padding:9px 20px;font-size:13.5px;">🚀 Raise Ticket &amp; Sync Task</button>
           </div>
         </form>
       `;
 
       body.querySelectorAll('.smyk1219-cat-pill').forEach((btn) => {
         btn.addEventListener('click', () => {
-          draftTitle = cleanStr((document.getElementById('smyk1219Title') || {}).value || draftTitle);
-          draftDesc = cleanStr((document.getElementById('smyk1219Desc') || {}).value || draftDesc);
+          syncDraftInputs();
           selectedCategory = btn.getAttribute('data-cat');
           renderRaiseForm();
         });
       });
       body.querySelectorAll('.smyk1219-urg-pill').forEach((btn) => {
         btn.addEventListener('click', () => {
-          draftTitle = cleanStr((document.getElementById('smyk1219Title') || {}).value || draftTitle);
-          draftDesc = cleanStr((document.getElementById('smyk1219Desc') || {}).value || draftDesc);
+          syncDraftInputs();
           selectedUrgency = btn.getAttribute('data-urg');
           renderRaiseForm();
         });
       });
+
+      const branchSel = document.getElementById('smyk1219Branch');
+      if (branchSel) branchSel.addEventListener('change', () => { draftBranch = cleanStr(branchSel.value); });
 
       const micLangBtn = document.getElementById('smyk1219VoiceLangBtn');
       if (micLangBtn) {
@@ -413,6 +595,7 @@
       async function handleFilePick(ev) {
         const f = ev.target && ev.target.files && ev.target.files[0];
         if (!f) return;
+        syncDraftInputs();
         const stEl = document.getElementById('smyk1219PhotoStatus');
         if (stEl) stEl.textContent = 'Compressing photo...';
         try {
@@ -422,10 +605,40 @@
           showToastV1219('Photo Error', err.message, true);
         }
       }
-      const cam = document.getElementById('smyk1219CamInput');
-      const gal = document.getElementById('smyk1219GalInput');
-      if (cam) cam.addEventListener('change', handleFilePick);
-      if (gal) gal.addEventListener('change', handleFilePick);
+      const uploadIn = document.getElementById('smyk1219UploadInput');
+      if (uploadIn) uploadIn.addEventListener('change', handleFilePick);
+      const capBtn = document.getElementById('smyk1219CaptureScreenBtn');
+      if (capBtn) capBtn.addEventListener('click', captureCurrentScreenV1219);
+      const pasteBtn = document.getElementById('smyk1219PasteBtn');
+      if (pasteBtn) {
+        pasteBtn.addEventListener('click', async () => {
+          try {
+            if (navigator.clipboard && typeof navigator.clipboard.read === 'function') {
+              const clipItems = await navigator.clipboard.read();
+              for (const ci of clipItems) {
+                const imgType = (ci.types || []).find((t) => t.startsWith('image/'));
+                if (imgType) {
+                  syncDraftInputs();
+                  const blob = await ci.getType(imgType);
+                  compressedPhotoDataUrl = await compressPhotoTo350KbV1219(blob);
+                  showToastV1219('Screenshot Pasted!', 'Clipboard image compressed & attached.');
+                  renderRaiseForm();
+                  return;
+                }
+              }
+            }
+          } catch (_eClip) {}
+          showToastV1219('Paste Ready (Cmd+V / Ctrl+V)', 'Press Cmd+V or Ctrl+V anywhere in this window to attach a copied screenshot.');
+        });
+      }
+      const rmPhotoBtn = document.getElementById('smyk1219RemovePhotoBtn');
+      if (rmPhotoBtn) {
+        rmPhotoBtn.addEventListener('click', () => {
+          syncDraftInputs();
+          compressedPhotoDataUrl = '';
+          renderRaiseForm();
+        });
+      }
 
       const form = document.getElementById('smyk1219RaiseForm');
       form.addEventListener('submit', async (ev) => {
