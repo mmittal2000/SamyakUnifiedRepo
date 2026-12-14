@@ -496,11 +496,14 @@ async function upsertCanonicalFeeReceiptV1218(pool, feeData, opts = {}) {
 
   const rawMob = cleanStr(feeData.mobile || payload.mobile || '').replace(/\D/g, '').slice(-10) || '0000000000';
   const mobHash = require('crypto').createHash('sha256').update(rawMob + ':' + eid).digest('hex');
-  // Ensure enrollment_id exists in canonical admissions (FK safety; net_payable_fee & balance_due are generated columns)
+  // Ensure enrollment_id exists in canonical admissions & atomically roll up total_paid (NEVER leave 0 on conflict!)
   await pool.query(
     `INSERT INTO admissions (enrollment_id, branch_code, ownership_group, student_name, mobile_raw, course_name, gross_booked_fee, discount_amount, total_paid, admission_date, journey_stage, status, source_tab, created_at, updated_at)
      VALUES ($1,$2,$3,$4,$5,$6,$7,0,$7,$8::date,'ADMITTED','ACTIVE','PORTAL_CANONICAL_V1218',NOW(),NOW())
-     ON CONFLICT (enrollment_id) DO NOTHING`,
+     ON CONFLICT (enrollment_id) DO UPDATE SET
+       total_paid = GREATEST(COALESCE(admissions.total_paid, 0), EXCLUDED.total_paid),
+       last_payment_date = GREATEST(COALESCE(admissions.last_payment_date, $8::date), $8::date),
+       updated_at = NOW()`,
     [eid, toBranchCodeV1218(br), own, cleanStr(feeData.studentName || 'Student'), rawMob, cleanStr(payload.course || 'Course'), amount, ymd]
   ).catch(() => {});
 

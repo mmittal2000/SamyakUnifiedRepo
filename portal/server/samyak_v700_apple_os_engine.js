@@ -910,14 +910,15 @@ function extractStatePrefixFromBranchV999(canonBr) {
 
 function branchMatchesAllowedV733(rowBranch, allowedList) {
   if (!Array.isArray(allowedList) || allowedList.length === 0) return false;
-  const rCanon = humanizeBranchV734(rowBranch);
+  const _canonKcm = (x) => (/kuchaman/i.test(String(x || '')) ? 'RJ - KuchamanCity - Mirdha Nagar' : x);
+  const rCanon = humanizeBranchV734(_canonKcm(rowBranch));
   const rSlug = normBranchSlugV734(rCanon);
   const rCode48 = normBranchCode48V734(rCanon).toLowerCase().replace(/[^a-z0-9]+/g, '');
   const rLoc = extractBranchLocalityKeyV733(rCanon);
   const rState = extractStatePrefixFromBranchV999(rCanon);
   const rCity = extractCityKeyFromBranchV835(rCanon);
   return allowedList.some(ab => {
-    const aCanon = humanizeBranchV734(ab);
+    const aCanon = humanizeBranchV734(_canonKcm(ab));
     const aSlug = normBranchSlugV734(aCanon);
     const aCode48 = normBranchCode48V734(aCanon).toLowerCase().replace(/[^a-z0-9]+/g, '');
     const aLoc = extractBranchLocalityKeyV733(aCanon);
@@ -1603,6 +1604,13 @@ async function queryStudentsDirectoryV700(pool, viewer, params = {}) {
             codeSet.add('RJ_JAIPUR_CORPORATE_OFFICE');
             codeSet.add('RJ_JAIPUR_CORPORATE_OFFICE_SODALA');
           }
+          if (/kuchaman/i.test(canon)) {
+            slugSet.add('rjkuchamancitymirdhanagar');
+            codeSet.add('RJ_KUCHAMANCITY_MIRDHA_NAGAR');
+            codeSet.add('RJ_KUCHAMAN_CITY_MIRDHA_NAGAR');
+            locPatterns.add('%kuchaman%');
+            locPatterns.add('%mirdhanagar%');
+          }
           const loc = extractBranchLocalityKeyV733(canon);
           if (loc && loc.length >= 4) {
             locPatterns.add(`%${loc}%`);
@@ -1653,9 +1661,10 @@ async function queryStudentsDirectoryV700(pool, viewer, params = {}) {
           where.push(buildBranchSqlClause(xferTargets, vals, false));
         } else if (branchFilter && branchFilter !== 'ALL' && !/^\d{4}\s*-\s*\d{4,6}$/.test(q)) {
           if (branchFilter === 'BRAND_OWNED_27' || branchFilter === 'BRAND_OWNED') {
-            where.push(buildBranchSqlClause(boBranches, vals, false));
+            // v12.1.31 P0 Fix: NEVER intersect Partner / Branch-Scoped Counselors with Brand-Owned scope!
+            if (viewer.canViewAllBranches) where.push(buildBranchSqlClause(boBranches, vals, false));
           } else if (branchFilter === 'PARTNER_148' || branchFilter === 'PARTNER') {
-            where.push(buildBranchSqlClause(boBranches, vals, true));
+            if (viewer.canViewAllBranches) where.push(buildBranchSqlClause(boBranches, vals, true));
           } else {
             where.push(buildBranchSqlClause([branchFilter], vals, false));
           }
@@ -1877,9 +1886,9 @@ async function queryStudentsDirectoryV700(pool, viewer, params = {}) {
       list = xferTargets.length ? list.filter(s => branchMatchesAllowedV733(s.branch, xferTargets)) : [];
     } else if (branchFilter && branchFilter !== 'ALL' && !/^\d{4}\s*-\s*\d{4,6}$/.test(q)) {
       if (branchFilter === 'BRAND_OWNED_27' || branchFilter === 'BRAND_OWNED') {
-        list = list.filter(s => branchMatchesAllowedV733(s.branch, boBranches));
+        if (viewer.canViewAllBranches) list = list.filter(s => branchMatchesAllowedV733(s.branch, boBranches));
       } else if (branchFilter === 'PARTNER_148' || branchFilter === 'PARTNER') {
-        list = list.filter(s => !branchMatchesAllowedV733(s.branch, boBranches));
+        if (viewer.canViewAllBranches) list = list.filter(s => !branchMatchesAllowedV733(s.branch, boBranches));
       } else {
         list = list.filter(s => branchMatchesAllowedV733(s.branch, [branchFilter]));
       }
@@ -4460,11 +4469,15 @@ function mountV700Routes(app, getPool) {
         let pIdx = sIdx;
 
         if (branchFSql === 'BRAND_OWNED_27') {
-          whereSqlParts.push(`LOWER(TRIM(branch)) = ANY($${pIdx++}::text[])`);
-          paramsSql.push(CANONICAL_BO27_SQL);
+          if (viewer.canViewAllBranches) {
+            whereSqlParts.push(`LOWER(TRIM(branch)) = ANY($${pIdx++}::text[])`);
+            paramsSql.push(CANONICAL_BO27_SQL);
+          }
         } else if (branchFSql === 'PARTNER_148') {
-          whereSqlParts.push(`NOT (LOWER(TRIM(branch)) = ANY($${pIdx++}::text[]))`);
-          paramsSql.push(CANONICAL_BO27_SQL);
+          if (viewer.canViewAllBranches) {
+            whereSqlParts.push(`NOT (LOWER(TRIM(branch)) = ANY($${pIdx++}::text[]))`);
+            paramsSql.push(CANONICAL_BO27_SQL);
+          }
         } else if (branchFSql && branchFSql !== 'ALL') {
           whereSqlParts.push(`LOWER(TRIM(branch)) = $${pIdx++}`);
           paramsSql.push(cleanLow(branchFSql));

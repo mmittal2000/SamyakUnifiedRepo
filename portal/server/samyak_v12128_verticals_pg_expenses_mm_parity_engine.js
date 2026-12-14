@@ -920,7 +920,7 @@ function mountV12128Routes(app, deps = {}) {
     const followUpFilterF = cleanStr(req.query.followUpFilter || req.query.fuFilter || 'ALL').toUpperCase();
     const fromDateF = cleanStr(req.query.fromDate || '');
     const toDateF = cleanStr(req.query.toDate || '');
-    const sortByF = cleanStr(req.query.sortBy || 'SMART_PRIORITY').toUpperCase();
+    const sortByF = cleanStr(req.query.sortBy || 'NEWEST').toUpperCase();
 
     // Enforce BDM own-lead isolation for Karan/Gautam/Shilpa (Dev/Komal/CMD/Admin see all & get Bulk Assign / Round-Robin!)
     const isAllFranchiseLeadViewer = Boolean(
@@ -1065,9 +1065,9 @@ function mountV12128Routes(app, deps = {}) {
           ? `ORDER BY CASE WHEN COALESCE(next_follow_up,'') <> '' THEN 0 ELSE 1 END, next_follow_up ASC, updated_at DESC NULLS LAST`
           : sortByF === 'LATEST_CALLED'
             ? `ORDER BY last_called DESC NULLS LAST, updated_at DESC NULLS LAST`
-            : sortByF === 'NEWEST'
-              ? `ORDER BY lead_date DESC NULLS LAST, updated_at DESC NULLS LAST`
-              : `ORDER BY COALESCE(ai_score, 50) DESC, updated_at DESC NULLS LAST, lead_date DESC NULLS LAST`;
+            : sortByF === 'SMART_PRIORITY'
+              ? `ORDER BY COALESCE(ai_score, 50) DESC, lead_date DESC NULLS LAST, updated_at DESC NULLS LAST`
+              : `ORDER BY lead_date DESC NULLS LAST, updated_at DESC NULLS LAST, lead_id DESC`;
 
         const todayYmd = todayYmdIst();
         const myParamIdx = scopeParams.length + 1;

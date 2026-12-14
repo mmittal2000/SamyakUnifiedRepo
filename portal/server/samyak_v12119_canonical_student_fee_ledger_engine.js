@@ -140,11 +140,11 @@ SELECT
   ROUND(GREATEST(0, COALESCE(a.gross_booked_fee, 0)))::bigint AS gross_booked_fee,
   ROUND(GREATEST(0, COALESCE(a.discount_amount, 0)))::bigint AS discount_amount,
   ROUND(GREATEST(0, COALESCE(a.net_payable_fee, GREATEST(0, COALESCE(a.gross_booked_fee, 0) - COALESCE(a.discount_amount, 0)))))::bigint AS canonical_total_fee,
-  ROUND(GREATEST(0, COALESCE(a.total_paid, 0)))::bigint AS canonical_fees_paid,
+  GREATEST(ROUND(GREATEST(0, COALESCE(a.total_paid, 0)))::bigint, COALESCE(r.receipts_sum_dedup, 0)::bigint) AS canonical_fees_paid,
   GREATEST(
     0::bigint,
     ROUND(GREATEST(0, COALESCE(a.net_payable_fee, GREATEST(0, COALESCE(a.gross_booked_fee, 0) - COALESCE(a.discount_amount, 0)))))::bigint
-    - ROUND(GREATEST(0, COALESCE(a.total_paid, 0)))::bigint
+    - GREATEST(ROUND(GREATEST(0, COALESCE(a.total_paid, 0)))::bigint, COALESCE(r.receipts_sum_dedup, 0)::bigint)
   ) AS canonical_balance_due,
   COALESCE(r.receipt_count, 0)::int AS receipt_count,
   COALESCE(r.receipts_sum_dedup, 0)::bigint AS receipts_sum_dedup,

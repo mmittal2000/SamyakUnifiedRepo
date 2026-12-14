@@ -24,7 +24,7 @@
     state: 'ALL',
     territoryStatus: 'ALL',
     model: 'ALL',
-    sortBy: 'SMART_PRIORITY',
+    sortBy: 'NEWEST',
     page: 1,
     pageSize: 50,
     selectedIds: new Set(),

@@ -3207,6 +3207,10 @@ function renderMineActionBannerV733() {
         STATE.studentFilters.sortBy = 'DUE_DESC';
       }
       const f = STATE.studentFilters;
+      // v12.1.31 P0 Fix: Non-HO / Partner / Branch-Scoped Counselors must NEVER default to BRAND_OWNED_27!
+      if (!viewer.canViewAllBranches && (f.branch === 'BRAND_OWNED_27' || f.branch === 'BRAND_OWNED' || f.branch === 'PARTNER_148')) {
+        f.branch = 'ALL';
+      }
       // NEVER inject viewerFirst (q=Monika) into student search! Pass lens cleanly to /api/v70/students
       const activeCohort = f.cohort || 'ACTIVE_7180';
       const effectiveLens = (sub === 'DIRECTORY' && f.preset === 'ALL' && !f.q && !STATE.forceMineStudentsV751) ? 'WE' : STATE.lens;
@@ -4335,12 +4339,16 @@ function renderMineActionBannerV733() {
 
     const renderStatusCell = (r) => {
       const curSt = statuses7.includes(r.status) ? r.status : 'Open';
-      if (!hw.canSeeFullHiringBoard && !canAssign) {
+      const canEditHiringStatusV12131 = Boolean(
+        hw.canSeeFullHiringBoard || canAssign ||
+        (viewer && (viewer.isEffectiveCmd || viewer.isCmd || viewer.isSubAdmin || viewer.isHiringTeam || viewer.isHr || viewer.isFranchiseTeam || viewer.isPartner))
+      );
+      if (!canEditHiringStatusV12131) {
         return `<span style="display:inline-block;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:800;${hiringStatusPillStyleV873(curSt)}">${esc(curSt)}</span>`;
       }
       const uiOpts1045 = ['Open', 'Hired', 'Closed', 'No More Needed', 'Hold by Operations', 'Hold by Accounts', 'Wrong form', 'Duplicate'];
       const dispSt1045 = (curSt === 'Closed' && (r.closeSubReason === 'No More Needed' || /no more need/i.test(String(r.note || '')))) ? 'No More Needed' : curSt;
-      return `<select class="filter700-select" style="min-width:154px;padding:4px 8px;font-size:12px;font-weight:800;${hiringStatusPillStyleV873(curSt)}" onchange="window.updateHiringStatusV873('${esc(r.reqId)}', this.value)">
+      return `<select class="filter700-select" data-v12131-hiring-status-sel="1" style="min-width:154px;padding:4px 8px;font-size:12px;font-weight:800;${hiringStatusPillStyleV873(curSt)}" onchange="window.updateHiringStatusV873('${esc(r.reqId)}', this.value)">
         ${uiOpts1045.map(s => `<option value="${esc(s)}" ${s === dispSt1045 ? 'selected' : ''}>${esc(s)}</option>`).join('')}
       </select>`;
     };

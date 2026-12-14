@@ -397,7 +397,7 @@
             if (!window.__smykV12130P360LoadProm) {
               window.__smykV12130P360LoadProm = new Promise(function (resolve) {
                 var sc30 = document.createElement('script');
-                sc30.src = '/portal-cdn/v260/samyak-v12130-partner360-meetings-royalty.js?v=12130';
+                sc30.src = '/portal-cdn/v260/samyak-v12130-partner360-meetings-royalty.js?v=12131';
                 sc30.onload = resolve;
                 sc30.onerror = resolve;
                 document.head.appendChild(sc30);

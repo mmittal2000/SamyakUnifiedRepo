@@ -344,16 +344,19 @@
     document.querySelectorAll('button[data-smyk890-combo-trigger]').forEach((b) => b.remove());
 
     const activeTab = String((window.STATE && window.STATE.activeTab) || '').toUpperCase();
-    const closedRx = /\bclosed\b|\bx-fer\b/i;
+    // v12.1.31 P1 Fix (Hiring!R10): ONLY strip Closed BRANCH options (e.g. "(Closed)" / "X-FER"), NEVER strip Hiring/Ticket "Closed" status options!
+    const closedBranchRx = /\(\s*closed\s*\)|\bclosed\s+branch\b|\bx-fer\b/i;
 
     document.querySelectorAll('select').forEach((sel) => {
       // Prevent v890 from ever attaching a sibling "3-abc" button!
       sel.__v890FilterBtnAdded = true;
       if (sel.getAttribute('data-smyk920-fast-cell') === '1') return;
 
-      if (activeTab !== 'ADMIN') {
+      const selMeta910 = String((sel.id || '') + ' ' + (sel.name || '') + ' ' + (sel.getAttribute('onchange') || '')).toLowerCase();
+      const isStatusSel910 = sel.hasAttribute('data-v12131-hiring-status-sel') || /status|stage|hiring|ticket|bucket|territory/.test(selMeta910);
+      if (activeTab !== 'ADMIN' && !isStatusSel910) {
         Array.from(sel.options || []).forEach((opt) => {
-          if (closedRx.test(opt.textContent || '') && !/xfer/i.test(sel.id || '')) opt.remove();
+          if (closedBranchRx.test(opt.textContent || '') && !/xfer/i.test(sel.id || '')) opt.remove();
         });
       }
 

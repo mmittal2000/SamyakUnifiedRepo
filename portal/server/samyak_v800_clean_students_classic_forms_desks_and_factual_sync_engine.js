@@ -1921,7 +1921,9 @@ async function rescueOrphaned48hRecordsOnBootV855(pool, { sanityDryRun = false, 
         await pool.query(
           `INSERT INTO admissions (enrollment_id, branch_code, student_name, mobile_raw, course_name, gross_booked_fee, discount_amount, total_paid)
            VALUES ($1,$2,$3,$4,$5,$6,0,$7)
-           ON CONFLICT (enrollment_id) DO NOTHING`,
+           ON CONFLICT (enrollment_id) DO UPDATE SET
+             total_paid = GREATEST(COALESCE(admissions.total_paid, 0), EXCLUDED.total_paid),
+             updated_at = NOW()`,
           [mintedEid, br, stuName, mob10, crsName, netTotRs, paidRs]
         ).catch(() => {});
 
@@ -1986,7 +1988,10 @@ async function rescueOrphaned48hRecordsOnBootV855(pool, { sanityDryRun = false, 
         ).catch(() => {});
         await pool.query(
           `INSERT INTO admissions (enrollment_id, branch_code, student_name, mobile_raw, course_name, gross_booked_fee, discount_amount, total_paid)
-           VALUES ($1,$2,$3,$4,'Basic Computers',$5,0,$5) ON CONFLICT (enrollment_id) DO NOTHING`,
+           VALUES ($1,$2,$3,$4,'Basic Computers',$5,0,$5)
+           ON CONFLICT (enrollment_id) DO UPDATE SET
+             total_paid = GREATEST(COALESCE(admissions.total_paid, 0), EXCLUDED.total_paid),
+             updated_at = NOW()`,
           [safeEid, br, nm, mobW, amt]
         ).catch(() => {});
         const stuW = { id: safeEid, n: nm, b: br, c: 'Basic Computers', t: amt, p: amt, d: 0, m: mobW, m4: mobW ? mobW.slice(-4) : '', dt: subDt, f: 'UNASSIGNED', slot: 'Regular Batch', exactFeeSource: 'FORENSIC_WATCHDOG_RESCUE_V855' };

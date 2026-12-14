@@ -163,6 +163,17 @@
             '<div class="smyk12130-kpi"><div class="l">Certs Issued / Pending</div><div class="v">' + Number(bh.certsIssued || 0) + ' / ' + Number(bh.certsPending || 0) + '</div></div>' +
             '<div class="smyk12130-kpi"><div class="l">Student Feedback</div><div class="v" style="color:#2563eb;">★ ' + Number(bh.studentFeedbackRating || 4.6).toFixed(1) + '</div></div>' +
           '</div>' +
+          '<div class="smyk12130-card" data-p360-monthly-target="1">' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:6px;">' +
+              '<div style="font-weight:900;font-size:13.5px;color:#0f766e;">🎯 Counselor Monthly Target in ₹ (1st Week Editable: Days 1–7 IST · Admin Override Thereafter)</div>' +
+              '<span id="smyk12131TgtBadge" style="font-size:11px;font-weight:800;color:#475569;">Loading target...</span>' +
+            '</div>' +
+            '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">' +
+              '<input id="smyk12131TgtAmt" type="number" min="1000" class="smyk12130-in" style="min-width:180px;" placeholder="Monthly Target (₹)" />' +
+              '<input id="smyk12131TgtNote" class="smyk12130-in" style="flex:1;min-width:180px;" placeholder="Optional notes / commitment" />' +
+              '<button type="button" class="smyk12130-btn primary" id="smyk12131TgtSaveBtn">💾 Save Monthly ₹ Target</button>' +
+            '</div>' +
+          '</div>' +
           '<div class="smyk12130-card" data-p360-staff-roster="1">' +
             '<div style="font-weight:900;font-size:13.5px;margin-bottom:8px;color:#0f766e;">👥 Branch Staff Roster (Owner/Partner, Counselors &amp; Faculty)</div>' +
             '<div style="overflow:auto;"><table class="smyk12130-tbl"><thead><tr><th>Name</th><th>Role</th><th>Phone</th><th>Email</th><th>Onboarding Status</th></tr></thead><tbody>' +
@@ -306,6 +317,15 @@
             '</div>' +
             '<div style="font-size:12px;background:#fff;border:1px solid #cbd5e1;border-radius:8px;padding:8px 10px;margin-top:6px;"><strong>Transparent Math:</strong> ' + esc(roy.formulaBreakdown || '') + '<div style="font-size:11px;color:#64748b;margin-top:3px;">Strict Rule: 11% strictly if paid on or before Day 3, 11:59:59 PM IST (' + esc(roy.day3CutoffIst) + '); 15% automatically from Day 4, 00:00:00 IST (' + esc(roy.day4EscalationIst) + '). 7%-tier partners stay at 7%.</div></div>' +
           '</div>' +
+          '<div class="smyk12130-card" data-p360-royalty-pay-proof="1">' +
+            '<div style="font-weight:900;font-size:13px;color:#0f766e;margin-bottom:6px;">💳 Partner Royalty Payment + Mandatory Screenshot Proof (&gt;= 8 KB)</div>' +
+            '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">' +
+              '<input id="smyk12131RoyAmt" type="number" class="smyk12130-in" style="width:140px;" value="' + Number(roy.totalPayableRs || 0) + '" placeholder="Amount (₹)" />' +
+              '<input id="smyk12131RoyUtr" class="smyk12130-in" style="min-width:180px;" placeholder="UTR / Transaction Ref *" />' +
+              '<input id="smyk12131RoyFile" type="file" accept="image/*,.pdf" class="smyk12130-in" />' +
+              '<button type="button" class="smyk12130-btn primary" id="smyk12131RoyPayBtn">📤 Submit Royalty Payment &amp; Proof</button>' +
+            '</div>' +
+          '</div>' +
           '<div class="smyk12130-card">' +
             '<div style="font-weight:900;font-size:13px;margin-bottom:6px;">📜 Month-by-Month Royalty History</div>' +
             '<table class="smyk12130-tbl"><thead><tr><th>Month</th><th>Gross Revenue</th><th>R9 Ded.</th><th>Net Base</th><th>Rate</th><th>Total Payable (incl. GST+SIM)</th><th>Status</th></tr></thead><tbody>' +
@@ -372,6 +392,58 @@
       root.querySelectorAll('[data-p360-tab]').forEach(function (b) {
         b.onclick = function () { state.tab = b.getAttribute('data-p360-tab'); render(); };
       });
+
+      // 1st-Week Monthly ₹ Target hydration + save
+      var tgtSaveBtn = root.querySelector('#smyk12131TgtSaveBtn');
+      if (tgtSaveBtn) {
+        apiV12130('/api/v12131/partners/monthly-target?branch=' + encodeURIComponent(p.branchName || state.branchKey)).then(function (tr) {
+          var badge = root.querySelector('#smyk12131TgtBadge');
+          var amtIn = root.querySelector('#smyk12131TgtAmt');
+          if (badge && tr && tr.ok) badge.textContent = tr.lockPolicyText;
+          if (amtIn && tr && tr.targets && tr.targets[0]) amtIn.value = tr.targets[0].targetAmountRs;
+        }).catch(function () {});
+        tgtSaveBtn.onclick = async function () {
+          var amt = Number((root.querySelector('#smyk12131TgtAmt') || {}).value || 0);
+          var note = (root.querySelector('#smyk12131TgtNote') || {}).value || '';
+          var r = await apiV12130('/api/v12131/partners/monthly-target', {
+            method: 'POST',
+            body: JSON.stringify({ branchCode: p.branchCode, branchName: p.branchName, targetAmountRs: amt, notes: note })
+          });
+          state.toast = r.ok ? '✅ Monthly ₹ target saved (' + inr(r.target.targetAmountRs) + ')!' : (r.error || 'Unable to save target');
+          render();
+        };
+      }
+
+      // Partner Royalty Payment + >= 8 KB Screenshot Proof submit
+      var royPayBtn = root.querySelector('#smyk12131RoyPayBtn');
+      if (royPayBtn) {
+        royPayBtn.onclick = async function () {
+          var amt = Number((root.querySelector('#smyk12131RoyAmt') || {}).value || 0);
+          var utr = ((root.querySelector('#smyk12131RoyUtr') || {}).value || '').trim();
+          var fileIn = root.querySelector('#smyk12131RoyFile');
+          var file = fileIn && fileIn.files && fileIn.files[0];
+          if (!utr || amt <= 0 || !file) {
+            state.toast = 'Enter Amount, UTR/Ref, and attach payment screenshot (>= 8 KB).';
+            render();
+            return;
+          }
+          if (file.size < 8192) {
+            state.toast = 'Please attach a clear photo/scan (>= 8 KB).';
+            render();
+            return;
+          }
+          var reader = new FileReader();
+          reader.onloadend = async function () {
+            var r = await apiV12130('/api/v12131/partners/royalty/pay-with-proof', {
+              method: 'POST',
+              body: JSON.stringify({ branchCode: p.branchCode, branchName: p.branchName, billingYm: roy.billingYm, amountRs: amt, paymentRef: utr, screenshotBase64: reader.result })
+            });
+            state.toast = r.ok ? '✅ Royalty payment & screenshot proof saved (' + utr + ')!' : (r.error || 'Error');
+            load360();
+          };
+          reader.readAsDataURL(file);
+        };
+      }
 
       // Meeting Scheduler handler
       var createBtn = root.querySelector('#smyk12130MtgCreateBtn');
