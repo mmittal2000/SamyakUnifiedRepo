@@ -1,4 +1,5 @@
 'use strict';
+const truthLockV12136 = require('./samyak_v12136_global_truth_lock_engine');
 /**
  * ============================================================================
  * SAMYAK ALL-IN-ONE UNIFIED MASTER v10.4.6 + GAS v32.8 (85 GATES / 772 CHECKS)
@@ -1274,8 +1275,9 @@ function mountSamyakV1046Routes(app, deps = {}) {
     });
   });
 
-  const timer = setInterval(() => {
+  const timer = setInterval(async () => {
     const pool = typeof getPool === 'function' ? getPool() : null;
+    if (pool && !(await truthLockV12136.isActiveRevisionWorkerLeaderV12136(pool).catch(() => true))) return;
     pullLiveAuthoritativeLedgerFromGasV1046(pool, deps).catch(() => {});
   }, 60000);
   if (timer && typeof timer.unref === 'function') timer.unref();

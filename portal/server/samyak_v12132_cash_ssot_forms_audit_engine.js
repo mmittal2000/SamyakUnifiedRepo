@@ -33,11 +33,12 @@ const ADMIN_EMAILS_V12132 = new Set([
 // Any genuine Portal PG cash/custodian transaction committed AFTER this timestamp dynamically adjusts
 // live balances on top of the exact reconciled Sheet baseline with ₹0 drift (Sheet-reimported echo rows
 // & quarantined duplicate twins are strictly excluded!).
-const BASELINE_CUTOFF_ISO_V12132 = '2026-12-14T15:55:00.000Z';
-const BASELINE_STAMP_IST_V12132 = '14-Dec-2026 21:25 IST';
+const BASELINE_CUTOFF_ISO_V12132 = '2026-12-14T16:20:00.000Z';
+const BASELINE_STAMP_IST_V12132 = '14-Dec-2026 21:50 IST';
 
 // Exact 34 Brand-Owned / HISAB Branches verified live from `2026 Fees Received Form!HISAB` (1L-1w-VqKiI7ElO55D5JMQk9LqkQ_trzvNSkgA-dyOUc)
-// Grand Total Balance = ₹124,789 (NEW ₹193,500 | DUE ₹241,995 | EXP ₹369,206)
+// Post-Dec-14-outbox-drain reconciled Grand Total Balance = ₹134,489 (NEW ₹193,500 | DUE ₹252,495 | EXP ₹369,206)
+// Includes Dec-14 drained Cash dues: Vidhyadhar Nagar (+₹4,500 -> ₹13,000), Jagatpura (+₹5,000 -> ₹4,200), Kota Station Road (+₹1,000 -> ₹4,737)
 const CANONICAL_HISAB_34_BRANCHES_V12132 = Object.freeze([
   { branch: 'DL - Delhi - KalkaJi',           newRs: 7000,  dueRs: 21000, expRs: 15000, balRs: 13000, zeroOn: '30-Nov' },
   { branch: 'GJ - Ahmedabad - South Bopal',   newRs: 17900, dueRs: 0,     expRs: 6987,  balRs: 10913, zeroOn: '18-Nov' },
@@ -51,7 +52,7 @@ const CANONICAL_HISAB_34_BRANCHES_V12132 = Object.freeze([
   { branch: 'RJ - Jaipur - Bhankrota',        newRs: 8500,  dueRs: 84999, expRs: 74500, balRs: 18999, zeroOn: '09-Dec' },
   { branch: 'RJ - Jaipur - Chitrakoot',       newRs: 0,     dueRs: 0,     expRs: 0,     balRs: 0,     zeroOn: '09-Dec' },
   { branch: 'RJ - Jaipur - Gopalpura',        newRs: 9500,  dueRs: 5000,  expRs: 5135,  balRs: 9365,  zeroOn: '03-Dec' },
-  { branch: 'RJ - Jaipur - Jagatpura',        newRs: 4200,  dueRs: 0,     expRs: 5000,  balRs: 0,     zeroOn: '09-Dec' },
+  { branch: 'RJ - Jaipur - Jagatpura',        newRs: 4200,  dueRs: 5000,  expRs: 5000,  balRs: 4200,  zeroOn: '09-Dec' },
   { branch: 'RJ - Jaipur - Jhotwara',         newRs: 10900, dueRs: 25496, expRs: 20220, balRs: 16176, zeroOn: '03-Dec' },
   { branch: 'RJ - Jaipur - Kalwar Road',      newRs: 0,     dueRs: 0,     expRs: 0,     balRs: 0,     zeroOn: '24-Nov' },
   { branch: 'RJ - Jaipur - Khatipura',        newRs: 0,     dueRs: 0,     expRs: 0,     balRs: 0,     zeroOn: '28-Nov' },
@@ -67,11 +68,11 @@ const CANONICAL_HISAB_34_BRANCHES_V12132 = Object.freeze([
   { branch: 'RJ - Jaipur - Sodala',           newRs: 0,     dueRs: 5000,  expRs: 3000,  balRs: 2000,  zeroOn: '09-Dec' },
   { branch: 'RJ - Jaipur - Vaishali Nagar',   newRs: 0,     dueRs: 5000,  expRs: 5000,  balRs: 0,     zeroOn: '10-Dec' },
   { branch: 'RJ - Jaipur - Vatika',           newRs: 0,     dueRs: 0,     expRs: 0,     balRs: 0,     zeroOn: '09-Dec' },
-  { branch: 'RJ - Jaipur - Vidhyadhar Nagar', newRs: 20000, dueRs: 1000,  expRs: 12500, balRs: 8500,  zeroOn: '30-Nov' },
+  { branch: 'RJ - Jaipur - Vidhyadhar Nagar', newRs: 20000, dueRs: 5500,  expRs: 12500, balRs: 13000, zeroOn: '30-Nov' },
   { branch: 'RJ - Jodhpur - Ratanada',        newRs: 0,     dueRs: 0,     expRs: 0,     balRs: 0,     zeroOn: '09-Dec' },
   { branch: 'RJ - Kota - Borkheda',           newRs: 13000, dueRs: 10000, expRs: 13000, balRs: 10000, zeroOn: '11-Dec' },
   { branch: 'RJ - Kota - Gumanpura',          newRs: 7000,  dueRs: 0,     expRs: 7000,  balRs: 0,     zeroOn: '03-Dec' },
-  { branch: 'RJ - Kota - Station Road',       newRs: 0,     dueRs: 4000,  expRs: 263,   balRs: 3737,  zeroOn: '09-Dec' },
+  { branch: 'RJ - Kota - Station Road',       newRs: 0,     dueRs: 5000,  expRs: 263,   balRs: 4737,  zeroOn: '09-Dec' },
   { branch: 'RJ - Kota - Talwandi',           newRs: 27500, dueRs: 52500, expRs: 71000, balRs: 9000,  zeroOn: '03-Dec' }
 ]);
 

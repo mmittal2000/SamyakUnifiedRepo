@@ -27,6 +27,7 @@
 
 const crypto = require('crypto');
 const unifiedMasterV44 = require('./unified_master_v44');
+const truthLockV12136 = require('./samyak_v12136_global_truth_lock_engine');
 
 const SESSION_COOKIE_NAME_V12133 = 'samyak_sid';
 const SESSION_COOKIE_SECRET_V12133 = process.env.SAMYAK_SESSION_HMAC_SECRET || process.env.JWT_SECRET || 'smyk_v540_default_local_session_key_change_in_prod_9f8e7d6c5b4a3210';
@@ -686,6 +687,12 @@ async function runAdvisoryLockedExpenseOutboxReconcilerV12133(pool, deps = {}, o
     return { ok: true, skipped: true, reason: 'NO_PG_POOL', durationMs: Date.now() - t0 };
   }
   await ensureV12133SchemaColumns(pool);
+
+  // v12.1.36b Active-Revision Worker Lease: warm fallback revisions stay ready for <10s rollback
+  // without running background reconcilers against live PG/Sheets!
+  if (!(await truthLockV12136.isActiveRevisionWorkerLeaderV12136(pool))) {
+    return { ok: true, skipped: true, reason: 'FALLBACK_REVISION_SKIPPED_V12136', durationMs: Date.now() - t0 };
+  }
 
   // Acquire PG session advisory lock so across --min-instances=2 only 1 instance runs!
   let lockClient = null;

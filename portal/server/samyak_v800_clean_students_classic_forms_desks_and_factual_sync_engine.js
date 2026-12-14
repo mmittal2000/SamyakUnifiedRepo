@@ -5,6 +5,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const truthLockV12136 = require('./samyak_v12136_global_truth_lock_engine');
 function _getV700SafeV1012() { try { return require('./samyak_v700_apple_os_engine'); } catch (_e) { return null; } }
 function _getV735SafeV1012() { try { return require('./samyak_v735_forms_certs_phones_engine'); } catch (_e) { return null; } }
 
@@ -338,10 +339,16 @@ async function ensureV800Tables(pool) {
     await pool.query(`CREATE INDEX IF NOT EXISTS idx_v791_proofs_fid ON samyak_form_proofs_v791(form_id)`).catch(() => {});
     const outRes = await pool.query(`
       SELECT * FROM samyak_sheets_sync_outbox_v800
-       WHERE sync_status != 'SYNCED' OR created_at >= NOW() - INTERVAL '72 hours'
+       WHERE (COALESCE(UPPER(sync_status), '') NOT IN ('SYNCED','DONE','COMPLETED','POSTED','VOID_DUPLICATE','VOID_DUPLICATE_RETRY','QUARANTINED_DUPLICATE','SKIPPED_SHEET_ECHO','VALIDATION_HOLD_STAFF_ACTION')
+              OR created_at >= NOW() - INTERVAL '72 hours')
        ORDER BY CASE WHEN sync_status != 'SYNCED' THEN 0 ELSE 1 END, created_at DESC
        LIMIT 2000
     `);
+    const TERMINAL_OUTBOX_STATUSES_V12136 = new Set([
+      'SYNCED', 'DONE', 'COMPLETED', 'POSTED',
+      'VOID_DUPLICATE', 'VOID_DUPLICATE_RETRY', 'QUARANTINED_DUPLICATE',
+      'SKIPPED_SHEET_ECHO', 'VALIDATION_HOLD_STAFF_ACTION'
+    ]);
     const LEGACY_UNDEPLOYED_GAS_FNS = new Set([
       'savePortalOperationalFormLedgerV800',
       'submitPortalCcfEntryV206',
@@ -356,7 +363,7 @@ async function ensureV800Tables(pool) {
       let sStat = cleanStr(o.sync_status || 'QUEUED');
       let att = Number(o.attempts || 0);
       let lErr = o.last_error || '';
-      if (LEGACY_UNDEPLOYED_GAS_FNS.has(gFn) || sStat === 'FAILED_NEEDS_GAS_FN' || (sStat === 'DEAD_LETTER_NEEDS_REVIEW' && /TIMEOUT_8S|TIMEOUT_10S|savePortalOperational/i.test(lErr + ' ' + gFn))) {
+      if (!TERMINAL_OUTBOX_STATUSES_V12136.has(sStat.toUpperCase()) && (LEGACY_UNDEPLOYED_GAS_FNS.has(gFn) || sStat === 'FAILED_NEEDS_GAS_FN' || (sStat === 'DEAD_LETTER_NEEDS_REVIEW' && /TIMEOUT_8S|TIMEOUT_10S|savePortalOperational/i.test(lErr + ' ' + gFn)))) {
         const healedDesc = buildNormalizedSheetSyncDescriptorV800({
           formId: o.form_id,
           formType: o.form_type,
@@ -395,6 +402,7 @@ async function ensureV800Tables(pool) {
         gasFnName: gFn,
         normalizedPayload: nPay,
         syncStatus: sStat,
+        sheetRow: Number(o.sheet_row || 0),
         attempts: att,
         lastError: lErr,
         syncedAtIst: o.synced_at_ist || (sStat === 'SYNCED' ? nowIstStampV800() : '')
@@ -1077,7 +1085,10 @@ async function backfillUnsyncedPortalFormsIntoOutboxV800(pool, samyakV735) {
        WHERE o.sync_id IS NULL
          AND COALESCE(s.student_or_title, '') !~* '(sanity|probe|dry check|dry run|auto probe|escalate probe|scan probe)'
          AND COALESCE(s.enrolment_id, '') !~ '^PROBE-DRY-' AND UPPER(TRIM(COALESCE(s.enrolment_id, ''))) NOT IN ('2612-23793','2612-25660','2612-23789','2612-24318','2612-23275','2612-26633','2612-24537','2612-29091','2612-24171','2612-27383','2612-26548','2612-25855','2612-25774','2612-28221','2612-26446','2612-28302','2612-27635','2612-24115','2612-27474','2612-28891','2612-24387','2612-23147') AND s.form_id NOT IN ('EXP-388207-235','NEW_-021132-1182','NEW_-367838-8078')
-         AND s.form_id !~ '^(HISAB-|EXP-2026-[0-9]+|EXP-[0-9]{2,5}|DUE-[0-9]{3,5}(-S[0-9]+|-26[0-9]{2}-[0-9]+)?|DUE-17[0-9]+|NEW-[0-9]{3,5}(-S[0-9]+)?|NEW-26[0-9]{2}-[0-9]+|FEE-[0-9]{8}-[0-9]+|PORTAL-NEW-26[0-9]{2}-[0-9]+|SMYK-CERT-|ADM-26[0-9]{2}-[0-9]+|ADM-[0-9]+|LOAN-26[0-9]{2}-[0-9]+|LOAN-[0-9]+|CR-26[0-9]{4}-|CR-[0-9]+|TRF-26[0-9]{4}-|F-[0-9]+)' AND COALESCE(s.submitted_date, '') >= '2026-12-10' AND UPPER(TRIM(s.form_id)) NOT IN ('EXP-5052','EXP-5098','EXP-5099','EXP-2026-5052','EXP-2026-5098','EXP-2026-5099','NEW_-826473-4628')
+         AND s.form_id !~ '^(SH1046-|HISAB-|EXP-2026-[0-9]+|EXP-[0-9]{2,5}|DUE-[0-9]{3,5}(-S[0-9]+|-26[0-9]{2}-[0-9]+)?|DUE-17[0-9]+|NEW-[0-9]{3,5}(-S[0-9]+)?|NEW-26[0-9]{2}-[0-9]+|FEE-[0-9]{8}-[0-9]+|PORTAL-NEW-26[0-9]{2}-[0-9]+|SMYK-CERT-|ADM-26[0-9]{2}-[0-9]+|ADM-[0-9]+|LOAN-26[0-9]{2}-[0-9]+|LOAN-[0-9]+|CR-26[0-9]{4}-|CR-[0-9]+|TRF-26[0-9]{4}-|F-[0-9]+)'
+         AND COALESCE(UPPER(s.settlement_status), '') NOT IN ('VOID','VOIDED','VOID_DUPLICATE','VOID_DUPLICATE_RETRY','QUARANTINED_DUPLICATE','CANCELLED')
+         AND COALESCE(UPPER(s.sheet_sync_status), '') NOT IN ('VOID_DUPLICATE','VOID_DUPLICATE_RETRY','QUARANTINED_DUPLICATE','SKIPPED_SHEET_ECHO')
+         AND COALESCE(s.submitted_date, '') >= '2026-12-10' AND UPPER(TRIM(s.form_id)) NOT IN ('EXP-5052','EXP-5098','EXP-5099','EXP-2026-5052','EXP-2026-5098','EXP-2026-5099','NEW_-826473-4628')
        ORDER BY s.submitted_date DESC
        LIMIT 250
     `);
@@ -1605,8 +1616,26 @@ function resolveMissingEnrolmentIdForDueV835(studentOrTitle, branchRaw, mobileRa
 
 async function healSeededHisabAndStuckBackoffItemsV833(pool) {
   let healed = 0;
+  const TERMINAL_V12136 = new Set([
+    'SYNCED', 'DONE', 'COMPLETED', 'POSTED',
+    'VOID_DUPLICATE', 'VOID_DUPLICATE_RETRY', 'QUARANTINED_DUPLICATE',
+    'SKIPPED_SHEET_ECHO', 'VALIDATION_HOLD_STAFF_ACTION'
+  ]);
   for (const item of STATE_V800.sheetsOutboxById.values()) {
     const fid = cleanStr(item.formId);
+    if (TERMINAL_V12136.has(cleanStr(item.syncStatus).toUpperCase())) continue;
+    if (truthLockV12136.isSheetImportedEchoIdV12136(fid)) {
+      item.syncStatus = 'SKIPPED_SHEET_ECHO';
+      item.lastError = '';
+      if (pool) {
+        await pool.query(
+          `UPDATE samyak_sheets_sync_outbox_v800 SET sync_status='SKIPPED_SHEET_ECHO', last_error='', updated_at=NOW() WHERE sync_id=$1`,
+          [item.syncId]
+        ).catch(() => {});
+      }
+      healed++;
+      continue;
+    }
     // 1. Purge every retired legacy student-workbook targetWorkbook label in RAM & SQL -> Admissions-2026!
     if (/student\s*sheet/i.test(cleanStr(item.targetWorkbook))) {
       const nextWb = item.sourceType === 'DEPT_DESK_UPDATE'
@@ -2127,9 +2156,45 @@ async function runScheduledSheetsOutboxSweepV800(pool, { maxBatch = 4, allowUpst
       syncConfig: SHEETS_SYNC_CONFIG_V834
     };
   }
+  // v12.1.36b Active-Revision Worker Lease: warm `v1057-fallback` revisions stay ready
+  // for <10s HTTP rollback WITHOUT ever running stale background outbox sweeps!
+  if (pool && !(await truthLockV12136.isActiveRevisionWorkerLeaderV12136(pool))) {
+    return {
+      ok: true,
+      skippedFallbackRevision: true,
+      processed: 0,
+      syncedCount: 0,
+      queuedRetryCount: 0,
+      lastSweepAtIst: STATE_V800.lastSheetsSweepAtIst,
+      syncConfig: SHEETS_SYNC_CONFIG_V834
+    };
+  }
+
+  // v12.1.36b Cross-Instance PG Advisory Lock: guarantees ONLY 1 container across
+  // `--min-instances=2` pushes a batch to Google Sheets at any instant (0 double-pushes!)
+  let sweepLockClient = null;
+  if (pool && typeof pool.connect === 'function') {
+    try {
+      sweepLockClient = await pool.connect();
+      const lr = await sweepLockClient.query(`SELECT pg_try_advisory_lock(12136800) AS locked`);
+      if (!lr || !lr.rows || !lr.rows[0] || !lr.rows[0].locked) {
+        sweepLockClient.release();
+        sweepLockClient = null;
+        return { ok: true, busy: true, skippedAdvisoryLock: true, processed: 0, syncedCount: 0, lastSweepAtIst: STATE_V800.lastSheetsSweepAtIst, syncConfig: SHEETS_SYNC_CONFIG_V834 };
+      }
+    } catch (_eLock) {
+      if (sweepLockClient) { try { sweepLockClient.release(); } catch (_e) {} sweepLockClient = null; }
+    }
+  }
+
   await healSeededHisabAndStuckBackoffItemsV833(pool);
 
   if (STATE_V800.sweeperBusy && (Date.now() - (STATE_V800.sweeperBusySinceMs || 0)) < 240000) {
+    if (sweepLockClient) {
+      await sweepLockClient.query(`SELECT pg_advisory_unlock(12136800)`).catch(() => {});
+      try { sweepLockClient.release(); } catch (_e) {}
+      sweepLockClient = null;
+    }
     const queuedRem = Array.from(STATE_V800.sheetsOutboxById.values()).filter(x => x.syncStatus === 'QUEUED').length;
     return { ok: true, busy: true, queuedRemaining: queuedRem, lastSweepAtIst: STATE_V800.lastSheetsSweepAtIst, syncConfig: SHEETS_SYNC_CONFIG_V834 };
   }
@@ -2144,6 +2209,27 @@ async function runScheduledSheetsOutboxSweepV800(pool, { maxBatch = 4, allowUpst
   let queuedRetryCount = 0;
 
   try {
+    // v12.1.36b Fresh PG Outbox State Sync: NEVER act on stale RAM if sibling instance
+    // or forensic reconciler already marked a row SYNCED / VOID_DUPLICATE / SKIPPED_SHEET_ECHO / VALIDATION_HOLD!
+    if (pool && typeof pool.query === 'function') {
+      try {
+        const pgFresh = await pool.query(`
+          SELECT sync_id, sync_status, sheet_row, attempts, last_error
+            FROM samyak_sheets_sync_outbox_v800
+           WHERE created_at >= NOW() - INTERVAL '30 days'
+        `);
+        for (const r of (pgFresh.rows || [])) {
+          const cur = STATE_V800.sheetsOutboxById.get(r.sync_id);
+          if (cur) {
+            cur.syncStatus = cleanStr(r.sync_status || cur.syncStatus);
+            cur.sheetRow = Math.max(Number(cur.sheetRow || 0), Number(r.sheet_row || 0));
+            cur.attempts = Number(r.attempts || 0);
+            cur.lastError = cleanStr(r.last_error || '');
+          }
+        }
+      } catch (_eRefresh) {}
+    }
+
     const nowMs = Date.now();
     const isPriorityZeroFinancialV1000 = (it) => {
       const ft = cleanStr(it && it.formType).toUpperCase();
@@ -2436,11 +2522,14 @@ async function runScheduledSheetsOutboxSweepV800(pool, { maxBatch = 4, allowUpst
                 }
               }
               const confirmedRowBatch = extractConfirmedSheetRowV1052(out);
-              const isExistingSheetHit = out.status === 'ALREADY_IN_FEES_SHEET' || out.status === 'SKIPPED_EMPTY_PAYLOAD';
-              await markItemSynced(it, out.status, confirmedRowBatch, isExistingSheetHit && confirmedRowBatch > 1);
+              // GAS `reconcileBatchPortalFormsV282` returns `RECOVERED_AND_SAVED` + `officialEnrolId`
+              // immediately after writing the row (omitting `sheetRow`), and `ALREADY_IN_FEES_SHEET`
+              // when already confirmed in NEW/DUE — mark SYNCED cleanly instead of re-sending!
+              const allowBatchSynced = out.status === 'RECOVERED_AND_SAVED' || out.status === 'ALREADY_IN_FEES_SHEET' || out.status === 'SKIPPED_EMPTY_PAYLOAD';
+              await markItemSynced(it, out.status, confirmedRowBatch, allowBatchSynced);
             } else if (out && (/already\s+(saved|submitted|in\s+sheet|exists|recorded)|duplicate\s+entry/i.test(cleanStr(out.error)) || (/Student ID is mandatory/i.test(cleanStr(out.error)) && isHistoricalSheetSeedFormIdV835(it.formId)))) {
               const confirmedRowDup = extractConfirmedSheetRowV1052(out);
-              await markItemSynced(it, 'ALREADY_IN_FEES_SHEET_VERIFIED', confirmedRowDup, isHistoricalSheetSeedFormIdV835(it.formId));
+              await markItemSynced(it, 'ALREADY_IN_FEES_SHEET_VERIFIED', confirmedRowDup, true);
             } else {
               await markItemRetry(it, (out && out.error) || 'RECON_BATCH_UNMATCHED');
             }
@@ -2569,6 +2658,10 @@ async function runScheduledSheetsOutboxSweepV800(pool, { maxBatch = 4, allowUpst
     };
   } finally {
     STATE_V800.sweeperBusy = false;
+    if (sweepLockClient) {
+      await sweepLockClient.query(`SELECT pg_advisory_unlock(12136800)`).catch(() => {});
+      try { sweepLockClient.release(); } catch (_e) {}
+    }
   }
 }
 

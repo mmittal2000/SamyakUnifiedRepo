@@ -33,6 +33,7 @@ const IST_CURRENT_DATE_SQL = "(NOW() AT TIME ZONE 'Asia/Kolkata')::date";
 
 const EPOCH_DOMAINS_V12136 = Object.freeze([
   'GLOBAL',
+  'ACTIVE_REVISION_SEQ',
   'ADMISSIONS',
   'FEES_DUES',
   'EXPENSES_CASH',
@@ -344,6 +345,18 @@ async function ensureGlobalEpochTablesV12136(pool) {
         [dom]
       ).catch(() => {});
     }
+    const myRevSeq = parseCloudRunRevisionSeqV12136();
+    if (myRevSeq > 0) {
+      await pool.query(
+        `INSERT INTO samyak_global_mutation_epoch (domain, epoch, last_event, updated_by, updated_at)
+         VALUES ('ACTIVE_REVISION_SEQ', $1, $2, 'cloudrun-boot', NOW())
+         ON CONFLICT (domain) DO UPDATE
+           SET epoch = GREATEST(samyak_global_mutation_epoch.epoch, EXCLUDED.epoch),
+               last_event = CASE WHEN EXCLUDED.epoch >= samyak_global_mutation_epoch.epoch THEN EXCLUDED.last_event ELSE samyak_global_mutation_epoch.last_event END,
+               updated_at = CASE WHEN EXCLUDED.epoch >= samyak_global_mutation_epoch.epoch THEN NOW() ELSE samyak_global_mutation_epoch.updated_at END`,
+        [myRevSeq, cleanStr(process.env.K_REVISION || `rev-${myRevSeq}`)]
+      ).catch(() => {});
+    }
     const r = await pool.query(`SELECT domain, epoch FROM samyak_global_mutation_epoch`);
     for (const row of (r.rows || [])) {
       const ep = Number(row.epoch || 1);
@@ -453,6 +466,42 @@ async function syncGlobalMutationEpochV12136(pool, opts = {}) {
   return STATE_V12136.inFlightSyncPromise;
 }
 
+function parseCloudRunRevisionSeqV12136(revName) {
+  const raw = cleanStr(revName || process.env.K_REVISION || '');
+  if (!raw) return 0;
+  const m = /-(\d{4,6})-[a-z0-9]+$/i.exec(raw) || /-(\d{4,6})$/i.exec(raw);
+  return m ? (parseInt(m[1], 10) || 0) : 0;
+}
+
+/**
+ * Ensures ONLY containers of the newest deployed Cloud Run revision run
+ * background outbox/sheet sync workers — warm `v1057-fallback` revisions stay
+ * ready for <10s HTTP rollback WITHOUT fighting live PG/Sheets with stale code!
+ */
+async function isActiveRevisionWorkerLeaderV12136(pool) {
+  const myRevSeq = parseCloudRunRevisionSeqV12136();
+  if (myRevSeq <= 0) return true; // Local dev / non-Cloud-Run
+  if (!pool || typeof pool.query !== 'function') return true;
+  try {
+    await ensureGlobalEpochTablesV12136(pool);
+    const r = await pool.query(
+      `INSERT INTO samyak_global_mutation_epoch (domain, epoch, last_event, updated_by, updated_at)
+       VALUES ('ACTIVE_REVISION_SEQ', $1, $2, 'worker-lease', NOW())
+       ON CONFLICT (domain) DO UPDATE
+         SET epoch = GREATEST(samyak_global_mutation_epoch.epoch, EXCLUDED.epoch),
+             last_event = CASE WHEN EXCLUDED.epoch >= samyak_global_mutation_epoch.epoch THEN EXCLUDED.last_event ELSE samyak_global_mutation_epoch.last_event END,
+             updated_at = CASE WHEN EXCLUDED.epoch >= samyak_global_mutation_epoch.epoch THEN NOW() ELSE samyak_global_mutation_epoch.updated_at END
+       RETURNING epoch`,
+      [myRevSeq, cleanStr(process.env.K_REVISION || `rev-${myRevSeq}`)]
+    );
+    const activeSeq = Number((r.rows && r.rows[0] && r.rows[0].epoch) || myRevSeq);
+    STATE_V12136.localDomainEpochs.set('ACTIVE_REVISION_SEQ', activeSeq);
+    return myRevSeq >= activeSeq;
+  } catch (_e) {
+    return true;
+  }
+}
+
 /**
  * Express middleware mounted early on `/api/*`:
  *  - On GET: syncs `samyak_global_mutation_epoch` (<=100ms throttle) so ANY registered
@@ -518,18 +567,30 @@ function registerV12136GlobalTruthLockRoutes(app, deps = {}) {
     const syncRes = await syncGlobalMutationEpochV12136(pool, { force: true });
     let domainEpochs = [];
     let outboxPending30d = 0;
+    let outboxValidationHold30d = 0;
     let falseSettled30d = 0;
     let quarantineCount = 0;
+    const myRevisionSeq = parseCloudRunRevisionSeqV12136();
+    let activeRevisionSeq = myRevisionSeq;
     if (pool && typeof pool.query === 'function') {
       try {
         domainEpochs = (await pool.query(`SELECT domain, epoch, last_event, updated_by, updated_at FROM samyak_global_mutation_epoch ORDER BY domain`)).rows;
+        const revRow = domainEpochs.find(x => x.domain === 'ACTIVE_REVISION_SEQ');
+        if (revRow) activeRevisionSeq = Number(revRow.epoch || myRevisionSeq);
         const ob = await pool.query(`
           SELECT COUNT(*)::int AS n
             FROM samyak_sheets_sync_outbox_v800
            WHERE created_at >= NOW() - INTERVAL '30 days'
-             AND COALESCE(UPPER(sync_status), '') NOT IN ('SYNCED','DONE','COMPLETED','POSTED','VOID_DUPLICATE','VOID_DUPLICATE_RETRY','QUARANTINED_DUPLICATE','SKIPPED_SHEET_ECHO')
+             AND COALESCE(UPPER(sync_status), '') NOT IN ('SYNCED','DONE','COMPLETED','POSTED','VOID_DUPLICATE','VOID_DUPLICATE_RETRY','QUARANTINED_DUPLICATE','SKIPPED_SHEET_ECHO','VALIDATION_HOLD_STAFF_ACTION')
         `);
         outboxPending30d = Number((ob.rows && ob.rows[0] && ob.rows[0].n) || 0);
+        const vh = await pool.query(`
+          SELECT COUNT(*)::int AS n
+            FROM samyak_sheets_sync_outbox_v800
+           WHERE created_at >= NOW() - INTERVAL '30 days'
+             AND COALESCE(UPPER(sync_status), '') = 'VALIDATION_HOLD_STAFF_ACTION'
+        `);
+        outboxValidationHold30d = Number((vh.rows && vh.rows[0] && vh.rows[0].n) || 0);
         const fsQ = await pool.query(`
           SELECT COUNT(*)::int AS n
             FROM samyak_submitted_forms_v751
@@ -548,6 +609,10 @@ function registerV12136GlobalTruthLockRoutes(app, deps = {}) {
     return res.status(200).json({
       ok: true,
       version: VERSION_V12136,
+      kRevision: cleanStr(process.env.K_REVISION || 'local'),
+      myRevisionSeq,
+      activeRevisionSeq,
+      isWorkerLeader: myRevisionSeq === 0 || myRevisionSeq >= activeRevisionSeq,
       istNow: getIstNowStampV12136(),
       istTodayYmd: getIstTodayYmdV12136(),
       globalMutationEpoch: syncRes.epoch,
@@ -555,6 +620,7 @@ function registerV12136GlobalTruthLockRoutes(app, deps = {}) {
       registeredCacheNames: Array.from(STATE_V12136.registeredCaches.keys()).sort(),
       domainEpochs,
       outboxPending30d,
+      outboxValidationHold30d,
       falseSettled30d,
       quarantineCount,
       telemetry: STATE_V12136.telemetry
@@ -581,6 +647,8 @@ module.exports = {
   registerEpochCacheV12136,
   flushRegisteredCachesLocalV12136,
   ensureGlobalEpochTablesV12136,
+  parseCloudRunRevisionSeqV12136,
+  isActiveRevisionWorkerLeaderV12136,
   bumpGlobalMutationEpochV12136,
   syncGlobalMutationEpochV12136,
   createGlobalTruthEpochMiddlewareV12136,
