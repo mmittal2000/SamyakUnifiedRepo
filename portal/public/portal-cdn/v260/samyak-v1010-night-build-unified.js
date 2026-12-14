@@ -115,31 +115,115 @@
     openModalHtmlV1010('🎙️ Hindi / Hinglish Voice-Note Issue Logger', html);
 
     var spBtn = document.getElementById('smyk1010StartSpeechBtn');
+    var recV1010 = null;
+    var isUserRecV1010 = false;
+    var userStoppedV1010 = false;
+    var restartTimerV1010 = null;
+    var committedBaseV1010 = '';
+    var sessionFinalV1010 = '';
+    function stopSpeechV1010() {
+      userStoppedV1010 = true;
+      isUserRecV1010 = false;
+      if (restartTimerV1010) { clearTimeout(restartTimerV1010); restartTimerV1010 = null; }
+      if (sessionFinalV1010) {
+        committedBaseV1010 = [committedBaseV1010, sessionFinalV1010].filter(Boolean).join(' ').trim();
+        sessionFinalV1010 = '';
+      }
+      var r = recV1010;
+      recV1010 = null;
+      if (r) { try { r.onresult = null; r.onerror = null; r.onend = null; r.stop(); } catch (_e) {} }
+      if (spBtn) spBtn.textContent = '🎤 Speak Issue';
+    }
+    function startSpeechSessionV1010() {
+      var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      var ta = document.getElementById('smyk1010VoiceTranscript');
+      if (!SR || !isUserRecV1010 || userStoppedV1010 || !ta || !ta.isConnected) {
+        stopSpeechV1010();
+        return;
+      }
+      var rec = new SR();
+      recV1010 = rec;
+      sessionFinalV1010 = '';
+      rec.lang = 'en-IN';
+      rec.continuous = true;
+      rec.interimResults = true;
+      rec.onresult = function (ev) {
+        if (recV1010 !== rec || !isUserRecV1010 || userStoppedV1010) return;
+        var sf = '';
+        var si = '';
+        for (var i = 0; i < (ev.results || []).length; i++) {
+          var res = ev.results[i];
+          var piece = String((res && res[0] && res[0].transcript) || '').trim();
+          if (!piece) continue;
+          if (res.isFinal) sf = sf ? (sf + ' ' + piece) : piece;
+          else si = si ? (si + ' ' + piece) : piece;
+        }
+        sessionFinalV1010 = sf;
+        var liveTa = document.getElementById('smyk1010VoiceTranscript');
+        var combined = [committedBaseV1010, sf, si].filter(Boolean).join(' ').trim();
+        if (liveTa && combined) liveTa.value = combined;
+      };
+      rec.onerror = function (ev) {
+        if (recV1010 !== rec) return;
+        var code = String((ev && ev.error) || '').toLowerCase();
+        if (code === 'not-allowed' || code === 'service-not-allowed' || code === 'audio-capture') {
+          stopSpeechV1010();
+          return;
+        }
+        if (sessionFinalV1010) {
+          committedBaseV1010 = [committedBaseV1010, sessionFinalV1010].filter(Boolean).join(' ').trim();
+          sessionFinalV1010 = '';
+        }
+        recV1010 = null;
+        if (isUserRecV1010 && !userStoppedV1010 && !restartTimerV1010) {
+          restartTimerV1010 = setTimeout(function () { restartTimerV1010 = null; startSpeechSessionV1010(); }, 150);
+        }
+      };
+      rec.onend = function () {
+        if (recV1010 && recV1010 !== rec) return;
+        if (sessionFinalV1010) {
+          committedBaseV1010 = [committedBaseV1010, sessionFinalV1010].filter(Boolean).join(' ').trim();
+          sessionFinalV1010 = '';
+        }
+        var liveTa = document.getElementById('smyk1010VoiceTranscript');
+        if (liveTa && committedBaseV1010) liveTa.value = committedBaseV1010;
+        recV1010 = null;
+        if (isUserRecV1010 && !userStoppedV1010 && liveTa && liveTa.isConnected) {
+          if (!restartTimerV1010) {
+            restartTimerV1010 = setTimeout(function () { restartTimerV1010 = null; startSpeechSessionV1010(); }, 150);
+          }
+          return;
+        }
+        stopSpeechV1010();
+      };
+      try { rec.start(); } catch (_e) { stopSpeechV1010(); }
+    }
     if (spBtn) {
+      spBtn.textContent = '🎤 Speak Issue';
       spBtn.onclick = function () {
         var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
         if (!SR) {
-          showToastV1010('Browser speech dictation unavailable — type your Hindi/Hinglish note directly.');
+          showToastV1010('Browser speech dictation unavailable — type your Hinglish note directly.');
           return;
         }
-        var rec = new SR();
-        rec.lang = 'hi-IN';
-        rec.interimResults = false;
-        spBtn.textContent = '🔴 Listening (hi-IN)...';
-        rec.onresult = function (ev) {
-          var t = ev.results && ev.results[0] && ev.results[0][0] ? ev.results[0][0].transcript : '';
-          var ta = document.getElementById('smyk1010VoiceTranscript');
-          if (ta && t) ta.value = (ta.value ? ta.value + ' ' : '') + t;
-        };
-        rec.onend = function () { spBtn.textContent = '🎙️ Speak Hindi / Hinglish'; };
-        rec.onerror = function () { spBtn.textContent = '🎙️ Speak Hindi / Hinglish'; };
-        rec.start();
+        if (isUserRecV1010) {
+          stopSpeechV1010();
+          return;
+        }
+        var ta = document.getElementById('smyk1010VoiceTranscript');
+        userStoppedV1010 = false;
+        isUserRecV1010 = true;
+        committedBaseV1010 = String((ta && ta.value) || '').trim();
+        sessionFinalV1010 = '';
+        spBtn.textContent = '⏹ Stop Recording';
+        startSpeechSessionV1010();
       };
     }
 
     var subBtn = document.getElementById('smyk1010SubmitVoiceIssueBtn');
     if (subBtn) {
       subBtn.onclick = function () {
+        stopSpeechV1010();
         var ta = document.getElementById('smyk1010VoiceTranscript');
         var dp = document.getElementById('smyk1010VoiceDept');
         var txt = ta ? ta.value.trim() : '';
@@ -147,7 +231,7 @@
         fetch('/api/v1010/issues/voice-note', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email: activeEmailV1010(), transcript: txt, department: dp ? dp.value : '', language: 'hi-IN' })
+          body: JSON.stringify({ email: activeEmailV1010(), transcript: txt, department: dp ? dp.value : '', language: 'en-IN' })
         })
           .then(function (r) { return r.json(); })
           .then(function (d) {

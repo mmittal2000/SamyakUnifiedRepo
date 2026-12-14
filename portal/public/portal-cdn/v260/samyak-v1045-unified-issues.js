@@ -253,10 +253,160 @@
     );
   };
 
-  // 2. Integrated Voice Issue Mic Inside `Log Issue / Idea` Modal (`#wishTxtIn`) (Students!Row 93)
-  window.setWishVoiceLangV1045 = function (lang) {
-    ST1045.wishMicLang = lang || 'hi-IN';
+  // 2. Integrated Voice Issue Mic Inside `Log Issue / Idea` Modal (`#wishTxtIn`) — Always Hinglish (en-IN) Continuous Dictation
+  window.setWishVoiceLangV1045 = function () {
+    ST1045.wishMicLang = 'en-IN';
+    return 'en-IN';
   };
+
+  function joinSpeechPartsV1045() {
+    var out = [];
+    for (var i = 0; i < arguments.length; i++) {
+      var s = String(arguments[i] || '').trim();
+      if (s) out.push(s);
+    }
+    return out.join(' ').replace(/\s{2,}/g, ' ').trim();
+  }
+
+  window.stopIntegratedWishVoiceMicV1045 = function (statusText) {
+    ST1045.wishUserStopped = true;
+    ST1045.wishListening = false;
+    if (ST1045.wishRestartTimer) {
+      clearTimeout(ST1045.wishRestartTimer);
+      ST1045.wishRestartTimer = null;
+    }
+    if (ST1045.wishSessionFinal) {
+      ST1045.wishCommittedBase = joinSpeechPartsV1045(ST1045.wishCommittedBase, ST1045.wishSessionFinal);
+      ST1045.wishSessionFinal = '';
+    }
+    var recToStop = ST1045.wishRecog;
+    ST1045.wishRecog = null;
+    if (recToStop) {
+      try { recToStop.onresult = null; recToStop.onerror = null; recToStop.onend = null; } catch (_eClr) {}
+      try { recToStop.stop(); } catch (_eSt) {}
+    }
+    var ta = document.getElementById('wishTxtIn');
+    if (ta && ST1045.wishCommittedBase && !String(ta.value || '').trim()) {
+      ta.value = ST1045.wishCommittedBase;
+      ta.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    var btn = document.getElementById('smyk1045WishMicBtn') || document.getElementById('smyk1040WishMicBtn');
+    var stEl = document.getElementById('smyk1045WishMicStatus');
+    if (btn) {
+      btn.innerHTML = '🎤 Speak Issue';
+      btn.style.background = '#0284c7';
+    }
+    if (stEl) {
+      stEl.textContent = statusText !== undefined ? statusText : 'Voice captured into box below ✓';
+    }
+  };
+
+  function scheduleWishMicRestartV1045() {
+    if (!ST1045.wishListening || ST1045.wishUserStopped) return;
+    var ta = document.getElementById('wishTxtIn');
+    if (!ta || !ta.isConnected) {
+      window.stopIntegratedWishVoiceMicV1045();
+      return;
+    }
+    if (ST1045.wishRestartTimer) return;
+    ST1045.wishRestartTimer = setTimeout(function () {
+      ST1045.wishRestartTimer = null;
+      if (!ST1045.wishListening || ST1045.wishUserStopped) return;
+      var curTa = document.getElementById('wishTxtIn');
+      if (!curTa || !curTa.isConnected) {
+        window.stopIntegratedWishVoiceMicV1045();
+        return;
+      }
+      startWishMicSessionV1045();
+    }, 150);
+  }
+
+  function startWishMicSessionV1045() {
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR || !ST1045.wishListening || ST1045.wishUserStopped) return;
+    var ta = document.getElementById('wishTxtIn');
+    if (!ta || !ta.isConnected) {
+      window.stopIntegratedWishVoiceMicV1045();
+      return;
+    }
+    if (ST1045.wishRecog) {
+      try { ST1045.wishRecog.onresult = null; ST1045.wishRecog.onerror = null; ST1045.wishRecog.onend = null; ST1045.wishRecog.stop(); } catch (_eP) {}
+      ST1045.wishRecog = null;
+    }
+    var rec = new SR();
+    rec.lang = 'en-IN';
+    rec.interimResults = true;
+    rec.continuous = true;
+    ST1045.wishRecog = rec;
+    ST1045.wishSessionFinal = '';
+
+    rec.onresult = function (ev) {
+      if (ST1045.wishRecog !== rec || !ST1045.wishListening || ST1045.wishUserStopped) return;
+      var sessionFinal = '';
+      var sessionInterim = '';
+      for (var i = 0; i < (ev.results || []).length; i++) {
+        var r = ev.results[i];
+        var piece = String((r && r[0] && r[0].transcript) || '').trim();
+        if (!piece) continue;
+        if (r.isFinal) sessionFinal = joinSpeechPartsV1045(sessionFinal, piece);
+        else sessionInterim = joinSpeechPartsV1045(sessionInterim, piece);
+      }
+      ST1045.wishSessionFinal = sessionFinal;
+      var combined = joinSpeechPartsV1045(ST1045.wishCommittedBase, sessionFinal, sessionInterim);
+      var liveTa = document.getElementById('wishTxtIn');
+      var stEl = document.getElementById('smyk1045WishMicStatus');
+      if (liveTa && combined) {
+        liveTa.value = combined;
+        liveTa.dispatchEvent(new Event('input', { bubbles: true }));
+        window.__SMYK_LAST_WISH_VOICE_TRANSCRIPT_V1045 = combined;
+        if (stEl) stEl.textContent = 'Listening in Hinglish... tap ⏹ Stop Recording when done.';
+      }
+    };
+    rec.onerror = function (ev) {
+      if (ST1045.wishRecog !== rec) return;
+      var code = String((ev && ev.error) || '').toLowerCase();
+      if (code === 'not-allowed' || code === 'service-not-allowed' || code === 'audio-capture') {
+        window.stopIntegratedWishVoiceMicV1045('Mic permission blocked — allow microphone access and try again.');
+        return;
+      }
+      if (ST1045.wishSessionFinal) {
+        ST1045.wishCommittedBase = joinSpeechPartsV1045(ST1045.wishCommittedBase, ST1045.wishSessionFinal);
+        ST1045.wishSessionFinal = '';
+      }
+      ST1045.wishRecog = null;
+      if (ST1045.wishListening && !ST1045.wishUserStopped) {
+        scheduleWishMicRestartV1045();
+      }
+    };
+    rec.onend = function () {
+      if (ST1045.wishRecog && ST1045.wishRecog !== rec) return;
+      if (ST1045.wishSessionFinal) {
+        ST1045.wishCommittedBase = joinSpeechPartsV1045(ST1045.wishCommittedBase, ST1045.wishSessionFinal);
+        ST1045.wishSessionFinal = '';
+      }
+      var liveTa = document.getElementById('wishTxtIn');
+      if (liveTa && ST1045.wishCommittedBase) {
+        liveTa.value = ST1045.wishCommittedBase;
+        liveTa.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      ST1045.wishRecog = null;
+      if (ST1045.wishListening && !ST1045.wishUserStopped && liveTa && liveTa.isConnected) {
+        scheduleWishMicRestartV1045();
+        return;
+      }
+      window.stopIntegratedWishVoiceMicV1045('Voice captured into box below ✓');
+    };
+    try {
+      rec.start();
+    } catch (_eStart) {
+      ST1045.wishRecog = null;
+      if (ST1045.wishListening && !ST1045.wishUserStopped) {
+        scheduleWishMicRestartV1045();
+      } else {
+        window.stopIntegratedWishVoiceMicV1045('Could not start microphone — tap 🎤 Speak Issue to retry.');
+      }
+    }
+  }
 
   window.toggleIntegratedWishVoiceMicV1045 = function () {
     var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -268,56 +418,21 @@
       if (ta) ta.focus();
       return;
     }
-    if (ST1045.wishListening && ST1045.wishRecog) {
-      try { ST1045.wishRecog.stop(); } catch (_eSt) {}
-      ST1045.wishListening = false;
-      if (btn) {
-        btn.innerHTML = '🎙️ Speak Issue (Mic)';
-        btn.style.background = '#0284c7';
-      }
-      if (stEl) stEl.textContent = 'Voice captured into box below ✓';
+    if (ST1045.wishListening) {
+      window.stopIntegratedWishVoiceMicV1045('Voice captured into box below ✓');
       return;
     }
-    var langSel = document.getElementById('smyk1045WishLangSel');
-    var chosenLang = (langSel && langSel.value) || ST1045.wishMicLang || 'hi-IN';
-    var rec = new SR();
-    rec.lang = chosenLang;
-    rec.interimResults = false;
-    rec.continuous = false;
-    ST1045.wishRecog = rec;
+    ST1045.wishMicLang = 'en-IN';
+    ST1045.wishUserStopped = false;
     ST1045.wishListening = true;
+    ST1045.wishCommittedBase = String((ta && ta.value) || '').trim();
+    ST1045.wishSessionFinal = '';
     if (btn) {
-      btn.innerHTML = '🔴 Listening... (Tap to Stop)';
+      btn.innerHTML = '⏹ Stop Recording';
       btn.style.background = '#dc2626';
     }
-    if (stEl) stEl.textContent = 'Speak now in Hindi / Hinglish / English...';
-
-    rec.onresult = function (ev) {
-      var transcript = Array.from(ev.results || []).map(function (r) { return r[0] && r[0].transcript; }).filter(Boolean).join(' ').trim();
-      if (ta && transcript) {
-        ta.value = (ta.value ? ta.value.trim() + ' ' : '') + transcript;
-        ta.dispatchEvent(new Event('input', { bubbles: true }));
-        window.__SMYK_LAST_WISH_VOICE_TRANSCRIPT_V1045 = transcript;
-        if (stEl) stEl.textContent = 'Transcribed ✓ — review & click Submit!';
-        // Also mirror non-destructively to /api/v1010/issues/voice-note when submitted
-      }
-    };
-    rec.onend = function () {
-      ST1045.wishListening = false;
-      if (btn) {
-        btn.innerHTML = '🎙️ Speak Issue (Mic)';
-        btn.style.background = '#0284c7';
-      }
-    };
-    rec.onerror = function () {
-      ST1045.wishListening = false;
-      if (btn) {
-        btn.innerHTML = '🎙️ Speak Issue (Mic)';
-        btn.style.background = '#0284c7';
-      }
-      if (stEl) stEl.textContent = 'Mic blocked or no speech heard — try again.';
-    };
-    try { rec.start(); } catch (_eStart) { ST1045.wishListening = false; }
+    if (stEl) stEl.textContent = 'Listening continuously in Hinglish — tap ⏹ Stop Recording when done.';
+    startWishMicSessionV1045();
   };
 
   window.ensureIntegratedWishMicMountedV1045 = function () {
@@ -330,15 +445,10 @@
       '<div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">' +
         '<button type="button" id="smyk1045WishMicBtn" onclick="window.toggleIntegratedWishVoiceMicV1045()" ' +
           'style="padding:6px 12px;border-radius:999px;border:none;background:#0284c7;color:#fff;font-size:11.8px;font-weight:900;cursor:pointer;box-shadow:0 2px 8px rgba(2,132,199,0.25);">' +
-          '🎙️ Speak Issue (Mic)' +
+          '🎤 Speak Issue' +
         '</button>' +
-        '<select id="smyk1045WishLangSel" onchange="window.setWishVoiceLangV1045(this.value)" ' +
-          'style="padding:4.5px 8px;border-radius:8px;border:1px solid #93c5fd;background:#fff;font-size:11.2px;font-weight:800;color:#0f172a;">' +
-          '<option value="hi-IN" selected>🇮🇳 Hindi / Hinglish Voice</option>' +
-          '<option value="en-IN">🇮🇳 English (India) Voice</option>' +
-        '</select>' +
       '</div>' +
-      '<span id="smyk1045WishMicStatus" style="font-size:11px;font-weight:700;color:#0369a1;">Tap mic to dictate issue directly</span>';
+      '<span id="smyk1045WishMicStatus" style="font-size:11px;font-weight:700;color:#0369a1;">Tap 🎤 Speak Issue to dictate continuously in Hinglish</span>';
     ta.parentNode.insertBefore(bar, ta);
   };
 

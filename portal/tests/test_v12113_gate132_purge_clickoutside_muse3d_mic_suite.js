@@ -162,7 +162,7 @@ function reqJson(port, method, urlPath, bodyObj = null, headers = {}) {
   assert(museJs.includes('data-muse-bottom-tabs="1"') && museJs.includes('smyk-muse-wave-arm') && museJs.includes('smyk-muse-talk-mouth'), 'Muse must have bottom tabs + live wave/talk animations');
   assert(museJs.includes('/api/v12113/muse/diagnose') && museJs.includes('startMuseVoiceInputV12113'), 'Muse must wire live diagnose API + 2-way voice');
   assert(polishJs.includes('SamyakOverlayControllerV12113') && polishJs.includes('closeOpenOverlaysOnOutsideClickV12113') && polishJs.includes('closeOpenOverlaysOnEscapeV12113'), 'Universal Click-Outside & Esc controller must exist');
-  assert(tktJs.includes('smyk1219VoiceMicBtn') && tktJs.includes('Speak Issue (EN/HI)') && tktJs.includes('SpeechRecognition'), 'In-ticket 🎤 Mic dictation (EN/HI) must be wired');
+  assert(tktJs.includes('smyk1219VoiceMicBtn') && tktJs.includes('🎤 Speak Issue') && tktJs.includes('⏹ Stop Recording') && tktJs.includes('SpeechRecognition') && !tktJs.includes('smyk1219VoiceLangBtn') && !tktJs.includes('🇬🇧'), 'In-ticket 🎤 Speak Issue continuous Hinglish dictation (zero EN/HI toggle) must be wired');
   console.log('  [PASS] 132.3 Live 3D Muse, Bottom Tabs, Universal Click-Outside + Esc & In-Ticket Mic verified');
 
   console.log('\nGate 132 Node Suite PASSED (3/3 groups).');

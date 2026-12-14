@@ -20863,7 +20863,7 @@ class SanityRunner:
             st_h == 200 and eager_cnt <= 18 and "samyak-lazy-module" in html_s
             and st_m == 200 and '<img src="/portal-cdn/v260/muse-3d.webp' not in muse_s and 'data-muse-bottom-tabs="1"' in muse_s and "smyk-muse-wave-arm" in muse_s
             and st_p == 200 and "SamyakOverlayControllerV12113" in pol_s
-            and st_t == 200 and "smyk1219VoiceMicBtn" in tkt_s and "Speak Issue (EN/HI)" in tkt_s
+            and st_t == 200 and "smyk1219VoiceMicBtn" in tkt_s and "🎤 Speak Issue" in tkt_s and "smyk1219VoiceLangBtn" not in tkt_s and "🇬🇧" not in tkt_s
         )
         self.record(
             "G132A-V12113-PURGE-LIVE-MUSE-CLICKOUTSIDE-MIC-ASSETS",

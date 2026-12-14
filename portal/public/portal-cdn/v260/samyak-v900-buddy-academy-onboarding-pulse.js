@@ -828,7 +828,7 @@
     }
     const btn = document.getElementById('smyk900MicAskBtn');
     const rec = new SR();
-    rec.lang = 'hi-IN';
+    rec.lang = 'en-IN';
     rec.interimResults = false;
     if (btn) btn.textContent = '🔴 Listening... Speak Now';
     rec.onresult = (ev) => {

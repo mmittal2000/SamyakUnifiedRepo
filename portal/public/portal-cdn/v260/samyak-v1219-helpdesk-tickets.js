@@ -221,11 +221,163 @@
     let draftTitle = cleanStr(pf.title || '');
     let draftDesc = cleanStr(pf.description || '');
     let draftBranch = cleanStr(pf.branch || ctx.branch || 'Head Office');
-    let voiceLang = 'en-IN';
+    const voiceLang = 'en-IN';
     let voiceRec = null;
-    let isDictating = false;
+    let isUserRecording = false;
+    let userStopped = false;
+    let voiceRestartTimer = null;
+    let voiceCommittedBase = '';
+    let voiceSessionFinal = '';
     let compressedPhotoDataUrl = '';
     let activeStatusFilter = 'ALL';
+
+    function joinSpeechChunksV1219() {
+      const parts = [];
+      for (let i = 0; i < arguments.length; i++) {
+        const s = cleanStr(arguments[i]);
+        if (s) parts.push(s);
+      }
+      return parts.join(' ').replace(/\s{2,}/g, ' ').trim();
+    }
+
+    function updateMicUiV1219(statusText) {
+      const micBtn = document.getElementById('smyk1219VoiceMicBtn');
+      const hintEl = document.getElementById('smyk1219MicHint');
+      if (micBtn) {
+        micBtn.textContent = isUserRecording ? '⏹ Stop Recording' : '🎤 Speak Issue';
+        micBtn.className = isUserRecording ? 'smyk1219-btn smyk1219-btn-warn' : 'smyk1219-btn smyk1219-btn-pri';
+      }
+      if (hintEl && statusText != null) {
+        hintEl.textContent = statusText;
+      }
+    }
+
+    function stopDictationV1219(explicitStop, statusText) {
+      if (explicitStop !== false) userStopped = true;
+      isUserRecording = false;
+      if (voiceRestartTimer) {
+        clearTimeout(voiceRestartTimer);
+        voiceRestartTimer = null;
+      }
+      if (voiceSessionFinal) {
+        voiceCommittedBase = joinSpeechChunksV1219(voiceCommittedBase, voiceSessionFinal);
+        voiceSessionFinal = '';
+      }
+      const descEl = document.getElementById('smyk1219Desc');
+      if (descEl && voiceCommittedBase && !cleanStr(descEl.value)) {
+        descEl.value = voiceCommittedBase;
+      }
+      if (descEl) draftDesc = cleanStr(descEl.value);
+      const titleEl = document.getElementById('smyk1219Title');
+      if (titleEl) draftTitle = cleanStr(titleEl.value);
+      const recToStop = voiceRec;
+      voiceRec = null;
+      if (recToStop) {
+        try { recToStop.onresult = null; recToStop.onerror = null; recToStop.onend = null; } catch (_eClr) {}
+        try { recToStop.stop(); } catch (_eSt) {}
+      }
+      updateMicUiV1219(
+        statusText !== undefined
+          ? statusText
+          : '✅ Voice transcribed into Description — attach a photo or tap Raise Ticket!'
+      );
+    }
+
+    function scheduleDictationRestartV1219() {
+      if (!isUserRecording || userStopped || !bd.isConnected || activeTab !== 'raise') return;
+      if (voiceRestartTimer) return;
+      voiceRestartTimer = setTimeout(() => {
+        voiceRestartTimer = null;
+        if (!isUserRecording || userStopped || !bd.isConnected || activeTab !== 'raise') return;
+        startDictationSessionV1219();
+      }, 150);
+    }
+
+    function startDictationSessionV1219() {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR || !isUserRecording || userStopped || !bd.isConnected || activeTab !== 'raise') return;
+      if (voiceRec) {
+        try { voiceRec.onresult = null; voiceRec.onerror = null; voiceRec.onend = null; voiceRec.stop(); } catch (_ePre) {}
+        voiceRec = null;
+      }
+      try {
+        const rec = new SR();
+        voiceRec = rec;
+        voiceSessionFinal = '';
+        rec.lang = voiceLang;
+        rec.continuous = true;
+        rec.interimResults = true;
+        rec.onresult = (ev) => {
+          if (voiceRec !== rec || !isUserRecording || userStopped) return;
+          let sessionFinal = '';
+          let sessionInterim = '';
+          for (let i = 0; i < ev.results.length; i++) {
+            const res = ev.results[i];
+            const piece = cleanStr(res && res[0] && res[0].transcript);
+            if (!piece) continue;
+            if (res.isFinal) sessionFinal = joinSpeechChunksV1219(sessionFinal, piece);
+            else sessionInterim = joinSpeechChunksV1219(sessionInterim, piece);
+          }
+          voiceSessionFinal = sessionFinal;
+          const combined = joinSpeechChunksV1219(voiceCommittedBase, sessionFinal, sessionInterim);
+          const descEl = document.getElementById('smyk1219Desc');
+          const titleEl = document.getElementById('smyk1219Title');
+          if (descEl && combined) {
+            descEl.value = combined;
+            draftDesc = combined;
+          }
+          const titleSource = joinSpeechChunksV1219(sessionFinal, sessionInterim);
+          if (titleEl && !cleanStr(titleEl.value) && titleSource) {
+            titleEl.value = titleSource.slice(0, 80);
+            draftTitle = titleEl.value;
+          }
+        };
+        rec.onerror = (ev) => {
+          if (voiceRec !== rec) return;
+          const code = cleanStr(ev && ev.error).toLowerCase();
+          if (code === 'not-allowed' || code === 'service-not-allowed' || code === 'audio-capture') {
+            stopDictationV1219(true, '⚠️ Mic permission blocked — allow microphone access in browser and tap 🎤 Speak Issue.');
+            return;
+          }
+          // Transient error (no-speech / aborted / network): commit finalized text & seamlessly auto-restart
+          if (voiceSessionFinal) {
+            voiceCommittedBase = joinSpeechChunksV1219(voiceCommittedBase, voiceSessionFinal);
+            voiceSessionFinal = '';
+          }
+          voiceRec = null;
+          if (isUserRecording && !userStopped && bd.isConnected && activeTab === 'raise') {
+            scheduleDictationRestartV1219();
+          }
+        };
+        rec.onend = () => {
+          if (voiceRec && voiceRec !== rec) return;
+          if (voiceSessionFinal) {
+            voiceCommittedBase = joinSpeechChunksV1219(voiceCommittedBase, voiceSessionFinal);
+            voiceSessionFinal = '';
+          }
+          const descEl = document.getElementById('smyk1219Desc');
+          if (descEl && voiceCommittedBase) {
+            descEl.value = voiceCommittedBase;
+            draftDesc = voiceCommittedBase;
+          }
+          voiceRec = null;
+          if (isUserRecording && !userStopped && bd.isConnected && activeTab === 'raise') {
+            scheduleDictationRestartV1219();
+            return;
+          }
+          isUserRecording = false;
+          updateMicUiV1219('✅ Voice transcribed into Description — attach a photo or tap Raise Ticket!');
+        };
+        rec.start();
+      } catch (_eStart) {
+        voiceRec = null;
+        if (isUserRecording && !userStopped && bd.isConnected && activeTab === 'raise') {
+          scheduleDictationRestartV1219();
+        } else {
+          stopDictationV1219(true, '⚠️ Could not start microphone — tap 🎤 Speak Issue to retry.');
+        }
+      }
+    }
 
     function compressCanvasTo350KbV1219(srcCanvas) {
       const maxDim = 1280;
@@ -363,7 +515,7 @@
 
     function closeHelpdeskModalV1219() {
       window.removeEventListener('paste', handlePasteScreenshotV1219);
-      if (voiceRec) { try { voiceRec.stop(); } catch (_e) {} voiceRec = null; }
+      stopDictationV1219(true);
       bd.remove();
     }
     window.addEventListener('paste', handlePasteScreenshotV1219);
@@ -396,7 +548,10 @@
         b.classList.toggle('active', b.getAttribute('data-htab') === activeTab);
       });
       if (activeTab === 'raise') renderRaiseForm();
-      else renderTicketsList();
+      else {
+        stopDictationV1219(true);
+        renderTicketsList();
+      }
     }
 
     bd.querySelectorAll('.smyk1219-tab-btn').forEach((b) => {
@@ -464,12 +619,11 @@
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
               <label style="font-size:12px;font-weight:800;">Details / Room / Asset / Website URL</label>
               <div style="display:flex;gap:6px;align-items:center;">
-                <button type="button" id="smyk1219VoiceMicBtn" class="smyk1219-btn ${isDictating ? 'smyk1219-btn-warn' : 'smyk1219-btn-pri'}" style="min-height:32px;padding:4px 10px;font-size:11.5px;" data-ticket-mic="1">${isDictating ? '🔴 Listening... Stop' : '🎤 Speak Issue (EN/HI)'}</button>
-                <button type="button" id="smyk1219VoiceLangBtn" class="smyk1219-btn smyk1219-btn-ghost" style="min-height:32px;padding:4px 9px;font-size:11.5px;">${voiceLang === 'hi-IN' ? '🇮🇳 हिंदी' : '🇬🇧 EN'}</button>
+                <button type="button" id="smyk1219VoiceMicBtn" class="smyk1219-btn ${isUserRecording ? 'smyk1219-btn-warn' : 'smyk1219-btn-pri'}" style="min-height:32px;padding:4px 10px;font-size:11.5px;" data-ticket-mic="1">${isUserRecording ? '⏹ Stop Recording' : '🎤 Speak Issue'}</button>
               </div>
             </div>
             <textarea id="smyk1219Desc" class="smyk1219-ta" rows="2" placeholder="Speak with 🎤 mic or type exact page, room, PC #, bill number, or error message...">${escHtml(draftDesc)}</textarea>
-            <div id="smyk1219MicHint" style="font-size:10.5px;color:var(--text-secondary,#4B5563);margin-top:2px;">${isDictating ? '🎙️ Listening live — speak clearly in English or Hindi...' : 'Tip: Tap 🎤 Speak Issue to dictate hands-free or press Cmd+V / Ctrl+V to paste a screenshot.'}</div>
+            <div id="smyk1219MicHint" style="font-size:10.5px;color:var(--text-secondary,#4B5563);margin-top:2px;">${isUserRecording ? '🎙️ Listening continuously in Hinglish — tap ⏹ Stop Recording when done.' : 'Tip: Tap 🎤 Speak Issue to dictate continuously in Hinglish, or press Cmd+V / Ctrl+V to paste a screenshot.'}</div>
           </div>
 
           <div>
@@ -515,15 +669,6 @@
       const branchSel = document.getElementById('smyk1219Branch');
       if (branchSel) branchSel.addEventListener('change', () => { draftBranch = cleanStr(branchSel.value); });
 
-      const micLangBtn = document.getElementById('smyk1219VoiceLangBtn');
-      if (micLangBtn) {
-        micLangBtn.addEventListener('click', () => {
-          draftTitle = cleanStr((document.getElementById('smyk1219Title') || {}).value || draftTitle);
-          draftDesc = cleanStr((document.getElementById('smyk1219Desc') || {}).value || draftDesc);
-          voiceLang = voiceLang === 'hi-IN' ? 'en-IN' : 'hi-IN';
-          renderRaiseForm();
-        });
-      }
       const micBtn = document.getElementById('smyk1219VoiceMicBtn');
       if (micBtn) {
         micBtn.addEventListener('click', () => {
@@ -534,61 +679,16 @@
             showToastV1219('Mic Unavailable', 'Use Chrome/Edge/Safari for 🎤 hands-free dictation.', true);
             return;
           }
-          if (isDictating && voiceRec) {
-            try { voiceRec.stop(); } catch (_e) {}
-            isDictating = false;
-            voiceRec = null;
-            draftTitle = cleanStr((document.getElementById('smyk1219Title') || {}).value || draftTitle);
-            draftDesc = cleanStr((document.getElementById('smyk1219Desc') || {}).value || draftDesc);
-            renderRaiseForm();
+          if (isUserRecording) {
+            stopDictationV1219(true);
             return;
           }
-          try {
-            voiceRec = new SR();
-            voiceRec.lang = voiceLang;
-            voiceRec.interimResults = true;
-            voiceRec.continuous = false;
-            isDictating = true;
-            micBtn.textContent = '🔴 Listening... Stop';
-            micBtn.className = 'smyk1219-btn smyk1219-btn-warn';
-            if (hintEl) hintEl.textContent = `🎙️ Listening (${voiceLang})... speak your issue now!`;
-            const baseDesc = cleanStr((document.getElementById('smyk1219Desc') || {}).value);
-            voiceRec.onresult = (ev) => {
-              let spoken = '';
-              for (let i = 0; i < ev.results.length; i++) {
-                spoken += (ev.results[i][0] && ev.results[i][0].transcript ? ev.results[i][0].transcript : '') + ' ';
-              }
-              spoken = spoken.trim();
-              const descEl = document.getElementById('smyk1219Desc');
-              const titleEl = document.getElementById('smyk1219Title');
-              if (descEl && spoken) {
-                descEl.value = baseDesc ? (baseDesc + ' ' + spoken) : spoken;
-                draftDesc = descEl.value;
-              }
-              if (titleEl && !cleanStr(titleEl.value) && spoken) {
-                titleEl.value = spoken.slice(0, 80);
-                draftTitle = titleEl.value;
-              }
-            };
-            voiceRec.onerror = () => {
-              isDictating = false;
-              voiceRec = null;
-              if (hintEl) hintEl.textContent = '⚠️ Could not hear audio — check mic permission and tap 🎤 again.';
-              micBtn.textContent = '🎤 Speak Issue (EN/HI)';
-              micBtn.className = 'smyk1219-btn smyk1219-btn-pri';
-            };
-            voiceRec.onend = () => {
-              isDictating = false;
-              voiceRec = null;
-              micBtn.textContent = '🎤 Speak Issue (EN/HI)';
-              micBtn.className = 'smyk1219-btn smyk1219-btn-pri';
-              if (hintEl) hintEl.textContent = '✅ Voice transcribed into Description — attach a photo or tap Raise Ticket!';
-            };
-            voiceRec.start();
-          } catch (_eMic) {
-            isDictating = false;
-            voiceRec = null;
-          }
+          userStopped = false;
+          isUserRecording = true;
+          voiceCommittedBase = cleanStr((document.getElementById('smyk1219Desc') || {}).value);
+          voiceSessionFinal = '';
+          updateMicUiV1219('🎙️ Listening continuously in Hinglish — tap ⏹ Stop Recording when done.');
+          startDictationSessionV1219();
         });
       }
 
@@ -643,6 +743,7 @@
       const form = document.getElementById('smyk1219RaiseForm');
       form.addEventListener('submit', async (ev) => {
         ev.preventDefault();
+        stopDictationV1219(true);
         const btn = document.getElementById('smyk1219SubmitBtn');
         if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
         try {

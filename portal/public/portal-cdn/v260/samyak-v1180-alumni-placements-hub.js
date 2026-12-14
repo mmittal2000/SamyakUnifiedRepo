@@ -292,6 +292,91 @@
     if (msg) msg.textContent = (r.ok && j.ok) ? `✅ Submitted (${j.submission.submission_id}) for review! Helpline: 9.105.106.105` : ('⚠️ ' + (j.error || 'Error'));
   }
 
+  let voiceRecV1180 = null;
+  let isUserRecordingV1180 = false;
+  let userStoppedV1180 = false;
+  let voiceRestartTimerV1180 = null;
+  let voiceCommittedV1180 = '';
+  let voiceSessionFinalV1180 = '';
+
+  function stopVoiceMicV1180() {
+    userStoppedV1180 = true;
+    isUserRecordingV1180 = false;
+    if (voiceRestartTimerV1180) { clearTimeout(voiceRestartTimerV1180); voiceRestartTimerV1180 = null; }
+    if (voiceSessionFinalV1180) {
+      voiceCommittedV1180 = [voiceCommittedV1180, voiceSessionFinalV1180].filter(Boolean).join(' ').trim();
+      voiceSessionFinalV1180 = '';
+    }
+    const r = voiceRecV1180;
+    voiceRecV1180 = null;
+    if (r) { try { r.onresult = null; r.onerror = null; r.onend = null; r.stop(); } catch (_e) {} }
+  }
+
+  function startVoiceMicSessionV1180() {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const ansEl = document.getElementById('smyk1180MockAns');
+    if (!SR || !isUserRecordingV1180 || userStoppedV1180 || !ansEl || !ansEl.isConnected) {
+      stopVoiceMicV1180();
+      return;
+    }
+    const rec = new SR();
+    voiceRecV1180 = rec;
+    voiceSessionFinalV1180 = '';
+    rec.lang = 'en-IN';
+    rec.continuous = true;
+    rec.interimResults = true;
+    rec.onresult = (ev) => {
+      if (voiceRecV1180 !== rec || !isUserRecordingV1180 || userStoppedV1180) return;
+      let sf = '';
+      let si = '';
+      for (let i = 0; i < (ev.results || []).length; i++) {
+        const res = ev.results[i];
+        const piece = String((res && res[0] && res[0].transcript) || '').trim();
+        if (!piece) continue;
+        if (res.isFinal) sf = sf ? (sf + ' ' + piece) : piece;
+        else si = si ? (si + ' ' + piece) : piece;
+      }
+      voiceSessionFinalV1180 = sf;
+      const liveAns = document.getElementById('smyk1180MockAns');
+      const combined = [voiceCommittedV1180, sf, si].filter(Boolean).join(' ').trim();
+      if (liveAns && combined) liveAns.value = combined;
+    };
+    rec.onerror = (ev) => {
+      if (voiceRecV1180 !== rec) return;
+      const code = String((ev && ev.error) || '').toLowerCase();
+      if (code === 'not-allowed' || code === 'service-not-allowed' || code === 'audio-capture') {
+        stopVoiceMicV1180();
+        return;
+      }
+      if (voiceSessionFinalV1180) {
+        voiceCommittedV1180 = [voiceCommittedV1180, voiceSessionFinalV1180].filter(Boolean).join(' ').trim();
+        voiceSessionFinalV1180 = '';
+      }
+      voiceRecV1180 = null;
+      if (isUserRecordingV1180 && !userStoppedV1180 && !voiceRestartTimerV1180) {
+        voiceRestartTimerV1180 = setTimeout(() => { voiceRestartTimerV1180 = null; startVoiceMicSessionV1180(); }, 150);
+      }
+    };
+    rec.onend = () => {
+      if (voiceRecV1180 && voiceRecV1180 !== rec) return;
+      if (voiceSessionFinalV1180) {
+        voiceCommittedV1180 = [voiceCommittedV1180, voiceSessionFinalV1180].filter(Boolean).join(' ').trim();
+        voiceSessionFinalV1180 = '';
+      }
+      const liveAns = document.getElementById('smyk1180MockAns');
+      if (liveAns && voiceCommittedV1180) liveAns.value = voiceCommittedV1180;
+      voiceRecV1180 = null;
+      if (isUserRecordingV1180 && !userStoppedV1180 && liveAns && liveAns.isConnected) {
+        if (!voiceRestartTimerV1180) {
+          voiceRestartTimerV1180 = setTimeout(() => { voiceRestartTimerV1180 = null; startVoiceMicSessionV1180(); }, 150);
+        }
+        return;
+      }
+      stopVoiceMicV1180();
+    };
+    try { rec.start(); } catch (_e) { stopVoiceMicV1180(); }
+  }
+
   function startVoiceMicV1180() {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     const ansEl = document.getElementById('smyk1180MockAns');
@@ -299,13 +384,15 @@
       if (ansEl) ansEl.placeholder = 'Voice recognition unavailable in this browser — type your answer here.';
       return;
     }
-    const rec = new SR();
-    rec.lang = 'en-IN';
-    rec.onresult = (ev) => {
-      const txt = ev.results && ev.results[0] && ev.results[0][0] ? ev.results[0][0].transcript : '';
-      if (ansEl && txt) ansEl.value = (ansEl.value ? ansEl.value + ' ' : '') + txt;
-    };
-    rec.start();
+    if (isUserRecordingV1180) {
+      stopVoiceMicV1180();
+      return;
+    }
+    userStoppedV1180 = false;
+    isUserRecordingV1180 = true;
+    voiceCommittedV1180 = String((ansEl && ansEl.value) || '').trim();
+    voiceSessionFinalV1180 = '';
+    startVoiceMicSessionV1180();
   }
 
   function renderIntoHost() {

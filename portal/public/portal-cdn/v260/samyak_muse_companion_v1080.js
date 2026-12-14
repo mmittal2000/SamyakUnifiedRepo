@@ -1266,8 +1266,15 @@
       try { if (kanhaAudioElV12115._objUrl) URL.revokeObjectURL(kanhaAudioElV12115._objUrl); } catch (_eU) {}
       kanhaAudioElV12115 = null;
     }
+    if (window.__smykMuseRecRestartTimerV12125c) {
+      clearTimeout(window.__smykMuseRecRestartTimerV12125c);
+      window.__smykMuseRecRestartTimerV12125c = null;
+    }
+    if (!cfg.keepMic) {
+      window.__smykMuseRecUserStoppedV12125c = true;
+    }
     if (window.__smykMuseRecV12113 && !cfg.keepMic) {
-      try { window.__smykMuseRecV12113.onend = null; window.__smykMuseRecV12113.stop(); } catch (_eSr) {}
+      try { window.__smykMuseRecV12113.onresult = null; window.__smykMuseRecV12113.onerror = null; window.__smykMuseRecV12113.onend = null; window.__smykMuseRecV12113.stop(); } catch (_eSr) {}
       window.__smykMuseRecV12113 = null;
       uiState.voiceListening = false;
     }
@@ -1602,37 +1609,79 @@
     var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (SR) {
       try {
-        var rec = new SR();
-        rec.lang = 'en-IN';
-        rec.interimResults = false;
-        rec.maxAlternatives = 1;
-        window.__smykMuseRecV12113 = rec;
+        window.__smykMuseRecUserStoppedV12125c = false;
+        if (window.__smykMuseRecRestartTimerV12125c) {
+          clearTimeout(window.__smykMuseRecRestartTimerV12125c);
+          window.__smykMuseRecRestartTimerV12125c = null;
+        }
+        var committedUtterance = '';
+        var startSession = function () {
+          if (window.__smykMuseRecUserStoppedV12125c || !uiState.voiceListening) return;
+          var rec = new SR();
+          rec.lang = 'en-IN';
+          rec.continuous = true;
+          rec.interimResults = true;
+          rec.maxAlternatives = 1;
+          window.__smykMuseRecV12113 = rec;
+          rec.onresult = function (ev) {
+            if (window.__smykMuseRecV12113 !== rec || window.__smykMuseRecUserStoppedV12125c) return;
+            var finalChunk = '';
+            for (var i = 0; i < (ev.results || []).length; i++) {
+              var r = ev.results[i];
+              if (r && r.isFinal && r[0] && r[0].transcript) {
+                finalChunk += (finalChunk ? ' ' : '') + String(r[0].transcript).trim();
+              }
+            }
+            if (finalChunk && finalChunk.trim()) {
+              committedUtterance = (committedUtterance ? committedUtterance + ' ' : '') + finalChunk.trim();
+              window.__smykMuseRecUserStoppedV12125c = true;
+              uiState.voiceListening = false;
+              try { rec.onresult = null; rec.onerror = null; rec.onend = null; rec.stop(); } catch (_eS) {}
+              window.__smykMuseRecV12113 = null;
+              askMuse(committedUtterance.trim());
+            }
+          };
+          rec.onerror = function (err) {
+            if (window.__smykMuseRecV12113 !== rec) return;
+            var code = err && err.error ? String(err.error).toLowerCase() : '';
+            if (code === 'not-allowed' || code === 'service-not-allowed' || code === 'audio-capture') {
+              window.__smykMuseRecUserStoppedV12125c = true;
+              uiState.voiceListening = false;
+              window.__smykMuseRecV12113 = null;
+              setMood('idle');
+              safeKanhaToastV12121('🎤 Mic permission blocked hai — browser address bar mein Microphone Allow kar dein!', 'warn');
+              renderDrawerBody();
+              return;
+            }
+            window.__smykMuseRecV12113 = null;
+            if (!window.__smykMuseRecUserStoppedV12125c && uiState.voiceListening && !window.__smykMuseRecRestartTimerV12125c) {
+              window.__smykMuseRecRestartTimerV12125c = setTimeout(function () {
+                window.__smykMuseRecRestartTimerV12125c = null;
+                startSession();
+              }, 150);
+            }
+          };
+          rec.onend = function () {
+            if (window.__smykMuseRecV12113 && window.__smykMuseRecV12113 !== rec) return;
+            window.__smykMuseRecV12113 = null;
+            if (!window.__smykMuseRecUserStoppedV12125c && uiState.voiceListening) {
+              if (!window.__smykMuseRecRestartTimerV12125c) {
+                window.__smykMuseRecRestartTimerV12125c = setTimeout(function () {
+                  window.__smykMuseRecRestartTimerV12125c = null;
+                  startSession();
+                }, 150);
+              }
+              return;
+            }
+            uiState.voiceListening = false;
+            renderDrawerBody();
+          };
+          rec.start();
+        };
         uiState.voiceListening = true;
         setMood('listening');
         renderDrawerBody();
-        rec.onresult = function (ev) {
-          var spoken = ev.results && ev.results[0] && ev.results[0][0] ? ev.results[0][0].transcript : '';
-          uiState.voiceListening = false;
-          window.__smykMuseRecV12113 = null;
-          if (spoken && spoken.trim()) askMuse(spoken.trim());
-          else { setMood('idle'); renderDrawerBody(); }
-        };
-        rec.onerror = function (err) {
-          uiState.voiceListening = false;
-          window.__smykMuseRecV12113 = null;
-          setMood('idle');
-          var code = err && err.error ? String(err.error) : '';
-          if (code === 'not-allowed' || code === 'service-not-allowed') {
-            safeKanhaToastV12121('🎤 Mic permission blocked hai — browser address bar mein Microphone Allow kar dein!', 'warn');
-          }
-          renderDrawerBody();
-        };
-        rec.onend = function () {
-          uiState.voiceListening = false;
-          window.__smykMuseRecV12113 = null;
-          renderDrawerBody();
-        };
-        rec.start();
+        startSession();
         return;
       } catch (_eV) {
         uiState.voiceListening = false;

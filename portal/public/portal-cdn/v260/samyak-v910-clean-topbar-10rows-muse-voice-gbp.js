@@ -1326,37 +1326,111 @@
       </div>`;
   };
 
+  let ambientUserRecording910 = false;
+  let ambientUserStopped910 = false;
+  let ambientRestartTimer910 = null;
+  let ambientCommitted910 = '';
+  let ambientSessionFinal910 = '';
+
+  function stopAmbientShadowMic910() {
+    ambientUserStopped910 = true;
+    ambientUserRecording910 = false;
+    if (ambientRestartTimer910) { clearTimeout(ambientRestartTimer910); ambientRestartTimer910 = null; }
+    if (ambientSessionFinal910) {
+      ambientCommitted910 = [ambientCommitted910, ambientSessionFinal910].filter(Boolean).join(' ').trim();
+      ambientSessionFinal910 = '';
+    }
+    const r = ambientRec910;
+    ambientRec910 = null;
+    if (r) { try { r.onresult = null; r.onerror = null; r.onend = null; r.stop(); } catch (_e) {} }
+    const btn = document.getElementById('smyk910MicToggleBtn');
+    if (btn) btn.textContent = '● Start Ambient Mic Learning';
+  }
+
+  function startAmbientShadowSession910() {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const box = document.getElementById('smyk910ShadowTranscriptBox');
+    if (!SR || !ambientUserRecording910 || ambientUserStopped910 || !box || !box.isConnected) {
+      stopAmbientShadowMic910();
+      return;
+    }
+    const rec = new SR();
+    ambientRec910 = rec;
+    ambientSessionFinal910 = '';
+    rec.continuous = true;
+    rec.interimResults = true;
+    rec.lang = 'en-IN';
+    rec.onresult = (ev) => {
+      if (ambientRec910 !== rec || !ambientUserRecording910 || ambientUserStopped910) return;
+      let sf = '';
+      let si = '';
+      for (let i = 0; i < ev.results.length; i++) {
+        const piece = String((ev.results[i][0] && ev.results[i][0].transcript) || '').trim();
+        if (!piece) continue;
+        if (ev.results[i].isFinal) sf = sf ? (sf + ' ' + piece) : piece;
+        else si = si ? (si + ' ' + piece) : piece;
+      }
+      ambientSessionFinal910 = sf;
+      const liveBox = document.getElementById('smyk910ShadowTranscriptBox');
+      const combined = [ambientCommitted910, sf, si].filter(Boolean).join(' ').trim();
+      if (liveBox && combined) liveBox.value = combined;
+    };
+    rec.onerror = (ev) => {
+      if (ambientRec910 !== rec) return;
+      const code = String((ev && ev.error) || '').toLowerCase();
+      if (code === 'not-allowed' || code === 'service-not-allowed' || code === 'audio-capture') {
+        stopAmbientShadowMic910();
+        return;
+      }
+      if (ambientSessionFinal910) {
+        ambientCommitted910 = [ambientCommitted910, ambientSessionFinal910].filter(Boolean).join(' ').trim();
+        ambientSessionFinal910 = '';
+      }
+      ambientRec910 = null;
+      if (ambientUserRecording910 && !ambientUserStopped910 && !ambientRestartTimer910) {
+        ambientRestartTimer910 = setTimeout(() => { ambientRestartTimer910 = null; startAmbientShadowSession910(); }, 150);
+      }
+    };
+    rec.onend = () => {
+      if (ambientRec910 && ambientRec910 !== rec) return;
+      if (ambientSessionFinal910) {
+        ambientCommitted910 = [ambientCommitted910, ambientSessionFinal910].filter(Boolean).join(' ').trim();
+        ambientSessionFinal910 = '';
+      }
+      const liveBox = document.getElementById('smyk910ShadowTranscriptBox');
+      if (liveBox && ambientCommitted910) liveBox.value = ambientCommitted910;
+      ambientRec910 = null;
+      if (ambientUserRecording910 && !ambientUserStopped910 && liveBox && liveBox.isConnected) {
+        if (!ambientRestartTimer910) {
+          ambientRestartTimer910 = setTimeout(() => { ambientRestartTimer910 = null; startAmbientShadowSession910(); }, 150);
+        }
+        return;
+      }
+      stopAmbientShadowMic910();
+    };
+    try { rec.start(); } catch (_e) { stopAmbientShadowMic910(); }
+  }
+
   window.toggleLiveCounselorShadowMicV910 = function () {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     const btn = document.getElementById('smyk910MicToggleBtn');
     const box = document.getElementById('smyk910ShadowTranscriptBox');
     const msg = document.getElementById('smyk910ShadowStatusMsg');
-    if (ambientRec910) {
-      try { ambientRec910.stop(); } catch (_e) {}
-      ambientRec910 = null;
-      if (btn) btn.textContent = '● Start Ambient Mic Learning';
+    if (ambientUserRecording910) {
+      stopAmbientShadowMic910();
       return;
     }
     if (!SR) {
       if (msg) msg.textContent = 'Browser speech API unavailable — paste or type call snippet directly above!';
       return;
     }
-    ambientRec910 = new SR();
-    ambientRec910.continuous = true;
-    ambientRec910.interimResults = true;
-    ambientRec910.lang = 'en-IN';
-    ambientRec910.onresult = (ev) => {
-      let full = '';
-      for (let i = 0; i < ev.results.length; i++) full += ev.results[i][0].transcript + ' ';
-      if (box) box.value = full.trim();
-    };
-    ambientRec910.onend = () => {
-      ambientRec910 = null;
-      if (btn) btn.textContent = '● Start Ambient Mic Learning';
-    };
-    ambientRec910.start();
-    if (btn) btn.textContent = '⏹ Listening Live... (Click to Stop)';
-    if (msg) msg.textContent = 'Mic ON — learning natural counselor flow in real time...';
+    ambientUserStopped910 = false;
+    ambientUserRecording910 = true;
+    ambientCommitted910 = String((box && box.value) || '').trim();
+    ambientSessionFinal910 = '';
+    if (btn) btn.textContent = '⏹ Stop Recording';
+    if (msg) msg.textContent = 'Mic ON (Hinglish) — learning natural counselor flow continuously...';
+    startAmbientShadowSession910();
   };
 
   window.submitCounselorShadowSnippetV910 = async function () {

@@ -71,46 +71,128 @@
   }
 
   // ==========================================================================
-  // 1. SPEAK ISSUE VOICE MIC IN REPORT ISSUE DRAWER (WISH-567646)
+  // 1. SPEAK ISSUE VOICE MIC IN REPORT ISSUE DRAWER (Always Hinglish en-IN Continuous)
   // ==========================================================================
+  function joinSpeechPartsV1040() {
+    const out = [];
+    for (let i = 0; i < arguments.length; i++) {
+      const s = String(arguments[i] || '').trim();
+      if (s) out.push(s);
+    }
+    return out.join(' ').replace(/\s{2,}/g, ' ').trim();
+  }
+
+  window.stopWishVoiceDictationV1040 = function () {
+    ST1040.wishUserStopped = true;
+    ST1040.wishListening = false;
+    if (ST1040.wishRestartTimer) {
+      clearTimeout(ST1040.wishRestartTimer);
+      ST1040.wishRestartTimer = null;
+    }
+    if (ST1040.wishSessionFinal) {
+      ST1040.wishCommittedBase = joinSpeechPartsV1040(ST1040.wishCommittedBase, ST1040.wishSessionFinal);
+      ST1040.wishSessionFinal = '';
+    }
+    const recToStop = ST1040.wishRecog;
+    ST1040.wishRecog = null;
+    if (recToStop) {
+      try { recToStop.onresult = null; recToStop.onerror = null; recToStop.onend = null; } catch (_eC) {}
+      try { recToStop.stop(); } catch (_e) {}
+    }
+    const btn = document.getElementById('smyk1040WishMicBtn') || document.getElementById('smyk1045WishMicBtn');
+    if (btn) btn.innerHTML = '🎤 Speak Issue';
+  };
+
+  function startWishSessionV1040() {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const ta = document.getElementById('wishTxtIn');
+    if (!SR || !ST1040.wishListening || ST1040.wishUserStopped || !ta || !ta.isConnected) {
+      window.stopWishVoiceDictationV1040();
+      return;
+    }
+    const rec = new SR();
+    rec.lang = 'en-IN';
+    rec.interimResults = true;
+    rec.continuous = true;
+    ST1040.wishRecog = rec;
+    ST1040.wishSessionFinal = '';
+    rec.onresult = function (ev) {
+      if (ST1040.wishRecog !== rec || !ST1040.wishListening || ST1040.wishUserStopped) return;
+      let sessionFinal = '';
+      let sessionInterim = '';
+      for (let i = 0; i < (ev.results || []).length; i++) {
+        const r = ev.results[i];
+        const piece = String((r && r[0] && r[0].transcript) || '').trim();
+        if (!piece) continue;
+        if (r.isFinal) sessionFinal = joinSpeechPartsV1040(sessionFinal, piece);
+        else sessionInterim = joinSpeechPartsV1040(sessionInterim, piece);
+      }
+      ST1040.wishSessionFinal = sessionFinal;
+      const combined = joinSpeechPartsV1040(ST1040.wishCommittedBase, sessionFinal, sessionInterim);
+      const liveTa = document.getElementById('wishTxtIn');
+      if (liveTa && combined) {
+        liveTa.value = combined;
+        liveTa.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+    };
+    rec.onerror = function (ev) {
+      if (ST1040.wishRecog !== rec) return;
+      const code = String((ev && ev.error) || '').toLowerCase();
+      if (code === 'not-allowed' || code === 'service-not-allowed' || code === 'audio-capture') {
+        window.stopWishVoiceDictationV1040();
+        return;
+      }
+      if (ST1040.wishSessionFinal) {
+        ST1040.wishCommittedBase = joinSpeechPartsV1040(ST1040.wishCommittedBase, ST1040.wishSessionFinal);
+        ST1040.wishSessionFinal = '';
+      }
+      ST1040.wishRecog = null;
+      if (ST1040.wishListening && !ST1040.wishUserStopped && !ST1040.wishRestartTimer) {
+        ST1040.wishRestartTimer = setTimeout(() => { ST1040.wishRestartTimer = null; startWishSessionV1040(); }, 150);
+      }
+    };
+    rec.onend = function () {
+      if (ST1040.wishRecog && ST1040.wishRecog !== rec) return;
+      if (ST1040.wishSessionFinal) {
+        ST1040.wishCommittedBase = joinSpeechPartsV1040(ST1040.wishCommittedBase, ST1040.wishSessionFinal);
+        ST1040.wishSessionFinal = '';
+      }
+      const liveTa = document.getElementById('wishTxtIn');
+      if (liveTa && ST1040.wishCommittedBase) {
+        liveTa.value = ST1040.wishCommittedBase;
+        liveTa.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      ST1040.wishRecog = null;
+      if (ST1040.wishListening && !ST1040.wishUserStopped && liveTa && liveTa.isConnected) {
+        if (!ST1040.wishRestartTimer) {
+          ST1040.wishRestartTimer = setTimeout(() => { ST1040.wishRestartTimer = null; startWishSessionV1040(); }, 150);
+        }
+        return;
+      }
+      window.stopWishVoiceDictationV1040();
+    };
+    try { rec.start(); } catch (_e) { window.stopWishVoiceDictationV1040(); }
+  }
+
   window.toggleWishVoiceDictationV1040 = function () {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    const btn = document.getElementById('smyk1040WishMicBtn');
+    const btn = document.getElementById('smyk1040WishMicBtn') || document.getElementById('smyk1045WishMicBtn');
     const ta = document.getElementById('wishTxtIn');
     if (!SR) {
       toast1040('Voice dictation requires Chrome/Edge microphone support. Please type or allow mic access.', 'warn');
       if (ta) ta.focus();
       return;
     }
-    if (ST1040.wishListening && ST1040.wishRecog) {
-      try { ST1040.wishRecog.stop(); } catch (_e) {}
-      ST1040.wishListening = false;
-      if (btn) btn.innerHTML = '🎙️ Speak Issue (Mic)';
+    if (ST1040.wishListening) {
+      window.stopWishVoiceDictationV1040();
       return;
     }
-    const rec = new SR();
-    rec.lang = 'en-IN';
-    rec.interimResults = false;
-    rec.continuous = false;
-    ST1040.wishRecog = rec;
+    ST1040.wishUserStopped = false;
     ST1040.wishListening = true;
-    if (btn) btn.innerHTML = '🔴 Listening... (Tap to Stop)';
-    rec.onresult = function (ev) {
-      const transcript = Array.from(ev.results || []).map(r => r[0] && r[0].transcript).filter(Boolean).join(' ');
-      if (ta && transcript) {
-        ta.value = (ta.value ? ta.value.trim() + ' ' : '') + transcript.trim();
-        ta.dispatchEvent(new Event('input', { bubbles: true }));
-      }
-    };
-    rec.onend = function () {
-      ST1040.wishListening = false;
-      if (btn) btn.innerHTML = '🎙️ Speak Issue (Mic)';
-    };
-    rec.onerror = function () {
-      ST1040.wishListening = false;
-      if (btn) btn.innerHTML = '🎙️ Speak Issue (Mic)';
-    };
-    try { rec.start(); } catch (_e) { ST1040.wishListening = false; }
+    ST1040.wishCommittedBase = String((ta && ta.value) || '').trim();
+    ST1040.wishSessionFinal = '';
+    if (btn) btn.innerHTML = '⏹ Stop Recording';
+    startWishSessionV1040();
   };
 
   // ==========================================================================

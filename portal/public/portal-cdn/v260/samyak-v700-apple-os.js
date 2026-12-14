@@ -1799,6 +1799,8 @@
     const pop = document.getElementById('smyk710MenuDrawer');
     if (pop) pop.remove();
     if (STATE.drawerMode === mode) {
+      if (window.stopIntegratedWishVoiceMicV1045) try { window.stopIntegratedWishVoiceMicV1045(); } catch (_eMic1) {}
+      if (window.stopWishVoiceDictationV1040) try { window.stopWishVoiceDictationV1040(); } catch (_eMic2) {}
       STATE.drawerMode = '';
       const ex = document.getElementById('smyk710SlideDrawer');
       if (ex) ex.remove();
@@ -1862,7 +1864,7 @@
               <option value="Normal" selected>💡 Helpful Feature / Idea</option>
             </select>
           </div>
-          <div id="smyk1045WishVoiceBar" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:7px 10px;margin-bottom:7px;border-radius:11px;background:#f0f9ff;border:1.5px solid #bae6fd;"><div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;"><button type="button" id="smyk1045WishMicBtn" onclick="if(window.toggleIntegratedWishVoiceMicV1045)window.toggleIntegratedWishVoiceMicV1045();else if(window.toggleWishVoiceDictationV1040)window.toggleWishVoiceDictationV1040();" style="padding:6px 12px;border-radius:999px;border:none;background:#0284c7;color:#fff;font-size:11.8px;font-weight:900;cursor:pointer;">🎙️ Speak Issue (Mic)</button><select id="smyk1045WishLangSel" onchange="if(window.setWishVoiceLangV1045)window.setWishVoiceLangV1045(this.value)" style="padding:4.5px 8px;border-radius:8px;border:1px solid #93c5fd;background:#fff;font-size:11.2px;font-weight:800;color:#0f172a;"><option value="hi-IN" selected>🇮🇳 Hindi / Hinglish Voice</option><option value="en-IN">🇮🇳 English (India) Voice</option></select></div><span id="smyk1045WishMicStatus" style="font-size:11px;font-weight:700;color:#0369a1;">Integrated Voice Issue Logger (Tap Mic &amp; Speak)</span></div>
+          <div id="smyk1045WishVoiceBar" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:7px 10px;margin-bottom:7px;border-radius:11px;background:#f0f9ff;border:1.5px solid #bae6fd;"><div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;"><button type="button" id="smyk1045WishMicBtn" onclick="if(window.toggleIntegratedWishVoiceMicV1045)window.toggleIntegratedWishVoiceMicV1045();else if(window.toggleWishVoiceDictationV1040)window.toggleWishVoiceDictationV1040();" style="padding:6px 12px;border-radius:999px;border:none;background:#0284c7;color:#fff;font-size:11.8px;font-weight:900;cursor:pointer;">🎤 Speak Issue</button></div><span id="smyk1045WishMicStatus" style="font-size:11px;font-weight:700;color:#0369a1;">Hinglish Voice Logger (Tap 🎤 Speak Issue)</span></div>
           <textarea id="wishTxtIn" rows="3" class="filter700-input" style="width:100%;margin-bottom:8px;" placeholder="Describe what happened or what feature you want (you can also press Ctrl+V anywhere here to paste a screenshot)..."></textarea>
 
           <div id="wishShotDropzone" style="border:1.5px dashed #94a3b8;border-radius:12px;padding:9px 11px;background:#ffffff;margin-bottom:8px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;"
@@ -1954,6 +1956,8 @@
 
   window.submitPortalWishV710 = async function () {
     if (STATE.__submittingWishV1020) return;
+    if (window.stopIntegratedWishVoiceMicV1045) try { window.stopIntegratedWishVoiceMicV1045(); } catch (_eMic1) {}
+    if (window.stopWishVoiceDictationV1040) try { window.stopWishVoiceDictationV1040(); } catch (_eMic2) {}
     const requestText = ((document.getElementById('wishTxtIn') || {}).value || '').trim();
     const module = ((document.getElementById('wishModIn') || {}).value || STATE.activeTab || 'GENERAL');
     const urgency = ((document.getElementById('wishUrgIn') || {}).value || 'Normal');
@@ -6820,7 +6824,7 @@ async function renderInfraStage(stage) {
       if (!SR || !VOICE_AI_STATE_V730.liveConnected || VOICE_AI_STATE_V730.speechRec) return;
       const rec = new SR();
       VOICE_AI_STATE_V730.speechRec = rec;
-      rec.lang = VOICE_AI_STATE_V730.lang === 'EN' ? 'en-IN' : 'hi-IN';
+      rec.lang = 'en-IN';
       rec.continuous = true;
       rec.interimResults = true;
       let fastEndpointTimer = null;
@@ -6851,7 +6855,11 @@ async function renderInfraStage(stage) {
       };
       rec.onend = function () {
         if (VOICE_AI_STATE_V730.liveConnected && VOICE_AI_STATE_V730.speechRec === rec) {
-          try { rec.start(); } catch (_eRe) {}
+          setTimeout(function () {
+            if (VOICE_AI_STATE_V730.liveConnected && VOICE_AI_STATE_V730.speechRec === rec) {
+              try { rec.start(); } catch (_eRe) {}
+            }
+          }, 150);
         }
       };
       try { rec.start(); } catch (_eSr) {}
@@ -7227,9 +7235,9 @@ async function renderInfraStage(stage) {
       if (SR) {
         const sr = new SR();
         SHADOW_LEARN_STATE_V740.sr = sr;
-        sr.lang = 'hi-IN';
+        sr.lang = 'en-IN';
         sr.continuous = true;
-        sr.interimResults = false;
+        sr.interimResults = true;
         sr.onresult = function (ev) {
           for (let i = ev.resultIndex; i < ev.results.length; i++) {
             if (ev.results[i].isFinal && ev.results[i][0]) {
@@ -7237,7 +7245,15 @@ async function renderInfraStage(stage) {
             }
           }
         };
-        sr.onend = function () { if (SHADOW_LEARN_STATE_V740.active) { try { sr.start(); } catch (_e) {} } };
+        sr.onend = function () {
+          if (SHADOW_LEARN_STATE_V740.active && SHADOW_LEARN_STATE_V740.sr === sr) {
+            setTimeout(function () {
+              if (SHADOW_LEARN_STATE_V740.active && SHADOW_LEARN_STATE_V740.sr === sr) {
+                try { sr.start(); } catch (_e) {}
+              }
+            }, 150);
+          }
+        };
         try { sr.start(); } catch (_e0) {}
       }
 

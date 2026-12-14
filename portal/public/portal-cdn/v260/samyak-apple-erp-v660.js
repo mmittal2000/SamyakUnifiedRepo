@@ -25,7 +25,7 @@
 
     leadsTab: 'VOICE_STUDIO', // VOICE_STUDIO | CALLBACKS | CAMPAIGNS
     voiceDept: 'COURSE_B2C',
-    voiceLang: 'hi-IN',
+    voiceLang: 'en-IN',
     voiceHandsFree: true,
     voiceListening: false,
     voiceSpeaking: false,
@@ -954,9 +954,10 @@
     }
     var rec = new SR();
     E660.voiceRec = rec;
-    rec.lang = E660.voiceLang || 'hi-IN';
+    E660.voiceUserStopped = false;
+    rec.lang = 'en-IN';
     rec.interimResults = true;
-    rec.continuous = false;
+    rec.continuous = true;
     rec.maxAlternatives = 1;
 
     rec.onstart = function () {
@@ -965,6 +966,7 @@
       renderVoiceOrbStateOnlyV660();
     };
     rec.onresult = function (ev) {
+      if (E660.voiceRec !== rec || E660.voiceUserStopped) return;
       var interim = '';
       var finalTxt = '';
       for (var i = ev.resultIndex; i < ev.results.length; i++) {
@@ -975,17 +977,33 @@
       E660.voiceInterim = interim;
       renderVoiceOrbStateOnlyV660();
       if (finalTxt && finalTxt.trim()) {
+        E660.voiceUserStopped = true;
         E660.voiceListening = false;
         E660.voiceInterim = '';
+        try { rec.stop(); } catch (_eF) {}
         window.sendLiveVoiceUtteranceV660(finalTxt.trim());
       }
     };
-    rec.onerror = function () {
-      E660.voiceListening = false;
-      E660.voiceInterim = '';
-      renderVoiceOrbStateOnlyV660();
+    rec.onerror = function (ev) {
+      if (E660.voiceRec !== rec) return;
+      var code = String((ev && ev.error) || '').toLowerCase();
+      if (code === 'not-allowed' || code === 'service-not-allowed' || code === 'audio-capture') {
+        E660.voiceUserStopped = true;
+        E660.voiceListening = false;
+        E660.voiceInterim = '';
+        renderVoiceOrbStateOnlyV660();
+        return;
+      }
+      if (E660.voiceListening && !E660.voiceUserStopped) {
+        setTimeout(function () { if (E660.voiceListening && !E660.voiceUserStopped) startLiveMicRecognitionV660(true); }, 150);
+      }
     };
     rec.onend = function () {
+      if (E660.voiceRec !== rec) return;
+      if (E660.voiceListening && !E660.voiceUserStopped) {
+        setTimeout(function () { if (E660.voiceListening && !E660.voiceUserStopped) startLiveMicRecognitionV660(true); }, 150);
+        return;
+      }
       E660.voiceListening = false;
       renderVoiceOrbStateOnlyV660();
     };
@@ -994,6 +1012,7 @@
 
   window.toggleLiveVoiceMicV660 = function () {
     if (E660.voiceListening && E660.voiceRec) {
+      E660.voiceUserStopped = true;
       E660.voiceHandsFree = false;
       try { E660.voiceRec.stop(); } catch (_e) {}
       E660.voiceListening = false;
@@ -1079,10 +1098,8 @@
               }).join('') +
             '</div>' +
             '<button type="button" id="smyk660VoiceOrbBtn" class="smyk660-voice-orb' + (E660.voiceListening ? ' listening' : (E660.voiceSpeaking ? ' speaking' : '')) + '" onclick="window.toggleLiveVoiceMicV660()" title="Click to Start/Stop Live Microphone">' + (E660.voiceListening ? '🛑' : (E660.voiceSpeaking ? '🔊' : '🎙️')) + '</button>' +
-            '<div id="smyk660VoiceLiveCaption" style="margin-top:16px;font-size:13.5px;font-weight:600;color:#e2e8f0;min-height:38px;">Tap the Orb to speak live via Microphone (' + esc(E660.voiceLang) + ')</div>' +
+            '<div id="smyk660VoiceLiveCaption" style="margin-top:16px;font-size:13.5px;font-weight:600;color:#e2e8f0;min-height:38px;">Tap the Orb to speak live in Hinglish via Microphone</div>' +
             '<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;justify-content:center;">' +
-              '<button type="button" class="smyk660-btn sm" style="background:' + (E660.voiceLang === 'hi-IN' ? '#38bdf8;color:#0f172a;border-color:#38bdf8;' : 'rgba(255,255,255,0.1);color:#fff;border-color:rgba(255,255,255,0.2);') + '" onclick="window.__setVoiceCfgV660(\'lang\',\'hi-IN\')">🇮🇳 Hindi / Hinglish</button>' +
-              '<button type="button" class="smyk660-btn sm" style="background:' + (E660.voiceLang === 'en-IN' ? '#38bdf8;color:#0f172a;border-color:#38bdf8;' : 'rgba(255,255,255,0.1);color:#fff;border-color:rgba(255,255,255,0.2);') + '" onclick="window.__setVoiceCfgV660(\'lang\',\'en-IN\')">🇬🇧 Indian English</button>' +
               '<button type="button" class="smyk660-btn sm" style="background:rgba(255,255,255,0.1);color:#fff;border-color:rgba(255,255,255,0.2);" onclick="window.__resetVoiceConvV660()">↺ Reset</button>' +
             '</div>' +
             '<div style="margin-top:14px;font-size:11.2px;color:#94a3b8;">Exotel Production Stream Ready: <code>wss://portal.samyakinfotech.com/ws/exotel-stream</code> ·Trained on 132K Meritto Vault (4.4x Fee + 6.7x Visit rules)</div>' +
@@ -1128,7 +1145,7 @@
   window.__setLeadsTabV660 = function (t) { E660.leadsTab = t; renderLeadsAndVoiceStudioV660(); };
   window.__setVoiceCfgV660 = function (k, v) {
     if (k === 'dept') E660.voiceDept = v;
-    if (k === 'lang') E660.voiceLang = v;
+    if (k === 'lang') E660.voiceLang = 'en-IN';
     renderLeadsAndVoiceStudioV660();
   };
   window.__resetVoiceConvV660 = function () {
