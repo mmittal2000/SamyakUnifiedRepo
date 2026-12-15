@@ -480,7 +480,9 @@ async function upsertCanonicalFeeReceiptV1218(pool, feeData, opts = {}) {
   if (!pool || typeof pool.query !== 'function') return { ok: false, error: 'DB unavailable' };
   const receiptNo = cleanStr(feeData.receiptNo || feeData.formId || feeData.receipt_no);
   if (!receiptNo) return { ok: false, error: 'receiptNo required' };
-  const eid = cleanStr(feeData.enrollmentId || feeData.enrolmentId || feeData.enrollment_id).toUpperCase() || `UNLINKED-${receiptNo}`;
+  // v12.1.42: hyphen-less / prefixed IDs resolve to the single matching canonical admission (no phantom stub students).
+  const rawEidV12142 = cleanStr(feeData.enrollmentId || feeData.enrolmentId || feeData.enrollment_id);
+  const eid = (rawEidV12142 ? (await studentLedgerV12119.resolveCanonicalEnrollmentIdV12142(pool, rawEidV12142)) || rawEidV12142.toUpperCase() : '') || `UNLINKED-${receiptNo}`;
   const br = normalizeBranchSpellingV1218(feeData.branch || feeData.branchLabel || 'RJ - Jaipur - Corporate Office');
   const own = truthHelperV1212.isCanonicalBrandOwnedBranchV1212(br) ? 'Brand Owned' : 'Franchise';
   const rType = /NEW|ADMISSION/i.test(cleanStr(feeData.receiptType || feeData.formType)) ? 'NEW' : 'DUE';
@@ -496,12 +498,34 @@ async function upsertCanonicalFeeReceiptV1218(pool, feeData, opts = {}) {
 
   const rawMob = cleanStr(feeData.mobile || payload.mobile || '').replace(/\D/g, '').slice(-10) || '0000000000';
   const mobHash = require('crypto').createHash('sha256').update(rawMob + ':' + eid).digest('hex');
+  // v12.1.42: never create (or credit) a stub admissions row for a hyphen-less / prefixed ID when a hyphenated
+  // canonical twin exists — independent of the resolver kill switch and of the resolver's cache/PG errors. The
+  // receipt below still lands in fee_receipts under the raw ID, so no money is lost; the twin merge stays a CMD job.
+  let skipStubAdmissionV12142 = false;
+  const eidDigitsV12142 = String(eid).replace(/-/g, '');
+  if (!/^\d{4}-\d{5}$/.test(eid) && /^\d{9}$/.test(eidDigitsV12142)) {
+    try {
+      const tw = await pool.query(
+        `SELECT 1 FROM admissions WHERE REPLACE(enrollment_id, '-', '') = $1 AND enrollment_id ~ '^[0-9]{4}-[0-9]{5}$' LIMIT 1`,
+        [eidDigitsV12142]
+      );
+      skipStubAdmissionV12142 = Boolean(tw && tw.rows && tw.rows.length);
+    } catch (_eTw) {
+      skipStubAdmissionV12142 = true; // fail closed for stub creation only
+    }
+    if (skipStubAdmissionV12142) {
+      console.warn(`[v12.1.42 STUB_ADMISSION_SKIPPED] receipt=${receiptNo} rawId has a hyphenated canonical twin; admissions untouched`);
+    }
+  }
   // Ensure enrollment_id exists in canonical admissions & atomically roll up total_paid (NEVER leave 0 on conflict!)
-  await pool.query(
+  if (!skipStubAdmissionV12142) await pool.query(
     `INSERT INTO admissions (enrollment_id, branch_code, ownership_group, student_name, mobile_raw, course_name, gross_booked_fee, discount_amount, total_paid, admission_date, journey_stage, status, source_tab, created_at, updated_at)
      VALUES ($1,$2,$3,$4,$5,$6,$7,0,$7,$8::date,'ADMITTED','ACTIVE','PORTAL_CANONICAL_V1218',NOW(),NOW())
      ON CONFLICT (enrollment_id) DO UPDATE SET
-       total_paid = GREATEST(COALESCE(admissions.total_paid, 0), EXCLUDED.total_paid),
+       -- v12.1.42: an existing student's total_paid is no longer raised to GREATEST(old, this one receipt) — that
+       -- absorbed receiptless admission payments exactly like the old rollup. The receipt lands in fee_receipts below;
+       -- the dedup-aware v12131 rollup (GREATEST / ADDITIVE / HOLD) credits admissions, the ledger view shows it at once.
+       total_paid = admissions.total_paid,
        last_payment_date = GREATEST(COALESCE(admissions.last_payment_date, $8::date), $8::date),
        updated_at = NOW()`,
     [eid, toBranchCodeV1218(br), own, cleanStr(feeData.studentName || 'Student'), rawMob, cleanStr(payload.course || 'Course'), amount, ymd]

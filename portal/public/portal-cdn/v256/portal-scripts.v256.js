@@ -37461,7 +37461,7 @@ html += '<div class="cmd182-card ' + (!ext.msg91Configured ? 'highlight-setup' :
 '</div>' +
 '<div class="cmd182-inputs">' +
 '<div><label style="font-size:10.5px;font-weight:800;">MSG91 AuthKey ' + (ext.hasMsg91Key ? '(' + esc182_(ext.msg91KeyMasked) + ')' : '') + '</label><input type="password" id="cmd182Msg91Key" placeholder="Paste MSG91 AuthKey"></div>' +
-'<div><label style="font-size:10.5px;font-weight:800;">MSG91 +91 WhatsApp Number</label><input type="text" id="cmd182Msg91Num" value="' + esc182_(ext.msg91SenderNumber || '') + '" placeholder="e.g. 917413873777"></div>' +
+'<div><label style="font-size:10.5px;font-weight:800;">MSG91 +91 WhatsApp Number</label><input type="text" id="cmd182Msg91Num" value="' + esc182_(ext.msg91SenderNumber || '') + '" placeholder="e.g. 91XXXXXXXXXX"></div>' +
 '<div><label style="font-size:10.5px;font-weight:800;">DLT Principal Entity ID</label><input type="text" id="cmd182DltPeId" value="' + esc182_(ext.dltEntityId || '') + '" placeholder="19-digit Jio/Airtel PE ID"></div>' +
 '<div><label style="font-size:10.5px;font-weight:800;">DLT Welcome / Due Template IDs</label><input type="text" id="cmd182DltWelc" value="' + esc182_(ext.dltWelcomeTpl || '') + '" placeholder="Welcome DLT Template ID"></div>' +
 '<div><label style="font-size:10.5px;font-weight:800;">DLT Due Fee Template ID</label><input type="text" id="cmd182DltDue" value="' + esc182_(ext.dltDueTpl || '') + '" placeholder="Due Fee DLT Template ID"></div>' +

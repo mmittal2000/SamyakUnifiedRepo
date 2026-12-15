@@ -720,8 +720,13 @@ function canUserAccessBrandOwnedRazorpayV871(user, creds) {
   return false;
 }
 
-function checkStudentFeeBrandOwnedLockV871(user, creds, branch, flowType) {
+function checkStudentFeeBrandOwnedLockV871(user, creds, branchIn, flowType) {
   if (flowType === 'PARTNER_ROYALTY') return { allowed: true };
+  // v12.1.42: branch codes ("RJ_JAIPUR_HATHOJ") resolve to the canonical label before the Brand-Owned + scope checks.
+  const v700Lbl = getV700EngineLazyV871();
+  const branch = (v700Lbl && typeof v700Lbl.resolveBrandOwnedBranchLabelV12142 === 'function')
+    ? v700Lbl.resolveBrandOwnedBranchLabelV12142(branchIn)
+    : branchIn;
   if (!canUserAccessBrandOwnedRazorpayV871(user, creds)) {
     return {
       allowed: false,

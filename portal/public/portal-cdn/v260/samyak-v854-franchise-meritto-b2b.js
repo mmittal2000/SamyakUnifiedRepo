@@ -2017,23 +2017,50 @@
     }
   };
 
-  window.smyk854StepLeadDrawer = function (leadId, delta) {
+  // v12.1.42 (TKT-2026-1031): Prev/Next works from every Franchise surface (CRM list, ONBOARDING_EXCEL_30, search / deep links).
+  // Navigation list = visible CRM page if the lead is in it, else the last snapshot, else a lightweight list fetch
+  // (no re-render). Re-entrancy guard + loading state so slow live-Meritto 360 loads never look like a dead button.
+  function navLeadIdsV12142() {
     const items = (ST854.lastData && Array.isArray(ST854.lastData.items)) ? ST854.lastData.items : [];
-    if (!items.length) {
-      notify854('No leads loaded in list to step through.', true);
-      return;
-    }
-    const idx = items.findIndex(x => x && x.leadId === leadId);
-    const cur = idx >= 0 ? idx : 0;
-    const step = Number(delta || 0) >= 0 ? 1 : -1;
-    const nextIdx = cur + step;
-    if (nextIdx < 0 || nextIdx >= items.length) {
-      notify854(step < 0 ? 'Already at the first lead on this page.' : 'Already at the last lead on this page.', false);
-      return;
-    }
-    const targetLead = items[nextIdx];
-    if (targetLead && targetLead.leadId && typeof window.smyk854OpenLead360 === 'function') {
-      window.smyk854OpenLead360(targetLead.leadId);
+    return items.map(x => x && x.leadId != null ? String(x.leadId) : '').filter(Boolean);
+  }
+  async function ensureNavListV12142(leadId) {
+    const lid = String(leadId || '');
+    const fromPage = navLeadIdsV12142();
+    if (fromPage.length && fromPage.includes(lid)) { ST854.navLeadIdsV12142 = fromPage; return fromPage; }
+    const snap = Array.isArray(ST854.navLeadIdsV12142) ? ST854.navLeadIdsV12142 : [];
+    if (snap.length && snap.includes(lid)) return snap;
+    const r = await apiGet854('/api/v854/franchise-leads', { bucket: ST854.bucket || 'ALL_ACTIVE', page: 1, pageSize: 200 });
+    const ids = (r && r.ok && Array.isArray(r.items)) ? r.items.map(x => x && x.leadId != null ? String(x.leadId) : '').filter(Boolean) : [];
+    if (ids.length) ST854.navLeadIdsV12142 = ids;
+    return ids.length ? ids : (fromPage.length ? fromPage : snap);
+  }
+  window.smyk854StepLeadDrawer = async function (leadId, delta) {
+    if (ST854.stepBusyV12142) return;
+    ST854.stepBusyV12142 = true;
+    const btns = Array.from(document.querySelectorAll('button[onclick*="smyk854StepLeadDrawer"]'));
+    btns.forEach(b => { b.disabled = true; b.style.opacity = '0.6'; });
+    try {
+      const ids = await ensureNavListV12142(leadId);
+      if (!ids.length) {
+        notify854('No leads loaded in list to step through.', true);
+        return;
+      }
+      const lid = String(leadId || '');
+      const idx = ids.indexOf(lid);
+      const step = Number(delta || 0) >= 0 ? 1 : -1;
+      const nextIdx = idx < 0 ? (step > 0 ? 0 : ids.length - 1) : idx + step;
+      if (nextIdx < 0 || nextIdx >= ids.length) {
+        notify854(step < 0 ? 'Already at the first lead in this list.' : 'Already at the last lead in this list.', false);
+        return;
+      }
+      notify854(`⏳ Opening lead ${nextIdx + 1} of ${ids.length}...`);
+      if (typeof window.smyk854OpenLead360 === 'function') {
+        await window.smyk854OpenLead360(ids[nextIdx]);
+      }
+    } finally {
+      ST854.stepBusyV12142 = false;
+      Array.from(document.querySelectorAll('button[onclick*="smyk854StepLeadDrawer"]')).forEach(b => { b.disabled = false; b.style.opacity = ''; });
     }
   };
 

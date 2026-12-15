@@ -138,6 +138,7 @@ const samyakV12133P0 = require('./samyak_v12133_p0_emergency_engine');
 const samyakV12135Night = require('./samyak_v12135_night_build_master_engine');
 const samyakV12136TruthLock = require('./samyak_v12136_global_truth_lock_engine');
 const samyakV12137ZeroHold = require('./samyak_v12137_zero_hold_form_lock_engine');
+const samyakV12142DupExpense = require('./samyak_v12142_duplicate_expense_guard_engine');
 const samyakV12137Platform = require('./samyak_v12137_platform_engine');
 const samyakV12138PostAuthLock = require('./samyak_v12138_post_auth_lock_middleware');
 const samyakV12138Bolna = require('./samyak_v12138_bolna_franchise_engine');
@@ -278,6 +279,7 @@ app.use(express.json({ limit: '45mb', verify: (req, _res, buf) => { if (buf && b
 app.use(samyakV12138PostAuthLock.createPostAuthIdentityLockMiddlewareV12138());
 app.use(samyakV12133P0.createPdfAutoSanitizeMiddlewareV12133());
 app.use(samyakV12137ZeroHold.createZeroHoldSubmitGuardMiddlewareV12137(() => pool));
+app.use(samyakV12142DupExpense.createDuplicateExpenseGuardMiddlewareV12142(() => pool)); // v12.1.42 TKT-2026-1033
 samyakV12137ZeroHold.registerV12137ZeroHoldRoutes(app, { getPool: () => pool });
 samyakV12137Platform.mountV12137PlatformRoutes(app, { getPool: () => pool, samyakV700, samyakV693: razorpayAutoFeeV693 });
 app.use(samyakV1160Ledger.createFinancialNoStoreMiddlewareV1160());

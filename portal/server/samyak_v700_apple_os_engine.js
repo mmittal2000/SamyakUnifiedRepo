@@ -1008,16 +1008,62 @@ const STRICT_NON_BO_PARTNER_JV_SET_V871 = new Set([
   ...MAMTA_BRANCH_BENCHMARKS_V700.map(x => cleanLow(x.branch))
 ]);
 
-function isBrandOwnedBranchV871(branchName) {
+// v12.1.42: Razorpay 1-Click UPI QR / WhatsApp Link gate falsely blocked Brand-Owned centres passed as a branch
+// CODE ("RJ_JAIPUR_HATHOJ" — admissions.branch_code / fee_receipts.branch_code) and Brand-Owned (Self-Own) centres
+// outside the v871 list (e.g. "RJ - Dausa - Lalsot Road"). Codes are resolved to the canonical label via an
+// alphanumeric-compact key, and eligibility also consults the canonical Brand-Owned SSOT
+// (samyak_v1212_brand_owned_truth_helper.isCanonicalBrandOwnedBranchV1212). Arpita / Mamta JV and the helper's explicit
+// Franchise list stay blocked first.
+let brandOwnedTruthHelperV12142 = null;
+function getBrandOwnedTruthHelperV12142() {
+  if (brandOwnedTruthHelperV12142 === null) {
+    try { brandOwnedTruthHelperV12142 = require('./samyak_v1212_brand_owned_truth_helper'); } catch (_e) { brandOwnedTruthHelperV12142 = false; }
+  }
+  return brandOwnedTruthHelperV12142 || null;
+}
+function compactBranchKeyV12142(v) { return cleanLow(v).replace(/[^a-z0-9]/g, ''); }
+let BO_LABEL_BY_COMPACT_V12142 = null;
+let NON_BO_COMPACT_SET_V12142 = null;
+function buildBrandOwnedCompactMapsV12142() {
+  if (BO_LABEL_BY_COMPACT_V12142) return;
+  const labels = new Map();
+  const nonBo = new Set();
+  const h = getBrandOwnedTruthHelperV12142();
+  const add = (lbl) => { const c = compactBranchKeyV12142(lbl); if (c && !labels.has(c)) labels.set(c, cleanStr(lbl)); };
+  ACTIVE_BRAND_OWNED_HUBS_V871.forEach(add);
+  (BRAND_OWNED_XFER_BRANCHES_V835 || []).forEach(add);
+  if (h) {
+    (h.CANONICAL_DEC26_BRAND_OWNED_HUBS_V1212 || []).forEach(x => add(x.branch));
+    Array.from(h.EXTRA_BRAND_OWNED_HQ_AND_XFER_SET_V1212 || []).forEach(add);
+    Array.from(h.EXPLICIT_NON_BO_FRANCHISE_SET_V1212 || []).forEach(x => nonBo.add(compactBranchKeyV12142(x)));
+  }
+  STRICT_NON_BO_PARTNER_JV_SET_V871.forEach(x => nonBo.add(compactBranchKeyV12142(x)));
+  BO_LABEL_BY_COMPACT_V12142 = labels;
+  NON_BO_COMPACT_SET_V12142 = nonBo;
+}
+// "RJ_JAIPUR_HATHOJ" / "rj-jaipur-hathoj" → "RJ - Jaipur - Hathoj" when it compacts to a known Brand-Owned label.
+function resolveBrandOwnedBranchLabelV12142(branchName) {
   const raw = cleanStr(branchName);
+  if (!raw || / - /.test(raw)) return raw;
+  buildBrandOwnedCompactMapsV12142();
+  return BO_LABEL_BY_COMPACT_V12142.get(compactBranchKeyV12142(raw)) || raw;
+}
+
+function isBrandOwnedBranchV871(branchName) {
+  const raw = resolveBrandOwnedBranchLabelV12142(branchName);
   if (!raw) return false;
   const low = cleanLow(raw);
+  buildBrandOwnedCompactMapsV12142();
+  if (NON_BO_COMPACT_SET_V12142.has(compactBranchKeyV12142(raw))) return false;
   if (STRICT_NON_BO_PARTNER_JV_SET_V871.has(low)) return false;
   if (ALL_BRAND_OWNED_WITH_XFER_SET_V871.has(low)) return true;
   if (low === 'rj - jaipur - corporate office' || low.startsWith('rj - jaipur - corporate office (')) return true;
   const stripped = low.replace(/\s*\([^)]*\)\s*$/g, '').trim();
   if (STRICT_NON_BO_PARTNER_JV_SET_V871.has(stripped)) return false;
-  return ALL_BRAND_OWNED_WITH_XFER_SET_V871.has(stripped);
+  if (NON_BO_COMPACT_SET_V12142.has(compactBranchKeyV12142(stripped))) return false;
+  if (ALL_BRAND_OWNED_WITH_XFER_SET_V871.has(stripped)) return true;
+  const h = getBrandOwnedTruthHelperV12142();
+  return Boolean(h && typeof h.isCanonicalBrandOwnedBranchV1212 === 'function' && h.isCanonicalBrandOwnedBranchV1212(raw));
 }
 
 function isRazorpayEligibleBranchV880(branchName) {
@@ -1648,7 +1694,14 @@ async function queryStudentsDirectoryV700(pool, viewer, params = {}) {
       const rawGrossExpr = safePgNumericExprV733(cTot);
       const discExpr = safePgNumericExprV733(cDisc);
       const totExpr = `GREATEST(0, (${rawGrossExpr}) - (${discExpr}))`;
-      const paidExpr = safePgNumericExprV733(cPaid);
+      const admPaidExpr = safePgNumericExprV733(cPaid);
+      // v12.1.42 (TKT-2026-1027): Active cohort reads paid from the canonical ledger (v_canonical_student_fee_ledger.canonical_fees_paid)
+      // so totals, Fully-Paid / Dues filters and Paid sort use the same number the row overlay shows. Falls back to admissions.total_paid
+      // only when no ledger row exists. Kill switch: SAMYAK_V12142_LEDGER_PAID=0.
+      const ledgerPaidV12142 = activeCohortPgV12140 && String(process.env.SAMYAK_V12142_LEDGER_PAID || '1') !== '0';
+      const paidExpr = ledgerPaidV12142
+        ? `COALESCE((SELECT l12142.canonical_fees_paid FROM v_canonical_student_fee_ledger l12142 WHERE l12142.enrollment_id = CAST(admissions."${cId}" AS TEXT) LIMIT 1), ${admPaidExpr})`
+        : admPaidExpr;
       const balExpr = `GREATEST(0, (${totExpr}) - (${paidExpr}))`;
 
       const normSqlBrAlnum = `REGEXP_REPLACE(LOWER(COALESCE(${brExpr}, '')), '[^a-z0-9]+', '', 'g')`;
@@ -4087,6 +4140,14 @@ function mountV700Routes(app, getPool) {
       allBranchesDetailed: (viewer.isEffectiveCmd || viewer.isSubAdmin || viewer.isAfrozOrDm || viewer.isFranchiseTeam || viewer.canViewAllBranches)
         ? allBranchesDetailed
         : allBranchesDetailed.filter(x => branchMatchesAllowedV733(x.branch, viewer.allowedBranches)),
+      // v12.1.42 (TKT-2026-1028): Student Transfer destination list only (does NOT widen data-viewing scope).
+      // All-branch viewers: every live branch. Brand-Owned branch staff: all live Brand-Owned hubs + own/X-FER branches.
+      // Partners / Franchise / JV staff: own allowed branches only (Brand-Owned vs JV vs Franchise firewall preserved).
+      transferDestinationBranchesV12142: (viewer.isEffectiveCmd || viewer.isSubAdmin || viewer.canViewAllBranches)
+        ? allBrUnion
+        : (viewer.isPartner || viewer.isFranchiseTeam || !(viewer.allowedBranches || []).some(b => boSet.has(b)))
+          ? Array.from(new Set([...(viewer.allowedBranches || []), ...(viewer.xferBranches || [])])).filter(b => Boolean(b) && !samyakV890.isClosedBranchV890(b))
+          : Array.from(new Set([...boSet, ...(viewer.allowedBranches || []), ...(viewer.xferBranches || [])])).filter(b => Boolean(b) && !samyakV890.isClosedBranchV890(b)).sort(),
       adminBranchCounts: {
         total: allBranchesDetailed.length,
         brandOwned: allBranchesDetailed.filter(x => x.isBrandOwned).length,
@@ -5647,6 +5708,7 @@ module.exports = {
   PROTECTED_HEALED_STUDENT_FEES_V850,
   ACTIVE_BRAND_OWNED_HUBS_V871,
   isBrandOwnedBranchV871,
+  resolveBrandOwnedBranchLabelV12142,
   isRazorpayEligibleBranchV880,
   canViewerUseBrandOwnedRazorpayV871,
   BRAND_OWNED_XFER_BRANCHES_V835,

@@ -2374,6 +2374,8 @@ async function runScheduledSheetsOutboxSweepV800(pool, { maxBatch = 4, allowUpst
     for (const item of candidates) {
       const isDeptUpdate = (item.sourceType === 'DEPT_DESK_UPDATE' && (item.gasFnName === 'updateStudentRecord' || item.gasFnName === 'batchUpdateStudentRecords')) || ['submitAccountsSheetRowCorrectionV275', 'syncPortalLeadToCrmSheetV294', 'syncPortalCertReqToSheetV294', 'syncPortalAuxFormToSheetV297'].includes(item.gasFnName);
       const isSyntheticSheetOrDisplayCardV943 = /^(HISAB-|EXP-2026-|ADM-|CR-|TRF-|LOAN-|PORTAL-NEW-|SMYK-CERT-|(NEW|DUE|EXP)-\d+(-S\d+|-26\d{2}-\d+)?$|DUE-17\d+)/i.test(cleanStr(item.formId)) || cleanStr(item.formType).toUpperCase().includes('HISAB') || Boolean(item.normalizedPayload && item.normalizedPayload.fromSheetTruth);
+      // v12.1.42: legacy v12119 rows queued with the nonexistent GAS fn are Cloud-SQL-canonical (PG SSOT; NEW/DUE rows write the Sheet).
+      if (item.gasFnName === 'syncCanonicalStudentFeeToAdmissions2026V12119') item.gasFnName = 'CLOUD_SQL_CANONICAL_LEDGER';
       if (isSyntheticSheetOrDisplayCardV943 || item.gasFnName === 'CLOUD_SQL_CANONICAL_LEDGER' || item.gasFnName === 'ALREADY_IN_HISAB_KITAB_SHEET' || item.gasFnName === 'ALREADY_IN_FEES_SHEET' || (!isDeptUpdate && Number(item.amountRs || 0) <= 0)) {
         processed++;
         await markItemSynced(item, 'Canonical Ledger Synced');

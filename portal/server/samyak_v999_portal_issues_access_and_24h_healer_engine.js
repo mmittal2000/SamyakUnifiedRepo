@@ -455,7 +455,8 @@ async function runPgBootHealerV999(pool, deps) {
       const emL = cleanLow(lr.email);
       if (!emL || (PERMANENT_REPLACED_OR_PURGED_EMAILS_V999.has(emL) && PERMANENT_REPLACED_OR_PURGED_EMAILS_V999.get(emL) !== emL)) continue;
       const brArrL = Array.isArray(lr.allowed_branches_json) ? lr.allowed_branches_json : [];
-      const modArrL = Array.isArray(lr.allowed_modules_json) && lr.allowed_modules_json.length
+      // v12.1.42 (WISH-130411): an admin-locked [] is an explicit clear — keep it; role defaults only when no list was stored.
+      const modArrL = Array.isArray(lr.allowed_modules_json)
         ? lr.allowed_modules_json
         : (v970Mod && typeof v970Mod.defaultModulesForRoleV970 === 'function' ? v970Mod.defaultModulesForRoleV970(lr.role, emL) : []);
       const safeBranchesL = (franchisePartnerScopedList.includes(emL) && brArrL.length < 50) ? [] : brArrL;

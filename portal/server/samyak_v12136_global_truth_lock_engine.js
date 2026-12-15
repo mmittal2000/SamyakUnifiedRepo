@@ -473,32 +473,86 @@ function parseCloudRunRevisionSeqV12136(revName) {
   return m ? (parseInt(m[1], 10) || 0) : 0;
 }
 
+// v12.1.42: live-traffic marker for worker-lease leadership. A request counts as LIVE when it does not arrive via a
+// Cloud Run revision tag URL (`<tag>---<service>...run.app`, used by --no-traffic previews / warm-ups) and not via a
+// local probe host. Preview revisions therefore never take the worker lease before the traffic cutover.
+const LIVE_TRAFFIC_V12142 = { lastLiveMs: 0, lastTagMs: 0 };
+const WORKER_LEASE_STALE_SEC_V12142 = Math.max(60, Number(process.env.SAMYAK_WORKER_LEASE_STALE_SEC || 600) || 600);
+const LIVE_TRAFFIC_WINDOW_MS_V12142 = 15 * 60 * 1000;
+
+function noteRequestTrafficV12142(req) {
+  try {
+    const host = cleanStr((req && req.headers && (req.headers['x-forwarded-host'] || req.headers.host)) || '').toLowerCase();
+    if (!host) return;
+    if (host.includes('---')) { LIVE_TRAFFIC_V12142.lastTagMs = Date.now(); return; }
+    if (/^(localhost|127\.0\.0\.1|\[?::1\]?|0\.0\.0\.0|169\.254\.|10\.|192\.168\.)/.test(host)) return;
+    LIVE_TRAFFIC_V12142.lastLiveMs = Date.now();
+  } catch (_e) {}
+}
+
+function hasRecentLiveTrafficV12142() {
+  return LIVE_TRAFFIC_V12142.lastLiveMs > 0 && (Date.now() - LIVE_TRAFFIC_V12142.lastLiveMs) <= LIVE_TRAFFIC_WINDOW_MS_V12142;
+}
+
 /**
- * Ensures ONLY containers of the newest deployed Cloud Run revision run
- * background outbox/sheet sync workers — warm `v1057-fallback` revisions stay
- * ready for <10s HTTP rollback WITHOUT fighting live PG/Sheets with stale code!
+ * Ensures ONLY containers of the live (traffic-serving) Cloud Run revision run background outbox/sheet sync
+ * workers — warm `v1057-fallback` revisions stay ready for <10s HTTP rollback WITHOUT fighting live PG/Sheets
+ * with stale code, and v12.1.42: `--no-traffic` preview revisions can no longer hijack the lease.
+ *
+ * SAMYAK_WORKER_LEASE_MODE:
+ *   traffic (default) — claim/refresh the lease only after serving live traffic (the holder stays leader through
+ *                       quiet hours without refreshing); a higher live revision wins, and a
+ *                       lower live revision may take over once the holder's heartbeat is older than
+ *                       SAMYAK_WORKER_LEASE_STALE_SEC (default 600 s) — so traffic rollbacks regain workers.
+ *   legacy            — pre-v12.1.42 behaviour (newest deployed revision always wins via GREATEST).
+ *   force             — this revision always claims the lease (manual break-glass).
  */
 async function isActiveRevisionWorkerLeaderV12136(pool) {
   const myRevSeq = parseCloudRunRevisionSeqV12136();
   if (myRevSeq <= 0) return true; // Local dev / non-Cloud-Run
   if (!pool || typeof pool.query !== 'function') return true;
+  const mode = cleanStr(process.env.SAMYAK_WORKER_LEASE_MODE || 'traffic').toLowerCase();
+  const revLabel = cleanStr(process.env.K_REVISION || `rev-${myRevSeq}`);
   try {
     await ensureGlobalEpochTablesV12136(pool);
-    const r = await pool.query(
-      `INSERT INTO samyak_global_mutation_epoch (domain, epoch, last_event, updated_by, updated_at)
-       VALUES ('ACTIVE_REVISION_SEQ', $1, $2, 'worker-lease', NOW())
-       ON CONFLICT (domain) DO UPDATE
-         SET epoch = GREATEST(samyak_global_mutation_epoch.epoch, EXCLUDED.epoch),
-             last_event = CASE WHEN EXCLUDED.epoch >= samyak_global_mutation_epoch.epoch THEN EXCLUDED.last_event ELSE samyak_global_mutation_epoch.last_event END,
-             updated_at = CASE WHEN EXCLUDED.epoch >= samyak_global_mutation_epoch.epoch THEN NOW() ELSE samyak_global_mutation_epoch.updated_at END
-       RETURNING epoch`,
-      [myRevSeq, cleanStr(process.env.K_REVISION || `rev-${myRevSeq}`)]
-    );
-    const activeSeq = Number((r.rows && r.rows[0] && r.rows[0].epoch) || myRevSeq);
+    if (mode === 'legacy') {
+      const r = await pool.query(
+        `INSERT INTO samyak_global_mutation_epoch (domain, epoch, last_event, updated_by, updated_at)
+         VALUES ('ACTIVE_REVISION_SEQ', $1, $2, 'worker-lease', NOW())
+         ON CONFLICT (domain) DO UPDATE
+           SET epoch = GREATEST(samyak_global_mutation_epoch.epoch, EXCLUDED.epoch),
+               last_event = CASE WHEN EXCLUDED.epoch >= samyak_global_mutation_epoch.epoch THEN EXCLUDED.last_event ELSE samyak_global_mutation_epoch.last_event END,
+               updated_at = CASE WHEN EXCLUDED.epoch >= samyak_global_mutation_epoch.epoch THEN NOW() ELSE samyak_global_mutation_epoch.updated_at END
+         RETURNING epoch`,
+        [myRevSeq, revLabel]
+      );
+      const activeSeq = Number((r.rows && r.rows[0] && r.rows[0].epoch) || myRevSeq);
+      STATE_V12136.localDomainEpochs.set('ACTIVE_REVISION_SEQ', activeSeq);
+      return myRevSeq >= activeSeq;
+    }
+
+    const canClaim = mode === 'force' || hasRecentLiveTrafficV12142();
+    if (canClaim) {
+      await pool.query(
+        `INSERT INTO samyak_global_mutation_epoch (domain, epoch, last_event, updated_by, updated_at)
+         VALUES ('ACTIVE_REVISION_SEQ', $1, $2, 'worker-lease-v12142', NOW())
+         ON CONFLICT (domain) DO UPDATE
+           SET epoch = EXCLUDED.epoch, last_event = EXCLUDED.last_event, updated_by = EXCLUDED.updated_by, updated_at = NOW()
+         WHERE $3::boolean
+            OR EXCLUDED.epoch >= samyak_global_mutation_epoch.epoch
+            OR samyak_global_mutation_epoch.updated_at < NOW() - ($4::int * INTERVAL '1 second')`,
+        [myRevSeq, revLabel, mode === 'force', WORKER_LEASE_STALE_SEC_V12142]
+      );
+    }
+    const cur = await pool.query(`SELECT epoch FROM samyak_global_mutation_epoch WHERE domain = 'ACTIVE_REVISION_SEQ' LIMIT 1`);
+    const activeSeq = Number((cur.rows && cur.rows[0] && cur.rows[0].epoch) || 0);
     STATE_V12136.localDomainEpochs.set('ACTIVE_REVISION_SEQ', activeSeq);
-    return myRevSeq >= activeSeq;
+    // The lease holder keeps leading even without traffic (Night Curfew hours); only traffic-backed calls refresh
+    // its heartbeat, so after a traffic rollback the live revision takes over once the holder's heartbeat is stale.
+    // Followers (no live traffic yet, e.g. --no-traffic preview) never lead, even with a higher revision number.
+    return activeSeq === myRevSeq;
   } catch (_e) {
-    return true;
+    return mode === 'force' || hasRecentLiveTrafficV12142();
   }
 }
 
@@ -512,6 +566,7 @@ async function isActiveRevisionWorkerLeaderV12136(pool) {
 function createGlobalTruthEpochMiddlewareV12136(getPoolFn) {
   const getPool = typeof getPoolFn === 'function' ? getPoolFn : () => null;
   return async function samyakGlobalTruthEpochMiddlewareV12136(req, res, next) {
+    noteRequestTrafficV12142(req); // v12.1.42 worker-lease live-traffic marker
     const p = cleanStr(req.path || '');
     if (!p.startsWith('/api/')) return next();
     const method = cleanStr(req.method || 'GET').toUpperCase();
@@ -649,6 +704,9 @@ module.exports = {
   ensureGlobalEpochTablesV12136,
   parseCloudRunRevisionSeqV12136,
   isActiveRevisionWorkerLeaderV12136,
+  noteRequestTrafficV12142,
+  hasRecentLiveTrafficV12142,
+  _LIVE_TRAFFIC_V12142: LIVE_TRAFFIC_V12142,
   bumpGlobalMutationEpochV12136,
   syncGlobalMutationEpochV12136,
   createGlobalTruthEpochMiddlewareV12136,

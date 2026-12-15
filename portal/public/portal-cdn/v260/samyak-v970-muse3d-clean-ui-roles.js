@@ -639,6 +639,10 @@
       { code: 'Sub-Admin', label: 'Sub-Admin' },
       { code: 'Franchise Team', label: 'Franchise Team' },
       { code: 'Hiring Team', label: 'Hiring Team' },
+      // v12.1.42 (TKT-2026-1034): fallback list now carries every server canonical role (CANONICAL_14_ROLES_V760)
+      { code: 'IVR-Leads', label: 'New Leads / IVR Counseling Team' },
+      { code: 'Due', label: 'HQ Due Recovery Desk' },
+      { code: 'Exams-Desk', label: 'Certificates & Govt/Brand Exams Desk' },
       { code: 'Accounts', label: 'Accounts' },
       { code: 'Audit', label: 'Audit' },
       { code: 'Operations', label: 'Operations & Inventory' },

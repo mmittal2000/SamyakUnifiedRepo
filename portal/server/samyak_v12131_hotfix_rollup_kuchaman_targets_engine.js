@@ -248,8 +248,27 @@ async function reconcileDec2026PaidFeeRollupV12131(pool, actorEmail = 'system_v1
 
     // Step 2 (FAST SET-BASED SQL, <200ms): Reconcile EVERY student in admissions where
     // verified receipts_sum_dedup > admissions.total_paid and return exact repaired rows!
+    // v12.1.42: GREATEST(prev_paid, receipts_sum) silently absorbed a receiptless admission payment (2610-21697:
+    // ₹1,000 admission paid without a fee_receipts row + ₹2,500 DUE whose write-through missed → ₹2,500, not ₹3,500).
+    // Per student the receipt groups (same dedup key as v_canonical_student_fee_ledger: kind + IST date + amount) are
+    // split into BACKED (NEW-type, or a non-rollup payment_audit_log credit with receipt_ref = receipt_no) and UNBACKED.
+    //   receiptless_base = prev_paid − backed_sum
+    //   · base <= 0  → GREATEST (prev fully explained by receipts — unchanged behaviour)
+    //   · base > 0, every unbacked receipt dated >= SAMYAK_V12142_ROLLUP_UNCREDITED_SINCE (write-through outage window)
+    //     and base + receipts_sum <= net fee → ADDITIVE: new_paid = base + receipts_sum (absolute + idempotent)
+    //   · otherwise → HOLD: admissions untouched, one ROLLUP_HELD_RECEIPTLESS_BASE_V12142 audit row (never silent).
+    // SAMYAK_V12142_ROLLUP_RECEIPTLESS_MODE = safe (default) | hold (never additive) | legacy (pre-v12.1.42 GREATEST).
+    const rollupModeV12142 = (() => {
+      const m = String(process.env.SAMYAK_V12142_ROLLUP_RECEIPTLESS_MODE || 'safe').trim().toLowerCase();
+      return ['safe', 'hold', 'legacy'].includes(m) ? m : 'safe';
+    })();
+    const uncreditedSinceV12142 = /^\d{4}-\d{2}-\d{2}$/.test(String(process.env.SAMYAK_V12142_ROLLUP_UNCREDITED_SINCE || ''))
+      ? String(process.env.SAMYAK_V12142_ROLLUP_UNCREDITED_SINCE)
+      : '2026-12-14';
+    report.rollupModeV12142 = rollupModeV12142;
+    report.heldStudents = [];
     const updRes = await pool.query(`
-      WITH targets AS (
+      WITH base AS (
         SELECT
           l.enrollment_id,
           l.norm_enrollment_id,
@@ -257,12 +276,66 @@ async function reconcileDec2026PaidFeeRollupV12131(pool, actorEmail = 'system_v1
           l.branch_name,
           l.canonical_total_fee,
           ROUND(GREATEST(0, COALESCE(a.total_paid, 0)))::BIGINT AS prev_paid,
-          l.receipts_sum_dedup AS new_paid,
+          l.receipts_sum_dedup::BIGINT AS rcpt_sum,
           SUBSTRING(COALESCE(l.latest_receipt_date, ''), 1, 10) AS latest_receipt_ymd
         FROM v_canonical_student_fee_ledger l
         JOIN admissions a ON a.enrollment_id = l.enrollment_id
         WHERE l.receipts_sum_dedup > ROUND(GREATEST(0, COALESCE(a.total_paid, 0)))::BIGINT
           AND UPPER(COALESCE(a.status, 'ACTIVE')) NOT IN ('CANCELLED', 'VOID', 'DROPPED')
+      ),
+      grp AS (
+        SELECT b.enrollment_id, g.ymd, g.amt, g.backed
+        FROM base b
+        CROSS JOIN LATERAL (
+          SELECT r.kind, r.ymd, r.amt, BOOL_OR(r.kind = 'NEW' OR r.credited) AS backed
+          FROM (
+            SELECT
+              CASE WHEN f.receipt_no ~* '^(NEW[-_]|ADM-|SH104[67]-NEW-)' OR UPPER(COALESCE(f.receipt_type, '')) IN ('NEW', 'NEW_ADMISSION', 'ADMISSION') THEN 'NEW' ELSE 'DUE' END AS kind,
+              COALESCE(NULLIF(SUBSTRING(COALESCE(f.submitted_date_ist, ''), 1, 10), ''), TO_CHAR(f.receipt_date, 'YYYY-MM-DD'), '') AS ymd,
+              ROUND(GREATEST(0, COALESCE(f.amount, 0)))::BIGINT AS amt,
+              EXISTS (
+                SELECT 1 FROM payment_audit_log x
+                 WHERE x.enrollment_id = b.enrollment_id
+                   AND UPPER(TRIM(COALESCE(x.receipt_ref, ''))) = UPPER(TRIM(f.receipt_no))
+                   AND COALESCE(x.delta_paid, 0) > 0
+                   AND x.action_type NOT LIKE 'RECONCILE_PAID_ROLLUP%'
+              ) AS credited
+            FROM fee_receipts f
+            WHERE f.enrollment_id = b.enrollment_id
+              AND COALESCE(f.amount, 0) > 0
+              AND COALESCE(f.receipt_no, '') !~* '^(FEE-|SH1046-|SH1047-|PGADM-)'
+              AND COALESCE(f.payload_json->>'voided', 'false') <> 'true'
+              AND COALESCE(f.payload_json->>'isVoided', 'false') <> 'true'
+              AND COALESCE(UPPER(f.audit_status), '') NOT IN ('VOID', 'VOIDED', 'VOID_DUPLICATE', 'VOID_DUPLICATE_RETRY', 'QUARANTINED_DUPLICATE', 'DUPLICATE', 'CANCELLED', 'REJECTED')
+          ) r
+          GROUP BY r.kind, r.ymd, r.amt
+        ) g
+      ),
+      cls AS (
+        SELECT
+          b.*,
+          COALESCE((SELECT SUM(g.amt) FROM grp g WHERE g.enrollment_id = b.enrollment_id AND g.backed), 0)::BIGINT AS backed_sum,
+          (SELECT MIN(NULLIF(g.ymd, '')) FROM grp g WHERE g.enrollment_id = b.enrollment_id AND NOT g.backed) AS unbacked_min_ymd
+        FROM base b
+      ),
+      decided AS (
+        SELECT
+          c.*,
+          GREATEST(0, c.prev_paid - c.backed_sum)::BIGINT AS receiptless_base,
+          CASE
+            WHEN $1 = 'legacy' OR c.prev_paid <= c.backed_sum THEN 'GREATEST'
+            WHEN $1 = 'safe'
+              AND COALESCE(c.unbacked_min_ymd, '') >= $2
+              AND (c.prev_paid - c.backed_sum) + c.rcpt_sum <= c.canonical_total_fee THEN 'ADDITIVE'
+            ELSE 'HOLD'
+          END AS rollup_mode
+        FROM cls c
+      ),
+      planned AS (
+        SELECT
+          d.*,
+          (CASE WHEN d.rollup_mode = 'ADDITIVE' THEN d.receiptless_base + d.rcpt_sum ELSE d.rcpt_sum END)::BIGINT AS new_paid
+        FROM decided d
       ),
       did_upd AS (
         UPDATE admissions a
@@ -273,14 +346,24 @@ async function reconcileDec2026PaidFeeRollupV12131(pool, actorEmail = 'system_v1
                  CASE WHEN t.latest_receipt_ymd ~ '^\\d{4}-\\d{2}-\\d{2}$' THEN t.latest_receipt_ymd::date ELSE NULL END
                ),
                updated_at = NOW()
-          FROM targets t
+          FROM planned t
          WHERE a.enrollment_id = t.enrollment_id
+           AND t.rollup_mode <> 'HOLD'
         RETURNING t.enrollment_id, t.norm_enrollment_id, t.student_name, t.branch_name,
                   t.canonical_total_fee, t.prev_paid, t.new_paid,
-                  GREATEST(0, t.canonical_total_fee - t.new_paid) AS new_due
+                  GREATEST(0, t.canonical_total_fee - t.new_paid) AS new_due,
+                  t.rollup_mode, t.receiptless_base, t.rcpt_sum
       )
-      SELECT * FROM did_upd ORDER BY enrollment_id DESC
-    `).catch((e) => {
+      SELECT * FROM did_upd
+      UNION ALL
+      SELECT p.enrollment_id, p.norm_enrollment_id, p.student_name, p.branch_name,
+             p.canonical_total_fee, p.prev_paid, p.prev_paid AS new_paid,
+             GREATEST(0, p.canonical_total_fee - p.prev_paid) AS new_due,
+             p.rollup_mode, p.receiptless_base, p.rcpt_sum
+        FROM planned p
+       WHERE p.rollup_mode = 'HOLD'
+      ORDER BY 1 DESC
+    `, [rollupModeV12142, uncreditedSinceV12142]).catch((e) => {
       report.updateErr = e && e.message;
       return { rows: [] };
     });
@@ -291,6 +374,30 @@ async function reconcileDec2026PaidFeeRollupV12131(pool, actorEmail = 'system_v1
       const prevPaid = Number(r.prev_paid || 0);
       const newPaid = Number(r.new_paid || 0);
       const newBal = Number(r.new_due || 0);
+      const modeV12142 = String(r.rollup_mode || 'GREATEST');
+      const baseV12142 = Number(r.receiptless_base || 0);
+      const rcptSumV12142 = Number(r.rcpt_sum || 0);
+      if (modeV12142 === 'HOLD') {
+        // v12.1.42: never silently overwrite a receiptless base — flag once per (student, paid, receipts) state.
+        const holdReason = `v12.1.42 ROLLUP HOLD: receipts ₹${rcptSumV12142} > admissions.total_paid ₹${prevPaid}; receiptless base ₹${baseV12142} — Accounts review (no auto-overwrite)`;
+        const ins = await pool.query(
+          `INSERT INTO payment_audit_log (
+             enrollment_id, norm_enrollment_id, action_type, source_surface,
+             prev_total_fee, prev_fees_paid, prev_balance_due,
+             new_total_fee, new_fees_paid, new_balance_due,
+             delta_paid, actor_email, reason, created_at
+           )
+           SELECT $1,$2,'ROLLUP_HELD_RECEIPTLESS_BASE_V12142','V12142_ROLLUP_GUARD',$3,$4,$5,$3,$4,$5,0,$6,$7,NOW()
+            WHERE NOT EXISTS (
+              SELECT 1 FROM payment_audit_log
+               WHERE enrollment_id = $1 AND action_type = 'ROLLUP_HELD_RECEIPTLESS_BASE_V12142' AND reason = $7
+            )`,
+          [r.enrollment_id, r.norm_enrollment_id, totalFee, prevPaid, Math.max(0, totalFee - prevPaid), actorEmail, holdReason]
+        ).catch((eHold) => { console.warn('[v12.1.42 ROLLUP_HOLD_AUDIT_FAILED]', r.enrollment_id, eHold && eHold.message); return null; });
+        if (ins && ins.rowCount) console.warn(`[v12.1.42 ROLLUP_HELD_RECEIPTLESS_BASE] ${r.enrollment_id} paid=${prevPaid} receipts=${rcptSumV12142} base=${baseV12142}`);
+        report.heldStudents.push({ enrollmentId: r.enrollment_id, branch: r.branch_name, paidRs: prevPaid, receiptsSumRs: rcptSumV12142, receiptlessBaseRs: baseV12142 });
+        continue;
+      }
 
       if (v700 && v700.ACTIVE_TRUTH_BY_ID_V734) {
         const hit = v700.ACTIVE_TRUTH_BY_ID_V734.get(cleanLow(r.enrollment_id));
@@ -308,7 +415,9 @@ async function reconcileDec2026PaidFeeRollupV12131(pool, actorEmail = 'system_v1
           r.enrollment_id, r.norm_enrollment_id,
           totalFee, prevPaid, Math.max(0, totalFee - prevPaid),
           newPaid, newBal, actorEmail,
-          `v12.1.31 P0 rollup repair: verified ₹${newPaid} > admissions.total_paid ₹${prevPaid}`,
+          modeV12142 === 'ADDITIVE'
+            ? `v12.1.42 rollup ADDITIVE: receiptless base ₹${baseV12142} + verified receipts ₹${rcptSumV12142} = ₹${newPaid} (was ₹${prevPaid})`
+            : `v12.1.31 P0 rollup repair: verified ₹${newPaid} > admissions.total_paid ₹${prevPaid}`,
           newPaid - prevPaid
         ]
       ).catch((eAud) => {
@@ -324,6 +433,8 @@ async function reconcileDec2026PaidFeeRollupV12131(pool, actorEmail = 'system_v1
         totalFeeRs: totalFee,
         prevPaidRs: prevPaid,
         newPaidRs: newPaid,
+        rollupMode: modeV12142,
+        receiptlessBaseRs: baseV12142,
         newDueRs: newBal
       });
     }
@@ -869,7 +980,11 @@ function mountSamyakV12131HotfixRoutes(app, deps = {}) {
       ? (b.allowedModules || b.modules).map(cleanStr).filter(Boolean)
       : [];
     let allowedModules = explicitModules;
-    if (allowedModules.length === 0) {
+    // v12.1.42 (WISH-130411): an explicitly saved empty list (allowedModules: []) CLEARS modules everywhere.
+    // Role defaults only apply when the client did not send a module list at all.
+    const explicitClearModulesV12142 = (Array.isArray(b.allowedModules) && b.allowedModules.length === 0)
+      || (b.allowedModules === undefined && Array.isArray(b.modules) && b.modules.length === 0);
+    if (allowedModules.length === 0 && !explicitClearModulesV12142) {
       try {
         const v970Mod = require('./samyak_v970_unified_master_engine');
         if (v970Mod && typeof v970Mod.defaultModulesForRoleV970 === 'function') {
@@ -909,7 +1024,7 @@ function mountSamyakV12131HotfixRoutes(app, deps = {}) {
           email: targetEmail,
           staffName,
           role,
-          allowedModules: allowedModules.length ? allowedModules : (prev.allowedModules || []),
+          allowedModules: (allowedModules.length || explicitClearModulesV12142) ? allowedModules : (prev.allowedModules || []),
           customBranches: rawBranches,
           allowedBranches: rawBranches,
           canViewAllBranches,
@@ -963,14 +1078,14 @@ function mountSamyakV12131HotfixRoutes(app, deps = {}) {
            ON CONFLICT (email) DO UPDATE SET
              staff_name = EXCLUDED.staff_name,
              role = EXCLUDED.role,
-             allowed_modules_json = CASE WHEN jsonb_array_length(EXCLUDED.allowed_modules_json) > 0 THEN EXCLUDED.allowed_modules_json ELSE portal_user_role_module_branch_v970.allowed_modules_json END,
+             allowed_modules_json = CASE WHEN jsonb_array_length(EXCLUDED.allowed_modules_json) > 0 OR $9::boolean THEN EXCLUDED.allowed_modules_json ELSE portal_user_role_module_branch_v970.allowed_modules_json END,
              custom_branches_json = EXCLUDED.custom_branches_json,
              allowed_branches_json = EXCLUDED.allowed_branches_json,
              can_view_all_branches = EXCLUDED.can_view_all_branches,
              active = EXCLUDED.active,
              updated_by = EXCLUDED.updated_by,
              updated_at = NOW()`,
-          [targetEmail, staffName, role, JSON.stringify(allowedModules), JSON.stringify(rawBranches), canViewAllBranches, active, v.email]
+          [targetEmail, staffName, role, JSON.stringify(allowedModules), JSON.stringify(rawBranches), canViewAllBranches, active, v.email, explicitClearModulesV12142]
         ).catch(() => {});
         savedPg = true;
 

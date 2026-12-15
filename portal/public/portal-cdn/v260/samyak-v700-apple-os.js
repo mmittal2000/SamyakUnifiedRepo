@@ -11011,7 +11011,9 @@ async function renderInfraStage(stage) {
     }
     if (fld.type === 'branch') {
       const isAllBranchPick = fld.key === 'targetBranch' || fld.key === 'paidFromBranch' || fld.key === 'expenseForBranch' || activeDef.id === 'STAFF_ONBOARDING';
-      const branchOpts = isAllBranchPick ? ((bs && bs.allBranchesList && bs.allBranchesList.length) ? bs.allBranchesList : branches) : branches;
+      // v12.1.42 (TKT-2026-1028): Student Transfer target uses the scoped transfer-destination list (not the viewer's own data scope).
+      const xferDestV12142 = (fld.key === 'targetBranch' && bs && Array.isArray(bs.transferDestinationBranchesV12142) && bs.transferDestinationBranchesV12142.length) ? bs.transferDestinationBranchesV12142 : null;
+      const branchOpts = xferDestV12142 || (isAllBranchPick ? ((bs && bs.allBranchesList && bs.allBranchesList.length) ? bs.allBranchesList : branches) : branches);
       const forceBlankOnb = (activeDef.id === 'STAFF_ONBOARDING' && (fld.key === 'branch' || fld.noAutoDefault)) || Boolean(fld.optionalCrossBranch);
       const selectedBr = forceBlankOnb ? '' : defaultBranch;
       return `${secHdr}
@@ -11797,7 +11799,12 @@ async function renderInfraStage(stage) {
       const idempotencyKey = `IDEM-${formId}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
       payload.idempotencyKey = idempotencyKey;
 
-      const r = await apiPost('/api/v735/forms/submit', { formType: formId, idempotencyKey, payload }, 'SUBMIT_FORM_' + formId);
+      let r = await apiPost('/api/v735/forms/submit', { formType: formId, idempotencyKey, payload }, 'SUBMIT_FORM_' + formId);
+      // v12.1.42 (TKT-2026-1033): server blocked a same-day duplicate expense -> explicit confirmation before resubmitting.
+      if (r && !r.ok && r.code === 'DUPLICATE_EXPENSE_V12142' && Array.isArray(r.existingFormIds) && r.existingFormIds.length
+          && window.confirm(`${r.error}\n\nPress OK only if this is a genuinely separate expense.`)) {
+        r = await apiPost('/api/v735/forms/submit', { formType: formId, idempotencyKey: idempotencyKey + '-CONFIRMED', confirmDuplicateExpenseV12142: true, payload }, 'SUBMIT_FORM_' + formId);
+      }
 
       if (!r || !r.ok) {
         const errMsg = (r && r.error) || 'Please check the entered details and try again.';
@@ -15237,8 +15244,11 @@ async function renderInfraStage(stage) {
     const subBtn = document.getElementById('smyk790SmartSubmitBtn');
     const origBtnHtml = subBtn ? subBtn.innerHTML : '';
     if (subBtn) { subBtn.disabled = true; subBtn.textContent = 'Submitting...'; }
+    // v12.1.42 (TKT-2026-1033): `r` hoisted out of try{} (v12.1.38 wrapper made the success toast throw a ReferenceError,
+    // so the list never refreshed and staff re-submitted). Server 409 DUPLICATE_EXPENSE_V12142 -> explicit confirm -> resubmit.
+    let r = null;
     try {
-      const r = await post790('/api/v79/branch-cash/submit-smart', {
+      const body790 = {
         branch: br,
         settlementMode: mode,
         methodOrCategory: methodOrCat,
@@ -15251,7 +15261,12 @@ async function renderInfraStage(stage) {
         tickedFormIds: isTickMode ? calc.tickedIds : [],
         billOrSlipDataUrl: att ? att.dataUrl : '',
         enforceUiAttachments: true
-      });
+      };
+      r = await post790('/api/v79/branch-cash/submit-smart', body790);
+      if (r && !r.ok && r.code === 'DUPLICATE_EXPENSE_V12142' && Array.isArray(r.existingFormIds) && r.existingFormIds.length
+          && window.confirm(`${r.error}\n\nPress OK only if this is a genuinely separate expense.`)) {
+        r = await post790('/api/v79/branch-cash/submit-smart', Object.assign({}, body790, { confirmDuplicateExpenseV12142: true }));
+      }
       if (!r || !r.ok) return setFb((r && r.error) || 'Submission failed — check required fields and proof photo.', true);
       if (S.v760 && S.v760.attachments) delete S.v760.attachments.cashSettleSlipDataUrl;
       S.v790.noteCounts = {};

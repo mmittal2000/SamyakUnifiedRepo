@@ -1069,9 +1069,13 @@
     ['smyk751Field_toBranch', 'smyk751Field_targetBranch', 'smyk751Field_newBranch'].forEach(id => {
       const el = document.getElementById(id);
       if (el && el.tagName === 'SELECT' && el.options.length <= 2) {
-        const det = (S.bootstrap && S.bootstrap.allBranchesDetailed) || [];
+        // v12.1.42 (TKT-2026-1028): prefer the scoped transfer-destination list; fall back to allBranchesDetailed.
+        const xferDest = (S.bootstrap && Array.isArray(S.bootstrap.transferDestinationBranchesV12142)) ? S.bootstrap.transferDestinationBranchesV12142 : [];
+        const det = xferDest.length ? xferDest.map(b => ({ branch: b })) : ((S.bootstrap && S.bootstrap.allBranchesDetailed) || []);
+        const have = new Set(Array.from(el.options || []).map(o => o.value));
         det.forEach(b => {
-          if (b && b.branch) {
+          if (b && b.branch && !have.has(b.branch)) {
+            have.add(b.branch);
             const opt = document.createElement('option');
             opt.value = b.branch;
             opt.textContent = b.branch;

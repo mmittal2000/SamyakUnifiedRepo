@@ -46,6 +46,39 @@ function normalizeEnrollmentIdV12119(raw) {
     .toUpperCase();
 }
 
+// v12.1.42: hyphen-insensitive canonical enrolment-ID resolution (stops phantom stub students such as
+// "260722563" next to the real "2607-22563", or ": 2610-21114" / "ID: 2608-22201" prefixed twins).
+// Rewrites ONLY when exactly one canonical-shaped (YYMM-NNNNN) admissions row matches the digits; otherwise the
+// normalized input is returned unchanged (never invents an ID). Kill switch: SAMYAK_V12142_EID_RESOLVE=0.
+const CANON_EID_RE_V12142 = /^\d{4}-\d{5}$/;
+const EID_RESOLVE_CACHE_V12142 = new Map();
+async function resolveCanonicalEnrollmentIdV12142(poolOrClient, raw) {
+  const norm = normalizeEnrollmentIdV12119(raw).replace(/^[^0-9A-Z]+/, '');
+  if (!norm || CANON_EID_RE_V12142.test(norm)) return norm;
+  if (String(process.env.SAMYAK_V12142_EID_RESOLVE || '1') === '0') return norm;
+  const digits = norm.replace(/-/g, '');
+  if (!/^\d{9}$/.test(digits)) return norm;
+  const hit = EID_RESOLVE_CACHE_V12142.get(digits);
+  if (hit) return hit;
+  if (!poolOrClient || typeof poolOrClient.query !== 'function') return norm;
+  try {
+    const r = await poolOrClient.query(
+      `SELECT enrollment_id FROM admissions
+        WHERE REPLACE(enrollment_id, '-', '') = $1 AND enrollment_id ~ '^[0-9]{4}-[0-9]{5}$'
+        LIMIT 2`,
+      [digits]
+    );
+    const rows = (r && r.rows) || [];
+    if (rows.length === 1) {
+      const canon = cleanStr(rows[0].enrollment_id).toUpperCase();
+      if (EID_RESOLVE_CACHE_V12142.size > 5000) EID_RESOLVE_CACHE_V12142.clear();
+      EID_RESOLVE_CACHE_V12142.set(digits, canon);
+      return canon;
+    }
+  } catch (_e) {}
+  return norm;
+}
+
 function sqlNormEnrollmentExprV12119(colExpr = 'enrollment_id') {
   return `UPPER(BTRIM(REGEXP_REPLACE(REGEXP_REPLACE(COALESCE(${colExpr}, ''), '^ID\\s*[:\\-]?\\s*', '', 'i'), '\\s+', '', 'g')))`;
 }
@@ -409,7 +442,7 @@ function inferAdmissionsSheetTabV12119(courseName, existingTab) {
  *   6. Invalidates in-memory student/hot caches so all 4 screens immediately return identical ₹ values.
  */
 async function reconcileAndWriteThroughStudentFeeV12119(pool, opts = {}) {
-  const normId = normalizeEnrollmentIdV12119(opts.enrolmentId || opts.enrollmentId);
+  const normId = await resolveCanonicalEnrollmentIdV12142(pool, opts.enrolmentId || opts.enrollmentId);
   if (!normId) {
     return { ok: false, error: 'Missing enrollmentId for canonical student fee reconciliation.' };
   }
@@ -695,12 +728,15 @@ async function reconcileAndWriteThroughStudentFeeV12119(pool, opts = {}) {
       syncedAtIso: new Date().toISOString()
     };
     try {
+      // v12.1.42: PG is the fee SSOT and the form's own NEW/DUE outbox row already writes the Sheet. The GAS function
+      // `syncCanonicalStudentFeeToAdmissions2026V12119` never existed in @352 (frozen), so this audit row is recorded as
+      // CLOUD_SQL_CANONICAL_LEDGER / SYNCED instead of retrying a nonexistent RPC.
       await client.query(
         `INSERT INTO samyak_sheets_sync_outbox_v800
            (sync_id, source_type, form_id, form_type, enrolment_id, student_or_title,
             branch, amount_rs, target_workbook, target_tab, gas_fn_name,
             normalized_payload_json, sync_status, attempts, last_error, idempotency_key, created_at, updated_at)
-         VALUES ($1,'CANONICAL_FEE_LEDGER',$2,$3,$4,$5,$6,$7,'Admissions-2026',$8,'syncCanonicalStudentFeeToAdmissions2026V12119',$9::jsonb,'QUEUED',0,'',$10,NOW(),NOW())
+         VALUES ($1,'CANONICAL_FEE_LEDGER',$2,$3,$4,$5,$6,$7,'Admissions-2026',$8,'CLOUD_SQL_CANONICAL_LEDGER',$9::jsonb,'SYNCED',0,'',$10,NOW(),NOW())
          ON CONFLICT (sync_id) DO NOTHING`,
         [
           outboxSyncId,
@@ -1134,6 +1170,7 @@ function mountV12119CanonicalStudentFeeLedgerRoutes(app, deps = {}) {
 }
 
 module.exports = {
+  resolveCanonicalEnrollmentIdV12142,
   normalizeEnrollmentIdV12119,
   sqlNormEnrollmentExprV12119,
   CANONICAL_STUDENT_FEE_LEDGER_VIEW_SQL_V12119,
