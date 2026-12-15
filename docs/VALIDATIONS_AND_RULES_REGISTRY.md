@@ -459,7 +459,7 @@
 | **No value logging** | engine `wrap`, worker | Route / worker error | SQLSTATE code only | None |
 | **Gate 165** | `portal/tests/test_v12147_gate165_partner_hiring_suite.js` | All of the above (194 checks, offline) | Build fails on regression | None |
 
-## 24. v12.1.48 Post-Admission 4-Desk Intelligence · Student Satisfaction Pulse · Hub Expenses Matrix · Forms #4–#9 & Certificate Intake (Gate 166, queued on `release/v12.1.48`; preview tag `v12148`; migration `v12148/001` awaits CMD COMMIT)
+## 24. v12.1.48 Post-Admission 4-Desk Intelligence · Student Satisfaction Pulse · Hub Expenses Matrix · Forms #4–#9 & Certificate Intake (Gate 166, live on 00703-pid; migration `v12148/001` applied 16-Dec-2026; merged `616336e`)
 
 | Rule / Lock | Exact Source (`file`, symbol) | Trigger Condition | HTTP / UI Code | Bypass / Override Policy |
 |---|---|---|---|---|
