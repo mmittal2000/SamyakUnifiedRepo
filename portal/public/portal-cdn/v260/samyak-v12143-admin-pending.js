@@ -135,12 +135,177 @@
   };
 
   // ---------------------------------------------------------------------------
-  // Students table: keep the Ask Kanha stage off the ACTIONS column and pager.
+  // Gate 158: Monika & Priyanka Zero-Salary Onboarding Approval Console
+  //   Live PG samyak_staff_onboarding_v710 via GET /api/v12143/onboarding/queue?scope=all
+  //   (server-scoped: Priyanka = Partner rows only; salary / CTC / sheet-match keys stripped server-side).
+  //   Monika → HR → Onboarding tab (inline). Priyanka → My Actions → modal.
+  //   No salary column, no "Salary Sheet: YES/NO" text — by construction.
+  // ---------------------------------------------------------------------------
+  const ONB_CONSOLE_EMAILS_V12143 = { 'monikasain223@gmail.com': 'MONIKA', 'pkg70431@gmail.com': 'PRIYANKA' };
+  const ONB = { filter: 'PENDING', q: '', data: null, at: 0, host: null };
+  const BANNER_V12143 = {
+    SUB_ADMIN_ALL: 'Sub-Admin Onboarding Queue — Monika (Brand-Owned Gate 1 Portal Access + Partner Approve/Override · Zero Salary View)',
+    PARTNER_L1: 'Partner Onboarding Queue — Priyanka (Partner L1 Approve · Partner rows only · Zero Salary View)'
+  };
+
+  function consoleViewerKeyV12143() {
+    const v = (S().bootstrap && S().bootstrap.viewer) || {};
+    if (v.isEffectiveCmd) return '';
+    return ONB_CONSOLE_EMAILS_V12143[String(v.email || '').trim().toLowerCase()] || '';
+  }
+  window.isOnboardingConsoleViewerV12143 = function () { return consoleViewerKeyV12143() !== ''; };
+
+  const onbIsApproved = (x) => x.nextGate === 'DONE' || /APPROVED/i.test(String(x.approvalStatus || ''));
+  const onbIsRejected = (x) => x.nextGate === 'REJECTED' || /REJECT/i.test(String(x.approvalStatus || ''));
+  const onbIsPending = (x) => !onbIsApproved(x) && !onbIsRejected(x);
+  function onbDate(v) {
+    if (!v) return '';
+    try { if (typeof window.smykDdMmmYyyyV12143 === 'function') return window.smykDdMmmYyyyV12143(v); } catch (_e) {}
+    return String(v).slice(0, 10);
+  }
+
+  function filterOnbRowsV12143(items, filter, q) {
+    const qq = String(q || '').trim().toLowerCase();
+    return (items || []).filter((x) => {
+      if (filter === 'PENDING' && !onbIsPending(x)) return false;
+      if (filter === 'APPROVED' && !onbIsApproved(x)) return false;
+      if (!qq) return true;
+      return [x.onboardingId, x.fullName, x.email, x.homeBranch, x.role, x.mobile].some((f) => String(f || '').toLowerCase().includes(qq));
+    });
+  }
+
+  function onbActionsHtmlV12143(x, scope) {
+    if (!onbIsPending(x)) return '';
+    const gates = Array.isArray(x.actionableGates) ? x.actionableGates : [];
+    const id = esc(x.onboardingId);
+    const btn = (gate, label, cls) => `<button type="button" class="btn700 ${cls}" data-smyk12143-onb-act="${gate}" style="padding:3px 9px;font-size:11.5px;" onclick="window.actOnbConsoleV12143('${id}','${gate}','APPROVE')">${label}</button>`;
+    const rej = (gate) => `<button type="button" class="btn700 btn700-soft" style="padding:3px 9px;font-size:11.5px;color:#b91c1c;" onclick="window.actOnbConsoleV12143('${id}','${gate}','REJECT')">✖ Reject</button>`;
+    if (x.branchClass === 'BRAND_OWNED') {
+      if (x.nextGate === 'GATE1' && gates.includes('GATE1')) return btn('GATE1', '✅ Gate 1 Approve (Portal Access)', 'btn700-emerald') + rej('GATE1');
+      if (x.nextGate === 'GATE2') return '<span style="font-size:11px;color:#475569;font-weight:700;">⏳ Gate 1 done — awaiting HR Gate 2 (Rakesh)</span>';
+      return '';
+    }
+    let out = '';
+    if (gates.includes('L1')) out += btn('L1', scope === 'PARTNER_L1' ? '✅ Partner L1 Approve' : '✅ Approve (Partner)', 'btn700-emerald');
+    if (gates.includes('OVERRIDE')) out += btn('OVERRIDE', '⚡ Override Approve', 'btn700-blue');
+    if (gates.includes('L1')) out += rej('L1');
+    else if (gates.includes('OVERRIDE')) out += rej('OVERRIDE');
+    return out;
+  }
+
+  function onbConsoleHtmlV12143(d) {
+    const items = (d && d.items) || [];
+    const scope = (d && d.viewerScope) || '';
+    const rows = filterOnbRowsV12143(items, ONB.filter, ONB.q);
+    const cnt = { ALL: items.length, PENDING: items.filter(onbIsPending).length, APPROVED: items.filter(onbIsApproved).length };
+    const pill = (id, lbl) => `<button type="button" class="btn700 ${ONB.filter === id ? 'btn700-blue' : 'btn700-soft'}" data-smyk12143-onb-pill="${id}" style="padding:5px 11px;font-size:11.5px;" onclick="window.setOnbConsoleFilterV12143('filter','${id}')">${lbl} (${cnt[id]})</button>`;
+    const clsPill = (c) => `<span style="font-size:10.5px;padding:1px 6px;border-radius:6px;font-weight:800;background:${c === 'BRAND_OWNED' ? '#ecfdf5' : c === 'ARPITA_JV' ? '#faf5ff' : '#eff6ff'};color:${c === 'BRAND_OWNED' ? '#047857' : c === 'ARPITA_JV' ? '#7e22ce' : '#1d4ed8'};">${c === 'BRAND_OWNED' ? 'Brand-Owned' : c === 'ARPITA_JV' ? 'Arpita JV' : 'Partner'}</span>`;
+    const trail = (g) => ['GATE1', 'GATE2', 'L1', 'OVERRIDE'].filter((k) => g && g[k]).map((k) => `<div style="font-size:10.5px;color:${g[k].decision === 'APPROVE' ? '#047857' : '#b91c1c'};">${k} ${esc(g[k].decision)} · ${esc(String(g[k].by || '').split('@')[0])}</div>`).join('');
+    return `<div data-smyk12143-onb-console="1" class="smyk12143-onb-console">
+      <div class="card700" style="margin-bottom:12px;padding:12px 15px;">
+        <div data-smyk12143-onb-banner="1" style="font-size:14px;font-weight:900;color:#0f172a;">🪪 ${esc(BANNER_V12143[scope] || 'Staff Onboarding Queue · Zero Salary View')}</div>
+        <div style="font-size:12px;color:#475569;margin-top:3px;">Live PostgreSQL <code>samyak_staff_onboarding_v710</code> · Salary, CTC &amp; payroll sheet checks are hidden for this role (server-side).</div>
+      </div>
+      <div class="card700">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">${pill('ALL', 'All Submitted Forms')}${pill('PENDING', '⏳ Pending Verification')}${pill('APPROVED', '✅ Approved')}</div>
+          <div style="display:flex;gap:6px;align-items:center;">
+            <input class="filter700-input" id="smyk12143OnbSearch" style="min-width:240px;" placeholder="🔍 Search name, email, branch, ID..." value="${esc(ONB.q)}" oninput="window.setOnbConsoleFilterV12143('q', this.value)" />
+            <button type="button" class="btn700 btn700-soft" onclick="window.reloadOnbConsoleV12143(true)">↻</button>
+          </div>
+        </div>
+        <div class="tbl700-wrap smyk12143-onb-wrap" style="max-height:580px;overflow:auto;">
+          <table class="tbl700">
+            <thead><tr><th>Form ID &amp; Date</th><th>Submitted Employee Details</th><th>Branch, Role &amp; Shift</th><th>Network &amp; Gates</th><th class="smyk12143-onb-status-col">Status &amp; Approval</th></tr></thead>
+            <tbody>
+              ${rows.length ? rows.map((x) => `<tr data-smyk12143-onb-row="${esc(x.onboardingId)}" style="${onbIsPending(x) ? 'background:#eff6ff;' : ''}">
+                <td><code>${esc(x.onboardingId)}</code><div style="font-size:11px;color:#64748b;">${esc(onbDate(x.submittedAt))}</div></td>
+                <td><strong>${esc(x.fullName)}</strong><div style="font-size:11px;color:#475569;">${esc(x.email)}${x.mobile ? ' · ••••' + esc(String(x.mobile).replace(/\D/g, '').slice(-4)) : ''}</div></td>
+                <td><strong>${esc(x.homeBranch)}</strong><div style="font-size:11px;color:#059669;font-weight:700;">${esc(x.role)}${x.employmentType ? ' · ' + esc(x.employmentType) : ''}${x.weeklyOff ? ' · Off: ' + esc(x.weeklyOff) : ''}</div></td>
+                <td>${clsPill(x.branchClass)}${trail(x.gates)}</td>
+                <td class="smyk12143-onb-status-col"><span class="sev710-pill ${onbIsApproved(x) ? 'sev710-ok' : onbIsRejected(x) ? 'sev710-bad' : 'sev710-warn'}">${esc(x.approvalStatus || x.nextGate)}</span>
+                  <div style="margin-top:5px;display:flex;gap:4px;flex-wrap:wrap;align-items:center;">${onbActionsHtmlV12143(x, scope)}</div></td>
+              </tr>`).join('') : `<tr><td colspan="5" style="text-align:center;padding:22px;color:#64748b;font-weight:700;">No onboarding forms match this filter.</td></tr>`}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>`;
+  }
+
+  async function fetchOnbConsoleV12143(force) {
+    if (!force && ONB.data && Date.now() - ONB.at < 30000) return ONB.data;
+    const r = await fetch('/api/v12143/onboarding/queue?scope=all', { credentials: 'same-origin', cache: 'no-store' }).catch(() => null);
+    const d = r ? await r.json().catch(() => ({ ok: false })) : { ok: false, error: 'Network error' };
+    if (d && d.ok) { ONB.data = d; ONB.at = Date.now(); }
+    return d;
+  }
+
+  function paintOnbConsoleV12143() {
+    if (!ONB.host || !document.body.contains(ONB.host)) return;
+    const d = ONB.data;
+    if (!d || !d.ok) {
+      ONB.host.innerHTML = `<div class="card700"><h3>Onboarding Console</h3><p>${esc((d && d.error) || 'Onboarding queue is not available for your role.')}</p></div>`;
+      return;
+    }
+    const hadFocus = document.activeElement && document.activeElement.id === 'smyk12143OnbSearch';
+    ONB.host.innerHTML = onbConsoleHtmlV12143(d);
+    if (hadFocus) { const i = document.getElementById('smyk12143OnbSearch'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }
+  }
+
+  window.renderOnboardingConsoleV12143 = async function (host) {
+    if (!host) return false;
+    ONB.host = host;
+    host.innerHTML = '<div class="card700" style="padding:14px;">⏳ Loading live onboarding forms…</div>';
+    await fetchOnbConsoleV12143(false);
+    paintOnbConsoleV12143();
+    return true;
+  };
+
+  window.reloadOnbConsoleV12143 = async function (force) {
+    await fetchOnbConsoleV12143(Boolean(force));
+    paintOnbConsoleV12143();
+  };
+
+  window.setOnbConsoleFilterV12143 = function (key, val) {
+    ONB[key] = val;
+    paintOnbConsoleV12143();
+  };
+
+  window.openOnboardingConsoleV12143 = function () {
+    let m = document.getElementById('smyk12143OnbConsoleModal');
+    if (m) m.remove();
+    m = document.createElement('div');
+    m.id = 'smyk12143OnbConsoleModal';
+    m.style.cssText = 'position:fixed;inset:0;z-index:2147480000;background:rgba(15,23,42,0.55);display:flex;align-items:flex-start;justify-content:center;padding:24px 12px;overflow:auto;';
+    m.innerHTML = `<div style="background:#f8fafc;border-radius:16px;max-width:1180px;width:100%;padding:14px;box-shadow:0 24px 60px rgba(15,23,42,0.35);">
+      <div style="display:flex;justify-content:flex-end;margin-bottom:6px;"><button type="button" class="btn700 btn700-soft" onclick="document.getElementById('smyk12143OnbConsoleModal').remove()">✕ Close</button></div>
+      <div id="smyk12143OnbConsoleModalHost"></div></div>`;
+    document.body.appendChild(m);
+    return window.renderOnboardingConsoleV12143(document.getElementById('smyk12143OnbConsoleModalHost'));
+  };
+
+  window.actOnbConsoleV12143 = async function (onboardingId, gate, decision) {
+    let note = '';
+    if (decision === 'REJECT') {
+      note = window.prompt('Reason for rejection (required):', '') || '';
+      if (!note.trim()) return;
+    } else if (!window.confirm(`${gate === 'OVERRIDE' ? 'Override-approve' : 'Approve ' + gate} for onboarding ${onboardingId}?`)) return;
+    const r = await postJson('/api/v12143/onboarding/act', { onboardingId, gate, decision, note });
+    toast(r && r.ok ? `✅ ${gate} ${decision === 'APPROVE' ? 'approved' : 'rejected'} — ${onboardingId}` : `⚠️ ${(r && r.error) || 'Action failed'}`);
+    cache.at = 0; // Admin Pending badge refreshes too
+    await window.reloadOnbConsoleV12143(true);
+  };
+
+  // ---------------------------------------------------------------------------
+  // Students table + HR tab: keep the Ask Kanha stage off the ACTIONS / STATUS & APPROVAL column and pager.
   // ---------------------------------------------------------------------------
   const KANHA_SEL = '#s137KanhaStage';
+  const KANHA_CLEAR_TABS_V12143 = ['STUDENTS', 'HR'];
   function syncStudentsBodyClass() {
-    const on = (S().activeTab === 'STUDENTS');
+    const on = KANHA_CLEAR_TABS_V12143.includes(S().activeTab);
     document.body.classList.toggle('smyk12143-students-view', on);
+    document.body.classList.toggle('smyk12143-hr-view', S().activeTab === 'HR');
     if (!on) document.body.classList.remove('smyk12143-kanha-dodge');
   }
   let dodgeRaf = 0;
@@ -182,6 +347,11 @@
       transform: translate3d(calc(100% - 14px), 0, 0) scale(0.9) !important; opacity: 0.55 !important;
     }
     body.smyk12143-students-view.smyk12143-kanha-dodge ${KANHA_SEL}:hover { transform: translate3d(0, 0, 0) scale(1) !important; opacity: 1 !important; }
+    /* Gate 158: HR tab — keep the STATUS & APPROVAL column (last column) clear of the Ask Kanha stage. */
+    @media (min-width: 900px) {
+      body.smyk12143-hr-view #smyk700AppleOsStage { padding-right: 92px !important; }
+    }
+    .smyk12143-onb-console .smyk12143-onb-status-col { min-width: 210px; padding-right: 14px !important; }
   `;
   (document.head || document.documentElement).appendChild(css);
 })();

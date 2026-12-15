@@ -17579,7 +17579,10 @@ async function renderInfraStage(stage) {
     const canFinalSal = Boolean(perms.canFinalApproveSalary);
     const canSeeAll = Boolean(perms.canSeeAllHr);
     const ST = window.STATE || {};
-    const sub = normalizeSubTab820(ST.subTab && ST.subTab.HR, perms);
+    // v12.1.43 Gate 158: Monika / Priyanka get the zero-salary Onboarding Approval Console (samyak-v12143-admin-pending.js).
+    const onbConsoleV12143 = Boolean(!canSeeAll && typeof window.isOnboardingConsoleViewerV12143 === 'function' && window.isOnboardingConsoleViewerV12143());
+    let sub = normalizeSubTab820(ST.subTab && ST.subTab.HR, perms);
+    if (onbConsoleV12143 && (!(ST.subTab && ST.subTab.HR) || String(ST.subTab.HR).toUpperCase() === 'ONBOARDING_QUEUE')) sub = 'ONBOARDING_QUEUE';
     const allBranches = Array.from(new Set((d.masterEmployees || []).map(e => e.homeBranch).filter(Boolean))).sort();
 
     const pendingTotal = Number(kp.pendingOnboardingCount || 0) + Number(kp.pendingHrChangeRequestsCount || 0) + Number(kp.pendingCmdSalaryApprovalsCount || 0);
@@ -17857,7 +17860,11 @@ async function renderInfraStage(stage) {
 
     // ========================================================================
     // TAB 4: ONBOARDING FORM DATA (Points 3 & 6D — Fixed Form + 3-Way Match + Zero-Dup Merge)
+    // v12.1.43 Gate 158: Monika / Priyanka → scoped zero-salary console (no Salary Sheet column / text).
     // ========================================================================
+    else if (sub === 'ONBOARDING_QUEUE' && onbConsoleV12143) {
+      tabBodyHtml = '<div id="smyk12143OnbConsoleHost" data-smyk12143-onb-host="1"></div>';
+    }
     else if (sub === 'ONBOARDING_QUEUE') {
       const rows = getFilteredOnboardingRows820(d);
       const roleOpts = ['Faculty', 'Counselor', 'Faculty + Counselor', 'Support', 'Accounts', 'Audit', 'Due', 'Feedback', 'Branch Manager', 'Telecaller', 'DM', 'HR', 'External Faculty', 'Peon'];
@@ -18189,7 +18196,7 @@ async function renderInfraStage(stage) {
         ${canSeeAll ? `<button class="smyk700-subtab-btn ${sub === 'MASTER_DATA' ? 'active' : ''}" onclick="window.switchHrTabV820('MASTER_DATA')">🗂️ Master Data (${kp.activeMainDataEmployees || 194} Active / ${kp.totalMasterEmployees || 251})</button>` : ''}
         <button class="smyk700-subtab-btn ${sub === 'ATTENDANCE' ? 'active' : ''}" onclick="window.switchHrTabV820('ATTENDANCE')">⏱️ Attendance (${kp.dec26AttendanceRowsCount || 0})</button>
         <button class="smyk700-subtab-btn ${sub === 'PAYROLL' ? 'active' : ''}" onclick="window.switchHrTabV820('PAYROLL')">💰 Payroll (${kp.nov26PayrollRowsCount || 0})</button>
-        ${canSeeAll ? `<button class="smyk700-subtab-btn ${sub === 'ONBOARDING_QUEUE' ? 'active' : ''}" onclick="window.switchHrTabV820('ONBOARDING_QUEUE')">🆕 Onboarding Data (${kp.pendingOnboardingCount || 0} Pending)</button>` : ''}
+        ${canSeeAll ? `<button class="smyk700-subtab-btn ${sub === 'ONBOARDING_QUEUE' ? 'active' : ''}" onclick="window.switchHrTabV820('ONBOARDING_QUEUE')">🆕 Onboarding Data (${kp.pendingOnboardingCount || 0} Pending)</button>` : (onbConsoleV12143 ? `<button class="smyk700-subtab-btn ${sub === 'ONBOARDING_QUEUE' ? 'active' : ''}" onclick="window.switchHrTabV820('ONBOARDING_QUEUE')">🪪 Onboarding Approvals</button>` : '')}
         <button class="smyk700-subtab-btn ${sub === 'CHANGE_REQUESTS' ? 'active' : ''}" onclick="window.switchHrTabV820('CHANGE_REQUESTS')">📝 Update Requests (${(kp.pendingHrChangeRequestsCount || 0) + (kp.pendingCmdSalaryApprovalsCount || 0)})</button>
         ${canSeeAll ? `<button class="smyk700-subtab-btn ${sub === 'APPROVED_LEDGER' ? 'active' : ''}" onclick="window.switchHrTabV820('APPROVED_LEDGER')">✅ Approved Data (${kp.approvedLedgerCount || 0})</button>` : ''}
       </div>
@@ -18221,6 +18228,10 @@ async function renderInfraStage(stage) {
 
       ${tabBodyHtml}
     `;
+    if (onbConsoleV12143 && sub === 'ONBOARDING_QUEUE' && typeof window.renderOnboardingConsoleV12143 === 'function') {
+      const onbHost = stage.querySelector('#smyk12143OnbConsoleHost');
+      if (onbHost) window.renderOnboardingConsoleV12143(onbHost);
+    }
   }
 
   window.loadV12128HubModule = function () {

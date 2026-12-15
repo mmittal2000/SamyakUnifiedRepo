@@ -473,7 +473,9 @@ function buildRoleWhatMattersMostV1047(emailRaw, roleRaw) {
         { id: 'PARTNER_TICKETS', label: '🎫 Partner Support Tickets & Solutions', jumpTab: 'FRANCHISE', jumpSubTab: 'PARTNER_SUPPORT', highlight: 'emerald' },
         { id: 'PARTNERS_DIRECTORY', label: '🏢 Partners Name Directory', badge: 'Dedicated Tab', jumpTab: 'FRANCHISE', jumpSubTab: 'PARTNERS_DIRECTORY', highlight: 'blue' },
         { id: 'CERT_ELIGIBILITY', label: '📜 Check All-Time Certificate Eligibility', jumpTab: 'FRANCHISE', jumpSubTab: 'CERT_ELIGIBILITY', highlight: 'indigo' },
-        ...(em === 'ggoyal75top@gmail.com' ? [{ id: 'CANDIDATE_ARCHIVE', label: '🗂️ Samyak Candidate Archive Master', jumpTab: 'HIRING', jumpSubTab: 'CANDIDATE_ARCHIVE', highlight: 'amber' }] : [])
+        ...(em === 'ggoyal75top@gmail.com' ? [{ id: 'CANDIDATE_ARCHIVE', label: '🗂️ Samyak Candidate Archive Master', jumpTab: 'HIRING', jumpSubTab: 'CANDIDATE_ARCHIVE', highlight: 'amber' }] : []),
+        // v12.1.43 Gate 158: Priyanka — Partner-only, zero-salary staff onboarding L1 console (modal; no HR tab).
+        ...(em === 'pkg70431@gmail.com' ? [{ id: 'PARTNER_STAFF_ONB_L1', label: '🪪 Partner Staff Onboarding (L1 Approve)', action: 'OPEN_ONB_CONSOLE_V12143', highlight: 'slate' }] : [])
       ]
     };
   }

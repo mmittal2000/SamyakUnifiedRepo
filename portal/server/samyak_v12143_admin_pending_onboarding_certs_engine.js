@@ -288,6 +288,29 @@ async function loadOnboardingScopedV12143(pool, viewer, deps, opts = {}) {
   return { items, networkSplit: split };
 }
 
+// Gate 158: explicit zero-salary projection for the Monika / Priyanka onboarding console (on top of the
+// global strip middleware). Removes salary / CTC / payroll / sheet-match / discrepancy keys and any ₹ text.
+const ZERO_SALARY_KEY_RE_V12143 = /(salary|ctc|payroll|wage|stipend|compensation|discrepan|mismatch|sheet_?status|in_?salary_?sheet|slots)/i;
+function redactZeroSalaryOnboardingV12143(items) {
+  const walk = (node, depth) => {
+    if (depth > 8 || node == null) return node;
+    if (typeof node === 'string') return node.includes('₹') ? '' : node;
+    if (typeof node !== 'object') return node;
+    if (Array.isArray(node)) return node.map(x => walk(x, depth + 1));
+    const out = {};
+    for (const k of Object.keys(node)) {
+      if (ZERO_SALARY_KEY_RE_V12143.test(k)) continue;
+      out[k] = walk(node[k], depth + 1);
+    }
+    return out;
+  };
+  return (items || []).map(x => walk(x, 0));
+}
+
+function isZeroSalaryConsoleViewerV12143(viewer) {
+  return Boolean(viewer && !viewer.isCmd && (viewer.isMonika || viewer.isPriyanka));
+}
+
 async function finalizeOnboardingApprovalV12143(pool, row, actorEmail, deps, finalStatus) {
   const targetEm = cleanLow(row.email);
   const newRec = {
@@ -541,8 +564,15 @@ function mountV12143AdminPendingRoutes(app, deps = {}) {
   };
 
   app.get('/api/v12143/onboarding/queue', guard(async (req, res, viewer, pool) => {
-    const r = await loadOnboardingScopedV12143(pool, viewer, deps);
-    return res.json({ ok: true, viewerScope: viewer.isCmd ? 'CMD' : viewer.isMonika ? 'SUB_ADMIN_ALL' : viewer.isPriyanka ? 'PARTNER_L1' : viewer.isRakesh ? 'BRAND_OWNED_GATE2' : 'SUB_ADMIN_ALL', ...r });
+    // Gate 158: ?scope=all also returns decided rows (All / Pending / Approved pills in the HR console).
+    const includeDecided = cleanLow(req.query && req.query.scope) === 'all';
+    const r = await loadOnboardingScopedV12143(pool, viewer, deps, { includeDecided });
+    if (isZeroSalaryConsoleViewerV12143(viewer)) {
+      r.items = redactZeroSalaryOnboardingV12143(r.items);
+      // Priyanka: Partner-only — never reveal Brand-Owned / Arpita JV counts.
+      if (viewer.isPriyanka) r.networkSplit = { BRAND_OWNED: 0, ARPITA_JV: 0, PARTNER: r.networkSplit.PARTNER };
+    }
+    return res.json({ ok: true, viewerScope: viewer.isCmd ? 'CMD' : viewer.isMonika ? 'SUB_ADMIN_ALL' : viewer.isPriyanka ? 'PARTNER_L1' : viewer.isRakesh ? 'BRAND_OWNED_GATE2' : 'SUB_ADMIN_ALL', redactedView: isZeroSalaryConsoleViewerV12143(viewer), includeDecided, ...r });
   }, v => v.isCmd || v.isMonika || v.isSubAdmin || v.isPriyanka || v.isRakesh));
 
   app.post('/api/v12143/onboarding/act', guard(async (req, res, viewer, pool) => {
@@ -651,5 +681,8 @@ module.exports = {
   routeOwnerForClassV12143,
   originKeyOkV12143,
   canSeeAdminPendingV12143,
+  redactZeroSalaryOnboardingV12143,
+  isZeroSalaryConsoleViewerV12143,
+  loadOnboardingScopedV12143,
   mountV12143AdminPendingRoutes
 };

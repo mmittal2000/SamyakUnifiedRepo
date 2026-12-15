@@ -278,3 +278,14 @@
 | **Webhook secret never fails open** | Bolna engine `:398`, `:900` | `/webhook`, `/webhook/pre-transfer` | Wrong secret `401`; config not yet readable and no cached secret `503` | None |
 | **Bulk AI UI gated by server** | `samyak-v854-franchise-meritto-b2b.js:407`, `:421`, `:440`, `:507`, `:564` (SSR `&p=157`) | Bulk toolbar / modal / status bar / drawer | Buttons only after `batch-meta` 200; modal shows Caller ID `+917965862944`, `~$0.04 / ~₹3.70 per connected min`, concurrency 3/5/8, skip-24h checked; red `⏹ Stop Batch` | None |
 | **Gate 157** | `portal/tests/test_v12143_gate157_bolna_bulk_kit_pretransfer_suite.js` | All of the above (53 checks, offline) | Build fails on regression | None |
+
+## 17. v12.1.43 Monika & Priyanka Zero-Salary Onboarding Approval Console (Gate 158)
+
+| Rule / Lock | Exact Source (`file:line`) | Trigger Condition | HTTP / UI Code | Bypass / Override Policy |
+|---|---|---|---|---|
+| **Zero-salary console payload** | `samyak_v12143_admin_pending_onboarding_certs_engine.js:294`, `:566` | `GET /api/v12143/onboarding/queue` by Monika / Priyanka | salary / ctc / expected_salary / sheet_salary / salary_mismatch / salary_sheet_status / discrepancy keys removed; `₹` text blanked; `redactedView: true` | None (CMD / Rakesh unaffected) |
+| **Priyanka Partner-only** | same `:566` (+ `canViewerSeeClassV12143`) | Any Priyanka request | Partner rows only; `networkSplit` Brand-Owned = Arpita JV = 0; act on Brand-Owned / Arpita JV / OVERRIDE → `403 ONBOARDING_GATE_403_V12143` | None |
+| **Monika gates** | same engine `allowedGatesV12143` | Monika act | Brand-Owned `GATE1` only (Gate 2 = Rakesh / CMD → `403`); Partner `L1` + `OVERRIDE` | None |
+| **Console never shows salary column** | `samyak-v12143-admin-pending.js:256`; `samyak-v700-apple-os.js:17583`, `:17865` | HR → Onboarding for Monika; My Actions modal for Priyanka | No `Main Data & Salary Sheet Check` column and no `Salary Sheet: YES/NO`; v820 table unchanged for CMD / Rakesh / Meghna / Shankar | None |
+| **Ask Kanha clear of STATUS & APPROVAL** | `samyak-v12143-admin-pending.js:304` | HR tab | Dodge + 92 px right gutter (≥ 900 px) | None |
+| **Gate 158** | `portal/tests/test_v12143_gate158_monika_onboarding_console_suite.js` | All of the above (32 checks, offline) | Build fails on regression | None |
