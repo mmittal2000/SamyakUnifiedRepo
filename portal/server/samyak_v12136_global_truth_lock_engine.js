@@ -346,7 +346,11 @@ async function ensureGlobalEpochTablesV12136(pool) {
       ).catch(() => {});
     }
     const myRevSeq = parseCloudRunRevisionSeqV12136();
-    if (myRevSeq > 0) {
+    // v12.1.42: in the default traffic lease mode a booting revision must NOT claim ACTIVE_REVISION_SEQ — a
+    // --no-traffic preview would otherwise take every background worker at boot. The lease is claimed by the first
+    // live-traffic worker tick (isActiveRevisionWorkerLeaderV12136). Legacy mode keeps the old boot claim.
+    const bootClaimV12142 = cleanStr(process.env.SAMYAK_WORKER_LEASE_MODE || 'traffic').toLowerCase() === 'legacy';
+    if (myRevSeq > 0 && bootClaimV12142) {
       await pool.query(
         `INSERT INTO samyak_global_mutation_epoch (domain, epoch, last_event, updated_by, updated_at)
          VALUES ('ACTIVE_REVISION_SEQ', $1, $2, 'cloudrun-boot', NOW())
