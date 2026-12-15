@@ -489,7 +489,7 @@
 | **Migration hygiene** | `001_desk_intel_core.sql`, `001_DRYRUN.sql`, `001_APPLY.sql` | Any apply | Core has no BEGIN / COMMIT / probe rows; DRYRUN probes only inside a rolled-back sub-transaction then ROLLBACK; APPLY writes no probe rows | None |
 | **Gate 166** | `portal/tests/test_v12148_gate166_desk_intel_suite.js` | All of the above (114 checks, offline) | Build fails on regression | None |
 
-## 25. v12.1.49 P0 Security & Lost-Leads Hotfix · Bolna AI 4-Desk Engine · Option 1 Recorded Click-to-Call (Gate 167, preview tag `v12149` `--no-traffic`; migration `v12149/001` staged, pending CMD COMMIT)
+## 25. v12.1.49 P0 Security & Lost-Leads Hotfix · Bolna AI 4-Desk Engine · Option 1 Recorded Click-to-Call (Gate 167, live on 00705-yuj; migration `v12149/001` applied 16-Dec-2026; merged `9dfe745`)
 
 | Rule / Lock | Exact Source (`file`, symbol) | Trigger Condition | HTTP / UI Code | Bypass / Override Policy |
 |---|---|---|---|---|
