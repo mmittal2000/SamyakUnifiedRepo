@@ -1216,6 +1216,26 @@ module.exports = function createMumbaiV34Engine({ pool }) {
           r.studentId, r.hintStudentId, r.fullName, r.certCourse, r.rawCourse,
           br, r.mobile, r.email, r.faculty, r.fileName, r.whatToDo, r.checkVal, r.discrepancy
         ].filter(Boolean).join(' ').toLowerCase();
+        if (upsertRichCertRowsToSql.lockedV12143b !== false) {
+          // v12.1.43b LOCKED: insert new requests; an existing PG row only advances its stage (never regresses,
+          // never rewrites course / name / enrolment / branch / row_json identity from the Sheet).
+          await client.query(
+            `INSERT INTO mumbai_certificates_v34
+             (cert_uid, sheet_key, row_number, queue_stage, age_bucket, enrollment_id, full_name, cert_course, branch, branch_canon, is_brand_owned, submit_ms, search_hay, row_json, updated_at)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,NOW())
+             ON CONFLICT (cert_uid) DO UPDATE SET
+               queue_stage = EXCLUDED.queue_stage,
+               age_bucket = EXCLUDED.age_bucket,
+               row_json = COALESCE(mumbai_certificates_v34.row_json, '{}'::jsonb)
+                 || jsonb_build_object('queueStage', EXCLUDED.queue_stage, 'stageFromSheetV12143b', NOW()::text),
+               updated_at = NOW()
+             WHERE (CASE EXCLUDED.queue_stage WHEN 'ISSUED' THEN 3 WHEN 'ADMIN_QUEUE' THEN 2 WHEN 'BRANCH_QUEUE' THEN 1 WHEN 'HOLD' THEN 1 ELSE 0 END)
+                 > (CASE mumbai_certificates_v34.queue_stage WHEN 'ISSUED' THEN 3 WHEN 'ADMIN_QUEUE' THEN 2 WHEN 'BRANCH_QUEUE' THEN 1 WHEN 'HOLD' THEN 1 ELSE 0 END)`,
+            [uid, sKey, rNum, qStage, ageB, String(r.studentId || ''), String(r.fullName || ''), String(r.certCourse || ''), br, normCanonBranch(br), isBrandOwnedBranch(br), subMs, hay, JSON.stringify(r)]
+          );
+          cnt++;
+          continue;
+        }
         await client.query(
           `INSERT INTO mumbai_certificates_v34
            (cert_uid, sheet_key, row_number, queue_stage, age_bucket, enrollment_id, full_name, cert_course, branch, branch_canon, is_brand_owned, submit_ms, search_hay, row_json, updated_at)
@@ -1261,6 +1281,20 @@ module.exports = function createMumbaiV34Engine({ pool }) {
 
   async function syncRichCertificatesFromUpstream(creds) {
     if (syncInFlight || !creds || !creds.sessionToken) return;
+    // v12.1.43b: the legacy pull DELETEd every ADMIN/BRANCH/HOLD queue row in PG and re-inserted the Sheet's copy
+    // (Sheet → PG overwrite of cert_course / full_name / enrollment_id / row_json). Unless
+    // SAMYAK_SHEET_TO_PG_REVERSE_SYNC=1 it now runs LOCKED: no queue wipe, brand-new certificate requests are inserted,
+    // existing PG rows only ever move FORWARD in stage, identity fields are never rewritten from the Sheet.
+    let certSheetLockedV12143b = true;
+    try {
+      const integrityV12143bCert = require('./samyak_v12143b_data_integrity_lock_engine');
+      certSheetLockedV12143b = !integrityV12143bCert.isSheetToPgReverseSyncEnabledV12143b();
+      if (certSheetLockedV12143b && !integrityV12143bCert.isSheetToPgNewRowsEnabledV12143b()) {
+        integrityV12143bCert.recordV12143b('legacyRichCertSyncSkipped');
+        return;
+      }
+    } catch (_eIntegrity) { certSheetLockedV12143b = true; }
+    upsertRichCertRowsToSql.lockedV12143b = certSheetLockedV12143b;
     syncInFlight = true;
     try {
       const cleanCreds = { email: creds.email || '', sessionToken: creds.sessionToken };
@@ -1280,7 +1314,7 @@ module.exports = function createMumbaiV34Engine({ pool }) {
       const [qAdmin, qBranch, qHold1, qHold2, qLat1, qLat2, qLat3, qLat4, qLat5] = certOutV484;
 
       // Clear active queue stages in SQL before inserting exact fresh queues so issued/removed rows never linger!
-      if (qAdmin?.ok && qBranch?.ok && qHold1?.ok) {
+      if (qAdmin?.ok && qBranch?.ok && qHold1?.ok && !certSheetLockedV12143b) {
         await pool.query("DELETE FROM mumbai_certificates_v34 WHERE queue_stage IN ('ADMIN_QUEUE', 'BRANCH_QUEUE', 'HOLD')");
       }
       if (qAdmin?.rows) await upsertRichCertRowsToSql(qAdmin.rows, 'ADMIN_QUEUE', '');
@@ -3635,7 +3669,7 @@ ${HEAD_ANTI_FLICKER_V532}
 <main id="smyk700AppleOsStage"></main>
 <!-- Samyak Unified Master v7.0.0 Instant Offline-Ready SSR Shell: Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture -->
 <script defer src="/portal-cdn/v260/samyak-v1136-pictorial-charts.js?v=11360&b=9998"></script>
-<script defer src="/portal-cdn/v260/samyak-v700-apple-os.js?v=12143&b=12143&z=12143&r=12143&p=158"></script>
+<script defer src="/portal-cdn/v260/samyak-v700-apple-os.js?v=12143&b=12143&z=12143&r=12143&p=158&q=159"></script>
 <meta name="samyak-v871-counselor-qr" content="/portal-cdn/v260/samyak-v871-counselor-razorpay-bo.js?v=9700&b=12123" />
 <meta name="samyak-v880-unified-bundle" content="/portal-cdn/v260/samyak-v880-unified-care-videos-sims.js?v=9700&b=9998" />
 <script defer src="/portal-cdn/v260/samyak-v860-accounting-nav-emi.js?v=9700&b=9998&r=10640"></script>
