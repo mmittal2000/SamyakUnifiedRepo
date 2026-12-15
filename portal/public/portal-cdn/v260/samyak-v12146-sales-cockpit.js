@@ -101,8 +101,13 @@
 #smyk12146Cockpit .s46-prog{flex:1;height:8px;background:#e2e8f0;border-radius:99px;overflow:hidden;min-width:80px}
 #smyk12146Cockpit .s46-prog>i{display:block;height:100%;background:linear-gradient(90deg,#22c55e,#16a34a)}
 #smyk12146Cockpit .s46-list{padding:2px 4px}
-#smyk12146Cockpit .s46-r{display:grid;grid-template-columns:70px minmax(140px,1.4fr) minmax(90px,1fr) minmax(90px,.9fr) minmax(90px,.9fr) minmax(150px,1.3fr) 90px;gap:8px;align-items:center;padding:6px 8px;border-bottom:1px solid #f1f5f9;font-size:12.5px;cursor:pointer;white-space:nowrap;overflow:hidden}
-#smyk12146Cockpit .s46-r>span{overflow:hidden;text-overflow:ellipsis}
+#smyk12146Cockpit .s46-r{display:grid;grid-template-columns:70px minmax(140px,1.4fr) minmax(90px,1fr) minmax(90px,.9fr) minmax(90px,.9fr) minmax(130px,1.2fr) 90px 112px;gap:8px;align-items:center;padding:6px 8px;border-bottom:1px solid #f1f5f9;font-size:12.5px;cursor:pointer;white-space:nowrap;overflow:hidden}
+#smyk12146Cockpit .s46-r>span{overflow:hidden;text-overflow:ellipsis;min-width:0}
+#smyk12146Cockpit .s46-hdr{font-size:11px;font-weight:600;color:#475569;text-transform:none;background:#f8fafc;border-bottom:1px solid #e2e8f0;position:sticky;top:0;z-index:1;cursor:default}
+#smyk12146Cockpit .s46-hdr:hover{background:#f8fafc}
+#smyk12146Cockpit .s46-qa{display:flex;gap:4px;justify-content:flex-end}
+#smyk12146Cockpit .s46-qa>button{padding:3px 7px;font-size:12px;border:1px solid #e2e8f0;border-radius:6px;background:#fff;cursor:pointer}
+#smyk12146Cockpit .s46-qa>button:hover{border-color:#1d4ed8;color:#1d4ed8}
 #smyk12146Cockpit .s46-r:hover{background:#f8fafc}
 #smyk12146Cockpit .s46-r.mine{box-shadow:inset 3px 0 0 #2563eb}
 #smyk12146Cockpit .s46-r.open{background:#eff6ff}
@@ -119,7 +124,7 @@
 #smyk12146Cockpit.s46-focus .s46-mom,#smyk12146Cockpit.s46-focus .s46-analytics,#smyk12146Cockpit.s46-focus .s46-hideinfocus{display:none!important}
 #smyk12146Cockpit.s46-focus .s46-bar{border-radius:0;padding:4px 8px}
 .smyk12146-legacy-hidden{display:none!important}
-@media (max-width:760px){#smyk12146Cockpit .s46-r{grid-template-columns:60px 1fr 1fr;}#smyk12146Cockpit .s46-r .s46-wide{display:none}}
+@media (max-width:760px){#smyk12146Cockpit .s46-r{grid-template-columns:60px 1fr 1fr;}#smyk12146Cockpit .s46-r .s46-wide{display:none}#smyk12146Cockpit .s46-hdr{display:none}}
 `;
     document.head.appendChild(st);
   }
@@ -183,6 +188,7 @@
     if (S.kind === 'students') {
       if (S.q) p.set('q', S.q);
       if (S.branch !== 'ALL') p.set('branch', S.branch);
+      if (S.legacyImports) p.set('legacy', '1');
       return `/api/v12146/students/page?${p}`;
     }
     p.set('view', S.view); p.set('sort', S.sort); p.set('onlyMe', S.onlyMe ? '1' : '0');
@@ -274,11 +280,17 @@
         <input class="s46-in" data-q="1" type="search" placeholder="${S.kind === 'students' ? 'Search name / enrolment / mobile' : 'Search name / mobile / city'}" value="${esc(S.q)}" />
         ${sortSel}${brandSel}
         <select class="s46-sel" data-pagesize="1">${sizes}</select>
+        ${S.kind === 'students' ? `<button type="button" class="s46-btn" data-legacyimports="1" title="Old certificate-PDF import rows (₹0 / ₹0) are kept out of the student list">${S.legacyImports ? '✕ Back to Students' : '🗄 Archive / Legacy Cert Imports'}</button>` : ''}
         ${S.kind !== 'students' ? `<button type="button" class="s46-btn s46-hideinfocus" data-analytics="1">${S.analyticsOpen ? '📊 Hide Analytics' : '📊 Source-to-Revenue'}</button>` : ''}
         <button type="button" class="s46-btn s46-hideinfocus" data-classic="1" title="Switch to the classic list with all filters and bulk tools">↩ Classic view</button>
         ${d.mobileOverride ? '<span class="s46-tag" style="background:#fef3c7">📱 Mobile search: full vault</span>' : ''}
       </div>` : '';
     return `<div class="s46-bar">${line1}${line2}</div>`;
+  }
+  // v12.1.50 (Gate 168): clear column headers above the list
+  function headerHtml() {
+    if (S.kind === 'students') return '<div class="s46-r s46-hdr"><span>Status</span><span>Student · Enrolment</span><span class="s46-wide">Branch</span><span class="s46-wide">Course</span><span>Paid / Total</span><span>Balance due</span><span>Admission date</span><span></span></div>';
+    return `<div class="s46-r s46-hdr"><span>Temp</span><span>Name</span><span class="s46-wide">${S.kind === 'franchise' ? 'City' : 'Branch'}</span><span class="s46-wide">Stage</span><span>${S.kind === 'franchise' ? 'Owner' : 'Counselor'}</span><span>Who talked last</span><span>Next follow-up</span><span style="text-align:right">Actions</span></div>`;
   }
   function rowHtml(x) {
     if (S.kind === 'students') {
@@ -295,6 +307,7 @@
         <span>${x.isMine ? '⭐ ' : ''}${esc(who)}</span>
         <span>${esc(x.lastTalkedBadge)}</span>
         <span>${x.nextFollowUp ? `📅 ${esc(x.nextFollowUp)}` : ''}</span>
+        <span class="s46-qa"><button type="button" data-qa-call="${esc(x.leadId)}" title="Call (logged)">📞</button><button type="button" data-qa-wa="${esc(x.leadId)}" title="WhatsApp template">💬</button><button type="button" data-qa-open="${esc(x.leadId)}" title="Open full record">Open</button></span>
       </div>${open ? `<div class="s46-x" data-x="${esc(x.leadId)}">${callingCardHtml(x)}</div>` : ''}`;
   }
   function speedClock(x) {
@@ -379,7 +392,7 @@
     if (!d) list = '<div style="padding:14px;font-size:12.5px;">⏳ Loading Smart Workspace…</div>';
     else if (d.error) list = `<div style="padding:14px;font-size:12.5px;color:#b91c1c;">${esc(d.error)}</div>`;
     else if (!d.items || !d.items.length) list = `<div style="padding:14px;font-size:12.5px;">Nothing here${S.view !== 'ALL' ? ' — try 📋 All Leads' : ''}.</div>`;
-    else list = d.items.map(rowHtml).join('');
+    else list = headerHtml() + d.items.map(rowHtml).join('');
     const pager = d && d.ok ? `<div class="s46-row" style="padding:8px 10px;justify-content:flex-end;">
         <span style="font-size:12px;">${esc(d.showingLabel)}${d.queryMs != null ? ` · ${esc(d.queryMs)} ms` : ''}</span>
         <button type="button" class="s46-btn" data-page="${d.page - 1}" ${d.page <= 1 ? 'disabled' : ''}>← Prev</button>
@@ -399,6 +412,7 @@
     host.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => { S.view = b.getAttribute('data-view'); S.page = 1; S.expanded = ''; load(); }));
     host.querySelectorAll('[data-onlyme]').forEach((b) => b.addEventListener('click', () => { S.onlyMe = !S.onlyMe; lsSet(LS.onlyMe, S.onlyMe ? '1' : '0'); S.page = 1; load(); }));
     host.querySelectorAll('[data-page]').forEach((b) => b.addEventListener('click', () => { S.page = Math.max(1, Number(b.getAttribute('data-page')) || 1); S.expanded = ''; load(); }));
+    host.querySelectorAll('[data-legacyimports]').forEach((b) => b.addEventListener('click', () => { S.legacyImports = !S.legacyImports; S.page = 1; load(); }));
     const ps = host.querySelector('[data-pagesize]');
     if (ps) ps.addEventListener('change', () => { S.pageSize = Number(ps.value) || 50; lsSet(LS.pageSize, String(S.pageSize)); S.page = 1; load(); });
     const so = host.querySelector('[data-sort]');
@@ -415,6 +429,28 @@
     host.querySelectorAll('[data-classic]').forEach((b) => b.addEventListener('click', () => { lsSet(LS.smart, '0'); const h = document.getElementById('smyk12146Cockpit'); if (h) h.remove(); document.querySelectorAll('.smyk12146-legacy-hidden').forEach((n) => n.classList.remove('smyk12146-legacy-hidden')); showSmartReturn(); }));
     host.querySelectorAll('[data-analytics]').forEach((b) => b.addEventListener('click', () => { S.analyticsOpen = !S.analyticsOpen; render(); if (S.analyticsOpen) loadFunnel(); }));
     bindAnalytics();
+    const itemOf = (id) => ((S.data && S.data.items) || []).find((i) => i.leadId === id);
+    host.querySelectorAll('[data-qa-call]').forEach((b) => b.addEventListener('click', async (ev) => {
+      ev.stopPropagation();
+      const x = itemOf(b.getAttribute('data-qa-call')); if (!x) return;
+      const r = await touch(x, 'call');
+      if (!r.ok) return toast(r.error || 'Call not allowed', 'error');
+      if (r.dialNumber) window.location.href = `tel:+91${r.dialNumber}`;
+      if (r.lastTalkedBadge) x.lastTalkedBadge = r.lastTalkedBadge;
+      S.expanded = x.leadId; S.pendingPanel = 'outcome'; render();
+    }));
+    host.querySelectorAll('[data-qa-wa]').forEach((b) => b.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      const x = itemOf(b.getAttribute('data-qa-wa')); if (!x) return;
+      S.expanded = x.leadId; S.pendingPanel = 'wa'; render();
+    }));
+    host.querySelectorAll('[data-qa-open]').forEach((b) => b.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      const x = itemOf(b.getAttribute('data-qa-open')); if (!x) return;
+      if (S.kind === 'franchise' && typeof window.openFranchiseLead360V854 === 'function') window.openFranchiseLead360V854(x.leadId);
+      else if (typeof window.openLead360TimelineDrawerV730 === 'function') window.openLead360TimelineDrawerV730(x.leadId, x.name, x.course, x.branch);
+      else { S.expanded = x.leadId; render(); }
+    }));
     host.querySelectorAll('[data-lead]').forEach((row) => row.addEventListener('click', () => {
       const id = row.getAttribute('data-lead');
       S.expanded = S.expanded === id ? '' : id;
@@ -457,7 +493,10 @@
     const r = await api('GET', `/api/v12146/leads/${S.kind}/${encodeURIComponent(x.leadId)}/precall${via}`);
     S.precall[x.leadId] = r.ok ? r : { error: r.error || `HTTP ${r.httpStatus}` };
     const el = document.querySelector(`#smyk12146Cockpit [data-x="${CSS.escape(x.leadId)}"]`);
-    if (el) { el.innerHTML = callingCardHtml(x); bindCard(el, x); }
+    if (el) {
+      el.innerHTML = callingCardHtml(x); bindCard(el, x);
+      if (S.pendingPanel && S.expanded === x.leadId) { panel(el, S.pendingPanel); S.pendingPanel = ''; }
+    }
   }
   function panel(el, name) {
     el.querySelectorAll('[data-panel]').forEach((p) => { p.style.display = p.getAttribute('data-panel') === name && p.style.display === 'none' ? '' : 'none'; });

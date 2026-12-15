@@ -252,7 +252,7 @@ function makePool(st) {
     ok(!/Apple-Sonoma-Zero-Vanish-Architecture/.test(HY), '167.4d ~4.5 KB repeated junk HTML comment deleted');
     const V7 = read('public/portal-cdn/v260/samyak-v700-apple-os.js');
     ok(/if \(p === 'DARK'\) return 'dark';/.test(V7) && /if \(p === 'EYECARE'\) return 'eyecare';/.test(V7) && /EYECARE: '🌿/.test(V7), '167.4e client theme engine honours DARK / EYECARE (no hard-lock to light)');
-    ok(/samyak-v700-apple-os\.js\?[^"]*t=12149/.test(HY), '167.4f v700 client cache-busted (t=12149)');
+    ok(/samyak-v700-apple-os\.js\?[^"]*t=121(49|[5-9]\d)/.test(HY), '167.4f v700 client cache-busted (t ≥ 12149)');
   }
 
   // =====================================================================
@@ -483,7 +483,7 @@ function makePool(st) {
     const iLegacy = IDX.indexOf('samyakV12138Bolna.mountSamyakV12138BolnaRoutes(app');
     ok(iDesk > 0 && iLegacy > iDesk && /startV12149AutopilotWorker\(\{[\s\S]{0,300}isActiveRevisionWorkerLeaderV12136/.test(IDX), '167.10b index.js mounts the desks engine BEFORE the Priya routes + leader-only autopilot worker');
     const HY = read('server/mumbai_v34_hybrid_engine.js');
-    ok(/samyak-v12149-bolna-desks\.js\?v=12149&g=167/.test(HY) && /samyak-v12146-sales-cockpit\.js\?v=12146&p=164&t=12149/.test(HY) && /samyak-v12144-mega-release\.js\?v=12144&p=160&t=12149/.test(HY), '167.10c client script tag + cache-bust of edited cockpit / Student 360° bundles');
+    ok(/samyak-v12149-bolna-desks\.js\?v=12149&g=167/.test(HY) && /samyak-v12146-sales-cockpit\.js\?v=12146&p=164&t=121(49|[5-9]\d)/.test(HY) && /samyak-v12144-mega-release\.js\?v=12144&p=160&t=121(49|[5-9]\d)/.test(HY), '167.10c client script tag + cache-bust of edited cockpit / Student 360° bundles');
     const CL = read('public/portal-cdn/v260/samyak-v12149-bolna-desks.js');
     ok(/<audio controls preload="none"/.test(CL) && /esc\(c\.recordingUrl\)/.test(CL) && !/drive\.google|googleapis\.com\/upload|storage\.googleapis/.test(CL + read('server/samyak_v12149_bolna_desks_engine.js')), '167.10d recordings stream via <audio controls> from the provider URL; zero Drive / GCS storage');
     ok(/data-v12138-bolna-config/.test(CL) && /smyk1219-tkt-card\[data-tid\]/.test(CL) && /#smyk12144LinkedHost\[data-enrolment\]/.test(CL) && /smyk854-drawer/.test(CL) && /data-ai-host12149/.test(CL), '167.10e UI on Admin Rules, Franchise drawer, Sales Cockpit cards, Student 360°, Support tickets');

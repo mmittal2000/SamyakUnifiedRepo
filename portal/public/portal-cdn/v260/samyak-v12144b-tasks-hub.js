@@ -135,7 +135,7 @@
           <button type="submit" class="btn700 btn700-amber">Add</button>
         </form>
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;">${pills}</div>
-        ${data.persisted === 'memory' ? '<div style="font-size:11px;color:#b45309;margin-top:6px;">Tasks are held in memory until the v12.1.44b migration is committed.</div>' : ''}
+        ${data.persisted === 'memory' ? '<div style="font-size:11px;color:#b45309;margin-top:6px;">Tasks are held in memory until the tasks database migration is applied.</div>' : ''}
       </div>
       <div style="display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap;">
         <div data-list style="flex:2 1 380px;min-width:0;">

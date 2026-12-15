@@ -173,7 +173,8 @@
       if (isCmd910 || isSub910) {
         pills.push({ id: 'FRANCHISE', label: '🏢 Franchise' });
         pills.push({ id: 'PARTNERS', label: '🤝 Partners' });
-        pills.push({ id: 'ADMIN', label: '🛡️ Admin' });
+        // v12.1.50 (Gate 168): fixed top bar Leads · Students · Franchise · Partners · Tasks · Menu ▾ (Admin lives in Menu ▾)
+        pills.push({ id: 'TASKS', label: '✅ Tasks' });
       }
     }
     const curStuSub910 = String((window.STATE && window.STATE.subTab && window.STATE.subTab.STUDENTS) || (window.STATE && window.STATE.studentSubTab) || '').toUpperCase();
@@ -181,7 +182,9 @@
     const maxPills910 = (isCmd910 || isSub910) ? 5 : 3;
     const finalPills910 = pills.slice(0, maxPills910);
     const isSheetSunsetTab910 = (activeTab === 'SHEET_SUNSET');
-    if (!isFormsActive910 && !isSheetSunsetTab910 && activeTab && activeTab !== 'HOME' && activeTab !== 'FORMS' && !finalPills910.some((p) => p.id === activeTab)) {
+    // v12.1.50 Pixel-stable top bar: never swap a Menu ▾ destination into the pinned pills; Menu ▾ turns active instead.
+    const menuDestActive910 = Boolean(!isFormsActive910 && activeTab && activeTab !== 'HOME' && activeTab !== 'FORMS' && !finalPills910.some((p) => p.id === activeTab));
+    if (false && !isFormsActive910 && !isSheetSunsetTab910 && activeTab && activeTab !== 'HOME' && activeTab !== 'FORMS' && !finalPills910.some((p) => p.id === activeTab)) {
       const promLbl = PROMOTE_LABELS_910[activeTab] || (activeTab.charAt(0) + activeTab.slice(1).toLowerCase().replace(/_/g, ' '));
       if (finalPills910.length >= maxPills910) {
         finalPills910[finalPills910.length - 1] = { id: activeTab, label: promLbl, promoted: true };
@@ -190,14 +193,14 @@
       }
     }
 
-    const desiredSig = finalPills910.map((p) => `${p.id}:${(activeTab === p.id && !isFormsActive910) ? '1' : '0'}`).join('|') + `|F:${isFormsActive910 ? '1' : '0'}|CHAT_R:${show10777Chat910 ? '1' : '0'}|ICO:12124c`;
+    const desiredSig = finalPills910.map((p) => `${p.id}:${(activeTab === p.id && !isFormsActive910) ? '1' : '0'}`).join('|') + `|F:${isFormsActive910 ? '1' : '0'}|CHAT_R:${show10777Chat910 ? '1' : '0'}|M:${menuDestActive910 ? '1' : '0'}|ICO:12124c`;
     const waSvg910 = '<svg class="smyk1145-wa-svg" viewBox="0 0 32 32" width="16" height="16" aria-hidden="true"><path fill="#25D366" d="M16 2.5C8.55 2.5 2.5 8.46 2.5 15.8c0 2.58.75 5.08 2.16 7.22L3 29.5l6.7-1.74A13.62 13.62 0 0 0 16 29.1c7.45 0 13.5-5.96 13.5-13.3C29.5 8.46 23.45 2.5 16 2.5z"/><path fill="#ffffff" d="M22.42 19.35c-.31-.16-1.85-.91-2.14-1.01-.29-.11-.5-.16-.71.16-.21.31-.81 1.01-.99 1.22-.18.21-.37.24-.68.08-.31-.16-1.32-.48-2.51-1.54-.93-.82-1.56-1.84-1.74-2.15-.18-.31-.02-.48.14-.64.14-.14.31-.37.47-.55.16-.18.21-.31.31-.52.1-.21.05-.39-.03-.55-.08-.16-.71-1.71-.97-2.34-.26-.62-.52-.54-.71-.55h-.6c-.21 0-.55.08-.84.39-.29.31-1.1 1.07-1.1 2.61s1.13 3.03 1.29 3.24c.16.21 2.22 3.39 5.38 4.75.75.32 1.34.52 1.8.66.76.24 1.44.21 1.99.13.61-.09 1.85-.76 2.11-1.49.26-.73.26-1.36.18-1.49-.08-.13-.29-.21-.6-.37z"/></svg>';
     if (nav.getAttribute('data-v910-pills-sig') !== desiredSig) {
       nav.setAttribute('data-v910-pills-sig', desiredSig);
       nav.innerHTML = finalPills910.map((p) => (
         `<button type="button" class="smyk700-dock-item smyk910-top-pill ${(activeTab === p.id && !isFormsActive910) ? 'active' : ''}" data-tab="${p.id}" data-tab-id="${p.id}" ${p.promoted ? 'data-promoted-from-menu="1"' : ''} onclick="if(window.navV700)window.navV700('${p.id}')">${esc(p.label)}</button>`
       )).join('') +
-      `<button type="button" id="smyk710MenuBtn" class="smyk700-dock-item smyk910-top-pill ${window.STATE && window.STATE.menuOpen ? 'active' : ''}" data-tab="MENU" onclick="if(window.toggleMenuDrawerV710)window.toggleMenuDrawerV710(event)">☰ Menu ▾</button>`;
+      `<button type="button" id="smyk710MenuBtn" class="smyk700-dock-item smyk910-top-pill ${(window.STATE && window.STATE.menuOpen) || menuDestActive910 ? 'active' : ''}" data-tab="MENU" onclick="if(window.toggleMenuDrawerV710)window.toggleMenuDrawerV710(event)">☰ Menu ▾</button>`;
     }
 
     // Upgrade Right Header Utility Buttons: compact icon buttons with hover tooltips
@@ -258,7 +261,7 @@
       }
       const cnt = Number((window.__SMYK_LAST_ACTION_CNT_910__ != null ? window.__SMYK_LAST_ACTION_CNT_910__ : 0));
       actQuick.classList.add('smyk12124-hdr-compact-pill');
-      actQuick.innerHTML = `<span>✓</span>${cnt > 0 ? `<span class="smyk12124-cnt-badge">${cnt}</span>` : ''}`;
+      actQuick.innerHTML = `<span>✓</span><span class="smyk12124-cnt-badge" data-smyk-tasks-badge="1" style="${cnt > 0 ? '' : 'display:none'}">${cnt > 99 ? '99+' : cnt}</span>`;
 
       const spotBtn = document.getElementById('smyk760SpotlightBtn');
       if (spotBtn && spotBtn.getAttribute('data-v12124-icon') !== '1') {
@@ -276,14 +279,19 @@
     if (!(window.STATE && window.STATE.bootstrap && window.STATE.bootstrap.viewer)) return;
     if ((Date.now() - __lastActFetch910) < 45000) return;
     __lastActFetch910 = Date.now();
-    const u = `/api/v89/my-actions?email=${encodeURIComponent(getViewerEmail910())}`;
+    // v12.1.50: the ✓ badge counts the real role-based Tasks Hub (same number as its tabs), not the retired v8.9 queue.
+    const lensI = (function () { try { return localStorage.getItem('smyk710_lens') === 'I' ? 'I' : 'WE'; } catch (_e) { return 'WE'; } })();
+    const u = `/api/v12144b/tasks-hub/summary?scope=${lensI}`;
     const p = (typeof window.samyakCoalescedFetchV1064 === 'function')
       ? window.samyakCoalescedFetchV1064(u, { credentials: 'same-origin' }, 45000)
       : fetch(u, { credentials: 'same-origin' }).then((r) => r.json());
     p
       .then((d) => {
-        if (d && Array.isArray(d.items)) {
-          window.__SMYK_LAST_ACTION_CNT_910__ = d.items.filter((x) => x.severity !== 'GREEN').length;
+        if (d && d.ok && typeof d.badge !== 'undefined') {
+          const n = Number(d.badge || 0);
+          window.__SMYK_LAST_ACTION_CNT_910__ = n;
+          window.__smykTasksBadgeV12144b = n;
+          document.querySelectorAll('[data-smyk-tasks-badge]').forEach((el) => { el.textContent = n > 99 ? '99+' : String(n); el.style.display = n > 0 ? '' : 'none'; });
           renderCleanTextPillTopBarV910();
         }
       })
@@ -1933,7 +1941,7 @@
     const cleanAuditOpts = ['Verified OK', 'Pending', 'In Progress', 'Issue Found', 'Escalated', 'Resolved', 'SENDBACK_FOR_SS', 'AMOUNT_MISMATCH_FLAGGED', 'DUPLICATE_PROOF_FLAGGED'];
     const cleanDueOpts = ['Soon Pay', 'Promised', 'Paid', 'Doubtful', 'Not Reachable', 'Escalated', 'LeftCourse', 'Cancelled'];
     const cleanCounsOpts = ['Soon Pay', 'Promised', 'Paid', 'Doubtful', 'Not Reachable', 'Escalated', 'LeftCourse', 'Cancelled'];
-    const cleanPctOpts = ['10%', '20%', '30%', '40%', '50%', '60%', '70%', '80%', '90%', '100%'];
+    const cleanPctOpts = ['0%', '10%', '20%', '30%', '40%', '50%', '60%', '70%', '80%', '90%', '100%'];
     const cleanFbClsOpts = ['Regular', 'Started', 'Irregular', 'Not Started', 'Dropped'];
     const cleanFbOvrOpts = ['Excellent', 'Good', 'Average', 'Need Attention', 'Poor'];
 

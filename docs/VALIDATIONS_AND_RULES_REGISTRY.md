@@ -517,3 +517,26 @@
 | **Not migrated** | engine `loadDesks` | `v12149/001` not applied | Student desks `409 DESKS_NOT_MIGRATED_V12149`; Desk 1 unaffected | Apply after CMD COMMIT |
 | **Migration hygiene** | `001_bolna_desks_core.sql`, `001_DRYRUN.sql`, `001_APPLY.sql` | Any apply | Core / APPLY have no test rows; DRYRUN test rows only inside a sub-block raising `probe_rollback`, whole run ends in ROLLBACK | None |
 | **Gate 167** | `portal/tests/test_v12149_gate167_security_leads_bolna_desks_suite.js` | All of the above (103 checks, offline) | Build fails on regression | None |
+
+## 26. v12.1.50 Pro-Grade UI · Pages-Not-Popups · Pixel-Stable Tabs · Real Tasks Hub · Live Data Cleanup (Gate 168, staged on `release/v12.1.50`; migration `v12150/001` dry-run only)
+
+| Rule / Lock | Exact Source (`file`, symbol) | Trigger Condition | HTTP / UI Code | Bypass / Override Policy |
+|---|---|---|---|---|
+| **No floating corner pills** | `samyak-v12150-pro-ui.js` `FLOATING_IDS`, sweep; v12147 / v12148 boot | Any page | `#s47Fab` / `#s48Fab` never created; removed if present | None |
+| **Workspaces are pages** | `SamyakPagesV12150.PAGES` / `render`; `renderDeskIntelPageV12148`, `renderPartnerHiringPageV12147` | Opening Pulse / Team Scores / Coach / Legacy Forms / Expenses / Partner 360° / Hiring | Native sub-tab page; old drawer entry points navigate | Role-scoped by `/api/v12148/me`, `/api/v12147/me` |
+| **Fixed top bar** | v700 `cleanPills960`; v910 `renderCleanTextPillTopBarV910` | CMD / Sub-Admin | Leads · Students · Franchise · Partners · Tasks · Menu ▾; no promotion (Menu ▾ active) | Admin via Menu ▾ |
+| **Sub-tab tray stability** | v700 `renderRoleSmartSubtabTrayV835` (`primaryLimitV12150`, `smyk12150-more-lbl`) | Any sub-tab click | Active overflow stays in More ▾; ≤ 4 primary (Franchise bar: 5 fixed) | None |
+| **One Franchise bar** | v700 `franTrayV12150`, `FRAN_LABELS_V12150` | Every Franchise sub-tab | Same 5 tabs, labels, order; no counts | None |
+| **Partners bar one line** | v12150 `collapseBar` | Partners vertical | Split by width only (not by active tab) | None |
+| **Role-scoped header** | v700 `showCashPill12150`, `showMediaBtn12150`, `showFormsBtn12150`, `isTopAdmin12150` | Header render | Cash: counselors / custodians / accounts · 🎬: marketing / content / social · Forms: operational form roles · never CMD / Sub-Admin | Menu ▾ keeps all destinations |
+| **Tasks hub only** | v890 `decorateStageForV890`, `renderMyActionsStageV890` | `#/tasks/*` | Unified Tasks hub (v12144b); no legacy queue | None |
+| **v9 mock guide deleted** | v900 `openContextVoiceVideoGuideV900` | Help / Guide | Learn & Help hub | None |
+| **Badge = hub** | v910 `refreshActionsCountV910` | Header refresh | `/api/v12144b/tasks-hub/summary?scope=I\|WE` → `[data-smyk-tasks-badge]` | None |
+| **Tier 2 batch cap** | `samyak_v12144_mega_release_engine.js` `TIER_POLICY_V12144.tier2BatchMaxRs` | `POST /api/v12144/approvals/batch-approve` | Item > ₹2,000 refused `TIER2_OVER_BATCH_CAP_2000`; UI pre-selects ≤ ₹2,000; two-tap confirm | Approve individually |
+| **Students sort + legacy imports** | `samyak_v12146_sales_cockpit_engine.js` `LEGACY_CERT_IMPORT_SQL_V12150`; v700 engine `queryStudentsDirectoryV700` | Students list | `admission_date DESC`; `*.pdf*` / `Z*` ₹0 rows hidden | `legacy=1` toggle "Archive / Legacy Cert Imports" |
+| **% Course range** | v800 `sanitizePctCourseV12150`, `isValidPctCourseInputV12150`, `DEPT_DROPDOWNS_V800.pctCourse` | Desk update / batch / seed load / Sheets mapper | Single `400 PCT_COURSE_RANGE_V12150`; batch row skipped; dates / times / > 100 % blanked | Status words (OVER, NoClass…) kept |
+| **% Course migration hygiene** | `migrations/v12150/001_pct_course_cleanup_core.sql`, `001_DRYRUN.sql`, `001_APPLY.sql` | Apply | Core / APPLY no test rows; every change logged old → new; idempotent | Restore from `samyak_v12150_pct_course_cleanup_log` |
+| **Franchise fee form labels** | `samyak-v854-franchise-meritto-b2b.js` `smyk12150-fld`, `cleanParen12150` | Fee & Installments | 11 labelled inputs; no empty `()` | None |
+| **Lead list quick actions** | `samyak-v12146-sales-cockpit.js` `headerHtml`, `data-qa-call` / `data-qa-wa` / `data-qa-open` | Lead row | Call via logged `/touch`; WA template panel; Open Lead 360° | RBAC of `/touch` unchanged |
+| **Partner Health bands** | `samyak_v12147_partner_hiring_engine.js` `healthScoreV12147`, `HEALTH_BANDS_V12150` | `/api/v12147/partners/health`, `/360x` | GREEN ≥ 75 · Yellow 55–74 · RED < 55; down ≥ 50 % / royalty ≥ ₹50k or > 30 d / ticket > 48 h never GREEN | None |
+| **Gate 168** | `portal/tests/test_v12150_gate168_pro_ui_pages_tasks_data_suite.js` | All of the above (72 checks; 8 read a headless report via `H168_REPORT`) | Build fails on regression | None |

@@ -24,7 +24,7 @@
   const S = { me: null, tab: '', period: 'MONTH', self: null, health: null, p360: null, hiring: null, ticket: null, timer: null, branch: '' };
   function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
   function inr(n) { return (Number(n) < 0 ? '−' : '') + '₹' + Math.abs(Math.round(Number(n || 0))).toLocaleString('en-IN'); }
-  function toast(msg) { if (typeof window.toastV700 === 'function') window.toastV700(msg); else if (typeof window.showToast === 'function') window.showToast(msg); else window.alert(msg); }
+  function toast(msg) { if (typeof window.toastV700 === 'function') window.toastV700(msg); else if (typeof window.showToast === 'function') window.showToast(msg); else { const t = document.createElement('div'); t.textContent = String(msg || ''); t.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:99997;background:#0f172a;color:#fff;border-radius:10px;padding:9px 14px;font:600 13px system-ui'; document.body.appendChild(t); setTimeout(() => t.remove(), 3200); } }
   const nativeFetch = window.fetch.bind(window);
   async function api(method, url, body) {
     try {
@@ -39,13 +39,16 @@
 
   // ---------------------------------------------------------------- styles
   const css = `
-#s47Fab{position:fixed;left:16px;bottom:16px;z-index:99990;border:0;border-radius:999px;padding:10px 14px;background:#0f172a;color:#fff;font:600 13px system-ui;box-shadow:0 6px 20px rgba(0,0,0,.25);cursor:pointer}
 #s47Drawer{position:fixed;top:0;right:0;bottom:0;width:min(980px,100vw);z-index:99991;background:#f8fafc;box-shadow:-10px 0 30px rgba(0,0,0,.25);display:flex;flex-direction:column;font:13px system-ui;color:#0f172a}
 #s47Drawer header{display:flex;gap:8px;align-items:center;padding:10px 14px;background:#0f172a;color:#fff}
 #s47Drawer header b{flex:1}
 #s47Drawer .s47tabs button,#s47Drawer .s47pill{border:1px solid #cbd5e1;background:#fff;border-radius:999px;padding:5px 10px;margin:2px;cursor:pointer;font:inherit}
 #s47Drawer .s47tabs button.on,#s47Drawer .s47pill.on{background:#2563eb;color:#fff;border-color:#2563eb}
 #s47Body{flex:1;overflow:auto;padding:12px 14px}
+#s47Drawer.s47page{position:static;inset:auto;width:100%;max-width:100%;z-index:auto;box-shadow:none;background:transparent;min-width:0}
+#s47Drawer.s47page>header{display:none}
+#s47Drawer.s47page #s47Body{overflow:visible;padding:0}
+.s47ask textarea{width:100%;box-sizing:border-box;min-height:70px;border:1px solid #cbd5e1;border-radius:8px;padding:6px;font:inherit}
 .s47card{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:12px;margin:0 0 12px}
 .s47card h4{margin:0 0 8px;font-size:14px}
 .s47grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
@@ -73,11 +76,7 @@ textarea.s47in{min-height:90px}
     if (!me || !me.ok) return;
     S.me = me;
     if (!(me.canSelfView || me.canSupport || me.canHiring)) return;
-    const fab = document.createElement('button');
-    fab.id = 's47Fab'; fab.type = 'button';
-    fab.textContent = me.canSelfView ? '🏠 My Branch' : (me.canSupport ? '🤝 Partner 360°' : '🧲 Hiring Copilot');
-    fab.addEventListener('click', openDrawer);
-    document.body.appendChild(fab);
+    // v12.1.50: no floating corner pill — My Branch / Partner 360° / Hiring Copilot are 🤝 Partners sub-tabs.
     installFetchGuards();
   }
   function tabs() {
@@ -87,16 +86,29 @@ textarea.s47in{min-height:90px}
     if (S.me.canHiring) t.push(['hiring', '🧲 Hiring Copilot']);
     return t;
   }
+  // v12.1.50: render one workspace ('self' | 'health' | 'hiring') inline as a native page inside host.
+  async function renderPage47(host, tab) {
+    if (!host) return false;
+    injectCss();
+    if (!S.me) { const me = await api('GET', '/api/v12147/me'); if (!me || !me.ok) { host.innerHTML = `<div class="s47card">${esc((me && me.error) || 'Sign in required')}</div>`; return true; } S.me = me; }
+    if (!tabs().some(([k]) => k === tab)) { host.innerHTML = '<div class="s47card s47muted">This workspace is not available for your role.</div>'; return true; }
+    const stale = document.getElementById('s47Drawer'); if (stale && !host.contains(stale)) stale.remove();
+    if (S.tab !== tab) { S.ticket = null; S.p360 = null; }
+    S.tab = tab;
+    host.innerHTML = '<div id="s47Drawer" class="s47page" data-v12150-page="1"><span class="s47tabs" hidden></span><div id="s47Body"></div></div>';
+    await load();
+    return true;
+  }
+  window.renderPartnerHiringPageV12147 = renderPage47;
+  window.partnerHiringTabsV12147 = async function () {
+    if (!S.me) { const me = await api('GET', '/api/v12147/me'); if (!me || !me.ok) return []; S.me = me; }
+    return tabs().map(([k]) => k);
+  };
   function openDrawer() {
-    let d = document.getElementById('s47Drawer');
-    if (!d) {
-      d = document.createElement('div'); d.id = 's47Drawer';
-      d.innerHTML = `<header><b>v12.1.47 · Partner & Hiring</b><span class="s47tabs"></span><button class="s47btn alt" data-close>✕</button></header><div id="s47Body"></div>`;
-      document.body.appendChild(d);
-      d.querySelector('[data-close]').addEventListener('click', () => { d.remove(); if (S.timer) clearInterval(S.timer); });
-    }
-    if (!S.tab) S.tab = tabs()[0][0];
-    renderTabs(); load();
+    // v12.1.50: no slide-over — open the matching 🤝 Partners sub-tab page.
+    const t = S.tab || (tabs()[0] || [])[0] || 'health';
+    const sub = ({ self: 'MY_BRANCH_V12150', health: 'P360_V12150', hiring: 'HIRING_V12150' })[t] || 'P360_V12150';
+    if (typeof window.navV700 === 'function') return window.navV700('PARTNERS', sub);
   }
   function renderTabs() {
     const host = document.querySelector('#s47Drawer .s47tabs'); if (!host) return;
@@ -164,6 +176,17 @@ textarea.s47in{min-height:90px}
       if (out.ok) { toast('Submitted — Accounts will verify.'); m.remove(); } else toast(out.error || 'Could not submit.');
     });
   }
+  function ask47(label, minLen) {
+    return new Promise((resolve) => {
+      const m = modal(`<div class="s47ask"><div style="font-weight:700;margin-bottom:8px;white-space:pre-line">${esc(label)}</div><textarea></textarea>
+        <div class="s47muted" data-err style="color:#b91c1c;min-height:16px"></div>
+        <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:6px"><button class="s47btn alt" data-x>Cancel</button><button class="s47btn" data-ok>OK</button></div></div>`);
+      const ta = m.querySelector('textarea'); if (ta) ta.focus();
+      const done = (v) => { m.remove(); resolve(v); };
+      m.querySelector('[data-x]').addEventListener('click', () => done(null));
+      m.querySelector('[data-ok]').addEventListener('click', () => { const v = (ta.value || '').trim(); if (minLen && v.length < minLen) { m.querySelector('[data-err]').textContent = `At least ${minLen} characters.`; return; } done(v); });
+    });
+  }
   function modal(html) { const m = document.createElement('div'); m.className = 's47modal'; m.innerHTML = `<div>${html}</div>`; document.body.appendChild(m); return m; }
 
   // ---------------------------------------------------------------- 🏠 My Branch
@@ -217,7 +240,7 @@ textarea.s47in{min-height:90px}
     const d = await api('GET', '/api/v12147/partners/health');
     if (!d.ok) return body(`<div class="s47card">${esc(d.error || 'Could not load.')}</div>`);
     S.health = d;
-    const rows = d.partners.map(p => `<tr class="s47row" data-b="${esc(p.branch)}"><td>${BAND[p.band]} <b>${p.healthScore}</b></td><td>${esc(p.branch)}${p.escalate48h ? ` <span class="s47badge RED">⏱ ${p.tickets48h} > 48h → Girish/CMD</span>` : ''}<div class="s47muted">${esc(p.reasons.join(' · '))}</div></td><td class="s47num">${inr(p.collectedThisMonthRs)}<div class="s47muted">prev ${inr(p.collectedLastMonthRs)}</div></td><td class="s47num">${p.admissionsThisMonth}</td></tr>`).join('');
+    const rows = (d.partners || []).map(p => `<tr class="s47row" data-b="${esc(p.branch)}"><td>${BAND[p.band]} <b>${p.healthScore}</b></td><td>${esc(p.branch)}${p.escalate48h ? ` <span class="s47badge RED">⏱ ${p.tickets48h} > 48h → Girish/CMD</span>` : ''}<div class="s47muted">${esc(p.reasons.join(' · '))}</div></td><td class="s47num">${inr(p.collectedThisMonthRs)}<div class="s47muted">prev ${inr(p.collectedLastMonthRs)}</div></td><td class="s47num">${p.admissionsThisMonth}</td></tr>`).join('');
     const extra = S.me.canRadar ? '<button class="s47btn red" data-alerts>🚨 Royalty-impact alerts</button>' : '';
     const host = body(`<div class="s47card"><h4>Early-Warning Partner Health — ${d.total} active partners · 🔴 ${d.red} · 🟡 ${d.amber} · 🟢 ${d.green}</h4>${extra}
       <table class="s47t"><tr><th>Score</th><th>Branch</th><th class="s47num">Collected (month)</th><th class="s47num">Adm.</th></tr>${rows}</table></div>`);
@@ -275,7 +298,7 @@ textarea.s47in{min-height:90px}
     const d = await api('GET', '/api/v12147/hiring/tickets');
     if (!d.ok) return body(`<div class="s47card">${esc(d.error || 'Could not load.')}</div>`);
     S.hiring = d;
-    const rows = d.tickets.map(t => `<tr class="s47row" data-t="${esc(t.ticketId)}"><td>${BAND[t.trafficLight] || ''}</td><td><b>${esc(t.roleTitle)}</b><div class="s47muted">${esc(t.branch)}</div></td><td><span class="s47badge ${esc(t.retentionGateLevel)}">${esc(t.retentionGateLevel)}</span><div class="s47muted">6m ${t.prior6m} · 12m ${t.prior12m}</div></td><td>${esc(t.status)}<div class="s47muted">${esc((t.alarms || []).slice(0, 2).join(' · '))}</div></td><td class="s47num">${t.channelsPosted}</td></tr>`).join('') || '<tr><td colspan="5" class="s47muted">No open tickets.</td></tr>';
+    const rows = (d.tickets || []).map(t => `<tr class="s47row" data-t="${esc(t.ticketId)}"><td>${BAND[t.trafficLight] || ''}</td><td><b>${esc(t.roleTitle)}</b><div class="s47muted">${esc(t.branch)}</div></td><td><span class="s47badge ${esc(t.retentionGateLevel)}">${esc(t.retentionGateLevel)}</span><div class="s47muted">6m ${t.prior6m} · 12m ${t.prior12m}</div></td><td>${esc(t.status)}<div class="s47muted">${esc((t.alarms || []).slice(0, 2).join(' · '))}</div></td><td class="s47num">${t.channelsPosted}</td></tr>`).join('') || '<tr><td colspan="5" class="s47muted">No open tickets.</td></tr>';
     const host = body(`<div class="s47grid"><div class="s47card"><h4>Open tickets — 🔴 ${d.red} · 🟡 ${d.yellow} · 🟢 ${d.green} · 🧊 frozen ${d.frozen}</h4>
         <button class="s47btn" data-new>＋ New hiring ticket</button> ${S.me.canImportCandidates ? '<button class="s47btn alt" data-import>⬆ Import candidates CSV</button>' : ''} ${S.me.canSupport || S.me.canUnlockRetention ? '<button class="s47btn alt" data-risk>Branch retention risk</button>' : ''}</div></div>
       <div class="s47card"><table class="s47t"><tr><th></th><th>Role / branch</th><th>Retention gate</th><th>Status / alarms</th><th class="s47num">Posted</th></tr>${rows}</table></div>`);
@@ -376,7 +399,8 @@ textarea.s47in{min-height:90px}
     }));
     host.querySelectorAll('[data-act]').forEach(a => a.addEventListener('click', () => { api('POST', `/api/v12147/hiring/tickets/${encodeURIComponent(t.ticketId)}/activity`, { activity: a.getAttribute('data-act'), candidateId: a.getAttribute('data-c') }); }));
     host.querySelectorAll('[data-log]').forEach(b => b.addEventListener('click', async () => {
-      const note = window.prompt('Note (optional)') || '';
+      const note = await ask47('Note (optional)', 0);
+      if (note === null) return;
       const out = await api('POST', `/api/v12147/hiring/tickets/${encodeURIComponent(t.ticketId)}/activity`, { activity: b.getAttribute('data-log'), note });
       if (out.ok) openTicket(t.ticketId); else toast(out.error || 'Could not save.');
     }));
@@ -390,7 +414,7 @@ textarea.s47in{min-height:90px}
       if (out.ok) { toast('Saved.'); openTicket(t.ticketId); } else toast(out.error || 'Could not save.');
     });
   }
-  function copy(text) { try { navigator.clipboard.writeText(text); toast('Copied.'); } catch (_e) { window.prompt('Copy:', text); } }
+  function copy(text) { try { navigator.clipboard.writeText(text).then(() => toast('Copied.'), () => toast('Copy blocked by the browser — select the text and copy.')); } catch (_e) { toast('Copy blocked by the browser — select the text and copy.'); } }
 
   // ---------------------------------------------------------------- fetch guards (discount warning + legacy hiring reason)
   const ADMISSION_RE = /\/api\/(v735\/forms\/submit|v1215\/forms\/(new-admission|due-fee))(\?|$)/;
@@ -424,7 +448,7 @@ textarea.s47in{min-height:90px}
       if (ft === 'REQUEST_TRAINER' && res.status === 400) {
         let j = null; try { j = await res.clone().json(); } catch (_e) { j = null; }
         if (j && j.code === 'PREVIOUS_EXIT_REASON_REQUIRED_V12147') {
-          const why = window.prompt(`${j.gate && j.gate.reason ? j.gate.reason + '\n' : ''}Why did the previous person leave?`) || '';
+          const why = (await ask47(`${j.gate && j.gate.reason ? j.gate.reason + '\n' : ''}Why did the previous person leave?`, 5)) || '';
           if (why.trim().length >= 5) {
             if (parsed.payload && typeof parsed.payload === 'object') parsed.payload.previousExitReason = why.trim(); else parsed.previousExitReason = why.trim();
             return prev.call(this, input, Object.assign({}, init, { body: JSON.stringify(parsed) }));

@@ -1,0 +1,66 @@
+/* v12.1.50 (Gate 168) — Samyak neutral design tokens + calm chrome + zero horizontal clipping at 1280 / 1440 px.
+ * Loaded last so it wins over legacy chrome rules. Status colours stay semantic (ok / warn / bad / info). */
+:root {
+  --smyk-canvas: #F8FAFC;
+  --smyk-surface: #FFFFFF;
+  --smyk-border: #E2E8F0;
+  --smyk-ink: #0F172A;
+  --smyk-muted: #475569;
+  --smyk-brand: #1D4ED8;
+  --smyk-brand-soft: #EFF6FF;
+  --smyk-ok: #15803D;   --smyk-ok-bg: #F0FDF4;
+  --smyk-warn: #B45309; --smyk-warn-bg: #FFFBEB;
+  --smyk-bad: #B91C1C;  --smyk-bad-bg: #FEF2F2;
+  --smyk-info: #1D4ED8; --smyk-info-bg: #EFF6FF;
+  --smyk-radius: 10px;
+  --smyk-weight-strong: 600;
+  --smyk-weight-head: 700;
+}
+
+/* ---- Calm chrome: top bar, sub-tab bars, header utility pills (no 800/900 shouting, no gradients) ---- */
+#smyk700TopNavBar .smyk910-top-pill,
+.smyk700-subtab-btn,
+.smyk12128-tab {
+  font-weight: var(--smyk-weight-strong) !important;
+  color: var(--smyk-ink);
+  background: var(--smyk-surface);
+  border: 1px solid var(--smyk-border) !important;
+  box-shadow: none !important;
+  white-space: nowrap;
+}
+#smyk700TopNavBar .smyk910-top-pill.active,
+.smyk700-subtab-btn.active,
+.smyk12128-tab.active {
+  background: var(--smyk-brand) !important;
+  border-color: var(--smyk-brand) !important;
+  color: #fff !important;
+}
+.smyk700-subtab-cnt { font-weight: var(--smyk-weight-strong) !important; }
+.smyk700-hdr-right .smyk910-hdr-util-pill { font-weight: var(--smyk-weight-strong) !important; box-shadow: none !important; }
+#smyk12132TopCashPill { background: var(--smyk-ok) !important; }
+
+/* ---- Pixel-stable single-line bars ----
+ * The header is space-between (left · nav · right); when the right cluster grew after boot the centred nav moved ~34 px.
+ * The nav is now anchored right after the left block, so its tabs keep the same x on every click. */
+#smyk700AppleHeader > .smyk700-hdr-left { flex: 0 0 auto; }
+#smyk700AppleHeader > #smyk700TopNavBar { margin-left: 12px !important; margin-right: auto !important; flex: 0 1 auto; }
+#smyk700TopNavBar { flex-wrap: nowrap !important; min-width: 0; }
+.smyk700-subtab-tray { flex-wrap: nowrap !important; min-width: 0; max-width: 100%; }
+
+/* ---- Zero horizontal clipping (1280 / 1440 px): flex / grid children may shrink, wide tables scroll inside their card ---- */
+html, body { max-width: 100%; }
+#smyk700AppleOsStage { min-width: 0; max-width: 100%; box-sizing: border-box; }
+#smyk700AppleOsStage > *,
+#smyk700AppleOsStage .card700,
+#smyk700AppleOsStage .bento700-card,
+#smyk700AppleOsStage [style*="display:flex"] > *,
+#smyk700AppleOsStage [style*="display:grid"] > *,
+#smyk700AppleOsStage [style*="display: flex"] > *,
+#smyk700AppleOsStage [style*="display: grid"] > * { min-width: 0; }
+#smyk700AppleOsStage .card700 { max-width: 100%; box-sizing: border-box; }
+.tbl700-wrap, .smyk854-table-wrap { max-width: 100%; overflow-x: auto !important; }
+.tbl700 th { white-space: normal; overflow-wrap: anywhere; }
+.smyk920-bulk-apply-bar { flex-wrap: wrap !important; min-width: 0; max-width: 100%; box-sizing: border-box; }
+.smyk920-bulk-apply-bar > * { min-width: 0; max-width: 100%; }
+.smyk920-bulk-apply-bar > button { flex: 0 0 auto; }
+.smyk854-inp, .filter700-input, .filter700-select { max-width: 100%; box-sizing: border-box; }

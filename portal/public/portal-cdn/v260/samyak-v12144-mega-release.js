@@ -258,7 +258,7 @@
       <span><strong>${esc(i.id)}</strong> · ${esc(i.formType)} · ${esc(i.branch)} · ${esc(i.enrolmentId)}<br>
       <span style="color:#475569;">${inr(i.amountRs)} · ${esc(i.policyViolated)} · by ${esc(i.submitter)} · ${esc(i.createdAtIst)}</span>${extra || ''}</span>
       <span style="display:flex;gap:6px;align-items:center;">
-        ${i.tier === 2 ? `<input type="checkbox" data-t2="${esc(i.id)}" checked>` : ''}
+        ${i.tier === 2 && Number(i.amountRs || 0) <= 2000 ? `<input type="checkbox" data-t2="${esc(i.id)}" checked title="Included in Approve All (≤ ₹2,000)">` : ''}
         <button type="button" class="btn700 btn700-soft" data-recon="${esc(i.id)}">↩ Reject / Reconsider</button></span></div>`;
     el.innerHTML = `
       <div style="font-size:12px;color:#475569;margin-bottom:8px;">Runner: <strong>${esc(d.runnerMode)}</strong> · Working hours Mon–Sat 10:00–19:00 IST (clock pauses overnight &amp; Sundays) · ${esc(d.nowIst)}</div>
@@ -267,7 +267,7 @@
         ${(t.tier1 || []).map((i) => row(i, `<br><span style="color:#047857;font-weight:800;" data-countdown="${Number(i.sla && i.sla.workingMsRemaining) || 0}" data-running="${i.sla && i.sla.clockRunning ? 1 : 0}" data-suffix="${i.sla && i.sla.autoApproveAtIst ? esc(' · auto at ' + i.sla.autoApproveAtIst) : ''}">⏱ ${esc(fmtRemaining(i.sla && i.sla.workingMsRemaining))}${i.sla && i.sla.autoApproveAtIst ? ' · auto at ' + esc(i.sla.autoApproveAtIst) : ''}</span>`)).join('') || '<div style="color:#64748b;font-size:12.5px;">Nothing waiting.</div>'}
       </div>
       <div class="card700" style="padding:12px;margin-bottom:10px;border-left:4px solid #d97706;">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;"><span style="font-weight:900;">Tier 2 · Batch review (${(t.tier2 || []).length}) — never automatic</span>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;"><span style="font-weight:700;">Tier 2 · Batch review (${(t.tier2 || []).length}) — never automatic · Approve All covers items ≤ ₹2,000</span>
         ${(t.tier2 || []).length ? '<button type="button" class="btn700 btn700-amber" data-approveall="1">✅ Approve All Selected</button>' : ''}</div>
         ${(t.tier2 || []).map((i) => row(i)).join('') || '<div style="color:#64748b;font-size:12.5px;">Nothing waiting.</div>'}
       </div>
@@ -279,7 +279,8 @@
     if (all) all.addEventListener('click', async () => {
       const ids = Array.from(el.querySelectorAll('[data-t2]')).filter((c) => c.checked).map((c) => c.getAttribute('data-t2'));
       if (!ids.length) return toast('Select at least one item.');
-      if (!window.confirm(`Approve ${ids.length} Tier-2 item(s)?`)) return;
+      // v12.1.50: in-app two-tap confirm instead of a browser confirm() popup
+      if (all.getAttribute('data-armed') !== '1') { all.setAttribute('data-armed', '1'); all.textContent = `Tap again to approve ${ids.length} item(s)`; setTimeout(() => { if (all.isConnected) { all.removeAttribute('data-armed'); all.textContent = '✅ Approve All Selected'; } }, 5000); return; }
       const r = await api('POST', '/api/v12144/approvals/batch-approve', { ids });
       toast(r.ok ? `Approved ${r.approved.length}, refused ${r.refused.length}` : (r.error || 'Failed'), r.ok ? 'success' : 'error');
       renderApprovals(el);

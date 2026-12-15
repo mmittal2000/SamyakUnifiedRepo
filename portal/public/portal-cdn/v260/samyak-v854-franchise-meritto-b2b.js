@@ -2601,6 +2601,8 @@
   // ==========================================================================
   // SAMYAK v9.3.0 — COMPLETE FRANCHISE PORTAL ISSUES UI SUITE (ROWS 09–40 + ROW 06)
   // ==========================================================================
+  // v12.1.50: never print an empty "()" when an installment has no UTR / date
+  function cleanParen12150(v) { const t = String(v == null ? '' : v).trim(); return t ? ` (${esc(t)})` : ''; }
   function inr930(n) {
     return '₹' + Math.round(Number(n || 0)).toLocaleString('en-IN');
   }
@@ -2986,21 +2988,21 @@
             <h3 style="margin:0 0 6px;font-size:17px;">💰 Franchise Fee &amp; Installment Payment Tracking System (Editable Existing Entries · Mandatory New Entry Fields)</h3>
             <div style="font-size:12px;color:#475569;margin-bottom:10px;">Agreed Fee: <strong>${inr930(kp.totalAgreedFranchiseFeeRs)}</strong> · Received: <strong style="color:#059669;">${inr930(kp.totalReceivedFranchiseFeeRs)}</strong> · Pending Balance: <strong style="color:#dc2626;">${inr930(kp.totalPendingFranchiseFeeRs)}</strong> across ${accs.length} Partner Accounts.</div>
             <div id="smyk998FeeFormCard" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:7px;background:#f0fdf4;padding:11px;border-radius:10px;margin-bottom:12px;border:1px solid #86efac;">
-              <input id="smyk930FeeId" class="smyk854-inp" placeholder="Account ID (blank = New Entry)" />
-              <input id="smyk930FeePartner" class="smyk854-inp" required placeholder="Partner Name *" />
-              <input id="smyk930FeeBranch" class="smyk854-inp" required placeholder="Branch / City *" />
-              <input id="smyk930FeeAgreed" type="number" class="smyk854-inp" required placeholder="Agreed Fee ₹ *" value="500000" />
-              <input id="smyk930FeeToken" type="number" class="smyk854-inp" required placeholder="Token Booking ₹ *" />
-              <input id="smyk930FeeRoyPct" type="number" class="smyk854-inp" required placeholder="Royalty % *" value="15" />
-              <input id="smyk930FeeInstAmt" type="number" class="smyk854-inp" placeholder="New Installment ₹ *" />
-              <input id="smyk930FeeUtr" class="smyk854-inp" required placeholder="UTR / Receipt Ref *" />
-              <input id="smyk930FeeProof" class="smyk854-inp" required placeholder="Receipt Proof URL / Ref *" />
-              <input id="smyk930FeeDue" type="date" class="smyk854-inp" required title="Next Payment Due Date *" />
-              <select id="smyk930FeeGstSt" class="smyk854-sel">
+              <label class="smyk12150-fld"><span>Account ID (leave blank for a new entry)</span><input id="smyk930FeeId" class="smyk854-inp" placeholder="Account ID (blank = New Entry)" /></label>
+              <label class="smyk12150-fld"><span>Partner name *</span><input id="smyk930FeePartner" class="smyk854-inp" required placeholder="Partner Name *" /></label>
+              <label class="smyk12150-fld"><span>Branch / City *</span><input id="smyk930FeeBranch" class="smyk854-inp" required placeholder="Branch / City *" /></label>
+              <label class="smyk12150-fld"><span>Agreed franchise fee (₹) *</span><input id="smyk930FeeAgreed" type="number" class="smyk854-inp" required placeholder="Agreed Fee ₹ *" value="500000" /></label>
+              <label class="smyk12150-fld"><span>Token booking (₹) *</span><input id="smyk930FeeToken" type="number" class="smyk854-inp" required placeholder="Token Booking ₹ *" /></label>
+              <label class="smyk12150-fld"><span>Royalty % *</span><input id="smyk930FeeRoyPct" type="number" class="smyk854-inp" required placeholder="Royalty % *" value="15" /></label>
+              <label class="smyk12150-fld"><span>New installment (₹)</span><input id="smyk930FeeInstAmt" type="number" class="smyk854-inp" placeholder="New Installment ₹ *" /></label>
+              <label class="smyk12150-fld"><span>UTR / receipt ref *</span><input id="smyk930FeeUtr" class="smyk854-inp" required placeholder="UTR / Receipt Ref *" /></label>
+              <label class="smyk12150-fld"><span>Receipt proof (URL / ref) *</span><input id="smyk930FeeProof" class="smyk854-inp" required placeholder="Receipt Proof URL / Ref *" /></label>
+              <label class="smyk12150-fld"><span>Next payment due date *</span><input id="smyk930FeeDue" type="date" class="smyk854-inp" required title="Next Payment Due Date *" /></label>
+              <label class="smyk12150-fld"><span>18% GST status *</span><select id="smyk930FeeGstSt" class="smyk854-sel">
                 <option value="Pending">18% GST: Pending *</option>
                 <option value="Partial GST Received">18% GST: Partial Received</option>
                 <option value="Paid (18% GST Settled)">18% GST: Paid &amp; Settled</option>
-              </select>
+              </select></label>
               <button type="button" class="smyk854-btn smyk854-btn-green" onclick="window.smyk930SaveFeeInstallment()">💾 Save New / Edited Entry</button>
             </div>
             <div class="smyk854-table-card">
@@ -3017,7 +3019,7 @@
                       <td style="color:${Number(a.pendingFeeRs) > 0 ? '#dc2626' : '#059669'};font-weight:900;">${inr930(a.pendingFeeRs)}</td>
                       <td>${inr930(a.gstAmountRs)}<div><span class="smyk854-pill" style="background:#eff6ff;color:#1e40af;">${esc(a.gstPaymentStatus)}</span></div></td>
                       <td style="font-size:11px;">
-                        ${(a.installments || []).map(i => `<div>• <b>${esc(i.instNo)}:</b> ${inr930(i.amountRs)} (${esc(i.utrOrRef)}) ${i.proofUrl ? `<a href="${esc(i.proofUrl)}" target="_blank">📎 Proof</a>` : ''}</div>`).join('')}
+                        ${(a.installments || []).map(i => `<div>• <b>${esc(i.instNo)}:</b> ${inr930(i.amountRs)}${cleanParen12150(i.utrOrRef)} ${i.proofUrl ? `<a href="${esc(i.proofUrl)}" target="_blank">📎 Proof</a>` : ''}</div>`).join('')}
                       </td>
                       <td style="font-size:11px;">
                         Due: <strong>${esc(a.nextDueDate || 'Clear')}</strong>
@@ -4403,3 +4405,5 @@
   };
 
 })();
+
+;(function () { try { if (document.getElementById('smyk12150FldCss')) return; const st = document.createElement('style'); st.id = 'smyk12150FldCss'; st.textContent = '.smyk12150-fld{display:flex;flex-direction:column;gap:3px;min-width:0;font-size:11px;font-weight:600;color:#475569}.smyk12150-fld>input,.smyk12150-fld>select{width:100%;min-width:0;box-sizing:border-box}'; (document.head || document.documentElement).appendChild(st); } catch (_e) {} })();

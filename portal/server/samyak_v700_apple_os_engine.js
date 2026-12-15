@@ -1847,7 +1847,10 @@ async function queryStudentsDirectoryV700(pool, viewer, params = {}) {
           where.push(`("${cFac}" IS NULL OR TRIM(CAST("${cFac}" AS TEXT)) = '' OR UPPER(CAST("${cFac}" AS TEXT)) IN ('SAMYAK', 'UNASSIGNED', 'TBD'))`);
         }
 
-        let orderSql = `(CASE WHEN CAST("${cId}" AS TEXT) ~ '^[0-9]{4}-' THEN 0 ELSE 1 END) ASC, "${cId}" DESC`;
+        // v12.1.50: default NEWEST = real admission_date DESC (newest Dec-2026 2612-* admissions on top), ID as tiebreak.
+        let orderSql = cDate
+          ? `"${cDate}" DESC NULLS LAST, (CASE WHEN CAST("${cId}" AS TEXT) ~ '^[0-9]{4}-' THEN 0 ELSE 1 END) ASC, "${cId}" DESC`
+          : `(CASE WHEN CAST("${cId}" AS TEXT) ~ '^[0-9]{4}-' THEN 0 ELSE 1 END) ASC, "${cId}" DESC`;
         if (sortBy === 'DUE_DESC') orderSql = `${balExpr} DESC, "${cId}" DESC`;
         else if (sortBy === 'DUE_ASC') orderSql = `${balExpr} ASC, "${cId}" DESC`;
         else if (sortBy === 'PAID_DESC') orderSql = `${paidExpr} DESC, "${cId}" DESC`;
