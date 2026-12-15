@@ -214,5 +214,6 @@ module.exports = {
   V53_LEAD_WEBHOOK_PATH_RE_V12149,
   PUBLIC_JOBSITE_POST_PATH_RE_V12149,
   MACHINE_CALLBACK_PATH_RE_V12149,
-  isServerToServerKeyValidV12149
+  isServerToServerKeyValidV12149,
+  isTrustedInternalSyncOrSanityTokenV12138 // v12.1.52b: reused by the v53 GET / MM session locks
 };
