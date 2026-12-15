@@ -463,9 +463,24 @@ async function bridgeFormIntoV735SubmittedFormsV913(pool, rawForm, deps = {}) {
     }
   }
 
-  const crs = cleanStr(rawForm.course || pJson.course || (truthStu && truthStu.c) || '');
-  const plainName = cleanStr(rawForm.student_name || rawForm.studentName || (truthStu && truthStu.n) || stuTitleRaw || 'Portal Entry');
-  const displayTitle = cleanStr(rawForm.studentOrTitle) || (crs && !plainName.includes('·') ? `${plainName} · ${crs}` : plainName);
+  // v12.1.43 P0-3: never persist the "Portal Entry" placeholder — resolve the real student from payload / admissions.
+  const guardV12143 = require('./samyak_v12143_franchise_intake_guard');
+  let admV12143 = null;
+  const nameCandV12143 = cleanStr(rawForm.student_name || rawForm.studentName || pJson.studentName || pJson.student_name || pJson.fullName || pJson.name || (truthStu && truthStu.n) || stuTitleRaw.split('·')[0]);
+  if ((isNew || isDue) && eidUp && pool && guardV12143.isPortalEntryPlaceholderV12143(nameCandV12143)) {
+    try {
+      const ar = await pool.query(`SELECT student_name, course_name FROM admissions WHERE UPPER(enrollment_id) = UPPER($1) LIMIT 1`, [eidUp]);
+      admV12143 = (ar.rows && ar.rows[0]) || null;
+    } catch (_eAdm) {}
+  }
+  const crs = cleanStr(rawForm.course || pJson.course || (truthStu && truthStu.c) || (admV12143 && admV12143.course_name) || '');
+  const plainName = (isNew || isDue)
+    ? guardV12143.resolveFormStudentNameV12143({ enrolmentId: eidUp, studentName: nameCandV12143, payload: pJson }, admV12143)
+    : cleanStr(rawForm.student_name || rawForm.studentName || (truthStu && truthStu.n) || stuTitleRaw || 'Center Expense');
+  const rawTitleV12143 = cleanStr(rawForm.studentOrTitle);
+  const displayTitle = (rawTitleV12143 && !guardV12143.isPortalEntryPlaceholderV12143(rawTitleV12143))
+    ? rawTitleV12143
+    : (crs && !plainName.includes('·') ? `${plainName} · ${crs}` : plainName);
   const mode = cleanStr(rawForm.mode || rawForm.payment_mode || pJson.paymentMode || pJson.mode || 'Verified Receipt');
   const proofUrl = cleanStr(rawForm.proofUrl || pJson.existingProofUrl || pJson.proofUrl || '');
   const isSheetOrSynced = Boolean(rawForm.fromSheetTruth || rawForm.sync_status === 'SYNCED' || isoDt < new Date(Date.now() + 19800000).toISOString().slice(0, 10) || !/cash/i.test(mode));
@@ -520,7 +535,16 @@ async function bridgeFormIntoV735SubmittedFormsV913(pool, rawForm, deps = {}) {
        ON CONFLICT (form_id) DO UPDATE SET
          enrolment_id = CASE WHEN EXCLUDED.enrolment_id <> '' THEN EXCLUDED.enrolment_id ELSE samyak_submitted_forms_v751.enrolment_id END,
          amount_rs = GREATEST(COALESCE(samyak_submitted_forms_v751.amount_rs, 0), EXCLUDED.amount_rs),
-         submitted_date = EXCLUDED.submitted_date`,
+         submitted_date = EXCLUDED.submitted_date,
+         student_or_title = CASE
+           WHEN COALESCE(samyak_submitted_forms_v751.student_or_title, '') ~* '^\\s*(portal\\s*entry)?\\s*(·|$)'
+                AND COALESCE(EXCLUDED.student_or_title, '') !~* '^\\s*(portal\\s*entry)?\\s*(·|$)'
+           THEN EXCLUDED.student_or_title ELSE samyak_submitted_forms_v751.student_or_title END,
+         payload_json = CASE
+           WHEN COALESCE(samyak_submitted_forms_v751.payload_json->>'studentName', '') ~* '^\\s*(portal\\s*entry)?\\s*$'
+                AND COALESCE(EXCLUDED.payload_json->>'studentName', '') !~* '^\\s*(portal\\s*entry)?\\s*$'
+           THEN COALESCE(samyak_submitted_forms_v751.payload_json, '{}'::jsonb) || jsonb_build_object('studentName', EXCLUDED.payload_json->>'studentName')
+           ELSE samyak_submitted_forms_v751.payload_json END`,
       [
         formObj.formId, formObj.submittedDate, formObj.formType, formObj.formTypeLabel,
         formObj.enrolmentId, formObj.studentOrTitle, formObj.branch, formObj.amountRs,

@@ -407,6 +407,11 @@ async function healYuvrajAndSqlTruthOnBootV790(pool, v735Api) {
             });
           }
         }
+        // v12.1.43 P0-3: Accounts / Verification / Settlement never shows "Portal Entry" — heal from admissions.
+        try {
+          await require('./samyak_v12143_franchise_intake_guard')
+            .healPortalEntryFormsFromAdmissionsV12143(pool, v735Api.LIVE_STATE_V735.submittedFormsById.values());
+        } catch (_eHeal) {}
       }
     }
   } catch (_e) {}

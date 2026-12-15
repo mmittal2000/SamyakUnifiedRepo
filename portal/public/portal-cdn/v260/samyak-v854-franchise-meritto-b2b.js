@@ -327,6 +327,11 @@
       return;
     }
 
+    // v12.1.43 P0-2: the lead just worked stays on Row 1 after refresh (default NEWEST = GREATEST(last_activity_at, updated_at, created_at) DESC)
+    if (ST854.pinLeadIdV12143 && ST854.sortBy === 'NEWEST' && Array.isArray(data.items)) {
+      const pIdx = data.items.findIndex(it => it && String(it.leadId) === String(ST854.pinLeadIdV12143));
+      if (pIdx > 0) data.items.unshift(data.items.splice(pIdx, 1)[0]);
+    }
     ST854.lastData = data;
     if (!ST854.bucket) ST854.bucket = data.bucket || 'ALL_ACTIVE';
     const bc = data.bucketCounts || {};
@@ -371,6 +376,26 @@
       </div>
     `;
   };
+
+  // v12.1.43 P0-2: every write action (Manual Add, Edit, Stage, Note / Call, Follow-up, WhatsApp, Owner change)
+  // pins the lead to Row 1 in place (no scroll reset) — the server already stamped last_activity_at = NOW().
+  function pinWorkedLeadRowV12143(leadId) {
+    if (!leadId) return;
+    ST854.pinLeadIdV12143 = String(leadId);
+    if (ST854.sortBy !== 'NEWEST') return;
+    if (ST854.lastData && Array.isArray(ST854.lastData.items)) {
+      const items = ST854.lastData.items;
+      const idx = items.findIndex(it => it && String(it.leadId) === String(leadId));
+      if (idx > 0) items.unshift(items.splice(idx, 1)[0]);
+      if (items[0] && String(items[0].leadId) === String(leadId)) items[0].lastActivityAt = new Date().toISOString();
+    }
+    const sel = (window.CSS && typeof window.CSS.escape === 'function') ? window.CSS.escape(String(leadId)) : String(leadId).replace(/"/g, '');
+    const rowEl = document.querySelector(`tr[data-lead-row-id="${sel}"]`);
+    if (rowEl && rowEl.parentElement && rowEl.parentElement.firstElementChild !== rowEl) {
+      rowEl.parentElement.insertBefore(rowEl, rowEl.parentElement.firstElementChild);
+    }
+  }
+  window.smyk854PinWorkedLeadRowV12143 = pinWorkedLeadRowV12143;
 
   function refreshHost854() {
     if (ST854.activeHostId && document.getElementById(ST854.activeHostId)) {
@@ -470,7 +495,7 @@
           <option value="CLOSED_REVIVAL_OPPORTUNITY" ${ST854.territoryStatus === 'CLOSED_REVIVAL_OPPORTUNITY' ? 'selected' : ''}>🔵 Closed Center Revival</option>
         </select>
         <select id="smyk854SortSel" class="smyk854-sel" onchange="window.smyk854ApplyFilters()">
-          <option value="NEWEST" ${ST854.sortBy === 'NEWEST' ? 'selected' : ''}>Sort: Newest Assigned / Created First</option>
+          <option value="NEWEST" ${ST854.sortBy === 'NEWEST' ? 'selected' : ''}>Sort: Newly Added / Recently Worked First</option>
           <option value="SMART_PRIORITY" ${ST854.sortBy === 'SMART_PRIORITY' ? 'selected' : ''}>Sort: AI Closing Priority</option>
           <option value="FOLLOWUP_DUE" ${ST854.sortBy === 'FOLLOWUP_DUE' ? 'selected' : ''}>Sort: Follow-Up Due First</option>
           <option value="LATEST_CALLED" ${ST854.sortBy === 'LATEST_CALLED' ? 'selected' : ''}>Sort: Recently Worked</option>
@@ -2030,7 +2055,11 @@
       }
       mob = String(r.mobile10).replace(/\D/g, '').slice(-10);
       ST854.unmaskedMap[leadId] = { mobile10: mob, expiresAt: Date.now() + 45000 };
+    } else {
+      // cached phone: still record the WhatsApp action so last_activity_at is bumped server-side
+      apiPost854('/api/v854/franchise-leads/unmask', { leadId, purpose: 'FRANCHISE_BDM_WHATSAPP_SEND' }).catch(() => {});
     }
+    pinWorkedLeadRowV12143(leadId);
     const items = (ST854.lastData && Array.isArray(ST854.lastData.items)) ? ST854.lastData.items : [];
     const lead = items.find(x => x.leadId === leadId) || {};
     const name = lead.investorName || 'Franchise Partner';
@@ -2186,6 +2215,7 @@
       rowEl.style.background = '#ecfdf5';
       setTimeout(() => { rowEl.style.background = ''; }, 900);
     }
+    pinWorkedLeadRowV12143(leadId);
     await window.openFranchiseLead360V854(leadId, true);
     try { window.scrollTo({ top: savedScrollY, behavior: 'instant' }); } catch (_eSc) {}
   };
@@ -2204,6 +2234,7 @@
     notify854(`Proposal logged in 360° Timeline (₹0 METs burned)! Opening ${channel}...`);
     const url = channel === 'EMAIL' ? r.mailtoLaunchUrl : r.whatsappLaunchUrl;
     if (url) window.open(url, '_blank', 'noopener');
+    pinWorkedLeadRowV12143(leadId);
     refreshHost854();
   };
 
@@ -2225,6 +2256,9 @@
     }
     document.getElementById('smyk854ModalHost').innerHTML = '';
     notify854(r.deduplicated ? `Existing investor found (${r.lead.leadId}) — merged re-enquiry into 360° Timeline!` : `Added new Franchise Lead ${r.lead.leadId}!`);
+    ST854.sortBy = 'NEWEST';
+    ST854.page = 1;
+    pinWorkedLeadRowV12143(r.lead && r.lead.leadId);
     refreshHost854();
   };
 
@@ -2240,6 +2274,7 @@
     if (!r || !r.ok) return notify854((r && r.error) || 'Bulk assign failed.', true);
     ST854.selectedIds.clear();
     notify854(`Assigned ${r.updatedCount} lead(s) to ${toOwner}!`);
+    if (ST854.sortBy === 'NEWEST') ST854.page = 1;
     refreshHost854();
   };
 
@@ -2399,6 +2434,7 @@
     }
     ST854.drawerShowEditContact = false;
     notify854(`Updated contact for ${r.investorName} (${r.mobileMasked})!`);
+    pinWorkedLeadRowV12143(leadId);
     await window.openFranchiseLead360V854(leadId, true);
     refreshHost854();
   };
@@ -2409,6 +2445,7 @@
     if (!r || !r.ok) return notify854((r && r.error) || 'Could not parse pasted timeline.', true);
     ST854.drawerShowPasteTimeline = false;
     notify854(`Stitched ${r.addedCount} new timeline touchpoints (${r.totalTimelineCount} total)!`);
+    pinWorkedLeadRowV12143(leadId);
     await window.openFranchiseLead360V854(leadId, true);
     refreshHost854();
   };
@@ -2417,6 +2454,7 @@
     const r = await apiPost854('/api/v93/franchise/share-collateral', { leadId, collateralType });
     if (!r || !r.ok) return notify854((r && r.error) || 'Share failed.', true);
     notify854(`Ready to send ${r.title} via WhatsApp!`);
+    pinWorkedLeadRowV12143(leadId);
     const curLead = (ST854.activeDrawerLeadRes && ST854.activeDrawerLeadRes.lead && ST854.activeDrawerLeadRes.lead.leadId === leadId)
       ? ST854.activeDrawerLeadRes.lead
       : ((ST854.lastData && Array.isArray(ST854.lastData.items) ? ST854.lastData.items.find(x => x.leadId === leadId) : null) || {});

@@ -1237,6 +1237,10 @@ async function ensureCombinedSharedTruthFreshV943(pool, deps = {}, forceNow = fa
             await global.__SAMYAK_V913_BRIDGE_FORM_TO_V735(null, r44, { samyakV700, samyakV735 }).catch(() => {});
           }
         }
+        // v12.1.43 P0-3: resolve "Portal Entry" placeholders to the real student (admissions) in one batched lookup
+        try {
+          await require('./samyak_v12143_franchise_intake_guard').healPortalEntryFormsFromAdmissionsV12143(pool, fmap.values());
+        } catch (_eHealV12143) {}
 
         // Merge recent PostgreSQL admissions into ACTIVE_TRUTH_BY_ID_V734
         if (stuMap) {
@@ -1609,7 +1613,9 @@ function mountV943PreMiddlewaresAndRoutes(app, deps = {}) {
           form_type: shortFt,
           branch: cleanStr(f.branch),
           enrol_id: canonEid,
-          student_name: parts[0] || cleanStr(f.studentOrTitle) || 'Portal Entry',
+          student_name: (shortFt === 'NEW' || shortFt === 'DUE')
+            ? require('./samyak_v12143_franchise_intake_guard').resolveFormStudentNameV12143(f, null)
+            : ((parts[0] && !require('./samyak_v12143_franchise_intake_guard').isPortalEntryPlaceholderV12143(parts[0])) ? parts[0] : cleanStr(f.formTypeLabel || 'Center Expense')),
           course: parts[1] || cleanStr(f.payload && f.payload.course) || '',
           total_fees: Number((f.payload && f.payload.totalFees) || f.amountRs || 0),
           amount: Number(f.amountRs || 0),

@@ -242,3 +242,20 @@
 | **Gate 155** | `portal/tests/test_v12143_gate155_ticket_sweep_suite.js` | All of the above + receipt pause still `disabledByCmd` | Build fails on regression | None |
 | **Gates 129 / 134 de-staled** | `portal/tests/test_v12111_gate129_subtabs_isolation_mobile_hoverdock_suite.js`; `portal/tests/test_v12115_gate134_truth_privacy_kanha_suite.js` | Master Registry pill (v12.1.24); Shell v2 Ask Kanha + cache-bust ≥ 12115 (v12.1.38); offline TTS fallback uncached | 0 failures | None |
 
+## 15. v12.1.43 Final P0 — Franchise Intake Guard, Recently-Worked Sort, Accounts Real Names (queued, not deployed)
+
+| Rule / Lock | Exact Source (`file:line`) | Trigger Condition | HTTP / UI Code | Bypass / Override Policy |
+|---|---|---|---|---|
+| **New Franchise lead id can never collide with PG** | `samyak_v854_franchise_meritto_b2b_crm_engine.js:1144`; guard `samyak_v12143_franchise_intake_guard.js:43` | PG hydration / any new lead | `nextSeq = max(RAM, PG MAX(FB2B-n))` | None |
+| **No silent Franchise persist failure** | v854 `:1245`; guard `:47`, `:112` | `lead_id` PK collision → one retry with PG-safe id; any other error | `{ ok:false }` + dead-letter row; Manual Add `500 FRANCHISE_LEAD_NOT_SAVED_V12143`; webhooks `500 deadLettered` | None |
+| **WA 10777 inbound → Franchise CRM lead** | `samyak_v1047_locked_hisab_form_rbac_ux_engine.js:1865`, `:1922` | `POST /api/v1047/whatsapp/meta-franchise-10777` with `entry[].changes[].value.messages` | Lead created (source `WhatsApp 10777`) or bumped; thread re-linked; failures dead-lettered | None |
+| **Re-inquiry never resets stage** | v854 `:5029` | Meta sheet / WA re-inquiry on an existing mobile | Stage / sub-stage kept | None |
+| **Intake dead-letter (masked)** | guard `:84`, `:112`; table `samyak_franchise_intake_deadletter_v12143` | Any intake failure | Mobile masked to last 4; tokens redacted; payload ≤ 8 KB | None |
+| **Intake-health signal** | v854 `:4952`; guard `:152`, `:174` | `GET /api/v12143/franchise-intake/health` | `ALERT` if FB / WA 0 leads > 24 h or any dead-letter in 24 h; `403` outside Franchise ACL | None |
+| **Franchise default sort locked to recently worked** | v854 `:3083`, `:3427`; `samyak_v12128_verticals_pg_expenses_mm_parity_engine.js:1153`; guard `:19`, `:251` | `sortBy=NEWEST` (default) | `GREATEST(last_activity_at, updated_at, created_at) DESC, lead_id DESC` | Other sorts are explicit user choices |
+| **Write action stamps `last_activity_at`** | v854 `:1245` (persist, `$49`), `:3680` (WhatsApp); `samyak_v930_franchise_complete_portal_issues_engine.js:1327`, `:1416`, `:2218`; `samyak_v12138_bolna_franchise_engine.js:306`, `:409` | Manual Add, Edit, Stage, Note / Call, Follow-up, WhatsApp, Owner / Assignment | `last_activity_at = NOW(), updated_at = NOW()` same statement; client pins Row 1 (`samyak-v854-franchise-meritto-b2b.js:382`, `:331`) | Background Meritto pulls / imports `activity:false` |
+| **Franchise RBAC unchanged** | `samyak_v12128_verticals_pg_expenses_mm_parity_engine.js:930`–`:943` | pg-page | Dev / Komal / Admin / CMD all; Karan / Gautam / Shilpa own + unassigned (+ mobile search); Partner Support `403` | None |
+| **Never store / render "Portal Entry"** | `samyak_v913_fee_and_submitted_forms_parity_engine.js:466`, `:540`; `samyak_v790_branch_cash_forms_and_accounts_resolution_engine.js:413`; `samyak_v943_combined_sheets_portal_union_engine.js:1242`; guard `:326`, `:351`, `:370` | NEW / DUE form bridge, Accounts / Verification / Settlement read | Name from `admissions` / payload; fallback `Student <Enrolment ID>`; expense → form label | None |
+| **Accounts tables: `Student Name · Enrolment ID · Course` + `DD-MMM-YYYY`** | `samyak-v700-apple-os.js:13`, `:12555`, `:12910`, `:13318`, `:15431`, `:16071` (SSR `&p=156`) | Submitted Forms, Unsettled Cash, Auto-Approved, Cash Checklist, Settlement tables | Resolved label + date | None |
+| **Gate 156** | `portal/tests/test_v12143_gate156_franchise_accounts_p0_suite.js` | All of the above (48 checks, offline) | Build fails on regression | None |
+

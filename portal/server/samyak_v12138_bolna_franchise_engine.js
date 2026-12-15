@@ -303,7 +303,7 @@ function mountSamyakV12138BolnaRoutes(app, deps = {}) {
           note: summary
         }].concat(prevTl).slice(0, 120);
         await pool.query(
-          `UPDATE franchise_b2b_leads_v854 SET timeline_json = $2::jsonb, updated_at = NOW() WHERE lead_id = $1`,
+          `UPDATE franchise_b2b_leads_v854 SET timeline_json = $2::jsonb, updated_at = NOW(), last_activity_at = NOW() WHERE lead_id = $1`,
           [leadRow.lead_id, JSON.stringify(nextTl)]
         ).catch(() => {});
       }
@@ -405,7 +405,8 @@ function mountSamyakV12138BolnaRoutes(app, deps = {}) {
               SET timeline_json = $2::jsonb,
                   call_count = COALESCE(call_count, 0) + 1,
                   last_called = $3,
-                  updated_at = NOW()
+                  updated_at = NOW(),
+                  last_activity_at = NOW()
             WHERE lead_id = $1`,
           [matchedLead.lead_id, JSON.stringify(nextTl), nowIstStamp().slice(0, 10)]
         ).catch(() => {});

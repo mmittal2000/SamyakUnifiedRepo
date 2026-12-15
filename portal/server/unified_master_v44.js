@@ -4014,7 +4014,8 @@ async function tryHandleV44Rpc(ctx) {
             form_type: shortFt,
             branch: f.branch,
             enrol_id: f.enrolmentId || '',
-            student_name: parts[0] || f.studentOrTitle || 'Portal Entry',
+            // v12.1.43 P0-3: never render the "Portal Entry" placeholder
+            student_name: require('./samyak_v12143_franchise_intake_guard').resolveFormStudentNameV12143(f, null),
             course: parts[1] || (f.payload && f.payload.course) || '',
             total_fees: Number((f.payload && f.payload.totalFees) || f.amountRs || 0),
             amount: Number(f.amountRs || 0),

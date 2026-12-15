@@ -35,6 +35,8 @@
 
 const fs = require('fs');
 const path = require('path');
+// v12.1.43 P0-2: locked Franchise default sort GREATEST(last_activity_at, updated_at, created_at) DESC
+const franGuardV12143 = require('./samyak_v12143_franchise_intake_guard');
 const truthLockV12136 = require('./samyak_v12136_global_truth_lock_engine');
 
 const VER_V12128 = 'v12.1.28';
@@ -1147,7 +1149,9 @@ function mountV12128Routes(app, deps = {}) {
             ? `ORDER BY last_called DESC NULLS LAST, updated_at DESC NULLS LAST`
             : sortByF === 'SMART_PRIORITY'
               ? `ORDER BY COALESCE(ai_score, 50) DESC, lead_date DESC NULLS LAST, updated_at DESC NULLS LAST`
-              : `ORDER BY lead_date DESC NULLS LAST, updated_at DESC NULLS LAST, lead_id DESC`;
+              // v12.1.43 P0-2: default NEWEST = newly added / recently worked first (locked sort)
+              : `ORDER BY ${franGuardV12143.FRANCHISE_ACTIVITY_ORDER_SQL_V12143}`;
+        await franGuardV12143.ensureFranchiseActivityColumnV12143(pool);
 
         const todayYmd = todayYmdIst();
         const myParamIdx = scopeParams.length + 1;
@@ -1156,7 +1160,8 @@ function mountV12128Routes(app, deps = {}) {
         const [cntRes, rowsRes, bcRes, stgRes, ownRes, srcRes, stateRes] = await Promise.all([
           pool.query(`SELECT COUNT(*)::INT AS c FROM franchise_b2b_leads_v854 ${whereSql}`, params),
           pool.query(
-            `SELECT lead_id, meritto_lead_id, lead_date, investor_name, mobile_10, city, state, stage, sub_stage, source, owner_name, owner_email, last_called, next_follow_up, ai_score, call_count, notes_summary
+            `SELECT lead_id, meritto_lead_id, lead_date, investor_name, mobile_10, city, state, stage, sub_stage, source, owner_name, owner_email, last_called, next_follow_up, ai_score, call_count, notes_summary,
+                    last_activity_at, updated_at, created_at
                FROM franchise_b2b_leads_v854 ${whereSql}
               ${orderSql}
               LIMIT $${idx} OFFSET $${idx + 1}`,
@@ -1267,6 +1272,9 @@ function mountV12128Routes(app, deps = {}) {
           aiScore: Number(r.ai_score || 50),
           callCount: Number(r.call_count || 0),
           notesSummary: cleanStr(r.notes_summary).slice(0, 140),
+          lastActivityAt: r.last_activity_at ? new Date(r.last_activity_at).toISOString() : '',
+          updatedAt: r.updated_at ? new Date(r.updated_at).toISOString() : '',
+          createdAt: r.created_at ? new Date(r.created_at).toISOString() : '',
           timelineLazyUrl: `/api/v854/franchise-leads/${encodeURIComponent(r.lead_id)}/360`
         }));
       } catch (_ePg) {

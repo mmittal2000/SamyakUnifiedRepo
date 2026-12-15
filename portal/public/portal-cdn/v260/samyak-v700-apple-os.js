@@ -8,6 +8,42 @@
   if (window.__SMYK_V700_BOOTED__) return;
   window.__SMYK_V700_BOOTED__ = true;
 
+  // v12.1.43 P0-3: Accounts / Verification / Settlement tables — never show "Portal Entry"; real
+  // "Student Name · Enrolment ID · Course" and DD-MMM-YYYY dates (mirrors server samyak_v12143_franchise_intake_guard.js).
+  (function installAccountsLabelV12143() {
+    const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const cs = (v) => (v == null ? '' : String(v)).trim();
+    const isPh = (v) => { const h = cs(v).split('·')[0].trim(); return !h || /^portal\s*entry$/i.test(h); };
+    window.smykIsPortalEntryV12143 = isPh;
+    window.smykDdMmmYyyyV12143 = function (v) {
+      const s = cs(v);
+      if (!s) return '';
+      if (/^\d{2}-[A-Za-z]{3}-\d{4}$/.test(s)) return s;
+      if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(s) && /(Z|[+-]\d{2}:?\d{2})$/.test(s)) {
+        const d = new Date(s);
+        if (!isNaN(d)) { const t = new Date(d.getTime() + 19800000); return `${String(t.getUTCDate()).padStart(2, '0')}-${MON[t.getUTCMonth()]}-${t.getUTCFullYear()}`; }
+      }
+      let m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s);
+      if (m) return `${m[3]}-${MON[Number(m[2]) - 1] || m[2]}-${m[1]}`;
+      m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(s);
+      if (m) return `${m[1].padStart(2, '0')}-${MON[Number(m[2]) - 1] || m[2]}-${m[3]}`;
+      return s;
+    };
+    window.smykFormLabelV12143 = function (f) {
+      f = f || {};
+      const p = (f.payload && typeof f.payload === 'object') ? f.payload : {};
+      const title = cs(f.studentOrTitle);
+      const eid = cs(f.enrolmentId);
+      const isStu = /NEW|ADMISSION|DUE|FEE/i.test(cs(f.formType)) || Boolean(eid);
+      if (!isStu) return (title && !isPh(title)) ? title : cs(p.expenseHead || p.category || f.formTypeLabel || 'Center Expense');
+      const parts = title.split('·').map(x => x.trim());
+      let name = [p.studentName, p.student_name, p.fullName, p.name, f.studentName, parts[0]].map(cs).find(x => x && !isPh(x)) || '';
+      if (!name) name = eid ? `Student ${eid}` : 'Student (ID pending)';
+      const crs = cs(p.course || parts[1] || '');
+      return [name, name.endsWith(eid) ? '' : eid, crs].filter(Boolean).join(' · ');
+    };
+  })();
+
   // [v10.6.1 + v10.6.4 CLS=0 Rock-Solid Static Layout, Zero-Overlap & 375px/1280px Polish Lock]
   (function injectStaticClsLockCssV1061() {
     if (typeof document === 'undefined' || document.getElementById('smyk1061StaticClsLockCss')) return;
@@ -12513,10 +12549,10 @@ async function renderInfraStage(stage) {
               const isExp = STATE.v751.expandedFormId === f.formId;
               return `
                 <tr id="smyk760Row_${esc(f.formId)}" style="${!f.settled ? 'background:#fffdf7;' : ''}">
-                  <td><strong>${esc(f.submittedDate)}</strong><div style="font-size:11px;color:#64748b;"><code>${esc(f.formId)}</code></div></td>
+                  <td><strong>${esc(window.smykDdMmmYyyyV12143(f.submittedDate))}</strong><div style="font-size:11px;color:#64748b;"><code>${esc(f.formId)}</code></div></td>
                   <td><span class="sev710-pill sev710-info">${esc(f.formTypeLabel || f.formType)}</span></td>
                   <td>
-                    <strong>${esc(f.studentOrTitle)}</strong>
+                    <strong>${esc(window.smykFormLabelV12143(f))}</strong>
                     ${f.enrolmentId ? `<div style="font-size:11px;color:#475569;">ID: <code>${esc(f.enrolmentId)}</code></div>` : ''}
                   </td>
                   <td>${esc(f.branch)}</td>
@@ -12870,8 +12906,8 @@ async function renderInfraStage(stage) {
               ${unsettled.map(f => `
                 <tr>
                   <td><input type="checkbox" onchange="window.toggleCashReceiptPickV760('${esc(f.formId)}', ${Number(f.amountRs||0)}, this.checked)"/></td>
-                  <td><strong>${esc(f.submittedDate)}</strong><div style="font-size:11px;color:#64748b;"><code>${esc(f.formId)}</code></div></td>
-                  <td><strong>${esc(f.studentOrTitle)}</strong></td>
+                  <td><strong>${esc(window.smykDdMmmYyyyV12143(f.submittedDate))}</strong><div style="font-size:11px;color:#64748b;"><code>${esc(f.formId)}</code></div></td>
+                  <td><strong>${esc(window.smykFormLabelV12143(f))}</strong></td>
                   <td>${esc(f.branch)}</td>
                   <td style="font-weight:900;color:#b45309;">${inr(f.amountRs || 0)}</td>
                   <td>${esc(f.submittedBy || 'Branch Desk')}</td>
@@ -13279,7 +13315,7 @@ async function renderInfraStage(stage) {
                 ${autoLedger.slice(0, 12).map(a => `
                   <tr>
                     <td><code>${esc(a.autoId)}</code><div style="font-size:10.5px;color:#64748b;">${esc(a.approvedAtIst)}</div></td>
-                    <td><strong>${esc(a.studentOrTitle)}</strong></td>
+                    <td><strong>${esc(window.smykFormLabelV12143(a))}</strong></td>
                     <td>${esc(a.branch)}</td>
                     <td><strong>${a.amountRs > 0 ? inr(a.amountRs) : '—'}</strong></td>
                     <td><span class="sev710-pill ${a.status === 'AUTO_APPROVED' ? 'sev710-ok' : 'sev710-warn'}">${esc(a.status.replace(/_/g, ' '))}</span></td>
@@ -15392,11 +15428,11 @@ async function renderInfraStage(stage) {
             <span style="background:${badgeBg};color:${badgeFg};font-weight:800;font-size:10.5px;padding:2px 7px;border-radius:6px;">${esc790(it.badgeLabel || bucket)}</span>
           </td>
           <td style="padding:7px 8px;">
-            <strong style="color:#0f172a;">${esc790(it.studentOrTitle)}</strong>
+            <strong style="color:#0f172a;">${esc790(window.smykFormLabelV12143(it))}</strong>
             <div style="font-size:11px;color:#64748b;"><code>${esc790(it.formId)}</code>${it.enrolmentId ? ` · ID: <code>${esc790(it.enrolmentId)}</code>` : ''} · By: ${esc790(it.submittedBy || 'Desk')}</div>
           </td>
           <td style="padding:7px 8px;font-size:11.5px;color:#334155;">${esc790(it.branch)}</td>
-          <td style="padding:7px 8px;font-size:11.5px;color:#475569;white-space:nowrap;">${esc790(it.submittedDate)}</td>
+          <td style="padding:7px 8px;font-size:11.5px;color:#475569;white-space:nowrap;">${esc790(window.smykDdMmmYyyyV12143(it.submittedDate))}</td>
           <td style="padding:7px 8px;text-align:right;font-weight:900;color:${bucket === 'EXP' ? '#b91c1c' : '#15803d'};white-space:nowrap;">
             ${bucket === 'EXP' ? '-' : '+'}${inr790(amt)}
           </td>
@@ -16029,10 +16065,10 @@ async function renderInfraStage(stage) {
                       ${!f.settled ? `<input type="checkbox" class="smyk790-sf-rowchk" data-fid="${esc790(f.formId)}" data-amt="${Number(f.amountRs || 0)}" data-mode="${esc790(f.mode || '')}" ${isChecked ? 'checked' : ''} onchange="window.toggleSubFormRowTickV790('${esc790(f.formId)}',${Number(f.amountRs || 0)},'${esc790(f.mode || '')}',this.checked)" />` : '<span style="color:#10b981;font-weight:900;">✓</span>'}
                     </td>
                   ` : ''}
-                  <td><strong>${esc790(f.submittedDate)}</strong><div style="font-size:11px;color:#64748b;"><code>${esc790(f.formId)}</code></div></td>
+                  <td><strong>${esc790(window.smykDdMmmYyyyV12143(f.submittedDate))}</strong><div style="font-size:11px;color:#64748b;"><code>${esc790(f.formId)}</code></div></td>
                   <td><span class="sev710-pill sev710-info">${esc790(f.formTypeLabel || f.formType)}</span></td>
                   <td>
-                    <strong>${esc790(f.studentOrTitle)}</strong>
+                    <strong>${esc790(window.smykFormLabelV12143(f))}</strong>
                     ${f.enrolmentId ? `<div style="font-size:11px;color:#1d4ed8;">ID: <code>${esc790(f.enrolmentId)}</code></div>` : ''}
                   </td>
                   <td>${esc790(f.branch)}</td>
