@@ -1024,7 +1024,8 @@ async function drainSheetOutboxV12131(pool) {
     try {
       const mailHelper = require('./samyak_v12138_direct_google_mail_helper');
       if (mailHelper && typeof mailHelper.getGoogleSaTokenDirectV12138 === 'function') {
-        tok = await mailHelper.getGoogleSaTokenDirectV12138();
+        const tokRes = await mailHelper.getGoogleSaTokenDirectV12138();
+        tok = (tokRes && typeof tokRes === 'object') ? cleanStr(tokRes.token || '') : cleanStr(tokRes || '');
       }
     } catch (_eTok) {}
     if (!tok) return { ok: false, drained, superseded, reason: 'NO_SA_TOKEN' };
@@ -1033,7 +1034,7 @@ async function drainSheetOutboxV12131(pool) {
     const readResp = await fetch(getUrl, { headers: { Authorization: `Bearer ${tok}` }, signal: AbortSignal.timeout(8000) }).catch(() => null);
     if (!readResp || !readResp.ok) {
       const code = readResp ? readResp.status : 0;
-      if (code === 403 || code === 404) {
+      if (code === 401 || code === 403 || code === 404) {
         await pool.query(
           `UPDATE samyak_v12128_sheet_outbox
               SET status = 'AWAITING_SA_SHARE'

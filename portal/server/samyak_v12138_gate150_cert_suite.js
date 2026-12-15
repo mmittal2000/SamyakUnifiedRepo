@@ -349,7 +349,11 @@ async function runChromeAudit(cmdCookie, hrCookie, nonHrCookie) {
         inp.value = 'Digital Marketing course dikhao';
         sendBtn.click();
       }
-      await new Promise(r => setTimeout(r, 1400));
+      for (let w1 = 0; w1 < 8; w1++) {
+        await new Promise(r => setTimeout(r, 350));
+        const fEl = document.getElementById('feeSearchInput');
+        if (fEl && /digital\s*marketing/i.test(fEl.value || '')) break;
+      }
       const feeInp = document.getElementById('feeSearchInput');
       const feeVal = feeInp ? feeInp.value : '';
       const msgsAfterT1 = Array.from(document.querySelectorAll('#smykK2ChatLog .smyk-k2-msg.is-kanha')).map(m => m.textContent);

@@ -300,9 +300,15 @@
             kanhaAudioCtx = new Ctx();
           }
           if (kanhaAudioCtx.state === 'suspended' && typeof kanhaAudioCtx.resume === 'function') {
-            await kanhaAudioCtx.resume().catch(function () {});
+            await Promise.race([
+              kanhaAudioCtx.resume().catch(function () {}),
+              new Promise(function (r) { setTimeout(r, 250); })
+            ]);
           }
-          var decodedBuf = await kanhaAudioCtx.decodeAudioData(bytes.buffer.slice(0));
+          var decodedBuf = await Promise.race([
+            kanhaAudioCtx.decodeAudioData(bytes.buffer.slice(0)),
+            new Promise(function (_res, rej) { setTimeout(function () { rej(new Error('decodeAudioData_timeout')); }, 3500); })
+          ]);
           if (gen !== audioGen) { ttsPlaying = false; return false; }
           var srcNode = kanhaAudioCtx.createBufferSource();
           srcNode.buffer = decodedBuf;
