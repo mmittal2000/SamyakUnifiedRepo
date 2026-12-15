@@ -560,7 +560,7 @@
 | **Launcher never blocks a click** | shell `updateLauncherDodgeV12151`; CSS `#s137KanhaStage.is-dodged` | Clickable element under the launcher | Opacity 0.14, `pointer-events: none` | None |
 | **Gate 169** | `portal/tests/test_v12151_gate169_ask_kanha_upgrade_suite.js` | All of the above (34 checks; 7 read a headless report via `H169_REPORT`) | Build fails on regression | None |
 
-## 28. v12.1.52 Zero-Behaviour-Change Performance, PG Indexing & Modularization (Gate 170, live on `00711-pub` since 16-Dec-2026 ~03:20 IST; migration `v12152/001` applied; merged `30ccd58`) — 2-Week Feature Freeze Ready
+## 28. v12.1.52 Zero-Behaviour-Change Performance, PG Indexing & Modularization (Gate 170, live on `00711-pub` 03:20–05:05 IST, now rollback tag v12152; migration `v12152/001` applied; merged `30ccd58`) — 2-Week Feature Freeze Ready
 
 | Rule / Lock | Exact Source (`file`, symbol) | Trigger Condition | HTTP / UI Code | Bypass / Override Policy |
 |---|---|---|---|---|
@@ -573,7 +573,7 @@
 | **Feature freeze** | Bible §2.24 | 2 weeks after v12.1.52 goes live | Bug fixes / P0 only | CMD |
 | **Gate 170** | `portal/tests/test_v12152_gate170_perf_indexes_modular_suite.js` | All of the above | Build fails on regression | None |
 
-## 29. v12.1.52b Surgical Security Lock (Gate 170b, hotfix staged on `hotfix/v12.1.52b`; no migration) — 2-Week Feature Freeze Locked
+## 29. v12.1.52b Surgical Security Lock (Gate 170b, live on `00713-muw` since 16-Dec-2026 ~05:05 IST; merged `16be32f`; no migration) — 2-Week Feature Freeze Locked
 
 | Rule / Lock | Exact Source (`file`, symbol) | Trigger Condition | HTTP / UI Code | Bypass / Override Policy |
 |---|---|---|---|---|
