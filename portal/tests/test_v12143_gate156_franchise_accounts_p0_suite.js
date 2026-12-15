@@ -153,7 +153,8 @@ function fnBody(src, header) {
   ok(/last_activity_at = CASE WHEN \$49::boolean THEN NOW\(\)/.test(V854_SRC) && /CASE WHEN \$49::boolean THEN NOW\(\) ELSE NULL END/.test(V854_SRC) && /updated_at = NOW\(\),\s*last_activity_at/.test(V854_SRC),
     '156.6 persist (Manual Add / Stage / Note / Call / Follow-up / Owner) sets last_activity_at + updated_at = NOW() atomically');
   ok((V930_SRC.match(/updated_at = NOW\(\), last_activity_at = NOW\(\)/g) || []).length === 3, '156.6 v930 paste-timeline / edit-contact / share-collateral bump activity');
-  ok((BOLNA_SRC.match(/last_activity_at = NOW\(\)/g) || []).length === 2, '156.6 Bolna AI call + webhook bump activity');
+  // v12.1.43 Step 2 adds batch-dial + live-transfer bumps (Gate 157) — call-lead + webhook must still bump.
+  ok((BOLNA_SRC.match(/last_activity_at = NOW\(\)/g) || []).length >= 2, '156.6 Bolna AI call + webhook bump activity');
   ok(/if \(\/WHATSAPP\/i\.test\(cleanStr\(body\.purpose\)\)\) \{[\s\S]{0,300}bumpFranchiseLeadActivityPgV12143/.test(V854_SRC), '156.6 WhatsApp click (unmask WHATSAPP) bumps activity');
   ok(/activity: false, path: 'meritto-bulk-import'/.test(V854_SRC) && /activity: false, path: 'meritto-window-pull'/.test(V854_SRC),
     '156.6 background Meritto syncs / bulk imports do NOT fake a work action');

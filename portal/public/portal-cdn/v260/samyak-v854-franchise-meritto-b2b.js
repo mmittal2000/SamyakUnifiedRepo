@@ -209,6 +209,8 @@
   function timelineEventBadge855(evType) {
     const t = String(evType || '').toUpperCase();
     if (t.includes('WHATSAPP_INBOUND') || t.includes('WA_REPLY')) return { icon: '💬', label: 'Investor WhatsApp Reply', cls: 'smyk854-tl-prop', cat: 'PROPOSALS' };
+    if (t.includes('WA_KIT')) return { icon: '📦', label: 'WhatsApp Franchise Kit (74138.10777)', cls: 'smyk854-tl-prop', cat: 'PROPOSALS' };
+    if (t.includes('BOLNA_LIVE_TRANSFER')) return { icon: '🔥', label: 'Bolna AI Live Transfer', cls: 'smyk854-tl-call', cat: 'CALLS' };
     if (t.includes('BOLNA')) return { icon: '🤖', label: 'Bolna AI Call (74138.10777)', cls: 'smyk854-tl-call', cat: 'CALLS' };
     if (t.includes('INBOUND')) return { icon: '📲', label: 'Inbound Call', cls: 'smyk854-tl-inbound', cat: 'CALLS' };
     if (t.includes('OUTBOUND') || t.includes('TELEPHONY') || t.includes('CALL')) return { icon: '📞', label: t === 'CALL_DISPOSITION' ? 'Call Disposition' : 'Telephony Call', cls: 'smyk854-tl-call', cat: 'CALLS' };
@@ -397,6 +399,186 @@
   }
   window.smyk854PinWorkedLeadRowV12143 = pinWorkedLeadRowV12143;
 
+  // --------------------------------------------------------------------------
+  // v12.1.43 BOLNA STEP 2 — Bulk AI Calling (CMD / Admins / Dev / Komal only; server-gated)
+  // --------------------------------------------------------------------------
+  const AI_BATCH_V12143 = { meta: null, probing: false, probedAt: 0, batchId: '', pollTimer: null, last: null };
+
+  function probeAiBatchMetaV12143() {
+    if (AI_BATCH_V12143.probing || (Date.now() - AI_BATCH_V12143.probedAt) < 5 * 60 * 1000) return;
+    AI_BATCH_V12143.probing = true;
+    apiGet854('/api/v12138/bolna/batch-meta').then((r) => {
+      const was = Boolean(AI_BATCH_V12143.meta && AI_BATCH_V12143.meta.ok);
+      AI_BATCH_V12143.meta = (r && r.ok) ? r : { ok: false };
+      AI_BATCH_V12143.probedAt = Date.now();
+      if (AI_BATCH_V12143.meta.ok) {
+        if (!was) refreshHost854();
+        if (!AI_BATCH_V12143.pollTimer) pollAiBatchV12143('latest', true);
+      }
+    }).catch(() => {}).finally(() => { AI_BATCH_V12143.probing = false; });
+  }
+
+  function aiBatchButtonsHtmlV12143(selCnt) {
+    probeAiBatchMetaV12143();
+    if (!(AI_BATCH_V12143.meta && AI_BATCH_V12143.meta.ok)) return '';
+    return `
+          <button type="button" class="smyk854-btn" data-v12143-ai-call-selected="1" style="background:#7c3aed;color:#fff;" ${selCnt > 0 ? '' : 'disabled title="Tick leads first"'} onclick="window.smyk12143OpenAiBatchModal('SELECTED')">🤖 AI Call Selected (${Number(selCnt || 0).toLocaleString('en-IN')})</button>
+          <button type="button" class="smyk854-btn" data-v12143-ai-call-batch="1" style="background:#0f172a;color:#fff;" onclick="window.smyk12143OpenAiBatchModal('FILTER')">🚀 AI Call Batch (up to 1,000)</button>`;
+  }
+
+  function currentFilterForBatchV12143() {
+    const multi = Array.isArray(ST854.stagesMultiV12143) ? ST854.stagesMultiV12143 : [];
+    return {
+      stage: multi.length ? multi.join(',') : ST854.stage,
+      owner: ST854.owner,
+      source: ST854.source,
+      state: ST854.state,
+      q: ST854.q
+    };
+  }
+
+  window.smyk12143OpenAiBatchModal = function (mode) {
+    const meta = AI_BATCH_V12143.meta || {};
+    if (!meta.ok) return notify854('Bulk AI calling is restricted to CMD, Admins, Dev Rathore & Komal Rathore.', true);
+    const isSel = mode === 'SELECTED';
+    const selCnt = ST854.selectedIds.size;
+    if (isSel && !selCnt) return notify854('Tick 1 or more leads first.', true);
+    const total = (ST854.lastData && (ST854.lastData.totalMatched || ST854.lastData.total)) || 0;
+    const prev = document.getElementById('smyk12143AiBatchModal');
+    if (prev) prev.remove();
+    const m = document.createElement('div');
+    m.id = 'smyk12143AiBatchModal';
+    m.style.cssText = 'position:fixed;inset:0;z-index:100010;background:rgba(15,23,42,0.55);display:flex;align-items:center;justify-content:center;padding:16px;';
+    m.innerHTML = `
+      <div style="background:#fff;border-radius:14px;max-width:460px;width:100%;padding:18px 20px;box-shadow:0 24px 60px rgba(15,23,42,0.35);font-size:13px;color:#0f172a;">
+        <div style="font-weight:900;font-size:16px;margin-bottom:8px;">${isSel ? '🤖 AI Call Selected Leads' : '🚀 AI Call Batch (current filter)'}</div>
+        <div style="display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin-bottom:12px;">
+          <span style="color:#475569;font-weight:700;">Leads</span>
+          <strong data-v12143-batch-count="1">${isSel ? Number(selCnt).toLocaleString('en-IN') + ' selected' : 'Up to ' + Math.min(1000, Number(total) || 1000).toLocaleString('en-IN') + ' (active stages, current Stage/Owner/Source/State/Search filter)'}</strong>
+          <span style="color:#475569;font-weight:700;">Caller ID</span>
+          <strong>${esc(meta.callerId || '+917965862944')}</strong>
+          <span style="color:#475569;font-weight:700;">Cost</span>
+          <strong>${esc(meta.costHint || '~$0.04 / ~₹3.70 per connected min')}</strong>
+          <span style="color:#475569;font-weight:700;">Hours</span>
+          <strong>${esc(meta.workingStartIst || '10:00')}–${esc(meta.workingEndIst || '19:30')} IST ${meta.withinHours ? '' : '<span style="color:#dc2626;">(outside hours now)</span>'}</strong>
+        </div>
+        ${isSel ? '' : `<label style="display:flex;align-items:center;gap:8px;margin-bottom:8px;font-weight:700;">Max leads
+          <select id="smyk12143BatchMax" class="smyk854-sel" style="width:auto;">${[50, 100, 250, 500, 1000].map(n => `<option value="${n}" ${n === Math.min(1000, Math.max(50, Number(total) || 100)) || (n === 100 && !total) ? 'selected' : ''}>${n.toLocaleString('en-IN')}</option>`).join('')}</select></label>`}
+        <label style="display:flex;align-items:center;gap:8px;margin-bottom:8px;font-weight:700;">Concurrency
+          <select id="smyk12143BatchConc" class="smyk854-sel" style="width:auto;"><option value="3">3</option><option value="5" selected>5 (default)</option><option value="8">8</option></select></label>
+        <label style="display:flex;align-items:center;gap:8px;margin-bottom:14px;font-weight:700;"><input type="checkbox" id="smyk12143BatchSkip24h" checked /> Skip leads already AI-called in last 24h</label>
+        ${meta.configured ? '' : '<div style="background:#fef2f2;color:#991b1b;padding:8px 10px;border-radius:8px;margin-bottom:10px;font-weight:700;">Bolna is not fully configured/enabled — the server will refuse the batch.</div>'}
+        <div style="display:flex;justify-content:flex-end;gap:8px;">
+          <button type="button" class="smyk854-btn" onclick="document.getElementById('smyk12143AiBatchModal').remove()">Cancel</button>
+          <button type="button" class="smyk854-btn" style="background:#7c3aed;color:#fff;" id="smyk12143BatchGo" onclick="window.smyk12143StartAiBatch('${isSel ? 'SELECTED' : 'FILTER'}')">📞 Start AI Calls</button>
+        </div>
+      </div>`;
+    document.body.appendChild(m);
+  };
+
+  window.smyk12143StartAiBatch = async function (mode) {
+    const btn = document.getElementById('smyk12143BatchGo');
+    if (btn) { btn.disabled = true; btn.textContent = '⏳ Queuing...'; }
+    const conc = Number((document.getElementById('smyk12143BatchConc') || {}).value || 5);
+    const skip = Boolean((document.getElementById('smyk12143BatchSkip24h') || { checked: true }).checked);
+    const body = { concurrency: conc, skipCalledLast24h: skip };
+    if (mode === 'SELECTED') {
+      body.leadIds = Array.from(ST854.selectedIds);
+      body.maxCount = Math.min(1000, body.leadIds.length);
+    } else {
+      body.useCurrentFilter = true;
+      body.filter = currentFilterForBatchV12143();
+      body.maxCount = Number((document.getElementById('smyk12143BatchMax') || {}).value || 100);
+    }
+    let r = null;
+    try { r = await apiPost854('/api/v12138/bolna/call-batch', body); } catch (e) { r = { ok: false, error: e && e.message }; }
+    const m = document.getElementById('smyk12143AiBatchModal');
+    if (!r || !r.ok) {
+      if (btn) { btn.disabled = false; btn.textContent = '📞 Start AI Calls'; }
+      if (r && r.code === 'BATCH_ALREADY_RUNNING' && r.batchId) pollAiBatchV12143(r.batchId);
+      return notify854((r && r.error) || 'AI call batch could not start.', true);
+    }
+    if (m) m.remove();
+    if (mode === 'SELECTED') ST854.selectedIds.clear();
+    notify854(`🤖 AI call batch queued: ${Number(r.total).toLocaleString('en-IN')} lead(s) · ${Number(r.skipped || 0).toLocaleString('en-IN')} skipped.`);
+    pollAiBatchV12143(r.batchId);
+  };
+
+  function renderAiBatchBarV12143(b) {
+    let bar = document.getElementById('smyk12143BatchBar');
+    if (!b) { if (bar) bar.remove(); return; }
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.id = 'smyk12143BatchBar';
+      bar.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:18px;z-index:100006;background:#0f172a;color:#fff;border-radius:12px;padding:9px 14px;display:flex;align-items:center;gap:12px;font-size:12.8px;font-weight:800;box-shadow:0 12px 30px rgba(15,23,42,0.35);max-width:94vw;flex-wrap:wrap;';
+      document.body.appendChild(bar);
+    }
+    const n = (v) => Number(v || 0).toLocaleString('en-IN');
+    const label = b.running
+      ? `📞 Batch Running: ${n(b.processed)} / ${n(b.total)} · Initiated ${n(b.initiated)} · Skipped ${n(b.skipped)} · Failed ${n(b.failed)}`
+      : `📞 Batch ${esc(String(b.status || '').replace(/_/g, ' '))}: ${n(b.processed)} / ${n(b.total)} · Initiated ${n(b.initiated)} · Skipped ${n(b.skipped)} · Failed ${n(b.failed)}${b.lastError ? ' · ' + esc(b.lastError) : ''}`;
+    bar.innerHTML = `<span data-v12143-batch-label="1">${label}</span>
+      ${b.running && !b.stopRequested ? `<button type="button" style="background:#dc2626;color:#fff;border:0;border-radius:8px;padding:5px 10px;font-weight:900;cursor:pointer;" onclick="window.smyk12143StopAiBatch('${esc(b.batchId)}')">⏹ Stop Batch</button>` : ''}
+      ${b.running && b.stopRequested ? '<span style="color:#fca5a5;">Stopping after current chunk…</span>' : ''}
+      ${b.running ? '' : '<button type="button" style="background:transparent;color:#cbd5e1;border:1px solid #475569;border-radius:8px;padding:4px 9px;cursor:pointer;" onclick="document.getElementById(\'smyk12143BatchBar\').remove()">✕</button>'}`;
+  }
+
+  async function pollAiBatchV12143(batchId, silentIfNone) {
+    if (AI_BATCH_V12143.pollTimer) { clearTimeout(AI_BATCH_V12143.pollTimer); AI_BATCH_V12143.pollTimer = null; }
+    AI_BATCH_V12143.batchId = batchId;
+    const r = await apiGet854('/api/v12138/bolna/batch-status/' + encodeURIComponent(batchId)).catch(() => null);
+    if (!r || !r.ok || !r.batch) { if (!silentIfNone) notify854((r && r.error) || 'Batch status unavailable.', true); return; }
+    const b = r.batch;
+    if (silentIfNone && !b.running) return;
+    renderAiBatchBarV12143(b);
+    const wasRunning = AI_BATCH_V12143.last && AI_BATCH_V12143.last.running;
+    AI_BATCH_V12143.last = b;
+    AI_BATCH_V12143.batchId = b.batchId;
+    if (b.running) {
+      AI_BATCH_V12143.pollTimer = setTimeout(() => { pollAiBatchV12143(b.batchId); }, 3000);
+    } else if (wasRunning) {
+      ST854.page = 1;
+      refreshHost854();
+    }
+  }
+
+  window.smyk12143StopAiBatch = async function (batchId) {
+    const r = await apiPost854('/api/v12138/bolna/batch-stop/' + encodeURIComponent(batchId), {});
+    if (!r || !r.ok) return notify854((r && r.error) || 'Could not stop batch.', true);
+    notify854('⏹ Stop requested — no new AI calls will be dialed.');
+    pollAiBatchV12143(batchId);
+  };
+
+  function bolnaTempBadgeV12143(t) {
+    const v = String(t || '').toUpperCase();
+    const map = {
+      HOT: ['🔥 HOT', '#fee2e2', '#b91c1c'],
+      WARM: ['🌤 WARM', '#fef3c7', '#92400e'],
+      COLD: ['❄️ COLD', '#e0f2fe', '#075985'],
+      STUDENT_WRONG_NUMBER: ['🎓 Student / Wrong No.', '#f1f5f9', '#475569']
+    };
+    const x = map[v];
+    return x ? `<span class="smyk854-pill" data-v12143-temp="${esc(v)}" style="background:${x[1]};color:${x[2]};font-weight:900;">${x[0]}</span>` : '';
+  }
+
+  function bolnaCallDetailsHtmlV12143(ev) {
+    if (!ev || !/BOLNA/i.test(String(ev.type || ''))) return '';
+    const rows = [
+      ['🌡 Lead Temperature', ev.leadTemperature],
+      ['➡️ Next Action', ev.nextAction],
+      ['📍 City & Area', ev.cityAndArea],
+      ['🏢 Space & Budget', ev.spaceAndBudget],
+      ['🗒 Background & Notes', ev.backgroundAndNotes]
+    ];
+    if (!rows.some(r => String(r[1] || '').trim()) && !ev.recordingUrl) return '';
+    return `
+      <div data-v12143-bolna-details="1" style="margin-top:6px;background:#faf5ff;border:1px solid #e9d5ff;border-radius:8px;padding:6px 9px;font-size:11.8px;">
+        <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;">${bolnaTempBadgeV12143(ev.leadTemperature)}<span style="font-weight:900;color:#6b21a8;">Bolna AI extracted</span></div>
+        ${rows.map(r => `<div><span style="color:#64748b;font-weight:800;">${r[0]}:</span> ${esc(r[1] || '—')}</div>`).join('')}
+      </div>`;
+  }
+  window.smyk12143BolnaCallDetailsHtml = bolnaCallDetailsHtmlV12143;
+
   function refreshHost854() {
     if (ST854.activeHostId && document.getElementById(ST854.activeHostId)) {
       window.renderFranchiseMerittoB2bWorkspaceV854(ST854.activeHostId);
@@ -447,6 +629,7 @@
           </select>
           <button type="button" class="smyk854-btn smyk854-btn-primary" onclick="window.smyk854RunBulkReassign()">👤 Assign Selected</button>
           <button type="button" class="smyk854-btn smyk854-btn-green" onclick="window.smyk854RunRoundRobin(${selCnt > 0 ? 'false' : 'true'})">⚖️ ${selCnt > 0 ? 'Round-Robin Selected Unassigned' : 'Auto Round-Robin Unassigned (11 AM IST Pool)'}</button>
+          ${aiBatchButtonsHtmlV12143(selCnt)}
         </div>
       </div>
     ` : '';
@@ -1479,10 +1662,11 @@
                           </div>
                         </div>
                         <div style="color:#0f172a;margin-top:5px;line-height:1.45;white-space:pre-line;font-size:12.4px;">${esc(ev.note || '')}</div>
+                        ${bolnaCallDetailsHtmlV12143(ev)}
                         ${ev.recordingUrl ? `
                           <div style="margin-top:6px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#ffffff;padding:5px 8px;border-radius:8px;border:1px solid #cbd5e1;">
                             <audio controls preload="none" src="${esc(ev.recordingUrl)}" style="height:28px;max-width:280px;"></audio>
-                            <a href="${esc(ev.recordingUrl)}" target="_blank" rel="noopener" style="font-size:11.2px;font-weight:800;color:#2563eb;">🎧 Open Meritto Call Recording</a>
+                            <a href="${esc(ev.recordingUrl)}" target="_blank" rel="noopener" style="font-size:11.2px;font-weight:800;color:#2563eb;">🎧 Open ${/BOLNA/i.test(String(ev.type || '')) ? 'Bolna AI' : 'Meritto'} Call Recording</a>
                           </div>
                         ` : ''}
                       </div>

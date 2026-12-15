@@ -310,7 +310,7 @@ samyakV12128Engine.mountV12128Routes(app, { getPool: () => pool, samyakV700, sam
 samyakV12128HardenedEngine.mountV12128HardenedRoutes(app, { getPool: () => pool, samyakV700, samyakV12112Speed });
 samyakV12129Engine.mountV12129Routes(app, { getPool: () => pool, samyakV700, samyakV12112Speed });
 samyakV12130Engine.mountSamyakV12130Partner360MeetingsRoyaltyEngine(app, { getPool: () => pool, samyakV700, samyakV12112Speed });
-samyakV12138Bolna.mountSamyakV12138BolnaRoutes(app, { getPool: () => pool, samyakV700 });
+samyakV12138Bolna.mountSamyakV12138BolnaRoutes(app, { getPool: () => pool, samyakV700, samyakV854 });
 app.use(samyakV51.createSecurityShieldMiddlewareV51((cat, sum, team, det) => samyakV51.logAutonomousResolution(pool, cat, sum, team, det)));
 app.use(samyakV1062Security.createSecurityAntiPoachingMiddlewareV1062({ getPool: () => pool, samyakV854 }));
 
