@@ -865,6 +865,61 @@ async function checkStaffOnboardingAlreadySubmittedV998(pool, { empCode = '', mo
   return { alreadySubmitted: false, matchedBy: null, message: '' };
 }
 
+// v12.1.43 (HR / Rakesh): race-safe one-time onboarding insert. The pre-check above is not
+// atomic — two quick submits (double tap / two tabs) could both pass it and both INSERT.
+// This serialises check+insert per identity with pg_advisory_xact_lock(mobile, then empCode,
+// then email) inside one transaction, re-checks in-DB, and only then runs insertFn(client).
+// Returns { inserted:true } or { inserted:false, alreadySubmitted:true, message }.
+// Fail-open to the legacy path (insertFn(pool)) only when pool.connect is unavailable.
+const ONB_INFLIGHT_V12143 = new Set();
+async function insertOnboardingOnceV12143(pool, { empCode = '', mobile = '', email = '' } = {}, insertFn) {
+  const codeU = cleanStr(empCode).toUpperCase();
+  const mob10 = String(mobile || '').replace(/\D/g, '').slice(-10);
+  const emLow = cleanLow(email).replace(/@googlemail\.com$/, '@gmail.com');
+  const keys = [mob10.length === 10 ? 'onb_v12143_m:' + mob10 : '', codeU ? 'onb_v12143_e:' + codeU : '', emLow ? 'onb_v12143_g:' + emLow : ''].filter(Boolean);
+  const dupOut = (matchedBy) => ({ inserted: false, alreadySubmitted: true, matchedBy, message: ONB_ALREADY_SUBMITTED_MSG_V998 });
+  if (keys.some((k) => ONB_INFLIGHT_V12143.has(k))) return dupOut('IN_FLIGHT');
+  keys.forEach((k) => ONB_INFLIGHT_V12143.add(k));
+  try {
+    if (!pool || typeof pool.connect !== 'function') {
+      await insertFn(pool);
+      return { inserted: true };
+    }
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      for (const k of keys.slice().sort()) {
+        await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [k]);
+      }
+      const re = await client.query(
+        `SELECT onboarding_id FROM samyak_staff_onboarding_v710
+          WHERE COALESCE(approval_status, '') NOT IN ('DEACTIVATED_IN_DATA', 'REJECTED')
+            AND (
+              ($1 <> '' AND UPPER(TRIM(COALESCE(emp_code, ''))) = $1)
+              OR ($2 <> '' AND RIGHT(REGEXP_REPLACE(COALESCE(mobile_e164, ''), '[^0-9]', '', 'g'), 10) = $2)
+              OR ($3 <> '' AND LOWER(TRIM(COALESCE(email, ''))) = $3)
+            )
+          LIMIT 1`,
+        [codeU, mob10.length === 10 ? mob10 : '', emLow]
+      );
+      if (re.rows && re.rows.length) {
+        await client.query('ROLLBACK');
+        return dupOut('DB_RECHECK');
+      }
+      await insertFn(client);
+      await client.query('COMMIT');
+      return { inserted: true };
+    } catch (e) {
+      try { await client.query('ROLLBACK'); } catch (_r) {}
+      throw e;
+    } finally {
+      client.release();
+    }
+  } finally {
+    keys.forEach((k) => ONB_INFLIGHT_V12143.delete(k));
+  }
+}
+
 function registerLiveOnboardingSubmissionInRamV820(subObj) {
   if (!subObj || subObj.sanityDryRun) return null;
   subObj._lockedOneTimeV998 = true;
@@ -1162,18 +1217,24 @@ function mountV820HrMasterRoutes(app, deps) {
     const onbId = 'ONB-' + getIstNowIso().slice(2).replace(/-/g, '') + '-' + String(crypto.randomInt(100000, 999999));
     const fullNm = enforceCityStaffNameV772([firstName || 'Staff', lastName].filter(Boolean).join(' '), homeBr);
     if (!dry) {
-      recordOneTimeOnboardingInRamV998({ onboardingId: onbId, empCode, mobile: mobInfo.mobile10, email });
       if (pool) {
         await pool.query(`ALTER TABLE samyak_staff_onboarding_v710 ADD COLUMN IF NOT EXISTS emp_code TEXT DEFAULT ''`).catch(() => {});
-        await pool.query(
+        let onceV12143 = { inserted: true };
+        try {
+          onceV12143 = await insertOnboardingOnceV12143(pool, { empCode, mobile: mobInfo.mobile10, email }, (db) => db.query(
           `INSERT INTO samyak_staff_onboarding_v710
             (onboarding_id, email, canonical_alias, first_name, last_name, full_name, mobile_e164, role_name,
              employment_type, home_branch, weekly_off, takes_online, monthly_salary_rs, effective_date,
              slots_json, courses_json, notes, approval_status, approved_by, submitted_channel, emp_code)
            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'Full-Time Salaried',$9,'Sunday',false,$10,$11,'[]'::jsonb,'[]'::jsonb,$12,'PENDING_HR_APPROVAL','SELF_SERVICE','LIVE_ONE_TIME_V998',$13)`,
           [onbId, email || `${(empCode || mobInfo.mobile10).toLowerCase()}@gmail.com`, fullNm, firstName || 'Staff', lastName, fullNm, mobInfo.mobile10, role, homeBr, Number(b.monthlySalaryRs || 15000), getIstNowIso(), cleanStr(b.notes || ''), empCode]
-        ).catch(() => {});
+          ));
+        } catch (_eIns12143) { onceV12143 = { inserted: true }; }
+        if (onceV12143 && onceV12143.alreadySubmitted) {
+          return res.status(409).json({ ok: false, alreadySubmitted: true, matchedBy: onceV12143.matchedBy, code: 'ONBOARDING_ALREADY_SUBMITTED', error: ONB_ALREADY_SUBMITTED_MSG_V998, message: ONB_ALREADY_SUBMITTED_MSG_V998 });
+        }
       }
+      recordOneTimeOnboardingInRamV998({ onboardingId: onbId, empCode, mobile: mobInfo.mobile10, email });
     }
     return res.json({
       ok: true,
@@ -1992,6 +2053,7 @@ module.exports = {
   ensureV820HrTables,
   registerLiveOnboardingSubmissionInRamV820,
   checkStaffOnboardingAlreadySubmittedV998,
+  insertOnboardingOnceV12143,
   recordOneTimeOnboardingInRamV998,
   isRakeshBrandOwnedRecordV998,
   ONB_ALREADY_SUBMITTED_MSG_V998,

@@ -19,6 +19,7 @@
     bucket: '',
     q: '',
     stage: 'ALL',
+    stagesMultiV12143: [],
     owner: 'ALL',
     source: 'ALL',
     state: 'ALL',
@@ -236,7 +237,7 @@
     const pageParams = {
       q: ST854.q,
       bucket: ST854.bucket || '',
-      stage: ST854.stage,
+      stage: effStage854V12143(),
       owner: ST854.owner,
       source: ST854.source,
       state: ST854.state,
@@ -257,7 +258,7 @@
       const pgRes = await apiGet854('/api/v854/franchise-leads/pg-page', {
         q: ST854.q,
         bucket: ST854.bucket || 'ALL_ACTIVE',
-        stage: ST854.stage,
+        stage: effStage854V12143(),
         owner: ST854.owner,
         source: ST854.source,
         state: ST854.state,
@@ -442,6 +443,13 @@
           <option value="ALL">Stage: All Meritto Stages</option>
           ${(facets.stages || []).map(s => `<option value="${esc(s.name)}" ${ST854.stage === s.name ? 'selected' : ''}>${esc(s.name)} (${s.count})</option>`).join('')}
         </select>
+        <details class="smyk854-multistage-v12143" style="position:relative;">
+          <summary class="smyk854-btn" style="list-style:none;cursor:pointer;">🎯 Multi-Stage${(ST854.stagesMultiV12143 || []).length ? ' (' + ST854.stagesMultiV12143.length + ')' : ''}</summary>
+          <div style="position:absolute;z-index:50;top:110%;left:0;background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:8px 10px;box-shadow:0 8px 24px rgba(15,23,42,.15);min-width:220px;max-height:280px;overflow:auto;">
+            ${(facets.stages || []).map(s => `<label style="display:flex;gap:6px;align-items:center;font-size:12.5px;padding:3px 0;"><input type="checkbox" class="smyk854-stage-cb-v12143" value="${esc(s.name)}" ${(ST854.stagesMultiV12143 || []).includes(s.name) ? 'checked' : ''} /> ${esc(s.name)} (${s.count})</label>`).join('')}
+            <div style="display:flex;gap:6px;margin-top:6px;"><button type="button" class="smyk854-btn smyk854-btn-primary" onclick="window.smyk854ApplyFilters()">Apply</button><button type="button" class="smyk854-btn" onclick="window.smyk854ClearStagesV12143()">Clear</button></div>
+          </div>
+        </details>
         <select id="smyk854OwnerSel" class="smyk854-sel" onchange="window.smyk854ApplyFilters()">
           <option value="ALL">Assigned To: All BDMs</option>
           ${(facets.owners || []).map(o => `<option value="${esc(o.name)}" ${ST854.owner === o.name ? 'selected' : ''}>${esc(o.name)} (${o.count})</option>`).join('')}
@@ -468,10 +476,12 @@
           <option value="LATEST_CALLED" ${ST854.sortBy === 'LATEST_CALLED' ? 'selected' : ''}>Sort: Recently Worked</option>
         </select>
         <select id="smyk854DatePresetSel" class="smyk854-sel" onchange="window.smyk854ApplyFilters()">
-          <option value="ALL" ${ST854.datePreset === 'ALL' ? 'selected' : ''}>Lead Date: All Time</option>
+          <option value="ALL" ${ST854.datePreset === 'ALL' ? 'selected' : ''}>Registration Date: All Time</option>
           <option value="ASSIGNED_TODAY" ${ST854.datePreset === 'ASSIGNED_TODAY' ? 'selected' : ''}>⚡ Assigned Today (IST)</option>
           <option value="TODAY" ${ST854.datePreset === 'TODAY' ? 'selected' : ''}>📅 Today (IST)</option>
+          <option value="YESTERDAY" ${ST854.datePreset === 'YESTERDAY' ? 'selected' : ''}>📅 Yesterday (IST)</option>
           <option value="LAST_7_DAYS" ${ST854.datePreset === 'LAST_7_DAYS' ? 'selected' : ''}>📅 Last 7 Days</option>
+          <option value="LAST_30_DAYS" ${ST854.datePreset === 'LAST_30_DAYS' ? 'selected' : ''}>📅 Last 30 Days</option>
           <option value="THIS_MONTH" ${ST854.datePreset === 'THIS_MONTH' ? 'selected' : ''}>📅 This Month</option>
           <option value="LAST_MONTH" ${ST854.datePreset === 'LAST_MONTH' ? 'selected' : ''}>📅 Last Month</option>
         </select>
@@ -480,8 +490,9 @@
           <option value="ASSIGNED" ${ST854.dateBy === 'ASSIGNED' ? 'selected' : ''}>Dates: Assigned Date</option>
           <option value="FOLLOWUP" ${ST854.dateBy === 'FOLLOWUP' ? 'selected' : ''}>Dates: Follow-Up Date</option>
         </select>
-        <input id="smyk854DateFromIn" type="date" class="smyk854-inp" style="width:136px;" title="Date From" value="${esc(ST854.dateFrom)}" onchange="ST854.datePreset='ALL';window.smyk854ApplyFilters()" />
-        <input id="smyk854DateToIn" type="date" class="smyk854-inp" style="width:136px;" title="Date To" value="${esc(ST854.dateTo)}" onchange="ST854.datePreset='ALL';window.smyk854ApplyFilters()" />
+        <input id="smyk854DateFromIn" type="date" class="smyk854-inp" style="width:136px;" title="Registration Date From" value="${esc(ST854.dateFrom)}" onchange="ST854.datePreset='ALL';window.smyk854ApplyFilters()" />
+        <input id="smyk854DateToIn" type="date" class="smyk854-inp" style="width:136px;" title="Registration Date To" value="${esc(ST854.dateTo)}" onchange="ST854.datePreset='ALL';window.smyk854ApplyFilters()" />
+        ${(ST854.datePreset !== 'ALL' || ST854.dateFrom || ST854.dateTo) ? '<button type="button" class="smyk854-btn" title="Clear Registration Date filter" onclick="window.smyk854ClearDatesV12143()">✕ Clear Dates</button>' : ''}
         <select id="smyk854FuFilterSel" class="smyk854-sel" onchange="window.smyk854ApplyFilters()">
           <option value="ALL" ${ST854.followUpFilter === 'ALL' ? 'selected' : ''}>Follow-Up: All</option>
           <option value="DUE_FOLLOWUP" ${ST854.followUpFilter === 'DUE_FOLLOWUP' ? 'selected' : ''}>⏰ Due Follow-Up (${bc.DUE_FOLLOWUP || 0})</option>
@@ -1851,6 +1862,8 @@
     const soEl = document.getElementById('smyk854SortSel');
     if (qEl) ST854.q = qEl.value.trim();
     if (stEl) ST854.stage = stEl.value;
+    const stCbs = Array.from(document.querySelectorAll('.smyk854-stage-cb-v12143'));
+    if (stCbs.length) ST854.stagesMultiV12143 = stCbs.filter(cb => cb.checked).map(cb => cb.value);
     if (owEl) ST854.owner = owEl.value;
     if (srEl) ST854.source = srEl.value;
     if (saEl) ST854.state = saEl.value;
@@ -1872,6 +1885,7 @@
   window.smyk854ResetFilters = function () {
     ST854.q = '';
     ST854.stage = 'ALL';
+    ST854.stagesMultiV12143 = [];
     ST854.owner = 'ALL';
     ST854.source = 'ALL';
     ST854.state = 'ALL';
@@ -1883,6 +1897,25 @@
     ST854.sortBy = 'NEWEST';
     ST854.page = 1;
     ST854.selectedIds.clear();
+    refreshHost854();
+  };
+  // v12.1.43 (Franchise/Dev): effective stage param (multi-stage A||B wins over single select), Clear helpers
+  function effStage854V12143() {
+    const m = Array.isArray(ST854.stagesMultiV12143) ? ST854.stagesMultiV12143.filter(Boolean) : [];
+    return m.length ? m.join('||') : (ST854.stage || 'ALL');
+  }
+  window.smyk854EffStageV12143 = effStage854V12143;
+  window.smyk854ClearStagesV12143 = function () {
+    ST854.stagesMultiV12143 = [];
+    ST854.stage = 'ALL';
+    ST854.page = 1;
+    refreshHost854();
+  };
+  window.smyk854ClearDatesV12143 = function () {
+    ST854.datePreset = 'ALL';
+    ST854.dateFrom = '';
+    ST854.dateTo = '';
+    ST854.page = 1;
     refreshHost854();
   };
   window.smyk854GoPage = function (p) {
@@ -2027,13 +2060,51 @@
   async function ensureNavListV12142(leadId) {
     const lid = String(leadId || '');
     const fromPage = navLeadIdsV12142();
-    if (fromPage.length && fromPage.includes(lid)) { ST854.navLeadIdsV12142 = fromPage; return fromPage; }
+    if (fromPage.length && fromPage.includes(lid)) { ST854.navLeadIdsV12142 = fromPage; ST854.navPageV12143 = Number((ST854.lastData && ST854.lastData.page) || ST854.page || 1); return fromPage; }
     const snap = Array.isArray(ST854.navLeadIdsV12142) ? ST854.navLeadIdsV12142 : [];
     if (snap.length && snap.includes(lid)) return snap;
-    const r = await apiGet854('/api/v854/franchise-leads', { bucket: ST854.bucket || 'ALL_ACTIVE', page: 1, pageSize: 200 });
+    // v12.1.43: fallback list honours the active filters (was bucket-only, so Next jumped to unrelated leads)
+    const r = await apiGet854(ST854.viewMode === 'WORKDESK' ? '/api/v854/franchise-leads/pg-page' : '/api/v854/franchise-leads', navFilterParamsV12143(1, 100));
     const ids = (r && r.ok && Array.isArray(r.items)) ? r.items.map(x => x && x.leadId != null ? String(x.leadId) : '').filter(Boolean) : [];
     if (ids.length) ST854.navLeadIdsV12142 = ids;
     return ids.length ? ids : (fromPage.length ? fromPage : snap);
+  }
+  // v12.1.43 (Franchise/Dev): Previous/Next crosses page boundaries (row 50 -> row 51 on page 2) with the same filters.
+  function navFilterParamsV12143(page, pageSize) {
+    return {
+      q: ST854.q,
+      bucket: ST854.bucket || 'ALL_ACTIVE',
+      stage: effStage854V12143(),
+      owner: ST854.owner,
+      source: ST854.source,
+      state: ST854.state,
+      territoryStatus: ST854.territoryStatus,
+      model: ST854.model,
+      datePreset: ST854.datePreset || 'ALL',
+      dateBy: ST854.dateBy || 'CREATED',
+      dateFrom: ST854.dateFrom || '',
+      dateTo: ST854.dateTo || '',
+      fromDate: ST854.dateFrom || '',
+      toDate: ST854.dateTo || '',
+      followUpFilter: ST854.followUpFilter || 'ALL',
+      sortBy: ST854.sortBy,
+      page: page,
+      pageSize: pageSize || ST854.pageSize || 50
+    };
+  }
+  async function fetchAdjacentNavPageV12143(dir) {
+    const ld = ST854.lastData || {};
+    const cur = Number(ST854.navPageV12143 || ld.page || ST854.page || 1);
+    const pageSize = Number(ld.pageSize || ST854.pageSize || 50);
+    const totalPages = Number(ld.totalPages || Math.ceil(Number(ld.totalMatched || 0) / pageSize) || 1);
+    const target = cur + (dir > 0 ? 1 : -1);
+    if (target < 1 || target > totalPages) return null;
+    const r = await apiGet854(ST854.viewMode === 'WORKDESK' ? '/api/v854/franchise-leads/pg-page' : '/api/v854/franchise-leads', navFilterParamsV12143(target, pageSize));
+    const ids = (r && r.ok && Array.isArray(r.items)) ? r.items.map(x => x && x.leadId != null ? String(x.leadId) : '').filter(Boolean) : [];
+    if (!ids.length) return null;
+    ST854.navLeadIdsV12142 = ids;
+    ST854.navPageV12143 = target;
+    return ids;
   }
   window.smyk854StepLeadDrawer = async function (leadId, delta) {
     if (ST854.stepBusyV12142) return;
@@ -2051,6 +2122,13 @@
       const step = Number(delta || 0) >= 0 ? 1 : -1;
       const nextIdx = idx < 0 ? (step > 0 ? 0 : ids.length - 1) : idx + step;
       if (nextIdx < 0 || nextIdx >= ids.length) {
+        const adj = idx >= 0 ? await fetchAdjacentNavPageV12143(step) : null;
+        if (adj && adj.length) {
+          const tgt = step > 0 ? adj[0] : adj[adj.length - 1];
+          notify854(`⏳ Opening lead from page ${ST854.navPageV12143}...`);
+          if (typeof window.smyk854OpenLead360 === 'function') await window.smyk854OpenLead360(tgt);
+          return;
+        }
         notify854(step < 0 ? 'Already at the first lead in this list.' : 'Already at the last lead in this list.', false);
         return;
       }

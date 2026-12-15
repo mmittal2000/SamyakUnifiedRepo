@@ -697,7 +697,7 @@ function mountSamyakV1049Routes(app, deps = {}) {
             eb = { key: 'examBody', label: 'Exam / University Body', type: 'select', options: [] };
             bge.fields.push(eb);
           }
-          const optSet = new Set([...(eb.options || []), 'RKCL / RS-CIT', 'Tally Education', 'NIELIT / CCC / O-Level', 'NSDC / Skill India', 'NIOS (10th / 12th Open Schooling)', 'Distance University Exam']);
+          const optSet = new Set([...(eb.options || []), 'RKCL / RS-CIT', 'Tally Education', 'NIELIT / CCC / O-Level', 'NSDC / Skill India', 'NIOS (10th / 12th Open Schooling)', 'Distance University Exam', 'Documents (Marksheet / Certificate / Migration Request)']);
           eb.options = Array.from(optSet);
           const req12 = [
             ['docEducationalMarksheet', 'Educational Marksheet Scan', 'file'],

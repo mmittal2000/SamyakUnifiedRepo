@@ -192,7 +192,23 @@ async function reconcileV751GapToFeeReceiptsV12141(pool, opts = {}) {
         const pJson = Object.assign({}, r.p_json && typeof r.p_json === 'object' ? r.p_json : {}, {
           rawPaymentMode: cleanStr(r.mode), rawEnrolmentId: cleanStr(r.eid_raw), reconciledByV12141: true
         });
-        const settled = Boolean(r.settled);
+        let settled = Boolean(r.settled);
+        // v12.1.43: a VERIFIED form copy of a payment already VERIFIED under another receipt_no (e.g. the Fees
+        // Sheet row DUE-109xx) is stored as a REJECTED quarantined duplicate, never a second VERIFIED receipt.
+        let auditStatusRowV12143 = auditStatusForV12141(settled);
+        if (settled && r.canon_eid && !dryRun) {
+          const dupV12143 = await require('./samyak_v12143_due_payment_dedup_guard').findEquivalentVerifiedReceiptV12143(client, {
+            enrollmentId: r.canon_eid, receiptType: /^(NEW|ADMISSION)/.test(r.ft) ? 'NEW' : 'DUE', amountRs: num(r.amt), ymd: r.ymd,
+            receiptNo: r.form_id, utr: pJson.utrNo || pJson.utrOrReceiptNo || '', payload: pJson, inTx: true
+          }).catch(() => null);
+          if (dupV12143) {
+            const dd = require('./samyak_v12143_due_payment_dedup_guard');
+            Object.assign(pJson, dd.quarantinePayloadV12143({}, dupV12143.receipt_no, 'V12141_V751_RECONCILE'));
+            auditStatusRowV12143 = 'REJECTED';
+            settled = false;
+            dd.recordDedupV12143('quarantined', { surface: 'V12141_V751_RECONCILE', receiptNo: r.form_id, duplicateOf: dupV12143.receipt_no, enrollmentId: r.canon_eid, amountRs: num(r.amt) });
+          }
+        }
         const branchCodes = Array.from(new Set([cleanStr(r.adm_branch_code), v1218.toBranchCodeV1218(br)].filter(Boolean)));
         let done = false;
         let lastErr = '';
@@ -210,7 +226,7 @@ async function reconcileV751GapToFeeReceiptsV12141(pool, opts = {}) {
                 deterministicUuidV12141(`V751:${cleanStr(r.form_id).toUpperCase()}`), cleanStr(r.form_id), r.canon_eid || null, bc, br, own,
                 /^(NEW|ADMISSION)/.test(r.ft) ? 'NEW' : 'DUE', normPaymentModeEnumV12141(r.mode), num(r.amt),
                 cleanStr(pJson.utrNo || pJson.utrOrReceiptNo || ''), Boolean(pJson.proofUrl || pJson.screenshotUrl || pJson.paymentScreenshotDataUrl),
-                cleanStr(r.submitted_by), r.ymd, auditStatusForV12141(settled), cleanStr(r.title), settled, JSON.stringify(pJson), r.created_at
+                cleanStr(r.submitted_by), r.ymd, auditStatusRowV12143, cleanStr(r.title), settled, JSON.stringify(pJson), r.created_at
               ]
             );
             await client.query('RELEASE SAVEPOINT v12141_rcpt');

@@ -1050,9 +1050,14 @@ function mountV12128Routes(app, deps = {}) {
           where.push(`LOWER(COALESCE(stage,'')) ~ '(cold|never|invalid|junk|not\\s*interested|closed\\s*lost)'`);
         }
 
-        if (stageF && stageF !== 'ALL') {
+        // v12.1.43 (Franchise/Dev): multi-stage filter — stage=A||B||C matches ANY (single value unchanged).
+        const stageListV12143 = (stageF && stageF !== 'ALL') ? stageF.split('||').map(x => cleanLow(x)).filter(x => x && x !== 'all') : [];
+        if (stageListV12143.length === 1) {
           where.push(`LOWER(TRIM(COALESCE(stage, ''))) = $${idx++}`);
-          params.push(cleanLow(stageF));
+          params.push(stageListV12143[0]);
+        } else if (stageListV12143.length > 1) {
+          where.push(`LOWER(TRIM(COALESCE(stage, ''))) = ANY($${idx++}::text[])`);
+          params.push(stageListV12143);
         }
         if (ownerF && ownerF !== 'ALL') {
           if (cleanLow(ownerF) === 'unassigned') {
@@ -1085,10 +1090,20 @@ function mountV12128Routes(app, deps = {}) {
           const d7 = new Date(Date.now() + 19800000 - 7 * 86400000).toISOString().slice(0, 10);
           where.push(`(LEFT(COALESCE(lead_date, ''),10) >= $${idx++} OR created_at >= NOW() - INTERVAL '7 days')`);
           params.push(d7);
-        } else if (datePresetF === 'LAST_MONTH') {
+        } else if (datePresetF === 'LAST_30_DAYS') {
           const d30 = new Date(Date.now() + 19800000 - 30 * 86400000).toISOString().slice(0, 10);
           where.push(`(LEFT(COALESCE(lead_date, ''),10) >= $${idx++} OR created_at >= NOW() - INTERVAL '30 days')`);
           params.push(d30);
+        } else if (datePresetF === 'YESTERDAY') {
+          // v12.1.43: Registration Date = yesterday (IST)
+          const yYmdV12143 = new Date(Date.parse(todayYmdFilter + 'T00:00:00Z') - 86400000).toISOString().slice(0, 10);
+          where.push(`COALESCE(NULLIF(LEFT(lead_date,10),''), TO_CHAR(created_at AT TIME ZONE 'Asia/Kolkata','YYYY-MM-DD')) = $${idx++}`);
+          params.push(yYmdV12143);
+        } else if (datePresetF === 'LAST_MONTH') {
+          // v12.1.43: previous calendar month (was a rolling 30 days, mislabelled) — same rule as /api/v854/franchise-leads
+          const prevYmV12143 = new Date(Date.parse(todayYmdFilter.slice(0, 7) + '-01T00:00:00Z') - 86400000).toISOString().slice(0, 7);
+          where.push(`COALESCE(NULLIF(LEFT(lead_date,7),''), TO_CHAR(created_at AT TIME ZONE 'Asia/Kolkata','YYYY-MM')) = $${idx++}`);
+          params.push(prevYmV12143);
         }
 
         if (datePresetF === 'NEXT_7_DAYS' || followUpFilterF === 'NEXT_7_DAYS') {

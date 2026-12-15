@@ -424,7 +424,7 @@ const OPERATIONAL_FORMS_CATALOG_V735 = [
       { key: 'fatherName', label: 'Father / Guardian Name', type: 'text', required: true },
       { key: 'branch', label: 'Center / Branch', type: 'branch', required: true },
       { key: 'course', label: 'Enrolled Course', type: 'text', required: true },
-      { key: 'examBody', label: 'Certification Body', type: 'select', required: true, options: ['NSDC (Skill India)', 'Tally Institute of Learning (Bengaluru)', 'RKCL (RS-CIT Official)', 'NIELIT (CCC / O-Level)', 'Microsoft MOS / Certiport', 'Adobe Certified Professional', 'Autodesk Certified User', 'SAP Global / Partner'] },
+      { key: 'examBody', label: 'Certification Body', type: 'select', required: true, options: ['NSDC (Skill India)', 'Tally Institute of Learning (Bengaluru)', 'RKCL (RS-CIT Official)', 'NIELIT (CCC / O-Level)', 'Microsoft MOS / Certiport', 'Adobe Certified Professional', 'Autodesk Certified User', 'SAP Global / Partner', 'NIOS (10th / 12th Open Schooling)', 'Distance University Exam', 'Documents (Marksheet / Certificate / Migration Request)'] },
       { key: 'studentEmail', label: 'Candidate Email ID', type: 'email', required: true },
       { key: 'mobile', label: 'Candidate 10-Digit Mobile', type: 'tel', required: true },
       { key: 'remarks', label: 'Preferred Exam Slot / Coordinator Note', type: 'text', required: false }

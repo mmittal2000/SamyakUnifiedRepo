@@ -2277,7 +2277,11 @@ module.exports = function createMumbaiV34Engine({ pool }) {
 
         if (!pl.sanityDryRun) {
           await pool.query(`ALTER TABLE samyak_staff_onboarding_v710 ADD COLUMN IF NOT EXISTS emp_code TEXT DEFAULT ''`).catch(() => {});
-          await pool.query(
+          // v12.1.43: public path inserts via race-safe one-time helper (advisory lock + in-tx recheck)
+          const onceOnbV12143 = (!isInPortal && samyakV820Hr && typeof samyakV820Hr.insertOnboardingOnceV12143 === 'function')
+            ? samyakV820Hr.insertOnboardingOnceV12143.bind(null, pool, { empCode: empCodeClean998, mobile: mobDigits, email: rawEm })
+            : (fn) => fn(pool).then(() => ({ inserted: true }));
+          const onceResV12143 = await onceOnbV12143((dbV12143) => dbV12143.query(
             `INSERT INTO samyak_staff_onboarding_v710
               (onboarding_id, email, canonical_alias, first_name, last_name, full_name, mobile_e164, role_name,
                employment_type, home_branch, weekly_off, takes_online, monthly_salary_rs, effective_date,
@@ -2295,7 +2299,10 @@ module.exports = function createMumbaiV34Engine({ pool }) {
               isInPortal ? 'IN_PORTAL_HR' : 'PUBLIC_ONBOARDING',
               empCodeClean998
             ]
-          );
+          ));
+          if (onceResV12143 && onceResV12143.alreadySubmitted) {
+            throw new Error(onceResV12143.message);
+          }
           if (samyakV820Hr && typeof samyakV820Hr.registerLiveOnboardingSubmissionInRamV820 === 'function') {
             samyakV820Hr.registerLiveOnboardingSubmissionInRamV820({
               onboardingId: onbId,
@@ -3650,7 +3657,7 @@ ${HEAD_ANTI_FLICKER_V532}
 <meta name="samyak-lazy-module" data-module="v12128-hub" content="/portal-cdn/v260/samyak-v12128-partners-expenses-sitemap.js?v=12140" />
 <meta name="samyak-lazy-module" data-module="v12129-hub" content="/portal-cdn/v260/samyak-v12129-hr-letters-and-pagination.js?v=12132" />
 <meta name="samyak-lazy-module" data-module="v12132-cash-forms" content="/portal-cdn/v260/samyak-v12132-cash-ssot-and-3forms.js?v=12138" />
-<meta name="samyak-lazy-module" data-module="franchise-b2b" content="/portal-cdn/v260/samyak-v854-franchise-meritto-b2b.js?v=12140&b=12140&z=12140" />
+<meta name="samyak-lazy-module" data-module="franchise-b2b" content="/portal-cdn/v260/samyak-v854-franchise-meritto-b2b.js?v=12143&b=12143&z=12143" />
 <meta name="samyak-lazy-module" data-module="alumni" content="/portal-cdn/v260/samyak-v1180-alumni-placements-hub.js?v=12125c&b=12125c" />
 <meta name="samyak-lazy-module" data-module="voc" content="/portal-cdn/v260/samyak-v1190-student-voc-dashboard.js?v=11900&b=12122" />
 <meta name="samyak-lazy-module" data-module="seo-command" content="/portal-cdn/v260/samyak-v12122-seo-visibility-command.js?v=12122" />

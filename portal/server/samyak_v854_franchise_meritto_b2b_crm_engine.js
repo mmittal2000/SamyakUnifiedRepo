@@ -2802,6 +2802,8 @@ function mountV854FranchiseB2bRoutes(app, { getPool, samyakV700, samyakV780 }) {
 
     const bucket = cleanStr(req.query.bucket || acl.defaultBucket || 'ALL_ACTIVE').toUpperCase();
     const stageF = cleanStr(req.query.stage || 'ALL');
+    // v12.1.43: multi-stage (stage=A||B) — single value behaves exactly as before
+    const stageListV12143 = stageF === 'ALL' ? [] : stageF.split('||').map(x => cleanStr(x)).filter(x => x && x !== 'ALL');
     const subStageF = cleanStr(req.query.subStage || 'ALL');
     const ownerF = cleanStr(req.query.owner || 'ALL');
     const sourceF = cleanStr(req.query.source || 'ALL');
@@ -2826,6 +2828,10 @@ function mountV854FranchiseB2bRoutes(app, { getPool, samyakV700, samyakV780 }) {
       dateFrom = todayYmd; dateTo = todayYmd;
     } else if (datePreset === 'LAST_7_DAYS') {
       dateFrom = addDaysYmdLocal(todayYmd, -6); dateTo = todayYmd;
+    } else if (datePreset === 'YESTERDAY') {
+      dateFrom = addDaysYmdLocal(todayYmd, -1); dateTo = dateFrom;
+    } else if (datePreset === 'LAST_30_DAYS') {
+      dateFrom = addDaysYmdLocal(todayYmd, -29); dateTo = todayYmd;
     } else if (datePreset === 'THIS_MONTH') {
       dateFrom = todayYmd.slice(0, 7) + '-01'; dateTo = todayYmd;
     } else if (datePreset === 'LAST_MONTH') {
@@ -2960,7 +2966,8 @@ function mountV854FranchiseB2bRoutes(app, { getPool, samyakV700, samyakV780 }) {
         }
 
         if (!isMobileLookup) {
-          if (stageF !== 'ALL') { const p = addF(stageF); fConds.push(`stage = ${p}`); }
+          if (stageListV12143.length > 1) { const p = addF(stageListV12143); fConds.push(`stage = ANY(${p}::text[])`); }
+          else if (stageF !== 'ALL') { const p = addF(stageListV12143[0] || stageF); fConds.push(`stage = ${p}`); }
           if (subStageF !== 'ALL') { const p = addF(subStageF); fConds.push(`sub_stage = ${p}`); }
           if (ownerF !== 'ALL') {
             const ownMem = resolveStrictFiveRosterMemberV12126(ownerF);
@@ -3305,7 +3312,7 @@ function mountV854FranchiseB2bRoutes(app, { getPool, samyakV700, samyakV780 }) {
       if (!matchesBucketV854(ld, effectiveBucket, viewer.email, todayYmd)) continue;
 
       if (!isMobileLookup) {
-        if (stageF !== 'ALL' && ld.stage !== stageF) continue;
+        if (stageListV12143.length && !stageListV12143.includes(ld.stage)) continue;
         if (subStageF !== 'ALL' && ld.subStage !== subStageF) continue;
         if (ownerF !== 'ALL' && ld.ownerName !== ownerF) continue;
         if (sourceF !== 'ALL') {
