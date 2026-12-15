@@ -31,6 +31,9 @@ const VER_V12141 = 'v12.1.41-REVENUE-PARITY';
 // d025c99 (14-Dec-2026 17:16 IST) — earliest moment Portal write-throughs began rolling back.
 const WRITE_THROUGH_BREAK_CUTOFF_V12141 = '2026-12-14T11:30:00Z';
 const ALLOWED_PAYMENT_MODES_V12141 = ['CASH', 'ONLINE', 'UPI', 'CARD', 'BY_LOAN', 'CHEQUE'];
+// PG advisory-lock keys (transaction-scoped) so only ONE Cloud Run instance runs each step at a time.
+const ADVISORY_LOCK_GAP_V12141 = 1214101;
+const ADVISORY_LOCK_HEAL_V12141 = 1214102;
 
 const RECEIPT_HEALTH_V12141 = {
   attempted: 0,
@@ -160,6 +163,9 @@ async function reconcileV751GapToFeeReceiptsV12141(pool, opts = {}) {
   const v1218 = require('./samyak_v1218_canonical_ssot_sync_engine'); // lazy: avoids v1218 → v12119 → v12141 cycle at load
   try {
     await withTxV12141(pool, dryRun, async (client) => {
+      // v12.1.41c: cluster-wide single runner (min-instances=2 → both instances are revision leaders).
+      const lk = (await client.query('SELECT pg_try_advisory_xact_lock($1) AS ok', [ADVISORY_LOCK_GAP_V12141])).rows[0];
+      if (!lk || !lk.ok) { report.skippedLocked = true; return; }
       const gap = await client.query(`
         SELECT f.form_id, ${V751_YMD_SQL_V12141} AS ymd, UPPER(TRIM(f.form_type)) AS ft, COALESCE(f.branch,'') AS branch,
                COALESCE(f.enrolment_id,'') AS eid_raw, COALESCE(f.student_or_title,'') AS title,
@@ -249,6 +255,9 @@ async function healMissedPortalWriteThroughV12141(pool, opts = {}) {
   if (!hasPool(pool)) return Object.assign(report, { ok: false, error: 'no pool' });
   try {
     await withTxV12141(pool, dryRun, async (client) => {
+      // v12.1.41c: cluster-wide single runner — two instances healing the same DUE form would credit it twice.
+      const lk = (await client.query('SELECT pg_try_advisory_xact_lock($1) AS ok', [ADVISORY_LOCK_HEAL_V12141])).rows[0];
+      if (!lk || !lk.ok) { report.skippedLocked = true; return; }
       const cand = await client.query(`
         SELECT f.form_id, UPPER(TRIM(f.form_type)) AS ft, ${V751_YMD_SQL_V12141} AS ymd, ROUND(f.amount_rs)::bigint AS amt,
                UPPER(BTRIM(REGEXP_REPLACE(REGEXP_REPLACE(COALESCE(f.enrolment_id,''), '^ID\\s*[:\\-]?\\s*', '', 'i'), '\\s+', '', 'g'))) AS norm_eid
@@ -276,6 +285,9 @@ async function healMissedPortalWriteThroughV12141(pool, opts = {}) {
                 AND UPPER(COALESCE(status,'ACTIVE')) NOT IN ('CANCELLED','VOID','DROPPED')
               LIMIT 1 FOR UPDATE`, [r.norm_eid])).rows[0];
           if (!cur) { await client.query('RELEASE SAVEPOINT v12141_heal'); skip('NO_ADMISSION_ROW'); continue; }
+          // v12.1.41c: re-check under the admissions row lock — a concurrent write-through/heal may have applied it already.
+          const applied = (await client.query('SELECT 1 FROM payment_audit_log WHERE receipt_ref = $1 LIMIT 1', [r.form_id])).rows[0];
+          if (applied) { await client.query('RELEASE SAVEPOINT v12141_heal'); skip('ALREADY_APPLIED'); continue; }
           const prevPaid = Math.round(num(cur.total_paid));
           const netFee = Math.round(num(cur.net_fee));
           let nextPaid = prevPaid;
