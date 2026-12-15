@@ -702,6 +702,13 @@ async function persistAuthoritativeTruthToSqlV1046(pool, deps = {}) {
               [r.formId, normDt, brClean, amtNum, eidClean]
             ).catch(() => ({ rows: [] }));
             if (twinHit.rows && twinHit.rows.length > 0) continue;
+            // v12.1.43 (TKT-2026-1047): SH1046-EXP-348 is the mirror of EXP-348; EXP echoes of a portal-native expense
+            // form (±1 day) are twins too — never insert them as a second unsettled row.
+            if (String(process.env.SAMYAK_V12143_EXP_ECHO_GUARD || '1') !== '0') {
+              const twinV12143 = await require('./samyak_v12143_ticket_sweep_helpers').findPortalTwinForEchoExpensePgV12143(
+                pool, { formId: r.formId, branch: brClean, amountRs: amtNum, submittedDate: normDt });
+              if (twinV12143) continue;
+            }
           }
           // Preserve business-date IST timestamp on Sheet imports so historical imports NEVER look like post-baseline live mutations!
           const sheetBusinessTs = `${normDt}T00:05:00+05:30`;

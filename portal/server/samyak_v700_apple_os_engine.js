@@ -2286,6 +2286,9 @@ const UNIVERSITY_FEE_TRUTH_V12143 = Object.freeze({
 
 function isGovtRkclCourseV12117(c, domain, name) {
   if (isUniversityDistanceCourseV12143(c, name)) return false;
+  // v12.1.43 (TKT-2026-1037): DCA / ADCA / Basic Computers / MS Office / Figma are Samyak core courses — their seed
+  // domain "Govt Exams & Degrees" alone must not file them under Govt / RS-CIT (staff could not find DCA).
+  if (require('./samyak_v12143_ticket_sweep_helpers').isForcedNotGovtCourseV12143(c)) return false;
   const txt = `${cleanLow(domain)} ${cleanLow(name)} ${cleanLow(c && c.brand)}`;
   return /\b(rs-?cit|rscit|rkcl|rajasthan\s*state\s*certificate|rs-?cfa|nielit|ccc|o-?level|vmou|patwari|cpct|govt\.?\s*exam|government\s*scheme)\b/i.test(txt);
 }
@@ -2741,7 +2744,11 @@ function buildColorCodedFeesCatalogV700(sqlMap = null, liveTrendingStats = null)
     const domain = cleanStr((sqlHit && sqlHit.domain_track) || c.domain || c.category || 'Career Track');
     const isGovt = isGovtRkclCourseV12117(c, domain, courseName);
     const isUniversity12143 = isUniversityDistanceCourseV12143(c, courseName);
-    const fieldGroup = isUniversity12143 ? 'University & Distance' : (isGovt ? 'Govt / RS-CIT' : classifyCourseFieldGroupV12114(domain, courseName));
+    const notGovt12143 = require('./samyak_v12143_ticket_sweep_helpers').isForcedNotGovtCourseV12143(c);
+    const fieldGroup = isUniversity12143 ? 'University & Distance' : (isGovt ? 'Govt / RS-CIT' : (notGovt12143
+      // v12.1.43 (TKT-2026-1037): classify by name only (ignore the "Govt Exams & Degrees" domain and the DCA / basic-computer keywords)
+      ? ((g) => (g === 'Govt / RS-CIT' ? 'IT & Coding' : g))(classifyCourseFieldGroupV12114('', cleanStr(courseName).replace(/\b(dca|adca|basic computers?|computer application)\b/gi, ' ').replace(/prototyping/gi, 'prototype')))
+      : classifyCourseFieldGroupV12114(domain, courseName)));
     const webResolved = resolveVerifiedWebsiteUrlV12117(c, courseName, code);
     const directDownloadUrl = `/api/v70/dl/brochure/${encodeURIComponent(code || 'SMYK-034')}`;
 

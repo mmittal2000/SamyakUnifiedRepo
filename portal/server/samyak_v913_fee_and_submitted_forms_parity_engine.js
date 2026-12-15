@@ -438,6 +438,31 @@ async function bridgeFormIntoV735SubmittedFormsV913(pool, rawForm, deps = {}) {
     return cur;
   }
 
+  // v12.1.43 (TKT-2026-1044 / 1046 / 1047 / 1033): a Sheet re-import of an expense (EXP-472, EXP-2026-5044,
+  // SH1046-EXP-348) must not become a 2nd Submitted-Forms row when the portal-native expense form already exists.
+  if (isExp && String(process.env.SAMYAK_V12143_EXP_ECHO_GUARD || '1') !== '0') {
+    const sweepV12143 = require('./samyak_v12143_ticket_sweep_helpers');
+    if (sweepV12143.isSheetEchoExpenseIdV12143(rawId)) {
+      const incV12143 = { formId: rawId, branch: humanBr, amountRs: amt, submittedDate: isoDt };
+      let twinV12143 = sweepV12143.findPortalTwinForEchoExpenseV12143(fmap.values(), incV12143);
+      if (!twinV12143 && pool) twinV12143 = await sweepV12143.findPortalTwinForEchoExpensePgV12143(pool, incV12143);
+      if (twinV12143) {
+        const ramTwin = fmap.get(twinV12143.formId);
+        if (ramTwin) { ramTwin.echoOfV12143 = rawId; ramTwin.sheetEchoIdV12143 = rawId; }
+        if (pool && !rawForm.skipSqlPersist) {
+          await pool.query(
+            `UPDATE samyak_submitted_forms_v751
+                SET payload_json = COALESCE(payload_json, '{}'::jsonb) || jsonb_build_object('sheetEchoIdV12143', $2::text),
+                    updated_at = NOW()
+              WHERE form_id = $1 AND COALESCE(payload_json->>'sheetEchoIdV12143', '') = ''`,
+            [twinV12143.formId, rawId]
+          ).catch(() => {});
+        }
+        return ramTwin || twinV12143;
+      }
+    }
+  }
+
   const crs = cleanStr(rawForm.course || pJson.course || (truthStu && truthStu.c) || '');
   const plainName = cleanStr(rawForm.student_name || rawForm.studentName || (truthStu && truthStu.n) || stuTitleRaw || 'Portal Entry');
   const displayTitle = cleanStr(rawForm.studentOrTitle) || (crs && !plainName.includes('·') ? `${plainName} · ${crs}` : plainName);

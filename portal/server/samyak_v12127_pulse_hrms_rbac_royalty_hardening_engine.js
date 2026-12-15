@@ -1430,10 +1430,75 @@ function mountV12127Routes(app, deps = {}) {
     return res.json({ ok: true, sanityDryRun: viewer.isDryRun, correction: hit });
   });
 
+  // v12.1.43: shift assignments persist in samyak_v12127_pulse_kv (key shift_assignments_v12143) so every Cloud Run
+  // instance / restart serves the same assignment (they were RAM-only before).
+  const SHIFT_KV_KEY_V12143 = 'shift_assignments_v12143';
+  let shiftKvLoadedAtV12143 = 0;
+  async function hydrateShiftAssignmentsV12143(force) {
+    if (!force && Date.now() - shiftKvLoadedAtV12143 < 60 * 1000) return;
+    const pool = getPool();
+    if (!pool || typeof pool.query !== 'function') return;
+    try {
+      await ensureV12127Tables(pool);
+      const r = await pool.query('SELECT kv_json FROM samyak_v12127_pulse_kv WHERE kv_key = $1', [SHIFT_KV_KEY_V12143]);
+      const kv = (r.rows[0] && r.rows[0].kv_json) || {};
+      for (const sh of (Array.isArray(kv.catalog) ? kv.catalog : [])) {
+        if (sh && sh.shiftCode && !STATE_V12127.shiftsCatalog.some(s => s.shiftCode === sh.shiftCode)) STATE_V12127.shiftsCatalog.push(sh);
+      }
+      for (const [em, sh] of Object.entries(kv.assignments || {})) {
+        if (em && em !== '__catalog__' && sh && sh.shiftCode) STATE_V12127.shiftByEmail.set(cleanLow(em), sh);
+      }
+      shiftKvLoadedAtV12143 = Date.now();
+    } catch (_eShKv) { /* fail-open: RAM copy */ }
+  }
+  async function persistShiftAssignmentV12143(targetEm, shiftObj) {
+    const pool = getPool();
+    if (!pool || typeof pool.query !== 'function') return false;
+    await ensureV12127Tables(pool);
+    // jsonb merge keeps other instances' assignments (no read-modify-write race on the whole map)
+    await pool.query(
+      `INSERT INTO samyak_v12127_pulse_kv (kv_key, kv_json, updated_at)
+       VALUES ($1, jsonb_build_object('assignments', jsonb_build_object($2::text, $3::jsonb), 'catalog', jsonb_build_array($3::jsonb)), NOW())
+       ON CONFLICT (kv_key) DO UPDATE SET
+         kv_json = jsonb_set(
+           jsonb_set(COALESCE(samyak_v12127_pulse_kv.kv_json, '{}'::jsonb), '{assignments}',
+             COALESCE(samyak_v12127_pulse_kv.kv_json->'assignments', '{}'::jsonb) || jsonb_build_object($2::text, $3::jsonb)),
+           '{catalog}',
+           CASE WHEN COALESCE(samyak_v12127_pulse_kv.kv_json->'catalog', '[]'::jsonb) @> jsonb_build_array(jsonb_build_object('shiftCode', $3::jsonb->>'shiftCode'))
+                THEN COALESCE(samyak_v12127_pulse_kv.kv_json->'catalog', '[]'::jsonb)
+                ELSE COALESCE(samyak_v12127_pulse_kv.kv_json->'catalog', '[]'::jsonb) || jsonb_build_array($3::jsonb) END),
+         updated_at = NOW()`,
+      [SHIFT_KV_KEY_V12143, targetEm || '__catalog__', JSON.stringify(shiftObj)]
+    );
+    return true;
+  }
+  /** Rakesh (HR) may assign shifts only to Brand-Owned / HQ staff — Partner, Arpita & Mamta JV staff are 403. */
+  async function isShiftTargetAllowedForViewerV12143(viewer, targetEm) {
+    if (viewer.isCmd || viewer.isAdmin) return true;
+    if (!targetEm) return true;
+    const pool = getPool();
+    if (!pool || typeof pool.query !== 'function') return false; // fail-closed for Rakesh without branch truth
+    try {
+      const r = await pool.query(
+        `SELECT staff_name, role_clean, allowed_branches FROM mumbai_portal_access_v52 WHERE LOWER(email) = $1 LIMIT 1`, [targetEm]);
+      const row = r.rows[0];
+      if (!row) return false;
+      const v760Bo = require('./samyak_v760_rbac_isolation_certs_and_sync_engine');
+      const brs = Array.isArray(row.allowed_branches) ? row.allowed_branches : [];
+      return Boolean(v760Bo.isPureBrandOwnedOrHqStaffScopeV998(brs, row.role_clean || '', row.staff_name || ''));
+    } catch (_eTg) {
+      return false;
+    }
+  }
+
+  // one-shot read-only hydrate after boot so payroll / attendance readers see persisted shifts too
+  setTimeout(() => { hydrateShiftAssignmentsV12143(true).catch(() => {}); }, 8000).unref?.();
+
   // Shift Management (Create/Assign + History)
-  app.get('/api/v12127/pulse/shifts', (req, res) => {
+  app.get('/api/v12127/pulse/shifts', async (req, res) => {
     const viewer = resolveViewer(req);
     if (!viewer.email) return res.status(401).json({ ok: false, error: 'Login required.' });
+    await hydrateShiftAssignmentsV12143(false);
     return res.json({
       ok: true,
       shiftsCatalog: STATE_V12127.shiftsCatalog,
@@ -1445,9 +1510,15 @@ function mountV12127Routes(app, deps = {}) {
   app.post('/api/v12127/pulse/shifts', async (req, res) => {
     const b = req.body || {};
     const viewer = resolveViewer(req, b);
-    if (!viewer.isRakesh && !viewer.isCmd) {
-      return res.status(403).json({ ok: false, error: 'Only Rakesh (HR) or CMD can create/assign shifts.' });
+    // v12.1.43: HR (Rakesh) + HO Admin + CMD may assign; Rakesh is 403 on Partner / Arpita / Mamta JV staff.
+    if (!viewer.isRakesh && !viewer.isCmd && !viewer.isAdmin) {
+      return res.status(403).json({ ok: false, error: 'Only HR (Rakesh), HO Admin or CMD can create/assign shifts.' });
     }
+    const targetEmPre12143 = cleanLow(b.targetEmail || '');
+    if (targetEmPre12143 && !(await isShiftTargetAllowedForViewerV12143(viewer, targetEmPre12143))) {
+      return res.status(403).json({ ok: false, code: 'HR_SHIFT_TARGET_NOT_BRAND_OWNED', error: 'Policy Lock: HR can assign shifts only to Brand-Owned / HQ staff (Partner & JV staff are managed by their partner).' });
+    }
+    await hydrateShiftAssignmentsV12143(false);
     const shiftObj = {
       shiftCode: cleanStr(b.shiftCode || `SHF_${Date.now().toString().slice(-4)}`),
       shiftName: cleanStr(b.shiftName || `${cleanStr(b.shiftStart || '09:30')} – ${cleanStr(b.shiftEnd || '18:30')}`),
@@ -1470,7 +1541,11 @@ function mountV12127Routes(app, deps = {}) {
         await recordAudit('SHIFT_ASSIGN', targetEm, viewer.email, prev, shiftObj, b.reason || 'Shift updated', false);
       }
     }
-    return res.json({ ok: true, sanityDryRun: viewer.isDryRun, shift: shiftObj, targetEmail: targetEm || null });
+    let persistedV12143 = false;
+    if (!viewer.isDryRun) {
+      try { persistedV12143 = await persistShiftAssignmentV12143(targetEm, shiftObj); } catch (_ePs) { persistedV12143 = false; }
+    }
+    return res.json({ ok: true, sanityDryRun: viewer.isDryRun, shift: shiftObj, targetEmail: targetEm || null, persistedV12143 });
   });
 
   // Leave Management (CL/SL/EL/Unpaid/HD Apply -> HR Approve/Reject -> Auto-update calendar)

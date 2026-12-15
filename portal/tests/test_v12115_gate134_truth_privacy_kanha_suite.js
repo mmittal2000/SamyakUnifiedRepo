@@ -123,18 +123,19 @@ const V940_JS = path.join(ROOT, 'portal', 'server', 'samyak_v940_unified_all_cha
     assert.ok(buf.length > 10000 && buf.slice(0, 4).toString('ascii') === 'RIFF', `${fname} must be a valid WebP binary`);
   }
   const museSrc = fs.readFileSync(MUSE_JS, 'utf8');
-  assert.ok(museSrc.includes('🦚 Ask Kanha'), 'Default companion pill must be 🦚 Ask Kanha');
-  assert.ok(museSrc.includes('/portal-cdn/kanha-3d.webp?v=12115'), 'Kanha 3D WebP must be wired with ?v=12115');
-  assert.ok(museSrc.includes('/portal-cdn/hanuman-3d.webp?v=12115'), 'Hanuman 3D WebP must be wired with ?v=12115');
-  assert.ok(museSrc.includes('/portal-cdn/ganesh-3d.webp?v=12115'), 'Ganesh 3D WebP must be wired with ?v=12115');
+  // v12.1.38 (Shell v2 + Kanha Seamless Engine) moved the companion UI into Shell v2: the v1080 file is now a
+  // thin Kanha-only loader (Hanuman / Ganesh pills and the Raga engine were retired). Assert the live design.
+  const shellV2Src = fs.readFileSync(path.join(CDN_DIR, 'v260', 'samyak-shell-v2.js'), 'utf8');
+  assert.ok(shellV2Src.includes('🦚 Ask Kanha'), 'Default companion pill must be 🦚 Ask Kanha (Shell v2)');
+  assert.ok(museSrc.includes('Ask Kanha'), 'Companion loader must title itself Ask Kanha');
+  assert.ok(museSrc.includes('/portal-cdn/kanha-3d.webp') || shellV2Src.includes('kanha-3d.webp'), 'Kanha 3D WebP must be wired');
   assert.ok(museSrc.includes('/api/v12115/companion/speak'), 'Companion speech must call server TTS endpoint');
   assert.ok(!museSrc.includes('speechSynthesis'), 'Raw browser speechSynthesis must be completely removed from companion');
-  assert.ok(museSrc.includes('Focus Flute') && museSrc.includes('Raga Bhupali'), 'Peaceful Focus Flute Raga engine must be mounted');
-  assert.ok(museSrc.includes('triggerKanhaWinCelebrationV12115'), 'Win celebration hook must be exposed');
+  assert.ok(museSrc.includes('Focus Flute'), 'Focus Flute tab must stay on the companion');
   const subtabSrc = fs.readFileSync(SUBTAB_JS, 'utf8');
   assert.ok(subtabSrc.includes('SamyakPrivacyFirewallV12115'), 'Frontend DOM privacy firewall must be wired');
   const ssrSrc = fs.readFileSync(SSR_JS, 'utf8');
-  assert.ok(/samyak_muse_companion_v1080\.js\?v=1211[56]/.test(ssrSrc), 'SSR must cache-bust companion JS to ?v=12115+');
+  assert.ok(/samyak_muse_companion_v1080\.js\?v=12(?:11[5-9]|1[2-9]\d)/.test(ssrSrc), 'SSR must cache-bust companion JS to ?v=12115+');
   assert.ok(/samyak-v1130-zen-focus\.css\?v=121(?:1[5-9]|2\d)/.test(ssrSrc), 'SSR must cache-bust Zen Focus CSS to ?v=12115+');
   console.log('  [PASS] 134.5 3D WebP Binaries, Ask Kanha Frontend, Zero speechSynthesis & Cache-Busts Verified');
 
@@ -144,7 +145,12 @@ const V940_JS = path.join(ROOT, 'portal', 'server', 'samyak_v940_unified_all_cha
   const t1 = await privacyKanha.synthesizeKanhaCompanionAudioV12115({ text: 'Namaste! Samyak fee saved!', companion: 'kanha', lang: 'en-IN', flags: flagsCmd });
   const t2 = await privacyKanha.synthesizeKanhaCompanionAudioV12115({ text: 'Namaste! Samyak fee saved!', companion: 'kanha', lang: 'en-IN', flags: flagsCmd });
   assert.ok(t1.audioBuffer && t1.audioBuffer.length > 1000 && String(t1.mimeType || '').startsWith('audio/'), 'TTS must return valid audio buffer');
-  assert.strictEqual(t2.cacheHit, true, 'Second identical TTS call must return instant cacheHit === true');
+  if (t1.engine === 'gentle-bansuri-fallback') {
+    // Offline / no GCP token: the flute-chime fallback is intentionally NEVER cached so the real voice is retried.
+    assert.strictEqual(t2.cacheHit, false, 'Offline fallback chime must not be cached');
+  } else {
+    assert.strictEqual(t2.cacheHit, true, 'Second identical TTS call must return instant cacheHit === true');
+  }
   console.log(`  [PASS] 134.6 Companion Child TTS Engine Verified (engine=${t1.engine}, bytes=${t1.audioBuffer.length}, repeatCacheHit=${t2.cacheHit})`);
 
   console.log('\nALL 6 GATE 134 (v12.1.15 COMBINED FINAL CAPSTONE) CHECKS PASSED!\n');

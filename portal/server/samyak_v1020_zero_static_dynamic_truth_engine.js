@@ -1043,7 +1043,10 @@ function harmonizePayloadV1020(p, req, body, snap, deps = {}) {
       const viewerRk = (deps && deps.samyakV700 && typeof deps.samyakV700.classifyViewerAccessV700 === 'function')
         ? deps.samyakV700.classifyViewerAccessV700(reqEmail, viewAs)
         : null;
-      const restrictBranches = Boolean(viewerRk && !viewerRk.canViewAllBranches && Array.isArray(viewerRk.allowedBranches) && viewerRk.allowedBranches.length > 0);
+      // v12.1.43 (TKT-2026-1035): Head-Office-only staff (IVR Team) have no student branch — rank network-wide
+      // (money stays redacted for non-CMD / non-Sub-Admin below).
+      const hqOnlyRk12143 = Boolean(viewerRk && require('./samyak_v12143_ticket_sweep_helpers').isHqOnlyScopeV12143(viewerRk.allowedBranches));
+      const restrictBranches = Boolean(viewerRk && !hqOnlyRk12143 && !viewerRk.canViewAllBranches && Array.isArray(viewerRk.allowedBranches) && viewerRk.allowedBranches.length > 0);
       const allowedBranchNorms = restrictBranches ? viewerRk.allowedBranches.map(b => cleanLow(b)) : [];
       const matchesViewerBranch = (row) => {
         if (!restrictBranches) return true;

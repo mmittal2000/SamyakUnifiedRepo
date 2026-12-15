@@ -10450,8 +10450,8 @@ async function renderInfraStage(stage) {
     { id: 'CENTER_EXPENSE', shortLabel: 'Center Expense', title: 'Center Expense Voucher', icon: '🧾', accent: '#dc2626', badge: 'Branch Expense', visibleToPartner: false, fields: [{ key: 'branch', label: 'Branch', type: 'branch', required: true }, { key: 'expenseCategory', label: 'Expense Head', type: 'select', required: true, options: ['Electricity/Internet', 'Water', 'Mobile Recharge', 'Printing/Stationery', 'Stationery', 'Utility Items', 'Cleaner/Office Boy Salary', 'Reward', 'Fees Refund'] }, { key: 'vendorName', label: 'Custodian / Recipient / Vendor', type: 'text', required: false }, { key: 'paidNowRs', label: 'Expense Amount (₹)', type: 'number', required: true }, { key: 'expenseDate', label: 'Expense Date', type: 'date', required: true, defaultTodayIst: true }, { key: 'utrOrReceiptNo', label: 'Bill / Invoice / UTR Ref (Optional)', type: 'text', required: false }, { key: 'remarks', label: 'Remarks / Expense Narration', type: 'text', required: true }, { key: 'paidFromBranch', label: 'Paid From Branch (Optional Cross-Branch)', type: 'branch', required: false, optionalCrossBranch: true }, { key: 'expenseForBranch', label: 'Expense For Branch (Optional Cross-Branch)', type: 'branch', required: false, optionalCrossBranch: true }] },
     { id: 'CERTIFICATE_CCF', shortLabel: 'Certificate & CCF', title: 'Samyak Internationally Valid Certificate & CCF', icon: '🏅', accent: '#0d9488', badge: '₹0-Due Verified', visibleToPartner: true, fields: [{ key: 'enrolmentId', label: 'Student Enrolment ID', type: 'enrolment_lookup', required: true }, { key: 'branch', label: 'Branch', type: 'branch', required: true }, { key: 'studentName', label: 'Student Name', type: 'text', required: true }, { key: 'course', label: 'Completed Course Title', type: 'student_locked_course', required: true, lockedToStudentId: true }] },
     { id: 'BRAND_GOVT_EXAM', shortLabel: 'Brand / Govt Exam', title: 'Brand & Govt Exam (NSDC / Tally / NIELIT / RKCL)', icon: '🏛️', accent: '#7c3aed', badge: 'Global Credentials', visibleToPartner: true, fields: [{ key: 'enrolmentId', label: 'Student Enrolment ID', type: 'enrolment_lookup', required: true }, { key: 'branch', label: 'Branch', type: 'branch', required: true }, { key: 'studentName', label: 'Student Name', type: 'text', required: true }, { key: 'course', label: 'Exam / Course', type: 'course', required: true }] },
-    { id: 'BRANCH_BATCH_TRANSFER', shortLabel: 'Student Transfer', title: 'Branch / Batch / Course Transfer', icon: '🔀', accent: '#0284c7', badge: 'Zero Fee Loss', visibleToPartner: true, fields: [{ key: 'enrolmentId', label: 'Student Enrolment ID', type: 'enrolment_lookup', required: true }, { key: 'branch', label: 'Current Branch', type: 'branch', required: true }, { key: 'targetBranch', label: 'Target Branch', type: 'branch', required: true }, { key: 'remarks', label: 'Transfer Reason', type: 'text', required: true }] },
-    { id: 'DATA_FEE_CORRECTION', shortLabel: 'Correction / Due Ext.', title: 'Profile / Fee Correction & Due Extension', icon: '✏️', accent: '#ea580c', badge: 'Update Request', visibleToPartner: true, fields: [{ key: 'enrolmentId', label: 'Student Enrolment ID', type: 'enrolment_lookup', required: true }, { key: 'branch', label: 'Branch', type: 'branch', required: true }, { key: 'correctionType', label: 'Correction Category', type: 'select', required: true, options: ['Branch Name Correction', 'Lead Added By (Credit / Leaderboard Update)', 'Added By / Counselor Attribution Correction', 'Installment Due Date Extension', 'Student Name / Email / Mobile Correction', 'Course / Batch Slot Update', 'Fee / Scholarship Revision', 'Branch Cash / Expense Amount Correction', 'Missing Payment Screenshot Attachment', 'Cancellation / Dropout Status Review'] }, { key: 'remarks', label: 'Requested Correction Details', type: 'text', required: true }] },
+    { id: 'BRANCH_BATCH_TRANSFER', shortLabel: 'Student Transfer', title: 'Branch / Batch / Course Transfer', icon: '🔀', accent: '#0284c7', badge: 'Zero Fee Loss', visibleToPartner: true, fields: [{ key: 'enrolmentId', label: 'Student Enrolment ID', type: 'enrolment_lookup', required: true }, { key: 'branch', label: 'Current Branch', type: 'branch', required: true }, { key: 'transferType', label: 'Transfer Type', type: 'select', required: true, options: ['Inter-Branch Transfer', 'Batch Timing / Faculty Change', 'Course Upgrade (PLUS / Career Diploma)', 'Online <-> Offline Mode Switch'] }, { key: 'targetBranch', label: 'Target Branch', type: 'branch', required: true }, { key: 'targetCourseOrBatch', label: 'Target Course / New Batch Slot (for Batch / Course change)', type: 'text', required: false, placeholder: 'e.g. 5-6 PM batch / Graphic Designing PLUS' }, { key: 'remarks', label: 'Transfer Reason', type: 'text', required: true }] }, // v12.1.43 (TKT-2026-1028): Transfer Type + Batch / Course target restored (server catalog parity)
+    { id: 'DATA_FEE_CORRECTION', shortLabel: 'Correction / Due Ext.', title: 'Profile / Fee Correction & Due Extension', icon: '✏️', accent: '#ea580c', badge: 'Update Request', visibleToPartner: true, fields: [{ key: 'enrolmentId', label: 'Student Enrolment ID', type: 'enrolment_lookup', required: true }, { key: 'branch', label: 'Branch', type: 'branch', required: true }, { key: 'correctionType', label: 'Correction Category', type: 'select', required: true, options: ['Branch Name Correction', 'Lead Added By (Credit / Leaderboard Update)', 'Added By / Counselor Attribution Correction', 'Installment Due Date Extension', 'Student Name / Email / Mobile Correction', 'Course / Batch Slot Update', 'Fee / Scholarship Revision', 'Branch Cash / Expense Amount Correction', 'Payment Mode Correction (Cash / UPI / Bank / Card)', 'Missing Payment Screenshot Attachment', 'Cancellation / Dropout Status Review'] }, { key: 'remarks', label: 'Requested Correction Details', type: 'text', required: true }] },
     { id: 'BOOK_STUDY_KIT', shortLabel: 'Books & Study Kit', title: 'Student Book Handover & HO Indent', icon: '📚', accent: '#4f46e5', badge: '3,736 Godown Units', visibleToPartner: true, fields: [{ key: 'enrolmentId', label: 'Student Enrolment ID', type: 'enrolment_lookup', required: true }, { key: 'branch', label: 'Branch', type: 'branch', required: true }, { key: 'remarks', label: 'Books / Study Kit Details', type: 'text', required: true }] },
     { id: 'STUDENT_LOAN_NBFC', shortLabel: 'Student Loan (EMI)', title: 'Student No-Cost EMI Loan (ByLoan / NBFC)', icon: '🏦', accent: '#0f766e', badge: 'No-Cost EMI', visibleToPartner: true, fields: [{ key: 'enrolmentId', label: 'Student Enrolment ID', type: 'enrolment_lookup', required: true }, { key: 'branch', label: 'Branch', type: 'branch', required: true }, { key: 'studentName', label: 'Student Name', type: 'text', required: true }] },
     { id: 'REQUEST_TRAINER', shortLabel: 'Request Trainer', title: 'Request Trainer / Faculty', icon: '👩‍🏫', accent: '#9333ea', badge: 'Trainer Request', visibleToPartner: true, fields: [{ key: 'branch', label: 'Branch', type: 'branch', required: true }, { key: 'course', label: 'Course / Skill Needed', type: 'course', required: true }, { key: 'remarks', label: 'Batch Timing & Details', type: 'text', required: true }] },
@@ -11187,8 +11187,9 @@ async function renderInfraStage(stage) {
         <div id="smyk12132LegacyFormHost" data-v12132-legacy-form-host="${esc(activeDef.id)}">
           <div class="card700" style="padding:16px;text-align:center;color:var(--text-secondary,#64748b);">Loading form...</div>
         </div>
-      ` : activeDef.id === 'CASH_SETTLEMENT' ? `
+      ` : (activeDef.id === 'CASH_SETTLEMENT' || activeDef.id === 'CENTER_EXPENSE') ? `
         <!-- v12.1.24d: Deduplicated Cash Settlement — strictly ONE canonical Smart Branch Cash Settlement form (with expandable Optional Cash Note Counter) -->
+        <!-- v12.1.43 (TKT-2026-1045): Center Expense too — the old static voucher fields rendered under the smart form ("do baar") -->
         <div id="smyk790EmbeddedSmartCashHost" data-smyk-single-cash-settlement="1"></div>
       ` : `
       ${activeDef.id === 'CENTER_EXPENSE' ? `<div id="smyk790EmbeddedSmartCashHost"></div>` : ''}
@@ -15758,7 +15759,10 @@ async function renderInfraStage(stage) {
       S.v790.methodOrCategory = 'Utility Items';
     }
     const data = await get790(`/api/v76/cash-settlement/workspace?branch=${encodeURIComponent(S.v790.cashBranch)}`);
-    if (!data || !data.ok) return;
+    if (!data || !data.ok) {
+      host.innerHTML = '<div class="card700" style="padding:14px;color:#b91c1c;font-weight:800;">Could not load the Branch Cash form. <button type="button" class="btn700 btn700-soft" onclick="window.renderActiveStage && window.renderActiveStage()">Retry</button></div>';
+      return;
+    }
     window.__smyk790LastCashData = data;
     // Hide the static basic fields below when our full 3-mode interactive form is mounted so there's zero duplicate clutter!
     const parentCard = host.closest('.card700');
@@ -15770,6 +15774,8 @@ async function renderInfraStage(stage) {
       });
     }
     host.innerHTML = buildSmart3ModeCashFormHtmlV790(data, branches, S.v790.cashBranch);
+    // v12.1.43 (TKT-2026-1045): the smart form has its own submit — never show the generic footer under it
+    if (parentCard) parentCard.querySelectorAll('.smyk751-form-submit-footer').forEach(el => { el.style.display = 'none'; });
   };
 
   window.rerenderActiveCashSurfaceV790 = async function (refetch) {
@@ -18922,6 +18928,7 @@ async function renderInfraStage(stage) {
               <option value="Branch Name Correction">Branch Name Correction</option>
               <option value="Certification Correction">Certification Correction</option>
               <option value="Fee / Receipt Re-correction">Fee / Receipt Re-correction</option>
+              <option value="Payment Mode Correction">Payment Mode Correction (Cash / UPI / Bank / Card)</option>
               <option value="Course / Batch / Profile Re-correction">Course / Batch / Profile Re-correction</option>
             </select>
           </label>

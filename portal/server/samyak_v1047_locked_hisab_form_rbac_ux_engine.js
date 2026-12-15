@@ -1101,12 +1101,13 @@ function mountSamyakV1047Routes(app, deps = {}) {
   app.get('/api/v1047/hisab-kitab/custodian-ledger-30d', async (req, res) => {
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
     const viewer = resolveViewerV1047(req);
-    const canViewAllCustodians = Boolean(viewer.isCmd || viewer.isShankar || viewer.isAccounts || viewer.isAudit || viewer.isSubAdmin);
+    // v12.1.43 (TKT-2026-1043): Audit no longer sees every custodian — CMD / HO Admin (Sub-Admin) / Accounts (incl. Shankar) only.
+    const canViewAllCustodians = Boolean(viewer.isCmd || viewer.isShankar || viewer.isAccounts || viewer.isSubAdmin);
     if (!canViewAllCustodians && !viewer.isCustodian) {
       return res.status(403).json({
         ok: false,
         code: 'CUSTODIAN_OR_CMD_ACCOUNTS_ONLY',
-        error: 'Locked Hisab Kitab 30-Day Ledger is restricted to the 10 HQ Custodians (own rows only), Accounts/Audit, Sub-Admin, and CMD.'
+        error: 'Locked Hisab Kitab 30-Day Ledger is restricted to the HQ Custodians (own rows only), Accounts, HO Admin, and CMD.'
       });
     }
 
