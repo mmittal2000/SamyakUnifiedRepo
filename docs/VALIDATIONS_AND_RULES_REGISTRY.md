@@ -560,3 +560,16 @@
 | **Launcher never blocks a click** | shell `updateLauncherDodgeV12151`; CSS `#s137KanhaStage.is-dodged` | Clickable element under the launcher | Opacity 0.14, `pointer-events: none` | None |
 | **Gate 169** | `portal/tests/test_v12151_gate169_ask_kanha_upgrade_suite.js` | All of the above (34 checks; 7 read a headless report via `H169_REPORT`) | Build fails on regression | None |
 
+## 28. v12.1.52 Zero-Behaviour-Change Performance, PG Indexing & Modularization (Gate 170, staged on `release/v12.1.52`) — 2-Week Feature Freeze Ready
+
+| Rule / Lock | Exact Source (`file`, symbol) | Trigger Condition | HTTP / UI Code | Bypass / Override Policy |
+|---|---|---|---|---|
+| **v700 client is built from modules** | `portal/scripts/build_v700_apple_os.js` (`buildV700AppleOsV12152`); modules `portal/client-src/v700-apple-os/NN-*.js` | Any edit to the Apple-OS client | Edit the module, run `node scripts/build_v700_apple_os.js`; `node scripts/build_v700_apple_os.js --check` and Gate 170.1b fail if the served file differs | None |
+| **Module shape** | Gate 170.2 | Each module | Parses alone; exactly one top-level IIFE | None |
+| **Indexes only, built online** | `portal/migrations/v12152/001_APPLY.sql` | Live apply | `CREATE INDEX CONCURRENTLY IF NOT EXISTS`, no transaction, `lock_timeout 5s`; no row writes | None |
+| **Dry-run first** | `portal/migrations/v12152/001_DRYRUN.sql` | Before apply | `BEGIN` … `ROLLBACK`; 0 persisted indexes / rows | None |
+| **Cert lookup index** | `idx_v12152_mc34_upper_trim_eid` | `WHERE UPPER(TRIM(enrollment_id)) = $1` on `mumbai_certificates_v34` | Index Scan | None |
+| **Heal anti-join index** | `idx_v12152_pal_receipt_ref` | `payment_audit_log.receipt_ref` probes (revenue-parity heal) | Index Only Scan | None |
+| **Feature freeze** | Bible §2.24 | 2 weeks after v12.1.52 goes live | Bug fixes / P0 only | CMD |
+| **Gate 170** | `portal/tests/test_v12152_gate170_perf_indexes_modular_suite.js` | All of the above | Build fails on regression | None |
+
