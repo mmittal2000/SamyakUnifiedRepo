@@ -1032,7 +1032,15 @@ async function drainSheetOutboxV12131(pool) {
     const getUrl = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(PORTAL_ACCESS_SHEET_ID)}/values/${encodeURIComponent('Portal_Access!A:H')}`;
     const readResp = await fetch(getUrl, { headers: { Authorization: `Bearer ${tok}` }, signal: AbortSignal.timeout(8000) }).catch(() => null);
     if (!readResp || !readResp.ok) {
-      return { ok: false, drained, superseded, reason: `SHEETS_READ_${readResp ? readResp.status : 'NET'}` };
+      const code = readResp ? readResp.status : 0;
+      if (code === 403 || code === 404) {
+        await pool.query(
+          `UPDATE samyak_v12128_sheet_outbox
+              SET status = 'AWAITING_SA_SHARE'
+            WHERE status = 'QUEUED' AND module_key = 'PORTAL_ACCESS_ADMIN_EDIT'`
+        ).catch(() => {});
+      }
+      return { ok: false, drained, superseded, reason: `SHEETS_READ_${code || 'NET'}` };
     }
     const sheetData = await readResp.json().catch(() => ({}));
     const existingRows = Array.isArray(sheetData.values) ? sheetData.values : [];

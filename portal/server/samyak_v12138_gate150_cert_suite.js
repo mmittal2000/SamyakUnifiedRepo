@@ -475,11 +475,24 @@ async function runChromeAudit(cmdCookie, hrCookie, nonHrCookie) {
         inp.value = 'फ्रेंचाइजी लीड्स कहां पर है';
         sendBtn.click();
       }
-      await new Promise(r => setTimeout(r, 4200));
-      ui.devaActiveTab = (window.STATE && window.STATE.activeTab) || '';
-      const msgsAfterT3 = Array.from(document.querySelectorAll('#smykK2ChatLog .smyk-k2-msg.is-kanha')).map(m => m.textContent);
-      ui.t3Reply = msgsAfterT3.length > cntBeforeT3 ? msgsAfterT3[msgsAfterT3.length - 1] : '';
-      await new Promise(r => setTimeout(r, 7800));
+      for (let w = 0; w < 26; w++) {
+        await new Promise(r => setTimeout(r, 500));
+        if (!ui.t3Reply) {
+          ui.devaActiveTab = (window.STATE && window.STATE.activeTab) || '';
+          const msgsAfterT3 = Array.from(document.querySelectorAll('#smykK2ChatLog .smyk-k2-msg.is-kanha')).map(m => m.textContent);
+          if (msgsAfterT3.length > cntBeforeT3) ui.t3Reply = msgsAfterT3[msgsAfterT3.length - 1];
+        }
+        const curPlays = (window.__SMYK_GATE150_AUDIO_CALLS || []).filter(x => x.startsWith('unmuted_play:') || x === 'webaudio_buffer_start').length;
+        if (Number(window.__SMYK_KANHA_LAST_AUDIO_BYTES || 0) > 1000 && (curPlays - audioBeforeDeva) >= 1 && ui.t3Reply) {
+          await new Promise(r => setTimeout(r, 800));
+          break;
+        }
+      }
+      if (!ui.t3Reply) {
+        ui.devaActiveTab = (window.STATE && window.STATE.activeTab) || '';
+        const msgsAfterT3 = Array.from(document.querySelectorAll('#smykK2ChatLog .smyk-k2-msg.is-kanha')).map(m => m.textContent);
+        ui.t3Reply = msgsAfterT3.length > cntBeforeT3 ? msgsAfterT3[msgsAfterT3.length - 1] : '';
+      }
       const audioAfterDeva12s = (window.__SMYK_GATE150_AUDIO_CALLS || []).filter(x => x.startsWith('unmuted_play:') || x === 'webaudio_buffer_start').length;
       ui.devaAudioPlays12s = (audioAfterDeva12s - audioBeforeDeva) + synthWatchCount;
       ui.lastAudioBytes = Number(window.__SMYK_KANHA_LAST_AUDIO_BYTES || 0);

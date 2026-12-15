@@ -414,6 +414,7 @@ async function synthesizeKanhaCompanionAudioV12115({ text, companion = 'kanha', 
       audioConfig: { audioEncoding: 'LINEAR16', sampleRateHertz: 24000, speakingRate: 1.06 }
     };
     // Tier 1a: Gemini 2.5 Flash TTS via v1beta1 (9000ms timeout) — warm playful 7-year-old Indian child Hinglish prompt (Leda)
+    let v1betaTimedOut = false;
     try {
       const r1beta = await httpsPostJsonV12115(
         'https://texttospeech.googleapis.com/v1beta1/text:synthesize',
@@ -425,10 +426,12 @@ async function synthesizeKanhaCompanionAudioV12115({ text, companion = 'kanha', 
         audioBuffer = wrapLinear16AsWavIfNeeded(Buffer.from(r1beta.body.audioContent, 'base64'));
         engineUsed = `gemini-2.5-flash-tts-v1beta1 (${profile.geminiVoice})`;
       }
-    } catch (_e1beta) {}
+    } catch (e1beta) {
+      if (e1beta && /timeout/i.test(String(e1beta.message || ''))) v1betaTimedOut = true;
+    }
 
-    // Tier 1b: Gemini 2.5 Flash TTS via v1 (7000ms timeout)
-    if (!audioBuffer) {
+    // Tier 1b: Gemini 2.5 Flash TTS via v1 (7000ms timeout; skipped if v1beta1 already timed out so Chirp3 fallback completes <10s)
+    if (!audioBuffer && !v1betaTimedOut) {
       try {
         const r1 = await httpsPostJsonV12115(
           'https://texttospeech.googleapis.com/v1/text:synthesize',

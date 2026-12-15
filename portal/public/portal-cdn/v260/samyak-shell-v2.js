@@ -1117,27 +1117,29 @@
       var data = await res.json().catch(function () { return null; });
       replyText = stripNonFirstTurnRadhe((data && (data.reply || data.answer)) || 'Ji bataiye, kis student, lead ya course ke baare mein madad karun?', false);
       appendChatMsgV2('kanha', replyText);
-      if (data && data.directAction && data.directAction.tool === 'open_course' && data.directAction.args) {
-        var courseQ = data.directAction.args.search || data.directAction.args.query || data.directAction.args.course || extractCourseSearchTermV2(normalizeDevanagariClientV2(q));
-        if (courseQ) window.__SMYK_PENDING_COURSE_FILTER_V2 = courseQ;
-        if (window.STATE && window.STATE.feeFilter && courseQ) window.STATE.feeFilter.q = courseQ;
-        if (typeof window.navV700 === 'function') window.navV700('STUDENTS', 'COURSES_FEES');
-        if (courseQ) applyPendingCourseFilterV2(courseQ);
-      } else if (data && data.directAction && data.directAction.tool === 'open_form' && data.directAction.args && typeof window.openOperationalFormV751 === 'function') {
-        window.openOperationalFormV751(data.directAction.args.formId, data.directAction.args.enrolmentId || '');
-      } else if (data && data.directAction && data.directAction.tool === 'navigate_tab' && data.directAction.args && typeof window.navV700 === 'function') {
-        if (data.directAction.args.tab === 'FRANCHISE' && data.directAction.args.subTab) {
-          window.STATE = window.STATE || {};
-          window.STATE.subTab = window.STATE.subTab || {};
-          window.STATE.subTab.FRANCHISE = data.directAction.args.subTab;
-          window.STATE.franchiseSubTab = data.directAction.args.subTab;
-        }
-        window.navV700(data.directAction.args.tab, data.directAction.args.subTab || '');
-      } else if (data && data.action && data.action.tab && typeof window.navV700 === 'function') {
-        window.navV700(data.action.tab, data.action.subTab || '');
-      }
-      playStageClipV2('sarathi', { state: shouldSpeak ? 'speaking' : 'idle', caption: replyText.slice(0, 120), restoreClip: 'floating', ms: 4500 });
       if (shouldSpeak) speakKanhaClickOnlyV2(replyText, { fromUserTurn: true, msgId: msgId });
+      try {
+        if (data && data.directAction && data.directAction.tool === 'open_course' && data.directAction.args) {
+          var courseQ = data.directAction.args.search || data.directAction.args.query || data.directAction.args.course || extractCourseSearchTermV2(normalizeDevanagariClientV2(q));
+          if (courseQ) window.__SMYK_PENDING_COURSE_FILTER_V2 = courseQ;
+          if (window.STATE && window.STATE.feeFilter && courseQ) window.STATE.feeFilter.q = courseQ;
+          if (typeof window.navV700 === 'function') window.navV700('STUDENTS', 'COURSES_FEES');
+          if (courseQ) applyPendingCourseFilterV2(courseQ);
+        } else if (data && data.directAction && data.directAction.tool === 'open_form' && data.directAction.args && typeof window.openOperationalFormV751 === 'function') {
+          window.openOperationalFormV751(data.directAction.args.formId, data.directAction.args.enrolmentId || '');
+        } else if (data && data.directAction && data.directAction.tool === 'navigate_tab' && data.directAction.args && typeof window.navV700 === 'function') {
+          if (data.directAction.args.tab === 'FRANCHISE' && data.directAction.args.subTab) {
+            window.STATE = window.STATE || {};
+            window.STATE.subTab = window.STATE.subTab || {};
+            window.STATE.subTab.FRANCHISE = data.directAction.args.subTab;
+            window.STATE.franchiseSubTab = data.directAction.args.subTab;
+          }
+          window.navV700(data.directAction.args.tab, data.directAction.args.subTab || '');
+        } else if (data && data.action && data.action.tab && typeof window.navV700 === 'function') {
+          window.navV700(data.action.tab, data.action.subTab || '');
+        }
+      } catch (_eNav) {}
+      playStageClipV2('sarathi', { state: shouldSpeak ? 'speaking' : 'idle', caption: replyText.slice(0, 120), restoreClip: 'floating', ms: 4500 });
     } catch (_eAsk) {
       appendChatMsgV2('kanha', 'Network busy lag raha hai — ek second baad dobara poochein.');
     }
@@ -1507,6 +1509,7 @@
   function closeDrawerV2() {
     drawerOpen = false;
     talkSessionActive = false;
+    voiceEnabled = false;
     var d = document.getElementById('smykKanhaDrawerV2');
     if (d) d.classList.remove('is-open');
     stopAllKanhaAudio({ keepMic: false });
@@ -1527,6 +1530,7 @@
     if (agentBtn) return;
     if (d && !d.contains(target) && (!st || !st.contains(target))) {
       talkSessionActive = false;
+      voiceEnabled = false;
       stopAllKanhaAudio({ keepMic: false });
       if (drawerOpen) closeDrawerV2();
     }
