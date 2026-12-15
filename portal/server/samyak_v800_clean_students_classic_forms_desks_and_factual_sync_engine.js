@@ -3067,6 +3067,20 @@ function mountV800Routes(app, deps) {
         cleanLow(s.feedbackDesk.comments || '').includes(q) ||
         (Array.isArray(s.workingHistory) && s.workingHistory.some(h => cleanLow((h.newValue || '') + ' ' + (h.staffName || '')).includes(q)))
       );
+      // v12.1.43 (TKT-2026-1039 / 1049): PG legacy-import students (in the Student sheet / 46K index but not in the
+      // desk seed pool) must still be findable on the Audit / Due / Counselor desks by ID, name or mobile.
+      if (bucket === 'ALL' && branchFilter !== 'XFER_ORPHANS' && String(process.env.SAMYAK_V12143_DESK_46K_FALLBACK || '1') !== '0') {
+        try {
+          const v760Mod12143 = require('./samyak_v760_rbac_isolation_certs_and_sync_engine');
+          const haveIds12143 = new Set(allStudents.map(s => cleanLow(s.enrolmentId)));
+          const extra12143 = require('./samyak_v12143_ticket_sweep_helpers').search46kFallbackForDeskV12143(
+            v760Mod12143 && v760Mod12143.ALL_46K_BY_ID_V760, haveIds12143, q,
+            { canViewAllBranches: viewer.canViewAllBranches, allowedBranches: deskAllowedBranches.length ? deskAllowedBranches : viewer.allowedBranches },
+            samyakV700.branchMatchesAllowedV733, 25
+          ).filter(s => !branchFilter || branchFilter === 'ALL' || branchFilter === 'BRAND_OWNED_27' || branchFilter === 'BRAND_OWNED' || branchFilter === 'PARTNER_148' || branchFilter === 'PARTNER' || samyakV700.branchMatchesAllowedV733(s.branch, [branchFilter]));
+          if (extra12143.length) deskFiltered = deskFiltered.concat(extra12143);
+        } catch (_e12143) { /* fail-open: keep seed-pool results */ }
+      }
     }
 
     const getDeskStatusVal920 = (s) => {

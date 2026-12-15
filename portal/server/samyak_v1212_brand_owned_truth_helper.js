@@ -66,7 +66,15 @@ const CANONICAL_DEC26_BRAND_OWNED_HUBS_V1212 = [
   { branch: 'MH - Pune - Lohegaon', model: 'COCO', monthlyBenchmarkRs: 150000 },
   { branch: 'RJ - Jaipur - Sanganer', model: 'COCO', monthlyBenchmarkRs: 150000 },
   { branch: 'RJ - Jaipur - Bhankrota', model: 'FOCO-Managed', isFoco: true, monthlyBenchmarkRs: 140000 },
-  { branch: 'RJ - Dausa - Agra Road', model: 'COCO', monthlyBenchmarkRs: 130000 }
+  { branch: 'RJ - Dausa - Agra Road', model: 'COCO', monthlyBenchmarkRs: 130000 },
+  // v12.1.43 (CMD 15-Dec-2026): 6 active Self-Own centres promoted into the hub list → 33 hubs. Monthly benchmarks are
+  // not yet set by CMD (0 = no benchmark/incentive maths; the ₹82,20,000 Dec-26 benchmark total is unchanged).
+  { branch: 'RJ - Jaipur - C Scheme', model: 'COCO', monthlyBenchmarkRs: 0, addedV12143: true },
+  { branch: 'RJ - Jaipur - Vatika', model: 'COCO', monthlyBenchmarkRs: 0, addedV12143: true },
+  { branch: 'RJ - Jaipur - Patrakar', model: 'COCO', monthlyBenchmarkRs: 0, addedV12143: true },
+  { branch: 'RJ - Jaipur - DCM Ajmer RD', model: 'COCO', monthlyBenchmarkRs: 0, addedV12143: true },
+  { branch: 'MH - Mumbai - Mira Road', model: 'COCO', monthlyBenchmarkRs: 0, addedV12143: true },
+  { branch: 'RJ - Jodhpur - Ratanada', model: 'COCO', monthlyBenchmarkRs: 0, addedV12143: true }
 ];
 
 function normalizeBrandOwnedBranchNameV12115(branchName) {
@@ -89,8 +97,6 @@ const EXTRA_BRAND_OWNED_HQ_AND_XFER_SET_V1212 = new Set([
   'head office',
   'mh - mumbai - mira road',
   'mh - pune - wagholi',
-  'mp - indore - vijay nagar',
-  'rj - ajmer - vaishali nagar',
   'rj - dausa - lalsot road',
   'rj - jaipur - bapu nagar',
   'rj - jaipur - chitrakoot',
@@ -116,7 +122,10 @@ const EXPLICIT_NON_BO_FRANCHISE_SET_V1212 = new Set([
   'dl - delhi - nangal raya',
   'dl - delhi - krishan vihar',
   'dl - new delhi - shakarpur',
-  'mp - indore - bhanwarkua'
+  'mp - indore - bhanwarkua',
+  // v12.1.43 (CMD 15-Dec-2026): Partner centres, never Brand-Owned (partner master: Vijay Nagar = Partner/Hold, Ajmer = Partner/Closed)
+  'mp - indore - vijay nagar',
+  'rj - ajmer - vaishali nagar'
 ]);
 
 function isActive27BrandOwnedHubV12115(branchName) {

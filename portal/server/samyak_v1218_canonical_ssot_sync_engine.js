@@ -21,6 +21,7 @@
 
 const truthHelperV1212 = require('./samyak_v1212_brand_owned_truth_helper');
 const studentLedgerV12119 = require('./samyak_v12119_canonical_student_fee_ledger_engine');
+const dueDedupV12143 = require('./samyak_v12143_due_payment_dedup_guard'); // v12.1.43 one payment = one VERIFIED receipt
 
 const CANONICAL_TABLES_V1218 = Object.freeze({
   students: 'admissions',
@@ -551,6 +552,25 @@ async function upsertCanonicalFeeReceiptV1218(pool, feeData, opts = {}) {
   );
 
   if (upd.rowCount === 0) {
+    // v12.1.43: a Sheet row for a payment that is already VERIFIED under another receipt_no (portal form copy)
+    // is stored as a REJECTED quarantined duplicate instead of a second VERIFIED receipt.
+    let auditStatusV12143 = feeData.settled ? 'VERIFIED' : 'PENDING';
+    let settledV12143 = Boolean(feeData.settled);
+    let payloadV12143 = payload;
+    let duplicateOfV12143 = '';
+    if (auditStatusV12143 === 'VERIFIED') {
+      const dupV12143 = await dueDedupV12143.findEquivalentVerifiedReceiptV12143(pool, {
+        enrollmentId: eid, receiptType: rType, amountRs: amount, ymd: receiptDateYmd, receiptNo,
+        utr: feeData.utrNo || payload.utrNo || '', payload
+      }).catch(() => null);
+      if (dupV12143) {
+        duplicateOfV12143 = cleanStr(dupV12143.receipt_no);
+        auditStatusV12143 = 'REJECTED';
+        settledV12143 = false;
+        payloadV12143 = dueDedupV12143.quarantinePayloadV12143(payload, duplicateOfV12143, 'V1218_SHEET_RECEIPT');
+        dueDedupV12143.recordDedupV12143('quarantined', { surface: 'V1218_SHEET_RECEIPT', receiptNo, duplicateOf: duplicateOfV12143, enrollmentId: eid, amountRs: amount });
+      }
+    }
     await pool.query(
       `INSERT INTO fee_receipts (
          receipt_id, receipt_no, enrollment_id, branch_code, branch_label, ownership_group,
@@ -566,8 +586,8 @@ async function upsertCanonicalFeeReceiptV1218(pool, feeData, opts = {}) {
         rType, pMode, amount,
         cleanStr(feeData.utrNo || payload.utrNo || ''), Boolean(feeData.hasScreenshot || feeData.proofUrl || payload.proofUrl),
         cleanStr(feeData.collectedBy || feeData.submittedBy || ''), receiptDateYmd,
-        feeData.settled ? 'VERIFIED' : 'PENDING', cleanStr(feeData.entrySource || 'PORTAL_CANONICAL_V1218'),
-        cleanStr(feeData.studentName || ''), Boolean(feeData.settled), JSON.stringify(payload), submittedYmd
+        auditStatusV12143, cleanStr(feeData.entrySource || 'PORTAL_CANONICAL_V1218'),
+        cleanStr(feeData.studentName || ''), settledV12143, JSON.stringify(payloadV12143), submittedYmd
       ]
     );
   }

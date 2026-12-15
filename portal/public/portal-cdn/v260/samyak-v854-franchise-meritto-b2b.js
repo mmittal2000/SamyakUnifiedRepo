@@ -19,6 +19,7 @@
     bucket: '',
     q: '',
     stage: 'ALL',
+    stagesMultiV12143: [],
     owner: 'ALL',
     source: 'ALL',
     state: 'ALL',
@@ -208,6 +209,8 @@
   function timelineEventBadge855(evType) {
     const t = String(evType || '').toUpperCase();
     if (t.includes('WHATSAPP_INBOUND') || t.includes('WA_REPLY')) return { icon: '💬', label: 'Investor WhatsApp Reply', cls: 'smyk854-tl-prop', cat: 'PROPOSALS' };
+    if (t.includes('WA_KIT')) return { icon: '📦', label: 'WhatsApp Franchise Kit (74138.10777)', cls: 'smyk854-tl-prop', cat: 'PROPOSALS' };
+    if (t.includes('BOLNA_LIVE_TRANSFER')) return { icon: '🔥', label: 'Bolna AI Live Transfer', cls: 'smyk854-tl-call', cat: 'CALLS' };
     if (t.includes('BOLNA')) return { icon: '🤖', label: 'Bolna AI Call (74138.10777)', cls: 'smyk854-tl-call', cat: 'CALLS' };
     if (t.includes('INBOUND')) return { icon: '📲', label: 'Inbound Call', cls: 'smyk854-tl-inbound', cat: 'CALLS' };
     if (t.includes('OUTBOUND') || t.includes('TELEPHONY') || t.includes('CALL')) return { icon: '📞', label: t === 'CALL_DISPOSITION' ? 'Call Disposition' : 'Telephony Call', cls: 'smyk854-tl-call', cat: 'CALLS' };
@@ -236,7 +239,7 @@
     const pageParams = {
       q: ST854.q,
       bucket: ST854.bucket || '',
-      stage: ST854.stage,
+      stage: effStage854V12143(),
       owner: ST854.owner,
       source: ST854.source,
       state: ST854.state,
@@ -257,7 +260,7 @@
       const pgRes = await apiGet854('/api/v854/franchise-leads/pg-page', {
         q: ST854.q,
         bucket: ST854.bucket || 'ALL_ACTIVE',
-        stage: ST854.stage,
+        stage: effStage854V12143(),
         owner: ST854.owner,
         source: ST854.source,
         state: ST854.state,
@@ -326,6 +329,11 @@
       return;
     }
 
+    // v12.1.43 P0-2: the lead just worked stays on Row 1 after refresh (default NEWEST = GREATEST(last_activity_at, updated_at, created_at) DESC)
+    if (ST854.pinLeadIdV12143 && ST854.sortBy === 'NEWEST' && Array.isArray(data.items)) {
+      const pIdx = data.items.findIndex(it => it && String(it.leadId) === String(ST854.pinLeadIdV12143));
+      if (pIdx > 0) data.items.unshift(data.items.splice(pIdx, 1)[0]);
+    }
     ST854.lastData = data;
     if (!ST854.bucket) ST854.bucket = data.bucket || 'ALL_ACTIVE';
     const bc = data.bucketCounts || {};
@@ -351,25 +359,292 @@
     host.innerHTML = `
       <div class="smyk854-wrap">
         <div class="smyk854-top-banner" style="padding:10px 14px;">
-          <div class="smyk854-mode-strip" style="width:100%;justify-content:space-between;">
-            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-              <button type="button" class="smyk854-mode-btn ${ST854.viewMode === 'WORKDESK' ? 'active' : ''}" onclick="window.smyk854SetMode('WORKDESK')" title="v12.1.40 strict Meritto-only (Meritto lead ID or CMD hot-restore)">📋 Workdesk · Meritto Active (${(bc.ALL_ACTIVE || 0).toLocaleString('en-IN')})</button>
-              <button type="button" class="smyk854-mode-btn ${ST854.viewMode === 'SCORECARD' ? 'active' : ''}" onclick="window.smyk854SetMode('SCORECARD')">📊 BDM &amp; Incentive Matrix</button>
-              <button type="button" class="smyk854-mode-btn ${ST854.viewMode === 'TERRITORY' ? 'active' : ''}" onclick="window.smyk854SetMode('TERRITORY')">🗺️ Territory &amp; Battlecard</button>
-              <button type="button" class="smyk854-mode-btn ${ST854.viewMode === 'AUTOMATIONS_WA' ? 'active' : ''}" onclick="window.smyk854SetMode('AUTOMATIONS_WA')">⚡ 5-Stage Automations &amp; WA Templates</button>
-              ${acl.canImportMeritto ? `<button type="button" class="smyk854-mode-btn ${ST854.viewMode === 'MERITTO_SYNC' ? 'active' : ''}" onclick="window.smyk854SetMode('MERITTO_SYNC')">🔌 Import &amp; Map Meritto B2B</button>` : ''}
-            </div>
-            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-              <button type="button" id="smyk12127FranchiseRoyaltyBtn" class="smyk854-btn" style="background:#1e3a8a;color:#ffffff;border-color:#1e3a8a;font-weight:800;" title="Monthly Automated Royalty Calculator (Franchise!R85: 11% + 18% GST + ₹354 SIM)" onclick="if(window.launchFranchiseRoyaltyCalcV12127){window.launchFranchiseRoyaltyCalcV12127();}else if(window.openFranchiseRoyaltyCalculatorV12127){window.openFranchiseRoyaltyCalculatorV12127();}">🏛️ Royalty Calc (R85)</button>
-              <button type="button" id="smyk854FranchiseWaChatBtn" class="smyk854-btn" style="background:#059669;color:#ffffff;border-color:#047857;font-weight:800;" title="Open 10777 Franchise WhatsApp Inbox (+91 74138 10777)" onclick="if(window.open10777ChatInboxV10777){window.open10777ChatInboxV10777();}else if(window.openLive10777WhatsappInboxV1050){window.openLive10777WhatsappInboxV1050();}">💬 10777 WA Chat</button>
-              <button type="button" class="smyk854-btn smyk854-btn-primary" onclick="window.smyk854OpenQuickAddModal()">➕ Add Franchise Lead</button>
-            </div>
+          <div class="smyk854-mode-strip" data-v12143-top-bar="1" style="width:100%;justify-content:flex-start;flex-wrap:nowrap;gap:6px;align-items:center;overflow-x:auto;">
+            ${topActionBarHtmlV12143(acl, bc)}
           </div>
         </div>
         ${bodyHtml}
       </div>
     `;
   };
+
+  // v12.1.43 P0-2: every write action (Manual Add, Edit, Stage, Note / Call, Follow-up, WhatsApp, Owner change)
+  // pins the lead to Row 1 in place (no scroll reset) — the server already stamped last_activity_at = NOW().
+  function pinWorkedLeadRowV12143(leadId) {
+    if (!leadId) return;
+    ST854.pinLeadIdV12143 = String(leadId);
+    if (ST854.sortBy !== 'NEWEST') return;
+    if (ST854.lastData && Array.isArray(ST854.lastData.items)) {
+      const items = ST854.lastData.items;
+      const idx = items.findIndex(it => it && String(it.leadId) === String(leadId));
+      if (idx > 0) items.unshift(items.splice(idx, 1)[0]);
+      if (items[0] && String(items[0].leadId) === String(leadId)) items[0].lastActivityAt = new Date().toISOString();
+    }
+    const sel = (window.CSS && typeof window.CSS.escape === 'function') ? window.CSS.escape(String(leadId)) : String(leadId).replace(/"/g, '');
+    const rowEl = document.querySelector(`tr[data-lead-row-id="${sel}"]`);
+    if (rowEl && rowEl.parentElement && rowEl.parentElement.firstElementChild !== rowEl) {
+      rowEl.parentElement.insertBefore(rowEl, rowEl.parentElement.firstElementChild);
+    }
+  }
+  window.smyk854PinWorkedLeadRowV12143 = pinWorkedLeadRowV12143;
+
+  // --------------------------------------------------------------------------
+  // v12.1.43 UI DECLUTTER — top action bar + bucket pills keep the essentials; the rest sits in `More ▾`
+  // (every view, filter, count and click handler preserved; Workdesk stays the default view).
+  // --------------------------------------------------------------------------
+  const TOP_MORE_MODES_V12143 = ['WORKDESK', 'SCORECARD', 'TERRITORY', 'MERITTO_SYNC'];
+  const BUCKET_MORE_IDS_V12143 = ['HOT', 'INTERESTED', 'NURTURE_LATER', 'DEAL_DONE', 'COLD_ARCHIVE'];
+
+  function ddMenuHtmlV12143(ddId, items) {
+    return `<div class="smyk854-dd-menu" id="${ddId}" role="menu" data-v12143-dd-menu="1" style="display:none;position:fixed;z-index:100008;min-width:250px;background:#ffffff;border:1px solid #cbd5e1;border-radius:12px;box-shadow:0 16px 36px rgba(15,23,42,0.22);padding:6px;">
+      ${items.map(it => `<button type="button" role="menuitem" class="smyk854-dd-item" data-v12143-dd-item="${esc(it.key)}" style="display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;border:0;background:${it.active ? '#eef2ff' : 'transparent'};color:#0f172a;font-weight:${it.active ? 900 : 700};font-size:12.6px;padding:8px 10px;border-radius:8px;cursor:pointer;" onclick="window.smyk854CloseDdV12143();${it.onclick}"><span>${it.label}</span>${it.count != null ? `<span class="smyk854-bucket-cnt">${Number(it.count || 0).toLocaleString('en-IN')}</span>` : ''}</button>`).join('')}
+    </div>`;
+  }
+
+  function topActionBarHtmlV12143(acl, bc) {
+    const mode = ST854.viewMode;
+    const moreItems = [
+      { key: 'WORKDESK', label: `📋 Workdesk · Meritto Active (${(bc.ALL_ACTIVE || 0).toLocaleString('en-IN')})`, active: mode === 'WORKDESK', onclick: "window.smyk854SetMode('WORKDESK')" },
+      { key: 'SCORECARD', label: '📊 BDM &amp; Incentive Matrix', active: mode === 'SCORECARD', onclick: "window.smyk854SetMode('SCORECARD')" },
+      { key: 'TERRITORY', label: '🗺️ Territory &amp; Battlecard', active: mode === 'TERRITORY', onclick: "window.smyk854SetMode('TERRITORY')" }
+    ];
+    if (acl.canImportMeritto) moreItems.push({ key: 'MERITTO_SYNC', label: '🔌 Import &amp; Map Meritto B2B', active: mode === 'MERITTO_SYNC', onclick: "window.smyk854SetMode('MERITTO_SYNC')" });
+    moreItems.push({ key: 'ROYALTY_R85', label: '🏛️ Royalty Calc (R85)', active: false, onclick: "if(window.launchFranchiseRoyaltyCalcV12127){window.launchFranchiseRoyaltyCalcV12127();}else if(window.openFranchiseRoyaltyCalculatorV12127){window.openFranchiseRoyaltyCalculatorV12127();}" });
+    const activeMore = mode !== 'WORKDESK' ? moreItems.find(it => it.active) : null;
+    return `
+      <button type="button" class="smyk854-mode-btn ${mode === 'AUTOMATIONS_WA' ? 'active' : ''}" style="white-space:nowrap;" onclick="window.smyk854SetMode('AUTOMATIONS_WA')">⚡ 5-Stage Automations &amp; WA Templates</button>
+      <button type="button" id="smyk854FranchiseWaChatBtn" class="smyk854-btn" style="background:#059669;color:#ffffff;border-color:#047857;font-weight:800;white-space:nowrap;" title="Open 10777 Franchise WhatsApp Inbox (+91 74138 10777)" onclick="if(window.open10777ChatInboxV10777){window.open10777ChatInboxV10777();}else if(window.openLive10777WhatsappInboxV1050){window.openLive10777WhatsappInboxV1050();}">💬 10777 WA Chat</button>
+      <button type="button" class="smyk854-btn smyk854-btn-primary" style="white-space:nowrap;" onclick="window.smyk854OpenQuickAddModal()">➕ Add Franchise Lead</button>
+      <span style="position:relative;display:inline-flex;align-items:center;gap:4px;">
+        <button type="button" class="smyk854-mode-btn ${activeMore ? 'active' : ''}" data-v12143-top-more="1" aria-haspopup="menu" style="white-space:nowrap;" onclick="window.smyk854ToggleDdV12143('smyk854TopMoreDdV12143', this, event)">${activeMore ? `${activeMore.label} ▾` : 'More ▾'}</button>
+        ${activeMore ? `<button type="button" class="smyk854-btn" data-v12143-back-workdesk="1" title="Back to Workdesk" style="white-space:nowrap;padding:4px 9px;" onclick="window.smyk854SetMode('WORKDESK')">↩ Workdesk</button>` : ''}
+      </span>
+      ${ddMenuHtmlV12143('smyk854TopMoreDdV12143', moreItems)}`;
+  }
+
+  function bucketMoreHtmlV12143(buckets) {
+    const moreList = buckets.filter(([id]) => BUCKET_MORE_IDS_V12143.includes(id));
+    if (!moreList.length) return '';
+    const act = moreList.find(([id]) => ST854.bucket === id);
+    const items = moreList.map(([id, lbl, cnt]) => ({ key: id, label: lbl, count: cnt, active: ST854.bucket === id, onclick: `window.smyk854SetBucket('${id}')` }));
+    return `
+      <button type="button" class="smyk854-bucket-chip ${act ? 'active' : ''}" data-v12143-bucket-more="1" aria-haspopup="menu" onclick="window.smyk854ToggleDdV12143('smyk854BucketMoreDdV12143', this, event)">
+        <span>${act ? `${act[1]} ▾` : 'More ▾'}</span>
+        ${act ? `<span class="smyk854-bucket-cnt">${Number(act[2] || 0).toLocaleString('en-IN')}</span>` : ''}
+      </button>
+      ${ddMenuHtmlV12143('smyk854BucketMoreDdV12143', items)}`;
+  }
+
+  window.smyk854CloseDdV12143 = function () {
+    document.querySelectorAll('[data-v12143-dd-menu]').forEach((m) => { m.style.display = 'none'; });
+    document.querySelectorAll('[aria-haspopup="menu"][aria-expanded="true"]').forEach((b) => b.setAttribute('aria-expanded', 'false'));
+  };
+
+  window.smyk854ToggleDdV12143 = function (ddId, btn, ev) {
+    if (ev && ev.stopPropagation) ev.stopPropagation();
+    const m = document.getElementById(ddId);
+    if (!m) return;
+    const wasOpen = m.style.display !== 'none';
+    window.smyk854CloseDdV12143();
+    if (wasOpen) return;
+    const r = btn.getBoundingClientRect();
+    m.style.display = 'block';
+    const w = m.offsetWidth || 260;
+    m.style.top = Math.round(r.bottom + 6) + 'px';
+    m.style.left = Math.round(Math.max(8, Math.min(r.left, window.innerWidth - w - 8))) + 'px';
+    btn.setAttribute('aria-expanded', 'true');
+  };
+
+  if (!window.__smyk854DdListenersV12143) {
+    window.__smyk854DdListenersV12143 = true;
+    document.addEventListener('click', (e) => {
+      if (e.target && e.target.closest && (e.target.closest('[data-v12143-dd-menu]') || e.target.closest('[aria-haspopup="menu"]'))) return;
+      window.smyk854CloseDdV12143();
+    });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') window.smyk854CloseDdV12143(); });
+    window.addEventListener('scroll', () => window.smyk854CloseDdV12143(), { passive: true, capture: true });
+    window.addEventListener('resize', () => window.smyk854CloseDdV12143(), { passive: true });
+  }
+
+  // --------------------------------------------------------------------------
+  // v12.1.43 BOLNA STEP 2 — Bulk AI Calling (CMD / Admins / Dev / Komal only; server-gated)
+  // --------------------------------------------------------------------------
+  const AI_BATCH_V12143 = { meta: null, probing: false, probedAt: 0, batchId: '', pollTimer: null, last: null };
+
+  function probeAiBatchMetaV12143() {
+    if (AI_BATCH_V12143.probing || (Date.now() - AI_BATCH_V12143.probedAt) < 5 * 60 * 1000) return;
+    AI_BATCH_V12143.probing = true;
+    apiGet854('/api/v12138/bolna/batch-meta').then((r) => {
+      const was = Boolean(AI_BATCH_V12143.meta && AI_BATCH_V12143.meta.ok);
+      AI_BATCH_V12143.meta = (r && r.ok) ? r : { ok: false };
+      AI_BATCH_V12143.probedAt = Date.now();
+      if (AI_BATCH_V12143.meta.ok) {
+        if (!was) refreshHost854();
+        if (!AI_BATCH_V12143.pollTimer) pollAiBatchV12143('latest', true);
+      }
+    }).catch(() => {}).finally(() => { AI_BATCH_V12143.probing = false; });
+  }
+
+  function aiBatchButtonsHtmlV12143(selCnt) {
+    probeAiBatchMetaV12143();
+    if (!(AI_BATCH_V12143.meta && AI_BATCH_V12143.meta.ok)) return '';
+    return `
+          <button type="button" class="smyk854-btn" data-v12143-ai-call-selected="1" style="background:#7c3aed;color:#fff;" ${selCnt > 0 ? '' : 'disabled title="Tick leads first"'} onclick="window.smyk12143OpenAiBatchModal('SELECTED')">🤖 AI Call Selected (${Number(selCnt || 0).toLocaleString('en-IN')})</button>
+          <button type="button" class="smyk854-btn" data-v12143-ai-call-batch="1" style="background:#0f172a;color:#fff;" onclick="window.smyk12143OpenAiBatchModal('FILTER')">🚀 AI Call Batch (up to 1,000)</button>`;
+  }
+
+  function currentFilterForBatchV12143() {
+    const multi = Array.isArray(ST854.stagesMultiV12143) ? ST854.stagesMultiV12143 : [];
+    return {
+      stage: multi.length ? multi.join(',') : ST854.stage,
+      owner: ST854.owner,
+      source: ST854.source,
+      state: ST854.state,
+      q: ST854.q
+    };
+  }
+
+  window.smyk12143OpenAiBatchModal = function (mode) {
+    const meta = AI_BATCH_V12143.meta || {};
+    if (!meta.ok) return notify854('Bulk AI calling is restricted to CMD, Admins, Dev Rathore & Komal Rathore.', true);
+    const isSel = mode === 'SELECTED';
+    const selCnt = ST854.selectedIds.size;
+    if (isSel && !selCnt) return notify854('Tick 1 or more leads first.', true);
+    const total = (ST854.lastData && (ST854.lastData.totalMatched || ST854.lastData.total)) || 0;
+    const prev = document.getElementById('smyk12143AiBatchModal');
+    if (prev) prev.remove();
+    const m = document.createElement('div');
+    m.id = 'smyk12143AiBatchModal';
+    m.style.cssText = 'position:fixed;inset:0;z-index:100010;background:rgba(15,23,42,0.55);display:flex;align-items:center;justify-content:center;padding:16px;';
+    m.innerHTML = `
+      <div style="background:#fff;border-radius:14px;max-width:460px;width:100%;padding:18px 20px;box-shadow:0 24px 60px rgba(15,23,42,0.35);font-size:13px;color:#0f172a;">
+        <div style="font-weight:900;font-size:16px;margin-bottom:8px;">${isSel ? '🤖 AI Call Selected Leads' : '🚀 AI Call Batch (current filter)'}</div>
+        <div style="display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin-bottom:12px;">
+          <span style="color:#475569;font-weight:700;">Leads</span>
+          <strong data-v12143-batch-count="1">${isSel ? Number(selCnt).toLocaleString('en-IN') + ' selected' : 'Up to ' + Math.min(1000, Number(total) || 1000).toLocaleString('en-IN') + ' (active stages, current Stage/Owner/Source/State/Search filter)'}</strong>
+          <span style="color:#475569;font-weight:700;">Caller ID</span>
+          <strong>${esc(meta.callerId || '+917965862944')}</strong>
+          <span style="color:#475569;font-weight:700;">Cost</span>
+          <strong>${esc(meta.costHint || '~$0.04 / ~₹3.70 per connected min')}</strong>
+          <span style="color:#475569;font-weight:700;">Hours</span>
+          <strong>${esc(meta.workingStartIst || '10:00')}–${esc(meta.workingEndIst || '19:30')} IST ${meta.withinHours ? '' : '<span style="color:#dc2626;">(outside hours now)</span>'}</strong>
+        </div>
+        ${isSel ? '' : `<label style="display:flex;align-items:center;gap:8px;margin-bottom:8px;font-weight:700;">Max leads
+          <select id="smyk12143BatchMax" class="smyk854-sel" style="width:auto;">${[50, 100, 250, 500, 1000].map(n => `<option value="${n}" ${n === Math.min(1000, Math.max(50, Number(total) || 100)) || (n === 100 && !total) ? 'selected' : ''}>${n.toLocaleString('en-IN')}</option>`).join('')}</select></label>`}
+        <label style="display:flex;align-items:center;gap:8px;margin-bottom:8px;font-weight:700;">Concurrency
+          <select id="smyk12143BatchConc" class="smyk854-sel" style="width:auto;"><option value="3">3</option><option value="5" selected>5 (default)</option><option value="8">8</option></select></label>
+        <label style="display:flex;align-items:center;gap:8px;margin-bottom:14px;font-weight:700;"><input type="checkbox" id="smyk12143BatchSkip24h" checked /> Skip leads already AI-called in last 24h</label>
+        ${meta.configured ? '' : '<div style="background:#fef2f2;color:#991b1b;padding:8px 10px;border-radius:8px;margin-bottom:10px;font-weight:700;">Bolna is not fully configured/enabled — the server will refuse the batch.</div>'}
+        <div style="display:flex;justify-content:flex-end;gap:8px;">
+          <button type="button" class="smyk854-btn" onclick="document.getElementById('smyk12143AiBatchModal').remove()">Cancel</button>
+          <button type="button" class="smyk854-btn" style="background:#7c3aed;color:#fff;" id="smyk12143BatchGo" onclick="window.smyk12143StartAiBatch('${isSel ? 'SELECTED' : 'FILTER'}')">📞 Start AI Calls</button>
+        </div>
+      </div>`;
+    document.body.appendChild(m);
+  };
+
+  window.smyk12143StartAiBatch = async function (mode) {
+    const btn = document.getElementById('smyk12143BatchGo');
+    if (btn) { btn.disabled = true; btn.textContent = '⏳ Queuing...'; }
+    const conc = Number((document.getElementById('smyk12143BatchConc') || {}).value || 5);
+    const skip = Boolean((document.getElementById('smyk12143BatchSkip24h') || { checked: true }).checked);
+    const body = { concurrency: conc, skipCalledLast24h: skip };
+    if (mode === 'SELECTED') {
+      body.leadIds = Array.from(ST854.selectedIds);
+      body.maxCount = Math.min(1000, body.leadIds.length);
+    } else {
+      body.useCurrentFilter = true;
+      body.filter = currentFilterForBatchV12143();
+      body.maxCount = Number((document.getElementById('smyk12143BatchMax') || {}).value || 100);
+    }
+    let r = null;
+    try { r = await apiPost854('/api/v12138/bolna/call-batch', body); } catch (e) { r = { ok: false, error: e && e.message }; }
+    const m = document.getElementById('smyk12143AiBatchModal');
+    if (!r || !r.ok) {
+      if (btn) { btn.disabled = false; btn.textContent = '📞 Start AI Calls'; }
+      if (r && r.code === 'BATCH_ALREADY_RUNNING' && r.batchId) pollAiBatchV12143(r.batchId);
+      return notify854((r && r.error) || 'AI call batch could not start.', true);
+    }
+    if (m) m.remove();
+    if (mode === 'SELECTED') ST854.selectedIds.clear();
+    notify854(`🤖 AI call batch queued: ${Number(r.total).toLocaleString('en-IN')} lead(s) · ${Number(r.skipped || 0).toLocaleString('en-IN')} skipped.`);
+    pollAiBatchV12143(r.batchId);
+  };
+
+  function renderAiBatchBarV12143(b) {
+    let bar = document.getElementById('smyk12143BatchBar');
+    if (!b) { if (bar) bar.remove(); return; }
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.id = 'smyk12143BatchBar';
+      bar.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:18px;z-index:100006;background:#0f172a;color:#fff;border-radius:12px;padding:9px 14px;display:flex;align-items:center;gap:12px;font-size:12.8px;font-weight:800;box-shadow:0 12px 30px rgba(15,23,42,0.35);max-width:94vw;flex-wrap:wrap;';
+      document.body.appendChild(bar);
+    }
+    const n = (v) => Number(v || 0).toLocaleString('en-IN');
+    const label = b.running
+      ? `📞 Batch Running: ${n(b.processed)} / ${n(b.total)} · Initiated ${n(b.initiated)} · Skipped ${n(b.skipped)} · Failed ${n(b.failed)}`
+      : `📞 Batch ${esc(String(b.status || '').replace(/_/g, ' '))}: ${n(b.processed)} / ${n(b.total)} · Initiated ${n(b.initiated)} · Skipped ${n(b.skipped)} · Failed ${n(b.failed)}${b.lastError ? ' · ' + esc(b.lastError) : ''}`;
+    bar.innerHTML = `<span data-v12143-batch-label="1">${label}</span>
+      ${b.running && !b.stopRequested ? `<button type="button" style="background:#dc2626;color:#fff;border:0;border-radius:8px;padding:5px 10px;font-weight:900;cursor:pointer;" onclick="window.smyk12143StopAiBatch('${esc(b.batchId)}')">⏹ Stop Batch</button>` : ''}
+      ${b.running && b.stopRequested ? '<span style="color:#fca5a5;">Stopping after current chunk…</span>' : ''}
+      ${b.running ? '' : '<button type="button" style="background:transparent;color:#cbd5e1;border:1px solid #475569;border-radius:8px;padding:4px 9px;cursor:pointer;" onclick="document.getElementById(\'smyk12143BatchBar\').remove()">✕</button>'}`;
+  }
+
+  async function pollAiBatchV12143(batchId, silentIfNone) {
+    if (AI_BATCH_V12143.pollTimer) { clearTimeout(AI_BATCH_V12143.pollTimer); AI_BATCH_V12143.pollTimer = null; }
+    AI_BATCH_V12143.batchId = batchId;
+    const r = await apiGet854('/api/v12138/bolna/batch-status/' + encodeURIComponent(batchId)).catch(() => null);
+    if (!r || !r.ok || !r.batch) { if (!silentIfNone) notify854((r && r.error) || 'Batch status unavailable.', true); return; }
+    const b = r.batch;
+    if (silentIfNone && !b.running) return;
+    renderAiBatchBarV12143(b);
+    const wasRunning = AI_BATCH_V12143.last && AI_BATCH_V12143.last.running;
+    AI_BATCH_V12143.last = b;
+    AI_BATCH_V12143.batchId = b.batchId;
+    if (b.running) {
+      AI_BATCH_V12143.pollTimer = setTimeout(() => { pollAiBatchV12143(b.batchId); }, 3000);
+    } else if (wasRunning) {
+      ST854.page = 1;
+      refreshHost854();
+    }
+  }
+
+  window.smyk12143StopAiBatch = async function (batchId) {
+    const r = await apiPost854('/api/v12138/bolna/batch-stop/' + encodeURIComponent(batchId), {});
+    if (!r || !r.ok) return notify854((r && r.error) || 'Could not stop batch.', true);
+    notify854('⏹ Stop requested — no new AI calls will be dialed.');
+    pollAiBatchV12143(batchId);
+  };
+
+  function bolnaTempBadgeV12143(t) {
+    const v = String(t || '').toUpperCase();
+    const map = {
+      HOT: ['🔥 HOT', '#fee2e2', '#b91c1c'],
+      WARM: ['🌤 WARM', '#fef3c7', '#92400e'],
+      COLD: ['❄️ COLD', '#e0f2fe', '#075985'],
+      STUDENT_WRONG_NUMBER: ['🎓 Student / Wrong No.', '#f1f5f9', '#475569']
+    };
+    const x = map[v];
+    return x ? `<span class="smyk854-pill" data-v12143-temp="${esc(v)}" style="background:${x[1]};color:${x[2]};font-weight:900;">${x[0]}</span>` : '';
+  }
+
+  function bolnaCallDetailsHtmlV12143(ev) {
+    if (!ev || !/BOLNA/i.test(String(ev.type || ''))) return '';
+    const rows = [
+      ['🌡 Lead Temperature', ev.leadTemperature],
+      ['➡️ Next Action', ev.nextAction],
+      ['📍 City & Area', ev.cityAndArea],
+      ['🏢 Space & Budget', ev.spaceAndBudget],
+      ['🗒 Background & Notes', ev.backgroundAndNotes]
+    ];
+    if (!rows.some(r => String(r[1] || '').trim()) && !ev.recordingUrl) return '';
+    return `
+      <div data-v12143-bolna-details="1" style="margin-top:6px;background:#faf5ff;border:1px solid #e9d5ff;border-radius:8px;padding:6px 9px;font-size:11.8px;">
+        <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;">${bolnaTempBadgeV12143(ev.leadTemperature)}<span style="font-weight:900;color:#6b21a8;">Bolna AI extracted</span></div>
+        ${rows.map(r => `<div><span style="color:#64748b;font-weight:800;">${r[0]}:</span> ${esc(r[1] || '—')}</div>`).join('')}
+      </div>`;
+  }
+  window.smyk12143BolnaCallDetailsHtml = bolnaCallDetailsHtmlV12143;
 
   function refreshHost854() {
     if (ST854.activeHostId && document.getElementById(ST854.activeHostId)) {
@@ -421,18 +696,20 @@
           </select>
           <button type="button" class="smyk854-btn smyk854-btn-primary" onclick="window.smyk854RunBulkReassign()">👤 Assign Selected</button>
           <button type="button" class="smyk854-btn smyk854-btn-green" onclick="window.smyk854RunRoundRobin(${selCnt > 0 ? 'false' : 'true'})">⚖️ ${selCnt > 0 ? 'Round-Robin Selected Unassigned' : 'Auto Round-Robin Unassigned (11 AM IST Pool)'}</button>
+          ${aiBatchButtonsHtmlV12143(selCnt)}
         </div>
       </div>
     ` : '';
 
     return `
-      <div class="smyk854-buckets">
-        ${buckets.map(([id, lbl, cnt]) => `
+      <div class="smyk854-buckets" data-v12143-bucket-bar="1">
+        ${buckets.filter(([id]) => !BUCKET_MORE_IDS_V12143.includes(id)).map(([id, lbl, cnt]) => `
           <button type="button" class="smyk854-bucket-chip ${ST854.bucket === id ? 'active' : ''}" onclick="window.smyk854SetBucket('${id}')">
             <span>${lbl}</span>
             <span class="smyk854-bucket-cnt">${Number(cnt || 0).toLocaleString('en-IN')}</span>
           </button>
         `).join('')}
+        ${bucketMoreHtmlV12143(buckets)}
         ${merittoInfoChipsV12140}
       </div>
 
@@ -442,6 +719,13 @@
           <option value="ALL">Stage: All Meritto Stages</option>
           ${(facets.stages || []).map(s => `<option value="${esc(s.name)}" ${ST854.stage === s.name ? 'selected' : ''}>${esc(s.name)} (${s.count})</option>`).join('')}
         </select>
+        <details class="smyk854-multistage-v12143" style="position:relative;">
+          <summary class="smyk854-btn" style="list-style:none;cursor:pointer;">🎯 Multi-Stage${(ST854.stagesMultiV12143 || []).length ? ' (' + ST854.stagesMultiV12143.length + ')' : ''}</summary>
+          <div style="position:absolute;z-index:50;top:110%;left:0;background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:8px 10px;box-shadow:0 8px 24px rgba(15,23,42,.15);min-width:220px;max-height:280px;overflow:auto;">
+            ${(facets.stages || []).map(s => `<label style="display:flex;gap:6px;align-items:center;font-size:12.5px;padding:3px 0;"><input type="checkbox" class="smyk854-stage-cb-v12143" value="${esc(s.name)}" ${(ST854.stagesMultiV12143 || []).includes(s.name) ? 'checked' : ''} /> ${esc(s.name)} (${s.count})</label>`).join('')}
+            <div style="display:flex;gap:6px;margin-top:6px;"><button type="button" class="smyk854-btn smyk854-btn-primary" onclick="window.smyk854ApplyFilters()">Apply</button><button type="button" class="smyk854-btn" onclick="window.smyk854ClearStagesV12143()">Clear</button></div>
+          </div>
+        </details>
         <select id="smyk854OwnerSel" class="smyk854-sel" onchange="window.smyk854ApplyFilters()">
           <option value="ALL">Assigned To: All BDMs</option>
           ${(facets.owners || []).map(o => `<option value="${esc(o.name)}" ${ST854.owner === o.name ? 'selected' : ''}>${esc(o.name)} (${o.count})</option>`).join('')}
@@ -462,16 +746,18 @@
           <option value="CLOSED_REVIVAL_OPPORTUNITY" ${ST854.territoryStatus === 'CLOSED_REVIVAL_OPPORTUNITY' ? 'selected' : ''}>🔵 Closed Center Revival</option>
         </select>
         <select id="smyk854SortSel" class="smyk854-sel" onchange="window.smyk854ApplyFilters()">
-          <option value="NEWEST" ${ST854.sortBy === 'NEWEST' ? 'selected' : ''}>Sort: Newest Assigned / Created First</option>
+          <option value="NEWEST" ${ST854.sortBy === 'NEWEST' ? 'selected' : ''}>Sort: Newly Added / Recently Worked First</option>
           <option value="SMART_PRIORITY" ${ST854.sortBy === 'SMART_PRIORITY' ? 'selected' : ''}>Sort: AI Closing Priority</option>
           <option value="FOLLOWUP_DUE" ${ST854.sortBy === 'FOLLOWUP_DUE' ? 'selected' : ''}>Sort: Follow-Up Due First</option>
           <option value="LATEST_CALLED" ${ST854.sortBy === 'LATEST_CALLED' ? 'selected' : ''}>Sort: Recently Worked</option>
         </select>
         <select id="smyk854DatePresetSel" class="smyk854-sel" onchange="window.smyk854ApplyFilters()">
-          <option value="ALL" ${ST854.datePreset === 'ALL' ? 'selected' : ''}>Lead Date: All Time</option>
+          <option value="ALL" ${ST854.datePreset === 'ALL' ? 'selected' : ''}>Registration Date: All Time</option>
           <option value="ASSIGNED_TODAY" ${ST854.datePreset === 'ASSIGNED_TODAY' ? 'selected' : ''}>⚡ Assigned Today (IST)</option>
           <option value="TODAY" ${ST854.datePreset === 'TODAY' ? 'selected' : ''}>📅 Today (IST)</option>
+          <option value="YESTERDAY" ${ST854.datePreset === 'YESTERDAY' ? 'selected' : ''}>📅 Yesterday (IST)</option>
           <option value="LAST_7_DAYS" ${ST854.datePreset === 'LAST_7_DAYS' ? 'selected' : ''}>📅 Last 7 Days</option>
+          <option value="LAST_30_DAYS" ${ST854.datePreset === 'LAST_30_DAYS' ? 'selected' : ''}>📅 Last 30 Days</option>
           <option value="THIS_MONTH" ${ST854.datePreset === 'THIS_MONTH' ? 'selected' : ''}>📅 This Month</option>
           <option value="LAST_MONTH" ${ST854.datePreset === 'LAST_MONTH' ? 'selected' : ''}>📅 Last Month</option>
         </select>
@@ -480,8 +766,9 @@
           <option value="ASSIGNED" ${ST854.dateBy === 'ASSIGNED' ? 'selected' : ''}>Dates: Assigned Date</option>
           <option value="FOLLOWUP" ${ST854.dateBy === 'FOLLOWUP' ? 'selected' : ''}>Dates: Follow-Up Date</option>
         </select>
-        <input id="smyk854DateFromIn" type="date" class="smyk854-inp" style="width:136px;" title="Date From" value="${esc(ST854.dateFrom)}" onchange="ST854.datePreset='ALL';window.smyk854ApplyFilters()" />
-        <input id="smyk854DateToIn" type="date" class="smyk854-inp" style="width:136px;" title="Date To" value="${esc(ST854.dateTo)}" onchange="ST854.datePreset='ALL';window.smyk854ApplyFilters()" />
+        <input id="smyk854DateFromIn" type="date" class="smyk854-inp" style="width:136px;" title="Registration Date From" value="${esc(ST854.dateFrom)}" onchange="ST854.datePreset='ALL';window.smyk854ApplyFilters()" />
+        <input id="smyk854DateToIn" type="date" class="smyk854-inp" style="width:136px;" title="Registration Date To" value="${esc(ST854.dateTo)}" onchange="ST854.datePreset='ALL';window.smyk854ApplyFilters()" />
+        ${(ST854.datePreset !== 'ALL' || ST854.dateFrom || ST854.dateTo) ? '<button type="button" class="smyk854-btn" title="Clear Registration Date filter" onclick="window.smyk854ClearDatesV12143()">✕ Clear Dates</button>' : ''}
         <select id="smyk854FuFilterSel" class="smyk854-sel" onchange="window.smyk854ApplyFilters()">
           <option value="ALL" ${ST854.followUpFilter === 'ALL' ? 'selected' : ''}>Follow-Up: All</option>
           <option value="DUE_FOLLOWUP" ${ST854.followUpFilter === 'DUE_FOLLOWUP' ? 'selected' : ''}>⏰ Due Follow-Up (${bc.DUE_FOLLOWUP || 0})</option>
@@ -1443,10 +1730,11 @@
                           </div>
                         </div>
                         <div style="color:#0f172a;margin-top:5px;line-height:1.45;white-space:pre-line;font-size:12.4px;">${esc(ev.note || '')}</div>
+                        ${bolnaCallDetailsHtmlV12143(ev)}
                         ${ev.recordingUrl ? `
                           <div style="margin-top:6px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#ffffff;padding:5px 8px;border-radius:8px;border:1px solid #cbd5e1;">
                             <audio controls preload="none" src="${esc(ev.recordingUrl)}" style="height:28px;max-width:280px;"></audio>
-                            <a href="${esc(ev.recordingUrl)}" target="_blank" rel="noopener" style="font-size:11.2px;font-weight:800;color:#2563eb;">🎧 Open Meritto Call Recording</a>
+                            <a href="${esc(ev.recordingUrl)}" target="_blank" rel="noopener" style="font-size:11.2px;font-weight:800;color:#2563eb;">🎧 Open ${/BOLNA/i.test(String(ev.type || '')) ? 'Bolna AI' : 'Meritto'} Call Recording</a>
                           </div>
                         ` : ''}
                       </div>
@@ -1851,6 +2139,8 @@
     const soEl = document.getElementById('smyk854SortSel');
     if (qEl) ST854.q = qEl.value.trim();
     if (stEl) ST854.stage = stEl.value;
+    const stCbs = Array.from(document.querySelectorAll('.smyk854-stage-cb-v12143'));
+    if (stCbs.length) ST854.stagesMultiV12143 = stCbs.filter(cb => cb.checked).map(cb => cb.value);
     if (owEl) ST854.owner = owEl.value;
     if (srEl) ST854.source = srEl.value;
     if (saEl) ST854.state = saEl.value;
@@ -1872,6 +2162,7 @@
   window.smyk854ResetFilters = function () {
     ST854.q = '';
     ST854.stage = 'ALL';
+    ST854.stagesMultiV12143 = [];
     ST854.owner = 'ALL';
     ST854.source = 'ALL';
     ST854.state = 'ALL';
@@ -1883,6 +2174,25 @@
     ST854.sortBy = 'NEWEST';
     ST854.page = 1;
     ST854.selectedIds.clear();
+    refreshHost854();
+  };
+  // v12.1.43 (Franchise/Dev): effective stage param (multi-stage A||B wins over single select), Clear helpers
+  function effStage854V12143() {
+    const m = Array.isArray(ST854.stagesMultiV12143) ? ST854.stagesMultiV12143.filter(Boolean) : [];
+    return m.length ? m.join('||') : (ST854.stage || 'ALL');
+  }
+  window.smyk854EffStageV12143 = effStage854V12143;
+  window.smyk854ClearStagesV12143 = function () {
+    ST854.stagesMultiV12143 = [];
+    ST854.stage = 'ALL';
+    ST854.page = 1;
+    refreshHost854();
+  };
+  window.smyk854ClearDatesV12143 = function () {
+    ST854.datePreset = 'ALL';
+    ST854.dateFrom = '';
+    ST854.dateTo = '';
+    ST854.page = 1;
     refreshHost854();
   };
   window.smyk854GoPage = function (p) {
@@ -1997,7 +2307,11 @@
       }
       mob = String(r.mobile10).replace(/\D/g, '').slice(-10);
       ST854.unmaskedMap[leadId] = { mobile10: mob, expiresAt: Date.now() + 45000 };
+    } else {
+      // cached phone: still record the WhatsApp action so last_activity_at is bumped server-side
+      apiPost854('/api/v854/franchise-leads/unmask', { leadId, purpose: 'FRANCHISE_BDM_WHATSAPP_SEND' }).catch(() => {});
     }
+    pinWorkedLeadRowV12143(leadId);
     const items = (ST854.lastData && Array.isArray(ST854.lastData.items)) ? ST854.lastData.items : [];
     const lead = items.find(x => x.leadId === leadId) || {};
     const name = lead.investorName || 'Franchise Partner';
@@ -2027,13 +2341,51 @@
   async function ensureNavListV12142(leadId) {
     const lid = String(leadId || '');
     const fromPage = navLeadIdsV12142();
-    if (fromPage.length && fromPage.includes(lid)) { ST854.navLeadIdsV12142 = fromPage; return fromPage; }
+    if (fromPage.length && fromPage.includes(lid)) { ST854.navLeadIdsV12142 = fromPage; ST854.navPageV12143 = Number((ST854.lastData && ST854.lastData.page) || ST854.page || 1); return fromPage; }
     const snap = Array.isArray(ST854.navLeadIdsV12142) ? ST854.navLeadIdsV12142 : [];
     if (snap.length && snap.includes(lid)) return snap;
-    const r = await apiGet854('/api/v854/franchise-leads', { bucket: ST854.bucket || 'ALL_ACTIVE', page: 1, pageSize: 200 });
+    // v12.1.43: fallback list honours the active filters (was bucket-only, so Next jumped to unrelated leads)
+    const r = await apiGet854(ST854.viewMode === 'WORKDESK' ? '/api/v854/franchise-leads/pg-page' : '/api/v854/franchise-leads', navFilterParamsV12143(1, 100));
     const ids = (r && r.ok && Array.isArray(r.items)) ? r.items.map(x => x && x.leadId != null ? String(x.leadId) : '').filter(Boolean) : [];
     if (ids.length) ST854.navLeadIdsV12142 = ids;
     return ids.length ? ids : (fromPage.length ? fromPage : snap);
+  }
+  // v12.1.43 (Franchise/Dev): Previous/Next crosses page boundaries (row 50 -> row 51 on page 2) with the same filters.
+  function navFilterParamsV12143(page, pageSize) {
+    return {
+      q: ST854.q,
+      bucket: ST854.bucket || 'ALL_ACTIVE',
+      stage: effStage854V12143(),
+      owner: ST854.owner,
+      source: ST854.source,
+      state: ST854.state,
+      territoryStatus: ST854.territoryStatus,
+      model: ST854.model,
+      datePreset: ST854.datePreset || 'ALL',
+      dateBy: ST854.dateBy || 'CREATED',
+      dateFrom: ST854.dateFrom || '',
+      dateTo: ST854.dateTo || '',
+      fromDate: ST854.dateFrom || '',
+      toDate: ST854.dateTo || '',
+      followUpFilter: ST854.followUpFilter || 'ALL',
+      sortBy: ST854.sortBy,
+      page: page,
+      pageSize: pageSize || ST854.pageSize || 50
+    };
+  }
+  async function fetchAdjacentNavPageV12143(dir) {
+    const ld = ST854.lastData || {};
+    const cur = Number(ST854.navPageV12143 || ld.page || ST854.page || 1);
+    const pageSize = Number(ld.pageSize || ST854.pageSize || 50);
+    const totalPages = Number(ld.totalPages || Math.ceil(Number(ld.totalMatched || 0) / pageSize) || 1);
+    const target = cur + (dir > 0 ? 1 : -1);
+    if (target < 1 || target > totalPages) return null;
+    const r = await apiGet854(ST854.viewMode === 'WORKDESK' ? '/api/v854/franchise-leads/pg-page' : '/api/v854/franchise-leads', navFilterParamsV12143(target, pageSize));
+    const ids = (r && r.ok && Array.isArray(r.items)) ? r.items.map(x => x && x.leadId != null ? String(x.leadId) : '').filter(Boolean) : [];
+    if (!ids.length) return null;
+    ST854.navLeadIdsV12142 = ids;
+    ST854.navPageV12143 = target;
+    return ids;
   }
   window.smyk854StepLeadDrawer = async function (leadId, delta) {
     if (ST854.stepBusyV12142) return;
@@ -2051,6 +2403,13 @@
       const step = Number(delta || 0) >= 0 ? 1 : -1;
       const nextIdx = idx < 0 ? (step > 0 ? 0 : ids.length - 1) : idx + step;
       if (nextIdx < 0 || nextIdx >= ids.length) {
+        const adj = idx >= 0 ? await fetchAdjacentNavPageV12143(step) : null;
+        if (adj && adj.length) {
+          const tgt = step > 0 ? adj[0] : adj[adj.length - 1];
+          notify854(`⏳ Opening lead from page ${ST854.navPageV12143}...`);
+          if (typeof window.smyk854OpenLead360 === 'function') await window.smyk854OpenLead360(tgt);
+          return;
+        }
         notify854(step < 0 ? 'Already at the first lead in this list.' : 'Already at the last lead in this list.', false);
         return;
       }
@@ -2108,6 +2467,7 @@
       rowEl.style.background = '#ecfdf5';
       setTimeout(() => { rowEl.style.background = ''; }, 900);
     }
+    pinWorkedLeadRowV12143(leadId);
     await window.openFranchiseLead360V854(leadId, true);
     try { window.scrollTo({ top: savedScrollY, behavior: 'instant' }); } catch (_eSc) {}
   };
@@ -2126,6 +2486,7 @@
     notify854(`Proposal logged in 360° Timeline (₹0 METs burned)! Opening ${channel}...`);
     const url = channel === 'EMAIL' ? r.mailtoLaunchUrl : r.whatsappLaunchUrl;
     if (url) window.open(url, '_blank', 'noopener');
+    pinWorkedLeadRowV12143(leadId);
     refreshHost854();
   };
 
@@ -2147,6 +2508,9 @@
     }
     document.getElementById('smyk854ModalHost').innerHTML = '';
     notify854(r.deduplicated ? `Existing investor found (${r.lead.leadId}) — merged re-enquiry into 360° Timeline!` : `Added new Franchise Lead ${r.lead.leadId}!`);
+    ST854.sortBy = 'NEWEST';
+    ST854.page = 1;
+    pinWorkedLeadRowV12143(r.lead && r.lead.leadId);
     refreshHost854();
   };
 
@@ -2162,6 +2526,7 @@
     if (!r || !r.ok) return notify854((r && r.error) || 'Bulk assign failed.', true);
     ST854.selectedIds.clear();
     notify854(`Assigned ${r.updatedCount} lead(s) to ${toOwner}!`);
+    if (ST854.sortBy === 'NEWEST') ST854.page = 1;
     refreshHost854();
   };
 
@@ -2321,6 +2686,7 @@
     }
     ST854.drawerShowEditContact = false;
     notify854(`Updated contact for ${r.investorName} (${r.mobileMasked})!`);
+    pinWorkedLeadRowV12143(leadId);
     await window.openFranchiseLead360V854(leadId, true);
     refreshHost854();
   };
@@ -2331,6 +2697,7 @@
     if (!r || !r.ok) return notify854((r && r.error) || 'Could not parse pasted timeline.', true);
     ST854.drawerShowPasteTimeline = false;
     notify854(`Stitched ${r.addedCount} new timeline touchpoints (${r.totalTimelineCount} total)!`);
+    pinWorkedLeadRowV12143(leadId);
     await window.openFranchiseLead360V854(leadId, true);
     refreshHost854();
   };
@@ -2339,6 +2706,7 @@
     const r = await apiPost854('/api/v93/franchise/share-collateral', { leadId, collateralType });
     if (!r || !r.ok) return notify854((r && r.error) || 'Share failed.', true);
     notify854(`Ready to send ${r.title} via WhatsApp!`);
+    pinWorkedLeadRowV12143(leadId);
     const curLead = (ST854.activeDrawerLeadRes && ST854.activeDrawerLeadRes.lead && ST854.activeDrawerLeadRes.lead.leadId === leadId)
       ? ST854.activeDrawerLeadRes.lead
       : ((ST854.lastData && Array.isArray(ST854.lastData.items) ? ST854.lastData.items.find(x => x.leadId === leadId) : null) || {});

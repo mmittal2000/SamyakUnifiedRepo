@@ -484,6 +484,10 @@
               window.openHoExpensesCustodianModalV1047('FORM');
             } else if (act.action === 'OPEN_MY_30D_HISAB') {
               window.openHoExpensesCustodianModalV1047('LEDGER_ONLY');
+            } else if (act.action === 'OPEN_ONB_CONSOLE_V12143' && typeof window.openOnboardingConsoleV12143 === 'function') {
+              window.openOnboardingConsoleV12143(); // v12.1.43 Gate 158
+            } else if (act.action === 'OPEN_ONB_CONSOLE_V12143' && typeof window.navV700 === 'function') {
+              window.navV700('TASKS', 'ADMIN_PENDING');
             } else if (act.action === 'OPEN_PARTNER_TICKET_MODAL') {
               if (typeof window.openPartnerSupportTicketModalV780 === 'function') {
                 window.openPartnerSupportTicketModalV780();

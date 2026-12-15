@@ -139,6 +139,7 @@ const samyakV12135Night = require('./samyak_v12135_night_build_master_engine');
 const samyakV12136TruthLock = require('./samyak_v12136_global_truth_lock_engine');
 const samyakV12137ZeroHold = require('./samyak_v12137_zero_hold_form_lock_engine');
 const samyakV12142DupExpense = require('./samyak_v12142_duplicate_expense_guard_engine');
+const samyakV12143AdminPending = require('./samyak_v12143_admin_pending_onboarding_certs_engine'); // v12.1.43 Admin Pending · Onboarding Gates · Cert Intake · Salary Strip
 const samyakV12137Platform = require('./samyak_v12137_platform_engine');
 const samyakV12138PostAuthLock = require('./samyak_v12138_post_auth_lock_middleware');
 const samyakV12138Bolna = require('./samyak_v12138_bolna_franchise_engine');
@@ -280,6 +281,8 @@ app.use(samyakV12138PostAuthLock.createPostAuthIdentityLockMiddlewareV12138());
 app.use(samyakV12133P0.createPdfAutoSanitizeMiddlewareV12133());
 app.use(samyakV12137ZeroHold.createZeroHoldSubmitGuardMiddlewareV12137(() => pool));
 app.use(samyakV12142DupExpense.createDuplicateExpenseGuardMiddlewareV12142(() => pool)); // v12.1.42 TKT-2026-1033
+app.use(samyakV12143AdminPending.createSalaryStripMiddlewareV12143()); // v12.1.43 zero salary/CTC leak to Sub-Admin Monika & Partner L1 Priyanka
+samyakV12143AdminPending.mountV12143AdminPendingRoutes(app, { getPool: () => pool, getEnv: () => process.env, samyakV700 });
 samyakV12137ZeroHold.registerV12137ZeroHoldRoutes(app, { getPool: () => pool });
 samyakV12137Platform.mountV12137PlatformRoutes(app, { getPool: () => pool, samyakV700, samyakV693: razorpayAutoFeeV693 });
 app.use(samyakV1160Ledger.createFinancialNoStoreMiddlewareV1160());
@@ -307,7 +310,7 @@ samyakV12128Engine.mountV12128Routes(app, { getPool: () => pool, samyakV700, sam
 samyakV12128HardenedEngine.mountV12128HardenedRoutes(app, { getPool: () => pool, samyakV700, samyakV12112Speed });
 samyakV12129Engine.mountV12129Routes(app, { getPool: () => pool, samyakV700, samyakV12112Speed });
 samyakV12130Engine.mountSamyakV12130Partner360MeetingsRoyaltyEngine(app, { getPool: () => pool, samyakV700, samyakV12112Speed });
-samyakV12138Bolna.mountSamyakV12138BolnaRoutes(app, { getPool: () => pool, samyakV700 });
+samyakV12138Bolna.mountSamyakV12138BolnaRoutes(app, { getPool: () => pool, samyakV700, samyakV854 });
 app.use(samyakV51.createSecurityShieldMiddlewareV51((cat, sum, team, det) => samyakV51.logAutonomousResolution(pool, cat, sum, team, det)));
 app.use(samyakV1062Security.createSecurityAntiPoachingMiddlewareV1062({ getPool: () => pool, samyakV854 }));
 

@@ -407,6 +407,11 @@ async function healYuvrajAndSqlTruthOnBootV790(pool, v735Api) {
             });
           }
         }
+        // v12.1.43 P0-3: Accounts / Verification / Settlement never shows "Portal Entry" — heal from admissions.
+        try {
+          await require('./samyak_v12143_franchise_intake_guard')
+            .healPortalEntryFormsFromAdmissionsV12143(pool, v735Api.LIVE_STATE_V735.submittedFormsById.values());
+        } catch (_eHeal) {}
       }
     }
   } catch (_e) {}
@@ -647,12 +652,9 @@ function buildBranchCashWorkspacePayloadV790({ viewer, branchFilter, v700Api, v7
 
   const custodiansRaw = (v735Api && v735Api.seedCertsFormsV735 && v735Api.seedCertsFormsV735.hisabCustodiansDec07) || [];
   const canAdminSettle = Boolean(viewer.isEffectiveCmd || viewer.isSubAdmin || viewer.isAccounts || viewer.isAudit);
-  let visibleCustodians = [];
-  if (canAdminSettle) {
-    visibleCustodians = custodiansRaw;
-  } else if (viewer.hisabCustodian) {
-    visibleCustodians = custodiansRaw.filter(c => cleanLow(c.custodian) === cleanLow(viewer.hisabCustodian));
-  }
+  // v12.1.43 (TKT-2026-1043): custodian balances only for CMD / HO Admin / Accounts; a custodian sees only their own card.
+  const visibleCustodians = require('./samyak_v12143_ticket_sweep_helpers').scopeCustodiansV12143(custodiansRaw, viewer);
+  void canAdminSettle;
 
   return {
     ok: true,
@@ -694,7 +696,7 @@ function buildBranchCashWorkspacePayloadV790({ viewer, branchFilter, v700Api, v7
       unsettledCashTotalRs: netPayableRs,
       rawNetCashRs: rawNetRs,
       totalNetworkUnsettledCashRs: totalUnsettledNetCashRs,
-      liveDec07CustodianPassbookTotalRs: canAdminSettle
+      liveDec07CustodianPassbookTotalRs: require('./samyak_v12143_ticket_sweep_helpers').canSeeAllCustodiansV12143(viewer)
         ? Number(HISAB_CUSTODIAN_ACTIVITY_LEDGER_V790.reduce((s, c) => s + Number(c.liveCashInHandRs || 0), 0).toFixed(2))
         : (visibleCustodians[0] ? Number(visibleCustodians[0].liveCashInHandRs || 0) : null),
       recentSettledCount: filteredSettled.length

@@ -1324,7 +1324,7 @@ function mountV930FranchiseCompleteRoutes(app, { getPool, samyakV700, samyakV780
       await pool.query(
         `UPDATE franchise_b2b_leads_v854
             SET lead_date = $2, last_called = $3, next_follow_up = $4, call_count = $5,
-                notes_summary = $6, timeline_json = $7::jsonb, updated_at = NOW()
+                notes_summary = $6, timeline_json = $7::jsonb, updated_at = NOW(), last_activity_at = NOW()
           WHERE lead_id = $1`,
         [target.leadId, target.leadDate, target.lastCalled || '', target.nextFollowUp || '', Number(target.callCount || 0), target.notesSummary, JSON.stringify(target.timeline)]
       ).catch(() => {});
@@ -1413,7 +1413,7 @@ function mountV930FranchiseCompleteRoutes(app, { getPool, samyakV700, samyakV780
         await pool.query(
           `UPDATE franchise_b2b_leads_v854
               SET investor_name = $2, mobile_10 = $3, alt_mobile = $4, email = $5,
-                  city = $6, state = $7, timeline_json = $8::jsonb, updated_at = NOW()
+                  city = $6, state = $7, timeline_json = $8::jsonb, updated_at = NOW(), last_activity_at = NOW()
             WHERE lead_id = $1`,
           [target.leadId, target.investorName, target.mobile10, target.altMobile || '', target.email || '', target.city || '', target.state || '', JSON.stringify(target.timeline)]
         ).catch(() => {});
@@ -2215,7 +2215,7 @@ function mountV930FranchiseCompleteRoutes(app, { getPool, samyakV700, samyakV780
       }].concat(Array.isArray(lead.timeline) ? lead.timeline : []).slice(0, 150);
       if (pool) {
         await pool.query(
-          `UPDATE franchise_b2b_leads_v854 SET proposal_sent_count = $2, timeline_json = $3::jsonb, updated_at = NOW() WHERE lead_id = $1`,
+          `UPDATE franchise_b2b_leads_v854 SET proposal_sent_count = $2, timeline_json = $3::jsonb, updated_at = NOW(), last_activity_at = NOW() WHERE lead_id = $1`,
           [lead.leadId, lead.proposalSentCount, JSON.stringify(lead.timeline)]
         ).catch(() => {});
       }

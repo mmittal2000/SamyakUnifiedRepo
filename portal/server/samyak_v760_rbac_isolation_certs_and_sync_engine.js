@@ -1360,12 +1360,8 @@ function mountV760Routes(app, getPool, deps = {}) {
     settledHistory.sort((a, b) => String(b.submittedDate || '').localeCompare(String(a.submittedDate || '')));
 
     const custodiansRaw = (v735Api && v735Api.seedCertsFormsV735 && v735Api.seedCertsFormsV735.hisabCustodiansDec07) || [];
-    let visibleCustodians = [];
-    if (viewer.isEffectiveCmd || viewer.isSubAdmin || viewer.isAccounts || viewer.isAudit) {
-      visibleCustodians = custodiansRaw;
-    } else if (viewer.hisabCustodian) {
-      visibleCustodians = custodiansRaw.filter(c => cleanLow(c.custodian) === cleanLow(viewer.hisabCustodian));
-    }
+    // v12.1.43 (TKT-2026-1043): custodian balances only for CMD / HO Admin / Accounts; a custodian sees only their own card.
+    const visibleCustodians = require('./samyak_v12143_ticket_sweep_helpers').scopeCustodiansV12143(custodiansRaw, viewer);
 
     return res.json({
       ok: true,
@@ -1385,7 +1381,7 @@ function mountV760Routes(app, getPool, deps = {}) {
       kpis: {
         unsettledCashReceiptsCount: unsettledCash.length,
         unsettledCashTotalRs: unsettledCash.reduce((s, x) => s + Number(x.amountRs || 0), 0),
-        liveDec07CustodianPassbookTotalRs: (viewer.isEffectiveCmd || viewer.isSubAdmin || viewer.isAccounts || viewer.isAudit)
+        liveDec07CustodianPassbookTotalRs: require('./samyak_v12143_ticket_sweep_helpers').canSeeAllCustodiansV12143(viewer)
           ? Number((v735Api && v735Api.seedCertsFormsV735 && v735Api.seedCertsFormsV735.totalHisabCashInHandDec07Rs) || 317299)
           : (visibleCustodians[0] ? Number(visibleCustodians[0].liveCashInHandRs || 0) : null),
         recentSettledCount: settledHistory.length

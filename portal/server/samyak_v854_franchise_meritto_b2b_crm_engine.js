@@ -30,6 +30,8 @@ const merittoMapperV855 = require('./meritto_xlsx_zip_mapper_v855');
 const samyakV930 = require('./samyak_v930_franchise_complete_portal_issues_engine');
 let seedAfrozMetaDec2026V1061 = null;
 try { seedAfrozMetaDec2026V1061 = require('./seed_afroz_meta_dec2026_v1061.json'); } catch (_eAfMeta) {}
+// v12.1.43 P0-1/P0-2: intake dead-letter + safe lead ids + last_activity_at sort
+const intakeGuardV12143 = require('./samyak_v12143_franchise_intake_guard');
 
 function cleanStr(v) {
   return String(v == null ? '' : v).trim();
@@ -878,7 +880,9 @@ async function ensureV854FranchiseB2bTables(pool) {
       `ALTER TABLE IF EXISTS franchise_b2b_leads_v854 ADD COLUMN IF NOT EXISTS custom_fields_json JSONB DEFAULT '{}'::jsonb`,
       `ALTER TABLE IF EXISTS franchise_b2b_leads_v854 ADD COLUMN IF NOT EXISTS is_canary BOOLEAN NOT NULL DEFAULT FALSE`,
       `ALTER TABLE IF EXISTS franchise_b2b_leads_v854 ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`,
-      `ALTER TABLE IF EXISTS franchise_b2b_leads_v854 ADD COLUMN IF NOT EXISTS assigned_at TIMESTAMPTZ`
+      `ALTER TABLE IF EXISTS franchise_b2b_leads_v854 ADD COLUMN IF NOT EXISTS assigned_at TIMESTAMPTZ`,
+      // v12.1.43 P0-2: every write action stamps last_activity_at = NOW() (default sort key with updated_at / created_at)
+      `ALTER TABLE IF EXISTS franchise_b2b_leads_v854 ADD COLUMN IF NOT EXISTS last_activity_at TIMESTAMPTZ`
     ]) {
       await pool.query(colStmt).catch(() => {});
     }
@@ -888,6 +892,8 @@ async function ensureV854FranchiseB2bTables(pool) {
     await pool.query(`CREATE INDEX IF NOT EXISTS idx_v854_franchise_source_upd ON franchise_b2b_leads_v854 (source, updated_at DESC)`).catch(() => {});
     await pool.query(`CREATE INDEX IF NOT EXISTS idx_v12135_fran_newest_ssot ON franchise_b2b_leads_v854 ((COALESCE(assigned_at, created_at, updated_at)) DESC, lead_id DESC)`).catch(() => {});
     await pool.query(`CREATE INDEX IF NOT EXISTS idx_v12135_fran_owner_low ON franchise_b2b_leads_v854 (LOWER(COALESCE(owner_email, '')))`).catch(() => {});
+    await intakeGuardV12143.ensureFranchiseActivityColumnV12143(pool);
+    await intakeGuardV12143.ensureIntakeDeadLetterTableV12143(pool);
     // v12.1.35 P0: Idempotently normalize BDM owner email/name aliases & backfill assigned_at in PG (ZERO destructive truncate/delete!)
     if (!STATE_V854.v12135OwnerNormDone) {
       STATE_V854.v12135OwnerNormDone = true;
@@ -1067,6 +1073,9 @@ async function ensureV854FranchiseB2bTables(pool) {
             existing.timeline = realOnly.length > 0 ? realOnly : combinedRaw;
           }
           existing.aiScore = Number(r.ai_score || computeAiDealScoreV854(existing));
+          existing.lastActivityAt = r.last_activity_at || existing.lastActivityAt || null;
+          existing.updatedAt = r.updated_at || existing.updatedAt || null;
+          existing.createdAt = r.created_at || existing.createdAt || null;
           if (existing.merittoLeadId) STATE_V854.leadsByMerittoId.set(cleanLow(existing.merittoLeadId), existing);
         } else {
           const fresh = {
@@ -1124,9 +1133,18 @@ async function ensureV854FranchiseB2bTables(pool) {
           STATE_V854.leadsById.set(fresh.leadId, fresh);
           STATE_V854.leadsByMob.set(mob, fresh);
           if (fresh.merittoLeadId) STATE_V854.leadsByMerittoId.set(cleanLow(fresh.merittoLeadId), fresh);
+          fresh.lastActivityAt = r.last_activity_at || null;
+          fresh.updatedAt = r.updated_at || null;
+          fresh.createdAt = r.created_at || null;
           STATE_V854.leadsOrdered.unshift(fresh);
         }
       }
+      // v12.1.43 P0-1 ROOT CAUSE FIX: nextSeq was 10005 + seed rows (= 20683) while PG already holds dense
+      // FB2B-20000..26858 ids (12-Dec bulk load) -> every new lead INSERT hit the lead_id PK and was swallowed.
+      STATE_V854.nextSeq = intakeGuardV12143.safeNextSeqV12143(
+        STATE_V854.nextSeq,
+        allDbRows.map(r => r.lead_id).concat(STATE_V854.leadsOrdered.map(l => l.leadId))
+      );
       if (hydrationSucceeded) {
         STATE_V854.dbHydrated = true;
         // v12.1.26 Strict 5-Person Roster enforcement: unassign any lead held outside {Dev, Komal, Karan, Gautam, Shilpa} (e.g. Vipul, former callers)
@@ -1221,9 +1239,49 @@ async function ensureV854FranchiseB2bTables(pool) {
   return v854EnsureInFlightPromise;
 }
 
-async function persistLeadToPgV854(pool, lead, dry) {
-  if (!pool || dry || !lead) return;
-  try {
+// v12.1.43 P0-1: was `try { ... } catch (_e) {}` -> lead_id PK collisions silently lost every new Franchise lead.
+// Now: returns { ok, error }, retries once with a PG-safe id on PK collision, dead-letters any other failure.
+// P0-2: opts.activity (default true) stamps last_activity_at = NOW() atomically; background syncs pass false.
+async function persistLeadToPgV854(pool, lead, dry, opts = {}) {
+  if (!pool || dry || !lead) return { ok: true, skipped: true };
+  const touchActivity = opts.activity !== false;
+  if (touchActivity) intakeGuardV12143.touchLeadActivityV12143(lead);
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      await persistLeadToPgOnceV854(pool, lead, touchActivity);
+      return { ok: true, leadId: lead.leadId, retried: attempt > 0 };
+    } catch (e) {
+      if (attempt === 0 && intakeGuardV12143.isLeadIdPkCollisionV12143(e) && /^FB2B-\d+$/i.test(cleanStr(lead.leadId))) {
+        try {
+          const mx = await pool.query(`SELECT MAX(substring(lead_id from '^FB2B-([0-9]+)$')::int) AS mx FROM franchise_b2b_leads_v854 WHERE lead_id ~ '^FB2B-[0-9]+$'`);
+          const pgMax = Number((mx.rows && mx.rows[0] && mx.rows[0].mx) || 0);
+          STATE_V854.nextSeq = Math.max(Number(STATE_V854.nextSeq) || 0, pgMax);
+          const oldId = lead.leadId;
+          lead.leadId = `FB2B-${++STATE_V854.nextSeq}`;
+          if (STATE_V854.leadsById.get(oldId) === lead) STATE_V854.leadsById.delete(oldId);
+          STATE_V854.leadsById.set(lead.leadId, lead);
+          console.warn('[V12143_FRAN_LEAD_ID_COLLISION_REASSIGNED]', oldId, '->', lead.leadId);
+          continue;
+        } catch (eMx) {
+          e.message = `${e.message} | id-reassign failed: ${eMx && eMx.message}`;
+        }
+      }
+      await intakeGuardV12143.recordIntakeDeadLetterV12143(pool, {
+        path: cleanStr(opts.path || 'persistLeadToPgV854'),
+        source: cleanStr(opts.source || lead.source),
+        stage: 'PG_PERSIST',
+        error: e,
+        mobile: lead.mobile10,
+        payload: { leadId: lead.leadId, source: lead.source, campaign: lead.campaign, city: lead.city, stage: lead.stage, ownerName: lead.ownerName, mobile10: lead.mobile10 }
+      });
+      return { ok: false, error: cleanStr(e && e.message) || 'PG persist failed', leadId: lead.leadId };
+    }
+  }
+  return { ok: false, error: 'PG persist retry exhausted', leadId: lead.leadId };
+}
+
+async function persistLeadToPgOnceV854(pool, lead, touchActivity) {
+  {
     await pool.query(
       `INSERT INTO franchise_b2b_leads_v854 (
         lead_id, mobile_10, alt_mobile, investor_name, email, city, state, locality,
@@ -1234,11 +1292,12 @@ async function persistLeadToPgV854(pool, lead, dry) {
         meritto_lead_id, meritto_raw_owner, meritto_raw_source, secondary_source,
         tertiary_source, meritto_raw_stage, meritto_score, verification_status,
         counselled_by, created_by, pin_code, occupation, how_soon,
-        outbound_calls, inbound_calls, follow_up_status, custom_fields_json, updated_at
+        outbound_calls, inbound_calls, follow_up_status, custom_fields_json, updated_at, last_activity_at
       ) VALUES (
         $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,
         $22,$23,$24,$25,$26,$27,$28,$29,$30::jsonb,$31,$32,$33,$34,$35,$36,$37,$38,
-        $39,$40,$41,$42,$43,$44,$45,$46,$47,$48::jsonb,NOW()
+        $39,$40,$41,$42,$43,$44,$45,$46,$47,$48::jsonb,NOW(),
+        CASE WHEN $49::boolean THEN NOW() ELSE NULL END
       )
       ON CONFLICT (mobile_10) DO UPDATE SET
         lead_date = CASE
@@ -1298,7 +1357,8 @@ async function persistLeadToPgV854(pool, lead, dry) {
         inbound_calls = GREATEST(EXCLUDED.inbound_calls, franchise_b2b_leads_v854.inbound_calls),
         follow_up_status = COALESCE(NULLIF(EXCLUDED.follow_up_status, ''), franchise_b2b_leads_v854.follow_up_status),
         custom_fields_json = EXCLUDED.custom_fields_json,
-        updated_at = NOW()`,
+        updated_at = NOW(),
+        last_activity_at = CASE WHEN $49::boolean THEN NOW() ELSE franchise_b2b_leads_v854.last_activity_at END`,
       [
         lead.leadId, lead.mobile10, lead.altMobile || '', lead.investorName, lead.email || '',
         lead.city || '', lead.state || '', lead.locality || '', lead.leadDate || todayIstYmdV854(),
@@ -1314,10 +1374,11 @@ async function persistLeadToPgV854(pool, lead, dry) {
         lead.merittoScore || '', lead.verificationStatus || '', lead.counselledBy || '',
         lead.createdBy || '', lead.pinCode || '', lead.occupation || '', lead.howSoon || '',
         Number(lead.outboundCalls || 0), Number(lead.inboundCalls || 0), lead.followUpStatus || '',
-        JSON.stringify(lead.customFields || {})
+        JSON.stringify(lead.customFields || {}),
+        Boolean(touchActivity)
       ]
     );
-  } catch (_e) {}
+  }
 }
 
 async function persistMerittoB2bConfigV854(pool, dry) {
@@ -2364,7 +2425,7 @@ async function syncSingleLeadTimelineFromMerittoV9995(pool, lead, { force = fals
   }
 
   if (detailObj || addedEvents > 0) {
-    await persistLeadToPgV854(pool, lead, false);
+    await persistLeadToPgV854(pool, lead, false, { activity: false, path: 'meritto-live-detail' });
   }
   return {
     synced: Boolean(detailObj || parsedEvents.length > 0),
@@ -2477,7 +2538,7 @@ async function runMerittoWindowPullV9995(pool, { lookbackDays = 2, maxLeadPages 
 
   for (const lid of leadsTouched) {
     const ld = STATE_V854.leadsById.get(lid);
-    if (ld) await persistLeadToPgV854(pool, ld, false);
+    if (ld) await persistLeadToPgV854(pool, ld, false, { activity: false, path: 'meritto-window-pull' });
   }
 
   cfg.lastSyncIst = nowIstStrV854();
@@ -2535,6 +2596,7 @@ function serializeLeadRowForClientV854(lead, samyakV780) {
     leadId: lead.leadId,
     merittoLeadId: lead.merittoLeadId || '',
     leadDate: lead.leadDate,
+    lastActivityAt: lead.lastActivityAt ? new Date(lead.lastActivityAt).toISOString() : '',
     investorName: lead.investorName,
     mobileMasked: maskMobV854(lead.mobile10),
     hasAltMobile: Boolean(lead.altMobile),
@@ -2791,7 +2853,7 @@ function mountV854FranchiseB2bRoutes(app, { getPool, samyakV700, samyakV780 }) {
                     actorLabel: 'Meritto Live Reconciler',
                     dry: false
                   });
-                  if (up && up.lead) await persistLeadToPgV854(pool, up.lead, false);
+                  if (up && up.lead) await persistLeadToPgV854(pool, up.lead, false, { activity: false, path: 'meritto-live-reconciler' });
                 }
               }
             } catch (_eMerMob) {}
@@ -2802,6 +2864,8 @@ function mountV854FranchiseB2bRoutes(app, { getPool, samyakV700, samyakV780 }) {
 
     const bucket = cleanStr(req.query.bucket || acl.defaultBucket || 'ALL_ACTIVE').toUpperCase();
     const stageF = cleanStr(req.query.stage || 'ALL');
+    // v12.1.43: multi-stage (stage=A||B) — single value behaves exactly as before
+    const stageListV12143 = stageF === 'ALL' ? [] : stageF.split('||').map(x => cleanStr(x)).filter(x => x && x !== 'ALL');
     const subStageF = cleanStr(req.query.subStage || 'ALL');
     const ownerF = cleanStr(req.query.owner || 'ALL');
     const sourceF = cleanStr(req.query.source || 'ALL');
@@ -2826,6 +2890,10 @@ function mountV854FranchiseB2bRoutes(app, { getPool, samyakV700, samyakV780 }) {
       dateFrom = todayYmd; dateTo = todayYmd;
     } else if (datePreset === 'LAST_7_DAYS') {
       dateFrom = addDaysYmdLocal(todayYmd, -6); dateTo = todayYmd;
+    } else if (datePreset === 'YESTERDAY') {
+      dateFrom = addDaysYmdLocal(todayYmd, -1); dateTo = dateFrom;
+    } else if (datePreset === 'LAST_30_DAYS') {
+      dateFrom = addDaysYmdLocal(todayYmd, -29); dateTo = todayYmd;
     } else if (datePreset === 'THIS_MONTH') {
       dateFrom = todayYmd.slice(0, 7) + '-01'; dateTo = todayYmd;
     } else if (datePreset === 'LAST_MONTH') {
@@ -2960,7 +3028,8 @@ function mountV854FranchiseB2bRoutes(app, { getPool, samyakV700, samyakV780 }) {
         }
 
         if (!isMobileLookup) {
-          if (stageF !== 'ALL') { const p = addF(stageF); fConds.push(`stage = ${p}`); }
+          if (stageListV12143.length > 1) { const p = addF(stageListV12143); fConds.push(`stage = ANY(${p}::text[])`); }
+          else if (stageF !== 'ALL') { const p = addF(stageListV12143[0] || stageF); fConds.push(`stage = ${p}`); }
           if (subStageF !== 'ALL') { const p = addF(subStageF); fConds.push(`sub_stage = ${p}`); }
           if (ownerF !== 'ALL') {
             const ownMem = resolveStrictFiveRosterMemberV12126(ownerF);
@@ -3009,7 +3078,9 @@ function mountV854FranchiseB2bRoutes(app, { getPool, samyakV700, samyakV780 }) {
         }
 
         const fWhere = fConds.join(' AND ');
-        let orderSql = `COALESCE(assigned_at, created_at, updated_at) DESC, lead_date DESC, lead_id DESC`;
+        // v12.1.43 P0-2: default = newly added / recently worked first (GREATEST(last_activity_at, updated_at, created_at))
+        await intakeGuardV12143.ensureFranchiseActivityColumnV12143(pool);
+        let orderSql = intakeGuardV12143.FRANCHISE_ACTIVITY_ORDER_SQL_V12143;
         if (sortBy === 'AI_SCORE') orderSql = `COALESCE(ai_score, 0) DESC, COALESCE(assigned_at, created_at, updated_at) DESC`;
         else if (sortBy === 'FOLLOWUP_DUE') orderSql = `COALESCE(NULLIF(next_follow_up,''), '9999-99-99') ASC, COALESCE(assigned_at, created_at, updated_at) DESC`;
         else if (sortBy === 'LATEST_CALLED') orderSql = `COALESCE(NULLIF(last_called,''), lead_date, '') DESC, updated_at DESC`;
@@ -3039,6 +3110,8 @@ function mountV854FranchiseB2bRoutes(app, { getPool, samyakV700, samyakV780 }) {
             assignedAt: assignedIso,
             assignedAtIst: assignedIstYmd,
             createdAt: r.created_at ? new Date(r.created_at).toISOString() : assignedIso,
+            lastActivityAt: r.last_activity_at ? new Date(r.last_activity_at).toISOString() : '',
+            updatedAt: r.updated_at ? new Date(r.updated_at).toISOString() : '',
             investorName: r.investor_name || 'Franchise Prospect',
             mobile10: mob,
             altMobile: cleanMob10V854(r.alt_mobile),
@@ -3305,7 +3378,7 @@ function mountV854FranchiseB2bRoutes(app, { getPool, samyakV700, samyakV780 }) {
       if (!matchesBucketV854(ld, effectiveBucket, viewer.email, todayYmd)) continue;
 
       if (!isMobileLookup) {
-        if (stageF !== 'ALL' && ld.stage !== stageF) continue;
+        if (stageListV12143.length && !stageListV12143.includes(ld.stage)) continue;
         if (subStageF !== 'ALL' && ld.subStage !== subStageF) continue;
         if (ownerF !== 'ALL' && ld.ownerName !== ownerF) continue;
         if (sourceF !== 'ALL') {
@@ -3351,7 +3424,12 @@ function mountV854FranchiseB2bRoutes(app, { getPool, samyakV700, samyakV780 }) {
 
     matched.sort((a, b) => {
       if (sortBy === 'AI_SCORE') return (b.aiScore || 0) - (a.aiScore || 0);
-      if (sortBy === 'NEWEST') return String(b.leadDate || '').localeCompare(String(a.leadDate || ''));
+      if (sortBy === 'NEWEST') {
+        // v12.1.43 P0-2: mirror of GREATEST(last_activity_at, updated_at, created_at) DESC
+        const dAct = intakeGuardV12143.franchiseActivityKeyV12143(b) - intakeGuardV12143.franchiseActivityKeyV12143(a);
+        if (dAct !== 0) return dAct;
+        return String(b.leadDate || '').localeCompare(String(a.leadDate || ''));
+      }
       if (sortBy === 'FOLLOWUP_DUE') {
         const fa = a.nextFollowUp || '9999-99-99';
         const fb = b.nextFollowUp || '9999-99-99';
@@ -3598,6 +3676,11 @@ function mountV854FranchiseB2bRoutes(app, { getPool, samyakV700, samyakV780 }) {
          VALUES ($1,$2,'HQ','UNMASK_FRANCHISE_B2B_PHONE','FRANCHISE_B2B_LEAD',$3,$4::jsonb)`,
         [viewer.email, viewer.role || 'Franchise Team', lead.leadId, JSON.stringify({ purpose: body.purpose || 'CALL', ts })]
       ).catch(() => {});
+      // v12.1.43 P0-2: a WhatsApp message / click is a write action -> pin lead to Row 1 (last_activity_at = NOW())
+      if (/WHATSAPP/i.test(cleanStr(body.purpose))) {
+        intakeGuardV12143.touchLeadActivityV12143(lead);
+        await intakeGuardV12143.bumpFranchiseLeadActivityPgV12143(pool, { leadId: lead.leadId, mobile10: lead.mobile10 });
+      }
     }
 
     return res.json({
@@ -3652,7 +3735,10 @@ function mountV854FranchiseB2bRoutes(app, { getPool, samyakV700, samyakV780 }) {
       autoFired = samyakV930.fireLeadLifecycleAutomationHookV930('NEW_LEAD_DAY0', up.lead, { actor: acl.ownerCanonicalName, dry });
     }
     if (up.lead && !dry) {
-      await persistLeadToPgV854(pool, up.lead, dry);
+      const prCreate = await persistLeadToPgV854(pool, up.lead, dry, { path: '/api/v854/franchise-leads/create' });
+      if (prCreate && prCreate.ok === false) {
+        return res.status(500).json({ ok: false, code: 'FRANCHISE_LEAD_NOT_SAVED_V12143', error: 'Lead could not be saved to PostgreSQL (dead-lettered for recovery). Please retry.', detail: prCreate.error });
+      }
     }
 
     return res.json({
@@ -4547,11 +4633,11 @@ function mountV854FranchiseB2bRoutes(app, { getPool, samyakV700, samyakV780 }) {
       if (r.status === 'INSERTED_NEW') {
         inserted++;
         timelineEventsAdded += Number(r.timelineAdded || 0);
-        if (!dry && r.lead) await persistLeadToPgV854(pool, r.lead, dry);
+        if (!dry && r.lead) await persistLeadToPgV854(pool, r.lead, dry, { activity: false, path: 'meritto-bulk-import' });
       } else if (r.status === 'UPDATED_MERGED') {
         updated++;
         timelineEventsAdded += Number(r.timelineAdded || 0);
-        if (!dry && r.lead) await persistLeadToPgV854(pool, r.lead, dry);
+        if (!dry && r.lead) await persistLeadToPgV854(pool, r.lead, dry, { activity: false, path: 'meritto-bulk-import' });
       } else if (r.status === 'SKIPPED_NO_ACTIVITY_DATA') {
         skippedNoActivity++;
       } else {
@@ -4738,7 +4824,7 @@ function mountV854FranchiseB2bRoutes(app, { getPool, samyakV700, samyakV780 }) {
     if (!dry) {
       for (const lid of leadsTouchedSet) {
         const ld = STATE_V854.leadsById.get(lid);
-        if (ld) await persistLeadToPgV854(pool, ld, false);
+        if (ld) await persistLeadToPgV854(pool, ld, false, { activity: false, path: 'meritto-timeline-import' });
       }
       STATE_V854.merittoB2bConfig.totalTimelineEventsStitched = Number(STATE_V854.merittoB2bConfig.totalTimelineEventsStitched || 0) + eventsStitched;
       STATE_V854.merittoB2bConfig.lastSyncIst = nowIstStrV854();
@@ -4830,11 +4916,20 @@ function mountV854FranchiseB2bRoutes(app, { getPool, samyakV700, samyakV780 }) {
       dry
     });
 
+    const hookPath = cleanStr(req.path || req.originalUrl || defaultSource);
     if (up.status === 'SKIPPED_NO_VALID_MOBILE') {
+      if (!dry) {
+        await intakeGuardV12143.recordIntakeDeadLetterV12143(pool, { path: hookPath, source: defaultSource, stage: 'VALIDATION_NO_MOBILE', error: 'Missing valid 10-digit mobile', payload });
+      }
       return res.status(400).json({ ok: false, error: 'Missing valid 10-digit mobile in Franchise webhook payload.' });
     }
     if (!dry && up.lead) {
-      await persistLeadToPgV854(pool, up.lead, dry);
+      const prHook = await persistLeadToPgV854(pool, up.lead, dry, { path: hookPath, source: defaultSource });
+      if (prHook && prHook.ok === false) {
+        // 5xx so Meta / Meritto retry; the payload is already dead-lettered for recovery.
+        return res.status(500).json({ ok: false, deadLettered: true, error: 'Franchise lead could not be persisted; dead-lettered for recovery.' });
+      }
+      intakeGuardV12143.recordIntakeSuccessV12143(hookPath, defaultSource);
     }
     return res.json({
       ok: true,
@@ -4852,6 +4947,17 @@ function mountV854FranchiseB2bRoutes(app, { getPool, samyakV700, samyakV780 }) {
   app.post('/api/v854/franchise-leads/webhooks/direct-ad-intake', (req, res) =>
     handleIncomingFranchiseWebhookV854(req, res, 'Direct Franchise Ad / 74138.50777 IVR')
   );
+
+  // v12.1.43 P0-1: Franchise intake-health signal (FB / WA silent > 24h or any dead-letter in 24h -> ALERT).
+  app.get('/api/v12143/franchise-intake/health', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const viewer = getViewer(req);
+    const acl = resolveFranchiseB2bAclV854(viewer);
+    if (!acl.allowed) return res.status(403).json({ ok: false, error: 'Franchise intake health is restricted to the Franchise B2B Team, Admins & CMD.' });
+    const pool = typeof getPool === 'function' ? getPool() : null;
+    const health = await intakeGuardV12143.computeIntakeHealthV12143(pool);
+    return res.json(Object.assign({ ok: true, version: 'v12.1.43' }, health, { healthy: health.ok }));
+  });
 
   // N. RESTRICTED FULL BACKUP CSV EXPORT (CMD, GIRISH & MONIKA ONLY!)
   app.get('/api/v854/franchise-leads/export.csv', async (req, res) => {
@@ -4919,8 +5025,9 @@ async function ingestExternalFranchiseLeadV854(pool, rawPayload, opts = {}) {
     City: cleanStr(p.city || p.City || ''),
     State: cleanStr(p.state || p.State || ''),
     Locality: cleanStr(p.locality || p.preferred_city || ''),
-    'Lead Stage': cleanStr(p.stage || 'Untouched'),
-    'Lead Sub Stage': cleanStr(p.subStage || 'Fresh 0-Call Queue'),
+    // v12.1.43: a re-inquiry (Meta sheet / WA 10777) must never reset a worked lead's stage to Untouched.
+    'Lead Stage': cleanStr(p.stage || ''),
+    'Lead Sub Stage': cleanStr(p.subStage || ''),
     'Primary Traffic Source': cleanStr(p.source || defaultSource || 'Meta Ads'),
     'Lead Medium': cleanStr(p.platform || p.medium || 'Facebook Ads'),
     'Lead Campaign': cleanStr(p.campaign || p.campaign_name || '3 Franchisee Leads Campaign'),
@@ -4933,10 +5040,17 @@ async function ingestExternalFranchiseLeadV854(pool, rawPayload, opts = {}) {
     actorLabel: defaultSource,
     dry
   });
+  let persisted = { ok: true };
   if (!dry && up && up.lead) {
-    await persistLeadToPgV854(pool, up.lead, dry);
+    persisted = await persistLeadToPgV854(pool, up.lead, dry, { path: cleanStr(opts.path || 'ingestExternalFranchiseLeadV854'), source: defaultSource });
+    if (persisted && persisted.ok !== false) intakeGuardV12143.recordIntakeSuccessV12143(cleanStr(opts.path || ''), defaultSource);
   }
-  return { ok: Boolean(up && up.lead), status: up ? up.status : 'FAILED', lead: up ? up.lead : null };
+  return {
+    ok: Boolean(up && up.lead) && !(persisted && persisted.ok === false),
+    status: (persisted && persisted.ok === false) ? 'PG_PERSIST_FAILED_DEADLETTERED' : (up ? up.status : 'FAILED'),
+    error: persisted && persisted.ok === false ? persisted.error : '',
+    lead: up ? up.lead : null
+  };
 }
 
 module.exports = {

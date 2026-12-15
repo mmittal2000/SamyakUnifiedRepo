@@ -445,7 +445,7 @@
             <label style="font-size:12px;font-weight:800;">Staff Name *<input id="adm_u_name" type="text" class="filter700-input" style="width:100%;margin-top:3px;" placeholder="Full Name" /></label>
             <label style="font-size:12px;font-weight:800;">Role *
               <select id="adm_u_role" class="filter700-select" style="width:100%;margin-top:3px;">
-                <option value="Counselor">Counselor</option><option value="Sub-Admin">Sub-Admin</option><option value="Partner">Partner</option><option value="HR">HR</option><option value="Accounts">Accounts</option><option value="Hiring">Hiring</option><option value="Franchise">Franchise</option><option value="Partner Support">Partner Support</option>
+                <option value="Counselor">Counselor</option><option value="Sub-Admin">Sub-Admin</option><option value="Partner">Partner</option><option value="HR">HR</option><option value="Accounts">Accounts</option><option value="Hiring">Hiring</option><option value="Franchise">Franchise</option><option value="Partner Support">Partner Support</option><option value="IVR Team">IVR Team</option><option value="Due Team">Due Team</option><option value="Audit Team">Audit Team</option>
               </select>
             </label>
             <label style="font-size:12px;font-weight:800;">Allowed Branches (comma-separated or ALL)<input id="adm_u_branches" type="text" class="filter700-input" style="width:100%;margin-top:3px;" placeholder="e.g. RJ - KuchamanCity - Mirdha Nagar or ALL" /></label>
@@ -668,7 +668,15 @@
     if (!u) return;
     if (document.getElementById('adm_u_email')) document.getElementById('adm_u_email').value = u.email || '';
     if (document.getElementById('adm_u_name')) document.getElementById('adm_u_name').value = u.staffName || '';
-    if (document.getElementById('adm_u_role')) document.getElementById('adm_u_role').value = u.role || 'Counselor';
+    if (document.getElementById('adm_u_role')) {
+      // v12.1.43 (TKT-2026-1034): IVR Team (and any role not yet in the list) must show instead of a blank select
+      const roleSelV12143 = document.getElementById('adm_u_role');
+      const roleValV12143 = u.role || 'Counselor';
+      if (!Array.from(roleSelV12143.options).some(o => o.value === roleValV12143)) {
+        const optV12143 = document.createElement('option'); optV12143.value = roleValV12143; optV12143.textContent = roleValV12143; roleSelV12143.appendChild(optV12143);
+      }
+      roleSelV12143.value = roleValV12143;
+    }
     if (document.getElementById('adm_u_branches')) document.getElementById('adm_u_branches').value = u.canViewAllBranches ? 'ALL' : (u.allowedBranches || []).join(', ');
     if (document.getElementById('adm_u_active')) document.getElementById('adm_u_active').checked = u.active !== false;
     window.scrollTo({ top: 0, behavior: 'smooth' });

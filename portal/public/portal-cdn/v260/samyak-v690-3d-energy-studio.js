@@ -410,7 +410,7 @@
       (adminAcc ? { icon: '🛡️', title: 'Admin Command & BO Auto-Certs', sub: 'v6.4 Auto-Approver, Zero-Miss Watchdog & Sweep', fn: "if(window.openAdminCommandHubV670){window.closeMenuV690();window.openAdminCommandHubV670('AUTOMATIONS');}" } : null),
       (adminAcc ? { icon: '🚨', title: 'Foul-Play Security Sentinel (v4.6.2)', sub: 'Phone-Unmask Burst Throttle & Duplicate UTR Guard', fn: "window.openSamyakV690Stage('SENTINEL')" } : null),
       (adminAcc ? { icon: '⏱️', title: 'Old-SS 90m Filing Window Toggle', sub: '90-Min / Post-7 PM / Sunday Screenshot Rule Control', fn: "window.openSamyakV690Stage('SENTINEL')" } : null),
-      (cmd ? { icon: '📈', title: 'Private Benchmark Planner (CMD)', sub: '27 Brand-Owned Branch Costs, Benchmarks & Buffers', fn: "window.openSamyakV690Stage('BENCHMARK')" } : null),
+      (cmd ? { icon: '📈', title: 'Private Benchmark Planner (CMD)', sub: '33 Brand-Owned Branch Costs, Benchmarks & Buffers', fn: "window.openSamyakV690Stage('BENCHMARK')" } : null),
       { icon: '🔍', title: 'Quick Search Spotlight (⌘K)', sub: 'Jump to Any Student, Course or Screen Instantly', fn: "if(window.openAppleSpotlightCmdKV660){window.closeMenuV690();window.openAppleSpotlightCmdKV660('');}" }
     ].filter(Boolean);
 
@@ -1654,7 +1654,7 @@
   function renderBenchmarkPlannerFullPageV690(stg) {
     var res = S690.plannerData;
     if (!res) {
-      stg.innerHTML = '<div class="smyk690-3d-card">Loading 27 Brand-Owned Branch Costs, Benchmarks &amp; This Month Revenue...</div>';
+      stg.innerHTML = '<div class="smyk690-3d-card">Loading 33 Brand-Owned Branch Costs, Benchmarks &amp; This Month Revenue...</div>';
       return;
     }
     if (!res.ok) {
@@ -1675,7 +1675,7 @@
       '<div class="smyk690-energy-hero">' +
         '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;position:relative;z-index:2;">' +
           '<div><div style="font-size:11px;font-weight:800;letter-spacing:0.08em;color:#fde68a;">🔒 CMD PRIVATE BENCHMARK PLANNER · FULL-PAGE VIEW (ZERO 0-0 ROWS)</div>' +
-          '<div style="font-size:22px;font-weight:900;margin-top:3px;">27 Brand-Owned &amp; NCR Hubs — Direct Cost, Common Allocation &amp; Dec-2026 Benchmark</div></div>' +
+          '<div style="font-size:22px;font-weight:900;margin-top:3px;">33 Brand-Owned &amp; NCR Hubs — Direct Cost, Common Allocation &amp; Dec-2026 Benchmark</div></div>' +
           '<button type="button" class="smyk690-btn" onclick="window.goHomeV690()">← Back to Home Dashboard</button>' +
         '</div>' +
       '</div>' +

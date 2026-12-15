@@ -2263,7 +2263,32 @@ const LIVE_WEBSITE_SLUGS_V12117 = (() => {
 })();
 const LIVE_WEBSITE_SLUG_SET_V12117 = new Set(LIVE_WEBSITE_SLUGS_V12117);
 
+// v12.1.43: University / Distance degree programmes (Manipal, Sikkim Manipal, VGU, UGC-DEB online) are their own
+// field group and never "Govt / RS-CIT" — their seed domain "Govt Exams & Degrees" used to drag them into the Govt pill.
+function isUniversityDistanceCourseV12143(c, name) {
+  const grp = `${cleanLow(c && c.group)} ${cleanLow(c && c.cert)}`;
+  if (/university\s*degree|ugc[\s-]*deb/.test(grp)) return true;
+  return /(manipal\s*university|sikkim\s*manipal|\bvgu\s*distance|distance\s*\/\s*online|ugc\s*entitled)/i.test(cleanLow(name));
+}
+
+// v12.1.43 Distance tab fee truth (Samyak Course Catalog & Fee Schedule → Distance). The seed rows below were
+// truncated by one digit when the Indian-comma cell ("1,80,000 … 45000/- x4") was imported.
+const UNIVERSITY_FEE_TRUTH_V12143 = Object.freeze({
+  'SMYK-478': 180000, // MBA (Manipal University Jaipur) — 45,000 × 4 semesters
+  'SMYK-479': 158000, // MCA (Manipal University Jaipur)
+  'SMYK-480': 108000, // MCom (Manipal University Jaipur)
+  'SMYK-481': 80000,  // MA-JMC (Manipal University Jaipur)
+  'SMYK-482': 99000,  // BCom (Manipal University Jaipur)
+  'SMYK-483': 139500, // BCA (Manipal University Jaipur)
+  'SMYK-484': 139500, // BBA (Manipal University Jaipur)
+  'SMYK-485': 120000  // MBA (Sikkim Manipal University)
+});
+
 function isGovtRkclCourseV12117(c, domain, name) {
+  if (isUniversityDistanceCourseV12143(c, name)) return false;
+  // v12.1.43 (TKT-2026-1037): DCA / ADCA / Basic Computers / MS Office / Figma are Samyak core courses — their seed
+  // domain "Govt Exams & Degrees" alone must not file them under Govt / RS-CIT (staff could not find DCA).
+  if (require('./samyak_v12143_ticket_sweep_helpers').isForcedNotGovtCourseV12143(c)) return false;
   const txt = `${cleanLow(domain)} ${cleanLow(name)} ${cleanLow(c && c.brand)}`;
   return /\b(rs-?cit|rscit|rkcl|rajasthan\s*state\s*certificate|rs-?cfa|nielit|ccc|o-?level|vmou|patwari|cpct|govt\.?\s*exam|government\s*scheme)\b/i.test(txt);
 }
@@ -2396,10 +2421,15 @@ function formatCourseCertBadgeV734(c, sqlCert) {
     .trim();
 }
 
+// v12.1.43: take the FIRST rupee amount token (Indian "1,80,000" or Western "180,000" grouping) instead of
+// concatenating every digit in the cell — "1,80,000 (45000/- x 4 Sem)" used to collapse into one huge/garbled number.
 function parseFeeNumV734(v) {
   if (typeof v === 'number' && Number.isFinite(v) && v > 0) return Math.round(v);
   if (v == null) return 0;
-  const n = Number(String(v).replace(/[^0-9.]/g, ''));
+  const txt = String(v).replace(/[\u00a0\s]+/g, ' ');
+  const m = txt.match(/\d{1,3}(?:,\d{2})+,\d{3}(?:\.\d+)?|\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?/);
+  if (!m) return 0;
+  const n = Number(m[0].replace(/,/g, ''));
   return (Number.isFinite(n) && n > 0) ? Math.round(n) : 0;
 }
 
@@ -2692,7 +2722,9 @@ function buildColorCodedFeesCatalogV700(sqlMap = null, liveTrendingStats = null)
       ? { code: 'Y', badge: '🟡 Specialist / Batch-Check', desc: 'Check batch schedule before committing start date', cardTone: 'amber', accentHex: '#F59E0B', bgTint: '#fffbeb', borderTint: '#fcd34d' }
       : { code: 'G', badge: '🟢 Core / Ready-to-Start', desc: 'In-house branch faculty available', cardTone: 'emerald', accentHex: '#10B981', bgTint: '#ecfdf5', borderTint: '#6ee7b7' };
 
+    const uniTruthRs12143 = UNIVERSITY_FEE_TRUTH_V12143[code.toUpperCase()] || 0;
     const nonMetroFeeRs =
+      uniTruthRs12143 ||
       parseFeeNumV734(c.nonMetro) ||
       parseFeeNumV734(c.nonMetroFee) ||
       parseFeeNumV734(c.nonMetroFeeRs) ||
@@ -2701,6 +2733,7 @@ function buildColorCodedFeesCatalogV700(sqlMap = null, liveTrendingStats = null)
       4500;
 
     const metroFeeRs =
+      uniTruthRs12143 ||
       parseFeeNumV734(c.metro) ||
       parseFeeNumV734(c.metroFee) ||
       parseFeeNumV734(c.metroFeeRs) ||
@@ -2710,7 +2743,12 @@ function buildColorCodedFeesCatalogV700(sqlMap = null, liveTrendingStats = null)
 
     const domain = cleanStr((sqlHit && sqlHit.domain_track) || c.domain || c.category || 'Career Track');
     const isGovt = isGovtRkclCourseV12117(c, domain, courseName);
-    const fieldGroup = isGovt ? 'Govt / RS-CIT' : classifyCourseFieldGroupV12114(domain, courseName);
+    const isUniversity12143 = isUniversityDistanceCourseV12143(c, courseName);
+    const notGovt12143 = require('./samyak_v12143_ticket_sweep_helpers').isForcedNotGovtCourseV12143(c);
+    const fieldGroup = isUniversity12143 ? 'University & Distance' : (isGovt ? 'Govt / RS-CIT' : (notGovt12143
+      // v12.1.43 (TKT-2026-1037): classify by name only (ignore the "Govt Exams & Degrees" domain and the DCA / basic-computer keywords)
+      ? ((g) => (g === 'Govt / RS-CIT' ? 'IT & Coding' : g))(classifyCourseFieldGroupV12114('', cleanStr(courseName).replace(/\b(dca|adca|basic computers?|computer application)\b/gi, ' ').replace(/prototyping/gi, 'prototype')))
+      : classifyCourseFieldGroupV12114(domain, courseName)));
     const webResolved = resolveVerifiedWebsiteUrlV12117(c, courseName, code);
     const directDownloadUrl = `/api/v70/dl/brochure/${encodeURIComponent(code || 'SMYK-034')}`;
 
@@ -5704,6 +5742,10 @@ function registerDynamicUserV710(uObj) {
 }
 
 module.exports = {
+  parseFeeNumV734,
+  isUniversityDistanceCourseV12143,
+  isGovtRkclCourseV12117,
+  UNIVERSITY_FEE_TRUTH_V12143,
   registerDynamicUserV710,
   PROTECTED_HEALED_STUDENT_FEES_V850,
   ACTIVE_BRAND_OWNED_HUBS_V871,

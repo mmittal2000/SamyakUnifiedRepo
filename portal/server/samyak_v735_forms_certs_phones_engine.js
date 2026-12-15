@@ -424,7 +424,7 @@ const OPERATIONAL_FORMS_CATALOG_V735 = [
       { key: 'fatherName', label: 'Father / Guardian Name', type: 'text', required: true },
       { key: 'branch', label: 'Center / Branch', type: 'branch', required: true },
       { key: 'course', label: 'Enrolled Course', type: 'text', required: true },
-      { key: 'examBody', label: 'Certification Body', type: 'select', required: true, options: ['NSDC (Skill India)', 'Tally Institute of Learning (Bengaluru)', 'RKCL (RS-CIT Official)', 'NIELIT (CCC / O-Level)', 'Microsoft MOS / Certiport', 'Adobe Certified Professional', 'Autodesk Certified User', 'SAP Global / Partner'] },
+      { key: 'examBody', label: 'Certification Body', type: 'select', required: true, options: ['NSDC (Skill India)', 'Tally Institute of Learning (Bengaluru)', 'RKCL (RS-CIT Official)', 'NIELIT (CCC / O-Level)', 'Microsoft MOS / Certiport', 'Adobe Certified Professional', 'Autodesk Certified User', 'SAP Global / Partner', 'NIOS (10th / 12th Open Schooling)', 'Distance University Exam', 'Documents (Marksheet / Certificate / Migration Request)'] },
       { key: 'studentEmail', label: 'Candidate Email ID', type: 'email', required: true },
       { key: 'mobile', label: 'Candidate 10-Digit Mobile', type: 'tel', required: true },
       { key: 'remarks', label: 'Preferred Exam Slot / Coordinator Note', type: 'text', required: false }
@@ -466,7 +466,7 @@ const OPERATIONAL_FORMS_CATALOG_V735 = [
       { key: 'enrolmentId', label: 'Enrolment ID', type: 'enrolment_lookup', required: true, placeholder: 'e.g. 2610-21356' },
       { key: 'studentName', label: 'Student Name', type: 'text', required: true },
       { key: 'branch', label: 'Center / Branch', type: 'branch', required: true },
-      { key: 'correctionType', label: 'Correction Category', type: 'select', required: true, options: ['Lead Added By (Credit / Leaderboard Update)', 'Added By / Counselor Attribution Correction', 'Branch Name Correction', 'Installment Due Date Extension', 'Student Name / Email / Mobile Correction', 'Course / Batch Slot Update', 'Fee / Scholarship Revision', 'Branch Cash / Expense Amount Correction', 'Missing Payment Screenshot Attachment', 'Cancellation / Dropout Status Review'] },
+      { key: 'correctionType', label: 'Correction Category', type: 'select', required: true, options: ['Lead Added By (Credit / Leaderboard Update)', 'Added By / Counselor Attribution Correction', 'Branch Name Correction', 'Installment Due Date Extension', 'Student Name / Email / Mobile Correction', 'Course / Batch Slot Update', 'Fee / Scholarship Revision', 'Branch Cash / Expense Amount Correction', 'Payment Mode Correction (Cash / UPI / Bank / Card)', 'Missing Payment Screenshot Attachment', 'Cancellation / Dropout Status Review'] },
       { key: 'requestedValue', label: 'Corrected Value / New Due Date', type: 'text', required: true, placeholder: 'Enter exact new value or YYYY-MM-DD' },
       { key: 'remarks', label: 'Justification & Supporting Proof Ref', type: 'text', required: true, placeholder: 'Enter reason for update' }
     ]
@@ -985,7 +985,22 @@ function mountV735Routes(app, getPool, v700Api) {
       zeroComplianceOrFeeDeductionOnForms: true,
       canUseBrandOwnedRazorpayV871: canUseBoRzp,
       brandOwnedBranchesList: (v700Ref && v700Ref.ACTIVE_BRAND_OWNED_HUBS_V871) || [],
-      allTeamAndFacultiesDropdown: v770Engine.ALL_TEAM_AND_FACULTY_NAMES_V770,
+      // v12.1.43 (Portal Issues): Calling By / Counselling By / Added By staff dropdowns scoped by branch authority
+      // (CMD / HO Admin / can-view-all keep the full list).
+      allTeamAndFacultiesDropdown: await (async () => {
+        const full12143 = v770Engine.ALL_TEAM_AND_FACULTY_NAMES_V770 || [];
+        if (String(process.env.SAMYAK_V12143_STAFF_DROPDOWN_SCOPE || '1') === '0') return full12143;
+        try {
+          const sweep12143 = require('./samyak_v12143_ticket_sweep_helpers');
+          if (viewer.isEffectiveCmd || viewer.isSubAdmin || viewer.canViewAllBranches) return full12143;
+          const rows12143 = await sweep12143.loadStaffAccessRowsCachedV12143(typeof getPool === 'function' ? getPool() : null);
+          const city12143 = require('./city_name_mandate_v772');
+          return sweep12143.scopeStaffOptionsByBranchV12143(full12143, viewer, rows12143, city12143.inferCityPrefixV772);
+        } catch (_eStaff12143) {
+          return full12143;
+        }
+      })(),
+      staffDropdownScopedV12143: !(viewer.isEffectiveCmd || viewer.isSubAdmin || viewer.canViewAllBranches),
       facultiesDropdown: v770Engine.ALL_FACULTY_NAMES_V770,
       forms: visibleForms,
       coursesDropdown: courseNames.length ? courseNames : ['ADDA - Advanced Diploma in Data Analytics', 'Python & AI', 'TallyPrime with GST', 'MERN Full-Stack Web Development', 'RS-CIT (RKCL)', 'Spoken English & Personality Development']

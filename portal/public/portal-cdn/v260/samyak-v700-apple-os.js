@@ -8,6 +8,42 @@
   if (window.__SMYK_V700_BOOTED__) return;
   window.__SMYK_V700_BOOTED__ = true;
 
+  // v12.1.43 P0-3: Accounts / Verification / Settlement tables — never show "Portal Entry"; real
+  // "Student Name · Enrolment ID · Course" and DD-MMM-YYYY dates (mirrors server samyak_v12143_franchise_intake_guard.js).
+  (function installAccountsLabelV12143() {
+    const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const cs = (v) => (v == null ? '' : String(v)).trim();
+    const isPh = (v) => { const h = cs(v).split('·')[0].trim(); return !h || /^portal\s*entry$/i.test(h); };
+    window.smykIsPortalEntryV12143 = isPh;
+    window.smykDdMmmYyyyV12143 = function (v) {
+      const s = cs(v);
+      if (!s) return '';
+      if (/^\d{2}-[A-Za-z]{3}-\d{4}$/.test(s)) return s;
+      if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(s) && /(Z|[+-]\d{2}:?\d{2})$/.test(s)) {
+        const d = new Date(s);
+        if (!isNaN(d)) { const t = new Date(d.getTime() + 19800000); return `${String(t.getUTCDate()).padStart(2, '0')}-${MON[t.getUTCMonth()]}-${t.getUTCFullYear()}`; }
+      }
+      let m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s);
+      if (m) return `${m[3]}-${MON[Number(m[2]) - 1] || m[2]}-${m[1]}`;
+      m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(s);
+      if (m) return `${m[1].padStart(2, '0')}-${MON[Number(m[2]) - 1] || m[2]}-${m[3]}`;
+      return s;
+    };
+    window.smykFormLabelV12143 = function (f) {
+      f = f || {};
+      const p = (f.payload && typeof f.payload === 'object') ? f.payload : {};
+      const title = cs(f.studentOrTitle);
+      const eid = cs(f.enrolmentId);
+      const isStu = /NEW|ADMISSION|DUE|FEE/i.test(cs(f.formType)) || Boolean(eid);
+      if (!isStu) return (title && !isPh(title)) ? title : cs(p.expenseHead || p.category || f.formTypeLabel || 'Center Expense');
+      const parts = title.split('·').map(x => x.trim());
+      let name = [p.studentName, p.student_name, p.fullName, p.name, f.studentName, parts[0]].map(cs).find(x => x && !isPh(x)) || '';
+      if (!name) name = eid ? `Student ${eid}` : 'Student (ID pending)';
+      const crs = cs(p.course || parts[1] || '');
+      return [name, name.endsWith(eid) ? '' : eid, crs].filter(Boolean).join(' · ');
+    };
+  })();
+
   // [v10.6.1 + v10.6.4 CLS=0 Rock-Solid Static Layout, Zero-Overlap & 375px/1280px Polish Lock]
   (function injectStaticClsLockCssV1061() {
     if (typeof document === 'undefined' || document.getElementById('smyk1061StaticClsLockCss')) return;
@@ -2726,10 +2762,10 @@ function renderMineActionBannerV733() {
         </div>` : `
         <div class="bento700-card" style="border-top-color:#7c3aed;" onclick="window.navV700('STUDENTS', 'DEFAULTERS')">
           <div style="display:flex;justify-content:space-between;font-size:11.5px;font-weight:800;color:#475569;">
-            <span>⏳ ACTIVE STUDENTS DUES</span><span style="color:#6d28d9;">LIVE SQL</span>
+            <span>⏳ ACTIVE STUDENTS DUES${subDash.openDueHubsCountV12143 ? ` · BRAND-OWNED (${Number(subDash.openDueHubsCountV12143)})` : ''}</span><span style="color:#6d28d9;">LIVE SQL</span>
           </div>
           <div style="font-size:24px;font-weight:900;color:#5b21b6;margin:8px 0 4px;">${inrCompact(subDash.openDueTotalRs != null ? subDash.openDueTotalRs : (hb.activeOpenDueTotalRs || 0))}</div>
-          <div style="font-size:12px;color:#475569;font-weight:600;">${Number(subDash.openDueStudentsCount || hb.activeOpenDueStudents || 0).toLocaleString('en-IN')} Active Due Students${subDash.allTimeOpenDueTotalRs != null ? ` · All-Time Dues ${inrCompact(subDash.allTimeOpenDueTotalRs)}` : ''} · ${Number(subDash.unsettledFormsCount || hb.unsettledFormsCount || 0)} Unsettled Forms</div>
+          <div style="font-size:12px;color:#475569;font-weight:600;">${Number(subDash.openDueStudentsCount || hb.activeOpenDueStudents || 0).toLocaleString('en-IN')} Active Due Students${subDash.networkOpenDueTotalRsV12143 != null ? ` · Network (all centres) ${inrCompact(subDash.networkOpenDueTotalRsV12143)}` : ''}${subDash.allTimeOpenDueTotalRs != null ? ` · All-Time Dues ${inrCompact(subDash.allTimeOpenDueTotalRs)}` : ''} · ${Number(subDash.unsettledFormsCount || hb.unsettledFormsCount || 0)} Unsettled Forms</div>
         </div>`}
 
         <div class="bento700-card" style="border-top-color:#d97706;" onclick="window.navV700('ACCOUNTS', 'CMD_MODIFICATION_APPROVALS')">
@@ -2790,7 +2826,7 @@ function renderMineActionBannerV733() {
               <div style="font-size:12px;color:#be123c;font-weight:700;">vs Dec-25 Pro-Rata ${inrCompact(sm.dec2025ProRataRs || sm.dec2025SixDayProRataRs || 0)} (${sm.yoyPaceDeltaPct || 0}% pace · Day ${bm.dayOfMonth || ''})</div>
             </div>
             <div style="padding:12px;border-radius:12px;background:#eef2ff;border:1px solid #c7d2fe;">
-              <div style="font-size:11px;font-weight:800;color:#312e81;">BRAND-OWNED (27): LIVE PACE vs NOV</div>
+              <div style="font-size:11px;font-weight:800;color:#312e81;">BRAND-OWNED (33): LIVE PACE vs NOV</div>
               <div style="font-size:20px;font-weight:900;margin:4px 0;">${inrCompact(bo.collectedRs)} <span style="font-size:12px;color:#475569;">MTD (Pace: ${inrCompact((yoy.brandOwnedMomentum || {}).dec2026FullMonthRunRateRs || 0)})</span></div>
               <div style="font-size:12px;color:#047857;font-weight:700;">${((yoy.brandOwnedMomentum || {}).proRataAchievedPct || 0)}% of ${inrCompact(bo.proRataBenchmarkRs || 0)} Day-${bm.dayOfMonth || ''} Pro-Rata Bmk</div>
             </div>
@@ -3021,7 +3057,7 @@ function renderMineActionBannerV733() {
       if (res && res.ok && Array.isArray(res.rows)) {
         pHost.innerHTML = `
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
-            <div><strong style="font-size:15px;color:#312e81;">📐 Private Founder Benchmark Planner (${esc(res.curMonthLabel)})</strong><div style="font-size:12px;color:#475569;">Direct Expense + Common Overhead Floor vs Monthly Benchmark across 27 Brand-Owned Centers</div></div>
+            <div><strong style="font-size:15px;color:#312e81;">📐 Private Founder Benchmark Planner (${esc(res.curMonthLabel)})</strong><div style="font-size:12px;color:#475569;">Direct Expense + Common Overhead Floor vs Monthly Benchmark across 33 Brand-Owned Centers</div></div>
           </div>
           <div class="tbl700-wrap" style="max-height:320px;overflow-y:auto;">
             <table class="tbl700">
@@ -3580,7 +3616,7 @@ function renderMineActionBannerV733() {
     if (sub === 'FEES' || sub === 'COURSES_FEES') {
       const fees = await apiGet('/api/v70/fees', 'fees_177');
       const ff = STATE.feeFilter || {};
-      const activeTab12114 = ff.catalogTabV12114 || 'ALL_TRENDING';
+      const rawTab12143 = ff.catalogTabV12114 || 'ALL_TRENDING';
       const allItems = Array.isArray(fees.items) ? fees.items : [];
       const archived12mItems = allItems.filter(c => Boolean(c.isArchived12m));
       const activeCatalogItems = allItems.filter(c => !c.isArchived12m);
@@ -3591,14 +3627,20 @@ function renderMineActionBannerV733() {
         STATE.feeFilter = STATE.feeFilter || {};
         STATE.feeFilter.q = window.__SMYK_PENDING_COURSE_FILTER_V2;
       }
+      // v12.1.43: a typed search is GLOBAL across every active course (Govt + University + all fields) and the
+      // pill row shows "All" — a stale "Govt (RS-CIT / RKCL)" pill can no longer stay lit over University results.
+      const isGlobalSearch12143 = Boolean(qLow) && rawTab12143 !== 'ARCHIVED_12M' && rawTab12143 !== 'GLOBAL_CERTS_USPS';
+      const activeTab12114 = isGlobalSearch12143 ? 'ALL_SEARCH' : rawTab12143;
+      const pillTab12143 = isGlobalSearch12143 ? 'ALL_TRENDING' : activeTab12114;
 
       const FIELD_TABS_V12114 = [
-        { id: 'ALL_TRENDING', label: '🔥 Trending (6m Top-Sold)', accent: '#6D5DFB', count: nonGovtActiveItems.length },
+        { id: 'ALL_TRENDING', label: isGlobalSearch12143 ? '🔎 All Courses (search)' : '🔥 Trending (6m Top-Sold)', accent: '#6D5DFB', count: isGlobalSearch12143 ? activeCatalogItems.length : nonGovtActiveItems.length },
         { id: 'IT & Coding', label: '💻 IT & Coding', accent: '#2563EB', count: nonGovtActiveItems.filter(x => x.fieldGroup === 'IT & Coding').length },
         { id: 'Data & AI', label: '🤖 Data & AI', accent: '#7C3AED', count: nonGovtActiveItems.filter(x => x.fieldGroup === 'Data & AI').length },
         { id: 'Accounts & Tally', label: '📊 Accounts & Tally', accent: '#059669', count: nonGovtActiveItems.filter(x => x.fieldGroup === 'Accounts & Tally').length },
         { id: 'CAD & Design', label: '📐 CAD & Design', accent: '#D97706', count: nonGovtActiveItems.filter(x => x.fieldGroup === 'CAD & Design').length },
         { id: 'Digital Marketing', label: '📣 Digital Marketing', accent: '#E11D48', count: nonGovtActiveItems.filter(x => x.fieldGroup === 'Digital Marketing').length },
+        { id: 'University & Distance', label: '🎓 University & Distance', accent: '#4F46E5', count: nonGovtActiveItems.filter(x => x.fieldGroup === 'University & Distance').length },
         { id: 'Govt / RS-CIT', label: '🏛️ Govt (RS-CIT / RKCL)', accent: '#0284C7', count: govtItems.length },
         { id: 'GLOBAL_CERTS_USPS', label: '🏅 Global Certs & USPs', accent: '#0F766E', count: ((fees.globalCertificationsAndUsps && fees.globalCertificationsAndUsps.partnerCertifications) || []).length || 4 },
         { id: 'ARCHIVED_12M', label: '🗄️ Archived', accent: '#64748B', count: archived12mItems.length }
@@ -3607,16 +3649,23 @@ function renderMineActionBannerV733() {
       window.setCatalogTabV12114 = function (tabId) {
         STATE.feeFilter.catalogTabV12114 = tabId || 'ALL_TRENDING';
         STATE.feeFilter.detailCodeV12117 = '';
+        // v12.1.43: picking a pill ends the global search so the chosen pill actually applies.
+        STATE.feeFilter.q = '';
+        window.__SMYK_PENDING_COURSE_FILTER_V2 = '';
+        const fsi12143 = document.getElementById('feeSearchInput');
+        if (fsi12143) fsi12143.value = '';
         if (typeof window.renderActiveStage === 'function') window.renderActiveStage({ forceFresh: true });
         else renderActiveStage({ forceFresh: true });
       };
 
       const basePool = activeTab12114 === 'ARCHIVED_12M'
         ? archived12mItems
-        : (activeTab12114 === 'Govt / RS-CIT' ? govtItems : nonGovtActiveItems);
+        : activeTab12114 === 'ALL_SEARCH'
+          ? activeCatalogItems
+          : (activeTab12114 === 'Govt / RS-CIT' ? govtItems : nonGovtActiveItems);
 
       const filtered = basePool.filter(c => {
-        if (activeTab12114 !== 'ALL_TRENDING' && activeTab12114 !== 'ARCHIVED_12M' && activeTab12114 !== 'GLOBAL_CERTS_USPS' && activeTab12114 !== 'Govt / RS-CIT') {
+        if (activeTab12114 !== 'ALL_TRENDING' && activeTab12114 !== 'ALL_SEARCH' && activeTab12114 !== 'ARCHIVED_12M' && activeTab12114 !== 'GLOBAL_CERTS_USPS' && activeTab12114 !== 'Govt / RS-CIT') {
           if (c.fieldGroup !== activeTab12114) return false;
         }
         if (qLow && !(
@@ -3866,7 +3915,7 @@ function renderMineActionBannerV733() {
 
           <div class="smyk12114-segmented-track" role="tablist" aria-label="Course Catalog Field Tabs" style="margin-bottom:10px;">
             ${FIELD_TABS_V12114.map(tb => `
-              <button type="button" role="tab" data-catalog-tab="${esc(tb.id)}" aria-selected="${activeTab12114 === tb.id ? 'true' : 'false'}" class="smyk12114-seg-btn ${activeTab12114 === tb.id ? 'active' : ''}" onclick="window.setCatalogTabV12114('${esc(tb.id)}')">
+              <button type="button" role="tab" data-catalog-tab="${esc(tb.id)}" aria-selected="${pillTab12143 === tb.id ? 'true' : 'false'}" class="smyk12114-seg-btn ${pillTab12143 === tb.id ? 'active' : ''}" onclick="window.setCatalogTabV12114('${esc(tb.id)}')">
                 ${esc(tb.label)} <span style="opacity:0.78;font-size:11px;">(${tb.count})</span>
               </button>
             `).join('')}
@@ -4254,14 +4303,47 @@ function renderMineActionBannerV733() {
     }
     window.navV700('HIRING', 'REQUEST_FORM');
   };
+  // v12.1.43: the unmasked number is written straight into every matching button (with a live 45s
+  // countdown) so it shows whichever renderer / mounted-panel cache drew the row. Server RBAC
+  // (canUnmaskPhone45s) and audit logging on /api/v70/students/unmask are unchanged.
   window.unmaskStudentPhoneV700 = async function (sid) {
     const r = await apiPost('/api/v70/students/unmask', { enrolmentId: sid });
-    if (r && r.ok) {
-      STATE.unmaskedPhones[sid] = r.phone;
-      toast(`🔓 Phone unmasked for 45s (Audit logged)`);
-      renderActiveStage();
-      setTimeout(() => { delete STATE.unmaskedPhones[sid]; if (STATE.activeTab === 'STUDENTS') renderActiveStage(); }, 45000);
+    if (!r || !r.ok) return;
+    const digits = String(r.phone || '').replace(/\D/g, '').slice(-10);
+    if (digits.length !== 10) {
+      toast('⚠️ Full 10-digit mobile is not on file for this student (Audit logged)');
+      return;
     }
+    const expiresAt = Date.now() + Number(r.expiresInSeconds || 45) * 1000;
+    STATE.unmaskedPhones[sid] = digits;
+    STATE.__unmaskTimersV12143 = STATE.__unmaskTimersV12143 || {};
+    clearInterval(STATE.__unmaskTimersV12143[sid]);
+    const sel = `button[onclick*="unmaskStudentPhoneV700('${String(sid).replace(/['"\\]/g, '')}')"]`;
+    const paint = () => {
+      const left = Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000));
+      document.querySelectorAll(sel).forEach((btn) => {
+        if (!btn.dataset.smyk12143Masked) btn.dataset.smyk12143Masked = btn.innerHTML;
+        if (left > 0) {
+          btn.innerHTML = `📞 <a href="tel:${digits}" style="color:#059669;font-weight:900;text-decoration:none;" onclick="event.stopPropagation()">${digits}</a> <span style="font-size:10px;color:#64748b;">${left}s</span>`;
+          btn.style.color = '#059669';
+        } else {
+          btn.innerHTML = btn.dataset.smyk12143Masked;
+          delete btn.dataset.smyk12143Masked;
+          btn.style.color = '';
+        }
+      });
+      return left;
+    };
+    toast('🔓 Phone unmasked for 45s (Audit logged)');
+    paint();
+    STATE.__unmaskTimersV12143[sid] = setInterval(() => {
+      if (paint() <= 0) {
+        clearInterval(STATE.__unmaskTimersV12143[sid]);
+        delete STATE.unmaskedPhones[sid];
+        // Re-mask any row that a re-render drew with the number while it was unmasked.
+        if (STATE.activeTab === 'STUDENTS') renderActiveStage();
+      }
+    }, 1000);
   };
   window.toggleXferOrphansV835 = function () {
     const f = STATE.studentFilters;
@@ -6092,6 +6174,10 @@ async function renderInfraStage(stage) {
   }
 
   async function renderProjectsOrTasksStage(stage, showProjectsOverview) {
+    // v12.1.43: Tasks → 🛎️ Admin Pending sub-tab (samyak-v12143-admin-pending.js renders it when selected).
+    if (!showProjectsOverview && typeof window.renderTasksAdminPendingV12143 === 'function') {
+      try { if (await window.renderTasksAdminPendingV12143(stage)) return; } catch (_eAp) {}
+    }
     const view = STATE.prjView || 'KANBAN'; // KANBAN | TABLE | TIMELINE
     const pFilter = STATE.prjFilter || 'ALL';
     const pb = await apiGet(`/api/v71/projects-board?lens=${encodeURIComponent(STATE.lens)}&projectId=${encodeURIComponent(pFilter)}&q=${encodeURIComponent(STATE.prjSearchQ || '')}`, '');
@@ -8074,7 +8160,7 @@ async function renderInfraStage(stage) {
               onkeydown="if(event.key==='Enter')window.handleMin3SearchV793(this, (v)=>{window.setLeadsFilterV833('q', v);}, 'leads_q', true)" />
 
             <select class="filter700-select" style="min-width:0;" onchange="window.setLeadsFilterV833('branch', this.value)">
-              <option value="BRAND_OWNED_27" ${lf.branch === 'BRAND_OWNED_27' ? 'selected' : ''}>🏢 Brand-Owned (27 Hubs)</option>
+              <option value="BRAND_OWNED_27" ${lf.branch === 'BRAND_OWNED_27' ? 'selected' : ''}>🏢 Brand-Owned (33 Hubs)</option>
               <option value="ALL" ${lf.branch === 'ALL' ? 'selected' : ''}>📍 All Branches (${facets.branches.length})</option>
               <option value="PARTNER_148" ${lf.branch === 'PARTNER_148' ? 'selected' : ''}>🤝 Partner Centers</option>
               ${facets.branches.map(b => `<option value="${esc(b)}" ${lf.branch === b ? 'selected' : ''}>${esc(b)}</option>`).join('')}
@@ -10400,8 +10486,8 @@ async function renderInfraStage(stage) {
     { id: 'CENTER_EXPENSE', shortLabel: 'Center Expense', title: 'Center Expense Voucher', icon: '🧾', accent: '#dc2626', badge: 'Branch Expense', visibleToPartner: false, fields: [{ key: 'branch', label: 'Branch', type: 'branch', required: true }, { key: 'expenseCategory', label: 'Expense Head', type: 'select', required: true, options: ['Electricity/Internet', 'Water', 'Mobile Recharge', 'Printing/Stationery', 'Stationery', 'Utility Items', 'Cleaner/Office Boy Salary', 'Reward', 'Fees Refund'] }, { key: 'vendorName', label: 'Custodian / Recipient / Vendor', type: 'text', required: false }, { key: 'paidNowRs', label: 'Expense Amount (₹)', type: 'number', required: true }, { key: 'expenseDate', label: 'Expense Date', type: 'date', required: true, defaultTodayIst: true }, { key: 'utrOrReceiptNo', label: 'Bill / Invoice / UTR Ref (Optional)', type: 'text', required: false }, { key: 'remarks', label: 'Remarks / Expense Narration', type: 'text', required: true }, { key: 'paidFromBranch', label: 'Paid From Branch (Optional Cross-Branch)', type: 'branch', required: false, optionalCrossBranch: true }, { key: 'expenseForBranch', label: 'Expense For Branch (Optional Cross-Branch)', type: 'branch', required: false, optionalCrossBranch: true }] },
     { id: 'CERTIFICATE_CCF', shortLabel: 'Certificate & CCF', title: 'Samyak Internationally Valid Certificate & CCF', icon: '🏅', accent: '#0d9488', badge: '₹0-Due Verified', visibleToPartner: true, fields: [{ key: 'enrolmentId', label: 'Student Enrolment ID', type: 'enrolment_lookup', required: true }, { key: 'branch', label: 'Branch', type: 'branch', required: true }, { key: 'studentName', label: 'Student Name', type: 'text', required: true }, { key: 'course', label: 'Completed Course Title', type: 'student_locked_course', required: true, lockedToStudentId: true }] },
     { id: 'BRAND_GOVT_EXAM', shortLabel: 'Brand / Govt Exam', title: 'Brand & Govt Exam (NSDC / Tally / NIELIT / RKCL)', icon: '🏛️', accent: '#7c3aed', badge: 'Global Credentials', visibleToPartner: true, fields: [{ key: 'enrolmentId', label: 'Student Enrolment ID', type: 'enrolment_lookup', required: true }, { key: 'branch', label: 'Branch', type: 'branch', required: true }, { key: 'studentName', label: 'Student Name', type: 'text', required: true }, { key: 'course', label: 'Exam / Course', type: 'course', required: true }] },
-    { id: 'BRANCH_BATCH_TRANSFER', shortLabel: 'Student Transfer', title: 'Branch / Batch / Course Transfer', icon: '🔀', accent: '#0284c7', badge: 'Zero Fee Loss', visibleToPartner: true, fields: [{ key: 'enrolmentId', label: 'Student Enrolment ID', type: 'enrolment_lookup', required: true }, { key: 'branch', label: 'Current Branch', type: 'branch', required: true }, { key: 'targetBranch', label: 'Target Branch', type: 'branch', required: true }, { key: 'remarks', label: 'Transfer Reason', type: 'text', required: true }] },
-    { id: 'DATA_FEE_CORRECTION', shortLabel: 'Correction / Due Ext.', title: 'Profile / Fee Correction & Due Extension', icon: '✏️', accent: '#ea580c', badge: 'Update Request', visibleToPartner: true, fields: [{ key: 'enrolmentId', label: 'Student Enrolment ID', type: 'enrolment_lookup', required: true }, { key: 'branch', label: 'Branch', type: 'branch', required: true }, { key: 'correctionType', label: 'Correction Category', type: 'select', required: true, options: ['Branch Name Correction', 'Lead Added By (Credit / Leaderboard Update)', 'Added By / Counselor Attribution Correction', 'Installment Due Date Extension', 'Student Name / Email / Mobile Correction', 'Course / Batch Slot Update', 'Fee / Scholarship Revision', 'Branch Cash / Expense Amount Correction', 'Missing Payment Screenshot Attachment', 'Cancellation / Dropout Status Review'] }, { key: 'remarks', label: 'Requested Correction Details', type: 'text', required: true }] },
+    { id: 'BRANCH_BATCH_TRANSFER', shortLabel: 'Student Transfer', title: 'Branch / Batch / Course Transfer', icon: '🔀', accent: '#0284c7', badge: 'Zero Fee Loss', visibleToPartner: true, fields: [{ key: 'enrolmentId', label: 'Student Enrolment ID', type: 'enrolment_lookup', required: true }, { key: 'branch', label: 'Current Branch', type: 'branch', required: true }, { key: 'transferType', label: 'Transfer Type', type: 'select', required: true, options: ['Inter-Branch Transfer', 'Batch Timing / Faculty Change', 'Course Upgrade (PLUS / Career Diploma)', 'Online <-> Offline Mode Switch'] }, { key: 'targetBranch', label: 'Target Branch', type: 'branch', required: true }, { key: 'targetCourseOrBatch', label: 'Target Course / New Batch Slot (for Batch / Course change)', type: 'text', required: false, placeholder: 'e.g. 5-6 PM batch / Graphic Designing PLUS' }, { key: 'remarks', label: 'Transfer Reason', type: 'text', required: true }] }, // v12.1.43 (TKT-2026-1028): Transfer Type + Batch / Course target restored (server catalog parity)
+    { id: 'DATA_FEE_CORRECTION', shortLabel: 'Correction / Due Ext.', title: 'Profile / Fee Correction & Due Extension', icon: '✏️', accent: '#ea580c', badge: 'Update Request', visibleToPartner: true, fields: [{ key: 'enrolmentId', label: 'Student Enrolment ID', type: 'enrolment_lookup', required: true }, { key: 'branch', label: 'Branch', type: 'branch', required: true }, { key: 'correctionType', label: 'Correction Category', type: 'select', required: true, options: ['Branch Name Correction', 'Lead Added By (Credit / Leaderboard Update)', 'Added By / Counselor Attribution Correction', 'Installment Due Date Extension', 'Student Name / Email / Mobile Correction', 'Course / Batch Slot Update', 'Fee / Scholarship Revision', 'Branch Cash / Expense Amount Correction', 'Payment Mode Correction (Cash / UPI / Bank / Card)', 'Missing Payment Screenshot Attachment', 'Cancellation / Dropout Status Review'] }, { key: 'remarks', label: 'Requested Correction Details', type: 'text', required: true }] },
     { id: 'BOOK_STUDY_KIT', shortLabel: 'Books & Study Kit', title: 'Student Book Handover & HO Indent', icon: '📚', accent: '#4f46e5', badge: '3,736 Godown Units', visibleToPartner: true, fields: [{ key: 'enrolmentId', label: 'Student Enrolment ID', type: 'enrolment_lookup', required: true }, { key: 'branch', label: 'Branch', type: 'branch', required: true }, { key: 'remarks', label: 'Books / Study Kit Details', type: 'text', required: true }] },
     { id: 'STUDENT_LOAN_NBFC', shortLabel: 'Student Loan (EMI)', title: 'Student No-Cost EMI Loan (ByLoan / NBFC)', icon: '🏦', accent: '#0f766e', badge: 'No-Cost EMI', visibleToPartner: true, fields: [{ key: 'enrolmentId', label: 'Student Enrolment ID', type: 'enrolment_lookup', required: true }, { key: 'branch', label: 'Branch', type: 'branch', required: true }, { key: 'studentName', label: 'Student Name', type: 'text', required: true }] },
     { id: 'REQUEST_TRAINER', shortLabel: 'Request Trainer', title: 'Request Trainer / Faculty', icon: '👩‍🏫', accent: '#9333ea', badge: 'Trainer Request', visibleToPartner: true, fields: [{ key: 'branch', label: 'Branch', type: 'branch', required: true }, { key: 'course', label: 'Course / Skill Needed', type: 'course', required: true }, { key: 'remarks', label: 'Batch Timing & Details', type: 'text', required: true }] },
@@ -11137,8 +11223,9 @@ async function renderInfraStage(stage) {
         <div id="smyk12132LegacyFormHost" data-v12132-legacy-form-host="${esc(activeDef.id)}">
           <div class="card700" style="padding:16px;text-align:center;color:var(--text-secondary,#64748b);">Loading form...</div>
         </div>
-      ` : activeDef.id === 'CASH_SETTLEMENT' ? `
+      ` : (activeDef.id === 'CASH_SETTLEMENT' || activeDef.id === 'CENTER_EXPENSE') ? `
         <!-- v12.1.24d: Deduplicated Cash Settlement — strictly ONE canonical Smart Branch Cash Settlement form (with expandable Optional Cash Note Counter) -->
+        <!-- v12.1.43 (TKT-2026-1045): Center Expense too — the old static voucher fields rendered under the smart form ("do baar") -->
         <div id="smyk790EmbeddedSmartCashHost" data-smyk-single-cash-settlement="1"></div>
       ` : `
       ${activeDef.id === 'CENTER_EXPENSE' ? `<div id="smyk790EmbeddedSmartCashHost"></div>` : ''}
@@ -12074,7 +12161,7 @@ async function renderInfraStage(stage) {
         <div class="filter700-bar" style="padding:8px 10px;gap:8px;">
           <input id="smyk751CertQ" class="filter700-input" placeholder="Search Student, Enrolment ID, Cert Ref, Course (min 3 chars)..." value="${esc(cf.q)}" oninput="window.handleMin3SearchV793(this, ()=>window.applyCertFilterV751(), 'cert_q', false)" onkeydown="if(event.key==='Enter')window.handleMin3SearchV793(this, ()=>window.applyCertFilterV751(), 'cert_q', true)"/>
           <select id="smyk751CertBr" class="filter700-select" onchange="window.applyCertFilterV751()">
-            ${viewer && viewer.canViewAllBranches ? `<option value="BRAND_OWNED_27" ${cf.branch === 'BRAND_OWNED_27' ? 'selected' : ''}>🏢 Brand-Owned (27)</option>` : ''}
+            ${viewer && viewer.canViewAllBranches ? `<option value="BRAND_OWNED_27" ${cf.branch === 'BRAND_OWNED_27' ? 'selected' : ''}>🏢 Brand-Owned (33)</option>` : ''}
             <option value="ALL" ${cf.branch === 'ALL' ? 'selected' : ''}>🌐 All Permitted Branches</option>
             ${branches.map(b => `<option value="${esc(b)}" ${cf.branch === b ? 'selected' : ''}>${esc(b)}</option>`).join('')}
           </select>
@@ -12462,10 +12549,10 @@ async function renderInfraStage(stage) {
               const isExp = STATE.v751.expandedFormId === f.formId;
               return `
                 <tr id="smyk760Row_${esc(f.formId)}" style="${!f.settled ? 'background:#fffdf7;' : ''}">
-                  <td><strong>${esc(f.submittedDate)}</strong><div style="font-size:11px;color:#64748b;"><code>${esc(f.formId)}</code></div></td>
+                  <td><strong>${esc(window.smykDdMmmYyyyV12143(f.submittedDate))}</strong><div style="font-size:11px;color:#64748b;"><code>${esc(f.formId)}</code></div></td>
                   <td><span class="sev710-pill sev710-info">${esc(f.formTypeLabel || f.formType)}</span></td>
                   <td>
-                    <strong>${esc(f.studentOrTitle)}</strong>
+                    <strong>${esc(window.smykFormLabelV12143(f))}</strong>
                     ${f.enrolmentId ? `<div style="font-size:11px;color:#475569;">ID: <code>${esc(f.enrolmentId)}</code></div>` : ''}
                   </td>
                   <td>${esc(f.branch)}</td>
@@ -12819,8 +12906,8 @@ async function renderInfraStage(stage) {
               ${unsettled.map(f => `
                 <tr>
                   <td><input type="checkbox" onchange="window.toggleCashReceiptPickV760('${esc(f.formId)}', ${Number(f.amountRs||0)}, this.checked)"/></td>
-                  <td><strong>${esc(f.submittedDate)}</strong><div style="font-size:11px;color:#64748b;"><code>${esc(f.formId)}</code></div></td>
-                  <td><strong>${esc(f.studentOrTitle)}</strong></td>
+                  <td><strong>${esc(window.smykDdMmmYyyyV12143(f.submittedDate))}</strong><div style="font-size:11px;color:#64748b;"><code>${esc(f.formId)}</code></div></td>
+                  <td><strong>${esc(window.smykFormLabelV12143(f))}</strong></td>
                   <td>${esc(f.branch)}</td>
                   <td style="font-weight:900;color:#b45309;">${inr(f.amountRs || 0)}</td>
                   <td>${esc(f.submittedBy || 'Branch Desk')}</td>
@@ -13228,7 +13315,7 @@ async function renderInfraStage(stage) {
                 ${autoLedger.slice(0, 12).map(a => `
                   <tr>
                     <td><code>${esc(a.autoId)}</code><div style="font-size:10.5px;color:#64748b;">${esc(a.approvedAtIst)}</div></td>
-                    <td><strong>${esc(a.studentOrTitle)}</strong></td>
+                    <td><strong>${esc(window.smykFormLabelV12143(a))}</strong></td>
                     <td>${esc(a.branch)}</td>
                     <td><strong>${a.amountRs > 0 ? inr(a.amountRs) : '—'}</strong></td>
                     <td><span class="sev710-pill ${a.status === 'AUTO_APPROVED' ? 'sev710-ok' : 'sev710-warn'}">${esc(a.status.replace(/_/g, ' '))}</span></td>
@@ -15341,11 +15428,11 @@ async function renderInfraStage(stage) {
             <span style="background:${badgeBg};color:${badgeFg};font-weight:800;font-size:10.5px;padding:2px 7px;border-radius:6px;">${esc790(it.badgeLabel || bucket)}</span>
           </td>
           <td style="padding:7px 8px;">
-            <strong style="color:#0f172a;">${esc790(it.studentOrTitle)}</strong>
+            <strong style="color:#0f172a;">${esc790(window.smykFormLabelV12143(it))}</strong>
             <div style="font-size:11px;color:#64748b;"><code>${esc790(it.formId)}</code>${it.enrolmentId ? ` · ID: <code>${esc790(it.enrolmentId)}</code>` : ''} · By: ${esc790(it.submittedBy || 'Desk')}</div>
           </td>
           <td style="padding:7px 8px;font-size:11.5px;color:#334155;">${esc790(it.branch)}</td>
-          <td style="padding:7px 8px;font-size:11.5px;color:#475569;white-space:nowrap;">${esc790(it.submittedDate)}</td>
+          <td style="padding:7px 8px;font-size:11.5px;color:#475569;white-space:nowrap;">${esc790(window.smykDdMmmYyyyV12143(it.submittedDate))}</td>
           <td style="padding:7px 8px;text-align:right;font-weight:900;color:${bucket === 'EXP' ? '#b91c1c' : '#15803d'};white-space:nowrap;">
             ${bucket === 'EXP' ? '-' : '+'}${inr790(amt)}
           </td>
@@ -15708,7 +15795,10 @@ async function renderInfraStage(stage) {
       S.v790.methodOrCategory = 'Utility Items';
     }
     const data = await get790(`/api/v76/cash-settlement/workspace?branch=${encodeURIComponent(S.v790.cashBranch)}`);
-    if (!data || !data.ok) return;
+    if (!data || !data.ok) {
+      host.innerHTML = '<div class="card700" style="padding:14px;color:#b91c1c;font-weight:800;">Could not load the Branch Cash form. <button type="button" class="btn700 btn700-soft" onclick="window.renderActiveStage && window.renderActiveStage()">Retry</button></div>';
+      return;
+    }
     window.__smyk790LastCashData = data;
     // Hide the static basic fields below when our full 3-mode interactive form is mounted so there's zero duplicate clutter!
     const parentCard = host.closest('.card700');
@@ -15720,6 +15810,8 @@ async function renderInfraStage(stage) {
       });
     }
     host.innerHTML = buildSmart3ModeCashFormHtmlV790(data, branches, S.v790.cashBranch);
+    // v12.1.43 (TKT-2026-1045): the smart form has its own submit — never show the generic footer under it
+    if (parentCard) parentCard.querySelectorAll('.smyk751-form-submit-footer').forEach(el => { el.style.display = 'none'; });
   };
 
   window.rerenderActiveCashSurfaceV790 = async function (refetch) {
@@ -15930,7 +16022,7 @@ async function renderInfraStage(stage) {
         <div class="filter700-bar" style="padding:8px 10px;gap:8px;">
           <input id="smyk751SfQ" class="filter700-input" placeholder="Search Student, Enrolment ID, Form ID, Receipt/UTR, or Staff (min 3 chars)..." value="${esc790(sf.q)}" oninput="window.handleMin3SearchV793(this, ()=>window.applySubFormsFilterV751(), 'sf790_q', false)" onkeydown="if(event.key==='Enter')window.handleMin3SearchV793(this, ()=>window.applySubFormsFilterV751(), 'sf790_q', true)" />
           <select id="smyk751SfBr" class="filter700-select" onchange="window.applySubFormsFilterV751()">
-            ${viewer && viewer.canViewAllBranches ? `<option value="BRAND_OWNED_27" ${sf.branch === 'BRAND_OWNED_27' ? 'selected' : ''}>🏢 Brand-Owned (27)</option>` : ''}
+            ${viewer && viewer.canViewAllBranches ? `<option value="BRAND_OWNED_27" ${sf.branch === 'BRAND_OWNED_27' ? 'selected' : ''}>🏢 Brand-Owned (33)</option>` : ''}
             <option value="ALL" ${sf.branch === 'ALL' ? 'selected' : ''}>🌐 All Authorized Branches</option>
             ${branches.map(b => `<option value="${esc790(b)}" ${sf.branch === b ? 'selected' : ''}>${esc790(b)}</option>`).join('')}
           </select>
@@ -15973,10 +16065,10 @@ async function renderInfraStage(stage) {
                       ${!f.settled ? `<input type="checkbox" class="smyk790-sf-rowchk" data-fid="${esc790(f.formId)}" data-amt="${Number(f.amountRs || 0)}" data-mode="${esc790(f.mode || '')}" ${isChecked ? 'checked' : ''} onchange="window.toggleSubFormRowTickV790('${esc790(f.formId)}',${Number(f.amountRs || 0)},'${esc790(f.mode || '')}',this.checked)" />` : '<span style="color:#10b981;font-weight:900;">✓</span>'}
                     </td>
                   ` : ''}
-                  <td><strong>${esc790(f.submittedDate)}</strong><div style="font-size:11px;color:#64748b;"><code>${esc790(f.formId)}</code></div></td>
+                  <td><strong>${esc790(window.smykDdMmmYyyyV12143(f.submittedDate))}</strong><div style="font-size:11px;color:#64748b;"><code>${esc790(f.formId)}</code></div></td>
                   <td><span class="sev710-pill sev710-info">${esc790(f.formTypeLabel || f.formType)}</span></td>
                   <td>
-                    <strong>${esc790(f.studentOrTitle)}</strong>
+                    <strong>${esc790(window.smykFormLabelV12143(f))}</strong>
                     ${f.enrolmentId ? `<div style="font-size:11px;color:#1d4ed8;">ID: <code>${esc790(f.enrolmentId)}</code></div>` : ''}
                   </td>
                   <td>${esc790(f.branch)}</td>
@@ -17487,7 +17579,10 @@ async function renderInfraStage(stage) {
     const canFinalSal = Boolean(perms.canFinalApproveSalary);
     const canSeeAll = Boolean(perms.canSeeAllHr);
     const ST = window.STATE || {};
-    const sub = normalizeSubTab820(ST.subTab && ST.subTab.HR, perms);
+    // v12.1.43 Gate 158: Monika / Priyanka get the zero-salary Onboarding Approval Console (samyak-v12143-admin-pending.js).
+    const onbConsoleV12143 = Boolean(!canSeeAll && typeof window.isOnboardingConsoleViewerV12143 === 'function' && window.isOnboardingConsoleViewerV12143());
+    let sub = normalizeSubTab820(ST.subTab && ST.subTab.HR, perms);
+    if (onbConsoleV12143 && (!(ST.subTab && ST.subTab.HR) || String(ST.subTab.HR).toUpperCase() === 'ONBOARDING_QUEUE')) sub = 'ONBOARDING_QUEUE';
     const allBranches = Array.from(new Set((d.masterEmployees || []).map(e => e.homeBranch).filter(Boolean))).sort();
 
     const pendingTotal = Number(kp.pendingOnboardingCount || 0) + Number(kp.pendingHrChangeRequestsCount || 0) + Number(kp.pendingCmdSalaryApprovalsCount || 0);
@@ -17765,7 +17860,11 @@ async function renderInfraStage(stage) {
 
     // ========================================================================
     // TAB 4: ONBOARDING FORM DATA (Points 3 & 6D — Fixed Form + 3-Way Match + Zero-Dup Merge)
+    // v12.1.43 Gate 158: Monika / Priyanka → scoped zero-salary console (no Salary Sheet column / text).
     // ========================================================================
+    else if (sub === 'ONBOARDING_QUEUE' && onbConsoleV12143) {
+      tabBodyHtml = '<div id="smyk12143OnbConsoleHost" data-smyk12143-onb-host="1"></div>';
+    }
     else if (sub === 'ONBOARDING_QUEUE') {
       const rows = getFilteredOnboardingRows820(d);
       const roleOpts = ['Faculty', 'Counselor', 'Faculty + Counselor', 'Support', 'Accounts', 'Audit', 'Due', 'Feedback', 'Branch Manager', 'Telecaller', 'DM', 'HR', 'External Faculty', 'Peon'];
@@ -18097,7 +18196,7 @@ async function renderInfraStage(stage) {
         ${canSeeAll ? `<button class="smyk700-subtab-btn ${sub === 'MASTER_DATA' ? 'active' : ''}" onclick="window.switchHrTabV820('MASTER_DATA')">🗂️ Master Data (${kp.activeMainDataEmployees || 194} Active / ${kp.totalMasterEmployees || 251})</button>` : ''}
         <button class="smyk700-subtab-btn ${sub === 'ATTENDANCE' ? 'active' : ''}" onclick="window.switchHrTabV820('ATTENDANCE')">⏱️ Attendance (${kp.dec26AttendanceRowsCount || 0})</button>
         <button class="smyk700-subtab-btn ${sub === 'PAYROLL' ? 'active' : ''}" onclick="window.switchHrTabV820('PAYROLL')">💰 Payroll (${kp.nov26PayrollRowsCount || 0})</button>
-        ${canSeeAll ? `<button class="smyk700-subtab-btn ${sub === 'ONBOARDING_QUEUE' ? 'active' : ''}" onclick="window.switchHrTabV820('ONBOARDING_QUEUE')">🆕 Onboarding Data (${kp.pendingOnboardingCount || 0} Pending)</button>` : ''}
+        ${canSeeAll ? `<button class="smyk700-subtab-btn ${sub === 'ONBOARDING_QUEUE' ? 'active' : ''}" onclick="window.switchHrTabV820('ONBOARDING_QUEUE')">🆕 Onboarding Data (${kp.pendingOnboardingCount || 0} Pending)</button>` : (onbConsoleV12143 ? `<button class="smyk700-subtab-btn ${sub === 'ONBOARDING_QUEUE' ? 'active' : ''}" onclick="window.switchHrTabV820('ONBOARDING_QUEUE')">🪪 Onboarding Approvals</button>` : '')}
         <button class="smyk700-subtab-btn ${sub === 'CHANGE_REQUESTS' ? 'active' : ''}" onclick="window.switchHrTabV820('CHANGE_REQUESTS')">📝 Update Requests (${(kp.pendingHrChangeRequestsCount || 0) + (kp.pendingCmdSalaryApprovalsCount || 0)})</button>
         ${canSeeAll ? `<button class="smyk700-subtab-btn ${sub === 'APPROVED_LEDGER' ? 'active' : ''}" onclick="window.switchHrTabV820('APPROVED_LEDGER')">✅ Approved Data (${kp.approvedLedgerCount || 0})</button>` : ''}
       </div>
@@ -18129,6 +18228,10 @@ async function renderInfraStage(stage) {
 
       ${tabBodyHtml}
     `;
+    if (onbConsoleV12143 && sub === 'ONBOARDING_QUEUE' && typeof window.renderOnboardingConsoleV12143 === 'function') {
+      const onbHost = stage.querySelector('#smyk12143OnbConsoleHost');
+      if (onbHost) window.renderOnboardingConsoleV12143(onbHost);
+    }
   }
 
   window.loadV12128HubModule = function () {
@@ -18872,6 +18975,7 @@ async function renderInfraStage(stage) {
               <option value="Branch Name Correction">Branch Name Correction</option>
               <option value="Certification Correction">Certification Correction</option>
               <option value="Fee / Receipt Re-correction">Fee / Receipt Re-correction</option>
+              <option value="Payment Mode Correction">Payment Mode Correction (Cash / UPI / Bank / Card)</option>
               <option value="Course / Batch / Profile Re-correction">Course / Batch / Profile Re-correction</option>
             </select>
           </label>
@@ -19539,7 +19643,7 @@ async function renderInfraStage(stage) {
               `).join('')}
               ${viewer && viewer.canViewAllBranches ? `
                 <select class="filter700-select" style="font-size:12px;padding:5px 9px;" onchange="window.__smyk850AdmIntelBranch=this.value;window.renderAdmissions2026IntelWorkspaceV835(document.getElementById('smyk700StudentBody'), window.STATE && window.STATE.bootstrap && window.STATE.bootstrap.viewer)">
-                  <option value="BRAND_OWNED_27" ${brScope === 'BRAND_OWNED_27' ? 'selected' : ''}>🏢 Brand-Owned (27)</option>
+                  <option value="BRAND_OWNED_27" ${brScope === 'BRAND_OWNED_27' ? 'selected' : ''}>🏢 Brand-Owned (33)</option>
                   <option value="ALL" ${brScope === 'ALL' ? 'selected' : ''}>🌐 All Network</option>
                   <option value="PARTNER_148" ${brScope === 'PARTNER_148' ? 'selected' : ''}>🤝 Franchise Centers</option>
                 </select>

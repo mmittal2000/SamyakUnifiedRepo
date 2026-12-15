@@ -256,7 +256,7 @@
     if (!isCmdOrAdminV12111()) return;
     const pills = [
       { id: 'EXEC_PULSE', label: '⚡ Executive Pulse' },
-      { id: 'BRAND_OWNED', label: '🏢 Brand-Owned (27)' },
+      { id: 'BRAND_OWNED', label: '🏢 Brand-Owned (33)' },
       { id: 'FRANCHISE_INDIA', label: '🤝 Franchise & All-India' },
       { id: 'ACTIONS_RISK', label: '🛡️ Actions & Risk Shield' }
     ];

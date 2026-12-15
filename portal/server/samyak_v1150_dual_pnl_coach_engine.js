@@ -957,7 +957,8 @@ async function loadLiveDualPnlFromPostgresV1136(pool, rawMonthKey, deps = {}) {
   try {
     const tRes = await truthV1212.queryDirectPostgresDashboardTruthV1212(pool, { monthPrefix: `${monthKey}-`, upToYmd });
     const hList = (tRes && tRes.ok && tRes.brandOwned) ? (tRes.brandOwned.hubs || tRes.brandOwned.hubs27 || []) : [];
-    if (Array.isArray(hList) && hList.length === 27 && Number(tRes.brandOwned.collectedRs || 0) > 0) {
+    // v12.1.43: hub count follows the canonical list (33), not a hard-coded 27
+    if (Array.isArray(hList) && hList.length === truthV1212.CANONICAL_DEC26_BRAND_OWNED_HUBS_V1212.length && Number(tRes.brandOwned.collectedRs || 0) > 0) {
       pgTruthBo = tRes.brandOwned;
       truthHubs = hList;
     }

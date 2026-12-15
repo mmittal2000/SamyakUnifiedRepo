@@ -43,6 +43,8 @@
  */
 
 const crypto = require('crypto');
+// v12.1.43 P0-1: Franchise intake dead-letter / health + WA 10777 -> Franchise CRM lead bump
+const intakeGuardV12143 = require('./samyak_v12143_franchise_intake_guard');
 const seedHk30d = require('./seed_hisab_kitab_30d_v1047.json');
 const seedAccessV445 = require('./seed_portal_access_and_staff_v445.json');
 let seedHiring2026MasterV1060 = null;
@@ -471,7 +473,9 @@ function buildRoleWhatMattersMostV1047(emailRaw, roleRaw) {
         { id: 'PARTNER_TICKETS', label: '🎫 Partner Support Tickets & Solutions', jumpTab: 'FRANCHISE', jumpSubTab: 'PARTNER_SUPPORT', highlight: 'emerald' },
         { id: 'PARTNERS_DIRECTORY', label: '🏢 Partners Name Directory', badge: 'Dedicated Tab', jumpTab: 'FRANCHISE', jumpSubTab: 'PARTNERS_DIRECTORY', highlight: 'blue' },
         { id: 'CERT_ELIGIBILITY', label: '📜 Check All-Time Certificate Eligibility', jumpTab: 'FRANCHISE', jumpSubTab: 'CERT_ELIGIBILITY', highlight: 'indigo' },
-        ...(em === 'ggoyal75top@gmail.com' ? [{ id: 'CANDIDATE_ARCHIVE', label: '🗂️ Samyak Candidate Archive Master', jumpTab: 'HIRING', jumpSubTab: 'CANDIDATE_ARCHIVE', highlight: 'amber' }] : [])
+        ...(em === 'ggoyal75top@gmail.com' ? [{ id: 'CANDIDATE_ARCHIVE', label: '🗂️ Samyak Candidate Archive Master', jumpTab: 'HIRING', jumpSubTab: 'CANDIDATE_ARCHIVE', highlight: 'amber' }] : []),
+        // v12.1.43 Gate 158: Priyanka — Partner-only, zero-salary staff onboarding L1 console (modal; no HR tab).
+        ...(em === 'pkg70431@gmail.com' ? [{ id: 'PARTNER_STAFF_ONB_L1', label: '🪪 Partner Staff Onboarding (L1 Approve)', action: 'OPEN_ONB_CONSOLE_V12143', highlight: 'slate' }] : [])
       ]
     };
   }
@@ -1101,12 +1105,13 @@ function mountSamyakV1047Routes(app, deps = {}) {
   app.get('/api/v1047/hisab-kitab/custodian-ledger-30d', async (req, res) => {
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
     const viewer = resolveViewerV1047(req);
-    const canViewAllCustodians = Boolean(viewer.isCmd || viewer.isShankar || viewer.isAccounts || viewer.isAudit || viewer.isSubAdmin);
+    // v12.1.43 (TKT-2026-1043): Audit no longer sees every custodian — CMD / HO Admin (Sub-Admin) / Accounts (incl. Shankar) only.
+    const canViewAllCustodians = Boolean(viewer.isCmd || viewer.isShankar || viewer.isAccounts || viewer.isSubAdmin);
     if (!canViewAllCustodians && !viewer.isCustodian) {
       return res.status(403).json({
         ok: false,
         code: 'CUSTODIAN_OR_CMD_ACCOUNTS_ONLY',
-        error: 'Locked Hisab Kitab 30-Day Ledger is restricted to the 10 HQ Custodians (own rows only), Accounts/Audit, Sub-Admin, and CMD.'
+        error: 'Locked Hisab Kitab 30-Day Ledger is restricted to the HQ Custodians (own rows only), Accounts, HO Admin, and CMD.'
       });
     }
 
@@ -1846,7 +1851,57 @@ function mountSamyakV1047Routes(app, deps = {}) {
             ref_code: cleanStr(body.ref_code || '')
           }, { defaultSource: 'Meta Ads Sheet', dry: isDryRun });
           if (up && up.lead && up.lead.leadId) crmSyncedLeadId = up.lead.leadId;
-        } catch (_eCrm) {}
+          if (!isDryRun && up && up.ok === false) {
+            // persist failure is dead-lettered inside v854; tell the GAS bridge so it can be re-sent
+            processed[processed.length - 1].crmError = cleanStr(up.error || up.status);
+          }
+        } catch (eCrm) {
+          if (!isDryRun) {
+            await intakeGuardV12143.recordIntakeDeadLetterV12143(getPool && getPool(), {
+              path: '/api/v1047/whatsapp/meta-franchise-10777', source: 'META_LEAD_ADS_SHEET', stage: 'CRM_INGEST', error: eCrm, mobile: flatPhone, payload: body
+            });
+          }
+        }
+      }
+    }
+    // v12.1.43 P0-1: real WhatsApp 10777 inbound messages never reached the Franchise CRM (only the flat GAS
+    // sheet payload did). Every inbound investor message now creates the lead (source "WhatsApp 10777") or
+    // bumps an existing one to Row 1 (last_activity_at = NOW()). Failures are dead-lettered, never swallowed.
+    if (!isDryRun && entries.length && samyakV854) {
+      const poolWa = typeof getPool === 'function' ? getPool() : null;
+      for (const ev of processed) {
+        if (ev.source) continue; // flat sheet payload handled above
+        const ph10 = cleanStr(ev.mobile10).replace(/\D/g, '').slice(-10);
+        if (ph10.length !== 10) continue;
+        try {
+          const st854 = samyakV854.STATE_V854;
+          const known = st854 && st854.leadsByMob ? st854.leadsByMob.get(ph10) : null;
+          let bumped = 0;
+          if (known) {
+            intakeGuardV12143.touchLeadActivityV12143(known);
+            ev.crmLeadId = known.leadId;
+          }
+          bumped = await intakeGuardV12143.bumpFranchiseLeadActivityPgV12143(poolWa, { leadId: known ? known.leadId : '', mobile10: ph10 });
+          if (!known && !bumped && typeof samyakV854.ingestExternalFranchiseLeadV854 === 'function') {
+            const upWa = await samyakV854.ingestExternalFranchiseLeadV854(poolWa, {
+              full_name: ev.investorName,
+              phone: ph10,
+              source: 'WhatsApp 10777',
+              platform: 'WhatsApp',
+              campaign: 'Inbound WhatsApp +91 74138 10777',
+              notes: `WA 10777 inbound: ${cleanStr(ev.inboundText).slice(0, 180)}`
+            }, { defaultSource: 'WhatsApp 10777', path: '/api/v1047/whatsapp/meta-franchise-10777' });
+            if (upWa && upWa.lead) ev.crmLeadId = upWa.lead.leadId;
+            if (upWa && upWa.ok === false) ev.crmError = cleanStr(upWa.error || upWa.status);
+          } else {
+            intakeGuardV12143.recordIntakeSuccessV12143('WA');
+          }
+        } catch (eWa) {
+          ev.crmError = cleanStr(eWa && eWa.message);
+          await intakeGuardV12143.recordIntakeDeadLetterV12143(poolWa, {
+            path: '/api/v1047/whatsapp/meta-franchise-10777', source: 'WhatsApp 10777', stage: 'WA_CRM_INGEST', error: eWa, mobile: ph10, payload: { investorName: ev.investorName, mobile10: ph10 }
+          });
+        }
       }
     }
     if (!isDryRun && processed.length) {
@@ -1866,18 +1921,23 @@ function mountSamyakV1047Routes(app, deps = {}) {
              VALUES ($1,$2,$3,$4,'FRANCHISE_LEAD','FRANCHISE','',$5,'Unassigned','','OPEN',1,NOW(),NOW())
              ON CONFLICT (thread_id) DO UPDATE SET
                contact_name = COALESCE(NULLIF(EXCLUDED.contact_name,''), samyak_v10777_chat_threads.contact_name),
+               matched_lead_id = CASE WHEN EXCLUDED.matched_lead_id LIKE 'WA10777-%' THEN samyak_v10777_chat_threads.matched_lead_id ELSE EXCLUDED.matched_lead_id END,
                unread_count = COALESCE(samyak_v10777_chat_threads.unread_count, 0) + 1,
                last_message_at = NOW(),
                updated_at = NOW()`,
-            [thId, ph10, cleanStr(ev.investorName || 'Franchise Investor'), cleanStr(ev.city || 'Franchise B2B'), crmSyncedLeadId || thId]
-          ).catch(() => {});
+            [thId, ph10, cleanStr(ev.investorName || 'Franchise Investor'), cleanStr(ev.city || 'Franchise B2B'), ev.crmLeadId || crmSyncedLeadId || thId]
+          ).catch((eTh) => intakeGuardV12143.recordIntakeDeadLetterV12143(pool1047, {
+            path: '/api/v1047/whatsapp/meta-franchise-10777', source: 'WhatsApp 10777', stage: 'WA_THREAD_INSERT', error: eTh, mobile: ph10, payload: { threadId: thId }
+          }));
           await pool1047.query(
             `INSERT INTO samyak_v10777_chat_messages
                (msg_id, thread_id, direction, sender, body, template_id, delivery_status, created_at_ist, attachment_json, reply_to_msg_id)
              VALUES ($1,$2,'INBOUND',$3,$4,$5,'RECEIVED',$6,'null'::jsonb,'')
              ON CONFLICT (msg_id) DO NOTHING`,
             [msgId, thId, cleanStr(ev.investorName || ph10), cleanStr(ev.inboundText || `Franchise Inquiry (${ev.city || 'India'})`), cleanStr(ev.autoReplyTemplate || ''), nowIst]
-          ).catch(() => {});
+          ).catch((eMsg) => intakeGuardV12143.recordIntakeDeadLetterV12143(pool1047, {
+            path: '/api/v1047/whatsapp/meta-franchise-10777', source: 'WhatsApp 10777', stage: 'WA_MESSAGE_INSERT', error: eMsg, mobile: ph10, payload: { threadId: thId, msgId }
+          }));
         }
       }
     }

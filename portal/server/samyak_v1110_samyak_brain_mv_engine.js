@@ -1272,9 +1272,10 @@ async function buildRolePulseV12118(pool, actor, deps = {}, privacyFlags = {}) {
       },
       {
         id: 'cmd_active_dues',
-        label: 'Active Students Dues',
-        value: xvDues12140 ? fmtInr(xvDues12140.activeStudents.amountRs) : fmtInr(openDuesRs),
-        sub: xvDues12140 ? `${Number(xvDues12140.activeStudents.students).toLocaleString('en-IN')} active students · All-Time Dues ${fmtInr(xvDues12140.allTime.amountRs)}` : `${antiBluffOpen} watchlist alert(s)`,
+        // v12.1.43: headline = Brand-Owned hubs; network (all centres) + all-time are labelled sub-metrics
+        label: xvDues12140 && xvDues12140.brandOwnedHubs ? `Active Students Dues · Brand-Owned (${xvDues12140.brandOwnedHubs.hubs})` : 'Active Students Dues',
+        value: xvDues12140 ? fmtInr((xvDues12140.brandOwnedHubs || xvDues12140.activeStudents).amountRs) : fmtInr(openDuesRs),
+        sub: xvDues12140 ? `${Number((xvDues12140.brandOwnedHubs || xvDues12140.activeStudents).students).toLocaleString('en-IN')} due students${xvDues12140.brandOwnedHubs ? ` · Network (all centres) ${fmtInr(xvDues12140.activeStudents.amountRs)}` : ''} · All-Time Dues ${fmtInr(xvDues12140.allTime.amountRs)}` : `${antiBluffOpen} watchlist alert(s)`,
         accent: '#E11D48'
       }
     ];

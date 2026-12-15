@@ -258,7 +258,7 @@
       </div>
 
       <div class="smyk1150-kpi-grid">
-        <div class="smyk1150-kpi"><div class="smyk1150-kpi-lbl">Net Collected Revenue (27 Hubs)</div><div class="smyk1150-kpi-val" style="color:#6D5DFB;">${fmtInr(t.total_net_collected_revenue)}</div></div>
+        <div class="smyk1150-kpi"><div class="smyk1150-kpi-lbl">Net Collected Revenue (33 Hubs)</div><div class="smyk1150-kpi-val" style="color:#6D5DFB;">${fmtInr(t.total_net_collected_revenue)}</div></div>
         <div class="smyk1150-kpi"><div class="smyk1150-kpi-lbl">Direct Branch Expenses</div><div class="smyk1150-kpi-val">${fmtInr(t.total_direct_branch_expense)}</div></div>
         <div class="smyk1150-kpi"><div class="smyk1150-kpi-lbl">Absolute Branch Profit</div><div class="smyk1150-kpi-val" style="color:${t.total_absolute_branch_profit >= 0 ? '#10B981' : '#DC2626'};">${t.total_absolute_branch_profit >= 0 ? '+' : ''}${fmtInr(t.total_absolute_branch_profit)}</div></div>
         <div class="smyk1150-kpi"><div class="smyk1150-kpi-lbl">HQ Common Cost Pool</div><div class="smyk1150-kpi-val" style="color:#D97706;">${fmtInr(t.total_allocated_common_cost)}</div></div>

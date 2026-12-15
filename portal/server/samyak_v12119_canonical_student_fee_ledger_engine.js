@@ -25,6 +25,7 @@
 
 const crypto = require('crypto');
 const revenueParityV12141 = require('./samyak_v12141_revenue_parity_engine');
+const dueDedupV12143 = require('./samyak_v12143_due_payment_dedup_guard'); // v12.1.43 idempotent DUE credit
 
 function cleanStr(v) { return String(v == null ? '' : v).trim(); }
 function cleanLow(v) { return cleanStr(v).toLowerCase(); }
@@ -503,6 +504,7 @@ async function reconcileAndWriteThroughStudentFeeV12119(pool, opts = {}) {
     let nextDiscount = cur ? Math.round(safeNum(cur.discount_amt)) : 0;
     let nextPaid = prevPaid;
     let deltaPaid = 0;
+    let duplicateOfV12143 = '';
 
     if (actionType === 'NEW_ADMISSION') {
       const reqTot = Math.max(0, Math.round(safeNum(opts.newTotalFeeRs ?? opts.totalFeeRs)));
@@ -562,7 +564,32 @@ async function reconcileAndWriteThroughStudentFeeV12119(pool, opts = {}) {
         );
       }
     } else if (actionType === 'DUE_FEE') {
-      const addPaid = Math.max(0, Math.round(safeNum(opts.deltaPaidRs ?? opts.amountRs)));
+      let addPaid = Math.max(0, Math.round(safeNum(opts.deltaPaidRs ?? opts.amountRs)));
+      // v12.1.43: idempotent DUE credit — if this exact payment is already VERIFIED under another receipt_no
+      // (Fees Sheet row / earlier form copy) AND total_paid already covers every verified receipt, it was
+      // credited before: do not add it again; the new receipt copy is quarantined below.
+      if (addPaid > 0 && receiptRef && cur) {
+        const dupV12143 = await dueDedupV12143.findEquivalentVerifiedReceiptV12143(client, {
+          enrollmentId: canonicalEid, receiptType: 'DUE', amountRs: addPaid, ymd: nowIstYmd, receiptNo: receiptRef,
+          utr: (opts.recordReceipt && opts.recordReceipt.utrNo) || '', payload: opts.recordReceipt || {}, inTx: useClient
+        });
+        if (dupV12143) {
+          let receiptsSumV12143 = null;
+          try {
+            if (useClient) await client.query('SAVEPOINT v12143_rsum');
+            const rs = await client.query(`SELECT receipts_sum_dedup FROM v_canonical_student_fee_ledger WHERE enrollment_id = $1 LIMIT 1`, [canonicalEid]);
+            if (useClient) await client.query('RELEASE SAVEPOINT v12143_rsum');
+            receiptsSumV12143 = rs.rows && rs.rows[0] ? Math.round(safeNum(rs.rows[0].receipts_sum_dedup)) : null;
+          } catch (_eRs) {
+            if (useClient) await client.query('ROLLBACK TO SAVEPOINT v12143_rsum').catch(() => {});
+          }
+          duplicateOfV12143 = cleanStr(dupV12143.receipt_no);
+          if (receiptsSumV12143 != null && prevPaid >= receiptsSumV12143) {
+            dueDedupV12143.recordDedupV12143('creditSkipped', { surface: `V12119:${sourceSurface}`, receiptNo: receiptRef, duplicateOf: duplicateOfV12143, enrollmentId: canonicalEid, amountRs: addPaid, prevPaid, receiptsSum: receiptsSumV12143 });
+            addPaid = 0;
+          }
+        }
+      }
       deltaPaid = addPaid;
       nextPaid = prevPaid + addPaid;
       if (cur) {
@@ -608,6 +635,8 @@ async function reconcileAndWriteThroughStudentFeeV12119(pool, opts = {}) {
       const rMode = revenueParityV12141.normPaymentModeEnumV12141(rr.paymentMode || rr.mode || 'CASH');
       const rRawMode = cleanStr(rr.paymentMode || rr.mode || '');
       const rAmt = Math.round(safeNum(rr.amountRs));
+      const isDupV12143 = Boolean(duplicateOfV12143);
+      if (isDupV12143) dueDedupV12143.recordDedupV12143('quarantined', { surface: `V12119:${sourceSurface}`, receiptNo: receiptRef, duplicateOf: duplicateOfV12143, enrollmentId: canonicalEid, amountRs: rAmt });
       const rHash = crypto.createHash('sha1').update(`${receiptRef}:${normId}:${rAmt}`).digest('hex');
       const rId = `${rHash.slice(0, 8)}-${rHash.slice(8, 12)}-4${rHash.slice(13, 16)}-8${rHash.slice(17, 20)}-${rHash.slice(20, 32)}`;
       // SAVEPOINT: a receipt failure can never roll back total_paid / balance / audit / outbox below.
@@ -634,8 +663,8 @@ async function reconcileAndWriteThroughStudentFeeV12119(pool, opts = {}) {
           nowIstYmd,
           targetBranch,
           targetStudentName,
-          Boolean(rr.settled),
-          JSON.stringify({
+          isDupV12143 ? false : Boolean(rr.settled),
+          JSON.stringify(Object.assign({
             formId: receiptRef,
             submittedDate: nowIstYmd,
             sourceSurface,
@@ -643,9 +672,9 @@ async function reconcileAndWriteThroughStudentFeeV12119(pool, opts = {}) {
             rawPaymentMode: rRawMode,
             enrolmentId: canonicalEid,
             amountRs: rAmt
-          }),
+          }, isDupV12143 ? dueDedupV12143.quarantinePayloadV12143({}, duplicateOfV12143, `V12119:${sourceSurface}`) : {})),
           nowIstYmd,
-          revenueParityV12141.auditStatusForV12141(Boolean(rr.settled))
+          isDupV12143 ? 'REJECTED' : revenueParityV12141.auditStatusForV12141(Boolean(rr.settled))
         ]
       ).then(async (insRes) => {
         if (useClient) await client.query('RELEASE SAVEPOINT v12141_receipt');
@@ -784,7 +813,8 @@ async function reconcileAndWriteThroughStudentFeeV12119(pool, opts = {}) {
       prevTotalFeeRs: prevTotal,
       prevFeesPaidRs: prevPaid,
       prevBalanceDueRs: prevDue,
-      deltaPaidRs: deltaPaid
+      deltaPaidRs: deltaPaid,
+      duplicateOfV12143: duplicateOfV12143 || undefined
     };
 
     // 6. Bump write epoch & sync RAM truth cache immediately
