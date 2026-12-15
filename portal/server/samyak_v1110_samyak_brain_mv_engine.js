@@ -1225,6 +1225,13 @@ async function buildRolePulseV12118(pool, actor, deps = {}, privacyFlags = {}) {
     let openDuesRs = 0;
     let antiBluffOpen = 0;
     let hotLeadsCnt = 0;
+    let xvCash12140 = null;
+    let xvDues12140 = null;
+    try {
+      const xv12140 = await require('./samyak_v12140_cross_view_ssot_engine').getCrossViewSsotV12140(pool);
+      xvCash12140 = (xv12140 && xv12140.cashDues && xv12140.cashDues.cash) || null;
+      xvDues12140 = (xv12140 && xv12140.cashDues && xv12140.cashDues.dues) || null;
+    } catch (_eXv) {}
 
     if (pool && typeof pool.query === 'function') {
       try {
@@ -1256,18 +1263,19 @@ async function buildRolePulseV12118(pool, actor, deps = {}, privacyFlags = {}) {
         accent: '#6D5DFB'
       },
       {
+        // v12.1.40: Custodian Cash = Cash SSOT (identical to Network Cash, ₹0.00 variance) — stale v37 Hisab card retired
         id: 'cmd_dues_cash',
-        label: 'Custodian Cash & Active Dues',
-        value: fmtInr(cashInHandRs),
-        sub: openDuesRs > 0 ? `Active Installments Tracked · Closed-Loop Hisab` : 'Closed-Loop Hisab Verified',
+        label: 'Custodian Cash in Hand (SSOT)',
+        value: xvCash12140 && xvCash12140.exactRs !== null ? xvCash12140.display : fmtInr(cashInHandRs),
+        sub: xvCash12140 && xvCash12140.exactRs !== null ? `Exact ₹${Number(xvCash12140.exactRs).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} · = Network Cash · ₹0.00 variance` : 'Cash SSOT warming up',
         accent: '#D97706'
       },
       {
-        id: 'cmd_watchlist',
-        label: 'Watchlist & Anti-Bluff Alerts',
-        value: String(antiBluffOpen),
-        sub: `${hotLeadsCnt} hot leads active across pipeline`,
-        accent: antiBluffOpen > 0 ? '#E11D48' : '#10B981'
+        id: 'cmd_active_dues',
+        label: 'Active Students Dues',
+        value: xvDues12140 ? fmtInr(xvDues12140.activeStudents.amountRs) : fmtInr(openDuesRs),
+        sub: xvDues12140 ? `${Number(xvDues12140.activeStudents.students).toLocaleString('en-IN')} active students · All-Time Dues ${fmtInr(xvDues12140.allTime.amountRs)}` : `${antiBluffOpen} watchlist alert(s)`,
+        accent: '#E11D48'
       }
     ];
     actions = [
@@ -1326,10 +1334,15 @@ async function buildRolePulseV12118(pool, actor, deps = {}, privacyFlags = {}) {
         unsettledRs = Number((unsQ.rows && unsQ.rows[0] && unsQ.rows[0].amt) || 0);
       } catch (_e) {}
     }
+    let accCash12140 = null;
+    try {
+      const xvA = await require('./samyak_v12140_cross_view_ssot_engine').getCrossViewSsotV12140(pool);
+      accCash12140 = (xvA && xvA.cashDues && xvA.cashDues.cash && xvA.cashDues.cash.exactRs !== null) ? xvA.cashDues.cash : null;
+    } catch (_eXvA) {}
     numbers = [
       { id: 'acc_mtd', label: 'MTD Reconciled Receipts', value: fmtInr(mtdRecd), sub: 'Canonical Form Submission Date', accent: '#6D5DFB' },
       { id: 'acc_uns', label: 'Unsettled Receipts Queue', value: String(unsettledCnt), sub: `${fmtInr(unsettledRs)} awaiting settlement`, accent: '#D97706' },
-      { id: 'acc_hisab', label: 'Custodian Cash-in-Hand', value: fmtInr(hisabNet), sub: 'Closed-loop Hisab ledger', accent: '#10B981' }
+      { id: 'acc_hisab', label: 'Custodian Cash in Hand (SSOT)', value: accCash12140 ? accCash12140.display : fmtInr(hisabNet), sub: accCash12140 ? '= Network Cash · ₹0.00 variance' : 'Closed-loop Hisab ledger', accent: '#10B981' }
     ];
     actions = [
       { id: 'act_acc_settle', label: '💵 Cash Settlement Desk', detail: 'Verify & clear unsettled receipts', tab: 'STUDENTS', subTab: 'CASH_HISAB' },

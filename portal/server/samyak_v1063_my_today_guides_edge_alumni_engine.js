@@ -412,8 +412,11 @@ function mountV1063MyTodayGuidesEdgeAlumniRoutes(app, deps = {}) {
         { label: '➕ Add Franchise Lead', action: 'OPEN_FRAN_QUICK_ADD' }
       ];
     } else if (persona === 'ACCOUNTS') {
-      const pendingApprovals = (samyakV1047Engine && samyakV1047Engine.STATE_V1047 && Array.isArray(samyakV1047Engine.STATE_V1047.pendingAuditEntries))
-        ? samyakV1047Engine.STATE_V1047.pendingAuditEntries.length
+      // v12.1.40: single canonical PG approvals source (zero RAM / zero static seed rows)
+      let ssot1063Acc = null;
+      try { ssot1063Acc = await require('./samyak_v12140_cross_view_ssot_engine').getCrossViewSsotV12140(typeof getPool === 'function' ? getPool() : null); } catch (_e) {}
+      const pendingApprovals = (ssot1063Acc && ssot1063Acc.approvals && Number.isFinite(ssot1063Acc.approvals.cmdApprovalsPending))
+        ? ssot1063Acc.approvals.cmdApprovalsPending
         : 0;
       const metaMap = (samyakV1046Sync && samyakV1046Sync.STATE_V1046 && samyakV1046Sync.STATE_V1046.hisab34BranchesMeta) || new Map();
       let branchesNeedingSettle = 0;
@@ -425,7 +428,7 @@ function mountV1063MyTodayGuidesEdgeAlumniRoutes(app, deps = {}) {
         : { branchMismatchCount: 0 };
       const driftCount = Number(autoRec.branchMismatchCount || 0);
       cards = [
-        { id: 'ACC_PENDING_APPROVALS', step: 1, title: 'Pending Expense / Cash Approvals', count: pendingApprovals, accent: '#d97706', subtitle: 'Click Custodian Cards to Approve/Reject', jumpTab: 'ACCOUNTS', jumpSubTab: '' },
+        { id: 'ACC_PENDING_APPROVALS', step: 1, title: 'CMD Approvals Pending', count: pendingApprovals, accent: '#d97706', subtitle: 'Hisab · Corrections · Logged · Financial (PG)', jumpTab: 'ACCOUNTS', jumpSubTab: '' },
         { id: 'ACC_BRANCHES_SETTLE', step: 2, title: 'Branches Needing Settlement', count: branchesNeedingSettle, accent: '#2563eb', subtitle: 'Open Cash-in-Hand Checkpoints', jumpTab: 'BRANCH_CASH', jumpSubTab: '' },
         { id: 'ACC_SHEET_PG_DRIFT', step: 3, title: 'Sheet↔PG Drift Alerts (Target: 0)', count: driftCount, accent: driftCount === 0 ? '#059669' : '#dc2626', subtitle: driftCount === 0 ? '100% Parity Verified (34/34)' : 'Needs Instant Sync', jumpTab: 'ACCOUNTS', jumpSubTab: '' }
       ];
@@ -433,17 +436,23 @@ function mountV1063MyTodayGuidesEdgeAlumniRoutes(app, deps = {}) {
         { label: '🧾 Log Expense / Settlement', action: 'OPEN_HO_EXPENSE_MODAL' }
       ];
     } else if (persona === 'CMD') {
-      const custTot = Number((samyakV1046Sync && samyakV1046Sync.STATE_V1046 && samyakV1046Sync.STATE_V1046.custodianTotalRs) || 318539.5);
+      // v12.1.40: Network Cash + Pending Approvals read the single canonical PG SSOT (same numbers as Role Pulse & Bento)
+      let ssot1063 = null;
+      try { ssot1063 = await require('./samyak_v12140_cross_view_ssot_engine').getCrossViewSsotV12140(typeof getPool === 'function' ? getPool() : null); } catch (_e) {}
+      const cashSsot1063 = ssot1063 && ssot1063.cashDues && ssot1063.cashDues.cash;
+      const custTot = (cashSsot1063 && Number.isFinite(Number(cashSsot1063.exactRs)) && cashSsot1063.exactRs !== null)
+        ? Number(cashSsot1063.exactRs)
+        : Number((samyakV1046Sync && samyakV1046Sync.STATE_V1046 && samyakV1046Sync.STATE_V1046.custodianTotalRs) || 0);
       const openSecAlerts = (samyakV1062Security && samyakV1062Security.STATE_V1062 && Array.isArray(samyakV1062Security.STATE_V1062.cmdSecurityAlerts))
         ? samyakV1062Security.STATE_V1062.cmdSecurityAlerts.filter(a => a && a.status === 'OPEN').length
         : 0;
-      const pendAudit = (samyakV1047Engine && samyakV1047Engine.STATE_V1047 && Array.isArray(samyakV1047Engine.STATE_V1047.pendingAuditEntries))
-        ? samyakV1047Engine.STATE_V1047.pendingAuditEntries.length
-        : 0;
+      const appr1063 = (ssot1063 && ssot1063.approvals) || null;
+      const pendAudit = (appr1063 && Number.isFinite(appr1063.cmdApprovalsPending)) ? appr1063.cmdApprovalsPending : 0;
+      const apprBd = (appr1063 && appr1063.breakdown) || {};
       cards = [
-        { id: 'CMD_NETWORK_CASH', step: 1, title: 'Network Cash & Championship Pulse', count: custTot, displayValue: '₹' + Math.round(custTot).toLocaleString('en-IN'), accent: '#059669', subtitle: '10 Custodians + 34 Branches (₹0 Drift)', jumpTab: 'BRANCH_CASH', jumpSubTab: '' },
+        { id: 'CMD_NETWORK_CASH', step: 1, title: 'Network Cash (Custodian SSOT)', count: custTot, displayValue: '₹' + Math.round(custTot).toLocaleString('en-IN'), accent: '#059669', subtitle: (cashSsot1063 && cashSsot1063.source && cashSsot1063.exactRs !== null) ? '9 Custodians · = Custodian Cash · ₹0.00 variance' : 'Cash SSOT warming up', jumpTab: 'BRANCH_CASH', jumpSubTab: '' },
         { id: 'CMD_SECURITY_ALERTS', step: 2, title: 'Security / Canary / Anomaly Alerts', count: openSecAlerts, accent: openSecAlerts > 0 ? '#dc2626' : '#059669', subtitle: openSecAlerts > 0 ? 'Review Immediately' : 'Fortress Shield All Clear', jumpTab: 'TASKS', jumpSubTab: '' },
-        { id: 'CMD_PENDING_APPROVALS', step: 3, title: 'Pending Approvals', count: pendAudit, accent: '#2563eb', subtitle: 'Accounts, HR & Governance Queue', jumpTab: 'TASKS', jumpSubTab: '' }
+        { id: 'CMD_PENDING_APPROVALS', step: 3, title: 'CMD Approvals Pending', count: pendAudit, accent: '#2563eb', subtitle: `Hisab ${Number(apprBd.hisab || 0)} · Corrections ${Number(apprBd.studentCorrections || 0)} · Logged ${Number(apprBd.loggedCorrections || 0)} · Financial ${Number(apprBd.financial || 0)}`, jumpTab: 'ACCOUNTS', jumpSubTab: 'CMD_MODIFICATION_APPROVALS' }
       ];
       quickActions = [
         { label: '💬 10777 Chat', action: 'OPEN_10777_CHAT' },

@@ -2725,19 +2725,27 @@ function renderMineActionBannerV733() {
         </div>` : `
         <div class="bento700-card" style="border-top-color:#7c3aed;" onclick="window.navV700('STUDENTS', 'DEFAULTERS')">
           <div style="display:flex;justify-content:space-between;font-size:11.5px;font-weight:800;color:#475569;">
-            <span>⏳ LIVE OPEN DUES &amp; UNSETTLED FORMS</span><span style="color:#6d28d9;">LIVE SQL</span>
+            <span>⏳ ACTIVE STUDENTS DUES</span><span style="color:#6d28d9;">LIVE SQL</span>
           </div>
           <div style="font-size:24px;font-weight:900;color:#5b21b6;margin:8px 0 4px;">${inrCompact(subDash.openDueTotalRs != null ? subDash.openDueTotalRs : (hb.activeOpenDueTotalRs || 0))}</div>
-          <div style="font-size:12px;color:#475569;font-weight:600;">${Number(subDash.openDueStudentsCount || hb.activeOpenDueStudents || 0).toLocaleString('en-IN')} Open Due Students · ${Number(subDash.unsettledFormsCount || hb.unsettledFormsCount || 0)} Unsettled Forms</div>
+          <div style="font-size:12px;color:#475569;font-weight:600;">${Number(subDash.openDueStudentsCount || hb.activeOpenDueStudents || 0).toLocaleString('en-IN')} Active Due Students${subDash.allTimeOpenDueTotalRs != null ? ` · All-Time Dues ${inrCompact(subDash.allTimeOpenDueTotalRs)}` : ''} · ${Number(subDash.unsettledFormsCount || hb.unsettledFormsCount || 0)} Unsettled Forms</div>
         </div>`}
 
         <div class="bento700-card" style="border-top-color:#d97706;" onclick="window.navV700('ACCOUNTS', 'CMD_MODIFICATION_APPROVALS')">
           <div style="display:flex;justify-content:space-between;font-size:11.5px;font-weight:800;color:#475569;">
-            <span>⚡ ${viewer.isEffectiveCmd ? 'NETWORK PENDING APPROVALS' : 'APPROVALS & ONBOARDING'}</span><span style="color:#d97706;">FULL ACTION</span>
+            <span>⚡ ${viewer.isEffectiveCmd ? 'CMD APPROVALS PENDING' : 'APPROVALS & ONBOARDING'}</span><span style="color:#d97706;">PG SSOT</span>
           </div>
-          <div style="font-size:24px;font-weight:900;margin:8px 0 4px;">${Number(subDash.pendingModificationsCount != null ? subDash.pendingModificationsCount : (hb.pendingCmdApprovals || 0))} Network Pending Approvals</div>
-          <div style="font-size:12px;color:#475569;font-weight:600;">${viewer.isEffectiveCmd ? 'Fee/Hisab Edits · <4★ Google Reviews Queue →' : 'Approve Edits · Corrections · Onboarding →'}</div>
+          <div style="font-size:24px;font-weight:900;margin:8px 0 4px;" data-v12140-approvals="1">${Number(subDash.pendingModificationsCount != null ? subDash.pendingModificationsCount : (hb.pendingCmdApprovals || 0))} Pending Approvals</div>
+          <div style="font-size:12px;color:#475569;font-weight:600;">${(() => { const bd = (hb.approvalsSsotV12140 && hb.approvalsSsotV12140.breakdown) || null; return bd ? `Hisab ${bd.hisab} · Corrections ${bd.studentCorrections} · Logged ${bd.loggedCorrections} · Financial ${bd.financial} →` : 'Approve Edits · Corrections · Onboarding →'; })()}</div>
         </div>
+        ${hb.receiptAuditV12140 ? `
+        <div class="bento700-card" style="border-top-color:#0891b2;" data-v12140-receipt-audit="1" onclick="window.navV700('ACCOUNTS', '')">
+          <div style="display:flex;justify-content:space-between;font-size:11.5px;font-weight:800;color:#475569;">
+            <span>🧾 RECEIPTS AWAITING AUDIT</span><span style="color:#0891b2;">SEPARATE QUEUE</span>
+          </div>
+          <div style="font-size:24px;font-weight:900;margin:8px 0 4px;">${Number(hb.receiptAuditV12140.count || 0).toLocaleString('en-IN')} Receipts</div>
+          <div style="font-size:12px;color:#475569;font-weight:600;">${inrCompact(hb.receiptAuditV12140.amountRs || 0)} pending audit · not counted in Approvals →</div>
+        </div>` : ''}
       </div>
 
       <div id="smyk770HomeControlPlaneHost"></div>
@@ -2842,7 +2850,7 @@ function renderMineActionBannerV733() {
         <section class="sales700-franchise">
           <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px;">
             <div>
-              <span style="display:inline-block;padding:3px 10px;border-radius:999px;background:#047857;color:#fff;font-size:11px;font-weight:800;letter-spacing:0.04em;">🤝 FRANCHISE &amp; JV NETWORK (${fr.networkCount || fr.activeCount || 0} CENTERS)</span>
+              <span style="display:inline-block;padding:3px 10px;border-radius:999px;background:#047857;color:#fff;font-size:11px;font-weight:800;letter-spacing:0.04em;">🤝 ${(() => { const cs = fr.centersSsotV12140 || hb.centersSsotV12140 || null; return cs ? `NETWORK: ${cs.liveCenters} LIVE CENTERS (${cs.brandOwnedHubs} BO + ${cs.pills.ACTIVE} ACTIVE PARTNERS) · ${cs.partnersTotal} PARTNERS ${cs.pills.ACTIVE}/${cs.pills.HOLD}/${cs.pills.CLOSED}` : `FRANCHISE &amp; JV NETWORK (${fr.networkCount || fr.activeCount || 0} CENTERS)`; })()}</span>
               <div style="font-size:30px;font-weight:900;color:#064e3b;margin-top:6px;">${inr(fr.collectedRs)}</div>
               <div style="font-size:12.5px;color:#475569;font-weight:700;">${fr.admCount} Admissions · ${fr.dueCount} Dues · ${fr.activeCount} Active This Window</div>
             </div>
@@ -3344,15 +3352,16 @@ function renderMineActionBannerV733() {
             <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;">
               <h2 style="margin:0;font-size:17.5px;font-weight:900;">${sub === 'DEFAULTERS' ? '🚨 Defaulters & Due Desk' : '🎓 Student 360° Directory'}</h2>
               <span style="font-size:12.5px;color:#475569;">
-                <strong>${(data.totalMatched || 0).toLocaleString('en-IN')}</strong> ${activeCohort === 'ALL_46K' ? 'archived + active records' : 'active students'}${showMoneySummary ? ` · Net Agreed: <strong>${inr(data.totalNetFeeMatchedRs || ((data.totalPaidMatchedRs || 0) + (data.totalDueMatchedRs || 0)))}</strong> = Submitted/Paid <strong style="color:#059669;">${inr(data.totalPaidMatchedRs || 0)}</strong> + Pending Due <strong style="color:#d97706;">${inr(data.totalDueMatchedRs || 0)}</strong> <span style="color:#059669;font-weight:800;">✓ 100% Reconciled</span>` : ''}
+                <strong>${(data.totalMatched || 0).toLocaleString('en-IN')}</strong> ${activeCohort === 'ALL_46K' ? 'archived + active records' : 'active students'}${(f.branch && f.branch !== 'ALL') ? ` <span style="padding:1px 7px;border-radius:999px;background:#eef2ff;color:#3730a3;font-weight:800;font-size:11px;" title="Branch filter applied — clear it to see the full pill count">${f.branch === 'BRAND_OWNED_27' ? 'Brand-Owned filter' : esc(f.branch)}</span>` : ''}${showMoneySummary ? ` · Net Agreed: <strong>${inr(data.totalNetFeeMatchedRs || ((data.totalPaidMatchedRs || 0) + (data.totalDueMatchedRs || 0)))}</strong> = Submitted/Paid <strong style="color:#059669;">${inr(data.totalPaidMatchedRs || 0)}</strong> + Pending Due <strong style="color:#d97706;">${inr(data.totalDueMatchedRs || 0)}</strong> <span style="color:#059669;font-weight:800;">✓ 100% Reconciled</span>` : ''}
               </span>
             </div>
             <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
               <button type="button" class="btn700 btn700-soft" style="padding:6px 10px;font-size:11.5px;font-weight:800;border-color:#93c5fd;color:#1d4ed8;" onclick="window.openWorkingLogsModalV852 && window.openWorkingLogsModalV852('','ALL')" title="View All Counselor, Due & Audit Team Working Comments and Exact IST Timestamps">📜 Working Logs &amp; Timestamps</button>
               <div class="smyk700-iwe-pill" style="padding:2px;" title="Switch Active Enrolled Cohort vs Lifetime Alumni Archive">
-                <button type="button" class="smyk700-iwe-btn ${activeCohort !== 'ALL_46K' ? 'active' : ''}" style="padding:4px 9px;font-size:11.5px;" onclick="window.setStudentCohortV751('ACTIVE_7180')">🟢 Active (${(data.activeCohortTotal || 7180).toLocaleString('en-IN')})</button>
-                <button type="button" class="smyk700-iwe-btn ${activeCohort === 'ALL_46K' ? 'active' : ''}" style="padding:4px 9px;font-size:11.5px;" onclick="window.setStudentCohortV751('ALL_46K')">🏛️ All-Time (46,538)</button>
+                <button type="button" class="smyk700-iwe-btn ${activeCohort !== 'ALL_46K' ? 'active' : ''}" style="padding:4px 9px;font-size:11.5px;" onclick="window.setStudentCohortV751('ACTIVE_7180')" data-v12140-pill="ACTIVE">🟢 Active (${Number((data.pillsV12140 && data.pillsV12140.activeCohort) || data.activeCohortTotal || 0).toLocaleString('en-IN')})</button>
+                <button type="button" class="smyk700-iwe-btn ${activeCohort === 'ALL_46K' ? 'active' : ''}" style="padding:4px 9px;font-size:11.5px;" onclick="window.setStudentCohortV751('ALL_46K')" data-v12140-pill="ALL">🏛️ All-Time (${Number((data.pillsV12140 && data.pillsV12140.allRecords) || data.totalIndexedUniverse || 0).toLocaleString('en-IN')})</button>
               </div>
+              ${data.pillsV12140 ? `<span data-v12140-student-pills="1" style="font-size:11px;color:#475569;font-weight:700;" title="v12.1.40 exact PostgreSQL COUNT(*) — Active = v_samyak_active_cohort_v12140; All-Time = admissions">Live ${Number(data.pillsV12140.live).toLocaleString('en-IN')} · FY-2026 ${Number(data.pillsV12140.fy2026).toLocaleString('en-IN')} · Active BO ${Number(data.pillsV12140.activeBrandOwned).toLocaleString('en-IN')} · Active Partner ${Number(data.pillsV12140.activePartner).toLocaleString('en-IN')}</span>` : ''}
               <div class="smyk700-iwe-pill" style="padding:2px;">
                 <button type="button" class="smyk700-iwe-btn ${STATE.studentViewMode === 'ROWS' ? 'active' : ''}" style="padding:4px 9px;font-size:11.5px;" onclick="window.setStudentViewModeV700('ROWS')">📋 Rows</button>
                 <button type="button" class="smyk700-iwe-btn ${STATE.studentViewMode === 'TILES' ? 'active' : ''}" style="padding:4px 9px;font-size:11.5px;" onclick="window.setStudentViewModeV700('TILES')">🎴 Tiles</button>
@@ -3427,7 +3436,7 @@ function renderMineActionBannerV733() {
           const pCur = Number(data.page || 1);
           const pSize = Number(data.pageSize || stuPs920 || 50);
           const pTot = Number(data.totalMatched || 0);
-          const pAllDb = Number(data.allTimeCount || data.totalAllTimeDb || 46538);
+          const pAllDb = Number((data.pillsV12140 && data.pillsV12140.allRecords) || data.totalIndexedUniverse || 0); // v12.1.40 exact PG COUNT(*)
           const pPages = Math.max(1, Number(data.totalPages || Math.ceil(pTot / pSize)));
           const sFrom = pTot === 0 ? 0 : ((pCur - 1) * pSize + 1);
           const sTo = Math.min(pTot, pCur * pSize);
@@ -3557,7 +3566,7 @@ function renderMineActionBannerV733() {
             <button class="btn700 btn700-soft" ${data.page <= 1 ? 'disabled' : ''} onclick="window.pageStudentsV700(1)">⏮ First</button>
             <button class="btn700 btn700-soft" ${data.page <= 1 ? 'disabled' : ''} onclick="window.pageStudentsV700(${data.page - 1})">← Previous</button>
           </div>
-          <span style="font-size:12.5px;font-weight:800;">Showing ${((Number(data.totalMatched || 0) === 0) ? 0 : ((Number(data.page || 1) - 1) * Number(data.pageSize || stuPs920 || 50) + 1)).toLocaleString('en-IN')}–${Math.min(Number(data.totalMatched || 0), Number(data.page || 1) * Number(data.pageSize || stuPs920 || 50)).toLocaleString('en-IN')} of ${(data.totalMatched || 0).toLocaleString('en-IN')} · All-Time DB: ${(Number(data.allTimeCount || data.totalAllTimeDb || 46536)).toLocaleString('en-IN')} · Page ${data.page} of ${data.totalPages}</span>
+          <span style="font-size:12.5px;font-weight:800;">Showing ${((Number(data.totalMatched || 0) === 0) ? 0 : ((Number(data.page || 1) - 1) * Number(data.pageSize || stuPs920 || 50) + 1)).toLocaleString('en-IN')}–${Math.min(Number(data.totalMatched || 0), Number(data.page || 1) * Number(data.pageSize || stuPs920 || 50)).toLocaleString('en-IN')} of ${(data.totalMatched || 0).toLocaleString('en-IN')} · All-Time DB: ${(Number((data.pillsV12140 && data.pillsV12140.allRecords) || data.totalIndexedUniverse || 0)).toLocaleString('en-IN')} · Page ${data.page} of ${data.totalPages}</span>
           <div style="display:flex;gap:6px;">
             <button class="btn700 btn700-soft" ${data.page >= data.totalPages ? 'disabled' : ''} onclick="window.pageStudentsV700(${data.page + 1})">Next →</button>
             <button class="btn700 btn700-soft" ${data.page >= data.totalPages ? 'disabled' : ''} onclick="window.pageStudentsV700(${data.totalPages})">Last ⏭</button>
@@ -7879,7 +7888,7 @@ async function renderInfraStage(stage) {
     }
     if (lm690) STATE._cachedLm690Meta = lm690;
 
-    const kp = (lm690 && lm690.kpis) || { activeQueueTotal: 3363, hotCallNowUnder15m: 1622, followUpsScheduled: 615, coldRevivalPool: 1126, merittoTotalMined: 132481, merittoVerifiedConversions: 18548 };
+    const kp = (lm690 && lm690.kpis) || { activeQueueTotal: 3363, hotCallNowUnder15m: 1622, followUpsScheduled: 615, coldRevivalPool: 1126, merittoTotalMined: 0, merittoVerifiedConversions: 0 }; // v12.1.40: zero static KPI literals
     const mult = (lm690 && lm690.merittoMultipliers) || { counselledLiftX: 6.7, feeConveyedLiftX: 4.4, firstCallSweetSpotPct: 38.5 };
 
     const pageRows = (ld70 && Array.isArray(ld70.items)) ? ld70.items : [];
@@ -8043,8 +8052,9 @@ async function renderInfraStage(stage) {
                 ['VISITED', `🏫 Visited / Counselled (${(qCounts.VISITED || 0).toLocaleString('en-IN')})`],
                 ['FOLLOWUP', `📅 2+ Follow-Ups (${(qCounts.FOLLOWUP || 0).toLocaleString('en-IN')})`],
                 ['COLD', `♻️ Cold / Revival (${(qCounts.COLD || 0).toLocaleString('en-IN')})`],
-                ['CONVERTED', `✅ Converted (${(qCounts.CONVERTED || 0).toLocaleString('en-IN')})`]
-              ].map(([qk, ql]) => `<button type="button" class="preset700-pill ${lf.queue === qk ? 'active' : ''}" onclick="window.setLeadsFilterV833('queue','${qk}')">${ql}</button>`).join('')}
+                ['CONVERTED', `✅ Converted Leads (${(qCounts.CONVERTED || 0).toLocaleString('en-IN')})`],
+                ['ADMISSIONS_2026', `🎓 2026 Admissions (${(qCounts.ADMISSIONS_2026 || 0).toLocaleString('en-IN')}${qCounts.ADMISSIONS_2026_NETWORK != null && qCounts.ADMISSIONS_2026_NETWORK !== qCounts.ADMISSIONS_2026 ? ' in view · ' + Number(qCounts.ADMISSIONS_2026_NETWORK).toLocaleString('en-IN') + ' network' : ''})`]
+              ].concat(Number(qCounts.QUARANTINE_NON_MERITTO || 0) > 0 ? [['QUARANTINE_NON_MERITTO', `⚠️ Non-Meritto Quarantine (${Number(qCounts.QUARANTINE_NON_MERITTO).toLocaleString('en-IN')})`]] : []).map(([qk, ql]) => `<button type="button" class="preset700-pill ${lf.queue === qk ? 'active' : ''}" onclick="window.setLeadsFilterV833('queue','${qk}')">${ql}</button>`).join('')}
             </div>
             <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
               <div class="smyk700-iwe-pill" style="padding:2px;">
@@ -18199,7 +18209,7 @@ async function renderInfraStage(stage) {
       footer.style.cssText = 'margin:24px auto 72px;max-width:1360px;padding:12px 16px;border-radius:14px;background:var(--bg-card,#f8fafc);border:1px solid var(--border-subtle,#e2e8f0);font-family:system-ui,-apple-system,sans-serif;font-size:12px;color:var(--text-secondary,#475569);';
       document.body.appendChild(footer);
     }
-    var collapsed = window.__SMYK_SITEMAP_COLLAPSED_V12128 === true;
+    var collapsed = (typeof window.__SMYK_SITEMAP_COLLAPSED_V12128 === 'boolean') ? window.__SMYK_SITEMAP_COLLAPSED_V12128 : (function(){ try { return localStorage.getItem('smyk_sitemap_collapsed_v12128') !== '0'; } catch(_e){ return true; } })(); // v12.1.40: collapsed by default
     footer.innerHTML =
       '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">' +
         '<div style="font-weight:900;color:var(--text-primary,#0f172a);">🗺️ Samyak One Portal Sitemap — Quick Jump to All Role-Accessible Modules</div>' +
@@ -18218,7 +18228,7 @@ async function renderInfraStage(stage) {
       ));
     var tBtn = footer.querySelector('#smyk12128SitemapToggleBtn');
     if (tBtn) tBtn.onclick = function () {
-      window.__SMYK_SITEMAP_COLLAPSED_V12128 = !window.__SMYK_SITEMAP_COLLAPSED_V12128;
+      window.__SMYK_SITEMAP_COLLAPSED_V12128 = !collapsed; try { localStorage.setItem('smyk_sitemap_collapsed_v12128', collapsed ? '0' : '1'); } catch (_e) {} // v12.1.40
       window.renderPortalSitemapFooterV12128(v);
     };
   };
@@ -22036,7 +22046,9 @@ async function renderInfraStage(stage) {
               ? '<span style="padding:2px 7px;border-radius:999px;font-size:10.5px;font-weight:800;background:#fef3c7;color:#92400e;">PENDING</span>'
               : (st === 'VOID'
                 ? '<span style="padding:2px 7px;border-radius:999px;font-size:10.5px;font-weight:800;background:#fee2e2;color:#b91c1c;">REJECTED</span>'
-                : '<span style="padding:2px 7px;border-radius:999px;font-size:10.5px;font-weight:800;background:#dcfce7;color:#166534;">APPROVED</span>');
+                : (st === 'SEED_HISTORIC'
+                  ? '<span title="v12.1.40: static seed row, never persisted to PG; excluded from CMD Approvals" style="padding:2px 7px;border-radius:999px;font-size:10.5px;font-weight:800;background:#f1f5f9;color:#475569;">HISTORIC</span>'
+                  : '<span style="padding:2px 7px;border-radius:999px;font-size:10.5px;font-weight:800;background:#dcfce7;color:#166534;">APPROVED</span>'));
             return `
               <tr>
                 <td style="white-space:nowrap;"><strong>${esc1060(r.dateFormatted || r.dateYmd || '—')}</strong><div style="font-size:10px;color:#64748b;"><code>${esc1060(r.entryId || '')}</code></div></td>

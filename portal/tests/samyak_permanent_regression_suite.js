@@ -110,7 +110,8 @@ function runStaticSuite() {
     'portal/server/samyak_v10777_whatsapp_chat_inbox_engine.js',
     'portal/public/portal-cdn/v260/samyak-shell-v2.js',
     'portal/public/portal-cdn/v260/samyak-v12137-platform.js',
-    'portal/tests/samyak_permanent_regression_suite.js'
+    'portal/tests/samyak_permanent_regression_suite.js',
+    'portal/server/samyak_v12140_cross_view_ssot_engine.js'
   ];
   const syntaxFailures = [];
   for (const rel of keySyntaxTargets) {
@@ -122,9 +123,9 @@ function runStaticSuite() {
     const r = spawnSync(process.execPath, ['--check', abs], { encoding: 'utf8' });
     if (r.status !== 0) syntaxFailures.push(`${rel}: ${(r.stderr || '').trim().split('\n')[0]}`);
   }
-  rec('STATIC', 'Syntax check (node --check) on 21 core runtime/CDN/test JS files',
+  rec('STATIC', `Syntax check (node --check) on ${keySyntaxTargets.length} core runtime/CDN/test JS files`,
     syntaxFailures.length === 0,
-    syntaxFailures.length === 0 ? `21/21 valid` : `failures=${syntaxFailures.join('; ')}`
+    syntaxFailures.length === 0 ? `${keySyntaxTargets.length}/${keySyntaxTargets.length} valid` : `failures=${syntaxFailures.join('; ')}`
   );
 
   // 2. Canned-string sweep across production server & CDN JS
@@ -162,8 +163,8 @@ function runStaticSuite() {
   const hasFramelessCss = Boolean(
     /#s137KanhaStage\s*\{[\s\S]*?background:\s*transparent\s*!important;[\s\S]*?border:\s*none\s*!important;[\s\S]*?border-radius:\s*0\s*!important;[\s\S]*?box-shadow:\s*none\s*!important;/.test(shellCss)
   );
-  const shellScriptRefs = (mumbaiJs.match(/samyak-shell-v2\.js\?v=12139/g) || []).length;
-  const shellCssRefs = (mumbaiJs.match(/samyak-shell-v2\.css\?v=12139/g) || []).length;
+  const shellScriptRefs = (mumbaiJs.match(/samyak-shell-v2\.js\?v=12140/g) || []).length;
+  const shellCssRefs = (mumbaiJs.match(/samyak-shell-v2\.css\?v=12140/g) || []).length;
   const dupBansuriInHtml = (mumbaiJs.match(/smyk12118GreenBenchmarkBar|smyk1110BansuriBar/g) || []).length;
   const hasV12139KanhaFeatures = Boolean(
     /function\s+unlockKanhaAudioOutputV2/.test(shellJs) &&
@@ -183,13 +184,43 @@ function runStaticSuite() {
     /app\.get\('\/verify-certificate\/:id'/.test(v1180Js)
   );
 
-  rec('STATIC', 'Kanha Shell v2 VER=12139, 10 CLIPS, voice-loop/Talk guards & mobile header CSS',
-    shellVer === '12139' && clipKeys.length === 10 && hasVoiceLoopGuards && hasFramelessCss && hasV12139KanhaFeatures,
+  rec('STATIC', 'Kanha Shell v2 VER=12140, 10 CLIPS, voice-loop/Talk guards & mobile header CSS',
+    shellVer === '12140' && clipKeys.length === 10 && hasVoiceLoopGuards && hasFramelessCss && hasV12139KanhaFeatures,
     `VER=${shellVer} clips=${clipKeys.length} voiceGuards=${hasVoiceLoopGuards} framelessCss=${hasFramelessCss} v12139Features=${hasV12139KanhaFeatures}`
   );
-  rec('STATIC', 'Single Shell v2 HTML include (v=12139), zero dup Bansuri hooks & public /ccf /verify-certificate + Jobs allowlist',
+  rec('STATIC', 'Single Shell v2 HTML include (v=12140), zero dup Bansuri hooks & public /ccf /verify-certificate + Jobs allowlist',
     shellScriptRefs === 1 && shellCssRefs === 1 && dupBansuriInHtml === 0 && hasPublicRoutesAndAllowlist,
     `shellJsRefs=${shellScriptRefs} shellCssRefs=${shellCssRefs} ssrBansuriHooks=${dupBansuriInHtml} publicRoutes=${hasPublicRoutesAndAllowlist}`
+  );
+
+  // 3b. v12.1.40 Cross-View SSOT + UI polish static guards
+  const xvJs = readTextSafe(path.join(SERVER_DIR, 'samyak_v12140_cross_view_ssot_engine.js'));
+  const indexJs = readTextSafe(path.join(SERVER_DIR, 'index.js'));
+  const v1063Js = readTextSafe(path.join(SERVER_DIR, 'samyak_v1063_my_today_guides_edge_alumni_engine.js'));
+  const v1047Js = readTextSafe(path.join(SERVER_DIR, 'samyak_v1047_locked_hisab_form_rbac_ux_engine.js'));
+  const v12128Js = readTextSafe(path.join(SERVER_DIR, 'samyak_v12128_verticals_pg_expenses_mm_parity_engine.js'));
+  const v1040Js = readTextSafe(path.join(SERVER_DIR, 'samyak_v1040_all_in_one_intel_vault_ux_engine.js'));
+  const v700CdnJs = readTextSafe(path.join(CDN_V260_DIR, 'samyak-v700-apple-os.js'));
+  const v12135CdnJs = readTextSafe(path.join(CDN_V260_DIR, 'samyak-v12135-night-build-os.js'));
+  const xvOk = Boolean(
+    /mountSamyakV12140CrossViewSsotRoutes/.test(xvJs) && /mountSamyakV12140CrossViewSsotRoutes\(app/.test(indexJs) &&
+    /samyak_hisab_kitab_entries_v1047/.test(xvJs) && /samyak_corrections_queue_v760/.test(xvJs) && /mumbai_logged_corrections_v44/.test(xvJs) && /mumbai_financial_approvals_v460/.test(xvJs) &&
+    /computeCanonicalCashSsotV12132/.test(xvJs) && /v_samyak_active_cohort_v12140/.test(xvJs) && /samyak_partner_master_ssot_v12135/.test(xvJs) &&
+    /V12140_HOT_RESTORE/.test(xvJs) && /LD-M%/.test(xvJs)
+  );
+  const noRamApprovals = !/pendingAuditEntries\.length/.test(v1063Js) && !/STATE_V1047\.pendingAuditEntries\.push\(r\)/.test(v1047Js) && !/318539\.5/.test(v1063Js);
+  const partnersPgOnly = /FROM samyak_partner_master_ssot_v12135 ORDER BY branch_code ASC/.test(v12128Js) && !/RJ - Sikar - New Deal Done Center/.test(v12128Js) && /FRAN_MERITTO_SQL/.test(v12128Js);
+  const archiveRuleFixed = /NOT IN \('DealDone', 'Deal Done', 'HighInterest', 'Interested', 'Good Lead'\)/.test(v1040Js) && !/COALESCE\(SUBSTRING\(last_called FROM 1 FOR 10\), ''\) <= \$1/.test(v1040Js);
+  const noStudentLiterals = !/All-Time \(46,538\)/.test(v700CdnJs) && !/\|\| 46538\)/.test(v700CdnJs) && !/\|\| 46536\)/.test(v700CdnJs) && !/activeCohortTotal \|\| 7180/.test(v700CdnJs) && !/merittoVerifiedConversions: 18548/.test(v700CdnJs);
+  const sitemapCollapsed = (v700CdnJs.match(/localStorage\.getItem\('smyk_sitemap_collapsed_v12128'\) !== '0'/g) || []).length === 1 && (v12135CdnJs.match(/localStorage\.getItem\('smyk_sitemap_collapsed_v12128'\) !== '0'/g) || []).length === 1;
+  const slimBansuri = !/My Tasks · /.test(shellJs.slice(shellJs.indexOf('function renderBansuriV2'), shellJs.indexOf('function renderBansuriV2') + 4000)) && !/50% Radha Ji ✨<\/span>' \+\s*'<\/div>' \+\s*'<div class="smyk-v2-bansuri-shaft"/.test(shellJs) && !/class="smyk-k2-hero-title"/.test(shellJs) && /smykK2CloseBtn/.test(shellJs);
+  rec('STATIC', 'v12.1.40 Cross-View SSOT engine mounted (PG approvals/cash/cohort/partners/Meritto) & zero RAM/seed approval counts',
+    xvOk && noRamApprovals && partnersPgOnly && archiveRuleFixed,
+    `engine=${xvOk} noRamApprovals=${noRamApprovals} partnersPgOnly=${partnersPgOnly} archiveRuleFixed=${archiveRuleFixed}`
+  );
+  rec('STATIC', 'v12.1.40 zero hard-coded student/lead literals, sitemap collapsed default (v700 + v12135), slim text-free Bansuri & no Kanha ribbon',
+    noStudentLiterals && sitemapCollapsed && slimBansuri,
+    `noStudentLiterals=${noStudentLiterals} sitemapCollapsed=${sitemapCollapsed} slimBansuri=${slimBansuri}`
   );
 
   // 4. Digital Fee Receipt Pause Static Guard (must remain paused unless SAMYAK_DIGITAL_FEE_RECEIPT_ENABLED === '1')
@@ -506,16 +537,51 @@ async function runLiveSuite() {
   // 9. Live Shell v2 HTML & CDN asset parity (no duplicate hooks, VER=12139, frameless #s137KanhaStage, [data-k2-panel="gifts"])
   const [liveHtml, liveShellJs, liveShellCss] = await Promise.all([
     req('/', { cookie: cmd, browser: true }),
-    req('/portal-cdn/v260/samyak-shell-v2.js?v=12139', { browser: true }),
-    req('/portal-cdn/v260/samyak-shell-v2.css?v=12139', { browser: true })
+    req('/portal-cdn/v260/samyak-shell-v2.js?v=12140', { browser: true }),
+    req('/portal-cdn/v260/samyak-shell-v2.css?v=12140', { browser: true })
   ]);
-  const liveShellRefs = (liveHtml.txt.match(/samyak-shell-v2\.js\?v=12139/g) || []).length;
+  const liveShellRefs = (liveHtml.txt.match(/samyak-shell-v2\.js\?v=12140/g) || []).length;
   const liveBansuriDup = (liveHtml.txt.match(/smyk12118GreenBenchmarkBar|smyk1110BansuriBar/g) || []).length;
-  rec('LIVE', 'Live HTML & Shell v2 CDN invariants (single Bansuri hook, VER=12139, #s137KanhaStage, gifts panel)',
+  rec('LIVE', 'Live HTML & Shell v2 CDN invariants (single Bansuri hook, VER=12140, #s137KanhaStage, gifts panel)',
     liveHtml.status === 200 && liveShellRefs === 1 && liveBansuriDup === 0 &&
-    liveShellJs.status === 200 && /var\s+VER\s*=\s*'12139'/.test(liveShellJs.txt) && /data-k2-panel="gifts"/.test(liveShellJs.txt) &&
+    liveShellJs.status === 200 && /var\s+VER\s*=\s*'12140'/.test(liveShellJs.txt) && /data-k2-panel="gifts"/.test(liveShellJs.txt) &&
     liveShellCss.status === 200 && /#s137KanhaStage/.test(liveShellCss.txt) && /border-radius:\s*0\s*!important/.test(liveShellCss.txt),
     `html=${liveHtml.status}(refs=${liveShellRefs},dupBansuri=${liveBansuriDup}) js=${liveShellJs.status} css=${liveShellCss.status}`
+  );
+
+  // 9b. v12.1.40 Cross-View Single-Definition SSOT (Home = Partners = Masters = Students = Leads)
+  const [xv, myToday, rolePulse, partnersHub, masters, stuAct, leadsAll, franPg] = await Promise.all([
+    req('/api/v12140/cross-view/ssot?nocache=1', { cookie: cmd, browser: true }),
+    req('/api/v1063/my-today?email=mmittal2000%40gmail.com', { cookie: cmd, browser: true, headers: { 'x-samyak-user-email': 'mmittal2000@gmail.com' } }),
+    req('/api/v1110/role-pulse?email=mmittal2000%40gmail.com&realEmail=mmittal2000%40gmail.com', { cookie: cmd, browser: true, headers: { 'x-samyak-user': 'mmittal2000@gmail.com', 'x-samyak-real-user': 'mmittal2000@gmail.com' } }),
+    req('/api/v12128/partners/hub', { cookie: cmd, browser: true }),
+    req('/api/v12135/partners/masterdata', { cookie: cmd, browser: true }),
+    req('/api/v70/students?cohort=ACTIVE_7180&branch=ALL&pageSize=50&page=1&nocache=1', { cookie: cmd, browser: true }),
+    req('/api/v70/leads?queue=ALL&branch=ALL&pageSize=25&page=1&nocache=1', { cookie: cmd, browser: true }),
+    req('/api/v854/franchise-leads/pg-page?bucket=ALL_9429&pageSize=10&nocache=1', { cookie: cmd, browser: true })
+  ]);
+  const X = (xv.j) || {};
+  const xa = X.approvals || {}; const xc = (X.cashDues || {}).cash || {}; const xce = X.centers || {}; const xs = X.students || {}; const xf = X.franchiseLeads || {}; const xl = X.studentLeads || {};
+  const mtCards = (myToday.j && myToday.j.cards) || [];
+  const mtCash = mtCards.find(c => c.id === 'CMD_NETWORK_CASH') || {};
+  const mtAppr = mtCards.find(c => c.id === 'CMD_PENDING_APPROVALS') || {};
+  const rpNums = (rolePulse.j && (rolePulse.j.numbers || (rolePulse.j.pulse && rolePulse.j.pulse.numbers))) || [];
+  const rpCash = rpNums.find(n => n.id === 'cmd_dues_cash') || {};
+  const ph = partnersHub.j || {}; const phSc = ph.statusCounts || {};
+  const crossOk = Boolean(
+    xv.status === 200 && X.ok &&
+    Number.isFinite(xa.cmdApprovalsPending) && Number(mtAppr.count) === xa.cmdApprovalsPending &&
+    xc.roundedRs != null && mtCash.displayValue === xc.display && rpCash.value === xc.display &&
+    xce.partnersTotal === (xce.pills.ACTIVE + xce.pills.HOLD + xce.pills.CLOSED + (xce.pills.OTHER || 0)) && xce.liveCenters === xce.brandOwnedHubs + xce.pills.ACTIVE &&
+    phSc.All === xce.partnersTotal && phSc.Active === xce.pills.ACTIVE && phSc.Hold === xce.pills.HOLD && phSc.Closed === xce.pills.CLOSED &&
+    masters.j && masters.j.count === xce.mastersTotal &&
+    stuAct.j && stuAct.j.pillsV12140 && stuAct.j.pillsV12140.activeCohort === xs.activeCohort && stuAct.j.totalMatched === xs.activeCohort && stuAct.j.totalIndexedUniverse === xs.allRecords &&
+    leadsAll.j && leadsAll.j.countsByQueue && leadsAll.j.countsByQueue.ALL === xl.merittoTotal && leadsAll.j.countsByQueue.ADMISSIONS_2026 === xl.admissions2026.count &&
+    franPg.j && franPg.j.bucketCounts && franPg.j.bucketCounts.ALL_9429 === xf.merittoLiveTotal && franPg.j.bucketCounts.UNIQUE_MERITTO_LINKED === xf.uniqueMerittoIdsLinked
+  );
+  rec('LIVE', 'v12.1.40 Cross-View SSOT parity (Approvals = My-Today; Network Cash = Custodian Cash; Partners = Masters = Home; Students & Leads exact PG pills)',
+    crossOk,
+    `approvals=${xa.cmdApprovalsPending}/myToday=${mtAppr.count} cash=${xc.display}/myToday=${mtCash.displayValue}/pulse=${rpCash.value} partners=${xce.partnersTotal}(${xce.pills && xce.pills.ACTIVE}/${xce.pills && xce.pills.HOLD}/${xce.pills && xce.pills.CLOSED}) hub=${phSc.All} masters=${masters.j && masters.j.count} live=${xce.liveCenters} students=${xs.activeCohort}/${stuAct.j && stuAct.j.totalMatched}/${xs.allRecords} leads=${xl.merittoTotal}/${leadsAll.j && leadsAll.j.countsByQueue && leadsAll.j.countsByQueue.ALL} adm26=${xl.admissions2026 && xl.admissions2026.count} fran=${xf.merittoLiveTotal}/${franPg.j && franPg.j.bucketCounts && franPg.j.bucketCounts.ALL_9429} linked=${xf.uniqueMerittoIdsLinked}`
   );
 
   // 10. Public routes (/ccf, /verify-certificate/2604-21674, unauth /api/v990/jobs/catalog) & Child TTS endpoint

@@ -397,8 +397,21 @@ async function buildFreshTruthSnapshotV1020(pool, deps = {}) {
 
   // Dynamic FY26 & Lifetime Universe counts (grow dynamically as new admissions arrive!)
   const new26Delta = Math.max(0, activeEnrolledCount - 7180);
-  const totalIndexedStudents = Math.max(pgAdmCount, 46538 + new26Delta);
-  const fy2026TotalEnrollments = Math.max(17867 + Math.max(0, pgAdmCount > 46538 ? (pgAdmCount - 46538) : 0), activeEnrolledCount);
+  let totalIndexedStudents = Math.max(pgAdmCount, 46538 + new26Delta);
+  let fy2026TotalEnrollments = Math.max(17867 + Math.max(0, pgAdmCount > 46538 ? (pgAdmCount - 46538) : 0), activeEnrolledCount);
+  // v12.1.40 Cross-View SSOT: exact PG COUNT(*) replaces the 46538/17867 literal-derived universe counts
+  try {
+    const xvS = require('./samyak_v12140_cross_view_ssot_engine').peekCrossViewSsotV12140(pool);
+    if (xvS && xvS.students && !xvS.students.error && xvS.students.allRecords > 0) {
+      totalIndexedStudents = xvS.students.allRecords;
+      fy2026TotalEnrollments = xvS.students.fy2026;
+      activeEnrolledCount = xvS.students.activeCohort;
+      if (xvS.cashDues && xvS.cashDues.dues) {
+        activeOpenDueStudents = xvS.cashDues.dues.activeStudents.students;
+        activeOpenDueTotalRs = xvS.cashDues.dues.activeStudents.amountRs;
+      }
+    }
+  } catch (_eXvS) {}
 
   let liveCertMapSize = 0;
   if (samyakV735 && samyakV735.LIVE_STATE_V735 && samyakV735.LIVE_STATE_V735.certificatesByUid) {
@@ -670,9 +683,17 @@ async function buildFreshTruthSnapshotV1020(pool, deps = {}) {
         }
       }
     }
-    franchiseAgreements = partnerBrSet.size || 108;
-    franchiseOperating = Math.max(Array.from(winMonth.byBranch.values()).filter(x => !x.isBrandOwned).length, activePartnerBrSet.size || 51);
+    franchiseAgreements = partnerBrSet.size || 0;
+    franchiseOperating = Math.max(Array.from(winMonth.byBranch.values()).filter(x => !x.isBrandOwned).length, activePartnerBrSet.size || 0);
   }
+  // v12.1.40 Cross-View Centers SSOT wins: samyak_partner_master_ssot_v12135 (excl. Self-Own) is the ONLY partner registry
+  try {
+    const xvC = require('./samyak_v12140_cross_view_ssot_engine').peekCrossViewSsotV12140(pool);
+    if (xvC && xvC.centers && !xvC.centers.error && xvC.centers.partnersTotal > 0) {
+      franchiseAgreements = xvC.centers.partnersTotal;
+      franchiseOperating = xvC.centers.pills.ACTIVE;
+    }
+  } catch (_eXvC) {}
 
   let franSalesPayrollRs = 0;
   let franSupportPayrollRs = 0;
@@ -1254,6 +1275,23 @@ function harmonizePayloadV1020(p, req, body, snap, deps = {}) {
         activeStudentsCount: students.activeEnrolledCount,
         openDueStudentsCount: students.activeOpenDueStudents,
         openDueTotalRs: students.activeOpenDueTotalRs,
+        ...(function () {
+          // v12.1.40: headline Home Dues = Active Students Dues (v_samyak_active_cohort_v12140); All-Time = labelled sub-metric
+          try {
+            const xvD = require('./samyak_v12140_cross_view_ssot_engine').peekCrossViewSsotV12140(null);
+            const dd = xvD && xvD.cashDues && xvD.cashDues.dues;
+            const st = xvD && xvD.students && !xvD.students.error ? xvD.students : null;
+            if (!dd) return {};
+            return {
+              activeStudentsCount: st ? st.activeCohort : students.activeEnrolledCount,
+              openDueStudentsCount: dd.activeStudents.students,
+              openDueTotalRs: dd.activeStudents.amountRs,
+              openDueLabelV12140: 'Active Students Dues',
+              allTimeOpenDueTotalRs: dd.allTime.amountRs,
+              allTimeOpenDueStudentsCount: dd.allTime.students
+            };
+          } catch (_eXvD) { return {}; }
+        })(),
         unsettledFormsCount: money.unsettledFormsCount,
         todaySubmissionsCount: money.winToday.closuresCount,
         pendingModificationsCount: (body.homeBento && body.homeBento.pendingCmdApprovals) || 0,
@@ -1322,6 +1360,14 @@ function harmonizePayloadV1020(p, req, body, snap, deps = {}) {
         });
       }
       fr.networkCount = franchise.franchiseAgreements || liveFrBranches.length;
+      // v12.1.40: Home label = canonical Live Centers (27 Brand-Owned hubs + Active partners) from Cross-View SSOT
+      try {
+        const xvFr = require('./samyak_v12140_cross_view_ssot_engine').peekCrossViewSsotV12140(null);
+        if (xvFr && xvFr.centers && !xvFr.centers.error && xvFr.centers.partnersTotal > 0) {
+          fr.networkCount = xvFr.centers.liveCenters;
+          fr.centersSsotV12140 = xvFr.centers;
+        }
+      } catch (_eXvFr) {}
       fr.liveSource = 'LIVE_POSTGRES_CANONICAL_V1212';
     }
 
@@ -1464,6 +1510,12 @@ function harmonizePayloadV1020(p, req, body, snap, deps = {}) {
   if (p === '/api/v70/students') {
     body.fy2026EnrollmentsTotal = students.fy2026TotalEnrollments;
     body.totalIndexedUniverse = students.totalIndexedStudents;
+    // v12.1.40: exact PG pill counts win over any RAM/seed-derived totals
+    if (body.pillsV12140 && !body.pillsV12140.error) {
+      body.fy2026EnrollmentsTotal = body.pillsV12140.fy2026;
+      body.totalIndexedUniverse = body.pillsV12140.allRecords;
+      body.activeCohortTotal = body.pillsV12140.activeCohort;
+    }
     body.source = 'LIVE_DYNAMIC_POSTGRES_RECONCILED_V1020';
     return;
   }

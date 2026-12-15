@@ -352,7 +352,7 @@ const UNIFIED_64_HOW_TO_WHERE_GUIDES_V1045 = [
 
   // 6. FRANCHISE B2B & PARTNER SUPPORT (7 Guides)
   g('HW-37', 'Franchise B2B', ['Franchise BDM', 'CMD'],
-    'How & Where to Work the 9,629+ Meritto Franchise B2B Investor Leads & 360° Timeline?',
+    'How & Where to Work the Meritto Franchise B2B Investor Leads & 360° Timeline?',
     'Franchise -> Meritto B2B Leads -> Click 📜 Timeline & 360° on Any Investor Row',
     'FRANCHISE', 'MERITTO_LEADS',
     'Open Franchise -> Meritto B2B Leads and filter by Date Preset (Last 7 Days / Last Month), Follow-Up (Due / Next 7 Days), or Source (FA / FSE / RE).',

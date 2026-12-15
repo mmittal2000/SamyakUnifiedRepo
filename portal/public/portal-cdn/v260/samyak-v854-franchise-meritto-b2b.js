@@ -353,7 +353,7 @@
         <div class="smyk854-top-banner" style="padding:10px 14px;">
           <div class="smyk854-mode-strip" style="width:100%;justify-content:space-between;">
             <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-              <button type="button" class="smyk854-mode-btn ${ST854.viewMode === 'WORKDESK' ? 'active' : ''}" onclick="window.smyk854SetMode('WORKDESK')">📋 Workdesk (${(bc.ALL_ACTIVE || 0).toLocaleString('en-IN')})</button>
+              <button type="button" class="smyk854-mode-btn ${ST854.viewMode === 'WORKDESK' ? 'active' : ''}" onclick="window.smyk854SetMode('WORKDESK')" title="v12.1.40 strict Meritto-only (Meritto lead ID or CMD hot-restore)">📋 Workdesk · Meritto Active (${(bc.ALL_ACTIVE || 0).toLocaleString('en-IN')})</button>
               <button type="button" class="smyk854-mode-btn ${ST854.viewMode === 'SCORECARD' ? 'active' : ''}" onclick="window.smyk854SetMode('SCORECARD')">📊 BDM &amp; Incentive Matrix</button>
               <button type="button" class="smyk854-mode-btn ${ST854.viewMode === 'TERRITORY' ? 'active' : ''}" onclick="window.smyk854SetMode('TERRITORY')">🗺️ Territory &amp; Battlecard</button>
               <button type="button" class="smyk854-mode-btn ${ST854.viewMode === 'AUTOMATIONS_WA' ? 'active' : ''}" onclick="window.smyk854SetMode('AUTOMATIONS_WA')">⚡ 5-Stage Automations &amp; WA Templates</button>
@@ -393,13 +393,17 @@
       ['MINE', '👤 My Bucket', bc.MINE || 0],
       ['HOT', '🔥 Hot / High Interest', bc.HOT || 0],
       ['INTERESTED', '⭐ Interested', bc.INTERESTED || 0],
-      ['UNTOUCHED', '🆕 Untouched (0-Call)', bc.UNTOUCHED || 0],
+      ['UNTOUCHED', '🆕 Untouched in Active (0-Call)', bc.UNTOUCHED || 0],
       ['TODAY_OVERDUE', '⏰ Today & Overdue', bc.TODAY_OVERDUE || 0],
       ['NURTURE_LATER', '🌤️ Average & Later', bc.NURTURE_LATER || 0],
       ['DEAL_DONE', '✅ Deal Done / LOI', bc.DEAL_DONE || 0],
       ['COLD_ARCHIVE', '❄️ Cold / Never Archive', bc.COLD_ARCHIVE || 0],
-      ['ALL_9429', '📚 All Vault', bc.ALL_9429 || 0]
-    ];
+      ['ALL_9429', '📚 All Meritto (Live)', bc.ALL_MERITTO != null ? bc.ALL_MERITTO : (bc.ALL_9429 || 0)]
+    ].concat(Number(bc.QUARANTINE || 0) > 0 ? [['QUARANTINE', '⚠️ Non-Meritto Quarantine', bc.QUARANTINE]] : []);
+    // v12.1.40: live archive + unique Meritto-ID chips (replaces hard-coded "9,629 linked")
+    const merittoInfoChipsV12140 = (bc.MERITTO_ARCHIVED != null || bc.UNIQUE_MERITTO_LINKED != null)
+      ? `<span data-v12140-meritto-chips="1" style="font-size:11px;font-weight:800;color:#475569;margin-left:6px;">🗄 Archived (6-mo) ${Number(bc.MERITTO_ARCHIVED || 0).toLocaleString('en-IN')} · 🔗 ${Number(bc.UNIQUE_MERITTO_LINKED || 0).toLocaleString('en-IN')} unique Meritto IDs linked · ♻️ ${Number(bc.RESTORED_HOT || 0).toLocaleString('en-IN')} hot restored</span>`
+      : '';
 
     const selCnt = ST854.selectedIds.size;
     const rrPool = data.roundRobin11AmPool || {};
@@ -429,6 +433,7 @@
             <span class="smyk854-bucket-cnt">${Number(cnt || 0).toLocaleString('en-IN')}</span>
           </button>
         `).join('')}
+        ${merittoInfoChipsV12140}
       </div>
 
       <div class="smyk854-filter-bar">

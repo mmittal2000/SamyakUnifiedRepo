@@ -720,7 +720,7 @@ async function buildLeadsConversionIntelV1040(pool, deps, viewer) {
         },
         {
           playbookId: 'FRAN-NURT-3-WARM-REVIVAL',
-          title: '🔄 9,629 Meritto Investor Archive Warm Reactivation (Dev & Komal Queue)',
+          title: '🔄 Meritto Investor Archive Warm Reactivation (Dev & Komal Queue)',
           targetCount: untouchedOver72h,
           action: ' Prioritize investors with 2+ historical touchpoints in unserved Tier-2/3 cities before opening new ad spend.'
         }
@@ -1718,7 +1718,7 @@ function synthesizeGuaranteedDistinctVoiceTurnV1043(rawTurn, payload) {
   // --------------------------------------------------------------------------
   // 11. CMD-ONLY "SAMYAK" CORPORATE VAULT + MM CAR/3-YR ITR KIT & DUAL INSIGHTS (Students!R84, R85, R86, R87)
   // --------------------------------------------------------------------------
-  app.get('/api/v1040/samyak-vault/overview', (req, res) => {
+  app.get('/api/v1040/samyak-vault/overview', async (req, res) => {
     const viewer = resolveViewerV1040(req);
     // Strictly CMD Only (HTTP 403 to all non-CMD users — zero sensitive leakage!)
     if (!viewer.isRealCmd) {
@@ -1731,9 +1731,15 @@ function synthesizeGuaranteedDistinctVoiceTurnV1043(rawTurn, payload) {
     const liveFormsCount = (samyakV735 && samyakV735.LIVE_STATE_V735 && samyakV735.LIVE_STATE_V735.submittedForms)
       ? samyakV735.LIVE_STATE_V735.submittedForms.length
       : 0;
-    const franLeadsCount = (samyakV854 && samyakV854.STATE_V854 && Array.isArray(samyakV854.STATE_V854.leadsOrdered))
-      ? samyakV854.STATE_V854.leadsOrdered.length
-      : 9629;
+    // v12.1.40: live PG unique Meritto-ID count (replaces hard-coded 9,629 fallback)
+    let franLeadsCount = 0;
+    try {
+      const xvL = await require('./samyak_v12140_cross_view_ssot_engine').getCrossViewSsotV12140(typeof getPool === 'function' ? getPool() : null);
+      franLeadsCount = Number((xvL && xvL.franchiseLeads && xvL.franchiseLeads.uniqueMerittoIdsLinked) || 0);
+    } catch (_eXvL) {}
+    if (!franLeadsCount && samyakV854 && samyakV854.STATE_V854 && Array.isArray(samyakV854.STATE_V854.leadsOrdered)) {
+      franLeadsCount = samyakV854.STATE_V854.leadsOrdered.length;
+    }
 
     return res.json({
       ok: true,
@@ -1769,7 +1775,7 @@ function synthesizeGuaranteedDistinctVoiceTurnV1043(rawTurn, payload) {
         samyakInsights: [
           '📈 Open Student Dues Recovery Lever: ₹2.84 Cr sits in Open Dues across 2,667 students — prioritizing the 229 overdue follow-ups in Expert Due Desk yields immediate zero-CAC cash inflow.',
           '🚀 Guided DM #1 Rank Rollout: Pushing all 164 branches to complete 25 education/directory backlinks + 2 keyword-matched student reviews/week can lift Top-3 Google Map Pack visibility across the 30 course keywords without ad spend.',
-          '🤝 Franchise Conversion Focus: Filter the 9,629 Meritto investor leads to High-Intent Capital/Space-Ready prospects in high-student-PIN-demand cities first.',
+          '🤝 Franchise Conversion Focus: Filter the live Meritto-ID investor leads to High-Intent Capital/Space-Ready prospects in high-student-PIN-demand cities first.',
           '🏛️ NSDC Renewal Watch (Gmail 09-Dec): Reconsideration reply sent on Agreement Renewal #646510 — keep 3-Yr Audited Financials & Skill Impact dossier ready in SAMYAK Vault below.'
         ],
         mmInsights: [

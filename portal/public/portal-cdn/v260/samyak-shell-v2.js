@@ -13,7 +13,7 @@
   window.__SMYK_SHELL_V2_BOOTED__ = true;
   window.__SMYK_SHELL_V2_ACTIVE = true;
 
-  var VER = '12139';
+  var VER = '12140'; // v12.1.40: slim text-free Bansuri, no Ask Kanha ribbon
   var IS_SAFARI = typeof navigator !== 'undefined' && /^((?!chrome|android).)*safari/i.test(navigator.userAgent || '');
   var ALPHA_EXT = IS_SAFARI ? '.mov' : '.webm';
   var CLIPS = {
@@ -706,49 +706,39 @@
       var pct = Math.max(0, Math.min(100, Number(today.pct || 0)));
       var handiLeft = Math.max(4, Math.min(96, pct));
       bar.setAttribute('data-v12138-bansuri', '1');
+      // v12.1.40: Ultra-slim TEXT-FREE Bansuri strip (<=16px). Zero visible characters —
+      // no pills, no Radha tick text, no %. Golden shaft + Mor Pankh (left tip) +
+      // unlabelled 50% dot + gliding Makkhan Handi. Whole bar opens the 4-section drawer.
+      var doneN = Number(today.done || 0);
+      var totalN = Number(today.total || 0);
+      var a11yLabel = 'My progress ' + pct + '% · Tasks ' + doneN + ' of ' + totalN + ' done — open 4-section progress details';
+      bar.setAttribute('role', 'button');
+      bar.setAttribute('tabindex', '0');
+      bar.setAttribute('aria-label', a11yLabel);
+      bar.setAttribute('title', a11yLabel);
+      bar.setAttribute('data-v12140-slim-bansuri', '1');
       bar.innerHTML =
-        '<div class="smyk-v2-bansuri-row">' +
-          '<button type="button" class="smyk-v2-bansuri-pill" data-s137-tasks="1" title="Open My Tasks & Actions">🧾 My Tasks · ' + Number(today.done || 0) + '/' + Number(today.total || 0) + '</button>' +
-          '<div class="smyk-v2-bansuri-center" role="button" tabindex="0" aria-label="Bansuri 7-day pace ' + pct + '%">' +
-            '<div class="smyk-v2-bansuri-markers">' +
-              '<span class="smyk-v2-radha-tick" data-bansuri-radha-tick="1">50% Radha Ji ✨</span>' +
-            '</div>' +
-            '<div class="smyk-v2-bansuri-shaft">' +
-              '<div class="smyk-v2-bansuri-fill" style="width:' + pct + '%"></div>' +
-              '<div class="smyk-v2-bansuri-holes" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div>' +
-              '<img class="smyk-v2-bansuri-endcaps" alt="" src="/assets/kanha/gifts/morpankh.png?v=' + VER + '">' +
-              '<img class="smyk-v2-bansuri-handi" alt="" data-bansuri-handi="1" src="/assets/kanha/gifts/makkhan.png?v=' + VER + '" style="left:' + handiLeft + '%">' +
-            '</div>' +
+        '<div class="smyk-v2-bansuri-row" aria-hidden="true">' +
+          '<div class="smyk-v2-bansuri-shaft">' +
+            '<div class="smyk-v2-bansuri-fill" style="width:' + pct + '%"></div>' +
+            '<span class="smyk-v2-bansuri-mid-dot" data-bansuri-mid-dot="1" aria-hidden="true"></span>' +
+            '<img class="smyk-v2-bansuri-endcaps" alt="" aria-hidden="true" src="/assets/kanha/gifts/morpankh.png?v=' + VER + '">' +
+            '<img class="smyk-v2-bansuri-handi" alt="" aria-hidden="true" data-bansuri-handi="1" src="/assets/kanha/gifts/makkhan.png?v=' + VER + '" style="left:' + handiLeft + '%">' +
           '</div>' +
-          '<button type="button" class="smyk-v2-bansuri-pill" data-s137-progress="1" title="View 4-Section Progress Details">' + pct + '% · Progress ▾</button>' +
         '</div>';
 
-      var tasksBtn = bar.querySelector('[data-s137-tasks="1"]');
-      var center = bar.querySelector('.smyk-v2-bansuri-center');
-      var progBtn = bar.querySelector('[data-s137-progress="1"]');
-
-      if (tasksBtn) {
-        tasksBtn.onclick = function (ev) {
-          ev.stopPropagation();
-          if (typeof window.navV700 === 'function') {
-            window.navV700('TASKS');
-          } else {
-            openBansuriProgressDrawerV2();
-          }
-        };
-      }
-      if (center) {
-        center.onclick = function (ev) {
+      // v12.1.40: click ANYWHERE on the bar (or Enter/Space) -> existing 4-section drawer
+      bar.onclick = function (ev) {
+        if (ev) ev.stopPropagation();
+        openBansuriProgressDrawerV2();
+      };
+      bar.onkeydown = function (ev) {
+        if (ev && (ev.key === 'Enter' || ev.key === ' ' || ev.key === 'Spacebar')) {
+          ev.preventDefault();
           ev.stopPropagation();
           openBansuriProgressDrawerV2();
-        };
-      }
-      if (progBtn) {
-        progBtn.onclick = function (ev) {
-          ev.stopPropagation();
-          openBansuriProgressDrawerV2();
-        };
-      }
+        }
+      };
 
       // Unlock Radha-Krishna clips seamlessly at >= 50% progress + trigger earned Sacred Gift toast
       var justUnlockedRadha = lastBansuriPct < 50 && pct >= 50;
@@ -1397,11 +1387,9 @@
     var curInitUrl = CLIPS[curInitKey] || CLIPS.floating;
     d.innerHTML =
       '<div class="smyk-k2-hero">' +
-        '<div class="smyk-k2-hero-top">' +
-          '<div class="smyk-k2-hero-title">' +
-            '<b style="font-size:14px">🦚 Ask Kanha</b>' +
-            '<span class="smyk-k2-role-badge" id="smykK2RoleBadge">' + esc(v.role) + '</span>' +
-          '</div>' +
+        // v12.1.40: '🦚 Ask Kanha' + role-badge ribbon removed; only the right-aligned ✕ remains
+        '<div class="smyk-k2-hero-top" data-v12140-no-ribbon="1">' +
+          '<span class="smyk-k2-hero-spacer" aria-hidden="true"></span>' +
           '<button type="button" class="smyk-k2-btn" id="smykK2CloseBtn" aria-label="Close Ask Kanha">✕</button>' +
         '</div>' +
         '<div id="smykK2HeroStage" data-hero-stage="1" data-clip-count="' + Object.keys(CLIPS).length + '" data-clip-key="' + esc(curInitKey) + '" data-clip-alpha="' + (ALPHA_CLIPS[curInitKey] ? '1' : '0') + '">' +
@@ -1504,7 +1492,7 @@
     unlockKanhaAudioOutputV2();
     if (tab) drawerTab = tab;
     var d = ensureDrawerV2();
-    var rb = document.getElementById('smykK2RoleBadge');
+    var rb = document.getElementById('smykK2RoleBadge'); // v12.1.40: badge removed -> null-guarded no-op
     if (rb) rb.textContent = getViewerInfoV2().role;
     drawerOpen = true;
     d.classList.add('is-open');
@@ -1574,7 +1562,7 @@
   }
 
   window.SamyakShellV2 = {
-    version: 'v12.1.39',
+    version: 'v12.1.40',
     syncAll: syncAllV2,
     syncHeader: syncHeaderV2,
     syncRightDock: syncRightDockV2,
@@ -1585,7 +1573,7 @@
   };
 
   window.SamyakKanhaV2 = {
-    version: 'v12.1.39',
+    version: 'v12.1.40',
     clips: Object.keys(CLIPS),
     clipCount: Object.keys(CLIPS).length,
     currentClip: function () { return currentClipKey; },

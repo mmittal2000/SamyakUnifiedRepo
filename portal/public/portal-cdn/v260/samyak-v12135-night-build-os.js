@@ -355,7 +355,8 @@
     footer.className = 'smyk12135-glass-sitemap smyk-portal-sitemap-footer';
     footer.setAttribute('data-v12135-glass-sitemap', '1');
     footer.style.cssText = '';
-    var collapsed = window.__SMYK_SITEMAP_COLLAPSED_V12128 === true;
+    // v12.1.40: sitemap footer collapsed by default unless the user explicitly expanded ('0' = expanded)
+    var collapsed = (typeof window.__SMYK_SITEMAP_COLLAPSED_V12128 === 'boolean') ? window.__SMYK_SITEMAP_COLLAPSED_V12128 : (function(){ try { return localStorage.getItem('smyk_sitemap_collapsed_v12128') !== '0'; } catch(_e){ return true; } })();
     footer.innerHTML =
       '<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">' +
         '<div>' +
@@ -383,7 +384,9 @@
       ));
     var tBtn = footer.querySelector('#smyk12128SitemapToggleBtn');
     if (tBtn) tBtn.onclick = function () {
-      window.__SMYK_SITEMAP_COLLAPSED_V12128 = !window.__SMYK_SITEMAP_COLLAPSED_V12128;
+      // v12.1.40: toggle from the resolved local state + persist choice
+      window.__SMYK_SITEMAP_COLLAPSED_V12128 = !collapsed;
+      try{localStorage.setItem('smyk_sitemap_collapsed_v12128', collapsed ? '0' : '1')}catch(_e){}
       window.renderGlassmorphicSitemapV12135(viewer);
     };
   };
@@ -429,7 +432,7 @@
     ]);
     var c = (rc.data && rc.data.calc) || {};
     var html = '<div style="padding:12px;border-radius:14px;background:#fffbeb;border:1px solid #fde68a;margin-bottom:12px;font-size:12px;">' +
-      '<strong>Partner SSOT:</strong> ' + ((rm.data && rm.data.count) || 0) + ' centers in PG (Sheet read sunset · 1-way backup only) · ' +
+      '<strong>Partner SSOT:</strong> ' + ((rm.data && rm.data.count) || 0) + ' master rows in PG' + ((rm.data && rm.data.centersSsotV12140) ? (' = ' + rm.data.centersSsotV12140.partnersTotal + ' Partners (' + rm.data.centersSsotV12140.pills.ACTIVE + ' Active / ' + rm.data.centersSsotV12140.pills.HOLD + ' Hold / ' + rm.data.centersSsotV12140.pills.CLOSED + ' Closed) + ' + rm.data.centersSsotV12140.brandOwnedRowsInMaster + ' Brand-Owned row · Live Centers ' + rm.data.centersSsotV12140.liveCenters) : '') + ' (Sheet read sunset · 1-way backup only) · ' +
       '<strong>Mandatory +18% GST</strong> on Royalty, Book Charges, Certificate Charges &amp; Misc Demands · ' +
       '<strong>Countdown to 3rd:</strong> ' + ((c.countdownTo3rd && c.countdownTo3rd.daysLeft) || 0) + 'd ' + ((c.countdownTo3rd && c.countdownTo3rd.hoursLeft) || 0) + 'h left.' +
       '</div>' +

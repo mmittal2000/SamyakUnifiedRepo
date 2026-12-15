@@ -1,5 +1,5 @@
 /* ============================================================================
- * SAMYAK ONE PORTAL v12.1.38 — SHELL V2 (SINGLE-OWNER LAYOUT & KANHA STAGE)
+ * SAMYAK ONE PORTAL v12.1.38 (+v12.1.40 slim Bansuri) — SHELL V2 (SINGLE-OWNER LAYOUT & KANHA STAGE)
  * Sole owner of Header layout, Full-Width Decorated Golden Bansuri Bar,
  * Right-Edge Dock hygiene, and single Bottom-Left Live-3D Kanha Stage.
  * ============================================================================ */
@@ -7,8 +7,8 @@
 :root {
   --smyk-v2-hdr-bg: rgba(252, 251, 249, 0.94);
   --smyk-v2-hdr-border: #e5e1d8;
-  --smyk-v2-bansuri-bg: linear-gradient(90deg, rgba(255, 251, 235, 0.96), rgba(254, 249, 195, 0.85) 50%, rgba(236, 253, 245, 0.96));
-  --smyk-v2-shaft-bg: linear-gradient(90deg, #92400e 0%, #d97706 18%, #f59e0b 45%, #fde68a 65%, #34d399 88%, #059669 100%);
+  --smyk-v2-bansuri-bg: #FDFBF5; /* v12.1.40: whisper-light strip, no yellow->green banner */
+  --smyk-v2-shaft-bg: linear-gradient(90deg, #b45309 0%, #d97706 35%, #f59e0b 70%, #fbbf24 100%); /* v12.1.40: golden fill */
   --smyk-v2-drawer-bg: var(--bg-card, #fcfbf9);
   --smyk-v2-drawer-ink: var(--text-primary, #18181b);
   --smyk-v2-drawer-muted: var(--text-secondary, #52525b);
@@ -19,7 +19,7 @@ html[data-theme="dark"],
 html[data-theme-mode="night"] {
   --smyk-v2-hdr-bg: rgba(22, 23, 27, 0.95);
   --smyk-v2-hdr-border: #2e323d;
-  --smyk-v2-bansuri-bg: linear-gradient(90deg, rgba(30, 27, 75, 0.92), rgba(66, 32, 6, 0.88) 50%, rgba(6, 78, 59, 0.92));
+  --smyk-v2-bansuri-bg: transparent; /* v12.1.40 */
   --smyk-v2-drawer-bg: var(--bg-card, #1c1e26);
   --smyk-v2-drawer-ink: var(--text-primary, #f4f4f5);
   --smyk-v2-drawer-muted: var(--text-secondary, #a1a1aa);
@@ -30,7 +30,7 @@ html[data-theme="eyecare"],
 html[data-theme-mode="eyecare"] {
   --smyk-v2-hdr-bg: rgba(250, 243, 227, 0.96);
   --smyk-v2-hdr-border: #e0d4bc;
-  --smyk-v2-bansuri-bg: linear-gradient(90deg, rgba(254, 243, 199, 0.95), rgba(253, 230, 138, 0.72) 50%, rgba(236, 253, 245, 0.9));
+  --smyk-v2-bansuri-bg: transparent; /* v12.1.40 */
   --smyk-v2-drawer-bg: var(--bg-card, #fbf5e7);
   --smyk-v2-drawer-ink: var(--text-primary, #292524);
   --smyk-v2-drawer-muted: var(--text-secondary, #57534e);
@@ -292,107 +292,73 @@ body:not([data-smyk-can-video-guide="1"]) [data-hr-video-guide="1"] {
 }
 
 /* ============================================================================
- * 2. FULL-WIDTH DECORATED GOLDEN BANSURI BAR (ZERO TEXT OVERLAP GUARANTEED)
- *    Strict vertical separation: Top marker lane (50% Radha Ji) above bottom
- *    decorated golden flute shaft lane (Mor Pankh + 6 holes + Makkhan Handi).
+ * 2. v12.1.40 ULTRA-SLIM TEXT-FREE GOLDEN BANSURI STRIP (<=16px, ZERO TEXT)
+ *    Whisper-light full-width strip: 7px golden shaft (fill = pct), tiny Mor
+ *    Pankh at the LEFT tip, unlabelled 50% dot, gliding 13px Makkhan Handi.
+ *    Whole bar is role=button -> opens the 4-section progress drawer.
  * ============================================================================ */
 #smyk1110BansuriBar {
   display: flex !important;
   align-items: center !important;
-  gap: 10px !important;
   width: 100% !important;
   max-width: 100vw !important;
   box-sizing: border-box !important;
-  padding: 5px 14px 7px !important;
+  height: 14px !important;
+  min-height: 0 !important;
+  max-height: 16px !important;
+  padding: 0 14px !important;
+  margin: 0 !important;
   background: var(--smyk-v2-bansuri-bg) !important;
-  border-bottom: 1px solid rgba(217, 119, 6, 0.28) !important;
-  box-shadow: 0 2px 8px rgba(180, 83, 9, 0.06) !important;
+  border: 0 !important;
+  border-bottom: 1px solid rgba(217, 119, 6, 0.10) !important;
+  box-shadow: none !important;
   position: relative !important;
   z-index: 40 !important;
+  overflow: visible !important;
+  cursor: pointer !important;
+  font-size: 0 !important;
+  line-height: 0 !important;
+  color: transparent !important;
+  user-select: none !important;
+  -webkit-tap-highlight-color: transparent;
+}
+#smyk1110BansuriBar:focus { outline: none; }
+#smyk1110BansuriBar:focus-visible {
+  outline: 2px solid rgba(217, 119, 6, 0.55) !important;
+  outline-offset: -2px !important;
+}
+
+/* Legacy text lanes/pills must never render on the slim bar (drawer chips untouched) */
+#smyk1110BansuriBar .smyk-v2-bansuri-pill,
+#smyk1110BansuriBar .smyk-v2-bansuri-markers,
+#smyk1110BansuriBar .smyk-v2-radha-tick,
+#smyk1110BansuriBar .smyk-v2-bansuri-holes,
+#smyk1110BansuriBar [data-s137-tasks],
+#smyk1110BansuriBar [data-s137-progress] {
+  display: none !important;
 }
 
 .smyk-v2-bansuri-row {
   display: flex;
   align-items: center;
-  gap: 12px;
   width: 100%;
+  height: 100%;
   min-width: 0;
-}
-
-.smyk-v2-bansuri-pill {
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 5px 11px;
-  border-radius: 999px;
-  border: 1px solid rgba(15, 118, 110, 0.35);
-  background: rgba(255, 255, 255, 0.92);
-  color: #0f766e;
-  font: 800 11.5px/1.1 system-ui, -apple-system, sans-serif;
-  white-space: nowrap;
-  cursor: pointer;
-  box-shadow: 0 1px 3px rgba(15, 118, 110, 0.12);
-  transition: transform 0.14s ease, box-shadow 0.14s ease;
-}
-html[data-theme="dark"] .smyk-v2-bansuri-pill,
-html[data-theme-mode="night"] .smyk-v2-bansuri-pill {
-  background: rgba(24, 24, 27, 0.9);
-  color: #5eead4;
-  border-color: rgba(45, 212, 191, 0.35);
-}
-.smyk-v2-bansuri-pill:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 3px 8px rgba(15, 118, 110, 0.22);
-}
-
-.smyk-v2-bansuri-center {
-  flex: 1 1 auto;
-  min-width: 220px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  cursor: pointer;
-  user-select: none;
-}
-
-/* Top lane strictly reserved for "50% Radha Ji" badge + guide line (zero collision with handi below) */
-.smyk-v2-bansuri-markers {
-  position: relative;
-  height: 18px;
-  width: 100%;
-}
-
-.smyk-v2-radha-tick {
-  position: absolute;
-  left: 50%;
-  top: 0;
-  transform: translateX(-50%);
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  padding: 1px 8px;
-  border-radius: 999px;
-  background: linear-gradient(135deg, #fffbeb, #fef3c7);
-  border: 1px solid #f59e0b;
-  color: #92400e;
-  font: 800 10px/14px system-ui, -apple-system, sans-serif;
-  white-space: nowrap;
-  box-shadow: 0 1px 3px rgba(217, 119, 6, 0.18);
   pointer-events: none;
 }
 
-/* Bottom lane: Decorated Golden Flute Shaft + Mor Pankh + Holes + Makkhan Handi */
 .smyk-v2-bansuri-shaft {
   position: relative;
-  height: 16px;
+  height: 7px;
   width: 100%;
   border-radius: 999px;
-  background: linear-gradient(180deg, rgba(254, 243, 199, 0.95), rgba(253, 230, 138, 0.8));
-  border: 1px solid rgba(180, 83, 9, 0.42);
-  box-shadow: inset 0 2px 4px rgba(146, 64, 14, 0.22), 0 1px 3px rgba(217, 119, 6, 0.18);
+  background: linear-gradient(180deg, rgba(254, 243, 199, 0.95), rgba(253, 230, 138, 0.75));
+  border: 0;
+  box-shadow: inset 0 0 0 1px rgba(180, 83, 9, 0.22);
   overflow: visible;
+  transition: filter 0.15s ease;
 }
+#smyk1110BansuriBar:hover .smyk-v2-bansuri-shaft { filter: brightness(1.06) saturate(1.1); }
 
 .smyk-v2-bansuri-fill {
   position: absolute;
@@ -405,56 +371,67 @@ html[data-theme-mode="night"] .smyk-v2-bansuri-pill {
   pointer-events: none;
 }
 
-.smyk-v2-bansuri-holes {
+/* Subtle unlabelled 50% milestone dot */
+.smyk-v2-bansuri-mid-dot {
   position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: space-evenly;
-  padding: 0 14% 0 12%;
+  left: 50%;
+  top: 50%;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: #fffbeb;
+  box-shadow: 0 0 0 1px rgba(180, 83, 9, 0.55);
   pointer-events: none;
 }
 
-.smyk-v2-bansuri-holes span {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: rgba(120, 53, 15, 0.65);
-  box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(254, 243, 199, 0.45);
-}
-
+/* Tiny Mor Pankh at the LEFT tip */
 .smyk-v2-bansuri-endcaps {
   position: absolute;
-  left: -3px;
+  left: -9px;
   top: 50%;
   transform: translateY(-50%);
-  width: 24px;
-  height: 24px;
+  width: 13px;
+  height: 13px;
+  max-height: 13px;
+  object-fit: contain;
   pointer-events: none;
-  filter: drop-shadow(0 2px 3px rgba(15, 118, 110, 0.35));
+  filter: drop-shadow(0 1px 1px rgba(15, 118, 110, 0.25));
 }
 
+/* Tiny gliding Makkhan Handi at pct */
 .smyk-v2-bansuri-handi {
   position: absolute;
   top: 50%;
-  width: 24px;
-  height: 24px;
+  width: 13px;
+  height: 13px;
+  max-height: 13px;
+  object-fit: contain;
   transform: translate(-50%, -50%);
   pointer-events: none;
   transition: left 0.55s cubic-bezier(0.22, 1, 0.36, 1);
-  filter: drop-shadow(0 2px 4px rgba(146, 64, 14, 0.45)) drop-shadow(0 0 6px rgba(253, 224, 71, 0.65));
+  filter: drop-shadow(0 1px 1px rgba(146, 64, 14, 0.35));
   animation: smykV2HandiBob 2.8s ease-in-out infinite;
 }
 
 @keyframes smykV2HandiBob {
-  0%, 100% { transform: translate(-50%, -52%) rotate(-2deg); }
-  50% { transform: translate(-50%, -48%) rotate(2deg); }
+  0%, 100% { transform: translate(-50%, -54%) rotate(-3deg); }
+  50% { transform: translate(-50%, -46%) rotate(3deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .smyk-v2-bansuri-handi { animation: none; }
 }
 
 @media (max-width: 640px) {
-  #smyk1110BansuriBar { padding: 5px 8px !important; }
-  .smyk-v2-bansuri-pill { padding: 4px 8px; font-size: 10.5px; }
-  .smyk-v2-bansuri-center { min-width: 110px; }
+  #smyk1110BansuriBar {
+    height: 14px !important;
+    max-height: 16px !important;
+    padding: 0 10px !important;
+  }
+  .smyk-v2-bansuri-shaft { height: 6px; }
+  .smyk-v2-bansuri-endcaps,
+  .smyk-v2-bansuri-handi { width: 12px; height: 12px; max-height: 12px; }
 }
 
 /* ============================================================================
@@ -646,26 +623,19 @@ html body .smyk12114-back-to-top {
   z-index: 4;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end; /* v12.1.40: only the ✕ remains, right-aligned */
   gap: 8px;
   pointer-events: none;
 }
-.smyk-k2-hero-title {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.86);
-  backdrop-filter: blur(8px);
-  border: 1px solid rgba(245, 158, 11, 0.35);
-  color: #18181b;
-  pointer-events: auto;
+/* v12.1.40: '🦚 Ask Kanha' + role-badge ribbon removed; hard-hide any stale copy */
+.smyk-k2-hero-title,
+#smykK2RoleBadge,
+.smyk-k2-role-badge {
+  display: none !important;
 }
-html[data-theme="dark"] .smyk-k2-hero-title,
-html[data-theme-mode="night"] .smyk-k2-hero-title {
-  background: rgba(24, 24, 27, 0.82);
-  color: #f4f4f5;
+.smyk-k2-hero-spacer {
+  flex: 1 1 auto;
+  min-width: 0;
 }
 .smyk-k2-hero-top .smyk-k2-btn {
   pointer-events: auto;
@@ -710,17 +680,6 @@ html[data-theme-mode="night"] .smyk-k2-hero-title {
 }
 #smykK2HeroStage.is-celebrating video {
   filter: drop-shadow(0 0 16px rgba(250, 204, 21, 0.72)) !important;
-}
-.smyk-k2-role-badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 7px;
-  border-radius: 999px;
-  font-size: 10.5px;
-  font-weight: 800;
-  background: rgba(15, 118, 110, 0.12);
-  color: #0f766e;
-  border: 1px solid rgba(15, 118, 110, 0.28);
 }
 
 /* Sacred Gifts Vault (Mor Pankh / Makkhan Handi / Golden Bansuri / Lotus-Crown) */

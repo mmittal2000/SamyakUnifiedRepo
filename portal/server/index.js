@@ -141,6 +141,7 @@ const samyakV12137ZeroHold = require('./samyak_v12137_zero_hold_form_lock_engine
 const samyakV12137Platform = require('./samyak_v12137_platform_engine');
 const samyakV12138PostAuthLock = require('./samyak_v12138_post_auth_lock_middleware');
 const samyakV12138Bolna = require('./samyak_v12138_bolna_franchise_engine');
+const samyakV12140CrossView = require('./samyak_v12140_cross_view_ssot_engine'); // v12.1.40 Cross-View Single-Definition SSOT
 const samyakV12116CapstoneOs = require('./samyak_v12116_capstone_os_engine');
 const samyakV1218SsotSync = require('./samyak_v1218_canonical_ssot_sync_engine');
 const samyakV1218GrowthTasks = require('./samyak_v1218_growth_tasks_indexnow_engine');
@@ -282,6 +283,7 @@ samyakV12137Platform.mountV12137PlatformRoutes(app, { getPool: () => pool, samya
 app.use(samyakV1160Ledger.createFinancialNoStoreMiddlewareV1160());
 samyakV12133P0.mountSamyakV12133P0EmergencyRoutes(app, { getPool: () => pool, samyakV700, samyakV735, samyakV800 });
 samyakV12135Night.mountSamyakV12135NightBuildRoutes(app, { getPool: () => pool, samyakV700, samyakV12133P0 });
+samyakV12140CrossView.mountSamyakV12140CrossViewSsotRoutes(app, { getPool: () => pool, samyakV700, samyakV12133P0, samyakV12132CashSsot });
 samyakV12115PrivacyKanha.mountV12115PrivacyFirewallAndKanhaRoutes(app, {
   getPool: () => pool,
   samyakV700,

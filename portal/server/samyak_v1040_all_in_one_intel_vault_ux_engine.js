@@ -812,7 +812,7 @@ function mountSamyakV1040AllInOneEngine(app, deps) {
               AND (
                 COALESCE(stage, '') ~* '(never|not interested|dead|invalid|wrong number|junk|dnc)'
                 OR COALESCE(sub_stage, '') ~* '(never|not interested|dead|invalid|wrong number|junk|dnc)'
-                OR COALESCE(SUBSTRING(last_activity_ist FROM 1 FOR 10), '') <= $1
+                OR (NULLIF(TRIM(COALESCE(last_activity_ist, '')), '') IS NOT NULL AND SUBSTRING(last_activity_ist FROM 1 FOR 10) <= $1) -- v12.1.40: blank never qualifies
               )
             RETURNING lead_id, row_to_json(mumbai_leados_leads_v530.*)::jsonb AS jb
           )
@@ -830,12 +830,16 @@ function mountSamyakV1040AllInOneEngine(app, deps) {
             DELETE FROM franchise_b2b_leads_v854
             WHERE COALESCE(converted_deal_id, '') = ''
               AND COALESCE(stage, '') !~* '(loi|token|signed|active|onboard|agreement)'
+              -- v12.1.40 archive-rule fix: Deal-Done / hot / interested leads are NEVER archived,
+              -- CMD hot-restored leads are protected, and a BLANK last_called can never qualify a lead.
+              AND COALESCE(stage, '') NOT IN ('DealDone', 'Deal Done', 'HighInterest', 'Interested', 'Good Lead')
+              AND restored_tag IS DISTINCT FROM 'V12140_HOT_RESTORE'
               AND SUBSTRING(COALESCE(lead_date, '') FROM 1 FOR 10) ~ '^20[12][0-9]-[0-1][0-9]-[0-3][0-9]$'
               AND SUBSTRING(COALESCE(lead_date, '') FROM 1 FOR 10) <= $1
               AND (
                 COALESCE(stage, '') ~* '(never|not interested|dead|invalid|lost|rejected|junk)'
                 OR COALESCE(follow_up_status, '') ~* '(never|not interested|dead|invalid|lost)'
-                OR COALESCE(SUBSTRING(last_called FROM 1 FOR 10), '') <= $1
+                OR (NULLIF(TRIM(COALESCE(last_called, '')), '') IS NOT NULL AND SUBSTRING(last_called FROM 1 FOR 10) <= $1)
               )
             RETURNING lead_id, row_to_json(franchise_b2b_leads_v854.*)::jsonb AS jb
           )

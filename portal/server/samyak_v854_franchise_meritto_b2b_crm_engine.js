@@ -1156,7 +1156,19 @@ async function ensureV854FranchiseB2bTables(pool) {
         }
         // v12.1.35 P0: Idempotently backfill any RAM seed/Afroz leads missing from PostgreSQL SSOT (INSERT ... ON CONFLICT DO NOTHING, zero loss!)
         const pgMobSet = new Set(allDbRows.map(r => cleanMob10V854(r.mobile_10)).filter(Boolean));
-        const missingForPg = STATE_V854.leadsOrdered.filter(ld => ld && ld.mobile10 && !pgMobSet.has(ld.mobile10) && !ld.isCanary && !ld.is_canary);
+        // v12.1.40: never resurrect leads that were deliberately moved to the 6-month archive
+        const archivedIdSetV12140 = new Set();
+        const archivedMobSetV12140 = new Set();
+        try {
+          const arcQ = await pool.query(`SELECT lead_id, payload_json->>'mobile_10' AS m FROM franchise_b2b_leads_archived_6mo_v1040`);
+          for (const ar of (arcQ.rows || [])) {
+            if (ar.lead_id) archivedIdSetV12140.add(String(ar.lead_id));
+            const am = cleanMob10V854(ar.m);
+            if (am) archivedMobSetV12140.add(am);
+          }
+        } catch (_eArc) {}
+        const missingForPg = STATE_V854.leadsOrdered.filter(ld => ld && ld.mobile10 && !pgMobSet.has(ld.mobile10) && !ld.isCanary && !ld.is_canary
+          && !archivedIdSetV12140.has(String(ld.leadId || '')) && !archivedMobSetV12140.has(ld.mobile10));
         if (missingForPg.length > 0 && pool) {
           setImmediate(async () => {
             let insertedCnt = 0;
@@ -2832,7 +2844,8 @@ function mountV854FranchiseB2bRoutes(app, { getPool, samyakV700, samyakV780 }) {
           ? Array.from(new Set([cleanLow(viewerRosterMemPg.email), cleanLow(viewerRosterMemPg.name), ...(viewerRosterMemPg.aliases || []).map(cleanLow)]))
           : [cleanLow(viewer.email)];
 
-        const baseConds = [`COALESCE(is_canary, FALSE) = FALSE`];
+        // v12.1.40 STRICT MERITTO-ONLY RULE (same definition as /api/v12128/franchise-leads/pg-page)
+        const baseConds = [`COALESCE(is_canary, FALSE) = FALSE`, `(${require('./samyak_v12140_cross_view_ssot_engine').FRAN_MERITTO_SQL})`];
         const baseWhereParams = [];
         const addBaseParam = (val) => { baseWhereParams.push(val); return `$${baseWhereParams.length}`; };
 

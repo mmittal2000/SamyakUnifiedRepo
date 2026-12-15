@@ -231,18 +231,30 @@ async function runChromeAudit(cmdCookie, hrCookie, nonHrCookie) {
       const payCopyEditOutsideBtns = payWrap ? Array.from(payWrap.querySelectorAll('button')).filter(b => /copy|edit/i.test(b.textContent || '')).length : 0;
 
       // Bansuri geometry & 0ms drawer
+      // v12.1.40: ultra-slim TEXT-FREE strip (no pills / Radha text / %), click-anywhere opens drawer
+      const slimBar = document.getElementById('smyk1110BansuriBar');
+      const slimBarH = slimBar ? Math.round(slimBar.getBoundingClientRect().height * 10) / 10 : -1;
+      const slimBarTextLen = slimBar ? (slimBar.innerText || '').trim().length : -1;
+      const slimBarLegacyPills = slimBar ? slimBar.querySelectorAll('.smyk-v2-bansuri-pill, [data-s137-tasks], [data-s137-progress], [data-bansuri-radha-tick]').length : -1;
+      const slimBarRole = slimBar ? slimBar.getAttribute('role') : '';
       const shaft = document.querySelector('#smyk1110BansuriBar .smyk-v2-bansuri-shaft');
       const radha = document.querySelector('[data-bansuri-radha-tick="1"]');
       const handi = document.querySelector('[data-bansuri-handi="1"]');
       const shaftW = shaft ? shaft.getBoundingClientRect().width : 0;
       const bansuriOverlap = (radha && handi) ? overlaps(radha.getBoundingClientRect(), handi.getBoundingClientRect()) : false;
-      const progBtn = document.querySelector('[data-s137-progress="1"]');
-      if (progBtn) progBtn.click();
+      if (slimBar) slimBar.click();
       await new Promise(r => setTimeout(r, 900));
       const progSections = document.querySelectorAll('#s137ProgressDrawer .s137-sec').length;
       const progGiftCards = document.querySelectorAll('#s137ProgressDrawer .smyk-gift-card').length;
       const closePd = document.getElementById('s137PdClose');
       if (closePd) closePd.click();
+
+      // v12.1.40: Sitemap footer collapsed on first load (fresh profile, no localStorage opt-in)
+      const smFooter = document.querySelector('footer#smyk12128SitemapFooter');
+      const smToggle = smFooter ? smFooter.querySelector('#smyk12128SitemapToggleBtn') : null;
+      const sitemapToggleText = smToggle ? (smToggle.textContent || '').trim() : '';
+      const sitemapLinkCount = smFooter ? smFooter.querySelectorAll('a, .smyk12135-sm-grid, [data-sitemap-card]').length : -1;
+      const sitemapCollapsed = Boolean(smFooter && /Expand/i.test(sitemapToggleText) && sitemapLinkCount === 0);
 
       // Right dock hygiene
       const dock = document.getElementById('smyk700RightEdgeDock');
@@ -328,6 +340,11 @@ async function runChromeAudit(cmdCookie, hrCookie, nonHrCookie) {
       const heroStyle = heroEl ? getComputedStyle(heroEl) : null;
       const heroHasVideo = Boolean(heroEl && heroEl.querySelector('video'));
       const oldStickersInDrawer = document.querySelectorAll('#smykKanhaDrawerV2 .smyk-k2-avatar').length;
+      // v12.1.40: no '🦚 Ask Kanha' + role-badge ribbon; ✕ close button kept
+      const k2RibbonCount = document.querySelectorAll('.smyk-k2-hero-title, #smykK2RoleBadge').length;
+      const k2CloseBtnExists = Boolean(document.getElementById('smykK2CloseBtn'));
+      const k2HeroTopEl = drawer ? drawer.querySelector('.smyk-k2-hero-top') : null;
+      const k2HeroTopText = k2HeroTopEl ? (k2HeroTopEl.innerText || '').trim() : '';
       const firstGreet = (document.querySelector('#smykK2ChatLog .smyk-k2-msg.is-kanha') || { textContent: '' }).textContent;
 
       // Inspect Sacred Gifts Tab (🏆 Gifts) then return to Chat
@@ -391,6 +408,16 @@ async function runChromeAudit(cmdCookie, hrCookie, nonHrCookie) {
         payCopyEditOutsideBtns,
         shaftW: Math.round(shaftW),
         bansuriOverlap,
+        slimBarH,
+        slimBarTextLen,
+        slimBarLegacyPills,
+        slimBarRole,
+        sitemapToggleText,
+        sitemapLinkCount,
+        sitemapCollapsed,
+        k2RibbonCount,
+        k2CloseBtnExists,
+        k2HeroTopText,
         progSections,
         dockBadBtns,
         stageCount,
@@ -427,9 +454,21 @@ async function runChromeAudit(cmdCookie, hrCookie, nonHrCookie) {
       audit1280 && audit1280.hdrOverlapCount === 0 && audit1280.hdrClippedCount === 0 && audit1280.navNoOverflow && audit1280.payCopyEditOutsideBtns === 0,
       JSON.stringify({ items: audit1280.hdrItemsCount, overlaps: audit1280.hdrOverlapCount, clipped: audit1280.hdrClippedCount, navFit: audit1280.navNoOverflow, payBtns: audit1280.payCopyEditOutsideBtns, h: audit1280.hdrHeight })
     );
-    rec('Chrome 1280x800: Full-Width Golden Bansuri, 0px Radha/Handi Overlap & 4-Sec Drawer',
+    rec('Chrome 1280x800: Full-Width Golden Bansuri, Click-Anywhere Bar & 4-Sec Drawer',
       audit1280 && audit1280.shaftW > 460 && !audit1280.bansuriOverlap && audit1280.progSections === 4,
       JSON.stringify({ shaftW: audit1280.shaftW, bansuriOverlap: audit1280.bansuriOverlap, progSections: audit1280.progSections })
+    );
+    rec('v12.1.40: Chrome 1280x800 Ultra-Slim Bansuri (height <= 20px, innerText empty, 0 pills, role=button)',
+      audit1280 && audit1280.slimBarH > 0 && audit1280.slimBarH <= 20 && audit1280.slimBarTextLen === 0 && audit1280.slimBarLegacyPills === 0 && audit1280.slimBarRole === 'button',
+      JSON.stringify({ h: audit1280 && audit1280.slimBarH, textLen: audit1280 && audit1280.slimBarTextLen, legacyPills: audit1280 && audit1280.slimBarLegacyPills, role: audit1280 && audit1280.slimBarRole })
+    );
+    rec('v12.1.40: Ask Kanha Drawer Has No Title/Role-Badge Ribbon & Keeps ✕ Close',
+      audit1280 && audit1280.drawerOpen && audit1280.k2RibbonCount === 0 && audit1280.k2CloseBtnExists && !/ask\s*kanha/i.test(audit1280.k2HeroTopText || ''),
+      JSON.stringify({ drawerOpen: audit1280 && audit1280.drawerOpen, ribbon: audit1280 && audit1280.k2RibbonCount, closeBtn: audit1280 && audit1280.k2CloseBtnExists, heroTop: audit1280 && audit1280.k2HeroTopText })
+    );
+    rec('v12.1.40: Sitemap Footer Collapsed on First Load',
+      audit1280 && audit1280.sitemapCollapsed === true,
+      JSON.stringify({ toggle: audit1280 && audit1280.sitemapToggleText, links: audit1280 && audit1280.sitemapLinkCount })
     );
     rec('Chrome 1280x800: Right Dock Hygiene & Frameless Bottom-Right 10-Clip Kanha Stage',
       audit1280 && audit1280.dockBadBtns === 0 && audit1280.kanhaBottomRightVisible && audit1280.clipCycled && audit1280.visibleStickers === 0 && audit1280.askKanhaPillBelow === 0 && audit1280.drawerOpen && !audit1280.hasEnHiToggle && /Talk/i.test(audit1280.micBtnText),
@@ -604,11 +643,18 @@ async function runChromeAudit(cmdCookie, hrCookie, nonHrCookie) {
         const ri = el.getBoundingClientRect();
         if (ri.left < -1 || ri.right > window.innerWidth + 1) cl++;
       }
-      return { navDisplay, items: hdrItems.length, clipped: cl, innerW: window.innerWidth };
+      const slimBar = document.getElementById('smyk1110BansuriBar');
+      const barH = slimBar ? Math.round(slimBar.getBoundingClientRect().height * 10) / 10 : -1;
+      const barTextLen = slimBar ? (slimBar.innerText || '').trim().length : -1;
+      return { navDisplay, items: hdrItems.length, clipped: cl, innerW: window.innerWidth, barH, barTextLen };
     })()`);
     rec('Chrome 390x844 Mobile: TopNav Hidden & Header Clipped === 0',
       audit390 && audit390.navDisplay === 'none' && audit390.clipped === 0,
       JSON.stringify(audit390)
+    );
+    rec('v12.1.40: Chrome 390x844 Mobile Ultra-Slim Bansuri (height <= 20px, innerText empty)',
+      audit390 && audit390.barH >= 0 && audit390.barH <= 20 && audit390.barTextLen === 0,
+      JSON.stringify({ h: audit390 && audit390.barH, textLen: audit390 && audit390.barTextLen })
     );
 
     // 3. HR (Video Guide Visible) vs Non-HR Accounts (Video Guide Hidden)

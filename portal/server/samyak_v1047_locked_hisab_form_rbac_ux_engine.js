@@ -287,8 +287,12 @@ const STATE_V1047 = {
     const arr = Array.isArray(src[c]) ? src[c].map(r => Object.assign({}, r)) : [];
     STATE_V1047.custodianRows30d[c] = arr;
     for (const r of arr) {
+      // v12.1.40 (CMD-approved): the 48 static-seed PENDING rows were never persisted to PostgreSQL, so they can
+      // never be approved and used to inflate Home "Pending Approvals" (50 vs 0). They are now marked historic
+      // and excluded from the live approvals queue; only PG rows (samyak_hisab_kitab_entries_v1047) are pending.
       if (r.checkedStatus === 'PENDING') {
-        STATE_V1047.pendingAuditEntries.push(r);
+        r.checkedStatus = 'SEED_HISTORIC';
+        r.seedHistoricV12140 = true;
       }
     }
   }

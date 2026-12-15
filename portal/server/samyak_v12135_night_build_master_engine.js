@@ -1093,12 +1093,17 @@ function mountSamyakV12135NightBuildRoutes(app, deps = {}) {
       const allowed = new Set((ctx.viewer.allowedBranches || []).map(cleanLow));
       rows = rows.filter(r => cleanLow(r.mail_id || r.mailId) === ctx.email || allowed.has(cleanLow(r.branch_code || r.branchCode)));
     }
+    let centersSsotV12140 = null;
+    if (!ctx.viewer.isPartner) {
+      try { centersSsotV12140 = ((await require('./samyak_v12140_cross_view_ssot_engine').getCrossViewSsotV12140(ctx.pool)) || {}).centers || null; } catch (_eXvM) {}
+    }
     return res.json({
       ok: true,
       ssotMode: 'POSTGRESQL_PRIMARY_SHEET_1WAY_BACKUP_ONLY',
       sheetReadSunset: true,
       sourceSheetId: '11mH7eiAvLHWObZyOCeKGHm2dXO-tsJTHyzEeUflgb9M',
       count: rows.length,
+      centersSsotV12140,
       items: rows
     });
   });

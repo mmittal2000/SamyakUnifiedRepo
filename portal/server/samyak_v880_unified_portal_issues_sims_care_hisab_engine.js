@@ -808,8 +808,9 @@ async function ensureV880Tables(pool) {
     }
 
     // Apply Zero-Duplicity Canonical Collision Heals in PostgreSQL admissions & branches (A3 Mamta = Partner, Ajay Sharma 2612-22312, Dev Kumar Tak 2611-21531A)
-    await pool.query(`UPDATE branches SET ownership_group = 'Partner' WHERE ownership_group = 'Mamta Owned'`).catch(() => {});
-    await pool.query(`UPDATE admissions SET ownership_group = 'Partner' WHERE ownership_group = 'Mamta Owned'`).catch(() => {});
+    // v12.1.40 (CMD-approved reclassification): Mamta's 5 JV branches are now canonically tagged 'Mamta Owned'
+    // via samyak_center_class_v12140 — the legacy v8.8.0 "A3 Mamta = Partner" boot rewrite is retired so it can
+    // never undo the canonical classification on cold boot.
     await pool.query(`
       UPDATE admissions
          SET enrolment_id = '2612-22312'

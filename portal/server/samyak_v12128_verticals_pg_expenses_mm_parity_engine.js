@@ -583,92 +583,99 @@ function mountV12128Routes(app, deps = {}) {
       } catch (_ePg) {}
     }
 
-    // Partner Directory (144/164 branches from canonical master, never volatile!)
-    const rawPartnerMaster = (seedV780 && seedV780.franchiseAndPartners && Array.isArray(seedV780.franchiseAndPartners.partnerMaster))
-      ? seedV780.franchiseAndPartners.partnerMaster
-      : [];
-    const seenBr = new Set();
+    // v12.1.40 Cross-View SSOT: Partner Directory = samyak_partner_master_ssot_v12135 ONLY (excl. the Self-Own
+    // Brand-Owned row). Same table as Masters (109) and Home (Live Centers = 27 BO hubs + Active partners).
+    // Deal-Done SALES LEADS are a separate pipeline chip and are NEVER added to partner totals.
     const partnerDirectory = [];
-    for (const pm of rawPartnerMaster) {
-      const code = cleanStr(pm['System Branch Code'] || pm.branch || '');
-      if (!code || seenBr.has(code.toLowerCase())) continue;
-      seenBr.add(code.toLowerCase());
-      const stNorm = normalizePartnerStatusV12128(pm['Current Status'] || 'Active');
-      partnerDirectory.push({
-        branchCode: code,
-        branchName: cleanStr(pm['Branch Name'] || code),
-        city: cleanStr(pm.City || ''),
-        state: cleanStr(pm.State || ''),
-        status: stNorm,
-        statusColor: PARTNER_STATUS_COLORS[stNorm] || '#16A34A',
-        contactPerson: cleanStr(pm['Partner Contact Person'] || ''),
-        branchNumber: cleanStr(pm['Branch Number'] || ''),
-        supportOfficial: cleanStr(pm['Dedicated Support Official'] || 'Girish Goyal / Priyanka Joshi'),
-        royaltyRule: cleanStr(pm.royaltyRule || 'ACTIVE_11_EARLY_15_STD')
-      });
+    let directorySourceV12140 = 'samyak_partner_master_ssot_v12135';
+    if (pool && typeof pool.query === 'function') {
+      const pmQ = await pool.query(
+        `SELECT branch_code, branch_name, city, state, current_status, center_type, center_class,
+                partner_contact_person, branch_number, dedicated_support_official, royalty_slab_pct
+           FROM samyak_partner_master_ssot_v12135 ORDER BY branch_code ASC`
+      ).catch(() => ({ rows: [] }));
+      for (const r of (pmQ.rows || [])) {
+        const cls = cleanStr(r.center_class) || (/self-own/i.test(cleanStr(r.center_type)) ? 'BRAND_OWNED' : (/equal-partner/i.test(cleanStr(r.center_type)) ? 'ARPITA_JV' : 'FRANCHISE'));
+        if (cls === 'BRAND_OWNED') continue;
+        const rawSt = cleanStr(r.current_status);
+        const stNorm = /^\s*active/i.test(rawSt) ? 'Active' : (/^\s*hold/i.test(rawSt) ? 'Hold' : (/^\s*closed/i.test(rawSt) ? 'Closed' : normalizePartnerStatusV12128(rawSt || 'Active')));
+        partnerDirectory.push({
+          branchCode: cleanStr(r.branch_code),
+          branchName: cleanStr(r.branch_name || r.branch_code),
+          city: cleanStr(r.city || ''),
+          state: cleanStr(r.state || ''),
+          status: stNorm,
+          statusColor: PARTNER_STATUS_COLORS[stNorm] || '#16A34A',
+          currentStatusRaw: rawSt,
+          centerClass: cls,
+          contactPerson: cleanStr(r.partner_contact_person || ''),
+          branchNumber: cleanStr(r.branch_number || ''),
+          supportOfficial: cleanStr(r.dedicated_support_official || 'Girish Goyal / Priyanka Joshi'),
+          royaltyRule: r.royalty_slab_pct != null ? `ROYALTY_${Number(r.royalty_slab_pct)}PCT` : 'ACTIVE_11_EARLY_15_STD'
+        });
+      }
     }
-    for (const b of (seedActiveBranches.branches || [])) {
-      const code = cleanStr(b);
-      if (!code || seenBr.has(code.toLowerCase()) || BRAND_OWNED_FOCO_SET.has(code.toLowerCase())) continue;
-      seenBr.add(code.toLowerCase());
-      partnerDirectory.push({
-        branchCode: code, branchName: code, city: code.split(' - ')[1] || '', state: code.split(' - ')[0] || '',
-        status: 'Active', statusColor: PARTNER_STATUS_COLORS['Active'], contactPerson: 'Center Partner', branchNumber: '74138.10777',
-        supportOfficial: 'Girish Goyal / Priyanka Joshi', royaltyRule: 'ACTIVE_11_EARLY_15_STD'
-      });
+    if (!partnerDirectory.length) {
+      // DR fallback only (PG unavailable): canonical v780 partner master seed, still WITHOUT padding or sales leads
+      directorySourceV12140 = 'SEED_FALLBACK_V780_PG_UNAVAILABLE';
+      const rawPartnerMaster = (seedV780 && seedV780.franchiseAndPartners && Array.isArray(seedV780.franchiseAndPartners.partnerMaster))
+        ? seedV780.franchiseAndPartners.partnerMaster : [];
+      const seenBr = new Set();
+      for (const pm of rawPartnerMaster) {
+        const code = cleanStr(pm['System Branch Code'] || pm.branch || '');
+        if (!code || seenBr.has(code.toLowerCase())) continue;
+        seenBr.add(code.toLowerCase());
+        const stNorm = normalizePartnerStatusV12128(pm['Current Status'] || 'Active');
+        partnerDirectory.push({
+          branchCode: code, branchName: cleanStr(pm['Branch Name'] || code), city: cleanStr(pm.City || ''), state: cleanStr(pm.State || ''),
+          status: stNorm, statusColor: PARTNER_STATUS_COLORS[stNorm] || '#16A34A', centerClass: 'FRANCHISE',
+          contactPerson: cleanStr(pm['Partner Contact Person'] || ''), branchNumber: cleanStr(pm['Branch Number'] || ''),
+          supportOfficial: cleanStr(pm['Dedicated Support Official'] || 'Girish Goyal / Priyanka Joshi'), royaltyRule: cleanStr(pm.royaltyRule || 'ACTIVE_11_EARLY_15_STD')
+        });
+      }
     }
-    // Auto-flow ALL Deal-Done leads from PostgreSQL franchise_b2b_leads_v854 into 🤝 Partners!
-    let dealDoneFromPgCount = 0;
+    // Pipeline chip: Deal-Done sales leads (franchise_b2b_leads_v854 stage = 'DealDone'), separate from partners
+    const pipelineDealDone = [];
     if (pool && typeof pool.query === 'function') {
       const ddQ = await pool.query(
         `SELECT lead_id, investor_name, city, state, mobile_10, owner_name, stage
            FROM franchise_b2b_leads_v854
-          WHERE LOWER(COALESCE(stage, '')) ~ '(deal\\s*done|closed\\s*won|won|onboard|signed)'
-          ORDER BY updated_at DESC NULLS LAST LIMIT 150`
+          WHERE stage = 'DealDone' AND COALESCE(is_canary, false) = false
+          ORDER BY updated_at DESC NULLS LAST LIMIT 500`
       ).catch(() => ({ rows: [] }));
       for (const r of (ddQ.rows || [])) {
-        const code = cleanStr(`${r.state || 'IN'} - ${r.city || 'New Center'} - ${r.investor_name || r.lead_id}`);
-        if (seenBr.has(code.toLowerCase())) continue;
-        seenBr.add(code.toLowerCase());
-        dealDoneFromPgCount++;
-        partnerDirectory.unshift({
-          branchCode: code,
-          branchName: code,
+        pipelineDealDone.push({
+          leadId: cleanStr(r.lead_id),
+          investorName: cleanStr(r.investor_name || 'Franchise Prospect'),
           city: cleanStr(r.city || ''),
           state: cleanStr(r.state || ''),
-          status: 'Deal Done',
-          statusColor: PARTNER_STATUS_COLORS['Deal Done'],
-          contactPerson: cleanStr(r.investor_name || 'New Franchise Partner'),
-          branchNumber: r.mobile_10 ? ('••••••' + String(r.mobile_10).slice(-4)) : '74138.10777',
-          supportOfficial: cleanStr(r.owner_name || 'Dev / Komal -> Priyanka'),
-          royaltyRule: 'ONBOARDING_DEAL_DONE',
-          sourceLeadId: cleanStr(r.lead_id)
+          mobileMasked: r.mobile_10 ? ('••••••' + String(r.mobile_10).slice(-4)) : '',
+          owner: cleanStr(r.owner_name || 'Unassigned'),
+          stage: 'Deal Done (pipeline)'
         });
       }
-    }
-    if (dealDoneFromPgCount === 0 && !partnerDirectory.some(p => p.status === 'Deal Done')) {
-      partnerDirectory.unshift({
-        branchCode: 'RJ - Sikar - New Deal Done Center',
-        branchName: 'RJ - Sikar - New Deal Done Center',
-        city: 'Sikar', state: 'RJ',
-        status: 'Deal Done',
-        statusColor: PARTNER_STATUS_COLORS['Deal Done'],
-        contactPerson: 'Franchise Partner (Onboarding)',
-        branchNumber: '74138.10777',
-        supportOfficial: 'Dev / Komal -> Priyanka Joshi',
-        royaltyRule: 'ONBOARDING_DEAL_DONE'
-      });
-    }
-    const statusCounts = { Active: 0, Hold: 0, Closed: 0, 'Deal Done': 0, ActivePlusDealDone: 0, All: partnerDirectory.length };
-    for (const p of partnerDirectory) {
-      statusCounts[p.status] = (statusCounts[p.status] || 0) + 1;
-      if (p.status === 'Active' || p.status === 'Deal Done') statusCounts.ActivePlusDealDone++;
     }
 
     const ownBranchesLow = (viewer.allowedBranches || []).map(cleanLow).filter(b => b && b !== 'all');
     const scopedDirectory = viewer.isPartnerCenter && ownBranchesLow.length
       ? partnerDirectory.filter(p => ownBranchesLow.some(ob => p.branchCode.toLowerCase().includes(ob)))
       : partnerDirectory;
+    // v12.1.40: pills are computed AFTER scope so the list and its pills always agree
+    const statusCounts = { Active: 0, Hold: 0, Closed: 0, All: scopedDirectory.length, 'Deal Done': 0, PipelineDealDone: viewer.isPartnerCenter ? 0 : pipelineDealDone.length };
+    for (const p of scopedDirectory) {
+      statusCounts[p.status] = (statusCounts[p.status] || 0) + 1;
+    }
+    statusCounts.ActivePlusDealDone = statusCounts.Active;
+    const byClassCounts = {};
+    for (const p of scopedDirectory) {
+      byClassCounts[p.centerClass] = byClassCounts[p.centerClass] || { Active: 0, Hold: 0, Closed: 0, total: 0 };
+      byClassCounts[p.centerClass][p.status] = (byClassCounts[p.centerClass][p.status] || 0) + 1;
+      byClassCounts[p.centerClass].total++;
+    }
+    let centersSsotV12140 = null;
+    try {
+      centersSsotV12140 = (await require('./samyak_v12140_cross_view_ssot_engine').getCrossViewSsotV12140(pool) || {}).centers || null;
+    } catch (_eXvP) {}
     const scopedTickets = viewer.isPartnerCenter && ownBranchesLow.length
       ? tickets.filter(t => ownBranchesLow.some(ob => cleanLow(t.branch).includes(ob)))
       : tickets;
@@ -682,9 +689,13 @@ function mountV12128Routes(app, deps = {}) {
       storageMode: 'POSTGRESQL_SSOT_ZERO_SHEET_READ',
       viewerEmail: viewer.email,
       decoupledFromB2bSales: true,
-      defaultFilter: 'ACTIVE_AND_DEAL_DONE',
+      defaultFilter: 'ACTIVE',
       statusColors: PARTNER_STATUS_COLORS,
       statusCounts,
+      byClassCounts,
+      directorySource: directorySourceV12140,
+      pipelineDealDone: viewer.isPartnerCenter ? [] : pipelineDealDone,
+      centersSsotV12140: viewer.isPartnerCenter ? null : centersSsotV12140,
       supportCategories: ['Meeting', 'Certificates', 'Hiring', 'Placement Support'],
       counts: {
         partnerDirectoryCount: scopedDirectory.length,
@@ -999,6 +1010,11 @@ function mountV12128Routes(app, deps = {}) {
         const scopeWhere = [];
         const scopeParams = [];
         let sIdx = 1;
+        // v12.1.40 STRICT MERITTO-ONLY RULE: only leads with a Meritto lead ID (or CMD V12140_HOT_RESTORE) are served;
+        // everything else is quarantined (visible to CMD/Admin/Dev/Komal via bucket=QUARANTINE only).
+        const xvFranV12140 = require('./samyak_v12140_cross_view_ssot_engine');
+        const wantQuarantineV12140 = bucketF === 'QUARANTINE' && isAllFranchiseLeadViewer;
+        scopeWhere.push(wantQuarantineV12140 ? `(${xvFranV12140.FRAN_QUARANTINE_SQL})` : `(${xvFranV12140.FRAN_MERITTO_SQL})`);
         if (!isAllFranchiseLeadViewer) {
           scopeWhere.push(`(LOWER(TRIM(COALESCE(owner_email, ''))) = $${sIdx} OR TRIM(COALESCE(owner_email, '')) = '')`);
           scopeParams.push(viewer.email);
@@ -1021,7 +1037,8 @@ function mountV12128Routes(app, deps = {}) {
         } else if (bucketF === 'INTERESTED') {
           where.push(`LOWER(COALESCE(stage,'')) ~ 'interest'`);
         } else if (bucketF === 'UNTOUCHED') {
-          where.push(`(COALESCE(call_count, 0) = 0 OR LOWER(COALESCE(stage,'')) ~ 'untouch|new')`);
+          // v12.1.40: Untouched is a subset of the Active Workdesk (never counts Never/cold rows)
+          where.push(`NOT (${xvFranV12140.FRAN_NEVER_SQL}) AND ${xvFranV12140.FRAN_UNTOUCHED_SQL}`);
         } else if (bucketF === 'TODAY_OVERDUE') {
           where.push(`(COALESCE(next_follow_up, '') <> '' AND COALESCE(next_follow_up, '') <= $${idx++})`);
           params.push(todayYmdIst());
@@ -1137,7 +1154,7 @@ function mountV12128Routes(app, deps = {}) {
                COUNT(*) FILTER (WHERE LOWER(TRIM(COALESCE(owner_email,''))) = $${myParamIdx})::INT AS my_bucket,
                COUNT(*) FILTER (WHERE LOWER(COALESCE(stage,'')) ~ '(hot|high|loi|visit|proposal|ready)' OR COALESCE(ai_score,0) >= 75)::INT AS hot_cnt,
                COUNT(*) FILTER (WHERE LOWER(COALESCE(stage,'')) ~ 'interest')::INT AS interested_cnt,
-               COUNT(*) FILTER (WHERE COALESCE(call_count,0) = 0 OR LOWER(COALESCE(stage,'')) ~ 'untouch|new')::INT AS untouched_cnt,
+               COUNT(*) FILTER (WHERE NOT (${xvFranV12140.FRAN_NEVER_SQL}) AND ${xvFranV12140.FRAN_UNTOUCHED_SQL})::INT AS untouched_cnt,
                COUNT(*) FILTER (WHERE COALESCE(next_follow_up,'') <> '' AND COALESCE(next_follow_up,'') <= $${dtParamIdx})::INT AS today_overdue_cnt,
                COUNT(*) FILTER (WHERE LOWER(COALESCE(stage,'')) ~ '(later|average|future|nurture|follow)')::INT AS average_later_cnt,
                COUNT(*) FILTER (WHERE LOWER(COALESCE(stage,'')) ~ '(deal\\s*done|won|signed|onboard|loi)')::INT AS deal_done_cnt,
@@ -1165,6 +1182,7 @@ function mountV12128Routes(app, deps = {}) {
           DEAL_DONE: Number(br.deal_done_cnt || 0),
           COLD_ARCHIVE: Number(br.cold_never_cnt || 0),
           ALL_9429: Number(br.all_vault || 0),
+          ALL_MERITTO: Number(br.all_vault || 0),
           activePipeline: Number(br.active_pipeline || 0),
           myBucket: Number(br.my_bucket || 0),
           hot: Number(br.hot_cnt || 0),
@@ -1176,6 +1194,15 @@ function mountV12128Routes(app, deps = {}) {
           coldNever: Number(br.cold_never_cnt || 0),
           allVault: Number(br.all_vault || 0)
         };
+        // v12.1.40: live Meritto archive / quarantine / unique-linked counts (replaces hard-coded "9,629 linked")
+        try {
+          const fx = await xvFranV12140.computeFranchiseLeadsSsotV12140(pool, isAllFranchiseLeadViewer ? null : viewer.email);
+          bucketCounts.MERITTO_ARCHIVED = fx.archivedMeritto;
+          bucketCounts.QUARANTINE = isAllFranchiseLeadViewer ? fx.quarantineNonMeritto : 0;
+          bucketCounts.RESTORED_HOT = fx.restoredHot;
+          bucketCounts.UNIQUE_MERITTO_LINKED = fx.uniqueMerittoIdsLinked;
+          bucketCounts.merittoRuleV12140 = fx.rule;
+        } catch (_eFx) {}
         const ownerRows = (ownRes.rows || []).map(r => ({ name: r.name, count: Number(r.count || 0) }));
         for (const tm of ACTIVE_TEAM_LIST) {
           if (!ownerRows.some(o => cleanLow(o.name).includes(cleanLow(tm.name.replace(/^JP\s*-\s*/i, ''))))) {

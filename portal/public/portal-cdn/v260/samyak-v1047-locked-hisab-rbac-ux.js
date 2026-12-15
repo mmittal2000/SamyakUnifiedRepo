@@ -304,9 +304,11 @@
           rows.slice(0, 80).forEach(function (r) {
             var auditCell = r.checkedStatus === 'YES'
               ? '<span style="color:#059669;font-weight:700;">✓ Checked</span>'
-              : (canAudit
+              : (r.checkedStatus === 'SEED_HISTORIC'
+                ? '<span style="color:#475569;font-weight:700;" title="v12.1.40: static seed row, excluded from CMD Approvals">🗄 Historic</span>'
+                : (canAudit
                   ? '<button type="button" data-audit-id="' + r.entryId + '" style="background:#2563eb;color:#fff;border:none;border-radius:5px;padding:2px 7px;font-size:11px;cursor:pointer;">Approve ✓</button>'
-                  : '<span style="color:#d97706;font-weight:700;">⏳ Pending</span>');
+                  : '<span style="color:#d97706;font-weight:700;">⏳ Pending</span>'));
             html += '<tr>' +
               '<td>' + (r.dateFormatted || r.dateYmd) + '</td>' +
               '<td><strong>' + r.custodian + '</strong></td>' +

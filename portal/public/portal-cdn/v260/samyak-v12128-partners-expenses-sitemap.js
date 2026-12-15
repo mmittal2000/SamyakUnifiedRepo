@@ -87,7 +87,7 @@
     var state = {
       subTab: opts.subTab || 'DIRECTORY',
       q: '',
-      statusFilter: 'ACTIVE_AND_DEAL_DONE',
+      statusFilter: 'Active', // v12.1.40: Deal-Done sales leads are a separate pipeline chip
       commAudience: 'Active',
       selectedPartner360: null,
       p360Tab: 'OVERVIEW',
@@ -156,7 +156,6 @@
         { id: 'Active', color: '#16A34A', cnt: stCounts.Active },
         { id: 'Hold', color: '#D97706', cnt: stCounts.Hold },
         { id: 'Closed', color: '#DC2626', cnt: stCounts.Closed },
-        { id: 'Deal Done', color: '#2563EB', cnt: stCounts['Deal Done'] },
         { id: 'All', color: '#475569', cnt: stCounts.All }
       ];
       var selAudTop = audOptsAll.find(function (a) { return a.id === state.commAudience; }) || audOptsAll[0];
@@ -196,21 +195,23 @@
 
       var bodyHtml = '';
       if (state.subTab === 'DIRECTORY') {
+        // v12.1.40 Cross-View SSOT pills: Active / Hold / Closed / All (= samyak_partner_master_ssot_v12135, excl. Brand-Owned)
         var pillDef = [
-          { id: 'ACTIVE_AND_DEAL_DONE', label: 'Active + Deal Done', cnt: stCounts.ActivePlusDealDone, color: '#0f766e' },
           { id: 'Active', label: 'Active', cnt: stCounts.Active, color: '#16A34A' },
-          { id: 'Deal Done', label: 'Deal Done', cnt: stCounts['Deal Done'], color: '#2563EB' },
           { id: 'Hold', label: 'Hold', cnt: stCounts.Hold, color: '#D97706' },
           { id: 'Closed', label: 'Closed', cnt: stCounts.Closed, color: '#DC2626' },
-          { id: 'ALL', label: 'All', cnt: stCounts.All, color: '#475569' }
+          { id: 'ALL', label: 'All Partners', cnt: stCounts.All, color: '#475569' }
         ];
+        var csV12140 = d.centersSsotV12140 || null;
         bodyHtml =
           renderBroadcastBar() +
-          '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;" data-partner-status-pills="1">' +
+          '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;align-items:center;" data-partner-status-pills="1">' +
             pillDef.map(function (pd) {
               var on = state.statusFilter === pd.id;
               return '<button type="button" data-pstatus-pill="' + esc(pd.id) + '" style="padding:5px 11px;border-radius:999px;font-size:11.5px;font-weight:800;cursor:pointer;border:1.5px solid ' + pd.color + ';background:' + (on ? pd.color : '#fff') + ';color:' + (on ? '#fff' : pd.color) + ';">' + esc(pd.label) + ' (' + Number(pd.cnt || 0) + ')</button>';
             }).join('') +
+            (Number(stCounts.PipelineDealDone || 0) > 0 ? '<button type="button" data-ptab="ONBOARDING_WORKFLOW" data-v12140-pipeline-chip="1" title="Deal-Done SALES LEADS (franchise_b2b_leads_v854) — not yet live, never counted in Partner totals" style="padding:5px 11px;border-radius:999px;font-size:11.5px;font-weight:800;cursor:pointer;border:1.5px dashed #2563EB;background:#eff6ff;color:#1e40af;">🧭 Pipeline · Deal Done, not live (' + Number(stCounts.PipelineDealDone || 0) + ')</button>' : '') +
+            (csV12140 ? '<span data-v12140-centers-formula="1" style="font-size:11px;color:#475569;font-weight:700;">' + esc(csV12140.formula || '') + '</span>' : '') +
           '</div>' +
           '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">' +
             '<input id="smyk12128PDirQ" class="smyk12128-in" placeholder="Search Partner branch, city, contact..." value="' + esc(state.q) + '" style="min-width:220px;flex:1;max-width:360px;">' +
@@ -225,7 +226,10 @@
           }).join('') +
           '</tbody></table></div>';
       } else if (state.subTab === 'ONBOARDING_WORKFLOW') {
-        var dealDoneRows = dir.filter(function (p) { return p.status === 'Deal Done'; });
+        // v12.1.40: onboarding pipeline = Deal-Done sales leads (separate from the partner directory)
+        var dealDoneRows = (Array.isArray(d.pipelineDealDone) ? d.pipelineDealDone : []).map(function (x) {
+          return { branchCode: (x.state || 'IN') + ' - ' + (x.city || 'New Center') + ' - ' + (x.investorName || x.leadId), contactPerson: x.investorName || '', supportOfficial: x.owner || '', status: 'Deal Done', city: x.city || '', state: x.state || '' };
+        });
         bodyHtml =
           '<div style="background:#eff6ff;border:1px solid #93c5fd;border-radius:12px;padding:12px;margin-bottom:10px;" data-partner-onboarding-workflow="1">' +
             '<div style="font-weight:900;color:#1e40af;font-size:14px;margin-bottom:4px;">🚀 Partner Launch &amp; Onboarding Workflow (' + dealDoneRows.length + ' Deal-Done Centers)</div>' +
@@ -239,7 +243,7 @@
         bodyHtml =
           '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-bottom:10px;" data-partner-all-branches="1">' +
             '<div class="smyk12128-kpi" style="border-top:3px solid #16A34A;"><div class="lbl">Active Centers</div><div class="val" style="color:#16A34A;">' + stCounts.Active + '</div></div>' +
-            '<div class="smyk12128-kpi" style="border-top:3px solid #2563EB;"><div class="lbl">Deal Done / Onboarding</div><div class="val" style="color:#2563EB;">' + stCounts['Deal Done'] + '</div></div>' +
+            '<div class="smyk12128-kpi" style="border-top:3px solid #2563EB;"><div class="lbl">Pipeline · Deal Done (not live)</div><div class="val" style="color:#2563EB;">' + Number(stCounts.PipelineDealDone || 0) + '</div></div>' +
             '<div class="smyk12128-kpi" style="border-top:3px solid #D97706;"><div class="lbl">On Hold</div><div class="val" style="color:#D97706;">' + stCounts.Hold + '</div></div>' +
             '<div class="smyk12128-kpi" style="border-top:3px solid #DC2626;"><div class="lbl">Closed</div><div class="val" style="color:#DC2626;">' + stCounts.Closed + '</div></div>' +
           '</div>' +
@@ -331,7 +335,7 @@
           '</div>' +
           '<div class="smyk12128-tabs">' +
             '<button type="button" class="smyk12128-tab ' + (state.subTab === 'DIRECTORY' ? 'active' : '') + '" data-ptab="DIRECTORY">🤝 Partner Directory (' + dir.length + ')</button>' +
-            '<button type="button" class="smyk12128-tab ' + (state.subTab === 'ONBOARDING_WORKFLOW' ? 'active' : '') + '" data-ptab="ONBOARDING_WORKFLOW">🚀 Onboarding Workflow (' + stCounts['Deal Done'] + ')</button>' +
+            '<button type="button" class="smyk12128-tab ' + (state.subTab === 'ONBOARDING_WORKFLOW' ? 'active' : '') + '" data-ptab="ONBOARDING_WORKFLOW">🚀 Onboarding Pipeline (' + Number(stCounts.PipelineDealDone || 0) + ')</button>' +
             '<button type="button" class="smyk12128-tab ' + (state.subTab === 'ALL_BRANCHES_STATUS' ? 'active' : '') + '" data-ptab="ALL_BRANCHES_STATUS">🏢 All Branches &amp; Status (' + dir.length + ')</button>' +
             '<button type="button" class="smyk12128-tab ' + (state.subTab === 'STAFF_ONB_L1' ? 'active' : '') + '" data-ptab="STAFF_ONB_L1">🛡️ Partner Staff Onboarding (L1)</button>' +
             '<button type="button" class="smyk12128-tab ' + (state.subTab === 'SUPPORT' ? 'active' : '') + '" data-ptab="SUPPORT">🎫 4-Cat Support Desk (' + tickets.length + ')</button>' +

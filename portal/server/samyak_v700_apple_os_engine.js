@@ -1534,6 +1534,22 @@ function safePgNumericExprV733(colName) {
   return `(CASE WHEN ${cleaned} ~ '^-?[0-9]+(\\.[0-9]+)?$' THEN (${cleaned})::numeric ELSE 0 END)`;
 }
 
+// v12.1.40: exact PG pill counts for the Students tab (scoped to the viewer's branches when not all-branch)
+async function getStudentPillsForViewerV12140(pool, viewer) {
+  try {
+    if (!pool) return null;
+    const xv = require('./samyak_v12140_cross_view_ssot_engine');
+    if (viewer && viewer.canViewAllBranches) {
+      const snap = await xv.getCrossViewSsotV12140(pool);
+      return (snap && snap.students && !snap.students.error) ? snap.students : null;
+    }
+    const allowed = ((viewer && viewer.allowedBranches) || []).map(cleanLow).filter(b => b && b !== 'all');
+    if (!allowed.length) return null;
+    const r = await pool.query(`SELECT branch_code FROM branches WHERE LOWER(TRIM(branch_name)) = ANY($1::text[]) OR LOWER(branch_code) = ANY($1::text[])`, [allowed]);
+    return await xv.computeStudentPillsV12140(pool, (r.rows || []).map(x => x.branch_code));
+  } catch (_e) { return null; }
+}
+
 async function queryStudentsDirectoryV700(pool, viewer, params = {}) {
   const q = cleanStr(params.q || '');
   const branchFilter = cleanStr(params.branch || 'ALL');
@@ -1575,6 +1591,10 @@ async function queryStudentsDirectoryV700(pool, viewer, params = {}) {
   // (avoiding 46,538 historical 2018-2025 alumni inflating active branch counts or stale pre-Dec-7 SQL balances).
   // Switch to PostgreSQL 46,538 archive when cohort === 'ALL_46K', OR when searching `q` for an enrollment ID or alumni not in active 7,180!
   let usePgArchive = (cohort === 'ALL_46K');
+  // v12.1.40: Active cohort is served from PostgreSQL (v_samyak_active_cohort_v12140) so "Showing N" and every pill
+  // are exact COUNT(*) — no RAM seed totals (7,890) and no hard-coded 46,536/46,538 universe.
+  const activeCohortPgV12140 = Boolean(pool && /^ACTIVE/.test(cohort) && String(process.env.SAMYAK_V12140_ACTIVE_PG || '1') !== '0');
+  if (activeCohortPgV12140) usePgArchive = true;
   const qNormId12119 = studentLedgerV12119.normalizeEnrollmentIdV12119(q);
   if (!usePgArchive && q && preset === 'ALL') {
     const qlCheck = cleanLow(q);
@@ -1700,6 +1720,9 @@ async function queryStudentsDirectoryV700(pool, viewer, params = {}) {
           `CAST("${cId}" AS TEXT) !~ '^PROBE-DRY-' AND UPPER(TRIM(CAST("${cId}" AS TEXT))) NOT IN ('2612-23793','2612-25660','2612-23789','2612-24318','2612-23275','2612-26633','2612-24537','2612-29091','2612-24171','2612-27383','2612-26548','2612-25855','2612-25774','2612-28221','2612-26446','2612-28302','2612-27635','2612-24115','2612-27474','2612-28891','2612-24387','2612-23147')`
         ];
         const vals = [];
+        if (activeCohortPgV12140) {
+          where.push(`CAST("${cId}" AS TEXT) IN (SELECT enrollment_id FROM v_samyak_active_cohort_v12140)`);
+        }
 
         if (!viewer.canViewAllBranches && effectiveViewerBranches.length > 0) {
           where.push(buildBranchSqlClause(effectiveViewerBranches, vals, false));
@@ -1715,9 +1738,14 @@ async function queryStudentsDirectoryV700(pool, viewer, params = {}) {
         } else if (branchFilter && branchFilter !== 'ALL' && !/^\d{4}\s*-\s*\d{4,6}$/.test(q)) {
           if (branchFilter === 'BRAND_OWNED_27' || branchFilter === 'BRAND_OWNED') {
             // v12.1.31 P0 Fix: NEVER intersect Partner / Branch-Scoped Counselors with Brand-Owned scope!
-            if (viewer.canViewAllBranches) where.push(buildBranchSqlClause(boBranches, vals, false));
+            // v12.1.40: Active cohort uses the canonical PG center classification (same as the Brand-Owned pill)
+            if (viewer.canViewAllBranches) where.push(activeCohortPgV12140
+              ? `CAST("branch_code" AS TEXT) IN (SELECT branch_code FROM samyak_center_class_v12140 WHERE center_class = 'BRAND_OWNED')`
+              : buildBranchSqlClause(boBranches, vals, false));
           } else if (branchFilter === 'PARTNER_148' || branchFilter === 'PARTNER') {
-            if (viewer.canViewAllBranches) where.push(buildBranchSqlClause(boBranches, vals, true));
+            if (viewer.canViewAllBranches) where.push(activeCohortPgV12140
+              ? `CAST("branch_code" AS TEXT) IN (SELECT branch_code FROM samyak_center_class_v12140 WHERE center_class IN ('FRANCHISE','ARPITA_JV','MAMTA_JV'))`
+              : buildBranchSqlClause(boBranches, vals, true));
           } else {
             where.push(buildBranchSqlClause([branchFilter], vals, false));
           }
@@ -1880,12 +1908,17 @@ async function queryStudentsDirectoryV700(pool, viewer, params = {}) {
           };
         });
 
+        const pillsV12140 = await getStudentPillsForViewerV12140(pool, viewer);
         return {
           ok: true,
-          source: 'POSTGRESQL_LIVE_46K',
+          source: activeCohortPgV12140 ? 'POSTGRESQL_ACTIVE_COHORT_V12140' : 'POSTGRESQL_LIVE_46K',
+          cohort: activeCohortPgV12140 ? 'ACTIVE_7180' : cohort,
           lensApplied: lens,
           mineFallbackUsed,
-          totalIndexedUniverse: 46538,
+          pillsV12140,
+          activeCohortTotal: pillsV12140 ? pillsV12140.activeCohort : null,
+          fy2026EnrollmentsTotal: pillsV12140 ? pillsV12140.fy2026 : null,
+          totalIndexedUniverse: pillsV12140 ? pillsV12140.allRecords : null,
           totalMatched: pgOut.totalMatched,
           totalDueMatchedRs: pgOut.totalDueMatched,
           totalPaidMatchedRs: pgOut.totalPaidMatched,
@@ -2133,6 +2166,7 @@ async function queryStudentsDirectoryV700(pool, viewer, params = {}) {
   const finalTotalPaid = (canonPageMap12119.size > 0 && slice.length === totalMatched)
     ? slice.reduce((acc, x) => acc + (x.paidFeeRs || 0), 0)
     : totalPaidMatchedRs;
+  const pillsFallbackV12140 = await getStudentPillsForViewerV12140(pool, viewer);
   const finalTotalDue = (canonPageMap12119.size > 0 && slice.length === totalMatched)
     ? slice.reduce((acc, x) => acc + (x.balanceDueRs || 0), 0)
     : totalDueMatchedRs;
@@ -2143,9 +2177,10 @@ async function queryStudentsDirectoryV700(pool, viewer, params = {}) {
     cohort: 'ACTIVE_7180',
     lensApplied: lens,
     mineFallbackUsed,
-    activeCohortTotal: buildFallbackSeedStudentsV700(false).length,
-    fy2026EnrollmentsTotal: 17867,
-    totalIndexedUniverse: 46538,
+    pillsV12140: pillsFallbackV12140,
+    activeCohortTotal: pillsFallbackV12140 ? pillsFallbackV12140.activeCohort : buildFallbackSeedStudentsV700(false).length,
+    fy2026EnrollmentsTotal: pillsFallbackV12140 ? pillsFallbackV12140.fy2026 : null,
+    totalIndexedUniverse: pillsFallbackV12140 ? pillsFallbackV12140.allRecords : null,
     totalMatched,
     totalNetFeeMatchedRs: finalTotalNetFee,
     totalDueMatchedRs: finalTotalDue,
@@ -3035,7 +3070,8 @@ function buildYoYAndBenchmarksV700(viewer, periodKey = 'currentMonth') {
       hubs27
     },
     franchiseSummary: viewer.isPartner ? null : {
-      networkCount: 148,
+      // v12.1.40: no static 148 — v1020 overwrites with Cross-View Centers SSOT (27 BO + Active partners)
+      networkCount: null,
       activeCount: frRows.length,
       collectedRs: frRows.reduce((s, x) => s + Number(x.amtRs || 0), 0),
       admCount: frRows.reduce((s, x) => s + Number(x.admCount || 0), 0),
@@ -3979,6 +4015,21 @@ function mountV700Routes(app, getPool) {
     }));
 
     const vmDec07 = (v735Engine.seedCertsFormsV735 && v735Engine.seedCertsFormsV735.verifiedMetricsDec07) || {};
+    // v12.1.40 Cross-View SSOT (single PG definition shared by Home / Partners / Masters / Students / Leads)
+    let ssotV12140 = null;
+    try {
+      const xv12140 = require('./samyak_v12140_cross_view_ssot_engine');
+      ssotV12140 = xv12140.peekCrossViewSsotV12140(poolBoot) || await Promise.race([
+        xv12140.getCrossViewSsotV12140(poolBoot),
+        new Promise(resolve => setTimeout(() => resolve(null), 2500))
+      ]);
+    } catch (_eX12140) { ssotV12140 = null; }
+    const sx = ssotV12140 || {};
+    const sxStu = (sx.students && !sx.students.error) ? sx.students : null;
+    const sxAppr = (sx.approvals && !sx.approvals.error) ? sx.approvals : null;
+    const sxDues = (sx.cashDues && sx.cashDues.dues) ? sx.cashDues.dues : null;
+    const sxCash = (sx.cashDues && sx.cashDues.cash) ? sx.cashDues.cash : null;
+    const sxCenters = (sx.centers && !sx.centers.error) ? sx.centers : null;
     const rawBoot = {
       ok: true,
       version: '9.0.0',
@@ -4005,20 +4056,27 @@ function mountV700Routes(app, getPool) {
       oldSsAmnestyActiveNow: Date.now() <= v760Engine.OLD_SS_AMNESTY_UNTIL_MS_V760,
       allCanonicalTabIds: CANONICAL_TOP_TABS_V700.map(t => t.id),
       homeBento: {
-        studentsCardSubtitle: '7,180 Active · 12 Forms · 783 Certs · Dues',
-        activeEnrolledStudents: buildFallbackSeedStudentsV700(false).length,
-        fy2026TotalEnrollments: 17867,
-        totalIndexedStudents: 46538,
-        activeOpenDueTotalRs: (viewer.isEffectiveCmd || viewer.isSubAdmin) ? (vmDec07.activeOpenDueTotalRs || 29349017) : null,
-        activeOpenDueStudents: vmDec07.activeOpenDueStudents || 2724,
+        studentsCardSubtitle: sxStu ? `${sxStu.activeCohort.toLocaleString('en-IN')} Active · ${sxStu.allRecords.toLocaleString('en-IN')} All-Time (PG)` : 'Active · Forms · Certs · Dues',
+        activeEnrolledStudents: sxStu ? sxStu.activeCohort : buildFallbackSeedStudentsV700(false).length,
+        fy2026TotalEnrollments: sxStu ? sxStu.fy2026 : null,
+        totalIndexedStudents: sxStu ? sxStu.allRecords : null,
+        activeOpenDueTotalRs: (viewer.isEffectiveCmd || viewer.isSubAdmin) ? (sxDues ? sxDues.activeStudents.amountRs : (vmDec07.activeOpenDueTotalRs || null)) : null,
+        activeOpenDueStudents: sxDues ? sxDues.activeStudents.students : (vmDec07.activeOpenDueStudents || 0),
         activeZeroDueCertReady: vmDec07.activeZeroDueStudents || 4456,
         certificatesTotal2026: v735Engine.LIVE_STATE_V735.certificatesByUid.size,
         unsettledFormsCount: Array.from(v735Engine.LIVE_STATE_V735.submittedFormsById.values()).filter(x => !x.settled).length,
         operationalFormsCount: 12,
-        franchiseAgreements: 116,
-        franchiseOperating: 74,
+        franchiseAgreements: sxCenters ? sxCenters.partnersTotal : null,
+        franchiseOperating: sxCenters ? sxCenters.pills.ACTIVE : null,
         cmdNetMonthlyFranchisePnlRs: viewer.isEffectiveCmd ? 0 : null,
-        pendingCmdApprovals: MEM_STORE_V700.modifications.filter(m => m.status === 'PENDING_CMD_APPROVAL').length
+        pendingCmdApprovals: sxAppr ? sxAppr.cmdApprovalsPending : 0,
+        // v12.1.40 Cross-View SSOT payload (labels + exact PG counts)
+        approvalsSsotV12140: (viewer.isEffectiveCmd || viewer.isSubAdmin || viewer.isAccounts || viewer.isAudit) ? sxAppr : null,
+        receiptAuditV12140: (viewer.isEffectiveCmd || viewer.isSubAdmin || viewer.isAccounts || viewer.isAudit) && sxAppr ? sxAppr.receiptAudit : null,
+        duesSsotV12140: (viewer.isEffectiveCmd || viewer.isSubAdmin) ? sxDues : null,
+        cashSsotV12140: (viewer.isEffectiveCmd || viewer.isSubAdmin || viewer.isAccounts || viewer.isAudit) ? sxCash : null,
+        centersSsotV12140: (viewer.isEffectiveCmd || viewer.isSubAdmin || viewer.isAdmin) ? sxCenters : null,
+        studentPillsV12140: (viewer.isEffectiveCmd || viewer.isSubAdmin || viewer.canViewAllBranches) ? sxStu : null
       },
       benchmarksAndYoY: buildYoYAndBenchmarksV700(viewer, period, branchScope),
       allBranchesList: viewer.canViewAllBranches ? allBrUnion : (viewer.allowedBranches.length ? viewer.allowedBranches : allBrUnion),
@@ -4695,7 +4753,13 @@ function mountV700Routes(app, getPool) {
           whereSqlParts.push(`LOWER(TRIM(branch)) = $${pIdx++}`);
           paramsSql.push(cleanLow(branchFSql));
         }
-        if (queueFSql && queueFSql !== 'ALL') {
+        // v12.1.40: pills honour the SAME scope + branch filter as the rows ("Showing N" always matches its pill)
+        const pillPartsV12140 = [...whereSqlParts];
+        const pillParamsV12140 = [...paramsSql];
+        // v12.1.40: 2026 Admissions are their own pill (Students SSOT) — never mixed into lead queues / "All"
+        if (!queueFSql || queueFSql === 'ALL') {
+          whereSqlParts.push(`queue_bucket NOT IN ('ADMISSIONS_2026','QUARANTINE_NON_MERITTO')`);
+        } else if (queueFSql && queueFSql !== 'ALL') {
           if (queueFSql === 'FOLLOWUP') whereSqlParts.push(`queue_bucket IN ('FOLLOWUP','VISITED')`);
           else {
             whereSqlParts.push(`queue_bucket = $${pIdx++}`);
@@ -4745,7 +4809,8 @@ function mountV700Routes(app, getPool) {
               COALESCE(l.counselor_name, l.ivr_member_name, 'Branch Counselor')::TEXT AS counselor,
               GREATEST(2, COALESCE(l.timeline_count,2))::INT AS tl_cnt,
               CASE
-                WHEN UPPER(COALESCE(l.bucket,'')) = 'CONVERTED' OR UPPER(COALESCE(l.stage,'')) LIKE '%CONVERT%' THEN 'CONVERTED'
+                WHEN NOT (l.lead_id LIKE 'LD-M%' AND COALESCE(l.department,'COURSE_B2C') = 'COURSE_B2C') THEN 'QUARANTINE_NON_MERITTO'
+                WHEN UPPER(COALESCE(l.bucket,'')) = 'CONVERTED' OR UPPER(COALESCE(l.stage,'')) LIKE '%CONVERT%' OR COALESCE(l.converted_enrol_id,'') <> '' THEN 'CONVERTED'
                 WHEN UPPER(COALESCE(l.stage,'')) ~ '(VISIT|COUNSEL|1-ON-1)' THEN 'VISITED'
                 WHEN UPPER(COALESCE(l.bucket,'')) IN ('COLD','FUTURE_REVIVAL') OR UPPER(COALESCE(l.stage,'')) ~ '(COLD|FUTURE|CONTACTED)' THEN 'COLD'
                 WHEN UPPER(COALESCE(l.stage,'')) ~ '(CALLBACK|FEE QUOTED|SCHEDULED)' OR COALESCE(l.followup_count,0) >= 2 THEN 'FOLLOWUP'
@@ -4753,7 +4818,7 @@ function mountV700Routes(app, getPool) {
               END AS queue_bucket,
               1 AS src_rank
             FROM mumbai_leados_leads_v530 l
-            WHERE COALESCE(l.department,'COURSE_B2C') <> 'FRANCHISE_B2B'
+            WHERE COALESCE(l.department,'COURSE_B2C') NOT IN ('FRANCHISE_B2B','FRANCHISE')
               AND COALESCE(l.is_canary, FALSE) = FALSE
             UNION ALL
             SELECT
@@ -4763,10 +4828,10 @@ function mountV700Routes(app, getPool) {
               ('••••••' || COALESCE(NULLIF(RIGHT(REGEXP_REPLACE(COALESCE(a.mobile_raw,''), '[^0-9]', '', 'g'), 4), ''), '0000'))::TEXT AS mobile_masked,
               COALESCE(NULLIF(BTRIM(b.branch_name),''), a.branch_code, 'RJ - Jaipur - Vaishali Nagar')::TEXT AS branch,
               COALESCE(a.course_name,'Samyak Course')::TEXT AS course,
-              'Converted Admission'::TEXT AS course_category,
-              'Converted 2026 Admission'::TEXT AS source,
-              'CONVERTED'::TEXT AS bucket,
-              'Converted Admission'::TEXT AS stage,
+              '2026 Admission'::TEXT AS course_category,
+              '2026 Admission (Students SSOT)'::TEXT AS source,
+              'ADMISSION_2026'::TEXT AS bucket,
+              '2026 Admission'::TEXT AS stage,
               98::INT AS ai_score,
               2::INT AS followup_count,
               ''::TEXT AS followup_date,
@@ -4776,7 +4841,7 @@ function mountV700Routes(app, getPool) {
               ''::TEXT AS notes,
               COALESCE(NULLIF(BTRIM(a.counselor_name),''), 'Branch Counselor')::TEXT AS counselor,
               3::INT AS tl_cnt,
-              'CONVERTED'::TEXT AS queue_bucket,
+              'ADMISSIONS_2026'::TEXT AS queue_bucket,
               2 AS src_rank
             FROM admissions a
             LEFT JOIN branches b ON b.branch_code = a.branch_code
@@ -4789,8 +4854,8 @@ function mountV700Routes(app, getPool) {
           dbPool.query(`${cteSql} SELECT COUNT(*)::INT AS c FROM all_pg_student_leads ${scopeClause}`, scopeParams),
           dbPool.query(`${cteSql} SELECT COUNT(*)::INT AS c FROM all_pg_student_leads ${filtClause}`, paramsSql),
           dbPool.query(
-            `${cteSql} SELECT queue_bucket, COUNT(*)::INT AS c FROM all_pg_student_leads ${scopeClause} GROUP BY 1`,
-            scopeParams
+            `${cteSql} SELECT queue_bucket, COUNT(*)::INT AS c FROM all_pg_student_leads ${pillPartsV12140.length ? 'WHERE ' + pillPartsV12140.join(' AND ') : ''} GROUP BY 1`,
+            pillParamsV12140
           )
         ]);
         const totalDbPg = Number((totDbRes.rows && totDbRes.rows[0] && totDbRes.rows[0].c) || 0);
@@ -4808,10 +4873,18 @@ function mountV700Routes(app, getPool) {
             dbPool.query(`${cteSql} SELECT DISTINCT source FROM all_pg_student_leads ${scopeClause} ORDER BY 1 LIMIT 80`, scopeParams).catch(() => ({ rows: [] })),
             dbPool.query(`${cteSql} SELECT DISTINCT stage FROM all_pg_student_leads ${scopeClause} ORDER BY 1 LIMIT 80`, scopeParams).catch(() => ({ rows: [] }))
           ]);
-          const qMap = { ALL: totalDbPg, HOT: 0, VISITED: 0, FOLLOWUP: 0, COLD: 0, CONVERTED: 0 };
+          const qMap = { ALL: 0, HOT: 0, VISITED: 0, FOLLOWUP: 0, COLD: 0, CONVERTED: 0, ADMISSIONS_2026: 0, QUARANTINE_NON_MERITTO: 0 };
           for (const qrRow of (qCntRes.rows || [])) {
             qMap[qrRow.queue_bucket] = Number(qrRow.c || 0);
           }
+          // v12.1.40: "All" = strict Meritto student leads only (exact PG count); admissions + quarantine are separate pills
+          qMap.ALL = ['HOT', 'VISITED', 'FOLLOWUP', 'COLD', 'CONVERTED'].reduce((acc, k) => acc + Number(qMap[k] || 0), 0);
+          qMap.MERITTO_RULE_V12140 = "lead_id LIKE 'LD-M%' (COURSE_B2C)";
+          try {
+            const xvLd = require('./samyak_v12140_cross_view_ssot_engine').peekCrossViewSsotV12140(dbPool);
+            if (xvLd && xvLd.studentLeads && xvLd.studentLeads.admissions2026) qMap.ADMISSIONS_2026_NETWORK = xvLd.studentLeads.admissions2026.count;
+          } catch (_eXvLd) {}
+          if (!(viewer.isEffectiveCmd || viewer.isSubAdmin || viewer.isAdmin)) qMap.QUARANTINE_NON_MERITTO = 0;
           const mappedItemsPg = (rowsPgRes.rows || []).map(r => ({
             id: r.lead_id,
             leadId: r.lead_id,
