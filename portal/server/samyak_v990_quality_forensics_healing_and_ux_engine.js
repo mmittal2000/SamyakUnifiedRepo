@@ -142,13 +142,17 @@ const INTERNAL_AUDIT_EMAILS = new Set([
 function resolveInternalAuditViewerV990(req, body, samyakV700) {
   const q = (req && req.query) || {};
   const b = body || (req && req.body) || {};
-  const hdrEmail = req && req.headers ? (req.headers['x-samyak-user-email'] || req.headers['x-user-email'] || '') : '';
-  const email = cleanStr(b.email || q.email || hdrEmail).toLowerCase();
-  const realEmail = cleanStr(b.realEmail || q.realEmail || email).toLowerCase();
+  // v12.1.49 P0: identity ONLY from the verified session cookie (req.samyakVerifiedEmail).
+  // ?email= / body.email / x-samyak-user-email / x-user-email were spoofable and are ignored.
+  const email = cleanStr(req && req.samyakVerifiedEmail).toLowerCase();
+  const realEmail = email;
 
   let baseViewer = null;
-  if (samyakV700 && typeof samyakV700.resolveViewerFromReqV700 === 'function') {
-    try { baseViewer = samyakV700.resolveViewerFromReqV700(req, b); } catch (_) {}
+  if (email && samyakV700 && typeof samyakV700.classifyViewerAccessV700 === 'function') {
+    try {
+      const vw = samyakV700.classifyViewerAccessV700(email);
+      baseViewer = vw && cleanStr(vw.email).toLowerCase() === email ? vw : null;
+    } catch (_) {}
   }
 
   const isCmd = email === 'mmittal2000@gmail.com' || email === 'cmd@samyakinfotech.com' || Boolean(baseViewer && baseViewer.isEffectiveCmd);

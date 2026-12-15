@@ -311,9 +311,11 @@
     const pills = OUTCOME_PILLS.map(([k, l]) => `<button type="button" class="s46-btn" data-outcome="${k}" style="font-size:13px;padding:8px 10px;">${l}</button>`).join('');
     const lang = lsGet(LS.lang) === 'en' ? 'english' : 'hinglish';
     const tpls = pc && pc.waTemplates ? pc.waTemplates.map((t) => `<button type="button" class="s46-btn" data-wa="${esc(t.id)}" title="${esc(t[lang])}">${esc(t.label)}</button>`).join('') : '<span style="font-size:12px;color:#64748b;">Loading templates…</span>';
-    const drawers = S.kind === 'franchise'
-      ? `<button type="button" class="s46-btn" data-tl="1">🕘 Timeline 360°</button><button type="button" class="s46-btn" data-bolna="1">🤖 Bolna AI Call</button>`
-      : `<button type="button" class="s46-btn" data-tl="1">🕘 Timeline 360°</button>`;
+    // v12.1.49: Desk 1 (Priya) for Franchise, Desk 2 (Riya, Brand-Owned only) for Retail + inline AI call recordings.
+    const drawers = (S.kind === 'franchise'
+      ? `<button type="button" class="s46-btn" data-tl="1">🕘 Timeline 360°</button><button type="button" class="s46-btn" data-bolna="1">🤖 AI Call (Priya)</button>`
+      : `<button type="button" class="s46-btn" data-tl="1">🕘 Timeline 360°</button><button type="button" class="s46-btn" data-ai12149="student_lead">🤖 AI Call (Riya)</button>`) +
+      `<div class="s49-ai-host" data-ai-host12149="${S.kind === 'franchise' ? 'FRANCHISE_LEAD' : 'STUDENT_LEAD'}:${esc(x.leadId)}" style="flex-basis:100%;"></div>`;
     return `
       <div class="s46-row" style="gap:8px;">
         <span class="s46-tag" style="font-size:13px;">${esc(x.temperature && x.temperature.pill)}</span>
@@ -492,6 +494,7 @@
       if (S.kind === 'franchise' && typeof window.openFranchiseLead360V854 === 'function') window.openFranchiseLead360V854(x.leadId);
       else if (typeof window.openLead360TimelineDrawerV730 === 'function') window.openLead360TimelineDrawerV730(x.leadId, x.name, x.course, x.branch);
     }));
+    el.querySelectorAll('[data-ai12149]').forEach((b) => b.addEventListener('click', (ev) => { ev.stopPropagation(); if (window.SamyakBolnaDesksV12149) window.SamyakBolnaDesksV12149.callEntity('student_lead', { leadId: x.leadId }, b); else toast('AI calling is loading — try again in a moment'); }));
     el.querySelectorAll('[data-bolna]').forEach((b) => b.addEventListener('click', (ev) => { ev.stopPropagation(); if (typeof window.smyk12138TriggerBolnaAiCall === 'function') window.smyk12138TriggerBolnaAiCall(x.leadId, b); else toast('Bolna AI is available inside the classic Franchise view'); }));
     el.querySelectorAll('[data-call]').forEach((b) => b.addEventListener('click', async () => {
       const r = await touch(x, 'call');

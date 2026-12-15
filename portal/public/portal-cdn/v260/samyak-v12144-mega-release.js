@@ -155,7 +155,7 @@
     const wrapped = async function (enrolmentId) {
       const saved = saveScroll();
       const body = openModal('smyk12144Stu360', `🎓 Student 360° — ${esc(enrolmentId)}`, `
-        <div id="smyk12144LinkedHost" style="margin-bottom:12px;">Loading linked profile…</div>
+        <div id="smyk12144LinkedHost" data-enrolment="${esc(enrolmentId)}" style="margin-bottom:12px;">Loading linked profile…</div>
         <div id="smyk830InlineStudent360Host"></div>`, { width: 1100 });
       S.onClose360 = () => restoreScroll(saved);
       const host = body.querySelector('#smyk830InlineStudent360Host');

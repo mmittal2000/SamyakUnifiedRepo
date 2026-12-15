@@ -112,24 +112,52 @@ const ADMIN_ALLOWED_EMAILS_V990 = new Set([
   'rathoredev136@gmail.com'
 ]);
 
+// v12.1.49 P0: identity comes ONLY from the verified session cookie (req.samyakVerifiedEmail, set by the
+// v12.1.33 auth middleware). ?email=, body.email and x-samyak-user-email are ignored — they were spoofable.
 function isPlacementAdminViewerV990(req, deps = {}) {
-  const email = cleanLow(
-    (req.query && req.query.email) ||
-    (req.body && req.body.email) ||
-    (req.headers && req.headers['x-samyak-user-email']) ||
-    ''
-  );
-  if (!email) return { allowed: false, email: '' };
-  if (ADMIN_ALLOWED_EMAILS_V990.has(email)) return { allowed: true, email, canModerate: true };
-  if (deps.samyakV700 && typeof deps.samyakV700.resolvePortalViewerV700 === 'function') {
+  const email = cleanLow(req && req.samyakVerifiedEmail);
+  if (!email || !/@/.test(email)) return { allowed: false, authenticated: false, email: '' };
+  if (ADMIN_ALLOWED_EMAILS_V990.has(email)) return { allowed: true, authenticated: true, email, canModerate: true };
+  const v700 = deps.samyakV700;
+  if (v700 && typeof v700.classifyViewerAccessV700 === 'function') {
     try {
-      const vw = deps.samyakV700.resolvePortalViewerV700(req);
-      if (vw && (vw.canViewAllBranches || /cmd|admin|manager|placement|hr|hiring/i.test(cleanStr(vw.role)))) {
-        return { allowed: true, email, canModerate: Boolean(vw.canViewAllBranches) };
+      const vw = v700.classifyViewerAccessV700(email);
+      if (vw && cleanLow(vw.email) === email && !vw.isPartner && !vw.isFranchiseTeam
+        && (vw.isEffectiveCmd || vw.isSubAdmin || vw.canViewAllBranches || /cmd|admin|placement|hr|hiring/i.test(cleanStr(vw.role || vw.roleLabel)))) {
+        return { allowed: true, authenticated: true, email, canModerate: Boolean(vw.isEffectiveCmd || vw.isSubAdmin || vw.canViewAllBranches) };
       }
     } catch (_e) {}
   }
-  return { allowed: false, email };
+  return { allowed: false, authenticated: true, email };
+}
+function denyPlacementAdminV990(res, auth, msg) {
+  res.setHeader('Cache-Control', 'no-store');
+  if (!auth || !auth.authenticated) return res.status(401).json({ ok: false, code: 'PLACEMENT_ADMIN_AUTH_REQUIRED_V12149', error: 'Sign in to the Samyak Portal first.' });
+  return res.status(403).json({ ok: false, code: 'PLACEMENT_ADMIN_403_V12149', error: msg });
+}
+
+// v12.1.49: per-IP fixed-window limiter for the public jobsite POST routes (no PII stored; memory only)
+const PUBLIC_RATE_V12149 = new Map();
+const PUBLIC_RATE_LIMITS_V12149 = { apply: 10, lead: 8, 'employer-post': 5, 'ai-match-and-cover': 30 };
+function publicRateLimitedV12149(req, res, bucket) {
+  const ip = cleanStr((req.headers && (req.headers['cf-connecting-ip'] || String(req.headers['x-forwarded-for'] || '').split(',')[0])) || req.ip || 'unknown');
+  const limit = PUBLIC_RATE_LIMITS_V12149[bucket] || 10;
+  const key = `${bucket}|${ip}`;
+  const now = Date.now();
+  const cur = PUBLIC_RATE_V12149.get(key);
+  if (!cur || now - cur.t > 10 * 60 * 1000) { PUBLIC_RATE_V12149.set(key, { t: now, n: 1 }); }
+  else if (++cur.n > limit) {
+    res.setHeader('Retry-After', String(Math.ceil((cur.t + 600000 - now) / 1000)));
+    res.status(429).json({ ok: false, code: 'RATE_LIMITED_V12149', error: 'Too many submissions from this network. Please try again in a few minutes.' });
+    return true;
+  }
+  if (PUBLIC_RATE_V12149.size > 20000) { for (const [k, v] of PUBLIC_RATE_V12149) { if (now - v.t > 600000) PUBLIC_RATE_V12149.delete(k); } }
+  return false;
+}
+function publicBodyTooLargeV12149(req, res, maxChars) {
+  let n = 0; try { n = JSON.stringify(req.body || {}).length; } catch (_e) { n = Infinity; }
+  if (n > maxChars) { res.status(413).json({ ok: false, code: 'PAYLOAD_TOO_LARGE_V12149', error: 'Submission is too large.' }); return true; }
+  return false;
 }
 
 function classifyTrackFromTextV990(text) {
@@ -1499,6 +1527,7 @@ function mountV990Routes(app, deps = {}) {
 
   // 4. AI Skill-Match & Instant Cover-Letter / Pre-Drafted Email Generator
   app.post('/api/v990/jobs/ai-match-and-cover', async (req, res) => {
+    if (publicRateLimitedV12149(req, res, 'ai-match-and-cover') || publicBodyTooLargeV12149(req, res, 20000)) return;
     const body = req.body || {};
     const jobId = cleanStr(body.jobId);
     const job = STATE_V990.jobsById.get(jobId) || Array.from(STATE_V990.jobsById.values())[0];
@@ -1508,13 +1537,14 @@ function mountV990Routes(app, deps = {}) {
 
   // 5. Student Job Application Endpoint (Handles BOTH Form Apply & Direct Email Apply Logging!)
   app.post('/api/v990/jobs/apply', async (req, res) => {
+    if (publicRateLimitedV12149(req, res, 'apply') || publicBodyTooLargeV12149(req, res, 20000)) return;
     const body = req.body || {};
     const dryRun = isDryRunV990(req, body);
     const jobId = cleanStr(body.jobId);
     const job = STATE_V990.jobsById.get(jobId);
     if (!job) return res.status(404).json({ ok: false, error: 'Selected job ID does not exist.' });
 
-    const applicantName = cleanStr(body.applicantName);
+    const applicantName = cleanStr(body.applicantName).slice(0, 120);
     const mob10 = cleanMob10(body.mobile);
     const email = cleanStr(body.email);
     const channel = ['FORM', 'EMAIL_DIRECT', 'GMAIL_WEB'].includes(cleanStr(body.applyChannel).toUpperCase())
@@ -1600,12 +1630,13 @@ function mountV990Routes(app, deps = {}) {
 
   // 6. Prospective Student / Skill-Gap / Saturday Mega-Drive Lead Capture Engine (Collect Leads!)
   app.post('/api/v990/jobs/lead', async (req, res) => {
+    if (publicRateLimitedV12149(req, res, 'lead') || publicBodyTooLargeV12149(req, res, 12000)) return;
     const body = req.body || {};
     const dryRun = isDryRunV990(req, body);
-    const visitorName = cleanStr(body.visitorName || body.name);
+    const visitorName = cleanStr(body.visitorName || body.name).slice(0, 120);
     const mob10 = cleanMob10(body.mobile || body.whatsapp);
-    const city = cleanStr(body.city || 'Jaipur');
-    const targetRole = cleanStr(body.targetRole || 'Job-Ready IT / Accounts / Design Career');
+    const city = cleanStr(body.city || 'Jaipur').slice(0, 80);
+    const targetRole = cleanStr(body.targetRole || 'Job-Ready IT / Accounts / Design Career').slice(0, 160);
     const leadType = cleanStr(body.leadType || 'COURSE_SKILL_UPGRADE').toUpperCase();
 
     if (!visitorName || visitorName.length < 2) {
@@ -1655,21 +1686,24 @@ function mountV990Routes(app, deps = {}) {
             leadRec.source_job_id, leadRec.followup_status, leadRec.created_at_ist
           ]
         ).catch(() => {});
-        await pool.query(
-          `INSERT INTO leads_crm (external_lead_id, source_channel, student_name, mobile_e164, email, branch_code, course_interest, lead_stage, notes, raw_payload)
-           VALUES ($1, 'SAMYAK_JOBSITE', $2, $3, $4, $5, $6, 'NEW', $7, $8::jsonb)
-           ON CONFLICT (external_lead_id) DO NOTHING`,
-          [
-            leadRec.lead_id,
-            leadRec.visitor_name.slice(0, 155),
-            '+91' + leadRec.mobile_10,
-            leadRec.email.slice(0, 155),
-            leadRec.nearest_branch.slice(0, 118),
-            leadRec.recommended_course.slice(0, 195),
-            `[${leadRec.lead_type}] Target: ${leadRec.target_role} | City: ${leadRec.city}`,
-            JSON.stringify(leadRec)
-          ]
-        ).catch(() => {});
+        // v12.1.49: career / course leads land in the canonical student-lead table (mumbai_leados_leads_v530,
+        // same as the v12.1.46 Sales Cockpit) — never the stranded legacy leads_crm.
+        try {
+          const v530 = deps.leadosV530 || require('./leados_meritto_v530');
+          const out = await v530.createOrUpdateLeadWithTimelineV530(pool, {
+            department: 'COURSE_B2C',
+            name: leadRec.visitor_name,
+            mobile: leadRec.mobile_10,
+            email: leadRec.email,
+            city: leadRec.city,
+            branch: leadRec.nearest_branch,
+            course: leadRec.recommended_course,
+            source: 'Samyak Jobsite (Career Lead)',
+            campaign: leadRec.lead_type,
+            notes: `[${leadRec.lead_type}] Target: ${leadRec.target_role} | Skill gap: ${leadRec.skill_gap} | Jobsite ref ${leadRec.lead_id}`
+          }, { name: 'Samyak Jobsite', email: 'api@samyakinfotech.com' });
+          leadRec.canonical_lead_id = (out && out.leadId) || '';
+        } catch (_eV530) { leadRec.canonical_lead_id = ''; }
         await queueJobsSheetOutboxV990(pool, leadRec.lead_id, 'JOBSITE_CAREER_COURSE_LEAD', leadRec, deps);
       }
     }
@@ -1690,11 +1724,12 @@ function mountV990Routes(app, deps = {}) {
 
   // 7. Employer "Hire From Samyak" Vacancy Intake (Moderated Queue — Never Public Until Approved!)
   app.post('/api/v990/jobs/employer-post', async (req, res) => {
+    if (publicRateLimitedV12149(req, res, 'employer-post') || publicBodyTooLargeV12149(req, res, 12000)) return;
     const body = req.body || {};
     const dryRun = isDryRunV990(req, body);
-    const companyName = cleanStr(body.companyName);
+    const companyName = cleanStr(body.companyName).slice(0, 160);
     const hrMobile = cleanMob10(body.hrMobile);
-    const roleTitle = cleanStr(body.roleTitle);
+    const roleTitle = cleanStr(body.roleTitle).slice(0, 160);
 
     if (!companyName || !hrMobile || !roleTitle) {
       return res.status(400).json({ ok: false, error: 'Company name, HR 10-digit mobile, and role title are required.' });
@@ -1747,16 +1782,15 @@ function mountV990Routes(app, deps = {}) {
   // 8. Authenticated Admin / Placement Cockpit & Employer Moderation + AI Harvester
   app.get('/api/v990/jobs/admin/workspace', async (req, res) => {
     const auth = isPlacementAdminViewerV990(req, deps);
-    if (!auth.allowed) {
-      return res.status(403).json({ ok: false, error: 'Placement & Jobsite Admin access restricted to authorized staff.' });
-    }
+    if (!auth.allowed) return denyPlacementAdminV990(res, auth, 'Placement & Jobsite Admin access restricted to authorized staff.');
+    res.setHeader('Cache-Control', 'no-store');
     const pool = typeof getPool === 'function' ? getPool() : null;
     await ensureV990JobsTables(pool);
 
     return res.json({
       ok: true,
       version: STATE_V990.version,
-      viewer: auth,
+      viewer: { email: auth.email, canModerate: Boolean(auth.canModerate) },
       companionSheetId: STATE_V990.companionSheetId,
       companionSheetUrl: STATE_V990.companionSheetUrl,
       auditFindings: seedV990.auditFindings,
@@ -1776,9 +1810,7 @@ function mountV990Routes(app, deps = {}) {
 
   app.post('/api/v990/jobs/admin/moderate', async (req, res) => {
     const auth = isPlacementAdminViewerV990(req, deps);
-    if (!auth.allowed || !auth.canModerate) {
-      return res.status(403).json({ ok: false, error: 'Only CMD, Sub-Admins, or Placement Head can approve public job listings.' });
-    }
+    if (!auth.allowed || !auth.canModerate) return denyPlacementAdminV990(res, auth, 'Only CMD, Sub-Admins, or Placement Head can approve public job listings.');
     const body = req.body || {};
     const dryRun = isDryRunV990(req, body);
     const postId = cleanStr(body.employerPostId);
@@ -1841,9 +1873,7 @@ function mountV990Routes(app, deps = {}) {
 
   app.post('/api/v990/jobs/ai-harvest', async (req, res) => {
     const auth = isPlacementAdminViewerV990(req, deps);
-    if (!auth.allowed) {
-      return res.status(403).json({ ok: false, error: 'Admin authentication required to trigger external AI job harvesting.' });
-    }
+    if (!auth.allowed) return denyPlacementAdminV990(res, auth, 'Admin authentication required to trigger external AI job harvesting.');
     const body = req.body || {};
     const dryRun = isDryRunV990(req, body);
     const pool = typeof getPool === 'function' ? getPool() : null;
@@ -1868,6 +1898,9 @@ function buildPublicJobsSummaryV990() {
 }
 
 module.exports = {
+  isPlacementAdminViewerV990,
+  publicRateLimitedV12149,
+  PUBLIC_RATE_V12149,
   STATE_V990,
   ensureV990JobsTables,
   mountV990PreHostSubdomainRouter,

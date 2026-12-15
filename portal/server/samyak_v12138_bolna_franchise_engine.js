@@ -569,8 +569,9 @@ function mountSamyakV12138BolnaRoutes(app, deps = {}) {
   }
 
   function resolveActor(req) {
-    const email = cleanLow((req && (req.samyakActorEmail || req.samyakVerifiedEmail)) || (req.query && req.query.email) || (req.headers && req.headers['x-samyak-user']) || '');
-    const realEmail = cleanLow((req && req.samyakVerifiedEmail) || (req.query && req.query.realEmail) || (req.headers && req.headers['x-samyak-real-user']) || email);
+    // v12.1.49: verified session identity ONLY (query ?email= / x-samyak-user headers are spoofable on GET routes).
+    const email = cleanLow((req && (req.samyakActorEmail || req.samyakVerifiedEmail)) || '');
+    const realEmail = cleanLow((req && req.samyakVerifiedEmail) || email);
     const viewAsRole = cleanStr((req.query && req.query.viewAsRole) || (req.body && req.body.viewAsRole) || '');
     let v = null;
     if (samyakV700 && typeof samyakV700.classifyViewerAccessV700 === 'function' && email) {
@@ -876,7 +877,14 @@ function mountSamyakV12138BolnaRoutes(app, deps = {}) {
 
       // Idempotent WhatsApp Franchise Kit: atomic claim on this execution's row (one webhook delivery wins).
       const kitMobile = mobile10 || cleanStr(matchedLead && matchedLead.mobile_10);
-      const decision = shouldAutoSendKitV12143({ status, durationSec, leadTemperature: ex.leadTemperature, alreadySent: false, mobile10: kitMobile, executionId: execId });
+      // v12.1.49: the Franchise Kit goes out at most once per lead / mobile (not once per call).
+      const kitSentBefore = await pool.query(
+        `SELECT 1 FROM samyak_v12138_bolna_calls
+          WHERE call_id <> $3 AND wa_kit_status IN ('SENT', 'SENDING')
+            AND ((COALESCE($1, '') <> '' AND lead_id = $1) OR (COALESCE($2, '') <> '' AND mobile_10 = $2)) LIMIT 1`,
+        [cleanStr(leadId), cleanStr(kitMobile), callId.slice(0, 80)]
+      ).then((r) => Boolean(r && r.rows && r.rows.length)).catch(() => false);
+      const decision = shouldAutoSendKitV12143({ status, durationSec, leadTemperature: ex.leadTemperature, alreadySent: kitSentBefore, mobile10: kitMobile, executionId: execId });
       kit = { attempted: false, reason: decision.reason, note: '' };
       if (decision.send) {
         const claim = await pool.query(
