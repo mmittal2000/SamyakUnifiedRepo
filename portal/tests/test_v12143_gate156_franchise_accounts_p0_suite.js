@@ -145,7 +145,8 @@ function fnBody(src, header) {
   ok(G.sortByFranchiseActivityV12143(leads).map(l => l.leadId).join(',') === 'FB2B-3,FB2B-2,FB2B-1', '156.5 recently worked (FB2B-3) > newly added (FB2B-2) > stale');
   G.touchLeadActivityV12143(leads[0], new Date('2026-12-15T10:00:00Z'));
   ok(G.sortByFranchiseActivityV12143(leads)[0].leadId === 'FB2B-1', '156.5 touching a stale lead moves it to Row 1');
-  ok(/sortBy: 'NEWEST',/.test(FRAN_CLIENT) && /Sort: Newly Added \/ Recently Worked First/.test(FRAN_CLIENT), '156.5 client default sort state NEWEST (Newly Added / Recently Worked)');
+  // v12.1.46 (Gate 164): default became 🎯 SMART (My Leads First); NEWEST stays selectable.
+  ok(/sortBy: '(NEWEST|SMART)',/.test(FRAN_CLIENT) && /Sort: Newly Added \/ Recently Worked First/.test(FRAN_CLIENT), '156.5 client default sort state NEWEST / SMART (Newly Added / Recently Worked kept)');
   ok(/ADD COLUMN IF NOT EXISTS last_activity_at TIMESTAMPTZ/.test(V854_SRC) && /idx_v12143_fran_activity_desc/.test(read(SRV, 'samyak_v12143_franchise_intake_guard.js')),
     '156.5 last_activity_at column + GREATEST expression index ensured idempotently');
 
@@ -160,7 +161,7 @@ function fnBody(src, header) {
     '156.6 background Meritto syncs / bulk imports do NOT fake a work action');
   const pinCalls = (FRAN_CLIENT.match(/pinWorkedLeadRowV12143\(/g) || []).length;
   ok(/function pinWorkedLeadRowV12143\(leadId\)/.test(FRAN_CLIENT) && pinCalls >= 8, `156.6 client pins the worked lead to Row 1 (${pinCalls} call sites incl. definition)`);
-  ok(/ST854\.pinLeadIdV12143 && ST854\.sortBy === 'NEWEST'/.test(FRAN_CLIENT), '156.6 pinned lead stays Row 1 after refresh');
+  ok(/ST854\.pinLeadIdV12143 && \(?ST854\.sortBy === 'NEWEST'/.test(FRAN_CLIENT), '156.6 pinned lead stays Row 1 after refresh');
   ok(/isAllFranchiseLeadViewer/.test(V12128_SRC) && /FRANCHISE_LEADS_B2B_ONLY/.test(V12128_SRC) && /FRANCHISE_LEADS_BLOCKED_FOR_PARTNER_SUPPORT/.test(V12128_SRC),
     '156.6 Franchise RBAC intact (Dev/Komal/Admin all; Karan/Gautam/Shilpa own + unassigned; Partner Support 403)');
 

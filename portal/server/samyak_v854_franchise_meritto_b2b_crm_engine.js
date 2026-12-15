@@ -2876,9 +2876,11 @@ function mountV854FranchiseB2bRoutes(app, { getPool, samyakV700, samyakV780 }) {
     let dateFrom = cleanStr(req.query.dateFrom || '');
     let dateTo = cleanStr(req.query.dateTo || '');
     const followUpFilter = cleanStr(req.query.followUpFilter || 'ALL').toUpperCase();
-    const sortBy = cleanStr(req.query.sortBy || 'NEWEST').toUpperCase();
+    // v12.1.46: default = SMART (My Leads First 5-tier); NEWEST / AI_SCORE / FOLLOWUP_DUE / LATEST_CALLED stay as secondary options.
+    const sortBy = cleanStr(req.query.sortBy || 'SMART').toUpperCase();
     const page = Math.max(1, parseInt(req.query.page || '1', 10) || 1);
-    const pageSize = Math.min(100, Math.max(10, parseInt(req.query.pageSize || '50', 10) || 50));
+    // v12.1.46: 50 | 100 | 200 selector (cap raised 100 → 200).
+    const pageSize = Math.min(200, Math.max(10, parseInt(req.query.pageSize || '50', 10) || 50));
     const todayYmd = todayIstYmdV854();
     const addDaysYmdLocal = (baseYmd, delta) => {
       const dt = new Date(baseYmd + 'T00:00:00Z');
@@ -3085,6 +3087,17 @@ function mountV854FranchiseB2bRoutes(app, { getPool, samyakV700, samyakV780 }) {
         else if (sortBy === 'FOLLOWUP_DUE') orderSql = `COALESCE(NULLIF(next_follow_up,''), '9999-99-99') ASC, COALESCE(assigned_at, created_at, updated_at) DESC`;
         else if (sortBy === 'LATEST_CALLED') orderSql = `COALESCE(NULLIF(last_called,''), lead_date, '') DESC, updated_at DESC`;
         else if (sortBy === 'SMART_PRIORITY') orderSql = `CASE WHEN stage = 'HighInterest' THEN 1 ELSE 0 END DESC, COALESCE(ai_score, 0) DESC, COALESCE(assigned_at, created_at, updated_at) DESC`;
+        const fallbackOrderSqlV12146 = orderSql;
+        let smartExtraParamsV12146 = [];
+        if (sortBy === 'SMART') {
+          // v12.1.46 Track A: is_mine DESC → T1 due/overdue → T2 fresh untouched < 24 h → T3 talked ≤ 7 d → T4 hot → T5 recency.
+          const salesV12146 = require('./samyak_v12146_sales_cockpit_engine');
+          const K12146 = salesV12146.KINDS_V12146.franchise;
+          const pAlV12146 = `$${fParams.length + 1}`;
+          const pTodayV12146 = `$${fParams.length + 2}`;
+          smartExtraParamsV12146 = [viewerAliasesPg, todayYmd];
+          orderSql = salesV12146.orderSqlV12146(K12146, 'SMART', salesV12146.mineSqlV12146(K12146, pAlV12146), salesV12146.tierSqlV12146(K12146, pTodayV12146));
+        }
 
         const cntRes = await pool.query(`SELECT COUNT(*)::int AS cnt FROM franchise_b2b_leads_v854 WHERE ${fWhere}`, fParams);
         const totalMatchedPg = Number((cntRes.rows && cntRes.rows[0] && cntRes.rows[0].cnt) || 0);
@@ -3092,11 +3105,22 @@ function mountV854FranchiseB2bRoutes(app, { getPool, samyakV700, samyakV780 }) {
         const safePagePg = Math.min(page, totalPagesPg);
         const offsetPg = (safePagePg - 1) * pageSize;
 
-        const pageParams = [...fParams, pageSize, offsetPg];
-        const rowsRes = await pool.query(
-          `SELECT * FROM franchise_b2b_leads_v854 WHERE ${fWhere} ORDER BY ${orderSql} LIMIT $${pageParams.length - 1} OFFSET $${pageParams.length}`,
-          pageParams
-        );
+        let pageParams = [...fParams, ...smartExtraParamsV12146, pageSize, offsetPg];
+        let rowsRes;
+        try {
+          rowsRes = await pool.query(
+            `SELECT * FROM franchise_b2b_leads_v854 WHERE ${fWhere} ORDER BY ${orderSql} LIMIT $${pageParams.length - 1} OFFSET $${pageParams.length}`,
+            pageParams
+          );
+        } catch (eSmartV12146) {
+          // v12.1.46: before migration v12146/001 is applied (columns / functions missing) fall back to the v12.1.43 order.
+          if (!smartExtraParamsV12146.length || !['42703', '42883'].includes(eSmartV12146 && eSmartV12146.code)) throw eSmartV12146;
+          pageParams = [...fParams, pageSize, offsetPg];
+          rowsRes = await pool.query(
+            `SELECT * FROM franchise_b2b_leads_v854 WHERE ${fWhere} ORDER BY ${fallbackOrderSqlV12146} LIMIT $${pageParams.length - 1} OFFSET $${pageParams.length}`,
+            pageParams
+          );
+        }
 
         const slicePg = (rowsRes.rows || []).map(r => {
           const mob = cleanMob10V854(r.mobile_10);
@@ -3163,7 +3187,13 @@ function mountV854FranchiseB2bRoutes(app, { getPool, samyakV700, samyakV780 }) {
           return Object.assign(serializeLeadRowForClientV854(ldObj, samyakV780), {
             assignedAt: assignedIso,
             assignedAtIst: assignedIstYmd,
-            createdAt: ldObj.createdAt
+            createdAt: ldObj.createdAt,
+            // v12.1.46 "Who Talked Last" (trigger-maintained; empty before migration v12146/001)
+            lastTalkedBy: r.last_talked_by || '',
+            lastTalkedAt: r.last_talked_at ? new Date(r.last_talked_at).toISOString() : '',
+            lastTalkedChannel: r.last_talked_channel || '',
+            lastTalkedTemp: r.last_talked_temp || '',
+            firstResponseAt: r.first_response_at ? new Date(r.first_response_at).toISOString() : ''
           });
         });
 
@@ -5062,6 +5092,8 @@ module.exports = {
   ensureV854FranchiseB2bTables,
   purgeSanityProbesV854,
   resolveFranchiseB2bAclV854,
+  resolveStrictFiveRosterMemberV12126,
+  ROUND_ROBIN_BDMS_V854,
   evaluateTerritoryForCityV854,
   ingestExternalFranchiseLeadV854,
   mountV854FranchiseB2bRoutes

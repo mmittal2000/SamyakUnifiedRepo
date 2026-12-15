@@ -1,0 +1,599 @@
+/* ============================================================================
+ * SAMYAK ONE PORTAL v12.1.46 — Unified Sales & Leads Cockpit (Gate 164)
+ * Smart Workspace overlay for 🏢 Franchise Leads, 🔥 Student Leads and 🎓 Students:
+ *  - 6 Smart View pills with live COUNT(*) badges + 🔒 Only Me (default view 🎯 My Focus, sort 🎯 Smart)
+ *  - 50 | 100 | 200 pages with a real "Showing a–b of N", compact 1-line rows, click to expand in place
+ *  - collapsible top bar (persisted; auto-collapsed at viewport height ≤ 820 px; auto-compact on scroll)
+ *  - 🎯 Focus View (button or Shift+F outside inputs; Esc exits) — Timeline 360° / WhatsApp / Bolna drawers
+ *    keep working because they render above the overlay (z-index 99998+)
+ *  - Calling Card: temperature pill, speed clock, who talked last, 📞 Call Now, 💬 1-Tap WhatsApp templates,
+ *    📅 Fix Visit / Meeting, 📝 Quick Outcome (5 pills + 🎤 Hinglish voice note), Daily Momentum strip
+ *  - Pre-Call Context Card (lazy, one lead at a time) + 🔍 Enrich Public Profile (never bulk)
+ *  - Source-to-Revenue funnel in a collapsible Top Analytics drawer (never steals Focus View space)
+ *  - Settings & Config → Integrations & Automations: enrichment Pause / Resume kill-switch
+ * The classic list stays one click away ("Classic view") and is the automatic fallback whenever the
+ * v12.1.46 APIs answer 503 (migration not applied) or fail.
+ * ============================================================================ */
+(function () {
+  'use strict';
+  if (window.__smyk12146Sales) return;
+  window.__smyk12146Sales = true;
+
+  const LS = { smart: 'smyk12146_smart_on', top: 'smyk12146_topbar', pageSize: 'smyk12146_page_size', onlyMe: 'smyk12146_only_me', lang: 'smyk12146_wa_lang' };
+  const KIND_LABEL = { franchise: '🏢 Franchise Leads', retail: '🔥 Student Leads', students: '🎓 Students' };
+  const OUTCOME_PILLS = [
+    ['INTERESTED', '👍 Interested'],
+    ['VISIT_MEETING_FIXED', '📅 Visit / Meeting Fixed'],
+    ['CALL_BACK_LATER', '⏰ Call Back Later'],
+    ['NOT_REACHABLE', '📵 Not Reachable'],
+    ['NOT_INTERESTED', '🚫 Not Interested']
+  ];
+  const S = {
+    meta: null,
+    kind: '',
+    view: 'MY_FOCUS',
+    sort: 'SMART',
+    q: '',
+    page: 1,
+    pageSize: Number(lsGet(LS.pageSize)) || 50,
+    onlyMe: lsGet(LS.onlyMe) === '1',
+    branch: 'ALL',
+    sourceBucket: '',
+    data: null,
+    expanded: '',
+    precall: {},
+    analyticsOpen: false,
+    range: 'MONTH',
+    funnel: null,
+    momentum: null,
+    focus: false,
+    unavailable: {},
+    loading: false,
+    clockTimer: null
+  };
+
+  function lsGet(k) { try { return window.localStorage.getItem(k); } catch (_e) { return null; } }
+  function lsSet(k, v) { try { window.localStorage.setItem(k, v); } catch (_e) { /* ignore */ } }
+  function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+  function inr(n) { return '₹' + Number(n || 0).toLocaleString('en-IN'); }
+  function toast(msg, kind) { if (typeof window.toastV700 === 'function') window.toastV700(msg, kind); else if (typeof window.showToast === 'function') window.showToast(msg); else console.info(msg); }
+  async function api(method, url, body) {
+    try {
+      const r = await fetch(url, {
+        method,
+        credentials: 'include',
+        cache: 'no-store',
+        headers: Object.assign({ 'Content-Type': 'application/json' }, window.__smykViewAsEmail ? { 'X-Samyak-User': window.__smykViewAsEmail } : {}),
+        body: body ? JSON.stringify(body) : undefined
+      });
+      let d = null;
+      try { d = await r.json(); } catch (_e) { d = null; }
+      return Object.assign({ httpStatus: r.status }, d || { ok: false, error: `HTTP ${r.status}` });
+    } catch (_e) { return { ok: false, httpStatus: 0, error: 'Network error' }; }
+  }
+  function smartOn() { return lsGet(LS.smart) !== '0'; }
+  function topBarOpen() {
+    const v = lsGet(LS.top);
+    if (v === 'open') return true;
+    if (v === 'closed') return false;
+    return window.innerHeight > 820;
+  }
+  function inInput(t) { return t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)); }
+
+  // ------------------------------------------------------------------ CSS ----
+  function injectCss() {
+    if (document.getElementById('smyk12146Css')) return;
+    const st = document.createElement('style');
+    st.id = 'smyk12146Css';
+    st.textContent = `
+#smyk12146Cockpit{font-family:inherit;margin:0 0 12px;border:1px solid #e2e8f0;border-radius:14px;background:var(--card-bg,#fff);box-shadow:0 1px 3px rgba(15,23,42,.06)}
+#smyk12146Cockpit .s46-bar{position:sticky;top:0;z-index:5;background:inherit;border-bottom:1px solid #eef2f7;padding:8px 10px;border-radius:14px 14px 0 0}
+#smyk12146Cockpit .s46-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+#smyk12146Cockpit .s46-pill{border:1px solid #cbd5e1;background:#f8fafc;border-radius:999px;padding:4px 10px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap}
+#smyk12146Cockpit .s46-pill.on{background:#0f172a;color:#fff;border-color:#0f172a}
+#smyk12146Cockpit .s46-pill .n{display:inline-block;margin-left:5px;background:#e2e8f0;color:#0f172a;border-radius:999px;padding:0 6px;font-size:11px}
+#smyk12146Cockpit .s46-pill.on .n{background:#38bdf8;color:#0f172a}
+#smyk12146Cockpit .s46-btn{border:1px solid #cbd5e1;background:#fff;border-radius:8px;padding:4px 9px;font-size:12px;font-weight:700;cursor:pointer}
+#smyk12146Cockpit .s46-btn.big{font-size:14px;padding:10px 12px;border-radius:12px;flex:1 1 150px}
+#smyk12146Cockpit .s46-in{border:1px solid #cbd5e1;border-radius:8px;padding:4px 8px;font-size:12.5px;min-width:180px}
+#smyk12146Cockpit .s46-sel{border:1px solid #cbd5e1;border-radius:8px;padding:4px 6px;font-size:12px}
+#smyk12146Cockpit .s46-mom{display:flex;gap:10px;align-items:center;padding:6px 10px;font-size:12.5px;font-weight:800;background:#f0fdf4;border-bottom:1px solid #dcfce7}
+#smyk12146Cockpit .s46-prog{flex:1;height:8px;background:#e2e8f0;border-radius:99px;overflow:hidden;min-width:80px}
+#smyk12146Cockpit .s46-prog>i{display:block;height:100%;background:linear-gradient(90deg,#22c55e,#16a34a)}
+#smyk12146Cockpit .s46-list{padding:2px 4px}
+#smyk12146Cockpit .s46-r{display:grid;grid-template-columns:70px minmax(140px,1.4fr) minmax(90px,1fr) minmax(90px,.9fr) minmax(90px,.9fr) minmax(150px,1.3fr) 90px;gap:8px;align-items:center;padding:6px 8px;border-bottom:1px solid #f1f5f9;font-size:12.5px;cursor:pointer;white-space:nowrap;overflow:hidden}
+#smyk12146Cockpit .s46-r>span{overflow:hidden;text-overflow:ellipsis}
+#smyk12146Cockpit .s46-r:hover{background:#f8fafc}
+#smyk12146Cockpit .s46-r.mine{box-shadow:inset 3px 0 0 #2563eb}
+#smyk12146Cockpit .s46-r.open{background:#eff6ff}
+#smyk12146Cockpit .s46-x{padding:10px 12px;background:#f8fafc;border-bottom:2px solid #bfdbfe}
+#smyk12146Cockpit .s46-tag{display:inline-block;border-radius:999px;padding:1px 7px;font-size:11px;font-weight:800;background:#f1f5f9}
+#smyk12146Cockpit .s46-card{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:10px;margin-top:8px}
+#smyk12146Cockpit .s46-funnel{display:flex;gap:8px;overflow-x:auto;padding:8px 10px}
+#smyk12146Cockpit .s46-fc{min-width:190px;border:1px solid #e2e8f0;border-radius:12px;padding:8px;font-size:12px;cursor:pointer;background:#fff}
+#smyk12146Cockpit .s46-fc .bar{height:6px;border-radius:99px;background:#e2e8f0;margin:3px 0;overflow:hidden}
+#smyk12146Cockpit .s46-fc .bar>i{display:block;height:100%;background:#6366f1}
+#smyk12146Cockpit.compact .s46-mom{display:none}
+#smyk12146Cockpit.compact .s46-bar{padding:4px 8px}
+#smyk12146Cockpit.s46-focus{position:fixed;inset:0;z-index:9000;margin:0;border-radius:0;overflow:auto;background:#fff}
+#smyk12146Cockpit.s46-focus .s46-mom,#smyk12146Cockpit.s46-focus .s46-analytics,#smyk12146Cockpit.s46-focus .s46-hideinfocus{display:none!important}
+#smyk12146Cockpit.s46-focus .s46-bar{border-radius:0;padding:4px 8px}
+.smyk12146-legacy-hidden{display:none!important}
+@media (max-width:760px){#smyk12146Cockpit .s46-r{grid-template-columns:60px 1fr 1fr;}#smyk12146Cockpit .s46-r .s46-wide{display:none}}
+`;
+    document.head.appendChild(st);
+  }
+
+  // ------------------------------------------------------------- mounting ----
+  function findMount() {
+    const stage = document.getElementById('smyk700AppleOsStage');
+    if (!stage) return null;
+    const fran = stage.querySelector('.smyk854-wrap');
+    if (fran && fran.parentElement) {
+      const hostEl = fran.parentElement;
+      return { kind: 'franchise', anchor: hostEl, legacy: [hostEl] };
+    }
+    const retailMarker = stage.querySelector('[onclick*="setLeadsFilterV833(\'queue\'"]');
+    if (retailMarker) return climb(stage, retailMarker, 'retail');
+    const stuMarker = stage.querySelector('#stuSearchQ');
+    if (stuMarker) return climb(stage, stuMarker, 'students');
+    return null;
+  }
+  function climb(stage, marker, kind) {
+    let a = marker;
+    while (a.parentElement && a.parentElement !== stage && a.parentElement.id !== 'smyk700StudentBody') a = a.parentElement;
+    if (!a.parentElement) return null;
+    const legacy = [];
+    for (let n = a; n; n = n.nextElementSibling) if (n.id !== 'smyk12146Cockpit') legacy.push(n);
+    return { kind, anchor: a, legacy };
+  }
+  let mountTimer = null;
+  function scheduleMount() { clearTimeout(mountTimer); mountTimer = setTimeout(mount, 180); }
+  function mount() {
+    injectCss();
+    augmentSettingsKillSwitch();
+    const m = findMount();
+    let host = document.getElementById('smyk12146Cockpit');
+    if (!m) { if (S.focus) toggleFocus(false); if (host) host.remove(); return; }
+    if (S.unavailable[m.kind]) return; // 503 → classic view only for this kind
+    if (!smartOn()) { if (host) host.remove(); (m.legacy || []).forEach((n) => n.classList.remove('smyk12146-legacy-hidden')); showSmartReturn(); return; }
+    if (host && host.nextElementSibling === m.anchor && host.getAttribute('data-kind') === m.kind) { applyLegacy(m); return; }
+    if (host) host.remove();
+    host = document.createElement('div');
+    host.id = 'smyk12146Cockpit';
+    host.setAttribute('data-kind', m.kind);
+    m.anchor.parentElement.insertBefore(host, m.anchor);
+    if (S.kind !== m.kind) {
+      S.kind = m.kind; S.page = 1; S.expanded = ''; S.data = null; S.view = 'MY_FOCUS'; S.sourceBucket = ''; S.q = ''; S.funnel = null; S.momentum = null;
+      // Same default as the classic queue: HO starts on Brand-Owned for Student Leads; everyone else on their own scope.
+      S.branch = (m.kind === 'retail' && S.meta && S.meta.retail && S.meta.retail.canPickBrandScope) ? 'BRAND_OWNED_27' : 'ALL';
+    }
+    applyLegacy(m);
+    render();
+    if (!S.data) load();
+  }
+  function applyLegacy(m) {
+    const on = smartOn();
+    (m.legacy || []).forEach((n) => n.classList.toggle('smyk12146-legacy-hidden', on));
+  }
+
+  // --------------------------------------------------------------- loading ----
+  function listUrl() {
+    const p = new URLSearchParams({ page: String(S.page), pageSize: String(S.pageSize) });
+    if (S.kind === 'students') {
+      if (S.q) p.set('q', S.q);
+      if (S.branch !== 'ALL') p.set('branch', S.branch);
+      return `/api/v12146/students/page?${p}`;
+    }
+    p.set('view', S.view); p.set('sort', S.sort); p.set('onlyMe', S.onlyMe ? '1' : '0');
+    if (S.q) p.set('q', S.q);
+    if (S.kind === 'retail' && S.branch !== 'ALL') p.set('branch', S.branch);
+    if (S.sourceBucket) p.set('sourceBucket', S.sourceBucket);
+    return `/api/v12146/leads/${S.kind}/page?${p}`;
+  }
+  async function load(opts) {
+    const keepScroll = opts && opts.keepScroll ? window.scrollY : null;
+    S.loading = true; renderStatus();
+    const r = await api('GET', listUrl());
+    S.loading = false;
+    if (r.httpStatus === 503 || r.httpStatus === 0 || (!r.ok && r.httpStatus >= 500)) {
+      S.unavailable[S.kind] = true;
+      const host = document.getElementById('smyk12146Cockpit');
+      if (host) host.remove();
+      document.querySelectorAll('.smyk12146-legacy-hidden').forEach((n) => n.classList.remove('smyk12146-legacy-hidden'));
+      return;
+    }
+    if (!r.ok) { S.data = { error: r.error || `HTTP ${r.httpStatus}` }; render(); return; }
+    S.data = r;
+    render();
+    if (keepScroll != null) window.scrollTo(0, keepScroll);
+    if (S.kind !== 'students') loadMomentum();
+  }
+  async function loadMomentum() {
+    const r = await api('GET', `/api/v12146/leads/momentum?kind=${S.kind}`);
+    if (r.ok) { S.momentum = r; const el = document.querySelector('#smyk12146Cockpit .s46-mom'); if (el) el.outerHTML = momentumHtml(); }
+  }
+  async function loadFunnel() {
+    const r = await api('GET', `/api/v12146/leads/${S.kind}/source-funnel?range=${S.range}${S.kind === 'retail' && S.branch !== 'ALL' ? `&branch=${encodeURIComponent(S.branch)}` : ''}`);
+    S.funnel = r.ok ? r : { error: r.error };
+    const el = document.querySelector('#smyk12146Cockpit .s46-analytics');
+    if (el) el.outerHTML = analyticsHtml();
+    bindAnalytics();
+  }
+
+  // ---------------------------------------------------------------- render ----
+  function momentumHtml() {
+    if (S.kind === 'students') return '';
+    const m = S.momentum;
+    if (!m) return '<div class="s46-mom">⏳ Today’s momentum…</div>';
+    return `<div class="s46-mom"><span>🚀 ${esc(m.label)}</span><span class="s46-prog" title="${m.calls}/${m.target} calls"><i style="width:${Number(m.progressPct) || 0}%"></i></span><span>${Number(m.progressPct) || 0}%</span></div>`;
+  }
+  function analyticsHtml() {
+    if (S.kind === 'students' || !S.analyticsOpen) return '<div class="s46-analytics" style="display:none"></div>';
+    const f = S.funnel;
+    const tabs = ['WEEK', 'MONTH', 'ALL'].map((r) => `<button type="button" class="s46-pill ${S.range === r ? 'on' : ''}" data-range="${r}">${r === 'WEEK' ? 'Weekly' : r === 'MONTH' ? 'Monthly' : 'All-Time'}</button>`).join('');
+    let body = '<div style="padding:10px;font-size:12px;">Loading Source-to-Revenue…</div>';
+    if (f && f.error) body = `<div style="padding:10px;font-size:12px;color:#b91c1c;">${esc(f.error)}</div>`;
+    else if (f && f.sources) {
+      body = `<div class="s46-funnel">${f.sources.map((s) => `
+        <div class="s46-fc" data-bucket="${esc(s.bucket)}" title="Click to drill down into ${esc(s.label)} leads">
+          <div style="font-weight:900;">${esc(s.label)} <span style="float:right">${Number(s.total_leads).toLocaleString('en-IN')}</span></div>
+          <div>📞 Connected ${s.connect_pct}%</div><div class="bar"><i style="width:${s.connect_pct}%"></i></div>
+          <div>🤝 Visit / Meeting ${s.visit_pct}%</div><div class="bar"><i style="width:${s.visit_pct}%;background:#f59e0b"></i></div>
+          <div>✅ Converted ${s.conversion_pct}% (${s.converted_count})</div><div class="bar"><i style="width:${Math.min(100, s.conversion_pct * 5)}%;background:#16a34a"></i></div>
+          <div>💰 ${f.revenueLinked ? inr(s.revenue_inr) : '—'} · ⚡ ${s.avg_first_response_mins == null ? '—' : `${s.avg_first_response_mins} min`}</div>
+          <div style="margin-top:4px;font-weight:800;">${esc(s.diagnosis && s.diagnosis.badge)}</div>
+        </div>`).join('')}</div>
+        <div style="padding:0 10px 8px;font-size:11px;color:#64748b;">${esc(f.totalLeads)} leads · overall conversion ${esc(f.overallConversionPct)}% · ${esc(f.queryMs)} ms${f.revenueNote ? ` · ${esc(f.revenueNote)}` : ''}</div>`;
+    }
+    return `<div class="s46-analytics" style="border-bottom:1px solid #eef2f7;"><div class="s46-row" style="padding:6px 10px;"><strong style="font-size:12.5px;">📊 Source-to-Revenue</strong>${tabs}${S.sourceBucket ? `<button type="button" class="s46-btn" data-clear-bucket="1">✕ ${esc(S.sourceBucket)}</button>` : ''}</div>${body}</div>`;
+  }
+  function viewsHtml() {
+    if (S.kind === 'students') return '';
+    const views = (S.data && S.data.views) || (S.meta && S.meta.smartViews) || [];
+    return views.map((v) => `<button type="button" class="s46-pill ${S.view === v.id ? 'on' : ''}" data-view="${v.id}">${esc(v.label)}${v.count != null ? `<span class="n">${Number(v.count).toLocaleString('en-IN')}</span>` : ''}</button>`).join('')
+      + `<button type="button" class="s46-pill ${S.onlyMe ? 'on' : ''}" data-onlyme="1" title="Only leads owned by me">🔒 Only Me</button>`;
+  }
+  function barHtml() {
+    const d = S.data || {};
+    const open = topBarOpen() || S.focus;
+    const sizes = [50, 100, 200].map((n) => `<option value="${n}" ${S.pageSize === n ? 'selected' : ''}>${n} / page</option>`).join('');
+    const sortSel = S.kind === 'students' ? '' : `<select class="s46-sel" data-sort="1" title="Secondary sort (default 🎯 Smart)">${[['SMART', '🎯 Smart — My Leads First'], ['NEWEST', 'Newest'], ['FOLLOWUP_DUE', 'Follow-up due'], ['LATEST_TALKED', 'Recently talked'], ['AI_SCORE', 'AI score']].map(([k, l]) => `<option value="${k}" ${S.sort === k ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
+    const canBrand = (S.kind === 'retail' && S.meta && S.meta.retail && S.meta.retail.canPickBrandScope) || (S.kind === 'students' && d.ok && S.meta && S.meta.retail && S.meta.retail.canPickBrandScope);
+    const brandSel = canBrand ? `<select class="s46-sel" data-branch="1" title="Brand-Owned vs All Branches">${[['ALL', '🌐 All Branches'], ['BRAND_OWNED_27', '🏛 Brand-Owned'], ['PARTNER_148', '🤝 Partner Branches']].map(([k, l]) => `<option value="${k}" ${S.branch === k ? 'selected' : ''}>${l}</option>`).join('')}</select>` : '';
+    const showing = d.showingLabel ? `<span style="font-size:12px;font-weight:800;color:#334155;">${esc(d.showingLabel)}</span>` : '';
+    const line1 = `<div class="s46-row">
+        <strong style="font-size:13px;">${KIND_LABEL[S.kind] || ''}</strong>
+        ${open ? viewsHtml() : ''}
+        <span style="flex:1"></span>
+        ${showing}
+        <button type="button" class="s46-btn s46-hideinfocus" data-toggle-top="1">${open ? '▲ Hide Top Bar' : '▼ Show Top Bar'}</button>
+        <button type="button" class="s46-btn" data-focus="1" title="Shift+F">${S.focus ? '✕ Exit Focus' : '🎯 Focus View'}</button>
+      </div>`;
+    const line2 = open ? `<div class="s46-row" style="margin-top:6px;">
+        <input class="s46-in" data-q="1" type="search" placeholder="${S.kind === 'students' ? 'Search name / enrolment / mobile' : 'Search name / mobile / city'}" value="${esc(S.q)}" />
+        ${sortSel}${brandSel}
+        <select class="s46-sel" data-pagesize="1">${sizes}</select>
+        ${S.kind !== 'students' ? `<button type="button" class="s46-btn s46-hideinfocus" data-analytics="1">${S.analyticsOpen ? '📊 Hide Analytics' : '📊 Source-to-Revenue'}</button>` : ''}
+        <button type="button" class="s46-btn s46-hideinfocus" data-classic="1" title="Switch to the classic list with all filters and bulk tools">↩ Classic view</button>
+        ${d.mobileOverride ? '<span class="s46-tag" style="background:#fef3c7">📱 Mobile search: full vault</span>' : ''}
+      </div>` : '';
+    return `<div class="s46-bar">${line1}${line2}</div>`;
+  }
+  function rowHtml(x) {
+    if (S.kind === 'students') {
+      return `<div class="s46-r" data-stu="${esc(x.enrolmentId)}"><span class="s46-tag">${esc(x.status || '')}</span><span><strong>${esc(x.studentName)}</strong> · ${esc(x.enrolmentId)}</span><span class="s46-wide">${esc(x.branch)}</span><span class="s46-wide">${esc(x.course)}</span><span>${inr(x.paidFeeRs)} / ${inr(x.totalFeeRs)}</span><span style="color:${x.balanceDueRs > 0 ? '#b91c1c' : '#15803d'};font-weight:800;">Due ${inr(x.balanceDueRs)}</span><span>${esc(x.admissionDate)}</span></div>`;
+    }
+    const who = S.kind === 'franchise' ? (x.ownerName || 'Unassigned').replace(/^JP\s*-\s*/i, '') : (x.counselor || x.branch || '');
+    const where = S.kind === 'franchise' ? [x.city, x.state].filter(Boolean).join(', ') : x.branch;
+    const open = S.expanded === x.leadId;
+    return `<div class="s46-r ${x.isMine ? 'mine' : ''} ${open ? 'open' : ''}" data-lead="${esc(x.leadId)}" title="Tier ${x.smartTier}${x.isMine ? ' · mine' : ''}">
+        <span class="s46-tag">${esc(x.temperature && x.temperature.pill)}</span>
+        <span><strong>${esc(x.name)}</strong>${S.kind === 'retail' && x.course ? ` · ${esc(x.course)}` : ''}</span>
+        <span class="s46-wide">${esc(where)}</span>
+        <span class="s46-wide">${esc(x.stage)}${x.subStage ? ` · ${esc(x.subStage)}` : ''}</span>
+        <span>${x.isMine ? '⭐ ' : ''}${esc(who)}</span>
+        <span>${esc(x.lastTalkedBadge)}</span>
+        <span>${x.nextFollowUp ? `📅 ${esc(x.nextFollowUp)}` : ''}</span>
+      </div>${open ? `<div class="s46-x" data-x="${esc(x.leadId)}">${callingCardHtml(x)}</div>` : ''}`;
+  }
+  function speedClock(x) {
+    const start = Date.parse(x.assignedAt || x.createdAt || '');
+    if (!start) return '';
+    const fr = Date.parse(x.firstResponseAt || '');
+    if (fr && fr >= start) { const m = Math.round((fr - start) / 60000); return `<span class="s46-tag" style="background:${m <= 15 ? '#dcfce7' : '#fef3c7'}">⚡ First response ${m < 120 ? `${m} min` : `${Math.round(m / 60)} h`}</span>`; }
+    const m = Math.max(0, Math.round((Date.now() - start) / 60000));
+    return `<span class="s46-tag s46-clock" data-start="${start}" style="background:${m <= 15 ? '#e0f2fe' : '#fee2e2'}">⏱ ${m < 120 ? `${m} min` : `${Math.round(m / 60)} h`} waiting — no response yet</span>`;
+  }
+  function callingCardHtml(x) {
+    const pc = S.precall[x.leadId];
+    const lt = x.lastTalked || {};
+    const pills = OUTCOME_PILLS.map(([k, l]) => `<button type="button" class="s46-btn" data-outcome="${k}" style="font-size:13px;padding:8px 10px;">${l}</button>`).join('');
+    const lang = lsGet(LS.lang) === 'en' ? 'english' : 'hinglish';
+    const tpls = pc && pc.waTemplates ? pc.waTemplates.map((t) => `<button type="button" class="s46-btn" data-wa="${esc(t.id)}" title="${esc(t[lang])}">${esc(t.label)}</button>`).join('') : '<span style="font-size:12px;color:#64748b;">Loading templates…</span>';
+    const drawers = S.kind === 'franchise'
+      ? `<button type="button" class="s46-btn" data-tl="1">🕘 Timeline 360°</button><button type="button" class="s46-btn" data-bolna="1">🤖 Bolna AI Call</button>`
+      : `<button type="button" class="s46-btn" data-tl="1">🕘 Timeline 360°</button>`;
+    return `
+      <div class="s46-row" style="gap:8px;">
+        <span class="s46-tag" style="font-size:13px;">${esc(x.temperature && x.temperature.pill)}</span>
+        ${speedClock(x)}
+        <span class="s46-tag" style="background:#ede9fe">${esc(x.lastTalkedBadge)}</span>
+        ${lt.summary ? `<span style="font-size:12px;color:#475569;max-width:520px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">“${esc(lt.summary)}”</span>` : ''}
+        <span style="flex:1"></span>${drawers}
+      </div>
+      <div class="s46-row" style="margin-top:8px;gap:8px;">
+        <button type="button" class="s46-btn big" data-call="1" style="background:#16a34a;color:#fff;border-color:#15803d;">📞 Call Now</button>
+        <button type="button" class="s46-btn big" data-wa-open="1" style="background:#059669;color:#fff;border-color:#047857;">💬 1-Tap WhatsApp</button>
+        <button type="button" class="s46-btn big" data-visit-open="1" style="background:#2563eb;color:#fff;border-color:#1d4ed8;">📅 Fix Visit / Meeting</button>
+        <button type="button" class="s46-btn big" data-outcome-open="1" style="background:#7c3aed;color:#fff;border-color:#6d28d9;">📝 Quick Outcome</button>
+      </div>
+      <div class="s46-card" data-panel="wa" style="display:none;"><div class="s46-row"><strong style="font-size:12.5px;">💬 Templates</strong>
+        <button type="button" class="s46-pill ${lang === 'hinglish' ? 'on' : ''}" data-lang="hi">Hinglish</button><button type="button" class="s46-pill ${lang === 'english' ? 'on' : ''}" data-lang="en">English</button>${tpls}</div></div>
+      <div class="s46-card" data-panel="visit" style="display:none;"><div class="s46-row"><strong style="font-size:12.5px;">📅 Visit / Meeting</strong>
+        <input type="datetime-local" class="s46-in" data-visit-when="1" /><button type="button" class="s46-btn" data-visit-save="1" style="background:#2563eb;color:#fff;">Save Visit / Meeting</button></div></div>
+      <div class="s46-card" data-panel="outcome" style="display:none;">
+        <div class="s46-row">${pills}</div>
+        <div class="s46-row" style="margin-top:8px;"><textarea class="s46-in" data-note="1" rows="2" style="flex:1;min-width:240px;" placeholder="Note (Hinglish ok) — or tap 🎤 to dictate"></textarea>
+          <button type="button" class="s46-btn" data-mic="1" title="Continuous Hinglish dictation">🎤 Voice Note</button>
+          <input type="date" class="s46-in" data-next="1" title="Next follow-up (optional)" style="min-width:140px;" /></div>
+      </div>
+      <div class="s46-card" data-precall="1">${precallHtml(x, pc)}</div>`;
+  }
+  function precallHtml(x, pc) {
+    if (!pc) return '<div style="font-size:12px;color:#64748b;">🔎 Loading Pre-Call Context…</div>';
+    if (pc.error) return `<div style="font-size:12px;color:#b91c1c;">${esc(pc.error)}</div>`;
+    const e = pc.enrichment;
+    const enrichBtn = `<button type="button" class="s46-btn" data-enrich="1">${e && e.status === 'DONE' ? '↻ Refresh Public Profile' : '🔍 Enrich Public Profile'}</button>${e ? ` <span class="s46-tag">${esc(e.status)}${e.confidenceScore ? ` · ${Math.round(e.confidenceScore * 100)}%` : ''}</span>` : ''}`;
+    const enrichBlock = e && (e.twoLineSummary || e.businessOrRole) ? `<div style="font-size:12px;margin-top:4px;white-space:pre-line;">${esc(e.twoLineSummary || e.businessOrRole)}</div>` : '';
+    if (pc.kind === 'franchise') {
+      const t = pc.territory || {};
+      const b = pc.benchmark || {};
+      const links = pc.profileLinks || {};
+      return `<div class="s46-row"><strong style="font-size:13px;">🧭 Know Who You’re Talking To</strong><span style="flex:1"></span>${enrichBtn}</div>
+        <div style="font-size:12.5px;margin-top:4px;"><strong>${esc(pc.snapshot.name)}</strong> · ${esc([pc.snapshot.city, pc.snapshot.state].filter(Boolean).join(', '))}${pc.snapshot.occupation ? ` · ${esc(pc.snapshot.occupation)}` : ''}${pc.snapshot.budget ? ` · Budget ${esc(pc.snapshot.budget)}` : ''}${pc.snapshot.howSoon ? ` · ${esc(pc.snapshot.howSoon)}` : ''}</div>
+        ${enrichBlock}
+        <div class="s46-row" style="margin-top:6px;">${links.linkedin ? `<a class="s46-pill" target="_blank" rel="noopener noreferrer" href="${esc(links.linkedin)}">in LinkedIn</a>` : ''}${links.google_maps ? `<a class="s46-pill" target="_blank" rel="noopener noreferrer" href="${esc(links.google_maps)}">📍 Google Maps</a>` : ''}${links.instagram ? `<a class="s46-pill" target="_blank" rel="noopener noreferrer" href="${esc(links.instagram)}">📸 Instagram</a>` : ''}</div>
+        <div style="font-size:12.5px;margin-top:6px;font-weight:800;">${esc(t.badge || '')}</div>
+        ${t.capacity ? `<div style="font-size:11.5px;color:#475569;">City capacity: ${esc(t.capacity.possibleBranches)} possible · ${esc(t.capacity.openSlots)} open slots · ${esc(t.populationTier)}</div>` : ''}
+        <div style="font-size:12px;margin-top:4px;">📈 ${b.avgAdmissionsPerMonth != null ? `Similar-tier partners (${esc(b.tier)}, ${esc(b.centres)} centres) average <strong>${esc(b.avgAdmissionsPerMonth)}</strong> admissions / month (median ${esc(b.medianAdmissionsPerMonth)}).` : esc(b.note || 'Benchmark unavailable')}</div>
+        <div style="font-size:12.5px;margin-top:6px;background:#fef9c3;border-radius:8px;padding:6px;">💡 ${esc(pc.icebreaker)}</div>`;
+    }
+    const cp = pc.coursePitch;
+    return `<div class="s46-row"><strong style="font-size:13px;">🧭 Know Who You’re Talking To</strong><span style="flex:1"></span>${enrichBtn}</div>
+      ${enrichBlock}
+      <div style="font-size:12.5px;margin-top:4px;">🏫 Nearest Samyak branch: <strong>${esc(pc.nearestBranch || '—')}</strong></div>
+      <div style="font-size:12px;margin-top:4px;">🗂 Prior inquiries: ${pc.priorInquiries.length ? pc.priorInquiries.map((p) => `${esc(p.name)} (${esc(p.course || p.stage)})`).join(', ') : 'none'}</div>
+      <div style="font-size:12px;">🎓 Prior admissions: ${pc.priorAdmissions.length ? pc.priorAdmissions.map((a) => `${esc(a.name)} — ${esc(a.course)} (${esc(a.admissionDate)})`).join(', ') : 'none'}</div>
+      ${pc.familyLinks.length ? `<div style="font-size:12px;">👨‍👩‍👧 Family links (same mobile): ${pc.familyLinks.map(esc).join(', ')}</div>` : ''}
+      ${cp ? `<div style="font-size:12.5px;margin-top:6px;background:#eef2ff;border-radius:8px;padding:6px;">🎯 ${esc(cp.pitch[0])}<br/>${esc(cp.pitch[1])}${cp.combo ? `<br/>➕ Best combo: <strong>${esc(cp.combo.course)}</strong>${cp.combo.fee ? ` (${esc(cp.combo.fee)})` : ''} — ${esc(cp.combo.why)}` : ''}</div>` : ''}`;
+  }
+  function render() {
+    const host = document.getElementById('smyk12146Cockpit');
+    if (!host) return;
+    host.classList.toggle('s46-focus', S.focus);
+    const d = S.data;
+    let list;
+    if (!d) list = '<div style="padding:14px;font-size:12.5px;">⏳ Loading Smart Workspace…</div>';
+    else if (d.error) list = `<div style="padding:14px;font-size:12.5px;color:#b91c1c;">${esc(d.error)}</div>`;
+    else if (!d.items || !d.items.length) list = `<div style="padding:14px;font-size:12.5px;">Nothing here${S.view !== 'ALL' ? ' — try 📋 All Leads' : ''}.</div>`;
+    else list = d.items.map(rowHtml).join('');
+    const pager = d && d.ok ? `<div class="s46-row" style="padding:8px 10px;justify-content:flex-end;">
+        <span style="font-size:12px;">${esc(d.showingLabel)}${d.queryMs != null ? ` · ${esc(d.queryMs)} ms` : ''}</span>
+        <button type="button" class="s46-btn" data-page="${d.page - 1}" ${d.page <= 1 ? 'disabled' : ''}>← Prev</button>
+        <span style="font-size:12px;font-weight:800;">Page ${d.page} / ${d.totalPages}</span>
+        <button type="button" class="s46-btn" data-page="${d.page + 1}" ${d.page >= d.totalPages ? 'disabled' : ''}>Next →</button></div>` : '';
+    host.innerHTML = `${S.focus ? '' : momentumHtml()}${barHtml()}${analyticsHtml()}<div class="s46-list">${list}</div>${pager}`;
+    bind(host);
+    if (S.expanded) {
+      const x = (d && d.items || []).find((i) => i.leadId === S.expanded);
+      if (x && !S.precall[x.leadId]) loadPrecall(x);
+    }
+  }
+  function renderStatus() { /* row-level spinners are implicit; keep the list stable while loading (sticky view) */ }
+
+  // ------------------------------------------------------------------ bind ----
+  function bind(host) {
+    host.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => { S.view = b.getAttribute('data-view'); S.page = 1; S.expanded = ''; load(); }));
+    host.querySelectorAll('[data-onlyme]').forEach((b) => b.addEventListener('click', () => { S.onlyMe = !S.onlyMe; lsSet(LS.onlyMe, S.onlyMe ? '1' : '0'); S.page = 1; load(); }));
+    host.querySelectorAll('[data-page]').forEach((b) => b.addEventListener('click', () => { S.page = Math.max(1, Number(b.getAttribute('data-page')) || 1); S.expanded = ''; load(); }));
+    const ps = host.querySelector('[data-pagesize]');
+    if (ps) ps.addEventListener('change', () => { S.pageSize = Number(ps.value) || 50; lsSet(LS.pageSize, String(S.pageSize)); S.page = 1; load(); });
+    const so = host.querySelector('[data-sort]');
+    if (so) so.addEventListener('change', () => { S.sort = so.value; S.page = 1; load(); });
+    const br = host.querySelector('[data-branch]');
+    if (br) br.addEventListener('change', () => { S.branch = br.value; S.page = 1; S.funnel = null; load(); if (S.analyticsOpen) loadFunnel(); });
+    const q = host.querySelector('[data-q]');
+    if (q) {
+      let t = null;
+      q.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => { S.q = q.value.trim(); S.page = 1; load(); }, 350); });
+    }
+    host.querySelectorAll('[data-toggle-top]').forEach((b) => b.addEventListener('click', () => { lsSet(LS.top, topBarOpen() ? 'closed' : 'open'); render(); }));
+    host.querySelectorAll('[data-focus]').forEach((b) => b.addEventListener('click', () => toggleFocus()));
+    host.querySelectorAll('[data-classic]').forEach((b) => b.addEventListener('click', () => { lsSet(LS.smart, '0'); const h = document.getElementById('smyk12146Cockpit'); if (h) h.remove(); document.querySelectorAll('.smyk12146-legacy-hidden').forEach((n) => n.classList.remove('smyk12146-legacy-hidden')); showSmartReturn(); }));
+    host.querySelectorAll('[data-analytics]').forEach((b) => b.addEventListener('click', () => { S.analyticsOpen = !S.analyticsOpen; render(); if (S.analyticsOpen) loadFunnel(); }));
+    bindAnalytics();
+    host.querySelectorAll('[data-lead]').forEach((row) => row.addEventListener('click', () => {
+      const id = row.getAttribute('data-lead');
+      S.expanded = S.expanded === id ? '' : id;
+      render();
+    }));
+    host.querySelectorAll('[data-stu]').forEach((row) => row.addEventListener('click', () => {
+      const id = row.getAttribute('data-stu');
+      if (typeof window.openStudent360DrawerV830 === 'function') window.openStudent360DrawerV830(id);
+    }));
+    const x = host.querySelector('[data-x]');
+    if (x) bindCard(x, (S.data.items || []).find((i) => i.leadId === x.getAttribute('data-x')));
+  }
+  function bindAnalytics() {
+    const host = document.getElementById('smyk12146Cockpit');
+    if (!host) return;
+    host.querySelectorAll('[data-range]').forEach((b) => b.addEventListener('click', () => { S.range = b.getAttribute('data-range'); S.funnel = null; loadFunnel(); }));
+    host.querySelectorAll('[data-bucket]').forEach((c) => c.addEventListener('click', () => { S.sourceBucket = c.getAttribute('data-bucket'); S.view = 'ALL'; S.page = 1; S.expanded = ''; load(); toast(`Drill-down: ${S.sourceBucket}`); }));
+    host.querySelectorAll('[data-clear-bucket]').forEach((b) => b.addEventListener('click', () => { S.sourceBucket = ''; S.page = 1; load(); }));
+  }
+  function showSmartReturn() {
+    const m = findMount();
+    if (!m || document.getElementById('smyk12146Return')) return;
+    const b = document.createElement('button');
+    b.id = 'smyk12146Return'; b.type = 'button'; b.className = 'btn700 btn700-blue';
+    b.style.cssText = 'margin:0 0 8px;font-size:12px;';
+    b.textContent = '🎯 Back to Smart Workspace';
+    b.addEventListener('click', () => { lsSet(LS.smart, '1'); b.remove(); mount(); });
+    m.anchor.parentElement.insertBefore(b, m.anchor);
+  }
+  function toggleFocus(force) {
+    S.focus = typeof force === 'boolean' ? force : !S.focus;
+    document.body.style.overflow = S.focus ? 'hidden' : '';
+    render();
+  }
+
+  // ----------------------------------------------------------- calling card ----
+  async function loadPrecall(x) {
+    S.precall[x.leadId] = null;
+    const via = /^\d{6,}$/.test(S.q.replace(/\D/g, '')) ? `?viaMobile=${encodeURIComponent(S.q.replace(/\D/g, ''))}` : '';
+    const r = await api('GET', `/api/v12146/leads/${S.kind}/${encodeURIComponent(x.leadId)}/precall${via}`);
+    S.precall[x.leadId] = r.ok ? r : { error: r.error || `HTTP ${r.httpStatus}` };
+    const el = document.querySelector(`#smyk12146Cockpit [data-x="${CSS.escape(x.leadId)}"]`);
+    if (el) { el.innerHTML = callingCardHtml(x); bindCard(el, x); }
+  }
+  function panel(el, name) {
+    el.querySelectorAll('[data-panel]').forEach((p) => { p.style.display = p.getAttribute('data-panel') === name && p.style.display === 'none' ? '' : 'none'; });
+  }
+  async function touch(x, channel, templateId) {
+    const via = /^\d{6,}$/.test(S.q.replace(/\D/g, '')) ? S.q.replace(/\D/g, '') : '';
+    return api('POST', `/api/v12146/leads/${S.kind}/${encodeURIComponent(x.leadId)}/touch`, { channel, templateId, viaMobile: via });
+  }
+  async function commitOutcome(x, outcome, extra) {
+    const el = document.querySelector(`#smyk12146Cockpit [data-x="${CSS.escape(x.leadId)}"]`);
+    const note = ((el && el.querySelector('[data-note]')) || {}).value || '';
+    const next = ((el && el.querySelector('[data-next]')) || {}).value || '';
+    const when = (extra && extra.when) || next;
+    let r;
+    if (S.kind === 'franchise') {
+      const map = (S.meta && S.meta.franchiseOutcomeMap && S.meta.franchiseOutcomeMap[outcome]) || null;
+      if (!map) return toast('Outcome map unavailable', 'error');
+      const body = { leadId: x.leadId, stage: map.stage, subStage: map.subStage, note: note || map.subStage, eventType: 'QUICK_OUTCOME_V12146', logCall: true };
+      if (when) body.nextFollowUp = when.replace('T', ' ').slice(0, 16);
+      if (outcome === 'VISIT_MEETING_FIXED' && when) body.zoomScheduledAt = when.replace('T', ' ').slice(0, 16);
+      r = await api('POST', '/api/v854/franchise-leads/disposition', body);
+    } else {
+      r = await api('POST', `/api/v12146/leads/retail/${encodeURIComponent(x.leadId)}/quick-outcome`, { outcome, note, when });
+    }
+    if (!r.ok) return toast(r.error || 'Could not save outcome', 'error');
+    toast(`✅ ${outcome.replace(/_/g, ' ').toLowerCase()} saved`, 'success');
+    delete S.precall[x.leadId];
+    await load({ keepScroll: true }); // in-place commit: same page, same expanded lead, same scroll
+  }
+  function bindCard(el, x) {
+    if (!x) return;
+    el.querySelectorAll('[data-tl]').forEach((b) => b.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      if (S.kind === 'franchise' && typeof window.openFranchiseLead360V854 === 'function') window.openFranchiseLead360V854(x.leadId);
+      else if (typeof window.openLead360TimelineDrawerV730 === 'function') window.openLead360TimelineDrawerV730(x.leadId, x.name, x.course, x.branch);
+    }));
+    el.querySelectorAll('[data-bolna]').forEach((b) => b.addEventListener('click', (ev) => { ev.stopPropagation(); if (typeof window.smyk12138TriggerBolnaAiCall === 'function') window.smyk12138TriggerBolnaAiCall(x.leadId, b); else toast('Bolna AI is available inside the classic Franchise view'); }));
+    el.querySelectorAll('[data-call]').forEach((b) => b.addEventListener('click', async () => {
+      const r = await touch(x, 'call');
+      if (!r.ok) return toast(r.error || 'Call not allowed', 'error');
+      if (r.dialNumber) window.location.href = `tel:+91${r.dialNumber}`;
+      x.lastTalkedBadge = r.lastTalkedBadge;
+      const tag = el.querySelector('.s46-tag[style*="ede9fe"]'); if (tag) tag.textContent = r.lastTalkedBadge;
+      panel(el, 'outcome');
+    }));
+    el.querySelectorAll('[data-wa-open]').forEach((b) => b.addEventListener('click', () => panel(el, 'wa')));
+    el.querySelectorAll('[data-visit-open]').forEach((b) => b.addEventListener('click', () => panel(el, 'visit')));
+    el.querySelectorAll('[data-outcome-open]').forEach((b) => b.addEventListener('click', () => panel(el, 'outcome')));
+    el.querySelectorAll('[data-lang]').forEach((b) => b.addEventListener('click', () => { lsSet(LS.lang, b.getAttribute('data-lang') === 'en' ? 'en' : 'hi'); el.innerHTML = callingCardHtml(x); bindCard(el, x); panel(el, 'wa'); }));
+    el.querySelectorAll('[data-wa]').forEach((b) => b.addEventListener('click', async () => {
+      const pc = S.precall[x.leadId];
+      const t = pc && (pc.waTemplates || []).find((w) => w.id === b.getAttribute('data-wa'));
+      if (!t) return;
+      const r = await touch(x, 'whatsapp', t.id);
+      if (!r.ok || !r.dialNumber) return toast(r.error || 'WhatsApp not allowed for this lead', 'error');
+      const text = lsGet(LS.lang) === 'en' ? t.english : t.hinglish;
+      window.open(`https://wa.me/91${r.dialNumber}?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
+    }));
+    el.querySelectorAll('[data-visit-save]').forEach((b) => b.addEventListener('click', () => {
+      const w = (el.querySelector('[data-visit-when]') || {}).value || '';
+      if (!w) return toast('Pick a date & time first', 'error');
+      commitOutcome(x, 'VISIT_MEETING_FIXED', { when: w });
+    }));
+    el.querySelectorAll('[data-outcome]').forEach((b) => b.addEventListener('click', () => commitOutcome(x, b.getAttribute('data-outcome'))));
+    el.querySelectorAll('[data-mic]').forEach((b) => b.addEventListener('click', () => toggleMic(el, b)));
+    el.querySelectorAll('[data-enrich]').forEach((b) => b.addEventListener('click', async () => {
+      b.disabled = true;
+      const r = await api('POST', '/api/v12146/enrichment/request', { kind: S.kind, leadId: x.leadId, refresh: /Refresh/.test(b.textContent), viaMobile: S.q.replace(/\D/g, '') });
+      if (!r.ok) { b.disabled = false; return toast(r.error || 'Enrichment unavailable', 'error'); }
+      toast(r.cached ? 'Profile is fresh (90-day cache)' : '🔍 Queued — the card refreshes in a few seconds');
+      setTimeout(() => { delete S.precall[x.leadId]; loadPrecall(x); }, r.cached ? 0 : 6000);
+    }));
+  }
+  let REC = null;
+  function toggleMic(el, btn) {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) return toast('Voice dictation needs Chrome / Edge', 'error');
+    if (REC) { REC.stop(); REC = null; btn.textContent = '🎤 Voice Note'; return; }
+    const ta = el.querySelector('[data-note]');
+    REC = new SR();
+    REC.lang = 'hi-IN'; REC.continuous = true; REC.interimResults = false;
+    REC.onresult = (ev) => { for (let i = ev.resultIndex; i < ev.results.length; i++) if (ev.results[i].isFinal) ta.value = `${ta.value ? `${ta.value} ` : ''}${ev.results[i][0].transcript.trim()}`; };
+    REC.onend = () => { if (REC) { try { REC.start(); } catch (_e) { REC = null; btn.textContent = '🎤 Voice Note'; } } };
+    try { REC.start(); btn.textContent = '⏹ Stop dictation'; } catch (_e) { REC = null; }
+  }
+
+  // ------------------------------------------- Settings → Integrations kill-switch ----
+  function augmentSettingsKillSwitch() {
+    const li = Array.from(document.querySelectorAll('li')).find((n) => /Public profile enrichment \(kill switch\)/.test(n.textContent) && !n.querySelector('[data-s46-kill]'));
+    if (!li) return;
+    const span = document.createElement('span');
+    span.setAttribute('data-s46-kill', '1');
+    span.style.cssText = 'margin-left:8px;';
+    span.textContent = '…';
+    li.appendChild(span);
+    const draw = async () => {
+      const r = await api('GET', '/api/v12146/enrichment/config');
+      if (!r.ok) { span.textContent = r.httpStatus === 503 ? ' (v12.1.46 migration pending)' : ''; return; }
+      const paused = r.config && r.config.paused;
+      const q = r.queue || {};
+      span.innerHTML = `<strong>${paused ? '⏸ PAUSED' : '▶ RUNNING'}</strong> · ${r.currentRatePerMin}/min · queue ${Number(q.QUEUED || 0)} · done ${Number(q.DONE || 0)} `
+        + (paused ? (r.canResume ? '<button type="button" class="btn700 btn700-emerald" data-k="RESUME" style="font-size:11px;padding:2px 8px;">▶ Resume</button>' : '<em>(CMD resumes)</em>')
+          : '<button type="button" class="btn700 btn700-amber" data-k="PAUSE" style="font-size:11px;padding:2px 8px;">⏸ Pause</button>');
+      span.querySelectorAll('[data-k]').forEach((b) => b.addEventListener('click', async () => {
+        const rr = await api('POST', '/api/v12146/enrichment/config', { action: b.getAttribute('data-k') });
+        toast(rr.ok ? (rr.paused ? 'Enrichment paused' : 'Enrichment resumed') : (rr.error || 'Failed'), rr.ok ? 'success' : 'error');
+        draw();
+      }));
+    };
+    draw();
+  }
+
+  // ------------------------------------------------------------------- boot ----
+  document.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Escape' && S.focus) { toggleFocus(false); return; }
+    if (ev.shiftKey && (ev.key === 'F' || ev.key === 'f') && !ev.ctrlKey && !ev.metaKey && !ev.altKey && !inInput(ev.target) && document.getElementById('smyk12146Cockpit')) {
+      ev.preventDefault();
+      toggleFocus();
+    }
+  });
+  window.addEventListener('scroll', () => {
+    const host = document.getElementById('smyk12146Cockpit');
+    if (!host || S.focus) return;
+    host.classList.toggle('compact', host.getBoundingClientRect().top < -60);
+  }, { passive: true });
+  setInterval(() => {
+    document.querySelectorAll('#smyk12146Cockpit .s46-clock').forEach((c) => {
+      const m = Math.max(0, Math.round((Date.now() - Number(c.getAttribute('data-start'))) / 60000));
+      c.textContent = `⏱ ${m < 120 ? `${m} min` : `${Math.round(m / 60)} h`} waiting — no response yet`;
+    });
+  }, 30000);
+  async function boot() {
+    const meta = await api('GET', '/api/v12146/sales-cockpit/meta');
+    if (meta.ok) S.meta = meta;
+    const obs = new MutationObserver(() => scheduleMount());
+    obs.observe(document.body, { childList: true, subtree: true });
+    scheduleMount();
+  }
+  window.smyk12146SalesCockpit = { state: S, mount, toggleFocus, reload: () => load() };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+})();

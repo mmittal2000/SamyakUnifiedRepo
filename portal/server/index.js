@@ -145,6 +145,7 @@ const samyakV12144Mega = require('./samyak_v12144_mega_release_engine'); // v12.
 const samyakV12144Enrich = require('./samyak_v12144_public_enrichment_engine'); // v12.1.44 lazy public-web enrichment (kill switch default OFF)
 const samyakV12144bTasks = require('./samyak_v12144b_integrity_tasks_engine'); // v12.1.44b role-based Tasks hub · My Tasks · Discrepancies · PG-vs-Sheets diff · Hisab outbox · ₹1 watchdog
 const samyakV12145Pulse = require('./samyak_v12145_pulse_hrms_engine'); // v12.1.45 Samyak Pulse HRMS — ESS (/pulse/ess) + HR Admin Cockpit + payroll (Gate 162)
+const samyakV12146Sales = require('./samyak_v12146_sales_cockpit_engine'); // v12.1.46 Unified Sales & Leads Cockpit — smart sort/views, who-talked-last, funnel, pre-call card (Gate 164)
 const samyakV12137Platform = require('./samyak_v12137_platform_engine');
 const samyakV12138PostAuthLock = require('./samyak_v12138_post_auth_lock_middleware');
 const samyakV12138Bolna = require('./samyak_v12138_bolna_franchise_engine');
@@ -301,6 +302,7 @@ samyakV12144Mega.mountV12144MegaReleaseRoutes(app, { getPool: () => pool, samyak
 samyakV12144Enrich.mountV12144PublicEnrichmentRoutes(app, { getPool: () => pool, samyakV700 });
 samyakV12144bTasks.mountV12144bIntegrityTasksRoutes(app, { getPool: () => pool, samyakV700 });
 samyakV12145Pulse.mountV12145PulseRoutes(app, { getPool: () => pool, samyakV700, getBucket: () => storageBucket }); // storageBucket is assigned below at boot; read lazily per request
+samyakV12146Sales.mountV12146SalesCockpitRoutes(app, { getPool: () => pool, samyakV700 });
 samyakV12144bTasks.startV12144bBackgroundWorkers({
   getPool: () => pool,
   isLeader: async () => {

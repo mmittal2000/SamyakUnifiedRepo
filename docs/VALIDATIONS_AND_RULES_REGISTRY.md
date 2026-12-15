@@ -364,7 +364,7 @@
 
 ---
 
-## 21. v12.1.45 Samyak Pulse HRMS & Staff Attendance Cockpit (Gate 162, preview only; migration `v12145/001` pending COMMIT)
+## 21. v12.1.45 Samyak Pulse HRMS & Staff Attendance Cockpit (Gate 162, live on 00697-xaz; migration `v12145/001` applied 15-Dec-2026; merged `f7e6ca8`)
 
 | Rule / Lock | Exact Source (`file`, symbol) | Trigger Condition | HTTP / UI Code | Bypass / Override Policy |
 |---|---|---|---|---|
@@ -398,3 +398,34 @@
 | **Reports** | engine `buildReportV12145` | 9 reports, ≤ 92 days | JSON / XLSX / CSV (formula-injection guarded) / PDF; payroll-export payroll-only | None |
 | **Not provisioned** | engine `wrap` | Pulse tables missing (before COMMIT of 001) | `503 PULSE_NOT_PROVISIONED` | Apply migration 001 |
 | **Gate 162** | `portal/tests/test_v12145_gate162_pulse_hrms_suite.js` | All of the above (100 checks, offline) | Build fails on regression | None |
+
+---
+
+## 22. v12.1.46 Unified Sales & Leads Cockpit (Gate 164, preview only; migration `v12146/001` pending COMMIT)
+
+| Rule / Lock | Exact Source (`file`, symbol) | Trigger Condition | HTTP / UI Code | Bypass / Override Policy |
+|---|---|---|---|---|
+| **New leads never disappear** | 001 `samyak_v12146_fran_last_talk` (`created_at` / `assigned_at` = `NOW()`, `owner_email` lower-cased); engine tier T0 | Franchise lead insert | Lead sits in tier 0 (≤ 30 min) on page 1 of 🎯 My Focus | None |
+| **Owner identity** | `samyak_v12146_sales_cockpit_engine.js` `buildOwnerAliasesV12146`, `resolveOwnerIdentityV12146`, `mineSqlV12146` | Every list / view / momentum call | `is_mine` = owner email / name in the viewer's aliases, or unassigned and `created_by` in aliases | None |
+| **Smart Sort (default)** | engine `tierSqlV12146`, `orderSqlV12146`; v854 `/api/v854/franchise-leads` `sortBy` default `SMART` | `sort` absent or `SMART` | `is_mine DESC`, tier 0–5 ASC, `COALESCE(last_talked_at, updated_at, created_at) DESC` | User picks `NEWEST` / `FOLLOWUP_DUE` / `LATEST_TALKED` / `AI_SCORE`; v854 falls back to the old order on `42703` / `42883` |
+| **Who Talked Last** | 001 triggers `trg_v12146_fran_last_talk`, `trg_v12146_retail_timeline_talk`, `trg_v12146_bolna_talk`, `trg_v12146_wa10777_talk`; engine `POST …/touch` | Call / note / WhatsApp 10777 / completed Bolna call / Calling Card tap | `last_talked_*` updated; event appended to `samyak_v12146_talk_events` | None |
+| **Talk events insert-only** | 001 `samyak_v12146_talk_events_insert_only` | UPDATE / DELETE | DB exception 42501 | None |
+| **Backfill scope** | 001 section H | Migration apply | Writes only `last_talked_*` / `first_response_at`; `updated_at`, stage, owner untouched | None |
+| **Smart Views + Only Me** | engine `SMART_VIEWS_V12146`, `viewSqlV12146`, `viewCountsV12146` | List call | 6 views with live COUNT badges; unknown view → `MY_FOCUS`; 📋 All Leads has no cap | None |
+| **Paging** | engine `parsePageSizeV12146`, `pageMathV12146`; v854 `pageSize` cap 200 | `pageSize` outside 50 / 100 / 200 | Coerced to 50; label "Showing a–b of N" from `COUNT(*)` | None |
+| **Franchise RBAC** | engine `buildScopeV12146` → v854 `resolveFranchiseB2bAclV854` | Franchise list / funnel / pre-call / touch | Dev / Komal / Admins all; Karan / Gautam / Shilpa unassigned OR own only; partners / non-franchise staff `403 NON_FRANCHISE_TEAM_B2B_ISOLATED`; another owner's card `404 LEAD_NOT_IN_SCOPE_V12146` | ≥ 6-digit mobile search (and `viaMobile` on the card) lifts the BDM scope |
+| **No bulk actions here** | engine (no bulk / round-robin routes); v854 `bulk-action` unchanged | — | BDM bulk-assign / round-robin stays `403` in v854 | None |
+| **Retail scope** | engine `retailScopeV12146` | Student Leads / Students | Partner / branch staff: own branches only (`branch=BRAND_OWNED_27` ignored); HO may pick Brand-Owned / Partner / one branch; franchise team `403 FRANCHISE_TEAM_RETAIL_ISOLATED`; mobiles masked for non-CMD | None |
+| **Pre-call history scoped** | engine `/precall` `retail-prior`, `retail-admissions` | Non-HO viewer | Prior inquiries / admissions limited to the viewer's branches | None |
+| **Source-to-Revenue** | engine `classifySourceV12146`, `sourceBucketSqlV12146`, `diagnoseSourceV12146`, `/source-funnel` | Analytics drawer | 9 buckets; 🟢 High ROI / 🟡 Speed Bottleneck (> 15 min first response) / 🔴 Low Yield / ⚪ low volume (< 5 leads); franchise revenue `revenueLinked: false` (₹0, labelled) | None |
+| **Quick Outcome** | engine `OUTCOMES_V12146`, `FRANCHISE_OUTCOME_MAP_V12146`, `RETAIL_OUTCOME_MAP_V12146`; franchise via `POST /api/v854/franchise-leads/disposition` | Outcome pill | Unknown outcome `400 BAD_OUTCOME_V12146`; retail next follow-up stored `DD-Mon-YYYY` | None |
+| **WhatsApp templates** | engine `waTemplatesV12146` | 1-Tap WhatsApp | Franchise phone 74138.50777, retail 9.105.106.105; no "demo" wording (1-on-1 Expert Career Consultation) | None |
+| **Daily Momentum** | engine `/leads/momentum` | Strip load | Own events only; team view only for franchise managers / HO | None |
+| **Enrichment one-at-a-time** | engine `/enrichment/request` | `leadIds` array | `400`; one lead per request; 90-day cache answered with `200 cached` | None |
+| **Auto-enrich new franchise only** | 001 `trg_v12146_enqueue_new_franchise` (fail-open) | New franchise lead and `auto_new_franchise` on | QUEUED row; students never auto-enriched | Config `auto_new_franchise = false` |
+| **Enrichment worker** | engine `drainEnrichmentOnceV12146`, `rateForNowV12146`; active-revision leader only | Every 20 s | Paused → no work; 2–5 lookups / min by day; 10 s timeout; HTTPS only, private / metadata IP blocked, no redirects, free-mail domains skipped | `SAMYAK_V12146_ENRICH_WORKER=0` |
+| **Enrichment kill switch** | engine `GET` / `POST /api/v12146/enrichment/config`; client Settings → Integrations | Pause / Resume | View + ⏸ Pause: CMD / Admin; ▶ Resume: CMD only (`403` otherwise); every change audited in the config row | None |
+| **Focus View & top bar** | client `samyak-v12146-sales-cockpit.js` | Shift+F outside inputs / button; Esc / ✕ | Overlay z-index 9000 (drawers 99998+ stay on top); top bar state persisted, auto-collapsed at ≤ 820 px | None |
+| **Not provisioned / off** | engine `wrap` | Columns / tables missing, or `SAMYAK_V12146_SALES_COCKPIT=0` | `503 SALES_COCKPIT_NOT_PROVISIONED` / `SALES_COCKPIT_DISABLED_V12146`; client returns to the classic view | Apply migration 001 |
+| **No value logging** | engine `wrap` | Route error | Logs SQLSTATE code + route only | None |
+| **Gate 164** | `portal/tests/test_v12146_gate164_sales_cockpit_suite.js` | All of the above (141 checks, offline) | Build fails on regression | None |

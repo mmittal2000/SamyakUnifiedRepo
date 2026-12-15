@@ -466,7 +466,8 @@ function leadsFixture() {
       '157.8e bucket More ▾ keeps live counts + click handlers; active filter shows its label + count on the More pill');
     ok(/document\.addEventListener\('click'/.test(CLIENT) && /e\.key === 'Escape'\) window\.smyk854CloseDdV12143\(\)/.test(CLIENT) && /position:fixed;z-index:100008/.test(CLIENT),
       '157.8f dropdowns close on outside click / Escape; fixed-position menus never clipped');
-    ok(read(SRV, 'mumbai_v34_hybrid_engine.js').includes('samyak-v854-franchise-meritto-b2b.js?v=12143&b=12143&z=12143&p=158'), '157.8g Franchise bundle cache-bust &p=158');
+    // v12.1.46 (Gate 164) bumped the bundle to ?v=12146…&p=164; any build ≥ p=158 satisfies this gate.
+    ok(/samyak-v854-franchise-meritto-b2b\.js\?v=121\d\d&b=121\d\d&z=121\d\d&p=(\d+)/.test(read(SRV, 'mumbai_v34_hybrid_engine.js')) && Number(read(SRV, 'mumbai_v34_hybrid_engine.js').match(/samyak-v854-franchise-meritto-b2b\.js\?[^"']*&p=(\d+)/)[1]) >= 158, '157.8g Franchise bundle cache-bust &p≥158');
   }
 
   // ------------------------------------------------------------ 157.9 Inbound caller context lookup
