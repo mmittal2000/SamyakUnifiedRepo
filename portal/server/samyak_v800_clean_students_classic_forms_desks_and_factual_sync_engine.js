@@ -2151,6 +2151,9 @@ async function rescueOrphaned48hRecordsOnBootV855(pool, { sanityDryRun = false, 
   return report;
 }
 
+// v12.1.41d: oldest non-financial outbox rows (desk updates, Admissions-2026 fee sync, aux forms) guaranteed per sweep.
+const RESERVED_NON_FINANCIAL_PER_SWEEP_V12141D = 2;
+
 async function runScheduledSheetsOutboxSweepV800(pool, { maxBatch = 4, allowUpstreamNetwork = true, sanityDryRun = false } = {}) {
   if (sanityDryRun) {
     return {
@@ -2284,7 +2287,7 @@ async function runScheduledSheetsOutboxSweepV800(pool, { maxBatch = 4, allowUpst
       return 0;
     };
     // NEVER drop failed writes: retry QUEUED and RETRY_BACKOFF indefinitely with capped exponential backoff!
-    const candidates = Array.from(STATE_V800.sheetsOutboxById.values())
+    const eligibleSorted = Array.from(STATE_V800.sheetsOutboxById.values())
       .filter(x => {
         if (x.syncStatus === 'QUEUED' || x.syncStatus === 'RETRY_BACKOFF' || x.syncStatus === 'PENDING_SHEET_ROW_CONFIRM') {
           return !x.nextRetryAtMs || nowMs >= x.nextRetryAtMs;
@@ -2296,8 +2299,15 @@ async function runScheduledSheetsOutboxSweepV800(pool, { maxBatch = 4, allowUpst
         const pb = isPriorityZeroFinancialV1000(b) ? 0 : 1;
         if (pa !== pb) return pa - pb;
         return (a.attempts || 0) - (b.attempts || 0);
-      })
-      .slice(0, safeMaxBatch);
+      });
+    const primaryCandidates = eligibleSorted.slice(0, safeMaxBatch);
+    // v12.1.41d anti-starvation: under GAS load the financial-first slots + wall budget starved desk updates
+    // (15-Dec-2026: 20 DUE_DESK_UPDATE rows unattempted for 20+ min). Reserve the oldest non-financial rows
+    // every sweep; they run even after the fee batch has spent the wall budget (each keeps its own RPC timeout).
+    const reservedNonFinancialV12141d = new Set(
+      eligibleSorted.slice(safeMaxBatch).filter(x => !isPriorityZeroFinancialV1000(x)).slice(0, RESERVED_NON_FINANCIAL_PER_SWEEP_V12141D)
+    );
+    const candidates = primaryCandidates.concat(Array.from(reservedNonFinancialV12141d));
 
     const rpcFn = allowUpstreamNetwork ? global.__SAMYAK_UPSTREAM_GAS_RPC : null;
     const markItemSynced = async (item, note, confirmedSheetRow = 0, allowWithoutRow = false) => {
@@ -2609,7 +2619,8 @@ async function runScheduledSheetsOutboxSweepV800(pool, { maxBatch = 4, allowUpst
     if (otherItems.length > 0 && typeof rpcFn === 'function') {
       const realCreds = await getRealGasSessionCredsV833(rpcFn);
       for (const item of otherItems) {
-        if (processed > 0 && (Date.now() - sweepStartMs) > SHEETS_SYNC_CONFIG_V834.sweepWallBudgetMs) break;
+        // v12.1.41d: reserved non-financial rows are never skipped by the wall budget (was `break` for all).
+        if (!reservedNonFinancialV12141d.has(item) && processed > 0 && (Date.now() - sweepStartMs) > SHEETS_SYNC_CONFIG_V834.sweepWallBudgetMs) continue;
         processed++;
         try {
           if (item.gasFnName === 'submitSmartExpenseEntryV8' || item.formType === 'CENTER_EXPENSE' || item.formType === 'EXPENSE' || item.formType === 'CASH_SETTLEMENT' || item.formType === 'HISAB_ENTRY') {
