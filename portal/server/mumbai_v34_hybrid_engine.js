@@ -3548,10 +3548,18 @@ input,select,textarea{width:100%;box-sizing:border-box;padding:10px 12px;border:
 <meta name="apple-mobile-web-app-title" content="Samyak One">
 <script id="smykThemeBootV712">
 (function(){
-  try { window.localStorage.setItem('smyk_theme_pref', 'LIGHT'); } catch (_e) {}
-  document.documentElement.setAttribute('data-theme', 'light');
-  document.documentElement.setAttribute('data-theme-pref', 'LIGHT');
-  document.documentElement.style.colorScheme = 'light';
+  /* v12.1.49: respect the saved Appearance choice (LIGHT / DARK / EYECARE / SYSTEM / AUTO_TIME) — never overwrite it on reload */
+  var pref = 'LIGHT';
+  try { pref = String(window.localStorage.getItem('smyk_theme_pref') || 'LIGHT').toUpperCase(); } catch (_e) {}
+  if (['LIGHT', 'DARK', 'EYECARE', 'SYSTEM', 'AUTO_TIME'].indexOf(pref) < 0) pref = 'LIGHT';
+  var resolved = 'light';
+  if (pref === 'DARK') resolved = 'dark';
+  else if (pref === 'EYECARE') resolved = 'eyecare';
+  else if (pref === 'SYSTEM') { try { resolved = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light'; } catch (_eMq) {} }
+  else if (pref === 'AUTO_TIME') { var ist = new Date(Date.now() + 19800000); var mins = ist.getUTCHours() * 60 + ist.getUTCMinutes(); resolved = (mins >= 390 && mins < 1110) ? 'light' : 'dark'; }
+  document.documentElement.setAttribute('data-theme', resolved);
+  document.documentElement.setAttribute('data-theme-pref', pref);
+  document.documentElement.style.colorScheme = resolved === 'dark' ? 'dark' : 'light';
   try {
     if (window.localStorage.getItem('smyk_cache_ver') !== 'v12135') {
       window.localStorage.setItem('smyk_cache_ver', 'v12135');
@@ -3667,9 +3675,8 @@ ${HEAD_ANTI_FLICKER_V532}
   </div>
 </header>
 <main id="smyk700AppleOsStage"></main>
-<!-- Samyak Unified Master v7.0.0 Instant Offline-Ready SSR Shell: Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture Apple-Sonoma-Zero-Vanish-Architecture -->
 <script defer src="/portal-cdn/v260/samyak-v1136-pictorial-charts.js?v=11360&b=9998"></script>
-<script defer src="/portal-cdn/v260/samyak-v700-apple-os.js?v=12143&b=12143&z=12143&r=12143&p=158&q=159&g=161"></script>
+<script defer src="/portal-cdn/v260/samyak-v700-apple-os.js?v=12143&b=12143&z=12143&r=12143&p=158&q=159&g=161&t=12149"></script>
 <meta name="samyak-v871-counselor-qr" content="/portal-cdn/v260/samyak-v871-counselor-razorpay-bo.js?v=9700&b=12123" />
 <meta name="samyak-v880-unified-bundle" content="/portal-cdn/v260/samyak-v880-unified-care-videos-sims.js?v=9700&b=9998" />
 <script defer src="/portal-cdn/v260/samyak-v860-accounting-nav-emi.js?v=9700&b=9998&r=10640"></script>
@@ -3684,12 +3691,13 @@ ${HEAD_ANTI_FLICKER_V532}
 <script defer src="/portal-cdn/v260/samyak-v1219-helpdesk-tickets.js?v=12138&b=12138"></script>
 <script defer src="/portal-cdn/v260/samyak-v12111-subtab-isolation-polish.js?v=12111&b=12138"></script>
 <script defer src="/portal-cdn/v260/samyak-v12143-admin-pending.js?v=12143&p=158"></script>
-<script defer src="/portal-cdn/v260/samyak-v12144-mega-release.js?v=12144&p=160"></script>
+<script defer src="/portal-cdn/v260/samyak-v12144-mega-release.js?v=12144&p=160&t=12149"></script>
 <script defer src="/portal-cdn/v260/samyak-v12144b-tasks-hub.js?v=12144b&p=161"></script>
 <script defer src="/portal-cdn/v260/samyak-v12145-pulse-cockpit.js?v=12145&p=162"></script>
-<script defer src="/portal-cdn/v260/samyak-v12146-sales-cockpit.js?v=12146&p=164"></script>
+<script defer src="/portal-cdn/v260/samyak-v12146-sales-cockpit.js?v=12146&p=164&t=12149"></script>
 <script defer src="/portal-cdn/v260/samyak-v12147-partner-hiring.js?v=12147&p=165"></script>
 <script defer src="/portal-cdn/v260/samyak-v12148-desk-intel.js?v=12148&p=166"></script>
+<script defer src="/portal-cdn/v260/samyak-v12149-bolna-desks.js?v=12149&g=167"></script>
 <script defer src="/portal-cdn/v260/samyak-v1214-mobile-app-camera-attendance.min.js?v=12127&b=12127"></script>
 <script defer src="/portal-cdn/v260/samyak-v1215-cert-forms-settlement-hisab.min.js?v=12150&b=9998"></script>
 <meta name="samyak-lazy-module" data-module="night-build-os" content="/portal-cdn/v260/samyak-v12135-night-build-os.js?v=12140" />

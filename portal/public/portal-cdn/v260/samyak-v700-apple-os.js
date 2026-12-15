@@ -284,7 +284,7 @@
       }
       return safeLsGet('smyk710_lens', '') || 'WE';
     })(),
-    themePref: 'LIGHT', rankMetric: 'byMoney', franchiseSubTab: 'FRANCHISE_LEADS_CRM', leadsSubTab: 'QUEUE', infraSubTab: 'ASSETS', showBmkPlanner: false,
+    themePref: (function () { try { const v = String(window.localStorage.getItem('smyk_theme_pref') || 'LIGHT').toUpperCase(); return ['LIGHT', 'DARK', 'EYECARE', 'SYSTEM', 'AUTO_TIME'].includes(v) ? v : 'LIGHT'; } catch (_e) { return 'LIGHT'; } })(), rankMetric: 'byMoney', franchiseSubTab: 'FRANCHISE_LEADS_CRM', leadsSubTab: 'QUEUE', infraSubTab: 'ASSETS', showBmkPlanner: false,
     themePopoverOpen: false,
     menuOpen: false,
     drawerMode: '',
@@ -711,7 +711,13 @@
   };
 
   
-  function computeEffectiveThemeV712(_pref) {
+  function computeEffectiveThemeV712(pref) {
+    // v12.1.49: honour the saved Appearance choice (was hard-locked to light)
+    const p = String(pref || 'LIGHT').toUpperCase();
+    if (p === 'DARK') return 'dark';
+    if (p === 'EYECARE') return 'eyecare';
+    if (p === 'SYSTEM') { try { return (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light'; } catch (_e) { return 'light'; } }
+    if (p === 'AUTO_TIME') { const ist = new Date(Date.now() + 19800000); const mins = ist.getUTCHours() * 60 + ist.getUTCMinutes(); return (mins >= 390 && mins < 1110) ? 'light' : 'dark'; }
     return 'light';
   }
 
@@ -719,7 +725,7 @@
     const resolved = computeEffectiveThemeV712(STATE.themePref);
     document.documentElement.setAttribute('data-theme', resolved);
     document.documentElement.setAttribute('data-theme-pref', STATE.themePref);
-    document.documentElement.style.colorScheme = resolved;
+    document.documentElement.style.colorScheme = resolved === 'dark' ? 'dark' : 'light';
     if (document.body) {
       document.body.setAttribute('data-theme', resolved);
     }
@@ -727,7 +733,7 @@
   }
 
   window.setSamyakThemePrefV712 = function (pref) {
-    const clean = ['SYSTEM', 'AUTO_TIME', 'LIGHT', 'DARK'].includes(String(pref || '').toUpperCase())
+    const clean = ['SYSTEM', 'AUTO_TIME', 'LIGHT', 'DARK', 'EYECARE'].includes(String(pref || '').toUpperCase())
       ? String(pref).toUpperCase()
       : 'SYSTEM';
     STATE.themePref = clean;
@@ -739,7 +745,8 @@
       SYSTEM: `🖥️ System Appearance active (${active === 'dark' ? 'Night' : 'Day'})`,
       AUTO_TIME: `🌗 Auto Day/Night Schedule active (${active === 'dark' ? 'Night 6:30 PM–6:30 AM' : 'Day 6:30 AM–6:30 PM'})`,
       LIGHT: '☀️ Daylight Mode locked',
-      DARK: '🌙 Obsidian Dark Mode locked'
+      DARK: '🌙 Obsidian Dark Mode locked',
+      EYECARE: '🌿 Eye-Care warm mode locked'
     };
     toast(labelMap[clean]);
   };
@@ -768,7 +775,8 @@
       { id: 'SYSTEM',    icon: '🖥️', title: 'System (Default)', sub: 'Matches your device Dark / Light setting' },
       { id: 'AUTO_TIME', icon: '🌗', title: 'Auto Day / Night', sub: 'Day 6:30 AM–6:30 PM · Night 6:30 PM–6:30 AM' },
       { id: 'LIGHT',     icon: '☀️', title: 'Light Mode',       sub: 'Apple Daylight Frosted Glass' },
-      { id: 'DARK',      icon: '🌙', title: 'Dark Mode',        sub: 'Eye-soothing Obsidian Night Slate' }
+      { id: 'DARK',      icon: '🌙', title: 'Dark Mode',        sub: 'Eye-soothing Obsidian Night Slate' },
+      { id: 'EYECARE',   icon: '🌿', title: 'Eye-Care Mode',    sub: 'Warm low-blue tint for long shifts' }
     ];
     pop.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">

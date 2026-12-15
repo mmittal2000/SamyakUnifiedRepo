@@ -361,6 +361,17 @@ samyakV12128Engine.mountV12128Routes(app, { getPool: () => pool, samyakV700, sam
 samyakV12128HardenedEngine.mountV12128HardenedRoutes(app, { getPool: () => pool, samyakV700, samyakV12112Speed });
 samyakV12129Engine.mountV12129Routes(app, { getPool: () => pool, samyakV700, samyakV12112Speed });
 samyakV12130Engine.mountSamyakV12130Partner360MeetingsRoyaltyEngine(app, { getPool: () => pool, samyakV700, samyakV12112Speed });
+// v12.1.49 Bolna 4-desk engine: mounted FIRST so it pre-routes desks 2-4 on the shared /api/v12138/bolna/* paths
+// (Desk 1 Priya falls through to the v12.1.38 handlers below). Autopilot worker is leader-locked; all desks start OFF.
+const samyakV12149BolnaDesks = require('./samyak_v12149_bolna_desks_engine');
+const samyakV12149BolnaMounted = samyakV12149BolnaDesks.mountSamyakV12149BolnaDeskRoutes(app, { getPool: () => pool, samyakV700, samyakV1219Helpdesk, samyakV1213: samyakV1213CommsTasks });
+samyakV12149BolnaDesks.startV12149AutopilotWorker({
+  getPool: () => pool,
+  mounted: samyakV12149BolnaMounted,
+  isLeader: async () => {
+    try { return await require('./samyak_v12136_global_truth_lock_engine').isActiveRevisionWorkerLeaderV12136(pool); } catch (_e) { return false; }
+  }
+});
 samyakV12138Bolna.mountSamyakV12138BolnaRoutes(app, { getPool: () => pool, samyakV700, samyakV854 });
 app.use(samyakV51.createSecurityShieldMiddlewareV51((cat, sum, team, det) => samyakV51.logAutonomousResolution(pool, cat, sum, team, det)));
 app.use(samyakV1062Security.createSecurityAntiPoachingMiddlewareV1062({ getPool: () => pool, samyakV854 }));

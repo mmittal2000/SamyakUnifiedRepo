@@ -22,6 +22,35 @@ const MUTATE_METHODS_V12138 = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
 const EXEMPT_MUTATION_PATH_RE_V12138 = /^\/api\/(auth\/(logout|google|otp|gate-session|login|verify|refresh)|v73\/auth|v70\/auth|v76\/auth|v1010\/auth|v1138\/(auth|admin\/dr-status)|v1213\/website|v12137\/(pay\/webhook|platform\/(curfew-status|heartbeat))|v693\/razorpay\/webhook|v871\/razorpay|health|v854\/meta-webhook|v1047\/whatsapp\/meta-franchise-10777|v1145\/wa\/webhook|v12138\/bolna\/webhook|v12145\/pulse\/ess\/|wa-webhook|public|v70\/public|v1219\/public|v1190\/public|v990\/public|v1180\/public|feedback|v12115\/companion\/(speak|stt)|v44\/gas-sync)/i;
 
+// v12.1.49: website / ad-network lead webhooks (server-to-server) and the public jobsite forms.
+const V53_LEAD_WEBHOOK_PATH_RE_V12149 = /^\/api\/v53\/leados\/webhooks\/(?!v1\/)[a-z0-9_-]+\/?$/i;
+const PUBLIC_JOBSITE_POST_PATH_RE_V12149 = /^\/api\/v990\/jobs\/(apply|lead|employer-post|ai-match-and-cover)\/?$/i;
+// Autopilot tick (Cloud Scheduler, BOLNA_WEBHOOK_SECRET) + click-to-call provider callback (per-call HMAC token).
+const MACHINE_CALLBACK_PATH_RE_V12149 = /^\/api\/v12138\/(bolna\/autopilot-tick|telephony\/callback-webhook)\/?$/i;
+
+function timingSafeEqV12149(a, b) {
+  const x = Buffer.from(String(a || ''), 'utf8');
+  const y = Buffer.from(String(b || ''), 'utf8');
+  if (!x.length || x.length !== y.length) return false;
+  try { return crypto.timingSafeEqual(x, y); } catch (_e) { return false; }
+}
+
+// A server-to-server key proves the caller is the website backend / sync bridge, never a browser form.
+function isServerToServerKeyValidV12149(req, env) {
+  const e = env || process.env;
+  const h = (req && req.headers) || {};
+  const origin = cleanStr(h['x-samyak-origin-key']);
+  const sync = cleanStr(h['x-samyak-sync-key']);
+  const token = cleanStr(h['x-samyak-webhook-token'] || (req && req.query && req.query.token));
+  const originKeys = [e.CF_ORIGIN_SECRET, e.WEBSITE_BRIDGE_ORIGIN_KEY].map(cleanStr).filter(Boolean);
+  const syncKeys = [e.GAS_SYNC_SECRET, e.SAMYAK_SYNC_SECRET].map(cleanStr).filter(Boolean);
+  const hookKeys = [e.SAMYAK_V53_WEBHOOK_TOKEN].map(cleanStr).filter(Boolean);
+  if (origin && originKeys.some(k => timingSafeEqV12149(origin, k))) return true;
+  if (sync && syncKeys.some(k => timingSafeEqV12149(sync, k))) return true;
+  if (token && hookKeys.some(k => timingSafeEqV12149(token, k))) return true;
+  return false;
+}
+
 function cleanStr(v) {
   return v == null ? '' : String(v).trim();
 }
@@ -88,6 +117,16 @@ function createPostAuthIdentityLockMiddlewareV12138() {
     const p = cleanStr(req.path || req.originalUrl || '');
     if (!p.startsWith('/api/')) return next();
     if (EXEMPT_MUTATION_PATH_RE_V12138.test(p)) return next();
+    // v12.1.49: public jobsite forms (rate-limited + validated in the v9.9.0 engine; no admin data returned)
+    if (PUBLIC_JOBSITE_POST_PATH_RE_V12149.test(p)) return next();
+    // v12.1.49: machine callbacks that carry their own secret (verified fail-closed inside the v12.1.49 Bolna desks engine)
+    if (MACHINE_CALLBACK_PATH_RE_V12149.test(p)) return next();
+    // v12.1.49: lead webhooks pass only with a valid server-to-server key; forged calls without one fall
+    // through to the normal verified-session check below (401 when anonymous).
+    if (V53_LEAD_WEBHOOK_PATH_RE_V12149.test(p) && isServerToServerKeyValidV12149(req)) {
+      req.samyakLeadWebhookKeyVerifiedV12149 = true;
+      return next();
+    }
     if (isTrustedInternalSyncOrSanityTokenV12138(req)) return next();
 
     const verifiedReal = cleanLow(req.samyakVerifiedEmail || '');
@@ -171,5 +210,9 @@ function createPostAuthIdentityLockMiddlewareV12138() {
 
 module.exports = {
   createPostAuthIdentityLockMiddlewareV12138,
-  EXEMPT_MUTATION_PATH_RE_V12138
+  EXEMPT_MUTATION_PATH_RE_V12138,
+  V53_LEAD_WEBHOOK_PATH_RE_V12149,
+  PUBLIC_JOBSITE_POST_PATH_RE_V12149,
+  MACHINE_CALLBACK_PATH_RE_V12149,
+  isServerToServerKeyValidV12149
 };
