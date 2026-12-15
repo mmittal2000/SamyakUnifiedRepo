@@ -89,7 +89,7 @@ async function readCached(pool, type, ref) {
 function projectRow(r) {
   return {
     enrichmentId: r.enrichment_id, personType: r.person_type, personRef: r.person_ref, displayName: r.display_name, status: r.status,
-    headline: r.headline, currentOrg: r.current_org, currentRole: r.current_role, location: r.location,
+    headline: r.headline, currentOrg: r.current_org, currentRole: r.job_role, location: r.location,
     skills: r.skills || [], publicLinks: r.public_links || [], summary: r.summary, confidence: Number(r.confidence || 0),
     completedAt: r.completed_at, expiresAt: r.expires_at instanceof Date ? r.expires_at.toISOString() : r.expires_at
   };
@@ -101,10 +101,10 @@ async function writeRecord(pool, rec) {
   try {
     await pool.query(
       `INSERT INTO people_public_enrichment (enrichment_id, person_type, person_ref, display_name, query_hint, status, headline, current_org,
-          current_role, location, skills, public_links, summary, confidence, model, error, requested_by, completed_at, expires_at)
+          job_role, location, skills, public_links, summary, confidence, model, error, requested_by, completed_at, expires_at)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb,$12::jsonb,$13,$14,$15,$16,$17,$18,$19)
        ON CONFLICT (person_type, person_ref) DO UPDATE SET status = EXCLUDED.status, headline = EXCLUDED.headline,
-          current_org = EXCLUDED.current_org, current_role = EXCLUDED.current_role, location = EXCLUDED.location,
+          current_org = EXCLUDED.current_org, job_role = EXCLUDED.job_role, location = EXCLUDED.location,
           skills = EXCLUDED.skills, public_links = EXCLUDED.public_links, summary = EXCLUDED.summary,
           confidence = EXCLUDED.confidence, model = EXCLUDED.model, error = EXCLUDED.error,
           completed_at = EXCLUDED.completed_at, expires_at = EXCLUDED.expires_at`,

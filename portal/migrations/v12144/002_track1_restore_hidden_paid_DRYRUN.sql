@@ -12,7 +12,7 @@
 --      issues KEEP status PENDING_DEPT_APPROVAL (so they stay in Tasks → Approvals &
 --      Discrepancies) but are marked nonBlocking=true. The >15% discount flag is kept as a badge.
 --   3. Paid admissions parked ON_HOLD → ACTIVE (visible in Students, 360° Active & All-Time, Fees).
---   4. TKT-1053 → RESOLVED.
+--   4. TKT-2026-1053 → RESOLVED only if Kushal's admission exists; 4b reports the deleted-admission class.
 --
 -- Review the printed BEFORE/AFTER, then to APPLY: copy this file, change the final
 -- ROLLBACK to COMMIT, and run it once (CMD approval required). Idempotent on re-run.
@@ -30,7 +30,7 @@ SELECT pg_advisory_xact_lock(1214102);
 CREATE TEMP TABLE v12144_hold ON COMMIT DROP AS
 SELECT f.form_id, f.form_type, f.branch, f.mode, f.submitted_date,
        ROUND(COALESCE(f.amount_rs, 0))::bigint AS amt,
-       a.enrollment_id, a.student_name,
+       a.enrollment_id, a.student_name, a.branch_code, a.ownership_group,
        ROUND(COALESCE(a.total_paid, 0))::bigint      AS prev_paid,
        ROUND(COALESCE(a.net_payable_fee, 0))::bigint AS net_fee,
        ROUND(COALESCE(a.balance_due, 0))::bigint     AS prev_due,
@@ -58,10 +58,15 @@ UPDATE admissions a
   FROM v12144_hold h
  WHERE a.enrollment_id = h.enrollment_id;
 
-INSERT INTO fee_receipts (receipt_no, enrollment_id, student_name, branch, receipt_type, payment_mode, amount,
-                          utr_number, collected_by, receipt_date, entry_source, proof_gcs_path)
-SELECT 'V12144-' || h.form_id, h.enrollment_id, h.student_name, h.branch, 'DUE_FEE', COALESCE(NULLIF(h.mode, ''), 'UNKNOWN'), h.amt,
-       '', 'system_v12144_zero_hold_restore', h.ymd, 'PORTAL_LIVE', ''
+INSERT INTO fee_receipts (receipt_no, enrollment_id, branch_code, ownership_group, receipt_type, payment_mode, amount,
+                          utr_number, collected_by, receipt_date, audit_status, audit_notes, entry_source, branch_label,
+                          student_name, settled, idempotency_key)
+SELECT 'V12144-' || h.form_id, h.enrollment_id, h.branch_code, h.ownership_group, 'DUE',
+       CASE WHEN h.mode ~* 'cash' THEN 'CASH' WHEN h.mode ~* '(upi|paytm|phonepe|gpay|google ?pay|qr|bhim)' THEN 'UPI'
+            WHEN h.mode ~* 'card' THEN 'CARD' WHEN h.mode ~* 'loan' THEN 'BY_LOAN' WHEN h.mode ~* 'cheque' THEN 'CHEQUE' ELSE 'ONLINE' END,
+       h.amt, '', 'system_v12144_zero_hold_restore', h.ymd, 'FLAGGED',
+       'v12.1.44 zero-hold: older payment screenshot — credited live, audit badge kept', 'PORTAL_LIVE', h.branch,
+       h.student_name, TRUE, 'V12144-RESTORE-' || h.form_id
   FROM v12144_hold h
 ON CONFLICT (receipt_no) DO NOTHING;
 
@@ -137,14 +142,30 @@ UPDATE admissions SET status = 'ACTIVE', updated_at = NOW()
  WHERE status = 'ON_HOLD' AND COALESCE(total_paid, 0) > 0;
 
 -- ---------------------------------------------------------------------------
--- 4. TKT-1053 → RESOLVED
+-- 4. TKT-2026-1053 (Kushal 2612-29608) — RESOLVED only once his admission really exists.
+--    Live probe 15-Dec-2026 21:15 IST: the NEW_ADMISSION form NEW_-589142-1021 was saved
+--    (watchdog VERIFIED_SQL, 07-Dec 17:43 IST) but its v751 row and admissions row were later
+--    deleted. Course / mobile / fee body is not in PG, so nothing is invented here.
 -- ---------------------------------------------------------------------------
 UPDATE samyak_v1219_tickets
    SET status = 'RESOLVED',
-       resolution_note = 'v12.1.44 zero-hold: Kushal Sharma 2612-29608 paid ₹3,000 restored to Students, 360° (Active & All-Time), Fees and the PG→Sheets outbox. >15% discount kept as non-blocking audit badge in Tasks → Approvals & Discrepancies.',
+       resolution_note = 'v12.1.44 zero-hold: Kushal Sharma 2612-29608 paid ₹3,000 visible in Students, 360° (Active & All-Time), Fees and the PG→Sheets outbox. >15% discount kept as non-blocking audit badge in Tasks → Approvals & Discrepancies.',
        resolved_at = COALESCE(resolved_at, NOW()),
        updated_at = NOW()
- WHERE ticket_id = 'TKT-1053' AND status <> 'RESOLVED';
+ WHERE ticket_id IN ('TKT-1053', 'TKT-2026-1053') AND status <> 'RESOLVED'
+   AND EXISTS (SELECT 1 FROM admissions WHERE UPPER(REPLACE(BTRIM(enrollment_id), '-', '')) = '261229608');
+
+\echo '== 4b. Kushal class: paid NEW_ADMISSION dept issues whose form + admission were deleted after VERIFIED_SQL (report only) =='
+SELECT i.issue_id, i.form_id, i.enrolment_id, i.payload_json->>'studentName' AS student, i.branch, i.amount_rs,
+       i.created_at AT TIME ZONE 'Asia/Kolkata' AS raised_ist,
+       w.sql_master_status AS watchdog,
+       EXISTS (SELECT 1 FROM mumbai_submitted_forms_v44 v WHERE v.sub_id = i.form_id) AS has_v44_body
+  FROM mumbai_dept_issues_v770 i
+  LEFT JOIN mumbai_form_sync_watchdog_v670 w ON w.sub_id = i.form_id
+ WHERE i.status = 'PENDING_DEPT_APPROVAL' AND i.form_type = 'NEW_ADMISSION' AND COALESCE(i.amount_rs, 0) > 0
+   AND NOT EXISTS (SELECT 1 FROM samyak_submitted_forms_v751 f WHERE f.form_id = i.form_id)
+   AND NOT EXISTS (SELECT 1 FROM admissions a WHERE UPPER(REPLACE(BTRIM(a.enrollment_id), '-', '')) = UPPER(REPLACE(BTRIM(COALESCE(i.enrolment_id, '')), '-', '')))
+ ORDER BY i.created_at;
 
 -- ---------------------------------------------------------------------------
 -- AFTER
@@ -152,7 +173,7 @@ UPDATE samyak_v1219_tickets
 \echo '== AFTER: Kushal =='
 SELECT enrollment_id, student_name, status, net_payable_fee, total_paid, balance_due
   FROM admissions WHERE UPPER(REPLACE(BTRIM(enrollment_id), '-', '')) = '261229608';
-SELECT ticket_id, status, resolved_at FROM samyak_v1219_tickets WHERE ticket_id = 'TKT-1053';
+SELECT ticket_id, status, resolved_at FROM samyak_v1219_tickets WHERE ticket_id IN ('TKT-1053', 'TKT-2026-1053');
 \echo '== AFTER: restored credits =='
 SELECT COUNT(*) AS credited_forms, COALESCE(SUM(amt), 0) AS credited_rs FROM v12144_hold;
 SELECT COUNT(*) AS remaining_uncredited_holds
