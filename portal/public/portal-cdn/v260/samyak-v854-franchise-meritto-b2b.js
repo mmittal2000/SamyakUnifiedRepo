@@ -359,19 +359,8 @@
     host.innerHTML = `
       <div class="smyk854-wrap">
         <div class="smyk854-top-banner" style="padding:10px 14px;">
-          <div class="smyk854-mode-strip" style="width:100%;justify-content:space-between;">
-            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-              <button type="button" class="smyk854-mode-btn ${ST854.viewMode === 'WORKDESK' ? 'active' : ''}" onclick="window.smyk854SetMode('WORKDESK')" title="v12.1.40 strict Meritto-only (Meritto lead ID or CMD hot-restore)">📋 Workdesk · Meritto Active (${(bc.ALL_ACTIVE || 0).toLocaleString('en-IN')})</button>
-              <button type="button" class="smyk854-mode-btn ${ST854.viewMode === 'SCORECARD' ? 'active' : ''}" onclick="window.smyk854SetMode('SCORECARD')">📊 BDM &amp; Incentive Matrix</button>
-              <button type="button" class="smyk854-mode-btn ${ST854.viewMode === 'TERRITORY' ? 'active' : ''}" onclick="window.smyk854SetMode('TERRITORY')">🗺️ Territory &amp; Battlecard</button>
-              <button type="button" class="smyk854-mode-btn ${ST854.viewMode === 'AUTOMATIONS_WA' ? 'active' : ''}" onclick="window.smyk854SetMode('AUTOMATIONS_WA')">⚡ 5-Stage Automations &amp; WA Templates</button>
-              ${acl.canImportMeritto ? `<button type="button" class="smyk854-mode-btn ${ST854.viewMode === 'MERITTO_SYNC' ? 'active' : ''}" onclick="window.smyk854SetMode('MERITTO_SYNC')">🔌 Import &amp; Map Meritto B2B</button>` : ''}
-            </div>
-            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-              <button type="button" id="smyk12127FranchiseRoyaltyBtn" class="smyk854-btn" style="background:#1e3a8a;color:#ffffff;border-color:#1e3a8a;font-weight:800;" title="Monthly Automated Royalty Calculator (Franchise!R85: 11% + 18% GST + ₹354 SIM)" onclick="if(window.launchFranchiseRoyaltyCalcV12127){window.launchFranchiseRoyaltyCalcV12127();}else if(window.openFranchiseRoyaltyCalculatorV12127){window.openFranchiseRoyaltyCalculatorV12127();}">🏛️ Royalty Calc (R85)</button>
-              <button type="button" id="smyk854FranchiseWaChatBtn" class="smyk854-btn" style="background:#059669;color:#ffffff;border-color:#047857;font-weight:800;" title="Open 10777 Franchise WhatsApp Inbox (+91 74138 10777)" onclick="if(window.open10777ChatInboxV10777){window.open10777ChatInboxV10777();}else if(window.openLive10777WhatsappInboxV1050){window.openLive10777WhatsappInboxV1050();}">💬 10777 WA Chat</button>
-              <button type="button" class="smyk854-btn smyk854-btn-primary" onclick="window.smyk854OpenQuickAddModal()">➕ Add Franchise Lead</button>
-            </div>
+          <div class="smyk854-mode-strip" data-v12143-top-bar="1" style="width:100%;justify-content:flex-start;flex-wrap:nowrap;gap:6px;align-items:center;overflow-x:auto;">
+            ${topActionBarHtmlV12143(acl, bc)}
           </div>
         </div>
         ${bodyHtml}
@@ -398,6 +387,84 @@
     }
   }
   window.smyk854PinWorkedLeadRowV12143 = pinWorkedLeadRowV12143;
+
+  // --------------------------------------------------------------------------
+  // v12.1.43 UI DECLUTTER — top action bar + bucket pills keep the essentials; the rest sits in `More ▾`
+  // (every view, filter, count and click handler preserved; Workdesk stays the default view).
+  // --------------------------------------------------------------------------
+  const TOP_MORE_MODES_V12143 = ['WORKDESK', 'SCORECARD', 'TERRITORY', 'MERITTO_SYNC'];
+  const BUCKET_MORE_IDS_V12143 = ['HOT', 'INTERESTED', 'NURTURE_LATER', 'DEAL_DONE', 'COLD_ARCHIVE'];
+
+  function ddMenuHtmlV12143(ddId, items) {
+    return `<div class="smyk854-dd-menu" id="${ddId}" role="menu" data-v12143-dd-menu="1" style="display:none;position:fixed;z-index:100008;min-width:250px;background:#ffffff;border:1px solid #cbd5e1;border-radius:12px;box-shadow:0 16px 36px rgba(15,23,42,0.22);padding:6px;">
+      ${items.map(it => `<button type="button" role="menuitem" class="smyk854-dd-item" data-v12143-dd-item="${esc(it.key)}" style="display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;border:0;background:${it.active ? '#eef2ff' : 'transparent'};color:#0f172a;font-weight:${it.active ? 900 : 700};font-size:12.6px;padding:8px 10px;border-radius:8px;cursor:pointer;" onclick="window.smyk854CloseDdV12143();${it.onclick}"><span>${it.label}</span>${it.count != null ? `<span class="smyk854-bucket-cnt">${Number(it.count || 0).toLocaleString('en-IN')}</span>` : ''}</button>`).join('')}
+    </div>`;
+  }
+
+  function topActionBarHtmlV12143(acl, bc) {
+    const mode = ST854.viewMode;
+    const moreItems = [
+      { key: 'WORKDESK', label: `📋 Workdesk · Meritto Active (${(bc.ALL_ACTIVE || 0).toLocaleString('en-IN')})`, active: mode === 'WORKDESK', onclick: "window.smyk854SetMode('WORKDESK')" },
+      { key: 'SCORECARD', label: '📊 BDM &amp; Incentive Matrix', active: mode === 'SCORECARD', onclick: "window.smyk854SetMode('SCORECARD')" },
+      { key: 'TERRITORY', label: '🗺️ Territory &amp; Battlecard', active: mode === 'TERRITORY', onclick: "window.smyk854SetMode('TERRITORY')" }
+    ];
+    if (acl.canImportMeritto) moreItems.push({ key: 'MERITTO_SYNC', label: '🔌 Import &amp; Map Meritto B2B', active: mode === 'MERITTO_SYNC', onclick: "window.smyk854SetMode('MERITTO_SYNC')" });
+    moreItems.push({ key: 'ROYALTY_R85', label: '🏛️ Royalty Calc (R85)', active: false, onclick: "if(window.launchFranchiseRoyaltyCalcV12127){window.launchFranchiseRoyaltyCalcV12127();}else if(window.openFranchiseRoyaltyCalculatorV12127){window.openFranchiseRoyaltyCalculatorV12127();}" });
+    const activeMore = mode !== 'WORKDESK' ? moreItems.find(it => it.active) : null;
+    return `
+      <button type="button" class="smyk854-mode-btn ${mode === 'AUTOMATIONS_WA' ? 'active' : ''}" style="white-space:nowrap;" onclick="window.smyk854SetMode('AUTOMATIONS_WA')">⚡ 5-Stage Automations &amp; WA Templates</button>
+      <button type="button" id="smyk854FranchiseWaChatBtn" class="smyk854-btn" style="background:#059669;color:#ffffff;border-color:#047857;font-weight:800;white-space:nowrap;" title="Open 10777 Franchise WhatsApp Inbox (+91 74138 10777)" onclick="if(window.open10777ChatInboxV10777){window.open10777ChatInboxV10777();}else if(window.openLive10777WhatsappInboxV1050){window.openLive10777WhatsappInboxV1050();}">💬 10777 WA Chat</button>
+      <button type="button" class="smyk854-btn smyk854-btn-primary" style="white-space:nowrap;" onclick="window.smyk854OpenQuickAddModal()">➕ Add Franchise Lead</button>
+      <span style="position:relative;display:inline-flex;align-items:center;gap:4px;">
+        <button type="button" class="smyk854-mode-btn ${activeMore ? 'active' : ''}" data-v12143-top-more="1" aria-haspopup="menu" style="white-space:nowrap;" onclick="window.smyk854ToggleDdV12143('smyk854TopMoreDdV12143', this, event)">${activeMore ? `${activeMore.label} ▾` : 'More ▾'}</button>
+        ${activeMore ? `<button type="button" class="smyk854-btn" data-v12143-back-workdesk="1" title="Back to Workdesk" style="white-space:nowrap;padding:4px 9px;" onclick="window.smyk854SetMode('WORKDESK')">↩ Workdesk</button>` : ''}
+      </span>
+      ${ddMenuHtmlV12143('smyk854TopMoreDdV12143', moreItems)}`;
+  }
+
+  function bucketMoreHtmlV12143(buckets) {
+    const moreList = buckets.filter(([id]) => BUCKET_MORE_IDS_V12143.includes(id));
+    if (!moreList.length) return '';
+    const act = moreList.find(([id]) => ST854.bucket === id);
+    const items = moreList.map(([id, lbl, cnt]) => ({ key: id, label: lbl, count: cnt, active: ST854.bucket === id, onclick: `window.smyk854SetBucket('${id}')` }));
+    return `
+      <button type="button" class="smyk854-bucket-chip ${act ? 'active' : ''}" data-v12143-bucket-more="1" aria-haspopup="menu" onclick="window.smyk854ToggleDdV12143('smyk854BucketMoreDdV12143', this, event)">
+        <span>${act ? `${act[1]} ▾` : 'More ▾'}</span>
+        ${act ? `<span class="smyk854-bucket-cnt">${Number(act[2] || 0).toLocaleString('en-IN')}</span>` : ''}
+      </button>
+      ${ddMenuHtmlV12143('smyk854BucketMoreDdV12143', items)}`;
+  }
+
+  window.smyk854CloseDdV12143 = function () {
+    document.querySelectorAll('[data-v12143-dd-menu]').forEach((m) => { m.style.display = 'none'; });
+    document.querySelectorAll('[aria-haspopup="menu"][aria-expanded="true"]').forEach((b) => b.setAttribute('aria-expanded', 'false'));
+  };
+
+  window.smyk854ToggleDdV12143 = function (ddId, btn, ev) {
+    if (ev && ev.stopPropagation) ev.stopPropagation();
+    const m = document.getElementById(ddId);
+    if (!m) return;
+    const wasOpen = m.style.display !== 'none';
+    window.smyk854CloseDdV12143();
+    if (wasOpen) return;
+    const r = btn.getBoundingClientRect();
+    m.style.display = 'block';
+    const w = m.offsetWidth || 260;
+    m.style.top = Math.round(r.bottom + 6) + 'px';
+    m.style.left = Math.round(Math.max(8, Math.min(r.left, window.innerWidth - w - 8))) + 'px';
+    btn.setAttribute('aria-expanded', 'true');
+  };
+
+  if (!window.__smyk854DdListenersV12143) {
+    window.__smyk854DdListenersV12143 = true;
+    document.addEventListener('click', (e) => {
+      if (e.target && e.target.closest && (e.target.closest('[data-v12143-dd-menu]') || e.target.closest('[aria-haspopup="menu"]'))) return;
+      window.smyk854CloseDdV12143();
+    });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') window.smyk854CloseDdV12143(); });
+    window.addEventListener('scroll', () => window.smyk854CloseDdV12143(), { passive: true, capture: true });
+    window.addEventListener('resize', () => window.smyk854CloseDdV12143(), { passive: true });
+  }
 
   // --------------------------------------------------------------------------
   // v12.1.43 BOLNA STEP 2 — Bulk AI Calling (CMD / Admins / Dev / Komal only; server-gated)
@@ -635,13 +702,14 @@
     ` : '';
 
     return `
-      <div class="smyk854-buckets">
-        ${buckets.map(([id, lbl, cnt]) => `
+      <div class="smyk854-buckets" data-v12143-bucket-bar="1">
+        ${buckets.filter(([id]) => !BUCKET_MORE_IDS_V12143.includes(id)).map(([id, lbl, cnt]) => `
           <button type="button" class="smyk854-bucket-chip ${ST854.bucket === id ? 'active' : ''}" onclick="window.smyk854SetBucket('${id}')">
             <span>${lbl}</span>
             <span class="smyk854-bucket-cnt">${Number(cnt || 0).toLocaleString('en-IN')}</span>
           </button>
         `).join('')}
+        ${bucketMoreHtmlV12143(buckets)}
         ${merittoInfoChipsV12140}
       </div>
 

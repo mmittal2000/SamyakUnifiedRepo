@@ -277,7 +277,8 @@
 | **Pre-transfer brief** | Bolna engine `:250`, `:900` | `POST /api/v12138/bolna/webhook/pre-transfer` | 3-line WA to Dev + Komal via 10777; `200 { ok:true }` within a 1.2 s budget; recipient mobiles masked | Env `BOLNA_TRANSFER_ALERT_DEV_MOBILE` / `BOLNA_TRANSFER_ALERT_KOMAL_MOBILE` (names only) |
 | **Webhook secret never fails open** | Bolna engine `:398`, `:900` | `/webhook`, `/webhook/pre-transfer` | Wrong secret `401`; config not yet readable and no cached secret `503` | None |
 | **Bulk AI UI gated by server** | `samyak-v854-franchise-meritto-b2b.js:407`, `:421`, `:440`, `:507`, `:564` (SSR `&p=157`) | Bulk toolbar / modal / status bar / drawer | Buttons only after `batch-meta` 200; modal shows Caller ID `+917965862944`, `~$0.04 / ~₹3.70 per connected min`, concurrency 3/5/8, skip-24h checked; red `⏹ Stop Batch` | None |
-| **Gate 157** | `portal/tests/test_v12143_gate157_bolna_bulk_kit_pretransfer_suite.js` | All of the above (53 checks, offline) | Build fails on regression | None |
+| **Franchise bars decluttered (functionality preserved)** | `samyak-v854-franchise-meritto-b2b.js:404`, `:425`, `:443` | Franchise CRM render | Top bar = Automations · 10777 WA Chat · + Add Lead · More ▾ (Workdesk / BDM Matrix / Territory / Import (ACL) / Royalty R85); pills = 6 + More ▾ (Hot / Interested / Average & Later / Deal Done / Cold, live counts); active More item relabels the pill; Esc / outside click closes | None |
+| **Gate 157** | `portal/tests/test_v12143_gate157_bolna_bulk_kit_pretransfer_suite.js` | All of the above (60 checks incl. 157.8 declutter, offline) | Build fails on regression | None |
 
 ## 17. v12.1.43 Monika & Priyanka Zero-Salary Onboarding Approval Console (Gate 158)
 

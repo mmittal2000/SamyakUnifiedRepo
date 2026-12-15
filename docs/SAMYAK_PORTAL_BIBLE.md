@@ -239,7 +239,13 @@ All server code is in `portal/server/samyak_v12138_bolna_franchise_engine.js`; i
   - The confirm modal (`:440`) shows the lead count, Caller ID `+917965862944`, `~$0.04 / ~₹3.70 per connected min`, a concurrency choice of 3 / 5 (default) / 8, and "Skip leads already AI-called in last 24h" (checked).
   - The fixed live status bar (`:507`) reads `📞 Batch Running: x / y · Initiated · Skipped · Failed` and has a red `⏹ Stop Batch` button. It polls every 3 s and resumes on reload.
   - Bolna events in the 360° drawer timeline (`:564`, `:1665`) show a HOT / WARM / COLD badge, the 5 extracted fields (escaped) and the inline `<audio controls>` recording player.
-- **Gate 157** (`portal/tests/test_v12143_gate157_bolna_bulk_kit_pretransfer_suite.js`): 53 checks, offline, using a mock app, pool, fetch and clock. Gate 156.6 now checks for "at least 2" Bolna `last_activity_at` bumps, because the batch-dial and live-transfer bumps were added. Gates 129, 134 and 152–156 are still green.
+- **Franchise UI declutter (`samyak-v854-franchise-meritto-b2b.js:404`, `:425`, `:443`; cache-bust `&p=158`):**
+  - The top bar is one line: `⚡ 5-Stage Automations & WA Templates`, `💬 10777 WA Chat`, `+ Add Franchise Lead` and `More ▾`.
+  - `More ▾` holds Workdesk · Meritto Active, BDM & Incentive Matrix, Territory & Battlecard, Import & Map Meritto B2B (ACL-gated) and Royalty Calc (R85). Workdesk stays the default view; any other view relabels `More ▾` and adds `↩ Workdesk`.
+  - The filter pills show Active Pipeline, My Bucket, Untouched (0-Call), Today & Overdue, All Meritto (Live), Non-Meritto Quarantine (when > 0) and `More ▾`.
+  - `More ▾` holds Hot, Interested, Average & Later, Deal Done / LOI and Cold, with live counts. An active filter shows its label and count on the pill.
+  - Menus are fixed-position and close on outside click, Escape, scroll or resize. No view, route, filter or RBAC change.
+- **Gate 157** (`portal/tests/test_v12143_gate157_bolna_bulk_kit_pretransfer_suite.js`): 60 checks (157.8 = declutter), offline, using a mock app, pool, fetch and clock. Gate 156.6 now checks for "at least 2" Bolna `last_activity_at` bumps, because the batch-dial and live-transfer bumps were added. Gates 129, 134 and 152–156 are still green.
 - **Ops before live use:** point Bolna's pre-transfer webhook at `/api/v12138/bolna/webhook/pre-transfer` and set the agent caller id to `7965862944` in Admin → Rules. All env vars are referenced by name only.
 - **Not changed:** GAS @352, Drive sharing, the `/verify-receipt/*` 403 pause, single-lead AI Call (`/call-lead`), Franchise RBAC tiers, the recently-worked sort, and `samyak_v12143_franchise_intake_guard.js`.
 

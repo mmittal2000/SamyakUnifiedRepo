@@ -444,6 +444,29 @@ function leadsFixture() {
   ok(!/console\.(log|error)\([^)]*(BOLNA_API_KEY|ACCESS_TOKEN|metaToken|apiKey|token\b)/.test(BOLNA_SRC) && !/process\.env\.SAMYAK_PORTAL_ORIGIN_KEY/.test(BOLNA_SRC), '157.7d no secret is ever logged by the Bolna engine');
   ok(/GREATEST\(COALESCE\(last_activity_at/.test(BOLNA_SRC), '157.7e current-filter batch keeps the recently-worked sort order');
 
+  // ------------------------------------------------------------ 157.8 v12.1.43 UI declutter (More ▾ dropdowns)
+  {
+    const topFn = CLIENT.slice(CLIENT.indexOf('function topActionBarHtmlV12143'), CLIENT.indexOf('function bucketMoreHtmlV12143'));
+    const visible = topFn.slice(topFn.indexOf('return `'));
+    const visibleBeforeMenu = visible.slice(0, visible.indexOf("${ddMenuHtmlV12143('smyk854TopMoreDdV12143'"));
+    ok(/⚡ 5-Stage Automations &amp; WA Templates/.test(visibleBeforeMenu) && /💬 10777 WA Chat/.test(visibleBeforeMenu) && /➕ Add Franchise Lead/.test(visibleBeforeMenu) && /'More ▾'/.test(visibleBeforeMenu) &&
+       !/BDM &amp; Incentive|Territory &amp; Battlecard|Import &amp; Map|Royalty Calc|Workdesk · Meritto/.test(visibleBeforeMenu) && /flex-wrap:nowrap/.test(CLIENT.slice(CLIENT.indexOf('data-v12143-top-bar'), CLIENT.indexOf('data-v12143-top-bar') + 200)),
+      '157.8a top bar: only Automations, 10777 WA Chat, + Add Franchise Lead and More ▾ on one line');
+    ok(["key: 'WORKDESK'", "key: 'SCORECARD'", "key: 'TERRITORY'", "key: 'MERITTO_SYNC'", "key: 'ROYALTY_R85'"].every(k => topFn.includes(k)) && /if \(acl\.canImportMeritto\) moreItems\.push/.test(topFn) && /launchFranchiseRoyaltyCalcV12127/.test(topFn),
+      '157.8b More ▾ holds Workdesk, BDM & Incentive, Territory, Import & Map (ACL-gated) and Royalty Calc (R85) — handlers preserved');
+    ok(/viewMode: 'WORKDESK'/.test(CLIENT) && /const activeMore = mode !== 'WORKDESK' \? moreItems\.find\(it => it\.active\) : null/.test(topFn) && /data-v12143-back-workdesk="1"[^>]*onclick="window\.smyk854SetMode\('WORKDESK'\)"/.test(topFn),
+      '157.8c Workdesk stays default; a More view highlights More ▾ with its label + 1-click ↩ Workdesk');
+    ok(/BUCKET_MORE_IDS_V12143 = \['HOT', 'INTERESTED', 'NURTURE_LATER', 'DEAL_DONE', 'COLD_ARCHIVE'\]/.test(CLIENT) && /buckets\.filter\(\(\[id\]\) => !BUCKET_MORE_IDS_V12143\.includes\(id\)\)/.test(CLIENT) &&
+       ["'ALL_ACTIVE', '⚡ Active Pipeline'", "'MINE', '👤 My Bucket'", "'UNTOUCHED', '🆕 Untouched in Active (0-Call)'", "'TODAY_OVERDUE', '⏰ Today & Overdue'", "'ALL_9429', '📚 All Meritto (Live)'", "'QUARANTINE', '⚠️ Non-Meritto Quarantine'"].every(x => CLIENT.includes(x)),
+      '157.8d bucket bar: 6 visible pills; Hot / Interested / Average & Later / Deal Done / Cold moved into More ▾');
+    const bFn = CLIENT.slice(CLIENT.indexOf('function bucketMoreHtmlV12143'), CLIENT.indexOf('window.smyk854CloseDdV12143 = '));
+    ok(/count: cnt/.test(bFn) && /onclick: `window\.smyk854SetBucket\('\$\{id\}'\)`/.test(bFn) && /\$\{act \? `\$\{act\[1\]\} ▾` : 'More ▾'\}/.test(bFn) && /smyk854-bucket-cnt">\$\{Number\(act\[2\]/.test(bFn),
+      '157.8e bucket More ▾ keeps live counts + click handlers; active filter shows its label + count on the More pill');
+    ok(/document\.addEventListener\('click'/.test(CLIENT) && /e\.key === 'Escape'\) window\.smyk854CloseDdV12143\(\)/.test(CLIENT) && /position:fixed;z-index:100008/.test(CLIENT),
+      '157.8f dropdowns close on outside click / Escape; fixed-position menus never clipped');
+    ok(read(SRV, 'mumbai_v34_hybrid_engine.js').includes('samyak-v854-franchise-meritto-b2b.js?v=12143&b=12143&z=12143&p=158'), '157.8g Franchise bundle cache-bust &p=158');
+  }
+
   console.log(`\nGATE 157: ${passes}/${passes + fails} PASS`);
   process.exit(fails ? 1 : 0);
 })().catch((e) => { console.error('GATE 157 CRASH', e && e.stack); process.exit(1); });
