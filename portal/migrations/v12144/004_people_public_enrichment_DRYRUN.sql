@@ -17,7 +17,7 @@ CREATE TABLE IF NOT EXISTS people_public_enrichment (
   status            TEXT NOT NULL DEFAULT 'QUEUED' CHECK (status IN ('QUEUED','RUNNING','DONE','NO_MATCH','FAILED','DISABLED')),
   headline          TEXT NOT NULL DEFAULT '',
   current_org       TEXT NOT NULL DEFAULT '',
-  current_role      TEXT NOT NULL DEFAULT '',
+  job_role      TEXT NOT NULL DEFAULT '',
   location          TEXT NOT NULL DEFAULT '',
   skills            JSONB NOT NULL DEFAULT '[]'::jsonb,
   public_links      JSONB NOT NULL DEFAULT '[]'::jsonb,  -- [{url,title,source}] public pages only

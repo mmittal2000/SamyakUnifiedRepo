@@ -115,9 +115,9 @@ function makePool(handlers) {
   const m001 = read('migrations/v12144/001_track1_probe_hidden_paid_students.sql');
   const m002 = read('migrations/v12144/002_track1_restore_hidden_paid_DRYRUN.sql');
   ok(/BEGIN TRANSACTION READ ONLY;/.test(m001) && !/\b(UPDATE|INSERT|DELETE)\s/i.test(m001.replace(/--.*$/gm, '')), '160.1h probe SQL is strictly read-only');
-  ok(/ROLLBACK;\s*$/.test(m002.trim() + '\n') && /ticket_id = 'TKT-1053'/.test(m002) && /'RESOLVED'/.test(m002) && /pg_advisory_xact_lock\(1214102\)/.test(m002) &&
+  ok(/ROLLBACK;\s*$/.test(m002.trim() + '\n') && /ticket_id IN \('TKT-1053', 'TKT-2026-1053'\)/.test(m002) && /'RESOLVED'/.test(m002) && /AND EXISTS \(SELECT 1 FROM admissions WHERE UPPER\(REPLACE\(BTRIM\(enrollment_id\), '-', ''\)\) = '261229608'\)/.test(m002) && /pg_advisory_xact_lock\(1214102\)/.test(m002) &&
     /receipt_ref/.test(m002) && /samyak_sheets_sync_outbox_v800/.test(m002) && /net_fee > 0 AND prev_paid \+ amt > net_fee/.test(m002),
-    '160.1i restore SQL: BEGIN…ROLLBACK, heal-lock, idempotent audit, outbox, overpay guard, TKT-1053 RESOLVED');
+    '160.1i restore SQL: BEGIN…ROLLBACK, heal-lock, idempotent audit, outbox, overpay guard, TKT-2026-1053 RESOLVED only when Kushal exists');
 
   // =====================================================================
   // 160.2 TRACK 2 — Canonical Forms & Tabs Preservation Registry

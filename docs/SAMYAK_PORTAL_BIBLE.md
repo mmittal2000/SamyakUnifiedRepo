@@ -406,6 +406,10 @@ Engines (new): `portal/server/samyak_v12144_mega_release_engine.js` (`VER_V12144
   - **RBAC:** Franchise team → FRANCHISE, HR → CANDIDATE/STAFF, Placement or CMD → STUDENT/ALUMNI.
   - **Kill switch:** OFF unless `SAMYAK_V12144_ENRICHMENT_ENABLED=1` and a Gemini key name is configured.
 - **Migrations awaiting CMD COMMIT** (`portal/migrations/v12144/`, all end in ROLLBACK): `001` (probe, read-only), `002` (restore), `003` (`staff_payment_requests`), `004` (`people_public_enrichment`), `005` (`samyak_v12144_auto_approval_actions` + open-tickets probe).
+- **v12.1.44a SQL hotfix (live dry run, 15-Dec-2026 21:15 IST):**
+  - `002`: the `fee_receipts` insert now uses the live columns (`branch_code`, `ownership_group`, `receipt_type`, `branch_label`, `idempotency_key`; there is no `branch` column).
+  - `002`: TKT-2026-1053 is set to RESOLVED only when Kushal's admission (2612-29608) actually exists in `admissions`. New section 4b reports, read-only, paid NEW_ADMISSION dept issues whose v751 form and admission were deleted after `VERIFIED_SQL` (30 rows on 15-Dec, Kushal included). This class is not auto-restored because the course, mobile and fee body are not in PG.
+  - `004` + enrichment engine: the column `current_role` (a reserved SQL word) is renamed `job_role`. The API field stays `currentRole`.
 - **Gate 160** (`portal/tests/test_v12144_gate160_mega_release_suite.js`) runs 84 offline checks across the 8 tracks and safety. Gates 129, 134, 153–159 still pass. Gate 152.d fails on this MacBook only, because the local `~/SamyakWebsite/.../apply-certificate.ts` copy still posts to `script.google.com`; it fails identically on clean `main` and is environmental, not a code regression.
 - **Not done in this release (honest scope):**
   - Rent-sheet K/L sync, the 10-folder Drive upload sync and the gallery were not re-verified; only RBAC was hardened.
