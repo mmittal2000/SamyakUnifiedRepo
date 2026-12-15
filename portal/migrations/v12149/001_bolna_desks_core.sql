@@ -151,3 +151,6 @@ CREATE TABLE IF NOT EXISTS samyak_v12149_human_calls (
 );
 CREATE INDEX IF NOT EXISTS idx_v12149_human_calls_ticket ON samyak_v12149_human_calls (ticket_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_v12149_human_calls_provider_id ON samyak_v12149_human_calls (provider, provider_call_id);
+
+-- 5. Inbound lookup speed: the franchise alt-mobile match was a sequential scan (~23 ms on 8,251 rows).
+CREATE INDEX IF NOT EXISTS idx_v12149_fb2b_alt_mobile ON franchise_b2b_leads_v854 (alt_mobile);

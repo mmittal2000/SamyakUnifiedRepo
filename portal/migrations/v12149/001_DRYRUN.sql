@@ -67,6 +67,8 @@ BEGIN
      AND column_name IN ('desk','agent_id','recording_url','transcript','call_summary','extracted_json','duration_sec','call_status','linked_entity_type','linked_entity_id','created_at','ai_tag','mood','purpose','attempt_no','followup_ref');
   IF n <> 16 THEN RAISE EXCEPTION 'CHECK 3 FAILED: % of 16 call-log columns', n; END IF;
   RAISE NOTICE 'CHECK 3 OK: % legacy call rows tagged franchise; 16 call-log columns present', b.bolna_calls;
+  IF to_regclass('idx_v12149_fb2b_alt_mobile') IS NULL THEN RAISE EXCEPTION 'CHECK 3b FAILED: alt-mobile index missing'; END IF;
+  RAISE NOTICE 'CHECK 3b OK: franchise alt-mobile index present (inbound lookup)';
 
   -- 4-8. behaviour probes (rolled back immediately)
   BEGIN
