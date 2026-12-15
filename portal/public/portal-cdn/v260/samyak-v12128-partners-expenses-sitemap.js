@@ -194,7 +194,12 @@
       var archStu = Array.isArray(d.verifiedArchiveCertStudents) ? d.verifiedArchiveCertStudents : [];
 
       var bodyHtml = '';
-      if (state.subTab === 'DIRECTORY') {
+      // v12.1.50 Pages-Not-Popups: My Branch · Partner 360° · Hiring Copilot are native Partners sub-tabs.
+      var pages12150 = (window.SamyakPagesV12150 && window.SamyakPagesV12150.tabsFor('PARTNERS')) || [];
+      var isPage12150 = Boolean(window.SamyakPagesV12150 && window.SamyakPagesV12150.has('PARTNERS', state.subTab));
+      if (isPage12150) {
+        bodyHtml = '<div id="smyk12150PartnerPageHost"></div>';
+      } else if (state.subTab === 'DIRECTORY') {
         // v12.1.40 Cross-View SSOT pills: Active / Hold / Closed / All (= samyak_partner_master_ssot_v12135, excl. Brand-Owned)
         var pillDef = [
           { id: 'Active', label: 'Active', cnt: stCounts.Active, color: '#16A34A' },
@@ -342,6 +347,7 @@
             '<button type="button" class="smyk12128-tab ' + (state.subTab === 'KITS_MOMS' ? 'active' : '') + '" data-ptab="KITS_MOMS">📦 Welcome Kits &amp; MOMs</button>' +
             '<button type="button" class="smyk12128-tab ' + (state.subTab === 'CERTS_ARCHIVE' ? 'active' : '') + '" data-ptab="CERTS_ARCHIVE">🏅 Dual Cert Gate &amp; Archive</button>' +
             '<button type="button" class="smyk12128-tab ' + (state.subTab === 'ONB_ROYALTY' ? 'active' : '') + '" data-ptab="ONB_ROYALTY">🏛️ Royalty &amp; Exam Deductions (R85+R9)</button>' +
+            pages12150.map(function (pg) { return '<button type="button" class="smyk12128-tab ' + (state.subTab === pg.id ? 'active' : '') + '" data-ptab="' + pg.id + '">' + pg.icon + ' ' + esc(pg.label) + '</button>'; }).join('') +
           '</div>' +
           bodyHtml +
           (state.selectedPartner360 ? (function () {
@@ -381,8 +387,16 @@
         '</div>';
 
       host.querySelectorAll('[data-ptab]').forEach(function (b) {
-        b.onclick = function () { state.subTab = b.getAttribute('data-ptab'); render(); };
+        b.onclick = function () {
+          state.subTab = b.getAttribute('data-ptab');
+          try { if (window.STATE) { window.STATE.subTab = window.STATE.subTab || {}; window.STATE.subTab.PARTNERS = state.subTab; } } catch (_eS) {}
+          render();
+        };
       });
+      if (isPage12150) {
+        var pageHost12150 = host.querySelector('#smyk12150PartnerPageHost');
+        if (pageHost12150) window.SamyakPagesV12150.render('PARTNERS', state.subTab, pageHost12150);
+      }
       host.querySelectorAll('[data-open-p360]').forEach(function (el) {
         el.onclick = function (ev) {
           if (ev) ev.stopPropagation();

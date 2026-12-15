@@ -163,7 +163,8 @@ const livePool = () => makePool([
     }
     ok(v890.SECONDARY_PLAYBOOK_CATEGORIES_V12144B instanceof Set && v890.SECONDARY_PLAYBOOK_CATEGORIES_V12144B.has('DAILY_TODOS'), '161.3e DAILY_TODOS demoted to secondary playbooks');
     const c890 = read('public/portal-cdn/v260/samyak-v890-complete-ux-actions-analytics-videos.js');
-    ok(/Daily Playbooks \(secondary\)/.test(c890) && /isMeaningfulTaskTextV12144\(a\.sourceLabel\)|sourceLabel/.test(c890), '161.3f client: secondary playbook pill + Source required');
+    // v12.1.50 (Gate 168): the legacy My-Actions list (which carried the secondary playbook pill) is retired to the Unified Tasks hub.
+    ok((/Daily Playbooks \(secondary\)/.test(c890) || /renderTasksHubV12144b/.test(c890.slice(c890.indexOf('async function renderMyActionsStageV890')))) && /isMeaningfulTaskTextV12144\(a\.sourceLabel\)|sourceLabel/.test(c890), '161.3f client: playbooks never compete with real tasks + Source required');
 
     const V = (o) => Object.assign({ email: 'x', allowedBranches: [], named: '' }, o);
     ok(eng.hubTabsForViewerV12144b(V({ isCmd: true })).length === 5, '161.3g CMD sees all 5 sub-tabs');

@@ -1034,84 +1034,13 @@
     }
   }
 
+  // v12.1.50: the v8.9 "My Actions & Guided Step-by-Step Queue" is retired — every entry point renders the
+  // role-based Unified Tasks Hub (My Tasks · Corrections · Onboarding Approvals · Approvals & Flags · Discrepancies).
   async function renderMyActionsStageV890(stage) {
-    const d = await apiGet890(`/api/v89/my-actions?category=${encodeURIComponent(ST890.myActionsSubTag)}`);
-    ST890.myActionsCache = d;
-    if (d && d.summaryCounts) {
-      ST890.pendingActionsCount = d.summaryCounts.pendingTotal;
-      ST890.pendingTrafficLight = d.overallTrafficLight;
-      upgradeTopBarToMagnifyingDockV890();
-    }
-
-    const sc = (d && d.summaryCounts) || { pendingTotal: 0, pendingRed: 0, pendingOrange: 0, completedGreen: 0, totalItems: 0 };
-    const light = (d && d.overallTrafficLight) || 'GREEN';
-    const lightHex = light === 'RED' ? '#ef4444' : (light === 'ORANGE' ? '#f59e0b' : '#10b981');
-    const subTags = [
-      { id: 'ALL_PENDING', label: `🔥 All Pending (${sc.pendingTotal})` },
-      { id: 'APPROVALS_DISCREPANCIES', label: '🔴 Approvals & Discrepancies' },
-      { id: 'STUDENT_DATA_GAPS', label: '🎓 Missing Faculty / Batch / Form' },
-      { id: 'HOT_LEADS', label: '📞 Hot Leads (<15m)' },
-      { id: 'SATURDAY_SETTLEMENT', label: '₹ Saturday Settlement' },
-      { id: 'SAFETY_NOTICES', label: '🛡️ Safety Notices' },
-      { id: 'COMPLETED_GREEN', label: `🟢 Completed Green (${sc.completedGreen})` },
-      { id: 'DAILY_TODOS', label: '▸ Daily Playbooks (secondary)' }
-    ];
-
-    const safety = d && d.myPersonalSafetyBanner;
-
-    stage.innerHTML = `
-      <div style="max-width:1280px;margin:0 auto;padding:8px 4px 28px;">
-        ${safety ? `
-          <div style="background:#fffbeb;border:1.5px solid #f59e0b;border-radius:14px;padding:11px 15px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-            <div>
-              <div style="font-size:12px;font-weight:900;color:#b45309;">🛡️ Protective Account Safety Notice (Visible to You for Your Protection)</div>
-              <div style="font-size:12.5px;color:#78350f;font-weight:700;">${esc(safety.userFacingSafetyMsg)} <span style="color:#92400e;">(${esc(safety.createdAtIst)})</span></div>
-            </div>
-            <button type="button" onclick="window.actOnMyActionItemV890('${esc(safety.id)}', 'ACKNOWLEDGED')" style="padding:6px 12px;border-radius:9px;border:none;background:#d97706;color:#fff;font-size:12px;font-weight:900;cursor:pointer;">✓ Confirm Safe Activity</button>
-          </div>
-        ` : ''}
-
-        <div style="background:#ffffff;border:1px solid #cbd5e1;border-radius:18px;padding:16px 18px;margin-bottom:14px;box-shadow:0 6px 20px rgba(15,23,42,0.05);">
-          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
-            <div>
-              <div style="display:flex;align-items:center;gap:8px;">
-                <span style="display:inline-block;width:13px;height:13px;border-radius:50%;background:${lightHex};box-shadow:0 0 0 4px ${lightHex}33;"></span>
-                <span style="font-size:19px;font-weight:900;color:#0f172a;">✅ My Actions &amp; Guided Step-by-Step Queue</span>
-              </div>
-              <div style="font-size:13px;color:#334155;font-weight:700;margin-top:3px;">${esc((d && d.guidedMessage) || '')}</div>
-            </div>
-            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-              <span style="padding:5px 11px;border-radius:999px;background:#fee2e2;color:#b91c1c;font-size:12px;font-weight:900;">🔴 Red: ${sc.pendingRed}</span>
-              <span style="padding:5px 11px;border-radius:999px;background:#fef3c7;color:#b45309;font-size:12px;font-weight:900;">🟠 Orange: ${sc.pendingOrange}</span>
-              <span style="padding:5px 11px;border-radius:999px;background:#dcfce7;color:#15803d;font-size:12px;font-weight:900;">🟢 Green: ${sc.completedGreen} (${d.completionPct || 0}%)</span>
-            </div>
-          </div>
-          <!-- Guided Red -> Orange -> Green Progress Bar -->
-          <div style="height:11px;border-radius:999px;background:#e2e8f0;overflow:hidden;">
-            <div style="height:100%;width:${Math.max(6, Number(d.completionPct || 0))}%;background:linear-gradient(90deg,#ef4444 0%,#f59e0b 45%,#10b981 100%);transition:width 0.35s ease;"></div>
-          </div>
-          <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;">
-            ${subTags.map(t => `
-              <button type="button" onclick="window.setMyActionsSubTagV890('${t.id}')" style="padding:6px 12px;border-radius:999px;border:1px solid ${ST890.myActionsSubTag === t.id ? '#0f172a' : '#cbd5e1'};background:${ST890.myActionsSubTag === t.id ? '#0f172a' : '#f8fafc'};color:${ST890.myActionsSubTag === t.id ? '#fff' : '#334155'};font-size:12px;font-weight:800;cursor:pointer;">
-                ${t.label}
-              </button>
-            `).join('')}
-          </div>
-        </div>
-
-        <div id="smyk890ActionsCardsContainer">
-          ${((d && d.items) || []).filter(isRenderableActionItemV12144).map(renderSingleActionCardV890).join('') || `
-            <div style="background:#f0fdf4;border:1px solid #86efac;border-radius:16px;padding:22px;text-align:center;">
-              <div style="font-size:20px;font-weight:900;color:#166534;">🟢 100% Green in This Category!</div>
-              <div style="font-size:13px;color:#15803d;margin-top:4px;">Every pending action item and guided to-do here is complete.</div>
-            </div>
-          `}
-        </div>
-      </div>
-    `;
+    if (stage && typeof window.renderTasksHubV12144b === 'function') { await window.renderTasksHubV12144b(stage); return; }
+    if (typeof window.navV700 === 'function') await window.navV700('TASKS');
   }
 
-  // v12.1.44 Track 1.4: never render an empty / null task (blank Guided Orange WHAT/WHY/HOW card on #/tasks/by_me).
   function isMeaningfulTaskTextV12144(v) {
     const t = String(v == null ? '' : v).trim().replace(/\s+/g, ' ');
     return t.length >= 3 && !/^(null|undefined|n\/a|na|-|—|\W*)$/i.test(t) && /[A-Za-z0-9\u0900-\u097F]/.test(t);
@@ -2391,10 +2320,8 @@
     const stage = document.getElementById('smyk700AppleOsStage');
     if (!stage) return;
 
-    if (tab === 'TASKS') {
-      await renderMyActionsStageV890(stage);
-      return;
-    }
+    // v12.1.50: ✅ Tasks is owned by the role-based Unified Tasks Hub (v12.1.44b); the v8.9 guided queue is retired.
+    if (tab === 'TASKS') return;
     if (tab === 'ANALYTICS_V890') {
       await renderAnalyticsStageV890(stage);
       return;
@@ -2414,10 +2341,7 @@
       const wrapped = async function () {
         const S = window.STATE || {};
         const stage = document.getElementById('smyk700AppleOsStage');
-        if (stage && S.activeTab === 'TASKS') {
-          upgradeTopBarToMagnifyingDockV890();
-          return await renderMyActionsStageV890(stage);
-        }
+        // v12.1.50: TASKS falls through to v700 → renderTasksHubV12144b (no legacy "My Actions" queue).
         if (stage && S.activeTab === 'ANALYTICS_V890') {
           upgradeTopBarToMagnifyingDockV890();
           return await renderAnalyticsStageV890(stage);

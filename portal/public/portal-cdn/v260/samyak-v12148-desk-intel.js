@@ -20,7 +20,6 @@
   const S = { me: null, tab: '', pulse: { persona: 'ALL', flag: '', page: 1, q: '' }, month: '', team: 'FEEDBACK', certStatus: 'ALL' };
 
   const css = `
-#s48Fab{position:fixed;left:16px;bottom:62px;z-index:99990;border:0;border-radius:999px;padding:10px 14px;background:#be185d;color:#fff;font:600 13px system-ui;box-shadow:0 6px 20px rgba(0,0,0,.25);cursor:pointer}
 #s48Drawer{position:fixed;top:0;right:0;bottom:0;width:min(1060px,100vw);z-index:99991;background:#f8fafc;box-shadow:-10px 0 30px rgba(0,0,0,.25);display:flex;flex-direction:column;font:13px system-ui;color:#0f172a}
 #s48Drawer header{display:flex;align-items:center;gap:8px;padding:10px 14px;background:#fff;border-bottom:1px solid #e2e8f0;flex-wrap:wrap}
 #s48Drawer .tabs button{border:1px solid #e2e8f0;background:#fff;border-radius:999px;padding:6px 11px;margin:2px;cursor:pointer;font-weight:600}
@@ -41,6 +40,12 @@
 .s48grid td.PAID{background:#ecfdf5}.s48grid td.OVERDUE{background:#fef2f2}.s48grid td.PENDING{background:#fffbeb}.s48grid td.NOT_SET{background:#f8fafc;color:#94a3b8}
 .s48form label{display:block;font-weight:600;margin:6px 0 2px}.s48form input,.s48form select,.s48form textarea{width:100%;box-sizing:border-box;border:1px solid #cbd5e1;border-radius:8px;padding:6px}
 @media (max-width:820px){.s48strip{grid-template-columns:1fr 1fr}}
+#s48Drawer.s48page{position:static;inset:auto;width:100%;max-width:100%;z-index:auto;box-shadow:none;background:transparent;min-width:0}
+#s48Drawer.s48page>header{display:none}
+#s48Drawer.s48page #s48Body{overflow:visible;padding:0}
+.s48ask{position:fixed;inset:0;z-index:99996;background:rgba(15,23,42,.45);display:flex;align-items:flex-start;justify-content:center;padding:12vh 12px}
+.s48ask>div{background:#fff;border-radius:12px;max-width:440px;width:100%;padding:16px;border:1px solid #e2e8f0;font:13px system-ui;color:#0f172a}
+.s48toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:99997;background:#0f172a;color:#fff;border-radius:10px;padding:9px 14px;font:600 13px system-ui}
 `;
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
 
@@ -181,30 +186,57 @@
   let triesDesk = 0;
   const tDesk = setInterval(() => { if (installDeskWrap() || ++triesDesk > 60) clearInterval(tDesk); }, 500);
 
-  // ------------------------------------------------------------ drawer
-  function fab() {
-    if (document.getElementById('s48Fab')) return;
-    const b = document.createElement('button'); b.id = 's48Fab'; b.type = 'button'; b.textContent = '💗 Desk Intel';
-    b.onclick = () => openDrawer();
-    document.body.appendChild(b);
+  // ------------------------------------------------------------ v12.1.50 in-app dialogs (no browser prompt / alert)
+  function toast48(msg) {
+    const t = document.createElement('div'); t.className = 's48toast'; t.textContent = String(msg || ''); document.body.appendChild(t);
+    setTimeout(() => t.remove(), 3200);
   }
-  async function openDrawer(tab) {
-    if (!S.me) { const me = await api('GET', '/api/v12148/me'); if (!me.ok) { alert('Desk Intel: ' + (me.error || 'sign in required')); return; } S.me = me; }
-    let d = document.getElementById('s48Drawer');
-    if (!d) {
-      d = document.createElement('div'); d.id = 's48Drawer';
-      d.innerHTML = `<header><b>💗 Desk Intel</b><div class="tabs" style="flex:1"></div><button class="s48btn" data-close>✕</button></header><div id="s48Body"></div>`;
-      d.querySelector('[data-close]').onclick = () => d.remove();
-      document.body.appendChild(d);
-      document.addEventListener('keydown', function onEsc(e) { if (e.key === 'Escape' && document.getElementById('s48Drawer')) { document.getElementById('s48Drawer').remove(); document.removeEventListener('keydown', onEsc); } });
-    }
+  function ask48(label, required) {
+    return new Promise((resolve) => {
+      const w = document.createElement('div'); w.className = 's48ask';
+      w.innerHTML = `<div role="dialog" aria-modal="true"><div style="font-weight:700;margin-bottom:8px">${esc(label)}</div>
+        <textarea style="width:100%;box-sizing:border-box;min-height:70px;border:1px solid #cbd5e1;border-radius:8px;padding:6px"></textarea>
+        <div class="s48muted" data-err style="color:#b91c1c;min-height:16px"></div>
+        <div style="display:flex;gap:8px;justify-content:flex-end"><button class="s48btn" data-x>Cancel</button><button class="s48btn pri" data-ok>OK</button></div></div>`;
+      document.body.appendChild(w);
+      const ta = w.querySelector('textarea'); ta.focus();
+      const done = (v) => { w.remove(); resolve(v); };
+      w.querySelector('[data-x]').onclick = () => done(null);
+      w.querySelector('[data-ok]').onclick = () => { const v = ta.value.trim(); if (required && !v) { w.querySelector('[data-err]').textContent = 'Required.'; return; } done(v); };
+      w.addEventListener('keydown', (e) => { if (e.key === 'Escape') done(null); });
+    });
+  }
+
+  // ------------------------------------------------------------ page (v12.1.50: native sub-tab page, no floating pill)
+  async function loadMe48() {
+    if (S.me) return S.me;
+    const me = await api('GET', '/api/v12148/me');
+    if (me.ok) S.me = me;
+    return me;
+  }
+  // Renders one Desk Intel workspace (PULSE / MY_DESK / TEAM / EXPENSES / FORMS) inline inside host.
+  async function renderPage48(host, tab) {
+    if (!host) return false;
+    const me = await loadMe48();
+    if (!me.ok) { host.innerHTML = `<div class="s48card">${esc(me.error || 'Sign in required')}</div>`; return true; }
     const tabs = S.me.tabs || [];
-    S.tab = tab && tabs.some(t => t.id === tab) ? tab : (S.tab && tabs.some(t => t.id === S.tab) ? S.tab : (tabs[0] || {}).id);
-    d.querySelector('.tabs').innerHTML = tabs.map(t => `<button class="${t.id === S.tab ? 'on' : ''}" data-t="${esc(t.id)}">${esc(t.label)}</button>`).join('');
-    d.querySelectorAll('[data-t]').forEach(b => b.onclick = () => openDrawer(b.getAttribute('data-t')));
-    const body = d.querySelector('#s48Body'); body.innerHTML = '<div class="s48muted">Loading…</div>';
-    const fn = ({ PULSE: renderPulse, MY_DESK: renderMyDesk, TEAM: renderTeam, EXPENSES: renderExpenses, FORMS: renderForms })[S.tab];
+    if (!tabs.some(t => t.id === tab)) { host.innerHTML = '<div class="s48card s48muted">This workspace is not available for your role.</div>'; return true; }
+    const stale = document.getElementById('s48Drawer'); if (stale && !host.contains(stale)) stale.remove();
+    S.tab = tab;
+    host.innerHTML = '<div id="s48Drawer" class="s48page" data-v12150-page="1"><div id="s48Body"><div class="s48muted">Loading…</div></div></div>';
+    const body = host.querySelector('#s48Body');
+    const fn = ({ PULSE: renderPulse, MY_DESK: renderMyDesk, TEAM: renderTeam, EXPENSES: renderExpenses, FORMS: renderForms })[tab];
     if (fn) await fn(body);
+    return true;
+  }
+  window.renderDeskIntelPageV12148 = renderPage48;
+  window.deskIntelTabsV12148 = async function () { const me = await loadMe48(); return me.ok ? (S.me.tabs || []).map(t => t.id) : []; };
+  async function openDrawer(tab) {
+    // v12.1.50: no slide-over — every entry point opens the matching native sub-tab page.
+    const t = tab || S.tab || 'PULSE';
+    const map = { PULSE: ['STUDENTS', 'PULSE_V12150'], MY_DESK: ['STUDENTS', 'COACH_V12150'], TEAM: ['STUDENTS', 'TEAM_SCORES_V12150'], EXPENSES: ['ACCOUNTS', 'EXPENSES_MATRIX_V12150'], FORMS: ['STUDENTS', 'LEGACY_FORMS_V12150'] };
+    const dest = map[t] || map.PULSE;
+    if (typeof window.navV700 === 'function') return window.navV700(dest[0], dest[1]);
   }
   window.openDeskIntelV12148 = openDrawer;
 
@@ -307,14 +339,17 @@
     body.querySelectorAll('[data-cs]').forEach(el => el.onclick = () => { S.certStatus = el.getAttribute('data-cs'); renderForms(body); });
     body.querySelectorAll('[data-tr]').forEach(sel => sel.onchange = async () => {
       const to = sel.value; if (!to) return;
-      const note = ['ON_HOLD', 'REJECTED'].includes(to) ? (prompt('Reason (required):') || '') : (prompt('Note (optional):') || '');
+      const needReason = ['ON_HOLD', 'REJECTED'].includes(to);
+      const note = await ask48(needReason ? 'Reason (required)' : 'Note (optional)', needReason);
+      if (note === null) { sel.value = ''; return; }
       const r = await api('POST', `/api/v12148/certificates/intake/${encodeURIComponent(sel.getAttribute('data-tr'))}/transition`, { to, note });
-      alert(r.ok ? `Moved to ${to}` : r.error); renderForms(body);
+      toast48(r.ok ? `Moved to ${to}` : r.error); renderForms(body);
     });
     body.querySelectorAll('[data-close]').forEach(b => b.onclick = async () => {
-      const note = prompt('Note (e.g. "Google Form responses switched off on <date>"):') || '';
+      const note = await ask48('Note (e.g. "Google Form responses switched off on <date>")', false);
+      if (note === null) return;
       const r = await api('POST', `/api/v12148/forms/legacy/${b.getAttribute('data-close')}/close`, { note });
-      alert(r.ok ? 'Recorded.' : r.error); renderForms(body);
+      toast48(r.ok ? 'Recorded.' : r.error); renderForms(body);
     });
     body.querySelectorAll('[data-open]').forEach(b => b.onclick = () => openForm(b.getAttribute('data-open'), body.querySelector('#s48formHost')));
   }
@@ -338,5 +373,6 @@
     };
   }
 
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fab); else fab();
+  // v12.1.50: no floating 💗 Desk Intel pill — the workspaces live as sub-tabs (Students / Accounts).
+  try { const f = document.getElementById('s48Fab'); if (f) f.remove(); } catch (_e) {}
 })();

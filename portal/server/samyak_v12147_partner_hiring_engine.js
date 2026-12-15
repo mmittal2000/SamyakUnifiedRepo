@@ -259,19 +259,41 @@ function networkBenchmarkV12147(branchFunnels) {
     leadToVisitPct: median(top.map(t => t.leadToVisitPct)), visitToAdmissionPct: median(top.map(t => t.visitToAdmissionPct)),
     leadToAdmissionPct: median(top.map(t => t.leadToAdmissionPct)), feePerAdmissionRs: median(top.map(t => t.feePerAdmissionRs)) };
 }
-/** Early-Warning Partner Health Score (0–100) → GREEN ≥ 70, AMBER 45–69, RED < 45. */
+/** Early-Warning Partner Health Score (0–100) → GREEN ≥ 75, AMBER (🟡 Yellow) 55–74, RED < 55.
+ * v12.1.50 (Gate 168): thresholds re-weighted so a real warning sign is never scored GREEN:
+ *  - collections down ≥ 100 % → −50 (RED on its own); down ≥ 50 % → −30 (Yellow on its own); down ≥ 30 % → −15.
+ *    Month-to-date is compared with the SAME days of last month when that figure is passed (no false alarm on the 2nd of a month).
+ *  - royalty dues ≥ ₹50,000, or any dues unpaid > 30 days → −30; smaller dues → −10.
+ *  - any support ticket open > 48 h → −30, −5 per extra ticket (max −40).
+ *  - zero admissions −15, > 35 % student fees overdue −15, SIM blocked −10, fee-reduction attempts −5 each (max −15). */
+const HEALTH_BANDS_V12150 = Object.freeze({ GREEN_MIN: 75, AMBER_MIN: 55 });
+function healthBandV12150(score) { return score >= HEALTH_BANDS_V12150.GREEN_MIN ? 'GREEN' : (score >= HEALTH_BANDS_V12150.AMBER_MIN ? 'AMBER' : 'RED'); }
 function healthScoreV12147(m = {}) {
   let score = 100; const reasons = [];
-  const collNow = num(m.collectedThisMonthRs), collPrev = num(m.collectedLastMonthRs);
-  if (collPrev > 0 && collNow < collPrev * 0.7) { score -= 20; reasons.push(`Collections down ${Math.round((1 - collNow / collPrev) * 100)}% vs last month`); }
+  const collNow = num(m.collectedThisMonthRs);
+  const samePeriod = m.collectedLastMonthSamePeriodRs != null && num(m.collectedLastMonthSamePeriodRs) > 0;
+  const collPrev = samePeriod ? num(m.collectedLastMonthSamePeriodRs) : num(m.collectedLastMonthRs);
+  if (collPrev > 0) {
+    const down = 1 - collNow / collPrev;
+    const pct = Math.round(down * 100);
+    const label = `Collections down ${pct}% vs ${samePeriod ? 'same days last month' : 'last month'}`;
+    if (down >= 0.999) { score -= 50; reasons.push(label); }
+    else if (down >= 0.5) { score -= 30; reasons.push(label); }
+    else if (down >= 0.3) { score -= 15; reasons.push(label); }
+  }
   if (num(m.admissionsThisMonth) === 0) { score -= 15; reasons.push('Zero admissions this month'); }
   if (num(m.overdueRs) > 0 && num(m.totalPayableRs) > 0 && num(m.overdueRs) / num(m.totalPayableRs) > 0.35) { score -= 15; reasons.push('More than 35% of student fees overdue'); }
-  if (num(m.royaltyDuesRs) > 0) { score -= Math.min(20, 5 + Math.round(num(m.royaltyDuesRs) / 25000) * 5); reasons.push(`Royalty dues ₹${Math.round(num(m.royaltyDuesRs)).toLocaleString('en-IN')}`); }
+  const roy = num(m.royaltyDuesRs); const royDays = num(m.royaltyOverdueDays);
+  if (roy > 0) {
+    const heavy = roy >= 50000 || royDays > 30;
+    score -= heavy ? 30 : 10;
+    reasons.push(`Royalty dues ₹${Math.round(roy).toLocaleString('en-IN')}${royDays > 30 ? ` (unpaid ${Math.round(royDays)} days)` : ''}`);
+  }
   if (/yes|blocked|true/i.test(cleanStr(m.simBlocked))) { score -= 10; reasons.push('SIM blocked'); }
-  if (num(m.tickets48h) > 0) { score -= Math.min(15, 5 * num(m.tickets48h)); reasons.push(`${num(m.tickets48h)} support ticket(s) open > 48 h`); }
+  if (num(m.tickets48h) > 0) { score -= Math.min(40, 30 + 5 * (num(m.tickets48h) - 1)); reasons.push(`${num(m.tickets48h)} support ticket(s) open > 48 h`); }
   if (num(m.feeLockAttempts30d) > 0) { score -= Math.min(15, 5 * num(m.feeLockAttempts30d)); reasons.push(`${num(m.feeLockAttempts30d)} post-submit fee reduction attempt(s)`); }
   score = Math.max(0, Math.min(100, score));
-  return { score, band: score >= 70 ? 'GREEN' : (score >= 45 ? 'AMBER' : 'RED'), reasons };
+  return { score, band: healthBandV12150(score), reasons };
 }
 /** Claimed (Pre-Meeting Intake) vs Portal actuals. A claim > actual by ≥ 20 % (and ≥ 2 units / ₹5,000) is flagged. */
 function claimedVsActualsV12147(claimed = {}, actual = {}) {
@@ -885,12 +907,15 @@ function mountV12147PartnerHiringRoutes(app, deps = {}) {
   app.get('/api/v12147/partners/health', wrap(async (req, res) => {
     const ctx = ctxOf(req, res); if (!ctx) return; if (!requireSupport(ctx, res)) return;
     const now = istParts(); const cur = ymBounds(now.ym); const prev = ymBounds(ymShift(now.ym, -1));
+    // v12.1.50: same days of last month (1st .. today's day-of-month, capped at last month's end) for a fair month-to-date comparison
+    const prevSameTo = (() => { const t = new Date(`${prev.from}T00:00:00Z`); t.setUTCDate(t.getUTCDate() + now.d); const iso = t.toISOString().slice(0, 10); return iso > prev.to ? prev.to : (iso > cur.from ? cur.from : iso); })();
     const rows = await q(ctx.pool, `/*q:health-all*/ WITH pm AS (
         SELECT branch_code, current_status, state, dues_as_on_dec14, sim_blocked FROM samyak_partner_master_ssot_v12135
         WHERE current_status ILIKE 'active%' AND current_status NOT ILIKE '%brand%'),
       rc AS (SELECT LOWER(b.branch_name) AS k,
           SUM(r.amount) FILTER (WHERE r.receipt_date >= $1::date AND r.receipt_date < $2::date) AS cur_rs,
-          SUM(r.amount) FILTER (WHERE r.receipt_date >= $3::date AND r.receipt_date < $1::date) AS prev_rs
+          SUM(r.amount) FILTER (WHERE r.receipt_date >= $3::date AND r.receipt_date < $1::date) AS prev_rs,
+          SUM(r.amount) FILTER (WHERE r.receipt_date >= $3::date AND r.receipt_date < $4::date) AS prev_same_rs
         FROM fee_receipts r JOIN branches b ON b.branch_code = r.branch_code WHERE r.receipt_type IN ('NEW','DUE') AND r.receipt_date >= $3::date GROUP BY 1),
       ad AS (SELECT LOWER(b.branch_name) AS k, COUNT(*) FILTER (WHERE a.admission_date >= $1::date) AS adm_cur, SUM(a.net_payable_fee) AS payable,
           SUM(a.balance_due) FILTER (WHERE a.next_due_date < (NOW() AT TIME ZONE 'Asia/Kolkata')::date AND a.balance_due > 0) AS overdue
@@ -901,22 +926,23 @@ function mountV12147PartnerHiringRoutes(app, deps = {}) {
       fl AS (SELECT LOWER(branch) AS k, COUNT(*) AS n FROM samyak_v12147_partner_fee_lock_events WHERE created_at > NOW() - INTERVAL '30 days' GROUP BY 1)
       SELECT pm.*, rc.cur_rs, rc.prev_rs, ad.adm_cur, ad.payable, ad.overdue, tk.n AS tickets48h, fl.n AS lock30
       FROM pm LEFT JOIN rc ON rc.k = LOWER(pm.branch_code) LEFT JOIN ad ON ad.k = LOWER(pm.branch_code)
-      LEFT JOIN tk ON tk.k = LOWER(pm.branch_code) LEFT JOIN fl ON fl.k = LOWER(pm.branch_code)`, [cur.from, cur.to, prev.from]).catch(async (e) => {
+      LEFT JOIN tk ON tk.k = LOWER(pm.branch_code) LEFT JOIN fl ON fl.k = LOWER(pm.branch_code)`, [cur.from, cur.to, prev.from, prevSameTo]).catch(async (e) => {
       if (e && e.code === '42P01') { // fee-lock table not created yet (before COMMIT) → same query without it
-        return q(ctx.pool, `/*q:health-all-nolock*/ SELECT branch_code, current_status, state, dues_as_on_dec14, sim_blocked, 0 AS cur_rs, 0 AS prev_rs, 0 AS adm_cur, 0 AS payable, 0 AS overdue, 0 AS tickets48h, 0 AS lock30
+        return q(ctx.pool, `/*q:health-all-nolock*/ SELECT branch_code, current_status, state, dues_as_on_dec14, sim_blocked, 0 AS cur_rs, 0 AS prev_rs, 0 AS prev_same_rs, 0 AS adm_cur, 0 AS payable, 0 AS overdue, 0 AS tickets48h, 0 AS lock30
           FROM samyak_partner_master_ssot_v12135 WHERE current_status ILIKE 'active%' AND current_status NOT ILIKE '%brand%'`, []);
       }
       throw e;
     });
     const list = rows.map(r => {
-      const h = healthScoreV12147({ collectedThisMonthRs: r.cur_rs, collectedLastMonthRs: r.prev_rs, admissionsThisMonth: r.adm_cur, overdueRs: r.overdue, totalPayableRs: r.payable,
+      const h = healthScoreV12147({ collectedThisMonthRs: r.cur_rs, collectedLastMonthRs: r.prev_rs, collectedLastMonthSamePeriodRs: r.prev_same_rs, admissionsThisMonth: r.adm_cur, overdueRs: r.overdue, totalPayableRs: r.payable,
         royaltyDuesRs: r.dues_as_on_dec14, simBlocked: r.sim_blocked, tickets48h: r.tickets48h, feeLockAttempts30d: r.lock30 });
       return { branch: r.branch_code, status: r.current_status, healthScore: h.score, band: h.band, reasons: h.reasons, collectedThisMonthRs: num(r.cur_rs), collectedLastMonthRs: num(r.prev_rs),
         admissionsThisMonth: num(r.adm_cur), tickets48h: num(r.tickets48h), escalate48h: num(r.tickets48h) > 0 };
     });
     const rank = { RED: 0, AMBER: 1, GREEN: 2 };
     list.sort((a, b) => rank[a.band] - rank[b.band] || a.healthScore - b.healthScore);
-    res.json({ ok: true, version: VER_V12147, total: list.length, red: list.filter(x => x.band === 'RED').length, amber: list.filter(x => x.band === 'AMBER').length, green: list.filter(x => x.band === 'GREEN').length, partners: list });
+    const amberN = list.filter(x => x.band === 'AMBER').length;
+    res.json({ ok: true, version: VER_V12147, total: list.length, red: list.filter(x => x.band === 'RED').length, amber: amberN, yellow: amberN, green: list.filter(x => x.band === 'GREEN').length, bands: HEALTH_BANDS_V12150, partners: list });
   }));
 
   app.get('/api/v12147/partners/:branch/360x', wrap(async (req, res) => {
@@ -1377,6 +1403,8 @@ module.exports = {
   funnelRatesV12147,
   networkBenchmarkV12147,
   healthScoreV12147,
+  healthBandV12150,
+  HEALTH_BANDS_V12150,
   claimedVsActualsV12147,
   fraudRadarBandV12147,
   coachCardV12147,

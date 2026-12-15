@@ -982,14 +982,14 @@
 
     // v11.3.5: Role-First Declutter — strictly <= 4 primary subtabs visible by default per tab + compact More ▾ overflow!
     const fixedLimitV1135 = Math.min(4, Math.max(1, Number(maxVisible) || 4));
-    let primary = ordered.slice(0, fixedLimitV1135);
-    let overflow = ordered.slice(fixedLimitV1135);
-    let activeOverflowTab = overflow.find(t => t.id === activeId) || null;
-    if (activeOverflowTab && primary.length >= fixedLimitV1135) {
-      const swappedOut = primary.pop();
-      primary.push(activeOverflowTab);
-      overflow = [swappedOut, ...overflow.filter(t => t.id !== activeOverflowTab.id)];
-    }
+    // v12.1.50 (Gate 168): one documented exception — the unified Franchise bar shows 5 fixed tabs
+    // (Leads CRM · Onboarding · Fee & Installments · Royalty Status · Sales Performance) + More ▾. Every other tray stays ≤ 4.
+    const primaryLimitV12150 = (trayKey === 'FRANCHISE' && Number(maxVisible) === 5) ? 5 : fixedLimitV1135;
+    let primary = ordered.slice(0, primaryLimitV12150);
+    let overflow = ordered.slice(primaryLimitV12150);
+    // v12.1.50 Pixel-stable tabs: picking a tab from More ▾ never swaps it into the primary row (no jump / reorder);
+    // the More ▾ button turns active and shows the picked tab's name instead.
+    const activeOverflowTab = overflow.find(t => t.id === activeId) || null;
 
     window.__smyk835TrayRegistry[trayKey] = {
       activeId,
@@ -1011,8 +1011,8 @@
         ${overflow.length > 0 ? `
           <span class="smyk835-more-wrap smyk1135-more-wrap" id="smyk835SubtabMorePopover">
             <button type="button" id="smyk835MoreBtn_${esc(trayKey)}" class="smyk700-subtab-btn smyk1135-more-btn ${activeOverflowTab ? 'active' : ''}" data-v1135-more-btn="1" onclick="window.toggleSubtabMoreMenuV835('${esc(trayKey)}', event)" title="More workspace views (${overflow.length})">
-              <span>More</span>
-              <span class="smyk700-subtab-cnt">+${overflow.length} ▾</span>
+              <span class="smyk12150-more-lbl" style="max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${activeOverflowTab ? esc(activeOverflowTab.label) : 'More'}</span>
+              <span class="smyk700-subtab-cnt">${activeOverflowTab ? '▾' : `+${overflow.length} ▾`}</span>
             </button>
           </span>
         ` : ''}
@@ -1117,14 +1117,17 @@
             if (isCmd960 || isSub960 || Boolean(viewer && viewer.isAdmin)) {
               cleanPills960.push({ id: 'FRANCHISE', label: '🏢 Franchise' });
               cleanPills960.push({ id: 'PARTNERS', label: '🤝 Partners' });
-              cleanPills960.push({ id: 'ADMIN', label: '🛡️ Admin' });
+              // v12.1.50 (Gate 168): fixed top bar Leads · Students · Franchise · Partners · Tasks · Menu ▾ (Admin lives in Menu ▾)
+              cleanPills960.push({ id: 'TASKS', label: '✅ Tasks' });
             }
           }
           const isFormsActive960 = (act960 === 'FORMS') || (act960 === 'STUDENTS' && (STATE.studentSubTab === 'ALL_FORMS' || STATE.studentSubTab === 'FILL_FORMS' || (STATE.subTab && STATE.subTab.STUDENTS === 'ALL_FORMS')));
           const finalPills960 = cleanPills960.slice(0, (isCmd960 || isSub960 || Boolean(viewer && viewer.isAdmin)) ? 5 : 3);
           const isSheetSunset960 = (act960 === 'SHEET_SUNSET');
           // Dynamic Menu Promotion: swap lowest-priority non-active pill if tight, never leaving generic Menu ▾ as sole active indicator (and NEVER let SHEET_SUNSET replace Partners!)
-          if (!isFormsActive960 && !isSheetSunset960 && act960 && act960 !== 'HOME' && act960 !== 'FORMS' && !finalPills960.some(p => p.id === act960)) {
+          // v12.1.50 Pixel-stable top bar: a Menu ▾ destination never replaces a pinned pill (no tab jump); Menu ▾ turns active instead.
+          const menuDestActive12150 = Boolean(!isFormsActive960 && act960 && act960 !== 'HOME' && act960 !== 'FORMS' && !finalPills960.some(p => p.id === act960));
+          if (false && !isFormsActive960 && !isSheetSunset960 && act960 && act960 !== 'HOME' && act960 !== 'FORMS' && !finalPills960.some(p => p.id === act960)) {
             const promLbl = PROMOTE_LABELS_V12124[act960] || (canonTabsMap.get(act960) && canonTabsMap.get(act960).label) || (act960.charAt(0) + act960.slice(1).toLowerCase().replace(/_/g, ' '));
             if (finalPills960.length >= 3) {
               finalPills960[finalPills960.length - 1] = { id: act960, label: promLbl, promoted: true };
@@ -1136,7 +1139,7 @@
           return finalPills960.map(p =>
             `<button type="button" data-tab="${p.id}" data-tab-id="${p.id}" ${p.promoted ? 'data-promoted-from-menu="1"' : ''} class="smyk700-dock-item smyk910-top-pill ${(act960 === p.id && !isFormsActive960) ? 'active' : ''}" onclick="window.navV700('${p.id}')">${esc(p.label)}</button>`
           ).join('') +
-          `<button type="button" id="smyk710MenuBtn" data-v910-pills-sig="${sig960}" data-tab="MENU" class="smyk700-dock-item smyk910-top-pill ${STATE.menuOpen ? 'active' : ''}" onclick="window.toggleMenuDrawerV710(event)">☰ Menu ▾</button>`;
+          `<button type="button" id="smyk710MenuBtn" data-v910-pills-sig="${sig960}" data-tab="MENU" class="smyk700-dock-item smyk910-top-pill ${(STATE.menuOpen || menuDestActive12150) ? 'active' : ''}" ${menuDestActive12150 ? `data-v12150-menu-dest="${esc(act960)}"` : ''} onclick="window.toggleMenuDrawerV710(event)">☰ Menu ▾</button>`;
         })()}
       </nav>
 
@@ -1148,6 +1151,17 @@
           const actCntR = Number(window.__SMYK_LAST_ACTION_CNT_910__ || 0);
           const streakR = Number((window.__SMYK_PROFILE_V12116 && window.__SMYK_PROFILE_V12116.streakDays) || gam.streakDays || 6);
           const curEmR = String((viewer && viewer.email) || STATE.email || '').trim().toLowerCase();
+          // v12.1.50 Role-scoped calm header: 💵 Cash only for counselors / cash custodians / accounts;
+          // 🎬 only for marketing / content / social-media roles; 📝 Forms ▾ only for daily form-submitting roles (never CMD / Sub-Admin).
+          const roleTxt12150 = (String((viewer && viewer.role) || '') + ' ' + ((viewer && Array.isArray(viewer.rolesArray)) ? viewer.rolesArray.join(' ') : '')).toLowerCase();
+          const isTopAdmin12150 = Boolean(viewer && (viewer.isEffectiveCmd || viewer.isCmd || viewer.isSubAdmin));
+          const isMarketing12150 = Boolean(viewer && (viewer.isAfrozOrDm || /(marketing|content|social|media|seo|video\s*editor|graphic)/.test(roleTxt12150)));
+          const isHrRole12150 = Boolean(viewer && (viewer.isHr || /\bhr\b/.test(roleTxt12150)));
+          const isFranchiseRole12150 = Boolean(viewer && (viewer.isFranchiseTeam || viewer.isFranchiseTeamMember));
+          const showCashPill12150 = Boolean(viewer && !viewer.isPartner && !isTopAdmin12150 && !isHrRole12150 && !isFranchiseRole12150 && !isMarketing12150 &&
+            (viewer.isAccounts || viewer.hisabCustodian || /(counsel|branch|center\s*head|centre\s*head|manager|custodian|front\s*desk|telecaller)/.test(roleTxt12150)));
+          const showMediaBtn12150 = Boolean(isMarketing12150 && !isTopAdmin12150);
+          const showFormsBtn12150 = Boolean(viewer && !isTopAdmin12150 && !isMarketing12150 && (viewer.isAdmissionFormsEligibleV1053 || viewer.isAccounts || viewer.isAudit || viewer.isDueTeam || /(counsel|branch|center\s*head|centre\s*head|manager|front\s*desk|telecaller|operation)/.test(roleTxt12150)));
           const showRakeshVidBtn = Boolean(
             curEmR === 'rklodi95@gmail.com' ||
             curEmR === 'hr@samyakinfotech.com' ||
@@ -1241,12 +1255,12 @@
             <span id="smyk12130PayOnlineWrap" data-v12130-pay-online="1" style="display:${rzpCfg.razorpay_pay_enabled !== false ? 'inline-flex' : 'none'};align-items:center;gap:4px;background:linear-gradient(135deg,#0f766e,#0d9488);border-radius:999px;padding:3px 10px;color:#fff;font-size:11.5px;font-weight:800;white-space:nowrap;">
               <a id="smyk12130PayOnlineBtn" href="${esc(rzpCfg.razorpay_pay_url || 'https://rzp.io/l/Samyak')}" target="_blank" rel="noopener noreferrer" onclick="if(window.openPayCheckoutV12137){event.preventDefault();window.openPayCheckoutV12137(event);}" style="color:#fff;text-decoration:none;display:inline-flex;align-items:center;gap:4px;" title="Samyak IT Solutions Pvt Ltd — Pay via Razorpay (or Other Mode)"><span>💳</span><span class="smyk12130-pay-lbl">${esc((rzpCfg.razorpay_pay_label && rzpCfg.razorpay_pay_label !== 'Pay Online') ? rzpCfg.razorpay_pay_label : 'Pay')}</span></a>
             </span>
-            ${!viewer.isPartner ? `<button type="button" id="smyk12132TopCashPill" data-v12132-top-cash-pill="1" data-cash-rs="${window.__SMYK_CASH_SSOT_V12132 ? Math.round(Number(window.__SMYK_CASH_SSOT_V12132.topPillCashInHandRs || 0)) : ''}" data-cash-epoch="${window.__SMYK_CASH_SSOT_V12132 ? String(window.__SMYK_CASH_SSOT_V12132.cashLedgerEpoch || 1) : ''}" class="smyk910-hdr-util-pill" style="display:inline-flex;align-items:center;gap:4px;background:linear-gradient(135deg,#065f46,#059669);color:#fff;border:none;border-radius:999px;padding:4px 9px;font-size:11.5px;font-weight:900;cursor:pointer;white-space:nowrap;" onclick="if(window.openOperationalFormV751)window.openOperationalFormV751('CASH_SETTLEMENT');" title="Live Branch Cash-in-Hand (Canonical ₹0-Drift SSOT)"><span>💵</span><span class="smyk12132-cash-amt">${window.__SMYK_CASH_SSOT_V12132 ? ('₹' + Math.round(Number(window.__SMYK_CASH_SSOT_V12132.topPillCashInHandRs || 0)).toLocaleString('en-IN')) : '₹...'}</span></button>` : ''}
-            ${showRakeshVidBtn ? `<button type="button" id="smyk12127RakeshVideoGuideBtn" class="smyk910-hdr-util-pill ${(!viewer || (!viewer.isEffectiveCmd && !viewer.isCmd)) ? '' : 'smyk12124-hdr-icon-btn'}" style="background:linear-gradient(135deg,#059669,#0f766e);color:#fff;border:none;font-weight:800;border-radius:999px;cursor:pointer;" onclick="window.launchRakeshPulseVideoGuideV12127(event)" title="Samyak Pulse HRMS &amp; Staff Attendance — 6-Chapter Hinglish Video Guide (Click-Only Audio)" aria-label="HR &amp; Pulse Video Guide"><span>🎬</span>${(!viewer || (!viewer.isEffectiveCmd && !viewer.isCmd)) ? '<span>HR &amp; Pulse Video Guide</span>' : ''}</button>` : ''}
-            <button type="button" id="smyk1218TopFormsPinBtn" data-tab="FORMS" data-tab-id="FORMS" class="smyk910-hdr-util-pill smyk12124-hdr-forms-btn ${isFormsActR ? 'active' : ''}" onclick="window.toggleTopFormsDropdownV12124d(event)" title="All Operational Forms"><span>📝</span><span>Forms ▾</span></button>
+            ${showCashPill12150 ? `<button type="button" id="smyk12132TopCashPill" data-v12132-top-cash-pill="1" data-cash-rs="${window.__SMYK_CASH_SSOT_V12132 ? Math.round(Number(window.__SMYK_CASH_SSOT_V12132.topPillCashInHandRs || 0)) : ''}" data-cash-epoch="${window.__SMYK_CASH_SSOT_V12132 ? String(window.__SMYK_CASH_SSOT_V12132.cashLedgerEpoch || 1) : ''}" class="smyk910-hdr-util-pill" style="display:inline-flex;align-items:center;gap:4px;background:linear-gradient(135deg,#065f46,#059669);color:#fff;border:none;border-radius:999px;padding:4px 9px;font-size:11.5px;font-weight:900;cursor:pointer;white-space:nowrap;" onclick="if(window.openOperationalFormV751)window.openOperationalFormV751('CASH_SETTLEMENT');" title="Live Branch Cash-in-Hand (Canonical ₹0-Drift SSOT)"><span>💵</span><span class="smyk12132-cash-amt">${window.__SMYK_CASH_SSOT_V12132 ? ('₹' + Math.round(Number(window.__SMYK_CASH_SSOT_V12132.topPillCashInHandRs || 0)).toLocaleString('en-IN')) : '₹...'}</span></button>` : ''}
+            ${showMediaBtn12150 ? `<button type="button" id="smyk12150MediaStudioBtn" data-v12150-media-btn="1" class="smyk910-hdr-util-pill smyk12124-hdr-icon-btn" onclick="window.navV700('DM')" title="Media &amp; Content Studio" aria-label="Media and Content Studio"><span>🎬</span></button>` : ''}
+            ${showFormsBtn12150 ? `<button type="button" id="smyk1218TopFormsPinBtn" data-tab="FORMS" data-tab-id="FORMS" class="smyk910-hdr-util-pill smyk12124-hdr-forms-btn ${isFormsActR ? 'active' : ''}" onclick="window.toggleTopFormsDropdownV12124d(event)" title="All Operational Forms"><span>📝</span><span>Forms ▾</span></button>` : ''}
             <button type="button" id="smyk760SpotlightBtn" class="smyk890-util-icon-btn smyk910-hdr-util-pill smyk12124-hdr-icon-btn" onclick="window.openSpotlightV760()" title="Search Portal (Ctrl+K / ⌘K)" aria-label="Search Portal"><span>🔍</span></button>
             <button type="button" id="smyk910HdrActionsPill" class="smyk910-hdr-util-pill actions-pill smyk12124-hdr-compact-pill" onclick="window.navV700('TASKS')" title="My Action Queue — Personal Tasks &amp; Priority Items" aria-label="My Action Queue">
-              <span>✓</span>${actCntR > 0 ? `<span class="smyk12124-cnt-badge">${actCntR}</span>` : ''}
+              <span>✓</span><span class="smyk12124-cnt-badge" data-smyk-tasks-badge="1" style="${Number(window.__smykTasksBadgeV12144b || 0) > 0 ? '' : 'display:none'}">${Number(window.__smykTasksBadgeV12144b || 0) > 99 ? '99+' : Number(window.__smykTasksBadgeV12144b || 0)}</span>
             </button>
             <button type="button" id="smyk12124StreakHdrBtn" class="smyk910-hdr-util-pill smyk12124-hdr-compact-pill" onclick="window.navV700('TASKS')" title="Active Daily Streak: ${streakR} Days · Click for Today's Momentum" aria-label="Daily Streak ${streakR}">
               <span>🔥</span><span class="smyk12124-streak-num">${streakR}</span>
@@ -3190,7 +3204,9 @@ function renderMineActionBannerV733() {
       { id: 'FEES', label: viewer.isPartner ? 'Fees & Receipts' : 'Courses & Fees', icon: '📚', cnt: '177' },
       { id: 'COURSE_BUILDER', label: 'Course Builder', icon: '🧩', cnt: '' },
       { id: 'ALUMNI', label: 'Alumni & Jobs', icon: '🚀', cnt: '' },
-      { id: 'BRANCH_DM', label: 'DM', icon: 'G', cnt: '' }
+      { id: 'BRANCH_DM', label: 'DM', icon: 'G', cnt: '' },
+      // v12.1.50 Pages-Not-Popups: Student Pulse · Desk Team Scores · My Coach · Legacy Forms & Cert Intake (role-scoped by the server)
+      ...((window.SamyakPagesV12150 && window.SamyakPagesV12150.tabsFor('STUDENTS')) || [])
     ];
 
     const stuTabsPrepared = subTabs.map(st => Object.assign({}, st, {
@@ -3218,6 +3234,10 @@ function renderMineActionBannerV733() {
     stage.innerHTML = trayHtml;
     const body = stage.querySelector('#smyk700StudentBody') || document.getElementById('smyk700StudentBody');
     if (body) body.removeAttribute('data-v1137-loading');
+    if (body && window.SamyakPagesV12150 && window.SamyakPagesV12150.has('STUDENTS', sub)) {
+      await window.SamyakPagesV12150.render('STUDENTS', sub, body);
+      return;
+    }
 
     // v12.1.27: Separate Student Attendance & Batches (ATTENDANCE_QA) from Academic QA Studio (ACADEMIC_QA)
     if (sub === 'ATTENDANCE' || sub === 'BATCHES') sub = 'ATTENDANCE_QA';
@@ -5406,7 +5426,7 @@ async function renderDmStage(container, forceBranchKitOnly) {
           ['PVT_LTD_TALLY_HOMEWORK', '🏛️ Pvt Ltd Tally & Homework', '12 Gates'],
           ['STATUTORY_PREREQS_KYB', '📋 Prerequisites & KYB Vault', '24'],
           ['CA_AUDIT_EXPORTS', '📊 CA Audit & Exports', 'XML/CSV']
-        ].map(([id, lbl, cnt]) => ({ id, label: lbl, cnt, icon: '' })),
+        ].map(([id, lbl, cnt]) => ({ id, label: lbl, cnt, icon: '' })).concat((window.SamyakPagesV12150 && window.SamyakPagesV12150.tabsFor('ACCOUNTS')) || []),
         activeId: sub,
         priorityIds: (viewer && viewer.isAudit && !viewer.isAccounts)
           ? ['PAYMENT_TAMPER_AUDIT', 'DEPT_ISSUES_INBOX', 'SELF_HEAL_COCKPIT', 'FACULTY_DOCS_STAGING', 'LATE_RECEIPT_VERIFY', 'BRANCH_RISK_SCORECARD']
@@ -9294,7 +9314,7 @@ async function renderInfraStage(stage) {
         <div class="card700" style="border-top:4px solid #059669;">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
             <div>
-              <h2 style="margin:0;font-size:19px;font-weight:900;">🔐 System Security, Zero-Trust DR &amp; Comms (v11.3.8)</h2>
+              <h2 style="margin:0;font-size:19px;font-weight:900;">🔐 System Security, Zero-Trust DR &amp; Comms</h2>
               <div style="font-size:12.5px;color:var(--text-secondary,#475569);">Cloudflare Origin Lock, Break-Glass CMD Auth, Off-Google AES-256 DR Backups &amp; Nightly Automations</div>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -9365,7 +9385,7 @@ async function renderInfraStage(stage) {
       <div class="card700" style="margin-bottom:14px;border-top:4px solid #6d5dfb;">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
           <div>
-            <h2 style="margin:0;font-size:18px;font-weight:900;">🛡️ Rules, Automations &amp; Policy Control Center (v10.9.8)</h2>
+            <h2 style="margin:0;font-size:18px;font-weight:900;">🛡️ Rules, Automations &amp; Policy Control Center</h2>
             <div style="font-size:12.5px;color:var(--text-secondary,#475569);">Manage live thresholds, temporary relaxations, CMD Security Locks, and full audit history.</div>
           </div>
           <button type="button" class="btn700 btn700-violet" onclick="if(window.openRulesControlCenterV1098)window.openRulesControlCenterV1098()">🛡️ Open Rules &amp; Automations Editor →</button>
@@ -9559,7 +9579,7 @@ async function renderInfraStage(stage) {
       if (t === 'LEADS') return await renderLeadsStage(targetEl);
       if (t === 'PARTNERS') {
         targetEl.innerHTML = '<div id="smyk12128PartnersStageHost" style="width:100%;max-width:100%;box-sizing:border-box;margin:0;padding:0;">Loading 🤝 Partners Hub...</div>';
-        return window.loadV12128HubModule().then(() => window.renderPartnersVerticalV12128 && window.renderPartnersVerticalV12128(targetEl.querySelector('#smyk12128PartnersStageHost') || 'smyk12128PartnersStageHost'));
+        return window.loadV12128HubModule().then(() => window.renderPartnersVerticalV12128 && window.renderPartnersVerticalV12128(targetEl.querySelector('#smyk12128PartnersStageHost') || 'smyk12128PartnersStageHost', (STATE.subTab && STATE.subTab.PARTNERS && window.SamyakPagesV12150 && window.SamyakPagesV12150.has('PARTNERS', STATE.subTab.PARTNERS)) ? { subTab: STATE.subTab.PARTNERS } : undefined));
       }
       if (t === 'SHEET_SUNSET') {
         if (typeof window.openAutomationSheetSunsetV12130 === 'function') window.openAutomationSheetSunsetV12130();
@@ -9568,6 +9588,17 @@ async function renderInfraStage(stage) {
       if (t === 'FRANCHISE') return await window.renderFranchiseStageV780(targetEl);
       if (t === 'ACCOUNTS') {
         await renderAccountsStage(targetEl);
+        // v12.1.50: Hub Expenses Matrix renders as a native Accounts page under the single sub-tab bar.
+        if (STATE.subTab && window.SamyakPagesV12150 && window.SamyakPagesV12150.has('ACCOUNTS', STATE.subTab.ACCOUNTS)) {
+          const tray12150 = targetEl.querySelector('.smyk700-subtab-tray');
+          if (tray12150) {
+            while (tray12150.nextSibling) tray12150.parentNode.removeChild(tray12150.nextSibling);
+            const host12150 = document.createElement('div');
+            tray12150.parentNode.appendChild(host12150);
+            await window.SamyakPagesV12150.render('ACCOUNTS', STATE.subTab.ACCOUNTS, host12150);
+          }
+          return;
+        }
         if (STATE.subTab && STATE.subTab.ACCOUNTS === 'RECURRING_EXPENSES') {
           window.loadV12128HubModule().then(() => window.renderRecurringExpensesV12128 && window.renderRecurringExpensesV12128('smyk12128RecurringExpHost'));
         }
@@ -13895,6 +13926,37 @@ async function renderInfraStage(stage) {
     const sub = STATE.subTab.FRANCHISE || STATE.franchiseSubTab || defaultFranSub;
     const certQ = STATE.franCertLookupQ780 || '';
     const canAccessFranSuite = Boolean(isBootPrivileged12130 || viewer.isEffectiveCmd || viewer.isCmd || viewer.isSubAdmin || viewer.isFranchiseTeam || viewer.isPartner || viewer.isAccounts || viewer.isAudit);
+    // v12.1.50 (Gate 168): ONE pixel-stable Franchise sub-tab bar on every Franchise sub-tab. Same tabs, same short labels,
+    // same order, no live counts (counts changed widths and made tabs jump); the rest sit under More ▾.
+    const FRAN_LABELS_V12150 = { FRANCHISE_LEADS_CRM: 'Franchise Leads CRM', ONBOARDING_EXCEL_30: 'Onboarding', FEE_INSTALLMENTS_10: 'Franchise Fee & Installments', ROYALTY_STATUS_95: 'Royalty Status', SALES_TEAM_PERF: 'Sales Performance' };
+    const franTrayV12150 = (tabsArr) => window.renderRoleSmartSubtabTrayV835({
+      trayKey: 'FRANCHISE',
+      tabs: tabsArr.map(([id, lbl]) => ({ id, label: FRAN_LABELS_V12150[id] || lbl, cnt: '', icon: '' })),
+      activeId: sub,
+      priorityIds: canSeeB2bLeads ? ['FRANCHISE_LEADS_CRM', 'ONBOARDING_EXCEL_30', 'FEE_INSTALLMENTS_10', 'ROYALTY_STATUS_95', 'SALES_TEAM_PERF'] : ['PARTNER_360', 'ROYALTY_STATUS_95', 'PARTNER_INVENTORY_POD', 'PARTNER_CONNECT_CERTS'],
+      maxVisible: canSeeB2bLeads ? 5 : 4,
+      onSelectExprFn: (id) => `STATE.subTab.FRANCHISE='${id}';STATE.franchiseSubTab='${id}';renderActiveStage({forceFresh:true})`,
+      onSelectRuntimeFn: (id) => { STATE.subTab.FRANCHISE = id; STATE.franchiseSubTab = id; renderActiveStage({ forceFresh: true }); }
+    });
+    const viewerEmLowFast12150 = String(viewer.email || '').trim().toLowerCase();
+    const canSeeOnbFast12150 = Boolean(!viewer.isPartner && viewerEmLowFast12150 !== 'rklodi95@gmail.com' && (viewer.isEffectiveCmd || viewer.isCmd || viewer.isSubAdmin || viewer.isFranchiseTeam));
+    const fastFranTabsV12150 = [
+      ['FRANCHISE_LEADS_CRM', 'Franchise Leads CRM'],
+      ...(canSeeOnbFast12150 ? [['ONBOARDING_EXCEL_30', 'Onboarding']] : []),
+      ['FEE_INSTALLMENTS_10', 'Franchise Fee & Installments'],
+      ['PARTNER_360', '🏢 All Branches & Status'],
+      ['ROYALTY_STATUS_95', 'Royalty Status'],
+      ['PARTNER_INVENTORY_POD', '📦 Partner Inventory & POD'],
+      ['SHOWS_INAUGURATIONS', '🎪 Shows & Inaugurations'],
+      ['COLLATERAL_DOCS_VIDEOS', '📚 Booklet, Videos & Checklists'],
+      ['SALES_TEAM_PERF', 'Sales Performance'],
+      ['PARTNER_AI_CALLER', '🤖 Old-Lead AI Caller'],
+      ['FASTTRACK_SPLIT_ADM', '⚡ Fast-Track & 2-Student Split'],
+      ['PARTNER_CONNECT_CERTS', '🎫 Partner Connect & Cert Gate'],
+      ['ROYALTY_AUTO', '💳 Auto-Royalty Calc (11%/15%)'],
+      ['MOM_MEETINGS', '📝 Partner Meetings & MoMs'],
+      ['COUNSELOR_ONB_FAQS', '🎓 Counselor Training & 34 FAQs']
+    ];
     if (!canAccessFranSuite) {
       if (!STATE.bootstrap && storedAuthEm12130) {
         stage.innerHTML = `<div class="card700">Loading 🏢 Franchise Workspace...</div>`;
@@ -13907,18 +13969,7 @@ async function renderInfraStage(stage) {
     if (sub === 'FRANCHISE_LEADS_CRM' && canSeeB2bLeads) {
       stage.innerHTML = `
         ${renderAdminBranchScopeBarV733()}
-        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:10px;">
-          <div style="display:flex;gap:6px;flex-wrap:wrap;" data-v12130-franchise-subtabs="1">
-            <button type="button" class="smyk700-subtab-btn active" onclick="STATE.subTab.FRANCHISE='FRANCHISE_LEADS_CRM';STATE.franchiseSubTab='FRANCHISE_LEADS_CRM';renderActiveStage()">🎯 Franchise Leads CRM</button>
-            <button type="button" class="smyk700-subtab-btn" onclick="STATE.subTab.FRANCHISE='ONBOARDING_EXCEL_30';STATE.franchiseSubTab='ONBOARDING_EXCEL_30';renderActiveStage()">📊 Onboarding 30-Col</button>
-            <button type="button" class="smyk700-subtab-btn" onclick="STATE.subTab.FRANCHISE='FEE_INSTALLMENTS_10';STATE.franchiseSubTab='FEE_INSTALLMENTS_10';renderActiveStage()">💰 Franchise Fee &amp; Installments</button>
-            <button type="button" class="smyk700-subtab-btn" onclick="STATE.subTab.FRANCHISE='SHOWS_INAUGURATIONS';STATE.franchiseSubTab='SHOWS_INAUGURATIONS';renderActiveStage()">🎪 Shows &amp; Inaugurations</button>
-            <button type="button" class="smyk700-subtab-btn" onclick="STATE.subTab.FRANCHISE='SALES_TEAM_PERF';STATE.franchiseSubTab='SALES_TEAM_PERF';renderActiveStage()">🏆 Sales Team Performance</button>
-            <button type="button" class="smyk700-subtab-btn" onclick="STATE.subTab.FRANCHISE='PARTNER_INVENTORY_POD';STATE.franchiseSubTab='PARTNER_INVENTORY_POD';renderActiveStage()">📦 Partner Inventory &amp; 61 Courier POD</button>
-            <button type="button" class="smyk700-subtab-btn" onclick="STATE.subTab.FRANCHISE='ROYALTY_STATUS_95';STATE.franchiseSubTab='ROYALTY_STATUS_95';renderActiveStage()">💳 Royalty Status</button>
-            <button type="button" class="smyk700-subtab-btn" onclick="window.navV700('PARTNERS')">🤝 Open Partners Vertical →</button>
-          </div>
-        </div>
+        <div data-v12130-franchise-subtabs="1">${franTrayV12150(fastFranTabsV12150)}</div>
         <div id="smyk854FranStageHost"></div>
       `;
       const franHostEl = stage.querySelector('#smyk854FranStageHost');
@@ -13992,15 +14043,7 @@ async function renderInfraStage(stage) {
       ? ['FRANCHISE_LEADS_CRM', 'PARTNER_360', 'ONBOARDING_EXCEL_30', 'ROYALTY_STATUS_95']
       : ['PARTNER_360', 'ROYALTY_STATUS_95', 'PARTNER_INVENTORY_POD', 'PARTNER_CONNECT_CERTS'];
     if ((sub === 'FRANCHISE_LEADS_CRM' && canSeeB2bLeads) || v930DelegatedTabs.has(sub)) {
-      const trayHtml = window.renderRoleSmartSubtabTrayV835({
-        trayKey: 'FRANCHISE',
-        tabs: tabs.map(([id, lbl, cnt]) => ({ id, label: lbl, cnt, icon: '' })),
-        activeId: sub,
-        priorityIds: franPriorityIdsV1211,
-        maxVisible: 4,
-        onSelectExprFn: (id) => `STATE.subTab.FRANCHISE='${id}';STATE.franchiseSubTab='${id}';renderActiveStage({forceFresh:true})`,
-        onSelectRuntimeFn: (id) => { STATE.subTab.FRANCHISE = id; STATE.franchiseSubTab = id; renderActiveStage({ forceFresh: true }); }
-      });
+      const trayHtml = franTrayV12150(tabs);
       const scopedHostId = `smyk854FranStageHost_${sub}`;
       stage.innerHTML = `${renderAdminBranchScopeBarV733()}${trayHtml}<div id="${scopedHostId}" data-v1211-fran-sub="${esc(sub)}"></div>`;
       if (sub === 'FRANCHISE_LEADS_CRM') {
@@ -14019,15 +14062,7 @@ async function renderInfraStage(stage) {
 
     stage.innerHTML = `
       ${renderAdminBranchScopeBarV733()}
-      ${window.renderRoleSmartSubtabTrayV835({
-        trayKey: 'FRANCHISE',
-        tabs: tabs.map(([id, lbl, cnt]) => ({ id, label: lbl, cnt, icon: '' })),
-        activeId: sub,
-        priorityIds: franPriorityIdsV1211,
-        maxVisible: 4,
-        onSelectExprFn: (id) => `STATE.subTab.FRANCHISE='${id}';STATE.franchiseSubTab='${id}';renderActiveStage({forceFresh:true})`,
-        onSelectRuntimeFn: (id) => { STATE.subTab.FRANCHISE = id; STATE.franchiseSubTab = id; renderActiveStage({ forceFresh: true }); }
-      })}
+      ${franTrayV12150(tabs)}
 
       <div class="bento700-grid">
         <div class="bento700-card" style="border-top-color:#059669;" onclick="STATE.subTab.FRANCHISE='PARTNER_360';renderActiveStage()">
@@ -18288,7 +18323,7 @@ async function renderInfraStage(stage) {
     window.__smykV12128HubLoadPromise = new Promise(function (resolve) {
       var meta12128 = document.querySelector('meta[name="samyak-lazy-module"][data-module="v12128-hub"]');
       var s = document.createElement('script');
-      s.src = (meta12128 && meta12128.getAttribute('content')) || '/portal-cdn/v260/samyak-v12128-partners-expenses-sitemap.js?v=12138';
+      s.src = (meta12128 && meta12128.getAttribute('content')) || '/portal-cdn/v260/samyak-v12128-partners-expenses-sitemap.js?v=12140&t=12150';
       s.onload = function () { resolve(); };
       s.onerror = function () { resolve(); };
       document.head.appendChild(s);

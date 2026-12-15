@@ -111,8 +111,11 @@ function makePool(handlers) {
     rend({ id: 'X', what: 'Verify UTR', why: 'Payment not yet matched', howSteps: ['Open the record'], sourceLabel: 'Fee ledger' }),
     '160.1f server never emits an empty Source / WHAT / WHY / HOW task card (v12.1.44b 4-part rule)');
   const v890c = read('public/portal-cdn/v260/samyak-v890-complete-ux-actions-analytics-videos.js');
-  ok(/\.filter\(isRenderableActionItemV12144\)\.map\(renderSingleActionCardV890\)/.test(v890c) && /if \(!isRenderableActionItemV12144\(it\)\) return '';/.test(v890c),
-    '160.1g client filters blank Guided Orange cards on #/tasks/by_me');
+  // v12.1.50 (Gate 168): the legacy My-Actions stage is retired — #/tasks/* now always mounts the Unified Tasks hub.
+  // The card guard stays for any remaining card render; the legacy list itself no longer renders.
+  ok(/if \(!isRenderableActionItemV12144\(it\)\) return '';/.test(v890c) &&
+    (/\.filter\(isRenderableActionItemV12144\)\.map\(renderSingleActionCardV890\)/.test(v890c) || /renderTasksHubV12144b/.test(v890c.slice(v890c.indexOf('async function renderMyActionsStageV890')))),
+    '160.1g no blank Guided Orange cards on #/tasks/by_me (card guard kept; legacy list retired to the Tasks hub in v12.1.50)');
   const m001 = read('migrations/v12144/001_track1_probe_hidden_paid_students.sql');
   const m002 = read('migrations/v12144/002_track1_restore_hidden_paid_DRYRUN.sql');
   ok(/BEGIN TRANSACTION READ ONLY;/.test(m001) && !/\b(UPDATE|INSERT|DELETE)\s/i.test(m001.replace(/--.*$/gm, '')), '160.1h probe SQL is strictly read-only');
@@ -135,7 +138,8 @@ function makePool(handlers) {
   const missingFns = reg.clientEntryPoints.filter((e) => !new RegExp(`window\\.${e.fn}\\s*=`).test(read(e.file)) || (e.launcher && !read(e.launcher).includes(e.fn)));
   ok(missingFns.length === 0, `160.2d client entry points + launchers present${missingFns.length ? ' — MISSING ' + missingFns.map((x) => x.fn).join(',') : ''}`);
   const v900c = read('public/portal-cdn/v260/samyak-v900-buddy-academy-onboarding-pulse.js');
-  ok(!/CONTEXT-SENSITIVE ACTUAL-SCREEN/.test(v900c) && /if \(!window\.__smykLegacyGuideV900\)/.test(v900c), '160.2e legacy v9.0 mock-screen overlay retired (entry redirects to live Learn hub)');
+  // v12.1.50 (Gate 168): the v9.0 overlay code is deleted outright (no legacy flag left); the entry always opens the Learn hub.
+  ok(!/CONTEXT-SENSITIVE ACTUAL-SCREEN/.test(v900c) && (/if \(!window\.__smykLegacyGuideV900\)/.test(v900c) || (!/renderVideoStudioDomV900/.test(v900c) && /openContextVoiceVideoGuideV900 = async function[\s\S]{0,400}openUnifiedEnergyLearnAiHubV900\(\)/.test(v900c))), '160.2e legacy v9.0 mock-screen overlay retired (entry redirects to live Learn hub)');
   ok(!/ACT-CORR-2612-101/.test(read('server/samyak_v890_complete_parallel_addons_ux_engine.js')), '160.2f fake ACT-CORR-2612-101 task removed');
 
   // =====================================================================
@@ -259,7 +263,9 @@ function makePool(handlers) {
     const old = new Date(ist('2026-12-01T11:00:00')).toISOString();
     const ROWS = [
       { issue_id: 'I1', created_at: old, department: 'ACCOUNTS', status: 'PENDING_DEPT_APPROVAL', amount_rs: 3000, payload_json: { constraintCode: 'OLD_SCREENSHOT' } },
-      { issue_id: 'I2', created_at: old, department: 'ACCOUNTS', status: 'PENDING_DEPT_APPROVAL', amount_rs: 9000, payload_json: { constraintCode: 'OLD_SCREENSHOT' } },
+      { issue_id: 'I2', created_at: old, department: 'ACCOUNTS', status: 'PENDING_DEPT_APPROVAL', amount_rs: 1500, payload_json: { constraintCode: 'MANUAL_REVIEW' } },
+      // v12.1.50 (Gate 168): Tier 2 above ₹2,000 is not batch-approvable
+      { issue_id: 'I5', created_at: old, department: 'ACCOUNTS', status: 'PENDING_DEPT_APPROVAL', amount_rs: 9000, payload_json: { constraintCode: 'OLD_SCREENSHOT' } },
       { issue_id: 'I3', created_at: old, department: 'ACCOUNTS', status: 'PENDING_DEPT_APPROVAL', amount_rs: 40000, payload_json: { constraintCode: 'REFUND' } },
       { issue_id: 'I4', created_at: old, department: 'OPERATIONS', status: 'PENDING_DEPT_APPROVAL', amount_rs: 500, payload_json: { constraintCode: 'BATCH_TIMING' } }
     ];
@@ -277,14 +283,14 @@ function makePool(handlers) {
       const mq = await call('GET', '/api/v12144/approvals/queue', MONIKA);
       const all = [].concat(mq.body.tiers.tier1, mq.body.tiers.tier2, mq.body.tiers.tier3);
       ok(mq.status === 200 && all.length === 1 && all[0].id === 'I4', '160.5l Monika sees only her queue (zero cross-role leak)');
-      const b = await call('POST', '/api/v12144/approvals/batch-approve', SHANKAR, { ids: ['I1', 'I2', 'I3', 'I4'] });
+      const b = await call('POST', '/api/v12144/approvals/batch-approve', SHANKAR, { ids: ['I1', 'I2', 'I3', 'I4', 'I5'] });
       const refused = Object.fromEntries(b.body.refused.map((x) => [x.id, x.reason]));
-      ok(b.body.approved.join() === 'I2' && refused.I1 === 'TIER1_AUTO_ONLY' && refused.I3 === 'TIER3_BLOCKED' && refused.I4 === 'NOT_YOUR_QUEUE', '160.5m Approve All: Tier 2 only; Tier 1 / Tier 3 / other queues refused');
+      ok(b.body.approved.join() === 'I2' && refused.I1 === 'TIER1_AUTO_ONLY' && refused.I3 === 'TIER3_BLOCKED' && refused.I4 === 'NOT_YOUR_QUEUE' && refused.I5 === 'TIER2_OVER_BATCH_CAP_2000', '160.5m Approve All: Tier 2 ≤ ₹2,000 only; Tier 1 / Tier 3 / other queues / > ₹2,000 refused');
       const pv = await call('POST', '/api/v12144/approvals/I3/reconsider', SHANKAR, { step: 'preview' });
       ok(pv.body.step === 'preview' && pv.body.preview.before && pv.body.preview.after && updates.length === 1, '160.5n Reconsider step 1 shows Before → After and writes nothing');
       ok((await call('POST', '/api/v12144/approvals/I3/reconsider', SHANKAR, { step: 'confirm', reason: '' })).status === 400, '160.5o Reconsider step 2 requires a reason');
       const dg = await call('GET', '/api/v12144/approvals/digest', SHANKAR);
-      ok(dg.body.digest.queue === 'SHANKAR' && dg.body.digest.total === 3 && dg.body.digest.tier3Blocked === 1, '160.5p 11:00 digest is role-scoped');
+      ok(dg.body.digest.queue === 'SHANKAR' && dg.body.digest.total === 4 && dg.body.digest.tier3Blocked === 1, '160.5p 11:00 digest is role-scoped (I1, I2, I3 + v12.1.50 I5)');
       ok((await call('POST', '/api/v12144/approvals/settings', SUBADMIN, { runnerMode: 'LIVE' })).status === 403 &&
         (await call('POST', '/api/v12144/approvals/settings', CMD, { runnerMode: 'DRY_RUN' })).body.runnerMode === 'DRY_RUN', '160.5q only CMD can toggle DRY_RUN / LIVE');
     });

@@ -173,6 +173,7 @@ function slaCountdownV12144(createdMs, nowMs, hours = AUTO_APPROVE_WORKING_HOURS
 // ============================================================================
 const TIER_POLICY_V12144 = {
   tier1MaxRs: 5000,
+  tier2BatchMaxRs: 2000, // v12.1.50 (Gate 168): Tier 2 "Approve All" covers items ≤ ₹2,000 only; larger Tier 2 items are approved one by one
   tier3MinRs: 25000,
   tier1Constraints: new Set(['OLD_SCREENSHOT', 'SCREENSHOT_WINDOW', 'MISSING_PHYSICAL_RECEIPT', 'PROFILE_CORRECTION', 'DUE_DATE_EXTENSION', 'BATCH_TIMING']),
   tier3Constraints: new Set(['REFUND', 'SALARY_CHANGE', 'CASH_MISMATCH', 'DUPLICATE_RECEIPT', 'FEE_REDUCTION_AFTER_RECEIPT', 'SCHOLARSHIP_OVER_40_PCT', 'CERTIFICATE_WITH_DUE'])
@@ -877,6 +878,7 @@ function mountV12144MegaReleaseRoutes(app, deps) {
         if (!queues.includes(it.queue)) { out.refused.push({ id: it.id, reason: 'NOT_YOUR_QUEUE' }); continue; }
         if (it.status !== 'PENDING_DEPT_APPROVAL') { out.refused.push({ id: it.id, reason: 'NOT_PENDING' }); continue; }
         if (it.tier !== 2) { out.refused.push({ id: it.id, reason: it.tier === 3 ? 'TIER3_BLOCKED' : 'TIER1_AUTO_ONLY' }); continue; }
+        if (num(it.amountRs) > TIER_POLICY_V12144.tier2BatchMaxRs) { out.refused.push({ id: it.id, reason: 'TIER2_OVER_BATCH_CAP_2000' }); continue; }
         await client.query(
           `UPDATE mumbai_dept_issues_v770 SET status = 'APPROVED_V12144_BATCH',
               payload_json = COALESCE(payload_json,'{}'::jsonb) || jsonb_build_object('v12144ApprovedBy', $2::text, 'v12144ApprovedAt', $3::text)

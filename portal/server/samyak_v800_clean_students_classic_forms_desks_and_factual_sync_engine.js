@@ -45,9 +45,35 @@ function isProbeRecordV800(nameOrTitle, eid, mob) {
   return false;
 }
 
+// v12.1.50 (Gate 168): "% Course" is a 0%–100% field. Google Sheets turned some cells into dates / times
+// ("12/29/1899", "1900-01-01", "10:38:50"); those are blanked, bare numbers become "N%", out-of-range values are blanked.
+// Status words already used by the desks (OVER, CERTIFIED, NoClass, NotAttending, Drop) are kept as they are.
+function sanitizePctCourseV12150(rawVal) {
+  const s = cleanStr(rawVal);
+  if (!s) return '';
+  if (/\b(18|19)\d\d\b/.test(s) && /[\/\-]/.test(s)) return '';
+  if (/^\d{1,2}:\d{2}(:\d{2})?$/.test(s)) return '';
+  const m = s.match(/^(\d{1,3})(?:\.\d+)?\s*%?$/);
+  if (m) { const n = parseInt(m[1], 10); return (n >= 0 && n <= 100) ? `${n}%` : ''; }
+  if (/\d/.test(s)) return '';
+  return s;
+}
+// Valid input = blank, "N%" with 0 ≤ N ≤ 100, or an existing desk status word (no digits). Dates / times / >100 are refused.
+function isValidPctCourseInputV12150(rawVal) {
+  const s = cleanStr(rawVal);
+  return !s || sanitizePctCourseV12150(s) === s;
+}
+
 const seedDeptsV800 = (() => {
   try {
-    return JSON.parse(fs.readFileSync(path.join(__dirname, 'seed_student_depts_due_audit_v800.json'), 'utf8'));
+    const seed = JSON.parse(fs.readFileSync(path.join(__dirname, 'seed_student_depts_due_audit_v800.json'), 'utf8'));
+    const byId = seed && seed.byEnrolmentId;
+    if (byId && typeof byId === 'object') {
+      Object.values(byId).forEach((rec) => {
+        if (rec && rec.counselor && rec.counselor.pctCourse !== undefined) rec.counselor.pctCourse = sanitizePctCourseV12150(rec.counselor.pctCourse);
+      });
+    }
+    return seed;
   } catch (_e) {
     return { recordsById: {}, recentLogs: [] };
   }
@@ -125,7 +151,7 @@ const STATE_V800 = {
 // Official Dropdown Catalogs for Counselor, Due, Audit, Feedback & Payment Modes
 const DEPT_DROPDOWNS_V800 = {
   counselorConf: ['Soon Pay', 'Promised', 'Paid', 'Doubtful', 'Not Reachable', 'Escalated', 'LeftCourse', 'Cancelled', 'SoonPay', 'PAID', 'Date Given', 'Hold', 'Duplicate', 'Wrong No'],
-  pctCourse: ['10%', '20%', '30%', '40%', '50%', '60%', '70%', '80%', '90%', '100%', '0%', '25%', '75%', 'OVER', 'CERTIFIED'],
+  pctCourse: ['0%', '10%', '20%', '25%', '30%', '40%', '50%', '60%', '70%', '75%', '80%', '90%', '100%'],
   bookGiven: ['Yes', 'No', 'E-Book Given', 'Books NA', 'NA'],
   fbStatus: ['Good', 'Average', 'Bad', 'Excellent', 'Apology / Escalated', 'Pending'],
   dueExpertConf: ['Soon Pay', 'Promised', 'Paid', 'Doubtful', 'Not Reachable', 'Escalated', 'LeftCourse', 'Cancelled', 'SoonPay', 'PAID', 'Date Given', 'Promise Broken', 'Cancel Requested', 'Cancelled Verified', 'Switch Off', 'Wrong No'],
@@ -167,7 +193,7 @@ function normalizeStudentConfirmationForAdmissionsSheetV920(rawVal) {
 }
 
 function normalizePctCourseForAdmissionsSheetV920(rawVal) {
-  const s = cleanStr(rawVal).toUpperCase();
+  const s = sanitizePctCourseV12150(rawVal).toUpperCase();
   if (!s) return '';
   if (s === 'OVER' || s === 'CERTIFIED' || s === '100%' || s === '100') return '100%';
   const m = s.match(/(\d+)/);
@@ -3216,6 +3242,9 @@ function mountV800Routes(app, deps) {
     // Enforce Hard Zero-Due Gate before marking Course Over (`OVER` or `COURSE_OVER`)
     const reqStage = cleanStr(updates.journeyStage || '').toUpperCase();
     const reqPct = cleanStr(updates.pctCourse || '').toUpperCase();
+    if (updates.pctCourse !== undefined && !isValidPctCourseInputV12150(updates.pctCourse)) {
+      return res.status(400).json({ ok: false, code: 'PCT_COURSE_RANGE_V12150', error: '% Course must be between 0% and 100%.' });
+    }
     if ((reqStage === 'COURSE_OVER' || reqPct === 'OVER' || reqPct === '100%') && Number(stu.balanceDueRs || 0) > 0) {
       return res.status(400).json({
         ok: false,
@@ -3437,6 +3466,10 @@ function mountV800Routes(app, deps) {
       // Per-row Zero-Due Course-Over Gate
       const reqStage = cleanStr(u.journeyStage || '').toUpperCase();
       const reqPct = cleanStr(u.pctCourse || '').toUpperCase();
+      if (u.pctCourse !== undefined && !isValidPctCourseInputV12150(u.pctCourse)) {
+        skipped.push({ enrolmentId: eid, reason: 'PCT_COURSE_RANGE_V12150: % Course must be between 0% and 100%' });
+        continue;
+      }
       if ((reqStage === 'COURSE_OVER' || reqPct === 'OVER' || reqPct === '100%') && Number(stu.balanceDueRs || 0) > 0) {
         skipped.push({
           enrolmentId: eid,
@@ -4217,6 +4250,8 @@ function mountV800Routes(app, deps) {
 }
 
 module.exports = {
+  sanitizePctCourseV12150,
+  isValidPctCourseInputV12150,
   STATE_V800,
   DEPT_DROPDOWNS_V800,
   CANONICAL_FACULTY_LIST_V800,

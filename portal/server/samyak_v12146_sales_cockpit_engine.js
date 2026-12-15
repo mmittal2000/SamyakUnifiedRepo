@@ -32,6 +32,8 @@ const path = require('path');
 const fs = require('fs');
 
 const VER_V12146 = 'v12.1.46-SALES-COCKPIT';
+// v12.1.50: legacy certificate-PDF import rows in admissions (13,835 on 16-Dec-2026; never in the active cohort).
+const LEGACY_CERT_IMPORT_SQL_V12150 = "COALESCE(a.student_name, '') ILIKE '%.pdf%' OR (a.enrollment_id ~ '^Z' AND COALESCE(a.net_payable_fee, 0) = 0 AND COALESCE(a.total_paid, 0) = 0)";
 const IST_MS = 19800000;
 const PAGE_SIZES_V12146 = [50, 100, 200];
 const DEFAULT_PAGE_SIZE_V12146 = 50;
@@ -1080,6 +1082,10 @@ function mountV12146SalesCockpitRoutes(app, deps = {}) {
     }
     const pill = cleanStr(req.query.pill || 'ALL').toUpperCase();
     if (pill === 'DUES') conds.push(`COALESCE(a.balance_due, 0) > 0`);
+    // v12.1.50: legacy certificate-PDF imports (student_name = "<date>-<n>.pdf", Z* ids, ₹0 / ₹0) stay behind an explicit
+    // "Archive / Legacy Cert Imports" toggle — never on Students page 1.
+    const legacyOnly = cleanStr(req.query.legacy) === '1';
+    conds.push(legacyOnly ? `(${LEGACY_CERT_IMPORT_SQL_V12150})` : `NOT (${LEGACY_CERT_IMPORT_SQL_V12150})`);
     const q = cleanLow(req.query.q).slice(0, 80);
     if (q) {
       const d = digits(q);
@@ -1096,10 +1102,10 @@ function mountV12146SalesCockpitRoutes(app, deps = {}) {
     const r = await p.query(`/*q:students-rows*/ SELECT a.enrollment_id, a.student_name, COALESCE(NULLIF(b.branch_name,''), a.branch_code) AS branch, a.course_name, a.status,
          a.net_payable_fee, a.total_paid, GREATEST(0, COALESCE(a.balance_due, 0)) AS balance_due, a.admission_date
        FROM admissions a LEFT JOIN branches b ON b.branch_code = a.branch_code ${where}
-       ORDER BY a.enrollment_id DESC LIMIT $${rowsParams.length - 1} OFFSET $${rowsParams.length}`, rowsParams);
+       ORDER BY a.admission_date DESC NULLS LAST, a.enrollment_id DESC LIMIT $${rowsParams.length - 1} OFFSET $${rowsParams.length}`, rowsParams);
     const items = (r.rows || []).map((x) => ({ enrolmentId: x.enrollment_id, studentName: x.student_name, branch: x.branch, course: x.course_name, status: x.status,
       totalFeeRs: num(x.net_payable_fee), paidFeeRs: num(x.total_paid), balanceDueRs: num(x.balance_due), admissionDate: toIso(x.admission_date).slice(0, 10) }));
-    return res.json({ ok: true, version: VER_V12146, pill, ...pageMathV12146(pm.totalMatched, pm.page, pageSize, items.length), items, queryMs: Date.now() - t0 });
+    return res.json({ ok: true, version: VER_V12146, pill, legacyOnly, sort: 'ADMISSION_DATE_DESC', ...pageMathV12146(pm.totalMatched, pm.page, pageSize, items.length), items, queryMs: Date.now() - t0 });
   }));
 
   // ---- Background enrichment worker: active-revision leader only, single-flight, rate-limited in PG ----
@@ -1119,6 +1125,7 @@ function mountV12146SalesCockpitRoutes(app, deps = {}) {
 
 module.exports = {
   VER_V12146,
+  LEGACY_CERT_IMPORT_SQL_V12150,
   PAGE_SIZES_V12146,
   SMART_VIEWS_V12146,
   SORTS_V12146,
