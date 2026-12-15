@@ -214,6 +214,24 @@ function classifyCorrectionDeterministically(c, canonicalizeStaffFn) {
   const newVal = cleanStr(c.new_val || c.newValue);
   const reason = cleanStr(c.reason);
 
+  // v12.1.47 Partner No-Reduction Lock — a downward fee / discount / cancel-wipe on a Partner branch is never auto-approved.
+  try {
+    const lockV12147 = require('./samyak_v12147_partner_fee_lock').assessPartnerFeeLockV12147({ field, oldValue: oldVal, newValue: newVal, branch: br, category: c.category });
+    if (lockV12147.locked) {
+      return {
+        autoApprove: false,
+        ruleCode: 'PARTNER_FEE_REDUCTION_TIER3_GIRISH_CMD',
+        tier: 3,
+        stakeholderModule: 'CORRECTIONS',
+        stakeholderRole: 'Partner Support (Girish) → CMD',
+        stakeholderName: 'Girish / CMD',
+        stakeholderEmail: '',
+        whyNotAutoApproved: `${lockV12147.label}: Partner fee reduction (${lockV12147.reason}) affects royalty and is locked after submission.`,
+        plainEnglishAction: 'Girish reviews the proof and the reason; only CMD can approve a Partner fee reduction.'
+      };
+    }
+  } catch (_eV12147) { /* lock module missing → existing rules */ }
+
   // Rule AA-02: Verified IVR / Staff Lead-Added-By Credit (₹0 Fee Change!)
   if (/Lead Added By|Added By/i.test(field) || (/adding|ivr/i.test(reason) && !/fee|amount|rs|discount|loan/i.test(field + ' ' + reason) && !/^\d+(\.\d+)?$/.test(newVal))) {
     const canonStaff = typeof canonicalizeStaffFn === 'function' ? canonicalizeStaffFn(newVal, 'Head Office') : newVal;

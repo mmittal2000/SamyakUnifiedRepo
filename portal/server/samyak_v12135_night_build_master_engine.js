@@ -1642,6 +1642,7 @@ function mountSamyakV12135NightBuildRoutes(app, deps = {}) {
 module.exports = {
   ensureV12135TablesAndSeeds,
   computePartnerRoyaltyAndGstV12135,
+  GIRISH_EMAILS_V12135, // v12.1.47: Partner Support 360° / Fraud Radar identity (read-only Set)
   computeAgreementCountdownV12135,
   resolveMmPropRoleV12135,
   serializeMmPropForRoleV12135,
