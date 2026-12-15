@@ -297,6 +297,65 @@ async function sendWa10777V12143(payload, { fetchImpl, timeoutMs = 8000 } = {}) 
   }
 }
 
+// ---- Inbound caller context lookup (Bolna pre-call) — pure helpers ----
+const INBOUND_LOOKUP_BUDGET_MS_V12143 = 150;
+const STUDENT_REDIRECT_NOTE_V12143 = 'Existing student — politely redirect to Student Helpline nine one zero five, one zero six, one zero five.';
+const NEW_CALLER_CTX_V12143 = Object.freeze({ caller_type: 'NEW_CALLER', lead_name: '', lead_city: '', notes: 'First-time caller.' });
+
+function timingSafeStrEqV12143(a, b) {
+  const sa = Buffer.from(String(a || ''), 'utf8');
+  const sb = Buffer.from(String(b || ''), 'utf8');
+  if (!sa.length || sa.length !== sb.length) return false;
+  return crypto.timingSafeEqual(sa, sb);
+}
+
+/** Fail-closed auth: 503 when no secret can be verified, 401 when the Bearer token is missing / wrong, else null. */
+function inboundLookupAuthV12143(authHeader, secret) {
+  const sec = cleanStr(secret);
+  if (!sec) return { status: 503, error: 'Inbound lookup secret cannot be verified yet (503).' };
+  const m = /^Bearer\s+(.+)$/i.exec(cleanStr(authHeader));
+  if (!m || !timingSafeStrEqV12143(m[1].trim(), sec)) return { status: 401, error: 'Invalid or missing Bearer token (401).' };
+  return null;
+}
+
+/** Priority: Franchise lead > admitted student > student lead > new caller. */
+function buildInboundCallerContextV12143({ fran, adm, lead } = {}) {
+  if (fran) {
+    return {
+      caller_type: 'FRANCHISE_LEAD',
+      lead_name: cleanStr(fran.investor_name).slice(0, 120),
+      lead_city: cleanStr(fran.city).slice(0, 120),
+      stage: cleanStr(fran.stage).slice(0, 60),
+      owner: cleanStr(fran.owner_name).slice(0, 120),
+      last_summary: cleanStr(fran.last_summary).slice(0, 600),
+      notes: cleanStr(fran.notes_summary).slice(0, 600)
+    };
+  }
+  if (adm) return { caller_type: 'STUDENT', lead_name: cleanStr(adm.student_name).slice(0, 120), lead_city: cleanStr(adm.branch_code).slice(0, 140), notes: STUDENT_REDIRECT_NOTE_V12143 };
+  if (lead) return { caller_type: 'STUDENT', lead_name: cleanStr(lead.student_name).slice(0, 120), lead_city: cleanStr(lead.branch_canon || lead.city_or_pin).slice(0, 140), notes: STUDENT_REDIRECT_NOTE_V12143 };
+  return Object.assign({}, NEW_CALLER_CTX_V12143);
+}
+
+/** Three indexed lookups in parallel (franchise mobile_10, admissions mobile_last4 + full digits, LeadOS mobile_10). */
+async function lookupInboundCallerV12143(pool, mobile10) {
+  const mob = cleanStr(mobile10).replace(/\D/g, '').slice(-10);
+  if (!pool || !/^\d{10}$/.test(mob)) return Object.assign({}, NEW_CALLER_CTX_V12143);
+  const one = (sql, params) => pool.query(sql, params).then((r) => (r && r.rows && r.rows[0]) || null).catch(() => null);
+  const [fran, adm, lead] = await Promise.all([
+    one(`SELECT f.investor_name, f.city, f.stage, f.owner_name, f.notes_summary,
+            (SELECT b.summary FROM samyak_v12138_bolna_calls b
+              WHERE b.mobile_10 = f.mobile_10 AND b.initiated_by = 'BOLNA_WEBHOOK' AND COALESCE(b.summary, '') <> ''
+              ORDER BY b.created_at DESC LIMIT 1) AS last_summary
+          FROM franchise_b2b_leads_v854 f
+         WHERE f.mobile_10 = $1 OR f.alt_mobile = $1
+         ORDER BY (f.mobile_10 = $1) DESC, f.updated_at DESC LIMIT 1`, [mob]),
+    one(`SELECT student_name, branch_code FROM admissions
+          WHERE mobile_last4 = $2 AND right(regexp_replace(COALESCE(mobile_raw, ''), '\\D', '', 'g'), 10) = $1 LIMIT 1`, [mob, mob.slice(-4)]),
+    one(`SELECT student_name, branch_canon, city_or_pin FROM mumbai_leados_leads_v530 WHERE mobile_10 = $1 OR alt_mobile_10 = $1 LIMIT 1`, [mob])
+  ]);
+  return buildInboundCallerContextV12143({ fran, adm, lead });
+}
+
 function pickMobileFromJsonRowV12143(obj) {
   if (!obj || typeof obj !== 'object') return '';
   for (const [k, v] of Object.entries(obj)) {
@@ -957,6 +1016,24 @@ function mountSamyakV12138BolnaRoutes(app, deps = {}) {
     refreshKomalMobileV12143(pool).catch(() => {});
   });
 
+  // 5b. v12.1.43 Inbound caller context (Bolna pre-call lookup) — under /webhook/* (Cloudflare WAF skip).
+  //     Auth fails CLOSED (Bearer = BOLNA_WEBHOOK_SECRET / cached DB secret; 401 / 503). Data fails OPEN (NEW_CALLER).
+  app.get('/api/v12138/bolna/webhook/inbound-lookup', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const pool = getPool();
+    const envSec = cleanStr(process.env.BOLNA_WEBHOOK_SECRET || '');
+    let secret = envSec;
+    if (!secret) {
+      const cfg = await withTimeoutV12143(pool ? loadBolnaCfg(pool) : Promise.resolve(null), 100, null);
+      secret = cfg ? cfg.webhookSecretRaw : (lastKnownCfgV12143.loaded ? lastKnownCfgV12143.secret : '');
+    }
+    const authErr = inboundLookupAuthV12143(req.headers && req.headers.authorization, secret);
+    if (authErr) return res.status(authErr.status).json({ ok: false, error: authErr.error });
+    const mob = cleanStr(req.query && req.query.contact_number).replace(/\D/g, '').slice(-10);
+    const ctx = await withTimeoutV12143(lookupInboundCallerV12143(pool, mob), INBOUND_LOOKUP_BUDGET_MS_V12143, null);
+    return res.status(200).json(ctx || Object.assign({}, NEW_CALLER_CTX_V12143));
+  });
+
   // 6. v12.1.43 Background Bulk AI Calling (CMD / Admins / Dev / Komal) — responds immediately, queue runs async.
   app.post('/api/v12138/bolna/call-batch', async (req, res) => {
     const a = resolveActor(req);
@@ -1130,5 +1207,9 @@ module.exports = {
   buildKitDocumentPayloadV12143,
   buildPreTransferBriefV12143,
   withTimeoutV12143,
-  sendWa10777V12143
+  sendWa10777V12143,
+  STUDENT_REDIRECT_NOTE_V12143,
+  inboundLookupAuthV12143,
+  buildInboundCallerContextV12143,
+  lookupInboundCallerV12143
 };
