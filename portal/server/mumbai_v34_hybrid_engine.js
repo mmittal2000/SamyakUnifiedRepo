@@ -3605,7 +3605,7 @@ body[data-smyk-auth-state="unauthenticated"] {
   <link rel="stylesheet" href="/portal-cdn/v260/samyak-v1048-unified-master.css?v=10480&b=9998">
   <link rel="stylesheet" href="/portal-cdn/v260/samyak-v1049-automation-and-unified-help.css?v=10490&b=9998&r=10640">
   <link rel="stylesheet" href="/portal-cdn/v260/samyak-v1130-zen-focus.css?v=12126&b=12126">
-  <link rel="stylesheet" href="/portal-cdn/v260/samyak-shell-v2.css?v=12140">
+  <link rel="stylesheet" href="/portal-cdn/v260/samyak-shell-v2.css?v=12140&t=12151">
   <link rel="stylesheet" href="/portal-cdn/v260/samyak-tokens.css?v=12150&g=168">
 <meta name="samyak-v890-complete-bundle" content="/portal-cdn/v260/samyak-v890-complete-ux-actions-analytics-videos.js?v=12132&b=12132&z=12132&p=161&t=12150">
 <meta name="samyak-v900-world-class-bundle" content="/portal-cdn/v260/samyak-v900-buddy-academy-onboarding-pulse.js?v=12126&b=12126&t=12150">
@@ -3681,7 +3681,7 @@ ${HEAD_ANTI_FLICKER_V532}
 <meta name="samyak-v871-counselor-qr" content="/portal-cdn/v260/samyak-v871-counselor-razorpay-bo.js?v=9700&b=12123" />
 <meta name="samyak-v880-unified-bundle" content="/portal-cdn/v260/samyak-v880-unified-care-videos-sims.js?v=9700&b=9998" />
 <script defer src="/portal-cdn/v260/samyak-v860-accounting-nav-emi.js?v=9700&b=9998&r=10640"></script>
-<script defer src="/portal-cdn/v260/samyak-shell-v2.js?v=12140"></script>
+<script defer src="/portal-cdn/v260/samyak-shell-v2.js?v=12140&t=12151"></script>
 <script defer src="/portal-cdn/v260/samyak_muse_companion_v1080.js?v=12138&r=12138"></script>
 <script defer src="/portal-cdn/v260/samyak-v1110-samyak-brain-ui.js?v=12138e&b=12138e"></script>
 <script defer src="/portal-cdn/v260/samyak-v12137-platform.js?v=12138g"></script>
@@ -3717,7 +3717,7 @@ ${HEAD_ANTI_FLICKER_V532}
 <meta name="samyak-lazy-module" data-module="academics" content="/portal-cdn/v260/samyak-v1090-academic-intelligence.js?v=10900&b=12118" />
 <meta name="samyak-lazy-module" data-module="pnl" content="/portal-cdn/v260/samyak-v1150-dual-pnl-coach.js?v=11360&b=12116" />
 <meta name="samyak-lazy-module" data-module="accountability" content="/portal-cdn/v260/samyak-v1170-accountability-trends.js?v=11360&b=12118" />
-<meta name="samyak-lazy-module" data-module="kanha-v2-live" content="/portal-cdn/v260/samyak-v12121-kanha-3d-live.js?v=12127" />
+<meta name="samyak-lazy-module" data-module="kanha-v2-live" content="/portal-cdn/v260/samyak-v12121-kanha-3d-live.js?v=12127&t=12151" />
 </body>
 </html>`;
 

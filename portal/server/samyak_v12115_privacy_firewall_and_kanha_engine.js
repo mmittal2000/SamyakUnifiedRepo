@@ -542,11 +542,17 @@ function mountV12115PrivacyFirewallAndKanhaRoutes(app, deps = {}) {
     return next();
   });
 
+  // v12.1.51 (Gate 169): every Kanha surface requires a verified Portal session; identity is
+  // locked to the session cookie (View-As only where v700 grants it) before any resolver runs.
+  const kanhaBrainV12151 = require('./samyak_v12151_kanha_brain_engine');
+  const guardKanhaV12151 = (req, res) => kanhaBrainV12151.requireVerifiedKanhaViewerV12151(req, res, samyakV700);
+
   // Companion Speak Endpoint (POST + GET) — returns raw audio/wav (or JSON if ?format=json)
   const handleSpeak = async (req, res) => {
+    if (!guardKanhaV12151(req, res)) return undefined;
     const q = req.query || {};
     const b = req.body || {};
-    const text = cleanStr(b.text || q.text || 'Radhe Radhe! How can I help you today?');
+    const text = kanhaBrainV12151.normalizeForKanhaSpeechV12151(cleanStr(b.text || q.text || 'Radhe Radhe! How can I help you today?'));
     const companion = cleanLow(b.companion || q.companion || 'kanha');
     const lang = cleanStr(b.lang || q.lang || 'auto');
     const wantJson = cleanLow(q.format || b.format) === 'json';
@@ -585,6 +591,7 @@ function mountV12115PrivacyFirewallAndKanhaRoutes(app, deps = {}) {
 
   // v12.1.17: MediaRecorder Server Gemini STT Fallback (Hinglish transcription when Web Speech API is unavailable)
   app.post('/api/v12115/companion/stt', async (req, res) => {
+    if (!guardKanhaV12151(req, res)) return undefined;
     const b = req.body || {};
     const audioBase64 = cleanStr(b.audioBase64 || b.audio || '');
     const mimeType = cleanStr(b.mimeType || 'audio/webm');
@@ -666,6 +673,7 @@ function mountV12115PrivacyFirewallAndKanhaRoutes(app, deps = {}) {
 
   const handleKanhaAsk = async (req, res) => {
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    if (!guardKanhaV12151(req, res)) return undefined;
     const q = (req && req.query) || {};
     const b = (req && req.body) || {};
     const question = cleanStr(b.question || b.query || b.q || q.q || q.question || '');
@@ -724,7 +732,8 @@ function mountV12115PrivacyFirewallAndKanhaRoutes(app, deps = {}) {
             : (fastHit.tool === 'open_form'
               ? { label: `Open ${fastHit.args.formId}`, formId: fastHit.args.formId, tab: 'STUDENTS', subTab: 'ALL_FORMS' }
               : action),
-          actions: []
+          actions: [],
+          uiActions: kanhaBrainV12151.buildUiActionsV12151({ directAction: fastHit.tool ? { tool: fastHit.tool, args: fastHit.args } : null })
         }, flags);
         return res.status(200).json(fastPayload);
       }
@@ -933,9 +942,22 @@ function mountV12115PrivacyFirewallAndKanhaRoutes(app, deps = {}) {
         } else if (/\b(nbfc|byloan|emi|hisab|receipt|utr|fee\s*sop)\b/i.test(low)) {
           hinglishReply = 'Admissions, Fees, Hisab & NBFC SOP: Brand-Owned admissions/dues ke liye Colored Physical Receipt + >=8 KB genuine scan upload mandatory hai. 0% EMI / ByLoan cases Accounts NBFC desk se reconcile hote hain. Saturday Hisab aur Custodian Cash-to-HO ₹0 variance par locked hain.';
           action = { label: '🏦 Accounts & Hisab', tab: 'ACCOUNTS' };
-        } else {
-          hinglishReply = 'Samyak Unified Domain Knowledge Base live hai: 399 Official Courses & Fees, 14 Operational Forms, No-Demo Policy (Expert Counselling & Technical Consultation only), Admissions/Fees/Hisab/NBFC SOPs, Samyak Pulse HRMS SOPs, aur strict Phone Separation (Student: 9.105.106.105 | Franchise: 74138.50777 & 74138.10777). Kisi bhi specific course ya module ka naam bolein, main turant khol doonga!';
+        } else if (/\b(14\s*forms|operational\s*forms)\b/i.test(low)) {
+          // v12.1.51: grounded answer (no canned knowledge-base recital)
+          hinglishReply = 'Portal par 14 operational forms hain — New Admission, Due Fee Receipt, Cash Settlement, Center Expense, Brand & Govt Exam, Certificate (CCF), Branch / Batch Transfer, Data & Fee Correction, Staff Leave aur baaki. Forms page khol diya hai.';
+          directAction = { tool: 'navigate_tab', args: { tab: 'STUDENTS', subTab: 'ALL_FORMS', label: 'All Operational Forms' } };
+          action = { label: '📝 All Forms', tab: 'STUDENTS', subTab: 'ALL_FORMS' };
+        } else if (/\b(how\s*many\s*courses|399)\b/i.test(low)) {
+          hinglishReply = 'Samyak ke official catalog mein 399 courses hain. Kisi course ka naam bolein — uski fee aur duration turant bata doonga.';
+          directAction = { tool: 'navigate_tab', args: { tab: 'STUDENTS', subTab: 'COURSES_FEES', label: 'Courses & Fees' } };
           action = { label: '📚 Courses & Fees Catalog', tab: 'STUDENTS', subTab: 'COURSES_FEES' };
+        } else if (/\b(phone\s*number|helpline|contact\s*number|9\.?105\.?106\.?105)\b/i.test(low)) {
+          hinglishReply = 'Students ke liye sirf 9.105.106.105; Franchise enquiries ke liye sirf 74138.50777 aur 74138.10777 — dono kabhi mix na karein.';
+        } else {
+          let v1049ForSop = null;
+          try { v1049ForSop = require('./samyak_v1049_central_automation_tab_unified_help_and_failfast_parity'); } catch (_eSop) {}
+          const sopHit = kanhaBrainV12151.pickSopHitV12151(v1049ForSop && v1049ForSop.UNIFIED_HELP_KB_29_V1049, normQ);
+          hinglishReply = kanhaBrainV12151.composeGroundedFallbackV12151({ question, sopHit });
         }
       }
       // Intent 6: Real Vertex AI / Gemini 2.5 Flash LLM Brain + Live Role-Scoped Context (ZERO canned role banners!)
@@ -1010,19 +1032,27 @@ function mountV12115PrivacyFirewallAndKanhaRoutes(app, deps = {}) {
         if (llmRes.ok && llmRes.text) {
           hinglishReply = llmRes.text;
           if (roleCtx.scope === 'HR') action = { label: '📍 Samyak Pulse HR Cockpit', fn: 'openSamyakPulseAttendanceV1048', tab: 'HR' };
-        } else if (roleCtx.scope === 'HR') {
-          hinglishReply = `Samyak Pulse HR cockpit ready hai — abhi ${openTasksCnt} open HR tasks review ke liye pending hain. Missing-Out regularizations, Onboarding aur Payroll Finalize upar HR tab se action karein!`;
-          action = { label: '📍 Samyak Pulse HR Cockpit', fn: 'openSamyakPulseAttendanceV1048', tab: 'HR' };
-        } else if (roleCtx.scope === 'BRANCH_COUNSELOR') {
-          hinglishReply = `Abhi aapke branch scope mein ${hotLeads} hot pending leads hain aur ${openDueStudents} students ke ${fmtRs(openDueRs)} dues open hain. Pehle hot leads par 15 min mein call karein (Student Helpline: 9.105.106.105).`;
-          action = { label: '🔥 Hot Leads Queue Kholein', tab: 'LEADS', subTab: 'QUEUE' };
         } else {
-          hinglishReply = `Aapka question "${question}" note kar liya hai. Abhi aapke scope mein ${openTasksCnt} active tasks open hain — kis specific module, course ya metric (jaise "Digital Marketing course ki fee", "Franchise Leads", ya "Aaj ka collection") par detail chahiye?`;
-          action = { label: '✅ Active Tasks & Queue', tab: 'TASKS' };
+          // v12.1.51 (Gate 169): no role / tab blurb when the LLM is unreachable — answer from the
+          // matched course or SOP facts, or say plainly that the exact answer is not available.
+          const isWorkQ = /\b(aaj\s*kya|kya\s*kar(u|oon|na)|pending|kaam|today'?s?\s*work|what\s*should\s*i)\b/i.test(low);
+          if (isWorkQ && roleCtx.scope === 'BRANCH_COUNSELOR') {
+            hinglishReply = `Aapke scope mein ${hotLeads} hot leads aur ${openDueStudents} students ke ${fmtRs(openDueRs)} dues open hain — pehle hot leads ko call karein.`;
+            action = { label: '🔥 Hot Leads', tab: 'LEADS', subTab: 'QUEUE' };
+          } else if (isWorkQ) {
+            hinglishReply = `Aapke scope mein ${openTasksCnt} tasks open hain.`;
+            action = { label: '✅ Tasks', tab: 'TASKS' };
+          } else {
+            let v1049ForSop = null;
+            try { v1049ForSop = require('./samyak_v1049_central_automation_tab_unified_help_and_failfast_parity'); } catch (_eSop2) {}
+            const courseHit = kanhaBrainV12151.pickCourseHitV12151(kanhaLiveV12121 && kanhaLiveV12121.KANHA_COURSE_CATALOG_V12127, normQ);
+            const sopHit = courseHit ? null : kanhaBrainV12151.pickSopHitV12151(v1049ForSop && v1049ForSop.UNIFIED_HELP_KB_29_V1049, normQ);
+            hinglishReply = kanhaBrainV12151.composeGroundedFallbackV12151({ question, courseHit, sopHit });
+          }
         }
       }
     } catch (_eAsk) {
-      hinglishReply = 'Radhe Radhe! Main aapka live data check kar raha hoon — kripya Home dashboard par ek baar refresh karein ya dobara poochhein!';
+      hinglishReply = 'Live data abhi load nahi ho paaya — ek baar dobara poochein.';
     }
 
     // v12.1.27: "Radhe Radhe" greeting is strictly once on session open — strip leading "Radhe Radhe" from all Q&A replies!
@@ -1043,7 +1073,8 @@ function mountV12115PrivacyFirewallAndKanhaRoutes(app, deps = {}) {
       directAction,
       metrics,
       action,
-      actions: [action]
+      actions: [action],
+      uiActions: kanhaBrainV12151.buildUiActionsV12151({ directAction, action, metrics })
     };
     const payload = kanhaLiveMod
       ? kanhaLiveMod.sanitizeKanhaPayloadV12121(rawPayload, flags)
@@ -1053,6 +1084,21 @@ function mountV12115PrivacyFirewallAndKanhaRoutes(app, deps = {}) {
 
   app.post('/api/v12115/kanha/ask', handleKanhaAsk);
   app.get('/api/v12115/kanha/ask', handleKanhaAsk);
+  // v12.1.51: unified Kanha chat endpoint (same brain, verified identity, structured uiActions)
+  app.post('/api/kanha/chat', handleKanhaAsk);
+
+  // v12.1.51: role-wise Turn-1 greeting + 3 quick chips (never a raw role tag)
+  app.get('/api/kanha/greeting', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store, private');
+    if (!guardKanhaV12151(req, res)) return undefined;
+    const flags = resolvePrivacyViewerFlagsV12115(req, samyakV700);
+    let viewer = null;
+    if (samyakV700 && typeof samyakV700.classifyViewerAccessV700 === 'function') {
+      try { viewer = samyakV700.classifyViewerAccessV700(flags.email || flags.realEmail, flags.viewAsRole, flags.realEmail); } catch (_eV) {}
+    }
+    const g = kanhaBrainV12151.buildKanhaGreetingV12151({ viewer, flags, email: flags.email || flags.realEmail });
+    return res.status(200).json(Object.assign({ ok: true, version: 'v12.1.51' }, g));
+  });
 }
 
 module.exports = {

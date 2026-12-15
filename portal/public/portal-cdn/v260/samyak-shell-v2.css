@@ -959,3 +959,57 @@ table[data-smyk-stu360-table="1"] .smyk910-act-ico.ico-expand {
   height: 24px !important;
   padding: 0 !important;
 }
+
+/* ============================================================================
+ * v12.1.51 (Gate 169) — Ask Kanha stage, crossfade, launcher dodge, chips
+ * ========================================================================== */
+/* Seamless warm-ivory frameless hero stage (170px) */
+#smykKanhaDrawerV2 .smyk-k2-hero,
+#smykK2HeroStage {
+  background: #FDFBF5 !important;
+  height: 170px !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+#smykK2HeroStage video {
+  background: #FDFBF5 !important;
+}
+/* Dual-video A/B crossfade: 400 ms opacity */
+#s137KanhaStage video,
+#smykK2HeroStage video {
+  transition: opacity 0.4s ease !important;
+}
+/* Launcher steps aside whenever a clickable cell sits under it */
+#s137KanhaStage.is-dodged {
+  opacity: 0.14 !important;
+  pointer-events: none !important;
+  transform: translate3d(0, 0, 0) scale(0.86) !important;
+  transition: opacity 0.2s ease, transform 0.2s ease !important;
+}
+/* Role-wise quick chips (Turn 1) */
+.smyk-k2-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+}
+.smyk-k2-chip {
+  border: 1px solid #E2E8F0;
+  background: #FFFFFF;
+  color: #1D4ED8;
+  border-radius: 999px;
+  padding: 5px 11px;
+  font: 600 12px/1.3 system-ui, -apple-system, sans-serif;
+  cursor: pointer;
+}
+.smyk-k2-chip:hover {
+  border-color: #1D4ED8;
+  background: #EFF6FF;
+}
+/* uiActions spotlight */
+.smyk12151-spotlight {
+  outline: 3px solid rgba(29, 78, 216, 0.55) !important;
+  outline-offset: 3px !important;
+  transition: outline-color 0.3s ease;
+}
