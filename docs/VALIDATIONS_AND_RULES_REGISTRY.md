@@ -339,7 +339,7 @@
 
 ---
 
-## 20. v12.1.44b Bank-Grade Integrity · Role-Based Tasks Hub · PG-vs-Sheets Diff (Gate 161, preview only)
+## 20. v12.1.44b Bank-Grade Integrity · Role-Based Tasks Hub · PG-vs-Sheets Diff (Gate 161, live on 00695-lig; migrations 006–008 applied 15-Dec-2026)
 
 | Rule / Lock | Exact Source (`file`, symbol) | Trigger Condition | HTTP / UI Code | Bypass / Override Policy |
 |---|---|---|---|---|
@@ -361,3 +361,40 @@
 | **Hisab 1-way outbox** | engine `runHisabOutboxTickV12144b` | Hisab-bound outbox rows | DRY_RUN default; LIVE claims `CLAIMED_V12144B`, idempotent column-A check, no GAS | `SAMYAK_V12144B_HISAB_OUTBOX_MODE=LIVE` + `SAMYAK_V12144B_HISAB_TAB` |
 | **₹1 integrity watchdog** | engine `runIntegrityWatchdogV12144b`, `watchdogVerdictV12144b` | Hourly + 22:00 IST (leader only) | RED / AMBER / GREEN on `/api/health/parity` `integrityWatchdogV12144b` | None (informational) |
 | **Gate 161** | `portal/tests/test_v12144b_gate161_integrity_tasks_suite.js` | All of the above (92 checks, offline) | Build fails on regression | None |
+
+---
+
+## 21. v12.1.45 Samyak Pulse HRMS & Staff Attendance Cockpit (Gate 162, preview only; migration `v12145/001` pending COMMIT)
+
+| Rule / Lock | Exact Source (`file`, symbol) | Trigger Condition | HTTP / UI Code | Bypass / Override Policy |
+|---|---|---|---|---|
+| **DOB first login, mandatory password** | `samyak_v12145_pulse_hrms_engine.js` `/ess/first-login`, `/ess/change-password` | First login with Employee Code + DOB | `CHANGE_PASSWORD_ONLY` session; every module `403 PASSWORD_CHANGE_REQUIRED` until a new password is set | None |
+| **DOB never a password** | engine `passwordPolicyErrorV12145`, `dobCandidatesFromPasswordV12145` | New password contains the DOB in any date form, the employee code, < 8 chars, no letter / digit, or a reused password | `400 WEAK_PASSWORD` | None |
+| **Secrets hashed** | 001 CHECKs on `dob_hash` / `password_hash` / `reset_code_hash`; engine `hashSecretV12145` (scrypt, random salt) | Any write of a DOB, password or reset code | Non-`scrypt$` value refused by the DB | None |
+| **Duplicate registration** | engine `/ess/first-login` + race-guarded `pw_set` UPDATE | Code already has a password | `409 ALREADY_REGISTERED` | HR reset code |
+| **Lockout** | engine `registerFailure` | 5 failed DOB / password / reset attempts | `423 LOCKED` for 30 min | HR `POST …/employees/:code/unlock` |
+| **ESS session + CSRF** | engine `essSessionFromReq`, `essCsrf`; cookie `smyk_pulse_ess` | Every ESS call | `401 ESS_LOGIN_REQUIRED`; mutations without `X-Requested-With: pulse-ess` → `403 CSRF` | None |
+| **Post-auth lock exemption (ESS only)** | `samyak_v12138_post_auth_lock_middleware.js` `EXEMPT_MUTATION_PATH_RE_V12138` | `/api/v12145/pulse/ess/*` mutation without Google cookie | Passes to the ESS session check; `/api/v12145/pulse/admin/*` still `401` | None |
+| **Password reset** | engine `/ess/forgot`, `/admin/employees/:code/reset-code`, `/ess/reset` | Employee forgets password | Generic reply + `PASSWORD_RESET` ticket; HR code (hashed, 24 h, single use) → mandatory password change; all sessions revoked | HR edit role only |
+| **Server time only** | 001 `pulse_punch_guard` (`NEW.server_ts := NOW()`, ESS `effective_ts = server_ts`) | Any punch insert | Phone clock stored as `client_ts` only | None |
+| **Selfie required** | engine `decodeUploadV12145` | Missing, non-JPEG/PNG, < 8 KB or > 3 MB selfie | `422 NO_SELFIE` / `SELFIE_TOO_SMALL`, logged | None |
+| **Geofence** | engine `evaluateGeofenceV12145` (haversine) over active `pulse_geofences` of home + allowed branches | No / weak (> 150 m) GPS, mock location, outside every fence, no fence configured | `403` `NO_GPS` / `LOW_ACCURACY` / `MOCK_LOCATION` / `OUTSIDE_GEOFENCE` / `NO_GEOFENCE_CONFIGURED`; REJECTED punch + `pulse_geofence_exceptions` | HR manual entry (logged as an approved regularization) |
+| **Punch sequence** | engine `decidePunchSequenceV12145`; 001 unique `(employee_code, work_date, seq_no)` + parity CHECK | OUT before IN, IN after IN, same type within 2 min, > 150 km/h travel | `409 SEQUENCE` / `IMPOSSIBLE_TRAVEL`, logged | None |
+| **Punches immutable** | 001 `pulse_punch_guard` | UPDATE other than ACCEPTED → VOIDED, any DELETE | DB exception | None |
+| **Overnight shifts** | engine `workDateForV12145` | Punch before shift end + 4 h on an overnight shift | Counted on the previous work date | None |
+| **Regularization non-destructive** | 001 `pulse_regularization_guard`; engine `applyRegularizationV12145` | Approval | Old punches VOIDED (kept), new `REGULARIZATION` punches inserted; original snapshot + request immutable; audit append-only | None |
+| **Month lock** | 001 `pulse_month_is_locked` in punch / leave / regularization guards; engine lock routes | Change in a locked month | `423 MONTH_LOCKED` | Unlock by CMD / Rakesh only |
+| **Unlock needs reason + audit** | 001 `pulse_month_lock_guard`; engine `/month-locks/:ym/unlock` | Unlock | `400 REASON_REQUIRED` (< 5 chars); `{UNLOCK, by, reason, at}` appended permanently; non-CMD / Rakesh → `403` | None |
+| **Lock with pending approvals** | engine `/month-locks/:ym/lock` | Pending leave / regularization in that month | `409 PENDING_APPROVALS` | `force: true` (recorded `forced: true`) |
+| **Leave rules** | engine `/ess/leaves`, `/admin/leaves/:id/decide`; 001 `pulse_leave_guard`, balance CHECK | Overlap, insufficient balance, > 60 days, > 30 days back, attachment < 8 KB | `409 OVERLAP` / `INSUFFICIENT_BALANCE`, `400`, `422` | LWP type |
+| **Approvals routed to ✅ Tasks** | engine `routeTaskV12145` / `closeTaskV12145` | New leave / regularization; decision | `portal_tasks` row (`PULSE_LEAVE` / `PULSE_REG`) for Rakesh; DONE on decision | None |
+| **Published-only slips** | engine `/ess/slips`, `/ess/slips/:id/pdf` (`status = 'PUBLISHED'`); 001 `pulse_slip_guard` | Employee opens a DRAFT slip; any change to a PUBLISHED slip | DRAFT hidden / `404`; published rows immutable | None |
+| **Slips need a locked month** | engine `generateSlipsV12145`, `/salary/slips/publish` | Generate / publish for an open month | `409 MONTH_NOT_LOCKED` | Lock the month |
+| **Strict zero salary — Monika & Priyanka** | engine `pulseRoleV12145`, `zeroSalaryEmailsV12145`, `stripSalaryDeepV12145`; cockpit / ESS clients | Salary Master, revisions, slips, generate, publish, slip PDF, payroll export; ESS own slips | `403 PULSE_SALARY_403`; salary keys stripped from every non-payroll HR response; Salary tab, Payroll Export and ESS Slips tab never rendered | None (payroll env list cannot add them) |
+| **Payroll tier** | engine `pulseRoleV12145` | Branch, counsellor, franchise, partner, view-only HR | `403 PULSE_SALARY_403` | CMD / Rakesh / `SAMYAK_V12145_PULSE_PAYROLL_EMAILS` |
+| **Salary revisions insert-only** | 001 `pulse_insert_only_guard` on `pulse_salary_revisions` (+ `pulse_auth_events`) | UPDATE / DELETE | DB exception | None |
+| **Employee import all-or-nothing** | engine `/admin/employees/import` | Any row error | Dry-run preview first; apply refused with errors listed | Fix the file |
+| **Export never carries DOB** | engine `/admin/employees/export` | Export | DOB column is `Yes` / `No` only | None |
+| **Reports** | engine `buildReportV12145` | 9 reports, ≤ 92 days | JSON / XLSX / CSV (formula-injection guarded) / PDF; payroll-export payroll-only | None |
+| **Not provisioned** | engine `wrap` | Pulse tables missing (before COMMIT of 001) | `503 PULSE_NOT_PROVISIONED` | Apply migration 001 |
+| **Gate 162** | `portal/tests/test_v12145_gate162_pulse_hrms_suite.js` | All of the above (100 checks, offline) | Build fails on regression | None |

@@ -1066,6 +1066,7 @@ function startV12144BackgroundWorkers(deps) {
 module.exports = {
   VER_V12144,
   resolveViewerV12144,
+  loadNamedEmailsV12144,
   workingMsBetweenV12144,
   addWorkingHoursV12144,
   slaCountdownV12144,
