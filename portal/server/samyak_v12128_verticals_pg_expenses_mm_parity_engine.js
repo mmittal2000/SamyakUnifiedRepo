@@ -1159,9 +1159,14 @@ function mountV12128Routes(app, deps = {}) {
                COUNT(*) FILTER (WHERE LOWER(COALESCE(stage,'')) ~ '(later|average|future|nurture|follow)')::INT AS average_later_cnt,
                COUNT(*) FILTER (WHERE LOWER(COALESCE(stage,'')) ~ '(deal\\s*done|won|signed|onboard|loi)')::INT AS deal_done_cnt,
                COUNT(*) FILTER (WHERE LOWER(COALESCE(stage,'')) ~ '(cold|never|invalid|junk|not\\s*interested|closed\\s*lost)')::INT AS cold_never_cnt
-              FROM franchise_b2b_leads_v854 ${scopeSql}`,
+              FROM franchise_b2b_leads_v854 ${scopeSql}
+             /* samyak:heavy-read */`,
             [...scopeParams, viewer.email, todayYmd]
-          ).catch(() => ({ rows: [{}] })),
+          ).catch((eBc) => {
+            // v12.1.41: was a silent all-zero bucket set (ALL_9429 = 0) whenever the 2.2s guard fired on a cold revision
+            console.warn('[v12.1.41 FRANCHISE_BUCKET_COUNTS_FAILED]', eBc && eBc.message);
+            return { rows: [{}] };
+          }),
           pool.query(`SELECT COALESCE(NULLIF(TRIM(stage),''),'Untouched') AS name, COUNT(*)::INT AS count FROM franchise_b2b_leads_v854 ${scopeSql} GROUP BY 1 ORDER BY 2 DESC LIMIT 60`, scopeParams).catch(() => ({ rows: [] })),
           pool.query(`SELECT COALESCE(NULLIF(TRIM(owner_name),''),'Unassigned') AS name, COUNT(*)::INT AS count FROM franchise_b2b_leads_v854 ${scopeSql} GROUP BY 1 ORDER BY 2 DESC LIMIT 60`, scopeParams).catch(() => ({ rows: [] })),
           pool.query(`SELECT COALESCE(NULLIF(TRIM(source),''),'Meritto B2B') AS name, COUNT(*)::INT AS count FROM franchise_b2b_leads_v854 ${scopeSql} GROUP BY 1 ORDER BY 2 DESC LIMIT 60`, scopeParams).catch(() => ({ rows: [] })),

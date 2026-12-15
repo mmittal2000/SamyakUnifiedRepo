@@ -1805,7 +1805,9 @@ async function queryStudentsDirectoryV700(pool, viewer, params = {}) {
         else if (sortBy === 'BRANCH_ASC') orderSql = `${brExpr} ASC NULLS LAST, "${cId}" DESC`;
         else if (sortBy === 'BRANCH_DESC') orderSql = `${brExpr} DESC NULLS LAST, "${cId}" DESC`;
 
-        const countRes = await pool.query(`SELECT COUNT(*)::int AS cnt, COALESCE(SUM(${balExpr}), 0)::numeric AS total_due, COALESCE(SUM(${paidExpr}), 0)::numeric AS total_paid FROM admissions WHERE ${where.join(' AND ')}`, vals);
+        // v12.1.41: heavy-read marker → 6.5s cap (47K-row cohort count blew the 2.2s guard on cold revisions and the
+        // page silently fell back to the frozen RAM seed: totalMatched 7,899 vs PG cohort 7,919).
+        const countRes = await pool.query(`SELECT COUNT(*)::int AS cnt, COALESCE(SUM(${balExpr}), 0)::numeric AS total_due, COALESCE(SUM(${paidExpr}), 0)::numeric AS total_paid FROM admissions WHERE ${where.join(' AND ')} /* samyak:heavy-read */`, vals);
         const totalMatched = (countRes.rows[0] && countRes.rows[0].cnt) || 0;
         const totalDueMatched = Number((countRes.rows[0] && countRes.rows[0].total_due) || 0);
         const totalPaidMatched = Number((countRes.rows[0] && countRes.rows[0].total_paid) || 0);
@@ -1842,6 +1844,7 @@ async function queryStudentsDirectoryV700(pool, viewer, params = {}) {
           WHERE ${where.join(' AND ')}
           ORDER BY ${orderSql}
           LIMIT $${rowVals.length - 1} OFFSET $${rowVals.length}
+          /* samyak:heavy-read */
         `;
         const rowsRes = await pool.query(dataSql, rowVals);
         return { totalMatched, totalDueMatched, totalPaidMatched, rows: rowsRes.rows };
@@ -1929,7 +1932,8 @@ async function queryStudentsDirectoryV700(pool, viewer, params = {}) {
         };
       }
     } catch (_pgErr) {
-      // Fall through cleanly to verified 7,180 active student truth dataset if SQL unavailable
+      // Fall through to verified 7,180 active student truth dataset if SQL unavailable — v12.1.41: never silently.
+      console.warn('[v12.1.41 STUDENTS_PG_PAGE_FALLBACK_RAM]', cohort, _pgErr && _pgErr.message);
     }
   }
 
