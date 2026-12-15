@@ -401,7 +401,7 @@
 
 ---
 
-## 22. v12.1.46 Unified Sales & Leads Cockpit (Gate 164, preview only; migration `v12146/001` pending COMMIT)
+## 22. v12.1.46 Unified Sales & Leads Cockpit (Gate 164, live on 00699-qeg; migration `v12146/001` applied 15-Dec-2026; merged `f0e6557`)
 
 | Rule / Lock | Exact Source (`file`, symbol) | Trigger Condition | HTTP / UI Code | Bypass / Override Policy |
 |---|---|---|---|---|
