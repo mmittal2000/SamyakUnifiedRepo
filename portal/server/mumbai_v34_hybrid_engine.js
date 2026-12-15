@@ -3688,6 +3688,7 @@ ${HEAD_ANTI_FLICKER_V532}
 <script defer src="/portal-cdn/v260/samyak-v12144b-tasks-hub.js?v=12144b&p=161"></script>
 <script defer src="/portal-cdn/v260/samyak-v12145-pulse-cockpit.js?v=12145&p=162"></script>
 <script defer src="/portal-cdn/v260/samyak-v12146-sales-cockpit.js?v=12146&p=164"></script>
+<script defer src="/portal-cdn/v260/samyak-v12147-partner-hiring.js?v=12147&p=165"></script>
 <script defer src="/portal-cdn/v260/samyak-v1214-mobile-app-camera-attendance.min.js?v=12127&b=12127"></script>
 <script defer src="/portal-cdn/v260/samyak-v1215-cert-forms-settlement-hisab.min.js?v=12150&b=9998"></script>
 <meta name="samyak-lazy-module" data-module="night-build-os" content="/portal-cdn/v260/samyak-v12135-night-build-os.js?v=12140" />

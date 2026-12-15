@@ -192,12 +192,23 @@ function classifyApprovalTierV12144(item) {
   if (amount >= TIER_POLICY_V12144.tier3MinRs) reasons.push(`₹ impact ${amount} ≥ ${TIER_POLICY_V12144.tier3MinRs}`);
   if (TIER_POLICY_V12144.tier3Constraints.has(code)) reasons.push(`policy ${code}`);
   if (discountPct > 40) reasons.push(`discount ${discountPct}% > 40%`);
+  // v12.1.47 Partner No-Reduction Lock: any Partner-branch fee reduction / discount / cancel-wipe is Tier 3 → Girish / CMD.
+  let partnerFeeLock = null;
+  try {
+    const lk = require('./samyak_v12147_partner_fee_lock').assessPartnerFeeLockV12147({
+      constraintCode: code, amountRs: amount, branch: item && item.branch, ownership: item && item.ownership,
+      field: item && item.fieldLabel, oldValue: item && item.oldValue, newValue: item && item.newValue
+    });
+    if (lk.locked) { partnerFeeLock = { tier: 3, code: lk.code, kind: lk.kind, routeTo: 'GIRISH_CMD' }; reasons.push(`${lk.label} (Partner ${lk.kind})`); }
+  } catch (_eV12147) { /* lock module missing */ }
   if (reasons.length) tier = 3;
   else if (amount <= TIER_POLICY_V12144.tier1MaxRs && (TIER_POLICY_V12144.tier1Constraints.has(code) || (/SCHOLARSHIP_OVER_15_PCT/.test(code) && discountPct > 0 && discountPct <= 25))) tier = 1;
   const recommendation = tier === 3
     ? 'BLOCKED — needs a human decision; AI recommends verifying proof and the policy exception before approving.'
     : (tier === 1 ? 'Low risk & reversible — auto-approve after 6 working hours untouched.' : 'Medium risk — review the list and use Approve All for the clean ones.');
-  return { tier, policyViolated: reasons.join('; ') || code || 'NONE', recommendation };
+  const out = { tier, policyViolated: reasons.join('; ') || code || 'NONE', recommendation };
+  if (partnerFeeLock) { out.partnerFeeLock = partnerFeeLock; out.queue = 'CMD'; out.recommendation = 'BLOCKED — Partner fee reduction (royalty impact). Girish reviews; CMD decides. Never auto-approved.'; }
+  return out;
 }
 
 function queueKeyForDeptV12144(dept) {

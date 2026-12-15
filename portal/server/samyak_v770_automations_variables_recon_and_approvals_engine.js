@@ -1004,6 +1004,11 @@ function mountV770Routes(app, { resolveViewer, getPool, operationalFormsCatalog,
     let autoApprovedNow = 0;
     for (const iss of STATE_V770.deptIssuesById.values()) {
       if (iss.status === 'PENDING_DEPT_APPROVAL' && iss.canAutoApprove) {
+        // v12.1.47 Partner No-Reduction Lock: never auto-approve a Partner-branch fee reduction / discount / cancel-wipe.
+        try {
+          const lk = require('./samyak_v12147_partner_fee_lock').assessPartnerFeeLockV12147({ constraintCode: iss.constraintCode, amountRs: iss.amountRs, branch: iss.branch, field: iss.title });
+          if (lk.locked) { iss.canAutoApprove = false; iss.partnerFeeLockV12147 = { tier: 3, code: lk.code, routeTo: 'GIRISH_CMD' }; continue; }
+        } catch (_eV12147) { /* lock module missing */ }
         iss.status = 'AUTO_APPROVED';
         iss.resolvedAtIst = STATE_V770.lastSweepAtIst;
         iss.resolvedBy = 'SMART_AUTO_APPROVER_V770';

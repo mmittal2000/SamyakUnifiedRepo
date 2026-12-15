@@ -262,6 +262,23 @@ function classifyCorrectionAutoApproveV793(c) {
     };
   }
 
+  // 2b. v12.1.47 Partner No-Reduction Lock: any downward numeric change on a money-looking field, or any
+  //     fee-wiping cancellation on a Partner branch, is a Tier-3 royalty-impact item → never auto-approved.
+  try {
+    const lockV12147 = require('./samyak_v12147_partner_fee_lock').assessPartnerFeeLockV12147({
+      field: fl, category: cat, oldValue: c && c.oldValue, newValue: nv, branch: c && c.branch, actorIsPartner: Boolean(c && c.actorIsPartner)
+    });
+    if (lockV12147.locked || (lockV12147.kind && lockV12147.deltaRs > 0)) {
+      return {
+        isMoneyMutation: true,
+        autoApprove: false,
+        ruleCode: lockV12147.locked ? 'PARTNER_FEE_REDUCTION_TIER3_GIRISH_CMD' : 'ACCOUNTS_THEN_CMD_MONEY_GATE',
+        partnerFeeLockV12147: lockV12147.locked ? lockV12147 : null,
+        remark: ''
+      };
+    }
+  } catch (_eV12147) { /* lock module missing → fall through to existing policy */ }
+
   // 3. General & Safe Non-Money Corrections (Student Name, Father Name, Mobile, Email, Batch/Slot, Faculty, Official Course Name without fee change, Cert Hold/Missing ID link, Active->OVER, Missing 12-digit UTR backfill) -> 100% Auto-Approve!
   return {
     isMoneyMutation: false,
@@ -1164,7 +1181,9 @@ function mountV760Routes(app, getPool, deps = {}) {
       const fl = cleanStr(body.fieldLabel || 'Student Record Field');
       const rawCat = cleanStr(body.category || '');
       const rsn = cleanStr(body.reason || 'Correction requested from Portal');
-      const clsNew = classifyCorrectionAutoApproveV793({ fieldLabel: fl, category: rawCat, reason: rsn, oldValue: body.oldValue, newValue: body.newValue });
+      const clsNew = classifyCorrectionAutoApproveV793({ fieldLabel: fl, category: rawCat, reason: rsn, oldValue: body.oldValue, newValue: body.newValue,
+        branch: cleanStr(body.branch || (viewer.allowedBranches && viewer.allowedBranches[0]) || ''), actorIsPartner: Boolean(viewer && viewer.isPartner) });
+      const feeLockV12147 = clsNew.partnerFeeLockV12147 || req.samyakPartnerFeeLockV12147 || null;
       const isMoney = clsNew.isMoneyMutation;
       const resolvedCategory = /branch\s*name/i.test(rawCat + ' ' + fl)
         ? 'Branch Name Correction'
@@ -1188,9 +1207,10 @@ function mountV760Routes(app, getPool, deps = {}) {
         studentName: cleanStr(body.studentName || 'Student'),
         sourceTab: 'Portal_Live_V760',
         category: resolvedCategory,
-        riskTier: isMoney ? 'HIGH' : 'SAFE',
-        isMoneyMutation: isMoney,
-        approvalGate: isMoney ? 'ACCOUNTS_THEN_CMD' : (clsNew.autoApprove ? 'AUTO_APPROVED_SAFE_POLICY' : 'AUDIT_OR_SUBADMIN'),
+        riskTier: feeLockV12147 ? 'TIER3_ROYALTY' : (isMoney ? 'HIGH' : 'SAFE'),
+        isMoneyMutation: isMoney || Boolean(feeLockV12147),
+        approvalGate: feeLockV12147 ? 'GIRISH_THEN_CMD' : (isMoney ? 'ACCOUNTS_THEN_CMD' : (clsNew.autoApprove ? 'AUTO_APPROVED_SAFE_POLICY' : 'AUDIT_OR_SUBADMIN')),
+        partnerFeeLockV12147: feeLockV12147 ? { tier: 3, code: feeLockV12147.code, kind: feeLockV12147.kind, deltaRs: feeLockV12147.deltaRs, routeTo: 'GIRISH_CMD' } : undefined,
         fieldLabel: fl,
         oldValue: cleanStr(body.oldValue),
         newValue: cleanStr(body.newValue),
