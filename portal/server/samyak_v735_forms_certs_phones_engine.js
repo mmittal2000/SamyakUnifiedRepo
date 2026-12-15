@@ -1611,13 +1611,15 @@ function mountV735Routes(app, getPool, v700Api) {
       const effectiveGrossDueRs = amountRs;
       const k = cleanLow(enrolmentId);
       const preStuSnap = getReconciledStudentById(enrolmentId);
-      if (!isSanityDryRun && !satCheck.cmdHoldOldSs) {
+      // v12.1.44 ZERO-HOLD: an accepted paid DUE is credited live immediately; an older screenshot is a
+      // non-blocking audit flag (Tasks → Approvals & Discrepancies), never a withheld credit.
+      if (!isSanityDryRun) {
         const prevExtra = Number(LIVE_STATE_V735.extraPaidByStudentId.get(k) || 0);
         LIVE_STATE_V735.extraPaidByStudentId.set(k, prevExtra + effectiveGrossDueRs);
         invalidateStudentSeedCacheV735();
       }
 
-      if (pool && !isSanityDryRun && !satCheck.cmdHoldOldSs) {
+      if (pool && !isSanityDryRun) {
         // v12.1.19 + v12.1.31 P0 SSOT Atomic Write-Through: atomically updates admissions + fee_receipts + payment_audit_log + mumbai_certificates_v34 + Admissions-2026 outbox
         await studentLedgerV12119.reconcileAndWriteThroughStudentFeeV12119(pool, {
           actionType: 'DUE_FEE',
@@ -1930,22 +1932,24 @@ function mountV735Routes(app, getPool, v700Api) {
     formRow.raisedIssueIds = (routeDecision.raisedIssues || []).map(x => x.issueId);
     formRow.routedDepartment = (routeDecision.raisedIssues && routeDecision.raisedIssues[0] && routeDecision.raisedIssues[0].department) || '';
     if (satCheck && satCheck.cmdHoldOldSs) {
+      // v12.1.44 ZERO-HOLD: the entry is LIVE (student, fee, receipt already written above). The older
+      // screenshot is a non-blocking audit badge routed to Tasks → Approvals & Discrepancies (CMD review).
       formRow.settled = false;
       formRow.autoApproved = false;
-      formRow.settlementStatus = 'CMD_HOLD_OLD_SCREENSHOT';
+      formRow.settlementStatus = 'LIVE_AUDIT_FLAG_OLD_SCREENSHOT';
       formRow.flaggedOldScreenshot = true;
-      formRow.cmdHoldOldScreenshot = true;
-      formRow.approvalAuthority = 'CMD_ONLY';
-      formRow.onlyCmdCanApprove = true;
-      formRow.pendingCmdCreditRs = formType === 'DUE_RECEIPT' ? amountRs : 0;
-      formRow.cmdHoldWarning = cleanStr(satCheck.cmdHoldWarning || "Flagged: Older payment screenshot saved safely on hold — this entry will be considered only after CMD's approval.");
+      formRow.auditFlagOldScreenshot = true;
+      formRow.cmdHoldOldScreenshot = false;
+      formRow.approvalAuthority = 'CMD_REVIEW_NON_BLOCKING';
+      formRow.pendingCmdCreditRs = 0;
+      formRow.auditFlagWarning = cleanStr(satCheck.cmdHoldWarning || 'Audit flag: older payment screenshot — entry is live; CMD reviews in Tasks → Approvals & Discrepancies.');
       payload.flaggedOldScreenshot = true;
-      payload.cmdHoldOldScreenshot = true;
-      payload.approvalAuthority = 'CMD_ONLY';
-      payload.onlyCmdCanApprove = true;
-      payload.pendingCmdCreditRs = formRow.pendingCmdCreditRs;
-      payload.cmdHoldWarning = formRow.cmdHoldWarning;
-      formRow.remarks = cleanStr((formRow.remarks ? formRow.remarks + ' | ' : '') + '[FLAGGED: CMD APPROVAL REQUIRED FOR OLDER SCREENSHOT]');
+      payload.auditFlagOldScreenshot = true;
+      payload.cmdHoldOldScreenshot = false;
+      payload.approvalAuthority = formRow.approvalAuthority;
+      payload.pendingCmdCreditRs = 0;
+      payload.auditFlagWarning = formRow.auditFlagWarning;
+      formRow.remarks = cleanStr((formRow.remarks ? formRow.remarks + ' | ' : '') + '[AUDIT FLAG: OLDER SCREENSHOT — LIVE, NON-BLOCKING]');
     } else if (routeDecision.raisedIssues && routeDecision.raisedIssues.length > 0) {
       formRow.settled = false;
       formRow.settlementStatus = routeDecision.settlementStatus;

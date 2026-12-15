@@ -18,6 +18,19 @@ function cleanStr(v) {
 function cleanLow(v) {
   return cleanStr(v).toLowerCase();
 }
+// v12.1.44: a task card is renderable only with a real WHAT and at least a WHY or one HOW step.
+const EMPTY_TASK_TEXT_V12144 = /^(null|undefined|n\/a|na|-|—|\(\s*·\s*\)|\W*)$/i;
+function isMeaningfulTaskTextV12144(v) {
+  const t = cleanStr(v).replace(/\s+/g, ' ');
+  return t.length >= 3 && !EMPTY_TASK_TEXT_V12144.test(t) && /[A-Za-z0-9\u0900-\u097F]/.test(t);
+}
+function isRenderableActionItemV12144(a) {
+  if (!a || typeof a !== 'object') return false;
+  if (!cleanStr(a.id)) return false;
+  if (!isMeaningfulTaskTextV12144(a.what)) return false;
+  const steps = Array.isArray(a.howSteps) ? a.howSteps.filter(isMeaningfulTaskTextV12144) : [];
+  return isMeaningfulTaskTextV12144(a.why) || steps.length > 0;
+}
 function nowIstStr() {
   const d = new Date(Date.now() + 19800000);
   return d.toISOString().replace('T', ' ').slice(0, 19) + ' IST';
@@ -684,24 +697,8 @@ function buildUnifiedMyActionsV890(viewer, v700Engine, subFilter) {
   };
 
   // 1. Role-Scoped Approvals & Discrepancies
-  if (viewer.isCmd || viewer.isSubAdmin || viewer.isAccounts || viewer.isAudit) {
-    pushAct({
-      id: 'ACT-CORR-2612-101',
-      category: 'APPROVALS_DISCREPANCIES',
-      severity: 'RED',
-      what: 'Verify Non-Cash Receipt UTR & Concession Audit on 2612-21146 (Priyanka Kumari Meena)',
-      why: 'Concession exceeds 15% threshold; clearing this unlocks official ledger balance and exam eligibility.',
-      howSteps: [
-        'Click "View Source Record" to inspect the attached payment screenshot & receipt.',
-        'Confirm the 12-digit UTR matches bank credit.',
-        'Click Approve (or Reject with reason) — status updates immediately.'
-      ],
-      sourceLabel: 'Students -> Corrections & Approvals (2612-21146)',
-      sourceDeepLink: { tab: 'STUDENTS', subTab: 'CORRECTIONS', query: '2612-21146' },
-      canApproveReject: Boolean(viewer.isCmd || viewer.isAccounts || viewer.isSubAdmin)
-    });
-  }
-
+  // v12.1.44: removed the legacy v9.0 hard-coded mock correction item (fake 2612-21146 record).
+  // Real approvals now come only from live PG queues via /api/v12144/tasks/hub.
   if (viewer.isCmd || viewer.isAccounts || email === 'ggoyal75top@gmail.com') {
     pushAct({
       id: 'ACT-ROY-2612-201',
@@ -883,6 +880,10 @@ function buildUnifiedMyActionsV890(viewer, v700Engine, subFilter) {
     });
   }
 
+  // v12.1.44 Track 1.4: never emit empty / null task cards (blank Guided Orange card with empty WHAT/WHY/HOW).
+  for (let i = actions.length - 1; i >= 0; i--) {
+    if (!isRenderableActionItemV12144(actions[i])) actions.splice(i, 1);
+  }
   const pendingRed = actions.filter(a => a.status === 'PENDING' && a.severity === 'RED').length;
   const pendingOrange = actions.filter(a => a.status === 'PENDING' && a.severity === 'ORANGE').length;
   const completedGreen = actions.filter(a => a.status !== 'PENDING' || a.severity === 'GREEN').length;
@@ -2167,6 +2168,7 @@ function registerSamyakV890Routes(app, deps = {}) {
 }
 
 module.exports = {
+  isRenderableActionItemV12144,
   CMD_EMAILS_V890,
   AFROZ_DM_HEAD_EMAILS_V890,
   GODOWN_VERIFIER_EMAILS_V890,

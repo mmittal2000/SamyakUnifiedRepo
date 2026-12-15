@@ -1,0 +1,55 @@
+{
+  "version": "v12.1.44",
+  "purpose": "Permanent Canonical Forms & Tabs Preservation Registry. Gate 160 fails if any entry below disappears from HEAD. To retire an entry, move it to `retired` with the CMD decision in the same commit.",
+  "baseline": "9683dab (12-Dec-2026, repo start) vs HEAD release/v12.1.44",
+  "forms": {
+    "file": "portal/public/portal-cdn/v260/samyak-v700-apple-os.js",
+    "ids": [
+      "NEW_ADMISSION", "DUE_RECEIPT", "CASH_SETTLEMENT", "CENTER_EXPENSE", "CERTIFICATE_CCF", "BRAND_GOVT_EXAM",
+      "BRANCH_BATCH_TRANSFER", "DATA_FEE_CORRECTION", "BOOK_STUDY_KIT", "STUDENT_LOAN_NBFC", "REQUEST_TRAINER",
+      "WALKIN_QUICK_LEAD", "STAFF_ONBOARDING", "STAFF_LEAVE", "FREE_WOMAN_RSCIT", "CATALYSTS_INCENTIVE_EXP",
+      "STUDENT_RESUME_SUBMISSION"
+    ]
+  },
+  "topTabs": {
+    "file": "portal/public/portal-cdn/v260/samyak-v700-apple-os.js",
+    "ids": ["STUDENTS", "HISAB", "FRANCHISE", "ACCOUNTS", "HR", "FACULTY_LMS", "HIRING", "OPERATIONS", "DM", "TASKS"]
+  },
+  "serverRoutes": [
+    "/api/v735/forms/prefill-student",
+    "/api/v1048/audit-team/dashboard",
+    "/api/v1048/audit-team/daily-report",
+    "/api/v12144/tasks/hub",
+    "/api/v12144/certificates/lifecycle",
+    "/api/v12144/settings/hub",
+    "/api/v12144/admin/branch-benchmarks",
+    "/api/v12144/staff-payments",
+    "/api/v12144/approvals/queue",
+    "/api/v12144/student360/:id/linked",
+    "/api/v12144/enrichment/request"
+  ],
+  "clientEntryPoints": [
+    { "fn": "openAuditTeamDailyDashboardV1048", "file": "portal/public/portal-cdn/v260/samyak-v1048-unified-master.js", "launcher": "portal/public/portal-cdn/v260/samyak-v12144-mega-release.js" },
+    { "fn": "submitAuditDailyReportV1048", "file": "portal/public/portal-cdn/v260/samyak-v1048-unified-master.js" },
+    { "fn": "openStudent360DrawerV830", "file": "portal/public/portal-cdn/v260/samyak-v700-apple-os.js" },
+    { "fn": "renderTasksHubV12144", "file": "portal/public/portal-cdn/v260/samyak-v12144-mega-release.js" },
+    { "fn": "openSettingsHubV12144", "file": "portal/public/portal-cdn/v260/samyak-v12144-mega-release.js" },
+    { "fn": "openCertificatesLifecycleV12144", "file": "portal/public/portal-cdn/v260/samyak-v12144-mega-release.js" },
+    { "fn": "openStudent360ModalV12144", "file": "portal/public/portal-cdn/v260/samyak-v12144-mega-release.js" }
+  ],
+  "restored": [
+    { "item": "Audit Team Daily Report (Students!R106)", "detail": "Modal + routes survived but no UI launcher existed anywhere in history (orphaned since 9683dab). v12.1.44 adds the launcher in Tasks → 📌 Assigned Tasks for Audit Team / Shankar / CMD; server 403 unchanged." }
+  ],
+  "movedOrRenamed": [
+    { "from": "Top tab label 'My Actions'", "to": "✅ Tasks (single hub, 🔒 Only Me default)", "commit": "v12.1.44" },
+    { "from": "GET /api/v735/forms/prefill-student (string route)", "to": "array route ['/api/v735/forms/prefill-student','/api/v735/prefill-student']", "commit": "pre-v12.1.44" },
+    { "from": "actWa10777ThreadV1050 / sendWa10777ReplyV1050", "to": "v10777 mobile-first WhatsApp inbox", "commit": "f07d727" },
+    { "from": "module-edge-guide v39 sub-tabs CORR / DISC / UTR", "to": "Tasks → ✅ Approvals & Discrepancies / ✏ Corrections", "commit": "24e205a" }
+  ],
+  "retired": [
+    { "item": "Legacy v9.0 CONTEXT-SENSITIVE ACTUAL-SCREEN mock video overlay + fake ACT-CORR-2612-101", "commit": "v12.1.44", "decision": "CMD mega-build brief (Track 3)" },
+    { "item": "Dead-file prune: compliance_selfservice_v277, confidential_partner_ledger_v42, module_intelligence_v39, module-edge-guide.v39, dm-daily creatives, *.v1050.bak", "commit": "24e205a", "decision": "v10.9.9 Phase-1 Deep Hygiene" },
+    { "item": "Dead CDN purge: samyak-hr-onboarding-v473.css and others", "commit": "4fc3faf", "decision": "v12.1.13 Gate 132" },
+    { "item": "Retired legacy Google Forms and duplicate My Actions / To-Do tabs", "commit": "n/a", "decision": "Do NOT restore (CMD)" }
+  ]
+}
