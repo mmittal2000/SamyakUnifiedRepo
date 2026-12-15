@@ -518,7 +518,7 @@
 | **Migration hygiene** | `001_bolna_desks_core.sql`, `001_DRYRUN.sql`, `001_APPLY.sql` | Any apply | Core / APPLY have no test rows; DRYRUN test rows only inside a sub-block raising `probe_rollback`, whole run ends in ROLLBACK | None |
 | **Gate 167** | `portal/tests/test_v12149_gate167_security_leads_bolna_desks_suite.js` | All of the above (103 checks, offline) | Build fails on regression | None |
 
-## 26. v12.1.50 Pro-Grade UI · Pages-Not-Popups · Pixel-Stable Tabs · Real Tasks Hub · Live Data Cleanup (Gate 168, staged on `release/v12.1.50`; migration `v12150/001` dry-run only)
+## 26. v12.1.50 Pro-Grade UI · Pages-Not-Popups · Pixel-Stable Tabs · Real Tasks Hub · Live Data Cleanup (Gate 168, live on 00707-mot; migration `v12150/001` applied 16-Dec-2026; merged `0d4ca68`)
 
 | Rule / Lock | Exact Source (`file`, symbol) | Trigger Condition | HTTP / UI Code | Bypass / Override Policy |
 |---|---|---|---|---|
