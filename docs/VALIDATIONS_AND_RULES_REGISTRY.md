@@ -518,7 +518,7 @@
 | **Migration hygiene** | `001_bolna_desks_core.sql`, `001_DRYRUN.sql`, `001_APPLY.sql` | Any apply | Core / APPLY have no test rows; DRYRUN test rows only inside a sub-block raising `probe_rollback`, whole run ends in ROLLBACK | None |
 | **Gate 167** | `portal/tests/test_v12149_gate167_security_leads_bolna_desks_suite.js` | All of the above (103 checks, offline) | Build fails on regression | None |
 
-## 26. v12.1.50 Pro-Grade UI · Pages-Not-Popups · Pixel-Stable Tabs · Real Tasks Hub · Live Data Cleanup (Gate 168, live on 00707-mot; migration `v12150/001` applied 16-Dec-2026; merged `0d4ca68`)
+## 26. v12.1.50 Pro-Grade UI · Pages-Not-Popups · Pixel-Stable Tabs · Real Tasks Hub · Live Data Cleanup (Gate 168, live on 00707-mot 02:46–03:12 IST, now rollback tag v12150; migration `v12150/001` applied 16-Dec-2026; merged `0d4ca68`)
 
 | Rule / Lock | Exact Source (`file`, symbol) | Trigger Condition | HTTP / UI Code | Bypass / Override Policy |
 |---|---|---|---|---|
@@ -541,7 +541,7 @@
 | **Partner Health bands** | `samyak_v12147_partner_hiring_engine.js` `healthScoreV12147`, `HEALTH_BANDS_V12150` | `/api/v12147/partners/health`, `/360x` | GREEN ≥ 75 · Yellow 55–74 · RED < 55; down ≥ 50 % / royalty ≥ ₹50k or > 30 d / ticket > 48 h never GREEN | None |
 | **Gate 168** | `portal/tests/test_v12150_gate168_pro_ui_pages_tasks_data_suite.js` | All of the above (72 checks; 8 read a headless report via `H168_REPORT`) | Build fails on regression | None |
 
-## 27. v12.1.51 Full 5-Step Ask Kanha Upgrade (Gate 169, staged on `release/v12.1.51`; no migration)
+## 27. v12.1.51 Full 5-Step Ask Kanha Upgrade (Gate 169, live on `00709-kap` since 16-Dec-2026 ~03:12 IST; merged `f757eae`; no migration)
 
 | Rule / Lock | Exact Source (`file`, symbol) | Trigger Condition | HTTP / UI Code | Bypass / Override Policy |
 |---|---|---|---|---|
