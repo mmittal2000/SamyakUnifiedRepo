@@ -58,6 +58,7 @@ const STATE_V999 = {
 
 const PERMANENT_REPLACED_OR_PURGED_EMAILS_V999 = new Map([
   ['swamimanisha00@gmail.com', 'manishapathriya@gmail.com'],
+  ['manishapathariya@gmail.com', 'manishapathriya@gmail.com'],
   ['zahidkhan.samyak@gmail.com', '']
 ]);
 
@@ -439,6 +440,49 @@ async function runPgBootHealerV999(pool, deps) {
         if (v760Engine && v760Engine.STATE_V760 && v760Engine.STATE_V760.userOverridesByEmail) {
           v760Engine.STATE_V760.userOverridesByEmail.set(emU, Object.assign({}, u));
         }
+      }
+    }
+
+    // v12.1.39 (WISH-130411): Purge typo twin email & hydrate admin_staff_edits_lock_v12131 LAST so Admin edits always win!
+    await Promise.all([
+      pool.query(`DELETE FROM portal_user_role_module_branch_v970 WHERE lower(email) = 'manishapathariya@gmail.com'`).catch(() => {}),
+      pool.query(`DELETE FROM samyak_portal_users_override_v760 WHERE lower(email) = 'manishapathariya@gmail.com'`).catch(() => {}),
+      pool.query(`DELETE FROM admin_staff_edits_lock_v12131 WHERE lower(email) = 'manishapathariya@gmail.com'`).catch(() => {}),
+      pool.query(`DELETE FROM mumbai_portal_access_v52 WHERE lower(email) = 'manishapathariya@gmail.com'`).catch(() => {})
+    ]);
+    const lockResV12139 = await pool.query(`SELECT * FROM admin_staff_edits_lock_v12131 WHERE admin_override_locked = TRUE`).catch(() => ({ rows: [] }));
+    for (const lr of (lockResV12139.rows || [])) {
+      const emL = cleanLow(lr.email);
+      if (!emL || (PERMANENT_REPLACED_OR_PURGED_EMAILS_V999.has(emL) && PERMANENT_REPLACED_OR_PURGED_EMAILS_V999.get(emL) !== emL)) continue;
+      const brArrL = Array.isArray(lr.allowed_branches_json) ? lr.allowed_branches_json : [];
+      const modArrL = Array.isArray(lr.allowed_modules_json) && lr.allowed_modules_json.length
+        ? lr.allowed_modules_json
+        : (v970Mod && typeof v970Mod.defaultModulesForRoleV970 === 'function' ? v970Mod.defaultModulesForRoleV970(lr.role, emL) : []);
+      const safeBranchesL = (franchisePartnerScopedList.includes(emL) && brArrL.length < 50) ? [] : brArrL;
+      const recL = {
+        email: emL,
+        staffName: cleanStr(lr.staff_name || emL),
+        role: cleanStr(lr.role || 'Counselor'),
+        allowedModules: modArrL,
+        branchGroups: [],
+        customBranches: safeBranchesL,
+        allowedBranches: safeBranchesL,
+        canViewAllBranches: (!franchisePartnerScopedList.includes(emL)) && Boolean(
+          safeBranchesL.some(x => /^(all|head office)$/i.test(String(x || ''))) ||
+          /^(cmd|admin|sub-?admin|accounts|hr(?:\s*&\s*hiring)?)$/i.test(cleanStr(lr.role))
+        ),
+        active: lr.active !== false,
+        deactivatedReason: lr.active === false ? 'Deactivated by Admin' : '',
+        adminOverrideLocked: true
+      };
+      if (v970Mod && v970Mod.STATE_V970 && v970Mod.STATE_V970.userAccessByEmail) {
+        v970Mod.STATE_V970.userAccessByEmail.set(emL, recL);
+      }
+      if (v760Engine && v760Engine.STATE_V760 && v760Engine.STATE_V760.userOverridesByEmail) {
+        v760Engine.STATE_V760.userOverridesByEmail.set(emL, Object.assign({}, recL, { name: recL.staffName }));
+      }
+      if (samyakV700 && typeof samyakV700.registerDynamicUserV710 === 'function') {
+        samyakV700.registerDynamicUserV710(recL);
       }
     }
 

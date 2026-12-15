@@ -13,7 +13,7 @@
   window.__SMYK_SHELL_V2_BOOTED__ = true;
   window.__SMYK_SHELL_V2_ACTIVE = true;
 
-  var VER = '12138g2';
+  var VER = '12139';
   var IS_SAFARI = typeof navigator !== 'undefined' && /^((?!chrome|android).)*safari/i.test(navigator.userAgent || '');
   var ALPHA_EXT = IS_SAFARI ? '.mov' : '.webm';
   var CLIPS = {
@@ -34,10 +34,15 @@
 
   var audioGen = 0;
   var activeAudioEl = null;
+  var activeBufferSource = null;
+  var kanhaAudioCtx = null;
+  var kanhaAudioEl = null;
+  var ttsSafetyTimer = 0;
   var fluteCtx = null;
   var fluteNodes = [];
   var flutePlaying = false;
   var micOn = false;
+  var talkSessionActive = false;
   var voiceEnabled = false;
   var ttsPlaying = false;
   var lastTtsEndedAt = 0;
@@ -124,11 +129,50 @@
     }
   }
 
+  var SILENT_WAV_DATA_URI = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
+
+  function unlockKanhaAudioOutputV2() {
+    try {
+      var Ctx = window.AudioContext || window.webkitAudioContext;
+      if (Ctx) {
+        if (!kanhaAudioCtx || kanhaAudioCtx.state === 'closed') {
+          kanhaAudioCtx = new Ctx();
+        }
+        if (kanhaAudioCtx && kanhaAudioCtx.state === 'suspended' && typeof kanhaAudioCtx.resume === 'function') {
+          kanhaAudioCtx.resume().catch(function () {});
+        }
+      }
+    } catch (_eCtx) {}
+    try {
+      if (!kanhaAudioEl && typeof window.Audio === 'function') {
+        kanhaAudioEl = new window.Audio();
+        kanhaAudioEl.preload = 'auto';
+      }
+      if (kanhaAudioEl && !kanhaAudioEl.__smykPrimed && !ttsPlaying) {
+        kanhaAudioEl.__smykPrimed = true;
+        kanhaAudioEl.muted = true;
+        kanhaAudioEl.src = SILENT_WAV_DATA_URI;
+        var p = kanhaAudioEl.play();
+        if (p && typeof p.then === 'function') {
+          p.then(function () {
+            try {
+              if (!ttsPlaying && activeAudioEl !== kanhaAudioEl) {
+                kanhaAudioEl.pause();
+                kanhaAudioEl.currentTime = 0;
+              }
+            } catch (_eP2) {}
+          }).catch(function () {});
+        }
+      }
+    } catch (_eEl) {}
+    return true;
+  }
+
   function stopMicV2() {
     micOn = false;
     clearTimeout(micResumeTimer);
     if (recInstance) {
-      try { recInstance.onresult = null; recInstance.onend = null; recInstance.stop(); } catch (_eR) {}
+      try { recInstance.onresult = null; recInstance.onend = null; recInstance.onerror = null; recInstance.abort(); } catch (_eR) {}
       recInstance = null;
     }
     if (mediaRec && mediaRec.state !== 'inactive') {
@@ -147,8 +191,18 @@
     audioGen += 1;
     ttsPlaying = false;
     clearTimeout(micResumeTimer);
+    clearTimeout(ttsSafetyTimer);
+    ttsSafetyTimer = 0;
+    if (!opts.keepTalk) {
+      talkSessionActive = false;
+    }
+    if (activeBufferSource) {
+      try { activeBufferSource.onended = null; activeBufferSource.stop(0); } catch (_eBs) {}
+      try { activeBufferSource.disconnect(); } catch (_eBd) {}
+      activeBufferSource = null;
+    }
     if (activeAudioEl) {
-      try { activeAudioEl.pause(); activeAudioEl.src = ''; } catch (_eA) {}
+      try { activeAudioEl.onended = null; activeAudioEl.onerror = null; activeAudioEl.pause(); activeAudioEl.removeAttribute('src'); } catch (_eA) {}
       activeAudioEl = null;
     }
     stopFluteAudioV2();
@@ -164,7 +218,7 @@
       stopMicV2();
     }
     if (stageMoodState !== 'celebrating') {
-      setStageMoodStateV2(micOn ? 'listening' : 'idle');
+      setStageMoodStateV2((micOn || talkSessionActive) ? 'listening' : 'idle');
     }
     updateDrawerButtonStatesV2();
     return audioGen;
@@ -187,7 +241,7 @@
     if (spokenMessageIds && spokenMessageIds.has(msgKey)) return false;
     if (spokenMessageIds) spokenMessageIds.add(msgKey);
 
-    var gen = stopAllKanhaAudio({ keepMic: micOn });
+    var gen = stopAllKanhaAudio({ keepMic: micOn, keepTalk: talkSessionActive });
     ttsPlaying = true;
     lastSpokenTextNorm = normText;
     // Pause Web Speech dictation cleanly while audio plays so speakers NEVER self-transcribe
@@ -195,18 +249,28 @@
       try { recInstance.abort(); } catch (_eAbrt) {}
     }
     playStageClipV2('namaste', { state: 'speaking' });
+    var ttsFinished = false;
     var finishTts = function () {
+      if (ttsFinished) return;
+      ttsFinished = true;
+      clearTimeout(ttsSafetyTimer);
+      ttsSafetyTimer = 0;
+      activeBufferSource = null;
       if (activeAudioEl) activeAudioEl = null;
       ttsPlaying = false;
       lastTtsEndedAt = Date.now();
-      setStageMoodStateV2(micOn ? 'listening' : 'idle');
-      if (micOn && drawerOpen && recInstance) {
+      setStageMoodStateV2((micOn || talkSessionActive) ? 'listening' : 'idle');
+      if ((micOn || talkSessionActive) && drawerOpen) {
         clearTimeout(micResumeTimer);
         micResumeTimer = setTimeout(function () {
-          if (micOn && drawerOpen && !ttsPlaying && recInstance) {
-            try { recInstance.start(); } catch (_eRes) {}
+          if ((micOn || talkSessionActive) && drawerOpen && !ttsPlaying) {
+            if (recInstance) {
+              try { recInstance.start(); } catch (_eRes) { armContinuousSpeechRecV2(); }
+            } else {
+              armContinuousSpeechRecV2();
+            }
           }
-        }, 900);
+        }, 450);
       }
     };
     try {
@@ -222,11 +286,52 @@
         finishTts();
         return false;
       }
-      var audio = new window.Audio('data:' + (data.mimeType || 'audio/wav') + ';base64,' + data.audioBase64);
-      activeAudioEl = audio;
-      audio.onended = finishTts;
-      audio.onerror = finishTts;
-      await audio.play().catch(finishTts);
+      var binStr = window.atob(data.audioBase64);
+      var bytes = new Uint8Array(binStr.length);
+      for (var bi = 0; bi < binStr.length; bi++) bytes[bi] = binStr.charCodeAt(bi);
+      window.__SMYK_KANHA_LAST_AUDIO_BYTES = Number(data.audioBytes || bytes.length || 0);
+      window.__SMYK_KANHA_LAST_TTS_ENGINE = String(data.engine || res.headers.get('X-Samyak-TTS-Engine') || '');
+
+      var playedViaWebAudio = false;
+      try {
+        var Ctx = window.AudioContext || window.webkitAudioContext;
+        if (Ctx) {
+          if (!kanhaAudioCtx || kanhaAudioCtx.state === 'closed') {
+            kanhaAudioCtx = new Ctx();
+          }
+          if (kanhaAudioCtx.state === 'suspended' && typeof kanhaAudioCtx.resume === 'function') {
+            await kanhaAudioCtx.resume().catch(function () {});
+          }
+          var decodedBuf = await kanhaAudioCtx.decodeAudioData(bytes.buffer.slice(0));
+          if (gen !== audioGen) { ttsPlaying = false; return false; }
+          var srcNode = kanhaAudioCtx.createBufferSource();
+          srcNode.buffer = decodedBuf;
+          srcNode.connect(kanhaAudioCtx.destination);
+          activeBufferSource = srcNode;
+          srcNode.onended = finishTts;
+          var estMs = Math.min(18000, Math.max(2000, Math.ceil((decodedBuf.duration || 2) * 1000) + 900));
+          ttsSafetyTimer = setTimeout(finishTts, estMs);
+          srcNode.start(0);
+          playedViaWebAudio = true;
+          return true;
+        }
+      } catch (_eWa) {
+        playedViaWebAudio = false;
+      }
+
+      if (!playedViaWebAudio) {
+        if (gen !== audioGen) { ttsPlaying = false; return false; }
+        var el = kanhaAudioEl || new window.Audio();
+        kanhaAudioEl = el;
+        el.muted = false;
+        el.src = 'data:' + (data.mimeType || 'audio/wav') + ';base64,' + data.audioBase64;
+        activeAudioEl = el;
+        el.onended = finishTts;
+        el.onerror = finishTts;
+        ttsSafetyTimer = setTimeout(finishTts, 16000);
+        await el.play().catch(finishTts);
+        return true;
+      }
       return true;
     } catch (_eSp) {
       finishTts();
@@ -729,6 +834,7 @@
     document.body.appendChild(t);
     var hb = t.querySelector('[data-gift-hear="1"]');
     if (hb) hb.onclick = function (ev) {
+      unlockKanhaAudioOutputV2();
       if (ev && ev.isTrusted) speakKanhaClickOnlyV2('Shabash! Aapne ' + gift.name + ' Sacred Gift unlock kiya hai!', { fromUserTurn: true, msgId: 'gift-' + gift.id + '-' + Date.now() });
     };
     var cb = t.querySelector('[data-gift-close="1"]');
@@ -950,9 +1056,10 @@
     if (!d) return;
     var micBtn = d.querySelector('[data-k2-btn="mic"]');
     var voiceBtn = d.querySelector('[data-k2-btn="voice"]');
+    var talkActive = Boolean(micOn || talkSessionActive);
     if (micBtn) {
-      micBtn.classList.toggle('is-mic-live', micOn);
-      micBtn.textContent = micOn ? '🔴 Mic On' : '🎤 Talk';
+      micBtn.classList.toggle('is-mic-live', talkActive);
+      micBtn.textContent = talkActive ? '🔴 Mic On' : '🎤 Talk';
     }
     if (voiceBtn) {
       voiceBtn.classList.toggle('is-active', voiceEnabled);
@@ -1036,60 +1143,93 @@
     }
   }
 
+  function armContinuousSpeechRecV2() {
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) return false;
+    try {
+      if (recInstance) {
+        try { recInstance.onresult = null; recInstance.onend = null; recInstance.onerror = null; recInstance.abort(); } catch (_eOld) {}
+        recInstance = null;
+      }
+      var rec = new SR();
+      rec.lang = 'hi-IN';
+      rec.continuous = false;
+      rec.interimResults = true;
+      rec.onresult = function (ev) {
+        // Strict acoustic echo firewall: ignore any recognition while TTS plays or within 900ms cooldown
+        if (ttsPlaying || (Date.now() - lastTtsEndedAt) < 900) return;
+        var finalStr = '';
+        var interimStr = '';
+        for (var i = ev.resultIndex; i < ev.results.length; i++) {
+          var tr = ev.results[i][0] && ev.results[i][0].transcript ? ev.results[i][0].transcript : '';
+          if (ev.results[i].isFinal) finalStr += ' ' + tr;
+          else interimStr += ' ' + tr;
+        }
+        var inp = document.getElementById('smykK2Input');
+        if (inp && interimStr.trim()) inp.value = interimStr.trim();
+        var cleanFinal = finalStr.trim();
+        if (cleanFinal) {
+          var finNorm = cleanFinal.toLowerCase().replace(/[^a-z0-9\u0900-\u097f]+/g, ' ').trim();
+          if (lastSpokenTextNorm && finNorm && (lastSpokenTextNorm.indexOf(finNorm) !== -1 || finNorm.indexOf(lastSpokenTextNorm.slice(0, 32)) !== -1)) {
+            return;
+          }
+          if (inp) inp.value = '';
+          askKanhaQueryV2(cleanFinal, true, true);
+        }
+      };
+      rec.onend = function () {
+        if ((micOn || talkSessionActive) && drawerOpen && !ttsPlaying) {
+          var waitMs = Math.max(450, 900 - (Date.now() - lastTtsEndedAt));
+          clearTimeout(micResumeTimer);
+          micResumeTimer = setTimeout(function () {
+            if ((micOn || talkSessionActive) && drawerOpen && !ttsPlaying) {
+              try {
+                if (recInstance === rec) rec.start();
+                else armContinuousSpeechRecV2();
+              } catch (_eRestart) {
+                armContinuousSpeechRecV2();
+              }
+            }
+          }, waitMs);
+        }
+      };
+      rec.onerror = function (ev) {
+        var code = ev && ev.error ? String(ev.error) : '';
+        if (code === 'no-speech' || code === 'aborted') return;
+        if (code === 'not-allowed' || code === 'service-not-allowed' || code === 'audio-capture') {
+          micOn = false;
+          if (recInstance === rec) recInstance = null;
+          updateDrawerButtonStatesV2();
+          return;
+        }
+        stopMicV2();
+      };
+      recInstance = rec;
+      micOn = true;
+      rec.start();
+      playStageClipV2('sarathi', { state: 'listening' });
+      updateDrawerButtonStatesV2();
+      return true;
+    } catch (_eSr) {
+      return false;
+    }
+  }
+
   function startHinglishMicV2() {
-    if (micOn) {
+    unlockKanhaAudioOutputV2();
+    if (micOn || talkSessionActive) {
+      talkSessionActive = false;
       stopMicV2();
       return;
     }
-    // Barge-in: immediately stop any Kanha playback when mic starts
-    stopAllKanhaAudio({ keepMic: true });
-    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (SR) {
-      try {
-        var rec = new SR();
-        rec.lang = 'hi-IN';
-        rec.continuous = false;
-        rec.interimResults = true;
-        rec.onresult = function (ev) {
-          // Strict acoustic echo firewall: ignore any recognition while TTS plays or within 900ms cooldown
-          if (ttsPlaying || (Date.now() - lastTtsEndedAt) < 900) return;
-          var finalStr = '';
-          var interimStr = '';
-          for (var i = ev.resultIndex; i < ev.results.length; i++) {
-            var tr = ev.results[i][0] && ev.results[i][0].transcript ? ev.results[i][0].transcript : '';
-            if (ev.results[i].isFinal) finalStr += ' ' + tr;
-            else interimStr += ' ' + tr;
-          }
-          var inp = document.getElementById('smykK2Input');
-          if (inp && interimStr.trim()) inp.value = interimStr.trim();
-          var cleanFinal = finalStr.trim();
-          if (cleanFinal) {
-            var finNorm = cleanFinal.toLowerCase().replace(/[^a-z0-9\u0900-\u097f]+/g, ' ').trim();
-            if (lastSpokenTextNorm && finNorm && (lastSpokenTextNorm.indexOf(finNorm) !== -1 || finNorm.indexOf(lastSpokenTextNorm.slice(0, 32)) !== -1)) {
-              return;
-            }
-            if (inp) inp.value = '';
-            askKanhaQueryV2(cleanFinal, true, true);
-          }
-        };
-        rec.onend = function () {
-          if (micOn && drawerOpen && !ttsPlaying && (Date.now() - lastTtsEndedAt) >= 900) {
-            clearTimeout(micResumeTimer);
-            micResumeTimer = setTimeout(function () {
-              if (micOn && drawerOpen && !ttsPlaying && recInstance) {
-                try { rec.start(); } catch (_eRestart) { stopMicV2(); }
-              }
-            }, 350);
-          }
-        };
-        rec.onerror = function () { stopMicV2(); };
-        recInstance = rec;
-        micOn = true;
-        rec.start();
-        playStageClipV2('sarathi', { state: 'listening' });
-        updateDrawerButtonStatesV2();
-        return;
-      } catch (_eSr) {}
+    // Barge-in & Continuous Two-Way Talk ON: automatically enable Voice + continuous Talk session
+    stopAllKanhaAudio({ keepMic: true, keepTalk: true });
+    talkSessionActive = true;
+    voiceEnabled = true;
+    updateDrawerButtonStatesV2();
+
+    if (armContinuousSpeechRecV2()) {
+      return;
     }
 
     // Fallback MediaRecorder -> /api/v12115/companion/stt
@@ -1114,7 +1254,7 @@
               body: JSON.stringify({ audioBase64: fr.result, mimeType: blob.type })
             })
               .then(function (r) { return r.json(); })
-              .then(function (d) { if (d && d.transcript) askKanhaQueryV2(d.transcript, true); })
+              .then(function (d) { if (d && d.transcript) askKanhaQueryV2(d.transcript, true, true); })
               .catch(function () {});
           };
           fr.readAsDataURL(blob);
@@ -1122,10 +1262,13 @@
         mr.start();
       }).catch(function () {
         appendChatMsgV2('kanha', 'Browser mic permission blocked hai — neeche Hinglish type karke pooch sakte hain.');
-        stopMicV2();
+        micOn = false;
+        updateDrawerButtonStatesV2();
       });
     } else {
       appendChatMsgV2('kanha', 'Voice mic is device par available nahi hai — type karke poochein.');
+      micOn = false;
+      updateDrawerButtonStatesV2();
     }
   }
 
@@ -1281,8 +1424,9 @@
     d.querySelector('#smykK2CloseBtn').onclick = function () { closeDrawerV2(); };
     d.querySelector('[data-k2-btn="mic"]').onclick = function () { startHinglishMicV2(); };
     d.querySelector('[data-k2-btn="voice"]').onclick = function () {
-      if (activeAudioEl) {
-        stopAllKanhaAudio({ keepMic: micOn });
+      unlockKanhaAudioOutputV2();
+      if (ttsPlaying || activeAudioEl || activeBufferSource) {
+        stopAllKanhaAudio({ keepMic: micOn, keepTalk: talkSessionActive });
         voiceEnabled = false;
         updateDrawerButtonStatesV2();
         return;
@@ -1290,9 +1434,21 @@
       voiceEnabled = !voiceEnabled;
       updateDrawerButtonStatesV2();
       if (!voiceEnabled) {
-        stopAllKanhaAudio({ keepMic: micOn });
+        stopAllKanhaAudio({ keepMic: micOn, keepTalk: talkSessionActive });
       }
     };
+    d.addEventListener('pointerdown', function (ev) {
+      if (!ttsPlaying) return;
+      var tgt = ev && ev.target;
+      if (tgt && tgt.closest && tgt.closest('[data-k2-btn="mic"], [data-k2-btn="voice"], #smykK2CloseBtn')) return;
+      stopAllKanhaAudio({ keepMic: micOn, keepTalk: talkSessionActive });
+      if (talkSessionActive && drawerOpen) {
+        clearTimeout(micResumeTimer);
+        micResumeTimer = setTimeout(function () {
+          if (talkSessionActive && drawerOpen && !ttsPlaying) armContinuousSpeechRecV2();
+        }, 250);
+      }
+    });
     d.querySelector('[data-k2-btn="guide"]').onclick = function () {
       drawerTab = 'chat';
       renderDrawerTabContentV2();
@@ -1314,6 +1470,7 @@
     var inp = d.querySelector('#smykK2Input');
     var sendBtn = d.querySelector('#smykK2SendBtn');
     var submitInput = function (ev) {
+      unlockKanhaAudioOutputV2();
       var val = inp ? inp.value.trim() : '';
       if (!val) return;
       inp.value = '';
@@ -1336,6 +1493,7 @@
   }
 
   function openDrawerV2(tab) {
+    unlockKanhaAudioOutputV2();
     if (tab) drawerTab = tab;
     var d = ensureDrawerV2();
     var rb = document.getElementById('smykK2RoleBadge');
@@ -1348,25 +1506,38 @@
 
   function closeDrawerV2() {
     drawerOpen = false;
+    talkSessionActive = false;
     var d = document.getElementById('smykKanhaDrawerV2');
     if (d) d.classList.remove('is-open');
-    stopAllKanhaAudio();
+    stopAllKanhaAudio({ keepMic: false });
   }
 
   function toggleDrawerV2() {
+    unlockKanhaAudioOutputV2();
     if (drawerOpen) closeDrawerV2();
     else openDrawerV2();
   }
 
-  // Click-outside & Esc close for Ask Kanha & Progress Drawers
-  document.addEventListener('click', function (ev) {
-    if (drawerOpen) {
-      var d = document.getElementById('smykKanhaDrawerV2');
-      var st = document.getElementById('s137KanhaStage');
-      if (d && !d.contains(ev.target) && (!st || !st.contains(ev.target))) {
-        closeDrawerV2();
-      }
+  // Click-outside (pointerdown + click fallback) & Esc close for Ask Kanha & Progress Drawers
+  function handleOutsideKanhaTargetV2(target) {
+    if (!drawerOpen && !talkSessionActive && !ttsPlaying) return;
+    var d = document.getElementById('smykKanhaDrawerV2');
+    var st = document.getElementById('s137KanhaStage');
+    var agentBtn = target && target.closest ? target.closest('[data-v2-agent-wired="1"], [data-edge-btn="TALKING_AI_AGENT"]') : null;
+    if (agentBtn) return;
+    if (d && !d.contains(target) && (!st || !st.contains(target))) {
+      talkSessionActive = false;
+      stopAllKanhaAudio({ keepMic: false });
+      if (drawerOpen) closeDrawerV2();
     }
+  }
+
+  document.addEventListener('pointerdown', function (ev) {
+    if (ev && ev.target) handleOutsideKanhaTargetV2(ev.target);
+  }, true);
+
+  document.addEventListener('click', function (ev) {
+    if (ev && ev.target) handleOutsideKanhaTargetV2(ev.target);
     var pd = document.getElementById('s137ProgressDrawer');
     var bar = document.getElementById('smyk1110BansuriBar');
     if (pd && !pd.contains(ev.target) && (!bar || !bar.contains(ev.target))) {
@@ -1393,7 +1564,7 @@
   }
 
   window.SamyakShellV2 = {
-    version: 'v12.1.38',
+    version: 'v12.1.39',
     syncAll: syncAllV2,
     syncHeader: syncHeaderV2,
     syncRightDock: syncRightDockV2,
@@ -1404,7 +1575,7 @@
   };
 
   window.SamyakKanhaV2 = {
-    version: 'v12.1.38g',
+    version: 'v12.1.39',
     clips: Object.keys(CLIPS),
     clipCount: Object.keys(CLIPS).length,
     currentClip: function () { return currentClipKey; },
@@ -1415,6 +1586,9 @@
     close: closeDrawerV2,
     toggle: toggleDrawerV2,
     ask: askKanhaQueryV2,
+    unlockAudio: unlockKanhaAudioOutputV2,
+    isTalkActive: function () { return talkSessionActive; },
+    isVoiceEnabled: function () { return voiceEnabled; },
     speakClickOnly: speakKanhaClickOnlyV2,
     stopAllAudio: stopAllKanhaAudio,
     playClip: playStageClipV2,

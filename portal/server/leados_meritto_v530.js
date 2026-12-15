@@ -1002,7 +1002,41 @@ async function createOrUpdateLeadWithTimelineV530(pool, payload = {}, actor = { 
   const stage = sanitizeNoDemoV530(payload.stage || payload.lead_stage || 'New');
   const subStage = sanitizeNoDemoV530(payload.subStage || payload.lead_sub_stage || 'Fresh Enquiry');
   const quotedFee = Math.max(0, parseFloat(String(payload.quotedFee || payload.field_fees_conveyed_in_inr || '0').replace(/[^0-9.]/g, '')) || 0);
-  const counselor = sanitizeNoDemoV530(payload.counselor || payload.field_lead_counselled_by || actor.name || 'Branch Counselor');
+  const rawCounselor = sanitizeNoDemoV530(payload.counselor || payload.field_lead_counselled_by || '');
+  let counselor = rawCounselor;
+  let ownerEmail = sanitizeNoDemoV530(payload.ownerEmail || payload.owner_email || (actor && !/api@samyakinfotech\.com|website/i.test(String(actor.email || '')) ? actor.email : '') || '');
+  const needsAutoCounselorAssign = !counselor || /^(?:samyak\s*ai\s*website\s*guide|website\s*guide|branch\s*counselor|lead\s*os\s*api|unassigned)$/i.test(counselor);
+  if (needsAutoCounselorAssign || !ownerEmail) {
+    try {
+      const bKey = String(branchCanon || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+      const cRowsRes = await pool.query(
+        `SELECT email, staff_name, role_clean, allowed_branches
+           FROM mumbai_portal_access_v52
+          WHERE is_active = TRUE
+            AND lower(coalesce(role_clean, '')) ~ '(counselor|counsellor|branch|sales|manager|head)'
+          ORDER BY updated_at DESC NULLS LAST, email ASC`
+      ).catch(() => ({ rows: [] }));
+      const candidates = (cRowsRes.rows || []).filter(r => {
+        const brList = Array.isArray(r.allowed_branches) ? r.allowed_branches : [];
+        return brList.some(b => {
+          const bk = String(b || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+          return bk && bKey && (bk === bKey || bk.includes(bKey) || bKey.includes(bk));
+        });
+      });
+      const poolList = candidates.length > 0
+        ? candidates
+        : (cRowsRes.rows || []).filter(r => /brand|head|admin|counsel/i.test(String(r.role_clean || '')) && !/demo|test|probe/i.test(String(r.email || '')));
+      if (poolList.length > 0) {
+        const rrIdx = Math.abs(mob10.split('').reduce((a, ch) => a + ch.charCodeAt(0), 0)) % poolList.length;
+        const picked = poolList[rrIdx];
+        if (needsAutoCounselorAssign && picked && picked.staff_name) counselor = sanitizeNoDemoV530(picked.staff_name);
+        if (!ownerEmail && picked && picked.email) ownerEmail = String(picked.email).trim().toLowerCase();
+      }
+    } catch (_eAssign) {}
+  }
+  if (!counselor || /^samyak\s*ai\s*website\s*guide$/i.test(counselor)) {
+    counselor = sanitizeNoDemoV530(actor.name && !/website\s*guide|api/i.test(actor.name) ? actor.name : 'Branch Counselor');
+  }
   const nextFollowup = sanitizeNoDemoV530(payload.nextFollowupDate || payload.next_followup_date || ist.ddMmmYyyy);
   const note = sanitizeNoDemoV530(payload.notes || payload.field_important_points || '');
   const verified = payload.verified !== false;
@@ -1082,7 +1116,7 @@ async function createOrUpdateLeadWithTimelineV530(pool, payload = {}, actor = { 
       String(payload.email || '').trim(), cityOrPin, branchCanon, isBo,
       stage, subStage, verified, source, publisher, campaign,
       courseCat, course, secondCourse, String(payload.batchMode || 'Offline'), quotedFee,
-      counselor, String(actor.email || ''), note ? 1 : 0, aiScore, nextFollowup, note,
+      counselor, ownerEmail, note ? 1 : 0, aiScore, nextFollowup, note,
       JSON.stringify(customFields), ist.stampIst
     ]
   );

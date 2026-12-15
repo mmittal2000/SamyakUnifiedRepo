@@ -408,12 +408,14 @@ function classifyViewerAccessV700(rawEmail, overrideRole, rawRealEmail) {
     (matched && cleanLow(matched.staffName).includes(cleanLow(h.custodian)) && h.balanceRs >= 0 && ['zahid','anand','ankit','rakesh','shankar','krishna','sarwar','dev','ajit','ranjeet'].includes(cleanLow(h.custodian)))
   ) || null) : null;
 
+  const adminOverrideLockedV12139 = Boolean(!safeOverrideRole && matched && matched.adminOverrideLocked && cleanStr(matched.role));
   const staffLow = matched ? cleanLow(matched.staffName) : email;
-  const isHiringTeam = (!safeOverrideRole && (HIRING_TEAM_EMAILS_V700.has(email) || ['hemlata', 'garima', 'manisha', 'avantika', 'jarnail'].some(n => staffLow.includes(n)))) || rolesArray.includes('HIRING_TEAM');
+  const isHiringTeam = (!adminOverrideLockedV12139 && !safeOverrideRole && (HIRING_TEAM_EMAILS_V700.has(email) || ['hemlata', 'garima', 'manisha', 'avantika', 'jarnail'].some(n => staffLow.includes(n)))) || rolesArray.includes('HIRING_TEAM') || (matched && /\b(?:hiring\s*team|hr\s*&\s*hiring)\b/i.test(cleanStr(matched.role)));
 
   const rawRole = safeOverrideRole || (
     isCmd ? 'Superadmin' :
     isSubAdmin ? 'Sub-Admin' :
+    adminOverrideLockedV12139 ? matched.role :
     isArpita ? 'Equal-Partner' :
     isAccounts ? 'Accounts' :
     isAudit ? 'Audit' :

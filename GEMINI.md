@@ -35,3 +35,9 @@
 6. **7-Day Fallback Toggle & `<10s` Rollback (`v1057+` Modules)**
    - Newly shipped v1057+ modules (`samyak_v1057_hisab_reconcile_settlement_batchc_engine.js`, `samyak_v10777_whatsapp_chat_inbox_engine.js`) respect `SAMYAK_V1057_MODULES_ENABLED` (default `'1'`; set `'0'` via Cloud Run env to disable without rebuild).
    - Every CI deploy tags the previous live revision as `v1057-fallback` so any regression can revert 100% traffic in `<10s` via `gcloud run services update-traffic samyak-portal-v3 --to-tags=v1057-fallback=100 --region asia-south1 --project samyak-one-portal`.
+
+7. **Living-Bible Docs-with-Code Rule & Explicit CMD Approval Locks**
+   - Every future release or commit modifying **any** API/WebSocket route, PostgreSQL table or view, validation/RBAC rule, UI shell module (`samyak-shell-v2.js` / Kanha), or GCP job/scheduler/uptime check **MUST** update the matching section of `docs/SAMYAK_PORTAL_BIBLE.md` and `docs/VALIDATIONS_AND_RULES_REGISTRY.md` in the **same commit**.
+   - **NEVER** modify `gas/` or deploy/push GAS `@352` (`clasp push` / `clasp deploy`) without explicit CMD approval.
+   - **NEVER** unpause Digital Fee Receipt (`HTTP 403`, `SAMYAK_DIGITAL_FEE_RECEIPT_ENABLED=1` or removing the `403` guard on `/api/v12132/receipts/*` and `/verify-receipt/:receiptNo`) without explicit CMD approval.
+   - Never log, commit, or embed environment variable secret values — list **NAMES ONLY** in documentation (`docs/SAMYAK_PORTAL_BIBLE.md`, `AGENTS.md`, `.cursorrules`).

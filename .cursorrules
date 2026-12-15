@@ -1,0 +1,22 @@
+# SamyakUnifiedRepo — Cursor / AI Assistant Guardrails
+
+ALWAYS obey every rule below before planning, editing, or shipping code in `SamyakUnifiedRepo`:
+
+1. **LIVING-BIBLE DOCS-WITH-CODE RULE:**
+   - Every commit modifying ANY route, PostgreSQL table/view, validation or RBAC rule, Shell v2 / Kanha UI module, or GCP job/scheduler/uptime check MUST update the matching sections of `docs/SAMYAK_PORTAL_BIBLE.md` and `docs/VALIDATIONS_AND_RULES_REGISTRY.md` in the **exact same commit**.
+   - See `AGENTS.md` and `GEMINI.md` for full architecture anchors and governance details.
+
+2. **EXPLICIT CMD-ONLY FREEZE LOCKS:**
+   - NEVER modify `gas/` or run `clasp push` / `clasp deploy` (GAS deployment `@352` is STRICTLY FROZEN unless CMD explicitly approves).
+   - NEVER unpause Digital Fee Receipt (`HTTP 403` on `/api/v12132/receipts/generate`, `/api/v12132/receipts/render/:receiptNo`, `/verify-receipt/:receiptNo`, or `SAMYAK_DIGITAL_FEE_RECEIPT_ENABLED=1`) without explicit CMD approval.
+
+3. **DEPLOY WINDOW LOCK & PRE-BUILD TRIAGE:**
+   - Zero live Cloud Run or GAS deploys during Monday–Friday 09:30 AM – 08:15 PM IST unless explicitly emergency-overridden by CMD (`[CMD-EMERGENCY]` or `emergency_override: true`).
+   - Always check live `/api/v71/portal-wishes`, Cloud Run 5xx/error logs, and `Portal Issues` Google Sheet (`1ahvcCT6NjRD7BaB62vVNth0r5RzAc1RdVrbmfe5EEsk`) before new feature work.
+   - Make minimal direct edits only (no `.bash` bundles, no Drive uploads); run `node --check` and `python3 portal/samyak_sanity_test.py --local --dir ./portal` before deploy.
+
+4. **PORTAL INVARIANTS & SECURITY:**
+   - Maintain 0-drift PostgreSQL SSOT across `admissions`, `fee_receipts`, `mumbai_leados_leads_v530`, `mumbai_certificates_v34`, `v_canonical_student_fee_ledger`, `financial_ledger_immutable`, and `samyak_global_mutation_epoch`.
+   - Never break `req.samyakVerifiedEmail` post-auth lock, Night Curfew (9 PM–7 AM IST + exempt roles), 1-Desktop+1-Mobile cap (`PROBE` exempt), Zero-Hold 399-course / >=8 KB proof gates, Brand-Owned (27) / Arpita (4 JV) / Mamta (5 JV) / Partner isolation, or `👑 MM` fail-closed `403`.
+   - Enforce Strict No-Demo Policy (1-on-1 Expert Consultation only) and phone separation (Retail `9.105.106.105` vs Franchise `74138.50777` & `74138.10777`).
+   - NEVER record or print secret values — document env var NAMES ONLY.

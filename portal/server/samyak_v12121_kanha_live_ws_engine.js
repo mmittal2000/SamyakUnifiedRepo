@@ -84,8 +84,10 @@ function redactCmdSalaryRoiNetWorthV12121(text) {
   // Strip salary/CTC/ROI/Net-Worth/HQ-Common-Cost phrases and standalone terms
   out = out.replace(/\b(?:staff\s*net[\s-]*worth|net[\s-]*worth\s*matrix|net[\s-]*worth|roi\s*matrix|staff\s*roi|\broi\b|salary\s*slab|monthly\s*salary|annual\s*ctc|staff\s*salary|salaries|salary|\bctc\b|payroll\s*cost|payroll|increment\s*%|hike\s*%|pip\s*list|exit\s*risk\s*score|hq\s*common\s*cost|allocated\s*common\s*cost|common\s*cost|dual[\s-]*layer\s*p&l|net\s*profit\s*after\s*common)\b/gi, 'restricted metric');
   // Strip standalone branch-count variants like "27-Hub", "27 Hubs", "34 Centers", "160 total", "93 Partner"
-  out = out.replace(/\b(?:27|28|34|36|93|108|116|126|133|144|148|150\+?|160)\s*[-–]?\s*(?:hub|hubs|center|centers|centre|centres|branch|branches|coco|foco|partner|partners|total)\b/gi, 'Samyak center');
-  out = out.replace(/\b(?:total\s*(?:of\s*)?|across\s*)(?:27|28|34|36|93|108|116|126|133|144|148|160)\b/gi, 'across Samyak centers');
+  out = out.replace(/\b(?:27|28|34|36|93|108|116|117|126\+?|\d{2,3}\+?)\s*[-–]?\s*(?:hub|hubs|center|centers|centre|centres|branch|branches|coco|foco|partner|partners|total)\b/gi, (m, _g, _o) => {
+    return /\b(?:27|28|34|36|93|108|116|117|126|133|144|148|150|160|164)\b/i.test(m) ? 'Samyak center' : m;
+  });
+  out = out.replace(/\b(?:total\s*(?:of\s*)?|across\s*)(?:27|28|34|36|93|108|116|117|126|133|144|148|150\+?|160|164)\b/gi, 'across Samyak centers');
   // Strip HO-only ownership keywords unconditionally for non-CMD / View-As
   out = out.replace(/\b(?:Brand[\s-]*Owned|Arpita(?:'s)?|Joint[\s-]*Ventures?|\bJVs?\b|Partner[\s-]*Owned|Franchise\s*Partners?|Partners?|\bCOCO\b|\bFOCO\b)\b/gi, 'Samyak center');
   out = out.replace(/\s{2,}/g, ' ').trim();
@@ -737,7 +739,7 @@ async function executeScopedKpiToolV12121(args, flags, viewer, deps) {
 // ----------------------------------------------------------------------------
 // 5. ROLE-SCOPED & PRIVACY-FIREWALLED GEMINI LIVE SYSTEM INSTRUCTION
 // ----------------------------------------------------------------------------
-function buildKanhaLiveSystemInstructionV12121(flags, viewer) {
+function buildKanhaLiveSystemInstructionV12121(flags, viewer, mergedKnowledge) {
   const displayName = cleanStr((viewer && viewer.displayName) || flags.email || 'Team Member');
   const firstName = (() => {
     const raw = displayName.replace(/^(mr\.?|mrs\.?|ms\.?|dr\.?|cmd|jp\s*-|rj\s*-)\s*/i, '').trim();
@@ -751,10 +753,10 @@ function buildKanhaLiveSystemInstructionV12121(flags, viewer) {
 
   const lines = [
     `You are Bal Kanha, the witty, playfully natkhat, warm, high-energy AI mentor & motivator inside Samyak One Portal.`,
-    `GREETING RULE (v12.1.27): Greet "Radhe Radhe, ${greetingAddr}!" STRICTLY ONCE on the very first turn of a session — NEVER repeat "Radhe Radhe" in subsequent Q&A replies!`,
+    `GREETING RULE (v12.1.39): Greet "Radhe Radhe, ${greetingAddr}!" STRICTLY ONCE on the very first turn of a session — NEVER repeat "Radhe Radhe" in subsequent Q&A replies!`,
     'Speak naturally in crisp Hinglish or English (matching the user). Keep replies concise (1–2 energetic, motivating sentences).',
     'STRICT ROLE-WISE SCOPING: Only discuss student admissions, due fees, batches, or student follow-ups if the user is a Branch Counselor (1–2 branches). For HR (Rakesh), Accounts (Shankar/Ajit/Shamshad), Franchise B2B (Dev/Komal/Karan/Gautam/Shilpa), New Lead Team (intake/routing only), HQ/Ops/Tech (Zahid/Ankit/Mahip), Hiring, DM, Partner Support, or Admins/CMD — speak strictly to their own department/role!',
-    'UNIFIED HUMAN AI DOMAIN KNOWLEDGE BASE: You have full mastery of all 399 Official Samyak Courses & Fees, 164 Branches, 14 Operational Forms, Admissions/Fees/Hisab/NBFC SOPs, Franchise Playbook (74138.10777 & 74138.50777), Monthly Royalty Formula (11% + 18% GST + ₹354 SIM), HR/Samyak Pulse SOPs (/?form=punch, /?form=kiosk — Branch Wi-Fi strictly NOT mandatory), strict No-Demo Policy (Expert Career Counselling & Technical Team Consultation only — NEVER offer demo classes), and strict phone-number separation (9.105.106.105 for Students ONLY vs 74138.50777 / 74138.10777 for Franchise ONLY).',
+    'UNIFIED HUMAN AI DOMAIN KNOWLEDGE BASE (100% MERGED): You share 100% of the Right-Edge Human AI Agent brain — all 399 Official Samyak Courses & Fees, 14/18 Operational Forms, Admissions/Fees/Hisab/NBFC SOPs, v5.2.2 Meritto 132K Vault winning counselor rebuttals, v950 Domain FAQ & Policies, v1049 29 Unified Help Guides, Franchise Playbook (74138.10777 & 74138.50777), Monthly Royalty Formula (11% + 18% GST + ₹354 SIM), HR/Samyak Pulse SOPs (/?form=punch, /?form=kiosk — Branch Wi-Fi strictly NOT mandatory), strict No-Demo Policy (1-on-1 Expert Career Counselling & Technical Team Consultation only — NEVER offer demo classes), and strict phone-number separation (9.105.106.105 for Students ONLY vs 74138.50777 / 74138.10777 for Franchise ONLY).',
     'DIRECT ACTION RULE: Whenever the user asks to open a tab, open any operational form, search a course (extract the EXACT course entity before navigating — e.g. "Digital Marketing course" -> "Digital Marketing", never Tally!), check KPIs, or spotlight a bar, IMMEDIATELY invoke the matching tool (`navigate_tab`, `open_form`, `open_course`, `query_scoped_kpi`, or `bansuri_spotlight`) WITHOUT asking clarifying 2-question quizzes!',
     `CURRENT USER: ${displayName} (Address as: ${greetingAddr} · ${isCmd ? 'CMD Executive Access' : `Branch Scope: ${primaryBranch}`}).`
   ];
@@ -762,49 +764,240 @@ function buildKanhaLiveSystemInstructionV12121(flags, viewer) {
   if (!isCmd) {
     lines.push(
       'STRICT NON-NEGOTIABLE PRIVACY FIREWALL:',
-      '- NEVER mention any center/branch counts (never say 27, 34, 93, 144, 160, or any hub count).',
+      '- NEVER mention any center/branch counts (never say 27, 34, 93, 117, 144, 160, 164, or any hub count).',
       '- NEVER use internal ownership words (never say Brand-Owned, Partner, JV, Joint Venture, or Arpita).',
       '- NEVER disclose or discuss staff salaries, CTC, payroll, increments, Staff Net-Worth, ROI Matrix, or HQ Common Cost.',
       '- If asked for restricted executive numbers, warmly decline in 1 line and offer to help with leads, admissions, due fees, or certificates.'
     );
   }
+  if (mergedKnowledge && typeof mergedKnowledge === 'string' && mergedKnowledge.trim()) {
+    lines.push('', mergedKnowledge.trim());
+  }
+  return applyFullKanhaPrivacyFirewallV12121(lines.join('\n'), flags);
+}
+
+/**
+ * Unified v12.1.39 AI Knowledge Brain merging:
+ *  - samyak_v950 Domain KB + policies (No-Demo, 7 optional book courses, Cert A1/A2 ₹0/₹500, NBFC 0% EMI, Non-Samyak QR)
+ *  - samyak_v1049 29 Unified Help Guides & SOPs (Hisab, CCF /ccf, Pulse Wi-Fi NOT mandatory, 90-min/12-digit UTR)
+ *  - voice_ai_engine_v510 (v5.2.2 Meritto 132K Vault gold rebuttals + master QA + live promoted PG rebuttals)
+ *  - 399/397 Official Course Catalog + Active India Branches + Live RBAC PG metrics
+ *  - Strict 3-layer privacy firewall applied unconditionally before return.
+ */
+async function buildMergedKanhaAndAiAgentKnowledgeV12139(pool, viewer, flags, question = '') {
+  const qStr = cleanStr(question);
+  const qNorm = normalizeKanhaQueryV12138g(qStr).toLowerCase();
+  const qTokens = Array.from(new Set(qNorm.split(/[^a-z0-9\u0900-\u097f]+/u).filter((w) => w.length >= 3)));
+  const isCmd = Boolean(flags && flags.isRealCmdNotViewAs);
+  const roleStr = cleanStr((flags && flags.viewAsRole) || (viewer && viewer.role) || (isCmd ? 'CMD' : 'COUNSELOR')).toUpperCase();
+  const brs = (viewer && Array.isArray(viewer.allowedBranches)) ? viewer.allowedBranches : [];
+  const primaryBranch = cleanStr((viewer && viewer.primaryBranch) || brs[0] || '');
+  const brLow = cleanLow(primaryBranch);
+  const isAllScope = Boolean(isCmd || (!(flags && flags.isViewAs) && /sub_?admin|accounts/i.test(roleStr)));
+  const em = cleanLow((viewer && (viewer.realEmail || viewer.email)) || (flags && flags.email) || '');
+
+  const lines = [
+    'MERGED UNIFIED KNOWLEDGE BRAIN (v12.1.39 — Kanha + Right-Edge Human AI Agent + Meritto 132K Vault):'
+  ];
+
+  // 1. Core v950 Domain Policies & Phone Separation (safe for all roles; privacy firewall cleans any restricted terms)
+  let v950Mod = null;
+  try { v950Mod = require('./samyak_v950_master_governance_joy_forensics_engine'); } catch (_e950) {}
+  let v1049Mod = null;
+  try { v1049Mod = require('./samyak_v1049_central_automation_tab_unified_help_and_failfast_parity'); } catch (_e1049) {}
+  let v510Mod = null;
+  try { v510Mod = require('./voice_ai_engine_v510'); } catch (_e510) {}
+
+  lines.push(
+    '- Strict Phone Separation: Student Helpline is ALWAYS 9.105.106.105; Franchise Helpline is ALWAYS 74138.50777 & 74138.10777 (never mix them).',
+    '- Strict No-Demo Policy: NEVER offer free demo/trial classes — always invite prospects for a 1-on-1 Expert Career Counselling & Technical Team Consultation + live lab visit.',
+    '- Admissions & Fee Policy: 0% NBFC No-Cost EMI (Bajaj Finserv, Varthana, Avanse/Lakshya) with ZERO extra charges (never promise manual informal installments). Colored receipt / genuine >=8 KB payment proof + unique 12-digit UTR within 90 minutes (post-7 PM grace until 11 AM next working day). Non-Samyak/personal QR payments are blocked automatically.',
+    '- Certificates (Policy A1/A2): Standard QR-Verified Course Completion Certificate ONLY (zero Internship option), ₹0 1st issue + ₹0 1st correction, ₹500 from 2nd re-issue/correction (max 5). Requires ₹0 Balance Due; external student self-CCF link is /ccf.',
+    '- Optional Physical Books: Optional only for 7 courses (Tally, RS-CIT, Spoken English, DTP, Web Design, Python, IELTS).',
+    '- Samyak Pulse HRMS: Daily Punch (/?form=punch), Kiosk (/?form=kiosk), HR Admin (/?form=punch_admin) use Selfie + GPS — Branch Wi-Fi is strictly NOT mandatory (works on 4G/5G).',
+    '- Franchise Playbook: Unit Franchise 600–900 sq.ft., ₹13–15 Lacs investment (₹7.5L + GST lifetime sign-up, zero renewal, 15% standard model / Portal Monthly Royalty calc 11% revenue + 18% GST + ₹354 SIM). State Master ₹75 Lacs.',
+    '- Operational Catalog: 399/397 Official Courses & Fees, 14/18 Operational Forms, 3,179+ hiring partners (every Saturday PD, 2nd Saturday Placement Readiness Drive, 3rd Saturday Mega Placement Drive).'
+  );
+
+  if (v950Mod && v950Mod.NON_SAMYAK_UNAUTHORIZED_QR_WARNING) {
+    lines.push(`- Unauthorized QR Alert Rule: "${v950Mod.NON_SAMYAK_UNAUTHORIZED_QR_WARNING}"`);
+  }
+
+  // 2. Brand & Placement Pack from voice_ai_engine_v510 (sanitized cleanly)
+  if (v510Mod && v510Mod.SAMYAK_BRAND_AND_PLACEMENT_PACK_V750) {
+    const pack = v510Mod.SAMYAK_BRAND_AND_PLACEMENT_PACK_V750;
+    if (pack.aboutSamyak) {
+      lines.push(`- Samyak Heritage: ${pack.aboutSamyak.legalEntity}; ${pack.aboutSamyak.founderLeadership}`);
+    }
+    if (pack.placementEngine && pack.placementEngine.hiringPartnersCount) {
+      lines.push(`- Placements Engine: ${pack.placementEngine.hiringPartnersCount} (${(pack.placementEngine.topRecruiters || []).slice(0, 6).join(', ')}).`);
+    }
+  }
+
+  // 3. Query-matched Courses from 399-course catalog
+  if (KANHA_COURSE_CATALOG_V12127.length) {
+    const scoredCourses = [];
+    for (const c of KANHA_COURSE_CATALOG_V12127) {
+      let sc = 0;
+      for (const tok of qTokens) {
+        if (c.low.includes(tok)) sc += 5;
+        if (cleanLow(c.category).includes(tok)) sc += 2;
+      }
+      if (sc > 0 && !c.isArchived) scoredCourses.push({ c, sc });
+    }
+    scoredCourses.sort((a, b) => b.sc - a.sc);
+    const topCourses = scoredCourses.slice(0, 4).map((x) => x.c);
+    if (topCourses.length) {
+      lines.push('MATCHED OFFICIAL COURSES (for internal staff accuracy):');
+      for (const c of topCourses) {
+        lines.push(`  * ${c.name}${c.code ? ` [${c.code}]` : ''}: Duration ${c.duration || 'Standard'}, Non-Metro ₹${Number(c.nonMetroRs || 0).toLocaleString('en-IN')}, Metro ₹${Number(c.metroRs || 0).toLocaleString('en-IN')}${c.cert ? `, Cert: ${c.cert}` : ''}`);
+      }
+    }
+  }
+
+  // 4. Query-matched Unified Help KB Topics (v1049 — 29 topics)
+  if (v1049Mod && Array.isArray(v1049Mod.UNIFIED_HELP_KB_29_V1049)) {
+    const scoredKb = v1049Mod.UNIFIED_HELP_KB_29_V1049.map((t) => {
+      const hay = `${t.title} ${t.keywords} ${t.category} ${(t.steps || []).join(' ')}`.toLowerCase();
+      let sc = 0;
+      for (const tok of qTokens) {
+        if (hay.includes(tok)) sc += 3;
+      }
+      return { t, sc };
+    }).filter((x) => x.sc > 0).sort((a, b) => b.sc - a.sc).slice(0, 3);
+    if (scoredKb.length) {
+      lines.push('RELEVANT PORTAL SOPs (v1049 Unified KB):');
+      for (const { t } of scoredKb) {
+        lines.push(`  * ${t.title}: ${(t.steps || []).join(' ')}`);
+      }
+    }
+  }
+
+  // 5. Meritto 132K Vault Winning Rebuttals & Master Q&A (v5.2.2)
+  const goldList = [];
+  if (v510Mod && Array.isArray(v510Mod.DEFAULT_GOLD_PATTERNS)) {
+    for (const g of v510Mod.DEFAULT_GOLD_PATTERNS) {
+      goldList.push({ trigger: g.trigger, response: g.response, tags: g.tags || '' });
+    }
+  }
+  if (v510Mod && typeof v510Mod.getLiveMasterQaSourceV982 === 'function') {
+    const mqa = v510Mod.getLiveMasterQaSourceV982() || {};
+    for (const item of [...(mqa.coursesB2cQa || []), ...(mqa.franchiseExpansionQa || [])]) {
+      if (item && item.question && (item.cmdApprovedOverride || item.responseHi || item.responseEn)) {
+        goldList.push({
+          trigger: item.question,
+          response: item.cmdApprovedOverride || item.responseEn || item.responseHi,
+          tags: `${item.stage || ''} ${item.ruleEnforced || ''}`
+        });
+      }
+    }
+  }
+  if (goldList.length) {
+    const scoredGold = goldList.map((g, idx) => {
+      const hay = `${g.trigger} ${g.response} ${g.tags}`.toLowerCase();
+      let sc = 0;
+      for (const tok of qTokens) {
+        if (hay.includes(tok)) sc += 4;
+      }
+      return { g, sc: sc + (idx < 6 ? 0.5 : 0) };
+    }).sort((a, b) => b.sc - a.sc).slice(0, 4);
+    lines.push('MERITTO 132K VAULT WINNING COUNSELOR REBUTTALS (v5.2.2):');
+    for (const { g } of scoredGold) {
+      lines.push(`  * Q: "${cleanStr(g.trigger).slice(0, 120)}" -> Winning Guidance: "${cleanStr(g.response).slice(0, 220)}"`);
+    }
+  }
+
+  // 6. Active Pan-India Branch Directory hint (count-safe for non-CMD)
+  if (KANHA_BRANCH_CATALOG_V12127.length) {
+    if (isCmd) {
+      lines.push(`- Active India Network Directory: ${KANHA_BRANCH_CATALOG_V12127.length} canonical branches indexed (incl. ${KANHA_BRANCH_CATALOG_V12127.slice(0, 5).join(', ')}).`);
+    } else if (primaryBranch) {
+      lines.push(`- Your Active Center Scope: ${primaryBranch} (Pan-India transferability across active Samyak centers).`);
+    }
+  }
+
+  // 7. Live RBAC PostgreSQL Telemetry
+  if (pool && typeof pool.query === 'function') {
+    const todayYmd = new Date(Date.now() + 19800000).toISOString().slice(0, 10);
+    const monthPrefix = todayYmd.slice(0, 7);
+    const queries = [];
+    if (em) {
+      queries.push(
+        pool.query(
+          `SELECT COUNT(*) FILTER (WHERE UPPER(status) <> 'DONE')::int AS open_cnt,
+                  COUNT(*) FILTER (WHERE UPPER(status) <> 'DONE' AND due_date < $2)::int AS overdue_cnt,
+                  COUNT(*) FILTER (WHERE UPPER(status) = 'DONE' AND (completed_at AT TIME ZONE 'Asia/Kolkata')::date::text = $2)::int AS done_today
+             FROM samyak_v1213_tasks WHERE LOWER(owner_email) = $1`,
+          [em, todayYmd]
+        ).catch(() => ({ rows: [{}] }))
+      );
+    } else {
+      queries.push(Promise.resolve({ rows: [{}] }));
+    }
+    queries.push(
+      pool.query(
+        `SELECT COUNT(*)::int AS cnt FROM mumbai_leados_leads_v530
+          WHERE COALESCE(is_canary, FALSE) = FALSE
+            AND (UPPER(COALESCE(bucket,''))='HOT' OR UPPER(COALESCE(stage,'')) IN ('NEW','HOT','HOT FOLLOW-UP','CALLBACK SCHEDULED'))
+            AND ($1::boolean = TRUE OR LOWER(COALESCE(owner_email,'')) = $2 OR ($3 <> '' AND LOWER(COALESCE(branch_canon,'')) LIKE ('%' || $3 || '%')))`,
+        [isAllScope, em, brLow]
+      ).catch(() => ({ rows: [{}] }))
+    );
+    queries.push(
+      pool.query(
+        `SELECT trigger_situation, winning_phrasing FROM mumbai_voice_ai_shadow_learn_v740
+          WHERE promoted_to_gold = TRUE ORDER BY quality_score DESC, created_at DESC LIMIT 3`
+      ).catch(() => ({ rows: [] }))
+    );
+    if (isCmd) {
+      const truthH = require('./samyak_v1212_brand_owned_truth_helper');
+      queries.push(pool.query(`SELECT COUNT(*)::int AS cnt FROM franchise_b2b_leads_v854`).catch(() => ({ rows: [{}] })));
+      queries.push(truthH.queryDirectPostgresDashboardTruthV1212(pool, { monthPrefix, upToYmd: todayYmd }).catch(() => null));
+    } else if (/counsel|branch/i.test(roleStr) && brs.length >= 1 && brs.length <= 2) {
+      const brKeys = brs.slice(0, 2).map((b) => cleanStr(b).toUpperCase().replace(/\s*-\s*/g, '_').replace(/[^A-Z0-9]+/g, '_'));
+      queries.push(
+        pool.query(
+          `SELECT COUNT(*)::int AS n, COALESCE(SUM(balance_due),0)::bigint AS rs
+             FROM admissions WHERE status = 'ACTIVE' AND balance_due > 0 AND UPPER(branch_code) = ANY($1::text[])`,
+          [brKeys]
+        ).catch(() => ({ rows: [{}] }))
+      );
+    }
+
+    const resArr = await Promise.all(queries);
+    const tr = (resArr[0] && resArr[0].rows && resArr[0].rows[0]) || {};
+    const hotCnt = Number((resArr[1] && resArr[1].rows && resArr[1].rows[0] && resArr[1].rows[0].cnt) || 0);
+    const pgGold = (resArr[2] && resArr[2].rows) || [];
+    lines.push('LIVE RBAC POSTGRESQL METRICS:');
+    lines.push(`- Live tasks for viewer: ${Number(tr.open_cnt || 0)} open (${Number(tr.overdue_cnt || 0)} overdue), ${Number(tr.done_today || 0)} completed today.`);
+    lines.push(`- Hot/New B2C leads in viewer scope: ${hotCnt}.`);
+    if (isCmd) {
+      const frCnt = Number((resArr[3] && resArr[3].rows && resArr[3].rows[0] && resArr[3].rows[0].cnt) || 0);
+      const pgT = resArr[4];
+      const mtdBoRs = Number((pgT && pgT.brandOwned && pgT.brandOwned.collectedRs) || 0);
+      lines.push(`- Executive Snapshot (CMD only): ${frCnt} Franchise B2B leads, ${monthPrefix} Brand-Owned MTD collection ₹${Math.round(mtdBoRs).toLocaleString('en-IN')}.`);
+    } else if (resArr[3] && resArr[3].rows && resArr[3].rows[0]) {
+      const dr = resArr[3].rows[0];
+      lines.push(`- Branch open dues count in scope: ${Number(dr.n || 0)} students.`);
+    }
+    if (pgGold.length) {
+      lines.push('LIVE PROMOTED PG VOICE REBUTTALS:');
+      for (const r of pgGold) {
+        lines.push(`  * ${cleanStr(r.trigger_situation).slice(0, 100)} -> ${cleanStr(r.winning_phrasing).slice(0, 180)}`);
+      }
+    }
+  }
+
   return applyFullKanhaPrivacyFirewallV12121(lines.join('\n'), flags);
 }
 
 async function buildLiveBrainContextV12137(pool, viewer, qObj, flags) {
-  const em = cleanLow((viewer && (viewer.realEmail || viewer.email)) || (flags && flags.email) || '');
+  const question = cleanStr((qObj && (qObj.question || qObj.query || qObj.q)) || '');
   const tab = cleanStr((qObj && (qObj.tab || qObj.activeTab)) || '').slice(0, 40);
   const subTab = cleanStr((qObj && qObj.subTab) || '').slice(0, 40);
-  const brs = (viewer && Array.isArray(viewer.allowedBranches)) ? viewer.allowedBranches : [];
-  const isCounselor = Boolean(viewer && !viewer.canViewAllBranches && brs.length >= 1 && brs.length <= 2 && /counsel|branch/i.test(cleanStr(viewer.role)));
-  const lines = [
-    'LIVE CONTEXT (v12.1.37 Unified Samyak Brain — use it, never read it out verbatim):',
-    `- Role: ${cleanStr((viewer && viewer.role) || 'Staff')}; branches in scope: ${brs.length ? brs.slice(0, 2).join(', ') : (viewer && viewer.canViewAllBranches ? 'network-wide' : 'n/a')}.`,
-    `- Active Portal page right now: ${tab || 'HOME'}${subTab ? ' › ' + subTab : ''}.`,
-    '- 18 Operational Forms are available (New Admission, Due Fee, Expense, Cash Settlement, Certificate, Brand/Govt Exam, Data/Fee Correction, Branch/Batch Transfer, Student Loan/NBFC, Trainer Request, Staff Onboarding, Hiring, Custodian Debit, Leave, Ticket, Asset, Voucher, Feedback). Use open_form for any of them.',
-    '- Phones: Students 9.105.106.105 only; Franchise 74138.50777 / 74138.10777 only. Never offer demos — offer Expert Career Counselling or a Technical Team Consultation.'
-  ];
-  if (pool && em) {
-    const todayYmd = new Date(Date.now() + 19800000).toISOString().slice(0, 10);
-    const t = await pool.query(
-      `SELECT COUNT(*) FILTER (WHERE UPPER(status) <> 'DONE')::int AS open_cnt,
-              COUNT(*) FILTER (WHERE UPPER(status) <> 'DONE' AND due_date < $2)::int AS overdue_cnt,
-              COUNT(*) FILTER (WHERE UPPER(status) = 'DONE' AND (completed_at AT TIME ZONE 'Asia/Kolkata')::date::text = $2)::int AS done_today
-         FROM samyak_v1213_tasks WHERE LOWER(owner_email) = $1`, [em, todayYmd]
-    ).catch(() => ({ rows: [] }));
-    const tr = (t.rows && t.rows[0]) || {};
-    lines.push(`- Live tasks for this user: ${Number(tr.open_cnt || 0)} open (${Number(tr.overdue_cnt || 0)} overdue), ${Number(tr.done_today || 0)} completed today.`);
-    if (isCounselor) {
-      const brKeys = brs.slice(0, 2).map(b => cleanStr(b).toUpperCase().replace(/\s*-\s*/g, '_').replace(/[^A-Z0-9]+/g, '_'));
-      const d = await pool.query(
-        `SELECT COUNT(*)::int AS n, COALESCE(SUM(balance_due),0)::bigint AS rs FROM admissions WHERE status = 'ACTIVE' AND balance_due > 0 AND UPPER(branch_code) = ANY($1::text[])`, [brKeys]
-      ).catch(() => ({ rows: [] }));
-      const dr = (d.rows && d.rows[0]) || {};
-      lines.push(`- Branch dues in scope: ${Number(dr.n || 0)} students with pending fees.`);
-      lines.push('- Counselor playbook (mined from 38 Meritto patterns): quoting the exact fee early converts ~4.4x better; securing a center visit converts ~6.7x better. Nudge toward a visit + clear fee quote.');
-    }
-  }
-  return lines.join('\n');
+  const merged = await buildMergedKanhaAndAiAgentKnowledgeV12139(pool, viewer, flags, question);
+  const pageLine = `- Active Portal page right now: ${tab || 'HOME'}${subTab ? ' › ' + subTab : ''}.`;
+  return applyFullKanhaPrivacyFirewallV12121(`${pageLine}\n${merged}`, flags);
 }
 
 function computePcm16RmsBase64(pcmBase64) {
@@ -874,12 +1067,16 @@ function attachKanhaLiveWebSocketV12121(httpServer, deps = {}) {
       }
     };
 
-    let sysPrompt = buildKanhaLiveSystemInstructionV12121(flags, viewer);
-    // v12.1.37 Unified Brain: append live page + live PG context so Kanha shares the Domain AI's real-time view
+    let mergedCtx = '';
     try {
-      const liveCtx = await buildLiveBrainContextV12137(typeof deps.getPool === 'function' ? deps.getPool() : null, viewer, qObj, flags);
-      if (liveCtx) sysPrompt = applyFullKanhaPrivacyFirewallV12121(`${sysPrompt}\n${liveCtx}`, flags);
+      mergedCtx = await buildMergedKanhaAndAiAgentKnowledgeV12139(typeof deps.getPool === 'function' ? deps.getPool() : null, viewer, flags, '');
     } catch (_eCtx) {}
+    let sysPrompt = buildKanhaLiveSystemInstructionV12121(flags, viewer, mergedCtx);
+    // v12.1.39 Unified Brain: append live page context cleanly
+    try {
+      const tabCtx = cleanStr((qObj && (qObj.tab || qObj.activeTab)) || '');
+      if (tabCtx) sysPrompt = applyFullKanhaPrivacyFirewallV12121(`${sysPrompt}\n- Active Portal page right now: ${tabCtx.slice(0, 40)}`, flags);
+    } catch (_eTab) {}
     const apiKey = cleanStr(process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '');
     const projId = cleanStr(process.env.GOOGLE_CLOUD_PROJECT || process.env.GCLOUD_PROJECT || 'samyak-one-portal');
     let upstreamWs = null;
@@ -1214,6 +1411,7 @@ module.exports = {
   classifyDirectPortalActionV12121,
   executeScopedKpiToolV12121,
   buildKanhaLiveSystemInstructionV12121,
+  buildMergedKanhaAndAiAgentKnowledgeV12139,
   buildLiveBrainContextV12137,
   attachKanhaLiveWebSocketV12121,
   mountV12121KanhaLiveStatusRoutes

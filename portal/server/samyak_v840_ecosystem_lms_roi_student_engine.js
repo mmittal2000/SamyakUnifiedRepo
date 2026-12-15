@@ -265,7 +265,7 @@ function applyStrictPeacefulModuleAccessV840(viewer, canonicalTopTabs) {
       ['FRANCHISE', 'HIRING', 'DM', 'PROJECTS'].forEach(m => menuToolsSet.add(m));
     }
     if (viewer.isFranchiseTeam) {
-      ['FRANCHISE', 'STUDENTS', 'LEADS', 'FACULTY_LMS', 'OPERATIONS', 'DM', 'TASKS'].forEach(t => strictTabSet.add(t));
+      ['FRANCHISE', 'STUDENTS', 'FACULTY_LMS', 'OPERATIONS', 'DM', 'TASKS'].forEach(t => strictTabSet.add(t));
       ['FRANCHISE', 'OPERATIONS', 'DM', 'VOICE_AI', 'PROJECTS'].forEach(m => menuToolsSet.add(m));
     }
     if (viewer.isAccounts) {

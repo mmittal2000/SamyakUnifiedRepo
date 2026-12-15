@@ -754,11 +754,11 @@ async function ensureV1047TablesAndBootSync(pool, deps = {}) {
       'WISH-049386', 'WISH-920339', 'WISH-963930'
     ];
     await pool.query(
-      `UPDATE samyak_portal_wishes_v710 SET status = 'DEPLOYED', cmd_decision = 'DEPLOYED_V1047' WHERE wish_id = ANY($1::text[])`,
+      `UPDATE samyak_portal_wish_queue_v710 SET nightly_batch_status = 'DEPLOYED', cmd_decision = 'DEPLOYED_V1047' WHERE wish_id = ANY($1::text[])`,
       [resolvedWishIds]
     ).catch(() => {});
     await pool.query(
-      `UPDATE samyak_portal_wishes_v710 SET status = 'NOT_NEEDED', cmd_decision = 'REJECTED_POLICY' WHERE wish_id = ANY($1::text[])`,
+      `UPDATE samyak_portal_wish_queue_v710 SET nightly_batch_status = 'NOT_NEEDED', cmd_decision = 'REJECTED_POLICY' WHERE wish_id = ANY($1::text[])`,
       [['WISH-493008', 'WISH-703613', 'WISH-476449']]
     ).catch(() => {});
   } catch (_eBoot) {}

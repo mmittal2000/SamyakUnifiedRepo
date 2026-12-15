@@ -842,9 +842,18 @@ function mountSamyakV12131HotfixRoutes(app, deps = {}) {
     const rawBranches = Array.isArray(b.allowedBranches || b.branches)
       ? (b.allowedBranches || b.branches).map(canonicalizeBranchTokenV12131).filter(Boolean)
       : cleanStr(b.allowedBranches || b.branches || '').split(',').map(canonicalizeBranchTokenV12131).filter(Boolean);
-    const allowedModules = Array.isArray(b.allowedModules || b.modules)
+    const explicitModules = Array.isArray(b.allowedModules || b.modules)
       ? (b.allowedModules || b.modules).map(cleanStr).filter(Boolean)
       : [];
+    let allowedModules = explicitModules;
+    if (allowedModules.length === 0) {
+      try {
+        const v970Mod = require('./samyak_v970_unified_master_engine');
+        if (v970Mod && typeof v970Mod.defaultModulesForRoleV970 === 'function') {
+          allowedModules = v970Mod.defaultModulesForRoleV970(role, targetEmail);
+        }
+      } catch (_eModFallback) {}
+    }
     const active = b.active !== undefined ? Boolean(b.active) : true;
     const canViewAllBranches = b.canViewAllBranches !== undefined
       ? Boolean(b.canViewAllBranches)
@@ -949,6 +958,7 @@ function mountSamyakV12131HotfixRoutes(app, deps = {}) {
           [JSON.stringify(rec), v.email]
         ).catch(() => {});
         outboxQueued = true;
+        drainSheetOutboxV12131(pool).catch(() => {});
         await bumpCache();
       } catch (_eAdmSave) {}
     }
@@ -971,9 +981,114 @@ function mountSamyakV12131HotfixRoutes(app, deps = {}) {
         await ensureTablesV12131(p);
         await repairKuchamanBranchOverridesV12131(p);
         await reconcileDec2026PaidFeeRollupV12131(p, 'boot_v12131');
+        await drainSheetOutboxV12131(p);
       }
     } catch (_eBoot31) {}
   }, 3500);
+}
+
+async function drainSheetOutboxV12131(pool) {
+  if (!pool || typeof pool.query !== 'function') return { ok: false, drained: 0 };
+  let drained = 0;
+  let superseded = 0;
+  try {
+    // 1. Collapse superseded duplicate QUEUED updates for the same email
+    const supRes = await pool.query(
+      `WITH ranked AS (
+         SELECT outbox_id,
+                ROW_NUMBER() OVER (
+                  PARTITION BY lower(coalesce(payload_json->>'email',''))
+                  ORDER BY created_at DESC, outbox_id DESC
+                ) AS rn
+           FROM samyak_v12128_sheet_outbox
+          WHERE status = 'QUEUED' AND module_key = 'PORTAL_ACCESS_ADMIN_EDIT'
+       )
+       UPDATE samyak_v12128_sheet_outbox o
+          SET status = 'SUPERSEDED'
+         FROM ranked r
+        WHERE o.outbox_id = r.outbox_id AND r.rn > 1
+       RETURNING o.outbox_id`
+    ).catch(() => ({ rows: [] }));
+    superseded = (supRes.rows || []).length;
+
+    const qRes = await pool.query(
+      `SELECT outbox_id, payload_json
+         FROM samyak_v12128_sheet_outbox
+        WHERE status = 'QUEUED' AND module_key = 'PORTAL_ACCESS_ADMIN_EDIT'
+        ORDER BY outbox_id ASC
+        LIMIT 25`
+    ).catch(() => ({ rows: [] }));
+    if (!qRes.rows || qRes.rows.length === 0) return { ok: true, drained, superseded };
+
+    let tok = '';
+    try {
+      const mailHelper = require('./samyak_v12138_direct_google_mail_helper');
+      if (mailHelper && typeof mailHelper.getGoogleSaTokenDirectV12138 === 'function') {
+        tok = await mailHelper.getGoogleSaTokenDirectV12138();
+      }
+    } catch (_eTok) {}
+    if (!tok) return { ok: false, drained, superseded, reason: 'NO_SA_TOKEN' };
+
+    const getUrl = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(PORTAL_ACCESS_SHEET_ID)}/values/${encodeURIComponent('Portal_Access!A:H')}`;
+    const readResp = await fetch(getUrl, { headers: { Authorization: `Bearer ${tok}` }, signal: AbortSignal.timeout(8000) }).catch(() => null);
+    if (!readResp || !readResp.ok) {
+      return { ok: false, drained, superseded, reason: `SHEETS_READ_${readResp ? readResp.status : 'NET'}` };
+    }
+    const sheetData = await readResp.json().catch(() => ({}));
+    const existingRows = Array.isArray(sheetData.values) ? sheetData.values : [];
+
+    for (const row of qRes.rows) {
+      const pl = row.payload_json || {};
+      const em = cleanLow(pl.email);
+      if (!em) {
+        await pool.query(`UPDATE samyak_v12128_sheet_outbox SET status = 'SKIPPED_NO_EMAIL' WHERE outbox_id = $1`, [row.outbox_id]).catch(() => {});
+        continue;
+      }
+      let matchedRowIdx = -1;
+      for (let i = 1; i < existingRows.length; i++) {
+        const rArr = existingRows[i] || [];
+        if (rArr.some(c => cleanLow(c) === em)) {
+          matchedRowIdx = i + 1;
+          break;
+        }
+      }
+      const vals = [
+        pl.staffName || em,
+        em,
+        pl.role || 'Counselor',
+        Array.isArray(pl.allowedBranches) ? pl.allowedBranches.join(', ') : '',
+        pl.active === false ? 'NO' : 'YES',
+        Array.isArray(pl.allowedModules) ? pl.allowedModules.join(', ') : '',
+        pl.updatedBy || 'Admin Portal',
+        pl.updatedAt || nowIstStr()
+      ];
+      let writeOk = false;
+      if (matchedRowIdx > 0) {
+        const putUrl = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(PORTAL_ACCESS_SHEET_ID)}/values/${encodeURIComponent(`Portal_Access!A${matchedRowIdx}:H${matchedRowIdx}`)}?valueInputOption=USER_ENTERED`;
+        const wResp = await fetch(putUrl, {
+          method: 'PUT',
+          headers: { Authorization: `Bearer ${tok}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ values: [vals] }),
+          signal: AbortSignal.timeout(8000)
+        }).catch(() => null);
+        writeOk = Boolean(wResp && wResp.ok);
+      } else {
+        const appUrl = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(PORTAL_ACCESS_SHEET_ID)}/values/${encodeURIComponent('Portal_Access!A:H')}:append?valueInputOption=USER_ENTERED`;
+        const wResp = await fetch(appUrl, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${tok}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ values: [vals] }),
+          signal: AbortSignal.timeout(8000)
+        }).catch(() => null);
+        writeOk = Boolean(wResp && wResp.ok);
+      }
+      if (writeOk) {
+        await pool.query(`UPDATE samyak_v12128_sheet_outbox SET status = 'SYNCED' WHERE outbox_id = $1`, [row.outbox_id]).catch(() => {});
+        drained++;
+      }
+    }
+  } catch (_eDrain) {}
+  return { ok: true, drained, superseded };
 }
 
 module.exports = {

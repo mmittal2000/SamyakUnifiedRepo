@@ -230,9 +230,48 @@ body:not([data-smyk-can-video-guide="1"]) [data-hr-video-guide="1"] {
 @media (max-width: 768px) {
   #smyk700AppleHeader {
     height: auto !important;
-    min-height: 50px !important;
-    flex-wrap: wrap !important;
-    padding: 6px 8px !important;
+    min-height: 48px !important;
+    flex-wrap: nowrap !important;
+    gap: 4px !important;
+    padding: 4px 8px !important;
+    overflow: hidden !important;
+    max-width: 100vw !important;
+    box-sizing: border-box !important;
+  }
+  html body #smyk700AppleHeader #smyk700TopNavBar,
+  html body #smyk700TopNavBar.smyk910-clean-pill-bar {
+    display: none !important;
+  }
+  html body #smyk700AppleHeader .smyk700-hdr-left {
+    min-width: 0 !important;
+    flex: 1 1 auto !important;
+    overflow: hidden !important;
+  }
+  html body #smyk700AppleHeader .smyk700-brand-sub {
+    display: none !important;
+  }
+  html body #smyk700AppleHeader .smyk700-hdr-right {
+    flex: 0 1 auto !important;
+    gap: 4px !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    overflow: hidden !important;
+  }
+  html body #smyk700AppleHeader #smyk760SpotlightBtn,
+  html body #smyk700AppleHeader #smyk910HdrActionsPill,
+  html body #smyk700AppleHeader .smyk700-profile-pill {
+    min-width: 0 !important;
+    padding: 4px 6px !important;
+    max-width: 112px !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+  }
+  html body #smyk700AppleHeader .smyk700-profile-meta,
+  html body #smyk700AppleHeader #smyk760SpotlightBtn .smyk760-kbd {
+    display: none !important;
+  }
+  html body #smyk700AppleHeader #s137KanhaStage {
+    display: none !important;
   }
 }
 

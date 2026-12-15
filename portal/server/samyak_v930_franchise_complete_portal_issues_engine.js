@@ -36,6 +36,7 @@
  * ============================================================================
  */
 
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 
@@ -119,6 +120,8 @@ const STATE_V930 = {
   waTemplatesById: new Map(),
   automationsById: new Map(),
   automationFireLogs: [],
+  firedIdemKeys: new Set(),
+  pool: null,
   fastTrackAdmissions: [],
   splitPaymentAdmissions: [],
   courseCompletionApprovalsByEnrolment: new Map(),
@@ -865,6 +868,7 @@ async function ensureV930FranchiseTables(pool, samyakV854) {
       await pool.query(stmt).catch(() => {});
     }
 
+    if (pool && typeof pool.query === 'function') STATE_V930.pool = pool;
     // Hydrate persisted overrides from PostgreSQL
     const onbRes = await pool.query(`SELECT deal_id, payload_json FROM franchise_onboarding_excel_v930`).catch(() => ({ rows: [] }));
     for (const r of (onbRes.rows || [])) {
@@ -907,6 +911,12 @@ async function ensureV930FranchiseTables(pool, samyakV854) {
         STATE_V930.waTemplatesById.set(r.item_key, Object.assign({}, STATE_V930.waTemplatesById.get(r.item_key) || {}, r.payload_json));
       } else if (r.item_kind === 'AUTOMATION_RULE') {
         STATE_V930.automationsById.set(r.item_key, Object.assign({}, STATE_V930.automationsById.get(r.item_key) || {}, r.payload_json));
+      } else if (r.item_kind === 'AUTOMATION_FIRE_LOG') {
+        const logObj = r.payload_json || {};
+        if (logObj.leadId && logObj.triggerKey) STATE_V930.firedIdemKeys.add(`${logObj.leadId}::${logObj.triggerKey}`);
+        if (!STATE_V930.automationFireLogs.some(x => x.idemHash === r.item_key)) {
+          STATE_V930.automationFireLogs.push(Object.assign({ idemHash: r.item_key }, logObj));
+        }
       } else if (r.item_kind === 'COLLATERAL_DOC') {
         if (r.item_key === 'BOOKLET') {
           STATE_V930.collateralDocs.booklet = Object.assign({}, STATE_V930.collateralDocs.booklet || {}, r.payload_json);
@@ -988,10 +998,14 @@ function renderWaTemplateForLeadV930(templateIdOrBody, lead, ownerName) {
     .replace(/\{\{\s*workflow_link\s*\}\}/gi, workflowUrl);
 }
 
-function fireLeadLifecycleAutomationHookV930(triggerKey, lead, { actor = 'System Automation', dry = false } = {}) {
+function fireLeadLifecycleAutomationHookV930(triggerKey, lead, { actor = 'System Automation', dry = false, pool = null } = {}) {
   if (!lead) return null;
   const rule = Array.from(STATE_V930.automationsById.values()).find(r => r.triggerKey === triggerKey && r.enabled !== false);
   if (!rule) return null;
+  const idemPair = `${lead.leadId}::${triggerKey}`;
+  if (!dry && STATE_V930.firedIdemKeys.has(idemPair)) {
+    return { ok: true, deduplicated: true, ruleId: rule.ruleId, triggerKey, templateId: rule.templateId };
+  }
   const renderedMsg = renderWaTemplateForLeadV930(rule.templateId, lead, lead.ownerName || actor);
   const waUrl = lead.mobile10 ? `https://wa.me/91${lead.mobile10}?text=${encodeURIComponent(renderedMsg)}` : '';
   const ev = {
@@ -1002,10 +1016,14 @@ function fireLeadLifecycleAutomationHookV930(triggerKey, lead, { actor = 'System
     note: `[${rule.ruleId} · ${rule.templateId}] Auto-WhatsApp queued: ${renderedMsg.slice(0, 220)}${renderedMsg.length > 220 ? '...' : ''}`
   };
   if (!dry) {
+    STATE_V930.firedIdemKeys.add(idemPair);
     lead.timeline = [ev].concat(Array.isArray(lead.timeline) ? lead.timeline : []).slice(0, 150);
     rule.firedCount = Number(rule.firedCount || 0) + 1;
     rule.lastEvaluatedIst = ev.ts;
-    STATE_V930.automationFireLogs.unshift({
+    const itemKeyHash = `AF_${crypto.createHash('sha1').update(idemPair).digest('hex').slice(0, 24)}`;
+    const fireLogEntry = {
+      idemHash: itemKeyHash,
+      idemPair,
       firedAtIst: ev.ts,
       ruleId: rule.ruleId,
       triggerKey,
@@ -1013,9 +1031,72 @@ function fireLeadLifecycleAutomationHookV930(triggerKey, lead, { actor = 'System
       investorName: lead.investorName,
       city: lead.city,
       templateId: rule.templateId,
-      waUrl
-    });
+      waUrl,
+      deliveryStatus: 'QUEUED',
+      metaMessageId: ''
+    };
+    STATE_V930.automationFireLogs.unshift(fireLogEntry);
     if (STATE_V930.automationFireLogs.length > 120) STATE_V930.automationFireLogs.length = 120;
+
+    const dbPool = pool || STATE_V930.pool;
+    const persistAndSendPromise = (async () => {
+      try {
+        if (dbPool && typeof dbPool.query === 'function') {
+          const ins = await dbPool.query(
+            `INSERT INTO franchise_wa_templates_Automations_v930 (item_key, item_kind, payload_json, updated_by, updated_at)
+             VALUES ($1, 'AUTOMATION_FIRE_LOG', $2::jsonb, $3, NOW())
+             ON CONFLICT (item_key) DO NOTHING
+             RETURNING item_key`,
+            [itemKeyHash, JSON.stringify(fireLogEntry), cleanStr(actor || 'System Automation')]
+          ).catch(() => ({ rows: [] }));
+          if (!ins || !ins.rows || ins.rows.length === 0) {
+            fireLogEntry.deliveryStatus = 'DEDUPLICATED_PG';
+            return;
+          }
+        }
+        const metaPhoneId = cleanStr(process.env.WA_FRANCHISE_10777_PHONE_ID || '');
+        const metaToken = cleanStr(process.env.WA_FRANCHISE_10777_ACCESS_TOKEN || '');
+        const mob10 = String(lead.mobile10 || '').replace(/\D/g, '').slice(-10);
+        if (metaPhoneId && metaToken && /^[6-9]\d{9}$/.test(mob10)) {
+          try {
+            const metaRes = await fetch(`https://graph.facebook.com/v20.0/${encodeURIComponent(metaPhoneId)}/messages`, {
+              method: 'POST',
+              headers: {
+                Authorization: `Bearer ${metaToken}`,
+                'Content-Type': 'application/json'
+              },
+              body: JSON.stringify({
+                messaging_product: 'whatsapp',
+                to: `91${mob10}`,
+                type: 'text',
+                text: { preview_url: true, body: renderedMsg.slice(0, 4096) }
+              }),
+              signal: AbortSignal.timeout(8000)
+            });
+            const metaJson = await metaRes.json().catch(() => ({}));
+            if (metaRes.ok && metaJson && Array.isArray(metaJson.messages) && metaJson.messages[0]) {
+              fireLogEntry.deliveryStatus = 'SENT_META_10777';
+              fireLogEntry.metaMessageId = cleanStr(metaJson.messages[0].id || '');
+            } else {
+              fireLogEntry.deliveryStatus = 'META_DISPATCH_FAILED';
+              fireLogEntry.metaError = cleanStr((metaJson && metaJson.error && metaJson.error.message) || `HTTP_${metaRes.status}`);
+            }
+          } catch (eMeta) {
+            fireLogEntry.deliveryStatus = 'META_DISPATCH_ERROR';
+            fireLogEntry.metaError = cleanStr((eMeta && eMeta.message) || 'timeout');
+          }
+        } else {
+          fireLogEntry.deliveryStatus = !metaPhoneId || !metaToken ? 'LOGGED_AWAITING_META_CREDS' : 'LOGGED_INVALID_MOBILE';
+        }
+        if (dbPool && typeof dbPool.query === 'function') {
+          await dbPool.query(
+            `UPDATE franchise_wa_templates_Automations_v930 SET payload_json = $2::jsonb, updated_at = NOW() WHERE item_key = $1`,
+            [itemKeyHash, JSON.stringify(fireLogEntry)]
+          ).catch(() => {});
+        }
+      } catch (_ePersist) {}
+    })();
+    fireLogEntry._dispatchPromise = persistAndSendPromise;
   }
   return { ruleId: rule.ruleId, triggerKey, templateId: rule.templateId, renderedMsg, waUrl, timelineEvent: ev };
 }
@@ -2282,7 +2363,12 @@ function mountV930FranchiseCompleteRoutes(app, { getPool, samyakV700, samyakV780
     if (!dry && body.fireTopBatch === true) {
       for (const item of sampleQueue.slice(0, 5)) {
         const ld = samyakV854.STATE_V854.leadsById.get(item.leadId);
-        if (ld) fireLeadLifecycleAutomationHookV930(item.triggerKey, ld, { dry: false });
+        if (ld) {
+          const outHook = fireLeadLifecycleAutomationHookV930(item.triggerKey, ld, { dry: false, pool });
+          if (outHook && STATE_V930.automationFireLogs[0] && STATE_V930.automationFireLogs[0]._dispatchPromise) {
+            await STATE_V930.automationFireLogs[0]._dispatchPromise.catch(() => {});
+          }
+        }
       }
     }
 

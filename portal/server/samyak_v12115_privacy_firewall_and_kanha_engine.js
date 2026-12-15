@@ -111,9 +111,11 @@ function redactBranchCountsV12115(text) {
   if (typeof text !== 'string' || !text) return text;
   let out = text;
   // Strip explicit branch/center/hub count phrases and parenthetical counts
-  out = out.replace(/\(\s*(?:27|28|34|36|93|108|116|126|133|144|148|150\+?|160)\s*(?:Centers?|Branches|Hubs?|Active)?\s*\)/gi, '');
-  out = out.replace(/\b(?:27|28|34|36|93|108|116|126|133|144|148|160)[\s-]+(?:Active[\s-]+)?(?:Brand[\s-]+Owned[\s-]+|Partner[\s-]+|Samyak[\s-]+)?(?:Centers?|Branches|Hubs?)\b/gi, 'Samyak Network');
-  out = out.replace(/\b\d{1,3}\s*\/\s*(?:93|108|116|133|144|148|160)\s*(?:Active|Operating|Branches|Centers)?\b/gi, 'Network');
+  out = out.replace(/\(\s*(?:27|28|34|36|93|108|116|117|126\+?|\d{2,3}\+?)\s*(?:Centers?|Branches|Hubs?|Active)?\s*\)/gi, (m) => {
+    return /\b(?:27|28|34|36|93|108|116|117|126|133|144|148|150|160|164)\b/i.test(m) ? '' : m;
+  });
+  out = out.replace(/\b(?:27|28|34|36|93|108|116|117|126|133|144|148|150\+?|160|164)[\s-]+(?:Active[\s-]+)?(?:Brand[\s-]+Owned[\s-]+|Partner[\s-]+|Samyak[\s-]+)?(?:Centers?|Branches|Hubs?)\b/gi, 'Samyak Network');
+  out = out.replace(/\b\d{1,3}\s*\/\s*(?:93|108|116|117|133|144|148|160|164)\s*(?:Active|Operating|Branches|Centers)?\b/gi, 'Network');
   out = out.replace(/\bAll\s+Authorized\s+Branches\s*\(\s*\d+\s*\)/gi, 'All Authorized Branches');
   out = out.replace(/\bAll\s+Network\s+Branches\s*\(\s*\d+\s*\)/gi, 'All Authorized Branches');
   out = out.replace(/\s{2,}/g, ' ').trim();
@@ -231,7 +233,7 @@ const COMPANION_VOICES_V12115 = {
     chirpVoiceHi: 'hi-IN-Chirp3-HD-Leda',
     neural2En: 'en-IN-Neural2-A',
     neural2Hi: 'hi-IN-Neural2-A',
-    stylePrompt: 'Adorable, cheerful, playful 7-year-old Indian child (little Kanha) speaking in warm, sweet, everyday natural Hinglish (friendly Indian mix of Hindi and simple English, lightly natkhat affectionate andaaz) — never robotic, never overly formal shuddh Hindi, never chipmunk-pitched.'
+    stylePrompt: 'Warm, cheerful, playfully affectionate 7-year-old Indian child (little Kanha) speaking naturally in everyday friendly Hinglish (natural Indian mix of Hindi and simple English, lightly natkhat warm smile, soft childlike sweetness) — never robotic, never overly formal shuddh Hindi, never chipmunk-pitched.'
   },
   hanuman: {
     name: 'Bal Hanuman',
@@ -374,45 +376,72 @@ async function synthesizeKanhaCompanionAudioV12115({ text, companion = 'kanha', 
   const hasDevanagari = /[\u0900-\u097F]/.test(spokenText);
   const langCode = (lang === 'hi' || lang === 'hi-IN' || (lang === 'auto' && hasDevanagari)) ? 'hi-IN' : 'en-IN';
 
-  const hash = crypto.createHash('sha256').update(`${cKey}|${langCode}|${spokenText}`).digest('hex').slice(0, 28);
+  const hash = crypto.createHash('sha256').update(`v12139-child|${cKey}|${langCode}|${spokenText}`).digest('hex').slice(0, 28);
   if (TTS_MEM_CACHE_V12115.has(hash)) {
     const hit = TTS_MEM_CACHE_V12115.get(hash);
     return { ...hit, cacheHit: true };
   }
   const diskPath = path.join(CACHE_DIR_V12115, `${hash}.wav`);
+  const metaPath = path.join(CACHE_DIR_V12115, `${hash}.json`);
   try {
     if (fs.existsSync(diskPath)) {
       const buf = fs.readFileSync(diskPath);
-      const entry = { audioBuffer: buf, mimeType: 'audio/wav', engine: 'disk-cache-gemini-tts', spokenText, companion: cKey, langCode };
-      TTS_MEM_CACHE_V12115.set(hash, entry);
-      return { ...entry, cacheHit: true };
+      let cachedEngine = 'disk-cache-gemini-tts';
+      try {
+        if (fs.existsSync(metaPath)) {
+          const meta = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
+          if (meta && meta.engine) cachedEngine = meta.engine;
+        }
+      } catch (_eMeta) {}
+      if (cachedEngine !== 'gentle-bansuri-fallback' && buf.length > 1000) {
+        const entry = { audioBuffer: buf, mimeType: 'audio/wav', engine: cachedEngine, spokenText, companion: cKey, langCode };
+        TTS_MEM_CACHE_V12115.set(hash, entry);
+        return { ...entry, cacheHit: true };
+      }
     }
   } catch (_eDiskR) {}
 
-  const gcpTok = await fetchGcpMetadataTokenV12115();
+  const gcpTok = cleanStr(process.env.GCP_BEARER_TOKEN_OVERRIDE || '') || await fetchGcpMetadataTokenV12115();
   const projId = process.env.GOOGLE_CLOUD_PROJECT || process.env.GCLOUD_PROJECT || 'samyak-one-portal';
   let audioBuffer = null;
   let engineUsed = 'gentle-bansuri-fallback';
 
   if (gcpTok) {
     const hdrs = { Authorization: `Bearer ${gcpTok}`, 'x-goog-user-project': projId };
-    // Tier 1: Gemini 2.5 Flash TTS with playful 7-year-old child style direction
+    const geminiPayload = {
+      input: { text: spokenText, prompt: profile.stylePrompt },
+      voice: { languageCode: langCode, name: profile.geminiVoice, modelName: 'gemini-2.5-flash-tts' },
+      audioConfig: { audioEncoding: 'LINEAR16', sampleRateHertz: 24000, speakingRate: 1.06 }
+    };
+    // Tier 1a: Gemini 2.5 Flash TTS via v1beta1 (9000ms timeout) — warm playful 7-year-old Indian child Hinglish prompt (Leda)
     try {
-      const r1 = await httpsPostJsonV12115(
-        'https://texttospeech.googleapis.com/v1/text:synthesize',
+      const r1beta = await httpsPostJsonV12115(
+        'https://texttospeech.googleapis.com/v1beta1/text:synthesize',
         hdrs,
-        {
-          input: { text: spokenText, prompt: profile.stylePrompt },
-          voice: { languageCode: langCode, name: profile.geminiVoice, modelName: 'gemini-2.5-flash-tts' },
-          audioConfig: { audioEncoding: 'LINEAR16', sampleRateHertz: 24000, speakingRate: 1.06 }
-        },
-        4800
+        geminiPayload,
+        9000
       );
-      if (r1.status === 200 && r1.body && r1.body.audioContent) {
-        audioBuffer = wrapLinear16AsWavIfNeeded(Buffer.from(r1.body.audioContent, 'base64'));
-        engineUsed = `gemini-2.5-flash-tts (${profile.geminiVoice})`;
+      if (r1beta.status === 200 && r1beta.body && r1beta.body.audioContent) {
+        audioBuffer = wrapLinear16AsWavIfNeeded(Buffer.from(r1beta.body.audioContent, 'base64'));
+        engineUsed = `gemini-2.5-flash-tts-v1beta1 (${profile.geminiVoice})`;
       }
-    } catch (_e1) {}
+    } catch (_e1beta) {}
+
+    // Tier 1b: Gemini 2.5 Flash TTS via v1 (7000ms timeout)
+    if (!audioBuffer) {
+      try {
+        const r1 = await httpsPostJsonV12115(
+          'https://texttospeech.googleapis.com/v1/text:synthesize',
+          hdrs,
+          geminiPayload,
+          7000
+        );
+        if (r1.status === 200 && r1.body && r1.body.audioContent) {
+          audioBuffer = wrapLinear16AsWavIfNeeded(Buffer.from(r1.body.audioContent, 'base64'));
+          engineUsed = `gemini-2.5-flash-tts (${profile.geminiVoice})`;
+        }
+      } catch (_e1) {}
+    }
 
     // Tier 2: Google Cloud Chirp 3 HD fallback
     if (!audioBuffer) {
@@ -426,7 +455,7 @@ async function synthesizeKanhaCompanionAudioV12115({ text, companion = 'kanha', 
             voice: { languageCode: langCode, name: chirpName },
             audioConfig: { audioEncoding: 'LINEAR16', sampleRateHertz: 24000, speakingRate: 1.06 }
           },
-          4200
+          5000
         );
         if (r2.status === 200 && r2.body && r2.body.audioContent) {
           audioBuffer = wrapLinear16AsWavIfNeeded(Buffer.from(r2.body.audioContent, 'base64'));
@@ -435,7 +464,7 @@ async function synthesizeKanhaCompanionAudioV12115({ text, companion = 'kanha', 
       } catch (_e2) {}
     }
 
-    // Tier 3: Google Cloud Neural2 Indian HD fallback
+    // Tier 3: Google Cloud Neural2 Indian HD fallback (warm child pitch +4.0, speakingRate 1.04)
     if (!audioBuffer) {
       const n2Name = langCode === 'hi-IN' ? profile.neural2Hi : profile.neural2En;
       try {
@@ -445,9 +474,9 @@ async function synthesizeKanhaCompanionAudioV12115({ text, companion = 'kanha', 
           {
             input: { text: spokenText },
             voice: { languageCode: langCode, name: n2Name },
-            audioConfig: { audioEncoding: 'LINEAR16', sampleRateHertz: 24000, speakingRate: 1.06, pitch: 2.0 }
+            audioConfig: { audioEncoding: 'LINEAR16', sampleRateHertz: 24000, speakingRate: 1.04, pitch: 4.0 }
           },
-          3800
+          4500
         );
         if (r3.status === 200 && r3.body && r3.body.audioContent) {
           audioBuffer = wrapLinear16AsWavIfNeeded(Buffer.from(r3.body.audioContent, 'base64'));
@@ -462,15 +491,18 @@ async function synthesizeKanhaCompanionAudioV12115({ text, companion = 'kanha', 
   }
 
   const entry = { audioBuffer, mimeType: 'audio/wav', engine: engineUsed, spokenText, companion: cKey, langCode };
-  if (TTS_MEM_CACHE_V12115.size >= MAX_TTS_MEM_CACHE) {
-    const firstKey = TTS_MEM_CACHE_V12115.keys().next().value;
-    if (firstKey) TTS_MEM_CACHE_V12115.delete(firstKey);
+  if (engineUsed !== 'gentle-bansuri-fallback') {
+    if (TTS_MEM_CACHE_V12115.size >= MAX_TTS_MEM_CACHE) {
+      const firstKey = TTS_MEM_CACHE_V12115.keys().next().value;
+      if (firstKey) TTS_MEM_CACHE_V12115.delete(firstKey);
+    }
+    TTS_MEM_CACHE_V12115.set(hash, entry);
+    try {
+      if (!fs.existsSync(CACHE_DIR_V12115)) fs.mkdirSync(CACHE_DIR_V12115, { recursive: true });
+      fs.writeFileSync(diskPath, audioBuffer);
+      fs.writeFileSync(metaPath, JSON.stringify({ engine: engineUsed, audioBytes: audioBuffer.length, ts: Date.now() }));
+    } catch (_eDiskW) {}
   }
-  TTS_MEM_CACHE_V12115.set(hash, entry);
-  try {
-    if (!fs.existsSync(CACHE_DIR_V12115)) fs.mkdirSync(CACHE_DIR_V12115, { recursive: true });
-    fs.writeFileSync(diskPath, audioBuffer);
-  } catch (_eDiskW) {}
   return { ...entry, cacheHit: false };
 }
 
@@ -519,7 +551,9 @@ function mountV12115PrivacyFirewallAndKanhaRoutes(app, deps = {}) {
 
     try {
       const out = await synthesizeKanhaCompanionAudioV12115({ text, companion, lang, flags });
+      const audioBytes = Number(out.audioBuffer && out.audioBuffer.length || 0);
       res.setHeader('X-Samyak-TTS-Engine', out.engine);
+      res.setHeader('X-Samyak-Audio-Bytes', String(audioBytes));
       res.setHeader('X-Samyak-TTS-Cache', out.cacheHit ? 'HIT' : 'MISS');
       res.setHeader('X-Samyak-Companion', out.companion);
       res.setHeader('Cache-Control', 'public, max-age=86400');
@@ -528,6 +562,7 @@ function mountV12115PrivacyFirewallAndKanhaRoutes(app, deps = {}) {
           ok: true,
           companion: out.companion,
           engine: out.engine,
+          audioBytes,
           cacheHit: out.cacheHit,
           langCode: out.langCode,
           spokenText: out.spokenText,
@@ -945,14 +980,15 @@ function mountV12115PrivacyFirewallAndKanhaRoutes(app, deps = {}) {
           }
         }
 
+        const viewerObj = viewer || { role: roleStr, primaryBranch, allowedBranches: primaryBranch ? [primaryBranch] : [] };
+        const mergedKb = (kanhaLiveV12121 && typeof kanhaLiveV12121.buildMergedKanhaAndAiAgentKnowledgeV12139 === 'function')
+          ? await kanhaLiveV12121.buildMergedKanhaAndAiAgentKnowledgeV12139(pool, viewerObj, flags, question).catch(() => '')
+          : (kanhaLiveV12121 ? await kanhaLiveV12121.buildLiveBrainContextV12137(pool, viewerObj, Object.assign({}, b, { question }), flags).catch(() => '') : '');
         const sysPrompt = kanhaLiveV12121
-          ? kanhaLiveV12121.buildKanhaLiveSystemInstructionV12121(flags, viewer || { role: roleStr, primaryBranch })
+          ? kanhaLiveV12121.buildKanhaLiveSystemInstructionV12121(flags, viewerObj, mergedKb)
           : 'You are Bal Kanha inside Samyak One Portal. Answer the user directly in crisp Hinglish.';
-        const brainCtx = kanhaLiveV12121
-          ? await kanhaLiveV12121.buildLiveBrainContextV12137(pool, viewer || { role: roleStr, allowedBranches: primaryBranch ? [primaryBranch] : [] }, b, flags).catch(() => '')
-          : '';
         const extraFacts = [
-          brainCtx,
+          mergedKb,
           `- Role Scope: ${roleCtx.scope}; Today (${todayYmd} IST); Open tasks in scope: ${openTasksCnt}.`,
           roleCtx.scope === 'HR' ? '- Focus for HR: Samyak Pulse attendance (/?form=punch), Missing-Out regularizations, Brand-Owned Onboarding, and monthly payroll finalize.' : '',
           flags.isRealCmdNotViewAs ? `- Executive snapshot: ${frLeadsCnt} live Franchise B2B leads, ${monthPrefix} Brand-Owned MTD collection ${fmtRs(mtdBoRs)}.` : '',
@@ -967,7 +1003,7 @@ function mountV12115PrivacyFirewallAndKanhaRoutes(app, deps = {}) {
           liveContext: extraFacts
         });
 
-        metrics = { roleScope: roleCtx.scope, domainKbUnified: true, llmProvider: llmRes.provider, openTasksCnt, hotLeads };
+        metrics = { roleScope: roleCtx.scope, domainKbUnified: true, mergedKnowledgeBrain: true, llmProvider: llmRes.provider, openTasksCnt, hotLeads };
         if (llmRes.ok && llmRes.text) {
           hinglishReply = llmRes.text;
           if (roleCtx.scope === 'HR') action = { label: '📍 Samyak Pulse HR Cockpit', fn: 'openSamyakPulseAttendanceV1048', tab: 'HR' };
@@ -996,7 +1032,7 @@ function mountV12115PrivacyFirewallAndKanhaRoutes(app, deps = {}) {
       : applyPrivacyFirewallsToTextV12115(strippedReply, flags);
     const rawPayload = {
       ok: true,
-      version: 'v12.1.21',
+      version: 'v12.1.39',
       language: 'hinglish',
       intent,
       reply: safeReply,

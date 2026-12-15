@@ -171,6 +171,15 @@ async function runChromeAudit(cmdCookie, hrCookie, nonHrCookie) {
             return origPlay.apply(this, arguments);
           };
         } catch (_e) {}
+        try {
+          if (typeof AudioBufferSourceNode !== 'undefined' && AudioBufferSourceNode.prototype && AudioBufferSourceNode.prototype.start) {
+            const origAbStart = AudioBufferSourceNode.prototype.start;
+            AudioBufferSourceNode.prototype.start = function() {
+              window.__SMYK_GATE150_AUDIO_CALLS.push('webaudio_buffer_start');
+              return origAbStart.apply(this, arguments);
+            };
+          }
+        } catch (_e2) {}
       `
     });
 
@@ -456,21 +465,36 @@ async function runChromeAudit(cmdCookie, hrCookie, nonHrCookie) {
         window.speechSynthesis.speak = function(u) { synthWatchCount++; return origSynthSpeak(u); };
       }
       const voiceBtn = drawer ? drawer.querySelector('[data-k2-btn="voice"]') : null;
-      if (voiceBtn && !voiceBtn.classList.contains('is-active')) voiceBtn.click();
-      const audioBeforeDeva = (window.__SMYK_GATE150_AUDIO_CALLS || []).filter(x => x.startsWith('unmuted_play:')).length;
+      const micBtn = drawer ? drawer.querySelector('[data-k2-btn="mic"]') : null;
+      if (voiceBtn && voiceBtn.classList.contains('is-active')) voiceBtn.click();
+      if (micBtn) micBtn.click();
+      ui.talkAutoEnabledVoice = Boolean(voiceBtn && voiceBtn.classList.contains('is-active'));
+      const audioBeforeDeva = (window.__SMYK_GATE150_AUDIO_CALLS || []).filter(x => x.startsWith('unmuted_play:') || x === 'webaudio_buffer_start').length;
       const cntBeforeT3 = document.querySelectorAll('#smykK2ChatLog .smyk-k2-msg.is-kanha').length;
       if (inp && sendBtn) {
         inp.value = 'फ्रेंचाइजी लीड्स कहां पर है';
         sendBtn.click();
       }
-      await new Promise(r => setTimeout(r, 2800));
+      await new Promise(r => setTimeout(r, 4200));
       ui.devaActiveTab = (window.STATE && window.STATE.activeTab) || '';
       const msgsAfterT3 = Array.from(document.querySelectorAll('#smykK2ChatLog .smyk-k2-msg.is-kanha')).map(m => m.textContent);
       ui.t3Reply = msgsAfterT3.length > cntBeforeT3 ? msgsAfterT3[msgsAfterT3.length - 1] : '';
-      await new Promise(r => setTimeout(r, 9200));
-      const audioAfterDeva12s = (window.__SMYK_GATE150_AUDIO_CALLS || []).filter(x => x.startsWith('unmuted_play:')).length;
+      await new Promise(r => setTimeout(r, 7800));
+      const audioAfterDeva12s = (window.__SMYK_GATE150_AUDIO_CALLS || []).filter(x => x.startsWith('unmuted_play:') || x === 'webaudio_buffer_start').length;
       ui.devaAudioPlays12s = (audioAfterDeva12s - audioBeforeDeva) + synthWatchCount;
-      if (voiceBtn && voiceBtn.classList.contains('is-active')) voiceBtn.click();
+      ui.lastAudioBytes = Number(window.__SMYK_KANHA_LAST_AUDIO_BYTES || 0);
+      ui.lastTtsEngine = String(window.__SMYK_KANHA_LAST_TTS_ENGINE || '');
+      try {
+        document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }));
+      } catch (_ePd) {
+        document.body.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, cancelable: true }));
+      }
+      await new Promise(r => setTimeout(r, 150));
+      ui.outsideClickStoppedTalk = Boolean(
+        (!drawer || !drawer.classList.contains('is-open')) &&
+        (!voiceBtn || !voiceBtn.classList.contains('is-active')) &&
+        (!micBtn || !micBtn.classList.contains('is-active'))
+      );
       if (origSynthSpeak && window.speechSynthesis) window.speechSynthesis.speak = origSynthSpeak;
       return ui;
     })()`);
@@ -501,9 +525,11 @@ async function runChromeAudit(cmdCookie, hrCookie, nonHrCookie) {
       ui38.progGiftCards >= 3 && ui38.drawerGiftCards >= 3 && /Mor\s*Pankh/i.test(ui38.drawerGiftsText || '') && /Makkhan/i.test(ui38.drawerGiftsText || '') && /Bansuri/i.test(ui38.drawerGiftsText || ''),
       JSON.stringify({ progGiftCards: ui38.progGiftCards, drawerGiftCards: ui38.drawerGiftCards })
     );
-    rec('v12.1.38g: Devanagari Franchise Leads Route, Zero Canned Fallback & <=1 Audio in 12s',
-      ui38.devaActiveTab === 'FRANCHISE' && !/Admin Governance Hub active hai/i.test(ui38.t3Reply || '') && !/^Radhe\s+Radhe/i.test(ui38.t3Reply || '') && typeof ui38.devaAudioPlays12s === 'number' && ui38.devaAudioPlays12s <= 1,
-      JSON.stringify({ devaActiveTab: ui38.devaActiveTab, t3Reply: ui38.t3Reply, devaAudioPlays12s: ui38.devaAudioPlays12s })
+    rec('v12.1.39: Devanagari Franchise Leads Route, Continuous Talk Auto-Voice, Real TTS Audio & Outside-Click Stop',
+      ui38.devaActiveTab === 'FRANCHISE' && !/Admin Governance Hub active hai/i.test(ui38.t3Reply || '') && !/^Radhe\s+Radhe/i.test(ui38.t3Reply || '') &&
+      ui38.talkAutoEnabledVoice === true && ui38.lastAudioBytes > 1000 && Boolean(ui38.lastTtsEngine) && !/gentle-bansuri-fallback/i.test(ui38.lastTtsEngine) &&
+      typeof ui38.devaAudioPlays12s === 'number' && ui38.devaAudioPlays12s >= 1 && ui38.devaAudioPlays12s <= 1 && ui38.outsideClickStoppedTalk === true,
+      JSON.stringify({ devaActiveTab: ui38.devaActiveTab, talkVoice: ui38.talkAutoEnabledVoice, audioBytes: ui38.lastAudioBytes, engine: ui38.lastTtsEngine, plays: ui38.devaAudioPlays12s, outsideStop: ui38.outsideClickStoppedTalk })
     );
     rec('v12.1.38g: Digital Marketing Fee/Duration, Brand-Owned Live ₹ Collection & Open LLM Brain',
       k38g && k38g.dmInfo && k38g.dmInfo.ok && /(17,500|22,500)/.test(k38g.dmInfo.reply) && /3\.5|Month/i.test(k38g.dmInfo.reply)
@@ -544,6 +570,28 @@ async function runChromeAudit(cmdCookie, hrCookie, nonHrCookie) {
     rec('Chrome 1440x900: Header 0px Overlap, Unclipped Nav, Bansuri >600px & Pay Copy Inside Modal',
       audit1440 && audit1440.ov === 0 && audit1440.cl === 0 && audit1440.navFit && audit1440.shaftW > 550 && audit1440.copyInModal,
       JSON.stringify(audit1440)
+    );
+
+    // 2B. Mobile 390x844 Header Zero-Clip Check (#smyk700TopNavBar cleanly hidden on mobile)
+    await setCookieAndLoad(cmdCookie, 390, 844);
+    const audit390 = await evalJs(`(function(){
+      const hdr = document.getElementById('smyk700AppleHeader');
+      const nav = document.getElementById('smyk700TopNavBar');
+      const navDisplay = nav ? getComputedStyle(nav).display : 'none';
+      const hdrItems = hdr ? Array.from(hdr.querySelectorAll('a,button,.smyk700-dock-item,.smyk910-hdr-util-pill')).filter(el => {
+        const s = getComputedStyle(el); const r = el.getBoundingClientRect();
+        return s.display !== 'none' && s.visibility !== 'hidden' && r.width > 4 && r.height > 4;
+      }) : [];
+      let cl = 0;
+      for (const el of hdrItems) {
+        const ri = el.getBoundingClientRect();
+        if (ri.left < -1 || ri.right > window.innerWidth + 1) cl++;
+      }
+      return { navDisplay, items: hdrItems.length, clipped: cl, innerW: window.innerWidth };
+    })()`);
+    rec('Chrome 390x844 Mobile: TopNav Hidden & Header Clipped === 0',
+      audit390 && audit390.navDisplay === 'none' && audit390.clipped === 0,
+      JSON.stringify(audit390)
     );
 
     // 3. HR (Video Guide Visible) vs Non-HR Accounts (Video Guide Hidden)

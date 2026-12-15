@@ -281,6 +281,23 @@ function decryptAndVerifySnapshotBufferV1138(artifactBuf, encryptionKey, expecte
 // v12.1.3 Read-only Website Bridge allowlist + v12.1.10 Public Website Issue Intake (still strictly requires authenticated X-Samyak-Origin-Key!)
 const WEBSITE_BRIDGE_READONLY_PATH_RE_V1213 = /^\/api\/(v70\/fees|v70\/courses|v70\/dl\/brochure\/[^/]+|v1180\/alumni\/verify)\/?$/i;
 const WEBSITE_BRIDGE_PUBLIC_ISSUE_PATH_RE_V1219 = /^\/api\/v1219\/public\/website-issue\/?$/i;
+// v12.1.39 Public unauthenticated read-only catalog allowlist for jobs.samyakinfotech.com & alumni showcase
+const PUBLIC_JOBS_ALUMNI_CATALOG_PATH_RE_V12139 = /^\/api\/(?:v990\/jobs\/catalog|v1050\/alumni\/public-showcase|v1180\/alumni\/drives)\/?$/i;
+const PUBLIC_SAMYAK_CORS_ORIGIN_RE_V12139 = /^https?:\/\/(?:[a-z0-9-]+\.)*samyakinfotech\.com(?::\d+)?$|^https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?$/i;
+
+function applySafePublicSamyakCorsV12139(req, res) {
+  try {
+    const reqOrigin = String((req && req.headers && req.headers.origin) || '').trim();
+    const allowOrigin = PUBLIC_SAMYAK_CORS_ORIGIN_RE_V12139.test(reqOrigin)
+      ? reqOrigin
+      : 'https://jobs.samyakinfotech.com';
+    res.setHeader('Access-Control-Allow-Origin', allowOrigin);
+    res.setHeader('Vary', 'Origin');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Accept');
+    res.setHeader('X-Samyak-Public-Catalog', 'v12.1.39-readonly');
+  } catch (_e) {}
+}
 
 function createOriginLockMiddlewareV1138(opts = {}) {
   const getEnv = typeof opts.getEnv === 'function' ? opts.getEnv : () => process.env;
@@ -293,6 +310,18 @@ function createOriginLockMiddlewareV1138(opts = {}) {
     // Cloud Run health probes MUST remain <100ms & exempt from origin secret header
     if ((m === 'GET' || m === 'HEAD') && p === '/health') {
       return next();
+    }
+
+    // v12.1.39 Public unauthenticated read-only bridge for jobs.samyakinfotech.com & alumni showcase
+    if (PUBLIC_JOBS_ALUMNI_CATALOG_PATH_RE_V12139.test(p)) {
+      if (m === 'OPTIONS') {
+        applySafePublicSamyakCorsV12139(req, res);
+        return res.status(204).end();
+      }
+      if (m === 'GET' || m === 'HEAD') {
+        applySafePublicSamyakCorsV12139(req, res);
+        return next();
+      }
     }
 
     const env = getEnv() || {};

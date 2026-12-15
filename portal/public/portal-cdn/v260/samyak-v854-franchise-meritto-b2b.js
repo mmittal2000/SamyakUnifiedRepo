@@ -1345,7 +1345,11 @@
                 ${ld.email ? `<span style="font-size:11.8px;color:#2563eb;font-weight:700;">✉️ ${esc(ld.email)}</span>` : ''}
               </div>
             </div>
-            <button type="button" class="smyk854-btn" onclick="document.getElementById('smyk854ModalHost').innerHTML=''">✕ Close</button>
+            <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+              <button type="button" class="smyk854-btn" onclick="window.smyk854StepLeadDrawer('${esc(ld.leadId)}', -1)">← Prev Lead</button>
+              <button type="button" class="smyk854-btn" onclick="window.smyk854StepLeadDrawer('${esc(ld.leadId)}', 1)">Next Lead →</button>
+              <button type="button" class="smyk854-btn" onclick="document.getElementById('smyk854ModalHost').innerHTML=''">✕ Close</button>
+            </div>
           </div>
 
           <!-- Row 33: Inline Editable Investor Name & 10-Digit Mobile Form -->
@@ -1483,7 +1487,11 @@
                 ${[['Tomorrow', 1], ['+2 Days', 2], ['+7 Days', 7], ['+15 Days', 15], ['+30 Days', 30]].map(([lbl, d]) => `<button type="button" class="smyk854-btn" style="padding:2px 7px;font-size:10.5px;" onclick="document.getElementById('smyk854DispNextFu').value='${addDaysYmd854(d)}'">${lbl}</button>`).join('')}
               </div>
               <textarea id="smyk854DispNote" class="smyk854-inp" rows="2" style="margin-top:7px;" placeholder="Enter call comment, investor response, budget/space notes..."></textarea>
-              <div style="display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:8px;margin-top:7px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-top:7px;">
+                <div style="display:flex;gap:6px;align-items:center;">
+                  <button type="button" class="smyk854-btn" onclick="window.smyk854StepLeadDrawer('${esc(ld.leadId)}', -1)">← Prev Lead</button>
+                  <button type="button" class="smyk854-btn" onclick="window.smyk854StepLeadDrawer('${esc(ld.leadId)}', 1)">Next Lead →</button>
+                </div>
                 <button type="button" class="smyk854-btn smyk854-btn-primary" onclick="window.smyk854SaveDisposition('${esc(ld.leadId)}')">💾 Save Comment &amp; Append to Timeline</button>
               </div>
             </div>
@@ -2001,6 +2009,26 @@
     } else {
       const msg = encodeURIComponent(`Namaste ${name} Ji! Greetings from Samyak Computer Classes Franchise Desk (74138.50777 & 74138.10777) regarding Samyak Franchise opportunity${city ? ' in ' + city : ''}.`);
       window.open(`https://wa.me/91${mob}?text=${msg}`, '_blank', 'noopener');
+    }
+  };
+
+  window.smyk854StepLeadDrawer = function (leadId, delta) {
+    const items = (ST854.lastData && Array.isArray(ST854.lastData.items)) ? ST854.lastData.items : [];
+    if (!items.length) {
+      notify854('No leads loaded in list to step through.', true);
+      return;
+    }
+    const idx = items.findIndex(x => x && x.leadId === leadId);
+    const cur = idx >= 0 ? idx : 0;
+    const step = Number(delta || 0) >= 0 ? 1 : -1;
+    const nextIdx = cur + step;
+    if (nextIdx < 0 || nextIdx >= items.length) {
+      notify854(step < 0 ? 'Already at the first lead on this page.' : 'Already at the last lead on this page.', false);
+      return;
+    }
+    const targetLead = items[nextIdx];
+    if (targetLead && targetLead.leadId && typeof window.smyk854OpenLead360 === 'function') {
+      window.smyk854OpenLead360(targetLead.leadId);
     }
   };
 

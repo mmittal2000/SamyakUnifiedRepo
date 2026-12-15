@@ -4711,5 +4711,7 @@ module.exports = {
   extractCallerIdentityAcrossTurnsV750,
   autoRecordVoiceLeadToLeadOsV750,
   SAMYAK_BRAND_AND_PLACEMENT_PACK_V750,
+  DEFAULT_GOLD_PATTERNS,
+  getLiveMasterQaSourceV982,
   updateLiveMasterQaCacheV982
 };

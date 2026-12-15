@@ -266,142 +266,8 @@ function seedBaselineThreadsV10777(deps = {}) {
   if (STATE_V10777.seeded) return;
   STATE_V10777.seeded = true;
 
-  const nowMs = Date.now();
-  // v12.1.26: 100% Franchise-Only 10777 threads (ZERO Student threads!)
-  const baseThreads = [
-    {
-      threadId: 'WA10777-9829044112',
-      mobile10: '9829044112',
-      contactName: 'Rajeshwar Singh (Patna Franchise Investor)',
-      branch: 'Patna, Bihar',
-      targetCity: 'Patna',
-      entityType: 'FRANCHISE_LEAD',
-      leadType: 'FRANCHISE',
-      matchedStudentId: '',
-      matchedLeadId: 'FRAN-B2B-9829044112',
-      assignedOwnerName: 'JP - Shilpa Goyal',
-      assignedOwnerEmail: 'shilpagoyal511@gmail.com',
-      status: 'OPEN',
-      unreadCount: 1,
-      lastMessageAtMs: nowMs - 10 * 60000,
-      lastUpdatedAtIst: nowIstStamp(),
-      messages: [
-        {
-          msgId: 'M10777-FRAN-1',
-          dir: 'INBOUND',
-          sender: 'Rajeshwar Singh',
-          text: 'Interested in Samyak Franchise for Patna Boring Road. Please share 24-page booklet & ROI sheet.',
-          deliveryStatus: 'RECEIVED',
-          tsMs: nowMs - 10 * 60000,
-          atIst: nowIstStamp(),
-          reactions: {}
-        }
-      ]
-    },
-    {
-      threadId: 'WA10777-9811455820',
-      mobile10: '9811455820',
-      contactName: 'Vikramaditya Mehta (Indore Franchise Investor)',
-      branch: 'Indore, MP',
-      targetCity: 'Indore',
-      entityType: 'FRANCHISE_LEAD',
-      leadType: 'FRANCHISE',
-      matchedStudentId: '',
-      matchedLeadId: 'FRAN-B2B-9811455820',
-      assignedOwnerName: 'JP - Gautam Jain',
-      assignedOwnerEmail: 'speedwapen@gmail.com',
-      status: 'OPEN',
-      unreadCount: 0,
-      lastMessageAtMs: nowMs - 18 * 60000,
-      lastUpdatedAtIst: nowIstStamp(),
-      messages: [
-        {
-          msgId: 'M10777-FRAN-2',
-          dir: 'INBOUND',
-          sender: 'Vikramaditya Mehta',
-          text: '📄 24-Page Booklet — ready to join tomorrow 1:30 PM Franchise Zoom.',
-          deliveryStatus: 'RECEIVED',
-          tsMs: nowMs - 22 * 60000,
-          atIst: nowIstStamp(),
-          reactions: {}
-        },
-        {
-          msgId: 'M10777-FRAN-3',
-          dir: 'OUTBOUND',
-          sender: 'JP - Dev Rathore',
-          text: 'Shared Official 24-Page Samyak Franchise Booklet PDF (Rs.13-15L CAPEX). See you on tomorrow 1:30 PM Zoom!',
-          deliveryStatus: 'READ',
-          tsMs: nowMs - 18 * 60000,
-          atIst: nowIstStamp(),
-          reactions: { '👍': ['JP - Gautam Jain'] }
-        }
-      ]
-    },
-    {
-      threadId: 'WA10777-9414077889',
-      mobile10: '9414077889',
-      contactName: 'Sandeep Kulkarni (Nashik Franchise Lead)',
-      branch: 'Nashik, MH',
-      targetCity: 'Nashik',
-      entityType: 'FRANCHISE_LEAD',
-      leadType: 'FRANCHISE',
-      matchedStudentId: '',
-      matchedLeadId: 'FRAN-B2B-9414077889',
-      assignedOwnerName: 'JP - Karan Singh',
-      assignedOwnerEmail: 'karansin6563@gmail.com',
-      status: 'OPEN',
-      unreadCount: 1,
-      lastMessageAtMs: nowMs - 26 * 60000,
-      lastUpdatedAtIst: nowIstStamp(),
-      messages: [
-        {
-          msgId: 'M10777-FRAN-4',
-          dir: 'INBOUND',
-          sender: 'Sandeep Kulkarni',
-          text: 'We have 950 sq.ft space on College Road Nashik. Want details for Samyak FOFO franchise.',
-          deliveryStatus: 'RECEIVED',
-          tsMs: nowMs - 26 * 60000,
-          atIst: nowIstStamp(),
-          reactions: {}
-        }
-      ]
-    },
-    {
-      threadId: 'WA10777-9053377660',
-      mobile10: '9053377660',
-      contactName: 'Fresh Meta Franchise Inquiry (Unassigned)',
-      branch: 'Haryana / NCR',
-      targetCity: 'Hisar',
-      entityType: 'FRANCHISE_LEAD',
-      leadType: 'FRANCHISE',
-      matchedStudentId: '',
-      matchedLeadId: 'FRAN-B2B-9053377660',
-      assignedOwnerName: 'Unassigned',
-      assignedOwnerEmail: '',
-      status: 'OPEN',
-      unreadCount: 1,
-      lastMessageAtMs: nowMs - 5 * 60000,
-      lastUpdatedAtIst: nowIstStamp(),
-      messages: [
-        {
-          msgId: 'M10777-FRAN-5',
-          dir: 'INBOUND',
-          sender: 'Investor (+91 9053377660)',
-          text: 'Hello Samyak Franchise Team, saw your Facebook ad. Please send Franchise investment & ROI brochure.',
-          deliveryStatus: 'RECEIVED',
-          tsMs: nowMs - 5 * 60000,
-          atIst: nowIstStamp(),
-          reactions: {}
-        }
-      ]
-    }
-  ];
-
-  for (const t of baseThreads) {
-    STATE_V10777.threadsById.set(t.threadId, t);
-  }
-
-  // Also absorb live threads from v1050 (10777 Franchise Direct Inbox) if present
+  // v12.1.39 (TKT-2026-1016): Removed hardcoded dummy threads — only live PG & real 10777 inbox threads are loaded.
+  // Absorb live threads from v1050 (10777 Franchise Direct Inbox) if present
   try {
     const v1050 = deps.samyakV1050 || require('./samyak_v1050_3pm_trust_loan_formula_and_alumni_career_os');
     if (v1050 && v1050.STATE_V1050 && v1050.STATE_V1050.wa10777ThreadsByMobile) {
@@ -751,25 +617,26 @@ function mountV10777WhatsappChatInboxRoutes(app, deps = {}) {
           `SELECT * FROM samyak_v10777_chat_threads WHERE lead_type = 'FRANCHISE' ORDER BY last_message_at DESC LIMIT 60`
         );
         for (const r of (sqlRes.rows || [])) {
-          if (!STATE_V10777.threadsById.has(r.thread_id)) {
-            STATE_V10777.threadsById.set(r.thread_id, {
-              threadId: r.thread_id,
-              mobile10: cleanStr(r.mobile10),
-              contactName: cleanStr(r.contact_name),
-              branch: cleanStr(r.branch),
-              entityType: 'FRANCHISE_LEAD',
-              leadType: 'FRANCHISE',
-              matchedStudentId: '',
-              matchedLeadId: cleanStr(r.matched_lead_id || ''),
-              assignedOwnerName: cleanStr(r.assigned_owner_name || 'Unassigned'),
-              assignedOwnerEmail: cleanLow(r.assigned_owner_email || ''),
-              status: cleanStr(r.status || 'OPEN'),
-              unreadCount: Number(r.unread_count || 0),
-              lastMessageAtMs: r.last_message_at ? new Date(r.last_message_at).getTime() : Date.now(),
-              lastUpdatedAtIst: r.updated_at ? (new Date(new Date(r.updated_at).getTime() + 19800000).toISOString().slice(0, 19).replace('T', ' ') + ' IST') : nowIstStamp(),
-              messages: []
-            });
-          }
+          const existingThread = STATE_V10777.threadsById.get(r.thread_id);
+          const refreshedLastMs = r.last_message_at ? new Date(r.last_message_at).getTime() : (existingThread ? existingThread.lastMessageAtMs : Date.now());
+          const refreshedIst = r.updated_at ? (new Date(new Date(r.updated_at).getTime() + 19800000).toISOString().slice(0, 19).replace('T', ' ') + ' IST') : ((existingThread && existingThread.lastUpdatedAtIst) || nowIstStamp());
+          STATE_V10777.threadsById.set(r.thread_id, Object.assign({}, existingThread || {}, {
+            threadId: r.thread_id,
+            mobile10: cleanStr(r.mobile10 || (existingThread && existingThread.mobile10)),
+            contactName: cleanStr(r.contact_name || (existingThread && existingThread.contactName)),
+            branch: cleanStr(r.branch || (existingThread && existingThread.branch)),
+            entityType: 'FRANCHISE_LEAD',
+            leadType: 'FRANCHISE',
+            matchedStudentId: '',
+            matchedLeadId: cleanStr(r.matched_lead_id || (existingThread && existingThread.matchedLeadId) || ''),
+            assignedOwnerName: cleanStr(r.assigned_owner_name || (existingThread && existingThread.assignedOwnerName) || 'Unassigned'),
+            assignedOwnerEmail: cleanLow(r.assigned_owner_email || (existingThread && existingThread.assignedOwnerEmail) || ''),
+            status: cleanStr(r.status || (existingThread && existingThread.status) || 'OPEN'),
+            unreadCount: Number(r.unread_count != null ? r.unread_count : (existingThread ? existingThread.unreadCount : 0)),
+            lastMessageAtMs: refreshedLastMs,
+            lastUpdatedAtIst: refreshedIst,
+            messages: (existingThread && Array.isArray(existingThread.messages)) ? existingThread.messages : []
+          }));
         }
       } catch (_eSql) {}
     }
@@ -832,7 +699,34 @@ function mountV10777WhatsappChatInboxRoutes(app, deps = {}) {
       return res.status(rbac.status || 403).json({ ok: false, code: rbac.code, error: rbac.error });
     }
     const tid = cleanStr(req.params.id);
-    const thread = STATE_V10777.threadsById.get(tid);
+    const pool = typeof getPool === 'function' ? getPool() : null;
+    let thread = STATE_V10777.threadsById.get(tid);
+    if (!thread && pool && typeof pool.query === 'function') {
+      try {
+        const thQ = await pool.query(`SELECT * FROM samyak_v10777_chat_threads WHERE thread_id = $1 AND lead_type = 'FRANCHISE' LIMIT 1`, [tid]);
+        const r = thQ.rows && thQ.rows[0];
+        if (r) {
+          thread = {
+            threadId: r.thread_id,
+            mobile10: cleanStr(r.mobile10),
+            contactName: cleanStr(r.contact_name),
+            branch: cleanStr(r.branch),
+            entityType: 'FRANCHISE_LEAD',
+            leadType: 'FRANCHISE',
+            matchedStudentId: '',
+            matchedLeadId: cleanStr(r.matched_lead_id || ''),
+            assignedOwnerName: cleanStr(r.assigned_owner_name || 'Unassigned'),
+            assignedOwnerEmail: cleanLow(r.assigned_owner_email || ''),
+            status: cleanStr(r.status || 'OPEN'),
+            unreadCount: Number(r.unread_count || 0),
+            lastMessageAtMs: r.last_message_at ? new Date(r.last_message_at).getTime() : Date.now(),
+            lastUpdatedAtIst: nowIstStamp(),
+            messages: []
+          };
+          STATE_V10777.threadsById.set(tid, thread);
+        }
+      } catch (_eLoadTh) {}
+    }
     if (!thread) {
       return res.status(404).json({ ok: false, error: `10777 Chat thread ${tid} not found.` });
     }
@@ -841,17 +735,16 @@ function mountV10777WhatsappChatInboxRoutes(app, deps = {}) {
       return res.status(403).json({ ok: false, code: denied.code, error: denied.error });
     }
 
-    const pool = typeof getPool === 'function' ? getPool() : null;
-    if (pool && (!thread.messages || thread.messages.length === 0)) {
+    if (pool) {
       try {
         const mr = await pool.query(
           `SELECT msg_id, direction, sender, body, template_id, delivery_status, created_at_ist, attachment_json, reactions_json, reply_to_msg_id,
                   EXTRACT(EPOCH FROM created_at) * 1000 AS ts_ms
-             FROM samyak_v10777_chat_messages WHERE thread_id = $1 ORDER BY created_at DESC LIMIT 40`,
+             FROM samyak_v10777_chat_messages WHERE thread_id = $1 ORDER BY created_at DESC LIMIT 60`,
           [tid]
         );
         if (mr.rows && mr.rows.length > 0) {
-          thread.messages = mr.rows.reverse().map(r => ({
+          const pgMsgs = mr.rows.reverse().map(r => ({
             msgId: r.msg_id,
             dir: r.direction,
             sender: r.sender,
@@ -864,6 +757,14 @@ function mountV10777WhatsappChatInboxRoutes(app, deps = {}) {
             tsMs: Math.round(Number(r.ts_ms || Date.now())),
             atIst: r.created_at_ist
           }));
+          const mergedById = new Map();
+          for (const m of (Array.isArray(thread.messages) ? thread.messages : [])) {
+            if (m && m.msgId) mergedById.set(m.msgId, m);
+          }
+          for (const m of pgMsgs) {
+            if (m && m.msgId) mergedById.set(m.msgId, m);
+          }
+          thread.messages = Array.from(mergedById.values()).sort((a, b) => Number(a.tsMs || 0) - Number(b.tsMs || 0)).slice(-80);
         }
       } catch (_eMsg) {}
     }

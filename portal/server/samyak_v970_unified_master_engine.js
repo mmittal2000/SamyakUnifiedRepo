@@ -94,8 +94,8 @@ const BRAND_OWNED_LOW_SET_V970 = new Set([
 
 const ASSIGNABLE_PORTAL_MODULES_V970 = [
   { id: 'MY_ACTIONS', label: 'My Actions & Daily Checklist', icon: '⚡', defaultRoles: ['ALL'] },
-  { id: 'LEADS', label: 'Leads & Walk-In Enquiries', icon: '📞', defaultRoles: ['cmd', 'sub-admin', 'manager', 'counselor', 'franchise', 'dm', 'partner'] },
-  { id: 'STUDENTS', label: 'Students, Batches & Certificates', icon: '🎓', defaultRoles: ['cmd', 'sub-admin', 'manager', 'counselor', 'faculty', 'due', 'audit', 'partner'] },
+  { id: 'LEADS', label: 'Leads & Walk-In Enquiries', icon: '📞', defaultRoles: ['cmd', 'sub-admin', 'manager', 'counselor', 'dm', 'partner'] },
+  { id: 'STUDENTS', label: 'Students, Batches & Certificates', icon: '🎓', defaultRoles: ['cmd', 'sub-admin', 'manager', 'counselor', 'faculty', 'due', 'audit', 'franchise', 'partner'] },
   { id: 'FRANCHISE', label: 'Franchise & Partner Suite', icon: '🤝', defaultRoles: ['cmd', 'sub-admin', 'franchise', 'partner'] },
   { id: 'HIRING', label: 'Hiring & TalentOS', icon: '💼', defaultRoles: ['cmd', 'sub-admin', 'hiring', 'hr', 'manager', 'partner'] },
   { id: 'ACCOUNTS', label: 'Accounts, Hisab & HO Settlements', icon: '🏦', defaultRoles: ['cmd', 'accounts', 'audit', 'sub-admin', 'manager', 'counselor'] },
@@ -588,6 +588,10 @@ function registerSamyakV970UnifiedMasterEngine(app, deps = {}) {
           if (p === '/api/v70/bootstrap' && payload && payload.viewer) {
             const em = cleanLow(payload.viewer.email || viewer.email);
             const ov = STATE_V970.userAccessByEmail.get(em);
+            const isViewAsV970 = Boolean(viewer.viewAsActive || viewer.isViewAsActive || (viewer.viewAsRole && cleanLow(viewer.viewAsRole) !== 'self'));
+            if (ov && ov.adminOverrideLocked && ov.role && !isViewAsV970) {
+              payload.viewer.role = ov.role;
+            }
             payload.viewer.canSeeBranchCounts = canSeeCounts;
             payload.viewer.allowedModules = (ov && ov.allowedModules && ov.allowedModules.length)
               ? ov.allowedModules
@@ -1208,6 +1212,7 @@ function registerSamyakV970UnifiedMasterEngine(app, deps = {}) {
 module.exports = {
   STATE_V970,
   registerSamyakV970UnifiedMasterEngine,
+  defaultModulesForRoleV970,
   getAllCanonicalActiveBranchesV970,
   canViewerSeeBranchCountsV970,
   classifyBranchMacroBucketsV970,

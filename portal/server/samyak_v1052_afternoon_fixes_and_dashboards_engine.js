@@ -284,16 +284,56 @@ function mountV1052AfternoonFixesAndDashboardsRoutes(app, deps = {}) {
     return res.json(resp);
   });
 
-  // 3. Students!R125 / WISH-436149 — Pooja Leuva (2604-21674) Admin Sync Verification
-  app.get('/api/v1052/certs/pooja-leuva-sync', (req, res) => {
+  // 3. Students!R125 / WISH-436149 — Pooja Leuva (2604-21674) Admin Sync Verification (Live PG query first)
+  app.get('/api/v1052/certs/pooja-leuva-sync', async (req, res) => {
     const viewer = resolveViewerV1052Af(req, deps);
     if (!viewer || !viewer.email) return res.status(401).json({ ok: false, error: 'Login required.' });
     if (viewer.isFranchiseTeamMember && !viewer.isCmd && !viewer.isEffectiveCmd) {
       return res.status(403).json({ ok: false, error: 'Franchise Team isolated from student certificates.' });
     }
+    const pool = typeof getPool === 'function' ? getPool() : null;
+    let liveRecord = Object.assign({}, POOJA_LEUVA_CERT_RECORD_V1052);
+    let source = 'STATIC_FALLBACK';
+    if (pool && typeof pool.query === 'function') {
+      try {
+        const [certQ, mcertQ] = await Promise.all([
+          pool.query(
+            `SELECT certificate_no, enrollment_id, branch_code, ownership_group, student_name, course_name, print_status, approved_by, updated_at
+               FROM certificates WHERE enrollment_id = '2604-21674' LIMIT 1`
+          ).catch(() => ({ rows: [] })),
+          pool.query(
+            `SELECT cert_uid, queue_stage, enrollment_id, full_name, cert_course, branch, row_json, updated_at
+               FROM mumbai_certificates_v34 WHERE enrollment_id = '2604-21674' OR cert_uid ILIKE '%2604-21674%' LIMIT 1`
+          ).catch(() => ({ rows: [] }))
+        ]);
+        const cr = certQ.rows && certQ.rows[0];
+        const mr = mcertQ.rows && mcertQ.rows[0];
+        if (cr || mr) {
+          source = 'POSTGRESQL_LIVE';
+          const rj = (mr && mr.row_json && typeof mr.row_json === 'object') ? mr.row_json : {};
+          liveRecord = Object.assign({}, liveRecord, {
+            enrolmentId: (cr && cr.enrollment_id) || (mr && mr.enrollment_id) || liveRecord.enrolmentId,
+            certificateNo: (cr && cr.certificate_no) || liveRecord.certificateNo,
+            certUid: (mr && mr.cert_uid) || liveRecord.certUid || 'SMYK_855_2604-21674',
+            studentName: (cr && cr.student_name) || (mr && mr.full_name) || liveRecord.studentName,
+            branch: (mr && mr.branch) || liveRecord.branch,
+            branchCode: (cr && cr.branch_code) || liveRecord.branchCode || 'GJ_AHEMDABAD_MANINAGAR',
+            courseName: (cr && cr.course_name) || (mr && mr.cert_course) || liveRecord.courseName,
+            certCourse: (mr && mr.cert_course) || (cr && cr.course_name) || liveRecord.certCourse,
+            printStatus: (cr && cr.print_status) || liveRecord.printStatus,
+            approvedBy: rj.verifiedBy || liveRecord.approvedBy,
+            whatToDo: rj.whatToDo || ((cr && (cr.print_status === 'PRINT_OK' || cr.print_status === 'ISSUED')) ? 'BranchApproved' : liveRecord.whatToDo),
+            checkVal: rj.checkVal || 'Verified',
+            queueStage: (mr && mr.queue_stage) || liveRecord.queueStage || 'ADMIN_QUEUE',
+            updatedAt: (cr && cr.updated_at) || (mr && mr.updated_at) || null
+          });
+        }
+      } catch (_eCertPg) {}
+    }
     return res.json({
       ok: true,
-      record: POOJA_LEUVA_CERT_RECORD_V1052,
+      source,
+      record: liveRecord,
       syncedForAdmin: true,
       checkedAtIst: nowIstStampV1052()
     });

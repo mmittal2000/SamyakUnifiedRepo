@@ -759,7 +759,98 @@ function mountV1180AlumniPlacementsRoutes(app, deps = {}) {
     });
   });
 
-  // 1. Verify Student ID / Samyak Certificate UID
+  // 1. Verify Student ID / Samyak Certificate UID (JSON API + Public HTML View)
+  const resolveVerifiedCertificateV1180 = async (idOrEnrol, maybeCertUid) => {
+    const raw = cleanStr(idOrEnrol);
+    const looksCert = /^SMYK[-_]/i.test(raw) || /^CERT-/i.test(raw);
+    const enrolmentId = cleanStr(maybeCertUid ? raw : (!looksCert ? raw : ''));
+    const certUid = cleanStr(maybeCertUid || (looksCert ? raw : ''));
+    return await verifyAlumniIdentityV1180(getPool(), { enrolmentId, certUid }, deps);
+  };
+
+  function renderPublicVerifyHtmlV1180(queryId, identity) {
+    const esc = (v) => String(v == null ? '' : v)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const qEsc = esc(queryId);
+    const statusBadge = identity
+      ? '<span style="display:inline-block;padding:6px 14px;border-radius:999px;background:#ecfdf5;color:#065f46;font-weight:700;font-size:13px;border:1px solid #a7f3d0;">✓ Verified Official Samyak Certificate</span>'
+      : (qEsc
+          ? '<span style="display:inline-block;padding:6px 14px;border-radius:999px;background:#fef2f2;color:#991b1b;font-weight:700;font-size:13px;border:1px solid #fecaca;">No matching certificate record found</span>'
+          : '<span style="display:inline-block;padding:6px 14px;border-radius:999px;background:#eff6ff;color:#1e40af;font-weight:700;font-size:13px;border:1px solid #bfdbfe;">Official Samyak Credential Verification</span>');
+    const cardBody = identity ? `
+      <div style="margin-top:20px;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;">
+        <div style="padding:14px;border:1px solid #e2e8f0;border-radius:12px;background:#f8fafc;">
+          <div style="font-size:12px;color:#64748b;text-transform:uppercase;">Student Name</div>
+          <div style="margin-top:4px;font-size:16px;font-weight:700;color:#0f172a;">${esc(identity.student_name)}</div>
+        </div>
+        <div style="padding:14px;border:1px solid #e2e8f0;border-radius:12px;background:#f8fafc;">
+          <div style="font-size:12px;color:#64748b;text-transform:uppercase;">Student / Enrollment ID</div>
+          <div style="margin-top:4px;font-size:16px;font-weight:700;color:#0f172a;">${esc(identity.enrolment_id)}</div>
+        </div>
+        <div style="padding:14px;border:1px solid #e2e8f0;border-radius:12px;background:#f8fafc;">
+          <div style="font-size:12px;color:#64748b;text-transform:uppercase;">Course Completed</div>
+          <div style="margin-top:4px;font-size:15px;font-weight:600;color:#0f172a;">${esc(identity.course_completed)}</div>
+        </div>
+        <div style="padding:14px;border:1px solid #e2e8f0;border-radius:12px;background:#f8fafc;">
+          <div style="font-size:12px;color:#64748b;text-transform:uppercase;">Branch & Stage</div>
+          <div style="margin-top:4px;font-size:15px;font-weight:600;color:#0f172a;">${esc(identity.branch_code)} • ${esc(identity.certificate_stage)}</div>
+        </div>
+        <div style="padding:14px;border:1px solid #e2e8f0;border-radius:12px;background:#f8fafc;">
+          <div style="font-size:12px;color:#64748b;text-transform:uppercase;">Certificate UID</div>
+          <div style="margin-top:4px;font-size:14px;font-weight:600;color:#0f172a;">${esc(identity.cert_uid)}</div>
+        </div>
+        <div style="padding:14px;border:1px solid #e2e8f0;border-radius:12px;background:#f8fafc;">
+          <div style="font-size:12px;color:#64748b;text-transform:uppercase;">Verification Source</div>
+          <div style="margin-top:4px;font-size:14px;font-weight:600;color:#0f172a;">${esc(identity.verification_source)}</div>
+        </div>
+      </div>` : `<p style="margin-top:16px;color:#475569;font-size:14px;">Enter a Samyak Enrollment ID (for example <code>2604-21674</code>) or Certificate UID below to verify authenticity.</p>`;
+    return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Verify Samyak Certificate${qEsc ? ' — ' + qEsc : ''}</title>
+</head>
+<body style="margin:0;background:#f1f5f9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#0f172a;">
+  <main style="max-width:760px;margin:32px auto;padding:20px;">
+    <section style="background:#ffffff;border:1px solid #e2e8f0;border-radius:18px;padding:28px;box-shadow:0 10px 30px rgba(15,23,42,.06);">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+        <div>
+          <div style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#1d4ed8;text-transform:uppercase;">Samyak Computer Classes • ISO 9001:2015</div>
+          <h1 style="margin:6px 0 0;font-size:24px;">Certificate &amp; Alumni Verification</h1>
+        </div>
+        ${statusBadge}
+      </div>
+      <form method="GET" action="/verify" style="margin-top:20px;display:flex;gap:10px;flex-wrap:wrap;">
+        <input name="id" value="${qEsc}" placeholder="Enter Enrollment ID or Certificate UID (e.g. 2604-21674)" style="flex:1 1 260px;padding:11px 14px;border:1px solid #cbd5e1;border-radius:10px;font-size:15px;" />
+        <button type="submit" style="padding:11px 20px;border:0;border-radius:10px;background:#1d4ed8;color:#fff;font-weight:700;font-size:15px;cursor:pointer;">Verify Now</button>
+      </form>
+      ${cardBody}
+      <div style="margin-top:22px;padding-top:16px;border-top:1px solid #e2e8f0;font-size:13px;color:#475569;">
+        For Career Counselling or Certificate Helpdesk, contact Samyak Helpline: <strong>9.105.106.105</strong> • Official Student Feedback: <a href="/ccf" style="color:#1d4ed8;">/ccf</a>
+      </div>
+    </section>
+  </main>
+</body>
+</html>`;
+  }
+
+  app.get('/verify', async (req, res) => {
+    setNoStore(res);
+    const qId = cleanStr(req.query && (req.query.id || req.query.enrolment_id || req.query.enrollment_id || req.query.cert_uid));
+    const identity = qId ? await resolveVerifiedCertificateV1180(qId).catch(() => null) : null;
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    return res.status(200).send(renderPublicVerifyHtmlV1180(qId, identity));
+  });
+
+  app.get('/verify-certificate/:id', async (req, res) => {
+    setNoStore(res);
+    const qId = cleanStr(req.params && req.params.id);
+    const identity = qId ? await resolveVerifiedCertificateV1180(qId).catch(() => null) : null;
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    return res.status(200).send(renderPublicVerifyHtmlV1180(qId, identity));
+  });
+
   app.get('/api/v1180/alumni/verify', async (req, res) => {
     setNoStore(res);
     const enrolmentId = cleanStr(req.query && (req.query.enrolment_id || req.query.student_id));
@@ -1084,6 +1175,12 @@ module.exports = {
   runAlumniBuddyMockInterviewV1180,
   runAlumniBuddyResumeCoachV1180,
   runGeminiGroundedAtsCheckV1180,
+  verifyAlumniIdentityV1180,
+  resolveVerifiedCertificateV1180: async (pool, idOrEnrol) => {
+    const raw = cleanStr(idOrEnrol);
+    const looksCert = /^SMYK[-_]/i.test(raw) || /^CERT-/i.test(raw);
+    return verifyAlumniIdentityV1180(pool, { enrolmentId: looksCert ? '' : raw, certUid: looksCert ? raw : '' });
+  },
   ensureV1180AlumniPlacementTables,
   mountV1180AlumniPlacementsRoutes
 };

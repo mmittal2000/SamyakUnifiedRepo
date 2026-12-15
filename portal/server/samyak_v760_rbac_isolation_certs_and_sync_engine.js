@@ -1433,13 +1433,15 @@ function mountV760Routes(app, getPool, deps = {}) {
           if (!em) continue;
           const prev = mergedByEmail.get(em) || {};
           const brArr = Array.isArray(r.allowed_branches_json) ? r.allowed_branches_json : (prev.allowedBranches || []);
+          const nextActive = r.active !== false;
           mergedByEmail.set(em, Object.assign({}, prev, {
             email: em,
             staffName: cleanStr(r.staff_name || prev.staffName || em),
             role: cleanStr(r.role || prev.role || 'Counselor'),
             allowedBranches: brArr,
             canViewAllBranches: Boolean(prev.canViewAllBranches || brArr.some(x => /^(all|head office)$/i.test(String(x || ''))) || /^(cmd|admin|sub-?admin|accounts|hr)/i.test(cleanStr(r.role))),
-            active: r.active !== false
+            active: nextActive,
+            deactivatedReason: nextActive ? '' : cleanStr(r.deactivated_reason || prev.deactivatedReason || '')
           }));
         }
       } catch (_ePgOv) {}
@@ -1506,7 +1508,7 @@ function mountV760Routes(app, getPool, deps = {}) {
         onboardedApproved: u.onboardedApproved !== false,
         needsEmailLink: Boolean(u.needsEmailLink),
         active: u.active !== false,
-        deactivatedReason: cleanStr(u.deactivatedReason || '')
+        deactivatedReason: u.active === false ? cleanStr(u.deactivatedReason || '') : ''
       }))
     });
   });

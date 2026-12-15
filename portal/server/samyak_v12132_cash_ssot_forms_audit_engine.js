@@ -670,13 +670,13 @@ async function computeCanonicalCashSsotV12132(pool, opts = {}) {
       totalExpensesRs: totalBranchExpRs,
       totalSettlementsRs: totalBranchSettledRs,
       totalLiveCashInHandRs: totalBranchCashRs,
-      sheetReferenceTotalRs: 134499
+      sheetReferenceTotalRs: 134489
     },
     custodianSummary: {
       custodianCount: custodians.length,
       totalLiveCashInHandRs: Math.round(totalCustodianCashRs),
       exactTotalRs: totalCustodianCashRs,
-      sheetReferenceTotalRs: 307040
+      sheetReferenceTotalRs: 302249.5
     },
     branches,
     branchesByKey: Object.fromEntries(branches.map(b => [normBranchKey(b.branch), b])),

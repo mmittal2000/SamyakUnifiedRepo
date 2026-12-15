@@ -425,13 +425,13 @@ async function ensureV1048TablesAndBootSync(pool, deps = {}) {
     `);
     // Persist wish statuses in SQL if table exists
     await pool.query(`
-      UPDATE samyak_portal_wishes_v710
-      SET status = 'DEPLOYED'
-      WHERE wish_id IN ('WISH-043723','WISH-944650','WISH-570328','WISH-913091','WISH-920339','WISH-349590','WISH-049386','WISH-566660','WISH-918900','WISH-580242','WISH-113676','WISH-980186','WISH-153783','WISH-787720','WISH-903263','WISH-990220')
+      UPDATE samyak_portal_wish_queue_v710
+      SET nightly_batch_status = 'DEPLOYED'
+      WHERE wish_id IN ('WISH-043723','WISH-944650','WISH-570328','WISH-913091','WISH-049386','WISH-918900','WISH-580242','WISH-113676','WISH-980186','WISH-153783','WISH-787720','WISH-903263','WISH-990220')
     `).catch(() => {});
     await pool.query(`
-      UPDATE samyak_portal_wishes_v710
-      SET status = 'NOT_NEEDED'
+      UPDATE samyak_portal_wish_queue_v710
+      SET nightly_batch_status = 'NOT_NEEDED'
       WHERE wish_id IN ('WISH-493008','WISH-703613')
     `).catch(() => {});
   } catch (_eDb) {}
@@ -462,8 +462,8 @@ function buildPublicSummaryV1048() {
 function mountSamyakV1048Routes(app, deps = {}) {
   reconcileLiveRuntimeDataV1048(deps);
 
-  // Public alias `/student-ccf` -> serves upgraded `server/ccf_v345.html` directly!
-  app.get(['/student-ccf', '/ccf-apply'], (_req, res) => {
+  // Public alias `/ccf` & `/student-ccf` -> serves upgraded `server/ccf_v345.html` directly!
+  app.get(['/ccf', '/student-ccf', '/ccf-apply'], (_req, res) => {
     try {
       const tpl = fs.readFileSync(path.join(__dirname, 'ccf_v345.html'), 'utf8');
       const boot = JSON.stringify({ execUrl: '', prefillEid: cleanStr(_req.query.eid || _req.query.enrolmentId || ''), prefillStage: 'CCF' });
