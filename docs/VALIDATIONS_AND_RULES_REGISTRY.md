@@ -573,3 +573,15 @@
 | **Feature freeze** | Bible §2.24 | 2 weeks after v12.1.52 goes live | Bug fixes / P0 only | CMD |
 | **Gate 170** | `portal/tests/test_v12152_gate170_perf_indexes_modular_suite.js` | All of the above | Build fails on regression | None |
 
+## 29. v12.1.52b Surgical Security Lock (Gate 170b, hotfix staged on `hotfix/v12.1.52b`; no migration) — 2-Week Feature Freeze Locked
+
+| Rule / Lock | Exact Source (`file`, symbol) | Trigger Condition | HTTP / UI Code | Bypass / Override Policy |
+|---|---|---|---|---|
+| **Public health has no personal data** | `samyak_v12152b_security_lock_engine.js` `sanitizeHealthPayloadV12152b`; `index.js` `buildHealthSnapshotPayloadV1137` + `scrubHealthPiiV12152b` wrapper | `GET /health`, `GET /health/deep` (cache miss and 30 s cache hit) | 200; people-list keys dropped, email-shaped text → `[redacted]` | None |
+| **v53 reads need a caller identity** | `createV53GetAuthLockV12152b`, `isDedicatedServerKeyValidV12152b` | `GET`/`HEAD /api/v53/*` without session, dedicated server key or internal sync / sanity token | `401 V53_AUTH_REQUIRED_V12152B` | Dedicated keys: `GAS_SYNC_SECRET`, `SAMYAK_SYNC_SECRET`, `SAMYAK_V53_WEBHOOK_TOKEN`, `SAMYAK_LEADOS_API_KEY`, `MERITTO_ACCESS_KEY`, `WEBSITE_BRIDGE_ORIGIN_KEY` — `CF_ORIGIN_SECRET` alone never |
+| **Meta webhook handshake** | `createV53GetAuthLockV12152b` | `GET /api/v53/leados/webhooks/:provider?hub.challenge=…` | 200 echo (no data) | n/a |
+| **MM vault needs a session** | `createMmIdentityLockV12152b` | `/api/v970/mm/*`, `/api/v1/estate/*` without verified session (any method except OPTIONS) | `401 MM_AUTH_REQUIRED_V12152B` (no PII) | Internal sync / sanity token only |
+| **MM real identity = session** | `createMmIdentityLockV12152b` | Signed-in MM call | `x-samyak-real-user` / `?realEmail=` pinned to session; granted View-As still denied by `resolveMmViewerV970` (403 `MM_TAB_RESTRICTED`) | None |
+| **Feature freeze locked** | Bible §0 / §2.25 | 16-Dec-2026 → 30-Dec-2026 | Bug fixes / P0 security only | CMD |
+| **Gate 170b** | `portal/tests/test_v12152b_gate170b_security_lock_suite.js` | All of the above (real `server/index.js`, test-only secrets) | Build fails on regression | None |
+

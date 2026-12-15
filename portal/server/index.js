@@ -272,6 +272,18 @@ app.use((req, res, next) => {
   };
   return next();
 });
+// v12.1.52b: public /health + /health/deep carry ZERO personal data. Registered after the fast-health cache and before
+// every telemetry decorator, so it runs after all decorators (they wrap later) and before the cache captures the body.
+app.use((req, res, next) => {
+  if (req.path !== '/health' && req.path !== '/health/deep') return next();
+  const origJson = res.json.bind(res);
+  res.json = function scrubHealthPiiV12152b(body) {
+    let safe = body;
+    try { safe = require('./samyak_v12152b_security_lock_engine').sanitizeHealthPayloadV12152b(body); } catch (_eScrub) {}
+    return origJson(safe);
+  };
+  return next();
+});
 // [v11.3.8 Zero-Trust Cloud Run Origin Lock — blocks direct *.a.run.app bypass when CF_ORIGIN_SECRET is set; GET /health exempt]
 app.use(samyakV1138ZeroTrustDr.createOriginLockMiddlewareV1138({ getRule: samyakV1098Rules.getRule }));
 app.use(cors({
@@ -287,6 +299,9 @@ app.use(cors({
 }));
 app.use(express.json({ limit: '45mb', verify: (req, _res, buf) => { if (buf && buf.length) req.rawBody = Buffer.from(buf); } }));
 app.use(samyakV12138PostAuthLock.createPostAuthIdentityLockMiddlewareV12138());
+// v12.1.52b: session lock for /api/v53/* reads (dedicated server keys only) and the private MM vault routes
+app.use(require('./samyak_v12152b_security_lock_engine').createV53GetAuthLockV12152b());
+app.use(require('./samyak_v12152b_security_lock_engine').createMmIdentityLockV12152b());
 app.use(samyakV12147FeeLock.createPartnerFeeLockMiddlewareV12147({ getPool: () => pool, samyakV700 })); // v12.1.47 Partner fee reductions: 403 direct / Tier-3 routed requests
 app.use(samyakV12147Partner.createLegacyHiringFormGuardV12147({ getPool: () => pool, samyakV700 })); // v12.1.47 REQUEST_TRAINER: 15%-partner eligibility + retention gate
 app.use(samyakV12133P0.createPdfAutoSanitizeMiddlewareV12133());
@@ -814,7 +829,12 @@ function triggerBackgroundHealthCountsWarmV1137() {
   });
 }
 
+// v12.1.52b: /health and /health/deep are public — scrub personal data (editor lists -> counts, emails redacted).
 function buildHealthSnapshotPayloadV1137(snap, extra) {
+  return require('./samyak_v12152b_security_lock_engine').sanitizeHealthPayloadV12152b(buildHealthSnapshotPayloadRawV1137(snap, extra));
+}
+
+function buildHealthSnapshotPayloadRawV1137(snap, extra) {
   const safeSnap = snap || {
     publicTableCount: 227,
     mvDashboardBranches: 34,
