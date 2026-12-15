@@ -20,7 +20,7 @@ const VIEW_AS_ADMIN_EMAILS_V12138 = new Set([
 
 const MUTATE_METHODS_V12138 = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
-const EXEMPT_MUTATION_PATH_RE_V12138 = /^\/api\/(auth\/(logout|google|otp|gate-session|login|verify|refresh)|v73\/auth|v70\/auth|v76\/auth|v1010\/auth|v1138\/(auth|admin\/dr-status)|v1213\/website|v12137\/(pay\/webhook|platform\/(curfew-status|heartbeat))|v693\/razorpay\/webhook|v871\/razorpay|health|v854\/meta-webhook|v1047\/whatsapp\/meta-franchise-10777|v1145\/wa\/webhook|v12138\/bolna\/webhook|wa-webhook|public|v70\/public|v1219\/public|v1190\/public|v990\/public|v1180\/public|feedback|v12115\/companion\/(speak|stt)|v44\/gas-sync)/i;
+const EXEMPT_MUTATION_PATH_RE_V12138 = /^\/api\/(auth\/(logout|google|otp|gate-session|login|verify|refresh)|v73\/auth|v70\/auth|v76\/auth|v1010\/auth|v1138\/(auth|admin\/dr-status)|v1213\/website|v12137\/(pay\/webhook|platform\/(curfew-status|heartbeat))|v693\/razorpay\/webhook|v871\/razorpay|health|v854\/meta-webhook|v1047\/whatsapp\/meta-franchise-10777|v1145\/wa\/webhook|v12138\/bolna\/webhook|v12145\/pulse\/ess\/|wa-webhook|public|v70\/public|v1219\/public|v1190\/public|v990\/public|v1180\/public|feedback|v12115\/companion\/(speak|stt)|v44\/gas-sync)/i;
 
 function cleanStr(v) {
   return v == null ? '' : String(v).trim();
