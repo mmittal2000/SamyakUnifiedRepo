@@ -856,7 +856,7 @@
       HIRING:      { id: 'HIRING',      label: 'Hiring',        icon: '💼' },
       OPERATIONS:  { id: 'OPERATIONS',  label: 'Operations',    icon: '⚙️' },
       DM:          { id: 'DM',          label: 'Reviews & DM',  icon: 'G'  },
-      TASKS:       { id: 'TASKS',       label: 'My Actions',    icon: '✅' }
+      TASKS:       { id: 'TASKS',       label: 'Tasks',         icon: '✅' } // v12.1.44: retires 'My Actions' / 'To-Do' naming
     };
     const rLow = String(viewer.role || '').toLowerCase();
     let order = ['TASKS', 'LEADS', 'STUDENTS', 'FACULTY_LMS'];
@@ -6206,6 +6206,10 @@ async function renderInfraStage(stage) {
   }
 
   async function renderProjectsOrTasksStage(stage, showProjectsOverview) {
+    // v12.1.44: single ✅ Tasks hub (🔒 Only Me default, counted sub-tabs). Falls back to the legacy stage on any error.
+    if (!showProjectsOverview && typeof window.renderTasksHubV12144 === 'function') {
+      try { if (await window.renderTasksHubV12144(stage)) return; } catch (_eHub) {}
+    }
     // v12.1.43: Tasks → 🛎️ Admin Pending sub-tab (samyak-v12143-admin-pending.js renders it when selected).
     if (!showProjectsOverview && typeof window.renderTasksAdminPendingV12143 === 'function') {
       try { if (await window.renderTasksAdminPendingV12143(stage)) return; } catch (_eAp) {}
@@ -16315,7 +16319,7 @@ async function renderInfraStage(stage) {
                 </tr>
               </thead>
               <tbody>
-                ${matching.map(it => `
+                ${matching.filter(it => /* v12.1.44: no blank WHAT/WHY/HOW rows */ String((it && it.whatFlagged) || '').trim().length >= 3).map(it => `
                   <tr>
                     <td style="min-width:170px;">
                       <strong>${esc790(it.studentName || it.uid)}</strong>

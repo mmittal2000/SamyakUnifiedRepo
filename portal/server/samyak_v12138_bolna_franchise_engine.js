@@ -187,6 +187,7 @@ function parseBolnaExtractionsV12143(body) {
   else if (/HOT/.test(temp)) temp = 'HOT';
   else if (/WARM/.test(temp)) temp = 'WARM';
   else if (/COLD/.test(temp)) temp = 'COLD';
+  else temp = temp.slice(0, 40); // v12.1.44: free-text temperatures must fit VARCHAR(40)
   return {
     leadTemperature: temp,
     nextAction: pick('next_action', 'nextaction', 'next_step').slice(0, 500),
@@ -863,12 +864,13 @@ function mountSamyakV12138BolnaRoutes(app, deps = {}) {
            raw_payload_json = EXCLUDED.raw_payload_json,
            updated_at = NOW()`,
         [
-          callId, leadId, mobile10 || (matchedLead ? matchedLead.mobile_10 : ''),
-          cleanStr((matchedLead && matchedLead.investor_name) || userData.investor_name || ''),
-          cleanStr((matchedLead && matchedLead.city) || userData.city || ex.cityAndArea || ''),
-          cfg.callerId, cleanStr(b.agent_id || cfg.agentId),
-          status, durationSec, summary, transcript, recordingUrl, execId, JSON.stringify(b || {}),
-          ex.leadTemperature, ex.nextAction, ex.cityAndArea, ex.spaceAndBudget, ex.backgroundAndNotes, JSON.stringify(ex)
+          // v12.1.44: clamp every bounded column (live 500 "value too long for type character varying(40)").
+          callId.slice(0, 80), cleanStr(leadId).slice(0, 80), cleanStr(mobile10 || (matchedLead ? matchedLead.mobile_10 : '')).slice(0, 20),
+          cleanStr((matchedLead && matchedLead.investor_name) || userData.investor_name || '').slice(0, 200),
+          cleanStr((matchedLead && matchedLead.city) || userData.city || ex.cityAndArea || '').slice(0, 120),
+          cleanStr(cfg.callerId).slice(0, 32), cleanStr(b.agent_id || cfg.agentId).slice(0, 128),
+          status.slice(0, 40), durationSec, summary, transcript, recordingUrl, execId.slice(0, 120), JSON.stringify(b || {}),
+          cleanStr(ex.leadTemperature).slice(0, 40), ex.nextAction, ex.cityAndArea, ex.spaceAndBudget, ex.backgroundAndNotes, JSON.stringify(ex)
         ]
       );
 

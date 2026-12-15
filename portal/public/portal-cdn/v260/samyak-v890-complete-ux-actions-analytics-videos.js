@@ -1100,7 +1100,7 @@
         </div>
 
         <div id="smyk890ActionsCardsContainer">
-          ${((d && d.items) || []).map(renderSingleActionCardV890).join('') || `
+          ${((d && d.items) || []).filter(isRenderableActionItemV12144).map(renderSingleActionCardV890).join('') || `
             <div style="background:#f0fdf4;border:1px solid #86efac;border-radius:16px;padding:22px;text-align:center;">
               <div style="font-size:20px;font-weight:900;color:#166534;">🟢 100% Green in This Category!</div>
               <div style="font-size:13px;color:#15803d;margin-top:4px;">Every pending action item and guided to-do here is complete.</div>
@@ -1111,7 +1111,21 @@
     `;
   }
 
+  // v12.1.44 Track 1.4: never render an empty / null task (blank Guided Orange WHAT/WHY/HOW card on #/tasks/by_me).
+  function isMeaningfulTaskTextV12144(v) {
+    const t = String(v == null ? '' : v).trim().replace(/\s+/g, ' ');
+    return t.length >= 3 && !/^(null|undefined|n\/a|na|-|—|\W*)$/i.test(t) && /[A-Za-z0-9\u0900-\u097F]/.test(t);
+  }
+  function isRenderableActionItemV12144(it) {
+    if (!it || typeof it !== 'object' || !String(it.id || '').trim()) return false;
+    if (!isMeaningfulTaskTextV12144(it.what)) return false;
+    const steps = Array.isArray(it.howSteps) ? it.howSteps.filter(isMeaningfulTaskTextV12144) : [];
+    return isMeaningfulTaskTextV12144(it.why) || steps.length > 0;
+  }
+  window.isRenderableActionItemV12144 = isRenderableActionItemV12144;
+
   function renderSingleActionCardV890(it) {
+    if (!isRenderableActionItemV12144(it)) return '';
     const dl = it.sourceDeepLink || { tab: 'STUDENTS' };
     const dlJson = esc(JSON.stringify(dl));
     const isDone = it.status !== 'PENDING';

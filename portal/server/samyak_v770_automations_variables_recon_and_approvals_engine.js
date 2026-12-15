@@ -617,7 +617,9 @@ async function evaluateAndRouteSubmittedFormV770(pool, {
   return {
     autoApproved: false,
     autoApprovalId: null,
-    settlementStatus: `QUEUED_${raisedIssues[0].department}_APPROVAL`,
+    // v12.1.44 ZERO-HOLD: raised issues are non-blocking review flags — the entry itself is already live.
+    settlementStatus: `LIVE_FLAGGED_${raisedIssues[0].department}_REVIEW`,
+    nonBlockingFlags: raisedIssues.map(i => ({ issueId: i.issueId, constraintCode: i.constraintCode, department: i.department, routedTo: 'TASKS_APPROVALS_DISCREPANCIES' })),
     raisedIssues
   };
 }

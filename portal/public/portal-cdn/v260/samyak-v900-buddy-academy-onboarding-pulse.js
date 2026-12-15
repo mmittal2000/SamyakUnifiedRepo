@@ -517,7 +517,19 @@
     }
   }
 
+  // v12.1.44 Track 3: the legacy v9.0 context-sensitive mock-screen video overlay is RETIRED.
+  // Every entry point (Help ❓ edge button, Guide button, aliases V880/V890) now opens the real, live
+  // Learn & Help hub instead of a mock screen with fake records. Set window.__smykLegacyGuideV900 = true
+  // in the console only for forensic comparison.
   window.openContextVoiceVideoGuideV900 = async function (optChapterOrTab, optSubTabId, isAutoTriggered) {
+    if (!window.__smykLegacyGuideV900) {
+      if (isAutoTriggered) return;
+      const stale = document.getElementById('smyk900VideoStudioModal');
+      if (stale) stale.remove();
+      if (typeof window.openUnifiedEnergyLearnAiHubV900 === 'function') return window.openUnifiedEnergyLearnAiHubV900();
+      if (typeof window.showToast === 'function') window.showToast('Help: open Learn & Help hub from the top bar.', 'info');
+      return;
+    }
     if (isAutoTriggered) {
       try {
         if (window.__smykVideoGuideDismissedV911 || sessionStorage.getItem('smyk_video_autoplay_off_v911') === '1') {
@@ -566,7 +578,7 @@
       <div class="smyk900-video-shell">
         <div class="smyk911-video-sticky-hdr">
           <div style="min-width:220px;flex:1;">
-            <div style="font-size:10.5px;font-weight:900;color:#38bdf8;letter-spacing:0.06em;">CONTEXT-SENSITIVE ACTUAL-SCREEN + SUB-TAB + VOICE VIDEO GUIDE (CLICK OUTSIDE, ESC OR ✕ TO CLOSE)</div>
+            <div style="font-size:10.5px;font-weight:900;color:#38bdf8;letter-spacing:0.06em;">LEGACY GUIDE (RETIRED v12.1.44 — CLICK OUTSIDE, ESC OR ✕ TO CLOSE)</div>
             <div style="font-size:17px;font-weight:900;">🎬 ${esc(ch.tabTitle)} — <span style="color:#6ee7b7;">${esc(sub.label)}</span></div>
           </div>
           <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
