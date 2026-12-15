@@ -1052,9 +1052,9 @@
       { id: 'STUDENT_DATA_GAPS', label: '🎓 Missing Faculty / Batch / Form' },
       { id: 'HOT_LEADS', label: '📞 Hot Leads (<15m)' },
       { id: 'SATURDAY_SETTLEMENT', label: '₹ Saturday Settlement' },
-      { id: 'DAILY_TODOS', label: '🌟 Daily Value To-Dos' },
       { id: 'SAFETY_NOTICES', label: '🛡️ Safety Notices' },
-      { id: 'COMPLETED_GREEN', label: `🟢 Completed Green (${sc.completedGreen})` }
+      { id: 'COMPLETED_GREEN', label: `🟢 Completed Green (${sc.completedGreen})` },
+      { id: 'DAILY_TODOS', label: '▸ Daily Playbooks (secondary)' }
     ];
 
     const safety = d && d.myPersonalSafetyBanner;
@@ -1120,7 +1120,8 @@
     if (!it || typeof it !== 'object' || !String(it.id || '').trim()) return false;
     if (!isMeaningfulTaskTextV12144(it.what)) return false;
     const steps = Array.isArray(it.howSteps) ? it.howSteps.filter(isMeaningfulTaskTextV12144) : [];
-    return isMeaningfulTaskTextV12144(it.why) || steps.length > 0;
+    // v12.1.44b: all four parts are required — Source, WHAT, WHY and at least one HOW step.
+    return isMeaningfulTaskTextV12144(it.why) && steps.length > 0 && isMeaningfulTaskTextV12144(it.sourceLabel);
   }
   window.isRenderableActionItemV12144 = isRenderableActionItemV12144;
 
