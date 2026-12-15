@@ -3687,6 +3687,7 @@ ${HEAD_ANTI_FLICKER_V532}
 <script defer src="/portal-cdn/v260/samyak-v12144-mega-release.js?v=12144&p=160"></script>
 <script defer src="/portal-cdn/v260/samyak-v12144b-tasks-hub.js?v=12144b&p=161"></script>
 <script defer src="/portal-cdn/v260/samyak-v12145-pulse-cockpit.js?v=12145&p=162"></script>
+<script defer src="/portal-cdn/v260/samyak-v12146-sales-cockpit.js?v=12146&p=164"></script>
 <script defer src="/portal-cdn/v260/samyak-v1214-mobile-app-camera-attendance.min.js?v=12127&b=12127"></script>
 <script defer src="/portal-cdn/v260/samyak-v1215-cert-forms-settlement-hisab.min.js?v=12150&b=9998"></script>
 <meta name="samyak-lazy-module" data-module="night-build-os" content="/portal-cdn/v260/samyak-v12135-night-build-os.js?v=12140" />
@@ -3694,7 +3695,7 @@ ${HEAD_ANTI_FLICKER_V532}
 <meta name="samyak-lazy-module" data-module="v12128-hub" content="/portal-cdn/v260/samyak-v12128-partners-expenses-sitemap.js?v=12140" />
 <meta name="samyak-lazy-module" data-module="v12129-hub" content="/portal-cdn/v260/samyak-v12129-hr-letters-and-pagination.js?v=12132" />
 <meta name="samyak-lazy-module" data-module="v12132-cash-forms" content="/portal-cdn/v260/samyak-v12132-cash-ssot-and-3forms.js?v=12143" />
-<meta name="samyak-lazy-module" data-module="franchise-b2b" content="/portal-cdn/v260/samyak-v854-franchise-meritto-b2b.js?v=12143&b=12143&z=12143&p=158" />
+<meta name="samyak-lazy-module" data-module="franchise-b2b" content="/portal-cdn/v260/samyak-v854-franchise-meritto-b2b.js?v=12146&b=12146&z=12146&p=164" />
 <meta name="samyak-lazy-module" data-module="alumni" content="/portal-cdn/v260/samyak-v1180-alumni-placements-hub.js?v=12125c&b=12125c" />
 <meta name="samyak-lazy-module" data-module="voc" content="/portal-cdn/v260/samyak-v1190-student-voc-dashboard.js?v=11900&b=12122" />
 <meta name="samyak-lazy-module" data-module="seo-command" content="/portal-cdn/v260/samyak-v12122-seo-visibility-command.js?v=12122" />
