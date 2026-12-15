@@ -430,7 +430,7 @@
 | **No value logging** | engine `wrap` | Route error | Logs SQLSTATE code + route only | None |
 | **Gate 164** | `portal/tests/test_v12146_gate164_sales_cockpit_suite.js` | All of the above (141 checks, offline) | Build fails on regression | None |
 
-## 23. v12.1.47 Partner Support 360° · Self-View · Hiring Copilot · Retention Guard (Gate 165, preview tag `v12147`; migration `v12147/001` dry-run only — awaiting CMD COMMIT)
+## 23. v12.1.47 Partner Support 360° · Self-View · Hiring Copilot · Retention Guard (Gate 165, live on 00701-poj; migration `v12147/001` applied 16-Dec-2026; merged `f072510`)
 
 | Rule / Lock | Exact Source (`file`, symbol) | Trigger Condition | HTTP / UI Code | Bypass / Override Policy |
 |---|---|---|---|---|
