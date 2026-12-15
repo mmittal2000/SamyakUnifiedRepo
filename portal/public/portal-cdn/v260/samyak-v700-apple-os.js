@@ -3580,7 +3580,7 @@ function renderMineActionBannerV733() {
     if (sub === 'FEES' || sub === 'COURSES_FEES') {
       const fees = await apiGet('/api/v70/fees', 'fees_177');
       const ff = STATE.feeFilter || {};
-      const activeTab12114 = ff.catalogTabV12114 || 'ALL_TRENDING';
+      const rawTab12143 = ff.catalogTabV12114 || 'ALL_TRENDING';
       const allItems = Array.isArray(fees.items) ? fees.items : [];
       const archived12mItems = allItems.filter(c => Boolean(c.isArchived12m));
       const activeCatalogItems = allItems.filter(c => !c.isArchived12m);
@@ -3591,14 +3591,20 @@ function renderMineActionBannerV733() {
         STATE.feeFilter = STATE.feeFilter || {};
         STATE.feeFilter.q = window.__SMYK_PENDING_COURSE_FILTER_V2;
       }
+      // v12.1.43: a typed search is GLOBAL across every active course (Govt + University + all fields) and the
+      // pill row shows "All" — a stale "Govt (RS-CIT / RKCL)" pill can no longer stay lit over University results.
+      const isGlobalSearch12143 = Boolean(qLow) && rawTab12143 !== 'ARCHIVED_12M' && rawTab12143 !== 'GLOBAL_CERTS_USPS';
+      const activeTab12114 = isGlobalSearch12143 ? 'ALL_SEARCH' : rawTab12143;
+      const pillTab12143 = isGlobalSearch12143 ? 'ALL_TRENDING' : activeTab12114;
 
       const FIELD_TABS_V12114 = [
-        { id: 'ALL_TRENDING', label: '🔥 Trending (6m Top-Sold)', accent: '#6D5DFB', count: nonGovtActiveItems.length },
+        { id: 'ALL_TRENDING', label: isGlobalSearch12143 ? '🔎 All Courses (search)' : '🔥 Trending (6m Top-Sold)', accent: '#6D5DFB', count: isGlobalSearch12143 ? activeCatalogItems.length : nonGovtActiveItems.length },
         { id: 'IT & Coding', label: '💻 IT & Coding', accent: '#2563EB', count: nonGovtActiveItems.filter(x => x.fieldGroup === 'IT & Coding').length },
         { id: 'Data & AI', label: '🤖 Data & AI', accent: '#7C3AED', count: nonGovtActiveItems.filter(x => x.fieldGroup === 'Data & AI').length },
         { id: 'Accounts & Tally', label: '📊 Accounts & Tally', accent: '#059669', count: nonGovtActiveItems.filter(x => x.fieldGroup === 'Accounts & Tally').length },
         { id: 'CAD & Design', label: '📐 CAD & Design', accent: '#D97706', count: nonGovtActiveItems.filter(x => x.fieldGroup === 'CAD & Design').length },
         { id: 'Digital Marketing', label: '📣 Digital Marketing', accent: '#E11D48', count: nonGovtActiveItems.filter(x => x.fieldGroup === 'Digital Marketing').length },
+        { id: 'University & Distance', label: '🎓 University & Distance', accent: '#4F46E5', count: nonGovtActiveItems.filter(x => x.fieldGroup === 'University & Distance').length },
         { id: 'Govt / RS-CIT', label: '🏛️ Govt (RS-CIT / RKCL)', accent: '#0284C7', count: govtItems.length },
         { id: 'GLOBAL_CERTS_USPS', label: '🏅 Global Certs & USPs', accent: '#0F766E', count: ((fees.globalCertificationsAndUsps && fees.globalCertificationsAndUsps.partnerCertifications) || []).length || 4 },
         { id: 'ARCHIVED_12M', label: '🗄️ Archived', accent: '#64748B', count: archived12mItems.length }
@@ -3607,16 +3613,23 @@ function renderMineActionBannerV733() {
       window.setCatalogTabV12114 = function (tabId) {
         STATE.feeFilter.catalogTabV12114 = tabId || 'ALL_TRENDING';
         STATE.feeFilter.detailCodeV12117 = '';
+        // v12.1.43: picking a pill ends the global search so the chosen pill actually applies.
+        STATE.feeFilter.q = '';
+        window.__SMYK_PENDING_COURSE_FILTER_V2 = '';
+        const fsi12143 = document.getElementById('feeSearchInput');
+        if (fsi12143) fsi12143.value = '';
         if (typeof window.renderActiveStage === 'function') window.renderActiveStage({ forceFresh: true });
         else renderActiveStage({ forceFresh: true });
       };
 
       const basePool = activeTab12114 === 'ARCHIVED_12M'
         ? archived12mItems
-        : (activeTab12114 === 'Govt / RS-CIT' ? govtItems : nonGovtActiveItems);
+        : activeTab12114 === 'ALL_SEARCH'
+          ? activeCatalogItems
+          : (activeTab12114 === 'Govt / RS-CIT' ? govtItems : nonGovtActiveItems);
 
       const filtered = basePool.filter(c => {
-        if (activeTab12114 !== 'ALL_TRENDING' && activeTab12114 !== 'ARCHIVED_12M' && activeTab12114 !== 'GLOBAL_CERTS_USPS' && activeTab12114 !== 'Govt / RS-CIT') {
+        if (activeTab12114 !== 'ALL_TRENDING' && activeTab12114 !== 'ALL_SEARCH' && activeTab12114 !== 'ARCHIVED_12M' && activeTab12114 !== 'GLOBAL_CERTS_USPS' && activeTab12114 !== 'Govt / RS-CIT') {
           if (c.fieldGroup !== activeTab12114) return false;
         }
         if (qLow && !(
@@ -3866,7 +3879,7 @@ function renderMineActionBannerV733() {
 
           <div class="smyk12114-segmented-track" role="tablist" aria-label="Course Catalog Field Tabs" style="margin-bottom:10px;">
             ${FIELD_TABS_V12114.map(tb => `
-              <button type="button" role="tab" data-catalog-tab="${esc(tb.id)}" aria-selected="${activeTab12114 === tb.id ? 'true' : 'false'}" class="smyk12114-seg-btn ${activeTab12114 === tb.id ? 'active' : ''}" onclick="window.setCatalogTabV12114('${esc(tb.id)}')">
+              <button type="button" role="tab" data-catalog-tab="${esc(tb.id)}" aria-selected="${pillTab12143 === tb.id ? 'true' : 'false'}" class="smyk12114-seg-btn ${pillTab12143 === tb.id ? 'active' : ''}" onclick="window.setCatalogTabV12114('${esc(tb.id)}')">
                 ${esc(tb.label)} <span style="opacity:0.78;font-size:11px;">(${tb.count})</span>
               </button>
             `).join('')}
@@ -4254,14 +4267,47 @@ function renderMineActionBannerV733() {
     }
     window.navV700('HIRING', 'REQUEST_FORM');
   };
+  // v12.1.43: the unmasked number is written straight into every matching button (with a live 45s
+  // countdown) so it shows whichever renderer / mounted-panel cache drew the row. Server RBAC
+  // (canUnmaskPhone45s) and audit logging on /api/v70/students/unmask are unchanged.
   window.unmaskStudentPhoneV700 = async function (sid) {
     const r = await apiPost('/api/v70/students/unmask', { enrolmentId: sid });
-    if (r && r.ok) {
-      STATE.unmaskedPhones[sid] = r.phone;
-      toast(`🔓 Phone unmasked for 45s (Audit logged)`);
-      renderActiveStage();
-      setTimeout(() => { delete STATE.unmaskedPhones[sid]; if (STATE.activeTab === 'STUDENTS') renderActiveStage(); }, 45000);
+    if (!r || !r.ok) return;
+    const digits = String(r.phone || '').replace(/\D/g, '').slice(-10);
+    if (digits.length !== 10) {
+      toast('⚠️ Full 10-digit mobile is not on file for this student (Audit logged)');
+      return;
     }
+    const expiresAt = Date.now() + Number(r.expiresInSeconds || 45) * 1000;
+    STATE.unmaskedPhones[sid] = digits;
+    STATE.__unmaskTimersV12143 = STATE.__unmaskTimersV12143 || {};
+    clearInterval(STATE.__unmaskTimersV12143[sid]);
+    const sel = `button[onclick*="unmaskStudentPhoneV700('${String(sid).replace(/['"\\]/g, '')}')"]`;
+    const paint = () => {
+      const left = Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000));
+      document.querySelectorAll(sel).forEach((btn) => {
+        if (!btn.dataset.smyk12143Masked) btn.dataset.smyk12143Masked = btn.innerHTML;
+        if (left > 0) {
+          btn.innerHTML = `📞 <a href="tel:${digits}" style="color:#059669;font-weight:900;text-decoration:none;" onclick="event.stopPropagation()">${digits}</a> <span style="font-size:10px;color:#64748b;">${left}s</span>`;
+          btn.style.color = '#059669';
+        } else {
+          btn.innerHTML = btn.dataset.smyk12143Masked;
+          delete btn.dataset.smyk12143Masked;
+          btn.style.color = '';
+        }
+      });
+      return left;
+    };
+    toast('🔓 Phone unmasked for 45s (Audit logged)');
+    paint();
+    STATE.__unmaskTimersV12143[sid] = setInterval(() => {
+      if (paint() <= 0) {
+        clearInterval(STATE.__unmaskTimersV12143[sid]);
+        delete STATE.unmaskedPhones[sid];
+        // Re-mask any row that a re-render drew with the number while it was unmasked.
+        if (STATE.activeTab === 'STUDENTS') renderActiveStage();
+      }
+    }, 1000);
   };
   window.toggleXferOrphansV835 = function () {
     const f = STATE.studentFilters;
@@ -6092,6 +6138,10 @@ async function renderInfraStage(stage) {
   }
 
   async function renderProjectsOrTasksStage(stage, showProjectsOverview) {
+    // v12.1.43: Tasks → 🛎️ Admin Pending sub-tab (samyak-v12143-admin-pending.js renders it when selected).
+    if (!showProjectsOverview && typeof window.renderTasksAdminPendingV12143 === 'function') {
+      try { if (await window.renderTasksAdminPendingV12143(stage)) return; } catch (_eAp) {}
+    }
     const view = STATE.prjView || 'KANBAN'; // KANBAN | TABLE | TIMELINE
     const pFilter = STATE.prjFilter || 'ALL';
     const pb = await apiGet(`/api/v71/projects-board?lens=${encodeURIComponent(STATE.lens)}&projectId=${encodeURIComponent(pFilter)}&q=${encodeURIComponent(STATE.prjSearchQ || '')}`, '');
