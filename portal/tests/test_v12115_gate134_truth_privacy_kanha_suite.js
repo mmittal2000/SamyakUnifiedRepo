@@ -37,7 +37,11 @@ const V940_JS = path.join(ROOT, 'portal', 'server', 'samyak_v940_unified_all_cha
 
   // 134.1 Canonical 27 Active Brand-Owned Hubs (24 COCO + 3 FOCO) & ₹82,20,000 Benchmark
   const hubs = truthV1212.CANONICAL_DEC26_BRAND_OWNED_HUBS_V1212;
-  assert.strictEqual(hubs.length, 27, 'Must have strictly 27 active Brand-Owned hubs');
+  // v12.1.43: 27 Dec-26 hubs + 6 Self-Own centres (C Scheme, Vatika, Patrakar, DCM Ajmer RD, Mira Road, Ratanada)
+  assert.strictEqual(hubs.length, 33, 'Must have strictly 33 active Brand-Owned hubs');
+  for (const b of ['RJ - Jaipur - C Scheme', 'RJ - Jaipur - Vatika', 'RJ - Jaipur - Patrakar', 'RJ - Jaipur - DCM Ajmer RD', 'MH - Mumbai - Mira Road', 'RJ - Jodhpur - Ratanada']) {
+    assert.strictEqual(truthV1212.isActive27BrandOwnedHubV1212(b), true, `${b} must be an active Brand-Owned hub`);
+  }
   const focoHubs = hubs.filter((h) => h.isFoco).map((h) => h.branch);
   assert.strictEqual(focoHubs.length, 3, 'Must have strictly 3 FOCO hubs');
   assert.ok(focoHubs.includes('RJ - Jaipur - Mansarovar'), 'Mansarovar must be FOCO');
@@ -47,7 +51,7 @@ const V940_JS = path.join(ROOT, 'portal', 'server', 'samyak_v940_unified_all_cha
   assert.strictEqual(truthV1212.normalizeCanonicalBranchNameV1212('RJ - Jaipur - Muhana Mandi'), 'RJ - Jaipur - Muhana', 'Muhana Mandi must normalize to Muhana');
   assert.strictEqual(truthV1212.isActive27BrandOwnedHubV1212('RJ - Jaipur - Corporate Office'), false, 'Corporate Office must NOT inflate active 27 hub count');
   assert.strictEqual(truthV1212.isActive27BrandOwnedHubV1212('RJ - Jaipur - Bagru'), false, 'Closed Bagru must NOT inflate active 27 hub count');
-  console.log('  [PASS] 134.1 27 Active Brand-Owned Hubs (24 COCO + 3 FOCO), ₹82,20,000 Bmk & Muhana Normalization Verified');
+  console.log('  [PASS] 134.1 33 Active Brand-Owned Hubs (30 COCO + 3 FOCO), ₹82,20,000 Bmk & Muhana Normalization Verified');
 
   // 134.2 Exact Pro-Rata Incentive Pool Math (Dec 13/31 -> 4 Unlocked = ₹17,950)
   const pf13 = 13 / 31;

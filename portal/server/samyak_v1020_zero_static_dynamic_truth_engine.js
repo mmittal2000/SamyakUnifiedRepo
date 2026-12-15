@@ -1288,11 +1288,16 @@ function harmonizePayloadV1020(p, req, body, snap, deps = {}) {
             const dd = xvD && xvD.cashDues && xvD.cashDues.dues;
             const st = xvD && xvD.students && !xvD.students.error ? xvD.students : null;
             if (!dd) return {};
+            // v12.1.43: headline = Brand-Owned hubs only (card sits under Brand-Owned); network total is a labelled sub-line
+            const bo = dd.brandOwnedHubs && Number.isFinite(Number(dd.brandOwnedHubs.amountRs)) ? dd.brandOwnedHubs : null;
             return {
               activeStudentsCount: st ? st.activeCohort : students.activeEnrolledCount,
-              openDueStudentsCount: dd.activeStudents.students,
-              openDueTotalRs: dd.activeStudents.amountRs,
-              openDueLabelV12140: 'Active Students Dues',
+              openDueStudentsCount: bo ? bo.students : dd.activeStudents.students,
+              openDueTotalRs: bo ? bo.amountRs : dd.activeStudents.amountRs,
+              openDueLabelV12140: bo ? 'Active Students Dues · Brand-Owned' : 'Active Students Dues',
+              openDueHubsCountV12143: bo ? bo.hubs : null,
+              networkOpenDueTotalRsV12143: dd.activeStudents.amountRs,
+              networkOpenDueStudentsCountV12143: dd.activeStudents.students,
               allTimeOpenDueTotalRs: dd.allTime.amountRs,
               allTimeOpenDueStudentsCount: dd.allTime.students
             };

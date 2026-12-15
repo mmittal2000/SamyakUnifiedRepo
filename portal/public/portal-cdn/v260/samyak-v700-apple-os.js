@@ -2726,10 +2726,10 @@ function renderMineActionBannerV733() {
         </div>` : `
         <div class="bento700-card" style="border-top-color:#7c3aed;" onclick="window.navV700('STUDENTS', 'DEFAULTERS')">
           <div style="display:flex;justify-content:space-between;font-size:11.5px;font-weight:800;color:#475569;">
-            <span>⏳ ACTIVE STUDENTS DUES</span><span style="color:#6d28d9;">LIVE SQL</span>
+            <span>⏳ ACTIVE STUDENTS DUES${subDash.openDueHubsCountV12143 ? ` · BRAND-OWNED (${Number(subDash.openDueHubsCountV12143)})` : ''}</span><span style="color:#6d28d9;">LIVE SQL</span>
           </div>
           <div style="font-size:24px;font-weight:900;color:#5b21b6;margin:8px 0 4px;">${inrCompact(subDash.openDueTotalRs != null ? subDash.openDueTotalRs : (hb.activeOpenDueTotalRs || 0))}</div>
-          <div style="font-size:12px;color:#475569;font-weight:600;">${Number(subDash.openDueStudentsCount || hb.activeOpenDueStudents || 0).toLocaleString('en-IN')} Active Due Students${subDash.allTimeOpenDueTotalRs != null ? ` · All-Time Dues ${inrCompact(subDash.allTimeOpenDueTotalRs)}` : ''} · ${Number(subDash.unsettledFormsCount || hb.unsettledFormsCount || 0)} Unsettled Forms</div>
+          <div style="font-size:12px;color:#475569;font-weight:600;">${Number(subDash.openDueStudentsCount || hb.activeOpenDueStudents || 0).toLocaleString('en-IN')} Active Due Students${subDash.networkOpenDueTotalRsV12143 != null ? ` · Network (all centres) ${inrCompact(subDash.networkOpenDueTotalRsV12143)}` : ''}${subDash.allTimeOpenDueTotalRs != null ? ` · All-Time Dues ${inrCompact(subDash.allTimeOpenDueTotalRs)}` : ''} · ${Number(subDash.unsettledFormsCount || hb.unsettledFormsCount || 0)} Unsettled Forms</div>
         </div>`}
 
         <div class="bento700-card" style="border-top-color:#d97706;" onclick="window.navV700('ACCOUNTS', 'CMD_MODIFICATION_APPROVALS')">
@@ -2790,7 +2790,7 @@ function renderMineActionBannerV733() {
               <div style="font-size:12px;color:#be123c;font-weight:700;">vs Dec-25 Pro-Rata ${inrCompact(sm.dec2025ProRataRs || sm.dec2025SixDayProRataRs || 0)} (${sm.yoyPaceDeltaPct || 0}% pace · Day ${bm.dayOfMonth || ''})</div>
             </div>
             <div style="padding:12px;border-radius:12px;background:#eef2ff;border:1px solid #c7d2fe;">
-              <div style="font-size:11px;font-weight:800;color:#312e81;">BRAND-OWNED (27): LIVE PACE vs NOV</div>
+              <div style="font-size:11px;font-weight:800;color:#312e81;">BRAND-OWNED (33): LIVE PACE vs NOV</div>
               <div style="font-size:20px;font-weight:900;margin:4px 0;">${inrCompact(bo.collectedRs)} <span style="font-size:12px;color:#475569;">MTD (Pace: ${inrCompact((yoy.brandOwnedMomentum || {}).dec2026FullMonthRunRateRs || 0)})</span></div>
               <div style="font-size:12px;color:#047857;font-weight:700;">${((yoy.brandOwnedMomentum || {}).proRataAchievedPct || 0)}% of ${inrCompact(bo.proRataBenchmarkRs || 0)} Day-${bm.dayOfMonth || ''} Pro-Rata Bmk</div>
             </div>
@@ -3021,7 +3021,7 @@ function renderMineActionBannerV733() {
       if (res && res.ok && Array.isArray(res.rows)) {
         pHost.innerHTML = `
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
-            <div><strong style="font-size:15px;color:#312e81;">📐 Private Founder Benchmark Planner (${esc(res.curMonthLabel)})</strong><div style="font-size:12px;color:#475569;">Direct Expense + Common Overhead Floor vs Monthly Benchmark across 27 Brand-Owned Centers</div></div>
+            <div><strong style="font-size:15px;color:#312e81;">📐 Private Founder Benchmark Planner (${esc(res.curMonthLabel)})</strong><div style="font-size:12px;color:#475569;">Direct Expense + Common Overhead Floor vs Monthly Benchmark across 33 Brand-Owned Centers</div></div>
           </div>
           <div class="tbl700-wrap" style="max-height:320px;overflow-y:auto;">
             <table class="tbl700">
@@ -8074,7 +8074,7 @@ async function renderInfraStage(stage) {
               onkeydown="if(event.key==='Enter')window.handleMin3SearchV793(this, (v)=>{window.setLeadsFilterV833('q', v);}, 'leads_q', true)" />
 
             <select class="filter700-select" style="min-width:0;" onchange="window.setLeadsFilterV833('branch', this.value)">
-              <option value="BRAND_OWNED_27" ${lf.branch === 'BRAND_OWNED_27' ? 'selected' : ''}>🏢 Brand-Owned (27 Hubs)</option>
+              <option value="BRAND_OWNED_27" ${lf.branch === 'BRAND_OWNED_27' ? 'selected' : ''}>🏢 Brand-Owned (33 Hubs)</option>
               <option value="ALL" ${lf.branch === 'ALL' ? 'selected' : ''}>📍 All Branches (${facets.branches.length})</option>
               <option value="PARTNER_148" ${lf.branch === 'PARTNER_148' ? 'selected' : ''}>🤝 Partner Centers</option>
               ${facets.branches.map(b => `<option value="${esc(b)}" ${lf.branch === b ? 'selected' : ''}>${esc(b)}</option>`).join('')}
@@ -12074,7 +12074,7 @@ async function renderInfraStage(stage) {
         <div class="filter700-bar" style="padding:8px 10px;gap:8px;">
           <input id="smyk751CertQ" class="filter700-input" placeholder="Search Student, Enrolment ID, Cert Ref, Course (min 3 chars)..." value="${esc(cf.q)}" oninput="window.handleMin3SearchV793(this, ()=>window.applyCertFilterV751(), 'cert_q', false)" onkeydown="if(event.key==='Enter')window.handleMin3SearchV793(this, ()=>window.applyCertFilterV751(), 'cert_q', true)"/>
           <select id="smyk751CertBr" class="filter700-select" onchange="window.applyCertFilterV751()">
-            ${viewer && viewer.canViewAllBranches ? `<option value="BRAND_OWNED_27" ${cf.branch === 'BRAND_OWNED_27' ? 'selected' : ''}>🏢 Brand-Owned (27)</option>` : ''}
+            ${viewer && viewer.canViewAllBranches ? `<option value="BRAND_OWNED_27" ${cf.branch === 'BRAND_OWNED_27' ? 'selected' : ''}>🏢 Brand-Owned (33)</option>` : ''}
             <option value="ALL" ${cf.branch === 'ALL' ? 'selected' : ''}>🌐 All Permitted Branches</option>
             ${branches.map(b => `<option value="${esc(b)}" ${cf.branch === b ? 'selected' : ''}>${esc(b)}</option>`).join('')}
           </select>
@@ -15930,7 +15930,7 @@ async function renderInfraStage(stage) {
         <div class="filter700-bar" style="padding:8px 10px;gap:8px;">
           <input id="smyk751SfQ" class="filter700-input" placeholder="Search Student, Enrolment ID, Form ID, Receipt/UTR, or Staff (min 3 chars)..." value="${esc790(sf.q)}" oninput="window.handleMin3SearchV793(this, ()=>window.applySubFormsFilterV751(), 'sf790_q', false)" onkeydown="if(event.key==='Enter')window.handleMin3SearchV793(this, ()=>window.applySubFormsFilterV751(), 'sf790_q', true)" />
           <select id="smyk751SfBr" class="filter700-select" onchange="window.applySubFormsFilterV751()">
-            ${viewer && viewer.canViewAllBranches ? `<option value="BRAND_OWNED_27" ${sf.branch === 'BRAND_OWNED_27' ? 'selected' : ''}>🏢 Brand-Owned (27)</option>` : ''}
+            ${viewer && viewer.canViewAllBranches ? `<option value="BRAND_OWNED_27" ${sf.branch === 'BRAND_OWNED_27' ? 'selected' : ''}>🏢 Brand-Owned (33)</option>` : ''}
             <option value="ALL" ${sf.branch === 'ALL' ? 'selected' : ''}>🌐 All Authorized Branches</option>
             ${branches.map(b => `<option value="${esc790(b)}" ${sf.branch === b ? 'selected' : ''}>${esc790(b)}</option>`).join('')}
           </select>
@@ -19539,7 +19539,7 @@ async function renderInfraStage(stage) {
               `).join('')}
               ${viewer && viewer.canViewAllBranches ? `
                 <select class="filter700-select" style="font-size:12px;padding:5px 9px;" onchange="window.__smyk850AdmIntelBranch=this.value;window.renderAdmissions2026IntelWorkspaceV835(document.getElementById('smyk700StudentBody'), window.STATE && window.STATE.bootstrap && window.STATE.bootstrap.viewer)">
-                  <option value="BRAND_OWNED_27" ${brScope === 'BRAND_OWNED_27' ? 'selected' : ''}>🏢 Brand-Owned (27)</option>
+                  <option value="BRAND_OWNED_27" ${brScope === 'BRAND_OWNED_27' ? 'selected' : ''}>🏢 Brand-Owned (33)</option>
                   <option value="ALL" ${brScope === 'ALL' ? 'selected' : ''}>🌐 All Network</option>
                   <option value="PARTNER_148" ${brScope === 'PARTNER_148' ? 'selected' : ''}>🤝 Franchise Centers</option>
                 </select>

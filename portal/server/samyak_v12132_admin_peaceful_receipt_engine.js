@@ -29,8 +29,8 @@ const SUBADMIN_EMAILS_32 = new Set([
 
 const BRAND_OWNED_KEYWORDS_32 = new Set([
   'dl - delhi - kalkaji', 'gj - ahmedabad - south bopal', 'mh - mumbai - mira road',
-  'mh - pune - lohegaon', 'mh - pune - wagholi', 'mp - indore - vijay nagar',
-  'rj - ajmer - vaishali nagar', 'rj - dausa - agra road', 'rj - dausa - lalsot road',
+  'mh - pune - lohegaon', 'mh - pune - wagholi',
+  /* v12.1.43: Indore Vijay Nagar & Ajmer Vaishali Nagar are Partner centres (removed) */ 'rj - dausa - agra road', 'rj - dausa - lalsot road',
   'rj - jaipur - banipark', 'rj - jaipur - bapu nagar', 'rj - jaipur - bhankrota',
   'rj - jaipur - brahmpuri', 'rj - jaipur - chitrakoot', 'rj - jaipur - corporate office',
   'rj - jaipur - gopalpura', 'rj - jaipur - hathoj', 'rj - jaipur - jagatpura',

@@ -16,7 +16,7 @@
  *     (== Network Cash, ₹0.00 variance). Active Students Dues (headline) is computed
  *     on v_samyak_active_cohort_v12140; All-Time Dues is a labelled sub-metric.
  *  3. Partners = samyak_partner_master_ssot_v12135 excl. Self-Own (108: Active/Hold/Closed),
- *     Brand-Owned hubs = samyak_brand_owned_hubs_v12140 (27), Live Centers = 27 + Active.
+ *     Brand-Owned hubs = samyak_brand_owned_hubs_v12140 (33 from v12.1.43), Live Centers = hubs + Active.
  *     Deal-Done sales leads (franchise_b2b_leads_v854 stage DealDone) = separate pipeline chip.
  *  4. Students pills = exact COUNT(*) on admissions / v_samyak_active_cohort_v12140.
  *  5. Leads = strict Meritto-only (franchise: meritto_lead_id present, or CMD hot-restore tag;
@@ -156,9 +156,15 @@ async function computeCashDuesSsotV12140(pool, deps = {}) {
       COUNT(*) FILTER (WHERE v.enrollment_id IS NOT NULL AND GREATEST(0, COALESCE(a.balance_due,0)) > 0)::int AS active_due_students,
       COALESCE(SUM(GREATEST(0, COALESCE(a.balance_due,0))) FILTER (WHERE v.enrollment_id IS NOT NULL),0)::numeric AS active_due_rs,
       COUNT(*) FILTER (WHERE GREATEST(0, COALESCE(a.balance_due,0)) > 0)::int AS alltime_due_students,
-      COALESCE(SUM(GREATEST(0, COALESCE(a.balance_due,0))),0)::numeric AS alltime_due_rs
+      COALESCE(SUM(GREATEST(0, COALESCE(a.balance_due,0))),0)::numeric AS alltime_due_rs,
+      COUNT(*) FILTER (WHERE v.enrollment_id IS NOT NULL AND h.branch_name IS NOT NULL AND GREATEST(0, COALESCE(a.balance_due,0)) > 0)::int AS bo_hub_due_students,
+      COALESCE(SUM(GREATEST(0, COALESCE(a.balance_due,0))) FILTER (WHERE v.enrollment_id IS NOT NULL AND h.branch_name IS NOT NULL),0)::numeric AS bo_hub_due_rs,
+      (SELECT COUNT(*) FROM samyak_brand_owned_hubs_v12140 WHERE is_active)::int AS bo_hub_count
     FROM admissions a
     LEFT JOIN v_samyak_active_cohort_v12140 v ON v.enrollment_id = a.enrollment_id
+    -- v12.1.43: Brand-Owned scope = active rows of samyak_brand_owned_hubs_v12140 (33 hubs), via the branch-code class map
+    LEFT JOIN samyak_center_class_v12140 cc ON cc.branch_code = a.branch_code
+    LEFT JOIN samyak_brand_owned_hubs_v12140 h ON h.is_active AND LOWER(h.branch_name) = LOWER(COALESCE(cc.canonical_branch, cc.branch_name, ''))
     WHERE ${ADM_LIVE_SQL} AND COALESCE(a.student_name,'') !~* '(sanity|probe|dry check|dry run|auto probe)'`);
   return {
     cash: {
@@ -170,9 +176,11 @@ async function computeCashDuesSsotV12140(pool, deps = {}) {
       source: cashSource
     },
     dues: {
-      activeStudents: { label: 'Active Students Dues', amountRs: round2(d.active_due_rs), students: num(d.active_due_students) },
+      // v12.1.43: headline on the Brand-Owned Home = brandOwnedHubs; activeStudents stays the network-wide sub-line
+      brandOwnedHubs: { label: 'Active Students Dues · Brand-Owned Hubs', amountRs: round2(d.bo_hub_due_rs), students: num(d.bo_hub_due_students), hubs: num(d.bo_hub_count) },
+      activeStudents: { label: 'Active Students Dues · Network (all centres)', amountRs: round2(d.active_due_rs), students: num(d.active_due_students) },
       allTime: { label: 'All-Time Dues', amountRs: round2(d.alltime_due_rs), students: num(d.alltime_due_students) },
-      source: 'admissions.balance_due on v_samyak_active_cohort_v12140 (non-cancelled)'
+      source: 'admissions.balance_due on v_samyak_active_cohort_v12140 (non-cancelled); brandOwnedHubs via samyak_center_class_v12140 → samyak_brand_owned_hubs_v12140 (is_active)'
     }
   };
 }

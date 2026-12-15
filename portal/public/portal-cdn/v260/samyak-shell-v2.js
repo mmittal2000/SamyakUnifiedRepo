@@ -1032,7 +1032,7 @@
     if (/ACCOUNTS|HISAB/.test(roleUpper)) {
       return [
         { title: '1 · Closed-Loop Custodian Parity', body: 'Verify NEW + DUE minus Approved Branch EXP minus Bank/UPI equals Custodian Cash-in-Hand (Rs.0 variance).' },
-        { title: '2 · Brand-Owned Recurring Bills', body: 'Track Rent, Electricity, Internet & Cleaning for all 27 Brand-Owned hubs under Financials -> Recurring Expenses.' }
+        { title: '2 · Brand-Owned Recurring Bills', body: 'Track Rent, Electricity, Internet & Cleaning for all 33 Brand-Owned hubs under Financials -> Recurring Expenses.' }
       ];
     }
     if (/FACULTY/.test(roleUpper)) {

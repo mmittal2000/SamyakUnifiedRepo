@@ -56,7 +56,7 @@
 
 ---
 
-## 4. Brand-Owned (`27+FOCO`) vs Franchise Partner vs Arpita 4 JV & Privacy Firewalls
+## 4. Brand-Owned (`33` hubs incl. 3 FOCO, from v12.1.43 — §11) vs Franchise Partner vs Arpita 4 JV & Privacy Firewalls
 
 | Rule / Lock | Exact Source (`file:line`) | Trigger Condition | HTTP / UI Code | Bypass / Override Policy |
 |---|---|---|---|---|
@@ -175,3 +175,13 @@
 | **v1218 Sheet sync: no single-receipt `GREATEST` on existing students** | `portal/server/samyak_v1218_canonical_ssot_sync_engine.js:528` | Sheet webhook / incremental sync receipt for an existing student | `total_paid` unchanged (only `last_payment_date`); rollup credits `admissions` | — |
 | **v12119 ledger outbox rows = Cloud SQL canonical (no GAS RPC)** | `portal/server/samyak_v12119_canonical_student_fee_ledger_engine.js:739`; legacy remap `portal/server/samyak_v800_clean_students_classic_forms_desks_and_factual_sync_engine.js:2378` | Portal NEW/DUE write-through audit row; sweep sees `syncCanonicalStudentFeeToAdmissions2026V12119` | Row recorded `CLOUD_SQL_CANONICAL_LEDGER` / `SYNCED` | GAS `@352` untouched (function never existed there) |
 | **Razorpay 1-Click QR / Link = canonical Brand-Owned SSOT** | `portal/server/samyak_v700_apple_os_engine.js:1052` (`isBrandOwnedBranchV871`), `:1045` (`resolveBrandOwnedBranchLabelV12142`); `portal/server/samyak_v693_razorpay_autofee.js:723` (`checkStudentFeeBrandOwnedLockV871`) | Student-fee Razorpay QR / Payment Link for a branch label or code | Brand-Owned (27 hubs + canonical HQ/X-FER Brand-Owned, any label/code form) allowed; Arpita/Mamta JV via v880 rules; Franchise → 403 `brandOwnedOnly` | Source of truth `samyak_v1212_brand_owned_truth_helper.js` (`isCanonicalBrandOwnedBranchV1212`) |
+
+## 11. v12.1.43 Brand-Owned 33-Hub Scope (queued, not deployed)
+
+| Rule / Lock | Exact Source (`file:line`) | Trigger Condition | HTTP / UI Code | Bypass / Override Policy |
+|---|---|---|---|---|
+| **Brand-Owned hub list = 33** | `portal/server/samyak_v1212_brand_owned_truth_helper.js:72-77` (`CANONICAL_DEC26_BRAND_OWNED_HUBS_V1212`); `portal/server/seed_perf_benchmark_v51.json` (`hubs27`, 33 entries) | Any hub-scope check (`isActive27BrandOwnedHubV12115`, v871/v760 sets, revenue-parity `BO27` bucket) for C Scheme, Vatika, Patrakar, DCM Ajmer RD, Mumbai Mira Road, Jodhpur Ratanada | Classified Brand-Owned hub; Razorpay 1-Click eligible | CMD only; benchmarks ₹0 until CMD sets them (Dec-26 benchmark total stays ₹82,20,000) |
+| **Indore Vijay Nagar & Ajmer Vaishali Nagar = Partner** | `portal/server/samyak_v1212_brand_owned_truth_helper.js:127-128` (`EXPLICIT_NON_BO_FRANCHISE_SET_V1212`); `portal/server/samyak_v12132_admin_peaceful_receipt_engine.js:33` | Label or code `MP_INDORE_VIJAY_NAGAR` / `RJ_AJMER_VAISHALI_NAGAR` on Brand-Owned gates (Razorpay QR/Link, sub-admin receipt scope, BO filters) | Not Brand-Owned → Razorpay 1-Click refused | CMD only; PG `samyak_center_class_v12140` reclass is a separate CMD-approved data step |
+| **Active Students Dues headline = Brand-Owned hubs** | `portal/server/samyak_v12140_cross_view_ssot_engine.js:167` (`computeCashDuesSsotV12140.brandOwnedHubs`); `portal/server/samyak_v1020_zero_static_dynamic_truth_engine.js:1298`; `portal/server/samyak_v1110_samyak_brain_mv_engine.js:1276`; `portal/public/portal-cdn/v260/samyak-v700-apple-os.js:2729` | Home / Brain MV dues card | Headline = dues of active-cohort students at active `samyak_brand_owned_hubs_v12140` hubs; sub-line `Network (all centres)` = all active-cohort dues | None — single SQL definition; network figure stays on `activeStudents` |
+| **Hub-count consumers follow the list length** | `portal/server/samyak_v1150_dual_pnl_coach_engine.js:961` | PG truth hub list compared with the canonical list | Uses PG truth only when lengths match | None |
+

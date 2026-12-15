@@ -25,7 +25,8 @@ const APPLE_OS_PATH = path.join(ROOT, 'portal', 'public', 'portal-cdn', 'v260', 
   console.log('\n=== GATE 120 (v12.1.2 ₹0-TOLERANCE DASHBOARD DATA-TRUTH PARITY) SUITE ===');
 
   // 120.1 Strict Brand-Owned Classifier (Zero Arpita/Mamta JV or Delhi/Indore Franchise Leakage)
-  assert.strictEqual(truthV1212.CANONICAL_DEC26_BRAND_OWNED_HUBS_V1212.length, 27, 'Canonical 27 active Brand-Owned hubs must be defined');
+  // v12.1.43 (CMD 15-Dec-2026): 27 Dec-26 hubs + 6 Self-Own centres = 33 (new hubs carry ₹0 benchmark until CMD sets one)
+  assert.strictEqual(truthV1212.CANONICAL_DEC26_BRAND_OWNED_HUBS_V1212.length, 33, 'Canonical 33 active Brand-Owned hubs must be defined');
   const sumBmk27 = truthV1212.CANONICAL_DEC26_BRAND_OWNED_HUBS_V1212.reduce((s, h) => s + h.monthlyBenchmarkRs, 0);
   assert.strictEqual(sumBmk27, 8220000, 'Official Dec-26 27-hub benchmark must equal ₹82,20,000');
   for (const h of truthV1212.CANONICAL_DEC26_BRAND_OWNED_HUBS_V1212) {
@@ -47,13 +48,16 @@ const APPLE_OS_PATH = path.join(ROOT, 'portal', 'public', 'portal-cdn', 'v260', 
     'DL - Delhi - GTB New',
     'DL - Delhi - Badarpur',
     'DL - Delhi - Rohini Sec 8',
-    'MP - Indore - Bhanwarkua'
+    'MP - Indore - Bhanwarkua',
+    // v12.1.43: Partner centres (Partner/Hold, Partner/Closed) — never Brand-Owned
+    'MP - Indore - Vijay Nagar',
+    'RJ - Ajmer - Vaishali Nagar'
   ];
   for (const br of mustExclude) {
     assert.strictEqual(truthV1212.isCanonicalBrandOwnedBranchV1212(br), false, `${br} MUST NOT be Brand-Owned`);
     assert.strictEqual(v760.isBrandOwnedBranchStrictV997(br), false, `v760 MUST NOT classify ${br} as Brand-Owned`);
   }
-  console.log('  [PASS] 120.1 Strict Brand-Owned Classifier Verified (All 27 Hubs + HQ Included; 0 Arpita/Mamta JV or Delhi/Indore Franchise Leakage)');
+  console.log('  [PASS] 120.1 Strict Brand-Owned Classifier Verified (All 33 Hubs + HQ Included; 0 Arpita/Mamta JV or Delhi/Indore Franchise Leakage)');
 
   // 120.2 Canonical Deduplicator Proof (Excludes FEE-20261203-*, SH1046-*, PGADM-*, Hansraj Twin; Preserves Split Receipts)
   const pollutedRows = [
@@ -151,8 +155,8 @@ const APPLE_OS_PATH = path.join(ROOT, 'portal', 'public', 'portal-cdn', 'v260', 
   assert.strictEqual(bo.collectedRs, pgTruth.brandOwned.collectedRs, 'BO collectedRs MUST match raw PG SUM() to ₹0');
   assert.strictEqual(bo.admCount, pgTruth.brandOwned.admCount, 'BO admCount MUST match raw PG COUNT() to 0');
   assert.strictEqual(bo.dueCount, pgTruth.brandOwned.dueCount, 'BO dueCount MUST match raw PG COUNT() to 0');
-  assert.strictEqual(bo.centersCount, pgTruth.brandOwned.centersCount, 'BO centersCount MUST match active canonical centers (strictly 27)');
-  assert.strictEqual(bo.centersCount, 27, 'Active Brand-Owned count must stay strictly 27 (Corporate Office tracked separately)');
+  assert.strictEqual(bo.centersCount, pgTruth.brandOwned.centersCount, 'BO centersCount MUST match active canonical centers (strictly 33 from v12.1.43)');
+  assert.strictEqual(bo.centersCount, 33, 'Active Brand-Owned count must stay strictly 33 (v12.1.43: 27 + 6 Self-Own; Corporate Office tracked separately)');
   assert.strictEqual(bo.collectedRs, bo.hubs27.reduce((s, h) => s + h.mtdCollectedRs, 0), 'BO card header MUST equal exact SUM of listed 27 hubs');
   assert.strictEqual(bo.monthlyBenchmarkRs, 8220000, 'BO Monthly Bmk MUST match official Dec-26 ₹82,20,000');
   const expectedMuhanaInc = truthV1212.computeProRataIncentiveRsV12115(169625, 225000, ist.dayOfMonth / ist.daysInMonth);
