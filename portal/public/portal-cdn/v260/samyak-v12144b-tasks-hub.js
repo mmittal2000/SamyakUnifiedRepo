@@ -1,0 +1,439 @@
+/* ============================================================================
+ * SAMYAK ONE PORTAL v12.1.44b — Unified Role-Based ✅ Tasks Hub + TickTick-style My Tasks (Gate 161)
+ * Sub-tabs come from the server (role-scoped); the client never decides visibility.
+ * I / We follows the top-left lens toggle (localStorage smyk710_lens) — I = needing me, We = org/team.
+ *  • My Tasks: quick-add (title, assignee, due, priority, depends-on), filter pills, side panel
+ *    (subtasks, reassign, due/priority, Blocked-by / Blocks, mark done).
+ *  • Corrections: /api/v76/corrections (+ /act, maker-checker preserved server-side).
+ *  • Onboarding Approvals: /api/v12143/onboarding/queue (+ /act; zero salary for HR).
+ *  • Approvals & Flags: embeds the v12.1.44 approvals / staff payments hub.
+ *  • Discrepancies: /api/v12144b/discrepancies (Accounts / Shankar, Audit, Admins, CMD only).
+ * ============================================================================ */
+(function () {
+  'use strict';
+  if (window.__smyk12144bTasksHub) return;
+  window.__smyk12144bTasksHub = true;
+
+  const S = { tab: 'MY_TASKS', filter: 'ASSIGNED_TO_ME', legacy: false, openTaskId: '', assignees: null, lastSummary: null };
+  const TAB_LABELS = {
+    MY_TASKS: '🗂 My Tasks',
+    CORRECTIONS: '✏️ Corrections',
+    ONBOARDING: '🧑‍💼 Onboarding Approvals',
+    APPROVALS: '🛎 Approvals & Flags',
+    DISCREPANCIES: '⚖️ Discrepancies'
+  };
+  const FILTERS = [
+    ['ASSIGNED_TO_ME', 'Assigned to Me'],
+    ['ASSIGNED_BY_ME', 'Assigned by Me'],
+    ['BLOCKED', 'Blocked / Dependent'],
+    ['COMPLETED', 'Completed'],
+    ['TEAM', 'Team Tasks']
+  ];
+  const PRIO_COLOR = { URGENT: '#dc2626', HIGH: '#ea580c', MEDIUM: '#2563eb', LOW: '#64748b' };
+
+  function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+  function inr(n) { return '₹' + Number(n || 0).toLocaleString('en-IN'); }
+  function lens() { try { return window.localStorage.getItem('smyk710_lens') === 'I' ? 'I' : 'WE'; } catch (_e) { return 'WE'; } }
+  function toast(msg) { if (typeof window.toastV700 === 'function') window.toastV700(msg); else if (typeof window.showToast === 'function') window.showToast(msg); else console.info(msg); }
+
+  async function api(method, url, body) {
+    try {
+      const r = await fetch(url, {
+        method,
+        credentials: 'include',
+        cache: 'no-store',
+        headers: Object.assign({ 'Content-Type': 'application/json' }, window.__smykViewAsEmail ? { 'X-Samyak-User': window.__smykViewAsEmail } : {}),
+        body: body ? JSON.stringify(body) : undefined
+      });
+      let d = null;
+      try { d = await r.json(); } catch (_e) { d = null; }
+      return Object.assign({ httpStatus: r.status }, d || { ok: false, error: `HTTP ${r.status}` });
+    } catch (_e) { return { ok: false, httpStatus: 0, error: 'Network error' }; }
+  }
+
+  function pill(id, label, count, active, attr) {
+    const c = typeof count === 'number' ? ` <span style="background:${active ? '#fff' : '#0f172a'};color:${active ? '#0f172a' : '#fff'};border-radius:999px;padding:0 7px;font-size:11px;margin-left:4px;">${count}</span>` : '';
+    return `<button type="button" ${attr}="${esc(id)}" style="padding:6px 12px;border-radius:999px;border:1px solid ${active ? '#0f172a' : '#cbd5e1'};background:${active ? '#0f172a' : '#fff'};color:${active ? '#fff' : '#0f172a'};font-weight:800;font-size:12.5px;cursor:pointer;">${esc(label)}${c}</button>`;
+  }
+
+  function setTopBadge(n) {
+    try {
+      document.querySelectorAll('[data-smyk-tasks-badge], #smykTasksBadgeV700').forEach((el) => { el.textContent = n > 99 ? '99+' : String(n); el.style.display = n > 0 ? '' : 'none'; });
+    } catch (_e) {}
+    window.__smykTasksBadgeV12144b = n;
+  }
+
+  // ==========================================================================
+  // Hub shell
+  // ==========================================================================
+  window.renderTasksHubV12144b = async function (stage) {
+    if (S.legacy) return false;
+    const scope = lens();
+    const sum = await api('GET', `/api/v12144b/tasks-hub/summary?scope=${scope}`);
+    if (!sum.ok || !Array.isArray(sum.tabs) || !sum.tabs.length) return false; // fail-open to v12.1.44 hub
+    S.lastSummary = sum;
+    if (!sum.tabs.includes(S.tab)) S.tab = sum.tabs[0];
+    setTopBadge(Number(sum.badge || 0));
+    stage.innerHTML = `
+      <div class="card700" style="padding:12px 15px;margin-bottom:12px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+          <h2 style="margin:0;font-size:18px;font-weight:900;">✅ Tasks <span style="font-size:12px;font-weight:700;color:#64748b;">${scope === 'I' ? '👤 I — needing me' : '👥 We — team / org-wide'}</span></h2>
+          <button type="button" data-legacy="1" style="padding:5px 10px;border-radius:999px;border:1px dashed #cbd5e1;background:#fff;font-size:11.5px;color:#475569;cursor:pointer;">🚀 Projects &amp; legacy view</button>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;">
+          ${sum.tabs.map((t) => pill(t, TAB_LABELS[t] || t, sum.counts ? sum.counts[t] : undefined, S.tab === t, 'data-tab')).join('')}
+        </div>
+        ${(sum.unavailable || []).length ? `<div style="font-size:11px;color:#b45309;margin-top:6px;">Counts unavailable: ${esc(sum.unavailable.join(', '))}</div>` : ''}
+      </div>
+      <div id="smyk12144bBody"></div>`;
+    stage.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { S.tab = b.getAttribute('data-tab'); window.renderTasksHubV12144b(stage); }));
+    stage.querySelector('[data-legacy]').addEventListener('click', () => {
+      S.legacy = true;
+      const done = () => { S.legacy = false; };
+      Promise.resolve(typeof window.renderActiveStage === 'function' ? window.renderActiveStage() : null).finally(() => setTimeout(done, 300));
+    });
+    const body = stage.querySelector('#smyk12144bBody');
+    const r = { MY_TASKS: renderMyTasks, CORRECTIONS: renderCorrections, ONBOARDING: renderOnboarding, APPROVALS: renderApprovals, DISCREPANCIES: renderDiscrepancies }[S.tab];
+    await (r || renderMyTasks)(body, stage, scope, sum);
+    return true;
+  };
+
+  function refresh(stage) { return window.renderTasksHubV12144b(stage); }
+
+  // ==========================================================================
+  // My Tasks (TickTick-style)
+  // ==========================================================================
+  async function loadAssignees(q) {
+    const r = await api('GET', `/api/v12144b/tasks/assignees?q=${encodeURIComponent(q || '')}`);
+    return r.ok ? r : { roles: [], people: [] };
+  }
+
+  async function renderMyTasks(el, stage, scope) {
+    if (scope !== 'WE' && S.filter === 'TEAM') S.filter = 'ASSIGNED_TO_ME';
+    const data = await api('GET', `/api/v12144b/tasks?filter=${S.filter}&scope=${scope}`);
+    if (!data.ok) { el.innerHTML = `<div class="card700" style="padding:14px;color:#b91c1c;">${esc(data.error || 'Could not load tasks.')}</div>`; return; }
+    if (!S.assignees) S.assignees = await loadAssignees('');
+    const items = data.items || [];
+    const pills = FILTERS.filter(([k]) => k !== 'TEAM' || scope === 'WE').map(([k, label]) => pill(k, label, (data.counts || {})[k], S.filter === k, 'data-filter')).join('');
+    const opts = (S.assignees.people || []).map((p) => `<option value="${esc(p.email)}">${esc(p.name || p.email)} · ${esc(p.role)}${p.branch ? ' · ' + esc(p.branch) : ''}</option>`).join('');
+    const roleOpts = (S.assignees.roles || []).map((r) => `<option value="role:${esc(r)}">Role: ${esc(r)}</option>`).join('');
+    const depOpts = items.filter((t) => t.status !== 'DONE').map((t) => `<option value="${esc(t.taskId)}">${esc(t.title.slice(0, 60))}</option>`).join('');
+    el.innerHTML = `
+      <div class="card700" style="padding:12px 14px;margin-bottom:10px;">
+        <form data-quickadd style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+          <input name="title" required minlength="3" maxlength="240" placeholder="➕ Add a task… (e.g. Call Kudi branch about 3 pending receipts)" style="flex:2 1 260px;padding:8px 10px;border:1px solid #cbd5e1;border-radius:10px;font-size:13px;">
+          <select name="assignee" style="flex:1 1 170px;padding:8px;border:1px solid #cbd5e1;border-radius:10px;font-size:12.5px;">
+            <option value="">👤 Assign to me</option>${roleOpts}${opts}
+          </select>
+          <input name="dueDate" type="date" style="padding:7px;border:1px solid #cbd5e1;border-radius:10px;font-size:12.5px;">
+          <select name="priority" style="padding:8px;border:1px solid #cbd5e1;border-radius:10px;font-size:12.5px;">
+            <option value="MEDIUM">● Medium</option><option value="HIGH">● High</option><option value="URGENT">● Urgent</option><option value="LOW">● Low</option>
+          </select>
+          <select name="dependsOn" style="flex:1 1 150px;padding:8px;border:1px solid #cbd5e1;border-radius:10px;font-size:12.5px;">
+            <option value="">⛓ Depends on (optional)</option>${depOpts}
+          </select>
+          <button type="submit" class="btn700 btn700-amber">Add</button>
+        </form>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;">${pills}</div>
+        ${data.persisted === 'memory' ? '<div style="font-size:11px;color:#b45309;margin-top:6px;">Tasks are held in memory until the v12.1.44b migration is committed.</div>' : ''}
+      </div>
+      <div style="display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap;">
+        <div data-list style="flex:2 1 380px;min-width:0;">
+          ${items.length ? items.map(taskRow).join('') : `<div class="card700" style="padding:18px;text-align:center;color:#64748b;">Nothing here. ${S.filter === 'ASSIGNED_TO_ME' ? 'You are all caught up ✨' : ''}</div>`}
+        </div>
+        <div data-panel style="flex:1 1 320px;min-width:280px;"></div>
+      </div>`;
+    el.querySelectorAll('[data-filter]').forEach((b) => b.addEventListener('click', () => { S.filter = b.getAttribute('data-filter'); refresh(stage); }));
+    el.querySelector('[data-quickadd]').addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const f = ev.target;
+      const a = f.assignee.value;
+      const body = { title: f.title.value, dueDate: f.dueDate.value, priority: f.priority.value, dependsOnTaskId: f.dependsOn.value };
+      if (a.startsWith('role:')) body.assigneeRole = a.slice(5); else if (a) body.assigneeEmail = a;
+      const r = await api('POST', '/api/v12144b/tasks', body);
+      if (!r.ok) return toast(`❌ ${r.error || 'Could not add task'}`);
+      toast('✅ Task added');
+      S.openTaskId = r.taskId;
+      refresh(stage);
+    });
+    el.querySelectorAll('[data-done]').forEach((b) => b.addEventListener('click', async (ev) => {
+      ev.stopPropagation();
+      const id = b.getAttribute('data-done');
+      const isDone = b.getAttribute('data-isdone') === '1';
+      const r = await api('PATCH', `/api/v12144b/tasks/${encodeURIComponent(id)}`, { status: isDone ? 'OPEN' : 'DONE' });
+      if (!r.ok) return toast(`⛔ ${r.error || 'Could not update'}`);
+      refresh(stage);
+    }));
+    el.querySelectorAll('[data-open]').forEach((row) => row.addEventListener('click', () => { S.openTaskId = row.getAttribute('data-open'); renderPanel(el.querySelector('[data-panel]'), items, stage); }));
+    renderPanel(el.querySelector('[data-panel]'), items, stage);
+  }
+
+  function taskRow(t) {
+    const sub = t.subtasks && t.subtasks.length ? `<span style="color:#475569;">☑ ${t.subtaskDone}/${t.subtasks.length}</span>` : '';
+    const badges = [
+      t.isBlocked ? `<span style="background:#fee2e2;color:#991b1b;border-radius:6px;padding:1px 6px;">⛔ Blocked by ${t.blockedBy.filter((b) => !b.done).length}</span>` : '',
+      t.blocks && t.blocks.length ? `<span style="background:#fef3c7;color:#92400e;border-radius:6px;padding:1px 6px;">⛓ Blocks ${t.blocks.length}</span>` : '',
+      t.isOverdue ? '<span style="background:#fee2e2;color:#b91c1c;border-radius:6px;padding:1px 6px;">Overdue</span>' : ''
+    ].join(' ');
+    const who = t.assigneeEmail || (t.assigneeRole ? `Role: ${t.assigneeRole}` : '');
+    return `<div class="card700" data-open="${esc(t.taskId)}" style="padding:10px 12px;margin-bottom:6px;cursor:pointer;border-left:4px solid ${PRIO_COLOR[t.priority] || '#94a3b8'};${S.openTaskId === t.taskId ? 'outline:2px solid #0f172a;' : ''}">
+      <div style="display:flex;gap:10px;align-items:flex-start;">
+        <button type="button" data-done="${esc(t.taskId)}" data-isdone="${t.status === 'DONE' ? 1 : 0}" title="${t.status === 'DONE' ? 'Reopen' : 'Mark done'}" style="width:20px;height:20px;border-radius:50%;border:2px solid ${PRIO_COLOR[t.priority] || '#94a3b8'};background:${t.status === 'DONE' ? (PRIO_COLOR[t.priority] || '#94a3b8') : '#fff'};color:#fff;font-size:11px;cursor:pointer;flex:none;">${t.status === 'DONE' ? '✓' : ''}</button>
+        <div style="flex:1;min-width:0;">
+          <div style="font-weight:800;font-size:13.5px;${t.status === 'DONE' ? 'text-decoration:line-through;color:#94a3b8;' : ''}">${esc(t.title)}</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;font-size:11.5px;color:#64748b;margin-top:3px;">
+            ${t.dueDate ? `<span>📅 ${esc(t.dueDate)}</span>` : ''}<span>👤 ${esc(who)}</span>${sub}${badges}
+            ${t.sourceType && t.sourceType !== 'MANUAL' ? `<span>🔗 ${esc(t.sourceType)}${t.sourceRef ? ' ' + esc(t.sourceRef) : ''}</span>` : ''}
+          </div>
+        </div>
+      </div>
+    </div>`;
+  }
+
+  function renderPanel(panel, items, stage) {
+    const t = items.find((x) => x.taskId === S.openTaskId);
+    if (!panel) return;
+    if (!t) { panel.innerHTML = '<div class="card700" style="padding:16px;color:#64748b;font-size:12.5px;">Select a task to see subtasks, dependencies and details.</div>'; return; }
+    const ro = !t.canEdit;
+    const otherOpts = items.filter((x) => x.taskId !== t.taskId && !(t.blockedBy || []).some((b) => b.taskId === x.taskId)).map((x) => `<option value="${esc(x.taskId)}">${esc(x.title.slice(0, 60))}</option>`).join('');
+    const people = (S.assignees && S.assignees.people) || [];
+    const roles = (S.assignees && S.assignees.roles) || [];
+    panel.innerHTML = `<div class="card700" style="padding:14px;position:sticky;top:8px;">
+      <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start;">
+        <div style="font-weight:900;font-size:15px;">${esc(t.title)}</div>
+        <button type="button" data-close style="border:none;background:none;font-size:16px;cursor:pointer;">✕</button>
+      </div>
+      ${t.description ? `<div style="font-size:12.5px;color:#475569;margin:6px 0;white-space:pre-wrap;">${esc(t.description)}</div>` : ''}
+      <div style="font-size:11.5px;color:#64748b;margin:4px 0 10px;">Created by ${esc(t.createdBy || '—')} · ${esc(t.taskId)}</div>
+      <div style="display:grid;grid-template-columns:auto 1fr;gap:6px 8px;align-items:center;font-size:12.5px;">
+        <label>Assignee</label>
+        <select data-f="assignee" ${ro ? 'disabled' : ''} style="padding:6px;border:1px solid #cbd5e1;border-radius:8px;">
+          <option value="">—</option>
+          ${roles.map((r) => `<option value="role:${esc(r)}" ${t.assigneeRole === r && !t.assigneeEmail ? 'selected' : ''}>Role: ${esc(r)}</option>`).join('')}
+          ${t.assigneeEmail && !people.some((p) => p.email === t.assigneeEmail) ? `<option value="${esc(t.assigneeEmail)}" selected>${esc(t.assigneeEmail)}</option>` : ''}
+          ${people.map((p) => `<option value="${esc(p.email)}" ${t.assigneeEmail === p.email ? 'selected' : ''}>${esc(p.name || p.email)}</option>`).join('')}
+        </select>
+        <label>Due</label><input data-f="dueDate" type="date" value="${esc(t.dueDate)}" ${ro ? 'disabled' : ''} style="padding:5px;border:1px solid #cbd5e1;border-radius:8px;">
+        <label>Priority</label>
+        <select data-f="priority" ${ro ? 'disabled' : ''} style="padding:6px;border:1px solid #cbd5e1;border-radius:8px;">
+          ${['URGENT', 'HIGH', 'MEDIUM', 'LOW'].map((p) => `<option ${t.priority === p ? 'selected' : ''}>${p}</option>`).join('')}
+        </select>
+      </div>
+      <div style="margin-top:12px;font-weight:800;font-size:12.5px;">☑ Subtasks</div>
+      <div data-subs>${(t.subtasks || []).map((s) => `<div style="display:flex;gap:6px;align-items:center;font-size:12.5px;margin-top:4px;">
+          <input type="checkbox" data-subtoggle="${esc(s.subtaskId)}" ${s.isDone ? 'checked' : ''} ${ro ? 'disabled' : ''}>
+          <span style="flex:1;${s.isDone ? 'text-decoration:line-through;color:#94a3b8;' : ''}">${esc(s.title)}${s.assigneeEmail ? ` <span style="color:#64748b;">· ${esc(s.assigneeEmail)}</span>` : ''}${s.dueDate ? ` <span style="color:#64748b;">· ${esc(s.dueDate)}</span>` : ''}</span>
+          ${ro ? '' : `<button type="button" data-subdel="${esc(s.subtaskId)}" title="Delete" style="border:none;background:none;cursor:pointer;color:#b91c1c;">🗑</button>`}
+        </div>`).join('') || '<div style="font-size:12px;color:#94a3b8;">No subtasks yet.</div>'}</div>
+      ${ro ? '' : `<form data-subadd style="display:flex;gap:4px;margin-top:6px;flex-wrap:wrap;">
+          <input name="title" placeholder="Add subtask" style="flex:2 1 120px;padding:6px;border:1px solid #cbd5e1;border-radius:8px;font-size:12px;">
+          <select name="assignee" style="flex:1 1 90px;padding:6px;border:1px solid #cbd5e1;border-radius:8px;font-size:12px;"><option value="">Anyone</option>${people.map((p) => `<option value="${esc(p.email)}">${esc(p.name || p.email)}</option>`).join('')}</select>
+          <input name="dueDate" type="date" style="padding:5px;border:1px solid #cbd5e1;border-radius:8px;font-size:12px;">
+          <button class="btn700 btn700-soft" type="submit">＋</button></form>`}
+      <div style="margin-top:12px;font-weight:800;font-size:12.5px;">⛓ Dependencies</div>
+      <div style="font-size:12px;margin-top:4px;">${(t.blockedBy || []).map((b) => `<div style="display:flex;gap:6px;align-items:center;margin-top:3px;"><span style="background:${b.done ? '#dcfce7' : '#fee2e2'};border-radius:6px;padding:1px 6px;">${b.done ? '✓' : '⛔'} Blocked by</span><span style="flex:1;">${esc(b.title)}</span>${ro ? '' : `<button type="button" data-depdel="${esc(b.taskId)}" style="border:none;background:none;cursor:pointer;color:#b91c1c;">✕</button>`}</div>`).join('')}
+        ${(t.blocks || []).map((b) => `<div style="margin-top:3px;"><span style="background:#fef3c7;border-radius:6px;padding:1px 6px;">⛓ Blocks</span> ${esc(b.title)}</div>`).join('')}
+        ${!(t.blockedBy || []).length && !(t.blocks || []).length ? '<span style="color:#94a3b8;">None.</span>' : ''}</div>
+      ${ro || !otherOpts ? '' : `<div style="display:flex;gap:4px;margin-top:6px;"><select data-depadd style="flex:1;padding:6px;border:1px solid #cbd5e1;border-radius:8px;font-size:12px;"><option value="">Link: blocked by…</option>${otherOpts}</select></div>`}
+      ${ro ? '<div style="font-size:11.5px;color:#64748b;margin-top:12px;">View only — only the assignee, the creator or an admin can change this task.</div>' : `<div style="display:flex;gap:6px;margin-top:14px;flex-wrap:wrap;">
+        <button type="button" class="btn700 btn700-amber" data-markdone>${t.status === 'DONE' ? '↺ Reopen' : '✓ Mark done'}</button>
+        <button type="button" class="btn700 btn700-soft" data-cancel style="color:#b91c1c;">Cancel task</button></div>`}
+    </div>`;
+    const base = `/api/v12144b/tasks/${encodeURIComponent(t.taskId)}`;
+    const after = async (r, okMsg) => { if (!r.ok) { toast(`⛔ ${r.error || 'Failed'}`); return; } if (okMsg) toast(okMsg); await refresh(stage); };
+    panel.querySelector('[data-close]').addEventListener('click', () => { S.openTaskId = ''; renderPanel(panel, items, stage); });
+    if (ro) return;
+    panel.querySelector('[data-f="assignee"]').addEventListener('change', async (ev) => {
+      const v = ev.target.value;
+      if (!v) return;
+      await after(await api('PATCH', base, v.startsWith('role:') ? { assigneeRole: v.slice(5), assigneeEmail: '' } : { assigneeEmail: v, assigneeRole: '' }), '👤 Reassigned');
+    });
+    panel.querySelector('[data-f="dueDate"]').addEventListener('change', async (ev) => after(await api('PATCH', base, { dueDate: ev.target.value }), '📅 Due date updated'));
+    panel.querySelector('[data-f="priority"]').addEventListener('change', async (ev) => after(await api('PATCH', base, { priority: ev.target.value }), '● Priority updated'));
+    panel.querySelectorAll('[data-subtoggle]').forEach((c) => c.addEventListener('change', async () => after(await api('PATCH', `${base}/subtasks/${encodeURIComponent(c.getAttribute('data-subtoggle'))}`, { isDone: c.checked }))));
+    panel.querySelectorAll('[data-subdel]').forEach((b) => b.addEventListener('click', async () => after(await api('DELETE', `${base}/subtasks/${encodeURIComponent(b.getAttribute('data-subdel'))}`), '🗑 Subtask deleted')));
+    const sf = panel.querySelector('[data-subadd]');
+    if (sf) sf.addEventListener('submit', async (ev) => { ev.preventDefault(); if (!sf.title.value.trim()) return; await after(await api('POST', `${base}/subtasks`, { title: sf.title.value, assigneeEmail: sf.assignee.value, dueDate: sf.dueDate.value })); });
+    panel.querySelectorAll('[data-depdel]').forEach((b) => b.addEventListener('click', async () => after(await api('DELETE', `${base}/dependencies/${encodeURIComponent(b.getAttribute('data-depdel'))}`), '⛓ Link cleared')));
+    const da = panel.querySelector('[data-depadd]');
+    if (da) da.addEventListener('change', async () => { if (da.value) await after(await api('POST', `${base}/dependencies`, { dependsOnTaskId: da.value }), '⛓ Linked'); });
+    panel.querySelector('[data-markdone]').addEventListener('click', async () => after(await api('PATCH', base, { status: t.status === 'DONE' ? 'OPEN' : 'DONE' }), t.status === 'DONE' ? '↺ Reopened' : '✅ Done'));
+    panel.querySelector('[data-cancel]').addEventListener('click', async () => { if (window.confirm('Cancel this task?')) { S.openTaskId = ''; await after(await api('PATCH', base, { status: 'CANCELLED' }), 'Task cancelled'); } });
+  }
+
+  // ==========================================================================
+  // Corrections (reuses /api/v76/corrections + /act — maker-checker stays server-side)
+  // ==========================================================================
+  function rupeeDelta(c) {
+    const a = Number(String(c.oldValue || '').replace(/[₹,\s]/g, ''));
+    const b = Number(String(c.newValue || '').replace(/[₹,\s]/g, ''));
+    return c.isMoneyMutation && Number.isFinite(a) && Number.isFinite(b) && (a || b) ? b - a : null;
+  }
+  async function renderCorrections(el, stage, scope) {
+    el.innerHTML = '<div class="card700" style="padding:14px;color:#64748b;">Loading corrections…</div>';
+    const r = await api('GET', `/api/v76/corrections?status=${scope === 'I' ? 'PENDING' : 'ALL'}`);
+    if (!r.ok) { el.innerHTML = `<div class="card700" style="padding:14px;color:#b91c1c;">${esc(r.error || 'Could not load corrections.')}</div>`; return; }
+    const items = (r.items || []).filter((c) => scope === 'WE' || c.canApproveDataNow || c.canApproveCmdMoneyNow || c.canVerifyAccountsMoney);
+    el.innerHTML = `<div class="card700" style="padding:12px 14px;">
+      <div style="font-weight:900;margin-bottom:8px;">✏️ Corrections <span style="font-size:12px;color:#64748b;font-weight:700;">${items.length} shown · money items need Accounts verify → CMD approve</span></div>
+      ${items.length ? `<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:12.5px;">
+        <thead><tr style="text-align:left;color:#475569;border-bottom:1px solid #e2e8f0;"><th style="padding:6px;">Request</th><th>Branch</th><th>Student</th><th>Field</th><th>Δ ₹</th><th>Status</th><th></th></tr></thead>
+        <tbody>${items.map((c) => {
+          const d = rupeeDelta(c);
+          return `<tr style="border-bottom:1px solid #f1f5f9;vertical-align:top;">
+            <td style="padding:6px;"><b>${esc(c.requestId)}</b><div style="color:#64748b;font-size:11px;">${esc(c.requesterName || c.requesterEmail || '')} · ${esc(c.timestampIst || '')}</div></td>
+            <td>${esc(c.branch)}</td><td>${esc(c.enrolmentId)}<div style="color:#64748b;">${esc(c.studentName)}</div></td>
+            <td>${esc(c.fieldLabel || c.category)}<div style="color:#64748b;font-size:11px;">${esc(c.oldValue)} → <b>${esc(c.newValue)}</b></div></td>
+            <td style="font-weight:800;color:${d == null ? '#94a3b8' : d < 0 ? '#b91c1c' : '#15803d'};">${d == null ? '—' : (d > 0 ? '+' : '') + inr(d)}</td>
+            <td>${esc(c.status)}</td>
+            <td style="white-space:nowrap;">
+              ${c.canApproveDataNow || c.canApproveCmdMoneyNow ? `<button type="button" class="btn700 btn700-amber" data-cact="APPROVE_APPLY" data-id="${esc(c.requestId)}">Approve</button>` : ''}
+              ${c.canVerifyAccountsMoney && String(c.status).includes('PENDING') && c.status !== 'PENDING_CMD_APPROVAL' ? `<button type="button" class="btn700 btn700-soft" data-cact="ACCOUNTS_VERIFY" data-id="${esc(c.requestId)}">Resolve → CMD</button>` : ''}
+              ${String(c.status).includes('PENDING') || c.status === 'ACCOUNTS_VERIFIED' ? `<button type="button" class="btn700 btn700-soft" style="color:#b91c1c;" data-cact="REJECT" data-id="${esc(c.requestId)}">Reject</button>` : ''}
+            </td></tr>`;
+        }).join('')}</tbody></table></div>` : '<div style="color:#64748b;font-size:12.5px;">No corrections need you right now.</div>'}
+    </div>`;
+    el.querySelectorAll('[data-cact]').forEach((b) => b.addEventListener('click', async () => {
+      const action = b.getAttribute('data-cact');
+      const remarks = action === 'REJECT' ? window.prompt('Reason for rejecting (sent to the requester):', '') : '';
+      if (action === 'REJECT' && remarks === null) return;
+      const res = await api('POST', '/api/v76/corrections/act', { requestId: b.getAttribute('data-id'), action, remarks: remarks || undefined });
+      toast(res.ok ? `✅ ${action.replace('_', ' ')} done` : `⛔ ${res.error || 'Failed'}`);
+      if (res.ok) refresh(stage);
+    }));
+  }
+
+  // ==========================================================================
+  // Onboarding Approvals (reuses /api/v12143/onboarding/* — zero salary for HR is server-side)
+  // ==========================================================================
+  async function renderOnboarding(el, stage, scope) {
+    el.innerHTML = '<div class="card700" style="padding:14px;color:#64748b;">Loading onboarding approvals…</div>';
+    const r = await api('GET', '/api/v12143/onboarding/queue');
+    if (!r.ok) { el.innerHTML = `<div class="card700" style="padding:14px;color:#b91c1c;">${esc(r.error || 'Could not load onboarding approvals.')}</div>`; return; }
+    const all = r.items || [];
+    const items = scope === 'I' ? all.filter((x) => (x.actionableGates || []).length) : all;
+    el.innerHTML = `<div class="card700" style="padding:12px 14px;">
+      <div style="font-weight:900;margin-bottom:8px;">🧑‍💼 Onboarding Approvals <span style="font-size:12px;color:#64748b;font-weight:700;">${items.length} pending${r.redactedView ? ' · salary figures are never sent to your login' : ''}</span></div>
+      ${items.length ? items.map((o) => {
+        const gate = (o.actionableGates || []).includes(o.nextGate) ? o.nextGate : (o.actionableGates || [])[0];
+        return `<div style="border:1px solid #e2e8f0;border-radius:12px;padding:10px 12px;margin-bottom:8px;">
+          <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <div><b>${esc(o.fullName)}</b> <span style="color:#64748b;font-size:12px;">${esc(o.role)} · ${esc(o.homeBranch)} · ${esc(o.branchClass)}</span>
+              <div style="font-size:11.5px;color:#64748b;">${esc(o.email)} · effective ${esc(o.effectiveDate || '—')} · next gate ${esc(o.nextGate || '—')}</div></div>
+            <div style="white-space:nowrap;">${gate ? `
+              <button type="button" class="btn700 btn700-amber" data-oact="APPROVE" data-gate="${esc(gate)}" data-id="${esc(o.onboardingId)}">Approve (${esc(gate)})</button>
+              <button type="button" class="btn700 btn700-soft" data-oact="INFO" data-id="${esc(o.onboardingId)}">Request info</button>
+              <button type="button" class="btn700 btn700-soft" style="color:#b91c1c;" data-oact="REJECT" data-gate="${esc(gate)}" data-id="${esc(o.onboardingId)}">Reject</button>` : '<span style="font-size:11.5px;color:#94a3b8;">Waiting on another approver</span>'}</div>
+          </div></div>`;
+      }).join('') : '<div style="color:#64748b;font-size:12.5px;">No onboarding approvals waiting.</div>'}
+    </div>`;
+    el.querySelectorAll('[data-oact]').forEach((b) => b.addEventListener('click', async () => {
+      const act = b.getAttribute('data-oact');
+      const id = b.getAttribute('data-id');
+      if (act === 'INFO') {
+        const note = window.prompt('What information is missing? (creates a task for the branch / requester)', '');
+        if (!note) return;
+        const row = items.find((x) => x.onboardingId === id) || {};
+        const res = await api('POST', '/api/v12144b/tasks', { title: `Onboarding info needed: ${row.fullName || id} — ${note}`.slice(0, 240), description: `Onboarding ${id} (${row.homeBranch || ''}). ${note}`, priority: 'HIGH', assigneeRole: row.homeBranch ? `BRANCH:${row.homeBranch}` : 'HR', branch: row.homeBranch || '' });
+        toast(res.ok ? '📨 Info request sent as a task' : `⛔ ${res.error || 'Failed'}`);
+        return;
+      }
+      const note = act === 'REJECT' ? window.prompt('Reason for rejecting:', '') : '';
+      if (act === 'REJECT' && note === null) return;
+      const res = await api('POST', '/api/v12143/onboarding/act', { onboardingId: id, gate: b.getAttribute('data-gate'), decision: act, note: note || '' });
+      toast(res.ok ? `✅ ${act === 'APPROVE' ? 'Approved' : 'Rejected'}` : `⛔ ${res.error || 'Failed'}`);
+      if (res.ok) refresh(stage);
+    }));
+  }
+
+  // ==========================================================================
+  // Approvals & Flags (embeds the v12.1.44 approvals / staff payments / settlement hub)
+  // ==========================================================================
+  async function renderApprovals(el, stage, scope, sum) {
+    const d = (sum && sum.counts && sum.counts.APPROVALS_DETAIL) || {};
+    el.innerHTML = `<div class="card700" style="padding:10px 14px;margin-bottom:10px;font-size:12.5px;display:flex;gap:14px;flex-wrap:wrap;">
+        <span>🛎 Department approvals: <b>${Number(d.deptIssues || 0)}</b></span>
+        <span>💸 Staff payment requests: <b>${Number(d.staffPayments || 0)}</b></span>
+        ${d.liveFlaggedForms ? `<span>🚩 Live-flagged forms: <b>${Number(d.liveFlaggedForms)}</b></span>` : ''}
+      </div><div data-embed></div>`;
+    const host = el.querySelector('[data-embed]');
+    if (typeof window.renderTasksHubV12144 === 'function') {
+      try { if (await window.renderTasksHubV12144(host)) return; } catch (_e) {}
+    }
+    host.innerHTML = '<div class="card700" style="padding:14px;color:#64748b;">The approvals queue is not available for your login.</div>';
+  }
+
+  // ==========================================================================
+  // Discrepancies (Accounts / Shankar, Audit, Admins, CMD — server returns 403 to everyone else)
+  // ==========================================================================
+  async function renderDiscrepancies(el, stage) {
+    el.innerHTML = '<div class="card700" style="padding:14px;color:#64748b;">Loading discrepancies…</div>';
+    const r = await api('GET', '/api/v12144b/discrepancies');
+    if (!r.ok) { el.innerHTML = `<div class="card700" style="padding:14px;color:#b91c1c;">${esc(r.error || 'Not available for your role.')}</div>`; return; }
+    const sd = (r.sheetsDiff && r.sheetsDiff.summary) || {};
+    el.innerHTML = `
+      <div class="card700" style="padding:12px 14px;margin-bottom:10px;">
+        <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;align-items:center;">
+          <div style="font-weight:900;">⚖️ Paid &gt; Net Fee — ${r.totalCases} cases · ${inr(r.totalExcessRs)} across ${(r.branches || []).length} branches</div>
+          <button type="button" class="btn700 btn700-amber" data-recon>✉️ Shankar Reconciliation Email (CC CMD)</button>
+        </div>
+        <div style="font-size:12px;color:#475569;margin-top:6px;">PG vs Sheets: ${sd.computed ? (sd.blocked ? 'blocked — service account cannot read the Sheets yet' : `${sd.mismatchedStudents == null ? '—' : sd.mismatchedStudents} students off by &gt; ₹1 · total ${inr(sd.studentAbsDeltaRs || 0)} · ${esc(sd.computedAtIst || '')}`) : 'not computed yet (runs hourly)'}</div>
+      </div>
+      <div class="card700" style="padding:12px 14px;overflow-x:auto;">
+        <table style="width:100%;border-collapse:collapse;font-size:12.5px;">
+          <thead><tr style="text-align:left;color:#475569;border-bottom:1px solid #e2e8f0;"><th style="padding:6px;">Student</th><th>Branch</th><th>Net fee</th><th>Paid</th><th>Excess</th><th>Receipts</th><th>Category</th><th></th></tr></thead>
+          <tbody>${(r.items || []).map((x) => `<tr style="border-bottom:1px solid #f1f5f9;">
+            <td style="padding:6px;"><b>${esc(x.enrollmentId)}</b><div style="color:#64748b;">${esc(x.studentName)}</div></td>
+            <td>${esc(x.branch)}</td><td>${inr(x.netFeeRs)}</td><td>${inr(x.paidRs)}</td>
+            <td style="font-weight:800;color:#b91c1c;">${inr(x.excessRs)}</td><td>${inr(x.receiptsRs)}</td>
+            <td style="font-size:11.5px;">${esc(x.categoryLabel)}</td>
+            <td style="white-space:nowrap;">
+              <button type="button" class="btn700 btn700-soft" data-dact="RESOLVE" data-id="${esc(x.enrollmentId)}">Resolve</button>
+              <button type="button" class="btn700 btn700-soft" data-dact="REASSIGN" data-id="${esc(x.enrollmentId)}">Reassign</button>
+              <button type="button" class="btn700 btn700-soft" data-dact="BRANCH_QUERY" data-id="${esc(x.enrollmentId)}">Branch query</button>
+            </td></tr>`).join('')}</tbody>
+        </table>
+        ${(r.sheetsDiff && r.sheetsDiff.topStudents || []).length ? `<div style="font-weight:900;margin:14px 0 6px;">PG vs Admissions-2026 — students off by more than ₹1</div>
+          <table style="width:100%;border-collapse:collapse;font-size:12px;"><thead><tr style="text-align:left;color:#475569;"><th>Student</th><th>Branch</th><th>PG paid</th><th>Sheet paid</th><th>Δ</th></tr></thead>
+          <tbody>${r.sheetsDiff.topStudents.map((s) => `<tr><td>${esc(s.enrollmentId)} ${esc(s.studentName)}</td><td>${esc(s.branch)}</td><td>${inr(s.pgPaidRs)}</td><td>${inr(s.sheetPaidRs)}</td><td style="font-weight:800;">${inr(s.deltaRs)}</td></tr>`).join('')}</tbody></table>` : ''}
+      </div>`;
+    el.querySelectorAll('[data-dact]').forEach((b) => b.addEventListener('click', async () => {
+      const action = b.getAttribute('data-dact');
+      const body = { action, note: '' };
+      if (action === 'REASSIGN') {
+        const who = window.prompt('Reassign to (staff email, or a role: ACCOUNTS / AUDIT / CMD):', 'ACCOUNTS');
+        if (!who) return;
+        if (who.includes('@')) body.assigneeEmail = who.trim(); else body.assigneeRole = who.trim().toUpperCase();
+      } else {
+        const note = window.prompt(action === 'RESOLVE' ? 'Resolution note (what was confirmed):' : 'Question for the branch (optional):', '');
+        if (note === null) return;
+        body.note = note;
+      }
+      const res = await api('POST', `/api/v12144b/discrepancies/${encodeURIComponent(b.getAttribute('data-id'))}/action`, body);
+      toast(res.ok ? `✅ ${action.replace('_', ' ')} recorded (task ${res.taskId})` : `⛔ ${res.error || 'Failed'}`);
+    }));
+    el.querySelector('[data-recon]').addEventListener('click', async () => {
+      const p = await api('POST', '/api/v12144b/discrepancies/reconciliation-email', { send: false });
+      if (!p.ok) return toast(`⛔ ${p.error || 'Not available for your role'}`);
+      const box = document.createElement('div');
+      box.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px;';
+      box.innerHTML = `<div style="background:#fff;border-radius:16px;max-width:760px;width:100%;max-height:86vh;display:flex;flex-direction:column;">
+        <div style="padding:14px 16px;border-bottom:1px solid #e2e8f0;font-weight:900;">${esc(p.preview.subject)}</div>
+        <pre style="margin:0;padding:14px 16px;overflow:auto;white-space:pre-wrap;font-size:12.5px;font-family:inherit;flex:1;">${esc(p.preview.body)}</pre>
+        <div style="padding:12px 16px;border-top:1px solid #e2e8f0;display:flex;gap:8px;justify-content:space-between;align-items:center;flex-wrap:wrap;">
+          <span style="font-size:11.5px;color:#64748b;">${esc(p.note || '')}</span>
+          <span><button type="button" class="btn700 btn700-soft" data-x>Close</button>
+          ${p.mode === 'LIVE' ? '<button type="button" class="btn700 btn700-amber" data-send>Send to Shankar (CC CMD)</button>' : ''}</span>
+        </div></div>`;
+      document.body.appendChild(box);
+      box.querySelector('[data-x]').addEventListener('click', () => box.remove());
+      const s = box.querySelector('[data-send]');
+      if (s) s.addEventListener('click', async () => {
+        if (!window.confirm('Send this reconciliation email to Shankar with CMD in CC?')) return;
+        const res = await api('POST', '/api/v12144b/discrepancies/reconciliation-email', { send: true });
+        toast(res.ok && res.sent ? '📨 Sent to Shankar (CC CMD)' : `⛔ ${res.error || 'Not sent'}`);
+        box.remove();
+      });
+    });
+  }
+})();

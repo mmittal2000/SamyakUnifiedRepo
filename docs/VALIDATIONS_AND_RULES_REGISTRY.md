@@ -311,7 +311,7 @@
 
 ---
 
-## 19. v12.1.44 Mega Release — Zero-Hold, Preservation Registry, Tasks Hub, Staff Payments, MM Properties, 3-Tier Approver, 360° Modal, Enrichment (Gate 160, queued, not deployed)
+## 19. v12.1.44 Mega Release — Zero-Hold, Preservation Registry, Tasks Hub, Staff Payments, MM Properties, 3-Tier Approver, 360° Modal, Enrichment (Gate 160, live on 00693-pew)
 
 | Rule / Lock | Exact Source (`file`, symbol) | Trigger Condition | HTTP / UI Code | Bypass / Override Policy |
 |---|---|---|---|---|
@@ -336,3 +336,28 @@
 | **Gate 160** | `portal/tests/test_v12144_gate160_mega_release_suite.js` | All of the above (84 checks, offline) | Build fails on regression | None |
 | **TKT-1053 resolve guard (v12.1.44a)** | `portal/migrations/v12144/002_track1_restore_hidden_paid_DRYRUN.sql` §4 | COMMIT of 002 | Ticket goes to RESOLVED only if `admissions` holds 2612-29608; §4b lists, read-only, deleted-after-VERIFIED_SQL paid admissions (never auto-invented) | None |
 | **Enrichment column name (v12.1.44a)** | migration 004 + `samyak_v12144_public_enrichment_engine.js` | Enrichment upsert | Column is `job_role` (`current_role` is reserved in PostgreSQL); API field `currentRole` unchanged | None |
+
+---
+
+## 20. v12.1.44b Bank-Grade Integrity · Role-Based Tasks Hub · PG-vs-Sheets Diff (Gate 161, preview only)
+
+| Rule / Lock | Exact Source (`file`, symbol) | Trigger Condition | HTTP / UI Code | Bypass / Override Policy |
+|---|---|---|---|---|
+| **Mobile hash only for real mobiles** | `portal/migrations/v12144b/006_*` (generated `admissions.mobile_hash`, CHECK `admissions_mobile_hash_not_placeholder_v12144b`) | Blank / non-10-digit / all-same / Samyak / test mobile | `mobile_hash = NULL`; placeholder hash refused by DB | None |
+| **Receipt dedup (soft-void)** | 006 §A2 (`V12144B_DUP_VOID`) | Same student + NEW/DUE + IST date + amount, >1 live row | Extra rows → `REJECTED`, archived; keeper = view-counted row | None; ledger ₹ and `total_paid` invariants must hold |
+| **Receipt idempotency + dup guard** | 006 §A3 (`uq_fee_receipts_idem_live_v12144b`, `trg_samyak_v12144b_fee_receipt_dup_guard`) | INSERT of a live receipt with a used key, or an exact live duplicate | Unique violation / row stored `REJECTED` `V12144B_AUTO_DUP` | Session setting `samyak.integrity_override` (SQL operators only) |
+| **Non-negative money** | 006 (`admissions_net_payable_nonneg_v12144b`, `admissions_next_due_nonneg_v12144b`) | Negative net payable / next due | CHECK violation | None |
+| **Atomic receipt credit** | 006 `samyak_v12144b_post_receipt_atomic` | Receipt + `total_paid` + audit row | One transaction, advisory + row lock, idempotent | None |
+| **Deleted paid admissions restore** | `portal/migrations/v12144b/008_*` | CMD COMMIT | 3 admissions + receipts + audit; outbox `HELD_V12144B_SHEET_CHECK`; TKT-1053 resolves only if 2612-29608 exists | None |
+| **4-part task cards** | `samyak_v890_complete_parallel_addons_ux_engine.js` `isRenderableActionItemV12144`; v890 client | Missing Source, WHAT, WHY or HOW | Card dropped (server + client) | None |
+| **Secondary daily playbooks** | v890 `SECONDARY_PLAYBOOK_CATEGORIES_V12144B` | `DAILY_TODOS` items | Last pill "▸ Daily Playbooks (secondary)"; excluded from traffic light and All Pending | None |
+| **Tasks hub role scope** | `samyak_v12144b_integrity_tasks_engine.js` `hubTabsForViewerV12144b` | Any `/api/v12144b/*` call | 401 no identity; `403 V12144B_FORBIDDEN` for a tab outside the role | None (server-side) |
+| **Discrepancies visibility** | engine `canSeeDiscrepanciesV12144b` | Branch / partner / HR viewer | `403 V12144B_FORBIDDEN` | None |
+| **Task edit RBAC** | engine `canEditTaskV12144b` | Non-assignee / non-creator / non-admin edits a task | `403 TASK_EDIT_403_V12144B` (404 if not visible) | Sub-Admin / CMD |
+| **Dependency integrity** | engine `wouldCreateCycleV12144b`; 007 `portal_task_dep_not_self` | Self or cyclic "blocked by" link | `409 TASK_DEP_CYCLE_V12144B` | None |
+| **Blocked task cannot close** | engine `updateTaskV12144b` | DONE while a blocker is open | `409 TASK_BLOCKED_V12144B` | `force: true` from anyone who can edit the task |
+| **Zero salary in Tasks** | engine assignee picker; onboarding via `/api/v12143/onboarding/*` | Any viewer | No salary / CTC / payroll fields sent | CMD / Rakesh only via v12143 |
+| **Reconciliation email** | engine `/api/v12144b/discrepancies/reconciliation-email` | CMD / Accounts / Shankar press Send | PREVIEW unless `SAMYAK_V12144B_RECON_EMAIL_MODE=LIVE`; never automatic | CMD sets env |
+| **Hisab 1-way outbox** | engine `runHisabOutboxTickV12144b` | Hisab-bound outbox rows | DRY_RUN default; LIVE claims `CLAIMED_V12144B`, idempotent column-A check, no GAS | `SAMYAK_V12144B_HISAB_OUTBOX_MODE=LIVE` + `SAMYAK_V12144B_HISAB_TAB` |
+| **₹1 integrity watchdog** | engine `runIntegrityWatchdogV12144b`, `watchdogVerdictV12144b` | Hourly + 22:00 IST (leader only) | RED / AMBER / GREEN on `/api/health/parity` `integrityWatchdogV12144b` | None (informational) |
+| **Gate 161** | `portal/tests/test_v12144b_gate161_integrity_tasks_suite.js` | All of the above (92 checks, offline) | Build fails on regression | None |

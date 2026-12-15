@@ -143,6 +143,7 @@ const samyakV12143AdminPending = require('./samyak_v12143_admin_pending_onboardi
 const samyakV12143bIntegrity = require('./samyak_v12143b_data_integrity_lock_engine'); // v12.1.43b Data Integrity Lock: PG→Sheets 1-way, custodian RBAC, canonical Table/360, write gates
 const samyakV12144Mega = require('./samyak_v12144_mega_release_engine'); // v12.1.44 Tasks hub · Cert lifecycle · Settings · Staff payments · MM props RBAC · 3-tier approver · 360 linked
 const samyakV12144Enrich = require('./samyak_v12144_public_enrichment_engine'); // v12.1.44 lazy public-web enrichment (kill switch default OFF)
+const samyakV12144bTasks = require('./samyak_v12144b_integrity_tasks_engine'); // v12.1.44b role-based Tasks hub · My Tasks · Discrepancies · PG-vs-Sheets diff · Hisab outbox · ₹1 watchdog
 const samyakV12137Platform = require('./samyak_v12137_platform_engine');
 const samyakV12138PostAuthLock = require('./samyak_v12138_post_auth_lock_middleware');
 const samyakV12138Bolna = require('./samyak_v12138_bolna_franchise_engine');
@@ -289,6 +290,7 @@ app.use(samyakV12143AdminPending.createSalaryStripMiddlewareV12143()); // v12.1.
 app.use(samyakV12143bIntegrity.createAdmissionWriteGateMiddlewareV12143b(() => pool));
 app.use(samyakV12143bIntegrity.createCustodianRbacMiddlewareV12143b({ samyakV700 }));
 app.use(samyakV12143bIntegrity.createParityInvariantsMiddlewareV12143b(() => pool));
+app.use(samyakV12144bTasks.createParityAugmentMiddlewareV12144b()); // v12.1.44b cached watchdog + Sheets-diff totals on /api/health/parity
 app.use(samyakV12143bIntegrity.createCanonicalOverlayMiddlewareV12143b(() => pool));
 samyakV12143bIntegrity.mountV12143bDataIntegrityLockRoutes(app, { getPool: () => pool, samyakV700 });
 samyakV12143AdminPending.mountV12143AdminPendingRoutes(app, { getPool: () => pool, getEnv: () => process.env, samyakV700 });
@@ -296,6 +298,13 @@ samyakV12143AdminPending.mountV12143AdminPendingRoutes(app, { getPool: () => poo
 app.use(samyakV12144Mega.createMmPropertiesRbacMiddlewareV12144({ samyakV700 }));
 samyakV12144Mega.mountV12144MegaReleaseRoutes(app, { getPool: () => pool, samyakV700 });
 samyakV12144Enrich.mountV12144PublicEnrichmentRoutes(app, { getPool: () => pool, samyakV700 });
+samyakV12144bTasks.mountV12144bIntegrityTasksRoutes(app, { getPool: () => pool, samyakV700 });
+samyakV12144bTasks.startV12144bBackgroundWorkers({
+  getPool: () => pool,
+  isLeader: async () => {
+    try { return await require('./samyak_v12136_global_truth_lock_engine').isActiveRevisionWorkerLeaderV12136(pool); } catch (_e) { return false; }
+  }
+});
 samyakV12144Mega.startV12144BackgroundWorkers({
   getPool: () => pool,
   isLeader: async () => {

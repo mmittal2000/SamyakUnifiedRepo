@@ -6206,6 +6206,10 @@ async function renderInfraStage(stage) {
   }
 
   async function renderProjectsOrTasksStage(stage, showProjectsOverview) {
+    // v12.1.44b: unified role-based ✅ Tasks hub (My Tasks / Corrections / Onboarding / Approvals & Flags / Discrepancies).
+    if (!showProjectsOverview && typeof window.renderTasksHubV12144b === 'function') {
+      try { if (await window.renderTasksHubV12144b(stage)) return; } catch (_eHubB) {}
+    }
     // v12.1.44: single ✅ Tasks hub (🔒 Only Me default, counted sub-tabs). Falls back to the legacy stage on any error.
     if (!showProjectsOverview && typeof window.renderTasksHubV12144 === 'function') {
       try { if (await window.renderTasksHubV12144(stage)) return; } catch (_eHub) {}

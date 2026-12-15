@@ -29,8 +29,11 @@ function isRenderableActionItemV12144(a) {
   if (!cleanStr(a.id)) return false;
   if (!isMeaningfulTaskTextV12144(a.what)) return false;
   const steps = Array.isArray(a.howSteps) ? a.howSteps.filter(isMeaningfulTaskTextV12144) : [];
-  return isMeaningfulTaskTextV12144(a.why) || steps.length > 0;
+  // v12.1.44b: a card must carry all four parts — Source, WHAT, WHY and at least one HOW step.
+  return isMeaningfulTaskTextV12144(a.why) && steps.length > 0 && isMeaningfulTaskTextV12144(a.sourceLabel);
 }
+/** v12.1.44b: generic daily playbooks (SEO / reviews / care) never lead the default view or drive the traffic light. */
+const SECONDARY_PLAYBOOK_CATEGORIES_V12144B = new Set(['DAILY_TODOS']);
 function nowIstStr() {
   const d = new Date(Date.now() + 19800000);
   return d.toISOString().replace('T', ' ').slice(0, 19) + ' IST';
@@ -884,16 +887,17 @@ function buildUnifiedMyActionsV890(viewer, v700Engine, subFilter) {
   for (let i = actions.length - 1; i >= 0; i--) {
     if (!isRenderableActionItemV12144(actions[i])) actions.splice(i, 1);
   }
-  const pendingRed = actions.filter(a => a.status === 'PENDING' && a.severity === 'RED').length;
-  const pendingOrange = actions.filter(a => a.status === 'PENDING' && a.severity === 'ORANGE').length;
-  const completedGreen = actions.filter(a => a.status !== 'PENDING' || a.severity === 'GREEN').length;
-  const totalCount = actions.length;
+  const primaryActions = actions.filter(a => !SECONDARY_PLAYBOOK_CATEGORIES_V12144B.has(a.category));
+  const pendingRed = primaryActions.filter(a => a.status === 'PENDING' && a.severity === 'RED').length;
+  const pendingOrange = primaryActions.filter(a => a.status === 'PENDING' && a.severity === 'ORANGE').length;
+  const completedGreen = primaryActions.filter(a => a.status !== 'PENDING' || a.severity === 'GREEN').length;
+  const totalCount = primaryActions.length;
   const completionPct = totalCount > 0 ? Math.round((completedGreen / totalCount) * 100) : 100;
   const overallTrafficLight = pendingRed > 0 ? 'RED' : (pendingOrange > 0 ? 'ORANGE' : 'GREEN');
 
   const sf = cleanStr(subFilter || 'ALL_PENDING').toUpperCase();
   const filtered = actions.filter(a => {
-    if (sf === 'ALL_PENDING') return a.status === 'PENDING';
+    if (sf === 'ALL_PENDING') return a.status === 'PENDING' && !SECONDARY_PLAYBOOK_CATEGORIES_V12144B.has(a.category);
     if (sf === 'COMPLETED_GREEN') return a.status !== 'PENDING' || a.severity === 'GREEN';
     return a.category === sf;
   });
@@ -2169,6 +2173,7 @@ function registerSamyakV890Routes(app, deps = {}) {
 
 module.exports = {
   isRenderableActionItemV12144,
+  SECONDARY_PLAYBOOK_CATEGORIES_V12144B,
   CMD_EMAILS_V890,
   AFROZ_DM_HEAD_EMAILS_V890,
   GODOWN_VERIFIER_EMAILS_V890,

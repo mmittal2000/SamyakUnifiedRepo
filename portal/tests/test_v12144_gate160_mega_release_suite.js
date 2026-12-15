@@ -107,8 +107,9 @@ function makePool(handlers) {
   const v890 = require('../server/samyak_v890_complete_parallel_addons_ux_engine');
   const rend = v890.isRenderableActionItemV12144;
   ok(typeof rend === 'function' && !rend({ id: 'X', what: '', why: '', howSteps: [] }) && !rend({ id: 'X', what: 'null', why: 'undefined', howSteps: ['  '] }) &&
-    !rend({ id: '', what: 'Real task', why: 'Real why' }) && rend({ id: 'X', what: 'Verify UTR', why: '', howSteps: ['Open the record'] }),
-    '160.1f server never emits an empty WHAT / WHY / HOW task card');
+    !rend({ id: '', what: 'Real task', why: 'Real why' }) && !rend({ id: 'X', what: 'Verify UTR', why: '', howSteps: ['Open the record'], sourceLabel: 'Fee ledger' }) &&
+    rend({ id: 'X', what: 'Verify UTR', why: 'Payment not yet matched', howSteps: ['Open the record'], sourceLabel: 'Fee ledger' }),
+    '160.1f server never emits an empty Source / WHAT / WHY / HOW task card (v12.1.44b 4-part rule)');
   const v890c = read('public/portal-cdn/v260/samyak-v890-complete-ux-actions-analytics-videos.js');
   ok(/\.filter\(isRenderableActionItemV12144\)\.map\(renderSingleActionCardV890\)/.test(v890c) && /if \(!isRenderableActionItemV12144\(it\)\) return '';/.test(v890c),
     '160.1g client filters blank Guided Orange cards on #/tasks/by_me');
