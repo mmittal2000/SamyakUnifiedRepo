@@ -121,7 +121,7 @@ function sanitizeKanhaPayloadV12121(obj, flags, depth = 0) {
     for (const [k, v] of Object.entries(obj)) {
       if (blockedKeys.has(k)) {
         out[k] = null;
-      } else if (['email', 'realEmail', 'tab', 'subTab', 'formId', 'tool', 'selector', 'enrolmentId', 'enrollmentId', 'callId'].includes(k)) {
+      } else if (['email', 'realEmail', 'tab', 'subTab', 'formId', 'tool', 'selector', 'enrolmentId', 'enrollmentId', 'callId', 'type', 'kind', 'id', 'target'].includes(k)) {
         out[k] = v;
       } else {
         out[k] = sanitizeKanhaPayloadV12121(v, flags, depth + 1);
@@ -1029,20 +1029,41 @@ function attachKanhaLiveWebSocketV12121(httpServer, deps = {}) {
   const wss = new WebSocketServer({ noServer: true, maxPayload: 4 * 1024 * 1024 });
 
   httpServer.on('upgrade', (req, socket, head) => {
+    let u = null;
     try {
-      const u = new URL(req.url || '/', 'http://localhost');
-      if (u.pathname !== '/ws/kanha-live') return;
+      u = new URL(req.url || '/', 'http://localhost');
+    } catch (_eUrl) {
+      return;
+    }
+    if (u.pathname !== '/ws/kanha-live') return;
+    // v12.1.51 (Gate 169) P0: WebSocket upgrades bypass Express (origin lock + post-auth lock), so the
+    // session cookie is verified HERE; ?email= / ?realEmail= / identity headers are never trusted.
+    const kanhaBrainV12151 = require('./samyak_v12151_kanha_brain_engine');
+    kanhaBrainV12151.authenticateKanhaWsUpgradeV12151(req, u, deps).then((auth) => {
+      if (!auth || !auth.ok) {
+        try {
+          socket.write('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\nContent-Type: text/plain\r\nContent-Length: 12\r\n\r\nUnauthorized');
+        } catch (_eW) {}
+        try { socket.destroy(); } catch (_eD) {}
+        return;
+      }
+      req.samyakKanhaVerifiedWsV12151 = auth;
       wss.handleUpgrade(req, socket, head, (wsClient) => {
         wss.emit('connection', wsClient, req, u);
       });
-    } catch (_eUp) {
+    }).catch(() => {
       try { socket.destroy(); } catch (_e2) {}
-    }
+    });
   });
 
   wss.on('connection', async (clientWs, req, parsedUrl) => {
-    const qObj = Object.fromEntries(parsedUrl.searchParams.entries());
-    const pseudoReq = { query: qObj, headers: req.headers || {}, body: {} };
+    const verifiedWs = req.samyakKanhaVerifiedWsV12151 || null;
+    if (!verifiedWs || !verifiedWs.ok) {
+      try { clientWs.close(4401, 'Unauthorized'); } catch (_eNoAuth) {}
+      return;
+    }
+    const qObj = verifiedWs.query || {};
+    const pseudoReq = { query: qObj, headers: verifiedWs.headers || {}, body: {} };
     const samyakV700 = deps.samyakV700 || null;
     const flags = privacyKanhaV12115.resolvePrivacyViewerFlagsV12115(pseudoReq, samyakV700);
 
@@ -1076,6 +1097,8 @@ function attachKanhaLiveWebSocketV12121(httpServer, deps = {}) {
     try {
       const tabCtx = cleanStr((qObj && (qObj.tab || qObj.activeTab)) || '');
       if (tabCtx) sysPrompt = applyFullKanhaPrivacyFirewallV12121(`${sysPrompt}\n- Active Portal page right now: ${tabCtx.slice(0, 40)}`, flags);
+      // v12.1.51: the client already spoke "Radhe Radhe, <Name> Ji!" once this session
+      if (cleanStr(qObj && qObj.greeted) === '1') sysPrompt += '\n- The user has ALREADY been greeted this session: never say "Radhe Radhe" or greet again; answer directly.';
     } catch (_eTab) {}
     const apiKey = cleanStr(process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '');
     const projId = cleanStr(process.env.GOOGLE_CLOUD_PROJECT || process.env.GCLOUD_PROJECT || 'samyak-one-portal');

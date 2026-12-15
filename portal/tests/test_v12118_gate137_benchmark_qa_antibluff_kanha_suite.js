@@ -56,6 +56,10 @@ function reqJson(port, method, reqPath, body, headers = {}) {
 
   const app = express();
   app.use(express.json());
+  // v12.1.51 (Gate 169): Kanha routes require a verified session. In production the v12.1.33 cookie
+  // middleware sets req.samyakVerifiedEmail; this in-process app simulates exactly that via a test header
+  // (a ?email= query alone is no longer trusted).
+  app.use((req, _res, next) => { const v = req.headers['x-g137-verified-session']; if (v) req.samyakVerifiedEmail = String(v); next(); });
   const deps = {
     getPool: () => null,
     samyakV700,
@@ -212,7 +216,7 @@ function reqJson(port, method, reqPath, body, headers = {}) {
 
     const rKanhaToday = await reqJson(port, 'POST', '/api/v12115/kanha/ask?email=mmittal2000@gmail.com', {
       email: 'mmittal2000@gmail.com', question: 'Aaj kitna collection hua?'
-    });
+    }, { 'x-g137-verified-session': 'mmittal2000@gmail.com' });
     assert.strictEqual(rKanhaToday.status, 200);
     assert.strictEqual(rKanhaToday.json.language, 'hinglish');
     assert.strictEqual(rKanhaToday.json.intent, 'TODAY_COLLECTION');
@@ -220,7 +224,10 @@ function reqJson(port, method, reqPath, body, headers = {}) {
 
     const rKanhaVa = await reqJson(port, 'POST', '/api/v12115/kanha/ask?email=mmittal2000@gmail.com&viewAsRole=COUNSELOR', {
       email: 'mmittal2000@gmail.com', realEmail: 'mmittal2000@gmail.com', viewAsRole: 'COUNSELOR', question: 'Is mahine ka collection kitna bacha?'
-    });
+    }, { 'x-g137-verified-session': 'mmittal2000@gmail.com' });
+    // v12.1.51: the same call without a verified session is refused
+    const rKanhaAnon = await reqJson(port, 'POST', '/api/v12115/kanha/ask?email=mmittal2000@gmail.com', { question: 'Aaj kitna collection hua?' });
+    assert.strictEqual(rKanhaAnon.status, 401, 'Kanha must refuse an unverified ?email= identity');
     assert.strictEqual(rKanhaVa.status, 200);
     assert.ok(!/Brand-Owned|27 Hubs|160 Branches|Arpita/i.test(rKanhaVa.json.reply), 'Kanha View-As reply leaked privacy-restricted text');
     console.log('  [PASS] 137.6 Role "3 Numbers + 3 Actions" (Zero Privacy Leakage) & Kanha Live Hinglish Q&A Verified');

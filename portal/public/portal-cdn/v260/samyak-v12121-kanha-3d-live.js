@@ -570,6 +570,8 @@
     if (ctx.email) qs.set('email', ctx.email);
     if (ctx.realEmail) qs.set('realEmail', ctx.realEmail);
     if (ctx.viewAsRole) qs.set('viewAsRole', ctx.viewAsRole);
+    // v12.1.51: tell the server the Turn-1 "Radhe Radhe" was already spoken this session
+    try { if (window.sessionStorage && sessionStorage.getItem('smyk_kanha_greeted_v12151') === '1') qs.set('greeted', '1'); } catch (_eGr) {}
     var wsUrl = proto + '//' + host + '/ws/kanha-live?' + qs.toString();
 
     ensureLiveAudioCtx();

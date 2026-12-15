@@ -540,3 +540,23 @@
 | **Lead list quick actions** | `samyak-v12146-sales-cockpit.js` `headerHtml`, `data-qa-call` / `data-qa-wa` / `data-qa-open` | Lead row | Call via logged `/touch`; WA template panel; Open Lead 360° | RBAC of `/touch` unchanged |
 | **Partner Health bands** | `samyak_v12147_partner_hiring_engine.js` `healthScoreV12147`, `HEALTH_BANDS_V12150` | `/api/v12147/partners/health`, `/360x` | GREEN ≥ 75 · Yellow 55–74 · RED < 55; down ≥ 50 % / royalty ≥ ₹50k or > 30 d / ticket > 48 h never GREEN | None |
 | **Gate 168** | `portal/tests/test_v12150_gate168_pro_ui_pages_tasks_data_suite.js` | All of the above (72 checks; 8 read a headless report via `H168_REPORT`) | Build fails on regression | None |
+
+## 27. v12.1.51 Full 5-Step Ask Kanha Upgrade (Gate 169, staged on `release/v12.1.51`; no migration)
+
+| Rule / Lock | Exact Source (`file`, symbol) | Trigger Condition | HTTP / UI Code | Bypass / Override Policy |
+|---|---|---|---|---|
+| **Kanha needs a verified session** | `samyak_v12151_kanha_brain_engine.js` `requireVerifiedKanhaViewerV12151` | `/api/v12115/kanha/ask`, `/api/kanha/chat`, `/api/kanha/greeting`, `/api/v12115/companion/speak`, `/api/v12115/companion/stt` without `req.samyakVerifiedEmail` | `401 KANHA_AUTH_REQUIRED_V12151` | None |
+| **Kanha identity lock** | brain `lockKanhaIdentityOnRequestV12151`, `effectiveEmailForVerifiedV12151` | Any Kanha request / WS session | Real identity = session; `?email=` / `x-samyak-user` kept only if v700 View-As grants it, else forced to self | CMD View-As per v700 rules |
+| **Live socket upgrade auth** | `samyak_v12121_kanha_live_ws_engine.js` upgrade handler → `authenticateKanhaWsUpgradeV12151` | `/ws/kanha-live` upgrade | No valid cookie → `HTTP/1.1 401` + socket destroyed (query / header identity ignored; trusted-probe header off) | None |
+| **No canned blurbs** | `samyak_v12115_privacy_firewall_and_kanha_engine.js` `handleKanhaAsk`; brain `composeGroundedFallbackV12151` | LLM unreachable / generic KB question | Answer from matched course / SOP or "exact jawab abhi nahi mil paaya" | None |
+| **Structured actions** | brain `buildUiActionsV12151`; shell `runUiActionsV12151` | Every reply | `navigate` · `filter` (exact course entity) · `openForm` · `openRecord` · `spotlight` | None |
+| **Role greeting + chips** | brain `KANHA_ROLE_GROUPS_V12151`, `resolveKanhaRoleGroupV12151`, `buildKanhaGreetingV12151` | Drawer Turn 1 | `Radhe Radhe, <FirstName> Ji!` + 3 role chips; no raw role tag; Franchise without student prompts | None |
+| **Greeting once, trusted click only** | shell `speakGreetingOnceV12151` (`isTrusted`), `sessionStorage smyk_kanha_greeted_v12151`; live `greeted=1` | 🎤 Talk / 🔊 Voice click | Spoken once per session; never on load / open / follow-ups | None |
+| **Browser TTS banned** | shell boot (`SpeechSynthesis.prototype.speak` no-op) | Any bundle calling `speechSynthesis.speak` | Silent | None |
+| **Speech text normalizer** | brain `normalizeForKanhaSpeechV12151` | `/api/v12115/companion/speak` | snake_case / camelCase ids / URLs / emoji / markdown never spoken | None |
+| **0 ms stop** | shell `stopAllKanhaAudio` (`SamyakKanhaV2Live.stopAll`), Escape handler, `handleOutsideKanhaTargetV2` | ✕ / Escape / outside click | TTS, mic and live socket stopped at once | None |
+| **Gemini Live first** | shell `startLiveVoiceOrFallbackV12151` | 🎤 Talk | `/ws/kanha-live`; on failure / drop → Web Speech + server Cloud TTS | `window.__SMYK_KANHA_LIVE_WS_OFF_V12151 = true` forces fallback |
+| **Crossfade without black frames** | shell `playStageClipV2` (`readyState >= 3` + `play()` resolved); CSS `opacity 0.4s` | Clip change | Reveal only when the next clip can play | None |
+| **Launcher never blocks a click** | shell `updateLauncherDodgeV12151`; CSS `#s137KanhaStage.is-dodged` | Clickable element under the launcher | Opacity 0.14, `pointer-events: none` | None |
+| **Gate 169** | `portal/tests/test_v12151_gate169_ask_kanha_upgrade_suite.js` | All of the above (34 checks; 7 read a headless report via `H169_REPORT`) | Build fails on regression | None |
+
