@@ -541,7 +541,7 @@
 | **Partner Health bands** | `samyak_v12147_partner_hiring_engine.js` `healthScoreV12147`, `HEALTH_BANDS_V12150` | `/api/v12147/partners/health`, `/360x` | GREEN ≥ 75 · Yellow 55–74 · RED < 55; down ≥ 50 % / royalty ≥ ₹50k or > 30 d / ticket > 48 h never GREEN | None |
 | **Gate 168** | `portal/tests/test_v12150_gate168_pro_ui_pages_tasks_data_suite.js` | All of the above (72 checks; 8 read a headless report via `H168_REPORT`) | Build fails on regression | None |
 
-## 27. v12.1.51 Full 5-Step Ask Kanha Upgrade (Gate 169, live on `00709-kap` since 16-Dec-2026 ~03:12 IST; merged `f757eae`; no migration)
+## 27. v12.1.51 Full 5-Step Ask Kanha Upgrade (Gate 169, live on `00709-kap` 03:12–03:20 IST, now rollback tag v12151; merged `f757eae`; no migration)
 
 | Rule / Lock | Exact Source (`file`, symbol) | Trigger Condition | HTTP / UI Code | Bypass / Override Policy |
 |---|---|---|---|---|
@@ -560,7 +560,7 @@
 | **Launcher never blocks a click** | shell `updateLauncherDodgeV12151`; CSS `#s137KanhaStage.is-dodged` | Clickable element under the launcher | Opacity 0.14, `pointer-events: none` | None |
 | **Gate 169** | `portal/tests/test_v12151_gate169_ask_kanha_upgrade_suite.js` | All of the above (34 checks; 7 read a headless report via `H169_REPORT`) | Build fails on regression | None |
 
-## 28. v12.1.52 Zero-Behaviour-Change Performance, PG Indexing & Modularization (Gate 170, staged on `release/v12.1.52`) — 2-Week Feature Freeze Ready
+## 28. v12.1.52 Zero-Behaviour-Change Performance, PG Indexing & Modularization (Gate 170, live on `00711-pub` since 16-Dec-2026 ~03:20 IST; migration `v12152/001` applied; merged `30ccd58`) — 2-Week Feature Freeze Ready
 
 | Rule / Lock | Exact Source (`file`, symbol) | Trigger Condition | HTTP / UI Code | Bypass / Override Policy |
 |---|---|---|---|---|
