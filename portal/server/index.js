@@ -148,6 +148,7 @@ const samyakV12145Pulse = require('./samyak_v12145_pulse_hrms_engine'); // v12.1
 const samyakV12146Sales = require('./samyak_v12146_sales_cockpit_engine'); // v12.1.46 Unified Sales & Leads Cockpit — smart sort/views, who-talked-last, funnel, pre-call card (Gate 164)
 const samyakV12147FeeLock = require('./samyak_v12147_partner_fee_lock'); // v12.1.47 Partner No-Reduction anti-fraud lock (Gate 165)
 const samyakV12147Partner = require('./samyak_v12147_partner_hiring_engine'); // v12.1.47 Partner 360° / Self-View / Hiring Copilot / Retention Guard (Gate 165)
+const samyakV12148DeskIntel = require('./samyak_v12148_desk_intel_engine'); // v12.1.48 Student Pulse / 4-Desk Quality / Coach / Hub Expenses / Forms #4–#9 & Certificate Intake (Gate 166)
 const samyakV12137Platform = require('./samyak_v12137_platform_engine');
 const samyakV12138PostAuthLock = require('./samyak_v12138_post_auth_lock_middleware');
 const samyakV12138Bolna = require('./samyak_v12138_bolna_franchise_engine');
@@ -309,6 +310,13 @@ samyakV12145Pulse.mountV12145PulseRoutes(app, { getPool: () => pool, samyakV700,
 samyakV12146Sales.mountV12146SalesCockpitRoutes(app, { getPool: () => pool, samyakV700 });
 samyakV12147Partner.mountV12147PartnerHiringRoutes(app, { getPool: () => pool, samyakV700 });
 samyakV12147Partner.startV12147BackgroundWorkers({
+  getPool: () => pool,
+  isLeader: async () => {
+    try { return await require('./samyak_v12136_global_truth_lock_engine').isActiveRevisionWorkerLeaderV12136(pool); } catch (_e) { return false; }
+  }
+});
+samyakV12148DeskIntel.mountV12148DeskIntelRoutes(app, { getPool: () => pool, samyakV700 });
+samyakV12148DeskIntel.startV12148BackgroundWorkers({
   getPool: () => pool,
   isLeader: async () => {
     try { return await require('./samyak_v12136_global_truth_lock_engine').isActiveRevisionWorkerLeaderV12136(pool); } catch (_e) { return false; }
