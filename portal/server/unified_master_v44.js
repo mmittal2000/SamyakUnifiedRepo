@@ -1645,6 +1645,15 @@ async function runPeriodicSheetToPortalSyncV460(pool, callUpstreamGasRpc, forceA
     if (typeof callUpstreamGasRpc !== 'function') {
       return { ok: true, sqlCleaned, dynSqlPurged };
     }
+    // v12.1.43b: Sheet → PG reverse overwrite (names / branch / course / fee / paid, sheet-voided purges) is OFF
+    // unless SAMYAK_SHEET_TO_PG_REVERSE_SYNC=1. PostgreSQL is SSOT; Sheets are a 1-way mirror.
+    let integrityV12143bLocal = null;
+    try { integrityV12143bLocal = require('./samyak_v12143b_data_integrity_lock_engine'); } catch (_eI) { integrityV12143bLocal = null; }
+    if (!integrityV12143bLocal || !integrityV12143bLocal.isSheetToPgReverseSyncEnabledV12143b()) {
+      if (integrityV12143bLocal) integrityV12143bLocal.recordV12143b('legacyAdmissionSheetSyncSkipped');
+      lastSelfAuditReportV481 = { ranAtIst: getIstNowParts().stamp, sqlCleaned, dynSqlPurged, sheetToPgSkipped: 'SHEET_TO_PG_REVERSE_SYNC_OFF_V12143B', updatedRowsInPortal: 0 };
+      return { ok: true, ...lastSelfAuditReportV481 };
+    }
     if (forceAudit) {
       await callUpstreamWithTimeoutV44(
         callUpstreamGasRpc,
@@ -1778,7 +1787,21 @@ async function executeApprovedFinancialRowEverywhere(pool, callUpstreamGasRpc, r
         [eid, Number(upRes.updatedTotalFees || 0), Number(upRes.updatedTotalPaid || 0), cleanStr(row.new_branch)]
       ).catch(() => {});
     } else if (op === 'DELETE' && tType === 'FEES_NEW') {
-      await pool.query(`UPDATE admissions SET gross_booked_fee = 0, total_paid = 0 WHERE UPPER(TRIM(enrollment_id)) = $1`, [eid]).catch(() => {});
+      // v12.1.43b: CMD-approved NEW-fee deletion is the one sanctioned fee → 0 write; it runs with the
+      // transaction-scoped integrity override so the PG guard trigger does not keep the old fee.
+      const clV12143b = await pool.connect().catch(() => null);
+      if (clV12143b) {
+        try {
+          await clV12143b.query('BEGIN');
+          await clV12143b.query(`SELECT set_config('samyak.integrity_override', 'on', true)`);
+          await clV12143b.query(`UPDATE admissions SET gross_booked_fee = 0, total_paid = 0 WHERE UPPER(TRIM(enrollment_id)) = $1`, [eid]);
+          await clV12143b.query('COMMIT');
+        } catch (_eDel) {
+          await clV12143b.query('ROLLBACK').catch(() => {});
+        } finally {
+          clV12143b.release();
+        }
+      }
     }
     if (op === 'DELETE') {
       await pool.query(`DELETE FROM mumbai_submitted_forms_v44 WHERE UPPER(enrol_id) = $1 AND ($2 = '' OR receipt_no = $2)`, [eid, cleanStr(row.receipt_no)]).catch(() => {});

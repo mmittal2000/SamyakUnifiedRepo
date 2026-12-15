@@ -495,7 +495,19 @@ function healMdrClippedAmountV760(rawAmt) {
 
 function evaluateStrict5CertificateGatesV760(cert, studentObj) {
   const dueRs = studentObj ? Math.max(0, Number(studentObj.balanceDueRs || 0)) : 0;
-  const crsNorm = cleanLow(cert.course || (studentObj && studentObj.course) || '').replace(/[^a-z0-9]+/g, '');
+  // v12.1.43b (TKT-1059): placeholder courses ("Samyak", "Regular", "Imported", …) never drive the rule match or the
+  // printed title; with no real course the certificate is flagged COURSE_NAME_MISSING instead of defaulting.
+  let integrityV12143bGate = null;
+  try { integrityV12143bGate = require('./samyak_v12143b_data_integrity_lock_engine'); } catch (_eIg) { integrityV12143bGate = null; }
+  const realCourseV12143b = integrityV12143bGate
+    ? integrityV12143bGate.firstRealCourseV12143b(cert.officialCertCourse, cert.course, studentObj && studentObj.course)
+    : cleanStr(cert.course || (studentObj && studentObj.course) || '');
+  // v12.1.43b: total fee ≤ 0 is "⚠️ Fee Missing", never "₹0 Paid" (kill switch SAMYAK_V12143B_CERT_FEE_MISSING_GATE=0).
+  const feeMissingV12143b = Boolean(
+    process.env.SAMYAK_V12143B_CERT_FEE_MISSING_GATE !== '0' && studentObj &&
+    studentObj.totalFeeRs !== undefined && studentObj.totalFeeRs !== null && Number(studentObj.totalFeeRs) <= 0
+  );
+  const crsNorm = cleanLow(realCourseV12143b).replace(/[^a-z0-9]+/g, '');
   let matchedRule = COURSE_CERT_RULE_BY_NORM_V760.get(crsNorm) || null;
   if (!matchedRule && crsNorm.length >= 4) {
     for (const [k, r] of COURSE_CERT_RULE_BY_NORM_V760.entries()) {
@@ -504,7 +516,8 @@ function evaluateStrict5CertificateGatesV760(cert, studentObj) {
   }
   const minDays = matchedRule ? Math.max(7, Number(matchedRule.minDays || 25)) : 20;
   const maxDays = matchedRule ? Math.max(minDays, Number(matchedRule.maxDays || 365)) : 365;
-  const officialCertCourse = (matchedRule && cleanStr(matchedRule.officialCertCourse)) || cleanStr(cert.course || (studentObj && studentObj.course) || 'Basic Computers');
+  const officialCertCourse = (matchedRule && cleanStr(matchedRule.officialCertCourse)) || realCourseV12143b;
+  const courseMissingV12143b = !officialCertCourse;
 
   const todayIstYmd760 = new Date(Date.now() + 19800000).toISOString().slice(0, 10);
   const startStr = cleanStr(cert.startDate || (studentObj && studentObj.admissionDate) || '2026-09-01').slice(0, 10);
@@ -536,7 +549,7 @@ function evaluateStrict5CertificateGatesV760(cert, studentObj) {
     /branch\s*approved|branch\s*verified|admin\s*queue|ready\s*to\s*issue/i.test(cleanStr(cert.statusLabel || cert.whatToDo || cert.status || ''));
 
   // Gate 1: ₹0 Pending Fee + Course Over (endDate <= live IST today — zero hardcoded Dec-07 freeze!)
-  const gate1FeeAndOver = isIssued || (dueRs <= 0 && (endStr <= todayIstYmd760 || isBranchApprovedStage760));
+  const gate1FeeAndOver = isIssued || (!feeMissingV12143b && dueRs <= 0 && (endStr <= todayIstYmd760 || isBranchApprovedStage760));
   // Gate 2: Minimum Course Duration from Course_Master_Ref
   const gate2Duration = isIssued || (actualDays >= minDays) || (isBranchApprovedStage760 && dueRs <= 0);
   // Gate 3: Student Form #1 / CCF Submitted (never true on unqueued ZERO_DUE_ELIGIBLE rows!)
@@ -547,14 +560,17 @@ function evaluateStrict5CertificateGatesV760(cert, studentObj) {
   const gate5ValidTrainer = isIssued || (!isBrandOwned ? true : (isKnownCanonicalFac || (isBranchApprovedStage760 && dueRs <= 0)));
 
   const failedReasons = [];
-  if (!gate1FeeAndOver) failedReasons.push(dueRs > 0 ? `Pending Fee ₹${dueRs.toLocaleString('en-IN')}` : `Course End Date (${endStr}) in future`);
+  if (!gate1FeeAndOver) failedReasons.push(feeMissingV12143b ? '⚠️ Fee Missing — total fee is ₹0 in the ledger (fix via Data / Fee Correction)' : (dueRs > 0 ? `Pending Fee ₹${dueRs.toLocaleString('en-IN')}` : `Course End Date (${endStr}) in future`));
+  if (courseMissingV12143b && !isIssued) failedReasons.push('⚠️ Course name missing (placeholder) — fix the course before issuing');
   if (!gate2Duration) failedReasons.push(`Duration ${actualDays}d < Min ${minDays}d required for ${officialCertCourse}`);
   if (!gate3Form1) failedReasons.push('Student Form #1 / CCF not submitted yet');
   if (!gate4BranchVerify) failedReasons.push('Step-1 Branch Verification pending');
   if (!gate5ValidTrainer) failedReasons.push(`Valid onboarded trainer required for Brand-Owned center (currently: ${facRaw || 'UNASSIGNED'})`);
 
-  const all5Passed = gate1FeeAndOver && gate2Duration && gate3Form1 && gate4BranchVerify && gate5ValidTrainer;
+  const all5Passed = gate1FeeAndOver && gate2Duration && gate3Form1 && gate4BranchVerify && gate5ValidTrainer && (isIssued || !courseMissingV12143b);
   return {
+    feeMissing: feeMissingV12143b,
+    courseMissing: courseMissingV12143b,
     feeZeroAndOver: gate1FeeAndOver,
     durationValid: gate2Duration,
     studentForm1Filled: gate3Form1,

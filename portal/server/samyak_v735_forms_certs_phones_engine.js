@@ -3347,7 +3347,14 @@ function mountV735Routes(app, getPool, v700Api) {
     if (!cert) return res.status(404).send('Certificate not found');
     const gates5Render = v760Engine.evaluateStrict5CertificateGatesV760(cert, getReconciledStudentById(cert.enrolmentId));
     const isIntern = false; // CMD Ruling A2 (v9.5.0): Standard Certificate Only
-    const officialCourseTitle = gates5Render.officialCertCourse || cert.course;
+    // v12.1.43b (TKT-1059): canonical course (certificate → admissions → NEW_ADMISSION form → verified cert course);
+    // a placeholder ("Samyak" / "Regular") is never printed — 409 COURSE_NAME_MISSING instead.
+    const integrityV12143bRender = require('./samyak_v12143b_data_integrity_lock_engine');
+    const crsV12143bRender = await integrityV12143bRender.resolveCanonicalCertCourseV12143b(typeof getPool === 'function' ? getPool() : null, {
+      enrollmentId: cert.enrolmentId, certCourse: cert.course, officialCertCourse: gates5Render.officialCertCourse, rowJson: cert.rowJson || cert.row_json
+    }).catch(() => ({ course: integrityV12143bRender.firstRealCourseV12143b(gates5Render.officialCertCourse, cert.course) }));
+    if (!crsV12143bRender.course) return res.status(409).json(integrityV12143bRender.courseMissing409PayloadV12143b(cert.enrolmentId));
+    const officialCourseTitle = crsV12143bRender.course;
     const html = samyak24NovCertEngine.renderExact24NovCertificateHtmlV856(cert, {
       isInternshipArtwork: isIntern,
       officialCourseTitle
@@ -3370,7 +3377,13 @@ function mountV735Routes(app, getPool, v700Api) {
       if (!cert) return res.status(404).json({ ok: false, error: 'Certificate not found' });
       const gates5Render = v760Engine.evaluateStrict5CertificateGatesV760(cert, getReconciledStudentById(cert.enrolmentId));
       const isIntern = false; // CMD Ruling A2 (v9.5.0): Standard Certificate Only
-      const officialCourseTitle = gates5Render.officialCertCourse || cert.course;
+      // v12.1.43b (TKT-1059): canonical course; never print a placeholder course on the PDF.
+      const integrityV12143bPdf = require('./samyak_v12143b_data_integrity_lock_engine');
+      const crsV12143bPdf = await integrityV12143bPdf.resolveCanonicalCertCourseV12143b(typeof getPool === 'function' ? getPool() : null, {
+        enrollmentId: cert.enrolmentId, certCourse: cert.course, officialCertCourse: gates5Render.officialCertCourse, rowJson: cert.rowJson || cert.row_json
+      }).catch(() => ({ course: integrityV12143bPdf.firstRealCourseV12143b(gates5Render.officialCertCourse, cert.course) }));
+      if (!crsV12143bPdf.course) return res.status(409).json(integrityV12143bPdf.courseMissing409PayloadV12143b(cert.enrolmentId));
+      const officialCourseTitle = crsV12143bPdf.course;
       const pdfBuf = await samyak24NovCertEngine.renderExact24NovCertificatePdfBufferV856(cert, {
         isInternshipArtwork: isIntern,
         officialCourseTitle

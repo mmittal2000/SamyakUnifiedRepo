@@ -8,6 +8,26 @@
   if (window.__SMYK_V700_BOOTED__) return;
   window.__SMYK_V700_BOOTED__ = true;
 
+  // v12.1.43b UI honesty rule: never a green "✓ ₹0 Due" when total fee ≤ 0 or paid > total (server sets
+  // s.feeIntegrity from the canonical v_canonical_student_fee_ledger; client recomputes only as a fallback).
+  window.smykFeeFlagV12143b = function (s) {
+    if (!s) return '';
+    if (s.feeIntegrity) return s.feeIntegrity === 'OK' ? '' : String(s.feeIntegrity);
+    if (s.totalFeeRs === undefined || s.totalFeeRs === null) return '';
+    const t = Number(s.totalFeeRs) || 0;
+    const p = Number(s.paidFeeRs != null ? s.paidFeeRs : (s.feesPaidRs || 0)) || 0;
+    if (t <= 0) return 'FEE_MISSING';
+    if (p > t) return 'OVERPAID_AUDIT';
+    return '';
+  };
+  window.smykFeeBadgeV12143b = function (s) {
+    const f = window.smykFeeFlagV12143b(s);
+    if (!f) return '';
+    return f === 'FEE_MISSING'
+      ? '<span style="color:#dc2626;font-weight:900;" data-fee-integrity="FEE_MISSING" title="Total fee is ₹0 in the canonical ledger — fix via Data / Fee Correction">⚠️ Fee Missing</span>'
+      : '<span style="color:#b45309;font-weight:900;" data-fee-integrity="OVERPAID_AUDIT" title="Paid is more than the total fee — Accounts audit">⚠️ Overpaid / Audit</span>';
+  };
+
   // v12.1.43 P0-3: Accounts / Verification / Settlement tables — never show "Portal Entry"; real
   // "Student Name · Enrolment ID · Course" and DD-MMM-YYYY dates (mirrors server samyak_v12143_franchise_intake_guard.js).
   (function installAccountsLabelV12143() {
@@ -510,6 +530,18 @@
       }
       if (!r.ok) throw new Error('HTTP ' + r.status);
       const j = await r.json();
+      // v12.1.43b custodian RBAC: the server stripped custodian amounts for this viewer → hide every custodian panel.
+      try {
+        if (j && j.custodianRbacV12143b && document && document.body) {
+          document.body.setAttribute('data-custodian-rbac-v12143b', j.custodianRbacV12143b.hidePanels ? 'stripped' : 'own');
+          if (!document.getElementById('smyk-v12143b-cust-css')) {
+            const st = document.createElement('style');
+            st.id = 'smyk-v12143b-cust-css';
+            st.textContent = 'body[data-custodian-rbac-v12143b="stripped"] [data-custodian-card],body[data-custodian-rbac-v12143b="stripped"] [data-custodian-cash-in-hand],body[data-custodian-rbac-v12143b="stripped"] [data-custodian-panel]{display:none!important}';
+            document.head.appendChild(st);
+          }
+        }
+      } catch (_eCustV12143b) {}
       // Strictly guard against View-As / role switch race before writing to any cache
       const curScopeNow = navEngine ? navEngine.getScopeKey() : captureScope;
       if (curScopeNow === captureScope && !isNoStore) {
@@ -3521,7 +3553,7 @@ function renderMineActionBannerV733() {
                     <td><strong>${esc(s.branch)}</strong>${s.isXferClosedBranch ? `<div><span class="smyk835-xfer-pill">⇄ X-FER · Closed Branch</span></div>` : `<div>${starBadge(s.branchRating)}</div>`}</td>
                     <td><strong>${esc(s.course)}</strong><div style="font-size:11.5px;color:#64748b;">${esc(s.batchSlot)} · Trainer: ${esc(s.faculty)}</div><div style="margin-top:3px;font-size:10.8px;">${s.standardCourseDays ? `<span style="background:#f1f5f9;color:#475569;padding:1px 6px;border-radius:5px;font-weight:700;">${s.daysSinceJoining || 1}d / ${s.standardCourseDays}d</span>` : ''}${s.extraDaysAttended > 0 ? ` <span style="background:#fef3c7;color:#b45309;border:1px solid #fcd34d;padding:1px 7px;border-radius:5px;font-weight:900;" title="Attending +${s.extraDaysAttended} extra days beyond standard duration">+${s.extraDaysAttended} Extra Days</span>` : ''}</div></td>
                     <td><strong style="color:#059669;">${inr(s.paidFeeRs)}</strong> / ${inr(s.totalFeeRs)}</td>
-                    <td style="font-weight:900;color:${s.balanceDueRs > 0 ? '#d97706' : '#059669'};">${s.balanceDueRs > 0 ? `${inr(s.balanceDueRs)}${s.nextDueDate ? `<div style="font-size:10.4px;color:var(--text-secondary,#64748b);font-weight:700;margin-top:2px;">📅 Due: ${esc(s.nextDueDate)}</div>` : ''}` : '✓ ₹0 Due'}</td>
+                    <td style="font-weight:900;color:${s.balanceDueRs > 0 ? '#d97706' : '#059669'};">${s.balanceDueRs > 0 ? `${inr(s.balanceDueRs)}${s.nextDueDate ? `<div style="font-size:10.4px;color:var(--text-secondary,#64748b);font-weight:700;margin-top:2px;">📅 Due: ${esc(s.nextDueDate)}</div>` : ''}` : (window.smykFeeBadgeV12143b(s) || '✓ ₹0 Due')}</td>
                     <td>
                       ${unm ? `<strong style="color:#059669;">📞 ${esc(unm)}</strong>` : `<button class="btn700 btn700-soft" style="padding:4px 8px;font-size:11.5px;" onclick="window.unmaskStudentPhoneV700('${esc(s.enrolmentId)}')">${esc(s.mobileMasked)} 🔓 45s</button>`}
                       ${s.secondaryMobileMasked ? `<div style="font-size:10.5px;color:#64748b;margin-top:2px;">Alt: ${esc(s.secondaryMobileMasked)}</div>` : ''}
@@ -12215,8 +12247,8 @@ async function renderInfraStage(stage) {
                   ['ADMIN_QUEUE', 'READY_TO_ISSUE', 'READY_HQ_ISSUE', 'BRANCH_APPROVED', 'BRANCHAPPROVED'].includes(stgUp) ||
                   /branch\s*approved|branch\s*verified|admin\s*queue|ready\s*to\s*issue/i.test(String(c.statusLabel || c.whatToDo || c.status || ''))
                 );
-                const isFeeCleared = Boolean(isIssued || (Number(c.balanceDueRs || 0) <= 0 && (g5.feeZeroAndOver || isBranchVerified)));
-                const readyForOneClickIssue = Boolean(!isIssued && !isZeroDueUnqueued && Number(c.balanceDueRs || 0) <= 0 && isBranchVerified);
+                const isFeeCleared = Boolean(isIssued || (window.smykFeeFlagV12143b(c) !== 'FEE_MISSING' && !g5.feeMissing && Number(c.balanceDueRs || 0) <= 0 && (g5.feeZeroAndOver || isBranchVerified)));
+                const readyForOneClickIssue = Boolean(!isIssued && !isZeroDueUnqueued && window.smykFeeFlagV12143b(c) !== 'FEE_MISSING' && !g5.feeMissing && !g5.courseMissing && Number(c.balanceDueRs || 0) <= 0 && isBranchVerified);
 
                 // v12.1.14: Strictly plain-English stage label — ZERO raw backend enums in visible UI!
                 const plainStageLabel = isIssued
@@ -12266,7 +12298,7 @@ async function renderInfraStage(stage) {
                     <td>
                       ${Number(c.balanceDueRs || 0) > 0
                         ? `<span style="color:#dc2626;font-weight:900;">Due ${inr(c.balanceDueRs)}</span>`
-                        : `<span style="color:#059669;font-weight:900;">✓ ₹0 Paid &amp; Over</span>`}
+                        : (window.smykFeeBadgeV12143b(c) || (g5.feeMissing ? window.smykFeeBadgeV12143b({ feeIntegrity: 'FEE_MISSING' }) : `<span style="color:#059669;font-weight:900;">✓ ₹0 Paid &amp; Over</span>`))}
                       ${Number(c.totalFeeRs || 0) > 0 ? `<div style="font-size:10.5px;color:var(--text-secondary,#475569);margin-top:2px;font-variant-numeric:tabular-nums;" data-cert-canonical-fee="1">Paid ${inr(c.paidFeeRs || 0)} / ${inr(c.totalFeeRs || 0)}</div>` : ''}
                     </td>
                     <td>
@@ -18547,7 +18579,7 @@ async function renderInfraStage(stage) {
           </div>
           <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
             <div style="background:#ffffff;border:1px solid #cbd5e1;border-radius:10px;padding:6px 12px;font-size:12.5px;font-weight:800;">
-              Total: ${inr830(s.totalFeeRs)} · Paid: <span style="color:#059669;">${inr830(s.paidFeeRs)} (${s.paidPct}%)</span> · Due: <span style="color:${s.balanceDueRs > 0 ? '#d97706' : '#059669'};">${s.balanceDueRs > 0 ? inr830(s.balanceDueRs) : '✓ ₹0'}</span>
+              Total: ${inr830(s.totalFeeRs)} · Paid: <span style="color:#059669;">${inr830(s.paidFeeRs)} (${s.paidPct}%)</span> · Due: <span style="color:${s.balanceDueRs > 0 ? '#d97706' : '#059669'};">${s.balanceDueRs > 0 ? inr830(s.balanceDueRs) : (window.smykFeeBadgeV12143b(s) || '✓ ₹0')}</span>
             </div>
             <button type="button" class="btn700 btn700-blue" style="padding:6px 11px;font-size:12px;" onclick="window.openUnifiedStudentTimelineV833('${esc830(s.enrolmentId)}','smyk833S360TimelineBox')">🕒 Full Timeline</button>
             ${d.canAdminRevert ? `<button type="button" class="btn700 btn700-amber" style="padding:6px 11px;font-size:12px;" data-enrol-id="${esc830(s.enrolmentId)}" data-branch="${esc830(s.branch)}" onclick="window.openAdminRevertRecorrectModalV1057(this)">↩️ Admin Revert / Re-correct</button>` : ''}

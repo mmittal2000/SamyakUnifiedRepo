@@ -22,6 +22,7 @@
 const truthHelperV1212 = require('./samyak_v1212_brand_owned_truth_helper');
 const studentLedgerV12119 = require('./samyak_v12119_canonical_student_fee_ledger_engine');
 const dueDedupV12143 = require('./samyak_v12143_due_payment_dedup_guard'); // v12.1.43 one payment = one VERIFIED receipt
+const integrityV12143b = require('./samyak_v12143b_data_integrity_lock_engine'); // v12.1.43b PG→Sheets 1-way: no Sheet→PG overwrites
 
 const CANONICAL_TABLES_V1218 = Object.freeze({
   students: 'admissions',
@@ -335,6 +336,18 @@ async function queryCanonicalCertificatesV1218(pool, opts = {}) {
   };
 }
 
+// v12.1.43b: a Sheet-sourced row (GAS delta / legacy webhook) may only INSERT a brand-new PG row; an existing
+// PG row is never rewritten from a sheet (certificates may only move FORWARD in stage). Returns null when the
+// caller should continue with its normal insert path.
+const CERT_STAGE_RANK_V12143B = { BRANCH_QUEUE: 1, HOLD: 1, PENDING: 1, ADMIN_QUEUE: 2, ISSUED: 3 };
+function isSheetSourcedLockedV12143b(opts) {
+  return Boolean(opts && opts.fromSheet) && !integrityV12143b.isSheetToPgReverseSyncEnabledV12143b();
+}
+async function sheetGuardExistingRowV12143b(pool, table, keyCol, keyVal) {
+  const r = await pool.query(`SELECT 1 FROM ${table} WHERE UPPER(TRIM(${keyCol})) = UPPER(TRIM($1)) LIMIT 1`, [keyVal]).catch(() => ({ rows: [] }));
+  return Boolean(r.rows && r.rows.length);
+}
+
 /**
  * Upserts a certificate directly into canonical `mumbai_certificates_v34`
  * AND triggers immediate write-through to Google Sheets (with durable retry outbox).
@@ -362,6 +375,30 @@ async function upsertCanonicalCertificateV1218(pool, certData, opts = {}) {
   const submitMs = Number(certData.submitMs || Date.now());
   const whatToDo = cleanStr(certData.whatToDo) || (queueStage === 'ISSUED' ? 'PrintOK' : (queueStage === 'ADMIN_QUEUE' ? 'BranchApproved' : (queueStage === 'HOLD' ? 'Hold' : 'PendingBranchApproval')));
   const checkVal = cleanStr(certData.checkVal) || (queueStage === 'ADMIN_QUEUE' || queueStage === 'ISSUED' ? 'Verified' : '');
+  if (isSheetSourcedLockedV12143b(opts)) {
+    const ex = await pool.query(`SELECT queue_stage FROM mumbai_certificates_v34 WHERE cert_uid = $1 LIMIT 1`, [uid]).catch(() => ({ rows: [] }));
+    if (ex.rows && ex.rows.length) {
+      const oldStage = cleanStr(ex.rows[0].queue_stage).toUpperCase();
+      if ((CERT_STAGE_RANK_V12143B[queueStage] || 0) > (CERT_STAGE_RANK_V12143B[oldStage] || 0)) {
+        await pool.query(
+          `UPDATE mumbai_certificates_v34
+              SET queue_stage = $2,
+                  row_json = COALESCE(row_json, '{}'::jsonb) || jsonb_build_object('queueStage', $2::text, 'whatToDo', $3::text, 'checkVal', $4::text, 'stageFromSheetV12143b', NOW()::text),
+                  updated_at = NOW()
+            WHERE cert_uid = $1`,
+          [uid, queueStage, whatToDo, checkVal]
+        );
+        return { ok: true, certUid: uid, queueStage, stageAdvancedOnly: true, sheetSync: { status: 'SKIPPED_FROM_WEBHOOK' } };
+      }
+      integrityV12143b.recordV12143b('sheetOverwritesSkipped');
+      return { ok: true, certUid: uid, skipped: 'PG_ROW_LOCKED_V12143B', sheetSync: { status: 'SKIPPED_FROM_WEBHOOK' } };
+    }
+    if (!integrityV12143b.isSheetToPgNewRowsEnabledV12143b()) {
+      integrityV12143b.recordV12143b('sheetNewRowsSkipped');
+      return { ok: true, certUid: uid, skipped: 'SHEET_NEW_ROWS_DISABLED_V12143B', sheetSync: { status: 'SKIPPED_FROM_WEBHOOK' } };
+    }
+    integrityV12143b.recordV12143b('sheetNewRowsInserted');
+  }
 
   const rowJson = Object.assign({}, certData, {
     certUid: uid,
@@ -426,6 +463,17 @@ async function upsertCanonicalLeadV1218(pool, leadData, opts = {}) {
   const br = normalizeBranchSpellingV1218(leadData.branch || leadData.branch_canon || 'RJ - Jaipur - Corporate Office');
   const isBo = truthHelperV1212.isCanonicalBrandOwnedBranchV1212(br);
   const istNow = new Date(Date.now() + 19800000).toISOString().replace('T', ' ').slice(0, 19) + ' IST';
+  if (isSheetSourcedLockedV12143b(opts)) {
+    if (await sheetGuardExistingRowV12143b(pool, 'mumbai_leados_leads_v530', 'lead_id', leadId)) {
+      integrityV12143b.recordV12143b('sheetOverwritesSkipped');
+      return { ok: true, leadId, skipped: 'PG_ROW_LOCKED_V12143B', sheetSync: { status: 'SKIPPED_FROM_WEBHOOK' } };
+    }
+    if (!integrityV12143b.isSheetToPgNewRowsEnabledV12143b()) {
+      integrityV12143b.recordV12143b('sheetNewRowsSkipped');
+      return { ok: true, leadId, skipped: 'SHEET_NEW_ROWS_DISABLED_V12143B', sheetSync: { status: 'SKIPPED_FROM_WEBHOOK' } };
+    }
+    integrityV12143b.recordV12143b('sheetNewRowsInserted');
+  }
 
   await pool.query(
     `INSERT INTO mumbai_leados_leads_v530 (
@@ -481,6 +529,18 @@ async function upsertCanonicalFeeReceiptV1218(pool, feeData, opts = {}) {
   if (!pool || typeof pool.query !== 'function') return { ok: false, error: 'DB unavailable' };
   const receiptNo = cleanStr(feeData.receiptNo || feeData.formId || feeData.receipt_no);
   if (!receiptNo) return { ok: false, error: 'receiptNo required' };
+  const sheetLockedV12143b = isSheetSourcedLockedV12143b(opts);
+  if (sheetLockedV12143b) {
+    if (await sheetGuardExistingRowV12143b(pool, 'fee_receipts', 'receipt_no', receiptNo)) {
+      integrityV12143b.recordV12143b('sheetOverwritesSkipped');
+      return { ok: true, receiptNo, skipped: 'PG_ROW_LOCKED_V12143B', sheetSync: { status: 'SKIPPED_FROM_WEBHOOK' } };
+    }
+    if (!integrityV12143b.isSheetToPgNewRowsEnabledV12143b()) {
+      integrityV12143b.recordV12143b('sheetNewRowsSkipped');
+      return { ok: true, receiptNo, skipped: 'SHEET_NEW_ROWS_DISABLED_V12143B', sheetSync: { status: 'SKIPPED_FROM_WEBHOOK' } };
+    }
+    integrityV12143b.recordV12143b('sheetNewRowsInserted');
+  }
   // v12.1.42: hyphen-less / prefixed IDs resolve to the single matching canonical admission (no phantom stub students).
   const rawEidV12142 = cleanStr(feeData.enrollmentId || feeData.enrolmentId || feeData.enrollment_id);
   const eid = (rawEidV12142 ? (await studentLedgerV12119.resolveCanonicalEnrollmentIdV12142(pool, rawEidV12142)) || rawEidV12142.toUpperCase() : '') || `UNLINKED-${receiptNo}`;
@@ -519,7 +579,9 @@ async function upsertCanonicalFeeReceiptV1218(pool, feeData, opts = {}) {
     }
   }
   // Ensure enrollment_id exists in canonical admissions & atomically roll up total_paid (NEVER leave 0 on conflict!)
-  if (!skipStubAdmissionV12142) await pool.query(
+  // v12.1.43b: admissions are created only by Portal forms — a Sheet-sourced receipt never creates a stub
+  // ('Student' / 'Course' placeholder) admissions row; the receipt still lands in fee_receipts for Accounts audit.
+  if (!skipStubAdmissionV12142 && !sheetLockedV12143b) await pool.query(
     `INSERT INTO admissions (enrollment_id, branch_code, ownership_group, student_name, mobile_raw, course_name, gross_booked_fee, discount_amount, total_paid, admission_date, journey_stage, status, source_tab, created_at, updated_at)
      VALUES ($1,$2,$3,$4,$5,$6,$7,0,$7,$8::date,'ADMITTED','ACTIVE','PORTAL_CANONICAL_V1218',NOW(),NOW())
      ON CONFLICT (enrollment_id) DO UPDATE SET
@@ -667,6 +729,9 @@ async function runIncrementalCanonicalSheetSyncV1218(pool, reason = 'SCHEDULED_4
   if (process.env.DISABLE_BG_WORKERS === '1' || process.env.DISABLE_EXTERNAL_GAS_SYNC === '1') {
     return { ok: true, skipped: true, reason: 'BG_DISABLED' };
   }
+  if (!integrityV12143b.isSheetToPgReverseSyncEnabledV12143b() && !integrityV12143b.isSheetToPgNewRowsEnabledV12143b()) {
+    return { ok: true, skipped: true, reason: 'SHEET_TO_PG_DISABLED_V12143B' };
+  }
   SYNC_RUNTIME_STATE_V1218.inFlight = true;
   const ac = new AbortController();
   const timer = setTimeout(() => ac.abort(), 14000);
@@ -690,19 +755,19 @@ async function runIncrementalCanonicalSheetSyncV1218(pool, reason = 'SCHEDULED_4
 
     if (Array.isArray(delta.certificates)) {
       for (const c of delta.certificates) {
-        await upsertCanonicalCertificateV1218(pool, c, { skipWriteThrough: true });
+        await upsertCanonicalCertificateV1218(pool, c, { skipWriteThrough: true, fromSheet: true });
         certsApplied++;
       }
     }
     if (Array.isArray(delta.fees)) {
       for (const f of delta.fees) {
-        await upsertCanonicalFeeReceiptV1218(pool, f, { skipWriteThrough: true });
+        await upsertCanonicalFeeReceiptV1218(pool, f, { skipWriteThrough: true, fromSheet: true });
         feesApplied++;
       }
     }
     if (Array.isArray(delta.leads)) {
       for (const l of delta.leads) {
-        await upsertCanonicalLeadV1218(pool, l, { skipWriteThrough: true });
+        await upsertCanonicalLeadV1218(pool, l, { skipWriteThrough: true, fromSheet: true });
         leadsApplied++;
       }
     }
@@ -839,6 +904,11 @@ function mountV1218CanonicalSsotSyncRoutes(app, deps = {}) {
 
   // 2. Real-Time GAS onEdit / onFormSubmit Webhook -> Canonical Postgres (<1s)
   app.post('/api/v1218/sync/sheet-webhook', async (req, res) => {
+    // v12.1.43b: legacy GAS onEdit / onFormSubmit ingest is retired (PG is SSOT; Sheets are a 1-way mirror).
+    if (!integrityV12143b.isLegacyFormWebhookEnabledV12143b()) {
+      integrityV12143b.recordV12143b('legacyWebhook403');
+      return res.status(403).json(integrityV12143b.legacyFormRetiredPayloadV12143b('/api/v1218/sync/sheet-webhook'));
+    }
     const suppliedKey = cleanStr(req.headers['x-samyak-sync-key'] || (req.body && req.body.syncKey));
     const validKey = suppliedKey === SYNC_BRIDGE_KEY_V1218 || (process.env.MIGRATION_SECRET && suppliedKey === process.env.MIGRATION_SECRET);
     if (!validKey) {
@@ -854,13 +924,13 @@ function mountV1218CanonicalSsotSyncRoutes(app, deps = {}) {
       let applied = 0;
       for (const r of rows) {
         if (domain === 'CERTIFICATE' || domain === 'CERTIFICATES') {
-          await upsertCanonicalCertificateV1218(pool, r, { skipWriteThrough: true });
+          await upsertCanonicalCertificateV1218(pool, r, { skipWriteThrough: true, fromSheet: true });
           applied++;
         } else if (domain === 'FEE' || domain === 'FEES' || domain === 'FEE_RECEIPT') {
-          await upsertCanonicalFeeReceiptV1218(pool, r, { skipWriteThrough: true });
+          await upsertCanonicalFeeReceiptV1218(pool, r, { skipWriteThrough: true, fromSheet: true });
           applied++;
         } else if (domain === 'LEAD' || domain === 'LEADS') {
-          await upsertCanonicalLeadV1218(pool, r, { skipWriteThrough: true });
+          await upsertCanonicalLeadV1218(pool, r, { skipWriteThrough: true, fromSheet: true });
           applied++;
         }
       }
@@ -874,9 +944,14 @@ function mountV1218CanonicalSsotSyncRoutes(app, deps = {}) {
 
   // 3. CMD-Only On-Demand Immediate Incremental Sync Pass
   app.post('/api/v1218/sync/trigger', async (req, res) => {
-    const email = cleanLow((req.body && req.body.email) || req.query.email || req.headers['x-samyak-user']);
+    // v12.1.43b: verified cookie identity only (no body / query / header email), and only while the
+    // Sheet → PG path is explicitly re-enabled by env.
+    const email = cleanLow(req.samyakVerifiedEmail || '');
     if (email !== 'mmittal2000@gmail.com') {
       return res.status(403).json({ ok: false, error: 'CMD-only manual sync trigger' });
+    }
+    if (!integrityV12143b.isSheetToPgReverseSyncEnabledV12143b() && !integrityV12143b.isSheetToPgNewRowsEnabledV12143b()) {
+      return res.status(403).json(integrityV12143b.legacyFormRetiredPayloadV12143b('/api/v1218/sync/trigger'));
     }
     const pool = getPool();
     const out = await runIncrementalCanonicalSheetSyncV1218(pool, 'CMD_MANUAL_TRIGGER');

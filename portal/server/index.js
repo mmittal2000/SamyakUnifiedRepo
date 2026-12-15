@@ -140,6 +140,7 @@ const samyakV12136TruthLock = require('./samyak_v12136_global_truth_lock_engine'
 const samyakV12137ZeroHold = require('./samyak_v12137_zero_hold_form_lock_engine');
 const samyakV12142DupExpense = require('./samyak_v12142_duplicate_expense_guard_engine');
 const samyakV12143AdminPending = require('./samyak_v12143_admin_pending_onboarding_certs_engine'); // v12.1.43 Admin Pending · Onboarding Gates · Cert Intake · Salary Strip
+const samyakV12143bIntegrity = require('./samyak_v12143b_data_integrity_lock_engine'); // v12.1.43b Data Integrity Lock: PG→Sheets 1-way, custodian RBAC, canonical Table/360, write gates
 const samyakV12137Platform = require('./samyak_v12137_platform_engine');
 const samyakV12138PostAuthLock = require('./samyak_v12138_post_auth_lock_middleware');
 const samyakV12138Bolna = require('./samyak_v12138_bolna_franchise_engine');
@@ -282,6 +283,12 @@ app.use(samyakV12133P0.createPdfAutoSanitizeMiddlewareV12133());
 app.use(samyakV12137ZeroHold.createZeroHoldSubmitGuardMiddlewareV12137(() => pool));
 app.use(samyakV12142DupExpense.createDuplicateExpenseGuardMiddlewareV12142(() => pool)); // v12.1.42 TKT-2026-1033
 app.use(samyakV12143AdminPending.createSalaryStripMiddlewareV12143()); // v12.1.43 zero salary/CTC leak to Sub-Admin Monika & Partner L1 Priyanka
+// v12.1.43b (mount order = res.json wrap order: overlay runs first, then custodian strip, then salary strip)
+app.use(samyakV12143bIntegrity.createAdmissionWriteGateMiddlewareV12143b(() => pool));
+app.use(samyakV12143bIntegrity.createCustodianRbacMiddlewareV12143b({ samyakV700 }));
+app.use(samyakV12143bIntegrity.createParityInvariantsMiddlewareV12143b(() => pool));
+app.use(samyakV12143bIntegrity.createCanonicalOverlayMiddlewareV12143b(() => pool));
+samyakV12143bIntegrity.mountV12143bDataIntegrityLockRoutes(app, { getPool: () => pool, samyakV700 });
 samyakV12143AdminPending.mountV12143AdminPendingRoutes(app, { getPool: () => pool, getEnv: () => process.env, samyakV700 });
 samyakV12137ZeroHold.registerV12137ZeroHoldRoutes(app, { getPool: () => pool });
 samyakV12137Platform.mountV12137PlatformRoutes(app, { getPool: () => pool, samyakV700, samyakV693: razorpayAutoFeeV693 });
