@@ -355,7 +355,9 @@ pool.query = function wrappedFastPoolQueryV983(textOrCfg, values, cb) {
   }
   const sqlStr = typeof textOrCfg === 'string' ? textOrCfg : String((textOrCfg && textOrCfg.text) || '');
   const isRead = /^\s*(SELECT|WITH)\b/i.test(sqlStr);
-  const isHeavyParityRead = isRead && /v_canonical_student_fee_ledger|student_fee_parity|financial_ledger_immutable|mumbai_certificates_v34\s+c\s+JOIN|pct_paid_corruption_count/i.test(sqlStr);
+  // v12.1.41 P0-4: canonical revenue CTE (normalized_v751) + explicit `/* samyak:heavy-read */` marker (cross-view SSOT
+  // snapshot sections) get the 6.5s heavy cap instead of 2.2s, so boot-load latency no longer rejects them as PG_POOL_FAST_GUARD_V983_2200MS.
+  const isHeavyParityRead = isRead && /v_canonical_student_fee_ledger|student_fee_parity|financial_ledger_immutable|mumbai_certificates_v34\s+c\s+JOIN|pct_paid_corruption_count|normalized_v751|samyak:heavy-read/i.test(sqlStr);
   const capMs = isHeavyParityRead ? 6500 : (isRead ? 2200 : 5000);
   let tId = null;
   const qProm = Promise.resolve().then(() => _origPoolQueryV983(textOrCfg, values));

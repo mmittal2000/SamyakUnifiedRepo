@@ -20,6 +20,7 @@
  */
 
 const crypto = require('crypto');
+const revenueParityV12141 = require('./samyak_v12141_revenue_parity_engine');
 
 const CMD_EMAILS = new Set([
   'mmittal2000@gmail.com', 'm.mittal2000@gmail.com',
@@ -219,12 +220,25 @@ async function reconcileDec2026PaidFeeRollupV12131(pool, actorEmail = 'system_v1
       SELECT
         (SUBSTRING(h,1,8) || '-' || SUBSTRING(h,9,4) || '-4' || SUBSTRING(h,14,3) || '-8' || SUBSTRING(h,18,3) || '-' || SUBSTRING(h,21,12))::uuid,
         form_id, canon_eid, branch_code, COALESCE(NULLIF(branch_lbl, ''), branch_code), ownership_group,
-        r_type, p_mode, amt, COALESCE(p_json->>'utrNo', p_json->>'txnDetails', ''),
+        r_type,
+        -- v12.1.41 P0-1: map raw mode onto fee_receipts_payment_mode_check (NEFT/GPAY/RAZORPAY used to abort the whole INSERT)
+        CASE
+          WHEN p_mode IN ('CASH','ONLINE','UPI','CARD','BY_LOAN','CHEQUE') THEN p_mode
+          WHEN p_mode ~ 'CASH' THEN 'CASH'
+          WHEN p_mode ~ '(CHEQUE|CHQ)' THEN 'CHEQUE'
+          WHEN p_mode ~ '(CARD|SWIPE|POS)' THEN 'CARD'
+          WHEN p_mode ~ '(LOAN|EMI|BYLOAN|NBFC)' THEN 'BY_LOAN'
+          WHEN p_mode ~ '(NEFT|RTGS|IMPS|ICICI|HDFC|IDFC|SBI|BANK|A/C|TRANSFER|ONLINE|RAZORPAY|NET\\s*BANK)' THEN 'ONLINE'
+          ELSE 'UPI'
+        END,
+        amt, COALESCE(p_json->>'utrNo', p_json->>'txnDetails', ''),
         (COALESCE(p_json->>'paymentScreenshotDataUrl', p_json->>'proofUrl', '') <> ''),
-        collected_by, sub_date::date, sub_date, 'ACTIVE', 'PORTAL_V12119_CANONICAL',
-        student_name, (p_mode NOT LIKE '%CASH%'), p_json || '{"reconciledByV12131":true}'::jsonb, NOW()
+        collected_by, sub_date::date, sub_date,
+        -- v12.1.41 P0-1: 'ACTIVE' violated fee_receipts_audit_status_check (PENDING/VERIFIED/FLAGGED/REJECTED)
+        CASE WHEN p_mode LIKE '%CASH%' THEN 'PENDING' ELSE 'VERIFIED' END, 'PORTAL_V12119_CANONICAL',
+        student_name, (p_mode NOT LIKE '%CASH%'), p_json || '{"reconciledByV12131":true}'::jsonb || jsonb_build_object('rawPaymentMode', p_mode), NOW()
       FROM missing_rows
-      ON CONFLICT (receipt_id) DO NOTHING
+      ON CONFLICT DO NOTHING
       RETURNING enrollment_id, amount
     `).catch((e) => {
       report.receiptInsertErrors.push(e && e.message);
@@ -243,7 +257,8 @@ async function reconcileDec2026PaidFeeRollupV12131(pool, actorEmail = 'system_v1
           l.branch_name,
           l.canonical_total_fee,
           ROUND(GREATEST(0, COALESCE(a.total_paid, 0)))::BIGINT AS prev_paid,
-          l.receipts_sum_dedup AS new_paid
+          l.receipts_sum_dedup AS new_paid,
+          SUBSTRING(COALESCE(l.latest_receipt_date, ''), 1, 10) AS latest_receipt_ymd
         FROM v_canonical_student_fee_ledger l
         JOIN admissions a ON a.enrollment_id = l.enrollment_id
         WHERE l.receipts_sum_dedup > ROUND(GREATEST(0, COALESCE(a.total_paid, 0)))::BIGINT
@@ -252,7 +267,11 @@ async function reconcileDec2026PaidFeeRollupV12131(pool, actorEmail = 'system_v1
       did_upd AS (
         UPDATE admissions a
            SET total_paid = GREATEST(COALESCE(a.total_paid, 0), t.new_paid),
-               last_payment_date = COALESCE(a.last_payment_date, (NOW() AT TIME ZONE 'Asia/Kolkata')::date),
+               -- v12.1.41 P0-2: advance to the latest canonical receipt date (was frozen at first-ever value)
+               last_payment_date = GREATEST(
+                 COALESCE(a.last_payment_date, (NOW() AT TIME ZONE 'Asia/Kolkata')::date),
+                 CASE WHEN t.latest_receipt_ymd ~ '^\\d{4}-\\d{2}-\\d{2}$' THEN t.latest_receipt_ymd::date ELSE NULL END
+               ),
                updated_at = NOW()
           FROM targets t
          WHERE a.enrollment_id = t.enrollment_id
@@ -283,15 +302,19 @@ async function reconcileDec2026PaidFeeRollupV12131(pool, actorEmail = 'system_v1
            enrollment_id, norm_enrollment_id, action_type, source_surface,
            prev_total_fee, prev_fees_paid, prev_balance_due,
            new_total_fee, new_fees_paid, new_balance_due,
-           actor_email, notes, created_at
-         ) VALUES ($1,$2,'RECONCILE_PAID_ROLLUP_V12131','V12131_HOTFIX_ROLLUP',$3,$4,$5,$3,$6,$7,$8,$9,NOW())`,
+           delta_paid, actor_email, reason, created_at
+         ) VALUES ($1,$2,'RECONCILE_PAID_ROLLUP_V12131','V12131_HOTFIX_ROLLUP',$3,$4,$5,$3,$6,$7,$10,$8,$9,NOW())`,
         [
           r.enrollment_id, r.norm_enrollment_id,
           totalFee, prevPaid, Math.max(0, totalFee - prevPaid),
           newPaid, newBal, actorEmail,
-          `v12.1.31 P0 rollup repair: verified ₹${newPaid} > admissions.total_paid ₹${prevPaid}`
+          `v12.1.31 P0 rollup repair: verified ₹${newPaid} > admissions.total_paid ₹${prevPaid}`,
+          newPaid - prevPaid
         ]
-      ).catch(() => {});
+      ).catch((eAud) => {
+        // v12.1.41: was a nonexistent `notes` column → every rollup audit row silently failed since v12.1.31.
+        console.warn('[v12.1.41 ROLLUP_AUDIT_INSERT_FAILED]', r.enrollment_id, eAud && eAud.message);
+      });
 
       report.repairedStudentsCount++;
       report.repairedStudents.push({
@@ -980,11 +1003,78 @@ function mountSamyakV12131HotfixRoutes(app, deps = {}) {
       if (p) {
         await ensureTablesV12131(p);
         await repairKuchamanBranchOverridesV12131(p);
-        await reconcileDec2026PaidFeeRollupV12131(p, 'boot_v12131');
+        await runRevenueParityCycleV12141(p, 'boot_v12141');
         await drainSheetOutboxV12131(p);
       }
     } catch (_eBoot31) {}
   }, 3500);
+
+  // v12.1.41 P0-2: v751 → fee_receipts reconcile + missed write-through heal + paid rollup every 3 min,
+  // single-flight and locked to the active revision (ACTIVE_REVISION_SEQ) so no-traffic/old revisions never race.
+  const workerTimerV12141 = setInterval(async () => {
+    const p = getPool();
+    if (!p || MEM_V12131.cycleInflightV12141) return;
+    try {
+      const lock = require('./samyak_v12136_global_truth_lock_engine');
+      if (lock && typeof lock.isActiveRevisionWorkerLeaderV12136 === 'function' && !(await lock.isActiveRevisionWorkerLeaderV12136(p))) return;
+    } catch (_eLease) { /* lease module unavailable → behave as single-revision */ }
+    await runRevenueParityCycleV12141(p, 'worker_v12141').catch(() => {});
+  }, REVENUE_PARITY_WORKER_MS_V12141);
+  if (workerTimerV12141 && typeof workerTimerV12141.unref === 'function') workerTimerV12141.unref();
+
+  // v12.1.41 Gate 151 — ₹0 MTD Revenue Parity (aggregates only, no PII) + receipt-write health + last worker cycle.
+  app.get('/api/health/revenue-parity', async (req, res) => {
+    try {
+      const p = getPool();
+      const parity = await revenueParityV12141.computeMtdRevenueParityV12141(p, { month: req.query.month, upTo: req.query.upTo });
+      const last = MEM_V12131.lastCycleV12141 || null;
+      return res.status(parity.ok ? 200 : 503).json(Object.assign(parity, {
+        worker: {
+          intervalMs: REVENUE_PARITY_WORKER_MS_V12141,
+          lastCycle: last ? {
+            ranAtIst: last.ranAtIst, actor: last.actor, ms: last.ms,
+            gap: last.gap && { gapRows: last.gap.gapRows, inserted: last.gap.inserted, insertedRs: last.gap.insertedRs, failed: last.gap.failed, error: last.gap.error || '' },
+            heal: last.heal && { candidates: last.heal.candidates, healed: last.heal.healed, healedRs: last.heal.healedRs, skipped: (last.heal.skipped || []).length, error: last.heal.error || '' },
+            rollup: last.rollup && { insertedReceiptsCount: last.rollup.insertedReceiptsCount, repairedStudentsCount: last.rollup.repairedStudentsCount, receiptInsertErrors: (last.rollup.receiptInsertErrors || []).length }
+          } : null
+        }
+      }));
+    } catch (err) {
+      return res.status(500).json({ ok: false, gate: 'GATE_151_MTD_REVENUE_PARITY', error: err && err.message });
+    }
+  });
+}
+
+const REVENUE_PARITY_WORKER_MS_V12141 = 3 * 60 * 1000;
+const ROLLUP_MIN_INTERVAL_MS_V12141 = 30 * 60 * 1000;
+
+/**
+ * v12.1.41 one revenue-parity cycle: (1) v751 → fee_receipts gap reconcile by form ID,
+ * (2) heal Portal write-throughs that never committed, (3) v12.1.31 paid rollup + cert parity.
+ * `client` (optional) = an open transactional client → everything joins the caller's transaction.
+ */
+async function runRevenueParityCycleV12141(pool, actor = 'worker_v12141', opts = {}) {
+  const t0 = Date.now();
+  const target = opts.client || pool;
+  MEM_V12131.cycleInflightV12141 = true;
+  try {
+    const gap = await revenueParityV12141.reconcileV751GapToFeeReceiptsV12141(pool, { client: opts.client, dryRun: opts.dryRun });
+    const heal = await revenueParityV12141.healMissedPortalWriteThroughV12141(pool, { client: opts.client, dryRun: opts.dryRun, minAgeMin: opts.minAgeMin });
+    // Paid rollup + cert row parity (can touch ~1.4K certificate rows) only at boot, when this cycle
+    // changed money, or every 30 min — never a blind 3-min rewrite loop.
+    const rollupDue = Boolean(opts.client) || /^boot/.test(actor) || gap.inserted > 0 || heal.healed > 0 ||
+      (Date.now() - Number(MEM_V12131.lastRollupAtV12141 || 0)) >= ROLLUP_MIN_INTERVAL_MS_V12141;
+    const rollup = rollupDue ? await reconcileDec2026PaidFeeRollupV12131(target, actor) : { skipped: true, reason: 'no money change; next periodic rollup within 30 min' };
+    if (rollupDue && !opts.client) MEM_V12131.lastRollupAtV12141 = Date.now();
+    const cycle = { ranAtIst: nowIstStr(), actor, ms: Date.now() - t0, gap, heal, rollup };
+    if (!opts.client) MEM_V12131.lastCycleV12141 = cycle;
+    if (!opts.client && (gap.inserted > 0 || heal.healed > 0)) {
+      console.log('[v12.1.41 REVENUE_PARITY_CYCLE]', JSON.stringify({ actor, gapInserted: gap.inserted, gapInsertedRs: gap.insertedRs, gapFailed: gap.failed, healed: heal.healed, healedRs: heal.healedRs, ms: cycle.ms }));
+    }
+    return cycle;
+  } finally {
+    MEM_V12131.cycleInflightV12141 = false;
+  }
 }
 
 async function drainSheetOutboxV12131(pool) {
@@ -1103,6 +1193,8 @@ async function drainSheetOutboxV12131(pool) {
 module.exports = {
   mountSamyakV12131HotfixRoutes,
   reconcileDec2026PaidFeeRollupV12131,
+  runRevenueParityCycleV12141,
+  REVENUE_PARITY_WORKER_MS_V12141,
   repairKuchamanBranchOverridesV12131,
   canonicalizeBranchTokenV12131,
   EXACT_HR_ONB_DUPLICATE_MSG,

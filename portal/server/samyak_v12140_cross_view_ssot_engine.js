@@ -105,12 +105,15 @@ async function ensureV12140Schema(pool) {
   }
 }
 
+// v12.1.41 P0-4: trailing marker opts every cross-view section into the 6.5s heavy-read cap of the
+// index.js v9.8.3 fast guard (was 2.2s → boot-load PG_POOL_FAST_GUARD_V983_2200MS blanks).
+const HEAVY_READ_MARKER_V12141 = '\n/* samyak:heavy-read */';
 async function q1(pool, sql, params = []) {
-  const r = await pool.query(sql, params);
+  const r = await pool.query(sql + HEAVY_READ_MARKER_V12141, params);
   return (r.rows && r.rows[0]) || {};
 }
 async function qAll(pool, sql, params = []) {
-  const r = await pool.query(sql, params);
+  const r = await pool.query(sql + HEAVY_READ_MARKER_V12141, params);
   return r.rows || [];
 }
 
@@ -342,7 +345,26 @@ async function getCrossViewSsotV12140(pool, deps = {}, opts = {}) {
   if (fresh && !opts.force) return MEM_V12140.snapshot;
   if (!MEM_V12140.inflight) {
     MEM_V12140.inflight = computeCrossViewSsotV12140(pool, deps)
-      .then(s => { MEM_V12140.snapshot = s; MEM_V12140.at = Date.now(); return s; })
+      .then(s => {
+        // v12.1.41 P0-4 stale-while-revalidate: a failed section keeps its last good value (flagged stale)
+        // and the snapshot is retried in ~3s instead of caching a blank section for the full 20s TTL.
+        const prev = MEM_V12140.snapshot;
+        let anyErr = false;
+        if (s) {
+          for (const k of ['approvals', 'cashDues', 'centers', 'students', 'franchiseLeads', 'studentLeads']) {
+            if (s[k] && s[k].error) {
+              anyErr = true;
+              MEM_V12140.lastError = `${k}: ${s[k].error}`;
+              if (prev && prev[k] && !prev[k].error) {
+                s[k] = Object.assign({}, prev[k], { stale: true, staleError: s[k].error, staleSinceIst: prev[k].staleSinceIst || prev.computedAtIst });
+              }
+            }
+          }
+        }
+        MEM_V12140.snapshot = s;
+        MEM_V12140.at = anyErr ? Date.now() - SNAPSHOT_TTL_MS + 3000 : Date.now();
+        return s;
+      })
       .catch(e => { MEM_V12140.lastError = e.message; return MEM_V12140.snapshot; })
       .finally(() => { MEM_V12140.inflight = null; });
   }

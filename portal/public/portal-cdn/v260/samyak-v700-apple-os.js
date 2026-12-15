@@ -2705,6 +2705,7 @@ function renderMineActionBannerV733() {
           </div>
           <div style="font-size:24px;font-weight:900;margin:8px 0 4px;">${bo.admCount} Adm · ${bo.dueCount} Dues</div>
           <div style="font-size:12.5px;color:#475569;font-weight:600;">${inr(bo.collectedRs)} (${esc(bm.periodLabel || 'This Month')})</div>
+          ${Number(bo.outside27HubsRs || 0) > 0 ? `<div style="font-size:11px;color:#64748b;font-weight:600;margin-top:2px;" title="Counted separately — not part of the 27-hub total above">+ ${inr(bo.outside27HubsRs)} · ${esc(bo.outside27HubsLabel || 'Brand-Owned outside 27 hubs')}</div>` : ''}
         </div>
 
         <div class="bento700-card" style="border-top-color:#059669;" onclick="window.setAdminBranchScopeV733('PARTNER')">

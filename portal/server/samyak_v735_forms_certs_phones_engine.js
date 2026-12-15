@@ -872,6 +872,16 @@ function generateDeterministicQrSvgV735(text) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${dim} ${dim}" width="108" height="108" style="background:#fff;border:1px solid #cbd5e1;border-radius:8px;padding:3px;">${cells.join('')}</svg>`;
 }
 
+// v12.1.41 P0-1: never-silent Portal write-through failure logging (form ID + error only; heal worker retries).
+function logWriteThroughFailureV12141(actionType, formId, errText) {
+  console.error('[v12.1.41 PORTAL_WRITE_THROUGH_FAILED]', JSON.stringify({
+    actionType,
+    formId: String(formId || ''),
+    error: String(errText || 'unknown').slice(0, 300),
+    retry: 'auto: v12.1.41 heal worker (no payment_audit_log row for formId) every 3 min'
+  }));
+}
+
 function mountV735Routes(app, getPool, v700Api) {
   const {
     classifyViewerAccessV700,
@@ -1571,7 +1581,10 @@ function mountV735Routes(app, getPool, v700Api) {
           sourceSurface: 'V735_FORMS_SUBMIT',
           actorEmail: viewer.email || 'portal',
           reason: 'New Admission Form Submission'
-        }).catch(() => {});
+        }).then(
+          (wt) => { if (!wt || !wt.ok) logWriteThroughFailureV12141('NEW_ADMISSION', formId, wt && wt.error); },
+          (eWt) => logWriteThroughFailureV12141('NEW_ADMISSION', formId, eWt && eWt.message)
+        );
       }
       settled = !/cash/i.test(mode);
       settlementStatus = settled ? 'VERIFIED_DIGITAL_RECEIPT' : 'UNSETTLED_CASH_IN_HAND';
@@ -1608,7 +1621,10 @@ function mountV735Routes(app, getPool, v700Api) {
           sourceSurface: 'V735_FORMS_SUBMIT',
           actorEmail: viewer.email || 'portal',
           reason: 'Due Fee Receipt Submission'
-        }).catch(() => {});
+        }).then(
+          (wt) => { if (!wt || !wt.ok) logWriteThroughFailureV12141('DUE_FEE', formId, wt && wt.error); },
+          (eWt) => logWriteThroughFailureV12141('DUE_FEE', formId, eWt && eWt.message)
+        );
       }
       settled = !/cash/i.test(mode) && Boolean(cleanStr(payload.utrOrReceiptNo));
       settlementStatus = settled ? 'SETTLED_LEDGER_UPDATED' : 'UNSETTLED_CASH_IN_HAND';

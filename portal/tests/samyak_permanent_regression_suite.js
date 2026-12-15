@@ -111,7 +111,10 @@ function runStaticSuite() {
     'portal/public/portal-cdn/v260/samyak-shell-v2.js',
     'portal/public/portal-cdn/v260/samyak-v12137-platform.js',
     'portal/tests/samyak_permanent_regression_suite.js',
-    'portal/server/samyak_v12140_cross_view_ssot_engine.js'
+    'portal/server/samyak_v12140_cross_view_ssot_engine.js',
+    'portal/server/samyak_v12141_revenue_parity_engine.js',
+    'portal/server/samyak_v12131_hotfix_rollup_kuchaman_targets_engine.js',
+    'portal/server/samyak_v735_forms_certs_phones_engine.js'
   ];
   const syntaxFailures = [];
   for (const rel of keySyntaxTargets) {
@@ -309,6 +312,31 @@ function runStaticSuite() {
       missingRoutes,
       missingDbObjects
     };
+  }
+
+  // v12.1.41 Gate 151 (static): fee_receipts writers must use CHECK-valid enums, never a swallowed
+  // receipt failure inside the student write-through transaction, and the 2.2s guard must spare cross-view.
+  {
+    const rd = (rel) => readTextSafe(path.join(SERVER_DIR, rel));
+    const w19 = rd('samyak_v12119_canonical_student_fee_ledger_engine.js');
+    const w31 = rd('samyak_v12131_hotfix_rollup_kuchaman_targets_engine.js');
+    const w35 = rd('samyak_v735_forms_certs_phones_engine.js');
+    const w40 = rd('samyak_v12140_cross_view_ssot_engine.js');
+    const idx = rd('index.js');
+    const rcptBlock = (w19.split('INSERT INTO fee_receipts')[1] || '').slice(0, 2600);
+    const checks = {
+      v12119NoActive: !/'ACTIVE','PORTAL_V12119_CANONICAL'/.test(w19),
+      v12119Savepoint: /SAVEPOINT v12141_receipt/.test(w19) && /ROLLBACK TO SAVEPOINT v12141_receipt/.test(w19),
+      v12119NoSilentReceiptCatch: rcptBlock.length > 0 && !/\]\s*\)\.catch\(\(\) => \{\}\);/.test(rcptBlock),
+      v12131NoActive: !/'ACTIVE', 'PORTAL_V12119_CANONICAL'/.test(w31),
+      v12131Worker: /REVENUE_PARITY_WORKER_MS_V12141/.test(w31) && /isActiveRevisionWorkerLeaderV12136/.test(w31) && /\/api\/health\/revenue-parity/.test(w31),
+      v735NoSilentWriteThrough: !/reason: '(New Admission Form Submission|Due Fee Receipt Submission)'\s*\}\)\.catch\(\(\) => \{\}\)/.test(w35),
+      fastGuardHeavyMarker: /samyak:heavy-read/.test(idx) && /samyak:heavy-read/.test(w40),
+      crossViewKeepLastGood: /staleError/.test(w40)
+    };
+    const bad = Object.keys(checks).filter(k => !checks[k]);
+    rec('STATIC', 'v12.1.41 Gate 151 static: fee_receipts writers CHECK-valid + SAVEPOINT + never-silent + 3-min worker + heavy-read guard + keep-last-good',
+      bad.length === 0, bad.length ? `failed=${bad.join(',')}` : `all ${Object.keys(checks).length} invariants hold`);
   }
 
   const regPath = path.join(DOCS_DIR, 'VALIDATIONS_AND_RULES_REGISTRY.md');
@@ -582,6 +610,16 @@ async function runLiveSuite() {
   rec('LIVE', 'v12.1.40 Cross-View SSOT parity (Approvals = My-Today; Network Cash = Custodian Cash; Partners = Masters = Home; Students & Leads exact PG pills)',
     crossOk,
     `approvals=${xa.cmdApprovalsPending}/myToday=${mtAppr.count} cash=${xc.display}/myToday=${mtCash.displayValue}/pulse=${rpCash.value} partners=${xce.partnersTotal}(${xce.pills && xce.pills.ACTIVE}/${xce.pills && xce.pills.HOLD}/${xce.pills && xce.pills.CLOSED}) hub=${phSc.All} masters=${masters.j && masters.j.count} live=${xce.liveCenters} students=${xs.activeCohort}/${stuAct.j && stuAct.j.totalMatched}/${xs.allRecords} leads=${xl.merittoTotal}/${leadsAll.j && leadsAll.j.countsByQueue && leadsAll.j.countsByQueue.ALL} adm26=${xl.admissions2026 && xl.admissions2026.count} fran=${xf.merittoLiveTotal}/${franPg.j && franPg.j.bucketCounts && franPg.j.bucketCounts.ALL_9429} linked=${xf.uniqueMerittoIdsLinked}`
+  );
+
+  // 9c. v12.1.41 Gate 151 — ₹0 MTD Revenue Parity + zero failed fee_receipts inserts on this instance
+  const g151 = await req('/api/health/revenue-parity', { cookie: cmd, browser: true });
+  const G = g151.j || {};
+  const gMiss = G.missing || {};
+  const gHealth = G.receiptWriteHealth || {};
+  rec('LIVE', 'v12.1.41 Gate 151 ₹0 MTD Revenue Parity (v751 ⊆ fee_receipts after Tier-1/2/3 dedup) + failed receipt inserts = 0',
+    g151.status === 200 && G.ok === true && G.pass === true && G.missingTotalRs === 0 && Number(gHealth.failed || 0) === 0,
+    `status=${g151.status} missing=₹${G.missingTotalRs} (BO27 ₹${gMiss.BO27} · FR ₹${gMiss.FRANCHISE} · BO-outside-27 ₹${gMiss.BO_OUTSIDE_27}) cards BO27=₹${G.cardsMtdRs && G.cardsMtdRs.BO27} FR=₹${G.cardsMtdRs && G.cardsMtdRs.FRANCHISE} gapForms=${G.gapFormsUnconsolidated} receiptFailed=${gHealth.failed} lastCycle=${G.worker && G.worker.lastCycle ? G.worker.lastCycle.ranAtIst : 'none'}`
   );
 
   // 10. Public routes (/ccf, /verify-certificate/2604-21674, unauth /api/v990/jobs/catalog) & Child TTS endpoint

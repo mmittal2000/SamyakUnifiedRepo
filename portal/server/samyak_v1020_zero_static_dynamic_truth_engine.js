@@ -1226,6 +1226,12 @@ function harmonizePayloadV1020(p, req, body, snap, deps = {}) {
       bo.earningCentersCount = earningCentersCount;
       bo.incentivePoolRs = isSubAdmin ? null : sumBoInc;
       bo.corporateOfficeRs = corporateOfficeRs;
+      // v12.1.41 P0-2: Brand-Owned revenue outside the 27 active hubs (HQ Corporate Office + historical/closed BO)
+      // was counted in neither card — surfaced on its own labelled line, never merged into the 27-hub header.
+      bo.outside27HubsRs = Number(activeWin.corpRs || 0);
+      bo.outside27HubsAdmCount = Number(activeWin.corpAdm || 0);
+      bo.outside27HubsDueCount = Number(activeWin.corpDue || 0);
+      bo.outside27HubsLabel = 'Brand-Owned outside 27 hubs (HQ / historical BO)';
       bo.liveSource = 'LIVE_POSTGRES_CANONICAL_V1212';
     }
 

@@ -24,6 +24,7 @@
  */
 
 const crypto = require('crypto');
+const revenueParityV12141 = require('./samyak_v12141_revenue_parity_engine');
 
 function cleanStr(v) { return String(v == null ? '' : v).trim(); }
 function cleanLow(v) { return cleanStr(v).toLowerCase(); }
@@ -569,17 +570,22 @@ async function reconcileAndWriteThroughStudentFeeV12119(pool, opts = {}) {
     if (opts.recordReceipt && receiptRef && Math.round(safeNum(opts.recordReceipt.amountRs)) > 0) {
       const rr = opts.recordReceipt;
       const rType = actionType === 'NEW_ADMISSION' ? 'NEW' : 'DUE';
-      const rMode = cleanStr(rr.paymentMode || rr.mode || 'CASH').toUpperCase();
+      // v12.1.41 P0-1: CHECK-valid enums (payment_mode ∈ CASH/ONLINE/UPI/CARD/BY_LOAN/CHEQUE,
+      // audit_status ∈ PENDING/VERIFIED/FLAGGED/REJECTED — 'ACTIVE' rolled back every write-through since d025c99).
+      const rMode = revenueParityV12141.normPaymentModeEnumV12141(rr.paymentMode || rr.mode || 'CASH');
+      const rRawMode = cleanStr(rr.paymentMode || rr.mode || '');
       const rAmt = Math.round(safeNum(rr.amountRs));
       const rHash = crypto.createHash('sha1').update(`${receiptRef}:${normId}:${rAmt}`).digest('hex');
       const rId = `${rHash.slice(0, 8)}-${rHash.slice(8, 12)}-4${rHash.slice(13, 16)}-8${rHash.slice(17, 20)}-${rHash.slice(20, 32)}`;
+      // SAVEPOINT: a receipt failure can never roll back total_paid / balance / audit / outbox below.
+      if (useClient) await client.query('SAVEPOINT v12141_receipt');
       await client.query(
         `INSERT INTO fee_receipts
            (receipt_id, receipt_no, enrollment_id, branch_code, ownership_group, receipt_type,
             payment_mode, amount, utr_number, has_screenshot, collected_by, receipt_date,
             audit_status, entry_source, branch_label, student_name, settled, payload_json, submitted_date_ist, created_at)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::date,'ACTIVE','PORTAL_V12119_CANONICAL',$13,$14,$15,$16::jsonb,$17,NOW())
-         ON CONFLICT (receipt_id) DO NOTHING`,
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::date,$18,'PORTAL_V12119_CANONICAL',$13,$14,$15,$16::jsonb,$17,NOW())
+         ON CONFLICT DO NOTHING`,
         [
           rId,
           receiptRef,
@@ -601,12 +607,23 @@ async function reconcileAndWriteThroughStudentFeeV12119(pool, opts = {}) {
             submittedDate: nowIstYmd,
             sourceSurface,
             paymentMode: rMode,
+            rawPaymentMode: rRawMode,
             enrolmentId: canonicalEid,
             amountRs: rAmt
           }),
-          nowIstYmd
+          nowIstYmd,
+          revenueParityV12141.auditStatusForV12141(Boolean(rr.settled))
         ]
-      ).catch(() => {});
+      ).then(async (insRes) => {
+        if (useClient) await client.query('RELEASE SAVEPOINT v12141_receipt');
+        revenueParityV12141.recordReceiptOutcomeV12141(insRes && insRes.rowCount > 0 ? 'inserted' : 'conflict');
+      }, async (eRcpt) => {
+        // Isolate the failure: student ledger/audit/outbox still commit; v12.1.41 reconcile worker retries from v751.
+        if (useClient) await client.query('ROLLBACK TO SAVEPOINT v12141_receipt');
+        revenueParityV12141.recordReceiptOutcomeV12141('failed', {
+          surface: `V12119:${sourceSurface}`, receiptNo: receiptRef, error: eRcpt && eRcpt.message
+        });
+      });
     }
 
     // Read authoritative updated values back from `admissions` (generated net_payable_fee & balance_due!)

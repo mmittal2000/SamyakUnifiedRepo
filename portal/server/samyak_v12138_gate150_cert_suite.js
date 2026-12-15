@@ -720,6 +720,14 @@ async function runChromeAudit(cmdCookie, hrCookie, nonHrCookie) {
     `unauth=${unauthPost.status} spoof=${spoofPost.status} dfr=${dfrPost.status}`
   );
 
+  // 2b. v12.1.41 Gate 151 — ₹0 MTD Revenue Parity + zero failed fee_receipts inserts (cutover blocker)
+  const g151 = await req('/api/health/revenue-parity', { cookie: cmd });
+  const g151j = g151.j || {};
+  rec('v12.1.41 Gate 151: ₹0 MTD Revenue Parity (missingTotalRs === 0) & failed fee_receipts inserts === 0',
+    g151.status === 200 && g151j.pass === true && g151j.missingTotalRs === 0 && Number((g151j.receiptWriteHealth || {}).failed || 0) === 0,
+    `status=${g151.status} missing=₹${g151j.missingTotalRs} BO27=₹${g151j.cardsMtdRs && g151j.cardsMtdRs.BO27} FR=₹${g151j.cardsMtdRs && g151j.cardsMtdRs.FRANCHISE} BOoutside27=₹${g151j.cardsMtdRs && g151j.cardsMtdRs.BO_OUTSIDE_27} receiptFailed=${(g151j.receiptWriteHealth || {}).failed}`
+  );
+
   // 3. Track 4.1 Brand-Owned Recurring Expenses RBAC + Mark-Paid
   const reCmd = await req('/api/v12128/accounts/recurring-expenses?month=2026-12', { cookie: cmd });
   const reAcc = await req('/api/v12128/accounts/recurring-expenses?month=2026-12', { cookie: accounts });
