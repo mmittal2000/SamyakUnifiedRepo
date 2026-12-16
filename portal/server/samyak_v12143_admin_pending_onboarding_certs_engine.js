@@ -125,6 +125,8 @@ function resolveViewerV12143(req, deps) {
     isCmd,
     isSubAdmin,
     isMonika: email === MONIKA_EMAIL_V12143,
+    // v12.1.57 Sub-Admin parity: Meghna acts on the same onboarding gates / certificate intake as Monika.
+    isSubAdminParity: Boolean(email === MONIKA_EMAIL_V12143 || (isSubAdmin && process.env.SAMYAK_V12157_SUBADMIN_FINAL !== '0')),
     isPriyanka: email === PRIYANKA_EMAIL_V12143,
     isRakesh: email === RAKESH_EMAIL_V12143,
     canSeeSalary: Boolean(isCmd || email === RAKESH_EMAIL_V12143)
@@ -222,11 +224,11 @@ function allowedGatesV12143(viewer, cls) {
   if (!viewer) return [];
   const out = [];
   if (cls === 'BRAND_OWNED') {
-    if (viewer.isCmd || viewer.isMonika) out.push('GATE1');
+    if (viewer.isCmd || viewer.isMonika || viewer.isSubAdminParity) out.push('GATE1');
     if (viewer.isCmd || viewer.isRakesh) out.push('GATE2');
     if (viewer.isCmd) out.push('OVERRIDE');
   } else {
-    if (viewer.isCmd || viewer.isMonika) out.push('OVERRIDE', 'L1');
+    if (viewer.isCmd || viewer.isMonika || viewer.isSubAdminParity) out.push('OVERRIDE', 'L1');
     if (viewer.isPriyanka && cls === 'PARTNER') out.push('L1');
   }
   return Array.from(new Set(out));
@@ -525,7 +527,7 @@ async function buildAdminPendingV12143(pool, viewer, deps) {
   if (viewer.isCmd || viewer.isMonika || viewer.isSubAdmin) groups.approvals = await loadApprovalsPendingV12143(pool);
   const onb = await loadOnboardingScopedV12143(pool, viewer, deps);
   groups.onboarding = onb.items
-    .filter(x => x.actionableGates.includes(x.nextGate) || (x.nextGate !== 'DONE' && x.nextGate !== 'REJECTED' && (viewer.isCmd || viewer.isMonika)))
+    .filter(x => x.actionableGates.includes(x.nextGate) || (x.nextGate !== 'DONE' && x.nextGate !== 'REJECTED' && (viewer.isCmd || viewer.isMonika || viewer.isSubAdminParity)))
     .map(x => ({ group: 'ONBOARDING', kind: x.nextGate, id: x.onboardingId, title: `${x.fullName} · ${x.role} · ${x.homeBranch}`, branchClass: x.branchClass,
       badge: x.nextGate === 'GATE1' ? 'Gate 1 · Portal Access' : x.nextGate === 'GATE2' ? 'Gate 2 · HR / Salary / Timing' : 'L1 · Partner Review',
       createdAt: x.submittedAt, jump: { tab: 'TASKS', subTab: 'ADMIN_PENDING', focus: x.onboardingId } }));
@@ -578,7 +580,7 @@ function mountV12143AdminPendingRoutes(app, deps = {}) {
   app.post('/api/v12143/onboarding/act', guard(async (req, res, viewer, pool) => {
     const r = await actOnOnboardingV12143(pool, viewer, req.body || {}, deps);
     return res.status(r.status).json(r.body);
-  }, v => v.isCmd || v.isMonika || v.isPriyanka || v.isRakesh));
+  }, v => v.isCmd || v.isMonika || v.isSubAdminParity || v.isPriyanka || v.isRakesh));
 
   app.get('/api/v12143/certs/intake-queue', guard(async (req, res, viewer, pool) => {
     const items = await loadCertQueueV12143(pool, viewer, deps);
@@ -596,18 +598,18 @@ function mountV12143AdminPendingRoutes(app, deps = {}) {
     if (!row) return res.status(404).json({ ok: false, error: 'Application not found.' });
     const cls = cleanStr(row.branch_class) || 'PARTNER';
     const isOwner = cleanLow(row.owner_email) === viewer.email;
-    if (!(viewer.isCmd || viewer.isMonika || (isOwner && canViewerSeeClassV12143(viewer, cls)))) {
+    if (!(viewer.isCmd || viewer.isMonika || viewer.isSubAdminParity || (isOwner && canViewerSeeClassV12143(viewer, cls)))) {
       return res.status(403).json({ ok: false, code: 'CERT_INTAKE_403_V12143', error: 'Not your queue.' });
     }
     const next = decision === 'VALIDATE' ? 'HO_VALIDATED_READY_TO_ISSUE' : decision === 'REJECT' ? 'REJECTED' : 'HELD_VALIDATION';
     await pool.query(`UPDATE samyak_cert_intake_v12143 SET status = $2, decided_by = $3, decided_note = $4, decided_at = NOW(), updated_at = NOW() WHERE app_id = $1`,
       [appId, next, viewer.email, cleanStr(b.note).slice(0, 500)]);
     return res.json({ ok: true, appId, status: next });
-  }, v => v.isCmd || v.isMonika || v.isPriyanka));
+  }, v => v.isCmd || v.isMonika || v.isSubAdminParity || v.isPriyanka));
 
   app.get('/api/v12143/admin-pending', guard(async (req, res, viewer, pool) => {
     const r = await buildAdminPendingV12143(pool, viewer, deps);
-    return res.json({ ok: true, viewer: { email: viewer.email, isCmd: viewer.isCmd, isMonika: viewer.isMonika, isPriyanka: viewer.isPriyanka, isRakesh: viewer.isRakesh }, ...r });
+    return res.json({ ok: true, viewer: { email: viewer.email, isCmd: viewer.isCmd, isMonika: viewer.isMonika, isSubAdmin: Boolean(viewer.isSubAdminParity), isPriyanka: viewer.isPriyanka, isRakesh: viewer.isRakesh }, ...r });
   }, canSeeAdminPendingV12143));
 
   // Public website bridge (origin key; no cookie). Path sits under the existing v1219/public exemption.

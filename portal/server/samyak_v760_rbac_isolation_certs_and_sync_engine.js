@@ -989,6 +989,15 @@ async function repair46kAndMdrFeesInPgOnBootV760(pool) {
   return;
 }
 
+/** v12.1.57: may this Sub-Admin give the final approval on a money correction? */
+function subAdminMoneyFinalV12157(viewer, c) {
+  if (!viewer || !viewer.isSubAdmin || viewer.isEffectiveCmd || process.env.SAMYAK_V12157_SUBADMIN_FINAL === '0') return false;
+  if (!c) return false;
+  if (c.partnerFeeLockV12147 || /GIRISH|ROYALTY/i.test(String(c.approvalGate || '') + ' ' + String(c.riskTier || ''))) return false;
+  if (/\b(salary|ctc|payroll|increment|hike)\b/i.test(String(c.fieldLabel || '') + ' ' + String(c.category || ''))) return false;
+  return true;
+}
+
 function mountV760Routes(app, getPool, deps = {}) {
   const { v700Api, v735Api } = deps;
 
@@ -1150,12 +1159,13 @@ function mountV760Routes(app, getPool, deps = {}) {
     }
 
     const canViewProof = canViewProofLightboxV760(viewer);
+    const subFinalV12157 = (c) => subAdminMoneyFinalV12157(viewer, c);
     const items = list.slice(0, 150).map(c => Object.assign({}, c, {
       proofUrl: canViewProof ? c.proofUrl : '',
       canOpenProofLightbox: canViewProof && Boolean(c.proofUrl),
       canApproveDataNow: Boolean(!c.isMoneyMutation && (viewer.isEffectiveCmd || viewer.isSubAdmin || viewer.isAudit)),
       canVerifyAccountsMoney: Boolean(c.isMoneyMutation && (viewer.isAccounts || viewer.isEffectiveCmd)),
-      canApproveCmdMoneyNow: Boolean(c.isMoneyMutation && viewer.isEffectiveCmd),
+      canApproveCmdMoneyNow: Boolean(c.isMoneyMutation && (viewer.isEffectiveCmd || subFinalV12157(c))),
       canRevertDecision: Boolean(viewer.isEffectiveCmd || viewer.isCmd || viewer.isSubAdmin)
     }));
 
@@ -1267,7 +1277,12 @@ function mountV760Routes(app, getPool, deps = {}) {
       hit.reviewedBy = `${viewer.displayName} (Accounts Verified)`;
       hit.reviewRemarks = cleanStr(body.remarks || 'Verified by Accounts; escalated for CMD final approval.');
     } else if (action === 'APPROVE_APPLY') {
-      if (hit.isMoneyMutation && !viewer.isEffectiveCmd) {
+      // v12.1.57 Sub-Admin parity (CMD, TKT-2026-1068): Monika / Meghna are final approvers for money corrections too,
+      // except Partner fee reductions (Girish → CMD) and salary fields (CMD-only), and never on their own request.
+      if (hit.isMoneyMutation && !viewer.isEffectiveCmd && subAdminMoneyFinalV12157(viewer, hit) && cleanLow(hit.requesterEmail) === cleanLow(viewer.email)) {
+        return res.status(403).json({ ok: false, error: 'Maker-Checker: you raised this correction — another approver must decide it.' });
+      }
+      if (hit.isMoneyMutation && !viewer.isEffectiveCmd && !subAdminMoneyFinalV12157(viewer, hit)) {
         return res.status(403).json({ ok: false, error: 'Maker-Checker Lock: Money / Fee / Discount mutations require final CMD sign-off (Accounts may click "Verify for CMD").' });
       }
       if (!hit.isMoneyMutation && !(viewer.isEffectiveCmd || viewer.isSubAdmin || viewer.isAudit)) {

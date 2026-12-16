@@ -104,6 +104,63 @@ if (process.env.UI_HARNESS_FIXTURES_V12156 === '1') {
   app.get('/api/v73/leads/:id/timeline', (req, res) => res.json({ ok: true, events: [{ ts: '2026-12-14 10:00', type: 'CALL', actor: 'Counselor A', summary: 'Interested in Tally' }] }));
 }
 
+// Gate 176 fixtures (v12.1.57) — the REAL v12.1.57 approvals routes + Salary/CTC/Payroll lock, on an in-memory pool
+// (no PG). On with UI_HARNESS_FIXTURES_V12157=1, and with the Gate 175 flag so its Approvals list exercises the live path.
+if (process.env.UI_HARNESS_FIXTURES_V12157 === '1' || process.env.UI_HARNESS_FIXTURES_V12156 === '1') {
+  const v157 = require(path.join(PORTAL, 'server', 'samyak_v12157_approvals_parity_engine'));
+  const DAY = 86400000; const now = Date.now();
+  const P = (o) => Object.assign({ hasProofAttached: true, proofUrl: 'https://drive.google.com/file/d/harness/view' }, o);
+  const SEED = () => [
+    { issue_id: 'ISS-H-T1C', created_at: new Date(now - 10 * DAY), department: 'EXAMS_DESK', status: 'PENDING_DEPT_APPROVAL', branch: 'RJ - Jaipur - Pratap Nagar', enrolment_id: 'E-PAID', form_id: 'CRT-1', form_type: 'CERTIFICATE', amount_rs: 0, raised_by_email: 'branch.pn@example.test', payload_json: P({ title: 'Certificate print — fully paid', constraintCode: 'CERT_5GATE_HQ_PRINTOK', studentName: 'Harness Student A', raisedBy: 'Branch PN' }) },
+    { issue_id: 'ISS-H-T1F', created_at: new Date(now - 60000), department: 'AUDIT', status: 'PENDING_DEPT_APPROVAL', branch: 'RJ - Jaipur - Vaishali Nagar', enrolment_id: 'E-FIX', form_id: 'ADM-2', form_type: 'ADMISSION', amount_rs: 0, raised_by_email: 'branch.vn@example.test', payload_json: P({ title: 'Batch timing typo fix', constraintCode: 'PROFILE_BATCH_NON_FEE_FIX', studentName: 'Harness Student B', raisedBy: 'Branch VN' }) },
+    { issue_id: 'ISS-H-T1P', created_at: new Date(now - 9 * DAY), department: 'EXAMS_DESK', status: 'PENDING_DEPT_APPROVAL', branch: 'MH - Ahmednagar - Savedi', enrolment_id: 'E-PAID2', form_id: 'CRT-3', form_type: 'CERTIFICATE', amount_rs: 0, raised_by_email: 'partner.savedi@example.test', payload_json: P({ title: 'Partner certificate print — fully paid', constraintCode: 'CERT_5GATE_HQ_PRINTOK', studentName: 'Harness Student P', raisedBy: 'Partner Savedi' }) },
+    { issue_id: 'ISS-H-T2A', created_at: new Date(now - 2 * DAY), department: 'ACCOUNTS', status: 'PENDING_DEPT_APPROVAL', branch: 'RJ - Jaipur - Pratap Nagar', enrolment_id: 'E-SCH1', form_id: 'ADM-4', form_type: 'ADMISSION', amount_rs: 1200, raised_by_email: 'branch.kota@example.test', payload_json: P({ title: 'Scholarship 18% — merit', constraintCode: 'SCHOLARSHIP_OVER_15_PCT', detail: 'Booked at ₹9,840 vs Listed ₹12,000', studentName: 'Harness Student C', raisedBy: 'Branch Kota' }) },
+    { issue_id: 'ISS-H-T2B', created_at: new Date(now - 2 * DAY), department: 'ACCOUNTS', status: 'PENDING_DEPT_APPROVAL', branch: 'RJ - Jaipur - Sanganer', enrolment_id: 'E-SCH2', form_id: 'ADM-5', form_type: 'ADMISSION', amount_rs: 1800, raised_by_email: 'branch.sg@example.test', payload_json: P({ title: 'Scholarship 20% — sibling', constraintCode: 'SCHOLARSHIP_OVER_15_PCT', detail: 'Booked at ₹7,200 vs Listed ₹9,000', studentName: 'Harness Student D', raisedBy: 'Branch Sanganer' }) },
+    { issue_id: 'ISS-H-T3U', created_at: new Date(now - 3 * DAY), department: 'ACCOUNTS', status: 'PENDING_DEPT_APPROVAL', branch: 'RJ - Kota - Station', enrolment_id: 'E-UTR', form_id: 'RCP-6', form_type: 'DUE_RECEIPT', amount_rs: 15000, raised_by_email: 'branch.kota@example.test', payload_json: P({ title: 'Shared UTR across two admissions', constraintCode: 'SPLIT_SIBLING_SHARED_UTR', studentName: 'Harness Student E', raisedBy: 'Branch Kota' }) },
+    { issue_id: 'ISS-H-SAL', created_at: new Date(now - 1 * DAY), department: 'HR', status: 'PENDING_DEPT_APPROVAL', branch: 'RJ - Jaipur - Pratap Nagar', enrolment_id: '', form_id: 'HR-7', form_type: 'SALARY_CHANGE', amount_rs: 4000, raised_by_email: 'branch.pn@example.test', payload_json: P({ title: 'Salary increment request — counselor', constraintCode: 'SALARY_CHANGE', raisedBy: 'Branch PN' }) }
+  ];
+  const AUTO_SEED = () => [
+    { issue_id: 'ISS-H-AUTO1', created_at: new Date(now - 4 * DAY), department: 'EXAMS_DESK', status: 'AUTO_APPROVED_V12144', branch: 'RJ - Jaipur - Pratap Nagar', enrolment_id: 'E-AUTO1', form_id: 'CRT-8', form_type: 'CERTIFICATE', amount_rs: 0, raised_by_email: 'branch.pn@example.test', payload_json: P({ title: 'Certificate print (auto)', constraintCode: 'CERT_5GATE_HQ_PRINTOK', v12144AutoApprovedAt: new Date(now - 3 * DAY).toISOString() }) },
+    { issue_id: 'ISS-H-AUTO2', created_at: new Date(now - 4 * DAY), department: 'EXAMS_DESK', status: 'AUTO_APPROVED_V12144', branch: 'RJ - Jaipur - Vaishali Nagar', enrolment_id: 'E-ISSUED', form_id: 'CRT-9', form_type: 'CERTIFICATE', amount_rs: 0, raised_by_email: 'branch.vn@example.test', payload_json: P({ title: 'Certificate print (auto, already issued)', constraintCode: 'CERT_5GATE_HQ_PRINTOK', v12144AutoApprovedAt: new Date(now - 3 * DAY).toISOString() }) }
+  ];
+  const DB = { rows: [], writes: [] };
+  const reset = () => { DB.rows = SEED().concat(AUTO_SEED()); DB.writes = []; };
+  reset();
+  const byId = (id) => DB.rows.find((r) => r.issue_id === id) || null;
+  const q = async (sql, params = []) => {
+    const t = String(sql).replace(/\s+/g, ' ').trim();
+    if (/^(BEGIN|COMMIT|ROLLBACK|SAVEPOINT|RELEASE|CREATE )/i.test(t)) return { rows: [], rowCount: 0 };
+    if (/information_schema|to_regclass|pg_tables/i.test(t)) return { rows: [{ exists: true, ok: true, t: 'samyak_v12144_auto_approval_actions' }], rowCount: 1 };
+    if (/FROM mumbai_dept_issues_v770 WHERE status = 'PENDING_DEPT_APPROVAL'/.test(t)) return { rows: DB.rows.filter((r) => r.status === 'PENDING_DEPT_APPROVAL') };
+    if (/v_canonical_student_fee_ledger/.test(t)) return { rows: (params[0] || []).map((k) => ({ k, due: /PAID/.test(k) ? 0 : 2500 })) };
+    if (/FROM samyak_v12144_auto_approval_actions a/.test(t)) {
+      return { rows: AUTO_SEED().map((a, i) => { const cur = byId(a.issue_id) || a; return { action_id: 'AAA-H-' + i, source_id: a.issue_id, tier: 1, owner_queue: 'PRIYANKA', amount_rs: 0, working_hours_waited: 6.2, created_at: new Date(now - 3 * DAY), reason: 'Tier 1 · fully-paid standard certificate · 6 working hours untouched', before_json: { status: 'PENDING_DEPT_APPROVAL' }, after_json: { status: 'AUTO_APPROVED_V12144' }, current_status: cur.status, branch: cur.branch, enrolment_id: cur.enrolment_id, form_type: cur.form_type, payload_json: cur.payload_json }; }) };
+    }
+    if (/FROM mumbai_dept_issues_v770 WHERE issue_id = \$1 FOR UPDATE/.test(t)) { const r = byId(params[0]); return { rows: r ? [JSON.parse(JSON.stringify(r))] : [] }; }
+    if (/FROM mumbai_dept_issues_v770 WHERE issue_id = ANY\(\$1\) FOR UPDATE/.test(t)) return { rows: DB.rows.filter((r) => (params[0] || []).includes(r.issue_id)).map((r) => JSON.parse(JSON.stringify(r))) };
+    if (/FROM mumbai_certificates_v34/.test(t)) return { rows: params[0] === 'E-ISSUED' ? [{ cert_uid: 'SMYK-CERT-H9', queue_stage: 'ISSUED_QR_EMAILED' }] : [] };
+    if (/FROM fee_receipts/.test(t)) return { rows: [] };
+    let m;
+    if ((m = /^UPDATE mumbai_dept_issues_v770 SET status = (\$2|'([A-Z0-9_]+)')/.exec(t))) {
+      const r = byId(params[0]); const status = m[1] === '$2' ? params[1] : m[2]; const patch = JSON.parse(params[m[1] === '$2' ? 2 : 1] || '{}');
+      if (r) { r.status = status; r.payload_json = Object.assign({}, r.payload_json, patch); }
+      DB.writes.push({ op: 'UPDATE', id: params[0], status }); return { rows: [], rowCount: r ? 1 : 0 };
+    }
+    if (/^UPDATE mumbai_dept_issues_v770 SET payload_json/.test(t)) { const r = byId(params[0]); if (r) r.payload_json = Object.assign({}, r.payload_json, JSON.parse(params[1] || '{}')); DB.writes.push({ op: 'PATCH', id: params[0] }); return { rows: [], rowCount: 1 }; }
+    if (/^INSERT INTO/i.test(t)) { DB.writes.push({ op: 'INSERT', table: (/INSERT INTO (\w+)/i.exec(t) || [])[1] }); return { rows: [{ approver_key: 'X' }], rowCount: 1 }; }
+    return { rows: [], rowCount: 0 };
+  };
+  const pool157 = { query: q, connect: async () => ({ query: q, release() {} }) };
+  const truth157 = { ok: true, upToYmd: '2026-12-16', brandOwned: { collectedRs: 2699494, hubs: [
+    { branch: 'RJ - Jaipur - Pratap Nagar', model: 'COCO', mtdCollectedRs: 348250, admCount: 36, dueCount: 27, monthlyBenchmarkRs: 535000 },
+    { branch: 'RJ - Jaipur - Vaishali Nagar', model: 'COCO', mtdCollectedRs: 245649, admCount: 12, dueCount: 15, monthlyBenchmarkRs: 500000 },
+    { branch: 'RJ - Kota - Station', model: 'COCO', mtdCollectedRs: 120000, admCount: 9, dueCount: 6, monthlyBenchmarkRs: 300000 }] } };
+  app.use(v157.createSalaryRouteLockMiddlewareV12157());
+  v157.mountV12157ApprovalsParityRoutes(app, { getPool: () => pool157, samyakV700: v700, queryTruthV12157: async () => truth157 });
+  app.get('/__harness/v12157/writes', (req, res) => res.json({ ok: true, writes: DB.writes, statuses: Object.fromEntries(DB.rows.map((r) => [r.issue_id, r.status])) }));
+  app.delete('/__harness/v12157/writes', (req, res) => { const n = DB.writes.length; reset(); res.json({ ok: true, rolledBack: n }); });
+}
+
 app.all(/^\/api\//, (req, res) => res.json({ ok: true, items: [], rows: [], data: [], total: 0 }));
 const createMumbaiV34Engine = require(path.join(PORTAL, 'server', 'mumbai_v34_hybrid_engine'));
 app.use(createMumbaiV34Engine({ pool: null }).router);

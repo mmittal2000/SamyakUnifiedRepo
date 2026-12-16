@@ -59,6 +59,7 @@ const CMD_AND_AUDIT_EMAILS_V1051 = new Set([
   'slsharma365@gmail.com',
   'mamtayadav.lords@gmail.com',
   'meghna.samyak@gmail.com',
+  'smilewithmahak@gmail.com', // v12.1.57 Meghna live login (Sub-Admin parity)
   'monikasain223@gmail.com'
 ]);
 

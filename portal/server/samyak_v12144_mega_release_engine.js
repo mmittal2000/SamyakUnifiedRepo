@@ -37,7 +37,9 @@ function nowIstLabel(ms) {
 // ---------------------------------------------------------------------------
 // Named people (emails already present elsewhere in the repo; CMD is never listed)
 // ---------------------------------------------------------------------------
-const MEGHNA_EMAILS_V12144 = ['meghna@samyakinfotech.com', 'meghna.samyak@gmail.com', 'meghnaagarwal0909@gmail.com'];
+// v12.1.57: Meghna's live login (seed_portal_access_and_staff_v445.json, v700 SUBADMIN_EMAILS_V700) was missing, so her
+// approval queue resolved to [] → 403 (TKT-2026-1069 / 1070).
+const MEGHNA_EMAILS_V12144 = ['smilewithmahak@gmail.com', 'meghna@samyakinfotech.com', 'meghna.samyak@gmail.com', 'meghnaagarwal0909@gmail.com'];
 
 function loadNamedEmailsV12144(deps) {
   if (deps && deps.namedEmails) return deps.namedEmails;
@@ -115,6 +117,21 @@ const DAY_MS = 86400000;
 const WORK_START_H = 10;
 const WORK_END_H = 19;
 const AUTO_APPROVE_WORKING_HOURS_V12144 = 6;
+// v12.1.57: configured IST holidays pause the SLA clock like Sundays (comma list of YYYY-MM-DD; names only in docs).
+function holidaySetV12144() {
+  const raw = cleanStr(process.env.SAMYAK_APPROVAL_HOLIDAYS_IST);
+  if (holidaySetV12144.raw !== raw) {
+    holidaySetV12144.raw = raw;
+    holidaySetV12144.set = new Set(raw.split(/[,\s]+/).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)));
+  }
+  return holidaySetV12144.set;
+}
+function holidayListV12144() { return Array.from(holidaySetV12144()).sort(); }
+function isPausedDayV12144(dayStartIst) {
+  if (new Date(dayStartIst).getUTCDay() === 0) return true;
+  const hs = holidaySetV12144();
+  return hs.size > 0 && hs.has(new Date(dayStartIst).toISOString().slice(0, 10));
+}
 
 /** Working milliseconds between two instants; the clock runs only Mon–Sat 10:00–19:00 IST. */
 function workingMsBetweenV12144(startMs, endMs) {
@@ -124,8 +141,7 @@ function workingMsBetweenV12144(startMs, endMs) {
   const endIst = endMs + IST_OFFSET_MS;
   const startIst = startMs + IST_OFFSET_MS;
   for (let guard = 0; dayStartIst < endIst && guard < 4000; guard++, dayStartIst += DAY_MS) {
-    const dow = new Date(dayStartIst).getUTCDay(); // shifted clock → IST weekday
-    if (dow === 0) continue; // Sunday paused
+    if (isPausedDayV12144(dayStartIst)) continue; // Sunday / configured holiday paused (shifted clock → IST day)
     const ws = dayStartIst + WORK_START_H * 3600000;
     const we = dayStartIst + WORK_END_H * 3600000;
     const a = Math.max(ws, startIst);
@@ -141,8 +157,7 @@ function addWorkingHoursV12144(startMs, hours) {
   let dayStartIst = Math.floor((startMs + IST_OFFSET_MS) / DAY_MS) * DAY_MS;
   const startIst = startMs + IST_OFFSET_MS;
   for (let guard = 0; guard < 4000; guard++, dayStartIst += DAY_MS) {
-    const dow = new Date(dayStartIst).getUTCDay();
-    if (dow === 0) continue;
+    if (isPausedDayV12144(dayStartIst)) continue;
     const ws = Math.max(dayStartIst + WORK_START_H * 3600000, startIst);
     const we = dayStartIst + WORK_END_H * 3600000;
     if (we <= ws) continue;
@@ -184,7 +199,7 @@ const DEPT_TO_QUEUE_V12144 = {
   SUB_ADMIN: 'MEGHNA', OPERATIONS: 'MONIKA', ONBOARDING: 'MONIKA', CMD: 'CMD'
 };
 
-function classifyApprovalTierV12144(item) {
+function classifyApprovalTierBaseV12144(item) {
   const amount = num(item && item.amountRs);
   const code = cleanStr(item && item.constraintCode).toUpperCase();
   const discountPct = num(item && item.discountPct);
@@ -212,6 +227,12 @@ function classifyApprovalTierV12144(item) {
   return out;
 }
 
+/** v12.1.57: the base rules above + the Gate 176 overlay (safe codes → Tier 1, proof / UTR / cash / ACL flags → Tier 3). */
+function classifyApprovalTierV12144(item) {
+  const base = classifyApprovalTierBaseV12144(item);
+  try { return require('./samyak_v12157_approvals_parity_engine').overlayTierV12157(item, base); } catch (_e) { return base; }
+}
+
 function queueKeyForDeptV12144(dept) {
   return DEPT_TO_QUEUE_V12144[cleanStr(dept).toUpperCase()] || 'CMD';
 }
@@ -220,6 +241,8 @@ function queueKeyForDeptV12144(dept) {
 function visibleQueuesV12144(viewer) {
   if (!viewer) return [];
   if (viewer.isCmd) return ['CMD', 'SHANKAR', 'RAKESH', 'MEGHNA', 'MONIKA', 'PRIYANKA'];
+  // v12.1.57 Sub-Admin parity: Monika and Meghna see every queue (salary items are filtered by the v12157 engine).
+  if (viewer.isSubAdmin && process.env.SAMYAK_V12157_SUBADMIN_FINAL !== '0') return ['CMD', 'SHANKAR', 'RAKESH', 'MEGHNA', 'MONIKA', 'PRIYANKA'];
   if (['SHANKAR', 'RAKESH', 'MEGHNA', 'MONIKA', 'PRIYANKA'].includes(viewer.named)) return [viewer.named];
   return [];
 }
@@ -308,7 +331,9 @@ async function runAutoApproverTickV12144(pool, opts = {}) {
   const mode = opts.mode || RUNTIME_V12144.runnerMode;
   const report = { version: VER_V12144, mode, atIst: nowIstLabel(nowMs), considered: 0, eligible: 0, approved: 0, wouldApprove: [] };
   if (!pool) { report.skipped = 'NO_POOL'; return report; }
-  const items = await loadPendingApprovalsV12144(pool, nowMs);
+  // v12.1.57: enriched queue (canonical due for certificates, probe rows dropped, human holds honoured).
+  let items;
+  try { items = await require('./samyak_v12157_approvals_parity_engine').loadQueueV12157(pool, nowMs, opts.deps || {}); } catch (_e) { items = await loadPendingApprovalsV12144(pool, nowMs); }
   report.considered = items.length;
   const eligible = items.filter(i => i.autoEligibleNow);
   report.eligible = eligible.length;
@@ -320,7 +345,7 @@ async function runAutoApproverTickV12144(pool, opts = {}) {
       await client.query('BEGIN');
       const cur = await client.query(`SELECT issue_id, status, payload_json FROM mumbai_dept_issues_v770 WHERE issue_id = $1 FOR UPDATE`, [it.id]);
       const row = cur.rows && cur.rows[0];
-      if (!row || row.status !== 'PENDING_DEPT_APPROVAL') { await client.query('ROLLBACK'); continue; }
+      if (!row || row.status !== 'PENDING_DEPT_APPROVAL' || (row.payload_json && row.payload_json.v12157Hold === true)) { await client.query('ROLLBACK'); continue; }
       await client.query(
         `UPDATE mumbai_dept_issues_v770
             SET status = 'AUTO_APPROVED_V12144',
@@ -939,7 +964,7 @@ function mountV12144MegaReleaseRoutes(app, deps) {
     const pool = getPool();
     if (!pool) return res.status(503).json({ ok: false, error: 'DB unavailable' });
     const items = await loadPendingApprovalsV12144(pool, Date.now());
-    const key = viewer.isCmd ? 'ALL' : queues[0];
+    const key = viewer.isCmd ? 'ALL' : (viewer.named || queues[0]);
     return res.json({ ok: true, digest: buildRoleDigestV12144(items.filter(i => viewer.isCmd || queues.includes(i.queue)), key) });
   });
 
@@ -1084,6 +1109,11 @@ module.exports = {
   addWorkingHoursV12144,
   slaCountdownV12144,
   classifyApprovalTierV12144,
+  classifyApprovalTierBaseV12144,
+  TIER_POLICY_V12144,
+  holidayListV12144,
+  loadPendingApprovalsV12144,
+  recordActionV12144,
   visibleQueuesV12144,
   queueKeyForDeptV12144,
   buildRoleDigestV12144,

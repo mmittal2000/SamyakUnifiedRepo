@@ -143,7 +143,8 @@ const samyakV12143AdminPending = require('./samyak_v12143_admin_pending_onboardi
 const samyakV12143bIntegrity = require('./samyak_v12143b_data_integrity_lock_engine'); // v12.1.43b Data Integrity Lock: PG→Sheets 1-way, custodian RBAC, canonical Table/360, write gates
 const samyakV12144Mega = require('./samyak_v12144_mega_release_engine'); // v12.1.44 Tasks hub · Cert lifecycle · Settings · Staff payments · MM props RBAC · 3-tier approver · 360 linked
 const samyakV12144Enrich = require('./samyak_v12144_public_enrichment_engine'); // v12.1.44 lazy public-web enrichment (kill switch default OFF)
-const samyakV12144bTasks = require('./samyak_v12144b_integrity_tasks_engine'); // v12.1.44b role-based Tasks hub · My Tasks · Discrepancies · PG-vs-Sheets diff · Hisab outbox · ₹1 watchdog
+const samyakV12144bTasks = require('./samyak_v12144b_integrity_tasks_engine');
+const samyakV12157Approvals = require('./samyak_v12157_approvals_parity_engine'); // v12.1.57 Sub-Admin parity · 3-tier approvals + 6h SLA · Reject/Reconsider · 11 AM digests · Branch Benchmarks (Gate 176) // v12.1.44b role-based Tasks hub · My Tasks · Discrepancies · PG-vs-Sheets diff · Hisab outbox · ₹1 watchdog
 const samyakV12145Pulse = require('./samyak_v12145_pulse_hrms_engine'); // v12.1.45 Samyak Pulse HRMS — ESS (/pulse/ess) + HR Admin Cockpit + payroll (Gate 162)
 const samyakV12146Sales = require('./samyak_v12146_sales_cockpit_engine'); // v12.1.46 Unified Sales & Leads Cockpit — smart sort/views, who-talked-last, funnel, pre-call card (Gate 164)
 const samyakV12147FeeLock = require('./samyak_v12147_partner_fee_lock'); // v12.1.47 Partner No-Reduction anti-fraud lock (Gate 165)
@@ -308,6 +309,7 @@ app.use(samyakV12133P0.createPdfAutoSanitizeMiddlewareV12133());
 app.use(samyakV12137ZeroHold.createZeroHoldSubmitGuardMiddlewareV12137(() => pool));
 app.use(samyakV12142DupExpense.createDuplicateExpenseGuardMiddlewareV12142(() => pool)); // v12.1.42 TKT-2026-1033
 app.use(samyakV12143AdminPending.createSalaryStripMiddlewareV12143()); // v12.1.43 zero salary/CTC leak to Sub-Admin Monika & Partner L1 Priyanka
+app.use(samyakV12157Approvals.createSalaryRouteLockMiddlewareV12157()); // v12.1.57 Monika / Priyanka → 403 on Salary / CTC / Payroll routes
 // v12.1.43b (mount order = res.json wrap order: overlay runs first, then custodian strip, then salary strip)
 app.use(samyakV12143bIntegrity.createAdmissionWriteGateMiddlewareV12143b(() => pool));
 app.use(samyakV12143bIntegrity.createCustodianRbacMiddlewareV12143b({ samyakV700 }));
@@ -319,6 +321,7 @@ samyakV12143AdminPending.mountV12143AdminPendingRoutes(app, { getPool: () => poo
 // v12.1.44: MM / Properties RBAC must wrap res.json BEFORE the v12135 / v12128 property routes mount below.
 app.use(samyakV12144Mega.createMmPropertiesRbacMiddlewareV12144({ samyakV700 }));
 samyakV12144Mega.mountV12144MegaReleaseRoutes(app, { getPool: () => pool, samyakV700 });
+samyakV12157Approvals.mountV12157ApprovalsParityRoutes(app, { getPool: () => pool, samyakV700 }); // v12.1.57 (Gate 176)
 samyakV12144Enrich.mountV12144PublicEnrichmentRoutes(app, { getPool: () => pool, samyakV700 });
 samyakV12144bTasks.mountV12144bIntegrityTasksRoutes(app, { getPool: () => pool, samyakV700 });
 samyakV12145Pulse.mountV12145PulseRoutes(app, { getPool: () => pool, samyakV700, getBucket: () => storageBucket }); // storageBucket is assigned below at boot; read lazily per request
@@ -347,6 +350,13 @@ samyakV12144bTasks.startV12144bBackgroundWorkers({
 });
 samyakV12144Mega.startV12144BackgroundWorkers({
   getPool: () => pool,
+  isLeader: async () => {
+    try { return await require('./samyak_v12136_global_truth_lock_engine').isActiveRevisionWorkerLeaderV12136(pool); } catch (_e) { return false; }
+  }
+});
+samyakV12157Approvals.startV12157BackgroundWorkers({
+  getPool: () => pool,
+  samyakV700,
   isLeader: async () => {
     try { return await require('./samyak_v12136_global_truth_lock_engine').isActiveRevisionWorkerLeaderV12136(pool); } catch (_e) { return false; }
   }

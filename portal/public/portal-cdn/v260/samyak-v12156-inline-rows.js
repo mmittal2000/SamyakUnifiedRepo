@@ -613,7 +613,11 @@
       var ap = body.querySelector('[data-ap-approve]');
       if (ap) ap.addEventListener('click', function (ev) {
         ev.stopPropagation(); ap.disabled = true;
-        api('POST', '/api/v12144/approvals/batch-approve', { ids: [id] }).then(function (r) {
+        // v12.1.57: a single approve goes through the per-item decide route (Tier 1 / 2 / 3 rules + Sub-Admin parity);
+        // the v12.1.44 batch route stays the fallback when that route is not deployed.
+        api('POST', '/api/v12157/approvals/' + encodeURIComponent(id) + '/decide', { decision: 'APPROVE', reason: '' }).then(function (r0) {
+          return r0 && r0.httpStatus === 404 && !r0.code ? api('POST', '/api/v12144/approvals/batch-approve', { ids: [id] }) : r0;
+        }).then(function (r) {
           ap.disabled = false;
           var refused = r.ok && (r.refused || []).find(function (x) { return x.id === id; });
           out.innerHTML = !r.ok ? '<span class="smyk156-err">' + esc(errText(r)) + '</span>' : (refused ? '<span class="smyk156-err">Not approved: ' + esc(refused.reason) + '</span>' : '✅ Approved');
@@ -836,7 +840,17 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 
+  // v12.1.57 (Gate 176): other modules register their own Level-2 renderer + Level-1 action pills for a new row kind,
+  // so their rows use this exact router / same-box expansion (zero modals) instead of a second row system.
+  function register(kind, renderer, actions) {
+    if (!kind || !/^[a-z0-9]+$/i.test(kind)) return false;
+    if (renderer && typeof renderer.html === 'function') RENDER[kind] = renderer;
+    if (Array.isArray(actions)) ACTIONS[kind] = actions;
+    return true;
+  }
+
   window.SamyakRowsV12156 = {
+    register: register, hdr: hdr,
     version: VER, actionsHtml: actionsHtml, expand: expand, collapse: collapse, toggle: toggle, mountInto: mountInto, openPanel: openPanel,
     setItem: setItem, invalidate: invalidate, prefetch: prefetch, leadStepperHtml: leadStepperHtml, loadTimeline: loadTimeline,
     timelineHtml: timelineHtml, inlineLinkPanelHtml: inlineLinkPanelHtml, bindLinkPanel: bindLinkPanel, decorate: decorate,

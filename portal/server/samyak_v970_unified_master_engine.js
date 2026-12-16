@@ -113,6 +113,7 @@ const ASSIGNABLE_PORTAL_MODULES_V970 = [
 const BRANCH_COUNT_AUTHORIZED_EMAILS_V970 = new Set([
   'mmittal2000@gmail.com',
   'monikasain223@gmail.com',
+  'smilewithmahak@gmail.com', // v12.1.57 Meghna live login (Sub-Admin parity)
   'meghnaagarwal0909@gmail.com',
   'slsharma365@gmail.com',
   'girishgoyal.samyak@gmail.com',

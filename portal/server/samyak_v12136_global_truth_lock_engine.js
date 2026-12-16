@@ -616,7 +616,7 @@ function registerV12136GlobalTruthLockRoutes(app, deps = {}) {
     const syncKey = cleanStr((req.headers && req.headers['x-samyak-sync-key']) || '');
     const allowed = Boolean(
       syncKey === 'SMYK_RECON_BRIDGE_2026_V282' ||
-      ['mmittal2000@gmail.com', 'manish.mittal@samyakinfotech.com', 'cmd@samyakinfotech.com', 'slsharma365@gmail.com', 'monikasain223@gmail.com', 'rklodi95@gmail.com'].includes(actor)
+      ['mmittal2000@gmail.com', 'manish.mittal@samyakinfotech.com', 'cmd@samyakinfotech.com', 'slsharma365@gmail.com', 'monikasain223@gmail.com', 'smilewithmahak@gmail.com', 'rklodi95@gmail.com'].includes(actor)
     );
     if (!allowed) {
       return res.status(403).json({ ok: false, code: 'TRUTH_STATUS_ADMIN_ONLY', error: 'Forbidden' });
