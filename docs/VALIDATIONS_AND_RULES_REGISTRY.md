@@ -648,3 +648,21 @@
 | **Lazy desks module has no boot side effects** | `samyak-v12155-desks.js` (meta `desks-v12155`) | Loaded on first use | No load listeners / observers / timers / fetch wrap (Gate 174) | None |
 | **Demo alumni retired** | `samyak_v660_hr_payroll_suite.js` `RETIRED_DEMO_ALUMNI_V12155` | Alumni workspace read | ALM-2601..2606 never seeded or shown | None |
 | **Gate 174** | `portal/tests/test_v12155_gate174_zero_earthquake_desks_suite.js` | All rows above (static, fake-pool units, headless CMD / Counselor / Franchise at 1440×900 + 1280×720) | Build fails on regression | None |
+
+## 33. v12.1.56 Universal Single-Row Basics + Last-Column Quick Actions + Same-Box Inline 360° (Gate 175) + Cash-SSOT Session Lock, Coach Never-500 & CI Freeze Removal — branch `release/v12.1.56`; no migration
+
+| Rule / Lock | Exact Source (`file`, symbol) | Trigger Condition | HTTP / UI Code | Bypass / Override Policy |
+|---|---|---|---|---|
+| **Cash SSOT requires a session** | `samyak_v12132_cash_ssot_forms_audit_engine.js` `GET /api/v12132/cash/ssot` (`req.samyakVerifiedEmail`) | No verified `samyak_sid` identity | `401 AUTH_REQUIRED_V12156` before any cash query; signed-in behaviour (custodian ACL) unchanged | None |
+| **Coach card never 500** | `samyak_v12148_desk_intel_engine.js` `GET /api/v12148/coach/me` (`warming()`) | Pool timeout / empty dataset / board error | `200 { warming: true, reason: DATASET_WARMING \| BOARD_UNAVAILABLE }` with the neutral coach card; stale cache used when present; `401` without session unchanged | None |
+| **No CI deploy window** | `.github/workflows/deploy.yml` | Any push / dispatch | Weekday guard step + `emergency_override` input deleted; Gate 1 unchanged | None |
+| **One row standard** | `samyak-v12156-inline-rows.js` (`actionsHtml`, `expand`, `decorate`, capture-phase router) | Every list (Leads, Franchise, Students × 7 sub-tabs + Older records, Partners, Tasks, Tickets, Approvals) | Basics + trailing **Actions** column (last); row click → detail directly under the row in the same box; 0 modals / drawers; no scroll jump; one row open at a time | None |
+| **Action pills are role-scoped** | `ACTIONS` / `scopedActions` | Franchise Team (non-CMD) viewer | No `💳 Fee` pill; Franchise never reaches Students / Accounts lists | None |
+| **Lazy + cached 360°** | `LOAD` + 120 s cache (`setItem`, `invalidate`, `prefetch`) | First expand / hover | Student `/api/v12144/student360/:id/linked` + `/api/v83/student-360/:id`; Partner `/api/v12130/partners/:id/360` (partner-support / admin / CMD); failed loads evicted | None |
+| **Student 360° is inline** | `inlineStudent360` replacing `window.openStudent360DrawerV830` (`__v12144Modal`) | Any caller (Kanha, search, forms, rows) | Expands under the on-screen row just clicked, else `#smyk156Stu360Inline` at the top of the active page | None |
+| **Inline writes reuse guarded APIs** | Follow-up / Edit → `/api/v80/student-desks/update`; Task note → `/api/v12144b/tasks/:id/subtasks`; Ticket → `PATCH /api/v1219/tickets/:id`; Approve → `/api/v12144/approvals/batch-approve`; Reject → `/api/v12144/approvals/:id/reconsider` (2-step); MOM / Meeting → `/api/v12130/partners/meetings`; Partner ticket → `/api/v12128/partners/tickets` | Inline save | Server allow-lists unchanged (desk fee fields `403`); refusals shown inline | None |
+| **Digital receipt stays paused** | Student Fee panel (`openOperationalFormV751('DUE_RECEIPT')` + WA pay request) | Fee action | No link to the receipt render / verify routes; `403` pause unchanged | CMD only |
+| **Retail-only phone on student / lead messages** | `RETAIL_SIGN` | WA templates / upsell pitch | `9.105.106.105` only; 0 franchise numbers; 0 `SCERT-` / `7413873777` | None |
+| **Classic view retired** | `samyak-v12146-sales-cockpit.js` `smartOn()` | Always | Unified 50/page table; automatic legacy fallback on `503` pre-migration kept | None |
+| **🎫 Tickets tab** | `samyak-v12144b-tasks-hub.js` `renderTickets` | Tasks hub | `GET /api/v1219/tickets` rows (Open / All); inline resolve / progress / close / reopen | None |
+| **Gate 175** | `portal/tests/test_v12156_gate175_universal_inline_rows_suite.js` | All rows above (static, fake-pool units, headless CMD / Counselor / Franchise at 1440×900) | Build fails on regression | None |

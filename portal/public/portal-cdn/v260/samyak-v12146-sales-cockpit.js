@@ -11,8 +11,10 @@
  *  - Pre-Call Context Card (lazy, one lead at a time) + 🔍 Enrich Public Profile (never bulk)
  *  - Source-to-Revenue funnel in a collapsible Top Analytics drawer (never steals Focus View space)
  *  - Settings & Config → Integrations & Automations: enrichment Pause / Resume kill-switch
- * The classic list stays one click away ("Classic view") and is the automatic fallback whenever the
- * v12.1.46 APIs answer 503 (migration not applied) or fail.
+ * v12.1.56 (Gate 175): the fast 50/page table IS the unified rich table — the separate "Classic view" toggle is
+ * gone. Rows follow the universal 2-level standard (window.SamyakRowsV12156): basics + trailing Actions column,
+ * row click grows the same box with the 360° view + inline actions (Students included — no Student 360° modal).
+ * The classic list remains only as the automatic fallback whenever the v12.1.46 APIs answer 503 or fail.
  * ============================================================================ */
 (function () {
   'use strict';
@@ -71,7 +73,9 @@
       return Object.assign({ httpStatus: r.status }, d || { ok: false, error: `HTTP ${r.status}` });
     } catch (_e) { return { ok: false, httpStatus: 0, error: 'Network error' }; }
   }
-  function smartOn() { return lsGet(LS.smart) !== '0'; }
+  // v12.1.56: no user-facing classic toggle any more — the smart table is always on (503 fallback stays automatic).
+  function smartOn() { return true; }
+  if (lsGet(LS.smart) === '0') lsSet(LS.smart, '1');
   function topBarOpen() {
     const v = lsGet(LS.top);
     if (v === 'open') return true;
@@ -101,7 +105,7 @@
 #smyk12146Cockpit .s46-prog{flex:1;height:8px;background:#e2e8f0;border-radius:99px;overflow:hidden;min-width:80px}
 #smyk12146Cockpit .s46-prog>i{display:block;height:100%;background:linear-gradient(90deg,#22c55e,#16a34a)}
 #smyk12146Cockpit .s46-list{padding:2px 4px}
-#smyk12146Cockpit .s46-r{display:grid;grid-template-columns:70px minmax(140px,1.4fr) minmax(90px,1fr) minmax(90px,.9fr) minmax(90px,.9fr) minmax(130px,1.2fr) 90px 112px;gap:8px;align-items:center;padding:6px 8px;border-bottom:1px solid #f1f5f9;font-size:12.5px;cursor:pointer;white-space:nowrap;overflow:hidden}
+#smyk12146Cockpit .s46-r{display:grid;grid-template-columns:70px minmax(140px,1.4fr) minmax(90px,1fr) minmax(90px,.9fr) minmax(90px,.9fr) minmax(130px,1.2fr) 90px 136px;gap:8px;align-items:center;padding:6px 8px;border-bottom:1px solid #f1f5f9;font-size:12.5px;cursor:pointer;white-space:nowrap;overflow:hidden}
 #smyk12146Cockpit .s46-r>span{overflow:hidden;text-overflow:ellipsis;min-width:0}
 #smyk12146Cockpit .s46-hdr{font-size:11px;font-weight:600;color:#475569;text-transform:none;background:#f8fafc;border-bottom:1px solid #e2e8f0;position:sticky;top:0;z-index:1;cursor:default}
 #smyk12146Cockpit .s46-hdr:hover{background:#f8fafc}
@@ -109,9 +113,12 @@
 #smyk12146Cockpit .s46-qa>button{padding:3px 7px;font-size:12px;border:1px solid #e2e8f0;border-radius:6px;background:#fff;cursor:pointer}
 #smyk12146Cockpit .s46-qa>button:hover{border-color:#1d4ed8;color:#1d4ed8}
 #smyk12146Cockpit .s46-r:hover{background:#f8fafc}
+#smyk12146Cockpit[data-kind="students"] .s46-r{grid-template-columns:76px minmax(150px,1.4fr) minmax(90px,1fr) minmax(90px,.9fr) minmax(110px,.9fr) minmax(96px,.9fr) 90px 172px}
+#smyk12146Cockpit .s46-r.open{box-shadow:inset 0 2px 0 #93c5fd,inset 2px 0 0 #93c5fd,inset -2px 0 0 #93c5fd;border-radius:10px 10px 0 0}
+#smyk12146Cockpit .s46-x.smyk156-x{border-bottom:none;margin:0 0 6px}
 #smyk12146Cockpit .s46-r.mine{box-shadow:inset 3px 0 0 #2563eb}
 #smyk12146Cockpit .s46-r.open{background:#eff6ff}
-#smyk12146Cockpit .s46-x{padding:10px 12px;background:#f8fafc;border-bottom:2px solid #bfdbfe}
+#smyk12146Cockpit .s46-x{padding:10px 12px;background:#f8fbff;box-shadow:inset 2px 0 0 #93c5fd,inset -2px 0 0 #93c5fd,inset 0 -2px 0 #93c5fd;border-radius:0 0 12px 12px;margin:0 0 6px}
 #smyk12146Cockpit .s46-tag{display:inline-block;border-radius:999px;padding:1px 7px;font-size:11px;font-weight:800;background:#f1f5f9}
 #smyk12146Cockpit .s46-card{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:10px;margin-top:8px}
 #smyk12146Cockpit .s46-funnel{display:flex;gap:8px;overflow-x:auto;padding:8px 10px}
@@ -177,7 +184,6 @@
       return;
     }
     if (S.unavailable[m.kind]) return; // 503 → classic view only for this kind
-    if (!smartOn()) { if (host) host.remove(); (m.legacy || []).forEach((n) => n.classList.remove('smyk12146-legacy-hidden')); showSmartReturn(); return; }
     if (host && host.nextElementSibling === m.anchor && host.getAttribute('data-kind') === m.kind) { applyLegacy(m); return; }
     if (host) host.remove();
     host = document.createElement('div');
@@ -307,19 +313,22 @@
         <select class="s46-sel" data-pagesize="1">${sizes}</select>
         ${S.kind === 'students' ? `<button type="button" class="s46-btn" data-legacyimports="1" title="Older certificate records imported from PDFs are listed separately">${S.legacyImports ? '✕ Back to Students' : `🗄 Older certificate records${bk ? ' (' + nfmt(bk.olderCertificateRecords) + ')' : ''}`}</button>` : ''}
         ${S.kind !== 'students' ? `<button type="button" class="s46-btn s46-hideinfocus" data-analytics="1">${S.analyticsOpen ? '📊 Hide Analytics' : '📊 Source-to-Revenue'}</button>` : ''}
-        <button type="button" class="s46-btn s46-hideinfocus" data-classic="1" title="Switch to the classic list with all filters and bulk tools">↩ Classic view</button>
         ${d.mobileOverride ? '<span class="s46-tag" style="background:#fef3c7">📱 Mobile search: full vault</span>' : ''}
       </div>` : '';
     return `<div class="s46-bar">${line1}${line2}</div>`;
   }
   // v12.1.50 (Gate 168): clear column headers above the list
   function headerHtml() {
-    if (S.kind === 'students') return '<div class="s46-r s46-hdr"><span>Status</span><span>Student · Enrolment</span><span class="s46-wide">Branch</span><span class="s46-wide">Course</span><span>Paid / Total</span><span>Balance due</span><span>Admission date</span><span></span></div>';
+    if (S.kind === 'students') return '<div class="s46-r s46-hdr"><span>Status</span><span>Student · Enrolment</span><span class="s46-wide">Branch</span><span class="s46-wide">Course</span><span>Paid / Total</span><span>Balance due</span><span>Admission date</span><span style="text-align:right">Actions</span></div>';
     return `<div class="s46-r s46-hdr"><span>Temp</span><span>Name</span><span class="s46-wide">${S.kind === 'franchise' ? 'City' : 'Branch'}</span><span class="s46-wide">Stage</span><span>${S.kind === 'franchise' ? 'Owner' : 'Counselor'}</span><span>Who talked last</span><span>Next follow-up</span><span style="text-align:right">Actions</span></div>`;
   }
   function rowHtml(x) {
     if (S.kind === 'students') {
-      return `<div class="s46-r" data-stu="${esc(x.enrolmentId)}"><span class="s46-tag">${esc(x.status || '')}</span><span><strong>${esc(x.studentName)}</strong> · ${esc(x.enrolmentId)}</span><span class="s46-wide">${esc(x.branch)}</span><span class="s46-wide">${esc(x.course)}</span><span>${inr(x.paidFeeRs)} / ${inr(x.totalFeeRs)}</span><span style="color:${x.balanceDueRs > 0 ? '#b91c1c' : '#15803d'};font-weight:800;">Due ${inr(x.balanceDueRs)}</span><span>${esc(x.admissionDate)}</span></div>`;
+      // v12.1.56 (Gate 175): basics + trailing Actions; row click grows THIS box with the inline Student 360°.
+      const sOpen = S.expanded === x.enrolmentId;
+      const R = window.SamyakRowsV12156;
+      const acts = R ? R.actionsHtml('student', x.enrolmentId, { attr: 'data-sqa', chevAttr: 'data-qa-open', open: sOpen }) : '';
+      return `<div class="s46-r ${sOpen ? 'open' : ''}" data-stu="${esc(x.enrolmentId)}"><span class="s46-tag">${esc(x.status || '')}</span><span><strong>${esc(x.studentName)}</strong> · ${esc(x.enrolmentId)}</span><span class="s46-wide">${esc(x.branch)}</span><span class="s46-wide">${esc(x.course)}</span><span>${inr(x.paidFeeRs)} / ${inr(x.totalFeeRs)}</span><span style="color:${x.balanceDueRs > 0 ? '#b91c1c' : '#15803d'};font-weight:800;">Due ${inr(x.balanceDueRs)}</span><span>${esc(x.admissionDate)}</span><span class="s46-qa">${acts}</span></div>${sOpen ? `<div class="s46-x smyk156-x" data-sx="${esc(x.enrolmentId)}"></div>` : ''}`;
     }
     const who = S.kind === 'franchise' ? (x.ownerName || 'Unassigned').replace(/^JP\s*-\s*/i, '') : (x.counselor || x.branch || '');
     const where = S.kind === 'franchise' ? [x.city, x.state].filter(Boolean).join(', ') : x.branch;
@@ -332,7 +341,7 @@
         <span>${x.isMine ? '⭐ ' : ''}${esc(who)}</span>
         <span>${esc(x.lastTalkedBadge)}</span>
         <span>${x.nextFollowUp ? `📅 ${esc(x.nextFollowUp)}` : ''}</span>
-        <span class="s46-qa"><button type="button" data-qa-call="${esc(x.leadId)}" title="Call (logged)">📞</button><button type="button" data-qa-wa="${esc(x.leadId)}" title="WhatsApp template">💬</button><button type="button" data-qa-open="${esc(x.leadId)}" title="Open full record">Open</button></span>
+        <span class="s46-qa"><button type="button" data-qa-call="${esc(x.leadId)}" title="Call / AI (logged)" aria-label="Call / AI">📞</button><button type="button" data-qa-wa="${esc(x.leadId)}" title="WhatsApp template" aria-label="WhatsApp">💬</button><button type="button" data-qa-outcome="${esc(x.leadId)}" title="Quick outcome + next follow-up" aria-label="Outcome">📅</button><button type="button" data-qa-open="${esc(x.leadId)}" class="smyk156-chev" aria-expanded="${open ? 'true' : 'false'}" title="${open ? 'Collapse' : 'Expand 360°'}">${open ? '▴' : '▾'}</button></span>
       </div>${open ? `<div class="s46-x" data-x="${esc(x.leadId)}">${callingCardHtml(x)}</div>` : ''}`;
   }
   function speedClock(x) {
@@ -350,11 +359,16 @@
     const lang = lsGet(LS.lang) === 'en' ? 'english' : 'hinglish';
     const tpls = pc && pc.waTemplates ? pc.waTemplates.map((t) => `<button type="button" class="s46-btn" data-wa="${esc(t.id)}" title="${esc(t[lang])}">${esc(t.label)}</button>`).join('') : '<span style="font-size:12px;color:#64748b;">Loading templates…</span>';
     // v12.1.49: Desk 1 (Priya) for Franchise, Desk 2 (Riya, Brand-Owned only) for Retail + inline AI call recordings.
+    // v12.1.56: 🕘 Timeline opens INLINE in this box (no drawer).
     const drawers = (S.kind === 'franchise'
-      ? `<button type="button" class="s46-btn" data-tl="1">🕘 Timeline 360°</button><button type="button" class="s46-btn" data-bolna="1">🤖 AI Call (Priya)</button>`
-      : `<button type="button" class="s46-btn" data-tl="1">🕘 Timeline 360°</button><button type="button" class="s46-btn" data-ai12149="student_lead">🤖 AI Call (Riya)</button>`) +
+      ? `<button type="button" class="s46-btn" data-tl="1">🕘 Timeline</button><button type="button" class="s46-btn" data-bolna="1">🤖 AI Call (Priya)</button>`
+      : `<button type="button" class="s46-btn" data-tl="1">🕘 Timeline</button><button type="button" class="s46-btn" data-ai12149="student_lead">🤖 AI Call (Riya)</button>`) +
       `<div class="s49-ai-host" data-ai-host12149="${S.kind === 'franchise' ? 'FRANCHISE_LEAD' : 'STUDENT_LEAD'}:${esc(x.leadId)}" style="flex-basis:100%;"></div>`;
+    const R = window.SamyakRowsV12156;
+    const linkCtx = { taskTitle: `Follow up ${x.name || ''} (${x.leadId})`, ticketTitle: `${S.kind === 'franchise' ? 'Franchise lead' : 'Lead'} ${x.leadId} — ` };
+    const linkPanel = R ? R.inlineLinkPanelHtml(linkCtx).replace(' data-smyk156-panel="link" hidden', ' data-panel="link" style="display:none;"').replace('class="smyk156-panel"', 'class="s46-card smyk156-x-lite"') : '';
     return `
+      ${R ? R.leadStepperHtml(S.kind, x) : ''}
       <div class="s46-row" style="gap:8px;">
         <span class="s46-tag" style="font-size:13px;">${esc(x.temperature && x.temperature.pill)}</span>
         ${speedClock(x)}
@@ -368,6 +382,12 @@
         <button type="button" class="s46-btn big" data-visit-open="1" style="background:#2563eb;color:#fff;border-color:#1d4ed8;">📅 Fix Visit / Meeting</button>
         <button type="button" class="s46-btn big" data-outcome-open="1" style="background:#7c3aed;color:#fff;border-color:#6d28d9;">📝 Quick Outcome</button>
       </div>
+      <div class="s46-row" style="margin-top:8px;gap:8px;">
+        ${S.kind === 'retail' ? '<button type="button" class="s46-btn" data-convert="1">🎓 Convert / Enrol</button>' : ''}
+        <button type="button" class="s46-btn" data-link-open="1">➕ Linked Task / Ticket</button>
+      </div>
+      <div class="s46-card" data-panel="timeline" style="display:none;"><strong style="font-size:12.5px;">🕘 Chronological timeline</strong><div data-tl-body="1" style="margin-top:6px;font-size:12px;">Loading…</div></div>
+      ${linkPanel}
       <div class="s46-card" data-panel="wa" style="display:none;"><div class="s46-row"><strong style="font-size:12.5px;">💬 Templates</strong>
         <button type="button" class="s46-pill ${lang === 'hinglish' ? 'on' : ''}" data-lang="hi">Hinglish</button><button type="button" class="s46-pill ${lang === 'english' ? 'on' : ''}" data-lang="en">English</button>${tpls}</div></div>
       <div class="s46-card" data-panel="visit" style="display:none;"><div class="s46-row"><strong style="font-size:12.5px;">📅 Visit / Meeting</strong>
@@ -390,6 +410,7 @@
       const t = pc.territory || {};
       const b = pc.benchmark || {};
       const links = pc.profileLinks || {};
+      pc.snapshot = pc.snapshot || {};
       return `<div class="s46-row"><strong style="font-size:13px;">🧭 Know Who You’re Talking To</strong><span style="flex:1"></span>${enrichBtn}</div>
         <div style="font-size:12.5px;margin-top:4px;"><strong>${esc(pc.snapshot.name)}</strong> · ${esc([pc.snapshot.city, pc.snapshot.state].filter(Boolean).join(', '))}${pc.snapshot.occupation ? ` · ${esc(pc.snapshot.occupation)}` : ''}${pc.snapshot.budget ? ` · Budget ${esc(pc.snapshot.budget)}` : ''}${pc.snapshot.howSoon ? ` · ${esc(pc.snapshot.howSoon)}` : ''}</div>
         ${enrichBlock}
@@ -399,7 +420,11 @@
         <div style="font-size:12px;margin-top:4px;">📈 ${b.avgAdmissionsPerMonth != null ? `Similar-tier partners (${esc(b.tier)}, ${esc(b.centres)} centres) average <strong>${esc(b.avgAdmissionsPerMonth)}</strong> admissions / month (median ${esc(b.medianAdmissionsPerMonth)}).` : esc(b.note || 'Benchmark unavailable')}</div>
         <div style="font-size:12.5px;margin-top:6px;background:#fef9c3;border-radius:8px;padding:6px;">💡 ${esc(pc.icebreaker)}</div>`;
     }
-    const cp = pc.coursePitch;
+    const cp = pc.coursePitch && Array.isArray(pc.coursePitch.pitch) ? pc.coursePitch : null;
+    // v12.1.56: null-guard partial pre-call payloads (never throw inside the expanded card).
+    pc.priorInquiries = Array.isArray(pc.priorInquiries) ? pc.priorInquiries : [];
+    pc.priorAdmissions = Array.isArray(pc.priorAdmissions) ? pc.priorAdmissions : [];
+    pc.familyLinks = Array.isArray(pc.familyLinks) ? pc.familyLinks : [];
     return `<div class="s46-row"><strong style="font-size:13px;">🧭 Know Who You’re Talking To</strong><span style="flex:1"></span>${enrichBtn}</div>
       ${enrichBlock}
       <div style="font-size:12.5px;margin-top:4px;">🏫 Nearest Samyak branch: <strong>${esc(pc.nearestBranch || '—')}</strong></div>
@@ -425,7 +450,15 @@
         <button type="button" class="s46-btn" data-page="${d.page + 1}" ${d.page >= d.totalPages ? 'disabled' : ''}>Next →</button></div>` : '';
     host.innerHTML = `${S.focus ? '' : momentumHtml()}${barHtml()}${analyticsHtml()}<div class="s46-list">${list}</div>${pager}`;
     bind(host);
-    if (S.expanded) {
+    if (S.expanded && S.kind === 'students') {
+      const sx = host.querySelector('[data-sx]');
+      const it = ((d && d.items) || []).find((i) => i.enrolmentId === S.expanded);
+      if (sx && window.SamyakRowsV12156) {
+        sx.__smyk156OnCollapse = () => { S.expanded = ''; render(); };
+        window.SamyakRowsV12156.mountInto(sx, 'student', S.expanded, { item: it, focus: S.pendingPanel || '' });
+        S.pendingPanel = '';
+      }
+    } else if (S.expanded) {
       const x = (d && d.items || []).find((i) => i.leadId === S.expanded);
       if (x && !S.precall[x.leadId]) loadPrecall(x);
     }
@@ -437,7 +470,7 @@
     host.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => { S.view = b.getAttribute('data-view'); S.page = 1; S.expanded = ''; load(); }));
     host.querySelectorAll('[data-onlyme]').forEach((b) => b.addEventListener('click', () => { S.onlyMe = !S.onlyMe; lsSet(LS.onlyMe, S.onlyMe ? '1' : '0'); S.page = 1; load(); }));
     host.querySelectorAll('[data-page]').forEach((b) => b.addEventListener('click', () => { S.page = Math.max(1, Number(b.getAttribute('data-page')) || 1); S.expanded = ''; load(); }));
-    host.querySelectorAll('[data-legacyimports]').forEach((b) => b.addEventListener('click', () => { S.legacyImports = !S.legacyImports; S.page = 1; load(); }));
+    host.querySelectorAll('[data-legacyimports]').forEach((b) => b.addEventListener('click', () => { S.legacyImports = !S.legacyImports; S.page = 1; S.expanded = null; S.pendingPanel = null; load(); }));
     const ps = host.querySelector('[data-pagesize]');
     if (ps) ps.addEventListener('change', () => { S.pageSize = Number(ps.value) || 50; lsSet(LS.pageSize, String(S.pageSize)); S.page = 1; load(); });
     const so = host.querySelector('[data-sort]');
@@ -451,7 +484,6 @@
     }
     host.querySelectorAll('[data-toggle-top]').forEach((b) => b.addEventListener('click', () => { lsSet(LS.top, topBarOpen() ? 'closed' : 'open'); render(); }));
     host.querySelectorAll('[data-focus]').forEach((b) => b.addEventListener('click', () => toggleFocus()));
-    host.querySelectorAll('[data-classic]').forEach((b) => b.addEventListener('click', () => { lsSet(LS.smart, '0'); const h = document.getElementById('smyk12146Cockpit'); if (h) h.remove(); document.querySelectorAll('.smyk12146-legacy-hidden').forEach((n) => n.classList.remove('smyk12146-legacy-hidden')); showSmartReturn(); }));
     host.querySelectorAll('[data-analytics]').forEach((b) => b.addEventListener('click', () => { S.analyticsOpen = !S.analyticsOpen; render(); if (S.analyticsOpen) loadFunnel(); }));
     bindAnalytics();
     const itemOf = (id) => ((S.data && S.data.items) || []).find((i) => i.leadId === id);
@@ -469,21 +501,32 @@
       const x = itemOf(b.getAttribute('data-qa-wa')); if (!x) return;
       S.expanded = x.leadId; S.pendingPanel = 'wa'; render();
     }));
+    // v12.1.56: ▾ / ▴ expands or collapses the SAME row box in place (no drawer, no modal).
     host.querySelectorAll('[data-qa-open]').forEach((b) => b.addEventListener('click', (ev) => {
       ev.stopPropagation();
-      const x = itemOf(b.getAttribute('data-qa-open')); if (!x) return;
-      if (S.kind === 'franchise' && typeof window.openFranchiseLead360V854 === 'function') window.openFranchiseLead360V854(x.leadId);
-      else if (typeof window.openLead360TimelineDrawerV730 === 'function') window.openLead360TimelineDrawerV730(x.leadId, x.name, x.course, x.branch);
-      else { S.expanded = x.leadId; render(); }
+      const id = b.getAttribute('data-qa-open');
+      S.expanded = S.expanded === id ? '' : id; S.pendingPanel = '';
+      render();
+    }));
+    host.querySelectorAll('[data-qa-outcome]').forEach((b) => b.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      const x = itemOf(b.getAttribute('data-qa-outcome')); if (!x) return;
+      S.expanded = x.leadId; S.pendingPanel = 'outcome'; render();
     }));
     host.querySelectorAll('[data-lead]').forEach((row) => row.addEventListener('click', () => {
       const id = row.getAttribute('data-lead');
       S.expanded = S.expanded === id ? '' : id;
       render();
     }));
-    host.querySelectorAll('[data-stu]').forEach((row) => row.addEventListener('click', () => {
+    host.querySelectorAll('[data-sqa]').forEach((b) => b.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      S.expanded = b.getAttribute('data-id'); S.pendingPanel = b.getAttribute('data-sqa'); render();
+    }));
+    host.querySelectorAll('[data-stu]').forEach((row) => row.addEventListener('click', (ev) => {
+      if (ev.target.closest('button, a, input, select, textarea')) return;
       const id = row.getAttribute('data-stu');
-      if (typeof window.openStudent360DrawerV830 === 'function') window.openStudent360DrawerV830(id);
+      S.expanded = S.expanded === id ? '' : id; S.pendingPanel = '';
+      render();
     }));
     const x = host.querySelector('[data-x]');
     if (x) bindCard(x, (S.data.items || []).find((i) => i.leadId === x.getAttribute('data-x')));
@@ -494,16 +537,6 @@
     host.querySelectorAll('[data-range]').forEach((b) => b.addEventListener('click', () => { S.range = b.getAttribute('data-range'); S.funnel = null; loadFunnel(); }));
     host.querySelectorAll('[data-bucket]').forEach((c) => c.addEventListener('click', () => { S.sourceBucket = c.getAttribute('data-bucket'); S.view = 'ALL'; S.page = 1; S.expanded = ''; load(); toast(`Drill-down: ${S.sourceBucket}`); }));
     host.querySelectorAll('[data-clear-bucket]').forEach((b) => b.addEventListener('click', () => { S.sourceBucket = ''; S.page = 1; load(); }));
-  }
-  function showSmartReturn() {
-    const m = findMount();
-    if (!m || document.getElementById('smyk12146Return')) return;
-    const b = document.createElement('button');
-    b.id = 'smyk12146Return'; b.type = 'button'; b.className = 'btn700 btn700-blue';
-    b.style.cssText = 'margin:0 0 8px;font-size:12px;';
-    b.textContent = '🎯 Back to Smart Workspace';
-    b.addEventListener('click', () => { lsSet(LS.smart, '1'); b.remove(); mount(); });
-    m.anchor.parentElement.insertBefore(b, m.anchor);
   }
   function toggleFocus(force) {
     S.focus = typeof force === 'boolean' ? force : !S.focus;
@@ -553,11 +586,17 @@
   }
   function bindCard(el, x) {
     if (!x) return;
+    const R = window.SamyakRowsV12156;
     el.querySelectorAll('[data-tl]').forEach((b) => b.addEventListener('click', (ev) => {
       ev.stopPropagation();
-      if (S.kind === 'franchise' && typeof window.openFranchiseLead360V854 === 'function') window.openFranchiseLead360V854(x.leadId);
-      else if (typeof window.openLead360TimelineDrawerV730 === 'function') window.openLead360TimelineDrawerV730(x.leadId, x.name, x.course, x.branch);
+      panel(el, 'timeline');
+      const tb = el.querySelector('[data-tl-body]');
+      if (!R || !tb) return;
+      R.loadTimeline(S.kind, x.leadId).then((d) => { tb.innerHTML = d && d.events ? R.timelineHtml(d.events, 'No calls, WhatsApps or follow-ups logged yet.') : `<span style="color:#b91c1c;">${esc((d && d.error) || 'Timeline unavailable')}</span>`; });
     }));
+    el.querySelectorAll('[data-convert]').forEach((b) => b.addEventListener('click', (ev) => { ev.stopPropagation(); if (typeof window.openOperationalFormV751 === 'function') window.openOperationalFormV751('NEW_ADMISSION'); }));
+    el.querySelectorAll('[data-link-open]').forEach((b) => b.addEventListener('click', (ev) => { ev.stopPropagation(); panel(el, 'link'); }));
+    if (R) R.bindLinkPanel(el, { description: `${S.kind === 'franchise' ? 'Franchise lead' : 'Student lead'} ${x.leadId} · ${x.name || ''} · ${x.branch || x.city || ''}`, branch: x.branch || '' });
     el.querySelectorAll('[data-ai12149]').forEach((b) => b.addEventListener('click', (ev) => { ev.stopPropagation(); if (window.SamyakBolnaDesksV12149) window.SamyakBolnaDesksV12149.callEntity('student_lead', { leadId: x.leadId }, b); else toast('AI calling is loading — try again in a moment'); }));
     el.querySelectorAll('[data-bolna]').forEach((b) => b.addEventListener('click', (ev) => { ev.stopPropagation(); if (typeof window.smyk12138TriggerBolnaAiCall === 'function') window.smyk12138TriggerBolnaAiCall(x.leadId, b); else toast('Bolna AI is available inside the classic Franchise view'); }));
     el.querySelectorAll('[data-call]').forEach((b) => b.addEventListener('click', async () => {

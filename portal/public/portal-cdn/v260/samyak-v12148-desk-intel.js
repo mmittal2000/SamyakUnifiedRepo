@@ -91,6 +91,16 @@
     document.body.appendChild(wrap);
   }
   window.openPulseStripV12148 = popStrip;
+  // v12.1.56 (Gate 175): the inline Student 360° box (samyak-v12156-inline-rows.js) mounts the same pulse strip in place.
+  window.renderPulseStripIntoV12148 = function (host, eid) {
+    if (!host || !eid) return;
+    host.innerHTML = '<div class="s48muted">Loading satisfaction pulse…</div>';
+    api('GET', `/api/v12148/pulse/student/${encodeURIComponent(eid)}`).then(d => {
+      if (d.ok && d.found) { host.innerHTML = stripHtml(d.strip); wireJumps(host); }
+      else if (d.httpStatus === 403 || d.httpStatus === 401) host.innerHTML = '';
+      else host.innerHTML = `<div class="s48muted">💗 ${esc(d.note || d.error || 'Pulse not available')}</div>`;
+    });
+  };
 
   // ---------------------------------------- Student 360° popup: inject strip
   const injected = new WeakSet();

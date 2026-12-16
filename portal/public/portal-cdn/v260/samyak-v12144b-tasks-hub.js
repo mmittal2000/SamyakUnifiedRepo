@@ -22,7 +22,8 @@
     CORRECTIONS: '✏️ Corrections',
     ONBOARDING: '🧑‍💼 Onboarding Approvals',
     APPROVALS: '🛎 Approvals & Flags',
-    DISCREPANCIES: '⚖️ Discrepancies'
+    DISCREPANCIES: '⚖️ Discrepancies',
+    TICKETS: '🎫 Tickets'
   };
   const TAB_LABELS_V12153 = TAB_LABELS;
   const FILTERS = [
@@ -74,6 +75,9 @@
     const scope = lens();
     const sum = await api('GET', `/api/v12144b/tasks-hub/summary?scope=${scope}`);
     if (!sum.ok || !Array.isArray(sum.tabs) || !sum.tabs.length) return false; // fail-open to v12.1.44 hub
+    // v12.1.56 (Gate 175): 🎫 Tickets queue joins the hub for every signed-in staff member (the tickets API scopes
+    // rows to reporter / assignee / admin visibility server-side).
+    if (!sum.tabs.includes('TICKETS')) sum.tabs = sum.tabs.concat(['TICKETS']);
     S.lastSummary = sum;
     if (!sum.tabs.includes(S.tab)) S.tab = sum.tabs[0];
     setTopBadge(Number(sum.badge || 0));
@@ -96,7 +100,7 @@
       Promise.resolve(typeof window.renderActiveStage === 'function' ? window.renderActiveStage() : null).finally(() => setTimeout(done, 300));
     });
     const body = stage.querySelector('#smyk12144bBody');
-    const r = { MY_TASKS: renderMyTasks, CORRECTIONS: renderCorrections, ONBOARDING: renderOnboarding, APPROVALS: renderApprovals, DISCREPANCIES: renderDiscrepancies }[S.tab];
+    const r = { MY_TASKS: renderMyTasks, CORRECTIONS: renderCorrections, ONBOARDING: renderOnboarding, APPROVALS: renderApprovals, DISCREPANCIES: renderDiscrepancies, TICKETS: renderTickets }[S.tab];
     await (r || renderMyTasks)(body, stage, scope, sum);
     return true;
   };
@@ -140,11 +144,8 @@
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;">${pills}</div>
         ${data.persisted === 'memory' ? '<div style="font-size:11px;color:#b45309;margin-top:6px;">Tasks are held in memory until the tasks database migration is applied.</div>' : ''}
       </div>
-      <div style="display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap;">
-        <div data-list style="flex:2 1 380px;min-width:0;">
+      <div data-list style="min-width:0;">
           ${items.length ? items.map(taskRow).join('') : `<div class="card700" style="padding:18px;text-align:center;color:#64748b;">Nothing here. ${S.filter === 'ASSIGNED_TO_ME' ? 'You are all caught up ✨' : ''}</div>`}
-        </div>
-        <div data-panel style="flex:1 1 320px;min-width:280px;"></div>
       </div>`;
     el.querySelectorAll('[data-filter]').forEach((b) => b.addEventListener('click', () => { S.filter = b.getAttribute('data-filter'); refresh(stage); }));
     el.querySelector('[data-quickadd]').addEventListener('submit', async (ev) => {
@@ -167,8 +168,25 @@
       if (!r.ok) return toast(`⛔ ${r.error || 'Could not update'}`);
       refresh(stage);
     }));
-    el.querySelectorAll('[data-open]').forEach((row) => row.addEventListener('click', () => { S.openTaskId = row.getAttribute('data-open'); renderPanel(el.querySelector('[data-panel]'), items, stage); }));
-    renderPanel(el.querySelector('[data-panel]'), items, stage);
+    // v12.1.56 (Gate 175): row click / ▾ grows the SAME task card with the full detail + inline actions (the old
+    // right-hand side panel is gone). The shared router in samyak-v12156-inline-rows.js owns the click.
+    const R = window.SamyakRowsV12156;
+    items.forEach((t) => {
+      if (!R) return;
+      R.setItem('task', t.taskId, Object.assign({}, t, {
+        __renderTask: (host, close) => { S.openTaskId = t.taskId; renderPanel(host, items, stage, close); },
+        __toggleDone: async (btn) => {
+          if (btn) btn.disabled = true;
+          const r = await api('PATCH', `/api/v12144b/tasks/${encodeURIComponent(t.taskId)}`, { status: t.status === 'DONE' ? 'OPEN' : 'DONE' });
+          if (!r.ok) { if (btn) btn.disabled = false; return toast(`⛔ ${r.error || 'Could not update'}`); }
+          toast(t.status === 'DONE' ? '↺ Reopened' : '✅ Done'); refresh(stage);
+        }
+      }));
+    });
+    if (S.openTaskId && R) {
+      const row = el.querySelector(`[data-open="${CSS.escape(S.openTaskId)}"]`);
+      if (row) R.expand(row, 'task', S.openTaskId, {});
+    }
   }
 
   function taskRow(t) {
@@ -179,7 +197,8 @@
       t.isOverdue ? '<span style="background:#fee2e2;color:#b91c1c;border-radius:6px;padding:1px 6px;">Overdue</span>' : ''
     ].join(' ');
     const who = t.assigneeEmail || (t.assigneeRole ? `Role: ${t.assigneeRole}` : '');
-    return `<div class="card700" data-open="${esc(t.taskId)}" style="padding:10px 12px;margin-bottom:6px;cursor:pointer;border-left:4px solid ${PRIO_COLOR[t.priority] || '#94a3b8'};${S.openTaskId === t.taskId ? 'outline:2px solid #0f172a;' : ''}">
+    const R = window.SamyakRowsV12156;
+    return `<div class="card700" data-open="${esc(t.taskId)}" data-smyk156-row="1" data-smyk156-kind="task" data-smyk156-id="${esc(t.taskId)}" style="padding:10px 12px;margin-bottom:0;margin-top:6px;cursor:pointer;border-left:4px solid ${PRIO_COLOR[t.priority] || '#94a3b8'};">
       <div style="display:flex;gap:10px;align-items:flex-start;">
         <button type="button" data-done="${esc(t.taskId)}" data-isdone="${t.status === 'DONE' ? 1 : 0}" title="${t.status === 'DONE' ? 'Reopen' : 'Mark done'}" style="width:20px;height:20px;border-radius:50%;border:2px solid ${PRIO_COLOR[t.priority] || '#94a3b8'};background:${t.status === 'DONE' ? (PRIO_COLOR[t.priority] || '#94a3b8') : '#fff'};color:#fff;font-size:11px;cursor:pointer;flex:none;">${t.status === 'DONE' ? '✓' : ''}</button>
         <div style="flex:1;min-width:0;">
@@ -189,11 +208,12 @@
             ${t.sourceType && t.sourceType !== 'MANUAL' ? `<span>🔗 ${esc(t.sourceType)}${t.sourceRef ? ' ' + esc(t.sourceRef) : ''}</span>` : ''}
           </div>
         </div>
+        ${R ? R.actionsHtml('task', t.taskId) : ''}
       </div>
     </div>`;
   }
 
-  function renderPanel(panel, items, stage) {
+  function renderPanel(panel, items, stage, onClose) {
     const t = items.find((x) => x.taskId === S.openTaskId);
     if (!panel) return;
     if (!t) { panel.innerHTML = '<div class="card700" style="padding:16px;color:#64748b;font-size:12.5px;">Select a task to see subtasks, dependencies and details.</div>'; return; }
@@ -238,13 +258,16 @@
         ${(t.blocks || []).map((b) => `<div style="margin-top:3px;"><span style="background:#fef3c7;border-radius:6px;padding:1px 6px;">⛓ Blocks</span> ${esc(b.title)}</div>`).join('')}
         ${!(t.blockedBy || []).length && !(t.blocks || []).length ? '<span style="color:#94a3b8;">None.</span>' : ''}</div>
       ${ro || !otherOpts ? '' : `<div style="display:flex;gap:4px;margin-top:6px;"><select data-depadd style="flex:1;padding:6px;border:1px solid #cbd5e1;border-radius:8px;font-size:12px;"><option value="">Link: blocked by…</option>${otherOpts}</select></div>`}
-      ${ro ? '<div style="font-size:11.5px;color:#64748b;margin-top:12px;">View only — only the assignee, the creator or an admin can change this task.</div>' : `<div style="display:flex;gap:6px;margin-top:14px;flex-wrap:wrap;">
-        <button type="button" class="btn700 btn700-amber" data-markdone>${t.status === 'DONE' ? '↺ Reopen' : '✓ Mark done'}</button>
-        <button type="button" class="btn700 btn700-soft" data-cancel style="color:#b91c1c;">Cancel task</button></div>`}
+      <div style="font-size:11.5px;color:#64748b;margin-top:10px;">🕒 ${t.createdAt ? 'Created ' + esc(String(t.createdAt).slice(0, 16).replace('T', ' ')) + ' · ' : ''}${t.dueDate ? 'Due ' + esc(t.dueDate) : 'No due date'}${t.isOverdue ? ' · <b style="color:#b91c1c;">Overdue</b>' : ''}${t.completedAt ? ' · Done ' + esc(String(t.completedAt).slice(0, 16).replace('T', ' ')) : ''}</div>
+      ${ro ? '<div style="font-size:11.5px;color:#64748b;margin-top:12px;">View only — only the assignee, the creator or an admin can change this task.</div>' : `<div data-smyk156-panel="note" style="margin-top:12px;">
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;"><input data-note-in data-smyk156-focus="1" maxlength="200" placeholder="💬 Note / remark (saved to this task's checklist)" style="flex:1 1 240px;padding:6px 8px;border:1px solid #cbd5e1;border-radius:8px;font-size:12.5px;"><button type="button" class="btn700 btn700-soft" data-note-save>💬 Save note</button></div>
+        <div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap;">
+        <button type="button" class="btn700 btn700-amber" data-markdone>${t.status === 'DONE' ? '↺ Reopen' : '✅ Mark done'}</button>
+        <button type="button" class="btn700 btn700-soft" data-cancel style="color:#b91c1c;">Cancel task</button></div></div>`}
     </div>`;
     const base = `/api/v12144b/tasks/${encodeURIComponent(t.taskId)}`;
     const after = async (r, okMsg) => { if (!r.ok) { toast(`⛔ ${r.error || 'Failed'}`); return; } if (okMsg) toast(okMsg); await refresh(stage); };
-    panel.querySelector('[data-close]').addEventListener('click', () => { S.openTaskId = ''; renderPanel(panel, items, stage); });
+    panel.querySelector('[data-close]').addEventListener('click', (ev) => { ev.stopPropagation(); S.openTaskId = ''; if (typeof onClose === 'function') onClose(); else renderPanel(panel, items, stage); });
     if (ro) return;
     panel.querySelector('[data-f="assignee"]').addEventListener('change', async (ev) => {
       const v = ev.target.value;
@@ -261,7 +284,18 @@
     const da = panel.querySelector('[data-depadd]');
     if (da) da.addEventListener('change', async () => { if (da.value) await after(await api('POST', `${base}/dependencies`, { dependsOnTaskId: da.value }), '⛓ Linked'); });
     panel.querySelector('[data-markdone]').addEventListener('click', async () => after(await api('PATCH', base, { status: t.status === 'DONE' ? 'OPEN' : 'DONE' }), t.status === 'DONE' ? '↺ Reopened' : '✅ Done'));
-    panel.querySelector('[data-cancel]').addEventListener('click', async () => { if (window.confirm('Cancel this task?')) { S.openTaskId = ''; await after(await api('PATCH', base, { status: 'CANCELLED' }), 'Task cancelled'); } });
+    // v12.1.56: inline 2-step cancel (no native confirm dialog).
+    const cbtn = panel.querySelector('[data-cancel]');
+    cbtn.addEventListener('click', async () => {
+      if (cbtn.getAttribute('data-armed') !== '1') { cbtn.setAttribute('data-armed', '1'); cbtn.textContent = '⚠️ Confirm cancel'; return; }
+      S.openTaskId = ''; await after(await api('PATCH', base, { status: 'CANCELLED' }), 'Task cancelled');
+    });
+    const nbtn = panel.querySelector('[data-note-save]');
+    if (nbtn) nbtn.addEventListener('click', async () => {
+      const v = (panel.querySelector('[data-note-in]') || {}).value || '';
+      if (v.trim().length < 2) return;
+      await after(await api('POST', `${base}/subtasks`, { title: `💬 ${v.trim()}` }), '💬 Note saved');
+    });
   }
 
   // ==========================================================================
@@ -352,18 +386,74 @@
   // ==========================================================================
   // Approvals & Flags (embeds the v12.1.44 approvals / staff payments / settlement hub)
   // ==========================================================================
+  // v12.1.56 (Gate 175): Approvals render as unified 2-level rows (Tier · request · branch · amount · status ·
+  // Actions). Approve / Reject happen inline in the expanded row; the v12.1.44 digest & settings stay one click
+  // away in a collapsed section, and remain the full fallback when the queue API is unavailable.
   async function renderApprovals(el, stage, scope, sum) {
     const d = (sum && sum.counts && sum.counts.APPROVALS_DETAIL) || {};
+    const R = window.SamyakRowsV12156;
+    const q = R ? await api('GET', '/api/v12144/approvals/queue') : { ok: false };
+    const all = q.ok && q.tiers ? [].concat(q.tiers.tier3 || [], q.tiers.tier2 || [], q.tiers.tier1 || []) : [];
     el.innerHTML = `<div class="card700" style="padding:10px 14px;margin-bottom:10px;font-size:12.5px;display:flex;gap:14px;flex-wrap:wrap;">
         <span>🛎 Department approvals: <b>${Number(d.deptIssues || 0)}</b></span>
         <span>💸 Staff payment requests: <b>${Number(d.staffPayments || 0)}</b></span>
         ${d.liveFlaggedForms ? `<span>🚩 Live-flagged forms: <b>${Number(d.liveFlaggedForms)}</b></span>` : ''}
-      </div><div data-embed></div>`;
+      </div>
+      ${q.ok ? `<div class="smyk156-list" data-smyk156-list="approvals">
+        <div class="smyk156-lr hdr"><span>Tier</span><span>Request · ID</span><span class="w">Branch</span><span class="w">Queue</span><span>Amount</span><span class="w">Status</span><span style="text-align:right">Actions</span></div>
+        ${all.length ? all.map((a) => `<div class="smyk156-lr" data-smyk156-row="1" data-smyk156-kind="approval" data-smyk156-id="${esc(a.id)}">
+          <span><span class="smyk156-tag ${a.tier === 3 ? 'bad' : a.tier === 2 ? 'warn' : 'ok'}">Tier ${esc(a.tier)}</span></span>
+          <span><strong>${esc(a.title || a.summary || a.category || 'Approval')}</strong> · ${esc(a.id)}</span>
+          <span class="w">${esc(a.branch || '')}</span><span class="w">${esc(a.queue || '')}</span><span>${inr(a.amountRs)}</span><span class="w">${esc(a.status || '')}</span>
+          <span>${R.actionsHtml('approval', a.id)}</span></div>`).join('') : '<div style="padding:14px;color:#64748b;font-size:12.5px;">No pending approvals in your queues ✨</div>'}
+      </div>` : ''}
+      <details data-v12156-legacy-approvals ${q.ok ? '' : 'open'} style="margin-top:10px;"><summary style="cursor:pointer;font-size:12.5px;font-weight:800;color:#475569;">⚙️ Approval digest, tiers &amp; settings</summary><div data-embed style="margin-top:8px;"></div></details>`;
+    if (q.ok && R) all.forEach((a) => R.setItem('approval', a.id, Object.assign({}, a, {})));
     const host = el.querySelector('[data-embed]');
-    if (typeof window.renderTasksHubV12144 === 'function') {
-      try { if (await window.renderTasksHubV12144(host)) return; } catch (_e) {}
-    }
-    host.innerHTML = '<div class="card700" style="padding:14px;color:#64748b;">The approvals queue is not available for your login.</div>';
+    const fill = async () => {
+      if (host.getAttribute('data-filled') === '1') return;
+      host.setAttribute('data-filled', '1');
+      if (typeof window.renderTasksHubV12144 === 'function') {
+        try { if (await window.renderTasksHubV12144(host)) return; } catch (_e) {}
+      }
+      host.innerHTML = '<div class="card700" style="padding:14px;color:#64748b;">The approvals queue is not available for your login.</div>';
+    };
+    const det = el.querySelector('[data-v12156-legacy-approvals]');
+    if (det.open) await fill(); else det.addEventListener('toggle', () => { if (det.open) fill(); });
+    S.onApprovalChange = () => refresh(stage);
+  }
+
+  // ==========================================================================
+  // 🎫 Tickets (v12.1.56 Gate 175) — helpdesk tickets as unified 2-level rows; Resolve / note / reopen inline.
+  // ==========================================================================
+  async function renderTickets(el, stage) {
+    const R = window.SamyakRowsV12156;
+    S.ticketFilter = S.ticketFilter || 'OPEN';
+    const r = await api('GET', '/api/v1219/tickets');
+    if (!r.ok) { el.innerHTML = `<div class="card700" style="padding:14px;color:#b91c1c;">${esc(r.error || 'Could not load tickets.')}</div>`; return; }
+    const all = Array.isArray(r.tickets) ? r.tickets : [];
+    const isOpen = (t) => !/RESOLVED|CLOSED/i.test(String(t.status || ''));
+    const list = S.ticketFilter === 'OPEN' ? all.filter(isOpen) : all;
+    const fpill = (k, label, n) => `<button type="button" data-tkf="${k}" style="padding:5px 11px;border-radius:999px;font-size:12px;font-weight:800;cursor:pointer;border:1px solid #cbd5e1;background:${S.ticketFilter === k ? '#0f172a' : '#fff'};color:${S.ticketFilter === k ? '#fff' : '#0f172a'};">${label} <span style="opacity:.75">${n}</span></button>`;
+    el.innerHTML = `<div class="card700" style="padding:10px 14px;margin-bottom:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        ${fpill('OPEN', '🟠 Open', all.filter(isOpen).length)}${fpill('ALL', '📋 All', all.length)}
+        <span style="font-size:12px;color:#64748b;">${Number(r.overdueCount || 0)} past SLA</span>
+        <span style="flex:1"></span>
+        ${typeof window.openHelpdeskTicketsDrawerV1219 === 'function' ? '<button type="button" class="btn700 btn700-amber" data-tk-raise>🎫 Raise ticket</button>' : ''}
+      </div>
+      <div class="smyk156-list" data-smyk156-list="tickets">
+        <div class="smyk156-lr hdr"><span>Status</span><span>Ticket · Title</span><span class="w">Branch</span><span class="w">Category</span><span>SLA</span><span class="w">Reporter</span><span style="text-align:right">Actions</span></div>
+        ${list.length ? list.map((t) => `<div class="smyk156-lr" data-smyk156-row="1" data-smyk156-kind="ticket" data-smyk156-id="${esc(t.ticketId)}">
+          <span><span class="smyk156-tag ${t.isOverdue ? 'bad' : isOpen(t) ? 'warn' : 'ok'}">${esc(t.status || '')}</span></span>
+          <span><strong>${esc(t.ticketId)}</strong> · ${esc(t.title || '')}</span>
+          <span class="w">${esc(t.branch || '')}</span><span class="w">${esc(t.categoryLabel || t.category || '')}</span>
+          <span>${esc(t.slaBadge || t.slaCountdown || (t.slaDueAt ? String(t.slaDueAt).slice(0, 10) : ''))}</span><span class="w">${esc(t.reporterName || '')}</span>
+          <span>${R ? R.actionsHtml('ticket', t.ticketId) : ''}</span></div>`).join('') : '<div style="padding:14px;color:#64748b;font-size:12.5px;">No tickets here ✨</div>'}
+      </div>`;
+    if (R) list.forEach((t) => R.setItem('ticket', t.ticketId, t));
+    el.querySelectorAll('[data-tkf]').forEach((b) => b.addEventListener('click', () => { S.ticketFilter = b.getAttribute('data-tkf'); renderTickets(el, stage); }));
+    const raise = el.querySelector('[data-tk-raise]');
+    if (raise) raise.addEventListener('click', () => window.openHelpdeskTicketsDrawerV1219('raise'));
   }
 
   // ==========================================================================

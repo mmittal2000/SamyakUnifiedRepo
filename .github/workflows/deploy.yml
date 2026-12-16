@@ -10,11 +10,6 @@ on:
         default: 'all'
         type: choice
         options: [ all, gas-only, portal-only, test-only ]
-      emergency_override:
-        description: 'CMD Emergency Override (bypass Mon-Fri 09:30-20:15 IST deploy freeze)'
-        required: false
-        default: false
-        type: boolean
 
 env:
   GCP_PROJECT: samyak-one-portal
@@ -46,29 +41,6 @@ jobs:
 
           echo "=== Gate 1: Local sanity suite ==="
           python3 portal/samyak_sanity_test.py --local --dir ./portal
-
-      - name: Weekday IST Deploy Window Guard (Mon-Fri 09:30-20:15 IST Lock)
-        if: inputs.target != 'test-only'
-        shell: bash
-        env:
-          EMERGENCY_OVERRIDE: ${{ inputs.emergency_override || false }}
-          COMMIT_MSG: ${{ github.event.head_commit.message || '' }}
-        run: |
-          set -euo pipefail
-          IST_DOW=$(TZ=Asia/Kolkata date +%u)
-          IST_HHMM=$(TZ=Asia/Kolkata date +%H%M)
-          IST_HUMAN=$(TZ=Asia/Kolkata date '+%a %Y-%m-%d %H:%M IST')
-          echo "Deploy window check: ${IST_HUMAN} (DOW=${IST_DOW}, HHMM=${IST_HHMM})"
-          if [ "$IST_DOW" -le 5 ] && [ "$IST_HHMM" -ge 0930 ] && [ "$IST_HHMM" -lt 2015 ]; then
-            if [ "$EMERGENCY_OVERRIDE" = "true" ] || echo "$COMMIT_MSG" | grep -q '\[CMD-EMERGENCY\]'; then
-              echo "::warning::CMD Emergency Override active during weekday freeze (${IST_HUMAN}). Proceeding with deploy."
-            else
-              echo "::error::BLOCKED by Monday Production Safety Lock: Live Cloud Run / GAS pushes are frozen Mon-Fri 09:30-20:15 IST (current: ${IST_HUMAN}). Routine deploys run after 20:15 IST. Use workflow_dispatch emergency_override=true or include [CMD-EMERGENCY] in commit message for CMD-approved emergencies."
-              exit 1
-            fi
-          else
-            echo "PASS: Outside Mon-Fri 09:30-20:15 IST daytime freeze (${IST_HUMAN})."
-          fi
 
       - name: Push Apps Script (clasp)
         if: inputs.target != 'portal-only' && inputs.target != 'test-only'

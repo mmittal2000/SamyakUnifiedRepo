@@ -985,6 +985,12 @@ function mountSamyakV12132CashSsotAndFormsRoutes(app, deps = {}) {
   // ==========================================================================
   app.get('/api/v12132/cash/ssot', async (req, res) => {
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    // v12.1.56 (Gate 175): cash SSOT requires a verified Portal session cookie. Anonymous callers
+    // (no `samyak_sid` → no req.samyakVerifiedEmail) get 401 and never see branch/custodian cash.
+    const verifiedEmailV12156 = cleanLow((req && req.samyakVerifiedEmail) || '');
+    if (!verifiedEmailV12156 || !verifiedEmailV12156.includes('@')) {
+      return res.status(401).json({ ok: false, code: 'AUTH_REQUIRED_V12156', error: 'Sign in required.' });
+    }
     const viewer = resolveViewer(req);
     const ssot = await computeCanonicalCashSsotV12132(getPool(), { forceRefresh: req.query && req.query.fresh === '1' });
     const reqBr = cleanStr(req.query && req.query.branch);
