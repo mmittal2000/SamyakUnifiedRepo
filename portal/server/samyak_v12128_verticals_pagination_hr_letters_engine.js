@@ -617,7 +617,7 @@ function mountV12128HardenedRoutes(app, deps = {}) {
       gate1Rule: 'Portal-Only Access: Monika Sain + CMD (activates login & Brand-Owned Staff; does NOT unlock Payroll)',
       gate2Rule: 'HR & Payroll Approval: Rakesh Kumar (SMYK00288) + CMD (Monika/Admins 403 blocked)',
       viewerPermissions: {
-        canApprovePortalGate1: Boolean(viewer.isStrictCmd || viewer.isMonika),
+        canApprovePortalGate1: Boolean(viewer.isStrictCmd || viewer.isMonika || (ADMIN_EMAILS.has(viewer.email) && process.env.SAMYAK_V12157_SUBADMIN_FINAL !== '0')),
         canApproveHrPayrollGate2: Boolean(viewer.isStrictCmd || viewer.isRakeshHr)
       },
       items: rows
@@ -628,7 +628,7 @@ function mountV12128HardenedRoutes(app, deps = {}) {
   app.post('/api/v12128/onboarding/brand-owned/approve-portal', async (req, res) => {
     const b = req.body || {};
     const viewer = resolveViewer(req, b);
-    if (!viewer.isStrictCmd && !viewer.isMonika) {
+    if (!viewer.isStrictCmd && !viewer.isMonika && !(ADMIN_EMAILS.has(viewer.email) && process.env.SAMYAK_V12157_SUBADMIN_FINAL !== '0')) { // v12.1.57 Sub-Admin parity (Meghna = Monika)
       return res.status(403).json({
         ok: false,
         code: 'BRAND_ONB_GATE1_MONIKA_CMD_ONLY',

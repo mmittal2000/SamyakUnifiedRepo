@@ -51,7 +51,7 @@ const GIRISH_EMAILS_V12135 = new Set(['ggoyal75top@gmail.com', 'girish.goyal@sam
 const HIRING_TEAM_EMAILS_V12135 = new Set([
   'avantikajhalani21.aj@gmail.com', 'avantika@samyakinfotech.com',
   'hemlata.samyak@gmail.com', 'hemlata@samyakinfotech.com', 'thisishemlatasain@gmail.com', 'hemlatasain201@gmail.com',
-  'rklodi95@gmail.com', 'mmittal2000@gmail.com', 'monikasain223@gmail.com', 'meghna@samyakinfotech.com'
+  'rklodi95@gmail.com', 'mmittal2000@gmail.com', 'monikasain223@gmail.com', 'meghna@samyakinfotech.com', 'smilewithmahak@gmail.com'
 ]);
 
 function cleanStr(v) { return String(v == null ? '' : v).trim(); }

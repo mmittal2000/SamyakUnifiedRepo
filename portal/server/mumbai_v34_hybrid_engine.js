@@ -3696,7 +3696,7 @@ ${HEAD_ANTI_FLICKER_V532}
 <script defer src="/portal-cdn/v260/samyak-v12111-subtab-isolation-polish.js?v=12111&b=12138&u=12153"></script>
 <script defer src="/portal-cdn/v260/samyak-v12143-admin-pending.js?v=12143&p=158"></script>
 <script defer src="/portal-cdn/v260/samyak-v12144-mega-release.js?v=12144&p=160&t=12150"></script>
-<script defer src="/portal-cdn/v260/samyak-v12144b-tasks-hub.js?v=12144b&p=161&t=12150&k=172&r=175"></script>
+<script defer src="/portal-cdn/v260/samyak-v12144b-tasks-hub.js?v=12144b&p=161&t=12150&k=172&r=176"></script>
 <script defer src="/portal-cdn/v260/samyak-v12145-pulse-cockpit.js?v=12145&p=162"></script>
 <script defer src="/portal-cdn/v260/samyak-v12146-sales-cockpit.js?v=12146&p=164&t=12150&u=12153&k=174&r=175"></script>
 <script defer src="/portal-cdn/v260/samyak-v12147-partner-hiring.js?v=12147&p=165&t=12150"></script>
@@ -3704,7 +3704,8 @@ ${HEAD_ANTI_FLICKER_V532}
 <script defer src="/portal-cdn/v260/samyak-v12149-bolna-desks.js?v=12149&g=167"></script>
 <script defer src="/portal-cdn/v260/samyak-v12150-pro-ui.js?v=12150&g=168"></script>
 <script defer src="/portal-cdn/v260/samyak-v12153-ui-clean.js?v=12153&g=171&k=174"></script>
-<script defer src="/portal-cdn/v260/samyak-v12156-inline-rows.js?v=12156&g=175"></script>
+<script defer src="/portal-cdn/v260/samyak-v12156-inline-rows.js?v=12156&g=176"></script>
+<script defer src="/portal-cdn/v260/samyak-v12157-approvals.js?v=12157&g=176"></script>
 <script defer src="/portal-cdn/v260/samyak-v1214-mobile-app-camera-attendance.min.js?v=12127&b=12127"></script>
 <script defer src="/portal-cdn/v260/samyak-v1215-cert-forms-settlement-hisab.min.js?v=12150&b=9998"></script>
 <meta name="samyak-lazy-module" data-module="night-build-os" content="/portal-cdn/v260/samyak-v12135-night-build-os.js?v=12140&u=12153" />

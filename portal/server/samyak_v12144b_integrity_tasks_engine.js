@@ -886,10 +886,11 @@ async function hubSummaryV12144b(pool, viewer, scope, deps) {
   if (tabs.includes('ONBOARDING')) {
     try {
       const v43 = require('./samyak_v12143_admin_pending_onboarding_certs_engine');
-      const vw = { email: viewer.email, realEmail: viewer.realEmail, isCmd: viewer.isCmd, isSubAdmin: viewer.isSubAdmin, isMonika: viewer.named === 'MONIKA', isPriyanka: viewer.named === 'PRIYANKA', isRakesh: viewer.named === 'RAKESH' };
+      const vw = { email: viewer.email, realEmail: viewer.realEmail, isCmd: viewer.isCmd, isSubAdmin: viewer.isSubAdmin, isMonika: viewer.named === 'MONIKA', isSubAdminParity: Boolean(viewer.named === 'MONIKA' || (viewer.isSubAdmin && process.env.SAMYAK_V12157_SUBADMIN_FINAL !== '0')), isPriyanka: viewer.named === 'PRIYANKA', isRakesh: viewer.named === 'RAKESH' };
       const r = await v43.loadOnboardingScopedV12143(pool, vw, deps, {});
       const items = r.items || [];
-      counts.ONBOARDING = isWe ? items.length : items.filter(x => (x.actionableGates || []).length > 0).length;
+      // v12.1.57: "mine" = the NEXT gate is one this viewer can act on (not just any gate) — no more phantom 409s.
+      counts.ONBOARDING = isWe ? items.length : items.filter(x => (x.actionableGates || []).includes(x.nextGate)).length;
     } catch (_e) { unavailable.push('ONBOARDING'); }
   }
   if (tabs.includes('APPROVALS')) {

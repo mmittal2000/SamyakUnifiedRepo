@@ -39,6 +39,27 @@
   function inr(n) { return '₹' + Number(n || 0).toLocaleString('en-IN'); }
   function lens() { try { return window.localStorage.getItem('smyk710_lens') === 'I' ? 'I' : 'WE'; } catch (_e) { return 'WE'; } }
   function toast(msg) { if (typeof window.toastV700 === 'function') window.toastV700(msg); else if (typeof window.showToast === 'function') window.showToast(msg); else console.info(msg); }
+  // v12.1.57 (Gate 176): zero popups — a reason / note is asked INLINE right under the clicked control (no window.prompt).
+  // Resolves the trimmed text, '' when optional and left empty, or null when cancelled.
+  function inlineAsk(anchor, label, opts) {
+    const o = opts || {};
+    return new Promise((resolve) => {
+      const host = (anchor && (anchor.closest('td, [data-o157], div'))) || anchor.parentNode;
+      const old = host.querySelector(':scope > [data-ask157]'); if (old) old.remove();
+      const box = document.createElement('div');
+      box.setAttribute('data-ask157', '1');
+      box.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px;white-space:normal;';
+      box.innerHTML = `<input type="text" class="smyk156-in" style="flex:1 1 220px;" maxlength="400" placeholder="${esc(label)}" value="${esc(o.value || '')}"><button type="button" class="smyk156-btn pri" data-ok>${esc(o.okLabel || 'Submit')}</button><button type="button" class="smyk156-btn" data-no>Cancel</button><span class="smyk156-err" data-er></span>`;
+      host.appendChild(box);
+      const inp = box.querySelector('input');
+      const done = (v) => { box.remove(); resolve(v); };
+      const ok = () => { const v = inp.value.trim(); if (o.required && !v) { box.querySelector('[data-er]').textContent = 'Required'; return; } done(v); };
+      box.querySelector('[data-ok]').addEventListener('click', (ev) => { ev.stopPropagation(); ok(); });
+      box.querySelector('[data-no]').addEventListener('click', (ev) => { ev.stopPropagation(); done(null); });
+      inp.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') ok(); if (ev.key === 'Escape') done(null); });
+      try { inp.focus({ preventScroll: true }); } catch (_e) { /* ignore */ }
+    });
+  }
 
   async function api(method, url, body) {
     try {
@@ -332,7 +353,7 @@
     </div>`;
     el.querySelectorAll('[data-cact]').forEach((b) => b.addEventListener('click', async () => {
       const action = b.getAttribute('data-cact');
-      const remarks = action === 'REJECT' ? window.prompt('Reason for rejecting (sent to the requester):', '') : '';
+      const remarks = action === 'REJECT' ? await inlineAsk(b, 'Reason for rejecting (sent to the requester)', { required: true, okLabel: 'Reject' }) : '';
       if (action === 'REJECT' && remarks === null) return;
       const res = await api('POST', '/api/v76/corrections/act', { requestId: b.getAttribute('data-id'), action, remarks: remarks || undefined });
       toast(res.ok ? `✅ ${action.replace('_', ' ')} done` : `⛔ ${res.error || 'Failed'}`);
@@ -348,19 +369,21 @@
     const r = await api('GET', '/api/v12143/onboarding/queue');
     if (!r.ok) { el.innerHTML = `<div class="card700" style="padding:14px;color:#b91c1c;">${esc(r.error || 'Could not load onboarding approvals.')}</div>`; return; }
     const all = r.items || [];
-    const items = scope === 'I' ? all.filter((x) => (x.actionableGates || []).length) : all;
+    // v12.1.57: "mine" = the NEXT gate is mine. Offering a later gate (e.g. Gate 2 while Gate 1 is still open) only produced 409s.
+    const items = scope === 'I' ? all.filter((x) => (x.actionableGates || []).includes(x.nextGate)) : all;
     el.innerHTML = `<div class="card700" style="padding:12px 14px;">
       <div style="font-weight:900;margin-bottom:8px;">🧑‍💼 Onboarding Approvals <span style="font-size:12px;color:#64748b;font-weight:700;">${items.length} pending${r.redactedView ? ' · salary figures are never sent to your login' : ''}</span></div>
       ${items.length ? items.map((o) => {
-        const gate = (o.actionableGates || []).includes(o.nextGate) ? o.nextGate : (o.actionableGates || [])[0];
-        return `<div style="border:1px solid #e2e8f0;border-radius:12px;padding:10px 12px;margin-bottom:8px;">
+        const gate = (o.actionableGates || []).includes(o.nextGate) ? o.nextGate : '';
+        const waitOn = o.nextGate === 'GATE1' ? 'Waiting on Gate 1 (Monika / Meghna)' : o.nextGate === 'GATE2' ? 'Waiting on Gate 2 (Rakesh — HR)' : 'Waiting on another approver';
+        return `<div data-o157="1" style="border:1px solid #e2e8f0;border-radius:12px;padding:10px 12px;margin-bottom:8px;">
           <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;">
             <div><b>${esc(o.fullName)}</b> <span style="color:#64748b;font-size:12px;">${esc(o.role)} · ${esc(o.homeBranch)} · ${esc(o.branchClass)}</span>
               <div style="font-size:11.5px;color:#64748b;">${esc(o.email)} · effective ${esc(o.effectiveDate || '—')} · next gate ${esc(o.nextGate || '—')}</div></div>
             <div style="white-space:nowrap;">${gate ? `
               <button type="button" class="btn700 btn700-amber" data-oact="APPROVE" data-gate="${esc(gate)}" data-id="${esc(o.onboardingId)}">Approve (${esc(gate)})</button>
               <button type="button" class="btn700 btn700-soft" data-oact="INFO" data-id="${esc(o.onboardingId)}">Request info</button>
-              <button type="button" class="btn700 btn700-soft" style="color:#b91c1c;" data-oact="REJECT" data-gate="${esc(gate)}" data-id="${esc(o.onboardingId)}">Reject</button>` : '<span style="font-size:11.5px;color:#94a3b8;">Waiting on another approver</span>'}</div>
+              <button type="button" class="btn700 btn700-soft" style="color:#b91c1c;" data-oact="REJECT" data-gate="${esc(gate)}" data-id="${esc(o.onboardingId)}">Reject</button>` : `<span style="font-size:11.5px;color:#94a3b8;">${esc(waitOn)}</span>`}</div>
           </div></div>`;
       }).join('') : '<div style="color:#64748b;font-size:12.5px;">No onboarding approvals waiting.</div>'}
     </div>`;
@@ -368,14 +391,14 @@
       const act = b.getAttribute('data-oact');
       const id = b.getAttribute('data-id');
       if (act === 'INFO') {
-        const note = window.prompt('What information is missing? (creates a task for the branch / requester)', '');
+        const note = await inlineAsk(b, 'What information is missing? (creates a task for the branch / requester)', { required: true, okLabel: 'Send' });
         if (!note) return;
         const row = items.find((x) => x.onboardingId === id) || {};
         const res = await api('POST', '/api/v12144b/tasks', { title: `Onboarding info needed: ${row.fullName || id} — ${note}`.slice(0, 240), description: `Onboarding ${id} (${row.homeBranch || ''}). ${note}`, priority: 'HIGH', assigneeRole: row.homeBranch ? `BRANCH:${row.homeBranch}` : 'HR', branch: row.homeBranch || '' });
         toast(res.ok ? '📨 Info request sent as a task' : `⛔ ${res.error || 'Failed'}`);
         return;
       }
-      const note = act === 'REJECT' ? window.prompt('Reason for rejecting:', '') : '';
+      const note = act === 'REJECT' ? await inlineAsk(b, 'Reason for rejecting', { required: true, okLabel: 'Reject' }) : '';
       if (act === 'REJECT' && note === null) return;
       const res = await api('POST', '/api/v12143/onboarding/act', { onboardingId: id, gate: b.getAttribute('data-gate'), decision: act, note: note || '' });
       toast(res.ok ? `✅ ${act === 'APPROVE' ? 'Approved' : 'Rejected'}` : `⛔ ${res.error || 'Failed'}`);
@@ -392,6 +415,30 @@
   async function renderApprovals(el, stage, scope, sum) {
     const d = (sum && sum.counts && sum.counts.APPROVALS_DETAIL) || {};
     const R = window.SamyakRowsV12156;
+    // v12.1.57 (Gate 176): 🟢 Tier 1 (6h human-first SLA countdown) · 🟡 Tier 2 batch (Approve All) · 🔴 Tier 3 (₹ impact +
+    // policy) · 🤖 AI Auto-Approved (inline Reject / Reconsider) · 📬 11 AM digest. The v12.1.56 list below is the fallback.
+    if (window.SamyakApprovalsV12157 && R && typeof R.register === 'function') {
+      // The previous content stays on screen until the v12.1.57 queue has answered (no blank flash, no stale-row race).
+      const box7 = document.createElement('div'); box7.setAttribute('data-v12157-approvals', '1');
+      const ok = await window.SamyakApprovalsV12157.render(box7, {
+        beforeMount: () => {
+          el.innerHTML = '<details data-v12156-legacy-approvals style="margin-top:10px;"><summary style="cursor:pointer;font-size:12.5px;font-weight:800;color:#475569;">⚙️ Staff payments, settlement &amp; approval settings</summary><div data-embed style="margin-top:8px;"></div></details>';
+          el.insertBefore(box7, el.firstChild);
+        },
+        onChange: () => { if (typeof S.onApprovalChange === 'function') S.onApprovalChange(); }
+      }).catch(() => false);
+      if (ok) {
+        const host7 = el.querySelector('[data-embed]'); const det7 = el.querySelector('[data-v12156-legacy-approvals]');
+        det7.addEventListener('toggle', async () => {
+          if (!det7.open || host7.getAttribute('data-filled') === '1') return;
+          host7.setAttribute('data-filled', '1');
+          if (typeof window.renderTasksHubV12144 === 'function') { try { if (await window.renderTasksHubV12144(host7)) return; } catch (_e) { /* fall through */ } }
+          host7.innerHTML = '<div class="card700" style="padding:14px;color:#64748b;">Not available for your login.</div>';
+        });
+        S.onApprovalChange = () => {};
+        return;
+      }
+    }
     const q = R ? await api('GET', '/api/v12144/approvals/queue') : { ok: false };
     const all = q.ok && q.tiers ? [].concat(q.tiers.tier3 || [], q.tiers.tier2 || [], q.tiers.tier1 || []) : [];
     el.innerHTML = `<div class="card700" style="padding:10px 14px;margin-bottom:10px;font-size:12.5px;display:flex;gap:14px;flex-wrap:wrap;">
@@ -494,11 +541,11 @@
       const action = b.getAttribute('data-dact');
       const body = { action, note: '' };
       if (action === 'REASSIGN') {
-        const who = window.prompt('Reassign to (staff email, or a role: ACCOUNTS / AUDIT / CMD):', 'ACCOUNTS');
+        const who = await inlineAsk(b, 'Reassign to (staff email, or a role: ACCOUNTS / AUDIT / CMD)', { value: 'ACCOUNTS', required: true, okLabel: 'Reassign' });
         if (!who) return;
         if (who.includes('@')) body.assigneeEmail = who.trim(); else body.assigneeRole = who.trim().toUpperCase();
       } else {
-        const note = window.prompt(action === 'RESOLVE' ? 'Resolution note (what was confirmed):' : 'Question for the branch (optional):', '');
+        const note = await inlineAsk(b, action === 'RESOLVE' ? 'Resolution note (what was confirmed)' : 'Question for the branch (optional)', { okLabel: 'Save' });
         if (note === null) return;
         body.note = note;
       }

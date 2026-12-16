@@ -12,6 +12,7 @@ const CMD_EMAIL_V12138 = 'mmittal2000@gmail.com';
 const VIEW_AS_ADMIN_EMAILS_V12138 = new Set([
   CMD_EMAIL_V12138,
   'monikasain223@gmail.com',
+  'smilewithmahak@gmail.com', // v12.1.57 Meghna live login (Sub-Admin parity)
   'meghna@samyakinfotech.com',
   'meghnagupta@samyakinfotech.com',
   'meghna.samyak@gmail.com',

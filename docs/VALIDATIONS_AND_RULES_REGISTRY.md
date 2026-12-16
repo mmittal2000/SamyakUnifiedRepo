@@ -666,3 +666,27 @@
 | **Classic view retired** | `samyak-v12146-sales-cockpit.js` `smartOn()` | Always | Unified 50/page table; automatic legacy fallback on `503` pre-migration kept | None |
 | **🎫 Tickets tab** | `samyak-v12144b-tasks-hub.js` `renderTickets` | Tasks hub | `GET /api/v1219/tickets` rows (Open / All); inline resolve / progress / close / reopen | None |
 | **Gate 175** | `portal/tests/test_v12156_gate175_universal_inline_rows_suite.js` | All rows above (static, fake-pool units, headless CMD / Counselor / Franchise at 1440×900) | Build fails on regression | None |
+
+## 34. v12.1.57 Monika = Meghna Sub-Admin Parity · 3-Tier AI Approvals · AI Auto-Approved Reject / Reconsider · 11:00 IST Digests · Branch Benchmarks (Gate 176) — **live** on `samyak-portal-v3-00723-tag` (100% since 16-Dec-2026 ~12:30 IST, CMD `[CMD-EMERGENCY]`, tag `v12157`, release `b5d609f`); `00721-may` (tag `v12156`) at 0% for rollback; table `samyak_v12157_digest_runs` created on first live digest
+
+| Rule / Lock | Exact Source (`file`, symbol) | Trigger Condition | HTTP / UI Code | Bypass / Override Policy |
+|---|---|---|---|---|
+| **Sub-Admin parity** | `samyak_v12157_approvals_parity_engine.js` `isSubAdminParityV12157`, `scopeForViewerV12157`; v12144 `MEGHNA_EMAILS_V12144`; v12143 `isSubAdminParity`; Meghna login added to v1051 / v12138 / v12136 / v970 / v12135 / v910 / v12128 lists | Monika or Meghna signed in | Identical tabs, 6 approval queues, onboarding gates, cert intake (`GET /api/v12157/parity/me`) | `SAMYAK_V12157_SUBADMIN_FINAL=0` (CMD) |
+| **Sub-Admin approval is final** | v770 `/api/v77/issues/act` `subAdminFinalV12157`; v760 `subAdminMoneyFinalV12157` / `canApproveCmdMoneyNow` | Sub-Admin approves a non-salary, non-Partner-fee item | No CMD escalation step | Kill switch above |
+| **Maker-checker** | v770 / v760 Sub-Admin path; `canDecideV12157` | Approver raised the request | `403` (`MAKER_CHECKER_V12157` / "Maker-Checker") | None (another approver) |
+| **Salary final = CMD only** | `canDecideV12157` (`SALARY_CMD_ONLY_V12157`), `itemVisibleV12157` | Salary item approve by non-CMD; salary item for Monika / Meghna / Priyanka | `403`; item hidden | None |
+| **Salary/CTC/Payroll route lock** | `createSalaryRouteLockMiddlewareV12157` (`SALARY_ROUTE_RE_V12157`, uses `isSalaryStripRequestV12143`) | Monika / Priyanka call payroll / salary-slip / CTC routes | `403 SALARY_LOCK_V12157` | `SAMYAK_V12157_SALARY_ROUTE_LOCK=0` (CMD) |
+| **Partner fee reduction stays CMD-only** | v12147 `assessPartnerFeeLockV12147` via `classifyApprovalTierBaseV12144` → overlay `cmdOnly` | Partner-branch fee reduction / discount | Tier 3, `403 CMD_ONLY_V12157` for non-CMD approve | CMD decision |
+| **6-working-hour human-first SLA** | v12144 `workingMsBetweenV12144` / `addWorkingHoursV12144` + `isPausedDayV12144` | Tier 1 item untouched | Auto-eligible after 6 h (Mon–Sat 10–19 IST; Sundays + `SAMYAK_APPROVAL_HOLIDAYS_IST` paused); countdown badge | ✋ Hold; runner DRY_RUN unless `SAMYAK_V12144_AUTO_APPROVER_MODE=LIVE` |
+| **Tier 1 / 2 / 3 overlay** | `overlayTierV12157`, `TIER1_RULES_V12157`, `TIER3_RULES_V12157` | Every pending dept issue | Tier 3 never auto; shows ₹ impact, policy, submitter, recommendation | `SAMYAK_V12157_TIERS=0` → v12.1.44 tiers |
+| **Certificate auto only when fully paid** | `loadDueMapV12157` (`v_canonical_student_fee_ledger.canonical_balance_due`) | `CERT_5GATE_HQ_PRINTOK` | Due ₹0 verified → Tier 1; due unknown → Tier 2; Brand-Owned due > 0 → Tier 3 | None |
+| **Tier 3 approval** | `canDecideV12157` | Approve on Tier 3 | CMD / Sub-Admin only (`TIER3_ELEVATED_ONLY_V12157`); acknowledgement + 10-char reason (`TIER3_JUSTIFY_V12157`) | None |
+| **Batch approve = Tier 2 only** | `POST /api/v12157/approvals/batch-approve` | Ticked rows | Only Tier 2 ≤ ₹2,000 each; others returned as `refused` | None |
+| **Reconsider** | `POST /api/v12157/approvals/:id/reconsider`, `inspectDownstreamV12157` | AI auto-approved item, CMD / Sub-Admin | Preview first; clean → atomic rollback; issued certificate / settled receipt → compensating cure + `portal_tasks` | None |
+| **Digest scope** | `buildDigestV12157`, `GET …/digest-preview` | Preview / 11:00 IST run | CMD org-wide; others own queue only (`403 DIGEST_OTHER_ROLE_V12157`); Priyanka Partner-owned only; no salary for Monika | None |
+| **Digest tick auth + idempotency** | `POST …/digest-tick`, `samyak_v12157_digest_runs` PK | Non-CMD without the scheduler key | `401` / `403`; dry-run by default; one row per approver per IST day | `SAMYAK_V12157_DIGEST=0`; e-mail only with `SAMYAK_V12157_DIGEST_EMAIL=1` |
+| **Branch Benchmarks** | `GET /api/v12157/admin/branch-benchmarks`, `BENCHMARK_TARGETS_V12157` | Non-CMD / non-Sub-Admin | `403 BENCHMARKS_ADMIN_ONLY_V12157`; Dec-26 capped ₹64,17,688 / full ₹89,70,000 | Targets change only by CMD |
+| **Next onboarding gate only** | `samyak-v12144b-tasks-hub.js` `renderOnboarding`; v12144b summary count | Row waiting on an earlier gate | No Approve button ("Waiting on Gate 1 (Monika / Meghna)") — ends the Gate 2 → `409 GATE1_REQUIRED` loop | None |
+| **Zero popups** | `samyak-v12157-approvals.js`, Tasks hub `inlineAsk` | Approve / reject / reassign / note | Inline inputs; 0 `window.prompt` / `confirm` in the new queues | None |
+| **Gate 176** | `portal/tests/test_v12157_gate176_approvals_parity_suite.js` | All rows above (static, server units, headless 6 roles) | Build fails on regression | None |
+

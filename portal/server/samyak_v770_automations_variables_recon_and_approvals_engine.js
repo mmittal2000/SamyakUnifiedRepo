@@ -215,6 +215,8 @@ function getAuthorizedDeptsForViewerV770(viewer) {
   const depts = new Set();
   if (v.isSubAdmin || /\bSUB[\s_-]*ADMIN\b/.test(roleBlob)) {
     ['SUB_ADMIN', 'AUDIT', 'DUE_DESK', 'EXAMS_DESK', 'HIRING', 'FRANCHISE', 'DM'].forEach(d => depts.add(d));
+    // v12.1.57 Sub-Admin parity (Monika = Meghna): Accounts + CMD department queues too (TKT-2026-1070).
+    if (process.env.SAMYAK_V12157_SUBADMIN_FINAL !== '0') ['ACCOUNTS', 'CMD'].forEach(d => depts.add(d));
   }
   if (v.isAccounts || /\bACCOUNTS?\b/.test(roleBlob)) depts.add('ACCOUNTS');
   if (v.isAudit || /\bAUDIT\b/.test(roleBlob)) depts.add('AUDIT');
@@ -248,8 +250,13 @@ function canViewerSeeControlPlaneSectionV770(viewer) {
     canEditVariables: isCmd, // Strictly CMD only mutates global hardening rules!
     canSeeReconciliations: isCmd || isSubAdmin || isAccounts || isAudit,
     canDrainBuffers: isCmd || isSubAdmin || isAccounts,
-    canRevertAutoApproval: isCmd || isAccounts || isAudit
+    canRevertAutoApproval: isCmd || isAccounts || isAudit || (isSubAdmin && process.env.SAMYAK_V12157_SUBADMIN_FINAL !== '0')
   };
+}
+
+function isSalaryIssueV12157(iss) {
+  const code = cleanStr(iss && iss.constraintCode).toUpperCase();
+  return /SALARY|PAYROLL|CTC/.test(code) || /\b(salary|ctc|payroll|increment|hike)\b/i.test(`${cleanStr(iss && iss.title)} ${cleanStr(iss && iss.formType)}`);
 }
 
 function filterIssueForViewerV770(iss, viewer, perms) {
@@ -270,7 +277,8 @@ function filterIssueForViewerV770(iss, viewer, perms) {
   }
   if (perms.authorizedDepts.includes(iss.department) || perms.authorizedDepts.includes(iss.secondaryDept)) {
     // Sub-Admin never sees CMD-exclusive money-delete overrides unless secondaryDept is SUB_ADMIN
-    if (iss.department === 'CMD' && !perms.isCmd && iss.secondaryDept !== 'SUB_ADMIN') return false;
+    // (v12.1.57: Sub-Admins see the CMD queue too, except salary items which stay CMD-only).
+    if (iss.department === 'CMD' && !perms.isCmd && iss.secondaryDept !== 'SUB_ADMIN' && !(perms.isSubAdmin && process.env.SAMYAK_V12157_SUBADMIN_FINAL !== '0' && !isSalaryIssueV12157(iss))) return false;
     return true;
   }
   return branchMatch;
@@ -1206,8 +1214,14 @@ function mountV770Routes(app, { resolveViewer, getPool, operationalFormsCatalog,
       });
     }
 
-    // Strict CMD-Final Gate on Money/Ledger Delete or >15% Waiver Final Commit
-    if (action === 'APPROVE' && iss.finalApproverRole === 'CMD' && !perms.isCmd) {
+    // Strict CMD-Final Gate on Money/Ledger Delete or >15% Waiver Final Commit.
+    // v12.1.57 (CMD, TKT-2026-1070): Sub-Admins (Monika / Meghna) are final approvers too — the queue empties after their
+    // approval. Salary items and Partner fee reductions stay CMD-final. Kill switch SAMYAK_V12157_SUBADMIN_FINAL=0.
+    const subAdminFinalV12157 = perms.isSubAdmin && process.env.SAMYAK_V12157_SUBADMIN_FINAL !== '0' && !isSalaryIssueV12157(iss) && !/PARTNER_FEE|ROYALTY/i.test(cleanStr(iss.constraintCode));
+    if (action === 'APPROVE' && subAdminFinalV12157 && cleanLow(iss.raisedByEmail) && cleanLow(iss.raisedByEmail) === cleanLow(viewer && viewer.email)) {
+      return res.status(403).json({ ok: false, error: 'You raised this request — another approver must decide it.' });
+    }
+    if (action === 'APPROVE' && iss.finalApproverRole === 'CMD' && !perms.isCmd && !subAdminFinalV12157) {
       iss.department = 'CMD';
       iss.checkerVerifiedBy = viewer.email;
       iss.checkerVerifiedAtIst = nowIstStr();

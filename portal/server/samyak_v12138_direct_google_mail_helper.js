@@ -231,5 +231,6 @@ module.exports = {
   COMPUTE_SA_EMAIL_V12138,
   getGoogleSaTokenDirectV12138,
   writeStudentSheetDashTelemetryDirectV12138,
-  sendEscalationAlertDirectV12138
+  sendEscalationAlertDirectV12138,
+  sendViaResendOrSendGridV12138 // v12.1.57 11 AM digest e-mail (only when SAMYAK_V12157_DIGEST_EMAIL=1)
 };
