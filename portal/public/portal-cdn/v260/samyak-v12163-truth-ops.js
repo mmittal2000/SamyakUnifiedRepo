@@ -125,6 +125,7 @@
         api('POST', '/api/v12163/admin/custodians/sheet-reconcile', {}).then(function (r) {
           rec.disabled = false; rec.textContent = '🔄 Reconcile cash with Hisab Kitab';
           if (!r.ok) { note(host, 'err', r.error || 'Reconcile failed — nothing changed.'); return; }
+          if (r.kind === 'SHEET_COMPARE') { note(host, r.status === 'MATCH' ? 'ok' : 'warn', r.status === 'MATCH' ? '✓ The Sheet and the portal match.' : (r.message || '⚠️ The Sheet differs — the portal stays the master. Accounts should check the Sheet.')); return; }
           note(host, r.ledgerLive ? 'ok' : 'warn', r.ledgerLive ? '✓ All custodians match — cash cards now read the live ledger.' : '⚠️ Not switched yet: a custodian does not match the Sheet. Open the newest report.');
           renderReports(host);
         });

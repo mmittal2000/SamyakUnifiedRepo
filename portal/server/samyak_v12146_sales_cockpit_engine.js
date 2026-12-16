@@ -33,6 +33,8 @@ const fs = require('fs');
 
 const VER_V12146 = 'v12.1.46-SALES-COCKPIT';
 // v12.1.50: legacy certificate-PDF import rows in admissions (13,835 on 16-Dec-2026; never in the active cohort).
+// v12.1.64: an active student row (alias a = admissions): not cancelled, not a test row (legacy imports are split separately).
+const ACTIVE_STUDENT_ROW_SQL_V12164 = "UPPER(COALESCE(a.status, 'ACTIVE')) !~ '(CANCEL|VOID|DROP|REFUND)' AND COALESCE(a.student_name, '') !~* '(sanity|probe|dry check|dry run|auto probe)'";
 const LEGACY_CERT_IMPORT_SQL_V12150 = "COALESCE(a.student_name, '') ILIKE '%.pdf%' OR (a.enrollment_id ~ '^Z' AND COALESCE(a.net_payable_fee, 0) = 0 AND COALESCE(a.total_paid, 0) = 0)";
 const IST_MS = 19800000;
 const PAGE_SIZES_V12146 = [50, 100, 200];
@@ -1164,7 +1166,10 @@ function mountV12146SalesCockpitRoutes(app, deps = {}) {
     const t0 = Date.now();
     // v12.1.62: these three admissions scans take 0.4–1.3 s each when the 2-vCPU database is busy; with the 2.2 s read
     // cap any one of them turned the whole Students page into a 500, so they use the existing 6.5 s heavy-read cap.
-    const cnt = await p.query(`/*q:students-count samyak:heavy-read*/ SELECT COUNT(*)::int AS n FROM admissions a LEFT JOIN branches b ON b.branch_code = a.branch_code ${where}`, params);
+    // v12.1.64: the same scan also returns unique active enrolments (the number Home and the reports use).
+    const cnt = await p.query(`/*q:students-count samyak:heavy-read*/ SELECT COUNT(*)::int AS n,
+         COUNT(DISTINCT UPPER(TRIM(a.enrollment_id))) FILTER (WHERE ${ACTIVE_STUDENT_ROW_SQL_V12164})::int AS active_unique
+       FROM admissions a LEFT JOIN branches b ON b.branch_code = a.branch_code ${where}`, params);
     const pm = pageMathV12146(num(cnt.rows[0] && cnt.rows[0].n), page, pageSize);
     let otherBucketCount = 0;
     if (!q) {
@@ -1181,7 +1186,8 @@ function mountV12146SalesCockpitRoutes(app, deps = {}) {
        ORDER BY a.admission_date DESC NULLS LAST, a.enrollment_id DESC LIMIT $${rowsParams.length - 1} OFFSET $${rowsParams.length}`, rowsParams);
     const items = (r.rows || []).map((x) => ({ enrolmentId: x.enrollment_id, studentName: x.student_name, branch: x.branch, course: x.course_name, status: x.status,
       totalFeeRs: num(x.net_payable_fee), paidFeeRs: num(x.total_paid), balanceDueRs: num(x.balance_due), admissionDate: toIso(x.admission_date).slice(0, 10) }));
-    const bucketsV12153 = q ? null : { students: studentsCount, olderCertificateRecords: legacyCount, total: studentsCount + legacyCount };
+    const bucketsV12153 = q ? null : { students: studentsCount, olderCertificateRecords: legacyCount, total: studentsCount + legacyCount,
+      activeUniqueStudents: legacyOnly ? null : num(cnt.rows[0] && cnt.rows[0].active_unique) };
     return res.json({ ok: true, version: VER_V12146, pill, legacyOnly, sort: 'ADMISSION_DATE_DESC', filtersV12160: sfV12160 && sfV12160.active ? sfV12160 : null, ...pageMathV12146(pm.totalMatched, pm.page, pageSize, items.length), buckets: bucketsV12153, items, queryMs: Date.now() - t0 });
   }));
 
@@ -1203,6 +1209,7 @@ function mountV12146SalesCockpitRoutes(app, deps = {}) {
 module.exports = {
   VER_V12146,
   LEGACY_CERT_IMPORT_SQL_V12150,
+  ACTIVE_STUDENT_ROW_SQL_V12164,
   PAGE_SIZES_V12146,
   SMART_VIEWS_V12146,
   SORTS_V12146,

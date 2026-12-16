@@ -318,7 +318,7 @@
     // v12.1.53 (TKT-2026-1023): every ACTIVE record is accounted for — students + older certificate records = total.
     const bk = (S.kind === 'students' && d.buckets && Number(d.buckets.olderCertificateRecords) > 0) ? d.buckets : null;
     const nfmt = (n) => Number(n || 0).toLocaleString('en-IN');
-    const bucketNote = bk ? `<span data-v12153-buckets="1" style="font-size:12px;color:#64748B;">${nfmt(bk.students)} students · ${nfmt(bk.olderCertificateRecords)} older certificate records · <strong style="color:#0F172A">${nfmt(bk.total)} total</strong></span>` : '';
+    const bucketNote = bk ? `<span data-v12153-buckets="1" style="font-size:12px;color:#64748B;">${nfmt(bk.students)} students · ${nfmt(bk.olderCertificateRecords)} older certificate records · <strong style="color:#0F172A">${nfmt(bk.total)} total</strong>${bk.activeUniqueStudents != null ? ` · <span title="Unique, not cancelled — the same number Home uses">${nfmt(bk.activeUniqueStudents)} active students</span>` : ''}</span>` : '';
     const line1 = `<div class="s46-row">
         <strong style="font-size:13px;">${KIND_LABEL[S.kind] || ''}</strong>
         ${open ? viewsHtml() : ''}

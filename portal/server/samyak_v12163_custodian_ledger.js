@@ -41,17 +41,32 @@ function displayRs(n) { return Math.max(0, Math.round(num(n))); }
 // ---------------------------------------------------------------------------
 /** Running balance per custodian, newest first. $1 = custodian key or NULL (all). */
 const LEDGER_ROWS_SQL_V12163 = `WITH /* samyak:heavy-read */ c AS (
-    SELECT custodian_key, display_name, opening_balance_rs, cutoff_date::date AS cutoff, COALESCE(is_active, TRUE) AS is_active
-      FROM mumbai_hisab_custodians_v37
+    SELECT custodian_key, display_name, opening_balance_rs, cutoff_date::date AS cutoff, COALESCE(is_active, TRUE) AS is_active,
+           NULLIF(to_jsonb(m) ->> 'cutover_at', '')::timestamptz AS cutover_at
+      FROM mumbai_hisab_custodians_v37 m
      WHERE ($1::text IS NULL OR LOWER(custodian_key) = LOWER($1))
   ),
-  e AS (
+  x AS (
+    -- v12.1.64: rows after the cutoff count forward from the opening balance; rows in the 40 days up to the cutoff are
+    -- read-only history whose BAL AFTER is worked backwards from the opening (so the newest row always equals the card).
+    -- A row keyed in after the cutover moment counts even when its date is on/before the cutoff (it is not in the opening).
     SELECT l.*, c.opening_balance_rs, c.cutoff,
-           c.opening_balance_rs + SUM(CASE WHEN l.direction = 'CREDIT' THEN l.amount_rs ELSE -l.amount_rs END)
-             OVER (PARTITION BY l.custodian_key ORDER BY l.entry_ts, l.ledger_id ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS bal_after
+           (l.counts_in_balance AND (l.entry_date > c.cutoff OR (c.cutover_at IS NOT NULL AND l.created_at > c.cutover_at))) AS is_live,
+           CASE WHEN l.direction = 'CREDIT' THEN l.amount_rs ELSE -l.amount_rs END AS signed
       FROM custodian_ledger_v12163 l
       JOIN c ON LOWER(c.custodian_key) = LOWER(l.custodian_key)
-     WHERE l.entry_date > c.cutoff AND l.counts_in_balance
+     WHERE (l.counts_in_balance AND (l.entry_date > c.cutoff OR (c.cutover_at IS NOT NULL AND l.created_at > c.cutover_at)))
+        OR (l.entry_date <= c.cutoff AND l.entry_date > c.cutoff - 40)
+  ),
+  e AS (
+    SELECT x.*,
+           CASE WHEN x.is_live
+                THEN x.opening_balance_rs + SUM(CASE WHEN x.is_live THEN x.signed ELSE 0 END)
+                       OVER (PARTITION BY LOWER(x.custodian_key) ORDER BY x.entry_ts, x.ledger_id ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)
+                ELSE x.opening_balance_rs - COALESCE(SUM(CASE WHEN x.is_live THEN 0 ELSE x.signed END)
+                       OVER (PARTITION BY LOWER(x.custodian_key) ORDER BY x.entry_ts, x.ledger_id ROWS BETWEEN 1 FOLLOWING AND UNBOUNDED FOLLOWING), 0)
+           END AS bal_after
+      FROM x
   )
   SELECT * FROM e ORDER BY entry_ts DESC, ledger_id DESC`;
 
@@ -60,7 +75,9 @@ const BALANCES_SQL_V12163 = `SELECT /* samyak:heavy-read */ c.custodian_key, c.d
          COUNT(l.ledger_id)::int AS entries, MAX(l.entry_ts) AS last_entry_ts
     FROM mumbai_hisab_custodians_v37 c
     LEFT JOIN custodian_ledger_v12163 l
-           ON LOWER(l.custodian_key) = LOWER(c.custodian_key) AND l.entry_date > c.cutoff_date::date AND l.counts_in_balance
+           ON LOWER(l.custodian_key) = LOWER(c.custodian_key) AND l.counts_in_balance
+          AND (l.entry_date > c.cutoff_date::date
+               OR (NULLIF(to_jsonb(c) ->> 'cutover_at', '') IS NOT NULL AND l.created_at > (to_jsonb(c) ->> 'cutover_at')::timestamptz))
    GROUP BY c.custodian_key, c.display_name, c.is_active, c.opening_balance_rs, c.cutoff_date
    ORDER BY c.custodian_key`;
 
@@ -129,6 +146,11 @@ function isInactiveCustodianNameV12163(name) {
   return INACTIVE_CUSTODIANS_V12163.map(cleanLow).includes(n.split(/\s+/)[0]);
 }
 
+/** v12.1.64: forget the cached live flag / active list (the release run changes both inside its transaction). */
+function resetCachesV12163() {
+  STATE_V12163_CL.liveCheckedAt = 0; STATE_V12163_CL.activeCheckedAt = 0; STATE_V12163_CL.activeKeys = null;
+}
+
 async function balancesV12163(pool) {
   const r = await pool.query(BALANCES_SQL_V12163);
   return r.rows.map((x) => ({
@@ -168,10 +190,9 @@ async function sweepSettlementCreditsV12163(pool, opts = {}) {
 // Google Sheets helpers (server identity — never a user token)
 // ---------------------------------------------------------------------------
 async function sheetsTokenV12163() {
-  try {
-    const t = await require('./samyak_v12138_direct_google_mail_helper').getGoogleSaTokenDirectV12138();
-    return t && t.ok ? t.token : '';
-  } catch (_e) { return ''; }
+  // v12.1.64: Hisab Kitab is read only with a read-only OAuth refresh token (added later with --update-secrets).
+  // Never the Compute Engine metadata token — the Sheet is not shared with that account (SHEET_META_HTTP_403).
+  try { return await require('./samyak_v12164_custodian_cutover').sheetsReadTokenV12164(); } catch (_e) { return ''; }
 }
 async function sheetsGetV12163(token, sheetId, pathPart) {
   const url = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(sheetId)}${pathPart}`;
@@ -532,6 +553,7 @@ module.exports = {
   displayRs,
   schemaPresentV12163,
   ledgerLiveV12163,
+  resetCachesV12163,
   activeCustodianKeysV12163,
   isInactiveCustodianNameV12163,
   balancesV12163,
