@@ -626,7 +626,7 @@
 | **Gate 171 "no fetch" rule** | `test_v12153_gate171_*` | ui-clean source | Only `fetch(LAYOUT_API` allowed | None |
 | **Gate 173** | `portal/tests/test_v12154_gate173_layout_toggle_and_boot_bundles.js` | All rows above (static, unit, HTTP, headless CMD / Counselor / Franchise at 1440×900 + 1280×720) | Build fails on regression | None |
 
-## 32. v12.1.55 Zero-Earthquake Top-Bar Shell, Global More ▾, Quick-Dock, Kanha Talk, 4-Desk AI Calling UI, Live Cert/Placement Phases & Courses Resync (Gate 174) — **live** on `samyak-portal-v3-00719-jak` (100% since 16-Dec-2026 ~10:26 IST, CMD `[CMD-EMERGENCY]`, tag `v12155`); `00717-ney` (tag `v12154`) at 0% for rollback; table `samyak_v12155_wa_access` created on first save
+## 32. v12.1.55 Zero-Earthquake Top-Bar Shell, Global More ▾, Quick-Dock, Kanha Talk, 4-Desk AI Calling UI, Live Cert/Placement Phases & Courses Resync (Gate 174) — live on `samyak-portal-v3-00719-jak` 16-Dec-2026 ~10:26–11:29 IST, now tag `v12155` rollback at 0% behind v12.1.56; `00717-ney` (tag `v12154`) at 0% for rollback; table `samyak_v12155_wa_access` created on first save
 
 | Rule / Lock | Exact Source (`file`, symbol) | Trigger Condition | HTTP / UI Code | Bypass / Override Policy |
 |---|---|---|---|---|
@@ -649,7 +649,7 @@
 | **Demo alumni retired** | `samyak_v660_hr_payroll_suite.js` `RETIRED_DEMO_ALUMNI_V12155` | Alumni workspace read | ALM-2601..2606 never seeded or shown | None |
 | **Gate 174** | `portal/tests/test_v12155_gate174_zero_earthquake_desks_suite.js` | All rows above (static, fake-pool units, headless CMD / Counselor / Franchise at 1440×900 + 1280×720) | Build fails on regression | None |
 
-## 33. v12.1.56 Universal Single-Row Basics + Last-Column Quick Actions + Same-Box Inline 360° (Gate 175) + Cash-SSOT Session Lock, Coach Never-500 & CI Freeze Removal — branch `release/v12.1.56`; no migration
+## 33. v12.1.56 Universal Single-Row Basics + Last-Column Quick Actions + Same-Box Inline 360° (Gate 175) + Cash-SSOT Session Lock, Coach Never-500 & CI Freeze Removal — **live** on `samyak-portal-v3-00721-may` (100% since 16-Dec-2026 ~11:29 IST, CMD `[CMD-EMERGENCY]`, tag `v12156`); `00719-jak` (tag `v12155`) at 0% for rollback; no migration
 
 | Rule / Lock | Exact Source (`file`, symbol) | Trigger Condition | HTTP / UI Code | Bypass / Override Policy |
 |---|---|---|---|---|
