@@ -274,6 +274,15 @@ function validateAdmissionWriteV12143b(input, opts = {}) {
       howToFix: 'Enter the agreed total course fee (after discount) before submitting.'
     };
   }
+  // v12.1.65 CMD Constitution: admission fee floor ₹500 (hard stop; everything else stays Flag-Never-Hold).
+  if (requireFee && opts.enforceFloor !== false && fee.value > 0 && fee.value < 500) {
+    return {
+      ok: false, status: 400, code: 'ADMISSION_FEE_BELOW_FLOOR_V12165', version: VER_V12143B,
+      whatFailed: `Admission fee kam se kam ₹500 honi chahiye — abhi ₹${Math.round(fee.value).toLocaleString('en-IN')} likha hai.`,
+      why: 'CMD rule: no admission below ₹500.',
+      howToFix: 'Sahi course fee (discount ke baad) likhiye — ₹500 ya usse zyada.'
+    };
+  }
   const nameRaw = cleanStr(merged.studentName || merged.student_name || merged.studentOrTitle || merged.fullName || merged.name);
   if (opts.requireName !== false && isPlaceholderNameV12143b(nameRaw)) {
     return {

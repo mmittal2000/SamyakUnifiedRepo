@@ -841,7 +841,7 @@
 | **Gate 182** | `portal/tests/test_v12163_gate182_truth_ops_suite.js` | All rows above | Build fails on regression | None |
 
 ---
-## 41. v12.1.64 Zero-Drift Custodian Cutover · Same-Instant Check · Masters · Flag-Never-Hold Rules · Partner Royalty (Gate 183) — **Live** `samyak-portal-v3-00762-yec` 100% since 16-Dec-2026 ~17:30Z / ~23:00 IST
+## 41. v12.1.64 Zero-Drift Custodian Cutover · Same-Instant Check · Masters · Flag-Never-Hold Rules · Partner Royalty (Gate 183) — live 16-Dec-2026 ~17:30Z–19:00Z on `samyak-portal-v3-00762-yec` (now rollback at 0%, tag `v12164`)
 
 | Rule / Lock | Exact Source (`file`, symbol) | Trigger Condition | HTTP / UI Code | Bypass / Override Policy |
 |---|---|---|---|---|
@@ -871,3 +871,35 @@
 | **Zero modals** | `samyak-v12164-release.js` | New UI | Inline cards only; two-press confirm for the Sheet push | None |
 | **Gate 183** | `portal/tests/test_v12164_gate183_zero_drift_suite.js` | All rows above | Build fails on regression | None |
 
+## 42. v12.1.65 Gate-1 Login · Ask Kanha Lock · Form Hints · One Approvals Hub · CMD Rules · Pulse HRMS · Hiring · Triage · Watchdog (Gate 184) — **Live** `samyak-portal-v3-00769-gew` 100% since 16-Dec-2026 ~19:00Z / 17-Dec ~00:30 IST
+
+| Rule / Lock | Exact Source (`file`, symbol) | Trigger Condition | HTTP / UI Code | Bypass / Override Policy |
+|---|---|---|---|---|
+| **Approved staff log in at once, on every instance** | `samyak_v12165_staff_access.js` `activateGate1StaffV12165`, `createApprovedStaffLoaderMiddlewareV12165`; `unified_master_v44.js` `resolveApprovedPortalUserFromDbV12165` | GATE1 / GATE2 / L1 / OVERRIDE approval | Access row ACTIVE + epoch bump; login paths read the approval from PostgreSQL | None |
+| **Boot sweep never removes approved staff** | `mumbai_v34_hybrid_engine.js` boot sweep + `bootSweepKeepEmailsV12165` | Server start | Approved, not revoked, not exited → kept | None |
+| **Revoked / exited / rejected never log in** | `loginAllowedFromApprovalV12165` | Any login path | Refused even with an approval row | CMD reinstates |
+| **Staff exit = 0 s revoke** | `staffExitV12165`; `POST /api/v12165/hr/staff-exit` | HR / Sub-Admins / CMD | Revocation + access inactive + sessions deleted + kill switch; self / CMD `400` / `403`; leads untouched | None |
+| **Gate-2 = attendance & payroll only** | `samyak_v12163_approvals_hub.js` `fromOnboardingV12163` | Onboarding row | Gate-1 row → Sub-Admins / CMD; Gate-2 row → Rakesh / CMD, salary hidden from Monika / Priyanka | None |
+| **Ask Kanha: Samyak team only** | `createKanhaPartnerLockV12165` | `/api/kanha/chat`, `/api/v12115/kanha/ask` | Partner / Arpita / Mamta `403` `KANHA_PARTNER_FORBIDDEN_V12165` | None |
+| **Ask Kanha is read-only** | `GET /api/v12165/kanha/scope`; `POST /api/v12165/kanha/log-ticket` | Any change request | Kanha guides; changes go through a ticket (two-press, inline) | None |
+| **Form hints never hold** | `validateFormV12165`; `samyak-v12165-release.js` | Typing / blur | Hinglish hints only; the server decides | None |
+| **2-strike help card** | `POST /api/v12165/friction`; `samyak_v12165_friction_log` | 2nd form `400` on the same screen + field in a day | Inline help card + "Ticket banayein" | None |
+| **Admission fee floor ₹500** | `samyak_v12143b_data_integrity_lock_engine.js` `validateAdmissionWriteV12143b` | New admission fee > ₹0 and < ₹500 | `400` `ADMISSION_FEE_BELOW_FLOOR_V12165` | None |
+| **Book / Kit and exam voucher need ₹0 due** | `createKitVoucherGuardV12165`, `kitIssueAllowedV12165`, `certOrVoucherAllowedV12165` | `/api/v735/forms/submit` form type with BOOK / KIT / VOUCHER | `400` `KIT_NEEDS_FULL_PAYMENT_V12165` / `VOUCHER_DUES_PENDING_V12165`; database unreachable → passes | CMD with a reason (≥ 5 characters) |
+| **Placement eligibility** | `placementEligibleV12165` | Placement check | ₹0 due and ≥ 80% of the standard fee paid | None |
+| **Receipts never edited** | `receiptChangeRouteV12165` | Receipt change | Correction request; amount → CMD, other fields → Sub-Admin | None |
+| **Risk labels** | `riskTagV12165` | Every approval row | Safe / Look Closer / Dangerous; Partner fee reduction always Dangerous, never auto-approved | None |
+| **Approvals forwarded to their owner engine** | `/api/v12163/approvals/decide` (`ONB:` → `/api/v12143/onboarding/act`, `SPR:` → `/api/v12144/staff-payments/:id/action`, HTTP 307) | Hub decision | Owning engine's gate / role / salary rules apply | None |
+| **Practice desks** | `samyak_v12162_release_engine.js` `practiceDesksForV12162`, `isAllDeskSubAdminV12165` | Practice studio | CMD, Meghna, Monika: 4 desks; other Sub-Admins: Support; Partners: none (`403`); Bulk / Auto-Pilot CMD only | None |
+| **Payroll rules** | `samyak_v12145_pulse_hrms_engine.js` `constitutionInputsV12165`, `computeConstitutionSlipV12165` | Slip generation with `pulse_constitution_payroll_v12165 = ON` | No paid leave; Sundays + festival holidays paid; flagged extra days paid on top; 5 lates = 1 day; approved advances deducted; published slips unchanged | CMD switches the setting |
+| **Staff advance path** | `advanceTransitionV12165`; `/api/v12165/hr/advances/:id/action` | Each step | Rakesh → Shankar → CMD (`403` for anyone else; CMD may act at any step); own advance `403`; reject needs 5+ characters | CMD |
+| **Extra day paid only when flagged** | `POST /api/v12165/hr/extra-day`; `samyak_v12165_extra_day_flags` | Sunday / extra work | Rakesh / CMD only (`403` others) | None |
+| **Hiring import is insert-only** | `hiringTicketFromSheetRowV12165`; release run | Recruitment Sheet "Forms" | `F-<row>`, `ON CONFLICT DO NOTHING`; no student names / phones; no timestamp → skipped | None |
+| **Daytime Blocker** | `canEscalateBlockerV12165`; `POST /api/v12165/tickets/:id/escalate` | 🚨 button | CMD, Meghna, Monika, Rakesh, Shankar; others `403`; urgent, CMD queue, ≤ 4 h | None |
+| **Auto-fix boundary** | `scripts/check_auto_fix_boundaries.py` | Lane B auto-fix diff | Fails on protected files, > 5 files, > 250 lines, or added DROP / DELETE / TRUNCATE → Lane C | CMD |
+| **Watchdog never re-sends** | `runWatchdogV12165` | Every 15 min (active revision) | Only nudges rows already in the retry queue; alert ticket once per day | `SAMYAK_V12165_WATCHDOG=OFF` |
+| **v12.1.65 routes** | `mountV12165Routes` | Any `/api/v12165/*` | Signed out `401` (also unknown paths); Partners `403` except form hints / friction | None |
+| **No boot DDL; short locks** | Gate 184 A10; `runReleaseV12165` | Server start / APPLY | DDL only in the CMD release run; APPLY commits the schema step first; heavy work prepared before BEGIN | None |
+| **CMD identity never in the repo** | `samyak_sanity_test.py` `CMD_EMAIL` | Sanity suite | Read from the environment only | None |
+| **Zero modals** | `samyak-v12165-release.js` | New UI | Inline bars / cards; two-press confirm for ticket and blocker | None |
+| **Gate 184** | `portal/tests/test_v12165_gate184_suite.js` | All rows above | Build fails on regression | None |

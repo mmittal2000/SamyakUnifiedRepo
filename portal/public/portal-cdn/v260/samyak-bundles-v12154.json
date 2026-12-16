@@ -7,9 +7,9 @@
     "bytes": 333617
   },
   "boot": {
-    "file": "samyak-boot-v12154.2a8df49059.js",
-    "hash": "2a8df49059",
-    "bytes": 2272253,
+    "file": "samyak-boot-v12154.07dfcbe657.js",
+    "hash": "07dfcbe657",
+    "bytes": 2284277,
     "files": [
       "samyak-v12154-lazy-boot.js",
       "samyak-v1137-instant-nav-perf.js",
@@ -44,10 +44,11 @@
       "samyak-v12162-ux.js",
       "samyak-v12163-truth-ops.js",
       "samyak-v12164-release.js",
+      "samyak-v12165-release.js",
       "samyak-v1214-mobile-app-camera-attendance.min.js",
       "samyak-v1215-cert-forms-settlement-hisab.min.js"
     ],
-    "wrapped": 34
+    "wrapped": 35
   },
   "core": {
     "file": "samyak-core-v12154.2944b2b671.js",
@@ -83,7 +84,7 @@
   },
   "sourceBytes": {
     "css": 431877,
-    "js": 3688817
+    "js": 3705336
   },
   "sources": {
     "samyak-v1099-hygiene-boot.js": "41c834ac95a39587",
@@ -91,7 +92,7 @@
     "samyak-v1137-instant-nav-perf.js": "1bc160dbd283992f",
     "samyak-v1135-subtab-declutter-audit.js": "5abb15aa276ed1b0",
     "samyak-v1136-pictorial-charts.js": "80acf89235f6e832",
-    "samyak-v700-apple-os.js": "6448737f9316f21f",
+    "samyak-v700-apple-os.js": "074e6234150cc577",
     "samyak-v860-accounting-nav-emi.js": "05ba0520f730a464",
     "samyak-shell-v2.js": "975c763b8a4562a0",
     "samyak_muse_companion_v1080.js": "695f3a04e3f0dbc1",
@@ -120,8 +121,9 @@
     "samyak-v12160-ux.js": "cc7ad8123e0d5c42",
     "samyak-v12161-ux.js": "6964ee879f95f212",
     "samyak-v12162-ux.js": "aac269a792a4b89e",
-    "samyak-v12163-truth-ops.js": "96108731480baa8c",
+    "samyak-v12163-truth-ops.js": "8af98e46d4b2f05a",
     "samyak-v12164-release.js": "fd180c18d603ddd8",
+    "samyak-v12165-release.js": "ec7d1cbe4fac2b33",
     "samyak-v1214-mobile-app-camera-attendance.min.js": "87739668096bbdcc",
     "samyak-v1215-cert-forms-settlement-hisab.min.js": "8d77f7478d0eb77f",
     "samyak-v900-buddy-academy-onboarding-pulse.js": "5850b435ad8ee823",

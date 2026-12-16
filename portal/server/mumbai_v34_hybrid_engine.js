@@ -770,6 +770,12 @@ module.exports = function createMumbaiV34Engine({ pool }) {
           actArr.push(u772.active !== false);
         }
         const sat280AllowArr = emArr.filter((_, i) => actArr[i]);
+        // v12.1.65 (TKT-2026-1093): staff approved at Gate-1 / Gate-2 after the seed was cut are never swept back to
+        // DEACTIVATED_IN_DATA, and their sessions are kept. Exited / revoked people are not in this list.
+        try {
+          const keepV12165 = await require('./samyak_v12165_staff_access').bootSweepKeepEmailsV12165(pool);
+          for (const k of keepV12165) if (k && !sat280AllowArr.includes(k)) sat280AllowArr.push(k);
+        } catch (_eKeepV12165) {}
         if (sat280AllowArr.length >= 275) {
           const isActCols = await pool.query(
             "SELECT table_name FROM information_schema.columns WHERE table_schema = 'public' AND column_name = 'is_active' AND table_name IN ('staff_users', 'mumbai_portal_access_v52')"
@@ -3536,9 +3542,16 @@ input,select,textarea{width:100%;box-sizing:border-box;padding:10px 12px;border:
 <script id="smykThemeBootV712">
 (function(){
   /* v12.1.49: respect the saved Appearance choice (LIGHT / DARK / EYECARE / SYSTEM / AUTO_TIME) — never overwrite it on reload */
-  var pref = 'LIGHT';
-  try { pref = String(window.localStorage.getItem('smyk_theme_pref') || 'LIGHT').toUpperCase(); } catch (_e) {}
-  if (['LIGHT', 'DARK', 'EYECARE', 'SYSTEM', 'AUTO_TIME'].indexOf(pref) < 0) pref = 'LIGHT';
+  /* v12.1.65: one saved choice. The header orb used to save only smyk_theme_mode, the Appearance menu only smyk_theme_pref —
+     the page painted one, then the other (the light flash). Missing pref is derived from the orb's mode and saved back. */
+  var pref = '';
+  try { pref = String(window.localStorage.getItem('smyk_theme_pref') || '').toUpperCase(); } catch (_e) {}
+  if (['LIGHT', 'DARK', 'EYECARE', 'SYSTEM', 'AUTO_TIME'].indexOf(pref) < 0) {
+    var mode0 = '';
+    try { mode0 = String(window.localStorage.getItem('smyk_theme_mode') || window.localStorage.getItem('smyk1145_eye_comfort_theme') || '').toLowerCase(); } catch (_eM) {}
+    pref = (mode0 === 'night' || mode0 === 'dark') ? 'DARK' : (mode0 === 'eyecare' ? 'EYECARE' : 'LIGHT');
+    try { window.localStorage.setItem('smyk_theme_pref', pref); } catch (_eW) {}
+  }
   var resolved = 'light';
   if (pref === 'DARK') resolved = 'dark';
   else if (pref === 'EYECARE') resolved = 'eyecare';
@@ -3546,7 +3559,9 @@ input,select,textarea{width:100%;box-sizing:border-box;padding:10px 12px;border:
   else if (pref === 'AUTO_TIME') { var ist = new Date(Date.now() + 19800000); var mins = ist.getUTCHours() * 60 + ist.getUTCMinutes(); resolved = (mins >= 390 && mins < 1110) ? 'light' : 'dark'; }
   document.documentElement.setAttribute('data-theme', resolved);
   document.documentElement.setAttribute('data-theme-pref', pref);
+  document.documentElement.setAttribute('data-theme-mode', resolved === 'dark' ? 'night' : (resolved === 'eyecare' ? 'eyecare' : 'day'));
   document.documentElement.style.colorScheme = resolved === 'dark' ? 'dark' : 'light';
+  try { document.documentElement.style.backgroundColor = resolved === 'dark' ? '#111318' : (resolved === 'eyecare' ? '#EFE6D2' : ''); } catch (_eBg) {}
   try {
     if (window.localStorage.getItem('smyk_cache_ver') !== 'v12135') {
       window.localStorage.setItem('smyk_cache_ver', 'v12135');
@@ -3704,6 +3719,7 @@ ${HEAD_ANTI_FLICKER_V532}
 <script defer src="/portal-cdn/v260/samyak-v12162-ux.js?v=12162&g=181"></script>
 <script defer src="/portal-cdn/v260/samyak-v12163-truth-ops.js?v=12163&g=182&i=183"></script>
 <script defer src="/portal-cdn/v260/samyak-v12164-release.js?v=12164&g=183"></script>
+<script defer src="/portal-cdn/v260/samyak-v12165-release.js?v=12165&g=184"></script>
 <script defer src="/portal-cdn/v260/samyak-v1214-mobile-app-camera-attendance.min.js?v=12127&b=12127"></script>
 <script defer src="/portal-cdn/v260/samyak-v1215-cert-forms-settlement-hisab.min.js?v=12150&b=9998"></script>
 <meta name="samyak-lazy-module" data-module="night-build-os" content="/portal-cdn/v260/samyak-v12135-night-build-os.js?v=12140&u=12153" />
