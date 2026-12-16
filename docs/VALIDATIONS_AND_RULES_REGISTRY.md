@@ -667,7 +667,7 @@
 | **🎫 Tickets tab** | `samyak-v12144b-tasks-hub.js` `renderTickets` | Tasks hub | `GET /api/v1219/tickets` rows (Open / All); inline resolve / progress / close / reopen | None |
 | **Gate 175** | `portal/tests/test_v12156_gate175_universal_inline_rows_suite.js` | All rows above (static, fake-pool units, headless CMD / Counselor / Franchise at 1440×900) | Build fails on regression | None |
 
-## 34. v12.1.57 Monika = Meghna Sub-Admin Parity · 3-Tier AI Approvals · AI Auto-Approved Reject / Reconsider · 11:00 IST Digests · Branch Benchmarks (Gate 176) — release `release/v12.1.57` (`--no-traffic --tag v12157-preview`, then 100% by CMD `[CMD-EMERGENCY]`); `00721-may` (tag `v12156`) at 0% for rollback; table `samyak_v12157_digest_runs` created on first live digest
+## 34. v12.1.57 Monika = Meghna Sub-Admin Parity · 3-Tier AI Approvals · AI Auto-Approved Reject / Reconsider · 11:00 IST Digests · Branch Benchmarks (Gate 176) — **live** on `samyak-portal-v3-00723-tag` (100% since 16-Dec-2026 ~12:30 IST, CMD `[CMD-EMERGENCY]`, tag `v12157`, release `b5d609f`); `00721-may` (tag `v12156`) at 0% for rollback; table `samyak_v12157_digest_runs` created on first live digest
 
 | Rule / Lock | Exact Source (`file`, symbol) | Trigger Condition | HTTP / UI Code | Bypass / Override Policy |
 |---|---|---|---|---|
