@@ -1,6 +1,7 @@
 'use strict';
 /**
- * v12.1.54 (Gate 173) — per-user layout preference: "pro" (dark-navy left sidebar, default) or "classic" (top bar).
+ * v12.1.54 (Gate 173) — per-user layout preference: "pro" (dark-navy left sidebar) or "classic" (top bar; the
+ * default since v12.1.55 / Gate 174).
  *   GET /api/v12154/ui-layout  → { ok, mode, saved }
  *   PUT /api/v12154/ui-layout  { mode: 'pro' | 'classic' } → { ok, mode }
  * Keyed on the verified cookie identity (req.samyakVerifiedEmail) — never on View-As headers, so a View-As session
@@ -46,14 +47,14 @@ function mountV12154LayoutPrefRoutes(app, deps = {}) {
   };
 
   app.get('/api/v12154/ui-layout', wrap(async (req, res, email, pool) => {
-    // Reads never create the table: before the first save anywhere, every user is on the default ("pro").
+    // Reads never create the table: before the first save anywhere, every user is on the default ("classic" since v12.1.55).
     let r = null;
     try { r = await pool.query(`SELECT layout_mode FROM ${TABLE} WHERE user_email = $1`, [email]); } catch (e) {
-      if (e && e.code === '42P01') return res.json({ ok: true, mode: 'pro', saved: false });
+      if (e && e.code === '42P01') return res.json({ ok: true, mode: 'classic', saved: false });
       throw e;
     }
     const row = r && r.rows && r.rows[0];
-    return res.json({ ok: true, mode: row && MODES.has(row.layout_mode) ? row.layout_mode : 'pro', saved: Boolean(row) });
+    return res.json({ ok: true, mode: row && MODES.has(row.layout_mode) ? row.layout_mode : 'classic', saved: Boolean(row) });
   }));
 
   app.put('/api/v12154/ui-layout', wrap(async (req, res, email, pool) => {

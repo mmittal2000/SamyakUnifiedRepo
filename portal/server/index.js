@@ -332,6 +332,7 @@ samyakV12147Partner.startV12147BackgroundWorkers({
 });
 samyakV12148DeskIntel.mountV12148DeskIntelRoutes(app, { getPool: () => pool, samyakV700 });
 require('./samyak_v12154_layout_pref_engine').mountV12154LayoutPrefRoutes(app, { getPool: () => pool }); // v12.1.54 Pro Sidebar / Classic Top-Bar per-user layout preference (Gate 173)
+require('./samyak_v12155_desks_engine').mountV12155DesksRoutes(app, { getPool: () => pool, samyakV700 }); // v12.1.55 live Cert/Placement phases, Courses Sheet resync, WhatsApp access matrix (Gate 174)
 samyakV12148DeskIntel.startV12148BackgroundWorkers({
   getPool: () => pool,
   isLeader: async () => {

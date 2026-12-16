@@ -11,6 +11,7 @@
 | :--- | :--- | :--- | :--- |
 | **Git Repository (`~/SamyakUnifiedRepo`)** | Branch `main` | **`v12.1.54`** (merge of `7b634ce`) | v12.1.54 Layout Toggle + First-Load Bundles (Gate 173, 158/158) merged with `[skip ci]`; sanity 11/11 + all 26 gate suites green (Gate 171 103/103, Gate 172 61/61; Gate 130 `min-instances=1` assertion fails identically on `main` before this release — pre-existing, outside the release suite). |
 | **`v12.1.54`** (**live** `samyak-portal-v3-00717-ney` 100% since 16-Dec-2026 ~08:38 IST, tag `v12154`; new table `samyak_v12154_user_layout_pref` created on first save) | `7b634ce` | **1-Click Pro Sidebar ↔ Classic Top-Bar Toggle + First-Load Speed Overhaul (Gate 173, 158/158):** pre-paint `data-smyk-layout` (zero flash), header + account-menu toggle, per-user `GET/PUT /api/v12154/ui-layout` (verified identity only); 19 stylesheets + 28 startup scripts → 1 CSS + 1 boot JS (+ 1 preloaded core JS), content-hashed, immutable, Brotli q11; Pulse cockpit + Help-desk tickets lazy on first use; `load` 3188 → 713 ms, JS 727.8 → 473.2 KB br, CSS 80.5 → 36.0 KB br (1440×900 4G). See §2.27. |
+| **`v12.1.55`** (**preview only** `samyak-portal-v3-00719-jak`, `--no-traffic`, tag `v12155-preview`, built 16-Dec-2026 ~10:10 IST in the weekday peak / freeze window — waiting for CMD `COMMIT`; new table `samyak_v12155_wa_access` created on first save) | branch `release/v12.1.55` | **Zero-Earthquake Top-Bar Shell + Desks (Gate 174, 153/153):** Classic Top-Bar default with 3 frozen bands (52 / 14 / 44 px), global body-level `More ▾`, 7-icon role-scoped Quick-Dock + `+` Quick-Create (ticket / task), ⛶ Full Screen, widget quarantine, Franchise B2B-only (Fee / Royalty → Accounts), Kanha 🎤 Talk greeting-once + 1.5 s live → fallback + `/api/kanha/tts`, 4-Desk Bolna Flow Center, live Certificate / Placement phases, Courses 🏅 preview + 🔄 sheet resync, Meritto pull pagination, legacy v9.0 guide deleted (§2.28) |
 | **Portal Cloud Run (`samyak-portal-v3`)** | Project `samyak-one-portal` · `asia-south1` | **`v12.1.54`** (`samyak-portal-v3-00717-ney`, tag `v12154`, 100% since 16-Dec-2026 ~08:38 IST — verified `gcloud run services describe`; `00715-yah` = v12.1.53 (tags `v12153` + `ui-clean-preview`, 0%, instant rollback); `v1057-fallback` on `00670-moj`) — 2-Week Feature Freeze CANCELLED permanently by CMD | Verified on the tag URL: `/health` + `/health/deep` 200 with 0 emails; `/api/health/parity` + `/api/health/revenue-parity` 200; `/verify-receipt/TEST` 403; v53 + MM (`/api/v970/mm/*`, `/api/v1/estate/*`) 401 without session; `/` serves `X-Samyak-Assets: bundle-v12154` (1 script, 1 stylesheet), bundles immutable + `br`; 0 ERROR / 5xx. |
 | **Portal `<10s` Fallback Tag** | Tag `v1057-fallback` | **`samyak-portal-v3-00670-moj`** (`v12.1.40`; prior `00360-5fs` = `v12.1.39c`) | Pre-warmed tag URL: `https://v1057-fallback---samyak-portal-v3-o2sib3unyq-el.a.run.app` · Env flag kill switch: `SAMYAK_V1057_MODULES_ENABLED=0` |
 | **Cloud SQL PostgreSQL** | `samyak-one-portal:asia-south1:samyak-postgres-mumbai` | **`POSTGRES_15`** | Tier `db-custom-2-8192` · `20 GB` disk · Daily backup `21:30` · PITR enabled · 7-day log retention & 7 retained backups |
@@ -27,7 +28,7 @@
 
 ---
 
-## 1. Recent Milestone Changelog (`v12.1.36` -> `v12.1.54`)
+## 1. Recent Milestone Changelog (`v12.1.36` -> `v12.1.55`)
 
 | Version | Commits | Summary of Verified Changes |
 | :--- | :--- | :--- |
@@ -55,6 +56,7 @@
 | **`v12.1.52`** (`samyak-portal-v3-00711-pub`, live 16-Dec-2026 ~03:20–05:05 IST, now tag `v12152` rollback; migration `v12152/001` applied ~03:19 IST, both indexes valid) | `cf4bb81` / `30ccd58` | **Zero-Behaviour-Change Performance, PG Indexing & Modularization (Gate 170):** 2 evidence-based indexes (`mumbai_certificates_v34 (UPPER(TRIM(enrollment_id)))` 24 ms → 0.2 ms; `payment_audit_log (receipt_ref)` 2.3 ms → 0.1 ms), built `CONCURRENTLY`; `samyak-v700-apple-os.js` (23,302 lines) now edited as 13 ordered IIFE modules in `portal/client-src/v700-apple-os/` and rebuilt byte-identical by `portal/scripts/build_v700_apple_os.js` (same single served file, same bytes). |
 | **`v12.1.52b`** (`samyak-portal-v3-00713-muw`, live 16-Dec-2026 ~05:05–07:50 IST, now tag `v12152b` rollback; no migration) | `495feff` / `16be32f` | **Surgical Security Lock (Gate 170b):** public `/health` + `/health/deep` carry zero personal data (people lists dropped, emails redacted, cache-hit path included); `/api/v53/*` GET/HEAD need a verified session or a dedicated server key (`401 V53_AUTH_REQUIRED_V12152B`; the Cloudflare origin key alone no longer counts); `/api/v970/mm/*` + `/api/v1/estate/*` need a verified session (`401 MM_AUTH_REQUIRED_V12152B`) — closes an anonymous `?email=` owner-tier read of the MM vault. Zero UI change. |
 | **`v12.1.53`** (`samyak-portal-v3-00715-yah`, live 16-Dec-2026 ~07:50–08:38 IST, now tag `v12153` rollback; no migration) | `71c05d2` / `57d5ccc` | **Clean SaaS Shell (Gate 171) + Ticket Fixes, Plush Kanha & Live Role Snapshot (Gate 172):** slim collapsible dark-navy left sidebar (`#0F172A`, 220 px / 64 px) + clean 56 px white top bar, golden Bansuri bar kept; zero unable-to-open / flicker / overlap / dev-jargon rules; TKT-1023 / 1058 / 1059 / 1060 / 1063 fixed; plush-only Kanha clips on a 170 px `#FDFBF5` feathered stage; launcher hides while the drawer or a modal is open; Turn-1 Live Role Snapshot Card + live-count action cards. **CMD policy (16-Dec-2026): the 2-Week Feature Freeze is CANCELLED permanently.** |
+| **`v12.1.55`** (preview `samyak-portal-v3-00719-jak`, tag `v12155-preview`, 0% traffic — waiting for CMD `COMMIT`) | branch `release/v12.1.55` | **Zero-Earthquake Top-Bar Shell, Global More ▾, Quick-Dock, Kanha Talk Fix, 4-Desk AI Calling UI, Live Cert/Placement Phases & Courses Resync (Gate 174, 153/153):** see §2.28. Full suite run: 36 of 50 gate suites green; the other 14 (Gates 116, 118, 119, 125, 126, 127, 130, 132, 133, 135, 138a, 138b, 138d, 138e) fail identically (same first assertion) on untouched `main` `4983b8b` — pre-existing, not caused by this release. Preview `v12155-preview` verified: `/health` + `/health/deep` 200 (0 emails), parity + revenue-parity 200, `/verify-receipt/TEST` 403, v53 + MM 401, new v12155 routes + `/api/kanha/tts` 401 without session, `/` serves `bundle-v12154` with the desks meta + Classic default, 0 ERROR / 5xx. |
 
 ---
 
@@ -794,6 +796,66 @@ Interactive time is now bound by the API chain, not by assets: `/api/auth/me` th
 
 **Rollback:** `?assets=classic` (per request) · `SAMYAK_V12154_BUNDLES=0` (revision, via `--update-env-vars` only with CMD approval) · traffic back to `00715-yah` (tag `v12153`) · `v1057-fallback` on `00670-moj`.
 
+### 2.28 `v12.1.55` Zero-Earthquake Top-Bar Shell, Rajasthan Warmth, Global `More ▾`, 7-Icon Quick-Dock, Kanha Talk Fix, 4-Desk AI Calling UI, Live Cert/Placement Phases & Courses Resync (Gate 174) — **preview only** (`--no-traffic`, tag `v12155-preview`, revision `samyak-portal-v3-00719-jak`) built 16-Dec-2026 ~10:10 IST inside the weekday peak / deploy-freeze window → **waiting for CMD `COMMIT`**; live stays `00717-ney` (tag `v12154`); new table `samyak_v12155_wa_access` (created on first save, no migration file)
+
+**1. Shell — default layout + 3 frozen chrome bands.**
+- Default is now the **Compact Full-Width Top-Bar** (`classic`): the pre-paint `#smykLayoutBootV12154` script only picks Pro when `localStorage.smyk_layout_mode_v12154 === 'pro'`; `GET /api/v12154/ui-layout` answers `classic` when no row is saved. The 1-click Pro Sidebar toggle and the right-edge handle are unchanged.
+- `samyak-v12153-ui-clean.js` `syncV12155()` sets `html[data-smyk12155-bands]` (classic, ≥ 1024 px, signed in) and `html[data-smyk12155-tab]`. CSS (`samyak-v12153-ui-clean.css`, v12.1.55 section): Band 1 header fixed `top:0` / `52px` (ivory/white, warm line `#F1E7D6`, active pill royal `#1D4ED8` + saffron underline); Band 2 Bansuri fixed `52px` / `14px`; Band 3 `#smyk12155Band3` fixed `66px` / `44px`. The page's first sub-tab bar (`#smyk12111SubTabBar` / `.smyk700-subtab-tray`) is pinned **in place** (`data-smyk12155-band3="1"`, fixed at 66 px, flat 600 13px underline buttons) — never re-parented, because v12111 remounts a missing bar. Stage `padding-top: 122px`. Header geometry never animates (transitions limited to colour / opacity), so a Pro → Classic switch lands in its final layout in the same frame.
+- Palette vars `--smyk12155-ivory #FFFDF9`, royal `#1D4ED8`, ink `#0F172A`, marigold `#F59E0B`, saffron `#D97706`, crimson `#C81E1E`, emerald `#059669`.
+- **⛶ Full Screen / ✕ Exit Full Screen** (`[data-tool="fs"]` in Band 3 on the data tabs): toggles `html.smyk12155-fs` (header + Bansuri hidden, band at top 0 / 36 px). Shortcuts `Shift+F`, `Esc`. Shortcut `N` opens + Quick-Create (ignored while typing, with modifiers, or with a modal open).
+- Known effect: in the full-width Classic layout the Counselor Home "Expand All Top 50 ↓" button sits under the Kanha launcher at 1440×900, so the launcher fades out of its way (v12.1.51 dodge rule) until the page scrolls.
+
+**2. 7-icon Quick-Dock (`#smyk12155QuickDock`, 36×36, 10 px gap, tooltips, no text).** Role scope comes from the viewer's own nav pills / menu (`dockAccessV12155`): Leads (Student Leads access, not Partners), Students, Franchise (not Partners), WhatsApp Chat (only with `CHAT_10777` access; green badge mirrors the inbox count), Voice AI Call (`VOICE_AI` tile, not Partners), AI Help (`#smyk12135UnifiedHelpBtn`), `+` Quick-Create (`#smyk12155CreatePop`): 🎫 Log a Ticket → `openHelpdeskTicketsDrawerV1219('raise', { category: 'portal', description: 'Page: … › …\nURL: …', voiceLang })` with EN or हिं dictation (v1219 now honours `prefill.voiceLang === 'hi-IN'`; default `en-IN`) + Ctrl+V screenshot; ✅ New Task → lazy `openQuickTaskV12155` → `POST /api/v12144b/tasks` + `/subtasks`. Settings → **WhatsApp Access** matrix (Admin · CMD) under Admin → User Access Directory for `74138.10777` Franchise, `9.105.106.105` Student Enquiry, `74138.73777` Support, `74138.25777` HR / Placements.
+
+**3. Global `More ▾` + sub-tab swaps + widget quarantine.**
+- Capture-phase manager in `samyak-v12153-ui-clean.js`: any stage More trigger (`[data-v1135-more-btn]`, `.smyk1135-more-btn`, `.smyk835-more-btn`, `.smyk12114-l2-more-btn`, `[data-more-trigger]`) opens one body-level `#smyk12155MorePop` (`position: fixed`, `z-index: 99999`, clamped to the viewport, flips above when needed). Items come from the v835 registry (`reg.onSelect`), the legacy popover buttons, or v1135 overflowed buttons. It closes on outside pointerdown, `Esc` and resize. When no items resolve, the legacy menu runs untouched.
+- The Franchise Smart Workspace (`samyak-v12146-sales-cockpit.js` `findMount`) mounts only on the `FRANCHISE_LEADS_CRM` sub-tab, so every other Franchise sub-tab swaps its body.
+- Franchise stays B2B: for B2B viewers `FEE_INSTALLMENTS_10` / `ROYALTY_STATUS_95` / `ROYALTY_AUTO` leave the Franchise bar and open under **Accounts** (`FRAN_FEE_V12155`, `FRAN_ROYALTY_V12155`, drawn by `renderFranchiseStageV780` into an Accounts host). Partners keep Royalty in 🤝 Partners, and a Partner's own centre view is unchanged. The visible Franchise tabs now carry fixed labels (`All Branches & Status`, `Shows & Inaugurations`).
+- Quarantine (CSS only): `#smyk890VibeStripHost` motivational banners hidden everywhere; `#smyk890StudentDataGapHost` only on Students (compact strip); `#smyk790AccountsWhyWhatHowDeck` only on Accounts; `#smyk860QueueSplitBar` only on Tasks + Accounts. 🙌 Appreciate Teammate + 🏆 Champions & YoY moved into My Growth. The `RULES_CONTROL` tile is hidden from the menu (Admin keeps `RULES_AUDIT`). Sidebar entries are de-duplicated by label (`PRESENCE_KIOSK` → "Punch & Kiosk").
+
+**4. Kanha 🎤 Talk (`samyak-shell-v2.js`).**
+- The click unlocks `AudioContext` synchronously, starts Talk, and speaks **"Radhe Radhe, <FirstName> Ji! Bataiye aaj kya karna hai?"** once per session. The flags `hasSpokenRadheGreeting` and `smyk_kanha_greeted_v12151` are set before the live socket opens, so `/ws/kanha-live?greeted=1` never greets again.
+- Gemini Live gets **1.5 s**. After that, continuous Hinglish mic STT → `/api/kanha/chat` → Chirp 3 HD TTS takes over.
+- Root cause of the silent Talk: the live client's own reset (`stopAllKanhaAudio({ skipLiveWsStop })`) cleared the Talk session, so a slow socket left no fallback. Fixed.
+- Later replies strip "Radhe Radhe" anywhere in the text. The drawer shows its status in `#smykK2VoiceStatus` (🎙️ Listening... / 🔊 Speaking...).
+- New alias `GET|POST /api/kanha/tts` → the same `handleSpeak` (verified session; `401` otherwise). `/ws/kanha-live` cookie auth (v12.1.51) is unchanged.
+
+**5. 4-Desk AI Calling UI (lazy `samyak-v12155-desks.js`, meta `desks-v12155`).**
+- Voice AI Studio gains `#smyk12155FlowCenterHost` with four desk cards: Priya (Franchise) · Riya (Student Leads) · Meera (Students / Dues / Alumni) · Ananya (Support).
+- Each card shows Trigger → Firewall / Filter → Calling Window → Retry Rules → Post-Call.
+- Admin controls: Desk ON, Auto-Pilot (Priya + Riya), caller number, daily cap and window. Save → `POST /api/v12138/bolna/config`.
+- ▶ Run Batch → `/api/v12138/bolna/call-batch`; ⏹ Stop → `/batch-stop/:id`.
+- Call log via `GET /api/v12155/bolna/desk-calls` with inline `<audio>` (Bolna-hosted URLs; nothing stored on Drive).
+- The Band 3 `🤖 AI Call` button on Franchise / Leads / Students opens the desk panel. Bulk calls on student desks stay Admin-only and Brand-Owned-firewalled server-side (v12149 unchanged).
+
+**6. Certificates & Placements + Courses.**
+- Students → Alumni renders live phases (`renderCertPlacementPhasesV12155`, `GET /api/v12155/cert-placement/phases`, read-only, branch-scoped for non-admins):
+  - Certificate `Applied → Branch Verification → On Hold → Rejected → Approved → Issued/Delivered`, from `mumbai_certificates_v34.queue_stage` + `samyak_cert_intake_v12143.status`.
+  - Placement `Opted-In → Portfolio Ready → Mock Interview → Drive Shortlisted → Placed & Verified → Ambassador`, from the `alumni_*_v1180` tables; active drives from `alumni_placement_drives_v1180`.
+- Live PG read 16-Dec-2026: certificates ISSUED 24,060 · HOLD 414 · ADMIN_QUEUE 134 · BRANCH_QUEUE 98; intake 1 held. Placement tables are nearly empty (profiles 0, 4 open drives, 2 mocks).
+- The six v11.8.0 demo alumni (ALM-2601..2606) are no longer seeded or shown (`samyak_v660_hr_payroll_suite.js`). The empty `mumbai_placement_offers_readiness_v39` table (its engine was pruned in v10.9.9) is not read.
+- Courses cards: every certificate chip is a clickable **🏅** button → Sample Certificate Preview (Drive preview / image when `sampleCertUrl` exists, otherwise a specimen card). Cards use Smart 3D tile styling. `/api/v70/fees` items expose `sampleCertUrl` + `websiteUrlPublic` (https only).
+- CMD/Admin **🔄 Resync from Sheet**: `GET /api/v12155/courses/sheet-diff` (parity counter) → `POST /api/v12155/courses/resync`.
+  - One transaction, upsert by `course_code`, never deletes.
+  - Empty cells never blank a field, and the live `websiteUrl` is never overwritten.
+  - `{ dryRun: true }` → ROLLBACK.
+- Resync source: sheet `1iekh2TzXK7b1MWh3PpyiuJjWcjNbaDN0J5pTI_2U6N4`, tabs `Master_Courses_2026` + `On_Demand_Courses`.
+- Live `mumbai_fees_catalog_v34` = 177 rows, 0 with a sample-certificate link. **No resync was run by this release.**
+
+**7. Leads, Students, legacy.**
+- "All Leads 500": there is no UI cap (the cockpit and `/api/v70/leads` already use `COUNT(*)` + `LIMIT/OFFSET`). PG holds exactly 500 Meritto retail leads, all imported 2026-12-07. `mumbai_leados_coexistence_v560` shows no Meritto key and a delta sync that never ran. `leados_meritto_v530.js` now paginates the pull (100 × up to 20 pages). New leads need the Meritto key set by CMD (a secret; not set here).
+- Students cockpit: wider grid; `Paid / Total` + `Balance due` are never clipped (tabular numerals).
+- The legacy v9.0 mock-screen guide engine is deleted from `samyak-v900-buddy-academy-onboarding-pulse.js` (close/stop shims kept).
+- `SCERT-` / `wa.me/917413873777` certificate-desk redirects: 0 in portal client + server code. The remaining hits are in seed JSON catalogues, frozen GAS and docs.
+
+**8. Gates.**
+- Gate 174 `portal/tests/test_v12155_gate174_zero_earthquake_desks_suite.js`: **153/153**. It covers static checks, fake-pool server units (incl. resync ROLLBACK + RBAC), `/api/kanha/tts` audio bytes, and headless CMD / Counselor / Franchise runs at 1440×900 + 1280×720.
+- Gate 171 103/103 · Gate 172 61/61 · Gate 173 158/158. Gates 171/172/173 now seed Pro, because Classic is the default.
+- Sanity 11/11. Full suite run: 36 of 50 gate suites green; the other 14 (Gates 116, 118, 119, 125, 126, 127, 130, 132, 133, 135, 138a, 138b, 138d, 138e) fail identically (same first assertion) on untouched `main` `4983b8b` — pre-existing, not caused by this release. Preview `v12155-preview` verified: `/health` + `/health/deep` 200 (0 emails), parity + revenue-parity 200, `/verify-receipt/TEST` 403, v53 + MM 401, new v12155 routes + `/api/kanha/tts` 401 without session, `/` serves `bundle-v12154` with the desks meta + Classic default, 0 ERROR / 5xx.
+- The UI harness gained Gate 174 fixtures: seed course catalogue, zero-count phases, Kanha chat + tiny WAV TTS.
+
+**Rollback:** traffic stays on `00717-ney` (tag `v12154`) until COMMIT. After a promotion: `gcloud run services update-traffic samyak-portal-v3 --to-tags v12154=100` · `v1057-fallback` on `00670-moj`.
+
 ## 3. Canonical Routes & Canonical PostgreSQL Tables Registry
 
 > **Automated Drift-Check Contract:** All route paths and table/view names below match `portal/server/*.js` verbatim. Any PR adding, renaming, pausing, or removing a canonical route or table MUST update this section in the same commit.
@@ -825,6 +887,7 @@ Interactive time is now bound by the API chain, not by assets: `/api/auth/me` th
 | **v12.1.52 Performance** | No route changes. New indexes (applied 16-Dec-2026) `idx_v12152_mc34_upper_trim_eid` (`mumbai_certificates_v34`), `idx_v12152_pal_receipt_ref` (`payment_audit_log`) |
 | **v12.1.52b Security Lock** | Changed: `GET /health`, `GET /health/deep` (no personal data) · `GET`/`HEAD /api/v53/*` → verified session or dedicated server key (`401 V53_AUTH_REQUIRED_V12152B`; Meta `hub.challenge` open) · all `/api/v970/mm/*` + `/api/v1/estate/*` → verified session (`401 MM_AUTH_REQUIRED_V12152B`) |
 | **v12.1.54 Layout Toggle & Boot Bundles** | New: `GET /api/v12154/ui-layout` · `PUT /api/v12154/ui-layout` (`{ mode: 'pro' \| 'classic' }`, verified session only). Changed: `GET /` SSR serves content-hashed bundles (`X-Samyak-Assets`; `?assets=classic` fallback); `/portal-cdn/v260/samyak-{boot,core}-v12154.<hash>.{js,css}` immutable + Brotli q11 (§2.27) |
+| **v12.1.55 Desks & Shell (Gate 174)** | New: `GET /api/v12155/cert-placement/phases` · `GET /api/v12155/courses/sheet-diff` (CMD/Admin) · `POST /api/v12155/courses/resync` (CMD/Admin, upsert-only, `{dryRun}` → ROLLBACK) · `GET /api/v12155/bolna/desk-calls?desk=` · `GET` / `PUT /api/v12155/wa-access` (PUT Admin/CMD) · `GET|POST /api/kanha/tts` (alias of `/api/v12115/companion/speak`). Changed: `/api/v70/fees` items add `sampleCertUrl` + `websiteUrlPublic`; `GET /api/v12154/ui-layout` default `classic` (§2.28) |
 
 ### 3.2 Canonical PostgreSQL Tables, Views & Master Sources
 
@@ -847,13 +910,14 @@ Interactive time is now bound by the API chain, not by assets: `/api/auth/me` th
 | **Materialized Views (Samyak Brain)** | `mv_dashboard_branch_kpis`, `mv_branch_revenue_health`, `mv_lead_conversion_funnel`, `mv_staff_seriousness_360`, `mv_student_retention_placement` |
 | **Upstream HR Master Reference** | `_HR_Staff_Master` *(Authoritative HR Sheet master tab / directory enrichment source ingested by `v700`/`v1045`/`v1100` — NOT a raw PG table name; synced into staff/HR PG records)* |
 | **UI preferences (v12.1.54)** | `samyak_v12154_user_layout_pref` (`user_email` PK, `layout_mode` `pro`/`classic`, `updated_at`; created by the first `PUT /api/v12154/ui-layout`, no migration file) |
+| **WhatsApp access matrix (v12.1.55)** | `samyak_v12155_wa_access` (`user_email` PK, `numbers TEXT[]` of `10777` / `retail` / `73777` / `25777`, `updated_by`, `updated_at`; created by the first `PUT /api/v12155/wa-access`, no migration file). Read-only sources added: `mumbai_certificates_v34`, `samyak_cert_intake_v12143`, `alumni_*_v1180`, `samyak_v12138_bolna_calls` |
 
 ---
 
 ## 4. Frontend UI Shell v2, Kanha Stage & Dedicated Hubs
 
 ### 4.0 Layout modes (v12.1.54)
-- **Pro Sidebar** (default) = the v12.1.53 dark-navy sidebar shell; **Classic Top-Bar** = shell off, horizontal top pills. One click on `#smyk12154LayoutToggle` (header) or the account-menu item switches instantly; the mode is set pre-paint from `localStorage.smyk_layout_mode_v12154` and saved per user via `/api/v12154/ui-layout` (§2.27, Registry §31).
+- **Classic Top-Bar** (default since v12.1.55 — Compact Full-Width Top-Bar with 3 frozen bands, 7-icon Quick-Dock and one pinned flat sub-tab bar, §2.28) = shell off, horizontal top pills; **Pro Sidebar** = the v12.1.53 dark-navy sidebar shell. One click on `#smyk12154LayoutToggle` (header) or the account-menu item switches instantly; the mode is set pre-paint from `localStorage.smyk_layout_mode_v12154` and saved per user via `/api/v12154/ui-layout` (§2.27, Registry §31).
 - First-load assets: 1 CSS + 1 boot JS + 1 preloaded core JS built by `portal/scripts/build_boot_bundles_v12154.js` from `portal/server/samyak_v12154_boot_assets.js` — rebuild after editing any listed file (Gate 173 fails on stale bundles).
 
 ### 4.1 Shell v2 Architecture (`portal/public/portal-cdn/v260/samyak-shell-v2.js` + `.css`)

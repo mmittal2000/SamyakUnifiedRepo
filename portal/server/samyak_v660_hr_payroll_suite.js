@@ -1185,33 +1185,14 @@ async function tryHandleV660SuiteRpc({ fnName, args, pool, resolveVerifiedUser, 
   // F. COMPLETE `ALUMNI` & PLACEMENTS SUCCESS NETWORK (v6.6.0)
   // =========================================================================
   if (fnName === 'getAlumniCompleteWorkspaceV660') {
-    const SEED_ALUMNI = [
-      { alumni_id: 'ALM-2601', enrol_id: '2508-18412', student_name: 'Aarav Sharma', branch: 'RJ - Jaipur - Vaishali Nagar', course: 'Data Analytics, Python & Power BI PLUS', grad_batch: '2026', company_name: 'Genpact India', designation: 'MIS & Data Analyst', package_lpa: '4.8 LPA', placement_status: 'Placed Alumni', testimonial: 'Hands-on Power BI & SQL labs helped me crack Genpact in Round 1!' },
-      { alumni_id: 'ALM-2602', enrol_id: '2507-16904', student_name: 'Priya Khandelwal', branch: 'RJ - Jaipur - Pratap Nagar', course: 'Corporate Accounting, TallyPrime & GST', grad_batch: '2026', company_name: 'Teleperformance / FinOps', designation: 'Executive Accounts & GST', package_lpa: '3.6 LPA', placement_status: 'Placed Alumni', testimonial: 'Real GST portal & Tally return filing practice gave total confidence.' },
-      { alumni_id: 'ALM-2603', enrol_id: '2506-15219', student_name: 'Rohit Verma', branch: 'DL - Delhi - KalkaJi', course: 'Full Stack Web Development (MERN)', grad_batch: '2026', company_name: ' GirnarSoft / CarDekho Tech', designation: 'Frontend React Developer', package_lpa: '5.4 LPA', placement_status: 'Placed Alumni', testimonial: 'Built 4 live projects and cleared technical interview smoothly.' },
-      { alumni_id: 'ALM-2604', enrol_id: '2509-19881', student_name: 'Neha Rathore', branch: 'RJ - Jaipur - Mansarovar', course: 'Digital Marketing & GenAI Mastery', grad_batch: '2026', company_name: 'Thrillophilia', designation: 'Performance Marketing Assoc.', package_lpa: '4.2 LPA', placement_status: 'Placed Alumni', testimonial: 'Meta & Google Ads live campaign labs made all the difference.' },
-      { alumni_id: 'ALM-2605', enrol_id: '2505-14022', student_name: 'Karan Patel', branch: 'GJ - Ahmedabad - South Bopal', course: 'AutoCAD, Revit & 3Ds Max Interior', grad_batch: '2025', company_name: 'Studio Lotus / PSP Projects', designation: 'BIM & CAD Designer', package_lpa: '4.5 LPA', placement_status: 'Placed Alumni', testimonial: 'Portfolio review & placement cell connected me directly to top studios.' },
-      { alumni_id: 'ALM-2606', enrol_id: '2510-20411', student_name: 'Sakshi Jain', branch: 'RJ - Udaipur - Hiran Magri', course: 'Banking, BFSI & Advanced Excel', grad_batch: '2026', company_name: 'AU Small Finance Bank', designation: 'Relationship Officer', package_lpa: '3.8 LPA', placement_status: 'Placed Alumni', testimonial: '2nd-Saturday mock interviews prepared me thoroughly.' }
-    ];
-
-    if (pool) {
-      const cnt = await pool.query('SELECT COUNT(*)::int AS c FROM mumbai_alumni_network_v660').then(r => r.rows[0]?.c || 0).catch(() => 0);
-      if (cnt === 0) {
-        for (const a of SEED_ALUMNI) {
-          await pool.query(
-            `INSERT INTO mumbai_alumni_network_v660 (alumni_id, enrol_id, student_name, branch, course, grad_batch, company_name, designation, package_lpa, placement_status, testimonial)
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) ON CONFLICT (alumni_id) DO NOTHING`,
-            [a.alumni_id, a.enrol_id, a.student_name, a.branch, a.course, a.grad_batch, a.company_name, a.designation, a.package_lpa, a.placement_status, a.testimonial]
-          ).catch(() => {});
-        }
-      }
-    }
-
+    // v12.1.55 (Gate 174): the v11.8.0 static 6-row "Alumni Wall" (ALM-2601..2606 demo names) is retired — no seed,
+    // no fallback. Only real rows are listed; the demo IDs are filtered out if an old seed is still in the table.
+    // Live Certificate + Placement phases come from /api/v12155/cert-placement/phases.
+    const RETIRED_DEMO_ALUMNI_V12155 = new Set(['ALM-2601', 'ALM-2602', 'ALM-2603', 'ALM-2604', 'ALM-2605', 'ALM-2606']);
     let alumniRows = pool
-      ? await pool.query('SELECT * FROM mumbai_alumni_network_v660 ORDER BY created_at DESC LIMIT 120').then(r => r.rows || []).catch(() => SEED_ALUMNI)
-      : SEED_ALUMNI;
-
-    if (!alumniRows.length) alumniRows = SEED_ALUMNI;
+      ? await pool.query('SELECT * FROM mumbai_alumni_network_v660 ORDER BY created_at DESC LIMIT 120').then(r => r.rows || []).catch(() => [])
+      : [];
+    alumniRows = alumniRows.filter(a => !RETIRED_DEMO_ALUMNI_V12155.has(cleanStr(a.alumni_id)));
 
     const allowedLow = (user.allowedBranches || []).map(b => cleanStr(b).toLowerCase());
     if (auth.isPartner) {

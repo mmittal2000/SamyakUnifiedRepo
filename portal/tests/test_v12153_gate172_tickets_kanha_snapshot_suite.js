@@ -126,6 +126,8 @@ async function auditKanha(base, who, opts) {
   await fetch(base + '/__harness/identity', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, displayName: who }) });
   const p = await openPage({ width: 1440, height: 900 });
   try {
+    // v12.1.55 (Gate 174): Classic Top-Bar is the default now; this gate audits the Pro shell's Kanha, so it seeds Pro.
+    await p.send('Page.addScriptToEvaluateOnNewDocument', { source: "try { localStorage.setItem('smyk_layout_mode_v12154', 'pro'); } catch (_e) {}" });
     await p.navigate(`${base}/?g172=${Date.now()}`);
     const ready = await waitReady(p);
     check(`172.10 ${who}: portal ready with Kanha launcher`, ready);

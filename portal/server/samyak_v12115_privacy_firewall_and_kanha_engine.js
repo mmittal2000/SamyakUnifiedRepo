@@ -588,6 +588,9 @@ function mountV12115PrivacyFirewallAndKanhaRoutes(app, deps = {}) {
 
   app.post('/api/v12115/companion/speak', handleSpeak);
   app.get('/api/v12115/companion/speak', handleSpeak);
+  // v12.1.55 (Gate 174): /api/kanha/tts — the Talk fallback's TTS name (same Chirp 3 HD handler, same auth & caps).
+  app.post('/api/kanha/tts', handleSpeak);
+  app.get('/api/kanha/tts', handleSpeak);
 
   // v12.1.17: MediaRecorder Server Gemini STT Fallback (Hinglish transcription when Web Speech API is unavailable)
   app.post('/api/v12115/companion/stt', async (req, res) => {
