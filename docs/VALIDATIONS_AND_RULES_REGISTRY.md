@@ -715,7 +715,7 @@
 | **Data-repair audit** | `samyak_v12158_repair_backup` | 16-Dec-2026 repair | Before-image per changed row (`FRANCHISE_EMAIL_STRIP` 182, `ZOMBIE_TASK_CLOSE` 5, `TICKET_REROUTE` 25, `COLLISION_OWNER_RESTORE` 1) | Restore from backup (CMD) |
 | **Gate 177** | `portal/tests/test_v12158_gate177_franchise_standalone_suite.js` | All rows above | Build fails on regression | None |
 
-## 36. v12.1.59 Bolna 4-Desk Per-Agent Domain Isolation · Legacy Student Archive · Franchise Multi-Stage / Prev-Next / Classic View / Registration Date · Universal Click-to-Edit (Gate 178) — branch `release/v12.1.59`; migration `v12159/001` applied 16-Dec-2026; live state in Bible §0 / §2.32
+## 36. v12.1.59 Bolna 4-Desk Per-Agent Domain Isolation · Legacy Student Archive · Franchise Multi-Stage / Prev-Next / Classic View / Registration Date · Universal Click-to-Edit (Gate 178) — **live** on `samyak-portal-v3-00729-geb` 100% since 16-Dec-2026 ~14:41 IST, tags `v12159` + `v12159-preview`; `00726-duy` = v12.1.58 rollback at 0%; `v1057-fallback` stays on `00670-moj`; migration `v12159/001` applied 16-Dec-2026
 
 | Rule / Lock | Exact Source (`file`, symbol) | Trigger Condition | HTTP / UI Code | Bypass / Override Policy |
 |---|---|---|---|---|
