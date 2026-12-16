@@ -459,6 +459,11 @@
   // v12.1.58 (Gate 177): ⏳ Pending (default; the badge counts pending only) | 📜 History (APPROVED / REJECTED, read-only).
   // The Pending DOM is exactly the v12.1.57 one; the switch is prepended after it renders.
   async function renderApprovals(el, stage, scope, sum) {
+    // v12.1.63 (Gate 182): Unified Approvals strip (6 categories · Dependent on Me / Team / History & Auto-Approved)
+    // mounted just above this stage; the department tier queue below keeps fee / money items. Never blocks this render.
+    if (window.SamyakV12163 && typeof window.SamyakV12163.mountApprovalsHub === 'function') {
+      try { window.SamyakV12163.mountApprovalsHub(el); } catch (_e163) { /* the tier queue still renders */ }
+    }
     const H = window.SamyakApprovalsHistoryV12158;
     const segOf = () => {
       const seg = document.createElement('div');

@@ -199,25 +199,15 @@ const BRAND_OWNED_SIM_AND_MAP_INDEX_V999 = (() => {
   return out;
 })();
 
-const BRAND_OWNED_XFER_DEFAULTS_V999 = [
-  'RJ - Jaipur - C Scheme',
-  'RJ - Jaipur - DCM Ajmer RD',
-  'RJ - Jaipur - Patrakar',
-  'RJ - Jaipur - Vatika Road',
-  'RJ - Jaipur - Tonk Phatak',
-  'RJ - Jaipur - Ambabari',
-  'RJ - Jodhpur - Ratanada',
-  'MH - Mumbai - Mira Road'
-];
+// v12.1.63 (Gate 182, Law 1): Brand-Owned centres on Hold / Closed come from PostgreSQL branches.
+const branchMasterV12163 = require('./samyak_v12163_branch_master');
+const BRAND_OWNED_XFER_DEFAULTS_V999 = branchMasterV12163.LIVE_V12163.boInactiveNames;
 
-const BRAND_OWNED_MASTER_V999 = (() => {
-  const perf51 = SOLID_CATALOGS_V999['seed_perf_benchmark_v51.json'] || {};
-  const activeHubs = Array.from(new Set([
-    ...((perf51.hubs27 || []).map(h => cleanStr(h.branch)).filter(Boolean)),
-    'RJ - Jaipur - Corporate Office (Sodala)'
-  ]));
-  const rows = [];
-  const seen = new Set();
+const BRAND_OWNED_MASTER_V999 = [];
+function fillBrandOwnedMasterRowsV12163() {
+  const activeHubs = branchMasterV12163.LIVE_V12163.boPlusHoNames.slice();
+  const rows = BRAND_OWNED_MASTER_V999;
+  const seen = new Set(rows.map((r) => cleanLow(r['System Branch Code'])));
   const pushBoRow = (br, isClosedDefault) => {
     const bLow = cleanLow(br);
     if (!bLow || seen.has(bLow)) return;
@@ -260,12 +250,12 @@ const BRAND_OWNED_MASTER_V999 = (() => {
   };
   activeHubs.forEach(b => pushBoRow(b, false));
   BRAND_OWNED_XFER_DEFAULTS_V999.forEach(b => pushBoRow(b, true));
+  for (const r of rows) BRAND_OWNED_MASTER_BY_KEY_V999.set(cleanLow(r['System Branch Code']), r);
   return rows;
-})();
+}
 
-const BRAND_OWNED_MASTER_BY_KEY_V999 = new Map(
-  BRAND_OWNED_MASTER_V999.map(r => [cleanLow(r['System Branch Code']), r])
-);
+const BRAND_OWNED_MASTER_BY_KEY_V999 = new Map();
+branchMasterV12163.onBranchMasterLoadV12163(() => fillBrandOwnedMasterRowsV12163());
 
 if (!global.__SAMYAK_BRANCH_STATUS_OVERRIDES_V999) {
   global.__SAMYAK_BRANCH_STATUS_OVERRIDES_V999 = new Map();

@@ -51,22 +51,8 @@ const seedPaStaff = loadSeedSafe('seed_portal_access_and_staff_v445.json', {});
 const seedFees = loadSeedSafe('seed_fees_v259.json', { courses: [] });
 const seedFacCat = loadSeedSafe('seed_faculty_catalog_v44.json', {});
 
-const OFFICIAL_BO_SET = new Set(
-  (seedPaStaff.brandOwnedBranches || [
-    'DL - Delhi - Dwarka', 'DL - Delhi - KalkaJi', 'GJ - Ahmedabad - South Bopal',
-    'HR - Gurugram - Badshahpur', 'HR - Gurugram - Sector-14', 'MH - Mumbai - Mira Road',
-    'MH - Pune - Lohegaon', 'RJ - Dausa - Agra Road', 'RJ - Jaipur - Banipark',
-    'RJ - Jaipur - Bhankrota', 'RJ - Jaipur - Brahmpuri', 'RJ - Jaipur - Corporate Office',
-    'RJ - Jaipur - Gopalpura', 'RJ - Jaipur - Hathoj', 'RJ - Jaipur - Jagatpura',
-    'RJ - Jaipur - Jhotwara', 'RJ - Jaipur - Malviya Nagar', 'RJ - Jaipur - Mansarovar',
-    'RJ - Jaipur - Muhana', 'RJ - Jaipur - Murlipura', 'RJ - Jaipur - Niwaru Road',
-    'RJ - Jaipur - Pratap Nagar', 'RJ - Jaipur - Raja Park', 'RJ - Jaipur - Sanganer',
-    'RJ - Jaipur - Sirsi Road', 'RJ - Jaipur - Sodala', 'RJ - Jaipur - Vaishali Nagar',
-    'RJ - Jaipur - Vatika', 'RJ - Jaipur - Vidhyadhar Nagar', 'RJ - Kota - Borkheda',
-    'RJ - Kota - Gumanpura', 'RJ - Kota - Station Road', 'RJ - Kota - Talwandi',
-    'UK - Dehradun - Dharampur Chowk'
-  ]).map(b => cleanStr(b).toLowerCase().replace(/[^a-z0-9]+/g, ''))
-);
+// v12.1.63 (Gate 182): Brand-Owned + Head Office from the Branch Master (live Set, refreshed in place).
+const OFFICIAL_BO_SET = require('./samyak_v12163_branch_master').LIVE_V12163.boPlusHoNormSet;
 
 function normBrCanon(b) {
   return cleanStr(b).toLowerCase().replace(/[^a-z0-9]+/g, '');

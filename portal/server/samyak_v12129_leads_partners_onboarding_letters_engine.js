@@ -33,21 +33,8 @@ const PARTNER_TEAM_EMAILS = new Set([
   'slsharma365@gmail.com', 'sham9549813971@gmail.com', 'ajitsingh7023@gmail.com'
 ]);
 
-const CANONICAL_BRAND_OWNED_27_LIST = Object.freeze([
-  'rj - jaipur - corporate office', 'rj - jaipur - vaishali nagar', 'rj - jaipur - pratap nagar',
-  'rj - jaipur - mansarovar', 'rj - jaipur - gopalpura', 'rj - jaipur - raja park',
-  'rj - jaipur - malviya nagar', 'rj - jaipur - sodala', 'rj - jaipur - vidhyadhar nagar',
-  'rj - jaipur - jhotwara', 'rj - jaipur - murlipura', 'rj - jaipur - jagatpura',
-  'rj - jaipur - muhana', 'rj - jaipur - niwaru road', 'rj - jaipur - bhankrota',
-  'rj - jaipur - sanganer', 'rj - jaipur - brahmpuri', 'rj - jaipur - sirsi road',
-  'rj - jaipur - hathoj', 'rj - jaipur - dcm ajmer rd', 'rj - jaipur - vatika',
-  'rj - jaipur - banipark', 'rj - jaipur - tonk road',
-  'rj - kota - talwandi', 'rj - kota - gumanpura', 'rj - kota - borkheda', 'rj - kota - station road',
-  'rj - dausa - agra road', 'rj - jodhpur - ratanada',
-  'dl - delhi - kalkaji', 'dl - delhi - dwarka', 'hr - gurugram - sector-14', 'hr - gurugram - badshahpur',
-  'gj - ahmedabad - south bopal', 'mh - pune - lohegaon', 'mh - mumbai - mira road'
-]);
-const CANONICAL_BRAND_OWNED_27_SET = new Set(CANONICAL_BRAND_OWNED_27_LIST);
+const CANONICAL_BRAND_OWNED_27_LIST = require('./samyak_v12163_branch_master').LIVE_V12163.boPlusHoNames /* v12.1.63: PostgreSQL branches (Arpita / Mamta JV excluded) */;
+const CANONICAL_BRAND_OWNED_27_SET = require('./samyak_v12163_branch_master').LIVE_V12163.boPlusHoSetLow;
 
 function cleanStr(v) { return String(v == null ? '' : v).trim(); }
 function cleanLow(v) { return cleanStr(v).toLowerCase(); }

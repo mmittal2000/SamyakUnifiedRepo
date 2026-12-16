@@ -1,0 +1,281 @@
+{
+  "version": "v12.1.63",
+  "source": "2026 Fees Received Form → HISAB tab, verified 14-Dec-2026 21:50 IST",
+  "note": "Per-branch cash snapshot at the 14-Dec baseline (numbers only). Which branches are Brand-Owned comes from PostgreSQL branches.",
+  "baselineCutoffIso": "2026-12-14T16:20:00.000Z",
+  "sheetReferenceTotalRs": 134489,
+  "branches": [
+    {
+      "branch": "DL - Delhi - KalkaJi",
+      "newRs": 7000,
+      "dueRs": 21000,
+      "expRs": 15000,
+      "balRs": 13000,
+      "zeroOn": "30-Nov"
+    },
+    {
+      "branch": "GJ - Ahmedabad - South Bopal",
+      "newRs": 17900,
+      "dueRs": 0,
+      "expRs": 6987,
+      "balRs": 10913,
+      "zeroOn": "18-Nov"
+    },
+    {
+      "branch": "MH - Mumbai - Mira Road",
+      "newRs": 0,
+      "dueRs": 0,
+      "expRs": 0,
+      "balRs": 0,
+      "zeroOn": "09-Dec"
+    },
+    {
+      "branch": "MH - Pune - Lohegaon",
+      "newRs": 4000,
+      "dueRs": 11500,
+      "expRs": 13519,
+      "balRs": 1981,
+      "zeroOn": "18-Nov"
+    },
+    {
+      "branch": "MH - Pune - Wagholi",
+      "newRs": 0,
+      "dueRs": 0,
+      "expRs": 0,
+      "balRs": 0,
+      "zeroOn": "09-Dec"
+    },
+    {
+      "branch": "MP - Indore - Vijay Nagar",
+      "newRs": 0,
+      "dueRs": 0,
+      "expRs": 0,
+      "balRs": 0,
+      "zeroOn": "09-Dec"
+    },
+    {
+      "branch": "RJ - Ajmer - Vaishali Nagar",
+      "newRs": 0,
+      "dueRs": 0,
+      "expRs": 57700,
+      "balRs": 0,
+      "zeroOn": "24-Nov"
+    },
+    {
+      "branch": "RJ - Dausa - Lalsot Road",
+      "newRs": 0,
+      "dueRs": 0,
+      "expRs": 0,
+      "balRs": 0,
+      "zeroOn": "20-Nov"
+    },
+    {
+      "branch": "RJ - Jaipur - Bapu Nagar",
+      "newRs": 0,
+      "dueRs": 0,
+      "expRs": 0,
+      "balRs": 0,
+      "zeroOn": "09-Dec"
+    },
+    {
+      "branch": "RJ - Jaipur - Bhankrota",
+      "newRs": 8500,
+      "dueRs": 84999,
+      "expRs": 74500,
+      "balRs": 18999,
+      "zeroOn": "09-Dec"
+    },
+    {
+      "branch": "RJ - Jaipur - Chitrakoot",
+      "newRs": 0,
+      "dueRs": 0,
+      "expRs": 0,
+      "balRs": 0,
+      "zeroOn": "09-Dec"
+    },
+    {
+      "branch": "RJ - Jaipur - Gopalpura",
+      "newRs": 9500,
+      "dueRs": 5000,
+      "expRs": 5135,
+      "balRs": 9365,
+      "zeroOn": "03-Dec"
+    },
+    {
+      "branch": "RJ - Jaipur - Jagatpura",
+      "newRs": 4200,
+      "dueRs": 5000,
+      "expRs": 5000,
+      "balRs": 4200,
+      "zeroOn": "09-Dec"
+    },
+    {
+      "branch": "RJ - Jaipur - Jhotwara",
+      "newRs": 10900,
+      "dueRs": 25496,
+      "expRs": 20220,
+      "balRs": 16176,
+      "zeroOn": "03-Dec"
+    },
+    {
+      "branch": "RJ - Jaipur - Kalwar Road",
+      "newRs": 0,
+      "dueRs": 0,
+      "expRs": 0,
+      "balRs": 0,
+      "zeroOn": "24-Nov"
+    },
+    {
+      "branch": "RJ - Jaipur - Khatipura",
+      "newRs": 0,
+      "dueRs": 0,
+      "expRs": 0,
+      "balRs": 0,
+      "zeroOn": "28-Nov"
+    },
+    {
+      "branch": "RJ - Jaipur - Malviya Nagar",
+      "newRs": 23500,
+      "dueRs": 2000,
+      "expRs": 22500,
+      "balRs": 3000,
+      "zeroOn": "09-Dec"
+    },
+    {
+      "branch": "RJ - Jaipur - Mansarovar",
+      "newRs": 0,
+      "dueRs": 2500,
+      "expRs": 0,
+      "balRs": 2500,
+      "zeroOn": "24-Nov"
+    },
+    {
+      "branch": "RJ - Jaipur - Muhana Mandi",
+      "newRs": 0,
+      "dueRs": 0,
+      "expRs": 0,
+      "balRs": 0,
+      "zeroOn": "19-Nov"
+    },
+    {
+      "branch": "RJ - Jaipur - Murlipura",
+      "newRs": 8000,
+      "dueRs": 3000,
+      "expRs": 11000,
+      "balRs": 0,
+      "zeroOn": "08-Dec"
+    },
+    {
+      "branch": "RJ - Jaipur - Niwaru Road",
+      "newRs": 1000,
+      "dueRs": 0,
+      "expRs": 1000,
+      "balRs": 0,
+      "zeroOn": "09-Dec"
+    },
+    {
+      "branch": "RJ - Jaipur - Pratap Nagar",
+      "newRs": 13000,
+      "dueRs": 500,
+      "expRs": 7460,
+      "balRs": 6040,
+      "zeroOn": "04-Dec"
+    },
+    {
+      "branch": "RJ - Jaipur - Raja Park",
+      "newRs": 4500,
+      "dueRs": 0,
+      "expRs": 1472,
+      "balRs": 3028,
+      "zeroOn": "09-Dec"
+    },
+    {
+      "branch": "RJ - Jaipur - Sanganer",
+      "newRs": 2000,
+      "dueRs": 8500,
+      "expRs": 7500,
+      "balRs": 3000,
+      "zeroOn": "24-Nov"
+    },
+    {
+      "branch": "RJ - Jaipur - Sirsi Road",
+      "newRs": 12000,
+      "dueRs": 0,
+      "expRs": 8450,
+      "balRs": 3550,
+      "zeroOn": "20-Nov"
+    },
+    {
+      "branch": "RJ - Jaipur - Sodala",
+      "newRs": 0,
+      "dueRs": 5000,
+      "expRs": 3000,
+      "balRs": 2000,
+      "zeroOn": "09-Dec"
+    },
+    {
+      "branch": "RJ - Jaipur - Vaishali Nagar",
+      "newRs": 0,
+      "dueRs": 5000,
+      "expRs": 5000,
+      "balRs": 0,
+      "zeroOn": "10-Dec"
+    },
+    {
+      "branch": "RJ - Jaipur - Vatika",
+      "newRs": 0,
+      "dueRs": 0,
+      "expRs": 0,
+      "balRs": 0,
+      "zeroOn": "09-Dec"
+    },
+    {
+      "branch": "RJ - Jaipur - Vidhyadhar Nagar",
+      "newRs": 20000,
+      "dueRs": 5500,
+      "expRs": 12500,
+      "balRs": 13000,
+      "zeroOn": "30-Nov"
+    },
+    {
+      "branch": "RJ - Jodhpur - Ratanada",
+      "newRs": 0,
+      "dueRs": 0,
+      "expRs": 0,
+      "balRs": 0,
+      "zeroOn": "09-Dec"
+    },
+    {
+      "branch": "RJ - Kota - Borkheda",
+      "newRs": 13000,
+      "dueRs": 10000,
+      "expRs": 13000,
+      "balRs": 10000,
+      "zeroOn": "11-Dec"
+    },
+    {
+      "branch": "RJ - Kota - Gumanpura",
+      "newRs": 7000,
+      "dueRs": 0,
+      "expRs": 7000,
+      "balRs": 0,
+      "zeroOn": "03-Dec"
+    },
+    {
+      "branch": "RJ - Kota - Station Road",
+      "newRs": 0,
+      "dueRs": 5000,
+      "expRs": 263,
+      "balRs": 4737,
+      "zeroOn": "09-Dec"
+    },
+    {
+      "branch": "RJ - Kota - Talwandi",
+      "newRs": 27500,
+      "dueRs": 52500,
+      "expRs": 71000,
+      "balRs": 9000,
+      "zeroOn": "03-Dec"
+    }
+  ]
+}

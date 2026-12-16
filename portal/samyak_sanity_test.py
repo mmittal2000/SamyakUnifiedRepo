@@ -990,6 +990,57 @@ class SanityRunner:
         except Exception as e_g1_zd:
             self.record("G1-LOCAL", "v12.1.36 Zero-Discrepancy Static Guardrails", False, str(e_g1_zd))
 
+        # v12.1.63 (Gate 182): Brand-Owned comes ONLY from the Branch Master (branches.ownership_type + status).
+        # No fixed list of Brand-Owned centre names and no fixed "Brand-Owned (NN)" label in server or client code.
+        try:
+            bo_failures = []
+            seed_perf = json.load(open(os.path.join(wd, "server", "seed_perf_benchmark_v51.json"), "r", encoding="utf-8"))
+            seed_cash = json.load(open(os.path.join(wd, "server", "seed_cash_baseline_v12163.json"), "r", encoding="utf-8"))
+            if seed_perf.get("hubs27"):
+                bo_failures.append("seed_perf_benchmark_v51.json:hubs27_list_present")
+            bo_names = set(
+                re.sub(r"\s+", " ", n).strip().lower()
+                for n in list((seed_perf.get("hubCostFloorsByBranch") or {}).keys()) + [b.get("branch", "") for b in seed_cash.get("branches", [])]
+                if n
+            )
+            not_bo_definitions = re.compile(
+                r"STAFF_MASTER_SEED_V1100|'Dec-2026'|FALLBACK_DEFAULTERS_DEC26|COCO_24_BRANCH_LEASES_HOMEWORK|KNOWN_REPORTED_48H_HINTS_V855|"
+                r"managerEfficiencyMatrix|SHAMSHAD_LBC_TASKS_V910|brandOwnedCounselors|brandOwnedFaculties|DEFAULT_ROLE_SCOPE_V471"
+            )
+            skip_re = re.compile(r"samyak-(boot|core|hygiene)-v12154\.|\.min\.js$|^test_")
+            label_re = re.compile(r"Brand[- ]Owned[^()\n]{0,20}\((?:2\d|3\d)\)", re.I)
+            arr_re = re.compile(r"\[([^\[\]]{40,6000})\]")
+            str_re = re.compile(r"'[^'\n]{3,60}'|\"[^\"\n]{3,60}\"")
+            for sub in ("server", os.path.join("public", "portal-cdn", "v260"), os.path.join("client-src", "v700-apple-os")):
+                base = os.path.join(wd, sub)
+                if not os.path.isdir(base):
+                    continue
+                for fn in sorted(os.listdir(base)):
+                    if not fn.endswith(".js") or skip_re.search(fn):
+                        continue
+                    src = open(os.path.join(base, fn), "r", encoding="utf-8", errors="ignore").read()
+                    lines = src.split("\n")
+                    for i, ln in enumerate(lines):
+                        if label_re.search(ln) and not re.match(r"^\s*(//|\*)", ln):
+                            bo_failures.append(f"{fn}:{i + 1}:fixed_brand_owned_count_label")
+                    for m in arr_re.finditer(src):
+                        strs = [re.sub(r"\s+", " ", s[1:-1]).strip().lower() for s in str_re.findall(m.group(1))]
+                        if sum(1 for s in strs if s in bo_names) < 6:
+                            continue
+                        line_no = src.count("\n", 0, m.start()) + 1
+                        if not_bo_definitions.search(lines[line_no - 1]):
+                            continue
+                        bo_failures.append(f"{fn}:{line_no}:fixed_brand_owned_list")
+            self.record(
+                "G1-LOCAL",
+                "v12.1.63 Branch Master is the only Brand-Owned source (no fixed lists or (NN) labels)",
+                len(bo_failures) == 0,
+                "0 fixed Brand-Owned lists / labels" if not bo_failures else f"Violations: {bo_failures[:12]}",
+                1.0,
+            )
+        except Exception as e_g1_bo:
+            self.record("G1-LOCAL", "v12.1.63 Branch Master is the only Brand-Owned source", False, str(e_g1_bo))
+
     def run_live_checks(self, save_baseline: bool = False, check_baseline: bool = False):
         self.prewarm_readonly_endpoints_parallel()
         print(f"\n=== GATES 2–7: Live Non-Destructive Sanity Suite ({self.base_url}) ===")

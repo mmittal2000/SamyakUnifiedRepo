@@ -35,25 +35,12 @@ const https = require('https');
 const http = require('http');
 
 const BRAND_OWNED_DEFAULT_QR = 'paytm.s253u3b@pty';
-const OFFICIAL_BRAND_OWNED_35 = new Set([
-  'dl - delhi - dwarka', 'dl - delhi - kalkaji', 'gj - ahmedabad - south bopal',
-  'hr - gurugram - badshahpur', 'hr - gurugram - sector-14', 'mh - mumbai - mira road',
-  'mh - pune - lohegaon', 'rj - dausa - agra road', 'rj - jaipur - banipark',
-  'rj - jaipur - bhankrota', 'rj - jaipur - brahmpuri', 'rj - jaipur - corporate office',
-  'rj - jaipur - corporate office (sodala)', 'rj - jaipur - gopalpura', 'rj - jaipur - hathoj',
-  'rj - jaipur - jagatpura', 'rj - jaipur - jhotwara', 'rj - jaipur - malviya nagar',
-  'rj - jaipur - mansarovar', 'rj - jaipur - muhana', 'rj - jaipur - murlipura',
-  'rj - jaipur - niwaru road', 'rj - jaipur - pratap nagar', 'rj - jaipur - raja park',
-  'rj - jaipur - sanganer', 'rj - jaipur - sirsi road', 'rj - jaipur - sodala',
-  'rj - jaipur - vaishali nagar', 'rj - jaipur - vatika road', 'rj - jaipur - vidhyadhar nagar',
-  'rj - kota - borkheda', 'rj - kota - gumanpura', 'rj - kota - station road',
-  'rj - kota - talwandi', 'uk - dehradun - dharampur chowk'
-]);
+const OFFICIAL_BRAND_OWNED_35 = require('./samyak_v12163_branch_master').LIVE_V12163.boPlusHoSetLow /* v12.1.63: Brand-Owned + FOCO ACTIVE + Head Office from PostgreSQL branches (Arpita / Mamta JV and Franchise excluded) */;
 
 function normKey(s) {
   return String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
 }
-const BRAND_OWNED_NORM = new Set(Array.from(OFFICIAL_BRAND_OWNED_35).map(normKey));
+const BRAND_OWNED_NORM = require('./samyak_v12163_branch_master').LIVE_V12163.boPlusHoNormSet;
 
 function isBrandOwnedBranchV530(br) {
   const low = String(br || '').trim().toLowerCase();

@@ -317,6 +317,11 @@ app.use(samyakV12143bIntegrity.createParityInvariantsMiddlewareV12143b(() => poo
 app.use(samyakV12144bTasks.createParityAugmentMiddlewareV12144b()); // v12.1.44b cached watchdog + Sheets-diff totals on /api/health/parity
 app.use(samyakV12143bIntegrity.createCanonicalOverlayMiddlewareV12143b(() => pool));
 samyakV12143bIntegrity.mountV12143bDataIntegrityLockRoutes(app, { getPool: () => pool, samyakV700 });
+// v12.1.63 (Gate 182): Branch Master (PostgreSQL branches = the only Brand-Owned list), live custodian ledger
+// (pre-routes the Locked Hisab Kitab drawer once switched live), Unified Approvals Hub, canonical metrics, student batches,
+// self-audit + Audit & Release Reports, CMD-only release run. Mounted after identity + custodian RBAC middlewares.
+const samyakV12163 = require('./samyak_v12163_release_engine');
+samyakV12163.mountV12163Routes(app, { getPool: () => pool, samyakV700 });
 // v12.1.61 (Gate 180): Partner / non-Brand-Owned zero-paid-features firewall (Bolna, Voice AI, WA Cloud API sends, SMS,
 // Public Enrichment) + retired Old-Lead AI Caller (Row 11) — mounted before every paid route below.
 const samyakV12161 = require('./samyak_v12161_release_engine');
@@ -1166,6 +1171,14 @@ app.use(samyakV990Quality.createGlobalExpressErrorBoundaryV990());
 const PORT = parseInt(process.env.PORT || '8080', 10);
 const HOST = '0.0.0.0';
 // v6.9.0 Cloud Run Instant-Bind Guarantee: listen on 0.0.0.0:PORT in <50ms BEFORE background DB schema/seed warm-up!
+// v12.1.63 (Gate 182): Branch Master refresh (30 s), settlement-credit safety sweep (leader), 9:00 / 20:00 IST self-audit (leader + advisory lock).
+samyakV12163.startV12163BootJobs({
+  getPool: () => pool,
+  samyakV700,
+  isLeader: async () => {
+    try { return await require('./samyak_v12136_global_truth_lock_engine').isActiveRevisionWorkerLeaderV12136(pool); } catch (_e) { return false; }
+  }
+});
 const httpServer = app.listen(PORT, HOST, () => {
   console.log('[Samyak v6.9.0 Unified 3D Energy + Meritto + Hiring + Instant-Boot] Listening on ' + HOST + ':' + PORT);
   setImmediate(() => {

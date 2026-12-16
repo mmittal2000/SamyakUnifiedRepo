@@ -36,46 +36,12 @@ function safeNum(v) {
 }
 
 /**
- * Official 27 Active Brand-Owned Hubs (24 Active COCO + 3 Jaipur Brand-Managed FOCO:
- * Mansarovar, Bhankrota, Jhotwara) synced to live Sheet Benchmarks (Total = ₹82,20,000).
+ * v12.1.63 (Gate 182, Law 1): the Brand-Owned hub list is PostgreSQL `branches` (ownership_type BRAND_OWNED / FOCO,
+ * status ACTIVE) + the benchmark column of samyak_brand_owned_hubs_v12140 — never a hand-typed list. These are the
+ * LIVE arrays / sets of samyak_v12163_branch_master.js, refreshed in place, so every caller follows the table.
  */
-const CANONICAL_DEC26_BRAND_OWNED_HUBS_V1212 = [
-  { branch: 'RJ - Jaipur - Gopalpura', model: 'COCO', monthlyBenchmarkRs: 600000 },
-  { branch: 'RJ - Jaipur - Pratap Nagar', model: 'COCO', monthlyBenchmarkRs: 535000 },
-  { branch: 'RJ - Jaipur - Vaishali Nagar', model: 'COCO', monthlyBenchmarkRs: 500000 },
-  { branch: 'RJ - Jaipur - Vidhyadhar Nagar', model: 'COCO', monthlyBenchmarkRs: 500000 },
-  { branch: 'RJ - Kota - Talwandi', model: 'COCO', monthlyBenchmarkRs: 450000 },
-  { branch: 'RJ - Jaipur - Raja Park', model: 'COCO', monthlyBenchmarkRs: 450000 },
-  { branch: 'DL - Delhi - KalkaJi', model: 'COCO', monthlyBenchmarkRs: 400000 },
-  { branch: 'RJ - Jaipur - Jagatpura', model: 'COCO', monthlyBenchmarkRs: 375000 },
-  { branch: 'RJ - Jaipur - Jhotwara', model: 'FOCO-Managed', isFoco: true, monthlyBenchmarkRs: 375000 },
-  { branch: 'RJ - Jaipur - Mansarovar', model: 'FOCO-Managed', isFoco: true, monthlyBenchmarkRs: 350000 },
-  { branch: 'RJ - Jaipur - Brahmpuri', model: 'COCO', monthlyBenchmarkRs: 325000 },
-  { branch: 'RJ - Kota - Gumanpura', model: 'COCO', monthlyBenchmarkRs: 300000 },
-  { branch: 'RJ - Kota - Borkheda', model: 'COCO', monthlyBenchmarkRs: 300000 },
-  { branch: 'RJ - Jaipur - Sodala', model: 'COCO', monthlyBenchmarkRs: 275000 },
-  { branch: 'RJ - Jaipur - Niwaru Road', model: 'COCO', monthlyBenchmarkRs: 275000 },
-  { branch: 'GJ - Ahmedabad - South Bopal', model: 'COCO', monthlyBenchmarkRs: 275000 },
-  { branch: 'RJ - Jaipur - Muhana', model: 'COCO', monthlyBenchmarkRs: 225000 },
-  { branch: 'RJ - Jaipur - Malviya Nagar', model: 'COCO', monthlyBenchmarkRs: 225000 },
-  { branch: 'RJ - Jaipur - Banipark', model: 'COCO', monthlyBenchmarkRs: 200000 },
-  { branch: 'RJ - Jaipur - Murlipura', model: 'COCO', monthlyBenchmarkRs: 200000 },
-  { branch: 'RJ - Jaipur - Sirsi Road', model: 'COCO', monthlyBenchmarkRs: 180000 },
-  { branch: 'RJ - Jaipur - Hathoj', model: 'COCO', monthlyBenchmarkRs: 175000 },
-  { branch: 'RJ - Kota - Station Road', model: 'COCO', monthlyBenchmarkRs: 160000 },
-  { branch: 'MH - Pune - Lohegaon', model: 'COCO', monthlyBenchmarkRs: 150000 },
-  { branch: 'RJ - Jaipur - Sanganer', model: 'COCO', monthlyBenchmarkRs: 150000 },
-  { branch: 'RJ - Jaipur - Bhankrota', model: 'FOCO-Managed', isFoco: true, monthlyBenchmarkRs: 140000 },
-  { branch: 'RJ - Dausa - Agra Road', model: 'COCO', monthlyBenchmarkRs: 130000 },
-  // v12.1.43 (CMD 15-Dec-2026): 6 active Self-Own centres promoted into the hub list → 33 hubs. Monthly benchmarks are
-  // not yet set by CMD (0 = no benchmark/incentive maths; the ₹82,20,000 Dec-26 benchmark total is unchanged).
-  { branch: 'RJ - Jaipur - C Scheme', model: 'COCO', monthlyBenchmarkRs: 0, addedV12143: true },
-  { branch: 'RJ - Jaipur - Vatika', model: 'COCO', monthlyBenchmarkRs: 0, addedV12143: true },
-  { branch: 'RJ - Jaipur - Patrakar', model: 'COCO', monthlyBenchmarkRs: 0, addedV12143: true },
-  { branch: 'RJ - Jaipur - DCM Ajmer RD', model: 'COCO', monthlyBenchmarkRs: 0, addedV12143: true },
-  { branch: 'MH - Mumbai - Mira Road', model: 'COCO', monthlyBenchmarkRs: 0, addedV12143: true },
-  { branch: 'RJ - Jodhpur - Ratanada', model: 'COCO', monthlyBenchmarkRs: 0, addedV12143: true }
-];
+const branchMasterV12163 = require('./samyak_v12163_branch_master');
+const CANONICAL_DEC26_BRAND_OWNED_HUBS_V1212 = branchMasterV12163.LIVE_V12163.hubs;
 
 function normalizeBrandOwnedBranchNameV12115(branchName) {
   let b = cleanStr(branchName);
@@ -85,48 +51,11 @@ function normalizeBrandOwnedBranchNameV12115(branchName) {
   return b.replace(/\s+/g, ' ').trim();
 }
 
-const CANONICAL_HUB27_MAP_V1212 = new Map(
-  CANONICAL_DEC26_BRAND_OWNED_HUBS_V1212.map((h) => [cleanLow(h.branch), h])
-);
-
-// Historical / Closed Brand-Owned centers + HQ Corporate Office:
-// Retain Brand-Owned tag on historical records ONLY — NEVER inflate active 27-hub monthly counts!
-const EXTRA_BRAND_OWNED_HQ_AND_XFER_SET_V1212 = new Set([
-  'rj - jaipur - corporate office',
-  'rj - jaipur - corporate office (sodala)',
-  'head office',
-  'mh - mumbai - mira road',
-  'mh - pune - wagholi',
-  'rj - dausa - lalsot road',
-  'rj - jaipur - bapu nagar',
-  'rj - jaipur - chitrakoot',
-  'rj - jaipur - kalwar road',
-  'rj - jaipur - khatipura',
-  'rj - jaipur -khatipura',
-  'rj - jaipur - vatika',
-  'rj - jaipur - vatika road',
-  'rj - jodhpur - ratanada',
-  'rj - jaipur - c scheme',
-  'rj - jaipur - dcm ajmer rd',
-  'rj - jaipur - patrakar',
-  'rj - jaipur - tonk phatak',
-  'rj - jaipur - ambabari'
-]);
-
-const EXPLICIT_NON_BO_FRANCHISE_SET_V1212 = new Set([
-  ...Array.from(feeAckGate.NON_BRAND_OWNED_JV_SET || []),
-  'dl - delhi - uttam nagar',
-  'dl - delhi - gtb new',
-  'dl - delhi - badarpur',
-  'dl - delhi - rohini sec 8',
-  'dl - delhi - nangal raya',
-  'dl - delhi - krishan vihar',
-  'dl - new delhi - shakarpur',
-  'mp - indore - bhanwarkua',
-  // v12.1.43 (CMD 15-Dec-2026): Partner centres, never Brand-Owned (partner master: Vijay Nagar = Partner/Hold, Ajmer = Partner/Closed)
-  'mp - indore - vijay nagar',
-  'rj - ajmer - vaishali nagar'
-]);
+const CANONICAL_HUB27_MAP_V1212 = branchMasterV12163.LIVE_V12163.hubMapLow;
+// Brand-Owned / FOCO centres on Hold or Closed + Head Office (old records keep their tag; never counted as active hubs).
+const EXTRA_BRAND_OWNED_HQ_AND_XFER_SET_V1212 = branchMasterV12163.LIVE_V12163.boHistoricOrHoSetLow;
+// Arpita's and Mamta's JV centres + every Franchise (branches.ownership_type).
+const EXPLICIT_NON_BO_FRANCHISE_SET_V1212 = branchMasterV12163.LIVE_V12163.nonBoSetLow;
 
 function isActive27BrandOwnedHubV12115(branchName) {
   const b = normalizeBrandOwnedBranchNameV12115(branchName);
@@ -427,7 +356,7 @@ async function queryDirectPostgresDashboardTruthV1212(pool, { monthPrefix, upToY
       [likeMonth, maxYmd]
     ),
     pool.query(`
-      SELECT COUNT(*)::int AS active_students,
+      SELECT COUNT(DISTINCT UPPER(REGEXP_REPLACE(COALESCE(enrollment_id,''), '\\s+', '', 'g')))::int AS active_students, -- v12.1.63: unique Enrollment IDs
              COUNT(*) FILTER (WHERE GREATEST(0, COALESCE(gross_booked_fee,0) - COALESCE(discount_amount,0) - COALESCE(total_paid,0)) > 0)::int AS open_due_students,
              COALESCE(SUM(GREATEST(0, COALESCE(gross_booked_fee,0) - COALESCE(discount_amount,0) - COALESCE(total_paid,0))),0)::bigint AS open_due_total_rs
         FROM admissions

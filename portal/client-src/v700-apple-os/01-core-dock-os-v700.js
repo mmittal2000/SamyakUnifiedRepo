@@ -12298,7 +12298,7 @@ async function renderInfraStage(stage) {
         <div class="filter700-bar" style="padding:8px 10px;gap:8px;">
           <input id="smyk751CertQ" class="filter700-input" placeholder="Search Student, Enrolment ID, Cert Ref, Course (min 3 chars)..." value="${esc(cf.q)}" oninput="window.handleMin3SearchV793(this, ()=>window.applyCertFilterV751(), 'cert_q', false)" onkeydown="if(event.key==='Enter')window.handleMin3SearchV793(this, ()=>window.applyCertFilterV751(), 'cert_q', true)"/>
           <select id="smyk751CertBr" class="filter700-select" onchange="window.applyCertFilterV751()">
-            ${viewer && viewer.canViewAllBranches ? `<option value="BRAND_OWNED_27" ${cf.branch === 'BRAND_OWNED_27' ? 'selected' : ''}>🏢 Brand-Owned (33)</option>` : ''}
+            ${viewer && viewer.canViewAllBranches ? `<option value="BRAND_OWNED_27" ${cf.branch === 'BRAND_OWNED_27' ? 'selected' : ''}>🏢 Brand-Owned${(window.SamyakV12163 && window.SamyakV12163.brandOwnedCount && window.SamyakV12163.brandOwnedCount()) ? ' (' + window.SamyakV12163.brandOwnedCount() + ')' : ''}</option>` : ''}
             <option value="ALL" ${cf.branch === 'ALL' ? 'selected' : ''}>🌐 All Permitted Branches</option>
             ${branches.map(b => `<option value="${esc(b)}" ${cf.branch === b ? 'selected' : ''}>${esc(b)}</option>`).join('')}
           </select>

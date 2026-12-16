@@ -32,6 +32,8 @@ const seedCorrectionsV760 = safeLoadJson('seed_corrections_queue_v760.json', { i
 const seedFeesV259 = safeLoadJson('seed_fees_v259.json', { courses: [] });
 const seedAccessV445 = safeLoadJson('seed_portal_access_and_staff_v445.json', { users: [], allNetworkBranches: [] });
 const seedPerfV51 = safeLoadJson('seed_perf_benchmark_v51.json', { hubs27: [] });
+// v12.1.63 (Law 1): Brand-Owned hubs = PostgreSQL branches (live, refreshed in place) + seed cost floors.
+seedPerfV51.hubs27 = require('./samyak_v12163_branch_master').LIVE_V12163.hubs;
 
 // 5:00 PM IST Today (07-Dec-2026 17:00:00+05:30 = 2026-12-07T11:30:00Z = 1796729400000 ms)
 // 4:00 PM IST Today (10-Dec-2026 16:00:59+05:30 = 1796898659000 ms) — Open for ALL users to fill forms with Old Payment SS!
@@ -134,8 +136,8 @@ const EXAMS_CERT_DESK_EMAILS_V760 = new Set([
   'exams@samyakinfotech.com'
 ]);
 
-const BRAND_OWNED_BRANCHES_SET_V760 = new Set((seedPerfV51.hubs27 || []).map(h => cleanStr(h.branch)));
-const BRAND_OWNED_NORM_SET_V997 = new Set(Array.from(BRAND_OWNED_BRANCHES_SET_V760).map(b => cleanLow(b).replace(/[^a-z0-9]+/g, '')));
+const BRAND_OWNED_BRANCHES_SET_V760 = require('./samyak_v12163_branch_master').LIVE_V12163.boSetRaw; // v12.1.63: PostgreSQL branches
+const BRAND_OWNED_NORM_SET_V997 = require('./samyak_v12163_branch_master').LIVE_V12163.boNormSet; // v12.1.63: live
 
 function isSingleBranchBrandOwnedOrHqV998(br) {
   const s = cleanStr(br);

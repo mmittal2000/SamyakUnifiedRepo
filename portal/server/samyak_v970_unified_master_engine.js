@@ -55,42 +55,9 @@ const ARPITA_4_BRANCHES_V970 = [
 ];
 const ARPITA_LOW_SET_V970 = new Set(ARPITA_4_BRANCHES_V970.map(cleanLow));
 
-const BRAND_OWNED_27_BRANCHES_V970 = [
-  'DL - Delhi - KalkaJi',
-  'GJ - Ahmedabad - South Bopal',
-  'MH - Mumbai - Mira Road',
-  'MH - Pune - Lohegaon',
-  'RJ - Dausa - Agra Road',
-  'RJ - Jaipur - Banipark',
-  'RJ - Jaipur - Bhankrota',
-  'RJ - Jaipur - Brahmpuri',
-  'RJ - Jaipur - Gopalpura',
-  'RJ - Jaipur - Hathoj',
-  'RJ - Jaipur - Jagatpura',
-  'RJ - Jaipur - Jhotwara',
-  'RJ - Jaipur - Malviya Nagar',
-  'RJ - Jaipur - Mansarovar',
-  'RJ - Jaipur - Muhana',
-  'RJ - Jaipur - Murlipura',
-  'RJ - Jaipur - Niwaru Road',
-  'RJ - Jaipur - Pratap Nagar',
-  'RJ - Jaipur - Raja Park',
-  'RJ - Jaipur - Sanganer',
-  'RJ - Jaipur - Sirsi Road',
-  'RJ - Jaipur - Sodala',
-  'RJ - Jaipur - Vaishali Nagar',
-  'RJ - Jaipur - Vidhyadhar Nagar',
-  'RJ - Kota - Borkheda',
-  'RJ - Kota - Gumanpura',
-  'RJ - Kota - Station Road',
-  'RJ - Kota - Talwandi'
-];
+const BRAND_OWNED_27_BRANCHES_V970 = require('./samyak_v12163_branch_master').LIVE_V12163.boNames /* v12.1.63: Brand-Owned + FOCO (Active) from PostgreSQL branches */;
 // Note: 27 active operational Brand-Owned centers (incl. Mira Road / 27 canonical hubs; deduplicated dynamically against master catalog)
-const BRAND_OWNED_LOW_SET_V970 = new Set([
-  ...BRAND_OWNED_27_BRANCHES_V970.map(cleanLow),
-  'rj - jaipur - corporate office',
-  'rj - jaipur - corporate office (sodala)'
-]);
+const BRAND_OWNED_LOW_SET_V970 = require('./samyak_v12163_branch_master').LIVE_V12163.boPlusHoSetLow;
 
 const ASSIGNABLE_PORTAL_MODULES_V970 = [
   { id: 'MY_ACTIONS', label: 'My Actions & Daily Checklist', icon: '⚡', defaultRoles: ['ALL'] },

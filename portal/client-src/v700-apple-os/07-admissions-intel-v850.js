@@ -51,7 +51,7 @@
               `).join('')}
               ${viewer && viewer.canViewAllBranches ? `
                 <select class="filter700-select" style="font-size:12px;padding:5px 9px;" onchange="window.__smyk850AdmIntelBranch=this.value;window.renderAdmissions2026IntelWorkspaceV835(document.getElementById('smyk700StudentBody'), window.STATE && window.STATE.bootstrap && window.STATE.bootstrap.viewer)">
-                  <option value="BRAND_OWNED_27" ${brScope === 'BRAND_OWNED_27' ? 'selected' : ''}>🏢 Brand-Owned (33)</option>
+                  <option value="BRAND_OWNED_27" ${brScope === 'BRAND_OWNED_27' ? 'selected' : ''}>🏢 Brand-Owned${(window.SamyakV12163 && window.SamyakV12163.brandOwnedCount && window.SamyakV12163.brandOwnedCount()) ? ' (' + window.SamyakV12163.brandOwnedCount() + ')' : ''}</option>
                   <option value="ALL" ${brScope === 'ALL' ? 'selected' : ''}>🌐 All Network</option>
                   <option value="PARTNER_148" ${brScope === 'PARTNER_148' ? 'selected' : ''}>🤝 Franchise Centers</option>
                 </select>

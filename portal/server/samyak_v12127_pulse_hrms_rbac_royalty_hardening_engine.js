@@ -74,19 +74,7 @@ const NEW_LEAD_TEAM_EMAILS = new Set([
   'ivr@samyakinfotech.com', 'freshleads@samyakinfotech.com'
 ]);
 
-const BRAND_OWNED_BRANCHES_SET = new Set([
-  'rj - jaipur - vaishali nagar', 'rj - jaipur - pratap nagar', 'rj - jaipur - mansarovar',
-  'rj - jaipur - tonk road', 'rj - jaipur - gopalpura', 'rj - jaipur - raja park',
-  'rj - jaipur - malviya nagar', 'rj - jaipur - sodala', 'rj - jaipur - vidhyadhar nagar',
-  'rj - jaipur - jhotwara', 'rj - jaipur - murlipura', 'rj - jaipur - jagatpura',
-  'rj - jaipur - muhana', 'rj - jaipur - niwaru road', 'rj - jaipur - bhankrota',
-  'rj - jaipur - sanganer', 'rj - jaipur - brahmpuri', 'rj - jaipur - sirsi road',
-  'rj - jaipur - hathoj', 'rj - jaipur - dcm ajmer rd', 'rj - jaipur - vatika',
-  'rj - jaipur - banipark', 'rj - jaipur - corporate office', 'head office',
-  'rj - kota - talwandi', 'rj - kota - gumanpura', 'rj - kota - borkheda', 'rj - kota - station road',
-  'rj - dausa - agra road', 'rj - jodhpur - ratanada', 'rj - jodhpur - kudi-bhagtasni',
-  'dl - delhi - kalkaji', 'gj - ahmedabad - south bopal', 'mh - pune - lohegaon', 'mh - mumbai - mira road'
-]);
+const BRAND_OWNED_BRANCHES_SET = require('./samyak_v12163_branch_master').LIVE_V12163.boPlusHoSetLow /* v12.1.63: PostgreSQL branches */;
 
 const BRANCH_GEOFENCES = {
   'rj - jaipur - vaishali nagar': { lat: 26.9124, lng: 75.7438, radiusMeters: 300 },

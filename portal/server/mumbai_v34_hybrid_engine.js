@@ -35,25 +35,12 @@ const LIVE_GAS_EXEC_URL = process.env.PORTAL_EXEC_URL ||
 const GOOGLE_OAUTH_CLIENT_ID = process.env.GOOGLE_CLIENT_ID ||
   '115631417148-7quru7g8267dmre3dqsvhl0glbnk1j80.apps.googleusercontent.com';
 
-const OFFICIAL_BRAND_OWNED_35 = new Set([
-  'dl - delhi - dwarka', 'dl - delhi - kalkaji', 'gj - ahmedabad - south bopal',
-  'hr - gurugram - badshahpur', 'hr - gurugram - sector-14', 'mh - mumbai - mira road',
-  'mh - pune - lohegaon', 'rj - dausa - agra road', 'rj - jaipur - banipark',
-  'rj - jaipur - bhankrota', 'rj - jaipur - brahmpuri', 'rj - jaipur - corporate office',
-  'rj - jaipur - corporate office (sodala)', 'rj - jaipur - gopalpura', 'rj - jaipur - hathoj',
-  'rj - jaipur - jagatpura', 'rj - jaipur - jhotwara', 'rj - jaipur - malviya nagar',
-  'rj - jaipur - mansarovar', 'rj - jaipur - muhana', 'rj - jaipur - murlipura',
-  'rj - jaipur - niwaru road', 'rj - jaipur - pratap nagar', 'rj - jaipur - raja park',
-  'rj - jaipur - sanganer', 'rj - jaipur - sirsi road', 'rj - jaipur - sodala',
-  'rj - jaipur - vaishali nagar', 'rj - jaipur - vatika road', 'rj - jaipur - vidhyadhar nagar',
-  'rj - kota - borkheda', 'rj - kota - gumanpura', 'rj - kota - station road',
-  'rj - kota - talwandi', 'uk - dehradun - dharampur chowk'
-]);
+const OFFICIAL_BRAND_OWNED_35 = require('./samyak_v12163_branch_master').LIVE_V12163.boPlusHoSetLow /* v12.1.63: PostgreSQL branches (Brand-Owned + FOCO ACTIVE + HO) */;
 
 function normCanonBranch(b) {
   return String(b || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
 }
-const BRAND_OWNED_CANON = new Set(Array.from(OFFICIAL_BRAND_OWNED_35).map(normCanonBranch));
+const BRAND_OWNED_CANON = require('./samyak_v12163_branch_master').LIVE_V12163.boPlusHoNormSet;
 
 function isBrandOwnedBranch(b) {
   const low = String(b || '').trim().toLowerCase();
@@ -3613,6 +3600,7 @@ body[data-smyk-auth-state="unauthenticated"] {
   <link rel="stylesheet" href="/portal-cdn/v260/samyak-v12160-ux.css?v=12160&g=179">
   <link rel="stylesheet" href="/portal-cdn/v260/samyak-v12161-ux.css?v=12161&g=180">
   <link rel="stylesheet" href="/portal-cdn/v260/samyak-v12162-ux.css?v=12162&g=181">
+  <link rel="stylesheet" href="/portal-cdn/v260/samyak-v12163-truth-ops.css?v=12163&g=182">
 <meta name="samyak-v890-complete-bundle" content="/portal-cdn/v260/samyak-v890-complete-ux-actions-analytics-videos.js?v=12132&b=12132&z=12132&p=161&t=12150">
 <meta name="samyak-v900-world-class-bundle" content="/portal-cdn/v260/samyak-v900-buddy-academy-onboarding-pulse.js?v=12126&b=12126&t=12150">
 <meta name="samyak-v910-master-bundle" content="/portal-cdn/v260/samyak-v910-clean-topbar-10rows-muse-voice-gbp.js?v=12133&b=12133&r=12133&t=12150">
@@ -3714,6 +3702,7 @@ ${HEAD_ANTI_FLICKER_V532}
 <script defer src="/portal-cdn/v260/samyak-v12160-ux.js?v=12160&g=179"></script>
 <script defer src="/portal-cdn/v260/samyak-v12161-ux.js?v=12161&g=180"></script>
 <script defer src="/portal-cdn/v260/samyak-v12162-ux.js?v=12162&g=181"></script>
+<script defer src="/portal-cdn/v260/samyak-v12163-truth-ops.js?v=12163&g=182"></script>
 <script defer src="/portal-cdn/v260/samyak-v1214-mobile-app-camera-attendance.min.js?v=12127&b=12127"></script>
 <script defer src="/portal-cdn/v260/samyak-v1215-cert-forms-settlement-hisab.min.js?v=12150&b=9998"></script>
 <meta name="samyak-lazy-module" data-module="night-build-os" content="/portal-cdn/v260/samyak-v12135-night-build-os.js?v=12140&u=12153" />

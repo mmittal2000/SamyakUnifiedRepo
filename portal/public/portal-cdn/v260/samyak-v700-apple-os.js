@@ -12299,7 +12299,7 @@ async function renderInfraStage(stage) {
         <div class="filter700-bar" style="padding:8px 10px;gap:8px;">
           <input id="smyk751CertQ" class="filter700-input" placeholder="Search Student, Enrolment ID, Cert Ref, Course (min 3 chars)..." value="${esc(cf.q)}" oninput="window.handleMin3SearchV793(this, ()=>window.applyCertFilterV751(), 'cert_q', false)" onkeydown="if(event.key==='Enter')window.handleMin3SearchV793(this, ()=>window.applyCertFilterV751(), 'cert_q', true)"/>
           <select id="smyk751CertBr" class="filter700-select" onchange="window.applyCertFilterV751()">
-            ${viewer && viewer.canViewAllBranches ? `<option value="BRAND_OWNED_27" ${cf.branch === 'BRAND_OWNED_27' ? 'selected' : ''}>🏢 Brand-Owned (33)</option>` : ''}
+            ${viewer && viewer.canViewAllBranches ? `<option value="BRAND_OWNED_27" ${cf.branch === 'BRAND_OWNED_27' ? 'selected' : ''}>🏢 Brand-Owned${(window.SamyakV12163 && window.SamyakV12163.brandOwnedCount && window.SamyakV12163.brandOwnedCount()) ? ' (' + window.SamyakV12163.brandOwnedCount() + ')' : ''}</option>` : ''}
             <option value="ALL" ${cf.branch === 'ALL' ? 'selected' : ''}>🌐 All Permitted Branches</option>
             ${branches.map(b => `<option value="${esc(b)}" ${cf.branch === b ? 'selected' : ''}>${esc(b)}</option>`).join('')}
           </select>
@@ -16175,7 +16175,7 @@ async function renderInfraStage(stage) {
         <div class="filter700-bar" style="padding:8px 10px;gap:8px;">
           <input id="smyk751SfQ" class="filter700-input" placeholder="Search Student, Enrolment ID, Form ID, Receipt/UTR, or Staff (min 3 chars)..." value="${esc790(sf.q)}" oninput="window.handleMin3SearchV793(this, ()=>window.applySubFormsFilterV751(), 'sf790_q', false)" onkeydown="if(event.key==='Enter')window.handleMin3SearchV793(this, ()=>window.applySubFormsFilterV751(), 'sf790_q', true)" />
           <select id="smyk751SfBr" class="filter700-select" onchange="window.applySubFormsFilterV751()">
-            ${viewer && viewer.canViewAllBranches ? `<option value="BRAND_OWNED_27" ${sf.branch === 'BRAND_OWNED_27' ? 'selected' : ''}>🏢 Brand-Owned (33)</option>` : ''}
+            ${viewer && viewer.canViewAllBranches ? `<option value="BRAND_OWNED_27" ${sf.branch === 'BRAND_OWNED_27' ? 'selected' : ''}>🏢 Brand-Owned${(window.SamyakV12163 && window.SamyakV12163.brandOwnedCount && window.SamyakV12163.brandOwnedCount()) ? ' (' + window.SamyakV12163.brandOwnedCount() + ')' : ''}</option>` : ''}
             <option value="ALL" ${sf.branch === 'ALL' ? 'selected' : ''}>🌐 All Authorized Branches</option>
             ${branches.map(b => `<option value="${esc790(b)}" ${sf.branch === b ? 'selected' : ''}>${esc790(b)}</option>`).join('')}
           </select>
@@ -19796,7 +19796,7 @@ async function renderInfraStage(stage) {
               `).join('')}
               ${viewer && viewer.canViewAllBranches ? `
                 <select class="filter700-select" style="font-size:12px;padding:5px 9px;" onchange="window.__smyk850AdmIntelBranch=this.value;window.renderAdmissions2026IntelWorkspaceV835(document.getElementById('smyk700StudentBody'), window.STATE && window.STATE.bootstrap && window.STATE.bootstrap.viewer)">
-                  <option value="BRAND_OWNED_27" ${brScope === 'BRAND_OWNED_27' ? 'selected' : ''}>🏢 Brand-Owned (33)</option>
+                  <option value="BRAND_OWNED_27" ${brScope === 'BRAND_OWNED_27' ? 'selected' : ''}>🏢 Brand-Owned${(window.SamyakV12163 && window.SamyakV12163.brandOwnedCount && window.SamyakV12163.brandOwnedCount()) ? ' (' + window.SamyakV12163.brandOwnedCount() + ')' : ''}</option>
                   <option value="ALL" ${brScope === 'ALL' ? 'selected' : ''}>🌐 All Network</option>
                   <option value="PARTNER_148" ${brScope === 'PARTNER_148' ? 'selected' : ''}>🤝 Franchise Centers</option>
                 </select>
@@ -21646,54 +21646,8 @@ async function renderInfraStage(stage) {
   if (window.__SMYK_V871_BO_RAZORPAY_BOOTED__) return;
   window.__SMYK_V871_BO_RAZORPAY_BOOTED__ = true;
 
-  const FALLBACK_BRAND_OWNED_BRANCHES_V871 = [
-    'RJ - Jaipur - Gopalpura',
-    'RJ - Jaipur - Pratap Nagar',
-    'RJ - Jaipur - Vidhyadhar Nagar',
-    'RJ - Jaipur - Vaishali Nagar',
-    'RJ - Kota - Talwandi',
-    'RJ - Jaipur - Raja Park',
-    'DL - Delhi - KalkaJi',
-    'RJ - Jaipur - Jagatpura',
-    'RJ - Jaipur - Jhotwara',
-    'RJ - Jaipur - Mansarovar',
-    'RJ - Jaipur - Brahmpuri',
-    'RJ - Kota - Borkheda',
-    'RJ - Kota - Gumanpura',
-    'RJ - Jaipur - Niwaru Road',
-    'RJ - Jaipur - Sodala',
-    'GJ - Ahmedabad - South Bopal',
-    'RJ - Jaipur - Muhana',
-    'RJ - Jaipur - Malviya Nagar',
-    'RJ - Jaipur - Murlipura',
-    'RJ - Jaipur - Banipark',
-    'RJ - Jaipur - Sirsi Road',
-    'RJ - Jaipur - Hathoj',
-    'MH - Pune - Lohegaon',
-    'RJ - Kota - Station Road',
-    'RJ - Jaipur - Sanganer',
-    'RJ - Jaipur - Bhankrota',
-    'RJ - Dausa - Agra Road',
-    'RJ - Jaipur - Corporate Office',
-    'RJ - Jaipur - Corporate Office (Sodala)',
-    'Head Office',
-    'RJ - Jaipur - C Scheme',
-    'RJ - Jaipur - DCM Ajmer RD',
-    'RJ - Jaipur - Patrakar',
-    'RJ - Jaipur - Vatika',
-    'RJ - Jaipur - Vatika Road',
-    'RJ - Jaipur - Tonk Phatak',
-    'RJ - Jaipur - Ambabari',
-    'RJ - Jodhpur - Ratanada',
-    'MH - Mumbai - Mira Road',
-    'HR - Gurugram - Sector-14',
-    'DL - Delhi - Dwarka',
-    'HR - Gurugram - Badshahpur',
-    'UK - Dehradun - Dharampur Chowk',
-    'RJ - Sikar - Piprali Road',
-    'RJ - Alwar - Manu Marg',
-    'RJ - Alwar - Scheme 3'
-  ];
+  // v12.1.63 (Gate 182): no fixed Brand-Owned list — the server's Branch Master list only (empty → nothing treated as Brand-Owned).
+  const FALLBACK_BRAND_OWNED_BRANCHES_V871 = [];
 
   const NON_BO_JV_PARTNER_SET_V871 = new Set([
     'rj - udaipur - university road',
@@ -21729,8 +21683,8 @@ async function renderInfraStage(stage) {
     const bs = S.bootstrap || {};
     const list = (Array.isArray(bs.brandOwnedAllWithXferList) && bs.brandOwnedAllWithXferList.length)
       ? bs.brandOwnedAllWithXferList
-      : FALLBACK_BRAND_OWNED_BRANCHES_V871;
-    return new Set([...list, ...FALLBACK_BRAND_OWNED_BRANCHES_V871].map(b => String(b || '').trim().toLowerCase()).filter(Boolean));
+      : ((window.SamyakV12163 && typeof window.SamyakV12163.brandOwnedList === 'function' && window.SamyakV12163.brandOwnedList()) || FALLBACK_BRAND_OWNED_BRANCHES_V871);
+    return new Set(list.map(b => String(b || '').trim().toLowerCase()).filter(Boolean));
   }
 
   window.isBrandOwnedBranchV871 = function (branchName) {

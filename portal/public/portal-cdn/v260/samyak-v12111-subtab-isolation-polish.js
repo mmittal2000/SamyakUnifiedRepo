@@ -256,7 +256,7 @@
     if (!isCmdOrAdminV12111()) return;
     const pills = [
       { id: 'EXEC_PULSE', label: '⚡ Executive Pulse' },
-      { id: 'BRAND_OWNED', label: '🏢 Brand-Owned (33)' },
+      { id: 'BRAND_OWNED', label: '🏢 Brand-Owned' + ((window.SamyakV12163 && window.SamyakV12163.brandOwnedCount && window.SamyakV12163.brandOwnedCount()) ? ' (' + window.SamyakV12163.brandOwnedCount() + ')' : '') }, // v12.1.63: live Branch Master count
       { id: 'FRANCHISE_INDIA', label: '🤝 Franchise & All-India' },
       { id: 'ACTIONS_RISK', label: '🛡️ Actions & Risk Shield' }
     ];
@@ -464,6 +464,8 @@
       { id: 'CMD_DUAL_PNL', label: '📊 Dual P&L & Command' },
       { id: 'TICKETS_HELPDESK', label: '🎫 Tickets & Helpdesk' },
       { id: 'AI_CALL_LOGS', label: '📞 AI Call Logs' }, // v12.1.61 (Gate 180)
+      { id: 'BRANCH_MASTER', label: '🏢 Branch Master' }, // v12.1.63 (Gate 182)
+      { id: 'AUDIT_REPORTS', label: '📑 Audit & Release Reports' }, // v12.1.63 (Gate 182)
       { id: 'SYSTEM_PARITY', label: '⚙️ System & Parity' }
     ];
     if (!SUBTAB_STATE.ADMIN || SUBTAB_STATE.ADMIN === 'MODULE_ACCESS' || SUBTAB_STATE.ADMIN === 'STAFF_ROLES') {
@@ -532,6 +534,12 @@
       dynHost.style.display = 'block';
       if (window.SamyakV12161 && typeof window.SamyakV12161.renderCallLogs === 'function') window.SamyakV12161.renderCallLogs(dynHost);
       else dynHost.innerHTML = '<div class="card700" style="padding:16px;">Loading 📞 AI Call Logs…</div>';
+    } else if (cur === 'BRANCH_MASTER' || cur === 'AUDIT_REPORTS') {
+      baseCards.forEach((el) => { el.style.display = 'none'; });
+      dynHost.style.display = 'block';
+      const fn = cur === 'BRANCH_MASTER' ? 'renderBranchMaster' : 'renderReports';
+      if (window.SamyakV12163 && typeof window.SamyakV12163[fn] === 'function') window.SamyakV12163[fn](dynHost);
+      else dynHost.innerHTML = '<div class="card700" style="padding:16px;">Loading…</div>';
     } else if (cur === 'SYSTEM_PARITY') {
       baseCards.forEach((el) => { el.style.display = 'none'; });
       dynHost.style.display = 'block';

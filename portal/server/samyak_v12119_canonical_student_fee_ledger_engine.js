@@ -177,11 +177,12 @@ SELECT
   ROUND(GREATEST(0, COALESCE(a.discount_amount, 0)))::bigint AS discount_amount,
   ROUND(GREATEST(0, COALESCE(a.net_payable_fee, GREATEST(0, COALESCE(a.gross_booked_fee, 0) - COALESCE(a.discount_amount, 0)))))::bigint AS canonical_total_fee,
   GREATEST(ROUND(GREATEST(0, COALESCE(a.total_paid, 0)))::bigint, COALESCE(r.receipts_sum_dedup, 0)::bigint) AS canonical_fees_paid,
-  GREATEST(
+  -- v12.1.63 (Law 2): Cancelled / Dropped / Refunded students owe ₹0 (historic revenue stays in canonical_fees_paid).
+  CASE WHEN UPPER(COALESCE(a.status, '')) ~ '(CANCEL|DROP|REFUND)' THEN 0::bigint ELSE GREATEST(
     0::bigint,
     ROUND(GREATEST(0, COALESCE(a.net_payable_fee, GREATEST(0, COALESCE(a.gross_booked_fee, 0) - COALESCE(a.discount_amount, 0)))))::bigint
     - GREATEST(ROUND(GREATEST(0, COALESCE(a.total_paid, 0)))::bigint, COALESCE(r.receipts_sum_dedup, 0)::bigint)
-  ) AS canonical_balance_due,
+  ) END AS canonical_balance_due,
   COALESCE(r.receipt_count, 0)::int AS receipt_count,
   COALESCE(r.receipts_sum_dedup, 0)::bigint AS receipts_sum_dedup,
   COALESCE(r.latest_receipt_date, CASE WHEN a.last_payment_date IS NOT NULL THEN TO_CHAR(a.last_payment_date, 'YYYY-MM-DD') ELSE '' END, '') AS latest_receipt_date,
@@ -316,7 +317,7 @@ async function getCanonicalStudentFeeMapV12119(pool, rawEnrollmentIds) {
                 a.status, a.source_tab, a.admission_date, a.gross_booked_fee, a.discount_amount,
                 ROUND(GREATEST(0, COALESCE(a.net_payable_fee, GREATEST(0, COALESCE(a.gross_booked_fee,0) - COALESCE(a.discount_amount,0)))))::bigint AS canonical_total_fee,
                 ROUND(GREATEST(0, COALESCE(a.total_paid, 0)))::bigint AS canonical_fees_paid,
-                GREATEST(0::bigint, ROUND(GREATEST(0, COALESCE(a.net_payable_fee, GREATEST(0, COALESCE(a.gross_booked_fee,0) - COALESCE(a.discount_amount,0)))))::bigint - ROUND(GREATEST(0, COALESCE(a.total_paid, 0)))::bigint) AS canonical_balance_due,
+                CASE WHEN UPPER(COALESCE(a.status, '')) ~ '(CANCEL|DROP|REFUND)' THEN 0::bigint ELSE GREATEST(0::bigint, ROUND(GREATEST(0, COALESCE(a.net_payable_fee, GREATEST(0, COALESCE(a.gross_booked_fee,0) - COALESCE(a.discount_amount,0)))))::bigint - ROUND(GREATEST(0, COALESCE(a.total_paid, 0)))::bigint) END AS canonical_balance_due,
                 0::int AS receipt_count, 0::bigint AS receipts_sum_dedup, '' AS latest_receipt_date, a.updated_at
            FROM admissions a
            LEFT JOIN branches b ON b.branch_code = a.branch_code
