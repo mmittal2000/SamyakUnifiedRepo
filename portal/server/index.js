@@ -322,6 +322,10 @@ samyakV12143bIntegrity.mountV12143bDataIntegrityLockRoutes(app, { getPool: () =>
 // self-audit + Audit & Release Reports, CMD-only release run. Mounted after identity + custodian RBAC middlewares.
 const samyakV12163 = require('./samyak_v12163_release_engine');
 samyakV12163.mountV12163Routes(app, { getPool: () => pool, samyakV700 });
+// v12.1.64 (Gate 183): same-instant cross-screen check, custodian cutover status + Sheet push, royalty engine, masters
+// review, flags, Student Pulse, lead follow-up preview. Every /api/v12164/* route is 401 signed out; release run is CMD only.
+const samyakV12164 = require('./samyak_v12164_release_engine');
+samyakV12164.mountV12164Routes(app, { getPool: () => pool, samyakV700 });
 // v12.1.61 (Gate 180): Partner / non-Brand-Owned zero-paid-features firewall (Bolna, Voice AI, WA Cloud API sends, SMS,
 // Public Enrichment) + retired Old-Lead AI Caller (Row 11) — mounted before every paid route below.
 const samyakV12161 = require('./samyak_v12161_release_engine');

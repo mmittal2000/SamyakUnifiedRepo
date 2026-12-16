@@ -180,6 +180,10 @@ async function runReleaseV12163(pool, opts = {}) {
  */
 async function runSheetReconcileV12163(pool, opts = {}) {
   const rep = { ok: false, version: VER_V12163, kind: 'SHEET_RECONCILE', startedAtIst: istNow(), actor: cleanLow(opts.actor) };
+  // v12.1.64: after the 16-Dec cutover PostgreSQL is the master — the button becomes a read-only compare (never imports,
+  // never switches the cards).
+  const cutoverDone = await pool.query(`SELECT value FROM samyak_v12163_settings WHERE key = 'custodian_cutover_v12164'`).then((r) => Boolean(r.rows[0])).catch(() => false);
+  if (cutoverDone) return require('./samyak_v12164_release_engine').compareWithSheetReadOnlyV12164(pool, opts);
   const keys = (await pool.query(`SELECT custodian_key FROM mumbai_hisab_custodians_v37`).catch(() => ({ rows: [] }))).rows.map((r) => r.custodian_key);
   const prefetched = await custodianLedger.fetchHisabSheetV12163(keys).catch((e) => ({ ok: false, error: e.message }));
   rep.sheetFetch = { ok: Boolean(prefetched && prefetched.ok), error: prefetched && prefetched.error, tabs: prefetched && prefetched.tabs ? Object.keys(prefetched.tabs) : [] };
@@ -430,6 +434,7 @@ function mountV12163Routes(app, deps = {}) {
     if (!pool || typeof pool.connect !== 'function') return res.status(503).json({ ok: false, error: 'Database unavailable.' });
     const rep = await runSheetReconcileV12163(pool, { actor: id.email });
     let reportId = null;
+    if (rep.kind === 'SHEET_COMPARE') return res.json(rep); // v12.1.64: read-only compare after the cutover
     if (rep.ok) reportId = await saveReportV12163(pool, { kind: 'SELF_AUDIT_MANUAL', status: rep.ledgerLive ? 'ALL_CLEAR' : 'ATTENTION', title: rep.ledgerLive ? 'Cash cards switched to the live ledger' : 'Cash reconcile: not switched yet', markdown: rep.markdown }, { actor: id.email, summary: { recon: rep.recon } }).catch(() => null);
     return res.status(rep.ok ? 200 : 409).json(Object.assign({ reportId }, rep));
   });

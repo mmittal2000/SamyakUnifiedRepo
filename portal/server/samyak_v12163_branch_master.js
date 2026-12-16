@@ -304,6 +304,14 @@ async function columnsPresentV12163(pool) {
   return num(r.rows && r.rows[0] && r.rows[0].n) === 3;
 }
 
+let cashLimitColV12164 = false;
+async function cashLimitColumnV12164(pool) {
+  if (cashLimitColV12164) return true;
+  const r = await pool.query(`SELECT 1 FROM information_schema.columns WHERE table_name = 'branches' AND column_name = 'cash_limit_inr'`).catch(() => ({ rows: [] }));
+  cashLimitColV12164 = r.rows.length > 0;
+  return cashLimitColV12164;
+}
+
 /** Load (or reload) the master from PostgreSQL. Never throws; keeps the last good views on error. */
 async function loadBranchMasterV12163(pool) {
   const p = pool || poolRefV12163;
@@ -432,20 +440,25 @@ function mountV12163BranchMasterRoutes(app, deps = {}) {
     const status = cleanStr(b.status).toUpperCase();
     if (type && !OWNERSHIP_TYPES_V12163.includes(type)) return res.status(400).json({ ok: false, error: `Type must be one of ${OWNERSHIP_TYPES_V12163.join(', ')}.` });
     if (status && !BRANCH_STATUSES_V12163.includes(status)) return res.status(400).json({ ok: false, error: 'Status must be Active, Hold or Closed.' });
-    if (!type && !status) return res.status(400).json({ ok: false, error: 'Nothing to change.' });
+    // v12.1.64: per-branch cash-in-hand limit (₹1,000 – ₹1,00,00,000; default ₹25,000). Column added by the v12164 release.
+    const hasLimit = b.cashLimitInr != null && cleanStr(b.cashLimitInr) !== '';
+    const limit = hasLimit ? Math.round(Number(String(b.cashLimitInr).replace(/[₹,\s]/g, ''))) : null;
+    if (hasLimit && !(Number.isFinite(limit) && limit >= 1000 && limit <= 10000000)) return res.status(400).json({ ok: false, error: 'Cash limit must be between ₹1,000 and ₹1,00,00,000.' });
+    if (hasLimit && !(await cashLimitColumnV12164(pool))) return res.status(409).json({ ok: false, error: 'Cash limits turn on after this release is applied.' });
+    if (!type && !status && !hasLimit) return res.status(400).json({ ok: false, error: 'Nothing to change.' });
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
       await client.query(`SET LOCAL lock_timeout = '3s'`);
-      const before = (await client.query(`SELECT branch_code, branch_name, ownership_type, status FROM branches
+      const before = (await client.query(`SELECT branch_code, branch_name, ownership_type, status${hasLimit ? ', cash_limit_inr' : ''} FROM branches
           WHERE LOWER(COALESCE(NULLIF(TRIM(canonical_branch), ''), branch_name)) = LOWER($1) FOR UPDATE`, [canonical])).rows;
       if (!before.length) { await client.query('ROLLBACK'); return res.status(404).json({ ok: false, error: 'Branch not found.' }); }
       const upd = await client.query(`UPDATE branches
             SET ownership_type = COALESCE(NULLIF($2, ''), ownership_type),
-                status = COALESCE(NULLIF($3, ''), status),
+                status = COALESCE(NULLIF($3, ''), status),${hasLimit ? '\n                cash_limit_inr = $5,' : ''}
                 master_updated_by = $4, master_updated_at = NOW()
           WHERE LOWER(COALESCE(NULLIF(TRIM(canonical_branch), ''), branch_name)) = LOWER($1)
-          RETURNING branch_code, ownership_type, status`, [canonical, type, status, id.email]);
+          RETURNING branch_code, ownership_type, status${hasLimit ? ', cash_limit_inr' : ''}`, hasLimit ? [canonical, type, status, id.email, limit] : [canonical, type, status, id.email]);
       const after = upd.rows[0] || {};
       const isBo = BRAND_OWNED_TYPES_V12163.includes(cleanStr(after.ownership_type)) && cleanStr(after.status) === 'ACTIVE';
       // Keep the legacy hub table (benchmarks, dues headline) in step with the master.
@@ -458,7 +471,7 @@ function mountV12163BranchMasterRoutes(app, deps = {}) {
         await client.query(`UPDATE samyak_brand_owned_hubs_v12140 SET is_active = FALSE, updated_at = NOW() WHERE LOWER(branch_name) = LOWER($1)`, [canonical]);
       }
       await client.query(`INSERT INTO samyak_v12163_branch_master_audit (canonical_branch, before_json, after_json, changed_by)
-          VALUES ($1, $2::jsonb, $3::jsonb, $4)`, [canonical, JSON.stringify(before), JSON.stringify({ ownership_type: after.ownership_type, status: after.status, rows: upd.rowCount }), id.email]);
+          VALUES ($1, $2::jsonb, $3::jsonb, $4)`, [canonical, JSON.stringify(before), JSON.stringify({ ownership_type: after.ownership_type, status: after.status, cash_limit_inr: after.cash_limit_inr, rows: upd.rowCount }), id.email]);
       await client.query('COMMIT');
     } catch (e) {
       await client.query('ROLLBACK').catch(() => {});

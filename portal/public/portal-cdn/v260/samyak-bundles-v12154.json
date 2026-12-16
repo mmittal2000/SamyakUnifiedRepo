@@ -7,9 +7,9 @@
     "bytes": 333617
   },
   "boot": {
-    "file": "samyak-boot-v12154.08d7eb6179.js",
-    "hash": "08d7eb6179",
-    "bytes": 2264481,
+    "file": "samyak-boot-v12154.2a8df49059.js",
+    "hash": "2a8df49059",
+    "bytes": 2272253,
     "files": [
       "samyak-v12154-lazy-boot.js",
       "samyak-v1137-instant-nav-perf.js",
@@ -43,10 +43,11 @@
       "samyak-v12161-ux.js",
       "samyak-v12162-ux.js",
       "samyak-v12163-truth-ops.js",
+      "samyak-v12164-release.js",
       "samyak-v1214-mobile-app-camera-attendance.min.js",
       "samyak-v1215-cert-forms-settlement-hisab.min.js"
     ],
-    "wrapped": 33
+    "wrapped": 34
   },
   "core": {
     "file": "samyak-core-v12154.2944b2b671.js",
@@ -82,7 +83,7 @@
   },
   "sourceBytes": {
     "css": 431877,
-    "js": 3679133
+    "js": 3688817
   },
   "sources": {
     "samyak-v1099-hygiene-boot.js": "41c834ac95a39587",
@@ -106,7 +107,7 @@
     "samyak-v12144-mega-release.js": "2e6156825736de27",
     "samyak-v12144b-tasks-hub.js": "a9fc254ab0d9de0f",
     "samyak-v12145-pulse-cockpit.js": "c16b0977da126861",
-    "samyak-v12146-sales-cockpit.js": "22ea7fbd0cebc2e1",
+    "samyak-v12146-sales-cockpit.js": "492409f747945518",
     "samyak-v12147-partner-hiring.js": "eb3a2123ea43bb94",
     "samyak-v12148-desk-intel.js": "61add31476249985",
     "samyak-v12149-bolna-desks.js": "51989f4de80b2a2c",
@@ -119,7 +120,8 @@
     "samyak-v12160-ux.js": "cc7ad8123e0d5c42",
     "samyak-v12161-ux.js": "6964ee879f95f212",
     "samyak-v12162-ux.js": "aac269a792a4b89e",
-    "samyak-v12163-truth-ops.js": "8d5602402056c644",
+    "samyak-v12163-truth-ops.js": "96108731480baa8c",
+    "samyak-v12164-release.js": "fd180c18d603ddd8",
     "samyak-v1214-mobile-app-camera-attendance.min.js": "87739668096bbdcc",
     "samyak-v1215-cert-forms-settlement-hisab.min.js": "8d77f7478d0eb77f",
     "samyak-v900-buddy-academy-onboarding-pulse.js": "5850b435ad8ee823",

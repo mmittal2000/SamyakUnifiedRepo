@@ -41,7 +41,8 @@ const DEFAULT_RAZORPAY_SETTINGS_V12130 = Object.freeze({
   entity: 'Samyak IT Solutions Pvt Ltd'
 });
 
-const TIER_7_BRANCH_TOKENS = ['7%', 'tier 7', 'legacy 7', 'founding partner', 'ahmednagar', 'dhule', 'jabalpur'];
+// v12.1.64: retired — the 7.5% category is read from the Partner Master status, never guessed from a branch name.
+const TIER_7_BRANCH_TOKENS = [];
 const MIN_UPLOAD_BYTES_V12130 = 8192;
 const MIN_UPLOAD_ERR_MSG_V12130 = 'Please attach a clear photo/scan (>= 8 KB)';
 
@@ -83,13 +84,22 @@ function nextMonthFirstUtcMsForIst(billingYm) {
  *  - Net Royalty Base = Gross Revenue (NEW + DUE) - Approved R9 Govt/3rd-Party Exam Fees
  *  - Total Payable = Royalty + 18% GST + ₹354 SIM
  */
+/** v12.1.64: CMD-only per-Partner royalty override (samyak_v12164_royalty_overrides), or null. */
+async function royaltyOverrideV12164(pool, branchCode) {
+  if (!pool || typeof pool.query !== 'function' || !branchCode) return null;
+  const r = await pool.query(`SELECT slab_category, custom_full_rate_pct, custom_early_rate_pct FROM samyak_v12164_royalty_overrides WHERE LOWER(branch_code) = LOWER($1)`, [branchCode]).catch(() => ({ rows: [] }));
+  return r.rows[0] || null;
+}
+
 function computeAutoRoyaltyV12130({
   billingYm,
   grossRevenueRs,
   r9ExamDeductionsRs = 0,
   isTier7Partner = false,
   paidAtIso = null,
-  nowMs = Date.now()
+  nowMs = Date.now(),
+  royaltyOverride = null,
+  isArrear = false
 }) {
   const ym = /^\d{4}-\d{2}$/.test(cleanStr(billingYm)) ? cleanStr(billingYm) : prevMonthYmIst();
   const [y, m] = ym.split('-').map(Number);
@@ -110,34 +120,27 @@ function computeAutoRoyaltyV12130({
   const isPaid = Boolean(paidAtIso && Number.isFinite(new Date(paidAtIso).getTime()));
   const paidBeforeDay3Midnight = evalMs <= day3CutoffUtcMs;
 
-  let ratePct = 11;
-  let tierCode = 'ON_TIME_11_PCT';
-  let tierLabel = '11% On-Time (Paid <= Day 3, 11:59:59 PM IST)';
-  if (isTier7Partner) {
-    ratePct = 7;
-    tierCode = 'PARTNER_TIER_7_PCT';
-    tierLabel = '7% Founding / Tier-7 Partner Rate';
-  } else if (paidBeforeDay3Midnight) {
-    ratePct = 11;
-    tierCode = isPaid ? 'PAID_ON_TIME_11_PCT' : 'WINDOW_OPEN_11_PCT';
-    tierLabel = isPaid
-      ? '11% Paid Within 72h (<= Day 3 Midnight IST)'
-      : '11% Window Open (Pay Before Day 3, 11:59:59 PM IST)';
-  } else {
-    ratePct = 15;
-    tierCode = isPaid ? 'PAID_LATE_15_PCT' : 'ESCALATED_15_PCT';
-    tierLabel = isPaid
-      ? '15% Post-Day-3 Rate (Paid >= Day 4 00:00:00 IST)'
-      : '15% Auto-Escalated (Unpaid After Day 3 11:59:59 PM IST)';
-  }
-
-  const gross = Math.max(0, Math.round(numVal(grossRevenueRs)));
-  const r9Ded = Math.min(gross, Math.max(0, Math.round(numVal(r9ExamDeductionsRs))));
-  const netBaseRs = Math.max(0, gross - r9Ded);
-  const royaltyBaseRs = Math.round(netBaseRs * (ratePct / 100));
-  const gstRs = Math.round(royaltyBaseRs * 0.18);
-  const simChargesRs = 354;
-  const totalPayableRs = royaltyBaseRs + gstRs + simChargesRs;
+  // v12.1.64: rates, penalties and the net base come from the Dec-2026 royalty engine (15% category: 11% by Day 3 for the
+  // current month only, 15% from Day 4, +10% a month unpaid; 7.5% category: flat 7.5%, +10% a week for 4 weeks then
+  // +10% a month). The 7.5% category is read from the Partner Master status (never from the branch name).
+  const v12164 = require('./samyak_v12164_royalty_engine').computeRoyaltyV12164({
+    month: ym, grossCollectionsRs: grossRevenueRs, deductions: { otherPassThroughPaidRs: r9ExamDeductionsRs },
+    partnerStatus: isTier7Partner ? 'Active 7.5%' : 'Active 15%', override: royaltyOverride || null, paidAtIso, nowMs, isArrear: Boolean(isArrear)
+  });
+  const ratePct = v12164.ratePct;
+  const tierCode = v12164.category === 'LITE_7_5' ? (v12164.penaltyRs ? 'LITE_7_5_PCT_LATE' : 'LITE_7_5_PCT')
+    : (v12164.onTime && !isArrear ? (isPaid ? 'PAID_ON_TIME_11_PCT' : 'WINDOW_OPEN_11_PCT') : (isPaid ? 'PAID_LATE_15_PCT' : 'ESCALATED_15_PCT'));
+  const tierLabel = v12164.category === 'LITE_7_5'
+    ? `7.5% category${v12164.penaltyRs ? ` + late penalty (${v12164.penaltyRule})` : ''}`
+    : (v12164.onTime && !isArrear ? (isPaid ? '11% — paid by the 3rd' : '11% — pay by the 3rd, 11:59:59 PM') : `15%${v12164.penaltyRs ? ` + late penalty (${v12164.penaltyRule})` : ''}`);
+  const gross = v12164.grossCollectionsRs;
+  const r9Ded = v12164.deductionsRs;
+  const netBaseRs = v12164.netBaseRs;
+  const royaltyBaseRs = v12164.royaltyRs;
+  const penaltyRs = v12164.penaltyRs;
+  const gstRs = v12164.gstRs;
+  const simChargesRs = v12164.simRs;
+  const totalPayableRs = v12164.totalPayableRs;
 
   const msRemaining = Math.max(0, day3CutoffUtcMs - nowMs);
   const hoursRemaining = Math.floor(msRemaining / 3600000);
@@ -153,6 +156,7 @@ function computeAutoRoyaltyV12130({
     tierCode,
     tierLabel,
     royaltyAmountRs: royaltyBaseRs,
+    latePenaltyRs: penaltyRs,
     gst18Rs: gstRs,
     simChargesRs,
     totalPayableRs,
@@ -167,7 +171,7 @@ function computeAutoRoyaltyV12130({
       : (nowMs <= day3CutoffUtcMs
         ? `${hoursRemaining}h ${minsRemaining}m left for 11% rate (before ${day3CutoffIstStr})`
         : `Past Day-3 cutoff (${day3CutoffIstStr}) — 15% active since ${day4EscalationIstStr}`),
-    formulaBreakdown: `₹${gross.toLocaleString('en-IN')} Gross - ₹${r9Ded.toLocaleString('en-IN')} R9 Exam Fees = ₹${netBaseRs.toLocaleString('en-IN')} Net Base × ${ratePct}% (₹${royaltyBaseRs.toLocaleString('en-IN')}) + 18% GST (₹${gstRs.toLocaleString('en-IN')}) + ₹${simChargesRs} SIM = ₹${totalPayableRs.toLocaleString('en-IN')}`
+    formulaBreakdown: `₹${gross.toLocaleString('en-IN')} Gross - ₹${r9Ded.toLocaleString('en-IN')} R9 Exam Fees = ₹${netBaseRs.toLocaleString('en-IN')} Net Base × ${ratePct}% (₹${royaltyBaseRs.toLocaleString('en-IN')})${penaltyRs ? ` + late penalty ₹${penaltyRs.toLocaleString('en-IN')}` : ''} + 18% GST (₹${gstRs.toLocaleString('en-IN')}) + ₹${simChargesRs} SIM = ₹${totalPayableRs.toLocaleString('en-IN')}`
   };
 }
 
@@ -479,7 +483,7 @@ function mountSamyakV12130Partner360MeetingsRoyaltyEngine(app, deps = {}) {
       status: 'Active',
       supportOfficial: 'Priyanka Joshi',
       royaltyRule: '11% (<= Day 3 Midnight IST) / 15% (Day 4+) + 18% GST + ₹354 SIM',
-      isTier7Partner: TIER_7_BRANCH_TOKENS.some(t => keyLow.includes(t))
+      isTier7Partner: false
     };
 
     if (pool && typeof pool.query === 'function') {
@@ -501,7 +505,15 @@ function mountSamyakV12130Partner360MeetingsRoyaltyEngine(app, deps = {}) {
           meta.city = r.city || '';
           meta.state = r.state || '';
           meta.status = normalizePartnerStatusV12130(r.status || 'Active');
-          meta.isTier7Partner = TIER_7_BRANCH_TOKENS.some(t => cleanLow(meta.branchName).includes(t));
+          meta.isTier7Partner = false;
+        }
+        // v12.1.64: 7.5% category comes from the Partner Master status only.
+        const pm = await pool.query(`SELECT current_status FROM samyak_partner_master_ssot_v12135
+            WHERE LOWER(TRIM(branch_name)) = LOWER(TRIM($1)) OR LOWER(TRIM(branch_code)) = LOWER(TRIM($2)) LIMIT 1`, [meta.branchName, meta.branchCode]).catch(() => ({ rows: [] }));
+        if (pm.rows && pm.rows[0]) {
+          meta.partnerStatus = pm.rows[0].current_status;
+          meta.isTier7Partner = /7\.5\s*%/.test(String(pm.rows[0].current_status || ''));
+          meta.royaltyRule = meta.isTier7Partner ? '7.5% by the 3rd + 18% GST + ₹354 SIM (late: +10% a week for 4 weeks, then +10% a month)' : '11% by the 3rd (this month only) / 15% from the 4th + 18% GST + ₹354 SIM (late: +10% a month)';
         }
       } catch (_eB) {}
     }
@@ -1940,6 +1952,7 @@ function mountSamyakV12130Partner360MeetingsRoyaltyEngine(app, deps = {}) {
       grossRevenueRs: gross,
       r9ExamDeductionsRs: r9Ded,
       isTier7Partner: overrideTier7,
+      royaltyOverride: await royaltyOverrideV12164(pool, partner.branchCode),
       paidAtIso,
       nowMs: evalNowMs
     });
@@ -1964,7 +1977,9 @@ function mountSamyakV12130Partner360MeetingsRoyaltyEngine(app, deps = {}) {
       billingYm,
       grossRevenueRs: gross,
       r9ExamDeductionsRs: r9Ded,
-      isTier7Partner: b.isTier7Partner != null ? Boolean(b.isTier7Partner) : partner.isTier7Partner,
+      // v12.1.64: the category comes from the Partner Master only; a custom rate only from CMD's override table.
+      isTier7Partner: partner.isTier7Partner,
+      royaltyOverride: await royaltyOverrideV12164(pool, partner.branchCode),
       paidAtIso
     });
     const ledgerKey = `${partner.branchCode}::${billingYm}`;

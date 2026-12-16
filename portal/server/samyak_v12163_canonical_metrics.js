@@ -30,7 +30,10 @@ const REFUNDS_SQL_V12163 = `SELECT /* samyak:heavy-read */ branch, COUNT(*)::int
      AND COALESCE(amount_rs, 0) > 0
    GROUP BY branch`;
 
-const STUDENTS_SQL_V12163 = `SELECT /* samyak:heavy-read */ COUNT(DISTINCT norm_enrollment_id) FILTER (WHERE UPPER(COALESCE(status, 'ACTIVE')) !~ '(CANCEL|VOID|DROP|REFUND)')::int AS active_unique,
+// v12.1.64: "active students" everywhere = unique, not cancelled, not an older certificate-PDF import (same rule as the
+// Students tab), so Home / reports / Students tab show one number.
+const STUDENTS_SQL_V12163 = `SELECT /* samyak:heavy-read */ COUNT(DISTINCT norm_enrollment_id) FILTER (WHERE UPPER(COALESCE(status, 'ACTIVE')) !~ '(CANCEL|VOID|DROP|REFUND)'
+           AND NOT (COALESCE(student_name, '') ILIKE '%.pdf%' OR (enrollment_id ~ '^Z' AND COALESCE(gross_booked_fee, 0) - COALESCE(discount_amount, 0) = 0 AND COALESCE(canonical_fees_paid, 0) = 0)))::int AS active_unique,
          COUNT(DISTINCT norm_enrollment_id) FILTER (WHERE canonical_balance_due > 0)::int AS due_students,
          COALESCE(SUM(canonical_balance_due), 0)::bigint AS due_rs,
          COALESCE(SUM(canonical_balance_due) FILTER (WHERE UPPER(COALESCE(status, '')) ~ '(CANCEL|DROP|REFUND)'), 0)::bigint AS cancelled_due_rs,

@@ -813,7 +813,7 @@
 | **Revision tags runbook** | Bible §2.35 incident | Any traffic / tag change | `--update-tags` / `--remove-tags` / `--to-tags` only; `--set-tags` is forbidden (it replaces the whole tag set) | None |
 | **Gate 181** | `portal/tests/test_v12162_gate181_practice_bulk_suite.js` | All rows above | Build fails on regression | None |
 
-## 40. v12.1.63 Branch Master · Canonical Metrics · Zero-Hold Custodian Ledger · Self-Audit & Reports · Unified Approvals · Student Batches (Gate 182) — **Live** `samyak-portal-v3-00756-pet` 100% since 16-Dec-2026 ~16:00Z / ~21:30 IST
+## 40. v12.1.63 Branch Master · Canonical Metrics · Zero-Hold Custodian Ledger · Self-Audit & Reports · Unified Approvals · Student Batches (Gate 182) — live 16-Dec-2026 ~16:00Z–17:30Z on `samyak-portal-v3-00756-pet` (now rollback)
 
 | Rule / Lock | Exact Source (`file`, symbol) | Trigger Condition | HTTP / UI Code | Bypass / Override Policy |
 |---|---|---|---|---|
@@ -839,3 +839,35 @@
 | **Added By = IVR, fail closed** | `samyak_v12162_release_engine.js` `addedByIvrOnlyV12162` | `GET /api/v690/rankings` | No known IVR names → empty list (never everyone) | None |
 | **Zero modals** | `samyak-v12163-truth-ops.js` / `.css` | All new UI | Inline strips, inline expansions and one right-side drawer without overlay | None |
 | **Gate 182** | `portal/tests/test_v12163_gate182_truth_ops_suite.js` | All rows above | Build fails on regression | None |
+
+---
+## 41. v12.1.64 Zero-Drift Custodian Cutover · Same-Instant Check · Masters · Flag-Never-Hold Rules · Partner Royalty (Gate 183) — **Live** `samyak-portal-v3-00762-yec` 100% since 16-Dec-2026 ~17:30Z / ~23:00 IST
+
+| Rule / Lock | Exact Source (`file`, symbol) | Trigger Condition | HTTP / UI Code | Bypass / Override Policy |
+|---|---|---|---|---|
+| **Last-Row Law** | `samyak_v12164_custodian_cutover.js` `lastRowBalanceV12164`; `scripts/snapshot_hisab_sheet_v12164.py` | Custodian Sheet balance | Running balance of the last row with an amount (dated or not); never `H1` | None |
+| **Cutover only at ₹0.00** | `runCutoverV12164`, `runReleaseV12164` | Release APPLY | Live ledger switched only when every active custodian = Sheet last row + missing entries (₹0.00) AND card = drawer; else ROLLBACK, nothing changed | None |
+| **Entries after the cutover always count** | `BALANCES_SQL_V12163` / `LEDGER_ROWS_SQL_V12163` + `mumbai_hisab_custodians_v37.cutover_at` | Entry created after the cutover moment, dated on/before the cutoff | Counted in the balance (not in the opening) | None |
+| **No metadata token for Hisab Kitab** | `sheetsTokenV12163` → `sheetsReadTokenV12164` | Any Sheet read | Read-only OAuth refresh token only (`SAMYAK_SHEETS_OAUTH_*`); none configured → plain "not configured" message, nothing changed | Secrets added only with `--update-secrets` |
+| **Portal → Sheet push = CMD, once** | `POST /api/v12164/admin/hisab/push-missing`, `pushMissingToSheetV12164`, `samyak_v12164_hisab_push_log` | CMD presses "Add … waiting entries to the Sheet" (`confirm:'PUSH'`) | Non-CMD `403`; credits before debits; each row claimed once; failure → `FAILED_CHECK_SHEET`, never retried automatically | CMD re-plans after Accounts checks the Sheet |
+| **Reconcile after cutover = read-only compare** | `runSheetReconcileV12163` → `compareWithSheetReadOnlyV12164` | `custodian_cutover_v12164` setting present | `200` with MATCH / DIFFERENT / NOT_CONFIGURED; never imports, never switches cards | None |
+| **Same-instant cross-screen check** | `samyak_v12164_parity_gate.js` `runSameInstantParityV12164`, `parityVerdictV12164`; `GET /api/v12164/parity` | On demand + every release run | One `REPEATABLE READ READ ONLY` snapshot; HARD FAIL on ₹1 revenue drift (Home / Performance / P&L), 1 student drift (Home vs Students tab), card ≠ drawer; "As of HH:MM:SS IST" | None |
+| **One "active students" rule** | `STUDENTS_SQL_V12163`; `ACTIVE_STUDENT_ROW_SQL_V12164` + `LEGACY_CERT_IMPORT_SQL_V12150` | Home, reports, Students tab | Unique, not cancelled / dropped / refunded, not a certificate-PDF import, not a test row | None |
+| **Branch cash limit** | `branches.cash_limit_inr` CHECK; `PATCH /api/v12163/branches/master/:canonical` `cashLimitInr` | Branch Master save | Default ₹25,000; outside ₹1,000–₹1,00,00,000 → `400`; before APPLY → `409`; non-CMD `403` | CMD only |
+| **Discount > 15% → flag** | `discountFlagV12164` | Admission discount / gross > 15% | Flag to Shankar + CMD (🔴 above 25%); entry never blocked | None |
+| **Every refund → flag** | `refundFlagV12164` | Refund form | Flag to Shankar + CMD; deducted in the month paid | None |
+| **Duplicate phone + course → flag** | `duplicateFlagV12164`, `collectFlagsV12164` | Same 10-digit phone + same real course, portal-issued IDs (YYMM prefix in the window) | Flag to Monika + CMD (🔴 when more than one has a payment); phone never shown in full | None |
+| **Backdated entry → flag** | `backdatedFlagV12164` | Portal-typed form dated ≥ 2 days before it was keyed in (Sheet-sync imports and quarantined rows excluded) | Flag to Shankar + Admins; never blocked | None |
+| **Cash over limit → flag** | `cashLimitFlagV12164`, `branchCashWithLimitsV12164` | Branch live cash > its limit | Flag to Shankar + CMD (🔴 above 2×) | None |
+| **Royalty 15% category** | `computeRoyaltyV12164` | Partner Master "Active 15%" | 11% if paid by the 3rd 23:59:59 IST (current month, never arrears); 15% from the 4th; +10% per completed month unpaid; 18% GST on royalty + penalty; ₹354 SIM | CMD override only |
+| **Royalty 7.5% category** | `computeRoyaltyV12164` | Partner Master "Active 7.5%" | Flat 7.5% by the 3rd; +10% per week (weeks 1–4), then +10% per month | CMD override only |
+| **Royalty base** | `ALLOWED_DEDUCTIONS_V12164` | Every royalty | Gross − paid certificate / book / similar charges; royalty, SIM, previous dues, GST never deducted (ignored and listed) | None |
+| **Royalty category never from a name** | `samyak_v12130_partner360_meetings_royalty_engine.js` (`TIER_7_BRANCH_TOKENS = []`, mark-paid ignores `isTier7Partner` in the body) | Royalty calculation / mark-paid | Category = Partner Master status (+ CMD override) | CMD override only |
+| **Royalty overrides = CMD only** | `PUT /api/v12164/royalty/overrides/:branch` | Custom rate / category | Non-CMD `403`; rates 0–50%; audit row in `samyak_v12164_royalty_override_audit` | None |
+| **Hiring only for Active 15%** | `hiringAllowedV12164`; release run Partner Master fix | 7.5% category; Arpita 50:50 JV | `hiring_enabled = false`, slab 7.5 (4 centres at APPLY); JV centres hiring off (4, CMD 16-Dec-2026); the Brand-Owned row keeps hiring | CMD |
+| **Duplicate admission fix = named IDs only** | `DUPLICATE_FIXES_V12164`, `fixDuplicateAdmissionV12164` | TKT-2026-1094 at APPLY | Cancel only if student, course, branch and phone all match the kept ID; receipts `REJECTED`; never deleted | None |
+| **v12.1.64 routes** | `mountV12164Routes` | Any `/api/v12164/*` | Signed out `401` (also unknown paths); Partners / Arpita / Mamta `403` | None |
+| **No boot DDL; short locks** | Gate 183 A12 | Server start / APPLY | v12.1.64 DDL runs only in the CMD release run; APPLY commits the schema step first (table locks ~0.3 s), the data step takes row locks only | None |
+| **Zero modals** | `samyak-v12164-release.js` | New UI | Inline cards only; two-press confirm for the Sheet push | None |
+| **Gate 183** | `portal/tests/test_v12164_gate183_zero_drift_suite.js` | All rows above | Build fails on regression | None |
+
