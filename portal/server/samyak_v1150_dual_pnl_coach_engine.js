@@ -39,56 +39,13 @@ const DEFAULT_INCENTIVE_SLABS_V1150 = [
 ];
 
 // Realistic Brand-Owned branch monthly baseline (includes canonical Malviya Nagar case: Rev ₹4L, Direct ₹3L)
-const DEFAULT_BRAND_OWNED_BRANCHES_V1150 = [
-  {
-    branch_code: 'RJ - Jaipur - Gopalpura',
-    headcount: 8,
-    net_collected_revenue: 920000,
-    direct_breakdown: { rent: 115000, branch_payroll: 265000, utilities: 32000, local_marketing: 48000 }
-  },
-  {
-    branch_code: 'RJ - Jaipur - Vaishali Nagar',
-    headcount: 7,
-    net_collected_revenue: 780000,
-    direct_breakdown: { rent: 105000, branch_payroll: 235000, utilities: 28000, local_marketing: 42000 }
-  },
-  {
-    branch_code: 'RJ - Jaipur - Malviya Nagar',
-    headcount: 5,
-    net_collected_revenue: 400000,
-    direct_breakdown: { rent: 85000, branch_payroll: 170000, utilities: 20000, local_marketing: 25000 }
-  },
-  {
-    branch_code: 'RJ - Jaipur - Mansarovar',
-    headcount: 6,
-    net_collected_revenue: 640000,
-    direct_breakdown: { rent: 90000, branch_payroll: 205000, utilities: 24000, local_marketing: 36000 }
-  },
-  {
-    branch_code: 'RJ - Jaipur - Tonk Road',
-    headcount: 4,
-    net_collected_revenue: 340000,
-    direct_breakdown: { rent: 75000, branch_payroll: 145000, utilities: 18000, local_marketing: 22000 }
-  },
-  {
-    branch_code: 'RJ - Jaipur - Vidyadhar Nagar',
-    headcount: 4,
-    net_collected_revenue: 225000,
-    direct_breakdown: { rent: 72000, branch_payroll: 142000, utilities: 17000, local_marketing: 19000 }
-  },
-  {
-    branch_code: 'RJ - Kota - Talwandi',
-    headcount: 5,
-    net_collected_revenue: 510000,
-    direct_breakdown: { rent: 78000, branch_payroll: 168000, utilities: 22000, local_marketing: 32000 }
-  },
-  {
-    branch_code: 'RJ - Ajmer - Vaishali Nagar',
-    headcount: 4,
-    net_collected_revenue: 385000,
-    direct_breakdown: { rent: 64000, branch_payroll: 138000, utilities: 16000, local_marketing: 24000 }
+const DEFAULT_BRAND_OWNED_BRANCHES_V1150 = [] /* v12.1.63: no sample P&L rows — one zero row per live Brand-Owned hub (PostgreSQL branches), filled on load */;
+require('./samyak_v12163_branch_master').onBranchMasterLoadV12163((live) => {
+  DEFAULT_BRAND_OWNED_BRANCHES_V1150.length = 0;
+  for (const h of live.hubs) {
+    DEFAULT_BRAND_OWNED_BRANCHES_V1150.push({ branch_code: h.branch, headcount: 0, net_collected_revenue: 0, direct_breakdown: { rent: 0, branch_payroll: 0, utilities: 0, local_marketing: 0 } });
   }
-];
+});
 
 // Itemized HQ Common Cost Ledger (total ₹15,75,000 -> under REVENUE_SHARE Malviya Nagar ₹4L / ₹42L = ₹1,50,000 exact!)
 const DEFAULT_HQ_COMMON_COSTS_V1150 = [

@@ -36,45 +36,14 @@ const ADMIN_EMAILS_V12132 = new Set([
 const BASELINE_CUTOFF_ISO_V12132 = '2026-12-14T16:20:00.000Z';
 const BASELINE_STAMP_IST_V12132 = '14-Dec-2026 21:50 IST';
 
-// Exact 34 Brand-Owned / HISAB Branches verified live from `2026 Fees Received Form!HISAB` (1L-1w-VqKiI7ElO55D5JMQk9LqkQ_trzvNSkgA-dyOUc)
-// Post-Dec-14-outbox-drain reconciled Grand Total Balance = ₹134,489 (NEW ₹193,500 | DUE ₹252,495 | EXP ₹369,206)
-// Includes Dec-14 drained Cash dues: Vidhyadhar Nagar (+₹4,500 -> ₹13,000), Jagatpura (+₹5,000 -> ₹4,200), Kota Station Road (+₹1,000 -> ₹4,737)
-const CANONICAL_HISAB_34_BRANCHES_V12132 = Object.freeze([
-  { branch: 'DL - Delhi - KalkaJi',           newRs: 7000,  dueRs: 21000, expRs: 15000, balRs: 13000, zeroOn: '30-Nov' },
-  { branch: 'GJ - Ahmedabad - South Bopal',   newRs: 17900, dueRs: 0,     expRs: 6987,  balRs: 10913, zeroOn: '18-Nov' },
-  { branch: 'MH - Mumbai - Mira Road',        newRs: 0,     dueRs: 0,     expRs: 0,     balRs: 0,     zeroOn: '09-Dec' },
-  { branch: 'MH - Pune - Lohegaon',           newRs: 4000,  dueRs: 11500, expRs: 13519, balRs: 1981,  zeroOn: '18-Nov' },
-  { branch: 'MH - Pune - Wagholi',            newRs: 0,     dueRs: 0,     expRs: 0,     balRs: 0,     zeroOn: '09-Dec' },
-  { branch: 'MP - Indore - Vijay Nagar',      newRs: 0,     dueRs: 0,     expRs: 0,     balRs: 0,     zeroOn: '09-Dec' },
-  { branch: 'RJ - Ajmer - Vaishali Nagar',    newRs: 0,     dueRs: 0,     expRs: 57700, balRs: 0,     zeroOn: '24-Nov' },
-  { branch: 'RJ - Dausa - Lalsot Road',       newRs: 0,     dueRs: 0,     expRs: 0,     balRs: 0,     zeroOn: '20-Nov' },
-  { branch: 'RJ - Jaipur - Bapu Nagar',       newRs: 0,     dueRs: 0,     expRs: 0,     balRs: 0,     zeroOn: '09-Dec' },
-  { branch: 'RJ - Jaipur - Bhankrota',        newRs: 8500,  dueRs: 84999, expRs: 74500, balRs: 18999, zeroOn: '09-Dec' },
-  { branch: 'RJ - Jaipur - Chitrakoot',       newRs: 0,     dueRs: 0,     expRs: 0,     balRs: 0,     zeroOn: '09-Dec' },
-  { branch: 'RJ - Jaipur - Gopalpura',        newRs: 9500,  dueRs: 5000,  expRs: 5135,  balRs: 9365,  zeroOn: '03-Dec' },
-  { branch: 'RJ - Jaipur - Jagatpura',        newRs: 4200,  dueRs: 5000,  expRs: 5000,  balRs: 4200,  zeroOn: '09-Dec' },
-  { branch: 'RJ - Jaipur - Jhotwara',         newRs: 10900, dueRs: 25496, expRs: 20220, balRs: 16176, zeroOn: '03-Dec' },
-  { branch: 'RJ - Jaipur - Kalwar Road',      newRs: 0,     dueRs: 0,     expRs: 0,     balRs: 0,     zeroOn: '24-Nov' },
-  { branch: 'RJ - Jaipur - Khatipura',        newRs: 0,     dueRs: 0,     expRs: 0,     balRs: 0,     zeroOn: '28-Nov' },
-  { branch: 'RJ - Jaipur - Malviya Nagar',    newRs: 23500, dueRs: 2000,  expRs: 22500, balRs: 3000,  zeroOn: '09-Dec' },
-  { branch: 'RJ - Jaipur - Mansarovar',       newRs: 0,     dueRs: 2500,  expRs: 0,     balRs: 2500,  zeroOn: '24-Nov' },
-  { branch: 'RJ - Jaipur - Muhana Mandi',     newRs: 0,     dueRs: 0,     expRs: 0,     balRs: 0,     zeroOn: '19-Nov' },
-  { branch: 'RJ - Jaipur - Murlipura',        newRs: 8000,  dueRs: 3000,  expRs: 11000, balRs: 0,     zeroOn: '08-Dec' },
-  { branch: 'RJ - Jaipur - Niwaru Road',      newRs: 1000,  dueRs: 0,     expRs: 1000,  balRs: 0,     zeroOn: '09-Dec' },
-  { branch: 'RJ - Jaipur - Pratap Nagar',     newRs: 13000, dueRs: 500,   expRs: 7460,  balRs: 6040,  zeroOn: '04-Dec' },
-  { branch: 'RJ - Jaipur - Raja Park',        newRs: 4500,  dueRs: 0,     expRs: 1472,  balRs: 3028,  zeroOn: '09-Dec' },
-  { branch: 'RJ - Jaipur - Sanganer',         newRs: 2000,  dueRs: 8500,  expRs: 7500,  balRs: 3000,  zeroOn: '24-Nov' },
-  { branch: 'RJ - Jaipur - Sirsi Road',       newRs: 12000, dueRs: 0,     expRs: 8450,  balRs: 3550,  zeroOn: '20-Nov' },
-  { branch: 'RJ - Jaipur - Sodala',           newRs: 0,     dueRs: 5000,  expRs: 3000,  balRs: 2000,  zeroOn: '09-Dec' },
-  { branch: 'RJ - Jaipur - Vaishali Nagar',   newRs: 0,     dueRs: 5000,  expRs: 5000,  balRs: 0,     zeroOn: '10-Dec' },
-  { branch: 'RJ - Jaipur - Vatika',           newRs: 0,     dueRs: 0,     expRs: 0,     balRs: 0,     zeroOn: '09-Dec' },
-  { branch: 'RJ - Jaipur - Vidhyadhar Nagar', newRs: 20000, dueRs: 5500,  expRs: 12500, balRs: 13000, zeroOn: '30-Nov' },
-  { branch: 'RJ - Jodhpur - Ratanada',        newRs: 0,     dueRs: 0,     expRs: 0,     balRs: 0,     zeroOn: '09-Dec' },
-  { branch: 'RJ - Kota - Borkheda',           newRs: 13000, dueRs: 10000, expRs: 13000, balRs: 10000, zeroOn: '11-Dec' },
-  { branch: 'RJ - Kota - Gumanpura',          newRs: 7000,  dueRs: 0,     expRs: 7000,  balRs: 0,     zeroOn: '03-Dec' },
-  { branch: 'RJ - Kota - Station Road',       newRs: 0,     dueRs: 5000,  expRs: 263,   balRs: 4737,  zeroOn: '09-Dec' },
-  { branch: 'RJ - Kota - Talwandi',           newRs: 27500, dueRs: 52500, expRs: 71000, balRs: 9000,  zeroOn: '03-Dec' }
-]);
+// v12.1.63 (Law 1): the 14-Dec per-branch cash snapshot lives in seed_cash_baseline_v12163.json (numbers only).
+// Which branches count is decided by the Branch Master (PostgreSQL branches): Brand-Owned / FOCO / Head Office.
+const CASH_BASELINE_SEED_V12163 = (() => {
+  try { return JSON.parse(require('fs').readFileSync(require('path').join(__dirname, 'seed_cash_baseline_v12163.json'), 'utf8')); } catch (_e) { return { branches: [] }; }
+})();
+const CANONICAL_HISAB_34_BRANCHES_V12132 = Object.freeze((CASH_BASELINE_SEED_V12163.branches || []).map((b) => Object.freeze(Object.assign({}, b))));
+const branchMasterV12163Cash = require('./samyak_v12163_branch_master');
+const custodianLedgerV12163 = require('./samyak_v12163_custodian_ledger');
 
 // Exact 9 Custodians verified live from `Hisab Kitab!Individual_Cash_In_Hand` & `Dashboard` (113VEkNIcCGdsG-3dm7Q5TFDipUrAe8lzo1vSj5JtT78)
 // Reconciled in v12.1.36: includes Anand ₹4,000 (HKF-261214-10316-293) + Shankar ₹790 (CDR-12124D-MXNAYMSH synced to Hisab Kitab!Shankar)
@@ -446,7 +415,21 @@ async function computeCanonicalCashSsotV12132(pool, opts = {}) {
 
   // 1. Seed canonical 34-branch map from exact `2026 Fees Received Form!HISAB`
   const branchMap = new Map();
-  for (const b of CANONICAL_HISAB_34_BRANCHES_V12132) {
+  // v12.1.63: membership from the Branch Master — every Active Brand-Owned / FOCO hub (₹0 baseline if new), plus any
+  // Brand-Owned / Head Office centre whose 14-Dec snapshot still holds money (money is never hidden).
+  const liveBm = branchMasterV12163Cash.LIVE_V12163;
+  const baselineRows = CANONICAL_HISAB_34_BRANCHES_V12132.filter((b) => {
+    const k = branchMasterV12163Cash.keyOfV12163(b.branch);
+    if (!liveBm.loadedAt) return true;
+    return liveBm.boSetLow.has(k) || (liveBm.boAllSetLow.has(k) && numVal(b.balRs) !== 0);
+  });
+  if (liveBm.loadedAt) {
+    const have = new Set(baselineRows.map((b) => branchMasterV12163Cash.keyOfV12163(b.branch)));
+    for (const name of liveBm.boNames) {
+      if (!have.has(branchMasterV12163Cash.keyOfV12163(name))) baselineRows.push({ branch: name, newRs: 0, dueRs: 0, expRs: 0, balRs: 0, zeroOn: '' });
+    }
+  }
+  for (const b of baselineRows) {
     const bKey = normBranchKey(b.branch);
     branchMap.set(bKey, {
       branch: b.branch,
@@ -646,10 +629,29 @@ async function computeCanonicalCashSsotV12132(pool, opts = {}) {
 
   const custodians = [];
   let totalCustodianCashRs = 0;
+  // v12.1.63 (Law 3): inactive custodians (Sarwar / Dev / Ranjeet) leave the cards and totals; once the live custodian
+  // ledger is switched on, each card = the newest ledger row's BAL AFTER (same SQL as the drawer).
+  let ledgerBalV12163 = null;
+  let activeKeysV12163 = null;
+  if (pool && typeof pool.query === 'function') {
+    activeKeysV12163 = await custodianLedgerV12163.activeCustodianKeysV12163(pool).catch(() => null);
+    if (await custodianLedgerV12163.ledgerLiveV12163(pool).catch(() => false)) {
+      const rows = await custodianLedgerV12163.balancesV12163(pool).catch(() => null);
+      if (rows) ledgerBalV12163 = new Map(rows.map((r) => [cleanStr(r.key).toUpperCase(), r]));
+    }
+  }
   for (const c of custMap.values()) {
+    if (activeKeysV12163 && activeKeysV12163.size && !activeKeysV12163.has(cleanLow(c.key))) continue;
+    if (activeKeysV12163 && !activeKeysV12163.size && custodianLedgerV12163.isInactiveCustodianNameV12163(c.name)) continue;
     c.creditsRs = round2(c.baselineCreditsRs + c.postCutoffCreditsRs);
     c.debitsRs = round2(c.baselineDebitsRs + c.postCutoffDebitsRs);
     c.cashInHandRs = round2(c.creditsRs - c.debitsRs);
+    const lb = ledgerBalV12163 && ledgerBalV12163.get(cleanStr(c.key).toUpperCase());
+    if (lb) {
+      c.cashInHandRs = round2(lb.balanceRs);
+      c.source = 'LIVE_LEDGER';
+      c.ledgerEntries = lb.entries;
+    }
     c.liveCashInHandRs = c.cashInHandRs;
     c.balanceRs = c.cashInHandRs;
     totalCustodianCashRs = round2(totalCustodianCashRs + c.cashInHandRs);
@@ -673,6 +675,7 @@ async function computeCanonicalCashSsotV12132(pool, opts = {}) {
       sheetReferenceTotalRs: 134489
     },
     custodianSummary: {
+      source: ledgerBalV12163 ? 'LIVE_LEDGER' : 'BASELINE_PLUS_DELTAS',
       custodianCount: custodians.length,
       totalLiveCashInHandRs: Math.round(totalCustodianCashRs),
       exactTotalRs: totalCustodianCashRs,

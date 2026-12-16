@@ -94,44 +94,10 @@ const ACCOUNTS_AUDIT_EMAILS = new Set([
   'accounts@samyakinfotech.com'
 ]);
 
-const BRAND_OWNED_FOCO_BRANCHES = Object.freeze([
-  'RJ - Jaipur - Corporate Office',
-  'RJ - Jaipur - Vaishali Nagar',
-  'RJ - Jaipur - Pratap Nagar',
-  'RJ - Jaipur - Mansarovar',
-  'RJ - Jaipur - Gopalpura',
-  'RJ - Jaipur - Raja Park',
-  'RJ - Jaipur - Malviya Nagar',
-  'RJ - Jaipur - Sodala',
-  'RJ - Jaipur - Vidhyadhar Nagar',
-  'RJ - Jaipur - Jhotwara',
-  'RJ - Jaipur - Murlipura',
-  'RJ - Jaipur - Jagatpura',
-  'RJ - Jaipur - Muhana',
-  'RJ - Jaipur - Niwaru Road',
-  'RJ - Jaipur - Bhankrota',
-  'RJ - Jaipur - Sanganer',
-  'RJ - Jaipur - Brahmpuri',
-  'RJ - Jaipur - Sirsi Road',
-  'RJ - Jaipur - Hathoj',
-  'RJ - Jaipur - DCM Ajmer RD',
-  'RJ - Jaipur - Vatika',
-  'RJ - Jaipur - Banipark',
-  'RJ - Jaipur - Tonk Road',
-  'RJ - Kota - Talwandi',
-  'RJ - Kota - Gumanpura',
-  'RJ - Kota - Borkheda',
-  'RJ - Kota - Station Road',
-  'RJ - Dausa - Agra Road',
-  'RJ - Jodhpur - Ratanada',
-  'DL - Delhi - KalkaJi',
-  'GJ - Ahmedabad - South Bopal',
-  'MH - Pune - Lohegaon',
-  'MH - Mumbai - Mira Road'
-]);
-const BRAND_OWNED_FOCO_SET = new Set(BRAND_OWNED_FOCO_BRANCHES.map(b => b.toLowerCase()));
+const BRAND_OWNED_FOCO_BRANCHES = require('./samyak_v12163_branch_master').LIVE_V12163.boPlusHoNames /* v12.1.63: Brand-Owned + FOCO (Active) + HO from PostgreSQL branches */;
+const BRAND_OWNED_FOCO_SET = require('./samyak_v12163_branch_master').LIVE_V12163.boPlusHoSetLow;
 const normalizeBrKeyV12138 = (s) => String(s || '').trim().toLowerCase().replace(/\s*-\s*/g, ' - ').replace(/\s+/g, ' ');
-const BRAND_OWNED_FOCO_NORM_SET = new Set(BRAND_OWNED_FOCO_BRANCHES.map(normalizeBrKeyV12138));
+const BRAND_OWNED_FOCO_NORM_SET = require('./samyak_v12163_branch_master').LIVE_V12163.boPlusHoSetLow;
 const RECURRING_EXPENSE_CATEGORIES_V12138 = Object.freeze(['Rent', 'Electricity', 'Internet', 'Cleaning', 'Maintenance', 'Fixed Bills']);
 
 function normalizeRecurringCategoryV12138(rawCat) {

@@ -15,54 +15,8 @@
   if (window.__SMYK_V871_BO_RAZORPAY_BOOTED__) return;
   window.__SMYK_V871_BO_RAZORPAY_BOOTED__ = true;
 
-  const FALLBACK_BRAND_OWNED_BRANCHES_V871 = [
-    'RJ - Jaipur - Gopalpura',
-    'RJ - Jaipur - Pratap Nagar',
-    'RJ - Jaipur - Vidhyadhar Nagar',
-    'RJ - Jaipur - Vaishali Nagar',
-    'RJ - Kota - Talwandi',
-    'RJ - Jaipur - Raja Park',
-    'DL - Delhi - KalkaJi',
-    'RJ - Jaipur - Jagatpura',
-    'RJ - Jaipur - Jhotwara',
-    'RJ - Jaipur - Mansarovar',
-    'RJ - Jaipur - Brahmpuri',
-    'RJ - Kota - Borkheda',
-    'RJ - Kota - Gumanpura',
-    'RJ - Jaipur - Niwaru Road',
-    'RJ - Jaipur - Sodala',
-    'GJ - Ahmedabad - South Bopal',
-    'RJ - Jaipur - Muhana',
-    'RJ - Jaipur - Malviya Nagar',
-    'RJ - Jaipur - Murlipura',
-    'RJ - Jaipur - Banipark',
-    'RJ - Jaipur - Sirsi Road',
-    'RJ - Jaipur - Hathoj',
-    'MH - Pune - Lohegaon',
-    'RJ - Kota - Station Road',
-    'RJ - Jaipur - Sanganer',
-    'RJ - Jaipur - Bhankrota',
-    'RJ - Dausa - Agra Road',
-    'RJ - Jaipur - Corporate Office',
-    'RJ - Jaipur - Corporate Office (Sodala)',
-    'Head Office',
-    'RJ - Jaipur - C Scheme',
-    'RJ - Jaipur - DCM Ajmer RD',
-    'RJ - Jaipur - Patrakar',
-    'RJ - Jaipur - Vatika',
-    'RJ - Jaipur - Vatika Road',
-    'RJ - Jaipur - Tonk Phatak',
-    'RJ - Jaipur - Ambabari',
-    'RJ - Jodhpur - Ratanada',
-    'MH - Mumbai - Mira Road',
-    'HR - Gurugram - Sector-14',
-    'DL - Delhi - Dwarka',
-    'HR - Gurugram - Badshahpur',
-    'UK - Dehradun - Dharampur Chowk',
-    'RJ - Sikar - Piprali Road',
-    'RJ - Alwar - Manu Marg',
-    'RJ - Alwar - Scheme 3'
-  ];
+  // v12.1.63 (Gate 182): no fixed Brand-Owned list — the server's Branch Master list only (empty → nothing treated as Brand-Owned).
+  const FALLBACK_BRAND_OWNED_BRANCHES_V871 = [];
 
   const NON_BO_JV_PARTNER_SET_V871 = new Set([
     'rj - udaipur - university road',
@@ -98,8 +52,8 @@
     const bs = S.bootstrap || {};
     const list = (Array.isArray(bs.brandOwnedAllWithXferList) && bs.brandOwnedAllWithXferList.length)
       ? bs.brandOwnedAllWithXferList
-      : FALLBACK_BRAND_OWNED_BRANCHES_V871;
-    return new Set([...list, ...FALLBACK_BRAND_OWNED_BRANCHES_V871].map(b => String(b || '').trim().toLowerCase()).filter(Boolean));
+      : ((window.SamyakV12163 && typeof window.SamyakV12163.brandOwnedList === 'function' && window.SamyakV12163.brandOwnedList()) || FALLBACK_BRAND_OWNED_BRANCHES_V871);
+    return new Set(list.map(b => String(b || '').trim().toLowerCase()).filter(Boolean));
   }
 
   window.isBrandOwnedBranchV871 = function (branchName) {

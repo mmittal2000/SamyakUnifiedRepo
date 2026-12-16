@@ -30,6 +30,8 @@ function loadJsonSafe(fileName, fallback) {
 }
 
 const seedPerfV51 = loadJsonSafe('seed_perf_benchmark_v51.json', { hubs27: [], periods: {}, labels: {} });
+// v12.1.63 (Law 1): Brand-Owned hubs = PostgreSQL branches (live, refreshed in place) + seed cost floors.
+seedPerfV51.hubs27 = require('./samyak_v12163_branch_master').LIVE_V12163.hubs;
 const seedTasksV51 = loadJsonSafe('seed_tasks_4d_v51.json', { tasks: [], projects: [] });
 const seedComplianceV44 = loadJsonSafe('seed_compliance_flags_v44.json', { flags: [] });
 

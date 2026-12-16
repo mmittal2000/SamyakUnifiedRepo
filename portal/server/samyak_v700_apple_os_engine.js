@@ -55,6 +55,8 @@ function isProbeOrJunkStudentV800(nameStr, eidStr, mobStr) {
   return false;
 }
 const seedPerfV51 = safeJson('seed_perf_benchmark_v51.json', { hubs27: [], periods: {}, counselorRankings: {}, callerRankings: {}, addedByRankings: {} });
+// v12.1.63 (Law 1): Brand-Owned hubs = PostgreSQL branches (live, refreshed in place) + seed cost floors.
+seedPerfV51.hubs27 = require('./samyak_v12163_branch_master').LIVE_V12163.hubs;
 const seedTasksV51 = safeJson('seed_tasks_4d_v51.json', { tasks: [], projects: [] });
 const seedHardeningV490 = safeJson('seed_hardening_rules_v490.json', []);
 const seedPartnersV269 = safeJson('seed_confidential_partner_ledger_v269.json', { partners: [], mf_jv: [], kpis: {} });
@@ -979,37 +981,16 @@ function branchMatchesAllowedV733(rowBranch, allowedList) {
 // ============================================================================
 // v8.3.5 UNIFIED X-FER (CLOSED / ORPHAN BRANCH) ENGINE & AUTO-CALL TIMESTAMP
 // ============================================================================
-const BRAND_OWNED_XFER_BRANCHES_V835 = [
-  'RJ - Jaipur - C Scheme',
-  'RJ - Jaipur - DCM Ajmer RD',
-  'RJ - Jaipur - Patrakar',
-  'RJ - Jaipur - Vatika',
-  'RJ - Jaipur - Vatika Road',
-  'RJ - Jaipur - Tonk Phatak',
-  'RJ - Jaipur - Ambabari',
-  'RJ - Jodhpur - Ratanada',
-  'MH - Mumbai - Mira Road'
-];
+const BRAND_OWNED_XFER_BRANCHES_V835 = require('./samyak_v12163_branch_master').LIVE_V12163.boInactiveNames /* v12.1.63: Brand-Owned centres on Hold / Closed (transfer students) from PostgreSQL branches */;
 
 
 // ============================================================================
 // v8.7.1 STRICT BRAND-OWNED-ONLY RAZORPAY ELIGIBILITY & BRANCH GUARD
 // Excludes all 148 Franchise Partner centers + 4 Arpita JV + 5 Mamta JV centers!
 // ============================================================================
-const ACTIVE_BRAND_OWNED_HUBS_V871 = Array.from(new Set([
-  ...((seedPerfV51.hubs27 || []).map(h => cleanStr(h.branch)).filter(Boolean)),
-  'RJ - Jaipur - Corporate Office',
-  'RJ - Jaipur - Corporate Office (Sodala)'
-]));
-const ALL_BRAND_OWNED_WITH_XFER_SET_V871 = new Set([
-  ...ACTIVE_BRAND_OWNED_HUBS_V871,
-  ...BRAND_OWNED_XFER_BRANCHES_V835,
-  'Head Office'
-].map(b => cleanLow(b)));
-const STRICT_NON_BO_PARTNER_JV_SET_V871 = new Set([
-  ...ARPITA_BRANCH_BENCHMARKS_V700.map(x => cleanLow(x.branch)),
-  ...MAMTA_BRANCH_BENCHMARKS_V700.map(x => cleanLow(x.branch))
-]);
+const ACTIVE_BRAND_OWNED_HUBS_V871 = require('./samyak_v12163_branch_master').LIVE_V12163.boPlusHoNames /* v12.1.63: Brand-Owned + FOCO (Active) + HO */;
+const ALL_BRAND_OWNED_WITH_XFER_SET_V871 = require('./samyak_v12163_branch_master').LIVE_V12163.boAllSetLow;
+const STRICT_NON_BO_PARTNER_JV_SET_V871 = require('./samyak_v12163_branch_master').LIVE_V12163.jvSetLow /* Arpita + Mamta JV from PostgreSQL branches */;
 
 // v12.1.42: Razorpay 1-Click UPI QR / WhatsApp Link gate falsely blocked Brand-Owned centres passed as a branch
 // CODE ("RJ_JAIPUR_HATHOJ" — admissions.branch_code / fee_receipts.branch_code) and Brand-Owned (Self-Own) centres
@@ -4825,20 +4806,8 @@ function mountV700Routes(app, getPool) {
     // v12.1.30: True full-DB PostgreSQL server-side pagination across ALL 18,754+ Student Leads (zero 581 cap!)
     if (dbPool && typeof dbPool.query === 'function') {
       try {
-        const CANONICAL_BO27_SQL = [
-          'rj - jaipur - corporate office', 'rj - jaipur - vaishali nagar', 'rj - jaipur - pratap nagar',
-          'rj - jaipur - mansarovar', 'rj - jaipur - gopalpura', 'rj - jaipur - raja park',
-          'rj - jaipur - malviya nagar', 'rj - jaipur - sodala', 'rj - jaipur - vidhyadhar nagar',
-          'rj - jaipur - jhotwara', 'rj - jaipur - murlipura', 'rj - jaipur - jagatpura',
-          'rj - jaipur - muhana', 'rj - jaipur - niwaru road', 'rj - jaipur - bhankrota',
-          'rj - jaipur - sanganer', 'rj - jaipur - brahmpuri', 'rj - jaipur - sirsi road',
-          'rj - jaipur - hathoj', 'rj - jaipur - dcm ajmer rd', 'rj - jaipur - vatika',
-          'rj - jaipur - banipark', 'rj - jaipur - tonk road',
-          'rj - kota - talwandi', 'rj - kota - gumanpura', 'rj - kota - borkheda', 'rj - kota - station road',
-          'rj - dausa - agra road', 'rj - jodhpur - ratanada',
-          'dl - delhi - kalkaji', 'dl - delhi - dwarka', 'hr - gurugram - sector-14', 'hr - gurugram - badshahpur',
-          'gj - ahmedabad - south bopal', 'mh - pune - lohegaon', 'mh - mumbai - mira road'
-        ];
+        // v12.1.63 (Gate 182): Brand-Owned + Head Office comes from the Branch Master (no fixed list).
+        const CANONICAL_BO27_SQL = Array.from(require('./samyak_v12163_branch_master').LIVE_V12163.boPlusHoSetLow);
         const qRawSql = cleanLow(req.query.q || req.query.search || '');
         const queueFSql = cleanStr(req.query.queue || 'ALL').toUpperCase();
         const branchFSql = cleanStr(req.query.branch || 'ALL');
@@ -5287,20 +5256,7 @@ function mountV700Routes(app, getPool) {
     const viewerFirst = cleanLow((viewer.displayName || viewer.email || '').split(/[\s.@_-]+/)[0] || '');
 
     // Canonical 27 Brand-Owned + FOCO branches (ZERO Partner branch leakage — e.g. Jaipur Chomu / Bapu Nagar strictly excluded!)
-    const CANONICAL_BRAND_OWNED_27_SET = new Set([
-      'rj - jaipur - corporate office', 'rj - jaipur - vaishali nagar', 'rj - jaipur - pratap nagar',
-      'rj - jaipur - mansarovar', 'rj - jaipur - gopalpura', 'rj - jaipur - raja park',
-      'rj - jaipur - malviya nagar', 'rj - jaipur - sodala', 'rj - jaipur - vidhyadhar nagar',
-      'rj - jaipur - jhotwara', 'rj - jaipur - murlipura', 'rj - jaipur - jagatpura',
-      'rj - jaipur - muhana', 'rj - jaipur - niwaru road', 'rj - jaipur - bhankrota',
-      'rj - jaipur - sanganer', 'rj - jaipur - brahmpuri', 'rj - jaipur - sirsi road',
-      'rj - jaipur - hathoj', 'rj - jaipur - dcm ajmer rd', 'rj - jaipur - vatika',
-      'rj - jaipur - banipark', 'rj - jaipur - tonk road',
-      'rj - kota - talwandi', 'rj - kota - gumanpura', 'rj - kota - borkheda', 'rj - kota - station road',
-      'rj - dausa - agra road', 'rj - jodhpur - ratanada',
-      'dl - delhi - kalkaji', 'dl - delhi - dwarka', 'hr - gurugram - sector-14', 'hr - gurugram - badshahpur',
-      'gj - ahmedabad - south bopal', 'mh - pune - lohegaon', 'mh - mumbai - mira road'
-    ]);
+    const CANONICAL_BRAND_OWNED_27_SET = require('./samyak_v12163_branch_master').LIVE_V12163.boPlusHoSetLow;
     if (typeof OFFICIAL_BRAND_OWNED_27 !== 'undefined' && OFFICIAL_BRAND_OWNED_27) {
       for (const bo of Array.from(OFFICIAL_BRAND_OWNED_27)) {
         const lowBo = cleanLow(bo);

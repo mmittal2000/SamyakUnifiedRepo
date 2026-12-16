@@ -1078,7 +1078,7 @@ function harmonizePayloadV1020(p, req, body, snap, deps = {}) {
         try {
           const r12162 = require('./samyak_v12162_release_engine');
           addedRows12162 = r12162.addedByIvrOnlyV12162(activeWin.pillars.addedBy, r12162.ivrNameKeysV12162(deps && deps.samyakV700));
-        } catch (_e12162) { addedRows12162 = activeWin.pillars.addedBy; }
+        } catch (_e12162) { addedRows12162 = []; } // v12.1.63: fail closed (IVR / New Leads team only)
         body.addedBy = {
           title: '📥 Added By Rank — IVR Team',
           byMoney: buildSorted(addedRows12162, 'byMoney'),

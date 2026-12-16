@@ -26,67 +26,19 @@ function todayIstYmd() {
   return new Date(Date.now() + 19800000).toISOString().slice(0, 10);
 }
 
-// Explicit non-Brand-Owned JV centers (4 Arpita NCR JV + 5 Mamta JV) — ALWAYS BLOCKED!
-const NON_BRAND_OWNED_JV_BRANCHES = [
-  'HR - Gurugram - Sector-14',
-  'DL - Delhi - Dwarka',
-  'HR - Gurugram - Badshahpur',
-  'UK - Dehradun - Dharampur Chowk',
-  'RJ - Sikar - Piprali Road',
-  'RJ - Alwar - Manu Marg',
-  'RJ - Alwar - Scheme 3',
-  'RJ - Udaipur - University Road',
-  'RJ - Udaipur - HM Sec 4'
-];
-
-const NON_BRAND_OWNED_JV_SET = new Set(NON_BRAND_OWNED_JV_BRANCHES.map(cleanLow));
-
-const BRAND_OWNED_XFER_BRANCHES = [
-  'RJ - Jaipur - C Scheme',
-  'RJ - Jaipur - DCM Ajmer RD',
-  'RJ - Jaipur - Patrakar',
-  'RJ - Jaipur - Vatika',
-  'RJ - Jaipur - Vatika Road',
-  'RJ - Jaipur - Tonk Phatak',
-  'RJ - Jaipur - Ambabari',
-  'RJ - Jodhpur - Ratanada',
-  'MH - Mumbai - Mira Road'
-];
-
-function loadVerifiedBrandOwnedSet() {
-  const set = new Set([
-    ...BRAND_OWNED_XFER_BRANCHES,
-    'RJ - Jaipur - Corporate Office',
-    'RJ - Jaipur - Corporate Office (Sodala)',
-    'Head Office'
-  ].map(cleanLow));
-  try {
-    const raw = fs.readFileSync(path.join(__dirname, 'seed_perf_benchmark_v51.json'), 'utf8');
-    const parsed = JSON.parse(raw);
-    for (const h of (parsed.hubs27 || [])) {
-      const br = cleanLow(h && h.branch);
-      if (br && !NON_BRAND_OWNED_JV_SET.has(br)) set.add(br);
-    }
-  } catch (_e) {
-    // Fallback list of verified Brand-Owned hubs if seed unavailable
-    [
-      'RJ - Jaipur - Gopalpura', 'RJ - Jaipur - Pratap Nagar', 'RJ - Jaipur - Vidhyadhar Nagar',
-      'RJ - Jaipur - Vaishali Nagar', 'RJ - Kota - Talwandi', 'RJ - Jaipur - Raja Park',
-      'DL - Delhi - KalkaJi', 'RJ - Jaipur - Jagatpura', 'RJ - Jaipur - Jhotwara',
-      'RJ - Jaipur - Mansarovar', 'RJ - Jaipur - Brahmpuri', 'RJ - Kota - Borkheda',
-      'RJ - Kota - Gumanpura', 'RJ - Jaipur - Niwaru Road', 'RJ - Jaipur - Sodala',
-      'GJ - Ahmedabad - South Bopal', 'RJ - Jaipur - Muhana', 'RJ - Jaipur - Malviya Nagar',
-      'RJ - Jaipur - Murlipura', 'RJ - Jaipur - Banipark', 'RJ - Jaipur - Sirsi Road',
-      'RJ - Jaipur - Hathoj', 'MH - Pune - Lohegaon', 'RJ - Kota - Station Road',
-      'RJ - Jaipur - Sanganer', 'RJ - Jaipur - Bhankrota', 'RJ - Dausa - Agra Road'
-    ].forEach((b) => set.add(cleanLow(b)));
-  }
-  // Never allow any JV branch inside the Brand-Owned set
-  for (const jv of NON_BRAND_OWNED_JV_SET) set.delete(jv);
-  return set;
-}
-
-const VERIFIED_BRAND_OWNED_BRANCHES_SET = loadVerifiedBrandOwnedSet();
+// v12.1.63 (Gate 182, Law 1): Brand-Owned / JV membership comes from PostgreSQL `branches` (ownership_type + status)
+// through the live views of samyak_v12163_branch_master.js — no hand-typed centre lists.
+const branchMasterV12163 = require('./samyak_v12163_branch_master');
+// Arpita's 4 JV + Mamta's JV centres (canonical names) — ALWAYS BLOCKED.
+const NON_BRAND_OWNED_JV_BRANCHES = branchMasterV12163.LIVE_V12163.jvNames;
+const NON_BRAND_OWNED_JV_SET = branchMasterV12163.LIVE_V12163.jvSetLow;
+// Brand-Owned + FOCO (Active) + Head Office, plus Brand-Owned centres on Hold / Closed (historic fee records).
+const BRAND_OWNED_XFER_BRANCHES = branchMasterV12163.LIVE_V12163.boPlusHoNames;
+const VERIFIED_BRAND_OWNED_BRANCHES_SET = {
+  has(k) { return branchMasterV12163.LIVE_V12163.boPlusHoSetLow.has(k) || branchMasterV12163.LIVE_V12163.boHistoricOrHoSetLow.has(k); },
+  get size() { return branchMasterV12163.LIVE_V12163.boPlusHoSetLow.size; },
+  [Symbol.iterator]() { return branchMasterV12163.LIVE_V12163.boPlusHoSetLow[Symbol.iterator](); }
+};
 
 /**
  * Fail-closed strict Brand-Owned Entity Gate.
@@ -100,10 +52,7 @@ function isStrictBrandOwnedFeeEntity(branchName) {
   const stripped = low.replace(/\s*\([^)]*\)\s*$/g, '').trim();
   if (/\b(partner|franchise|jv|joint\s*venture)\b/i.test(low)) return false;
   if (NON_BRAND_OWNED_JV_SET.has(low) || NON_BRAND_OWNED_JV_SET.has(stripped)) return false;
-  if (/gurugram.*(sector[\s-]*14|badshahpur)|delhi.*dwarka|dehradun.*dharampur|sikar.*piprali|alwar.*(manu\s*marg|scheme\s*3)|udaipur.*(university\s*road|hm\s*sec\s*4)/i.test(low)) {
-    return false;
-  }
-  if (low === 'rj - jaipur - corporate office' || low.startsWith('rj - jaipur - corporate office (')) return true;
+  if (branchMasterV12163.isNonBrandOwnedV12163(raw)) return false;
   return VERIFIED_BRAND_OWNED_BRANCHES_SET.has(low) || VERIFIED_BRAND_OWNED_BRANCHES_SET.has(stripped);
 }
 

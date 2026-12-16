@@ -25,6 +25,8 @@ function safeJson(fn, fb) {
 const seedHiringHrV690 = safeJson('seed_live_leads_hiring_hr_v690.json', { hiring: {}, leadsMeritto: {} });
 const seedTasksV51 = safeJson('seed_tasks_4d_v51.json', { tasks: [], projects: [] });
 const seedPerfV51 = safeJson('seed_perf_benchmark_v51.json', { hubs27: [], periods: {}, counselorRankings: {}, callerRankings: {}, addedByRankings: {} });
+// v12.1.63 (Law 1): Brand-Owned hubs = PostgreSQL branches (live, refreshed in place) + seed cost floors.
+seedPerfV51.hubs27 = require('./samyak_v12163_branch_master').LIVE_V12163.hubs;
 const seedV700 = safeJson('seed_v700_yoy_dm_backoffice.json', { backOffice: {}, dmEcosystem: {} });
 const seedHrV660 = safeJson('seed_hr_payroll_attendance_v660.json', { staffDirectory: [], attendanceDec26: [] });
 const seedFeesV259 = safeJson('seed_fees_v259.json', { courses: [] });

@@ -1,16 +1,6 @@
 'use strict';
 
-const HUBS_27_SET = new Set([
-  'rj - jaipur - gopalpura', 'rj - jaipur - pratap nagar', 'rj - jaipur - vidhyadhar nagar',
-  'rj - jaipur - vaishali nagar', 'rj - kota - talwandi', 'rj - jaipur - raja park',
-  'dl - delhi - kalkaji', 'rj - jaipur - jagatpura', 'rj - jaipur - jhotwara',
-  'rj - jaipur - mansarovar', 'rj - jaipur - brahmpuri', 'rj - kota - borkheda',
-  'rj - kota - gumanpura', 'rj - jaipur - niwaru road', 'rj - jaipur - sodala',
-  'gj - ahmedabad - south bopal', 'rj - jaipur - muhana', 'rj - jaipur - malviya nagar',
-  'rj - jaipur - murlipura', 'rj - jaipur - banipark', 'rj - jaipur - sirsi road',
-  'rj - jaipur - hathoj', 'mh - pune - lohegaon', 'rj - kota - station road',
-  'rj - jaipur - sanganer', 'rj - jaipur - bhankrota', 'rj - dausa - agra road'
-]);
+const HUBS_27_SET = require('./samyak_v12163_branch_master').LIVE_V12163.boSetLow /* v12.1.63: Brand-Owned + FOCO ACTIVE from PostgreSQL branches */;
 
 const CLOSED_RE = /patrakar|c[\s\-]*scheme|dcm\s*ajmer|mira\s*road|ratanada|vatika/i;
 

@@ -80,11 +80,7 @@ const HR_TAB_ONLY_SALARY_EMAILS_V890 = new Set([
 ]);
 
 // 3 FOCO-operated Brand-Owned centers (Always displayed as "Brand Owned" everywhere EXCEPT 21% auto-royalty in Financials!)
-const FOCO_21_BRAND_OWNED_BRANCHES_V890 = new Set([
-  'rj - jaipur - jhotwara',
-  'rj - jaipur - mansarovar',
-  'rj - jaipur - bhankrota'
-]);
+const FOCO_21_BRAND_OWNED_BRANCHES_V890 = require('./samyak_v12163_branch_master').LIVE_V12163.focoSetLow /* v12.1.63: FOCO (Active) from PostgreSQL branches */;
 
 function loadJsonSafe(relFile, fallback) {
   try {
@@ -100,6 +96,8 @@ const seedFacultyV44 = loadJsonSafe('seed_faculty_catalog_v44.json', {});
 const seedTruthV734 = loadJsonSafe('seed_active_students_truth_v734.json', { students: [] });
 const seedCertsFormsV735 = loadJsonSafe('seed_certs_and_forms_v735.json', { certificates: [], submittedForms: [] });
 const seedPerfV51 = loadJsonSafe('seed_perf_benchmark_v51.json', { hubs27: [], periods: {} });
+// v12.1.63 (Law 1): Brand-Owned hubs = PostgreSQL branches (live, refreshed in place) + seed cost floors.
+seedPerfV51.hubs27 = require('./samyak_v12163_branch_master').LIVE_V12163.hubs;
 const seedYoyV700 = loadJsonSafe('seed_v700_yoy_dm_backoffice.json', {});
 const seedV880 = loadJsonSafe('seed_777_sims_and_vouchers_v880.json', { partnerMaster: [] });
 const seedLeadsV530 = loadJsonSafe('seed_leados_meritto_v530.json', { leads: [] });
@@ -1456,7 +1454,7 @@ function registerSamyakV890Routes(app, deps = {}) {
     let totalLastMonthRev = 0;
     let totalLastMonthRoyalty21 = 0;
 
-    for (const h of (seedPerfV51.hubs27 || [])) {
+    for (const h of require('./samyak_v12163_branch_master').LIVE_V12163.hubs) { // v12.1.63: PostgreSQL branches
       if (!FOCO_21_BRAND_OWNED_BRANCHES_V890.has(cleanLow(h.branch))) continue;
       const cm = curMonthRows.find(r => cleanLow(r.branch) === cleanLow(h.branch)) || {};
       const lm = lastMonthRows.find(r => cleanLow(r.branch) === cleanLow(h.branch)) || {};

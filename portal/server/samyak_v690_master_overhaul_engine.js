@@ -25,6 +25,8 @@ function safeReadJson(fileName, fallback) {
 
 const seedLiveV690 = safeReadJson('seed_live_leads_hiring_hr_v690.json', { hiring: {}, leadsMeritto: {} });
 const seedPerfV51 = safeReadJson('seed_perf_benchmark_v51.json', { periods: {}, counselorRankings: {}, callerRankings: {}, addedByRankings: {}, gamification: {}, hubs27: [] });
+// v12.1.63 (Law 1): Brand-Owned hubs = PostgreSQL branches (live, refreshed in place) + seed cost floors.
+seedPerfV51.hubs27 = require('./samyak_v12163_branch_master').LIVE_V12163.hubs;
 const seedHrV660 = safeReadJson('seed_hr_payroll_attendance_v660.json', { staffDirectory: [], attendanceDec26: [], payrollDec26: [], payrollNov26: [], geofences100m: [], hrReviewQueue: [], onboardingQueue: [] });
 const seedHisabV370 = safeReadJson('seed_hisab_v370.json', { custodians: {}, auditItems: [] });
 const seedFeesV259 = safeReadJson('seed_fees_v259.json', { courses: [] });

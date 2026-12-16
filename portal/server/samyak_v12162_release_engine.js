@@ -252,7 +252,9 @@ function addedByIvrOnlyV12162(rows, ivrNameKeys) {
     cur.branches = Array.from(br).join(', ');
   }
   let out = Array.from(merged.values());
-  if (ivrNameKeys instanceof Set && ivrNameKeys.size) out = out.filter((r) => ivrNameKeys.has(nameKeyV12162(r.name)));
+  // v12.1.63 (TKT-1076): fail closed — no known IVR / New Leads names means an empty rank, never everyone.
+  if (!(ivrNameKeys instanceof Set) || !ivrNameKeys.size) return [];
+  out = out.filter((r) => ivrNameKeys.has(nameKeyV12162(r.name)));
   return out;
 }
 

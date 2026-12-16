@@ -27,22 +27,7 @@ const SUBADMIN_EMAILS_32 = new Set([
   'meghnagupta@samyakinfotech.com', 'meghna@samyakinfotech.com', 'meghna.samyak@gmail.com'
 ]);
 
-const BRAND_OWNED_KEYWORDS_32 = new Set([
-  'dl - delhi - kalkaji', 'gj - ahmedabad - south bopal', 'mh - mumbai - mira road',
-  'mh - pune - lohegaon', 'mh - pune - wagholi',
-  /* v12.1.43: Indore Vijay Nagar & Ajmer Vaishali Nagar are Partner centres (removed) */ 'rj - dausa - agra road', 'rj - dausa - lalsot road',
-  'rj - jaipur - banipark', 'rj - jaipur - bapu nagar', 'rj - jaipur - bhankrota',
-  'rj - jaipur - brahmpuri', 'rj - jaipur - chitrakoot', 'rj - jaipur - corporate office',
-  'rj - jaipur - gopalpura', 'rj - jaipur - hathoj', 'rj - jaipur - jagatpura',
-  'rj - jaipur - jhotwara', 'rj - jaipur - kalwar road', 'rj - jaipur - khatipura',
-  'rj - jaipur - malviya nagar', 'rj - jaipur - mansarovar', 'rj - jaipur - muhana',
-  'rj - jaipur - muhana mandi', 'rj - jaipur - murlipura', 'rj - jaipur - niwaru road',
-  'rj - jaipur - pratap nagar', 'rj - jaipur - raja park', 'rj - jaipur - sanganer',
-  'rj - jaipur - sirsi road', 'rj - jaipur - sodala', 'rj - jaipur - vaishali nagar',
-  'rj - jaipur - vatika', 'rj - jaipur - vidhyadhar nagar', 'rj - jodhpur - ratanada',
-  'rj - kota - borkheda', 'rj - kota - gumanpura', 'rj - kota - station road',
-  'rj - kota - talwandi'
-]);
+const BRAND_OWNED_KEYWORDS_32 = require('./samyak_v12163_branch_master').LIVE_V12163.boPlusHoSetLow /* v12.1.63: PostgreSQL branches */;
 
 function cleanStr(v) { return String(v == null ? '' : v).trim(); }
 function cleanLow(v) { return cleanStr(v).toLowerCase(); }
@@ -73,9 +58,8 @@ function normalizeBranchKeyV12132(raw) {
 function isBrandOwnedBranchV12132(branchName) {
   const k = normalizeBranchKeyV12132(branchName);
   if (!k) return false;
-  if (BRAND_OWNED_KEYWORDS_32.has(k)) return true;
-  if (k.startsWith('rj - jaipur -') && !k.includes('chomu') && !k.includes('bagru')) return true;
-  return false;
+  // v12.1.63 (Law 1): PostgreSQL branches decide (Brand-Owned + FOCO Active, or a Brand-Owned centre on Hold / Closed).
+  return BRAND_OWNED_KEYWORDS_32.has(k) || require('./samyak_v12163_branch_master').LIVE_V12163.boHistoricOrHoSetLow.has(k);
 }
 
 /**
