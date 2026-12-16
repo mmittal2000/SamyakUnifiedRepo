@@ -119,6 +119,12 @@ const MONIKA = 'monikasain223@gmail.com';
   check('B13 Sheet planner: header found below a title row; IMPORTRANGE copies already live skipped (id + mobile/name); in-sheet dupes skipped', plan.rows.length === 1 && plan.skippedLive === 2 && plan.skippedDup === 1 && plan.tabs[0].headerRow === 2 && plan.rows[0].admission_date === '2024-01-09' && plan.rows[0].total_fee === 5000, JSON.stringify(plan).slice(0, 300));
   const allowed = E.legacyAllowedEmailsV12159();
   check('B14 legacy allow-list = CMD + Meghna + Monika only', allowed.has(CMD) && allowed.has(MEGHNA) && allowed.has(MONIKA) && !allowed.has('counselor@x.in') && allowed.size <= 6);
+  const combo = E.comboSqlV12159(E.DESK_QUERIES_V12159.student_support);
+  check('B16 Ananya one-round-trip combo: 4 sub-selects, no inner query tags, never franchise SQL', /^\/\*q:v12159-in-combo\*\//.test(combo) && (combo.match(/\/\*q:/g) || []).length === 1 && ['adms', 'legacy', 'leads', 'tickets'].every((k) => combo.includes(`AS ${k}`)) && !/franchise_b2b_leads_v854/.test(combo));
+  const comboPool = { query: async (sql) => (/q:v12159-in-combo/.test(sql) ? { rows: [{ adms: [], legacy: [{ student_name: 'Old Combo', enrolment_id: 'OLD-9', branch: 'RJ - Jaipur - Gopalpura' }], leads: [], tickets: [] }] } : { rows: [] }) };
+  const viaCombo = await E.lookupDeskIsolatedV12159(comboPool, 'student_support', '9876500099', sets);
+  const viaFallback = await E.lookupDeskIsolatedV12159({ query: async (sql) => (/q:v12159-in-combo/.test(sql) ? Promise.reject(new Error('42P01')) : { rows: /q:v12159-in-legacy/.test(sql) ? [{ student_name: 'Old Split', enrolment_id: 'OLD-8', branch: 'x' }] : [] }) }, 'student_support', '9876500099', sets);
+  check('B17 combo rows used when answered; combo error falls back to per-query path', viaCombo.caller_type === 'LEGACY_STUDENT' && viaCombo.student_name === 'Old Combo' && viaFallback.caller_type === 'LEGACY_STUDENT' && viaFallback.student_name === 'Old Split');
   const C146 = require(path.join(SERVER, 'samyak_v12146_sales_cockpit_engine.js'));
   check('B15 stage parser: comma list, trimmed, de-duplicated, capped', JSON.stringify(C146.parseStagesV12159('New, Interested,,New')) === '["New","Interested"]' && C146.parseStagesV12159(Array(30).fill(0).map((_, i) => 's' + i).join(',')).length === 20);
 

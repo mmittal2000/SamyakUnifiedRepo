@@ -720,6 +720,7 @@
 | Rule / Lock | Exact Source (`file`, symbol) | Trigger Condition | HTTP / UI Code | Bypass / Override Policy |
 |---|---|---|---|---|
 | **Bolna agent → ONE domain** | `samyak_v12159_release_engine.js` `deskForAgentV12159`, `DESK_QUERIES_V12159`, `lookupDeskIsolatedV12159`; used by v12149 `inboundLookup` and v12138 fallback | Every `GET` / `POST /api/v12138/bolna/webhook/inbound-lookup` | Only the calling desk's tables are queried; franchise SQL only for Priya | None |
+| **Bolna lookup budget** | `comboSqlV12159` (one statement for multi-query desks), v12149 `inboundLookup` 150 ms race | Ananya lookup | One pooled connection; budget miss → blank desk fields with `caller_type: UNKNOWN` (never franchise data) | None |
 | **Per-desk field whitelist** | `DESK_FIELDS_V12159`, `shapeForDeskV12159` | Response build | Keys outside the desk list are dropped; Ananya never receives franchise name / stage / notes even when the number is a franchise lead | None |
 | **Brand-Owned-only desks** | `buildDeskContextV12159` + `samyak_brand_owned_hubs_v12140` (33 active) | Riya (leads) / Meera (enrolled) | Partner / closed / unknown branch → `UNKNOWN` | None |
 | **Fail-closed unknown agent** | `inboundParamsV12159`, `UNKNOWN_CTX_V12159` | `agent_id` missing / unrecognised | 200 `{ "caller_type": "UNKNOWN" }`, zero data SQL | Configure the agent in Settings → Bolna desks |

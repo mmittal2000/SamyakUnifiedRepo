@@ -174,15 +174,31 @@ const DESK_QUERIES_V12159 = Object.freeze({
   student_support: ['adms', 'legacy', 'leads', 'tickets']
 });
 
+function safeJsonArrayV12159(v) { try { const a = JSON.parse(v); return Array.isArray(a) ? a : []; } catch (_) { return []; } }
+/** One-round-trip variant of a desk's allowed queries (inner tags stripped so only the combo tag identifies it). */
+function comboSqlV12159(keys) {
+  const sub = keys.map((k) => `(SELECT COALESCE(json_agg(x), '[]'::json) FROM (${SQL_V12159[k].replace(/\/\*q:[^*]*\*\/\s*/, '')}) x) AS ${k}`);
+  return `/*q:v12159-in-combo*/ SELECT ${sub.join(',\n ')}`;
+}
 async function lookupDeskIsolatedV12159(pool, desk, mobile10, sets) {
   const allowed = DESK_QUERIES_V12159[desk];
   if (!allowed) return Object.assign({}, UNKNOWN_CTX_V12159);
   if (!pool || !/^\d{10}$/.test(cleanStr(mobile10))) return buildDeskContextV12159(desk, {}, sets);
   const params = { fran: [mobile10], leads: [mobile10], adms: [mobile10, mobile10.slice(-4)], legacy: [mobile10], tickets: [mobile10] };
-  const many = (k) => pool.query(SQL_V12159[k], params[k]).then((x) => (x && x.rows) || []).catch(() => []);
-  const res = await Promise.all(allowed.map(many));
   const got = {};
-  allowed.forEach((k, i) => { got[k] = res[i]; });
+  // Multi-query desks (Ananya): one statement = one pooled connection + one round-trip (4 parallel queries cost ~190 ms
+  // of connection acquisition on a quiet instance vs < 2 ms of SQL). Falls back to the per-query path on any miss.
+  if (allowed.length > 1) {
+    const combo = await pool.query(comboSqlV12159(allowed), [mobile10, mobile10.slice(-4)]).then((x) => (x && x.rows && x.rows[0]) || null).catch(() => null);
+    if (combo && allowed.every((k) => Object.prototype.hasOwnProperty.call(combo, k))) {
+      allowed.forEach((k) => { const v = combo[k]; got[k] = Array.isArray(v) ? v : (typeof v === 'string' ? safeJsonArrayV12159(v) : []); });
+    }
+  }
+  if (!Object.keys(got).length) {
+    const many = (k) => pool.query(SQL_V12159[k], params[k]).then((x) => (x && x.rows) || []).catch(() => []);
+    const res = await Promise.all(allowed.map(many));
+    allowed.forEach((k, i) => { got[k] = res[i]; });
+  }
   return buildDeskContextV12159(desk, { fran: (got.fran || [])[0] || null, leads: got.leads || [], adms: got.adms || [], legacy: (got.legacy || [])[0] || null, tickets: got.tickets || [] }, sets);
 }
 
@@ -494,6 +510,7 @@ module.exports = {
   shapeForDeskV12159,
   buildDeskContextV12159,
   lookupDeskIsolatedV12159,
+  comboSqlV12159,
   branchCategoryV12159,
   legacyAllowedEmailsV12159,
   legacyAccessV12159,
