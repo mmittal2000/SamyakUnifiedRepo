@@ -607,7 +607,7 @@
 | **Gate 171** | `portal/tests/test_v12153_gate171_pro_saas_shell_and_ui_audit.js` | Shell + 4 rules (headless CMD / Counselor / Franchise) | Build fails on regression | None |
 | **Gate 172** | `portal/tests/test_v12153_gate172_tickets_kanha_snapshot_suite.js` | All rows above (static + headless CMD / Counselor) | Build fails on regression | None |
 
-## 31. v12.1.54 1-Click Pro Sidebar ↔ Classic Top-Bar Toggle + First-Load Speed Overhaul (Gate 173) — branch `release/v12.1.54`; preview tag `speed-toggle-preview` (no traffic) until CMD `COMMIT`; table `samyak_v12154_user_layout_pref` created on first save
+## 31. v12.1.54 1-Click Pro Sidebar ↔ Classic Top-Bar Toggle + First-Load Speed Overhaul (Gate 173) — live on `00717-ney` since 16-Dec-2026 ~08:38 IST (tag `v12154`; `00715-yah` = v12.1.53 tag `v12153` at 0% for instant rollback); commit `7b634ce`; table `samyak_v12154_user_layout_pref` created on first save
 
 | Rule / Lock | Exact Source (`file`, symbol) | Trigger Condition | HTTP / UI Code | Bypass / Override Policy |
 |---|---|---|---|---|
