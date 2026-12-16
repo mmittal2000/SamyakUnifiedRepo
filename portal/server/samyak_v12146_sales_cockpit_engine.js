@@ -45,7 +45,7 @@ const SMART_VIEWS_V12146 = [
   { id: 'UNASSIGNED', label: '🆕 Unassigned' },
   { id: 'ALL', label: '📋 All Leads' }
 ];
-const SORTS_V12146 = ['SMART', 'NEWEST', 'FOLLOWUP_DUE', 'LATEST_TALKED', 'AI_SCORE'];
+const SORTS_V12146 = ['SMART', 'NEWEST', 'FOLLOWUP_DUE', 'LATEST_TALKED', 'AI_SCORE', 'OLDEST', 'NAME_AZ', 'NAME_ZA', 'STAGE', 'OWNER', 'CITY']; // v12.1.58: + header-click sorts
 const DAILY_CALL_TARGET_V12146 = 30;
 const SPEED_BOTTLENECK_MINS_V12146 = 15;
 const OUTCOMES_V12146 = ['INTERESTED', 'VISIT_MEETING_FIXED', 'CALL_BACK_LATER', 'NOT_REACHABLE', 'NOT_INTERESTED'];
@@ -176,6 +176,8 @@ const KINDS_V12146 = {
     active: `stage NOT IN ('Never','NumberIssue','Misrouted','DealDone')`,
     fuDate: `samyak_v12146_fu_date(next_follow_up)`,
     created: `COALESCE(assigned_at, created_at)`,
+    createdSort: `created_at`, // v12.1.58: franchise lists order by the lead's own created_at (re-assignment never reshuffles)
+    nameCol: `investor_name`, ownerCol: `owner_name`, cityCol: `city`,
     zeroTouch: `COALESCE(call_count,0) = 0`,
     hot: `(stage = 'HighInterest' OR COALESCE(proposal_sent_count,0) > 0 OR COALESCE(sub_stage,'') ~* '(proposal|negotiat|zoom|loi|visit|meeting)' OR UPPER(COALESCE(last_talked_temp,'')) IN ('HOT','WARM'))`,
     unassigned: `(COALESCE(TRIM(owner_email),'') = '' OR LOWER(TRIM(COALESCE(owner_name,''))) IN ('','unassigned'))`,
@@ -186,7 +188,7 @@ const KINDS_V12146 = {
     connected: `(last_talked_at IS NOT NULL OR COALESCE(call_count,0) > 0)`,
     visited: `(COALESCE(zoom_scheduled_at::text,'') <> '' OR COALESCE(sub_stage,'') ~* '(zoom|visit|meeting|loi)' OR COALESCE(proposal_sent_count,0) > 0)`,
     converted: `(stage = 'DealDone' OR COALESCE(converted_deal_id,'') <> '')`,
-    search: (pDig, pTxt) => `(mobile_10 LIKE ${pDig} OR COALESCE(alt_mobile,'') LIKE ${pDig} OR COALESCE(investor_name,'') ILIKE ${pTxt} OR COALESCE(lead_id,'') ILIKE ${pTxt} OR COALESCE(city,'') ILIKE ${pTxt} OR COALESCE(email,'') ILIKE ${pTxt})`,
+    search: (pDig, pTxt) => `(mobile_10 LIKE ${pDig} OR COALESCE(alt_mobile,'') LIKE ${pDig} OR COALESCE(investor_name,'') ILIKE ${pTxt} OR COALESCE(lead_id,'') ILIKE ${pTxt} OR COALESCE(city,'') ILIKE ${pTxt} OR COALESCE(email,'') ILIKE ${pTxt} OR COALESCE(state,'') ILIKE ${pTxt} OR COALESCE(meritto_lead_id,'') ILIKE ${pTxt})`, // v12.1.58: + state + Meritto MID
     cols: `lead_id, investor_name, mobile_10, city, state, stage, sub_stage, source, owner_name, owner_email, next_follow_up, call_count, ai_score,
            created_at, assigned_at, updated_at, lead_date, proposal_sent_count, zoom_scheduled_at, budget_slab, occupation, how_soon, franchise_model,
            notes_summary, last_talked_by, last_talked_by_email, last_talked_at, last_talked_channel, last_talked_summary, last_talked_temp, first_response_at`
@@ -238,7 +240,13 @@ function viewSqlV12146(K, view, tierSql) {
 function orderSqlV12146(K, sort, mineSql, tierSql) {
   const recency = `COALESCE(last_talked_at, updated_at, created_at) DESC NULLS LAST, lead_id DESC`;
   switch (sort) {
-    case 'NEWEST': return `${K.created} DESC NULLS LAST, lead_id DESC`;
+    case 'NEWEST': return `${K.createdSort || K.created} DESC NULLS LAST, lead_id DESC`;
+    case 'OLDEST': return `${K.createdSort || K.created} ASC NULLS LAST, lead_id ASC`;
+    case 'NAME_AZ': return K.nameCol ? `LOWER(COALESCE(${K.nameCol},'')) ASC, lead_id DESC` : recency;
+    case 'NAME_ZA': return K.nameCol ? `LOWER(COALESCE(${K.nameCol},'')) DESC, lead_id DESC` : recency;
+    case 'STAGE': return `COALESCE(stage,'') ASC, ${K.createdSort || K.created} DESC NULLS LAST, lead_id DESC`;
+    case 'OWNER': return K.ownerCol ? `LOWER(COALESCE(${K.ownerCol},'')) ASC, ${K.createdSort || K.created} DESC NULLS LAST, lead_id DESC` : recency;
+    case 'CITY': return K.cityCol ? `LOWER(COALESCE(${K.cityCol},'')) ASC, ${K.createdSort || K.created} DESC NULLS LAST, lead_id DESC` : recency;
     case 'FOLLOWUP_DUE': return `${K.fuDate} ASC NULLS LAST, ${recency}`;
     case 'LATEST_TALKED': return `last_talked_at DESC NULLS LAST, ${recency}`;
     case 'AI_SCORE': return `COALESCE(ai_score,0) DESC, ${recency}`;
@@ -460,7 +468,8 @@ async function listLeadsV12146(pool, kindKey, S, opts) {
   const tier = tierSqlV12146(K, pToday);
   const mine = mineSqlV12146(K, S.pAl);
   if (opts.onlyMe) conds.push(mine);
-  const view = S.mobileOverride ? 'ALL' : opts.view;
+  // v12.1.58 (Gate 177): ANY franchise search scans 100% of the table (never capped to the active smart view / loaded page).
+  const view = (S.mobileOverride || (kindKey === 'franchise' && S.qRaw)) ? 'ALL' : opts.view;
   conds.push(viewSqlV12146(K, view, tier));
   if (opts.sourceBucket) conds.push(`${sourceBucketSqlV12146(K)} = ${add(opts.sourceBucket)}`);
   if (S.qRaw) {
@@ -777,7 +786,8 @@ function mountV12146SalesCockpitRoutes(app, deps = {}) {
     const S = await buildScopeV12146(cleanLow(req.params.kind), req, deps, p);
     if (S.deny) return deny(res, S.deny);
     const view = SMART_VIEWS_V12146.some((v) => v.id === cleanStr(req.query.view).toUpperCase()) ? cleanStr(req.query.view).toUpperCase() : 'MY_FOCUS';
-    const sort = SORTS_V12146.includes(cleanStr(req.query.sort).toUpperCase()) ? cleanStr(req.query.sort).toUpperCase() : 'SMART';
+    // v12.1.58: Franchise default = latest leads on top (created_at DESC); Retail keeps 🎯 Smart.
+    const sort = SORTS_V12146.includes(cleanStr(req.query.sort).toUpperCase()) ? cleanStr(req.query.sort).toUpperCase() : (cleanLow(req.params.kind) === 'franchise' ? 'NEWEST' : 'SMART');
     const onlyMe = ['1', 'true', 'yes'].includes(cleanLow(req.query.onlyMe));
     const pageSize = parsePageSizeV12146(req.query.pageSize);
     const page = Math.max(1, parseInt(req.query.page || '1', 10) || 1);

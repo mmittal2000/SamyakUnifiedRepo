@@ -1472,6 +1472,11 @@ function mountV930FranchiseCompleteRoutes(app, { getPool, samyakV700, samyakV780
     const feeAccounts = Array.from(STATE_V930.feeAccountsById.values());
     const royaltyRows = Array.from(STATE_V930.royaltyById.values());
     const inventoryCatalog = Array.from(STATE_V930.inventoryCatalogBySku.values());
+    // v12.1.58 (Franchise R95): Shows & Inaugurations come from PG on every suite load (edits from any instance).
+    if (pool && isHqFranchiseOrCmd(viewer)) {
+      const shR = await pool.query(`SELECT record_id, payload_json FROM franchise_shows_inaugurations_v930`).catch(() => null);
+      if (shR && shR.rows) for (const x of shR.rows) if (x.record_id && x.payload_json) STATE_V930.showsById.set(x.record_id, Object.assign({}, x.payload_json, { recordId: x.record_id }));
+    }
     const showsList = Array.from(STATE_V930.showsById.values());
     const zeroAdmBranches = detectZeroAdmissionBranchesV930(samyakV780, v760Engine);
 
@@ -1965,9 +1970,14 @@ function mountV930FranchiseCompleteRoutes(app, { getPool, samyakV700, samyakV780
     await ensureV930FranchiseTables(pool, samyakV854);
     const viewer = getViewer(req);
     if (!isHqFranchiseOrCmd(viewer)) return res.status(403).json({ ok: false, error: 'Restricted to HQ Franchise Team.' });
-
+    // v12.1.58 (Franchise R95): read PG on every call so an edit saved on any Cloud Run instance shows everywhere.
+    if (pool) {
+      const shR = await pool.query(`SELECT record_id, payload_json FROM franchise_shows_inaugurations_v930`).catch(() => null);
+      if (shR && shR.rows) for (const x of shR.rows) if (x.record_id && x.payload_json) STATE_V930.showsById.set(x.record_id, Object.assign({}, x.payload_json, { recordId: x.record_id }));
+    }
     return res.json({
       ok: true,
+      editable: true,
       autoCloseRule: 'Once follow-up is marked completed, followUpStatus automatically becomes Closed.',
       records: Array.from(STATE_V930.showsById.values())
     });
@@ -1981,44 +1991,58 @@ function mountV930FranchiseCompleteRoutes(app, { getPool, samyakV700, samyakV780
 
     const body = req.body || {};
     const dry = isSanityDryRunV930(req, body);
-    const recId = cleanStr(body.recordId) || `SHW-${String(STATE_V930.showsById.size + 401)}`;
-    const prev = STATE_V930.showsById.get(recId) || {};
+    // v12.1.58 (Franchise R95): collision-safe new ids (the per-instance size counter could overwrite another
+    // instance's record) and a fresh PG read of the record being edited.
+    const recId = cleanStr(body.recordId) || `SHW-${Date.now().toString(36).toUpperCase()}${Math.random().toString(36).slice(2, 5).toUpperCase()}`;
+    let prev = STATE_V930.showsById.get(recId) || {};
+    if (pool && cleanStr(body.recordId)) {
+      const one = await pool.query(`SELECT payload_json FROM franchise_shows_inaugurations_v930 WHERE record_id = $1`, [recId]).catch(() => null);
+      if (one && one.rows && one.rows[0] && one.rows[0].payload_json) prev = Object.assign({}, one.rows[0].payload_json);
+    }
+    const pick = (k, dflt) => (body[k] !== undefined && body[k] !== null ? cleanStr(body[k]) : (prev[k] !== undefined ? prev[k] : dflt));
+    const isReopen = body.followUpCompleted === false || cleanLow(body.followUpCompleted) === 'false';
 
+    const keepClosedV12158 = !isReopen && body.followUpCompleted === undefined && body.followUpStatus === undefined && prev.followUpCompleted === true;
     const isCompleted = Boolean(
+      keepClosedV12158 ||
       body.followUpCompleted === true ||
       cleanLow(body.followUpCompleted) === 'true' ||
       cleanLow(body.followUpStatus) === 'completed' ||
       cleanLow(body.followUpStatus) === 'closed'
     );
     // MANDATORY ROW 18 RULE: Once follow-up is completed, status automatically becomes `Closed`!
-    const finalStatus = isCompleted ? 'Closed' : (cleanStr(body.followUpStatus || prev.followUpStatus) || 'Open Follow-Up');
+    const finalStatus = isCompleted ? 'Closed' : (isReopen ? (cleanStr(body.followUpStatus) && cleanLow(body.followUpStatus) !== 'closed' ? cleanStr(body.followUpStatus) : 'Open Follow-Up') : (cleanStr(body.followUpStatus || prev.followUpStatus) || 'Open Follow-Up'));
 
     const record = Object.assign({}, prev, {
       recordId: recId,
-      eventType: cleanStr(body.eventType || prev.eventType || 'Franchise Show / Inauguration'),
-      eventName: cleanStr(body.eventName || prev.eventName || 'Franchise Event'),
-      eventDate: cleanStr(body.eventDate || prev.eventDate || todayIstYmdV930()),
-      dayName: cleanStr(body.dayName || prev.dayName || ''),
-      categoryOrTier: cleanStr(body.categoryOrTier || prev.categoryOrTier || 'Standard'),
-      organizerVia: cleanStr(body.organizerVia || prev.organizerVia || 'Samyak HQ'),
-      salesTeamAssigned: cleanStr(body.salesTeamAssigned || prev.salesTeamAssigned || viewer.displayName || 'Dev Rathore'),
-      confirmedStatus: cleanStr(body.confirmedStatus || prev.confirmedStatus || 'Confirmed'),
-      partnerInteractions: cleanStr(body.partnerInteractions !== undefined ? body.partnerInteractions : (prev.partnerInteractions || '')),
+      eventType: pick('eventType', 'Franchise Show / Inauguration') || 'Franchise Show / Inauguration',
+      eventName: pick('eventName', 'Franchise Event') || 'Franchise Event',
+      eventDate: pick('eventDate', todayIstYmdV930()) || todayIstYmdV930(),
+      dayName: pick('dayName', ''),
+      categoryOrTier: pick('categoryOrTier', 'Standard'),
+      organizerVia: pick('organizerVia', 'Samyak HQ'),
+      salesTeamAssigned: pick('salesTeamAssigned', viewer.displayName || 'Dev Rathore'),
+      confirmedStatus: pick('confirmedStatus', 'Confirmed'),
+      partnerInteractions: pick('partnerInteractions', ''),
       followUpCompleted: isCompleted,
       followUpStatus: finalStatus,
-      nextFollowUpDate: isCompleted ? '' : cleanStr(body.nextFollowUpDate || prev.nextFollowUpDate || ''),
-      closedAtIst: isCompleted ? (prev.closedAtIst || nowIstStrV930()) : ''
+      nextFollowUpDate: isCompleted ? '' : pick('nextFollowUpDate', ''),
+      closedAtIst: isCompleted ? (prev.closedAtIst || nowIstStrV930()) : '',
+      lastEditedBy: viewer.email || '',
+      lastEditedAtIst: nowIstStrV930()
     });
 
     if (!dry) {
       STATE_V930.showsById.set(recId, record);
       if (pool) {
-        await pool.query(
+        const saved = await pool.query(
           `INSERT INTO franchise_shows_inaugurations_v930 (record_id, payload_json, updated_by, updated_at)
            VALUES ($1, $2::jsonb, $3, NOW())
            ON CONFLICT (record_id) DO UPDATE SET payload_json = EXCLUDED.payload_json, updated_by = EXCLUDED.updated_by, updated_at = NOW()`,
           [recId, JSON.stringify(record), viewer.email]
-        ).catch(() => {});
+        ).then(() => true).catch((e) => { console.warn('[v12158] shows save code:', (e && e.code) || 'n/a'); return false; });
+        // v12.1.58: never claim "saved" when PostgreSQL refused the write (3-state UI shows the written error).
+        if (!saved) return res.status(500).json({ ok: false, error: 'Could not save the show / inauguration — please retry.' });
       }
     }
     return res.json({ ok: true, dryRun: dry, autoClosed: isCompleted, record });

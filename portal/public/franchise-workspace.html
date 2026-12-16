@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Franchise Lead Workspace · Samyak One Portal</title>
+<link rel="icon" href="/favicon.svg">
+<style>
+  :root{--ink:#0f172a;--mute:#64748b;--line:#e2e8f0;--bg:#f8fafc;--pri:#0f172a;--ok:#16a34a;--bad:#dc2626}
+  *{box-sizing:border-box}
+  body{margin:0;font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:var(--ink);background:var(--bg)}
+  header{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid var(--line);padding:10px 18px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+  header h1{font-size:16px;margin:0;font-weight:900}
+  header input{flex:1 1 320px;max-width:520px;padding:8px 11px;border:1px solid #cbd5e1;border-radius:10px;font-size:13.5px}
+  main{max-width:1180px;margin:0 auto;padding:16px 18px 40px;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px}
+  @media (max-width:900px){main{grid-template-columns:1fr}}
+  .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+  .card h2{font-size:15px;margin:0 0 10px;font-weight:900}
+  .kv{display:grid;grid-template-columns:150px 1fr;gap:6px 10px;font-size:13px}
+  .kv b{color:var(--mute);font-weight:700}
+  .tag{display:inline-block;padding:1px 8px;border-radius:999px;background:#eef2ff;color:#3730a3;font-size:12px;font-weight:800}
+  .btn{padding:7px 12px;border-radius:9px;border:1px solid #cbd5e1;background:#fff;font-weight:800;font-size:12.5px;cursor:pointer}
+  .btn.pri{background:var(--pri);color:#fff;border-color:var(--pri)}
+  .btn.ok{background:var(--ok);border-color:var(--ok);color:#fff}
+  .btn.err{border-color:var(--bad);color:var(--bad)}
+  .btn:disabled{opacity:.7;cursor:progress}
+  .pills{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+  .pills button.on{background:#0f172a;color:#fff;border-color:#0f172a}
+  textarea,input[type=datetime-local]{width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:10px;font:inherit}
+  .tl{list-style:none;margin:0;padding:0;max-height:70vh;overflow:auto}
+  .tl li{border-left:3px solid #cbd5e1;padding:6px 10px;margin:0 0 8px}
+  .tl .when{font-size:11.5px;color:var(--mute)}
+  .err{color:var(--bad);font-weight:700}
+  .muted{color:var(--mute)}
+  .results{grid-column:1/-1}
+  .rrow{display:grid;grid-template-columns:110px 1.4fr 1fr 1fr 110px;gap:8px;padding:7px 4px;border-bottom:1px solid #f1f5f9;font-size:13px;cursor:pointer;text-decoration:none;color:inherit}
+  .rrow:hover{background:#f1f5f9}
+  #banner{position:fixed;top:62px;left:50%;transform:translateX(-50%);z-index:9;padding:9px 14px;border-radius:10px;font-weight:800;display:none}
+</style>
+</head>
+<body>
+<header>
+  <h1>🏢 Franchise Lead Workspace</h1>
+  <input id="q" type="search" placeholder="Search ALL franchise leads — name / mobile / email / city / FB2B code / Meritto ID" autocomplete="off">
+  <a class="btn" href="/#/franchise" style="text-decoration:none;">← Back to portal</a>
+</header>
+<div id="banner" role="status" aria-live="polite"></div>
+<main id="main"><div class="card results muted">Loading…</div></main>
+<script>
+(function () {
+  'use strict';
+  // v12.1.58 (Gate 177): ↗ New Tab full-page workspace — the SAME canonical PostgreSQL row the list and the inline
+  // 360° show (GET /api/v12158/franchise-leads/:key/record), zero modals, per-lead draft autosave.
+  var OUTCOMES = [['INTERESTED', '👍 Interested', 'Interested', 'Interested'], ['VISIT_MEETING_FIXED', '📅 Visit / Meeting Fixed', 'HighInterest', 'Visit/Meeting Fixed'], ['CALL_BACK_LATER', '⏰ Call Back Later', 'Later', 'Call Back Later'], ['NOT_REACHABLE', '📵 Not Reachable', 'NotPicked', 'Not Reachable'], ['NOT_INTERESTED', '🚫 Not Interested', 'Never', 'Not Interested']];
+  var main = document.getElementById('main');
+  var qEl = document.getElementById('q');
+  var me = 'me';
+  function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
+  function api(method, url, body) {
+    return fetch(url, { method: method, credentials: 'include', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined })
+      .then(function (r) { return r.json().catch(function () { return { ok: false, error: 'HTTP ' + r.status }; }).then(function (d) { d.httpStatus = r.status; return d; }); })
+      .catch(function () { return { ok: false, error: 'Network error' }; });
+  }
+  function banner(msg, ok) { var b = document.getElementById('banner'); b.textContent = msg; b.style.display = 'block'; b.style.background = ok ? '#dcfce7' : '#fee2e2'; b.style.color = ok ? '#166534' : '#991b1b'; clearTimeout(banner.t); banner.t = setTimeout(function () { b.style.display = 'none'; }, ok ? 3000 : 7000); }
+  var dk = function (k) { return 'smyk12158_draft:' + me + ':' + k; };
+  function draftGet(k) { try { var o = JSON.parse(localStorage.getItem(dk(k)) || 'null'); return o && Date.now() - o.at < 14 * 864e5 ? o.v : ''; } catch (e) { return ''; } }
+  function draftSet(k, v) { try { if (v) localStorage.setItem(dk(k), JSON.stringify({ v: v, at: Date.now() })); else localStorage.removeItem(dk(k)); } catch (e) { /* quota */ } }
+  function fmt(iso) { if (!iso) return ''; var d = new Date(iso); return isNaN(d) ? String(iso) : d.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }); }
+
+  function renderRecord(d) {
+    var r = d.record;
+    document.title = (r.investorName || 'Franchise lead') + ' · ' + r.leadId + ' · Samyak';
+    var key = 'franchise:' + r.leadId;
+    main.innerHTML = '<section class="card"><h2>' + esc(r.investorName) + ' <span class="tag">' + esc(r.leadId) + '</span></h2>' +
+      '<div class="kv">' +
+      '<b>Mobile</b><span>' + esc(r.mobileMasked || '—') + '</span>' +
+      '<b>Email</b><span>' + esc(r.email || '—') + '</span>' +
+      '<b>City / State</b><span>' + esc([r.city, r.state].filter(Boolean).join(', ') || '—') + (r.locality ? ' · ' + esc(r.locality) : '') + '</span>' +
+      '<b>Stage</b><span><span class="tag">' + esc(r.stage || '—') + '</span> ' + esc(r.subStage || '') + '</span>' +
+      '<b>Owner</b><span>' + esc(r.ownerName) + '</span>' +
+      '<b>Source</b><span>' + esc([r.source, r.medium, r.campaign].filter(Boolean).join(' · ') || '—') + '</span>' +
+      '<b>Next follow-up</b><span>' + esc(r.nextFollowUp || '—') + '</span>' +
+      '<b>Calls logged</b><span>' + esc(r.callCount) + (r.lastCalled ? ' · last ' + esc(r.lastCalled) : '') + '</span>' +
+      '<b>Who talked last</b><span>' + esc(r.lastTalkedBy || '—') + (r.lastTalkedAt ? ' · ' + esc(fmt(r.lastTalkedAt)) : '') + '</span>' +
+      '<b>Budget / Space</b><span>' + esc([r.budgetSlab, r.spaceReady, r.franchiseModel].filter(Boolean).join(' · ') || '—') + '</span>' +
+      '<b>Meritto ID</b><span class="muted" style="font-size:12px;">' + esc(r.merittoLeadId || '— (portal-native lead)') + '</span>' +
+      '<b>Added</b><span>' + esc(fmt(r.createdAt)) + '</span>' +
+      '</div>' + (r.notesSummary ? '<p class="muted" style="font-size:12.5px;white-space:pre-wrap;margin:10px 0 0;">' + esc(r.notesSummary) + '</p>' : '') +
+      '<h2 style="margin-top:16px;">📝 Log outcome</h2><div class="pills" id="pills">' + OUTCOMES.map(function (o) { return '<button type="button" class="btn" data-o="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>' +
+      '<textarea id="note" rows="3" placeholder="What happened on the call? (Hinglish ok) — saved as a draft on this device until you submit"></textarea>' +
+      '<div style="display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap;"><label class="muted" style="font-size:12.5px;">Next follow-up</label><input id="next" type="datetime-local" style="max-width:240px;"><button type="button" class="btn pri" id="save">💾 Save outcome</button><span id="err" class="err"></span></div>' +
+      '</section>' +
+      '<section class="card"><h2>🕒 Timeline (' + d.timeline.length + ')</h2>' + (d.timeline.length ? '<ul class="tl">' + d.timeline.map(function (e) { return '<li><div class="when">' + esc(fmt(e.ts)) + ' · ' + esc(e.type || '') + (e.actor ? ' · ' + esc(e.actor) : '') + (e.stage ? ' · ' + esc(e.stage) : '') + '</div><div style="white-space:pre-wrap;">' + esc(e.note || '') + '</div></li>'; }).join('') + '</ul>' : '<p class="muted">No calls, notes or follow-ups logged yet.</p>') + '</section>';
+    var note = document.getElementById('note'), next = document.getElementById('next'), sel = '';
+    note.value = draftGet(key + ':note'); next.value = draftGet(key + ':next');
+    note.addEventListener('input', function () { draftSet(key + ':note', note.value); });
+    next.addEventListener('input', function () { draftSet(key + ':next', next.value); });
+    main.querySelectorAll('[data-o]').forEach(function (b) { b.addEventListener('click', function () { sel = b.getAttribute('data-o'); main.querySelectorAll('[data-o]').forEach(function (x) { x.classList.toggle('on', x === b); }); }); });
+    var save = document.getElementById('save'), err = document.getElementById('err');
+    save.addEventListener('click', function () {
+      err.textContent = '';
+      var o = OUTCOMES.filter(function (x) { return x[0] === sel; })[0];
+      if (!o) { err.textContent = 'Pick an outcome first.'; return; }
+      var body = { leadId: r.leadId, stage: o[2], subStage: o[3], note: note.value.trim() || o[3], eventType: 'QUICK_OUTCOME_V12158_WORKSPACE', logCall: true };
+      if (next.value) body.nextFollowUp = next.value.replace('T', ' ').slice(0, 16);
+      if (sel === 'VISIT_MEETING_FIXED' && next.value) body.zoomScheduledAt = body.nextFollowUp;
+      var label = save.innerHTML; save.disabled = true; save.className = 'btn pri'; save.textContent = '⏳ Saving…';
+      api('POST', '/api/v854/franchise-leads/disposition', body).then(function (res) {
+        if (res && res.ok) {
+          save.className = 'btn ok'; save.textContent = '✓ Saved'; banner('✓ Outcome saved for ' + r.investorName, true);
+          draftSet(key + ':note', ''); draftSet(key + ':next', '');
+          setTimeout(function () { load(r.leadId); }, 900);
+        } else {
+          save.disabled = false; save.className = 'btn err'; save.innerHTML = label;
+          err.textContent = '✕ ' + ((res && res.error) || 'Could not save — please retry.'); banner('✕ ' + ((res && res.error) || 'Could not save'), false);
+        }
+      });
+    });
+  }
+
+  function load(key) {
+    main.innerHTML = '<div class="card results muted">Loading ' + esc(key) + '…</div>';
+    api('GET', '/api/v12158/franchise-leads/' + encodeURIComponent(key) + '/record').then(function (d) {
+      if (d.httpStatus === 401) { main.innerHTML = '<div class="card results">Please <a href="/">sign in to the portal</a> first, then reopen this tab.</div>'; return; }
+      if (!d.ok) { main.innerHTML = '<div class="card results err">' + esc(d.error || 'Could not load this lead.') + '</div>'; return; }
+      if (d.canonicalKey && d.canonicalKey !== key) history.replaceState(null, '', '/franchise-workspace?lead=' + encodeURIComponent(d.canonicalKey));
+      if (d.viewerEmail) me = String(d.viewerEmail).toLowerCase();
+      renderRecord(d);
+    });
+  }
+
+  var st = null;
+  qEl.addEventListener('input', function () {
+    clearTimeout(st);
+    var q = qEl.value.trim();
+    if (q.length < 2) return;
+    st = setTimeout(function () {
+      api('GET', '/api/v12158/franchise-leads/search?q=' + encodeURIComponent(q) + '&limit=50').then(function (d) {
+        if (!d.ok) { main.innerHTML = '<div class="card results err">' + esc(d.error || 'Search failed.') + '</div>'; return; }
+        main.innerHTML = '<section class="card results"><h2>🔎 ' + d.total + ' match' + (d.total === 1 ? '' : 'es') + ' for “' + esc(d.q) + '” <span class="muted" style="font-size:12px;font-weight:700;">(' + esc(d.scope) + ')</span></h2>' +
+          (d.items.length ? d.items.map(function (x) { return '<a class="rrow" href="/franchise-workspace?lead=' + encodeURIComponent(x.leadId) + '"><span><code>' + esc(x.leadId) + '</code></span><span><b>' + esc(x.investorName) + '</b> · ' + esc(x.mobileMasked) + '</span><span>' + esc([x.city, x.state].filter(Boolean).join(', ')) + '</span><span>' + esc(x.stage) + ' · ' + esc(x.ownerName) + '</span><span class="muted">' + esc(fmt(x.createdAt).split(',')[0]) + '</span></a>'; }).join('') : '<p class="muted">No lead matches. Try the 10-digit mobile number.</p>') + '</section>';
+      });
+    }, 300);
+  });
+
+  api('GET', '/api/v12158/status').then(function () {
+    var lead = new URLSearchParams(location.search).get('lead');
+    if (lead) load(lead);
+    else main.innerHTML = '<div class="card results muted">Search any franchise lead above, or open one with ↗ from the Franchise Leads list.</div>';
+  });
+})();
+</script>
+</body>
+</html>

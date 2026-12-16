@@ -192,6 +192,9 @@
     m.anchor.parentElement.insertBefore(host, m.anchor);
     if (S.kind !== m.kind) {
       S.kind = m.kind; S.page = 1; S.expanded = ''; S.data = null; S.view = 'MY_FOCUS'; S.sourceBucket = ''; S.q = ''; S.funnel = null; S.momentum = null;
+      S.pendingPanel = ''; S.precall = {}; // v12.1.58: never carry a selected lead / panel across lists
+      // v12.1.58 (Gate 177): Franchise opens newest-first (created_at DESC) unless this user picked another sort.
+      S.sort = m.kind === 'franchise' ? (frPrefs().sort || 'NEWEST') : 'SMART';
       // Same default as the classic queue: HO starts on Brand-Owned for Student Leads; everyone else on their own scope.
       S.branch = (m.kind === 'retail' && S.meta && S.meta.retail && S.meta.retail.canPickBrandScope) ? 'BRAND_OWNED_27' : 'ALL';
     }
@@ -291,7 +294,7 @@
     const d = S.data || {};
     const open = topBarOpen() || S.focus;
     const sizes = [50, 100, 200].map((n) => `<option value="${n}" ${S.pageSize === n ? 'selected' : ''}>${n} / page</option>`).join('');
-    const sortSel = S.kind === 'students' ? '' : `<select class="s46-sel" data-sort="1" title="Secondary sort (default 🎯 Smart)">${[['SMART', '🎯 Smart — My Leads First'], ['NEWEST', 'Newest'], ['FOLLOWUP_DUE', 'Follow-up due'], ['LATEST_TALKED', 'Recently talked'], ['AI_SCORE', 'AI score']].map(([k, l]) => `<option value="${k}" ${S.sort === k ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
+    const sortSel = S.kind === 'students' ? '' : `<select class="s46-sel" data-sort="1" title="Secondary sort (default 🎯 Smart)">${(S.kind === 'franchise' ? [['NEWEST', '🆕 Newest first'], ['SMART', '🎯 Smart — My Leads First'], ['OLDEST', 'Oldest first'], ['NAME_AZ', 'Name A–Z'], ['NAME_ZA', 'Name Z–A'], ['CITY', 'City'], ['STAGE', 'Stage'], ['OWNER', 'Owner'], ['FOLLOWUP_DUE', 'Follow-up due'], ['LATEST_TALKED', 'Recently talked'], ['AI_SCORE', 'AI score']] : [['SMART', '🎯 Smart — My Leads First'], ['NEWEST', 'Newest'], ['FOLLOWUP_DUE', 'Follow-up due'], ['LATEST_TALKED', 'Recently talked'], ['AI_SCORE', 'AI score']]).map(([k, l]) => `<option value="${k}" ${S.sort === k ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
     const canBrand = (S.kind === 'retail' && S.meta && S.meta.retail && S.meta.retail.canPickBrandScope) || (S.kind === 'students' && d.ok && S.meta && S.meta.retail && S.meta.retail.canPickBrandScope);
     const brandSel = canBrand ? `<select class="s46-sel" data-branch="1" title="Brand-Owned vs All Branches">${[['ALL', '🌐 All Branches'], ['BRAND_OWNED_27', '🏛 Brand-Owned'], ['PARTNER_148', '🤝 Partner Branches']].map(([k, l]) => `<option value="${k}" ${S.branch === k ? 'selected' : ''}>${l}</option>`).join('')}</select>` : '';
     const showing = d.showingLabel ? `<span style="font-size:12px;font-weight:800;color:#334155;">${esc(d.showingLabel)}</span>` : '';
@@ -308,7 +311,7 @@
         <button type="button" class="s46-btn" data-focus="1" title="Shift+F">${S.focus ? '✕ Exit Focus' : '🎯 Focus View'}</button>
       </div>`;
     const line2 = open ? `<div class="s46-row" style="margin-top:6px;">
-        <input class="s46-in" data-q="1" type="search" placeholder="${S.kind === 'students' ? 'Search name / enrolment / mobile' : 'Search name / mobile / city'}" value="${esc(S.q)}" />
+        <input class="s46-in" data-q="1" type="search" placeholder="${S.kind === 'students' ? 'Search name / enrolment / mobile' : S.kind === 'franchise' ? 'Search ALL leads — name / mobile / email / city / FB2B code / Meritto ID' : 'Search name / mobile / city'}" value="${esc(S.q)}" />
         ${sortSel}${brandSel}
         <select class="s46-sel" data-pagesize="1">${sizes}</select>
         ${S.kind === 'students' ? `<button type="button" class="s46-btn" data-legacyimports="1" title="Older certificate records imported from PDFs are listed separately">${S.legacyImports ? '✕ Back to Students' : `🗄 Older certificate records${bk ? ' (' + nfmt(bk.olderCertificateRecords) + ')' : ''}`}</button>` : ''}
@@ -317,9 +320,120 @@
       </div>` : '';
     return `<div class="s46-bar">${line1}${line2}</div>`;
   }
+  // --------------------------------------------------------------------------------------------------------
+  // v12.1.58 (Gate 177): Franchise table controls — header-click sort, ⚙ Columns, drag-resize, density.
+  // Saved per user in localStorage (key carries the signed-in email). Zero popups: the column picker is an
+  // inline strip under the bar.
+  // --------------------------------------------------------------------------------------------------------
+  const FR_COLS = [
+    { k: 'temp', label: 'Temp', w: 64 },
+    { k: 'name', label: 'Name', w: 150, sort: ['NAME_AZ', 'NAME_ZA'] },
+    { k: 'code', label: 'Lead ID', w: 104, hidden: true },
+    { k: 'city', label: 'City', w: 110, sort: ['CITY'] },
+    { k: 'stage', label: 'Stage', w: 120, sort: ['STAGE'] },
+    { k: 'owner', label: 'Owner', w: 96, sort: ['OWNER'] },
+    { k: 'talked', label: 'Who talked last', w: 130, sort: ['LATEST_TALKED'] },
+    { k: 'next', label: 'Next follow-up', w: 104, sort: ['FOLLOWUP_DUE'] },
+    { k: 'added', label: 'Added', w: 84, sort: ['NEWEST', 'OLDEST'] },
+    { k: 'source', label: 'Source', w: 120, hidden: true },
+    { k: 'actions', label: 'Actions', w: 136, fixed: true }
+  ];
+  function frKey() { const v = (window.STATE && window.STATE.bootstrap && window.STATE.bootstrap.viewer) || {}; return `smyk12158_fr_table_v1:${String(v.email || 'me').toLowerCase()}`; }
+  function frPrefs() { try { return JSON.parse(lsGet(frKey()) || '{}') || {}; } catch (_e) { return {}; } }
+  function frSave(patch) { lsSet(frKey(), JSON.stringify(Object.assign(frPrefs(), patch))); }
+  function frVisible() {
+    const p = frPrefs(); const hid = Array.isArray(p.hidden) ? p.hidden : null; const shown = Array.isArray(p.shown) ? p.shown : [];
+    return FR_COLS.filter((c) => c.fixed || (hid ? !hid.includes(c.k) : !c.hidden) || shown.includes(c.k));
+  }
+  function frStyle() {
+    const p = frPrefs(); const w = p.widths || {};
+    // min = saved / default width, then a share of the spare space so the Actions column always ends flush right.
+    const tpl = frVisible().map((c) => c.k === 'actions' ? `${c.w}px` : `minmax(${Math.max(56, Number(w[c.k]) || c.w)}px, ${c.k === 'name' ? 1.6 : 1}fr)`).join(' ');
+    const dens = p.density === 'compact' ? 'padding:3px 8px;font-size:12px;' : p.density === 'classic' ? 'padding:8px 10px;font-size:13px;white-space:normal;' : '';
+    let el = document.getElementById('smyk12158FrStyle');
+    if (!el) { el = document.createElement('style'); el.id = 'smyk12158FrStyle'; document.head.appendChild(el); }
+    el.textContent = `#smyk12146Cockpit[data-kind="franchise"] .s46-r{grid-template-columns:${tpl};${dens}width:max-content;min-width:100%}
+#smyk12146Cockpit[data-kind="franchise"] .s46-list{overflow-x:auto}
+#smyk12146Cockpit[data-kind="franchise"] .s46-hdr span{position:relative;user-select:none}
+#smyk12146Cockpit[data-kind="franchise"] .s46-hdr [data-hsort]{cursor:pointer}
+#smyk12146Cockpit[data-kind="franchise"] .s46-hdr [data-hsort]:hover{color:#1d4ed8}
+#smyk12146Cockpit .s58-rz{position:absolute;right:-5px;top:-4px;bottom:-4px;width:9px;cursor:col-resize;z-index:2}
+#smyk12146Cockpit .s58-rz:hover{background:rgba(37,99,235,.25)}
+#smyk12146Cockpit .s58-cols{display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:6px 10px;margin:4px 0;border:1px dashed #cbd5e1;border-radius:10px;font-size:12px;background:#f8fafc}
+#smyk12146Cockpit .s58-cols label{display:flex;gap:4px;align-items:center;cursor:pointer}
+@media (max-width:760px){#smyk12146Cockpit[data-kind="franchise"] .s46-r{grid-template-columns:60px 1fr 1fr 136px}#smyk12146Cockpit[data-kind="franchise"] .s46-r>[data-c]:not([data-c="temp"]):not([data-c="name"]):not([data-c="city"]):not([data-c="actions"]){display:none}}`;
+  }
+  function frHeaderHtml() {
+    frStyle();
+    return `<div class="s46-r s46-hdr">${frVisible().map((c) => {
+      const active = c.sort && c.sort.includes(S.sort);
+      const arrow = active ? (S.sort === c.sort[0] && c.sort.length > 1 ? (c.k === 'added' ? ' ↓' : ' ↑') : (c.sort.length > 1 ? (c.k === 'added' ? ' ↑' : ' ↓') : ' ↓')) : '';
+      return `<span data-c="${c.k}" ${c.sort ? `data-hsort="${c.k}" title="Sort by ${esc(c.label)}"` : ''} ${c.k === 'actions' ? 'style="text-align:right"' : ''}>${esc(c.label)}${arrow ? `<b style="color:#1d4ed8">${arrow}</b>` : ''}${c.fixed ? '' : `<i class="s58-rz" data-rz="${c.k}" title="Drag to resize"></i>`}</span>`;
+    }).join('')}</div>`;
+  }
+  function frDate(iso) { if (!iso) return ''; const d = new Date(iso); if (Number.isNaN(d.getTime())) return ''; return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: '2-digit', timeZone: 'Asia/Kolkata' }); }
+  function frRowHtml(x, who, where, open) {
+    const cell = {
+      temp: `<span class="s46-tag">${esc(x.temperature && x.temperature.pill)}</span>`,
+      name: `<span><strong>${esc(x.name)}</strong></span>`,
+      code: `<span><code style="font-size:11px">${esc(x.leadId)}</code></span>`,
+      city: `<span>${esc(where)}</span>`,
+      stage: `<span>${esc(x.stage)}${x.subStage ? ` · ${esc(x.subStage)}` : ''}</span>`,
+      owner: `<span>${x.isMine ? '⭐ ' : ''}${esc(who)}</span>`,
+      talked: `<span>${esc(x.lastTalkedBadge)}</span>`,
+      next: `<span>${x.nextFollowUp ? `📅 ${esc(x.nextFollowUp)}` : ''}</span>`,
+      added: `<span title="${esc(x.createdAt || '')}">${esc(frDate(x.createdAt))}</span>`,
+      source: `<span>${esc(x.source || '')}</span>`,
+      actions: `<span class="s46-qa"><button type="button" data-qa-call="${esc(x.leadId)}" title="Call / AI (logged)" aria-label="Call / AI">📞</button><button type="button" data-qa-wa="${esc(x.leadId)}" title="WhatsApp template" aria-label="WhatsApp">💬</button><button type="button" data-qa-outcome="${esc(x.leadId)}" title="Quick outcome + next follow-up" aria-label="Outcome">📅</button><a href="/franchise-workspace?lead=${encodeURIComponent(x.leadId)}" target="_blank" rel="noopener" data-qa-newtab="1" title="Open full workspace in a new tab" aria-label="Open in new tab" style="text-decoration:none;display:inline-flex;align-items:center;justify-content:center;">↗</a><button type="button" data-qa-open="${esc(x.leadId)}" class="smyk156-chev" aria-expanded="${open ? 'true' : 'false'}" title="${open ? 'Collapse' : 'Expand 360°'}">${open ? '▴' : '▾'}</button></span>`
+    };
+    return `<div class="s46-r ${x.isMine ? 'mine' : ''} ${open ? 'open' : ''}" data-lead="${esc(x.leadId)}" title="Tier ${x.smartTier}${x.isMine ? ' · mine' : ''}">${frVisible().map((c) => (cell[c.k] || '<span></span>').replace(/^<(span|a)/, `<$1 data-c="${c.k}"`)).join('')}</div>${open ? `<div class="s46-x" data-x="${esc(x.leadId)}">${callingCardHtml(x)}</div>` : ''}`;
+  }
+  function frToolsHtml() {
+    const p = frPrefs(); const vis = frVisible().map((c) => c.k);
+    return `<div class="s58-cols" data-s58-cols="1" style="display:${S.frColsOpen ? 'flex' : 'none'}"><b>⚙ Columns:</b>${FR_COLS.filter((c) => !c.fixed).map((c) => `<label><input type="checkbox" data-colk="${c.k}" ${vis.includes(c.k) ? 'checked' : ''}> ${esc(c.label)}</label>`).join('')}
+      <span style="margin-left:8px;"><b>Density:</b> ${[['comfortable', 'Comfortable'], ['compact', 'Compact'], ['classic', 'Classic (wrap)']].map(([k, l]) => `<label><input type="radio" name="s58dens" data-dens="${k}" ${(p.density || 'comfortable') === k ? 'checked' : ''}> ${l}</label>`).join(' ')}</span>
+      <button type="button" class="s46-btn" data-s58-reset="1">↺ Reset table</button>
+      <span data-s58-msync="1" style="margin-left:auto;font-size:12px;"><b>Meritto sync:</b></span></div>`;
+  }
+  function bindFrTable(host) {
+    const bar = host.querySelector('.s46-bar');
+    if (bar && !host.querySelector('[data-s58-colbtn]')) {
+      const row2 = bar.querySelectorAll('.s46-row')[1] || bar.querySelector('.s46-row');
+      if (row2) {
+        const b = document.createElement('button'); b.type = 'button'; b.className = 's46-btn'; b.setAttribute('data-s58-colbtn', '1'); b.textContent = '⚙ Columns';
+        row2.appendChild(b);
+        bar.insertAdjacentHTML('beforeend', frToolsHtml());
+        b.addEventListener('click', () => { S.frColsOpen = !S.frColsOpen; const c = host.querySelector('[data-s58-cols]'); if (c) c.style.display = S.frColsOpen ? 'flex' : 'none'; });
+        const ms = host.querySelector('[data-s58-msync]'); if (ms) drawMerittoToggleV12158(ms);
+      }
+    }
+    host.querySelectorAll('[data-colk]').forEach((cb) => cb.addEventListener('change', () => {
+      const all = FR_COLS.filter((c) => !c.fixed).map((c) => c.k);
+      const on = Array.from(host.querySelectorAll('[data-colk]')).filter((i) => i.checked).map((i) => i.getAttribute('data-colk'));
+      frSave({ hidden: all.filter((k) => !on.includes(k)), shown: on }); render();
+    }));
+    host.querySelectorAll('[data-dens]').forEach((r) => r.addEventListener('change', () => { frSave({ density: r.getAttribute('data-dens') }); render(); }));
+    host.querySelectorAll('[data-s58-reset]').forEach((b) => b.addEventListener('click', () => { lsSet(frKey(), JSON.stringify({ sort: 'NEWEST' })); S.sort = 'NEWEST'; S.page = 1; load(); }));
+    host.querySelectorAll('[data-hsort]').forEach((h) => h.addEventListener('click', (ev) => {
+      if (ev.target.closest('[data-rz]')) return;
+      const c = FR_COLS.find((z) => z.k === h.getAttribute('data-hsort')); if (!c || !c.sort) return;
+      S.sort = c.sort.length > 1 && S.sort === c.sort[0] ? c.sort[1] : c.sort[0];
+      S.page = 1; S.expanded = ''; frSave({ sort: S.sort }); load();
+    }));
+    host.querySelectorAll('[data-rz]').forEach((g) => g.addEventListener('mousedown', (ev) => {
+      ev.preventDefault(); ev.stopPropagation();
+      const k = g.getAttribute('data-rz'); const cell = g.parentElement; const x0 = ev.clientX; const w0 = cell.getBoundingClientRect().width;
+      const move = (e) => { const widths = Object.assign({}, frPrefs().widths || {}); widths[k] = Math.round(Math.max(56, Math.min(600, w0 + e.clientX - x0))); frSave({ widths }); frStyle(); };
+      const up = () => { document.removeEventListener('mousemove', move); document.removeEventListener('mouseup', up); };
+      document.addEventListener('mousemove', move); document.addEventListener('mouseup', up);
+    }));
+    host.querySelectorAll('[data-qa-newtab]').forEach((a) => a.addEventListener('click', (ev) => ev.stopPropagation()));
+  }
+
   // v12.1.50 (Gate 168): clear column headers above the list
   function headerHtml() {
     if (S.kind === 'students') return '<div class="s46-r s46-hdr"><span>Status</span><span>Student · Enrolment</span><span class="s46-wide">Branch</span><span class="s46-wide">Course</span><span>Paid / Total</span><span>Balance due</span><span>Admission date</span><span style="text-align:right">Actions</span></div>';
+    if (S.kind === 'franchise') return frHeaderHtml();
     return `<div class="s46-r s46-hdr"><span>Temp</span><span>Name</span><span class="s46-wide">${S.kind === 'franchise' ? 'City' : 'Branch'}</span><span class="s46-wide">Stage</span><span>${S.kind === 'franchise' ? 'Owner' : 'Counselor'}</span><span>Who talked last</span><span>Next follow-up</span><span style="text-align:right">Actions</span></div>`;
   }
   function rowHtml(x) {
@@ -333,6 +447,7 @@
     const who = S.kind === 'franchise' ? (x.ownerName || 'Unassigned').replace(/^JP\s*-\s*/i, '') : (x.counselor || x.branch || '');
     const where = S.kind === 'franchise' ? [x.city, x.state].filter(Boolean).join(', ') : x.branch;
     const open = S.expanded === x.leadId;
+    if (S.kind === 'franchise') return frRowHtml(x, who, where, open);
     return `<div class="s46-r ${x.isMine ? 'mine' : ''} ${open ? 'open' : ''}" data-lead="${esc(x.leadId)}" title="Tier ${x.smartTier}${x.isMine ? ' · mine' : ''}">
         <span class="s46-tag">${esc(x.temperature && x.temperature.pill)}</span>
         <span><strong>${esc(x.name)}</strong>${S.kind === 'retail' && x.course ? ` · ${esc(x.course)}` : ''}</span>
@@ -474,13 +589,14 @@
     const ps = host.querySelector('[data-pagesize]');
     if (ps) ps.addEventListener('change', () => { S.pageSize = Number(ps.value) || 50; lsSet(LS.pageSize, String(S.pageSize)); S.page = 1; load(); });
     const so = host.querySelector('[data-sort]');
-    if (so) so.addEventListener('change', () => { S.sort = so.value; S.page = 1; load(); });
+    if (so) so.addEventListener('change', () => { S.sort = so.value; S.page = 1; S.expanded = ''; if (S.kind === 'franchise') frSave({ sort: S.sort }); load(); });
+    if (S.kind === 'franchise') bindFrTable(host);
     const br = host.querySelector('[data-branch]');
     if (br) br.addEventListener('change', () => { S.branch = br.value; S.page = 1; S.funnel = null; load(); if (S.analyticsOpen) loadFunnel(); });
     const q = host.querySelector('[data-q]');
     if (q) {
       let t = null;
-      q.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => { S.q = q.value.trim(); S.page = 1; load(); }, 350); });
+      q.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => { S.q = q.value.trim(); S.page = 1; S.expanded = ''; S.pendingPanel = ''; load(); }, 350); });
     }
     host.querySelectorAll('[data-toggle-top]').forEach((b) => b.addEventListener('click', () => { lsSet(LS.top, topBarOpen() ? 'closed' : 'open'); render(); }));
     host.querySelectorAll('[data-focus]').forEach((b) => b.addEventListener('click', () => toggleFocus()));
@@ -582,11 +698,26 @@
     if (!r.ok) return toast(r.error || 'Could not save outcome', 'error');
     toast(`✅ ${outcome.replace(/_/g, ' ').toLowerCase()} saved`, 'success');
     delete S.precall[x.leadId];
+    if (S.kind === 'franchise') {
+      // v12.1.58 (Gate 177): frozen list — patch THIS row in place; never re-query (rows no longer jump after a save).
+      const map = (S.meta && S.meta.franchiseOutcomeMap && S.meta.franchiseOutcomeMap[outcome]) || {};
+      if (map.stage) x.stage = map.stage;
+      if (map.subStage) x.subStage = map.subStage;
+      if (when) x.nextFollowUp = when.replace('T', ' ').slice(0, 16);
+      x.lastTalkedBadge = '🟢 You · just now';
+      try { if (window.SamyakDraftsV12158) { window.SamyakDraftsV12158.clear(`franchise:${x.leadId}:note`); window.SamyakDraftsV12158.clear(`franchise:${x.leadId}:next`); } } catch (_e) { /* ignore */ }
+      const y = window.scrollY; render(); window.scrollTo(0, y);
+      return;
+    }
     await load({ keepScroll: true }); // in-place commit: same page, same expanded lead, same scroll
   }
   function bindCard(el, x) {
     if (!x) return;
     const R = window.SamyakRowsV12156;
+    // v12.1.58 (Gate 177): note drafts autosave per lead (localStorage) and come back after a refresh / tab switch.
+    if (S.kind === 'franchise' && window.SamyakDraftsV12158) {
+      el.querySelectorAll('[data-note], [data-next]').forEach((f) => window.SamyakDraftsV12158.bind(f, `franchise:${x.leadId}:${f.hasAttribute('data-note') ? 'note' : 'next'}`));
+    }
     el.querySelectorAll('[data-tl]').forEach((b) => b.addEventListener('click', (ev) => {
       ev.stopPropagation();
       panel(el, 'timeline');
@@ -648,10 +779,37 @@
     try { REC.start(); btn.textContent = '⏹ Stop dictation'; } catch (_e) { REC = null; }
   }
 
+  // v12.1.58 (Gate 177): Meritto Franchise Sync ON / OFF (GET / PUT /api/v12158/franchise/meritto-sync). 3-state button.
+  async function drawMerittoToggleV12158(host, force) {
+    let span = host.querySelector('[data-s58-ms]');
+    if (!span) { span = document.createElement('span'); span.setAttribute('data-s58-ms', '1'); span.style.cssText = 'margin-left:6px;'; host.appendChild(span); }
+    span.textContent = '…';
+    const cached = S.msync && Date.now() - S.msync.at < 60000 && !force ? S.msync.r : null;
+    const r = cached || await api('GET', '/api/v12158/franchise/meritto-sync');
+    if (!cached && r && (r.ok || r.httpStatus === 403)) S.msync = { r, at: Date.now() };
+    if (!r.ok) { span.textContent = r.httpStatus === 403 ? '' : ' (unavailable)'; if (r.httpStatus === 403) host.style.display = 'none'; return; }
+    span.innerHTML = `<strong style="color:${r.enabled ? '#166534' : '#92400e'}">${r.enabled ? '🔌 ON' : '⏸ OFF — standalone'}</strong>${r.updatedBy ? ` <span style="font-size:11px;color:#64748b;">· ${esc(r.updatedBy.split('@')[0])}</span>` : ''} `
+      + (r.canToggle && !r.forcedOffByEnv ? `<button type="button" class="btn700 ${r.enabled ? 'btn700-amber' : 'btn700-emerald'}" data-ms="${r.enabled ? '0' : '1'}" style="font-size:11px;padding:2px 8px;">${r.enabled ? '⏸ Turn OFF' : '🔌 Turn ON'}</button>` : (r.forcedOffByEnv ? '<em style="font-size:11px;">(locked OFF by server setting)</em>' : ''));
+    const b = span.querySelector('[data-ms]');
+    if (b) b.addEventListener('click', async (ev) => {
+      ev.stopPropagation();
+      const go = () => api('PUT', '/api/v12158/franchise/meritto-sync', { enabled: b.getAttribute('data-ms') === '1' });
+      const rr = window.SamyakActV12158 ? await window.SamyakActV12158.run(b, go, { okText: '✓ Saved', keepDone: true }) : await go();
+      if (rr && rr.ok) setTimeout(() => drawMerittoToggleV12158(host, true), 700);
+    });
+  }
+
   // ------------------------------------------- Settings → Integrations kill-switch ----
   function augmentSettingsKillSwitch() {
     const li = Array.from(document.querySelectorAll('li')).find((n) => /Public profile enrichment \(kill switch\)/.test(n.textContent) && !n.querySelector('[data-s46-kill]'));
     if (!li) return;
+    // v12.1.58 (Gate 177): Meritto Franchise Sync toggle sits right under the enrichment kill switch.
+    if (!li.parentNode.querySelector('[data-s58-meritto]')) {
+      const mli = document.createElement('li'); mli.setAttribute('data-s58-meritto', '1');
+      mli.innerHTML = '<strong>Meritto Franchise Sync</strong> — pull / push franchise leads with Meritto (OFF = portal runs standalone: Website, Meta, Bolna / WhatsApp, Manual, CSV intake keep working) ';
+      li.parentNode.insertBefore(mli, li.nextSibling);
+      drawMerittoToggleV12158(mli);
+    }
     const span = document.createElement('span');
     span.setAttribute('data-s46-kill', '1');
     span.style.cssText = 'margin-left:8px;';

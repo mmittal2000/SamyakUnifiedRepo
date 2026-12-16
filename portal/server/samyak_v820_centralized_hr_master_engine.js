@@ -446,9 +446,10 @@ function enrichOnboardingItemAgainstMasterV820(rawItem) {
   }
 
   const rawStatus = cleanStr(rawItem.status || rawItem.approval_status || rawItem.Status || 'PENDING_HR_APPROVAL');
-  const normStatus = /approved|active/i.test(rawStatus)
-    ? 'APPROVED'
-    : (/reject/i.test(rawStatus) ? 'REJECTED' : 'PENDING_VERIFICATION');
+  // v12.1.58 (TKT-1078): DEACTIVATED_IN_DATA / INACTIVE are decided rows, never "pending" (the old /active/ test missed them).
+  const normStatus = /reject/i.test(rawStatus)
+    ? 'REJECTED'
+    : (/deactivat|inactive|left|exited/i.test(rawStatus) ? 'DEACTIVATED' : (/approved|active/i.test(rawStatus) ? 'APPROVED' : 'PENDING_VERIFICATION'));
 
   const cityPfx = inferCityPrefixV772(homeBr);
   const isFac = /faculty/i.test(role);

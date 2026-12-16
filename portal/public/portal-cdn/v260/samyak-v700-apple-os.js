@@ -18103,7 +18103,7 @@ async function renderInfraStage(stage) {
                       ${o.hoursVerification && o.hoursVerification !== 'OK' ? `<div style="font-size:11px;color:#b45309;font-weight:700;">⚠️ ${esc(o.hoursVerification)}</div>` : ''}
                     </td>
                     <td>
-                      <span class="sev710-pill ${o.status === 'APPROVED' ? 'sev710-ok' : 'sev710-warn'}">${esc(o.status)}</span>
+                      <span class="sev710-pill ${o.status === 'APPROVED' ? 'sev710-ok' : (o.status === 'PENDING_VERIFICATION' ? 'sev710-warn' : 'sev710-info')}">${({ APPROVED: '✓ Approved', PENDING_VERIFICATION: '⏳ Pending HR approval', REJECTED: '✕ Rejected', DEACTIVATED: '⏸ Deactivated' })[o.status] || esc(String(o.status || '').replace(/_/g, ' '))}</span>
                       ${(isPend && canWrite) ? `
                         <div style="margin-top:5px;display:flex;gap:4px;align-items:center;">
                           <input id="hr820AssignCode_${esc(o.onboardingId)}" class="filter700-input" style="width:98px;padding:3px 6px;font-size:11px;" placeholder="SMYK Code" value="${/^SMYK/i.test(o.matchedEmpCode || '') ? esc(o.matchedEmpCode) : ''}" />
