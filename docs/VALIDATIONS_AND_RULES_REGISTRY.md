@@ -691,7 +691,7 @@
 | **Gate 176** | `portal/tests/test_v12157_gate176_approvals_parity_suite.js` | All rows above (static, server units, headless 6 roles) | Build fails on regression | None |
 
 
-## 35. v12.1.58 Franchise Standalone Cutover · Canonical Lead Key · Meritto Sync Toggle · Zero-Popup Onboarding / Approvals (3-State) · Approvals History · Ticket → Task Auto-Close & Owner-Team Routing · Plain-English Tasks · Franchise Table Ergonomics · Shows & Inauguration Editable (Gate 177) — release candidate on `release/v12.1.58` (no-traffic preview tag `v12158-preview` first; `00723-tag` = v12.1.57 stays the rollback); runtime SA granted `roles/secretmanager.secretAccessor` on `MERITTO_FRANCHISE_SECRET_KEY`, attached with `--update-secrets`; new tables `samyak_v12158_settings` (first toggle) and `samyak_v12158_repair_backup` (data repair), no migration file
+## 35. v12.1.58 Franchise Standalone Cutover · Canonical Lead Key · Meritto Sync Toggle · Zero-Popup Onboarding / Approvals (3-State) · Approvals History · Ticket → Task Auto-Close & Owner-Team Routing · Plain-English Tasks · Franchise Table Ergonomics · Shows & Inauguration Editable (Gate 177) — **live** on `samyak-portal-v3-00726-duy` 100% since 16-Dec-2026 ~08:05Z / ~13:35 IST, tags `v12158` + `v12158-preview`; `00723-tag` = v12.1.57 rollback at 0% (tags `v12157` + `v12157-preview`); `v1057-fallback` stays on `00670-moj`; runtime SA granted `roles/secretmanager.secretAccessor` on `MERITTO_FRANCHISE_SECRET_KEY`, attached with `--update-secrets`; new tables `samyak_v12158_settings` (first toggle) and `samyak_v12158_repair_backup` (data repair), no migration file
 
 | Rule / Lock | Exact Source (`file`, symbol) | Trigger Condition | HTTP / UI Code | Bypass / Override Policy |
 |---|---|---|---|---|
