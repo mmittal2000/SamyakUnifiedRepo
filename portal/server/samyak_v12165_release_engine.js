@@ -724,6 +724,7 @@ module.exports = {
   isDaytimeIstV12165,
   runReleaseV12165,
   releaseMarkdownV12165,
+  saveReportV12165,
   runWatchdogV12165,
   createKanhaPartnerLockV12165,
   createKitVoucherGuardV12165,

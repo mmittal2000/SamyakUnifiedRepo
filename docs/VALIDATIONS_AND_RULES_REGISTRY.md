@@ -841,7 +841,7 @@
 | **Gate 182** | `portal/tests/test_v12163_gate182_truth_ops_suite.js` | All rows above | Build fails on regression | None |
 
 ---
-## 41. v12.1.64 Zero-Drift Custodian Cutover · Same-Instant Check · Masters · Flag-Never-Hold Rules · Partner Royalty (Gate 183) — **Live** `samyak-portal-v3-00762-yec` 100% since 16-Dec-2026 ~17:30Z / ~23:00 IST
+## 41. v12.1.64 Zero-Drift Custodian Cutover · Same-Instant Check · Masters · Flag-Never-Hold Rules · Partner Royalty (Gate 183) — live 16-Dec-2026 ~17:30Z–19:00Z on `samyak-portal-v3-00762-yec` (now rollback at 0%, tag `v12164`)
 
 | Rule / Lock | Exact Source (`file`, symbol) | Trigger Condition | HTTP / UI Code | Bypass / Override Policy |
 |---|---|---|---|---|
@@ -871,7 +871,7 @@
 | **Zero modals** | `samyak-v12164-release.js` | New UI | Inline cards only; two-press confirm for the Sheet push | None |
 | **Gate 183** | `portal/tests/test_v12164_gate183_zero_drift_suite.js` | All rows above | Build fails on regression | None |
 
-## 42. v12.1.65 Gate-1 Login · Ask Kanha Lock · Form Hints · One Approvals Hub · CMD Rules · Pulse HRMS · Hiring · Triage · Watchdog (Gate 184) — **Status: dry-run passed 17-Dec-2026; not deployed yet**
+## 42. v12.1.65 Gate-1 Login · Ask Kanha Lock · Form Hints · One Approvals Hub · CMD Rules · Pulse HRMS · Hiring · Triage · Watchdog (Gate 184) — **Live** `samyak-portal-v3-00769-gew` 100% since 16-Dec-2026 ~19:00Z / 17-Dec ~00:30 IST
 
 | Rule / Lock | Exact Source (`file`, symbol) | Trigger Condition | HTTP / UI Code | Bypass / Override Policy |
 |---|---|---|---|---|
