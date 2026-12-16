@@ -15,6 +15,8 @@
   window.__smyk12144bTasksHub = true;
 
   const S = { tab: 'MY_TASKS', filter: 'ASSIGNED_TO_ME', legacy: false, openTaskId: '', assignees: null, lastSummary: null };
+  // v12.1.53 (Gate 172): Kanha live-count cards open the hub directly on Approvals / Corrections / Discrepancies.
+  window.setTasksHubTabV12153 = function (tab) { if (Object.prototype.hasOwnProperty.call(TAB_LABELS_V12153, tab)) S.tab = tab; };
   const TAB_LABELS = {
     MY_TASKS: '🗂 My Tasks',
     CORRECTIONS: '✏️ Corrections',
@@ -22,6 +24,7 @@
     APPROVALS: '🛎 Approvals & Flags',
     DISCREPANCIES: '⚖️ Discrepancies'
   };
+  const TAB_LABELS_V12153 = TAB_LABELS;
   const FILTERS = [
     ['ASSIGNED_TO_ME', 'Assigned to Me'],
     ['ASSIGNED_BY_ME', 'Assigned by Me'],

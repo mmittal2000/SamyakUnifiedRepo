@@ -1139,7 +1139,7 @@
           return finalPills960.map(p =>
             `<button type="button" data-tab="${p.id}" data-tab-id="${p.id}" ${p.promoted ? 'data-promoted-from-menu="1"' : ''} class="smyk700-dock-item smyk910-top-pill ${(act960 === p.id && !isFormsActive960) ? 'active' : ''}" onclick="window.navV700('${p.id}')">${esc(p.label)}</button>`
           ).join('') +
-          `<button type="button" id="smyk710MenuBtn" data-v910-pills-sig="${sig960}" data-tab="MENU" class="smyk700-dock-item smyk910-top-pill ${(STATE.menuOpen || menuDestActive12150) ? 'active' : ''}" ${menuDestActive12150 ? `data-v12150-menu-dest="${esc(act960)}"` : ''} onclick="window.toggleMenuDrawerV710(event)">☰ Menu ▾</button>`;
+          `<button type="button" id="smyk710MenuBtn" data-v910-pills-sig="${sig960}" data-tab="MENU" class="smyk700-dock-item smyk910-top-pill ${menuDestActive12150 ? 'active' : ''} ${STATE.menuOpen ? 'is-open' : ''}" ${menuDestActive12150 ? `data-v12150-menu-dest="${esc(act960)}"` : ''} onclick="window.toggleMenuDrawerV710(event)">☰ Menu ▾</button>`;
         })()}
       </nav>
 
@@ -1615,6 +1615,23 @@
     STATE.menuOpen = false;
     const pop = document.getElementById('smyk710MenuDrawer');
     if (pop) pop.remove();
+    // v12.1.53 (Gate 171): a tile whose workspace lives in a lazy bundle loads that bundle first, so it never falls
+    // back to a no-op (e.g. 🌟 My Growth for counselors / franchise team was a dead click).
+    const LAZY_TILE_MOD_V12153 = { GROWTH_COACH: ['openStaffGrowthCoachV1150', 'pnl'], CMD_DUAL_PNL: ['openCmdDualLayerPnlV1150', 'pnl'], CMD_ACCOUNTABILITY_TRENDS: ['openCmdAccountabilityTrendsV1170', 'accountability'], MY_TASKS_STREAK: ['openMyTasksStreakV1170', 'accountability'], RULES_CONTROL: ['openRulesControlCenterV1098', 'rules'] };
+    const lazyNeed = LAZY_TILE_MOD_V12153[itemId];
+    if (lazyNeed && typeof window[lazyNeed[0]] !== 'function') {
+      const meta = document.querySelector(`meta[name="samyak-lazy-module"][data-module="${lazyNeed[1]}"]`);
+      const src = meta && meta.getAttribute('content');
+      if (src && !document.querySelector(`script[data-v12153-lazy="${lazyNeed[1]}"]`)) {
+        await new Promise((resolve) => {
+          const sc = document.createElement('script');
+          sc.src = src; sc.async = false; sc.setAttribute('data-v12153-lazy', lazyNeed[1]);
+          sc.onload = () => resolve(); sc.onerror = () => resolve();
+          (document.head || document.body).appendChild(sc);
+          setTimeout(resolve, 8000);
+        });
+      }
+    }
     if (itemId === 'CMD_ACCOUNTABILITY_TRENDS') {
       if (typeof window.openCmdAccountabilityTrendsV1170 === 'function') return window.openCmdAccountabilityTrendsV1170('WEEKLY');
       return await window.navV700('ADMIN', 'ACCOUNTABILITY_HR');
@@ -1729,16 +1746,6 @@
 
   function renderMenuPopoverV710(viewer, allAllowedIds) {
     let pop = document.getElementById('smyk710MenuDrawer');
-    if (!STATE.menuOpen) {
-      if (pop) pop.remove();
-      return;
-    }
-    if (!pop) {
-      pop = document.createElement('div');
-      pop.id = 'smyk710MenuDrawer';
-      pop.onclick = function (e) { if (e && e.stopPropagation) e.stopPropagation(); };
-      document.body.appendChild(pop);
-    }
     const dis760 = new Set(((STATE.bootstrap && STATE.bootstrap.disabledUiModulesV760) || []));
     const menuAllow840 = new Set(Array.isArray(viewer.allowedMenuModulesV840) ? viewer.allowedMenuModulesV840 : []);
     const isAdmin840 = Boolean(viewer.isCmd || viewer.isSubAdmin);
@@ -1782,6 +1789,18 @@
       { id: 'GROWTH_COACH',           icon: '🌟', title: 'My Growth & Incentives', sub: 'Live tier ring, milestone calculator & action nudges', color: '#0EA5E9', show: !viewer.isPartner },
       { id: 'MM_PERSONAL',            icon: '👑', title: '👑 MM Executive Hub', sub: 'CMD Private Properties (Last/Expected Rent), Vault & Life OS', color: '#B45309', show: Boolean(viewer.isEffectiveCmd || viewer.isCmd) }
     ].filter(x => x.show);
+    // v12.1.53 (Gate 171): the same role-scoped list drives the left sidebar (no second RBAC copy).
+    window.__SMYK_MENU_ITEMS_V12153 = items.map(it => ({ id: it.id, title: it.title }));
+    if (!STATE.menuOpen) {
+      if (pop) pop.remove();
+      return;
+    }
+    if (!pop) {
+      pop = document.createElement('div');
+      pop.id = 'smyk710MenuDrawer';
+      pop.onclick = function (e) { if (e && e.stopPropagation) e.stopPropagation(); };
+      document.body.appendChild(pop);
+    }
 
     pop.setAttribute('data-v12114-compact-menu', '1');
     pop.style.cssText = 'position:fixed;top:62px;left:50%;transform:translateX(-50%);width:min(1040px,95vw);max-height:calc(100vh - 82px);overflow-y:auto;z-index:10040;border-radius:18px;padding:16px 18px;box-sizing:border-box;box-shadow:0 24px 60px rgba(15,23,42,0.24);';
@@ -2485,9 +2504,9 @@ function renderMineActionBannerV733() {
               <h2 style="margin:4px 0 0;font-size:22px;font-weight:900;">${esc(pd.groupTitle)}</h2>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <button class="btn700 btn700-blue" onclick="window.navV700('STUDENTS', 'FEES')">📚 Courses & Fees</button>
-              <button class="btn700 btn700-violet" onclick="window.navV700('STUDENTS', 'COURSE_BUILDER')">🧩 Course Builder</button>
-              <button class="btn700 btn700-emerald" onclick="window.navV700('DM', 'STEPS')">${GOOGLE_G_SVG} My Branch DM Steps</button>
+              <button type="button" class="smyk12153-quick-pill" onclick="window.navV700('STUDENTS', 'FEES')">📚 Courses &amp; Fees</button>
+              <button type="button" class="smyk12153-quick-pill" onclick="window.navV700('STUDENTS', 'COURSE_BUILDER')">🧩 Course Builder</button>
+              <button type="button" class="smyk12153-quick-pill" onclick="window.navV700('DM', 'STEPS')">${GOOGLE_G_SVG} My Branch DM Steps</button>
             </div>
           </div>
 
@@ -2779,7 +2798,7 @@ function renderMineActionBannerV733() {
             <span>${esc(boW1.eyebrow)}</span><span style="background:#e0e7ff;color:#312e81;padding:1px 7px;border-radius:999px;">${esc(boW1.badge)}</span>
           </div>
           <div style="font-size:26px;font-weight:900;color:#1e1b4b;margin:8px 0 4px;">${inr(boW1.collectedRs)}</div>
-          <div style="font-size:12px;color:#475569;font-weight:700;">Target: ${inrCompact(boW1.monthlyBenchmarkRs || 8200000)} · Pro-Rata: ${inrCompact(boW1.proRataBenchmarkRs || 0)} · Inc: ${inr(boW1.incentivePoolRs || 0)}</div>
+          <div style="font-size:12px;color:#475569;font-weight:700;">Target: ${inrCompact(boW1.monthlyBenchmarkRs || 8200000)} · Pro-Rata: ${inrCompact(boW1.proRataBenchmarkRs || 0)}</div>
         </div>
 
         <div class="bento700-card" id="smyk733CmdBoWidget2" style="border-top-color:#0066ff;" onclick="STATE.studentFilters.branch='BRAND_OWNED_27';window.navV700('STUDENTS', 'DIRECTORY')">
@@ -2809,14 +2828,14 @@ function renderMineActionBannerV733() {
         ${viewer.isEffectiveCmd ? `
         <div class="bento700-card" style="border-top-color:#7c3aed;" onclick="window.navV700('FRANCHISE')">
           <div style="display:flex;justify-content:space-between;font-size:11.5px;font-weight:800;color:#475569;">
-            <span>👑 CMD · FRANCHISE UNIT P&L</span><span style="background:#ede9fe;color:#5b21b6;padding:1px 7px;border-radius:999px;">CMD ONLY</span>
+            <span>👑 FRANCHISE UNIT P&L</span><span style="color:#5b21b6;">Monthly</span>
           </div>
           <div style="font-size:24px;font-weight:900;color:#4c1d95;margin:8px 0 4px;">${(hb.cmdNetMonthlyFranchisePnlRs || 0) >= 0 ? '+' : ''}${inrCompact(hb.cmdNetMonthlyFranchisePnlRs || 0)}<span style="font-size:13px;font-weight:700;">/mo net</span></div>
           <div style="font-size:12px;color:#475569;font-weight:600;">Sales: ${inrCompact(hb.cmdSalesMonthlyNetRs || 0)} (${esc(hb.cmdSalesRoiMultiple || 'Live')}) · ${hb.franchiseOperating || 0}/${hb.franchiseAgreements || 0} Active</div>
         </div>` : `
         <div class="bento700-card" style="border-top-color:#7c3aed;" onclick="window.navV700('STUDENTS', 'DEFAULTERS')">
           <div style="display:flex;justify-content:space-between;font-size:11.5px;font-weight:800;color:#475569;">
-            <span>⏳ ACTIVE STUDENTS DUES${subDash.openDueHubsCountV12143 ? ` · BRAND-OWNED (${Number(subDash.openDueHubsCountV12143)})` : ''}</span><span style="color:#6d28d9;">LIVE SQL</span>
+            <span>⏳ ACTIVE STUDENTS DUES${subDash.openDueHubsCountV12143 ? ` · BRAND-OWNED (${Number(subDash.openDueHubsCountV12143)})` : ''}</span><span style="color:#6d28d9;">Live</span>
           </div>
           <div style="font-size:24px;font-weight:900;color:#5b21b6;margin:8px 0 4px;">${inrCompact(subDash.openDueTotalRs != null ? subDash.openDueTotalRs : (hb.activeOpenDueTotalRs || 0))}</div>
           <div style="font-size:12px;color:#475569;font-weight:600;">${Number(subDash.openDueStudentsCount || hb.activeOpenDueStudents || 0).toLocaleString('en-IN')} Active Due Students${subDash.networkOpenDueTotalRsV12143 != null ? ` · Network (all centres) ${inrCompact(subDash.networkOpenDueTotalRsV12143)}` : ''}${subDash.allTimeOpenDueTotalRs != null ? ` · All-Time Dues ${inrCompact(subDash.allTimeOpenDueTotalRs)}` : ''} · ${Number(subDash.unsettledFormsCount || hb.unsettledFormsCount || 0)} Unsettled Forms</div>
@@ -2824,7 +2843,7 @@ function renderMineActionBannerV733() {
 
         <div class="bento700-card" style="border-top-color:#d97706;" onclick="window.navV700('ACCOUNTS', 'CMD_MODIFICATION_APPROVALS')">
           <div style="display:flex;justify-content:space-between;font-size:11.5px;font-weight:800;color:#475569;">
-            <span>⚡ ${viewer.isEffectiveCmd ? 'CMD APPROVALS PENDING' : 'APPROVALS & ONBOARDING'}</span><span style="color:#d97706;">PG SSOT</span>
+            <span>⚡ ${viewer.isEffectiveCmd ? 'APPROVALS PENDING' : 'APPROVALS & ONBOARDING'}</span><span style="color:#d97706;">Review →</span>
           </div>
           <div style="font-size:24px;font-weight:900;margin:8px 0 4px;" data-v12140-approvals="1">${Number(subDash.pendingModificationsCount != null ? subDash.pendingModificationsCount : (hb.pendingCmdApprovals || 0))} Pending Approvals</div>
           <div style="font-size:12px;color:#475569;font-weight:600;">${(() => { const bd = (hb.approvalsSsotV12140 && hb.approvalsSsotV12140.breakdown) || null; return bd ? `Hisab ${bd.hisab} · Corrections ${bd.studentCorrections} · Logged ${bd.loggedCorrections} · Financial ${bd.financial} →` : 'Approve Edits · Corrections · Onboarding →'; })()}</div>
@@ -2832,7 +2851,7 @@ function renderMineActionBannerV733() {
         ${hb.receiptAuditV12140 ? `
         <div class="bento700-card" style="border-top-color:#0891b2;" data-v12140-receipt-audit="1" onclick="window.navV700('ACCOUNTS', '')">
           <div style="display:flex;justify-content:space-between;font-size:11.5px;font-weight:800;color:#475569;">
-            <span>🧾 RECEIPTS AWAITING AUDIT</span><span style="color:#0891b2;">SEPARATE QUEUE</span>
+            <span>🧾 RECEIPTS AWAITING AUDIT</span><span style="color:#0891b2;">Audit →</span>
           </div>
           <div style="font-size:24px;font-weight:900;margin:8px 0 4px;">${Number(hb.receiptAuditV12140.count || 0).toLocaleString('en-IN')} Receipts</div>
           <div style="font-size:12px;color:#475569;font-weight:600;">${inrCompact(hb.receiptAuditV12140.amountRs || 0)} pending audit · not counted in Approvals →</div>
@@ -2851,11 +2870,11 @@ function renderMineActionBannerV733() {
             ['lastMonth', bm.prevMonthLabel || 'Last Month']
           ].map(([pk, lbl]) => `<button class="btn700 ${STATE.period === pk ? 'btn700-blue' : 'btn700-soft'}" onclick="window.changePeriodV700('${pk}')">${esc(lbl)}</button>`).join('')}
         </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button class="btn700 btn700-violet" onclick="window.navV700('STUDENTS', 'COURSE_BUILDER')">🧩 Course Builder</button>
-          <button class="btn700 btn700-emerald" onclick="window.navV700('STUDENTS', 'FEES')">📚 177 Courses & Direct PDFs</button>
-          <button class="btn700 btn700-amber" onclick="window.navV700('OPERATIONS')">⚙️ Operations (8)</button>
-          <button class="btn700 btn700-rose" onclick="window.navV700('DM')">${GOOGLE_G_SVG} Reviews & DM</button>
+        <div class="smyk12153-quick-links" style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="smyk12153-quick-pill" onclick="window.navV700('STUDENTS', 'COURSE_BUILDER')">🧩 Course Builder</button>
+          <button type="button" class="smyk12153-quick-pill" onclick="window.navV700('STUDENTS', 'FEES')">📚 Courses &amp; PDFs</button>
+          <button type="button" class="smyk12153-quick-pill" onclick="window.navV700('OPERATIONS')">⚙️ Operations</button>
+          <button type="button" class="smyk12153-quick-pill" onclick="window.navV700('DM')">${GOOGLE_G_SVG} Reviews &amp; DM</button>
         </div>
       </div>
 
@@ -2880,8 +2899,8 @@ function renderMineActionBannerV733() {
               <div style="font-size:12px;color:#be123c;font-weight:700;">vs Dec-25 Pro-Rata ${inrCompact(sm.dec2025ProRataRs || sm.dec2025SixDayProRataRs || 0)} (${sm.yoyPaceDeltaPct || 0}% pace · Day ${bm.dayOfMonth || ''})</div>
             </div>
             <div style="padding:12px;border-radius:12px;background:#eef2ff;border:1px solid #c7d2fe;">
-              <div style="font-size:11px;font-weight:800;color:#312e81;">BRAND-OWNED (33): LIVE PACE vs NOV</div>
-              <div style="font-size:20px;font-weight:900;margin:4px 0;">${inrCompact(bo.collectedRs)} <span style="font-size:12px;color:#475569;">MTD (Pace: ${inrCompact((yoy.brandOwnedMomentum || {}).dec2026FullMonthRunRateRs || 0)})</span></div>
+              <div style="font-size:11px;font-weight:800;color:#312e81;">BRAND-OWNED: FULL-MONTH PACE</div>
+              <div style="font-size:20px;font-weight:900;margin:4px 0;">${inrCompact((yoy.brandOwnedMomentum || {}).dec2026FullMonthRunRateRs || 0)} <span style="font-size:12px;color:#475569;">projected</span></div>
               <div style="font-size:12px;color:#047857;font-weight:700;">${((yoy.brandOwnedMomentum || {}).proRataAchievedPct || 0)}% of ${inrCompact(bo.proRataBenchmarkRs || 0)} Day-${bm.dayOfMonth || ''} Pro-Rata Bmk</div>
             </div>
             <div style="padding:12px;border-radius:12px;background:#ecfdf5;border:1px solid #a7f3d0;">
@@ -2918,12 +2937,11 @@ function renderMineActionBannerV733() {
           <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px;">
             <div>
               <span style="display:inline-block;padding:3px 10px;border-radius:999px;background:#312e81;color:#fff;font-size:11px;font-weight:800;letter-spacing:0.04em;">🏢 COMPANY BRAND-OWNED (${bo.centersCount || filteredHubs27.length} CENTERS)</span>
-              <div style="font-size:30px;font-weight:900;color:#1e1b4b;margin-top:6px;">${inr(bo.collectedRs)}</div>
-              <div style="font-size:12.5px;color:#475569;font-weight:700;">${bo.admCount} New Admissions · ${bo.dueCount} Due Receipts</div>
+              <div style="font-size:12.5px;color:#475569;font-weight:700;margin-top:6px;">Top centres this month</div>
             </div>
             <div style="text-align:right;">
               ${viewer.isEffectiveCmd && bo.incentivePoolRs != null ? `<div style="font-size:11.5px;font-weight:800;color:#059669;">Bonus Pool (${bo.earningCentersCount || 0} Unlocked)</div><div style="font-size:20px;font-weight:900;color:#059669;">${inr(bo.incentivePoolRs)}</div>` : ''}
-              <div style="font-size:11.5px;color:#475569;">Monthly Bmk: <strong>${inr(bo.monthlyBenchmarkRs || 0)}</strong></div>
+              ${viewer.isEffectiveCmd ? '' : `<div style="font-size:11.5px;color:#475569;">Monthly Bmk: <strong>${inr(bo.monthlyBenchmarkRs || 0)}</strong></div>`}
             </div>
           </div>
           <div style="background:#e0e7ff;height:9px;border-radius:999px;overflow:hidden;margin:10px 0 14px;">
@@ -2939,14 +2957,14 @@ function renderMineActionBannerV733() {
 
         ${(STATE.adminBranchScope !== 'BRAND_OWNED' || STATE.activeTab === 'HOME') ? `
         <section class="sales700-franchise">
-          <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px;">
-            <div>
-              <span style="display:inline-block;padding:3px 10px;border-radius:999px;background:#047857;color:#fff;font-size:11px;font-weight:800;letter-spacing:0.04em;">🤝 ${(() => { const cs = fr.centersSsotV12140 || hb.centersSsotV12140 || null; return cs ? `NETWORK: ${cs.liveCenters} LIVE CENTERS (${cs.brandOwnedHubs} BO + ${cs.pills.ACTIVE} ACTIVE PARTNERS) · ${cs.partnersTotal} PARTNERS ${cs.pills.ACTIVE}/${cs.pills.HOLD}/${cs.pills.CLOSED}` : `FRANCHISE &amp; JV NETWORK (${fr.networkCount || fr.activeCount || 0} CENTERS)`; })()}</span>
+          <div class="smyk12153-lb-head" style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:10px;">
+            <div style="min-width:0;flex:1 1 auto;">
+              <span style="display:inline-block;max-width:100%;white-space:normal;line-height:1.35;padding:3px 10px;border-radius:999px;background:#047857;color:#fff;font-size:11px;font-weight:800;letter-spacing:0.04em;">🤝 ${(() => { const cs = fr.centersSsotV12140 || hb.centersSsotV12140 || null; return cs ? `NETWORK: ${cs.liveCenters} LIVE CENTERS (${cs.brandOwnedHubs} BO + ${cs.pills.ACTIVE} ACTIVE PARTNERS) · ${cs.partnersTotal} PARTNERS ${cs.pills.ACTIVE}/${cs.pills.HOLD}/${cs.pills.CLOSED}` : `FRANCHISE &amp; JV NETWORK (${fr.networkCount || fr.activeCount || 0} CENTERS)`; })()}</span>
               <div style="font-size:30px;font-weight:900;color:#064e3b;margin-top:6px;">${inr(fr.collectedRs)}</div>
               <div style="font-size:12.5px;color:#475569;font-weight:700;">${fr.admCount} Admissions · ${fr.dueCount} Dues · ${fr.activeCount} Active This Window</div>
             </div>
-            <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end;">
-              <button class="btn700 btn700-emerald" onclick="window.navV700('FRANCHISE')">Franchise Hub →</button>
+            <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end;flex:0 0 auto;">
+              <button type="button" class="smyk12153-quick-pill" onclick="window.navV700('FRANCHISE')">Franchise Hub →</button>
               ${viewer.isEffectiveCmd && yoy.sameMonthPartnerNetwork ? `<span style="font-size:11.5px;color:#047857;font-weight:800;">Pro-Rata Ref: ${inrCompact(yoy.sameMonthPartnerNetwork.dec2025ProRataRs || 0)}</span>` : ''}
             </div>
           </div>
@@ -3437,7 +3455,7 @@ function renderMineActionBannerV733() {
           ['AUDIT_FLAGGED', 'Proof Check']
         ] : []),
         ['UNASSIGNED_FACULTY', 'Needs Trainer'],
-        ['ZERO_DUE_CERT', 'Cert Ready (₹0 Due)'],
+        ['ZERO_DUE_CERT', '₹0 Due'],
         ['EXTRA_DAYS', '⏳ +Extra Days']
       ];
 
@@ -10819,7 +10837,23 @@ async function renderInfraStage(stage) {
       window.renderAllFormsStudioV751(bodyEl, viewer, STATE.bootstrap || {});
       return;
     }
-    window.navV700('STUDENTS', 'ALL_FORMS');
+    // v12.1.53 (TKT-2026-1063): opening a form from another page (top Forms menu, right flyout, quick strip, Kanha)
+    // used to land on the CACHED Forms panel, still showing the previous form (New Admission) — Loan / Books / Request
+    // looked like they "don't open". After navigating, switch the now-visible panel to the requested form (idempotent,
+    // a few one-shot checks while the page finishes rendering — no polling loop).
+    const syncRequestedFormV12153 = () => {
+      if (STATE.v751.activeFormId !== targetId || STATE.activeTab !== 'STUDENTS' || !STATE.subTab || STATE.subTab.STUDENTS !== 'ALL_FORMS') return true;
+      const root = (window.getActiveFormsScopeRootV12120 && window.getActiveFormsScopeRootV12120()) || window.getActiveStudentBodyElV12117();
+      if (!root || !root.querySelector('[data-smyk-forms-layout="1"]')) return false;
+      const cur = root.querySelector('button[data-studio-form-btn].active');
+      if (cur && cur.getAttribute('data-studio-form-btn') === targetId) return true;
+      window.switchOperationalFormInPlaceV12120(targetId, root, (STATE.bootstrap && STATE.bootstrap.viewer) || { email: STATE.email }, STATE.bootstrap || {});
+      return true;
+    };
+    Promise.resolve(window.navV700('STUDENTS', 'ALL_FORMS')).catch(() => null).then(() => {
+      if (syncRequestedFormV12153()) return;
+      [120, 600, 1600].forEach((ms) => setTimeout(syncRequestedFormV12153, ms));
+    });
   };
 
   window.openCertForStudentV751 = function (enrolmentId) {
@@ -13303,8 +13337,11 @@ async function renderInfraStage(stage) {
   };
 
   function renderDeptIssuesTableHtmlV770(issues, perms, autoLedger, hostId, surface) {
+    // v12.1.53: tolerate a partial perms payload (no crash = no blank Approvals sub-tab)
+    perms = Object.assign({ authorizedDepts: [] }, perms || {});
+    if (!Array.isArray(perms.authorizedDepts)) perms.authorizedDepts = [];
     const depts = ['ALL', 'ACCOUNTS', 'AUDIT', 'DUE_DESK', 'EXAMS_DESK', 'HIRING', 'FRANCHISE', 'SUB_ADMIN', 'CMD']
-      .filter(d => d === 'ALL' || perms.isCmd || perms.isSubAdmin || perms.authorizedDepts.includes(d));
+      .filter(d => d === 'ALL' || (perms && (perms.isCmd || perms.isSubAdmin)) || (perms && Array.isArray(perms.authorizedDepts) && perms.authorizedDepts.includes(d)));
     const curD = STATE.v770.deptFilter || 'ALL';
     const curS = STATE.v770.issueStatusFilter || 'OPEN';
     const canLightbox = perms.isCmd || perms.isSubAdmin || perms.isAccounts || perms.isAudit || perms.authorizedDepts.includes('EXAMS_DESK');

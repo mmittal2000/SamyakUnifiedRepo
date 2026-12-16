@@ -818,7 +818,15 @@ async function runAdvisoryLockedExpenseOutboxReconcilerV12133(pool, deps = {}, o
          LEFT JOIN samyak_sheets_sync_outbox_v800 o ON o.form_id = s.form_id
         WHERE ${sqlWhere}
           AND COALESCE(s.student_or_title, '') !~* '(sanity|probe|dry check|dry run)'
+          ${onlyFormId ? '' : `
+          -- v12.1.53 (TKT-2026-1058), batch sweep only: rows already confirmed in the Sheet are no-ops — keep them out
+          -- of the 60-row window; never re-push an entry whose outbox twin was voided / quarantined as a duplicate.
+          AND NOT (COALESCE(s.sheet_row_num, 0) > 1 AND UPPER(COALESCE(s.sheet_sync_status, '')) = 'SYNCED')
+          AND COALESCE(UPPER(o.sync_status), '') NOT IN ('VOID_DUPLICATE', 'VOID_DUPLICATE_RETRY', 'QUARANTINED_DUPLICATE')`}
         ORDER BY CASE WHEN UPPER(TRIM(s.form_id)) = 'EXP-557012-497' THEN 0 ELSE 1 END,
+                 -- v12.1.53 (TKT-2026-1058): entries waiting for the Hisab/Exp Sheet go first, so newer rows can never
+                 -- starve them (15-Dec: 9 custodian/expense entries stuck PENDING_SHEET_SYNC behind 600 newer forms).
+                 CASE WHEN UPPER(COALESCE(s.sheet_sync_status, '')) = 'PENDING_SHEET_SYNC' THEN 0 ELSE 1 END,
                  s.submitted_date DESC
         LIMIT 60`,
       params

@@ -130,19 +130,25 @@
   }
 
   // ------------------------------------------------------------- mounting ----
+  // v12.1.53 (Gate 171): the stage keeps one cached .smyk1137-view-panel per visited tab. Look ONLY inside the
+  // active panel (never a hidden Leads panel while Students / Partners is open) and let the active tab decide which
+  // workspace mounts — so 🎓 Students can never render 🔥 Student Leads, and Partners never shows a leads cockpit.
+  function activeRoot(stage) {
+    return stage.querySelector(':scope > .smyk1137-view-panel[data-v12111-active="1"]') || stage;
+  }
   function findMount() {
     const stage = document.getElementById('smyk700AppleOsStage');
     if (!stage) return null;
-    const fran = stage.querySelector('.smyk854-wrap');
-    if (fran && fran.parentElement) {
-      const hostEl = fran.parentElement;
-      return { kind: 'franchise', anchor: hostEl, legacy: [hostEl] };
-    }
-    const retailMarker = stage.querySelector('[onclick*="setLeadsFilterV833(\'queue\'"]');
-    if (retailMarker) return climb(stage, retailMarker, 'retail');
-    const stuMarker = stage.querySelector('#stuSearchQ');
-    if (stuMarker) return climb(stage, stuMarker, 'students');
-    return null;
+    const root = activeRoot(stage);
+    const tab = String((window.STATE && window.STATE.activeTab) || '').toUpperCase();
+    const fran = () => { const f = root.querySelector('.smyk854-wrap'); return (f && f.parentElement) ? { kind: 'franchise', anchor: f.parentElement, legacy: [f.parentElement] } : null; };
+    const retail = () => { const r = root.querySelector('[onclick*="setLeadsFilterV833(\'queue\'"]'); return r ? climb(root, r, 'retail') : null; };
+    const students = () => { const s = root.querySelector('#stuSearchQ'); return s ? climb(root, s, 'students') : null; };
+    if (tab === 'STUDENTS') return students();
+    if (tab === 'LEADS') return retail();
+    if (tab === 'FRANCHISE') return fran();
+    if (tab) return null; // any other tab: no sales cockpit at all
+    return fran() || retail() || students();
   }
   function climb(stage, marker, kind) {
     let a = marker;
@@ -197,10 +203,15 @@
     if (S.sourceBucket) p.set('sourceBucket', S.sourceBucket);
     return `/api/v12146/leads/${S.kind}/page?${p}`;
   }
+  let loadSeq = 0;
   async function load(opts) {
     const keepScroll = opts && opts.keepScroll ? window.scrollY : null;
     S.loading = true; renderStatus();
+    const seq = ++loadSeq;
+    const kindAtStart = S.kind;
     const r = await api('GET', listUrl());
+    // v12.1.53: a slow Student Leads response must never paint into the Students (or any newer) view.
+    if (seq !== loadSeq || kindAtStart !== S.kind) return;
     S.loading = false;
     if (r.httpStatus === 503 || r.httpStatus === 0 || (!r.ok && r.httpStatus >= 500)) {
       S.unavailable[S.kind] = true;
@@ -268,11 +279,15 @@
     const canBrand = (S.kind === 'retail' && S.meta && S.meta.retail && S.meta.retail.canPickBrandScope) || (S.kind === 'students' && d.ok && S.meta && S.meta.retail && S.meta.retail.canPickBrandScope);
     const brandSel = canBrand ? `<select class="s46-sel" data-branch="1" title="Brand-Owned vs All Branches">${[['ALL', '🌐 All Branches'], ['BRAND_OWNED_27', '🏛 Brand-Owned'], ['PARTNER_148', '🤝 Partner Branches']].map(([k, l]) => `<option value="${k}" ${S.branch === k ? 'selected' : ''}>${l}</option>`).join('')}</select>` : '';
     const showing = d.showingLabel ? `<span style="font-size:12px;font-weight:800;color:#334155;">${esc(d.showingLabel)}</span>` : '';
+    // v12.1.53 (TKT-2026-1023): every ACTIVE record is accounted for — students + older certificate records = total.
+    const bk = (S.kind === 'students' && d.buckets && Number(d.buckets.olderCertificateRecords) > 0) ? d.buckets : null;
+    const nfmt = (n) => Number(n || 0).toLocaleString('en-IN');
+    const bucketNote = bk ? `<span data-v12153-buckets="1" style="font-size:12px;color:#64748B;">${nfmt(bk.students)} students · ${nfmt(bk.olderCertificateRecords)} older certificate records · <strong style="color:#0F172A">${nfmt(bk.total)} total</strong></span>` : '';
     const line1 = `<div class="s46-row">
         <strong style="font-size:13px;">${KIND_LABEL[S.kind] || ''}</strong>
         ${open ? viewsHtml() : ''}
         <span style="flex:1"></span>
-        ${showing}
+        ${showing}${bucketNote}
         <button type="button" class="s46-btn s46-hideinfocus" data-toggle-top="1">${open ? '▲ Hide Top Bar' : '▼ Show Top Bar'}</button>
         <button type="button" class="s46-btn" data-focus="1" title="Shift+F">${S.focus ? '✕ Exit Focus' : '🎯 Focus View'}</button>
       </div>`;
@@ -280,7 +295,7 @@
         <input class="s46-in" data-q="1" type="search" placeholder="${S.kind === 'students' ? 'Search name / enrolment / mobile' : 'Search name / mobile / city'}" value="${esc(S.q)}" />
         ${sortSel}${brandSel}
         <select class="s46-sel" data-pagesize="1">${sizes}</select>
-        ${S.kind === 'students' ? `<button type="button" class="s46-btn" data-legacyimports="1" title="Old certificate-PDF import rows (₹0 / ₹0) are kept out of the student list">${S.legacyImports ? '✕ Back to Students' : '🗄 Archive / Legacy Cert Imports'}</button>` : ''}
+        ${S.kind === 'students' ? `<button type="button" class="s46-btn" data-legacyimports="1" title="Older certificate records imported from PDFs are listed separately">${S.legacyImports ? '✕ Back to Students' : `🗄 Older certificate records${bk ? ' (' + nfmt(bk.olderCertificateRecords) + ')' : ''}`}</button>` : ''}
         ${S.kind !== 'students' ? `<button type="button" class="s46-btn s46-hideinfocus" data-analytics="1">${S.analyticsOpen ? '📊 Hide Analytics' : '📊 Source-to-Revenue'}</button>` : ''}
         <button type="button" class="s46-btn s46-hideinfocus" data-classic="1" title="Switch to the classic list with all filters and bulk tools">↩ Classic view</button>
         ${d.mobileOverride ? '<span class="s46-tag" style="background:#fef3c7">📱 Mobile search: full vault</span>' : ''}
@@ -391,9 +406,9 @@
     let list;
     if (!d) list = '<div style="padding:14px;font-size:12.5px;">⏳ Loading Smart Workspace…</div>';
     else if (d.error) list = `<div style="padding:14px;font-size:12.5px;color:#b91c1c;">${esc(d.error)}</div>`;
-    else if (!d.items || !d.items.length) list = `<div style="padding:14px;font-size:12.5px;">Nothing here${S.view !== 'ALL' ? ' — try 📋 All Leads' : ''}.</div>`;
+    else if (!d.items || !d.items.length) list = `<div style="padding:14px;font-size:12.5px;">${S.kind === 'students' ? 'No students match this view.' : `Nothing here${S.view !== 'ALL' ? ' — try 📋 All Leads' : ''}.`}</div>`;
     else list = headerHtml() + d.items.map(rowHtml).join('');
-    const pager = d && d.ok ? `<div class="s46-row" style="padding:8px 10px;justify-content:flex-end;">
+    const pager = d && d.ok && Number(d.totalPages) > 0 ? `<div class="s46-row" style="padding:8px 10px;justify-content:flex-end;">
         <span style="font-size:12px;">${esc(d.showingLabel)}${d.queryMs != null ? ` · ${esc(d.queryMs)} ms` : ''}</span>
         <button type="button" class="s46-btn" data-page="${d.page - 1}" ${d.page <= 1 ? 'disabled' : ''}>← Prev</button>
         <span style="font-size:12px;font-weight:800;">Page ${d.page} / ${d.totalPages}</span>

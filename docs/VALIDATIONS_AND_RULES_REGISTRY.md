@@ -560,7 +560,7 @@
 | **Launcher never blocks a click** | shell `updateLauncherDodgeV12151`; CSS `#s137KanhaStage.is-dodged` | Clickable element under the launcher | Opacity 0.14, `pointer-events: none` | None |
 | **Gate 169** | `portal/tests/test_v12151_gate169_ask_kanha_upgrade_suite.js` | All of the above (34 checks; 7 read a headless report via `H169_REPORT`) | Build fails on regression | None |
 
-## 28. v12.1.52 Zero-Behaviour-Change Performance, PG Indexing & Modularization (Gate 170, live on `00711-pub` 03:20–05:05 IST, now rollback tag v12152; migration `v12152/001` applied; merged `30ccd58`) — 2-Week Feature Freeze Ready
+## 28. v12.1.52 Zero-Behaviour-Change Performance, PG Indexing & Modularization (Gate 170, live on `00711-pub` 03:20–05:05 IST, now rollback tag v12152; migration `v12152/001` applied; merged `30ccd58`) — 2-Week Feature Freeze CANCELLED by CMD 16-Dec-2026
 
 | Rule / Lock | Exact Source (`file`, symbol) | Trigger Condition | HTTP / UI Code | Bypass / Override Policy |
 |---|---|---|---|---|
@@ -570,10 +570,10 @@
 | **Dry-run first** | `portal/migrations/v12152/001_DRYRUN.sql` | Before apply | `BEGIN` … `ROLLBACK`; 0 persisted indexes / rows | None |
 | **Cert lookup index** | `idx_v12152_mc34_upper_trim_eid` | `WHERE UPPER(TRIM(enrollment_id)) = $1` on `mumbai_certificates_v34` | Index Scan | None |
 | **Heal anti-join index** | `idx_v12152_pal_receipt_ref` | `payment_audit_log.receipt_ref` probes (revenue-parity heal) | Index Only Scan | None |
-| **Feature freeze** | Bible §2.24 | 2 weeks after v12.1.52 goes live | Bug fixes / P0 only | CMD |
+| ~~Feature freeze~~ | Bible §2.24 | **CANCELLED** by CMD 16-Dec-2026 (see §30) | — | — |
 | **Gate 170** | `portal/tests/test_v12152_gate170_perf_indexes_modular_suite.js` | All of the above | Build fails on regression | None |
 
-## 29. v12.1.52b Surgical Security Lock (Gate 170b, live on `00713-muw` since 16-Dec-2026 ~05:05 IST; merged `16be32f`; no migration) — 2-Week Feature Freeze Locked
+## 29. v12.1.52b Surgical Security Lock (Gate 170b, live on `00713-muw` since 16-Dec-2026 ~05:05 IST; merged `16be32f`; no migration) — 2-Week Feature Freeze CANCELLED by CMD 16-Dec-2026
 
 | Rule / Lock | Exact Source (`file`, symbol) | Trigger Condition | HTTP / UI Code | Bypass / Override Policy |
 |---|---|---|---|---|
@@ -582,6 +582,27 @@
 | **Meta webhook handshake** | `createV53GetAuthLockV12152b` | `GET /api/v53/leados/webhooks/:provider?hub.challenge=…` | 200 echo (no data) | n/a |
 | **MM vault needs a session** | `createMmIdentityLockV12152b` | `/api/v970/mm/*`, `/api/v1/estate/*` without verified session (any method except OPTIONS) | `401 MM_AUTH_REQUIRED_V12152B` (no PII) | Internal sync / sanity token only |
 | **MM real identity = session** | `createMmIdentityLockV12152b` | Signed-in MM call | `x-samyak-real-user` / `?realEmail=` pinned to session; granted View-As still denied by `resolveMmViewerV970` (403 `MM_TAB_RESTRICTED`) | None |
-| **Feature freeze locked** | Bible §0 / §2.25 | 16-Dec-2026 → 30-Dec-2026 | Bug fixes / P0 security only | CMD |
+| ~~Feature freeze~~ | Bible §0 / §2.25 | **CANCELLED** by CMD 16-Dec-2026 (see §30) | — | — |
 | **Gate 170b** | `portal/tests/test_v12152b_gate170b_security_lock_suite.js` | All of the above (real `server/index.js`, test-only secrets) | Build fails on regression | None |
 
+
+## 30. v12.1.53 Clean SaaS Shell (Gate 171) + Ticket Fixes, Plush Kanha & Live Role Snapshot (Gate 172) — no-traffic preview `ui-clean-preview` (`00715-yah`); no migration — 2-Week Feature Freeze CANCELLED permanently by CMD (16-Dec-2026)
+
+| Rule / Lock | Exact Source (`file`, symbol) | Trigger Condition | HTTP / UI Code | Bypass / Override Policy |
+|---|---|---|---|---|
+| **Feature Freeze — CANCELLED** | CMD policy 16-Dec-2026; Bible §0 / §2.26 | — | Feature work allowed; GAS `@352`, receipt `403`, weekday deploy window and v12.1.52b locks still apply | — |
+| **Sidebar shows only role-scoped items** | `samyak-v12153-ui-clean.js` (`SamyakShellV12153`) | Desktop ≥ 1024 px | Items from `#smyk700TopNavBar` pills + `__SMYK_MENU_ITEMS_V12153` only; exactly one active item from `STATE.activeTab` | None |
+| **Zero flicker** | `samyak-v12153-ui-clean.js` | Any route change | No timers / polling; re-render only when the role item list changes | None |
+| **₹0 Due spans the branch book** | `samyak_v700_apple_os_engine.js` `zeroDueWideV12153` | `preset=ZERO_DUE_CERT` or `status=ZERO_DUE` | Active-cohort window + legacy-name exclusion skipped; `CANCELLED` / `VOID` / `DROPPED` still excluded | None |
+| **Students page accounts for every ACTIVE record** | `samyak_v12146_sales_cockpit_engine.js` `/api/v12146/students/page` `buckets` | Students list without search | `{ students, olderCertificateRecords, total }`; UI "N students · M older certificate records · T total" | None |
+| **Requested form wins after navigation** | `01-core-dock-os-v700.js` `syncRequestedFormV12153` | Open Loan / Books / Request (any form) from another page | Studio switched to the requested form | None |
+| **Certificate PDF fallback = real certificate** | `samyak_v1215_cert_forms_settlement_hisab_engine.js` `/api/v1215/certificates/:certId/pdf` | Any call | `302` → `/api/v735/certificates/pdf/:certId?inline=1`; `400` empty id; `Cache-Control: no-store` | None |
+| **Sheet reconciler is not starved** | `samyak_v12133_p0_emergency_engine.js` reconciler query | Batch run (no single form id) | `PENDING_SHEET_SYNC` first; skips already-synced rows and outbox `VOID_DUPLICATE` / `VOID_DUPLICATE_RETRY` / `QUARANTINED_DUPLICATE` | Single-form run unchanged |
+| **Plush Kanha clips only** | `samyak-shell-v2.js` `CLIPS` / `ALPHA_CLIPS = {}`; `samyak-v12137-platform.js`; `samyak-v12121-kanha-3d-live.js` | Every Kanha surface | 7 plush MP4s in `/assets/kanha/opt/`; 0 alpha figurine clips; stage `data-plush-only="1"` | None |
+| **Kanha stage** | `samyak-v12153-ui-clean.css` | ≥ 768 px | 170 px `#FDFBF5` radial-feathered stage, 400 ms crossfade; page end room 192 px | None |
+| **Launcher hides behind drawer / modals** | shell `setLauncherHiddenForDrawerV12153`; CSS `body.smyk12153-kanha-drawer-open`, `body.smyk12153-modal-open`; ui-clean `modalOpen` (on-screen area only) | Kanha drawer or a full modal open | Launcher `opacity 0`, hidden, no pointer events; returns on close | None |
+| **Live Role Snapshot Card** | shell `buildKanhaSnapshotV12153` / `renderKanhaSnapshotV12153` (`#smykK2Snapshot`) | Kanha drawer opens (60 s cache) | Existing read APIs only (tasks-hub summary, cash SSOT, students / leads pages, bootstrap `homeBento`); CMD: MTD vs target %, custodian cash, approvals, top alert | Role scope enforced server-side by each API |
+| **Live-count action cards** | shell `.smyk12153-live-card`, `runKanhaCardActionV12153`; tasks hub `window.setTasksHubTabV12153` | Card click | Opens the page (Tasks tab deep-link), closes the drawer | None |
+| **Eager boot script budget** | Gate 138c `EAGER_BUDGET_V12153` | Hybrid SSR | ≤ 27 eager `<script defer>`; new modules must be lazy | CMD |
+| **Gate 171** | `portal/tests/test_v12153_gate171_pro_saas_shell_and_ui_audit.js` | Shell + 4 rules (headless CMD / Counselor / Franchise) | Build fails on regression | None |
+| **Gate 172** | `portal/tests/test_v12153_gate172_tickets_kanha_snapshot_suite.js` | All rows above (static + headless CMD / Counselor) | Build fails on regression | None |

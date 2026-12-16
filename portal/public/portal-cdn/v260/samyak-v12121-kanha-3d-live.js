@@ -103,9 +103,10 @@
     return 'idle';
   }
 
-  var PIXAR_KANHA_3D_ASSET_URL_V12123B = '/portal-cdn/v260/kanha-3d-floating-poster.png?v=12124d';
-  var PIXAR_KANHA_LOOP_MOV_V12124C = '/portal-cdn/v260/kanha-3d-floating.mov?v=12124d';
-  var PIXAR_KANHA_LOOP_WEBM_V12124C = '/portal-cdn/v260/kanha-3d-floating.webm?v=12124d';
+  // v12.1.53 (Gate 172): the medallion plays the chubby plush Bal Krishna clip (H.264 MP4) — the standing alpha
+  // figurine .mov/.webm loop is retired.
+  var PIXAR_KANHA_3D_ASSET_URL_V12123B = '/assets/kanha/opt/kanha-makkhan-chori.jpg?v=12153';
+  var PIXAR_KANHA_LOOP_MP4_V12153 = '/assets/kanha/opt/kanha-makkhan-chori.mp4?v=12153';
 
   function applyPixarRigFrameV12123b(mediaEl) {
     if (!mediaEl || !mediaEl.style) return;
@@ -208,14 +209,10 @@
       vid.playsInline = true;
       vid.width = wPx;
       vid.height = hPx;
-      var sMov = document.createElement('source');
-      sMov.src = PIXAR_KANHA_LOOP_MOV_V12124C;
-      sMov.type = 'video/mp4; codecs=hvc1';
-      var sWebm = document.createElement('source');
-      sWebm.src = PIXAR_KANHA_LOOP_WEBM_V12124C;
-      sWebm.type = 'video/webm';
-      vid.appendChild(sMov);
-      vid.appendChild(sWebm);
+      var sMp4 = document.createElement('source');
+      sMp4.src = PIXAR_KANHA_LOOP_MP4_V12153;
+      sMp4.type = 'video/mp4';
+      vid.appendChild(sMp4);
       containerEl.innerHTML = '';
       containerEl.appendChild(vid);
       existing = vid;

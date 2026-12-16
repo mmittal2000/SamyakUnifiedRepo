@@ -11,7 +11,7 @@
  *         transaction, DRYRUN BEGIN … ROLLBACK, zero row writes anywhere
  *  170.5  each index matches a real query predicate in server code
  *  170.6  optional live PG (G170_PG_URL_FILE): both indexes valid and chosen by the planner
- *  170.7  Bible §2.24 + Registry §28 (2-Week Feature Freeze Ready)
+ *  170.7  Bible §2.24 + Registry §28 (2-Week Feature Freeze — cancelled by CMD in v12.1.53)
  *  170.8  optional headless evidence (H170_REPORT, Gate 169 harness format) at 1280 / 1440
  * ============================================================================
  */
@@ -138,10 +138,10 @@ const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
   }
 
   // ---------------------------------------------------------------- 170.7
-  await check('170.7', 'Bible §2.24 + Registry §28 document v12.1.52 and the feature freeze', async () => {
+  await check('170.7', 'Bible §2.24 + Registry §28 document v12.1.52 (feature freeze now cancelled by CMD)', async () => {
     const bible = read(path.join(ROOT, '..', 'docs', 'SAMYAK_PORTAL_BIBLE.md'));
     const reg = read(path.join(ROOT, '..', 'docs', 'VALIDATIONS_AND_RULES_REGISTRY.md'));
-    assert.ok(/### 2\.24 `v12\.1\.52`/.test(bible) && /2-Week Feature Freeze Ready/.test(bible));
+    assert.ok(/### 2\.24 `v12\.1\.52`/.test(bible) && /2-Week Feature Freeze CANCELLED/.test(bible) /* v12.1.53: CMD cancelled the freeze permanently (16-Dec-2026) */);
     assert.ok(/## 28\. v12\.1\.52/.test(reg) && reg.includes('build_v700_apple_os.js --check'));
   });
 

@@ -12,6 +12,16 @@
     return String(s == null ? '' : s)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
+  // v12.1.53 (Gate 171): show royalty slabs as plain percentages (ROYALTY_15PCT -> 15%, 11%, 7.5%) — display only.
+  function fmtRoyaltyV12153(rule) {
+    var r = String(rule == null ? '' : rule).trim();
+    if (!r) return '—';
+    var m = r.match(/^ROYALTY_(\d+(?:[._]\d+)?)_?PCT$/i);
+    if (m) return m[1].replace('_', '.') + '%';
+    if (/^(ACTIVE_11_EARLY_15_STD|AUTO_11PCT_BY_3RD_ELSE_15PCT)$/i.test(r)) return '11% early · 15% standard';
+    return r.replace(/(\d+(?:[._]\d+)?)_?PCT/gi, function (_x, n) { return n.replace('_', '.') + '%'; }).replace(/_/g, ' ');
+  }
+  window.fmtRoyaltyV12153 = fmtRoyaltyV12153;
   function inr(n) {
     return '₹' + Math.round(Number(n || 0)).toLocaleString('en-IN');
   }
@@ -98,7 +108,7 @@
 
     async function refresh(silent) {
       if (!state.data && !silent) {
-        host.innerHTML = '<div class="smyk12128-wrap">Loading 🤝 Partners Hub (PostgreSQL SSOT)...</div>';
+        host.innerHTML = '<div class="smyk12128-wrap">Loading 🤝 Partners Hub…</div>';
       }
       var res = await fetchJsonWithTimeoutV12128('/api/v12128/partners/hub', {}, 10000);
       // Zero-Vanish Guard: Never overwrite hydrated Partner UI state on transient errors, timeouts, 403s, or empty responses!
@@ -227,7 +237,7 @@
           filteredDir.slice(0, 150).map(function (p) {
             var stCol = statusColorHex(p.status);
             var stCls = statusBadgeClass(p.status);
-            return '<tr data-open-p360="' + esc(p.branchCode) + '" style="cursor:pointer;border-left:4px solid ' + stCol + ';"><td><strong style="color:#0f766e;text-decoration:underline;">' + esc(p.branchCode) + '</strong></td><td>' + esc(p.city) + ' · ' + esc(p.state) + '</td><td><span class="smyk12128-pill ' + stCls + '" data-partner-status="' + esc(p.status) + '" style="' + statusBadgeStyle(p.status) + '">' + esc(p.status) + '</span></td><td>' + esc(p.contactPerson || 'Partner') + '</td><td>' + esc(p.supportOfficial) + '</td><td>' + esc(p.royaltyRule) + '</td><td><button type="button" class="smyk12128-btn" style="padding:3px 8px;font-size:11px;" data-open-p360="' + esc(p.branchCode) + '">🔭 360°</button></td></tr>';
+            return '<tr data-open-p360="' + esc(p.branchCode) + '" style="cursor:pointer;border-left:4px solid ' + stCol + ';"><td><strong style="color:#0f766e;text-decoration:underline;">' + esc(p.branchCode) + '</strong></td><td>' + esc(p.city) + ' · ' + esc(p.state) + '</td><td><span class="smyk12128-pill ' + stCls + '" data-partner-status="' + esc(p.status) + '" style="' + statusBadgeStyle(p.status) + '">' + esc(p.status) + '</span></td><td>' + esc(p.contactPerson || 'Partner') + '</td><td>' + esc(p.supportOfficial) + '</td><td>' + esc(fmtRoyaltyV12153(p.royaltyRule)) + '</td><td><button type="button" class="smyk12128-btn" style="padding:3px 8px;font-size:11px;" data-open-p360="' + esc(p.branchCode) + '">🔭 360°</button></td></tr>';
           }).join('') +
           '</tbody></table></div>';
       } else if (state.subTab === 'ONBOARDING_WORKFLOW') {
@@ -254,7 +264,7 @@
           '</div>' +
           '<div style="width:100%;overflow-x:auto;max-height:420px;"><table class="smyk12128-tbl"><thead><tr><th>Branch Code</th><th>City / State</th><th>Status</th><th>Support Official</th><th>Royalty Rule</th><th>360°</th></tr></thead><tbody>' +
           dir.slice(0, 180).map(function (p) {
-            return '<tr data-open-p360="' + esc(p.branchCode) + '" style="cursor:pointer;border-left:4px solid ' + statusColorHex(p.status) + ';"><td><strong>' + esc(p.branchCode) + '</strong></td><td>' + esc(p.city) + ' · ' + esc(p.state) + '</td><td><span class="smyk12128-pill ' + statusBadgeClass(p.status) + '" data-partner-status="' + esc(p.status) + '" style="' + statusBadgeStyle(p.status) + '">' + esc(p.status) + '</span></td><td>' + esc(p.supportOfficial) + '</td><td>' + esc(p.royaltyRule) + '</td><td><button type="button" class="smyk12128-btn" style="padding:3px 8px;font-size:11px;" data-open-p360="' + esc(p.branchCode) + '">🔭 360°</button></td></tr>';
+            return '<tr data-open-p360="' + esc(p.branchCode) + '" style="cursor:pointer;border-left:4px solid ' + statusColorHex(p.status) + ';"><td><strong>' + esc(p.branchCode) + '</strong></td><td>' + esc(p.city) + ' · ' + esc(p.state) + '</td><td><span class="smyk12128-pill ' + statusBadgeClass(p.status) + '" data-partner-status="' + esc(p.status) + '" style="' + statusBadgeStyle(p.status) + '">' + esc(p.status) + '</span></td><td>' + esc(p.supportOfficial) + '</td><td>' + esc(fmtRoyaltyV12153(p.royaltyRule)) + '</td><td><button type="button" class="smyk12128-btn" style="padding:3px 8px;font-size:11px;" data-open-p360="' + esc(p.branchCode) + '">🔭 360°</button></td></tr>';
           }).join('') + '</tbody></table></div>';
       } else if (state.subTab === 'STAFF_ONB_L1') {
         bodyHtml =
@@ -277,7 +287,7 @@
             '</div>' +
             '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
               '<input id="smyk12128TkSubj" class="smyk12128-in" style="flex:1;min-width:220px;" placeholder="Ticket subject / requirement...">' +
-              '<button type="button" class="smyk12128-btn primary" id="smyk12128TkCreateBtn">Save to PG SSOT</button>' +
+              '<button type="button" class="smyk12128-btn primary" id="smyk12128TkCreateBtn">Save Ticket</button>' +
             '</div>' +
           '</div>' +
           '<div style="overflow:auto;"><table class="smyk12128-tbl"><thead><tr><th>Ticket / Category</th><th>Branch</th><th>Subject &amp; Courier #</th><th>Owner &amp; SLA</th><th>Status</th><th>Action</th></tr></thead><tbody>' +
@@ -327,7 +337,7 @@
         '<div class="smyk12128-wrap" data-v12128-partners-hub="1" data-partners-rows="' + dir.length + '">' +
           '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">' +
             '<div><div style="font-size:18px;font-weight:900;color:#0f766e;">🤝 Partners — Existing Franchises &amp; Partner Support</div>' +
-            '<div style="font-size:12px;color:#475569;">100% PostgreSQL SSOT · Decoupled from B2B Franchise Leads · Zero-Vanish State · Priyanka Joshi &amp; Girish Goyal</div></div>' +
+            '<div style="font-size:12px;color:#475569;">Existing franchise partners · support by Priyanka Joshi &amp; Girish Goyal</div></div>' +
             '<button type="button" class="smyk12128-btn" id="smyk12128PartnersRefreshBtn">🔄 Sync PG</button>' +
           '</div>' +
           (state.toast ? '<div style="margin:8px 0;padding:8px 10px;border-radius:9px;background:#ecfdf5;border:1px solid #6ee7b7;font-size:12px;font-weight:800;color:#065f46;">' + esc(state.toast) + '</div>' : '') +
@@ -362,7 +372,7 @@
             ];
             var pTickets = tickets.filter(function (t) { return String(t.branch || '').toLowerCase().indexOf(String(p.city || p.branchCode || '').toLowerCase()) >= 0; });
             var pBody = state.p360Tab === 'OVERVIEW'
-              ? '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;"><div><strong>Branch Code:</strong> ' + esc(p.branchCode) + '</div><div><strong>City / State:</strong> ' + esc(p.city) + ', ' + esc(p.state) + '</div><div><strong>Partner Contact:</strong> ' + esc(p.contactPerson || 'Partner') + '</div><div><strong>Support Official:</strong> ' + esc(p.supportOfficial) + '</div><div><strong>Royalty Rule:</strong> ' + esc(p.royaltyRule) + '</div><div><strong>Helpline:</strong> ' + esc(p.branchNumber || '74138.10777') + '</div></div>'
+              ? '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;"><div><strong>Branch Code:</strong> ' + esc(p.branchCode) + '</div><div><strong>City / State:</strong> ' + esc(p.city) + ', ' + esc(p.state) + '</div><div><strong>Partner Contact:</strong> ' + esc(p.contactPerson || 'Partner') + '</div><div><strong>Support Official:</strong> ' + esc(p.supportOfficial) + '</div><div><strong>Royalty Rule:</strong> ' + esc(fmtRoyaltyV12153(p.royaltyRule)) + '</div><div><strong>Helpline:</strong> ' + esc(p.branchNumber || '74138.10777') + '</div></div>'
               : state.p360Tab === 'MILESTONES'
                 ? '<div><strong>5-Stage Center Launch Tracker:</strong><ul style="margin:8px 0;padding-left:18px;line-height:1.8;"><li>1. Deal Done &amp; Token Confirmed — ✅ Completed</li><li>2. Franchise Agreement Execution — ' + (p.status === 'Active' ? '✅ Signed' : '⏳ In Progress') + '</li><li>3. Signage, Lab &amp; Portal Setup — ' + (p.status === 'Active' ? '✅ Completed' : '⏳ Scheduled') + '</li><li>4. Welcome Kit &amp; 777 SIM Dispatch — ' + (p.status === 'Active' ? '✅ Delivered' : '📦 Queued') + '</li><li>5. Center Live &amp; Monthly Royalty Billing — ' + (p.status === 'Active' ? '🟢 Live' : '🔵 Pre-Launch') + '</li></ul></div>'
                 : state.p360Tab === 'STUDENTS_REV'
@@ -370,7 +380,7 @@
                   : state.p360Tab === 'TICKETS'
                     ? '<div><strong>Partner Support Tickets (' + pTickets.length + '):</strong>' + (pTickets.length ? pTickets.map(function (t) { return '<div style="padding:6px 0;border-bottom:1px solid #e2e8f0;"><strong>' + esc(t.ticketId) + '</strong> · ' + esc(t.category) + ' · ' + esc(t.subject) + ' (' + esc(t.status) + ')</div>'; }).join('') : '<div style="color:#64748b;margin-top:6px;">No open support tickets for this center.</div>') + '</div>'
                     : state.p360Tab === 'ROYALTY'
-                      ? '<div><strong>Royalty &amp; Exam Fee Deduction Ledger (R85 + R9):</strong> Rule: <code>' + esc(p.royaltyRule) + '</code> (11% Early / 15% Standard + 18% GST + ₹354 SIM − Auto-Deducted Exam Fees).<div style="margin-top:8px;"><button type="button" class="smyk12128-btn indigo" onclick="if(window.launchFranchiseRoyaltyCalcV12127)window.launchFranchiseRoyaltyCalcV12127();">🏛️ Open Monthly Royalty Calculator →</button></div></div>'
+                      ? '<div><strong>Royalty &amp; Exam Fee Deduction Ledger (R85 + R9):</strong> Royalty: <strong>' + esc(fmtRoyaltyV12153(p.royaltyRule)) + '</strong> (11% Early / 15% Standard + 18% GST + ₹354 SIM − Auto-Deducted Exam Fees).<div style="margin-top:8px;"><button type="button" class="smyk12128-btn indigo" onclick="if(window.launchFranchiseRoyaltyCalcV12127)window.launchFranchiseRoyaltyCalcV12127();">🏛️ Open Monthly Royalty Calculator →</button></div></div>'
                       : '<div><strong>Partner Compliance &amp; Agreement Documents:</strong> KYC, Franchise Agreement, Welcome Kit POD, 777 SIM Allocation, and Non-Brand-Owned Staff Onboarding files stored in Samyak PG SSOT.</div>';
             return '<div id="smyk12130Partner360Modal" data-partner-360-workspace="1" style="position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:99992;display:flex;align-items:center;justify-content:center;padding:16px;">' +
               '<div style="background:#fff;border-radius:16px;max-width:860px;width:100%;max-height:88vh;overflow:auto;padding:18px;border-top:5px solid ' + statusColorHex(p.status) + ';box-shadow:0 24px 60px rgba(0,0,0,.35);">' +
@@ -493,13 +503,13 @@
           subject: (host.querySelector('#smyk12128TkSubj') || {}).value || 'Partner Support Ticket'
         };
         var r = await fetchJsonWithTimeoutV12128('/api/v12128/partners/tickets', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }, 10000);
-        state.toast = r.ok ? '✅ Ticket ' + r.ticket.ticketId + ' saved to PG SSOT & queued to async Sheet outbox!' : (r.error || 'Error');
+        state.toast = r.ok ? '✅ Ticket ' + r.ticket.ticketId + ' saved!' : (r.error || 'Error');
         refresh(true);
       };
       host.querySelectorAll('[data-res-tk]').forEach(function (b) {
         b.onclick = async function () {
           var r = await fetchJsonWithTimeoutV12128('/api/v12128/partners/tickets/resolve', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ticketId: b.getAttribute('data-res-tk'), status: 'RESOLVED', resolutionNote: 'Resolved cleanly via Partners Desk' }) }, 10000);
-          state.toast = r.ok ? '✅ Ticket resolved & persisted to PG SSOT!' : (r.error || 'Error');
+          state.toast = r.ok ? '✅ Ticket resolved!' : (r.error || 'Error');
           refresh(true);
         };
       });
@@ -630,7 +640,7 @@
           })
         }, 10000);
         if (r && r.ok) showAddModal = false;
-        toast = r && r.ok ? '✅ Saved to PostgreSQL SSOT & queued one-way mirror to 2026 Fees!Exp!' : ((r && r.error) || 'Error');
+        toast = r && r.ok ? '✅ Saved!' : ((r && r.error) || 'Error');
         load();
       };
       host.querySelectorAll('.smyk12128-mark-paid-btn').forEach(function (btn) {
@@ -704,8 +714,8 @@
         '<div class="smyk12128-wrap" data-v12128-mm-rent-sync="1" style="margin-bottom:14px;border-top:3px solid #6d5dfb;">' +
           '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">' +
             '<div><div style="font-size:15.5px;font-weight:900;color:#4338ca;">🏠 MM Assets &amp; Tenant Rent Tracker — Last Rent (Col K) &amp; Expected Rent (Col L)</div>' +
-            '<div style="font-size:11.5px;color:#475569;">Synced from Sheet1!A1:L10 into PostgreSQL SSOT · CMD Inline Edits mirror one-way back to Cols K &amp; L</div></div>' +
-            '<span class="smyk12128-pill ok">PG SSOT · ' + Number(d.toLetCount || 0) + ' To-Let</span>' +
+            '<div style="font-size:11.5px;color:#475569;">Property rent register · inline edits save instantly</div></div>' +
+            '<span class="smyk12128-pill ok">' + Number(d.toLetCount || 0) + ' To-Let</span>' +
           '</div>' +
           (toast ? '<div style="margin-bottom:8px;padding:7px 10px;border-radius:8px;background:#ecfdf5;border:1px solid #6ee7b7;font-size:12px;font-weight:800;">' + esc(toast) + '</div>' : '') +
           '<div style="overflow:auto;"><table class="smyk12128-tbl"><thead><tr><th>Property</th><th>Status / Tenant</th><th>Current Rent</th><th>Last Rent (Col K)</th><th>Expected Rent (Col L)</th><th>CMD Save</th></tr></thead><tbody>' +
@@ -825,7 +835,7 @@
             '<input id="smykHrLSig" class="smyk12128-in" placeholder="Signatory" value="Authorized Signatory — HR & Management">' +
             '<input id="smykHrLEmail" type="email" class="smyk12128-in" placeholder="Optional Candidate Email">' +
           '</div>' +
-          '<button type="button" class="smyk12128-btn primary" id="smykHrLGenBtn">📄 Generate &amp; Log Official PDF (PG SSOT)</button>' +
+          '<button type="button" class="smyk12128-btn primary" id="smykHrLGenBtn">📄 Generate Official PDF</button>' +
           '<div style="font-weight:900;margin:14px 0 6px;">Issued HR Letters Log (' + (d.issuedLetters || []).length + ')</div>' +
           '<div style="overflow:auto;max-height:240px;"><table class="smyk12128-tbl"><thead><tr><th>Letter ID / Type</th><th>Candidate &amp; Role</th><th>Branch</th><th>Annual CTC</th><th>Issued By</th><th>PDF</th></tr></thead><tbody>' +
           (d.issuedLetters || []).map(function (l) {

@@ -55,12 +55,19 @@ function reqRaw(port, method, reqPath, body, headers = {}) {
   console.log('\n=== GATE 136 (v12.1.17 DELETE-FIRST UI, COURSES v23.0, MM GALLERY, FORMS & HR/KIOSK) SUITE ===');
 
   // 136.1 Part 1 — Ask Kanha 3D Showcase (NO flat beige circle, Hinglish-only, rigid action header, single-channel audio mutex)
+  // v12.1.38 moved Ask Kanha from the muse companion into the Shell v2 Kanha engine (samyak-shell-v2.js), which is now the
+  // sole owner of the stage, the rigid control row and the audio mutex — assert the same Part 1 contract there.
   const museSrc = fs.readFileSync(path.join(CDN, 'samyak_muse_companion_v1080.js'), 'utf8');
-  assert.ok(museSrc.includes('smyk-kanha12117-stage') && museSrc.includes('smyk-kanha12117-icons'), 'Kanha 3D Showcase & rigid icon header must be mounted');
-  assert.ok(!museSrc.includes('Talk or Type · 🪈 Bansuri Spotlight'), 'Meaningless filler subtitle must be deleted');
-  assert.ok(!museSrc.includes('id="smykMuseVoiceLangBtn"'), 'Language toggle button must be deleted (Hinglish-only)');
-  assert.ok(museSrc.includes('window.stopAllKanhaAudio = stopAllKanhaAudioV12117'), 'Global single-channel audio mutex stopAllKanhaAudio must exist');
-  assert.ok(museSrc.includes('/api/v12115/companion/stt'), 'MediaRecorder Gemini STT fallback must be wired');
+  const kanhaSrc = fs.readFileSync(path.join(CDN, 'samyak-shell-v2.js'), 'utf8');
+  const legacyMounted = museSrc.includes('smyk-kanha12117-stage') && museSrc.includes('smyk-kanha12117-icons');
+  const shellV2Mounted = kanhaSrc.includes("stage.id = 's137KanhaStage'") && kanhaSrc.includes('<div class="smyk-k2-controls">') && kanhaSrc.includes('data-k2-btn="mic"') && kanhaSrc.includes('data-k2-btn="voice"');
+  assert.ok(legacyMounted || shellV2Mounted, 'Kanha 3D Showcase & rigid icon header must be mounted');
+  for (const src of [museSrc, kanhaSrc]) {
+    assert.ok(!src.includes('Talk or Type · 🪈 Bansuri Spotlight'), 'Meaningless filler subtitle must be deleted');
+    assert.ok(!src.includes('id="smykMuseVoiceLangBtn"'), 'Language toggle button must be deleted (Hinglish-only)');
+  }
+  assert.ok(museSrc.includes('window.stopAllKanhaAudio = stopAllKanhaAudioV12117') || kanhaSrc.includes('window.stopAllKanhaAudio = stopAllKanhaAudio;'), 'Global single-channel audio mutex stopAllKanhaAudio must exist');
+  assert.ok(museSrc.includes('/api/v12115/companion/stt') || kanhaSrc.includes('/api/v12115/companion/stt'), 'MediaRecorder Gemini STT fallback must be wired');
   console.log('  [PASS] 136.1 Ask Kanha 3D Showcase (Zero Beige Circle, Hinglish-Only, Rigid Icons, Audio Mutex & Mic STT) Verified');
 
   // 136.2 Part 2 — Samyak Brain UI Scrub (Zero duplicate Ask Muse/Buddy button, zero dev jargon) + Student 360° Date Window
