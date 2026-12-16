@@ -832,8 +832,19 @@ async function syncMerittoParallelDeltaV560(pool, customKeys = {}) {
   const headers = { 'access-key': ak, 'secret-key': sk };
 
   // 1. Pull latest updated leads from Mumbai IP (`asia-south1` -> `api.nopaperforms.io`)
-  const leadRes = await httpsJsonPostV560('https://api.nopaperforms.io/lead/v1/list', headers, { page: 1, limit: 100 });
-  const rawList = (leadRes.json && leadRes.json.data && (leadRes.json.data.list || leadRes.json.data.leads)) || [];
+  // v12.1.55 (Gate 174): page through the delta (100 per page, up to 20 pages = 2,000 leads per run) instead of only
+  // page 1 — a busy day no longer stops at the first 100 leads. Stops at the first short / failed page.
+  const LEAD_PAGE_LIMIT_V12155 = 100;
+  const LEAD_MAX_PAGES_V12155 = 20;
+  let leadRes = { ok: false };
+  const rawList = [];
+  for (let pg = 1; pg <= LEAD_MAX_PAGES_V12155; pg++) {
+    const r = await httpsJsonPostV560('https://api.nopaperforms.io/lead/v1/list', headers, { page: pg, limit: LEAD_PAGE_LIMIT_V12155 });
+    if (pg === 1) leadRes = r;
+    const chunk = (r.json && r.json.data && (r.json.data.list || r.json.data.leads)) || [];
+    rawList.push(...chunk);
+    if (!r.ok || chunk.length < LEAD_PAGE_LIMIT_V12155) break;
+  }
   for (const item of rawList) {
     const mob = cleanMob10V530(item.mobile || item.phone || item.registered_mobile || '');
     if (!mob) continue;

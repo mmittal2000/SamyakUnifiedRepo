@@ -209,7 +209,7 @@ function createFakeDomEnv() {
   }
   const tktSrc = fs.readFileSync(path.join(CDN_DIR, 'samyak-v1219-helpdesk-tickets.js'), 'utf8');
   assert(tktSrc.includes('🎤 Speak Issue') && tktSrc.includes('⏹ Stop Recording'), 'Helpdesk must use clean 🎤 Speak Issue / ⏹ Stop Recording labels');
-  assert(tktSrc.includes("const voiceLang = 'en-IN'"), 'Helpdesk must lock voiceLang to en-IN Hinglish');
+  assert(tktSrc.includes("const voiceLang = 'en-IN'") || tktSrc.includes("const voiceLang = cleanStr(pf.voiceLang) === 'hi-IN' ? 'hi-IN' : 'en-IN';"), 'Helpdesk voiceLang defaults to en-IN Hinglish (v12.1.55: explicit हिं opt-in from + Quick-Create only)');
   assert(tktSrc.includes('rec.continuous = true') && tktSrc.includes('rec.interimResults = true'), 'Helpdesk must enable continuous + interimResults');
   console.log('  [PASS] 1. Zero 🇬🇧 EN/HI toggles across all 6 core voice/issue CDN assets');
 

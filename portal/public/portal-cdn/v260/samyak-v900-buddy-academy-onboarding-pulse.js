@@ -158,7 +158,7 @@
     const utilDefs = [
       { id: 'smyk890RupeeCashBtn', bg: '#047857', svg: 'CASH', lbl: 'Cash', tip: '₹ Branch Cash & Saturday HISAB Settlement' },
       { id: 'smyk760SpotlightBtn', bg: '#b45309', svg: 'SEARCH', lbl: 'Find', tip: 'Search Whole Portal (Ctrl+K)' },
-      { id: 'smyk890VideoTopBtn',  bg: '#0284c7', svg: 'VIDEO', lbl: 'Guide', tip: 'Context-Sensitive Screen & Voice Video Guide (Auto-Play)' }
+      { id: 'smyk890VideoTopBtn',  bg: '#0284c7', svg: 'VIDEO', lbl: 'Guide', tip: 'Help & Training — open the live Learn & Help hub' }
     ];
     utilDefs.forEach((u) => {
       const el = document.getElementById(u.id);
@@ -433,92 +433,25 @@
   };
 
   // ==========================================================================
-  // 3. MERGED CONTEXT-SENSITIVE AUTO-PLAY VOICE + ACTUAL-SCREEN VIDEO GUIDE
+  // 3. Help & Training entry (v12.1.55, Gate 174): the legacy v9.0 intermediate mock-screen guide engine
+  //    (catalog, cursor timers, spotlight banners, auto-play voice) is fully deleted; only the close/stop
+  //    shims stay so older callers never throw.
   // ==========================================================================
-  const VG900 = {
-    catalog: null,
-    chapterId: 'DAY1_MASTER_TOUR',
-    subTabId: 'TOP_BAR_AND_ACTIONS',
-    audio: null,
-    voiceReplyOn: true,
-    autoPlayOnPortalTabSwitch: false,
-    cursorTimer: null,
-    openSeq: 0,
-    isClosed: true
-  };
+  const VG900 = { isClosed: true, openSeq: 0, autoPlayOnPortalTabSwitch: false };
 
   function stopVideoAudio900() {
-    if (VG900.audio) {
-      try {
-        VG900.audio.pause();
-        VG900.audio.currentTime = 0;
-        VG900.audio.src = '';
-      } catch (_e) {}
-      VG900.audio = null;
-    }
     try {
       document.querySelectorAll('#smyk900VideoStudioModal audio, #smyk900VideoStudioModal video').forEach((mediaEl) => {
         try { mediaEl.pause(); mediaEl.currentTime = 0; } catch (_e2) {}
       });
     } catch (_e3) {}
-    if (VG900.cursorTimer) {
-      clearInterval(VG900.cursorTimer);
-      VG900.cursorTimer = null;
-    }
     if (window.speechSynthesis) {
       try { window.speechSynthesis.cancel(); } catch (_e) {}
     }
   }
 
-  function speakTextHinglish900(text) {
-    if (!VG900.voiceReplyOn || !window.speechSynthesis || !text) return;
-    if (typeof window.isTrustedAudioGestureV12126 === 'function' && !window.isTrustedAudioGestureV12126()) return;
-    try {
-      window.speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(text);
-      u.lang = 'en-IN';
-      u.rate = 1.02;
-      window.SamyakNaturalHinglishAudioV982 ? window.SamyakNaturalHinglishAudioV982.speak(u && u.text) : (u);
-    } catch (_e) {}
-  }
-
-  function spotlightLiveDomElementV900(selector, wherePath, targetTab, targetSubTab) {
-    document.querySelectorAll('.smyk900-live-spotlight-target').forEach((el) => el.classList.remove('smyk900-live-spotlight-target'));
-    const oldBanner = document.getElementById('smyk900FloatingPointerBanner');
-    if (oldBanner) oldBanner.remove();
-
-    const applyHighlight = () => {
-      const target = selector ? document.querySelector(selector) : null;
-      if (target) {
-        target.classList.add('smyk900-live-spotlight-target');
-        try { target.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (_e) {}
-      }
-      const b = document.createElement('div');
-      b.id = 'smyk900FloatingPointerBanner';
-      b.innerHTML = `
-        <span style="font-size:20px;">👉</span>
-        <div style="flex:1;">
-          <div style="font-size:10.5px;color:#38bdf8;text-transform:uppercase;letter-spacing:0.05em;">LIVE PORTAL SPOTLIGHT — WHERE &amp; HOW</div>
-          <div>${esc(wherePath || 'Highlighted right on your active screen!')}</div>
-        </div>
-        <button type="button" onclick="this.parentElement.remove();document.querySelectorAll('.smyk900-live-spotlight-target').forEach(e=>e.classList.remove('smyk900-live-spotlight-target'));" style="padding:5px 10px;border-radius:8px;border:none;background:#334155;color:#fff;font-weight:800;cursor:pointer;">Got It ✓</button>
-      `;
-      document.body.appendChild(b);
-      setTimeout(() => {
-        if (b.parentElement) b.remove();
-        document.querySelectorAll('.smyk900-live-spotlight-target').forEach((el) => el.classList.remove('smyk900-live-spotlight-target'));
-      }, 11000);
-    };
-
-    if (targetTab && typeof window.navV700 === 'function') {
-      Promise.resolve(window.navV700(targetTab, targetSubTab || '')).finally(() => setTimeout(applyHighlight, 280));
-    } else {
-      applyHighlight();
-    }
-  }
-
-  // v12.1.50: the legacy v9.0 context-sensitive mock-screen video overlay (fake records such as
-  // ACT-CORR-2612-101) is DELETED. Every entry point (Help ❓, Guide button, V880 / V890 aliases) opens the
+  // v12.1.50: the legacy v9.0 context-sensitive mock-screen video overlay (fake demo records)
+  // is DELETED. Every entry point (Help ❓, Guide button, V880 / V890 aliases) opens the
   // real, live Learn & Help hub.
   window.openContextVoiceVideoGuideV900 = async function (_optChapterOrTab, _optSubTabId, isAutoTriggered) {
     if (isAutoTriggered) return;

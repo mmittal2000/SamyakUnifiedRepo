@@ -141,7 +141,11 @@
     if (!stage) return null;
     const root = activeRoot(stage);
     const tab = String((window.STATE && window.STATE.activeTab) || '').toUpperCase();
-    const fran = () => { const f = root.querySelector('.smyk854-wrap'); return (f && f.parentElement) ? { kind: 'franchise', anchor: f.parentElement, legacy: [f.parentElement] } : null; };
+    // v12.1.55 (Gate 174): the Franchise Leads Smart Workspace belongs to the "Franchise Leads CRM" sub-tab ONLY.
+    // .smyk854-wrap is present on every Franchise sub-tab, so without this guard the cockpit hid Onboarding / Sales
+    // Performance / every More ▾ item behind the leads view. On any other sub-tab it unmounts (host.remove()).
+    const franSub = () => { const st = window.STATE || {}; return String((st.subTab && st.subTab.FRANCHISE) || st.franchiseSubTab || 'FRANCHISE_LEADS_CRM').toUpperCase(); };
+    const fran = () => { if (franSub() !== 'FRANCHISE_LEADS_CRM') return null; const f = root.querySelector('.smyk854-wrap'); return (f && f.parentElement) ? { kind: 'franchise', anchor: f.parentElement, legacy: [f.parentElement] } : null; };
     const retail = () => { const r = root.querySelector('[onclick*="setLeadsFilterV833(\'queue\'"]'); return r ? climb(root, r, 'retail') : null; };
     const students = () => { const s = root.querySelector('#stuSearchQ'); return s ? climb(root, s, 'students') : null; };
     if (tab === 'STUDENTS') return students();
@@ -165,7 +169,13 @@
     augmentSettingsKillSwitch();
     const m = findMount();
     let host = document.getElementById('smyk12146Cockpit');
-    if (!m) { if (S.focus) toggleFocus(false); if (host) host.remove(); return; }
+    if (!m) {
+      if (S.focus) toggleFocus(false);
+      if (host) host.remove();
+      // v12.1.55: never leave a sub-tab body hidden behind a cockpit that is no longer mounted.
+      document.querySelectorAll('#smyk700AppleOsStage .smyk12146-legacy-hidden').forEach((n) => n.classList.remove('smyk12146-legacy-hidden'));
+      return;
+    }
     if (S.unavailable[m.kind]) return; // 503 → classic view only for this kind
     if (!smartOn()) { if (host) host.remove(); (m.legacy || []).forEach((n) => n.classList.remove('smyk12146-legacy-hidden')); showSmartReturn(); return; }
     if (host && host.nextElementSibling === m.anchor && host.getAttribute('data-kind') === m.kind) { applyLegacy(m); return; }

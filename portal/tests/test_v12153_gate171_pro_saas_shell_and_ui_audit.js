@@ -158,6 +158,8 @@ async function auditRole(base, who, vw, vh, opts) {
   await fetch(base + '/__harness/fixtures', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ slowRetailMs: 0 }) });
   const p = await openPage({ width: vw, height: vh });
   try {
+    // v12.1.55 (Gate 174): Classic Top-Bar is the default; this gate audits the opt-in Pro Sidebar, so it opts in.
+    await p.send('Page.addScriptToEvaluateOnNewDocument', { source: "try { localStorage.setItem('smyk_layout_mode_v12154', 'pro'); } catch (_e) {}" });
     await p.navigate(`${base}/?g171=${Date.now()}`);
     const ready = await waitReady(p);
     check(`${who} ${vw}: portal ready with sidebar`, ready);

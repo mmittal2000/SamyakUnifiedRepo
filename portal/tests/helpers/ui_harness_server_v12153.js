@@ -63,6 +63,14 @@ app.get('/api/kanha/greeting', (req, res) => {
 });
 app.get('/api/v12132/cash/ssot', (req, res) => res.json({ ok: true, topPillLabel: 'Branch Cash', topPillCashInHandRs: 12345, activeBranch: null, custodianSummary: { custodianCount: 3, totalLiveCashInHandRs: 250000 } }));
 
+// Gate 174 fixtures: real course catalogue (seed fallback, no DB), zero-count live phases, Kanha chat + TTS (tiny valid WAV).
+app.use((req, res, next) => (req.path === '/api/v70/fees' ? real(req, res, next) : next()));
+const desksV12155 = require(path.join(PORTAL, 'server', 'samyak_v12155_desks_engine'));
+app.get('/api/v12155/cert-placement/phases', async (req, res) => res.json(Object.assign({ ok: true, scope: 'NETWORK' }, await desksV12155.computePhasesV12155({ query: async () => ({ rows: [] }) }, { seeAll: true, branchKeys: [] }))));
+const wavV12155 = (() => { const n = 1600; const b = Buffer.alloc(44 + n, 128); b.write('RIFF', 0, 'latin1'); b.writeUInt32LE(36 + n, 4); b.write('WAVEfmt ', 8, 'latin1'); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(8000, 24); b.writeUInt32LE(8000, 28); b.writeUInt16LE(1, 32); b.writeUInt16LE(8, 34); b.write('data', 36, 'latin1'); b.writeUInt32LE(n, 40); return b; })();
+app.post(['/api/v12115/companion/speak', '/api/kanha/tts'], (req, res) => res.json({ ok: true, engine: 'harness-wav', mimeType: 'audio/wav', audioBytes: wavV12155.length, audioBase64: wavV12155.toString('base64') }));
+app.post('/api/kanha/chat', (req, res) => res.json({ ok: true, reply: 'Radhe Radhe! Aapke 3 tasks pending hain — Tasks tab kholun? Radhe Radhe.' }));
+
 app.all(/^\/api\//, (req, res) => res.json({ ok: true, items: [], rows: [], data: [], total: 0 }));
 const createMumbaiV34Engine = require(path.join(PORTAL, 'server', 'mumbai_v34_hybrid_engine'));
 app.use(createMumbaiV34Engine({ pool: null }).router);

@@ -42,6 +42,11 @@
   var flutePlaying = false;
   var micOn = false;
   var talkSessionActive = false;
+  // v12.1.55 (Gate 174): Turn-1 greeting survives the live client's own reset; any user stop (✕ / Esc / outside) kills it.
+  var greetingTokenV12155 = 0;
+  var greetingPlayingV12155 = false;
+  var hasSpokenRadheGreeting = false;
+  var talkSeqV12155 = 0;
   var voiceEnabled = false;
   var ttsPlaying = false;
   var lastTtsEndedAt = 0;
@@ -226,18 +231,23 @@
     clearTimeout(micResumeTimer);
     clearTimeout(ttsSafetyTimer);
     ttsSafetyTimer = 0;
-    if (!opts.keepTalk) {
+    // v12.1.55 (Gate 174): the live client's own reset (skipLiveWsStop) is NOT a user stop — it used to clear the
+    // Talk session, so a slow / failed Gemini Live socket left 🎤 Talk silent with no fallback.
+    if (!opts.keepTalk && !opts.skipLiveWsStop) {
       talkSessionActive = false;
     }
-    if (activeBufferSource) {
+    if (!opts.skipLiveWsStop) greetingTokenV12155 += 1;
+    var keepGreetingAudio = Boolean(opts.skipLiveWsStop && greetingPlayingV12155);
+    if (activeBufferSource && !keepGreetingAudio) {
       try { activeBufferSource.onended = null; activeBufferSource.stop(0); } catch (_eBs) {}
       try { activeBufferSource.disconnect(); } catch (_eBd) {}
       activeBufferSource = null;
     }
-    if (activeAudioEl) {
+    if (activeAudioEl && !keepGreetingAudio) {
       try { activeAudioEl.onended = null; activeAudioEl.onerror = null; activeAudioEl.pause(); activeAudioEl.removeAttribute('src'); } catch (_eA) {}
       activeAudioEl = null;
     }
+    if (!keepGreetingAudio) greetingPlayingV12155 = false;
     stopFluteAudioV2();
     try {
       if (window.speechSynthesis && typeof window.speechSynthesis.cancel === 'function') {
@@ -267,7 +277,11 @@
   function stripNonFirstTurnRadhe(text, isTurnOne) {
     var t = String(text || '').trim();
     if (isTurnOne) return t;
-    return t.replace(/^\s*(?:🦚\s*)?(?:radhe[\s-]*radhe|jai\s*shri\s*krishna|jai\s*kanha)[!.,:\s—-]*/i, '').trim() || t;
+    // v12.1.55 (Gate 174): after Turn 1, "Radhe Radhe" is removed everywhere in the reply (not only as a prefix).
+    var out = t.replace(/^\s*(?:🦚\s*)?(?:radhe[\s-]*radhe|jai\s*shri\s*krishna|jai\s*kanha)[!.,:\s—-]*/i, '')
+      .replace(/(?:🦚\s*)?radhe[\s-]*radhe[!.,:—-]*\s*/gi, '')
+      .replace(/\s{2,}/g, ' ').trim();
+    return out || 'Ji, bataiye!';
   }
 
   async function speakKanhaClickOnlyV2(rawText, opts) {
@@ -280,7 +294,13 @@
     if (spokenMessageIds && spokenMessageIds.has(msgKey)) return false;
     if (spokenMessageIds) spokenMessageIds.add(msgKey);
 
-    var gen = stopAllKanhaAudio({ keepMic: micOn, keepTalk: talkSessionActive });
+    // v12.1.55: the Turn-1 greeting never pre-stops the live socket that is connecting in parallel; it is cancelled
+    // only by a user stop (greetingTokenV12155), so the live client's own reset cannot swallow it.
+    var isGreetV12155 = Boolean(opts.isGreetingV12151);
+    var gen = isGreetV12155 ? audioGen : stopAllKanhaAudio({ keepMic: micOn, keepTalk: talkSessionActive });
+    var gTokV12155 = greetingTokenV12155;
+    var staleV12155 = function () { return isGreetV12155 ? (gTokV12155 !== greetingTokenV12155) : (gen !== audioGen); };
+    if (isGreetV12155) greetingPlayingV12155 = true;
     ttsPlaying = true;
     lastSpokenTextNorm = normText;
     // Pause Web Speech dictation cleanly while audio plays so speakers NEVER self-transcribe
@@ -297,12 +317,14 @@
       activeBufferSource = null;
       if (activeAudioEl) activeAudioEl = null;
       ttsPlaying = false;
+      if (isGreetV12155) greetingPlayingV12155 = false;
       lastTtsEndedAt = Date.now();
-      setStageMoodStateV2((micOn || talkSessionActive) ? 'listening' : 'idle');
-      if ((micOn || talkSessionActive) && drawerOpen) {
+      setStageMoodStateV2((micOn || talkSessionActive || liveVoiceActiveV12151) ? 'listening' : 'idle');
+      // v12.1.55: while Gemini Live owns the mic, never re-arm Web Speech underneath it (double listener).
+      if ((micOn || talkSessionActive) && drawerOpen && !liveVoiceActiveV12151) {
         clearTimeout(micResumeTimer);
         micResumeTimer = setTimeout(function () {
-          if ((micOn || talkSessionActive) && drawerOpen && !ttsPlaying) {
+          if ((micOn || talkSessionActive) && drawerOpen && !ttsPlaying && !liveVoiceActiveV12151) {
             if (recInstance) {
               try { recInstance.start(); } catch (_eRes) { armContinuousSpeechRecV2(); }
             } else {
@@ -319,9 +341,9 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ text: text.slice(0, 420), companion: 'kanha', lang: 'hi-IN' })
       });
-      if (gen !== audioGen) { ttsPlaying = false; return false; }
+      if (staleV12155()) { ttsPlaying = false; if (isGreetV12155) greetingPlayingV12155 = false; return false; }
       var data = await res.json().catch(function () { return null; });
-      if (gen !== audioGen || !data || !data.audioBase64) {
+      if (staleV12155() || !data || !data.audioBase64) {
         finishTts();
         return false;
       }
@@ -348,7 +370,7 @@
             kanhaAudioCtx.decodeAudioData(bytes.buffer.slice(0)),
             new Promise(function (_res, rej) { setTimeout(function () { rej(new Error('decodeAudioData_timeout')); }, 3500); })
           ]);
-          if (gen !== audioGen) { ttsPlaying = false; return false; }
+          if (staleV12155()) { ttsPlaying = false; if (isGreetV12155) greetingPlayingV12155 = false; return false; }
           var srcNode = kanhaAudioCtx.createBufferSource();
           srcNode.buffer = decodedBuf;
           srcNode.connect(kanhaAudioCtx.destination);
@@ -365,7 +387,7 @@
       }
 
       if (!playedViaWebAudio) {
-        if (gen !== audioGen) { ttsPlaying = false; return false; }
+        if (staleV12155()) { ttsPlaying = false; if (isGreetV12155) greetingPlayingV12155 = false; return false; }
         var el = kanhaAudioEl || new window.Audio();
         kanhaAudioEl = el;
         el.muted = false;
@@ -388,13 +410,16 @@
   // trusted click on 🎤 Talk or 🔊 Voice (never on load / drawer open, never on follow-up turns).
   function speakGreetingOnceV12151(ev) {
     if (!ev || ev.isTrusted === false) return Promise.resolve(false);
-    if (wasGreetedThisSessionV12151()) return Promise.resolve(false);
+    if (hasSpokenRadheGreeting || wasGreetedThisSessionV12151()) return Promise.resolve(false);
+    // v12.1.55 (Gate 174): fixed Turn-1 line, spoken immediately from the click (no greeting round-trip first);
+    // the session flag is set BEFORE the live socket opens, so /ws/kanha-live (?greeted=1) never greets again.
+    hasSpokenRadheGreeting = true;
     markGreetedV12151();
-    return fetchKanhaGreetingV12151().then(function (g) {
-      var v = getViewerInfoV2();
-      var line = (g && g.greeting) || ('Radhe Radhe, ' + v.firstName + ' Ji!');
-      return speakKanhaClickOnlyV2(line, { fromUserTurn: true, msgId: 'greeting-v12151', isGreetingV12151: true });
-    });
+    var v = getViewerInfoV2();
+    var line = 'Radhe Radhe, ' + v.firstName + ' Ji! Bataiye aaj kya karna hai?';
+    window.__SMYK_KANHA_GREETING_COUNT_V12155 = (window.__SMYK_KANHA_GREETING_COUNT_V12155 || 0) + 1;
+    window.__SMYK_KANHA_GREETING_LINE_V12155 = line;
+    return speakKanhaClickOnlyV2(line, { fromUserTurn: true, msgId: 'greeting-v12151', isGreetingV12151: true });
   }
 
   // =========================================================================
@@ -516,6 +541,15 @@
       else if (stageMoodState === 'celebrating') stEl.classList.add('is-celebrating');
       stEl.setAttribute('data-kanha-state', stageMoodState);
     });
+    // v12.1.55 (Gate 174): crisp in-drawer status while Talk is on.
+    var vs = document.getElementById('smykK2VoiceStatus');
+    if (vs) {
+      var talkOnVs = Boolean(micOn || talkSessionActive || liveVoiceActiveV12151 || ttsPlaying);
+      var vsState = !talkOnVs ? '' : (stageMoodState === 'speaking' || ttsPlaying ? 'speaking' : 'listening');
+      vs.hidden = !vsState;
+      vs.setAttribute('data-state', vsState);
+      vs.textContent = vsState === 'speaking' ? '🔊 Speaking...' : (vsState === 'listening' ? '🎙️ Listening...' : '');
+    }
   }
 
   function advanceIdleClipV2() {
@@ -1180,6 +1214,8 @@
     d.querySelectorAll('[data-k2-tab]').forEach(function (t) {
       t.classList.toggle('is-active', t.getAttribute('data-k2-tab') === drawerTab);
     });
+    if (!talkActive && !ttsPlaying) { var vsOff = document.getElementById('smykK2VoiceStatus'); if (vsOff) { vsOff.hidden = true; vsOff.textContent = ''; vsOff.setAttribute('data-state', ''); } }
+    else setStageMoodStateV2(ttsPlaying ? 'speaking' : stageMoodState);
   }
 
   function appendChatMsgV2(who, text) {
@@ -1448,6 +1484,7 @@
   function startHinglishMicV2(ev) {
     unlockKanhaAudioOutputV2();
     if (micOn || talkSessionActive || liveVoiceActiveV12151) {
+      talkSeqV12155 += 1; // cancels a pending 1.5 s live→fallback switch of the session being stopped
       talkSessionActive = false;
       stopAllKanhaAudio({ keepMic: false });
       return;
@@ -1459,10 +1496,39 @@
     updateDrawerButtonStatesV2();
 
     if (!window.__SMYK_KANHA_LIVE_WS_OFF_V12151) {
-      startLiveVoiceOrFallbackV12151(ev).then(function (liveOk) {
-        if (liveOk || !talkSessionActive || !drawerOpen) return;
+      // v12.1.55 (Gate 174): Gemini Live gets 1.5 s to come up; otherwise continuous Hinglish mic STT →
+      // /api/kanha/chat → Chirp 3 HD TTS takes over, so 🎤 Talk never goes silent.
+      var settledV12155 = false;
+      var seqV12155 = ++talkSeqV12155;
+      var fallbackV12155 = function () {
+        if (settledV12155) return;
+        settledV12155 = true;
+        if (seqV12155 !== talkSeqV12155) return; // a newer Talk session owns the mic now
+        if (liveVoiceActiveV12151 && window.SamyakKanhaV2Live) {
+          var lsf = window.SamyakKanhaV2Live.stopAll || window.SamyakKanhaV2Live.stopLiveSession;
+          try { if (typeof lsf === 'function') lsf({ silentStateCallback: true, reason: 'fallback_1500ms' }); } catch (_eLs) {}
+        }
+        liveVoiceActiveV12151 = false;
+        window.__SMYK_KANHA_TALK_MODE_V12155 = 'fallback';
+        if (!talkSessionActive || !drawerOpen) { updateDrawerButtonStatesV2(); return; }
         if (!startWebSpeechTalkV12151()) startMediaRecorderTalkV12151();
         speakGreetingOnceV12151(ev);
+        setStageMoodStateV2(ttsPlaying ? 'speaking' : 'listening');
+        updateDrawerButtonStatesV2();
+      };
+      var fbTimerV12155 = setTimeout(fallbackV12155, 1500);
+      startLiveVoiceOrFallbackV12151(ev).then(function (liveOk) {
+        if (settledV12155) {
+          // fell back already: a late live session must not run underneath Web Speech
+          if (liveOk && window.SamyakKanhaV2Live && typeof window.SamyakKanhaV2Live.stopAll === 'function') {
+            try { window.SamyakKanhaV2Live.stopAll({ silentStateCallback: true, reason: 'late_after_fallback' }); } catch (_eLt) {}
+            liveVoiceActiveV12151 = false;
+          }
+          return;
+        }
+        clearTimeout(fbTimerV12155);
+        if (liveOk) { settledV12155 = true; window.__SMYK_KANHA_TALK_MODE_V12155 = 'live'; return; }
+        fallbackV12155();
       });
       return;
     }
@@ -1852,6 +1918,7 @@
         '<button type="button" class="smyk-k2-btn" data-k2-btn="voice">🔊 Voice</button>' +
         '<button type="button" class="smyk-k2-btn" data-k2-btn="guide">🎯 Guide Me</button>' +
         '<button type="button" class="smyk-k2-btn" data-k2-btn="pdf">📄 Role PDF</button>' +
+        '<span class="smyk-k2-vstatus" id="smykK2VoiceStatus" role="status" aria-live="polite" hidden></span>' +
       '</div>' +
       '<div class="smyk-k2-tabs">' +
         '<button type="button" class="smyk-k2-tab is-active" data-k2-tab="chat">💬 Chat</button>' +
@@ -1870,9 +1937,11 @@
     d.querySelector('#smykK2CloseBtn').onclick = function () { closeDrawerV2(); };
     d.querySelector('[data-k2-btn="mic"]').onclick = function (ev) {
       var wasTalking = Boolean(micOn || talkSessionActive || liveVoiceActiveV12151);
+      // v12.1.55 (Gate 174): unlock AudioContext synchronously inside the click gesture, then start Talk and speak
+      // the Turn-1 "Radhe Radhe, <FirstName> Ji! Bataiye aaj kya karna hai?" ONCE — live or fallback alike.
+      unlockKanhaAudioOutputV2();
       startHinglishMicV2(ev);
-      // v12.1.51: Turn-1 greeting spoken once per session, from this trusted click only
-      if (!wasTalking && !liveVoiceActiveV12151) speakGreetingOnceV12151(ev);
+      if (!wasTalking) speakGreetingOnceV12151(ev);
     };
     d.querySelector('[data-k2-btn="voice"]').onclick = function (ev) {
       unlockKanhaAudioOutputV2();

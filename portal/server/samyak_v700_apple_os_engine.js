@@ -2863,6 +2863,10 @@ function buildColorCodedFeesCatalogV700(sqlMap = null, liveTrendingStats = null)
       usp: scrubCopy(c.usp || ''),
       certBadge: formatCourseCertBadgeV734(c, sqlHit && sqlHit.cert_badge),
       certRule: scrubCopy(c.certRule || ''),
+      // v12.1.55 (Gate 174): Official_Sample_Cert_Link from the Fees sheet (synced by /api/v12155/courses/resync); the
+      // card's 🏅 Certificate icon previews it, or the official specimen for the certification body when not synced yet.
+      sampleCertUrl: /^https:\/\//i.test(cleanStr(c.sampleCertUrl || '')) ? cleanStr(c.sampleCertUrl) : '',
+      websiteUrlPublic: /^https:\/\/samyakinfotech\.com\//i.test(cleanStr(c.websiteUrlPublic || '')) ? cleanStr(c.websiteUrlPublic) : '',
       batchCode: batchMeta.code,
       batchBadge: batchMeta.badge,
       batchDesc: batchMeta.desc,

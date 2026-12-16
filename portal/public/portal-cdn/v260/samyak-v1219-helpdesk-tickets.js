@@ -221,7 +221,8 @@
     let draftTitle = cleanStr(pf.title || '');
     let draftDesc = cleanStr(pf.description || '');
     let draftBranch = cleanStr(pf.branch || ctx.branch || 'Head Office');
-    const voiceLang = 'en-IN';
+    // v12.1.55 (Gate 174): the + Quick-Create "हिं" button opens the ticket with Hindi dictation (hi-IN); default stays en-IN.
+    const voiceLang = cleanStr(pf.voiceLang) === 'hi-IN' ? 'hi-IN' : 'en-IN';
     let voiceRec = null;
     let isUserRecording = false;
     let userStopped = false;

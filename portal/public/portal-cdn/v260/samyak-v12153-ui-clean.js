@@ -52,6 +52,13 @@
     rows: '<rect width="18" height="7" x="3" y="3" rx="1"/><rect width="18" height="11" x="3" y="10" rx="1"/>',
     crown: '<path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z"/><path d="M5 21h14"/>',
     panel: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/>',
+    phone: '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/>',
+    sparkles: '<path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/>',
+    plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
+    maximize: '<path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/>',
+    minimize: '<path d="M8 3v3a2 2 0 0 1-2 2H3"/><path d="M21 8h-3a2 2 0 0 1-2-2V3"/><path d="M3 16h3a2 2 0 0 1 2 2v3"/><path d="M16 21v-3a2 2 0 0 1 2-2h3"/>',
+    ticket: '<path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/>',
+    bot: '<path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/>',
     dot: '<circle cx="12" cy="12" r="3"/>'
   };
   const svg = (k) => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${P[k] || P.dot}</svg>`;
@@ -62,7 +69,7 @@
     FRANCHISE: ['Franchise', 'building'], PARTNERS: ['Partners', 'handshake'], TASKS: ['Tasks', 'check'],
     ACCOUNTS: ['Accounts & Finance', 'landmark'], HR: ['HR & Pulse', 'users'], HIRING: ['Hiring', 'briefcase'],
     HISAB: ['Hisab', 'notebook'], ADMIN: ['Settings', 'settings'], RECURRING_EXPENSES: ['Recurring Expenses', 'wallet'],
-    COURSES_FEES: ['Courses & Fees', 'book'], SAMYAK_PULSE_ADMIN: ['Punch & Kiosk', 'pin'],
+    COURSES_FEES: ['Courses & Fees', 'book'], SAMYAK_PULSE_ADMIN: ['Punch & Kiosk', 'pin'], PRESENCE_KIOSK: ['Punch & Kiosk', 'pin'],
     ACADEMIC_QA: ['Academic QA', 'clipboard'], ALUMNI_PLACEMENTS: ['Certificates & Placements', 'award'],
     DM: ['Marketing & SEO', 'megaphone'], CHAT_10777: ['WhatsApp 10777', 'message'], OPERATIONS: ['Operations', 'wrench'],
     RULES_CONTROL: ['Rules & Policies', 'shield'], SHEET_SUNSET: ['Automation', 'database'],
@@ -91,10 +98,15 @@
     const menu = Array.isArray(window.__SMYK_MENU_ITEMS_V12153) ? window.__SMYK_MENU_ITEMS_V12153 : [];
     const items = [];
     const seen = new Set();
+    const seenLabel = new Set();
     const add = (id, kind, action, fallbackText) => {
       if (!id || seen.has(id)) return;
       seen.add(id);
       const m = META[id] || [cleanLabel(fallbackText) || id.charAt(0) + id.slice(1).toLowerCase().replace(/_/g, ' '), 'dot'];
+      // v12.1.55 (Gate 174): one entry per destination — two ids with the same label (e.g. Punch & Kiosk) never both show.
+      const lk = m[0].toLowerCase();
+      if (seenLabel.has(lk)) return;
+      seenLabel.add(lk);
       items.push({ id, label: m[0], icon: m[1], kind, action });
     };
     add('HOME', 'primary', 'nav');
@@ -205,7 +217,7 @@
   }
 
   // ---------- modal awareness (Kanha retracts) ----------
-  const NEVER_MODAL = /^(s137|smykK2|smykKanha|smyk12153Sidebar|smyk700RightEdgeDock|smyk700AppleHeader|smyk1110BansuriBar|smyk12114BackToTop)/;
+  const NEVER_MODAL = /^(s137|smykK2|smykKanha|smyk12153Sidebar|smyk700RightEdgeDock|smyk700AppleHeader|smyk1110BansuriBar|smyk12114BackToTop|smyk12155)/;
   function modalOpen() {
     const vw = window.innerWidth || 1;
     const vh = window.innerHeight || 1;
@@ -239,12 +251,13 @@
   function layoutMode() {
     const a = document.documentElement.getAttribute('data-smyk-layout');
     if (a === 'pro' || a === 'classic') return a;
-    try { return localStorage.getItem(LS_LAYOUT) === 'classic' ? 'classic' : 'pro'; } catch (_e) { return 'pro'; }
+    // v12.1.55 (Gate 174): Compact Full-Width Top-Bar ("classic") is the default; Pro Sidebar is the 1-click opt-in.
+    try { return localStorage.getItem(LS_LAYOUT) === 'pro' ? 'pro' : 'classic'; } catch (_e) { return 'classic'; }
   }
   const signedIn = () => { const v = viewer(); return Boolean(v && v.email && S().authenticated !== false); };
 
   function setLayout(mode, opts) {
-    const next = mode === 'classic' ? 'classic' : 'pro';
+    const next = mode === 'pro' ? 'pro' : 'classic';
     const o = opts || {};
     document.documentElement.setAttribute('data-smyk-layout', next);
     if (o.local !== false) { try { localStorage.setItem(LS_LAYOUT, next); } catch (_e) { /* private mode */ } }
@@ -264,7 +277,7 @@
     if (remoteChecked || !signedIn() || typeof fetch !== 'function') return;
     remoteChecked = true;
     let local = null;
-    try { local = localStorage.getItem(LS_LAYOUT); } catch (_e) { local = 'pro'; }
+    try { local = localStorage.getItem(LS_LAYOUT); } catch (_e) { local = 'classic'; }
     if (local === 'pro' || local === 'classic') return;
     fetch(LAYOUT_API, { credentials: 'same-origin', cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
@@ -336,6 +349,7 @@
       setShell(false);
     }
     syncModal();
+    syncV12155();
   }
 
   function setShell(on) {
@@ -387,6 +401,12 @@
   function boot() {
     wrapNav();
     observeHeader();
+    observeStageV12155();
+    document.addEventListener('click', onMoreCaptureV12155, true);
+    document.addEventListener('pointerdown', onOutsideV12155, true);
+    document.addEventListener('keydown', onKeyV12155, true);
+    window.addEventListener('samyak:stage-rendered', queueSync);
+    window.addEventListener('scroll', () => { if (moreOpenFor && document.getElementById('smyk12155MorePop')) placePopV12155(document.getElementById('smyk12155MorePop'), moreOpenFor, 'start'); }, { passive: true, capture: true });
     sync();
     // Body direct children only: overlays are appended/removed here, or shown/hidden by a style/class toggle on the
     // overlay root itself (e.g. the 10777 backdrop). Attribute observers sit on those roots only — never subtree.
@@ -402,7 +422,7 @@
     };
     watchKids();
     new MutationObserver(() => {
-      observeHeader(); watchKids(); syncModal();
+      observeHeader(); observeStageV12155(); watchKids(); syncModal(); quarantineV12155();
       decorateProfileMenu(document.getElementById('smyk1131ProfileDropdown'));
     }).observe(document.body, { childList: true });
     // Sign-in flips this attribute without re-rendering the header: settle the layout on that frame.
@@ -410,11 +430,366 @@
     document.addEventListener('click', () => { wrapNav(); requestAnimationFrame(() => { syncModal(); queueSync(); }); }, true);
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') requestAnimationFrame(() => { syncModal(); queueSync(); }); }, true);
     let rz = 0;
-    window.addEventListener('resize', () => { cancelAnimationFrame(rz); rz = requestAnimationFrame(sync); });
+    window.addEventListener('resize', () => { closeMoreV12155(); closeCreateV12155(); cancelAnimationFrame(rz); rz = requestAnimationFrame(sync); });
     window.addEventListener('popstate', queueSync);
   }
 
-  window.SamyakShellV12153 = { sync, modalOpen, resolveActive: () => resolveActive(), model: () => model, layout: layoutMode, setLayout, toggleLayout };
+
+  // =====================================================================================================================
+  // v12.1.55 (Gate 174) — Zero-Earthquake top-bar shell (Classic layout, desktop >= 1024px):
+  //   Band 1  52px  top 0    header + 7 role-scoped 36×36 icons (Leads · Students · Franchise · WhatsApp · Voice AI Call ·
+  //                          AI Help · + Quick-Create)
+  //   Band 2  14px  top 52   golden Bansuri progress bar
+  //   Band 3  44px  top 66   ONE flat underline sub-tab bar: the active page's primary bar is pinned here in place
+  //                          (position:fixed, never re-parented, so the modules that own it keep working); pages without
+  //                          one show their title. ⛶ Full Screen + 🤖 AI Call sit at its right end.
+  // Only the data area below Band 3 changes on a tab / sub-tab click. Plus: a global body-level More ▾ popover
+  // (position:fixed, z-index 99999, can never be clipped), widget quarantine, N / Shift+F / Esc shortcuts.
+  // No timers, no polling, no data fetch here: anything that needs data opens the lazy "desks-v12155" module.
+  // =====================================================================================================================
+  const DATA_TABS_V12155 = new Set(['STUDENTS', 'LEADS', 'FRANCHISE', 'PARTNERS', 'TASKS', 'ACCOUNTS', 'HR', 'HIRING']);
+  const AI_CALL_TABS_V12155 = new Set(['FRANCHISE', 'LEADS', 'STUDENTS']);
+  // Widgets that belong to exactly one home tab (quarantine): id → tabs where it may render (mirrored in the CSS).
+  const WIDGET_HOME_V12155 = {
+    smyk890StudentDataGapHost: ['STUDENTS'],
+    smyk790AccountsWhyWhatHowDeck: ['ACCOUNTS'],
+    smyk860QueueSplitBar: ['TASKS', 'ACCOUNTS'],
+    smyk890VibeStripHost: []
+  };
+  const SUBBAR_SEL_V12155 = '#smyk12111SubTabBar, .smyk700-subtab-tray';
+  const classicOn = () => layoutMode() === 'classic' && window.innerWidth >= MIN_DESKTOP_W && signedIn() && Boolean(document.getElementById('smyk700AppleHeader'));
+  const lazyRun = (fn, ...args) => (typeof window.ensureAndRunLazyModuleV12122 === 'function' ? window.ensureAndRunLazyModuleV12122('desks-v12155', fn, ...args) : null);
+  const typingIn = (t) => Boolean(t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || '')));
+
+  // ---------- role scope for the 7 icons (from the role-scoped lists v700 already computed; server still enforces) ----
+  function dockAccessV12155() {
+    const pills = new Set(Array.from(document.querySelectorAll('#smyk700TopNavBar [data-tab]')).map((b) => String(b.getAttribute('data-tab') || '').toUpperCase()));
+    const menu = new Set((Array.isArray(window.__SMYK_MENU_ITEMS_V12153) ? window.__SMYK_MENU_ITEMS_V12153 : []).map((m) => m.id));
+    const v = viewer() || {};
+    const has = (id) => pills.has(id) || menu.has(id);
+    return {
+      LEADS: has('LEADS') && !v.isPartner && v.canSeeStudentLeads !== false,
+      STUDENTS: has('STUDENTS'),
+      FRANCHISE: has('FRANCHISE') && !v.isPartner,
+      WHATSAPP: menu.has('CHAT_10777') || Boolean(document.getElementById('smyk10777TopNavBtn')),
+      VOICE: menu.has('VOICE_AI') && !v.isPartner,
+      HELP: true,
+      CREATE: true,
+      pills
+    };
+  }
+  const DOCK_V12155 = [
+    ['LEADS', 'flame', 'Leads'], ['STUDENTS', 'cap', 'Students'], ['FRANCHISE', 'building', 'Franchise'],
+    ['WHATSAPP', 'message', 'WhatsApp Chat'], ['VOICE', 'phone', 'Voice AI Call'], ['HELP', 'sparkles', 'AI Help & Training'],
+    ['CREATE', 'plus', 'Quick-Create: Log a Ticket or New Task (N)']
+  ];
+  let dockSig = '';
+  function ensureDockV12155() {
+    const hdr = document.getElementById('smyk700AppleHeader');
+    let dock = document.getElementById('smyk12155QuickDock');
+    if (!classicOn() || !hdr) { if (dock) dock.remove(); dockSig = ''; return; }
+    const acc = dockAccessV12155();
+    const ids = DOCK_V12155.filter((d) => acc[d[0]]).map((d) => d[0]);
+    const sig = ids.join(',');
+    const right = hdr.querySelector('.smyk700-hdr-right');
+    if (dock && dock.parentElement === hdr && sig === dockSig && (!right || dock.nextElementSibling === right)) { paintWaBadgeV12155(); return; }
+    if (!dock) {
+      dock = document.createElement('div');
+      dock.id = 'smyk12155QuickDock';
+      dock.setAttribute('role', 'toolbar');
+      dock.setAttribute('aria-label', 'Quick actions');
+      dock.addEventListener('click', onDockClickV12155);
+    }
+    dock.innerHTML = ids.map((id) => { const d = DOCK_V12155.find((x) => x[0] === id); return `<button type="button" class="smyk12155-dock-btn" data-dock="${id}" title="${esc(d[2])}" aria-label="${esc(d[2])}">${svg(d[1])}${id === 'WHATSAPP' ? '<span class="smyk12155-wa-badge" hidden></span>' : ''}</button>`; }).join('');
+    if (right) hdr.insertBefore(dock, right); else hdr.appendChild(dock);
+    dockSig = sig;
+    paintWaBadgeV12155();
+  }
+  // WhatsApp unread: mirrors the count the 10777 inbox button already shows (no second poller).
+  function paintWaBadgeV12155() {
+    const b = document.querySelector('#smyk12155QuickDock .smyk12155-wa-badge');
+    if (!b) return;
+    const src = document.querySelector('#smyk10777TopNavBtn [class*="badge"], #smyk10777TopNavBtn [class*="count"], #smyk10777TopNavBtn [class*="unread"]');
+    const n = src ? parseInt(String(src.textContent || '').replace(/\D/g, ''), 10) || 0 : 0;
+    b.hidden = n <= 0;
+    b.textContent = n > 99 ? '99+' : String(n);
+  }
+  async function onDockClickV12155(ev) {
+    const btn = ev.target.closest('[data-dock]');
+    if (!btn) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    const id = btn.getAttribute('data-dock');
+    const acc = dockAccessV12155();
+    const go = (tab) => (acc.pills.has(tab) || typeof window.selectMenuTileV732 !== 'function' ? window.navV700 && window.navV700(tab) : window.selectMenuTileV732(tab, ev));
+    if (id === 'LEADS') return go('LEADS');
+    if (id === 'STUDENTS') return go('STUDENTS');
+    if (id === 'FRANCHISE') return go('FRANCHISE');
+    if (id === 'WHATSAPP') return typeof window.open10777ChatInboxV10777 === 'function' ? window.open10777ChatInboxV10777() : (window.selectMenuTileV732 && window.selectMenuTileV732('CHAT_10777', ev));
+    if (id === 'VOICE') return window.selectMenuTileV732 && window.selectMenuTileV732('VOICE_AI', ev);
+    if (id === 'HELP') { const h = document.getElementById('smyk12135UnifiedHelpBtn'); if (h) return h.click(); return window.selectMenuTileV732 && window.selectMenuTileV732('HELP_UNIFIED', ev); }
+    if (id === 'CREATE') return toggleCreateMenuV12155(btn);
+    return null;
+  }
+
+  // ---------- + Quick-Create: 🎫 Log a Ticket (page context + EN/HI mic + paste screenshot) | ✅ New Task ----------
+  function pageContextV12155() {
+    const it = model && model.items.find((i) => i.id === curTab());
+    const page = (it && it.label) || (META[curTab()] && META[curTab()][0]) || curTab();
+    const bar = document.querySelector('[data-smyk12155-band3]');
+    const act = bar && bar.querySelector('.active, [aria-selected="true"], .is-active');
+    const sub = act ? cleanLabel(act.textContent).slice(0, 60) : '';
+    return { page, sub, text: `Page: ${page}${sub ? ' › ' + sub : ''}\nURL: ${location.pathname}${location.search}` };
+  }
+  function closeCreateV12155() { const m = document.getElementById('smyk12155CreatePop'); if (m) m.remove(); }
+  function toggleCreateMenuV12155(anchor) {
+    if (document.getElementById('smyk12155CreatePop')) { closeCreateV12155(); return; }
+    closeMoreV12155();
+    const pop = document.createElement('div');
+    pop.id = 'smyk12155CreatePop';
+    pop.className = 'smyk12155-pop';
+    pop.setAttribute('role', 'menu');
+    pop.innerHTML = `
+      <div class="smyk12155-pop-title">Quick-Create <kbd>N</kbd></div>
+      <div class="smyk12155-pop-row">
+        <button type="button" class="smyk12155-pop-item" data-create="ticket" data-lang="en-IN">${svg('ticket')}<span><strong>Log a Ticket</strong><small>Captures this page · English mic · Ctrl+V screenshot</small></span></button>
+        <button type="button" class="smyk12155-lang" data-create="ticket" data-lang="hi-IN" title="Log a Ticket with Hindi voice dictation">हिं</button>
+      </div>
+      <button type="button" class="smyk12155-pop-item" data-create="task">${svg('check')}<span><strong>New Task</strong><small>Title · assignee · due date · priority · subtasks</small></span></button>`;
+    pop.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-create]');
+      if (!b) return;
+      e.stopPropagation();
+      closeCreateV12155();
+      const ctx = pageContextV12155();
+      if (b.getAttribute('data-create') === 'ticket') {
+        if (typeof window.openHelpdeskTicketsDrawerV1219 === 'function') window.openHelpdeskTicketsDrawerV1219('raise', { category: 'portal', description: ctx.text + '\n\n', voiceLang: b.getAttribute('data-lang') });
+      } else {
+        lazyRun('openQuickTaskV12155', { context: ctx.text });
+      }
+    });
+    document.body.appendChild(pop);
+    placePopV12155(pop, anchor || document.getElementById('smyk12155QuickDock') || document.body, 'end');
+    const first = pop.querySelector('button');
+    if (first) first.focus();
+  }
+
+  // ---------- global More ▾ manager: one body-level fixed popover for every More trigger ----------
+  const MORE_TRIGGER_V12155 = '#smyk700AppleOsStage [data-v1135-more-btn], #smyk700AppleOsStage .smyk1135-more-btn, #smyk700AppleOsStage .smyk835-more-btn, #smyk700AppleOsStage .smyk12114-l2-more-btn, #smyk700AppleOsStage [data-more-trigger]';
+  let moreOpenFor = null;
+  function moreItemsV12155(btn) {
+    const label = (el) => cleanLabel(el.textContent).replace(/\s+\d+$/, '') || cleanLabel(el.getAttribute('title'));
+    const id = btn.id || '';
+    if (/^smyk835MoreBtn_/.test(id)) {
+      const key = id.slice('smyk835MoreBtn_'.length);
+      const reg = window.__smyk835TrayRegistry && window.__smyk835TrayRegistry[key];
+      if (reg && Array.isArray(reg.overflow) && reg.overflow.length) {
+        return reg.overflow.map((t) => ({ label: cleanLabel(t.label) || t.id, active: reg.activeId === t.id, run: () => { window.__smyk835OpenMoreTray = ''; reg.onSelect(t.id); } }));
+      }
+    }
+    const wrap = btn.parentElement;
+    const pop = wrap && wrap.querySelector('[data-more-popover], .smyk-more-dropdown, .smyk835-more-pop');
+    if (pop) {
+      const items = Array.from(pop.querySelectorAll('button')).filter((b) => b !== btn);
+      if (items.length) return items.map((b) => ({ label: label(b), active: b.classList.contains('active'), run: () => b.click() }));
+    }
+    const tray = btn.closest(SUBBAR_SEL_V12155) || (wrap && wrap.parentElement);
+    if (tray) {
+      const hidden = Array.from(tray.querySelectorAll('[data-v1135-overflowed="1"]'));
+      if (hidden.length) return hidden.map((b) => ({ label: label(b), active: b.classList.contains('active'), run: () => b.click() }));
+    }
+    return null;
+  }
+  function closeMoreV12155() {
+    const p = document.getElementById('smyk12155MorePop');
+    if (p) p.remove();
+    if (moreOpenFor) { moreOpenFor.setAttribute('aria-expanded', 'false'); moreOpenFor = null; }
+  }
+  function placePopV12155(pop, anchor, align) {
+    const vw = window.innerWidth; const vh = window.innerHeight;
+    const r = anchor.getBoundingClientRect();
+    pop.style.maxHeight = Math.max(160, vh - 24 - Math.min(r.bottom + 6, vh - 160)) + 'px';
+    const w = pop.offsetWidth; const h = pop.offsetHeight;
+    let left = align === 'end' ? r.right - w : r.left;
+    left = Math.max(8, Math.min(left, vw - w - 8));
+    let top = r.bottom + 6;
+    if (top + h > vh - 8 && r.top - h - 6 >= 8) top = r.top - h - 6; // flip above when there is no room below
+    pop.style.left = Math.round(left) + 'px';
+    pop.style.top = Math.round(Math.max(8, top)) + 'px';
+  }
+  function openMoreV12155(btn, items) {
+    closeMoreV12155();
+    closeCreateV12155();
+    const pop = document.createElement('div');
+    pop.id = 'smyk12155MorePop';
+    pop.className = 'smyk12155-pop smyk12155-more-pop';
+    pop.setAttribute('role', 'menu');
+    pop.innerHTML = items.map((it, i) => `<button type="button" role="menuitem" class="smyk12155-more-item${it.active ? ' is-active' : ''}" data-more-idx="${i}">${esc(it.label)}</button>`).join('');
+    pop.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-more-idx]');
+      e.stopPropagation();
+      if (!b) return;
+      const it = items[Number(b.getAttribute('data-more-idx'))];
+      closeMoreV12155();
+      try { if (it) it.run(); } catch (_e) { /* the module renders its own error */ }
+      queueSync();
+    });
+    document.body.appendChild(pop);
+    placePopV12155(pop, btn, 'start');
+    moreOpenFor = btn;
+    btn.setAttribute('aria-expanded', 'true');
+  }
+  function onMoreCaptureV12155(ev) {
+    const btn = ev.target.closest && ev.target.closest(MORE_TRIGGER_V12155);
+    if (!btn) return;
+    const items = moreItemsV12155(btn);
+    if (!items || !items.length) return; // unknown kind: leave the original handler alone
+    ev.preventDefault();
+    ev.stopImmediatePropagation();
+    if (moreOpenFor === btn && document.getElementById('smyk12155MorePop')) { closeMoreV12155(); return; }
+    // close any legacy in-tray popover that may already be open
+    document.querySelectorAll('.smyk835-more-popover, .smyk-more-dropdown.open').forEach((el) => { if (el.classList.contains('smyk-more-dropdown')) { el.classList.remove('open'); el.style.display = 'none'; el.setAttribute('data-more-popover', 'closed'); } else el.remove(); });
+    openMoreV12155(btn, items);
+  }
+  function onOutsideV12155(ev) {
+    const t = ev.target;
+    const mp = document.getElementById('smyk12155MorePop');
+    if (mp && !mp.contains(t) && !(moreOpenFor && moreOpenFor.contains(t))) closeMoreV12155();
+    const cp = document.getElementById('smyk12155CreatePop');
+    if (cp && !cp.contains(t) && !(t.closest && t.closest('[data-dock="CREATE"]'))) closeCreateV12155();
+  }
+
+  // ---------- Band 3: pin the active page's primary sub-tab bar (in place) ----------
+  function shownInStage(el) {
+    for (let n = el; n && n.id !== 'smyk700AppleOsStage'; n = n.parentElement) {
+      if (n.hidden) return false;
+      const cs = getComputedStyle(n);
+      if (cs.display === 'none' || cs.visibility === 'hidden') return false;
+    }
+    return true;
+  }
+  function ensureBand3V12155() {
+    let band = document.getElementById('smyk12155Band3');
+    if (!classicOn()) { if (band) band.remove(); document.querySelectorAll('[data-smyk12155-band3]').forEach((el) => el.removeAttribute('data-smyk12155-band3')); return null; }
+    if (!band) {
+      band = document.createElement('div');
+      band.id = 'smyk12155Band3';
+      band.innerHTML = '<span class="smyk12155-band3-title"></span><span class="smyk12155-band3-tools"><button type="button" class="smyk12155-tool" data-tool="aicall" hidden></button><button type="button" class="smyk12155-tool" data-tool="fs" hidden></button></span>';
+      band.addEventListener('click', onBand3ClickV12155);
+      document.body.appendChild(band);
+    }
+    return band;
+  }
+  function pinSubBarV12155() {
+    const band = ensureBand3V12155();
+    const stage = document.getElementById('smyk700AppleOsStage');
+    let pick = null;
+    if (band && stage) {
+      const cands = stage.querySelectorAll(SUBBAR_SEL_V12155);
+      for (let i = 0; i < cands.length; i++) {
+        const c = cands[i];
+        if (c.getAttribute('data-v12114-dedup-hidden') === '1' || c.closest('[role="dialog"]')) continue;
+        if (shownInStage(c)) { pick = c; break; }
+      }
+    }
+    document.querySelectorAll('[data-smyk12155-band3]').forEach((el) => { if (el !== pick) el.removeAttribute('data-smyk12155-band3'); });
+    if (pick && pick.getAttribute('data-smyk12155-band3') !== '1') pick.setAttribute('data-smyk12155-band3', '1');
+    if (!band) return;
+    band.toggleAttribute('data-empty', !pick);
+    const tab = curTab();
+    const t = band.querySelector('.smyk12155-band3-title');
+    const it = model && model.items.find((i) => i.id === tab);
+    const title = (it && it.label) || (META[tab] && META[tab][0]) || (tab === 'HOME' ? 'Dashboard' : cleanLabel(tab.replace(/_/g, ' ')));
+    if (t && t.textContent !== title) t.textContent = title;
+    const fs = band.querySelector('[data-tool="fs"]');
+    if (fs) {
+      const on = document.documentElement.classList.contains('smyk12155-fs');
+      fs.hidden = !DATA_TABS_V12155.has(tab);
+      const lbl = on ? '✕ Exit Full Screen' : '⛶ Full Screen';
+      if (fs.getAttribute('data-on') !== String(on)) { fs.setAttribute('data-on', String(on)); fs.innerHTML = `${svg(on ? 'minimize' : 'maximize')}<span>${on ? 'Exit Full Screen' : 'Full Screen'}</span>`; fs.title = `${lbl} (${on ? 'Esc' : 'Shift+F'})`; fs.setAttribute('aria-label', lbl); }
+      if (fs.hidden && on) setFullScreenV12155(false);
+    }
+    const ai = band.querySelector('[data-tool="aicall"]');
+    if (ai) {
+      const show = AI_CALL_TABS_V12155.has(tab) && dockAccessV12155().VOICE;
+      ai.hidden = !show;
+      if (show && !ai.innerHTML) { ai.innerHTML = `${svg('bot')}<span>AI Call</span>`; ai.title = 'AI Call · Bulk / Auto-Pilot (Bolna desks)'; }
+    }
+  }
+  function onBand3ClickV12155(ev) {
+    const b = ev.target.closest('[data-tool]');
+    if (!b) return;
+    ev.stopPropagation();
+    if (b.getAttribute('data-tool') === 'fs') setFullScreenV12155(!document.documentElement.classList.contains('smyk12155-fs'));
+    else if (b.getAttribute('data-tool') === 'aicall') lazyRun('openAiCallPanelV12155', { tab: curTab(), anchor: b });
+  }
+  function setFullScreenV12155(on) {
+    const el = document.documentElement;
+    if (on && (!classicOn() || !DATA_TABS_V12155.has(curTab()))) return;
+    el.classList.toggle('smyk12155-fs', Boolean(on));
+    pinSubBarV12155();
+  }
+
+  // ---------- widget quarantine + declutter ----------
+  // Quarantine itself is CSS (keyed on <html data-smyk12155-tab>, see WIDGET_HOME_V12155 in ui-clean.css): hiding never
+  // fights a module that re-inserts its widget, so there is no remove ↔ re-insert loop and no flash.
+  function quarantineV12155() {
+    // My Growth now carries Appreciate Teammate + Champions & YoY (the old motivational strip is gone).
+    const card = document.getElementById('smyk1150ModalCard');
+    if (card && !card.querySelector('[data-smyk12155-growth]')) {
+      const hdr = card.querySelector('.smyk1150-hdr');
+      if (hdr) {
+        const row = document.createElement('div');
+        row.className = 'smyk12155-growth-row';
+        row.setAttribute('data-smyk12155-growth', '1');
+        row.innerHTML = '<button type="button" data-growth="kudos">🙌 Appreciate Teammate</button><button type="button" data-growth="yoy">🏆 Champions &amp; YoY</button>';
+        row.addEventListener('click', (e) => {
+          const g = e.target.closest('[data-growth]');
+          if (!g) return;
+          if (g.getAttribute('data-growth') === 'kudos' && typeof window.openKudosAppreciationModalV890 === 'function') window.openKudosAppreciationModalV890();
+          if (g.getAttribute('data-growth') === 'yoy' && typeof window.navV700 === 'function') { const ov = document.getElementById('smyk1150ModalOverlay'); if (ov) ov.remove(); window.navV700('ANALYTICS_V890'); }
+        });
+        hdr.insertAdjacentElement('afterend', row);
+      }
+    }
+  }
+
+  function syncV12155() {
+    document.documentElement.setAttribute('data-smyk12155-tab', curTab());
+    document.documentElement.toggleAttribute('data-smyk12155-bands', classicOn());
+    ensureDockV12155();
+    pinSubBarV12155();
+    quarantineV12155();
+    if (!classicOn() && document.documentElement.classList.contains('smyk12155-fs')) document.documentElement.classList.remove('smyk12155-fs');
+  }
+
+  function onKeyV12155(e) {
+    if (e.key === 'Escape') {
+      if (document.getElementById('smyk12155MorePop') || document.getElementById('smyk12155CreatePop')) { closeMoreV12155(); closeCreateV12155(); e.stopPropagation(); return; }
+      if (document.documentElement.classList.contains('smyk12155-fs') && !modalOpen()) { setFullScreenV12155(false); return; }
+      return;
+    }
+    if (e.ctrlKey || e.metaKey || e.altKey || typingIn(e.target) || modalOpen()) return;
+    if ((e.key === 'n' || e.key === 'N') && !e.shiftKey && classicOn()) {
+      e.preventDefault();
+      toggleCreateMenuV12155(document.querySelector('#smyk12155QuickDock [data-dock="CREATE"]'));
+    } else if ((e.key === 'F' || e.key === 'f') && e.shiftKey) {
+      e.preventDefault();
+      setFullScreenV12155(!document.documentElement.classList.contains('smyk12155-fs'));
+    }
+  }
+
+  let stageObserved = null;
+  function observeStageV12155() {
+    const st = document.getElementById('smyk700AppleOsStage');
+    if (!st || st === stageObserved) return;
+    stageObserved = st;
+    // Sub-tab bars are mounted after a render (sometimes by another module): re-pin on the next frame. pinSubBar only
+    // sets a data attribute (never adds/removes nodes in the stage), so this observer can never feed itself.
+    new MutationObserver(queueSync).observe(st, { childList: true, subtree: true });
+  }
+
+  window.SamyakShellV12153 = { widgetHome: WIDGET_HOME_V12155, sync, modalOpen, resolveActive: () => resolveActive(), model: () => model, layout: layoutMode, setLayout, toggleLayout, setFullScreen: setFullScreenV12155, openQuickCreate: () => toggleCreateMenuV12155(document.querySelector('#smyk12155QuickDock [data-dock="CREATE"]')), dockAccess: () => dockAccessV12155() };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot, { once: true });
   else boot();
 })();

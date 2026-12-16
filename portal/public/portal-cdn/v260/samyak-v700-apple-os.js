@@ -1782,7 +1782,8 @@
       { id: 'DM',                     icon: 'G',  title: 'Digital Marketing & SEO', sub: 'GBP star ratings, <4★ alerts & SEO Visibility Command', color: '#DC2626', show: hasMenuMod('DM') },
       { id: 'CHAT_10777',             icon: '💬', title: '10777 WhatsApp Inbox', sub: 'Live +91 74138 10777 B2B Franchise WhatsApp hub', color: '#10B981', show: showChat10777Menu },
       { id: 'OPERATIONS',             icon: '⚙️', title: 'Center Operations', sub: 'Books godown, trainer payouts, NBFC & vouchers', color: '#0284C7', show: hasMenuMod('OPERATIONS') },
-      { id: 'RULES_CONTROL',          icon: '🛡️', title: 'Rules Control Center', sub: 'Live portal policies, RBAC walls & governance toggles', color: '#6366F1', show: isAdmin840 },
+      // v12.1.55 (Gate 174): Rules & Policies is parked inside Settings / Admin (Admin & CMD only) — not in Menu ▾ / sidebar.
+      { id: 'RULES_CONTROL',          icon: '🛡️', title: 'Rules Control Center', sub: 'Live portal policies, RBAC walls & governance toggles', color: '#6366F1', show: false },
       { id: 'SHEET_SUNSET',           icon: '🌅', title: 'Automation & Sheet-Read Sunset', sub: 'Phase 1 PG-Only Read Tracker & Async Write-Only Outbox', color: '#475569', show: isAdmin840 },
       { id: 'HELP_UNIFIED',           icon: '❓', title: 'Help & 24-Day Training', sub: 'Unified Help KB, Samyak Pulse Guide & 24-Day Fresher Track', color: '#6D5DFB', show: true },
       { id: 'VOICE_AI',               icon: '🎙️', title: 'Live Voice AI Studio', sub: '2-way phone counselor & scenario practice desk', color: '#6D28D9', show: !viewer.isPartner && (isAdmin840 || menuAllow840.has('VOICE_AI')) },
@@ -4007,6 +4008,7 @@ function renderMineActionBannerV733() {
               <button type="button" class="smyk12114-seg-btn ${feeMode1058 === 'METRO' ? 'active' : ''}" onclick="window.setCourseFeeModeV1058('METRO')">Metro</button>
               <button type="button" class="smyk12114-seg-btn ${feeMode1058 === 'BOTH' ? 'active' : ''}" onclick="window.setCourseFeeModeV1058('BOTH')">Both</button>
             </div>
+            ${(() => { const v12155 = (STATE.bootstrap && STATE.bootstrap.viewer) || STATE.viewer || {}; return (v12155.isAdmin || v12155.isCmd) && !v12155.isPartner; })() ? '<div id="smyk12155ResyncHost" data-smyk12155-resync-host="1"><button type="button" class="smyk12155-btn" onclick="window.ensureAndRunLazyModuleV12122 && window.ensureAndRunLazyModuleV12122(\'desks-v12155\',\'renderCoursesResyncV12155\',\'smyk12155ResyncHost\').then(function(){var b=document.querySelector(\'#smyk12155ResyncHost [data-diff]\');if(b)b.click();})">🔄 Resync from Sheet</button></div>' : ''}
           </div>` : ''}
         </div>
 
@@ -4073,7 +4075,7 @@ function renderMineActionBannerV733() {
                   ${c.pitchHindi ? `<div class="smyk1058-pitch">${esc(c.pitchHindi)}</div>` : ''}
                 </div>
                 <div class="smyk1058-cert-strip">
-                  <span class="smyk1058-cert-chip" title="${esc(c.certBadge)}">🏅 ${esc(c.certBadge)}</span>
+                  <button type="button" class="smyk1058-cert-chip smyk12155-cert-btn" data-smyk12155-cert="${esc(c.code)}" title="🏅 Sample Certificate Preview — ${esc(c.certBadge)}" aria-label="Preview sample certificate: ${esc(c.certBadge)}" onclick="window.ensureAndRunLazyModuleV12122 && window.ensureAndRunLazyModuleV12122('desks-v12155','openSampleCertPreviewV12155', { code: '${cKey}', name: ${esc(JSON.stringify(String(c.name || '')))}, badge: ${esc(JSON.stringify(String(c.certBadge || '')))}, url: '${esc(c.sampleCertUrl || '')}' })"><span class="smyk12155-cert-ico" aria-hidden="true">🏅</span><span>${esc(c.certBadge)}</span></button>
                   ${shortCertExtra ? `<span class="smyk1058-cert-extra">${esc(shortCertExtra)}</span>` : ''}
                 </div>
                 <div class="smyk1058-footer">
@@ -4297,43 +4299,25 @@ function renderMineActionBannerV733() {
     }
 
     if (sub === 'ALUMNI') {
-      const alm = await callRpcV710('getAlumniCompleteWorkspaceV660', []);
-      const placed = (alm && alm.alumni) || [];
-      const drives = (alm && alm.activeDrives) || [];
+      // v12.1.55 (Gate 174): the v11.8.0 static Alumni Wall is retired. Certificates & Placements shows LIVE PostgreSQL
+      // phase pipelines (Certificate: Applied → Branch Verification → On Hold → Rejected → Approved → Issued/Delivered;
+      // Placement: Opted-In → Portfolio Ready → Mock Interview → Drive Shortlisted → Placed & Verified → Ambassador)
+      // from /api/v12155/cert-placement/phases, rendered by the lazy "desks-v12155" module.
       body.innerHTML = `
-        <div class="card700" style="border-top:4px solid #6D5DFB;margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
-          <div>
-            <div style="font-size:11px;font-weight:800;color:#6D5DFB;text-transform:uppercase;">v11.8.0 · jobs.samyakinfotech.com + Portal Alumni Hub</div>
-            <h3 style="margin:2px 0 0;font-size:17px;font-weight:900;">🎓 Mobile-First Alumni Career Buddy, Health Check &amp; 1-Tap Placement Drives</h3>
-          </div>
+        <div id="smyk12155PhasesHost" data-v12155-phases="1">
+          <div class="card700" style="font-size:13px;">Loading live Certificate &amp; Placement phases…</div>
+        </div>
+        <div class="card700" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-top:12px;">
+          <div style="font-size:13px;font-weight:800;">🎓 Career Buddy, Mock Interviews &amp; Drive applications</div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button type="button" class="btn700 btn700-violet" onclick="window.ensureAndRunLazyModuleV12122 ? window.ensureAndRunLazyModuleV12122('alumni','openAlumniPlacementsHubV1180') : (window.openAlumniPlacementsHubV1180 && window.openAlumniPlacementsHubV1180())">🎙️ Open Alumni Career Buddy &amp; Drives →</button>
-            <a class="btn700 btn700-soft" style="text-decoration:none;" href="https://jobs.samyakinfotech.com" target="_blank">🌐 jobs.samyakinfotech.com ↗</a>
-          </div>
-        </div>
-        <div class="bento700-grid">
-          <div class="bento700-card" style="border-top-color:#059669;"><div style="font-size:11px;font-weight:800;">VERIFIED PLACED ALUMNI</div><div style="font-size:26px;font-weight:900;margin:6px 0;">${placed.length}+ Featured</div><div style="font-size:12px;color:#475569;">IT, Banking, Accounting & Design</div></div>
-          <div class="bento700-card" style="border-top-color:#2563eb;"><div style="font-size:11px;font-weight:800;">2ND-SATURDAY JOB DRIVES</div><div style="font-size:26px;font-weight:900;margin:6px 0;">${drives.length} Active</div><div style="font-size:12px;color:#475569;">Campus & Corporate Hiring Partners</div></div>
-          <div class="bento700-card" style="border-top-color:#7c3aed;"><div style="font-size:11px;font-weight:800;">ALUMNI PLUS UPSKILL</div><div style="font-size:26px;font-weight:900;color:#6d28d9;margin:6px 0;">20% Merit Benefit</div><div style="font-size:12px;color:#475569;">For Past Samyak Graduates</div></div>
-        </div>
-        <div class="card700">
-          <h3 style="margin:0 0 12px;font-size:18px;font-weight:900;">🚀 Placed Alumni Wall & Active Placement Drives</h3>
-          <div class="tbl700-wrap">
-            <table class="tbl700 smyk-stu360-table" data-smyk-stu360-table="1">
-              <thead><tr><th>Alumni Name</th><th>Course Completed</th><th>Company &amp; Role</th><th>Package</th><th>Alumni Journey</th></tr></thead>
-              <tbody>
-                ${placed.map(a => `<tr>
-                  <td><strong>${esc(a.studentName || a.name)}</strong><div style="font-size:11px;color:var(--text-secondary,#64748b);">${esc(a.branch)}</div></td>
-                  <td>${esc(a.course)}</td>
-                  <td><strong>${esc(a.company)}</strong> · ${esc(a.designation || a.role || '')}</td>
-                  <td style="font-weight:900;color:#059669;">${esc(a.packageLpa || a.ctc || '₹3.6 LPA')}</td>
-                  <td>${window.renderSamyakJourneyStepperV12114 ? window.renderSamyakJourneyStepperV12114('ALUMNI', a, { compact: true }) : '<span class="sev710-pill sev710-ok">Placed</span>'}</td>
-                </tr>`).join('')}
-              </tbody>
-            </table>
+            <button type="button" class="btn700 btn700-violet" onclick="window.ensureAndRunLazyModuleV12122 ? window.ensureAndRunLazyModuleV12122('alumni','openAlumniPlacementsHubV1180') : (window.openAlumniPlacementsHubV1180 && window.openAlumniPlacementsHubV1180())">Open Placements Hub</button>
+            <a class="btn700 btn700-soft" style="text-decoration:none;" href="https://jobs.samyakinfotech.com" target="_blank" rel="noopener">🌐 jobs.samyakinfotech.com ↗</a>
           </div>
         </div>
       `;
+      if (typeof window.ensureAndRunLazyModuleV12122 === 'function') {
+        window.ensureAndRunLazyModuleV12122('desks-v12155', 'renderCertPlacementPhasesV12155', 'smyk12155PhasesHost');
+      }
       return;
     }
 
@@ -5443,7 +5427,10 @@ async function renderDmStage(container, forceBranchKitOnly) {
           ['FACULTY_DOCS_STAGING', '👨‍🏫 Faculty & Batch Audit', (q.FACULTY_DOCS_STAGING || []).length],
           ['PVT_LTD_TALLY_HOMEWORK', '🏛️ Pvt Ltd Tally & Homework', '12 Gates'],
           ['STATUTORY_PREREQS_KYB', '📋 Prerequisites & KYB Vault', '24'],
-          ['CA_AUDIT_EXPORTS', '📊 CA Audit & Exports', 'XML/CSV']
+          ['CA_AUDIT_EXPORTS', '📊 CA Audit & Exports', 'XML/CSV'],
+          // v12.1.55 (Gate 174): moved here from Franchise (Franchise stays B2B-only).
+          ['FRAN_FEE_V12155', '💰 Franchise Fee & Installments', 'B2B'],
+          ['FRAN_ROYALTY_V12155', '💳 Royalty Status', 'B2B']
         ].map(([id, lbl, cnt]) => ({ id, label: lbl, cnt, icon: '' })).concat((window.SamyakPagesV12150 && window.SamyakPagesV12150.tabsFor('ACCOUNTS')) || []),
         activeId: sub,
         priorityIds: (viewer && viewer.isAudit && !viewer.isAccounts)
@@ -9606,6 +9593,23 @@ async function renderInfraStage(stage) {
       if (t === 'FRANCHISE') return await window.renderFranchiseStageV780(targetEl);
       if (t === 'ACCOUNTS') {
         await renderAccountsStage(targetEl);
+        // v12.1.55 (Gate 174): Franchise Fee & Installments / Royalty Status render natively under the Accounts bar (the
+        // Franchise renderer draws into a host; its own Franchise bar is dropped). Server RBAC (/api/v78/franchise-suite) unchanged.
+        if (STATE.subTab && (STATE.subTab.ACCOUNTS === 'FRAN_FEE_V12155' || STATE.subTab.ACCOUNTS === 'FRAN_ROYALTY_V12155')) {
+          const trayFin = targetEl.querySelector('.smyk700-subtab-tray');
+          if (trayFin) {
+            while (trayFin.nextSibling) trayFin.parentNode.removeChild(trayFin.nextSibling);
+            const hostFin = document.createElement('div');
+            hostFin.setAttribute('data-v12155-fran-finance', STATE.subTab.ACCOUNTS);
+            trayFin.parentNode.appendChild(hostFin);
+            const wantFin = STATE.subTab.ACCOUNTS === 'FRAN_FEE_V12155' ? 'FEE_INSTALLMENTS_10' : 'ROYALTY_STATUS_95';
+            const prevFin = [STATE.subTab.FRANCHISE, STATE.franchiseSubTab];
+            STATE.subTab.FRANCHISE = wantFin; STATE.franchiseSubTab = wantFin; STATE.franFinanceHostV12155 = true;
+            try { await window.renderFranchiseStageV780(hostFin); } finally { STATE.subTab.FRANCHISE = prevFin[0]; STATE.franchiseSubTab = prevFin[1]; STATE.franFinanceHostV12155 = false; }
+            hostFin.querySelectorAll('[data-v12130-franchise-subtabs], .smyk700-subtab-tray').forEach((n) => n.remove());
+          }
+          return;
+        }
         // v12.1.50: Hub Expenses Matrix renders as a native Accounts page under the single sub-tab bar.
         if (STATE.subTab && window.SamyakPagesV12150 && window.SamyakPagesV12150.has('ACCOUNTS', STATE.subTab.ACCOUNTS)) {
           const tray12150 = targetEl.querySelector('.smyk700-subtab-tray');
@@ -9634,8 +9638,28 @@ async function renderInfraStage(stage) {
       if (t === 'EOD') return await renderEodStage(targetEl);
       if (t === 'RAZORPAY') return await renderRazorpayStage(targetEl);
       if (t === 'MOBILE_COMPANION') return await renderMobileCompanionStage(targetEl, false);
-      if (t === 'VOICE_AI') return await renderVoiceAiStudioStageV730(targetEl);
-      if (t === 'ADMIN') return await renderAdminStage(targetEl);
+      if (t === 'VOICE_AI') {
+        await renderVoiceAiStudioStageV730(targetEl);
+        // v12.1.55 (Gate 174): 4-Desk Bolna Auto-Pilot Flow Center (Priya · Riya · Meera · Ananya) on top of the studio.
+        if (!(((STATE.bootstrap && STATE.bootstrap.viewer) || STATE.viewer || {}).isPartner) && !targetEl.querySelector('#smyk12155FlowCenterHost')) {
+          const fc = document.createElement('div'); fc.id = 'smyk12155FlowCenterHost'; fc.setAttribute('data-smyk12155-flow', '1');
+          targetEl.insertBefore(fc, targetEl.firstChild);
+          window.ensureAndRunLazyModuleV12122 && window.ensureAndRunLazyModuleV12122('desks-v12155', 'renderFlowCenterV12155', 'smyk12155FlowCenterHost');
+        }
+        return;
+      }
+      if (t === 'ADMIN') {
+        await renderAdminStage(targetEl);
+        // v12.1.55 (Gate 174): Settings → 💬 WhatsApp Access matrix (Admin/CMD; server enforces) under User Access Directory.
+        const subAdm12155 = String((STATE.subTab && STATE.subTab.ADMIN) || '').toUpperCase();
+        const trayAdm12155 = targetEl.querySelector('.smyk700-subtab-tray');
+        if (subAdm12155 === 'USERS_DIRECTORY' && trayAdm12155 && !targetEl.querySelector('#smyk12155WaAccessHost')) {
+          const wa = document.createElement('div'); wa.id = 'smyk12155WaAccessHost'; wa.setAttribute('data-smyk12155-wa-host', '1');
+          trayAdm12155.parentNode.insertBefore(wa, trayAdm12155.nextSibling);
+          window.ensureAndRunLazyModuleV12122 && window.ensureAndRunLazyModuleV12122('desks-v12155', 'renderWaAccessMatrixV12155', 'smyk12155WaAccessHost');
+        }
+        return;
+      }
       return await renderHomeStage(targetEl);
     };
 
@@ -13960,21 +13984,30 @@ async function renderInfraStage(stage) {
     // v12.1.1: Clean Franchise Home shows B2B Investor KPI strip + Franchise Leads CRM first!
     // Unified All-Network Branch Status Studio (144 Centers) lives strictly in its dedicated "All Branches & Status" (PARTNER_360) subtab.
     const defaultFranSub = canSeeB2bLeads ? 'FRANCHISE_LEADS_CRM' : 'PARTNER_360';
-    const sub = STATE.subTab.FRANCHISE || STATE.franchiseSubTab || defaultFranSub;
+    // v12.1.55 (Gate 174): Franchise stays 100% B2B (Leads, Onboarding, Territory & Sales). For B2B viewers, Franchise Fee &
+    // Installments and Royalty Status live in 🏦 Accounts (FRAN_FEE_V12155 / FRAN_ROYALTY_V12155) and 🤝 Partners (Royalty);
+    // a Partner's own centre view is unchanged. STATE.franFinanceHostV12155 = rendering them inside Accounts.
+    const FRAN_FINANCE_IDS_V12155 = ['FEE_INSTALLMENTS_10', 'ROYALTY_STATUS_95', 'ROYALTY_AUTO'];
+    const franFinanceOutV12155 = canSeeB2bLeads && !STATE.franFinanceHostV12155;
+    let sub = STATE.subTab.FRANCHISE || STATE.franchiseSubTab || defaultFranSub;
+    if (franFinanceOutV12155 && FRAN_FINANCE_IDS_V12155.includes(sub)) { sub = defaultFranSub; STATE.subTab.FRANCHISE = sub; STATE.franchiseSubTab = sub; }
     const certQ = STATE.franCertLookupQ780 || '';
     const canAccessFranSuite = Boolean(isBootPrivileged12130 || viewer.isEffectiveCmd || viewer.isCmd || viewer.isSubAdmin || viewer.isFranchiseTeam || viewer.isPartner || viewer.isAccounts || viewer.isAudit);
     // v12.1.50 (Gate 168): ONE pixel-stable Franchise sub-tab bar on every Franchise sub-tab. Same tabs, same short labels,
     // same order, no live counts (counts changed widths and made tabs jump); the rest sit under More ▾.
     const FRAN_LABELS_V12150 = { FRANCHISE_LEADS_CRM: 'Franchise Leads CRM', ONBOARDING_EXCEL_30: 'Onboarding', FEE_INSTALLMENTS_10: 'Franchise Fee & Installments', ROYALTY_STATUS_95: 'Royalty Status', SALES_TEAM_PERF: 'Sales Performance' };
-    const franTrayV12150 = (tabsArr) => window.renderRoleSmartSubtabTrayV835({
+    // v12.1.55 (Gate 174): Fee / Royalty left the B2B bar, so Branches + Shows are now visible tabs — pin their short labels
+    // so every Franchise render path draws the identical bar (a Partner keeps "My Center 360°").
+    if (canSeeB2bLeads) { FRAN_LABELS_V12150.PARTNER_360 = 'All Branches & Status'; FRAN_LABELS_V12150.SHOWS_INAUGURATIONS = 'Shows & Inaugurations'; }
+    const franTrayV12150 = (tabsArr0) => { const tabsArr = franFinanceOutV12155 ? tabsArr0.filter((t) => !FRAN_FINANCE_IDS_V12155.includes(t[0])) : tabsArr0; return window.renderRoleSmartSubtabTrayV835({
       trayKey: 'FRANCHISE',
       tabs: tabsArr.map(([id, lbl]) => ({ id, label: FRAN_LABELS_V12150[id] || lbl, cnt: '', icon: '' })),
       activeId: sub,
-      priorityIds: canSeeB2bLeads ? ['FRANCHISE_LEADS_CRM', 'ONBOARDING_EXCEL_30', 'FEE_INSTALLMENTS_10', 'ROYALTY_STATUS_95', 'SALES_TEAM_PERF'] : ['PARTNER_360', 'ROYALTY_STATUS_95', 'PARTNER_INVENTORY_POD', 'PARTNER_CONNECT_CERTS'],
+      priorityIds: canSeeB2bLeads ? ['FRANCHISE_LEADS_CRM', 'ONBOARDING_EXCEL_30', 'SALES_TEAM_PERF', 'PARTNER_360', 'SHOWS_INAUGURATIONS'] : ['PARTNER_360', 'ROYALTY_STATUS_95', 'PARTNER_INVENTORY_POD', 'PARTNER_CONNECT_CERTS'],
       maxVisible: canSeeB2bLeads ? 5 : 4,
       onSelectExprFn: (id) => `STATE.subTab.FRANCHISE='${id}';STATE.franchiseSubTab='${id}';renderActiveStage({forceFresh:true})`,
       onSelectRuntimeFn: (id) => { STATE.subTab.FRANCHISE = id; STATE.franchiseSubTab = id; renderActiveStage({ forceFresh: true }); }
-    });
+    }); };
     const viewerEmLowFast12150 = String(viewer.email || '').trim().toLowerCase();
     const canSeeOnbFast12150 = Boolean(!viewer.isPartner && viewerEmLowFast12150 !== 'rklodi95@gmail.com' && (viewer.isEffectiveCmd || viewer.isCmd || viewer.isSubAdmin || viewer.isFranchiseTeam));
     const fastFranTabsV12150 = [

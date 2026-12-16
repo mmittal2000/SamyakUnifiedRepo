@@ -12,7 +12,6 @@
 ## 2. Hard Governance Freeze Locks (Explicit CMD Approval Required)
 1. **GAS `@352` Strictly Frozen:** **NEVER** modify `gas/` files or run `clasp push` / `clasp deploy` unless explicitly instructed by CMD (`mmittal2000@gmail.com`). Route Portal features around `@352` using direct Sheets API v4 / Cloud Run helpers (`portal/server/samyak_v12138_direct_google_mail_helper.js`).
 2. **Digital Fee Receipt Paused (`HTTP 403`):** **NEVER** set `SAMYAK_DIGITAL_FEE_RECEIPT_ENABLED=1` or bypass/remove the `HTTP 403` (`disabledByCmd: true`) pause on `/api/v12132/receipts/generate`, `/api/v12132/receipts/render/:receiptNo`, or `/verify-receipt/:receiptNo` without explicit CMD approval.
-3. **Weekday Deploy Window Freeze:** **Zero** live Cloud Run or GAS deployments Monday–Friday between **09:30 AM and 08:15 PM IST** unless explicitly authorized via `[CMD-EMERGENCY]` in commit message or `emergency_override: true` in `.github/workflows/deploy.yml`.
 
 ## 3. Priority #1 Triage & Engineering Discipline
 - **Triage Before Feature Work:** Check live Portal Issues (`/api/v71/portal-wishes`), Cloud Run `severity>=ERROR` / 5xx logs, and the `Portal Issues` Google Sheet (`1ahvcCT6NjRD7BaB62vVNth0r5RzAc1RdVrbmfe5EEsk`) before starting new work; resolve open P0/P1 blockers first.

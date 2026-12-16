@@ -106,7 +106,7 @@ async function apiChecks() {
   const anon = await run('GET /api/v12154/ui-layout', {});
   check('GET without a verified session → 401', anon.code === 401);
   const g0 = await run('GET /api/v12154/ui-layout', { samyakVerifiedEmail: 'counselor.one@example.com' });
-  check('GET before any save → pro, saved:false, and no DDL on read', g0.code === 200 && g0.body.mode === 'pro' && g0.body.saved === false && !calls.some((c) => /CREATE/.test(c[0])), JSON.stringify(g0) + JSON.stringify(calls));
+  check('GET before any save → classic (v12.1.55 default), saved:false, and no DDL on read', g0.code === 200 && g0.body.mode === 'classic' && g0.body.saved === false && !calls.some((c) => /CREATE/.test(c[0])), JSON.stringify(g0) + JSON.stringify(calls));
   const bad = await run('PUT /api/v12154/ui-layout', { samyakVerifiedEmail: 'counselor.one@example.com', body: { mode: 'sideways' } });
   check("PUT rejects anything but 'pro' | 'classic' → 400", bad.code === 400);
   calls.length = 0;
@@ -211,13 +211,16 @@ async function auditRole(base, who, vw, vh, deep) {
   const p = await openPage({ width: vw, height: vh });
   try {
     await p.send('Page.addScriptToEvaluateOnNewDocument', { source: SAMPLER });
+    // v12.1.55 (Gate 174): Classic Top-Bar is now the default. This gate starts from a user who chose Pro, so the very
+    // first document seeds that choice once (sessionStorage marker); later reloads keep whatever the test toggled.
+    await p.send('Page.addScriptToEvaluateOnNewDocument', { source: "try { if (!sessionStorage.getItem('g173seed')) { sessionStorage.setItem('g173seed', '1'); localStorage.setItem('smyk_layout_mode_v12154', 'pro'); } } catch (_e) {}" });
     const res = await fetch(`${base}/?g173=${Date.now()}`);
     const html = await res.text();
     check(`${who} ${vw}: SSR in bundle mode — ≤3 <script src>, 1 stylesheet (was 28 / 19)`, res.headers.get('x-samyak-assets') === 'bundle-v12154' && count(html, /<script[^>]* src=/g) <= 3 && count(html, /rel="stylesheet"/g) === 1, `${res.headers.get('x-samyak-assets')} scripts=${count(html, /<script[^>]* src=/g)} css=${count(html, /rel="stylesheet"/g)}`);
 
     await p.navigate(`${base}/?g173=${Date.now()}`);
     const ready = await waitReady(p, true);
-    check(`${who} ${vw}: portal ready in Pro Sidebar (default)`, ready);
+    check(`${who} ${vw}: portal ready in Pro Sidebar (user's saved choice)`, ready);
     if (!ready) return;
     const boot = await p.ev('({ f: window.__g173.frame(), frames: window.__g173Frames, scripts: window.__g173.scripts(), stubs: [window.openHelpdeskTicketsDrawerV1219 && window.openHelpdeskTicketsDrawerV1219.__smykLazyStubV12154, window.openSamyakPulseAttendanceV1048 && window.openSamyakPulseAttendanceV1048.__smykLazyStubV12154] })');
     check(`${who} ${vw}: 0 console/page errors on boot`, p.errors.length === 0, p.errors.join(' || '));
@@ -301,6 +304,8 @@ async function classicFallback(base) {
   check('Classic HTML → bundle HTML: every classic tag replaced, lazy metas added', ok.mode === 'bundle-v12154' && !/<script defer src="\/portal-cdn\/v260\/samyak-v700/.test(ok.html) && /data-module="pulse-cockpit"/.test(ok.html) && /data-module="helpdesk"/.test(ok.html));
   const p = await openPage({ width: 1440, height: 900 });
   try {
+    // v12.1.55: Classic Top-Bar is the default; this check boots a Pro user (it waits for the sidebar).
+    await p.send('Page.addScriptToEvaluateOnNewDocument', { source: "try { localStorage.setItem('smyk_layout_mode_v12154', 'pro'); } catch (_e) {}" });
     await p.navigate(`${base}/?assets=classic&g173c=${Date.now()}`);
     const ready = await waitReady(p, true);
     check('Classic asset mode still boots the full portal with 0 errors', ready && p.errors.length === 0, p.errors.join(' || '));
