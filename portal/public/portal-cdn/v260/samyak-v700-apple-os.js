@@ -167,10 +167,16 @@
     const meta = THEME_META_1132[m];
     document.documentElement.setAttribute('data-theme-mode', m);
     document.documentElement.setAttribute('data-theme', meta.dataTheme);
+    document.documentElement.style.backgroundColor = ''; // v12.1.65: the boot pre-paint hands over to the stylesheet
     if (!opts || opts.persist !== false) {
       try {
         window.localStorage.setItem('smyk_theme_mode', m);
         window.localStorage.setItem('smyk1145_eye_comfort_theme', m === 'night' ? 'dark' : 'light');
+        // v12.1.65: keep the Appearance choice in step, so the next load paints this theme first (no flash)
+        const prefV12165 = m === 'night' ? 'DARK' : (m === 'eyecare' ? 'EYECARE' : 'LIGHT');
+        window.localStorage.setItem('smyk_theme_pref', prefV12165);
+        if (typeof STATE !== 'undefined' && STATE) STATE.themePref = prefV12165;
+        document.documentElement.setAttribute('data-theme-pref', prefV12165);
       } catch (_e) {}
     }
     const orb = document.getElementById('smyk1132ThemeOrbBtn');
@@ -725,7 +731,9 @@
     const resolved = computeEffectiveThemeV712(STATE.themePref);
     document.documentElement.setAttribute('data-theme', resolved);
     document.documentElement.setAttribute('data-theme-pref', STATE.themePref);
+    document.documentElement.setAttribute('data-theme-mode', resolved === 'dark' ? 'night' : (resolved === 'eyecare' ? 'eyecare' : 'day'));
     document.documentElement.style.colorScheme = resolved === 'dark' ? 'dark' : 'light';
+    document.documentElement.style.backgroundColor = '';
     if (document.body) {
       document.body.setAttribute('data-theme', resolved);
     }
@@ -740,6 +748,9 @@
     STATE.themePopoverOpen = false;
     safeLsSet('smyk_theme_pref', clean);
     const active = applySamyakThemeV712();
+    // v12.1.65: keep the header orb's saved mode in step (one saved choice → no flash on the next load)
+    safeLsSet('smyk_theme_mode', active === 'dark' ? 'night' : (active === 'eyecare' ? 'eyecare' : 'day'));
+    document.documentElement.setAttribute('data-theme-mode', active === 'dark' ? 'night' : (active === 'eyecare' ? 'eyecare' : 'day'));
     renderHeaderAndDock();
     const labelMap = {
       SYSTEM: `🖥️ System Appearance active (${active === 'dark' ? 'Night' : 'Day'})`,

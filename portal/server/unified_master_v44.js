@@ -1287,35 +1287,46 @@ async function verifyCryptographicSessionEmailV540(creds, pool, callUpstreamGasR
   return null;
 }
 
+// v12.1.65: approved-staff login fallback (one PostgreSQL read; Gate-1 / Gate-2 / L1 / Override APPROVE, not revoked,
+// not exited). Approval wins over the boot sweep's staff_users.is_active = FALSE; nothing else grants access here.
+async function resolveApprovedPortalUserFromDbV12165(pool, canonEm) {
+  const em = String(canonEm || '').trim().toLowerCase();
+  if (!pool || !em) return null;
+  try {
+    const sa = require('./samyak_v12165_staff_access');
+    const row = await sa.approvedStaffForLoginV12165(pool, em);
+    if (row && row.allowed) {
+      const rec = sa.userRecordFromApprovalV12165(row);
+      deactivatedPortalUsersByEmail.delete(em);
+      portalUsersByEmail.set(em, rec);
+      try { require('./samyak_v700_apple_os_engine').registerDynamicUserV710(rec); } catch (_eReg) {}
+      return rec;
+    }
+    if (row && (row.reason === 'REVOKED' || row.reason === 'EXITED')) deactivatedPortalUsersByEmail.set(em, true);
+  } catch (_eV12165) {}
+  return null;
+}
+function rememberApprovedPortalUserV12165(rec) {
+  const em = String((rec && rec.email) || '').trim().toLowerCase();
+  if (!em) return;
+  deactivatedPortalUsersByEmail.delete(em);
+  portalUsersByEmail.set(em, Object.assign({}, rec, { email: em, active: true }));
+}
+function forgetPortalUserV12165(email) {
+  const em = String(email || '').trim().toLowerCase();
+  if (!em) return;
+  portalUsersByEmail.delete(em);
+  deactivatedPortalUsersByEmail.set(em, true);
+}
+
 async function mintAndCacheFastSession(pool, sessionRam, canonEm, isAdminUser, callUpstreamGasRpc, rawGoogleIdToken = '') {
   const cleanCanon = resolveCanonicalLoginEmail(canonEm);
   let userRec = portalUsersByEmail.get(cleanCanon);
   if ((!userRec || userRec.active === false) && pool && cleanCanon) {
-    try {
-      const dbUser = await pool.query(
-        `SELECT email, staff_name, role, branch, active, allowed_branches
-           FROM staff_users
-          WHERE LOWER(TRIM(email)) = LOWER(TRIM($1))
-          LIMIT 1`,
-        [cleanCanon]
-      ).catch(() => null);
-      const r = dbUser && dbUser.rows && dbUser.rows[0];
-      if (r) {
-        if (r.active === false) {
-          deactivatedPortalUsersByEmail.add(cleanCanon);
-        } else {
-          userRec = {
-            email: cleanCanon,
-            staffName: cleanStr(r.staff_name || cleanCanon),
-            role: cleanStr(r.role || 'Counselor'),
-            branch: cleanStr(r.branch || ''),
-            allowedBranches: Array.isArray(r.allowed_branches) ? r.allowed_branches : (r.branch ? [cleanStr(r.branch)] : []),
-            active: true
-          };
-          portalUsersByEmail.set(cleanCanon, userRec);
-        }
-      }
-    } catch (_eDbSso) {}
+    // v12.1.65 (TKT-2026-1093): the old fallback read staff_users columns that do not exist, so it always failed and a
+    // Gate-1-approved person was known only on the approving instance. Login now follows the recorded approval.
+    const dbRec = await resolveApprovedPortalUserFromDbV12165(pool, cleanCanon);
+    if (dbRec) userRec = dbRec;
   }
   if (!userRec || userRec.active === false) {
     if (cleanCanon === 'mmittal2000@gmail.com') {
@@ -3109,28 +3120,8 @@ async function tryHandleV44Rpc(ctx) {
     let uRec = portalUsersByEmail.get(canonEm) || (rosterMap && rosterMap[canonEm]) || null;
     if (uRec && uRec.active === false) uRec = null;
     if (!uRec && pool && canonEm) {
-      try {
-        const dbU = await pool.query(
-          `SELECT email, staff_name, role, branch, active, allowed_branches FROM staff_users WHERE LOWER(TRIM(email)) = LOWER(TRIM($1)) LIMIT 1`,
-          [canonEm]
-        ).catch(() => null);
-        const r = dbU && dbU.rows && dbU.rows[0];
-        if (r) {
-          if (r.active === false) {
-            deactivatedPortalUsersByEmail.add(canonEm);
-          } else {
-            uRec = {
-              email: canonEm,
-              staffName: cleanStr(r.staff_name || canonEm),
-              role: cleanStr(r.role || 'Counselor'),
-              branch: cleanStr(r.branch || ''),
-              allowedBranches: Array.isArray(r.allowed_branches) ? r.allowed_branches : (r.branch ? [cleanStr(r.branch)] : []),
-              active: true
-            };
-            portalUsersByEmail.set(canonEm, uRec);
-          }
-        }
-      } catch (_eDbOtp) {}
+      const dbRecOtp = await resolveApprovedPortalUserFromDbV12165(pool, canonEm);
+      if (dbRecOtp) uRec = dbRecOtp;
     }
     if (!uRec && canonEm === 'mmittal2000@gmail.com') {
       deactivatedPortalUsersByEmail.delete(canonEm);
@@ -3243,23 +3234,10 @@ async function tryHandleV44Rpc(ctx) {
     }
     let uRecOtp = portalUsersByEmail.get(canonEm) || (rosterMap && rosterMap[canonEm]) || null;
     if (!uRecOtp && pool && canonEm) {
+      // v12.1.65: Gate-approved staff from the shared access tables (the old staff_users lookup used columns that do not exist).
       try {
-        const dbU = await pool.query(
-          `SELECT email, staff_name, role, branch, active, allowed_branches FROM staff_users WHERE LOWER(TRIM(email)) = LOWER(TRIM($1)) LIMIT 1`,
-          [canonEm]
-        ).catch(() => null);
-        const r = dbU && dbU.rows && dbU.rows[0];
-        if (r && r.active !== false) {
-          uRecOtp = {
-            email: canonEm,
-            staffName: cleanStr(r.staff_name || canonEm),
-            role: cleanStr(r.role || 'Counselor'),
-            branch: cleanStr(r.branch || ''),
-            allowedBranches: Array.isArray(r.allowed_branches) ? r.allowed_branches : (r.branch ? [cleanStr(r.branch)] : []),
-            active: true
-          };
-          portalUsersByEmail.set(canonEm, uRecOtp);
-        }
+        const dbRecOtpV = await resolveApprovedPortalUserFromDbV12165(pool, canonEm);
+        if (dbRecOtpV) uRecOtp = dbRecOtpV;
       } catch (_eDbOtpV) {}
     }
     if (!uRecOtp && canonEm === 'mmittal2000@gmail.com') {
@@ -5099,6 +5077,9 @@ function upsertOrTogglePortalUserV760(userObj) {
 }
 
 module.exports = {
+  resolveApprovedPortalUserFromDbV12165,
+  rememberApprovedPortalUserV12165,
+  forgetPortalUserV12165,
   upsertOrTogglePortalUserV760,
   resolveOrMintGasTokenForUpstreamV543,
   enrichCertHubResultV483,

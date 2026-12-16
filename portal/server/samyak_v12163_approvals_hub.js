@@ -155,13 +155,44 @@ function fromCertificateV12163(c) {
   };
 }
 
-function fromOnboardingV12163(o) {
+function fromOnboardingV12163(o, deps) {
+  // v12.1.65: Gate-1 (portal login — Sub-Admins / CMD, no salary shown) and Gate-2 (attendance & payroll — Rakesh / CMD)
+  // are separate rows. Partner / JV joiners use L1 (Priyanka for partner rows, Sub-Admins otherwise).
+  const gates = Array.isArray(o.gates) ? o.gates : [];
+  const has = (g, d) => gates.some((x) => cleanStr(x.gate).toUpperCase() === g && (!d || cleanStr(x.decision).toUpperCase() === d));
+  let cls = 'BRAND_OWNED';
+  try { cls = require('./samyak_v12143_admin_pending_onboarding_certs_engine').classifyBranchV12143(o.home_branch, deps || {}); } catch (_e) { cls = 'BRAND_OWNED'; }
+  const gate = cls === 'BRAND_OWNED' ? (has('GATE1', 'APPROVE') ? 'GATE2' : 'GATE1') : 'L1';
+  const isGate2 = gate === 'GATE2';
+  const owner = isGate2 ? 'RAKESH' : (cls === 'PARTNER' ? 'PRIYANKA' : 'MONIKA');
+  const since = istLabel(new Date(o.created_at).getTime());
   return {
-    key: `ONB:${o.onboarding_id}`, source: 'STAFF_ONBOARDING', category: 'ONBOARDING', owner: 'RAKESH',
-    title: `New joiner: ${cleanStr(o.full_name) || 'staff'} (${cleanStr(o.role_name) || 'role'})`, branch: cleanStr(o.home_branch),
-    createdAtIst: istLabel(new Date(o.created_at).getTime()), createdMs: new Date(o.created_at).getTime(), salary: true,
-    risk: 'AMBER', why: `Waiting for HR approval since ${istLabel(new Date(o.created_at).getTime())}.`,
-    where: where('HR', 'ONBOARDING', 'Open onboarding'), how: { kind: 'OPEN', actions: [] }
+    key: `ONB:${o.onboarding_id}:${gate}`, source: 'STAFF_ONBOARDING', category: 'ONBOARDING', owner, ownership: cls === 'PARTNER' ? 'PARTNER' : (cls === 'ARPITA_JV' ? 'ARPITA_JV' : 'BRAND_OWNED'),
+    title: `${isGate2 ? 'Gate-2 (HR & payroll)' : (gate === 'GATE1' ? 'Gate-1 (portal login)' : 'L1 check')}: ${cleanStr(o.full_name) || 'new joiner'} (${cleanStr(o.role_name) || 'role'})`,
+    branch: cleanStr(o.home_branch), createdAtIst: since, createdMs: new Date(o.created_at).getTime(), salary: isGate2,
+    risk: 'AMBER', why: isGate2 ? `Portal login already approved. Set attendance, timing and payroll — waiting since ${since}.` : `Approve so ${cleanStr(o.full_name).split(' ').slice(-2).join(' ') || 'they'} can log in at once — waiting since ${since}.`,
+    where: where('HR', 'ONBOARDING', 'Open onboarding', o.onboarding_id),
+    how: { kind: 'DECIDE', actions: [{ decision: 'APPROVE', label: '✓ Approve' }, { decision: 'REJECT', label: '✕ Reject', needsReason: true }] },
+    nativeBody: { onboardingId: cleanStr(o.onboarding_id), gate }
+  };
+}
+
+const SPR_STAGE_V12165 = Object.freeze({
+  PENDING_SHANKAR_SCRUTINY: { owner: 'SHANKAR', title: 'Staff payment — Accounts check', actions: [['FORWARD', '✓ Send to CMD'], ['RETURN', '↩ Back to staff', true], ['REJECT', '✕ Reject', true]] },
+  PENDING_CMD_APPROVAL: { owner: 'CMD', title: 'Staff payment — CMD approval', actions: [['APPROVE', '✓ Approve'], ['REJECT', '✕ Reject', true]] },
+  APPROVED_PENDING_PAYMENT: { owner: 'SHANKAR', title: 'Staff payment — pay and upload proof', actions: [] }
+});
+function fromStaffPaymentV12165(r) {
+  const st = SPR_STAGE_V12165[cleanStr(r.status)];
+  if (!st) return null;
+  const amt = num(r.amount_rs);
+  return {
+    key: `SPR:${r.request_id}`, source: 'STAFF_PAYMENTS', category: 'FEE_PAYMENT', owner: st.owner, title: `${st.title}: ${cleanStr(r.requester_name) || 'staff'}`,
+    branch: cleanStr(r.branch), amountRs: amt, createdAtIst: istLabel(new Date(r.created_at).getTime()), createdMs: new Date(r.created_at).getTime(),
+    submitter: cleanLow(r.requester_email), risk: amt >= 25000 ? 'RED' : (amt >= 5000 ? 'AMBER' : 'GREEN'), noAuto: true,
+    why: `${cleanStr(r.purpose).slice(0, 180)} · ${rs(amt)}${r.payee_name ? ` to ${cleanStr(r.payee_name)}` : ''}`,
+    where: where('ACCOUNTS', 'STAFF_PAYMENTS', 'Open staff payments', r.request_id),
+    how: st.actions.length ? { kind: 'DECIDE', actions: st.actions.map(([d, l, needsReason]) => ({ decision: d, label: l, needsReason: Boolean(needsReason) })) } : { kind: 'OPEN', hint: 'Pay, then upload the UTR and proof on the staff payments desk.', actions: [] }
   };
 }
 
@@ -184,6 +215,7 @@ function ownerKeysForViewerV12163(v) {
   const keys = new Set();
   if (named) keys.add(named);
   if (named === 'MEGHNA' || named === 'MONIKA') { keys.add('MONIKA'); keys.add('MEGHNA'); }
+  if (v.isSubAdmin && named !== 'PRIYANKA') keys.add('MONIKA'); // v12.1.65: every Sub-Admin owns Ops items (Gate-1 logins, corrections)
   if (v.isAccounts) keys.add('SHANKAR');
   if (v.isHr && !['MONIKA', 'PRIYANKA'].includes(named)) keys.add('RAKESH');
   return Array.from(keys);
@@ -220,11 +252,21 @@ async function loadPendingV12163(pool, deps) {
   for (const f of await safeRows(pool, `/*q:v12163-ah-flags*/ SELECT * FROM samyak_v12163_audit_flags WHERE status = 'OPEN' ORDER BY created_at DESC LIMIT 500`)) out.push(fromFlagV12163(f));
   for (const c of await safeRows(pool, `SELECT /* samyak:heavy-read */ cert_uid, queue_stage, age_bucket, enrollment_id, full_name, cert_course, branch, branch_canon, submit_ms
       FROM mumbai_certificates_v34 WHERE queue_stage IN ('ADMIN_QUEUE', 'BRANCH_QUEUE', 'HOLD') ORDER BY submit_ms ASC NULLS LAST LIMIT 800`)) out.push(fromCertificateV12163(c));
-  for (const o of await safeRows(pool, `/*q:v12163-ah-onb*/ SELECT onboarding_id, full_name, role_name, home_branch, created_at
-      FROM samyak_staff_onboarding_v710 WHERE approval_status = 'PENDING_HR_APPROVAL' ORDER BY created_at ASC LIMIT 200`)) out.push(fromOnboardingV12163(o));
+  for (const o of await safeRows(pool, `/*q:v12165-ah-onb*/ SELECT o.onboarding_id, o.full_name, o.role_name, o.home_branch, o.created_at,
+        COALESCE((SELECT json_agg(json_build_object('gate', g.gate, 'decision', g.decision)) FROM samyak_onboarding_gates_v12143 g WHERE g.onboarding_id = o.onboarding_id), '[]'::json) AS gates
+      FROM samyak_staff_onboarding_v710 o WHERE o.approval_status ~* '^PENDING' AND COALESCE(o.full_name, '') !~* '(probe|sanity|dryrun)' ORDER BY o.created_at ASC LIMIT 200`)) out.push(fromOnboardingV12163(o, deps));
+  for (const r of await safeRows(pool, `/*q:v12165-ah-spr*/ SELECT request_id, requester_email, requester_name, branch, purpose, amount_rs, payee_name, status, created_at
+      FROM staff_payment_requests WHERE status IN ('PENDING_SHANKAR_SCRUTINY', 'PENDING_CMD_APPROVAL', 'APPROVED_PENDING_PAYMENT') ORDER BY created_at ASC LIMIT 300`)) {
+    const it = fromStaffPaymentV12165(r);
+    if (it) out.push(it);
+  }
   for (const h of await safeRows(pool, `SELECT /* samyak:heavy-read */ ticket_id, branch_name, role_title, status, notes, raised_at, updated_at
       FROM hiring_tickets WHERE status ~* '^hold by' ORDER BY updated_at ASC NULLS LAST LIMIT 300`)) out.push(fromHiringV12163(h));
+  const rulesV12165 = require('./samyak_v12165_rules_engine');
   for (const i of out) {
+    const tag = rulesV12165.riskTagV12165(i);
+    i.risk = tag.risk;
+    i.riskLabel = tag.label;
     i.badge = riskBadgeV12163(i);
     i.categoryLabel = CATEGORY_LABELS_V12163[i.category] || i.category;
     i.ownerLabel = OWNER_LABELS_V12163[i.owner] || i.owner;
@@ -259,6 +301,24 @@ async function loadHistoryV12163(pool, deps, sinceMs) {
       at: istLabel(new Date(e.created_at).getTime()), atMs: new Date(e.created_at).getTime(), why: cleanStr(e.note), by: cleanStr(e.actor).split('@')[0],
       canReverse: false
     });
+  }
+  // v12.1.65: decisions taken on the owning desks (onboarding gates, staff payments) — actor, time, ₹ and note.
+  for (const g of await safeRows(pool, `/*q:v12165-ah-hist-onb*/ SELECT g.onboarding_id, g.gate, g.decision, g.actor_email, g.note, g.created_at, o.full_name, o.home_branch
+        FROM samyak_onboarding_gates_v12143 g LEFT JOIN samyak_staff_onboarding_v710 o ON o.onboarding_id = g.onboarding_id
+       WHERE g.created_at >= $1 ORDER BY g.created_at DESC LIMIT 300`, [since])) {
+    const isG2 = cleanStr(g.gate).toUpperCase() === 'GATE2';
+    out.push({ key: `ONB:${g.onboarding_id}:${g.gate}`, kind: cleanStr(g.decision).toUpperCase() === 'APPROVE' ? 'APPROVED' : 'REJECTED', category: 'ONBOARDING', categoryLabel: CATEGORY_LABELS_V12163.ONBOARDING,
+      owner: isG2 ? 'RAKESH' : 'MONIKA', title: `${cleanStr(g.gate)}: ${cleanStr(g.full_name) || g.onboarding_id}`, branch: cleanStr(g.home_branch), amountRs: 0,
+      at: istLabel(new Date(g.created_at).getTime()), atMs: new Date(g.created_at).getTime(), why: cleanStr(g.note), by: cleanStr(g.actor_email).split('@')[0], salary: isG2, canReverse: false });
+  }
+  for (const r of await safeRows(pool, `/*q:v12165-ah-hist-spr*/ SELECT request_id, requester_name, amount_rs, status, audit_log, updated_at FROM staff_payment_requests WHERE updated_at >= $1 ORDER BY updated_at DESC LIMIT 200`, [since])) {
+    for (const e of (Array.isArray(r.audit_log) ? r.audit_log : []).slice(1)) {
+      const at = Date.parse(e.at);
+      if (!(at >= sinceMs)) continue;
+      out.push({ key: `SPR:${r.request_id}`, kind: /REJECT/.test(cleanStr(e.to)) ? 'REJECTED' : 'APPROVED', category: 'FEE_PAYMENT', categoryLabel: CATEGORY_LABELS_V12163.FEE_PAYMENT,
+        owner: /CMD/.test(cleanStr(e.from)) ? 'CMD' : 'SHANKAR', title: `Staff payment ${cleanStr(e.from).replace(/_/g, ' ').toLowerCase()} → ${cleanStr(e.to).replace(/_/g, ' ').toLowerCase()}: ${cleanStr(r.requester_name)}`,
+        amountRs: num(r.amount_rs), at: istLabel(at), atMs: at, why: cleanStr(e.note), by: cleanStr(e.by).split('@')[0], canReverse: false });
+    }
   }
   out.sort((a, b) => b.atMs - a.atMs);
   return out;
@@ -346,6 +406,17 @@ function mountV12163ApprovalsHubRoutes(app, deps = {}) {
     }
     const ownerKeys = new Set(ownerKeysForViewerV12163(v));
     const actor = cleanLow(v.email);
+    // v12.1.65: onboarding gates and staff payments are decided by their own engines (gate rules, 403 salary lock,
+    // Stage-3 CMD only) — the hub forwards the same request there (HTTP 307) and records the outcome in History.
+    if (kind === 'ONB') {
+      if (!['APPROVE', 'REJECT'].includes(decision)) return res.status(400).json({ ok: false, error: 'Approve or Reject.' });
+      if (!cleanStr(b.onboardingId) || !cleanStr(b.gate)) return res.status(400).json({ ok: false, error: 'onboardingId and gate are required.' });
+      return res.redirect(307, '/api/v12143/onboarding/act');
+    }
+    if (kind === 'SPR') {
+      if (!cleanStr(b.action)) return res.status(400).json({ ok: false, error: 'action is required.' });
+      return res.redirect(307, `/api/v12144/staff-payments/${encodeURIComponent(id)}/action`);
+    }
     if (kind === 'CORR') {
       const row = (await safeRows(pool, `SELECT * FROM samyak_corrections_queue_v760 WHERE request_id = $1`, [id]))[0];
       if (!row) return res.status(404).json({ ok: false, error: 'Correction not found.' });
@@ -400,6 +471,8 @@ module.exports = {
   fromV770V12163,
   fromCorrectionV12163,
   fromFlagV12163,
+  fromOnboardingV12163,
+  fromStaffPaymentV12165,
   ownerKeysForViewerV12163,
   filterForViewerV12163,
   feedForViewerV12163,

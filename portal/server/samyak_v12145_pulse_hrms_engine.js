@@ -708,10 +708,14 @@ async function computeMonthForEmployees(db, ym, branch, codesFilter) {
   for (const { emp, ymd, day, shift } of g.grid) {
     if (codesFilter && !codesFilter.has(emp.employee_code)) continue;
     const k = emp.employee_code;
-    if (!out.has(k)) out.set(k, { emp, present: 0, paidLeave: 0, holidays: 0, weeklyOffs: 0, lates: 0 });
+    if (!out.has(k)) out.set(k, { emp, present: 0, paidLeave: 0, holidays: 0, weeklyOffs: 0, lates: 0, sundays: 0, presentNonSun: 0, holidaysNonSun: 0, sundayWorked: [] });
     const o = out.get(k);
     const wo = (shift ? shift.weeklyOff : ['SUN']).includes(dowOf(ymd));
     if (wo) o.weeklyOffs += 1;
+    // v12.1.65 constitution counters (used only when the CMD payroll rules are ON)
+    const isSun = dowOf(ymd) === 'SUN';
+    if (isSun) { o.sundays += 1; if (day.code === 'P' || day.code === 'HD') o.sundayWorked.push({ ymd, days: day.code === 'HD' ? 0.5 : 1 }); }
+    else { if (day.code === 'P') o.presentNonSun += 1; else if (day.code === 'HD') o.presentNonSun += 0.5; if (day.code === 'H') o.holidaysNonSun += 1; }
     if (day.code === 'P') o.present += 1; else if (day.code === 'HD') o.present += 0.5;
     if (day.code === 'H') o.holidays += 1;
     if (day.late) o.lates += 1;
@@ -738,6 +742,40 @@ function slipRowToApi(s) {
     netPayableRs: Number(s.net_payable_rs), generatedAtIst: fmtIst(s.generated_at), publishedAtIst: fmtIst(s.published_at), publishedBy: cleanStr(s.published_by)
   };
 }
+/** v12.1.65 CMD payroll rules (only when samyak_v12163_settings.pulse_constitution_payroll_v12165 = ON). */
+async function constitutionInputsV12165(db, ym) {
+  const out = { on: false, flags: new Set(), advances: new Map() };
+  try {
+    const r = await db.query(`/*q:v12165_setting*/ SELECT value FROM samyak_v12163_settings WHERE key = 'pulse_constitution_payroll_v12165'`);
+    out.on = Boolean(r.rows && r.rows[0] && String(r.rows[0].value).toUpperCase() === 'ON');
+  } catch (_e) { out.on = false; }
+  if (!out.on) return out;
+  const from = `${ym}-01`; const to = `${ym}-${String(daysInMonth(ym)).padStart(2, '0')}`;
+  try {
+    const f = await db.query(`/*q:v12165_extra*/ SELECT employee_code, to_char(work_date, 'YYYY-MM-DD') AS d FROM samyak_v12165_extra_day_flags WHERE work_date BETWEEN $1::date AND $2::date`, [from, to]);
+    for (const x of f.rows || []) out.flags.add(`${x.employee_code}|${x.d}`);
+    const a = await db.query(`/*q:v12165_adv*/ SELECT employee_code, SUM(amount_rs)::numeric AS amt FROM samyak_v12165_staff_advances
+       WHERE status = 'APPROVED_TO_DEDUCT' AND (deduct_month IS NULL OR deduct_month = $1) AND employee_code <> '' GROUP BY 1`, [ym]);
+    for (const x of a.rows || []) out.advances.set(x.employee_code, Number(x.amt || 0));
+  } catch (_e) { /* tables not there yet: rules still apply, no flags / advances */ }
+  return out;
+}
+function computeConstitutionSlipV12165(i) {
+  const monthDays = daysInMonth(i.ym);
+  const a = i.a;
+  let extraPaid = 0; let extraUnflagged = 0;
+  for (const w of a.sundayWorked || []) { if (i.flags.has(`${i.code}|${w.ymd}`)) extraPaid += w.days; else extraUnflagged += w.days; }
+  const latePenalty = Math.floor(Number(a.lates || 0) / 5);
+  // Flagged extra days are paid on top (never lost to the month cap).
+  const payable = Math.max(0, Math.min(monthDays, Number(a.presentNonSun || 0) + Number(a.sundays || 0) + Number(a.holidaysNonSun || 0) - latePenalty)) + extraPaid;
+  const base = Number(i.baseSalaryRs || 0);
+  const earned = (base * payable) / monthDays;
+  const net = Math.round(earned + Number(i.petrolAllowanceRs || 0) + Number(i.incentiveRs || 0) - Number(i.advanceDedRs || 0) - Number(i.pfEsiDedRs || 0));
+  return { monthDays, presentDays: Number(a.presentNonSun || 0) + extraPaid, paidLeaveDays: 0, holidayDays: Number(a.holidaysNonSun || 0), paidOffs: Number(a.sundays || 0), latesCount: Number(a.lates || 0),
+    latePenaltyDays: latePenalty, payableDays: Math.round(payable * 10) / 10, earnedBaseRs: Math.round(earned * 100) / 100, netPayableRs: net,
+    sundaysOff: Number(a.sundays || 0), extraDaysPaid: extraPaid, extraDaysUnflagged: extraUnflagged };
+}
+
 async function generateSlipsV12145(db, ym, by) {
   if (!(await isMonthLocked(db, `${ym}-01`))) throw Object.assign(new Error(`Lock ${ym} before generating salary slips (attendance must be final).`), { http: 409, code: 'MONTH_NOT_LOCKED' });
   const master = await db.query(`/*q:salary_master_all*/ SELECT m.* FROM pulse_salary_master m JOIN pulse_employees e ON e.employee_code = m.employee_code WHERE e.status = 'ACTIVE'`);
@@ -745,13 +783,17 @@ async function generateSlipsV12145(db, ym, by) {
   const month = await computeMonthForEmployees(db, ym, '', new Set(byCode.keys()));
   const existing = await db.query('/*q:slips_existing*/ SELECT employee_code, status, incentive_rs, advance_ded_rs FROM pulse_salary_slips WHERE year_month = $1', [ym]);
   const ex = new Map((existing.rows || []).map((s) => [s.employee_code, s]));
+  const con = await constitutionInputsV12165(db, ym);
   let drafted = 0; let skippedPublished = 0;
   for (const [code, m] of byCode) {
     const prev = ex.get(code);
     if (prev && prev.status === 'PUBLISHED') { skippedPublished += 1; continue; }
-    const a = month.get(code) || { present: 0, paidLeave: 0, holidays: 0, weeklyOffs: 0, lates: 0 };
-    const calc = computeSlipV12145({ monthDays: daysInMonth(ym), weeklyOffDays: a.weeklyOffs, presentDays: a.present, paidLeaveDays: a.paidLeave, holidayDays: a.holidays, lates: a.lates,
-      baseSalaryRs: m.base_salary_rs, petrolAllowanceRs: m.petrol_allowance_rs, incentiveRs: prev ? prev.incentive_rs : 0, advanceDedRs: prev ? prev.advance_ded_rs : 0, pfEsiDedRs: m.pf_esi_ded_rs });
+    const a = month.get(code) || { present: 0, paidLeave: 0, holidays: 0, weeklyOffs: 0, lates: 0, sundays: 0, presentNonSun: 0, holidaysNonSun: 0, sundayWorked: [] };
+    const advanceDed = con.on ? Math.max(prev ? Number(prev.advance_ded_rs || 0) : 0, Number(con.advances.get(code) || 0)) : (prev ? prev.advance_ded_rs : 0);
+    const calc = con.on
+      ? computeConstitutionSlipV12165({ ym, a, flags: con.flags, code, baseSalaryRs: m.base_salary_rs, petrolAllowanceRs: m.petrol_allowance_rs, incentiveRs: prev ? prev.incentive_rs : 0, advanceDedRs: advanceDed, pfEsiDedRs: m.pf_esi_ded_rs })
+      : computeSlipV12145({ monthDays: daysInMonth(ym), weeklyOffDays: a.weeklyOffs, presentDays: a.present, paidLeaveDays: a.paidLeave, holidayDays: a.holidays, lates: a.lates,
+        baseSalaryRs: m.base_salary_rs, petrolAllowanceRs: m.petrol_allowance_rs, incentiveRs: prev ? prev.incentive_rs : 0, advanceDedRs: prev ? prev.advance_ded_rs : 0, pfEsiDedRs: m.pf_esi_ded_rs });
     await db.query(`/*q:slip_upsert*/ INSERT INTO pulse_salary_slips (slip_id, employee_code, year_month, status, month_days, present_days, paid_leave_days, holiday_days, paid_offs, lates_count, late_penalty_days, payable_days,
         base_salary_rs, petrol_allowance_rs, incentive_rs, advance_ded_rs, pf_esi_ded_rs, net_payable_rs, calc_json, generated_by)
       VALUES ($1,$2,$3,'DRAFT',$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18::jsonb,$19)
@@ -761,8 +803,13 @@ async function generateSlipsV12145(db, ym, by) {
         net_payable_rs = EXCLUDED.net_payable_rs, calc_json = EXCLUDED.calc_json, generated_by = EXCLUDED.generated_by, generated_at = NOW()
       WHERE pulse_salary_slips.status = 'DRAFT'`,
     [`PS-${ym}-${code}`, code, ym, calc.monthDays, calc.presentDays, calc.paidLeaveDays, calc.holidayDays, calc.paidOffs, calc.latesCount, calc.latePenaltyDays, calc.payableDays,
-      Number(m.base_salary_rs), Number(m.petrol_allowance_rs), prev ? Number(prev.incentive_rs) : 0, prev ? Number(prev.advance_ded_rs) : 0, Number(m.pf_esi_ded_rs), calc.netPayableRs,
-      JSON.stringify({ earnedBaseRs: calc.earnedBaseRs, weeklyOffDays: a.weeklyOffs, formula: 'v660: base × (present + paidLeave + holidays + paidOffs − latePenalty) / monthDays + petrol + incentive − advance − pfEsi' }), by]);
+      Number(m.base_salary_rs), Number(m.petrol_allowance_rs), prev ? Number(prev.incentive_rs) : 0, Number(advanceDed || 0), Number(m.pf_esi_ded_rs), calc.netPayableRs,
+      JSON.stringify(con.on
+        ? { earnedBaseRs: calc.earnedBaseRs, sundaysOff: calc.sundaysOff, extraDaysPaid: calc.extraDaysPaid, extraDaysUnflagged: calc.extraDaysUnflagged, advanceFromRequestsRs: Number(con.advances.get(code) || 0), formula: 'CMD rules: base × (present Mon–Sat + Sundays + festival holidays + flagged extra days − 1 day per 5 lates) / monthDays + petrol + incentive − advance − pfEsi; no paid leave' }
+        : { earnedBaseRs: calc.earnedBaseRs, weeklyOffDays: a.weeklyOffs, formula: 'v660: base × (present + paidLeave + holidays + paidOffs − latePenalty) / monthDays + petrol + incentive − advance − pfEsi' }), by]);
+    if (con.on && con.advances.get(code)) {
+      await db.query(`/*q:adv_link_month*/ UPDATE samyak_v12165_staff_advances SET deduct_month = $2, updated_at = NOW() WHERE employee_code = $1 AND status = 'APPROVED_TO_DEDUCT' AND deduct_month IS NULL`, [code, ym]).catch(() => {});
+    }
     drafted += 1;
   }
   return { yearMonth: ym, drafted, skippedPublished };
@@ -1647,7 +1694,7 @@ function ticketToApi(t) {
 module.exports = {
   VER_V12145, ESS_COOKIE_V12145, REPORT_KEYS_V12145, REPORT_TITLES_V12145, GUIDE_V12145, SALARY_KEY_RE_V12145,
   hashSecretV12145, verifySecretV12145, normalizeDobV12145, passwordPolicyErrorV12145,
-  haversineM, evaluateGeofenceV12145, decidePunchSequenceV12145, normShiftV12145, workDateForV12145, deriveDayV12145, computeSlipV12145,
+  haversineM, evaluateGeofenceV12145, decidePunchSequenceV12145, normShiftV12145, workDateForV12145, deriveDayV12145, computeSlipV12145, computeConstitutionSlipV12165,
   pulseRoleV12145, zeroSalaryEmailsV12145, stripSalaryDeepV12145, decodeUploadV12145, reportColumnsV12145, roleGuideSectionsV12145, essPageHtmlV12145,
   istParts, istMidnightMs, addDays, minToHhmm, timeToMin,
   mountV12145PulseRoutes

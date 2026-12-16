@@ -198,7 +198,7 @@
       return '<button type="button" class="s163-btn ' + (a.decision === 'REJECT' ? 's163-btn--ghost' : 's163-btn--emerald') + '" data-s163-act="' + a.decision + '" data-s163-key="' + esc(i.key) + '">' + esc(a.label) + '</button>';
     }).join('');
     return '<div class="s163-item s163-item--' + String(i.risk || 'GREEN').toLowerCase() + '" data-s163-item="' + esc(i.key) + '">' +
-      '<div class="s163-item-top"><span class="s163-dotb">' + esc(i.badge) + '</span><span class="s163-strong">' + esc(i.title) + '</span>' +
+      '<div class="s163-item-top"><span class="s163-dotb">' + esc(i.badge) + (i.riskLabel ? ' ' + esc(i.riskLabel) : '') + '</span><span class="s163-strong">' + esc(i.title) + '</span>' +
       '<span class="s163-tag">' + esc(i.categoryLabel) + '</span>' + (i.amountRs ? '<span class="s163-amt">' + rs(i.amountRs) + '</span>' : '') +
       '<span class="s163-muted">' + esc([i.branch, i.student, i.enrolmentId].filter(Boolean).join(' · ')) + '</span><span class="s163-grow"></span><span class="s163-muted">' + esc(i.ownerLabel) + ' · ' + esc(i.createdAtIst) + '</span></div>' +
       '<div class="s163-why"><b>Why:</b> ' + esc(i.why) + (i.autoLabel ? ' <span class="s163-muted">· ' + esc(i.autoLabel) + '</span>' : '') + (i.how && i.how.hint ? ' <span class="s163-muted">· ' + esc(i.how.hint) + '</span>' : '') + '</div>' +
@@ -222,6 +222,8 @@
     var body = { key: item.key, decision: decision, reason: reason, category: item.category };
     if (a.needsAck) { if (reason.trim().length < 10) { note(el, 'warn', 'This one needs a written reason (10+ characters).'); return; } body.acknowledgeTier3 = true; }
     if (item.key.indexOf('CORR:') === 0 && item.nativeAction) { body.requestId = item.key.slice(5); body.action = item.nativeAction[decision] || decision; body.remarks = reason; }
+    if (item.nativeBody) { Object.keys(item.nativeBody).forEach(function (k) { body[k] = item.nativeBody[k]; }); body.note = reason; }
+    if (item.key.indexOf('SPR:') === 0) { body.action = decision; body.note = reason; }
     var old = btn.textContent; btn.disabled = true; btn.textContent = '⏳';
     api('POST', '/api/v12163/approvals/decide', body).then(function (r) {
       if (r.ok) { btn.textContent = '✓'; row.classList.add('is-done'); setTimeout(function () { row.style.display = 'none'; }, 700); }

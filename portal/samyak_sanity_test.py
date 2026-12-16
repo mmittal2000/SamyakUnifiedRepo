@@ -19,7 +19,7 @@ Verifies ALL 14 Core Modules + ALL 6 Merged Dec-5 Parallel Releases:
                     (BO/Partner 3-char Faculty, View-As Modal, Control Cockpit,
                     Immutable Brochures, Performance This-Month Clean).
   Gate 4 (--live):  SSO / Google GIS Reachability, <50ms Fast Login Bootstrap,
-                    CMD Superuser (mmittal2000@gmail.com) Full Authority,
+                    CMD Superuser (CMD_EMAIL env var) Full Authority,
                     Direct Partner Zero-Leakage Isolation (0 staff leaked),
                     and Admin View-As Counselor Single-Branch Scope.
   Gate 5 (--live):  Form Schemas (100% Unified Single-Entry Branches incl.
@@ -309,7 +309,9 @@ DEFAULT_WORK_DIR = os.environ.get(
 )
 BASELINE_PATH = os.path.expanduser("~/.samyak_ui_sha256_baseline.json")
 
-CMD_EMAIL = "mmittal2000@gmail.com"
+# v12.1.65: the CMD identity comes only from the CMD_EMAIL environment variable (never written in the repo).
+# --local needs nothing; for --live / --all run:  CMD_EMAIL=<cmd login> python3 portal/samyak_sanity_test.py --live
+CMD_EMAIL = (os.environ.get("CMD_EMAIL") or "").strip().lower()
 PARTNER_TEST_EMAIL = "shital.shailendraw@gmail.com"   # Partner: MH - Ahmednagar - Savedi
 COUNSELOR_STD_EMAIL = "kensumtasi2426@gmail.com"      # Standard Branch (Non-Franchise-ACL)
 PROBE_TOKEN = "SANITY_READONLY_PROBE_TOKEN_2026_SAFE"

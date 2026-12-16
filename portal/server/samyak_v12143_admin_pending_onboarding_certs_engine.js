@@ -328,6 +328,8 @@ async function finalizeOnboardingApprovalV12143(pool, row, actorEmail, deps, fin
      ON CONFLICT (email) DO UPDATE SET role = EXCLUDED.role, branch_code = EXCLUDED.branch_code`,
     [targetEm, newRec.staffName, newRec.role, newRec.allowedBranches.join(', ').slice(0, 240)]
   ).catch(() => {});
+  // v12.1.65: Gate-1 approval → ACTIVE in the shared access table on every instance at once (login at 0 s).
+  try { await require('./samyak_v12165_staff_access').activateGate1StaffV12165(pool, row, actorEmail, deps); } catch (_eV12165) {}
   if (finalStatus) {
     await pool.query(`UPDATE samyak_staff_onboarding_v710 SET approval_status = $2, approved_by = $3, updated_at = NOW() WHERE onboarding_id = $1`,
       [cleanStr(row.onboarding_id), finalStatus, actorEmail]);

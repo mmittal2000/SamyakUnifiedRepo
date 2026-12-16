@@ -144,11 +144,22 @@ function franchiseRosterMemberV12162(email) {
 }
 const COUNSELOR_ROLE_RE_V12162 = /(counsel+or|counsellor|telecaller|front\s*desk|center\s*head|centre\s*head|branch\s*manager)/i;
 
+function isAllDeskSubAdminV12165(email) {
+  const em = cleanLow(email);
+  if (!em) return false;
+  try {
+    const named = require('./samyak_v12144_mega_release_engine').loadNamedEmailsV12144({});
+    return (named.MEGHNA || []).includes(em) || (named.MONIKA || []).includes(em);
+  } catch (_e) { return false; }
+}
+
 /** Pure: which practice desks may this identity open? Partners: none. */
 function practiceDesksForV12162(id, rosterMember) {
   if (!id || !id.sameIdentity && !id.isCmd) return [];
   if (id.isPartner) return [];
   if (id.isCmd) return PRACTICE_DESK_KEYS_V12162.slice();
+  // v12.1.65: Meghna + Monika (Sub-Admin parity) practise on all 4 desks, like CMD. Bulk / Auto-Pilot stays CMD only.
+  if (id.sameIdentity && isAllDeskSubAdminV12165(id.email)) return PRACTICE_DESK_KEYS_V12162.slice();
   const out = [];
   if (id.isSubAdmin) out.push('support');
   if (rosterMember) out.push('franchise');
@@ -557,7 +568,7 @@ function startV12162BootJobs({ getPool } = {}) {
 module.exports = {
   VER_V12162, GATE_V12162, PRACTICE_DESKS_V12162, PRACTICE_DESK_KEYS_V12162, ISSUE_TAGS_V12162, FEEDBACK_STATUSES_V12162,
   PRACTICE_MAX_SECONDS_V12162, BOLNA_WEB_CALL_URL_V12162, DDL_V12162, SCHEMA_V12162,
-  identityV12162, practiceDesksForV12162, bulkReassignAllowedV12162, resolveBulkTargetsV12162, planBulkV12162, bulkUpdateSqlV12162, nowIstStampV12162,
+  identityV12162, practiceDesksForV12162, isAllDeskSubAdminV12165, bulkReassignAllowedV12162, resolveBulkTargetsV12162, planBulkV12162, bulkUpdateSqlV12162, nowIstStampV12162,
   nameKeyV12162, addedByIvrOnlyV12162, ivrNameKeysV12162, validateFeedbackV12162, buildFeedbackQueryV12162, ensureSchemaV12162,
   mountV12162Routes, startV12162BootJobs
 };

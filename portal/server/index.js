@@ -326,6 +326,14 @@ samyakV12163.mountV12163Routes(app, { getPool: () => pool, samyakV700 });
 // review, flags, Student Pulse, lead follow-up preview. Every /api/v12164/* route is 401 signed out; release run is CMD only.
 const samyakV12164 = require('./samyak_v12164_release_engine');
 samyakV12164.mountV12164Routes(app, { getPool: () => pool, samyakV700 });
+// v12.1.65 (Gate 184): Gate-1 staff login at 0 s (approved staff loaded on every instance), Ask Kanha partner lock,
+// Book / Kit / Voucher dues stop, live form guidance, 2-strike friction, hiring R11/R12, Pulse HRMS rules, 15-min watchdog.
+// Every /api/v12165/* route is 401 signed out.
+const samyakV12165 = require('./samyak_v12165_release_engine');
+app.use(require('./samyak_v12165_staff_access').createApprovedStaffLoaderMiddlewareV12165({ getPool: () => pool, samyakV700 }));
+app.use(samyakV12165.createKanhaPartnerLockV12165({ samyakV700 }));
+app.use(samyakV12165.createKitVoucherGuardV12165({ getPool: () => pool, samyakV700 }));
+samyakV12165.mountV12165Routes(app, { getPool: () => pool, samyakV700 });
 // v12.1.61 (Gate 180): Partner / non-Brand-Owned zero-paid-features firewall (Bolna, Voice AI, WA Cloud API sends, SMS,
 // Public Enrichment) + retired Old-Lead AI Caller (Row 11) — mounted before every paid route below.
 const samyakV12161 = require('./samyak_v12161_release_engine');
