@@ -607,7 +607,7 @@
 | **Gate 171** | `portal/tests/test_v12153_gate171_pro_saas_shell_and_ui_audit.js` | Shell + 4 rules (headless CMD / Counselor / Franchise) | Build fails on regression | None |
 | **Gate 172** | `portal/tests/test_v12153_gate172_tickets_kanha_snapshot_suite.js` | All rows above (static + headless CMD / Counselor) | Build fails on regression | None |
 
-## 31. v12.1.54 1-Click Pro Sidebar ↔ Classic Top-Bar Toggle + First-Load Speed Overhaul (Gate 173) — live on `00717-ney` since 16-Dec-2026 ~08:38 IST (tag `v12154`; `00715-yah` = v12.1.53 tag `v12153` at 0% for instant rollback); commit `7b634ce`; table `samyak_v12154_user_layout_pref` created on first save
+## 31. v12.1.54 1-Click Pro Sidebar ↔ Classic Top-Bar Toggle + First-Load Speed Overhaul (Gate 173) — live on `00717-ney` 16-Dec-2026 ~08:38–10:26 IST, now tag `v12154` rollback at 0% behind v12.1.55 ( `00715-yah` = v12.1.53 tag `v12153` at 0% for instant rollback); commit `7b634ce`; table `samyak_v12154_user_layout_pref` created on first save
 
 | Rule / Lock | Exact Source (`file`, symbol) | Trigger Condition | HTTP / UI Code | Bypass / Override Policy |
 |---|---|---|---|---|
@@ -626,7 +626,7 @@
 | **Gate 171 "no fetch" rule** | `test_v12153_gate171_*` | ui-clean source | Only `fetch(LAYOUT_API` allowed | None |
 | **Gate 173** | `portal/tests/test_v12154_gate173_layout_toggle_and_boot_bundles.js` | All rows above (static, unit, HTTP, headless CMD / Counselor / Franchise at 1440×900 + 1280×720) | Build fails on regression | None |
 
-## 32. v12.1.55 Zero-Earthquake Top-Bar Shell, Global More ▾, Quick-Dock, Kanha Talk, 4-Desk AI Calling UI, Live Cert/Placement Phases & Courses Resync (Gate 174) — preview only (`--no-traffic`, tag `v12155-preview`, revision `samyak-portal-v3-00719-jak`), waiting for CMD `COMMIT`; live stays `00717-ney` (tag `v12154`); table `samyak_v12155_wa_access` created on first save
+## 32. v12.1.55 Zero-Earthquake Top-Bar Shell, Global More ▾, Quick-Dock, Kanha Talk, 4-Desk AI Calling UI, Live Cert/Placement Phases & Courses Resync (Gate 174) — **live** on `samyak-portal-v3-00719-jak` (100% since 16-Dec-2026 ~10:26 IST, CMD `[CMD-EMERGENCY]`, tag `v12155`); `00717-ney` (tag `v12154`) at 0% for rollback; table `samyak_v12155_wa_access` created on first save
 
 | Rule / Lock | Exact Source (`file`, symbol) | Trigger Condition | HTTP / UI Code | Bypass / Override Policy |
 |---|---|---|---|---|
