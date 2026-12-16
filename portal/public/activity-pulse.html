@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Activity &amp; AI Pulse · Samyak One Portal</title>
+<link rel="icon" href="/favicon.svg">
+<link rel="stylesheet" href="/portal-cdn/v260/samyak-v12160-ux.css">
+<style>
+  :root{--ink:#1f2937;--mute:#6b7280;--line:#eadfcb;--bg:#fffbf4;--ivory:#fff8ec;--ok:#059669;--bad:#dc2626;--royal:#2563eb;--indigo:#4f46e5}
+  *{box-sizing:border-box}
+  body{margin:0;font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:var(--ink);background:var(--bg)}
+  header{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid var(--line);padding:10px 18px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  header h1{font-size:16px;margin:0;font-weight:900}
+  .lens{display:inline-flex;background:#f1f5f9;border:1px solid #e2e8f0;border-radius:9px;padding:2px}
+  .lens button{border:0;background:transparent;border-radius:7px;padding:4px 14px;font-weight:800;font-size:13px;cursor:pointer;color:#475569}
+  .lens button.on{background:#fff;color:#0f172a;box-shadow:0 1px 2px rgba(15,23,42,.1)}
+  .lens button[disabled]{opacity:.45;cursor:not-allowed}
+  .sp{flex:1}
+  .chipbar{display:flex;gap:6px;flex-wrap:wrap}
+  .chipbar button{border:1px solid #e5d9c3;background:#fff;border-radius:999px;padding:4px 11px;font-weight:800;font-size:12.5px;cursor:pointer}
+  .chipbar button.on{background:var(--indigo);border-color:var(--indigo);color:#fff}
+  main{padding:14px 18px 60px;display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:14px;max-width:none}
+  @media (max-width:980px){main{grid-template-columns:1fr}}
+  .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px;min-width:0}
+  .card h2{font-size:14.5px;margin:0 0 8px;font-weight:900;display:flex;gap:8px;align-items:center}
+  .card h2 .n{font-size:11.5px;font-weight:800;background:#eef2ff;color:#3730a3;border-radius:999px;padding:1px 8px}
+  .feed{list-style:none;margin:0;padding:0;max-height:72vh;overflow:auto}
+  .feed li{display:grid;grid-template-columns:28px 1fr auto;gap:2px 8px;padding:7px 6px;border-bottom:1px solid #f4ecdd;font-size:13px}
+  .feed li:nth-child(even){background:#fffdf8}
+  .feed .ic{grid-row:span 2;display:flex;align-items:flex-start;justify-content:center;font-size:16px;padding-top:2px}
+  .feed .t{font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .feed .t a{color:inherit;text-decoration:none}.feed .t a:hover{text-decoration:underline}
+  .feed .w{font-size:11.5px;color:var(--mute);white-space:nowrap}
+  .feed .d{grid-column:2 / -1;color:#475569;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  .feed .who{font-size:11px;font-weight:900;border-radius:999px;padding:0 7px;margin-right:4px}
+  .who.ai{background:#ede9fe;color:#5b21b6}.who.hu{background:#e0f2fe;color:#075985}
+  .feed audio{grid-column:2 / -1;width:100%;height:30px;margin-top:3px}
+  .feed .rc{grid-column:2 / -1;font-size:12px}
+  .feed .rc a{color:#b91c1c;font-weight:800}
+  .next{list-style:none;margin:0;padding:0}
+  .next li{display:flex;gap:8px;align-items:flex-start;padding:7px 4px;border-bottom:1px solid #f4ecdd;font-size:13px}
+  .next .p{flex:0 0 auto;font-size:10.5px;font-weight:900;border-radius:999px;padding:1px 7px;margin-top:2px}
+  .p0{background:#fee2e2;color:#b91c1c}.p1{background:#fef3c7;color:#92400e}.p2{background:#e0f2fe;color:#075985}
+  .next a{color:inherit;text-decoration:none;font-weight:700}.next a:hover{text-decoration:underline;color:var(--royal)}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px;margin-bottom:10px}
+  .kpi{border:1px solid #f1e7d6;border-radius:12px;padding:8px 10px;background:linear-gradient(180deg,#fff,#fffaf1)}
+  .kpi .l{font-size:11px;font-weight:800;color:#8a6a3a;text-transform:uppercase;letter-spacing:.04em}
+  .kpi .v{font-size:20px;font-weight:900;margin-top:2px;font-variant-numeric:tabular-nums}
+  .kpi .s{font-size:11.5px;color:var(--mute)}
+  .split{display:flex;height:12px;border-radius:99px;overflow:hidden;background:#e2e8f0;margin:6px 0 2px}
+  .split i{display:block;height:100%}
+  .reps{list-style:none;margin:0;padding:0}
+  .reps li{display:grid;grid-template-columns:120px 1fr 40px;gap:8px;align-items:center;font-size:12.5px;padding:3px 0}
+  .reps .bar{height:8px;border-radius:99px;background:#e2e8f0;overflow:hidden}.reps .bar i{display:block;height:100%;background:linear-gradient(90deg,#2563eb,#4f46e5)}
+  .bn{display:flex;justify-content:space-between;font-size:12.5px;padding:4px 0;border-bottom:1px dashed #f1e7d6}
+  .bn b{font-variant-numeric:tabular-nums}
+  .muted{color:var(--mute);font-size:12.5px}
+  .err{color:var(--bad);font-weight:700}
+  .full{grid-column:1 / -1}
+</style>
+</head>
+<body>
+<header>
+  <h1>🛰 Activity &amp; AI Pulse</h1>
+  <div class="lens" role="group" aria-label="I or We">
+    <button type="button" data-lens="I" class="on">I</button>
+    <button type="button" data-lens="WE" title="Combined team / org view">We</button>
+  </div>
+  <div class="chipbar" role="group" aria-label="Date range">
+    <button type="button" data-range="1">Today</button>
+    <button type="button" data-range="7" class="on">7 days</button>
+    <button type="button" data-range="30">30 days</button>
+  </div>
+  <div class="chipbar" role="group" aria-label="Human or AI">
+    <button type="button" data-actor="ALL" class="on">All</button>
+    <button type="button" data-actor="HUMAN">🙋 Human</button>
+    <button type="button" data-actor="AI">🤖 AI</button>
+  </div>
+  <span class="sp"></span>
+  <span class="muted" id="who"></span>
+  <a href="/" class="muted" style="font-weight:800;text-decoration:none;">← Portal</a>
+</header>
+<main id="main">
+  <section class="card" id="feedCard"><h2>🤖 What AI did on your data <span class="n" id="feedN">…</span></h2><ul class="feed" id="feed"><li class="muted">Loading…</li></ul></section>
+  <section class="card" id="nextCard"><h2>✅ What you need to do next <span class="n" id="nextN">…</span></h2><ul class="next" id="next"><li class="muted">Loading…</li></ul></section>
+  <section class="card full" id="anaCard" hidden><h2>📊 Summary &amp; analytics <span class="n" id="anaScope"></span></h2><div id="ana" class="muted">Loading…</div></section>
+</main>
+<script>
+(function () {
+  'use strict';
+  var P = { lens: 'I', days: 7, actor: 'ALL', modules: [], from: '', to: '', person: '', weAllowed: false, weScope: null };
+  var q = new URLSearchParams(location.search);
+  if ((q.get('scope') || '').toUpperCase() === 'WE') P.lens = 'WE';
+  function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function api(url) {
+    return fetch(url, { credentials: 'include', cache: 'no-store' }).then(function (r) { return r.json().catch(function () { return null; }).then(function (d) { return Object.assign({ httpStatus: r.status }, d || { ok: false, error: 'HTTP ' + r.status }); }); }).catch(function () { return { ok: false, httpStatus: 0, error: 'Network error' }; });
+  }
+  function istYmd(ms) { return new Date(ms + 19800000).toISOString().slice(0, 10); }
+  function range() { if (P.from || P.to) return { from: P.from || P.to, to: P.to || P.from }; return { from: istYmd(Date.now() - (P.days - 1) * 86400000), to: istYmd(Date.now()) }; }
+  function when(iso) { var d = new Date(iso); if (isNaN(d)) return ''; return d.toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' }); }
+  function qs() { var r = range(); var p = new URLSearchParams({ scope: P.lens, from: r.from, to: r.to, actor: P.actor }); if (P.modules.length) p.set('modules', P.modules.join(',')); if (P.lens === 'WE' && P.person) p.set('person', P.person); return p.toString(); }
+  var ICON = { AI_CALL: '🤖', AI_AUTO_APPROVAL: '✅', HUMAN_CALL: '📞', HUMAN_WHATSAPP: '💬', HUMAN_NOTE: '📝', TICKET_RAISED: '🎫', TICKET_RESOLVED: '✔', FEE_RECEIPT: '💰', TASK_DONE: '☑' };
+  function paintFeed(r) {
+    var ul = document.getElementById('feed');
+    document.getElementById('feedCard').querySelector('h2').firstChild.textContent = P.lens === 'WE' ? '🌐 Combined live activity — Human + AI ' : '🤖 What AI did on your data ';
+    if (!r.ok) { ul.innerHTML = '<li class="err">' + esc(r.error || 'Could not load') + '</li>'; document.getElementById('feedN').textContent = '—'; return; }
+    document.getElementById('feedN').textContent = r.count;
+    ul.innerHTML = (r.items || []).map(function (it) {
+      var ai = it.actorType === 'AI';
+      var rec = it.meta && it.meta.recordingUrl ? '<audio controls preload="none" src="' + esc(it.meta.recordingUrl) + '"></audio>' : '';
+      var rc = it.meta && it.meta.reconsider ? '<div class="rc"><a href="' + esc(it.ref && it.ref.link) + '" target="_blank" rel="noopener">↩ Reject / Reconsider</a></div>' : '';
+      return '<li><span class="ic">' + (ICON[it.kind] || (ai ? '🤖' : '•')) + '</span><span class="t"><span class="who ' + (ai ? 'ai' : 'hu') + '">' + (ai ? 'AI' : 'Human') + '</span><a href="' + esc(it.ref && it.ref.link) + '" target="_blank" rel="noopener">' + esc(it.title) + '</a></span><span class="w">' + esc(when(it.at)) + ' · ' + esc(it.actor) + '</span>' +
+        (it.detail ? '<span class="d">' + esc(it.detail) + '</span>' : '') + rec + rc + '</li>';
+    }).join('') || '<li class="muted">Nothing in this range.</li>';
+  }
+  function paintNext(r) {
+    var ul = document.getElementById('next');
+    if (!r.ok) { ul.innerHTML = '<li class="err">' + esc(r.error || 'Could not load') + '</li>'; return; }
+    document.getElementById('nextN').textContent = (r.items || []).length;
+    ul.innerHTML = (r.items || []).map(function (x) {
+      return '<li><span class="p p' + Math.min(2, x.priority) + '">' + (x.priority === 0 ? 'NOW' : x.priority === 1 ? 'TODAY' : 'SOON') + '</span><a href="' + esc(x.link) + '" target="_blank" rel="noopener">' + esc(x.text) + '</a></li>';
+    }).join('') || '<li class="muted">🎉 You are all caught up.</li>';
+  }
+  function paintAna(r) {
+    var box = document.getElementById('ana');
+    if (!r.ok) { box.innerHTML = '<span class="err">' + esc(r.error || 'Could not load') + '</span>'; return; }
+    document.getElementById('anaScope').textContent = r.teamScope === 'FRANCHISE' ? 'Franchise team' : 'Whole organisation';
+    var hv = r.humanVsAi || { human: 0, ai: 0 }; var tot = Math.max(1, hv.human + hv.ai);
+    var maxRep = Math.max.apply(null, [1].concat((r.topReps || []).map(function (x) { return x.actions; })));
+    box.innerHTML = '<div class="kpis">' + (r.kpis || []).map(function (k) { return '<div class="kpi"><div class="l">' + esc(k.label) + '</div><div class="v">' + esc(typeof k.value === 'number' ? k.value.toLocaleString('en-IN') : k.value) + '</div>' + (k.sub ? '<div class="s">' + esc(k.sub) + '</div>' : '') + '</div>'; }).join('') + '</div>' +
+      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;">' +
+        '<div><b style="font-size:12.5px;">Calls — Human vs AI</b><div class="split"><i style="width:' + (hv.human / tot * 100) + '%;background:#0284c7"></i><i style="width:' + (hv.ai / tot * 100) + '%;background:#7c3aed"></i></div><div class="muted">🙋 ' + hv.human + ' human · 🤖 ' + hv.ai + ' AI</div></div>' +
+        '<div><b style="font-size:12.5px;">Top active reps</b><ul class="reps">' + (r.topReps || []).map(function (x) { return '<li><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + esc(x.rep) + '</span><span class="bar"><i style="width:' + (x.actions / maxRep * 100) + '%"></i></span><b>' + x.actions + '</b></li>'; }).join('') + '</ul></div>' +
+        '<div><b style="font-size:12.5px;">Pending SLA bottlenecks</b>' + (r.bottlenecks || []).map(function (b) { return '<div class="bn"><span>' + esc(b.label) + '</span><b>' + b.value + (b.of != null ? ' / ' + b.of : '') + '</b></div>'; }).join('') + '</div>' +
+      '</div>';
+  }
+  function paintLens() {
+    document.querySelectorAll('[data-lens]').forEach(function (b) {
+      b.classList.toggle('on', b.getAttribute('data-lens') === P.lens);
+      if (b.getAttribute('data-lens') === 'WE') { b.disabled = !P.weAllowed; b.title = P.weAllowed ? 'Combined team / org view' : 'The We view is for CMD, Sub-Admins and team leads'; }
+    });
+    document.getElementById('anaCard').hidden = P.lens !== 'WE';
+    document.getElementById('nextCard').hidden = P.lens === 'WE';
+  }
+  function load() {
+    if (P.lens === 'WE' && !P.weAllowed) P.lens = 'I';
+    paintLens();
+    api('/api/v12160/pulse/feed?' + qs()).then(paintFeed);
+    if (P.lens === 'I') api('/api/v12160/pulse/next-actions').then(paintNext);
+    else { var r = range(); api('/api/v12160/pulse/analytics?from=' + r.from + '&to=' + r.to).then(paintAna); }
+    try { history.replaceState(null, '', '/activity-pulse?scope=' + P.lens); } catch (_e) { /* ignore */ }
+  }
+  document.querySelectorAll('[data-lens]').forEach(function (b) { b.addEventListener('click', function () { if (b.disabled) return; P.lens = b.getAttribute('data-lens'); load(); }); });
+  document.querySelectorAll('[data-range]').forEach(function (b) { b.addEventListener('click', function () { P.days = Number(b.getAttribute('data-range')); P.from = ''; P.to = ''; document.querySelectorAll('[data-range]').forEach(function (x) { x.classList.toggle('on', x === b); }); load(); }); });
+  document.querySelectorAll('[data-actor]').forEach(function (b) { b.addEventListener('click', function () { P.actor = b.getAttribute('data-actor'); document.querySelectorAll('[data-actor]').forEach(function (x) { x.classList.toggle('on', x === b); }); load(); }); });
+  // Hooks for the right-edge Smart Filter drawer (samyak-v12160-ux.js → module "activity").
+  window.SamyakPulseV12160 = {
+    getFilters: function () { return { actor: P.actor, modules: P.modules.slice(), from: P.from, to: P.to, person: P.person }; },
+    activeCount: function () { return (P.actor !== 'ALL' ? 1 : 0) + (P.modules.length ? 1 : 0) + (P.from || P.to ? 1 : 0) + (P.person ? 1 : 0); },
+    apply: function (f) {
+      f = f || {};
+      P.actor = f.actor || 'ALL'; P.modules = Array.isArray(f.modules) ? f.modules : []; P.from = f.from || ''; P.to = f.to || ''; P.person = f.person || '';
+      document.querySelectorAll('[data-actor]').forEach(function (x) { x.classList.toggle('on', x.getAttribute('data-actor') === P.actor); });
+      if (P.from || P.to) document.querySelectorAll('[data-range]').forEach(function (x) { x.classList.remove('on'); });
+      load();
+    }
+  };
+  api('/api/v12160/status').then(function (s) {
+    if (!s.ok) { document.getElementById('main').innerHTML = '<section class="card full"><span class="err">' + (s.httpStatus === 401 ? 'Please sign in to the portal first.' : esc(s.error || 'Unavailable')) + '</span> <a href="/">Open portal</a></section>'; return; }
+    P.weAllowed = Boolean(s.pulse && s.pulse.we); P.weScope = s.pulse && s.pulse.weScope;
+    document.getElementById('who').textContent = P.weAllowed ? (P.weScope === 'FRANCHISE' ? 'We = Franchise team' : 'We = whole organisation') : 'Your own data';
+    load();
+  });
+})();
+</script>
+<script src="/portal-cdn/v260/samyak-v12160-ux.js" defer></script>
+</body>
+</html>

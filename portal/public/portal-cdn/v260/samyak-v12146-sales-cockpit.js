@@ -193,6 +193,7 @@
     if (S.kind !== m.kind) {
       S.kind = m.kind; S.page = 1; S.expanded = ''; S.data = null; S.view = 'MY_FOCUS'; S.sourceBucket = ''; S.q = ''; S.funnel = null; S.momentum = null;
       S.pendingPanel = ''; S.precall = {}; S.stageFacets = null; S.regQuick = ''; S.regFrom = ''; S.regTo = ''; // v12.1.58: never carry a selected lead / panel across lists
+      S.f60 = {}; S.sf60 = {}; S.f60Facets = null; S.f60Open = ''; S.bulk = false; S.bulkSel = {}; S.bulkTo = []; // v12.1.60
       // v12.1.58 (Gate 177): Franchise opens newest-first (created_at DESC) unless this user picked another sort.
       S.sort = m.kind === 'franchise' ? (frPrefs().sort || 'NEWEST') : 'SMART';
       // Same default as the classic queue: HO starts on Brand-Owned for Student Leads; everyone else on their own scope.
@@ -214,6 +215,7 @@
       if (S.q) p.set('q', S.q);
       if (S.branch !== 'ALL') p.set('branch', S.branch);
       if (S.legacyImports) p.set('legacy', '1');
+      stuParamsV12160(p);
       return `/api/v12146/students/page?${p}`;
     }
     p.set('view', S.view); p.set('sort', S.sort); p.set('onlyMe', S.onlyMe ? '1' : '0');
@@ -223,6 +225,7 @@
     if (S.kind === 'franchise' && frStages().length) p.set('stages', frStages().join(','));
     if (S.kind === 'franchise' && S.regFrom) p.set('createdFrom', S.regFrom);
     if (S.kind === 'franchise' && S.regTo) p.set('createdTo', S.regTo);
+    if (S.kind === 'franchise') f60Params(p); // v12.1.60: owners / sources / temps / follow-up / Bolna / city / state / talked-by / calls
     return `/api/v12146/leads/${S.kind}/page?${p}`;
   }
   let loadSeq = 0;
@@ -246,6 +249,7 @@
     S.data = r;
     publishNavV12159();
     render();
+    try { document.dispatchEvent(new CustomEvent('smyk:v12160:list', { detail: { kind: S.kind, total: Number(r.totalMatched || 0) } })); } catch (_e) { /* old browsers */ }
     if (keepScroll != null) window.scrollTo(0, keepScroll);
     if (opts && opts.expandAt) { const it = (S.data.items || [])[opts.expandAt === 'last' ? (S.data.items.length - 1) : 0]; if (it) { S.expanded = it.leadId; render(); scrollToLead(it.leadId); } }
     if (S.kind === 'franchise' && !S.stageFacets) loadStageFacets();
@@ -326,8 +330,10 @@
         ${S.kind === 'students' ? `<button type="button" class="s46-btn" data-legacyimports="1" title="Older certificate records imported from PDFs are listed separately">${S.legacyImports ? '✕ Back to Students' : `🗄 Older certificate records${bk ? ' (' + nfmt(bk.olderCertificateRecords) + ')' : ''}`}</button>` : ''}
         ${S.kind !== 'students' ? `<button type="button" class="s46-btn s46-hideinfocus" data-analytics="1">${S.analyticsOpen ? '📊 Hide Analytics' : '📊 Source-to-Revenue'}</button>` : ''}
         ${d.mobileOverride ? '<span class="s46-tag" style="background:#fef3c7">📱 Mobile search: full vault</span>' : ''}
+        ${S.kind === 'franchise' && S.data && S.data.rbac && S.data.rbac.canBulkManage ? `<button type="button" class="s46-btn s60-bulkbtn" data-s60-bulk="1" aria-pressed="${S.bulk ? 'true' : 'false'}" title="Tick leads, pick 1–5 BDMs, deal them round-robin (TKT-2026-1084)">☑ Bulk allocate${S.bulk ? ' ✓' : ''}</button>` : ''}
         ${S.kind === 'franchise' ? `<button type="button" class="s46-btn" data-s59-classic="1" aria-pressed="${frPrefs().classic ? 'true' : 'false'}" title="Spacious multi-column classic table (saved for you)" style="${frPrefs().classic ? 'background:#0f172a;color:#fff;border-color:#0f172a;' : ''}">🗂 Classic View${frPrefs().classic ? ' ✓' : ''}</button>` : ''}
       </div>` : '';
+    if (S.kind === 'franchise') return `<div class="s46-bar">${line1}${line2}${quickAddHtmlV12160()}${f60StripHtml()}${bulkBarHtmlV12160()}</div>`;
     return `<div class="s46-bar">${line1}${line2}${open ? stagePillsHtml() : ''}</div>`;
   }
   // --------------------------------------------------------------------------------------------------------
@@ -339,7 +345,7 @@
     { k: 'temp', label: 'Temp', w: 64 },
     { k: 'name', label: 'Name', w: 150, sort: ['NAME_AZ', 'NAME_ZA'] },
     { k: 'code', label: 'Lead ID', w: 104, hidden: true },
-    { k: 'mobile', label: 'Mobile', w: 104 },
+    { k: 'mobile', label: 'Mobile', w: 104, hidden: true }, // v12.1.60: the number now sits under the Lead Name (copy + call); column optional
     { k: 'city', label: 'City', w: 110, sort: ['CITY'] },
     { k: 'stage', label: 'Stage', w: 120, sort: ['STAGE'] },
     { k: 'owner', label: 'Owner', w: 96, sort: ['OWNER'] },
@@ -386,18 +392,18 @@
   function frDate(iso) { if (!iso) return ''; const d = new Date(iso); if (Number.isNaN(d.getTime())) return ''; return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: '2-digit', timeZone: 'Asia/Kolkata' }); }
   function frRowHtml(x, who, where, open) {
     const cell = {
-      temp: `<span class="s46-tag">${esc(x.temperature && x.temperature.pill)}</span>`,
-      name: `<span data-ie="name" title="Click to edit"><strong>${esc(x.name)}</strong></span>`,
+      temp: `<span>${S.bulk ? `<input type="checkbox" class="s60-chk" data-s60-sel="${esc(x.leadId)}" ${S.bulkSel && S.bulkSel[x.leadId] ? 'checked' : ''} aria-label="Select lead">` : ''}<span class="s60-temp s60-temp--${esc(String((x.temperature && x.temperature.code) || 'NEW').toLowerCase())}">${esc(x.temperature && x.temperature.pill)}</span></span>`,
+      name: `<span class="s60-namecell"><span data-ie="name" title="Click to edit"><strong>${esc(x.name)}</strong></span>${mobLineV12160(x.mobile10)}</span>`,
       mobile: `<span>${x.mobile10 ? `<a href="tel:${esc(x.mobile10)}" data-qa-tel="1" style="color:inherit;text-decoration:none;">${esc(x.mobile10)}</a>` : ''}</span>`,
       code: `<span><code style="font-size:11px">${esc(x.leadId)}</code></span>`,
       city: `<span data-ie="city" title="Click to edit">${esc(where)}</span>`,
-      stage: `<span data-ie="stage" title="Click to edit">${esc(x.stage)}${x.subStage ? ` · ${esc(x.subStage)}` : ''}</span>`,
-      owner: `<span>${x.isMine ? '⭐ ' : ''}${esc(who)}</span>`,
+      stage: `<span data-ie="stage" title="Click to edit"><span class="s60-stage s60-stage--${stageToneV12160(x.stage, x.subStage)}">${esc(stageLabelV12160(x.stage))}</span>${x.subStage ? ` <span class="s60-sub">${esc(x.subStage)}</span>` : ''}</span>`,
+      owner: `<span>${ownerChipV12160(who, x.isMine)}</span>`,
       talked: `<span>${esc(x.lastTalkedBadge)}</span>`,
-      next: `<span data-ie="next" title="Click to edit">${x.nextFollowUp ? `📅 ${esc(x.nextFollowUp)}` : '<span style="color:#94a3b8">＋</span>'}</span>`,
+      next: `<span data-ie="next" title="Click to edit">${fuPillV12160(x)}</span>`,
       added: `<span title="${esc(x.createdAt || '')}">${esc(frDate(x.createdAt))}</span>`,
       source: `<span>${esc(x.source || '')}</span>`,
-      actions: `<span class="s46-qa"><button type="button" data-qa-call="${esc(x.leadId)}" title="Call / AI (logged)" aria-label="Call / AI">📞</button><button type="button" data-qa-wa="${esc(x.leadId)}" title="WhatsApp template" aria-label="WhatsApp">💬</button><button type="button" data-qa-outcome="${esc(x.leadId)}" title="Quick outcome + next follow-up" aria-label="Outcome">📅</button><a href="/franchise-workspace?lead=${encodeURIComponent(x.leadId)}" target="_blank" rel="noopener" data-qa-newtab="1" title="Open full workspace in a new tab" aria-label="Open in new tab" style="text-decoration:none;display:inline-flex;align-items:center;justify-content:center;">↗</a><button type="button" data-qa-open="${esc(x.leadId)}" class="smyk156-chev" aria-expanded="${open ? 'true' : 'false'}" title="${open ? 'Collapse' : 'Expand 360°'}">${open ? '▴' : '▾'}</button></span>`
+      actions: `<span class="s46-qa"><button type="button" class="s60-act s60-act--call" data-qa-call="${esc(x.leadId)}" title="Call / AI (logged)" aria-label="Call / AI">📞</button><button type="button" class="s60-act s60-act--wa" data-qa-wa="${esc(x.leadId)}" title="WhatsApp template" aria-label="WhatsApp">💬</button><button type="button" class="s60-act s60-act--fu" data-qa-outcome="${esc(x.leadId)}" title="Quick outcome + next follow-up" aria-label="Outcome">📅</button><a href="/franchise-workspace?lead=${encodeURIComponent(x.leadId)}" target="_blank" rel="noopener" class="s60-act s60-act--tab" data-qa-newtab="1" title="Open full workspace in a new tab" aria-label="Open in new tab">↗</a><button type="button" data-qa-open="${esc(x.leadId)}" class="smyk156-chev" aria-expanded="${open ? 'true' : 'false'}" title="${open ? 'Collapse' : 'Expand 360°'}">${open ? '▴' : '▾'}</button></span>`
     };
     return `<div class="s46-r ${x.isMine ? 'mine' : ''} ${open ? 'open' : ''}" data-lead="${esc(x.leadId)}" title="Tier ${x.smartTier}${x.isMine ? ' · mine' : ''}">${frVisible().map((c) => (cell[c.k] || '<span></span>').replace(/^<(span|a)/, `<$1 data-c="${c.k}"`)).join('')}</div>${open ? `<div class="s46-x" data-x="${esc(x.leadId)}">${callingCardHtml(x)}</div>` : ''}`;
   }
@@ -445,6 +451,7 @@
     host.querySelectorAll('[data-s59-classic]').forEach((b) => b.addEventListener('click', () => { const on = !frPrefs().classic; frSave({ classic: on }); render(); toast(on ? '🗂 Classic View on (saved)' : 'Classic View off', 'success'); }));
     bindStagePills(host);
     bindRegDate(host);
+    bindF60(host);
     host.querySelectorAll('[data-ie]').forEach((c) => c.addEventListener('click', (ev) => {
       const row = c.closest('[data-lead]'); if (!row) return;
       ev.stopPropagation();
@@ -473,13 +480,295 @@
     S.branchList = r.ok ? (r.branches || []) : [];
     if (S.kind === 'students' && S.branchList.length) { const y = window.scrollY; render(); window.scrollTo(0, y); }
   }
+
+  // ------------------------------------------------------------------------------------------------------
+  // v12.1.60 (Gate 179): mandatory 4-filter strip (User Registration Date · Lead Stage · Lead Owner / Teams ·
+  // Campaign Source) + Smart Filter state (temps / follow-up / Bolna / city / state / talked-by / calls), Franchise
+  // B2B Quick-Add, multi-BDM round-robin bulk allocation (TKT-2026-1084), semantic colour pills. All filtering is
+  // server-side PostgreSQL inside the same RBAC scope (BDMs: own + unassigned). Zero modals: dropdown panels are
+  // inline and never block the page.
+  // ------------------------------------------------------------------------------------------------------
+  const F60_LIST = ['owners', 'sourceBuckets', 'temps', 'followups', 'bolna'];
+  const F60_TEXT = ['city', 'state', 'lastTalkedBy', 'callMin', 'callMax'];
+  const STU_LIST = ['statuses'];
+  const STU_TEXT = ['course', 'dueMin', 'dueMax', 'admFrom', 'admTo'];
+  function f60() { if (!S.f60) S.f60 = {}; return S.f60; }
+  function filled(v) { return v !== undefined && v !== null && String(v) !== ''; }
+  function f60Params(p) {
+    const f = f60();
+    F60_LIST.forEach((k) => { if (Array.isArray(f[k]) && f[k].length) p.set(k, f[k].join(',')); });
+    F60_TEXT.forEach((k) => { if (filled(f[k])) p.set(k, String(f[k])); });
+  }
+  function stuParamsV12160(p) {
+    const f = S.sf60 || {};
+    STU_LIST.forEach((k) => { if (Array.isArray(f[k]) && f[k].length) p.set(k, f[k].join(',')); });
+    STU_TEXT.forEach((k) => { if (filled(f[k])) p.set(k, String(f[k])); });
+  }
+  function f60ActiveCount() {
+    const f = f60(); let n = 0;
+    if (frStages().length) n++;
+    if (S.regFrom || S.regTo) n++;
+    F60_LIST.forEach((k) => { if (Array.isArray(f[k]) && f[k].length) n++; });
+    F60_TEXT.forEach((k) => { if (filled(f[k])) n++; });
+    return n;
+  }
+  const STAGE_LABEL_V12160 = { HighInterest: 'High Intent', Never: 'Not Interested', DealDone: 'Deal Done', NumberIssue: 'Number Issue', NotPicked: 'Not Picked' };
+  function stageLabelV12160(st) { return STAGE_LABEL_V12160[st] || st || '—'; }
+  function stageToneV12160(st, sub) {
+    const s = String(st || ''); const z = String(sub || '');
+    if (/^highinterest$|high ?intent/i.test(s)) return 'high';
+    if (/deal ?done|convert/i.test(s)) return 'won';
+    if (/^never$|not ?interest|numberissue|misrout|junk|lost/i.test(s)) return 'no';
+    if (/interest|good lead|zoom|visit|meeting/i.test(s) || /zoom|visit|meeting/i.test(z)) return 'warm';
+    if (/untouch|^new$/i.test(s)) return 'new';
+    if (/average|later|callback|notpicked/i.test(s)) return 'later';
+    return 'neutral';
+  }
+  function stuToneV12160(st) {
+    const s = String(st || '').toUpperCase();
+    if (s === 'ACTIVE') return 'active';
+    if (/CANCEL|DROP|LEFT|REFUND/.test(s)) return 'cancel';
+    if (/COMPLET|PASS|CERT/.test(s)) return 'done';
+    return 'neutral';
+  }
+  function ownerToneV12160(name) { let h = 0; const s = String(name || ''); for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h % 8; }
+  function initialsV12160(name) { const p = String(name || '').replace(/[^\p{L}\s]/gu, ' ').trim().split(/\s+/).filter(Boolean); return ((p[0] || '?')[0] + ((p[1] || '')[0] || '')).toUpperCase(); }
+  function ownerChipV12160(who, mine) {
+    const nm = String(who || '').trim();
+    if (!nm || /^unassigned$/i.test(nm)) return '<span class="s60-own s60-own--un" title="No owner yet">🟧 Unassigned</span>';
+    return `<span class="s60-own s60-own--c${ownerToneV12160(nm)}" title="${esc(nm)}${mine ? ' (you)' : ''}"><i>${esc(initialsV12160(nm))}</i>${mine ? '⭐ ' : ''}${esc(nm)}</span>`;
+  }
+  function fmtMobV12160(m) { const d = String(m || '').replace(/\D/g, ''); return d.length === 10 ? `${d.slice(0, 5)} ${d.slice(5)}` : String(m || ''); }
+  function mobLineV12160(m) {
+    const d = String(m || '').replace(/\D/g, '');
+    if (d.length !== 10) return '';
+    return `<span class="s60-mob"><a href="tel:+91${d}" data-qa-tel="1" title="Call ${fmtMobV12160(d)}">📞 ${fmtMobV12160(d)}</a><button type="button" class="s60-copy" data-s60-copy="${d}" title="Copy mobile number" aria-label="Copy mobile number">⧉</button></span>`;
+  }
+  function fuPillV12160(x) {
+    const st = String(x.fuStatus || '').toUpperCase();
+    const when = x.nextFollowUp ? esc(String(x.nextFollowUp).slice(0, 16)) : '';
+    if (st === 'OVERDUE') return `<span class="s60-fu s60-fu--over" title="Follow-up overdue">⏰ Overdue · ${when}</span>`;
+    if (st === 'TODAY') return `<span class="s60-fu s60-fu--today" title="Follow-up due today">📅 Today${when.length > 10 ? ` · ${when.slice(11)}` : ''}</span>`;
+    if (st === 'UPCOMING') return `<span class="s60-fu s60-fu--next">📅 ${when}</span>`;
+    if (st === 'NOT_CONTACTED' || (!x.nextFollowUp && /^🆕/.test(String(x.lastTalkedBadge || '')))) return '<span class="s60-fu s60-fu--nc">🆕 Not contacted</span>';
+    return x.nextFollowUp ? `<span class="s60-fu s60-fu--next">📅 ${when}</span>` : '<span style="color:#94a3b8">＋</span>';
+  }
+  function paidBarV12160(paid, total) {
+    const p = Number(paid || 0); const t = Number(total || 0);
+    const pct = t > 0 ? Math.max(0, Math.min(100, Math.round((p / t) * 100))) : (p > 0 ? 100 : 0);
+    return `<span class="s60-paid" title="${pct}% paid"><span class="s60-paid-t">${inr(p)} / ${inr(t)}</span><span class="s60-bar"><i style="width:${pct}%"></i></span></span>`;
+  }
+  function dueBadgeV12160(due, admYmd) {
+    const d = Number(due || 0);
+    if (!(d > 0)) return '<span class="s60-due s60-due--ok">Due ₹0</span>';
+    const ageDays = admYmd ? Math.floor((Date.now() - Date.parse(`${admYmd}T00:00:00+05:30`)) / 86400000) : 0;
+    return `<span class="s60-due ${ageDays > 60 ? 's60-due--old' : 's60-due--new'}" title="${ageDays > 60 ? 'Due for over 60 days' : 'Recent due'}">Due ${inr(d)}</span>`;
+  }
+  const FU_LABEL_V12160 = { OVERDUE: '⏰ Overdue', TODAY: '📅 Today', UPCOMING: '🗓 Upcoming', NOT_CONTACTED: '🆕 Not contacted', NONE: '— No follow-up' };
+  function ddHtmlV12160(key, label, valueLabel, n, body) {
+    const open = S.f60Open === key;
+    return `<div class="s60-fl s60-dd ${n ? 'on' : ''}" data-s60-dd="${key}"><span class="s60-lbl">${esc(label)}</span>
+      <button type="button" class="s60-ddbtn" data-s60-ddbtn="${key}" aria-expanded="${open ? 'true' : 'false'}">${esc(valueLabel)}${n ? ` <b class="s60-n">${n}</b>` : ''} <span aria-hidden="true">▾</span></button>
+      <div class="s60-panel" data-s60-panel="${key}" ${open ? '' : 'hidden'}>${body}</div></div>`;
+  }
+  function chkListV12160(key, rows, labelOf) {
+    const cur = (f60()[key] || []);
+    if (!rows || !rows.length) return '<div class="s60-empty">Loading…</div>';
+    return rows.filter((r) => r.value).map((r) => `<label class="s60-opt"><input type="checkbox" data-s60-chk="${key}" value="${esc(r.value)}" ${cur.includes(r.value) ? 'checked' : ''}> <span>${esc(labelOf ? labelOf(r) : (r.label || r.value))}</span><b>${Number(r.count || 0).toLocaleString('en-IN')}</b></label>`).join('')
+      + (cur.length ? `<button type="button" class="s46-btn" data-s60-clr="${key}">✕ Clear</button>` : '');
+  }
+  function f60StripHtml() {
+    if (S.kind !== 'franchise') return '';
+    const F = S.f60Facets || {};
+    const f = f60();
+    const sel = frStages();
+    const stageVal = sel.length ? (sel.length === 1 ? stageLabelV12160(sel[0]) : `${sel.length} stages`) : 'All stages';
+    const own = f.owners || []; const src = f.sourceBuckets || [];
+    const ownLabel = (r) => r.label || (r.value === '__UNASSIGNED__' ? '🟧 Unassigned' : r.value);
+    const ownVal = own.length ? (own.length === 1 ? ownLabel({ value: own[0] }) : `${own.length} owners`) : (S.data && S.data.rbac && S.data.rbac.canViewAllOwners === false ? 'Mine + Unassigned' : 'All owners');
+    const srcRows = F.sourceBuckets || [];
+    const srcVal = src.length ? (src.length === 1 ? ((srcRows.find((r) => r.value === src[0]) || {}).label || src[0]) : `${src.length} sources`) : 'All sources';
+    const n = f60ActiveCount();
+    return `<div class="s60-strip" data-s60-strip="1" role="group" aria-label="Franchise filters">
+      ${regDateHtml()}
+      ${ddHtmlV12160('stage', 'Lead Stage', stageVal, sel.length, stagePillsHtml())}
+      ${ddHtmlV12160('owner', 'Lead Owner / Teams', ownVal, own.length, chkListV12160('owners', F.owners, ownLabel))}
+      ${ddHtmlV12160('source', 'Campaign Source', srcVal, src.length, chkListV12160('sourceBuckets', srcRows))}
+      <span class="s60-sp"></span>
+      ${n ? `<span class="s60-count" title="Active filters">${n} filter${n === 1 ? '' : 's'} active</span><button type="button" class="s60-clearall" data-s60-clearall="1">✕ Clear All</button>` : '<span class="s60-count s60-count--0">No filters</span>'}
+    </div>`;
+  }
+  function applyF60() { S.page = 1; S.expanded = ''; load(); }
+  function bindF60(host) {
+    const strip = host.querySelector('[data-s60-strip]');
+    if (strip) {
+      strip.querySelectorAll('[data-s60-ddbtn]').forEach((b) => b.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        const k = b.getAttribute('data-s60-ddbtn');
+        S.f60Open = S.f60Open === k ? '' : k;
+        strip.querySelectorAll('[data-s60-panel]').forEach((p) => { p.hidden = p.getAttribute('data-s60-panel') !== S.f60Open; });
+        strip.querySelectorAll('[data-s60-ddbtn]').forEach((x) => x.setAttribute('aria-expanded', x.getAttribute('data-s60-ddbtn') === S.f60Open ? 'true' : 'false'));
+      }));
+      strip.querySelectorAll('[data-s60-panel]').forEach((p) => p.addEventListener('click', (ev) => ev.stopPropagation()));
+      strip.querySelectorAll('[data-s60-chk]').forEach((c) => c.addEventListener('change', () => {
+        const k = c.getAttribute('data-s60-chk');
+        const vals = Array.from(strip.querySelectorAll(`[data-s60-chk="${k}"]`)).filter((i) => i.checked).map((i) => i.value);
+        f60()[k] = vals; applyF60();
+      }));
+      strip.querySelectorAll('[data-s60-clr]').forEach((b) => b.addEventListener('click', () => { f60()[b.getAttribute('data-s60-clr')] = []; applyF60(); }));
+      strip.querySelectorAll('[data-s60-clearall]').forEach((b) => b.addEventListener('click', () => {
+        S.f60 = {}; S.regQuick = ''; S.regFrom = ''; S.regTo = ''; S.f60Open = ''; frSave({ stages: [] }); applyF60();
+        document.dispatchEvent(new CustomEvent('smyk:v12160:filters', { detail: { module: 'franchise', cleared: true } }));
+      }));
+    }
+    if (!window.__smyk160DocClose) {
+      window.__smyk160DocClose = true;
+      document.addEventListener('click', () => {
+        if (!S.f60Open) return;
+        S.f60Open = '';
+        document.querySelectorAll('#smyk12146Cockpit [data-s60-panel]').forEach((p) => { p.hidden = true; });
+      });
+    }
+    host.querySelectorAll('[data-s60-copy]').forEach((b) => b.addEventListener('click', async (ev) => {
+      ev.stopPropagation();
+      const v = b.getAttribute('data-s60-copy');
+      try { await navigator.clipboard.writeText(v); b.textContent = '✓'; } catch (_e) { b.textContent = '!'; }
+      setTimeout(() => { b.textContent = '⧉'; }, 1400);
+    }));
+    bindQuickAddV12160(host);
+    bindBulkV12160(host);
+  }
+
+  // Franchise B2B Quick-Add (replaces the Student walk-in strip on Franchise; hidden in Focus View).
+  const QA_SOURCES_V12160 = [['Meta Ads', '📣 Meta Ads'], ['Google Ads', '🔎 Google Ads'], ['Website', '🌐 Website'], ['Reference', '🤝 Reference'], ['Walk-In', '🚶 Walk-In'], ['Justdial / Portals', '📇 Justdial / Portals'], ['Expo / Event', '🎪 Expo / Event'], ['Telecalling', '☎ Telecalling']];
+  function quickAddHtmlV12160() {
+    if (S.kind !== 'franchise') return '';
+    const st = S.qa60 || {};
+    return `<form class="s60-qa s46-hideinfocus" data-s60-qa="1" autocomplete="off" novalidate>
+      <span class="s60-qa-t">➕ Franchise B2B Quick-Add</span>
+      <input class="s60-in" name="name" placeholder="Prospect Name *" maxlength="80" value="${esc(st.name || '')}" aria-label="Prospect name">
+      <input class="s60-in s60-in--mob" name="mobile" placeholder="10-Digit Mobile *" inputmode="numeric" maxlength="10" value="${esc(st.mobile || '')}" aria-label="10-digit mobile">
+      <input class="s60-in" name="where" placeholder="City, State" maxlength="80" value="${esc(st.where || '')}" aria-label="City, State">
+      <select class="s60-in s60-in--src" name="source" aria-label="Source">${QA_SOURCES_V12160.map(([v, l]) => `<option value="${esc(v)}" ${st.source === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
+      <button type="submit" class="s60-qa-go" ${st.saving ? 'disabled' : ''}>${st.saving ? '⏳ Saving…' : '+ Add Franchise Lead'}</button>
+      <span class="s60-qa-msg ${st.err ? 'err' : ''}" data-s60-qamsg="1" role="status">${esc(st.msg || '')}</span>
+    </form>`;
+  }
+  function bindQuickAddV12160(host) {
+    const fm = host.querySelector('[data-s60-qa]');
+    if (!fm) return;
+    const fld = (n) => fm.querySelector(`[name="${n}"]`); // never fm.name — that is the <form>'s own name attribute
+    fm.addEventListener('input', () => { S.qa60 = Object.assign(S.qa60 || {}, { name: fld('name').value, mobile: fld('mobile').value, where: fld('where').value, source: fld('source').value }); });
+    fm.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const name = fld('name').value.trim(); const mob = fld('mobile').value.replace(/\D/g, '').replace(/^91(?=\d{10}$)/, '');
+      const [city, state] = fld('where').value.split(',').map((z) => z.trim());
+      const msg = fm.querySelector('[data-s60-qamsg]');
+      const fail = (t) => { S.qa60 = Object.assign(S.qa60 || {}, { msg: t, err: true }); msg.textContent = t; msg.classList.add('err'); };
+      if (name.length < 2) return fail('Enter the prospect name.');
+      if (!/^[6-9]\d{9}$/.test(mob)) return fail('Enter a valid 10-digit Indian mobile.');
+      S.qa60 = { name, mobile: mob, where: fld('where').value, source: fld('source').value, saving: true, msg: '' };
+      const btn = fm.querySelector('.s60-qa-go'); btn.disabled = true; btn.textContent = '⏳ Saving…'; msg.textContent = ''; msg.classList.remove('err');
+      const r = await api('POST', '/api/v854/franchise-leads/create', { investorName: name, mobile: mob, city: city || '', state: state || '', source: fld('source').value });
+      if (!r.ok) { S.qa60.saving = false; btn.disabled = false; btn.textContent = '+ Add Franchise Lead'; return fail(r.error || `Could not add (HTTP ${r.httpStatus}).`); }
+      const id = (r.lead && r.lead.leadId) || '';
+      S.qa60 = { source: fld('source').value, msg: r.deduplicated ? `✓ Already in CRM — re-enquiry merged into ${id}` : `✓ Added ${id}`, err: false };
+      S.q = ''; S.page = 1; S.stageFacets = null; load();
+    });
+  }
+
+  // TKT-2026-1084: tick leads → pick 1–5 BDMs → round-robin across exactly those BDMs (managers only).
+  function bulkBarHtmlV12160() {
+    if (S.kind !== 'franchise' || !S.bulk) return '';
+    const sel = Object.keys(S.bulkSel || {}).filter((k) => S.bulkSel[k]);
+    const roster = (S.f60Roster && S.f60Roster.length) ? S.f60Roster : ['Dev', 'Komal', 'Karan', 'Gautam', 'Shilpa'];
+    const to = S.bulkTo || [];
+    return `<div class="s60-bulk" data-s60-bulkbar="1">
+      <b>${sel.length} lead${sel.length === 1 ? '' : 's'} selected</b>
+      <button type="button" class="s46-btn" data-s60-selpage="1">☑ Select this page</button>
+      ${sel.length ? '<button type="button" class="s46-btn" data-s60-selnone="1">✕ Clear selection</button>' : ''}
+      <span class="s60-bulk-l">Deal round-robin to:</span>
+      ${roster.map((nm) => `<button type="button" class="s60-own s60-own--c${ownerToneV12160(nm)} s60-pick ${to.includes(nm) ? 'on' : ''}" data-s60-to="${esc(nm)}" aria-pressed="${to.includes(nm) ? 'true' : 'false'}"><i>${esc(initialsV12160(nm))}</i>${esc(nm)}${to.includes(nm) ? ' ✓' : ''}</button>`).join('')}
+      <button type="button" class="s60-qa-go" data-s60-rr="1" ${sel.length && to.length ? '' : 'disabled'}>⚖ Assign ${sel.length || 0} across ${to.length || 0} BDM${to.length === 1 ? '' : 's'}</button>
+      <span class="s60-qa-msg ${S.bulkErr ? 'err' : ''}" role="status">${esc(S.bulkMsg || '')}</span>
+    </div>`;
+  }
+  function bindBulkV12160(host) {
+    host.querySelectorAll('[data-s60-bulk]').forEach((b) => b.addEventListener('click', () => { S.bulk = !S.bulk; S.bulkMsg = ''; if (!S.bulk) S.bulkSel = {}; render(); }));
+    if (!S.bulk) return;
+    host.querySelectorAll('[data-s60-sel]').forEach((c) => {
+      c.addEventListener('click', (ev) => ev.stopPropagation());
+      c.addEventListener('change', () => { S.bulkSel = S.bulkSel || {}; S.bulkSel[c.getAttribute('data-s60-sel')] = c.checked; const y = window.scrollY; render(); window.scrollTo(0, y); });
+    });
+    host.querySelectorAll('[data-s60-selpage]').forEach((b) => b.addEventListener('click', () => { S.bulkSel = S.bulkSel || {}; ((S.data && S.data.items) || []).forEach((x) => { S.bulkSel[x.leadId] = true; }); render(); }));
+    host.querySelectorAll('[data-s60-selnone]').forEach((b) => b.addEventListener('click', () => { S.bulkSel = {}; render(); }));
+    host.querySelectorAll('[data-s60-to]').forEach((b) => b.addEventListener('click', () => {
+      const nm = b.getAttribute('data-s60-to'); const to = S.bulkTo || [];
+      S.bulkTo = to.includes(nm) ? to.filter((z) => z !== nm) : to.concat([nm]); render();
+    }));
+    host.querySelectorAll('[data-s60-rr]').forEach((b) => b.addEventListener('click', async () => {
+      const ids = Object.keys(S.bulkSel || {}).filter((k) => S.bulkSel[k]);
+      if (!ids.length || !(S.bulkTo || []).length) return;
+      b.disabled = true; b.textContent = '⏳ Assigning…';
+      const r = await api('POST', '/api/v854/franchise-leads/bulk-action', { action: 'BULK_REASSIGN_OWNER', leadIds: ids, toOwners: S.bulkTo });
+      if (!r.ok) { S.bulkErr = true; S.bulkMsg = r.error || `Bulk assign failed (HTTP ${r.httpStatus}).`; render(); return; }
+      const dist = Object.entries(r.distribution || {}).map(([k, v]) => `${k.replace(/^JP\s*-\s*/i, '')} ${v}`).join(' · ');
+      S.bulkErr = false; S.bulkMsg = `✓ Assigned ${r.updatedCount} lead${r.updatedCount === 1 ? '' : 's'} — ${dist}`; S.bulkSel = {}; S.stageFacets = null; load({ keepScroll: true });
+    }));
+  }
+
+  // Public hooks for the right-edge Smart Filter drawer (samyak-v12160-ux.js): read / apply the cockpit's server-side filters.
+  window.SamyakCockpitV12160 = {
+    kind: () => S.kind,
+    facets: () => S.f60Facets || null,
+    getFilters: () => (S.kind === 'franchise' ? Object.assign({ stages: frStages(), createdFrom: S.regFrom || '', createdTo: S.regTo || '' }, f60()) : S.kind === 'students' ? Object.assign({}, S.sf60 || {}) : { view: S.view, sourceBucket: S.sourceBucket, onlyMe: S.onlyMe }),
+    activeCount: () => (S.kind === 'franchise' ? f60ActiveCount() : S.kind === 'students' ? Object.keys(S.sf60 || {}).filter((k) => filled(S.sf60[k]) && !(Array.isArray(S.sf60[k]) && !S.sf60[k].length)).length : ((S.view !== 'MY_FOCUS' ? 1 : 0) + (S.sourceBucket ? 1 : 0) + (S.onlyMe ? 1 : 0))),
+    total: () => (S.data && S.data.ok ? Number(S.data.totalMatched || 0) : null),
+    apply: (patch) => {
+      patch = patch || {};
+      if (S.kind === 'franchise') {
+        if ('stages' in patch) frSave({ stages: Array.isArray(patch.stages) ? patch.stages : [] });
+        if ('createdFrom' in patch) { S.regFrom = patch.createdFrom || ''; S.regQuick = S.regFrom ? 'CUSTOM' : ''; }
+        if ('createdTo' in patch) { S.regTo = patch.createdTo || ''; if (S.regTo) S.regQuick = 'CUSTOM'; }
+        const f = f60();
+        F60_LIST.concat(F60_TEXT).forEach((k) => { if (k in patch) f[k] = patch[k]; });
+      } else if (S.kind === 'students') {
+        S.sf60 = Object.assign({}, S.sf60 || {}, patch);
+      } else {
+        if ('view' in patch) S.view = patch.view || 'MY_FOCUS';
+        if ('sourceBucket' in patch) S.sourceBucket = patch.sourceBucket || '';
+        if ('onlyMe' in patch) { S.onlyMe = Boolean(patch.onlyMe); lsSet(LS.onlyMe, S.onlyMe ? '1' : '0'); }
+      }
+      S.page = 1; S.expanded = ''; load();
+    },
+    clear: () => {
+      if (S.kind === 'franchise') { S.f60 = {}; S.regFrom = ''; S.regTo = ''; S.regQuick = ''; frSave({ stages: [] }); }
+      else if (S.kind === 'students') S.sf60 = {};
+      else { S.view = 'MY_FOCUS'; S.sourceBucket = ''; }
+      S.page = 1; S.expanded = ''; load();
+    }
+  };
   function frStages() { const v = frPrefs().stages; return Array.isArray(v) ? v.filter((z) => typeof z === 'string' && z) : []; }
   async function loadStageFacets() {
     S.stageFacets = { loading: true, facets: [] };
-    const r = await api('GET', `/api/v12159/franchise/stage-facets?onlyMe=${S.onlyMe ? '1' : '0'}`);
-    S.stageFacets = r.ok ? { facets: r.facets || [] } : { facets: [], error: r.error };
-    const el = document.querySelector('#smyk12146Cockpit [data-s59-stages]');
-    if (el && S.kind === 'franchise') { const reg = document.querySelector('#smyk12146Cockpit [data-s59-reg]'); if (reg) reg.remove(); el.outerHTML = stagePillsHtml(); const host = document.getElementById('smyk12146Cockpit'); if (host) { bindStagePills(host); bindRegDate(host); } }
+    // v12.1.60: one call returns every facet of the 4-filter strip + Smart Filter (same RBAC scope as the list);
+    // falls back to the v12.1.59 stage-only facets on an older revision.
+    let r = await api('GET', `/api/v12160/franchise/facets?onlyMe=${S.onlyMe ? '1' : '0'}`);
+    if (r.ok && r.facets) {
+      S.f60Facets = r.facets; S.f60Roster = r.roster || [];
+      S.stageFacets = { facets: (r.facets.stages || []).filter((f) => f.value).map((f) => ({ stage: f.value, label: stageLabelV12160(f.value), count: f.count })) };
+    } else {
+      r = await api('GET', `/api/v12159/franchise/stage-facets?onlyMe=${S.onlyMe ? '1' : '0'}`);
+      S.stageFacets = r.ok ? { facets: r.facets || [] } : { facets: [], error: r.error };
+    }
+    repaintStripV12160();
+  }
+  function repaintStripV12160() {
+    const host = document.getElementById('smyk12146Cockpit');
+    const el = host && host.querySelector('[data-s60-strip]');
+    if (!el || S.kind !== 'franchise') return;
+    el.outerHTML = f60StripHtml();
+    bindStagePills(host); bindRegDate(host); bindF60(host);
   }
   function stagePillsHtml() {
     if (S.kind !== 'franchise') return '';
@@ -487,9 +776,9 @@
     const facets = (S.stageFacets && S.stageFacets.facets) || [];
     const known = new Set(facets.map((f) => f.stage));
     const list = facets.filter((f) => f.stage).concat(sel.filter((z) => !known.has(z)).map((z) => ({ stage: z, label: z, count: null })));
-    const pills = list.map((f) => `<button type="button" class="s46-pill ${sel.includes(f.stage) ? 'on' : ''}" data-stagepill="${esc(f.stage)}" aria-pressed="${sel.includes(f.stage) ? 'true' : 'false'}">${sel.includes(f.stage) ? '☑' : '☐'} ${esc(f.label)}${f.count != null ? `<span class="n">${Number(f.count).toLocaleString('en-IN')}</span>` : ''}</button>`).join('');
+    const pills = list.map((f) => `<button type="button" class="s46-pill s60-stage s60-stage--${stageToneV12160(f.stage)} ${sel.includes(f.stage) ? 'on' : ''}" data-stagepill="${esc(f.stage)}" aria-pressed="${sel.includes(f.stage) ? 'true' : 'false'}">${sel.includes(f.stage) ? '☑' : '☐'} ${esc(f.label)}${f.count != null ? `<span class="n">${Number(f.count).toLocaleString('en-IN')}</span>` : ''}</button>`).join('');
     const total = S.data && S.data.ok ? Number(S.data.totalMatched || 0) : null;
-    return `<div class="s46-row" data-s59-stages="1" style="margin-top:6px;gap:5px;"><strong style="font-size:12px;">Stage${sel.length ? ` <span class="s46-tag" style="background:#dbeafe">${sel.length} selected${total != null && !Number.isNaN(total) ? ` · ${total.toLocaleString('en-IN')} leads` : ''}</span>` : ''}:</strong>${pills || '<span style="font-size:12px;color:#64748b;">Loading stages…</span>'}${sel.length ? '<button type="button" class="s46-btn" data-stageclear="1">✕ Clear All</button>' : ''}</div>${regDateHtml()}`;
+    return `<div class="s46-row" data-s59-stages="1" style="gap:5px;"><strong style="font-size:12px;">Stage${sel.length ? ` <span class="s46-tag" style="background:#dbeafe">${sel.length} selected${total != null && !Number.isNaN(total) ? ` · ${total.toLocaleString('en-IN')} leads` : ''}</span>` : ''}:</strong>${pills || '<span style="font-size:12px;color:#64748b;">Loading stages…</span>'}${sel.length ? '<button type="button" class="s46-btn" data-stageclear="1">✕ Clear All</button>' : ''}</div>`;
   }
   // v12.1.59 (Franchise R90): Registration Date filter — From / To + quick ranges + Clear (IST calendar days).
   const REG_QUICK = [['', '📅 All dates'], ['TODAY', 'Today'], ['YESTERDAY', 'Yesterday'], ['LAST7', 'Last 7 Days'], ['LAST30', 'Last 30 Days'], ['THIS_MONTH', 'This Month'], ['LAST_MONTH', 'Last Month'], ['CUSTOM', 'Custom range']];
@@ -508,11 +797,11 @@
   function regDateHtml() {
     if (S.kind !== 'franchise') return '';
     const k = S.regQuick || '';
-    return `<div class="s46-row" data-s59-reg="1" style="margin-top:6px;gap:6px;"><strong style="font-size:12px;">Registration date:</strong>
-      <select class="s46-sel" data-reg-quick="1">${REG_QUICK.map(([v, l]) => `<option value="${v}" ${k === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
-      <label style="font-size:12px;">From <input type="date" class="s46-in" style="min-width:130px" data-reg-from="1" value="${esc(S.regFrom || '')}"></label>
-      <label style="font-size:12px;">To <input type="date" class="s46-in" style="min-width:130px" data-reg-to="1" value="${esc(S.regTo || '')}"></label>
-      ${S.regFrom || S.regTo ? '<button type="button" class="s46-btn" data-reg-clear="1">✕ Clear Filter</button>' : ''}</div>`;
+    const custom = k === 'CUSTOM' || ((S.regFrom || S.regTo) && !k);
+    return `<div class="s60-fl ${S.regFrom || S.regTo ? 'on' : ''}" data-s59-reg="1"><span class="s60-lbl">User Registration Date</span>
+      <select class="s60-sel" data-reg-quick="1" aria-label="User registration date">${REG_QUICK.map(([v, l]) => `<option value="${v}" ${k === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
+      ${custom ? `<label class="s60-dt">From <input type="date" data-reg-from="1" value="${esc(S.regFrom || '')}"></label><label class="s60-dt">To <input type="date" data-reg-to="1" value="${esc(S.regTo || '')}"></label>` : ''}
+      ${S.regFrom || S.regTo ? '<button type="button" class="s60-x" data-reg-clear="1" title="Clear Filter" aria-label="Clear registration date">✕</button>' : ''}</div>`;
   }
   function bindRegDate(root) {
     const box = root.querySelector('[data-s59-reg]'); if (!box) return;
@@ -604,7 +893,7 @@
       const sOpen = S.expanded === x.enrolmentId;
       const R = window.SamyakRowsV12156;
       const acts = R ? R.actionsHtml('student', x.enrolmentId, { attr: 'data-sqa', chevAttr: 'data-qa-open', open: sOpen }) : '';
-      return `<div class="s46-r ${sOpen ? 'open' : ''}" data-stu="${esc(x.enrolmentId)}"><span class="s46-tag">${esc(x.status || '')}</span><span><strong>${esc(x.studentName)}</strong> · ${esc(x.enrolmentId)}</span><span class="s46-wide">${esc(x.branch)}</span><span class="s46-wide">${esc(x.course)}</span><span>${inr(x.paidFeeRs)} / ${inr(x.totalFeeRs)}</span><span style="color:${x.balanceDueRs > 0 ? '#b91c1c' : '#15803d'};font-weight:800;">Due ${inr(x.balanceDueRs)}</span><span>${esc(x.admissionDate)}</span><span class="s46-qa">${acts}</span></div>${sOpen ? `<div class="s46-x smyk156-x" data-sx="${esc(x.enrolmentId)}"></div>` : ''}`;
+      return `<div class="s46-r ${sOpen ? 'open' : ''}" data-stu="${esc(x.enrolmentId)}"><span><span class="s60-st s60-st--${stuToneV12160(x.status)}">${esc(x.status || '—')}</span></span><span><strong>${esc(x.studentName)}</strong> · ${esc(x.enrolmentId)}</span><span class="s46-wide">${esc(x.branch)}</span><span class="s46-wide">${esc(x.course)}</span><span>${paidBarV12160(x.paidFeeRs, x.totalFeeRs)}</span><span>${dueBadgeV12160(x.balanceDueRs, x.admissionDate)}</span><span>${esc(x.admissionDate)}</span><span class="s46-qa">${acts}</span></div>${sOpen ? `<div class="s46-x smyk156-x" data-sx="${esc(x.enrolmentId)}"></div>` : ''}`;
     }
     const who = S.kind === 'franchise' ? (x.ownerName || 'Unassigned').replace(/^JP\s*-\s*/i, '') : (x.counselor || x.branch || '');
     const where = S.kind === 'franchise' ? [x.city, x.state].filter(Boolean).join(', ') : x.branch;

@@ -328,7 +328,12 @@ async function recordActionV12144(client, rec) {
 /** One approver tick. DRY_RUN (default) only reports what it would approve. */
 async function runAutoApproverTickV12144(pool, opts = {}) {
   const nowMs = opts.nowMs || Date.now();
-  const mode = opts.mode || RUNTIME_V12144.runnerMode;
+  // v12.1.60 (Gate 179): the CMD pill's PostgreSQL-persisted mode wins on every instance; re-read before each tick.
+  let resolvedMode = RUNTIME_V12144.runnerMode;
+  if (!opts.mode && typeof RUNTIME_V12144.modeResolverV12160 === 'function') {
+    try { resolvedMode = (await RUNTIME_V12144.modeResolverV12160()) || resolvedMode; } catch (_e) { /* keep in-memory mode */ }
+  }
+  const mode = opts.mode || resolvedMode;
   const report = { version: VER_V12144, mode, atIst: nowIstLabel(nowMs), considered: 0, eligible: 0, approved: 0, wouldApprove: [] };
   if (!pool) { report.skipped = 'NO_POOL'; return report; }
   // v12.1.57: enriched queue (canonical due for certificates, probe rows dropped, human holds honoured).
@@ -982,6 +987,12 @@ function mountV12144MegaReleaseRoutes(app, deps) {
     const mode = cleanStr(req.body && req.body.runnerMode).toUpperCase();
     if (!['DRY_RUN', 'LIVE'].includes(mode)) return res.status(400).json({ ok: false, error: 'runnerMode must be DRY_RUN or LIVE.' });
     RUNTIME_V12144.runnerMode = mode;
+    // v12.1.60: persist (PostgreSQL + audit row) so every instance and every later deploy keeps CMD's choice.
+    if (typeof RUNTIME_V12144.persistModeV12160 === 'function') {
+      return Promise.resolve(RUNTIME_V12144.persistModeV12160(mode, viewer))
+        .then(() => res.json({ ok: true, runnerMode: mode, persisted: true }))
+        .catch(() => res.json({ ok: true, runnerMode: mode, persisted: false, note: 'Saved in memory only — PostgreSQL write failed; use Tasks → Approvals pill.' }));
+    }
     return res.json({ ok: true, runnerMode: mode, note: 'In-memory per revision; set SAMYAK_V12144_AUTO_APPROVER_MODE to persist across deploys.' });
   });
 

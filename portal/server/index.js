@@ -334,6 +334,12 @@ samyakV12159.mountV12159Routes(app, { getPool: () => pool });
 samyakV12159.startV12159BootJobs({ getPool: () => pool });
 app.get('/legacy-students', (_req, res) => { res.setHeader('Cache-Control', 'private, no-store'); res.sendFile(path.join(__dirname, '..', 'public', 'legacy-students.html')); });
 app.get('/franchise-workspace', (_req, res) => { res.setHeader('Cache-Control', 'private, no-store'); res.sendFile(path.join(__dirname, '..', 'public', 'franchise-workspace.html')); });
+// v12.1.60 (Gate 179): PG-persisted LIVE / Dry-Run auto-approval pill (CMD only), Franchise 4-filter strip + facets, right-edge
+// Smart Filter (server-side, RBAC-scoped) + saved views, universal Activity & AI Pulse (I / We).
+const samyakV12160 = require('./samyak_v12160_release_engine');
+samyakV12160.mountV12160Routes(app, { getPool: () => pool, samyakV700, v854: samyakV854 });
+samyakV12160.startV12160BootJobs({ getPool: () => pool });
+app.get('/activity-pulse', (_req, res) => { res.setHeader('Cache-Control', 'private, no-store'); res.sendFile(path.join(__dirname, '..', 'public', 'activity-pulse.html')); });
 samyakV12158.startV12158BackgroundWorkers(Object.assign({}, v12158Deps, {
   isLeader: async () => {
     try { return await require('./samyak_v12136_global_truth_lock_engine').isActiveRevisionWorkerLeaderV12136(pool); } catch (_e) { return false; }

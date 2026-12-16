@@ -341,7 +341,7 @@ function presentRowV12146(kind, r, ctx = {}) {
       city: r.city || '', state: r.state || '', source: r.source || '',
       sourceBucket: classifySourceV12146(r.source),
       ownerName: r.owner_name || 'Unassigned', ownerEmail: r.owner_email || '',
-      nextFollowUp: r.next_follow_up || '', callCount: num(r.call_count),
+      nextFollowUp: r.next_follow_up || '', callCount: num(r.call_count), fuStatus: r.fu_status_v12160 || '',
       assignedAt: toIso(r.assigned_at), budgetSlab: r.budget_slab || '', occupation: r.occupation || '',
       howSoon: r.how_soon || '', franchiseModel: r.franchise_model || '', notesSummary: cleanStr(r.notes_summary).slice(0, 200)
     });
@@ -474,7 +474,8 @@ async function listLeadsV12146(pool, kindKey, S, opts) {
   const mine = mineSqlV12146(K, S.pAl);
   if (opts.onlyMe) conds.push(mine);
   // v12.1.58 (Gate 177): ANY franchise search scans 100% of the table (never capped to the active smart view / loaded page).
-  const view = (S.mobileOverride || (kindKey === 'franchise' && S.qRaw)) ? 'ALL' : opts.view;
+  const v60Active = Boolean(kindKey === 'franchise' && opts.v60 && opts.v60.active); // v12.1.60: the 4-filter strip scans 100% of the scope
+  const view = (S.mobileOverride || v60Active || (kindKey === 'franchise' && S.qRaw)) ? 'ALL' : opts.view;
   conds.push(viewSqlV12146(K, view, tier));
   if (opts.sourceBucket) conds.push(`${sourceBucketSqlV12146(K)} = ${add(opts.sourceBucket)}`);
   // v12.1.59 (Gate 178, Franchise R93): multi-stage filter — 2+ stages at once, same RBAC scope and full-DB search.
@@ -482,8 +483,15 @@ async function listLeadsV12146(pool, kindKey, S, opts) {
   // v12.1.59 (Franchise R90): registration-date range (IST calendar days, inclusive) on the lead's own created_at.
   if (kindKey === 'franchise' && opts.createdFrom) conds.push(`(created_at AT TIME ZONE 'Asia/Kolkata')::date >= ${add(opts.createdFrom)}::date`);
   if (kindKey === 'franchise' && opts.createdTo) conds.push(`(created_at AT TIME ZONE 'Asia/Kolkata')::date <= ${add(opts.createdTo)}::date`);
+  // v12.1.60 (Gate 179): mandatory 4 filters + Smart Filter facets — owners / temps / sources / follow-up / Bolna / city / state /
+  // last talked by / call count. Applied INSIDE the RBAC scope above (BDMs still see own + unassigned only).
+  if (kindKey === 'franchise' && opts.v60 && opts.v60.active) {
+    try { for (const c of require('./samyak_v12160_release_engine').franchiseFilterSqlV12160(K, add, opts.v60)) conds.push(c); } catch (_e) { /* v12160 unavailable → unfiltered */ }
+  }
   if (S.qRaw) {
-    const pDig = add(`%${S.qDig.length >= 4 ? S.qDig : '\u0000'}%`);
+    // v12.1.60 (Gate 179): a short / digit-less query binds SQL NULL (LIKE NULL never matches). The old '\u0000' sentinel made
+    // PostgreSQL reject the whole query with SQLSTATE 22021 (NUL byte in text) → 500 on q=7 / q=70 (live 00729-geb, 16-Dec-2026).
+    const pDig = add(S.qDig.length >= 4 ? `%${S.qDig}%` : null);
     const pTxt = add(`%${S.qRaw}%`);
     conds.push(K.search(pDig, pTxt));
   }
@@ -494,7 +502,10 @@ async function listLeadsV12146(pool, kindKey, S, opts) {
   const pm = pageMathV12146(total, opts.page, opts.pageSize);
   const pLim = add(opts.pageSize);
   const pOff = add((pm.page - 1) * opts.pageSize);
-  const rows = await pool.query(`/*q:list-rows*/ SELECT ${K.cols}, ${mine} AS is_mine, ${tier} AS smart_tier FROM ${K.table} WHERE ${where}
+  // v12.1.60: franchise rows carry the server-computed follow-up status (OVERDUE / TODAY / UPCOMING / NOT_CONTACTED / NONE) for the colour pill.
+  let fuCol = '';
+  if (kindKey === 'franchise') { try { fuCol = `, ${require('./samyak_v12160_release_engine').FR_FU_SQL_V12160} AS fu_status_v12160`; } catch (_e) { fuCol = ''; } }
+  const rows = await pool.query(`/*q:list-rows*/ SELECT ${K.cols}, ${mine} AS is_mine, ${tier} AS smart_tier${fuCol} FROM ${K.table} WHERE ${where}
      ORDER BY ${orderSqlV12146(K, opts.sort, mine, tier)} LIMIT ${pLim} OFFSET ${pOff}`, params);
   const items = (rows.rows || []).map((r) => presentRowV12146(kindKey, r, { nowMs: opts.nowMs, revealMobile: opts.revealMobile }));
   return { items, pagination: pageMathV12146(total, pm.page, opts.pageSize, items.length), view, queryMs: Date.now() - t0 };
@@ -808,12 +819,14 @@ function mountV12146SalesCockpitRoutes(app, deps = {}) {
     const stages = parseStagesV12159(req.query.stages);
     const ymdOk = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(cleanStr(v)) ? cleanStr(v) : '');
     const createdFrom = ymdOk(req.query.createdFrom); const createdTo = ymdOk(req.query.createdTo);
+    let v60 = null; try { v60 = kindKey === 'franchise' ? require('./samyak_v12160_release_engine').parseFranchiseFiltersV12160(req.query) : null; } catch (_e) { v60 = null; }
     const [list, counts] = await Promise.all([
-      listLeadsV12146(p, kindKey, S, { view, sort, onlyMe, pageSize, page, sourceBucket, stages, createdFrom, createdTo, nowMs: nowMs(), revealMobile: kindKey === 'retail' && S.scope && S.scope.isCmd }),
+      listLeadsV12146(p, kindKey, S, { view, sort, onlyMe, pageSize, page, sourceBucket, stages, createdFrom, createdTo, v60, nowMs: nowMs(), revealMobile: kindKey === 'retail' && S.scope && S.scope.isCmd }),
       String(req.query.counts || '1') === '0' ? Promise.resolve(null) : viewCountsV12146(p, S, { onlyMe, nowMs: nowMs() })
     ]);
     return res.json({
       ok: true, version: VER_V12146, kind: kindKey, view: list.view, requestedView: view, sort, onlyMe, sourceBucket, stages: kindKey === 'franchise' ? stages : [], createdFrom, createdTo,
+      filtersV12160: v60 && v60.active ? v60 : null,
       mobileOverride: S.mobileOverride, identity: { displayName: S.identity.displayName, aliasCount: S.identity.aliases.length },
       rbac: kindKey === 'franchise' ? { mode: S.acl.mode, canViewAllOwners: Boolean(S.acl.canViewAllOwners), canBulkManage: Boolean(S.acl.canBulkManage) } : { canSeeAll: S.scope.canSeeAll, isPartner: S.scope.isPartner },
       ...list.pagination, items: list.items, views: counts ? counts.views : null, mineCount: counts ? counts.mineCount : null,
@@ -1128,6 +1141,9 @@ function mountV12146SalesCockpitRoutes(app, deps = {}) {
     }
     const pill = cleanStr(req.query.pill || 'ALL').toUpperCase();
     if (pill === 'DUES') conds.push(`COALESCE(a.balance_due, 0) > 0`);
+    // v12.1.60 (Gate 179): Smart Filter — status / course / fee-due range / admission date (server-side, same scope).
+    let sfV12160 = null;
+    try { const e60 = require('./samyak_v12160_release_engine'); sfV12160 = e60.parseStudentFiltersV12160(req.query); for (const c of e60.studentFilterSqlV12160(add, sfV12160)) conds.push(c); } catch (_e) { sfV12160 = null; }
     // v12.1.50: legacy certificate-PDF imports (student_name = "<date>-<n>.pdf", Z* ids, ₹0 / ₹0) stay behind an explicit
     // "Archive / Legacy Cert Imports" toggle — never on Students page 1.
     const legacyOnly = cleanStr(req.query.legacy) === '1';
@@ -1164,7 +1180,7 @@ function mountV12146SalesCockpitRoutes(app, deps = {}) {
     const items = (r.rows || []).map((x) => ({ enrolmentId: x.enrollment_id, studentName: x.student_name, branch: x.branch, course: x.course_name, status: x.status,
       totalFeeRs: num(x.net_payable_fee), paidFeeRs: num(x.total_paid), balanceDueRs: num(x.balance_due), admissionDate: toIso(x.admission_date).slice(0, 10) }));
     const bucketsV12153 = q ? null : { students: studentsCount, olderCertificateRecords: legacyCount, total: studentsCount + legacyCount };
-    return res.json({ ok: true, version: VER_V12146, pill, legacyOnly, sort: 'ADMISSION_DATE_DESC', ...pageMathV12146(pm.totalMatched, pm.page, pageSize, items.length), buckets: bucketsV12153, items, queryMs: Date.now() - t0 });
+    return res.json({ ok: true, version: VER_V12146, pill, legacyOnly, sort: 'ADMISSION_DATE_DESC', filtersV12160: sfV12160 && sfV12160.active ? sfV12160 : null, ...pageMathV12146(pm.totalMatched, pm.page, pageSize, items.length), buckets: bucketsV12153, items, queryMs: Date.now() - t0 });
   }));
 
   // ---- Background enrichment worker: active-revision leader only, single-flight, rate-limited in PG ----
@@ -1204,6 +1220,7 @@ module.exports = {
   orderSqlV12146,
   sourceBucketSqlV12146,
   parseStagesV12159,
+  buildScopeV12146,
   listLeadsV12146,
   classifySourceV12146,
   diagnoseSourceV12146,

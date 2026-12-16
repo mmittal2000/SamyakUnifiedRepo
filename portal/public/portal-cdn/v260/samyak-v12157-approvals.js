@@ -316,6 +316,42 @@
     });
   }
 
+  // v12.1.60 (Gate 179): 1-click Auto-Approval LIVE / Dry-Run pill. CMD only can flip it (server: PUT
+  // /api/v12160/auto-approval/mode → 403 for everyone else); persisted in PostgreSQL + audit row, instant on every
+  // instance, no redeploy. Everyone else sees the same pill read-only. Inline Saving… / Saved feedback — zero popups.
+  function aaPillHtmlV12160(mode) {
+    var live = String(mode || '').toUpperCase() === 'LIVE';
+    var cmd = Boolean(viewer().isEffectiveCmd);
+    return '<span class="smyk160-aa' + (live ? ' live' : '') + '" data-s160-aa="1" data-mode="' + (live ? 'LIVE' : 'DRY_RUN') + '">' +
+      '<span class="lbl">Auto-Approval:</span>' +
+      (cmd
+        ? '<button type="button" class="opt' + (live ? ' on' : '') + '" data-s160-aaset="LIVE" aria-pressed="' + live + '">● LIVE</button><button type="button" class="opt' + (!live ? ' on' : '') + '" data-s160-aaset="DRY_RUN" aria-pressed="' + !live + '">○ Dry-Run</button>'
+        : '<b class="ro">' + (live ? '● LIVE' : '○ Dry-Run') + '</b>') +
+      '<span class="msg" data-s160-aamsg="1" role="status"></span></span>';
+  }
+  function bindAaPillV12160(el) {
+    var box = el.querySelector('[data-s160-aa]'); if (!box) return;
+    box.querySelectorAll('[data-s160-aaset]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var want = b.getAttribute('data-s160-aaset');
+        if (box.getAttribute('data-mode') === want) return;
+        var msg = box.querySelector('[data-s160-aamsg]');
+        box.querySelectorAll('[data-s160-aaset]').forEach(function (x) { x.disabled = true; });
+        msg.className = 'msg'; msg.textContent = '⏳ Saving…';
+        api('PUT', '/api/v12160/auto-approval/mode', { mode: want, reason: 'Tasks → Approvals & Flags pill' }).then(function (r) {
+          box.querySelectorAll('[data-s160-aaset]').forEach(function (x) { x.disabled = false; });
+          if (!r.ok) { msg.className = 'msg err'; msg.textContent = r.error || ('HTTP ' + r.httpStatus); return; }
+          var live = r.mode === 'LIVE';
+          box.setAttribute('data-mode', r.mode); box.classList.toggle('live', live);
+          box.querySelectorAll('[data-s160-aaset]').forEach(function (x) { var on = x.getAttribute('data-s160-aaset') === r.mode; x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on)); });
+          if (S.data) S.data.runnerMode = r.mode;
+          msg.className = 'msg ok'; msg.textContent = '✓ Saved — ' + (live ? 'LIVE' : 'Dry-Run') + ' (audit-logged)';
+          tickCountdowns();
+        });
+      });
+    });
+  }
+
   /** Render the 3-tier Approvals view into el. Resolves false when the v12.1.57 queue is unavailable (caller falls back). */
   function render(el, opts) {
     if (!registerKinds()) return Promise.resolve(false);
@@ -330,13 +366,15 @@
       var t = r.tiers;
       el.innerHTML = '<div class="card700" style="padding:10px 14px;margin-bottom:10px;"><div class="smyk157-sum" data-s157-sum>' +
           '<span><b>✅ Approvals</b> · ' + esc(r.scope || '') + '</span><span>🟢 ' + (t.tier1 || []).length + '</span><span>🟡 ' + (t.tier2 || []).length + '</span><span>🔴 ' + (t.tier3 || []).length + '</span>' +
-          '<span class="smyk156-muted">Human first: Tier 1 auto-approves only after 6 working hours untouched (Mon–Sat 10–7 IST) · AI auto-approver: <b>' + esc(r.runnerMode) + '</b></span></div></div>' +
+          '<span class="smyk156-muted">Human first: Tier 1 auto-approves only after 6 working hours untouched (Mon–Sat 10–7 IST) · Tier 2 human batch · Tier 3 never auto</span>' +
+          aaPillHtmlV12160(r.runnerMode) + '</div></div>' +
         '<div class="smyk157-bar" data-s157-bar></div><div data-s157-host></div>';
       el.querySelector('[data-s157-bar]').addEventListener('click', function (ev) {
         var b = ev.target.closest('[data-s157-tab]'); if (!b) return;
         S.tab = b.getAttribute('data-s157-tab'); drawPills(); drawList();
       });
       drawPills(); drawList();
+      bindAaPillV12160(el);
       if (!S.timer) S.timer = setInterval(tickCountdowns, 30000);
       return true;
     });
