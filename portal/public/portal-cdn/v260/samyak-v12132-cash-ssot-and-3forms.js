@@ -86,7 +86,7 @@
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
             <div>
               <h3 style="margin:0;font-size:16px;font-weight:900;color:#9d174d;">👩‍💻 Free Woman RS-CIT / RS-CFA Form</h3>
-              <div style="font-size:11.5px;color:#475569;">Saves directly to PostgreSQL SSOT &amp; mirrors 1-way to <code>RS-CIT Samyak!Free2024</code>.</div>
+              <div style="font-size:11.5px;color:#475569;">Saves live &amp; mirrors 1-way to <code>RS-CIT Samyak!Free2024</code>.</div>
             </div>
             <span style="padding:4px 10px;border-radius:999px;background:#fdf2f8;color:#be185d;font-size:11px;font-weight:800;">Govt Free Scheme · RKCL</span>
           </div>
@@ -155,7 +155,7 @@
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
             <div>
               <h3 style="margin:0;font-size:16px;font-weight:900;color:#92400e;">🏆 Catalysts Incentive Expense Form</h3>
-              <div style="font-size:11.5px;color:#475569;">Saves directly to PostgreSQL SSOT &amp; mirrors 1-way to <code>2026 Fees Received Form!Incentive exp</code>.</div>
+              <div style="font-size:11.5px;color:#475569;">Saves live &amp; mirrors 1-way to <code>2026 Fees Received Form!Incentive exp</code>.</div>
             </div>
             <span style="padding:4px 10px;border-radius:999px;background:#fffbeb;color:#b45309;font-size:11px;font-weight:800;">Brand-Owned / Admins / CMD</span>
           </div>
@@ -554,8 +554,8 @@
         <div class="card700" style="padding:16px;">
           <h3 style="margin:0 0 10px;font-size:15.5px;font-weight:900;">🔎 Live Data Parity, Schema Audit &amp; 72h Error Logs</h3>
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-bottom:14px;">
-            <div style="padding:10px 12px;border-radius:10px;background:#ecfdf5;border:1px solid #86efac;"><div style="font-size:10.5px;font-weight:800;color:#047857;">BRANCH CASH SSOT (34 HUBS)</div><div style="font-size:18px;font-weight:900;">${inr(cashRes && cashRes.branchSummary && cashRes.branchSummary.totalLiveCashInHandRs)}</div><div style="font-size:11px;color:#065f46;">Epoch #${esc(cashRes && cashRes.cashLedgerEpoch)} · ₹0 Sheet Drift</div></div>
-            <div style="padding:10px 12px;border-radius:10px;background:#eff6ff;border:1px solid #93c5fd;"><div style="font-size:10.5px;font-weight:800;color:#1d4ed8;">CUSTODIAN CASH SSOT (9)</div><div style="font-size:18px;font-weight:900;">${inr(cashRes && cashRes.custodianSummary && cashRes.custodianSummary.totalLiveCashInHandRs)}</div><div style="font-size:11px;color:#1e40af;">Matches Hisab Kitab ₹0 Drift</div></div>
+            <div style="padding:10px 12px;border-radius:10px;background:#ecfdf5;border:1px solid #86efac;"><div style="font-size:10.5px;font-weight:800;color:#047857;">BRANCH CASH (34 HUBS)</div><div style="font-size:18px;font-weight:900;">${inr(cashRes && cashRes.branchSummary && cashRes.branchSummary.totalLiveCashInHandRs)}</div><div style="font-size:11px;color:#065f46;">Epoch #${esc(cashRes && cashRes.cashLedgerEpoch)} · ₹0 Sheet Drift</div></div>
+            <div style="padding:10px 12px;border-radius:10px;background:#eff6ff;border:1px solid #93c5fd;"><div style="font-size:10.5px;font-weight:800;color:#1d4ed8;">CUSTODIAN CASH (9)</div><div style="font-size:18px;font-weight:900;">${inr(cashRes && cashRes.custodianSummary && cashRes.custodianSummary.totalLiveCashInHandRs)}</div><div style="font-size:11px;color:#1e40af;">Matches Hisab Kitab ₹0 Drift</div></div>
             <div style="padding:10px 12px;border-radius:10px;background:#f0fdf4;border:1px solid #86efac;"><div style="font-size:10.5px;font-weight:800;color:#15803d;">STUDENT FEE PARITY</div><div style="font-size:18px;font-weight:900;">${esc(feeRes && feeRes.driftedCount != null ? feeRes.driftedCount : 0)} Drift</div><div style="font-size:11px;color:#166534;">${esc(feeRes && feeRes.active2026Count || 0)} Active Students</div></div>
             <div style="padding:10px 12px;border-radius:10px;background:#faf5ff;border:1px solid #d8b4fe;"><div style="font-size:10.5px;font-weight:800;color:#6d28d9;">ALL-18-FORMS PG SCHEMA</div><div style="font-size:18px;font-weight:900;">${esc(auditRes && auditRes.totalMissingColumns != null ? auditRes.totalMissingColumns : 0)} Missing Cols</div><div style="font-size:11px;color:#5b21b6;">${esc(auditRes && auditRes.auditedTablesCount || 13)} Tables Audited</div></div>
           </div>

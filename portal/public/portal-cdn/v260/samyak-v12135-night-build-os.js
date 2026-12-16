@@ -321,7 +321,7 @@
         accent: '#fce7f3',
         color: '#be185d',
         items: [
-          { ico: '🏢', title: 'Franchise Leads (PG SSOT)', sub: 'Newest-first & Today-Assigned BDMs', act: "window.navV700('FRANCHISE')" },
+          { ico: '🏢', title: 'Franchise Leads', sub: 'Newest-first & Today-Assigned BDMs', act: "window.navV700('FRANCHISE')" },
           { ico: '🤝', title: 'Partner Royalty & +18% GST Pay', sub: '15%/11% cutoff, Book & Cert Charges', act: "window.openPartnerRoyaltyDeskV12135()" },
           { ico: '🔍', title: 'Know Your Prospect AI', sub: 'Grounded web + Samyak PG history', act: "window.openKnowYourProspectV12135('FRANCHISE_LEAD')" }
         ].concat(canSeeWaiver ? [{ ico: '⚖️', title: 'Waiver Governance (Girish → CMD)', sub: 'Exclusive deviation approvals', act: "window.openPartnerRoyaltyDeskV12135('WAIVERS')" }] : [])
@@ -341,8 +341,8 @@
         color: '#b45309',
         items: [
           { ico: '🦚', title: 'Ask Kanha + Radha Ji Sarathi', sub: 'Trophies, Asura-Vadh & Voice Co-Pilot', act: "window.openKanhaSarathiHubV12135()" },
-          { ico: '💼', title: 'Hiring 2026 Master (PG SSOT)', sub: '4,054+ candidates & 15% Active gate', act: "window.openHiringMaster2026DeskV12135()" }
-        ].concat(isCmd ? [{ ico: '🛡️', title: 'Unified 5-Tab Admin Hub', sub: 'Partner SSOT, Rules & Access Controls', act: "window.navV700('ADMIN')" }] : [])
+          { ico: '💼', title: 'Hiring 2026 Master', sub: '4,054+ candidates & 15% Active gate', act: "window.openHiringMaster2026DeskV12135()" }
+        ].concat(isCmd ? [{ ico: '🛡️', title: 'Unified 5-Tab Admin Hub', sub: 'Partners, Rules & Access Controls', act: "window.navV700('ADMIN')" }] : [])
       }
     ];
 
@@ -432,12 +432,12 @@
     ]);
     var c = (rc.data && rc.data.calc) || {};
     var html = '<div style="padding:12px;border-radius:14px;background:#fffbeb;border:1px solid #fde68a;margin-bottom:12px;font-size:12px;">' +
-      '<strong>Partner SSOT:</strong> ' + ((rm.data && rm.data.count) || 0) + ' master rows in PG' + ((rm.data && rm.data.centersSsotV12140) ? (' = ' + rm.data.centersSsotV12140.partnersTotal + ' Partners (' + rm.data.centersSsotV12140.pills.ACTIVE + ' Active / ' + rm.data.centersSsotV12140.pills.HOLD + ' Hold / ' + rm.data.centersSsotV12140.pills.CLOSED + ' Closed) + ' + rm.data.centersSsotV12140.brandOwnedRowsInMaster + ' Brand-Owned row · Live Centers ' + rm.data.centersSsotV12140.liveCenters) : '') + ' (Sheet read sunset · 1-way backup only) · ' +
+      '<strong>Partners:</strong> ' + ((rm.data && rm.data.count) || 0) + ' master rows in PG' + ((rm.data && rm.data.centersSsotV12140) ? (' = ' + rm.data.centersSsotV12140.partnersTotal + ' Partners (' + rm.data.centersSsotV12140.pills.ACTIVE + ' Active / ' + rm.data.centersSsotV12140.pills.HOLD + ' Hold / ' + rm.data.centersSsotV12140.pills.CLOSED + ' Closed) + ' + rm.data.centersSsotV12140.brandOwnedRowsInMaster + ' Brand-Owned row · Live Centers ' + rm.data.centersSsotV12140.liveCenters) : '') + ' (Sheet read sunset · 1-way backup only) · ' +
       '<strong>Mandatory +18% GST</strong> on Royalty, Book Charges, Certificate Charges &amp; Misc Demands · ' +
       '<strong>Countdown to 3rd:</strong> ' + ((c.countdownTo3rd && c.countdownTo3rd.daysLeft) || 0) + 'd ' + ((c.countdownTo3rd && c.countdownTo3rd.hoursLeft) || 0) + 'h left.' +
       '</div>' +
       '<div style="font-size:12px;color:#334155;">Sample ₹1,00,000 (15% Slab on/before 3rd → 11%): Base ₹' + esc(c.baseAmountRs) + ' + GST 18% (₹' + esc(c.gstTotalRs) + ') = <strong>₹' + esc(c.totalPayableRs) + '</strong></div>';
-    openSimpleDrawer('smyk12135PartnerRoyaltyModal', '🤝 Partner SSOT, Royalty Engine & +18% GST Payments', html);
+    openSimpleDrawer('smyk12135PartnerRoyaltyModal', '🤝 Partners, Royalty & +18% GST Payments', html);
   };
 
   window.openMmPropertiesDeskV12135 = async function () {
@@ -460,7 +460,7 @@
     var r = await apiJson('/api/v12135/hiring/master-2026?page=1&pageSize=20');
     if (!r.ok) { showToast('⛔ ' + ((r.data && r.data.error) || 'Hiring restricted to 15% Active centers')); return; }
     var items = r.data.items || [];
-    var html = '<div style="margin-bottom:10px;font-size:12px;color:#475569;">PG SSOT Total Candidates: <strong>' + esc(r.data.totalMasterCount) + '</strong> (2026 Master Sheet · 1-way Sheet backup)</div>' +
+    var html = '<div style="margin-bottom:10px;font-size:12px;color:#475569;">Total Candidates: <strong>' + esc(r.data.totalMasterCount) + '</strong> (2026 Master Sheet · 1-way Sheet backup)</div>' +
       '<div style="display:grid;gap:6px;">' +
       items.slice(0, 15).map(function (c) {
         return '<div style="padding:8px 10px;border-radius:10px;border:1px solid #e2e8f0;background:#fff;display:flex;justify-content:space-between;align-items:center;gap:8px;">' +
@@ -468,7 +468,7 @@
           '<button type="button" onclick="window.openKnowYourProspectV12135(\'HIRING_CANDIDATE\',\'' + esc(c.candidate_name || c.candidateName) + '\',\'' + esc(c.mobile) + '\',\'' + esc(c.location) + '\',\'' + esc(c.profile) + '\')" style="padding:4px 9px;border-radius:8px;border:1px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;font-size:11px;font-weight:800;cursor:pointer;white-space:nowrap;">🔍 Know Prospect</button>' +
         '</div>';
       }).join('') + '</div>';
-    openSimpleDrawer('smyk12135HiringModal', '💼 Hiring 2026 Master Sheet (PG SSOT)', html);
+    openSimpleDrawer('smyk12135HiringModal', '💼 Hiring 2026 Master Sheet', html);
   };
 
   window.openKnowYourProspectV12135 = async function (entityType, name, mobile, city, profile) {

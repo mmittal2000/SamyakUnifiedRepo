@@ -75,7 +75,7 @@
     card.innerHTML = `
       <div class="smyk1120-hdr">
         <div>
-          <div style="font-size:11px;font-weight:800;color:#6D5DFB;text-transform:uppercase;">CMD &amp; HO SEO Command · v11.2.0</div>
+          <div style="font-size:11px;font-weight:800;color:#6D5DFB;text-transform:uppercase;">CMD &amp; HO SEO Command</div>
           <h3 style="margin:2px 0 0;font-size:18px;font-weight:900;">🌐 Marketing, SEO &amp; AI Visibility Command Center</h3>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">

@@ -428,6 +428,58 @@ const PAYMENT_SS_HASH_OWNER_V940 = new Map(); // sha256 -> canonicalNewId
 
 const BLOCKED_DANGEROUS_EXT_RE_V940 = /\.(exe|bat|cmd|com|scr|msi|sh|bash|ps1|vbs|js|mjs|cjs|html|htm|xhtml|svg|php|py|rb|pl|jar|apk|dll|so|dylib|zip|rar|7z|tar|gz)$/i;
 
+/**
+ * v12.1.62 (TKT-2026-1087): scan only the parts of an image that can carry text — never the compressed pixel data.
+ * The old check ran a case-insensitive regex over the first 256 KB of raw bytes, so ordinary WhatsApp JPEGs could
+ * match "MZ\x90\x00" / "onload=" by chance inside entropy-coded data and an admission could not be submitted.
+ *  - JPEG: APPn / COM segments before Start-of-Scan (EXIF, XMP, ICC, comments) + any bytes after End-of-Image.
+ *  - PNG: tEXt / iTXt / zTXt chunks + any bytes after IEND.  - WEBP: EXIF / XMP chunks.
+ * A Windows executable (MZ…PE) appended after the image is still blocked.
+ */
+const ACTIVE_CONTENT_RE_V12162 = /<script\b|javascript:|\bonload\s*=|\bonerror\s*=|<\?php/i;
+function imageCarriesActiveContentV12162(buf, mime) {
+  if (!buf || !buf.length) return false;
+  const parts = [];
+  if (mime === 'image/jpeg') {
+    let i = 2;
+    while (i + 4 <= buf.length && buf[i] === 0xFF) {
+      const marker = buf[i + 1];
+      if (marker === 0xD8 || (marker >= 0xD0 && marker <= 0xD7) || marker === 0x01) { i += 2; continue; }
+      if (marker === 0xDA || marker === 0xD9) break; // pixel data starts / image ends
+      const len = buf.readUInt16BE(i + 2);
+      if (len < 2) break;
+      if ((marker >= 0xE0 && marker <= 0xEF) || marker === 0xFE) parts.push(buf.slice(i + 4, Math.min(buf.length, i + 2 + len)));
+      i += 2 + len;
+    }
+    const eoi = buf.lastIndexOf(Buffer.from([0xFF, 0xD9]));
+    if (eoi > 0 && eoi + 2 < buf.length) parts.push(buf.slice(eoi + 2));
+  } else if (mime === 'image/png') {
+    let i = 8;
+    while (i + 12 <= buf.length) {
+      const len = buf.readUInt32BE(i);
+      const type = buf.slice(i + 4, i + 8).toString('latin1');
+      if (/^(tEXt|iTXt|zTXt)$/.test(type)) parts.push(buf.slice(i + 8, Math.min(buf.length, i + 8 + len)));
+      i += 12 + len;
+      if (type === 'IEND') { if (i < buf.length) parts.push(buf.slice(i)); break; }
+    }
+  } else if (mime === 'image/webp') {
+    let i = 12;
+    while (i + 8 <= buf.length) {
+      const type = buf.slice(i, i + 4).toString('latin1');
+      const len = buf.readUInt32LE(i + 4);
+      if (type === 'EXIF' || type === 'XMP ') parts.push(buf.slice(i + 8, Math.min(buf.length, i + 8 + len)));
+      i += 8 + len + (len % 2);
+    }
+  }
+  for (const p of parts) {
+    const s = p.slice(0, 262144).toString('latin1');
+    if (ACTIVE_CONTENT_RE_V12162.test(s)) return true;
+    const mz = s.indexOf('MZ');
+    if (mz >= 0 && s.indexOf('PE\u0000\u0000', mz) > mz) return true;
+  }
+  return false;
+}
+
 function safeCheckStudentAttachmentV940({ fileName, dataUrl, mimeType, category, canonicalNewId }) {
   const fn = cleanStr(fileName || 'document.jpg');
   if (BLOCKED_DANGEROUS_EXT_RE_V940.test(fn)) {
@@ -490,7 +542,7 @@ function safeCheckStudentAttachmentV940({ fileName, dataUrl, mimeType, category,
         error: 'Blocked by Safe-Check: Uploaded PDF appears truncated or structurally invalid.'
       };
     }
-  } else if (/<script\b|javascript:|onload\s*=|onerror\s*=|<\?php|MZ\x90\x00/i.test(asciiSample)) {
+  } else if (imageCarriesActiveContentV12162(buf, verifiedMime)) {
     return {
       ok: false,
       code: 'UNSAFE_EMBEDDED_SCRIPT_BLOCKED',
@@ -3015,6 +3067,7 @@ function buildUnifiedStatusSummaryV940({ samyakV700, samyakV735 } = {}) {
 }
 
 module.exports = {
+  imageCarriesActiveContentV12162,
   CROSSWALK_V940,
   BYLOAN_LEDGER_MAP_V940,
   STUDENT_DOC_CATEGORIES_V940,

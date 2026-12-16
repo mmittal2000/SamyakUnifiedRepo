@@ -557,7 +557,7 @@
       <div class="smyk1180-shell" data-v1180-theme="${esc(STATE_V1180.theme)}" data-v1180-mobile-first="1">
         <div class="smyk1180-hdr">
           <div>
-            <div style="font-size:11px;font-weight:800;color:#6D5DFB;text-transform:uppercase;">jobs.samyakinfotech.com · Samyak Alumni &amp; Placements v11.8.0</div>
+            <div style="font-size:11px;font-weight:800;color:#6D5DFB;text-transform:uppercase;">jobs.samyakinfotech.com · Samyak Alumni &amp; Placements</div>
             <h2 style="margin:2px 0 0;font-size:19px;font-weight:900;">🎓 Alumni Career Buddy, Health Check &amp; Placement Drives</h2>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">

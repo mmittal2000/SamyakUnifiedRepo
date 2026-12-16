@@ -303,6 +303,18 @@ function resolveEffectiveUserRecordV1053(userList, emLow) {
   return base;
 }
 
+// v12.1.62 (TKT-2026-1076): New Leads / IVR team — module scope so the Added By rank can be limited to this team.
+const IVR_TEAM_EMAILS_V997 = new Set([
+  'sangeetacnc123@gmail.com',
+  'ruchitabiyani6@gmail.com',
+  'rakhisharma8696901279@gmail.com',
+  'neha.rathore987@gmail.com',
+  'kanuceo@gmail.com',
+  'ayashisharma429@gmail.com',
+  'aartyy8385@gmail.com',
+  'aliza747188@gmail.com'
+]);
+
 function classifyViewerAccessV700(rawEmail, overrideRole, rawRealEmail) {
   const userList = Array.isArray(seedAccessV445.users) ? seedAccessV445.users : [];
   const requestedEmail = cleanLow(rawEmail || '');
@@ -387,16 +399,7 @@ function classifyViewerAccessV700(rawEmail, overrideRole, rawRealEmail) {
   const isAudit = (!safeOverrideRole && AUDIT_TEAM_EMAILS_V700.has(email)) || rolesArray.includes('AUDIT');
   const isFranchiseTeam = (!safeOverrideRole && v760Engine.FRANCHISE_TEAM_EMAILS_V760.has(email)) || rolesArray.includes('FRANCHISE_TEAM');
   const isExamsDesk = (!safeOverrideRole && v760Engine.EXAMS_CERT_DESK_EMAILS_V760.has(email)) || rolesArray.includes('EXAMS_CERT_DESK');
-  const IVR_TEAM_EMAILS_V997 = new Set([
-    'sangeetacnc123@gmail.com',
-    'ruchitabiyani6@gmail.com',
-    'rakhisharma8696901279@gmail.com',
-    'neha.rathore987@gmail.com',
-    'kanuceo@gmail.com',
-    'ayashisharma429@gmail.com',
-    'aartyy8385@gmail.com',
-    'aliza747188@gmail.com'
-  ]);
+  // v12.1.62: IVR_TEAM_EMAILS_V997 hoisted to module scope (reused by the Added By rank IVR filter, TKT-2026-1076).
   const isNewLeadsIvr = (!safeOverrideRole && IVR_TEAM_EMAILS_V997.has(email)) || rolesArray.includes('NEW_LEADS_IVR') || /\bivr\b/i.test(rawRoleFromRecord);
   const isDueTeam = (!safeOverrideRole && DUE_TEAM_EMAILS_V700.has(email)) || rolesArray.includes('DUE_TEAM');
   const isAfrozOrDm = (!safeOverrideRole && (DM_TEAM_EMAILS_V700.has(email) || email.includes('afroz') || email.includes('afroj'))) || rolesArray.includes('DM_LEAD');
@@ -5759,6 +5762,7 @@ function registerDynamicUserV710(uObj) {
 }
 
 module.exports = {
+  IVR_TEAM_EMAILS_V997,
   parseFeeNumV734,
   isUniversityDistanceCourseV12143,
   isGovtRkclCourseV12117,

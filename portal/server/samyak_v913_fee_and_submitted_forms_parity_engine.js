@@ -1197,12 +1197,18 @@ function mountV913Routes(app, deps = {}) {
   setTimeout(() => { try { buildFeeAndFormsParityReportV913({ samyakV700, samyakV735, forceFresh: true }); } catch (_eWarm) {} }, 400);
 
   const poolFn = typeof getPool === 'function' ? getPool : () => null;
-  setTimeout(() => {
-    runLiveFeeAndSubmittedFormsParityHealV913(poolFn(), { samyakV700, samyakV735, v760Engine, samyakV800, samyakV912 }).catch(() => {});
-  }, 1800);
-  setTimeout(() => {
-    runLiveFeeAndSubmittedFormsParityHealV913(poolFn(), { samyakV700, samyakV735, v760Engine, samyakV800, samyakV912 }).catch(() => {});
-  }, 6500);
+  // v12.1.62 Startup Lock Guard: the two boot heals write to admissions / submitted forms. Only ONE instance per revision
+  // (pg_try_advisory_lock + per-revision claim) runs them against the real pool with lock_timeout 3s; every other
+  // instance runs them on a read-only pool view (in-memory parity repairs still happen, database writes are skipped).
+  // The explicit POST /heal-now route below is unchanged.
+  const bootHealV12162 = () => {
+    const p = poolFn();
+    const deps2 = { samyakV700, samyakV735, v760Engine, samyakV800, samyakV912 };
+    if (!p) return runLiveFeeAndSubmittedFormsParityHealV913(p, deps2);
+    return require('./samyak_v12162_startup_lock_guard').withBootLeaderV12162(p, 'v913-fee-forms-parity-boot-heal', (pp) => runLiveFeeAndSubmittedFormsParityHealV913(pp, deps2));
+  };
+  setTimeout(() => { bootHealV12162().catch(() => {}); }, 1800);
+  setTimeout(() => { bootHealV12162().catch(() => {}); }, 6500);
 
   app.get(['/api/v913/fee-forms-parity/report', '/api/v913/fee-forms-parity-report'], async (_req, res) => {
     return res.json(buildFeeAndFormsParityReportV913({ samyakV700, samyakV735 }));

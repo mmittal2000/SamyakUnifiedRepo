@@ -1073,10 +1073,16 @@ function harmonizePayloadV1020(p, req, body, snap, deps = {}) {
       };
       if (activeWin && activeWin.pillars) {
         const hasLiveCalling = activeWin.pillars.callingBy.length > 0;
+        // v12.1.62 (TKT-2026-1076): Added By ranks the New Leads / IVR team only, and "JP - Name" / "Name" are one person.
+        let addedRows12162 = activeWin.pillars.addedBy;
+        try {
+          const r12162 = require('./samyak_v12162_release_engine');
+          addedRows12162 = r12162.addedByIvrOnlyV12162(activeWin.pillars.addedBy, r12162.ivrNameKeysV12162(deps && deps.samyakV700));
+        } catch (_e12162) { addedRows12162 = activeWin.pillars.addedBy; }
         body.addedBy = {
-          title: '📥 Added By Rank (Live PostgreSQL & Forms)',
-          byMoney: buildSorted(activeWin.pillars.addedBy, 'byMoney'),
-          byCount: buildSorted(activeWin.pillars.addedBy, 'byCount')
+          title: '📥 Added By Rank — IVR Team',
+          byMoney: buildSorted(addedRows12162, 'byMoney'),
+          byCount: buildSorted(addedRows12162, 'byCount')
         };
         body.callingBy = {
           title: '📞 Calling By Rank (Live Follow-Up & Walk-Ins)',

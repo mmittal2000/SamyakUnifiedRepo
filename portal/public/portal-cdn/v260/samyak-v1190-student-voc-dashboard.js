@@ -128,7 +128,7 @@
           ${charts.renderDonutRingSvgV1136({ pct: npsPct, valueLabel: `${sum.nps_score || 0}`, subLabel: 'Live NPS', accent: '#10B981', accent2: '#E0569C', size: 108, title: 'Live NPS Score' })}
         </div>
         <div class="smyk1136-chart-card" style="grid-column: span 2;">
-          <div class="smyk1136-chart-hdr" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:8px;"><span>📊 ${esc((dimTabs.find((d) => d[0] === STATE_V1190.dim) || dimTabs[0])[1])} — Live Brand-Owned Breakdown</span><span class="smyk1136-live-badge" style="padding:2px 8px;border-radius:999px;background:rgba(16,185,129,0.14);color:#059669;font-size:11px;font-weight:800;">v11.4.0 FIREWALL ACTIVE</span></div>
+          <div class="smyk1136-chart-hdr" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:8px;"><span>📊 ${esc((dimTabs.find((d) => d[0] === STATE_V1190.dim) || dimTabs[0])[1])} — Live Brand-Owned Breakdown</span><span class="smyk1136-live-badge" style="padding:2px 8px;border-radius:999px;background:rgba(16,185,129,0.14);color:#059669;font-size:11px;font-weight:800;">BRAND-OWNED ONLY</span></div>
           ${rows.length
             ? charts.renderFunnelBarsSvgV1136({
                 title: 'VoC Dimension Breakdown',
@@ -142,7 +142,7 @@
     card.innerHTML = `
       <div class="smyk1190-hdr">
         <div>
-          <div style="font-size:11px;font-weight:800;color:#6D5DFB;text-transform:uppercase;">Samyak IT Solutions Pvt Ltd · Brand-Owned Hubs Only (v11.9.0)</div>
+          <div style="font-size:11px;font-weight:800;color:#6D5DFB;text-transform:uppercase;">Samyak IT Solutions Pvt Ltd · Brand-Owned Hubs Only</div>
           <h3 style="margin:2px 0 0;font-size:18px;font-weight:900;">📣 Student VoC Pulses, 4-Milestone NPS &amp; Private Helpdesk Recovery</h3>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">

@@ -167,8 +167,15 @@ function mountV860Forensic72hMasterHealer(app, deps = {}) {
   }
   global.__SAMYAK_V860_ATOMIC_REMAP_ENROL_ID = atomicRemapEnrolIdV860;
 
+  // v12.1.62 Startup Lock Guard: only ONE instance per revision (pg_try_advisory_lock + per-revision claim) runs this
+  // heal's PostgreSQL writes, with lock_timeout 3s. Every other instance runs the same body on a read-only pool view,
+  // so its in-memory repairs still happen but it never queues DELETE / UPDATE on admissions behind live traffic.
   async function runForensic72hMasterHealNowV860() {
-    const pool = typeof getPool === 'function' ? getPool() : null;
+    const realPool = typeof getPool === 'function' ? getPool() : null;
+    if (!realPool) return runForensic72hMasterHealBodyV860(null);
+    return require('./samyak_v12162_startup_lock_guard').withBootLeaderV12162(realPool, 'v860-forensic-72h-heal', (p) => runForensic72hMasterHealBodyV860(p));
+  }
+  async function runForensic72hMasterHealBodyV860(pool) {
     STATE_V860.bootHealRuns += 1;
     STATE_V860.bootHealedAtIst = new Date(Date.now() + 19800000).toISOString().slice(0, 19).replace('T', ' ') + ' IST';
 

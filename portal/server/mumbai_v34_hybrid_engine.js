@@ -3612,6 +3612,7 @@ body[data-smyk-auth-state="unauthenticated"] {
   <link rel="stylesheet" href="/portal-cdn/v260/samyak-v12156-inline-rows.css?v=12156&g=175">
   <link rel="stylesheet" href="/portal-cdn/v260/samyak-v12160-ux.css?v=12160&g=179">
   <link rel="stylesheet" href="/portal-cdn/v260/samyak-v12161-ux.css?v=12161&g=180">
+  <link rel="stylesheet" href="/portal-cdn/v260/samyak-v12162-ux.css?v=12162&g=181">
 <meta name="samyak-v890-complete-bundle" content="/portal-cdn/v260/samyak-v890-complete-ux-actions-analytics-videos.js?v=12132&b=12132&z=12132&p=161&t=12150">
 <meta name="samyak-v900-world-class-bundle" content="/portal-cdn/v260/samyak-v900-buddy-academy-onboarding-pulse.js?v=12126&b=12126&t=12150">
 <meta name="samyak-v910-master-bundle" content="/portal-cdn/v260/samyak-v910-clean-topbar-10rows-muse-voice-gbp.js?v=12133&b=12133&r=12133&t=12150">
@@ -3712,6 +3713,7 @@ ${HEAD_ANTI_FLICKER_V532}
 <script defer src="/portal-cdn/v260/samyak-v12159-ux.js?v=12159&g=178"></script>
 <script defer src="/portal-cdn/v260/samyak-v12160-ux.js?v=12160&g=179"></script>
 <script defer src="/portal-cdn/v260/samyak-v12161-ux.js?v=12161&g=180"></script>
+<script defer src="/portal-cdn/v260/samyak-v12162-ux.js?v=12162&g=181"></script>
 <script defer src="/portal-cdn/v260/samyak-v1214-mobile-app-camera-attendance.min.js?v=12127&b=12127"></script>
 <script defer src="/portal-cdn/v260/samyak-v1215-cert-forms-settlement-hisab.min.js?v=12150&b=9998"></script>
 <meta name="samyak-lazy-module" data-module="night-build-os" content="/portal-cdn/v260/samyak-v12135-night-build-os.js?v=12140&u=12153" />
