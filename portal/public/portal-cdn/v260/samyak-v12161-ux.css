@@ -1,0 +1,48 @@
+/* v12.1.61 (Gate 180) — Bolna 4-Desk Control Center · AI Call Logs · AI Nurture Pool. No modal backdrops. */
+.s161-card{border:1px solid #c7d2fe;border-radius:12px;padding:12px;background:#fff;margin-top:10px;font-size:12.5px;color:#0f172a}
+.s161-hdr{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+.s161-hdr b{font-size:14px}
+.s161-chip{font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;background:#eef2ff;color:#3730a3}
+.s161-chip--warn{background:#fef3c7;color:#92400e}
+.s161-scroll{overflow:auto}
+.s161-tbl{width:100%;border-collapse:collapse;font-size:12px}
+.s161-tbl th{text-align:left;color:#475569;font-weight:700;padding:6px;border-bottom:1px solid #e2e8f0;white-space:nowrap}
+.s161-tbl td{padding:5px 6px;border-bottom:1px solid #f1f5f9;vertical-align:middle}
+.s161-tbl--logs td{white-space:nowrap;height:34px}
+.s161-tbl--logs td.s161-sum{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:360px}
+.s161-in{padding:4px 6px;border:1px solid #cbd5e1;border-radius:7px;font-size:12px;background:#fff}
+.s161-in--num{width:130px}.s161-in--cap{width:70px}.s161-in--t{width:56px}.s161-in--q{min-width:200px;flex:1}
+.s161-sw{display:inline-flex;gap:4px;align-items:center;white-space:nowrap}
+.s161-lock{font-size:10.5px;font-weight:800;color:#7c3aed}
+.s161-muted{color:#64748b;font-size:11.5px}
+.s161-nowrap{white-space:nowrap}.s161-c{text-align:center}
+.s161-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.s161-btn{padding:6px 12px;border-radius:9px;border:1px solid #c7d2fe;background:#eef2ff;color:#3730a3;font-weight:800;font-size:12px;cursor:pointer}
+.s161-btn:disabled{opacity:.55;cursor:default}
+.s161-btn--pri{background:#4f46e5;border-color:#4f46e5;color:#fff}
+.s161-btn--ai{background:#7c3aed;border-color:#7c3aed;color:#fff}
+.s161-btn--sm{padding:3px 9px;font-size:11.5px}
+.s161-msg{font-weight:700;font-size:12px}
+.s161-msg--ok{color:#047857}.s161-msg--bad,.s161-bad{color:#b91c1c}.s161-ok{color:#047857;font-weight:800}
+.s161-slim{margin-top:10px;padding:7px 10px;border-radius:9px;background:#f8fafc;border:1px dashed #cbd5e1;font-size:12px}
+.s161-health{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.s161-hpill{font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:999px}
+.s161-hpill--ok{background:#dcfce7;color:#166534}.s161-hpill--bad{background:#fee2e2;color:#991b1b}
+.s161-filters{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+.s161-pager{display:flex;gap:10px;align-items:center;justify-content:flex-end;margin-top:8px}
+.s161-tag{font-size:10.5px;font-weight:800;padding:2px 7px;border-radius:999px;background:#e2e8f0;color:#334155}
+.s161-tag--hot,.s161-tag--hot_visit_booked,.s161-tag--angry_urgent{background:#fee2e2;color:#b91c1c}
+.s161-tag--warm,.s161-tag--warm_interested,.s161-tag--upset{background:#ffedd5;color:#c2410c}
+.s161-tag--cold,.s161-tag--calm_info{background:#e0f2fe;color:#0369a1}
+.s161-kit{font-size:10.5px;font-weight:800;padding:2px 7px;border-radius:999px}
+.s161-kit--ok{background:#dcfce7;color:#166534}.s161-kit--bad{background:#fef3c7;color:#92400e}
+.s161-audio{display:block;width:260px;height:32px;margin-top:4px}
+.s161-nwrap{display:inline-flex;gap:6px;align-items:center}
+.s161-npill{padding:5px 11px;border-radius:999px;border:1px solid #ddd6fe;background:#f5f3ff;color:#5b21b6;font-weight:800;font-size:12px;cursor:pointer}
+.s161-npill b{margin-left:4px;background:#7c3aed;color:#fff;border-radius:999px;padding:0 7px}
+.s161-confirm{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0;padding:8px 12px;border-radius:10px;border:1px solid #fcd34d;background:#fffbeb;font-size:12px}
+.s161-confirm>span:first-child{flex:1;min-width:220px}
+.s161-drawer{position:fixed;top:0;right:0;height:100vh;width:min(560px,96vw);background:#fff;box-shadow:-12px 0 32px rgba(15,23,42,.18);transform:translateX(105%);transition:transform .22s ease;z-index:2147482000;display:flex;flex-direction:column}
+.s161-drawer--open{transform:translateX(0)}
+.s161-dhdr{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border-bottom:1px solid #e2e8f0;font-size:14px}
+.s161-dbody{padding:10px 14px;overflow:auto;flex:1}

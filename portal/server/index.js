@@ -317,6 +317,10 @@ app.use(samyakV12143bIntegrity.createParityInvariantsMiddlewareV12143b(() => poo
 app.use(samyakV12144bTasks.createParityAugmentMiddlewareV12144b()); // v12.1.44b cached watchdog + Sheets-diff totals on /api/health/parity
 app.use(samyakV12143bIntegrity.createCanonicalOverlayMiddlewareV12143b(() => pool));
 samyakV12143bIntegrity.mountV12143bDataIntegrityLockRoutes(app, { getPool: () => pool, samyakV700 });
+// v12.1.61 (Gate 180): Partner / non-Brand-Owned zero-paid-features firewall (Bolna, Voice AI, WA Cloud API sends, SMS,
+// Public Enrichment) + retired Old-Lead AI Caller (Row 11) — mounted before every paid route below.
+const samyakV12161 = require('./samyak_v12161_release_engine');
+const samyakV12161Early = samyakV12161.mountV12161EarlyGuards(app, { getPool: () => pool, samyakV700 });
 samyakV12143AdminPending.mountV12143AdminPendingRoutes(app, { getPool: () => pool, getEnv: () => process.env, samyakV700 });
 // v12.1.44: MM / Properties RBAC must wrap res.json BEFORE the v12135 / v12128 property routes mount below.
 app.use(samyakV12144Mega.createMmPropertiesRbacMiddlewareV12144({ samyakV700 }));
@@ -413,6 +417,10 @@ samyakV12129Engine.mountV12129Routes(app, { getPool: () => pool, samyakV700, sam
 samyakV12130Engine.mountSamyakV12130Partner360MeetingsRoyaltyEngine(app, { getPool: () => pool, samyakV700, samyakV12112Speed });
 // v12.1.49 Bolna 4-desk engine: mounted FIRST so it pre-routes desks 2-4 on the shared /api/v12138/bolna/* paths
 // (Desk 1 Priya falls through to the v12.1.38 handlers below). Autopilot worker is leader-locked; all desks start OFF.
+// v12.1.61 (Gate 180): Bolna pre-routes BEFORE the v12.1.49 desk engine — webhook authenticity (execution verified with the
+// Bolna API) + caller attribution, CMD-only batch / Auto-Pilot lock, AI Nurture Pool, AI Call Logs, fleet sync + health check.
+samyakV12161.mountV12161BolnaRoutes(app, { getPool: () => pool, samyakV700, earlyGuards: samyakV12161Early });
+samyakV12161.startV12161BootJobs({ getPool: () => pool, samyakV700 });
 const samyakV12149BolnaDesks = require('./samyak_v12149_bolna_desks_engine');
 const samyakV12149BolnaMounted = samyakV12149BolnaDesks.mountSamyakV12149BolnaDeskRoutes(app, { getPool: () => pool, samyakV700, samyakV1219Helpdesk, samyakV1213: samyakV1213CommsTasks });
 samyakV12149BolnaDesks.startV12149AutopilotWorker({

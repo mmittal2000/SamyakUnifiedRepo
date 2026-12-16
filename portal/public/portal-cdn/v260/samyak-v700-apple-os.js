@@ -14020,7 +14020,6 @@ async function renderInfraStage(stage) {
       ['SHOWS_INAUGURATIONS', '🎪 Shows & Inaugurations'],
       ['COLLATERAL_DOCS_VIDEOS', '📚 Booklet, Videos & Checklists'],
       ['SALES_TEAM_PERF', 'Sales Performance'],
-      ['PARTNER_AI_CALLER', '🤖 Old-Lead AI Caller'],
       ['FASTTRACK_SPLIT_ADM', '⚡ Fast-Track & 2-Student Split'],
       ['PARTNER_CONNECT_CERTS', '🎫 Partner Connect & Cert Gate'],
       ['ROYALTY_AUTO', '💳 Auto-Royalty Calc (11%/15%)'],
@@ -14098,7 +14097,7 @@ async function renderInfraStage(stage) {
         ['COLLATERAL_DOCS_VIDEOS', '📚 Booklet, Videos & Checklists', 'Share'],
         ['SALES_TEAM_PERF', '📈 Sales Team Performance', 'BDMs']
       ] : []),
-      ['PARTNER_AI_CALLER', '🤖 Old-Lead AI Caller', 'Voice AI'],
+      // v12.1.61 (Gate 180): 🤖 Old-Lead AI Caller (Row 11) permanently retired — zero paid features for Partners.
       ['FASTTRACK_SPLIT_ADM', '⚡ Fast-Track & 2-Student Split', 'New'],
       ['PARTNER_CONNECT_CERTS', '🎫 Partner Connect & Cert Gate', kp.openPartnerTicketsCount || 0],
       ...((!isPartner && onbAcl.canView) ? [['ONBOARDING_INTEL', `🚀 2-Phase Onboarding (${onbAcl.canEdit ? 'Actionable' : 'View-Only'})`, kp.onboardingDealsCount || 19]] : []),
@@ -14108,7 +14107,7 @@ async function renderInfraStage(stage) {
       ...(!isPartner ? [['GOVERNANCE_CMD_PNL', data.cmdOnlyUnitPnl ? '🛡️ Governance & CMD Unit P&L' : '🛡️ Hold / 7.5% / Closed Governance', `${pol.exactClosedCentersCount || 34} SIM Off`]] : [])
     ];
 
-    const v930DelegatedTabs = new Set(['ONBOARDING_EXCEL_30', 'FEE_INSTALLMENTS_10', 'ROYALTY_STATUS_95', 'PARTNER_INVENTORY_POD', 'SHOWS_INAUGURATIONS', 'COLLATERAL_DOCS_VIDEOS', 'SALES_TEAM_PERF', 'PARTNER_AI_CALLER', 'FASTTRACK_SPLIT_ADM']);
+    const v930DelegatedTabs = new Set(['ONBOARDING_EXCEL_30', 'FEE_INSTALLMENTS_10', 'ROYALTY_STATUS_95', 'PARTNER_INVENTORY_POD', 'SHOWS_INAUGURATIONS', 'COLLATERAL_DOCS_VIDEOS', 'SALES_TEAM_PERF', 'FASTTRACK_SPLIT_ADM']);
     const franPriorityIdsV1211 = canSeeB2bLeads
       ? ['FRANCHISE_LEADS_CRM', 'PARTNER_360', 'ONBOARDING_EXCEL_30', 'ROYALTY_STATUS_95']
       : ['PARTNER_360', 'ROYALTY_STATUS_95', 'PARTNER_INVENTORY_POD', 'PARTNER_CONNECT_CERTS'];

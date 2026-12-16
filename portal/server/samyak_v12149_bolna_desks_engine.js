@@ -582,6 +582,8 @@ function mountSamyakV12149BolnaDeskRoutes(app, deps = {}) {
   }
   /** Fail-closed secret check for desk routes: 503 when no secret is configured, 401 when wrong. */
   function secretErr(req) {
+    // v12.1.61: the v12161 webhook pre-route verified this execution with the Bolna API (Bolna sends no secret).
+    if (req && req.samyakBolnaVerifiedV12161) return null;
     const sec = webhookSecret();
     if (!sec) return { status: 503, code: 'BOLNA_SECRET_NOT_CONFIGURED_V12149', error: 'Bolna webhook secret is not configured (503).' };
     if (!timingSafeEqV12149(providedSecret(req), sec)) return { status: 401, code: 'BOLNA_SECRET_INVALID_V12149', error: 'Invalid Bolna webhook secret (401).' };
@@ -688,6 +690,7 @@ function mountSamyakV12149BolnaDeskRoutes(app, deps = {}) {
     const purpose = upperKey(ud.purpose || '').slice(0, 60);
     const extracted = { desk, tag: out.tag, mood: out.mood, department: out.department, promisedPaymentDate: out.promisedPaymentDate, fields: out.fields, studentName: out.studentName, issue: out.issue };
 
+    try {
     await pool.query(`/*q:v12149-call-upsert*/ INSERT INTO samyak_v12138_bolna_calls
         (call_id, lead_id, mobile_10, investor_name, city, caller_id, agent_id, initiated_by, status, duration_sec, summary, transcript, recording_url, bolna_execution_id, raw_payload_json,
          extracted_json, desk, call_summary, call_status, ai_tag, mood, purpose, created_at, updated_at)
@@ -703,6 +706,11 @@ function mountSamyakV12149BolnaDeskRoutes(app, deps = {}) {
          extracted_json = EXCLUDED.extracted_json, raw_payload_json = EXCLUDED.raw_payload_json, desk = EXCLUDED.desk, updated_at = NOW()`,
       [callId.slice(0, 80), mobile10, cleanStr(out.studentName || ud.student_name || '').slice(0, 200), agentIdFromPayloadV12149(b).slice(0, 128) || DESKS_V12149[desk].agentId,
         status, durationSec, summary, transcript, recordingUrl, execId.slice(0, 120), JSON.stringify(b || {}), JSON.stringify(extracted), desk, out.tag.slice(0, 60), out.mood.slice(0, 40), purpose]);
+    } catch (eSave) {
+      // v12.1.61: a failed save is logged loudly (severity ERROR) and answered without crashing the webhook.
+      console.error(`[Bolna Webhook] DB_SAVE_FAILED ${JSON.stringify({ desk, callId, error: cleanStr(eSave && eSave.message).slice(0, 200) })}`);
+      return { ok: false, persisted: false, code: 'DB_SAVE_FAILED', desk, persona, callId, status };
+    }
 
     const result = { ok: true, desk, persona, callId, status, durationSec, tag: out.tag, mood: out.mood, recordingStored: Boolean(recordingUrl), transcriptStored: Boolean(transcript), linkedEntityType: '', linkedEntityId: '', result: 'LOGGED' };
     const connected = isCompletedStatusV12149(status) && (durationSec >= 5 || Boolean(transcript) || Boolean(out.summary));
@@ -789,7 +797,8 @@ function mountSamyakV12149BolnaDeskRoutes(app, deps = {}) {
         else result.result = 'TICKET_FAILED';
       }
     } catch (e) {
-      // Release the claim so a Bolna retry can finish the routing.
+      // Release the claim so a Bolna retry / manual resend can finish the routing.
+      console.error(`[Bolna Webhook] ROUTING_FAILED ${JSON.stringify({ desk, callId, error: cleanStr(e && e.message).slice(0, 200) })}`);
       await pool.query(`UPDATE samyak_v12138_bolna_calls SET followup_ref = '' WHERE call_id = $1 AND followup_ref = 'CLAIMED'`, [callId.slice(0, 80)]).catch(() => {});
       throw e;
     }
@@ -817,12 +826,27 @@ function mountSamyakV12149BolnaDeskRoutes(app, deps = {}) {
     const l = (await pool.query(`/*q:v12149-fran-lead*/ SELECT lead_id, investor_name, city, owner_email, mobile_10 FROM franchise_b2b_leads_v854 WHERE lead_id = $1`, [leadId])).rows[0];
     if (!l) return { taskCreated: false };
     const why = temp === 'HOT' || temp === 'WARM' ? temp : out.outcome;
-    const n = await insertTask(pool, { title: `🔥 Franchise ${why} via AI Priya — ${cleanStr(l.investor_name) || l.mobile_10} (${cleanStr(l.city) || 'city n/a'})`, description: `${cleanStr(body && body.summary) || 'AI call completed'}\nLead ${l.lead_id} · Next action: ${(out.fields[1] && out.fields[1].value) || '—'}`, priority: dec.priority, assigneeEmail: l.owner_email, role: 'FRANCHISE_BDM', branch: 'Franchise', ref: `bolna:${callId}:franchise` });
-    return { taskCreated: n > 0 };
+    // v12.1.61: an Auto-Pilot / AI Nurture Pool dial that comes back HOT / WARM is stamped "🔥 AI Revived — HOT/WARM".
+    const v161 = require('./samyak_v12161_release_engine');
+    const execId = callId.startsWith('BLN-') ? callId.slice(4) : '';
+    const dial = execId ? ((await pool.query(`/*q:v12161-dial-of-exec*/ SELECT purpose, initiated_by FROM samyak_v12138_bolna_calls WHERE bolna_execution_id = $1 AND call_id <> $2 ORDER BY created_at ASC LIMIT 1`, [execId, callId]).catch(() => ({ rows: [] }))).rows[0] || null) : null;
+    const rev = v161.revivedDecisionV12161({ purpose: dial && dial.purpose, initiatedBy: dial && dial.initiated_by, temperature: temp });
+    if (rev.revived) {
+      const ev = { ts: istPartsV12149(nowMs()).stamp, type: 'AI_REVIVED', actor: 'AI Priya (Auto-Pilot / Nurture Pool)', stage: v161.REVIVED_LABEL_V12161, callId, note: `${v161.REVIVED_LABEL_V12161} · ${rev.temperature} · ${cleanStr(body && body.summary).slice(0, 300)}` };
+      await pool.query(`/*q:v12161-revived*/ UPDATE franchise_b2b_leads_v854 SET ai_revived_at = NOW(), ai_revived_temp = $2,
+          timeline_json = jsonb_build_array($3::jsonb) || COALESCE(timeline_json, '[]'::jsonb), updated_at = NOW(), last_activity_at = NOW() WHERE lead_id = $1`,
+        [l.lead_id, rev.temperature, JSON.stringify(ev)]).catch((e) => console.error('[V12161_REVIVED_STAMP_ERR]', e && e.message));
+    }
+    const title = rev.revived
+      ? `${v161.REVIVED_LABEL_V12161} — ${cleanStr(l.investor_name) || l.mobile_10} (${cleanStr(l.city) || 'city n/a'})`
+      : `🔥 Franchise ${why} via AI Priya — ${cleanStr(l.investor_name) || l.mobile_10} (${cleanStr(l.city) || 'city n/a'})`;
+    const n = await insertTask(pool, { title, description: `${cleanStr(body && body.summary) || 'AI call completed'}\nLead ${l.lead_id} · Next action: ${(out.fields[1] && out.fields[1].value) || '—'}`, priority: rev.revived ? 'URGENT' : dec.priority, assigneeEmail: l.owner_email, role: 'FRANCHISE_BDM', branch: 'Franchise', ref: `bolna:${callId}:franchise` });
+    return { taskCreated: n > 0, revived: rev.revived };
   }
 
   // ---- Outbound dial (desk-aware) -------------------------------------------------------------
   async function dialDesk(pool, d, apiKey, x) {
+    try { await require('./samyak_v12138_bolna_franchise_engine').ensureBolnaTablesV12138(pool); } catch (_e) { /* columns already exist */ }
     const callId = newIdV12149('BLN');
     let status = 'CONFIG_REQUIRED';
     let executionId = '';
@@ -844,10 +868,11 @@ function mountSamyakV12149BolnaDeskRoutes(app, deps = {}) {
     }
     await pool.query(`/*q:v12149-dial-log*/ INSERT INTO samyak_v12138_bolna_calls
         (call_id, lead_id, mobile_10, investor_name, city, caller_id, agent_id, initiated_by, status, summary, bolna_execution_id, batch_id, desk, purpose,
-         linked_entity_type, linked_entity_id, attempt_no, call_summary, call_status, created_at, updated_at)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,'',$9,NOW(),NOW())`,
+         linked_entity_type, linked_entity_id, attempt_no, call_summary, call_status, initiated_by_name, initiated_by_email, created_at, updated_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,'',$9,$18,$19,NOW(),NOW())`,
       [callId, d.desk === 'franchise' ? cleanStr(x.entityId) : '', x.mobile10, cleanStr(x.name).slice(0, 200), cleanStr(x.branch).slice(0, 120), cleanStr(d.callerNumber).slice(0, 32), d.agentId,
-        cleanStr(x.initiatedBy).slice(0, 160), status, summary, executionId.slice(0, 120), cleanStr(x.batchId), d.desk, cleanStr(x.purpose).slice(0, 60), cleanStr(x.entityType), cleanStr(x.entityId).slice(0, 80), Number(x.attemptNo || 1)]);
+        cleanStr(x.initiatedBy).slice(0, 160), status, summary, executionId.slice(0, 120), cleanStr(x.batchId), d.desk, cleanStr(x.purpose).slice(0, 60), cleanStr(x.entityType), cleanStr(x.entityId).slice(0, 80), Number(x.attemptNo || 1),
+        cleanStr(x.initiatedByName) || (/^AUTOPILOT/i.test(cleanStr(x.initiatedBy)) ? 'Auto-Pilot' : cleanStr(x.initiatedBy)), cleanStr(x.initiatedBy).includes('@') ? cleanLow(x.initiatedBy) : '']);
     desksCache.at = 0;
     return { callId, status, executionId, summary };
   }
@@ -1069,11 +1094,11 @@ function mountSamyakV12149BolnaDeskRoutes(app, deps = {}) {
       if (d.remainingToday <= 0) return deny(res, 429, 'DAILY_CAP_REACHED_V12149', `${d.label} daily cap of ${d.dailyCap} calls reached.`);
     }
     if (dryRun) return res.json({ ok: true, dryRun: true, desk, persona: d.persona, status: 'DRY_RUN_VALIDATED', firewall: 'PASSED', entityType: ent.entityType, entityId: ent.entityId });
-    const r = await dialDesk(pool, d, cleanStr(env.BOLNA_API_KEY), { mobile10: ent.mobile10, name: ent.name, branch: ent.branch, entityType: ent.entityType, entityId: ent.entityId, purpose: ent.purpose || '', initiatedBy: a.email, userData: ent.userData });
+    const r = await dialDesk(pool, d, cleanStr(env.BOLNA_API_KEY), { mobile10: ent.mobile10, name: ent.name, branch: ent.branch, entityType: ent.entityType, entityId: ent.entityId, purpose: ent.purpose || '', initiatedBy: a.email, initiatedByName: a.name, userData: ent.userData });
     return res.json({ ok: true, desk, persona: d.persona, callId: r.callId, status: r.status, executionId: r.executionId, summary: r.summary, entityType: ent.entityType, entityId: ent.entityId, bolnaConfigured: Boolean(cleanStr(env.BOLNA_API_KEY)) });
   });
 
-  async function runDeskBatch(pool, batchId, d, queue, actorEmail) {
+  async function runDeskBatch(pool, batchId, d, queue, actorEmail, actorName) {
     let initiated = 0; let failed = 0; let processed = 0; let finalStatus = 'COMPLETED'; let lastError = '';
     const apiKey = cleanStr(env.BOLNA_API_KEY);
     await pool.query(`UPDATE samyak_v12138_bolna_batches SET status = 'RUNNING', updated_at = NOW() WHERE batch_id = $1`, [batchId]).catch(() => {});
@@ -1084,7 +1109,7 @@ function mountSamyakV12149BolnaDeskRoutes(app, deps = {}) {
       if (!live.enabled) { finalStatus = 'STOPPED'; lastError = 'Desk paused'; break; }
       if (!isWithinWindowV12149(live.windowStartIst, live.windowEndIst, nowMs())) { finalStatus = 'PAUSED_OUTSIDE_HOURS'; lastError = `Outside ${live.windowStartIst}-${live.windowEndIst} IST`; break; }
       if (live.remainingToday <= 0) { finalStatus = 'PAUSED_DAILY_CAP'; lastError = `Daily cap ${live.dailyCap} reached`; break; }
-      const r = await dialDesk(pool, live, apiKey, Object.assign({}, x, { batchId, initiatedBy: actorEmail })).catch(() => ({ status: 'API_ERROR' }));
+      const r = await dialDesk(pool, live, apiKey, Object.assign({}, x, { batchId, initiatedBy: actorEmail, initiatedByName: `${actorName || actorEmail} (Bulk)` })).catch(() => ({ status: 'API_ERROR' }));
       processed++; if (r.status === 'INITIATED') initiated++; else failed++;
       await pool.query(`UPDATE samyak_v12138_bolna_batches SET processed = $2, initiated = $3, failed = $4, updated_at = NOW() WHERE batch_id = $1`, [batchId, processed, initiated, failed]).catch(() => {});
       await sleep(1500);
@@ -1150,7 +1175,7 @@ function mountSamyakV12149BolnaDeskRoutes(app, deps = {}) {
     const batchId = `BBATCH-${istPartsV12149(nowMs()).day.slice(2).replace(/-/g, '')}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
     await pool.query(`INSERT INTO samyak_v12138_bolna_batches (batch_id, status, total, skipped, concurrency, skip_reasons_json, created_by, desk, created_at, updated_at) VALUES ($1,'QUEUED',$2,$3,1,$4::jsonb,$5,$6,NOW(),NOW())`,
       [batchId, capped.length, skipped, JSON.stringify(Object.assign({}, skip, { OVER_DAILY_CAP: queue.length - capped.length })), a.email, desk]);
-    const job = runDeskBatch(pool, batchId, d, capped, a.email).catch(async (e) => {
+    const job = runDeskBatch(pool, batchId, d, capped, a.email, a.name).catch(async (e) => {
       await pool.query(`UPDATE samyak_v12138_bolna_batches SET status = 'FAILED', last_error = $2, updated_at = NOW() WHERE batch_id = $1`, [batchId, cleanStr(e && e.message).slice(0, 500)]).catch(() => {});
     }).finally(() => batchJobs.delete(batchId));
     batchJobs.set(batchId, job);
@@ -1197,12 +1222,16 @@ function mountSamyakV12149BolnaDeskRoutes(app, deps = {}) {
              SELECT * FROM c WHERE NOT connected AND attempts < $1 AND (last_at IS NULL OR last_at < NOW() - make_interval(hours => $2))
              ORDER BY (attempts = 0) DESC, created_at DESC LIMIT $3`;
         const params = key === 'franchise' ? [AUTOPILOT_MAX_ATTEMPTS_V12149, AUTOPILOT_RETRY_GAP_HOURS_V12149, lim] : [AUTOPILOT_MAX_ATTEMPTS_V12149, AUTOPILOT_RETRY_GAP_HOURS_V12149, lim, hubKeys];
-        const cand = (await pool.query(sql, params)).rows || [];
+        // v12.1.61 (Gate 180): Priya's Auto-Pilot dials ONLY AI Nurture Pool leads (cold / stale; never fresh < 48 h, hot stages,
+        // human-touched in 7 days, AI-called in 48 h or >= 3 AI attempts).
+        const cand = key === 'franchise'
+          ? (((await pool.query(require('./samyak_v12161_release_engine').nurturePoolSqlV12161(), [lim])).rows) || []).map((x) => ({ id: x.lead_id, mob: x.mobile_10, name: x.investor_name, branch: x.city, attempts: x.ai_attempts }))
+          : ((await pool.query(sql, params)).rows || []);
         let dialed = 0;
         for (const c of cand) {
           const m = mobile10V12149(c.mob);
           if (!m) continue;
-          const r = await dialDesk(pool, d, apiKey, { mobile10: m, name: c.name, branch: c.branch, entityType: key === 'franchise' ? 'FRANCHISE_LEAD' : 'STUDENT_LEAD', entityId: c.id, attemptNo: Number(c.attempts || 0) + 1, initiatedBy: 'AUTOPILOT_V12149',
+          const r = await dialDesk(pool, d, apiKey, { mobile10: m, name: c.name, branch: c.branch, entityType: key === 'franchise' ? 'FRANCHISE_LEAD' : 'STUDENT_LEAD', entityId: c.id, attemptNo: Number(c.attempts || 0) + 1, initiatedBy: 'AUTOPILOT_V12149', initiatedByName: 'Auto-Pilot', purpose: key === 'franchise' ? 'AI_NURTURE' : '',
             userData: key === 'franchise' ? { lead_id: c.id, investor_name: cleanStr(c.name), city: cleanStr(c.branch) } : { lead_id: c.id, student_name: cleanStr(c.name) } });
           if (r.status === 'INITIATED') dialed++;
         }
@@ -1246,7 +1275,7 @@ function mountSamyakV12149BolnaDeskRoutes(app, deps = {}) {
     }
     let rows = [];
     try {
-      rows = (await pool.query(`/*q:v12149-entity-calls*/ SELECT call_id, desk, initiated_by, status, call_status, duration_sec, created_at, recording_url, COALESCE(NULLIF(call_summary, ''), summary) AS summary,
+      rows = (await pool.query(`/*q:v12149-entity-calls*/ SELECT call_id, desk, initiated_by, initiated_by_name, status, call_status, duration_sec, created_at, recording_url, COALESCE(NULLIF(call_summary, ''), summary) AS summary,
               COALESCE(NULLIF(ai_tag, ''), lead_temperature) AS tag, mood, purpose, extracted_json, lead_temperature, next_action, city_and_area, space_and_budget, background_and_notes, LEFT(COALESCE(transcript, ''), 4000) AS transcript
             FROM samyak_v12138_bolna_calls
            WHERE (linked_entity_type = $1 AND linked_entity_id = $2) OR ($1 = 'FRANCHISE_LEAD' AND lead_id = $2)
@@ -1260,7 +1289,8 @@ function mountSamyakV12149BolnaDeskRoutes(app, deps = {}) {
       const fields = Array.isArray(ex.fields) && ex.fields.length ? ex.fields : (desk === 'franchise'
         ? [['Temperature', r.lead_temperature], ['Next action', r.next_action], ['City & area', r.city_and_area], ['Space & budget', r.space_and_budget], ['Background', r.background_and_notes]].map(([label, value]) => ({ label, value: cleanStr(value) }))
         : []);
-      return { callId: r.call_id, kind: 'AI', desk, persona: DESKS_V12149[desk].persona, direction: r.initiated_by === 'BOLNA_WEBHOOK' ? 'RESULT' : 'DIAL', status: cleanStr(r.call_status || r.status), durationSec: Number(r.duration_sec || 0), createdAt: r.created_at,
+      return { callId: r.call_id, kind: 'AI', desk, persona: DESKS_V12149[desk].persona, direction: r.initiated_by === 'BOLNA_WEBHOOK' ? 'RESULT' : 'DIAL',
+        triggeredBy: cleanStr(r.initiated_by_name) || (/^AUTOPILOT/i.test(cleanStr(r.initiated_by)) ? 'Auto-Pilot' : (r.initiated_by === 'BOLNA_WEBHOOK' ? '' : cleanStr(r.initiated_by))), status: cleanStr(r.call_status || r.status), durationSec: Number(r.duration_sec || 0), createdAt: r.created_at,
         recordingUrl: safeHttpsUrlV12149(r.recording_url), summary: cleanStr(r.summary).slice(0, 2000), tag: cleanStr(r.tag), mood: cleanStr(r.mood), purpose: cleanStr(r.purpose), fields, transcript: cleanStr(r.transcript) };
     });
     let human = [];

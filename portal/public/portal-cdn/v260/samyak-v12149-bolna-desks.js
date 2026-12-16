@@ -65,6 +65,7 @@
             '<b>🤖 AI ' + esc(c.persona) + '</b>' + badge(c.tag, TAG_COLORS[c.tag]) + (c.mood && c.mood !== c.tag ? badge(c.mood, TAG_COLORS[c.mood]) : '') +
             (c.purpose ? badge(c.purpose, '#64748b') : '') +
             '<span style="color:#64748b">' + esc(fmtWhen(c.createdAt)) + (c.durationSec ? ' · ' + esc(c.durationSec) + 's' : '') + ' · ' + esc(c.status) + '</span>' +
+            (c.triggeredBy ? '<span style="color:#475569;font-weight:700" data-v12161-triggered="1">Triggered by: ' + esc(c.triggeredBy) + '</span>' : '') +
           '</div>' +
           (c.recordingUrl ? '<audio controls preload="none" src="' + esc(c.recordingUrl) + '" style="width:100%;margin-top:6px;height:36px"></audio>' : '') +
           (c.summary ? '<div style="font-size:12.5px;margin-top:6px;line-height:1.45">' + esc(c.summary) + '</div>' : '') +
@@ -92,9 +93,13 @@
       if (r && r.ok) { toast('🤖 ' + (r.summary || ('AI ' + (r.persona || '') + ' call ' + (r.status || 'queued')))); done(); return r; }
       if (r && r.code === 'OUTSIDE_CALLING_WINDOW_V12149') {
         return loadMeta().then(function (m) {
-          if (m && m.canOverrideHours && !body.override_hours && window.confirm((r.error || 'Outside the calling window.') + '\n\nAdmin override for this single test call?')) {
+          if (m && m.canOverrideHours && !body.override_hours && btn) {
+            // v12.1.61: inline confirmation bar (zero modal popups).
             done();
-            return callEntity(desk, ids, btn, Object.assign({}, extra || {}, { override_hours: true }));
+            inlineConfirm(btn, (r.error || 'Outside the calling window.') + ' Admin override for this single test call?', 'Call anyway', function () {
+              callEntity(desk, ids, btn, Object.assign({}, extra || {}, { override_hours: true }));
+            });
+            return r;
           }
           toast(r.error || 'Outside calling hours', true); done(); return r;
         });
@@ -103,14 +108,42 @@
     });
   }
 
-  function recordedCallback(ticketId, btn) {
+  // v12.1.61 (Gate 180): inline confirmation / input bars replace window.confirm / window.prompt (zero modal popups).
+  function inlineBar(anchor, html) {
+    var host = anchor && anchor.parentNode;
+    if (!host) return null;
+    var old = host.querySelector('[data-v12161-inline]'); if (old) old.remove();
+    var bar = document.createElement('div');
+    bar.setAttribute('data-v12161-inline', '1');
+    bar.setAttribute('role', 'group');
+    bar.style.cssText = 'display:flex;gap:8px;align-items:center;flex-wrap:wrap;width:100%;margin:6px 0;padding:8px 10px;border-radius:10px;border:1px solid #fcd34d;background:#fffbeb;font-size:12px';
+    bar.innerHTML = html;
+    host.insertBefore(bar, anchor.nextSibling);
+    var cancel = bar.querySelector('[data-v12161-cancel]'); if (cancel) cancel.onclick = function (ev) { ev.stopPropagation(); bar.remove(); };
+    return bar;
+  }
+  function inlineConfirm(anchor, msg, okLabel, onOk) {
+    var bar = inlineBar(anchor, '<span style="flex:1;min-width:180px">' + esc(msg) + '</span><button type="button" data-v12161-ok="1" ' + BTN + '>' + esc(okLabel || 'Confirm') + '</button><button type="button" data-v12161-cancel="1" ' + BTN + '>Cancel</button>');
+    if (!bar) return;
+    bar.querySelector('[data-v12161-ok]').onclick = function (ev) { ev.stopPropagation(); bar.remove(); onOk(); };
+  }
+  function recordedCallback(ticketId, btn, mobOverride) {
     var key = 'smyk12149_agent_mobile';
-    var mob = '';
-    try { mob = localStorage.getItem(key) || ''; } catch (_e) {}
+    var mob = mobOverride || '';
+    try { if (!mob) mob = localStorage.getItem(key) || ''; } catch (_e) {}
     if (!/^[6-9]\d{9}$/.test(mob)) {
-      mob = (window.prompt('Your 10-digit mobile (the provider rings you first, then the student):', '') || '').replace(/\D/g, '').slice(-10);
-      if (!/^[6-9]\d{9}$/.test(mob)) { toast('Enter a valid 10-digit mobile', true); return Promise.resolve(null); }
-      try { localStorage.setItem(key, mob); } catch (_e) {}
+      var bar = inlineBar(btn, '<label style="flex:1;min-width:200px">Your 10-digit mobile (the provider rings you first, then the student): <input data-v12161-mob="1" inputmode="tel" maxlength="10" style="width:120px;padding:4px 6px;border-radius:6px;border:1px solid #cbd5e1"></label><button type="button" data-v12161-ok="1" ' + BTN + '>📞 Call me first</button><button type="button" data-v12161-cancel="1" ' + BTN + '>Cancel</button>');
+      if (!bar) return Promise.resolve(null);
+      return new Promise(function (resolve) {
+        bar.querySelector('[data-v12161-ok]').onclick = function (ev) {
+          ev.stopPropagation();
+          var m = String(bar.querySelector('[data-v12161-mob]').value || '').replace(/\D/g, '').slice(-10);
+          if (!/^[6-9]\d{9}$/.test(m)) { toast('Enter a valid 10-digit mobile', true); return; }
+          try { localStorage.setItem(key, m); } catch (_e) {}
+          bar.remove();
+          resolve(recordedCallback(ticketId, btn, m));
+        };
+      });
     }
     if (btn) btn.disabled = true;
     return api('/api/v12138/telephony/call-student', { method: 'POST', body: { ticketId: ticketId, agentMobile: mob } }).then(function (r) {
@@ -176,6 +209,8 @@
       legacy.parentNode.insertBefore(h, legacy.nextSibling);
       renderAdminTable(h);
     }
+    // v12.1.61 (Gate 180): paid AI features render only after /api/v12161/status says this viewer may use them.
+    if (window.__SMYK_V12161_PAID__ !== 'OK') return;
     // Sales cockpit cards (franchise + retail) — host rendered by the cockpit.
     document.querySelectorAll('[data-ai-host12149]:not([data-v12149-done])').forEach(function (el) {
       el.setAttribute('data-v12149-done', '1');
@@ -230,5 +265,5 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 
-  window.SamyakBolnaDesksV12149 = { callEntity: callEntity, renderCallsInto: renderCallsInto, recordedCallback: recordedCallback, renderAdminTable: renderAdminTable, loadMeta: loadMeta };
+  window.SamyakBolnaDesksV12149 = { callEntity: callEntity, renderCallsInto: renderCallsInto, recordedCallback: recordedCallback, renderAdminTable: renderAdminTable, loadMeta: loadMeta, rescan: schedule, inlineConfirm: inlineConfirm };
 })(window, document);

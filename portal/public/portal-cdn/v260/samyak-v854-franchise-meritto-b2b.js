@@ -2803,53 +2803,8 @@
     host.innerHTML = `<div class="smyk854-wrap"><div class="smyk854-card">Loading Franchise Suite (${esc(subTabId)})...</div></div>`;
 
     if (subTabId === 'PARTNER_AI_CALLER') {
-      const aiData = await apiGet854('/api/v93/franchise/partner-ai-caller', {});
-      if (!aiData || !aiData.ok) {
-        host.innerHTML = `<div class="smyk854-card"><h3>Restricted</h3><p>${esc((aiData && aiData.error) || 'Unable to load Partner AI Caller.')}</p></div>`;
-        return;
-      }
-      const defBr = (aiData.oldDormantLeads && aiData.oldDormantLeads[0] && aiData.oldDormantLeads[0].branch) || 'HR - Gurugram - New Colony';
-      host.innerHTML = `
-        <div class="smyk854-wrap">
-          <div class="smyk854-card" style="border-top:4px solid #7c3aed;">
-            <h3 style="margin:0 0 6px;font-size:17px;">🤖 Partner-Distributed AI Calling Agent for Old &amp; Dormant Branch Leads (Row 11)</h3>
-            <div style="font-size:12px;color:#475569;margin-bottom:12px;">${esc(aiData.voiceModel)} · Strictly branch-isolated so each Partner Owner revives only their own center's old student enquiries.</div>
-            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;background:#faf5ff;padding:12px;border-radius:10px;margin-bottom:12px;">
-              <input id="smyk930AiBr" class="smyk854-inp" value="${esc(defBr)}" placeholder="Partner Branch Code *" ${aiData.mode === 'PARTNER_SELF_BRANCH_AI_CALLER' ? 'readonly' : ''} />
-              <input id="smyk930AiCnt" type="number" class="smyk854-inp" value="${Math.min(25, aiData.oldDormantLeadsCount || 25)}" placeholder="Leads to Call" />
-              <select id="smyk930AiLang" class="smyk854-sel">
-                <option value="Hinglish (Polite Counselor Voice)">Hinglish (Polite Counselor Voice)</option>
-                <option value="Hindi (Devanagari Warm Pitch)">Hindi (Warm Career Pitch)</option>
-                <option value="English (Professional Pitch)">English (Professional Pitch)</option>
-              </select>
-              <button type="button" class="smyk854-btn smyk854-btn-primary" onclick="window.smyk930LaunchPartnerAiBatch()">🚀 Launch AI Old-Lead Revival Calls</button>
-            </div>
-            ${(aiData.recentBatches && aiData.recentBatches.length) ? `
-              <div style="margin-bottom:10px;font-size:12px;color:#166534;background:#f0fdf4;padding:8px 10px;border-radius:8px;">
-                <strong>Recent AI Calling Campaigns:</strong> ${aiData.recentBatches.map(b => `${esc(b.batchId)} (${esc(b.branchCode)} · ${b.queuedLeadsCount} leads · ${esc(b.status)})`).join(' | ')}
-              </div>
-            ` : ''}
-            <div class="smyk854-table-card">
-              <table class="smyk854-tbl">
-                <thead><tr><th>Lead ID</th><th>Student Name</th><th>Phone</th><th>Partner Branch</th><th>Course Interest</th><th>Old Stage</th><th>Enquiry Date</th></tr></thead>
-                <tbody>
-                  ${(aiData.oldDormantLeads || []).map(l => `
-                    <tr>
-                      <td><code>${esc(l.leadId)}</code></td>
-                      <td><strong>${esc(l.studentName)}</strong></td>
-                      <td><code>${esc(l.mobileMasked)}</code></td>
-                      <td>${esc(l.branch)}</td>
-                      <td>${esc(l.course)}</td>
-                      <td><span class="smyk854-pill" style="background:#fef3c7;color:#92400e;">${esc(l.stage)}</span></td>
-                      <td>${esc(l.createdDate)}</td>
-                    </tr>
-                  `).join('')}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      `;
+      // v12.1.61 (Gate 180): 🤖 Old-Lead AI Caller (Row 11) permanently retired — zero paid features for Partners.
+      host.innerHTML = `<div class="smyk854-wrap"><div class="smyk854-card"><h3>Retired</h3><p>The Old-Lead AI Caller has been permanently retired. Paid AI calling is available to Brand-Owned centers only.</p></div></div>`;
       return;
     }
 
@@ -3724,16 +3679,7 @@
     if (r.waUrl) window.open(r.waUrl, '_blank', 'noopener');
   };
 
-  window.smyk930LaunchPartnerAiBatch = async function () {
-    const r = await apiPost854('/api/v93/franchise/partner-ai-caller', {
-      branchCode: (document.getElementById('smyk930AiBr') || {}).value || '',
-      leadCount: Number((document.getElementById('smyk930AiCnt') || {}).value || 25),
-      language: (document.getElementById('smyk930AiLang') || {}).value || 'Hinglish'
-    });
-    if (!r || !r.ok) return notify854((r && r.error) || 'Could not queue AI caller batch.', true);
-    notify854(`Queued Partner AI Old-Lead Revival Campaign ${r.batch.batchId} (${r.batch.queuedLeadsCount} leads)!`);
-    window.renderFranchiseSuiteTabV930('PARTNER_AI_CALLER', 'smyk854FranStageHost');
-  };
+  // v12.1.61 (Gate 180): smyk930LaunchPartnerAiBatch removed with the retired Old-Lead AI Caller (Row 11).
 
   window.smyk930SubmitFastTrack = async function () {
     const r = await apiPost854('/api/v93/franchise/fast-track-admissions', {

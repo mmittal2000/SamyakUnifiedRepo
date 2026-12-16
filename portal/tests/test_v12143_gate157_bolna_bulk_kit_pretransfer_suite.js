@@ -320,12 +320,13 @@ function leadsFixture() {
     const w1 = await invoke(app, 'POST', '/api/v12138/bolna/webhook', { body: payload });
     const w2 = await invoke(app, 'POST', '/api/v12138/bolna/webhook', { body: payload });
     const kitFetches = calls.fetches.filter((f) => f.body.type === 'template' || f.body.type === 'document');
-    ok(w1.body.waKit.attempted === true && w1.body.waKit.ok === true && w2.body.waKit.attempted === false && w2.body.waKit.reason === 'ALREADY_SENT_FOR_EXECUTION' && kitFetches.length === 2,
+    ok(w1.body.waKit.attempted === true && w1.body.waKit.ok === true && w2.body.waKit.attempted === false && w2.body.waKit.reason === 'ALREADY_SENT_FOR_EXECUTION' && kitFetches.length === 1, // v12.1.61: template only by default
       '157.4d WA Franchise Kit sent ONCE per execution_id (duplicate webhook -> no second send)');
     const tpl = kitFetches.find((f) => f.body.type === 'template');
     ok(tpl && tpl.body.template.name === 'samyak_franchise_inquiry_ack_v1' && tpl.body.to === '919876500001' && /graph\.facebook\.com\/v20\.0\/GATE157_FAKE_PHONE_ID\/messages/.test(calls.fetches[0].url) &&
-       kitFetches.some((f) => f.body.type === 'document' && /public-doc\/franchise-booklet/.test(f.body.document.link)),
-      '157.4e kit = approved 10777 template samyak_franchise_inquiry_ack_v1 + Official Franchise Booklet PDF via Graph v20.0');
+       // v12.1.61: the booklet PDF is a free-form session message (#131047 outside the 24 h window) — opt-in only.
+       !kitFetches.some((f) => f.body.type === 'document') && /WA_FRANCHISE_10777_KIT_SEND_BOOKLET_DOC/.test(BOLNA_SRC) && /public-doc\/franchise-booklet/.test(BOLNA_SRC),
+      '157.4e kit = approved 10777 template samyak_franchise_inquiry_ack_v1 via Graph v20.0 (booklet PDF opt-in, v12.1.61)');
     const ins = pool.st.callInserts[0];
     ok(ins && ins.params[14] === 'HOT' && ins.params[15] === 'Share kit' && ins.params[16] === 'Jaipur' && ins.params[17] === '900 sqft' && ins.params[18] === 'Teacher' && ins.params[11] === 'https://rec.example/1.mp3',
       '157.4f call row stores 5 extracted fields + summary / transcript / recording_url');
