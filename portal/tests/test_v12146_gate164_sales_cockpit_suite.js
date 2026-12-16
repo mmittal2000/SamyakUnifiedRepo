@@ -463,8 +463,8 @@ const lastSql = (pool, t) => { const x = pool.log.filter((l) => l.t === t).pop()
     ok(/▲ Hide Top Bar/.test(cli) && /▼ Show Top Bar/.test(cli) && /smyk12146_topbar/.test(cli) && /window\.innerHeight > 820/.test(cli), '164.11d collapsible top bar persisted in localStorage, auto-collapsed at ≤ 820 px');
     ok(/classList\.toggle\('compact'/.test(cli) && /\.compact \.s46-mom\{display:none\}/.test(cli), '164.11e auto-compact on scroll');
     ok(/🔒 Only Me/.test(cli) && /data-view/.test(cli) && /\.s46-pill \.n/.test(cli), '164.11f Smart View pills with count badges + Only Me');
-    ok(/httpStatus === 503/.test(cli) && /smyk12146-legacy-hidden/.test(cli) && /↩ Classic view/.test(cli), '164.11g classic view one click away; automatic fallback on 503 (pre-migration)');
-    ok(/openFranchiseLead360V854/.test(cli) && /openLead360TimelineDrawerV730/.test(cli) && /smyk12138TriggerBolnaAiCall/.test(cli) && /wa\.me\/91/.test(cli), '164.11h Timeline 360° / Bolna / WhatsApp wired from inside the card');
+    ok(/httpStatus === 503/.test(cli) && /smyk12146-legacy-hidden/.test(cli) && !/↩ Classic view/.test(cli), '164.11g (v12.1.56 Gate 175) unified table only — Classic toggle retired; automatic legacy fallback on 503 (pre-migration) kept');
+    ok(/loadTimeline\(/.test(cli) && !/openFranchiseLead360V854|openLead360TimelineDrawerV730/.test(cli) && /smyk12138TriggerBolnaAiCall/.test(cli) && /wa\.me\/91/.test(cli), '164.11h (v12.1.56 Gate 175) Timeline 360° renders inline in the card (no drawer); Bolna / WhatsApp wired from inside the card');
   }
 
   // =====================================================================

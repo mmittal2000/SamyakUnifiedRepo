@@ -1026,15 +1026,29 @@ function mountV12148DeskIntelRoutes(app, deps) {
     const ctx = ctxOf(req, res); if (!ctx) return;
     if (ctx.roles.isPartnerLogin) return deny(res, 403, 'DESK_SCORES_PARTNER_403_V12148', 'Desk scorecards are for Samyak staff.');
     if (ctx.roles.isFranchiseOnly) return deny(res, 403, 'DESK_SCORES_FRANCHISE_403_V12148', 'Desk scorecards are for the post-admission desks.');
-    if (!(await pulseReady(ctx.pool))) return notProvisioned(res);
-    const ds = await loadDeskDatasetV12148(ctx.pool);
-    const b = computeDeskBoardV12148(ds);
-    const aliases = await viewerAliasesV12148(ctx.pool, ctx.roles.email);
     const desk = ['FEEDBACK', 'DUE', 'AUDIT', 'COUNSELOR'].includes(cleanStr(req.query.desk).toUpperCase()) ? cleanStr(req.query.desk).toUpperCase() : 'FEEDBACK';
-    const mine = b.board[desk].find(r => staffMatchesViewerV12148(r.staff, aliases)) || { score: 0, parts: [] };
-    const counts = await flagCountsFor(ctx, desk);
-    counts.spotCheck = (b.flaggedNotes[desk] || []).filter(n => staffMatchesViewerV12148(n.staff, aliases)).length;
-    counts.backlog = b.board.AUDIT_BACKLOG ? b.board.AUDIT_BACKLOG.backlog24 : 0;
+    // v12.1.56 (Gate 175): never 500. Live 500s were pg `connectionTimeoutMillis` (5 s) timeouts on cold
+    // revisions while the v12148 worker held pool slots. Any load failure now degrades to the last cached
+    // dataset (even if stale) or a 200 "warming up" card; every board/row/count access is null-guarded.
+    const warming = (why) => ctx.send({ ok: true, coach: coachCardV12148(desk, null, {}), matched: false, warming: true, reason: why });
+    let ds = null;
+    try {
+      if (!(await pulseReady(ctx.pool))) return notProvisioned(res);
+      ds = await loadDeskDatasetV12148(ctx.pool);
+    } catch (e) {
+      try { console.warn('[v12148] coach/me dataset degraded:', (e && (e.code || e.message)) ? String(e.code || e.message).slice(0, 80) : 'ERR'); } catch (_e) { /* ignore */ }
+      ds = CACHE_V12148.desk || null;
+    }
+    if (!ds) return warming('DATASET_WARMING');
+    let b = null;
+    try { b = computeDeskBoardV12148(ds); } catch (_eB) { b = null; }
+    if (!b || !b.board) return warming('BOARD_UNAVAILABLE');
+    const aliases = await viewerAliasesV12148(ctx.pool, ctx.roles.email).catch(() => []);
+    const deskRows = Array.isArray(b.board[desk]) ? b.board[desk] : [];
+    const mine = deskRows.find(r => r && staffMatchesViewerV12148(r.staff, aliases)) || { score: 0, parts: [] };
+    const counts = Object.assign({}, await flagCountsFor(ctx, desk).catch(() => ({})));
+    counts.spotCheck = ((b.flaggedNotes && b.flaggedNotes[desk]) || []).filter(n => n && staffMatchesViewerV12148(n.staff, aliases)).length;
+    counts.backlog = b.board.AUDIT_BACKLOG ? num(b.board.AUDIT_BACKLOG.backlog24) : 0;
     ctx.send({ ok: true, coach: coachCardV12148(desk, mine, counts), matched: Boolean(mine.staff) });
   }));
 

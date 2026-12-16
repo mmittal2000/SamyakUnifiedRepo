@@ -31,13 +31,14 @@ const CSS = [
   '/portal-cdn/v260/samyak-v1130-zen-focus.css',
   '/portal-cdn/v260/samyak-shell-v2.css',
   '/portal-cdn/v260/samyak-tokens.css',
-  '/portal-cdn/v260/samyak-v12153-ui-clean.css'
+  '/portal-cdn/v260/samyak-v12153-ui-clean.css',
+  '/portal-cdn/v260/samyak-v12156-inline-rows.css'
 ];
 
 // Render-blocking synchronous script in <head> (inlined in bundle mode).
 const HEAD_SYNC = '/portal-cdn/v260/samyak-v1099-hygiene-boot.js';
 
-// Deferred scripts in document order (2 in <head>, 25 in <body>).
+// Deferred scripts in document order (2 in <head>, 26 in <body>; v12.1.56 adds the universal inline-rows engine).
 const DEFER = [
   '/portal-cdn/v260/samyak-v1137-instant-nav-perf.js',
   '/portal-cdn/v260/samyak-v1135-subtab-declutter-audit.js',
@@ -64,6 +65,7 @@ const DEFER = [
   '/portal-cdn/v260/samyak-v12149-bolna-desks.js',
   '/portal-cdn/v260/samyak-v12150-pro-ui.js',
   '/portal-cdn/v260/samyak-v12153-ui-clean.js',
+  '/portal-cdn/v260/samyak-v12156-inline-rows.js',
   '/portal-cdn/v260/samyak-v1214-mobile-app-camera-attendance.min.js',
   '/portal-cdn/v260/samyak-v1215-cert-forms-settlement-hisab.min.js'
 ];
