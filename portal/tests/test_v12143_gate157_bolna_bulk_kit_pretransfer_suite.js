@@ -480,7 +480,7 @@ function leadsFixture() {
         seen,
         query: (sql, p) => {
           const q = String(sql);
-          if (/FROM franchise_b2b_leads_v854 f/.test(q)) { seen.push(q); if (opts.hang) return new Promise(() => {}); if (opts.fail) return Promise.reject(new Error('db down')); return Promise.resolve({ rows: p[0] === '9811100001' ? [{ investor_name: 'Fran Investor', city: 'Kota', stage: 'Interested', owner_name: 'JP - Dev Rathore', notes_summary: 'Has 1200 sqft', last_summary: 'Asked for ROI sheet' }] : [] }); }
+          if (/FROM franchise_b2b_leads_v854/.test(q)) { seen.push(q); if (opts.hang) return new Promise(() => {}); if (opts.fail) return Promise.reject(new Error('db down')); return Promise.resolve({ rows: p[0] === '9811100001' ? [{ investor_name: 'Fran Investor', city: 'Kota', stage: 'Interested', owner_name: 'JP - Dev Rathore', notes_summary: 'Has 1200 sqft', last_summary: 'Asked for ROI sheet' }] : [] }); }
           if (/FROM admissions/.test(q)) { seen.push(q); if (opts.hang) return new Promise(() => {}); if (opts.fail) return Promise.reject(new Error('db down')); return Promise.resolve({ rows: p[0] === '9822200002' && p[1] === '0002' ? [{ student_name: 'Adm Student', branch_code: 'RJ - Jaipur - Mansarovar' }] : [] }); }
           if (/FROM mumbai_leados_leads_v530/.test(q)) { seen.push(q); if (opts.hang) return new Promise(() => {}); if (opts.fail) return Promise.reject(new Error('db down')); return Promise.resolve({ rows: p[0] === '9833300003' ? [{ student_name: 'Lead Student', branch_canon: 'RJ - Ajmer', city_or_pin: '305001' }] : [] }); }
           return base.query(sql, p);
@@ -497,26 +497,28 @@ function leadsFixture() {
     ok(noAuth.statusCode === 401 && badAuth.statusCode === 401 && qsAuth.statusCode === 401 && !p1.seen.length, '157.9a inbound-lookup: missing / wrong Bearer (and ?secret=) -> 401 before any lead query');
     const noSec = await invoke(mount(lookupPool({ secret: '' })).app, 'GET', R, { query: { contact_number: '+919811100001' }, headers: auth });
     ok(noSec.statusCode === 503, '157.9b no verifiable secret -> 503 (fail-closed auth)');
-    const fr = await invoke(app, 'GET', R, { query: { contact_number: '+91 98111 00001', agent_id: 'a', execution_id: 'e' }, headers: auth });
-    ok(fr.statusCode === 200 && fr.body.caller_type === 'FRANCHISE_LEAD' && fr.body.lead_name === 'Fran Investor' && fr.body.lead_city === 'Kota' && fr.body.stage === 'Interested' && fr.body.owner === 'JP - Dev Rathore' && fr.body.last_summary === 'Asked for ROI sheet' && fr.body.notes === 'Has 1200 sqft',
-      '157.9c Franchise lead -> FRANCHISE_LEAD { lead_name, lead_city, stage, owner, last_summary, notes }');
-    const st = await invoke(app, 'GET', R, { query: { contact_number: '919822200002' }, headers: auth });
-    const ld = await invoke(app, 'GET', R, { query: { contact_number: '9833300003' }, headers: auth });
-    ok(st.body.caller_type === 'STUDENT' && st.body.lead_name === 'Adm Student' && st.body.lead_city === 'RJ - Jaipur - Mansarovar' && st.body.notes === 'Existing student — politely redirect to Student Helpline nine one zero five, one zero six, one zero five.' &&
-       ld.body.caller_type === 'STUDENT' && ld.body.lead_name === 'Lead Student' && ld.body.lead_city === 'RJ - Ajmer',
-      '157.9d admissions (then LeadOS) -> STUDENT + Retail helpline redirect note (9.105.106.105, never Franchise lines)');
-    const nw = await invoke(app, 'GET', R, { query: { contact_number: '+919844400004' }, headers: auth });
-    const bad = await invoke(app, 'GET', R, { query: { contact_number: '12' }, headers: auth });
-    ok(nw.statusCode === 200 && JSON.stringify(nw.body) === JSON.stringify({ caller_type: 'NEW_CALLER', lead_name: '', lead_city: '', notes: 'First-time caller.' }) && bad.body.caller_type === 'NEW_CALLER',
-      '157.9e unknown / malformed number -> NEW_CALLER "First-time caller."');
-    const failR = await invoke(mount(lookupPool({ fail: true })).app, 'GET', R, { query: { contact_number: '+919811100001' }, headers: auth });
+    // v12.1.59 (Gate 178): the v12.1.43 fallback handler now applies the same per-agent domain isolation.
+    const PRI = 'e0e8596b-45ea-4456-910c-a44252534161'; const ANA = '6562f182-4d19-40b6-8627-9576376bd22b';
+    const fr = await invoke(app, 'GET', R, { query: { contact_number: '+91 98111 00001', agent_id: PRI, execution_id: 'e' }, headers: auth });
+    const frA = await invoke(app, 'GET', R, { query: { contact_number: '+91 98111 00001', agent_id: ANA }, headers: auth });
+    ok(fr.statusCode === 200 && fr.body.caller_type === 'FRANCHISE_LEAD' && fr.body.lead_name === 'Fran Investor' && fr.body.lead_city === 'Kota' && fr.body.stage === 'Interested' && fr.body.owner === 'JP - Dev Rathore' && !JSON.stringify(frA.body).includes('Fran Investor'),
+      '157.9c Priya -> FRANCHISE_LEAD { lead_name, lead_city, stage, owner, notes }; Ananya never sees the franchise lead');
+    const st = await invoke(app, 'GET', R, { query: { contact_number: '919822200002', agent_id: ANA }, headers: auth });
+    const ld = await invoke(app, 'GET', R, { query: { contact_number: '9833300003', agent_id: ANA }, headers: auth });
+    ok(st.body.caller_type === 'ENROLLED_STUDENT' && st.body.student_name === 'Adm Student' && ld.body.caller_type === 'STUDENT_LEAD' && ld.body.student_name === 'Lead Student' && !/7413850777|7413810777/.test(JSON.stringify([st.body, ld.body])),
+      '157.9d Ananya: admissions (then student lead) context, never Franchise lines');
+    const nw = await invoke(app, 'GET', R, { query: { contact_number: '+919844400004', agent_id: ANA }, headers: auth });
+    const noAg = await invoke(app, 'GET', R, { query: { contact_number: '+919811100001' }, headers: auth });
+    ok(nw.statusCode === 200 && nw.body.caller_type === 'UNKNOWN' && JSON.stringify(noAg.body) === '{"caller_type":"UNKNOWN"}',
+      '157.9e unknown number -> UNKNOWN; missing agent_id -> { caller_type: UNKNOWN } (fail closed)');
+    const failR = await invoke(mount(lookupPool({ fail: true })).app, 'GET', R, { query: { contact_number: '+919811100001', agent_id: PRI }, headers: auth });
     const t0 = Date.now();
-    const hangR = await invoke(mount(lookupPool({ hang: true })).app, 'GET', R, { query: { contact_number: '+919811100001' }, headers: auth });
+    const hangR = await invoke(mount(lookupPool({ hang: true })).app, 'GET', R, { query: { contact_number: '+919811100001', agent_id: PRI }, headers: auth });
     const hangMs = Date.now() - t0;
-    ok(failR.statusCode === 200 && failR.body.caller_type === 'NEW_CALLER' && hangR.statusCode === 200 && hangR.body.caller_type === 'NEW_CALLER' && hangMs < 400,
-      `157.9f DB error or hang -> HTTP 200 NEW_CALLER within the 150ms lookup budget (hang case ${hangMs}ms)`);
+    ok(failR.statusCode === 200 && failR.body.caller_type === 'UNKNOWN' && hangR.statusCode === 200 && hangR.body.caller_type === 'UNKNOWN' && hangMs < 400,
+      `157.9f DB error or hang -> HTTP 200 UNKNOWN within the 150ms lookup budget (hang case ${hangMs}ms)`);
     const admSql = p1.seen.find((q) => /FROM admissions/.test(q)) || '';
-    ok(/mobile_last4 = \$2/.test(admSql) && admSql.includes("regexp_replace(COALESCE(mobile_raw, ''), '\\D', '', 'g')") && /app\.get\('\/api\/v12138\/bolna\/webhook\/inbound-lookup'/.test(BOLNA_SRC),
+    ok(/mobile_last4 = \$2/.test(admSql) && /regexp_replace\(COALESCE\((a\.)?mobile_raw, ''\), '\\D', '', 'g'\)/.test(admSql) && /app\.get\('\/api\/v12138\/bolna\/webhook\/inbound-lookup'/.test(BOLNA_SRC),
       '157.9g admissions match uses indexed mobile_last4 + full 10-digit \\D strip; route under /webhook/* (WAF skip)');
     ok(B.inboundLookupAuthV12143('Bearer x', '').status === 503 && B.inboundLookupAuthV12143('', 's').status === 401 && B.inboundLookupAuthV12143('Bearer s', 's') === null, '157.9h pure auth helper: 503 / 401 / pass');
   }

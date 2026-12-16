@@ -1040,9 +1040,13 @@ function mountSamyakV12138BolnaRoutes(app, deps = {}) {
     }
     const authErr = inboundLookupAuthV12143(req.headers && req.headers.authorization, secret);
     if (authErr) return res.status(authErr.status).json({ ok: false, error: authErr.error });
-    const mob = cleanStr(req.query && req.query.contact_number).replace(/\D/g, '').slice(-10);
-    const ctx = await withTimeoutV12143(lookupInboundCallerV12143(pool, mob), INBOUND_LOOKUP_BUDGET_MS_V12143, null);
-    return res.status(200).json(ctx || Object.assign({}, NEW_CALLER_CTX_V12143));
+    // v12.1.59 (Gate 178): fallback path keeps the same per-agent isolation as the v12.1.49 desk router.
+    const iso = require('./samyak_v12159_release_engine');
+    const { agentId, mobile } = iso.inboundParamsV12159(req);
+    const desk = iso.deskForAgentV12159(agentId, null);
+    if (!desk) return res.status(200).json(Object.assign({}, iso.UNKNOWN_CTX_V12159));
+    const ctx = await withTimeoutV12143(iso.lookupDeskIsolatedV12159(pool, desk, mobile, undefined), INBOUND_LOOKUP_BUDGET_MS_V12143, null);
+    return res.status(200).json(ctx || iso.shapeForDeskV12159(desk, iso.UNKNOWN_CTX_V12159));
   });
 
   // 6. v12.1.43 Background Bulk AI Calling (CMD / Admins / Dev / Komal) — responds immediately, queue runs async.

@@ -101,14 +101,14 @@ function makePool(st) {
   return {
     query(sql, p = []) {
       const s = String(sql);
-      if (st.hang && /q:v12149-in-/.test(s)) return new Promise(() => {});
+      if (st.hang && /q:v121(49|59)-in-/.test(s)) return new Promise(() => {});
       if (/q:v12149-desks\*/.test(s)) return st.desksMissing ? Promise.reject(new Error('relation "samyak_v12149_bolna_desks" does not exist')) : res(Object.values(st.desks).map((d) => Object.assign({}, d)));
       if (/q:v12149-hubs/.test(s)) return res(st.hubs);
       if (/q:v12149-partners/.test(s)) return res(st.partners);
-      if (/q:v12149-in-fran/.test(s)) return res(st.fran.filter((f) => f.mobile_10 === p[0]));
-      if (/q:v12149-in-adm/.test(s)) return res(st.admissions.filter((a) => a.mobile === p[0]));
-      if (/q:v12149-in-lead/.test(s)) return res(st.leads.filter((l) => l.mobile_10 === p[0]));
-      if (/q:v12149-in-tkt/.test(s)) return res(st.tickets.filter((t) => t.reporter_phone === p[0] && ['OPEN', 'IN_PROGRESS', 'REOPENED'].includes(t.status)));
+      if (/q:v121(49|59)-in-fran/.test(s)) return res(st.fran.filter((f) => f.mobile_10 === p[0]));
+      if (/q:v121(49|59)-in-adm/.test(s)) return res(st.admissions.filter((a) => a.mobile === p[0]));
+      if (/q:v121(49|59)-in-lead/.test(s)) return res(st.leads.filter((l) => l.mobile_10 === p[0]));
+      if (/q:v121(49|59)-in-tkt/.test(s)) return res(st.tickets.filter((t) => t.reporter_phone === p[0] && ['OPEN', 'IN_PROGRESS', 'REOPENED'].includes(t.status)));
       if (/q:v12149-call-upsert/.test(s)) { const prev = st.calls.get(p[0]) || { followup_ref: '' }; st.calls.set(p[0], Object.assign(prev, { call_id: p[0], mobile_10: p[1], status: p[4], desk: p[12], ai_tag: p[13], mood: p[14] })); return res([], 1); }
       if (/q:v12149-claim/.test(s)) { const c = st.calls.get(p[0]); if (c && c.followup_ref === '') { c.followup_ref = 'CLAIMED'; return res([{ call_id: p[0] }]); } return res([], 0); }
       if (/followup_ref = '' WHERE call_id = \$1 AND followup_ref = 'CLAIMED'/.test(s)) { const c = st.calls.get(p[0]); if (c) c.followup_ref = ''; return res([], 1); }
@@ -315,23 +315,27 @@ function makePool(st) {
     const no = await call('GET', '/api/v12138/bolna/webhook/inbound-lookup?contact_number=9876500011', null);
     const wrong = await call('GET', '/api/v12138/bolna/webhook/inbound-lookup?contact_number=9876500011', null, null, { Authorization: 'Bearer nope' });
     ok(no.status === 401 && wrong.status === 401, '167.6a inbound lookup fails closed without / with wrong BOLNA_WEBHOOK_SECRET (401)');
-    await call('GET', '/api/v12138/bolna/webhook/inbound-lookup?contact_number=9876500011', null, null, BEARER); // warm branch sets
-    const stu = await call('GET', '/api/v12138/bolna/webhook/inbound-lookup?contact_number=%2B91%2098765%2000011', null, null, BEARER);
-    const KEYS = ['student_name', 'enrolment_id', 'course_name', 'branch_name', 'city', 'course_interest', 'branch_category', 'fee_status', 'certificate_status', 'open_ticket_summary', 'franchise_lead_name', 'franchise_stage', 'franchise_owner', 'franchise_city'];
-    ok(stu.status === 200 && KEYS.every((k) => typeof stu.json[k] === 'string'), '167.6b 200 with all 14 flat string variables (+91 / spaces normalised to last 10 digits)');
-    ok(stu.json.student_name === 'Chetan BO' && stu.json.enrolment_id === 'SCC-BO-77' && stu.json.branch_category === 'BRAND_OWNED' && /4,500/.test(stu.json.fee_status) && stu.json.certificate_status === 'PRINTING' && /TKT-2026-2001/.test(stu.json.open_ticket_summary) && stu.json.city === 'Jaipur', '167.6c student context: name, enrolment, BRAND_OWNED, fee, certificate, open ticket, city');
+    // v12.1.59 (Gate 178): per-agent domain isolation supersedes the v12.1.49 shared 14-variable context.
+    const ANA = desksEng.DESKS_V12149.student_support.agentId; const PRI = desksEng.DESKS_V12149.franchise.agentId;
+    await call('GET', `/api/v12138/bolna/webhook/inbound-lookup?contact_number=9876500011&agent_id=${ANA}`, null, null, BEARER); // warm branch sets
+    const stu = await call('GET', `/api/v12138/bolna/webhook/inbound-lookup?contact_number=%2B91%2098765%2000011&agent_id=${ANA}`, null, null, BEARER);
+    const KEYS = ['caller_type', 'student_name', 'enrolment_id', 'course_name', 'branch_name', 'branch_category', 'fee_status', 'certificate_status', 'open_ticket_summary'];
+    ok(stu.status === 200 && KEYS.every((k) => typeof stu.json[k] === 'string') && Object.keys(stu.json).length === KEYS.length, '167.6b Ananya: 200 with exactly the 9 support string variables (+91 / spaces normalised)');
+    ok(stu.json.student_name === 'Chetan BO' && stu.json.enrolment_id === 'SCC-BO-77' && stu.json.branch_category === 'BRAND_OWNED' && /4,500/.test(stu.json.fee_status) && stu.json.certificate_status === 'PRINTING' && /TKT-2026-2001/.test(stu.json.open_ticket_summary), '167.6c student context: name, enrolment, BRAND_OWNED, fee, certificate, open ticket');
     ok(stu.ms < 150, `167.6d inbound lookup answered in ${stu.ms} ms (< 150 ms)`);
-    const part = await call('POST', '/api/v12138/bolna/webhook/inbound-lookup', null, { contact_number: '9876500012' }, BEARER);
-    const closed = await call('POST', '/api/v12138/bolna/webhook/inbound-lookup', null, { from_number: '+919876500013' }, BEARER);
+    const part = await call('POST', '/api/v12138/bolna/webhook/inbound-lookup', null, { contact_number: '9876500012', agent_id: ANA }, BEARER);
+    const closed = await call('POST', '/api/v12138/bolna/webhook/inbound-lookup', null, { from_number: '+919876500013', agent_id: ANA }, BEARER);
     ok(part.status === 200 && part.json.branch_category === 'PARTNER_BRANCH' && closed.json.branch_category === 'CLOSED_BRANCH', '167.6e POST variant + silent branch_category PARTNER_BRANCH / CLOSED_BRANCH');
-    const fr = await call('GET', '/api/v12138/bolna/webhook/inbound-lookup?contact_number=9876500021', null, null, BEARER);
-    ok(fr.json.franchise_lead_name === 'Farhan Investor' && fr.json.franchise_stage === 'Proposal Shared' && fr.json.franchise_owner === 'Dev Rathore' && fr.json.franchise_city === 'Kota' && fr.json.caller_type === 'FRANCHISE_LEAD', '167.6f franchise variables + legacy Priya caller_type kept');
-    const unk = await call('GET', '/api/v12138/bolna/webhook/inbound-lookup?contact_number=9000000000', null, null, BEARER);
-    ok(unk.json.branch_category === 'UNKNOWN' && unk.json.caller_type === 'NEW_CALLER', '167.6g unknown caller -> UNKNOWN / NEW_CALLER');
+    const fr = await call('GET', `/api/v12138/bolna/webhook/inbound-lookup?contact_number=9876500021&agent_id=${PRI}`, null, null, BEARER);
+    const frA = await call('GET', `/api/v12138/bolna/webhook/inbound-lookup?contact_number=9876500021&agent_id=${ANA}`, null, null, BEARER);
+    ok(fr.json.caller_type === 'FRANCHISE_LEAD' && fr.json.lead_name === 'Farhan Investor' && fr.json.stage === 'Proposal Shared' && fr.json.owner === 'Dev Rathore' && fr.json.lead_city === 'Kota' && !JSON.stringify(frA.json).includes('Farhan'), '167.6f Priya gets the franchise lead; Ananya never sees it');
+    const unk = await call('GET', `/api/v12138/bolna/webhook/inbound-lookup?contact_number=9000000000&agent_id=${ANA}`, null, null, BEARER);
+    const noAgent = await call('GET', '/api/v12138/bolna/webhook/inbound-lookup?contact_number=9876500021', null, null, BEARER);
+    ok(unk.json.branch_category === 'UNKNOWN' && unk.json.caller_type === 'UNKNOWN' && JSON.stringify(noAgent.json) === '{"caller_type":"UNKNOWN"}', '167.6g unknown caller -> UNKNOWN; missing agent_id -> { caller_type: UNKNOWN }');
     st.hang = true;
-    const hung = await call('GET', '/api/v12138/bolna/webhook/inbound-lookup?contact_number=9876500011', null, null, BEARER);
+    const hung = await call('GET', `/api/v12138/bolna/webhook/inbound-lookup?contact_number=9876500011&agent_id=${ANA}`, null, null, BEARER);
     st.hang = false;
-    ok(hung.status === 200 && hung.json.caller_type === 'NEW_CALLER' && hung.ms < 250, `167.6h DB hang -> 200 NEW_CALLER within budget (${hung.ms} ms)`);
+    ok(hung.status === 200 && hung.json.caller_type === 'UNKNOWN' && hung.ms < 250, `167.6h DB hang -> 200 UNKNOWN within budget (${hung.ms} ms)`);
   }
 
   // =====================================================================

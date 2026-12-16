@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Legacy Student Search · Samyak One Portal</title>
+<link rel="icon" href="/favicon.svg">
+<style>
+  body{margin:0;font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;color:#0f172a;background:#f8fafc}
+  header{position:sticky;top:0;background:#fff;border-bottom:1px solid #e2e8f0;padding:10px 18px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+  header h1{font-size:16px;margin:0;font-weight:900}
+  .ro{font-size:11px;font-weight:800;background:#fef3c7;color:#92400e;border-radius:999px;padding:1px 8px}
+  input{flex:1 1 320px;max-width:520px;padding:8px 11px;border:1px solid #cbd5e1;border-radius:10px;font-size:13.5px}
+  main{max-width:1180px;margin:0 auto;padding:16px 18px 40px}
+  table{width:100%;border-collapse:collapse;background:#fff;border:1px solid #e2e8f0;border-radius:12px;font-size:13px}
+  th,td{padding:7px 9px;border-bottom:1px solid #f1f5f9;text-align:left;vertical-align:top}
+  tr.r{cursor:pointer}tr.r:hover{background:#f1f5f9}
+  .lv{display:grid;grid-template-columns:150px 1fr;gap:4px 10px;padding:8px;background:#f8fafc;border-radius:10px}
+  .lv b{color:#64748b}
+  .muted{color:#64748b}.err{color:#b91c1c;font-weight:700}
+</style>
+</head>
+<body>
+<header><h1>🗄 Legacy Student Search</h1><span class="ro">READ-ONLY</span>
+  <input id="q" type="search" placeholder="10-digit mobile, enrolment ID or name (3+ letters)" autocomplete="off">
+  <a href="/" style="font-weight:800;font-size:13px;">← Back to portal</a></header>
+<main id="out"><p class="muted">Historical students from the Dashboard Sheet. Kept apart from live students, revenue, dues, attendance and reports. Limited to CMD, Meghna and Monika.</p></main>
+<script>
+(function () {
+  'use strict';
+  var out = document.getElementById('out'); var q = document.getElementById('q'); var t = null; var seq = 0;
+  function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
+  function rs(n) { return n == null ? '—' : '₹' + Number(n).toLocaleString('en-IN'); }
+  function ok(s) { var d = s.replace(/\D/g, ''); return d.length >= 10 || (/\d/.test(s) && d.length >= 3 && s.length >= 4) || s.replace(/[^A-Za-z]/g, '').length >= 3; }
+  q.addEventListener('input', function () {
+    clearTimeout(t);
+    t = setTimeout(function () {
+      var s = q.value.trim(); if (!ok(s)) return;
+      var my = ++seq; out.innerHTML = '<p class="muted">⏳ Searching…</p>';
+      fetch('/api/v12159/legacy-students/search?limit=50&q=' + encodeURIComponent(s), { credentials: 'include', cache: 'no-store' }).then(function (r) { return r.json().then(function (j) { j.httpStatus = r.status; return j; }); }).then(function (d) {
+        if (my !== seq) return;
+        if (d.httpStatus === 401) { out.innerHTML = '<p>Please <a href="/">sign in</a> first.</p>'; return; }
+        if (!d.ok) { out.innerHTML = '<p class="err">✕ ' + esc(d.error || 'Not allowed') + '</p>'; return; }
+        var it = d.items || [];
+        if (!it.length) { out.innerHTML = '<p class="muted">No legacy record (' + esc(d.queryMs) + ' ms).</p>'; return; }
+        out.innerHTML = '<p class="muted">' + it.length + ' record(s) · ' + esc(d.queryMs) + ' ms</p><table><thead><tr><th>Student</th><th>Enrolment</th><th>Mobile</th><th>Branch</th><th>Course</th><th>Admission</th><th>Balance</th></tr></thead><tbody>' +
+          it.map(function (x, i) { return '<tr class="r" data-i="' + i + '"><td><b>' + esc(x.studentName) + '</b></td><td>' + esc(x.enrolmentId) + '</td><td>' + esc(x.mobile10) + '</td><td>' + esc(x.branch) + '</td><td>' + esc(x.courseName) + '</td><td>' + esc(x.admissionDate) + '</td><td>' + rs(x.balance) + '</td></tr>'; }).join('') + '</tbody></table>';
+        out.querySelectorAll('tr.r').forEach(function (tr) {
+          tr.addEventListener('click', function () {
+            var nx = tr.nextElementSibling; if (nx && nx.className === 'x') { nx.remove(); return; }
+            var x = it[Number(tr.getAttribute('data-i'))];
+            tr.insertAdjacentHTML('afterend', '<tr class="x"><td colspan="7"><div class="lv"><b>Fee / Paid / Balance</b><span>' + rs(x.totalFee) + ' / ' + rs(x.feePaid) + ' / ' + rs(x.balance) + '</span><b>Status</b><span>' + esc(x.status || '—') + '</span><b>Source</b><span>Dashboard Sheet · ' + esc(x.sourceTab) + ' row ' + esc(x.sourceRow) + '</span></div></td></tr>');
+          });
+        });
+      }).catch(function () { out.innerHTML = '<p class="err">✕ Network error</p>'; });
+    }, 220);
+  });
+  q.focus();
+})();
+</script>
+</body>
+</html>

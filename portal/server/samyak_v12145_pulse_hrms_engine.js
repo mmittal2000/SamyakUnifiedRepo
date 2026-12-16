@@ -1343,6 +1343,8 @@ function mountV12145PulseRoutes(app, deps = {}) {
     const b = req.body || {};
     const code = cleanStr(b.employeeCode).toUpperCase(); const sid = cleanStr(b.shiftId).toUpperCase(); const from = cleanStr(b.effectiveFrom);
     if (!isYmd(from)) return res.status(400).json({ ok: false, error: 'Effective-from date (YYYY-MM-DD) is required.' });
+    // v12.1.59 (Gate 178): bad input is a 400 with a reason, never a 500 (16-Dec 12:45 IST shift-assignment 500).
+    if (!code || !sid) return res.status(400).json({ ok: false, error: 'Employee code and shift are required.' });
     if (await isMonthLocked(pool, from)) return res.status(423).json({ ok: false, code: 'MONTH_LOCKED', error: 'Effective date falls in a locked month.' });
     const client = typeof pool.connect === 'function' ? await pool.connect() : null;
     const db = client || pool;
@@ -1354,7 +1356,11 @@ function mountV12145PulseRoutes(app, deps = {}) {
       await db.query('/*q:assign_insert*/ INSERT INTO pulse_shift_assignments (employee_code, shift_id, effective_from, created_by) VALUES ($1,$2,$3::date,$4)', [code, sid, from, viewer.email]);
       if (from <= istParts(Date.now()).ymd) await db.query('/*q:emp_shift_set*/ UPDATE pulse_employees SET shift_id = $2, updated_at = NOW() WHERE employee_code = $1', [code, sid]);
       await db.query('COMMIT');
-    } catch (e) { try { await db.query('ROLLBACK'); } catch (_e) {} throw e; } finally { if (client && client.release) client.release(); }
+    } catch (e) {
+      try { await db.query('ROLLBACK'); } catch (_e) {}
+      if (e && ['23503', '23514', '22P02', '22007', '22008', '23505'].includes(e.code)) return res.status(400).json({ ok: false, code: 'SHIFT_ASSIGN_INVALID_V12159', error: e.code === '23505' ? 'This employee already has an assignment on that date.' : 'Unknown employee code or shift, or an invalid date — please check and retry.' });
+      throw e;
+    } finally { if (client && client.release) client.release(); }
     return res.status(201).json({ ok: true });
   }, 'edit'));
 

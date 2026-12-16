@@ -441,6 +441,11 @@ async function buildScopeV12146(kindKey, req, deps, pool) {
   return { viewer, identity, K, conds, params, add, pAl, acl, scope, qRaw, qDig, mobileOverride };
 }
 
+/** v12.1.59: ?stages=New,Interested → ['New','Interested'] (max 20, 48 chars each). */
+function parseStagesV12159(raw) {
+  const list = Array.isArray(raw) ? raw : cleanStr(raw).split(',');
+  return Array.from(new Set(list.map((x) => cleanStr(x).slice(0, 48)).filter((x) => x.length > 0))).slice(0, 20);
+}
 function notProvisioned(e) { return e && ['42703', '42P01', '42883'].includes(e.code); }
 function wrap(fn) {
   return async (req, res) => {
@@ -472,6 +477,11 @@ async function listLeadsV12146(pool, kindKey, S, opts) {
   const view = (S.mobileOverride || (kindKey === 'franchise' && S.qRaw)) ? 'ALL' : opts.view;
   conds.push(viewSqlV12146(K, view, tier));
   if (opts.sourceBucket) conds.push(`${sourceBucketSqlV12146(K)} = ${add(opts.sourceBucket)}`);
+  // v12.1.59 (Gate 178, Franchise R93): multi-stage filter — 2+ stages at once, same RBAC scope and full-DB search.
+  if (kindKey === 'franchise' && Array.isArray(opts.stages) && opts.stages.length) conds.push(`COALESCE(stage,'') = ANY(${add(opts.stages)}::text[])`);
+  // v12.1.59 (Franchise R90): registration-date range (IST calendar days, inclusive) on the lead's own created_at.
+  if (kindKey === 'franchise' && opts.createdFrom) conds.push(`(created_at AT TIME ZONE 'Asia/Kolkata')::date >= ${add(opts.createdFrom)}::date`);
+  if (kindKey === 'franchise' && opts.createdTo) conds.push(`(created_at AT TIME ZONE 'Asia/Kolkata')::date <= ${add(opts.createdTo)}::date`);
   if (S.qRaw) {
     const pDig = add(`%${S.qDig.length >= 4 ? S.qDig : '\u0000'}%`);
     const pTxt = add(`%${S.qRaw}%`);
@@ -795,17 +805,43 @@ function mountV12146SalesCockpitRoutes(app, deps = {}) {
     const kindKey = cleanLow(req.params.kind);
     const sbq = cleanStr(req.query.sourceBucket).toUpperCase();
     const sourceBucket = SOURCE_BUCKETS_V12146.concat([OTHER_BUCKET_V12146]).some((b) => b.id === sbq) ? sbq : '';
+    const stages = parseStagesV12159(req.query.stages);
+    const ymdOk = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(cleanStr(v)) ? cleanStr(v) : '');
+    const createdFrom = ymdOk(req.query.createdFrom); const createdTo = ymdOk(req.query.createdTo);
     const [list, counts] = await Promise.all([
-      listLeadsV12146(p, kindKey, S, { view, sort, onlyMe, pageSize, page, sourceBucket, nowMs: nowMs(), revealMobile: kindKey === 'retail' && S.scope && S.scope.isCmd }),
+      listLeadsV12146(p, kindKey, S, { view, sort, onlyMe, pageSize, page, sourceBucket, stages, createdFrom, createdTo, nowMs: nowMs(), revealMobile: kindKey === 'retail' && S.scope && S.scope.isCmd }),
       String(req.query.counts || '1') === '0' ? Promise.resolve(null) : viewCountsV12146(p, S, { onlyMe, nowMs: nowMs() })
     ]);
     return res.json({
-      ok: true, version: VER_V12146, kind: kindKey, view: list.view, requestedView: view, sort, onlyMe, sourceBucket,
+      ok: true, version: VER_V12146, kind: kindKey, view: list.view, requestedView: view, sort, onlyMe, sourceBucket, stages: kindKey === 'franchise' ? stages : [], createdFrom, createdTo,
       mobileOverride: S.mobileOverride, identity: { displayName: S.identity.displayName, aliasCount: S.identity.aliases.length },
       rbac: kindKey === 'franchise' ? { mode: S.acl.mode, canViewAllOwners: Boolean(S.acl.canViewAllOwners), canBulkManage: Boolean(S.acl.canBulkManage) } : { canSeeAll: S.scope.canSeeAll, isPartner: S.scope.isPartner },
       ...list.pagination, items: list.items, views: counts ? counts.views : null, mineCount: counts ? counts.mineCount : null,
       queryMs: Date.now() - t0
     });
+  }));
+
+  // v12.1.59 (TKT-2026-1080): branch picker for Students → Directory — only branches this viewer may already see.
+  app.get('/api/v12159/students/branches', wrap(async (req, res) => {
+    const viewer = classifyViewerV12146(req, deps);
+    if (!viewer) return deny(res, { status: 401, code: 'AUTH_REQUIRED_V12146', error: 'Sign in required.' });
+    const scope = retailScopeV12146(viewer);
+    if (!scope.ok) return deny(res, { status: 403, code: scope.code || 'STUDENTS_SCOPE_DENIED_V12146', error: 'Students are limited to your own branch scope.' });
+    const r = await pool().query(`/*q:v12159-branches*/ SELECT DISTINCT TRIM(branch_name) AS b FROM branches WHERE COALESCE(TRIM(branch_name),'') <> '' ORDER BY 1`);
+    let list = (r.rows || []).map((x) => x.b);
+    if (!scope.canSeeAll) { const allow = new Set((scope.allowed || []).map(cleanLow)); list = list.filter((b) => allow.has(cleanLow(b))); }
+    return res.json({ ok: true, branches: list.slice(0, 400) });
+  }));
+
+  // v12.1.59 (Gate 178): live per-stage counts for the Franchise multi-stage pills (same RBAC scope as the list).
+  app.get('/api/v12159/franchise/stage-facets', wrap(async (req, res) => {
+    const p = pool();
+    const S = await buildScopeV12146('franchise', req, deps, p);
+    if (S.deny) return deny(res, S.deny);
+    const conds = S.conds.slice(); const params = S.params.slice();
+    if (['1', 'true', 'yes'].includes(cleanLow(req.query.onlyMe))) conds.push(mineSqlV12146(S.K, S.pAl));
+    const r = await p.query(`/*q:v12159-stage-facets*/ SELECT COALESCE(NULLIF(TRIM(stage),''),'(blank)') AS stage, COUNT(*)::int AS n FROM ${S.K.table} WHERE ${conds.join(' AND ')} GROUP BY 1 ORDER BY 2 DESC LIMIT 60`, params);
+    return res.json({ ok: true, version: 'v12.1.59', facets: (r.rows || []).map((x) => ({ stage: x.stage === '(blank)' ? '' : x.stage, label: x.stage, count: num(x.n) })) });
   }));
 
   app.get('/api/v12146/leads/:kind/views', wrap(async (req, res) => {
@@ -1167,6 +1203,8 @@ module.exports = {
   viewSqlV12146,
   orderSqlV12146,
   sourceBucketSqlV12146,
+  parseStagesV12159,
+  listLeadsV12146,
   classifySourceV12146,
   diagnoseSourceV12146,
   lastTalkedBadgeV12146,

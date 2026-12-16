@@ -328,6 +328,11 @@ const samyakV12158 = require('./samyak_v12158_franchise_standalone_engine');
 const v12158Deps = { getPool: () => pool, samyakV700, v854: samyakV854, v12146: samyakV12146Sales, v44: samyakV12144Mega, v12157: samyakV12157Approvals };
 samyakV12158.mountV12158PreRoutes(app, v12158Deps);
 samyakV12158.mountV12158Routes(app, v12158Deps);
+// v12.1.59 (Gate 178): legacy student archive (CMD / Meghna / Monika only), Bolna isolation helpers, release status.
+const samyakV12159 = require('./samyak_v12159_release_engine');
+samyakV12159.mountV12159Routes(app, { getPool: () => pool });
+samyakV12159.startV12159BootJobs({ getPool: () => pool });
+app.get('/legacy-students', (_req, res) => { res.setHeader('Cache-Control', 'private, no-store'); res.sendFile(path.join(__dirname, '..', 'public', 'legacy-students.html')); });
 app.get('/franchise-workspace', (_req, res) => { res.setHeader('Cache-Control', 'private, no-store'); res.sendFile(path.join(__dirname, '..', 'public', 'franchise-workspace.html')); });
 samyakV12158.startV12158BackgroundWorkers(Object.assign({}, v12158Deps, {
   isLeader: async () => {

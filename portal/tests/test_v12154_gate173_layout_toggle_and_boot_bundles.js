@@ -1,7 +1,7 @@
 'use strict';
 /* Gate 173 (v12.1.54) — 1-click Pro Sidebar ↔ Classic Top-Bar toggle + first-load bundles, proven in headless Chrome
  * at 1440×900 and 1280×720 for CMD, Counselor and Franchise (local UI harness: no PG, no network, no secrets).
- *  A. Bundles: the SSR serves 1 CSS + 1 boot JS (+ 1 preloaded core JS) in place of 20 stylesheets + 31 scripts (v12.1.56 adds the inline-rows pair; v12.1.57 the approvals module; v12.1.58 the UX helper);
+ *  A. Bundles: the SSR serves 1 CSS + 1 boot JS (+ 1 preloaded core JS) in place of 20 stylesheets + 32 scripts (v12.1.56 adds the inline-rows pair; v12.1.57 the approvals module; v12.1.58 the UX helper; v12.1.59 the inline-edit / legacy module);
  *     committed bundles are fresh; every classic tag is accounted for; template drift falls back to classic tags;
  *     ?assets=classic still boots cleanly; bundles are served immutable + Brotli.
  *  B. Lazy: Pulse cockpit and Help-desk tickets are NOT fetched at boot, and load + open cleanly on first use;
@@ -296,7 +296,7 @@ async function classicFallback(base) {
   await fetch(base + '/__harness/identity', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: IDENTITIES.CMD, displayName: 'CMD' }) });
   const res = await fetch(`${base}/?assets=classic`);
   const html = await res.text();
-  check('?assets=classic serves the classic tags untouched (31 scripts, 20 stylesheets)', res.headers.get('x-samyak-assets') === 'classic' && count(html, /<script[^>]* src=/g) === 31 && count(html, /rel="stylesheet"/g) === 20, `${res.headers.get('x-samyak-assets')} ${count(html, /<script[^>]* src=/g)} ${count(html, /rel="stylesheet"/g)}`);
+  check('?assets=classic serves the classic tags untouched (32 scripts, 20 stylesheets)', res.headers.get('x-samyak-assets') === 'classic' && count(html, /<script[^>]* src=/g) === 32 && count(html, /rel="stylesheet"/g) === 20, `${res.headers.get('x-samyak-assets')} ${count(html, /<script[^>]* src=/g)} ${count(html, /rel="stylesheet"/g)}`);
   const drifted = html.replace(/<script defer src="\/portal-cdn\/v260\/samyak-v12148-desk-intel\.js[^"]*"><\/script>\n?/, '');
   const r = A.renderAssetsV12154(drifted, { query: {} });
   check('Template drift (a tag missing) → classic tags served untouched, never a lost script', r.mode === 'classic-drift' && r.html === drifted && /v12148/.test(r.drift.join(',')), JSON.stringify({ mode: r.mode, drift: r.drift }));

@@ -68,6 +68,7 @@ const DEFER = [
   '/portal-cdn/v260/samyak-v12156-inline-rows.js',
   '/portal-cdn/v260/samyak-v12157-approvals.js',
   '/portal-cdn/v260/samyak-v12158-ux.js',
+  '/portal-cdn/v260/samyak-v12159-ux.js',
   '/portal-cdn/v260/samyak-v1214-mobile-app-camera-attendance.min.js',
   '/portal-cdn/v260/samyak-v1215-cert-forms-settlement-hisab.min.js'
 ];

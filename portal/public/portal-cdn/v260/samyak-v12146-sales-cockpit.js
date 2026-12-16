@@ -192,7 +192,7 @@
     m.anchor.parentElement.insertBefore(host, m.anchor);
     if (S.kind !== m.kind) {
       S.kind = m.kind; S.page = 1; S.expanded = ''; S.data = null; S.view = 'MY_FOCUS'; S.sourceBucket = ''; S.q = ''; S.funnel = null; S.momentum = null;
-      S.pendingPanel = ''; S.precall = {}; // v12.1.58: never carry a selected lead / panel across lists
+      S.pendingPanel = ''; S.precall = {}; S.stageFacets = null; S.regQuick = ''; S.regFrom = ''; S.regTo = ''; // v12.1.58: never carry a selected lead / panel across lists
       // v12.1.58 (Gate 177): Franchise opens newest-first (created_at DESC) unless this user picked another sort.
       S.sort = m.kind === 'franchise' ? (frPrefs().sort || 'NEWEST') : 'SMART';
       // Same default as the classic queue: HO starts on Brand-Owned for Student Leads; everyone else on their own scope.
@@ -220,6 +220,9 @@
     if (S.q) p.set('q', S.q);
     if (S.kind === 'retail' && S.branch !== 'ALL') p.set('branch', S.branch);
     if (S.sourceBucket) p.set('sourceBucket', S.sourceBucket);
+    if (S.kind === 'franchise' && frStages().length) p.set('stages', frStages().join(','));
+    if (S.kind === 'franchise' && S.regFrom) p.set('createdFrom', S.regFrom);
+    if (S.kind === 'franchise' && S.regTo) p.set('createdTo', S.regTo);
     return `/api/v12146/leads/${S.kind}/page?${p}`;
   }
   let loadSeq = 0;
@@ -241,8 +244,11 @@
     }
     if (!r.ok) { S.data = { error: r.error || `HTTP ${r.httpStatus}` }; render(); return; }
     S.data = r;
+    publishNavV12159();
     render();
     if (keepScroll != null) window.scrollTo(0, keepScroll);
+    if (opts && opts.expandAt) { const it = (S.data.items || [])[opts.expandAt === 'last' ? (S.data.items.length - 1) : 0]; if (it) { S.expanded = it.leadId; render(); scrollToLead(it.leadId); } }
+    if (S.kind === 'franchise' && !S.stageFacets) loadStageFacets();
     if (S.kind !== 'students') loadMomentum();
   }
   async function loadMomentum() {
@@ -296,7 +302,10 @@
     const sizes = [50, 100, 200].map((n) => `<option value="${n}" ${S.pageSize === n ? 'selected' : ''}>${n} / page</option>`).join('');
     const sortSel = S.kind === 'students' ? '' : `<select class="s46-sel" data-sort="1" title="Secondary sort (default 🎯 Smart)">${(S.kind === 'franchise' ? [['NEWEST', '🆕 Newest first'], ['SMART', '🎯 Smart — My Leads First'], ['OLDEST', 'Oldest first'], ['NAME_AZ', 'Name A–Z'], ['NAME_ZA', 'Name Z–A'], ['CITY', 'City'], ['STAGE', 'Stage'], ['OWNER', 'Owner'], ['FOLLOWUP_DUE', 'Follow-up due'], ['LATEST_TALKED', 'Recently talked'], ['AI_SCORE', 'AI score']] : [['SMART', '🎯 Smart — My Leads First'], ['NEWEST', 'Newest'], ['FOLLOWUP_DUE', 'Follow-up due'], ['LATEST_TALKED', 'Recently talked'], ['AI_SCORE', 'AI score']]).map(([k, l]) => `<option value="${k}" ${S.sort === k ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
     const canBrand = (S.kind === 'retail' && S.meta && S.meta.retail && S.meta.retail.canPickBrandScope) || (S.kind === 'students' && d.ok && S.meta && S.meta.retail && S.meta.retail.canPickBrandScope);
-    const brandSel = canBrand ? `<select class="s46-sel" data-branch="1" title="Brand-Owned vs All Branches">${[['ALL', '🌐 All Branches'], ['BRAND_OWNED_27', '🏛 Brand-Owned'], ['PARTNER_148', '🤝 Partner Branches']].map(([k, l]) => `<option value="${k}" ${S.branch === k ? 'selected' : ''}>${l}</option>`).join('')}</select>` : '';
+    // v12.1.59 (TKT-2026-1080): Students → Directory also offers a single-branch filter (scoped server-side).
+    const oneBranch = S.kind === 'students' && Array.isArray(S.branchList) && S.branchList.length ? `<optgroup label="Single branch">${S.branchList.map((b) => `<option value="${esc(b)}" ${S.branch === b ? 'selected' : ''}>${esc(b)}</option>`).join('')}</optgroup>` : '';
+    if (S.kind === 'students' && !S.branchList && !S.branchListLoading) loadBranchList();
+    const brandSel = (canBrand || (S.kind === 'students' && oneBranch)) ? `<select class="s46-sel" data-branch="1" title="Filter by branch">${(canBrand ? [['ALL', '🌐 All Branches'], ['BRAND_OWNED_27', '🏛 Brand-Owned'], ['PARTNER_148', '🤝 Partner Branches']] : [['ALL', '🌐 All my branches']]).map(([k, l]) => `<option value="${k}" ${S.branch === k ? 'selected' : ''}>${l}</option>`).join('')}${oneBranch}</select>` : '';
     const showing = d.showingLabel ? `<span style="font-size:12px;font-weight:800;color:#334155;">${esc(d.showingLabel)}</span>` : '';
     // v12.1.53 (TKT-2026-1023): every ACTIVE record is accounted for — students + older certificate records = total.
     const bk = (S.kind === 'students' && d.buckets && Number(d.buckets.olderCertificateRecords) > 0) ? d.buckets : null;
@@ -317,8 +326,9 @@
         ${S.kind === 'students' ? `<button type="button" class="s46-btn" data-legacyimports="1" title="Older certificate records imported from PDFs are listed separately">${S.legacyImports ? '✕ Back to Students' : `🗄 Older certificate records${bk ? ' (' + nfmt(bk.olderCertificateRecords) + ')' : ''}`}</button>` : ''}
         ${S.kind !== 'students' ? `<button type="button" class="s46-btn s46-hideinfocus" data-analytics="1">${S.analyticsOpen ? '📊 Hide Analytics' : '📊 Source-to-Revenue'}</button>` : ''}
         ${d.mobileOverride ? '<span class="s46-tag" style="background:#fef3c7">📱 Mobile search: full vault</span>' : ''}
+        ${S.kind === 'franchise' ? `<button type="button" class="s46-btn" data-s59-classic="1" aria-pressed="${frPrefs().classic ? 'true' : 'false'}" title="Spacious multi-column classic table (saved for you)" style="${frPrefs().classic ? 'background:#0f172a;color:#fff;border-color:#0f172a;' : ''}">🗂 Classic View${frPrefs().classic ? ' ✓' : ''}</button>` : ''}
       </div>` : '';
-    return `<div class="s46-bar">${line1}${line2}</div>`;
+    return `<div class="s46-bar">${line1}${line2}${open ? stagePillsHtml() : ''}</div>`;
   }
   // --------------------------------------------------------------------------------------------------------
   // v12.1.58 (Gate 177): Franchise table controls — header-click sort, ⚙ Columns, drag-resize, density.
@@ -329,6 +339,7 @@
     { k: 'temp', label: 'Temp', w: 64 },
     { k: 'name', label: 'Name', w: 150, sort: ['NAME_AZ', 'NAME_ZA'] },
     { k: 'code', label: 'Lead ID', w: 104, hidden: true },
+    { k: 'mobile', label: 'Mobile', w: 104 },
     { k: 'city', label: 'City', w: 110, sort: ['CITY'] },
     { k: 'stage', label: 'Stage', w: 120, sort: ['STAGE'] },
     { k: 'owner', label: 'Owner', w: 96, sort: ['OWNER'] },
@@ -343,13 +354,14 @@
   function frSave(patch) { lsSet(frKey(), JSON.stringify(Object.assign(frPrefs(), patch))); }
   function frVisible() {
     const p = frPrefs(); const hid = Array.isArray(p.hidden) ? p.hidden : null; const shown = Array.isArray(p.shown) ? p.shown : [];
+    if (p.classic) return FR_COLS.slice(); // v12.1.59: Classic View = every column, spacious rows
     return FR_COLS.filter((c) => c.fixed || (hid ? !hid.includes(c.k) : !c.hidden) || shown.includes(c.k));
   }
   function frStyle() {
     const p = frPrefs(); const w = p.widths || {};
     // min = saved / default width, then a share of the spare space so the Actions column always ends flush right.
     const tpl = frVisible().map((c) => c.k === 'actions' ? `${c.w}px` : `minmax(${Math.max(56, Number(w[c.k]) || c.w)}px, ${c.k === 'name' ? 1.6 : 1}fr)`).join(' ');
-    const dens = p.density === 'compact' ? 'padding:3px 8px;font-size:12px;' : p.density === 'classic' ? 'padding:8px 10px;font-size:13px;white-space:normal;' : '';
+    const dens = (p.classic || p.density === 'classic') ? 'padding:9px 10px;font-size:13px;white-space:normal;line-height:1.45;' : p.density === 'compact' ? 'padding:3px 8px;font-size:12px;' : '';
     let el = document.getElementById('smyk12158FrStyle');
     if (!el) { el = document.createElement('style'); el.id = 'smyk12158FrStyle'; document.head.appendChild(el); }
     el.textContent = `#smyk12146Cockpit[data-kind="franchise"] .s46-r{grid-template-columns:${tpl};${dens}width:max-content;min-width:100%}
@@ -375,13 +387,14 @@
   function frRowHtml(x, who, where, open) {
     const cell = {
       temp: `<span class="s46-tag">${esc(x.temperature && x.temperature.pill)}</span>`,
-      name: `<span><strong>${esc(x.name)}</strong></span>`,
+      name: `<span data-ie="name" title="Click to edit"><strong>${esc(x.name)}</strong></span>`,
+      mobile: `<span>${x.mobile10 ? `<a href="tel:${esc(x.mobile10)}" data-qa-tel="1" style="color:inherit;text-decoration:none;">${esc(x.mobile10)}</a>` : ''}</span>`,
       code: `<span><code style="font-size:11px">${esc(x.leadId)}</code></span>`,
-      city: `<span>${esc(where)}</span>`,
-      stage: `<span>${esc(x.stage)}${x.subStage ? ` · ${esc(x.subStage)}` : ''}</span>`,
+      city: `<span data-ie="city" title="Click to edit">${esc(where)}</span>`,
+      stage: `<span data-ie="stage" title="Click to edit">${esc(x.stage)}${x.subStage ? ` · ${esc(x.subStage)}` : ''}</span>`,
       owner: `<span>${x.isMine ? '⭐ ' : ''}${esc(who)}</span>`,
       talked: `<span>${esc(x.lastTalkedBadge)}</span>`,
-      next: `<span>${x.nextFollowUp ? `📅 ${esc(x.nextFollowUp)}` : ''}</span>`,
+      next: `<span data-ie="next" title="Click to edit">${x.nextFollowUp ? `📅 ${esc(x.nextFollowUp)}` : '<span style="color:#94a3b8">＋</span>'}</span>`,
       added: `<span title="${esc(x.createdAt || '')}">${esc(frDate(x.createdAt))}</span>`,
       source: `<span>${esc(x.source || '')}</span>`,
       actions: `<span class="s46-qa"><button type="button" data-qa-call="${esc(x.leadId)}" title="Call / AI (logged)" aria-label="Call / AI">📞</button><button type="button" data-qa-wa="${esc(x.leadId)}" title="WhatsApp template" aria-label="WhatsApp">💬</button><button type="button" data-qa-outcome="${esc(x.leadId)}" title="Quick outcome + next follow-up" aria-label="Outcome">📅</button><a href="/franchise-workspace?lead=${encodeURIComponent(x.leadId)}" target="_blank" rel="noopener" data-qa-newtab="1" title="Open full workspace in a new tab" aria-label="Open in new tab" style="text-decoration:none;display:inline-flex;align-items:center;justify-content:center;">↗</a><button type="button" data-qa-open="${esc(x.leadId)}" class="smyk156-chev" aria-expanded="${open ? 'true' : 'false'}" title="${open ? 'Collapse' : 'Expand 360°'}">${open ? '▴' : '▾'}</button></span>`
@@ -427,7 +440,156 @@
       const up = () => { document.removeEventListener('mousemove', move); document.removeEventListener('mouseup', up); };
       document.addEventListener('mousemove', move); document.addEventListener('mouseup', up);
     }));
-    host.querySelectorAll('[data-qa-newtab]').forEach((a) => a.addEventListener('click', (ev) => ev.stopPropagation()));
+    host.querySelectorAll('[data-qa-newtab]').forEach((a) => a.addEventListener('click', (ev) => { ev.stopPropagation(); publishNavV12159(); }));
+    host.querySelectorAll('[data-qa-tel]').forEach((a) => a.addEventListener('click', (ev) => ev.stopPropagation()));
+    host.querySelectorAll('[data-s59-classic]').forEach((b) => b.addEventListener('click', () => { const on = !frPrefs().classic; frSave({ classic: on }); render(); toast(on ? '🗂 Classic View on (saved)' : 'Classic View off', 'success'); }));
+    bindStagePills(host);
+    bindRegDate(host);
+    host.querySelectorAll('[data-ie]').forEach((c) => c.addEventListener('click', (ev) => {
+      const row = c.closest('[data-lead]'); if (!row) return;
+      ev.stopPropagation();
+      const x = ((S.data && S.data.items) || []).find((i) => i.leadId === row.getAttribute('data-lead'));
+      if (x) inlineEditCellV12159(c, x);
+    }));
+  }
+
+  // ------------------------------------------------------------------------------------------------------
+  // v12.1.59 (Gate 178): multi-stage filter (R93), Prev/Next (R94), click-to-edit with zero order jump.
+  // ------------------------------------------------------------------------------------------------------
+  function bindStagePills(root) {
+    const box = root.querySelector('[data-s59-stages]');
+    if (!box) return;
+    box.querySelectorAll('[data-stagepill]').forEach((b) => b.addEventListener('click', () => {
+      const st = b.getAttribute('data-stagepill'); const cur = frStages();
+      frSave({ stages: cur.includes(st) ? cur.filter((z) => z !== st) : cur.concat([st]) });
+      S.page = 1; S.expanded = ''; load();
+    }));
+    box.querySelectorAll('[data-stageclear]').forEach((b) => b.addEventListener('click', () => { frSave({ stages: [] }); S.page = 1; S.expanded = ''; load(); }));
+  }
+  async function loadBranchList() {
+    S.branchListLoading = true;
+    const r = await api('GET', '/api/v12159/students/branches');
+    S.branchListLoading = false;
+    S.branchList = r.ok ? (r.branches || []) : [];
+    if (S.kind === 'students' && S.branchList.length) { const y = window.scrollY; render(); window.scrollTo(0, y); }
+  }
+  function frStages() { const v = frPrefs().stages; return Array.isArray(v) ? v.filter((z) => typeof z === 'string' && z) : []; }
+  async function loadStageFacets() {
+    S.stageFacets = { loading: true, facets: [] };
+    const r = await api('GET', `/api/v12159/franchise/stage-facets?onlyMe=${S.onlyMe ? '1' : '0'}`);
+    S.stageFacets = r.ok ? { facets: r.facets || [] } : { facets: [], error: r.error };
+    const el = document.querySelector('#smyk12146Cockpit [data-s59-stages]');
+    if (el && S.kind === 'franchise') { const reg = document.querySelector('#smyk12146Cockpit [data-s59-reg]'); if (reg) reg.remove(); el.outerHTML = stagePillsHtml(); const host = document.getElementById('smyk12146Cockpit'); if (host) { bindStagePills(host); bindRegDate(host); } }
+  }
+  function stagePillsHtml() {
+    if (S.kind !== 'franchise') return '';
+    const sel = frStages();
+    const facets = (S.stageFacets && S.stageFacets.facets) || [];
+    const known = new Set(facets.map((f) => f.stage));
+    const list = facets.filter((f) => f.stage).concat(sel.filter((z) => !known.has(z)).map((z) => ({ stage: z, label: z, count: null })));
+    const pills = list.map((f) => `<button type="button" class="s46-pill ${sel.includes(f.stage) ? 'on' : ''}" data-stagepill="${esc(f.stage)}" aria-pressed="${sel.includes(f.stage) ? 'true' : 'false'}">${sel.includes(f.stage) ? '☑' : '☐'} ${esc(f.label)}${f.count != null ? `<span class="n">${Number(f.count).toLocaleString('en-IN')}</span>` : ''}</button>`).join('');
+    const total = S.data && S.data.ok ? Number(S.data.totalMatched || 0) : null;
+    return `<div class="s46-row" data-s59-stages="1" style="margin-top:6px;gap:5px;"><strong style="font-size:12px;">Stage${sel.length ? ` <span class="s46-tag" style="background:#dbeafe">${sel.length} selected${total != null && !Number.isNaN(total) ? ` · ${total.toLocaleString('en-IN')} leads` : ''}</span>` : ''}:</strong>${pills || '<span style="font-size:12px;color:#64748b;">Loading stages…</span>'}${sel.length ? '<button type="button" class="s46-btn" data-stageclear="1">✕ Clear All</button>' : ''}</div>${regDateHtml()}`;
+  }
+  // v12.1.59 (Franchise R90): Registration Date filter — From / To + quick ranges + Clear (IST calendar days).
+  const REG_QUICK = [['', '📅 All dates'], ['TODAY', 'Today'], ['YESTERDAY', 'Yesterday'], ['LAST7', 'Last 7 Days'], ['LAST30', 'Last 30 Days'], ['THIS_MONTH', 'This Month'], ['LAST_MONTH', 'Last Month'], ['CUSTOM', 'Custom range']];
+  function istYmdOf(ms) { return new Date(ms + 19800000).toISOString().slice(0, 10); }
+  function regRange(k) {
+    const now = Date.now(); const today = istYmdOf(now); const d = 86400000;
+    const [y, m] = today.split('-').map(Number);
+    if (k === 'TODAY') return [today, today];
+    if (k === 'YESTERDAY') return [istYmdOf(now - d), istYmdOf(now - d)];
+    if (k === 'LAST7') return [istYmdOf(now - 6 * d), today];
+    if (k === 'LAST30') return [istYmdOf(now - 29 * d), today];
+    if (k === 'THIS_MONTH') return [`${today.slice(0, 7)}-01`, today];
+    if (k === 'LAST_MONTH') { const py = m === 1 ? y - 1 : y; const pm = m === 1 ? 12 : m - 1; const last = new Date(Date.UTC(py, pm, 0)).getUTCDate(); const mm = String(pm).padStart(2, '0'); return [`${py}-${mm}-01`, `${py}-${mm}-${String(last).padStart(2, '0')}`]; }
+    return [S.regFrom || '', S.regTo || ''];
+  }
+  function regDateHtml() {
+    if (S.kind !== 'franchise') return '';
+    const k = S.regQuick || '';
+    return `<div class="s46-row" data-s59-reg="1" style="margin-top:6px;gap:6px;"><strong style="font-size:12px;">Registration date:</strong>
+      <select class="s46-sel" data-reg-quick="1">${REG_QUICK.map(([v, l]) => `<option value="${v}" ${k === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
+      <label style="font-size:12px;">From <input type="date" class="s46-in" style="min-width:130px" data-reg-from="1" value="${esc(S.regFrom || '')}"></label>
+      <label style="font-size:12px;">To <input type="date" class="s46-in" style="min-width:130px" data-reg-to="1" value="${esc(S.regTo || '')}"></label>
+      ${S.regFrom || S.regTo ? '<button type="button" class="s46-btn" data-reg-clear="1">✕ Clear Filter</button>' : ''}</div>`;
+  }
+  function bindRegDate(root) {
+    const box = root.querySelector('[data-s59-reg]'); if (!box) return;
+    const apply = () => { S.page = 1; S.expanded = ''; load(); };
+    const q = box.querySelector('[data-reg-quick]');
+    if (q) q.addEventListener('change', () => { S.regQuick = q.value; if (q.value === 'CUSTOM') { render(); return; } const [f, t] = q.value ? regRange(q.value) : ['', '']; S.regFrom = f; S.regTo = t; apply(); });
+    const f = box.querySelector('[data-reg-from]'); const t = box.querySelector('[data-reg-to]');
+    if (f) f.addEventListener('change', () => { S.regQuick = 'CUSTOM'; S.regFrom = f.value; if (S.regTo && S.regFrom > S.regTo) S.regTo = S.regFrom; apply(); });
+    if (t) t.addEventListener('change', () => { S.regQuick = 'CUSTOM'; S.regTo = t.value; if (S.regFrom && S.regTo < S.regFrom) S.regFrom = S.regTo; apply(); });
+    const c = box.querySelector('[data-reg-clear]'); if (c) c.addEventListener('click', () => { S.regQuick = ''; S.regFrom = ''; S.regTo = ''; apply(); });
+  }
+  /** Ordered list the user is looking at → localStorage, so ↗ New Tab Prev/Next walks the exact same sequence. */
+  function publishNavV12159() {
+    if (S.kind !== 'franchise' || !S.data || !S.data.ok) return;
+    const ids = (S.data.items || []).map((i) => i.leadId);
+    const p = new URLSearchParams(listUrl().split('?')[1] || '');
+    lsSet('smyk12159_fr_nav', JSON.stringify({ ids, page: Number(S.data.page) || S.page, totalPages: Number(S.data.totalPages) || 1, query: p.toString(), at: Date.now() }));
+  }
+  function scrollToLead(id) {
+    const row = document.querySelector(`#smyk12146Cockpit [data-lead="${CSS.escape(id)}"]`);
+    if (!row) return;
+    const r = row.getBoundingClientRect();
+    if (r.top < 60 || r.top > window.innerHeight - 120) window.scrollTo(0, window.scrollY + r.top - 90);
+  }
+  /** Prev / Next inside the inline 360°: same filtered + sorted list, crosses page boundaries (row 50 → row 51). */
+  function stepLead(dir) {
+    const items = (S.data && S.data.items) || [];
+    const i = items.findIndex((z) => z.leadId === S.expanded);
+    if (i < 0) return;
+    const j = i + dir;
+    if (j >= 0 && j < items.length) { S.expanded = items[j].leadId; S.pendingPanel = ''; render(); scrollToLead(items[j].leadId); return; }
+    const pg = Number(S.data.page) || S.page;
+    if (dir > 0 && pg < Number(S.data.totalPages || 1)) { S.page = pg + 1; S.expanded = ''; load({ expandAt: 'first' }); return; }
+    if (dir < 0 && pg > 1) { S.page = pg - 1; S.expanded = ''; load({ expandAt: 'last' }); return; }
+    toast(dir > 0 ? 'This is the last lead in this list' : 'This is the first lead in this list');
+  }
+  function navBarHtml(x) {
+    const items = (S.data && S.data.items) || [];
+    const i = items.findIndex((z) => z.leadId === x.leadId);
+    const pg = Number((S.data && S.data.page) || 1); const tp = Number((S.data && S.data.totalPages) || 1);
+    const abs = (pg - 1) * (Number(S.data && S.data.pageSize) || S.pageSize) + i + 1;
+    const tot = Number(S.data && S.data.totalMatched) || 0;
+    const atStart = i <= 0 && pg <= 1; const atEnd = i >= items.length - 1 && pg >= tp;
+    return `<div class="s46-row" data-s59-nav="1" style="justify-content:flex-end;gap:6px;margin-bottom:6px;"><span style="font-size:12px;color:#475569;">Lead ${abs.toLocaleString('en-IN')}${tot ? ` of ${tot.toLocaleString('en-IN')}` : ''}</span><button type="button" class="s46-btn" data-s59-step="-1" ${atStart ? 'disabled' : ''}>← Prev</button><button type="button" class="s46-btn" data-s59-step="1" ${atEnd ? 'disabled' : ''}>Next →</button></div>`;
+  }
+  /** Click-to-edit: inline input in the cell, Enter / Save commits, Esc cancels; row patched in place (zero jump). */
+  function inlineEditCellV12159(cell, x) {
+    const IE = window.SamyakInlineEditV12159;
+    if (!IE || cell.querySelector('.smyk159-ie')) return;
+    const k = cell.getAttribute('data-ie');
+    const stages = ((S.stageFacets && S.stageFacets.facets) || []).map((f) => f.stage).filter(Boolean);
+    const spec = {
+      name: { type: 'text', value: x.name, minLength: 2 },
+      city: { type: 'text', value: x.city },
+      stage: { type: 'select', value: x.stage, options: stages.includes(x.stage) ? stages : [x.stage].concat(stages) },
+      next: { type: 'datetime-local', value: String(x.nextFollowUp || '').replace(' ', 'T').slice(0, 16) }
+    }[k];
+    if (!spec) return;
+    IE.open(cell, Object.assign(spec, {
+      save: async (v) => {
+        let r;
+        if (k === 'name') r = await api('POST', '/api/v854/franchise-leads/edit-contact', { leadId: x.leadId, investorName: v });
+        else if (k === 'city') r = await api('POST', '/api/v854/franchise-leads/disposition', { leadId: x.leadId, city: v, logCall: false, note: `City updated inline: ${v}`, eventType: 'INLINE_EDIT_V12159' });
+        else if (k === 'stage') r = await api('POST', '/api/v854/franchise-leads/disposition', { leadId: x.leadId, stage: v, logCall: false, note: `Stage changed inline → ${v}`, eventType: 'INLINE_EDIT_V12159' });
+        else r = await api('POST', '/api/v854/franchise-leads/disposition', { leadId: x.leadId, nextFollowUp: String(v || '').replace('T', ' ').slice(0, 16), logCall: false, note: 'Next follow-up updated inline', eventType: 'INLINE_EDIT_V12159' });
+        if (!r.ok) return { ok: false, error: r.error || `HTTP ${r.httpStatus}` };
+        const ld = r.lead || r.item || {};
+        if (k === 'name') x.name = v;
+        else if (k === 'city') x.city = v;
+        else if (k === 'stage') { x.stage = ld.stage || v; x.subStage = ld.subStage != null ? ld.subStage : x.subStage; }
+        else x.nextFollowUp = String(v || '').replace('T', ' ').slice(0, 16);
+        return { ok: true };
+      },
+      // Zero jump: repaint from the SAME in-memory list (no re-query, no re-sort, same page), then restore the
+      // window scroll and the table's horizontal scroll exactly.
+      done: () => { const host = document.getElementById('smyk12146Cockpit'); const lst = host && host.querySelector('.s46-list'); const y = window.scrollY; const sx = lst ? lst.scrollLeft : 0; render(); window.scrollTo(0, y); const l2 = document.querySelector('#smyk12146Cockpit .s46-list'); if (l2) l2.scrollLeft = sx; IE.flashSaved(document.querySelector(`#smyk12146Cockpit [data-lead="${CSS.escape(x.leadId)}"] [data-ie="${k}"]`)); }
+    }));
   }
 
   // v12.1.50 (Gate 168): clear column headers above the list
@@ -483,6 +645,7 @@
     const linkCtx = { taskTitle: `Follow up ${x.name || ''} (${x.leadId})`, ticketTitle: `${S.kind === 'franchise' ? 'Franchise lead' : 'Lead'} ${x.leadId} — ` };
     const linkPanel = R ? R.inlineLinkPanelHtml(linkCtx).replace(' data-smyk156-panel="link" hidden', ' data-panel="link" style="display:none;"').replace('class="smyk156-panel"', 'class="s46-card smyk156-x-lite"') : '';
     return `
+      ${S.kind !== 'students' ? navBarHtml(x) : ''}
       ${R ? R.leadStepperHtml(S.kind, x) : ''}
       <div class="s46-row" style="gap:8px;">
         <span class="s46-tag" style="font-size:13px;">${esc(x.temperature && x.temperature.pill)}</span>
@@ -583,7 +746,7 @@
   // ------------------------------------------------------------------ bind ----
   function bind(host) {
     host.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => { S.view = b.getAttribute('data-view'); S.page = 1; S.expanded = ''; load(); }));
-    host.querySelectorAll('[data-onlyme]').forEach((b) => b.addEventListener('click', () => { S.onlyMe = !S.onlyMe; lsSet(LS.onlyMe, S.onlyMe ? '1' : '0'); S.page = 1; load(); }));
+    host.querySelectorAll('[data-onlyme]').forEach((b) => b.addEventListener('click', () => { S.onlyMe = !S.onlyMe; lsSet(LS.onlyMe, S.onlyMe ? '1' : '0'); S.page = 1; S.stageFacets = null; load(); }));
     host.querySelectorAll('[data-page]').forEach((b) => b.addEventListener('click', () => { S.page = Math.max(1, Number(b.getAttribute('data-page')) || 1); S.expanded = ''; load(); }));
     host.querySelectorAll('[data-legacyimports]').forEach((b) => b.addEventListener('click', () => { S.legacyImports = !S.legacyImports; S.page = 1; S.expanded = null; S.pendingPanel = null; load(); }));
     const ps = host.querySelector('[data-pagesize]');
@@ -713,6 +876,7 @@
   }
   function bindCard(el, x) {
     if (!x) return;
+    el.querySelectorAll('[data-s59-step]').forEach((b) => b.addEventListener('click', (ev) => { ev.stopPropagation(); stepLead(Number(b.getAttribute('data-s59-step')) || 1); }));
     const R = window.SamyakRowsV12156;
     // v12.1.58 (Gate 177): note drafts autosave per lead (localStorage) and come back after a refresh / tab switch.
     if (S.kind === 'franchise' && window.SamyakDraftsV12158) {
