@@ -28,7 +28,7 @@ const CATEGORY_LABELS_V12163 = Object.freeze({
   AUDIT_FLAG: '🔎 Audit flags', ONBOARDING: '🧾 Onboarding', CORRECTION: '✏️ Corrections',
   FEE_PAYMENT: '💰 Fees & payments', CERTIFICATE: '🏅 Certificates', HR_LEAVE_HIRING: '👥 Leave & hiring'
 });
-const OWNER_LABELS_V12163 = Object.freeze({ CMD: 'CMD', SHANKAR: 'Shankar (Accounts)', MONIKA: 'Monika (Operations)', MEGHNA: 'Meghna (Admin)', RAKESH: 'Rakesh (HR)', PRIYANKA: 'Priyanka (Partner Support)' });
+const OWNER_LABELS_V12163 = Object.freeze({ CMD: 'CMD', SHANKAR: 'Shankar (Accounts)', MONIKA: 'Monika (Operations)', MEGHNA: 'Meghna (Admin)', RAKESH: 'Rakesh (HR)', PRIYANKA: 'Priyanka (Partner Support)', PARTNER_SUPPORT: 'Girish & Priyanka (Partner Support)', GIRISH: 'Girish (Partner Support)' });
 
 function cleanStr(v) { return v == null ? '' : String(v).replace(/\u0000/g, '').trim(); }
 function cleanLow(v) { return cleanStr(v).toLowerCase(); }
@@ -207,15 +207,31 @@ function fromHiringV12163(h) {
   };
 }
 
+/** v12.1.66: an open Partner Support ticket (policy / billing question) → Girish & Priyanka; money decisions stay with CMD. */
+function fromPartnerTicketV12166(t) {
+  const rt = require('./samyak_v12166_release_engine').partnerTicketRouteV12166(t);
+  const created = new Date(t.created_at || Date.now()).getTime();
+  return {
+    key: `PST:${t.ticket_id}`, source: 'PARTNER_SUPPORT', category: rt.category, owner: 'PARTNER_SUPPORT', ownership: 'PARTNER',
+    title: `${cleanStr(t.category) || 'Partner question'}: ${cleanStr(t.partner_branch)}`, branch: cleanStr(t.partner_branch), amountRs: 0,
+    createdAtIst: istLabel(created), createdMs: created, risk: rt.risk, partnerFeeReduction: rt.partnerFeeReduction, noAuto: true,
+    why: cleanStr(t.subject).slice(0, 240), where: where('FRANCHISE', 'PARTNER_SUPPORT', 'Open Partner Support', t.ticket_id),
+    nativeBody: { ticketId: t.ticket_id },
+    how: { kind: 'DECIDE', hint: rt.partnerFeeReduction ? 'Waiver / refund / fee change — CMD decides; others add a recommendation in the task.' : 'Write the decision; the ticket and its task close with your note.',
+      actions: [{ decision: 'RESOLVE', label: '✓ Decide & close', needsAck: true }] }
+  };
+}
+
 /** Scope filter. viewer from resolveViewerV12144. */
 function ownerKeysForViewerV12163(v) {
   if (!v) return [];
-  if (v.isCmd) return ['CMD', 'SHANKAR', 'MONIKA', 'MEGHNA', 'RAKESH', 'PRIYANKA'];
+  if (v.isCmd) return ['CMD', 'SHANKAR', 'MONIKA', 'MEGHNA', 'RAKESH', 'PRIYANKA', 'PARTNER_SUPPORT'];
   const named = cleanStr(v.named).toUpperCase();
   const keys = new Set();
   if (named) keys.add(named);
   if (named === 'MEGHNA' || named === 'MONIKA') { keys.add('MONIKA'); keys.add('MEGHNA'); }
   if (v.isSubAdmin && named !== 'PRIYANKA') keys.add('MONIKA'); // v12.1.65: every Sub-Admin owns Ops items (Gate-1 logins, corrections)
+  if (named === 'GIRISH' || named === 'PRIYANKA') keys.add('PARTNER_SUPPORT'); // v12.1.66 Partner Support tickets
   if (v.isAccounts) keys.add('SHANKAR');
   if (v.isHr && !['MONIKA', 'PRIYANKA'].includes(named)) keys.add('RAKESH');
   return Array.from(keys);
@@ -260,6 +276,8 @@ async function loadPendingV12163(pool, deps) {
     const it = fromStaffPaymentV12165(r);
     if (it) out.push(it);
   }
+  for (const t of await safeRows(pool, `/*q:v12166-ah-pst*/ SELECT ticket_id, partner_branch, category, subject, status, created_at FROM partner_support_tickets
+      WHERE LOWER(TRIM(COALESCE(status,''))) IN ('open','in progress','pending','escalated','reopened') ORDER BY created_at ASC LIMIT 200`)) out.push(fromPartnerTicketV12166(t));
   for (const h of await safeRows(pool, `SELECT /* samyak:heavy-read */ ticket_id, branch_name, role_title, status, notes, raised_at, updated_at
       FROM hiring_tickets WHERE status ~* '^hold by' ORDER BY updated_at ASC NULLS LAST LIMIT 300`)) out.push(fromHiringV12163(h));
   const rulesV12165 = require('./samyak_v12165_rules_engine');
@@ -413,6 +431,12 @@ function mountV12163ApprovalsHubRoutes(app, deps = {}) {
       if (!cleanStr(b.onboardingId) || !cleanStr(b.gate)) return res.status(400).json({ ok: false, error: 'onboardingId and gate are required.' });
       return res.redirect(307, '/api/v12143/onboarding/act');
     }
+    if (kind === 'PST') {
+      if (decision !== 'RESOLVE') return res.status(400).json({ ok: false, error: 'Write the decision and press Decide & close.' });
+      if (!cleanStr(b.note || b.reason)) return res.status(400).json({ ok: false, error: 'Write the decision first.' });
+      if (!cleanStr(b.note)) b.note = cleanStr(b.reason);
+      return res.redirect(307, `/api/v12166/partner-tickets/${encodeURIComponent(id)}/resolve`);
+    }
     if (kind === 'SPR') {
       if (!cleanStr(b.action)) return res.status(400).json({ ok: false, error: 'action is required.' });
       return res.redirect(307, `/api/v12144/staff-payments/${encodeURIComponent(id)}/action`);
@@ -474,6 +498,7 @@ module.exports = {
   fromOnboardingV12163,
   fromStaffPaymentV12165,
   ownerKeysForViewerV12163,
+  fromPartnerTicketV12166,
   filterForViewerV12163,
   feedForViewerV12163,
   loadPendingV12163,

@@ -67,9 +67,9 @@
       var br = Array.isArray(j.unclassifiedBranches) ? j.unclassifiedBranches : [];
       var c = j.courses;
       card.innerHTML = '<div class="s163-h">🗂 Masters to review</div>' +
-        '<details><summary class="s163-strong">' + br.length + ' branch rows have no type yet — suggestions</summary>' +
+        (br.length ? '<details><summary class="s163-strong">' + br.length + ' branch rows have no type yet — suggestions</summary>' +
         br.map(function (b) { return '<div class="s163-row" style="gap:8px;padding:3px 0"><span class="s163-strong">' + esc(b.name || b.code) + '</span><span>→ ' + esc(b.suggestion) + '</span><span class="s163-muted">' + esc(b.why) + '</span></div>'; }).join('') +
-        '<div class="s163-muted" style="margin-top:4px">Set the type in Branch Master; nothing changes on its own.</div></details>' +
+        '<div class="s163-muted" style="margin-top:4px">Set the type in Branch Master; nothing changes on its own.</div></details>' : '<div class="s163-badge s163-badge--ok">✓ Every branch row has a type</div>') +
         (c ? '<div class="s163-muted" style="margin-top:6px">Courses: ' + c.standardNames + ' standard names, all found in the course master (' + c.matchedExact + ' exact, ' + c.matchedByAlias + ' by another spelling); ' + c.inMasterOnly + ' more courses are only in the master.</div>' : '') +
         '<div class="s163-muted">Lead sources grouped: ' + (j.leadSources || []).map(function (s) { return esc(s.pipeline === 'FRANCHISE' ? 'Franchise' : 'Retail') + ' · ' + esc(s.canonical_source); }).join(', ') + '</div>';
     });

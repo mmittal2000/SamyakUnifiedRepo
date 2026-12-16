@@ -13,7 +13,7 @@
 
   var ST = { master: null, appr: { scope: 'mine', cat: '' }, batches: { status: 'ACTIVE', q: '', branch: '' } };
   var TYPE_LABEL = { BRAND_OWNED: 'Brand-Owned', FOCO: 'FOCO (franchise-operated, company-owned)', JV_ARPITA: 'Arpita’s JV', JV_MAMTA: 'Mamta’s JV', FRANCHISE: 'Franchise', HO: 'Head Office' };
-  var STATUS_LABEL = { ACTIVE: 'Active', HOLD: 'On hold', CLOSED: 'Closed' };
+  var STATUS_LABEL = { ACTIVE: 'Active', HOLD: 'On hold', CLOSED: 'Closed', ALIAS_MERGED: 'Merged into main centre' };
 
   function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function rs(n) { var v = Math.round(Number(n) || 0); return (v < 0 ? '−' : '') + '₹' + Math.abs(v).toLocaleString('en-IN'); }
@@ -84,7 +84,7 @@
         '<div class="s163-table"><div class="s163-tr s163-th"><span>Centre</span><span>Type</span><span>Status</span><span>Other names</span></div>' +
         rows.map(function (c) {
           return '<div class="s163-tr" data-s163-canon="' + esc(c.canonical) + '"><span class="s163-strong">' + esc(c.canonical) + '</span><span>' + sel('ownershipType', c.ownershipType, Object.keys(TYPE_LABEL), TYPE_LABEL) +
-            '</span><span>' + sel('status', c.status, ['ACTIVE', 'HOLD', 'CLOSED'], STATUS_LABEL) + '</span><span class="s163-muted">' + esc((c.aliases || []).map(function (a) { return a.name; }).slice(0, 3).join(' · ')) + '</span></div>';
+            '</span><span>' + sel('status', c.status, ['ACTIVE', 'HOLD', 'CLOSED', 'ALIAS_MERGED'], STATUS_LABEL) + '</span><span class="s163-muted">' + esc((c.aliases || []).map(function (a) { return a.name; }).slice(0, 3).join(' · ')) + '</span></div>';
         }).join('') + '</div></div>';
       host.querySelectorAll('[data-s163-type]').forEach(function (b) { b.onclick = function () { f.type = f.type === b.getAttribute('data-s163-type') ? '' : b.getAttribute('data-s163-type'); renderBranchMaster(host); }; });
       var qi = host.querySelector('[data-s163-q]');

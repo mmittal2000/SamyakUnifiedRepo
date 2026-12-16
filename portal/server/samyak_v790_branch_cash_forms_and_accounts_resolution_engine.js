@@ -85,15 +85,16 @@ const SATURDAY_ALL_BANK_AND_QR_CHANNELS_V790 = [
 ];
 
 const EXACT_9_EXPENSE_TYPES_V790 = [
-  'Electricity/Internet',
-  'Water',
+  // v12.1.66: the 9 CMD expense heads (old spellings still resolve on submit — see samyak_v12166_release_engine.js)
   'Mobile Recharge',
-  'Printing/Stationery',
-  'Stationery',
+  'Cleaner / Office Boy Salary',
+  'Printing / Stationery',
   'Utility Items',
-  'Cleaner/Office Boy Salary',
+  'Water',
+  'Electricity / Internet',
   'Reward',
-  'Fees Refund'
+  'Fees Refund',
+  'Conveyance / Travel'
 ];
 
 const STATE_V790 = {

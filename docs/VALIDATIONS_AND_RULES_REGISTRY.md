@@ -903,3 +903,34 @@
 | **CMD identity never in the repo** | `samyak_sanity_test.py` `CMD_EMAIL` | Sanity suite | Read from the environment only | None |
 | **Zero modals** | `samyak-v12165-release.js` | New UI | Inline bars / cards; two-press confirm for ticket and blocker | None |
 | **Gate 184** | `portal/tests/test_v12165_gate184_suite.js` | All rows above | Build fails on regression | None |
+
+## 43. v12.1.66 Two Worlds · Branch Clean-Up · Expense / Bank Masters · Franchise R91–R102 · Partner Support · Royalty 10th / 15th · Away Mode (Gate 185) — preview `samyak-portal-v3-00776-lof`
+
+| Rule / Lock | Exact Source (`file`, symbol) | Trigger Condition | HTTP / UI Code | Bypass / Override Policy |
+|---|---|---|---|---|
+| **No Brand-Owned / FOCO / HO row in a Partner list** | `samyak_v12166_release_engine.js` `createTwoWorldGuardV12166`, `twoWorldFilterV12166`, `PARTNER_LIST_PATHS_V12166` | GET of a Partner list route | Row dropped; header `X-Samyak-Two-World-Removed: N` | None |
+| **No Partner 360 / royalty for a Brand-Owned centre** | `createTwoWorldGuardV12166`, `isBrandOwnedWorldV12166` (live Branch Master sets) | `/api/v12130/partners/:b/360\|royalty`, `/api/v12147/partners/:b/360x\|fraud-radar`, `/api/v12164/royalty/:b` | `404 NOT_A_PARTNER_CENTRE_V12166` | Change the centre's type in Branch Master (CMD) |
+| **Partner Master refuses Brand-Owned rows** | Trigger `trg_v12166_partner_master_guard` → `samyak_v12166_partner_master_guard()` | INSERT / UPDATE on `samyak_partner_master_ssot_v12135` with BO / FOCO / HO class, Self-Own / Brand-Owned / FOCO / Head Office type, or a BO / FOCO / HO branch row | `BRAND_OWNED_NOT_A_PARTNER_V12166` (statement fails) | None |
+| **Branch clean-up never deletes** | `planBranchCleanupV12166`, `runReleaseV12166` | Release APPLY | Alias → `ALIAS_MERGED` + `branch_aliases`; no activity 90 days → `CLOSED`, type kept; every change audited; COMMIT refused if Brand-Owned admissions / centres or receipts on the cleaned rows would move | CMD undo / re-classify |
+| **Undo / re-classify are CMD only** | `POST /api/v12166/branches/audit/:id/undo`, `POST /api/v12166/branches/:code/classify` | Any other login | `403` | None |
+| **Closed / merged rows are classified** | `samyak_v12163_branch_master.js` `buildViewsV12163`, `BRANCH_STATUSES_V12163`; `samyak_v12164_release_engine.js` `unclassifiedBranchesV12164` | Empty type with status CLOSED / ALIAS_MERGED | Not counted as "no type yet" | None |
+| **Expense head must be one of the 9** | `validateMastersSubmitV12166`, `createMastersSubmitGuardV12166` | `/api/v735/forms/submit` CENTER_EXPENSE / EXPENSE / HUB_EXPENSE | Old spelling saved as the master name; unknown → `400 EXPENSE_HEAD_NOT_IN_MASTER_V12166` (Hinglish) | Add a head to `samyak_v12166_masters` (CMD) |
+| **Proof from ₹1** | `validateMastersSubmitV12166`, `hasProofAttachmentV12166` | Expense or bank-deposit settlement ≥ ₹1 | Bill / UTR number (3+ characters) or a bill photo (`*DataUrl`), else `400 PROOF_REQUIRED_FROM_RS1_V12166` | None |
+| **Bank deposit names one of the 5 banks** | `validateMastersSubmitV12166`, `canonicalBankV12166` | CASH_SETTLEMENT via bank | `400 BANK_ACCOUNT_REQUIRED_V12166` | None |
+| **Franchise owner filter** | `samyak_v12160_release_engine.js` facets `owners`, `rbac.canMultiOwner`; `samyak-v12146-sales-cockpit.js` `chkListV12160(…, single)` | Lead Owner filter | 5 BDMs + Unassigned; single pick unless Dev / Komal / admins | None |
+| **Franchise lead-source filter** | `parseFranchiseFiltersV12160` `sources`, `franchiseSourceSqlV12166` | Lead Source filter | Only the 12 named sources + Other sources accepted | None |
+| **Bulk reassign needs a second tap** | `samyak-v12146-sales-cockpit.js` `S.confirm62` | Apply in the bulk bar | First tap arms (8 s), second tap moves; inline, no popup | None |
+| **Partner Support decisions** | `POST /api/v12166/partner-tickets/:id/resolve`; Approvals hub `PST:` (HTTP 307) | Decide & close | Girish / Priyanka / CMD; others `403`; waiver / refund / fee reduction → `403 CMD_DECIDES_MONEY_V12166` unless CMD; task closes with the ticket | CMD |
+| **Task ↔ ticket (Partner Support)** | `index.js` `onTaskStatusUpdatedV1219` wrapper → `syncPartnerTaskToTicketV12166` | Task with PTK- / REV- ticket marked done | Ticket resolved with the task note; other tasks keep `syncTaskUpdateToTicketV1219` | None |
+| **Royalty reminder and hold** | `royaltyGovernanceStepV12166`, `runGovernanceTickV12166`, `createRoyaltyHoldGuardV12166` | Billed + unpaid royalty: 10th of next month / 15th | FLAGGED reminder to Girish + CMD / partner certificate forms and support tickets `403 ROYALTY_HOLD_V12166`; database unreachable → passes | CMD lift (`POST /api/v12166/royalty/governance/:branch/:ym/override`) |
+| **Royalty switch** | `samyak_v12163_settings.royalty_governance_v12166` | Value not ON | No reminders, no holds | CMD |
+| **Lead SLA board only** | `slaPlanV12166`, `GET /api/v12166/sales/sla-board`, `lead_sla_handover_v12166 = BOARD_ONLY` | Untouched lead ≥ 4 working hours / 12 PM cut / ≥ 8 | Shown on the board; nothing reassigned or dialled automatically; AI calls only 10:00–19:30 IST Mon–Sat | CMD switches the mode |
+| **Franchise Facebook / WhatsApp silence** | `samyak_v12165_release_engine.js` `runWatchdogV12165` | 0 such Franchise leads in 4 daytime hours | Ticket `TKT-WD-FRMETA-<day>` (CMD queue, once a day) | `SAMYAK_V12165_WATCHDOG=OFF` |
+| **Away Mode** | `GET` / `POST /api/v12166/settings/away-mode`, `onDaytimeBlockerV12166` | 🚨 Daytime Blocker while ON | P0 e-mail to CMD queued in `samyak_v12166_email_outbox`; CMD only (`403` others) | CMD |
+| **E-mails never claim to be sent** | `runGovernanceTickV12166` outbox sender | No `RESEND_API_KEY` / `SENDGRID_API_KEY` | Rows stay `QUEUED` → `NO_GATEWAY` | Configure a sender (CMD) |
+| **Due Desk 3rd promise** | `thirdPtpFlagV12166`, `GET /api/v12166/desks/due/third-ptp` | 3rd promise to pay | Flag; 2 are free | None |
+| **v12.1.66 routes** | `mountV12166Routes` | Any `/api/v12166/*` | Signed out `401` (also unknown paths); Partners `403` except masters / live check | None |
+| **No boot DDL; short locks** | Gate 185 A18 / A20; `runReleaseV12166` | Server start / APPLY | DDL only in the CMD release run; schema committed first; one set-based data transaction (1.8 s) | None |
+| **Zero modals, plain words** | `samyak-v12166-release.js` | New UI | Inline cards; two-tap undo / lift; no version numbers or status keys on screen | None |
+| **Gate 185** | `portal/tests/test_v12166_gate185_suite.js` | All rows above | Build fails on regression | None |
+

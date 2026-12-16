@@ -196,6 +196,7 @@ const FR_BOLNA_SQL_V12160 = `(CASE WHEN EXISTS (SELECT 1 FROM samyak_v12138_boln
 function sourceBucketIdsV12160() {
   try { const s = require('./samyak_v12146_sales_cockpit_engine'); return s.SOURCE_BUCKETS_V12146.map((b) => b.id).concat(['OTHER']); } catch (_e) { return ['OTHER']; }
 }
+function FRANCHISE_SOURCE_NAMES_V12166() { try { return require('./samyak_v12166_release_engine').FRANCHISE_SOURCES_V12166.map((x) => x.name).concat(['Other sources']); } catch (_e) { return []; } }
 function parseFranchiseFiltersV12160(q = {}) {
   const up = (a) => a.map((x) => x.toUpperCase());
   const buckets = sourceBucketIdsV12160();
@@ -203,6 +204,7 @@ function parseFranchiseFiltersV12160(q = {}) {
     owners: csv(q.owners, 20, 64),
     temps: up(csv(q.temps, 4, 12)).filter((t) => FR_TEMPS_V12160.includes(t)),
     sourceBuckets: up(csv(q.sourceBuckets, 12, 24)).filter((b) => buckets.includes(b)),
+    sources: csv(q.sources, 13, 40).filter((x) => FRANCHISE_SOURCE_NAMES_V12166().includes(x)), // v12.1.66 R98: the 12 named lead sources
     followups: up(csv(q.followups || q.followup, 5, 16)).filter((t) => FR_FOLLOWUPS_V12160.includes(t)),
     bolna: up(csv(q.bolna, 3, 12)).filter((t) => FR_BOLNA_V12160.includes(t)),
     city: cleanStr(q.city).slice(0, 60),
@@ -211,7 +213,7 @@ function parseFranchiseFiltersV12160(q = {}) {
     callMin: intOrNull(q.callMin),
     callMax: intOrNull(q.callMax)
   };
-  f.active = Boolean(f.owners.length || f.temps.length || f.sourceBuckets.length || f.followups.length || f.bolna.length || f.city || f.state || f.lastTalkedBy || f.callMin != null || f.callMax != null);
+  f.active = Boolean(f.owners.length || f.temps.length || f.sourceBuckets.length || f.sources.length || f.followups.length || f.bolna.length || f.city || f.state || f.lastTalkedBy || f.callMin != null || f.callMax != null);
   return f;
 }
 /** Returns SQL conditions (ANDed by the caller) — every value bound through add(). */
@@ -224,6 +226,7 @@ function franchiseFilterSqlV12160(K, add, f) {
     let sb = null; try { sb = require('./samyak_v12146_sales_cockpit_engine').sourceBucketSqlV12146(K); } catch (_e) { sb = null; }
     if (sb) out.push(`${sb} = ANY(${add(f.sourceBuckets)}::text[])`);
   }
+  if (f.sources && f.sources.length) { try { out.push(`${require('./samyak_v12166_release_engine').franchiseSourceSqlV12166()} = ANY(${add(f.sources)}::text[])`); } catch (_e) { /* v12166 absent */ } }
   if (f.followups.length) out.push(`${FR_FU_SQL_V12160} = ANY(${add(f.followups)}::text[])`);
   if (f.bolna.length) out.push(`${FR_BOLNA_SQL_V12160} = ANY(${add(f.bolna)}::text[])`);
   if (f.city) out.push(`COALESCE(city,'') ILIKE ${add(`%${f.city}%`)}`);
@@ -691,16 +694,21 @@ function mountV12160Routes(app, deps = {}) {
     if (['1', 'true'].includes(cleanLow(req.query.onlyMe))) conds.push(s146.mineSqlV12146(S.K, S.pAl));
     const where = conds.join(' AND ');
     const facet = async (expr) => (await pool.query(`/*q:v12160-fr-facet*/ SELECT ${expr} AS k, COUNT(*)::int AS n FROM ${S.K.table} WHERE ${where} GROUP BY 1 ORDER BY 2 DESC LIMIT 80`, params)).rows || [];
-    const [stages, owners, sources, temps, followups, bolna] = await Promise.all([
-      facet(`COALESCE(stage,'')`), facet(FR_OWNER_SQL_V12160), facet(s146.sourceBucketSqlV12146(S.K)), facet(FR_TEMP_SQL_V12160), facet(FR_FU_SQL_V12160), facet(FR_BOLNA_SQL_V12160)
+    let s166 = null; try { s166 = require('./samyak_v12166_release_engine'); } catch (_e) { s166 = null; }
+    const [stages, owners, sources, temps, followups, bolna, named] = await Promise.all([
+      facet(`COALESCE(stage,'')`), facet(FR_OWNER_SQL_V12160), facet(s146.sourceBucketSqlV12146(S.K)), facet(FR_TEMP_SQL_V12160), facet(FR_FU_SQL_V12160), facet(FR_BOLNA_SQL_V12160),
+      s166 ? facet(s166.franchiseSourceSqlV12166()) : Promise.resolve([])
     ]);
     const srcLabel = (id) => { const b = s146.SOURCE_BUCKETS_V12146.find((x) => x.id === id); return b ? b.label : 'Telecalling / Other'; };
     const map = (rows, label) => rows.map((r) => ({ value: cleanStr(r.k), label: label ? label(cleanStr(r.k)) : cleanStr(r.k), count: num(r.n) }));
     return res.json({ ok: true, version: VER_V12160,
-      rbac: { canViewAllOwners: Boolean(S.acl.canViewAllOwners), canBulkManage: Boolean(S.acl.canBulkManage) },
+      rbac: { canViewAllOwners: Boolean(S.acl.canViewAllOwners), canBulkManage: Boolean(S.acl.canBulkManage), canMultiOwner: Boolean(S.acl.canViewAllOwners || S.acl.canBulkManage) },
       facets: {
         stages: map(stages),
-        owners: map(owners, (k) => (k === UNASSIGNED_KEY_V12160 ? '🟧 Unassigned' : k)),
+        // v12.1.66 R99: the 5 Franchise BDMs + Unassigned only (old owners stay reachable through search / All).
+        owners: map(owners.filter((r) => !s166 || r.k === UNASSIGNED_KEY_V12160 || s166.FRANCHISE_OWNERS_V12166.includes(cleanStr(r.k))), (k) => (k === UNASSIGNED_KEY_V12160 ? '🟧 Unassigned' : k)),
+        // v12.1.66 R98: the 12 named lead sources (+ Other sources), each with a live count.
+        sources: s166 ? s166.FRANCHISE_SOURCES_V12166.map((x) => x.name).concat(['Other sources']).map((nm) => { const hit = named.find((r) => cleanStr(r.k) === nm); return { value: nm, label: nm, count: hit ? num(hit.n) : 0 }; }) : [],
         sourceBuckets: map(sources, srcLabel),
         temps: map(temps),
         followups: map(followups),

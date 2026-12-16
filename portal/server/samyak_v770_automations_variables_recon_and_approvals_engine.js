@@ -73,15 +73,16 @@ const EXACT_PAYMENT_MODES_V770 = [
 ];
 
 const EXACT_EXPENSE_TYPES_V770 = [
-  'Electricity/Internet',
-  'Water',
+  // v12.1.66: the 9 CMD expense heads (old spellings still resolve on submit — see samyak_v12166_release_engine.js)
   'Mobile Recharge',
-  'Printing/Stationery',
-  'Stationery',
+  'Cleaner / Office Boy Salary',
+  'Printing / Stationery',
   'Utility Items',
-  'Cleaner/Office Boy Salary',
+  'Water',
+  'Electricity / Internet',
   'Reward',
-  'Fees Refund'
+  'Fees Refund',
+  'Conveyance / Travel'
 ];
 
 // Live Runtime State (backed by PostgreSQL tables on boot/mutation)
