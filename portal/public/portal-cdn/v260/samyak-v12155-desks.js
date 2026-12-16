@@ -177,6 +177,7 @@
     if (desk === 'student_alumni') return Array.from(new Set(Array.prototype.map.call(stage.querySelectorAll('.s46-r[data-stu], [data-enrolment]'), (el) => el.getAttribute('data-stu') || el.getAttribute('data-enrolment')).filter(Boolean)));
     return [];
   }
+  function isCmdV12161() { const st = window.__SMYK_V12161_STATUS__; return Boolean(st && st.viewer && st.viewer.isCmd); }
   async function runBatch(desk, btn) {
     const body = { desk };
     if (desk === 'franchise') { body.useCurrentFilter = true; body.filter = {}; }
@@ -185,7 +186,16 @@
       if (!ids.length) { toast('Open the list first — no visible records to call on this screen.', true); return null; }
       if (desk === 'student_lead') body.leadIds = ids.slice(0, 1000); else { body.enrollmentIds = ids.slice(0, 1000); body.purpose = 'FEE_REMINDER'; }
     }
-    if (!window.confirm(`Start an AI calling batch on ${DESKS[desk].persona}'s desk${body.leadIds || body.enrollmentIds ? ` for ${(body.leadIds || body.enrollmentIds).length} visible records` : ' (open franchise leads)'}?\n\nCalling window, daily cap and firewall rules are enforced by the server.`)) return null;
+    // v12.1.61 (Gate 180): CMD-only + inline two-step confirmation on the button itself (zero modal popups).
+    if (!isCmdV12161()) { toast('Bulk AI calling is restricted to CMD. Use the single 🤖 AI Call button on a lead.', true); return null; }
+    if (btn && btn.getAttribute('data-armed') !== '1') {
+      const n = body.leadIds || body.enrollmentIds ? (body.leadIds || body.enrollmentIds).length : 0;
+      btn.setAttribute('data-armed', '1');
+      btn.textContent = `✓ Confirm: start ${DESKS[desk].persona}${n ? ` for ${n}` : ''}`;
+      setTimeout(() => { if (btn.getAttribute('data-armed') === '1') { btn.removeAttribute('data-armed'); btn.textContent = '▶ Run Batch'; } }, 6000);
+      return null;
+    }
+    if (btn) btn.removeAttribute('data-armed');
     if (btn) { btn.disabled = true; btn.textContent = '⏳ Starting…'; }
     const r = await api('/api/v12138/bolna/call-batch', { method: 'POST', body });
     if (btn) { btn.disabled = false; btn.textContent = '▶ Run Batch'; }
@@ -212,11 +222,11 @@
       <div class="smyk12155-actions">
         <button type="button" class="smyk12155-btn" data-act="studio">🎙️ Open Voice AI Studio</button>
         <button type="button" class="smyk12155-btn ghost" data-act="stop">⏹ Stop</button>
-        <button type="button" class="smyk12155-btn pri" data-act="run">▶ Run Batch</button>
+        ${isCmdV12161() ? '<button type="button" class="smyk12155-btn pri" data-act="run">▶ Run Batch</button>' : ''}
       </div>
       <div class="smyk12155-hint">Single calls: use the 🤖 AI Call button on any lead / student card. Bulk runs respect the calling window, daily cap and the Brand-Owned firewall.</div>`, { width: 640 });
     m.querySelector('[data-act=studio]').onclick = () => { closeModal('smyk12155AiCallModal'); if (typeof window.selectMenuTileV732 === 'function') window.selectMenuTileV732('VOICE_AI'); else if (typeof window.navV700 === 'function') window.navV700('VOICE_AI'); };
-    m.querySelector('[data-act=run]').onclick = (e) => runBatch(desk, e.currentTarget);
+    const runBtn = m.querySelector('[data-act=run]'); if (runBtn) runBtn.onclick = (e) => runBatch(desk, e.currentTarget);
     m.querySelector('[data-act=stop]').onclick = (e) => stopBatch(desk, e.currentTarget);
     const meta = await api('/api/v12138/bolna/desks-meta');
     const info = meta && meta.ok && Array.isArray(meta.desks) ? meta.desks.find((x) => x.desk === desk) : null;
@@ -262,13 +272,13 @@
           <div class="smyk12155-flow">${flowSteps(d, i)}</div>
           ${admin && i ? `<div class="smyk12155-desk-cfg">
             <label class="smyk12155-switch"><input type="checkbox" data-k="enabled" ${i.enabled ? 'checked' : ''}> Desk ON</label>
-            ${i.autopilotSupported ? `<label class="smyk12155-switch"><input type="checkbox" data-k="autopilotEnabled" ${i.autopilotEnabled ? 'checked' : ''}> Auto-Pilot</label>` : '<span class="smyk12155-hint">Manual / inbound</span>'}
+            ${i.autopilotSupported ? `<label class="smyk12155-switch" title="${isCmdV12161() ? 'CMD-only toggle' : 'Only CMD can switch Auto-Pilot'}"><input type="checkbox" data-k="autopilotEnabled" ${i.autopilotEnabled ? 'checked' : ''} ${isCmdV12161() ? '' : 'disabled'}> Auto-Pilot${k === 'franchise' ? ' 🔒 Nurture-only' : ''}</label>` : '<span class="smyk12155-hint">Manual / inbound</span>'}
             <label>Caller<input data-k="callerNumber" value="${esc(i.callerNumber)}" placeholder="Bolna default" inputmode="tel"></label>
             <label>Daily cap<input data-k="dailyCap" type="number" min="1" max="2000" value="${esc(i.dailyCap)}"></label>
             <label>Window<span class="smyk12155-win"><input data-k="windowStartIst" value="${esc(i.windowStartIst)}" aria-label="Window start"> – <input data-k="windowEndIst" value="${esc(i.windowEndIst)}" aria-label="Window end"></span></label>
           </div>` : ''}
           <div class="smyk12155-desk-foot"><span>${i && i.dailyCap != null ? `Today <b>${num(i.todayCallsCount)}</b> / ${num(i.dailyCap)}` : (i ? `Left today <b>${num(i.remainingToday)}</b>` : '—')}</span>
-            ${k !== 'student_support' ? `<button type="button" class="smyk12155-btn sm pri" data-run="${k}">▶ Run Batch</button><button type="button" class="smyk12155-btn sm ghost" data-stop="${k}">⏹ Stop</button>` : ''}
+            ${k !== 'student_support' && isCmdV12161() ? `<button type="button" class="smyk12155-btn sm pri" data-run="${k}">▶ Run Batch</button><button type="button" class="smyk12155-btn sm ghost" data-stop="${k}">⏹ Stop</button>` : ''}
             <button type="button" class="smyk12155-btn sm" data-log="${k}">🎧 Call log</button></div>
           <div class="smyk12155-log" data-logbox="${k}" hidden></div>
         </article>`;
@@ -286,7 +296,7 @@
         const g = (k) => card.querySelector(`[data-k="${k}"]`);
         if (!g('enabled')) return null;
         const out = { desk: card.getAttribute('data-desk'), enabled: g('enabled').checked, callerNumber: g('callerNumber').value.trim(), dailyCap: Number(g('dailyCap').value), windowStartIst: g('windowStartIst').value.trim(), windowEndIst: g('windowEndIst').value.trim() };
-        if (g('autopilotEnabled')) out.autopilotEnabled = g('autopilotEnabled').checked;
+        if (g('autopilotEnabled') && isCmdV12161()) out.autopilotEnabled = g('autopilotEnabled').checked;
         return out;
       }).filter(Boolean);
       save.disabled = true;

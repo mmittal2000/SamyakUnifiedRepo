@@ -2410,6 +2410,8 @@ function mountV930FranchiseCompleteRoutes(app, { getPool, samyakV700, samyakV780
   //    (Strictly isolated to Partner's own `allowedBranches` — ZERO leakage!)
   // --------------------------------------------------------------------------
   app.get('/api/v93/franchise/partner-ai-caller', async (req, res) => {
+    // v12.1.61 (Gate 180): Old-Lead AI Caller (Row 11) permanently retired — paid AI calling is Brand-Owned only.
+    if (true) return res.status(403).json({ ok: false, code: 'OLD_LEAD_AI_CALLER_RETIRED_V12161', error: 'The Old-Lead AI Caller (Row 11) has been permanently retired.' });
     const pool = typeof getPool === 'function' ? getPool() : null;
     await ensureV930FranchiseTables(pool, samyakV854);
     const viewer = getViewer(req);
@@ -2474,6 +2476,8 @@ function mountV930FranchiseCompleteRoutes(app, { getPool, samyakV700, samyakV780
   });
 
   app.post('/api/v93/franchise/partner-ai-caller', async (req, res) => {
+    // v12.1.61 (Gate 180): Old-Lead AI Caller (Row 11) permanently retired — paid AI calling is Brand-Owned only.
+    if (true) return res.status(403).json({ ok: false, code: 'OLD_LEAD_AI_CALLER_RETIRED_V12161', error: 'The Old-Lead AI Caller (Row 11) has been permanently retired.' });
     const pool = typeof getPool === 'function' ? getPool() : null;
     await ensureV930FranchiseTables(pool, samyakV854);
     const viewer = getViewer(req);

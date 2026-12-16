@@ -443,39 +443,10 @@
       });
       var bHost = host.querySelector('#s137BolnaCardHost');
       if (bHost) {
-        api('/api/v12138/bolna/config').then(function (bj) {
-          if (!bj || !bj.ok || !bj.config) return;
-          var bc = bj.config;
-          bHost.innerHTML = '<div style="border:1px solid #c7d2fe;background:#eef2ff22;border-radius:12px;padding:12px" data-v12138-bolna-config="1">' +
-            '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px">' +
-              '<b>🤖 Bolna AI Franchise Calling (74138.10777)</b>' +
-              '<span style="font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;background:' + (bc.bolnaApiKeyConfigured ? '#dcfce7;color:#166534' : '#fef3c7;color:#92400e') + '">' +
-                (bc.bolnaApiKeyConfigured ? '✅ BOLNA_API_KEY Active' : '⚠️ Set BOLNA_API_KEY in Cloud Run env for live calls') + '</span>' +
-            '</div>' +
-            '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;align-items:end;font-size:12px">' +
-              '<label style="display:flex;gap:6px;align-items:center;padding:6px 0"><input type="checkbox" id="s138BolnaOn" ' + (bc.enabled ? 'checked' : '') + '> AI Auto-Dialer Enabled</label>' +
-              '<label>Bolna Agent ID<input id="s138BolnaAgent" value="' + esc(bc.agentId || '') + '" placeholder="agent_xxx" style="width:100%"></label>' +
-              '<label>Caller SIM<input id="s138BolnaCaller" value="' + esc(bc.callerId || '7413810777') + '" style="width:100%"></label>' +
-              '<label>Hours IST (Start)<input id="s138BolnaStart" value="' + esc(bc.workingStartIst || '10:00') + '" style="width:100%"></label>' +
-              '<label>Hours IST (End)<input id="s138BolnaEnd" value="' + esc(bc.workingEndIst || '19:30') + '" style="width:100%"></label>' +
-              '<label>Webhook Secret<input id="s138BolnaSec" type="password" placeholder="' + (bc.hasWebhookSecret ? '•••• Configured (leave blank to keep)' : 'Set webhook secret') + '" style="width:100%"></label>' +
-              '<button type="button" class="s137-btn pri" id="s138BolnaSave">Save Bolna Config</button>' +
-            '</div>' +
-          '</div>';
-          bHost.querySelector('#s138BolnaSave').onclick = function () {
-            api('/api/v12138/bolna/config', {
-              method: 'POST',
-              body: JSON.stringify({
-                enabled: bHost.querySelector('#s138BolnaOn').checked,
-                agentId: bHost.querySelector('#s138BolnaAgent').value.trim(),
-                callerId: bHost.querySelector('#s138BolnaCaller').value.trim() || '7413810777',
-                workingStartIst: bHost.querySelector('#s138BolnaStart').value.trim() || '10:00',
-                workingEndIst: bHost.querySelector('#s138BolnaEnd').value.trim() || '19:30',
-                webhookSecret: bHost.querySelector('#s138BolnaSec').value.trim()
-              })
-            }).then(function (r) { toast(r && r.ok ? '✅ Bolna AI config saved' : ((r && r.error) || 'Save failed')); });
-          };
-        });
+        // v12.1.61 (Gate 180): the duplicate "Bolna AI Franchise Calling (74138.10777)" card is retired — ONE
+        // 🤖 Bolna AI 4-Desk Control Center (samyak-v12161-ux.js) renders here.
+        bHost.setAttribute('data-v12161-control-center', '1');
+        if (window.SamyakV12161 && typeof window.SamyakV12161.renderControlCenter === 'function') window.SamyakV12161.renderControlCenter(bHost);
       }
     });
   };

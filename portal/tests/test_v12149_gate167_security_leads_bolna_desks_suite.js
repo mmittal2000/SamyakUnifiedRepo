@@ -381,7 +381,7 @@ function makePool(st) {
     ok(ns.json.result === 'NOT_COMPLETED_YET' && ticketsCreated.length === 2, '167.7p in-progress status webhook logs only (no ticket)');
     ok(desksEng.franchiseTaskDecisionV12149({ temperature: 'HOT' }).priority === 'URGENT' && desksEng.franchiseTaskDecisionV12149({ outcome: 'CHECK_SPACE_AND_REVERT' }).create && desksEng.franchiseTaskDecisionV12149({ outcome: 'CALLBACK_NOW' }).create && !desksEng.franchiseTaskDecisionV12149({ temperature: 'COLD' }).create, '167.7q Desk 1 task rule: HOT / WARM / CALLBACK_NOW / CHECK_SPACE_AND_REVERT');
     const LEG = read('server/samyak_v12138_bolna_franchise_engine.js');
-    ok(/kitSentBefore/.test(LEG) && /alreadySent: kitSentBefore/.test(LEG) && /wa_kit_status IN \('SENT', 'SENDING'\)/.test(LEG), '167.7r Franchise Kit (74138.10777) max once per lead / mobile');
+    ok(/kitSentBefore/.test(LEG) && /alreadySent: kitSentBefore/.test(LEG) && /kitSentRecentlySqlV12161/.test(LEG) && /wa_kit_status IN \('SENT', 'SENDING'\)/.test(require('fs').readFileSync(require('path').join(__dirname, '..', 'server', 'samyak_v12161_release_engine.js'), 'utf8')), '167.7r Franchise Kit (74138.10777) max once per lead / mobile (v12.1.61: per 7 days)');
     ok(/verified session identity ONLY/.test(LEG) && !/req\.query && req\.query\.email\)/.test(LEG), '167.7s legacy Bolna actor no longer trusts ?email= / x-samyak-user');
   }
 

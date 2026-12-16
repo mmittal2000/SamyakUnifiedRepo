@@ -463,6 +463,7 @@
       { id: 'USERS_DIRECTORY', label: '🛡️ Master Registry' },
       { id: 'CMD_DUAL_PNL', label: '📊 Dual P&L & Command' },
       { id: 'TICKETS_HELPDESK', label: '🎫 Tickets & Helpdesk' },
+      { id: 'AI_CALL_LOGS', label: '📞 AI Call Logs' }, // v12.1.61 (Gate 180)
       { id: 'SYSTEM_PARITY', label: '⚙️ System & Parity' }
     ];
     if (!SUBTAB_STATE.ADMIN || SUBTAB_STATE.ADMIN === 'MODULE_ACCESS' || SUBTAB_STATE.ADMIN === 'STAFF_ROLES') {
@@ -526,6 +527,11 @@
       baseCards.forEach((el) => { el.style.display = 'none'; });
       dynHost.style.display = 'block';
       renderAdminEmbeddedTicketsV12111(dynHost);
+    } else if (cur === 'AI_CALL_LOGS') {
+      baseCards.forEach((el) => { el.style.display = 'none'; });
+      dynHost.style.display = 'block';
+      if (window.SamyakV12161 && typeof window.SamyakV12161.renderCallLogs === 'function') window.SamyakV12161.renderCallLogs(dynHost);
+      else dynHost.innerHTML = '<div class="card700" style="padding:16px;">Loading 📞 AI Call Logs…</div>';
     } else if (cur === 'SYSTEM_PARITY') {
       baseCards.forEach((el) => { el.style.display = 'none'; });
       dynHost.style.display = 'block';

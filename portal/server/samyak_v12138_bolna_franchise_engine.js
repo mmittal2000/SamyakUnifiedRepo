@@ -419,6 +419,11 @@ async function ensureBolnaTablesV12138(pool) {
         `ALTER TABLE samyak_v12138_bolna_calls ADD COLUMN IF NOT EXISTS wa_kit_status VARCHAR(200) DEFAULT ''`,
         `ALTER TABLE samyak_v12138_bolna_calls ADD COLUMN IF NOT EXISTS wa_kit_message_id VARCHAR(120) DEFAULT ''`,
         `ALTER TABLE samyak_v12138_bolna_calls ADD COLUMN IF NOT EXISTS wa_kit_sent_at TIMESTAMPTZ`,
+        // v12.1.61 (Gate 180): caller attribution + Meta wamid (TEXT; the v12161 boot migration turns every VARCHAR into TEXT)
+        `ALTER TABLE samyak_v12138_bolna_calls ADD COLUMN IF NOT EXISTS initiated_by_name TEXT NOT NULL DEFAULT ''`,
+        `ALTER TABLE samyak_v12138_bolna_calls ADD COLUMN IF NOT EXISTS initiated_by_email TEXT NOT NULL DEFAULT ''`,
+        `ALTER TABLE samyak_v12138_bolna_calls ADD COLUMN IF NOT EXISTS wa_kit_wamid TEXT NOT NULL DEFAULT ''`,
+        `ALTER TABLE samyak_v12138_bolna_calls ADD COLUMN IF NOT EXISTS purpose TEXT NOT NULL DEFAULT ''`,
         `CREATE INDEX IF NOT EXISTS idx_v12143_bolna_calls_batch ON samyak_v12138_bolna_calls (batch_id)`,
         `CREATE TABLE IF NOT EXISTS samyak_v12138_bolna_batches (
            batch_id VARCHAR(60) PRIMARY KEY,
@@ -488,6 +493,8 @@ function mountSamyakV12138BolnaRoutes(app, deps = {}) {
   }, 15000).unref?.();
 
   function webhookSecretOkV12143(req, cfg) {
+    // v12.1.61: Bolna sends no secret; the v12161 pre-route verifies the execution with the Bolna API instead.
+    if (req && req.samyakBolnaVerifiedV12161) return true;
     const expectedSec = cfg && cfg.webhookSecretRaw;
     if (!expectedSec) return true;
     const provided = cleanStr(
@@ -510,7 +517,7 @@ function mountSamyakV12138BolnaRoutes(app, deps = {}) {
         agent_id: cfg.agentId,
         recipient_phone_number: `+91${ld.mobile10}`,
         from_phone_number: `+91${cleanStr(cfg.callerId).replace(/\D/g, '').slice(-10)}`,
-        user_data: { lead_id: ld.leadId, investor_name: ld.investorName, city: ld.city, batch_id: batchId }
+        user_data: { lead_id: ld.leadId, investor_name: ld.investorName, city: ld.city, batch_id: batchId, purpose: cleanStr(actor.purpose) }
       });
       if (resp && resp.status >= 200 && resp.status < 300) {
         status = 'INITIATED';
@@ -524,9 +531,11 @@ function mountSamyakV12138BolnaRoutes(app, deps = {}) {
     }
     await pool.query(
       `INSERT INTO samyak_v12138_bolna_calls
-         (call_id, lead_id, mobile_10, investor_name, city, caller_id, agent_id, initiated_by, status, summary, bolna_execution_id, batch_id, created_at, updated_at)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,NOW(),NOW())`,
-      [callId, ld.leadId, ld.mobile10, ld.investorName, ld.city, cfg.callerId, cfg.agentId, actor.email, status, summary, executionId, batchId]
+         (call_id, lead_id, mobile_10, investor_name, city, caller_id, agent_id, initiated_by, status, summary, bolna_execution_id, batch_id,
+          initiated_by_name, initiated_by_email, purpose, created_at, updated_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,NOW(),NOW())`,
+      [callId, ld.leadId, ld.mobile10, ld.investorName, ld.city, cfg.callerId, cfg.agentId, actor.email, status, summary, executionId, batchId,
+        `${actor.displayName || actor.email}${actor.purpose === 'AI_NURTURE' ? ' (AI Nurture Pool)' : ' (Bulk)'}`, actor.email, cleanStr(actor.purpose)]
     ).catch((e) => console.error('[V12143_BOLNA_BATCH_CALL_LOG_ERR]', e && e.message));
     if (ld.leadId) {
       const ev = { ts: nowIstStamp(), type: 'BOLNA_AI_CALL', actor: `${actor.displayName || actor.email} (AI Batch)`, stage: 'AI Call', callId, batchId, status, note: summary };
@@ -742,9 +751,10 @@ function mountSamyakV12138BolnaRoutes(app, deps = {}) {
     if (!dryRun) {
       await pool.query(
         `INSERT INTO samyak_v12138_bolna_calls
-           (call_id, lead_id, mobile_10, investor_name, city, caller_id, agent_id, initiated_by, status, summary, bolna_execution_id, created_at, updated_at)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,NOW(),NOW())`,
-        [callId, leadId, mobile10, investorName, city, cfg.callerId, cfg.agentId, a.email, status, summary, executionId]
+           (call_id, lead_id, mobile_10, investor_name, city, caller_id, agent_id, initiated_by, status, summary, bolna_execution_id,
+            initiated_by_name, initiated_by_email, created_at, updated_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,NOW(),NOW())`,
+        [callId, leadId, mobile10, investorName, city, cfg.callerId, cfg.agentId, a.email, status, summary, executionId, a.displayName || a.email, a.email]
       );
       if (leadRow && leadRow.lead_id) {
         const prevTl = Array.isArray(leadRow.timeline_json) ? leadRow.timeline_json : [];
@@ -755,7 +765,8 @@ function mountSamyakV12138BolnaRoutes(app, deps = {}) {
           stage: 'AI Call',
           callId,
           status,
-          note: summary
+          triggeredBy: a.displayName || a.email,
+          note: `${summary} · Triggered by: ${a.displayName || a.email}`
         }].concat(prevTl).slice(0, 120);
         await pool.query(
           `UPDATE franchise_b2b_leads_v854 SET timeline_json = $2::jsonb, updated_at = NOW(), last_activity_at = NOW() WHERE lead_id = $1`,
@@ -844,114 +855,137 @@ function mountSamyakV12138BolnaRoutes(app, deps = {}) {
     if (matchedLead) leadId = matchedLead.lead_id;
 
     let kit = { attempted: false, reason: 'DRY_RUN', note: '' };
+    let persisted = false;
+    let saveError = '';
     if (!dryRun) {
-      await pool.query(
-        `INSERT INTO samyak_v12138_bolna_calls
-           (call_id, lead_id, mobile_10, investor_name, city, caller_id, agent_id, initiated_by, status, duration_sec, summary, transcript, recording_url, bolna_execution_id, raw_payload_json,
-            lead_temperature, next_action, city_and_area, space_and_budget, background_and_notes, extracted_json, created_at, updated_at)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,'BOLNA_WEBHOOK',$8,$9,$10,$11,$12,$13,$14::jsonb,$15,$16,$17,$18,$19,$20::jsonb,NOW(),NOW())
-         ON CONFLICT (call_id) DO UPDATE SET
-           lead_id = CASE WHEN EXCLUDED.lead_id <> '' THEN EXCLUDED.lead_id ELSE samyak_v12138_bolna_calls.lead_id END,
-           status = EXCLUDED.status,
-           duration_sec = EXCLUDED.duration_sec,
-           summary = CASE WHEN EXCLUDED.summary <> '' THEN EXCLUDED.summary ELSE samyak_v12138_bolna_calls.summary END,
-           transcript = CASE WHEN EXCLUDED.transcript <> '' THEN EXCLUDED.transcript ELSE samyak_v12138_bolna_calls.transcript END,
-           recording_url = CASE WHEN EXCLUDED.recording_url <> '' THEN EXCLUDED.recording_url ELSE samyak_v12138_bolna_calls.recording_url END,
-           lead_temperature = CASE WHEN EXCLUDED.lead_temperature <> '' THEN EXCLUDED.lead_temperature ELSE samyak_v12138_bolna_calls.lead_temperature END,
-           next_action = CASE WHEN EXCLUDED.next_action <> '' THEN EXCLUDED.next_action ELSE samyak_v12138_bolna_calls.next_action END,
-           city_and_area = CASE WHEN EXCLUDED.city_and_area <> '' THEN EXCLUDED.city_and_area ELSE samyak_v12138_bolna_calls.city_and_area END,
-           space_and_budget = CASE WHEN EXCLUDED.space_and_budget <> '' THEN EXCLUDED.space_and_budget ELSE samyak_v12138_bolna_calls.space_and_budget END,
-           background_and_notes = CASE WHEN EXCLUDED.background_and_notes <> '' THEN EXCLUDED.background_and_notes ELSE samyak_v12138_bolna_calls.background_and_notes END,
-           extracted_json = EXCLUDED.extracted_json,
-           raw_payload_json = EXCLUDED.raw_payload_json,
-           updated_at = NOW()`,
-        [
-          // v12.1.44: clamp every bounded column (live 500 "value too long for type character varying(40)").
-          callId.slice(0, 80), cleanStr(leadId).slice(0, 80), cleanStr(mobile10 || (matchedLead ? matchedLead.mobile_10 : '')).slice(0, 20),
-          cleanStr((matchedLead && matchedLead.investor_name) || userData.investor_name || '').slice(0, 200),
-          cleanStr((matchedLead && matchedLead.city) || userData.city || ex.cityAndArea || '').slice(0, 120),
-          cleanStr(cfg.callerId).slice(0, 32), cleanStr(b.agent_id || cfg.agentId).slice(0, 128),
-          status.slice(0, 40), durationSec, summary, transcript, recordingUrl, execId.slice(0, 120), JSON.stringify(b || {}),
-          cleanStr(ex.leadTemperature).slice(0, 40), ex.nextAction, ex.cityAndArea, ex.spaceAndBudget, ex.backgroundAndNotes, JSON.stringify(ex)
-        ]
-      );
+      // v12.1.61 (Gate 180): DB save, Auto-WhatsApp and timeline / task each run in their own try / catch with
+      // structured [Bolna Webhook] logs — one failing step can no longer 500 the webhook or block the others.
+      try {
+        await pool.query(
+          `INSERT INTO samyak_v12138_bolna_calls
+             (call_id, lead_id, mobile_10, investor_name, city, caller_id, agent_id, initiated_by, status, duration_sec, summary, transcript, recording_url, bolna_execution_id, raw_payload_json,
+              lead_temperature, next_action, city_and_area, space_and_budget, background_and_notes, extracted_json, created_at, updated_at)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,'BOLNA_WEBHOOK',$8,$9,$10,$11,$12,$13,$14::jsonb,$15,$16,$17,$18,$19,$20::jsonb,NOW(),NOW())
+           ON CONFLICT (call_id) DO UPDATE SET
+             lead_id = CASE WHEN EXCLUDED.lead_id <> '' THEN EXCLUDED.lead_id ELSE samyak_v12138_bolna_calls.lead_id END,
+             status = EXCLUDED.status,
+             duration_sec = EXCLUDED.duration_sec,
+             summary = CASE WHEN EXCLUDED.summary <> '' THEN EXCLUDED.summary ELSE samyak_v12138_bolna_calls.summary END,
+             transcript = CASE WHEN EXCLUDED.transcript <> '' THEN EXCLUDED.transcript ELSE samyak_v12138_bolna_calls.transcript END,
+             recording_url = CASE WHEN EXCLUDED.recording_url <> '' THEN EXCLUDED.recording_url ELSE samyak_v12138_bolna_calls.recording_url END,
+             lead_temperature = CASE WHEN EXCLUDED.lead_temperature <> '' THEN EXCLUDED.lead_temperature ELSE samyak_v12138_bolna_calls.lead_temperature END,
+             next_action = CASE WHEN EXCLUDED.next_action <> '' THEN EXCLUDED.next_action ELSE samyak_v12138_bolna_calls.next_action END,
+             city_and_area = CASE WHEN EXCLUDED.city_and_area <> '' THEN EXCLUDED.city_and_area ELSE samyak_v12138_bolna_calls.city_and_area END,
+             space_and_budget = CASE WHEN EXCLUDED.space_and_budget <> '' THEN EXCLUDED.space_and_budget ELSE samyak_v12138_bolna_calls.space_and_budget END,
+             background_and_notes = CASE WHEN EXCLUDED.background_and_notes <> '' THEN EXCLUDED.background_and_notes ELSE samyak_v12138_bolna_calls.background_and_notes END,
+             extracted_json = EXCLUDED.extracted_json,
+             raw_payload_json = EXCLUDED.raw_payload_json,
+             updated_at = NOW()`,
+          [
+            // v12.1.44: clamp every bounded column (live 500 "value too long for type character varying(40)").
+            callId.slice(0, 80), cleanStr(leadId).slice(0, 80), cleanStr(mobile10 || (matchedLead ? matchedLead.mobile_10 : '')).slice(0, 20),
+            cleanStr((matchedLead && matchedLead.investor_name) || userData.investor_name || '').slice(0, 200),
+            cleanStr((matchedLead && matchedLead.city) || userData.city || ex.cityAndArea || '').slice(0, 120),
+            cleanStr(cfg.callerId).slice(0, 32), cleanStr(b.agent_id || cfg.agentId).slice(0, 128),
+            status.slice(0, 40), durationSec, summary, transcript, recordingUrl, execId.slice(0, 120), JSON.stringify(b || {}),
+            cleanStr(ex.leadTemperature).slice(0, 40), ex.nextAction, ex.cityAndArea, ex.spaceAndBudget, ex.backgroundAndNotes, JSON.stringify(ex)
+          ]
+        );
+        persisted = true;
+      } catch (eSave) {
+        saveError = cleanStr(eSave && eSave.message).slice(0, 200);
+        console.error(`[Bolna Webhook] DB_SAVE_FAILED ${JSON.stringify({ callId, execId: execId.slice(0, 64), error: saveError })}`);
+      }
 
-      // Idempotent WhatsApp Franchise Kit: atomic claim on this execution's row (one webhook delivery wins).
+      // Idempotent WhatsApp Franchise Kit (approved Meta template only — delivers outside the 24 h window).
       const kitMobile = mobile10 || cleanStr(matchedLead && matchedLead.mobile_10);
-      // v12.1.49: the Franchise Kit goes out at most once per lead / mobile (not once per call).
-      const kitSentBefore = await pool.query(
-        `SELECT 1 FROM samyak_v12138_bolna_calls
-          WHERE call_id <> $3 AND wa_kit_status IN ('SENT', 'SENDING')
-            AND ((COALESCE($1, '') <> '' AND lead_id = $1) OR (COALESCE($2, '') <> '' AND mobile_10 = $2)) LIMIT 1`,
-        [cleanStr(leadId), cleanStr(kitMobile), callId.slice(0, 80)]
-      ).then((r) => Boolean(r && r.rows && r.rows.length)).catch(() => false);
-      const decision = shouldAutoSendKitV12143({ status, durationSec, leadTemperature: ex.leadTemperature, alreadySent: kitSentBefore, mobile10: kitMobile, executionId: execId });
-      kit = { attempted: false, reason: decision.reason, note: '' };
-      if (decision.send) {
-        const claim = await pool.query(
-          `UPDATE samyak_v12138_bolna_calls SET wa_kit_status = 'SENDING', updated_at = NOW()
-            WHERE call_id = $1 AND COALESCE(wa_kit_status, '') = '' RETURNING call_id`,
-          [callId]
-        ).catch(() => ({ rowCount: 0, rows: [] }));
-        if (!claim || !(claim.rowCount || (claim.rows && claim.rows.length))) {
-          kit = { attempted: false, reason: 'ALREADY_SENT_FOR_EXECUTION', note: '' };
-        } else {
-          const invName = cleanStr((matchedLead && matchedLead.investor_name) || userData.investor_name || 'Partner Prospect');
-          const kitCity = cleanStr(ex.cityAndArea || (matchedLead && matchedLead.city) || 'India');
-          const tplRes = await sendWa10777V12143(buildKitTemplatePayloadV12143({
-            to10: kitMobile, investorName: invName, city: kitCity, refCode: `AI-${execId.slice(-8)}`,
-            templateName: cleanStr(process.env.WA_FRANCHISE_10777_KIT_TEMPLATE || KIT_TEMPLATE_DEFAULT_V12143)
-          }), { fetchImpl });
-          const docRes = tplRes.ok ? await sendWa10777V12143(buildKitDocumentPayloadV12143({ to10: kitMobile }), { fetchImpl }) : { ok: false, error: 'skipped (template failed)' };
-          const note = tplRes.ok
-            ? `${WA_KIT_SENT_NOTE_V12143} (template ${tplRes.messageId || 'ok'}${docRes.ok ? `; booklet PDF ${docRes.messageId || 'ok'}` : `; booklet PDF not delivered: ${docRes.error}`})`
-            : `❌ WhatsApp Franchise Kit NOT sent from 74138.10777 — Meta: ${tplRes.error}`;
-          await pool.query(
-            `UPDATE samyak_v12138_bolna_calls SET wa_kit_status = $2, wa_kit_message_id = $3, wa_kit_sent_at = CASE WHEN $4::boolean THEN NOW() ELSE wa_kit_sent_at END, updated_at = NOW() WHERE call_id = $1`,
-            [callId, (tplRes.ok ? 'SENT' : `FAILED: ${tplRes.error}`).slice(0, 200), cleanStr(tplRes.messageId || ''), Boolean(tplRes.ok)]
-          ).catch(() => {});
-          kit = { attempted: true, ok: Boolean(tplRes.ok), reason: decision.reason, note };
+      if (persisted) {
+        try {
+          // v12.1.61: at most once per lead / mobile per 7 days (v12.1.49 rule was once ever).
+          const kitSentBefore = await pool.query(require('./samyak_v12161_release_engine').kitSentRecentlySqlV12161(), [cleanStr(leadId), cleanStr(kitMobile), callId.slice(0, 80)])
+            .then((r) => Boolean(r && r.rows && r.rows.length)).catch(() => false);
+          const decision = shouldAutoSendKitV12143({ status, durationSec, leadTemperature: ex.leadTemperature, alreadySent: kitSentBefore, mobile10: kitMobile, executionId: execId });
+          kit = { attempted: false, reason: decision.reason === 'ALREADY_SENT_FOR_EXECUTION' && kitSentBefore ? 'ALREADY_SENT_LAST_7_DAYS' : decision.reason, note: '' };
+          if (decision.send) {
+            const claim = await pool.query(
+              `UPDATE samyak_v12138_bolna_calls SET wa_kit_status = 'SENDING', updated_at = NOW()
+                WHERE call_id = $1 AND COALESCE(wa_kit_status, '') = '' RETURNING call_id`,
+              [callId]
+            ).catch(() => ({ rowCount: 0, rows: [] }));
+            if (!claim || !(claim.rowCount || (claim.rows && claim.rows.length))) {
+              kit = { attempted: false, reason: 'ALREADY_SENT_FOR_EXECUTION', note: '' };
+            } else {
+              const invName = cleanStr((matchedLead && matchedLead.investor_name) || userData.investor_name || 'Partner Prospect');
+              const kitCity = cleanStr(ex.cityAndArea || (matchedLead && matchedLead.city) || 'India');
+              const tplRes = await sendWa10777V12143(buildKitTemplatePayloadV12143({
+                to10: kitMobile, investorName: invName, city: kitCity, refCode: `AI-${execId.slice(-8)}`,
+                templateName: cleanStr(process.env.WA_FRANCHISE_10777_KIT_TEMPLATE || KIT_TEMPLATE_DEFAULT_V12143)
+              }), { fetchImpl });
+              // The booklet PDF is a free-form session message: Meta rejects it (#131047) outside the 24 h window, so it is
+              // sent only when explicitly enabled (e.g. once the lead has replied). The template itself always goes.
+              const docRes = tplRes.ok && cleanStr(process.env.WA_FRANCHISE_10777_KIT_SEND_BOOKLET_DOC) === '1'
+                ? await sendWa10777V12143(buildKitDocumentPayloadV12143({ to10: kitMobile }), { fetchImpl })
+                : null;
+              const wamid = cleanStr(tplRes.messageId || '');
+              const note = tplRes.ok
+                ? `${WA_KIT_SENT_NOTE_V12143} (template wamid ${wamid || 'ok'}${docRes ? (docRes.ok ? `; booklet PDF ${docRes.messageId || 'ok'}` : `; booklet PDF not delivered: ${docRes.error}`) : ''})`
+                : `❌ WhatsApp Franchise Kit NOT sent from 74138.10777 — Meta: ${tplRes.error}`;
+              await pool.query(
+                `UPDATE samyak_v12138_bolna_calls SET wa_kit_status = $2, wa_kit_message_id = $3, wa_kit_wamid = $3, wa_kit_sent_at = CASE WHEN $4::boolean THEN NOW() ELSE wa_kit_sent_at END, updated_at = NOW() WHERE call_id = $1`,
+                [callId, tplRes.ok ? 'SENT' : `FAILED: ${tplRes.error}`, wamid, Boolean(tplRes.ok)]
+              ).catch((e) => console.error(`[Bolna Webhook] WA_KIT_STATUS_SAVE_FAILED ${JSON.stringify({ callId, error: cleanStr(e && e.message).slice(0, 160) })}`));
+              kit = { attempted: true, ok: Boolean(tplRes.ok), reason: decision.reason, note, wamid, error: tplRes.ok ? '' : cleanStr(tplRes.error) };
+              console.log(`[Bolna Webhook] WA_KIT ${JSON.stringify({ callId, ok: Boolean(tplRes.ok), wamid, error: tplRes.ok ? '' : cleanStr(tplRes.error).slice(0, 160) })}`);
+            }
+          }
+        } catch (eKit) {
+          kit = { attempted: false, reason: 'KIT_STEP_FAILED', note: '' };
+          console.error(`[Bolna Webhook] WA_KIT_FAILED ${JSON.stringify({ callId, error: cleanStr(eKit && eKit.message).slice(0, 160) })}`);
         }
       }
 
       if (matchedLead && matchedLead.lead_id) {
-        const prevTl = Array.isArray(matchedLead.timeline_json) ? matchedLead.timeline_json : [];
-        const ev = {
-          ts: nowIstStamp(),
-          type: 'BOLNA_AI_CALL',
-          actor: 'Bolna AI (74138.10777)',
-          stage: status,
-          callId,
-          executionId: execId,
-          durationSec,
-          callDuration: durationSec || undefined,
-          recordingUrl,
-          leadTemperature: ex.leadTemperature,
-          nextAction: ex.nextAction,
-          cityAndArea: ex.cityAndArea,
-          spaceAndBudget: ex.spaceAndBudget,
-          backgroundAndNotes: ex.backgroundAndNotes,
-          note: `${summary}${durationSec ? ` · Duration: ${durationSec}s` : ''}${transcript ? ` · Transcript captured (${transcript.length} chars)` : ''}`
-        };
-        const events = [ev];
-        if (kit.attempted) events.unshift({ ts: nowIstStamp(), type: 'WA_KIT_AUTO_SEND', actor: 'Bolna AI → WhatsApp 74138.10777', stage: kit.ok ? 'Kit Sent' : 'Kit Failed', callId, note: kit.note });
-        const nextTl = events.concat(prevTl).slice(0, 120);
-        await pool.query(
-          `UPDATE franchise_b2b_leads_v854
-              SET timeline_json = $2::jsonb,
-                  call_count = COALESCE(call_count, 0) + 1,
-                  last_called = $3,
-                  updated_at = NOW(),
-                  last_activity_at = NOW()
-            WHERE lead_id = $1`,
-          [matchedLead.lead_id, JSON.stringify(nextTl), nowIstStamp().slice(0, 10)]
-        ).catch((e) => console.error('[V12143_BOLNA_WEBHOOK_TIMELINE_ERR]', e && e.message));
+        try {
+          const prevTl = Array.isArray(matchedLead.timeline_json) ? matchedLead.timeline_json : [];
+          const ev = {
+            ts: nowIstStamp(),
+            type: 'BOLNA_AI_CALL',
+            actor: 'Bolna AI (74138.10777)',
+            stage: status,
+            callId,
+            executionId: execId,
+            durationSec,
+            callDuration: durationSec || undefined,
+            recordingUrl,
+            leadTemperature: ex.leadTemperature,
+            nextAction: ex.nextAction,
+            cityAndArea: ex.cityAndArea,
+            spaceAndBudget: ex.spaceAndBudget,
+            backgroundAndNotes: ex.backgroundAndNotes,
+            note: `${summary}${durationSec ? ` · Duration: ${durationSec}s` : ''}${transcript ? ` · Transcript captured (${transcript.length} chars)` : ''}`
+          };
+          const events = [ev];
+          if (kit.attempted) events.unshift({ ts: nowIstStamp(), type: 'WA_KIT_AUTO_SEND', actor: 'Bolna AI → WhatsApp 74138.10777', stage: kit.ok ? 'Kit Sent' : 'Kit Failed', callId, waKitStatus: kit.ok ? 'SENT' : 'FAILED', waKitWamid: kit.wamid || '', waKitError: kit.error || '', note: kit.note });
+          const nextTl = events.concat(prevTl).slice(0, 120);
+          await pool.query(
+            `UPDATE franchise_b2b_leads_v854
+                SET timeline_json = $2::jsonb,
+                    call_count = COALESCE(call_count, 0) + 1,
+                    last_called = $3,
+                    updated_at = NOW(),
+                    last_activity_at = NOW()
+              WHERE lead_id = $1`,
+            [matchedLead.lead_id, JSON.stringify(nextTl), nowIstStamp().slice(0, 10)]
+          );
+        } catch (eTl) {
+          console.error(`[Bolna Webhook] TIMELINE_FAILED ${JSON.stringify({ callId, leadId: matchedLead.lead_id, error: cleanStr(eTl && eTl.message).slice(0, 160) })}`);
+        }
       }
       await truthLockV12136.bumpGlobalMutationEpochV12136(pool, 'GLOBAL', 'v12138_bolna_webhook', 'bolna_webhook').catch(() => {});
     }
 
     return res.json({
-      ok: true,
+      ok: Boolean(dryRun || persisted),
       dryRun,
       callId,
       leadId,
@@ -962,7 +996,9 @@ function mountSamyakV12138BolnaRoutes(app, deps = {}) {
       waKit: kit,
       recordingStored: Boolean(recordingUrl),
       transcriptStored: Boolean(transcript),
-      timelineUpdated: Boolean(matchedLead && matchedLead.lead_id && !dryRun)
+      timelineUpdated: Boolean(matchedLead && matchedLead.lead_id && !dryRun),
+      persisted: dryRun ? false : persisted,
+      saveError: saveError || undefined
     });
   });
 
@@ -1121,7 +1157,8 @@ function mountSamyakV12138BolnaRoutes(app, deps = {}) {
        VALUES ($1,'QUEUED',$2,$3,$4,$5::jsonb,$6,NOW(),NOW())`,
       [batchId, sel.queue.length, sel.skippedTotal, opts.concurrency, JSON.stringify(sel.skipped), a.email]
     );
-    const job = runBolnaBatchV12143(pool, batchId, sel.queue, cfg, apiKey, a, opts.concurrency)
+    const batchActor = Object.assign({}, a, { purpose: cleanStr(req.body && req.body.purpose).toUpperCase() === 'AI_NURTURE' ? 'AI_NURTURE' : '' });
+    const job = runBolnaBatchV12143(pool, batchId, sel.queue, cfg, apiKey, batchActor, opts.concurrency)
       .catch(async (e) => {
         console.error('[V12143_BOLNA_BATCH_ERR]', batchId, e && e.message);
         await pool.query(`UPDATE samyak_v12138_bolna_batches SET status = 'FAILED', last_error = $2, updated_at = NOW() WHERE batch_id = $1`, [batchId, cleanStr(e && e.message).slice(0, 500)]).catch(() => {});

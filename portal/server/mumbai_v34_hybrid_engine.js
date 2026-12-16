@@ -3611,6 +3611,7 @@ body[data-smyk-auth-state="unauthenticated"] {
   <link rel="stylesheet" href="/portal-cdn/v260/samyak-v12153-ui-clean.css?v=12153&g=171&k=174">
   <link rel="stylesheet" href="/portal-cdn/v260/samyak-v12156-inline-rows.css?v=12156&g=175">
   <link rel="stylesheet" href="/portal-cdn/v260/samyak-v12160-ux.css?v=12160&g=179">
+  <link rel="stylesheet" href="/portal-cdn/v260/samyak-v12161-ux.css?v=12161&g=180">
 <meta name="samyak-v890-complete-bundle" content="/portal-cdn/v260/samyak-v890-complete-ux-actions-analytics-videos.js?v=12132&b=12132&z=12132&p=161&t=12150">
 <meta name="samyak-v900-world-class-bundle" content="/portal-cdn/v260/samyak-v900-buddy-academy-onboarding-pulse.js?v=12126&b=12126&t=12150">
 <meta name="samyak-v910-master-bundle" content="/portal-cdn/v260/samyak-v910-clean-topbar-10rows-muse-voice-gbp.js?v=12133&b=12133&r=12133&t=12150">
@@ -3681,20 +3682,20 @@ ${HEAD_ANTI_FLICKER_V532}
 </header>
 <main id="smyk700AppleOsStage"></main>
 <script defer src="/portal-cdn/v260/samyak-v1136-pictorial-charts.js?v=11360&b=9998"></script>
-<script defer src="/portal-cdn/v260/samyak-v700-apple-os.js?v=12143&b=12143&z=12143&r=12143&p=158&q=159&g=161&t=12150&u=12153&k=174&s=177"></script>
+<script defer src="/portal-cdn/v260/samyak-v700-apple-os.js?v=12143&b=12143&z=12143&r=12143&p=158&q=159&g=161&t=12150&u=12153&k=174&s=177&h=180"></script>
 <meta name="samyak-v871-counselor-qr" content="/portal-cdn/v260/samyak-v871-counselor-razorpay-bo.js?v=9700&b=12123" />
 <meta name="samyak-v880-unified-bundle" content="/portal-cdn/v260/samyak-v880-unified-care-videos-sims.js?v=9700&b=9998" />
 <script defer src="/portal-cdn/v260/samyak-v860-accounting-nav-emi.js?v=9700&b=9998&r=10640&k=173"></script>
 <script defer src="/portal-cdn/v260/samyak-shell-v2.js?v=12140&t=12151&k=174"></script>
 <script defer src="/portal-cdn/v260/samyak_muse_companion_v1080.js?v=12138&r=12138"></script>
 <script defer src="/portal-cdn/v260/samyak-v1110-samyak-brain-ui.js?v=12138e&b=12138e&u=12153"></script>
-<script defer src="/portal-cdn/v260/samyak-v12137-platform.js?v=12138g&k=172"></script>
+<script defer src="/portal-cdn/v260/samyak-v12137-platform.js?v=12138g&k=172&h=180"></script>
 <script defer src="/portal-cdn/v260/samyak-v1200-joyful-os-cmdk-audit.js?v=12000&b=9998"></script>
 <script defer src="/portal-cdn/v260/samyak-v1211-cmd-personal-hub.js?v=12128&b=12128&u=12153"></script>
 <script defer src="/portal-cdn/v260/samyak-v1210-risk-shield-telemetry.min.js?v=12100&b=9998"></script>
 <script defer src="/portal-cdn/v260/samyak-v1213-reliability-kits-tasks-bento.min.js?v=12138&b=12138"></script>
 <script defer src="/portal-cdn/v260/samyak-v1219-helpdesk-tickets.js?v=12138&b=12138&k=174"></script>
-<script defer src="/portal-cdn/v260/samyak-v12111-subtab-isolation-polish.js?v=12111&b=12138&u=12153"></script>
+<script defer src="/portal-cdn/v260/samyak-v12111-subtab-isolation-polish.js?v=12111&b=12138&u=12153&h=180"></script>
 <script defer src="/portal-cdn/v260/samyak-v12143-admin-pending.js?v=12143&p=158&s=177"></script>
 <script defer src="/portal-cdn/v260/samyak-v12144-mega-release.js?v=12144&p=160&t=12150"></script>
 <script defer src="/portal-cdn/v260/samyak-v12144b-tasks-hub.js?v=12144b&p=161&t=12150&k=172&r=176&s=177"></script>
@@ -3702,7 +3703,7 @@ ${HEAD_ANTI_FLICKER_V532}
 <script defer src="/portal-cdn/v260/samyak-v12146-sales-cockpit.js?v=12146&p=164&t=12150&u=12153&k=174&r=175&s=177&g=178&h=179"></script>
 <script defer src="/portal-cdn/v260/samyak-v12147-partner-hiring.js?v=12147&p=165&t=12150"></script>
 <script defer src="/portal-cdn/v260/samyak-v12148-desk-intel.js?v=12148&p=166&t=12150&r=175"></script>
-<script defer src="/portal-cdn/v260/samyak-v12149-bolna-desks.js?v=12149&g=167"></script>
+<script defer src="/portal-cdn/v260/samyak-v12149-bolna-desks.js?v=12149&g=167&h=180"></script>
 <script defer src="/portal-cdn/v260/samyak-v12150-pro-ui.js?v=12150&g=168"></script>
 <script defer src="/portal-cdn/v260/samyak-v12153-ui-clean.js?v=12153&g=171&k=174"></script>
 <script defer src="/portal-cdn/v260/samyak-v12156-inline-rows.js?v=12156&g=176"></script>
@@ -3710,6 +3711,7 @@ ${HEAD_ANTI_FLICKER_V532}
 <script defer src="/portal-cdn/v260/samyak-v12158-ux.js?v=12158&g=177"></script>
 <script defer src="/portal-cdn/v260/samyak-v12159-ux.js?v=12159&g=178"></script>
 <script defer src="/portal-cdn/v260/samyak-v12160-ux.js?v=12160&g=179"></script>
+<script defer src="/portal-cdn/v260/samyak-v12161-ux.js?v=12161&g=180"></script>
 <script defer src="/portal-cdn/v260/samyak-v1214-mobile-app-camera-attendance.min.js?v=12127&b=12127"></script>
 <script defer src="/portal-cdn/v260/samyak-v1215-cert-forms-settlement-hisab.min.js?v=12150&b=9998"></script>
 <meta name="samyak-lazy-module" data-module="night-build-os" content="/portal-cdn/v260/samyak-v12135-night-build-os.js?v=12140&u=12153" />
@@ -3717,7 +3719,7 @@ ${HEAD_ANTI_FLICKER_V532}
 <meta name="samyak-lazy-module" data-module="v12128-hub" content="/portal-cdn/v260/samyak-v12128-partners-expenses-sitemap.js?v=12140&t=12150&u=12153" />
 <meta name="samyak-lazy-module" data-module="v12129-hub" content="/portal-cdn/v260/samyak-v12129-hr-letters-and-pagination.js?v=12132" />
 <meta name="samyak-lazy-module" data-module="v12132-cash-forms" content="/portal-cdn/v260/samyak-v12132-cash-ssot-and-3forms.js?v=12143" />
-<meta name="samyak-lazy-module" data-module="franchise-b2b" content="/portal-cdn/v260/samyak-v854-franchise-meritto-b2b.js?v=12146&b=12146&z=12146&p=164&t=12150&s=177" />
+<meta name="samyak-lazy-module" data-module="franchise-b2b" content="/portal-cdn/v260/samyak-v854-franchise-meritto-b2b.js?v=12146&b=12146&z=12146&p=164&t=12150&s=177&h=180" />
 <meta name="samyak-lazy-module" data-module="alumni" content="/portal-cdn/v260/samyak-v1180-alumni-placements-hub.js?v=12125c&b=12125c" />
 <meta name="samyak-lazy-module" data-module="voc" content="/portal-cdn/v260/samyak-v1190-student-voc-dashboard.js?v=11900&b=12122" />
 <meta name="samyak-lazy-module" data-module="seo-command" content="/portal-cdn/v260/samyak-v12122-seo-visibility-command.js?v=12122" />
@@ -3728,7 +3730,7 @@ ${HEAD_ANTI_FLICKER_V532}
 <meta name="samyak-lazy-module" data-module="pnl" content="/portal-cdn/v260/samyak-v1150-dual-pnl-coach.js?v=11360&b=12116" />
 <meta name="samyak-lazy-module" data-module="accountability" content="/portal-cdn/v260/samyak-v1170-accountability-trends.js?v=11360&b=12118" />
 <meta name="samyak-lazy-module" data-module="kanha-v2-live" content="/portal-cdn/v260/samyak-v12121-kanha-3d-live.js?v=12127&t=12151&k=172" />
-<meta name="samyak-lazy-module" data-module="desks-v12155" content="/portal-cdn/v260/samyak-v12155-desks.js?v=12155&g=174" />
+<meta name="samyak-lazy-module" data-module="desks-v12155" content="/portal-cdn/v260/samyak-v12155-desks.js?v=12155&g=174&h=180" />
 </body>
 </html>`;
 
