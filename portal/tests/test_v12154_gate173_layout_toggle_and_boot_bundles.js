@@ -56,7 +56,7 @@ function staticChecks() {
   check('Main portal page template located in the SSR engine', ssr.length > 1000);
   const deferTags = count(ssr, /<script defer src="\/portal-cdn\/v260\//g);
   check(`Manifest covers every classic deferred script (${A.DEFER.length} = ${deferTags} in SSR)`, deferTags === A.DEFER.length);
-  check(`Manifest covers every classic stylesheet (${A.CSS.length} = 20)`, A.CSS.length === 20 && count(ssr, /<link rel="stylesheet" href="\/portal-cdn\/v260\//g) === 20);
+  check(`Manifest covers every classic stylesheet (${A.CSS.length} = 21)`, A.CSS.length === 21 && count(ssr, /<link rel="stylesheet" href="\/portal-cdn\/v260\//g) === 21);
   const missing = [];
   A.CSS.forEach((u) => { if (count(ssr, new RegExp('<link rel="stylesheet" href="/portal-cdn/v260/' + reEsc(A.fileOf(u)) + '[?"]', 'g')) !== 1) missing.push(A.fileOf(u)); });
   A.DEFER.forEach((u) => { if (count(ssr, new RegExp('<script defer src="/portal-cdn/v260/' + reEsc(A.fileOf(u)) + '[?"]', 'g')) !== 1) missing.push(A.fileOf(u)); });
@@ -296,7 +296,7 @@ async function classicFallback(base) {
   await fetch(base + '/__harness/identity', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: IDENTITIES.CMD, displayName: 'CMD' }) });
   const res = await fetch(`${base}/?assets=classic`);
   const html = await res.text();
-  check('?assets=classic serves the classic tags untouched (32 scripts, 20 stylesheets)', res.headers.get('x-samyak-assets') === 'classic' && count(html, /<script[^>]* src=/g) === 32 && count(html, /rel="stylesheet"/g) === 20, `${res.headers.get('x-samyak-assets')} ${count(html, /<script[^>]* src=/g)} ${count(html, /rel="stylesheet"/g)}`);
+  check('?assets=classic serves the classic tags untouched (33 scripts, 21 stylesheets — v12.1.60 adds samyak-v12160-ux.js + .css)', res.headers.get('x-samyak-assets') === 'classic' && count(html, /<script[^>]* src=/g) === 33 && count(html, /rel="stylesheet"/g) === 21, `${res.headers.get('x-samyak-assets')} ${count(html, /<script[^>]* src=/g)} ${count(html, /rel="stylesheet"/g)}`);
   const drifted = html.replace(/<script defer src="\/portal-cdn\/v260\/samyak-v12148-desk-intel\.js[^"]*"><\/script>\n?/, '');
   const r = A.renderAssetsV12154(drifted, { query: {} });
   check('Template drift (a tag missing) → classic tags served untouched, never a lost script', r.mode === 'classic-drift' && r.html === drifted && /v12148/.test(r.drift.join(',')), JSON.stringify({ mode: r.mode, drift: r.drift }));

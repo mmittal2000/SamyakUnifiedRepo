@@ -32,7 +32,8 @@ const CSS = [
   '/portal-cdn/v260/samyak-shell-v2.css',
   '/portal-cdn/v260/samyak-tokens.css',
   '/portal-cdn/v260/samyak-v12153-ui-clean.css',
-  '/portal-cdn/v260/samyak-v12156-inline-rows.css'
+  '/portal-cdn/v260/samyak-v12156-inline-rows.css',
+  '/portal-cdn/v260/samyak-v12160-ux.css'
 ];
 
 // Render-blocking synchronous script in <head> (inlined in bundle mode).
@@ -69,6 +70,7 @@ const DEFER = [
   '/portal-cdn/v260/samyak-v12157-approvals.js',
   '/portal-cdn/v260/samyak-v12158-ux.js',
   '/portal-cdn/v260/samyak-v12159-ux.js',
+  '/portal-cdn/v260/samyak-v12160-ux.js',
   '/portal-cdn/v260/samyak-v1214-mobile-app-camera-attendance.min.js',
   '/portal-cdn/v260/samyak-v1215-cert-forms-settlement-hisab.min.js'
 ];

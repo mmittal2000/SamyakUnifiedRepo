@@ -1863,6 +1863,13 @@ function mountV735Routes(app, getPool, v700Api) {
             newValue: payload.newValue
           })
         : { isMoneyMutation: /fee|discount|amount|refund|cancel|loan|paid|total/i.test(fldLbl + ' ' + rsnTxt), autoApprove: false, remark: '' };
+      // v12.1.60 (TKT-2026-1088): "auto-apply" needs a concrete new value. A request whose change is only described in
+      // the remarks (new value empty) was marked APPROVED with nothing to apply, so the record never changed. Such
+      // requests now stay PENDING for a human reviewer (Corrections queue) instead of being silently "approved".
+      if (cls793.autoApprove && !cleanStr(payload.newValue || payload.requestedChange || '')) {
+        cls793.autoApprove = false;
+        cls793.remark = '';
+      }
       const crObj = {
         requestId: crId,
         timestampIst: new Date(Date.now() + 19800000).toISOString().slice(0, 16).replace('T', ' '),

@@ -3610,12 +3610,13 @@ body[data-smyk-auth-state="unauthenticated"] {
   <link rel="stylesheet" href="/portal-cdn/v260/samyak-tokens.css?v=12150&g=168">
   <link rel="stylesheet" href="/portal-cdn/v260/samyak-v12153-ui-clean.css?v=12153&g=171&k=174">
   <link rel="stylesheet" href="/portal-cdn/v260/samyak-v12156-inline-rows.css?v=12156&g=175">
+  <link rel="stylesheet" href="/portal-cdn/v260/samyak-v12160-ux.css?v=12160&g=179">
 <meta name="samyak-v890-complete-bundle" content="/portal-cdn/v260/samyak-v890-complete-ux-actions-analytics-videos.js?v=12132&b=12132&z=12132&p=161&t=12150">
 <meta name="samyak-v900-world-class-bundle" content="/portal-cdn/v260/samyak-v900-buddy-academy-onboarding-pulse.js?v=12126&b=12126&t=12150">
 <meta name="samyak-v910-master-bundle" content="/portal-cdn/v260/samyak-v910-clean-topbar-10rows-muse-voice-gbp.js?v=12133&b=12133&r=12133&t=12150">
 <meta name="samyak-v940-unified-bundle" content="/portal-cdn/v260/samyak-v940-unified-all-chats.js?v=9700&b=9998">
 <meta name="samyak-v950-master-bundle" content="/portal-cdn/v260/samyak-v950-governance-joy-forensics.js?v=12126&b=12126">
-<meta name="samyak-v970-unified-bundle" content="/portal-cdn/v260/samyak-v970-muse3d-clean-ui-roles.js?v=12138e2&b=12138e2&r=12138e2">
+<meta name="samyak-v970-unified-bundle" content="/portal-cdn/v260/samyak-v970-muse3d-clean-ui-roles.js?v=12138e2&b=12138e2&r=12138e2&h=179">
 <meta name="samyak-v970-mm-command-bundle" content="/portal-cdn/v260/samyak-v970-mm-command-assets.js?v=9700&b=9998&z=10020">
   <meta name="samyak-v990-quality-bundle" content="/portal-cdn/v260/samyak-v990-quality-forensics-ux.js?v=9700&b=9998&r=12116c">
   <meta name="samyak-v982-polish-bundle" content="/portal-cdn/v260/samyak-v982-buddy-dropdowns-declutter.js?v=12138e&b=12138e&z=12138e">
@@ -3698,16 +3699,17 @@ ${HEAD_ANTI_FLICKER_V532}
 <script defer src="/portal-cdn/v260/samyak-v12144-mega-release.js?v=12144&p=160&t=12150"></script>
 <script defer src="/portal-cdn/v260/samyak-v12144b-tasks-hub.js?v=12144b&p=161&t=12150&k=172&r=176&s=177"></script>
 <script defer src="/portal-cdn/v260/samyak-v12145-pulse-cockpit.js?v=12145&p=162"></script>
-<script defer src="/portal-cdn/v260/samyak-v12146-sales-cockpit.js?v=12146&p=164&t=12150&u=12153&k=174&r=175&s=177&g=178"></script>
+<script defer src="/portal-cdn/v260/samyak-v12146-sales-cockpit.js?v=12146&p=164&t=12150&u=12153&k=174&r=175&s=177&g=178&h=179"></script>
 <script defer src="/portal-cdn/v260/samyak-v12147-partner-hiring.js?v=12147&p=165&t=12150"></script>
 <script defer src="/portal-cdn/v260/samyak-v12148-desk-intel.js?v=12148&p=166&t=12150&r=175"></script>
 <script defer src="/portal-cdn/v260/samyak-v12149-bolna-desks.js?v=12149&g=167"></script>
 <script defer src="/portal-cdn/v260/samyak-v12150-pro-ui.js?v=12150&g=168"></script>
 <script defer src="/portal-cdn/v260/samyak-v12153-ui-clean.js?v=12153&g=171&k=174"></script>
 <script defer src="/portal-cdn/v260/samyak-v12156-inline-rows.js?v=12156&g=176"></script>
-<script defer src="/portal-cdn/v260/samyak-v12157-approvals.js?v=12157&g=176"></script>
+<script defer src="/portal-cdn/v260/samyak-v12157-approvals.js?v=12157&g=176&h=179"></script>
 <script defer src="/portal-cdn/v260/samyak-v12158-ux.js?v=12158&g=177"></script>
 <script defer src="/portal-cdn/v260/samyak-v12159-ux.js?v=12159&g=178"></script>
+<script defer src="/portal-cdn/v260/samyak-v12160-ux.js?v=12160&g=179"></script>
 <script defer src="/portal-cdn/v260/samyak-v1214-mobile-app-camera-attendance.min.js?v=12127&b=12127"></script>
 <script defer src="/portal-cdn/v260/samyak-v1215-cert-forms-settlement-hisab.min.js?v=12150&b=9998"></script>
 <meta name="samyak-lazy-module" data-module="night-build-os" content="/portal-cdn/v260/samyak-v12135-night-build-os.js?v=12140&u=12153" />

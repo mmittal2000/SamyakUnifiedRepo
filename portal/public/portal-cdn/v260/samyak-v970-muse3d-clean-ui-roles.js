@@ -494,7 +494,10 @@
     if (activeTab !== 'LEADS') return;
     const stage = document.getElementById('smyk700AppleOsStage');
     if (!stage || document.getElementById('smyk970InlineLeadEnquiryBar')) return;
-    const subTray = stage.querySelector('.smyk700-subtab-tray');
+    // v12.1.60 (Gate 179): look ONLY inside the active (Leads) panel. The stage caches one panel per visited tab, so a bare
+    // stage.querySelector() could hit the Franchise panel's tray and leak this Student walk-in bar onto Franchise Leads.
+    const activePanel = stage.querySelector(':scope > .smyk1137-view-panel[data-v12111-active="1"]') || stage;
+    const subTray = activePanel.querySelector('.smyk700-subtab-tray');
     if (!subTray) return;
 
     const bar = document.createElement('div');

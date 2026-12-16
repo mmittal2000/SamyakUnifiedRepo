@@ -427,7 +427,8 @@ function mountV12158Routes(app, deps = {}) {
     const k = normalizeLeadKeyV12158(q);
     const qd = digits(q).replace(/^91(?=\d{10}$)/, '').replace(/^0(?=\d{10}$)/, '');
     const mobileOverride = qd.length >= 6;
-    const params = [`%${qd.length >= 4 ? qd : '\u0000'}%`, `%${q.toLowerCase()}%`, k.code || '', k.mid || ''];
+    const params = [qd.length >= 4 ? `%${qd}%` : null, // v12.1.60: NULL, never a NUL byte (SQLSTATE 22021)
+       `%${q.toLowerCase()}%`, k.code || '', k.mid || ''];
     let where = `(mobile_10 LIKE $1 OR COALESCE(alt_mobile,'') LIKE $1 OR LOWER(COALESCE(investor_name,'')) LIKE $2 OR LOWER(COALESCE(email,'')) LIKE $2
       OR LOWER(COALESCE(city,'')) LIKE $2 OR LOWER(COALESCE(state,'')) LIKE $2 OR LOWER(lead_id) LIKE $2 OR LOWER(COALESCE(meritto_lead_id,'')) LIKE $2
       OR ($3 <> '' AND lead_id = $3) OR ($4 <> '' AND LOWER(COALESCE(meritto_lead_id,'')) = $4))`;

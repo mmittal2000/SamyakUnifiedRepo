@@ -4103,9 +4103,23 @@ function mountV854FranchiseB2bRoutes(app, { getPool, samyakV700, samyakV780 }) {
     let updatedCount = 0;
     const distribution = {};
 
+    // v12.1.60 (Gate 179, TKT-2026-1084): BULK_REASSIGN_OWNER may name SEVERAL BDMs (toOwners[]) — the selected leads are then
+    // dealt round-robin across exactly those BDMs, in the order picked. Every name must be one of the 5-BDM roster (400 otherwise).
+    let multiOwnersV12160 = null;
+    if (action === 'BULK_REASSIGN_OWNER' && Array.isArray(body.toOwners) && body.toOwners.length) {
+      const seenV12160 = new Set();
+      multiOwnersV12160 = [];
+      for (const nm of body.toOwners.slice(0, 5)) {
+        const m = resolveStrictFiveRosterMemberV12126(nm);
+        if (!m) return res.status(400).json({ ok: false, code: 'BULK_MULTI_OWNER_INVALID_V12160', error: 'Every selected owner must be one of the 5 Franchise BDMs: Dev, Komal, Karan, Gautam, or Shilpa.' });
+        if (!seenV12160.has(cleanLow(m.email))) { seenV12160.add(cleanLow(m.email)); multiOwnersV12160.push(m); }
+      }
+    }
+    let multiIdxV12160 = 0;
+
     for (const ld of targets) {
       if (action === 'BULK_REASSIGN_OWNER') {
-        const rosterTarget = resolveStrictFiveRosterMemberV12126(body.toOwner);
+        const rosterTarget = multiOwnersV12160 ? multiOwnersV12160[(multiIdxV12160++) % multiOwnersV12160.length] : resolveStrictFiveRosterMemberV12126(body.toOwner);
         if (!rosterTarget) {
           return res.status(400).json({ ok: false, error: 'Target owner must be one of the 5 Franchise BDMs: Dev, Komal, Karan, Gautam, or Shilpa.' });
         }
@@ -4118,7 +4132,7 @@ function mountV854FranchiseB2bRoutes(app, { getPool, samyakV700, samyakV780 }) {
             type: 'BULK_REASSIGNED',
             actor: acl.ownerCanonicalName,
             stage: ld.stage,
-            note: `Manually assigned to ${rosterTarget.name} by ${acl.ownerCanonicalName}.`
+            note: multiOwnersV12160 ? `Round-robin assigned to ${rosterTarget.name} (1 of ${multiOwnersV12160.length} selected BDMs) by ${acl.ownerCanonicalName}.` : `Manually assigned to ${rosterTarget.name} by ${acl.ownerCanonicalName}.`
           }]).timeline;
           await persistLeadToPgV854(pool, ld, dry);
         }
