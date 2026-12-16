@@ -43,6 +43,9 @@
 <header>
   <h1>🏢 Franchise Lead Workspace</h1>
   <input id="q" type="search" placeholder="Search ALL franchise leads — name / mobile / email / city / FB2B code / Meritto ID" autocomplete="off">
+  <span id="navPos" class="muted" style="font-size:12.5px;"></span>
+  <button id="navPrev" type="button" class="btn" disabled title="Previous lead in your current Franchise Leads list (Alt+←)">← Prev Lead</button>
+  <button id="navNext" type="button" class="btn" disabled title="Next lead in your current Franchise Leads list (Alt+→)">Next Lead →</button>
   <a class="btn" href="/#/franchise" style="text-decoration:none;">← Back to portal</a>
 </header>
 <div id="banner" role="status" aria-live="polite"></div>
@@ -126,9 +129,48 @@
       if (!d.ok) { main.innerHTML = '<div class="card results err">' + esc(d.error || 'Could not load this lead.') + '</div>'; return; }
       if (d.canonicalKey && d.canonicalKey !== key) history.replaceState(null, '', '/franchise-workspace?lead=' + encodeURIComponent(d.canonicalKey));
       if (d.viewerEmail) me = String(d.viewerEmail).toLowerCase();
+      cur = d.canonicalKey || key;
       renderRecord(d);
+      paintNav();
     });
   }
+
+  // v12.1.59 (Gate 178, Franchise R94): Prev / Next walk the EXACT filtered + sorted list the user had open
+  // (published by the Franchise Leads table to localStorage 'smyk12159_fr_nav'); page edges fetch the adjacent page.
+  var cur = '';
+  function navGet() { try { var n = JSON.parse(localStorage.getItem('smyk12159_fr_nav') || 'null'); return n && Array.isArray(n.ids) ? n : null; } catch (_e) { return null; } }
+  function navSet(n) { try { localStorage.setItem('smyk12159_fr_nav', JSON.stringify(n)); } catch (_e) { /* ignore */ } }
+  function paintNav() {
+    var n = navGet(); var i = n ? n.ids.indexOf(cur) : -1;
+    var p = document.getElementById('navPrev'), x = document.getElementById('navNext'), pos = document.getElementById('navPos');
+    if (i < 0) { p.disabled = true; x.disabled = true; pos.textContent = ''; return; }
+    p.disabled = i === 0 && n.page <= 1;
+    x.disabled = i === n.ids.length - 1 && n.page >= n.totalPages;
+    pos.textContent = 'Page ' + n.page + ' / ' + n.totalPages + ' · #' + (i + 1);
+  }
+  function fetchPage(n, page) {
+    var q = new URLSearchParams(n.query || ''); q.set('page', String(page)); q.set('counts', '0');
+    return api('GET', '/api/v12146/leads/franchise/page?' + q.toString()).then(function (d) {
+      if (!d.ok || !d.items || !d.items.length) return null;
+      var nn = { ids: d.items.map(function (z) { return z.leadId; }), page: d.page, totalPages: d.totalPages, query: q.toString().replace(/&?counts=0/, ''), at: Date.now() };
+      navSet(nn); return nn;
+    });
+  }
+  function go(id) { history.pushState(null, '', '/franchise-workspace?lead=' + encodeURIComponent(id)); load(id); window.scrollTo(0, 0); }
+  function step(dir) {
+    var n = navGet(); if (!n) return;
+    var i = n.ids.indexOf(cur); if (i < 0) return;
+    var j = i + dir;
+    if (j >= 0 && j < n.ids.length) return go(n.ids[j]);
+    var pg = n.page + dir;
+    if (pg < 1 || pg > n.totalPages) return banner(dir > 0 ? 'This is the last lead in the list' : 'This is the first lead in the list', true);
+    fetchPage(n, pg).then(function (nn) { if (!nn) return banner('Could not load the next page — please retry', false); go(dir > 0 ? nn.ids[0] : nn.ids[nn.ids.length - 1]); });
+  }
+  document.getElementById('navPrev').addEventListener('click', function () { step(-1); });
+  document.getElementById('navNext').addEventListener('click', function () { step(1); });
+  document.addEventListener('keydown', function (ev) { if (!ev.altKey) return; if (ev.key === 'ArrowLeft') { ev.preventDefault(); step(-1); } else if (ev.key === 'ArrowRight') { ev.preventDefault(); step(1); } });
+  window.addEventListener('popstate', function () { var l = new URLSearchParams(location.search).get('lead'); if (l) load(l); });
+  window.addEventListener('storage', function (ev) { if (ev.key === 'smyk12159_fr_nav') paintNav(); });
 
   var st = null;
   qEl.addEventListener('input', function () {
