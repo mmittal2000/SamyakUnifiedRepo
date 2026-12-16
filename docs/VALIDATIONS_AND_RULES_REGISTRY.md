@@ -573,7 +573,7 @@
 | ~~Feature freeze~~ | Bible §2.24 | **CANCELLED** by CMD 16-Dec-2026 (see §30) | — | — |
 | **Gate 170** | `portal/tests/test_v12152_gate170_perf_indexes_modular_suite.js` | All of the above | Build fails on regression | None |
 
-## 29. v12.1.52b Surgical Security Lock (Gate 170b, live on `00713-muw` since 16-Dec-2026 ~05:05 IST; merged `16be32f`; no migration) — 2-Week Feature Freeze CANCELLED by CMD 16-Dec-2026
+## 29. v12.1.52b Surgical Security Lock (Gate 170b, live on `00713-muw` 05:05–07:50 IST, now rollback tag v12152b; merged `16be32f`; no migration) — 2-Week Feature Freeze CANCELLED by CMD 16-Dec-2026
 
 | Rule / Lock | Exact Source (`file`, symbol) | Trigger Condition | HTTP / UI Code | Bypass / Override Policy |
 |---|---|---|---|---|
@@ -586,7 +586,7 @@
 | **Gate 170b** | `portal/tests/test_v12152b_gate170b_security_lock_suite.js` | All of the above (real `server/index.js`, test-only secrets) | Build fails on regression | None |
 
 
-## 30. v12.1.53 Clean SaaS Shell (Gate 171) + Ticket Fixes, Plush Kanha & Live Role Snapshot (Gate 172) — no-traffic preview `ui-clean-preview` (`00715-yah`); no migration — 2-Week Feature Freeze CANCELLED permanently by CMD (16-Dec-2026)
+## 30. v12.1.53 Clean SaaS Shell (Gate 171) + Ticket Fixes, Plush Kanha & Live Role Snapshot (Gate 172) — live on `00715-yah` since 16-Dec-2026 ~07:50 IST (tag `v12153`); merged `57d5ccc`; no migration — 2-Week Feature Freeze CANCELLED permanently by CMD (16-Dec-2026)
 
 | Rule / Lock | Exact Source (`file`, symbol) | Trigger Condition | HTTP / UI Code | Bypass / Override Policy |
 |---|---|---|---|---|
