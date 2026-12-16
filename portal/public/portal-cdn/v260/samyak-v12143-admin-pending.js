@@ -41,6 +41,19 @@
     return r.json().catch(() => ({ ok: false, error: `HTTP ${r.status}` }));
   }
 
+  // v12.1.58 (Gate 177): ZERO popups + 3-state feedback. window.confirm / window.prompt are blocked in many browsers and
+  // in installed-app windows — that is what made Approve (GATE1) / (L1) / Reject look dead. Ask inline, show
+  // ⏳ Saving… → ✓ / ✕ written error on the clicked button itself.
+  async function decideInlineV12158(btn, opts, send) {
+    const A = window.SamyakActV12158;
+    if (!A || !btn) { // ultra-fallback: still no browser dialog
+      const r = await send(''); toast(r && r.ok ? '✅ Saved' : `⚠️ ${(r && r.error) || 'Action failed'}`); return r;
+    }
+    const a = await A.ask(btn, opts);
+    if (!a) return null;
+    return A.run(btn, () => send(a.note || ''), { okText: opts.okText || '✓ Done', okBanner: opts.okBanner, keepDone: true });
+  }
+
   function trayHtml(active, count) {
     const badge = count > 0 ? `<span style="margin-left:6px;background:#dc2626;color:#fff;border-radius:999px;padding:0 7px;font-size:11px;font-weight:900;">${count}</span>` : '';
     return `<div class="smyk700-subtab-tray" data-smyk12143-tasks-tray="1" style="margin-bottom:10px;">
@@ -55,12 +68,12 @@
     let actions = '';
     if (it.group === 'ONBOARDING') {
       const g = esc(it.kind === 'GATE1' || it.kind === 'GATE2' || it.kind === 'L1' ? it.kind : 'OVERRIDE');
-      actions = `<button type="button" class="btn700 btn700-blue" style="padding:3px 9px;font-size:11.5px;" onclick="window.actOnboardingV12143('${esc(it.id)}','${g}','APPROVE')">✅ Approve ${g}</button>
-        <button type="button" class="btn700 btn700-soft" style="padding:3px 9px;font-size:11.5px;color:#b91c1c;" onclick="window.actOnboardingV12143('${esc(it.id)}','${g}','REJECT')">✖ Reject</button>`;
+      actions = `<button type="button" class="btn700 btn700-blue" style="padding:3px 9px;font-size:11.5px;" onclick="window.actOnboardingV12143('${esc(it.id)}','${g}','APPROVE',this)">✅ Approve ${g}</button>
+        <button type="button" class="btn700 btn700-soft" style="padding:3px 9px;font-size:11.5px;color:#b91c1c;" onclick="window.actOnboardingV12143('${esc(it.id)}','${g}','REJECT',this)">✖ Reject</button>`;
     } else if (it.group === 'CERTIFICATES' && /^SCERT-/.test(String(it.id))) {
-      actions = `<button type="button" class="btn700 btn700-blue" style="padding:3px 9px;font-size:11.5px;" onclick="window.actCertIntakeV12143('${esc(it.id)}','VALIDATE')">✅ HO Validate</button>
-        <button type="button" class="btn700 btn700-soft" style="padding:3px 9px;font-size:11.5px;" onclick="window.actCertIntakeV12143('${esc(it.id)}','HOLD')">⏸ Hold</button>
-        <button type="button" class="btn700 btn700-soft" style="padding:3px 9px;font-size:11.5px;color:#b91c1c;" onclick="window.actCertIntakeV12143('${esc(it.id)}','REJECT')">✖ Reject</button>`;
+      actions = `<button type="button" class="btn700 btn700-blue" style="padding:3px 9px;font-size:11.5px;" onclick="window.actCertIntakeV12143('${esc(it.id)}','VALIDATE',this)">✅ HO Validate</button>
+        <button type="button" class="btn700 btn700-soft" style="padding:3px 9px;font-size:11.5px;" onclick="window.actCertIntakeV12143('${esc(it.id)}','HOLD',this)">⏸ Hold</button>
+        <button type="button" class="btn700 btn700-soft" style="padding:3px 9px;font-size:11.5px;color:#b91c1c;" onclick="window.actCertIntakeV12143('${esc(it.id)}','REJECT',this)">✖ Reject</button>`;
     }
     const j = it.jump || {};
     const jumpBtn = j.tab ? `<button type="button" class="btn700 btn700-soft" style="padding:3px 9px;font-size:11.5px;" onclick="window.navV700('${esc(j.tab)}','${esc(j.subTab || '')}')">↗ Open</button>` : '';
@@ -115,23 +128,24 @@
     if (typeof window.renderActiveStage === 'function') window.renderActiveStage({ forceFresh: true });
   };
 
-  window.actOnboardingV12143 = async function (onboardingId, gate, decision) {
-    let note = '';
-    if (decision === 'REJECT') {
-      note = window.prompt('Reason for rejection (required):', '') || '';
-      if (!note.trim()) return;
-    } else if (!window.confirm(`Approve ${gate} for this staff onboarding?`)) return;
-    const r = await postJson('/api/v12143/onboarding/act', { onboardingId, gate, decision, note });
-    toast(r && r.ok ? `✅ ${gate} ${decision === 'APPROVE' ? 'approved' : 'rejected'}` : `⚠️ ${(r && r.error) || 'Action failed'}`);
-    await window.refreshAdminPendingV12143();
+  window.actOnboardingV12143 = async function (onboardingId, gate, decision, btn) {
+    const isRej = decision === 'REJECT';
+    const r = await decideInlineV12158(btn || (window.event && window.event.currentTarget), {
+      label: isRej ? `Reject ${gate}?` : `Approve ${gate} for this staff onboarding?`, reason: isRej ? 'required' : 'optional',
+      okLabel: isRej ? 'Reject' : 'Approve', danger: isRej, okText: isRej ? '✕ Rejected' : '✓ Approved',
+      okBanner: `✓ ${gate} ${isRej ? 'rejected' : 'approved'} — ${onboardingId}`
+    }, (note) => postJson('/api/v12143/onboarding/act', { onboardingId, gate, decision, note }));
+    if (r && r.ok) setTimeout(() => window.refreshAdminPendingV12143(), 900);
   };
 
-  window.actCertIntakeV12143 = async function (appId, decision) {
-    const note = decision === 'VALIDATE' ? '' : (window.prompt(`Note for ${decision}:`, '') || '');
-    if (decision === 'REJECT' && !note.trim()) return;
-    const r = await postJson('/api/v12143/certs/intake-act', { appId, decision, note });
-    toast(r && r.ok ? `✅ ${appId} → ${r.status}` : `⚠️ ${(r && r.error) || 'Action failed'}`);
-    await window.refreshAdminPendingV12143();
+  window.actCertIntakeV12143 = async function (appId, decision, btn) {
+    const r = await decideInlineV12158(btn || (window.event && window.event.currentTarget), {
+      label: decision === 'VALIDATE' ? `HO-validate ${appId}?` : `${decision === 'HOLD' ? 'Hold' : 'Reject'} ${appId}?`,
+      reason: decision === 'REJECT' ? 'required' : (decision === 'HOLD' ? 'optional' : undefined),
+      okLabel: decision === 'VALIDATE' ? 'Validate' : decision === 'HOLD' ? 'Hold' : 'Reject', danger: decision === 'REJECT',
+      okText: decision === 'VALIDATE' ? '✓ Validated' : decision === 'HOLD' ? '⏸ On hold' : '✕ Rejected', okBanner: `✓ ${appId} updated`
+    }, (note) => postJson('/api/v12143/certs/intake-act', { appId, decision, note }));
+    if (r && r.ok) setTimeout(() => window.refreshAdminPendingV12143(), 900);
   };
 
   // ---------------------------------------------------------------------------
@@ -178,10 +192,11 @@
     if (!onbIsPending(x)) return '';
     const gates = Array.isArray(x.actionableGates) ? x.actionableGates : [];
     const id = esc(x.onboardingId);
-    const btn = (gate, label, cls) => `<button type="button" class="btn700 ${cls}" data-smyk12143-onb-act="${gate}" style="padding:3px 9px;font-size:11.5px;" onclick="window.actOnbConsoleV12143('${id}','${gate}','APPROVE')">${label}</button>`;
-    const rej = (gate) => `<button type="button" class="btn700 btn700-soft" style="padding:3px 9px;font-size:11.5px;color:#b91c1c;" onclick="window.actOnbConsoleV12143('${id}','${gate}','REJECT')">✖ Reject</button>`;
+    const btn = (gate, label, cls) => `<button type="button" class="btn700 ${cls}" data-smyk12143-onb-act="${gate}" style="padding:3px 9px;font-size:11.5px;" onclick="window.actOnbConsoleV12143('${id}','${gate}','APPROVE',this)">${label}</button>`;
+    const rej = (gate) => `<button type="button" class="btn700 btn700-soft" style="padding:3px 9px;font-size:11.5px;color:#b91c1c;" onclick="window.actOnbConsoleV12143('${id}','${gate}','REJECT',this)">✖ Reject</button>`;
     if (x.branchClass === 'BRAND_OWNED') {
       if (x.nextGate === 'GATE1' && gates.includes('GATE1')) return btn('GATE1', '✅ Gate 1 Approve (Portal Access)', 'btn700-emerald') + rej('GATE1');
+      if (x.nextGate === 'GATE2' && gates.includes('GATE2')) return btn('GATE2', '✅ Gate 2 Approve (HR)', 'btn700-emerald') + rej('GATE2');
       if (x.nextGate === 'GATE2') return '<span style="font-size:11px;color:#475569;font-weight:700;">⏳ Gate 1 done — awaiting HR Gate 2 (Rakesh)</span>';
       return '';
     }
@@ -285,16 +300,14 @@
     return window.renderOnboardingConsoleV12143(document.getElementById('smyk12143OnbConsoleModalHost'));
   };
 
-  window.actOnbConsoleV12143 = async function (onboardingId, gate, decision) {
-    let note = '';
-    if (decision === 'REJECT') {
-      note = window.prompt('Reason for rejection (required):', '') || '';
-      if (!note.trim()) return;
-    } else if (!window.confirm(`${gate === 'OVERRIDE' ? 'Override-approve' : 'Approve ' + gate} for onboarding ${onboardingId}?`)) return;
-    const r = await postJson('/api/v12143/onboarding/act', { onboardingId, gate, decision, note });
-    toast(r && r.ok ? `✅ ${gate} ${decision === 'APPROVE' ? 'approved' : 'rejected'} — ${onboardingId}` : `⚠️ ${(r && r.error) || 'Action failed'}`);
-    cache.at = 0; // Admin Pending badge refreshes too
-    await window.reloadOnbConsoleV12143(true);
+  window.actOnbConsoleV12143 = async function (onboardingId, gate, decision, btn) {
+    const isRej = decision === 'REJECT';
+    const r = await decideInlineV12158(btn || (window.event && window.event.currentTarget), {
+      label: isRej ? `Reject ${gate} for ${onboardingId}?` : `${gate === 'OVERRIDE' ? 'Override-approve' : 'Approve ' + gate} for ${onboardingId}?`,
+      reason: isRej ? 'required' : 'optional', okLabel: isRej ? 'Reject' : 'Approve', danger: isRej,
+      okText: isRej ? '✕ Rejected' : '✓ Approved', okBanner: `✓ ${gate} ${isRej ? 'rejected' : 'approved'} — ${onboardingId}`
+    }, (note) => postJson('/api/v12143/onboarding/act', { onboardingId, gate, decision, note }));
+    if (r && r.ok) { cache.at = 0; setTimeout(() => window.reloadOnbConsoleV12143(true), 900); }
   };
 
   // ---------------------------------------------------------------------------

@@ -322,6 +322,18 @@ samyakV12143AdminPending.mountV12143AdminPendingRoutes(app, { getPool: () => poo
 app.use(samyakV12144Mega.createMmPropertiesRbacMiddlewareV12144({ samyakV700 }));
 samyakV12144Mega.mountV12144MegaReleaseRoutes(app, { getPool: () => pool, samyakV700 });
 samyakV12157Approvals.mountV12157ApprovalsParityRoutes(app, { getPool: () => pool, samyakV700 }); // v12.1.57 (Gate 176)
+// v12.1.58 (Gate 177): canonical franchise lead key (FB2B / MID / mobile → ONE PG row) BEFORE v12146 / v854 / v930 mount,
+// full-DB search, canonical record, Meritto sync toggle, approvals history, ticket → task auto-close sweep.
+const samyakV12158 = require('./samyak_v12158_franchise_standalone_engine');
+const v12158Deps = { getPool: () => pool, samyakV700, v854: samyakV854, v12146: samyakV12146Sales, v44: samyakV12144Mega, v12157: samyakV12157Approvals };
+samyakV12158.mountV12158PreRoutes(app, v12158Deps);
+samyakV12158.mountV12158Routes(app, v12158Deps);
+app.get('/franchise-workspace', (_req, res) => { res.setHeader('Cache-Control', 'private, no-store'); res.sendFile(path.join(__dirname, '..', 'public', 'franchise-workspace.html')); });
+samyakV12158.startV12158BackgroundWorkers(Object.assign({}, v12158Deps, {
+  isLeader: async () => {
+    try { return await require('./samyak_v12136_global_truth_lock_engine').isActiveRevisionWorkerLeaderV12136(pool); } catch (_e) { return false; }
+  }
+}));
 samyakV12144Enrich.mountV12144PublicEnrichmentRoutes(app, { getPool: () => pool, samyakV700 });
 samyakV12144bTasks.mountV12144bIntegrityTasksRoutes(app, { getPool: () => pool, samyakV700 });
 samyakV12145Pulse.mountV12145PulseRoutes(app, { getPool: () => pool, samyakV700, getBucket: () => storageBucket }); // storageBucket is assigned below at boot; read lazily per request

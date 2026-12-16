@@ -61,6 +61,13 @@ function roleTagsForViewerV12144b(viewer) {
   if (viewer.isAccounts || viewer.named === 'SHANKAR') tags.add('ACCOUNTS');
   if (viewer.isAudit) tags.add('AUDIT');
   if (viewer.isHr || viewer.named === 'MONIKA' || viewer.named === 'PRIYANKA') tags.add('HR');
+  // v12.1.58 (Gate 177): owning-team tags so re-routed tickets reach the real team instead of CMD.
+  if (viewer.isFranchiseTeam) tags.add('FRANCHISE');
+  if (viewer.named === 'PRIYANKA') tags.add('PARTNER_SUPPORT');
+  try {
+    const hd = require('./samyak_v1219_helpdesk_ticketing_engine');
+    if ((hd.ANKIT_EMAILS_V1219 || []).map(cleanLow).includes(cleanLow(viewer.email))) tags.add('TECH');
+  } catch (_e) { /* ignore */ }
   if (!viewer.isCmd && !viewer.isSubAdmin) {
     for (const b of viewer.allowedBranches || []) if (cleanStr(b)) tags.add(`BRANCH:${cleanStr(b)}`);
   }
@@ -166,6 +173,11 @@ function isAssignedToMeV12144b(viewer, t, tags) {
   return t.assigneeEmail === viewer.email || (!t.assigneeEmail && Boolean(t.assigneeRole) && tags.includes(t.assigneeRole));
 }
 
+// v12.1.58 (Gate 177): plain-English title / description, Department, P0-P2, why-assigned, 1-click next action.
+function presentV12158(t, viewer) {
+  try { return require('./samyak_v12158_franchise_standalone_engine').presentTaskV12158(t, viewer, todayIstYmdV12144b()); } catch (_e) { return {}; }
+}
+
 /** Pure: decorate + filter tasks for one viewer. filter ∈ ASSIGNED_TO_ME | ASSIGNED_BY_ME | BLOCKED | COMPLETED | TEAM */
 function buildTaskViewV12144b(viewer, store, filter, scope) {
   const tags = roleTagsForViewerV12144b(viewer);
@@ -194,7 +206,7 @@ function buildTaskViewV12144b(viewer, store, filter, scope) {
       subtaskDone: subs.filter(s => s.isDone).length,
       canEdit: canEditTaskV12144b(viewer, t, tags),
       isOverdue: Boolean(t.dueDate && t.status !== 'DONE' && t.dueDate < todayIstYmdV12144b())
-    });
+    }, presentV12158(t, viewer));
   };
   const visible = store.tasks.filter(t => canSeeTaskV12144b(viewer, t, tags)).map(decorate);
   const isWe = cleanStr(scope).toUpperCase() === 'WE';

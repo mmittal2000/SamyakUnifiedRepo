@@ -316,7 +316,15 @@ async function createTicketWithLinkedTaskV1219({ pool, samyakV1213, input }) {
   const sourceSurface = ALLOWED_SURFACES_V1219.has(cleanLow(input.sourceSurface))
     ? cleanLow(input.sourceSurface)
     : 'portal';
-  const routing = resolveCategoryRoutingV1219(input.category);
+  let routing = resolveCategoryRoutingV1219(input.category);
+  // v12.1.58 (Gate 177): portal tickets go to the OWNING team (Franchise / Partner Support / Accounts / HR / Audit / Tech-Ops);
+  // CMD only for genuine CMD decisions. Kill switch SAMYAK_V12158_TICKET_ROUTING=0 restores CMD + Tech.
+  if (routing.key === 'portal' && cleanStr(process.env.SAMYAK_V12158_TICKET_ROUTING) !== '0') {
+    try {
+      const r58 = require('./samyak_v12158_franchise_standalone_engine').routingForTicketV12158({ title: input.title, description: input.description, pageUrl: input.pageUrl, category: routing.key });
+      if (r58 && r58.assignedToEmails && r58.assignedToEmails.length) routing = Object.assign({}, routing, { assignedToEmails: r58.assignedToEmails, assignedToRoles: r58.assignedToRoles, ownerTeamV12158: r58.team });
+    } catch (_e) { /* keep category routing */ }
+  }
   const urgMeta = resolveUrgencyMetaV1219(input.urgency);
   const title = cleanStr(input.title).slice(0, 180);
   if (!title || title.length < 3) {
@@ -511,6 +519,10 @@ async function syncTicketUpdateToTaskV1219({ pool, samyakV1213, ticket }) {
         WHERE task_id = $1`,
       [ticket.linkedTaskId, taskStatus, urgMeta.taskPriority, urgMeta.cadence, urgMeta.colorTag, dueYmd, completedAt]
     ).catch(() => {});
+    // v12.1.58 (Gate 177): also close the Tasks-hub mirror (portal_tasks PT-TKT…) and any other linked task — no zombies.
+    if (taskStatus === 'DONE' && ticket.ticketId) {
+      try { await require('./samyak_v12158_franchise_standalone_engine').closeZombieTasksV12158(pool, { ticketId: ticket.ticketId }); } catch (_e) { /* sweep retries every 15 min */ }
+    }
     return { taskId: ticket.linkedTaskId, status: taskStatus, priority: urgMeta.taskPriority };
   }
 

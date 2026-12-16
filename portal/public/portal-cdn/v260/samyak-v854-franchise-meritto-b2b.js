@@ -3204,6 +3204,7 @@
 
     if (subTabId === 'SHOWS_INAUGURATIONS') {
       const shows = suite.showsAndInaugurations || [];
+      window.__smyk930ShowsCache = shows;
       host.innerHTML = `
         <div class="smyk854-wrap">
           <div class="smyk854-card" style="border-top:4px solid #e11d48;">
@@ -3228,7 +3229,7 @@
                 <thead><tr><th>ID</th><th>Type</th><th>City / Event</th><th>Date</th><th>Team Assigned</th><th>Partner Interactions</th><th>Follow-Up Status</th><th>Action</th></tr></thead>
                 <tbody>
                   ${shows.map(s => `
-                    <tr>
+                    <tr data-smyk930-show="${esc(s.recordId)}">
                       <td><code>${esc(s.recordId)}</code></td>
                       <td>${esc(s.eventType)}</td>
                       <td><strong>${esc(s.eventName)}</strong></td>
@@ -3237,8 +3238,9 @@
                       <td style="font-size:11.5px;">${esc(s.partnerInteractions)}</td>
                       <td><span class="smyk854-pill" style="background:${s.followUpStatus === 'Closed' ? '#dcfce7;color:#166534' : '#fef3c7;color:#92400e'};font-weight:800;">${esc(s.followUpStatus)}</span></td>
                       <td>
+                        <button type="button" class="smyk854-btn" style="padding:3px 8px;font-size:11px;" onclick="window.smyk930EditShowRow('${esc(s.recordId)}')">✏️ Edit</button>
                         ${s.followUpStatus !== 'Closed'
-                          ? `<button type="button" class="smyk854-btn smyk854-btn-green" style="padding:3px 8px;font-size:11px;" onclick="window.smyk930CompleteShowFollowUp('${esc(s.recordId)}')">✓ Complete Follow-Up (Auto-Close)</button>`
+                          ? `<button type="button" class="smyk854-btn smyk854-btn-green" style="padding:3px 8px;font-size:11px;" onclick="window.smyk930CompleteShowFollowUp('${esc(s.recordId)}', this)">✓ Complete Follow-Up (Auto-Close)</button>`
                           : '✓ Closed'}
                       </td>
                     </tr>
@@ -3664,6 +3666,32 @@
     if (!r || !r.ok) return notify854((r && r.error) || 'Failed to save event.', true);
     notify854(`Saved ${r.record.eventName} (Status: ${r.record.followUpStatus})!`);
     window.renderFranchiseSuiteTabV930('SHOWS_INAUGURATIONS', 'smyk854FranStageHost');
+  };
+
+  // v12.1.58 (Franchise R95): Shows & Inauguration entries are editable INLINE (same row, zero popups). Every field can be
+  // changed or cleared; ticking / unticking "Follow-up completed" closes or re-opens the record.
+  window.smyk930EditShowRow = function (recordId) {
+    const tr = document.querySelector(`tr[data-smyk930-show="${CSS.escape(recordId)}"]`);
+    const rec = ((window.__smyk930ShowsCache || []).find(x => x.recordId === recordId)) || null;
+    if (!tr || !rec) return notify854('Refresh the tab and try again.', true);
+    const inp = (k, v, type) => `<input data-k="${k}" class="smyk854-inp" ${type ? `type="${type}"` : ''} value="${esc(v || '')}" style="width:100%;min-width:90px;padding:4px 6px;font-size:12px;" />`;
+    tr.innerHTML = `<td><code>${esc(rec.recordId)}</code></td>
+      <td><select data-k="eventType" class="smyk854-sel" style="font-size:12px;">${['Franchise Show / Exhibition', 'Branch Inauguration'].map(o => `<option ${o === rec.eventType ? 'selected' : ''}>${o}</option>`).join('')}${['Franchise Show / Exhibition', 'Branch Inauguration'].includes(rec.eventType) ? '' : `<option selected>${esc(rec.eventType)}</option>`}</select></td>
+      <td>${inp('eventName', rec.eventName)}</td><td>${inp('eventDate', String(rec.eventDate || '').slice(0, 10), 'date')}</td>
+      <td>${inp('salesTeamAssigned', rec.salesTeamAssigned)}</td><td><textarea data-k="partnerInteractions" class="smyk854-inp" rows="2" style="width:100%;min-width:160px;font-size:12px;">${esc(rec.partnerInteractions || '')}</textarea></td>
+      <td><label style="font-size:11.5px;font-weight:800;display:flex;gap:4px;align-items:center;"><input type="checkbox" data-k="followUpCompleted" ${rec.followUpStatus === 'Closed' ? 'checked' : ''}/> Completed</label>${inp('nextFollowUpDate', String(rec.nextFollowUpDate || '').slice(0, 10), 'date')}</td>
+      <td style="white-space:nowrap;"><button type="button" class="smyk854-btn smyk854-btn-primary" style="padding:3px 8px;font-size:11px;" data-save>💾 Save</button> <button type="button" class="smyk854-btn" style="padding:3px 8px;font-size:11px;" data-cancel>Cancel</button></td>`;
+    tr.querySelector('[data-cancel]').addEventListener('click', () => window.renderFranchiseSuiteTabV930('SHOWS_INAUGURATIONS', 'smyk854FranStageHost'));
+    const saveBtn = tr.querySelector('[data-save]');
+    saveBtn.addEventListener('click', async () => {
+      const body = { recordId };
+      tr.querySelectorAll('[data-k]').forEach(el => { const k = el.getAttribute('data-k'); body[k] = el.type === 'checkbox' ? Boolean(el.checked) : el.value; });
+      if (!String(body.eventName || '').trim()) return notify854('City / Event name is required.', true);
+      const go = () => apiPost854('/api/v93/franchise/shows-inaugurations', body).then(r => r || { ok: false, error: 'Network error' });
+      const r = window.SamyakActV12158 ? await window.SamyakActV12158.run(saveBtn, go, { okText: '✓ Saved', okBanner: `✓ ${body.eventName} updated`, keepDone: true }) : await go();
+      if (r && r.ok) setTimeout(() => window.renderFranchiseSuiteTabV930('SHOWS_INAUGURATIONS', 'smyk854FranStageHost'), 700);
+      else if (!window.SamyakActV12158) notify854((r && r.error) || 'Could not save.', true);
+    });
   };
 
   window.smyk930CompleteShowFollowUp = async function (recordId) {

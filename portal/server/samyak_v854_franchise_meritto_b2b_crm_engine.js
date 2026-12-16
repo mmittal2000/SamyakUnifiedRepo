@@ -395,9 +395,11 @@ const STATE_V854 = {
     mouRef: 'MOU/25-26/001315',
     contractExpiryDate: '2026-12-09',
     merittoSubdomain: process.env.MERITTO_B2B_SUBDOMAIN || 'in4.nopaperforms.io',
-    accessKey: process.env.MERITTO_B2B_ACCESS_KEY || 'c6c98e9519464319be16cf46f2413db5',
-    secretKey: process.env.MERITTO_B2B_SECRET_KEY || '3fb97c8fd0e24a57bfc762541b769428',
-    webhookToken: process.env.MERITTO_B2B_WEBHOOK_TOKEN || 'smyk_b2b_meritto_live_2026',
+    // v12.1.58: no credential literals in source. Keys come from env (Secret Manager mount
+    // MERITTO_FRANCHISE_SECRET_KEY) or the franchise_b2b_meritto_config_v854 row loaded at boot.
+    accessKey: process.env.MERITTO_B2B_ACCESS_KEY || '',
+    secretKey: process.env.MERITTO_B2B_SECRET_KEY || process.env.MERITTO_FRANCHISE_SECRET_KEY || '',
+    webhookToken: process.env.MERITTO_B2B_WEBHOOK_TOKEN || '',
     autoRoundRobin: true,
     roundRobinCursor: 0,
     coexistenceStatus: 'LIVE_MERITTO_DIRECT_API_ACTIVE',
@@ -1360,7 +1362,7 @@ async function persistLeadToPgOnceV854(pool, lead, touchActivity) {
         updated_at = NOW(),
         last_activity_at = CASE WHEN $49::boolean THEN NOW() ELSE franchise_b2b_leads_v854.last_activity_at END`,
       [
-        lead.leadId, lead.mobile10, lead.altMobile || '', lead.investorName, lead.email || '',
+        lead.leadId, lead.mobile10, lead.altMobile || '', lead.investorName, sanitizeLeadEmailV12158(lead),
         lead.city || '', lead.state || '', lead.locality || '', lead.leadDate || todayIstYmdV854(),
         lead.stage, lead.subStage || '', lead.source || 'Meritto B2B', lead.medium || '',
         lead.campaign || '', lead.ownerName || 'Unassigned', lead.ownerEmail || '',
@@ -1393,9 +1395,9 @@ async function persistMerittoB2bConfigV854(pool, dry) {
       ) VALUES ('B2B_PRIMARY',$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::jsonb,NOW())
       ON CONFLICT (config_key) DO UPDATE SET
         meritto_subdomain = EXCLUDED.meritto_subdomain,
-        access_key = EXCLUDED.access_key,
-        secret_key = EXCLUDED.secret_key,
-        webhook_token = EXCLUDED.webhook_token,
+        access_key = COALESCE(NULLIF(EXCLUDED.access_key, ''), franchise_b2b_meritto_config_v854.access_key),
+        secret_key = COALESCE(NULLIF(EXCLUDED.secret_key, ''), franchise_b2b_meritto_config_v854.secret_key),
+        webhook_token = COALESCE(NULLIF(EXCLUDED.webhook_token, ''), franchise_b2b_meritto_config_v854.webhook_token),
         auto_round_robin = EXCLUDED.auto_round_robin,
         round_robin_cursor = EXCLUDED.round_robin_cursor,
         coexistence_status = EXCLUDED.coexistence_status,
@@ -1406,7 +1408,7 @@ async function persistMerittoB2bConfigV854(pool, dry) {
         updated_at = NOW()`,
       [
         c.accountName, c.merittoSubdomain || '', c.accessKey || '', c.secretKey || '',
-        c.webhookToken || 'smyk_b2b_meritto_live_2026', c.autoRoundRobin !== false,
+        c.webhookToken || '', c.autoRoundRobin !== false,
         Number(c.roundRobinCursor || 0), c.coexistenceStatus, c.lastSyncIst || nowIstStrV854(),
         c.lastSyncSummary || '', Number(c.totalImportedBatches || 1),
         JSON.stringify(STATE_V854.savedMappings || {})
@@ -2131,6 +2133,8 @@ function sleepMsV9995(ms) {
 }
 
 function callMerittoApiPacedV9995(pathSuffix, payloadObj, { accessKey, secretKey, timeoutMs = 12000 } = {}) {
+  // v12.1.58: Meritto Franchise Sync OFF (Settings toggle) → never call Meritto; every caller treats !ok as "no data".
+  if (STATE_V854.merittoSyncEnabledV12158 === false) return Promise.resolve({ ok: false, status: 0, error: 'MERITTO_SYNC_OFF_V12158' });
   const ak = cleanStr(accessKey || STATE_V854.merittoB2bConfig.accessKey);
   const sk = cleanStr(secretKey || STATE_V854.merittoB2bConfig.secretKey);
   if (!ak || !sk) return Promise.resolve({ ok: false, status: 0, error: 'Missing Meritto B2B credentials' });
@@ -2571,6 +2575,7 @@ function startMerittoRollingAutoSyncDaemonV9995(getPool) {
     try {
       const pool = typeof getPool === 'function' ? getPool() : null;
       if (!pool) return;
+      if (STATE_V854.merittoSyncEnabledV12158 === false) return; // v12.1.58 Settings toggle OFF
       await ensureV854FranchiseB2bTables(pool);
       await runMerittoWindowPullV9995(pool, { lookbackDays: 2, maxLeadPages: 1, maxActivityPages: 2 });
     } catch (_e) {}
@@ -2600,7 +2605,7 @@ function serializeLeadRowForClientV854(lead, samyakV780) {
     investorName: lead.investorName,
     mobileMasked: maskMobV854(lead.mobile10),
     hasAltMobile: Boolean(lead.altMobile),
-    email: lead.email,
+    email: isStaffOrBrandEmailV12158(lead.email, lead.ownerEmail) ? '' : lead.email,
     city: lead.city || 'Unspecified',
     state: lead.state || terr.state || '',
     locality: lead.locality || '',
@@ -2837,7 +2842,7 @@ function mountV854FranchiseB2bRoutes(app, { getPool, samyakV700, samyakV780 }) {
         // On-demand Meritto B2B live single-mobile reconciliation if still missing and valid 10-digit Indian mobile
         if (qDigits.length === 10 && /^[6-9]\d{9}$/.test(qDigits) && !STATE_V854.leadsByMob.has(qDigits)) {
           const cfgM = STATE_V854.merittoB2bConfig;
-          if (cfgM && cfgM.accessKey && cfgM.secretKey && cfgM.merittoSubdomain) {
+          if (cfgM && cfgM.accessKey && cfgM.secretKey && cfgM.merittoSubdomain && STATE_V854.merittoSyncEnabledV12158 !== false) {
             try {
               const mResp = await callMerittoB2bApiV855(cfgM, '/lead/v1/list', {
                 page: 1,
@@ -5083,7 +5088,95 @@ async function ingestExternalFranchiseLeadV854(pool, rawPayload, opts = {}) {
   };
 }
 
+// ============================================================================
+// v12.1.58 (Gate 177): 1 Real Person = 1 Clean Row
+//  • sanitizeLeadEmailV12158 — a lead's own email may never be a staff / owner / brand address (the v12.1.43
+//    recovery and the Meritto owner-column mapping leaked e.g. the BDM's own address into lead.email).
+//  • syncLeadFromPgRowV12158 — PG row is the canonical record: rebuild the in-memory lead from it and re-index
+//    every key (lead_id, mobile, MID) so List (PG) === Inline 360° === ↗ New Tab always show the same person.
+// ============================================================================
+const STAFF_EMAILS_V12158 = new Set(
+  ACTIVE_TEAM_LIST_V854.map(m => cleanLow(m && m.email))
+    .concat(ROUND_ROBIN_BDMS_V854.flatMap(m => [cleanLow(m.email), ...(m.aliases || []).map(cleanLow)]))
+    .filter(Boolean)
+);
+function registerStaffEmailsV12158(list) {
+  for (const e of list || []) { const v = cleanLow(e); if (v && v.includes('@')) STAFF_EMAILS_V12158.add(v); }
+  return STAFF_EMAILS_V12158.size;
+}
+function isStaffOrBrandEmailV12158(email, ownerEmail) {
+  const e = cleanLow(email);
+  if (!e) return false;
+  if (/@samyakinfotech\.com$/.test(e)) return true;
+  if (ownerEmail && e === cleanLow(ownerEmail)) return true;
+  return STAFF_EMAILS_V12158.has(e);
+}
+function sanitizeLeadEmailV12158(lead) {
+  if (!lead) return '';
+  if (isStaffOrBrandEmailV12158(lead.email, lead.ownerEmail)) lead.email = '';
+  return lead.email || '';
+}
+function syncLeadFromPgRowV12158(r) {
+  if (!r || !r.lead_id) return null;
+  const mob = cleanMob10V854(r.mobile_10);
+  const prev = STATE_V854.leadsById.get(r.lead_id) || null;
+  const tl = Array.isArray(r.timeline_json) ? r.timeline_json : [];
+  const cf = (r.custom_fields_json && typeof r.custom_fields_json === 'object') ? r.custom_fields_json : {};
+  const lead = {
+    leadId: r.lead_id,
+    merittoLeadId: r.meritto_lead_id || '',
+    leadDate: r.lead_date || todayIstYmdV854(),
+    investorName: r.investor_name || 'Franchise Prospect',
+    mobile10: mob,
+    altMobile: cleanMob10V854(r.alt_mobile),
+    email: isStaffOrBrandEmailV12158(r.email, r.owner_email) ? '' : (r.email || ''),
+    city: r.city || '', state: r.state || '', locality: r.locality || '', pinCode: r.pin_code || '',
+    stage: r.stage || 'Untouched', subStage: r.sub_stage || '',
+    merittoRawStage: r.meritto_raw_stage || r.stage || 'Untouched', merittoScore: r.meritto_score || '',
+    verificationStatus: r.verification_status || '',
+    source: r.source || 'Meritto B2B', merittoRawSource: r.meritto_raw_source || r.source || '',
+    secondarySource: r.secondary_source || '', tertiarySource: r.tertiary_source || '',
+    medium: r.medium || '', campaign: r.campaign || '',
+    ownerName: r.owner_name || 'Unassigned', ownerEmail: r.owner_email || '', ownerActive: r.owner_active !== false,
+    merittoRawOwner: r.meritto_raw_owner || '', counselledBy: r.counselled_by || '', createdBy: r.created_by || '',
+    lastCalled: r.last_called || '', nextFollowUp: r.next_follow_up || '', followUpStatus: r.follow_up_status || '',
+    budgetSlab: r.budget_slab || '', spaceReady: r.space_ready || '', occupation: r.occupation || '', howSoon: r.how_soon || '',
+    franchiseModel: r.franchise_model || 'UNIT_FOFO', targetBranch: r.target_branch || '',
+    isHotTab: r.stage === 'HighInterest',
+    callCount: Number(r.call_count || 0), outboundCalls: Number(r.outbound_calls || 0), inboundCalls: Number(r.inbound_calls || 0),
+    proposalSentCount: Number(r.proposal_sent_count || 0), zoomScheduledAt: r.zoom_scheduled_at || '',
+    convertedDealId: r.converted_deal_id || '', notesSummary: r.notes_summary || '',
+    timeline: tl, customFields: cf, sourceTabs: r.source_tabs || 'PostgreSQL SSOT',
+    aiScore: Number(r.ai_score || 0) || 65,
+    lastActivityAt: r.last_activity_at || null, updatedAt: r.updated_at || null, createdAt: r.created_at || null,
+    updatedAtIst: nowIstStrV854()
+  };
+  if (prev && prev._lastMeritto360SyncMs) lead._lastMeritto360SyncMs = prev._lastMeritto360SyncMs;
+  // Drop every stale alias that pointed at a DIFFERENT person (the List ≠ Detail root cause).
+  const staleByMob = mob ? STATE_V854.leadsByMob.get(mob) : null;
+  for (const old of [prev, staleByMob]) {
+    if (!old || old === lead) continue;
+    if (old.leadId && old.leadId !== lead.leadId && STATE_V854.leadsById.get(old.leadId) === old && old.mobile10 === mob) STATE_V854.leadsById.delete(old.leadId);
+    if (old.mobile10 && old.mobile10 !== mob && STATE_V854.leadsByMob.get(old.mobile10) === old) STATE_V854.leadsByMob.delete(old.mobile10);
+    if (old.merittoLeadId && STATE_V854.leadsByMerittoId.get(cleanLow(old.merittoLeadId)) === old) STATE_V854.leadsByMerittoId.delete(cleanLow(old.merittoLeadId));
+  }
+  STATE_V854.leadsById.set(lead.leadId, lead);
+  if (mob) STATE_V854.leadsByMob.set(mob, lead);
+  if (lead.merittoLeadId) STATE_V854.leadsByMerittoId.set(cleanLow(lead.merittoLeadId), lead);
+  const arr = STATE_V854.leadsOrdered;
+  let idx = -1;
+  for (let i = 0; i < arr.length; i++) { const x = arr[i]; if (x === prev || x === staleByMob || (x && x.leadId === lead.leadId)) { idx = i; break; } }
+  if (idx >= 0) arr[idx] = lead; else arr.unshift(lead);
+  // a second stale copy (same mobile, other object) must not linger in the ordered list
+  for (let i = arr.length - 1; i >= 0; i--) { const x = arr[i]; if (i !== idx && x && x !== lead && (x.leadId === lead.leadId || (mob && x.mobile10 === mob))) arr.splice(i, 1); }
+  return lead;
+}
+
 module.exports = {
+  sanitizeLeadEmailV12158,
+  isStaffOrBrandEmailV12158,
+  registerStaffEmailsV12158,
+  syncLeadFromPgRowV12158,
   STATE_V854,
   MERITTO_OWNER_UUID_MAP_V9995,
   cleanMerittoActivityHtmlV9995,

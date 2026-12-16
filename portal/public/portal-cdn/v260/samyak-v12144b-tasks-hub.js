@@ -166,7 +166,7 @@
         ${data.persisted === 'memory' ? '<div style="font-size:11px;color:#b45309;margin-top:6px;">Tasks are held in memory until the tasks database migration is applied.</div>' : ''}
       </div>
       <div data-list style="min-width:0;">
-          ${items.length ? items.map(taskRow).join('') : `<div class="card700" style="padding:18px;text-align:center;color:#64748b;">Nothing here. ${S.filter === 'ASSIGNED_TO_ME' ? 'You are all caught up ✨' : ''}</div>`}
+          ${items.length ? groupedTasksHtml(items) : `<div class="card700" style="padding:18px;text-align:center;color:#64748b;">Nothing here. ${S.filter === 'ASSIGNED_TO_ME' ? 'You are all caught up ✨' : ''}</div>`}
       </div>`;
     el.querySelectorAll('[data-filter]').forEach((b) => b.addEventListener('click', () => { S.filter = b.getAttribute('data-filter'); refresh(stage); }));
     el.querySelector('[data-quickadd]').addEventListener('submit', async (ev) => {
@@ -189,6 +189,13 @@
       if (!r.ok) return toast(`⛔ ${r.error || 'Could not update'}`);
       refresh(stage);
     }));
+    el.querySelectorAll('[data-next158]').forEach((b) => b.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      const a = b.getAttribute('data-next158');
+      if (a === 'OPEN_TICKET') { S.tab = 'TICKETS'; S.openTicketId = b.getAttribute('data-ref'); refresh(stage); }
+      else if (a === 'OPEN_ACCOUNTS' && typeof window.navV700 === 'function') window.navV700('ACCOUNTS', '');
+      else if (a === 'OPEN_HIRING' && typeof window.navV700 === 'function') window.navV700('HR', 'HIRING');
+    }));
     // v12.1.56 (Gate 175): row click / ▾ grows the SAME task card with the full detail + inline actions (the old
     // right-hand side panel is gone). The shared router in samyak-v12156-inline-rows.js owns the click.
     const R = window.SamyakRowsV12156;
@@ -210,6 +217,31 @@
     }
   }
 
+  // v12.1.58 (Gate 177): group by P0 / P1 / P2, then Department — plain-English titles, why it's mine, 1-click next step.
+  const BUCKETS_V12158 = [['P0', '🔴 P0 — Urgent / overdue', '#dc2626'], ['P1', '🟠 P1 — Today / high', '#ea580c'], ['P2', '🔵 P2 — Normal', '#2563eb']];
+  function groupedTasksHtml(items) {
+    if (!items.some((t) => t.priorityBucket)) return items.map(taskRow).join('');
+    const open = items.filter((t) => t.status !== 'DONE'); const done = items.filter((t) => t.status === 'DONE');
+    let html = '';
+    for (const [b, label, color] of BUCKETS_V12158) {
+      const inB = open.filter((t) => (t.priorityBucket || 'P2') === b);
+      if (!inB.length) continue;
+      const depts = Array.from(new Set(inB.map((t) => t.department || 'Ops'))).sort();
+      html += `<div style="margin-top:10px;"><div style="font-weight:900;font-size:13px;color:${color};padding:2px 4px;">${label} <span style="color:#64748b;font-weight:700;">(${inB.length})</span></div>`;
+      for (const dp of depts) {
+        const rows = inB.filter((t) => (t.department || 'Ops') === dp);
+        html += `<div style="font-size:11.5px;font-weight:800;color:#475569;margin:6px 0 0 4px;">🏷 ${esc(dp)} · ${rows.length}</div>${rows.map(taskRow).join('')}`;
+      }
+      html += '</div>';
+    }
+    if (done.length) html += `<div style="margin-top:10px;"><div style="font-weight:900;font-size:13px;color:#16a34a;padding:2px 4px;">✅ Done (${done.length})</div>${done.map(taskRow).join('')}</div>`;
+    return html;
+  }
+  function nextActionHtml(t) {
+    const n = t.nextAction; if (!n || t.status === 'DONE') return '';
+    if (n.action === 'DONE') return '';
+    return `<button type="button" class="btn700 btn700-soft" data-next158="${esc(n.action)}" data-ref="${esc(n.ref || '')}" style="padding:2px 9px;font-size:11.5px;">${esc(n.label)}</button>`;
+  }
   function taskRow(t) {
     const sub = t.subtasks && t.subtasks.length ? `<span style="color:#475569;">☑ ${t.subtaskDone}/${t.subtasks.length}</span>` : '';
     const badges = [
@@ -223,10 +255,11 @@
       <div style="display:flex;gap:10px;align-items:flex-start;">
         <button type="button" data-done="${esc(t.taskId)}" data-isdone="${t.status === 'DONE' ? 1 : 0}" title="${t.status === 'DONE' ? 'Reopen' : 'Mark done'}" style="width:20px;height:20px;border-radius:50%;border:2px solid ${PRIO_COLOR[t.priority] || '#94a3b8'};background:${t.status === 'DONE' ? (PRIO_COLOR[t.priority] || '#94a3b8') : '#fff'};color:#fff;font-size:11px;cursor:pointer;flex:none;">${t.status === 'DONE' ? '✓' : ''}</button>
         <div style="flex:1;min-width:0;">
-          <div style="font-weight:800;font-size:13.5px;${t.status === 'DONE' ? 'text-decoration:line-through;color:#94a3b8;' : ''}">${esc(t.title)}</div>
+          <div style="font-weight:800;font-size:13.5px;${t.status === 'DONE' ? 'text-decoration:line-through;color:#94a3b8;' : ''}">${esc(t.displayTitle || t.title)}</div>
+          ${t.whyAssigned ? `<div style="font-size:11.5px;color:#475569;margin-top:2px;">💡 Why you: ${esc(t.whyAssigned)}${t.priorityLabel ? ` · <b>${esc(t.priorityLabel)}</b>` : ''} ${nextActionHtml(t)}</div>` : ''}
           <div style="display:flex;gap:8px;flex-wrap:wrap;font-size:11.5px;color:#64748b;margin-top:3px;">
             ${t.dueDate ? `<span>📅 ${esc(t.dueDate)}</span>` : ''}<span>👤 ${esc(who)}</span>${sub}${badges}
-            ${t.sourceType && t.sourceType !== 'MANUAL' ? `<span>🔗 ${esc(t.sourceType)}${t.sourceRef ? ' ' + esc(t.sourceRef) : ''}</span>` : ''}
+            ${t.sourceType && t.sourceType !== 'MANUAL' ? `<span>🔗 ${esc(t.sourceLabel || t.sourceType)}${t.sourceRef ? ' ' + esc(t.sourceRef) : ''}</span>` : ''}
           </div>
         </div>
         ${R ? R.actionsHtml('task', t.taskId) : ''}
@@ -387,22 +420,33 @@
           </div></div>`;
       }).join('') : '<div style="color:#64748b;font-size:12.5px;">No onboarding approvals waiting.</div>'}
     </div>`;
-    el.querySelectorAll('[data-oact]').forEach((b) => b.addEventListener('click', async () => {
+    // v12.1.58 (Gate 177): every click answers — ⏳ Saving… → green ✓ + banner → red written error (button re-enabled).
+    const A = window.SamyakActV12158;
+    const run3 = (b, fn, o) => (A ? A.run(b, fn, o) : fn().then((r) => { toast(r.ok ? '✅ Done' : `⛔ ${r.error || 'Failed'}`); return r; }));
+    el.querySelectorAll('[data-oact]').forEach((b) => b.addEventListener('click', async (ev) => {
+      ev.stopPropagation();
+      if (b.getAttribute('data-smyk158') === 'busy' || b.getAttribute('data-smyk158') === 'done') return;
       const act = b.getAttribute('data-oact');
       const id = b.getAttribute('data-id');
+      const gate = b.getAttribute('data-gate');
+      const row = items.find((x) => x.onboardingId === id) || {};
       if (act === 'INFO') {
         const note = await inlineAsk(b, 'What information is missing? (creates a task for the branch / requester)', { required: true, okLabel: 'Send' });
         if (!note) return;
-        const row = items.find((x) => x.onboardingId === id) || {};
-        const res = await api('POST', '/api/v12144b/tasks', { title: `Onboarding info needed: ${row.fullName || id} — ${note}`.slice(0, 240), description: `Onboarding ${id} (${row.homeBranch || ''}). ${note}`, priority: 'HIGH', assigneeRole: row.homeBranch ? `BRANCH:${row.homeBranch}` : 'HR', branch: row.homeBranch || '' });
-        toast(res.ok ? '📨 Info request sent as a task' : `⛔ ${res.error || 'Failed'}`);
+        await run3(b, () => api('POST', '/api/v12144b/tasks', { title: `Onboarding info needed: ${row.fullName || id} — ${note}`.slice(0, 240), description: `Onboarding ${id} (${row.homeBranch || ''}). ${note}`, priority: 'HIGH', assigneeRole: row.homeBranch ? `BRANCH:${row.homeBranch}` : 'HR', branch: row.homeBranch || '' }), { okText: '📨 Sent', okBanner: `📨 Info request sent to ${row.homeBranch || 'HR'}` });
         return;
       }
-      const note = act === 'REJECT' ? await inlineAsk(b, 'Reason for rejecting', { required: true, okLabel: 'Reject' }) : '';
-      if (act === 'REJECT' && note === null) return;
-      const res = await api('POST', '/api/v12143/onboarding/act', { onboardingId: id, gate: b.getAttribute('data-gate'), decision: act, note: note || '' });
-      toast(res.ok ? `✅ ${act === 'APPROVE' ? 'Approved' : 'Rejected'}` : `⛔ ${res.error || 'Failed'}`);
-      if (res.ok) refresh(stage);
+      let note = '';
+      if (act === 'REJECT') { note = await inlineAsk(b, 'Reason for rejecting', { required: true, okLabel: 'Reject' }); if (note === null) return; }
+      const res = await run3(b, () => api('POST', '/api/v12143/onboarding/act', { onboardingId: id, gate, decision: act, note: note || '' }), {
+        busyText: act === 'APPROVE' ? '⏳ Approving…' : '⏳ Saving…', okText: act === 'APPROVE' ? `✓ ${gate} approved` : '✕ Rejected', keepDone: true,
+        okBanner: `✓ ${row.fullName || id}: ${gate} ${act === 'APPROVE' ? 'approved' : 'rejected'}`
+      });
+      if (res && res.ok) {
+        const card = b.closest('[data-o157]');
+        if (card) card.querySelectorAll('[data-oact]').forEach((x) => { if (x !== b) x.disabled = true; });
+        setTimeout(() => refresh(stage), 1200);
+      }
     }));
   }
 
@@ -412,7 +456,27 @@
   // v12.1.56 (Gate 175): Approvals render as unified 2-level rows (Tier · request · branch · amount · status ·
   // Actions). Approve / Reject happen inline in the expanded row; the v12.1.44 digest & settings stay one click
   // away in a collapsed section, and remain the full fallback when the queue API is unavailable.
+  // v12.1.58 (Gate 177): ⏳ Pending (default; the badge counts pending only) | 📜 History (APPROVED / REJECTED, read-only).
+  // The Pending DOM is exactly the v12.1.57 one; the switch is prepended after it renders.
   async function renderApprovals(el, stage, scope, sum) {
+    const H = window.SamyakApprovalsHistoryV12158;
+    const segOf = () => {
+      const seg = document.createElement('div');
+      seg.setAttribute('data-apprseg', '1');
+      seg.style.cssText = 'display:flex;gap:6px;margin-bottom:8px;';
+      seg.innerHTML = `${pill('PENDING', '⏳ Pending', undefined, S.apprView !== 'HISTORY', 'data-apprview')}${pill('HISTORY', '📜 History', undefined, S.apprView === 'HISTORY', 'data-apprview')}`;
+      seg.querySelectorAll('[data-apprview]').forEach((b) => b.addEventListener('click', () => { S.apprView = b.getAttribute('data-apprview'); refresh(stage); }));
+      return seg;
+    };
+    if (H && S.apprView === 'HISTORY') {
+      const inner = document.createElement('div');
+      el.innerHTML = ''; el.appendChild(segOf()); el.appendChild(inner);
+      return H.render(inner);
+    }
+    await renderApprovalsPending(el, stage, scope, sum);
+    if (H && el.isConnected && !el.querySelector(':scope > [data-apprseg]')) el.insertBefore(segOf(), el.firstChild);
+  }
+  async function renderApprovalsPending(el, stage, scope, sum) {
     const d = (sum && sum.counts && sum.counts.APPROVALS_DETAIL) || {};
     const R = window.SamyakRowsV12156;
     // v12.1.57 (Gate 176): 🟢 Tier 1 (6h human-first SLA countdown) · 🟡 Tier 2 batch (Approve All) · 🔴 Tier 3 (₹ impact +
@@ -555,9 +619,12 @@
     el.querySelector('[data-recon]').addEventListener('click', async () => {
       const p = await api('POST', '/api/v12144b/discrepancies/reconciliation-email', { send: false });
       if (!p.ok) return toast(`⛔ ${p.error || 'Not available for your role'}`);
+      // v12.1.58 (Gate 177): ZERO popups — the reconciliation preview opens INLINE at the top of this tab (no overlay).
+      const prevBox = el.querySelector('[data-recon-inline]'); if (prevBox) prevBox.remove();
       const box = document.createElement('div');
-      box.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px;';
-      box.innerHTML = `<div style="background:#fff;border-radius:16px;max-width:760px;width:100%;max-height:86vh;display:flex;flex-direction:column;">
+      box.setAttribute('data-recon-inline', '1');
+      box.style.cssText = 'margin:0 0 10px;';
+      box.innerHTML = `<div style="background:#fff;border:1px solid #cbd5e1;border-radius:16px;width:100%;max-height:70vh;display:flex;flex-direction:column;">
         <div style="padding:14px 16px;border-bottom:1px solid #e2e8f0;font-weight:900;">${esc(p.preview.subject)}</div>
         <pre style="margin:0;padding:14px 16px;overflow:auto;white-space:pre-wrap;font-size:12.5px;font-family:inherit;flex:1;">${esc(p.preview.body)}</pre>
         <div style="padding:12px 16px;border-top:1px solid #e2e8f0;display:flex;gap:8px;justify-content:space-between;align-items:center;flex-wrap:wrap;">
@@ -565,11 +632,20 @@
           <span><button type="button" class="btn700 btn700-soft" data-x>Close</button>
           ${p.mode === 'LIVE' ? '<button type="button" class="btn700 btn700-amber" data-send>Send to Shankar (CC CMD)</button>' : ''}</span>
         </div></div>`;
-      document.body.appendChild(box);
+      el.insertBefore(box, el.firstChild);
+      try { box.scrollIntoView({ block: 'nearest' }); } catch (_e) { /* ignore */ }
       box.querySelector('[data-x]').addEventListener('click', () => box.remove());
       const s = box.querySelector('[data-send]');
       if (s) s.addEventListener('click', async () => {
-        if (!window.confirm('Send this reconciliation email to Shankar with CMD in CC?')) return;
+        // v12.1.58 (Gate 177): inline confirm + 3-state (no window.confirm).
+        const A = window.SamyakActV12158;
+        if (A) {
+          const ok = await A.ask(s, { label: 'Send this reconciliation email to Shankar with CMD in CC?', okLabel: 'Send' });
+          if (!ok) return;
+          const res = await A.run(s, () => api('POST', '/api/v12144b/discrepancies/reconciliation-email', { send: true }).then((r) => (r.ok && !r.sent ? Object.assign({}, r, { ok: false, error: r.error || 'Not sent' }) : r)), { okText: '📨 Sent', okBanner: '📨 Sent to Shankar (CC CMD)', keepDone: true });
+          if (res && res.ok) setTimeout(() => box.remove(), 900);
+          return;
+        }
         const res = await api('POST', '/api/v12144b/discrepancies/reconciliation-email', { send: true });
         toast(res.ok && res.sent ? '📨 Sent to Shankar (CC CMD)' : `⛔ ${res.error || 'Not sent'}`);
         box.remove();
