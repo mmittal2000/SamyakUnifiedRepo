@@ -10,7 +10,7 @@
 | Layer | Identifier | Live State / Target | Verified Details |
 | :--- | :--- | :--- | :--- |
 | **Git Repository (`~/SamyakUnifiedRepo`)** | Branch `main` | **`v12.1.50`** (`0d4ca68` merge of `55cda8d`, on `e037bff` `v12.1.49` docs) | v12.1.50 Pro-Grade UI, Pages-Not-Popups, Pixel-Stable Tabs, Real Tasks Hub & Live Data Cleanup merged with `[skip ci]` (Gate 168, 72/72). |
-| **Portal Cloud Run (`samyak-portal-v3`)** | Project `samyak-one-portal` · `asia-south1` | **`v12.1.52b`** (`samyak-portal-v3-00713-muw`, tag `v12152b`, 100% — verified `gcloud run services describe` 16-Dec-2026 ~05:05 IST; `00711-pub` = v12.1.52 (tag `v12152`, 0%, instant rollback); `v1057-fallback` on `00670-moj`) — **2-Week Feature Freeze Locked 16-Dec-2026 → 30-Dec-2026 (bug fixes / P0 security only)** | Post-cutover: `/health` + `/health/deep` 200 with 0 email addresses · `/api/health/parity` 200 · `/api/health/revenue-parity` 200 · `/verify-receipt/TEST` 403 · v53 reads 401 anonymous · MM / estate 401 anonymous · Kanha 401 anonymous · 0 ERROR logs. |
+| **Portal Cloud Run (`samyak-portal-v3`)** | Project `samyak-one-portal` · `asia-south1` | **`v12.1.52b`** (`samyak-portal-v3-00713-muw`, tag `v12152b`, 100% — verified `gcloud run services describe` 16-Dec-2026 ~05:05 IST; `00711-pub` = v12.1.52 (tag `v12152`, 0%, instant rollback); `v1057-fallback` on `00670-moj`) — **2-Week Feature Freeze CANCELLED permanently by CMD (16-Dec-2026)**; `v12.1.53` (Gates 171 + 172) staged on no-traffic tag `ui-clean-preview` (`samyak-portal-v3-00715-yah`, 0%, deployed 16-Dec-2026 ~07:25 IST) for CMD visual review (§2.26) | Post-cutover: `/health` + `/health/deep` 200 with 0 email addresses · `/api/health/parity` 200 · `/api/health/revenue-parity` 200 · `/verify-receipt/TEST` 403 · v53 reads 401 anonymous · MM / estate 401 anonymous · Kanha 401 anonymous · 0 ERROR logs. |
 | **Portal `<10s` Fallback Tag** | Tag `v1057-fallback` | **`samyak-portal-v3-00670-moj`** (`v12.1.40`; prior `00360-5fs` = `v12.1.39c`) | Pre-warmed tag URL: `https://v1057-fallback---samyak-portal-v3-o2sib3unyq-el.a.run.app` · Env flag kill switch: `SAMYAK_V1057_MODULES_ENABLED=0` |
 | **Cloud SQL PostgreSQL** | `samyak-one-portal:asia-south1:samyak-postgres-mumbai` | **`POSTGRES_15`** | Tier `db-custom-2-8192` · `20 GB` disk · Daily backup `21:30` · PITR enabled · 7-day log retention & 7 retained backups |
 | **Public Website (`~/SamyakWebsite`)** | Cloud Run `samyak-website` · `asia-south1` | **`samyak-website-00034-yir`** (`100%` since 15-Dec-2026 afternoon IST, revision created 15:21 IST, tag `v12143`, `[CMD-EMERGENCY]` website-only; rollback `00032-dec` tag `v12142`) | Astro SSR `v43.8.9` (`samyak-astro-v43-8-9-flagship`) · `https://samyakinfotech.com` / `https://samyak-website-o2sib3unyq-el.a.run.app` · Certificate Application → Portal PG intake `POST /api/v1219/public/cert-application` (v12.1.43; honest `503` until the Portal v12.1.43 deploy) |
@@ -26,7 +26,7 @@
 
 ---
 
-## 1. Recent Milestone Changelog (`v12.1.36` -> `v12.1.52b`)
+## 1. Recent Milestone Changelog (`v12.1.36` -> `v12.1.53`)
 
 | Version | Commits | Summary of Verified Changes |
 | :--- | :--- | :--- |
@@ -51,8 +51,9 @@
 | **`v12.1.49`** (**live** `samyak-portal-v3-00705-yuj` 100% since 16-Dec-2026 ~02:04 IST; migration `v12149/001` applied 16-Dec-2026 ~02:03 IST) | `42a8d78` + `2cc09ae` / `9dfe745` | **P0 Security & Lost-Leads Hotfix + Bolna AI 4-Desk Calling Engine & Option 1 Recorded Click-to-Call (Gate 167, 103/103):** `/api/v990/jobs/admin/*` and the v990 forensics viewer now trust only the verified session (`?email=` / spoofed headers → 401 / 403, zero PII); `POST /api/v53/leados/webhooks/:provider` passes the post-auth lock only with a valid server-to-server key; public jobsite POSTs (apply / lead / employer-post / ai-match) are rate-limited and size-capped; jobsite career leads go to `mumbai_leados_leads_v530` (COURSE_B2C) instead of `leads_crm`, employer inquiries stay in `samyak_jobsite_employer_posts_v990`; boot theme keeps saved DARK / EYECARE; ~4.5 KB junk HTML comment deleted; 4 Bolna desks (Priya Franchise · Riya Student Leads · Meera Alumni & Students · Ananya Student Support) with per-desk kill switch, caps and window, unified webhook router, <150 ms inbound lookup, Brand-Owned firewall on Desks 2–3, AI support tickets, inline `<audio>` call players, and pluggable Exotel / Tata Tele / Vobiz recorded callbacks. See §2.21 |
 | **`v12.1.50`** (`samyak-portal-v3-00707-mot`, live 16-Dec-2026 ~02:46–03:12 IST, now tag `v12150` rollback; migration `v12150/001` applied 16-Dec-2026 ~02:46 IST) | `55cda8d` / `0d4ca68` | **Pro-Grade UI, Pages-Not-Popups, Pixel-Stable Tabs, Real Tasks Hub & Live Data Cleanup (Gate 168, 72/72):** floating 💗 Desk Intel / 🤝 Partner 360° pills removed and every workspace rendered as a native sub-tab page (`samyak-v12150-pro-ui.js` page registry); one fixed top bar (Leads · Students · Franchise · Partners · Tasks · Menu ▾) and one Franchise sub-tab bar; role-scoped Cash / 🎬 / Forms; `samyak-tokens.css` neutral tokens + zero-clipping rules; legacy My-Actions takeover and v9.0 mock guide deleted; ✓ badge = Tasks hub summary; Tier 2 Approve All ≤ ₹2,000; Students page sorted by `admission_date DESC` with 13,835 legacy cert-PDF import rows behind an Archive toggle; % Course 1899 / 1900 / time strings cleaned (5 PG rows + seed at load) and 0–100 % validation; Franchise fee labels, no empty `()`, lead list headers + 1-tap Call / WA / Open; Partner Health bands GREEN ≥ 75 / Yellow 55–74 / RED < 55. |
 | **`v12.1.51`** (`samyak-portal-v3-00709-kap`, live 16-Dec-2026 ~03:12–03:20 IST, now tag `v12151` rollback; no migration) | `81c0e64` / `f757eae` | **Full 5-Step Ask Kanha Upgrade (Gate 169, 34/34):** P0 — every Kanha surface now needs a verified session (`/api/v12115/kanha/ask`, `/api/kanha/chat`, `/api/kanha/greeting`, companion speak / STT → `401 KANHA_AUTH_REQUIRED_V12151`; `/ws/kanha-live` upgrade verified from the session cookie, `?email=` / header spoof → HTTP 401); canned route / KB / role blurbs deleted (grounded course / SOP fallback); structured `uiActions` (navigate / filter / openForm / openRecord / spotlight); role-wise `Radhe Radhe, <Name> Ji!` + 3 chips for 8 role groups (no `(Superadmin)`); greeting spoken once per session from a trusted click; browser `speechSynthesis` banned; ✕ / Escape / outside click really stop the Gemini Live socket (`stopAll`); Talk = Gemini Live first with Web Speech + Cloud TTS fallback; `#FDFBF5` 170 px hero; 400 ms A/B crossfade gated on `readyState ≥ 3`; launcher steps aside over clickable cells. |
-| **`v12.1.52`** (`samyak-portal-v3-00711-pub`, live 16-Dec-2026 ~03:20–05:05 IST, now tag `v12152` rollback; migration `v12152/001` applied ~03:19 IST, both indexes valid) | `cf4bb81` / `30ccd58` | **Zero-Behaviour-Change Performance, PG Indexing & Modularization (Gate 170) — 2-Week Feature Freeze Ready:** 2 evidence-based indexes (`mumbai_certificates_v34 (UPPER(TRIM(enrollment_id)))` 24 ms → 0.2 ms; `payment_audit_log (receipt_ref)` 2.3 ms → 0.1 ms), built `CONCURRENTLY`; `samyak-v700-apple-os.js` (23,302 lines) now edited as 13 ordered IIFE modules in `portal/client-src/v700-apple-os/` and rebuilt byte-identical by `portal/scripts/build_v700_apple_os.js` (same single served file, same bytes). |
-| **`v12.1.52b`** (**live** `samyak-portal-v3-00713-muw` 100% since 16-Dec-2026 ~05:05 IST; no migration) | `495feff` / `16be32f` | **Surgical Security Lock (Gate 170b) — 2-Week Feature Freeze Locked:** public `/health` + `/health/deep` carry zero personal data (people lists dropped, emails redacted, cache-hit path included); `/api/v53/*` GET/HEAD need a verified session or a dedicated server key (`401 V53_AUTH_REQUIRED_V12152B`; the Cloudflare origin key alone no longer counts); `/api/v970/mm/*` + `/api/v1/estate/*` need a verified session (`401 MM_AUTH_REQUIRED_V12152B`) — closes an anonymous `?email=` owner-tier read of the MM vault. Zero UI change. |
+| **`v12.1.52`** (`samyak-portal-v3-00711-pub`, live 16-Dec-2026 ~03:20–05:05 IST, now tag `v12152` rollback; migration `v12152/001` applied ~03:19 IST, both indexes valid) | `cf4bb81` / `30ccd58` | **Zero-Behaviour-Change Performance, PG Indexing & Modularization (Gate 170):** 2 evidence-based indexes (`mumbai_certificates_v34 (UPPER(TRIM(enrollment_id)))` 24 ms → 0.2 ms; `payment_audit_log (receipt_ref)` 2.3 ms → 0.1 ms), built `CONCURRENTLY`; `samyak-v700-apple-os.js` (23,302 lines) now edited as 13 ordered IIFE modules in `portal/client-src/v700-apple-os/` and rebuilt byte-identical by `portal/scripts/build_v700_apple_os.js` (same single served file, same bytes). |
+| **`v12.1.52b`** (**live** `samyak-portal-v3-00713-muw` 100% since 16-Dec-2026 ~05:05 IST; no migration) | `495feff` / `16be32f` | **Surgical Security Lock (Gate 170b):** public `/health` + `/health/deep` carry zero personal data (people lists dropped, emails redacted, cache-hit path included); `/api/v53/*` GET/HEAD need a verified session or a dedicated server key (`401 V53_AUTH_REQUIRED_V12152B`; the Cloudflare origin key alone no longer counts); `/api/v970/mm/*` + `/api/v1/estate/*` need a verified session (`401 MM_AUTH_REQUIRED_V12152B`) — closes an anonymous `?email=` owner-tier read of the MM vault. Zero UI change. |
+| **`v12.1.53`** (no-traffic preview tag `ui-clean-preview` = `samyak-portal-v3-00715-yah`; awaiting CMD visual review + `COMMIT`; no migration) | branch `release/v12.1.53` | **Clean SaaS Shell (Gate 171) + Ticket Fixes, Plush Kanha & Live Role Snapshot (Gate 172):** slim collapsible dark-navy left sidebar (`#0F172A`, 220 px / 64 px) + clean 56 px white top bar, golden Bansuri bar kept; zero unable-to-open / flicker / overlap / dev-jargon rules; TKT-1023 / 1058 / 1059 / 1060 / 1063 fixed; plush-only Kanha clips on a 170 px `#FDFBF5` feathered stage; launcher hides while the drawer or a modal is open; Turn-1 Live Role Snapshot Card + live-count action cards. **CMD policy (16-Dec-2026): the 2-Week Feature Freeze is CANCELLED permanently.** |
 
 ---
 
@@ -638,7 +639,7 @@ New module `portal/server/samyak_v12148_desk_intel_engine.js` (`VER_V12148 = v12
 **5 — Gate 169** (`portal/tests/test_v12151_gate169_ask_kanha_upgrade_suite.js`, 34 checks incl. 7 headless). Headless Chrome (Gate 168 harness + the real Kanha routes, no PG, LLM offline) at 1280×800 and 1440×900 for CMD, a counselor and the Franchise team: 0 speak calls and 0 audible media on load / open / chip, `speechSynthesis` inert, role greeting + 3 chips, no `(Superadmin)` / role tag / EN-HI toggle, `#FDFBF5` 170 px hero, launcher dodge with click reaching the button, Escape closes and silences, crossfade opacity never below 1 and reveal at `readyState` 4, 0 JS errors. Gate 137.6 now simulates the verified session (and asserts 401 without it).
 - **Preview `00709-kap` (tag `v12151`) and post-cutover:** `/health` 200 · parity 200 · revenue-parity 200 · `/verify-receipt/TEST` 403 · protected routes 401 anonymous · anonymous `GET /api/v12115/kanha/ask`, `GET /api/kanha/greeting`, `GET /api/v12115/companion/speak`, `POST /api/kanha/chat` → 401 · `/ws/kanha-live` upgrade with spoofed `?email=` / `x-samyak-real-user` → 401 · `GET /api/v12121/kanha/live-status` 200 (config flags only, unchanged) · new assets 200 · 0 ERROR logs.
 
-### 2.24 `v12.1.52` Zero-Behaviour-Change Performance, PG Indexing & Modularization (Gate 170 — live on `00711-pub` 16-Dec-2026 ~03:20–05:05 IST, now rollback tag `v12152`; merged `30ccd58`; migration `v12152/001` applied ~03:19 IST) — **2-Week Feature Freeze Ready**
+### 2.24 `v12.1.52` Zero-Behaviour-Change Performance, PG Indexing & Modularization (Gate 170 — live on `00711-pub` 16-Dec-2026 ~03:20–05:05 IST, now rollback tag `v12152`; merged `30ccd58`; migration `v12152/001` applied ~03:19 IST) — 2-Week Feature Freeze CANCELLED by CMD 16-Dec-2026
 
 **1 — PostgreSQL indexes (migration `portal/migrations/v12152/001`, indexes only)**
 - Profiling (`pg_stat_user_tables`, 16-Dec-2026; `pg_stat_statements` is not installed): heaviest sequential readers were `admissions` (141k seq scans, mostly full-table rollups and enrollment-ID lookups already covered by the 3 expression indexes), `mumbai_certificates_v34` (60.8k), `payment_audit_log` (48.7k seq vs 902 index scans), `certificates` (17k, a full-table sync read no index helps) and `franchise_b2b_leads_v854` (already 19 indexes).
@@ -660,7 +661,7 @@ New module `portal/server/samyak_v12148_desk_intel_engine.js` (`VER_V12148 = v12
 **3 — Gate 170** (`portal/tests/test_v12152_gate170_perf_indexes_modular_suite.js`): 13 modules, byte-identical build, each module parses alone and is one IIFE, single SSR tag, migration shape (indexes only, `CONCURRENTLY`, dry-run rolls back, no row writes), index ↔ predicate match, optional live-PG validity + planner use (`G170_PG_URL_FILE`), docs, optional headless report (`H170_REPORT`: CMD / Counselor / Franchise at 1280×800 and 1440×900 — ready, 0 JS errors, 0 overflow). Full regression 129, 134, 153–162, 164–170 green.
 - **Apply + deploy (16-Dec-2026):** `001_APPLY.sql` built both indexes `CONCURRENTLY` (both `indisvalid = t`; row counts unchanged 24,703 / 10,832); Gate 170 with live PG 13/13. Preview `00711-pub` and post-cutover: `/health` 200 · parity 200 · revenue-parity 200 · `/verify-receipt/TEST` 403 · protected routes 401 · Kanha 401 anonymous · served `samyak-v700-apple-os.js` sha256 identical on `00709-kap`, `00711-pub` and the repo · `/client-src/…` 404 · 0 ERROR logs.
 
-### 2.25 `v12.1.52b` Surgical Security Lock (Gate 170b — **live** on `00713-muw` since 16-Dec-2026 ~05:05 IST; merged `16be32f`; no migration) — **2-Week Feature Freeze Locked**
+### 2.25 `v12.1.52b` Surgical Security Lock (Gate 170b — **live** on `00713-muw` since 16-Dec-2026 ~05:05 IST; merged `16be32f`; no migration) — 2-Week Feature Freeze CANCELLED by CMD 16-Dec-2026
 
 Zero UI change. New module `portal/server/samyak_v12152b_security_lock_engine.js`; wiring in `portal/server/index.js`.
 
@@ -676,6 +677,80 @@ Zero UI change. New module `portal/server/samyak_v12152b_security_lock_engine.js
 
 **Gate 170b** (`portal/tests/test_v12152b_gate170b_security_lock_suite.js`, 13 checks): boots the real `server/index.js` with test-only secrets and asserts the three locks end to end — `/health` + `/health/deep` on cache miss and hit (200, no `allowedEditors`, no `@gmail.com` / `@samyakinfotech.com`, no email-shaped text), v53 reads 401 for anonymous / spoofed / CF-key-only callers and allowed for a session or the webhook token, Meta handshake intact, 12 MM read routes + `assets/save` 401 for spoofed anonymous callers, non-owner session 403, owner session passes; plus wiring order and docs.
 - **Before → after on the live service (16-Dec-2026):** `/health` on `00711-pub` carried `allowedEditors` and 13 email addresses → 0 on `00713-muw` (also `?nocache=1` and `/health/deep`). `GET /api/v53/leados/status` 200 → 401; `GET /api/v53/leados/lead/v1/timeline/…` 404 (lookup ran) → 401; `GET /api/v970/mm/access-check` 200 → 401; `/api/v970/mm/bootstrap`, `/api/v1/estate/readonly-audit`, `.ics` feed → 401. Unchanged: parity 200, revenue-parity 200, `/verify-receipt/TEST` 403, Meta `hub.challenge` echo, Kanha 401 anonymous. Preview and post-cutover: 0 ERROR logs.
+
+### 2.26 `v12.1.53` Clean SaaS Shell (Gate 171) + Ticket Fixes, Plush Kanha & Live Role Snapshot (Gate 172) — no-traffic preview tag `ui-clean-preview` (`samyak-portal-v3-00715-yah`, 0%), awaiting CMD visual review; no migration
+
+**CMD policy update (16-Dec-2026): the 2-Week Feature Freeze is CANCELLED permanently.** The freeze rows in §0, §2.24, §2.25 and Registry §28/§29 are struck. The standing locks are unchanged: GAS `@352` frozen, digital fee receipts `403`, weekday deploy window, v12.1.52b security locks.
+
+**Gate 171 — clean SaaS shell (rendering only; RBAC, routes and server checks untouched).** New `portal/public/portal-cdn/v260/samyak-v12153-ui-clean.css` + `.js` (`window.SamyakShellV12153`).
+- Slim collapsible dark-navy left sidebar (`#0F172A`, 220 px open / 64 px collapsed, state in `localStorage` key `smyk_sidebar_collapsed_v12153`) and a clean 56 px white top bar. Desktop ≥ 1024 px only; smaller screens keep the top-pill layout. The thin golden Bansuri progress bar is kept.
+- Sidebar items come only from lists the portal already builds per role: the role-scoped top pills (`#smyk700TopNavBar` → `navV700`) and Menu tiles (`__SMYK_MENU_ITEMS_V12153` → `selectMenuTileV732`).
+- Four rules enforced:
+  - zero unable-to-open (every tab including Students opens);
+  - zero flicker (no timers or polling; one active item derived from `STATE.activeTab`);
+  - zero overlap;
+  - zero dev jargon.
+- Supporting fixes in v1040, v1049, v1110, v1211, v12111, v12128, v12135, v12145, v12146 (cockpit `activeRoot` / `findMount` / `loadSeq`), v900 and the v700 client.
+- Headless harness: `portal/tests/helpers/ui_harness_server_v12153.js` (real SSR + bundles, stubbed data, no DB) and `portal/tests/helpers/headless_chrome_v12153.js`.
+
+**Gate 172 — ticket fixes (each reproduced on HEAD and verified after the fix under Partner / reporter View-As against live PG, read-only).**
+
+| Ticket | Root cause | Fix | Before → after |
+|---|---|---|---|
+| TKT-2026-1060 "0 due" (Anantpur) | `ZERO_DUE` ran inside the active-cohort window and dropped legacy-named rows | `samyak_v700_apple_os_engine.js` `zeroDueWideV12153`: ₹0-due spans the branch book (still excludes `CANCELLED` / `VOID` / `DROPPED`); in-memory fallback matches; label `₹0 Due` | 0 → 26 (partner, reporter, CMD) |
+| TKT-2026-1023 Kudi-Bhagtasni "students" | 401 ACTIVE = 256 real admissions + 145 certificate PDF imports listed only under a separate toggle | `/api/v12146/students/page` returns `buckets { students, olderCertificateRecords, total }` (no search); page shows "256 students · 145 older certificate records · 401 total"; button "🗄 Older certificate records (145)" | every record accounted for |
+| TKT-2026-1063 Loan / Books / Request | Opening a form from another page left the studio on the cached New Admission form | `openOperationalFormV751` → `syncRequestedFormV12153` re-selects the requested form after navigation | correct heading + highlight |
+| TKT-2026-1059 course missing on certificate PDF | `/api/v1215/certificates/:certId/pdf` returned a stub (no name / course) and echoed the id | 302 to `/api/v735/certificates/pdf/:certId?inline=1` (encoded, `no-store`, 400 on empty) | real certificate |
+| TKT-2026-1058 entries not updating | Reconciler `LIMIT 60` window (611 forms / 30 days) starved 11 `PENDING_SHEET_SYNC` forms | `samyak_v12133_p0_emergency_engine.js`: pending first; skip already-synced (`sheet_row_num > 1` + `SYNCED`) and outbox void / quarantined duplicates | all 11 now in the window |
+
+- Re-verified, no code change needed: TKT-1053, 1056, 1057, 1062 (data correct in PG), 1054 (35 pending onboarding), 1052 / 1061 (guidance) and 1036 (as of v12.1.44).
+- Left open:
+  - TKT-1051 / 1055: Anantpur leads created but not visible — needs the lead id or number from the branch;
+  - TKT-1042: tutorial video request (content, not code).
+- Ticket status changes are staged only as a `BEGIN … ROLLBACK` dry-run (5 rows → `RESOLVED`); not applied.
+
+**Gate 172 — plush Kanha + Live Role Snapshot (`samyak-shell-v2.js`, `samyak-v12137-platform.js`, `samyak-v12121-kanha-3d-live.js`, `samyak-v12153-ui-clean.css`, `samyak-v12144b-tasks-hub.js`).**
+- Plush clips only:
+  - the 7 plush Bal Krishna / Radha–Krishna MP4s in `/assets/kanha/opt/` (makkhan, radha, diya, celebrate, sarathi, gift, asura);
+  - `ALPHA_CLIPS = {}`; the standing alpha figurine (`kanha-3d-*.webm/.mov`) is retired everywhere;
+  - the stage carries `data-plush-only="1"`.
+- Stage:
+  - 170 px seamless `#FDFBF5` stage with radial feathering and a 400 ms dual-video A/B crossfade;
+  - pages keep 192 px of end room so Kanha never covers the last rows.
+- Launcher visibility:
+  - the launcher hides while the Kanha drawer is open (`body.smyk12153-kanha-drawer-open`) and behind full modals at every width;
+  - the modal detector counts only the on-screen part of fixed layers (a closed off-canvas drawer is not a modal).
+- Turn-1 **Live Role Snapshot Card** (`#smykK2Snapshot`), read from existing APIs only, 60 s cache:
+  - CMD: MTD collection vs target % (`homeBento.boWidget1`), custodian cash (`/api/v12132/cash/ssot` `custodianSummary.totalLiveCashInHandRs`), pending approvals (`/api/v12144b/tasks-hub/summary`) and the top urgent alert;
+  - other roles: their branch cash, dues and tasks.
+- The 3 chips are now **live-count action cards** (`.smyk12153-live-card`) that open their page. Tasks cards deep-link through `window.setTasksHubTabV12153`.
+
+**Gates fixed to match retired surfaces.**
+- Gate 131: the MM pill is icon-only 👑 with aria-label.
+- Gate 136.1: asserts the Shell v2 successor of the muse launcher.
+- Gate 138c:
+  - plush MP4 poster and source;
+  - eager-script budget re-baselined from 18 (v12.1.21) to the audited 27 with a no-growth rule;
+  - `/ws/kanha-live` authenticated by session cookie as since v12.1.51;
+  - 138C.4–6 marked retired (the muse launcher DOM has not shipped since v12.1.38; successor covered by Gates 169 / 171 / 172.10).
+- Gates 170.7 / 170b.4b: assert the freeze **cancellation** (they previously required the freeze text).
+- Gate 171: end-of-page room 192 px (outranks the older 96 px rule); the v12.1.51 launcher dodge (opacity 0.14 over a clickable) counts as shown, a modal retraction does not.
+
+**Preview checks on `00715-yah` (16-Dec-2026):**
+- `/health`, `/health?nocache=1` and `/health/deep`: 200 with 0 email addresses;
+- `/api/health/parity` and `/api/health/revenue-parity`: 200;
+- `/verify-receipt/TEST`: 403;
+- v53 and MM reads: 401 (v12.1.52b locks intact);
+- served shell has `data-plush-only` and 0 alpha clips;
+- 0 ERROR / 5xx log entries on the revision.
+
+**Gate 172** (`portal/tests/test_v12153_gate172_tickets_kanha_snapshot_suite.js`): static checks for every fix above plus headless CMD and Counselor runs. Each run:
+- opens Kanha and checks the launcher hides;
+- checks the snapshot shows real figures (fixtures: approvals 2, custodian ₹2.5 L);
+- checks the cards carry counts and open their page;
+- checks the launcher returns;
+- checks the Students bucket note;
+- expects zero console errors.
 
 ## 3. Canonical Routes & Canonical PostgreSQL Tables Registry
 

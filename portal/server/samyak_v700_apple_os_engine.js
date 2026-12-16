@@ -1766,15 +1766,22 @@ async function queryStudentsDirectoryV700(pool, viewer, params = {}) {
       };
 
       const runPgQuery = async (applyMineFilter) => {
+        // v12.1.53 (TKT-2026-1060): "₹0 Due" must find EVERY active record with nothing left to pay. Students who have
+        // finished paying usually sit outside the reconciled active-cohort list, and older certificate records (imported
+        // from PDFs, ₹0 / ₹0) are paid-up by definition — so this preset searches all non-cancelled rows in the viewer's
+        // scope (Partner, Brand-Owned and HO alike) instead of the cohort. RBAC branch scope below is unchanged.
+        const zeroDueWideV12153 = preset === 'ZERO_DUE_CERT' || statusFilter === 'ZERO_DUE';
         const where = [
           `TRIM(COALESCE(CAST("${cName}" AS TEXT), '')) <> ''`,
-          `CAST("${cName}" AS TEXT) NOT ILIKE '%.pdf%'`,
+          zeroDueWideV12153 ? '1=1' : `CAST("${cName}" AS TEXT) NOT ILIKE '%.pdf%'`,
           `CAST("${cName}" AS TEXT) !~* '(sanity|probe|dry check|dry run|auto probe|escalate probe|scan probe|50 stdents)'`,
           `CAST("${cId}" AS TEXT) !~ '^PROBE-DRY-' AND UPPER(TRIM(CAST("${cId}" AS TEXT))) NOT IN ('2612-23793','2612-25660','2612-23789','2612-24318','2612-23275','2612-26633','2612-24537','2612-29091','2612-24171','2612-27383','2612-26548','2612-25855','2612-25774','2612-28221','2612-26446','2612-28302','2612-27635','2612-24115','2612-27474','2612-28891','2612-24387','2612-23147')`
         ];
         const vals = [];
-        if (activeCohortPgV12140) {
+        if (activeCohortPgV12140 && !zeroDueWideV12153) {
           where.push(`CAST("${cId}" AS TEXT) IN (SELECT enrollment_id FROM v_samyak_active_cohort_v12140)`);
+        } else if (zeroDueWideV12153 && cStatus) {
+          where.push(`UPPER(COALESCE(CAST("${cStatus}" AS TEXT), 'ACTIVE')) NOT IN ('CANCELLED', 'VOID', 'DROPPED')`);
         }
 
         if (!viewer.canViewAllBranches && effectiveViewerBranches.length > 0) {
@@ -1945,7 +1952,8 @@ async function queryStudentsDirectoryV700(pool, viewer, params = {}) {
 
           return {
             enrolmentId: eid,
-            studentName: cleanStr(r.student_name || (truthHit && truthHit.n) || 'Student'),
+            // v12.1.53: older certificate records carry the PDF file name as the name — show a plain label instead.
+            studentName: /\.pdf\b/i.test(cleanStr(r.student_name)) ? 'Older certificate record' : cleanStr(r.student_name || (truthHit && truthHit.n) || 'Student'),
             branch: canonBranch,
             branchRating: (BRANCH_GBP_INDEX_V700[canonBranch] || {}).rating || 4.7,
             course: exactCourse,
@@ -2104,7 +2112,9 @@ async function queryStudentsDirectoryV700(pool, viewer, params = {}) {
     else if (preset === 'BYLOAN_QUEUE') list = list.filter(s => s.isByLoan);
     else if (preset === 'AUDIT_FLAGGED') list = list.filter(s => s.auditStatus === 'AUDIT_FLAGGED' || s.auditStatus === 'PENDING_CHECK');
     else if (preset === 'UNASSIGNED_FACULTY') list = list.filter(s => cleanStr(s.faculty).toUpperCase() === 'UNASSIGNED');
-    else if (preset === 'ZERO_DUE_CERT' || statusFilter === 'ZERO_DUE') list = list.filter(s => s.totalFeeRs > 0 && s.balanceDueRs <= 0);
+    // v12.1.53 (TKT-2026-1060): "₹0 Due" lists EVERY student with nothing left to pay — including partner rows whose
+    // fee was never recorded (net payable ₹0) — so Partners and Brand-Owned see the same count as the SQL path.
+    else if (preset === 'ZERO_DUE_CERT' || statusFilter === 'ZERO_DUE') list = list.filter(s => Number(s.balanceDueRs || 0) <= 0);
     else if (preset === 'EXTRA_DAYS' || statusFilter === 'EXTRA_DAYS') list = list.filter(s => s.hasExtraDays);
     return list;
   };

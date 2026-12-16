@@ -83,7 +83,8 @@
     const d = S.date || todayIst();
     const r = await api('GET', '/kpis' + q({ date: d, branch: S.branch }));
     if (!r.ok) { body().innerHTML = `<div class="p45-card">${esc(r.error)}</div>`; return; }
-    const k = r.kpis;
+    const k = r.kpis || {};
+    if (!Array.isArray(r.rows)) r.rows = [];
     const branches = Array.from(new Set(r.rows.map((x) => x.branch).filter(Boolean))).sort();
     if (!S.branches.length) S.branches = branches;
     const tiles = [['Total', k.total], ['Present', k.present], ['Absent', k.absent], ['Leave', k.leave], ['Late', k.late], ['Early', k.early], ['Missing Punch', k.missingPunch], ['Pending Approvals', k.pendingApprovals], ['Geofence Exceptions', k.geofenceExceptions], ['Not yet due', k.notYet]];

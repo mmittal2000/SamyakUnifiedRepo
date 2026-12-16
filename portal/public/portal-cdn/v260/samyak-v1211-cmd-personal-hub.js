@@ -164,6 +164,12 @@
     (document.head || document.documentElement).appendChild(st);
   }
 
+  // v12.1.53 (Gate 171): the PA Brief always shows today's live IST date (never a stale seeded date).
+  function liveIstDateLabelV12153() {
+    try {
+      return new Date().toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    } catch (_e) { return 'Today'; }
+  }
   function renderPaDeskV12112(sub) {
     const s = sub || {};
     const inbox = Array.isArray(s.vipInbox) ? s.vipInbox : [];
@@ -172,7 +178,7 @@
     const pipe = Array.isArray(s.achievementPipeline) ? s.achievementPipeline : [];
     return `
       <div class="smyk1211-card" style="margin-bottom:12px;background:linear-gradient(135deg,rgba(109,93,251,0.08),rgba(224,86,156,0.06));">
-        <div style="font-size:11px;font-weight:800;color:#6D5DFB;">EXECUTIVE PA BRIEF · ${esc(s.briefDateIst || 'LIVE')}</div>
+        <div style="font-size:11px;font-weight:800;color:#6D5DFB;">Executive PA Brief · ${esc(liveIstDateLabelV12153())}</div>
         <div style="font-size:15px;font-weight:900;margin-top:4px;">${esc(s.headline || 'MM Executive PA Cockpit Active')}</div>
       </div>
       <div class="smyk1211-kpi-grid">
@@ -706,7 +712,7 @@
       <div class="smyk1211-hdr">
         <div>
           <div style="font-size:11px;font-weight:800;color:#6D5DFB;text-transform:uppercase;">
-            ${isDelegate ? `DELEGATED PROPERTY CUSTODIAN · ${esc(d.viewer.tier)} (ASSETS &amp; PROPERTY BILLS ONLY)` : 'CMD EXECUTIVE PRIVATE WORKSPACE · mmittal2000@gmail.com ONLY (10 SUB-TABS · FULL-PAGE · ZERO VIEW-AS)'}
+            ${isDelegate ? `Property custodian · ${esc(d.viewer.tier)}` : 'Private workspace'}
           </div>
           <h3 style="margin:2px 0 0;font-size:20px;font-weight:900;">👑 MM Executive Hub</h3>
         </div>

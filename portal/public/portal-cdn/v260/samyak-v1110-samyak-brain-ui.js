@@ -442,8 +442,12 @@
       host.setAttribute('data-v1110-role-brief', brief.role || 'USER');
       activePanel.prepend(host);
     }
-    const nums = Array.isArray(brief.numbers) ? brief.numbers.slice(0, 3) : [];
+    // v12.1.53 (Gate 171): each KPI shows once — when the dashboard KPI cards are on screen, the Brain strip keeps
+    // only its next-step actions (no repeated figures), and an empty strip is hidden instead of painting a blank card.
+    const kpiCardsOnScreen = Boolean(activePanel.querySelector('.bento700-grid'));
+    const nums = (!kpiCardsOnScreen && Array.isArray(brief.numbers)) ? brief.numbers.slice(0, 3) : [];
     const acts = Array.isArray(brief.actions) ? brief.actions.slice(0, 3) : [];
+    host.style.display = (nums.length || acts.length) ? '' : 'none';
     const cleanScopeLabel = brief.role === 'CMD' ? 'Executive Pulse' : (brief.unifiedPartnerView ? 'Center Pulse' : 'Live Role Pulse');
     host.innerHTML = `
       <div class="smyk1110-hdr">
@@ -452,7 +456,7 @@
           <span class="smyk1110-badge">${esc(cleanScopeLabel)}</span>
         </div>
       </div>
-      <div class="smyk1110-num-grid">
+      ${nums.length ? `<div class="smyk1110-num-grid">
         ${nums.map(n => `
           <div class="smyk1110-num-card">
             <div class="smyk1110-num-lbl">${esc(n.label)}</div>
@@ -460,7 +464,7 @@
             <div class="smyk1110-num-sub">${esc(n.sub || '')}</div>
           </div>
         `).join('')}
-      </div>
+      </div>` : ''}
       <div class="smyk1110-act-row">
         ${acts.map(a => `
           <button type="button" class="smyk1110-act-btn" onclick="window.__runSamyakBrainActionV1110('${esc(a.fn || '')}','${esc(a.tab || '')}','${esc(a.subTab || '')}')">
@@ -487,6 +491,8 @@
       if (briefEl && briefEl.parentNode) briefEl.parentNode.insertBefore(strip, briefEl.nextSibling);
       else activePanel.prepend(strip);
     }
+    // v12.1.53: never paint an empty coach card ("🌟 / 🎯" with no text)
+    strip.style.display = (coach && (coach.winLine || coach.nextFocusLine)) ? '' : 'none';
     strip.innerHTML = `
       <div style="display:flex;flex-direction:column;gap:3px;min-width:220px;flex:1;">
         <div style="font-size:12.5px;font-weight:900;color:#047857;">🌟 ${esc(coach.winLine || '')}</div>

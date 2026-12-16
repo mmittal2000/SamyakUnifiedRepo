@@ -730,6 +730,9 @@
 
   function mountMuseCartoonBuddyV900() {
     if (document.getElementById('smyk900BuddyLauncher')) return;
+    // v12.1.53 (Gate 171): Kanha is the single companion. Never re-create the retired Buddy launcher when Kanha is on
+    // screen (shell-v2 retires it again), which caused a create/remove DOM churn every 6s.
+    if (document.getElementById('s137KanhaStage') || window.__SMYK_KANHA_ACTIVE_V1137) return;
     const b = document.createElement('div');
     b.id = 'smyk900BuddyLauncher';
     b.title = 'Ask Samyak Buddy — Live Business Intelligence & Navigation Helper (100% Professional)';

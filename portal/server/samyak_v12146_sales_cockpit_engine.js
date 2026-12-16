@@ -1085,6 +1085,10 @@ function mountV12146SalesCockpitRoutes(app, deps = {}) {
     // v12.1.50: legacy certificate-PDF imports (student_name = "<date>-<n>.pdf", Z* ids, ₹0 / ₹0) stay behind an explicit
     // "Archive / Legacy Cert Imports" toggle — never on Students page 1.
     const legacyOnly = cleanStr(req.query.legacy) === '1';
+    // v12.1.53 (TKT-2026-1023): the scope + pill conditions WITHOUT the legacy split, so the page can also report the
+    // other bucket's count (e.g. Kudi-Bhagtasni partner: 256 students + 145 older certificate records = all 401 ACTIVE).
+    const scopeCondsV12153 = conds.slice();
+    const scopeParamsV12153 = params.slice();
     conds.push(legacyOnly ? `(${LEGACY_CERT_IMPORT_SQL_V12150})` : `NOT (${LEGACY_CERT_IMPORT_SQL_V12150})`);
     const q = cleanLow(req.query.q).slice(0, 80);
     if (q) {
@@ -1098,6 +1102,14 @@ function mountV12146SalesCockpitRoutes(app, deps = {}) {
     const t0 = Date.now();
     const cnt = await p.query(`/*q:students-count*/ SELECT COUNT(*)::int AS n FROM admissions a LEFT JOIN branches b ON b.branch_code = a.branch_code ${where}`, params);
     const pm = pageMathV12146(num(cnt.rows[0] && cnt.rows[0].n), page, pageSize);
+    let otherBucketCount = 0;
+    if (!q) {
+      const otherConds = scopeCondsV12153.concat([legacyOnly ? `NOT (${LEGACY_CERT_IMPORT_SQL_V12150})` : `(${LEGACY_CERT_IMPORT_SQL_V12150})`]);
+      const oc = await p.query(`/*q:students-count-other*/ SELECT COUNT(*)::int AS n FROM admissions a LEFT JOIN branches b ON b.branch_code = a.branch_code WHERE ${otherConds.join(' AND ')}`, scopeParamsV12153);
+      otherBucketCount = num(oc.rows[0] && oc.rows[0].n);
+    }
+    const studentsCount = legacyOnly ? otherBucketCount : pm.totalMatched;
+    const legacyCount = legacyOnly ? pm.totalMatched : otherBucketCount;
     const rowsParams = params.concat([pageSize, (pm.page - 1) * pageSize]);
     const r = await p.query(`/*q:students-rows*/ SELECT a.enrollment_id, a.student_name, COALESCE(NULLIF(b.branch_name,''), a.branch_code) AS branch, a.course_name, a.status,
          a.net_payable_fee, a.total_paid, GREATEST(0, COALESCE(a.balance_due, 0)) AS balance_due, a.admission_date
@@ -1105,7 +1117,8 @@ function mountV12146SalesCockpitRoutes(app, deps = {}) {
        ORDER BY a.admission_date DESC NULLS LAST, a.enrollment_id DESC LIMIT $${rowsParams.length - 1} OFFSET $${rowsParams.length}`, rowsParams);
     const items = (r.rows || []).map((x) => ({ enrolmentId: x.enrollment_id, studentName: x.student_name, branch: x.branch, course: x.course_name, status: x.status,
       totalFeeRs: num(x.net_payable_fee), paidFeeRs: num(x.total_paid), balanceDueRs: num(x.balance_due), admissionDate: toIso(x.admission_date).slice(0, 10) }));
-    return res.json({ ok: true, version: VER_V12146, pill, legacyOnly, sort: 'ADMISSION_DATE_DESC', ...pageMathV12146(pm.totalMatched, pm.page, pageSize, items.length), items, queryMs: Date.now() - t0 });
+    const bucketsV12153 = q ? null : { students: studentsCount, olderCertificateRecords: legacyCount, total: studentsCount + legacyCount };
+    return res.json({ ok: true, version: VER_V12146, pill, legacyOnly, sort: 'ADMISSION_DATE_DESC', ...pageMathV12146(pm.totalMatched, pm.page, pageSize, items.length), buckets: bucketsV12153, items, queryMs: Date.now() - t0 });
   }));
 
   // ---- Background enrichment worker: active-revision leader only, single-flight, rate-limited in PG ----

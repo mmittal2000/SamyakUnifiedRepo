@@ -360,8 +360,8 @@
     footer.innerHTML =
       '<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">' +
         '<div>' +
-          '<div style="font-size:15px;font-weight:900;color:#0f172a;letter-spacing:-0.01em;">🗺️ Samyak One Portal Sitemap — Quick Jump to All Role-Accessible Modules</div>' +
-          '<div style="font-size:11.5px;color:#475569;margin-top:2px;">Glassmorphic Apple OS Navigation · Role-Scoped (' + esc(viewer.role || 'Staff') + ')</div>' +
+          '<div style="font-size:15px;font-weight:900;color:#0f172a;letter-spacing:-0.01em;">🗺️ All Modules</div>' +
+          '<div style="font-size:11.5px;color:#475569;margin-top:2px;">Every module you can open, one click away</div>' +
         '</div>' +
         '<button type="button" id="smyk12128SitemapToggleBtn" style="padding:6px 13px;border-radius:999px;border:1px solid rgba(148,163,184,0.45);background:rgba(255,255,255,0.85);color:#0f172a;font-size:11.5px;font-weight:800;cursor:pointer;">' + (collapsed ? '▾ Expand Sitemap' : '▴ Collapse') + '</button>' +
       '</div>' +

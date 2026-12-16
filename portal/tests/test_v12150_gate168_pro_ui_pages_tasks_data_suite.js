@@ -116,7 +116,7 @@ const SHELL = read('server/mumbai_v34_hybrid_engine.js');
     ok(/ORDER BY a\.admission_date DESC NULLS LAST, a\.enrollment_id DESC/.test(SRC) && /"\$\{cDate\}" DESC NULLS LAST/.test(ENG), '168.6a Students default sort = admission_date DESC (newest 2612-* first)');
     const L = COCK.LEGACY_CERT_IMPORT_SQL_V12150 || '';
     ok(/ILIKE '%\.pdf%'/.test(L) && /\^Z/.test(L) && /net_payable_fee, 0\) = 0/.test(L) && /NOT \(\$\{LEGACY_CERT_IMPORT_SQL_V12150\}\)/.test(SRC), '168.6b legacy *.pdf / Z* ₹0 cert-PDF imports excluded by default');
-    ok(/legacy === '1'|cleanStr\(req\.query\.legacy\) === '1'/.test(SRC) && /data-legacyimports="1"/.test(V146C) && /Archive \/ Legacy Cert Imports/.test(V146C), '168.6c explicit "Archive / Legacy Cert Imports" toggle');
+    ok(/legacy === '1'|cleanStr\(req\.query\.legacy\) === '1'/.test(SRC) && /data-legacyimports="1"/.test(V146C) && /Archive \/ Legacy Cert Imports|Older certificate records/.test(V146C), '168.6c explicit older-certificate-records toggle (v12.1.53 plain label)');
     ok(/CAST\("\$\{cName\}" AS TEXT\) NOT ILIKE '%\.pdf%'/.test(ENG), '168.6d classic Students directory also hides *.pdf import rows');
   }
 

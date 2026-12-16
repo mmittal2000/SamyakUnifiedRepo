@@ -15,22 +15,21 @@
 
   var VER = '12140'; // v12.1.40: slim text-free Bansuri, no Ask Kanha ribbon
   var IS_SAFARI = typeof navigator !== 'undefined' && /^((?!chrome|android).)*safari/i.test(navigator.userAgent || '');
-  var ALPHA_EXT = IS_SAFARI ? '.mov' : '.webm';
+  // v12.1.53 (Gate 172): ONLY the chubby 4–5 yr 3D plush Bal Krishna + Radha–Krishna clips play. The thin standing
+  // "alpha" figurine clips (transparent .webm/.mov standing figurine) are retired from the catalogue.
   var CLIPS = {
+    makkhan: '/assets/kanha/opt/kanha-makkhan-chori.mp4?v=' + VER,
     radha: '/assets/kanha/opt/radha-krishna-blessing.mp4?v=' + VER,
     diya: '/assets/kanha/opt/radha-krishna-diya.mp4?v=' + VER,
     celebrate: '/assets/kanha/opt/kanha-celebrate.mp4?v=' + VER,
-    makkhan: '/assets/kanha/opt/kanha-makkhan-chori.mp4?v=' + VER,
     sarathi: '/assets/kanha/opt/kanha-sarathi-guide.mp4?v=' + VER,
     gift: '/assets/kanha/opt/kanha-sacred-gift.mp4?v=' + VER,
-    asura: '/assets/kanha/opt/kanha-asura-vadh.mp4?v=' + VER,
-    floating: '/portal-cdn/v260/kanha-3d-floating' + ALPHA_EXT + '?v=' + VER,
-    namaste: '/portal-cdn/v260/kanha-3d-namaste' + ALPHA_EXT + '?v=' + VER,
-    playful: '/portal-cdn/v260/kanha-3d-playful' + ALPHA_EXT + '?v=' + VER
+    asura: '/assets/kanha/opt/kanha-asura-vadh.mp4?v=' + VER
   };
-  var ALPHA_CLIPS = { floating: true, namaste: true, playful: true };
-  var IDLE_CLIPS_PRE50 = ['floating', 'makkhan', 'namaste', 'sarathi', 'playful', 'gift', 'celebrate', 'asura'];
-  var IDLE_CLIPS_RADHA = ['radha', 'floating', 'diya', 'makkhan', 'namaste', 'sarathi', 'playful', 'celebrate', 'gift', 'asura'];
+  var DEFAULT_CLIP_V12153 = 'makkhan';
+  var ALPHA_CLIPS = {}; // no transparent-alpha clips remain
+  var IDLE_CLIPS_PRE50 = ['makkhan', 'sarathi', 'gift', 'celebrate', 'asura'];
+  var IDLE_CLIPS_RADHA = ['radha', 'makkhan', 'diya', 'sarathi', 'celebrate', 'gift', 'asura'];
 
   var audioGen = 0;
   var activeAudioEl = null;
@@ -288,7 +287,7 @@
     if (recInstance) {
       try { recInstance.abort(); } catch (_eAbrt) {}
     }
-    playStageClipV2('namaste', { state: 'speaking' });
+    playStageClipV2('sarathi', { state: 'speaking' });
     var ttsFinished = false;
     var finishTts = function () {
       if (ttsFinished) return;
@@ -529,7 +528,7 @@
         break;
       }
     }
-    if (!nextKey) nextKey = pool[0] || 'floating';
+    if (!nextKey) nextKey = pool[0] || DEFAULT_CLIP_V12153;
     playStageClipV2(nextKey, { state: 'idle' });
     return nextKey;
   }
@@ -549,8 +548,8 @@
     var stage = ensureKanhaStageV2();
     if (!stage) return;
     if (opts.state) setStageMoodStateV2(opts.state);
-    var resolvedKey = CLIPS[clipKey] ? clipKey : 'floating';
-    var url = CLIPS[resolvedKey] || CLIPS.floating;
+    var resolvedKey = CLIPS[clipKey] ? clipKey : DEFAULT_CLIP_V12153;
+    var url = CLIPS[resolvedKey] || CLIPS[DEFAULT_CLIP_V12153];
     stage.setAttribute('data-clip-count', String(Object.keys(CLIPS).length));
     stage.setAttribute('data-clip-key', resolvedKey);
 
@@ -707,7 +706,7 @@
     if (stage) {
       stage.setAttribute('data-kanha-stage', '1');
       stage.setAttribute('data-clip-count', String(Object.keys(CLIPS).length));
-      if (!stage.getAttribute('data-clip-key')) stage.setAttribute('data-clip-key', currentClipKey || 'floating');
+      if (!stage.getAttribute('data-clip-key')) stage.setAttribute('data-clip-key', currentClipKey || DEFAULT_CLIP_V12153);
       stage.classList.add('show');
       stage.style.opacity = '1';
       stage.style.visibility = 'visible';
@@ -721,8 +720,9 @@
     stage.className = 'show';
     stage.setAttribute('data-kanha-stage', '1');
     stage.setAttribute('data-clip-count', String(Object.keys(CLIPS).length));
-    stage.setAttribute('data-clip-key', 'floating');
-    stage.setAttribute('data-clip-alpha', '1');
+    stage.setAttribute('data-clip-key', DEFAULT_CLIP_V12153);
+    stage.setAttribute('data-clip-alpha', '0');
+    stage.setAttribute('data-plush-only', '1');
     stage.setAttribute('data-kanha-state', 'idle');
     stage.setAttribute('role', 'button');
     stage.setAttribute('tabindex', '0');
@@ -732,15 +732,15 @@
     stage.style.visibility = 'visible';
     stage.style.display = 'block';
     stage.innerHTML =
-      '<video muted playsinline loop preload="auto" style="opacity:1" src="' + CLIPS.floating + '"></video>' +
+      '<video muted playsinline loop preload="auto" style="opacity:1" src="' + CLIPS[DEFAULT_CLIP_V12153] + '"></video>' +
       '<video muted playsinline loop preload="none" style="opacity:0"></video>' +
       '<div class="s137-cap"></div>';
     document.body.appendChild(stage);
-    currentClipKey = 'floating';
+    currentClipKey = DEFAULT_CLIP_V12153;
     var v0 = stage.querySelector('video');
     if (v0) {
       v0.onerror = function () {
-        if (currentClipKey === 'floating') {
+        if (currentClipKey === DEFAULT_CLIP_V12153) {
           currentClipKey = 'diya';
           stage.setAttribute('data-clip-key', 'diya');
           stage.setAttribute('data-clip-alpha', '0');
@@ -1250,7 +1250,7 @@
     if (localAct.handled) {
       replyText = stripNonFirstTurnRadhe(localAct.reply, false);
       appendChatMsgV2('kanha', replyText);
-      playStageClipV2('sarathi', { state: shouldSpeak ? 'speaking' : 'idle', caption: replyText.slice(0, 120), restoreClip: 'floating', ms: 4200 });
+      playStageClipV2('sarathi', { state: shouldSpeak ? 'speaking' : 'idle', caption: replyText.slice(0, 120), restoreClip: DEFAULT_CLIP_V12153, ms: 4200 });
       if (shouldSpeak) speakKanhaClickOnlyV2(replyText, { fromUserTurn: true, msgId: msgId });
       return;
     }
@@ -1296,7 +1296,7 @@
           window.navV700(data.action.tab, data.action.subTab || '');
         }
       } catch (_eNav) {}
-      playStageClipV2('sarathi', { state: shouldSpeak ? 'speaking' : 'idle', caption: replyText.slice(0, 120), restoreClip: 'floating', ms: 4500 });
+      playStageClipV2('sarathi', { state: shouldSpeak ? 'speaking' : 'idle', caption: replyText.slice(0, 120), restoreClip: DEFAULT_CLIP_V12153, ms: 4500 });
     } catch (_eAsk) {
       appendChatMsgV2('kanha', 'Network busy lag raha hai — ek second baad dobara poochein.');
     }
@@ -1533,6 +1533,177 @@
     });
   }
 
+  // =========================================================================
+  // v12.1.53 (Gate 172): LIVE ROLE SNAPSHOT CARD + LIVE-COUNT ACTION CARDS (Turn 1)
+  // Every figure comes from an endpoint the viewer can already call with their own session, so the
+  // server's RBAC scopes it (CMD = whole network, branch roles = own branch). A metric whose endpoint
+  // refuses or fails is simply left out — never a placeholder number.
+  // =========================================================================
+  var snapshotCacheV12153 = null;
+  var snapshotAtV12153 = 0;
+  var snapshotInflightV12153 = null;
+  function kGetJsonV12153(url) {
+    return window.fetch(url, { credentials: 'include', headers: { Accept: 'application/json' } })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .catch(function () { return null; });
+  }
+  function inrShortV12153(n) {
+    var v = Number(n) || 0;
+    var a = Math.abs(v);
+    if (a >= 1e7) return '₹' + (v / 1e7).toFixed(2).replace(/\.?0+$/, '') + ' Cr';
+    if (a >= 1e5) return '₹' + (v / 1e5).toFixed(1).replace(/\.0$/, '') + ' L';
+    return '₹' + Math.round(v).toLocaleString('en-IN');
+  }
+  function numV12153(n) { return (Number(n) || 0).toLocaleString('en-IN'); }
+  function isNumV12153(n) { return n !== null && n !== undefined && n !== '' && isFinite(Number(n)); }
+
+  function buildKanhaSnapshotV12153() {
+    if (snapshotInflightV12153) return snapshotInflightV12153;
+    snapshotInflightV12153 = fetchKanhaGreetingV12151().then(function (g) {
+      var group = (g && g.roleGroup) || 'COUNSELOR';
+      var lead = group === 'LEADERSHIP';
+      var branchRole = group === 'COUNSELOR' || group === 'PARTNER_SUPPORT';
+      var reqs = {
+        tasks: kGetJsonV12153('/api/v12144b/tasks-hub/summary?scope=' + (lead || group === 'ACCOUNTS_AUDIT' ? 'WE' : 'I')),
+        cash: (lead || group === 'ACCOUNTS_AUDIT' || branchRole) ? kGetJsonV12153('/api/v12132/cash/ssot') : Promise.resolve(null),
+        dues: branchRole ? kGetJsonV12153('/api/v12146/students/page?page=1&pageSize=50&pill=DUES') : Promise.resolve(null),
+        retail: (group === 'COUNSELOR' || group === 'DIGITAL_MARKETING') ? kGetJsonV12153('/api/v12146/leads/retail/page?page=1&pageSize=50') : Promise.resolve(null),
+        fran: group === 'FRANCHISE_B2B' ? kGetJsonV12153('/api/v12146/leads/franchise/page?page=1&pageSize=50') : Promise.resolve(null)
+      };
+      var keys = Object.keys(reqs);
+      return Promise.all(keys.map(function (k) { return reqs[k]; })).then(function (vals) {
+        var d = {};
+        keys.forEach(function (k, i) { d[k] = vals[i]; });
+        var counts = (d.tasks && d.tasks.ok && d.tasks.counts) || null;
+        var cash = (d.cash && d.cash.ok) ? d.cash : null;
+        var metrics = [];
+        var cards = [];
+        var alert = '';
+        var tasksCard = function (tab, label, n) {
+          if (!counts || !isNumV12153(n)) return;
+          cards.push({ id: 'tasks-' + tab, label: label, count: numV12153(n), action: { type: 'tasks', tab: tab } });
+        };
+        if (lead) {
+          var st = window.STATE || {};
+          var bs = st.bootstrap || {};
+          var w1 = (bs.homeBento && bs.homeBento.boWidget1) || null;
+          var bo = (bs.benchmarksAndYoY && bs.benchmarksAndYoY.brandOwnedSummary) || null;
+          var col = w1 && isNumV12153(w1.collectedRs) ? Number(w1.collectedRs) : (bo && isNumV12153(bo.collectedRs) ? Number(bo.collectedRs) : null);
+          var tgt = w1 && Number(w1.monthlyBenchmarkRs) > 0 ? Number(w1.monthlyBenchmarkRs) : (bo && Number(bo.monthlyBenchmarkRs) > 0 ? Number(bo.monthlyBenchmarkRs) : 0);
+          if (col !== null && tgt > 0) {
+            metrics.push({ key: 'mtd', label: 'Collection this month', value: Math.round((col / tgt) * 100) + '%', sub: inrShortV12153(col) + ' of ' + inrShortV12153(tgt) + ' target' });
+          }
+          if (cash && cash.custodianSummary && isNumV12153(cash.custodianSummary.totalLiveCashInHandRs)) {
+            metrics.push({ key: 'custodian', label: 'Cash with custodians', value: inrShortV12153(cash.custodianSummary.totalLiveCashInHandRs), sub: numV12153(cash.custodianSummary.custodianCount) + ' custodians' });
+          }
+          if (counts && isNumV12153(counts.APPROVALS)) metrics.push({ key: 'approvals', label: 'Pending approvals', value: numV12153(counts.APPROVALS), sub: 'Tasks → Approvals' });
+          if (counts) {
+            if (Number(counts.DISCREPANCIES) > 0) alert = numV12153(counts.DISCREPANCIES) + ' fee discrepancies need review';
+            else if (Number(counts.CORRECTIONS) > 0) alert = numV12153(counts.CORRECTIONS) + ' corrections are waiting for a decision';
+            else if (counts.MY_TASKS_DETAIL && Number(counts.MY_TASKS_DETAIL.BLOCKED) > 0) alert = numV12153(counts.MY_TASKS_DETAIL.BLOCKED) + ' tasks are blocked';
+          }
+          tasksCard('APPROVALS', 'Approvals', counts && counts.APPROVALS);
+          tasksCard('DISCREPANCIES', 'Discrepancies', counts && counts.DISCREPANCIES);
+          tasksCard('CORRECTIONS', 'Corrections', counts && counts.CORRECTIONS);
+        } else if (group === 'ACCOUNTS_AUDIT') {
+          if (cash && cash.custodianSummary && isNumV12153(cash.custodianSummary.totalLiveCashInHandRs)) metrics.push({ key: 'custodian', label: 'Cash with custodians', value: inrShortV12153(cash.custodianSummary.totalLiveCashInHandRs), sub: numV12153(cash.custodianSummary.custodianCount) + ' custodians' });
+          if (cash && isNumV12153(cash.topPillCashInHandRs)) metrics.push({ key: 'branchcash', label: 'Cash in branches', value: inrShortV12153(cash.topPillCashInHandRs), sub: 'Live cash ledger' });
+          if (counts && isNumV12153(counts.APPROVALS)) metrics.push({ key: 'approvals', label: 'Pending approvals', value: numV12153(counts.APPROVALS), sub: 'Tasks → Approvals' });
+          if (counts && Number(counts.DISCREPANCIES) > 0) alert = numV12153(counts.DISCREPANCIES) + ' fee discrepancies need review';
+          tasksCard('APPROVALS', 'Approvals', counts && counts.APPROVALS);
+          tasksCard('CORRECTIONS', 'Corrections', counts && counts.CORRECTIONS);
+          tasksCard('DISCREPANCIES', 'Discrepancies', counts && counts.DISCREPANCIES);
+        } else if (branchRole) {
+          if (cash && isNumV12153(cash.topPillCashInHandRs)) metrics.push({ key: 'branchcash', label: 'Cash in hand', value: inrShortV12153(cash.topPillCashInHandRs), sub: cash.activeBranch ? String(cash.activeBranch) : 'Your branches' });
+          if (d.dues && d.dues.ok && isNumV12153(d.dues.totalMatched)) metrics.push({ key: 'dues', label: 'Students with dues', value: numV12153(d.dues.totalMatched), sub: 'Your branches' });
+          if (counts && isNumV12153(counts.MY_TASKS)) metrics.push({ key: 'tasks', label: 'My tasks', value: numV12153(counts.MY_TASKS), sub: 'Open' });
+          if (d.retail && d.retail.ok && isNumV12153(d.retail.totalMatched)) {
+            cards.push({ id: 'leads', label: 'Focus leads', count: numV12153(d.retail.totalMatched), action: { type: 'nav', tab: 'LEADS' } });
+          }
+          if (d.dues && d.dues.ok && isNumV12153(d.dues.totalMatched)) cards.push({ id: 'dues', label: 'Students with dues', count: numV12153(d.dues.totalMatched), action: { type: 'nav', tab: 'STUDENTS', sub: 'DEFAULTERS' } });
+          tasksCard('MY_TASKS', 'My tasks', counts && counts.MY_TASKS);
+        } else if (group === 'FRANCHISE_B2B') {
+          if (d.fran && d.fran.ok && isNumV12153(d.fran.totalMatched)) {
+            metrics.push({ key: 'franleads', label: 'Franchise leads', value: numV12153(d.fran.totalMatched), sub: 'Your pipeline' });
+            cards.push({ id: 'franleads', label: 'Franchise leads', count: numV12153(d.fran.totalMatched), action: { type: 'nav', tab: 'FRANCHISE' } });
+          }
+          if (counts && isNumV12153(counts.MY_TASKS)) metrics.push({ key: 'tasks', label: 'My tasks', value: numV12153(counts.MY_TASKS), sub: 'Open' });
+          tasksCard('MY_TASKS', 'My tasks', counts && counts.MY_TASKS);
+          tasksCard('APPROVALS', 'Approvals', counts && counts.APPROVALS);
+        } else {
+          if (counts && isNumV12153(counts.MY_TASKS)) metrics.push({ key: 'tasks', label: 'My tasks', value: numV12153(counts.MY_TASKS), sub: 'Open' });
+          if (counts && isNumV12153(counts.CORRECTIONS)) metrics.push({ key: 'corrections', label: 'Corrections', value: numV12153(counts.CORRECTIONS), sub: 'Waiting' });
+          if (group === 'HR' && counts && isNumV12153(counts.ONBOARDING)) metrics.push({ key: 'onboarding', label: 'Onboarding approvals', value: numV12153(counts.ONBOARDING), sub: 'Waiting' });
+          if (d.retail && d.retail.ok && isNumV12153(d.retail.totalMatched)) cards.push({ id: 'leads', label: 'Leads', count: numV12153(d.retail.totalMatched), action: { type: 'nav', tab: 'LEADS' } });
+          tasksCard('MY_TASKS', 'My tasks', counts && counts.MY_TASKS);
+          if (group === 'HR') tasksCard('ONBOARDING', 'Onboarding', counts && counts.ONBOARDING);
+          tasksCard('CORRECTIONS', 'Corrections', counts && counts.CORRECTIONS);
+        }
+        var snap = { group: group, metrics: metrics.slice(0, 4), cards: cards.slice(0, 3), alert: alert, asOf: new Date().toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' }) };
+        snapshotCacheV12153 = snap;
+        snapshotAtV12153 = Date.now();
+        window.__SMYK_KANHA_SNAPSHOT_V12153 = snap;
+        return snap;
+      });
+    }).catch(function () { return null; }).then(function (s) { snapshotInflightV12153 = null; return s; });
+    return snapshotInflightV12153;
+  }
+
+  function renderKanhaSnapshotV12153(snap) {
+    var host = document.getElementById('smykK2Snapshot');
+    var chipsHost = document.getElementById('smykK2Chips');
+    if (!host) return;
+    if (!snap || !snap.metrics.length) {
+      host.innerHTML = '';
+      host.style.display = 'none';
+      return;
+    }
+    host.style.display = '';
+    host.innerHTML =
+      '<div class="smyk12153-snap-head"><span>Your live snapshot</span><span class="smyk12153-snap-asof">as of ' + esc(snap.asOf) + ' IST</span></div>' +
+      '<div class="smyk12153-snap-grid">' + snap.metrics.map(function (m) {
+        return '<div class="smyk12153-snap-metric" data-snap-metric="' + esc(m.key) + '"><div class="smyk12153-snap-label">' + esc(m.label) + '</div>' +
+          '<div class="smyk12153-snap-value">' + esc(m.value) + '</div><div class="smyk12153-snap-sub">' + esc(m.sub || '') + '</div></div>';
+      }).join('') + '</div>' +
+      (snap.alert ? '<div class="smyk12153-snap-alert" data-snap-alert="1">⚠️ ' + esc(snap.alert) + '</div>' : '');
+    if (chipsHost && snap.cards.length) {
+      chipsHost.classList.add('smyk12153-live-cards');
+      chipsHost.innerHTML = snap.cards.map(function (c, i) {
+        return '<button type="button" class="smyk12153-live-card" data-live-card="' + i + '" data-live-card-id="' + esc(c.id) + '">' +
+          '<span class="smyk12153-live-count">' + esc(c.count) + '</span><span class="smyk12153-live-label">' + esc(c.label) + ' →</span></button>';
+      }).join('');
+      chipsHost.querySelectorAll('[data-live-card]').forEach(function (btn) {
+        btn.onclick = function () {
+          var c = snap.cards[Number(btn.getAttribute('data-live-card'))];
+          if (!c || !c.action) return;
+          runKanhaCardActionV12153(c.action, c.label);
+        };
+      });
+    }
+  }
+
+  function runKanhaCardActionV12153(a, label) {
+    if (a.type === 'ask') { askKanhaQueryV2(a.q || label, false, true); return; }
+    closeDrawerV2();
+    if (typeof window.navV700 !== 'function') return;
+    if (a.type === 'tasks') {
+      if (typeof window.setTasksHubTabV12153 === 'function') window.setTasksHubTabV12153(a.tab);
+      Promise.resolve(window.navV700('TASKS')).catch(function () {}).then(function () {
+        var sel = '#smyk700AppleOsStage .smyk1137-view-panel[data-v12111-active="1"] [data-tab="' + a.tab + '"]';
+        var b = document.querySelector(sel);
+        if (b && !b.classList.contains('active') && b.getAttribute('aria-selected') !== 'true') b.click();
+      });
+      return;
+    }
+    if (a.sub) window.navV700(a.tab, a.sub); else window.navV700(a.tab);
+  }
+
+  function refreshKanhaSnapshotV12153() {
+    if (snapshotCacheV12153) renderKanhaSnapshotV12153(snapshotCacheV12153);
+    if (snapshotCacheV12153 && Date.now() - snapshotAtV12153 < 60000) return;
+    buildKanhaSnapshotV12153().then(function (s) { if (s && drawerOpen) renderKanhaSnapshotV12153(s); });
+  }
+
   function renderDrawerTabContentV2() {
     var body = document.getElementById('smykK2Body');
     var foot = document.getElementById('smykK2Foot');
@@ -1549,16 +1720,18 @@
         body.innerHTML =
           '<div id="smykK2ChatLog" style="display:flex;flex-direction:column;gap:8px;">' +
             '<div class="smyk-k2-msg is-kanha" data-k2-greeting="1">' + esc(greetLine) + '</div>' +
+            '<div class="smyk12153-snap" id="smykK2Snapshot" data-k2-snapshot="1" style="display:none"></div>' +
             '<div class="smyk-k2-chips" id="smykK2Chips">' + renderKanhaChipsHtmlV12151(g0 && g0.chips) + '</div>' +
           '</div>';
         wireKanhaChipsV12151();
+        refreshKanhaSnapshotV12153();
         if (!g0) {
           fetchKanhaGreetingV12151().then(function (g) {
             if (!g) return;
             var gEl = document.querySelector('#smykK2ChatLog [data-k2-greeting="1"]');
             if (gEl && g.greeting) gEl.textContent = g.greeting;
             var cEl = document.getElementById('smykK2Chips');
-            if (cEl) { cEl.innerHTML = renderKanhaChipsHtmlV12151(g.chips); wireKanhaChipsV12151(); }
+            if (cEl && !cEl.classList.contains('smyk12153-live-cards')) { cEl.innerHTML = renderKanhaChipsHtmlV12151(g.chips); wireKanhaChipsV12151(); }
           });
         }
       }
@@ -1660,8 +1833,8 @@
     d = document.createElement('aside');
     d.id = 'smykKanhaDrawerV2';
     d.setAttribute('aria-label', 'Ask Kanha AI Companion');
-    var curInitKey = currentClipKey || 'floating';
-    var curInitUrl = CLIPS[curInitKey] || CLIPS.floating;
+    var curInitKey = CLIPS[currentClipKey] ? currentClipKey : DEFAULT_CLIP_V12153;
+    var curInitUrl = CLIPS[curInitKey] || CLIPS[DEFAULT_CLIP_V12153];
     d.innerHTML =
       '<div class="smyk-k2-hero">' +
         // v12.1.40: '🦚 Ask Kanha' + role-badge ribbon removed; only the right-aligned ✕ remains
@@ -1780,8 +1953,19 @@
     if (rb) rb.textContent = getViewerInfoV2().role;
     drawerOpen = true;
     d.classList.add('is-open');
+    setLauncherHiddenForDrawerV12153(true);
     updateDrawerButtonStatesV2();
     renderDrawerTabContentV2();
+    refreshKanhaSnapshotV12153();
+  }
+
+  // v12.1.53 (Gate 172): the bottom-right launcher is hidden while the Kanha drawer is open (CSS in
+  // samyak-v12153-ui-clean.css keys off this body class; it also hides it whenever a full modal is open).
+  function setLauncherHiddenForDrawerV12153(on) {
+    if (!document.body) return;
+    document.body.classList.toggle('smyk12153-kanha-drawer-open', Boolean(on));
+    var st = document.getElementById('s137KanhaStage');
+    if (st) st.setAttribute('aria-hidden', on ? 'true' : 'false');
   }
 
   function closeDrawerV2() {
@@ -1790,6 +1974,7 @@
     voiceEnabled = false;
     var d = document.getElementById('smykKanhaDrawerV2');
     if (d) d.classList.remove('is-open');
+    setLauncherHiddenForDrawerV12153(false);
     stopAllKanhaAudio({ keepMic: false });
   }
 

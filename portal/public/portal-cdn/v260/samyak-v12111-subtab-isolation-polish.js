@@ -1242,9 +1242,12 @@
     // Update dedicated compact header streak button (🔥 6) rather than duplicating inside Profile button
     const streakBtn = document.getElementById('smyk12124StreakHdrBtn');
     if (streakBtn) {
-      streakBtn.title = `Active Daily Streak: ${p.streakDays} Days · Today's Momentum: ${p.momentumPct}%`;
+      // v12.1.53: never print "undefined" — fall back to 0 when the profile has no streak yet
+      const sd12153 = Number.isFinite(Number(p.streakDays)) ? Math.max(0, Math.round(Number(p.streakDays))) : 0;
+      const mp12153 = Number.isFinite(Number(p.momentumPct)) ? Math.round(Number(p.momentumPct)) : 0;
+      streakBtn.title = `Active Daily Streak: ${sd12153} Days · Today's Momentum: ${mp12153}%`;
       const numEl = streakBtn.querySelector('.smyk12124-streak-num');
-      if (numEl) numEl.textContent = String(p.streakDays);
+      if (numEl) numEl.textContent = String(sd12153);
     }
     const staleRing = document.getElementById('smyk12116MomentumAvatar');
     if (staleRing) staleRing.remove();

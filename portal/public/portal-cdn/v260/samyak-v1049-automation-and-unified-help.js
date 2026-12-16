@@ -824,7 +824,7 @@
         '<div class="smyk10777-topbar">' +
           '<div class="smyk10777-topbar-title">' +
             '<strong style="display:flex;align-items:center;gap:7px;">' + waSvg1145 + '<span>Samyak 10777 Franchise WhatsApp Hub (+91 74138 10777)</span></strong>' +
-            '<div id="smyk10777ScopeSub" class="smyk10777-topbar-sub">100% B2B Franchise Desk &middot; Direct Meta Cloud API (0% Markup) &middot; Instant Optimistic Real-Time</div>' +
+            '<div id="smyk10777ScopeSub" class="smyk10777-topbar-sub">Franchise conversations on +91 74138 10777</div>' +
           '</div>' +
           '<div style="display:flex;align-items:center;gap:8px;">' +
             '<button id="smyk10777CommsCfgBtn" type="button" class="smyk10777-close-btn" style="display:none;background:rgba(255,255,255,0.22);" onclick="window.openFranchiseCommsConfiguratorV12126()">&#9881;&#65039; Configure Franchise Comms</button>' +
@@ -867,7 +867,7 @@
               '<button id="smyk10777EmojiBtn" type="button" class="smyk10777-tpl-toggle" title="Emoji Picker">&#128522;</button>' +
               '<button id="smyk10777TplToggleBtn" type="button" class="smyk10777-tpl-toggle" title="Franchise Templates & Kit">&#9889;</button>' +
               '<button id="smyk10777VoiceNoteBtn" type="button" class="smyk10777-tpl-toggle" title="Record Voice Note">&#127908;</button>' +
-              '<textarea id="smyk10777ReplyInp" class="smyk10777-reply-inp" rows="1" style="resize:none;line-height:1.35;" placeholder="Type WhatsApp reply on +91 74138 10777 (Enter to send, Shift+Enter newline)..."></textarea>' +
+              '<textarea id="smyk10777ReplyInp" class="smyk10777-reply-inp" rows="1" style="resize:none;line-height:1.35;" placeholder="Type a reply… (Enter to send)"></textarea>' +
               '<button id="smyk10777SendBtn" type="submit" class="smyk10777-send-btn">Send &#10148;</button>' +
             '</form>' +
           '</section>' +
@@ -1309,10 +1309,11 @@
 
         var sub = document.getElementById('smyk10777ScopeSub');
         if (sub && d.rbac) {
+          // v12.1.53: plain-language scope line (never a raw role tag like "(Superadmin)")
           var scopeTxt = d.rbac.scope === 'FRANCHISE_ALL'
-            ? 'All 10777 Franchise B2B Threads (' + d.rbac.roleLabel + ')'
-            : 'My Assigned + Unassigned Franchise Threads (' + d.rbac.roleLabel + ')';
-          sub.textContent = scopeTxt + ' · Unread: ' + __v10777State.unreadTotal + ' · Instant Real-Time';
+            ? 'All franchise conversations'
+            : 'My assigned + unassigned franchise conversations';
+          sub.textContent = scopeTxt + ' · Unread: ' + __v10777State.unreadTotal;
         }
         updateV10777NavUnreadBadge(__v10777State.unreadTotal);
         renderV10777TemplatesBar();

@@ -174,10 +174,10 @@ function signTestSession(email) {
     assert.ok(iPost > 0 && idx.indexOf('createV53GetAuthLockV12152b()') > iPost && idx.indexOf('createMmIdentityLockV12152b()') > iPost);
     assert.ok(idx.includes('sanitizeHealthPayloadV12152b(buildHealthSnapshotPayloadRawV1137(snap, extra))'));
   });
-  await check('170b.4b', 'Bible + Registry document v12.1.52b and the locked freeze', async () => {
+  await check('170b.4b', 'Bible + Registry document v12.1.52b (feature freeze now cancelled by CMD)', async () => {
     const bible = read(path.join(ROOT, '..', 'docs', 'SAMYAK_PORTAL_BIBLE.md'));
     const reg = read(path.join(ROOT, '..', 'docs', 'VALIDATIONS_AND_RULES_REGISTRY.md'));
-    assert.ok(/### 2\.25 `v12\.1\.52b`/.test(bible) && /2-Week Feature Freeze Locked/.test(bible));
+    assert.ok(/### 2\.25 `v12\.1\.52b`/.test(bible) && /2-Week Feature Freeze CANCELLED/.test(bible) && !/Feature Freeze Locked/.test(bible) /* v12.1.53: CMD cancelled the freeze permanently (16-Dec-2026) */);
     assert.ok(/## 29\. v12\.1\.52b/.test(reg) && reg.includes('MM_AUTH_REQUIRED_V12152B') && reg.includes('V53_AUTH_REQUIRED_V12152B'));
   });
 

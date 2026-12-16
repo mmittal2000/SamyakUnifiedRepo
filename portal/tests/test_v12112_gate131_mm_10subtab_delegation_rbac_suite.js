@@ -178,9 +178,11 @@ function reqJson(port, method, urlPath, bodyObj = null, headers = {}) {
     const uiJs = fs.readFileSync(path.join(ROOT, 'portal/public/portal-cdn/v260/samyak-v1211-cmd-personal-hub.js'), 'utf8');
     const mobJs = fs.readFileSync(path.join(ROOT, 'portal/public/portal-cdn/v260/samyak-v1214-mobile-app-camera-attendance.js'), 'utf8');
     const mobMin = fs.readFileSync(path.join(ROOT, 'portal/public/portal-cdn/v260/samyak-v1214-mobile-app-camera-attendance.min.js'), 'utf8');
-    assert(uiJs.includes('<span>👑</span><span>MM</span>'), 'Desktop top-header pill must be renamed to 👑 MM');
+    // v12.1.24 made the pill icon-only (👑) with "👑 MM …" as its title / aria-label; either form satisfies the rename.
+    assert(uiJs.includes('<span>👑</span><span>MM</span>') || (uiJs.includes("btn.innerHTML = '<span>👑</span>'") && /'👑 MM Executive Hub/.test(uiJs) && uiJs.includes("btn.setAttribute('aria-label', titleTxt)")), 'Desktop top-header pill must be renamed to 👑 MM');
     assert(!uiJs.includes('<span>🏡</span><span>Personal</span>'), 'Legacy 🏡 Personal desktop pill must be gone');
-    assert(mobJs.includes("label: 'MM', icon: '👑'") && mobMin.includes('label:"MM",icon:"👑"'), 'Mobile dock must be renamed to 👑 MM');
+    const mobMinHasMm = mobMin.includes('label:"MM",icon:"👑"') || mobMin.includes("label: 'MM', icon: '👑'");
+    assert(mobJs.includes("label: 'MM', icon: '👑'") && mobMinHasMm, 'Mobile dock must be renamed to 👑 MM');
     const mobDockCmd = v1214Mob.resolveMobileDockConfigV1214({ email: CMD, realEmail: CMD });
     const mmDockItem = mobDockCmd.dockItems.find((x) => x.id === 'mm_personal');
     assert.strictEqual(mmDockItem.icon, '👑');

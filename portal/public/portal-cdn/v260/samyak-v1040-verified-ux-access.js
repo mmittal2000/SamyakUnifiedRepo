@@ -542,7 +542,7 @@
       ST1040.dmCacheByBranch[br] = await apiGet1040(`/api/v1040/dm-guided/rank-and-mission?branch=${encodeURIComponent(br)}`);
     }
     const d = ST1040.dmCacheByBranch[br];
-    if (!d || !d.ok) return;
+    if (!d || !d.ok || !d.rankMatrix) return;
     const sum = d.rankMatrix.summary;
     const allBranches = ((window.STATE && window.STATE.bootstrap && window.STATE.bootstrap.allBranchesDetailed) || []).map(x => x.branch);
 
@@ -955,7 +955,7 @@
       hBox.id = 'smyk1040HiringBucketsHost';
       stage.insertBefore(hBox, stage.firstChild);
       const d = await apiGet1040(`/api/v1040/hiring/buckets-and-escalate?bucket=${encodeURIComponent(ST1040.hiringBucket)}`);
-      if (d && d.ok) {
+      if (d && d.ok && Array.isArray(d.cleanTimeBuckets)) {
         hBox.innerHTML = `
           <div class="smyk1040-intel-strip">
             <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
@@ -1011,7 +1011,7 @@
       hrBox.id = 'smyk1040HrPayrollHost';
       stage.insertBefore(hrBox, stage.firstChild);
       const d = await apiGet1040('/api/v1040/hr/one-click-payroll-check');
-      if (d && d.ok) {
+      if (d && d.ok && d.domain && d.autoCreatedActionItems) {
         hrBox.innerHTML = `
           <div class="smyk1040-intel-strip">
             <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">

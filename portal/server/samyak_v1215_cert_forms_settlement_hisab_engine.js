@@ -622,10 +622,14 @@ function mountV1215CertFormsSettlementHisabRoutes(app, deps = {}) {
   });
 
   app.get('/api/v1215/certificates/:certId/pdf', async (req, res) => {
-    const certId = cleanStr(req.params && req.params.certId);
-    const verifyUrl = `https://samyakinfotech.com/verify?cert=${encodeURIComponent(certId)}`;
-    res.setHeader('Content-Type', 'text/html; charset=utf-8');
-    return res.status(200).send(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Samyak Official Certificate ${certId}</title></head><body style="font-family:Georgia,serif;padding:40px;border:8px double #1E3A8A;max-width:820px;margin:24px auto;text-align:center;"><h1>SAMYAK COMPUTER CLASSES</h1><h3>OFFICIAL ISO-VERIFIED COURSE COMPLETION CERTIFICATE</h3><p>Certificate ID: <strong>${certId}</strong></p><p>Verify Online: <a href="${verifyUrl}">${verifyUrl}</a></p></body></html>`);
+    // v12.1.53 (TKT-2026-1059): this fallback used to return a stub page with only the certificate ID — no student
+    // name and no course — for every certificate without a stored PDF link (22,965 of 24,060 issued). It now hands
+    // over to the real renderer, which prints the canonical course (or answers 409 "course missing", never a blank).
+    // The id is never echoed into HTML any more.
+    const certId = cleanStr(req.params && req.params.certId).slice(0, 80);
+    if (!certId) return res.status(400).json({ ok: false, error: 'Certificate ID required.' });
+    res.setHeader('Cache-Control', 'no-store');
+    return res.redirect(302, `/api/v735/certificates/pdf/${encodeURIComponent(certId)}?inline=1`);
   });
 
   app.get('/api/v1215/certificates/student/:enrolmentId', async (req, res) => {

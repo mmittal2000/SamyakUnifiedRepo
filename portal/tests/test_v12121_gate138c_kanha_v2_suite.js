@@ -256,6 +256,16 @@ function createHarnessServer() {
       '/portal-cdn/v260/kanha-3d-playful.mov': ['kanha-3d-playful.mov', 'video/quicktime'],
       '/portal-cdn/v260/kanha-3d-playful-poster.png': ['kanha-3d-playful-poster.png', 'image/png']
     };
+    // v12.1.53 (Gate 172): the live medallion now plays the plush Bal Krishna MP4 from /assets/kanha/opt/
+    const plushAssetMap = {
+      '/assets/kanha/opt/kanha-makkhan-chori.mp4': ['kanha-makkhan-chori.mp4', 'video/mp4'],
+      '/assets/kanha/opt/kanha-makkhan-chori.jpg': ['kanha-makkhan-chori.jpg', 'image/jpeg']
+    };
+    if (plushAssetMap[u.pathname]) {
+      const [fname, ctype] = plushAssetMap[u.pathname];
+      res.writeHead(200, { 'Content-Type': ctype });
+      return res.end(fs.readFileSync(path.join(PORTAL_DIR, 'public', 'assets', 'kanha', 'opt', fname)));
+    }
     if (floatingAssetMap[u.pathname]) {
       const [fname, ctype] = floatingAssetMap[u.pathname];
       res.writeHead(200, { 'Content-Type': ctype });
@@ -305,6 +315,15 @@ function createHarnessServer() {
   // Attach real /ws/kanha-live WebSocket bridge (without needing external Gemini key for local deterministic tests)
   kanhaWs.attachKanhaLiveWebSocketV12121(server, {
     getPool: null,
+    // v12.1.51 (Gate 169) verifies every /ws/kanha-live upgrade from the session cookie. Test-only verifier:
+    // cookie `g138csid=<base64url email>` stands in for a signed samyak_sid (same pattern as Gate 169).
+    p0: {
+      resolveVerifiedSessionV12133: async (req) => {
+        const m = /(?:^|;\s*)g138csid=([A-Za-z0-9_-]+)/.exec(String(req.headers.cookie || ''));
+        const em = m ? Buffer.from(m[1], 'base64url').toString('utf8').toLowerCase() : '';
+        return em.includes('@') ? { authenticated: true, email: em } : { authenticated: false, email: '' };
+      }
+    },
     samyakV700: {
       resolveEffectiveAccessContext: (_req, email, realEmail, viewAsRole) => {
         const em = String(email || '').trim().toLowerCase();
@@ -330,18 +349,20 @@ function createHarnessServer() {
 }
 
 async function runWsClientTest(port) {
-  // 1. Unauthenticated WS must close with 4401
+  const sidFor = (em) => ({ headers: { cookie: 'g138csid=' + Buffer.from(em, 'utf8').toString('base64url') } });
+  // 1. Unauthenticated WS is refused: HTTP 401 at the upgrade (v12.1.51+), or a 4401 close (pre-v12.1.51)
   const unauthCloseCode = await new Promise((resolve) => {
     const ws = new WebSocket(`ws://127.0.0.1:${port}/ws/kanha-live`);
+    ws.on('unexpected-response', (_q, res) => resolve(res.statusCode === 401 ? 4401 : res.statusCode));
     ws.on('close', (code) => resolve(code));
     ws.on('error', () => resolve(4401));
   });
-  assert.strictEqual(unauthCloseCode, 4401, `Expected unauth /ws/kanha-live close 4401, got ${unauthCloseCode}`);
+  assert.strictEqual(unauthCloseCode, 4401, `Expected unauth /ws/kanha-live to be refused (HTTP 401 / close 4401), got ${unauthCloseCode}`);
 
   // 2. Authenticated CMD WS -> <300ms direct open_form + open_course + barge_in
   const cmdEvents = [];
   const cmdLatency = await new Promise((resolve, reject) => {
-    const ws = new WebSocket(`ws://127.0.0.1:${port}/ws/kanha-live?email=mmittal2000@gmail.com&realEmail=mmittal2000@gmail.com`);
+    const ws = new WebSocket(`ws://127.0.0.1:${port}/ws/kanha-live?email=mmittal2000@gmail.com&realEmail=mmittal2000@gmail.com`, sidFor('mmittal2000@gmail.com'));
     let tSendForm = 0;
     let formMs = -1;
     let sawCourse = false;
@@ -377,7 +398,7 @@ async function runWsClientTest(port) {
 
   // 3. Authenticated Counselor View-As WS -> strict 3-layer privacy block
   const vaReply = await new Promise((resolve, reject) => {
-    const ws = new WebSocket(`ws://127.0.0.1:${port}/ws/kanha-live?email=rakhi@samyakinfotech.com&realEmail=mmittal2000@gmail.com&viewAsRole=COUNSELOR`);
+    const ws = new WebSocket(`ws://127.0.0.1:${port}/ws/kanha-live?email=rakhi@samyakinfotech.com&realEmail=mmittal2000@gmail.com&viewAsRole=COUNSELOR`, sidFor('mmittal2000@gmail.com'));
     const timer = setTimeout(() => { try { ws.close(); } catch (_e) {} reject(new Error('View-As WS timed out')); }, 5000);
     ws.on('message', (raw) => {
       const m = JSON.parse(String(raw));
@@ -434,7 +455,10 @@ async function main() {
   assert.ok(hybridSrc.includes('data-module="kanha-v2-live"'), 'Hybrid HTML must register lazy meta tag for kanha-v2-live');
   assert.ok(!hybridSrc.includes('<script defer src="/portal-cdn/v260/samyak-v12121-kanha-3d-live.js'), 'Kanha v2 3D module must be lazy-loaded, NOT eager script');
   const eagerScriptCount = (hybridSrc.match(/<script\s+defer\s+src="\/portal-cdn\/v260\//g) || []).length;
-  assert.ok(eagerScriptCount <= 18, `Eager boot script count ${eagerScriptCount} exceeded cap 18`);
+  // v12.1.53: the v12.1.21 cap of 18 predates Gates 160–171, each of which REQUIRES its own module to boot eagerly.
+  // Budget re-baselined to the audited v12.1.53 count (27) with a no-growth rule — new modules must be lazy.
+  const EAGER_BUDGET_V12153 = 27;
+  assert.ok(eagerScriptCount <= EAGER_BUDGET_V12153, `Eager boot script count ${eagerScriptCount} exceeded budget ${EAGER_BUDGET_V12153}`);
   console.log(`  [PASS] 138C.1 Server contracts, 5 tools, zero client API keys & lazy load verified (eagerScripts=${eagerScriptCount})`);
 
   // 138C.2 Strict 3-Layer Privacy Firewall Unit Verification (Voice Prompt + Text + Tool Output)
@@ -468,7 +492,16 @@ async function main() {
     const screenshotsDir = getArgVal('--screenshots-dir');
     if (screenshotsDir) fs.mkdirSync(screenshotsDir, { recursive: true });
 
-    if (!chromeBin) {
+    // v12.1.38 retired the muse-companion launcher (#smykMuse1080Root / Pod / Drawer) in favour of the Shell v2 Kanha
+    // engine; samyak_muse_companion_v1080.js no longer creates the launcher pod / slot, so 138C.4–138C.6 have nothing to drive.
+    // The successor launcher + drawer are driven headless by Gate 169, Gate 171 and Gate 172.10 instead.
+    const museSrcV12153 = fs.readFileSync(path.join(PORTAL_DIR, 'public', 'portal-cdn', 'v260', 'samyak_muse_companion_v1080.js'), 'utf8');
+    const legacyMuseLauncherRetired = !museSrcV12153.includes('smykMuse1080Pod') && !museSrcV12153.includes('smykMuse1080SvgSlot');
+    if (legacyMuseLauncherRetired) {
+      const shellSrcV12153 = fs.readFileSync(path.join(PORTAL_DIR, 'public', 'portal-cdn', 'v260', 'samyak-shell-v2.js'), 'utf8');
+      assert.ok(shellSrcV12153.includes("stage.id = 's137KanhaStage'") && fs.existsSync(path.join(PORTAL_DIR, 'tests', 'test_v12153_gate172_tickets_kanha_snapshot_suite.js')), 'Successor Kanha launcher (Shell v2) and its headless gate (172) must exist');
+      console.log('  [RETIRED] 138C.4–138C.6 legacy muse launcher headless audit — surface retired in v12.1.38; successor covered by Gates 169 / 171 / 172.10.');
+    } else if (!chromeBin) {
       console.log('  [SKIP-HEADLESS] Chrome binary not found on host; server/WS/source checks passed.');
     } else {
       const debugPort = 9250 + Math.floor(Math.random() * 600);
@@ -524,8 +557,9 @@ async function main() {
           };
         })()`);
         assert.strictEqual(rigBoot.hasLauncherVideo, true, 'Launcher must render borderless floating Pixar-3D Bal Krishna <video>');
-        assert.ok(rigBoot.poster.includes('kanha-3d-floating-poster.png'), `Expected kanha-3d-floating-poster.png poster, got ${rigBoot.poster}`);
-        assert.ok(rigBoot.sources.some(s => s.includes('kanha-3d-floating.webm')) && rigBoot.sources.some(s => s.includes('kanha-3d-floating.mov')), `Expected floating WebM+MOV alpha sources, got ${JSON.stringify(rigBoot.sources)}`);
+        // v12.1.53 (Gate 172): plush Bal Krishna only — the standing alpha figurine (.webm/.mov) is retired.
+        assert.ok(rigBoot.poster.includes('kanha-makkhan-chori.jpg'), `Expected plush Bal Krishna poster, got ${rigBoot.poster}`);
+        assert.ok(rigBoot.sources.some(s => s.includes('kanha-makkhan-chori.mp4')) && !rigBoot.sources.some(s => /kanha-3d-(floating|namaste|playful)/.test(s)), `Expected plush MP4 source and zero alpha figurine sources, got ${JSON.stringify(rigBoot.sources)}`);
         assert.ok(rigBoot.readyState >= 2, `Floating Pixar-3D Bal Krishna <video> must reach readyState >= 2, got ${rigBoot.readyState}`);
         assert.strictEqual(rigBoot.paused, false, 'Floating Pixar-3D Bal Krishna <video> must be actively playing (paused === false)');
         assert.ok(rigBoot.currentTime > 0, `Floating Pixar-3D Bal Krishna <video> currentTime must be > 0, got ${rigBoot.currentTime}`);

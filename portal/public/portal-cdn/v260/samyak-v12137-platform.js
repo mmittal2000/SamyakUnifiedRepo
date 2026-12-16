@@ -6,7 +6,7 @@
 
   var VER = '12138f';
   var CLIP_BASE = '/assets/kanha/opt/';
-  var ALPHA_EXT = /^((?!chrome|android).)*safari/i.test(navigator.userAgent || '') ? '.mov' : '.webm';
+  // v12.1.53 (Gate 172): plush Bal Krishna / Radha–Krishna clips only — the standing alpha figurine clips are retired.
   var CLIPS = {
     radha: CLIP_BASE + 'radha-krishna-blessing.mp4?v=' + VER,
     radhaDiya: CLIP_BASE + 'radha-krishna-diya.mp4?v=' + VER,
@@ -15,10 +15,7 @@
     makkhan: CLIP_BASE + 'kanha-makkhan-chori.mp4?v=' + VER,
     asura: CLIP_BASE + 'kanha-asura-vadh.mp4?v=' + VER,
     gift: CLIP_BASE + 'kanha-sacred-gift.mp4?v=' + VER,
-    sarathi: CLIP_BASE + 'kanha-sarathi-guide.mp4?v=' + VER,
-    floating: '/portal-cdn/v260/kanha-3d-floating' + ALPHA_EXT + '?v=' + VER,
-    namaste: '/portal-cdn/v260/kanha-3d-namaste' + ALPHA_EXT + '?v=' + VER,
-    playful: '/portal-cdn/v260/kanha-3d-playful' + ALPHA_EXT + '?v=' + VER
+    sarathi: CLIP_BASE + 'kanha-sarathi-guide.mp4?v=' + VER
   };
   function clipUrl(k) { return CLIPS[k] || CLIPS.sarathi; }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
