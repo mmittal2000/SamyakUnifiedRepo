@@ -3572,6 +3572,7 @@ input,select,textarea{width:100%;box-sizing:border-box;padding:10px 12px;border:
   } catch (_eSw) {}
 })();
 </script>
+<script id="smykLayoutBootV12154">(function(){var d=document.documentElement,m='pro';try{if(window.localStorage.getItem('smyk_layout_mode_v12154')==='classic')m='classic';if(window.localStorage.getItem('smyk_sidebar_collapsed_v12153')==='1')d.setAttribute('data-smyk-sb','collapsed');}catch(_eL){}d.setAttribute('data-smyk-layout',m);})();</script>
 <style id="smyk12133AuthWallStyle">
 body[data-smyk-auth-state="checking"] > :not(#smyk710AuthModal):not(#smyk700Toast),
 body[data-smyk-auth-state="unauthenticated"] > :not(#smyk710AuthModal):not(#smyk700Toast),
@@ -3607,7 +3608,7 @@ body[data-smyk-auth-state="unauthenticated"] {
   <link rel="stylesheet" href="/portal-cdn/v260/samyak-v1130-zen-focus.css?v=12126&b=12126">
   <link rel="stylesheet" href="/portal-cdn/v260/samyak-shell-v2.css?v=12140&t=12151">
   <link rel="stylesheet" href="/portal-cdn/v260/samyak-tokens.css?v=12150&g=168">
-  <link rel="stylesheet" href="/portal-cdn/v260/samyak-v12153-ui-clean.css?v=12153&g=171&k=172">
+  <link rel="stylesheet" href="/portal-cdn/v260/samyak-v12153-ui-clean.css?v=12153&g=171&k=173">
 <meta name="samyak-v890-complete-bundle" content="/portal-cdn/v260/samyak-v890-complete-ux-actions-analytics-videos.js?v=12132&b=12132&z=12132&p=161&t=12150">
 <meta name="samyak-v900-world-class-bundle" content="/portal-cdn/v260/samyak-v900-buddy-academy-onboarding-pulse.js?v=12126&b=12126&t=12150">
 <meta name="samyak-v910-master-bundle" content="/portal-cdn/v260/samyak-v910-clean-topbar-10rows-muse-voice-gbp.js?v=12133&b=12133&r=12133&t=12150">
@@ -3681,7 +3682,7 @@ ${HEAD_ANTI_FLICKER_V532}
 <script defer src="/portal-cdn/v260/samyak-v700-apple-os.js?v=12143&b=12143&z=12143&r=12143&p=158&q=159&g=161&t=12150&u=12153&k=172"></script>
 <meta name="samyak-v871-counselor-qr" content="/portal-cdn/v260/samyak-v871-counselor-razorpay-bo.js?v=9700&b=12123" />
 <meta name="samyak-v880-unified-bundle" content="/portal-cdn/v260/samyak-v880-unified-care-videos-sims.js?v=9700&b=9998" />
-<script defer src="/portal-cdn/v260/samyak-v860-accounting-nav-emi.js?v=9700&b=9998&r=10640"></script>
+<script defer src="/portal-cdn/v260/samyak-v860-accounting-nav-emi.js?v=9700&b=9998&r=10640&k=173"></script>
 <script defer src="/portal-cdn/v260/samyak-shell-v2.js?v=12140&t=12151&k=172"></script>
 <script defer src="/portal-cdn/v260/samyak_muse_companion_v1080.js?v=12138&r=12138"></script>
 <script defer src="/portal-cdn/v260/samyak-v1110-samyak-brain-ui.js?v=12138e&b=12138e&u=12153"></script>
@@ -3701,7 +3702,7 @@ ${HEAD_ANTI_FLICKER_V532}
 <script defer src="/portal-cdn/v260/samyak-v12148-desk-intel.js?v=12148&p=166&t=12150"></script>
 <script defer src="/portal-cdn/v260/samyak-v12149-bolna-desks.js?v=12149&g=167"></script>
 <script defer src="/portal-cdn/v260/samyak-v12150-pro-ui.js?v=12150&g=168"></script>
-<script defer src="/portal-cdn/v260/samyak-v12153-ui-clean.js?v=12153&g=171&k=172"></script>
+<script defer src="/portal-cdn/v260/samyak-v12153-ui-clean.js?v=12153&g=171&k=173"></script>
 <script defer src="/portal-cdn/v260/samyak-v1214-mobile-app-camera-attendance.min.js?v=12127&b=12127"></script>
 <script defer src="/portal-cdn/v260/samyak-v1215-cert-forms-settlement-hisab.min.js?v=12150&b=9998"></script>
 <meta name="samyak-lazy-module" data-module="night-build-os" content="/portal-cdn/v260/samyak-v12135-night-build-os.js?v=12140&u=12153" />
@@ -3730,7 +3731,12 @@ ${HEAD_ANTI_FLICKER_V532}
     res.setHeader('Cloudflare-CDN-Cache-Control', 'no-store');
     res.setHeader('Vary', 'Cookie, Authorization');
     res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
-    return res.status(200).send(fullHtml);
+    // v12.1.54 (Gate 173): serve the content-hashed bundles in place of the classic tags above (fallback: ?assets=classic,
+    // SAMYAK_V12154_BUNDLES=0, or any template drift → classic tags, untouched).
+    let assetsV12154 = { html: fullHtml, mode: 'classic' };
+    try { assetsV12154 = require('./samyak_v12154_boot_assets').renderAssetsV12154(fullHtml, req); } catch (_eA) { assetsV12154 = { html: fullHtml, mode: 'classic-error' }; }
+    res.setHeader('X-Samyak-Assets', assetsV12154.mode);
+    return res.status(200).send(assetsV12154.html);
   });
 
   // Direct RPC endpoint for window.google.script.run

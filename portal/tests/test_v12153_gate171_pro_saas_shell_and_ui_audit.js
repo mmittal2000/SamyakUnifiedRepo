@@ -46,7 +46,9 @@ function staticChecks() {
   check('SSR loads samyak-v12153-ui-clean.js (deferred, after v12150 pro-ui)', ssr.indexOf('samyak-v12153-ui-clean.js') > ssr.indexOf('samyak-v12150-pro-ui.js') && /<script defer src="\/portal-cdn\/v260\/samyak-v12153-ui-clean\.js/.test(ssr));
   const js = read(path.join(V260, 'samyak-v12153-ui-clean.js'));
   check('Shell module has no timers/polling', !/setInterval\s*\(|setTimeout\s*\(/.test(js));
-  check('Shell module drives nav only through navV700 / selectMenuTileV732 (no fetch, no RBAC copy)', /navV700/.test(js) && /selectMenuTileV732/.test(js) && !/fetch\s*\(|XMLHttpRequest/.test(js));
+  // v12.1.54 (Gate 173): the one network call allowed is the user's own layout preference (/api/v12154/ui-layout).
+  const jsNoLayoutApi = js.replace(/fetch\(LAYOUT_API\b/g, '');
+  check('Shell module drives nav only through navV700 / selectMenuTileV732 (no data fetch, no RBAC copy)', /navV700/.test(js) && /selectMenuTileV732/.test(js) && !/fetch\s*\(|XMLHttpRequest/.test(jsNoLayoutApi) && /const LAYOUT_API = '\/api\/v12154\/ui-layout'/.test(js));
   check('Shell module uses role-scoped menu list from v700 (__SMYK_MENU_ITEMS_V12153)', /__SMYK_MENU_ITEMS_V12153/.test(js) && /__SMYK_MENU_ITEMS_V12153 = items\.map/.test(read(path.join(V260, 'samyak-v700-apple-os.js'))));
   const css = read(path.join(V260, 'samyak-v12153-ui-clean.css'));
   check('Sidebar #0F172A, 220px / 64px', /--smyk12153-navy:\s*#0F172A/i.test(css) && /--smyk12153-sb-w:\s*220px/.test(css) && /--smyk12153-sb-w-collapsed:\s*64px/.test(css));
