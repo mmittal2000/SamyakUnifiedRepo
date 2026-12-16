@@ -707,7 +707,7 @@ Zero UI change. New module `portal/server/samyak_v12152b_security_lock_engine.js
 - Left open:
   - TKT-1051 / 1055: Anantpur leads created but not visible — needs the lead id or number from the branch;
   - TKT-1042: tutorial video request (content, not code).
-- Ticket status changes are staged only as a `BEGIN … ROLLBACK` dry-run (5 rows → `RESOLVED`); not applied.
+- Ticket status: dry-run first (`BEGIN … ROLLBACK`, 5 rows), then applied with CMD approval on 16-Dec-2026 after cutover. TKT-1023 / 1058 / 1059 / 1060 / 1063 are `RESOLVED` with resolution notes, and `samyak_v1219_tickets` went from OPEN 13 / REOPENED 1 / RESOLVED 45 to OPEN 9 / RESOLVED 50.
 
 **Gate 172 — plush Kanha + Live Role Snapshot (`samyak-shell-v2.js`, `samyak-v12137-platform.js`, `samyak-v12121-kanha-3d-live.js`, `samyak-v12153-ui-clean.css`, `samyak-v12144b-tasks-hub.js`).**
 - Plush clips only:
