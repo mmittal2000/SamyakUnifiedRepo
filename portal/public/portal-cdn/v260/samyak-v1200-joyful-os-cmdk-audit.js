@@ -268,7 +268,7 @@
     card.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;border-bottom:1px solid var(--border-subtle);padding-bottom:10px;">
         <div>
-          <div style="font-size:11px;font-weight:800;color:#6D5DFB;text-transform:uppercase;">v12.0.0 · 2-Minute Mobile Branch Audit (Auto-SLA on Every Fail)</div>
+          <div style="font-size:11px;font-weight:800;color:#6D5DFB;text-transform:uppercase;">2-Minute Mobile Branch Audit (Auto-SLA on Every Fail)</div>
           <h3 style="margin:2px 0 0;font-size:18px;font-weight:900;">📋 56-Point Branch Audit Studio (${passTot}/56 Pass · ${failTot} Fail → Auto-SLA)</h3>
         </div>
         <button type="button" class="smyk1200-chip" onclick="document.getElementById('smyk1200AuditOv').remove()">✕ Close</button>

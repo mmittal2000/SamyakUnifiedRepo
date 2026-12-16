@@ -279,6 +279,18 @@ function classifyCorrectionAutoApproveV793(c) {
     }
   } catch (_eV12147) { /* lock module missing → fall through to existing policy */ }
 
+  // 2c. v12.1.62 (TKT-2026-1088): nothing to apply → never "auto-approved". A correction whose New Value is blank (e.g. a
+  //     course change described only in the reason) was marked APPROVED while the record stayed unchanged; it now waits
+  //     for Audit / Sub-Admin, who apply the actual value.
+  if (!nv) {
+    return {
+      isMoneyMutation: false,
+      autoApprove: false,
+      ruleCode: 'NEW_VALUE_MISSING_MANUAL_REVIEW_V12162',
+      remark: ''
+    };
+  }
+
   // 3. General & Safe Non-Money Corrections (Student Name, Father Name, Mobile, Email, Batch/Slot, Faculty, Official Course Name without fee change, Cert Hold/Missing ID link, Active->OVER, Missing 12-digit UTR backfill) -> 100% Auto-Approve!
   return {
     isMoneyMutation: false,

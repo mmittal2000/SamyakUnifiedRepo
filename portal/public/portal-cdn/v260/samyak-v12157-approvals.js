@@ -381,15 +381,22 @@
   }
 
   // ------------------------------------------------ Admin dashboard benchmarks ----
+  // v12.1.62: "2026-12-16" → "16 Dec 2026" (Branch Benchmarks subtitle reads "Live · 16 Dec 2026").
+  function prettyYmd62(ymd) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(ymd || ''));
+    var mon = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return m ? (Number(m[3]) + ' ' + (mon[Number(m[2]) - 1] || '') + ' ' + m[1]) : String(ymd || '');
+  }
   function benchHtml(b) {
     var kpi = function (k) {
       var p = Math.max(0, Math.min(100, Number(k.pctAchieved || 0)));
-      return '<div class="smyk157-kpi" data-s157-kpi="' + esc(k.key) + '"><div class="h">' + esc(k.label) + ' · <span data-s157-target>' + esc(k.targetLabel) + '</span></div>' +
+      var tone = /full/i.test(String(k.key || k.label)) ? 'emerald' : /cap/i.test(String(k.key || k.label)) ? 'royal' : (p >= 90 ? 'emerald' : p >= 60 ? 'marigold' : 'crimson');
+      return '<div class="smyk157-kpi s62-kpi s62-kpi--' + tone + '" data-s157-kpi="' + esc(k.key) + '"><div class="h">' + esc(k.label) + ' · <span data-s157-target>' + esc(k.targetLabel) + '</span></div>' +
         '<div class="v">' + lakh(k.actualRs) + ' <span class="smyk156-muted" style="font-size:12px;font-weight:700;">of ' + esc(k.targetLabel) + '</span></div>' +
         '<div class="smyk157-meter"><i style="width:' + p + '%"></i></div><div class="smyk156-muted"><b>' + (k.pctAchieved == null ? '—' : k.pctAchieved + '%') + '</b> achieved · gap <b>' + lakh(k.gapRs) + '</b></div></div>';
     };
     return '<div class="card700 smyk157-bench" id="smyk157Bench" data-s157-bench="1" style="padding:12px 14px;">' +
-      '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px;"><strong style="font-size:14px;">🏁 Branch Benchmarks · Dec-26 Brand-Owned (' + esc(b.hubs) + ' hubs)</strong><span class="smyk156-muted">live to ' + esc(b.upToYmd || '') + ' · ' + esc(b.source || '') + '</span><span style="flex:1"></span>' +
+      '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px;"><strong style="font-size:14px;">🏁 Branch Benchmarks · Dec-26 Brand-Owned (' + esc(b.hubs) + ' hubs)</strong><span class="smyk156-muted s62-live"><i class="s62-dot"></i>Live · ' + esc(prettyYmd62(b.upToYmd)) + '</span><span style="flex:1"></span>' +
       '<button type="button" class="smyk156-btn" data-s157-bw="1" aria-expanded="false">Branch-wise ▾</button></div>' +
       '<div class="smyk157-kpis">' + (b.strip || []).map(kpi).join('') + '</div><div data-s157-bwhost hidden style="margin-top:10px;"></div></div>';
   }

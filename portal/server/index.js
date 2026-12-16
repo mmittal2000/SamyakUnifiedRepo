@@ -421,6 +421,11 @@ samyakV12130Engine.mountSamyakV12130Partner360MeetingsRoyaltyEngine(app, { getPo
 // Bolna API) + caller attribution, CMD-only batch / Auto-Pilot lock, AI Nurture Pool, AI Call Logs, fleet sync + health check.
 samyakV12161.mountV12161BolnaRoutes(app, { getPool: () => pool, samyakV700, earlyGuards: samyakV12161Early });
 samyakV12161.startV12161BootJobs({ getPool: () => pool, samyakV700 });
+// v12.1.62 (Gate 181): Franchise atomic bulk reassign, browser AI practice calls (Bolna web-call, agent resolved
+// server-side, Partners 403 via the v12.1.61 paid-feature firewall), practice feedback + CMD review queue.
+const samyakV12162 = require('./samyak_v12162_release_engine');
+samyakV12162.mountV12162Routes(app, { getPool: () => pool, samyakV700 });
+samyakV12162.startV12162BootJobs({ getPool: () => pool });
 const samyakV12149BolnaDesks = require('./samyak_v12149_bolna_desks_engine');
 const samyakV12149BolnaMounted = samyakV12149BolnaDesks.mountSamyakV12149BolnaDeskRoutes(app, { getPool: () => pool, samyakV700, samyakV1219Helpdesk, samyakV1213: samyakV1213CommsTasks });
 samyakV12149BolnaDesks.startV12149AutopilotWorker({
@@ -474,6 +479,7 @@ if (!process.__SAMYAK_V1216_UNHANDLED_GUARD__) {
 global.__SAMYAK_PRIMARY_PG_POOL_V1010 = pool;
 // [v9.8.3 Universal Zero-Timeout PG Pool Guard] Guarantees no hung/contended SQL query can ever stall an HTTP/RPC request past 4.5s (reads) / 9s (DDL/writes)
 const _origPoolQueryV983 = pool.query.bind(pool);
+const samyakV12162StartupGuard = require('./samyak_v12162_startup_lock_guard');
 pool.query = function wrappedFastPoolQueryV983(textOrCfg, values, cb) {
   if (typeof values === 'function' || typeof cb === 'function') {
     return _origPoolQueryV983(textOrCfg, values, cb);
@@ -485,7 +491,9 @@ pool.query = function wrappedFastPoolQueryV983(textOrCfg, values, cb) {
   const isHeavyParityRead = isRead && /v_canonical_student_fee_ledger|student_fee_parity|financial_ledger_immutable|mumbai_certificates_v34\s+c\s+JOIN|pct_paid_corruption_count|normalized_v751|samyak:heavy-read/i.test(sqlStr);
   const capMs = isHeavyParityRead ? 6500 : (isRead ? 2200 : 5000);
   let tId = null;
-  const qProm = Promise.resolve().then(() => _origPoolQueryV983(textOrCfg, values));
+  // v12.1.62 Startup Lock Guard: skip CREATE INDEX / ADD COLUMN IF NOT EXISTS already in the catalog, and run any
+  // remaining DDL (and startup-job writes) with lock_timeout 3s, so cold-start scaling can never build a lock convoy.
+  const qProm = Promise.resolve().then(() => samyakV12162StartupGuard.executeGuardedV12162(_origPoolQueryV983, pool, textOrCfg, values));
   qProm.catch(() => {});
   return Promise.race([
     qProm,

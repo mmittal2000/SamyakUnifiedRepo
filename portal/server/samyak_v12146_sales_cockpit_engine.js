@@ -1162,18 +1162,20 @@ function mountV12146SalesCockpitRoutes(app, deps = {}) {
     const pageSize = parsePageSizeV12146(req.query.pageSize);
     const page = Math.max(1, parseInt(req.query.page || '1', 10) || 1);
     const t0 = Date.now();
-    const cnt = await p.query(`/*q:students-count*/ SELECT COUNT(*)::int AS n FROM admissions a LEFT JOIN branches b ON b.branch_code = a.branch_code ${where}`, params);
+    // v12.1.62: these three admissions scans take 0.4–1.3 s each when the 2-vCPU database is busy; with the 2.2 s read
+    // cap any one of them turned the whole Students page into a 500, so they use the existing 6.5 s heavy-read cap.
+    const cnt = await p.query(`/*q:students-count samyak:heavy-read*/ SELECT COUNT(*)::int AS n FROM admissions a LEFT JOIN branches b ON b.branch_code = a.branch_code ${where}`, params);
     const pm = pageMathV12146(num(cnt.rows[0] && cnt.rows[0].n), page, pageSize);
     let otherBucketCount = 0;
     if (!q) {
       const otherConds = scopeCondsV12153.concat([legacyOnly ? `NOT (${LEGACY_CERT_IMPORT_SQL_V12150})` : `(${LEGACY_CERT_IMPORT_SQL_V12150})`]);
-      const oc = await p.query(`/*q:students-count-other*/ SELECT COUNT(*)::int AS n FROM admissions a LEFT JOIN branches b ON b.branch_code = a.branch_code WHERE ${otherConds.join(' AND ')}`, scopeParamsV12153);
+      const oc = await p.query(`/*q:students-count-other samyak:heavy-read*/ SELECT COUNT(*)::int AS n FROM admissions a LEFT JOIN branches b ON b.branch_code = a.branch_code WHERE ${otherConds.join(' AND ')}`, scopeParamsV12153);
       otherBucketCount = num(oc.rows[0] && oc.rows[0].n);
     }
     const studentsCount = legacyOnly ? otherBucketCount : pm.totalMatched;
     const legacyCount = legacyOnly ? pm.totalMatched : otherBucketCount;
     const rowsParams = params.concat([pageSize, (pm.page - 1) * pageSize]);
-    const r = await p.query(`/*q:students-rows*/ SELECT a.enrollment_id, a.student_name, COALESCE(NULLIF(b.branch_name,''), a.branch_code) AS branch, a.course_name, a.status,
+    const r = await p.query(`/*q:students-rows samyak:heavy-read*/ SELECT a.enrollment_id, a.student_name, COALESCE(NULLIF(b.branch_name,''), a.branch_code) AS branch, a.course_name, a.status,
          a.net_payable_fee, a.total_paid, GREATEST(0, COALESCE(a.balance_due, 0)) AS balance_due, a.admission_date
        FROM admissions a LEFT JOIN branches b ON b.branch_code = a.branch_code ${where}
        ORDER BY a.admission_date DESC NULLS LAST, a.enrollment_id DESC LIMIT $${rowsParams.length - 1} OFFSET $${rowsParams.length}`, rowsParams);

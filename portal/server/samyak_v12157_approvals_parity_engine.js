@@ -567,7 +567,7 @@ function buildBenchmarksV12157(truth, monthPrefix) {
     ok: true, version: VER_V12157, monthPrefix, upToYmd: truth && truth.upToYmd, hubs: hubs.length,
     actualRs: actual, actualLabel: inrL(actual), strip, branches,
     allocation: 'Branch targets = network target × the hub\'s share of the Dec-26 sheet benchmarks (hubs without a benchmark show —).',
-    source: 'canonical v12.1.2 receipts CTE (queryDirectPostgresDashboardTruthV1212) — same numbers as Home / truth-parity'
+    source: 'Live' // v12.1.62: no internal function / query names in UI-facing payloads (same numbers as Home)
   };
 }
 

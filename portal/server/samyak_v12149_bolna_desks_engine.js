@@ -1016,14 +1016,14 @@ function mountSamyakV12149BolnaDeskRoutes(app, deps = {}) {
     // v12.1.59 (Gate 178): strict per-agent domain isolation. agent_id selects ONE desk; only that desk's tables are
     // queried and only its whitelisted keys leave. Missing / unknown agent_id → { caller_type: 'UNKNOWN' } (fail closed).
     const iso = require('./samyak_v12159_release_engine');
-    const { agentId, mobile } = iso.inboundParamsV12159(req);
+    const { agentId, mobile, studentId } = iso.inboundParamsV12159(req);
     const pool = getPool();
     const state = pool ? await withTimeoutV12149(loadDesks(pool).catch(() => null), 40, null) : null;
     const desk = iso.deskForAgentV12159(agentId, state && state.desks);
     res.setHeader('X-Samyak-Desk', desk || 'NONE');
     if (!desk) { res.setHeader('X-Samyak-Lookup-Ms', String(Date.now() - t0)); return res.status(200).json(Object.assign({}, iso.UNKNOWN_CTX_V12159)); }
     const sets = await withTimeoutV12149(loadBranchSets(pool).catch(() => null), 60, null);
-    const vars = await withTimeoutV12149(iso.lookupDeskIsolatedV12159(pool, desk, mobile, sets || setsCache.value || undefined), INBOUND_BUDGET_MS_V12149, null);
+    const vars = await withTimeoutV12149(iso.lookupDeskIsolatedV12159(pool, desk, mobile, sets || setsCache.value || undefined, { studentId }), INBOUND_BUDGET_MS_V12149, null);
     res.setHeader('X-Samyak-Lookup-Ms', String(Date.now() - t0));
     return res.status(200).json(vars || iso.shapeForDeskV12159(desk, iso.UNKNOWN_CTX_V12159));
   };

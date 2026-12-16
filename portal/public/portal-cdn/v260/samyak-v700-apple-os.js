@@ -910,7 +910,8 @@
       return ['DUE_DESK', 'ALL_FORMS', 'DEFAULTERS', 'DIRECTORY', 'SUBMITTED_FORMS', 'BOOKINGS_WATERFALL'];
     }
     if (viewer.isAudit || (rLow.includes('audit') && !viewer.isAccounts)) {
-      return ['AUDIT_DESK', 'CORRECTIONS', 'ALL_FORMS', 'SUBMITTED_FORMS', 'DIRECTORY', 'CERTIFICATES', 'CASH_HISAB'];
+      // v12.1.62 (TKT-2026-1065): the Audit team's student feedback / complaint calls live on the Feedback Desk.
+      return ['AUDIT_DESK', 'FEEDBACK_DESK', 'CORRECTIONS', 'ALL_FORMS', 'SUBMITTED_FORMS', 'DIRECTORY', 'CERTIFICATES', 'CASH_HISAB'];
     }
     if (viewer.isAccounts) {
       return ['CASH_HISAB', 'ALL_FORMS', 'SUBMITTED_FORMS', 'CORRECTIONS', 'AUDIT_DESK', 'DEFAULTERS', 'DIRECTORY'];
@@ -925,7 +926,7 @@
       return ['CERTIFICATES', 'ALL_FORMS', 'DIRECTORY', 'SUBMITTED_FORMS', 'CORRECTIONS', 'FEES'];
     }
     if (viewer.isEffectiveCmd || viewer.isSubAdmin) {
-      return ['DIRECTORY', 'ALL_FORMS', 'COUNSELOR_DESK', 'DUE_DESK', 'AUDIT_DESK', 'ADMISSIONS_INTEL', 'SUBMITTED_FORMS', 'CASH_HISAB', 'CORRECTIONS', 'CERTIFICATES'];
+      return ['DIRECTORY', 'ALL_FORMS', 'COUNSELOR_DESK', 'DUE_DESK', 'AUDIT_DESK', 'FEEDBACK_DESK', 'ADMISSIONS_INTEL', 'SUBMITTED_FORMS', 'CASH_HISAB', 'CORRECTIONS', 'CERTIFICATES'];
     }
     // Default Branch Counselor / Counsellor / Center Head / Branch Manager (ALL_FORMS guaranteed primary!)
     return ['ALL_FORMS', 'DIRECTORY', 'COUNSELOR_DESK', 'DUE_DESK', 'SUBMITTED_FORMS', 'CORRECTIONS', 'CASH_HISAB', 'FEES'];
@@ -9289,12 +9290,12 @@ async function renderInfraStage(stage) {
           <div style="font-size:12.5px;color:var(--text-secondary,#475569);margin-bottom:14px;">Multi-Horizon Trends (Weekly → Annual), Anti-Bluff Signals, Leaves, SMART Appraisals, Legal Vault &amp; Precision Payroll %</div>
           <div class="smyk1135-admin-subview-grid">
             <div class="bento700-card" style="border-top-color:#e0569c;">
-              <div style="font-size:11px;font-weight:800;color:#be185d;">🎯 ACCOUNTABILITY &amp; ANTI-BLUFF (v11.7.0)</div>
+              <div style="font-size:11px;font-weight:800;color:#be185d;">🎯 ACCOUNTABILITY &amp; ANTI-BLUFF</div>
               <div style="font-size:16px;font-weight:900;margin:6px 0;">5-Horizon Staff Trends</div>
               <button type="button" class="btn700 btn700-rose" onclick="if(window.openCmdAccountabilityTrendsV1170)window.openCmdAccountabilityTrendsV1170('WEEKLY')">🎯 Open Accountability Trends →</button>
             </div>
             <div class="bento700-card" style="border-top-color:#6d5dfb;">
-              <div style="font-size:11px;font-weight:800;color:#5b21b6;">🪪 UNIFIED HR &amp; LEGAL VAULT (v11.0.0)</div>
+              <div style="font-size:11px;font-weight:800;color:#5b21b6;">🪪 UNIFIED HR &amp; LEGAL VAULT</div>
               <div style="font-size:16px;font-weight:900;margin:6px 0;">Leaves, SMART Goals &amp; 7 A4 Letters</div>
               <button type="button" class="btn700 btn700-violet" onclick="if(window.openUnifiedHrSuiteV1100)window.openUnifiedHrSuiteV1100('leaves')">🪪 Open Unified HR Suite →</button>
             </div>
@@ -9344,9 +9345,9 @@ async function renderInfraStage(stage) {
               <div style="font-size:12px;color:var(--text-secondary,#475569);">R2 Configured: ${offDr.r2BucketConfigured ? 'YES' : 'Local iMac'} · Snapshots: ${(offDr.snapshots || []).length}</div>
             </div>
             <div class="bento700-card" style="border-top-color:#6d5dfb;">
-              <div style="font-size:11px;font-weight:800;color:#6d5dfb;">📣 BRAND-OWNED STUDENT VoC (v11.9.0)</div>
+              <div style="font-size:11px;font-weight:800;color:#6d5dfb;">📣 BRAND-OWNED STUDENT VoC</div>
               <div style="font-size:17px;font-weight:900;margin:5px 0;">4 Milestone Pulses &amp; NPS</div>
-              <div style="font-size:12px;color:var(--text-secondary,#475569);margin-bottom:8px;">Strict v11.4.0 Brand-Owned Firewall · ≤6 Private Recovery vs ≥9 Verified GBP Review</div>
+              <div style="font-size:12px;color:var(--text-secondary,#475569);margin-bottom:8px;">Brand-Owned Hubs only · ≤6 Private Recovery vs ≥9 Verified GBP Review</div>
               <button type="button" class="btn700 btn700-violet" onclick="window.ensureAndRunLazyModuleV12122 ? window.ensureAndRunLazyModuleV12122('voc','openBrandOwnedVocDashboardV1190') : (window.openBrandOwnedVocDashboardV1190 && window.openBrandOwnedVocDashboardV1190())">📣 Open Consolidated VoC Dashboard →</button>
             </div>
           </div>
@@ -10549,9 +10550,9 @@ async function renderInfraStage(stage) {
 
   const FORMS_META_FALLBACK_V751 = [
     {
-      id: 'NEW_ADMISSION', shortLabel: 'New Admission', title: 'New Student Admission', icon: '🎓', accent: '#2563eb', badge: 'Canonical SSOT + AI Prefill', visibleToPartner: true,
+      id: 'NEW_ADMISSION', shortLabel: 'New Admission', title: 'New Student Admission', icon: '🎓', accent: '#2563eb', badge: 'AI Prefill', visibleToPartner: true,
       hasPhotoPrefillStrip: true, hasLeadAutofillStrip: true,
-      desc: 'Complete canonical Admissions-2026 & 2026 Fees form — Photo-First AI Prefill, Lead Autofill, dynamic Cash Given To / UTR switching, and instant PostgreSQL SSOT write-through.',
+      desc: 'Complete canonical Admissions-2026 & 2026 Fees form — Photo-First AI Prefill, Lead Autofill, dynamic Cash Given To / UTR switching, and instant live save.',
       fields: [
         // Section A — Mandatory Admission & Fee Core
         { key: 'branch', section: 'A', label: 'Branch', type: 'branch', required: true },
@@ -10584,9 +10585,9 @@ async function renderInfraStage(stage) {
       ]
     },
     {
-      id: 'DUE_RECEIPT', shortLabel: 'Due Fee Receipt', title: 'Due Fee Receipt', icon: '💰', accent: '#059669', badge: 'Live SSOT Balance Sync', visibleToPartner: true,
+      id: 'DUE_RECEIPT', shortLabel: 'Due Fee Receipt', title: 'Due Fee Receipt', icon: '💰', accent: '#059669', badge: 'Live Balance Sync', visibleToPartner: true,
       needsStudentPrefill: true,
-      desc: 'Search by Enrollment ID or Mobile (auto-loads live canonical_balance_due from Gate 138A SSOT); Online shows UTR + Proof.',
+      desc: 'Search by Enrollment ID or Mobile (auto-loads the live balance due); Online shows UTR + Proof.',
       hiddenFieldsR128: ['addedBy', 'addingBy', 'counselingBy', 'motivatedBy', 'cashGivenTo', 'callingBy'],
       fields: [
         { key: 'enrolmentId', label: 'Student / Enrollment Search', type: 'enrolment_lookup', required: true, placeholder: '2612-21005 or 10-digit Mobile' },
@@ -11386,7 +11387,7 @@ async function renderInfraStage(stage) {
         <div class="smyk12120-form-section" data-form-section="A">
           <div class="smyk12120-sec-hdr">
             <span>Section A — Mandatory Admission &amp; Fee Core</span>
-            <span style="font-size:11px;font-weight:700;opacity:0.85;">Canonical Admissions-2026 &amp; 2026 Fees SSOT</span>
+            <span style="font-size:11px;font-weight:700;opacity:0.85;">Admissions-2026 &amp; 2026 Fees</span>
           </div>
           <div class="smyk751-field-grid">
             ${sectionAFields.map(fld => buildSingleFormFieldHtmlV12120(fld, activeDef, ctx)).join('')}
@@ -11424,7 +11425,7 @@ async function renderInfraStage(stage) {
 
       ${isFeeForm ? `
         <div style="margin-top:10px;padding:8px 12px;border-radius:10px;background:#ecfdf5;border:1px solid #a7f3d0;font-size:12px;color:#065f46;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;max-width:100%;box-sizing:border-box;">
-          <span style="min-width:0;overflow-wrap:anywhere;">🟢 <strong>Canonical Fee Form Active</strong> · ${activeDef.id === 'DUE_RECEIPT' ? 'Live SSOT Balance Sync' : 'Cash shows Cash Given To'} · Non-Cash shows UTR &amp; Payment Proof · Multi-Student Split Supported</span>
+          <span style="min-width:0;overflow-wrap:anywhere;">🟢 <strong>Canonical Fee Form Active</strong> · ${activeDef.id === 'DUE_RECEIPT' ? 'Live Balance Sync' : 'Cash shows Cash Given To'} · Non-Cash shows UTR &amp; Payment Proof · Multi-Student Split Supported</span>
           <button type="button" class="btn700 btn700-blue" style="padding:4px 10px;font-size:11.5px;flex-shrink:0;" onclick="window.openRetroactiveSsPoolDrawerV800()">🔗 Allot Remaining SS / UTR</button>
         </div>
         <div id="smyk800SurplusSsHost" style="margin-top:10px;"></div>
@@ -15703,7 +15704,7 @@ async function renderInfraStage(stage) {
           </div>
           ${data && data.canonicalBranchBreakdown ? `
             <div data-v12132-cash-breakdown="1" style="margin-bottom:10px;padding:9px 12px;border-radius:10px;background:linear-gradient(135deg,#ecfdf5,#eff6ff);border:1px solid #86efac;font-size:11.8px;color:#064e3b;">
-              <div style="font-weight:900;margin-bottom:3px;">🧮 How this ${inr790(data.canonicalBranchBreakdown.liveCashInHandRs)} Live Cash-in-Hand is calculated (Canonical ₹0-Drift SSOT · Epoch #${esc790(data.cashLedgerEpoch || 1)}):</div>
+              <div style="font-weight:900;margin-bottom:3px;">🧮 How this ${inr790(data.canonicalBranchBreakdown.liveCashInHandRs)} Live Cash-in-Hand is calculated (Live ₹0-drift · Epoch #${esc790(data.cashLedgerEpoch || 1)}):</div>
               <div style="font-weight:700;color:#1e293b;">${esc790(data.canonicalBranchBreakdown.formulaText || '')}</div>
             </div>
           ` : ''}

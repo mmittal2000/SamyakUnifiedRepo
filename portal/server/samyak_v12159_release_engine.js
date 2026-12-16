@@ -72,7 +72,21 @@ function inboundParamsV12159(req) {
   const q = (req && req.query) || {}; const b = (req && req.body) || {};
   const agentId = cleanStr(q.agent_id || b.agent_id || (b.agent && b.agent.id) || (b.context_details && b.context_details.agent_id) || q.agentId || b.agentId || '');
   const raw = q.contact_number || b.contact_number || q.phone || b.phone || q.from || b.from || q.user_number || b.user_number || q.from_number || b.from_number || q.caller || '';
-  return { agentId, mobile: mobile10V12159(raw) };
+  const mobile = mobile10V12159(raw);
+  // v12.1.62 (Gate 181): Ananya's mid-call lookup_student may send a Student ID / enrolment id in contact_number
+  // (or student_id / enrolment_id) instead of a mobile — accept either.
+  const idRaw = cleanStr(q.student_id || b.student_id || q.enrolment_id || b.enrolment_id || q.enrollment_id || b.enrollment_id || (mobile ? '' : raw));
+  return { agentId, mobile, studentId: mobile && !cleanStr(q.student_id || b.student_id || q.enrolment_id || b.enrolment_id || q.enrollment_id || b.enrollment_id) ? '' : studentIdV12162(idRaw) };
+}
+
+/** v12.1.62: a plausible Student ID / enrolment id (letters, digits, - and /; at least 3 digits; not a phone number). */
+function studentIdV12162(v) {
+  const s = cleanStr(v).replace(/\s+/g, '').toUpperCase();
+  if (!/^[A-Z0-9][A-Z0-9\-\/]{3,29}$/.test(s)) return '';
+  const d = s.replace(/\D/g, '');
+  if (d.length < 3) return '';
+  if (/^(\+?91)?[6-9]\d{9}$/.test(s.replace(/-/g, ''))) return '';
+  return s;
 }
 
 function feeStatusV12159(balance) {
@@ -165,6 +179,16 @@ const SQL_V12159 = Object.freeze({
             WHERE mobile_10 = $1 OR alt_mobile_10 = $1 ORDER BY archive_id DESC LIMIT 1`,
   tickets: `/*q:v12159-in-tkt*/ SELECT ticket_id, title, status FROM samyak_v1219_tickets WHERE status IN ('OPEN', 'IN_PROGRESS', 'REOPENED')
              AND right(regexp_replace(COALESCE(reporter_phone, ''), '\\D', '', 'g'), 10) = $1 ORDER BY created_at DESC LIMIT 3`
+,
+  // v12.1.62 (Gate 181): Student ID / enrolment id lookups — Desk 4 (student_support) ONLY, never franchise tables.
+  admsById: `/*q:v12162-in-adm-id*/ SELECT a.enrollment_id, a.student_name, a.course_name, a.branch_code, a.balance_due, p.balance_rs, p.cert_hold,
+            right(regexp_replace(COALESCE(a.mobile_raw, ''), '\\D', '', 'g'), 10) AS mobile_10,
+            (SELECT c.queue_stage FROM mumbai_certificates_v34 c WHERE c.enrollment_id = a.enrollment_id ORDER BY c.submit_ms DESC NULLS LAST LIMIT 1) AS cert_stage
+          FROM admissions a LEFT JOIN samyak_v12148_student_pulse p ON p.enrollment_id = a.enrollment_id
+         WHERE (a.enrollment_id = $1 OR a.enrollment_id = LOWER($1)) AND COALESCE(a.status, '') <> 'CANCELLED'
+         ORDER BY a.created_at DESC NULLS LAST LIMIT 1`,
+  legacyById: `/*q:v12162-in-legacy-id*/ SELECT student_name, enrolment_id, course_name, branch, balance, mobile_10 FROM legacy_students_archive
+            WHERE UPPER(enrolment_id) = $1 ORDER BY archive_id DESC LIMIT 1`
 });
 /** Which queries each desk is allowed to run. Franchise SQL is reachable ONLY from Desk 1. */
 const DESK_QUERIES_V12159 = Object.freeze({
@@ -180,9 +204,11 @@ function comboSqlV12159(keys) {
   const sub = keys.map((k) => `(SELECT COALESCE(json_agg(x), '[]'::json) FROM (${SQL_V12159[k].replace(/\/\*q:[^*]*\*\/\s*/, '')}) x) AS ${k}`);
   return `/*q:v12159-in-combo*/ SELECT ${sub.join(',\n ')}`;
 }
-async function lookupDeskIsolatedV12159(pool, desk, mobile10, sets) {
+async function lookupDeskIsolatedV12159(pool, desk, mobile10, sets, opts) {
   const allowed = DESK_QUERIES_V12159[desk];
   if (!allowed) return Object.assign({}, UNKNOWN_CTX_V12159);
+  const studentId = desk === 'student_support' ? studentIdV12162(opts && opts.studentId) : '';
+  if (pool && studentId && !/^\d{10}$/.test(cleanStr(mobile10))) return lookupSupportByStudentIdV12162(pool, studentId, sets);
   if (!pool || !/^\d{10}$/.test(cleanStr(mobile10))) return buildDeskContextV12159(desk, {}, sets);
   const params = { fran: [mobile10], leads: [mobile10], adms: [mobile10, mobile10.slice(-4)], legacy: [mobile10], tickets: [mobile10] };
   const got = {};
@@ -200,6 +226,19 @@ async function lookupDeskIsolatedV12159(pool, desk, mobile10, sets) {
     allowed.forEach((k, i) => { got[k] = res[i]; });
   }
   return buildDeskContextV12159(desk, { fran: (got.fran || [])[0] || null, leads: got.leads || [], adms: got.adms || [], legacy: (got.legacy || [])[0] || null, tickets: got.tickets || [] }, sets);
+}
+
+/**
+ * v12.1.62 (Gate 181): Ananya (student_support) lookup by Student ID / enrolment id (case-insensitive). Reads admissions,
+ * then legacy_students_archive; open tickets are matched through the student's own mobile. No franchise table is touched.
+ */
+async function lookupSupportByStudentIdV12162(pool, studentId, sets) {
+  const one = (k) => pool.query(SQL_V12159[k], [studentId]).then((x) => ((x && x.rows) || [])[0] || null).catch(() => null);
+  const adm = await one('admsById');
+  const legacy = adm ? null : await one('legacyById');
+  const mob = mobile10V12159((adm && adm.mobile_10) || (legacy && legacy.mobile_10) || '');
+  const tickets = mob ? await pool.query(SQL_V12159.tickets, [mob]).then((x) => (x && x.rows) || []).catch(() => []) : [];
+  return buildDeskContextV12159('student_support', { adms: adm ? [adm] : [], legacy, leads: [], tickets }, sets);
 }
 
 // ---------------------------------------------------------------------------
@@ -510,6 +549,8 @@ module.exports = {
   shapeForDeskV12159,
   buildDeskContextV12159,
   lookupDeskIsolatedV12159,
+  lookupSupportByStudentIdV12162,
+  studentIdV12162,
   comboSqlV12159,
   branchCategoryV12159,
   legacyAllowedEmailsV12159,

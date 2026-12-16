@@ -254,6 +254,10 @@
     if (opts && opts.expandAt) { const it = (S.data.items || [])[opts.expandAt === 'last' ? (S.data.items.length - 1) : 0]; if (it) { S.expanded = it.leadId; render(); scrollToLead(it.leadId); } }
     if (S.kind === 'franchise' && !S.stageFacets) loadStageFacets();
     if (S.kind !== 'students') loadMomentum();
+    if (S.kind === 'franchise' && S.bulk62 === undefined) {
+      S.bulk62 = null;
+      api('GET', '/api/v12162/status').then((st) => { S.bulk62 = Boolean(st && st.ok && st.bulkReassign && st.bulkReassign.allowed); if (S.bulk62 && S.kind === 'franchise') render(); });
+    }
   }
   async function loadMomentum() {
     const r = await api('GET', `/api/v12146/leads/momentum?kind=${S.kind}`);
@@ -272,7 +276,7 @@
     if (S.kind === 'students') return '';
     const m = S.momentum;
     if (!m) return '<div class="s46-mom">⏳ Today’s momentum…</div>';
-    return `<div class="s46-mom"><span>🚀 ${esc(m.label)}</span><span class="s46-prog" title="${m.calls}/${m.target} calls"><i style="width:${Number(m.progressPct) || 0}%"></i></span><span>${Number(m.progressPct) || 0}%</span></div>`;
+    return `<div class="s46-mom s62-mom"><span class="s62-mom-t">🚀 ${esc(m.label)}</span><span class="s46-prog" title="${m.calls}/${m.target} calls"><i style="width:${Number(m.progressPct) || 0}%"></i></span><span>${Number(m.progressPct) || 0}%</span></div>`;
   }
   function analyticsHtml() {
     if (S.kind === 'students' || !S.analyticsOpen) return '<div class="s46-analytics" style="display:none"></div>';
@@ -320,20 +324,21 @@
         ${open ? viewsHtml() : ''}
         <span style="flex:1"></span>
         ${showing}${bucketNote}
+        ${S.kind === 'franchise' ? `<button type="button" class="s46-btn s62-addbtn s46-hideinfocus" data-s62-qaopen="1" aria-expanded="${S.qaOpen62 ? 'true' : 'false'}">${S.qaOpen62 ? '✕ Close Add Lead' : '+ Add Franchise Lead'}</button>` : ''}
         <button type="button" class="s46-btn s46-hideinfocus" data-toggle-top="1">${open ? '▲ Hide Top Bar' : '▼ Show Top Bar'}</button>
         <button type="button" class="s46-btn" data-focus="1" title="Shift+F">${S.focus ? '✕ Exit Focus' : '🎯 Focus View'}</button>
       </div>`;
     const line2 = open ? `<div class="s46-row" style="margin-top:6px;">
-        <input class="s46-in" data-q="1" type="search" placeholder="${S.kind === 'students' ? 'Search name / enrolment / mobile' : S.kind === 'franchise' ? 'Search ALL leads — name / mobile / email / city / FB2B code / Meritto ID' : 'Search name / mobile / city'}" value="${esc(S.q)}" />
+        ${S.kind === 'franchise' ? '' : `<input class="s46-in" data-q="1" type="search" placeholder="${S.kind === 'students' ? 'Search name / enrolment / mobile' : 'Search name / mobile / city'}" value="${esc(S.q)}" />`}
         ${sortSel}${brandSel}
         <select class="s46-sel" data-pagesize="1">${sizes}</select>
         ${S.kind === 'students' ? `<button type="button" class="s46-btn" data-legacyimports="1" title="Older certificate records imported from PDFs are listed separately">${S.legacyImports ? '✕ Back to Students' : `🗄 Older certificate records${bk ? ' (' + nfmt(bk.olderCertificateRecords) + ')' : ''}`}</button>` : ''}
         ${S.kind !== 'students' ? `<button type="button" class="s46-btn s46-hideinfocus" data-analytics="1">${S.analyticsOpen ? '📊 Hide Analytics' : '📊 Source-to-Revenue'}</button>` : ''}
         ${d.mobileOverride ? '<span class="s46-tag" style="background:#fef3c7">📱 Mobile search: full vault</span>' : ''}
-        ${S.kind === 'franchise' && S.data && S.data.rbac && S.data.rbac.canBulkManage ? `<button type="button" class="s46-btn s60-bulkbtn" data-s60-bulk="1" aria-pressed="${S.bulk ? 'true' : 'false'}" title="Tick leads, pick 1–5 BDMs, deal them round-robin (TKT-2026-1084)">☑ Bulk allocate${S.bulk ? ' ✓' : ''}</button>` : ''}
+        ${S.kind === 'franchise' && !bulkOn62() && S.data && S.data.rbac && S.data.rbac.canBulkManage ? `<button type="button" class="s46-btn s60-bulkbtn" data-s60-bulk="1" aria-pressed="${S.bulk ? 'true' : 'false'}" title="Tick leads, pick 1–5 BDMs, deal them round-robin (TKT-2026-1084)">☑ Bulk allocate${S.bulk ? ' ✓' : ''}</button>` : ''}
         ${S.kind === 'franchise' ? `<button type="button" class="s46-btn" data-s59-classic="1" aria-pressed="${frPrefs().classic ? 'true' : 'false'}" title="Spacious multi-column classic table (saved for you)" style="${frPrefs().classic ? 'background:#0f172a;color:#fff;border-color:#0f172a;' : ''}">🗂 Classic View${frPrefs().classic ? ' ✓' : ''}</button>` : ''}
       </div>` : '';
-    if (S.kind === 'franchise') return `<div class="s46-bar">${line1}${line2}${quickAddHtmlV12160()}${f60StripHtml()}${bulkBarHtmlV12160()}</div>`;
+    if (S.kind === 'franchise') return `<div class="s46-bar">${line1}${line2}${f60StripHtml()}${quickAddHtmlV12160()}${bulkBarHtmlV12160()}${bulkBar62Html()}</div>`;
     return `<div class="s46-bar">${line1}${line2}${open ? stagePillsHtml() : ''}</div>`;
   }
   // --------------------------------------------------------------------------------------------------------
@@ -341,7 +346,9 @@
   // Saved per user in localStorage (key carries the signed-in email). Zero popups: the column picker is an
   // inline strip under the bar.
   // --------------------------------------------------------------------------------------------------------
+  // v12.1.62 (Gate 181): 36 px select column (Dev / Komal / Sub-Admins / CMD only) + 156 px uniform 5-slot Actions.
   const FR_COLS = [
+    { k: 'sel', label: '', w: 36, fixed: true },
     { k: 'temp', label: 'Temp', w: 64 },
     { k: 'name', label: 'Name', w: 150, sort: ['NAME_AZ', 'NAME_ZA'] },
     { k: 'code', label: 'Lead ID', w: 104, hidden: true },
@@ -353,25 +360,36 @@
     { k: 'next', label: 'Next follow-up', w: 104, sort: ['FOLLOWUP_DUE'] },
     { k: 'added', label: 'Added', w: 84, sort: ['NEWEST', 'OLDEST'] },
     { k: 'source', label: 'Source', w: 120, hidden: true },
-    { k: 'actions', label: 'Actions', w: 136, fixed: true }
+    { k: 'actions', label: 'Actions', w: 156, fixed: true }
   ];
+  function bulkOn62() { return S.kind === 'franchise' && S.bulk62 === true; }
+  function sel62() { if (!S.sel62) S.sel62 = {}; return S.sel62; }
+  function selIds62() { const m = sel62(); return Object.keys(m).filter((k) => m[k]); }
   function frKey() { const v = (window.STATE && window.STATE.bootstrap && window.STATE.bootstrap.viewer) || {}; return `smyk12158_fr_table_v1:${String(v.email || 'me').toLowerCase()}`; }
   function frPrefs() { try { return JSON.parse(lsGet(frKey()) || '{}') || {}; } catch (_e) { return {}; } }
   function frSave(patch) { lsSet(frKey(), JSON.stringify(Object.assign(frPrefs(), patch))); }
   function frVisible() {
     const p = frPrefs(); const hid = Array.isArray(p.hidden) ? p.hidden : null; const shown = Array.isArray(p.shown) ? p.shown : [];
-    if (p.classic) return FR_COLS.slice(); // v12.1.59: Classic View = every column, spacious rows
-    return FR_COLS.filter((c) => c.fixed || (hid ? !hid.includes(c.k) : !c.hidden) || shown.includes(c.k));
+    const cols = FR_COLS.filter((c) => c.k !== 'sel' || bulkOn62());
+    if (p.classic) return cols; // v12.1.59: Classic View = every column, spacious rows
+    return cols.filter((c) => c.fixed || (hid ? !hid.includes(c.k) : !c.hidden) || shown.includes(c.k));
   }
   function frStyle() {
     const p = frPrefs(); const w = p.widths || {};
     // min = saved / default width, then a share of the spare space so the Actions column always ends flush right.
-    const tpl = frVisible().map((c) => c.k === 'actions' ? `${c.w}px` : `minmax(${Math.max(56, Number(w[c.k]) || c.w)}px, ${c.k === 'name' ? 1.6 : 1}fr)`).join(' ');
+    // v12.1.62: rows used width:max-content, so each row sized itself from its own content and columns zig-zagged.
+    // Now every row is exactly the list width (min-width = sum of column minimums), so the fr shares are identical.
+    const vis = frVisible();
+    const minOf = (c) => (c.fixed ? c.w : Math.max(56, Number(w[c.k]) || c.w));
+    const tpl = vis.map((c) => c.fixed ? `${c.w}px` : `minmax(${minOf(c)}px, ${c.k === 'name' ? 1.6 : 1}fr)`).join(' ');
+    const minW = vis.reduce((n, c) => n + minOf(c), 0) + 8 * (vis.length - 1) + 16;
     const dens = (p.classic || p.density === 'classic') ? 'padding:9px 10px;font-size:13px;white-space:normal;line-height:1.45;' : p.density === 'compact' ? 'padding:3px 8px;font-size:12px;' : '';
     let el = document.getElementById('smyk12158FrStyle');
     if (!el) { el = document.createElement('style'); el.id = 'smyk12158FrStyle'; document.head.appendChild(el); }
-    el.textContent = `#smyk12146Cockpit[data-kind="franchise"] .s46-r{grid-template-columns:${tpl};${dens}width:max-content;min-width:100%}
+    el.textContent = `#smyk12146Cockpit[data-kind="franchise"] .s46-r{grid-template-columns:${tpl};${dens}width:auto;min-width:${minW}px;box-sizing:border-box}
 #smyk12146Cockpit[data-kind="franchise"] .s46-list{overflow-x:auto}
+#smyk12146Cockpit[data-kind="franchise"] .s46-r>[data-c]{min-width:0;overflow:hidden;text-overflow:ellipsis;${(p.classic || p.density === 'classic') ? '' : 'white-space:nowrap;'}}
+#smyk12146Cockpit[data-kind="franchise"] .s46-r>[data-c="actions"]{overflow:visible}
 #smyk12146Cockpit[data-kind="franchise"] .s46-hdr span{position:relative;user-select:none}
 #smyk12146Cockpit[data-kind="franchise"] .s46-hdr [data-hsort]{cursor:pointer}
 #smyk12146Cockpit[data-kind="franchise"] .s46-hdr [data-hsort]:hover{color:#1d4ed8}
@@ -379,33 +397,37 @@
 #smyk12146Cockpit .s58-rz:hover{background:rgba(37,99,235,.25)}
 #smyk12146Cockpit .s58-cols{display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:6px 10px;margin:4px 0;border:1px dashed #cbd5e1;border-radius:10px;font-size:12px;background:#f8fafc}
 #smyk12146Cockpit .s58-cols label{display:flex;gap:4px;align-items:center;cursor:pointer}
-@media (max-width:760px){#smyk12146Cockpit[data-kind="franchise"] .s46-r{grid-template-columns:60px 1fr 1fr 136px}#smyk12146Cockpit[data-kind="franchise"] .s46-r>[data-c]:not([data-c="temp"]):not([data-c="name"]):not([data-c="city"]):not([data-c="actions"]){display:none}}`;
+@media (max-width:760px){#smyk12146Cockpit[data-kind="franchise"] .s46-r{grid-template-columns:60px 1fr 1fr 156px;min-width:0}#smyk12146Cockpit[data-kind="franchise"] .s46-r>[data-c]:not([data-c="temp"]):not([data-c="name"]):not([data-c="city"]):not([data-c="actions"]){display:none}}`;
   }
   function frHeaderHtml() {
     frStyle();
     return `<div class="s46-r s46-hdr">${frVisible().map((c) => {
       const active = c.sort && c.sort.includes(S.sort);
       const arrow = active ? (S.sort === c.sort[0] && c.sort.length > 1 ? (c.k === 'added' ? ' ↓' : ' ↑') : (c.sort.length > 1 ? (c.k === 'added' ? ' ↑' : ' ↓') : ' ↓')) : '';
+      if (c.k === 'sel') { const items = (S.data && S.data.items) || []; const all = items.length > 0 && items.every((x) => sel62()[x.leadId]); return `<span data-c="sel" class="s62-selc"><input type="checkbox" class="s62-chk" data-s62-selall="1" ${all ? 'checked' : ''} aria-label="Select all leads on this page" title="Select all on this page"></span>`; }
       return `<span data-c="${c.k}" ${c.sort ? `data-hsort="${c.k}" title="Sort by ${esc(c.label)}"` : ''} ${c.k === 'actions' ? 'style="text-align:right"' : ''}>${esc(c.label)}${arrow ? `<b style="color:#1d4ed8">${arrow}</b>` : ''}${c.fixed ? '' : `<i class="s58-rz" data-rz="${c.k}" title="Drag to resize"></i>`}</span>`;
     }).join('')}</div>`;
   }
   function frDate(iso) { if (!iso) return ''; const d = new Date(iso); if (Number.isNaN(d.getTime())) return ''; return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: '2-digit', timeZone: 'Asia/Kolkata' }); }
   function frRowHtml(x, who, where, open) {
+    const hasMob = /^[6-9]\d{9}$/.test(String(x.mobile10 || ''));
     const cell = {
-      temp: `<span>${S.bulk ? `<input type="checkbox" class="s60-chk" data-s60-sel="${esc(x.leadId)}" ${S.bulkSel && S.bulkSel[x.leadId] ? 'checked' : ''} aria-label="Select lead">` : ''}<span class="s60-temp s60-temp--${esc(String((x.temperature && x.temperature.code) || 'NEW').toLowerCase())}">${esc(x.temperature && x.temperature.pill)}</span></span>`,
+      sel: `<span class="s62-selc"><input type="checkbox" class="s62-chk" data-s62-sel="${esc(x.leadId)}" ${sel62()[x.leadId] ? 'checked' : ''} aria-label="Select ${esc(x.name)}"></span>`,
+      temp: `<span>${S.bulk && !bulkOn62() ? `<input type="checkbox" class="s60-chk" data-s60-sel="${esc(x.leadId)}" ${S.bulkSel && S.bulkSel[x.leadId] ? 'checked' : ''} aria-label="Select lead">` : ''}<span class="s60-temp s60-temp--${esc(String((x.temperature && x.temperature.code) || 'NEW').toLowerCase())}">${esc(x.temperature && x.temperature.pill)}</span></span>`,
       name: `<span class="s60-namecell"><span data-ie="name" title="Click to edit"><strong>${esc(x.name)}</strong></span>${mobLineV12160(x.mobile10)}</span>`,
       mobile: `<span>${x.mobile10 ? `<a href="tel:${esc(x.mobile10)}" data-qa-tel="1" style="color:inherit;text-decoration:none;">${esc(x.mobile10)}</a>` : ''}</span>`,
       code: `<span><code style="font-size:11px">${esc(x.leadId)}</code></span>`,
       city: `<span data-ie="city" title="Click to edit">${esc(where)}</span>`,
-      stage: `<span data-ie="stage" title="Click to edit"><span class="s60-stage s60-stage--${stageToneV12160(x.stage, x.subStage)}">${esc(stageLabelV12160(x.stage))}</span>${x.subStage ? ` <span class="s60-sub">${esc(x.subStage)}</span>` : ''}</span>`,
+      stage: `<span data-ie="stage" class="s62-stagecell" title="${esc(stageLabelV12160(x.stage))}${x.subStage ? ` · ${esc(x.subStage)}` : ''} — click to edit"><span class="s60-stage s60-stage--${stageToneV12160(x.stage, x.subStage)}">${esc(stageLabelV12160(x.stage))}</span>${x.subStage ? `<span class="s62-sub">${esc(x.subStage)}</span>` : ''}</span>`,
       owner: `<span>${ownerChipV12160(who, x.isMine)}</span>`,
       talked: `<span>${esc(x.lastTalkedBadge)}</span>`,
       next: `<span data-ie="next" title="Click to edit">${fuPillV12160(x)}</span>`,
       added: `<span title="${esc(x.createdAt || '')}">${esc(frDate(x.createdAt))}</span>`,
       source: `<span>${esc(x.source || '')}</span>`,
-      actions: `<span class="s46-qa"><button type="button" class="s60-act s60-act--call" data-qa-call="${esc(x.leadId)}" title="Call / AI (logged)" aria-label="Call / AI">📞</button><button type="button" class="s60-act s60-act--wa" data-qa-wa="${esc(x.leadId)}" title="WhatsApp template" aria-label="WhatsApp">💬</button><button type="button" class="s60-act s60-act--fu" data-qa-outcome="${esc(x.leadId)}" title="Quick outcome + next follow-up" aria-label="Outcome">📅</button><a href="/franchise-workspace?lead=${encodeURIComponent(x.leadId)}" target="_blank" rel="noopener" class="s60-act s60-act--tab" data-qa-newtab="1" title="Open full workspace in a new tab" aria-label="Open in new tab">↗</a><button type="button" data-qa-open="${esc(x.leadId)}" class="smyk156-chev" aria-expanded="${open ? 'true' : 'false'}" title="${open ? 'Collapse' : 'Expand 360°'}">${open ? '▴' : '▾'}</button></span>`
+      // v12.1.62: the SAME 5 slots on every row (📞 💬 🤖 ↗ ▾); an unavailable action is dimmed, never omitted.
+      actions: `<span class="s46-qa s62-acts"><button type="button" class="s60-act s60-act--call" data-qa-call="${esc(x.leadId)}" ${hasMob ? '' : 'disabled aria-disabled="true"'} title="${hasMob ? 'Call (logged)' : 'No valid mobile'}" aria-label="Call">📞</button><button type="button" class="s60-act s60-act--wa" data-qa-wa="${esc(x.leadId)}" ${hasMob ? '' : 'disabled aria-disabled="true"'} title="${hasMob ? 'WhatsApp template' : 'No valid mobile'}" aria-label="WhatsApp">💬</button><button type="button" class="s60-act s60-act--ai" data-s62-ai="${esc(x.leadId)}" ${hasMob && S.aiOk62 !== false ? '' : 'disabled aria-disabled="true"'} title="${hasMob ? (S.aiOk62 === false ? 'AI calling is not available for your account' : 'AI call (Priya)') : 'No valid mobile'}" aria-label="AI call">🤖</button><a href="/franchise-workspace?lead=${encodeURIComponent(x.leadId)}" target="_blank" rel="noopener" class="s60-act s60-act--tab" data-qa-newtab="1" title="Open full workspace in a new tab" aria-label="Open in new tab">↗</a><button type="button" data-qa-open="${esc(x.leadId)}" class="smyk156-chev s60-act" aria-expanded="${open ? 'true' : 'false'}" title="${open ? 'Collapse' : 'Expand 360° (outcome, follow-up, timeline)'}">${open ? '▴' : '▾'}</button></span>`
     };
-    return `<div class="s46-r ${x.isMine ? 'mine' : ''} ${open ? 'open' : ''}" data-lead="${esc(x.leadId)}" title="Tier ${x.smartTier}${x.isMine ? ' · mine' : ''}">${frVisible().map((c) => (cell[c.k] || '<span></span>').replace(/^<(span|a)/, `<$1 data-c="${c.k}"`)).join('')}</div>${open ? `<div class="s46-x" data-x="${esc(x.leadId)}">${callingCardHtml(x)}</div>` : ''}`;
+    return `<div class="s46-r ${x.isMine ? 'mine' : ''} ${open ? 'open' : ''} ${sel62()[x.leadId] ? 's62-picked' : ''}" data-lead="${esc(x.leadId)}" title="Tier ${x.smartTier}${x.isMine ? ' · mine' : ''}">${frVisible().map((c) => (cell[c.k] || '<span></span>').replace(/^<(span|a)/, `<$1 data-c="${c.k}"`)).join('')}</div>${open ? `<div class="s46-x" data-x="${esc(x.leadId)}">${callingCardHtml(x)}</div>` : ''}`;
   }
   function frToolsHtml() {
     const p = frPrefs(); const vis = frVisible().map((c) => c.k);
@@ -452,6 +474,8 @@
     bindStagePills(host);
     bindRegDate(host);
     bindF60(host);
+    bindBulk62(host);
+    bindRowExtras62(host);
     host.querySelectorAll('[data-ie]').forEach((c) => c.addEventListener('click', (ev) => {
       const row = c.closest('[data-lead]'); if (!row) return;
       ev.stopPropagation();
@@ -594,8 +618,9 @@
       ${ddHtmlV12160('stage', 'Lead Stage', stageVal, sel.length, stagePillsHtml())}
       ${ddHtmlV12160('owner', 'Lead Owner / Teams', ownVal, own.length, chkListV12160('owners', F.owners, ownLabel))}
       ${ddHtmlV12160('source', 'Campaign Source', srcVal, src.length, chkListV12160('sourceBuckets', srcRows))}
+      <span class="s62-search"><input class="s46-in" data-q="1" type="search" aria-label="Search franchise leads" placeholder="🔍 Search name / mobile / email / city / FB2B / Meritto ID" value="${esc(S.q)}" /></span>
+      ${n ? `<span class="s60-count" title="Active filters">${n} filter${n === 1 ? '' : 's'}</span><button type="button" class="s60-clearall" data-s60-clearall="1">✕ Clear</button>` : ''}
       <span class="s60-sp"></span>
-      ${n ? `<span class="s60-count" title="Active filters">${n} filter${n === 1 ? '' : 's'} active</span><button type="button" class="s60-clearall" data-s60-clearall="1">✕ Clear All</button>` : '<span class="s60-count s60-count--0">No filters</span>'}
     </div>`;
   }
   function applyF60() { S.page = 1; S.expanded = ''; load(); }
@@ -640,17 +665,26 @@
   }
 
   // Franchise B2B Quick-Add (replaces the Student walk-in strip on Franchise; hidden in Focus View).
-  const QA_SOURCES_V12160 = [['Meta Ads', '📣 Meta Ads'], ['Google Ads', '🔎 Google Ads'], ['Website', '🌐 Website'], ['Reference', '🤝 Reference'], ['Walk-In', '🚶 Walk-In'], ['Justdial / Portals', '📇 Justdial / Portals'], ['Expo / Event', '🎪 Expo / Event'], ['Telecalling', '☎ Telecalling']];
+  // v12.1.62 (TKT-2026-1092): Dev's source list first, then the general channels.
+  const QA_SOURCES_V12160 = [['AshokFBLeads', 'AshokFBLeads'], ['FB Ads', 'FB Ads'], ['FI Expo', 'FI Expo'], ['FI Expo DL 2026', 'FI Expo DL 2026'], ['FSE', 'FSE'], ['FA Data', 'FA Data'], ['Franchise Apply', 'Franchise Apply'], ['Rocking Events', 'Rocking Events'], ['Investor Self', 'Investor Self'], ['LinkedIn', 'LinkedIn'], ['Self Generate', 'Self Generate'], ['Franchise Circle', 'Franchise Circle'], ['Franchise Discovery', 'Franchise Discovery'],
+    ['Meta Ads', 'Meta Ads'], ['Google Ads', 'Google Ads'], ['Website', 'Website'], ['Reference', 'Reference'], ['Walk-In', 'Walk-In'], ['Justdial / Portals', 'Justdial / Portals'], ['Telecalling', 'Telecalling']];
+  const QA_STAGES_V12162 = [['Untouched', 'New'], ['HighInterest', 'High Interest'], ['Interested', 'Interested'], ['Good Lead', 'Good Lead'], ['Average', 'Average'], ['Later', 'Later'], ['DealDone', 'Deal Done'], ['Never', 'Never']];
+  const QA_OWNERS_V12162 = [['', 'Me'], ['Unassigned', 'Unassigned'], ['Dev Rathore', 'Dev Rathore'], ['Gautam Jain', 'Gautam Jain'], ['Komal Rathore', 'Komal Kanwar'], ['Shilpa Goyal', 'Shilpa Goyal'], ['Karan Singh', 'Karan Singh']];
   function quickAddHtmlV12160() {
     if (S.kind !== 'franchise') return '';
     const st = S.qa60 || {};
+    if (!S.qaOpen62) return '';
+    const canOwner = Boolean(S.data && S.data.rbac && S.data.rbac.canBulkManage);
     return `<form class="s60-qa s46-hideinfocus" data-s60-qa="1" autocomplete="off" novalidate>
-      <span class="s60-qa-t">➕ Franchise B2B Quick-Add</span>
+      <span class="s60-qa-t">➕ New lead</span>
       <input class="s60-in" name="name" placeholder="Prospect Name *" maxlength="80" value="${esc(st.name || '')}" aria-label="Prospect name">
       <input class="s60-in s60-in--mob" name="mobile" placeholder="10-Digit Mobile *" inputmode="numeric" maxlength="10" value="${esc(st.mobile || '')}" aria-label="10-digit mobile">
       <input class="s60-in" name="where" placeholder="City, State" maxlength="80" value="${esc(st.where || '')}" aria-label="City, State">
-      <select class="s60-in s60-in--src" name="source" aria-label="Source">${QA_SOURCES_V12160.map(([v, l]) => `<option value="${esc(v)}" ${st.source === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
-      <button type="submit" class="s60-qa-go" ${st.saving ? 'disabled' : ''}>${st.saving ? '⏳ Saving…' : '+ Add Franchise Lead'}</button>
+      <select class="s60-in s60-in--src" name="source" aria-label="Source">${QA_SOURCES_V12160.map(([v, l]) => `<option value="${esc(v)}" ${st.source === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
+      <select class="s60-in s60-in--src" name="stage" aria-label="Stage">${QA_STAGES_V12162.map(([v, l]) => `<option value="${esc(v)}" ${st.stage === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
+      ${canOwner ? `<select class="s60-in s60-in--src" name="owner" aria-label="Lead owner">${QA_OWNERS_V12162.map(([v, l]) => `<option value="${esc(v)}" ${st.owner === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>` : ''}
+      <button type="submit" class="s60-qa-go" ${st.saving ? 'disabled' : ''}>${st.saving ? '⏳ Saving…' : 'Save lead'}</button>
+      <button type="button" class="s46-btn" data-s62-qaclose="1" title="Close">✕</button>
       <span class="s60-qa-msg ${st.err ? 'err' : ''}" data-s60-qamsg="1" role="status">${esc(st.msg || '')}</span>
     </form>`;
   }
@@ -658,7 +692,9 @@
     const fm = host.querySelector('[data-s60-qa]');
     if (!fm) return;
     const fld = (n) => fm.querySelector(`[name="${n}"]`); // never fm.name — that is the <form>'s own name attribute
-    fm.addEventListener('input', () => { S.qa60 = Object.assign(S.qa60 || {}, { name: fld('name').value, mobile: fld('mobile').value, where: fld('where').value, source: fld('source').value }); });
+    fm.addEventListener('input', () => { S.qa60 = Object.assign(S.qa60 || {}, { name: fld('name').value, mobile: fld('mobile').value, where: fld('where').value, source: fld('source').value, stage: fld('stage') ? fld('stage').value : '', owner: fld('owner') ? fld('owner').value : '' }); });
+    fm.addEventListener('change', () => fm.dispatchEvent(new Event('input')));
+    const qc = fm.querySelector('[data-s62-qaclose]'); if (qc) qc.addEventListener('click', () => { S.qaOpen62 = false; render(); });
     fm.addEventListener('submit', async (ev) => {
       ev.preventDefault();
       const name = fld('name').value.trim(); const mob = fld('mobile').value.replace(/\D/g, '').replace(/^91(?=\d{10}$)/, '');
@@ -669,10 +705,11 @@
       if (!/^[6-9]\d{9}$/.test(mob)) return fail('Enter a valid 10-digit Indian mobile.');
       S.qa60 = { name, mobile: mob, where: fld('where').value, source: fld('source').value, saving: true, msg: '' };
       const btn = fm.querySelector('.s60-qa-go'); btn.disabled = true; btn.textContent = '⏳ Saving…'; msg.textContent = ''; msg.classList.remove('err');
-      const r = await api('POST', '/api/v854/franchise-leads/create', { investorName: name, mobile: mob, city: city || '', state: state || '', source: fld('source').value });
-      if (!r.ok) { S.qa60.saving = false; btn.disabled = false; btn.textContent = '+ Add Franchise Lead'; return fail(r.error || `Could not add (HTTP ${r.httpStatus}).`); }
+      const ownerSel = fld('owner') ? fld('owner').value : '';
+      const r = await api('POST', '/api/v854/franchise-leads/create', Object.assign({ investorName: name, mobile: mob, city: city || '', state: state || '', source: fld('source').value, stage: fld('stage') ? fld('stage').value : 'Untouched' }, ownerSel ? { ownerName: ownerSel } : {}));
+      if (!r.ok) { S.qa60.saving = false; btn.disabled = false; btn.textContent = 'Save lead'; return fail(r.error || `Could not add (HTTP ${r.httpStatus}).`); }
       const id = (r.lead && r.lead.leadId) || '';
-      S.qa60 = { source: fld('source').value, msg: r.deduplicated ? `✓ Already in CRM — re-enquiry merged into ${id}` : `✓ Added ${id}`, err: false };
+      S.qa60 = { source: fld('source').value, stage: fld('stage') ? fld('stage').value : '', owner: ownerSel, msg: r.deduplicated ? `✓ Already in CRM — re-enquiry merged into ${id}` : `✓ Added ${id}`, err: false };
       S.q = ''; S.page = 1; S.stageFacets = null; load();
     });
   }
@@ -714,6 +751,100 @@
       if (!r.ok) { S.bulkErr = true; S.bulkMsg = r.error || `Bulk assign failed (HTTP ${r.httpStatus}).`; render(); return; }
       const dist = Object.entries(r.distribution || {}).map(([k, v]) => `${k.replace(/^JP\s*-\s*/i, '')} ${v}`).join(' · ');
       S.bulkErr = false; S.bulkMsg = `✓ Assigned ${r.updatedCount} lead${r.updatedCount === 1 ? '' : 's'} — ${dist}`; S.bulkSel = {}; S.stageFacets = null; load({ keepScroll: true });
+    }));
+  }
+
+  // ------------------------------------------------------------------------------------------------------
+  // v12.1.62 (Gate 181): Franchise Bulk Select & Reassign — Dev, Komal, Sub-Admins & CMD (server: 403 for everyone
+  // else). 36 px checkbox column + Select 25 / 50 / All matching filter; inline bar with two modes:
+  //   • Assign all selected to 1 owner (Dev / Komal / Karan / Gautam / Shilpa / Unassigned)
+  //   • Round-robin across 2–5 ticked BDMs.
+  // Apply updates PostgreSQL atomically, the rows change in place (zero row jump), selection clears.
+  // ------------------------------------------------------------------------------------------------------
+  const OWNERS62 = ['Dev', 'Komal', 'Karan', 'Gautam', 'Shilpa'];
+  function bulkBar62Html() {
+    if (!bulkOn62()) return '';
+    const ids = selIds62();
+    const total = S.data && S.data.ok ? Number(S.data.totalMatched || 0) : 0;
+    const helper = `<span class="s62-selhelp"><b>Select</b><button type="button" class="s62-chip" data-s62-pick="25">25</button><button type="button" class="s62-chip" data-s62-pick="50">50</button><button type="button" class="s62-chip" data-s62-pick="ALL" ${total ? '' : 'disabled'}>All matching filter (${Math.min(total, 1000).toLocaleString('en-IN')}${total > 1000 ? ' max' : ''})</button>${ids.length ? '<button type="button" class="s62-chip" data-s62-clear="1">✕ Clear</button>' : ''}</span>`;
+    const msg = `<span class="s62-bulk-msg ${S.bulkErr62 ? 'err' : ''}" role="status">${esc(S.bulkMsg62 || '')}</span>`;
+    if (!ids.length) return `<div class="s62-bulk s62-bulk--idle" data-s62-bulkbar="1">${helper}${msg}</div>`;
+    const mode = S.mode62 === 'RR' ? 'RR' : 'ONE';
+    const rr = S.rr62 || [];
+    const one = S.one62 || '';
+    const ready = mode === 'ONE' ? Boolean(one) : (rr.length >= 2 && rr.length <= 5);
+    const picker = mode === 'ONE'
+      ? `<select class="s60-sel s62-owner" data-s62-one="1" aria-label="New owner"><option value="">Choose owner…</option>${OWNERS62.concat(['Unassigned']).map((nm) => `<option value="${esc(nm)}" ${one === nm ? 'selected' : ''}>${esc(nm)}</option>`).join('')}</select>`
+      : OWNERS62.map((nm) => `<button type="button" class="s60-own s60-own--c${ownerToneV12160(nm)} s60-pick ${rr.includes(nm) ? 'on' : ''}" data-s62-rr="${esc(nm)}" aria-pressed="${rr.includes(nm) ? 'true' : 'false'}"><i>${esc(initialsV12160(nm))}</i>${esc(nm)}${rr.includes(nm) ? ' ✓' : ''}</button>`).join('');
+    return `<div class="s62-bulk" data-s62-bulkbar="1">
+      <b class="s62-bulk-n">${ids.length.toLocaleString('en-IN')} selected</b>
+      <span class="s62-seg" role="group" aria-label="Reassign mode"><button type="button" class="${mode === 'ONE' ? 'on' : ''}" data-s62-mode="ONE">Assign all to 1 owner</button><button type="button" class="${mode === 'RR' ? 'on' : ''}" data-s62-mode="RR">Round-robin across BDMs</button></span>
+      ${picker}
+      <button type="button" class="s60-qa-go" data-s62-apply="1" ${ready && !S.busy62 ? '' : 'disabled'}>${S.busy62 ? '⏳ Reassigning…' : (mode === 'ONE' ? `Apply to ${ids.length}` : `Deal ${ids.length} across ${rr.length || 0}`)}</button>
+      ${helper}${msg}
+    </div>`;
+  }
+  async function pickAllMatching62() {
+    const want = 1000; const per = 200; const got = [];
+    for (let page = 1; got.length < want && page <= Math.ceil(want / per); page++) {
+      const u = new URL(listUrl(), window.location.origin);
+      u.searchParams.set('page', String(page)); u.searchParams.set('pageSize', String(per));
+      const r = await api('GET', u.pathname + u.search);
+      if (!r.ok || !Array.isArray(r.items) || !r.items.length) break;
+      r.items.forEach((x) => { if (got.length < want) got.push(x.leadId); });
+      if (page >= Number(r.totalPages || 1)) break;
+    }
+    return got;
+  }
+  function bindBulk62(host) {
+    if (!bulkOn62()) return;
+    const repaint = () => { const y = window.scrollY; const l = host.querySelector('.s46-list'); const sx = l ? l.scrollLeft : 0; render(); window.scrollTo(0, y); const l2 = document.querySelector('#smyk12146Cockpit .s46-list'); if (l2) l2.scrollLeft = sx; };
+    host.querySelectorAll('[data-s62-sel]').forEach((c) => {
+      c.addEventListener('click', (ev) => ev.stopPropagation());
+      c.addEventListener('change', () => { sel62()[c.getAttribute('data-s62-sel')] = c.checked; S.bulkMsg62 = ''; repaint(); });
+    });
+    host.querySelectorAll('.s62-selc').forEach((c) => c.addEventListener('click', (ev) => ev.stopPropagation()));
+    host.querySelectorAll('[data-s62-selall]').forEach((c) => c.addEventListener('change', () => { ((S.data && S.data.items) || []).forEach((x) => { sel62()[x.leadId] = c.checked; }); repaint(); }));
+    host.querySelectorAll('[data-s62-pick]').forEach((b) => b.addEventListener('click', async () => {
+      const k = b.getAttribute('data-s62-pick');
+      S.sel62 = {}; S.bulkMsg62 = ''; S.bulkErr62 = false;
+      if (k === 'ALL') { b.disabled = true; b.textContent = '⏳ Selecting…'; (await pickAllMatching62()).forEach((id) => { S.sel62[id] = true; }); }
+      else ((S.data && S.data.items) || []).slice(0, Number(k)).forEach((x) => { S.sel62[x.leadId] = true; });
+      repaint();
+    }));
+    host.querySelectorAll('[data-s62-clear]').forEach((b) => b.addEventListener('click', () => { S.sel62 = {}; repaint(); }));
+    host.querySelectorAll('[data-s62-mode]').forEach((b) => b.addEventListener('click', () => { S.mode62 = b.getAttribute('data-s62-mode'); repaint(); }));
+    host.querySelectorAll('[data-s62-one]').forEach((x) => x.addEventListener('change', () => { S.one62 = x.value; repaint(); }));
+    host.querySelectorAll('[data-s62-rr]').forEach((b) => b.addEventListener('click', () => {
+      const nm = b.getAttribute('data-s62-rr'); const cur = S.rr62 || [];
+      S.rr62 = cur.includes(nm) ? cur.filter((z) => z !== nm) : (cur.length >= 5 ? cur : cur.concat([nm])); repaint();
+    }));
+    host.querySelectorAll('[data-s62-apply]').forEach((b) => b.addEventListener('click', async () => {
+      const ids = selIds62(); if (!ids.length || S.busy62) return;
+      const mode = S.mode62 === 'RR' ? 'ROUND_ROBIN' : 'ONE_OWNER';
+      S.busy62 = true; S.bulkMsg62 = ''; repaint();
+      const r = await api('POST', '/api/v12162/franchise/bulk-reassign', mode === 'ONE_OWNER' ? { mode, leadIds: ids, toOwner: S.one62 } : { mode, leadIds: ids, toOwners: S.rr62 });
+      S.busy62 = false;
+      if (!r.ok) { S.bulkErr62 = true; S.bulkMsg62 = r.error || `Reassign failed (HTTP ${r.httpStatus}) — nothing was changed.`; repaint(); return; }
+      // In place: same rows, same order, same page — only the owner cells change.
+      const byId = new Map((r.items || []).map((it) => [it.leadId, it.to]));
+      ((S.data && S.data.items) || []).forEach((x) => { if (byId.has(x.leadId)) { x.ownerName = byId.get(x.leadId); x.isMine = false; } });
+      const dist = Object.entries(r.distribution || {}).map(([k, v]) => `${k} ${v}`).join(' · ');
+      S.bulkErr62 = false; S.bulkMsg62 = `✓ Reassigned ${Number(r.updatedCount || 0).toLocaleString('en-IN')} lead${r.updatedCount === 1 ? '' : 's'} — ${dist}`;
+      S.sel62 = {}; S.stageFacets = null; repaint();
+      setTimeout(() => { if (/^✓/.test(S.bulkMsg62 || '')) { S.bulkMsg62 = ''; const bar = document.querySelector('#smyk12146Cockpit .s62-bulk-msg'); if (bar) bar.textContent = ''; } }, 9000);
+    }));
+  }
+  function bindRowExtras62(host) {
+    host.querySelectorAll('[data-s62-qaopen]').forEach((b) => b.addEventListener('click', () => { S.qaOpen62 = !S.qaOpen62; render(); if (S.qaOpen62) { const n = document.querySelector('#smyk12146Cockpit [data-s60-qa] [name="name"]'); if (n) n.focus(); } }));
+    host.querySelectorAll('[data-s62-ai]').forEach((b) => b.addEventListener('click', async (ev) => {
+      ev.stopPropagation();
+      if (b.disabled) return;
+      b.disabled = true; b.textContent = '⏳';
+      const r = await api('POST', '/api/v12138/bolna/call-lead', { leadId: b.getAttribute('data-s62-ai') });
+      if (r.ok) { b.textContent = '✓'; b.title = r.summary || 'AI call started'; toast('🤖 ' + (r.summary || 'AI call started — Priya is dialling'), 'success'); }
+      else { b.textContent = '✕'; b.title = r.error || `AI call blocked (HTTP ${r.httpStatus})`; toast(r.error || 'AI call blocked', 'error'); if (r.httpStatus === 403) S.aiOk62 = false; }
+      setTimeout(() => { b.textContent = '🤖'; b.disabled = S.aiOk62 === false; }, 4000);
     }));
   }
 
@@ -852,7 +983,7 @@
     const IE = window.SamyakInlineEditV12159;
     if (!IE || cell.querySelector('.smyk159-ie')) return;
     const k = cell.getAttribute('data-ie');
-    const stages = ((S.stageFacets && S.stageFacets.facets) || []).map((f) => f.stage).filter(Boolean);
+    const stages = Array.from(new Set(QA_STAGES_V12162.map(([v]) => v).concat(((S.stageFacets && S.stageFacets.facets) || []).map((f) => f.stage).filter(Boolean))));
     const spec = {
       name: { type: 'text', value: x.name, minLength: 2 },
       city: { type: 'text', value: x.city },
@@ -887,13 +1018,19 @@
     if (S.kind === 'franchise') return frHeaderHtml();
     return `<div class="s46-r s46-hdr"><span>Temp</span><span>Name</span><span class="s46-wide">${S.kind === 'franchise' ? 'City' : 'Branch'}</span><span class="s46-wide">Stage</span><span>${S.kind === 'franchise' ? 'Owner' : 'Counselor'}</span><span>Who talked last</span><span>Next follow-up</span><span style="text-align:right">Actions</span></div>`;
   }
+  // v12.1.62 (TKT-2026-1064): one admission-date format on every row ("2026-12-15" and "15-Dec-2026" were mixed).
+  const MON62 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  function admDate62(v) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v || ''));
+    return m && Number(m[2]) >= 1 && Number(m[2]) <= 12 ? `${m[3]}-${MON62[Number(m[2]) - 1]}-${m[1]}` : String(v || '');
+  }
   function rowHtml(x) {
     if (S.kind === 'students') {
       // v12.1.56 (Gate 175): basics + trailing Actions; row click grows THIS box with the inline Student 360°.
       const sOpen = S.expanded === x.enrolmentId;
       const R = window.SamyakRowsV12156;
       const acts = R ? R.actionsHtml('student', x.enrolmentId, { attr: 'data-sqa', chevAttr: 'data-qa-open', open: sOpen }) : '';
-      return `<div class="s46-r ${sOpen ? 'open' : ''}" data-stu="${esc(x.enrolmentId)}"><span><span class="s60-st s60-st--${stuToneV12160(x.status)}">${esc(x.status || '—')}</span></span><span><strong>${esc(x.studentName)}</strong> · ${esc(x.enrolmentId)}</span><span class="s46-wide">${esc(x.branch)}</span><span class="s46-wide">${esc(x.course)}</span><span>${paidBarV12160(x.paidFeeRs, x.totalFeeRs)}</span><span>${dueBadgeV12160(x.balanceDueRs, x.admissionDate)}</span><span>${esc(x.admissionDate)}</span><span class="s46-qa">${acts}</span></div>${sOpen ? `<div class="s46-x smyk156-x" data-sx="${esc(x.enrolmentId)}"></div>` : ''}`;
+      return `<div class="s46-r ${sOpen ? 'open' : ''}" data-stu="${esc(x.enrolmentId)}"><span><span class="s60-st s60-st--${stuToneV12160(x.status)}">${esc(x.status || '—')}</span></span><span><strong>${esc(x.studentName)}</strong> · ${esc(x.enrolmentId)}</span><span class="s46-wide">${esc(x.branch)}</span><span class="s46-wide">${esc(x.course)}</span><span>${paidBarV12160(x.paidFeeRs, x.totalFeeRs)}</span><span>${dueBadgeV12160(x.balanceDueRs, x.admissionDate)}</span><span>${esc(admDate62(x.admissionDate))}</span><span class="s46-qa">${acts}</span></div>${sOpen ? `<div class="s46-x smyk156-x" data-sx="${esc(x.enrolmentId)}"></div>` : ''}`;
     }
     const who = S.kind === 'franchise' ? (x.ownerName || 'Unassigned').replace(/^JP\s*-\s*/i, '') : (x.counselor || x.branch || '');
     const where = S.kind === 'franchise' ? [x.city, x.state].filter(Boolean).join(', ') : x.branch;
@@ -1015,8 +1152,11 @@
         <button type="button" class="s46-btn" data-page="${d.page - 1}" ${d.page <= 1 ? 'disabled' : ''}>← Prev</button>
         <span style="font-size:12px;font-weight:800;">Page ${d.page} / ${d.totalPages}</span>
         <button type="button" class="s46-btn" data-page="${d.page + 1}" ${d.page >= d.totalPages ? 'disabled' : ''}>Next →</button></div>` : '';
+    const ae = document.activeElement;
+    const qPos = ae && ae.matches && ae.matches('#smyk12146Cockpit [data-q]') ? (ae.selectionStart || String(ae.value || '').length) : null;
     host.innerHTML = `${S.focus ? '' : momentumHtml()}${barHtml()}${analyticsHtml()}<div class="s46-list">${list}</div>${pager}`;
     bind(host);
+    if (qPos != null) { const qi = host.querySelector('[data-q]'); if (qi) { qi.focus(); try { qi.setSelectionRange(qPos, qPos); } catch (_e) { /* type=search */ } } }
     if (S.expanded && S.kind === 'students') {
       const sx = host.querySelector('[data-sx]');
       const it = ((d && d.items) || []).find((i) => i.enrolmentId === S.expanded);
@@ -1182,7 +1322,14 @@
     el.querySelectorAll('[data-link-open]').forEach((b) => b.addEventListener('click', (ev) => { ev.stopPropagation(); panel(el, 'link'); }));
     if (R) R.bindLinkPanel(el, { description: `${S.kind === 'franchise' ? 'Franchise lead' : 'Student lead'} ${x.leadId} · ${x.name || ''} · ${x.branch || x.city || ''}`, branch: x.branch || '' });
     el.querySelectorAll('[data-ai12149]').forEach((b) => b.addEventListener('click', (ev) => { ev.stopPropagation(); if (window.SamyakBolnaDesksV12149) window.SamyakBolnaDesksV12149.callEntity('student_lead', { leadId: x.leadId }, b); else toast('AI calling is loading — try again in a moment'); }));
-    el.querySelectorAll('[data-bolna]').forEach((b) => b.addEventListener('click', (ev) => { ev.stopPropagation(); if (typeof window.smyk12138TriggerBolnaAiCall === 'function') window.smyk12138TriggerBolnaAiCall(x.leadId, b); else toast('Bolna AI is available inside the classic Franchise view'); }));
+    el.querySelectorAll('[data-bolna]').forEach((b) => b.addEventListener('click', async (ev) => {
+      ev.stopPropagation();
+      if (typeof window.smyk12138TriggerBolnaAiCall === 'function') { window.smyk12138TriggerBolnaAiCall(x.leadId, b); return; }
+      const t = b.textContent; b.disabled = true; b.textContent = '⏳ Calling…';
+      const r = await api('POST', '/api/v12138/bolna/call-lead', { leadId: x.leadId });
+      b.textContent = r.ok ? '✓ AI call started' : '✕ Blocked'; toast(r.ok ? '🤖 ' + (r.summary || 'AI call started') : (r.error || 'AI call blocked'), r.ok ? 'success' : 'error');
+      setTimeout(() => { b.disabled = false; b.textContent = t; }, 4000);
+    }));
     el.querySelectorAll('[data-call]').forEach((b) => b.addEventListener('click', async () => {
       const r = await touch(x, 'call');
       if (!r.ok) return toast(r.error || 'Call not allowed', 'error');
@@ -1270,7 +1417,7 @@
     li.appendChild(span);
     const draw = async () => {
       const r = await api('GET', '/api/v12146/enrichment/config');
-      if (!r.ok) { span.textContent = r.httpStatus === 503 ? ' (v12.1.46 migration pending)' : ''; return; }
+      if (!r.ok) { span.textContent = r.httpStatus === 503 ? ' (setup pending)' : ''; return; }
       const paused = r.config && r.config.paused;
       const q = r.queue || {};
       span.innerHTML = `<strong>${paused ? '⏸ PAUSED' : '▶ RUNNING'}</strong> · ${r.currentRatePerMin}/min · queue ${Number(q.QUEUED || 0)} · done ${Number(q.DONE || 0)} `
