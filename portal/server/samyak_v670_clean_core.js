@@ -44,6 +44,8 @@ const MIME_MAP = {
   '.wav': 'audio/wav'
 };
 
+// v12.1.54 (Gate 173): content-hashed first-load bundles built by scripts/build_boot_bundles_v12154.js.
+const V12154_BUNDLE_RE = /^\/portal-cdn\/v260\/samyak-(boot|core|hygiene)-v12154\.[0-9a-f]{10}\.(js|css)$/;
 const CRITICAL_BOOT_SCRIPTS_V670 = [
   '/portal-cdn/v260/samyak-v700-apple-os.js',
   '/portal-cdn/v260/samyak-v854-franchise-meritto-b2b.js',
@@ -117,7 +119,7 @@ function indexPublicAssetsV670(publicDir) {
         if (fs.existsSync(brPath) && fs.statSync(brPath).mtimeMs + 1000 >= rawMtime) {
           brBuf = fs.readFileSync(brPath);
         } else if (rawBuf.length <= 3000000) {
-          const isCritBoot = CRITICAL_BOOT_SCRIPTS_V670.includes(relUrl) || ext === '.css';
+          const isCritBoot = CRITICAL_BOOT_SCRIPTS_V670.includes(relUrl) || ext === '.css' || V12154_BUNDLE_RE.test(relUrl);
           brBuf = zlib.brotliCompressSync(rawBuf, {
             params: { [zlib.constants.BROTLI_PARAM_QUALITY]: isCritBoot ? 9 : 5 }
           });
@@ -129,14 +131,22 @@ function indexPublicAssetsV670(publicDir) {
         }
       }
 
-      assetRamIndexV670.set(relUrl, {
+      const entryV670 = {
         relUrl,
         ctype: MIME_MAP[ext],
         etag,
         rawBuf,
         brBuf,
         gzBuf
-      });
+      };
+      assetRamIndexV670.set(relUrl, entryV670);
+      // v12.1.54: the first-load bundles get Brotli q11 (≈8% smaller than q9) — compressed off the startup path;
+      // q9 is served until the q11 buffer is ready.
+      if (brBuf && V12154_BUNDLE_RE.test(relUrl)) {
+        zlib.brotliCompress(rawBuf, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 11, [zlib.constants.BROTLI_PARAM_SIZE_HINT]: rawBuf.length } }, (errBr, q11) => {
+          if (!errBr && q11 && q11.length < entryV670.brBuf.length) entryV670.brBuf = q11;
+        });
+      }
     }
   }
 

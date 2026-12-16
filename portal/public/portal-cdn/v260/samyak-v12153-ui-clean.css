@@ -216,3 +216,35 @@ html[data-theme="dark"] .smyk12153-quick-pill { background: transparent; color: 
 .smyk12153-live-card:hover { border-color: #CBD5E1; background: #F8FAFC; }
 .smyk12153-live-count { font-size: 17px; font-weight: 800; color: #0F172A; font-variant-numeric: tabular-nums; }
 .smyk12153-live-label { font-size: 11.5px; color: #475569; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+
+/* ---------- v12.1.54 (Gate 173): Pro Sidebar ↔ Classic Top-Bar ---------- */
+/* <html data-smyk-layout="pro|classic"> is set pre-paint (inline #smykLayoutBootV12154). Classic = the shell is off:
+ * no sidebar, the horizontal top-pill bar is the navigation. */
+html[data-smyk-layout="classic"] #smyk12153Sidebar { display: none !important; }
+/* Zero boot-layout flash in Pro: until the shell script settles the layout, reserve the sidebar column (same width,
+ * same navy) and keep the top pills from painting, so the sidebar replaces the placeholder in place. */
+@media (min-width: 1024px) {
+  html[data-smyk-layout="pro"]:not([data-smyk-shell-ready]) body[data-smyk-auth-state="authenticated"]:not(.smyk12153-shell) { padding-left: var(--smyk12153-sb-w) !important; }
+  html[data-smyk-layout="pro"][data-smyk-sb="collapsed"]:not([data-smyk-shell-ready]) body[data-smyk-auth-state="authenticated"]:not(.smyk12153-shell) { padding-left: var(--smyk12153-sb-w-collapsed) !important; }
+  html[data-smyk-layout="pro"]:not([data-smyk-shell-ready]) body[data-smyk-auth-state="authenticated"]:not(.smyk12153-shell)::before {
+    content: ""; position: fixed; top: 0; left: 0; bottom: 0; z-index: 9519; pointer-events: none;
+    width: var(--smyk12153-sb-w); background: var(--smyk12153-navy);
+  }
+  html[data-smyk-layout="pro"][data-smyk-sb="collapsed"]:not([data-smyk-shell-ready]) body[data-smyk-auth-state="authenticated"]:not(.smyk12153-shell)::before { width: var(--smyk12153-sb-w-collapsed); }
+  html[data-smyk-layout="pro"]:not([data-smyk-shell-ready]) body[data-smyk-auth-state="authenticated"]:not(.smyk12153-shell) #smyk700TopNavBar,
+  html[data-smyk-layout="pro"]:not([data-smyk-shell-ready]) body[data-smyk-auth-state="authenticated"]:not(.smyk12153-shell) #smyk700AppleHeader .smyk700-brand-btn { visibility: hidden !important; }
+}
+/* The 1-click toggle: a quiet 34px icon button at the start of the header's right cluster (desktop only). */
+#smyk12154LayoutToggle { display: none; }
+@media (min-width: 1024px) {
+  html body #smyk700AppleHeader #smyk12154LayoutToggle {
+    display: inline-flex; align-items: center; justify-content: center; flex: 0 0 34px;
+    width: 34px; height: 34px; min-width: 34px; padding: 0; margin: 0; box-sizing: border-box;
+    border: 1px solid var(--smyk12153-line); border-radius: 8px; background: #FFFFFF; color: #334155;
+    box-shadow: none; cursor: pointer; transition: background-color 120ms ease, border-color 120ms ease;
+  }
+  html body #smyk700AppleHeader #smyk12154LayoutToggle:hover { background: #F8FAFC; border-color: #CBD5E1; color: var(--smyk12153-ink); }
+  html body #smyk700AppleHeader #smyk12154LayoutToggle:focus-visible { outline: 2px solid #60A5FA; outline-offset: 1px; }
+  html body #smyk700AppleHeader #smyk12154LayoutToggle svg { width: 18px; height: 18px; pointer-events: none; }
+  html[data-theme="dark"] body #smyk700AppleHeader #smyk12154LayoutToggle { background: transparent; color: #E2E8F0; border-color: #334155; }
+}

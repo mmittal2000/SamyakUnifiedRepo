@@ -8,13 +8,20 @@
  *   - exactly ONE active sidebar item on every route (derived from STATE.activeTab, never two);
  *   - zero flicker: no timers, no polling, no re-render loops — the sidebar re-renders only when the role-scoped
  *     item list itself changes; active state is a class toggle;
- *   - Kanha retracts whenever a modal / backdrop / drawer is open. */
+ *   - Kanha retracts whenever a modal / backdrop / drawer is open.
+ * v12.1.54 (Gate 173): 1-click layout toggle — "pro" (this sidebar, default) or "classic" (the horizontal top-pill
+ * bar, i.e. the shell switched off). The mode lives on <html data-smyk-layout>, set pre-paint by the inline
+ * #smykLayoutBootV12154 script from localStorage, so a reload never flashes the other layout; it is also saved per
+ * user (PUT /api/v12154/ui-layout) and adopted on a device that has no local choice yet. Toggle: header button
+ * #smyk12154LayoutToggle + an item in the account menu (#smyk1131ProfileDropdown). */
 (function () {
   'use strict';
   if (window.SamyakShellV12153) return;
 
   const MIN_DESKTOP_W = 1024;
   const LS_COLLAPSED = 'smyk_sidebar_collapsed_v12153';
+  const LS_LAYOUT = 'smyk_layout_mode_v12154';
+  const LAYOUT_API = '/api/v12154/ui-layout';
 
   // Lucide icons (ISC licence), inlined: 24×24, stroke = currentColor.
   const P = {
@@ -42,6 +49,7 @@
     help: '<circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>',
     mic: '<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/>',
     trending: '<polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/>',
+    rows: '<rect width="18" height="7" x="3" y="3" rx="1"/><rect width="18" height="11" x="3" y="10" rx="1"/>',
     crown: '<path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z"/><path d="M5 21h14"/>',
     panel: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/>',
     dot: '<circle cx="12" cy="12" r="3"/>'
@@ -68,7 +76,7 @@
   let model = null;          // { sig, items: [{id,label,icon,kind,action}] }
   let pin = null;            // { id, tab, sub, overlay }
   let lastActive = 'HOME';
-  let applied = { active: '', title: '', modal: null, shell: null };
+  let applied = { active: '', title: '', modal: null, shell: null, toggle: '' };
 
   const S = () => window.STATE || {};
   const viewer = () => { const st = S(); return (st.bootstrap && st.bootstrap.viewer) || st.viewer || null; };
@@ -136,6 +144,7 @@
   function setCollapsed(on) {
     try { localStorage.setItem(LS_COLLAPSED, on ? '1' : '0'); } catch (_e) { /* private mode */ }
     document.body.classList.toggle('smyk12153-sb-collapsed', on);
+    if (on) document.documentElement.setAttribute('data-smyk-sb', 'collapsed'); else document.documentElement.removeAttribute('data-smyk-sb');
     const t = document.querySelector('#smyk12153Sidebar [data-sb-toggle]');
     if (t) { t.title = on ? 'Expand sidebar' : 'Collapse sidebar'; t.setAttribute('aria-label', t.title); }
   }
@@ -223,11 +232,99 @@
   // ---------- shell on/off ----------
   function wantShell() {
     const v = viewer();
-    return Boolean(v && v.email && S().authenticated !== false && window.innerWidth >= MIN_DESKTOP_W && document.getElementById('smyk700AppleHeader'));
+    return Boolean(layoutMode() === 'pro' && v && v.email && S().authenticated !== false && window.innerWidth >= MIN_DESKTOP_W && document.getElementById('smyk700AppleHeader'));
+  }
+
+  // ---------- v12.1.54 layout mode: pro (sidebar) | classic (top bar) ----------
+  function layoutMode() {
+    const a = document.documentElement.getAttribute('data-smyk-layout');
+    if (a === 'pro' || a === 'classic') return a;
+    try { return localStorage.getItem(LS_LAYOUT) === 'classic' ? 'classic' : 'pro'; } catch (_e) { return 'pro'; }
+  }
+  const signedIn = () => { const v = viewer(); return Boolean(v && v.email && S().authenticated !== false); };
+
+  function setLayout(mode, opts) {
+    const next = mode === 'classic' ? 'classic' : 'pro';
+    const o = opts || {};
+    document.documentElement.setAttribute('data-smyk-layout', next);
+    if (o.local !== false) { try { localStorage.setItem(LS_LAYOUT, next); } catch (_e) { /* private mode */ } }
+    sync();
+    paintToggle();
+    if (o.save !== false && signedIn() && typeof fetch === 'function') {
+      fetch(LAYOUT_API, { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: next }) }).catch(() => {});
+    }
+    try { window.dispatchEvent(new CustomEvent('samyak:layout-changed', { detail: { mode: next } })); } catch (_eEv) { /* old browsers */ }
+    return next;
+  }
+  const toggleLayout = () => setLayout(layoutMode() === 'pro' ? 'classic' : 'pro');
+
+  // A device with no local choice yet adopts the user's saved layout (once per page load, after sign-in).
+  let remoteChecked = false;
+  function adoptSavedLayout() {
+    if (remoteChecked || !signedIn() || typeof fetch !== 'function') return;
+    remoteChecked = true;
+    let local = null;
+    try { local = localStorage.getItem(LS_LAYOUT); } catch (_e) { local = 'pro'; }
+    if (local === 'pro' || local === 'classic') return;
+    fetch(LAYOUT_API, { credentials: 'same-origin', cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => { if (j && j.ok && j.saved && (j.mode === 'pro' || j.mode === 'classic')) setLayout(j.mode, { save: false }); })
+      .catch(() => {});
+  }
+
+  const TOGGLE_LABEL = { pro: 'Switch to Classic Top-Bar layout', classic: 'Switch to Pro Sidebar layout' };
+  function ensureToggle() {
+    const right = document.querySelector('#smyk700AppleHeader .smyk700-hdr-right');
+    if (!right || !signedIn()) return;
+    let b = document.getElementById('smyk12154LayoutToggle');
+    if (b && b.parentElement === right) return;
+    if (!b) {
+      b = document.createElement('button');
+      b.type = 'button';
+      b.id = 'smyk12154LayoutToggle';
+      b.className = 'smyk12154-layout-toggle';
+      b.addEventListener('click', (ev) => { ev.preventDefault(); ev.stopPropagation(); toggleLayout(); });
+    }
+    right.insertBefore(b, right.firstChild);
+    applied.toggle = '';
+    paintToggle();
+  }
+  function paintToggle() {
+    const b = document.getElementById('smyk12154LayoutToggle');
+    const m = layoutMode();
+    if (!b || applied.toggle === m) return;
+    applied.toggle = m;
+    b.setAttribute('data-mode', m);
+    b.setAttribute('aria-pressed', m === 'classic' ? 'true' : 'false');
+    b.title = TOGGLE_LABEL[m];
+    b.setAttribute('aria-label', TOGGLE_LABEL[m]);
+    b.innerHTML = svg(m === 'pro' ? 'rows' : 'panel');
+  }
+  // Account menu item (the dropdown is rebuilt on every open, so it is decorated each time it appears).
+  function decorateProfileMenu(dd) {
+    if (!dd || dd.querySelector('[data-smyk12154-layout]')) return;
+    const anchor = dd.querySelector('.smyk1131-pd-btn');
+    if (!anchor || !anchor.parentElement) return;
+    const m = layoutMode();
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'smyk1131-pd-btn smyk12154-pd-layout';
+    btn.setAttribute('data-smyk12154-layout', m);
+    btn.textContent = m === 'pro' ? 'Layout: Pro Sidebar · switch to Classic Top-Bar' : 'Layout: Classic Top-Bar · switch to Pro Sidebar';
+    btn.addEventListener('click', (ev) => { ev.preventDefault(); ev.stopPropagation(); dd.remove(); toggleLayout(); });
+    anchor.parentElement.insertBefore(btn, anchor);
   }
 
   function sync() {
     if (!document.body) return;
+    if (signedIn()) {
+      ensureToggle();
+      adoptSavedLayout();
+      // The layout decision is final from here on: drop the pre-paint sidebar placeholder.
+      if (!document.documentElement.hasAttribute('data-smyk-shell-ready')) document.documentElement.setAttribute('data-smyk-shell-ready', '1');
+    } else if (document.body.getAttribute('data-smyk-auth-state') === 'unauthenticated') {
+      document.documentElement.setAttribute('data-smyk-shell-ready', '1');
+    }
     const on = wantShell();
     if (on) {
       const m = buildModel();
@@ -304,7 +401,12 @@
       }
     };
     watchKids();
-    new MutationObserver(() => { observeHeader(); watchKids(); syncModal(); }).observe(document.body, { childList: true });
+    new MutationObserver(() => {
+      observeHeader(); watchKids(); syncModal();
+      decorateProfileMenu(document.getElementById('smyk1131ProfileDropdown'));
+    }).observe(document.body, { childList: true });
+    // Sign-in flips this attribute without re-rendering the header: settle the layout on that frame.
+    new MutationObserver(queueSync).observe(document.body, { attributes: true, attributeFilter: ['data-smyk-auth-state'] });
     document.addEventListener('click', () => { wrapNav(); requestAnimationFrame(() => { syncModal(); queueSync(); }); }, true);
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') requestAnimationFrame(() => { syncModal(); queueSync(); }); }, true);
     let rz = 0;
@@ -312,7 +414,7 @@
     window.addEventListener('popstate', queueSync);
   }
 
-  window.SamyakShellV12153 = { sync, modalOpen, resolveActive: () => resolveActive(), model: () => model };
+  window.SamyakShellV12153 = { sync, modalOpen, resolveActive: () => resolveActive(), model: () => model, layout: layoutMode, setLayout, toggleLayout };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot, { once: true });
   else boot();
 })();

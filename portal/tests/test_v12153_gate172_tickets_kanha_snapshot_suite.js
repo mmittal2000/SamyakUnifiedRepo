@@ -96,7 +96,7 @@ function staticChecks() {
   check('172.9c Bible and Registry document Gate 172', /Gate 172/.test(bible) && /Gate 172/.test(registry));
 
   const hybrid = read(path.join(SERVER, 'mumbai_v34_hybrid_engine.js'));
-  check('172.9d Changed client files are cache-busted', ['samyak-shell-v2.js', 'samyak-v12137-platform.js', 'samyak-v12144b-tasks-hub.js', 'samyak-v12153-ui-clean.css', 'samyak-v12153-ui-clean.js', 'samyak-v12121-kanha-3d-live.js'].every((f) => new RegExp(f.replace(/\./g, '\\.') + '\\?[^"]*k=172').test(hybrid)));
+  check('172.9d Changed client files are cache-busted', ['samyak-shell-v2.js', 'samyak-v12137-platform.js', 'samyak-v12144b-tasks-hub.js', 'samyak-v12153-ui-clean.css', 'samyak-v12153-ui-clean.js', 'samyak-v12121-kanha-3d-live.js'].every((f) => new RegExp(f.replace(/\./g, '\\.') + '\\?[^"]*k=17[2-9]').test(hybrid))); // v12.1.54: files changed again carry k=173+
 }
 
 const IDENTITIES = {

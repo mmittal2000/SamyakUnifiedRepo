@@ -606,3 +606,22 @@
 | **Eager boot script budget** | Gate 138c `EAGER_BUDGET_V12153` | Hybrid SSR | ≤ 27 eager `<script defer>`; new modules must be lazy | CMD |
 | **Gate 171** | `portal/tests/test_v12153_gate171_pro_saas_shell_and_ui_audit.js` | Shell + 4 rules (headless CMD / Counselor / Franchise) | Build fails on regression | None |
 | **Gate 172** | `portal/tests/test_v12153_gate172_tickets_kanha_snapshot_suite.js` | All rows above (static + headless CMD / Counselor) | Build fails on regression | None |
+
+## 31. v12.1.54 1-Click Pro Sidebar ↔ Classic Top-Bar Toggle + First-Load Speed Overhaul (Gate 173) — live on `00717-ney` since 16-Dec-2026 ~08:38 IST (tag `v12154`; `00715-yah` = v12.1.53 tag `v12153` at 0% for instant rollback); commit `7b634ce`; table `samyak_v12154_user_layout_pref` created on first save
+
+| Rule / Lock | Exact Source (`file`, symbol) | Trigger Condition | HTTP / UI Code | Bypass / Override Policy |
+|---|---|---|---|---|
+| **Layout mode set before first paint** | SSR inline `#smykLayoutBootV12154` (`mumbai_v34_hybrid_engine.js`) | Every portal page load | `<html data-smyk-layout="pro|classic">` from `localStorage.smyk_layout_mode_v12154` (default `pro`); `data-smyk-sb="collapsed"` | None |
+| **Classic = shell off** | `samyak-v12153-ui-clean.js` `wantShell()` / `layoutMode()`; CSS `html[data-smyk-layout="classic"] #smyk12153Sidebar` | Mode `classic` | No sidebar; top pills are the navigation | User toggle |
+| **Zero boot-layout flash** | `samyak-v12153-ui-clean.css` placeholder (`html[data-smyk-layout="pro"]:not([data-smyk-shell-ready])`) | Pro, signed in, before the shell settles | Sidebar column reserved; top pills not painted | None |
+| **1-click toggle** | `#smyk12154LayoutToggle` (header) + `[data-smyk12154-layout]` item in `#smyk1131ProfileDropdown`; `SamyakShellV12153.toggleLayout` | Click (desktop ≥ 1024 px) | Applied in the same task; `samyak:layout-changed` | None |
+| **Layout preference API** | `samyak_v12154_layout_pref_engine.js` `GET` / `PUT /api/v12154/ui-layout` | Any signed-in role, own row only | `401` no verified session · `400` mode not `pro`/`classic` · `503` no DB · `200 { ok, mode, saved }` | Never keyed on View-As headers |
+| **Reads never DDL** | same, `GET` handler | Table not yet created | `42P01` → `{ mode: 'pro', saved: false }`; table created only by the first `PUT` | None |
+| **Bundles replace classic tags only when every tag matches** | `samyak_v12154_boot_assets.js` `renderAssetsV12154` | SSR `/` | `X-Samyak-Assets: bundle-v12154`; any tag missing / duplicated → `classic-drift` (classic HTML untouched); manifest missing → `classic-missing` | `?assets=classic` / `?nobundle=1`; env `SAMYAK_V12154_BUNDLES=0` (CMD) |
+| **Bundles are fresh** | `portal/scripts/build_boot_bundles_v12154.js --check` (Gate 173) | Any source file in the manifest changes | Gate fails until rebuilt | None |
+| **Immutable + Brotli bundles** | `samyak_v670_clean_core.js` (`V12154_BUNDLE_RE`, async q11) | `GET /portal-cdn/v260/samyak-{boot,core}-v12154.<hash>.{js,css}?v=<hash>` | `Cache-Control: public, max-age=31536000, immutable`; `Content-Encoding: br` (q11; q9 until ready) / gzip | None |
+| **Core bundle loads once** | `samyak-v860-accounting-nav-emi.js` `loadSingleMetaOrUrlV1064` (`'@' + src`) | 7 core metas share one URL | 1 request | None |
+| **Lazy on first use** | `samyak-v12154-lazy-boot.js` (`__SMYK_LAZY_BOOT_V12154__`) | First call of `openSamyakPulseAttendanceV1048` / `openSamyakPulseCockpitV12145` / `mountSamyakPulseCockpitV12145` / `openHelpdeskTicketsDrawerV1219`; idle warm-up ≥ 4 s after first render | Module loaded once, real function called with the same arguments | Bundle off ⇒ eager as before |
+| **Boot-duty modules stay eager** | Gate 173 static check | Partner 360° fee guard, MM DOM lock, Bolna, v700, shell-v2 / Kanha | Must stay in the boot bundle | CMD |
+| **Gate 171 "no fetch" rule** | `test_v12153_gate171_*` | ui-clean source | Only `fetch(LAYOUT_API` allowed | None |
+| **Gate 173** | `portal/tests/test_v12154_gate173_layout_toggle_and_boot_bundles.js` | All rows above (static, unit, HTTP, headless CMD / Counselor / Franchise at 1440×900 + 1280×720) | Build fails on regression | None |

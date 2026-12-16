@@ -884,7 +884,12 @@
     if (document.querySelector('script[data-stage2-meta="' + nameOrUrl + '"]')) {
       return Promise.resolve();
     }
-    __smykLazyPromisesV1064[nameOrUrl] = new Promise(function (resolve) {
+    // v12.1.54: in bundle mode the 7 core metas share ONE core-bundle URL — load each distinct URL once.
+    if (__smykLazyPromisesV1064['@' + src]) {
+      __smykLazyPromisesV1064[nameOrUrl] = __smykLazyPromisesV1064['@' + src];
+      return __smykLazyPromisesV1064[nameOrUrl];
+    }
+    __smykLazyPromisesV1064['@' + src] = __smykLazyPromisesV1064[nameOrUrl] = new Promise(function (resolve) {
       var sc = document.createElement('script');
       sc.src = src;
       sc.async = false;

@@ -1,6 +1,6 @@
 'use strict';
 /* Minimal Chrome DevTools Protocol driver for headless UI gates (no npm dependency; Node >= 22 global WebSocket).
- * openPage({ width, height }) → { ev(expr), errors[], navigate(url), close() } */
+ * openPage({ width, height }) → { ev(expr), send(method, params), on(method, fn), errors[], navigate(url), close() } */
 const { spawn } = require('child_process');
 const fs = require('fs');
 const os = require('os');
@@ -32,9 +32,11 @@ async function openPage({ width = 1440, height = 900 } = {}) {
   let id = 0;
   const pending = new Map();
   const errors = [];
+  const listeners = new Map();
   ws.addEventListener('message', (e) => {
     const m = JSON.parse(e.data);
     if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); }
+    if (m.method && listeners.has(m.method)) for (const fn of listeners.get(m.method)) { try { fn(m.params || {}); } catch (_eL) { /* listener error */ } }
     if (m.method === 'Runtime.exceptionThrown') {
       const d = m.params.exceptionDetails || {};
       errors.push(String((d.exception || {}).description || d.text || 'exception').replace(/https?:\/\/[^ )]*portal-cdn\/v260\//g, '').replace(/\?[^:)]*:/g, ':').split('\n').slice(0, 3).join(' | ').slice(0, 300));
@@ -51,6 +53,7 @@ async function openPage({ width = 1440, height = 900 } = {}) {
   await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
   return {
     ev, send, errors,
+    on(method, fn) { if (!listeners.has(method)) listeners.set(method, []); listeners.get(method).push(fn); },
     navigate: (url) => send('Page.navigate', { url }),
     async close() {
       try { ws.close(); } catch (_e) { /* closed */ }
