@@ -455,7 +455,9 @@ function wrap(fn) {
     if (!isEnabled()) return res.status(503).json({ ok: false, code: 'SALES_COCKPIT_DISABLED_V12146', error: 'Sales Cockpit is switched off.' });
     try { return await fn(req, res); } catch (e) {
       if (notProvisioned(e)) return res.status(503).json({ ok: false, code: 'SALES_COCKPIT_NOT_PROVISIONED', error: 'v12.1.46 migration not applied yet — classic view stays active.' });
-      console.error('[v12146] route error code:', (e && e.code) || 'n/a', req.method, req.route && req.route.path); // SQLSTATE only — never values
+      // v12.1.68: pool timeouts carry no SQLSTATE — name the kind (never values) so a busy pool shows in the logs.
+      const kindV12168 = (e && e.code) || (/timeout exceeded when trying to connect/i.test(String(e && e.message)) ? 'POOL_CONNECT_TIMEOUT' : (/Query read timeout|statement timeout/i.test(String(e && e.message)) ? 'QUERY_TIMEOUT' : 'n/a'));
+      console.error('[v12146] route error code:', kindV12168, req.method, req.route && req.route.path); // SQLSTATE / kind only — never values
       return res.status(500).json({ ok: false, error: 'Sales Cockpit error.' });
     }
   };

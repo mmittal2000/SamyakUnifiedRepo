@@ -1739,7 +1739,10 @@ function registerSamyakV890Routes(app, deps = {}) {
     }
     const realEm = cleanLow(viewer.realEmail || viewer.email);
     const isGodownMaster = Boolean(viewer.isCmd || viewer.isSubAdmin || GODOWN_VERIFIER_EMAILS_V890.has(realEm));
-    const visibleItems = isGodownMaster || viewer.canViewAllBranches
+    // v12.1.68: Company Stock / Assets — Monika, Meghna, Rakesh and Mahip see every branch + the HO godown (read only; godown moves stay with Ankit / Zahid / Admins).
+    let companyStockViewer = false;
+    try { companyStockViewer = require('./samyak_v12168_release_engine').companyStockViewerEmailsV12168().has(realEm); } catch (_eCs) { companyStockViewer = false; }
+    const visibleItems = isGodownMaster || viewer.canViewAllBranches || companyStockViewer
       ? STATE_V890.inventoryItems
       : STATE_V890.inventoryItems.filter(it =>
           it.locationType === 'HO_GODOWN' || (viewer.allowedBranches || []).some(ab => cleanLow(ab) === cleanLow(it.branch))
@@ -1750,6 +1753,7 @@ function registerSamyakV890Routes(app, deps = {}) {
       pipelineRule: 'Mandatory Physical Flow: 1. Vendor -> HO Godown (Ankit/Zahid Inward) -> 2. Godown -> Brand-Owned Branch -> 3. Branch -> Student / Staff',
       permissions: {
         isGodownVerifier: isGodownMaster,
+        companyStockViewer: companyStockViewer || isGodownMaster,
         canCreateBranchInventoryList: true,
         canVerifyCondition: isGodownMaster,
         canInwardToGodown: isGodownMaster,

@@ -133,13 +133,15 @@ const FIVE = ['IDFC FIRST Bank', 'ICICI Bank', 'Axis Bank', 'HDFC Bank', 'Razorp
   const isBo = (s) => /jaipur c scheme|^rj_jaipur_c_scheme$/i.test(String(s));
   const tw = RE.twoWorldFilterV12166({ ok: true, partners: [{ branch: 'Jaipur C Scheme' }, { branch: 'Bikaner', center_class: 'FRANCHISE' }, { branch: 'X', center_type: 'Self-Own' }, { branch: 'Y', center_class: 'FOCO' }, { branch: 'Z', center_class: 'HO' }] }, isBo);
   check('B13 two worlds: Brand-Owned / FOCO / HO / Self-Own rows never reach a Partner list', tw.removed === 4 && tw.payload.partners.length === 1 && tw.payload.partners[0].branch === 'Bikaner');
+  // v12.1.68 (CMD): enforcement starts with the 2026-12 bill — earlier months never flag or hold (Gate 187 B7 / B8).
   check('B14 royalty: reminder from the 10th, hold from the 15th of the next month; paid or ₹0 never held',
-    RE.royaltyGovernanceStepV12166('2026-12-09', { billingYm: '2026-11', payableRs: 5000 }) === 'NONE' &&
-    RE.royaltyGovernanceStepV12166('2026-12-10', { billingYm: '2026-11', payableRs: 5000 }) === 'FLAG' &&
-    RE.royaltyGovernanceStepV12166('2026-12-15', { billingYm: '2026-11', payableRs: 5000 }) === 'HOLD' &&
-    RE.royaltyGovernanceStepV12166('2027-01-20', { billingYm: '2026-12', payableRs: 5000 }) === 'HOLD' &&
-    RE.royaltyGovernanceStepV12166('2026-12-20', { billingYm: '2026-11', payableRs: 5000, paymentStatus: 'Paid' }) === 'NONE' &&
-    RE.royaltyGovernanceStepV12166('2026-12-20', { billingYm: '2026-11', payableRs: 0 }) === 'NONE');
+    RE.royaltyGovernanceStepV12166('2027-01-09', { billingYm: '2026-12', payableRs: 5000 }) === 'NONE' &&
+    RE.royaltyGovernanceStepV12166('2027-01-10', { billingYm: '2026-12', payableRs: 5000 }) === 'FLAG' &&
+    RE.royaltyGovernanceStepV12166('2027-01-15', { billingYm: '2026-12', payableRs: 5000 }) === 'HOLD' &&
+    RE.royaltyGovernanceStepV12166('2027-02-20', { billingYm: '2027-01', payableRs: 5000 }) === 'HOLD' &&
+    RE.royaltyGovernanceStepV12166('2026-12-15', { billingYm: '2026-11', payableRs: 5000 }) === 'NONE' &&
+    RE.royaltyGovernanceStepV12166('2027-01-20', { billingYm: '2026-12', payableRs: 5000, paymentStatus: 'Paid' }) === 'NONE' &&
+    RE.royaltyGovernanceStepV12166('2027-01-20', { billingYm: '2026-12', payableRs: 0 }) === 'NONE');
   const r1 = RE.partnerTicketRouteV12166({ category: 'Royalty', subject: 'Please waive the royalty for November' });
   const r2 = RE.partnerTicketRouteV12166({ category: 'Certificates', subject: 'When will certificates for batch 4 come?' });
   const r3 = RE.partnerTicketRouteV12166({ category: 'General', subject: 'Staff logins for new trainer' });

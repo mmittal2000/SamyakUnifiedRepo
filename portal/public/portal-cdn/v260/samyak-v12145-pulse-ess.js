@@ -15,7 +15,7 @@
   const root = () => document.getElementById('pulseEssRoot');
   const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const inr = (n) => '₹' + Number(n || 0).toLocaleString('en-IN');
-  const BADGE = { P: ['#16a34a', 'Present'], A: ['#dc2626', 'Absent'], WO: ['#64748b', 'Weekly off'], H: ['#7c3aed', 'Holiday'], L: ['#2563eb', 'Leave'], HD: ['#d97706', 'Half day'], PND: ['#ea580c', 'Pending'] };
+  const BADGE = { P: ['#16a34a', 'Present'], A: ['#dc2626', 'Absent'], WO: ['#64748b', 'Weekly off'], H: ['#7c3aed', 'Holiday'], L: ['#2563eb', 'Leave'], HD: ['#d97706', 'Half day'], WFH: ['#0891b2', 'Work from home'], PND: ['#ea580c', 'Pending'] };
 
   async function api(method, path, body) {
     try {
@@ -245,7 +245,7 @@
     frame(`<div class="pe-card"><div class="pe-h">Leave balance ${esc(r.year)}</div><div class="pe-grid2">
       ${r.balances.map((b) => `<div class="pe-sub" style="background:#f8fafc;border-radius:10px;padding:8px"><b>${esc(b.type)}</b><br>${b.available == null ? esc(b.note) : `${b.available} available<br><small>${b.used} used · ${b.pending} pending of ${b.entitled}</small>`}</div>`).join('')}</div></div>
       <div class="pe-card"><div class="pe-h">Apply for leave</div>
-        <label>Type</label><select class="pe-in" id="plType"><option value="CL">Casual (CL)</option><option value="SL">Sick (SL)</option><option value="EL">Earned (EL)</option><option value="CO">Comp-off (CO)</option><option value="LWP">Leave without pay (LWP)</option></select>
+        <label>Type</label><select class="pe-in" id="plType"><option value="CL">Casual (CL)</option><option value="SL">Sick (SL)</option><option value="EL">Earned (EL)</option><option value="CO">Comp-off (CO)</option><option value="LWP">Leave without pay (LWP)</option><option value="WFH">Work from home (half pay, Rakesh / CMD approve)</option></select>
         <div class="pe-grid2"><div><label>From</label><input class="pe-in" id="plFrom" type="date"></div><div><label>To</label><input class="pe-in" id="plTo" type="date"></div></div>
         <label><input type="checkbox" id="plHalf"> Half day (single date)</label>
         <label style="display:block;margin-top:8px">Reason</label><textarea class="pe-in" id="plReason" rows="2"></textarea>

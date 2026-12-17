@@ -8,3 +8,6 @@ node_modules/
 *.log
 portal/public/assets/kanha/Gemini_Generated_*
 portal/public/assets/kanha/gemini_generated_video_*
+
+# v12.1.68 UX Robot screenshots / scorecards (local only)
+portal/tests/ux-robot-out/

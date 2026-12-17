@@ -34,7 +34,8 @@ const MAX_UPLOAD_BYTES = 3 * 1024 * 1024;
 const MAX_GPS_ACCURACY_M = 150;
 const DOUBLE_TAP_MS = 2 * 60 * 1000;
 const MAX_TRAVEL_KMPH = 150;
-const LEAVE_TYPES = ['CL', 'SL', 'EL', 'CO', 'LWP'];
+const LEAVE_TYPES = ['CL', 'SL', 'EL', 'CO', 'LWP', 'WFH']; // v12.1.68: WFH = work from home, 0.5× pay, no quota, Rakesh / CMD approve
+const NO_QUOTA_LEAVE_TYPES_V12168 = ['LWP', 'WFH'];
 const DOW = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
 const REPORT_KEYS_V12145 = ['daily-attendance', 'monthly-attendance', 'late-early', 'missing-punch', 'leave', 'regularization', 'geofence-exceptions', 'hr-helpdesk', 'payroll-export'];
 const SALARY_KEY_RE_V12145 = /(salary|ctc|payroll|wage|net_?pay|base_?pay|incentive|advance_?ded|pf_?esi|petrol)/i;
@@ -197,7 +198,7 @@ function workDateForV12145(ms, shift) {
 }
 function relMin(ms, workDate) { return (Number(ms) - istMidnightMs(workDate)) / 60000; }
 
-/** Day status: P / A / WO / H / L / HD / PND ('' = future or not yet due). */
+/** Day status: P / A / WO / H / L / HD / WFH / PND ('' = future or not yet due). WFH (v12.1.68) = approved work-from-home, paid 0.5. */
 function deriveDayV12145(ctx) {
   const { ymd, todayYmd, nowRel, shift, punches = [], holiday, leave, pendingReg, pendingLeave } = ctx;
   const weeklyOff = ctx.weeklyOff != null ? ctx.weeklyOff : (shift ? shift.weeklyOff : ['SUN']).includes(dowOf(ymd));
@@ -213,6 +214,7 @@ function deriveDayV12145(ctx) {
   const endRel = shift ? (shift.isOvernight ? shift.endMin + 1440 : shift.endMin) : 1440;
   out.missingPunch = out.open && (ymd < todayYmd || (nowRel != null && nowRel > endRel + 120));
   const has = punches.length > 0;
+  if (leave && leave.type === 'WFH') { out.code = 'WFH'; return out; }
   if (leave && !leave.halfDay) { out.code = 'L'; return out; }
   if (!has) {
     if (holiday) out.code = 'H';
@@ -599,7 +601,7 @@ async function applyRegularizationV12145(db, reg, by, empRow) {
 // ============================================================================
 const R_COLS = {
   'daily-attendance': [['employeeCode', 'Emp Code'], ['fullName', 'Name', 18], ['branch', 'Branch', 18], ['shift', 'Shift', 10], ['status', 'Status', 5], ['firstIn', 'First IN', 6], ['lastOut', 'Last OUT', 6], ['workedHrs', 'Worked h', 6], ['late', 'Late', 4], ['early', 'Early', 4], ['missingPunch', 'Missing', 5], ['otMin', 'OT min', 5], ['evidence', 'Selfie+GPS', 7]],
-  'monthly-attendance': [['employeeCode', 'Emp Code'], ['fullName', 'Name', 18], ['branch', 'Branch', 16], ['P', 'P', 3], ['HD', 'HD', 3], ['A', 'A', 3], ['L', 'L', 3], ['WO', 'WO', 3], ['H', 'H', 3], ['PND', 'PND', 3], ['lates', 'Late', 3], ['earlies', 'Early', 3], ['workedHrs', 'Worked h', 5], ['days', 'Day codes', 40]],
+  'monthly-attendance': [['employeeCode', 'Emp Code'], ['fullName', 'Name', 18], ['branch', 'Branch', 16], ['P', 'P', 3], ['HD', 'HD', 3], ['WFH', 'WFH', 4], ['A', 'A', 3], ['L', 'L', 3], ['WO', 'WO', 3], ['H', 'H', 3], ['PND', 'PND', 3], ['lates', 'Late', 3], ['earlies', 'Early', 3], ['workedHrs', 'Worked h', 5], ['days', 'Day codes', 40]],
   'late-early': [['date', 'Date', 8], ['employeeCode', 'Emp Code'], ['fullName', 'Name', 18], ['branch', 'Branch', 16], ['shift', 'Shift', 10], ['firstIn', 'First IN', 6], ['lastOut', 'Last OUT', 6], ['kind', 'Late/Early', 7], ['minutes', 'Minutes', 5]],
   'missing-punch': [['date', 'Date', 8], ['employeeCode', 'Emp Code'], ['fullName', 'Name', 18], ['branch', 'Branch', 16], ['firstIn', 'IN', 6], ['pendingRegularization', 'Reg. pending', 6]],
   leave: [['leaveId', 'Leave ID', 12], ['employeeCode', 'Emp Code'], ['fullName', 'Name', 16], ['branch', 'Branch', 14], ['leaveType', 'Type', 4], ['fromDate', 'From', 8], ['toDate', 'To', 8], ['days', 'Days', 4], ['status', 'Status', 8], ['reason', 'Reason', 20], ['decidedBy', 'Decided by', 14]],
@@ -653,7 +655,7 @@ async function buildReportV12145(db, key, q) {
       const by = new Map();
       for (const { emp, day } of g.grid) {
         const k = emp.employee_code;
-        if (!by.has(k)) by.set(k, { employeeCode: k, fullName: emp.full_name, branch: emp.branch, P: 0, HD: 0, A: 0, L: 0, WO: 0, H: 0, PND: 0, lates: 0, earlies: 0, worked: 0, codes: [] });
+        if (!by.has(k)) by.set(k, { employeeCode: k, fullName: emp.full_name, branch: emp.branch, P: 0, HD: 0, WFH: 0, A: 0, L: 0, WO: 0, H: 0, PND: 0, lates: 0, earlies: 0, worked: 0, codes: [] });
         const o = by.get(k);
         if (o[day.code] != null) o[day.code] += 1;
         if (day.late) o.lates += 1;
@@ -714,9 +716,12 @@ async function computeMonthForEmployees(db, ym, branch, codesFilter) {
     if (wo) o.weeklyOffs += 1;
     // v12.1.65 constitution counters (used only when the CMD payroll rules are ON)
     const isSun = dowOf(ymd) === 'SUN';
-    if (isSun) { o.sundays += 1; if (day.code === 'P' || day.code === 'HD') o.sundayWorked.push({ ymd, days: day.code === 'HD' ? 0.5 : 1 }); }
-    else { if (day.code === 'P') o.presentNonSun += 1; else if (day.code === 'HD') o.presentNonSun += 0.5; if (day.code === 'H') o.holidaysNonSun += 1; }
-    if (day.code === 'P') o.present += 1; else if (day.code === 'HD') o.present += 0.5;
+    // v12.1.68: WFH pays half a day, the same weight as HD.
+    const half = day.code === 'HD' || day.code === 'WFH';
+    if (isSun) { o.sundays += 1; if (day.code === 'P' || half) o.sundayWorked.push({ ymd, days: half ? 0.5 : 1 }); }
+    else { if (day.code === 'P') o.presentNonSun += 1; else if (half) o.presentNonSun += 0.5; if (day.code === 'H') o.holidaysNonSun += 1; }
+    if (day.code === 'P') o.present += 1; else if (half) o.present += 0.5;
+    if (day.code === 'WFH') o.wfhDays = (o.wfhDays || 0) + 1;
     if (day.code === 'H') o.holidays += 1;
     if (day.late) o.lates += 1;
     if (day.early) o.lates += 1;
@@ -852,7 +857,7 @@ function essPageHtmlV12145() {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Samyak Pulse — Employee Self-Service</title><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#0f172a">
 <link rel="icon" href="/favicon.ico"></head><body><div id="pulseEssRoot">Loading Samyak Pulse…</div>
-<script defer src="/portal-cdn/v260/samyak-v12145-pulse-ess.js?v=12145"></script></body></html>`;
+<script defer src="/portal-cdn/v260/samyak-v12145-pulse-ess.js?v=12168"></script></body></html>`;
 }
 
 // ============================================================================
@@ -1038,7 +1043,7 @@ function mountV12145PulseRoutes(app, deps = {}) {
     const days = dates.map((d) => { const x = dayFromContext(ctx, emp, d, sh); return { date: d, dow: dowOf(d), code: x.code, late: x.late, workedMin: x.workedMin }; });
     const summary = {};
     for (const d of days) if (d.code) summary[d.code] = (summary[d.code] || 0) + 1;
-    return res.json({ ok: true, month: ym, locked: await isMonthLocked(pool, `${ym}-01`), days, summary, legend: { P: 'Present', A: 'Absent', WO: 'Weekly off', H: 'Holiday', L: 'Leave', HD: 'Half day', PND: 'Pending / missing punch' } });
+    return res.json({ ok: true, month: ym, locked: await isMonthLocked(pool, `${ym}-01`), days, summary, legend: { P: 'Present', A: 'Absent', WO: 'Weekly off', H: 'Holiday', L: 'Leave', HD: 'Half day', WFH: 'Work from home (half pay)', PND: 'Pending / missing punch' } });
   }));
   app.get(`${P}/ess/leaves`, ess(async (req, res, pool, sess) => {
     const year = Number(req.query.year) || Number(istParts(Date.now()).ymd.slice(0, 4));
@@ -1069,7 +1074,7 @@ function mountV12145PulseRoutes(app, deps = {}) {
     if ((await isMonthLocked(pool, b.fromDate)) || (await isMonthLocked(pool, b.toDate))) return res.status(423).json({ ok: false, code: 'MONTH_LOCKED', error: 'That month is locked by HR.' });
     const overlap = await pool.query(`/*q:leave_overlap*/ SELECT leave_id FROM pulse_leaves WHERE employee_code = $1 AND status IN ('PENDING', 'APPROVED') AND from_date <= $3::date AND to_date >= $2::date LIMIT 1`, [sess.code, b.fromDate, b.toDate]);
     if (overlap.rows[0]) return res.status(409).json({ ok: false, code: 'OVERLAP', error: `Overlaps leave ${overlap.rows[0].leave_id}.` });
-    if (type !== 'LWP') {
+    if (!NO_QUOTA_LEAVE_TYPES_V12168.includes(type)) {
       const bal = await pool.query('/*q:leave_balance_one*/ SELECT entitled_days, used_days FROM pulse_leave_balances WHERE employee_code = $1 AND leave_year = $2 AND leave_type = $3', [sess.code, Number(b.fromDate.slice(0, 4)), type]);
       const row = bal.rows[0];
       if (row && Number(row.entitled_days) - Number(row.used_days) < days) return res.status(409).json({ ok: false, code: 'INSUFFICIENT_BALANCE', error: `Only ${Number(row.entitled_days) - Number(row.used_days)} ${type} day(s) left. Apply as LWP or a different type.` });
@@ -1183,7 +1188,7 @@ function mountV12145PulseRoutes(app, deps = {}) {
     const k = { total: g.emps.length, present: 0, absent: 0, leave: 0, late: 0, early: 0, missingPunch: 0, weeklyOff: 0, holiday: 0, notYet: 0, pendingApprovals: 0, geofenceExceptions: 0 };
     const rows = [];
     for (const { emp, day, shift, ctx } of g.grid) {
-      if (day.code === 'P' || day.code === 'HD' || (day.code === 'PND' && day.punchCount > 0)) k.present += 1; else if (day.code === 'A') k.absent += 1; else if (day.code === 'L') k.leave += 1;
+      if (day.code === 'P' || day.code === 'HD' || day.code === 'WFH' || (day.code === 'PND' && day.punchCount > 0)) k.present += 1; else if (day.code === 'A') k.absent += 1; else if (day.code === 'L') k.leave += 1;
       else if (day.code === 'WO') k.weeklyOff += 1; else if (day.code === 'H') k.holiday += 1; else if (day.code === '') k.notYet += 1;
       if (day.late) k.late += 1;
       if (day.early) k.early += 1;
@@ -1498,7 +1503,8 @@ function mountV12145PulseRoutes(app, deps = {}) {
       await db.query('BEGIN');
       const l = (await db.query("/*q:leave_lock*/ SELECT * FROM pulse_leaves WHERE leave_id = $1 AND status = 'PENDING' FOR UPDATE", [cleanStr(req.params.id)])).rows[0];
       if (!l) { await db.query('ROLLBACK'); return res.status(404).json({ ok: false, error: 'No pending leave with that ID.' }); }
-      if (decision === 'APPROVE' && l.leave_type !== 'LWP') {
+      if (l.leave_type === 'WFH' && !(role.isCmd || role.isRakesh)) { await db.query('ROLLBACK'); return res.status(403).json({ ok: false, code: 'WFH_APPROVER_V12168', error: 'Work-from-home is approved by Rakesh or CMD only.' }); }
+      if (decision === 'APPROVE' && !NO_QUOTA_LEAVE_TYPES_V12168.includes(l.leave_type)) {
         const up = await db.query('/*q:bal_use*/ UPDATE pulse_leave_balances SET used_days = used_days + $4, updated_by = $5, updated_at = NOW() WHERE employee_code = $1 AND leave_year = $2 AND leave_type = $3 RETURNING used_days, entitled_days',
           [l.employee_code, Number(ymdOf(l.from_date).slice(0, 4)), l.leave_type, Number(l.days), viewer.email]).catch((e) => { if (e && e.code === '23514') throw Object.assign(new Error(`Not enough ${l.leave_type} balance — approve as LWP or reject.`), { http: 409, code: 'INSUFFICIENT_BALANCE' }); throw e; });
         void up;

@@ -15962,6 +15962,8 @@ async function renderInfraStage(stage) {
     if (formId === 'CENTER_EXPENSE' && !EXACT_EXP_SET_790.has(S.v790.methodOrCategory)) {
       S.v790.methodOrCategory = 'Utility Items';
     }
+    // v12.1.68: the workspace takes a few seconds — say so instead of showing an empty form.
+    if (!host.firstElementChild) host.innerHTML = '<div class="card700" data-smyk-cash-loading-v12168="1" role="status" style="padding:14px;color:#475569;font-weight:700;">⏳ Loading the Branch Cash form…</div>';
     const data = await get790(`/api/v76/cash-settlement/workspace?branch=${encodeURIComponent(S.v790.cashBranch)}`);
     if (!data || !data.ok) {
       host.innerHTML = '<div class="card700" style="padding:14px;color:#b91c1c;font-weight:800;">Could not load the Branch Cash form. <button type="button" class="btn700 btn700-soft" onclick="window.renderActiveStage && window.renderActiveStage()">Retry</button></div>';

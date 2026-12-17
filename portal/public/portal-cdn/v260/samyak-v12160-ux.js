@@ -197,7 +197,7 @@
   function rowsHtml() {
     if (!MODULES_DRAWER[ST.module]) return '';
     var r = ST.rows;
-    if (!r) return sec('Results', '<div class="muted">' + (ST.loading ? '⏳ Searching PostgreSQL…' : 'Apply filters to see results.') + '</div>');
+    if (!r) return sec('Results', '<div class="muted">' + (ST.loading ? '⏳ Searching…' : 'Apply filters to see results.') + '</div>');
     if (!r.ok) return sec('Results', '<div class="msg err">' + esc(r.error || 'Not available') + '</div>');
     var pages = Math.max(1, Math.ceil(r.total / r.pageSize));
     return sec('Results · ' + Number(r.total).toLocaleString('en-IN') + ' match' + (r.total === 1 ? '' : 'es') + ' · ' + r.queryMs + ' ms', '<div class="res">' + (r.items || []).map(function (x) {

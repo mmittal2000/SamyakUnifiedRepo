@@ -163,7 +163,7 @@ function verifySanityHmacHeader(email, tokenStr) {
   const canon = normEmail(email || 'mmittal2000@gmail.com');
   const candidateSecrets = Array.from(new Set([
     cleanStr(process.env.SAMYAK_SANITY_HMAC_SECRET || ''),
-    'smyk_v540_local_sandbox_sanity_hmac_key_77889900aabbccddeeff'
+    (process.env.K_SERVICE ? '' : 'smyk_v540_local_sandbox_sanity_hmac_key_77889900aabbccddeeff') /* v12.1.68: sandbox key only off Cloud Run */
   ].filter(Boolean)));
   for (const sec of candidateSecrets) {
     const expected = crypto.createHmac('sha256', sec).update(`${canon}:${bucket}`).digest('hex');

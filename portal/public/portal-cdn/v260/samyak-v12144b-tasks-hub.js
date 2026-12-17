@@ -157,9 +157,9 @@
           <select name="priority" style="padding:8px;border:1px solid #cbd5e1;border-radius:10px;font-size:12.5px;">
             <option value="MEDIUM">● Medium</option><option value="HIGH">● High</option><option value="URGENT">● Urgent</option><option value="LOW">● Low</option>
           </select>
-          <select name="dependsOn" style="flex:1 1 150px;padding:8px;border:1px solid #cbd5e1;border-radius:10px;font-size:12.5px;">
+          ${depOpts ? `<select name="dependsOn" style="flex:1 1 150px;padding:8px;border:1px solid #cbd5e1;border-radius:10px;font-size:12.5px;">
             <option value="">⛓ Depends on (optional)</option>${depOpts}
-          </select>
+          </select>` : '' /* v12.1.68: no open task to depend on → no empty dropdown */}
           <button type="submit" class="btn700 btn700-amber">Add</button>
         </form>
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;">${pills}</div>
@@ -173,7 +173,7 @@
       ev.preventDefault();
       const f = ev.target;
       const a = f.assignee.value;
-      const body = { title: f.title.value, dueDate: f.dueDate.value, priority: f.priority.value, dependsOnTaskId: f.dependsOn.value };
+      const body = { title: f.title.value, dueDate: f.dueDate.value, priority: f.priority.value, dependsOnTaskId: f.dependsOn ? f.dependsOn.value : '' };
       if (a.startsWith('role:')) body.assigneeRole = a.slice(5); else if (a) body.assigneeEmail = a;
       const r = await api('POST', '/api/v12144b/tasks', body);
       if (!r.ok) return toast(`❌ ${r.error || 'Could not add task'}`);
