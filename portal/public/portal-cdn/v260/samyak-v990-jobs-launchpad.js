@@ -952,6 +952,18 @@
     if (e.key === 'Escape') closeModals();
   });
 
+  // v12.1.69 (3-site UX Robot #1–#5): Job Apply / Detail, Hire Talent and Consultation windows close on an outside
+  // (backdrop) click — only when the press both starts and ends on the backdrop itself, so clicks, taps, text selection
+  // or a drag that starts inside the window never close it.
+  var sjPressOnBackdropV12169 = null;
+  function sjIsBackdropV12169(el) { return Boolean(el && el.classList && el.classList.contains('sj-modal-backdrop')); }
+  document.addEventListener('pointerdown', function (e) { sjPressOnBackdropV12169 = sjIsBackdropV12169(e.target) ? e.target : null; }, true);
+  document.addEventListener('click', function (e) {
+    var t = e.target;
+    if (sjIsBackdropV12169(t) && sjPressOnBackdropV12169 === t && !t.hidden) t.hidden = true;
+    sjPressOnBackdropV12169 = null;
+  });
+
   window.SamyakJobsV990 = {
     runFilter,
     resetFilters,

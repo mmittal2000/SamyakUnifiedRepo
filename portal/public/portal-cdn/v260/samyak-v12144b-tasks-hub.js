@@ -405,14 +405,19 @@
     // v12.1.57: "mine" = the NEXT gate is mine. Offering a later gate (e.g. Gate 2 while Gate 1 is still open) only produced 409s.
     const items = scope === 'I' ? all.filter((x) => (x.actionableGates || []).includes(x.nextGate)) : all;
     el.innerHTML = `<div class="card700" style="padding:12px 14px;">
-      <div style="font-weight:900;margin-bottom:8px;">🧑‍💼 Onboarding Approvals <span style="font-size:12px;color:#64748b;font-weight:700;">${items.length} pending${r.redactedView ? ' · salary figures are never sent to your login' : ''}</span></div>
+      <div id="smyk169Gate1" style="font-weight:900;margin-bottom:8px;">🧑‍💼 Onboarding Approvals <span style="font-size:12px;color:#64748b;font-weight:700;">${items.length} pending${r.redactedView ? ' · Gate-1 · Portal Access' : ''}</span></div>
       ${items.length ? items.map((o) => {
         const gate = (o.actionableGates || []).includes(o.nextGate) ? o.nextGate : '';
         const waitOn = o.nextGate === 'GATE1' ? 'Waiting on Gate 1 (Monika / Meghna)' : o.nextGate === 'GATE2' ? 'Waiting on Gate 2 (Rakesh — HR)' : 'Waiting on another approver';
+        // v12.1.69: Gate-1 = Portal Access only — the five non-salary fields render inline (no payroll notice; the
+        // salary / payroll APIs stay 403 for Monika & Priyanka server-side).
+        const g1 = o.gate1V12169 || {};
+        const g1f = [['Branch', g1.branch || o.homeBranch], ['Role', g1.role || o.role], ['Portal Access', g1.portalAccess], ['Reporting Manager', g1.reportingManager], ['Joining Date', g1.joiningDate || o.effectiveDate]];
         return `<div data-o157="1" style="border:1px solid #e2e8f0;border-radius:12px;padding:10px 12px;margin-bottom:8px;">
           <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-            <div><b>${esc(o.fullName)}</b> <span style="color:#64748b;font-size:12px;">${esc(o.role)} · ${esc(o.homeBranch)} · ${esc(o.branchClass)}</span>
-              <div style="font-size:11.5px;color:#64748b;">${esc(o.email)} · effective ${esc(o.effectiveDate || '—')} · next gate ${esc(o.nextGate || '—')}</div></div>
+            <div style="min-width:0;"><b>${esc(o.fullName)}</b> <span style="color:#64748b;font-size:12px;">${esc(o.role)} · ${esc(o.homeBranch)} · ${esc(o.branchClass)}</span>
+              <div style="font-size:11.5px;color:#64748b;">${esc(o.email)} · effective ${esc(o.effectiveDate || '—')} · next gate ${esc(o.nextGate || '—')}</div>
+              <div class="smyk169-g1" style="display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:6px;font-size:11.5px;">${g1f.map(([k, val]) => `<span><span style="color:#64748b;">${esc(k)}:</span> <b>${esc(val || '—')}</b></span>`).join('')}</div></div>
             <div style="white-space:nowrap;">${gate ? `
               <button type="button" class="btn700 btn700-amber" data-oact="APPROVE" data-gate="${esc(gate)}" data-id="${esc(o.onboardingId)}">Approve (${esc(gate)})</button>
               <button type="button" class="btn700 btn700-soft" data-oact="INFO" data-id="${esc(o.onboardingId)}">Request info</button>

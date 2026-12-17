@@ -272,7 +272,9 @@ function departmentOfTaskV12158(t) {
   if (role === 'ACCOUNTS' || /EXPENSE|HISAB|CASH/.test(src)) return 'Accounts';
   if (role === 'FRANCHISE') return 'Franchise';
   if (role === 'PARTNER_SUPPORT') return 'Partner Support';
-  if (role === 'HR' || /HIRING|PAYROLL/.test(src)) return 'HR';
+  // v12.1.69 (Portal Issues → Hiring R13): Hiring is its own department so the Hiring → Tasks tab can filter on it.
+  if (role === 'HIRING' || /HIRING|RECRUIT/.test(src)) return 'Hiring';
+  if (role === 'HR' || /PAYROLL/.test(src)) return 'HR';
   if (role === 'AUDIT') return 'Audit';
   return 'Ops';
 }

@@ -576,6 +576,8 @@ function mountV12143AdminPendingRoutes(app, deps = {}) {
       // Priyanka: Partner-only — never reveal Brand-Owned / Arpita JV counts.
       if (viewer.isPriyanka) r.networkSplit = { BRAND_OWNED: 0, ARPITA_JV: 0, PARTNER: r.networkSplit.PARTNER };
     }
+    // v12.1.69: inline non-salary Gate-1 fields (Branch · Role · Portal Access · Reporting Manager · Joining Date).
+    try { r.items = await require('./samyak_v12169_release_engine').decorateGate1V12169(pool, r.items); } catch (_e) { /* fields stay as before */ }
     return res.json({ ok: true, viewerScope: viewer.isCmd ? 'CMD' : viewer.isMonika ? 'SUB_ADMIN_ALL' : viewer.isPriyanka ? 'PARTNER_L1' : viewer.isRakesh ? 'BRAND_OWNED_GATE2' : 'SUB_ADMIN_ALL', redactedView: isZeroSalaryConsoleViewerV12143(viewer), includeDecided, ...r });
   }, v => v.isCmd || v.isMonika || v.isSubAdmin || v.isPriyanka || v.isRakesh));
 

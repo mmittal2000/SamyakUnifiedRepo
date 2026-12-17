@@ -966,6 +966,11 @@ function mountV12144bIntegrityTasksRoutes(app, deps = {}) {
   app.get('/api/v12144b/tasks', guard(async (req, res, viewer, pool) => {
     const store = await loadAllTasksV12144b(pool);
     const v = buildTaskViewV12144b(viewer, store, req.query && req.query.filter, req.query && req.query.scope);
+    // v12.1.69 (Portal Issues → Hiring R13): ?dept=HIRING returns Hiring tasks only (items AND counts), server-side.
+    if (cleanStr(req.query && req.query.dept).toUpperCase() === 'HIRING') {
+      const rel = require('./samyak_v12169_release_engine');
+      return res.json({ ok: true, persisted: store.source, dept: 'HIRING', ...rel.hiringOnlyTaskViewV12169(viewer, store, buildTaskViewV12144b, req.query.filter, req.query.scope) });
+    }
     return res.json({ ok: true, persisted: store.source, ...v });
   }));
   app.post('/api/v12144b/tasks', guard(async (req, res, viewer, pool) => send(res, await createTaskV12144b(pool, viewer, req.body || {}))));

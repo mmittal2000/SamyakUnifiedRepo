@@ -686,6 +686,7 @@ function mountV12160Routes(app, deps = {}) {
   }));
 
   // ---- 2. Franchise facets (same RBAC scope as the list) ----
+  const FACET_CACHE_V12169 = new Map();
   app.get('/api/v12160/franchise/facets', guard(async (req, res, v, pool) => {
     const s146 = require('./samyak_v12146_sales_cockpit_engine');
     const S = await s146.buildScopeV12146('franchise', Object.assign({}, req, { query: {} }), Object.assign({ samyakV700: deps.samyakV700 }, deps), pool);
@@ -693,7 +694,21 @@ function mountV12160Routes(app, deps = {}) {
     const conds = S.conds.slice(); const params = S.params.slice();
     if (['1', 'true'].includes(cleanLow(req.query.onlyMe))) conds.push(s146.mineSqlV12146(S.K, S.pAl));
     const where = conds.join(' AND ');
-    const facet = async (expr) => (await pool.query(`/*q:v12160-fr-facet*/ SELECT ${expr} AS k, COUNT(*)::int AS n FROM ${S.K.table} WHERE ${where} GROUP BY 1 ORDER BY 2 DESC LIMIT 80`, params)).rows || [];
+    // v12.1.69: 7 GROUP BY counts per request; one slow count answered 500 for the whole call (UX Robot + live 5xx).
+    // Heavy-read cap (6.5 s), identical calls share one result for 60 s, and a facet that still fails comes back
+    // empty (partial: true) instead of failing the filter bar.
+    let partialV12169 = false;
+    const facetKeyV12169 = (expr) => `${S.K.table}|${where}|${JSON.stringify(params)}|${expr}`;
+    const facet = async (expr) => {
+      const key = facetKeyV12169(expr); const hit = FACET_CACHE_V12169.get(key);
+      if (hit && Date.now() - hit.at < 60000) return hit.rows;
+      if (hit && hit.pending) return hit.pending;
+      const pending = pool.query(`/*q:v12160-fr-facet samyak:heavy-read*/ SELECT ${expr} AS k, COUNT(*)::int AS n FROM ${S.K.table} WHERE ${where} GROUP BY 1 ORDER BY 2 DESC LIMIT 80`, params)
+        .then((r) => { const rows = (r && r.rows) || []; FACET_CACHE_V12169.set(key, { at: Date.now(), rows }); if (FACET_CACHE_V12169.size > 400) FACET_CACHE_V12169.delete(FACET_CACHE_V12169.keys().next().value); return rows; })
+        .catch(() => { partialV12169 = true; FACET_CACHE_V12169.delete(key); return (hit && hit.rows) || []; });
+      FACET_CACHE_V12169.set(key, Object.assign({}, hit || { at: 0, rows: null }, { pending }));
+      return pending;
+    };
     let s166 = null; try { s166 = require('./samyak_v12166_release_engine'); } catch (_e) { s166 = null; }
     const [stages, owners, sources, temps, followups, bolna, named] = await Promise.all([
       facet(`COALESCE(stage,'')`), facet(FR_OWNER_SQL_V12160), facet(s146.sourceBucketSqlV12146(S.K)), facet(FR_TEMP_SQL_V12160), facet(FR_FU_SQL_V12160), facet(FR_BOLNA_SQL_V12160),
@@ -701,7 +716,7 @@ function mountV12160Routes(app, deps = {}) {
     ]);
     const srcLabel = (id) => { const b = s146.SOURCE_BUCKETS_V12146.find((x) => x.id === id); return b ? b.label : 'Telecalling / Other'; };
     const map = (rows, label) => rows.map((r) => ({ value: cleanStr(r.k), label: label ? label(cleanStr(r.k)) : cleanStr(r.k), count: num(r.n) }));
-    return res.json({ ok: true, version: VER_V12160,
+    return res.json({ ok: true, version: VER_V12160, partial: partialV12169,
       rbac: { canViewAllOwners: Boolean(S.acl.canViewAllOwners), canBulkManage: Boolean(S.acl.canBulkManage), canMultiOwner: Boolean(S.acl.canViewAllOwners || S.acl.canBulkManage) },
       facets: {
         stages: map(stages),

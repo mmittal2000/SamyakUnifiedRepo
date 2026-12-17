@@ -567,7 +567,8 @@ async function autofixStatusV12168(pool) {
     w.open ? `Safe window is open now (${w.window}).` : `Next safe window: ${w.nextOpen}.`,
     b.tripped ? `Circuit breaker tripped on ${cleanStr(b.trippedRevision)} — ${cleanStr(b.action) === 'ROLLED_BACK' ? 'traffic moved back to ' + cleanStr(b.rollbackTag) : 'CMD was alerted'}.`
       : `Circuit breaker watching: ${cleanStr(b.mode).toUpperCase() === 'AUTO' ? (perm.ok ? 'automatic rollback ready' : 'will alert CMD (automatic rollback needs permission)') : 'alert only'} → ${cleanStr(b.rollbackTag) || ROLLBACK_TAG_DEFAULT_V12168}.`,
-    robot ? `UX Robot: ${robot.green ? 'all green' : `${num(robot.failures)} issues`} on ${cleanStr(robot.version)} (${num(robot.passed)}/${num(robot.total)} checks).` : 'UX Robot: no run recorded yet.',
+    // v12.1.69: plain words for staff — the run date, never a version number (Bible §2.40).
+    robot ? `UX Robot: ${robot.green ? 'all green' : `${num(robot.failures)} issues`} on the last check${robot.at ? ' (' + new Date(new Date(robot.at).getTime() + 19800000).toISOString().slice(0, 10).split('-').reverse().join('-') + ')' : ''} · ${num(robot.passed)}/${num(robot.total)} checks passed.` : 'UX Robot: no run recorded yet.',
     `Mail: ${mailTransportV12168() ? 'sending through ' + mailTransportV12168() : 'queued — no mail service key yet'}.`
   ];
   return { ok: true, ready: true, lines, safeWindow: w, breaker: { mode: cleanStr(b.mode) || 'AUTO', tripped: Boolean(b.tripped), rollbackTag: cleanStr(b.rollbackTag) || ROLLBACK_TAG_DEFAULT_V12168, canRollBack: perm.ok, lastEvent: ev[0] || null }, robot: robot || null, mailTransport: mailTransportV12168() || null };

@@ -456,7 +456,13 @@ function wrap(fn) {
     try { return await fn(req, res); } catch (e) {
       if (notProvisioned(e)) return res.status(503).json({ ok: false, code: 'SALES_COCKPIT_NOT_PROVISIONED', error: 'v12.1.46 migration not applied yet — classic view stays active.' });
       // v12.1.68: pool timeouts carry no SQLSTATE — name the kind (never values) so a busy pool shows in the logs.
-      const kindV12168 = (e && e.code) || (/timeout exceeded when trying to connect/i.test(String(e && e.message)) ? 'POOL_CONNECT_TIMEOUT' : (/Query read timeout|statement timeout/i.test(String(e && e.message)) ? 'QUERY_TIMEOUT' : 'n/a'));
+      // v12.1.69: the index.js pool guard (PG_POOL_FAST_GUARD_V983_<ms>MS) was logged as 'n/a' — it is a query timeout too.
+      const msgV12169 = String(e && e.message);
+      const guardMsV12169 = (msgV12169.match(/PG_POOL_FAST_GUARD_V983_(\d+)MS/) || [])[1];
+      const kindV12168 = (e && e.code)
+        || (/timeout exceeded when trying to connect/i.test(msgV12169) ? 'POOL_CONNECT_TIMEOUT'
+          : guardMsV12169 ? `QUERY_TIMEOUT_${guardMsV12169}MS`
+            : /Query read timeout|statement timeout/i.test(msgV12169) ? 'QUERY_TIMEOUT' : 'n/a');
       console.error('[v12146] route error code:', kindV12168, req.method, req.route && req.route.path); // SQLSTATE / kind only — never values
       return res.status(500).json({ ok: false, error: 'Sales Cockpit error.' });
     }
@@ -1135,7 +1141,11 @@ function mountV12146SalesCockpitRoutes(app, deps = {}) {
     const p = pool();
     const params = []; const add = (v) => { params.push(v); return `$${params.length}`; };
     const conds = [];
-    if (!scope.canSeeAll) conds.push(`(LOWER(TRIM(COALESCE(b.branch_name,''))) = ANY(${add(scope.allowed)}::text[]) OR LOWER(a.branch_code) = ANY($1::text[]))`);
+    // v12.1.69: branch-scoped viewers (counsellors, branch leads): the OR across branches.branch_name and
+    // admissions.branch_code forced 3 sequential scans (376 / 481 / 681 ms for a 2,499-row branch). The allowed branch
+    // codes are resolved first, so the (branch_code, …) indexes are used (25 / 7 / 11 ms); identical rows (all codes are
+    // upper-case and every admission's branch exists — the UPPER() arm keeps an un-mapped code working anyway).
+    if (!scope.canSeeAll) { const sp = add(scope.allowed); conds.push(`a.branch_code = ANY(ARRAY(SELECT b2.branch_code FROM branches b2 WHERE LOWER(TRIM(COALESCE(b2.branch_name,''))) = ANY(${sp}::text[]) OR LOWER(b2.branch_code) = ANY(${sp}::text[]) UNION SELECT UPPER(x) FROM unnest(${sp}::text[]) x))`); }
     else {
       const br = cleanStr(req.query.branch) || 'ALL';
       const bo = brandOwnedListV12146();
@@ -1144,7 +1154,9 @@ function mountV12146SalesCockpitRoutes(app, deps = {}) {
       else if (br !== 'ALL') conds.push(`(LOWER(TRIM(COALESCE(b.branch_name,''))) = ${add(cleanLow(br))} OR LOWER(a.branch_code) = $${params.length})`);
     }
     const pill = cleanStr(req.query.pill || 'ALL').toUpperCase();
-    if (pill === 'DUES') conds.push(`COALESCE(a.balance_due, 0) > 0`);
+    // v12.1.69: cancelled / dropped / refunded admissions owe ₹0 in the canonical ledger (Student 360°); the list and the
+    // Dues pill use the same rule (16 cancelled rows were listed with ₹1,34,500 "due" that 360° showed as ₹0).
+    if (pill === 'DUES') conds.push(`COALESCE(a.balance_due, 0) > 0 AND UPPER(COALESCE(a.status, '')) !~ '(CANCEL|DROP|REFUND)'`);
     // v12.1.60 (Gate 179): Smart Filter — status / course / fee-due range / admission date (server-side, same scope).
     let sfV12160 = null;
     try { const e60 = require('./samyak_v12160_release_engine'); sfV12160 = e60.parseStudentFiltersV12160(req.query); for (const c of e60.studentFilterSqlV12160(add, sfV12160)) conds.push(c); } catch (_e) { sfV12160 = null; }
@@ -1169,28 +1181,43 @@ function mountV12146SalesCockpitRoutes(app, deps = {}) {
     // v12.1.62: these three admissions scans take 0.4–1.3 s each when the 2-vCPU database is busy; with the 2.2 s read
     // cap any one of them turned the whole Students page into a 500, so they use the existing 6.5 s heavy-read cap.
     // v12.1.64: the same scan also returns unique active enrolments (the number Home and the reports use).
-    const cnt = await p.query(`/*q:students-count samyak:heavy-read*/ SELECT COUNT(*)::int AS n,
-         COUNT(DISTINCT UPPER(TRIM(a.enrollment_id))) FILTER (WHERE ${ACTIVE_STUDENT_ROW_SQL_V12164})::int AS active_unique
-       FROM admissions a LEFT JOIN branches b ON b.branch_code = a.branch_code ${where}`, params);
-    const pm = pageMathV12146(num(cnt.rows[0] && cnt.rows[0].n), page, pageSize);
-    let otherBucketCount = 0;
-    if (!q) {
-      const otherConds = scopeCondsV12153.concat([legacyOnly ? `NOT (${LEGACY_CERT_IMPORT_SQL_V12150})` : `(${LEGACY_CERT_IMPORT_SQL_V12150})`]);
-      const oc = await p.query(`/*q:students-count-other samyak:heavy-read*/ SELECT COUNT(*)::int AS n FROM admissions a LEFT JOIN branches b ON b.branch_code = a.branch_code WHERE ${otherConds.join(' AND ')}`, scopeParamsV12153);
-      otherBucketCount = num(oc.rows[0] && oc.rows[0].n);
-    }
+    // v12.1.69: the two count scans (≈0.4–1.0 s each, idle) ran one after another and again for every click of a burst
+    // (9 requests in 7 s at 06:16Z on 17-Dec) until the pool guard answered 500. Now: counts are shared by identical
+    // in-flight requests and kept 60 s per scope / filter, run in parallel with the page rows, and a count failure
+    // falls back to the last good count (or a page-based estimate, `countApprox`) instead of failing the page.
+    const otherConds = scopeCondsV12153.concat([legacyOnly ? `NOT (${LEGACY_CERT_IMPORT_SQL_V12150})` : `(${LEGACY_CERT_IMPORT_SQL_V12150})`]);
+    const countKey = `v12146-students|${where}|${JSON.stringify(params)}|${q ? 'q' : 'nq'}`;
+    const rel = require('./samyak_v12169_release_engine');
+    const countsP = rel.memoV12169(countKey, 60000, async () => {
+      const [cnt, oc] = await Promise.all([
+        p.query(`/*q:students-count samyak:heavy-read*/ SELECT COUNT(*)::int AS n,
+           COUNT(DISTINCT UPPER(TRIM(a.enrollment_id))) FILTER (WHERE ${ACTIVE_STUDENT_ROW_SQL_V12164})::int AS active_unique
+         FROM admissions a LEFT JOIN branches b ON b.branch_code = a.branch_code ${where}`, params),
+        q ? Promise.resolve(null) : p.query(`/*q:students-count-other samyak:heavy-read*/ SELECT COUNT(*)::int AS n FROM admissions a LEFT JOIN branches b ON b.branch_code = a.branch_code WHERE ${otherConds.join(' AND ')}`, scopeParamsV12153)
+      ]);
+      return { n: num(cnt.rows[0] && cnt.rows[0].n), activeUnique: num(cnt.rows[0] && cnt.rows[0].active_unique), other: oc ? num(oc.rows[0] && oc.rows[0].n) : 0 };
+    }).catch(() => null);
+    const rowsSql = (rp) => p.query(`/*q:students-rows samyak:heavy-read*/ SELECT a.enrollment_id, a.student_name, COALESCE(NULLIF(b.branch_name,''), a.branch_code) AS branch, a.course_name, a.status,
+         a.net_payable_fee, a.total_paid,
+         CASE WHEN UPPER(COALESCE(a.status, '')) ~ '(CANCEL|DROP|REFUND)' THEN 0 ELSE GREATEST(0, COALESCE(a.balance_due, 0)) END AS balance_due, a.admission_date
+       FROM admissions a LEFT JOIN branches b ON b.branch_code = a.branch_code ${where}
+       ORDER BY a.admission_date DESC NULLS LAST, a.enrollment_id DESC LIMIT $${rp.length - 1} OFFSET $${rp.length}`, rp);
+    const [countsR, firstRows] = await Promise.all([countsP, rowsSql(params.concat([pageSize, (page - 1) * pageSize]))]);
+    const countApprox = !countsR;
+    const counts = countsR ? countsR.value : { n: (page - 1) * pageSize + (firstRows.rows || []).length + ((firstRows.rows || []).length === pageSize ? 1 : 0), activeUnique: 0, other: 0 };
+    const pm = pageMathV12146(counts.n, page, pageSize);
+    const otherBucketCount = q ? 0 : counts.other;
+    const cnt = { rows: [{ active_unique: counts.activeUnique }] };
     const studentsCount = legacyOnly ? otherBucketCount : pm.totalMatched;
     const legacyCount = legacyOnly ? pm.totalMatched : otherBucketCount;
-    const rowsParams = params.concat([pageSize, (pm.page - 1) * pageSize]);
-    const r = await p.query(`/*q:students-rows samyak:heavy-read*/ SELECT a.enrollment_id, a.student_name, COALESCE(NULLIF(b.branch_name,''), a.branch_code) AS branch, a.course_name, a.status,
-         a.net_payable_fee, a.total_paid, GREATEST(0, COALESCE(a.balance_due, 0)) AS balance_due, a.admission_date
-       FROM admissions a LEFT JOIN branches b ON b.branch_code = a.branch_code ${where}
-       ORDER BY a.admission_date DESC NULLS LAST, a.enrollment_id DESC LIMIT $${rowsParams.length - 1} OFFSET $${rowsParams.length}`, rowsParams);
+    // The page number is clamped to the last page by pageMath; only then do the rows need a second read.
+    const r = pm.page === page ? firstRows : await rowsSql(params.concat([pageSize, (pm.page - 1) * pageSize]));
     const items = (r.rows || []).map((x) => ({ enrolmentId: x.enrollment_id, studentName: x.student_name, branch: x.branch, course: x.course_name, status: x.status,
       totalFeeRs: num(x.net_payable_fee), paidFeeRs: num(x.total_paid), balanceDueRs: num(x.balance_due), admissionDate: toIso(x.admission_date).slice(0, 10) }));
     const bucketsV12153 = q ? null : { students: studentsCount, olderCertificateRecords: legacyCount, total: studentsCount + legacyCount,
       activeUniqueStudents: legacyOnly ? null : num(cnt.rows[0] && cnt.rows[0].active_unique) };
-    return res.json({ ok: true, version: VER_V12146, pill, legacyOnly, sort: 'ADMISSION_DATE_DESC', filtersV12160: sfV12160 && sfV12160.active ? sfV12160 : null, ...pageMathV12146(pm.totalMatched, pm.page, pageSize, items.length), buckets: bucketsV12153, items, queryMs: Date.now() - t0 });
+    return res.json({ ok: true, version: VER_V12146, pill, legacyOnly, sort: 'ADMISSION_DATE_DESC', filtersV12160: sfV12160 && sfV12160.active ? sfV12160 : null, ...pageMathV12146(pm.totalMatched, pm.page, pageSize, items.length), buckets: bucketsV12153, items,
+      countApprox, countCached: Boolean(countsR && (countsR.cached || countsR.shared || countsR.stale)), queryMs: Date.now() - t0 });
   }));
 
   // ---- Background enrichment worker: active-revision leader only, single-flight, rate-limited in PG ----

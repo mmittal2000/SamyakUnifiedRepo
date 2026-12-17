@@ -189,7 +189,13 @@
         const cur = currentNavSnapshot();
         const nextTab = tabId || 'HOME';
         const nextSub = optSubTab || ((window.STATE && window.STATE.subTab && window.STATE.subTab[nextTab]) || '');
-        if (!ST890.suppressHistoryPush && (cur.tab !== nextTab || cur.sub !== nextSub)) {
+        // v12.1.69: other modules wrap navV700 on top of this wrapper, so it is wrapped again and again (the
+        // __v890Wrapped mark only sees the outermost layer) and every layer pushed the same address — 13+ copies per
+        // click, so Back went nowhere. A layer now adds the entry only when the address is not already the target
+        // (the outer layer pushed it); a different module clicked straight after still gets its own entry.
+        const urlV12169 = '#/' + String(nextTab).toLowerCase() + (nextSub ? '/' + String(nextSub).toLowerCase() : '');
+        const pushedV12169 = location.hash === urlV12169 && Boolean(history.state && history.state.smykTab === nextTab);
+        if (!pushedV12169 && !ST890.suppressHistoryPush && (cur.tab !== nextTab || cur.sub !== nextSub)) {
           ST890.navHistory.push(cur);
           if (ST890.navHistory.length > 35) ST890.navHistory.shift();
           try {

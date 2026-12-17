@@ -49,10 +49,11 @@ const ORIGIN_KEY = String(process.env.SAMYAK_UX_ROBOT_ORIGIN_KEY || '');
 const keyHeaders = (extra) => Object.assign({}, extra || {}, ORIGIN_KEY && !IS_LOCAL ? { 'x-samyak-origin-key': ORIGIN_KEY } : {});
 const REMOTE_COOKIE = String(process.env.SAMYAK_UX_ROBOT_COOKIE || '');
 const ROLE_FILTER = arg('roles', '') ? String(arg('roles')).split(',').map((s) => s.trim().toLowerCase()) : null;
-const VER = 'v12.1.68';
+const VER = 'v12.1.69';
 
 const THEMES = ['executive', 'glass', 'vibrant'];
 const VIEWPORTS = [{ width: 1440, height: 900 }, { width: 1280, height: 800 }];
+const MOBILE_VIEWPORT = { width: 390, height: 844 }; // v12.1.69
 const FILTER_MODULES = ['LEADS', 'STUDENTS', 'FRANCHISE', 'PARTNERS', 'TASKS', 'ACCOUNTS', 'HR', 'HIRING'];
 const MATRIX_MODULES = ['HOME', 'LEADS', 'STUDENTS', 'ACCOUNTS', 'HR'];
 // Words a member of staff should never read (Bible §2.40 plain-words rule).
@@ -121,15 +122,15 @@ async function pickStaffFromDb(ids) {
 // Expected locks per role (all GET; the robot never writes).
 const ROLE_PLAN = [
   { key: 'cmd', label: 'CMD', sidebarMust: ['HOME', 'LEADS', 'STUDENTS', 'ACCOUNTS', 'HR', 'MM_PERSONAL'], api: [['/api/v12167/snapshot', 200]] },
-  { key: 'monika', label: 'Sub-Admin (Monika)', sidebarMust: ['HOME', 'STUDENTS', 'OPERATIONS'], sidebarNever: ['MM_PERSONAL'], api: [['/api/v12168/inventory/access', 200], ['/api/v12145/pulse/admin/payroll?ym=2026-12', 403]] },
+  { key: 'monika', label: 'Sub-Admin (Monika)', sidebarMust: ['HOME', 'STUDENTS', 'OPERATIONS'], sidebarNever: ['MM_PERSONAL'], api: [['/api/v12168/inventory/access', 200], ['/api/v12145/pulse/admin/payroll?ym=2026-12', 403], ['/api/v12169/studio/agents', 200], ['/api/v12169/hiring/tasks', 200]] },
   { key: 'meghna', label: 'Sub-Admin (Meghna)', sidebarMust: ['HOME', 'STUDENTS', 'OPERATIONS'], sidebarNever: ['MM_PERSONAL'], api: [['/api/v12168/inventory/access', 200]] },
   { key: 'shankar', label: 'Accounts (Shankar)', sidebarMust: ['HOME', 'ACCOUNTS'], sidebarNever: ['MM_PERSONAL'], api: [] },
   { key: 'rakesh', label: 'HR (Rakesh)', sidebarMust: ['HOME', 'OPERATIONS'], sidebarNever: ['MM_PERSONAL'], api: [['/api/v12168/inventory/access', 200]] },
   { key: 'dev', label: 'Franchise BDM (Dev)', sidebarMust: ['FRANCHISE'], sidebarNever: ['MM_PERSONAL', 'ACCOUNTS'], api: [] },
-  { key: 'priyanka', label: 'Partner Support (Priyanka)', sidebarNever: ['MM_PERSONAL'], api: [['/api/v12145/pulse/admin/payroll?ym=2026-12', 403]] },
-  { key: 'counselor', label: 'Counselor', sidebarMust: ['HOME', 'LEADS', 'STUDENTS'], sidebarNever: ['MM_PERSONAL', 'ACCOUNTS', 'HR', 'FRANCHISE'], api: [['/api/v12168/inventory/access', 403]] },
+  { key: 'priyanka', label: 'Partner Support (Priyanka)', sidebarNever: ['MM_PERSONAL'], api: [['/api/v12145/pulse/admin/payroll?ym=2026-12', 403], ['/api/v12169/partner-support/queue', 200]] },
+  { key: 'counselor', label: 'Counselor', sidebarMust: ['HOME', 'LEADS', 'STUDENTS'], sidebarNever: ['MM_PERSONAL', 'ACCOUNTS', 'HR', 'FRANCHISE'], api: [['/api/v12168/inventory/access', 403], ['/api/v12169/hiring/tasks', 403], ['/api/v12169/partner-support/queue', 403]] },
   { key: 'faculty', label: 'Faculty', sidebarNever: ['MM_PERSONAL', 'ACCOUNTS', 'FRANCHISE'], api: [] },
-  { key: 'arpita', label: 'Partner (Arpita JV)', sidebarNever: ['MM_PERSONAL', 'ACCOUNTS', 'HR', 'VOICE_AI'], api: [['/api/v12168/inventory/access', 403]] }
+  { key: 'arpita', label: 'Partner (Arpita JV)', sidebarNever: ['MM_PERSONAL', 'ACCOUNTS', 'HR', 'VOICE_AI'], api: [['/api/v12168/inventory/access', 403], ['/api/v12169/studio/agents', 403]] }
 ];
 // The private 👑 MM vault: CMD owns it; the ACL gives Shankar / Rakesh (and Zahid) the Assets sub-tab only; everyone else 403.
 const VAULT_PROBE = '/api/v970/mm/bootstrap';
@@ -437,8 +438,11 @@ async function sidebarItems(page) {
 async function navState(page) {
   return page.evaluate(() => {
     const vis = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden'; };
-    const classic = !document.querySelector('#smyk12153Sidebar [data-sb-item]');
-    const active = classic ? [String((window.STATE || {}).activeTab || '').toUpperCase()] : Array.from(document.querySelectorAll('#smyk12153Sidebar [data-sb-item].is-active')).map((e) => e.getAttribute('data-sb-item'));
+    // Classic top bar: the Pro sidebar stays in the page hidden (its marks are stale), so read what a person sees —
+    // the active top-bar tab; modules with no top-bar tab (HR, Accounts … via ☰ Menu) fall back to the open module.
+    const classic = document.documentElement.getAttribute('data-smyk-layout') === 'classic' || !Array.from(document.querySelectorAll('#smyk12153Sidebar [data-sb-item]')).some(vis);
+    const topActive = Array.from(document.querySelectorAll('#smyk700AppleHeader [data-tab].active, #smyk700AppleHeader [data-tab][aria-current="page"]')).filter(vis).map((e) => String(e.getAttribute('data-tab')).toUpperCase()).filter((t) => !/^(MENU|FORMS)$/.test(t));
+    const active = classic ? (topActive.length ? Array.from(new Set(topActive)) : [String((window.STATE || {}).activeTab || '').toUpperCase()]) : Array.from(document.querySelectorAll('#smyk12153Sidebar [data-sb-item].is-active')).filter(vis).map((e) => e.getAttribute('data-sb-item'));
     const stage = (document.getElementById('smyk700AppleOsStage') || document.body);
     const bars = Array.from(document.querySelectorAll('.smyk12111-subtab-bar')).filter(vis);
     const barOwners = bars.map((b) => b.getAttribute('data-smyk-mod') || b.getAttribute('data-tab') || (b.closest('[data-smyk-mod]') && b.closest('[data-smyk-mod]').getAttribute('data-smyk-mod')) || '');
@@ -809,6 +813,12 @@ async function checkRole(browser, R, email, world) {
       if (VAULT_ASSETS_ONLY.has(R.key)) check('roles', v.s === 403 || (v.s === 200 && (!v.subs || (v.subs.length === 1 && v.subs[0] === 'ASSETS'))), tag, `MM vault → ${v.s} ${v.subs ? v.subs.join(',') : ''} (Assets only)`);
       else check('roles', v.s === 403 || v.s === 401, tag, `private vault ${VAULT_PROBE} → ${v.s} (must be 403)`);
     }
+    if (R.key === 'arpita') {
+      // v12.1.69: zero paid features — the Right-Edge Dock AI Agent button is never shown to a Partner.
+      await page.waitForTimeout(1500);
+      const dock = await page.evaluate(() => Array.from(document.querySelectorAll('#smyk12127EdgeTalkingAgentBtn, [data-edge-btn="TALKING_AI_AGENT"]')).filter((b) => { const r = b.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(b).visibility !== 'hidden'; }).length).catch(() => -1);
+      check('roles', dock === 0, tag, `dock AI Agent button visible to a Partner (${dock})`);
+    }
     if (R.key === 'arpita' && world && world.brandOwnedNames && world.brandOwnedNames.size) {
       const leak = await page.evaluate((names) => { const t = (document.getElementById('smyk700AppleOsStage') || document.body).innerText.toLowerCase(); return names.filter((n) => n.length > 8 && t.includes(n)).slice(0, 5); }, Array.from(world.brandOwnedNames));
       check('roles', leak.length === 0, tag, 'Brand-Owned centres visible to a Partner: ' + leak.join(', '));
@@ -819,6 +829,74 @@ async function checkRole(browser, R, email, world) {
     fail('roles', tag, 'robot error: ' + String(e.message).slice(0, 160));
     await shot(page, 'role_' + R.key);
   } finally { await ctx.close(); }
+}
+
+// ------------------------------------------------------------------------------------------------ v12.1.69 ----
+// Opens the Studio the way a person does — never through a JS shortcut:
+//   desktop: hover the right edge (the dock tucks off-screen until hovered), then click 🎙️ AI Agent;
+//   phone (≤768 px, no Right-Edge Dock): bottom dock ⋯ More → 🎙️ AI Agent — Voice AI Studio.
+async function openStudioFromDock(page) {
+  const vp = page.viewportSize() || VIEWPORTS[0];
+  let found = false;
+  if (vp.width <= 768) {
+    const more = await page.$('#smyk1214DockMoreBtn');
+    if (more) {
+      await more.click({ timeout: 4000 }).catch(() => {});
+      const b = await page.waitForSelector('#s169MoreStudioBtn', { state: 'visible', timeout: 4000 }).catch(() => null);
+      if (b) { found = true; await b.click({ timeout: 4000 }).catch(() => {}); }
+    }
+  } else {
+    await page.mouse.move(vp.width - 3, Math.round(vp.height / 2));
+    await sleep(700);
+    const btn = await page.$('#smyk12127EdgeTalkingAgentBtn, [data-edge-btn="TALKING_AI_AGENT"]');
+    if (btn) { found = true; await btn.click({ timeout: 4000 }).catch(() => {}); }
+  }
+  for (let i = 0; i < 60; i++) { const n = await page.evaluate(() => document.querySelectorAll('#s169Studio:not([hidden]) .s169-agent').length).catch(() => 0); if (n) return { viaDock: found, agents: n }; await sleep(100); }
+  return { viaDock: found, agents: 0 };
+}
+async function checkStudio(page, log, tag) {
+  await nav(page, 'HOME');
+  const o = await openStudioFromDock(page);
+  check('studio', o.viaDock, tag, 'Right-Edge Dock AI Agent button not found');
+  check('studio', o.agents === 4, tag, `Voice AI Studio shows ${o.agents} agents (CMD expects Priya, Riya, Meera, Ananya)`);
+  const info = await page.evaluate(() => ({ names: Array.from(document.querySelectorAll('#s169Studio .s169-agent b')).map((b) => b.textContent.trim()), nums: Array.from(document.querySelectorAll('#s169Studio .s169-num')).map((x) => x.textContent), policy: (document.querySelector('#s169Studio [data-s169-policy]') || {}).textContent || '' }));
+  check('studio', ['Priya', 'Riya', 'Meera', 'Ananya'].every((n) => info.names.includes(n)), tag, 'agents: ' + info.names.join(', '));
+  check('studio', info.nums.every((t) => /\+91\d{10}/.test(t) && /taught/.test(t)), tag, 'every agent shows its desk number and taught count');
+  check('studio', /1 AI call at a time/.test(info.policy), tag, 'calling policy strip missing: ' + info.policy.slice(0, 80));
+  await page.click('#s169Studio [data-s169-desk="student_leads"]').catch(() => {});
+  await page.waitForTimeout(300);
+  const sw = await page.evaluate(() => (document.querySelector('#s169Studio .s169-agent.on b') || {}).textContent || '');
+  check('studio', sw === 'Riya', tag, 'switcher did not select Riya: ' + sw);
+  await page.click('#s169Studio .s169-prompt').catch(() => {}); await page.waitForTimeout(150);
+  check('studio', await page.evaluate(() => { const e = document.getElementById('s169Studio'); return Boolean(e && !e.hidden); }), tag, 'a click inside the Studio closed it');
+  await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+  check('studio', await page.evaluate(() => { const e = document.getElementById('s169Studio'); return !e || e.hidden; }), tag, 'Esc did not close the Studio');
+  await openStudioFromDock(page);
+  await page.click('#s169Studio [data-s169="close"]').catch(() => {}); await page.waitForTimeout(200);
+  check('studio', await page.evaluate(() => { const e = document.getElementById('s169Studio'); return !e || e.hidden; }), tag, '× did not close the Studio');
+  await reportLog(tag + ' · Studio', log);
+}
+async function checkMobile(page, log, tag) {
+  for (const m of ['HOME', 'LEADS', 'STUDENTS', 'TASKS']) {
+    await nav(page, m).catch(() => {});
+    await waitStage(page, 8000).catch(() => {});
+    await page.waitForTimeout(400);
+    const o = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, w: window.innerWidth }));
+    check('mobile', o.sw <= o.w + 1, `${tag} · ${m}`, `page scrolls sideways (${o.sw} px wide on a ${o.w} px screen)`);
+  }
+  const s = await openStudioFromDock(page);
+  check('mobile', s.agents === 4, tag, `Studio did not open from the dock on a phone (${s.agents} agents)`);
+  const g = await page.evaluate(() => {
+    const st = document.getElementById('s169Studio'); if (!st) return null;
+    const r = st.getBoundingClientRect();
+    const small = Array.from(st.querySelectorAll('.s169-btn, .s169-x, .s169-agent, .s169-mini, .s169-link, .s169-pill, .s169-chk')).filter((b) => { const q = b.getBoundingClientRect(); return q.width > 0 && (q.height < 44 || q.width < 44); }).map((b) => (b.textContent || '').trim().slice(0, 16) + ' ' + Math.round(b.getBoundingClientRect().width) + 'x' + Math.round(b.getBoundingClientRect().height));
+    return { w: Math.round(r.width), vw: window.innerWidth, sw: st.scrollWidth, cw: st.clientWidth, small };
+  });
+  check('mobile', g && g.w >= g.vw - 1, tag, `Studio is not a full-width sheet (${g && g.w} of ${g && g.vw} px)`);
+  check('mobile', g && g.sw <= g.cw + 1, tag, 'Studio scrolls sideways');
+  check('mobile', g && g.small.length === 0, tag, 'tap targets under 44 px: ' + (g ? g.small.slice(0, 6).join(' | ') : ''));
+  await page.keyboard.press('Escape').catch(() => {});
+  await reportLog(tag, log);
 }
 
 // ------------------------------------------------------------------------------------------------ public sweep ----
@@ -933,8 +1011,28 @@ async function main() {
           check('themes', tc.blurRows === 0, `theme ${th}`, `${tc.blurRows} table rows / list items carry backdrop-filter`);
           if (th === 'glass') check('themes', tc.shell.every((v) => /blur/.test(v)), `theme ${th}`, 'shell layers not frosted: ' + tc.shell.join(' / '));
         }
+        await safe('studio', 'CMD · Voice AI Studio', () => checkStudio(page, log, 'CMD 1440'));
         meta.blocked += ctx.__blocked.length;
         await ctx.close();
+        // ---- Mobile 390×844 (v12.1.69): no sideways scroll on the main modules, Studio as a full-width sheet, 44 px taps.
+        {
+          const cm = await browser.newContext({ viewport: MOBILE_VIEWPORT, isMobile: true, hasTouch: true, deviceScaleFactor: 2, locale: 'en-IN', timezoneId: 'Asia/Kolkata' });
+          cm.__blocked = [];
+          await cm.route('**/*', (route) => {
+            const req = route.request(); let u; try { u = new URL(req.url()); } catch (_e) { return route.abort(); }
+            if (u.protocol === 'data:' || u.protocol === 'blob:') return route.continue();
+            if (u.origin !== ORIGIN) return route.abort();
+            const headers = Object.assign({}, req.headers()); if (ORIGIN_KEY && !IS_LOCAL) headers['x-samyak-origin-key'] = ORIGIN_KEY;
+            if (req.method() !== 'GET' && req.method() !== 'HEAD' && u.pathname.startsWith('/api/') && u.pathname !== '/api/auth/gate-session') { cm.__blocked.push(req.method() + ' ' + u.pathname); return route.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true,"robotBlocked":true}' }); }
+            return route.continue({ headers });
+          });
+          const pm = await cm.newPage(); const lm = watchPage(pm, 'mobile');
+          try {
+            await signIn(cm, ids.cmd); await bootPortal(pm, 'executive');
+            await checkMobile(pm, lm, 'CMD 390 mobile');
+          } catch (e) { fail('mobile', 'CMD 390 mobile', 'robot error: ' + String(e.message).slice(0, 140)); await shot(pm, 'mobile'); }
+          meta.blocked += cm.__blocked.length; await cm.close();
+        }
         // ---- Matrix: 2 viewports × 2 layouts × 3 themes on the busiest modules (geometry + contrast)
         if (!QUICK) {
           for (const vp of VIEWPORTS) {
