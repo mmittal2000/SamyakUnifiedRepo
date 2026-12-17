@@ -1083,7 +1083,7 @@
 | **Not provisioned** | all `/api/v12171/pulse/*` | Migration `v12171/001` not applied | `503 PULSE_SLOTS_NOT_PROVISIONED` | Apply migration |
 | **Receipt pause / GAS freeze / MM Vault (kept)** | `/api/v12132/receipts/*`, `/verify-receipt/*`, `gas/`, `/api/v1040/cmd/mm-and-samyak-vaults` | — | `403` paused; no GAS change; Vault `403` for non-CMD | CMD only |
 
-## 49. v12.1.72 P0 Hisab Sync + CRM Cold Start + Paid-Zero Guard (Gate 191) — **RELEASE CANDIDATE — preview pending rollout**
+## 49. v12.1.72 P0 Hisab Sync + CRM Cold Start + Paid-Zero Guard (Gate 191) — **LIVE — `00414-9x5`, 100%, 17-Dec-2026** (tag `v12172`; rollback `v12171` = `00411-5tc`)
 
 | Rule | Where | Trigger | Result | Override |
 |---|---|---|---|---|
