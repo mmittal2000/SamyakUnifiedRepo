@@ -594,3 +594,51 @@
   document.addEventListener('samyak:stage-rendered', () => setTimeout(sweep, 120));
   setInterval(sweep, 2500);
 })();
+
+/* ===== E2. Home revenue card = the shared figure (display only) =====
+ * The Home "Brand-owned revenue" card is filled by the bootstrap overlay only when the canonical snapshot is already
+ * warm; otherwise it falls back to an older sub-admin figure (e.g. ₹16.5 L while Finance says ₹29.1 L). Once
+ * /api/v12174/one-numbers answers, the card's value and target line show that one figure. */
+(function () {
+  'use strict';
+  if (window.__SAMYAK_V12174_E2__) return;
+  window.__SAMYAK_V12174_E2__ = true;
+  let one = null; let at = 0; let busy = false;
+  const inr = (n) => '₹' + Math.round(Number(n) || 0).toLocaleString('en-IN');
+  const lakh = (n) => '₹' + (Math.round((Number(n) || 0) / 1000) / 100).toFixed(2) + 'L';
+  function load() {
+    if (busy || (one && Date.now() - at < 60000)) return;
+    busy = true;
+    fetch('/api/v12174/one-numbers', { credentials: 'same-origin', cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (d && d.ok) { one = d; at = Date.now(); window.oneNumbersV12174 = d; paint(); } })
+      .catch(() => {})
+      .then(() => { busy = false; });
+  }
+  window.getOneNumbersV12174 = () => one;
+  function paint() {
+    const w = document.getElementById('smyk733CmdBoWidget1');
+    if (!w) return;
+    if (!one) { load(); return; }
+    const rv = one.revenue; if (!rv || !(rv.brandOwnedMonthRs > 0)) return;
+    const val = [...w.querySelectorAll('div')].find((d) => !d.children.length && /^\s*₹[\d,]+\s*$/.test(d.textContent || ''));
+    const want = inr(rv.brandOwnedMonthRs);
+    if (val && val.textContent.trim() !== want) { val.textContent = want; val.title = rv.label + ' · ' + rv.netLabel + ': ' + inr(rv.netRs); }
+    if (one.target && one.target.rs > 0) {
+      // "NN% Pro-Rata (Day d/D)" badge recomputed from the same figure and target.
+      [...w.querySelectorAll('span')].forEach((sp) => {
+        const m = !sp.children.length && /^\s*[\d.]+% Pro-Rata \(Day (\d+)\/(\d+)\)\s*$/.exec(sp.textContent || '');
+        if (!m) return;
+        const pr = one.target.rs * Number(m[1]) / Number(m[2]);
+        const txt = (pr > 0 ? (Math.round((rv.brandOwnedMonthRs / pr) * 1000) / 10) : 0) + '% Pro-Rata (Day ' + m[1] + '/' + m[2] + ')';
+        if (sp.textContent.trim() !== txt) sp.textContent = txt;
+      });
+      [...w.querySelectorAll('div')].forEach((d) => {
+        if (d.children.length || !/^\s*Target:/i.test(d.textContent || '') || /Stretch|Dec-|Jan-|Feb-/.test(d.textContent)) return;
+        d.textContent = 'Target: ' + lakh(one.target.rs) + ' · ' + one.target.label;
+      });
+    }
+  }
+  document.addEventListener('samyak:stage-rendered', () => setTimeout(paint, 200));
+  setInterval(paint, 3000);
+})();

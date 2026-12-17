@@ -128,6 +128,7 @@ function fakeRes() {
   const v1063 = read(path.join(SERVER, 'samyak_v1063_my_today_guides_edge_alumni_engine.js'));
   check('E7 Home cash tile no longer claims a fixed "9 Custodians"', !/'9 Custodians · = Custodian Cash/.test(v1063) && /Same figure as Hisab custodian cash/.test(v1063));
   check('E8 Voice AI scripts quote the live centre count from its own tile', /Active Centers\\b\/\)/.test(jsSrc) && /117\(\?=/.test(jsSrc));
+  check('E9 Home revenue card repainted from the shared figure when the bootstrap fell back (display only, GET only)', /__SAMYAK_V12174_E2__/.test(jsSrc) && /getElementById\('smyk733CmdBoWidget1'\)/.test(jsSrc) && /fetch\('\/api\/v12174\/one-numbers'/.test(jsSrc));
   const dd = require(path.join(SERVER, 'samyak_v12174_drive_dates.js'));
   const NOW = Date.UTC(2026, 11, 18, 6, 0);
   check('F1 past 2nd-Saturday PRD date → next 2nd Saturday (9 Jan 2027)', dd.freshDriveDatesV12174('Next 2nd-Saturday PRD: 12-Dec-2026', NOW) === 'Next 2nd-Saturday PRD: 9-Jan-2027');
