@@ -1,4 +1,4 @@
-/* Samyak One v12.1.74 (Gate 192) — UI fix release (display only).
+/* Samyak One v12.1.74 (Gate 193) — UI fix release (display only).
  * Batch A — one phone shell + one bottom bar (switchable by CMD in Admin, no deploy):
  *   - phones (≤ 768 px) open every module directly (Mobile App Mode no longer hides the stage);
  *   - one bottom bar #smyk12174MobileBar: Home · Pulse · Approvals · ⚡ CMD (CMD) / ☰ More (others), role-filtered;

@@ -836,7 +836,7 @@ function mountV12115PrivacyFirewallAndKanhaRoutes(app, deps = {}) {
               }
             }
             mtdBoRs = Number((pgT && pgT.brandOwned && pgT.brandOwned.collectedRs) || 0);
-            // v12.1.74 (Gate 192): one number everywhere — quote the same brand-owned month figure as Home / Finance.
+            // v12.1.74 (Gate 193): one number everywhere — quote the same brand-owned month figure as Home / Finance.
             try { const one = await require('./samyak_v12174_ui_fix_engine').revenueCoreV12174(pool); if (one && one.brandOwnedMonthRs > 0) mtdBoRs = one.brandOwnedMonthRs; } catch (_eOne) { /* keep the older figure */ }
           } else {
             const tQ = await pool.query(`
@@ -879,7 +879,7 @@ function mountV12115PrivacyFirewallAndKanhaRoutes(app, deps = {}) {
               mtdRs = Number(pgT.brandOwned.collectedRs || 0);
               targetRs = Number(pgT.brandOwned.monthlyBenchmarkRs || 8220000);
             }
-            // v12.1.74 (Gate 192): one number everywhere — the same collection and target the Home card shows.
+            // v12.1.74 (Gate 193): one number everywhere — the same collection and target the Home card shows.
             try {
               const one = await require('./samyak_v12174_ui_fix_engine').revenueCoreV12174(pool);
               if (one && one.brandOwnedMonthRs > 0) mtdRs = one.brandOwnedMonthRs;
@@ -1013,7 +1013,7 @@ function mountV12115PrivacyFirewallAndKanhaRoutes(app, deps = {}) {
             ]);
             frLeadsCnt = Number((fq.rows && fq.rows[0] && fq.rows[0].cnt) || 0);
             mtdBoRs = Number((pgT && pgT.brandOwned && pgT.brandOwned.collectedRs) || 0);
-            // v12.1.74 (Gate 192): one number everywhere — quote the same brand-owned month figure as Home / Finance.
+            // v12.1.74 (Gate 193): one number everywhere — quote the same brand-owned month figure as Home / Finance.
             try { const one = await require('./samyak_v12174_ui_fix_engine').revenueCoreV12174(pool); if (one && one.brandOwnedMonthRs > 0) mtdBoRs = one.brandOwnedMonthRs; } catch (_eOne) { /* keep the older figure */ }
           }
         }

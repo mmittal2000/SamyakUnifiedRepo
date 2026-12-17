@@ -1,6 +1,6 @@
 'use strict';
 /**
- * v12.1.74 (Gate 192) — never show or say a placement-drive date that has already passed.
+ * v12.1.74 (Gate 193) — never show or say a placement-drive date that has already passed.
  *
  * Samyak's drives repeat on fixed Saturdays: the 2nd Saturday is the FREE Placement Readiness Drive (PRD) and the
  * 3rd Saturday is the Mega Corporate Placement Drive. Scripts, banners and AI prompts were written with fixed dates

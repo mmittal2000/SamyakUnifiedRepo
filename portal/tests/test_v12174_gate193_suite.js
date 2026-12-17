@@ -1,5 +1,5 @@
 'use strict';
-/* Gate 192 — v12.1.74 UI fix release (display only).
+/* Gate 193 — v12.1.74 UI fix release (display only).
  *  A. One phone shell + one bottom bar, CMD on/off switch (portal_settings, CMD-only PUT, default ON).
  *  Z. Safety: GAS frozen, receipt pause untouched, no CMD literal, no secrets, no hard deletes, no money/ledger/approval
  *     write code touched, existing hook ids/globals kept, layer registered in boot assets + SSR template + bundle. */
@@ -149,8 +149,10 @@ function fakeRes() {
   check('Z3 boot bundle rebuilt with the layer', bootTxt.includes('samyak-v12174-ui-fix.js'));
   const idx = read(path.join(SERVER, 'index.js'));
   check('Z4 ui-fix routes mounted in index.js', /samyak_v12174_ui_fix_engine'\)\.mountV12174UiFixRoutes\(app/.test(idx));
-  const diffNames = (() => { try { return execFileSync('git', ['diff', '--name-only', 'main', '--'], { cwd: REPO, encoding: 'utf8' }); } catch (_e) { return ''; } })();
-  const diffAdded = (() => { try { return execFileSync('git', ['diff', 'main', '--', 'portal/server', 'portal/public/portal-cdn/v260/samyak-v12174-ui-fix.js'], { cwd: REPO, encoding: 'utf8' }).split('\n').filter((l) => l.startsWith('+') && !l.startsWith('+++')).join('\n'); } catch (_e) { return ''; } })();
+  // Compare with where this branch left main (origin/main when fetched — the local main ref can be stale).
+  const BASE = (() => { for (const ref of ['origin/main', 'main']) { try { return execFileSync('git', ['merge-base', 'HEAD', ref], { cwd: REPO, encoding: 'utf8' }).trim(); } catch (_e) { /* next */ } } return 'main'; })();
+  const diffNames = (() => { try { return execFileSync('git', ['diff', '--name-only', BASE, '--'], { cwd: REPO, encoding: 'utf8' }); } catch (_e) { return ''; } })();
+  const diffAdded = (() => { try { return execFileSync('git', ['diff', BASE, '--', 'portal/server', 'portal/public/portal-cdn/v260/samyak-v12174-ui-fix.js'], { cwd: REPO, encoding: 'utf8' }).split('\n').filter((l) => l.startsWith('+') && !l.startsWith('+++')).join('\n'); } catch (_e) { return ''; } })();
   check('Z5 GAS @352 frozen: no gas/ file changed on this branch', !/^gas\//m.test(diffNames) && !/^portal\/gas\//m.test(diffNames));
   check('Z6 digital fee receipt pause untouched', !/SAMYAK_DIGITAL_FEE_RECEIPT_ENABLED/.test(diffAdded));
   check('Z7 no CMD address literal added', !diffAdded.includes(CMD_LOCAL + AT));
@@ -161,7 +163,7 @@ function fakeRes() {
   check('Z11 the only DB write added is the CMD switch upsert', (diffAdded.match(/\b(INSERT INTO|UPDATE\s+[a-z_]+\s+SET)\b/gi) || []).length <= 1);
   check('Z12 every [skip ci]-free hook id kept: smyk1130MobileBottomNav, smyk1214MobileDock, smyk710MenuBtn still built by their modules', read(path.join(V260, 'samyak-v700-apple-os.js')).includes("bar.id = 'smyk1130MobileBottomNav'") && read(path.join(V260, 'samyak-v700-apple-os.js')).includes('id="smyk710MenuBtn"'));
 
-  console.log(`\nGate 192: ${pass} passed, ${fail} failed`);
+  console.log(`\nGate 193: ${pass} passed, ${fail} failed`);
   if (fail) { console.log('FAILED: ' + failures.join(' | ')); process.exitCode = 1; }
   setTimeout(() => process.exit(process.exitCode || 0), 50).unref();
-})().catch((e) => { console.log('Gate 192 crashed', e && e.stack); process.exit(1); });
+})().catch((e) => { console.log('Gate 193 crashed', e && e.stack); process.exit(1); });

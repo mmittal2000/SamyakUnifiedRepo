@@ -1,6 +1,6 @@
 'use strict';
 /**
- * v12.1.74 (Gate 192) — UI fix release: display-only switches.
+ * v12.1.74 (Gate 193) — UI fix release: display-only switches.
  *   GET /api/v12174/ui-flags  → { ok, flags: { mobileShell: bool }, canEdit }     (any signed-in user)
  *   PUT /api/v12174/ui-flags  { mobileShell: bool } → { ok, flags }                 (CMD only, verified cookie identity)
  * The phone layout switch ("one mobile shell + one bottom bar") lives in the existing portal_settings key/value table

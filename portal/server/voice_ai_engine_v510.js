@@ -330,7 +330,7 @@ function sanitizeVoiceReplyGuardrailsV510(rawReply, { department = 'COURSE_B2C',
     }
   }
 
-  // v12.1.74 (Gate 192): a past 2nd / 3rd-Saturday drive date is never spoken — it moves to the next occurrence.
+  // v12.1.74 (Gate 193): a past 2nd / 3rd-Saturday drive date is never spoken — it moves to the next occurrence.
   text = freshDriveDatesSafeV12174(text);
 
   text = text
@@ -2284,7 +2284,7 @@ function buildDepartmentSystemPromptV510({
   ].map((line) => freshDriveDatesSafeV12174(line)).join('\n'); // v12.1.74: never prompt a past drive date
 }
 
-// v12.1.74 (Gate 192): past 2nd / 3rd-Saturday drive dates move to the next occurrence (samyak_v12174_drive_dates.js).
+// v12.1.74 (Gate 193): past 2nd / 3rd-Saturday drive dates move to the next occurrence (samyak_v12174_drive_dates.js).
 function freshDriveDatesSafeV12174(line) {
   try { return require('./samyak_v12174_drive_dates').freshDriveDatesV12174(line); } catch (_e) { return line; }
 }
