@@ -242,6 +242,8 @@
       host = document.createElement('div'); host.id = 's163ApprHub';
       stageEl.parentNode.insertBefore(host, stageEl);
     }
+    // v12.1.73: the 3-tab hub (Act Now · Waiting on Others · Done & Auto-Approved) replaces this list when loaded.
+    if (window.SamyakV12173 && typeof window.SamyakV12173.renderHub === 'function') { window.SamyakV12173.renderHub(host); return; }
     renderApprovals(host).then(function (ok) { if (!ok) host.innerHTML = ''; }, function () { host.innerHTML = ''; });
   }
   // ------------------------------------------------------------------ Batches ----

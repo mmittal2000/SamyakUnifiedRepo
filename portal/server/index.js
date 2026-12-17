@@ -362,6 +362,13 @@ samyakV12168.startV12168Workers({ getPool: () => pool });
 // routing, Kanha follow-ups, Partner Support L1/L2 queue, release run. Every /api/v12169/* route is 401 signed out.
 require('./samyak_v12169_release_engine').mountV12169Routes(app, { getPool: () => pool, samyakV700 });
 require('./samyak_v12169_release_engine').startV12169Workers({ getPool: () => pool, samyakV700 });
+// v12.1.73 (Gate 192): 3-tab Approvals hub + structured correction form (queue only), Ask Kanha SOP brain (pre-routes
+// in front of the v12115 brain), Samyak Pulse on the portal login (policy, face + liveness, retires the ESS code/DOB
+// login for linked staff — pre-routes in front of v12145), CMD-only tab. Every /api/v12173/* route is 401 signed out.
+const samyakV12173 = require('./samyak_v12173_release_engine');
+samyakV12173.mountV12173PreRoutes(app, { getPool: () => pool, samyakV700 });
+samyakV12173.mountV12173Routes(app, { getPool: () => pool, samyakV700 });
+samyakV12173.startV12173BootJobs({ getPool: () => pool });
 // v12.1.61 (Gate 180): Partner / non-Brand-Owned zero-paid-features firewall (Bolna, Voice AI, WA Cloud API sends, SMS,
 // Public Enrichment) + retired Old-Lead AI Caller (Row 11) — mounted before every paid route below.
 const samyakV12161 = require('./samyak_v12161_release_engine');

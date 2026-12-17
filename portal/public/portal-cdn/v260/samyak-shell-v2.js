@@ -1228,6 +1228,7 @@
     div.textContent = text;
     log.appendChild(div);
     log.scrollTop = log.scrollHeight;
+    return div;
   }
 
   // v12.1.51: one executor for the server's structured uiActions (< 300 ms, no extra round trip)
@@ -1309,7 +1310,9 @@
       });
       var data = await res.json().catch(function () { return null; });
       replyText = stripNonFirstTurnRadhe((data && (data.reply || data.answer)) || 'Ji bataiye, kis student, lead ya course ke baare mein madad karun?', false);
-      appendChatMsgV2('kanha', replyText);
+      var kanhaMsgEl = appendChatMsgV2('kanha', replyText);
+      // v12.1.73: Open Screen · Show Me How · 👍 Helpful · 🤷 Didn't Answer under each live answer.
+      try { if (kanhaMsgEl && window.SamyakV12173 && window.SamyakV12173.decorateKanhaAnswer) window.SamyakV12173.decorateKanhaAnswer(kanhaMsgEl, data, q); } catch (_eDec) {}
       if (shouldSpeak) speakKanhaClickOnlyV2(replyText, { fromUserTurn: true, msgId: msgId });
       try {
         if (data && Array.isArray(data.uiActions) && data.uiActions.length && runUiActionsV12151(data.uiActions, q)) {
