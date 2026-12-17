@@ -1121,7 +1121,7 @@
 | **Restore batch c** | `samyak_data_fix_audit_v12173` actions `RESTORE_FORM`, `RESTORE_RECEIPT`, `UNDO_MERGE`, `UNDO_MOVE`, `UNDO_RECEIPT_MOVE`, `UNDO_PAID` (batch `v12173c-2026-12-17`) | Batch-a correction without exact proof (merge kept only with same mobile, name, branch, course, admission date and paid; move kept only when the `ADM-<eid>` form number names the student) | Row back to its pre-fix state from the backup before-image; restored echo copies carry `possibleDuplicateOfV12173` | CMD |
 | **Admission merges** | `samyak_admission_merges_v12173` (ghost → keeper), `samyak_data_fix_audit_v12173` (before-image per change; actions VOID_DUPLICATE, MOVE_TO_STUDENT, FLAG_HANDOVER, MERGE_ADMISSION, PAID_CORRECTION, RECEIPT_REJECT, RECEIPT_MOVE) | Data-fix batch | Ghost `CANCELLED`, keeper holds the forms; rollback from before-images | — |
 
-## 51. v12.1.73 Zero-Wait Approvals · Ask Kanha SOP Brain · Samyak Pulse · 👑 CMD Tab (Gate 192) — **ROLLING OUT — 17/18-Dec-2026** (tag `v12173`; rollback `v12172` = `00414-9x5`)
+## 51. v12.1.73 Zero-Wait Approvals · Ask Kanha SOP Brain · Samyak Pulse · 👑 CMD Tab (Gate 192) — **LIVE 100 % since 18-Dec-2026 01:24 IST** on `samyak-portal-v3-00849-miw` (tag `v12173g`; rollback `v12173` = `00843-cel`, `v12172` = `00414-9x5`)
 
 | Rule | Where | Trigger | Result | Override |
 |---|---|---|---|---|
@@ -1164,4 +1164,6 @@
 | **Pulse policy access** | `GET` / `POST /api/v12173/pulse/policy`, flags, roster | Not CMD / Sub-Admin / HR / Rakesh | `403` | — |
 | **CMD tab** | `/api/v12173/cmd/*`, `POST /api/v12173/pulse/mode` | Not CMD | `403 CMD_ONLY_V12173`; signed out `401` | — |
 | **Cloud Auto-Fixer switch** | `autofix_control` + v12168 batch worker (15-min tick, leader only) | `enabled = false` or cadence not elapsed | Batch skipped | CMD tab |
+| **Practice punch without face** | `samyak-v12173-release.js` punch sheet; `POST /api/v12173/pulse/punch` | Policy mode `PRACTICE` and no face result | Punch accepted with the GPS / IP / double-tap checks, flag `FACE_MISSING` recorded (Gate 192 C27b) | Hidden in `STRICT` (CMD 1-click) |
+| **Schema retry cool-down** | `ensureSchemaV12173` | Boot DDL fails | 60 s wait before the next attempt; requests never re-run DDL (Gate 192 D19) | `SAMYAK_V12173_SCHEMA=OFF` |
 | **Receipt pause / GAS freeze / MM Vault (kept)** | `/api/v12132/receipts/*`, `/verify-receipt/*`, `gas/`, `/api/v1040/cmd/mm-and-samyak-vaults` | — | `403` paused; no GAS change (Gate 192 E4–E5) | CMD only |
