@@ -34,6 +34,22 @@ const seedHisabV1046 = require('./seed_authoritative_live_hisab_v1046.json');
 
 function cleanStr(v) { return String(v == null ? '' : v).trim(); }
 function cleanLow(v) { return cleanStr(v).toLowerCase(); }
+// v12.1.73 data-trust: a voided / quarantined / cancelled / rejected / deleted form is never revived by the sheet sweep,
+// and a handover awaiting proof stays as it is. Mirrors samyak_v751_is_dead_v12173() in PostgreSQL.
+const DEAD_STATUS_RE_V12173 = /(VOID|QUARANTIN|CANCEL|REJECT|DELETED)/i;
+const DEAD_STATUS_SQL_V12173 = `(UPPER(COALESCE(settlement_status, '')) ~ '(VOID|QUARANTIN|CANCEL|REJECT|DELETED)' OR UPPER(COALESCE(settlement_status, '')) = 'HANDOVER_PROOF_PENDING')`;
+function isDeadFormV12173(f) {
+  if (!f) return true;
+  const st = `${cleanStr(f.settlementStatus)} ${cleanStr(f.status)} ${cleanStr(f.auditStatus)}`;
+  if (DEAD_STATUS_RE_V12173.test(st) || /HANDOVER_PROOF_PENDING/i.test(st)) return true;
+  const pl = f.payload && typeof f.payload === 'object' ? f.payload : null;
+  return !!(pl && (pl.voided === true || pl.voided === 'true'));
+}
+// v12.1.73: a digital payment (PayTM / UPI / QR / bank / card / online) is never cash in a branch's hand, so a sheet
+// "unsettled cash" row must not re-open it. Replaces the old per-ID 2612-22390 / DUE_-332002-1010 patch.
+function isDigitalModeV12173(mode) {
+  return /(paytm|upi|qr|online|bank|neft|imps|rtgs|card|razorpay|cheque|loan)/i.test(cleanStr(mode));
+}
 function nowIstV1046() {
   return new Date(Date.now() + 19800000).toISOString().slice(0, 19).replace('T', ' ') + ' IST';
 }
@@ -353,32 +369,23 @@ function reconcileAuthoritativeFormsMapSyncV1046(deps = {}) {
   const fmap = (samyakV735 && samyakV735.LIVE_STATE_V735 && samyakV735.LIVE_STATE_V735.submittedFormsById)
     || (global.__SAMYAK_LIVE_STATE_V735 && global.__SAMYAK_LIVE_STATE_V735.submittedFormsById);
 
-  if (samyakV700 && samyakV700.ACTIVE_TRUTH_BY_ID_V734 && samyakV700.ACTIVE_TRUTH_BY_ID_V734.has('2612-22288')) {
-    const omRec = samyakV700.ACTIVE_TRUTH_BY_ID_V734.get('2612-22288');
-    if (omRec && String(omRec.c || omRec.course || '').includes(',')) {
-      omRec.c = 'Google Certified Digital Marketing';
-      if (omRec.course) omRec.course = 'Google Certified Digital Marketing';
-    }
-  }
-
+  // v12.1.73: the per-student screen patches that lived here (2612-22288 course, 2612-22390 mode, 2609-21438 extra rows,
+  // 2612-22417 / 2612-22426 injected rows) were removed: PostgreSQL now holds the corrected rows (batch v12173-2026-12-17,
+  // audit table samyak_data_fix_audit_v12173) and the general rules below cover the causes.
   if (!fmap) return { ok: false, reason: 'NO_FMAP' };
 
-  // v10.4.8 Permanent Guard: Sanitize Borkheda Dec 9-11 cycle (WISH-113676 Online 4500 & WISH-980186 CSET-073039-513 Rs.0)
-  // and Murlipura Shakti Singh (2609-21438) triple Rs.3,000 Cash DUE submit even when GAS v32.8/v32.9 pulls live sheet!
-  let _seenShaktiSheetRowV1048 = false;
+  // v12.1.73 general rule (replaces the 2609-21438 / 2612-22390 per-ID filters): the same student, amount and date
+  // entered twice on the sheet is one payment, and a sheet row whose own mode is digital is not cash in hand.
+  const _seenSheetPayKeysV12173 = new Set();
   STATE_V1046.activeUnsettledSheetRows = (STATE_V1046.activeUnsettledSheetRows || []).filter(r => {
     if (!r) return false;
-    const fid = cleanStr(r.formId);
-    const brLow = cleanLow(r.branch);
     const eidUp = cleanStr(r.enrolmentId).toUpperCase();
-    const sDate = normalizeYmdV1046(r.submittedDate);
-    if (fid === 'DUE_-332002-1010' || (eidUp === '2612-22390' && Math.round(Number(r.amountRs || 0)) === 4500)) {
-      return false; // Online PayTM QR Code, not Cash!
-    }
-    // Raw-Sheet Zero-Override (v10.5.1): Borkheda unsettled rows flow directly from 2026 Fees!HISAB!R33 (Rs.3,300)
-    if (eidUp === '2609-21438' && Math.round(Number(r.amountRs || 0)) === 3000 && sDate === '2026-12-11') {
-      if (_seenShaktiSheetRowV1048) return false;
-      _seenShaktiSheetRowV1048 = true;
+    const bkt = cleanStr(r.subTagGroup || 'NEW').toUpperCase();
+    if (bkt !== 'EXP' && isDigitalModeV12173(r.mode)) return false;
+    if (eidUp && bkt !== 'EXP') {
+      const k = `${eidUp}|${Math.round(Number(r.amountRs || 0))}|${normalizeYmdV1046(r.submittedDate)}`;
+      if (_seenSheetPayKeysV12173.has(k)) return false;
+      _seenSheetPayKeysV12173.add(k);
     }
     return true;
   });
@@ -394,11 +401,7 @@ function reconcileAuthoritativeFormsMapSyncV1046(deps = {}) {
   for (const f of allExisting) {
     if (!f || !f.formId) continue;
     if (f.submittedDate) f.submittedDate = normalizeYmdV1046(f.submittedDate);
-    if (cleanStr(f.enrolmentId).toUpperCase() === '2612-22288') {
-      f.course = 'Google Certified Digital Marketing';
-      f.studentOrTitle = 'Om Kanwar · Google Certified Digital Marketing';
-      if (f.payload && typeof f.payload === 'object') f.payload.course = 'Google Certified Digital Marketing';
-    }
+    if (isDeadFormV12173(f)) continue; // v12.1.73: a voided duplicate is never a match target
     const brLow = cleanLow(f.branch);
     if (!CANONICAL_34_LOW_SET_V1046.has(brLow)) continue;
     const bkt = getCashFormSubBucketV1046(f);
@@ -421,8 +424,10 @@ function reconcileAuthoritativeFormsMapSyncV1046(deps = {}) {
     const srAmt = Number(sr.amountRs || 0);
 
     let chosen = null;
-    if (fmap.has(sr.formId) && !matchedExistingIds.has(sr.formId)) {
-      chosen = fmap.get(sr.formId);
+    const ownV12173 = fmap.get(sr.formId);
+    const ownDeadV12173 = !!(ownV12173 && isDeadFormV12173(ownV12173));
+    if (ownV12173 && !ownDeadV12173 && !matchedExistingIds.has(sr.formId)) {
+      chosen = ownV12173;
     }
     if (!chosen && srEid) {
       chosen = poolList.find(c =>
@@ -439,6 +444,15 @@ function reconcileAuthoritativeFormsMapSyncV1046(deps = {}) {
         && Math.abs(Number(c.amountRs || 0) - srAmt) <= 1
         && dayDiffV1046(c.submittedDate, normDate) <= 3
       ) || null;
+    }
+
+    // v12.1.73: this sheet row's own portal copy was voided as a duplicate and no live twin matched above: it is
+    // already accounted for, so it is not cloned back in.
+    if (!chosen && ownDeadV12173) continue;
+    // v12.1.73: a digital payment matched to a cash sheet row is not cash in hand; keep it as the portal has it.
+    if (chosen && bkt !== 'EXP' && isDigitalModeV12173(chosen.mode || chosen.paymentMode)) {
+      matchedExistingIds.add(chosen.formId);
+      continue;
     }
 
     if (chosen) {
@@ -480,34 +494,13 @@ function reconcileAuthoritativeFormsMapSyncV1046(deps = {}) {
     }
   }
 
-  // Force DUE_-332002-1010 -> PayTM QR Code & deduplicate extra 2609-21438 Shakti Singh 11-Dec rows in fmap
-  let _keptShaktiFidV1048 = fmap.has('DUE_-155014-6568') ? 'DUE_-155014-6568' : null;
-  for (const [kFid, fv] of Array.from(fmap.entries())) {
-    if (!fv) continue;
-    const eidUp = cleanStr(fv.enrolmentId).toUpperCase();
-    if (kFid === 'DUE_-332002-1010' || (eidUp === '2612-22390' && Math.round(Number(fv.amountRs || 0)) === 4500 && cleanLow(fv.formType).includes('due'))) {
-      fv.mode = 'PayTM QR Code';
-      fv.paymentMode = 'PayTM QR Code';
-      fv.settled = true;
-      fv.authoritativeUnsettledSheetV1046 = false;
-      matchedExistingIds.delete(kFid);
-    }
-    if (eidUp === '2609-21438' && Math.round(Number(fv.amountRs || 0)) === 3000 && normalizeYmdV1046(fv.submittedDate) === '2026-12-11') {
-      if (!_keptShaktiFidV1048) {
-        _keptShaktiFidV1048 = kFid;
-      } else if (kFid !== _keptShaktiFidV1048) {
-        matchedExistingIds.delete(kFid);
-        fmap.delete(kFid);
-      }
-    }
-  }
-
   let markedSettledCount = 0;
   for (const f of fmap.values()) {
     if (!f || !f.formId) continue;
     const brLow = cleanLow(f.branch);
     if (!CANONICAL_34_LOW_SET_V1046.has(brLow)) continue;
     if (matchedExistingIds.has(f.formId)) continue;
+    if (isDeadFormV12173(f)) continue; // v12.1.73: never relabel a voided row as accounted
     if (STATE_V1046.portalAddedUnsettledIdsSinceSync.has(f.formId)) continue;
     const bkt = getCashFormSubBucketV1046(f);
     if (!bkt || bkt === 'SETTLEMENT') continue;
@@ -559,33 +552,6 @@ function reconcileAuthoritativeFormsMapSyncV1046(deps = {}) {
     }
   }
 
-  fmap.delete('ADM-261210-22417');
-  fmap.delete('ADM-261210-22426');
-  let hasVb17 = false, hasVb26 = false;
-  for (const fv of fmap.values()) {
-    const eidUp = cleanStr(fv && fv.enrolmentId).toUpperCase();
-    if (eidUp === '2612-22417') { fv.amountRs = 4500; hasVb17 = true; }
-    if (eidUp === '2612-22426') { fv.amountRs = 7500; hasVb26 = true; }
-  }
-  if (!hasVb17) {
-    fmap.set('NEW_-997298-8179', {
-      formId: 'NEW_-997298-8179', submittedDate: '2026-12-10', formType: 'NEW_ADMISSION',
-      formTypeLabel: '🎓 New Admission', subTagGroup: 'NEW', enrolmentId: '2612-22417',
-      studentName: 'Vinod Bangara', studentOrTitle: 'Vinod Bangara · MICROSOFT CERTIFIED MS Office',
-      branch: 'RJ - Jaipur - Gopalpura', amountRs: 4500, totalFeesRs: 4500, mode: 'PayTM QR Code',
-      settled: true, proofAttached: true, settlementStatus: 'AUTO_APPROVED_VERIFIED', submittedBy: 'JP - Pinki Chopra'
-    });
-  }
-  if (!hasVb26) {
-    fmap.set('NEW_-319236-3563', {
-      formId: 'NEW_-319236-3563', submittedDate: '2026-12-10', formType: 'NEW_ADMISSION',
-      formTypeLabel: '🎓 New Admission', subTagGroup: 'NEW', enrolmentId: '2612-22426',
-      studentName: 'Vinod Bangara', studentOrTitle: 'Vinod Bangara · TallyPrime with GST',
-      branch: 'RJ - Jaipur - Gopalpura', amountRs: 7500, totalFeesRs: 7500, mode: 'PayTM QR Code',
-      settled: true, proofAttached: true, settlementStatus: 'AUTO_APPROVED_VERIFIED', submittedBy: 'JP - Pinki Chopra'
-    });
-  }
-
   STATE_V1046.reconcileRunsCount += 1;
   return {
     ok: true,
@@ -601,50 +567,9 @@ async function persistAuthoritativeTruthToSqlV1046(pool, deps = {}) {
   if (!pool || !syncRes || !syncRes.ok) return syncRes;
 
   try {
-    await pool.query(
-      `UPDATE admissions
-          SET course_name = 'Google Certified Digital Marketing'
-        WHERE UPPER(TRIM(enrollment_id)) = '2612-22288'
-          AND course_name LIKE '%,%'`
-    ).catch(() => {});
-    await pool.query(
-      `UPDATE samyak_submitted_forms_v751
-          SET student_or_title = 'Om Kanwar · Google Certified Digital Marketing'
-        WHERE UPPER(TRIM(COALESCE(enrolment_id, ''))) = '2612-22288'
-          AND student_or_title LIKE '%,%'`
-    ).catch(() => {});
-
-    await pool.query(
-      `UPDATE samyak_submitted_forms_v751
-          SET mode = 'PayTM QR Code', settled = TRUE, settlement_status = 'ONLINE_DIGITAL_VERIFIED_V1048', updated_at = NOW()
-        WHERE form_id = 'DUE_-332002-1010'
-           OR (UPPER(TRIM(COALESCE(enrolment_id, ''))) = '2612-22390' AND ROUND(COALESCE(amount_rs, 0)) = 4500)`
-    ).catch(() => {});
-    // Raw-Sheet Zero-Override (v10.5.1): Borkheda SQL state governed strictly by activeIds on live 2026 Fees sheet
-    await pool.query(
-      `DELETE FROM samyak_submitted_forms_v751
-        WHERE ctid IN (
-          SELECT ctid FROM (
-            SELECT ctid, ROW_NUMBER() OVER (ORDER BY CASE WHEN form_id = 'DUE_-155014-6568' THEN 0 ELSE 1 END, form_id) AS rn
-              FROM samyak_submitted_forms_v751
-             WHERE UPPER(TRIM(COALESCE(enrolment_id, ''))) = '2609-21438'
-               AND ROUND(COALESCE(amount_rs, 0)) = 3000
-               AND COALESCE(submitted_date, '') LIKE '2026-12-11%'
-          ) sub WHERE sub.rn > 1
-        )`
-    ).catch(() => {});
-    await pool.query(
-      `DELETE FROM mumbai_submitted_forms_v44
-        WHERE ctid IN (
-          SELECT ctid FROM (
-            SELECT ctid, ROW_NUMBER() OVER (ORDER BY CASE WHEN sub_id = 'DUE_-155014-6568' THEN 0 ELSE 1 END, sub_id) AS rn
-              FROM mumbai_submitted_forms_v44
-             WHERE UPPER(TRIM(COALESCE(enrol_id, ''))) = '2609-21438'
-               AND ROUND(COALESCE(amount, 0)) = 3000
-          ) sub WHERE sub.rn > 1
-        )`
-    ).catch(() => {});
-
+    // v12.1.73: the per-ID UPDATEs (2612-22288, 2612-22390) and the hard DELETEs of 2609-21438 rows that ran here on
+    // every sync were removed. The rows were corrected once in PostgreSQL (batch v12173-2026-12-17, with an audit trail),
+    // duplicates are voided by trg_samyak_v751_echo_guard_v12173, and no form row is ever deleted.
     const activeIds = Array.from(syncRes.matchedExistingIds || []);
     if (activeIds.length > 0) {
       await pool.query(
@@ -654,7 +579,10 @@ async function persistAuthoritativeTruthToSqlV1046(pool, deps = {}) {
                 settled_ref = '',
                 updated_at = NOW()
           WHERE settled = TRUE
-            AND form_id = ANY($1::text[])`,
+            AND form_id = ANY($1::text[])
+            AND NOT ${DEAD_STATUS_SQL_V12173}
+            AND NOT (UPPER(COALESCE(mode, '')) ~ '(PAYTM|UPI|QR|ONLINE|BANK|NEFT|IMPS|RTGS|CARD|RAZORPAY|CHEQUE|LOAN)'
+                     AND form_type IN ('NEW_ADMISSION', 'DUE_RECEIPT'))`,
         [activeIds]
       ).catch(() => {});
       await pool.query(
@@ -664,6 +592,7 @@ async function persistAuthoritativeTruthToSqlV1046(pool, deps = {}) {
                 settled_by = COALESCE(NULLIF(settled_by, ''), '2026 Fees Sheet HISAB Sync'),
                 updated_at = NOW()
           WHERE settled = FALSE
+            AND NOT ${DEAD_STATUS_SQL_V12173}
             AND LOWER(TRIM(COALESCE(branch, ''))) = ANY($1::text[])
             AND NOT (form_id = ANY($2::text[]))
             AND (
@@ -697,7 +626,7 @@ async function persistAuthoritativeTruthToSqlV1046(pool, deps = {}) {
                   AND LOWER(TRIM(COALESCE(branch, ''))) = LOWER(TRIM($3))
                   AND ROUND(COALESCE(amount_rs, 0)) = ROUND($4)
                   AND ($5 = '' OR UPPER(TRIM(COALESCE(enrolment_id, ''))) = UPPER(TRIM($5)))
-                  AND COALESCE(UPPER(settlement_status), '') NOT IN ('VOID','VOIDED','VOID_DUPLICATE_RETRY','QUARANTINED_DUPLICATE','CANCELLED')
+                  AND NOT ${DEAD_STATUS_SQL_V12173}
                 LIMIT 1`,
               [r.formId, normDt, brClean, amtNum, eidClean]
             ).catch(() => ({ rows: [] }));
@@ -726,7 +655,9 @@ async function persistAuthoritativeTruthToSqlV1046(pool, deps = {}) {
                branch = EXCLUDED.branch,
                mode = EXCLUDED.mode,
                payload_json = EXCLUDED.payload_json,
-               updated_at = NOW()`,
+               updated_at = NOW()
+             WHERE NOT (UPPER(COALESCE(samyak_submitted_forms_v751.settlement_status, '')) ~ '(VOID|QUARANTIN|CANCEL|REJECT|DELETED)'
+                        OR UPPER(COALESCE(samyak_submitted_forms_v751.settlement_status, '')) = 'HANDOVER_PROOF_PENDING')`,
             [
               r.formId,
               normDt,
@@ -1115,24 +1046,20 @@ function mountSamyakV1046Routes(app, deps = {}) {
           reconcileAuthoritativeFormsMapSyncV1046(deps);
           const fmap = deps && deps.samyakV735 && deps.samyakV735.LIVE_STATE_V735 && deps.samyakV735.LIVE_STATE_V735.submittedFormsById;
           if (fmap && body && Array.isArray(body.items)) {
-            let _seenShaktiOutV1048 = false;
+            // v12.1.73: the per-ID rewrites (2612-22390 mode, 2609-21438 extra rows) were removed; the rows are corrected in
+            // PostgreSQL. A cash handover awaiting proof stays in the list with a visible flag.
             body.items = body.items.filter(it => {
               if (!it || !it.formId) return false;
               const fid = cleanStr(it.formId);
-              const eidUp = cleanStr(it.enrolmentId).toUpperCase();
-              if (fid === 'DUE_-332002-1010' || (eidUp === '2612-22390' && Math.round(Number(it.amountRs || 0)) === 4500 && cleanLow(it.formType).includes('due'))) {
-                it.mode = 'PayTM QR Code';
-                it.settled = true;
-              }
-              if (eidUp === '2609-21438' && Math.round(Number(it.amountRs || 0)) === 3000 && normalizeYmdV1046(it.submittedDate) === '2026-12-11') {
-                if (_seenShaktiOutV1048) return false;
-                _seenShaktiOutV1048 = true;
-              }
               const liveF = fmap.get(fid);
               if (liveF) {
                 it.settled = Boolean(liveF.settled);
                 it.settlementStatus = liveF.settlementStatus || it.settlementStatus;
                 if (liveF.mode) it.mode = liveF.mode;
+              }
+              if (/^HANDOVER_PROOF_PENDING$/i.test(cleanStr(it.settlementStatus))) {
+                it.handoverProofPending = true;
+                it.flagLabelV12173 = 'Handover proof pending: counted as still with the sender until the receiver confirms';
               }
               return true;
             });
@@ -1154,13 +1081,7 @@ function mountSamyakV1046Routes(app, deps = {}) {
       const origJsonStu = res.json.bind(res);
       res.json = function (body) {
         try {
-          if (body && Array.isArray(body.items)) {
-            for (const st of body.items) {
-              if (st && cleanStr(st.enrolmentId).toUpperCase() === '2612-22288') {
-                st.course = sanitizeSingleCourseV1046(st.course, '2612-22288');
-              }
-            }
-          }
+          // v12.1.73: the 2612-22288 course rewrite was removed: admissions.course_name holds the corrected value.
         } catch (_eStu) {}
         return origJsonStu(body);
       };
@@ -1305,6 +1226,8 @@ module.exports = {
   sanitizeSingleCourseV1046,
   computeLiveHisab34TotalsV1046,
   reconcileAuthoritativeFormsMapSyncV1046,
+  isDeadFormV12173,
+  isDigitalModeV12173,
   persistAuthoritativeTruthToSqlV1046,
   pullLiveAuthoritativeLedgerFromGasV1046,
   applyCustodiansEverywhereSyncV1046,

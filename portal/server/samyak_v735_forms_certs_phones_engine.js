@@ -683,8 +683,13 @@ async function ensureV735Tables(pool) {
     `).catch(() => {});
 
     // Night Build A1/A2 Lock BEFORE hydrating LIVE_STATE_V735 so voided expenses NEVER enter RAM!
-    await pool.query(`DELETE FROM samyak_submitted_forms_v751 WHERE UPPER(TRIM(form_id)) IN ('EXP-5052','EXP-5098','EXP-5099','EXP-2026-5052','EXP-2026-5098','EXP-2026-5099')`).catch(() => {});
-    await pool.query(`DELETE FROM mumbai_submitted_forms_v44 WHERE UPPER(TRIM(sub_id)) IN ('EXP-5052','EXP-5098','EXP-5099','EXP-2026-5052','EXP-2026-5098','EXP-2026-5099')`).catch(() => {});
+    // v12.1.73: void, never delete (no-hard-delete rule). If a sync ever writes these rows back they are kept as VOID_DUPLICATE.
+    await pool.query(`UPDATE samyak_submitted_forms_v751
+                         SET settlement_status = 'VOID_DUPLICATE', settled = TRUE,
+                             payload_json = COALESCE(payload_json, '{}'::jsonb) || '{"voided": true, "voidedBy": "v12173-night-build-a1a2"}'::jsonb,
+                             updated_at = NOW()
+                       WHERE UPPER(TRIM(form_id)) IN ('EXP-5052','EXP-5098','EXP-5099','EXP-2026-5052','EXP-2026-5098','EXP-2026-5099')
+                         AND UPPER(COALESCE(settlement_status, '')) <> 'VOID_DUPLICATE'`).catch(() => {});
     await pool.query(`UPDATE samyak_submitted_forms_v751 SET mode = 'Cash' WHERE UPPER(TRIM(form_id)) = 'DUE-18171' AND UPPER(TRIM(enrolment_id)) = '2609-22018'`).catch(() => {});
     for (const _vfid of ['EXP-5052','EXP-5098','EXP-5099','EXP-2026-5052','EXP-2026-5098','EXP-2026-5099']) {
       LIVE_STATE_V735.submittedFormsById.delete(_vfid);

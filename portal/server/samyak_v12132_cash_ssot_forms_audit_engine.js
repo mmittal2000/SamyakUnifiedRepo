@@ -500,8 +500,8 @@ async function computeCanonicalCashSsotV12132(pool, opts = {}) {
           AND COALESCE(submitted_date, '') >= '2026-12-14'
           AND COALESCE(amount_rs, 0) > 0
           AND form_id !~* '^(SH1046-|EXP-[0-9]{2,5}$|EXP-2026-[0-9]+$|NEW-[0-9]{2,5}$|DUE-[0-9]{2,5}$|FEE-[0-9]{8}-|ADM-[0-9]{4}-[0-9]+$)'
-          AND COALESCE(UPPER(settlement_status), '') NOT IN ('VOID','VOIDED','VOID_DUPLICATE','VOID_DUPLICATE_RETRY','QUARANTINED_DUPLICATE','DUPLICATE','CANCELLED','DELETED')
-          AND COALESCE(UPPER(sheet_sync_status), '') NOT IN ('VOID_DUPLICATE','VOID_DUPLICATE_RETRY','QUARANTINED_DUPLICATE')
+          AND COALESCE(UPPER(settlement_status), '') !~ '(VOID|QUARANTIN|CANCEL|REJECT|DELETED|^DUPLICATE$)'
+          AND COALESCE(UPPER(sheet_sync_status), '') !~ '(VOID|QUARANTIN)'
           AND COALESCE(student_or_title, '') !~* '(sanity|probe|dry\\s*check|dry\\s*run|auto\\s*probe|dummy)'
           AND COALESCE(payload_json->>'voided', 'false') <> 'true'
           AND COALESCE(payload_json->>'sanityDryRun', 'false') <> 'true'

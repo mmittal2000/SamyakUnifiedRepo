@@ -488,8 +488,14 @@ async function runPgBootHealerV999(pool, deps) {
     }
 
     // Night Build A1 & A2: Permanently purge voided duplicate/unsubmitted expenses (5052, 5098, 5099) while preserving 5040 & 5041, and lock DUE-18171 (2609-22018 Sita Ram Yogi) to Cash!
+    // v12.1.73: void, never delete (no-hard-delete rule).
     await pool.query(
-      `DELETE FROM samyak_submitted_forms_v751 WHERE UPPER(TRIM(form_id)) IN ('EXP-5052','EXP-5098','EXP-5099','EXP-2026-5052','EXP-2026-5098','EXP-2026-5099')`
+      `UPDATE samyak_submitted_forms_v751
+          SET settlement_status = 'VOID_DUPLICATE', settled = TRUE,
+             payload_json = COALESCE(payload_json, '{}'::jsonb) || jsonb_build_object('voided', true, 'voidedBy', 'v12173-night-build-a1a2'),
+             updated_at = NOW()
+        WHERE UPPER(TRIM(form_id)) IN ('EXP-5052','EXP-5098','EXP-5099','EXP-2026-5052','EXP-2026-5098','EXP-2026-5099')
+          AND UPPER(COALESCE(settlement_status, '')) !~ '(VOID|QUARANTIN|CANCEL|REJECT|DELETED)'`
     ).catch(() => {});
     await pool.query(
       `DELETE FROM samyak_sheets_sync_outbox_v800 WHERE UPPER(TRIM(form_id)) IN ('EXP-5052','EXP-5098','EXP-5099','EXP-2026-5052','EXP-2026-5098','EXP-2026-5099')`
@@ -499,18 +505,33 @@ async function runPgBootHealerV999(pool, deps) {
     ).catch(() => {});
 
     // v12.1.19 P0 SSOT LOCK: Retired hardcoded Dec-9 admissions fee overwrites (2612-22388/2612-22390) so live canonical ledger is never reverted!
-    await pool.query(`DELETE FROM admissions WHERE UPPER(TRIM(enrollment_id)) = '2612-21509'`).catch(() => {});
-    await pool.query(`DELETE FROM samyak_submitted_forms_v751 WHERE UPPER(TRIM(enrolment_id)) = '2612-21509' OR form_id = 'ADM-2612-21509'`).catch(() => {});
-
+    // v12.1.73: cancel / void instead of DELETE (no-hard-delete rule; deleted rows came back from the sheet and vanished
+    // again, which staff saw as data appearing and disappearing).
+    await pool.query(`UPDATE admissions SET status = 'CANCELLED', updated_at = NOW() WHERE UPPER(TRIM(enrollment_id)) = '2612-21509' AND UPPER(COALESCE(status, '')) <> 'CANCELLED'`).catch(() => {});
     await pool.query(
-      `DELETE FROM samyak_submitted_forms_v751 a
+      `UPDATE samyak_submitted_forms_v751
+          SET settlement_status = 'VOID_DUPLICATE', settled = TRUE,
+             payload_json = COALESCE(payload_json, '{}'::jsonb) || jsonb_build_object('voided', true, 'voidedBy', 'v12173-healer-2612-21509'),
+             updated_at = NOW()
+        WHERE (UPPER(TRIM(enrolment_id)) = '2612-21509' OR form_id = 'ADM-2612-21509')
+          AND UPPER(COALESCE(settlement_status, '')) !~ '(VOID|QUARANTIN|CANCEL|REJECT|DELETED)'`
+    ).catch(() => {});
+
+    // An Admissions-sheet lump (ADM-2612-*) may repeat what the student's own admission form records, but a lump
+    // carries no receipt number, UTR or screenshot, so it can never be proved to be the same payment (CMD exact-proof
+    // rule, v12.1.73c). Never void it: keep it live and flag it with the form it may duplicate, for a person to check.
+    await pool.query(
+      `UPDATE samyak_submitted_forms_v751 a
+          SET payload_json = COALESCE(a.payload_json, '{}'::jsonb) || jsonb_build_object('possibleDuplicateOfV12173', b.form_id, 'flaggedBy', 'v12173-healer-adm-lump'),
+              updated_at = NOW()
+         FROM samyak_submitted_forms_v751 b
         WHERE a.form_id LIKE 'ADM-2612-%'
-          AND EXISTS (
-            SELECT 1 FROM samyak_submitted_forms_v751 b
-             WHERE UPPER(TRIM(b.enrolment_id)) = UPPER(TRIM(a.enrolment_id))
-               AND b.form_id NOT LIKE 'ADM-2612-%'
-               AND b.form_type = 'NEW_ADMISSION'
-          )`
+          AND COALESCE(a.payload_json->>'possibleDuplicateOfV12173', '') = ''
+          AND UPPER(COALESCE(a.settlement_status, '')) !~ '(VOID|QUARANTIN|CANCEL|REJECT|DELETED)'
+          AND UPPER(TRIM(b.enrolment_id)) = UPPER(TRIM(a.enrolment_id))
+          AND b.form_id NOT LIKE 'ADM-2612-%'
+          AND b.form_type = 'NEW_ADMISSION'
+          AND UPPER(COALESCE(b.settlement_status, '')) !~ '(VOID|QUARANTIN|CANCEL|REJECT|DELETED)'`
     ).catch(() => {});
 
     await pool.query(

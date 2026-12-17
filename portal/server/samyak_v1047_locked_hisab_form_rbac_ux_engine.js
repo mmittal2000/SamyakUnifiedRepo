@@ -153,69 +153,10 @@ const VALID_HISAB_CATEGORIES_V1047 = [
   'Others'
 ];
 
-// Canonical Exact Sheet Fee Overrides (Prevents Catalog Price Overwrite — Disrepency R6/R7, Students R95/R98, WISH-954320, WISH-253155)
-const EXACT_SHEET_STUDENT_TRUTH_V1047 = {
-  '2612-22401': {
-    enrolmentId: '2612-22401',
-    studentName: 'Masoom Goyal',
-    branch: 'RJ - Jaipur - Gopalpura',
-    course: 'APDS — Advanced Programme in Data Science & AI',
-    mobile: '9119390469',
-    faculty: 'JP - Manish Sharma',
-    totalFeeRs: 25000,
-    paidFeeRs: 15000,
-    balanceDueRs: 10000,
-    admissionDate: '2026-12-10',
-    receiptNo: '424',
-    mode: 'PayTM QR Code',
-    submittedBy: 'JP - Pinki Chopra'
-  },
-  '2612-22425': {
-    enrolmentId: '2612-22425',
-    studentName: 'Hanuman Sahai Sharma',
-    branch: 'RJ - Jaipur - Pratap Nagar',
-    course: 'Desktop Publishing (DTP — CorelDRAW, Photoshop & InDesign)',
-    mobile: '9950183401',
-    faculty: 'JP - Anand Vijay',
-    totalFeeRs: 8500,
-    paidFeeRs: 1000,
-    balanceDueRs: 7500,
-    admissionDate: '2026-12-10',
-    receiptNo: '711',
-    mode: 'PayTM QR Code',
-    submittedBy: 'JP - Deepika Chaudhary'
-  },
-  '2612-22452': {
-    enrolmentId: '2612-22452',
-    studentName: 'Shruti Shukla',
-    branch: 'DL - Delhi - Rohini Sec 8',
-    course: 'Diploma in Data Analytics (Excel, SQL & BI)',
-    mobile: '9560536226',
-    faculty: 'DL - Komal',
-    totalFeeRs: 35000,
-    paidFeeRs: 5000,
-    balanceDueRs: 30000,
-    admissionDate: '2026-12-11',
-    receiptNo: '202660',
-    mode: 'PayTM QR Code',
-    submittedBy: 'DL - Shweta Dubey'
-  },
-  '2612-22407': {
-    enrolmentId: '2612-22407',
-    studentName: 'Priyanshu Kumari',
-    branch: 'DL - Delhi - KalkaJi',
-    course: 'MS Office 365 (Word, Excel & PowerPoint)',
-    mobile: '7428381987',
-    faculty: 'DL - Nikhil Rai',
-    totalFeeRs: 7500,
-    paidFeeRs: 1000,
-    balanceDueRs: 6500,
-    admissionDate: '2026-12-10',
-    receiptNo: '2220',
-    mode: 'Cash',
-    submittedBy: 'DL - Varsha Raheja'
-  }
-};
+// v12.1.73: the per-student fee/paid overrides that lived here (2612-22401, 2612-22425, 2612-22452, 2612-22407) were
+// removed. They pinned stale figures on screen (Masoom ₹15,000 paid; real records ₹25,000). PostgreSQL admissions +
+// samyak_submitted_forms_v751 are the only source; ghosts were merged in batch v12173-2026-12-17.
+const EXACT_SHEET_STUDENT_TRUTH_V1047 = Object.freeze({});
 
 // Archived <=10-Nov Zero-Due Students guaranteed for Certificate Eligibility (WISH-029154, WISH-809368, WISH-870184)
 const ARCHIVED_CERT_ELIGIBLE_FALLBACK_V1047 = {
@@ -545,8 +486,6 @@ function enforceExactStudentTruthInMemoryV1047(deps = {}) {
   const v735 = deps.samyakV735;
   const map46k = v760 && v760.ALL_46K_BY_ID_V760;
   if (map46k && typeof map46k.set === 'function') {
-    // Collapse duplicate Hanuman Sahai Sharma 2612-22419 -> 2612-22425
-    if (map46k.has('2612-22419')) map46k.delete('2612-22419');
     for (const [eid, st] of Object.entries(EXACT_SHEET_STUDENT_TRUTH_V1047)) {
       const existing = map46k.get(eid) || {};
       map46k.set(eid, Object.assign({}, existing, st));
@@ -571,7 +510,9 @@ function enforceExactStudentTruthInMemoryV1047(deps = {}) {
       if (canonFid && canonFid !== fid) {
         if (fmap.has(canonFid)) {
           const canonObj = fmap.get(canonFid);
-          if (canonObj && !f.settled) {
+          // v12.1.73: an unsettled echo never re-opens a voided / quarantined / handover-pending canonical row
+          const canonDeadV12173 = canonObj && /(VOID|QUARANTIN|CANCEL|REJECT|DELETED|HANDOVER_PROOF_PENDING)/i.test(cleanStr(canonObj.settlementStatus));
+          if (canonObj && !f.settled && !canonDeadV12173) {
             canonObj.settled = false;
             canonObj.settlementStatus = 'UNSETTLED';
             canonObj.authoritativeUnsettledSheetV1046 = Boolean(f.authoritativeUnsettledSheetV1046);
@@ -584,82 +525,8 @@ function enforceExactStudentTruthInMemoryV1047(deps = {}) {
         }
       }
     }
-    let priyanshuCashKept = null;
-    for (const [fid, f] of Array.from(fmap.entries())) {
-      if (!f) continue;
-      const eUp = cleanStr(f.enrolmentId || (f.payload && f.payload.enrolmentId)).toUpperCase();
-      const nmLow = cleanLow(f.studentName || f.studentOrTitle || '');
-      if (eUp === '2612-22419') {
-        fmap.delete(fid);
-        continue;
-      }
-      if (eUp === '2612-22401') {
-        f.totalFees = 25000;
-        if (f.payload) { f.payload.totalFeeRs = 25000; f.payload.agreedTotalFeeRs = 25000; }
-      }
-      if ((eUp === '2612-22407' || (nmLow.includes('priyanshu') && cleanLow(f.branch).includes('kalkaji'))) && Number(f.amountRs) === 1000 && cleanLow(f.mode) === 'cash') {
-        if (!priyanshuCashKept) {
-          priyanshuCashKept = fid;
-          f.enrolmentId = '2612-22407';
-          f.studentName = 'Priyanshu Kumari';
-        } else if (fid !== priyanshuCashKept) {
-          fmap.delete(fid);
-        }
-      }
-    }
-    // Ensure Shruti Shukla 2612-22452 & Hanuman Sahai Sharma 2612-22425 exist in Submitted Forms
-    if (!Array.from(fmap.values()).some(x => cleanStr(x && x.enrolmentId).toUpperCase() === '2612-22452')) {
-      fmap.set('SH1047-NEW-10696', {
-        formId: 'SH1047-NEW-10696',
-        sheetTab: 'NEW',
-        sheetRow: 10696,
-        submittedDate: '2026-12-11',
-        formType: 'NEW_ADMISSION',
-        formTypeLabel: '🎓 New Admission',
-        subTagGroup: 'NEW',
-        enrolmentId: '2612-22452',
-        studentName: 'Shruti Shukla',
-        studentOrTitle: 'Shruti Shukla · Diploma in Data Analytics (Excel, SQL & BI)',
-        mobile: '9560536226',
-        branch: 'DL - Delhi - Rohini Sec 8',
-        course: 'Diploma in Data Analytics (Excel, SQL & BI)',
-        amountRs: 5000,
-        totalFees: 35000,
-        mode: 'PayTM QR Code',
-        receiptNo: '202660',
-        submittedBy: 'DL - Shweta Dubey',
-        addedBy: 'DL - Shweta Dubey',
-        settled: true,
-        settlementStatus: 'PARTNER_DIRECT',
-        fromSheetTruth: true
-      });
-    }
-    if (!Array.from(fmap.values()).some(x => cleanStr(x && x.enrolmentId).toUpperCase() === '2612-22425')) {
-      fmap.set('SH1047-NEW-10668', {
-        formId: 'SH1047-NEW-10668',
-        sheetTab: 'NEW',
-        sheetRow: 10668,
-        submittedDate: '2026-12-10',
-        formType: 'NEW_ADMISSION',
-        formTypeLabel: '🎓 New Admission',
-        subTagGroup: 'NEW',
-        enrolmentId: '2612-22425',
-        studentName: 'Hanuman Sahai Sharma',
-        studentOrTitle: 'Hanuman Sahai Sharma · Desktop Publishing (DTP — CorelDRAW, Photoshop & InDesign)',
-        mobile: '9950183401',
-        branch: 'RJ - Jaipur - Pratap Nagar',
-        course: 'Desktop Publishing (DTP — CorelDRAW, Photoshop & InDesign)',
-        amountRs: 1000,
-        totalFees: 8500,
-        mode: 'PayTM QR Code',
-        receiptNo: '711',
-        submittedBy: 'JP - Deepika Chaudhary',
-        addedBy: 'JP - Deepika Chaudhary',
-        settled: true,
-        settlementStatus: 'ONLINE_QR_VERIFIED',
-        fromSheetTruth: true
-      });
-    }
+    // v12.1.73: per-ID RAM rewrites (2612-22419 delete, 2612-22401 fee, 2612-22407 dedupe) and the injected
+    // SH1047-NEW-10696 / SH1047-NEW-10668 rows were removed: the real forms exist in samyak_submitted_forms_v751.
   }
 }
 
@@ -992,8 +859,6 @@ function mountSamyakV1047Routes(app, deps = {}) {
                 }
               }
               const eid = cleanStr(it.enrolmentId).toUpperCase();
-              if (eid === '2612-22419') continue;
-              if (eid === '2612-22401') it.totalFees = 25000;
               const canonKey = cleanStr(it.formId).toUpperCase();
               const sig = eid && it.formType === 'NEW_ADMISSION'
                 ? `NEW|${eid}|${Number(it.amountRs || 0)}`
@@ -1011,7 +876,7 @@ function mountSamyakV1047Routes(app, deps = {}) {
       };
     }
 
-    // 5. `/api/v70/students`: Enforce exact agreed sheet fees (`Masoom Goyal 2612-22401 = 25000/15000`, `Hanuman 2612-22425 = 8500/1000`, `Shruti 2612-22452 = 35000/5000`)
+    // 5. `/api/v70/students`: search alias + archived-certificate badge (v12.1.73: per-student fee overrides removed; PostgreSQL is the source)
     if (p === '/api/v70/students') {
       if (req.query && req.query.search && !req.query.q) {
         req.query.q = req.query.search;
@@ -1021,7 +886,6 @@ function mountSamyakV1047Routes(app, deps = {}) {
       res.json = function (body) {
         try {
           if (body && Array.isArray(body.items)) {
-            body.items = body.items.filter(st => cleanStr(st && st.enrolmentId).toUpperCase() !== '2612-22419');
             for (const st of body.items) {
               if (!st) continue;
               const eid = cleanStr(st.enrolmentId || st.id || st.studentId).toUpperCase();
