@@ -778,7 +778,14 @@ function startV12168Workers(deps = {}) {
     breaker: every('breaker', 2 * 60000, (p) => runBreakerTickV12168(p)),
     p0: every('p0', 2 * 60000, (p) => runTicketTriageV12168(p)), // new tickets reach the queue (and P0 alert) within 2 min
     triage: every('triage', 60 * 60000, (p) => runTicketTriageV12168(p)),
-    batch: every('batch', 2 * 60 * 60000, (p) => runAutoFixBatchV12168(p)),
+    // v12.1.73 (Gate 192): CMD tab → Cloud Auto-Fixer ON/OFF + cadence (30 min … 24 h) persisted in PG (samyak_v12168_settings
+    // 'autofix_control'); checked every 15 min on the leader. Default stays ON / 120 min.
+    batch: every('batch', 15 * 60000, async (p) => {
+      const g = await require('./samyak_v12173_release_engine').autofixGateV12173(p);
+      if (!g.run) return;
+      await g.mark();
+      await runAutoFixBatchV12168(p);
+    }),
     handover: every('handover', 10 * 60000, (p) => runLeadHandoverV12168(p)),
     ticketSync: every('ticketsync', 5 * 60000, (p) => syncDoneTasksToTicketsV12168(p)),
     royalty: every('royalty', 6 * 60 * 60000, (p) => runRoyaltyBillingV12168(p))

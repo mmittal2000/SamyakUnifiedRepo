@@ -1098,3 +1098,49 @@
 | **CRM heavy-read cap** | same | list-count / list-rows / view-counts | `/* samyak:heavy-read */` → 6,500 ms pool cap | — |
 | **Paid-zero guard** | `samyak_admissions_guard_v12143b` (BEFORE UPDATE on `admissions`) | `total_paid` > 0 → ≤ 0 | Old value kept + row in `samyak_integrity_blocked_writes_v12143b` (field `total_paid`) | Status CANCEL / VOID / DROP / REFUND; `samyak.integrity_override` (v12119 correction / void to ₹0) |
 | **Receipt pause / GAS freeze / MM Vault (kept)** | `/api/v12132/receipts/*`, `/verify-receipt/*`, `gas/`, `/api/v1040/cmd/mm-and-samyak-vaults` | — | `403` paused; no GAS change (Gate 191 D1–D2) | CMD only |
+
+## 50. v12.1.73 Zero-Wait Approvals · Ask Kanha SOP Brain · Samyak Pulse · 👑 CMD Tab (Gate 192) — **ROLLING OUT — 17/18-Dec-2026** (tag `v12173`; rollback `v12172` = `00414-9x5`)
+
+| Rule | Where | Trigger | Result | Override |
+|---|---|---|---|---|
+| **Stale-service write freeze (Step 0)** | Cloud Run `samyak-one-portal` rev `00002-yax` (`SAMYAK_STALE_WRITE_FREEZE=1`) | Any non-GET/HEAD/OPTIONS (e.g. GAS `POST /api/admin/migrate-batch`) | `423 STALE_SERVICE_WRITE_FROZEN` + log `SAMYAK_STALE_WRITE_FREEZE_BLOCKED`; `GET /api/admin/export-delta` unchanged | CMD: traffic back to `00001-c6l` or env `=0` |
+| **One owner per item** | `routeItemV12173` (`GET /api/v12173/approvals/hub`) | Every pending item | Exactly one of Act Now / Waiting on Others / hidden | — |
+| **CMD sees only genuine Red** | same | Viewer CMD | Act Now = owner CMD, Partner fee reduction, Tier-3; rest Waiting | — |
+| **Money corrections → Accounts** | same (`canActOnV12173`) | Correction owned by Shankar | Actionable only by Accounts / CMD; Ops see it in Waiting (no buttons) | — |
+| **Maker ≠ checker** | same | Viewer raised the item | Waiting, never Act Now | — |
+| **Salary privacy** | same | Salary item | Only CMD / Rakesh; amounts hidden for others | — |
+| **No silent no-ops** | client `decide` | Any decision | Working… → Done ✓ + row leaves + `fresh=1` re-check (warns if still pending); errors on the row | — |
+| **Decision audit never aborts a decision** | `recordDecisionSafeV12173` (v12157 decide / batch / reconsider) | Audit insert violates `samyak_v12144_auto_approval_actions` CHECK | `ROLLBACK TO SAVEPOINT v12173_audit`; decision commits; event in `samyak_v12163_approval_events` | — |
+| **Structured correction = queue only** | `POST /api/v12173/corrections/raise` | Any | Validated, then `307` → `/api/v76/corrections/act` (`RAISE_NEW` only; other `action` → `400 CORRECTION_BODY_MISMATCH_V12173`) | — |
+| **Correction form checks** | `validateCorrectionV12173` | Missing field / bad Student ID / no New value / Old = New / reason < 10 chars | `400 CORRECTION_INVALID_V12173` | — |
+| **Money correction gate** | same | Total Course Fees / Discount / Paid / Refund | New value numeric + proof required; category `Fee / Financial Adjustment`; refused if the v76 classifier would not gate it | Accounts → CMD in v76 |
+| **Old-value prefill scope** | `GET /api/v12173/corrections/current` | Student outside viewer's branches | `403 BRANCH_SCOPE_V12173` (CMD / Sub-Admin / Accounts / Audit see all); mobile masked | — |
+| **896 backlog sweep** | — | — | Not run in v12.1.73 | CMD decision |
+| **Kanha SOP intercept** | pre-route `POST /api/kanha/chat`, `/api/v12115/kanha/ask` | How-to question (score ≥ 3) or score ≥ 8 | SOP answer (`intent: SOP_V12173`); otherwise the live brain | — |
+| **SOP audience** | `audienceOkV12173` | Partner viewer | Only `ALL` SOPs; `ADMIN` SOPs need CMD / Sub-Admin / HR / Accounts / Audit | — |
+| **SOP live line** | `groundingV12173` | SOP answer | Read-only, role-scoped, 1.5 s timeout; none for Partners; never salary / Partner / MM Vault | — |
+| **Kanha feedback** | `POST /api/v12173/kanha/feedback` | 👍 / 🤷 | Row in `kanha_feedback_gaps` (`HELPFUL` / `MISSED`) | — |
+| **ESS login retired** | `POST /api/v12145/pulse/ess/{login,first-login,forgot,reset}` | Employee code with an email on file | `410 PULSE_LOGIN_RETIRED_V12173` → portal login | HR links / unlinks email |
+| **Pulse mode** | `pulse_policy_v12173` | `PRACTICE` (ships) / `STRICT` | Practice: failed checks recorded + flagged, punch `ACCEPTED`; Strict: `403 PULSE_STRICT_BLOCK_V12173` + `REJECTED` row | CMD 1-click (`POST /api/v12173/cmd/pulse-mode`) |
+| **Pulse exemption** | `evaluatePunchPolicyV12173` | CMD / Sub-Admin viewer or employee mode `EXEMPT` | `EXEMPT`, never blocked | — |
+| **Mobile location** | same | GPS missing / accuracy > 35 m / outside branch radius (25–30 m) / mock | `NO_GPS` / `LOW_ACCURACY` / `OUTSIDE_GEOFENCE` / `MOCK_LOCATION` (+ `pulse_geofence_exceptions`) | Branch radius in policy |
+| **Laptop location** | same | Laptop punch | Office IP allowlist of the employee's branches (IPv4 / CIDR); none set → `NO_OFFICE_IP_CONFIGURED`; other IP → `IP_NOT_ALLOWED`; `MOBILE_ONLY` → `LAPTOP_NOT_ALLOWED` | Branch IPs in policy |
+| **Travel / Field** | same | Travel ON | Needs employee mode `FIELD` and a purpose (Bank, Client visit, Govt office, Event / Seminar, Branch visit, Other); location check skipped | HR sets `FIELD` |
+| **Server clock** | `POST /api/v12173/pulse/punch` | Any | `server_ts` / IST work date from the server; `clientTs` stored for info only | — |
+| **Double-tap shield** | same | Last accepted punch < 60–120 s ago (default 90) | `409 DOUBLE_TAP_V12173` (`alreadyRecorded`) | Policy |
+| **In → Out order** | same | Type ≠ expected | `409 SEQUENCE` with `next` | — |
+| **Month lock** | same | `pulse_month_locks.is_locked` | `423 MONTH_LOCKED` | HR unlock |
+| **Unlimited pairs** | `pulse_attendance_punches_seq_no_check` | seq > 400 | CHECK | — |
+| **Portal evidence** | `pulse_punch_portal_evidence_v12173` | `ACCEPTED` + `PORTAL` without `device_info.v12173` | CHECK | — |
+| **Face consent first** | `POST /api/v12173/pulse/enroll` | No consent row | `409 CONSENT_REQUIRED_V12173` | — |
+| **Enrollment quality** | same | < 3 descriptors / max pair distance > 0.6 / virtual camera / liveness not passed | `422 FACE_SAMPLES` / `FACE_INCONSISTENT` / `VIRTUAL_CAMERA` / `LIVENESS_FAILED` | — |
+| **Face key** | enroll | Neither `SAMYAK_FACE_EMBED_KEY` nor `SAMYAK_SESSION_HMAC_SECRET` set | `503 FACE_KEY_MISSING_V12173` | Set the key |
+| **Face match + liveness** | punch | Distance > 0.5 / no descriptor / not enrolled / wrong or expired or replayed challenge / virtual camera / static frames | `FACE_MISMATCH` / `FACE_MISSING` / `FACE_NOT_ENROLLED` / `LIVENESS_FAILED` / `CHALLENGE_EXPIRED` / `CHALLENGE_REPLAY` / `VIRTUAL_CAMERA` / `STATIC_IMAGE` | Mode |
+| **Buddy-punch detector** | punch | Same device fingerprint used by another employee within 12 h | `quiet_flags` `BUDDY_DEVICE` only (never shown, never blocks) | — |
+| **Weak-signal queue** | punch | `queued: true` | Challenge judged at queue time (≤ 30 min back); > 10 min → info `QUEUED_LATE` | — |
+| **Embedding privacy** | `pulse_face_enrollments_v12173` | Any | AES-256-GCM; no route returns it; never logged / never in Sheets; roster + reset only for CMD / Sub-Admin / HR / Rakesh; reset = `active = FALSE` | — |
+| **Pulse policy access** | `GET` / `POST /api/v12173/pulse/policy`, flags, roster | Not CMD / Sub-Admin / HR / Rakesh | `403` | — |
+| **CMD tab** | `/api/v12173/cmd/*`, `POST /api/v12173/pulse/mode` | Not CMD | `403 CMD_ONLY_V12173`; signed out `401` | — |
+| **Cloud Auto-Fixer switch** | `autofix_control` + v12168 batch worker (15-min tick, leader only) | `enabled = false` or cadence not elapsed | Batch skipped | CMD tab |
+| **Receipt pause / GAS freeze / MM Vault (kept)** | `/api/v12132/receipts/*`, `/verify-receipt/*`, `gas/`, `/api/v1040/cmd/mm-and-samyak-vaults` | — | `403` paused; no GAS change (Gate 192 E4–E5) | CMD only |
+

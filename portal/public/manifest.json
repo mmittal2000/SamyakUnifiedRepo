@@ -25,5 +25,20 @@
       "sizes": "any",
       "type": "image/svg+xml"
     }
+  ],
+  "shortcuts": [
+    {
+      "name": "Quick Punch",
+      "short_name": "Punch",
+      "description": "Samyak Pulse — punch In / Out",
+      "url": "/?pulse=punch",
+      "icons": [
+        {
+          "src": "/apple-touch-icon.png?v=9700",
+          "sizes": "180x180",
+          "type": "image/png"
+        }
+      ]
+    }
   ]
 }

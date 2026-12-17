@@ -574,6 +574,27 @@ function buildBenchmarksV12157(truth, monthPrefix) {
 // ---------------------------------------------------------------------------
 // Routes
 // ---------------------------------------------------------------------------
+/**
+ * v12.1.73 (Gate 192): human decisions were rolled back with a 500 — samyak_v12144_auto_approval_actions only allows the
+ * auto-approver's decision values (CHECK), so HUMAN_APPROVE / HUMAN_REJECT / RECONSIDER_REJECTED failed the whole
+ * transaction ("Decision failed; nothing was changed"). The audit row is now written under a SAVEPOINT (a refused value
+ * no longer aborts the decision) and every human decision is also recorded in samyak_v12163_approval_events (Done tab).
+ */
+async function recordDecisionSafeV12173(client, v44, rec) {
+  await client.query('SAVEPOINT v12173_audit');
+  try { await v44.recordActionV12144(client, rec); await client.query('RELEASE SAVEPOINT v12173_audit'); }
+  catch (_e) { await client.query('ROLLBACK TO SAVEPOINT v12173_audit'); }
+  const d = String(rec.decision || '').toUpperCase();
+  const action = /REJECT/.test(d) ? 'REJECTED' : (/APPROVE/.test(d) ? 'APPROVED' : (/ROLLED_BACK/.test(d) ? 'REVERSED' : ''));
+  if (!action) return;
+  await client.query('SAVEPOINT v12173_event');
+  try {
+    await client.query(`INSERT INTO samyak_v12163_approval_events (item_key, category, owner_key, action, actor, note, snapshot_json) VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb)`,
+      [`V770:${rec.sourceId}`, 'FEE_PAYMENT', String(rec.queue || 'CMD').toUpperCase(), action, String(rec.actor || ''), String(rec.reason || '').slice(0, 400), JSON.stringify({ title: rec.title || 'Department approval', amountRs: Number(rec.amountRs) || 0, tier: rec.tier })]);
+    await client.query('RELEASE SAVEPOINT v12173_event');
+  } catch (_e) { await client.query('ROLLBACK TO SAVEPOINT v12173_event'); }
+}
+
 function mountV12157ApprovalsParityRoutes(app, deps = {}) {
   const getPool = typeof deps.getPool === 'function' ? deps.getPool : () => null;
   const viewerOf = (req) => v44.resolveViewerV12144(req, deps);
@@ -647,11 +668,12 @@ function mountV12157ApprovalsParityRoutes(app, deps = {}) {
       else if (decision === 'HOLD') { patch.v12157Hold = true; patch.v12157HoldBy = v.email; }
       else if (decision === 'RELEASE') { patch.v12157Hold = false; patch.v12157HoldBy = ''; }
       await client.query(`UPDATE mumbai_dept_issues_v770 SET status = $2, payload_json = COALESCE(payload_json,'{}'::jsonb) || $3::jsonb WHERE issue_id = $1`, [id, status, JSON.stringify(patch)]);
-      await v44.recordActionV12144(client, { sourceTable: 'mumbai_dept_issues_v770', sourceId: id, tier: it.tier, decision: `HUMAN_${decision}`, queue: it.queue, amountRs: it.amountRs, workingHoursWaited: it.sla.workingHoursWaited, before: { status: it.status, hold: it.hold }, after: { status, hold: patch.v12157Hold }, reversible: decision !== 'APPROVE' || it.tier !== 3, actor: v.email, reason: reason || decision });
+      await recordDecisionSafeV12173(client, v44, { sourceTable: 'mumbai_dept_issues_v770', sourceId: id, tier: it.tier, decision: `HUMAN_${decision}`, queue: it.queue, amountRs: it.amountRs, workingHoursWaited: it.sla.workingHoursWaited, before: { status: it.status, hold: it.hold }, after: { status, hold: patch.v12157Hold }, reversible: decision !== 'APPROVE' || it.tier !== 3, actor: v.email, reason: reason || decision });
       await client.query('COMMIT');
       return res.json({ ok: true, id, decision, status, tier: it.tier, by: v.email });
     } catch (e) {
       await client.query('ROLLBACK').catch(() => {});
+      console.error('[V12157_DECIDE_ERR]', id, String((e && e.message) || '').slice(0, 160)); // v12.1.73: was swallowed
       return res.status(500).json({ ok: false, error: 'Decision failed; nothing was changed.' });
     } finally { client.release(); }
   });
@@ -677,7 +699,7 @@ function mountV12157ApprovalsParityRoutes(app, deps = {}) {
         if (!can.ok) { out.refused.push({ id: it.id, reason: can.code }); continue; }
         await client.query(`UPDATE mumbai_dept_issues_v770 SET status = 'APPROVED_V12157_BATCH', payload_json = COALESCE(payload_json,'{}'::jsonb) || $2::jsonb WHERE issue_id = $1`,
           [it.id, JSON.stringify({ v12157DecidedBy: v.email, v12157DecidedAt: istLabel(), v12157Tier: 2 })]);
-        await v44.recordActionV12144(client, { sourceTable: 'mumbai_dept_issues_v770', sourceId: it.id, tier: 2, decision: 'BATCH_APPROVED', queue: it.queue, amountRs: it.amountRs, before: { status: it.status }, after: { status: 'APPROVED_V12157_BATCH' }, actor: v.email, reason: 'Tier 2 Approve All (v12.1.57)' });
+        await recordDecisionSafeV12173(client, v44, { sourceTable: 'mumbai_dept_issues_v770', sourceId: it.id, tier: 2, decision: 'BATCH_APPROVED', queue: it.queue, amountRs: it.amountRs, before: { status: it.status }, after: { status: 'APPROVED_V12157_BATCH' }, actor: v.email, reason: 'Tier 2 Approve All (v12.1.57)' });
         out.approved.push(it.id);
       }
       for (const id of ids) if (!rows.find((r) => cleanStr(r.issue_id) === id)) out.refused.push({ id, reason: 'NOT_FOUND' });
@@ -732,7 +754,7 @@ function mountV12157ApprovalsParityRoutes(app, deps = {}) {
           preview.cureTaskId = `TSK-V12157-${id}`.slice(0, 60);
         } catch (_e) { await client.query('ROLLBACK TO SAVEPOINT v12157_cure').catch(() => {}); preview.cureTaskId = ''; }
       }
-      await v44.recordActionV12144(client, { sourceTable: 'mumbai_dept_issues_v770', sourceId: id, tier: it.tier, decision: ds.reversible ? (outcome === 'REJECT' ? 'RECONSIDER_REJECTED' : 'RECONSIDER_ROLLED_BACK') : 'RECONSIDER_CURE_REQUESTED', queue: it.queue, amountRs: it.amountRs, before, after, reversible: ds.reversible, actor: v.email, reason });
+      await recordDecisionSafeV12173(client, v44, { sourceTable: 'mumbai_dept_issues_v770', sourceId: id, tier: it.tier, decision: ds.reversible ? (outcome === 'REJECT' ? 'RECONSIDER_REJECTED' : 'RECONSIDER_ROLLED_BACK') : 'RECONSIDER_CURE_REQUESTED', queue: it.queue, amountRs: it.amountRs, before, after, reversible: ds.reversible, actor: v.email, reason });
       await client.query('COMMIT');
       return res.json({ ok: true, step: 'confirm', preview });
     } catch (e) {
@@ -817,6 +839,7 @@ function startV12157BackgroundWorkers(deps = {}) {
 
 module.exports = {
   VER_V12157,
+  recordDecisionSafeV12173,
   isSubAdminParityV12157,
   subAdminFinalOnV12157,
   isSalaryItemV12157,
