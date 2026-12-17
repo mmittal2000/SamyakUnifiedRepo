@@ -23,6 +23,7 @@ const truthHelperV1212 = require('./samyak_v1212_brand_owned_truth_helper');
 const studentLedgerV12119 = require('./samyak_v12119_canonical_student_fee_ledger_engine');
 const dueDedupV12143 = require('./samyak_v12143_due_payment_dedup_guard'); // v12.1.43 one payment = one VERIFIED receipt
 const integrityV12143b = require('./samyak_v12143b_data_integrity_lock_engine'); // v12.1.43b PG→Sheets 1-way: no Sheet→PG overwrites
+const salesCockpitV12172 = require('./samyak_v12146_sales_cockpit_engine'); // v12.1.72 cold-start retry helper (pure)
 
 const CANONICAL_TABLES_V1218 = Object.freeze({
   students: 'admissions',
@@ -895,7 +896,10 @@ function mountV1218CanonicalSsotSyncRoutes(app, deps = {}) {
     res.set('Cache-Control', 'no-store, no-cache, must-revalidate');
     try {
       const pool = getPool();
-      const report = await computeLiveParityWatchdogV1218(pool);
+      // v12.1.72: a fresh instance answers its first probes while boot jobs hold the pool (cold-boot 500s on
+      // every revision since 13-Dec). One retry, only on a pool-guard / connect timeout inside the cold-start
+      // window; SQL errors and warm instances keep the 500. Same matcher as the CRM leads page.
+      const report = await salesCockpitV12172.readWithColdStartRetryV12172(() => computeLiveParityWatchdogV1218(pool), { delayMs: 750, tag: 'health-parity' });
       return res.status(report.ok ? 200 : 200).json(report);
     } catch (err) {
       return res.status(500).json({ ok: false, error: String(err.message || err) });

@@ -1093,6 +1093,7 @@
 | **Row confirm** | `extractConfirmedSheetRowV1052` | GAS answers `expRow` | Counted as the confirmed sheet row → `SYNCED` | — |
 | **Ledger stamp** | `recordHisabSheetRowFromGasV12172` | Confirmed GAS write with `hkSynced` "X Credit Row N" | `custodian_ledger_v12163` sheet tab / row / pushed-at set where `sheet_row IS NULL` (never overwritten) | — |
 | **CRM cold-start retry** | `GET /api/v12146/leads/:kind/page` | Pool guard / connect timeout within 180 s of instance start | One retry after 400 ms (SELECT only); SQL errors and warm instances never retried | — |
+| **Parity cold-start retry** | `GET /api/health/parity` | Pool guard / connect timeout within 180 s of instance start | One retry after 750 ms (read-only watchdog); otherwise `500` as before | — |
 | **CRM heavy-read cap** | same | list-count / list-rows / view-counts | `/* samyak:heavy-read */` → 6,500 ms pool cap | — |
 | **Paid-zero guard** | `samyak_admissions_guard_v12143b` (BEFORE UPDATE on `admissions`) | `total_paid` > 0 → ≤ 0 | Old value kept + row in `samyak_integrity_blocked_writes_v12143b` (field `total_paid`) | Status CANCEL / VOID / DROP / REFUND; `samyak.integrity_override` (v12119 correction / void to ₹0) |
 | **Receipt pause / GAS freeze / MM Vault (kept)** | `/api/v12132/receipts/*`, `/verify-receipt/*`, `gas/`, `/api/v1040/cmd/mm-and-samyak-vaults` | — | `403` paused; no GAS change (Gate 191 D1–D2) | CMD only |

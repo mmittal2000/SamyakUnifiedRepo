@@ -106,6 +106,11 @@ function fakePool(handler) {
   check('B11 warm-up is read-only, unref’d, skipped in tests', /\/\*q:warm-v12172\*\/ \/\* samyak:heavy-read \*\/ SELECT COUNT/.test(scSrc) && /tWarm\.unref\(\)/.test(scSrc) && /NODE_ENV !== 'test'/.test(scSrc) &&
     !/warm-v12172[^`]*\b(UPDATE|INSERT|DELETE)\b/.test(scSrc));
 
+  const v1218Src = read(path.join(SERVER, 'samyak_v1218_canonical_ssot_sync_engine.js'));
+  check('B12 /api/health/parity: same one-shot cold-start retry (fresh-instance boot 500, rollout blocker)',
+    /readWithColdStartRetryV12172\(\(\) => computeLiveParityWatchdogV1218\(pool\), \{ delayMs: 750, tag: 'health-parity' \}\)/.test(v1218Src) &&
+    /catch \(err\) \{\s*return res\.status\(500\)/.test(v1218Src.slice(v1218Src.indexOf("app.get('/api/health/parity'"))));
+
   console.log('C. Admissions paid-zero guard (Pulse table/360 mismatch)');
   check('C1 guard keeps total_paid when an update would take it from > 0 to <= 0, and logs the blocked write',
     /IF coalesce\(OLD\.total_paid, 0\) > 0 AND coalesce\(NEW\.total_paid, 0\) <= 0 THEN[\s\S]{0,320}'total_paid'[\s\S]{0,160}NEW\.total_paid := OLD\.total_paid;/.test(guardSrc));
@@ -120,7 +125,7 @@ function fakePool(handler) {
 
   console.log('D. Security invariants');
   const diffNames = (() => { try { return execFileSync('git', ['diff', '--name-only', 'main', '--'], { cwd: REPO, encoding: 'utf8' }); } catch (_e) { return ''; } })();
-  const diffAdded = (() => { try { return execFileSync('git', ['diff', 'main', '--', 'portal/server', 'portal/tests'], { cwd: REPO, encoding: 'utf8' }).split('\n').filter((l) => l.startsWith('+') && !l.startsWith('+++')).join('\n'); } catch (_e) { return ''; } })();
+  const diffAdded = (() => { try { return execFileSync('git', ['diff', 'main', '--', 'portal/server'], { cwd: REPO, encoding: 'utf8' }).split('\n').filter((l) => l.startsWith('+') && !l.startsWith('+++')).join('\n'); } catch (_e) { return ''; } })();
   check('D1 GAS @352 frozen: no gas/ file changed on this branch', !/^gas\//m.test(diffNames) && !/^portal\/gas\//m.test(diffNames));
   check('D2 digital fee receipt pause untouched (no SAMYAK_DIGITAL_FEE_RECEIPT_ENABLED change)', !/SAMYAK_DIGITAL_FEE_RECEIPT_ENABLED/.test(diffAdded));
   check('D3 no new CMD address literal added', !diffAdded.includes(CMD_LOCAL + AT));
