@@ -80,9 +80,10 @@ async function ensureSchemaV12173(pool) {
   if (schemaPromiseV12173) return schemaPromiseV12173;
   schemaPromiseV12173 = (async () => {
     const out = { ok: true, tables: 0, checks: [] };
-    const client = typeof pool.connect === 'function' ? await pool.connect() : null;
-    const db = client || pool;
+    let client = null; let db = pool;
     try {
+      client = typeof pool.connect === 'function' ? await pool.connect() : null;
+      db = client || pool;
       await db.query(`SELECT pg_advisory_lock(hashtext('samyak-v12173-schema'))`);
       for (const s of SCHEMA_SQL_V12173) { await db.query(s); out.tables += 1; }
       const exists = await db.query(`SELECT to_regclass('pulse_attendance_punches') IS NOT NULL AS ok`);
@@ -106,7 +107,8 @@ async function ensureSchemaV12173(pool) {
       }
     } catch (e) {
       out.ok = false; out.error = cleanStr(e && e.message).slice(0, 160);
-      schemaPromiseV12173 = null;
+      // Retry after a 60 s cool-down (never a DDL attempt per request; never a cached rejection).
+      const t = setTimeout(() => { schemaPromiseV12173 = null; }, 60000); if (t.unref) t.unref();
     } finally {
       await db.query(`SELECT pg_advisory_unlock(hashtext('samyak-v12173-schema'))`).catch(() => {});
       if (client) client.release();

@@ -193,6 +193,9 @@ function desc(seed) { const d = []; for (let i = 0; i < 128; i += 1) d.push(Math
     !/s173-modal--pulse[\s\S]{0,4000}type="file"/.test(cliSrc.slice(cliSrc.indexOf('function pulseSheet'), cliSrc.indexOf('function sendPunch'))));
   check('C27 client: GPS ≤ 35 m wait, fingerprint SHA-256, retry queue (queued / queuedMs), Quick Punch bar, Travel pills + badge, PWA deep link',
     /watchPosition/.test(cliSrc) && /SHA-256/.test(cliSrc) && /queued: true, queuedMs/.test(cliSrc) && /s173Quick/.test(cliSrc) && /travelPurposes/.test(cliSrc) && /s173-badge-travel/.test(cliSrc) && /qs\.get\('pulse'\)/.test(cliSrc));
+  check('C27b Practice-mode fallback "Punch without face scan" (never offered in Strict; server still flags + records)',
+    /me\.policy\.mode !== 'STRICT' \? '<button type="button" class="s173-btn s173-btn--ghost" data-noface/.test(cliSrc) && /punchWith\(\{ camera:/.test(cliSrc) &&
+    E.evaluatePunchPolicyV12173(ctx({ face: {}, challenge: { ok: false, reason: 'NO_CHALLENGE' } })).result === 'FLAG' && E.evaluatePunchPolicyV12173(ctx({ policy: strict, face: {}, challenge: { ok: false, reason: 'NO_CHALLENGE' } })).blocked === true);
   const manifest = JSON.parse(read(path.join(PORTAL, 'public', 'manifest.json')));
   check('C28 PWA shortcut "Quick Punch" → /?pulse=punch', (manifest.shortcuts || []).some((s) => s.url === '/?pulse=punch'));
   check('C29 face-api vendored locally (MIT), models present', fs.existsSync(path.join(PORTAL, 'public/portal-cdn/vendor/face-api-1.7.15/face-api.js')) && /MIT/.test(read(path.join(PORTAL, 'public/portal-cdn/vendor/face-api-1.7.15/LICENSE.txt'))) &&
@@ -281,6 +284,8 @@ function desc(seed) { const d = []; for (let i = 0; i < 128; i += 1) d.push(Math
   check('D17 client pins 👑 CMD only after server says isCmd (fail-closed)', /CMD\.isCmd = Boolean\(r\.ok && r\.isCmd\)/.test(cliSrc) && /if \(!CMD\.isCmd\) \{ if \(existing\) existing\.remove\(\); return; \}/.test(cliSrc));
   check('D18 CMD tab works in Mobile App Mode (full-screen sheet)', /smyk1214-mobile-mode/.test(cliSrc) && /s173-cmdtab--sheet/.test(cssSrc));
 
+  check('D19 schema bootstrap: connect failure → ok:false (no thrown / cached rejection), one attempt per 60 s cool-down',
+    /client = typeof pool\.connect === 'function' \? await pool\.connect\(\) : null;\n      db = client \|\| pool;/.test(engSrc) && /setTimeout\(\(\) => \{ schemaPromiseV12173 = null; \}, 60000\)/.test(engSrc));
   // ------------------------------------------------------------------ E
   console.log('E. Invariants');
   const strip = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');

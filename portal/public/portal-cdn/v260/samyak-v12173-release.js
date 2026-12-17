@@ -432,7 +432,7 @@
       '<span class="s173-grow"></span><span class="s173-muted">Server time · ' + esc(me.serverTimeIst) + '</span></div>' +
       '<div class="s173-muted">Aaj: ' + (me.today.punches.length ? me.today.punches.map(function (p) { return p.type + ' ' + p.at + (p.travel ? ' 🚗' : ''); }).join(' · ') : 'koi punch nahi') + '</div>' +
       '<div class="s173-msg" data-msg hidden></div></div>' +
-      '<div class="s173-mf"><button type="button" class="s173-btn s173-btn--ghost" data-s173-close>Close</button><button type="button" class="s173-btn s173-btn--go s173-btn--big" data-go disabled>' + (me.face.enrolled ? (next === 'IN' ? '🟢 Punch In' : '🔴 Punch Out') : '📸 Enroll face (3 sec)') + '</button></div>', 's173-modal--pulse');
+      '<div class="s173-mf"><button type="button" class="s173-btn s173-btn--ghost" data-s173-close>Close</button>' + (me.policy.mode !== 'STRICT' ? '<button type="button" class="s173-btn s173-btn--ghost" data-noface title="Practice mode: punch records, HR sees a face-scan flag">⏩ Punch without face scan</button>' : '') + '<button type="button" class="s173-btn s173-btn--go s173-btn--big" data-go disabled>' + (me.face.enrolled ? (next === 'IN' ? '🟢 Punch In' : '🔴 Punch Out') : '📸 Enroll face (3 sec)') + '</button></div>', 's173-modal--pulse');
     var video = m.querySelector('[data-v]'); var st = function (t) { var s = m.querySelector('[data-st]'); if (s) s.textContent = t; };
     var msg = function (kind, t) { var x = m.querySelector('[data-msg]'); if (!x) return; x.hidden = !t; x.className = 's173-msg s173-msg--' + kind; x.innerHTML = t || ''; };
     var cam = null; var fa = null;
@@ -447,7 +447,37 @@
       if (cam.virtual) { st('⚠️ Virtual / software camera — asli camera use kariye.'); }
       else st('✓ Camera ready'); goBtn.disabled = false;
       if (opts.autoStart) goBtn.click();
-    }).catch(function (e) { st('⚠️ ' + (e && e.message ? e.message : 'Camera / face engine not available.')); msg('err', 'Camera allow kariye (browser permission) aur dobara kholiye. Gallery / photo upload allowed nahi hai.'); });
+    }).catch(function (e) { st('⚠️ ' + (e && e.message ? e.message : 'Camera / face engine not available.')); msg('err', 'Camera allow kariye (browser permission) aur dobara kholiye. Gallery / photo upload allowed nahi hai.' + (me.policy.mode !== 'STRICT' ? ' Abhi ke liye "Punch without face scan" dabaiye — HR ko flag dikhega.' : '')); });
+    var goLabel = function () { return me.face.enrolled ? (next === 'IN' ? '🟢 Punch In' : '🔴 Punch Out') : '📸 Enroll face (3 sec)'; };
+    // One punch path for the face flow and the Practice-mode "no face scan" fallback (server records + flags it for HR).
+    var punchWith = function (face) {
+      var mobile = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
+      return (mobile && !PULSE.travel ? getGps(st, me.policy.gpsAccuracyM) : (PULSE.travel ? getGps(st, 200) : Promise.resolve(null))).then(function (gps) {
+        return fingerprint().then(function (fp) {
+          var body = { type: next, deviceKind: mobile ? 'MOBILE' : 'LAPTOP', clientTs: new Date().toISOString(), fingerprint: fp,
+            travel: PULSE.travel ? { on: true, purpose: PULSE.purpose } : { on: false }, face: face || {} };
+          if (gps) { body.lat = gps.lat; body.lng = gps.lng; body.accuracyM = gps.accuracyM; body.mockLocation = gps.mockLocation; }
+          return sendPunch(body);
+        });
+      }).then(function (r) {
+        PULSE.busy = false;
+        if (r.queued) { goBtn.textContent = '⏳ Queued'; msg('warn', '📶 Network weak — punch phone mein queue hai, network aate hi apne aap bhej diya jaayega.'); return; }
+        if (!r.ok) { if (r.next) next = r.next; goBtn.disabled = false; goBtn.textContent = goLabel(); if (nf) nf.disabled = false; msg(r.alreadyRecorded ? 'ok' : 'err', esc(r.error || 'Punch failed.')); return; }
+        goBtn.textContent = 'Done ✓'; goBtn.disabled = true; if (nf) nf.disabled = true;
+        msg('ok', '✓ Punched ' + esc(r.type) + ' · ' + esc(r.serverTimeIst) + (r.travel ? ' · 🚗 ' + esc(r.travel) : '') + (r.practiceNotes && r.practiceNotes.length ? '<div class="s173-muted">Practice mode note (HR ko dikhega): ' + esc(r.practiceNotes.join(' ')) + '</div>' : ''));
+        PULSE.at = 0; loadMe(true).then(paintBar);
+        setTimeout(closeModal, r.practiceNotes && r.practiceNotes.length ? 4500 : 1800);
+      });
+    };
+    var nf = m.querySelector('[data-noface]');
+    if (nf) nf.onclick = function () {
+      if (PULSE.busy) return;
+      if (PULSE.travel && !PULSE.purpose) return msg('warn', 'Travel ka purpose chuniye.');
+      PULSE.busy = true; nf.disabled = true; goBtn.disabled = true; nf.textContent = 'Working…'; msg('info', '');
+      punchWith({ camera: cam ? { label: cam.label, virtual: cam.virtual } : undefined }).catch(function (e) {
+        PULSE.busy = false; nf.disabled = false; goBtn.disabled = !fa; msg('err', esc((e && e.message) || 'Something went wrong — try again.'));
+      }).then(function () { nf.textContent = '⏩ Punch without face scan'; });
+    };
     goBtn.onclick = function () {
       if (PULSE.busy) return;
       if (PULSE.travel && !PULSE.purpose) return msg('warn', 'Travel ka purpose chuniye.');
@@ -466,27 +496,9 @@
             return null;
           });
         }
-        var mobile = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
-        return (mobile && !PULSE.travel ? getGps(st, me.policy.gpsAccuracyM) : (PULSE.travel ? getGps(st, 200) : Promise.resolve(null))).then(function (gps) {
-          return fingerprint().then(function (fp) {
-            var body = { type: next, deviceKind: mobile ? 'MOBILE' : 'LAPTOP', clientTs: new Date().toISOString(), fingerprint: fp,
-              travel: PULSE.travel ? { on: true, purpose: PULSE.purpose } : { on: false },
-              face: { descriptor: x.live.descriptors[0] || null, challengeToken: x.ch.token, liveness: { passed: x.live.passed, challenge: x.live.challenge, staticFrames: x.live.staticFrames }, camera: { label: cam.label, virtual: cam.virtual } } };
-            if (gps) { body.lat = gps.lat; body.lng = gps.lng; body.accuracyM = gps.accuracyM; body.mockLocation = gps.mockLocation; }
-            return sendPunch(body).then(function (r) { return { r: r, body: body }; });
-          });
-        }).then(function (o) {
-          var r = o.r;
-          PULSE.busy = false;
-          if (r.queued) { goBtn.textContent = '⏳ Queued'; msg('warn', '📶 Network weak — punch phone mein queue hai, network aate hi apne aap bhej diya jaayega.'); return; }
-          if (!r.ok) { goBtn.disabled = false; goBtn.textContent = next === 'IN' ? '🟢 Punch In' : '🔴 Punch Out'; msg(r.alreadyRecorded ? 'ok' : 'err', esc(r.error || 'Punch failed.')); if (r.next) next = r.next; return; }
-          goBtn.textContent = 'Done ✓';
-          msg('ok', '✓ Punched ' + esc(r.type) + ' · ' + esc(r.serverTimeIst) + (r.travel ? ' · 🚗 ' + esc(r.travel) : '') + (r.practiceNotes && r.practiceNotes.length ? '<div class="s173-muted">Practice mode note (HR ko dikhega): ' + esc(r.practiceNotes.join(' ')) + '</div>' : ''));
-          PULSE.at = 0; loadMe(true).then(paintBar);
-          setTimeout(closeModal, r.practiceNotes && r.practiceNotes.length ? 4500 : 1800);
-        });
+        return punchWith({ descriptor: x.live.descriptors[0] || null, challengeToken: x.ch.token, liveness: { passed: x.live.passed, challenge: x.live.challenge, staticFrames: x.live.staticFrames }, camera: { label: cam.label, virtual: cam.virtual } });
       }).catch(function (e) {
-        PULSE.busy = false; goBtn.disabled = false; goBtn.textContent = me.face.enrolled ? (next === 'IN' ? '🟢 Punch In' : '🔴 Punch Out') : '📸 Enroll face (3 sec)';
+        PULSE.busy = false; goBtn.disabled = false; goBtn.textContent = goLabel();
         msg('err', esc((e && e.message) || 'Something went wrong — try again.'));
       });
     };
@@ -542,7 +554,18 @@
       b.addEventListener('click', function () { POL.on = true; renderPolicy(stage, tray); });
       tray.appendChild(b);
       tray.addEventListener('click', function (ev) { if (!ev.target.closest('[data-s173-pol]')) POL.on = false; });
-      api('GET', '/api/v12173/pulse/policy').then(function (r) { if (r.ok) b.hidden = false; else { b.remove(); if (r.httpStatus === 403) POL.denied = true; } });
+      // One access check per 5 min (60 s after an error) — never a request per tray repaint.
+      var showIt = function () { if (POL.allowed) b.hidden = false; else b.remove(); };
+      if (POL.allowed != null && Date.now() < POL.until) showIt();
+      else if (!POL.checking) {
+        POL.checking = true;
+        api('GET', '/api/v12173/pulse/policy').then(function (r) {
+          POL.checking = false;
+          if (r.httpStatus === 403 || r.httpStatus === 401) { POL.denied = true; POL.allowed = false; }
+          else { POL.allowed = Boolean(r.ok); POL.until = Date.now() + (r.ok ? 300000 : 60000); }
+          showIt();
+        });
+      } else b.remove();
     }
     if (POL.on && !stage.querySelector('#s173Policy')) renderPolicy(stage, tray);
   }
@@ -601,8 +624,8 @@
   // ======================================================================= D. 👑 CMD tab
   var CMD = { known: false, isCmd: false, on: false };
   function cmdGate() {
-    if (CMD.known || CMD.pending || !signedIn()) return;
-    CMD.pending = true;
+    if (CMD.known || CMD.pending || !signedIn() || Date.now() - (CMD.tried || 0) < 30000) return;
+    CMD.pending = true; CMD.tried = Date.now();
     api('GET', '/api/v12173/status').then(function (r) { CMD.pending = false; if (r.ok || r.httpStatus === 401 || r.httpStatus === 403) { CMD.known = true; CMD.isCmd = Boolean(r.ok && r.isCmd); } });
   }
   function cmdPin() {
