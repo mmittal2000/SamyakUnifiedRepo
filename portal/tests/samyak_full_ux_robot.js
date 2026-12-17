@@ -49,7 +49,7 @@ const ORIGIN_KEY = String(process.env.SAMYAK_UX_ROBOT_ORIGIN_KEY || '');
 const keyHeaders = (extra) => Object.assign({}, extra || {}, ORIGIN_KEY && !IS_LOCAL ? { 'x-samyak-origin-key': ORIGIN_KEY } : {});
 const REMOTE_COOKIE = String(process.env.SAMYAK_UX_ROBOT_COOKIE || '');
 const ROLE_FILTER = arg('roles', '') ? String(arg('roles')).split(',').map((s) => s.trim().toLowerCase()) : null;
-const VER = 'v12.1.70';
+const VER = 'v12.1.71';
 
 const THEMES = ['executive', 'glass', 'vibrant'];
 const VIEWPORTS = [{ width: 1440, height: 900 }, { width: 1280, height: 800 }];

@@ -120,6 +120,7 @@
   function tabs() {
     const t = [['home', '🏠', 'Home'], ['attendance', '🗓', 'History'], ['calendar', '📅', 'Calendar'], ['leave', '🌴', 'Leave'], ['reg', '✏️', 'Regularize']];
     if (S.me && S.me.features && S.me.features.slips) t.push(['slips', '💰', 'Slips']);
+    if (S.duty && S.duty.any) t.splice(1, 0, ['duty', '🧭', 'Duty']); // v12.1.71: only for multi-branch employees
     t.push(['help', '💬', 'HR Help']);
     return t;
   }
@@ -133,11 +134,47 @@
     if (r.httpStatus === 401) { renderAuth(''); return; }
     if (r.code === 'PASSWORD_CHANGE_REQUIRED') { renderChangePassword(true); return; }
     if (!r.ok) { renderAuth(r.error || ''); return; }
-    S.me = r; render();
+    S.me = r;
+    await loadDutyV12171();
+    render();
+  }
+  // v12.1.71 (Gate 190): multi-branch duty slots — today's slots on Home + a Duty tab; silent for single-shift staff
+  async function loadDutyV12171() {
+    try {
+      const today = new Date(Date.now() + 19800000).toISOString().slice(0, 10);
+      const r = await fetch('/api/v12171/pulse/ess/my-slots?from=' + today.slice(0, 8) + '01&to=' + today, { credentials: 'same-origin', cache: 'no-store', headers: { 'X-Requested-With': 'pulse-ess' } });
+      const d = r.ok ? await r.json() : null;
+      S.duty = d && d.ok ? { any: Boolean((d.slots || []).length || (d.upcoming || []).length), today, data: d } : { any: false };
+    } catch (_e) { S.duty = { any: false }; }
+  }
+  const hmV12171 = (m) => (m == null || !isFinite(m)) ? '—' : String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(Math.round(m) % 60).padStart(2, '0');
+  const DUTY_BADGE_V12171 = { PRESENT: '#16a34a', LATE: '#f59e0b', EARLY_EXIT: '#0ea5e9', SHORT_HOURS: '#d97706', MISSING_IN: '#ea580c', MISSING_OUT: '#ea580c', ABSENT: '#dc2626', PENDING: '#64748b', IN_PROGRESS: '#2563eb' };
+  function dutySlotLineV12171(x) {
+    return `<div class="pe-row"><span>🏢 ${esc(x.branch)} · ${hmV12171(x.startMin)}–${hmV12171(x.endMin)}</span><span class="pe-sub">${hmV12171(x.firstInMin)} → ${hmV12171(x.lastOutMin)} <span class="pe-badge" style="background:${DUTY_BADGE_V12171[x.status] || '#64748b'}">${esc(x.status)}</span></span></div>`;
+  }
+  function dutyTodayCardV12171() {
+    if (!S.duty || !S.duty.any) return '';
+    const rows = (S.duty.data.slots || []).filter((x) => x.date === S.duty.today);
+    if (!rows.length) return '';
+    const done = rows.filter((x) => /^(PRESENT|LATE|EARLY_EXIT|SHORT_HOURS)$/.test(x.status)).length;
+    return `<div class="pe-card"><div class="pe-h" style="font-size:15px">🧭 Today's duty slots · ${done}/${rows.length} completed</div>${rows.map(dutySlotLineV12171).join('')}
+      <div class="pe-sub" style="margin-top:6px">Punch IN when you reach each branch and OUT when you leave it. Travel between branches is not work time unless HR approves it.</div></div>`;
+  }
+  async function renderDutyV12171() {
+    await loadDutyV12171();
+    const d = (S.duty && S.duty.data) || {};
+    const byDate = {};
+    (d.slots || []).forEach((x) => { (byDate[x.date] = byDate[x.date] || []).push(x); });
+    const days = (d.days || []).slice().sort((a, b) => (a.date < b.date ? 1 : -1));
+    const m = d.monthly;
+    frame(`<div class="pe-card"><div class="pe-h">My multi-branch duty</div><div class="pe-sub">${esc(d.from || '')} → ${esc(d.to || '')}</div>
+      ${m ? `<div class="pe-grid2" style="margin-top:8px"><div class="pe-sub">Worked<br><b>${(m.actualMinutes / 60).toFixed(1)} h</b> of ${(m.scheduledMinutes / 60).toFixed(1)} h</div><div class="pe-sub">Late / OT<br><b>${m.lateMinutes} min · ${(m.overtimeMinutes / 60).toFixed(1)} h</b></div></div>` : ''}</div>
+      ${(d.upcoming || []).length ? `<div class="pe-card"><div class="pe-h" style="font-size:15px">Upcoming (next 14 days)</div>${d.upcoming.map((x) => `<div class="pe-row"><span>${esc(x.dutyDate)}</span><span class="pe-sub">🏢 ${esc(x.branch)} · ${hmV12171(x.startMin)}–${hmV12171(x.endMin)}</span></div>`).join('')}</div>` : ''}
+      ${days.map((day) => `<div class="pe-card"><div class="pe-row"><b>${esc(day.date)}</b><span class="pe-sub">${(day.actualMinutes / 60).toFixed(2)} h / ${(day.scheduledMinutes / 60).toFixed(2)} h${day.missingPunches ? ' · ⚠ ' + day.missingPunches + ' missing' : ''}</span></div>${(byDate[day.date] || []).map(dutySlotLineV12171).join('')}</div>`).join('') || '<div class="pe-card pe-sub">No duty slots this month.</div>'}`);
   }
   function render() {
     if (!S.me) return boot();
-    const fn = { home: renderHome, attendance: renderAttendance, calendar: renderCalendar, leave: renderLeave, reg: renderReg, slips: renderSlips, help: renderHelp }[S.tab] || renderHome;
+    const fn = { home: renderHome, attendance: renderAttendance, calendar: renderCalendar, leave: renderLeave, reg: renderReg, duty: renderDutyV12171, slips: renderSlips, help: renderHelp }[S.tab] || renderHome;
     fn();
   }
 
@@ -154,6 +191,7 @@
         <button class="pe-btn ${next === 'IN' ? 'green' : 'red'}" id="pePunch" style="margin-top:10px;font-size:18px;padding:18px">${next === 'IN' ? '📸 Punch IN' : '📸 Punch OUT'}</button>
         <div class="pe-sub" style="margin-top:8px">Needs a live selfie and your location inside ${m.geofences.length ? esc(m.geofences.map((g) => g.branch + ' (' + g.radiusM + ' m)').join(', ')) : 'your branch geofence (not configured yet — tell HR)'}.</div>
         <div class="pe-err" id="pePunchMsg"></div></div>
+      ${dutyTodayCardV12171()}
       <div class="pe-card"><div class="pe-h" style="font-size:15px">Today's attendance ${badge}</div>
         <div class="pe-grid2"><div class="pe-sub">First IN<br><b>${esc(t.firstIn || '—')}</b></div><div class="pe-sub">Last OUT<br><b>${esc(t.lastOut || '—')}</b></div></div>
         ${(t.punches || []).map((x) => `<div class="pe-row"><span>${x.type === 'IN' ? '🟢' : '🔴'} ${esc(x.type)}</span><span>${esc(x.at)}${x.source !== 'ESS' ? ' · ' + esc(x.source) : ''}</span></div>`).join('') || '<div class="pe-sub">No punches yet today.</div>'}

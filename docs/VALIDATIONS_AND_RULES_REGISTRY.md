@@ -1055,3 +1055,30 @@
 | **Follow-up quick filters** | `GET /api/v854/franchise-leads`, `GET /api/v854/franchise-leads/pg-page` | `followUpFilter` = OVERDUE_ONLY · TODAY_ONLY · YESTERDAY · LAST_7/15/30_DAYS · CUSTOM (`fuFrom`/`fuTo`) | Follow-up DATE (first 10 chars) inside the window (`FU_RANGE_V12170`) | — |
 | **Registration Date filter (verified)** | same routes, `datePreset` / `dateFrom` / `dateTo` | Today · Yesterday · Last 7 · Last 30 · This Month · Last Month · From–To | Registration / assigned date inside the window | — |
 | **Receipt pause / GAS freeze / MM Vault (kept)** | `/api/v12132/receipts/*`, `/verify-receipt/*`, `gas/`, `/api/v1040/cmd/mm-and-samyak-vaults` | — | `403` paused; no GAS change; Vault `403` for non-CMD (Gate 189 D1–D3) | CMD only |
+
+## 48. v12.1.71 Samyak Pulse — Multi-Branch & Multi-Slot Duty Schedule (Gate 190) — **PENDING ROLLOUT** (status updated at rollout)
+
+| Rule | Where | Trigger | Result | Override |
+|---|---|---|---|---|
+| **Duty HR access** | `/api/v12171/pulse/admin/*` (list, assign, reschedule, cancel, travel, history, report, export) | Viewer is not CMD / Rakesh (or on `SAMYAK_V12171_PULSE_DUTY_HR_EMAILS`); partner; Monika / Priyanka (zero-salary) | `403 PULSE_DUTY_HR_403` (`401` signed out) | None |
+| **Zero salary leakage** | every duty response | Any | `stripSalaryDeepV12145` on the body | None |
+| **Slot window** | `POST /admin/duty-slots`, `/reschedule` | Missing branch; bad HH:MM; end ≤ start; break ≥ slot or > 240 | `400 BAD_SLOT` (DB checks `pulse_duty_slot_window` / `pulse_duty_slot_break` as backstop) | Overnight duty → normal shift |
+| **Max slots** | `POST /admin/duty-slots` | > 8 live slots for one employee + date | `400 TOO_MANY_SLOTS` | None |
+| **Overlap / duplicate guard** | assign + reschedule (`findOverlapsV12171`) | Two live slots of one employee on one date intersect, or same branch + same window | `409 SLOT_OVERLAP` + list of pairs | Written `overrideReason` from CMD / Rakesh → saved on the slot + `OVERRIDE` history row |
+| **Exact duplicate (DB)** | `uq_pulse_duty_slot_live` | Same employee + date + branch + start, both SCHEDULED | `409 SLOT_DUPLICATE` | Cancel the old slot first |
+| **Override audit (DB)** | `pulse_duty_slot_override_audit` | `overlap_override` without reason / by / at | Insert refused | None |
+| **History append-only** | `pulse_duty_slot_history` trigger | UPDATE / DELETE | Exception `PULSE_DUTY_HISTORY_APPEND_ONLY` | None |
+| **Reschedule lock** | `/reschedule` | Slot already has accepted punches; cancelled slot | `409 SLOT_HAS_PUNCHES` / `409 SLOT_CANCELLED` | Add a new slot |
+| **Cancel / travel reason** | `/cancel`, `/travel` | Reason < 3 chars; travel minutes not 0–240 | `400 REASON_REQUIRED` / `400 BAD_MINUTES` | — |
+| **Geofence warning** | assign | Slot branch has no active `pulse_geofences` row | Saved with a warning (punches there are rejected until HR adds a geofence) | HR adds geofence |
+| **Slot-linked punch** | ESS `POST /api/v12145/pulse/ess/punch` | Employee has slots on the work date | Slot branches' geofences allowed; accepted punch stores `slot_id` of the matching slot; confirmation names the slot | — |
+| **Unassigned branch** | same | Geofence-valid punch at a branch with no slot that day | Punch accepted + `UNASSIGNED_BRANCH` exception → HR queue | HR review |
+| **Legacy single shift** | same | No slots (or migration not applied / slot lookup error) | v12.1.45 path unchanged; `slot_id` not sent | — |
+| **Slot math** | `computeSlotV12171` | Per slot | Late = first IN − start; Early = end − last OUT; Actual = punched union − break; OT / Short vs scheduled; grace from shift (default 10) | — |
+| **No double counting** | `aggregateDayV12171` | Overlapping slots / punches | Day actual + scheduled from the union of intervals; overlap minutes reported, not added | — |
+| **Travel not work time** | `aggregateDayV12171` | Punched minutes inside the gap between consecutive slots at different branches | Excluded | HR-approved `travel_minutes_approved` (CMD / Rakesh), capped at punched minutes |
+| **Missing punches** | `pairPunchesV12171` / `computeSlotV12171` | IN without OUT; OUT without IN; IN at slot A + OUT at slot B | `MISSING_OUT` / `MISSING_IN` per slot (`IN_PROGRESS` / `PENDING` before slot end) | Regularization |
+| **Export columns** | `GET /admin/duty-slots/export` | Any | CSV (BOM) — exactly 15 columns `Employee Code … Attendance Status`, one row per slot; cells starting `= + - @` prefixed `'` | — |
+| **Range cap** | report / export / ESS my-slots | Range > 62 days or to < from | `400 BAD_RANGE` | — |
+| **Not provisioned** | all `/api/v12171/pulse/*` | Migration `v12171/001` not applied | `503 PULSE_SLOTS_NOT_PROVISIONED` | Apply migration |
+| **Receipt pause / GAS freeze / MM Vault (kept)** | `/api/v12132/receipts/*`, `/verify-receipt/*`, `gas/`, `/api/v1040/cmd/mm-and-samyak-vaults` | — | `403` paused; no GAS change; Vault `403` for non-CMD | CMD only |
