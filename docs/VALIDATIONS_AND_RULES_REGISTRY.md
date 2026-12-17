@@ -1056,7 +1056,7 @@
 | **Registration Date filter (verified)** | same routes, `datePreset` / `dateFrom` / `dateTo` | Today · Yesterday · Last 7 · Last 30 · This Month · Last Month · From–To | Registration / assigned date inside the window | — |
 | **Receipt pause / GAS freeze / MM Vault (kept)** | `/api/v12132/receipts/*`, `/verify-receipt/*`, `gas/`, `/api/v1040/cmd/mm-and-samyak-vaults` | — | `403` paused; no GAS change; Vault `403` for non-CMD (Gate 189 D1–D3) | CMD only |
 
-## 48. v12.1.71 Samyak Pulse — Multi-Branch & Multi-Slot Duty Schedule (Gate 190) — **PENDING ROLLOUT** (status updated at rollout)
+## 48. v12.1.71 Samyak Pulse — Multi-Branch & Multi-Slot Duty Schedule (Gate 190) — **LIVE — `00411-5tc`, 100%, 17-Dec-2026** (tag `v12171`; rollback `v12170` = `00410-6h2`)
 
 | Rule | Where | Trigger | Result | Override |
 |---|---|---|---|---|
