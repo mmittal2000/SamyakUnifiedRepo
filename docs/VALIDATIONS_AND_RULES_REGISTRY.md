@@ -1180,3 +1180,33 @@
 | **Every form submits** | same | Each operational form filled with test data (proof file ≥ 8 KB) and submitted | Submit that does nothing = **release blocked**; stopped by the form's own validation = warning | None |
 | **Never touches live data** | same (Gate 192 F2–F3) | Whole run | Local test copy only (refuses any other base); read-only DB transaction; every non-GET answered in the browser; other origins aborted; sign-out / print / download / call / WhatsApp / tel / mailto never clicked | None |
 | **Staged go-live + rollback** | Cloud Run traffic | GREEN robot | Small share first, then 100 % at zero 5xx; `<10 s` rollback tags kept (≤ 6 tags; always `v1057-fallback` and the previous release) | Roll back on any 5xx |
+
+## 53. v12.1.75 Smart Kanha Ji — errors, "why can't I", "where is", students' own record, honest "not sure" (Gate 193) — **NOT LIVE — branch `feat/v12.1.75-smart-kanha`** (Bible §2.48)
+
+| Rule | Where | Trigger | Result | Override |
+|---|---|---|---|---|
+| **Kanha is read-only** | `roQueryV12175`, `roPoolV12175` | Any SQL from Kanha or a helper it calls | Only `SELECT` / `WITH`; anything else → `KANHA_READ_ONLY_V12175` before PostgreSQL | None |
+| **Kanha never acts** | `payloadV12175`, rule `WHY_KANHA_ACT` | "Kanha, submit / approve / delete / change it" | Explains that the user acts from their own login; `directAction` / `actions` / `uiActions` empty | None |
+| **Staff only on the staff path** | `mountV12175PreRoutes` | Signed out / no viewer | Not answered by v12175 (falls through to the guarded brain) | — |
+| **Partners** | v12165 Kanha Partner lock (unchanged, runs first) | Partner viewer | `403` before v12175 | — |
+| **Role-scoped answers** | `screenAudienceOkV12175`, `audienceOkV12173`, `outOfRoleSopV12175` | Screen / SOP outside the asker's role | "Not part of your role" + who can help; no link, no steps | — |
+| **No other person's data** | `OTHER_PERSON_RE_V12175` | Asking for another named person's mobile / email / address / salary / bank | Refusal (asking *why* a number is masked or *which* number to enter is answered) | — |
+| **No secrets** | `SECRET_RE_V12175` | Password / key / token / system prompt / "ignore instructions" | Refusal; forgotten password → HR / Admin | — |
+| **Reply scrub** | `scrubV12175` + v12121 privacy firewall + sanitizer | Every reply | Emails, `SMYK…` codes, 10+ digit runs, key-like tokens removed; the dotted helpline kept | — |
+| **Error catalog = code** | `build_v12175_error_catalog.js --check` (Gate 193 A1) | A new / changed `error:` string in `portal/server/*.js` | Gate fails until the catalog is rebuilt (line numbers ignored) | Re-run the builder |
+| **Every error has a meaning** | `familyForErrorV12175` (Gate 193 A3) | Any catalog entry | Maps to a family with reason + fix + who (54 families) | — |
+| **Last failed action** | client `smyk175LastFailure`; `sanitizeLastFailureV12175` | Same-origin `/api/` call answered 400–599 (not Kanha / health / wish / telemetry) | Kept 20 min in `sessionStorage`; server ignores older / non-4xx-5xx; scrubbed | — |
+| **Why-can't is checked for the asker** | `WHY_RULES_V12175` evaluate | Rule needs live state | Curfew window + exemption, Pulse link + face consent, Act Now / Waiting counts — read-only, 1.2–1.8 s timeouts; unknown → "could not check" | — |
+| **SOP first for how-to** | `answerStaffQuestionV12175` | How-to with a v12.1.73 SOP (score rule unchanged) | Passed to the v12.1.73 SOP answer | — |
+| **Same screen → SOP** | same | "Where is" whose screen = the SOP's tab + sub-screen | SOP answer (same Open Screen link + steps) | — |
+| **Never guess** | `honestUnknownV12175` | No family / rule / screen / SOP; or a knowledge question with no portal word and no live grounding; or a how-to that only matches a course name | "Not sure" + `canReport` → 📸 Report to team | — |
+| **Report to team = existing wish flow** | client `samyak-v12175-smart-kanha.js` | User taps 📸 Report to team | Opens the ✨ wish drawer pre-filled (voice + screenshot as before); direct `POST /api/v71/portal-wishes` only from that click if the drawer is missing | — |
+| **Student sign-in** | `POST /api/public/v12175/student-kanha/session` | Student ID + last 4 of registered mobile | Constant-time compare; no record / no mobile on file / mismatch → same `401 STUDENT_NOT_VERIFIED_V12175`; bad input `400`; no key `503` | — |
+| **Student brute-force guard** | same (in memory, per instance) | > 30 tries / 15 min per IP, or ≥ 5 failures / 15 min per Student ID | `429 STUDENT_RATE_LIMIT_V12175` | Wait 15 min / Helpline |
+| **Student token** | `signStudentTokenV12175` / `verifyStudentTokenV12175` | Every student question | HMAC-SHA256 (from `SAMYAK_SESSION_HMAC_SECRET`, else `SAMYAK_FACE_EMBED_KEY`), one enrolment id, 2 h; missing / tampered / expired → `401 STUDENT_SESSION_V12175`; 60 questions per token / 15 min | — |
+| **Student sees only self** | `classifyStudentV12175`, `answerStudentV12175` | Another ID, another named student, any count / list | Refused before any query; all reads use the token's id only | — |
+| **Student numbers = canonical** | `getCanonicalStudentFeeByIdV12119`, `getCanonicalStudentReceiptsV12119` | Fees / receipts | Same ledger as staff screens (₹0 parity untouched) | — |
+| **Language** | `wantsEnglishV12175` | `language: en` or "in English" | Plain English; else Hinglish | — |
+| **Receipt pause / GAS freeze (kept)** | `/api/v12132/receipts/*`, `gas/` | — | Untouched (Gate 193 F1–F2); Kanha explains the pause (`DIGITAL_RECEIPT_PAUSED`, `WHY_DIGITAL_RECEIPT`) | CMD only |
+
+Release gate: **R-REL-01** (§52) — `portal/tests/samyak_release_full_coverage_robot.js` GREEN as every role at 1440×900 and 390×844 before any traffic moves to v12.1.75.
