@@ -7,9 +7,9 @@
     "bytes": 333617
   },
   "boot": {
-    "file": "samyak-boot-v12154.65373d4e8f.js",
-    "hash": "65373d4e8f",
-    "bytes": 2297347,
+    "file": "samyak-boot-v12154.6c0100052b.js",
+    "hash": "6c0100052b",
+    "bytes": 2333277,
     "files": [
       "samyak-v12154-lazy-boot.js",
       "samyak-v1137-instant-nav-perf.js",
@@ -46,10 +46,11 @@
       "samyak-v12164-release.js",
       "samyak-v12165-release.js",
       "samyak-v12166-release.js",
+      "samyak-v12167-release.js",
       "samyak-v1214-mobile-app-camera-attendance.min.js",
       "samyak-v1215-cert-forms-settlement-hisab.min.js"
     ],
-    "wrapped": 36
+    "wrapped": 37
   },
   "core": {
     "file": "samyak-core-v12154.2944b2b671.js",
@@ -85,7 +86,7 @@
   },
   "sourceBytes": {
     "css": 431877,
-    "js": 3723267
+    "js": 3774267
   },
   "sources": {
     "samyak-v1099-hygiene-boot.js": "41c834ac95a39587",
@@ -93,9 +94,9 @@
     "samyak-v1137-instant-nav-perf.js": "1bc160dbd283992f",
     "samyak-v1135-subtab-declutter-audit.js": "5abb15aa276ed1b0",
     "samyak-v1136-pictorial-charts.js": "80acf89235f6e832",
-    "samyak-v700-apple-os.js": "00446c358fb7abc8",
+    "samyak-v700-apple-os.js": "7e7d42af19fc4b30",
     "samyak-v860-accounting-nav-emi.js": "05ba0520f730a464",
-    "samyak-shell-v2.js": "975c763b8a4562a0",
+    "samyak-shell-v2.js": "c7f5ac812fa318ab",
     "samyak_muse_companion_v1080.js": "695f3a04e3f0dbc1",
     "samyak-v1110-samyak-brain-ui.js": "07a8ef5b09a43f4c",
     "samyak-v12137-platform.js": "1aad33be7572b1b1",
@@ -104,7 +105,7 @@
     "samyak-v1210-risk-shield-telemetry.min.js": "d761af2b042e939a",
     "samyak-v1213-reliability-kits-tasks-bento.min.js": "875053178ed947a6",
     "samyak-v1219-helpdesk-tickets.js": "56126eb28b509aec",
-    "samyak-v12111-subtab-isolation-polish.js": "e5dcc09e64edd584",
+    "samyak-v12111-subtab-isolation-polish.js": "6ab40c7c2d6497dd",
     "samyak-v12143-admin-pending.js": "43c89ceafcfad057",
     "samyak-v12144-mega-release.js": "2e6156825736de27",
     "samyak-v12144b-tasks-hub.js": "a9fc254ab0d9de0f",
@@ -126,6 +127,7 @@
     "samyak-v12164-release.js": "26eb9ee65669921e",
     "samyak-v12165-release.js": "ec7d1cbe4fac2b33",
     "samyak-v12166-release.js": "791836437de5be93",
+    "samyak-v12167-release.js": "49911edc40b68cfd",
     "samyak-v1214-mobile-app-camera-attendance.min.js": "87739668096bbdcc",
     "samyak-v1215-cert-forms-settlement-hisab.min.js": "8d77f7478d0eb77f",
     "samyak-v900-buddy-academy-onboarding-pulse.js": "5850b435ad8ee823",

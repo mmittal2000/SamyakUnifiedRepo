@@ -292,7 +292,9 @@ function buildLinkedTaskPayloadForTicketV1219(ticket) {
     taskId: `TSK-${ticket.ticketId}`,
     title: `[${ticket.ticketId}] ${catMeta.label}: ${ticket.title} — ${branchTag}`,
     projectName: 'Helpdesk Tickets',
-    ownerEmail: ticket.assignedToEmails[0] || ADMIN_EMAILS_V1219[0],
+    // v12.1.67: the task's owner is the first named non-CMD assignee (CMD stays a co-owner for visibility), so a
+    // team's ticket never lands on CMD's personal progress bar.
+    ownerEmail: (ticket.assignedToEmails || []).find((e) => String(e || '').toLowerCase() !== String(CMD_EMAIL_V1219 || '').toLowerCase()) || ticket.assignedToEmails[0] || ADMIN_EMAILS_V1219[0],
     coOwnerEmails: ticket.assignedToEmails,
     assignedBy: ticket.reporterEmail || CMD_EMAIL_V1219,
     branch: branchTag,

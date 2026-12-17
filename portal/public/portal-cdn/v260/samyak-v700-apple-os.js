@@ -5487,9 +5487,9 @@ async function renderDmStage(container, forceBranchKitOnly) {
                 <tr><th>Student / Enrolment</th><th>Branch & Source</th><th>Claimed ₹ & Mode</th><th>Audit Finding (Plain English)</th><th>Verdict</th><th>Audit Team Actions</th></tr>
               </thead>
               <tbody>
-                ${(q.PAYMENT_TAMPER_AUDIT || []).map(r => {
+                ${(q.PAYMENT_TAMPER_AUDIT || []).slice().sort((x, y) => Number(/VERIFIED|HOLD|APPROVED|GENUINE|REJECT/i.test(x.liveVerdict || '')) - Number(/VERIFIED|HOLD|APPROVED|GENUINE|REJECT/i.test(y.liveVerdict || ''))).map(r => { // v12.1.67: pending first; resolved rows carry no action buttons
                   const sevCls = r.severity === 'CRITICAL_TAMPER' ? 'sev710-crit' : (r.severity === 'DUPLICATE_PROOF' ? 'sev710-warn' : 'sev710-info');
-                  const done = /VERIFIED|HOLD|APPROVED/i.test(r.liveVerdict || '');
+                  const done = /VERIFIED|HOLD|APPROVED|GENUINE|REJECT/i.test(r.liveVerdict || '');
                   const proofHref = String(r.Proof_URL || r.Screenshot_Or_Receipt_Link || '').trim();
                   const hasRealProof = /^https:\/\//i.test(proofHref);
                   const jumpKey = (r.Identity_Verified !== false && r.Enrolment_Or_Ref && !/^EXP-/i.test(r.Enrolment_Or_Ref)) ? r.Enrolment_Or_Ref : (r.Form_ID || r.Student_Or_Expense);
@@ -5517,8 +5517,10 @@ async function renderDmStage(container, forceBranchKitOnly) {
                     <td>
                       <div style="display:flex;gap:5px;flex-wrap:wrap;">
                         ${typeof window.jumpToFlaggedIssueTargetV790 === 'function' ? `<button type="button" class="btn700 btn700-blue" style="padding:5px 9px;font-size:11.2px;" onclick="window.jumpToFlaggedIssueTargetV790('STUDENTS','SUBMITTED_FORMS','${esc(jumpKey)}','PAYMENT_TAMPER_AUDIT')">📍 Open Form</button>` : ''}
+                        ${done ? `<span class="sev710-pill sev710-ok" style="font-size:11px;">✓ Resolved — no action needed</span>` : `
                         <button class="btn700 btn700-emerald" style="padding:5px 9px;font-size:11.5px;" onclick="window.saveAuditVerdictV710('${esc(r.caseKey)}','PAYMENT_TAMPER_AUDIT','VERIFIED_GENUINE')">✓ Genuine</button>
                         <button class="btn700 btn700-rose" style="padding:5px 9px;font-size:11.5px;" onclick="window.saveAuditVerdictV710('${esc(r.caseKey)}','PAYMENT_TAMPER_AUDIT','HOLD_CONFIRMED_TAMPER')">🚩 Hold &amp; Send Back</button>
+                        `}
                       </div>
                     </td>
                   </tr>`;
@@ -17375,10 +17377,10 @@ async function renderInfraStage(stage) {
     masterBranch: 'ALL',
     masterQ: '',
     attMonth: 'Dec-26',
-    attPool: 'ALL',
+    attPool: 'SAMYAK_MAIN', // v12.1.67: Brand-Owned (Samyak Main Pool) by default; NCR Partner Pool under its own filter
     attQ: '',
     payMonth: 'Nov-26',
-    payFilter: 'ALL', // ALL | SAMYAK_MAIN | NCR_PARTNER | ON_ROLL_R | MISMATCHES
+    payFilter: 'SAMYAK_MAIN', // v12.1.67 default · ALL | SAMYAK_MAIN | NCR_PARTNER | ON_ROLL_R | MISMATCHES
     payQ: '',
     onbFilter: 'PENDING', // PENDING default so approved rows leave Pending queue immediately (WISH-528571)
     onbQ: '',

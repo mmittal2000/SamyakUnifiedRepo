@@ -784,8 +784,16 @@ function buildCompleteHiringCockpitV710(viewer, query = {}, allStudentsSample = 
   for (const c of cardByKey.values()) recomputeCardDerived(c);
 
   const unassignedCard = ensureCard('Unassigned');
+  // v12.1.67: region codes (MP-UP, MP-MH …) are not people — fold their counts into Unassigned so totals stay exact.
+  const isRegionCodeV12167 = (s) => /^[A-Z]{2}(-[A-Z]{2})+$/.test(String(s || '').trim());
+  for (const c of Array.from(cardByKey.values())) {
+    if (c.isUnassignedBucket || !isRegionCodeV12167(c.recruiter)) continue;
+    for (const k of Object.keys(c)) if (typeof c[k] === 'number' && typeof unassignedCard[k] === 'number') unassignedCard[k] += c[k];
+    c.isRegionCodeV12167 = true;
+  }
+  recomputeCardDerived(unassignedCard);
   const namedCards = Array.from(cardByKey.values())
-    .filter(c => !c.isUnassignedBucket)
+    .filter(c => !c.isUnassignedBucket && !c.isRegionCodeV12167)
     .sort((a, b) => (b.totalAssigned - a.totalAssigned) || a.recruiter.localeCompare(b.recruiter));
   const allNamesDashboard = [unassignedCard, ...namedCards];
   const scorecards = [...namedCards, unassignedCard];

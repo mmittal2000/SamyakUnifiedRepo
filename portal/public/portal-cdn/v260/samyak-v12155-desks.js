@@ -71,8 +71,9 @@
   function queueTable(p, kind) {
     if (!p) return '';
     const rows = p.queue || [];
-    if (!rows.length) return `<div class="smyk12155-empty">No open items in <b>${esc(p.label)}</b>.</div>`;
-    return `<table class="smyk12155-tbl"><thead><tr><th>${kind === 'cert' ? 'Student' : 'Candidate'}</th><th>${kind === 'cert' ? 'Course' : 'Company / Drive'}</th><th>Branch</th><th>${kind === 'cert' ? 'Since' : ''}</th></tr></thead><tbody>${rows.map((r) => `
+    if (!rows.length) return `<div class="smyk12155-empty">${Number(p.count) > 0 ? `${num(p.count)} in <b>${esc(p.label)}</b> — open the desk to see them.` : `No open items in <b>${esc(p.label)}</b>.`}</div>`;
+    const more = Number(p.count) > rows.length ? `<div class="smyk12155-empty">Showing ${rows.length} of ${num(p.count)}.</div>` : '';
+    return more + `<table class="smyk12155-tbl"><thead><tr><th>${kind === 'cert' ? 'Student' : 'Candidate'}</th><th>${kind === 'cert' ? 'Course' : 'Company / Drive'}</th><th>Branch</th><th>${kind === 'cert' ? 'Since' : ''}</th></tr></thead><tbody>${rows.map((r) => `
       <tr><td>${esc(r.name || r.id)}</td><td>${esc(kind === 'cert' ? r.course : (r.company || r.drive))}</td><td>${esc(r.branch)}</td><td>${esc(kind === 'cert' ? String(r.since || '').slice(0, 10) : '')}</td></tr>`).join('')}</tbody></table>`;
   }
   window.renderCertPlacementPhasesV12155 = async function renderCertPlacementPhasesV12155(hostId) {

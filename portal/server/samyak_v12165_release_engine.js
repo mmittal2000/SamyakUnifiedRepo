@@ -80,6 +80,7 @@ function hiringPerformanceV12165(tickets, fromYmd, toYmd) {
   for (const tk of tickets || []) {
     const who = cleanStr(tk.recruiter_name);
     if (!who || /^(wrong form|duplicate)$/i.test(cleanStr(tk.status))) continue;
+    if (/^[A-Z]{2}(-[A-Z]{2})+$/.test(who)) continue; // v12.1.67: region codes (MP-UP, MP-MH) are not people
     const raised = day(tk.raised_at); const closed = day(tk.closed_at);
     for (const d of dates) {
       const openThatDay = raised && raised <= d && (!closed || closed >= d);

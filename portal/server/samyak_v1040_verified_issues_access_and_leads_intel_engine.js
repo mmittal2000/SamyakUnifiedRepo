@@ -1350,8 +1350,47 @@ function synthesizeGuaranteedDistinctVoiceTurnV1043(rawTurn, payload) {
   // --------------------------------------------------------------------------
   // 6. HIRING TIME BUCKETS (Today / 1W / This Month / Last Month / 100d) & AUTO-ESCALATION (WISH-293191)
   // --------------------------------------------------------------------------
-  app.get('/api/v1040/hiring/buckets-and-escalate', (req, res) => {
+  app.get('/api/v1040/hiring/buckets-and-escalate', async (req, res) => {
+    // v12.1.67: live hiring data needs the verified cookie identity (signed out 401, partner accounts 403).
+    res.setHeader('Cache-Control', 'no-store');
+    if (!cleanStr(req.samyakVerifiedEmail)) return res.status(401).json({ ok: false, code: 'AUTH_REQUIRED_V12167', error: 'Sign in required.' });
+    try {
+      const vH = require('./samyak_v12144_mega_release_engine').resolveViewerV12144(req, deps || {});
+      if (vH && vH.isPartner) return res.status(403).json({ ok: false, code: 'PARTNER_FORBIDDEN_V12167', error: 'Not available for partner accounts.' });
+    } catch (_eV) { /* identity helper unavailable: signed-in staff continue */ }
     const bucket = cleanStr(req.query.bucket || 'THIS_MONTH').toUpperCase();
+    // v12.1.67: live horizons from PostgreSQL hiring_tickets by the real request date (raised_at), so backfilled Sheet
+    // rows count too; "now" is the real IST clock (the seed path below froze it at 11-Dec and showed (0) everywhere).
+    const livePool = typeof getPool === 'function' ? getPool() : null;
+    if (livePool && typeof livePool.query === 'function') {
+      try {
+        const r = await livePool.query(`SELECT ticket_id, role_title, branch_name, status, COALESCE(recruiter_name, '') AS recruiter,
+            (COALESCE(raised_at, created_at) AT TIME ZONE 'Asia/Kolkata')::date AS d,
+            ((NOW() AT TIME ZONE 'Asia/Kolkata')::date - (COALESCE(raised_at, created_at) AT TIME ZONE 'Asia/Kolkata')::date)::int AS age
+          FROM hiring_tickets WHERE COALESCE(raised_at, created_at) IS NOT NULL`);
+        const todayIst = new Date(Date.now() + 19800000).toISOString().slice(0, 10);
+        const ymNow = todayIst.slice(0, 7);
+        const ymPrev = (() => { const [y, m] = ymNow.split('-').map(Number); return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`; })();
+        const inB = (k, row) => {
+          const ym = new Date(row.d).toISOString().slice(0, 7);
+          return (k === 'TODAY' && row.age <= 0) || (k === 'ONE_WEEK' && row.age < 7) || (k === 'THIS_MONTH' && ym === ymNow)
+            || (k === 'LAST_MONTH' && ym === ymPrev) || ((k === 'DAYS_180' || k === 'DAYS_100') && row.age < 180);
+        };
+        const keys = [['TODAY', 'Today'], ['ONE_WEEK', '1 Week'], ['THIS_MONTH', 'This Month'], ['LAST_MONTH', 'Last Month'], ['DAYS_180', '180 Days']];
+        const rows = r.rows || [];
+        const active = bucket === 'DAYS_100' ? 'DAYS_180' : bucket;
+        const isOpen = (st) => !/joined|hired|rejected|closed|selected|filled|cancel/i.test(cleanStr(st));
+        const sel = rows.filter((x) => inB(active, x));
+        return res.json({
+          ok: true, activeBucket: active, source: 'live',
+          cleanTimeBuckets: keys.map(([k, label]) => ({ key: k, label, count: rows.filter((x) => inB(k, x)).length })),
+          autoEscalationPolicy: 'Open items older than 48h are flagged for the Hiring Lead.',
+          autoEscalatedOpenItemsCount: rows.filter((x) => isOpen(x.status) && x.age > 2).length,
+          items: sel.slice(0, 60).map((x) => ({ candidateName: cleanStr(x.ticket_id), roleApplied: cleanStr(x.role_title), cityOrBranch: cleanStr(x.branch_name), ageDays: x.age,
+            status: isOpen(x.status) ? (x.age > 2 ? 'Escalated to Lead' : 'Open') : 'Closed', assignedTo: cleanStr(x.recruiter) || 'Unassigned', autoEscalatedToHigherRole: isOpen(x.status) && x.age > 2 }))
+        });
+      } catch (_eLive) { /* fall back to the seed path below */ }
+    }
     const seedHr690 = loadJsonSafe('seed_live_leads_hiring_hr_v690.json', {});
     const rawCands = Array.isArray(seedHr690.hiringCandidates) ? seedHr690.hiringCandidates : (Array.isArray(seedHr690.candidates) ? seedHr690.candidates : []);
     const nowMs = Date.parse('2026-12-11T02:30:00+05:30');

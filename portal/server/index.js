@@ -317,6 +317,10 @@ app.use(samyakV12143bIntegrity.createParityInvariantsMiddlewareV12143b(() => poo
 app.use(samyakV12144bTasks.createParityAugmentMiddlewareV12144b()); // v12.1.44b cached watchdog + Sheets-diff totals on /api/health/parity
 app.use(samyakV12143bIntegrity.createCanonicalOverlayMiddlewareV12143b(() => pool));
 samyakV12143bIntegrity.mountV12143bDataIntegrityLockRoutes(app, { getPool: () => pool, samyakV700 });
+// v12.1.67 (Gate 186): ONE snapshot for Pulse / Kanha / Tasks / bell / Partner 360 / Audit Workbench / My Progress.
+// Mounted here so its res.json wrapper runs AFTER v1020 & every later overlay and BEFORE the salary / custodian strips.
+const samyakV12167 = require('./samyak_v12167_release_engine');
+app.use(samyakV12167.createParityOverlayV12167({ getPool: () => pool, samyakV700 }));
 // v12.1.66 (Gate 185): two worlds (no Brand-Owned / FOCO / HO row in any Partner screen), strict expense heads + bank
 // accounts + proof from ₹1 on submit, royalty hold (billed + unpaid past the 15th) — mounted before every Partner route.
 const samyakV12166 = require('./samyak_v12166_release_engine');
@@ -343,6 +347,9 @@ samyakV12165.mountV12165Routes(app, { getPool: () => pool, samyakV700 });
 // v12.1.66 (Gate 185): branch cleanup audit + undo, masters, Partner Support tickets, royalty governance, conversion %,
 // lead SLA board, CMD Away Mode, Due Desk 3rd promise. Every /api/v12166/* route is 401 signed out.
 samyakV12166.mountV12166Routes(app, { getPool: () => pool, samyakV700 });
+// v12.1.67 (Gate 186): snapshot, Performance Command Center, Student Pulse, Feedback / GMB desks, live counts, hiring
+// horizons, primary target setting, CMD-only release run. Every /api/v12167/* route is 401 signed out.
+samyakV12167.mountV12167Routes(app, { getPool: () => pool, samyakV700 });
 // v12.1.61 (Gate 180): Partner / non-Brand-Owned zero-paid-features firewall (Bolna, Voice AI, WA Cloud API sends, SMS,
 // Public Enrichment) + retired Old-Lead AI Caller (Row 11) — mounted before every paid route below.
 const samyakV12161 = require('./samyak_v12161_release_engine');
