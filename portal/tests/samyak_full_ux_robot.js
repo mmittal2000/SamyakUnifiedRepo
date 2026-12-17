@@ -1078,3 +1078,5 @@ function hygieneText(where, text) {
 }
 
 module.exports = { pageAudit, JARGON_RE, RAW_ENUM_RE, ROLE_PLAN, THEMES, writeScorecard };
+// v12.1.73: shared with the release-rule full-coverage robot (samyak_release_full_coverage_robot.js).
+module.exports = { loadIdentities, ROLE_PLAN };
