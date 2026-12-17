@@ -126,13 +126,28 @@ async function computePhasesV12155(pool, scope) {
   });
 
   // Placements
-  const prof = await safeRows(pool, `/*q:v12155-plc-profiles*/ SELECT branch_code AS branch, COUNT(*) FILTER (WHERE dpdp_employer_consent)::int AS opted,
-       COUNT(*) FILTER (WHERE dpdp_employer_consent AND jsonb_array_length(COALESCE(resume_bullets_json,'[]'::jsonb)) > 0)::int AS portfolio
-     FROM alumni_profiles_v1180 GROUP BY 1`);
-  prof.forEach((r) => { if (branchAllowedV12155(scope, r.branch)) { placement.OPTED_IN.count += Number(r.opted) || 0; placement.PORTFOLIO_READY.count += Number(r.portfolio) || 0; } });
-  const mocks = await safeRows(pool, `/*q:v12155-plc-mocks*/ SELECT p.branch_code AS branch, COUNT(DISTINCT m.enrolment_id)::int AS n
-     FROM alumni_mock_interviews_v1180 m LEFT JOIN alumni_profiles_v1180 p ON p.enrolment_id = m.enrolment_id GROUP BY 1`);
-  mocks.forEach((r) => { if (scope.seeAll || branchAllowedV12155(scope, r.branch)) placement.MOCK_INTERVIEW.count += Number(r.n) || 0; });
+  // v12.1.67: per-row read so every phase count equals the items listed under it.
+  const prof = await safeRows(pool, `/*q:v12155-plc-profiles*/ SELECT branch_code AS branch, COALESCE(NULLIF(student_name, ''), enrolment_id) AS student_name, course_completed,
+       (jsonb_array_length(COALESCE(resume_bullets_json,'[]'::jsonb)) > 0) AS portfolio
+     FROM alumni_profiles_v1180 WHERE dpdp_employer_consent ORDER BY updated_at DESC NULLS LAST LIMIT 4000`);
+  prof.forEach((r) => {
+    if (!branchAllowedV12155(scope, r.branch)) return;
+    const row = { name: cleanStr(r.student_name), branch: cleanStr(r.branch), company: cleanStr(r.course_completed), drive: '' };
+    placement.OPTED_IN.count += 1;
+    if (placement.OPTED_IN.queue.length < 8) placement.OPTED_IN.queue.push(row);
+    if (r.portfolio) { placement.PORTFOLIO_READY.count += 1; if (placement.PORTFOLIO_READY.queue.length < 8) placement.PORTFOLIO_READY.queue.push(row); }
+  });
+  // v12.1.67: one row per student (latest mock) feeds BOTH the count and the list, so the stage count always equals the
+  // items shown under it (was: count from a GROUP BY, list never filled → "1" above "No open items").
+  const mocks = await safeRows(pool, `/*q:v12155-plc-mocks*/ SELECT DISTINCT ON (m.enrolment_id) m.enrolment_id, COALESCE(p.branch_code, '') AS branch,
+       COALESCE(NULLIF(p.student_name, ''), m.enrolment_id) AS student_name, m.course_track, m.score_pct, m.created_at
+     FROM alumni_mock_interviews_v1180 m LEFT JOIN alumni_profiles_v1180 p ON p.enrolment_id = m.enrolment_id
+     ORDER BY m.enrolment_id, m.created_at DESC LIMIT 2000`);
+  mocks.forEach((r) => {
+    if (!(scope.seeAll || branchAllowedV12155(scope, r.branch))) return;
+    placement.MOCK_INTERVIEW.count += 1;
+    if (placement.MOCK_INTERVIEW.queue.length < 8) placement.MOCK_INTERVIEW.queue.push({ name: cleanStr(r.student_name), branch: cleanStr(r.branch), company: cleanStr(r.course_track) || 'Mock interview', drive: r.score_pct != null ? `${Math.round(Number(r.score_pct))}%` : '' });
+  });
   const apps = await safeRows(pool, `/*q:v12155-plc-apps*/ SELECT a.stage, a.branch_code AS branch, a.student_name, a.drive_id, d.company_name
      FROM alumni_drive_applications_v1180 a LEFT JOIN alumni_placement_drives_v1180 d ON d.drive_id = a.drive_id ORDER BY a.updated_at DESC LIMIT 2000`);
   apps.forEach((r) => {

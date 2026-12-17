@@ -996,11 +996,13 @@
     }
     var t = j.today || { done: 0, total: 0, pct: 0, pending: [] };
     var pend = (t.pending || []).map(function (p) {
-      return '<div class="s137-row"><span>' + (p.overdue ? '🔴 ' : '🟡 ') + esc(p.title) + '</span><span>' + esc(p.due || '') + '</span></div>';
+      return '<div class="s137-row"><span>' + (p.overdue ? '🔴 ' : '🟡 ') + esc(p.title) + '</span><span style="white-space:nowrap">' + esc(p.due || '') + '</span></div>';
     }).join('') || '<div class="s137-row"><span>All today\'s tasks complete 🎉</span></div>';
 
     var log = (j.log7 || []).map(function (r) {
-      return '<div class="s137-row"><span>' + esc(r.date) + '</span><span>✅ ' + Number(r.tasksDone || 0) + ' tasks · 📝 ' + Number(r.formsSubmitted || 0) + ' forms</span></div>';
+      // v12.1.67: "1 task" / "1 form" (singular) and dates never wrap.
+      var nT = Number(r.tasksDone || 0), nF = Number(r.formsSubmitted || 0);
+      return '<div class="s137-row"><span style="white-space:nowrap">' + esc(r.date) + '</span><span>✅ ' + nT + (nT === 1 ? ' task' : ' tasks') + ' · 📝 ' + nF + (nF === 1 ? ' form' : ' forms') + '</span></div>';
     }).join('') || '<div class="s137-row"><span>No verified actions in the last 7 days yet.</span></div>';
 
     var pr = j.peers || {};

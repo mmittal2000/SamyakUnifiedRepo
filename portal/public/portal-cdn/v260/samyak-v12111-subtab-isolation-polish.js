@@ -1145,7 +1145,8 @@
           overflow.push(pills[i]);
         }
       }
-      if (overflow.length > 0) {
+      // v12.1.67: a "More (1)" menu hides one pill behind a click — keep a single overflow pill inline instead.
+      if (overflow.length > 1) {
         const wrap = document.createElement('div');
         wrap.className = 'smyk12116-more-wrap';
         wrap.style.cssText = 'position:relative;display:inline-flex;flex-shrink:0;';

@@ -16,10 +16,10 @@
     masterBranch: 'ALL',
     masterQ: '',
     attMonth: 'Dec-26',
-    attPool: 'ALL',
+    attPool: 'SAMYAK_MAIN', // v12.1.67: Brand-Owned (Samyak Main Pool) by default; NCR Partner Pool under its own filter
     attQ: '',
     payMonth: 'Nov-26',
-    payFilter: 'ALL', // ALL | SAMYAK_MAIN | NCR_PARTNER | ON_ROLL_R | MISMATCHES
+    payFilter: 'SAMYAK_MAIN', // v12.1.67 default · ALL | SAMYAK_MAIN | NCR_PARTNER | ON_ROLL_R | MISMATCHES
     payQ: '',
     onbFilter: 'PENDING', // PENDING default so approved rows leave Pending queue immediately (WISH-528571)
     onbQ: '',
