@@ -96,7 +96,9 @@ const ok = (cond, label) => { console.log((cond ? 'PASS ' : 'FAIL ') + label); i
 
   const src999 = read(path.join(SRV, 'samyak_v999_portal_issues_access_and_24h_healer_engine.js'));
   ok(!/DELETE FROM samyak_submitted_forms_v751/.test(src999) && !/DELETE FROM admissions/.test(src999), '192.5 v999 healer voids / cancels instead of deleting');
-  ok(/'v12173-healer-adm-lump'/.test(src999) && /b\.settlement_status, ''\)\) !~ '\(VOID/.test(src999), '192.5 v999 voids an ADM lump only when the own admission form is live');
+  const code999 = src999.split('\n').filter(l => !/^\s*(\/\/|\*)/.test(l)).join('\n');
+  ok(/'possibleDuplicateOfV12173', b\.form_id, 'flaggedBy', 'v12173-healer-adm-lump'/.test(code999), '192.5 v999 flags an ADM lump that may repeat the own admission form');
+  ok(!/'voidedBy', 'v12173-healer-adm-lump'/.test(code999), '192.5 v999 never voids an ADM lump (no receipt no., UTR or screenshot to prove it)');
 
   // 192.6
   const mig = read(path.join(__dirname, '..', 'migrations', 'v12173', '001_data_trust_guards.sql'));
@@ -104,6 +106,15 @@ const ok = (cond, label) => { console.log((cond ? 'PASS ' : 'FAIL ') + label); i
     ok(mig.includes(name), `192.6 migration has ${name}`);
   }
   ok((mig.match(/\bDELETE\s+FROM\b/gi) || []).length <= 2, '192.6 migration deletes only its own probe rows');
+
+  // 192.8 exact-proof echo guard (v12.1.73c, CMD business rules)
+  const mig2 = read(path.join(__dirname, '..', 'migrations', 'v12173', '002_exact_proof_echo_guard.sql'));
+  for (const name of ['RESTORE_FORM', 'UNDO_MERGE', 'UNDO_MOVE', 'UNDO_PAID', 'possibleDuplicateOfV12173', "'echo_flag'", 'DO $smoke$']) {
+    ok(mig2.includes(name), `192.8 migration 002 has ${name}`);
+  }
+  ok(/IF NEW\.form_id !~\* '\^ADM-' AND \(utr IS NOT NULL OR rcpt IS NOT NULL\)/.test(mig2), '192.8 echo voided only with a shared UTR or receipt no., never for an ADM lump');
+  ok(/rcpt ~ '\^20\\d\\d\$'/.test(mig2), '192.8 a bare year is not accepted as a receipt number');
+  ok((mig2.match(/\bDELETE\s+FROM\b/gi) || []).length <= 2, '192.8 migration 002 deletes only its own probe rows');
 
   // 192.7
   const recv = fs.readdirSync(SRV).filter(f => /v12132/.test(f)).map(f => read(path.join(SRV, f))).join('\n');

@@ -517,15 +517,16 @@ async function runPgBootHealerV999(pool, deps) {
           AND UPPER(COALESCE(settlement_status, '')) !~ '(VOID|QUARANTIN|CANCEL|REJECT|DELETED)'`
     ).catch(() => {});
 
-    // An Admissions-sheet lump (ADM-2612-*) is a copy of what the student's own admission form already records:
-    // void it (keeping the row and naming the form it duplicates) only when that admission form is itself live.
+    // An Admissions-sheet lump (ADM-2612-*) may repeat what the student's own admission form records, but a lump
+    // carries no receipt number, UTR or screenshot, so it can never be proved to be the same payment (CMD exact-proof
+    // rule, v12.1.73c). Never void it: keep it live and flag it with the form it may duplicate, for a person to check.
     await pool.query(
       `UPDATE samyak_submitted_forms_v751 a
-          SET settlement_status = 'VOID_DUPLICATE', settled = TRUE,
-              payload_json = COALESCE(a.payload_json, '{}'::jsonb) || jsonb_build_object('voided', true, 'voidedBy', 'v12173-healer-adm-lump', 'keptFormId', b.form_id),
+          SET payload_json = COALESCE(a.payload_json, '{}'::jsonb) || jsonb_build_object('possibleDuplicateOfV12173', b.form_id, 'flaggedBy', 'v12173-healer-adm-lump'),
               updated_at = NOW()
          FROM samyak_submitted_forms_v751 b
         WHERE a.form_id LIKE 'ADM-2612-%'
+          AND COALESCE(a.payload_json->>'possibleDuplicateOfV12173', '') = ''
           AND UPPER(COALESCE(a.settlement_status, '')) !~ '(VOID|QUARANTIN|CANCEL|REJECT|DELETED)'
           AND UPPER(TRIM(b.enrolment_id)) = UPPER(TRIM(a.enrolment_id))
           AND b.form_id NOT LIKE 'ADM-2612-%'
