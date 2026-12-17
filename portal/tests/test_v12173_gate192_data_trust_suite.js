@@ -116,6 +116,12 @@ const ok = (cond, label) => { console.log((cond ? 'PASS ' : 'FAIL ') + label); i
   ok(/rcpt ~ '\^20\\d\\d\$'/.test(mig2), '192.8 a bare year is not accepted as a receipt number');
   ok((mig2.match(/\bDELETE\s+FROM\b/gi) || []).length <= 2, '192.8 migration 002 deletes only its own probe rows');
 
+  // 192.9 lump delete guard (migration 003)
+  const mig3 = read(path.join(__dirname, '..', 'migrations', 'v12173', '003_no_lump_delete_guard.sql'));
+  ok(/BEFORE DELETE ON samyak_submitted_forms_v751/.test(mig3) && /OLD\.form_id ~\* '\^ADM-'/.test(mig3) && /RETURN NULL;/.test(mig3), '192.9 a DELETE of an ADM lump is a no-op');
+  ok(/'delete_blocked'/.test(mig3) && /samyak\.integrity_override/.test(mig3), '192.9 blocked lump delete is logged; override exists');
+  ok(mig3.includes('V12173D_SMOKE'), '192.9 migration 003 has its smoke check');
+
   // 192.7
   const recv = fs.readdirSync(SRV).filter(f => /v12132/.test(f)).map(f => read(path.join(SRV, f))).join('\n');
   ok(/disabledByCmd/.test(recv), '192.7 digital receipt pause still present');
