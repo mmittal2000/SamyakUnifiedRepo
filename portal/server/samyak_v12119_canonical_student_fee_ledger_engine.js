@@ -615,6 +615,11 @@ async function reconcileAndWriteThroughStudentFeeV12119(pool, opts = {}) {
       }
       deltaPaid = nextPaid - prevPaid;
       if (cur) {
+        // v12.1.72 (Gate 191): the admissions guard now keeps total_paid > 0 → 0 (stale Sheet→PG upserts zeroed fresh
+        // admissions). An Accounts correction / receipt void to ₹0 is the sanctioned exception — transaction-scoped override.
+        if (useClient && prevPaid > 0 && nextPaid <= 0) {
+          await client.query(`SELECT set_config('samyak.integrity_override', 'on', true)`);
+        }
         await client.query(
           `UPDATE admissions
               SET gross_booked_fee = $2,

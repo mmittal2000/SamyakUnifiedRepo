@@ -471,6 +471,48 @@ function wrap(fn) {
 function deny(res, d) { return res.status(d.status).json({ ok: false, code: d.code, error: d.error }); }
 
 // ============================================================================
+// v12.1.72 (Gate 191): cold-start hardening for the CRM list pages
+// 17-Dec-2026 19:00:51 IST (00411-5tc): the first /api/v12146/leads/franchise/page on a fresh instance answered 500
+// (QUERY_TIMEOUT_5000MS) 18 s after listen while boot jobs (revenue parity cycle 22.6 s, franchise hydration) held the
+// pool. Warm, the same queries take 0.2–0.4 s on 8.3k rows — an index would not help; contention does.
+// ============================================================================
+const COLD_START_WINDOW_S_V12172 = 180;
+/** Pure — true for the pool guard / connect timeouts that a fresh instance hits under boot contention (never SQL errors). */
+function isColdStartTimeoutV12172(e) {
+  const m = String(e && e.message);
+  return !(e && e.code) && (/PG_POOL_FAST_GUARD_V983_\d+MS/.test(m) || /timeout exceeded when trying to connect/i.test(m));
+}
+/** Idempotent reads only: one retry after 400 ms when a guard timeout hits inside the cold-start window. */
+async function readWithColdStartRetryV12172(fn, opts = {}) {
+  const uptimeS = typeof opts.uptimeS === 'number' ? opts.uptimeS : process.uptime();
+  try { return await fn(); } catch (e) {
+    if (!isColdStartTimeoutV12172(e) || uptimeS > COLD_START_WINDOW_S_V12172) throw e;
+    await new Promise((r) => setTimeout(r, typeof opts.delayMs === 'number' ? opts.delayMs : 400));
+    console.warn('[v12.1.72] cold-start retry', opts.tag || 'read'); // kind only — never values
+    return fn();
+  }
+}
+/** Pre-open a few pool connections and touch the franchise list path once, so the first user hit is warm. */
+async function warmSalesCockpitPoolV12172(p, opts = {}) {
+  if (!hasPool(p)) return { ok: false, skipped: 'no-pool' };
+  const t0 = Date.now();
+  const n = Math.max(1, Math.min(6, opts.connections || 4));
+  const clients = [];
+  try {
+    if (typeof p.connect === 'function') {
+      for (const c of await Promise.allSettled(Array.from({ length: n }, () => p.connect()))) if (c.status === 'fulfilled') clients.push(c.value);
+    }
+    await p.query(`/*q:warm-v12172*/ /* samyak:heavy-read */ SELECT COUNT(*)::int AS n FROM franchise_b2b_leads_v854`);
+    await p.query(`/*q:warm-v12172*/ /* samyak:heavy-read */ SELECT lead_id FROM franchise_b2b_leads_v854 ORDER BY created_at DESC NULLS LAST LIMIT 25`);
+    return { ok: true, connections: clients.length, ms: Date.now() - t0 };
+  } catch (e) {
+    return { ok: false, kind: (e && e.code) || 'n/a', ms: Date.now() - t0 };
+  } finally {
+    for (const c of clients) { try { c.release(); } catch (_e) {} }
+  }
+}
+
+// ============================================================================
 // Core list query (shared by franchise + retail)
 // ============================================================================
 async function listLeadsV12146(pool, kindKey, S, opts) {
@@ -507,7 +549,7 @@ async function listLeadsV12146(pool, kindKey, S, opts) {
   }
   const where = conds.join(' AND ');
   const t0 = Date.now();
-  const cnt = await pool.query(`/*q:list-count*/ SELECT COUNT(*)::int AS n FROM ${K.table} WHERE ${where}`, params);
+  const cnt = await pool.query(`/*q:list-count*/ /* samyak:heavy-read */ SELECT COUNT(*)::int AS n FROM ${K.table} WHERE ${where}`, params);
   const total = num(cnt.rows && cnt.rows[0] && cnt.rows[0].n);
   const pm = pageMathV12146(total, opts.page, opts.pageSize);
   const pLim = add(opts.pageSize);
@@ -515,7 +557,7 @@ async function listLeadsV12146(pool, kindKey, S, opts) {
   // v12.1.60: franchise rows carry the server-computed follow-up status (OVERDUE / TODAY / UPCOMING / NOT_CONTACTED / NONE) for the colour pill.
   let fuCol = '';
   if (kindKey === 'franchise') { try { fuCol = `, ${require('./samyak_v12160_release_engine').FR_FU_SQL_V12160} AS fu_status_v12160`; } catch (_e) { fuCol = ''; } }
-  const rows = await pool.query(`/*q:list-rows*/ SELECT ${K.cols}, ${mine} AS is_mine, ${tier} AS smart_tier${fuCol} FROM ${K.table} WHERE ${where}
+  const rows = await pool.query(`/*q:list-rows*/ /* samyak:heavy-read */ SELECT ${K.cols}, ${mine} AS is_mine, ${tier} AS smart_tier${fuCol} FROM ${K.table} WHERE ${where}
      ORDER BY ${orderSqlV12146(K, opts.sort, mine, tier)} LIMIT ${pLim} OFFSET ${pOff}`, params);
   const items = (rows.rows || []).map((r) => presentRowV12146(kindKey, r, { nowMs: opts.nowMs, revealMobile: opts.revealMobile }));
   return { items, pagination: pageMathV12146(total, pm.page, opts.pageSize, items.length), view, queryMs: Date.now() - t0 };
@@ -531,7 +573,7 @@ async function viewCountsV12146(pool, S, opts) {
   const mine = mineSqlV12146(K, S.pAl);
   if (opts.onlyMe) conds.push(mine);
   const sel = SMART_VIEWS_V12146.map((v) => `COUNT(*) FILTER (WHERE ${viewSqlV12146(K, v.id, tier)})::int AS "${v.id}"`).join(', ');
-  const r = await pool.query(`/*q:view-counts*/ SELECT ${sel}, COUNT(*) FILTER (WHERE ${mine})::int AS "MINE" FROM ${K.table} WHERE ${conds.join(' AND ')}`, params);
+  const r = await pool.query(`/*q:view-counts*/ /* samyak:heavy-read */ SELECT ${sel}, COUNT(*) FILTER (WHERE ${mine})::int AS "MINE" FROM ${K.table} WHERE ${conds.join(' AND ')}`, params);
   const row = (r.rows && r.rows[0]) || {};
   return { views: SMART_VIEWS_V12146.map((v) => ({ id: v.id, label: v.label, count: num(row[v.id]) })), mineCount: num(row.MINE) };
 }
@@ -798,6 +840,14 @@ function mountV12146SalesCockpitRoutes(app, deps = {}) {
   const nowMs = () => (typeof deps.now === 'function' ? deps.now() : Date.now());
   const pool = () => { const p = getPool(); if (!hasPool(p)) { const e = new Error('DB unavailable'); e.code = '42P01'; throw e; } return p; };
 
+  // v12.1.72: warm the CRM list path 2 s after mount (never in tests: deps.skipWarmV12172 or no pool).
+  if (!deps.skipWarmV12172 && process.env.NODE_ENV !== 'test') {
+    const tWarm = setTimeout(() => {
+      warmSalesCockpitPoolV12172(getPool()).then((r) => console.log('[v12.1.72] sales cockpit warm', JSON.stringify(r))).catch(() => {});
+    }, 2000);
+    if (tWarm && typeof tWarm.unref === 'function') tWarm.unref();
+  }
+
   app.get('/api/v12146/sales-cockpit/meta', wrap(async (req, res) => {
     const viewer = classifyViewerV12146(req, deps);
     if (!viewer) return deny(res, { status: 401, code: 'AUTH_REQUIRED_V12146', error: 'Sign in required.' });
@@ -830,9 +880,10 @@ function mountV12146SalesCockpitRoutes(app, deps = {}) {
     const ymdOk = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(cleanStr(v)) ? cleanStr(v) : '');
     const createdFrom = ymdOk(req.query.createdFrom); const createdTo = ymdOk(req.query.createdTo);
     let v60 = null; try { v60 = kindKey === 'franchise' ? require('./samyak_v12160_release_engine').parseFranchiseFiltersV12160(req.query) : null; } catch (_e) { v60 = null; }
+    // v12.1.72: each read retries once inside the cold-start window (idempotent SELECTs only).
     const [list, counts] = await Promise.all([
-      listLeadsV12146(p, kindKey, S, { view, sort, onlyMe, pageSize, page, sourceBucket, stages, createdFrom, createdTo, v60, nowMs: nowMs(), revealMobile: kindKey === 'retail' && S.scope && S.scope.isCmd }),
-      String(req.query.counts || '1') === '0' ? Promise.resolve(null) : viewCountsV12146(p, S, { onlyMe, nowMs: nowMs() })
+      readWithColdStartRetryV12172(() => listLeadsV12146(p, kindKey, S, { view, sort, onlyMe, pageSize, page, sourceBucket, stages, createdFrom, createdTo, v60, nowMs: nowMs(), revealMobile: kindKey === 'retail' && S.scope && S.scope.isCmd }), { tag: 'leads-page' }),
+      String(req.query.counts || '1') === '0' ? Promise.resolve(null) : readWithColdStartRetryV12172(() => viewCountsV12146(p, S, { onlyMe, nowMs: nowMs() }), { tag: 'view-counts' })
     ]);
     return res.json({
       ok: true, version: VER_V12146, kind: kindKey, view: list.view, requestedView: view, sort, onlyMe, sourceBucket, stages: kindKey === 'franchise' ? stages : [], createdFrom, createdTo,
@@ -1282,5 +1333,10 @@ module.exports = {
   enrichOneV12146,
   rateForNowV12146,
   drainEnrichmentOnceV12146,
-  mountV12146SalesCockpitRoutes
+  mountV12146SalesCockpitRoutes,
+  // v12.1.72 (Gate 191)
+  COLD_START_WINDOW_S_V12172,
+  isColdStartTimeoutV12172,
+  readWithColdStartRetryV12172,
+  warmSalesCockpitPoolV12172
 };
