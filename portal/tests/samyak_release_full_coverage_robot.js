@@ -38,6 +38,8 @@ const VIEWS = String(arg('views', 'desktop,mobile')).split(',').map((s) => s.tri
 const CONC = Math.max(1, Number(arg('concurrency', 4)) || 4);
 const MAX_BUTTONS = Math.max(4, Number(arg('max-buttons', 18)) || 18);
 const MAX_SUBTABS = 10;
+const FORMS_ONLY = Boolean(arg('forms-only', false));
+const MODULE_FILTER = arg('modules', '') ? String(arg('modules')).split(',').map((x) => x.trim().toUpperCase()) : null; // targeted re-check of named modules (no forms, no mobile home)
 const JOB_MS = Math.max(5, Number(arg('job-minutes', 30)) || 30) * 60000;
 const VER = 'v12.1.73 R-REL-01';
 
@@ -266,10 +268,17 @@ async function formsSweep(job, page, ctx, log, tag) {
   const S = st(job);
   const has = await page.evaluate(() => typeof window.openOperationalFormV751 === 'function').catch(() => false);
   if (!has) { warn(job, tag + ' · forms', 'no operational forms for this role'); return; }
-  await page.evaluate(() => window.openOperationalFormV751('NEW_ADMISSION')).catch(() => {});
-  await page.waitForTimeout(3000);
-  const ids = await page.evaluate(() => Array.from(new Set(Array.from(document.querySelectorAll('[data-studio-form-btn],[data-form-id]')).filter((e) => e.getBoundingClientRect().width > 0).map((e) => e.getAttribute('data-studio-form-btn') || e.getAttribute('data-form-id')).filter(Boolean)))).catch(() => []);
-  if (!ids.length) { warn(job, tag + ' · forms', 'forms list is empty for this role'); return; }
+  // Open the Forms screen the way the menu does, then wait for the list (a long walk can leave the stage busy).
+  const listIds = () => page.evaluate(() => Array.from(new Set(Array.from(document.querySelectorAll('[data-studio-form-btn],[data-form-id]')).filter((e) => e.getBoundingClientRect().width > 0).map((e) => e.getAttribute('data-studio-form-btn') || e.getAttribute('data-form-id')).filter(Boolean)))).catch(() => []);
+  let ids = [];
+  for (const how of ['menu', 'open', 'reload']) {
+    if (how === 'menu') await page.evaluate(() => window.navV700('STUDENTS', 'ALL_FORMS')).catch(() => {});
+    if (how === 'open') await page.evaluate(() => window.openOperationalFormV751('NEW_ADMISSION')).catch(() => {});
+    if (how === 'reload') { await page.goto(BASE + '/', { waitUntil: 'domcontentloaded' }).catch(() => {}); await waitShell(page).catch(() => {}); await page.evaluate(() => window.openOperationalFormV751('NEW_ADMISSION')).catch(() => {}); }
+    for (let i = 0; i < 20 && !ids.length; i++) { await page.waitForTimeout(1000); ids = await listIds(); }
+    if (ids.length) break;
+  }
+  if (!ids.length) { (FORMS_ONLY ? fail : warn)(job, tag + ' · forms', 'forms list is empty for this role'); return; }
   for (const id of ids) {
     const where = `${tag} · form ${id}`;
     S.forms++;
@@ -367,7 +376,7 @@ async function runJob(browser, R, email, view) {
       const why = await page.evaluate(async () => { const x = await fetch('/api/auth/me', { credentials: 'same-origin' }); let j = {}; try { j = await x.json(); } catch (_e) { /* */ } return x.status + ' ' + (j.code || ''); }).catch(() => '');
       fail(job, job, 'portal did not open (' + why + ')'); return;
     }
-    if (mobile) {
+    if (mobile && !FORMS_ONLY && !MODULE_FILTER) {
       // Phone, Mobile App Mode (what staff see first): every control on the mobile home.
       S.screens++;
       if ((await stageText(page)) <= 40 && !(await page.evaluate(() => document.body.innerText.trim().length > 80))) fail(job, job + ' · mobile home', 'blank screen');
@@ -376,8 +385,9 @@ async function runJob(browser, R, email, view) {
       await page.evaluate(() => localStorage.setItem('smyk_force_desktop_view', '1'));
       await page.goto(BASE + '/', { waitUntil: 'domcontentloaded' }); await waitShell(page).catch(() => {});
     }
-    const mods = await modulesOf(page);
-    if (!mods.length) fail(job, job, 'no modules listed for this role');
+    if (mobile && (FORMS_ONLY || MODULE_FILTER)) { await page.evaluate(() => localStorage.setItem('smyk_force_desktop_view', '1')); await page.goto(BASE + '/', { waitUntil: 'domcontentloaded' }); await waitShell(page).catch(() => {}); }
+    const mods = FORMS_ONLY ? [] : (await modulesOf(page)).filter((m) => !MODULE_FILTER || MODULE_FILTER.includes(String(m).toUpperCase()));
+    if (!mods.length && !FORMS_ONLY) fail(job, job, 'no modules listed for this role');
     for (const id of mods) {
       if (Date.now() > deadline) { fail(job, job, `time limit reached before ${id} (not every screen covered)`); break; }
       const where = `${job} · ${id}`;
@@ -399,7 +409,7 @@ async function runJob(browser, R, email, view) {
       }
       if (pills.length > MAX_SUBTABS) warn(job, where, `${pills.length - MAX_SUBTABS} sub-tabs beyond the first ${MAX_SUBTABS} not walked`);
     }
-    if (Date.now() < deadline) await formsSweep(job, page, ctx, log, job);
+    if (MODULE_FILTER) { /* targeted re-check: modules only */ } else if (Date.now() < deadline) await formsSweep(job, page, ctx, log, job);
     else fail(job, job, 'time limit reached before the forms');
     S.done = true;
   } catch (e) {
