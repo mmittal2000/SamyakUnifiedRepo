@@ -257,7 +257,8 @@ async function auditRole(base, who, ctx) {
     // 📬 Digest preview
     await tab('DIGEST');
     await waitFor(p, `Boolean(document.querySelector('[data-s157-digest] .smyk156-sec'))`, 60);
-    out.digestUi = await p.ev(`({ chips: document.querySelectorAll('[data-s157-asb]').length, scope: ((document.querySelector('[data-s157-digest]') || {}).innerText || '').match(/ORG_WIDE|[A-Z]+_QUEUE_ONLY/) ? ((document.querySelector('[data-s157-digest]') || {}).innerText.match(/ORG_WIDE|[A-Z]+_QUEUE_ONLY/) || [])[0] : '' })`);
+    // v12.1.68: codes show in plain words ("Org Wide", "Meghna Queue Only"); normalise back to the scope code before comparing.
+    out.digestUi = await p.ev(`(() => { const t = ((document.querySelector('[data-s157-digest]') || {}).innerText || ''); const m = t.match(/ORG[_ ]WIDE|[A-Z][A-Za-z]+[_ ]QUEUE[_ ]ONLY/i); return { chips: document.querySelectorAll('[data-s157-asb]').length, scope: m ? m[0].replace(/\\s+/g, '_').toUpperCase() : '' }; })()`);
     // 🏠 Home — Branch Benchmarks
     await p.ev(`Promise.resolve(window.navV700('HOME')).catch(() => null)`);
     await waitFor(p, `Boolean(document.querySelector('#smyk157Bench [data-s157-kpi="CAPPED"]'))`, 50);

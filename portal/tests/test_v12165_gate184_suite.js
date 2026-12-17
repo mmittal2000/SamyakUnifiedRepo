@@ -70,7 +70,8 @@ const MIG = path.join(PORTAL, 'migrations', 'v12165', '001_staff_access_triage_f
   const sanity = read(path.join(PORTAL, 'samyak_sanity_test.py'));
   check('A17 sanity suite reads CMD_EMAIL from the environment', /os\.environ\.get\("CMD_EMAIL"\)/.test(sanity));
   check('A18 auto-fix boundary script exists with the 5-file / 250-line / DROP|DELETE|TRUNCATE rules', (() => {
-    const p = path.join(REPO, 'scripts', 'check_auto_fix_boundaries.py');
+    // v12.1.68: the rules live in portal/scripts (3 lanes); the root script is a wrapper to it.
+    const p = path.join(REPO, 'portal', 'scripts', 'check_auto_fix_boundaries.py');
     if (!fs.existsSync(p)) return false;
     const s = read(p); return /MAX_FILES = 5/.test(s) && /MAX_LINES = 250/.test(s) && /DROP\|DELETE\|TRUNCATE/.test(s);
   })());

@@ -1181,6 +1181,8 @@ function mountSamyakV12138BolnaRoutes(app, deps = {}) {
       ? await pool.query(`SELECT *, (updated_at < NOW() - INTERVAL '3 minutes') AS stale FROM samyak_v12138_bolna_batches ORDER BY created_at DESC LIMIT 1`).catch(() => ({ rows: [] }))
       : await pool.query(`SELECT *, (updated_at < NOW() - INTERVAL '3 minutes') AS stale FROM samyak_v12138_bolna_batches WHERE batch_id = $1`, [id]).catch(() => ({ rows: [] }));
     const row = r.rows && r.rows[0];
+    // v12.1.68: "latest" with no batch yet is not an error (the Tasks bar simply shows nothing).
+    if (!row && id === 'latest') return res.json({ ok: true, batch: null });
     if (!row) return res.status(404).json({ ok: false, error: 'Batch not found.' });
     const isLive = ['QUEUED', 'RUNNING'].includes(row.status) && !row.stale;
     return res.json({

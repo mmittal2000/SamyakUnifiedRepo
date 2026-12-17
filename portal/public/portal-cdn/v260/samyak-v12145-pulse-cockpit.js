@@ -16,7 +16,7 @@
   const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const inr = (n) => '₹' + Number(n || 0).toLocaleString('en-IN');
   const todayIst = () => new Date(Date.now() + 19800000).toISOString().slice(0, 10);
-  const BADGE = { P: '#16a34a', A: '#dc2626', WO: '#64748b', H: '#7c3aed', L: '#2563eb', HD: '#d97706', PND: '#ea580c' };
+  const BADGE = { P: '#16a34a', A: '#dc2626', WO: '#64748b', H: '#7c3aed', L: '#2563eb', HD: '#d97706', WFH: '#0891b2', PND: '#ea580c' };
   function toast(msg) { if (typeof window.toastV700 === 'function') window.toastV700(msg); else if (typeof window.showToast === 'function') window.showToast(msg); else window.alert(msg); }
 
   async function api(method, path, body) {

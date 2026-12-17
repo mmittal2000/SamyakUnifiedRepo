@@ -365,10 +365,12 @@ function partnerTicketRouteV12166(t) {
     owner: 'PARTNER_SUPPORT'
   };
 }
+const ROYALTY_ENFORCED_FROM_YM_V12168 = '2026-12';
 /** 10th of the next month → FLAG Girish & CMD; 15th → HOLD Certificates & Support. Only billed and unpaid royalty counts. */
 function royaltyGovernanceStepV12166(todayYmd, bill) {
   const b = bill || {};
   if (!/^\d{4}-\d{2}$/.test(cleanStr(b.billingYm)) || num(b.payableRs) <= 0) return 'NONE';
+  if (cleanStr(b.billingYm) < ROYALTY_ENFORCED_FROM_YM_V12168) return 'NONE'; // v12.1.68 CMD: reminders / holds only for 2026-12 onwards
   if (/^(paid|settled|waived|cleared)$/i.test(cleanStr(b.paymentStatus))) return 'NONE';
   const [y, m] = b.billingYm.split('-').map(Number);
   const next = new Date(Date.UTC(m === 12 ? y + 1 : y, m === 12 ? 0 : m, 1));
@@ -701,7 +703,7 @@ async function runGovernanceTickV12166(pool, opts = {}) {
   // Outbox: send when a mail gateway is configured; otherwise mark NO_GATEWAY (shown in Settings, nothing lost).
   const pending = await q(`SELECT id, to_emails, subject, body FROM samyak_v12166_email_outbox WHERE status IN ('QUEUED','FAILED') AND attempts < 5 ORDER BY id LIMIT 20`) || [];
   const res2 = { sent: 0, noGateway: 0, failed: 0 };
-  const gateway = Boolean(cleanStr(process.env.RESEND_API_KEY) || cleanStr(process.env.SENDGRID_API_KEY));
+  const gateway = require('./samyak_v12138_direct_google_mail_helper').mailGatewayConfiguredV12138(); // v12.1.68: + Zoho SMTP
   for (const m of pending) {
     if (opts.heal === false) break;
     if (!gateway) { await q(`UPDATE samyak_v12166_email_outbox SET status = 'NO_GATEWAY', attempts = attempts + 1 WHERE id = $1`, [m.id]); res2.noGateway += 1; continue; }
@@ -961,7 +963,7 @@ function mountV12166Routes(app, deps = {}) {
     const pool = db(res); if (!pool) return;
     const s = await setting(pool, 'cmd_away_mode_v12166');
     const outbox = await pool.query(`SELECT status, COUNT(*)::int AS n FROM samyak_v12166_email_outbox GROUP BY 1`).catch(() => ({ rows: [] }));
-    return res.json({ ok: true, awayMode: cleanStr(s && s.value).toUpperCase() === 'ON', outbox: outbox.rows, mailGateway: Boolean(cleanStr(process.env.RESEND_API_KEY) || cleanStr(process.env.SENDGRID_API_KEY)) });
+    return res.json({ ok: true, awayMode: cleanStr(s && s.value).toUpperCase() === 'ON', outbox: outbox.rows, mailGateway: require('./samyak_v12138_direct_google_mail_helper').mailGatewayConfiguredV12138() });
   });
   app.post('/api/v12166/settings/away-mode', async (req, res) => {
     const v = gate(req, res, cmdOnly); if (!v) return;

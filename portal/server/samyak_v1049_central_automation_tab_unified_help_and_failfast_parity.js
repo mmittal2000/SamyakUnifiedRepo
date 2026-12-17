@@ -714,9 +714,13 @@ function mountSamyakV1049Routes(app, deps = {}) {
             ['paidNowRs', 'Exam / Registration Fee Paid Now (Rs.)', 'number']
           ];
           const haveKeys = new Set(bge.fields.map(fl => fl && fl.key));
+          // v12.1.68: the category dropdown was shipped with no options (blank select) — fill it with the five official categories.
+          const CATEGORY_OPTIONS_V12168 = ['General', 'OBC', 'SC', 'ST', 'EWS'];
           for (const [k, lbl, tp] of req12) {
-            if (!haveKeys.has(k)) bge.fields.push({ key: k, label: lbl, type: tp });
+            if (!haveKeys.has(k)) bge.fields.push(k === 'studentCategory' ? { key: k, label: lbl, type: tp, options: CATEGORY_OPTIONS_V12168.slice(), required: true } : { key: k, label: lbl, type: tp });
           }
+          const catField = bge.fields.find(fl => fl && fl.key === 'studentCategory');
+          if (catField && (!Array.isArray(catField.options) || !catField.options.length)) catField.options = CATEGORY_OPTIONS_V12168.slice();
           body.operationalCoreFormsCount = 12;
         }
         return origJsonFc(body);

@@ -197,6 +197,10 @@ app.use(samyakV12133P0.createAuthAndCacheIsolationMiddlewareV12133());
 app.use(samyakV12137Platform.createSessionAndCurfewMiddlewareV12137({ getPool: () => pool, samyakV700 }));
 crestFaviconsV651.mountCrestFaviconRoutesV651(app);
 samyakV990.mountV990PreHostSubdomainRouter(app);
+// v12.1.68 (Gate 187): WordPress / PHP probe paths → 410 on the portal host too; API response stats for the circuit breaker;
+// a task marked done resolves its open ticket within seconds.
+const samyakV12168 = require('./samyak_v12168_release_engine');
+app.use(samyakV12168.createEarlyMiddlewareV12168({ getPool: () => pool }));
 app.use(cleanCoreV670.createCleanCoreStaticMiddlewareV670(require('path').join(__dirname, '..', 'public')));
 // v12.1.37: versioned Kanha/Radha clips & gift art are immutable (faststart MP4s, instant frame-1 from CDN/browser cache)
 app.use('/assets/kanha', (req, res, next) => {
@@ -350,6 +354,10 @@ samyakV12166.mountV12166Routes(app, { getPool: () => pool, samyakV700 });
 // v12.1.67 (Gate 186): snapshot, Performance Command Center, Student Pulse, Feedback / GMB desks, live counts, hiring
 // horizons, primary target setting, CMD-only release run. Every /api/v12167/* route is 401 signed out.
 samyakV12167.mountV12167Routes(app, { getPool: () => pool, samyakV700 });
+// v12.1.68 (Gate 187): CMD switches (mail, lead hand-over, WFH, Company Stock, royalty floor), Auto-Fixer control plane
+// (triage, 2-hour batch, safe-window gate, circuit breaker), Scheduler-ready jobs. Every /api/v12168/* route is 401 signed out.
+samyakV12168.mountV12168Routes(app, { getPool: () => pool, samyakV700 });
+samyakV12168.startV12168Workers({ getPool: () => pool });
 // v12.1.61 (Gate 180): Partner / non-Brand-Owned zero-paid-features firewall (Bolna, Voice AI, WA Cloud API sends, SMS,
 // Public Enrichment) + retired Old-Lead AI Caller (Row 11) — mounted before every paid route below.
 const samyakV12161 = require('./samyak_v12161_release_engine');

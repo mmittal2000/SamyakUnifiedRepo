@@ -1153,7 +1153,7 @@ function mountV44Routes(router, pool, callUpstreamGasRpc) {
 // or a time-windowed HMAC-SHA256 Cloud Shell sanity signature!
 // =========================================================================
 const SESSION_HMAC_SECRET_V540 = process.env.SAMYAK_SESSION_HMAC_SECRET || 'smyk_v540_default_local_session_key_change_in_prod_9f8e7d6c5b4a3210';
-const SANITY_HMAC_SECRET_V540 = process.env.SAMYAK_SANITY_HMAC_SECRET || 'smyk_v540_local_sandbox_sanity_hmac_key_77889900aabbccddeeff';
+const SANITY_HMAC_SECRET_V540 = process.env.SAMYAK_SANITY_HMAC_SECRET || (process.env.K_SERVICE ? '' : 'smyk_v540_local_sandbox_sanity_hmac_key_77889900aabbccddeeff'); // v12.1.68: no built-in key on Cloud Run
 const verifiedTokenEmailRamV540 = new Map(); // token -> { email, exp, readOnlyProbe }
 
 function signSessionTokenV540(canonEmail, ttlMs = 30 * 86400 * 1000) {
@@ -1190,7 +1190,7 @@ function verifySanityProbeHmacV540(token, canonEmail) {
   const candidateSecrets = Array.from(new Set([
     cleanStr(process.env.SAMYAK_SANITY_HMAC_SECRET || ''),
     SANITY_HMAC_SECRET_V540,
-    'smyk_v540_local_sandbox_sanity_hmac_key_77889900aabbccddeeff'
+    (process.env.K_SERVICE ? '' : 'smyk_v540_local_sandbox_sanity_hmac_key_77889900aabbccddeeff') /* v12.1.68: sandbox key only off Cloud Run */
   ].filter(Boolean)));
   for (const sec of candidateSecrets) {
     const expected = crypto.createHmac('sha256', sec)

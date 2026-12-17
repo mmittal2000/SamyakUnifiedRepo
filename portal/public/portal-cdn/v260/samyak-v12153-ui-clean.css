@@ -318,7 +318,7 @@ html:not([data-smyk12155-tab="TASKS"]):not([data-smyk12155-tab="ACCOUNTS"]) #smy
   html[data-smyk12155-bands] [data-smyk12155-band3] button.active,
   html[data-smyk12155-bands] [data-smyk12155-band3] button[aria-selected="true"],
   html[data-smyk12155-bands] [data-smyk12155-band3] button.is-active { color: var(--smyk12155-royal) !important; border-bottom-color: var(--smyk12155-saffron) !important; }
-  html[data-smyk12155-bands] [data-smyk12155-band3] .smyk700-subtab-cnt { font: 600 11px/1 var(--smyk12153-font, system-ui, sans-serif) !important; color: #94A3B8 !important; background: transparent !important; padding: 0 !important; border: 0 !important; }
+  html[data-smyk12155-bands] [data-smyk12155-band3] .smyk700-subtab-cnt { font: 600 11px/1 var(--smyk12153-font, system-ui, sans-serif) !important; color: #64748B !important; background: transparent !important; padding: 0 !important; border: 0 !important; }
   html[data-smyk12155-bands] [data-smyk12155-band3] .smyk-more-dropdown,
   html[data-smyk12155-bands] [data-smyk12155-band3] .smyk835-more-popover,
   html[data-smyk12155-bands] [data-smyk12155-band3] .smyk835-more-pop { display: none !important; }

@@ -4209,7 +4209,7 @@ function verifySanityProbeCredsV560(creds) {
       if (Number.isFinite(bucket) && Math.abs(nowBucket - bucket) <= 5) {
         const secrets = [
           String(process.env.SAMYAK_SANITY_HMAC_SECRET || '').trim(),
-          'smyk_v540_local_sandbox_sanity_hmac_key_77889900aabbccddeeff'
+          (process.env.K_SERVICE ? '' : 'smyk_v540_local_sandbox_sanity_hmac_key_77889900aabbccddeeff') /* v12.1.68: sandbox key only off Cloud Run */
         ].filter(Boolean);
         for (const sec of secrets) {
           const expected = require('crypto').createHmac('sha256', sec).update(canonEmail + ':' + bucket).digest('hex');

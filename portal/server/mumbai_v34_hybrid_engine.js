@@ -3529,6 +3529,34 @@ input,select,textarea{width:100%;box-sizing:border-box;padding:10px 12px;border:
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5, viewport-fit=cover">
 <title>Samyak One Portal</title>
+<script id="smykUiThemeBootV12168">
+(function(){/* v12.1.68: Look (Executive Minimal / Apple Glass / Insta Vibrant) set before any stylesheet — no flash */
+try{var t=localStorage.getItem('smyk.uiTheme');if(t!=='glass'&&t!=='vibrant')t='executive';document.documentElement.setAttribute('data-ui-theme',t);}catch(e){document.documentElement.setAttribute('data-ui-theme','executive');}})();
+</script>
+<style id="smykUiThemeCssV12168">
+html[data-ui-theme=executive]{--s168-accent:#4f46e5}
+html[data-ui-theme=glass]{--s168-glass:rgba(255,255,255,.72);--s168-glass-line:rgba(255,255,255,.55);--s168-accent:#2563eb}
+html[data-ui-theme=glass][data-theme=dark]{--s168-glass:rgba(15,23,42,.68);--s168-glass-line:rgba(148,163,184,.22)}
+html[data-ui-theme=glass] body{background-image:radial-gradient(1200px 600px at 10% -10%,rgba(99,102,241,.16),transparent 60%),radial-gradient(900px 500px at 110% 10%,rgba(14,165,233,.14),transparent 60%)!important;background-attachment:fixed!important}
+:root[data-ui-theme=glass] body #smyk700AppleHeader,:root[data-ui-theme=glass] body #smyk12153Sidebar,html[data-ui-theme=glass] #smyk160Drawer,html[data-ui-theme=glass] #smykKanhaDrawerV2,html[data-ui-theme=glass] #smyk1131ProfileDropdown,html[data-ui-theme=glass] .smyk-al-dialog,html[data-ui-theme=glass] .smyk1130-metric-card{background:var(--s168-glass)!important;-webkit-backdrop-filter:saturate(1.6) blur(14px)!important;backdrop-filter:saturate(1.6) blur(14px)!important;border-color:var(--s168-glass-line)!important}
+@media (prefers-reduced-motion:reduce),(prefers-reduced-transparency:reduce){:root[data-ui-theme=glass] body #smyk700AppleHeader,:root[data-ui-theme=glass] body #smyk12153Sidebar,html[data-ui-theme=glass] #smyk160Drawer,html[data-ui-theme=glass] #smykKanhaDrawerV2,html[data-ui-theme=glass] #smyk1131ProfileDropdown,html[data-ui-theme=glass] .smyk-al-dialog,html[data-ui-theme=glass] .smyk1130-metric-card{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:#fff!important}:root[data-ui-theme=glass][data-theme=dark] body #smyk700AppleHeader,:root[data-ui-theme=glass][data-theme=dark] body #smyk12153Sidebar{background:#0f172a!important}}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){:root[data-ui-theme=glass] body #smyk700AppleHeader,:root[data-ui-theme=glass] body #smyk12153Sidebar{background:#fff!important}}
+html[data-ui-theme=glass] tr,html[data-ui-theme=glass] td,html[data-ui-theme=glass] li{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+html[data-ui-theme=vibrant]{--s168-accent:#be185d;--s168-coral:#e11d48;--s168-violet:#7c3aed;--s168-amber:#b45309}
+html[data-ui-theme=vibrant] #smyk700AppleHeader{border-bottom:3px solid transparent!important;border-image:linear-gradient(90deg,#f43f5e,#a855f7,#f59e0b) 1!important}
+html[data-ui-theme=vibrant] #smyk12153Sidebar [data-sb-item].is-active{background:linear-gradient(90deg,#be185d,#6d28d9)!important;color:#fff!important}
+html[data-ui-theme=vibrant] #smyk12153Sidebar [data-sb-item].is-active *{color:#fff!important}
+html[data-ui-theme=vibrant] .smyk12111-subtab-pill.active,html[data-ui-theme=vibrant] .smyk12111-subtab-pill.is-active{background:#6d28d9!important;color:#fff!important;border-color:#6d28d9!important}
+html[data-ui-theme=vibrant] .btn700-blue,html[data-ui-theme=vibrant] .btn700-primary{background:#be185d!important;border-color:#be185d!important;color:#fff!important}
+html[data-ui-theme=vibrant] .smyk1130-metric-card{border-top:3px solid #f43f5e!important}
+html[data-ui-theme=vibrant] .smyk1130-metric-card:nth-child(3n+2){border-top-color:#8b5cf6!important}
+html[data-ui-theme=vibrant] .smyk1130-metric-card:nth-child(3n){border-top-color:#f59e0b!important}
+.smyk1130-metric-val[style*="#10B981"],.smyk1130-metric-val[style*="#10b981"]{color:#047857!important}
+.smyk1130-metric-val[style*="#F59E0B"],.smyk1130-metric-val[style*="#f59e0b"]{color:#b45309!important}
+.smyk1130-metric-val[style*="#22C55E"],.smyk1130-metric-val[style*="#22c55e"]{color:#15803d!important}
+.smyk1130-metric-val[style*="#0EA5E9"],.smyk1130-metric-val[style*="#0ea5e9"]{color:#0369a1!important}
+.smyk1130-metric-val[style*="#E0569C"],.smyk1130-metric-val[style*="#e0569c"]{color:#be185d!important}
+</style>
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png?v=9700">
 <link rel="shortcut icon" type="image/x-icon" href="/favicon.ico?v=9700">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=9700">
@@ -3722,6 +3750,7 @@ ${HEAD_ANTI_FLICKER_V532}
 <script defer src="/portal-cdn/v260/samyak-v12165-release.js?v=12165&g=184"></script>
 <script defer src="/portal-cdn/v260/samyak-v12166-release.js?v=12166&g=185"></script>
 <script defer src="/portal-cdn/v260/samyak-v12167-release.js?v=12167&g=186"></script>
+<script defer src="/portal-cdn/v260/samyak-v12168-release.js?v=12168&g=187"></script>
 <script defer src="/portal-cdn/v260/samyak-v1214-mobile-app-camera-attendance.min.js?v=12127&b=12127"></script>
 <script defer src="/portal-cdn/v260/samyak-v1215-cert-forms-settlement-hisab.min.js?v=12150&b=9998"></script>
 <meta name="samyak-lazy-module" data-module="night-build-os" content="/portal-cdn/v260/samyak-v12135-night-build-os.js?v=12140&u=12153" />

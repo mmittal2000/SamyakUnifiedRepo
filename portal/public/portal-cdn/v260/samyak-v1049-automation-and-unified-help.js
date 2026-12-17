@@ -271,7 +271,7 @@
                 '<ul style="margin:0 0 8px 16px;padding:0;font-size:11.5px;color:#334155;">' +
                   (sp.steps || []).map(function (st) { return '<li style="margin-bottom:3px;">' + esc(st) + '</li>'; }).join('') +
                 '</ul>' +
-                '<button type="button" class="smyk1049-btn primary" onclick="document.getElementById(\'smyk1049OverlayBackdrop\').style.display=\'none\';if(window.launchLiveSpotlightV1070)window.launchLiveSpotlightV1070(\'' + esc(sp.id) + '\')">🔦 Launch Live Spotlight + Audio</button>' +
+                '<button type="button" class="smyk1049-btn primary" onclick="var smykHb=document.getElementById(\'smyk1049ModalBackdrop\');if(smykHb)smykHb.style.display=\'none\';if(window.launchLiveSpotlightV1070)window.launchLiveSpotlightV1070(\'' + esc(sp.id) + '\')">🔦 Launch Live Spotlight + Audio</button>' +
               '</div>';
             }).join('') + '</div>';
         });
@@ -452,7 +452,7 @@
             d.clarifyingQuestions.map(function (cq) { return '<li>' + esc(cq) + '</li>'; }).join('') + '</ul></div>'
         : '';
       var linkHtml = d.deepLink && d.deepLink.tab
-        ? '<div style="margin-top:8px;"><button type="button" class="smyk1049-btn primary" onclick="document.getElementById(\'smyk1049OverlayBackdrop\').style.display=\'none\';if(window.navV700)window.navV700(\'' + esc(d.deepLink.tab) + '\',' + (d.deepLink.subTab ? '\'' + esc(d.deepLink.subTab) + '\'' : 'undefined') + ')">→ ' + esc(d.deepLink.label || 'Open Module') + '</button></div>'
+        ? '<div style="margin-top:8px;"><button type="button" class="smyk1049-btn primary" onclick="var smykHb=document.getElementById(\'smyk1049ModalBackdrop\');if(smykHb)smykHb.style.display=\'none\';if(window.navV700)window.navV700(\'' + esc(d.deepLink.tab) + '\',' + (d.deepLink.subTab ? '\'' + esc(d.deepLink.subTab) + '\'' : 'undefined') + ')">→ ' + esc(d.deepLink.label || 'Open Module') + '</button></div>'
         : '';
       out.innerHTML = '<div style="background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:10px;"><div>' + esc(d.answer || '') + '</div>' + clarifyHtml + linkHtml + '</div>';
     });

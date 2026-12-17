@@ -224,10 +224,7 @@
   // Auto-load Unified All-Branches Guided Help, Guided DM #1 Rank & Verified UX Bundle (keeps SSR <script src> <= 3)
   try {
     if (typeof document !== 'undefined' && document.head && !document.getElementById('smyk-v1042-guided-ux-js')) {
-      var lk1042 = document.createElement('link');
-      lk1042.rel = 'stylesheet';
-      lk1042.href = '/portal-cdn/v260/samyak-v1040-verified-ux-access.css?v=1042';
-      document.head.appendChild(lk1042);
+      // v12.1.68: the v1040 stylesheet was retired in v12.1.13 (styles live in the boot CSS); requesting it only logged a 404.
       var sc1042 = document.createElement('script');
       sc1042.id = 'smyk-v1042-guided-ux-js';
       sc1042.defer = true;

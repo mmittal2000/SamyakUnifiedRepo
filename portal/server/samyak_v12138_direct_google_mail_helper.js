@@ -139,6 +139,12 @@ async function writeStudentSheetDashTelemetryDirectV12138(rows = []) {
   };
 }
 
+/** v12.1.68: true when any outbound mail service is configured (Resend, Zoho SMTP or SendGrid). Names only — never values. */
+function mailGatewayConfiguredV12138(env) {
+  const e = env || process.env;
+  return Boolean(cleanStr(e.RESEND_API_KEY) || (cleanStr(e.ZOHO_SMTP_USER) && cleanStr(e.ZOHO_SMTP_PASS)) || cleanStr(e.SENDGRID_API_KEY));
+}
+
 async function sendViaResendOrSendGridV12138({ toList, subject, textBody }) {
   const resendKey = cleanStr(process.env.RESEND_API_KEY);
   if (resendKey) {
@@ -155,6 +161,15 @@ async function sendViaResendOrSendGridV12138({ toList, subject, textBody }) {
       }
     } catch (_eRe) {}
   }
+
+  // v12.1.68: Zoho Mail SMTP (ZOHO_SMTP_USER + ZOHO_SMTP_PASS secrets) — tried after Resend, before SendGrid.
+  try {
+    const zoho = require('./samyak_v12168_smtp_mailer');
+    if (zoho.zohoConfigV12168()) {
+      const z = await zoho.sendViaZohoSmtpV12168({ toList, subject, textBody });
+      if (z && z.sent) return { sent: true, gateway: 'zoho-smtp' };
+    }
+  } catch (_eZo) {}
 
   const sgKey = cleanStr(process.env.SENDGRID_API_KEY);
   if (sgKey) {
@@ -232,5 +247,6 @@ module.exports = {
   getGoogleSaTokenDirectV12138,
   writeStudentSheetDashTelemetryDirectV12138,
   sendEscalationAlertDirectV12138,
-  sendViaResendOrSendGridV12138 // v12.1.57 11 AM digest e-mail (only when SAMYAK_V12157_DIGEST_EMAIL=1)
+  sendViaResendOrSendGridV12138, // v12.1.57 11 AM digest e-mail (only when SAMYAK_V12157_DIGEST_EMAIL=1)
+  mailGatewayConfiguredV12138 // v12.1.68 Resend / Zoho SMTP / SendGrid
 };

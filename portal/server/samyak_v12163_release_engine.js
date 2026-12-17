@@ -331,7 +331,7 @@ async function saveReportV12163(pool, rep, opts = {}) {
 async function emailCmdV12163(pool, reportId, subject, text) {
   let sent = { sent: false, gateway: '' };
   try { sent = await require('./samyak_v12138_direct_google_mail_helper').sendViaResendOrSendGridV12138({ toList: [branchMaster.cmdEmailV12163()], subject, textBody: text }); } catch (_e) {}
-  const note = sent.sent ? `sent via ${sent.gateway}` : 'not sent: no mail service key is configured (RESEND_API_KEY or SENDGRID_API_KEY)';
+  const note = sent.sent ? `sent via ${sent.gateway}` : 'not sent: no mail service key is configured (RESEND_API_KEY, ZOHO_SMTP_USER + ZOHO_SMTP_PASS, or SENDGRID_API_KEY)';
   if (reportId) await pool.query(`UPDATE portal_release_audit_reports SET emailed_at = CASE WHEN $2 THEN NOW() ELSE NULL END, email_note = $3 WHERE report_id = $1`, [reportId, sent.sent, note]).catch(() => {});
   return { sent: Boolean(sent.sent), note };
 }
