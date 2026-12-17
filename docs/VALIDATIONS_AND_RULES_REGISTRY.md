@@ -996,7 +996,7 @@
 | **Sales Cockpit timeout kind logged** | `samyak_v12146_sales_cockpit_engine.js` `wrap` | 500 with no SQLSTATE | Log names `POOL_CONNECT_TIMEOUT` / `QUERY_TIMEOUT` (never values); still 500 | None |
 | **Gate 187** | `portal/tests/test_v12168_gate187_suite.js` | All rows above | Build fails on regression | None |
 
-## 46. v12.1.69 Voice AI Studio · 1-at-a-Time AI Calls · Bulk & Auto-Pilot Paused · Hiring-Only Tasks · Trainer-Flag Routing · Gate-1 Onboarding · Kanha Follow-Ups (Gate 188) — **RELEASE CANDIDATE** (status updated at rollout)
+## 46. v12.1.69 Voice AI Studio · 1-at-a-Time AI Calls · Bulk & Auto-Pilot Paused · Hiring-Only Tasks · Trainer-Flag Routing · Gate-1 Onboarding · Kanha Follow-Ups (Gate 188) — **LIVE — `00409-vx7`, 100%, 17-Dec-2026** (status updated at rollout)
 
 | Rule / Lock | Exact Source (`file`, symbol) | Trigger Condition | HTTP / UI Code | Bypass / Override Policy |
 |---|---|---|---|---|
