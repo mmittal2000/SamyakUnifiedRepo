@@ -1085,9 +1085,21 @@ function mountV12128Routes(app, deps = {}) {
         } else if (followUpFilterF === 'TODAY_ONLY') {
           where.push(`LEFT(COALESCE(next_follow_up, ''),10) = $${idx++}`);
           params.push(todayYmdFilter);
-        } else if (followUpFilterF === 'OVERDUE_ONLY') {
+        } else if (followUpFilterF === 'OVERDUE_ONLY' || followUpFilterF === 'OVERDUE') {
           where.push(`(COALESCE(next_follow_up, '') <> '' AND LEFT(COALESCE(next_follow_up, ''),10) < $${idx++})`);
           params.push(todayYmdFilter);
+        } else if (followUpFilterF === 'TODAY') {
+          where.push(`LEFT(COALESCE(next_follow_up, ''),10) = $${idx++}`);
+          params.push(todayYmdFilter);
+        } else {
+          // v12.1.70 (Dev · Portal Issues › Franchise R103): Yesterday / Last 7 / 15 / 30 days / custom follow-up window (same rule as /api/v854/franchise-leads).
+          const addDaysV12170 = (ymd, d) => new Date(Date.parse(ymd + 'T00:00:00Z') + d * 86400000).toISOString().slice(0, 10);
+          const fuWinV12170 = require('./samyak_v854_franchise_meritto_b2b_crm_engine').FU_RANGE_V12170(followUpFilterF, todayYmdFilter, addDaysV12170, cleanStr(req.query.fuFrom || ''), cleanStr(req.query.fuTo || ''));
+          if (fuWinV12170) {
+            where.push(`(COALESCE(next_follow_up, '') <> '' AND LEFT(next_follow_up,10) >= $${idx} AND LEFT(next_follow_up,10) <= $${idx + 1})`);
+            params.push(fuWinV12170.from, fuWinV12170.to);
+            idx += 2;
+          }
         }
 
         const customDateExpr = dateByF === 'FOLLOWUP'

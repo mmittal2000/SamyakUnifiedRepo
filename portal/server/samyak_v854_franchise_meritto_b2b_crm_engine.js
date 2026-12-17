@@ -26,6 +26,27 @@
 const fs = require('fs');
 const path = require('path');
 const https = require('https');
+
+/**
+ * v12.1.70 (Dev · Portal Issues › Franchise R103): follow-up DATE window for the quick filters.
+ * Returns { from, to } (IST YYYY-MM-DD) for YESTERDAY / LAST_7_DAYS / LAST_15_DAYS / LAST_30_DAYS / CUSTOM, else null.
+ * "Last N days" counts today (Last 7 = today and the 6 days before), the same as the Registration Date presets.
+ */
+function FU_RANGE_V12170(filter, todayYmd, addDays, fuFrom, fuTo) {
+  const f = String(filter || '').toUpperCase();
+  const ymd = /^\d{4}-\d{2}-\d{2}$/;
+  if (f === 'YESTERDAY') { const y = addDays(todayYmd, -1); return { from: y, to: y }; }
+  const m = /^LAST_(7|15|30)_DAYS$/.exec(f);
+  if (m) return { from: addDays(todayYmd, -(Number(m[1]) - 1)), to: todayYmd };
+  if (f === 'CUSTOM') {
+    const a = ymd.test(fuFrom || '') ? fuFrom : '';
+    const b = ymd.test(fuTo || '') ? fuTo : '';
+    if (!a && !b) return null;
+    const from = a || '0000-01-01'; const to = b || '9999-12-31';
+    return from <= to ? { from, to } : { from: to, to: from };
+  }
+  return null;
+}
 const merittoMapperV855 = require('./meritto_xlsx_zip_mapper_v855');
 const samyakV930 = require('./samyak_v930_franchise_complete_portal_issues_engine');
 let seedAfrozMetaDec2026V1061 = null;
@@ -3067,10 +3088,18 @@ function mountV854FranchiseB2bRoutes(app, { getPool, samyakV700, samyakV780 }) {
             const pDt = addF(dateTo);
             fConds.push(`(TO_CHAR(COALESCE(assigned_at, created_at, updated_at) AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM-DD') <= ${pDt} OR (NULLIF(lead_date,'') IS NOT NULL AND lead_date <= ${pDt}))`);
           }
-          if (followUpFilter === 'DUE_FOLLOWUP') { const p = addF(todayYmd); fConds.push(`stage NOT IN ('DealDone','Never') AND NULLIF(next_follow_up,'') IS NOT NULL AND next_follow_up <= ${p}`); }
-          else if (followUpFilter === 'OVERDUE_ONLY') { const p = addF(todayYmd); fConds.push(`stage NOT IN ('DealDone','Never') AND NULLIF(next_follow_up,'') IS NOT NULL AND next_follow_up < ${p}`); }
-          else if (followUpFilter === 'TODAY_ONLY') { const p = addF(todayYmd); fConds.push(`stage <> 'DealDone' AND next_follow_up = ${p}`); }
-          else if (followUpFilter === 'NEXT_7_DAYS') { const p1 = addF(todayYmd); const p2 = addF(next7Ymd); fConds.push(`stage NOT IN ('DealDone','Never') AND next_follow_up >= ${p1} AND next_follow_up <= ${p2}`); }
+          // v12.1.70: compare the DATE part only (a follow-up saved with a time "YYYY-MM-DD HH:MM" still counts as that day).
+          const fuDayV12170 = `LEFT(NULLIF(next_follow_up,''), 10)`;
+          const fuRangeV12170 = FU_RANGE_V12170(followUpFilter, todayYmd, addDaysYmdLocal, cleanStr(req.query.fuFrom || ''), cleanStr(req.query.fuTo || ''));
+          if (followUpFilter === 'DUE_FOLLOWUP') { const p = addF(todayYmd); fConds.push(`stage NOT IN ('DealDone','Never') AND ${fuDayV12170} IS NOT NULL AND ${fuDayV12170} <= ${p}`); }
+          else if (followUpFilter === 'OVERDUE_ONLY' || followUpFilter === 'OVERDUE') { const p = addF(todayYmd); fConds.push(`stage NOT IN ('DealDone','Never') AND ${fuDayV12170} IS NOT NULL AND ${fuDayV12170} < ${p}`); }
+          else if (followUpFilter === 'TODAY_ONLY' || followUpFilter === 'TODAY') { const p = addF(todayYmd); fConds.push(`stage <> 'DealDone' AND ${fuDayV12170} = ${p}`); }
+          else if (followUpFilter === 'NEXT_7_DAYS') { const p1 = addF(todayYmd); const p2 = addF(next7Ymd); fConds.push(`stage NOT IN ('DealDone','Never') AND ${fuDayV12170} >= ${p1} AND ${fuDayV12170} <= ${p2}`); }
+          else if (fuRangeV12170) {
+            // Dev (Portal Issues › Franchise R103): Yesterday / Last 7 / 15 / 30 days / custom range — follow-up DATE inside the window.
+            const p1 = addF(fuRangeV12170.from); const p2 = addF(fuRangeV12170.to);
+            fConds.push(`${fuDayV12170} IS NOT NULL AND ${fuDayV12170} >= ${p1} AND ${fuDayV12170} <= ${p2}`);
+          }
         }
 
         if (q) {
@@ -5187,6 +5216,7 @@ function syncLeadFromPgRowV12158(r) {
 }
 
 module.exports = {
+  FU_RANGE_V12170,
   sanitizeLeadEmailV12158,
   isStaffOrBrandEmailV12158,
   registerStaffEmailsV12158,

@@ -237,7 +237,7 @@
       (ST.status.canBatch ? '<button type="button" class="s161-btn s161-btn--ai" data-s161-top="1">🤖 AI Call Top 25</button>' : '');
     var sp = strip.querySelector('.s60-sp');
     strip.insertBefore(wrap, sp || null);
-    nurtureCount(false).then(function (r) { var b = wrap.querySelector('[data-s161-ncount]'); if (b) b.textContent = r ? Number(r.count).toLocaleString('en-IN') : '—'; });
+    nurtureCount(false).then(function (r) { var b = wrap.querySelector('[data-s161-ncount]'); if (b) b.textContent = (r && r.count != null) ? Number(r.count).toLocaleString('en-IN') : '—'; });
     wrap.querySelector('[data-s161-npill]').onclick = openNurtureDrawer;
     var top = wrap.querySelector('[data-s161-top]');
     if (top) top.onclick = function () { confirmTop25(strip, top); };

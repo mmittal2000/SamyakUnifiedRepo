@@ -976,6 +976,16 @@ function mapDeskUpdatesToAdmissionsVColsV835(desk, updates = {}) {
   return normalizeAdmissionsVColsPayloadV920(vCols);
 }
 
+/** v12.1.70: the logged-in submitter's e-mail carried on a Portal form payload ('' when none is a valid address). */
+function submitterEmailV12170(p) {
+  const x = p || {};
+  for (const k of ['submittedByEmail', 'enteredByEmail', 'staffEmail', 'submitterEmail', 'actorEmail']) {
+    const v = cleanLow(x[k] || '');
+    if (/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/.test(v)) return v;
+  }
+  return '';
+}
+
 async function enqueueBatchDeptUpdatesToSheetsOutboxV920(pool, { desk, entries, staffName, staffEmail }) {
   const validEntries = (Array.isArray(entries) ? entries : []).filter(e =>
     e && e.enrolmentId && !isProbeRecordV800(e.studentName || '', e.enrolmentId, '')
@@ -2567,7 +2577,10 @@ async function runScheduledSheetsOutboxSweepV800(pool, { maxBatch = 4, allowUpst
             enrolId: cleanCanonicalEnrolIdV851(it.enrolmentId),
             studentName: gasPay.studentName,
             branchName: gasPay.branch,
-            staffEmail: 'mmittal2000@gmail.com',
+            // v12.1.70: the real submitter (was always the CMD address → Sheets / XP trophies stamped CMD as submitter).
+            // The old value stays only as the last resort when the form row really has no submitter e-mail.
+            staffEmail: submitterEmailV12170(p) || 'mmittal2000@gmail.com',
+            staffName: cleanStr(p.submittedBy || p.enteredBy || ''),
             amountPaid: Number(it.amountRs || 0),
             receiptNo: cleanRcpt,
             payload: gasPay

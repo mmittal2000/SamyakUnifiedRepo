@@ -2819,12 +2819,22 @@
 
     clearTimeout(__alStateV1051.spotlightTimer);
     if (q.length < 2) return;
-    __alStateV1051.spotlightTimer = setTimeout(function () {
+    // v12.1.70: one search in flight per person; the latest text runs when it returns (was: 130 ms + no limit →
+    // six overlapping 9 s searches while typing "vanshika", which also slowed /health for everyone on that instance).
+    __alStateV1051.spotlightTimer = setTimeout(function runSpotV12170() {
+      if (__alStateV1051.spotBusyV12170) { __alStateV1051.spotPendingV12170 = true; return; }
+      if (__alStateV1051.lastQuery !== q) return;
+      __alStateV1051.spotBusyV12170 = true;
+      var doneV12170 = function () {
+        __alStateV1051.spotBusyV12170 = false;
+        if (__alStateV1051.spotPendingV12170) { __alStateV1051.spotPendingV12170 = false; queryActionLauncherV1051(__alStateV1051.lastQuery); }
+      };
       var em = getViewerEmail();
       var url = '/api/v76/spotlight?q=' + encodeURIComponent(q) + (em ? '&email=' + encodeURIComponent(em) : '');
       fetch(url)
         .then(function (r) { return r.json(); })
         .then(function (d) {
+          doneV12170();
           if (__alStateV1051.lastQuery !== q || !d || !d.ok) return;
           var res = d.results || {};
           __alStateV1051.spotlightRecords = []
@@ -2835,8 +2845,8 @@
             .concat((res.corrections || []).slice(0, 3).map(function (x) { return Object.assign({ icon: '✏️' }, x); }));
           renderActionLauncherListV1051();
         })
-        .catch(function () {});
-    }, 130);
+        .catch(function () { doneV12170(); });
+    }, 350);
   }
 
   window.openActionLauncherV1051 = function (initialQuery) {

@@ -11655,13 +11655,16 @@ async function renderInfraStage(stage) {
     const isHoMode = st.mode !== 'SPEND_DEBIT';
     try {
       let resp;
+      // v12.1.70: one idempotency key per filled form — a retry / double tap never saves twice.
+      if (!st.idemKeyV12170) st.idemKeyV12170 = 'ck' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
       if (isHoMode) {
         const destination = (document.getElementById('smyk12124dHoDest') || {}).value || st.destination || 'BANK_DEPOSIT';
         const amountRs = Number((document.getElementById('smyk12124dHoAmt') || {}).value || 0);
         const utrOrSlipRef = String((document.getElementById('smyk12124dHoRef') || {}).value || '').trim();
         const remarks = String((document.getElementById('smyk12124dHoRemarks') || {}).value || '').trim();
         const tokRes = await apiGet('/api/v12116/forms/origin-token', null, { fresh: true }).catch(() => null);
-        const originToken = (tokRes && tokRes.originToken) || '';
+        // v12.1.70: the endpoint answers `formOriginToken` — reading only `originToken` sent '' and every Cash to HO was blocked.
+        const originToken = (tokRes && (tokRes.formOriginToken || tokRes.originToken || tokRes.token)) || '';
         resp = await apiPost('/api/v12116/forms/cash-to-ho', {
           custodianKey: st.custodianKey,
           destination,
@@ -11669,7 +11672,8 @@ async function renderInfraStage(stage) {
           utrOrSlipRef,
           proofUrl: st.proofDataUrl || '',
           remarks,
-          formOriginToken: originToken
+          formOriginToken: originToken,
+          idempotencyKey: st.idemKeyV12170
         });
       } else {
         const amountRs = Number((document.getElementById('smyk12124dSpAmt') || {}).value || 0);
@@ -11681,10 +11685,12 @@ async function renderInfraStage(stage) {
           category,
           whatAndWhy,
           proofUrl: st.proofDataUrl || '',
-          aiProofScanNote: st.aiScanNote || ''
+          aiProofScanNote: st.aiScanNote || '',
+          idempotencyKey: st.idemKeyV12170
         });
       }
       if (resp && resp.ok) {
+        st.idemKeyV12170 = '';
         st.proofDataUrl = '';
         st.aiScanNote = '';
         if (resBox) resBox.innerHTML = `<div style="padding:10px 12px;border-radius:10px;background:#ecfdf5;border:1px solid #86efac;color:#065f46;font-size:12.5px;font-weight:800;">✅ Saved! Ref: ${esc(resp.record && resp.record.txnId)}${resp.record && resp.record.shankarAutoCredited ? ' · Shankar Hisab-Kitab auto-credited (+)' : ''}</div>`;
@@ -13130,7 +13136,14 @@ async function renderInfraStage(stage) {
     window._spotTimer760 = setTimeout(async function () {
       const box = document.getElementById('smyk760SpotResults');
       if (!box) return;
+      // v12.1.70: one search in flight; the newest text runs after it, stale answers are dropped.
+      window._spotLatest760 = val;
+      if (window._spotBusy760) { window._spotPending760 = true; return; }
+      window._spotBusy760 = true;
       const r = await apiGet(`/api/v76/spotlight?q=${encodeURIComponent(val || '')}`).catch(() => null);
+      window._spotBusy760 = false;
+      if (window._spotPending760) { window._spotPending760 = false; if (window._spotLatest760 !== val) { window.querySpotlightV760(window._spotLatest760); return; } }
+      if (window._spotLatest760 !== val) return;
       if (!r || !r.ok) return;
       const res = r.results || {};
       const all = []

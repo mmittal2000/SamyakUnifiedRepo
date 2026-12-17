@@ -171,6 +171,13 @@ function verifyPortalFormOriginTokenV12116(token, expectedEmail) {
   }
 }
 
+/** v12.1.70: deterministic txn id from a per-form idempotency key (client makes one per opened form), so a retry hits the same primary key. */
+function idemTxnIdV12170(prefix, email, key) {
+  const k = cleanStr(key).slice(0, 80);
+  if (!/^[A-Za-z0-9_-]{8,80}$/.test(k)) return '';
+  return prefix + 'K' + crypto.createHash('sha256').update(cleanLow(email) + '|' + k).digest('hex').slice(0, 12).toUpperCase();
+}
+
 function assertCanonicalPortalFormOriginV12116(req, actor) {
   if (!actor || !actor.email) {
     return { ok: false, status: 403, code: 'SSO_SESSION_REQUIRED', error: 'Authenticated Google SSO session required for canonical Portal forms.' };
@@ -524,7 +531,8 @@ function mountV12116CapstoneOsRoutes(app, deps = {}) {
     const actor = resolveActorV12116(req, deps);
     if (!actor.email) return res.status(403).json({ ok: false, code: 'SSO_SESSION_REQUIRED', error: 'Authenticated Google SSO session required.' });
     const token = issuePortalFormOriginTokenV12116(actor.email);
-    return res.status(200).json({ ok: true, email: actor.email, formOriginToken: token, ttlSeconds: 12 * 3600 });
+    // v12.1.70: `token` / `originToken` aliases — the header ₹ drawer read `originToken` and the Forms tab read `token`, so both always sent an empty token (every Cash to HO blocked).
+    return res.status(200).json({ ok: true, email: actor.email, formOriginToken: token, originToken: token, token, ttlSeconds: 12 * 3600 });
   });
 
   // 4.3 Unified Counselor Form: Cash Settlement & Expense
@@ -689,10 +697,11 @@ function mountV12116CapstoneOsRoutes(app, deps = {}) {
     const effectiveCustodianKey = access.targetCustodianKey;
 
     const destination = cleanStr(b.destination).toUpperCase();
-    const amountRs = round2(b.amountRs || b.amount || 0);
-    const utrOrSlipRef = cleanStr(b.utrOrSlipRef || b.utrNo || b.proofUrl || '');
+    // v12.1.70: the Forms-tab modal sends amountInr / bankProofRef / note — accept them too.
+    const amountRs = round2(b.amountRs || b.amount || b.amountInr || 0);
+    const utrOrSlipRef = cleanStr(b.utrOrSlipRef || b.utrNo || b.bankProofRef || b.proofUrl || '');
     const proofUrl = cleanStr(b.proofUrl || '');
-    const remarks = cleanStr(b.remarks || '');
+    const remarks = cleanStr(b.remarks || b.note || '');
 
     const ALLOWED_DESTS = new Set(['BANK_DEPOSIT', 'CMD_OFFICE', 'SHANKAR_HANDOVER']);
     if (!ALLOWED_DESTS.has(destination)) {
@@ -712,7 +721,7 @@ function mountV12116CapstoneOsRoutes(app, deps = {}) {
       return res.status(400).json({ ok: false, code: 'BANK_SLIP_REQUIRED', error: 'Bank Deposit requires mandatory deposit slip proof or UTR reference.' });
     }
 
-    const txnId = 'HO-12116-' + Date.now().toString(36).toUpperCase();
+    const txnId = idemTxnIdV12170('HO-12116-', actor.email, b.idempotencyKey) || ('HO-12116-' + Date.now().toString(36).toUpperCase());
     const shankarCreditId = destination === 'SHANKAR_HANDOVER' ? `SHANKAR-AUTO-CR-${txnId}` : '';
     const pool = getPool();
 
@@ -721,12 +730,18 @@ function mountV12116CapstoneOsRoutes(app, deps = {}) {
       const qExec = client || pool;
       try {
         if (client) await client.query('BEGIN');
-        await qExec.query(
+        const insHo = await qExec.query(
           `INSERT INTO samyak_v12116_cash_to_ho
            (txn_id, custodian_key, custodian_email, destination, amount_rs, utr_or_slip_ref, proof_url, remarks, shankar_hisab_credit_id)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+           ON CONFLICT (txn_id) DO NOTHING`,
           [txnId, effectiveCustodianKey, actor.email, destination, amountRs, utrOrSlipRef, proofUrl, remarks, shankarCreditId]
         );
+        if (!insHo.rowCount) {
+          // v12.1.70: same idempotency key already saved — no second debit, no second Sheet push.
+          if (client) await client.query('ROLLBACK').catch(() => {}); // `finally` releases the client
+          return res.status(200).json({ ok: true, idempotentDuplicatePrevented: true, record: { txnId, custodianKey: effectiveCustodianKey, destination, amountRs, utrOrSlipRef, dryRun: false } });
+        }
         // Atomically debit custodian passbook & auto-credit Shankar's Hisab-Kitab (+) with harmonized v1215+v12116 columns
         const custDisplay = effectiveCustodianKey.charAt(0) + effectiveCustodianKey.slice(1).toLowerCase();
         const drNarration = `Cash to HO (${destination}) ${remarks}`.trim();
@@ -824,7 +839,8 @@ function mountV12116CapstoneOsRoutes(app, deps = {}) {
       return res.status(400).json({ ok: false, code: 'BILL_PHOTO_REQUIRED', error: 'Mandatory Camera / Gallery bill photo is required for Custodian Spend Debit.' });
     }
 
-    const txnId = 'CDR-12124D-' + Date.now().toString(36).toUpperCase();
+    const idemIdV12170 = idemTxnIdV12170('CDR-12124D-', actor.email, b.idempotencyKey);
+    const txnId = idemIdV12170 || ('CDR-12124D-' + Date.now().toString(36).toUpperCase());
     const narration = `[${category}] ${whatAndWhy}${aiProofScanNote ? ` (AI Scan: ${aiProofScanNote})` : ''}`.slice(0, 420);
     const pool = getPool();
     const truthLock = require('./samyak_v12136_global_truth_lock_engine');
@@ -832,7 +848,14 @@ function mountV12116CapstoneOsRoutes(app, deps = {}) {
     let hisabGasSync = { queued: false };
 
     if (!isDryRun && pool && typeof pool.query === 'function') {
-      // v12.1.36 Idempotency guard: block accidental double-click twins within 10 minutes
+      // v12.1.70 layer 1: the same idempotency key (form retry) returns the saved row.
+      if (idemIdV12170) {
+        const seen = await pool.query('SELECT entry_id FROM samyak_v1215_custodian_hisab_ledger WHERE entry_id = $1 LIMIT 1', [txnId]).catch(() => ({ rows: [] }));
+        if (seen.rows && seen.rows[0]) {
+          return res.status(200).json({ ok: true, idempotentDuplicatePrevented: true, record: { txnId, custodianKey: effectiveCustodianKey, entryKind: 'DEBIT_CUSTODIAN_SPEND', category, amountRs, whatAndWhy, hasBillPhoto: true, hisabSheetSyncQueued: true, dryRun: false } });
+        }
+      }
+      // v12.1.36 Idempotency guard (layer 2): block accidental double-click twins within 10 minutes
       const dupCheck = await pool.query(
         `SELECT entry_id FROM samyak_v1215_custodian_hisab_ledger
           WHERE UPPER(TRIM(COALESCE(custodian_key, custodian_id, ''))) = $1
@@ -1409,6 +1432,7 @@ module.exports = {
   issuePortalFormOriginTokenV12116,
   verifyPortalFormOriginTokenV12116,
   assertCanonicalPortalFormOriginV12116,
+  idemTxnIdV12170,
   buildOnePageRoleGuidePdfV12116,
   ensureV12116Tables,
   mountV12116CapstoneOsRoutes

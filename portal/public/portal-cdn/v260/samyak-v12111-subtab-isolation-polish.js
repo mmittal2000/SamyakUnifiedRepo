@@ -1377,7 +1377,7 @@
       headers: { 'x-samyak-auth-email': em }
     });
     const j = await r.json();
-    return (j && j.ok && j.token) ? j.token : '';
+    return (j && j.ok) ? (j.formOriginToken || j.token || j.originToken || '') : ''; // v12.1.70: endpoint field is formOriginToken
   }
 
   window.openV12116FormModal = function (kind) {
@@ -1472,6 +1472,8 @@
     const sBtn = document.getElementById('s12116SubmitBtn');
     if (sBtn) sBtn.onclick = async () => {
       msgEl.textContent = 'Submitting...';
+      sBtn.disabled = true; // v12.1.70: no double tap
+      if (!sBtn.dataset.idemV12170) sBtn.dataset.idemV12170 = 'fk' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
       try {
         const token = await getCanonicalFormTokenV12116(kind);
         let url = '/api/v12116/forms/counselor-unified', payload = {};
@@ -1490,6 +1492,7 @@
           url = '/api/v12116/cmd/branch-cash-reset/execute';
           payload = { email: em, branch: document.getElementById('s12116Branch').value, reason: document.getElementById('s12116Note').value };
         }
+        payload.idempotencyKey = sBtn.dataset.idemV12170;
         const r = await fetch(url, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'x-samyak-auth-email': em, 'x-samyak-form-origin-token': token },
@@ -1498,7 +1501,8 @@
         const j = await r.json();
         if (j && j.ok) {
           msgEl.style.color = '#059669';
-          msgEl.textContent = '✅ ' + (j.message || 'Saved successfully!');
+          msgEl.textContent = '✅ ' + (j.message || (j.idempotentDuplicatePrevented ? 'Already saved — not saved twice.' : 'Saved successfully!'));
+          delete sBtn.dataset.idemV12170;
           if (window.triggerMorPankhWinShimmerV12116) window.triggerMorPankhWinShimmerV12116(j.message || 'Submitted!');
         } else {
           msgEl.style.color = '#DC2626';
@@ -1508,6 +1512,7 @@
         msgEl.style.color = '#DC2626';
         msgEl.textContent = '❌ ' + String(e && e.message || e);
       }
+      sBtn.disabled = false;
     };
   };
 
