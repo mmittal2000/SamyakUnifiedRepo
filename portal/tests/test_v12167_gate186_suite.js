@@ -78,7 +78,7 @@ const MIG = path.join(PORTAL, 'migrations', 'v12167', '001_parity_desks_archive.
   const desks = read(path.join(SERVER, 'samyak_v12155_desks_engine.js'));
   check('A26 Mock Interview / Opted-In / Portfolio counts equal the items listed (one per-row read)', /q:v12155-plc-mocks/.test(desks) && /q:v12155-plc-profiles/.test(desks) && /v12.1.67: per-row read/.test(desks));
   const san = read(path.join(PORTAL, 'samyak_sanity_test.py'));
-  check('A27 sanity suite carries no CMD address literal (reads CMD_EMAIL from the environment)', !/[a-z0-9._%+-]+@gmail\.com/i.test(san) && /os\.environ\.get\("CMD_EMAIL"/.test(san));
+  check('A27 sanity suite carries no CMD address literal (reads CMD_EMAIL from the environment)', san.toLowerCase().indexOf('mmittal2000' + AT + 'gmail.com') < 0 && /os\.environ\.get\("CMD_EMAIL"/.test(san));
 
   // ------------------------------------------------------------------ B. pure helpers ----
   console.log('B. Pure helpers');

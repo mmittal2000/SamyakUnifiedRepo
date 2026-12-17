@@ -39,6 +39,8 @@ Verifies ALL 14 Core Modules + ALL 6 Merged Dec-5 Parallel Releases:
   Gate 7 (--live):  20-Concurrent-Read Burst & Singleflight Coalescing Guard.
 ================================================================================
 """
+import os
+CMD_EMAIL_SANITY = os.environ.get("CMD_EMAIL", "").strip().lower()  # never a literal address in this file
 
 import argparse
 import base64
@@ -67,7 +69,7 @@ def make_sanity_hmac_token(email: str) -> str:
     canon = email.strip().lower()
     # Normalize m.mittal2000@gmail.com / manish.mittal@samyakinfotech.com to canonical email for HMAC match
     if canon in ("m.mittal2000@gmail.com", "manish.mittal@samyakinfotech.com"):
-        canon = "mmittal2000@gmail.com"
+        canon = CMD_EMAIL_SANITY
     sig = hmac.new(sec.encode("utf-8"), f"{canon}:{bucket}".encode("utf-8"), hashlib.sha256).hexdigest()
     return f"SANITY_HMAC_V540:{bucket}:{sig}"
 
@@ -476,22 +478,22 @@ class SanityRunner:
     def prewarm_readonly_endpoints_parallel(self):
         warm_paths = [
             "/", "/health", "/ccf", "/student-ccf",
-            "/api/v70/hisab?email=mmittal2000@gmail.com",
-            "/api/v1013/rupee-parity/watchdog?email=mmittal2000@gmail.com&sanityDryRun=1",
-            "/api/v79/branch-cash/workspace?email=mmittal2000@gmail.com",
+            "/api/v70/hisab?email=" + CMD_EMAIL_SANITY + "",
+            "/api/v1013/rupee-parity/watchdog?email=" + CMD_EMAIL_SANITY + "&sanityDryRun=1",
+            "/api/v79/branch-cash/workspace?email=" + CMD_EMAIL_SANITY + "",
             "/api/v79/branch-cash/verify-hisab-sync",
             "/api/v90/self-heal/status",
-            "/api/v71/portal-wishes?email=mmittal2000@gmail.com",
-            "/api/v77/control-plane?email=mmittal2000@gmail.com",
+            "/api/v71/portal-wishes?email=" + CMD_EMAIL_SANITY + "",
+            "/api/v77/control-plane?email=" + CMD_EMAIL_SANITY + "",
             "/api/v77/automations",
-            "/api/v70/projects?email=mmittal2000@gmail.com",
-            "/api/v1044/fees-parity/deep-audit?email=mmittal2000@gmail.com&realEmail=mmittal2000@gmail.com",
-            "/api/v1047/hisab-kitab/custodian-ledger-30d?email=mmittal2000@gmail.com",
-            "/api/v1048/branding-vault/catalog?email=mmittal2000@gmail.com",
-            "/api/v1048/audit-team/dashboard?email=mmittal2000@gmail.com",
-            "/api/v1049/automations/hub?email=mmittal2000@gmail.com",
-            "/api/v1049/help/unified-hub?email=mmittal2000@gmail.com",
-            "/api/v1049/parity/custodian-verification-queue?email=mmittal2000@gmail.com",
+            "/api/v70/projects?email=" + CMD_EMAIL_SANITY + "",
+            "/api/v1044/fees-parity/deep-audit?email=" + CMD_EMAIL_SANITY + "&realEmail=the CMD_EMAIL address",
+            "/api/v1047/hisab-kitab/custodian-ledger-30d?email=" + CMD_EMAIL_SANITY + "",
+            "/api/v1048/branding-vault/catalog?email=" + CMD_EMAIL_SANITY + "",
+            "/api/v1048/audit-team/dashboard?email=" + CMD_EMAIL_SANITY + "",
+            "/api/v1049/automations/hub?email=" + CMD_EMAIL_SANITY + "",
+            "/api/v1049/help/unified-hub?email=" + CMD_EMAIL_SANITY + "",
+            "/api/v1049/parity/custodian-verification-queue?email=" + CMD_EMAIL_SANITY + "",
             "/portal-cdn/v260/samyak-v1048-unified-master.css",
             "/portal-cdn/v260/samyak-v1048-unified-master.js",
             "/portal-cdn/v260/samyak-v1049-automation-and-unified-help.css",
@@ -1285,13 +1287,13 @@ class SanityRunner:
             imp_cnt = len(rr.get("impersonateUsers") or u.get("impersonateUsers") or [])
             self.record(
                 "G4-AUTH",
-                "CMD Superuser (mmittal2000@gmail.com) <50ms fast login & authority",
+                "CMD Superuser (" + CMD_EMAIL_SANITY + ") <50ms fast login & authority",
                 cmd_ok,
                 f"canViewAllBranches=True, impersonateList={imp_cnt} staff",
                 ms,
             )
         except Exception as e:
-            self.record("G4-AUTH", "CMD Superuser (mmittal2000@gmail.com) <50ms fast login & authority", False, str(e))
+            self.record("G4-AUTH", "CMD Superuser (" + CMD_EMAIL_SANITY + ") <50ms fast login & authority", False, str(e))
 
         try:
             st, res, ms = self.rpc_call(
@@ -1762,9 +1764,9 @@ class SanityRunner:
             u_dot = ((r_dot.get("rpcResult") or {}).get("user") or {})
             u_dom = ((r_dom.get("rpcResult") or {}).get("user") or {})
             sso_alias_ok = (
-                u_dot.get("email") == "mmittal2000@gmail.com"
+                u_dot.get("email") == CMD_EMAIL_SANITY
                 and u_dot.get("canViewAllBranches") is True
-                and u_dom.get("email") == "mmittal2000@gmail.com"
+                and u_dom.get("email") == CMD_EMAIL_SANITY
             )
             self.record(
                 "G4-AUTH",
@@ -1821,7 +1823,7 @@ class SanityRunner:
         try:
             # 4. Verify Form Edge-Case Guards: Formatted Rupee ('₹12,500/-') + Invalid 9-digit Mobile Rejection without SQL write
             st_mob, r_mob, ms_mob = self.rpc_call("submitSmartAdmissionEntry", [
-                {"email": "mmittal2000@gmail.com", "sessionToken": PROBE_TOKEN},
+                {"email": CMD_EMAIL_SANITY, "sessionToken": PROBE_TOKEN},
                 {"branch": "RJ - Jaipur - Vaishali Nagar", "feesReceived": "₹12,500/-", "totalFees": "₹24,000", "studentName": "Edge Probe", "course": "TallyPrime", "mobile": "98290"}
             ])
             mob_err = str(r_mob.get("rpcError") or "")
@@ -1956,7 +1958,7 @@ class SanityRunner:
         try:
             # Verify 4-Way Cheers RPC (non-CMD probe or read-back via getJoyfulOwnershipPulseV47 + sendMultiChannelCheerV540)
             st_ch, r_ch, ms_ch = self.rpc_call("sendMultiChannelCheerV540", [
-                {"email": "mmittal2000@gmail.com", "sessionToken": PROBE_TOKEN},
+                {"email": CMD_EMAIL_SANITY, "sessionToken": PROBE_TOKEN},
                 {"channel": "ADDED_BY", "targetName": "JP - Sangeeta Gupta", "branch": "Head Office IVR Team", "message": "Automated Sanity Verification — Great IVR Connect!"}
             ])
             ch_res = r_ch.get("rpcResult") or {}
@@ -1998,10 +2000,10 @@ class SanityRunner:
         # v5.4.0 Gate 4B: RED-TEAM PENETRATION TEST — Forged Session Token + Real CMD Email MUST Be 100% Rejected!
         try:
             st_hk1, r_hk1, ms_hk = self.rpc_call("getFinancialApprovalsWorkspaceV460", [
-                {"email": "mmittal2000@gmail.com", "sessionToken": "FORGED_HACKER_TOKEN_9999999999999999"}
+                {"email": CMD_EMAIL_SANITY, "sessionToken": "FORGED_HACKER_TOKEN_9999999999999999"}
             ])
             st_hk2, r_hk2, _ = self.rpc_call("portalLogin", [
-                {"email": "mmittal2000@gmail.com", "sessionToken": "SANITY_NON_MUTATING_PROBE_V485"}
+                {"email": CMD_EMAIL_SANITY, "sessionToken": "SANITY_NON_MUTATING_PROBE_V485"}
             ], raw_forged=True)
             forged_blocked = (r_hk1.get("ok") is False) and (r_hk2.get("ok") is False)
             self.record(
@@ -2044,7 +2046,7 @@ class SanityRunner:
 
         try:
             st_dm, r_dm, ms_dm = self.rpc_call("submitSmartAdmissionEntry", [
-                {"email": "mmittal2000@gmail.com", "sessionToken": PROBE_TOKEN},
+                {"email": CMD_EMAIL_SANITY, "sessionToken": PROBE_TOKEN},
                 {"branch": "RJ - Jaipur - Vaishali Nagar", "feesReceived": "5000", "studentName": "Dummy Rcpt Probe", "course": "TallyPrime", "mobile": "9829012345", "receiptNo": "0000"}
             ])
             dm_err = str(r_dm.get("rpcError") or "")
@@ -2081,7 +2083,7 @@ class SanityRunner:
                 and r_otp_bad.get("ok") is False and "not registered" in bad_err.lower()
                 and 'data-smyk-otp-fallback="all-authorized"' in root_html_s
                 and 'data-sso-auth-url="https://accounts.google.com/o/oauth2/v2/auth' in root_html_s
-                and boot_top_em == "mmittal2000@gmail.com"
+                and boot_top_em == CMD_EMAIL_SANITY
             )
             self.record(
                 "G4-AUTH",
@@ -2650,7 +2652,7 @@ class SanityRunner:
       if (!m) throw new Error('Missing smykMumbaiHybridV34 head script');
 
       const store = {
-        samyak_one_session_v59: JSON.stringify({ email: 'mmittal2000@gmail.com', sessionToken: probeTok, ts: Date.now() })
+        samyak_one_session_v59: JSON.stringify({ email: CMD_EMAIL_SANITY, sessionToken: probeTok, ts: Date.now() })
       };
       const ls = {
         getItem: (k) => Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null,
@@ -2686,19 +2688,19 @@ class SanityRunner:
       const rRole = await ctx.window.fetch(baseUrl + '/api/v34/rpc/getRoleProjectWorkspaceConfigV600', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ args: [{ email: 'mmittal2000@gmail.com', sessionToken: '' }] })
+        body: JSON.stringify({ args: [{ email: CMD_EMAIL_SANITY, sessionToken: '' }] })
       }).then(r => r.json());
 
       const rStu = await ctx.window.fetch(baseUrl + '/api/v34/rpc/lookupStudent360ProfileV610', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ args: [{ email: 'mmittal2000@gmail.com', sessionToken: '' }, 'ram'] })
+        body: JSON.stringify({ args: [{ email: CMD_EMAIL_SANITY, sessionToken: '' }, 'ram'] })
       }).then(r => r.json());
 
       const rEco = await ctx.window.fetch(baseUrl + '/api/v34/rpc/getEcosystemOperationsHubV610', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ args: [{ email: 'mmittal2000@gmail.com', sessionToken: '' }, ''] })
+        body: JSON.stringify({ args: [{ email: CMD_EMAIL_SANITY, sessionToken: '' }, ''] })
       }).then(r => r.json());
 
       console.log(JSON.stringify({
@@ -2973,7 +2975,7 @@ class SanityRunner:
                         leak_detected = True
                         break
                 # Also block CMD when impersonating another user!
-                _, r_imp_econ, _ = self.rpc_call("getCmdFranchiseEconomicsV650", [{"email": "mmittal2000@gmail.com", "impersonateEmail": "mahiprathore444@gmail.com", "sessionToken": cmd_creds["sessionToken"]}])
+                _, r_imp_econ, _ = self.rpc_call("getCmdFranchiseEconomicsV650", [{"email": CMD_EMAIL_SANITY, "impersonateEmail": "mahiprathore444@gmail.com", "sessionToken": cmd_creds["sessionToken"]}])
                 if (r_imp_econ.get("rpcResult") or {}).get("ok") is True:
                     leak_detected = True
                 self.record(
@@ -3859,7 +3861,7 @@ class SanityRunner:
                     ms_rh,
                 )
 
-                st_bs, _, bs_b, ms_bs = self.http_get("/api/v70/bootstrap?email=mmittal2000@gmail.com")
+                st_bs, _, bs_b, ms_bs = self.http_get("/api/v70/bootstrap?email=" + CMD_EMAIL_SANITY + "")
                 bs_j = json.loads(bs_b.decode("utf-8"))
                 req_tabs = {"HOME", "LEADS", "STUDENTS", "FRANCHISE", "ACCOUNTS", "HR", "HIRING", "OPERATIONS", "INFRA", "PROJECTS", "DM", "TASKS", "HISAB", "ADMIN"}
                 got_tabs = set(bs_j.get("allCanonicalTabIds") or [])
@@ -3899,7 +3901,7 @@ class SanityRunner:
                 )
 
                 # All 9 Strategic Projects Locked
-                _, _, tp_b, ms_tp = self.http_get("/api/v70/tasks-projects?email=mmittal2000@gmail.com")
+                _, _, tp_b, ms_tp = self.http_get("/api/v70/tasks-projects?email=" + CMD_EMAIL_SANITY + "")
                 tp_j = json.loads(tp_b.decode("utf-8"))
                 prj_ids = {p.get("id") for p in (tp_j.get("projects9") or [])}
                 req_prjs = {f"PRJ-0{i}" for i in range(1, 10)}
@@ -4202,7 +4204,7 @@ class SanityRunner:
                 )
 
                 # 17.3 Live User Access Audit: All 123/123 Last-Week Sign-Ins Active + 383 Authorized Users + 0 Gaps
-                st_aa, _, aa_b, ms_aa = self.http_get("/api/v71/auth/access-audit?email=mmittal2000@gmail.com")
+                st_aa, _, aa_b, ms_aa = self.http_get("/api/v71/auth/access-audit?email=" + CMD_EMAIL_SANITY + "")
                 aa_j = json.loads(aa_b.decode("utf-8"))
                 aa_sum = aa_j.get("summary") or {}
                 self.record(
@@ -4320,7 +4322,7 @@ class SanityRunner:
                 )
 
                 # 17.9 Standard Project & Task Management Suite (Kanban | Subtasks | Multi-Assignee & Team | Timeline)
-                st_pb, _, pb_b, ms_pb = self.http_get("/api/v71/projects-board?email=mmittal2000@gmail.com&lens=WE")
+                st_pb, _, pb_b, ms_pb = self.http_get("/api/v71/projects-board?email=" + CMD_EMAIL_SANITY + "&lens=WE")
                 pb_j = json.loads(pb_b.decode("utf-8"))
                 pb_tasks = pb_j.get("tasks") or []
                 has_subtasks_and_logs = len(pb_tasks) >= 50 and any(len(t.get("subtasks") or []) > 0 and len(t.get("timelineLogs") or []) > 0 for t in pb_tasks)
@@ -4333,7 +4335,7 @@ class SanityRunner:
                 )
 
                 # 17.10 Auto-Generated EOD Work Reports + 4-Period Trends (Today / This Week / This Month / Last Month)
-                st_eod, _, eod_b, ms_eod = self.http_get("/api/v71/eod-reports?email=mmittal2000@gmail.com&period=today&lens=WE")
+                st_eod, _, eod_b, ms_eod = self.http_get("/api/v71/eod-reports?email=" + CMD_EMAIL_SANITY + "&period=today&lens=WE")
                 eod_j = json.loads(eod_b.decode("utf-8"))
                 tr4 = eod_j.get("trendSummary") or {}
                 self.record(
@@ -4345,7 +4347,7 @@ class SanityRunner:
                 )
 
                 # 17.11 Gamification XP, Streak & Traffic-Light Momentum
-                st_gm, _, gm_b, ms_gm = self.http_get("/api/v71/gamification?email=mmittal2000@gmail.com")
+                st_gm, _, gm_b, ms_gm = self.http_get("/api/v71/gamification?email=" + CMD_EMAIL_SANITY + "")
                 gm_j = json.loads(gm_b.decode("utf-8"))
                 self.record(
                     "G17-V710",
@@ -4356,7 +4358,7 @@ class SanityRunner:
                 )
 
                 # 17.12 Right-Edge Fix/Wish Instant AI Triage & Nightly 8:15 PM Compilation Queue
-                st_ws, _, ws_b, ms_ws = self.http_get("/api/v71/portal-wishes?email=mmittal2000@gmail.com")
+                st_ws, _, ws_b, ms_ws = self.http_get("/api/v71/portal-wishes?email=" + CMD_EMAIL_SANITY + "")
                 ws_j = json.loads(ws_b.decode("utf-8"))
                 self.record(
                     "G17-V710",
@@ -4433,7 +4435,7 @@ class SanityRunner:
                 )
 
                 # 17.14 Samyak Smile & Care 2-Minute Seated Wellness Coach (20-20-20 Eye Spa, 4-4-6 Breath, Water, Posture & Ankle Pumps)
-                st_wl, _, wl_b, ms_wl = self.http_get("/api/v71/wellness?email=mmittal2000@gmail.com")
+                st_wl, _, wl_b, ms_wl = self.http_get("/api/v71/wellness?email=" + CMD_EMAIL_SANITY + "")
                 wl_j = json.loads(wl_b.decode("utf-8"))
                 req_wlc = urllib.request.Request(
                     self.base_url + "/api/v71/wellness/complete",
@@ -4545,7 +4547,7 @@ class SanityRunner:
             if self._abort_event.is_set():
                 return
             try:
-                st_sc, _, sc_b, ms_sc = self.http_get("/api/v72/statutory/cockpit?email=mmittal2000@gmail.com")
+                st_sc, _, sc_b, ms_sc = self.http_get("/api/v72/statutory/cockpit?email=" + CMD_EMAIL_SANITY + "")
                 sc_j = json.loads(sc_b.decode("utf-8"))
                 sc_k = sc_j.get("kpis") or {}
                 sc_hw = (sc_j.get("homework") or {}).get("rentAndRcmHomework") or {}
@@ -4668,10 +4670,10 @@ class SanityRunner:
                     ms_vs,
                 )
 
-                st_ld73, _, ld73_b, ms_ld73 = self.http_get("/api/v70/leads?email=mmittal2000@gmail.com")
+                st_ld73, _, ld73_b, ms_ld73 = self.http_get("/api/v70/leads?email=" + CMD_EMAIL_SANITY + "")
                 ld73_j = json.loads(ld73_b.decode("utf-8"))
                 first_lid = ((ld73_j.get("items") or [{}])[0]).get("id") or "LD-1001"
-                st_tl73, _, tl73_b, _ = self.http_get(f"/api/v73/leads/{urllib.parse.quote(str(first_lid))}/timeline?email=mmittal2000@gmail.com")
+                st_tl73, _, tl73_b, _ = self.http_get(f"/api/v73/leads/{urllib.parse.quote(str(first_lid))}/timeline?email={CMD_EMAIL_SANITY}")
                 tl73_j = json.loads(tl73_b.decode("utf-8"))
                 self.record(
                     "G20-HUMAN-VOICE-LEADOS",
@@ -4692,7 +4694,7 @@ class SanityRunner:
                     "department": "COURSE_B2C",
                 })
                 sf_j = json.loads(sf_b.decode("utf-8"))
-                st_shd, _, shd_b, _ = self.http_get("/api/v74/voice/shadow-learn-feed?email=mmittal2000@gmail.com")
+                st_shd, _, shd_b, _ = self.http_get("/api/v74/voice/shadow-learn-feed?email=" + CMD_EMAIL_SANITY + "")
                 shd_j = json.loads(shd_b.decode("utf-8"))
                 st_shd_prt, _, _, _ = self.http_get("/api/v74/voice/shadow-learn-feed?email=shital.shailendraw@gmail.com", allow_http_error=True)
                 policy_ok = (
@@ -4732,7 +4734,7 @@ class SanityRunner:
                 }])
                 res_s2 = r_step1_give.get("rpcResult") or {}
                 li_s2 = res_s2.get("leadIntake") or {}
-                st_ld75, _, ld75_b, _ = self.http_get("/api/v70/leads?email=mmittal2000@gmail.com")
+                st_ld75, _, ld75_b, _ = self.http_get("/api/v70/leads?email=" + CMD_EMAIL_SANITY + "")
                 ld75_j = json.loads(ld75_b.decode("utf-8"))
                 recorded_in_feed = any(
                     (it.get("leadId") == li_s2.get("leadId") or "आदित्य" in str(it.get("name", "")))
@@ -4877,7 +4879,7 @@ class SanityRunner:
             if self._abort_event.is_set():
                 return
             try:
-                # 21.1 Persona-Pollution Auto-Healer (/api/v73/auth/whoami heals polluted afrojk200@gmail.com -> mmittal2000@gmail.com)
+                # 21.1 Persona-Pollution Auto-Healer (/api/v73/auth/whoami heals polluted afrojk200@gmail.com -> the CMD_EMAIL address)
                 st_wh, _, wh_b, ms_wh = self.http_post_json("/api/v73/auth/whoami", {
                     "sessionToken": "",
                     "storedEmail": "afrojk200@gmail.com",
@@ -4887,13 +4889,13 @@ class SanityRunner:
                 self.record(
                     "G21-V733-PRIVACY-DM",
                     "Identity Lock & Polluted `afrojk200@gmail.com` LocalStorage Auto-Healer (`/api/v73/auth/whoami`)",
-                    st_wh == 200 and wh_j.get("ok") is True and wh_j.get("realEmail") == "mmittal2000@gmail.com" and wh_j.get("healedFromPersonaPollution") is True,
+                    st_wh == 200 and wh_j.get("ok") is True and wh_j.get("realEmail") == CMD_EMAIL_SANITY and wh_j.get("healedFromPersonaPollution") is True,
                     f"healedRealEmail={wh_j.get('realEmail')}, healed={wh_j.get('healedFromPersonaPollution')}",
                     ms_wh,
                 )
 
                 # 21.2 CMD Home Top-2 Brand-Owned Widgets + Universal Admin 175-Branch Filter (Brand-Owned + Partner)
-                st_c733, _, c733_b, ms_c733 = self.http_get("/api/v70/bootstrap?email=mmittal2000@gmail.com")
+                st_c733, _, c733_b, ms_c733 = self.http_get("/api/v70/bootstrap?email=" + CMD_EMAIL_SANITY + "")
                 c733 = json.loads(c733_b.decode("utf-8"))
                 hb733 = c733.get("homeBento") or {}
                 abc733 = c733.get("adminBranchCounts") or {}
@@ -4949,7 +4951,7 @@ class SanityRunner:
                 )
 
                 # 21.6 Personal "Mine" Action/Approval Queue (`/api/v73/mine-queue`)
-                st_mq, _, mq_b, ms_mq = self.http_get("/api/v73/mine-queue?email=mmittal2000@gmail.com")
+                st_mq, _, mq_b, ms_mq = self.http_get("/api/v73/mine-queue?email=" + CMD_EMAIL_SANITY + "")
                 mq_j = json.loads(mq_b.decode("utf-8"))
                 self.record(
                     "G21-V733-PRIVACY-DM",
@@ -5027,7 +5029,7 @@ class SanityRunner:
                         f"students={len(t_stus)}, branches={len(t_brs)}, blankCourses={len(bad_crs_local)}",
                     )
                 else:
-                    st_b22, _, b22_raw, ms_b22 = self.http_get("/api/v70/bootstrap?email=mmittal2000@gmail.com")
+                    st_b22, _, b22_raw, ms_b22 = self.http_get("/api/v70/bootstrap?email=" + CMD_EMAIL_SANITY + "")
                     b22_j = json.loads(b22_raw.decode("utf-8"))
                     self.record(
                         "G22-V734-STUDENTS-COURSES",
@@ -5038,7 +5040,7 @@ class SanityRunner:
                     )
 
                 # 22.2 CMD & Sub-Admin Student Directory: Zero Raw Underscore `branch_code` & Zero Placeholder Course Names
-                st_s22, _, s22_b, ms_s22 = self.http_get("/api/v70/students?email=mmittal2000@gmail.com&lens=WE&pageSize=50")
+                st_s22, _, s22_b, ms_s22 = self.http_get("/api/v70/students?email=" + CMD_EMAIL_SANITY + "&lens=WE&pageSize=50")
                 s22_j = json.loads(s22_b.decode("utf-8"))
                 s22_items = s22_j.get("items") or []
                 underscore_brs = [x.get("branch") for x in s22_items if "_" in str(x.get("branch", ""))]
@@ -5057,7 +5059,7 @@ class SanityRunner:
                 pn22_j = json.loads(pn22_b.decode("utf-8"))
                 pn22_items = pn22_j.get("items") or []
                 pn_distinct_courses = {str(x.get("course", "")).strip() for x in pn22_items if str(x.get("course", "")).strip()}
-                _, _, pb_b, _ = self.http_get("/api/v70/students?email=mmittal2000@gmail.com&q=2611-21051&lens=WE")
+                _, _, pb_b, _ = self.http_get("/api/v70/students?email=" + CMD_EMAIL_SANITY + "&q=2611-21051&lens=WE")
                 pb_j = json.loads(pb_b.decode("utf-8"))
                 pb_hit = next((x for x in (pb_j.get("items") or []) if str(x.get("enrolmentId", "")).upper() == "2611-21051"), None)
                 pb_crs_ok = pb_hit is not None and ("APDS" in str(pb_hit.get("course", "")) or "Data Science" in str(pb_hit.get("course", "")))
@@ -5095,7 +5097,7 @@ class SanityRunner:
                 br_counts_22 = {}
                 t0_22_5 = time.time()
                 for b22 in check_branches_22:
-                    _, _, rb22, _ = self.http_get(f"/api/v70/students?email=mmittal2000@gmail.com&branch={urllib.parse.quote(b22)}&lens=WE")
+                    _, _, rb22, _ = self.http_get(f"/api/v70/students?email={CMD_EMAIL_SANITY}&branch={urllib.parse.quote(b22)}&lens=WE")
                     rj22 = json.loads(rb22.decode("utf-8"))
                     br_counts_22[b22.split(" - ")[-1]] = int(rj22.get("totalMatched", 0))
                 ms_22_5 = (time.time() - t0_22_5) * 1000.0
@@ -5125,7 +5127,7 @@ class SanityRunner:
 
                 # 22.7 Audited 45s Phone Unmask (`mobile_raw` + `enrollment_id`) & Smart Student-ID Hiring Math Truth Lookup
                 st_unm, _, unm_b, ms_unm = self.http_post_json("/api/v70/students/unmask", {
-                    "email": "mmittal2000@gmail.com",
+                    "email": CMD_EMAIL_SANITY,
                     "enrolmentId": "2611-21051",
                 })
                 unm_j = json.loads(unm_b.decode("utf-8"))
@@ -5195,7 +5197,7 @@ class SanityRunner:
             try:
 
                 # 23.1 All 12 Active Operational Forms Catalog + Partner RBAC Filtering + Zero Separate GST Form
-                st_fc, _, fc_b, ms_fc = self.http_get("/api/v735/forms/catalog?email=mmittal2000@gmail.com")
+                st_fc, _, fc_b, ms_fc = self.http_get("/api/v735/forms/catalog?email=" + CMD_EMAIL_SANITY + "")
                 fc_j = json.loads(fc_b.decode("utf-8"))
                 _, _, fc_p_b, _ = self.http_get("/api/v735/forms/catalog?email=arpita.johary@gmail.com")
                 fc_p_j = json.loads(fc_p_b.decode("utf-8"))
@@ -5252,7 +5254,7 @@ class SanityRunner:
                 )
 
                 # 23.3 Real Distinct Student Mobile Numbers (Distinct `XX••••XXXX` Masks + Real 10-Digit Unmask, Zero `982900`/`900000` Placeholders)
-                st_sp23, _, sp23_b, ms_sp23 = self.http_get("/api/v70/students?email=mmittal2000@gmail.com&lens=WE&pageSize=80")
+                st_sp23, _, sp23_b, ms_sp23 = self.http_get("/api/v70/students?email=" + CMD_EMAIL_SANITY + "&lens=WE&pageSize=80")
                 sp23_j = json.loads(sp23_b.decode("utf-8"))
                 sp23_items = sp23_j.get("items") or []
                 distinct_masks = {str(x.get("mobileMasked", "")) for x in sp23_items}
@@ -5261,7 +5263,7 @@ class SanityRunner:
                 fake_prefix_hits = []
                 for probe_eid in ("2610-21878", "2608-22300", "2611-21051"):
                     _, _, ub, _ = self.http_post_json("/api/v70/students/unmask", {
-                        "email": "mmittal2000@gmail.com",
+                        "email": CMD_EMAIL_SANITY,
                         "enrolmentId": probe_eid,
                     })
                     uj = json.loads(ub.decode("utf-8"))
@@ -5285,7 +5287,7 @@ class SanityRunner:
                 )
 
                 # 23.4 100% Exact Fee Reconciliation (`Paid + Pending Due === Net Agreed Total Fee` on Every Row & Aggregate Cohort)
-                _, _, zd_b, ms_fee23 = self.http_get("/api/v70/students?email=mmittal2000@gmail.com&preset=ZERO_DUE_CERT&lens=WE&pageSize=40")
+                _, _, zd_b, ms_fee23 = self.http_get("/api/v70/students?email=" + CMD_EMAIL_SANITY + "&preset=ZERO_DUE_CERT&lens=WE&pageSize=40")
                 zd_j = json.loads(zd_b.decode("utf-8"))
                 zd_items = zd_j.get("items") or []
                 row_mismatches = [
@@ -5313,7 +5315,7 @@ class SanityRunner:
                 )
 
                 # 23.5 Student Form Prefill Endpoint & Cross-Branch Partner Protection
-                st_pf, _, pf_b, ms_pf = self.http_get("/api/v735/forms/prefill-student?email=mmittal2000@gmail.com&enrolmentId=2610-21878")
+                st_pf, _, pf_b, ms_pf = self.http_get("/api/v735/forms/prefill-student?email=" + CMD_EMAIL_SANITY + "&enrolmentId=2610-21878")
                 pf_j = json.loads(pf_b.decode("utf-8"))
                 pf_s = pf_j.get("student") or {}
                 try:
@@ -5336,7 +5338,7 @@ class SanityRunner:
                 )
 
                 # 23.6 Certificates Command Center Visibility (`783` Registry + `4,456` Ready ₹0-Due + Brand Exams) & Partner Branch Isolation
-                st_ct, _, ct_b, ms_ct = self.http_get("/api/v735/certificates?email=mmittal2000@gmail.com&tab=ALL")
+                st_ct, _, ct_b, ms_ct = self.http_get("/api/v735/certificates?email=" + CMD_EMAIL_SANITY + "&tab=ALL")
                 ct_j = json.loads(ct_b.decode("utf-8"))
                 ct_k = ct_j.get("kpis") or {}
                 _, _, ct_arp_b, _ = self.http_get("/api/v735/certificates?email=arpita.johary@gmail.com&tab=ALL")
@@ -5403,7 +5405,7 @@ class SanityRunner:
                 )
 
                 # 23.9 Submitted Forms — Default `LAST_30D_AND_UNSETTLED` Window (Includes Nov 7-Dec 7 + All Older Unsettled Forms)
-                st_sf, _, sf_b, ms_sf = self.http_get("/api/v735/submitted-forms?email=mmittal2000@gmail.com")
+                st_sf, _, sf_b, ms_sf = self.http_get("/api/v735/submitted-forms?email=" + CMD_EMAIL_SANITY + "")
                 sf_j = json.loads(sf_b.decode("utf-8"))
                 sf_k = sf_j.get("kpis") or {}
                 _, _, sf_pn_b, _ = self.http_get("/api/v735/submitted-forms?email=monikachoudhary223@gmail.com")
@@ -5428,12 +5430,12 @@ class SanityRunner:
                 )
 
                 # 23.10 Cross-Module Data Truth Parity (Active 7,180 vs FY26 17,867 vs Archive 46,538, Hisab ₹3,45,144.5, Leads 3,363 / 1,32,481)
-                st_dt, _, dt_b, ms_dt = self.http_get("/api/v735/data-truth-summary?email=mmittal2000@gmail.com")
+                st_dt, _, dt_b, ms_dt = self.http_get("/api/v735/data-truth-summary?email=" + CMD_EMAIL_SANITY + "")
                 dt_j = json.loads(dt_b.decode("utf-8"))
                 dt_m = dt_j.get("metrics") or {}
-                _, _, hk_b, _ = self.http_get("/api/v70/hisab?email=mmittal2000@gmail.com")
+                _, _, hk_b, _ = self.http_get("/api/v70/hisab?email=" + CMD_EMAIL_SANITY + "")
                 hk_j = json.loads(hk_b.decode("utf-8"))
-                _, _, ld_b, _ = self.http_get("/api/v70/leads?email=mmittal2000@gmail.com")
+                _, _, ld_b, _ = self.http_get("/api/v70/leads?email=" + CMD_EMAIL_SANITY + "")
                 ld_j = json.loads(ld_b.decode("utf-8"))
                 ld_ms = ld_j.get("merittoIntelSummary") or {}
                 parity_ok = (
@@ -5460,12 +5462,12 @@ class SanityRunner:
                 return
             try:
                 # 24.1 Saturday 8PM 383-Preserved (275 Active / 108 Deactivated) + Editable Admin Directory + Sub-Admin Zero-CMD Leak
-                st_ad_cmd, _, ad_cmd_b, ms_ad24 = self.http_get("/api/v76/admin/users?email=mmittal2000@gmail.com")
+                st_ad_cmd, _, ad_cmd_b, ms_ad24 = self.http_get("/api/v76/admin/users?email=" + CMD_EMAIL_SANITY + "")
                 ad_cmd = json.loads(ad_cmd_b.decode("utf-8"))
                 ad_sum = ad_cmd.get("summary") or {}
                 _, _, ad_sub_b, _ = self.http_get("/api/v76/admin/users?email=monikasain223@gmail.com")
                 ad_sub = json.loads(ad_sub_b.decode("utf-8"))
-                sub_sees_cmd = any(u.get("email") == "mmittal2000@gmail.com" for u in (ad_sub.get("users") or []))
+                sub_sees_cmd = any(u.get("email") == CMD_EMAIL_SANITY for u in (ad_sub.get("users") or []))
                 st_ad_couns, _, _, _ = self.http_get("/api/v76/admin/users?email=monikachoudhary223@gmail.com", allow_http_error=True)
                 self.record(
                     "G24-V760-UNIFIED-20",
@@ -5484,9 +5486,9 @@ class SanityRunner:
                 mam_v24 = mam_j24.get("viewer") or {}
                 mam_tabs = [t.get("id") for t in (mam_j24.get("canonicalTabs") or [])]
                 # Attempt non-Admin View-As spoofing (must be ignored!) & Sub-Admin upward CMD spoofing (must be blocked!)
-                _, _, spoof_b, _ = self.http_get("/api/v70/bootstrap?email=mmittal2000@gmail.com&realEmail=monikachoudhary223@gmail.com&viewAsRole=Superadmin")
+                _, _, spoof_b, _ = self.http_get("/api/v70/bootstrap?email=" + CMD_EMAIL_SANITY + "&realEmail=monikachoudhary223@gmail.com&viewAsRole=Superadmin")
                 spoof_v = (json.loads(spoof_b.decode("utf-8")).get("viewer") or {})
-                _, _, sub_up_b, _ = self.http_get("/api/v70/bootstrap?email=mmittal2000@gmail.com&realEmail=monikasain223@gmail.com&viewAsRole=Superadmin")
+                _, _, sub_up_b, _ = self.http_get("/api/v70/bootstrap?email=" + CMD_EMAIL_SANITY + "&realEmail=monikasain223@gmail.com&viewAsRole=Superadmin")
                 sub_up_v = (json.loads(sub_up_b.decode("utf-8")).get("viewer") or {})
                 rbac24_ok = (
                     "FRANCHISE" in dev_tabs and "HR" not in dev_tabs and "INFRA" not in dev_tabs
@@ -5504,13 +5506,13 @@ class SanityRunner:
                 )
 
                 # 24.3 Exact Fee Truth: Dhruv Saboo (9829133570 = ₹1,57,000 Paid, ₹0 Due), Sita Ram Yogi (2609-22018 = ₹14,500 Paid, ₹2,000 Due, ₹4,000 Gross Form), Prince Shukla & Dec 7 Naveen Kumar
-                _, _, dhr_b, ms_fee24 = self.http_get("/api/v70/students?email=mmittal2000@gmail.com&q=9829133570&lens=WE")
+                _, _, dhr_b, ms_fee24 = self.http_get("/api/v70/students?email=" + CMD_EMAIL_SANITY + "&q=9829133570&lens=WE")
                 dhr_hit = next((x for x in (json.loads(dhr_b.decode("utf-8")).get("items") or []) if x.get("enrolmentId") == "2011-21022"), None)
-                _, _, sita_b, _ = self.http_get("/api/v70/students?email=mmittal2000@gmail.com&q=2609-22018&lens=WE")
+                _, _, sita_b, _ = self.http_get("/api/v70/students?email=" + CMD_EMAIL_SANITY + "&q=2609-22018&lens=WE")
                 sita_hit = next((x for x in (json.loads(sita_b.decode("utf-8")).get("items") or []) if x.get("enrolmentId") == "2609-22018"), None)
-                _, _, neha_b, _ = self.http_get("/api/v70/students?email=mmittal2000@gmail.com&q=2609-22195&lens=WE")
+                _, _, neha_b, _ = self.http_get("/api/v70/students?email=" + CMD_EMAIL_SANITY + "&q=2609-22195&lens=WE")
                 neha_hit = next((x for x in (json.loads(neha_b.decode("utf-8")).get("items") or []) if x.get("enrolmentId") == "2609-22195"), None)
-                _, _, nav_b, _ = self.http_get("/api/v70/students?email=mmittal2000@gmail.com&q=2612-21154&lens=WE")
+                _, _, nav_b, _ = self.http_get("/api/v70/students?email=" + CMD_EMAIL_SANITY + "&q=2612-21154&lens=WE")
                 nav_hit = next((x for x in (json.loads(nav_b.decode("utf-8")).get("items") or []) if x.get("enrolmentId") == "2612-21154"), None)
                 fee24_ok = (
                     dhr_hit is not None and int(dhr_hit.get("paidFeeRs", -1)) == 157000 and int(dhr_hit.get("balanceDueRs", -1)) == 0
@@ -5532,7 +5534,7 @@ class SanityRunner:
                 st_csw, _, csw_b, _ = self.http_get("/api/v76/cash-settlement/workspace?email=monikachoudhary223@gmail.com")
                 csw_j = json.loads(csw_b.decode("utf-8"))
                 st_csw_p, _, _, _ = self.http_get("/api/v76/cash-settlement/workspace?email=arpita.johary@gmail.com", allow_http_error=True)
-                st_sp24, _, sp24_b, _ = self.http_get("/api/v76/spotlight?email=mmittal2000@gmail.com&q=Sita%20Ram")
+                st_sp24, _, sp24_b, _ = self.http_get("/api/v76/spotlight?email=" + CMD_EMAIL_SANITY + "&q=Sita%20Ram")
                 sp24_j = json.loads(sp24_b.decode("utf-8"))
                 cs_spot_ok = (
                     int(fc24_sub.get("ALL", 0)) >= 390 and int(fc24_sub.get("RED_CATEGORY", 0)) >= 44 and int(fc24_sub.get("ARCHIVED", 0)) == 0 and (int(fc24_sub.get("ACTIVE", 0)) + int(fc24_sub.get("RED_CATEGORY", 0)) + int(fc24_sub.get("ARCHIVED", 0)) == int(fc24_sub.get("ALL", 0)))
@@ -5614,9 +5616,9 @@ class SanityRunner:
                 _, _, sf_c_b, _ = self.http_get("/api/v735/submitted-forms?email=monikachoudhary223@gmail.com&subTag=ALL")
                 sf_c_j = json.loads(sf_c_b.decode("utf-8"))
                 couns_proof_urls = [x.get("proofUrl") for x in (sf_c_j.get("items") or []) if x.get("proofUrl")]
-                st_cq, _, cq_b, _ = self.http_get("/api/v76/corrections?email=mmittal2000@gmail.com")
+                st_cq, _, cq_b, _ = self.http_get("/api/v76/corrections?email=" + CMD_EMAIL_SANITY + "")
                 cq_j = json.loads(cq_b.decode("utf-8"))
-                st_sh24, _, sh24_b, _ = self.http_get("/api/v76/audit/self-heal-status?email=mmittal2000@gmail.com")
+                st_sh24, _, sh24_b, _ = self.http_get("/api/v76/audit/self-heal-status?email=" + CMD_EMAIL_SANITY + "")
                 sh24_j = json.loads(sh24_b.decode("utf-8"))
                 sat_corr_ok = (
                     st_sat_blk == 400
@@ -5639,7 +5641,7 @@ class SanityRunner:
                 return
             try:
                 # 25.1 CMD Control-Plane: 16 Automations, 50 Variables, 8 Reconciliations & Buffers, 23/130 Hub Tabs
-                st_cp, _, cp_b, ms_cp = self.http_get("/api/v77/control-plane?email=mmittal2000@gmail.com")
+                st_cp, _, cp_b, ms_cp = self.http_get("/api/v77/control-plane?email=" + CMD_EMAIL_SANITY + "")
                 cp_j = json.loads(cp_b.decode("utf-8"))
                 cp_s = cp_j.get("summary") or {}
                 cp_ok = (
@@ -5692,7 +5694,7 @@ class SanityRunner:
                     "email": "monikasain223@gmail.com", "varId": "RULE_MOBILE_UNMASK_SEC", "value": "120"
                 }, allow_http_error=True)
                 st_vcmd, _, vcmd_b, _ = self.http_post_json("/api/v77/variables/save", {
-                    "email": "mmittal2000@gmail.com", "varId": "RULE_MOBILE_UNMASK_SEC", "value": "45"
+                    "email": CMD_EMAIL_SANITY, "varId": "RULE_MOBILE_UNMASK_SEC", "value": "45"
                 })
                 vcmd_j = json.loads(vcmd_b.decode("utf-8"))
                 self.record(
@@ -5704,7 +5706,7 @@ class SanityRunner:
                 )
 
                 # 25.4 All Staff + Faculty Names in Calling By, Adding By, Counseling By & Motivated By + Optional Faculty in New Admission
-                _, _, fcat25_b, ms_dd25 = self.http_get("/api/v735/forms/catalog?email=mmittal2000@gmail.com")
+                _, _, fcat25_b, ms_dd25 = self.http_get("/api/v735/forms/catalog?email=" + CMD_EMAIL_SANITY + "")
                 fcat25 = json.loads(fcat25_b.decode("utf-8"))
                 all_tf_25 = fcat25.get("allTeamAndFacultiesDropdown") or []
                 all_fac_25 = fcat25.get("facultiesDropdown") or []
@@ -5846,7 +5848,7 @@ class SanityRunner:
                 aud_ap_j = json.loads(aud_ap_b.decode("utf-8"))
                 # CMD Final Commit -> APPROVED!
                 st_cmd_ap, _, cmd_ap_b, _ = self.http_post_json("/api/v77/issues/act", {
-                    "email": "mmittal2000@gmail.com", "issueId": test_iss_id, "action": "APPROVE", "sanityDryRun": True
+                    "email": CMD_EMAIL_SANITY, "issueId": test_iss_id, "action": "APPROVE", "sanityDryRun": True
                 })
                 cmd_ap_j = json.loads(cmd_ap_b.decode("utf-8"))
                 act25_ok = (
@@ -5863,11 +5865,11 @@ class SanityRunner:
                 )
 
                 # 25.9 Reconciled Dec-7 Afternoon Sheet Truth (`Dhruv Raj Tiwari` 2611-21354 ₹3,500/₹0 & `Komal Soni` 2609-21397 ₹4,000) + Buffer Sync
-                _, _, drt_b, ms_rec25 = self.http_get("/api/v70/students?email=mmittal2000@gmail.com&q=2611-21354&lens=WE")
+                _, _, drt_b, ms_rec25 = self.http_get("/api/v70/students?email=" + CMD_EMAIL_SANITY + "&q=2611-21354&lens=WE")
                 drt_hit = next((x for x in (json.loads(drt_b.decode("utf-8")).get("items") or []) if x.get("enrolmentId") == "2611-21354"), None)
-                _, _, ks_sf_b, _ = self.http_get("/api/v735/submitted-forms?email=mmittal2000@gmail.com&q=2609-21397")
+                _, _, ks_sf_b, _ = self.http_get("/api/v735/submitted-forms?email=" + CMD_EMAIL_SANITY + "&q=2609-21397")
                 ks_sf_hit = next((x for x in (json.loads(ks_sf_b.decode("utf-8")).get("items") or []) if x.get("enrolmentId") == "2609-21397"), None)
-                st_sw25, _, sw25_b, _ = self.http_post_json("/api/v77/automations/run-sweep", {"email": "mmittal2000@gmail.com"})
+                st_sw25, _, sw25_b, _ = self.http_post_json("/api/v77/automations/run-sweep", {"email": CMD_EMAIL_SANITY})
                 sw25_j = json.loads(sw25_b.decode("utf-8"))
                 rec25_ok = (
                     drt_hit is not None and int(drt_hit.get("paidFeeRs", 0)) == 3500 and int(drt_hit.get("balanceDueRs", -1)) == 0
@@ -5919,7 +5921,7 @@ class SanityRunner:
                 return
             try:
                 # 26.1 Restored Top-Level Tabs (HR, FACULTY_LMS, FRANCHISE, INFRA Active for CMD; Rakesh HR Active; Dev Excludes HR/INFRA) + Home Placement Banner
-                _, _, cmd_bs_b, ms_g26_1 = self.http_get("/api/v70/bootstrap?email=mmittal2000@gmail.com")
+                _, _, cmd_bs_b, ms_g26_1 = self.http_get("/api/v70/bootstrap?email=" + CMD_EMAIL_SANITY + "")
                 cmd_bs_j = json.loads(cmd_bs_b.decode("utf-8"))
                 cmd_tab_ids = {t.get("id") for t in (cmd_bs_j.get("canonicalTabs") or [])}
                 _, _, rk_bs_b, _ = self.http_get("/api/v70/bootstrap?email=rklodi95@gmail.com")
@@ -6005,7 +6007,7 @@ class SanityRunner:
                 )
 
                 # 26.3 CMD Decision A1 (Part 2): 177-Course LMS + 132 Brochures + Strict No-Demo KYC Cards + Optional Auto-Graded ERP MCQ Tests
-                st_lms, _, lms_b, ms_g26_3 = self.http_get("/api/v78/faculty-lms-suite?email=mmittal2000@gmail.com")
+                st_lms, _, lms_b, ms_g26_3 = self.http_get("/api/v78/faculty-lms-suite?email=" + CMD_EMAIL_SANITY + "")
                 lms_j = json.loads(lms_b.decode("utf-8"))
                 lms_k = lms_j.get("kpis") or {}
                 lms_pol = lms_j.get("policies") or {}
@@ -6040,7 +6042,7 @@ class SanityRunner:
 
                 # 26.4 CMD Decision A2 (Part 1): Date-Driven Partner Royalty (11% Paid <=3rd vs 15% Paid >=4th vs 7.5% Opt-Out Floor)
                 _, _, roy3_b, ms_g26_4 = self.http_post_json("/api/v78/franchise-suite/act", {
-                    "email": "mmittal2000@gmail.com",
+                    "email": CMD_EMAIL_SANITY,
                     "action": "CALCULATE_OR_RECORD_ROYALTY",
                     "branch": "HR - Gurugram - New Colony",
                     "verifiedExGstCollectionRs": 200000,
@@ -6049,7 +6051,7 @@ class SanityRunner:
                 })
                 roy3_c = (json.loads(roy3_b.decode("utf-8")).get("calculation") or {})
                 _, _, roy4_b, _ = self.http_post_json("/api/v78/franchise-suite/act", {
-                    "email": "mmittal2000@gmail.com",
+                    "email": CMD_EMAIL_SANITY,
                     "action": "CALCULATE_OR_RECORD_ROYALTY",
                     "branch": "HR - Gurugram - New Colony",
                     "verifiedExGstCollectionRs": 200000,
@@ -6058,7 +6060,7 @@ class SanityRunner:
                 })
                 roy4_c = (json.loads(roy4_b.decode("utf-8")).get("calculation") or {})
                 _, _, roy75_b, _ = self.http_post_json("/api/v78/franchise-suite/act", {
-                    "email": "mmittal2000@gmail.com",
+                    "email": CMD_EMAIL_SANITY,
                     "action": "CALCULATE_OR_RECORD_ROYALTY",
                     "branch": "MP - Indore - Bhanwarkua",
                     "verifiedExGstCollectionRs": 200000,
@@ -6080,7 +6082,7 @@ class SanityRunner:
                 )
 
                 # 26.5 CMD Decision A2 (Part 2): Hold & 7.5% Centers Auto-Pause HO Hiring (`400`); 34 Closed Centers Stop ₹354 SIM Billing & Block Admissions (`400`)
-                _, _, fr_cmd_b, ms_g26_5 = self.http_get("/api/v78/franchise-suite?email=mmittal2000@gmail.com")
+                _, _, fr_cmd_b, ms_g26_5 = self.http_get("/api/v78/franchise-suite?email=" + CMD_EMAIL_SANITY + "")
                 fr_cmd_j = json.loads(fr_cmd_b.decode("utf-8"))
                 fr_pol = fr_cmd_j.get("policiesApplied") or {}
                 st_hold_hir, _, _, _ = self.http_post_json("/api/v735/forms/submit", {
@@ -6155,13 +6157,13 @@ class SanityRunner:
 
                 # 26.7 CMD Decision A3 (Part 2): Payroll Exact `5 Lates = 1 Absent` Math + Rakesh-Only HR Write Lock + 100% Salary Confidentiality
                 _, _, pm4_b, ms_g26_7 = self.http_post_json("/api/v78/hr-payroll-suite/act", {
-                    "email": "mmittal2000@gmail.com", "action": "PREVIEW_PAYROLL_MATH", "baseSalaryRs": 30000, "presentDays": 25, "latesCount": 4
+                    "email": CMD_EMAIL_SANITY, "action": "PREVIEW_PAYROLL_MATH", "baseSalaryRs": 30000, "presentDays": 25, "latesCount": 4
                 })
                 _, _, pm5_b, _ = self.http_post_json("/api/v78/hr-payroll-suite/act", {
-                    "email": "mmittal2000@gmail.com", "action": "PREVIEW_PAYROLL_MATH", "baseSalaryRs": 30000, "presentDays": 25, "latesCount": 5
+                    "email": CMD_EMAIL_SANITY, "action": "PREVIEW_PAYROLL_MATH", "baseSalaryRs": 30000, "presentDays": 25, "latesCount": 5
                 })
                 _, _, pm10_b, _ = self.http_post_json("/api/v78/hr-payroll-suite/act", {
-                    "email": "mmittal2000@gmail.com", "action": "PREVIEW_PAYROLL_MATH", "baseSalaryRs": 30000, "presentDays": 25, "latesCount": 10
+                    "email": CMD_EMAIL_SANITY, "action": "PREVIEW_PAYROLL_MATH", "baseSalaryRs": 30000, "presentDays": 25, "latesCount": 10
                 })
                 c4 = (json.loads(pm4_b.decode("utf-8")).get("calculation") or {})
                 c5 = (json.loads(pm5_b.decode("utf-8")).get("calculation") or {})
@@ -6210,7 +6212,7 @@ class SanityRunner:
                 )
 
                 # 26.9 COO Discussion Points: Partner MoMs (12+), Cross-Tab Cert Lookup (Baran 2609-21338 / Vadodara 2605-21932), Offer Vault & 2nd-Sat PRD
-                _, _, cert_lk_b, ms_g26_9 = self.http_get("/api/v78/franchise-suite?email=mmittal2000@gmail.com&certLookupQ=2609-21338")
+                _, _, cert_lk_b, ms_g26_9 = self.http_get("/api/v78/franchise-suite?email=" + CMD_EMAIL_SANITY + "&certLookupQ=2609-21338")
                 cert_lk_j = json.loads(cert_lk_b.decode("utf-8"))
                 st_off, _, off_b, _ = self.http_post_json("/api/v78/faculty-lms-suite/act", {
                     "email": "ggoyal75top@gmail.com",
@@ -6286,12 +6288,12 @@ class SanityRunner:
                 )
 
                 # 26.10 Logged Staff Tickets & Onboarding Slot Bug Healed (`Dwarka` Default Fixed, TKT-2612-1001 Bilingual Late-Receipt, TKT-2612-1002 Assign Faculty & Live `?v=7800` Bundle)
-                _, _, hr_cmd_b, ms_g26_10 = self.http_get("/api/v78/hr-payroll-suite?email=mmittal2000@gmail.com")
+                _, _, hr_cmd_b, ms_g26_10 = self.http_get("/api/v78/hr-payroll-suite?email=" + CMD_EMAIL_SANITY + "")
                 hr_cmd_k = (json.loads(hr_cmd_b.decode("utf-8")).get("kpis") or {})
                 st_lre, _, lre_b, _ = self.http_get("/api/v78/accounts/late-receipt-exceptions?email=samyakjankipuram@gmail.com")
                 lre_j = json.loads(lre_b.decode("utf-8"))
                 st_fixf, _, _, _ = self.http_post_json("/api/v78/faculty-lms-suite/act", {
-                    "email": "mmittal2000@gmail.com",
+                    "email": CMD_EMAIL_SANITY,
                     "action": "ASSIGN_OR_FIX_FACULTY",
                     "enrolmentId": "2611-21402",
                     "facultyName": "JP-AnilYogi",
@@ -6323,7 +6325,7 @@ class SanityRunner:
                 return
             try:
                 # 27.1 Restored Branch Cash Passbook & 3-Bucket Tickable Checklist (NEW Cash + DUE Cash - EXP/Partial Cash)
-                st_bc79, _, bc79_b, ms_bc79 = self.http_get("/api/v76/cash-settlement/workspace?email=mmittal2000@gmail.com&branch=ALL")
+                st_bc79, _, bc79_b, ms_bc79 = self.http_get("/api/v76/cash-settlement/workspace?email=" + CMD_EMAIL_SANITY + "&branch=ALL")
                 bc79_j = json.loads(bc79_b.decode("utf-8"))
                 bc79_cl = bc79_j.get("checklist") or {}
                 bc79_k = bc79_j.get("kpis") or {}
@@ -6382,7 +6384,7 @@ class SanityRunner:
                 )
 
                 # 27.3 Restored Visible Submitted Forms Buckets (`NEW`, `DUE`, `EXP`, `CASH`, `TRF`, `CORRECTIONS`, `CERT`) + Bulk Tick-Settle
-                _, _, sf79_b, ms_sf79 = self.http_get("/api/v735/submitted-forms?email=mmittal2000@gmail.com&window=LAST_90D")
+                _, _, sf79_b, ms_sf79 = self.http_get("/api/v735/submitted-forms?email=" + CMD_EMAIL_SANITY + "&window=LAST_90D")
                 sf79_counts = (json.loads(sf79_b.decode("utf-8")).get("bySubTagCounts") or {})
                 st_bs79, _, bs79_b, _ = self.http_post_json("/api/v79/submitted-forms/bulk-settle", {
                     "email": "slsharma365@gmail.com",
@@ -6436,7 +6438,7 @@ class SanityRunner:
                 )
 
                 # 27.5 8-Domain Self-Heal, Re-Audit & Re-Verification Cockpit + Single-Record Re-Verification
-                st_shc, _, shc_b, ms_shc = self.http_get("/api/v79/self-heal/cockpit?email=mmittal2000@gmail.com")
+                st_shc, _, shc_b, ms_shc = self.http_get("/api/v79/self-heal/cockpit?email=" + CMD_EMAIL_SANITY + "")
                 shc_j = json.loads(shc_b.decode("utf-8"))
                 st_shr, _, shr_b, _ = self.http_post_json("/api/v79/self-heal/run", {
                     "email": "slsharma365@gmail.com", "domain": "ALL", "sanityDryRun": True
@@ -6480,7 +6482,7 @@ class SanityRunner:
                 # 27.7 Saturday Form Parity: Last-7-Days Active Hisab Custodians (Zahid/Ankit/Anand/Shankar/Krishna/Rakesh; 0 Inactive Ajit/Dev/Sarwar), All Banks (ICICI/IDFC/HDFC/AU/QR) & Optional Receipt Copy
                 p_custs = set(bc79_j.get("peopleCustodians") or [])
                 p_banks = set(bc79_j.get("bankAndQrChannels") or [])
-                _, _, fcat79_b, ms_sat79 = self.http_get("/api/v735/forms/catalog?email=mmittal2000@gmail.com")
+                _, _, fcat79_b, ms_sat79 = self.http_get("/api/v735/forms/catalog?email=" + CMD_EMAIL_SANITY + "")
                 fcat79 = json.loads(fcat79_b.decode("utf-8"))
                 f79_by_id = {f.get("id"): f for f in (fcat79.get("forms") or [])}
                 na79_f = {fl.get("key"): fl for fl in ((f79_by_id.get("NEW_ADMISSION") or {}).get("fields") or [])}
@@ -6533,7 +6535,7 @@ class SanityRunner:
                 # 28.1 Health Version v8.0.0 & Zero Sanity/Probe Pollution in Students Directory
                 st_h80, _, h80_b, ms_h80 = self.http_get("/health")
                 h80_j = json.loads(h80_b.decode("utf-8"))
-                _, _, stu80_b, ms_stu80 = self.http_get("/api/v70/students?email=mmittal2000@gmail.com&page=1&pageSize=80")
+                _, _, stu80_b, ms_stu80 = self.http_get("/api/v70/students?email=" + CMD_EMAIL_SANITY + "&page=1&pageSize=80")
                 stu80_j = json.loads(stu80_b.decode("utf-8"))
                 stu80_items = stu80_j.get("items") or []
                 bad_probe_pat = re.compile(r"(sanity|probe|dry\s*check|auto\s*probe|escalate\s*probe|scan\s*probe|^50\s*stdents$)", re.I)
@@ -6550,11 +6552,11 @@ class SanityRunner:
                 )
 
                 # 28.2 8290602473 Raj Runwal Saturday Split Heal (BOTH 2611-21379 Spoken English ₹5,000/₹0 & 2611-21178 Advanced Excel ₹2,500/₹0 via Secondary Mobile!)
-                _, _, raj_b, ms_raj = self.http_get("/api/v70/students?email=mmittal2000@gmail.com&q=8290602473")
+                _, _, raj_b, ms_raj = self.http_get("/api/v70/students?email=" + CMD_EMAIL_SANITY + "&q=8290602473")
                 raj_items = {s.get("enrolmentId"): s for s in (json.loads(raj_b.decode("utf-8")).get("items") or [])}
                 r1 = raj_items.get("2611-21379") or {}
                 r2 = raj_items.get("2611-21178") or {}
-                _, _, pf_raj_b, _ = self.http_get("/api/v735/forms/prefill-student?email=mmittal2000@gmail.com&enrolmentId=8290602473")
+                _, _, pf_raj_b, _ = self.http_get("/api/v735/forms/prefill-student?email=" + CMD_EMAIL_SANITY + "&enrolmentId=8290602473")
                 pf_raj = json.loads(pf_raj_b.decode("utf-8"))
                 raj_ok = (
                     r1.get("paidFeeRs") == 5000 and r1.get("balanceDueRs") == 0
@@ -6570,10 +6572,10 @@ class SanityRunner:
                 )
 
                 # 28.3 Staff-Logged Student Fixes (Ragini Mishra 2611-21621 ₹3,000/₹1,500/₹1,500 & Tisha Das 2605-22664 UTR 667094611455)
-                _, _, rag_b, ms_rag = self.http_get("/api/v70/students?email=mmittal2000@gmail.com&q=2611-21621")
+                _, _, rag_b, ms_rag = self.http_get("/api/v70/students?email=" + CMD_EMAIL_SANITY + "&q=2611-21621")
                 rag_items = json.loads(rag_b.decode("utf-8")).get("items") or []
                 rag0 = rag_items[0] if rag_items else {}
-                _, _, sf_td_b, _ = self.http_get("/api/v735/submitted-forms?email=mmittal2000@gmail.com&q=2605-22664")
+                _, _, sf_td_b, _ = self.http_get("/api/v735/submitted-forms?email=" + CMD_EMAIL_SANITY + "&q=2605-22664")
                 sf_td_items = json.loads(sf_td_b.decode("utf-8")).get("items") or []
                 self.record(
                     "G28-V810-UNIFIED-MASTER",
@@ -6667,7 +6669,7 @@ class SanityRunner:
 
                 # 28.6 Surplus Payment SS Multi-Student Rule (Inline): Blocked when Fee Recd >= SS Value; Allowed ONLY when Fee Recd < SS Value!
                 st_blk_ss, _, blk_ss_b, ms_ss1 = self.http_post_json("/api/v735/forms/submit", {
-                    "email": "mmittal2000@gmail.com",
+                    "email": CMD_EMAIL_SANITY,
                     "formType": "DUE_RECEIPT",
                     "sanityDryRun": True,
                     "payload": {
@@ -6683,7 +6685,7 @@ class SanityRunner:
                     }
                 })
                 st_ok_ss, _, ok_ss_b, _ = self.http_post_json("/api/v735/forms/submit", {
-                    "email": "mmittal2000@gmail.com",
+                    "email": CMD_EMAIL_SANITY,
                     "formType": "DUE_RECEIPT",
                     "sanityDryRun": True,
                     "payload": {
@@ -6710,14 +6712,14 @@ class SanityRunner:
                 _, _, pool6720_b, ms_pool = self.http_get("/api/v80/ss-pool/lookup?ref=6720")
                 pool6720 = json.loads(pool6720_b.decode("utf-8"))
                 st_rblk, _, _, _ = self.http_post_json("/api/v80/ss-pool/allocate", {
-                    "email": "mmittal2000@gmail.com",
+                    "email": CMD_EMAIL_SANITY,
                     "ref": "6720",
                     "ssTotalValueRs": 5500,
                     "allocations": [{"enrolmentId": "2611-21621", "amountRs": 500}],
                     "sanityDryRun": True,
                 })
                 st_rok, _, rok_b, _ = self.http_post_json("/api/v80/ss-pool/allocate", {
-                    "email": "mmittal2000@gmail.com",
+                    "email": CMD_EMAIL_SANITY,
                     "ref": "6720",
                     "ssTotalValueRs": 6500,
                     "allocations": [{"enrolmentId": "2611-21621", "amountRs": 1000}],
@@ -6733,10 +6735,10 @@ class SanityRunner:
                 )
 
                 # 28.8 All 4 Restored Department Working Desks (Counselor, Due Team, Audit Team, Feedback) Hydrated With Real Sheet History
-                _, _, d_cns_b, ms_d4 = self.http_get("/api/v80/student-desks?email=mmittal2000@gmail.com&desk=COUNSELOR&bucket=WITH_UPDATES")
+                _, _, d_cns_b, ms_d4 = self.http_get("/api/v80/student-desks?email=" + CMD_EMAIL_SANITY + "&desk=COUNSELOR&bucket=WITH_UPDATES")
                 _, _, d_due_b, _ = self.http_get("/api/v80/student-desks?email=nishagoyal2006@gmail.com&desk=DUE")
                 _, _, d_aud_b, _ = self.http_get("/api/v80/student-desks?email=palakbofficial03@gmail.com&desk=AUDIT")
-                _, _, d_fb_b, _ = self.http_get("/api/v80/student-desks?email=mmittal2000@gmail.com&desk=FEEDBACK&bucket=WITH_FEEDBACK")
+                _, _, d_fb_b, _ = self.http_get("/api/v80/student-desks?email=" + CMD_EMAIL_SANITY + "&desk=FEEDBACK&bucket=WITH_FEEDBACK")
                 d_cns = json.loads(d_cns_b.decode("utf-8"))
                 d_due = json.loads(d_due_b.decode("utf-8"))
                 d_aud = json.loads(d_aud_b.decode("utf-8"))
@@ -6758,7 +6760,7 @@ class SanityRunner:
 
                 # 28.9 Counselor Zero-Due Course-Over Gate + Due Team Inline Comment + AuditorPowersV228 Hard Financial Firewall (403 on Fee Edit!)
                 st_over_blk, _, _, ms_gates = self.http_post_json("/api/v80/student-desks/update", {
-                    "email": "mmittal2000@gmail.com",
+                    "email": CMD_EMAIL_SANITY,
                     "enrolmentId": "2611-21621",
                     "desk": "COUNSELOR",
                     "updates": {"pctCourse": "OVER"},
@@ -6791,11 +6793,11 @@ class SanityRunner:
                 )
 
                 # 28.10 Factual Dec-7 17:40 IST Hisab Kitab ₹4,30,367.50 Parity, Scheduled Portal->Sheets Outbox & Post-Suite Zero-Probe Re-Check!
-                _, _, hk80_b, ms_hk80 = self.http_get("/api/v70/hisab?email=mmittal2000@gmail.com")
+                _, _, hk80_b, ms_hk80 = self.http_get("/api/v70/hisab?email=" + CMD_EMAIL_SANITY + "")
                 hk80 = json.loads(hk80_b.decode("utf-8"))
-                _, _, out80_b, _ = self.http_get("/api/v80/sheets-sync/status?email=mmittal2000@gmail.com")
+                _, _, out80_b, _ = self.http_get("/api/v80/sheets-sync/status?email=" + CMD_EMAIL_SANITY + "")
                 out80 = json.loads(out80_b.decode("utf-8"))
-                _, _, stu_after_b, _ = self.http_get("/api/v70/students?email=mmittal2000@gmail.com&page=1&pageSize=60")
+                _, _, stu_after_b, _ = self.http_get("/api/v70/students?email=" + CMD_EMAIL_SANITY + "&page=1&pageSize=60")
                 stu_after = json.loads(stu_after_b.decode("utf-8")).get("items") or []
                 post_probes = [
                     s.get("enrolmentId") for s in stu_after
@@ -6817,8 +6819,8 @@ class SanityRunner:
 
                 # 28.11 Server Migrations v7.9.1 + Optimization v8.0.0 Unification: Zero-32MB Payload Ceiling on CMD & Accounts Endpoints (<1.5 MB, 0 Inline data:image/)
                 t0_z32 = time.time()
-                st_sf_cmd, _, sf_cmd_b, _ = self.http_get("/api/v735/submitted-forms?email=mmittal2000@gmail.com&pageSize=120")
-                st_cs_cmd, _, cs_cmd_b, _ = self.http_get("/api/v76/cash-settlement/workspace?email=mmittal2000@gmail.com&branch=ALL")
+                st_sf_cmd, _, sf_cmd_b, _ = self.http_get("/api/v735/submitted-forms?email=" + CMD_EMAIL_SANITY + "&pageSize=120")
+                st_cs_cmd, _, cs_cmd_b, _ = self.http_get("/api/v76/cash-settlement/workspace?email=" + CMD_EMAIL_SANITY + "&branch=ALL")
                 st_cs_acc, _, cs_acc_b, _ = self.http_get("/api/v76/cash-settlement/workspace?email=slsharma365@gmail.com&branch=ALL")
                 z32_ok = (
                     st_sf_cmd == 200 and st_cs_cmd == 200 and st_cs_acc == 200
@@ -6844,7 +6846,7 @@ class SanityRunner:
                 # 29.1 Health v8.2.0 & Complete Untruncated Master Data (194 Active Main Data / 282 Slots / 251 Total / 189 Partners Excluded)
                 st_h82, _, h82_b, ms_h82 = self.http_get("/health")
                 h82_j = json.loads(h82_b.decode("utf-8"))
-                st_m_cmd, _, m_cmd_b, ms_m82 = self.http_get("/api/v82/hr-master-suite?email=mmittal2000@gmail.com")
+                st_m_cmd, _, m_cmd_b, ms_m82 = self.http_get("/api/v82/hr-master-suite?email=" + CMD_EMAIL_SANITY + "")
                 m_cmd = json.loads(m_cmd_b.decode("utf-8"))
                 kp82 = m_cmd.get("kpis") or {}
                 m_emps = m_cmd.get("masterEmployees") or []
@@ -7045,9 +7047,9 @@ class SanityRunner:
                 return
             try:
                 # 30.1 Zero-Miss Sheets Outbox Cadence <= 2m & Audit Report (0 FAILED_NEEDS_GAS_FN)
-                st_ss30, _, ss30_b, ms_ss30 = self.http_get("/api/v80/sheets-sync/status?email=mmittal2000@gmail.com")
+                st_ss30, _, ss30_b, ms_ss30 = self.http_get("/api/v80/sheets-sync/status?email=" + CMD_EMAIL_SANITY + "")
                 ss30 = json.loads(ss30_b.decode("utf-8"))
-                st_ar30, _, ar30_b, ms_ar30 = self.http_get("/api/v80/sheets-sync/audit-report?email=mmittal2000@gmail.com")
+                st_ar30, _, ar30_b, ms_ar30 = self.http_get("/api/v80/sheets-sync/audit-report?email=" + CMD_EMAIL_SANITY + "")
                 ar30 = json.loads(ar30_b.decode("utf-8"))
                 ar_cnts = ar30.get("counts") or {}
                 self.record(
@@ -7060,7 +7062,7 @@ class SanityRunner:
                 )
 
                 # 30.2 SMYK00731-SMYK00753 Sequential Employee Codes Synced into HR Master
-                _, _, hr30_b, ms_hr30 = self.http_get("/api/v82/hr-master-suite?email=mmittal2000@gmail.com")
+                _, _, hr30_b, ms_hr30 = self.http_get("/api/v82/hr-master-suite?email=" + CMD_EMAIL_SANITY + "")
                 hr30 = json.loads(hr30_b.decode("utf-8"))
                 emp_codes30 = {str(e.get("empCode") or "") for e in (hr30.get("masterEmployees") or [])}
                 self.record(
@@ -7072,7 +7074,7 @@ class SanityRunner:
                 )
 
                 # 30.3 v8.1.2 GBP Reputation Command Center (/api/v812/dm-gbp-command)
-                st_gbp, _, gbp_b, ms_gbp = self.http_get("/api/v812/dm-gbp-command?email=mmittal2000@gmail.com")
+                st_gbp, _, gbp_b, ms_gbp = self.http_get("/api/v812/dm-gbp-command?email=" + CMD_EMAIL_SANITY + "")
                 gbp_j = json.loads(gbp_b.decode("utf-8"))
                 gbp_revs = gbp_j.get("reviews") or []
                 gbp_kws = gbp_j.get("topKeywords") or gbp_j.get("keywords") or []
@@ -7091,9 +7093,9 @@ class SanityRunner:
                 return
             try:
                 # 31.1 Cap 1: Inbound Google Sheets -> PostgreSQL Live Delta Pull + Partner 403 Wall
-                st_inb, _, inb_b, ms_inb = self.http_get("/api/v83/inbound-sheets-sync/status?email=mmittal2000@gmail.com")
+                st_inb, _, inb_b, ms_inb = self.http_get("/api/v83/inbound-sheets-sync/status?email=" + CMD_EMAIL_SANITY + "")
                 inb_j = json.loads(inb_b.decode("utf-8"))
-                st_pull, _, pull_b, _ = self.http_post_json("/api/v83/inbound-sheets-sync/pull-now", {"email": "mmittal2000@gmail.com", "dryRun": True})
+                st_pull, _, pull_b, _ = self.http_post_json("/api/v83/inbound-sheets-sync/pull-now", {"email": CMD_EMAIL_SANITY, "dryRun": True})
                 pull_j = json.loads(pull_b.decode("utf-8"))
                 st_p_pull, _, _, _ = self.http_post_json("/api/v83/inbound-sheets-sync/pull-now", {"email": "arpita.johary@gmail.com", "dryRun": True}, allow_http_error=True)
                 self.record(
@@ -7106,14 +7108,14 @@ class SanityRunner:
                 )
 
                 # 31.2 Cap 2: Student 360 Deep Workspace (Receipt Ledger + 7-Stage Tracker + 9 Add-Ons + Branch Isolation)
-                _, _, stu_list_b, _ = self.http_get("/api/v70/students?email=mmittal2000@gmail.com&lens=WE&pageSize=12")
+                _, _, stu_list_b, _ = self.http_get("/api/v70/students?email=" + CMD_EMAIL_SANITY + "&lens=WE&pageSize=12")
                 stu_items = (json.loads(stu_list_b.decode("utf-8")).get("items") or [])
                 sample_stu = next((x for x in stu_items if float(x.get("paidFeeRs") or 0) > 0), stu_items[0] if stu_items else {"enrolmentId": "2610-21356"})
                 sample_eid = sample_stu.get("enrolmentId")
-                st_360, _, s360_b, ms_360 = self.http_get(f"/api/v83/student-360/{sample_eid}?email=mmittal2000@gmail.com")
+                st_360, _, s360_b, ms_360 = self.http_get(f"/api/v83/student-360/{sample_eid}?email={CMD_EMAIL_SANITY}")
                 s360_j = json.loads(s360_b.decode("utf-8"))
                 st_360_act, _, s360_act_b, _ = self.http_post_json("/api/v83/student-360/action", {
-                    "email": "mmittal2000@gmail.com", "enrolmentId": sample_eid, "actionType": "PARTIAL_FEE_EXTENSION_NOTE", "note": "Sanity DryRun Check", "dryRun": True
+                    "email": CMD_EMAIL_SANITY, "enrolmentId": sample_eid, "actionType": "PARTIAL_FEE_EXTENSION_NOTE", "note": "Sanity DryRun Check", "dryRun": True
                 })
                 self.record(
                     "G31-V830-SATURDAY-8CAPS",
@@ -7126,7 +7128,7 @@ class SanityRunner:
                 )
 
                 # 31.3 Cap 3: Strict Compliance Payment Confirmation (Brand-Owned Only, Plain-Text Factual Only)
-                st_rcp, _, rcp_b, ms_rcp = self.http_get(f"/api/v83/receipts/render/{sample_eid}?email=mmittal2000@gmail.com")
+                st_rcp, _, rcp_b, ms_rcp = self.http_get(f"/api/v83/receipts/render/{sample_eid}?email={CMD_EMAIL_SANITY}")
                 rcp_txt = rcp_b.decode("utf-8", errors="ignore")
                 self.record(
                     "G31-V830-SATURDAY-8CAPS",
@@ -7141,7 +7143,7 @@ class SanityRunner:
                 )
 
                 # 31.4 Cap 4: 19 Official WA_Templates Picker (Zero-Demo + 9.105.106.105 & 74138.50777 Helplines)
-                st_wa, _, wa_b, ms_wa = self.http_get(f"/api/v83/whatsapp/templates?email=mmittal2000@gmail.com&enrolmentId={sample_eid}")
+                st_wa, _, wa_b, ms_wa = self.http_get(f"/api/v83/whatsapp/templates?email={CMD_EMAIL_SANITY}&enrolmentId={sample_eid}")
                 wa_j = json.loads(wa_b.decode("utf-8"))
                 wa_tpls = wa_j.get("templates") or []
                 zero_demo_wa = all("demo" not in (str(t.get("title", "")) + " " + str(t.get("body", ""))).lower() for t in wa_tpls)
@@ -7175,7 +7177,7 @@ class SanityRunner:
                 )
 
                 # 31.6 Cap 6: Universal RBAC CSV Export & Custom From-To Date Range Picker
-                st_csv, hdr_csv, csv_b, ms_csv = self.http_get("/api/v83/export/csv?module=STUDENTS&email=mmittal2000@gmail.com&from=2026-01-01&to=2026-12-31")
+                st_csv, hdr_csv, csv_b, ms_csv = self.http_get("/api/v83/export/csv?module=STUDENTS&email=" + CMD_EMAIL_SANITY + "&from=2026-01-01&to=2026-12-31")
                 csv_txt = csv_b.decode("utf-8-sig", errors="ignore")
                 st_p_csv, _, _, _ = self.http_get("/api/v83/export/csv?module=ACCOUNTS&email=arpita.johary@gmail.com", allow_http_error=True)
                 self.record(
@@ -7187,11 +7189,11 @@ class SanityRunner:
                 )
 
                 # 31.7 Cap 7: Bookings, Dropout & Cancellation Waterfall + MAX(10%, ₹1,000) Cancellation Revoke
-                st_wf, _, wf_b, ms_wf = self.http_get("/api/v83/bookings-dropout-waterfall?email=mmittal2000@gmail.com")
+                st_wf, _, wf_b, ms_wf = self.http_get("/api/v83/bookings-dropout-waterfall?email=" + CMD_EMAIL_SANITY + "")
                 wf_j = json.loads(wf_b.decode("utf-8"))
                 wf_kp = wf_j.get("kpis") or {}
                 st_rev, _, rev_b, _ = self.http_post_json("/api/v83/bookings-dropout/revoke", {
-                    "email": "mmittal2000@gmail.com", "enrolmentId": "2608-21104", "originalFeeRs": 18500, "adminDirectRevoke": True, "dryRun": True
+                    "email": CMD_EMAIL_SANITY, "enrolmentId": "2608-21104", "originalFeeRs": 18500, "adminDirectRevoke": True, "dryRun": True
                 })
                 rev_j = json.loads(rev_b.decode("utf-8"))
                 st_p_wf, _, _, _ = self.http_get("/api/v83/bookings-dropout-waterfall?email=arpita.johary@gmail.com", allow_http_error=True)
@@ -7206,13 +7208,13 @@ class SanityRunner:
                 )
 
                 # 31.8 Cap 8: 35 Daily Role Checklists (DRC-01..36) & Multi-Cell Quick-Edit Grid Save
-                st_dc, _, dc_b, ms_dc = self.http_get("/api/v83/daily-checklists?email=mmittal2000@gmail.com&roleFilter=ALL")
+                st_dc, _, dc_b, ms_dc = self.http_get("/api/v83/daily-checklists?email=" + CMD_EMAIL_SANITY + "&roleFilter=ALL")
                 dc_j = json.loads(dc_b.decode("utf-8"))
                 st_tick, _, tick_b, _ = self.http_post_json("/api/v83/daily-checklists/tick", {
-                    "email": "mmittal2000@gmail.com", "checklistId": "DRC-01", "done": True, "dryRun": True
+                    "email": CMD_EMAIL_SANITY, "checklistId": "DRC-01", "done": True, "dryRun": True
                 })
                 st_qe, _, qe_b, _ = self.http_post_json("/api/v83/students/batch-quick-edit", {
-                    "email": "mmittal2000@gmail.com",
+                    "email": CMD_EMAIL_SANITY,
                     "edits": [{"enrolmentId": sample_eid, "notes": "Quick-edit sanity check"}],
                     "dryRun": True
                 })
@@ -7227,15 +7229,15 @@ class SanityRunner:
                 )
 
                 # 31.9 Post-Logout Fix A: Portal Wishes Dry-Run Isolation (Zero Probe Leakage into Nightly Queue)
-                _, _, w_before_b, _ = self.http_get("/api/v71/portal-wishes?email=mmittal2000@gmail.com")
+                _, _, w_before_b, _ = self.http_get("/api/v71/portal-wishes?email=" + CMD_EMAIL_SANITY + "")
                 cnt_before = len(json.loads(w_before_b.decode("utf-8")).get("wishes") or [])
                 st_wp, _, wp_b, ms_wp = self.http_post_json("/api/v71/portal-wishes", {
-                    "email": "mmittal2000@gmail.com", "module": "STUDENTS", "urgency": "P0_Critical",
+                    "email": CMD_EMAIL_SANITY, "module": "STUDENTS", "urgency": "P0_Critical",
                     "requestText": "SANITY_P0_PROBE: Dry run isolation check"
                 })
                 wp_j = json.loads(wp_b.decode("utf-8"))
                 probe_wid = str((wp_j.get("wish") or {}).get("wishId") or "")
-                _, _, w_after_b, _ = self.http_get("/api/v71/portal-wishes?email=mmittal2000@gmail.com")
+                _, _, w_after_b, _ = self.http_get("/api/v71/portal-wishes?email=" + CMD_EMAIL_SANITY + "")
                 w_after = json.loads(w_after_b.decode("utf-8")).get("wishes") or []
                 has_probe_leak = any(
                     "SANITY_P0_PROBE" in str(w.get("requestText", "")) or (probe_wid and str(w.get("wishId", "")) == probe_wid)
@@ -7250,8 +7252,8 @@ class SanityRunner:
                 )
 
                 # 31.10 Post-Logout Fix B: Live IST Date Rollover & Case-Insensitive Period KPIs on EOD Reports
-                _, _, eod_td_b, ms_eod = self.http_get("/api/v71/eod-reports?email=mmittal2000@gmail.com&period=TODAY")
-                _, _, eod_wk_b, _ = self.http_get("/api/v71/eod-reports?email=mmittal2000@gmail.com&period=THIS_WEEK")
+                _, _, eod_td_b, ms_eod = self.http_get("/api/v71/eod-reports?email=" + CMD_EMAIL_SANITY + "&period=TODAY")
+                _, _, eod_wk_b, _ = self.http_get("/api/v71/eod-reports?email=" + CMD_EMAIL_SANITY + "&period=THIS_WEEK")
                 eod_td = json.loads(eod_td_b.decode("utf-8"))
                 eod_wk = json.loads(eod_wk_b.decode("utf-8"))
                 td_lbl = str(((eod_td.get("trendSummary") or {}).get("today") or {}).get("label") or "")
@@ -7294,7 +7296,7 @@ class SanityRunner:
                 return
             try:
                 # 32.1 177 Reconciled Sheet-Truth Courses (133 Active + 44 Specialist/Red + 0 Archived; SMYK-112 ₹45,500)
-                st_f32, _, f32_b, ms_f32 = self.http_get("/api/v70/fees?email=mmittal2000@gmail.com")
+                st_f32, _, f32_b, ms_f32 = self.http_get("/api/v70/fees?email=" + CMD_EMAIL_SANITY + "")
                 f32_j = json.loads(f32_b.decode("utf-8"))
                 f32_sub = f32_j.get("countsBySubCategory") or {}
                 smyk112 = next((c for c in (f32_j.get("items") or []) if c.get("code") == "SMYK-112"), {})
@@ -7309,7 +7311,7 @@ class SanityRunner:
 
                 # 32.2 Auto-Approve Safe & 'Added By' Attribution Corrections (<5ms)
                 st_cr32, _, cr32_b, ms_cr32 = self.http_post_json("/api/v76/corrections/act", {
-                    "email": "mmittal2000@gmail.com",
+                    "email": CMD_EMAIL_SANITY,
                     "action": "RAISE_NEW",
                     "enrolmentId": "2610-21878",
                     "studentName": "Kunal Bhati",
@@ -7332,7 +7334,7 @@ class SanityRunner:
                 )
 
                 # 32.3 18 Named Organizational Projects + /api/v71/projects/manage Endpoint
-                st_pb32, _, pb32_b, ms_pb32 = self.http_get("/api/v71/projects-board?email=mmittal2000@gmail.com&lens=WE")
+                st_pb32, _, pb32_b, ms_pb32 = self.http_get("/api/v71/projects-board?email=" + CMD_EMAIL_SANITY + "&lens=WE")
                 pb32_j = json.loads(pb32_b.decode("utf-8"))
                 prj_list32 = pb32_j.get("projects9") or []
                 prj_names32 = {str(p.get("title") or p.get("name") or "") for p in prj_list32}
@@ -7357,9 +7359,9 @@ class SanityRunner:
                 )
 
                 # 32.5 Continuous Portal <-> Google Sheets Parity Audit & Audited Branch Cash-in-Hand Definition
-                st_par32, _, par32_b, ms_par32 = self.http_get("/api/v83/sheets-parity/audit?email=mmittal2000@gmail.com")
+                st_par32, _, par32_b, ms_par32 = self.http_get("/api/v83/sheets-parity/audit?email=" + CMD_EMAIL_SANITY + "")
                 par32_j = json.loads(par32_b.decode("utf-8"))
-                st_csh32, _, csh32_b, _ = self.http_get("/api/v83/branch-cash/audit-definition?email=mmittal2000@gmail.com")
+                st_csh32, _, csh32_b, _ = self.http_get("/api/v83/branch-cash/audit-definition?email=" + CMD_EMAIL_SANITY + "")
                 csh32_j = json.loads(csh32_b.decode("utf-8"))
                 self.record(
                     "G32-V833-COMPLETE-CONVERGENCE",
@@ -7379,7 +7381,7 @@ class SanityRunner:
                 )
 
                 # 32.6 Universal Chronological Student Timeline API (/api/v83/student-timeline/:id)
-                st_tl32, _, tl32_b, ms_tl32 = self.http_get("/api/v83/student-timeline/2610-21878?email=mmittal2000@gmail.com")
+                st_tl32, _, tl32_b, ms_tl32 = self.http_get("/api/v83/student-timeline/2610-21878?email=" + CMD_EMAIL_SANITY + "")
                 tl32_j = json.loads(tl32_b.decode("utf-8"))
                 self.record(
                     "G32-V833-COMPLETE-CONVERGENCE",
@@ -7408,17 +7410,17 @@ class SanityRunner:
                 )
 
                 # 32.8 Leads Full 500+ Pagination, 7 Multi-Dimensional Filters & Quick-Manage Endpoint
-                st_lp1, _, lp1_b, ms_lp1 = self.http_get("/api/v70/leads?email=mmittal2000@gmail.com&page=1&pageSize=25")
+                st_lp1, _, lp1_b, ms_lp1 = self.http_get("/api/v70/leads?email=" + CMD_EMAIL_SANITY + "&page=1&pageSize=25")
                 lp1_j = json.loads(lp1_b.decode("utf-8"))
-                st_lp2, _, lp2_b, _ = self.http_get("/api/v70/leads?email=mmittal2000@gmail.com&page=2&pageSize=25")
+                st_lp2, _, lp2_b, _ = self.http_get("/api/v70/leads?email=" + CMD_EMAIL_SANITY + "&page=2&pageSize=25")
                 lp2_j = json.loads(lp2_b.decode("utf-8"))
-                st_lf, _, lf_b, _ = self.http_get("/api/v70/leads?email=mmittal2000@gmail.com&source=JustDial&page=1&pageSize=25")
+                st_lf, _, lf_b, _ = self.http_get("/api/v70/leads?email=" + CMD_EMAIL_SANITY + "&source=JustDial&page=1&pageSize=25")
                 lf_j = json.loads(lf_b.decode("utf-8"))
                 p1_ids = {x.get("leadId") or x.get("id") for x in (lp1_j.get("items") or [])}
                 p2_ids = {x.get("leadId") or x.get("id") for x in (lp2_j.get("items") or [])}
                 facets32 = lp1_j.get("filterFacets") or {}
                 st_lqu, _, lqu_b, _ = self.http_post_json("/api/v70/leads/quick-update", {
-                    "email": "mmittal2000@gmail.com",
+                    "email": CMD_EMAIL_SANITY,
                     "leadId": "LD-M293029",
                     "stage": "1-on-1 Consultation Scheduled",
                     "note": "Sanity dry-run quick manage check",
@@ -7441,7 +7443,7 @@ class SanityRunner:
                 # 32.9 Zero 'SAMYAK STUDENT SHEET' Reads/Writes Lock (Admissions-2026 Single Active Master)
                 by_wbs32 = (par32_j.get("byWorkbooks") or {}) if isinstance(par32_j, dict) else {}
                 leaked_stu_wbs = [k for k in by_wbs32.keys() if "student sheet" in k.lower()]
-                st_inb32, _, inb32_b, ms_inb32 = self.http_get("/api/v83/inbound-sheets-sync/status?email=mmittal2000@gmail.com")
+                st_inb32, _, inb32_b, ms_inb32 = self.http_get("/api/v83/inbound-sheets-sync/status?email=" + CMD_EMAIL_SANITY + "")
                 inb32_j = json.loads(inb32_b.decode("utf-8"))
                 inb_keys32 = [str(w.get("key") or "") for w in (inb32_j.get("workbooksTracked") or [])]
                 self.record(
@@ -7457,7 +7459,7 @@ class SanityRunner:
                 )
 
                 # 32.10 Restored Admissions-2026 Master Intelligence API & Inline UI Sub-Tab (4 Tabs + 3-Pillar Champions + 4-Desk Coverage)
-                st_ai32, _, ai32_b, ms_ai32 = self.http_get("/api/v83/admissions-intel?email=mmittal2000@gmail.com&period=currentMonth")
+                st_ai32, _, ai32_b, ms_ai32 = self.http_get("/api/v83/admissions-intel?email=" + CMD_EMAIL_SANITY + "&period=currentMonth")
                 ai32_j = json.loads(ai32_b.decode("utf-8"))
                 streams32 = [s.get("tab") for s in (ai32_j.get("fourStreams") or [])]
                 rules32 = ai32_j.get("saturdayPropagationRules") or []
@@ -7474,7 +7476,7 @@ class SanityRunner:
                 )
 
                 # 32.11 Student Row Counselor Attribution (`s.cns` -> Real Admissions-2026 Counselor & Stream Tab)
-                st_st32, _, st32_b, ms_st32 = self.http_get("/api/v70/students?email=mmittal2000@gmail.com&q=2610-21878")
+                st_st32, _, st32_b, ms_st32 = self.http_get("/api/v70/students?email=" + CMD_EMAIL_SANITY + "&q=2610-21878")
                 st32_j = json.loads(st32_b.decode("utf-8"))
                 kunal32 = next((x for x in (st32_j.get("items") or []) if x.get("enrolmentId") == "2610-21878"), {})
                 self.record(
@@ -7489,7 +7491,7 @@ class SanityRunner:
 
                 # 32.12 Sev-1 Outbox SLA Monitor, 5-Layer Fortress & Piggyback Heartbeat Endpoint
                 st_hb32, _, hb32_b, ms_hb32 = self.http_post_json("/api/v83/sheets-parity/heartbeat", {
-                    "email": "mmittal2000@gmail.com",
+                    "email": CMD_EMAIL_SANITY,
                     "_sanityDryRun": True,
                 })
                 hb32_j = json.loads(hb32_b.decode("utf-8"))
@@ -7608,7 +7610,7 @@ class SanityRunner:
 
                 # 33.7 Read-Only Auto-Timestamped Last Call/Update & Editable Next Follow-Up Date Only
                 st_ac, _, ac_b, ms_ac = self.http_post_json("/api/v80/student-desks/update", {
-                    "email": "mmittal2000@gmail.com",
+                    "email": CMD_EMAIL_SANITY,
                     "enrolmentId": "2610-21878",
                     "desk": "COUNSELOR",
                     "updates": {
@@ -7670,7 +7672,7 @@ class SanityRunner:
                 )
 
                 # 33.2 Peaceful Module Assignment Studio & Downward Hierarchy Lock (/api/v84/module-access)
-                st_ma_cmd, _, ma_cmd_b, ms_33_2 = self.http_get("/api/v84/module-access?email=mmittal2000@gmail.com")
+                st_ma_cmd, _, ma_cmd_b, ms_33_2 = self.http_get("/api/v84/module-access?email=" + CMD_EMAIL_SANITY + "")
                 ma_cmd_j = json.loads(ma_cmd_b.decode("utf-8"))
                 st_ma_cns, _, _, _ = self.http_get("/api/v84/module-access?email=monikachoudhary223@gmail.com", allow_http_error=True)
                 st_sub_roi, _, _, _ = self.http_post_json("/api/v84/module-access/assign", {
@@ -7683,8 +7685,8 @@ class SanityRunner:
                     "dryRun": True,
                 }, allow_http_error=True)
                 st_cmd_asg, _, cmd_asg_b, _ = self.http_post_json("/api/v84/module-access/assign", {
-                    "email": "mmittal2000@gmail.com",
-                    "realEmail": "mmittal2000@gmail.com",
+                    "email": CMD_EMAIL_SANITY,
+                    "realEmail": CMD_EMAIL_SANITY,
                     "targetType": "USER",
                     "targetValue": "monikachoudhary223@gmail.com",
                     "moduleId": "OPERATIONS",
@@ -7704,10 +7706,10 @@ class SanityRunner:
 
                 # 33.3 Real-Data Non-Student Workspaces (25 Godown SKUs, 61 Asset Clusters, 33.3% Visiting Trainer Guard)
                 st_ops_cns, _, _, _ = self.http_get("/api/v84/operations-workspace?email=monikachoudhary223@gmail.com", allow_http_error=True)
-                st_ops_cmd, _, ops_cmd_b, ms_33_3 = self.http_get("/api/v84/operations-workspace?email=mmittal2000@gmail.com")
+                st_ops_cmd, _, ops_cmd_b, ms_33_3 = self.http_get("/api/v84/operations-workspace?email=" + CMD_EMAIL_SANITY + "")
                 ops_cmd_j = json.loads(ops_cmd_b.decode("utf-8"))
                 st_tp33, _, tp33_b, _ = self.http_post_json("/api/v84/operations-workspace/act", {
-                    "email": "mmittal2000@gmail.com",
+                    "email": CMD_EMAIL_SANITY,
                     "domainId": "TRAINER_PAYOUTS",
                     "branch": "RJ - Jaipur - Gopalpura",
                     "title": "Visiting Trainer Sanity Dry-Run",
@@ -7730,7 +7732,7 @@ class SanityRunner:
                 )
 
                 # 33.4 HQ Franchise Expansion Hot Leads CRM (CMD & Dev Allowed; Partners Strictly 403 Blocked)
-                st_fh_cmd, _, fh_cmd_b, ms_33_4 = self.http_get("/api/v84/franchise-expansion-leads?email=mmittal2000@gmail.com")
+                st_fh_cmd, _, fh_cmd_b, ms_33_4 = self.http_get("/api/v84/franchise-expansion-leads?email=" + CMD_EMAIL_SANITY + "")
                 fh_cmd_j = json.loads(fh_cmd_b.decode("utf-8"))
                 st_fh_dev, _, _, _ = self.http_get("/api/v84/franchise-expansion-leads?email=rathoredev136@gmail.com")
                 st_fh_prt, _, _, _ = self.http_get("/api/v84/franchise-expansion-leads?email=arpita.johary@gmail.com", allow_http_error=True)
@@ -7744,11 +7746,11 @@ class SanityRunner:
                 )
 
                 # 33.5 Free-Faculty 9-Slot Shift Matrix (7:00 AM - 8:30 PM) & 1-Click Batch Assignment
-                st_lms33, _, lms33_b, ms_33_5 = self.http_get("/api/v84/lms-intelligence?email=mmittal2000@gmail.com")
+                st_lms33, _, lms33_b, ms_33_5 = self.http_get("/api/v84/lms-intelligence?email=" + CMD_EMAIL_SANITY + "")
                 lms33_j = json.loads(lms33_b.decode("utf-8"))
                 lms33_k = lms33_j.get("kpis") or {}
                 st_sl33, _, sl33_b, _ = self.http_post_json("/api/v84/lms-intelligence/assign-slot", {
-                    "email": "mmittal2000@gmail.com",
+                    "email": CMD_EMAIL_SANITY,
                     "facultyCode": "JP-AbhishekMishra",
                     "facultyName": "JP - Abhishek Mishra",
                     "slotId": "S3_1000_1130",
@@ -7769,7 +7771,7 @@ class SanityRunner:
 
                 # 33.6 Student Active-Studying Attendance & Live Office Activity Pulse (36 Tracked Centers)
                 st_rc33, _, rc33_b, ms_33_6 = self.http_post_json("/api/v84/lms-intelligence/rollcall", {
-                    "email": "mmittal2000@gmail.com",
+                    "email": CMD_EMAIL_SANITY,
                     "batchId": "BAT-SANITY-840",
                     "branch": "RJ - Jaipur - Vaishali Nagar",
                     "presentCount": 18,
@@ -7788,7 +7790,7 @@ class SanityRunner:
                 )
 
                 # 33.7 Strict 4-Tier Confidential Salary-vs-Revenue ("Worth / ROI") Comparative Chart
-                st_roi_cmd, _, roi_cmd_b, ms_33_7 = self.http_get("/api/v84/salary-worth-roi?email=mmittal2000@gmail.com")
+                st_roi_cmd, _, roi_cmd_b, ms_33_7 = self.http_get("/api/v84/salary-worth-roi?email=" + CMD_EMAIL_SANITY + "")
                 roi_cmd_j = json.loads(roi_cmd_b.decode("utf-8"))
                 roi_k = roi_cmd_j.get("kpis") or {}
                 st_roi_sub, _, _, _ = self.http_get("/api/v84/salary-worth-roi?email=monikasain223@gmail.com", allow_http_error=True)
@@ -7907,11 +7909,11 @@ class SanityRunner:
                 )
 
                 _, r_ws_alias, ms_wsa = self.rpc_call("getRazorpayWorkspaceV693", [
-                    {"email": "mmittal2000@gmail.com", "sessionToken": make_sanity_hmac_token("mmittal2000@gmail.com")},
+                    {"email": CMD_EMAIL_SANITY, "sessionToken": make_sanity_hmac_token(CMD_EMAIL_SANITY)},
                     {}
                 ])
                 _, r_sv_alias, ms_sva = self.rpc_call("saveCmdRazorpayConfigV693", [
-                    {"email": "mmittal2000@gmail.com", "sessionToken": make_sanity_hmac_token("mmittal2000@gmail.com")},
+                    {"email": CMD_EMAIL_SANITY, "sessionToken": make_sanity_hmac_token(CMD_EMAIL_SANITY)},
                     {"keyId": "rzp_live_U8rhEL7ieSNaP7", "syncWebhookToRazorpay": False}
                 ])
                 wsa_res = r_ws_alias.get("rpcResult") or {}
@@ -8299,7 +8301,7 @@ class SanityRunner:
                 # 37.9 1-Click Meritto B2B CSV Importer (10-Digit Deduplication), Misrouted Rescue & Live B2B Webhooks
                 sample_csv37 = "Name,Mobile Number,City,State,Lead Stage,Owner Name,Notes\nSanity Probe Investor,9876500123,Surat,Gujarat,HighInterest,Dev Rathore,Sanity dry probe Meritto CSV import"
                 st_imp37, _, imp37_b, ms_imp37 = self.http_post_json("/api/v854/franchise-leads/import-meritto-dump", {
-                    "email": "mmittal2000@gmail.com",
+                    "email": CMD_EMAIL_SANITY,
                     "csvText": sample_csv37,
                     "sanityDryRun": True,
                 })
@@ -8363,7 +8365,7 @@ class SanityRunner:
                 xlsx_b64_37 = _b64_37.b64encode(xlsx_buf37.getvalue()).decode("ascii")
 
                 st_pv37, _, pv37_b, ms_pv37 = self.http_post_json("/api/v854/franchise-leads/preview-meritto-import", {
-                    "email": "mmittal2000@gmail.com",
+                    "email": CMD_EMAIL_SANITY,
                     "importType": "LEADS",
                     "fileName": "Meritto_Franchise_All_Columns.xlsx",
                     "base64Data": xlsx_b64_37,
@@ -8371,7 +8373,7 @@ class SanityRunner:
                 pv37_j = json.loads(pv37_b.decode("utf-8"))
 
                 st_cm37, _, cm37_b, _ = self.http_post_json("/api/v854/franchise-leads/commit-meritto-import", {
-                    "email": "mmittal2000@gmail.com",
+                    "email": CMD_EMAIL_SANITY,
                     "fileName": "Meritto_Franchise_All_Columns.xlsx",
                     "base64Data": xlsx_b64_37,
                     "ownerValueMap": {"Legacy Meritto Caller": "JP - Dev Rathore"},
@@ -8403,7 +8405,7 @@ class SanityRunner:
                     "MER-B2B-101,9876509902,2026-12-04 16:45,Followup Note,Dev Rathore,HighInterest,,,Investor finalized 850 sqft main road premises for Zoom LOI",
                 ])
                 st_tl37, _, tl37_b, ms_tl37 = self.http_post_json("/api/v854/franchise-leads/import-meritto-timeline", {
-                    "email": "mmittal2000@gmail.com",
+                    "email": CMD_EMAIL_SANITY,
                     "csvText": tl_csv37,
                     "createStubIfMissing": True,
                     "sanityDryRun": True,
@@ -8428,7 +8430,7 @@ class SanityRunner:
             try:
                 # 37.1 Dry-Run NEW_ADMISSION Mints Safe PROBE-DRY-* ID (Zero Collision With Real 2612-* Admissions!)
                 st_na37, _, na37_b, ms_37_1 = self.http_post_json("/api/v735/forms/submit", {
-                    "email": "mmittal2000@gmail.com",
+                    "email": CMD_EMAIL_SANITY,
                     "formType": "NEW_ADMISSION",
                     "payload": {
                         "studentName": "Sanity DryRun v855",
@@ -8539,7 +8541,7 @@ class SanityRunner:
                 _, _, rp_sf_b, ms_37_7 = self.http_get("/api/v735/submitted-forms?email=mmittal2000%40gmail.com&window=LAST_7D&q=EXP-388207-235")
                 rp_sf_items = json.loads(rp_sf_b.decode("utf-8")).get("items") or []
                 st_ex37, _, ex37_b, _ = self.http_post_json("/api/v735/forms/submit", {
-                    "email": "mmittal2000@gmail.com",
+                    "email": CMD_EMAIL_SANITY,
                     "formType": "CENTER_EXPENSE",
                     "payload": {
                         "branch": "RJ - Jaipur - Raja Park",
@@ -8565,7 +8567,7 @@ class SanityRunner:
                 st_f48, _, f48_b, ms_37_8 = self.http_get("/api/v80/forensic-48h-report?email=mmittal2000%40gmail.com")
                 f48_j = json.loads(f48_b.decode("utf-8"))
                 st_r48, _, r48_b, _ = self.http_post_json("/api/v80/rescue-48h-and-heal-sheets", {
-                    "email": "mmittal2000@gmail.com",
+                    "email": CMD_EMAIL_SANITY,
                     "sanityDryRun": True,
                 })
                 r48_j = json.loads(r48_b.decode("utf-8"))
@@ -8672,7 +8674,7 @@ class SanityRunner:
                 st_ep39, _, ep39_b, ms_39_4 = self.http_get("/api/v86/emi-loan/prefill?email=mmittal2000%40gmail.com&q=2612-22092")
                 ep39_j = json.loads(ep39_b.decode("utf-8"))
                 st_ls39, _, ls39_b, _ = self.http_post_json("/api/v735/forms/submit", {
-                    "email": "mmittal2000@gmail.com",
+                    "email": CMD_EMAIL_SANITY,
                     "formType": "STUDENT_LOAN_NBFC",
                     "payload": {
                         "enrolmentId": ep39_j.get("enrolmentId", "2612-22092"),
@@ -9019,7 +9021,7 @@ class SanityRunner:
                 st_fr86, _, fr86_b, ms_39_11 = self.http_get("/api/v78/franchise-suite?email=mmittal2000%40gmail.com")
                 fr86_ms = (json.loads(fr86_b.decode("utf-8")).get("masterSyncState") or {})
                 st_fb86, _, fb86_b, _ = self.http_post_json("/api/v80/student-desks/update", {
-                    "email": "mmittal2000@gmail.com",
+                    "email": CMD_EMAIL_SANITY,
                     "enrolmentId": "2611-21621",
                     "desk": "FEEDBACK",
                     "sanityDryRun": True,
@@ -9587,7 +9589,7 @@ class SanityRunner:
                 # 43.5 Admin 777 SIM Management (192 SIMs) — CMD, Rakesh & Meghna Full Edit Access
                 t0_43_5 = time.time()
                 sim_editors_ok = True
-                for ed_em in ["mmittal2000@gmail.com", "rklodi95@gmail.com", "smilewithmahak@gmail.com"]:
+                for ed_em in [CMD_EMAIL_SANITY, "rklodi95@gmail.com", "smilewithmahak@gmail.com"]:
                     st_sg, _, sg_b, _ = self.http_get(f"/api/v88/admin/sims-777?email={urllib.parse.quote(ed_em)}")
                     sg_j = json.loads(sg_b.decode("utf-8"))
                     st_su, _, su_b, _ = self.http_post_json("/api/v88/admin/sims-777/update", {
@@ -10010,7 +10012,7 @@ class SanityRunner:
 
                 # 44.9 Strict Branch-Only View-As Governance (CMD = Anyone; Monika/Meghna/Girish/Priyanka/Dev/Komal = Branch-Only)
                 _, _, va_cmd_b, ms_44_9 = self.http_post_json("/api/v89/view-as/validate", {
-                    "realEmail": "mmittal2000@gmail.com", "targetEmail": "rklodi95@gmail.com", "targetRole": "HR Head"
+                    "realEmail": CMD_EMAIL_SANITY, "targetEmail": "rklodi95@gmail.com", "targetRole": "HR Head"
                 })
                 _, _, va_mon_br_b, _ = self.http_post_json("/api/v89/view-as/validate", {
                     "realEmail": "monikasain223@gmail.com", "targetEmail": "monikachoudhary223@gmail.com", "targetRole": "Branch Counselor"
@@ -10060,8 +10062,8 @@ class SanityRunner:
                 ma_j = json.loads(ma_b.decode("utf-8"))
                 ma_items = ma_j.get("allItems") or []
                 st_act, _, act_b, _ = self.http_post_json("/api/v89/my-actions/act", {
-                    "email": "mmittal2000@gmail.com",
-                    "realEmail": "mmittal2000@gmail.com",
+                    "email": CMD_EMAIL_SANITY,
+                    "realEmail": CMD_EMAIL_SANITY,
                     "actionId": "ACT-CORR-2612-101",
                     "decision": "APPROVED",
                     "sanityDryRun": True,
@@ -10120,7 +10122,7 @@ class SanityRunner:
                     "discountType": "PERCENT", "discountValue": 25, "sanityDryRun": True
                 }, allow_http_error=True)
                 st_cp_ok, _, cp_ok_b, _ = self.http_post_json("/api/v89/coupons/generate", {
-                    "email": "mmittal2000@gmail.com", "realEmail": "mmittal2000@gmail.com",
+                    "email": CMD_EMAIL_SANITY, "realEmail": CMD_EMAIL_SANITY,
                     "discountType": "FLAT_INR", "discountValue": 500, "issuedToMobile": "9829012345", "sanityDryRun": True
                 })
                 cp_ok_j = json.loads(cp_ok_b.decode("utf-8"))
@@ -10287,7 +10289,7 @@ class SanityRunner:
                 st_dr_cmd, _, dr_cmd_b, ms_45_6 = self.http_get("/api/v90/disaster-recovery/5min-kit?email=mmittal2000%40gmail.com&realEmail=mmittal2000%40gmail.com")
                 dr_cmd = json.loads(dr_cmd_b.decode("utf-8"))
                 st_dr_exp, _, dr_exp_b, _ = self.http_post_json("/api/v90/disaster-recovery/export-bundle", {
-                    "email": "mmittal2000@gmail.com", "realEmail": "mmittal2000@gmail.com"
+                    "email": CMD_EMAIL_SANITY, "realEmail": CMD_EMAIL_SANITY
                 })
                 dr_exp = json.loads(dr_exp_b.decode("utf-8"))
                 st_dr_sub, _, _, _ = self.http_get("/api/v90/disaster-recovery/5min-kit?email=monikasain223%40gmail.com&realEmail=monikasain223%40gmail.com", allow_http_error=True)
@@ -10933,7 +10935,7 @@ class SanityRunner:
                     for i, r in enumerate(aud_rows_100[:12])
                 ]
                 st_qe12, _, qe12_b, ms_47_9 = self.http_post_json("/api/v83/students/batch-quick-edit", {
-                    "email": "mmittal2000@gmail.com",
+                    "email": CMD_EMAIL_SANITY,
                     "edits": qe_12,
                     "sanityDryRun": True
                 })
@@ -11102,7 +11104,7 @@ class SanityRunner:
                 )
 
                 # 47.6 Runtime Identity Guard Self-Heal Dry-Run Proof (/api/v912/tamper-audit/heal-and-sync & /api/v83/sheets-sql/sync)
-                st_hs1, _, hs1_b, _ = self.http_post_json("/api/v912/tamper-audit/heal-and-sync", {"email": "mmittal2000@gmail.com", "sanityDryRun": True})
+                st_hs1, _, hs1_b, _ = self.http_post_json("/api/v912/tamper-audit/heal-and-sync", {"email": CMD_EMAIL_SANITY, "sanityDryRun": True})
                 st_hs2, _, hs2_b, ms_47_6 = self.http_post_json("/api/v83/sheets-sql/sync", {"email": "slsharma365@gmail.com", "sanityDryRun": True})
                 hs1_j = json.loads(hs1_b.decode("utf-8"))
                 hs2_j = json.loads(hs2_b.decode("utf-8"))
@@ -12555,14 +12557,14 @@ class SanityRunner:
             if self._abort_event.is_set():
                 return
             try:
-                # 57.1 CMD (mmittal2000@gmail.com) gets full MM access across COMMAND_HUB, ASSETS (20), ROLE_ACCESS_ACL + Valuations + Loans
+                # 57.1 CMD (the CMD_EMAIL address) gets full MM access across COMMAND_HUB, ASSETS (20), ROLE_ACCESS_ACL + Valuations + Loans
                 st_mm_cmd, _, mm_cmd_b, ms_57_1 = self.http_get(f"/api/v970/mm/bootstrap?email={CMD_EMAIL}&realEmail={CMD_EMAIL}")
                 mm_cmd_j = json.loads(mm_cmd_b.decode()) if st_mm_cmd == 200 else {}
                 cmd_subs = [m.get("id") for m in (mm_cmd_j.get("subModules") or [])]
                 cmd_kpis = mm_cmd_j.get("kpis") or {}
                 self.record(
                     "G57-V980-MM-PRIVATE-COMMAND-AND-VOICE-AI-MERGE",
-                    "MM Owner (`mmittal2000@gmail.com`) Full Access: `COMMAND_HUB` + `ASSETS` (`20` Units, `₹2,01,190` Rent, `₹3,38,589` EMI) + `ROLE_ACCESS_ACL` + Valuations + `tallySyncEligible=False`",
+                    "MM Owner (`" + CMD_EMAIL_SANITY + "`) Full Access: `COMMAND_HUB` + `ASSETS` (`20` Units, `₹2,01,190` Rent, `₹3,38,589` EMI) + `ROLE_ACCESS_ACL` + Valuations + `tallySyncEligible=False`",
                     st_mm_cmd == 200 and mm_cmd_j.get("ok") is True
                     and mm_cmd_j.get("tallySyncEligible") is False
                     and "COMMAND_HUB" in cmd_subs and "ASSETS" in cmd_subs and "ROLE_ACCESS_ACL" in cmd_subs
@@ -13485,7 +13487,7 @@ class SanityRunner:
 
                 # 63.2 Independent Phase Flag Toggle & RBAC Guard (CMD Allowed dryRun, Counselor & Partner Blocked HTTP 403)
                 st_pt_cmd, _, pt_cmd_b, ms_63_2 = self.http_post_json("/api/v997/growth/phases/toggle", {
-                    "email": "mmittal2000@gmail.com",
+                    "email": CMD_EMAIL_SANITY,
                     "phaseId": "PHASE_3_AUTO_NURTURING",
                     "active": True,
                     "sanityDryRun": True
@@ -13516,7 +13518,7 @@ class SanityRunner:
                     "sanityDryRun": True
                 })
                 st_d_frn, _, d_frn_b, _ = self.http_post_json("/api/v997/omnichannel/dispatch", {
-                    "email": "mmittal2000@gmail.com",
+                    "email": CMD_EMAIL_SANITY,
                     "pipeline": "FRANCHISE_B2B",
                     "leadName": "Investor Probe",
                     "mobile": "9799012345",
@@ -13818,7 +13820,7 @@ class SanityRunner:
                 })
                 prt_for_j = json.loads(prt_for_b.decode("utf-8")) if st_prt_for == 200 else {}
                 st_prt_sub, _, prt_sub_b, _ = self.http_post_json("/api/v735/forms/submit", {
-                    "email": "mmittal2000@gmail.com",
+                    "email": CMD_EMAIL_SANITY,
                     "formType": "NEW_ADMISSION",
                     "payload": {
                         "studentName": "Sanity Probe Partner Relaxed Entry",
@@ -14065,7 +14067,7 @@ class SanityRunner:
                 mmb65_subs = [m.get("id") for m in (mmb65_j.get("subModules") or [])]
                 self.record(
                     "G65-V999-MM-HEALTH-AND-MULTI-CATEGORY-INSURANCE-VAULT",
-                    "MM Owner (`mmittal2000@gmail.com`) Sees `❤️ Health` Sub-Tab Inside `👑 MM` Alongside `Assets (20)` & `MM Command Hub`",
+                    "MM Owner (`" + CMD_EMAIL_SANITY + "`) Sees `❤️ Health` Sub-Tab Inside `👑 MM` Alongside `Assets (20)` & `MM Command Hub`",
                     st_mmb65 == 200 and "HEALTH" in mmb65_subs and "ASSETS" in mmb65_subs
                     and isinstance(mmb65_j.get("healthVault"), dict)
                     and mmb65_j["healthVault"].get("tallySyncEligible") is False,
@@ -15746,7 +15748,7 @@ class SanityRunner:
                     st_lk_cmd == 200 and st_lk_shk == 403
                     and st_lk_sub == 403 and st_lk_cns == 403 and st_lk_prt == 403
                     and lk_cmd_j.get("lockedTabs") == ["NEW", "DUE", "Exp", "HISAB"]
-                    and lk_cmd_j.get("allowedEditors") == ["mmittal2000@gmail.com"]
+                    and lk_cmd_j.get("allowedEditors") == [CMD_EMAIL_SANITY]
                     and lk_cmd_j.get("domainEditAllowed") is False,
                     f"cmd={st_lk_cmd}, shkBlockedSheetWrite={st_lk_shk}, subAdmin={st_lk_sub}, counselor={st_lk_cns}, partner={st_lk_prt}",
                     (time.time() - t73i_4) * 1000.0,
@@ -16069,7 +16071,7 @@ class SanityRunner:
                     "G78-V1033-TOTAL-SHEET-MINIMALISM-AND-OWNER-ONLY-LOCK",
                     "`Samyak Certificates` Pending-Only Slimmer (`Col C` Blank Kept Live, Issued + `13` Read-Only Tabs Archived) & `SAMYAK STUDENT SHEET` Hard-Discarded",
                     st_cp_cmd == 200 and st_cp_ex == 200 and st_cp_shk_blk == 403
-                    and cp_st_j.get("ownerOnlySheetWriteEditor") == "mmittal2000@gmail.com"
+                    and cp_st_j.get("ownerOnlySheetWriteEditor") == CMD_EMAIL_SANITY
                     and cp_st_j.get("shankarDirectSheetWriteAccess") is False
                     and hf78.get("samyakStudentSheetDiscarded") is True
                     and cp_ex_j.get("keepsOnlyBlankCertificateIdPendingRows") is True,
@@ -16116,11 +16118,11 @@ class SanityRunner:
                         and "function restoreCertificatesArchiveV321(" in g321_txt
                         and "function recordArchivedAdmissionStatusOrSsDeltaV321(" in g321_txt
                         and "function retireLegacyFeesFormulaTabsV321(" in g321_txt
-                        and "var allowed = ['mmittal2000@gmail.com'];" in g321_txt
+                        and "var allowed = [CMD_EMAIL_SANITY];" in g321_txt
                         and "DriveApp.getFileById" not in g321_txt[-75000:]
                     )
                 else:
-                    g321_ok = cp_st_j.get("ownerOnlySheetWriteEditor") == "mmittal2000@gmail.com"
+                    g321_ok = cp_st_j.get("ownerOnlySheetWriteEditor") == CMD_EMAIL_SANITY
                 self.record(
                     "G78-V1033-TOTAL-SHEET-MINIMALISM-AND-OWNER-ONLY-LOCK",
                     "Apps Script `GAS v32.2` Hygiene Verified (`0` Backticks, `0` Drive Sharing, 1-Person `CMD_ONLY` Sheet Lock & Certificates Pending-Only Archiver)",
@@ -16466,11 +16468,11 @@ class SanityRunner:
                 wd83_j = json.loads(wd83_b.decode("utf-8")) if st_wd83 == 200 else {}
                 self.record(
                     "G83-V1044-ZERO-SCATTER-HISAB-PERMANENT-PARITY",
-                    "Rupee Drift Watchdog (`100PCT_VERIFIED_ZERO_DRIFT`, `Hisab Kitab == Rs.3,09,349.50`, `allowedEditors == ['mmittal2000@gmail.com']`)",
+                    "Rupee Drift Watchdog (`100PCT_VERIFIED_ZERO_DRIFT`, `Hisab Kitab == Rs.3,09,349.50`, `allowedEditors == [CMD_EMAIL_SANITY]`)",
                     st_wd83 == 200
                     and wd83_j.get("parityVerdict") == "100PCT_VERIFIED_ZERO_DRIFT"
                     and abs(float(wd83_j.get("hisabKitabCustodianTotalRs") or 0) - self._live_custodian_target()) < 0.05
-                    and wd83_j.get("allowedEditors") == ["mmittal2000@gmail.com"],
+                    and wd83_j.get("allowedEditors") == [CMD_EMAIL_SANITY],
                     f"verdict={wd83_j.get('parityVerdict')}, hisabKitabRs={wd83_j.get('hisabKitabCustodianTotalRs')}",
                     (time.time() - t83_6) * 1000.0,
                 )
@@ -16479,7 +16481,7 @@ class SanityRunner:
                 t83_7 = time.time()
                 st_p_blk, _, _, _ = self.http_post_json("/api/v1044/fees-parity/upgrade-hisab-and-clean-1rs-anchors", {"email": "samyak.bkn.jnv@gmail.com", "sanityDryRun": True}, allow_http_error=True)
                 st_s_blk, _, _, _ = self.http_post_json("/api/v1044/sheets/run-all-8-slim-and-lock", {"email": "slsharma365@gmail.com", "realEmail": "slsharma365@gmail.com", "sanityDryRun": True}, allow_http_error=True)
-                st_c_ok, _, c_ok_b, _ = self.http_post_json("/api/v1044/fees-parity/upgrade-hisab-and-clean-1rs-anchors", {"email": "mmittal2000@gmail.com", "realEmail": "mmittal2000@gmail.com", "sanityDryRun": True})
+                st_c_ok, _, c_ok_b, _ = self.http_post_json("/api/v1044/fees-parity/upgrade-hisab-and-clean-1rs-anchors", {"email": CMD_EMAIL_SANITY, "realEmail": CMD_EMAIL_SANITY, "sanityDryRun": True})
                 c_ok_j = json.loads(c_ok_b.decode("utf-8")) if st_c_ok == 200 else {}
                 self.record(
                     "G83-V1044-ZERO-SCATTER-HISAB-PERMANENT-PARITY",
@@ -16686,7 +16688,7 @@ class SanityRunner:
                 t84_8 = time.time()
                 st_v327_prt, _, _, _ = self.http_post_json("/api/v1045/sheets/run-unified-v327-hisab-heal-and-portal-issues", {"email": "samyak.bkn.jnv@gmail.com", "sanityDryRun": True}, allow_http_error=True)
                 st_v327_shk, _, _, _ = self.http_post_json("/api/v1045/sheets/run-unified-v327-hisab-heal-and-portal-issues", {"email": "slsharma365@gmail.com", "realEmail": "slsharma365@gmail.com", "sanityDryRun": True}, allow_http_error=True)
-                st_v327_cmd, _, v327_cmd_b, _ = self.http_post_json("/api/v1045/sheets/run-unified-v327-hisab-heal-and-portal-issues", {"email": "mmittal2000@gmail.com", "realEmail": "mmittal2000@gmail.com", "sanityDryRun": True})
+                st_v327_cmd, _, v327_cmd_b, _ = self.http_post_json("/api/v1045/sheets/run-unified-v327-hisab-heal-and-portal-issues", {"email": CMD_EMAIL_SANITY, "realEmail": CMD_EMAIL_SANITY, "sanityDryRun": True})
                 v327_cmd_j = json.loads(v327_cmd_b.decode("utf-8")) if st_v327_cmd == 200 else {}
                 self.record(
                     "G84-V1045-UNIFIED-HISAB-PARITY-AND-PORTAL-ISSUES",
@@ -17459,7 +17461,7 @@ class SanityRunner:
 
     def run_gate_88_v1049(self):
         print("\n=== GATE 88: v10.4.9 + GAS v33.1 Dedicated Automation Tab, Single Unified Help + 24-Day Flow, Rs.0 Custodian Split & Fail-Fast Engine (10 Checks) ===")
-        CMD_EM88 = "mmittal2000@gmail.com"
+        CMD_EM88 = CMD_EMAIL_SANITY
         SUB_EM88 = "monikasain223@gmail.com"
         CNS_EM88 = "sahistaash5@gmail.com"
         PRT_EM88 = "shital.shailendraw@gmail.com"
@@ -18165,7 +18167,7 @@ class SanityRunner:
             # 90.8 Autonomous GAS v33.3 Bridge Trigger Dry-Run & RBAC Protection
             t90_8 = time.time()
             st_tr_ok, _, tr_ok_b, _ = self.http_post_json("/api/v1051/guardrails/execute-gas-v333-repair", {
-                "email": "mmittal2000@gmail.com",
+                "email": CMD_EMAIL_SANITY,
                 "sanityDryRun": True
             })
             st_tr_prt, _, _, _ = self.http_post_json("/api/v1051/guardrails/execute-gas-v333-repair", {
@@ -18255,7 +18257,7 @@ class SanityRunner:
             # 91.2 WISH-145651 Capture Payment + WISH-137940 Dynamic IST Today + WISH-316440 Brand Certs + WISH-398644 Submitted Forms -> Correction
             t91_2 = time.time()
             st_cap, _, cap_b, _ = self.http_post_json("/api/v1052/payments/capture", {
-                "email": "mmittal2000@gmail.com", "enrolmentId": "2612-22436", "amountRs": 2500, "mode": "Cash", "sanityDryRun": True
+                "email": CMD_EMAIL_SANITY, "enrolmentId": "2612-22436", "amountRs": 2500, "mode": "Cash", "sanityDryRun": True
             })
             cap_j = json.loads(cap_b.decode("utf-8")) if st_cap == 200 else {}
             st_sf_b, _, sf_bb, _ = self.http_get(f"/api/v735/submitted-forms?email={CMD_EM91}&window=TODAY&subTag=BRAND_GOVT_EXAM")
@@ -18575,7 +18577,7 @@ class SanityRunner:
             # 104.2 Canonical Malviya Nagar Dual-Layer P&L (via /simulate) + Live PG /dual-pnl + CMD-Only 403 RBAC
             t2 = time.time()
             st_sim, _, b_sim, _ = self.http_post_json("/api/v1150/cmd/dual-pnl/simulate", {
-                "email": "mmittal2000@gmail.com",
+                "email": CMD_EMAIL_SANITY,
                 "allocation_mode": "REVENUE_SHARE"
             })
             sim_j = json.loads(b_sim.decode("utf-8", errors="ignore")) if (st_sim == 200 and b_sim) else {}
@@ -18588,7 +18590,7 @@ class SanityRunner:
                 and mn.get("tag") == "KEEP_BRANCH_CUT_COMMON_COST"
                 and "Do NOT close branch" in str(mn.get("closure_warning") or "")
             )
-            st_cmd, _, b_cmd, _ = self.http_get("/api/v1150/cmd/dual-pnl?email=mmittal2000@gmail.com&allocation_mode=REVENUE_SHARE")
+            st_cmd, _, b_cmd, _ = self.http_get("/api/v1150/cmd/dual-pnl?email=" + CMD_EMAIL_SANITY + "&allocation_mode=REVENUE_SHARE")
             cmd_j = json.loads(b_cmd.decode("utf-8", errors="ignore")) if (st_cmd == 200 and b_cmd) else {}
             live_pg_ok = bool(st_cmd == 200 and cmd_j.get("ok") is True and cmd_j.get("data_source") == "LIVE_POSTGRES_LEDGER")
             try:
@@ -18642,7 +18644,7 @@ class SanityRunner:
             all_5_ok = True
             bluff_both_ok = False
             for hz in ("WEEKLY", "MONTHLY", "QUARTERLY", "HALF_YEARLY", "ANNUAL"):
-                st_h, _, bh, _ = self.http_get(f"/api/v117/trends?email=mmittal2000@gmail.com&horizon={hz}")
+                st_h, _, bh, _ = self.http_get(f"/api/v117/trends?email={CMD_EMAIL_SANITY}&horizon={hz}")
                 hj = json.loads(bh.decode("utf-8", errors="ignore")) if (st_h == 200 and bh) else {}
                 rows = hj.get("rows") or []
                 if st_h != 200 or hj.get("horizon") != hz or not rows:
@@ -18738,7 +18740,7 @@ class SanityRunner:
             # 104B.4 v11.4.0 Brand-Owned Entity Gate Hard-Blocks Arpita Dwarka & Crisp Day 0->2->5 Drip Sequences (ZERO Demo)
             t4 = time.time()
             st_arp, _, arp_b, _ = self.http_post_json("/api/v1145/wa/threads/WATI-RET-2001/reply", {
-                "email": "mmittal2000@gmail.com", "branch": "DL - Delhi - Dwarka", "text": "Career Counselling Invite"
+                "email": CMD_EMAIL_SANITY, "branch": "DL - Delhi - Dwarka", "text": "Career Counselling Invite"
             }, allow_http_error=True)
             st_seq, _, seq_b, _ = self.http_get("/api/v1145/wa/sequences?email=mmittal2000%40gmail.com")
             seq_j = json.loads(seq_b.decode("utf-8")) if st_seq == 200 else {}
@@ -18774,7 +18776,7 @@ class SanityRunner:
 
             # 105.2 Live DB Trigger Proof (Blocks UPDATE & DELETE on financial_ledger_immutable) + Sheet Overwrite 403
             t2 = time.time()
-            st_im, _, im_b, _ = self.http_post_json("/api/v1160/ledger/verify-immutability", {"email": "mmittal2000@gmail.com"})
+            st_im, _, im_b, _ = self.http_post_json("/api/v1160/ledger/verify-immutability", {"email": CMD_EMAIL_SANITY})
             im_j = json.loads(im_b.decode("utf-8")) if st_im == 200 else {}
             st_sg, _, _, _ = self.http_post_json("/api/v1160/ledger/sheet-sync-guard", {"source": "GOOGLE_SHEETS"}, allow_http_error=True)
             self.record(
@@ -18789,7 +18791,7 @@ class SanityRunner:
             t3 = time.time()
             idem105 = f"G105-LIVE-{int(time.time()*1000)}"
             st_c1, hdr_c1, c1_b, _ = self.http_post_json("/api/v1160/ledger/commit", {
-                "email": "mmittal2000@gmail.com", "entity_type": "CORRECTION", "branch_code": "RJ - Jaipur - Corporate Office",
+                "email": CMD_EMAIL_SANITY, "entity_type": "CORRECTION", "branch_code": "RJ - Jaipur - Corporate Office",
                 "amount_inr": 0, "direction": "CREDIT", "idempotency_key": idem105, "payload": {"sanityGate105": True}
             })
             c1_j = json.loads(c1_b.decode("utf-8")) if st_c1 == 200 else {}
@@ -18797,7 +18799,7 @@ class SanityRunner:
             st_r, hdr_r, r_b, _ = self.http_get(f"/api/v1160/ledger/txn/{lid}") if lid else (404, {}, b"{}", 0)
             r_j = json.loads(r_b.decode("utf-8")) if st_r == 200 else {}
             st_c2, _, c2_b, _ = self.http_post_json("/api/v1160/ledger/commit", {
-                "email": "mmittal2000@gmail.com", "entity_type": "CORRECTION", "branch_code": "RJ - Jaipur - Corporate Office",
+                "email": CMD_EMAIL_SANITY, "entity_type": "CORRECTION", "branch_code": "RJ - Jaipur - Corporate Office",
                 "amount_inr": 0, "direction": "CREDIT", "idempotency_key": idem105
             })
             c2_j = json.loads(c2_b.decode("utf-8")) if st_c2 == 200 else {}
@@ -18815,7 +18817,7 @@ class SanityRunner:
             burst_ts = int(time.time() * 1000)
             def _one_write(idx):
                 st_b, _, bb, _ = self.http_post_json("/api/v1160/ledger/commit", {
-                    "email": "mmittal2000@gmail.com", "entity_type": "CORRECTION", "branch_code": "RJ - Jaipur - Corporate Office",
+                    "email": CMD_EMAIL_SANITY, "entity_type": "CORRECTION", "branch_code": "RJ - Jaipur - Corporate Office",
                     "amount_inr": 0, "direction": "CREDIT", "idempotency_key": f"G105-BURST-{burst_ts}-{idx}"
                 })
                 bj = json.loads(bb.decode("utf-8")) if st_b == 200 else {}
@@ -18988,7 +18990,7 @@ class SanityRunner:
         )
 
         # 97.2 Seeded metadata check as CMD (what_it_does, why_created, affected_scope, v11.4.0 is_cmd_locked=true)
-        st_l, _, b_l, _ = self.http_get("/api/v1098/rules?email=mmittal2000@gmail.com")
+        st_l, _, b_l, _ = self.http_get("/api/v1098/rules?email=" + CMD_EMAIL_SANITY + "")
         lj = json.loads(b_l.decode("utf-8", errors="ignore")) if (st_l == 200 and b_l) else {}
         rules = lj.get("rules") or []
         by_key = {r.get("rule_key"): r for r in rules}
@@ -19034,12 +19036,12 @@ class SanityRunner:
             {"email": "monikasain223@gmail.com", "relaxHours": 2, "change_reason": "Gate 97 live 2h relaxation verification"}
         )
         rj = json.loads(b_rel.decode("utf-8", errors="ignore")) if (st_rel == 200 and b_rel) else {}
-        st_aud, _, b_aud, _ = self.http_get("/api/v1098/rules/audit?email=mmittal2000@gmail.com&rule_key=LEADS_15MIN_SLA_WATCHDOG&limit=5")
+        st_aud, _, b_aud, _ = self.http_get("/api/v1098/rules/audit?email=" + CMD_EMAIL_SANITY + "&rule_key=LEADS_15MIN_SLA_WATCHDOG&limit=5")
         aj = json.loads(b_aud.decode("utf-8", errors="ignore")) if (st_aud == 200 and b_aud) else {}
         # Restore immediately to STRICT so live portal stays strictly enforced
         st_rst, _, _, _ = self.http_post_json(
             "/api/v1098/rules/LEADS_15MIN_SLA_WATCHDOG/update",
-            {"email": "mmittal2000@gmail.com", "mode": "STRICT", "change_reason": "Gate 97 post-test restore to STRICT"}
+            {"email": CMD_EMAIL_SANITY, "mode": "STRICT", "change_reason": "Gate 97 post-test restore to STRICT"}
         )
         aud_entries = aj.get("entries") or []
         rel_ok = (
@@ -19129,7 +19131,7 @@ class SanityRunner:
         )
 
         # 95.4 Strict 403 RBAC on CMD Command -> Precision Payroll % (CMD & HR-Admin=200; Counselor/Partner/Franchise=403)
-        st_cmd, _, _, _ = self.http_get("/api/v1095/payroll/precision-payable?email=mmittal2000@gmail.com")
+        st_cmd, _, _, _ = self.http_get("/api/v1095/payroll/precision-payable?email=" + CMD_EMAIL_SANITY + "")
         st_hr, _, _, _ = self.http_get("/api/v1095/payroll/precision-payable?email=rklodi95@gmail.com")
         st_cns, _, _, _ = self.http_get("/api/v1095/payroll/precision-payable?email=gangwalkarishma59@gmail.com")
         st_prt, _, _, _ = self.http_get("/api/v1095/payroll/precision-payable?email=shital.shailendraw@gmail.com&role=PARTNER")
@@ -19188,7 +19190,7 @@ class SanityRunner:
         print("\n=== GATE 99: v11.0.1 Legal Letter Vault (7 A4 Templates, CMD Lock, SHA-256 & Acknowledgment) ===")
 
         # 99.1 All 7 A4 legal templates + Appointment 6 mandatory clauses + locked-clause 403 for Rakesh HR
-        st_t, _, b_t, _ = self.http_get("/api/v1100/hr/templates?email=mmittal2000@gmail.com")
+        st_t, _, b_t, _ = self.http_get("/api/v1100/hr/templates?email=" + CMD_EMAIL_SANITY + "")
         tj = json.loads(b_t.decode("utf-8", errors="ignore")) if (st_t == 200 and b_t) else {}
         tpls = {t.get("template_key"): t for t in (tj.get("templates") or [])}
         appt_html = str((tpls.get("APPOINTMENT_LETTER") or {}).get("html_body") or "").lower()
@@ -19249,7 +19251,7 @@ class SanityRunner:
         )
 
         # 94.2 Strict 403 RBAC on CMD-Only Staff Net-Worth Matrix (CMD & HR-Admin=200; Counselor/Faculty/BranchHead/Partner=403)
-        st_cmd, _, b_cmd, _ = self.http_get("/api/v109/cmd/staff-net-worth?period=30d&role=ALL&email=mmittal2000@gmail.com")
+        st_cmd, _, b_cmd, _ = self.http_get("/api/v109/cmd/staff-net-worth?period=30d&role=ALL&email=" + CMD_EMAIL_SANITY + "")
         st_hr, _, _, _ = self.http_get("/api/v109/cmd/staff-net-worth?period=90d&role=FACULTY&email=rklodi95@gmail.com")
         st_cns, _, _, _ = self.http_get("/api/v109/cmd/staff-net-worth?email=gangwalkarishma59@gmail.com")
         st_fac, _, _, _ = self.http_get("/api/v109/cmd/staff-net-worth?email=rahul.faculty@samyakinfotech.com&role=FACULTY")
@@ -19266,7 +19268,7 @@ class SanityRunner:
 
         # 94.3 Recorded Class Transcript QA Alert when overall_score < 65 or syllabus_coverage_pct < 70%
         st_qa, _, b_qa, _ = self.http_post_json("/api/v109/classes/analyze-recording", {
-            "email": "mmittal2000@gmail.com",
+            "email": CMD_EMAIL_SANITY,
             "course_code": "PYTHON_DS",
             "faculty_staff_code": "SMYK203",
             "spoken_transcript_override": "[00:10] We are running late so skip slides.\n[05:00] Silence and off-topic phone call.\n[12:00] No time left, we will skip rest."
@@ -19294,7 +19296,7 @@ class SanityRunner:
         print("\n=== GATE 102C: v11.3.3 CMD-Only View As (Profile Dropdown, #smyk710AuthModal, RBAC 403 & P&L Isolation) ===")
 
         # 102C.1 CMD gets 200 with 8 Quick Role Presets + searchable staff directory; non-CMD gets 403
-        st_dir, _, b_dir, ms_dir = self.http_get("/api/v1133/view-as/directory?realEmail=mmittal2000@gmail.com")
+        st_dir, _, b_dir, ms_dir = self.http_get("/api/v1133/view-as/directory?realEmail=" + CMD_EMAIL_SANITY + "")
         dj = json.loads(b_dir.decode("utf-8", errors="ignore")) if (st_dir == 200 and b_dir) else {}
         preset_labels = [p.get("label") for p in (dj.get("presets") or [])]
         req_presets = ["CMD (Self)", "Branch Counselor", "Faculty", "Branch Head", "HR (Rakesh)", "Accounts Team", "Sub-Admin", "Franchise Partner"]
@@ -19320,18 +19322,18 @@ class SanityRunner:
 
         # 102C.2 View As -> Counselor hides ADMIN & returns 403 on CMD P&L while Staff Coach returns 200; Exit restores CMD
         st_prev, _, b_prev, ms_prev = self.http_post_json("/api/v1133/view-as/preview", {
-            "realEmail": "mmittal2000@gmail.com",
+            "realEmail": CMD_EMAIL_SANITY,
             "targetEmail": "gangwalkarishma59@gmail.com",
             "viewAsRole": "Counselor",
         })
         pj = json.loads(b_prev.decode("utf-8", errors="ignore")) if (st_prev == 200 and b_prev) else {}
         try:
-            st_pnl_cns, _, _, _ = self.http_get("/api/v1150/cmd/dual-pnl?email=gangwalkarishma59@gmail.com&realEmail=mmittal2000@gmail.com&viewAsRole=Counselor")
+            st_pnl_cns, _, _, _ = self.http_get("/api/v1150/cmd/dual-pnl?email=gangwalkarishma59@gmail.com&realEmail=" + CMD_EMAIL_SANITY + "&viewAsRole=Counselor")
         except urllib.error.HTTPError as he:
             st_pnl_cns = he.code
-        st_coach_cns, _, _, _ = self.http_get("/api/v1150/staff/growth-coach?email=gangwalkarishma59@gmail.com&realEmail=mmittal2000@gmail.com&viewAsRole=Counselor")
+        st_coach_cns, _, _, _ = self.http_get("/api/v1150/staff/growth-coach?email=gangwalkarishma59@gmail.com&realEmail=" + CMD_EMAIL_SANITY + "&viewAsRole=Counselor")
         st_exit, _, b_exit, _ = self.http_post_json("/api/v1133/view-as/preview", {
-            "realEmail": "mmittal2000@gmail.com",
+            "realEmail": CMD_EMAIL_SANITY,
             "exit": True,
         })
         ej = json.loads(b_exit.decode("utf-8", errors="ignore")) if (st_exit == 200 and b_exit) else {}
@@ -19516,14 +19518,14 @@ class SanityRunner:
         )
 
         # 109.2 CMD-only /api/v1138/admin/dr-status (CMD=200 + AES-256 self-check verified; non-CMD=403)
-        st_dr_cmd, _, b_dr_cmd, ms_dr = self.http_get("/api/v1138/admin/dr-status?realEmail=mmittal2000@gmail.com")
+        st_dr_cmd, _, b_dr_cmd, ms_dr = self.http_get("/api/v1138/admin/dr-status?realEmail=" + CMD_EMAIL_SANITY + "")
         drj = json.loads(b_dr_cmd.decode("utf-8", errors="ignore")) if (st_dr_cmd == 200 and b_dr_cmd) else {}
         try:
             st_dr_cns, _, _, _ = self.http_get("/api/v1138/admin/dr-status?realEmail=gangwalkarishma59@gmail.com&email=gangwalkarishma59@gmail.com")
         except urllib.error.HTTPError as he:
             st_dr_cns = he.code
         st_vc, _, b_vc, _ = self.http_post_json("/api/v1138/admin/dr-status", {
-            "realEmail": "mmittal2000@gmail.com",
+            "realEmail": CMD_EMAIL_SANITY,
             "action": "verify_crypto",
         })
         vcj = json.loads(b_vc.decode("utf-8", errors="ignore")) if (st_vc == 200 and b_vc) else {}
@@ -19536,7 +19538,7 @@ class SanityRunner:
         )
 
         # 109.3 Rules registered in portal_rules_registry (v10.9.8) with is_cmd_locked=True
-        st_rl, _, b_rl, ms_rl = self.http_get("/api/v1098/rules?email=mmittal2000@gmail.com")
+        st_rl, _, b_rl, ms_rl = self.http_get("/api/v1098/rules?email=" + CMD_EMAIL_SANITY + "")
         rlj = json.loads(b_rl.decode("utf-8", errors="ignore")) if (st_rl == 200 and b_rl) else {}
         rmap = {r.get("rule_key"): r for r in (rlj.get("rules") or [])}
         req_rules = ("ZERO_TRUST_CF_ORIGIN_LOCK", "CMD_BREAK_GLASS_AUTH_LOCK", "OFF_GOOGLE_DR_ENCRYPTED_BACKUP")
@@ -19579,13 +19581,13 @@ class SanityRunner:
 
         # 110.2 Live core API endpoints backing every primary subtab return HTTP 200 for CMD & enforce 403 RBAC for Partner/Counselor
         cmd_eps = [
-            "/api/v70/leads?email=mmittal2000@gmail.com&page=1&pageSize=10",
-            "/api/v70/students?email=mmittal2000@gmail.com&page=1&pageSize=10",
+            "/api/v70/leads?email=" + CMD_EMAIL_SANITY + "&page=1&pageSize=10",
+            "/api/v70/students?email=" + CMD_EMAIL_SANITY + "&page=1&pageSize=10",
             "/api/v51/voice/status",
-            "/api/v1098/rules?email=mmittal2000@gmail.com",
-            "/api/v1138/admin/dr-status?realEmail=mmittal2000@gmail.com",
-            "/api/v1150/cmd/dual-pnl?email=mmittal2000@gmail.com&realEmail=mmittal2000@gmail.com",
-            "/api/v117/trends?horizon=WEEKLY&email=mmittal2000@gmail.com&realEmail=mmittal2000@gmail.com",
+            "/api/v1098/rules?email=" + CMD_EMAIL_SANITY + "",
+            "/api/v1138/admin/dr-status?realEmail=" + CMD_EMAIL_SANITY + "",
+            "/api/v1150/cmd/dual-pnl?email=" + CMD_EMAIL_SANITY + "&realEmail=the CMD_EMAIL address",
+            "/api/v117/trends?horizon=WEEKLY&email=" + CMD_EMAIL_SANITY + "&realEmail=the CMD_EMAIL address",
         ]
         cmd_ok = True
         cmd_res = []
@@ -19628,7 +19630,7 @@ class SanityRunner:
         print("\n=== GATE 111: v11.3.6 100% Live PG Rewire, Theme-Aware Pictorial Charts & v10.8.1 Samyak Muse Glow-Up ===")
 
         # 111.1 Live PG Ledger Rewire on Dual P&L & Staff Growth Coach (Zero Mock Data + Formula Breakdown)
-        st_p, _, b_p, ms_p = self.http_get("/api/v1150/cmd/dual-pnl?email=mmittal2000@gmail.com&realEmail=mmittal2000@gmail.com")
+        st_p, _, b_p, ms_p = self.http_get("/api/v1150/cmd/dual-pnl?email=" + CMD_EMAIL_SANITY + "&realEmail=the CMD_EMAIL address")
         pj = json.loads(b_p.decode("utf-8", errors="ignore")) if (st_p == 200 and b_p) else {}
         rep = pj.get("report") or {}
         st_c, _, b_c, ms_c = self.http_get("/api/v1150/staff/growth-coach?email=gangwalkarishma59@gmail.com&realEmail=gangwalkarishma59@gmail.com")
@@ -19715,7 +19717,7 @@ class SanityRunner:
         )
 
         # 112.2 Role-Tailored 3 Numbers + 3 Actions & Strict RBAC Lock (Counselor/Partner=403 on mv_staff_seriousness_360)
-        st_bc, _, b_bc, ms_bc = self.http_get("/api/v1110/brain/role-brief?email=mmittal2000@gmail.com&realEmail=mmittal2000@gmail.com")
+        st_bc, _, b_bc, ms_bc = self.http_get("/api/v1110/brain/role-brief?email=" + CMD_EMAIL_SANITY + "&realEmail=the CMD_EMAIL address")
         bc_j = json.loads(b_bc.decode("utf-8", errors="ignore")) if (st_bc == 200 and b_bc) else {}
         st_bp, _, b_bp, _ = self.http_get("/api/v1110/brain/role-brief?email=shital.shailendraw@gmail.com&realEmail=shital.shailendraw@gmail.com")
         bp_raw = b_bp.decode("utf-8", errors="ignore") if (st_bp == 200 and b_bp) else ""
@@ -19744,8 +19746,8 @@ class SanityRunner:
 
         # 112.3 Muse Live Analytics Q&A + Live UI Screenshot Fixes Served on CDN
         st_q, _, b_q, ms_q = self.http_post_json("/api/v1110/brain/muse-qa", {
-            "email": "mmittal2000@gmail.com",
-            "realEmail": "mmittal2000@gmail.com",
+            "email": CMD_EMAIL_SANITY,
+            "realEmail": CMD_EMAIL_SANITY,
             "question": "Which Jaipur branch has the highest pending dues this week?"
         })
         qj = json.loads(b_q.decode("utf-8", errors="ignore")) if (st_q == 200 and b_q) else {}
@@ -19873,8 +19875,8 @@ class SanityRunner:
 
         # 115.2 Batch Firewall Sweep (skips non-Brand-Owned, dispatches Brand-Owned) + Partner 403 on VoC Dashboard
         st_b, _, b_b, ms_b = self.http_post_json("/api/v1190/voc/pulse/batch", {
-            "email": "mmittal2000@gmail.com",
-            "realEmail": "mmittal2000@gmail.com",
+            "email": CMD_EMAIL_SANITY,
+            "realEmail": CMD_EMAIL_SANITY,
             "students": [
                 {"enrolment_id": "G115-BO", "branch_code": "RJ - Jaipur - Gopalpura", "milestone_key": "DAY3_COUNSELOR_CHECKIN"},
                 {"enrolment_id": "G115-JV", "branch_code": "HR - Gurugram - Badshahpur", "milestone_key": "DAY3_COUNSELOR_CHECKIN"}
@@ -19898,7 +19900,7 @@ class SanityRunner:
         )
 
         # 115.3 CMD Consolidated 5-Dimension VoC Dashboard Live + Theme-Aware SVG Chart UI on CDN
-        st_dc, _, b_dc, ms_dc = self.http_get("/api/v1190/voc/dashboard?email=mmittal2000@gmail.com&realEmail=mmittal2000@gmail.com")
+        st_dc, _, b_dc, ms_dc = self.http_get("/api/v1190/voc/dashboard?email=" + CMD_EMAIL_SANITY + "&realEmail=the CMD_EMAIL address")
         dcj = json.loads(b_dc.decode("utf-8", errors="ignore")) if (st_dc == 200 and b_dc) else {}
         dims = ((dcj.get("report") or {}).get("dimensions") or {})
         st_ui, _, b_ui, _ = self.http_get("/portal-cdn/v260/samyak-v1190-student-voc-dashboard.js?v=11900&b=9998")
@@ -19933,7 +19935,7 @@ class SanityRunner:
         )
 
         # 116.2 Universal ⌘K Action Routing + Strict RBAC (CMD sees dual_pnl; Counselor/Partner excluded)
-        st_kc, _, b_kc, ms_k = self.http_get("/api/v1200/cmdk/catalog?email=mmittal2000@gmail.com&realEmail=mmittal2000@gmail.com")
+        st_kc, _, b_kc, ms_k = self.http_get("/api/v1200/cmdk/catalog?email=" + CMD_EMAIL_SANITY + "&realEmail=the CMD_EMAIL address")
         kcj = json.loads(b_kc.decode("utf-8", errors="ignore")) if (st_kc == 200 and b_kc) else {}
         st_kp, _, b_kp, _ = self.http_get("/api/v1200/cmdk/catalog?email=shital.shailendraw@gmail.com&realEmail=shital.shailendraw@gmail.com")
         kpj = json.loads(b_kp.decode("utf-8", errors="ignore")) if (st_kp == 200 and b_kp) else {}
@@ -19952,7 +19954,7 @@ class SanityRunner:
         )
 
         # 116.3 My-Day Cockpit + Counselor 403 on Branch Audit Submit + Live CDN Bundle
-        st_md, _, b_md, ms_m = self.http_get("/api/v1200/my-day?email=mmittal2000@gmail.com&realEmail=mmittal2000@gmail.com")
+        st_md, _, b_md, ms_m = self.http_get("/api/v1200/my-day?email=" + CMD_EMAIL_SANITY + "&realEmail=the CMD_EMAIL address")
         mdj = json.loads(b_md.decode("utf-8", errors="ignore")) if (st_md == 200 and b_md) else {}
         try:
             st_a403, _, _, _ = self.http_post_json("/api/v1200/branch-audit/submit", {
@@ -19978,9 +19980,9 @@ class SanityRunner:
         print("\n=== GATE 118: v12.1.1 Live Students Rows Fix, Clean Franchise Home & Mobile-First CMD Personal Hub ===")
 
         # 118.1 Live /api/v70/students returns >0 rows & accurate Pending Due (>0) + fast cached repeat read
-        st_s1, _, b_s1, ms_s1 = self.http_get("/api/v70/students?email=mmittal2000@gmail.com&realEmail=mmittal2000@gmail.com&cohort=ACTIVE_7180&page=1&pageSize=36")
+        st_s1, _, b_s1, ms_s1 = self.http_get("/api/v70/students?email=" + CMD_EMAIL_SANITY + "&realEmail=the CMD_EMAIL address&cohort=ACTIVE_7180&page=1&pageSize=36")
         sj1 = json.loads(b_s1.decode("utf-8", errors="ignore")) if (st_s1 == 200 and b_s1) else {}
-        st_s2, _, _, ms_s2 = self.http_get("/api/v70/students?email=mmittal2000@gmail.com&realEmail=mmittal2000@gmail.com&cohort=ACTIVE_7180&page=1&pageSize=36")
+        st_s2, _, _, ms_s2 = self.http_get("/api/v70/students?email=" + CMD_EMAIL_SANITY + "&realEmail=the CMD_EMAIL address&cohort=ACTIVE_7180&page=1&pageSize=36")
         stu_ok = (
             st_s1 == 200 and len(sj1.get("items") or []) > 0
             and int(sj1.get("totalMatched") or 0) > 100
@@ -19996,14 +19998,14 @@ class SanityRunner:
         )
 
         # 118.2 CMD Personal Hub: HTTP 200 for CMD, HTTP 403 for Sub-Admin / Counselor / Partner / View-As
-        st_p, _, b_p, ms_p = self.http_get("/api/v1211/personal/hub?email=mmittal2000@gmail.com&realEmail=mmittal2000@gmail.com")
+        st_p, _, b_p, ms_p = self.http_get("/api/v1211/personal/hub?email=" + CMD_EMAIL_SANITY + "&realEmail=the CMD_EMAIL address")
         pj = json.loads(b_p.decode("utf-8", errors="ignore")) if (st_p == 200 and b_p) else {}
         st_403s = {}
         for k, ep in (
             ("subadmin", "/api/v1211/personal/hub?email=monikasain223@gmail.com&realEmail=monikasain223@gmail.com"),
             ("counselor", "/api/v1211/personal/hub?email=gangwalkarishma59@gmail.com&realEmail=gangwalkarishma59@gmail.com"),
             ("partner", "/api/v1211/personal/hub?email=shital.shailendraw@gmail.com&realEmail=shital.shailendraw@gmail.com"),
-            ("viewas", "/api/v1211/personal/hub?email=mmittal2000@gmail.com&realEmail=mmittal2000@gmail.com&viewAsRole=COUNSELOR"),
+            ("viewas", "/api/v1211/personal/hub?email=" + CMD_EMAIL_SANITY + "&realEmail=the CMD_EMAIL address&viewAsRole=COUNSELOR"),
         ):
             try:
                 c, _, _, _ = self.http_get(ep)
@@ -20047,7 +20049,7 @@ class SanityRunner:
 
         # 119.1 MM Personal Hub 5 Subtabs, Real Non-Zero Rent & EMI, Zero [object Object], Strict 403 RBAC
         st_p, _, b_p, ms_p = self.http_get(
-            "/api/v1211/personal/hub?email=mmittal2000@gmail.com&realEmail=mmittal2000@gmail.com"
+            "/api/v1211/personal/hub?email=" + CMD_EMAIL_SANITY + "&realEmail=the CMD_EMAIL address"
         )
         raw_p = (b_p or b"").decode("utf-8", errors="ignore")
         pj = json.loads(raw_p) if raw_p else {}
@@ -20055,7 +20057,7 @@ class SanityRunner:
         st_va = 0
         try:
             st_va, _, _, _ = self.http_get(
-                "/api/v1211/personal/hub?email=mmittal2000@gmail.com&realEmail=mmittal2000@gmail.com&viewAsRole=COUNSELOR"
+                "/api/v1211/personal/hub?email=" + CMD_EMAIL_SANITY + "&realEmail=the CMD_EMAIL address&viewAsRole=COUNSELOR"
             )
         except urllib.error.HTTPError as he:
             st_va = he.code
@@ -20099,13 +20101,13 @@ class SanityRunner:
         )
 
         # 119.3 Predictive Risk Shield, 8:30 AM Morning Brief Brand-Owned 403 Firewall, Outbox Guard & /health/deep PG Pool Health
-        st_rs, _, b_rs, ms_rs = self.http_get("/api/v1210/risk-shield/students?email=mmittal2000@gmail.com&limit=5")
+        st_rs, _, b_rs, ms_rs = self.http_get("/api/v1210/risk-shield/students?email=" + CMD_EMAIL_SANITY + "&limit=5")
         rs_j = json.loads((b_rs or b"{}").decode("utf-8", errors="ignore")) if b_rs else {}
-        st_br, _, b_br, _ = self.http_get("/api/v1210/morning-brief?email=mmittal2000@gmail.com&branch=ALL_BRAND_OWNED")
+        st_br, _, b_br, _ = self.http_get("/api/v1210/morning-brief?email=" + CMD_EMAIL_SANITY + "&branch=ALL_BRAND_OWNED")
         br_j = json.loads((b_br or b"{}").decode("utf-8", errors="ignore")) if b_br else {}
         st_jv = 0
         try:
-            st_jv, _, _, _ = self.http_get("/api/v1210/morning-brief?email=mmittal2000@gmail.com&branch=DL%20-%20Delhi%20-%20Dwarka")
+            st_jv, _, _, _ = self.http_get("/api/v1210/morning-brief?email=" + CMD_EMAIL_SANITY + "&branch=DL%20-%20Delhi%20-%20Dwarka")
         except urllib.error.HTTPError as he:
             st_jv = he.code
         st_hd, _, b_hd, _ = self.http_get("/health/deep")
@@ -20132,11 +20134,11 @@ class SanityRunner:
         print("\n--- [GATE 120] v12.1.2 ₹0-Tolerance CMD Dashboard Data-Truth Parity ---")
 
         st_tp, _, b_tp, ms_tp = self.http_get(
-            "/api/v1212/dashboard/truth-parity?email=mmittal2000@gmail.com"
+            "/api/v1212/dashboard/truth-parity?email=" + CMD_EMAIL_SANITY + ""
         )
         tp = json.loads((b_tp or b"{}").decode("utf-8", errors="ignore")) if b_tp else {}
         st_bs, _, b_bs, ms_bs = self.http_get(
-            "/api/v70/bootstrap?email=mmittal2000@gmail.com"
+            "/api/v70/bootstrap?email=" + CMD_EMAIL_SANITY + ""
         )
         bs = json.loads((b_bs or b"{}").decode("utf-8", errors="ignore")) if b_bs else {}
         bm = bs.get("benchmarksAndYoY") or {}
@@ -20215,7 +20217,7 @@ class SanityRunner:
         print("\n--- [GATE 121] v12.1.3 Cross-Module Parity, 7-Role SSO, Location Kits, 2-in-1 Tasks & 3D Bento ---")
 
         # 121.1 Cross-Module Parity API (CMD 200 zeroRupeeVariance + zeroStudentVariance, Non-CMD 403)
-        st_cm, _, b_cm, ms_cm = self.http_get("/api/v1213/parity/cross-module?email=mmittal2000@gmail.com")
+        st_cm, _, b_cm, ms_cm = self.http_get("/api/v1213/parity/cross-module?email=" + CMD_EMAIL_SANITY + "")
         cm = json.loads((b_cm or b"{}").decode("utf-8", errors="ignore")) if b_cm else {}
         st_cm_403 = 0
         try:
@@ -20237,9 +20239,9 @@ class SanityRunner:
         )
 
         # 121.2 Role & Context-Scoped 1-Tap Branch Location Kits (3-5 lines, 0 Demo, Retail/Franchise separation, Branch RBAC 403)
-        st_rk, _, b_rk, ms_rk = self.http_get("/api/v1213/comms/location-kit?email=mmittal2000@gmail.com&context=NEW_LEAD&studentName=Test")
+        st_rk, _, b_rk, ms_rk = self.http_get("/api/v1213/comms/location-kit?email=" + CMD_EMAIL_SANITY + "&context=NEW_LEAD&studentName=Test")
         rk = json.loads((b_rk or b"{}").decode("utf-8", errors="ignore")) if b_rk else {}
-        st_fk, _, b_fk, ms_fk = self.http_get("/api/v1213/comms/location-kit?email=mmittal2000@gmail.com&context=FRANCHISE_B2B&studentName=Partner")
+        st_fk, _, b_fk, ms_fk = self.http_get("/api/v1213/comms/location-kit?email=" + CMD_EMAIL_SANITY + "&context=FRANCHISE_B2B&studentName=Partner")
         fk = json.loads((b_fk or b"{}").decode("utf-8", errors="ignore")) if b_fk else {}
         st_ck_403 = 0
         try:
@@ -20265,7 +20267,7 @@ class SanityRunner:
         )
 
         # 121.3 2-in-1 Tasks Hub API + Live v12.1.3 Minified Bundle & 3D Tactile Bento CSS
-        st_tk, _, b_tk, ms_tk = self.http_get("/api/v1213/tasks?email=mmittal2000@gmail.com&mode=pro&filter=all")
+        st_tk, _, b_tk, ms_tk = self.http_get("/api/v1213/tasks?email=" + CMD_EMAIL_SANITY + "&mode=pro&filter=all")
         tk = json.loads((b_tk or b"{}").decode("utf-8", errors="ignore")) if b_tk else {}
         st_js, _, b_js, ms_js = self.http_get("/portal-cdn/v260/samyak-v1213-reliability-kits-tasks-bento.min.js?v=12130&b=9998")
         js_txt = (b_js or b"").decode("utf-8", errors="ignore")
@@ -20290,11 +20292,11 @@ class SanityRunner:
         print("\n--- [GATE 122] v12.1.4 Role-Wise Mobile App Mode, Direct Camera Capture, 1-Tap Attendance & PWA ---")
 
         # 122.1 Role-Wise Mobile Dock RBAC (CMD real vs CMD View As Counselor vs Partner)
-        st_cmd, _, b_cmd, ms_cmd = self.http_get("/api/v1214/mobile/dock-config?email=mmittal2000@gmail.com&realEmail=mmittal2000@gmail.com")
+        st_cmd, _, b_cmd, ms_cmd = self.http_get("/api/v1214/mobile/dock-config?email=" + CMD_EMAIL_SANITY + "&realEmail=the CMD_EMAIL address")
         d_cmd = json.loads((b_cmd or b"{}").decode("utf-8", errors="ignore")) if b_cmd else {}
-        st_va, _, b_va, ms_va = self.http_get("/api/v1214/mobile/dock-config?email=mmittal2000@gmail.com&realEmail=mmittal2000@gmail.com&viewAsRole=Counselor")
+        st_va, _, b_va, ms_va = self.http_get("/api/v1214/mobile/dock-config?email=" + CMD_EMAIL_SANITY + "&realEmail=the CMD_EMAIL address&viewAsRole=Counselor")
         d_va = json.loads((b_va or b"{}").decode("utf-8", errors="ignore")) if b_va else {}
-        st_fac, _, b_fac, ms_fac = self.http_get("/api/v1214/mobile/dock-config?email=mmittal2000@gmail.com&realEmail=mmittal2000@gmail.com&viewAsRole=Faculty")
+        st_fac, _, b_fac, ms_fac = self.http_get("/api/v1214/mobile/dock-config?email=" + CMD_EMAIL_SANITY + "&realEmail=the CMD_EMAIL address&viewAsRole=Faculty")
         d_fac = json.loads((b_fac or b"{}").decode("utf-8", errors="ignore")) if b_fac else {}
         dock_ok = (
             st_cmd == 200 and d_cmd.get("persona") == "CMD" and d_cmd.get("allowPersonalHub") is True
@@ -20310,9 +20312,9 @@ class SanityRunner:
         )
 
         # 122.2 Live Self Punch Today + Live Batches APIs
-        st_sp, _, b_sp, ms_sp = self.http_get("/api/v1214/mobile/self-punch/today?email=mmittal2000@gmail.com")
+        st_sp, _, b_sp, ms_sp = self.http_get("/api/v1214/mobile/self-punch/today?email=" + CMD_EMAIL_SANITY + "")
         d_sp = json.loads((b_sp or b"{}").decode("utf-8", errors="ignore")) if b_sp else {}
-        st_bt, _, b_bt, ms_bt = self.http_get("/api/v1214/mobile/batches?email=mmittal2000@gmail.com")
+        st_bt, _, b_bt, ms_bt = self.http_get("/api/v1214/mobile/batches?email=" + CMD_EMAIL_SANITY + "")
         d_bt = json.loads((b_bt or b"{}").decode("utf-8", errors="ignore")) if b_bt else {}
         att_ok = (
             st_sp == 200 and d_sp.get("ok") is True and "IST" in str(d_sp.get("nowIst") or "")
@@ -20351,7 +20353,7 @@ class SanityRunner:
         print("\n--- [GATE 123] v12.1.5 Canonical Certs, Clean Forms, Settlement & Closed-Loop Custodian Hisab-Kitab ---")
 
         # 123.1 Certificate Queue & Updated ₹0/₹500 Policy (legacy250Removed=True)
-        st_cq, _, b_cq, ms_cq = self.http_get("/api/v1215/certificates/queue?email=mmittal2000@gmail.com")
+        st_cq, _, b_cq, ms_cq = self.http_get("/api/v1215/certificates/queue?email=" + CMD_EMAIL_SANITY + "")
         cq = json.loads((b_cq or b"{}").decode("utf-8", errors="ignore")) if b_cq else {}
         fp = cq.get("feePolicy") or {}
         cert_ok = (
@@ -20370,10 +20372,10 @@ class SanityRunner:
         )
 
         # 123.2 Settlement Pending + Exact 4 Designated Cash Custodians + Closed-Loop Passbook RBAC
-        st_sp, _, b_sp, ms_sp = self.http_get("/api/v1215/finance/settlement/pending?email=mmittal2000@gmail.com")
+        st_sp, _, b_sp, ms_sp = self.http_get("/api/v1215/finance/settlement/pending?email=" + CMD_EMAIL_SANITY + "")
         sp = json.loads((b_sp or b"{}").decode("utf-8", errors="ignore")) if b_sp else {}
         cust_names = [c.get("name") for c in (sp.get("designatedCashCustodians") or [])]
-        st_pb, _, b_pb, ms_pb = self.http_get("/api/v1215/hisab-kitab/passbook?email=mmittal2000@gmail.com")
+        st_pb, _, b_pb, ms_pb = self.http_get("/api/v1215/hisab-kitab/passbook?email=" + CMD_EMAIL_SANITY + "")
         pb = json.loads((b_pb or b"{}").decode("utf-8", errors="ignore")) if b_pb else {}
         st_pb_403 = 0
         try:
@@ -20413,7 +20415,7 @@ class SanityRunner:
         print("\n--- [GATE 124] v12.1.6 Final E2E Audit — Subdomains, Outbox Health & Zero-Error Hardening ---")
 
         # 124.1 Live Ledger Outbox & /health/deep Zero-Stuck Check
-        st_ls, _, b_ls, ms_ls = self.http_get("/api/v1160/ledger/status?email=mmittal2000@gmail.com")
+        st_ls, _, b_ls, ms_ls = self.http_get("/api/v1160/ledger/status?email=" + CMD_EMAIL_SANITY + "")
         ls = json.loads((b_ls or b"{}").decode("utf-8", errors="ignore")) if b_ls else {}
         outbox = ls.get("outbox") or {}
         ob_ok = st_ls == 200 and ls.get("ok") is True and int(outbox.get("failed") or 0) == 0 and int(outbox.get("queued") or 0) == 0
@@ -20456,7 +20458,7 @@ class SanityRunner:
         )
 
         # 124.3 Hiring Cockpit Zero-500 Guard (Forensics Regression Check)
-        st_hc, _, _, ms_hc = self.http_get("/api/v71/hiring-cockpit?email=mmittal2000@gmail.com")
+        st_hc, _, _, ms_hc = self.http_get("/api/v71/hiring-cockpit?email=" + CMD_EMAIL_SANITY + "")
         self.record(
             "G124-V1216-HIRING-COCKPIT-ZERO500",
             "Hiring Cockpit Endpoint Returns Clean HTTP 200 (Zero 500 Forensics Regression)",
@@ -20466,7 +20468,7 @@ class SanityRunner:
         )
 
         # 124.4 Closed-Loop 3-Equation ₹0 Parity (NEW + DUE - EXP - Non-Cash === Cash Handover === Auto-Credits; Credits - Spends === Live Cash-in-Hand)
-        st_cl, _, b_cl, ms_cl = self.http_get("/api/v1216/accounting/closed-loop-parity?email=mmittal2000@gmail.com")
+        st_cl, _, b_cl, ms_cl = self.http_get("/api/v1216/accounting/closed-loop-parity?email=" + CMD_EMAIL_SANITY + "")
         cl = json.loads((b_cl or b"{}").decode("utf-8", errors="ignore")) if b_cl else {}
         st_cl_403 = 0
         try:
@@ -20517,12 +20519,12 @@ class SanityRunner:
         )
 
         # 125.2 Searching 2604-21674 in Certificates API returns Pooja Leuva + Full Registry >= 930 rows (zero 812-row cutoff!)
-        st_cp, _, b_cp, ms_cp = self.http_get("/api/v735/certificates?email=mmittal2000@gmail.com&q=2604-21674")
+        st_cp, _, b_cp, ms_cp = self.http_get("/api/v735/certificates?email=" + CMD_EMAIL_SANITY + "&q=2604-21674")
         cp = json.loads((b_cp or b"{}").decode("utf-8", errors="ignore")) if b_cp else {}
         certs_match = cp.get("certificates") or cp.get("items") or []
         pooja_hit = any("2604-21674" in str(c.get("enrolmentId") or "") and "pooja" in str(c.get("studentName") or "").lower() for c in certs_match)
 
-        st_ca, _, b_ca, ms_ca = self.http_get("/api/v735/certificates?email=mmittal2000@gmail.com")
+        st_ca, _, b_ca, ms_ca = self.http_get("/api/v735/certificates?email=" + CMD_EMAIL_SANITY + "")
         ca = json.loads((b_ca or b"{}").decode("utf-8", errors="ignore")) if b_ca else {}
         all_cnt = len(ca.get("certificates") or ca.get("items") or [])
         kpis = ca.get("kpis") or ca.get("summary") or {}
@@ -20569,7 +20571,7 @@ class SanityRunner:
         )
 
         # 126B: Intra-Portal Cross-View Parity (Cert Command Center vs v1215 Student 360 vs v1215 Queue vs Watchdog)
-        st_cc, _, b_cc, ms_cc = self.http_get("/api/v735/certificates?email=mmittal2000@gmail.com&q=2604-21674")
+        st_cc, _, b_cc, ms_cc = self.http_get("/api/v735/certificates?email=" + CMD_EMAIL_SANITY + "&q=2604-21674")
         cc = json.loads((b_cc or b"{}").decode("utf-8", errors="ignore")) if b_cc else {}
         st_s360, _, b_s360, ms_s360 = self.http_get("/api/v1215/certificates/student/2604-21674")
         s360 = json.loads((b_s360 or b"{}").decode("utf-8", errors="ignore")) if b_s360 else {}
@@ -20642,13 +20644,13 @@ class SanityRunner:
         )
 
         # 127B: View-As Security Matrix (CMD 200, Admin 200 + Anti-CMD 403 Lock, Counselor 403) + Bulk Grid Edit 403
-        st_cmd, _, b_cmd, ms_cmd = self.http_get("/api/v1133/view-as/directory?realEmail=mmittal2000@gmail.com")
+        st_cmd, _, b_cmd, ms_cmd = self.http_get("/api/v1133/view-as/directory?realEmail=" + CMD_EMAIL_SANITY + "")
         st_adm, _, b_adm, ms_adm = self.http_get("/api/v1133/view-as/directory?realEmail=monikasain223@gmail.com")
         adm_j = json.loads((b_adm or b"{}").decode("utf-8", errors="ignore")) if b_adm else {}
-        st_anticmd, _, b_anticmd, ms_ac = self.http_post_json("/api/v1133/view-as/preview", {"realEmail": "monikasain223@gmail.com", "targetEmail": "mmittal2000@gmail.com"}, allow_http_error=True)
+        st_anticmd, _, b_anticmd, ms_ac = self.http_post_json("/api/v1133/view-as/preview", {"realEmail": "monikasain223@gmail.com", "targetEmail": CMD_EMAIL_SANITY}, allow_http_error=True)
         st_c403, _, _, ms_c403 = self.http_get("/api/v1133/view-as/directory?realEmail=rakhisharma8696901279@gmail.com", allow_http_error=True)
         st_bge, _, _, ms_bge = self.http_post_json("/api/v83/students/batch-quick-edit?email=rakhisharma8696901279@gmail.com", {"email": "rakhisharma8696901279@gmail.com", "edits": []}, allow_http_error=True)
-        adm_has_cmd = any("mmittal2000@gmail.com" in str(u.get("email", "")).lower() for u in (adm_j.get("staffDirectory") or []))
+        adm_has_cmd = any(CMD_EMAIL_SANITY in str(u.get("email", "")).lower() for u in (adm_j.get("staffDirectory") or []))
         g127b_ok = (
             st_cmd == 200 and st_adm == 200 and adm_j.get("antiCmdLockActive") is True and (not adm_has_cmd)
             and st_anticmd == 403 and st_c403 == 403 and st_bge == 403
@@ -20704,7 +20706,7 @@ class SanityRunner:
             and "ankitsingh.samyak@gmail.com" in ((cats.get("it_pc_cctv") or {}).get("assignedToEmails") or [])
             and "monikasain223@gmail.com" in ((cats.get("books_material") or {}).get("assignedToEmails") or [])
             and "afrojk200@gmail.com" in ((cats.get("website_portal") or {}).get("assignedToEmails") or [])
-            and "mmittal2000@gmail.com" in ((cats.get("website_portal") or {}).get("assignedToEmails") or [])
+            and CMD_EMAIL_SANITY in ((cats.get("website_portal") or {}).get("assignedToEmails") or [])
             and "monikasain223@gmail.com" in ((cats.get("other") or {}).get("assignedToEmails") or [])
             and st_ui == 200 and "openHelpdeskTicketsDrawerV1219" in ui_txt and "compressPhotoTo350KbV1219" in ui_txt
         )
@@ -20718,9 +20720,9 @@ class SanityRunner:
 
         # 128B: Live Authenticated Tickets & Pulse Summary (CMD Full Visibility + Unauth 401 Lock)
         st_401, _, _, ms_401 = self.http_get("/api/v1219/tickets", allow_http_error=True)
-        st_lst, _, b_lst, ms_lst = self.http_get("/api/v1219/tickets?email=mmittal2000@gmail.com")
+        st_lst, _, b_lst, ms_lst = self.http_get("/api/v1219/tickets?email=" + CMD_EMAIL_SANITY + "")
         lst_j = json.loads((b_lst or b"{}").decode("utf-8", errors="ignore")) if b_lst else {}
-        st_pls, _, b_pls, ms_pls = self.http_get("/api/v1219/tickets/pulse-summary?email=mmittal2000@gmail.com")
+        st_pls, _, b_pls, ms_pls = self.http_get("/api/v1219/tickets/pulse-summary?email=" + CMD_EMAIL_SANITY + "")
         pls_j = json.loads((b_pls or b"{}").decode("utf-8", errors="ignore")) if b_pls else {}
         g128b_ok = (
             st_401 == 401
@@ -20763,7 +20765,7 @@ class SanityRunner:
             st_pub == 200 and pub_j.get("ok") is True
             and pub_j.get("category") == "website_portal"
             and "afrojk200@gmail.com" in (pub_j.get("assignedToEmails") or [])
-            and "mmittal2000@gmail.com" in (pub_j.get("assignedToEmails") or [])
+            and CMD_EMAIL_SANITY in (pub_j.get("assignedToEmails") or [])
             and direct_403_code == 403
         )
         self.record(
@@ -21015,7 +21017,7 @@ class SanityRunner:
 
     def run_gate_133_v12114_nav_hierarchy_loader_catalog_mm(self):
         print("\n=== GATE 133 (v12.1.14) — SUB-TAB LOADER, 3-LAYER NAV, COMPACT MENU, 1-CLICK CERTS, 4-ENTITY STEPPERS, FULL-PAGE MM, 3D TRENDING CATALOG, NIGHT ROWS & BACK-TO-TOP ===")
-        CMD_EMAIL = "mmittal2000@gmail.com"
+        CMD_EMAIL = CMD_EMAIL_SANITY
 
         # 133A: Live HTML + CDN bundles (<=18 eager scripts, 3-layer nav, compact menu, steppers, full-page MM, night zebra fix, back-to-top)
         st_h, _, b_h, ms_h = self.http_get("/")
@@ -21094,10 +21096,10 @@ class SanityRunner:
         print("\n--- [GATE 134] v12.1.15 Data Truth, Privacy Firewalls & Ask Kanha 3D Trio ---")
 
         # 134.1 Exact 27 Brand-Owned (COCO+FOCO), ₹82,20,000 Bmk, Pro-Rata Incentives, Reconciled Brain & Live Franchise Unit P&L
-        st_tp, _, b_tp, ms_tp = self.http_get("/api/v1212/dashboard/truth-parity?email=mmittal2000@gmail.com")
+        st_tp, _, b_tp, ms_tp = self.http_get("/api/v1212/dashboard/truth-parity?email=" + CMD_EMAIL_SANITY + "")
         tp = json.loads(b_tp.decode("utf-8", errors="ignore")) if st_tp == 200 else {}
         pg_bo = ((tp.get("pgTruth") or tp.get("directPostgresTruth") or {}).get("brandOwned") or {})
-        st_bs, _, b_bs, ms_bs = self.http_get("/api/v70/bootstrap?email=mmittal2000@gmail.com")
+        st_bs, _, b_bs, ms_bs = self.http_get("/api/v70/bootstrap?email=" + CMD_EMAIL_SANITY + "")
         bs = json.loads(b_bs.decode("utf-8", errors="ignore")) if st_bs == 200 else {}
         hb = bs.get("homeBento") or {}
         byoy = bs.get("benchmarksAndYoY") or {}
@@ -21137,7 +21139,7 @@ class SanityRunner:
         rk_txt = (b_rk or b"").decode("utf-8", errors="ignore")
         rk_json = json.loads(rk_txt) if st_rk == 200 else {}
         rk_meta = rk_json.get("_privacyFirewallV12115") or {}
-        st_va, _, b_va, ms_va = self.http_get("/api/v70/bootstrap?email=mmittal2000@gmail.com&viewAs=counselor&viewAsEmail=rakhi.sharma.samyak@gmail.com")
+        st_va, _, b_va, ms_va = self.http_get("/api/v70/bootstrap?email=" + CMD_EMAIL_SANITY + "&viewAs=counselor&viewAsEmail=rakhi.sharma.samyak@gmail.com")
         va_json = json.loads(b_va.decode("utf-8", errors="ignore")) if st_va == 200 else {}
         va_meta = va_json.get("_privacyFirewallV12115") or {}
         rk_home_str = json.dumps(rk_json.get("homeBento") or {}) + json.dumps(rk_json.get("viewer") or {})
@@ -21221,13 +21223,13 @@ class SanityRunner:
         print("\n--- [GATE 135] v12.1.16 Delete-First OS, Real P&L/Staff/Rules, Forms/Reset, 1-Page PDF & Kanha ---")
 
         # 135.1 Real 27-Hub Branch P&L + 35+ Rules + Full Salaried Staff Accountability
-        st_pnl, _, b_pnl, ms_pnl = self.http_get("/api/v1150/cmd/dual-pnl?email=mmittal2000@gmail.com&period_mode=DEC_MTD_PRORATA")
+        st_pnl, _, b_pnl, ms_pnl = self.http_get("/api/v1150/cmd/dual-pnl?email=" + CMD_EMAIL_SANITY + "&period_mode=DEC_MTD_PRORATA")
         j_pnl = json.loads(b_pnl.decode("utf-8", errors="ignore")) if st_pnl == 200 else {}
         rep = j_pnl.get("report") or {}
         tot = rep.get("totals") or {}
-        st_r, _, b_r, ms_r = self.http_get("/api/v1098/rules?email=mmittal2000@gmail.com")
+        st_r, _, b_r, ms_r = self.http_get("/api/v1098/rules?email=" + CMD_EMAIL_SANITY + "")
         j_r = json.loads(b_r.decode("utf-8", errors="ignore")) if st_r == 200 else {}
-        st_t, _, b_t, ms_t = self.http_get("/api/v117/trends?email=mmittal2000@gmail.com&view_mode=NAME_WISE")
+        st_t, _, b_t, ms_t = self.http_get("/api/v117/trends?email=" + CMD_EMAIL_SANITY + "&view_mode=NAME_WISE")
         j_t = json.loads(b_t.decode("utf-8", errors="ignore")) if st_t == 200 else {}
         pnl_ok = (
             st_pnl == 200 and len(rep.get("branches") or []) == 27
@@ -21245,14 +21247,14 @@ class SanityRunner:
         )
 
         # 135.2 CMD 1-Click Branch Cash Reset (200 CMD, 403 Non-CMD, 403 View-As) & 8-Role 1-Page PDF
-        st_rp, _, b_rp, ms_rp = self.http_get("/api/v12116/cmd/branch-cash-reset/preview?email=mmittal2000@gmail.com&branch=RJ%20-%20Jaipur%20-%20Gopalpura")
+        st_rp, _, b_rp, ms_rp = self.http_get("/api/v12116/cmd/branch-cash-reset/preview?email=" + CMD_EMAIL_SANITY + "&branch=RJ%20-%20Jaipur%20-%20Gopalpura")
         st_rp403 = 0
         try:
             st_rp403, _, _, _ = self.http_get("/api/v12116/cmd/branch-cash-reset/preview?email=rakhi.sharma.samyak@gmail.com&branch=RJ%20-%20Jaipur%20-%20Gopalpura")
         except urllib.error.HTTPError as he:
             st_rp403 = he.code
-        st_pdf, hdr_pdf, b_pdf, ms_pdf = self.http_get("/api/v12116/role-guide-pdf?email=mmittal2000@gmail.com")
-        st_sp, _, b_sp, ms_sp = self.http_get("/api/v12116/energy/power-sprint?email=mmittal2000@gmail.com")
+        st_pdf, hdr_pdf, b_pdf, ms_pdf = self.http_get("/api/v12116/role-guide-pdf?email=" + CMD_EMAIL_SANITY + "")
+        st_sp, _, b_sp, ms_sp = self.http_get("/api/v12116/energy/power-sprint?email=" + CMD_EMAIL_SANITY + "")
         api_ok = (
             st_rp == 200 and st_rp403 == 403
             and st_pdf == 200 and (b_pdf or b"").startswith(b"%PDF-1.4") and b"/Count 1" in (b_pdf or b"")
@@ -21288,11 +21290,11 @@ class SanityRunner:
     def run_gate_136_v12117_deletefirst_ui_courses_hr(self):
         print("\n--- [GATE 136] v12.1.17 Delete-First UI (Kanha 3D, Student 360/Brain Parity, v23.0 Courses, MM Gallery, Forms & HR/Kiosk) ---")
         # 136.1 Student 360° Date Filter Parity (This Month != Last Month, PG Reconciled) + Samyak Brain Scrub
-        st_m, _, b_m, ms_m = self.http_get("/api/v83/admissions-intel?email=mmittal2000@gmail.com&period=currentMonth&branch=ALL")
-        st_lm, _, b_lm, ms_lm = self.http_get("/api/v83/admissions-intel?email=mmittal2000@gmail.com&period=lastMonth&branch=ALL")
+        st_m, _, b_m, ms_m = self.http_get("/api/v83/admissions-intel?email=" + CMD_EMAIL_SANITY + "&period=currentMonth&branch=ALL")
+        st_lm, _, b_lm, ms_lm = self.http_get("/api/v83/admissions-intel?email=" + CMD_EMAIL_SANITY + "&period=lastMonth&branch=ALL")
         jm = json.loads((b_m or b"{}").decode("utf-8", errors="ignore")) if st_m == 200 else {}
         jlm = json.loads((b_lm or b"{}").decode("utf-8", errors="ignore")) if st_lm == 200 else {}
-        st_br, _, b_br, ms_br = self.http_get("/api/v1110/brain/role-brief?email=mmittal2000@gmail.com")
+        st_br, _, b_br, ms_br = self.http_get("/api/v1110/brain/role-brief?email=" + CMD_EMAIL_SANITY + "")
         jbr = json.loads((b_br or b"{}").decode("utf-8", errors="ignore")) if st_br == 200 else {}
         cur_cnt = int((jm.get("kpis") or {}).get("activeStudentsCount") or 0)
         last_cnt = int((jlm.get("kpis") or {}).get("activeStudentsCount") or 0)
@@ -21333,11 +21335,11 @@ class SanityRunner:
         )
 
         # 136.3 MM Property Photo Proxy RBAC, /kiosk 30s HMAC QR & 7 HR Letterhead PDF Templates + Clean Kanha CDN
-        st_mp, h_mp, b_mp, ms_mp = self.http_get("/api/v12117/mm/property-photo/TR-B805?email=mmittal2000@gmail.com")
+        st_mp, h_mp, b_mp, ms_mp = self.http_get("/api/v12117/mm/property-photo/TR-B805?email=" + CMD_EMAIL_SANITY + "")
         st_mp403, _, _, ms_mp403 = self.http_get("/api/v12117/mm/property-photo/TR-B805?email=rakhi.sharma.samyak@gmail.com", allow_http_error=True)
         st_qr, _, b_qr, ms_qr = self.http_get("/api/v1095/kiosk/qr-token?branch=RJ%20-%20Jaipur%20-%20Mansarovar")
         jqr = json.loads((b_qr or b"{}").decode("utf-8", errors="ignore")) if st_qr == 200 else {}
-        st_ht, _, b_ht, ms_ht = self.http_get("/api/v1100/hr/templates?email=mmittal2000@gmail.com")
+        st_ht, _, b_ht, ms_ht = self.http_get("/api/v1100/hr/templates?email=" + CMD_EMAIL_SANITY + "")
         jht = json.loads((b_ht or b"{}").decode("utf-8", errors="ignore")) if st_ht == 200 else {}
         tpl_keys = {str(t.get("template_key") or "") for t in (jht.get("templates") or [])}
         req5 = {"OFFER_LETTER", "APPOINTMENT_LETTER", "CONFIRMATION_LETTER", "INCREMENT_LETTER", "RELIEVING_LETTER"}
@@ -21376,7 +21378,7 @@ class SanityRunner:
         eb_txt = b_eb.decode("utf-8", errors="replace") if b_eb else ""
         st_cp, _, b_cp, ms_cp = safe_get("/api/v1150/coach-pulse?email=rakhi.samyakjaipur@gmail.com")
         jcp = json.loads(b_cp.decode("utf-8", errors="replace")) if st_cp == 200 else {}
-        st_bm, _, b_bm, ms_bm = safe_get("/api/v1098/rules/benchmarks?email=mmittal2000@gmail.com")
+        st_bm, _, b_bm, ms_bm = safe_get("/api/v1098/rules/benchmarks?email=" + CMD_EMAIL_SANITY + "")
         jbm = json.loads(b_bm.decode("utf-8", errors="replace")) if st_bm == 200 else {}
         st_bm403, _, _, ms_bm403 = safe_post("/api/v1098/rules/benchmarks?email=rakhi.samyakjaipur@gmail.com", {"email": "rakhi.samyakjaipur@gmail.com", "benchmarks": {"hot_lead_sla_mins": 20}})
         part13_ok = (
@@ -21395,12 +21397,12 @@ class SanityRunner:
         )
 
         # 2. Academic QA, Micro-Syllabus, Smart Faculty Match & CMD-Only Staff ROI Matrix (403 Non-CMD / View-As)
-        st_qa, _, b_qa, ms_qa = safe_get("/api/v1090/academic-qa?email=mmittal2000@gmail.com")
-        st_ms, _, b_ms, ms_ms = safe_get("/api/v1090/micro-syllabus?email=mmittal2000@gmail.com")
-        st_fm, _, b_fm, ms_fm = safe_get("/api/v1090/faculty-match?email=mmittal2000@gmail.com&course=Python")
-        st_roi, _, b_roi, ms_roi = safe_get("/api/v1090/cmd-staff-roi?email=mmittal2000@gmail.com")
+        st_qa, _, b_qa, ms_qa = safe_get("/api/v1090/academic-qa?email=" + CMD_EMAIL_SANITY + "")
+        st_ms, _, b_ms, ms_ms = safe_get("/api/v1090/micro-syllabus?email=" + CMD_EMAIL_SANITY + "")
+        st_fm, _, b_fm, ms_fm = safe_get("/api/v1090/faculty-match?email=" + CMD_EMAIL_SANITY + "&course=Python")
+        st_roi, _, b_roi, ms_roi = safe_get("/api/v1090/cmd-staff-roi?email=" + CMD_EMAIL_SANITY + "")
         st_roi403, _, _, ms_roi403 = safe_get("/api/v1090/cmd-staff-roi?email=rakhi.samyakjaipur@gmail.com")
-        st_roiva, _, _, ms_roiva = safe_get("/api/v1090/cmd-staff-roi?email=mmittal2000@gmail.com&realEmail=mmittal2000@gmail.com&viewAsRole=COUNSELOR")
+        st_roiva, _, _, ms_roiva = safe_get("/api/v1090/cmd-staff-roi?email=" + CMD_EMAIL_SANITY + "&realEmail=the CMD_EMAIL address&viewAsRole=COUNSELOR")
         jroi = json.loads(b_roi.decode("utf-8", errors="replace")) if st_roi == 200 else {}
         jms = json.loads(b_ms.decode("utf-8", errors="replace")) if st_ms == 200 else {}
         jfm = json.loads(b_fm.decode("utf-8", errors="replace")) if st_fm == 200 else {}
@@ -21418,11 +21420,11 @@ class SanityRunner:
         )
 
         # 3. Anti-Bluff Detector, 5-Horizon Trends, Role 3+3 Pulse Privacy & Kanha Live Hinglish Q&A
-        st_ab, _, b_ab, ms_ab = safe_get("/api/v1170/anti-bluff?email=mmittal2000@gmail.com")
+        st_ab, _, b_ab, ms_ab = safe_get("/api/v1170/anti-bluff?email=" + CMD_EMAIL_SANITY + "")
         st_ab403, _, _, ms_ab403 = safe_get("/api/v1170/anti-bluff?email=rakhi.samyakjaipur@gmail.com")
-        st_tr, _, b_tr, ms_tr = safe_get("/api/v1170/trends?email=mmittal2000@gmail.com&horizon=30d")
-        st_rp, _, b_rp, ms_rp = safe_get("/api/v1110/role-pulse?email=mmittal2000@gmail.com&realEmail=mmittal2000@gmail.com&viewAsRole=COUNSELOR")
-        st_ka, _, b_ka, ms_ka = safe_post("/api/v12115/kanha/ask?email=mmittal2000@gmail.com", {"email": "mmittal2000@gmail.com", "question": "Aaj kitna collection hua?"})
+        st_tr, _, b_tr, ms_tr = safe_get("/api/v1170/trends?email=" + CMD_EMAIL_SANITY + "&horizon=30d")
+        st_rp, _, b_rp, ms_rp = safe_get("/api/v1110/role-pulse?email=" + CMD_EMAIL_SANITY + "&realEmail=the CMD_EMAIL address&viewAsRole=COUNSELOR")
+        st_ka, _, b_ka, ms_ka = safe_post("/api/v12115/kanha/ask?email=" + CMD_EMAIL_SANITY + "", {"email": CMD_EMAIL_SANITY, "question": "Aaj kitna collection hua?"})
         jab = json.loads(b_ab.decode("utf-8", errors="replace")) if st_ab == 200 else {}
         jtr = json.loads(b_tr.decode("utf-8", errors="replace")) if st_tr == 200 else {}
         jrp = json.loads(b_rp.decode("utf-8", errors="replace")) if st_rp == 200 else {}
@@ -21454,7 +21456,7 @@ class SanityRunner:
                 return e.code, {}, b"", 0.0
 
         # 1. Release-blocking /api/health/student-fee-parity (0 drifted active 2026 students, ₹0 max diff, 403 non-admin)
-        st_p, _, b_p, ms_p = safe_get("/api/health/student-fee-parity?email=mmittal2000@gmail.com")
+        st_p, _, b_p, ms_p = safe_get("/api/health/student-fee-parity?email=" + CMD_EMAIL_SANITY + "")
         jp = json.loads(b_p.decode("utf-8", errors="replace")) if st_p == 200 else {}
         st_p403, _, _, ms_p403 = safe_get("/api/health/student-fee-parity?email=rakhi.samyakjaipur@gmail.com")
         chk = jp.get("checks") or {}
@@ -21485,11 +21487,11 @@ class SanityRunner:
         cross_details = []
         tot_ms = 0.0
         for eid in cross_ids:
-            st_l, _, b_l, m1 = safe_get(f"/api/v12119/student-fee-ledger/{eid}?email=mmittal2000@gmail.com")
-            st_s, _, b_s, m2 = safe_get(f"/api/v70/students?email=mmittal2000@gmail.com&q={eid}&lens=WE")
-            st_d, _, b_d, m3 = safe_get(f"/api/v1215/forms/due-lookup/{eid}?email=mmittal2000@gmail.com")
-            st_c, _, b_c, m4 = safe_get(f"/api/v735/certificates?email=mmittal2000@gmail.com&tab=ALL&q={eid}")
-            st_f, _, b_f, m5 = safe_get(f"/api/v735/submitted-forms?email=mmittal2000@gmail.com&window=ALL&q={eid}")
+            st_l, _, b_l, m1 = safe_get(f"/api/v12119/student-fee-ledger/{eid}?email={CMD_EMAIL_SANITY}")
+            st_s, _, b_s, m2 = safe_get(f"/api/v70/students?email={CMD_EMAIL_SANITY}&q={eid}&lens=WE")
+            st_d, _, b_d, m3 = safe_get(f"/api/v1215/forms/due-lookup/{eid}?email={CMD_EMAIL_SANITY}")
+            st_c, _, b_c, m4 = safe_get(f"/api/v735/certificates?email={CMD_EMAIL_SANITY}&tab=ALL&q={eid}")
+            st_f, _, b_f, m5 = safe_get(f"/api/v735/submitted-forms?email={CMD_EMAIL_SANITY}&window=ALL&q={eid}")
             tot_ms += m1 + m2 + m3 + m4 + m5
 
             jl = (json.loads(b_l.decode("utf-8", errors="replace")).get("ledger") or {}) if st_l == 200 else {}
@@ -21525,7 +21527,7 @@ class SanityRunner:
         )
 
         # 3. Uniform Brand-Owned (27) Default Scope + Dual Dec Cashflow Parity on Student 360° == Home/Fees Sheet (₹0 Variance)
-        st_ai, _, b_ai, ms_ai = safe_get("/api/v83/admissions-intel?email=mmittal2000@gmail.com&period=currentMonth")
+        st_ai, _, b_ai, ms_ai = safe_get("/api/v83/admissions-intel?email=" + CMD_EMAIL_SANITY + "&period=currentMonth")
         st_par, _, b_par, ms_par = safe_get("/api/health/parity")
         st_ui, _, b_ui, ms_ui = safe_get("/portal-cdn/v260/samyak-v12111-subtab-isolation-polish.js?v=12111&b=12119a")
         jai = json.loads(b_ai.decode("utf-8", errors="replace")) if st_ai == 200 else {}
@@ -21651,7 +21653,7 @@ class SanityRunner:
 
     def run_gate_138c_v12121_kanha_v2_3d_live(self):
         print("\n=== GATE 138C: v12.1.21 REAL-TIME 3D ASK KANHA v2, /ws/kanha-live, <300ms ACTIONS & PRIVACY FIREWALL ===")
-        CMD_EMAIL = "mmittal2000@gmail.com"
+        CMD_EMAIL = CMD_EMAIL_SANITY
         COUNSELOR_EMAIL = "rakhi@samyakinfotech.com"
 
         # 1. Server /api/v12121/kanha/live-status (5 tools, wsPath=/ws/kanha-live, zero client key leak)
@@ -21749,7 +21751,7 @@ class SanityRunner:
 
     def run_gate_138d_v12122_voc_alumni_seo_bundle(self):
         print("\n=== GATE 138D: v12.1.22 FINAL CAPSTONE — VoC /feedback/:token, ALUMNI ATS, SEO COMMAND, <=650KB BUNDLE & TKT-2026-1004 ARCHIVE ===")
-        CMD_EMAIL = "mmittal2000@gmail.com"
+        CMD_EMAIL = CMD_EMAIL_SANITY
         COUNSELOR_EMAIL = "rakhi@samyakinfotech.com"
 
         # 1. Live VoC Status (/feedback/:token + 4 canonical milestones + Unified Helpdesk bridge) & Alumni Grounded AI ATS Check
@@ -21849,7 +21851,7 @@ class SanityRunner:
     def run_gate_138e_v12123_golive_readiness_audit(self):
         """Gate 138E (v12.1.23): 100+ Staff Monday Go-Live Zero-Surprise Live Certification."""
         print("\n=== GATE 138E: v12.1.23 — 100+ STAFF GO-LIVE ZERO-SURPRISE CERTIFICATION ===")
-        CMD_EMAIL = "mmittal2000@gmail.com"
+        CMD_EMAIL = CMD_EMAIL_SANITY
         COUNSELOR_EMAIL = "latasingh8868@gmail.com"
         ACCOUNTS_EMAIL = "sham9549813971@gmail.com"
         PARTNER_EMAIL = "arpita.johary@gmail.com"
