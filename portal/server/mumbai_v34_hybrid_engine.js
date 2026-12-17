@@ -3720,6 +3720,7 @@ ${HEAD_ANTI_FLICKER_V532}
 <script defer src="/portal-cdn/v260/samyak-v12163-truth-ops.js?v=12163&g=182&i=183"></script>
 <script defer src="/portal-cdn/v260/samyak-v12164-release.js?v=12164&g=183"></script>
 <script defer src="/portal-cdn/v260/samyak-v12165-release.js?v=12165&g=184"></script>
+<script defer src="/portal-cdn/v260/samyak-v12166-release.js?v=12166&g=185"></script>
 <script defer src="/portal-cdn/v260/samyak-v1214-mobile-app-camera-attendance.min.js?v=12127&b=12127"></script>
 <script defer src="/portal-cdn/v260/samyak-v1215-cert-forms-settlement-hisab.min.js?v=12150&b=9998"></script>
 <meta name="samyak-lazy-module" data-module="night-build-os" content="/portal-cdn/v260/samyak-v12135-night-build-os.js?v=12140&u=12153" />

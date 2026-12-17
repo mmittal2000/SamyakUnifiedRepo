@@ -43,7 +43,7 @@ const MEGHNA_EMAILS_V12144 = ['smilewithmahak@gmail.com', 'meghna@samyakinfotech
 
 function loadNamedEmailsV12144(deps) {
   if (deps && deps.namedEmails) return deps.namedEmails;
-  const out = { SHANKAR: [], RAKESH: [], ZAHID: [], MEGHNA: MEGHNA_EMAILS_V12144.slice(), MONIKA: [], PRIYANKA: [] };
+  const out = { SHANKAR: [], RAKESH: [], ZAHID: [], MEGHNA: MEGHNA_EMAILS_V12144.slice(), MONIKA: [], PRIYANKA: [], GIRISH: [] };
   try {
     const cap = require('./samyak_v12116_capstone_os_engine');
     const c = cap && cap.DESIGNATED_CUSTODIANS_V12116;
@@ -59,6 +59,7 @@ function loadNamedEmailsV12144(deps) {
     if (v43.PRIYANKA_EMAIL_V12143) out.PRIYANKA = [v43.PRIYANKA_EMAIL_V12143];
     if (v43.RAKESH_EMAIL_V12143 && !out.RAKESH.includes(v43.RAKESH_EMAIL_V12143)) out.RAKESH.push(v43.RAKESH_EMAIL_V12143);
   } catch (_e) { /* ignore */ }
+  try { out.GIRISH = Array.from(require('./samyak_v12135_night_build_master_engine').GIRISH_EMAILS_V12135 || []); } catch (_e) { /* v12.1.66 Partner Support head */ }
   for (const k of Object.keys(out)) out[k] = out[k].map(cleanLow);
   return out;
 }

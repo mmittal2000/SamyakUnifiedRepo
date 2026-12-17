@@ -354,6 +354,7 @@ const OPERATIONAL_FORMS_CATALOG_V735 = [
       { key: 'branch', label: 'Branch', type: 'branch', required: true },
       { key: 'settlementChannel', label: 'Settlement Channel', type: 'select', required: true, options: ['Bank Cash Deposit Slip', 'Handover to Authorized Cash Custodian', 'Petty Cash Approved Offset'] },
       { key: 'custodianOrBank', label: 'Custodian / Recipient', type: 'select', required: true, options: ['Official Bank Deposit (CDM / Branch)', 'Zahid', 'Anand', 'Ankit', 'Rakesh', 'Shankar', 'Krishna', 'Sarwar', 'Dev', 'Ajit'] },
+      { key: 'depositBank', label: 'Bank Account (for bank deposits)', type: 'select', required: false, options: ['IDFC FIRST Bank', 'ICICI Bank', 'Axis Bank', 'HDFC Bank', 'Razorpay'] }, // v12.1.66: required by the server when the cash goes to a bank
       { key: 'paidNowRs', label: 'Cash Settled Amount (₹)', type: 'number', required: true, placeholder: 'Auto-filled from note counter or enter ₹' },
       { key: 'settlementDate', label: 'Settlement Date', type: 'date', required: true, defaultTodayIst: true },
       { key: 'utrOrReceiptNo', label: 'Deposit Slip / Ack Reference No.', type: 'text', required: true, placeholder: 'Bank slip # or Custodian ack' },
@@ -372,11 +373,11 @@ const OPERATIONAL_FORMS_CATALOG_V735 = [
     visibleToPartner: false,
     fields: [
       { key: 'branch', label: 'Branch', type: 'branch', required: true },
-      { key: 'expenseCategory', label: 'Expense Head', type: 'select', required: true, options: ['Electricity/Internet', 'Water', 'Mobile Recharge', 'Printing/Stationery', 'Stationery', 'Utility Items', 'Cleaner/Office Boy Salary', 'Reward', 'Fees Refund'] },
+      { key: 'expenseCategory', label: 'Expense Head', type: 'select', required: true, options: ['Mobile Recharge', 'Cleaner / Office Boy Salary', 'Printing / Stationery', 'Utility Items', 'Water', 'Electricity / Internet', 'Reward', 'Fees Refund', 'Conveyance / Travel'] }, // v12.1.66: the 9 CMD expense heads
       { key: 'vendorName', label: 'Custodian / Recipient / Vendor', type: 'text', required: false, placeholder: 'e.g. JVVNL / Airtel / Local Vendor / Custodian' },
       { key: 'paidNowRs', label: 'Expense Amount (₹)', type: 'number', required: true, placeholder: 'Exact bill amount in ₹' },
       { key: 'expenseDate', label: 'Expense Date', type: 'date', required: true, defaultTodayIst: true },
-      { key: 'utrOrReceiptNo', label: 'Bill / Invoice / UTR Ref No. (Optional)', type: 'text', required: false, placeholder: 'Optional Bill # / UTR' },
+      { key: 'utrOrReceiptNo', label: 'Bill / Invoice / UTR Ref No. (or attach the bill photo)', type: 'text', required: false, placeholder: 'Bill # / UTR — needed if no bill photo' },
       { key: 'approvedBy', label: 'Approved By (Optional)', type: 'text', required: false, placeholder: 'e.g. Shankar (Accounts) / Meghna Mam / Anand Sir' },
       { key: 'remarks', label: 'Remarks / Purpose & Approval Note', type: 'text', required: true, placeholder: 'Explain exact center requirement' },
       { key: 'paidFromBranch', label: 'Paid From Branch (Optional Cross-Branch Cash Source)', type: 'branch', required: false, optionalCrossBranch: true },

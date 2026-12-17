@@ -317,6 +317,12 @@ app.use(samyakV12143bIntegrity.createParityInvariantsMiddlewareV12143b(() => poo
 app.use(samyakV12144bTasks.createParityAugmentMiddlewareV12144b()); // v12.1.44b cached watchdog + Sheets-diff totals on /api/health/parity
 app.use(samyakV12143bIntegrity.createCanonicalOverlayMiddlewareV12143b(() => pool));
 samyakV12143bIntegrity.mountV12143bDataIntegrityLockRoutes(app, { getPool: () => pool, samyakV700 });
+// v12.1.66 (Gate 185): two worlds (no Brand-Owned / FOCO / HO row in any Partner screen), strict expense heads + bank
+// accounts + proof from ₹1 on submit, royalty hold (billed + unpaid past the 15th) — mounted before every Partner route.
+const samyakV12166 = require('./samyak_v12166_release_engine');
+app.use(samyakV12166.createTwoWorldGuardV12166());
+app.use(samyakV12166.createMastersSubmitGuardV12166());
+app.use(samyakV12166.createRoyaltyHoldGuardV12166({ getPool: () => pool, samyakV700 }));
 // v12.1.63 (Gate 182): Branch Master (PostgreSQL branches = the only Brand-Owned list), live custodian ledger
 // (pre-routes the Locked Hisab Kitab drawer once switched live), Unified Approvals Hub, canonical metrics, student batches,
 // self-audit + Audit & Release Reports, CMD-only release run. Mounted after identity + custodian RBAC middlewares.
@@ -334,6 +340,9 @@ app.use(require('./samyak_v12165_staff_access').createApprovedStaffLoaderMiddlew
 app.use(samyakV12165.createKanhaPartnerLockV12165({ samyakV700 }));
 app.use(samyakV12165.createKitVoucherGuardV12165({ getPool: () => pool, samyakV700 }));
 samyakV12165.mountV12165Routes(app, { getPool: () => pool, samyakV700 });
+// v12.1.66 (Gate 185): branch cleanup audit + undo, masters, Partner Support tickets, royalty governance, conversion %,
+// lead SLA board, CMD Away Mode, Due Desk 3rd promise. Every /api/v12166/* route is 401 signed out.
+samyakV12166.mountV12166Routes(app, { getPool: () => pool, samyakV700 });
 // v12.1.61 (Gate 180): Partner / non-Brand-Owned zero-paid-features firewall (Bolna, Voice AI, WA Cloud API sends, SMS,
 // Public Enrichment) + retired Old-Lead AI Caller (Row 11) — mounted before every paid route below.
 const samyakV12161 = require('./samyak_v12161_release_engine');
@@ -1103,7 +1112,12 @@ samyakV1213CommsTasks.mountV1213CommsTasksBridgeRoutes(app, {
   samyakV700,
   samyakV1212Truth,
   samyakV1020: samyakV1020DynamicTruth,
-  onTaskStatusUpdatedV1219: samyakV1219Helpdesk.syncTaskUpdateToTicketV1219,
+  // v12.1.66: Partner Support tasks (TSK-PTK-* / TSK-REV-*) close their Partner Support ticket; all others → helpdesk ticket.
+  onTaskStatusUpdatedV1219: async (args) => {
+    const t = String((args && (args.linkedTicketId || args.taskId)) || '');
+    if (/^(TSK-)?(PTK|REV)-/i.test(t)) return samyakV12166.syncPartnerTaskToTicketV12166(pool, args);
+    return samyakV1219Helpdesk.syncTaskUpdateToTicketV1219(args);
+  },
   v1020Deps: { samyakV700, samyakV710, samyakV735, v760Engine: samyakV760, samyakV780, samyakV820, samyakV854, samyakV930, samyakV950, samyakV990 }
 });
 samyakV1214Mobile.mountV1214MobileAppAttendanceRoutes(app, {

@@ -342,6 +342,22 @@ async function runWatchdogV12165(pool, opts = {}) {
           ON CONFLICT (ticket_id) DO NOTHING`, [`TKT-WD-LEADS-${day}`]);
     }
   }
+  // v12.1.66: Franchise R91/R92 — Facebook / WhatsApp Franchise leads must keep arriving directly too.
+  const fr = await q(`SELECT COUNT(*) FILTER (WHERE created_at > NOW() - INTERVAL '4 hours' AND COALESCE(source, '') ~* '(facebook|meta|fb|instagram|whatsapp)')::int AS meta4h,
+        MAX(created_at) FILTER (WHERE COALESCE(source, '') ~* '(facebook|meta|fb|instagram|whatsapp)') AS latest FROM franchise_b2b_leads_v854`);
+  out.checks.franchiseMetaInflow = fr ? fr[0] : 'unreadable';
+  if (fr && fr[0] && isDaytimeIstV12165(nowMs) && isDaytimeIstV12165(nowMs - 4 * 3600000) && Number(fr[0].meta4h || 0) === 0) {
+    out.alerts.push({ kind: 'FRANCHISE_META_ZERO_4H', message: 'No Facebook / WhatsApp Franchise lead has arrived for 4 daytime hours.' });
+    if (opts.heal !== false) {
+      const day = new Date(nowMs + 19800000).toISOString().slice(0, 10);
+      await q(`INSERT INTO samyak_v1219_tickets (ticket_id, source_surface, category, urgency, branch, title, description, reporter_name, reporter_email, assigned_to_roles, status, sla_due_at, triage_lane, triage_status)
+          VALUES ($1, 'watchdog', 'portal', 'urgent_4h', 'Head Office', 'No new Facebook / WhatsApp Franchise leads for 4 hours', 'The 15-minute watchdog saw zero Facebook / WhatsApp Franchise leads for 4 daytime hours. Check the Meta lead form connection and the Franchise WhatsApp number.',
+                  'Auto-Heal Watchdog', '', ARRAY['CMD']::text[], 'OPEN', NOW() + INTERVAL '4 hours', 'LANE_C_CMD', 'ESCALATED_CMD')
+          ON CONFLICT (ticket_id) DO NOTHING`, [`TKT-WD-FRMETA-${day}`]);
+    }
+  }
+  // v12.1.66: royalty 10th / 15th governance + guided e-mail outbox (same leader, same 15 minutes).
+  try { out.v12166 = await require('./samyak_v12166_release_engine').runGovernanceTickV12166(pool, { nowMs, heal: opts.heal }); } catch (e) { out.v12166 = { error: cleanStr(e && e.message).slice(0, 160) }; }
   out.status = out.alerts.length ? 'ALERT' : 'OK';
   await q(`INSERT INTO samyak_v12165_watchdog_runs (actor, status, summary_json) VALUES ($1, $2, $3::jsonb)`, [out.actor, out.status, JSON.stringify(out)]);
   return out;
@@ -501,7 +517,9 @@ function mountV12165Routes(app, deps = {}) {
           assigned_to_roles = (SELECT ARRAY(SELECT DISTINCT unnest(assigned_to_roles || ARRAY['CMD']::text[])))
         WHERE ticket_id = $1 AND status NOT IN ('RESOLVED', 'CLOSED') RETURNING ticket_id`, [cleanStr(req.params.id), `${v.email}${note ? ` — ${note}` : ''}`]).catch((e) => ({ rowCount: 0, err: e }));
     if (!r.rowCount) return res.status(r.err ? 409 : 404).json({ ok: false, error: r.err ? 'Ticket triage turns on after this release is applied.' : 'Open ticket not found.' });
-    return res.json({ ok: true, ticketId: cleanStr(req.params.id), status: '🚨 Sent to CMD as a daytime blocker' });
+    // v12.1.66: CMD Away Mode → the blocker also becomes a 1-tap P0 e-mail to CMD.
+    let away = null; try { away = await require('./samyak_v12166_release_engine').onDaytimeBlockerV12166(pool, { ticketId: cleanStr(req.params.id), by: v.email }); } catch (_e) { away = null; }
+    return res.json({ ok: true, ticketId: cleanStr(req.params.id), status: away && away.awayMode ? '🚨 Sent to CMD (Away Mode: e-mail queued)' : '🚨 Sent to CMD as a daytime blocker' });
   });
   app.post('/api/v12165/tickets/:id/triage', async (req, res) => {
     const v = gate(req, res, admins); if (!v) return;

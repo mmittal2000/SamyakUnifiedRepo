@@ -228,7 +228,7 @@ async function unclassifiedBranchesV12164(pool) {
         COUNT(a.enrollment_id) FILTER (WHERE COALESCE(a.source_tab, '') ~* 'pdf|cert')::int AS cert_imports,
         COALESCE(SUM(GREATEST(a.balance_due, 0)) FILTER (WHERE UPPER(COALESCE(a.status, 'ACTIVE')) !~ '(CANCEL|VOID|DROP|REFUND)'), 0)::bigint AS dues_rs
       FROM branches b LEFT JOIN admissions a ON a.branch_code = b.branch_code
-     WHERE b.ownership_type IS NULL OR TRIM(b.ownership_type) = ''
+     WHERE (b.ownership_type IS NULL OR TRIM(b.ownership_type) = '') AND COALESCE(b.status, 'ACTIVE') NOT IN ('CLOSED', 'ALIAS_MERGED') -- v12.1.66: cleaned rows are classified
      GROUP BY 1, 2, 3 ORDER BY students DESC, b.branch_code`);
   return r.rows.map((x) => {
     let suggestion = 'HO';

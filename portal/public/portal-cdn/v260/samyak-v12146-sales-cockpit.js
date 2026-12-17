@@ -512,7 +512,7 @@
   // server-side PostgreSQL inside the same RBAC scope (BDMs: own + unassigned). Zero modals: dropdown panels are
   // inline and never block the page.
   // ------------------------------------------------------------------------------------------------------
-  const F60_LIST = ['owners', 'sourceBuckets', 'temps', 'followups', 'bolna'];
+  const F60_LIST = ['owners', 'sources', 'sourceBuckets', 'temps', 'followups', 'bolna']; // v12.1.66 R98: sources = 12 named lead sources
   const F60_TEXT = ['city', 'state', 'lastTalkedBy', 'callMin', 'callMax'];
   const STU_LIST = ['statuses'];
   const STU_TEXT = ['course', 'dueMin', 'dueMax', 'admFrom', 'admTo'];
@@ -593,12 +593,12 @@
     const open = S.f60Open === key;
     return `<div class="s60-fl s60-dd ${n ? 'on' : ''}" data-s60-dd="${key}"><span class="s60-lbl">${esc(label)}</span>
       <button type="button" class="s60-ddbtn" data-s60-ddbtn="${key}" aria-expanded="${open ? 'true' : 'false'}">${esc(valueLabel)}${n ? ` <b class="s60-n">${n}</b>` : ''} <span aria-hidden="true">▾</span></button>
-      <div class="s60-panel" data-s60-panel="${key}" ${open ? '' : 'hidden'}>${body}</div></div>`;
+      <div class="s60-panel" data-s60-panel="${key}" ${open ? '' : 'hidden'}><div class="s66-ph"><b>${esc(label)}</b><button type="button" class="s66-x" data-s60-x="1" aria-label="Close ${esc(label)}">✕</button></div>${body}</div></div>`;
   }
-  function chkListV12160(key, rows, labelOf) {
+  function chkListV12160(key, rows, labelOf, single) {
     const cur = (f60()[key] || []);
     if (!rows || !rows.length) return '<div class="s60-empty">Loading…</div>';
-    return rows.filter((r) => r.value).map((r) => `<label class="s60-opt"><input type="checkbox" data-s60-chk="${key}" value="${esc(r.value)}" ${cur.includes(r.value) ? 'checked' : ''}> <span>${esc(labelOf ? labelOf(r) : (r.label || r.value))}</span><b>${Number(r.count || 0).toLocaleString('en-IN')}</b></label>`).join('')
+    return rows.filter((r) => r.value).map((r) => `<label class="s60-opt"><input type="${single ? 'radio' : 'checkbox'}" name="s60-${key}" data-s60-chk="${key}" value="${esc(r.value)}" ${cur.includes(r.value) ? 'checked' : ''}> <span>${esc(labelOf ? labelOf(r) : (r.label || r.value))}</span><b>${Number(r.count || 0).toLocaleString('en-IN')}</b></label>`).join('')
       + (cur.length ? `<button type="button" class="s46-btn" data-s60-clr="${key}">✕ Clear</button>` : '');
   }
   function f60StripHtml() {
@@ -607,17 +607,17 @@
     const f = f60();
     const sel = frStages();
     const stageVal = sel.length ? (sel.length === 1 ? stageLabelV12160(sel[0]) : `${sel.length} stages`) : 'All stages';
-    const own = f.owners || []; const src = f.sourceBuckets || [];
+    const own = f.owners || []; const named66 = Array.isArray(F.sources) && F.sources.length > 0; const src = (named66 ? f.sources : f.sourceBuckets) || [];
     const ownLabel = (r) => r.label || (r.value === '__UNASSIGNED__' ? '🟧 Unassigned' : r.value);
     const ownVal = own.length ? (own.length === 1 ? ownLabel({ value: own[0] }) : `${own.length} owners`) : (S.data && S.data.rbac && S.data.rbac.canViewAllOwners === false ? 'Mine + Unassigned' : 'All owners');
-    const srcRows = F.sourceBuckets || [];
+    const srcRows = named66 ? F.sources : (F.sourceBuckets || []);
     const srcVal = src.length ? (src.length === 1 ? ((srcRows.find((r) => r.value === src[0]) || {}).label || src[0]) : `${src.length} sources`) : 'All sources';
     const n = f60ActiveCount();
     return `<div class="s60-strip" data-s60-strip="1" role="group" aria-label="Franchise filters">
       ${regDateHtml()}
       ${ddHtmlV12160('stage', 'Lead Stage', stageVal, sel.length, stagePillsHtml())}
-      ${ddHtmlV12160('owner', 'Lead Owner / Teams', ownVal, own.length, chkListV12160('owners', F.owners, ownLabel))}
-      ${ddHtmlV12160('source', 'Campaign Source', srcVal, src.length, chkListV12160('sourceBuckets', srcRows))}
+      ${ddHtmlV12160('owner', 'Lead Owner / Teams', ownVal, own.length, chkListV12160('owners', F.owners, ownLabel, !(S.f60Rbac && S.f60Rbac.canMultiOwner)))}
+      ${ddHtmlV12160('source', named66 ? 'Lead Source' : 'Campaign Source', srcVal, src.length, chkListV12160(named66 ? 'sources' : 'sourceBuckets', srcRows))}
       <span class="s62-search"><input class="s46-in" data-q="1" type="search" aria-label="Search franchise leads" placeholder="🔍 Search name / mobile / email / city / FB2B / Meritto ID" value="${esc(S.q)}" /></span>
       ${n ? `<span class="s60-count" title="Active filters">${n} filter${n === 1 ? '' : 's'}</span><button type="button" class="s60-clearall" data-s60-clearall="1">✕ Clear</button>` : ''}
       <span class="s60-sp"></span>
@@ -635,6 +635,11 @@
         strip.querySelectorAll('[data-s60-ddbtn]').forEach((x) => x.setAttribute('aria-expanded', x.getAttribute('data-s60-ddbtn') === S.f60Open ? 'true' : 'false'));
       }));
       strip.querySelectorAll('[data-s60-panel]').forEach((p) => p.addEventListener('click', (ev) => ev.stopPropagation()));
+      strip.querySelectorAll('[data-s60-x]').forEach((x) => x.addEventListener('click', (ev) => {
+        ev.stopPropagation(); S.f60Open = '';
+        strip.querySelectorAll('[data-s60-panel]').forEach((p) => { p.hidden = true; });
+        strip.querySelectorAll('[data-s60-ddbtn]').forEach((b) => b.setAttribute('aria-expanded', 'false'));
+      }));
       strip.querySelectorAll('[data-s60-chk]').forEach((c) => c.addEventListener('change', () => {
         const k = c.getAttribute('data-s60-chk');
         const vals = Array.from(strip.querySelectorAll(`[data-s60-chk="${k}"]`)).filter((i) => i.checked).map((i) => i.value);
@@ -780,7 +785,7 @@
       <b class="s62-bulk-n">${ids.length.toLocaleString('en-IN')} selected</b>
       <span class="s62-seg" role="group" aria-label="Reassign mode"><button type="button" class="${mode === 'ONE' ? 'on' : ''}" data-s62-mode="ONE">Assign all to 1 owner</button><button type="button" class="${mode === 'RR' ? 'on' : ''}" data-s62-mode="RR">Round-robin across BDMs</button></span>
       ${picker}
-      <button type="button" class="s60-qa-go" data-s62-apply="1" ${ready && !S.busy62 ? '' : 'disabled'}>${S.busy62 ? '⏳ Reassigning…' : (mode === 'ONE' ? `Apply to ${ids.length}` : `Deal ${ids.length} across ${rr.length || 0}`)}</button>
+      <button type="button" class="s60-qa-go${S.confirm62 ? ' s66-confirm' : ''}" data-s62-apply="1" ${ready && !S.busy62 ? '' : 'disabled'}>${S.busy62 ? '⏳ Reassigning…' : S.confirm62 ? `✓ Yes, move ${ids.length} lead${ids.length === 1 ? '' : 's'} to ${mode === 'ONE' ? esc(one) : `${rr.length} owners`}` : (mode === 'ONE' ? `Apply to ${ids.length}` : `Deal ${ids.length} across ${rr.length || 0}`)}</button>
       ${helper}${msg}
     </div>`;
   }
@@ -821,6 +826,9 @@
     }));
     host.querySelectorAll('[data-s62-apply]').forEach((b) => b.addEventListener('click', async () => {
       const ids = selIds62(); if (!ids.length || S.busy62) return;
+      // v12.1.66 R102: first tap asks, second tap (within 8 s) moves the leads — inline, never a popup.
+      if (!S.confirm62) { S.confirm62 = true; S.bulkErr62 = false; S.bulkMsg62 = 'Check the owner, then tap the green button again to confirm.'; repaint(); setTimeout(() => { if (S.confirm62 && !S.busy62) { S.confirm62 = false; S.bulkMsg62 = ''; repaint(); } }, 8000); return; }
+      S.confirm62 = false;
       const mode = S.mode62 === 'RR' ? 'ROUND_ROBIN' : 'ONE_OWNER';
       S.busy62 = true; S.bulkMsg62 = ''; repaint();
       const r = await api('POST', '/api/v12162/franchise/bulk-reassign', mode === 'ONE_OWNER' ? { mode, leadIds: ids, toOwner: S.one62 } : { mode, leadIds: ids, toOwners: S.rr62 });
@@ -886,7 +894,7 @@
     // falls back to the v12.1.59 stage-only facets on an older revision.
     let r = await api('GET', `/api/v12160/franchise/facets?onlyMe=${S.onlyMe ? '1' : '0'}`);
     if (r.ok && r.facets) {
-      S.f60Facets = r.facets; S.f60Roster = r.roster || [];
+      S.f60Facets = r.facets; S.f60Roster = r.roster || []; S.f60Rbac = r.rbac || {};
       S.stageFacets = { facets: (r.facets.stages || []).filter((f) => f.value).map((f) => ({ stage: f.value, label: stageLabelV12160(f.value), count: f.count })) };
     } else {
       r = await api('GET', `/api/v12159/franchise/stage-facets?onlyMe=${S.onlyMe ? '1' : '0'}`);

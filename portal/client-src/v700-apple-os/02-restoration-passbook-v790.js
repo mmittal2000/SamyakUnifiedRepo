@@ -127,7 +127,9 @@
 
   const EXACT_EXP_SET_790 = new Set([
     'Electricity/Internet', 'Water', 'Mobile Recharge', 'Printing/Stationery',
-    'Stationery', 'Utility Items', 'Cleaner/Office Boy Salary', 'Reward', 'Fees Refund'
+    'Stationery', 'Utility Items', 'Cleaner/Office Boy Salary', 'Reward', 'Fees Refund',
+    // v12.1.66: the 9 CMD expense heads (spaced spellings) + Conveyance / Travel
+    'Electricity / Internet', 'Printing / Stationery', 'Cleaner / Office Boy Salary', 'Conveyance / Travel'
   ]);
 
   window.toggleCashChecklistRowV790 = function (bucket, formId, amt, checked) {

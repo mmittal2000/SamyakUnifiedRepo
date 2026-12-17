@@ -28,7 +28,7 @@
 
 const VER_V12163_BM = 'v12.1.63-branch-master';
 const OWNERSHIP_TYPES_V12163 = Object.freeze(['BRAND_OWNED', 'FOCO', 'JV_ARPITA', 'JV_MAMTA', 'FRANCHISE', 'HO']);
-const BRANCH_STATUSES_V12163 = Object.freeze(['ACTIVE', 'HOLD', 'CLOSED']);
+const BRANCH_STATUSES_V12163 = Object.freeze(['ACTIVE', 'HOLD', 'CLOSED', 'ALIAS_MERGED']); // v12.1.66: ALIAS_MERGED = duplicate code folded into its main centre
 const BRAND_OWNED_TYPES_V12163 = Object.freeze(['BRAND_OWNED', 'FOCO']);
 const REFRESH_MS_V12163 = 30 * 1000;
 /** Per-branch cost floors (numbers only) from seed_perf_benchmark_v51.json — never decides membership. */
@@ -183,7 +183,8 @@ function buildViewsV12163(rawRows) {
       aliases: g.members.filter((m) => m !== head).map((m) => ({ code: m.code, name: m.name }))
     };
     canonicalRows.push(centre);
-    if (!centre.ownershipType || !centre.status) unclassified.push(centre);
+    // v12.1.66: a Closed / alias-merged row keeps its historical (empty) type on purpose — it is classified, not missing.
+    if (!centre.status || (!centre.ownershipType && !['CLOSED', 'ALIAS_MERGED'].includes(centre.status))) unclassified.push(centre);
   }
   canonicalRows.sort((a, b) => (a.hubSeq == null ? 999 : a.hubSeq) - (b.hubSeq == null ? 999 : b.hubSeq) || a.canonical.localeCompare(b.canonical));
 
@@ -439,7 +440,7 @@ function mountV12163BranchMasterRoutes(app, deps = {}) {
     const type = cleanStr(b.ownershipType).toUpperCase();
     const status = cleanStr(b.status).toUpperCase();
     if (type && !OWNERSHIP_TYPES_V12163.includes(type)) return res.status(400).json({ ok: false, error: `Type must be one of ${OWNERSHIP_TYPES_V12163.join(', ')}.` });
-    if (status && !BRANCH_STATUSES_V12163.includes(status)) return res.status(400).json({ ok: false, error: 'Status must be Active, Hold or Closed.' });
+    if (status && !BRANCH_STATUSES_V12163.includes(status)) return res.status(400).json({ ok: false, error: 'Status must be Active, Hold, Closed or Merged.' });
     // v12.1.64: per-branch cash-in-hand limit (₹1,000 – ₹1,00,00,000; default ₹25,000). Column added by the v12164 release.
     const hasLimit = b.cashLimitInr != null && cleanStr(b.cashLimitInr) !== '';
     const limit = hasLimit ? Math.round(Number(String(b.cashLimitInr).replace(/[₹,\s]/g, ''))) : null;
