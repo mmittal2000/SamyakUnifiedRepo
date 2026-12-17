@@ -88,7 +88,7 @@
   },
   "sourceBytes": {
     "css": 441515,
-    "js": 3835818
+    "js": 3849307
   },
   "sources": {
     "samyak-v1099-hygiene-boot.js": "41c834ac95a39587",
@@ -111,7 +111,7 @@
     "samyak-v12143-admin-pending.js": "43c89ceafcfad057",
     "samyak-v12144-mega-release.js": "2e6156825736de27",
     "samyak-v12144b-tasks-hub.js": "f6a5a29d79dfd269",
-    "samyak-v12145-pulse-cockpit.js": "a3017c9c2f961281",
+    "samyak-v12145-pulse-cockpit.js": "f030ab876750fb05",
     "samyak-v12146-sales-cockpit.js": "e4ddea7d5e65b9a5",
     "samyak-v12147-partner-hiring.js": "eb3a2123ea43bb94",
     "samyak-v12148-desk-intel.js": "61add31476249985",

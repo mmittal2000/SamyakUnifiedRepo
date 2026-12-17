@@ -60,6 +60,7 @@
     const role = (S.me && S.me.role) || {};
     const tabs = [['dashboard', '📊 Dashboard'], ['approvals', '✅ Approvals'], ['employees', '👥 Employees'], ['shifts', '⏰ Shifts'], ['geofences', '📍 Geofences'], ['monthlock', '🔒 Month Lock'], ['helpdesk', '💬 Help Desk'], ['reports', '📑 Reports']];
     if (role.canPayroll) tabs.splice(6, 0, ['salary', '💰 Salary']);
+    if (role.canUnlock) tabs.splice(4, 0, ['duty', '🗓️ Multi-Branch Duty']); // v12.1.71: CMD / Rakesh only (server-enforced)
     S.host.innerHTML = `<div class="p45">
       <div class="p45-top"><div><div style="font-weight:900;font-size:18px">Samyak Pulse — HR Admin Cockpit</div><div style="font-size:12px;color:#475569">${esc((S.me && S.me.version) || '')} · ESS for staff: <a href="/pulse/ess" target="_blank" rel="noopener">/pulse/ess</a>${role.canEdit ? '' : ' · view only'}</div></div>
         <button class="p45-btn pri" id="p45Guide">🎬 Guide &amp; How-To</button></div>
@@ -73,7 +74,7 @@
 
   function render() {
     shell();
-    const fn = { dashboard: renderDashboard, approvals: renderApprovals, employees: renderEmployees, shifts: renderShifts, geofences: renderGeofences, monthlock: renderMonthLock, salary: renderSalary, helpdesk: renderHelpdesk, reports: renderReports }[S.tab] || renderDashboard;
+    const fn = { dashboard: renderDashboard, approvals: renderApprovals, employees: renderEmployees, shifts: renderShifts, duty: renderDutyV12171, geofences: renderGeofences, monthlock: renderMonthLock, salary: renderSalary, helpdesk: renderHelpdesk, reports: renderReports }[S.tab] || renderDashboard;
     if (S.tab === 'salary' && !(S.me.role && S.me.role.canPayroll)) { S.tab = 'dashboard'; return render(); }
     fn();
   }
@@ -211,6 +212,101 @@
   }
 
   // ---------------- Shifts ----------------
+  // ---------------- v12.1.71 Multi-Branch Duty Schedule (Gate 190) ----------------
+  const DAPI = '/api/v12171/pulse/admin';
+  const D = { from: '', to: '', emp: '', branch: '', geoBranches: null };
+  async function dapi(method, path, body) {
+    try {
+      const r = await fetch(DAPI + path, { method, credentials: 'include', cache: 'no-store', headers: Object.assign({ 'Content-Type': 'application/json' }, window.__smykViewAsEmail ? { 'X-Samyak-User': window.__smykViewAsEmail } : {}), body: body ? JSON.stringify(body) : undefined });
+      let d = null; try { d = await r.json(); } catch (_e) { d = null; }
+      return Object.assign({ httpStatus: r.status }, d || { ok: false, error: 'HTTP ' + r.status });
+    } catch (_e) { return { ok: false, httpStatus: 0, error: 'Network error' }; }
+  }
+  const hm = (m) => (m == null || !isFinite(m)) ? '—' : String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(Math.round(m) % 60).padStart(2, '0');
+  const hrs = (m) => ((Number(m) || 0) / 60).toFixed(2);
+  const DST = { PRESENT: '#16a34a', LATE: '#f59e0b', EARLY_EXIT: '#0ea5e9', SHORT_HOURS: '#d97706', MISSING_IN: '#ea580c', MISSING_OUT: '#ea580c', ABSENT: '#dc2626', PENDING: '#64748b', IN_PROGRESS: '#2563eb' };
+  function slotRowHtml(i) {
+    const opts = (D.geoBranches || []).map((b) => `<option>${esc(b)}</option>`).join('');
+    return `<div class="p45-row" data-slotrow="${i}" style="background:#f8fafc;border-radius:10px;padding:6px">
+      <b style="min-width:52px">Slot ${i + 1}</b>
+      <select class="p45-in" data-f="branch"><option value="">Branch…</option>${opts}</select>
+      <label style="font-size:12px">Start <input class="p45-in" type="time" data-f="startTime"></label>
+      <label style="font-size:12px">End <input class="p45-in" type="time" data-f="endTime"></label>
+      <label style="font-size:12px">Break (min) <input class="p45-in" type="number" min="0" max="240" value="0" style="width:70px" data-f="breakMinutes"></label>
+      <input class="p45-in" placeholder="Shift ID (optional)" style="width:130px" data-f="shiftId">
+      ${i ? '<button class="p45-btn no" data-delslot>✕</button>' : ''}</div>`;
+  }
+  async function renderDutyV12171() {
+    D.from = D.from || todayIst(); D.to = D.to || D.from;
+    if (!D.geoBranches) { const g = await api('GET', '/geofences'); D.geoBranches = Array.from(new Set(((g && g.items) || []).filter((x) => x.active).map((x) => x.branch))).sort(); }
+    const r = await dapi('GET', '/duty-report' + q({ from: D.from, to: D.to, employee: D.emp, branch: D.branch }));
+    if (!r.ok) { body().innerHTML = `<div class="p45-card">${esc(r.error || 'Not available.')}</div>`; return; }
+    const rows = r.rows || []; const days = r.days || [];
+    body().innerHTML = `<div class="p45-card"><div style="font-weight:900;margin-bottom:6px">➕ Assign duty — one employee, one date, one or more branches</div>
+        <div class="p45-row"><input class="p45-in" id="dEmp" placeholder="Employee Code"><input class="p45-in" type="date" id="dDate" value="${esc(D.from)}"></div>
+        <div id="dSlots">${slotRowHtml(0)}</div>
+        <div class="p45-row"><button class="p45-btn" id="dAddSlot">+ Add Another Branch / Time Slot</button>
+          <input class="p45-in" id="dOverride" placeholder="Overlap approval reason (CMD / Rakesh only, if timings overlap)" style="flex:1;min-width:240px">
+          <button class="p45-btn pri" id="dSave">Save duty schedule</button></div><div id="dMsg" style="font-size:12.5px"></div></div>
+      <div class="p45-card p45-row"><label>From <input class="p45-in" type="date" id="dFrom" value="${esc(D.from)}"></label><label>To <input class="p45-in" type="date" id="dTo" value="${esc(D.to)}"></label>
+        <input class="p45-in" id="dFEmp" placeholder="Employee Code" value="${esc(D.emp)}"><select class="p45-in" id="dFBranch"><option value="">All branches</option>${(D.geoBranches || []).map((b) => `<option ${b === D.branch ? 'selected' : ''}>${esc(b)}</option>`).join('')}</select>
+        <button class="p45-btn pri" id="dLoad">Load</button><a class="p45-btn" id="dCsv" href="${DAPI}/duty-slots/export${q({ from: D.from, to: D.to, employee: D.emp, branch: D.branch })}">⬇️ Export (Excel / CSV)</a></div>
+      <div class="p45-kpis">${[['Slots', rows.length], ['Completed', days.reduce((t, d) => t + d.completed, 0)], ['Pending', days.reduce((t, d) => t + d.pending, 0)], ['Missing punch', days.reduce((t, d) => t + d.missingPunches, 0)], ['Late (min)', rows.reduce((t, x) => t + x.lateMinutes, 0)], ['OT (h)', hrs(days.reduce((t, d) => t + d.overtimeMinutes, 0))], ['Unassigned-branch', (r.unassignedBranchExceptions || []).length]].map(([l, n]) => `<div class="p45-kpi"><b>${esc(n)}</b><span>${l}</span></div>`).join('')}</div>
+      <div class="p45-card p45-scroll"><div style="font-weight:900;margin-bottom:6px">Slot-wise attendance (one row per slot)</div><table class="p45-t"><thead><tr><th>Employee</th><th>Date</th><th>Branch</th><th>Shift</th><th>Slot</th><th>Punch In</th><th>Punch Out</th><th>Sched h</th><th>Actual h</th><th>Late</th><th>Early</th><th>OT h</th><th>Status</th><th></th></tr></thead><tbody>
+        ${rows.map((x) => `<tr><td><b>${esc(x.employeeName)}</b><br><small>${esc(x.employeeCode)}</small></td><td>${esc(x.date)}</td><td>${esc(x.branch)}${x.overlapOverride ? ' <span class="p45-b" style="background:#7c3aed" title="Overlap approved">OVR</span>' : ''}</td><td>${esc(x.shift)}</td>
+          <td>${hm(x.startMin)}–${hm(x.endMin)}${x.breakMinutes ? `<br><small>break ${x.breakMinutes}m</small>` : ''}</td><td>${hm(x.firstInMin)}</td><td>${hm(x.lastOutMin)}</td><td>${hrs(x.scheduledMinutes)}</td><td>${hrs(x.actualMinutes)}</td><td>${x.lateMinutes}</td><td>${x.earlyMinutes}</td><td>${hrs(x.overtimeMinutes)}</td>
+          <td><span class="p45-b" style="background:${DST[x.status] || '#64748b'}">${esc(x.status)}</span></td>
+          <td style="white-space:nowrap"><button class="p45-btn" data-dh="${esc(x.slotId)}">History</button> <button class="p45-btn" data-dr="${esc(x.slotId)}" data-dd="${esc(x.date)}" data-db="${esc(x.branch)}" data-ds="${hm(x.startMin)}" data-de="${hm(x.endMin)}">Reschedule</button> <button class="p45-btn" data-dt="${esc(x.slotId)}">Travel</button> <button class="p45-btn no" data-dc="${esc(x.slotId)}">Cancel</button></td></tr>`).join('') || '<tr><td colspan="14">No duty slots in this range. Employees without slots keep their normal single shift.</td></tr>'}</tbody></table></div>
+      <div class="p45-card p45-scroll"><div style="font-weight:900;margin-bottom:6px">Daily totals (overlap counted once · travel excluded unless approved)</div><table class="p45-t"><thead><tr><th>Employee</th><th>Date</th><th>Slots</th><th>Sched h</th><th>Actual h</th><th>Overlap not double-counted (min)</th><th>Travel excluded (min)</th><th>Short h</th><th>OT h</th><th>Missing</th></tr></thead><tbody>
+        ${days.map((d) => `<tr><td>${esc(d.employeeName)} <small>${esc(d.employeeCode)}</small></td><td>${esc(d.date)}</td><td>${d.slots}</td><td>${hrs(d.scheduledMinutes)}</td><td>${hrs(d.actualMinutes)}</td><td>${d.overlapMinutesNotDoubleCounted}</td><td>${d.travelMinutesExcluded}</td><td>${hrs(d.shortMinutes)}</td><td>${hrs(d.overtimeMinutes)}</td><td>${d.missingPunches}</td></tr>`).join('')}</tbody></table></div>
+      <div class="p45-side"><div class="p45-card"><b>Employee-wise summary</b><table class="p45-t"><tbody>${(r.monthly || []).map((m) => `<tr><td>${esc(m.employeeName)}</td><td>${m.days} d</td><td>${hrs(m.actualMinutes)} / ${hrs(m.scheduledMinutes)} h</td><td>late ${m.lateMinutes}m</td><td>OT ${hrs(m.overtimeMinutes)}h</td></tr>`).join('')}</tbody></table></div>
+        <div class="p45-card"><b>Branch-wise actual vs scheduled</b><table class="p45-t"><tbody>${(r.branches || []).map((b) => `<tr><td>${esc(b.branch)}</td><td>${b.slots} slots</td><td>${hrs(b.actualMinutes)} / ${hrs(b.scheduledMinutes)} h</td><td>late ${b.lateMinutes}m</td></tr>`).join('')}</tbody></table></div></div>
+      <div class="p45-card"><b>⚠ Exceptions queue — punches at an unassigned branch</b><table class="p45-t"><tbody>${(r.unassignedBranchExceptions || []).map((e) => `<tr><td>${esc(e.employee_code)}</td><td>${esc(new Date(e.attempted_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }))}</td><td>${esc(e.punch_type)}</td><td>${esc((e.details && e.details.message) || '')}</td></tr>`).join('') || '<tr><td>None 🎉 (review / close them in 📍 Geofences → exceptions)</td></tr>'}</tbody></table></div>`;
+    const B = body();
+    let n = 1;
+    B.querySelector('#dAddSlot').addEventListener('click', () => { if (n >= 8) return toast('At most 8 slots per day.'); B.querySelector('#dSlots').insertAdjacentHTML('beforeend', slotRowHtml(n++)); });
+    B.querySelector('#dSlots').addEventListener('click', (e) => { if (e.target.hasAttribute('data-delslot')) e.target.closest('[data-slotrow]').remove(); });
+    B.querySelector('#dSave').addEventListener('click', async (e) => {
+      const slots = Array.from(B.querySelectorAll('[data-slotrow]')).map((row) => { const o = {}; row.querySelectorAll('[data-f]').forEach((f) => { o[f.getAttribute('data-f')] = f.value; }); return o; });
+      e.target.disabled = true;
+      const res = await dapi('POST', '/duty-slots', { employeeCode: B.querySelector('#dEmp').value.trim(), dutyDate: B.querySelector('#dDate').value, slots, overrideReason: B.querySelector('#dOverride').value.trim() });
+      e.target.disabled = false;
+      const msg = B.querySelector('#dMsg');
+      if (!res.ok) { msg.innerHTML = `<b style="color:#b91c1c">${esc(res.error)}</b>${(res.overlaps || []).map((o) => `<br>• ${esc(o.text)}`).join('')}`; return; }
+      toast(`✅ ${res.created.length} duty slot(s) saved for ${res.employeeCode} on ${res.dutyDate}`);
+      msg.innerHTML = (res.warnings || []).map((w) => `<b style="color:#b45309">${esc(w)}</b>`).join('<br>');
+      D.from = res.dutyDate; D.to = res.dutyDate; renderDutyV12171();
+    });
+    B.querySelector('#dLoad').addEventListener('click', () => { D.from = B.querySelector('#dFrom').value; D.to = B.querySelector('#dTo').value; D.emp = B.querySelector('#dFEmp').value.trim(); D.branch = B.querySelector('#dFBranch').value; renderDutyV12171(); });
+    B.querySelectorAll('[data-dh]').forEach((b) => b.addEventListener('click', async () => {
+      const h = await dapi('GET', '/duty-slots/' + encodeURIComponent(b.getAttribute('data-dh')) + '/history');
+      modal(`<div class="p45-card"><b>Assignment / reschedule history — ${esc(b.getAttribute('data-dh'))}</b><table class="p45-t"><thead><tr><th>When</th><th>Action</th><th>Before</th><th>After</th><th>Reason</th><th>By</th></tr></thead><tbody>${(h.history || []).map((x) => `<tr><td>${esc(new Date(x.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }))}</td><td>${esc(x.action)}</td><td><small>${esc(x.before_json ? JSON.stringify(x.before_json) : '')}</small></td><td><small>${esc(x.after_json ? JSON.stringify(x.after_json) : '')}</small></td><td>${esc(x.reason || '')}</td><td>${esc(x.actor)}</td></tr>`).join('')}</tbody></table></div>`);
+    }));
+    B.querySelectorAll('[data-dr]').forEach((b) => b.addEventListener('click', async () => {
+      const date = window.prompt('New duty date (YYYY-MM-DD)', b.getAttribute('data-dd')); if (!date) return;
+      const startTime = window.prompt('New start time (HH:MM)', b.getAttribute('data-ds')); if (!startTime) return;
+      const endTime = window.prompt('New end time (HH:MM)', b.getAttribute('data-de')); if (!endTime) return;
+      const reason = window.prompt('Reason for rescheduling') || '';
+      let res = await dapi('POST', '/duty-slots/' + encodeURIComponent(b.getAttribute('data-dr')) + '/reschedule', { dutyDate: date, startTime, endTime, reason });
+      if (!res.ok && res.code === 'SLOT_OVERLAP') {
+        const ov = window.prompt(`${res.error}\n${(res.overlaps || []).map((o) => o.text).join('\n')}\n\nType an approval reason to override (CMD / Rakesh), or Cancel:`);
+        if (ov) res = await dapi('POST', '/duty-slots/' + encodeURIComponent(b.getAttribute('data-dr')) + '/reschedule', { dutyDate: date, startTime, endTime, reason, overrideReason: ov });
+      }
+      toast(res.ok ? '✅ Slot rescheduled (history kept)' : (res.error || 'Failed')); if (res.ok) renderDutyV12171();
+    }));
+    B.querySelectorAll('[data-dt]').forEach((b) => b.addEventListener('click', async () => {
+      const minutes = window.prompt('HR-approved travel minutes to count as work for this slot (0–240)', '0'); if (minutes == null) return;
+      const reason = window.prompt('Approval reason'); if (!reason) return;
+      const res = await dapi('POST', '/duty-slots/' + encodeURIComponent(b.getAttribute('data-dt')) + '/travel', { minutes: Number(minutes), reason });
+      toast(res.ok ? '✅ Travel time approved' : (res.error || 'Failed')); if (res.ok) renderDutyV12171();
+    }));
+    B.querySelectorAll('[data-dc]').forEach((b) => b.addEventListener('click', async () => {
+      const reason = window.prompt('Reason for cancelling this slot (kept in history)'); if (!reason) return;
+      const res = await dapi('POST', '/duty-slots/' + encodeURIComponent(b.getAttribute('data-dc')) + '/cancel', { reason });
+      toast(res.ok ? '✅ Slot cancelled (history kept)' : (res.error || 'Failed')); if (res.ok) renderDutyV12171();
+    }));
+  }
+
   async function renderShifts() {
     const r = await api('GET', '/shifts');
     if (!r.ok) { body().innerHTML = `<div class="p45-card">${esc(r.error)}</div>`; return; }

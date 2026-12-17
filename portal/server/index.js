@@ -397,6 +397,7 @@ samyakV12158.startV12158BackgroundWorkers(Object.assign({}, v12158Deps, {
 samyakV12144Enrich.mountV12144PublicEnrichmentRoutes(app, { getPool: () => pool, samyakV700 });
 samyakV12144bTasks.mountV12144bIntegrityTasksRoutes(app, { getPool: () => pool, samyakV700 });
 samyakV12145Pulse.mountV12145PulseRoutes(app, { getPool: () => pool, samyakV700, getBucket: () => storageBucket }); // storageBucket is assigned below at boot; read lazily per request
+require('./samyak_v12171_pulse_duty_slots_engine').mountV12171PulseDutyRoutes(app, { getPool: () => pool, samyakV700 }); // v12.1.71 Gate 190: multi-branch duty slots (additive; no slots → legacy path)
 samyakV12146Sales.mountV12146SalesCockpitRoutes(app, { getPool: () => pool, samyakV700 });
 samyakV12147Partner.mountV12147PartnerHiringRoutes(app, { getPool: () => pool, samyakV700 });
 samyakV12147Partner.startV12147BackgroundWorkers({

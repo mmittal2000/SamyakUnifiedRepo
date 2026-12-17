@@ -526,7 +526,12 @@ async function punchV12145(deps, pool, sess, body, req) {
   const up = decodeUploadV12145(body.selfie, false);
   let selfieRef = null;
   if (up.ok) selfieRef = await storeEvidenceV12145(deps, pool, code, 'selfies', up);
-  const geos = await geofencesForEmployee(pool, emp);
+  // v12.1.71 (Gate 190): multi-branch duty slots — employees with slots today may punch at any slot branch; the
+  // accepted punch is linked to its slot. No slots → legacy home-branch path, byte-for-byte unchanged.
+  let slotCtx = { provisioned: false, slots: [], geos: [], linked: [] };
+  try { slotCtx = await require('./samyak_v12171_pulse_duty_slots_engine').slotPunchContextV12171(pool, code, workDate); } catch (_e) { /* legacy path */ }
+  const homeGeos = await geofencesForEmployee(pool, emp);
+  const geos = slotCtx.slots.length ? homeGeos.concat((slotCtx.geos || []).filter((g) => !homeGeos.some((h) => String(h.geofence_id) === String(g.geofence_id)))) : homeGeos;
   const ev = evaluateGeofenceV12145(gps, geos);
   const extra = { selfieRef, selfieBytes: up.ok ? up.buf.length : null };
   if (!up.ok) return reject(Object.assign({}, ev, { reason: up.reason }), 422, up.message || 'A live selfie is required to punch.', extra);
@@ -554,12 +559,23 @@ async function punchV12145(deps, pool, sess, body, req) {
       await db.query('ROLLBACK');
       return reject(Object.assign({}, ev, { reason: dec.reason }), 409, dec.message, Object.assign(extra, { details: { duplicate: Boolean(dec.duplicate) } }));
     }
-    const ins = await db.query(`/*q:punch_accept*/ INSERT INTO pulse_attendance_punches (employee_code, work_date, punch_type, seq_no, status, source, client_ts, selfie_ref, selfie_bytes, lat, lng, accuracy_m, geofence_id, distance_m, geofence_ok, device_info)
-      VALUES ($1,$2::date,$3,$4,'ACCEPTED','ESS',$5,$6,$7,$8,$9,$10,$11,$12,TRUE,$13::jsonb) RETURNING punch_id, server_ts`,
-    [code, workDate, dec.punchType, dec.seqNo, clientTs, selfieRef, up.buf.length, ev.lat, ev.lng, ev.accuracyM, ev.geofenceId, ev.distanceM, JSON.stringify(device)]);
+    // v12.1.71: link to the duty slot at this branch, or flag an unassigned-branch punch for HR review
+    let slotMatch = null; let unassignedBranch = false;
+    if (slotCtx.slots.length) {
+      const nowD = new Date(nowMs + 19800000); const nowMinIst = nowD.getUTCHours() * 60 + nowD.getUTCMinutes();
+      slotMatch = require('./samyak_v12171_pulse_duty_slots_engine').matchSlotForPunchV12171(slotCtx.slots, ev.branch, dec.punchType, nowMinIst, slotCtx.linked);
+      unassignedBranch = !slotMatch;
+    }
+    const ins = await db.query(`/*q:punch_accept*/ INSERT INTO pulse_attendance_punches (employee_code, work_date, punch_type, seq_no, status, source, client_ts, selfie_ref, selfie_bytes, lat, lng, accuracy_m, geofence_id, distance_m, geofence_ok, device_info${slotCtx.provisioned ? ', slot_id' : ''})
+      VALUES ($1,$2::date,$3,$4,'ACCEPTED','ESS',$5,$6,$7,$8,$9,$10,$11,$12,TRUE,$13::jsonb${slotCtx.provisioned ? ',$14' : ''}) RETURNING punch_id, server_ts`,
+    [code, workDate, dec.punchType, dec.seqNo, clientTs, selfieRef, up.buf.length, ev.lat, ev.lng, ev.accuracyM, ev.geofenceId, ev.distanceM, JSON.stringify(device)].concat(slotCtx.provisioned ? [slotMatch ? slotMatch.slotId : null] : []));
     await db.query('COMMIT');
+    if (unassignedBranch) {
+      await logException(pool, code, Number((ins.rows[0] || {}).punch_id) || null, dec.punchType, Object.assign({}, ev, { reason: 'UNASSIGNED_BRANCH' }),
+        { message: `Punch at ${ev.branch || 'a branch'} which is not one of today's duty slots (${slotCtx.slots.map((x) => x.branch).join(', ')}).`, slotBranches: slotCtx.slots.map((x) => x.branch) }).catch(() => {});
+    }
     const row = ins.rows[0] || {};
-    return { status: 201, body: { ok: true, punchId: Number(row.punch_id), type: dec.punchType, seqNo: dec.seqNo, workDate, serverTimeIst: fmtIst(row.server_ts || new Date()), branch: ev.branch, distanceM: ev.distanceM, message: `${dec.punchType === 'IN' ? 'Punched IN' : 'Punched OUT'} at ${fmtIst(row.server_ts || new Date()).slice(11)} (server time).` } };
+    return { status: 201, body: { ok: true, punchId: Number(row.punch_id), type: dec.punchType, seqNo: dec.seqNo, workDate, serverTimeIst: fmtIst(row.server_ts || new Date()), branch: ev.branch, distanceM: ev.distanceM, slotId: slotMatch ? slotMatch.slotId : null, unassignedBranch, message: `${dec.punchType === 'IN' ? 'Punched IN' : 'Punched OUT'} at ${fmtIst(row.server_ts || new Date()).slice(11)} (server time)${slotMatch ? ` · duty slot ${ev.branch} ${String(Math.floor(slotMatch.startMin / 60)).padStart(2, '0')}:${String(slotMatch.startMin % 60).padStart(2, '0')}–${String(Math.floor(slotMatch.endMin / 60)).padStart(2, '0')}:${String(slotMatch.endMin % 60).padStart(2, '0')}` : ''}${unassignedBranch ? ' · ⚠ not an assigned duty branch today — sent to HR for review' : ''}.` } };
   } catch (e) {
     try { await db.query('ROLLBACK'); } catch (_e) {}
     if (/PULSE_MONTH_LOCKED/.test(String(e && e.message))) return reject({ reason: 'MONTH_LOCKED' }, 423, 'This month is locked by HR.');
@@ -831,6 +847,7 @@ const GUIDE_V12145 = {
     { tab: 'approvals', title: 'Leave & Regularization', text: 'Approve or reject pending requests. Each one is also a task in ✅ Tasks → My Tasks. Original vs requested punches are shown side by side.' },
     { tab: 'employees', title: 'Employee Master', text: 'Add / edit staff, set DOB (needed for first ESS login), issue a one-time reset code, import or export Excel.' },
     { tab: 'shifts', title: 'Shifts', text: 'Create shifts (overnight allowed) with late / early grace, half-day, OT rules; assign with an effective date — history is kept.' },
+    { tab: 'duty', title: 'Multi-Branch Duty (CMD / Rakesh)', text: 'v12.1.71: give one employee several branch duty slots on a date (+ Add Another Branch / Time Slot). Overlaps are blocked unless CMD / Rakesh approve with a reason; each slot gets its own punch IN / OUT; travel is not work time unless approved; export 1 row per slot. Staff without slots keep their normal shift.' },
     { tab: 'geofences', title: 'Geofences', text: 'Each branch can have several geofences. Use “My location” at the branch to pin it. Rejected punches appear in the exception / spoof log.' },
     { tab: 'monthlock', title: 'Month-end lock', text: 'Lock the month after approvals are done. Locked months block attendance edits. Unlock needs a reason and is logged forever.' },
     { tab: 'salary', title: 'Salary (Payroll only)', text: 'Generate DRAFT slips after locking the month, review incentive / advance, then Publish. Staff only see PUBLISHED slips.' },
@@ -857,7 +874,7 @@ function essPageHtmlV12145() {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Samyak Pulse — Employee Self-Service</title><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#0f172a">
 <link rel="icon" href="/favicon.ico"></head><body><div id="pulseEssRoot">Loading Samyak Pulse…</div>
-<script defer src="/portal-cdn/v260/samyak-v12145-pulse-ess.js?v=12168"></script></body></html>`;
+<script defer src="/portal-cdn/v260/samyak-v12145-pulse-ess.js?v=12171"></script></body></html>`;
 }
 
 // ============================================================================
@@ -1700,7 +1717,7 @@ function ticketToApi(t) {
 module.exports = {
   VER_V12145, ESS_COOKIE_V12145, REPORT_KEYS_V12145, REPORT_TITLES_V12145, GUIDE_V12145, SALARY_KEY_RE_V12145,
   hashSecretV12145, verifySecretV12145, normalizeDobV12145, passwordPolicyErrorV12145,
-  haversineM, evaluateGeofenceV12145, decidePunchSequenceV12145, normShiftV12145, workDateForV12145, deriveDayV12145, computeSlipV12145, computeConstitutionSlipV12165,
+  haversineM, evaluateGeofenceV12145, resolveViewerV12145, essSessionFromReqV12145: essSessionFromReq, decidePunchSequenceV12145, normShiftV12145, workDateForV12145, deriveDayV12145, computeSlipV12145, computeConstitutionSlipV12165,
   pulseRoleV12145, zeroSalaryEmailsV12145, stripSalaryDeepV12145, decodeUploadV12145, reportColumnsV12145, roleGuideSectionsV12145, essPageHtmlV12145,
   istParts, istMidnightMs, addDays, minToHhmm, timeToMin,
   mountV12145PulseRoutes
