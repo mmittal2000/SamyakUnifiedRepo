@@ -275,7 +275,7 @@ async function initV51PlatformTablesAndSeed(pool) {
         [
           t.taskId, t.projectId || '', t.projectName || 'General Operations', t.title,
           t.domain || 'TEAM', t.department || 'HQ Operations', t.assigneeName || '',
-          cleanStr(t.assigneeEmail).toLowerCase(), t.createdByName || 'Manish Mittal (CMD)',
+          cleanStr(t.assigneeEmail).toLowerCase(), t.createdByName || cleanStr(t.createdByEmail).toLowerCase() || 'Manish Mittal (CMD)', // v12.1.70: creator's own address before the CMD name
           cleanStr(t.createdByEmail).toLowerCase(), t.priority || 'Normal',
           t.status || 'Open', t.dueDate || '', t.notes || ''
         ]

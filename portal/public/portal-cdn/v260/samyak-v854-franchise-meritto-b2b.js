@@ -39,6 +39,8 @@
     dateFrom: '',
     dateTo: '',
     followUpFilter: 'ALL',
+    fuFrom: '', // v12.1.70: custom follow-up window
+    fuTo: '',
     drawerTab: 'TIMELINE', // TIMELINE | DETAILS | PITCH_COLLATERAL | TERRITORY
     drawerTimelineFilter: 'ALL',
     drawerShowEditContact: false,
@@ -249,6 +251,8 @@
       dateFrom: ST854.dateFrom,
       dateTo: ST854.dateTo,
       followUpFilter: ST854.followUpFilter,
+      fuFrom: ST854.followUpFilter === 'CUSTOM' ? (ST854.fuFrom || '') : '',
+      fuTo: ST854.followUpFilter === 'CUSTOM' ? (ST854.fuTo || '') : '',
       sortBy: ST854.sortBy,
       page: ST854.page,
       pageSize: ST854.pageSize
@@ -267,6 +271,8 @@
         datePreset: ST854.datePreset || 'ALL',
         dateBy: ST854.dateBy || 'CREATED',
         followUpFilter: ST854.followUpFilter || 'ALL',
+        fuFrom: ST854.followUpFilter === 'CUSTOM' ? (ST854.fuFrom || '') : '',
+        fuTo: ST854.followUpFilter === 'CUSTOM' ? (ST854.fuTo || '') : '',
         fromDate: ST854.dateFrom || ST854.fromDate || '',
         toDate: ST854.dateTo || ST854.toDate || '',
         sortBy: ST854.sortBy,
@@ -774,9 +780,16 @@
           <option value="ALL" ${ST854.followUpFilter === 'ALL' ? 'selected' : ''}>Follow-Up: All</option>
           <option value="DUE_FOLLOWUP" ${ST854.followUpFilter === 'DUE_FOLLOWUP' ? 'selected' : ''}>⏰ Due Follow-Up (${bc.DUE_FOLLOWUP || 0})</option>
           <option value="NEXT_7_DAYS" ${ST854.followUpFilter === 'NEXT_7_DAYS' ? 'selected' : ''}>📆 Next 7 Days Follow-Up (${bc.NEXT_7_DAYS_FU || 0})</option>
-          <option value="TODAY_ONLY" ${ST854.followUpFilter === 'TODAY_ONLY' ? 'selected' : ''}>🔔 Today Follow-Up Only</option>
-          <option value="OVERDUE_ONLY" ${ST854.followUpFilter === 'OVERDUE_ONLY' ? 'selected' : ''}>🔴 Overdue Only</option>
+          <option value="OVERDUE_ONLY" ${ST854.followUpFilter === 'OVERDUE_ONLY' ? 'selected' : ''}>🔴 Follow-Up: Overdue</option>
+          <option value="TODAY_ONLY" ${ST854.followUpFilter === 'TODAY_ONLY' ? 'selected' : ''}>🔔 Follow-Up: Today</option>
+          <option value="YESTERDAY" ${ST854.followUpFilter === 'YESTERDAY' ? 'selected' : ''}>↩️ Follow-Up: Yesterday</option>
+          <option value="LAST_7_DAYS" ${ST854.followUpFilter === 'LAST_7_DAYS' ? 'selected' : ''}>🗓️ Follow-Up: Last 7 Days</option>
+          <option value="LAST_15_DAYS" ${ST854.followUpFilter === 'LAST_15_DAYS' ? 'selected' : ''}>🗓️ Follow-Up: Last 15 Days</option>
+          <option value="LAST_30_DAYS" ${ST854.followUpFilter === 'LAST_30_DAYS' ? 'selected' : ''}>🗓️ Follow-Up: Last 30 Days</option>
+          <option value="CUSTOM" ${ST854.followUpFilter === 'CUSTOM' ? 'selected' : ''}>✏️ Follow-Up: Custom Range…</option>
         </select>
+        ${ST854.followUpFilter === 'CUSTOM' ? `<input id="smyk854FuFromIn" type="date" class="smyk854-inp" style="width:136px;" title="Follow-Up Date From" aria-label="Follow-Up Date From" value="${esc(ST854.fuFrom || '')}" onchange="ST854.fuFrom=this.value;window.smyk854ApplyFilters()" />
+        <input id="smyk854FuToIn" type="date" class="smyk854-inp" style="width:136px;" title="Follow-Up Date To" aria-label="Follow-Up Date To" value="${esc(ST854.fuTo || '')}" onchange="ST854.fuTo=this.value;window.smyk854ApplyFilters()" />` : ''}
         <div style="display:flex;gap:5px;">
           <button type="button" class="smyk854-btn smyk854-btn-primary" onclick="window.smyk854ApplyFilters()">Search</button>
           <button type="button" class="smyk854-btn" onclick="window.smyk854ResetFilters()">Reset</button>
@@ -2157,6 +2170,10 @@
     if (dfEl) ST854.dateFrom = dfEl.value;
     if (dtEl) ST854.dateTo = dtEl.value;
     if (fuEl) ST854.followUpFilter = fuEl.value;
+    const fuFromEl = document.getElementById('smyk854FuFromIn'); // v12.1.70 custom follow-up window
+    const fuToEl = document.getElementById('smyk854FuToIn');
+    if (fuFromEl) ST854.fuFrom = fuFromEl.value;
+    if (fuToEl) ST854.fuTo = fuToEl.value;
     ST854.page = 1;
     refreshHost854();
   };
@@ -2172,6 +2189,7 @@
     ST854.dateFrom = '';
     ST854.dateTo = '';
     ST854.followUpFilter = 'ALL';
+    ST854.fuFrom = ''; ST854.fuTo = '';
     ST854.sortBy = 'SMART';
     ST854.page = 1;
     ST854.selectedIds.clear();

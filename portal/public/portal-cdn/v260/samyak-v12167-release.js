@@ -146,9 +146,10 @@
   // ------------------------------------------------------------- 2. One snapshot: Kanha = Executive Pulse ----
   var snap = { at: 0, data: null, busy: false };
   function loadSnap(force) {
-    if (snap.busy || (!force && snap.data && Date.now() - snap.at < 30000)) return Promise.resolve(snap.data);
+    // v12.1.70: back off 5 min after a refused / failed snapshot (was: retried on every call).
+    if (snap.busy || (!force && snap.at && Date.now() - snap.at < (snap.data ? 30000 : 300000))) return Promise.resolve(snap.data);
     snap.busy = true;
-    return api('GET', '/api/v12167/snapshot').then(function (j) { snap.busy = false; if (j.ok) { snap.data = j; snap.at = Date.now(); window.__SMYK_SNAPSHOT_V12167 = j; } return snap.data; });
+    return api('GET', '/api/v12167/snapshot').then(function (j) { snap.busy = false; snap.at = Date.now(); if (j && j.ok) { snap.data = j; window.__SMYK_SNAPSHOT_V12167 = j; } return snap.data; }, function () { snap.busy = false; snap.at = Date.now(); return snap.data; });
   }
   function paintKanhaSnapshot() {
     var box = document.getElementById('smykK2Snapshot');
@@ -415,9 +416,10 @@
   }
   var names = { map: null, at: 0, busy: false };
   function loadNames() {
-    if (names.busy || (names.map && Date.now() - names.at < 10 * 60000)) return;
+    // v12.1.70: a refused / failed call is remembered too (was: retried on every screen pass → hundreds of 403 for Partners).
+    if (names.busy || (names.at && Date.now() - names.at < (names.map ? 10 : 5) * 60000)) return;
     names.busy = true;
-    api('GET', '/api/v12167/branch-names').then(function (j) { names.busy = false; if (j.ok && j.names) { names.map = j.names; names.at = Date.now(); } });
+    api('GET', '/api/v12167/branch-names').then(function (j) { names.busy = false; names.at = Date.now(); if (j && j.ok && j.names) names.map = j.names; }, function () { names.busy = false; names.at = Date.now(); });
   }
   function nameOf(slug) { if (!names.map) return ''; return names.map[String(slug).toLowerCase().replace(/[^a-z0-9]+/g, '')] || ''; }
   var ENUM_RE = /^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+$/;

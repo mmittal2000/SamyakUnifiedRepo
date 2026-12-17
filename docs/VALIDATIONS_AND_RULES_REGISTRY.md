@@ -1036,3 +1036,22 @@
 | **UX Robot** | `portal/tests/samyak_full_ux_robot.js` | Release check (local, signed in) | Studio opened like a person (hover right edge / `⋯ More`); classic active state from the visible top bar; exit `0` = GREEN | None |
 | **Release run** | `/api/v12169/admin/release/run`, `runReleaseV12169` | CMD | `DRY_RUN` rolls back; `APPLY` needs `confirm:'COMMIT'` (`400` otherwise); non-CMD `403` | None |
 | **Gate 188** | `portal/tests/test_v12169_gate188_suite.js` | All rows above | Build fails on regression | None |
+
+## 47. v12.1.70 Cash to HO Unblocked · Custodian Idempotency · 403 Back-Off · Real Submitter · Dev Follow-Up Filters (Gate 189) — **RELEASE CANDIDATE**
+
+| Rule | Where | Trigger | Result | Override |
+|---|---|---|---|---|
+| **Canonical form origin token (kept)** | `POST /api/v12116/forms/cash-to-ho`, `/counselor-cash-expense` | Missing / wrong / expired (12 h) `formOriginToken` | `403 EXTERNAL_FORM_BYPASS_BLOCKED` | None |
+| **Origin token field names** | `GET /api/v12116/forms/origin-token` | Any signed-in staff | `200 { formOriginToken, originToken, token }` (same value) | — |
+| **Cash to HO field aliases** | `cash-to-ho` | Forms-tab payload | `amountInr`→amount, `bankProofRef`→UTR / slip ref, `note`→remarks | — |
+| **Bank Deposit slip (kept)** | `cash-to-ho` | `BANK_DEPOSIT` with no UTR and no slip | `400 BANK_SLIP_REQUIRED` | None |
+| **Custodian lock (kept)** | `cash-to-ho`, `custodian-debit` | Not a designated custodian / HO Admin / CMD | `403 CUSTODIAN_ONLY_FORM` | None |
+| **Idempotency layer 1** | `cash-to-ho`, `custodian-debit` (`idemTxnIdV12170`) | Same person + same `idempotencyKey` (8–80 `[A-Za-z0-9_-]`) | `200 idempotentDuplicatePrevented`; no 2nd row / ledger debit / Sheet outbox | — |
+| **Idempotency layer 2 (kept)** | `custodian-debit` | Same custodian + amount + narration within 10 min | `200 idempotentDuplicatePrevented` | — |
+| **403 back-off** | `samyak-v12167-release.js`, `samyak-v12168-release.js` | `branch-names` / `snapshot` refused or failed | No retry for 5 min (10 min after success) | Page reload |
+| **Nurture count soft-fail** | `GET /api/v12161/franchise/nurture-pool?countOnly=1` | Scan slower than the heavy-read cap | `200 { count: null, partial: true }` (badge "—") | — |
+| **One spotlight search** | `samyak-v1049` launcher, `samyak-v700` top search | Typing | 1 call in flight; newest text after; 350 ms wait | — |
+| **Real submitter to GAS** | `reconcileBatchPortalFormsV282` payload (`samyak_v800…`) | Admission / Due reconcile | `staffEmail` = form submitter (`submitterEmailV12170`) + `staffName`; CMD only when none | — |
+| **Follow-up quick filters** | `GET /api/v854/franchise-leads`, `GET /api/v854/franchise-leads/pg-page` | `followUpFilter` = OVERDUE_ONLY · TODAY_ONLY · YESTERDAY · LAST_7/15/30_DAYS · CUSTOM (`fuFrom`/`fuTo`) | Follow-up DATE (first 10 chars) inside the window (`FU_RANGE_V12170`) | — |
+| **Registration Date filter (verified)** | same routes, `datePreset` / `dateFrom` / `dateTo` | Today · Yesterday · Last 7 · Last 30 · This Month · Last Month · From–To | Registration / assigned date inside the window | — |
+| **Receipt pause / GAS freeze / MM Vault (kept)** | `/api/v12132/receipts/*`, `/verify-receipt/*`, `gas/`, `/api/v1040/cmd/mm-and-samyak-vaults` | — | `403` paused; no GAS change; Vault `403` for non-CMD (Gate 189 D1–D3) | CMD only |

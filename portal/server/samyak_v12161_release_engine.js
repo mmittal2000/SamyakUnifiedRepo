@@ -669,8 +669,8 @@ function mountV12161BolnaRoutes(app, deps = {}) {
       // (a stale copy is served if a refresh times out), so a burst of clicks is one ~0.4 s scan instead of N.
       const memo = require('./samyak_v12169_release_engine').memoV12169;
       const [cm, rm] = await Promise.all([
-        memo('v12161-nurture-count', 60000, async () => (await pool.query(nurturePoolSqlV12161({ countOnly: true }))).rows || []),
-        req.query.countOnly === '1' ? Promise.resolve({ value: [] }) : memo(`v12161-nurture-rows|${lim}`, 60000, async () => (await pool.query(nurturePoolSqlV12161(), [lim])).rows || [])
+        memo('v12161-nurture-count', 60000, async () => (await pool.query('/*q:v12161-nurture-count samyak:heavy-read*/ ' + nurturePoolSqlV12161({ countOnly: true }))).rows || []),
+        req.query.countOnly === '1' ? Promise.resolve({ value: [] }) : memo(`v12161-nurture-rows|${lim}`, 60000, async () => (await pool.query('/*q:v12161-nurture-rows samyak:heavy-read*/ ' + nurturePoolSqlV12161(), [lim])).rows || [])
       ]);
       const c = { rows: cm.value }; const r = { rows: rm.value };
       const rows = (r.rows || []).map((x) => ({ leadId: x.lead_id, name: cleanStr(x.investor_name), city: cleanStr(x.city), stage: cleanStr(x.stage), owner: cleanStr(x.owner_name), mobile: maskMobile(x.mobile_10),
@@ -679,6 +679,8 @@ function mountV12161BolnaRoutes(app, deps = {}) {
         rules: { freshHoursExcluded: 48, humanTalkDaysExcluded: 7, aiCooldownHours: 48, maxAiAttempts: 3, excludedStages: NURTURE_EXCLUDED_STAGES_V12161 } });
     } catch (e) {
       console.error('[V12161_NURTURE_ERR]', e && e.message);
+      // v12.1.70: the badge count is cosmetic — a slow scan on a cold instance answers "unknown", never 500.
+      if (req.query.countOnly === '1') return res.json({ ok: true, count: null, partial: true, rows: [] });
       return deny(res, 500, 'NURTURE_POOL_FAILED_V12161', 'Could not load the AI Nurture Pool.');
     }
   });

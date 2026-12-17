@@ -90,9 +90,10 @@
   // Branch codes (RJ_JAIPUR_…) show as the branch's real name (same list the v12.1.67 screens use).
   var names = { map: null, at: 0, busy: false };
   function loadNames() {
-    if (names.busy || (names.map && Date.now() - names.at < 10 * 60000)) return;
+    // v12.1.70: back off after a refused call too (was `names.map && …` → retried on every pass while refused).
+    if (names.busy || (names.at && Date.now() - names.at < (names.map ? 10 : 5) * 60000)) return;
     names.busy = true;
-    api('GET', '/api/v12167/branch-names').then(function (j) { names.busy = false; names.at = Date.now(); if (j && j.ok && j.names) { names.map = j.names; queue(document.body); } });
+    api('GET', '/api/v12167/branch-names').then(function (j) { names.busy = false; names.at = Date.now(); if (j && j.ok && j.names) { names.map = j.names; queue(document.body); } }, function () { names.busy = false; names.at = Date.now(); });
   }
   function branchName(code) { if (!names.map) return ''; return names.map[String(code).toLowerCase().replace(/[^a-z0-9]+/g, '')] || ''; }
   function prettyEnum(t) {
