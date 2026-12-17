@@ -9674,6 +9674,9 @@ async function renderInfraStage(stage) {
         }
         return;
       }
+      // v12.1.74 (Gate 192): a tab id with no renderer above never silently becomes the Executive Home — Branch Cash, Pulse,
+      // legacy aliases and unknown ids get their real screen or a clear "couldn't load / not found" card (samyak-v12174-ui-fix.js).
+      if (typeof window.renderRouteV12174 === 'function') { const routedV12174 = await window.renderRouteV12174(t, targetEl); if (routedV12174) return routedV12174; }
       return await renderHomeStage(targetEl);
     };
 

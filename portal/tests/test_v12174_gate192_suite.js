@@ -83,6 +83,26 @@ function fakeRes() {
   check('A16 bottom bar tap targets ≥ 44 px', /\.smyk12174-mtab \{[^}]*min-height: 52px/.test(cssSrc));
   check('A17 Admin one-tap switch card for CMD (canEdit) only', /function mountAdminSwitch\(\) \{\s*if \(!canEditFlags\) return;/.test(jsSrc));
 
+  console.log('B. Routes, spinners, inputs, phone cards');
+  const HOOK = "if (typeof window.renderRouteV12174 === 'function') { const routedV12174 = await window.renderRouteV12174(t, targetEl); if (routedV12174) return routedV12174; }";
+  const hookBefore = (src) => { const i = src.indexOf(HOOK); const j = src.indexOf('return await renderHomeStage(targetEl);', i); return i > 0 && j > i && j - i < 400; };
+  const v700Built = read(path.join(V260, 'samyak-v700-apple-os.js'));
+  const v700Src = read(path.join(PORTAL, 'client-src', 'v700-apple-os', '01-core-dock-os-v700.js'));
+  check('B1 stage dispatcher asks the route layer before its old "unknown tab → Executive Home" fallback (built + source)', hookBefore(v700Built) && hookBefore(v700Src));
+  check('B2 Branch Cash / custodian cash → live read-only custodian view (GET /api/v12132/cash/ssot)', /t === 'BRANCH_CASH' \|\| t === 'CUSTODIAN_CASH'/.test(jsSrc) && /getJson\('\/api\/v12132\/cash\/ssot'/.test(jsSrc));
+  check('B3 Samyak Pulse / Punch & Kiosk → HR cockpit, or the staff Punch screen (never Home)', /t === 'SAMYAK_PULSE_ADMIN' \|\| t === 'PRESENCE_KIOSK'/.test(jsSrc) && /mountSamyakPulseCockpitV12145\(host/.test(jsSrc) && /src="\/pulse\/ess"/.test(jsSrc));
+  check('B4 an id nobody renders → "screen not found" card with retry + Home (ids other modules paint keep their path)', /This screen could not be found/.test(jsSrc) && /SELF_RENDERED = new Set\(\['HOME', 'PULSE', 'MY_ACTIONS', 'MM'/.test(jsSrc));
+  check('B5 failures show "Tap to retry", never Pocket Mode', /↻ Tap to retry/.test(jsSrc) && !/navV700\('MOBILE_COMPANION'\)/.test(jsSrc));
+  check('B6 3-Pillar Rankings: retried after 10 s, then a clear retry message', /smyk722ThreePillarHost/.test(jsSrc) && /retryFn \? 10000 : 20000/.test(jsSrc) && /hydrateHomeRankingsAndPlannerV722\(\)/.test(jsSrc));
+  check('B7 other modules\' loaders are never rewritten (a retry note is added beside them)', /Someone else's loader: never touch it/.test(jsSrc) && /n\.appendChild\(note\)/.test(jsSrc));
+  check('B8 Pocket Mode / quick-form inputs are 44 px single lines', /#mobLeadName, #mobLeadPhone[^{]*\{[^}]*height: 44px !important; min-height: 44px !important; max-height: 44px !important/.test(cssSrc));
+  check('B9 Students phone cards: name line, every action ≥ 44 px, no sideways clip', /#smyk12146Cockpit \.s46-r\[data-stu\] > \.s46-qa \{ order: 7; grid-column: 1 \/ -1; display: flex !important; flex-wrap: wrap/.test(cssSrc) && /#smyk12146Cockpit \.s46-list \{ overflow-x: hidden !important; \}/.test(cssSrc));
+  check('B10 Partners phone cards: full name line 1, status + actions below', /\.smyk12128-tbl tr\[data-open-p360\] > td:first-child \{ flex: 1 1 100%/.test(cssSrc));
+  check('B11 Franchise phone cards show the whole phone line; sub-tabs wrap', /\[data-c="name"\] \{ grid-column: 1 \/ -1; order: 1; display: flex !important; flex-direction: column/.test(cssSrc) && /\.smyk700-subtab-tray \{ flex-wrap: wrap !important; overflow-x: visible !important/.test(cssSrc));
+  check('B12 Approvals queue bar wraps on phones', /\.smyk157-bar \{ flex-wrap: wrap !important; overflow-x: visible !important/.test(cssSrc));
+  check('B13 card CSS is phone-only (inside max-width 768 px)', cssSrc.indexOf('/* ===== B4') > 0 && /@media \(max-width: 768px\) \{\s*\/\* Sub-tab trays/.test(cssSrc));
+  check('B14 phone cards follow the CMD switch (OFF → today\'s phone layout)', (() => { const blk = cssSrc.slice(cssSrc.indexOf('/* ===== B4')); return blk.split('\n').filter((l) => /^\s*[.#h][^{]*\{/.test(l) && !/^\s*@/.test(l)).every((l) => l.trim().startsWith('html[data-smyk12174-mshell="on"] body ')); })());
+
   console.log('Z. Registration + safety');
   const A = require(path.join(SERVER, 'samyak_v12154_boot_assets.js'));
   check('Z1 layer registered last in CSS and DEFER lists', A.CSS[A.CSS.length - 1].includes('samyak-v12174-ui-fix.css') && A.DEFER[A.DEFER.length - 1].includes('samyak-v12174-ui-fix.js'));

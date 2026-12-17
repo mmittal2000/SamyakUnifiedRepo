@@ -55,3 +55,101 @@ html[data-smyk12174-mshell="on"] #smyk12174MobileBar {
 .smyk12174-muted { font-size: 12.5px; color: #475569; margin-top: 2px; }
 .smyk12174-switch { min-width: 72px; min-height: 44px; border-radius: 999px; border: 0; font-weight: 900; background: #e2e8f0; color: #334155; cursor: pointer; }
 .smyk12174-switch.on { background: #16a34a; color: #fff; }
+
+/* ===== B. Routes, retry cards, inputs ===== */
+.smyk12174-fail { background: #fff; border: 1px solid #fecaca; border-radius: 16px; padding: 18px; margin: 8px 0 14px; }
+.smyk12174-fail-t { font-weight: 900; font-size: 16px; color: #991b1b; margin-bottom: 4px; }
+.smyk12174-fail-acts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.smyk12174-fail-acts .btn700 { min-height: 44px; }
+.smyk12174-stuck { color: #92400e; font-weight: 700; }
+.smyk12174-linkbtn { border: 0; background: none; color: #2563eb; font-weight: 800; text-decoration: underline; cursor: pointer; min-height: 32px; }
+.smyk12174-loading { color: #64748b; font-weight: 700; }
+.smyk12174-kicker { font-size: 12px; font-weight: 900; color: #047857; text-transform: uppercase; letter-spacing: .03em; }
+.smyk12174-cash h2, .smyk12174-ess h2 { margin: 4px 0; font-size: 22px; font-weight: 900; color: #0f172a; }
+.smyk12174-cash-hd { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+.smyk12174-cash-acts { display: flex; gap: 8px; flex-wrap: wrap; }
+.smyk12174-cash-acts .btn700 { min-height: 40px; }
+.smyk12174-cash-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; margin-bottom: 16px; }
+.smyk12174-cash-card { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px; min-width: 0; }
+.smyk12174-cash-amt { font-size: 20px; font-weight: 900; color: #047857; }
+.smyk12174-cash-amt.sm { font-size: 15px; white-space: nowrap; }
+.smyk12174-h3 { font-size: 15px; font-weight: 900; margin: 6px 0 8px; }
+.smyk12174-cash-rows { display: flex; flex-direction: column; }
+.smyk12174-cash-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px dashed #e2e8f0; min-width: 0; }
+.smyk12174-cash-row > div:first-child { min-width: 0; overflow-wrap: anywhere; }
+.smyk12174-ess-frame { width: 100%; min-height: 70vh; border: 1px solid #e2e8f0; border-radius: 12px; background: #fff; }
+
+/* B3. Pocket Mode / quick forms: clean single-line inputs (they used to stretch to ~180 px squares). */
+#mobLeadName, #mobLeadPhone, #mobLeadCourse, #mobFeeStuId, #mobFeeName, #mobFeeAmt, #mobLeadBranch, #mobFeeMode,
+[style*="flex-direction:column"] > input.filter700-input, [style*="flex-direction: column"] > input.filter700-input,
+[style*="flex-direction:column"] > select.filter700-select, [style*="flex-direction: column"] > select.filter700-select {
+  flex: 0 0 auto !important; height: 44px !important; min-height: 44px !important; max-height: 44px !important; box-sizing: border-box; aspect-ratio: auto !important;
+}
+
+/* ===== B4–B7. Phone cards and wrapping bars (≤768 px, only while the new phone layout is ON; layout only, every existing class/id kept) ===== */
+@media (max-width: 768px) {
+  /* Sub-tab trays and filter strips wrap onto more lines instead of hiding items off the right edge. */
+  html[data-smyk12174-mshell="on"] body .smyk700-subtab-tray { flex-wrap: wrap !important; overflow-x: visible !important; row-gap: 6px; }
+  html[data-smyk12174-mshell="on"] body .smyk700-subtab-tray > .smyk700-subtab-btn, html[data-smyk12174-mshell="on"] body .smyk700-subtab-tray .smyk1135-more-btn { flex: 0 0 auto; min-height: 40px; }
+  html[data-smyk12174-mshell="on"] body #smyk12146Cockpit .s60-strip { flex-wrap: wrap !important; overflow-x: visible !important; row-gap: 8px; }
+  html[data-smyk12174-mshell="on"] body #smyk12146Cockpit .s60-strip > * { max-width: 100%; min-width: 0; }
+  html[data-smyk12174-mshell="on"] body #smyk12146Cockpit .s60-strip .s62-search, html[data-smyk12174-mshell="on"] body #smyk12146Cockpit .s60-strip .s62-search .s46-in { width: 100%; flex: 1 1 100%; }
+  html[data-smyk12174-mshell="on"] body #smyk12146Cockpit .s161-nwrap { flex-wrap: wrap; }
+  html[data-smyk12174-mshell="on"] body #smyk12146Cockpit select, html[data-smyk12174-mshell="on"] body #smyk12146Cockpit .s46-in { max-width: 100%; }
+
+  /* B4. Students: one card per student — name + ID, branch, status, paid/total, due, date, every action. */
+  html[data-smyk12174-mshell="on"] body #smyk12146Cockpit .s46-list { overflow-x: hidden !important; }
+  html[data-smyk12174-mshell="on"] body #smyk12146Cockpit .s46-r[data-stu] {
+    grid-template-columns: minmax(0, 1fr) auto !important; gap: 6px 10px !important; padding: 12px !important;
+    min-width: 0 !important; width: auto !important; height: auto !important; align-items: center;
+  }
+  html[data-smyk12174-mshell="on"] body #smyk12146Cockpit .s46-r[data-stu] > span { display: block !important; min-width: 0; white-space: normal !important; overflow: visible !important; text-overflow: clip !important; overflow-wrap: anywhere; }
+  html[data-smyk12174-mshell="on"] body #smyk12146Cockpit .s46-r[data-stu] > span * { white-space: normal !important; text-overflow: clip !important; max-width: 100% !important; }
+  html[data-smyk12174-mshell="on"] body #smyk12146Cockpit .s46-r[data-stu] > span:nth-child(2) { grid-column: 1 / -1; order: 1; font-size: 14px; }
+  html[data-smyk12174-mshell="on"] body #smyk12146Cockpit .s46-r[data-stu] > span:nth-child(3) { order: 2; color: #475569; font-size: 12.5px; }
+  html[data-smyk12174-mshell="on"] body #smyk12146Cockpit .s46-r[data-stu] > span:nth-child(1) { order: 3; justify-self: end; }
+  html[data-smyk12174-mshell="on"] body #smyk12146Cockpit .s46-r[data-stu] > span:nth-child(4) { display: none !important; }
+  html[data-smyk12174-mshell="on"] body #smyk12146Cockpit .s46-r[data-stu] > span:nth-child(5) { order: 4; }
+  html[data-smyk12174-mshell="on"] body #smyk12146Cockpit .s46-r[data-stu] > span:nth-child(6) { order: 5; justify-self: end; }
+  html[data-smyk12174-mshell="on"] body #smyk12146Cockpit .s46-r[data-stu] > span:nth-child(7) { order: 6; grid-column: 1 / -1; color: #64748b; font-size: 12px; }
+  html[data-smyk12174-mshell="on"] body #smyk12146Cockpit .s46-r[data-stu] > .s46-qa { order: 7; grid-column: 1 / -1; display: flex !important; flex-wrap: wrap; gap: 8px; justify-content: flex-start; }
+  html[data-smyk12174-mshell="on"] body #smyk12146Cockpit .s46-r[data-stu] > .s46-qa button, html[data-smyk12174-mshell="on"] body #smyk12146Cockpit .s46-r[data-stu] > .s46-qa a { min-width: 44px; min-height: 44px; }
+
+  /* B6. Franchise leads: name + full phone on line 1, city + temperature, stage + next step, all 5 actions. */
+  html[data-smyk12174-mshell="on"] body #smyk12146Cockpit[data-kind="franchise"] .s46-r[data-lead] {
+    grid-template-columns: minmax(0, 1fr) auto !important; gap: 6px 10px !important; padding: 12px !important; min-width: 0 !important; width: auto !important; height: auto !important;
+  }
+  html[data-smyk12174-mshell="on"] body #smyk12146Cockpit[data-kind="franchise"] .s46-r[data-lead] > [data-c] { min-width: 0; white-space: normal !important; overflow: visible !important; text-overflow: clip !important; overflow-wrap: anywhere; }
+  html[data-smyk12174-mshell="on"] body #smyk12146Cockpit[data-kind="franchise"] .s46-r[data-lead] > [data-c] * { white-space: normal !important; text-overflow: clip !important; max-width: 100% !important; }
+  html[data-smyk12174-mshell="on"] body #smyk12146Cockpit[data-kind="franchise"] .s46-r[data-lead] > [data-c="name"] { grid-column: 1 / -1; order: 1; display: flex !important; flex-direction: column; align-items: flex-start; font-size: 14px; }
+  html[data-smyk12174-mshell="on"] body #smyk12146Cockpit[data-kind="franchise"] .s46-r[data-lead] > [data-c="city"] { order: 2; display: block !important; color: #475569; font-size: 12.5px; }
+  html[data-smyk12174-mshell="on"] body #smyk12146Cockpit[data-kind="franchise"] .s46-r[data-lead] > [data-c="temp"] { order: 3; justify-self: end; }
+  html[data-smyk12174-mshell="on"] body #smyk12146Cockpit[data-kind="franchise"] .s46-r[data-lead] > [data-c="stage"] { order: 4; display: block !important; }
+  html[data-smyk12174-mshell="on"] body #smyk12146Cockpit[data-kind="franchise"] .s46-r[data-lead] > [data-c="next"] { order: 5; display: block !important; justify-self: end; }
+  html[data-smyk12174-mshell="on"] body #smyk12146Cockpit[data-kind="franchise"] .s46-r[data-lead] > [data-c="actions"] { order: 6; grid-column: 1 / -1; display: flex !important; flex-wrap: wrap; gap: 8px; }
+  html[data-smyk12174-mshell="on"] body #smyk12146Cockpit[data-kind="franchise"] .s46-r[data-lead] > [data-c="actions"] button { min-width: 44px; min-height: 44px; }
+
+  /* B6b. Older Franchise CRM table (shown while the cockpit loads): name + full phone line 1, stage, quick actions. */
+  html[data-smyk12174-mshell="on"] body table.smyk12120-leads-compact-tbl, html[data-smyk12174-mshell="on"] body table.smyk12120-leads-compact-tbl > tbody { display: block; width: 100%; }
+  html[data-smyk12174-mshell="on"] body table.smyk12120-leads-compact-tbl > thead { display: none; }
+  html[data-smyk12174-mshell="on"] body tr.smyk12120-lead-detail-row[style*="table-row"] { display: block !important; }
+  html[data-smyk12174-mshell="on"] body tr.smyk12120-lead-detail-row > td { display: block; }
+  html[data-smyk12174-mshell="on"] body tr.smyk12120-lead-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 10px 6px; }
+  html[data-smyk12174-mshell="on"] body tr.smyk12120-lead-row > td { display: block; border: 0 !important; padding: 2px 4px !important; min-width: 0; max-width: 100%; overflow-wrap: anywhere; white-space: normal !important; }
+  html[data-smyk12174-mshell="on"] body tr.smyk12120-lead-row > td.smyk12120-lead-name-cell { flex: 1 1 100%; }
+  html[data-smyk12174-mshell="on"] body tr.smyk12120-lead-row > td.smyk12120-lead-name-cell * { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; max-width: none !important; }
+  html[data-smyk12174-mshell="on"] body tr.smyk12120-lead-row > td.smyk12120-lead-quick-cell { margin-left: auto; width: auto !important; }
+  html[data-smyk12174-mshell="on"] body tr.smyk12120-lead-row .smyk12120-ico-btn { min-width: 44px; min-height: 44px; }
+
+  /* B5. Partners directory: full partner name on line 1, status + actions on line 2; nothing off-screen. */
+  html[data-smyk12174-mshell="on"] body .smyk12128-tbl, html[data-smyk12174-mshell="on"] body .smyk12128-tbl tbody { display: block; width: 100%; }
+  html[data-smyk12174-mshell="on"] body .smyk12128-tbl thead { display: none; }
+  html[data-smyk12174-mshell="on"] body .smyk12128-tbl tr[data-open-p360] { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 10px 6px; border-bottom: 1px solid #e2e8f0; }
+  html[data-smyk12174-mshell="on"] body .smyk12128-tbl tr[data-open-p360] > td { display: block; border: 0 !important; padding: 2px 4px !important; min-width: 0; max-width: 100%; overflow-wrap: anywhere; font-size: 12.5px; }
+  html[data-smyk12174-mshell="on"] body .smyk12128-tbl tr[data-open-p360] > td:first-child { flex: 1 1 100%; font-size: 14px; }
+  html[data-smyk12174-mshell="on"] body .smyk12128-tbl tr[data-open-p360] button, html[data-smyk12174-mshell="on"] body .smyk12128-tbl tr[data-open-p360] a { min-height: 40px; min-width: 44px; }
+
+  /* B7. Approvals: the queue / view-as bars wrap so every queue and toggle is visible. */
+  html[data-smyk12174-mshell="on"] body .smyk157-bar { flex-wrap: wrap !important; overflow-x: visible !important; row-gap: 6px; }
+  html[data-smyk12174-mshell="on"] body .smyk157-pill { min-height: 40px; }
+}

@@ -1186,4 +1186,8 @@
 |---|---|---|---|---|
 | **Phone layout switch** | `GET/PUT /api/v12174/ui-flags` · `portal_settings.ui_mobile_shell_v12174` | page load (GET) · CMD tap in Admin (PUT) | GET any signed-in user; PUT CMD only (`403 CMD_ONLY` otherwise, `400` unless `mobileShell` is boolean); no row = ON; 30 s server cache | The release writes no row; only the CMD's own tap does |
 | **One phone shell** | `samyak-v12174-ui-fix.js` | width ≤ 768 px and switch ON | Mobile App Mode never hides the module stage; one bottom bar (Home · Pulse · Approvals · ⚡ CMD / ☰ More), each item shown only to roles that may open it | Older bars hidden by CSS only; ids kept |
+| **No silent fallback to Home** | v700 `renderActiveStage` → `renderRouteV12174` | a tab id with no renderer | Branch Cash → custodian cash (read-only `/api/v12132/cash/ssot`); Pulse / Punch & Kiosk → Pulse cockpit (HR / Admin) or own Punch (staff); partners → note; known aliases → real screen; unknown → “screen not found” card with retry + Home | Never Executive Rankings, never Pocket Mode |
+| **No endless spinner** | `samyak-v12174-ui-fix.js` watchdog | stage loader still visible | 3-Pillar Rankings: retry at 10 s, then “Couldn't load … ↻ Tap to retry”; other loaders: “Still loading … ↻ Tap to retry” note beside them after 20 s | Other modules' loader elements are never rewritten |
+| **44 px phone inputs** | `samyak-v12174-ui-fix.css` | Pocket Mode / quick forms | single-line inputs and selects fixed at 44 px | Always on |
+| **Phone cards** | `samyak-v12174-ui-fix.css` | ≤ 768 px and switch ON | Students, Franchise leads and Partners rows become cards with every action reachable; sub-tab trays, filter strips and Approvals bars wrap | Switch OFF → v12.1.72 phone layout |
 
