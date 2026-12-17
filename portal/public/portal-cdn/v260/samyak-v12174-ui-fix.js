@@ -329,3 +329,149 @@
   }
   setInterval(sweep, 2500);
 })();
+
+/* Batch C — nothing covers a button.
+ *  C1 desktop top bar always fits: tighter spacing → inactive pills icon-only (full name kept as tooltip + aria-label)
+ *     → last resort: trailing pills move into a small list under ☰ Menu. Never a hidden sideways scroll.
+ *  C2 the floating Filter pill (#smyk160FilterPill, kept in the DOM) is replaced by a "⚲ Filter" button docked in the
+ *     page's own toolbar; it opens the same Smart Filter drawer.
+ *  C3 Kanha (CSS): small, bottom-right, above the bottom bar, clickable only on its round face.
+ *  C4 gift pop-ups: small corner toast, closed after 6 s.
+ *  C5 view-mode toasts ("Showing items assigned to you" …) show as a short note under the page title.
+ */
+(function () {
+  'use strict';
+  if (window.__SAMYAK_V12174_C__) return;
+  window.__SAMYAK_V12174_C__ = true;
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  // ---- C1 ----
+  function splitLabel(btn) {
+    if (btn.querySelector('.smyk12174-lbl') || btn.id === 'smyk710MenuBtn') return;
+    const txt = (btn.textContent || '').trim();
+    const m = txt.match(/^(\S+)\s+(.+)$/);
+    if (!m || /[A-Za-z]/.test(m[1])) return;
+    btn.setAttribute('title', btn.getAttribute('title') || m[2]);
+    btn.setAttribute('aria-label', btn.getAttribute('aria-label') || m[2]);
+    btn.innerHTML = `<span class="smyk12174-ico">${esc(m[1])}</span> <span class="smyk12174-lbl">${esc(m[2])}</span>`;
+  }
+  let fitting = false;
+  function fitTopNav() {
+    const nav = document.getElementById('smyk700TopNavBar');
+    if (!nav || fitting) return;
+    fitting = true;
+    try {
+      nav.removeAttribute('data-smyk12174-fit');
+      nav.querySelectorAll('[data-smyk12174-ovf], [data-smyk12174-icon]').forEach((b) => { b.removeAttribute('data-smyk12174-ovf'); b.removeAttribute('data-smyk12174-icon'); });
+      const menu = document.getElementById('smyk710MenuBtn');
+      if (menu) menu.removeAttribute('data-smyk12174-more');
+      if (window.innerWidth <= 768) return;
+      const over = () => nav.scrollWidth > nav.clientWidth + 1;
+      if (!over()) return;
+      nav.setAttribute('data-smyk12174-fit', 'tight');
+      if (!over()) return;
+      nav.querySelectorAll('[data-tab]:not(#smyk710MenuBtn)').forEach(splitLabel);
+      nav.setAttribute('data-smyk12174-fit', 'icons');
+      // icon-only one pill at a time, from the right, only as far as needed
+      for (const p of [...nav.querySelectorAll('[data-tab]:not(#smyk710MenuBtn):not(.active)')].reverse()) {
+        if (!over()) break;
+        p.setAttribute('data-smyk12174-icon', '1');
+      }
+      if (!over()) return;
+      const pills = [...nav.querySelectorAll('[data-tab]:not(#smyk710MenuBtn):not(.active)')].reverse();
+      const moved = [];
+      for (const p of pills) { if (!over()) break; p.setAttribute('data-smyk12174-ovf', '1'); moved.push(p.getAttribute('data-tab')); }
+      if (menu && moved.length) menu.setAttribute('data-smyk12174-more', moved.reverse().join(','));
+    } finally { fitting = false; }
+  }
+  window.fitTopNavV12174 = fitTopNav;
+  // Menu opened while pills were moved: list them at the top of a small panel under the Menu button.
+  document.addEventListener('click', (ev) => {
+    const menu = ev.target && ev.target.closest && ev.target.closest('#smyk710MenuBtn');
+    const old = document.getElementById('smyk12174NavMore');
+    if (old && !(ev.target.closest && ev.target.closest('#smyk12174NavMore'))) old.remove();
+    if (!menu || !menu.getAttribute('data-smyk12174-more')) return;
+    const nav = document.getElementById('smyk700TopNavBar');
+    const ids = menu.getAttribute('data-smyk12174-more').split(',').filter(Boolean);
+    const r = menu.getBoundingClientRect();
+    const box = document.createElement('div');
+    box.id = 'smyk12174NavMore';
+    box.style.top = Math.round(r.bottom + 6) + 'px';
+    box.style.left = Math.max(8, Math.round(r.left - 40)) + 'px';
+    box.innerHTML = '<div class="smyk12174-muted">From the top bar</div>' + ids.map((id) => {
+      const p = nav && nav.querySelector(`[data-tab="${id}"]`);
+      const label = p ? (p.getAttribute('title') || p.textContent || id).trim() : id;
+      const ico = p && p.querySelector('.smyk12174-ico') ? p.querySelector('.smyk12174-ico').textContent + ' ' : '';
+      return `<button type="button" data-smyk12174-go="${esc(id)}">${esc(ico + label)}</button>`;
+    }).join('');
+    box.addEventListener('click', (e) => { const b = e.target.closest('[data-smyk12174-go]'); if (b) { box.remove(); window.navV700(b.getAttribute('data-smyk12174-go')); } });
+    document.body.appendChild(box);
+  }, true);
+
+  // ---- C2 ----
+  function filterHost() {
+    const band = document.querySelector('#smyk12155Band3 .smyk12155-band3-tools');
+    if (band && band.getBoundingClientRect().width > 0) return { el: band, mode: 'prepend' };
+    const strip = document.querySelector('#smyk12146Cockpit .s46-bar .s60-strip') || document.querySelector('#smyk12146Cockpit .s46-bar .s46-row');
+    if (strip && strip.getBoundingClientRect().width > 0) return { el: strip, mode: 'prepend' };
+    const tray = document.querySelector('#smyk700AppleOsStage .smyk700-subtab-tray');
+    if (tray && tray.getBoundingClientRect().width > 0) return { el: tray, mode: 'append' };
+    const stage = document.getElementById('smyk700AppleOsStage');
+    return stage ? { el: stage, mode: 'row' } : null;
+  }
+  function syncFilterDock() {
+    const pill = document.getElementById('smyk160FilterPill');
+    const show = Boolean(pill && pill.classList.contains('show'));
+    document.documentElement.setAttribute('data-smyk12174-filterdock', show ? '1' : '0');
+    let btn = document.getElementById('smyk12174FilterDock');
+    if (!show) { if (btn) btn.remove(); const row = document.getElementById('smyk12174FilterRow'); if (row) row.remove(); return; }
+    const host = filterHost(); if (!host) return;
+    if (!btn) {
+      btn = document.createElement('button');
+      btn.type = 'button'; btn.id = 'smyk12174FilterDock'; btn.className = 'smyk12174-filter-dock';
+      btn.addEventListener('click', () => { const p = document.getElementById('smyk160FilterPill'); if (p) p.click(); });
+    }
+    const badge = pill.querySelector('.badge');
+    const n = badge && !badge.hidden ? Number(badge.textContent) || 0 : 0;
+    const html = '<span aria-hidden="true">⚲</span> Filter' + (n ? ` <b>${n}</b>` : '');
+    if (btn.innerHTML !== html) btn.innerHTML = html;
+    btn.title = pill.title || 'Smart Filter';
+    let target = host.el;
+    if (host.mode === 'row') {
+      let row = document.getElementById('smyk12174FilterRow');
+      if (!row || row.parentNode !== host.el) { row = document.createElement('div'); row.id = 'smyk12174FilterRow'; row.className = 'smyk12174-filter-row'; host.el.insertBefore(row, host.el.firstChild); }
+      target = row;
+    } else { const row = document.getElementById('smyk12174FilterRow'); if (row) row.remove(); }
+    if (btn.parentNode !== target) { if (host.mode === 'prepend') target.insertBefore(btn, target.firstChild); else target.appendChild(btn); }
+  }
+
+  // ---- C4 + C5 ----
+  const giftTimers = new WeakSet();
+  const VIEW_RE = /(Showing (items|team|all|everything|your|only)|View[- ]?Mode|Viewing as|lens)/i;
+  let lastNote = '';
+  function sweepToasts() {
+    const g = document.getElementById('smyk12138gGiftToast');
+    if (g && !giftTimers.has(g)) { giftTimers.add(g); setTimeout(() => { if (g.parentNode) g.remove(); }, 6000); }
+    const t = document.getElementById('smyk700Toast');
+    if (!t) return;
+    const txt = (t.textContent || '').trim();
+    const isView = Boolean(txt) && VIEW_RE.test(txt) && txt.length < 120;
+    t.classList.toggle('smyk12174-toast-inline', isView);
+    if (!isView || txt === lastNote) return;
+    lastNote = txt;
+    const stage = document.getElementById('smyk700AppleOsStage'); if (!stage) return;
+    let note = document.getElementById('smyk12174ViewNote');
+    if (!note) { note = document.createElement('div'); note.id = 'smyk12174ViewNote'; note.className = 'smyk12174-view-note'; note.setAttribute('role', 'status'); }
+    note.textContent = txt;
+    stage.insertBefore(note, stage.firstChild);
+    clearTimeout(note._t);
+    note._t = setTimeout(() => { if (note.parentNode) note.remove(); lastNote = ''; }, 5000);
+  }
+
+  function tick() { try { fitTopNav(); } catch (_e) { /* never block the page */ } try { syncFilterDock(); } catch (_e) { /* ignore */ } try { sweepToasts(); } catch (_e) { /* ignore */ } }
+  window.addEventListener('resize', () => { clearTimeout(tick._r); tick._r = setTimeout(tick, 150); });
+  document.addEventListener('samyak:stage-rendered', () => setTimeout(tick, 60));
+  const hdrObs = new MutationObserver(() => setTimeout(fitTopNav, 0));
+  (function watchHeader() { const h = document.getElementById('smyk700AppleHeader'); if (h) hdrObs.observe(h, { childList: true }); else setTimeout(watchHeader, 500); })();
+  setInterval(tick, 900);
+})();

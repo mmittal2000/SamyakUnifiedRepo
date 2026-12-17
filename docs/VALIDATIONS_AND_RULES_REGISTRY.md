@@ -1190,4 +1190,8 @@
 | **No endless spinner** | `samyak-v12174-ui-fix.js` watchdog | stage loader still visible | 3-Pillar Rankings: retry at 10 s, then “Couldn't load … ↻ Tap to retry”; other loaders: “Still loading … ↻ Tap to retry” note beside them after 20 s | Other modules' loader elements are never rewritten |
 | **44 px phone inputs** | `samyak-v12174-ui-fix.css` | Pocket Mode / quick forms | single-line inputs and selects fixed at 44 px | Always on |
 | **Phone cards** | `samyak-v12174-ui-fix.css` | ≤ 768 px and switch ON | Students, Franchise leads and Partners rows become cards with every action reachable; sub-tab trays, filter strips and Approvals bars wrap | Switch OFF → v12.1.72 phone layout |
+| **Top bar always fits** | `samyak-v12174-ui-fix.js` `fitTopNavV12174` | header paint / resize, width > 768 px | tight spacing → icon-only inactive pills → trailing pills listed under ☰ Menu ▾; Menu ▾ and the active pill never hidden | No hidden sideways scroll |
+| **Filter docked** | `#smyk12174FilterDock` | Smart Filter available for the page | “⚲ Filter (n)” in the page toolbar opens the same drawer; floating pill not shown | `#smyk160FilterPill` kept in the DOM |
+| **Kanha never covers a button** | `samyak-v12174-ui-fix.css` | always | 72 px desktop / 56 px phone above the bottom bar; clicks only on the face | Existing step-aside kept |
+| **Small pop-ups** | gift toast · view-mode toast | gift unlocked · lens / view change | gift: ≤ 260 px corner toast, closed after 6 s; view mode: 5 s note under the page title | Display only |
 

@@ -153,3 +153,42 @@ html[data-smyk12174-mshell="on"] #smyk12174MobileBar {
   html[data-smyk12174-mshell="on"] body .smyk157-bar { flex-wrap: wrap !important; overflow-x: visible !important; row-gap: 6px; }
   html[data-smyk12174-mshell="on"] body .smyk157-pill { min-height: 40px; }
 }
+
+/* ===== C. Nothing covers a button ===== */
+/* C1. Desktop top bar always fits (never a hidden sideways scroll). */
+html body #smyk700AppleHeader #smyk700TopNavBar[data-smyk12174-fit] { gap: 1px !important; }
+html body #smyk700AppleHeader #smyk700TopNavBar[data-smyk12174-fit] .smyk910-top-pill { padding-left: 5px !important; padding-right: 5px !important; }
+html body #smyk700AppleHeader #smyk700TopNavBar[data-smyk12174-fit="icons"] [data-smyk12174-icon="1"] .smyk12174-lbl { display: none !important; }
+html body #smyk700AppleHeader #smyk700TopNavBar [data-smyk12174-ovf="1"] { display: none !important; }
+html body #smyk700AppleHeader #smyk700TopNavBar #smyk710MenuBtn { flex: 0 0 auto !important; }
+#smyk12174NavMore { position: fixed; z-index: 2147483400; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; box-shadow: 0 12px 32px rgba(15,23,42,.18); padding: 8px; display: flex; flex-direction: column; gap: 4px; min-width: 180px; }
+#smyk12174NavMore button { text-align: left; border: 0; background: #f8fafc; border-radius: 8px; padding: 9px 10px; font-weight: 800; cursor: pointer; min-height: 40px; }
+#smyk12174NavMore button:hover { background: #eef2ff; }
+
+/* C2. Filter lives in the page toolbar; the floating pill stays in the DOM but is not shown. */
+html body #smyk160FilterPill, html body #smyk160FilterPill.show { display: none !important; }
+.smyk12174-filter-dock { display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; height: 32px; min-height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #c7d2fe; background: #eef2ff; color: #3730a3; font-weight: 800; font-size: 13px; cursor: pointer; white-space: nowrap; }
+.smyk12174-filter-dock b { background: #fde68a; color: #78350f; border-radius: 999px; padding: 0 6px; font-size: 11px; }
+.smyk12174-filter-row { display: flex; justify-content: flex-end; margin: 0 0 8px; }
+@media (max-width: 768px) { .smyk12174-filter-dock { height: 44px; min-height: 44px; } }
+
+/* C3. Kanha: small, bottom-right, above the bottom bar; only the round face takes clicks. */
+html body #s137KanhaStage:not(#smyk700AppleHeader #s137KanhaStage) { width: 72px !important; height: 72px !important; right: 14px !important; bottom: 14px !important; pointer-events: none !important; }
+html body #s137KanhaStage video, html body #s137KanhaStage img { pointer-events: auto !important; clip-path: circle(46% at 50% 50%); }
+html body #s137KanhaStage.is-dodged video, html body #s137KanhaStage.is-dodged img { pointer-events: none !important; }
+html body #s137KanhaStage .s137-cap { max-width: min(220px, 70vw) !important; font-size: 12px !important; pointer-events: none !important; }
+@media (max-width: 768px) {
+  html body #s137KanhaStage:not(#smyk700AppleHeader #s137KanhaStage) { width: 56px !important; height: 56px !important; right: 10px !important; bottom: calc(76px + env(safe-area-inset-bottom, 0px)) !important; }
+}
+
+/* C4. Gift pop-ups: a small corner toast (closed after 6 s by the layer). */
+html body #smyk12138gGiftToast { position: fixed !important; left: 14px !important; right: auto !important; top: auto !important; bottom: 14px !important; width: auto !important; max-width: 260px !important; padding: 8px 10px !important; font-size: 12px !important; z-index: 2147483200 !important; }
+html body #smyk12138gGiftToast img { width: 28px !important; height: 28px !important; }
+@media (max-width: 768px) { html body #smyk12138gGiftToast { bottom: calc(80px + env(safe-area-inset-bottom, 0px)) !important; left: 10px !important; max-width: calc(100vw - 90px) !important; } }
+
+/* C5. View-mode messages sit under the page title instead of floating over the page. */
+html body #smyk700Toast.smyk12174-toast-inline { display: none !important; }
+.smyk12174-view-note { margin: 0 0 10px; padding: 8px 12px; border-radius: 10px; background: #eef2ff; border: 1px solid #c7d2fe; color: #3730a3; font-weight: 800; font-size: 13px; }
+@media (max-width: 768px) {
+  html[data-smyk12174-mshell="on"] body #smyk700Toast, html[data-smyk12174-mshell="on"] body #smyk700ToastHost, html[data-smyk12174-mshell="on"] body #smyk840FloatToast, html[data-smyk12174-mshell="on"] body #smyk860Toast { bottom: calc(80px + env(safe-area-inset-bottom, 0px)) !important; }
+}

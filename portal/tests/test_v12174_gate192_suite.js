@@ -101,7 +101,14 @@ function fakeRes() {
   check('B11 Franchise phone cards show the whole phone line; sub-tabs wrap', /\[data-c="name"\] \{ grid-column: 1 \/ -1; order: 1; display: flex !important; flex-direction: column/.test(cssSrc) && /\.smyk700-subtab-tray \{ flex-wrap: wrap !important; overflow-x: visible !important/.test(cssSrc));
   check('B12 Approvals queue bar wraps on phones', /\.smyk157-bar \{ flex-wrap: wrap !important; overflow-x: visible !important/.test(cssSrc));
   check('B13 card CSS is phone-only (inside max-width 768 px)', cssSrc.indexOf('/* ===== B4') > 0 && /@media \(max-width: 768px\) \{\s*\/\* Sub-tab trays/.test(cssSrc));
-  check('B14 phone cards follow the CMD switch (OFF → today\'s phone layout)', (() => { const blk = cssSrc.slice(cssSrc.indexOf('/* ===== B4')); return blk.split('\n').filter((l) => /^\s*[.#h][^{]*\{/.test(l) && !/^\s*@/.test(l)).every((l) => l.trim().startsWith('html[data-smyk12174-mshell="on"] body ')); })());
+  check('B14 phone cards follow the CMD switch (OFF → today\'s phone layout)', (() => { const blk = cssSrc.slice(cssSrc.indexOf('/* ===== B4'), cssSrc.indexOf('/* ===== C.')); return blk.split('\n').filter((l) => /^\s*[.#h][^{]*\{/.test(l) && !/^\s*@/.test(l)).every((l) => l.trim().startsWith('html[data-smyk12174-mshell="on"] body ')); })());
+
+  console.log('C. Nothing covers a button');
+  check('C1 top bar fit: tight → icon-only (tooltip + aria-label kept) → move into Menu; Menu ▾ never hidden', /nav\.setAttribute\('data-smyk12174-fit', 'tight'\)/.test(jsSrc) && /nav\.setAttribute\('data-smyk12174-fit', 'icons'\)/.test(jsSrc) && /btn\.setAttribute\('aria-label'/.test(jsSrc) && /:not\(#smyk710MenuBtn\):not\(\.active\)/.test(jsSrc) && /#smyk700AppleHeader #smyk700TopNavBar #smyk710MenuBtn \{ flex: 0 0 auto !important; \}/.test(cssSrc) && /p\.setAttribute\('data-smyk12174-icon', '1'\)/.test(jsSrc));
+  check('C2 floating Filter pill hidden by CSS only (id kept); docked Filter opens the same drawer', /html body #smyk160FilterPill, html body #smyk160FilterPill\.show \{ display: none !important; \}/.test(cssSrc) && /getElementById\('smyk160FilterPill'\); if \(p\) p\.click\(\)/.test(jsSrc) && !/smyk160FilterPill'\)\.remove/.test(jsSrc));
+  check('C3 Kanha small, above the bottom bar on phones, clicks only on its face', /#s137KanhaStage:not\(#smyk700AppleHeader #s137KanhaStage\) \{ width: 72px !important/.test(cssSrc) && /bottom: calc\(76px \+ env\(safe-area-inset-bottom/.test(cssSrc) && /pointer-events: none !important; \}/.test(cssSrc) && /clip-path: circle\(46%/.test(cssSrc));
+  check('C4 gift pop-up: small corner toast, closed after 6 s', /max-width: 260px !important/.test(cssSrc) && /setTimeout\(\(\) => \{ if \(g\.parentNode\) g\.remove\(\); \}, 6000\)/.test(jsSrc));
+  check('C5 view-mode toast becomes a note under the page title', /smyk12174-toast-inline/.test(jsSrc) && /stage\.insertBefore\(note, stage\.firstChild\)/.test(jsSrc));
 
   console.log('Z. Registration + safety');
   const A = require(path.join(SERVER, 'samyak_v12154_boot_assets.js'));
