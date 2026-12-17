@@ -6,6 +6,12 @@
  * The phone layout switch ("one mobile shell + one bottom bar") lives in the existing portal_settings key/value table
  * (key ui_mobile_shell_v12174). No row → ON (the release default). The release itself writes nothing; the only write is
  * the CMD's own tap on the switch. Reads never create tables: if portal_settings is missing the default applies.
+ *
+ *   GET /api/v12174/one-numbers → ONE read-only answer for the figures every screen and Ask Kanha quote:
+ *     revenue (brand-owned fee collection this month — canonical metrics, same as Benchmarks / P&L / Finance),
+ *     target, approvals (three different measures, each labelled), custodian cash (Hisab cash ledger, the one with
+ *     the ₹0-difference check) and live centres. It only reads the existing cached SSOT functions
+ *     (v12.1.67 snapshot, v12.1.40 cross-view SSOT, v12.1.32 cash SSOT); it writes nothing.
  */
 
 const KEY_MOBILE_SHELL = 'ui_mobile_shell_v12174';
@@ -40,6 +46,81 @@ async function readFlagsV12174(pool) {
   return flags;
 }
 
+// ---------------------------------------------------------------------------
+// One number everywhere (read-only)
+// ---------------------------------------------------------------------------
+const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+const withTimeout = (p, ms) => Promise.race([Promise.resolve(p).catch(() => null), new Promise((r) => setTimeout(() => r(null), ms))]);
+let cashCache = { at: 0, v: null, inflight: null };
+async function cashSsotCached(pool) {
+  if (cashCache.v && Date.now() - cashCache.at < 60000) return cashCache.v;
+  if (!cashCache.inflight) {
+    cashCache.inflight = Promise.resolve()
+      .then(() => require('./samyak_v12132_cash_ssot_forms_audit_engine').computeCanonicalCashSsotV12132(pool, {}))
+      .then((v) => { if (v && v.ok !== false) cashCache = { at: Date.now(), v, inflight: null }; else cashCache.inflight = null; return cashCache.v; })
+      .catch(() => { cashCache.inflight = null; return cashCache.v; });
+  }
+  return cashCache.v || withTimeout(cashCache.inflight, 9000);
+}
+
+/** Money figures (brand-owned revenue + target) from the v12.1.67 canonical snapshot (its own 30 s cache). */
+async function revenueCoreV12174(pool, deps = {}) {
+  const snap = await withTimeout(require('./samyak_v12167_release_engine').computeSnapshotV12167(pool, deps, { isAccounts: true }), 12000);
+  if (!snap || !snap.revenue) return null;
+  return {
+    brandOwnedMonthRs: num(snap.revenue.brandOwnedMtdRs),
+    netRs: num(snap.revenue.netRs),
+    refundsRs: num(snap.revenue.refundsRs),
+    centres: num(snap.revenue.centres),
+    targetRs: snap.target ? num(snap.target.rs) : 0,
+    targetLabel: snap.target ? String(snap.target.label || '') : '',
+    asOfIst: snap.asOfIst || '',
+    monthPrefix: snap.monthPrefix || ''
+  };
+}
+
+async function computeOneNumbersV12174(pool, deps, v) {
+  const money = Boolean(v && (v.isCmd || v.isSubAdmin || v.isAccounts || v.isAudit));
+  const s67 = require('./samyak_v12167_release_engine');
+  const s40 = require('./samyak_v12140_cross_view_ssot_engine');
+  const [snap, cross, cash] = await Promise.all([
+    withTimeout(s67.computeSnapshotV12167(pool, deps, v), 12000),
+    withTimeout(s40.getCrossViewSsotV12140(pool, deps), 12000),
+    money ? cashSsotCached(pool) : null
+  ]);
+  const out = { ok: true, version: 'v12.1.74-one-numbers', asOfIst: (snap && snap.asOfIst) || (cross && cross.computedAtIst) || '' };
+  const appr = (snap && snap.approvals) || {};
+  out.approvals = {
+    waitingForYou: { n: num(appr.mine), label: 'Waiting for you (dependent on me)' },
+    teamAllPending: { n: num(appr.team), label: 'Team · all pending' },
+    cmdMoneyDecisions: { n: num(cross && cross.approvals && cross.approvals.cmdApprovalsPending), label: 'CMD money decisions pending (Hisab · corrections · logged · financial)' },
+    source: 'Approvals in one place (/api/v12163/approvals/unified) + CMD queues (/api/v12140/cross-view/ssot)'
+  };
+  const c = (cross && cross.centers) || {};
+  out.centres = {
+    live: num(c.liveCenters), brandOwned: num(c.brandOwnedHubs), partnersAll: num(c.partnersTotal),
+    formula: String(c.formula || ''), label: 'Live centres (active partners + brand-owned)'
+  };
+  if (money) {
+    const rv = snap && snap.revenue;
+    out.revenue = rv ? {
+      brandOwnedMonthRs: num(rv.brandOwnedMtdRs), netRs: num(rv.netRs), refundsRs: num(rv.refundsRs), centres: num(rv.centres),
+      label: 'Brand-owned fee collection this month (before refunds)', netLabel: 'After refunds', source: rv.source || 'canonical metrics'
+    } : null;
+    out.target = snap && snap.target ? { rs: num(snap.target.rs), label: String(snap.target.label || '') } : null;
+    const cs = (cash && cash.custodianSummary) || {};
+    const list = (cash && Array.isArray(cash.custodians)) ? cash.custodians : [];
+    out.custodianCash = {
+      rs: Math.round(num(cs.exactTotalRs || cs.totalLiveCashInHandRs || (cross && cross.cashDues && cross.cashDues.cash && cross.cashDues.cash.exactRs))),
+      custodians: list.length || num(cs.custodianCount),
+      withCash: list.filter((x) => Math.round(num(x.liveCashInHandRs != null ? x.liveCashInHandRs : x.balanceRs)) !== 0).length,
+      label: 'Cash with custodians (Hisab cash ledger)',
+      otherLedger: snap && snap.custodians ? { rs: Math.round(num(snap.custodians.totalRs)), count: num(snap.custodians.count), label: 'Custodian ledger (v12.1.63) — differs; listed for the data-trust release' } : null
+    };
+  }
+  return out;
+}
+
 function mountV12174UiFixRoutes(app, deps = {}) {
   const getPool = deps.getPool || (() => null);
 
@@ -49,6 +130,18 @@ function mountV12174UiFixRoutes(app, deps = {}) {
     if (!email) return res.status(401).json({ ok: false, error: 'Sign in required.' });
     const flags = await readFlagsV12174(getPool());
     return res.json({ ok: true, flags, canEdit: Boolean(email && email === cmdEmail()) });
+  });
+
+  app.get('/api/v12174/one-numbers', async (req, res) => {
+    res.setHeader('Cache-Control', 'private, no-store');
+    if (!verifiedEmail(req)) return res.status(401).json({ ok: false, error: 'Sign in required.' });
+    let v = null;
+    try { v = require('./samyak_v12144_mega_release_engine').resolveViewerV12144(req, deps); } catch (_e) { v = null; }
+    if (!v) return res.status(401).json({ ok: false, error: 'Sign in required.' });
+    if (v.isPartner || v.isArpita || v.isMamta) return res.status(403).json({ ok: false, code: 'PARTNER_FORBIDDEN', error: 'Not available for partner accounts.' });
+    const pool = getPool();
+    if (!pool) return res.status(503).json({ ok: false, error: 'Database unavailable — try again in a minute.' });
+    try { return res.json(await computeOneNumbersV12174(pool, deps, v)); } catch (_e) { return res.status(500).json({ ok: false, error: 'Figures unavailable — try again.' }); }
   });
 
   app.put('/api/v12174/ui-flags', async (req, res) => {
@@ -75,4 +168,4 @@ function mountV12174UiFixRoutes(app, deps = {}) {
   });
 }
 
-module.exports = { mountV12174UiFixRoutes, readFlagsV12174, KEY_MOBILE_SHELL, _resetCacheV12174: () => { cache = { at: 0, flags: null }; } };
+module.exports = { mountV12174UiFixRoutes, readFlagsV12174, computeOneNumbersV12174, revenueCoreV12174, KEY_MOBILE_SHELL, _resetCacheV12174: () => { cache = { at: 0, flags: null }; } };

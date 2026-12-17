@@ -110,6 +110,34 @@ function fakeRes() {
   check('C4 gift pop-up: small corner toast, closed after 6 s', /max-width: 260px !important/.test(cssSrc) && /setTimeout\(\(\) => \{ if \(g\.parentNode\) g\.remove\(\); \}, 6000\)/.test(jsSrc));
   check('C5 view-mode toast becomes a note under the page title', /smyk12174-toast-inline/.test(jsSrc) && /stage\.insertBefore\(note, stage\.firstChild\)/.test(jsSrc));
 
+  console.log('D. Desktop polish');
+  check('D1 older Students table: row / name click opens the 360° (controls keep their own click)', /closest\('tr\.smyk910-stu-compact-row'\)/.test(jsSrc) && /closest\('button, a, input, select, textarea, label, \[data-ie\], \[onclick\]'\)\) return;/.test(jsSrc) && /\.smyk156-grid \{ align-items: start; \}/.test(cssSrc));
+  check('D2 legacy approvals block kept (never removed) and folded behind a "Legacy view" button', /#smyk12144bBody\[data-smyk12174-legacy="folded"\] \{ display: none !important; \}/.test(cssSrc) && /Legacy view — fee & money approval queue\$\{n \? ` \(\$\{n\} waiting\)` : ''\}/.test(jsSrc) && !/getElementById\('smyk12144bBody'\)\.remove/.test(jsSrc));
+  check('D3 no approval decision code touched (the fold is CSS + one toggle button)', !/data-s157-act|approveItem|decide\(/.test(jsSrc.slice(jsSrc.indexOf('Batch D'))));
+
+  console.log('E/F. One number everywhere + no stale drive dates');
+  const eng = read(path.join(SERVER, 'samyak_v12174_ui_fix_engine.js'));
+  check('E1 GET /api/v12174/one-numbers mounted (read-only; partners refused)', Boolean(app.routes['GET /api/v12174/one-numbers']) && /PARTNER_FORBIDDEN/.test(eng));
+  res = fakeRes(); await app.routes['GET /api/v12174/one-numbers']({ headers: {} }, res);
+  check('E2 one-numbers without a verified identity → 401', res.statusCode === 401);
+  check('E3 figures come only from the existing cached SSOT functions (v12.1.67 snapshot, v12.1.40 cross-view, v12.1.32 cash)', /computeSnapshotV12167\(pool, deps, v\)/.test(eng) && /getCrossViewSsotV12140\(pool, deps\)/.test(eng) && /computeCanonicalCashSsotV12132\(pool, \{\}\)/.test(eng));
+  check('E4 different approval measures are labelled, never merged', /Waiting for you \(dependent on me\)/.test(eng) && /Team · all pending/.test(eng) && /CMD money decisions pending/.test(eng));
+  check('E5 one-numbers engine adds no write (only the existing CMD switch upsert)', (eng.match(/INSERT INTO/gi) || []).length === 1 && !/DELETE FROM|TRUNCATE|\bUPDATE\s+(?!SET\b)[a-z_]+\s+SET\b/i.test(eng));
+  const kanha = read(path.join(SERVER, 'samyak_v12115_privacy_firewall_and_kanha_engine.js'));
+  check('E6 Ask Kanha month collection + target answers use the shared figures (old figures only as fallback)', (kanha.match(/revenueCoreV12174\(pool\)/g) || []).length === 3);
+  const v1063 = read(path.join(SERVER, 'samyak_v1063_my_today_guides_edge_alumni_engine.js'));
+  check('E7 Home cash tile no longer claims a fixed "9 Custodians"', !/'9 Custodians · = Custodian Cash/.test(v1063) && /Same figure as Hisab custodian cash/.test(v1063));
+  check('E8 Voice AI scripts quote the live centre count from its own tile', /Active Centers\\b\/\)/.test(jsSrc) && /117\(\?=/.test(jsSrc));
+  const dd = require(path.join(SERVER, 'samyak_v12174_drive_dates.js'));
+  const NOW = Date.UTC(2026, 11, 18, 6, 0);
+  check('F1 past 2nd-Saturday PRD date → next 2nd Saturday (9 Jan 2027)', dd.freshDriveDatesV12174('Next 2nd-Saturday PRD: 12-Dec-2026', NOW) === 'Next 2nd-Saturday PRD: 9-Jan-2027');
+  check('F2 "12 & 19 Dec" drives on 18 Dec → "9 Jan & 19 Dec" (upcoming date kept)', dd.freshDriveDatesV12174('Placement Drives (12 & 19 Dec)', NOW) === 'Placement Drives (9 Jan & 19 Dec)');
+  check('F3 Hindi script: "इस शनिवार 12 दिसंबर" → "शनिवार 9 जनवरी"', dd.freshDriveDatesV12174('अब इस शनिवार 12 दिसंबर को FREE Placement Readiness', NOW) === 'अब शनिवार 9 जनवरी को FREE Placement Readiness');
+  check('F4 recent one-off drives and non-drive dates untouched', dd.freshDriveDatesV12174('Recent: 06 Dec 2026 Quess Drive', NOW) === 'Recent: 06 Dec 2026 Quess Drive' && dd.freshDriveDatesV12174('Fee due 12 Dec 2026', NOW) === 'Fee due 12 Dec 2026');
+  const voice = read(path.join(SERVER, 'voice_ai_engine_v510.js'));
+  check('F5 Voice AI replies and both prompts pass through the drive-date rule', /text = freshDriveDatesSafeV12174\(text\);/.test(voice) && (voice.match(/\.map\(\(line\) => freshDriveDatesSafeV12174\(line\)\)/g) || []).length === 2);
+  check('F6 screens apply the same rule to drive text (display only, inputs skipped)', /window\.freshDriveDatesV12174 = fresh;/.test(jsSrc) && /closest\('input, textarea, \[contenteditable="true"\], script, style'\)/.test(jsSrc));
+
   console.log('Z. Registration + safety');
   const A = require(path.join(SERVER, 'samyak_v12154_boot_assets.js'));
   check('Z1 layer registered last in CSS and DEFER lists', A.CSS[A.CSS.length - 1].includes('samyak-v12174-ui-fix.css') && A.DEFER[A.DEFER.length - 1].includes('samyak-v12174-ui-fix.js'));

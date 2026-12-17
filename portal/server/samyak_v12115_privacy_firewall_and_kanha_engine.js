@@ -836,6 +836,8 @@ function mountV12115PrivacyFirewallAndKanhaRoutes(app, deps = {}) {
               }
             }
             mtdBoRs = Number((pgT && pgT.brandOwned && pgT.brandOwned.collectedRs) || 0);
+            // v12.1.74 (Gate 192): one number everywhere — quote the same brand-owned month figure as Home / Finance.
+            try { const one = await require('./samyak_v12174_ui_fix_engine').revenueCoreV12174(pool); if (one && one.brandOwnedMonthRs > 0) mtdBoRs = one.brandOwnedMonthRs; } catch (_eOne) { /* keep the older figure */ }
           } else {
             const tQ = await pool.query(`
               SELECT COALESCE(SUM(amount), 0)::bigint AS tot_rs, COUNT(*)::int AS cnt
@@ -877,6 +879,12 @@ function mountV12115PrivacyFirewallAndKanhaRoutes(app, deps = {}) {
               mtdRs = Number(pgT.brandOwned.collectedRs || 0);
               targetRs = Number(pgT.brandOwned.monthlyBenchmarkRs || 8220000);
             }
+            // v12.1.74 (Gate 192): one number everywhere — the same collection and target the Home card shows.
+            try {
+              const one = await require('./samyak_v12174_ui_fix_engine').revenueCoreV12174(pool);
+              if (one && one.brandOwnedMonthRs > 0) mtdRs = one.brandOwnedMonthRs;
+              if (one && one.targetRs > 0) targetRs = one.targetRs;
+            } catch (_eOne) { /* keep the older figures */ }
           } else {
             const bmk = truthH.getCanonicalBenchmarkRsV1212 ? truthH.getCanonicalBenchmarkRsV1212(primaryBranch) : 0;
             targetRs = bmk > 0 ? bmk : 300000;
@@ -1005,6 +1013,8 @@ function mountV12115PrivacyFirewallAndKanhaRoutes(app, deps = {}) {
             ]);
             frLeadsCnt = Number((fq.rows && fq.rows[0] && fq.rows[0].cnt) || 0);
             mtdBoRs = Number((pgT && pgT.brandOwned && pgT.brandOwned.collectedRs) || 0);
+            // v12.1.74 (Gate 192): one number everywhere — quote the same brand-owned month figure as Home / Finance.
+            try { const one = await require('./samyak_v12174_ui_fix_engine').revenueCoreV12174(pool); if (one && one.brandOwnedMonthRs > 0) mtdBoRs = one.brandOwnedMonthRs; } catch (_eOne) { /* keep the older figure */ }
           }
         }
 

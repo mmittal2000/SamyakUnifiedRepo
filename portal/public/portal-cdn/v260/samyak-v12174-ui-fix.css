@@ -192,3 +192,10 @@ html body #smyk700Toast.smyk12174-toast-inline { display: none !important; }
 @media (max-width: 768px) {
   html[data-smyk12174-mshell="on"] body #smyk700Toast, html[data-smyk12174-mshell="on"] body #smyk700ToastHost, html[data-smyk12174-mshell="on"] body #smyk840FloatToast, html[data-smyk12174-mshell="on"] body #smyk860Toast { bottom: calc(80px + env(safe-area-inset-bottom, 0px)) !important; }
 }
+
+/* ===== D. Desktop polish ===== */
+.smyk156-grid { align-items: start; }
+tr.smyk910-stu-compact-row { cursor: pointer; }
+#smyk12144bBody[data-smyk12174-legacy="folded"] { display: none !important; }
+.smyk12174-legacy-btn { display: block; width: 100%; text-align: left; margin: 10px 0; padding: 10px 14px; min-height: 44px; border-radius: 12px; border: 1px dashed #94a3b8; background: #f8fafc; color: #334155; font-weight: 800; font-size: 13px; cursor: pointer; }
+.smyk12174-legacy-btn:hover { background: #eef2ff; border-color: #6366f1; }

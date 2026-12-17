@@ -1194,4 +1194,8 @@
 | **Filter docked** | `#smyk12174FilterDock` | Smart Filter available for the page | “⚲ Filter (n)” in the page toolbar opens the same drawer; floating pill not shown | `#smyk160FilterPill` kept in the DOM |
 | **Kanha never covers a button** | `samyak-v12174-ui-fix.css` | always | 72 px desktop / 56 px phone above the bottom bar; clicks only on the face | Existing step-aside kept |
 | **Small pop-ups** | gift toast · view-mode toast | gift unlocked · lens / view change | gift: ≤ 260 px corner toast, closed after 6 s; view mode: 5 s note under the page title | Display only |
+| **Row opens the 360°** | Students cockpit + older table | click on name / row (not a control) | opens the inline Student 360° | Controls keep their own action |
+| **Legacy approvals view** | `#smyk12174LegacyApprBtn` → `#smyk12144bBody` | Approvals page | older Pending / History block folded behind “📂 Legacy view” (Tier queues, auto-approve countdowns, 11 AM Digest, staff payments) | Kept until the hub shows them; display only |
+| **One number everywhere** | `GET /api/v12174/one-numbers` | any screen / Ask Kanha | revenue + target (v12.1.67 canonical), approvals (3 labelled measures), custodian cash (Hisab cash ledger), live centres — read-only, partners `403`, `401` without identity | Kanha month collection + target use it; Home cash tile no fixed custodian count |
+| **No past drive dates** | `samyak_v12174_drive_dates.js` · layer | Voice AI replies / prompts · drive text on screen | past 2nd / 3rd-Saturday drive date → next occurrence; one-off past drives and non-drive dates untouched | Display / speech only |
 

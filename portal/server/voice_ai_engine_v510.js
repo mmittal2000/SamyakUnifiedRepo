@@ -330,6 +330,9 @@ function sanitizeVoiceReplyGuardrailsV510(rawReply, { department = 'COURSE_B2C',
     }
   }
 
+  // v12.1.74 (Gate 192): a past 2nd / 3rd-Saturday drive date is never spoken — it moves to the next occurrence.
+  text = freshDriveDatesSafeV12174(text);
+
   text = text
     .replace(/\b9105106105\b/g, '9.105.106.105')
     .replace(/\b74138[\s-]?50777\b/g, '74138.50777')
@@ -2242,7 +2245,7 @@ function buildDepartmentSystemPromptV510({
       `You are Neha from Samyak Student Care (${stInfo}).`,
       `Also remind students about every Saturday PD class, 2nd Saturday (12 Dec 2026) FREE Placement Readiness Drive, and 3rd Saturday (19 Dec 2026) Mega Placement Drive when relevant.`,
       `Speak in ${effLang === 'HI' ? 'warm polite Hindi in pure Devanagari' : 'warm polite Indian English'} in 14 to 22 words max.`
-    ].join('\n');
+    ].map((line) => freshDriveDatesSafeV12174(line)).join('\n'); // v12.1.74: never prompt a past drive date
   }
 
   const cityDisambigNote = (branchResolution && branchResolution.needsAreaDisambiguation && branchResolution.cityBranches.length > 1)
@@ -2278,7 +2281,12 @@ function buildDepartmentSystemPromptV510({
     `  7. ACTIVE PAN-INDIA BRANCHES (117 Active Centers across 16 States — NEVER pitch closed centers!):\n${activeBrSummary}`,
     `  8. CONVERSATION PACE: Speak briskly & naturally in 16 to 26 words MAX (1-2 crisp sentences), ending with ONE natural counselor question.`,
     `LIVE COUNSELOR PLAYBOOK:\n${goldBlock}`
-  ].join('\n');
+  ].map((line) => freshDriveDatesSafeV12174(line)).join('\n'); // v12.1.74: never prompt a past drive date
+}
+
+// v12.1.74 (Gate 192): past 2nd / 3rd-Saturday drive dates move to the next occurrence (samyak_v12174_drive_dates.js).
+function freshDriveDatesSafeV12174(line) {
+  try { return require('./samyak_v12174_drive_dates').freshDriveDatesV12174(line); } catch (_e) { return line; }
 }
 
 function detectCallerLanguageSwitchV510(utterance, currentLang = 'HI') {

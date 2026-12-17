@@ -475,3 +475,122 @@
   (function watchHeader() { const h = document.getElementById('smyk700AppleHeader'); if (h) hdrObs.observe(h, { childList: true }); else setTimeout(watchHeader, 500); })();
   setInterval(tick, 900);
 })();
+
+/* Batch D — desktop polish.
+ *  D1 Students: a click on a student's name or row (not on a button / link / field) opens the 360° view — the newer
+ *     cockpit already does; the older directory table now does too (it presses the row's own 360° button).
+ *  D2 Approvals: the older "⏳ Pending / 📜 History" block (#smyk12144bBody) under "Approvals in one place" holds things the
+ *     hub does not show yet (Tier 1 auto-approve countdowns, Safe / Good / High-Impact / AI Auto-Approved / 11 AM Digest
+ *     queues, staff payment items). Moving them would mean changing approval screens, so the block is kept, folded behind a
+ *     "Legacy view" button (display only; the choice is remembered on this device).
+ */
+(function () {
+  'use strict';
+  if (window.__SAMYAK_V12174_D__) return;
+  window.__SAMYAK_V12174_D__ = true;
+  const LS = 'smyk12174_legacy_appr_open';
+
+  document.addEventListener('click', (ev) => {
+    const t = ev.target;
+    if (!t || !t.closest) return;
+    const row = t.closest('tr.smyk910-stu-compact-row');
+    if (!row || t.closest('button, a, input, select, textarea, label, [data-ie], [onclick]')) return;
+    const b360 = [...row.querySelectorAll('button')].find((b) => /^\s*360/.test(b.textContent || ''));
+    if (b360) b360.click();
+  });
+
+  function foldLegacyApprovals() {
+    const body = document.getElementById('smyk12144bBody');
+    const hub = document.getElementById('s163ApprHub');
+    if (!body || !hub) return;
+    const open = (() => { try { return localStorage.getItem(LS) === '1'; } catch (_e) { return false; } })();
+    body.setAttribute('data-smyk12174-legacy', open ? 'open' : 'folded');
+    let btn = document.getElementById('smyk12174LegacyApprBtn');
+    if (!btn || btn.nextElementSibling !== body) {
+      if (btn) btn.remove();
+      btn = document.createElement('button');
+      btn.type = 'button'; btn.id = 'smyk12174LegacyApprBtn'; btn.className = 'smyk12174-legacy-btn';
+      btn.addEventListener('click', () => {
+        const nowOpen = body.getAttribute('data-smyk12174-legacy') !== 'open';
+        try { localStorage.setItem(LS, nowOpen ? '1' : '0'); } catch (_e) { /* private mode */ }
+        foldLegacyApprovals();
+      });
+      body.parentNode.insertBefore(btn, body);
+    }
+    const m = (body.textContent || '').match(/🟢\s*(\d+)\s*🟡\s*(\d+)\s*🔴\s*(\d+)/);
+    const n = m ? Number(m[1]) + Number(m[2]) + Number(m[3]) : 0;
+    const label = open ? '▴ Hide legacy view' : `📂 Legacy view — fee & money approval queue${n ? ` (${n} waiting)` : ''} · Tier 1 countdowns · Safe · Good · High-Impact · AI Auto-Approved · 11 AM Digest`;
+    if (btn.textContent !== label) btn.textContent = label;
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+  window.foldLegacyApprovalsV12174 = foldLegacyApprovals;
+  document.addEventListener('samyak:stage-rendered', () => setTimeout(foldLegacyApprovals, 80));
+  setInterval(foldLegacyApprovals, 1000);
+})();
+
+/* Batch E/F — one number everywhere + no stale drive dates (display only).
+ *  F1 any placement / drive text on screen with a past 2nd- or 3rd-Saturday date shows the next occurrence instead
+ *     (same rule as server/samyak_v12174_drive_dates.js, which the Voice AI replies and prompts use).
+ *  E  Voice AI quotes ONE centre count: the scripts' fixed "117" follow the live "N Active Centers" tile.
+ */
+(function () {
+  'use strict';
+  if (window.__SAMYAK_V12174_E__) return;
+  window.__SAMYAK_V12174_E__ = true;
+  const MON_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const MON_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const MON_HI = ['जनवरी', 'फ़रवरी', 'मार्च', 'अप्रैल', 'मई', 'जून', 'जुलाई', 'अगस्त', 'सितंबर', 'अक्टूबर', 'नवंबर', 'दिसंबर'];
+  const CTX = /placement|drive|\bPRD\b|readiness|recruit|प्लेसमेंट|ड्राइव|रेडीनेस/i;
+  const EN = '(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)';
+  const HI = '(जनवरी|फ़रवरी|फरवरी|मार्च|अप्रैल|मई|जून|जुलाई|अगस्त|सितंबर|अक्टूबर|नवंबर|दिसंबर)';
+  const PAIR = new RegExp(`\\b(\\d{1,2})\\s*(&|and)\\s*(\\d{1,2})(\\s+|-)${EN}\\b`, 'g');
+  const DEN = new RegExp(`\\b(\\d{1,2})(st|nd|rd|th)?([\\s-])${EN}\\b(?:([,\\s-]+)(20\\d\\d))?`, 'g');
+  const DHI = new RegExp(`(\\d{1,2})(\\s*)${HI}`, 'g');
+  const todayMs = () => { const d = new Date(Date.now() + 19800000); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()); };
+  const nthSat = (y, m, n) => { const f = new Date(Date.UTC(y, m, 1)).getUTCDay(); return Date.UTC(y, m, 1 + ((6 - f + 7) % 7) + 7 * (n - 1)); };
+  const satIdx = (ms) => { const d = new Date(ms); return d.getUTCDay() === 6 ? Math.floor((d.getUTCDate() - 1) / 7) + 1 : 0; };
+  const nextSat = (n, t0) => { const t = new Date(t0); for (let i = 0; i < 14; i++) { const y = t.getUTCFullYear() + Math.floor((t.getUTCMonth() + i) / 12); const m = (t.getUTCMonth() + i) % 12; const ms = nthSat(y, m, n); if (ms >= t0) return ms; } return 0; };
+  const monIdx = (w) => { const hi = MON_HI.indexOf(w); if (hi >= 0) return hi; if (w === 'फरवरी') return 1; const l = String(w).toLowerCase(); return MON_SHORT.findIndex((s) => l.startsWith(s.toLowerCase())); };
+  function fresh(text) {
+    let s = String(text || '');
+    if (!s || !/\d/.test(s) || !CTX.test(s)) return s;
+    const t0 = todayMs(); let changed = false;
+    const swap = (dStr, mon, yText) => {
+      const day = Number(dStr); if (!(day >= 1 && day <= 31) || mon < 0) return null;
+      let y = yText ? Number(yText) : new Date(t0).getUTCFullYear();
+      if (!yText) { const ms0 = Date.UTC(y, mon, day); if (ms0 - t0 > 200 * 864e5) y -= 1; else if (t0 - ms0 > 200 * 864e5) y += 1; }
+      const ms = Date.UTC(y, mon, day); if (ms >= t0) return null;
+      const n = satIdx(ms); if (n !== 2 && n !== 3) return null;
+      const nx = nextSat(n, t0); return nx ? new Date(nx) : null;
+    };
+    s = s.replace(PAIR, (m0, a, j, b, sep, mon) => `${a}${sep}${mon} ${j} ${b}${sep}${mon}`);
+    s = s.replace(DEN, (m0, d, ord, sep, mw, ys, yt) => { const nd = swap(d, monIdx(mw), yt); if (!nd) return m0; changed = true; const dd = String(nd.getUTCDate()).padStart(d.length === 2 && d[0] === '0' ? 2 : 1, '0'); return `${dd}${sep}${mw.length > 4 ? MON_LONG[nd.getUTCMonth()] : MON_SHORT[nd.getUTCMonth()]}${yt ? ys + nd.getUTCFullYear() : ''}`; });
+    s = s.replace(DHI, (m0, d, sp, mw) => { const nd = swap(d, monIdx(mw), ''); if (!nd) return m0; changed = true; return `${nd.getUTCDate()}${sp}${MON_HI[nd.getUTCMonth()]}`; });
+    if (changed) s = s.replace(/\bTHIS Saturday,?\s*/g, 'Saturday, ').replace(/\bthis Saturday\b/gi, 'on Saturday').replace(/इस शनिवार/g, 'शनिवार');
+    return s;
+  }
+  window.freshDriveDatesV12174 = fresh;
+  const MONTH_ANY = new RegExp(EN + '|' + HI);
+
+  function sweep() {
+    const stage = document.getElementById('smyk700AppleOsStage');
+    if (!stage) return;
+    const tab = String((window.STATE && window.STATE.activeTab) || '').toUpperCase();
+    let liveCentres = 0;
+    if (tab === 'VOICE_AI') { const m = (stage.innerText || '').match(/\b(\d{2,4}) Active Centers\b/); liveCentres = m ? Number(m[1]) : 0; }
+    const w = document.createTreeWalker(stage, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (n.nodeValue && /\d/.test(n.nodeValue) && !(n.parentElement && n.parentElement.closest('input, textarea, [contenteditable="true"], script, style')) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT) });
+    const edits = [];
+    for (let n = w.nextNode(); n; n = w.nextNode()) {
+      const v = n.nodeValue;
+      const hasMon = MONTH_ANY.test(v);
+      if (!hasMon && !(liveCentres && /\b117\b/.test(v))) continue;
+      const ctx = !hasMon || CTX.test(v) ? v : String(((n.parentElement && n.parentElement.closest('li, p, div, section')) || {}).textContent || '').slice(0, 400);
+      let out = CTX.test(ctx) && !CTX.test(v) ? fresh(v + ' placement').replace(/ placement$/, '') : fresh(v);
+      if (liveCentres && liveCentres !== 117) out = out.replace(/\b117(?=\s*(?:Active|Pan-India|एक्टिव|Active Pan))/g, String(liveCentres)).replace(/(Pan-India\s+)117\b/g, `$1${liveCentres}`);
+      if (out !== v) edits.push([n, out]);
+    }
+    edits.forEach(([n, out]) => { n.nodeValue = out; });
+  }
+  document.addEventListener('samyak:stage-rendered', () => setTimeout(sweep, 120));
+  setInterval(sweep, 2500);
+})();
