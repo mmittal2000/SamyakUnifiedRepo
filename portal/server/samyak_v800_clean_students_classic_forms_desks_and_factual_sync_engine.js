@@ -1606,6 +1606,110 @@ async function hydrateMultiSlotVaultProofsV851(pool, formId) {
   return out;
 }
 
+// ---------------------------------------------------------------------------
+// v12.1.72 (Gate 191) — Disrepency R19/R20: settlement outbox → GAS Exp + Hisab, idempotent
+// ---------------------------------------------------------------------------
+const PROOF_INLINE_MAX_B64_V12172 = 450000;
+/** Pure — true when a vault photo may travel inline to GAS: a real photo (>= 8 KB decoded) under the fee-path ceiling. */
+function proofB64InlineOkV12172(b64) {
+  const s = cleanStr(b64).replace(/^data:[^;]+;base64,/, '');
+  if (!s || s.length >= PROOF_INLINE_MAX_B64_V12172) return false;
+  try { return Buffer.from(s, 'base64').length >= 8192; } catch (_e) { return false; }
+}
+// Live 17-Dec evidence: every settlement whose inline slip was <= ~105.7k b64 chars was accepted by GAS @352
+// submitSmartExpenseEntryV8; every one at >= 119.6k (sent inline by v12.1.72 00413) was still refused as "no proof"
+// — the old portal 110,000 cap mirrored a limit inside the frozen GAS. So an oversized JPEG slip is re-encoded
+// (downscaled + lower quality) below this size for the GAS copy only; the original stays in the portal vault and
+// `existingProofUrl` still points at it.
+const GAS_EXP_SAFE_PROOF_B64_V12172 = 100000;
+function boxDownscaleRgbaV12172(src, scale) {
+  const w = Math.max(1, Math.round(src.width * scale));
+  const h = Math.max(1, Math.round(src.height * scale));
+  const out = Buffer.alloc(w * h * 4);
+  const sw = src.width; const sh = src.height; const sd = src.data;
+  for (let y = 0; y < h; y++) {
+    const y0 = Math.floor(y * sh / h); const y1 = Math.max(y0 + 1, Math.floor((y + 1) * sh / h));
+    for (let x = 0; x < w; x++) {
+      const x0 = Math.floor(x * sw / w); const x1 = Math.max(x0 + 1, Math.floor((x + 1) * sw / w));
+      let r = 0; let g = 0; let b = 0; let n = 0;
+      for (let yy = y0; yy < y1; yy++) {
+        let i = (yy * sw + x0) * 4;
+        for (let xx = x0; xx < x1; xx++) { r += sd[i]; g += sd[i + 1]; b += sd[i + 2]; n++; i += 4; }
+      }
+      const o = (y * w + x) * 4;
+      out[o] = r / n; out[o + 1] = g / n; out[o + 2] = b / n; out[o + 3] = 255;
+    }
+  }
+  return { width: w, height: h, data: out };
+}
+/** Pure — a smaller JPEG copy (b64 < GAS_EXP_SAFE_PROOF_B64_V12172, still >= 8 KB) of an oversized JPEG slip, or null. */
+function shrinkProofJpegForGasV12172(b64, mime) {
+  const s = cleanStr(b64).replace(/^data:[^;]+;base64,/, '');
+  if (!s || s.length < GAS_EXP_SAFE_PROOF_B64_V12172) return null;
+  if (!/jpe?g/i.test(cleanStr(mime))) return null;
+  try {
+    const jpeg = require('jpeg-js');
+    const raw = jpeg.decode(Buffer.from(s, 'base64'), { useTArray: true, formatAsRGBA: true, maxResolutionInMP: 50, maxMemoryUsageInMB: 512 });
+    for (const maxEdge of [1600, 1280, 1024, 800]) {
+      const scale = Math.min(1, maxEdge / Math.max(raw.width, raw.height));
+      const img = scale < 1 ? boxDownscaleRgbaV12172(raw, scale) : raw;
+      for (const q of [75, 62, 50]) {
+        const out = jpeg.encode(img, q).data;
+        const outB64 = Buffer.from(out).toString('base64');
+        if (outB64.length < GAS_EXP_SAFE_PROOF_B64_V12172 && out.length >= 8192) {
+          return { b64: outB64, mime: 'image/jpeg', width: img.width, height: img.height, quality: q, fromB64Len: s.length };
+        }
+      }
+    }
+  } catch (_e) { /* undecodable → caller keeps the original */ }
+  return null;
+}
+/** Pure — a givenTo the GAS custodian matcher (matchHisabCustodianTabNameV8_: substring shankar/zahid/ankit/anand/rakesh/
+ *  krishna/sarwar, or "dev"/"ajit" prefix) can never map to a Hisab tab, so GAS writes the Exp row only. */
+function hisabNeutralGivenToV12172(posted) {
+  const row = parseInt(posted && posted.row, 10) || 0;
+  return `HO Custodian (Hisab already posted${row > 1 ? ` · Row ${row}` : ''})`;
+}
+const GAS_CUSTODIAN_SUBSTR_V12172 = /shankar|zahid|ankit|anand|rakesh|krishna|sarwar|^dev(\s|$)|^ajit(\s|$)/i;
+/** The Hisab Kitab Sheet row already holding this form's custodian credit, or null. */
+async function hisabSheetRowAlreadyPostedV12172(pool, formId) {
+  const fid = cleanStr(formId);
+  if (!pool || !fid) return null;
+  const r = await pool.query(
+    `SELECT sheet_tab AS tab, sheet_row AS row FROM custodian_ledger_v12163
+      WHERE source_form_id = $1 AND direction = 'CREDIT' AND COALESCE(sheet_row, 0) > 1
+     UNION ALL
+     SELECT custodian_key, sheet_row FROM samyak_v12164_hisab_push_log
+      WHERE source_form_id = $1 AND direction = 'CREDIT' AND status = 'PUSHED' AND COALESCE(sheet_row, 0) > 1
+     LIMIT 1`,
+    [fid]
+  ).catch(() => ({ rows: [] }));
+  return (r.rows && r.rows[0]) || null;
+}
+/** Pure — "Krishna Credit Row 329 & Zahid Spent Row 12" → [{ tab:'Krishna', kind:'CREDIT', row:329 }, …]. */
+function parseGasHisabSyncedV12172(hkSynced) {
+  const out = [];
+  const re = /\b([A-Za-z]+) (Credit|Spent) Row (\d+)/g;
+  let m;
+  while ((m = re.exec(cleanStr(hkSynced)))) out.push({ tab: m[1], kind: m[2] === 'Credit' ? 'CREDIT' : 'DEBIT', row: parseInt(m[3], 10) });
+  return out;
+}
+/** After a confirmed GAS write: stamp the PG custodian ledger (master) with the Sheet row GAS appended. */
+async function recordHisabSheetRowFromGasV12172(pool, formId, gasRes) {
+  if (!pool || !cleanStr(formId) || !gasRes) return 0;
+  let n = 0;
+  for (const h of parseGasHisabSyncedV12172(gasRes.hkSynced)) {
+    if (h.kind !== 'CREDIT' || !(h.row > 1)) continue;
+    const u = await pool.query(
+      `UPDATE custodian_ledger_v12163 SET sheet_tab = $2, sheet_row = $3, sheet_pushed_at = NOW()
+        WHERE source_form_id = $1 AND direction = 'CREDIT' AND LOWER(custodian_key) = LOWER($2) AND sheet_row IS NULL`,
+      [cleanStr(formId), h.tab, h.row]
+    ).catch(() => ({ rowCount: 0 }));
+    n += u.rowCount || 0;
+  }
+  return n;
+}
+
 async function hydrateProofBase64FromVaultIfPresentV833(pool, formId) {
   if (!pool || !formId) return null;
   const slots = await hydrateMultiSlotVaultProofsV851(pool, formId);
@@ -2313,6 +2417,9 @@ async function runScheduledSheetsOutboxSweepV800(pool, { maxBatch = 4, allowUpst
         resp.sheetRow, resp.sheet_row, resp.rowNo, resp.rowNum, resp.row,
         resp.feesRowNo, resp.expRowNo, resp.appendedRow, resp.writtenRow,
         resp.hisabKitabRowNo, resp.targetRow,
+        // v12.1.72: GAS submitSmartExpenseEntryV8 answers `expRow` (also on its [formId] duplicate hit) — never read before,
+        // so written settlements looped in PENDING_SHEET_ROW_CONFIRM (PSET-906407-738: 40 attempts, already at Krishna R329).
+        resp.expRow,
         resp.receipt && resp.receipt.sheetRow,
         resp.data && resp.data.sheetRow
       ];
@@ -2673,11 +2780,28 @@ async function runScheduledSheetsOutboxSweepV800(pool, { maxBatch = 4, allowUpst
               expPay.proofUrl = expPay.existingProofUrl;
             }
             expPay.portalVerifiedOutboxV12133 = true;
+            // v12.1.72 (Disrepency R19/R20): idempotency key = the portal form id inside the Exp narration. GAS @352 scans
+            // the last 350 Exp rows for "[<submissionId>]" and answers the existing row instead of appending a second one.
+            const fidTagV12172 = cleanStr(item.formId) ? `[${cleanStr(item.formId)}]` : '';
+            if (fidTagV12172 && !cleanStr(expPay.details).includes(fidTagV12172)) {
+              expPay.details = `${cleanStr(expPay.details)} ${fidTagV12172}`.trim();
+            }
+            // v12.1.72: a settlement whose custodian credit is ALREADY in the Hisab Kitab Sheet (16-Dec cutover push or an
+            // earlier GAS write) must only add its Exp row — GAS appends a Hisab credit whenever givenTo names a custodian.
+            const hisabPostedV12172 = expPay.settlementMode !== 'EXPENSE' && cleanStr(expPay.givenTo)
+              ? await hisabSheetRowAlreadyPostedV12172(pool, item.formId) : null;
+            if (hisabPostedV12172) {
+              expPay.givenTo = hisabNeutralGivenToV12172(hisabPostedV12172);
+            }
             const slotsExp = await hydrateMultiSlotVaultProofsV851(pool, item.formId);
             const vaultProof = slotsExp.bill || slotsExp.any;
-            if (vaultProof && vaultProof.b64 && vaultProof.b64.length < 110000) {
-              expPay.proofBase64 = vaultProof.b64;
-              expPay.proofMime = vaultProof.mime;
+            // v12.1.72: the live GAS @352 refuses URL-only proof on the Exp path, so the vault photo must travel inline.
+            // The old 110,000-char cap dropped every phone-camera settlement slip (126k–172k) → endless RETRY_BACKOFF.
+            // Same ceiling as the fee path (450,000) and the same >= 8 KB real-photo guard.
+            if (vaultProof && proofB64InlineOkV12172(vaultProof.b64)) {
+              const smallV12172 = shrinkProofJpegForGasV12172(vaultProof.b64, vaultProof.mime);
+              expPay.proofBase64 = smallV12172 ? smallV12172.b64 : vaultProof.b64;
+              expPay.proofMime = smallV12172 ? smallV12172.mime : vaultProof.mime;
             } else {
               expPay.proofBase64 = '';
             }
@@ -2688,7 +2812,8 @@ async function runScheduledSheetsOutboxSweepV800(pool, { maxBatch = 4, allowUpst
             if (expRes && (expRes.ok === false || expRes.error)) {
               throw new Error(cleanStr(expRes.error || expRes.message || 'EXP_UPSTREAM_REJECTED'));
             }
-            await markItemSynced(item, 'Synced to Exp & Hisab Kitab', extractConfirmedSheetRowV1052(expRes), false);
+            const expSyncedV12172 = await markItemSynced(item, 'Synced to Exp & Hisab Kitab', extractConfirmedSheetRowV1052(expRes), false);
+            if (expSyncedV12172 && !hisabPostedV12172) await recordHisabSheetRowFromGasV12172(pool, item.formId, expRes);
           } else if (item.gasFnName === 'syncPortalLeadToCrmSheetV294' || item.gasFnName === 'syncPortalCertReqToSheetV294' || item.gasFnName === 'syncPortalAuxFormToSheetV297') {
             const v294Res = await Promise.race([
               rpcFn(item.gasFnName, ['SMYK_RECON_BRIDGE_2026_V282', item.normalizedPayload]),
@@ -4277,5 +4402,16 @@ module.exports = {
   runScheduledSheetsOutboxSweepV800,
   inspectPaymentSsPoolV800,
   rescueOrphaned48hRecordsOnBootV855,
-  mountV800Routes
+  mountV800Routes,
+  // v12.1.72 (Gate 191)
+  normalizeGasExpensePayloadV833,
+  proofB64InlineOkV12172,
+  hisabNeutralGivenToV12172,
+  GAS_CUSTODIAN_SUBSTR_V12172,
+  parseGasHisabSyncedV12172,
+  hisabSheetRowAlreadyPostedV12172,
+  recordHisabSheetRowFromGasV12172,
+  PROOF_INLINE_MAX_B64_V12172,
+  GAS_EXP_SAFE_PROOF_B64_V12172,
+  shrinkProofJpegForGasV12172
 };

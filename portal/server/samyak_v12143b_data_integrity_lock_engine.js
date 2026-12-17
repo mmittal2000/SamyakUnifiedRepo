@@ -106,7 +106,7 @@ function legacyFormRetiredPayloadV12143b(surface) {
 // ---------------------------------------------------------------------------
 // STEP 4b — PG guard trigger (catches every writer: sheet syncs, reconcilers, hard-coded fixes)
 // ---------------------------------------------------------------------------
-const GUARD_FN_VERSION_V12143B = 'v12143b-guard-1';
+const GUARD_FN_VERSION_V12143B = 'v12143b-guard-2-v12172-paid-zero';
 const sqlList = (arr) => arr.map((s) => `'${s.replace(/'/g, "''")}'`).join(',');
 
 const INTEGRITY_GUARD_DDL_V12143B = `
@@ -162,6 +162,13 @@ BEGIN
     INSERT INTO samyak_integrity_blocked_writes_v12143b (table_name, row_key, field, old_value, new_value, app_name)
     VALUES ('admissions', OLD.enrollment_id, 'course_name', OLD.course_name, coalesce(NEW.course_name, 'NULL'), app);
     NEW.course_name := OLD.course_name;
+  END IF;
+  -- v12.1.72 (Gate 191): paid > 0 → 0 is never an ordinary write. 17-Dec-2026 a stale Sheet→PG migrate-batch upsert
+  -- reset fresh admissions to ₹0 paid (Pulse "table/360 mismatch"). Refund / cancel / void and integrity_override pass.
+  IF coalesce(OLD.total_paid, 0) > 0 AND coalesce(NEW.total_paid, 0) <= 0 THEN
+    INSERT INTO samyak_integrity_blocked_writes_v12143b (table_name, row_key, field, old_value, new_value, app_name)
+    VALUES ('admissions', OLD.enrollment_id, 'total_paid', OLD.total_paid::text, coalesce(NEW.total_paid::text, 'NULL'), app);
+    NEW.total_paid := OLD.total_paid;
   END IF;
   IF NOT samyak_is_placeholder_name_v12143b(OLD.student_name) AND samyak_is_placeholder_name_v12143b(NEW.student_name) THEN
     INSERT INTO samyak_integrity_blocked_writes_v12143b (table_name, row_key, field, old_value, new_value, app_name)

@@ -1082,3 +1082,19 @@
 | **Range cap** | report / export / ESS my-slots | Range > 62 days or to < from | `400 BAD_RANGE` | — |
 | **Not provisioned** | all `/api/v12171/pulse/*` | Migration `v12171/001` not applied | `503 PULSE_SLOTS_NOT_PROVISIONED` | Apply migration |
 | **Receipt pause / GAS freeze / MM Vault (kept)** | `/api/v12132/receipts/*`, `/verify-receipt/*`, `gas/`, `/api/v1040/cmd/mm-and-samyak-vaults` | — | `403` paused; no GAS change; Vault `403` for non-CMD | CMD only |
+
+## 49. v12.1.72 P0 Hisab Sync + CRM Cold Start + Paid-Zero Guard (Gate 191) — **LIVE — `00414-9x5`, 100%, 17-Dec-2026** (tag `v12172`; rollback `v12171` = `00411-5tc`)
+
+| Rule | Where | Trigger | Result | Override |
+|---|---|---|---|---|
+| **Settlement proof inline** | v800 Sheets outbox → GAS `submitSmartExpenseEntryV8` | Vault photo ≥ 8 KB decoded and < 450,000 base64 chars | Sent as `proofBase64` (GAS @352 refuses URL-only proof) | — |
+| **GAS-safe slip size** | same (`shrinkProofJpegForGasV12172`) | JPEG slip ≥ 100,000 base64 chars | Re-encoded copy < 100,000 chars and ≥ 8 KB sent to GAS (original kept in the vault + `existingProofUrl`); undecodable / non-JPEG → original sent | — |
+| **Exp idempotency key** | same | Every Exp / settlement push | Narration carries `[<formId>]`; GAS answers the existing Exp row (last 350 rows) instead of appending | — |
+| **No second Hisab credit** | same | Form's custodian credit already in the Hisab Kitab Sheet (`custodian_ledger_v12163.sheet_row` or `samyak_v12164_hisab_push_log` PUSHED) | `givenTo` = `HO Custodian (Hisab already posted · Row N)` → Exp row only | — |
+| **Row confirm** | `extractConfirmedSheetRowV1052` | GAS answers `expRow` | Counted as the confirmed sheet row → `SYNCED` | — |
+| **Ledger stamp** | `recordHisabSheetRowFromGasV12172` | Confirmed GAS write with `hkSynced` "X Credit Row N" | `custodian_ledger_v12163` sheet tab / row / pushed-at set where `sheet_row IS NULL` (never overwritten) | — |
+| **CRM cold-start retry** | `GET /api/v12146/leads/:kind/page` | Pool guard / connect timeout within 180 s of instance start | One retry after 400 ms (SELECT only); SQL errors and warm instances never retried | — |
+| **Parity cold-start retry** | `GET /api/health/parity` | Pool guard / connect timeout within 180 s of instance start | One retry after 750 ms (read-only watchdog); otherwise `500` as before | — |
+| **CRM heavy-read cap** | same | list-count / list-rows / view-counts | `/* samyak:heavy-read */` → 6,500 ms pool cap | — |
+| **Paid-zero guard** | `samyak_admissions_guard_v12143b` (BEFORE UPDATE on `admissions`) | `total_paid` > 0 → ≤ 0 | Old value kept + row in `samyak_integrity_blocked_writes_v12143b` (field `total_paid`) | Status CANCEL / VOID / DROP / REFUND; `samyak.integrity_override` (v12119 correction / void to ₹0) |
+| **Receipt pause / GAS freeze / MM Vault (kept)** | `/api/v12132/receipts/*`, `/verify-receipt/*`, `gas/`, `/api/v1040/cmd/mm-and-samyak-vaults` | — | `403` paused; no GAS change (Gate 191 D1–D2) | CMD only |
