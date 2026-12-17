@@ -966,7 +966,7 @@
 | **Sanity suite free of the CMD address** | `portal/samyak_sanity_test.py` `CMD_EMAIL_SANITY = os.environ.get("CMD_EMAIL", "")` | Sanity run | Address only from the environment | None |
 | **Gate 186** | `portal/tests/test_v12167_gate186_suite.js` | All rows above | Build fails on regression | None |
 
-## 45. v12.1.68 Full UX Robot · 3 Looks · 4 CMD Switches · Cloud Auto-Fixer · Plain `/wp-login.php` 410 · Done Task → Ticket (Gate 187) — **Preview `00790-wox` verified (smoke 25/25, parity identical); live DB APPLY awaiting CMD approval, then rollout** (status updated at rollout)
+## 45. v12.1.68 Full UX Robot · 3 Looks · 4 CMD Switches · Cloud Auto-Fixer · Plain `/wp-login.php` 410 · Done Task → Ticket (Gate 187) — **Live** `samyak-portal-v3-00790-wox` 100% since 17-Dec-2026 ~12:48 IST (tag `v12168`; rollback `v12167` = `00783-jud`)
 
 | Rule / Lock | Exact Source (`file`, symbol) | Trigger Condition | HTTP / UI Code | Bypass / Override Policy |
 |---|---|---|---|---|
