@@ -78,6 +78,32 @@ function fakePool(handler) {
   check('A17 GAS @352 contract this relies on (read-only check of frozen source): [submissionId] Exp dedupe + givenTo custodian credit',
     /indexOf\(_tag12133\)/.test(read(path.join(REPO, 'gas', '00_SamyakPortal.js'))) && /matchHisabCustodianTabNameV8_\(g\)/.test(read(path.join(REPO, 'gas', '00_SamyakPortal.js'))));
 
+  // A18–A21: oversized JPEG slips are re-encoded below the GAS @352 Exp limit (synthetic noisy 1600×2400 photo).
+  const jpeg = require(path.join(PORTAL, 'node_modules', 'jpeg-js'));
+  const W = 1600; const H = 2400; const px = Buffer.alloc(W * H * 4); let seed = 7;
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      seed = (seed * 1103515245 + 12345) & 0x7fffffff; const n = ((seed >> 16) & 31) - 16; // phone-camera sensor noise
+      const i = (y * W + x) * 4; const text = (y % 90 < 30) && (x % 24 < 14) && ((x >> 5) + (y >> 6)) % 3 !== 0;
+      const base = text ? 30 : 200 + ((x + y) >> 6) % 40;
+      px[i] = base + n; px[i + 1] = base - (y >> 5) % 30 + n; px[i + 2] = base - (x >> 6) % 50 + n; px[i + 3] = 255;
+    }
+  }
+  const bigB64 = Buffer.from(jpeg.encode({ width: W, height: H, data: px }, 90).data).toString('base64');
+  const t0 = Date.now();
+  const small = V800.shrinkProofJpegForGasV12172(bigB64, 'image/jpeg');
+  const shrinkMs = Date.now() - t0;
+  check('A18 oversized JPEG slip re-encoded under the GAS-safe size, still a real photo (>= 8 KB)',
+    bigB64.length > 450000 && small && small.b64.length < V800.GAS_EXP_SAFE_PROOF_B64_V12172 && Buffer.from(small.b64, 'base64').length >= 8192 && V800.proofB64InlineOkV12172(small.b64),
+    small ? `${bigB64.length} → ${small.b64.length} ${small.width}x${small.height} q${small.quality}` : 'null');
+  const back = small && jpeg.decode(Buffer.from(small.b64, 'base64'), { useTArray: true });
+  check('A19 shrunk copy decodes; aspect ratio kept; bounded time', back && back.width === small.width && Math.abs(back.width / back.height - W / H) < 0.02 && shrinkMs < 8000, `${shrinkMs} ms`);
+  check('A20 small / non-JPEG / junk proofs are left untouched (null → original sent)',
+    V800.shrinkProofJpegForGasV12172(b64Of(20000), 'image/jpeg') === null && V800.shrinkProofJpegForGasV12172(bigB64, 'image/png') === null &&
+    V800.shrinkProofJpegForGasV12172(b64Of(120000), 'image/jpeg') === null);
+  check('A21 outbox sends the shrunk copy when there is one, else the vault original',
+    /const smallV12172 = shrinkProofJpegForGasV12172\(vaultProof\.b64, vaultProof\.mime\);\s*expPay\.proofBase64 = smallV12172 \? smallV12172\.b64 : vaultProof\.b64;/.test(read(path.join(SERVER, 'samyak_v800_clean_students_classic_forms_desks_and_factual_sync_engine.js'))));
+
   console.log('B. CRM leads page cold start');
   check('B1 list-count / list-rows / view-counts tagged samyak:heavy-read', /\/\*q:list-count\*\/ \/\* samyak:heavy-read \*\//.test(scSrc) && /\/\*q:list-rows\*\/ \/\* samyak:heavy-read \*\//.test(scSrc) && /\/\*q:view-counts\*\/ \/\* samyak:heavy-read \*\//.test(scSrc));
   check('B2 heavy-read tag lifts the pool cap 5000 → 6500 ms', capOf('/*q:list-count*/ /* samyak:heavy-read */ SELECT 1') === 6500 && capOf('/*q:list-count*/ SELECT 1') === 5000);

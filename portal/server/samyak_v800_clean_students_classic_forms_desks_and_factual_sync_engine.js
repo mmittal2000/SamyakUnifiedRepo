@@ -1616,6 +1616,54 @@ function proofB64InlineOkV12172(b64) {
   if (!s || s.length >= PROOF_INLINE_MAX_B64_V12172) return false;
   try { return Buffer.from(s, 'base64').length >= 8192; } catch (_e) { return false; }
 }
+// Live 17-Dec evidence: every settlement whose inline slip was <= ~105.7k b64 chars was accepted by GAS @352
+// submitSmartExpenseEntryV8; every one at >= 119.6k (sent inline by v12.1.72 00413) was still refused as "no proof"
+// — the old portal 110,000 cap mirrored a limit inside the frozen GAS. So an oversized JPEG slip is re-encoded
+// (downscaled + lower quality) below this size for the GAS copy only; the original stays in the portal vault and
+// `existingProofUrl` still points at it.
+const GAS_EXP_SAFE_PROOF_B64_V12172 = 100000;
+function boxDownscaleRgbaV12172(src, scale) {
+  const w = Math.max(1, Math.round(src.width * scale));
+  const h = Math.max(1, Math.round(src.height * scale));
+  const out = Buffer.alloc(w * h * 4);
+  const sw = src.width; const sh = src.height; const sd = src.data;
+  for (let y = 0; y < h; y++) {
+    const y0 = Math.floor(y * sh / h); const y1 = Math.max(y0 + 1, Math.floor((y + 1) * sh / h));
+    for (let x = 0; x < w; x++) {
+      const x0 = Math.floor(x * sw / w); const x1 = Math.max(x0 + 1, Math.floor((x + 1) * sw / w));
+      let r = 0; let g = 0; let b = 0; let n = 0;
+      for (let yy = y0; yy < y1; yy++) {
+        let i = (yy * sw + x0) * 4;
+        for (let xx = x0; xx < x1; xx++) { r += sd[i]; g += sd[i + 1]; b += sd[i + 2]; n++; i += 4; }
+      }
+      const o = (y * w + x) * 4;
+      out[o] = r / n; out[o + 1] = g / n; out[o + 2] = b / n; out[o + 3] = 255;
+    }
+  }
+  return { width: w, height: h, data: out };
+}
+/** Pure — a smaller JPEG copy (b64 < GAS_EXP_SAFE_PROOF_B64_V12172, still >= 8 KB) of an oversized JPEG slip, or null. */
+function shrinkProofJpegForGasV12172(b64, mime) {
+  const s = cleanStr(b64).replace(/^data:[^;]+;base64,/, '');
+  if (!s || s.length < GAS_EXP_SAFE_PROOF_B64_V12172) return null;
+  if (!/jpe?g/i.test(cleanStr(mime))) return null;
+  try {
+    const jpeg = require('jpeg-js');
+    const raw = jpeg.decode(Buffer.from(s, 'base64'), { useTArray: true, formatAsRGBA: true, maxResolutionInMP: 50, maxMemoryUsageInMB: 512 });
+    for (const maxEdge of [1600, 1280, 1024, 800]) {
+      const scale = Math.min(1, maxEdge / Math.max(raw.width, raw.height));
+      const img = scale < 1 ? boxDownscaleRgbaV12172(raw, scale) : raw;
+      for (const q of [75, 62, 50]) {
+        const out = jpeg.encode(img, q).data;
+        const outB64 = Buffer.from(out).toString('base64');
+        if (outB64.length < GAS_EXP_SAFE_PROOF_B64_V12172 && out.length >= 8192) {
+          return { b64: outB64, mime: 'image/jpeg', width: img.width, height: img.height, quality: q, fromB64Len: s.length };
+        }
+      }
+    }
+  } catch (_e) { /* undecodable → caller keeps the original */ }
+  return null;
+}
 /** Pure — a givenTo the GAS custodian matcher (matchHisabCustodianTabNameV8_: substring shankar/zahid/ankit/anand/rakesh/
  *  krishna/sarwar, or "dev"/"ajit" prefix) can never map to a Hisab tab, so GAS writes the Exp row only. */
 function hisabNeutralGivenToV12172(posted) {
@@ -2751,8 +2799,9 @@ async function runScheduledSheetsOutboxSweepV800(pool, { maxBatch = 4, allowUpst
             // The old 110,000-char cap dropped every phone-camera settlement slip (126k–172k) → endless RETRY_BACKOFF.
             // Same ceiling as the fee path (450,000) and the same >= 8 KB real-photo guard.
             if (vaultProof && proofB64InlineOkV12172(vaultProof.b64)) {
-              expPay.proofBase64 = vaultProof.b64;
-              expPay.proofMime = vaultProof.mime;
+              const smallV12172 = shrinkProofJpegForGasV12172(vaultProof.b64, vaultProof.mime);
+              expPay.proofBase64 = smallV12172 ? smallV12172.b64 : vaultProof.b64;
+              expPay.proofMime = smallV12172 ? smallV12172.mime : vaultProof.mime;
             } else {
               expPay.proofBase64 = '';
             }
@@ -4362,5 +4411,7 @@ module.exports = {
   parseGasHisabSyncedV12172,
   hisabSheetRowAlreadyPostedV12172,
   recordHisabSheetRowFromGasV12172,
-  PROOF_INLINE_MAX_B64_V12172
+  PROOF_INLINE_MAX_B64_V12172,
+  GAS_EXP_SAFE_PROOF_B64_V12172,
+  shrinkProofJpegForGasV12172
 };

@@ -1088,6 +1088,7 @@
 | Rule | Where | Trigger | Result | Override |
 |---|---|---|---|---|
 | **Settlement proof inline** | v800 Sheets outbox → GAS `submitSmartExpenseEntryV8` | Vault photo ≥ 8 KB decoded and < 450,000 base64 chars | Sent as `proofBase64` (GAS @352 refuses URL-only proof) | — |
+| **GAS-safe slip size** | same (`shrinkProofJpegForGasV12172`) | JPEG slip ≥ 100,000 base64 chars | Re-encoded copy < 100,000 chars and ≥ 8 KB sent to GAS (original kept in the vault + `existingProofUrl`); undecodable / non-JPEG → original sent | — |
 | **Exp idempotency key** | same | Every Exp / settlement push | Narration carries `[<formId>]`; GAS answers the existing Exp row (last 350 rows) instead of appending | — |
 | **No second Hisab credit** | same | Form's custodian credit already in the Hisab Kitab Sheet (`custodian_ledger_v12163.sheet_row` or `samyak_v12164_hisab_push_log` PUSHED) | `givenTo` = `HO Custodian (Hisab already posted · Row N)` → Exp row only | — |
 | **Row confirm** | `extractConfirmedSheetRowV1052` | GAS answers `expRow` | Counted as the confirmed sheet row → `SYNCED` | — |
