@@ -1374,3 +1374,17 @@ button, input, select, textarea {
   .sj-jobs-grid { grid-template-columns: 1fr; }
   .sj-card-actions { grid-template-columns: 1fr 1fr; }
 }
+
+/* v12.1.69 (Gate 188) — phones (≤ 768 px, checked at 390×844): nothing cut off at the right edge, every control a full
+   44 px tap target. Same look; sizes only. Inline text links (phone numbers in a sentence) keep the WCAG inline exception. */
+@media (max-width: 768px) {
+  .sj-sim-grid { grid-template-columns: minmax(0, 1fr); }
+  .sj-sim-grid > * { min-width: 0; }
+  button, select, [role="button"], a[class*="sj-btn"], a[class*="sj-pill"], a[class*="sj-chip"], .smyk1050-tab-btn,
+  input[type="text"], input[type="tel"], input[type="email"], input[type="number"], input[type="search"] { min-height: 44px; }
+  button, [role="button"], a[class*="sj-btn"] { min-width: 44px; }
+  .sj-link-reset { padding: 0 10px; }
+  nav a, header a, .sj-topnav a, .sj-nav a { min-height: 44px; display: inline-flex; align-items: center; }
+  .sj-dock-pill { min-height: 44px; }
+  .sj-footer-links a { min-height: 44px; display: flex; align-items: center; }
+}

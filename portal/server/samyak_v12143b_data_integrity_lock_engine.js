@@ -81,7 +81,15 @@ const TELEMETRY_V12143B = {
   overlayErrors: 0,
   guard: { ensured: false, at: null, error: '', disabled: false }
 };
-function recordV12143b(key, n = 1) { if (typeof TELEMETRY_V12143B[key] === 'number') TELEMETRY_V12143B[key] += n; }
+// v12.1.69: overlay errors are also kept as timestamps (last 1,000) so the table-vs-360 invariant counts only the last
+// hour — the since-boot counter alone grew with uptime (54 on a live instance after hours, 0 rows of PG drift) and
+// one slow burst failed the invariant until the next restart.
+const OVERLAY_ERROR_TS_V12169 = [];
+function recordV12143b(key, n = 1) {
+  if (typeof TELEMETRY_V12143B[key] === 'number') TELEMETRY_V12143B[key] += n;
+  if (key === 'overlayErrors') { for (let i = 0; i < n; i++) OVERLAY_ERROR_TS_V12169.push(Date.now()); if (OVERLAY_ERROR_TS_V12169.length > 1000) OVERLAY_ERROR_TS_V12169.splice(0, OVERLAY_ERROR_TS_V12169.length - 1000); }
+}
+function overlayErrorsLastHourV12169(now = Date.now()) { return OVERLAY_ERROR_TS_V12169.filter((t) => now - t < 3600000).length; }
 
 function legacyFormRetiredPayloadV12143b(surface) {
   return {
@@ -864,7 +872,7 @@ async function computeIntegrityInvariantsV12143b(pool, opts = {}) {
     } catch (_e) { blocked24h = 0; }
     const invariants = {
       active_zero_fee_count: num(row.active_zero_fee),
-      table_vs_360_mismatch_count: Math.max(0, viewDrift) + TELEMETRY_V12143B.overlayErrors,
+      table_vs_360_mismatch_count: Math.max(0, viewDrift) + overlayErrorsLastHourV12169(),
       paid_gt_net_anomaly_count: num(row.paid_gt_net),
       placeholder_portal_entry_count: num(row.placeholder_name),
       sheet_to_pg_reverse_sync_enabled: isSheetToPgReverseSyncEnabledV12143b()
@@ -889,7 +897,7 @@ async function computeIntegrityInvariantsV12143b(pool, opts = {}) {
         sheet_to_pg_new_rows_enabled: isSheetToPgNewRowsEnabledV12143b(),
         legacy_form_webhook_enabled: isLegacyFormWebhookEnabledV12143b(),
         guard: TELEMETRY_V12143B.guard,
-        overlay: { applied: TELEMETRY_V12143B.overlayApplied, notInPg: TELEMETRY_V12143B.overlayMiss, errors: TELEMETRY_V12143B.overlayErrors }
+        overlay: { applied: TELEMETRY_V12143B.overlayApplied, notInPg: TELEMETRY_V12143B.overlayMiss, errors: TELEMETRY_V12143B.overlayErrors, errorsLastHour: overlayErrorsLastHourV12169() }
       },
       computedAt: new Date().toISOString()
     };
@@ -983,6 +991,7 @@ module.exports = {
   isLegacyFormWebhookEnabledV12143b,
   legacyFormRetiredPayloadV12143b,
   recordV12143b,
+  overlayErrorsLastHourV12169,
   TELEMETRY_V12143B,
   INTEGRITY_GUARD_DDL_V12143B,
   applyIntegrityGuardDdlV12143b,

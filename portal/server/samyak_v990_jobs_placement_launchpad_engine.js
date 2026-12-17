@@ -670,7 +670,7 @@ function renderSamyakJobsLaunchpadHtmlV990(req) {
   <meta name="description" content="Explore ${allJobs.length}+ verified fresher &amp; junior tech, data, accounts, UI/UX &amp; marketing openings across 10+ hubs &amp; Remote. Play our live 2026 CTC Simulator, 45s Recruiter Vibe Quiz &amp; AI Resume X-Ray." />
   <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png?v=10500" />
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=10500" />
-  <link rel="stylesheet" href="/portal-cdn/v260/samyak-v990-jobs-launchpad.css?v=10500" />
+  <link rel="stylesheet" href="/portal-cdn/v260/samyak-v990-jobs-launchpad.css?v=12169" />
   <script type="application/ld+json">${jsonLd}</script>
 </head>
 <body data-subdomain="${isDedicatedSubdomain ? '1' : '0'}">
@@ -1156,7 +1156,7 @@ function renderSamyakJobsLaunchpadHtmlV990(req) {
   </div>
 
   <link rel="stylesheet" href="/portal-cdn/v260/samyak-v1050-alumni-career-os.css?v=10500">
-  <script src="/portal-cdn/v260/samyak-v990-jobs-launchpad.js?v=10500"></script>
+  <script src="/portal-cdn/v260/samyak-v990-jobs-launchpad.js?v=12169"></script>
   <script src="/portal-cdn/v260/samyak-v1050-alumni-career-os.js?v=10500"></script>
   <script defer src="/portal-cdn/v260/samyak-v1180-alumni-placements-hub.js?v=11800&b=9998"></script>
 </body>
@@ -1169,13 +1169,13 @@ function renderAuthorizedPlacementsVaultHtmlV1050(req) {
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="robots" content="noindex, nofollow" />
+  <meta name="robots" content="${placementsRobotsValueV12169()}" />
   <title>Samyak Authorized Placement Vault — Verified Students, Alumni, Placement Cell &amp; Partners Only</title>
   <link rel="canonical" href="https://placements.samyakinfotech.com/" />
   <meta name="description" content="DPDP-compliant authorized placement vault for verified Samyak students, alumni, and hiring partners." />
   <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png?v=10500" />
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=10500" />
-  <link rel="stylesheet" href="/portal-cdn/v260/samyak-v990-jobs-launchpad.css?v=10500" />
+  <link rel="stylesheet" href="/portal-cdn/v260/samyak-v990-jobs-launchpad.css?v=12169" />
   <link rel="stylesheet" href="/portal-cdn/v260/samyak-v1050-alumni-career-os.css?v=10500" />
 </head>
 <body data-placement-vault="1" data-placement-auth-gate="locked" style="background:radial-gradient(circle at 15% 15%, #172554 0%, #070b19 65%);padding-bottom:0;min-height:100vh;">
@@ -1222,8 +1222,17 @@ const MALWARE_SPAM_PATH_RE_V1050 = /(?:^\/(?:wp-admin|wp-login|wp-content|wp-inc
 const LEGACY_JOBIFY_SLUG_RE_V1050 = /^\/(?:job|jobs|job-category|job-type|job-region|job-tag|company|companies)\/([^/?#]+)\/?$/i;
 const LEGACY_JOBIFY_ROOT_RE_V1050 = /^\/(?:companies|candidate-dashboard|employer-dashboard|submit-a-job|post-a-job|find-a-job|my-account|login|register|job-alerts|bookmarks|resumes)(?:\/.*)?$/i;
 
+// v12.1.69: PLACEMENTS_PUBLIC_INDEX_ENABLED (default false = today's behaviour) decides whether the public placements
+// Outcomes page may be indexed (meta robots, X-Robots-Tag, robots.txt). /vault is always noindex + 403.
+function placementsRobotsValueV12169() {
+  try { return require('./samyak_v12169_release_engine').placementsIndexEnabledV12169() ? 'index, follow' : 'noindex, nofollow'; } catch (_e) { return 'noindex, nofollow'; }
+}
+
 function buildCareerSubdomainRobotsTxtV1050(sub) {
   const host = sub === 'placements' ? 'placements.samyakinfotech.com' : 'jobs.samyakinfotech.com';
+  if (sub === 'placements' && placementsRobotsValueV12169() === 'index, follow') {
+    return ['User-agent: *', 'Allow: /', 'Disallow: /vault', 'Disallow: /api/', '', 'Sitemap: https://' + host + '/sitemap.xml', ''].join('\n');
+  }
   if (sub === 'placements') {
     return [
       'User-agent: *',
@@ -1329,13 +1338,20 @@ function mountV990PreHostSubdomainRouter(app) {
       return res.status(200).send(buildCareerSubdomainSitemapXmlV1050(sub));
     }
 
+    // v12.1.69: placements /vault is permanently noindex + 403 (whatever PLACEMENTS_PUBLIC_INDEX_ENABLED says).
+    if (sub === 'placements' && /^\/vault(\/|$)/i.test(p)) {
+      res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+      res.setHeader('Cache-Control', 'no-store');
+      return res.status(403).type('text/plain').send('403 Forbidden');
+    }
+
     // 4. Entry routes: `placements.` -> Locked Authorized Vault; `jobs.` -> Gen-Z Public Career Hub
     if (req.method === 'GET' && (p === '/' || p === '' || p === '/jobs' || p === '/jobs/' || p === '/placements' || p === '/placements/' || p === '/careers' || p === '/alumni')) {
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
       res.setHeader('Cache-Control', 'private, no-cache, max-age=0, must-revalidate');
       res.setHeader('X-Samyak-Career-Domain', sub + '.samyakinfotech.com');
       if (sub === 'placements') {
-        res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+        res.setHeader('X-Robots-Tag', placementsRobotsValueV12169());
         return res.status(200).send(renderAuthorizedPlacementsVaultHtmlV1050(req));
       }
       return res.status(200).send(renderSamyakJobsLaunchpadHtmlV990(req));

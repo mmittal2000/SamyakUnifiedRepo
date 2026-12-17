@@ -181,6 +181,8 @@
       qs.push('page=' + ST.logs.page);
       var tb = host.querySelector('[data-s161-rows]');
       api('GET', '/api/v12138/bolna/call-logs?' + qs.join('&')).then(function (r) {
+        // v12.1.69: the person may have moved to another sub-tab while this loaded — nothing left to paint.
+        if (!tb || !tb.isConnected || !host.querySelector('[data-s161-total]')) return;
         if (!r || !r.ok) { tb.innerHTML = '<tr><td colspan="9" class="s161-bad">' + esc((r && r.error) || 'Could not load AI call logs') + '</td></tr>'; return; }
         host.querySelector('[data-s161-total]').textContent = Number(r.total).toLocaleString('en-IN') + ' calls' + (r.scope === 'FRANCHISE' ? ' · Franchise scope' : '');
         host.querySelector('[data-s161-page]').textContent = 'Page ' + r.page + ' / ' + r.pages;

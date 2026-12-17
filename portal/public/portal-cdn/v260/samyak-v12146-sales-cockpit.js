@@ -170,7 +170,14 @@
     return { kind, anchor: a, legacy };
   }
   let mountTimer = null;
-  function scheduleMount() { clearTimeout(mountTimer); mountTimer = setTimeout(mount, 180); }
+  // v12.1.69: the first mount on a list screen runs at once (it used to wait the 180 ms debounce before the list fetch even
+  // started); later DOM churn keeps the debounce. mount() is idempotent (same host + data are reused).
+  function scheduleMount() {
+    clearTimeout(mountTimer);
+    let first = false;
+    try { first = !document.getElementById('smyk12146Cockpit') && Boolean(findMount()); } catch (_e) { first = false; }
+    mountTimer = setTimeout(mount, first ? 0 : 180);
+  }
   function mount() {
     injectCss();
     augmentSettingsKillSwitch();

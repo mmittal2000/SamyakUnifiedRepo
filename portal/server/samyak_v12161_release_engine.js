@@ -665,7 +665,14 @@ function mountV12161BolnaRoutes(app, deps = {}) {
     if (!pool) return deny(res, 503, 'DB_UNAVAILABLE', 'DB unavailable');
     const lim = Math.max(1, Math.min(200, parseInt(req.query.limit, 10) || 50));
     try {
-      const [c, r] = await Promise.all([pool.query(nurturePoolSqlV12161({ countOnly: true })), req.query.countOnly === '1' ? Promise.resolve({ rows: [] }) : pool.query(nurturePoolSqlV12161(), [lim])]);
+      // v12.1.69: the pool is the same for every viewer allowed here; identical in-flight reads are shared and kept 60 s
+      // (a stale copy is served if a refresh times out), so a burst of clicks is one ~0.4 s scan instead of N.
+      const memo = require('./samyak_v12169_release_engine').memoV12169;
+      const [cm, rm] = await Promise.all([
+        memo('v12161-nurture-count', 60000, async () => (await pool.query(nurturePoolSqlV12161({ countOnly: true }))).rows || []),
+        req.query.countOnly === '1' ? Promise.resolve({ value: [] }) : memo(`v12161-nurture-rows|${lim}`, 60000, async () => (await pool.query(nurturePoolSqlV12161(), [lim])).rows || [])
+      ]);
+      const c = { rows: cm.value }; const r = { rows: rm.value };
       const rows = (r.rows || []).map((x) => ({ leadId: x.lead_id, name: cleanStr(x.investor_name), city: cleanStr(x.city), stage: cleanStr(x.stage), owner: cleanStr(x.owner_name), mobile: maskMobile(x.mobile_10),
         createdAt: x.created_at, lastTalkedAt: x.last_talked_at, lastTalkedBy: cleanStr(x.last_talked_by), temp: cleanStr(x.last_talked_temp), aiAttempts: Number(x.ai_attempts || 0), lastAiAt: x.last_ai_at, revivedAt: x.ai_revived_at }));
       return res.json({ ok: true, count: Number((c.rows && c.rows[0] && c.rows[0].n) || 0), rows, topN: NURTURE_TOP_N_V12161, canBatch: v.isCmd,

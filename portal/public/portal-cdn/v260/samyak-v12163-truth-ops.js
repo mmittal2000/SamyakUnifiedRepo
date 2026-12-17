@@ -24,6 +24,8 @@
   }
   function go(where) {
     if (!where) return;
+    // v12.1.69: Tasks Hub tabs (e.g. ONBOARDING = Gate-1) are chosen inside the hub, not by the v700 sub-tab.
+    if (where.hub === 'TASKS' && typeof window.setTasksHubTabV12153 === 'function') { try { window.setTasksHubTabV12153(where.sub); } catch (_e) { /* hub default */ } }
     if (window.navV700 && where.hub && where.sub) { try { window.navV700(where.hub, where.sub); } catch (_e) { location.hash = where.hash; } }
     else if (where.hash) location.hash = where.hash;
     if (where.q) setTimeout(function () {

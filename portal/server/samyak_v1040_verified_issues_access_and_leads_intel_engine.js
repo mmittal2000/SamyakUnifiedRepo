@@ -1,4 +1,6 @@
 'use strict';
+// v12.1.69: Arpita JV login — single source (also read by the v12169 Studio Partner / JV firewall).
+const ARPITA_JV_LOGIN_V1040 = 'arpitakotawala@gmail.com';
 
 /**
  * ============================================================================
@@ -1535,7 +1537,7 @@ function synthesizeGuaranteedDistinctVoiceTurnV1043(rawTurn, payload) {
   // --------------------------------------------------------------------------
   app.get('/api/v1040/hr/one-click-payroll-check', (req, res) => {
     const viewer = resolveViewerV1040(req);
-    const isArpita = viewer.email === 'arpitakotawala@gmail.com';
+    const isArpita = viewer.email === ARPITA_JV_LOGIN_V1040;
     if (!viewer.isHrAuthorized && !isArpita) {
       return res.status(403).json({ ok: false, error: 'HR, Attendance, Leave & Payroll are strictly restricted to Brand-Owned HR/CMD (or isolated Arpita JV domain).' });
     }
@@ -2009,7 +2011,7 @@ function synthesizeGuaranteedDistinctVoiceTurnV1043(rawTurn, payload) {
 
   app.get('/api/v1042/hr/arpita-jv-domain', (req, res) => {
     const viewer = resolveViewerV1040(req);
-    const isArpita = viewer.realEmail === 'arpitakotawala@gmail.com' || (viewer.email === 'arpitakotawala@gmail.com' && !req.headers['x-samyak-view-as']);
+    const isArpita = viewer.realEmail === ARPITA_JV_LOGIN_V1040 || (viewer.email === ARPITA_JV_LOGIN_V1040 && !req.headers['x-samyak-view-as']);
     if (!viewer.isRealCmd && !isArpita) {
       return res.status(403).json({
         ok: false,
@@ -2220,6 +2222,7 @@ function synthesizeGuaranteedDistinctVoiceTurnV1043(rawTurn, payload) {
 }
 
 module.exports = {
+  ARPITA_JV_LOGIN_V1040,
   ACTIVE_PORTAL_ACCESS_EMAILS_V1040,
   TOP_20_COURSES_V1040,
   BACKLINK_25_PORTALS_V1040,

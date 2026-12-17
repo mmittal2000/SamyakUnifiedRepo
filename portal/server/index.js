@@ -358,6 +358,10 @@ samyakV12167.mountV12167Routes(app, { getPool: () => pool, samyakV700 });
 // (triage, 2-hour batch, safe-window gate, circuit breaker), Scheduler-ready jobs. Every /api/v12168/* route is 401 signed out.
 samyakV12168.mountV12168Routes(app, { getPool: () => pool, samyakV700 });
 samyakV12168.startV12168Workers({ getPool: () => pool });
+// v12.1.69 (Gate 188): Voice AI Studio (4 agents, practice, feedback, taught Q&A, sync to live), Hiring tasks, trainer-flag
+// routing, Kanha follow-ups, Partner Support L1/L2 queue, release run. Every /api/v12169/* route is 401 signed out.
+require('./samyak_v12169_release_engine').mountV12169Routes(app, { getPool: () => pool, samyakV700 });
+require('./samyak_v12169_release_engine').startV12169Workers({ getPool: () => pool, samyakV700 });
 // v12.1.61 (Gate 180): Partner / non-Brand-Owned zero-paid-features firewall (Bolna, Voice AI, WA Cloud API sends, SMS,
 // Public Enrichment) + retired Old-Lead AI Caller (Row 11) — mounted before every paid route below.
 const samyakV12161 = require('./samyak_v12161_release_engine');
@@ -460,6 +464,10 @@ samyakV12130Engine.mountSamyakV12130Partner360MeetingsRoyaltyEngine(app, { getPo
 // (Desk 1 Priya falls through to the v12.1.38 handlers below). Autopilot worker is leader-locked; all desks start OFF.
 // v12.1.61 (Gate 180): Bolna pre-routes BEFORE the v12.1.49 desk engine — webhook authenticity (execution verified with the
 // Bolna API) + caller attribution, CMD-only batch / Auto-Pilot lock, AI Nurture Pool, AI Call Logs, fleet sync + health check.
+// v12.1.69 (Gate 188): Bolna calling policy — 1-at-a-time manual AI calls (409), Bulk / Batch / Top-25 / Auto-Pilot
+// paused by default (CMD lifts it). Mounted before every Bolna handler below.
+const samyakV12169 = require('./samyak_v12169_release_engine');
+samyakV12169.mountV12169BolnaPolicy(app, { getPool: () => pool, samyakV700 });
 samyakV12161.mountV12161BolnaRoutes(app, { getPool: () => pool, samyakV700, earlyGuards: samyakV12161Early });
 samyakV12161.startV12161BootJobs({ getPool: () => pool, samyakV700 });
 // v12.1.62 (Gate 181): Franchise atomic bulk reassign, browser AI practice calls (Bolna web-call, agent resolved
@@ -471,7 +479,7 @@ const samyakV12149BolnaDesks = require('./samyak_v12149_bolna_desks_engine');
 const samyakV12149BolnaMounted = samyakV12149BolnaDesks.mountSamyakV12149BolnaDeskRoutes(app, { getPool: () => pool, samyakV700, samyakV1219Helpdesk, samyakV1213: samyakV1213CommsTasks });
 samyakV12149BolnaDesks.startV12149AutopilotWorker({
   getPool: () => pool,
-  mounted: samyakV12149BolnaMounted,
+  mounted: samyakV12169.wrapAutopilotMountedV12169(samyakV12149BolnaMounted, () => pool),
   isLeader: async () => {
     try { return await require('./samyak_v12136_global_truth_lock_engine').isActiveRevisionWorkerLeaderV12136(pool); } catch (_e) { return false; }
   }
@@ -511,6 +519,11 @@ const pool = new Pool(buildPgConfig());
 pool.on('error', (err) => {
   console.warn('[PG Pool Idle Connection Reset — Caught Safely v12.1.6]', err && err.message ? err.message : String(err));
 });
+// v12.1.69: a checked-out client (pool.connect() in a transaction) that loses its socket emits 'error' on the client,
+// not the pool — without a listener that is an uncaught exception. One listener per physical connection, logged by
+// SQLSTATE / kind only (never values).
+const { poolCapMsV12169: samyakV12169PoolCapMs, attachClientErrorHandlerV12169 } = require('./samyak_v12169_release_engine');
+pool.on('connect', (client) => attachClientErrorHandlerV12169(client));
 if (!process.__SAMYAK_V1216_UNHANDLED_GUARD__) {
   process.__SAMYAK_V1216_UNHANDLED_GUARD__ = true;
   process.on('unhandledRejection', (reason) => {
@@ -526,11 +539,10 @@ pool.query = function wrappedFastPoolQueryV983(textOrCfg, values, cb) {
     return _origPoolQueryV983(textOrCfg, values, cb);
   }
   const sqlStr = typeof textOrCfg === 'string' ? textOrCfg : String((textOrCfg && textOrCfg.text) || '');
-  const isRead = /^\s*(SELECT|WITH)\b/i.test(sqlStr);
-  // v12.1.41 P0-4: canonical revenue CTE (normalized_v751) + explicit `/* samyak:heavy-read */` marker (cross-view SSOT
-  // snapshot sections) get the 6.5s heavy cap instead of 2.2s, so boot-load latency no longer rejects them as PG_POOL_FAST_GUARD_V983_2200MS.
-  const isHeavyParityRead = isRead && /v_canonical_student_fee_ledger|student_fee_parity|financial_ledger_immutable|mumbai_certificates_v34\s+c\s+JOIN|pct_paid_corruption_count|normalized_v751|samyak:heavy-read/i.test(sqlStr);
-  const capMs = isHeavyParityRead ? 6500 : (isRead ? 2200 : 5000);
+  // v12.1.69: a leading `/*q:…*/` tag comment used to make every tagged read look like a write (5 s cap), so the
+  // `samyak:heavy-read` marker never applied. Leading block / line comments are skipped before the read test; tagged
+  // reads without the heavy marker keep the 5 s cap they had (no read gets a shorter cap than before).
+  const capMs = samyakV12169PoolCapMs(sqlStr);
   let tId = null;
   // v12.1.62 Startup Lock Guard: skip CREATE INDEX / ADD COLUMN IF NOT EXISTS already in the catalog, and run any
   // remaining DDL (and startup-job writes) with lock_timeout 3s, so cold-start scaling can never build a lock convoy.

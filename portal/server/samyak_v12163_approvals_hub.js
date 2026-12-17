@@ -171,7 +171,7 @@ function fromOnboardingV12163(o, deps) {
     title: `${isGate2 ? 'Gate-2 (HR & payroll)' : (gate === 'GATE1' ? 'Gate-1 (portal login)' : 'L1 check')}: ${cleanStr(o.full_name) || 'new joiner'} (${cleanStr(o.role_name) || 'role'})`,
     branch: cleanStr(o.home_branch), createdAtIst: since, createdMs: new Date(o.created_at).getTime(), salary: isGate2,
     risk: 'AMBER', why: isGate2 ? `Portal login already approved. Set attendance, timing and payroll — waiting since ${since}.` : `Approve so ${cleanStr(o.full_name).split(' ').slice(-2).join(' ') || 'they'} can log in at once — waiting since ${since}.`,
-    where: where('HR', 'ONBOARDING', 'Open onboarding', o.onboarding_id),
+    where: where('TASKS', 'ONBOARDING', 'Open onboarding', o.onboarding_id) /* v12.1.69: lands on Onboarding Gate-1 (Tasks Hub), not HR → Live Attendance */,
     how: { kind: 'DECIDE', actions: [{ decision: 'APPROVE', label: '✓ Approve' }, { decision: 'REJECT', label: '✕ Reject', needsReason: true }] },
     nativeBody: { onboardingId: cleanStr(o.onboarding_id), gate }
   };

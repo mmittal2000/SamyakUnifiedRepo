@@ -2,14 +2,14 @@
   "version": "v12.1.54",
   "generatedBy": "scripts/build_boot_bundles_v12154.js",
   "css": {
-    "file": "samyak-boot-v12154.5cbb64d600.css",
-    "hash": "5cbb64d600",
-    "bytes": 333617
+    "file": "samyak-boot-v12154.661622f00e.css",
+    "hash": "661622f00e",
+    "bytes": 340967
   },
   "boot": {
-    "file": "samyak-boot-v12154.b1f67d30d1.js",
-    "hash": "b1f67d30d1",
-    "bytes": 2349026,
+    "file": "samyak-boot-v12154.c18950d066.js",
+    "hash": "c18950d066",
+    "bytes": 2371612,
     "files": [
       "samyak-v12154-lazy-boot.js",
       "samyak-v1137-instant-nav-perf.js",
@@ -48,10 +48,11 @@
       "samyak-v12166-release.js",
       "samyak-v12167-release.js",
       "samyak-v12168-release.js",
+      "samyak-v12169-release.js",
       "samyak-v1214-mobile-app-camera-attendance.min.js",
       "samyak-v1215-cert-forms-settlement-hisab.min.js"
     ],
-    "wrapped": 38
+    "wrapped": 39
   },
   "core": {
     "file": "samyak-core-v12154.bee9831b2c.js",
@@ -86,8 +87,8 @@
     "helpdesk": "/portal-cdn/v260/samyak-v1219-helpdesk-tickets.js"
   },
   "sourceBytes": {
-    "css": 431877,
-    "js": 3799693
+    "css": 441515,
+    "js": 3833001
   },
   "sources": {
     "samyak-v1099-hygiene-boot.js": "41c834ac95a39587",
@@ -109,9 +110,9 @@
     "samyak-v12111-subtab-isolation-polish.js": "6ab40c7c2d6497dd",
     "samyak-v12143-admin-pending.js": "43c89ceafcfad057",
     "samyak-v12144-mega-release.js": "2e6156825736de27",
-    "samyak-v12144b-tasks-hub.js": "80b27633616e46ec",
+    "samyak-v12144b-tasks-hub.js": "f6a5a29d79dfd269",
     "samyak-v12145-pulse-cockpit.js": "a3017c9c2f961281",
-    "samyak-v12146-sales-cockpit.js": "ce3c0427cb4db3ae",
+    "samyak-v12146-sales-cockpit.js": "e4ddea7d5e65b9a5",
     "samyak-v12147-partner-hiring.js": "eb3a2123ea43bb94",
     "samyak-v12148-desk-intel.js": "61add31476249985",
     "samyak-v12149-bolna-desks.js": "51989f4de80b2a2c",
@@ -122,14 +123,15 @@
     "samyak-v12158-ux.js": "6f0e9efc5be2c1c1",
     "samyak-v12159-ux.js": "8f15f37222c430f9",
     "samyak-v12160-ux.js": "a9c8204f0b9c60e2",
-    "samyak-v12161-ux.js": "6964ee879f95f212",
+    "samyak-v12161-ux.js": "313e919c4f3d06de",
     "samyak-v12162-ux.js": "aac269a792a4b89e",
-    "samyak-v12163-truth-ops.js": "7ce0f51076169086",
+    "samyak-v12163-truth-ops.js": "070c4fa5d785441a",
     "samyak-v12164-release.js": "26eb9ee65669921e",
     "samyak-v12165-release.js": "ec7d1cbe4fac2b33",
     "samyak-v12166-release.js": "791836437de5be93",
     "samyak-v12167-release.js": "49911edc40b68cfd",
     "samyak-v12168-release.js": "43aaf3cd2dfddc45",
+    "samyak-v12169-release.js": "2f6135732bb311aa",
     "samyak-v1214-mobile-app-camera-attendance.min.js": "87739668096bbdcc",
     "samyak-v1215-cert-forms-settlement-hisab.min.js": "8d77f7478d0eb77f",
     "samyak-v900-buddy-academy-onboarding-pulse.js": "5850b435ad8ee823",
@@ -162,6 +164,7 @@
     "samyak-v12160-ux.css": "20ea37e485f24e5d",
     "samyak-v12161-ux.css": "d159f3ea3f1a5f39",
     "samyak-v12162-ux.css": "c5ce52efa59afc2f",
-    "samyak-v12163-truth-ops.css": "217602fae2d20b69"
+    "samyak-v12163-truth-ops.css": "217602fae2d20b69",
+    "samyak-v12169-release.css": "b222c0200a027c26"
   }
 }
