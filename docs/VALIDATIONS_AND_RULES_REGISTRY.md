@@ -1037,7 +1037,7 @@
 | **Release run** | `/api/v12169/admin/release/run`, `runReleaseV12169` | CMD | `DRY_RUN` rolls back; `APPLY` needs `confirm:'COMMIT'` (`400` otherwise); non-CMD `403` | None |
 | **Gate 188** | `portal/tests/test_v12169_gate188_suite.js` | All rows above | Build fails on regression | None |
 
-## 47. v12.1.70 Cash to HO Unblocked · Custodian Idempotency · 403 Back-Off · Real Submitter · Dev Follow-Up Filters (Gate 189) — **RELEASE CANDIDATE**
+## 47. v12.1.70 Cash to HO Unblocked · Custodian Idempotency · 403 Back-Off · Real Submitter · Dev Follow-Up Filters (Gate 189) — **LIVE — `00410-6h2`, 100%, 17-Dec-2026** (tag `v12170`; rollback `v12169` = `00409-vx7`)
 
 | Rule | Where | Trigger | Result | Override |
 |---|---|---|---|---|
