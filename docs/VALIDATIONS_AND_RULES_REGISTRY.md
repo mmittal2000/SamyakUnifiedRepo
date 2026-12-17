@@ -935,7 +935,7 @@
 | **Gate 185** | `portal/tests/test_v12166_gate185_suite.js` | All rows above | Build fails on regression | None |
 
 
-## 44. v12.1.67 One Snapshot · Plain Words · Full-Page Performance · Student Pulse · Feedback / GMB Desks · Deferred Finish (Gate 186) — release candidate
+## 44. v12.1.67 One Snapshot · Plain Words · Full-Page Performance · Student Pulse · Feedback / GMB Desks · Deferred Finish (Gate 186) — **Live** `samyak-portal-v3-00783-jud` 100% since 17-Dec-2026 ~03:12Z / ~08:42 IST (tag `v12167`; rollback `v12166` = `00776-lof`)
 
 | Rule / Lock | Exact Source (`file`, symbol) | Trigger Condition | HTTP / UI Code | Bypass / Override Policy |
 |---|---|---|---|---|
