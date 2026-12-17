@@ -642,3 +642,23 @@
   document.addEventListener('samyak:stage-rendered', () => setTimeout(paint, 200));
   setInterval(paint, 3000);
 })();
+
+/* ===== C3b. Measure the v12.1.73 Punch strip so the page padding and Kanha stack above it (display only) ===== */
+(function () {
+  'use strict';
+  if (window.__SAMYAK_V12174_C3B__) return;
+  window.__SAMYAK_V12174_C3B__ = true;
+  const root = document.documentElement;
+  function measureQuick() {
+    const q = document.getElementById('s173Quick');
+    const r = q ? q.getBoundingClientRect() : null;
+    const shown = Boolean(r && r.height > 0 && r.width > 0 && getComputedStyle(q).display !== 'none' && getComputedStyle(q).visibility !== 'hidden');
+    const h = shown ? Math.ceil(r.height) + 'px' : '0px';
+    if (root.getAttribute('data-smyk12174-quick') !== (shown ? '1' : '0')) root.setAttribute('data-smyk12174-quick', shown ? '1' : '0');
+    if (root.style.getPropertyValue('--smyk12174-quick-h') !== h) root.style.setProperty('--smyk12174-quick-h', h);
+  }
+  window.measureQuickStripV12174 = measureQuick;
+  window.addEventListener('resize', measureQuick);
+  setInterval(measureQuick, 1000);
+  setTimeout(measureQuick, 300);
+})();

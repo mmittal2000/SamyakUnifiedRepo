@@ -199,3 +199,16 @@ tr.smyk910-stu-compact-row { cursor: pointer; }
 #smyk12144bBody[data-smyk12174-legacy="folded"] { display: none !important; }
 .smyk12174-legacy-btn { display: block; width: 100%; text-align: left; margin: 10px 0; padding: 10px 14px; min-height: 44px; border-radius: 12px; border: 1px dashed #94a3b8; background: #f8fafc; color: #334155; font-weight: 800; font-size: 13px; cursor: pointer; }
 .smyk12174-legacy-btn:hover { background: #eef2ff; border-color: #6366f1; }
+
+/* ===== C3b. v12.1.73 Punch strip (#s173Quick) stacks with the bottom bar and Kanha (nothing covers a button) =====
+ * The layer sets html[data-smyk12174-quick="1"] and --smyk12174-quick-h (the strip's height) while the strip is shown.
+ * Phones: the page gets room for bar + strip, and Kanha sits above the strip. Desktop: Kanha sits above the strip pill. */
+@media (max-width: 768px) {
+  html[data-smyk12174-quick="1"] body { padding-bottom: calc(78px + var(--smyk12174-quick-h, 0px) + env(safe-area-inset-bottom, 0px)) !important; }
+  html[data-smyk12174-quick="1"] body #s137KanhaStage:not(#smyk700AppleHeader #s137KanhaStage) { bottom: calc(78px + var(--smyk12174-quick-h, 0px) + env(safe-area-inset-bottom, 0px)) !important; }
+}
+@media (min-width: 769px) {
+  html[data-smyk12174-quick="1"] body #s137KanhaStage:not(#smyk700AppleHeader #s137KanhaStage) { bottom: calc(26px + var(--smyk12174-quick-h, 0px)) !important; }
+  /* the ↑ back-to-top button (right 194px, bottom 18px) sat inside the strip pill: lift it above, left of Kanha */
+  html[data-smyk12174-quick="1"] body #smyk12114BackToTopBtn, html[data-smyk12174-quick="1"] body .smyk12114-back-to-top { right: 98px !important; bottom: calc(26px + var(--smyk12174-quick-h, 0px)) !important; }
+}

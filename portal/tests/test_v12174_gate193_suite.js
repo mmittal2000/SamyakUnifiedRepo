@@ -129,6 +129,7 @@ function fakeRes() {
   check('E7 Home cash tile no longer claims a fixed "9 Custodians"', !/'9 Custodians · = Custodian Cash/.test(v1063) && /Same figure as Hisab custodian cash/.test(v1063));
   check('E8 Voice AI scripts quote the live centre count from its own tile', /Active Centers\\b\/\)/.test(jsSrc) && /117\(\?=/.test(jsSrc));
   check('E9 Home revenue card repainted from the shared figure when the bootstrap fell back (display only, GET only)', /__SAMYAK_V12174_E2__/.test(jsSrc) && /getElementById\('smyk733CmdBoWidget1'\)/.test(jsSrc) && /fetch\('\/api\/v12174\/one-numbers'/.test(jsSrc));
+  check('C6 v12.1.73 Punch strip stacks: page room + Kanha above it on phones and desktop (strip itself untouched)', /__SAMYAK_V12174_C3B__/.test(jsSrc) && /data-smyk12174-quick="1"\] body \{ padding-bottom: calc\(78px \+ var\(--smyk12174-quick-h/.test(cssSrc) && /min-width: 769px\) \{\s*html\[data-smyk12174-quick="1"\] body #s137KanhaStage/.test(cssSrc) && !/^[^/*\n]*#s173Quick[^\n]*\{/m.test(cssSrc));
   const dd = require(path.join(SERVER, 'samyak_v12174_drive_dates.js'));
   const NOW = Date.UTC(2026, 11, 18, 6, 0);
   check('F1 past 2nd-Saturday PRD date → next 2nd Saturday (9 Jan 2027)', dd.freshDriveDatesV12174('Next 2nd-Saturday PRD: 12-Dec-2026', NOW) === 'Next 2nd-Saturday PRD: 9-Jan-2027');
