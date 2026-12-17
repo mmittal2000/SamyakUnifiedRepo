@@ -904,7 +904,7 @@
 | **Zero modals** | `samyak-v12165-release.js` | New UI | Inline bars / cards; two-press confirm for ticket and blocker | None |
 | **Gate 184** | `portal/tests/test_v12165_gate184_suite.js` | All rows above | Build fails on regression | None |
 
-## 43. v12.1.66 Two Worlds · Branch Clean-Up · Expense / Bank Masters · Franchise R91–R102 · Partner Support · Royalty 10th / 15th · Away Mode (Gate 185) — preview `samyak-portal-v3-00776-lof`
+## 43. v12.1.66 Two Worlds · Branch Clean-Up · Expense / Bank Masters · Franchise R91–R102 · Partner Support · Royalty 10th / 15th · Away Mode (Gate 185) — **Live** `samyak-portal-v3-00776-lof` 100% since 17-Dec-2026 ~01:43Z / ~07:13 IST
 
 | Rule / Lock | Exact Source (`file`, symbol) | Trigger Condition | HTTP / UI Code | Bypass / Override Policy |
 |---|---|---|---|---|
