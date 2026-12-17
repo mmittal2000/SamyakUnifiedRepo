@@ -1098,3 +1098,19 @@
 | **CRM heavy-read cap** | same | list-count / list-rows / view-counts | `/* samyak:heavy-read */` → 6,500 ms pool cap | — |
 | **Paid-zero guard** | `samyak_admissions_guard_v12143b` (BEFORE UPDATE on `admissions`) | `total_paid` > 0 → ≤ 0 | Old value kept + row in `samyak_integrity_blocked_writes_v12143b` (field `total_paid`) | Status CANCEL / VOID / DROP / REFUND; `samyak.integrity_override` (v12119 correction / void to ₹0) |
 | **Receipt pause / GAS freeze / MM Vault (kept)** | `/api/v12132/receipts/*`, `/verify-receipt/*`, `gas/`, `/api/v1040/cmd/mm-and-samyak-vaults` | — | `403` paused; no GAS change (Gate 191 D1–D2) | CMD only |
+
+## 50. v12.1.73 Data Trust (dead-row guard, echo guard, admission merges) — **DATA FIX APPLIED LIVE 17-Dec-2026 (batch `v12173-2026-12-17`); code on branch `fix/v12.1.73-data-trust`, preview pending**
+
+| Rule | Where | Trigger | Outcome | Override |
+| :--- | :--- | :--- | :--- | :--- |
+| **Dead form stays dead** | `trg_samyak_v751_dead_row_guard_v12173` (BEFORE UPDATE OF settlement_status, settled, payload_json on `samyak_submitted_forms_v751`); `samyak_v751_is_dead_v12173()` | Any update taking a VOID / QUARANTIN / CANCEL / REJECT / DELETED row (or `payload.voided`) back to a live status | Old status + settled kept; row in `samyak_integrity_blocked_writes_v12143b` (field `settlement_status`) | `SET LOCAL samyak.integrity_override = 'on'` |
+| **Handover proof pending is locked** | same trigger | Any update of a `HANDOVER_PROOF_PENDING` row | Status, settled and payload kept (no custodian credit) | `samyak.integrity_override` (after the receiver confirms) |
+| **Echo born void** | `trg_samyak_v751_echo_guard_v12173` (BEFORE INSERT) | Insert of `SH1046-*`, `DUE-NNNNN`, `NEW-NNNNN`, `EXP-NNNN`, `EXP-2026-*`, `FEE-*`, `ADM-*` with amount > 0 and a live twin (same student + date + amount, native preferred; expense: same HK ref + amount + branch; `ADM-<eid>`: live forms on the eid ≥ amount) | Inserted as `VOID_DUPLICATE`, settled, `payload.keptFormId`, `voidedBy: v12173-echo-guard`; logged (field `echo_insert`) | `samyak.integrity_override` |
+| **No form delete** | v1046 sweep, v735 boot | Duplicate clean-up | Void (`VOID_DUPLICATE`), never `DELETE` | — |
+| **Sweep never revives** | `samyak_v1046_…_engine.js` `persistAuthoritativeTruthToSqlV1046`, `reconcileAuthoritativeFormsMapSyncV1046` | Hisab sheet pull | Dead / handover rows excluded from both UPDATEs, the twin check and `ON CONFLICT DO UPDATE`; a voided copy is never matched or cloned back | — |
+| **Digital is not cash in hand** | same | Sheet "unsettled cash" row matched to a PayTM / UPI / QR / bank / card / loan form | Form kept as the portal has it (not set `UNSETTLED`) | — |
+| **Same sheet payment once** | same | Repeated sheet rows with the same student, amount and date | One payment | — |
+| **Cash SSOT dead filter** | `samyak_v12132_cash_ssot_forms_audit_engine.js` backfill query | Status contains VOID / QUARANTIN / CANCEL / REJECT / DELETED, or equals DUPLICATE | Excluded (was an exact list; today's figure unchanged) | — |
+| **Handover flag visible** | `/api/v735/submitted-forms` (v1046 wrapper) | `settlement_status = HANDOVER_PROOF_PENDING` | Item stays listed with `handoverProofPending: true`, `flagLabelV12173` | — |
+| **No per-student screen overrides** | v1046, v1047 (`EXACT_SHEET_STUDENT_TRUTH_V1047 = {}`) | `/api/v70/students`, `/api/v735/submitted-forms`, in-memory maps | PostgreSQL values shown as stored | — |
+| **Admission merges** | `samyak_admission_merges_v12173` (ghost → keeper), `samyak_data_fix_audit_v12173` (before-image per change; actions VOID_DUPLICATE, MOVE_TO_STUDENT, FLAG_HANDOVER, MERGE_ADMISSION, PAID_CORRECTION, RECEIPT_REJECT, RECEIPT_MOVE) | Data-fix batch | Ghost `CANCELLED`, keeper holds the forms; rollback from before-images | — |
