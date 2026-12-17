@@ -1,0 +1,57 @@
+/* Samyak One v12.1.74 (Gate 192) — UI fix release styles (display only; keeps the current look and brand colours). */
+
+/* ===== A. Phone shell (html[data-smyk12174-mshell="on"], ≤ 768 px) ===== */
+html[data-smyk12174-mshell="on"] #smyk1214MobileShell,
+html[data-smyk12174-mshell="on"] #smyk1214MobileDock,
+html[data-smyk12174-mshell="on"] #smyk1214BackToMobileBtn,
+html[data-smyk12174-mshell="on"] #smyk1130MobileBottomNav { display: none !important; }
+html[data-smyk12174-mshell="on"] #smyk700AppleOsStage { display: block !important; }
+
+#smyk12174MobileBar { display: none; }
+html[data-smyk12174-mshell="on"] #smyk12174MobileBar {
+  display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 99990;
+  height: calc(62px + env(safe-area-inset-bottom, 0px)); padding: 4px 6px env(safe-area-inset-bottom, 0px);
+  background: rgba(255, 255, 255, 0.98); border-top: 1px solid #e2e8f0; box-shadow: 0 -4px 18px rgba(15, 23, 42, 0.08);
+  box-sizing: border-box; gap: 4px;
+}
+.smyk12174-mtab {
+  flex: 1 1 0; min-width: 0; min-height: 52px; border: 0; background: transparent; border-radius: 14px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  font: 700 11.5px/1.1 inherit; color: #475569; cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.smyk12174-mtab .smyk12174-mico { font-size: 20px; line-height: 1; }
+.smyk12174-mtab.active { background: #eef2ff; color: #4f46e5; }
+
+#smyk12174MoreSheet { position: fixed; inset: 0; z-index: 99995; background: rgba(15, 23, 42, 0.35); display: flex; align-items: flex-end; }
+.smyk12174-sheet {
+  width: 100%; max-height: 78vh; overflow-y: auto; background: #fff; border-radius: 20px 20px 0 0;
+  padding: 14px 14px calc(76px + env(safe-area-inset-bottom, 0px)); box-sizing: border-box;
+}
+.smyk12174-sheet-hd { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; font-size: 16px; }
+.smyk12174-x { min-width: 44px; min-height: 44px; border: 1px solid #e2e8f0; border-radius: 12px; background: #fff; font-size: 16px; }
+.smyk12174-sheet-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.smyk12174-sheet-grid button, .smyk12174-sheet-big, .smyk12174-sheet-all {
+  min-height: 48px; border: 1px solid #e2e8f0; border-radius: 14px; background: #f8fafc; font: 800 14px/1.2 inherit; color: #0f172a; text-align: left; padding: 10px 12px;
+}
+.smyk12174-sheet-big { width: 100%; margin-bottom: 8px; background: #fef3c7; border-color: #fde68a; }
+.smyk12174-sheet-all { width: 100%; margin-top: 10px; text-align: center; background: #eef2ff; color: #4338ca; border-color: #c7d2fe; }
+
+/* A3. Phone header: the icon row (Pay, 🔍, 99+, 🔥, 👑, MM) gets its own full-height row; nothing overlaps it. */
+@media (max-width: 768px) {
+  #smyk700AppleHeader { height: auto !important; max-height: none !important; overflow: visible !important; }
+  #smyk700AppleHeader .smyk700-hdr-right { position: relative; z-index: 2; min-height: 44px; align-items: center; row-gap: 6px; flex-wrap: wrap; padding-bottom: 4px; }
+  #smyk700AppleHeader .smyk700-hdr-right > * { flex-shrink: 0; }
+  #smyk1110BansuriBar { position: relative !important; z-index: 1 !important; margin-top: 0 !important; }
+}
+
+/* A5. Room under every page for the bottom bar + the phone's safe area (last row of buttons never covered). */
+@media (max-width: 768px) {
+  body { padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px)) !important; }
+  #smyk700AppleOsStage { padding-bottom: 12px; }
+}
+
+/* Admin: one-tap phone layout switch (CMD only). */
+.smyk12174-admin-switch { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 14px; margin: 0 0 12px; border: 1px solid #c7d2fe; background: #eef2ff; border-radius: 14px; }
+.smyk12174-muted { font-size: 12.5px; color: #475569; margin-top: 2px; }
+.smyk12174-switch { min-width: 72px; min-height: 44px; border-radius: 999px; border: 0; font-weight: 900; background: #e2e8f0; color: #334155; cursor: pointer; }
+.smyk12174-switch.on { background: #16a34a; color: #fff; }

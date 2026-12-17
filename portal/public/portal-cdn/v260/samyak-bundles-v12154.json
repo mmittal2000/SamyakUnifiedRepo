@@ -2,14 +2,14 @@
   "version": "v12.1.54",
   "generatedBy": "scripts/build_boot_bundles_v12154.js",
   "css": {
-    "file": "samyak-boot-v12154.1097afcad7.css",
-    "hash": "1097afcad7",
-    "bytes": 352400
+    "file": "samyak-boot-v12154.7ca4635cef.css",
+    "hash": "7ca4635cef",
+    "bytes": 355560
   },
   "boot": {
-    "file": "samyak-boot-v12154.3fe96d8287.js",
-    "hash": "3fe96d8287",
-    "bytes": 2420249,
+    "file": "samyak-boot-v12154.6175a72d7b.js",
+    "hash": "6175a72d7b",
+    "bytes": 2427722,
     "files": [
       "samyak-v12154-lazy-boot.js",
       "samyak-v1137-instant-nav-perf.js",
@@ -51,9 +51,10 @@
       "samyak-v12169-release.js",
       "samyak-v12173-release.js",
       "samyak-v1214-mobile-app-camera-attendance.min.js",
-      "samyak-v1215-cert-forms-settlement-hisab.min.js"
+      "samyak-v1215-cert-forms-settlement-hisab.min.js",
+      "samyak-v12174-ui-fix.js"
     ],
-    "wrapped": 40
+    "wrapped": 41
   },
   "core": {
     "file": "samyak-core-v12154.33d191d8c6.js",
@@ -88,8 +89,8 @@
     "helpdesk": "/portal-cdn/v260/samyak-v1219-helpdesk-tickets.js"
   },
   "sourceBytes": {
-    "css": 455138,
-    "js": 3915819
+    "css": 459211,
+    "js": 3927754
   },
   "sources": {
     "samyak-v1099-hygiene-boot.js": "41c834ac95a39587",
@@ -136,6 +137,7 @@
     "samyak-v12173-release.js": "2aec2482eb1c93d6",
     "samyak-v1214-mobile-app-camera-attendance.min.js": "87739668096bbdcc",
     "samyak-v1215-cert-forms-settlement-hisab.min.js": "8d77f7478d0eb77f",
+    "samyak-v12174-ui-fix.js": "9f139e4a62f3c32b",
     "samyak-v900-buddy-academy-onboarding-pulse.js": "5850b435ad8ee823",
     "samyak-v910-clean-topbar-10rows-muse-voice-gbp.js": "d6b289715e760d64",
     "samyak-v970-muse3d-clean-ui-roles.js": "b3c8ebb63ef51b8a",
@@ -168,6 +170,7 @@
     "samyak-v12162-ux.css": "c5ce52efa59afc2f",
     "samyak-v12163-truth-ops.css": "217602fae2d20b69",
     "samyak-v12169-release.css": "b222c0200a027c26",
-    "samyak-v12173-release.css": "c9230ed8edc3b600"
+    "samyak-v12173-release.css": "c9230ed8edc3b600",
+    "samyak-v12174-ui-fix.css": "06595828a6703084"
   }
 }

@@ -1180,3 +1180,10 @@
 | **Every form submits** | same | Each operational form filled with test data (proof file ≥ 8 KB) and submitted | Submit that does nothing = **release blocked**; stopped by the form's own validation = warning | None |
 | **Never touches live data** | same (Gate 192 F2–F3) | Whole run | Local test copy only (refuses any other base); read-only DB transaction; every non-GET answered in the browser; other origins aborted; sign-out / print / download / call / WhatsApp / tel / mailto never clicked | None |
 | **Staged go-live + rollback** | Cloud Run traffic | GREEN robot | Small share first, then 100 % at zero 5xx; `<10 s` rollback tags kept (≤ 6 tags; always `v1057-fallback` and the previous release) | Roll back on any 5xx |
+
+## 51. v12.1.74 UI Fix Release (Gate 192) — **IN BUILD** (branch `release/v12.1.74`)
+| Rule | Where | Trigger | Behaviour | Notes |
+|---|---|---|---|---|
+| **Phone layout switch** | `GET/PUT /api/v12174/ui-flags` · `portal_settings.ui_mobile_shell_v12174` | page load (GET) · CMD tap in Admin (PUT) | GET any signed-in user; PUT CMD only (`403 CMD_ONLY` otherwise, `400` unless `mobileShell` is boolean); no row = ON; 30 s server cache | The release writes no row; only the CMD's own tap does |
+| **One phone shell** | `samyak-v12174-ui-fix.js` | width ≤ 768 px and switch ON | Mobile App Mode never hides the module stage; one bottom bar (Home · Pulse · Approvals · ⚡ CMD / ☰ More), each item shown only to roles that may open it | Older bars hidden by CSS only; ids kept |
+
