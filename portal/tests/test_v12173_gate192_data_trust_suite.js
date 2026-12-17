@@ -94,6 +94,10 @@ const ok = (cond, label) => { console.log((cond ? 'PASS ' : 'FAIL ') + label); i
   ok(/'VOID_DUPLICATE', settled = TRUE/.test(src735), '192.5 v735 boot clean-up voids');
   ok(/settlement_status\), ''\) !~ '\(VOID\|QUARANTIN\|CANCEL\|REJECT\|DELETED\|\^DUPLICATE\$\)'/.test(src12132), '192.5 v12132 cash SSOT dead filter is a regex');
 
+  const src999 = read(path.join(SRV, 'samyak_v999_portal_issues_access_and_24h_healer_engine.js'));
+  ok(!/DELETE FROM samyak_submitted_forms_v751/.test(src999) && !/DELETE FROM admissions/.test(src999), '192.5 v999 healer voids / cancels instead of deleting');
+  ok(/'v12173-healer-adm-lump'/.test(src999) && /b\.settlement_status, ''\)\) !~ '\(VOID/.test(src999), '192.5 v999 voids an ADM lump only when the own admission form is live');
+
   // 192.6
   const mig = read(path.join(__dirname, '..', 'migrations', 'v12173', '001_data_trust_guards.sql'));
   for (const name of ['samyak_data_fix_audit_v12173', 'samyak_admission_merges_v12173', 'samyak_v751_is_dead_v12173', 'trg_samyak_v751_dead_row_guard_v12173', 'trg_samyak_v751_echo_guard_v12173', 'DO $smoke$']) {
