@@ -90,8 +90,9 @@ Files changed:
 2. Start the local read-only test copy. It needs the Cloud SQL proxy on 127.0.0.1:5433 and a service JSON from `gcloud run services describe samyak-portal-v3 --region asia-south1 --project samyak-one-portal --format=json`, kept outside the repo:
    `SVC_JSON=<file> node portal/tests/robot-tools/local_cov_server.js $PWD/portal 8094`
 3. Run the fast lane: all 13 roles, desktop + phone, touched screens only:
-   `PORTAL_DIR=$PWD/portal SVC_JSON=<file> node portal/tests/robot-tools/run_coverage.js --base http://127.0.0.1:8094 --modules HOME,TASKS,STUDENTS --concurrency 3 --out <scratch dir>`
+   `PORTAL_DIR=$PWD/portal SVC_JSON=<file> node portal/tests/robot-tools/run_coverage.js --base http://127.0.0.1:8094 --modules TASKS,STUDENTS --concurrency 3 --out <scratch dir>`
    - Run it before 21:00 IST; Night Curfew is patched off only inside the test process.
+   - There is no module called `HOME` (an earlier version of this note said so). Every role signs in on the home screen anyway; a role whose dock has neither TASKS nor STUDENTS shows "no modules listed", which is a sign-in pass, not a screen failure.
    - Send output to a file, not a pipe.
 4. Wait until v12.1.74, v12.1.76 and v12.1.75 are live and their sessions have finished their traffic changes. Then deploy:
    - `--no-traffic --tag v12177`, from a `git archive` copy of `portal/`.
