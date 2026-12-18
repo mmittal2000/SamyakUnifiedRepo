@@ -327,6 +327,13 @@ function desc(seed) { const d = []; for (let i = 0; i < 128; i += 1) d.push(Math
   const v700Src = read(path.join(V260, 'samyak-v700-apple-os.js'));
   check('F5 Certificates "Open / Submit Certificate Form" options object never lands in the Student ID box (robot finding)',
     /const optsV12173 = \(optEnrolmentId && typeof optEnrolmentId === 'object'\)/.test(v700Src) && !/STATE\.v751\.prefillStudentId = optEnrolmentId \|\| '';/.test(v700Src));
+  // v12.1.73a: the Quick Punch pill must never sit in the Ask Kanha corner (#s137KanhaStage 170 px desktop / 116 px phone, right 12 px).
+  const qCss = read(path.join(V260, 'samyak-v12173-release.css'));
+  const qDesk = (qCss.match(/@media \(min-width: 821px\) \{\s*\.s173-quick \{[^}]*\}/) || [''])[0];
+  const qPhone = (qCss.match(/@media \(max-width: 820px\) \{\s*\.s173-quick \{[^}]*\}/) || [''])[0];
+  const px = (s, k) => { const m = s.match(new RegExp('[{;\\s]' + k + ':\\s*(\\d+)px')); return m ? Number(m[1]) : -1; };
+  check('F6 Quick Punch pill stays clear of the Ask Kanha launcher (desktop right ≥ 190 px, phone right ≥ 136 px)',
+    px(qDesk, 'right') >= 190 && px(qPhone, 'right') >= 136, `desktop right=${px(qDesk, 'right')} phone right=${px(qPhone, 'right')}`);
 
   console.log(`\nGate 192: ${pass}/${pass + fail} passed`);
   if (fail) { console.log('FAILED: ' + failures.join(' | ')); process.exit(1); }
