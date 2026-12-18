@@ -7,9 +7,9 @@
     "bytes": 352400
   },
   "boot": {
-    "file": "samyak-boot-v12154.429f204b2f.js",
-    "hash": "429f204b2f",
-    "bytes": 2440138,
+    "file": "samyak-boot-v12154.99a565334d.js",
+    "hash": "99a565334d",
+    "bytes": 2440749,
     "files": [
       "samyak-v12154-lazy-boot.js",
       "samyak-v1137-instant-nav-perf.js",
@@ -90,7 +90,7 @@
   },
   "sourceBytes": {
     "css": 455138,
-    "js": 3941854
+    "js": 3943064
   },
   "sources": {
     "samyak-v1099-hygiene-boot.js": "41c834ac95a39587",
@@ -135,7 +135,7 @@
     "samyak-v12168-release.js": "b71af58a10531caf",
     "samyak-v12169-release.js": "2f6135732bb311aa",
     "samyak-v12173-release.js": "2aec2482eb1c93d6",
-    "samyak-v12176-verify.js": "2c9adf6425b84c58",
+    "samyak-v12176-verify.js": "6413f1f5dee72639",
     "samyak-v1214-mobile-app-camera-attendance.min.js": "87739668096bbdcc",
     "samyak-v1215-cert-forms-settlement-hisab.min.js": "8d77f7478d0eb77f",
     "samyak-v900-buddy-academy-onboarding-pulse.js": "5850b435ad8ee823",

@@ -88,6 +88,13 @@ async function ensureSchemaV12176(pool) {
   if (!hasPool(pool)) return { ok: false };
   if (schemaPromiseV12176) return schemaPromiseV12176;
   schemaPromiseV12176 = (async () => {
+    // Already there (live after the release migration; read-only test copies): no DDL at all.
+    try {
+      const r = await pool.query(`SELECT to_regclass('public.samyak_verify_items_v12176') IS NOT NULL AS i, to_regclass('public.samyak_verify_answers_v12176') IS NOT NULL AS a,
+          EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'samyak_verify_answers_append_only_v12176') AS t`);
+      const x = r && r.rows && r.rows[0];
+      if (x && x.i && x.a && x.t) return { ok: true, existed: true };
+    } catch (_e) { /* fall through to the DDL path */ }
     let client = null;
     try {
       // one instance at a time (several Cloud Run instances boot together): advisory lock inside one transaction
@@ -147,7 +154,7 @@ function roleLabelV12176(v) {
 // Item state: answers per stage (latest wins) → current stage
 // ============================================================================
 async function loadItemsWithStateV12176(pool, where, params) {
-  const r = await pool.query(`
+  const r = await pool.query(`/*q:v12176 samyak:heavy-read*/ 
     SELECT i.*, COALESCE(a.ans, '{}'::jsonb) AS answers
       FROM samyak_verify_items_v12176 i
       LEFT JOIN LATERAL (
@@ -159,6 +166,19 @@ async function loadItemsWithStateV12176(pool, where, params) {
      ORDER BY i.branch, i.entry_date, i.item_id`, params || []);
   return (r.rows || []).map(withStateV12176);
 }
+// One shared read of all items per instance for 15 s (count / list / summary are polled by every signed-in person);
+// an answer clears it, and the answer route itself always reads fresh.
+const ALL_TTL_MS_V12176 = 15000;
+let allCacheV12176 = { at: 0, p: null };
+function loadAllCachedV12176(pool) {
+  const now = Date.now();
+  if (allCacheV12176.p && now - allCacheV12176.at < ALL_TTL_MS_V12176) return allCacheV12176.p.then((rows) => rows.map((r) => Object.assign({}, r)));
+  const p = loadItemsWithStateV12176(pool);
+  allCacheV12176 = { at: now, p };
+  p.catch(() => { if (allCacheV12176.p === p) allCacheV12176 = { at: 0, p: null }; });
+  return p.then((rows) => rows.map((r) => Object.assign({}, r)));
+}
+function clearAllCacheV12176() { allCacheV12176 = { at: 0, p: null }; }
 function withStateV12176(row) {
   const answers = row.answers || {};
   const stages = Array.isArray(row.stages) ? row.stages : [];
@@ -221,7 +241,7 @@ async function compareV12176(pool, item) {
   const ids = [item.ref_id, item.dup_of].filter(Boolean);
   const out = { refType: item.ref_type, entries: [] };
   if (item.ref_type === 'STUDENT') {
-    const r = await pool.query(`SELECT enrollment_id, student_name, mobile_last4, branch_code, course_name, net_payable_fee, total_paid, status,
+    const r = await pool.query(`/*q:v12176 samyak:heavy-read*/ SELECT enrollment_id, student_name, mobile_last4, branch_code, course_name, net_payable_fee, total_paid, status,
         TO_CHAR(admission_date, 'YYYY-MM-DD') AS admission_date, TO_CHAR(created_at AT TIME ZONE 'Asia/Kolkata', 'DD-Mon HH24:MI') AS created_ist
         FROM admissions WHERE enrollment_id = ANY($1::text[])`, [ids]);
     for (const id of ids) {
@@ -233,7 +253,7 @@ async function compareV12176(pool, item) {
     }
     return out;
   }
-  const r = await pool.query(`SELECT form_id, form_type, enrolment_id, student_or_title, branch, amount_rs, mode, submitted_by, submitted_date,
+  const r = await pool.query(`/*q:v12176 samyak:heavy-read*/ SELECT form_id, form_type, enrolment_id, student_or_title, branch, amount_rs, mode, submitted_by, submitted_date,
       settlement_status, settled, remarks, COALESCE(payload_json->>'receiptNo', '') AS receipt_no, COALESCE(payload_json->>'utr', '') AS utr,
       TO_CHAR(created_at AT TIME ZONE 'Asia/Kolkata', 'DD-Mon HH24:MI') AS created_ist, samyak_v751_is_dead_v12173(settlement_status, payload_json) AS dead
       FROM samyak_submitted_forms_v751 WHERE form_id = ANY($1::text[])`, [ids]).catch(() => ({ rows: [] }));
@@ -312,13 +332,7 @@ function mountV12176Routes(app, deps = {}) {
   };
   const visibleItems = async (pool, v) => {
     if (!v.stages.length) return [];
-    if (v.isCmd) return loadItemsWithStateV12176(pool);
-    const conds = []; const params = [];
-    if (v.isAccounts) conds.push(`'ACCOUNTS' = ANY(i.stages)`);
-    if (v.isArpita) conds.push(`'ARPITA' = ANY(i.stages)`);
-    if (v.isBranch) { params.push(v.branchKeys); conds.push(`('BRANCH' = ANY(i.stages) AND regexp_replace(lower(i.branch), '[^a-z0-9]', '', 'g') = ANY($${params.length}::text[]))`); }
-    if (!conds.length) return [];
-    return (await loadItemsWithStateV12176(pool, `WHERE ${conds.join(' OR ')}`, params)).filter((it) => visibleToV12176(it, v));
+    return (await loadAllCachedV12176(pool)).filter((it) => visibleToV12176(it, v));
   };
 
   app.get('/api/v12176/verify/count', guard(async (req, res, v, pool) => {
@@ -371,13 +385,14 @@ function mountV12176Routes(app, deps = {}) {
     if (lockedV12176(it, st)) return res.status(409).json({ ok: false, code: 'LOCKED_V12176', error: 'The next person has already answered — this answer is locked.' });
     await pool.query(`INSERT INTO samyak_verify_answers_v12176 (item_id, stage, answer, note, answered_by_email, answered_by_name, answered_by_role) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
       [id, st, answer, note, v.realEmail, v.name, roleLabelV12176(v)]);
+    clearAllCacheV12176();
     const after = (await loadItemsWithStateV12176(pool, 'WHERE i.item_id = $1', [id]))[0];
     return res.json({ ok: true, id, stage: st, answer, recordedOnly: true, item: after ? publicItemV12176(after, v) : null });
   }));
 
   app.get('/api/v12176/verify/summary', guard(async (req, res, v, pool) => {
     if (!v.isCmd) return res.status(403).json({ ok: false, code: 'CMD_ONLY_V12176', error: 'The Verify summary is for CMD only.' });
-    const items = await loadItemsWithStateV12176(pool);
+    const items = await loadAllCachedV12176(pool);
     return res.json(Object.assign({ ok: true, version: VER_V12176, at: new Date().toISOString() }, summaryV12176(items)));
   }));
 
@@ -386,7 +401,7 @@ function mountV12176Routes(app, deps = {}) {
     const digits = cleanStr(req.query.mobile).replace(/\D/g, '').slice(-10);
     const course = cleanStr(req.query.course).slice(0, 160);
     if (digits.length < 10) return res.json({ ok: true, matches: [] });
-    const r = await pool.query(`SELECT enrollment_id, student_name, branch_code, course_name, total_paid,
+    const r = await pool.query(`/*q:v12176 samyak:heavy-read*/ SELECT enrollment_id, student_name, branch_code, course_name, total_paid,
         TO_CHAR(created_at AT TIME ZONE 'Asia/Kolkata', 'HH24:MI') AS created_ist
         FROM admissions
        WHERE mobile_last4 = $1 AND COALESCE(status, 'ACTIVE') = 'ACTIVE'
@@ -409,5 +424,5 @@ function startV12176BootJobs(deps = {}) {
 module.exports = {
   VER_V12176, GATE_V12176, STAGES_V12176, SCHEMA_SQL_V12176,
   mountV12176Routes, startV12176BootJobs, ensureSchemaV12176,
-  viewerV12176, withStateV12176, visibleToV12176, myStageV12176, publicItemV12176, summaryV12176, brKey, personKey
+  viewerV12176, withStateV12176, clearAllCacheV12176, visibleToV12176, myStageV12176, publicItemV12176, summaryV12176, brKey, personKey
 };

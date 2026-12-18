@@ -17,8 +17,8 @@
     '.s176-pin b { background:#dc2626; color:#fff; border-radius:999px; padding:1px 7px; font-size:11px; }',
     '.s176-pin--float { position:fixed; top:calc(8px + env(safe-area-inset-top,0px)); right:128px; z-index:2147481600; box-shadow:0 4px 14px rgba(20,83,45,.25); }',
     '[data-s176-hidden] { display:none !important; }',
-    '.s176-tab { padding:4px 0 24px; } .s176-tab--sheet { position:fixed; inset:0; z-index:2147482200; background:#f8fafc; overflow-y:auto; -webkit-overflow-scrolling:touch; padding:calc(12px + env(safe-area-inset-top,0px)) 12px calc(96px + env(safe-area-inset-bottom,0px)); }',
-    '.s176-h { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:6px 0 10px; } .s176-h b { font-size:17px; } .s176-grow { flex:1; }',
+    '.s176-tab { padding:4px 16px 24px; } .s176-tab--sheet { position:fixed; inset:0; z-index:2147482200; background:#f8fafc; overflow-y:auto; -webkit-overflow-scrolling:touch; padding:calc(12px + env(safe-area-inset-top,0px)) 12px calc(96px + env(safe-area-inset-bottom,0px)); }',
+    '.s176-h { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0 0 6px; padding:6px 0; position:sticky; top:var(--s176-sticky, 0px); z-index:5; background:#f8fafc; } .s176-h b { font-size:17px; } .s176-grow { flex:1; }',
     '.s176-muted { color:#64748b; } .s176-err { color:#b91c1c; } .s176-pad { padding:14px; }',
     '.s176-tabs { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px; } .s176-tabs button { min-height:40px; border:1px solid #cbd5e1; background:#fff; border-radius:10px; padding:0 12px; cursor:pointer; font-weight:600; } .s176-tabs button.is-on { background:#0f172a; color:#fff; border-color:#0f172a; }',
     '.s176-btn { min-height:40px; min-width:44px; border-radius:10px; border:1px solid #cbd5e1; background:#fff; padding:0 12px; font-weight:700; cursor:pointer; } .s176-btn:disabled { opacity:.6; cursor:wait; }',
@@ -82,13 +82,34 @@
     var box = document.getElementById('s176Tab'); if (box) box.remove();
     box = document.createElement('section'); box.id = 's176Tab'; box.className = 's176 s176-tab' + (sheet ? ' s176-tab--sheet' : '');
     if (sheet) document.body.appendChild(box);
-    else { Array.prototype.forEach.call(stage.children, function (c) { c.setAttribute('data-s176-hidden', '1'); }); stage.insertBefore(box, stage.firstChild); }
+    else {
+      // beside the stage (survives a late re-render of the home screen), starting where the stage started and below the fixed top bar
+      var navBottom = topChromeBottom();
+      var stageTop = Math.round(stage.getBoundingClientRect().top + (window.scrollY || 0));
+      box.style.paddingTop = Math.max(navBottom + 8, stageTop) + 'px';
+      box.style.setProperty('--s176-sticky', navBottom + 'px');
+      stage.setAttribute('data-s176-hidden', '1'); stage.parentNode.insertBefore(box, stage);
+      window.scrollTo(0, 0);
+    }
     V.offset = 0; paint(box);
     var unhook = function (ev) {
       if (ev.target.closest('#s176Tab') || ev.target.closest('#s176Pin')) return;
       if (ev.target.closest('#smyk700TopNavBar button, .smyk700-sidebar button, nav button, [onclick*="navV700"]')) closeTab();
     };
     document.addEventListener('click', unhook, true); V.unhook = unhook;
+  }
+  // Bottom edge of the fixed / sticky bars at the top of the screen (top nav, page title band…), measured, not assumed.
+  function topChromeBottom() {
+    var bottom = 0; var x = Math.round(window.innerWidth * 0.6);
+    for (var y = 2; y < 260; y += 6) {
+      var el = document.elementFromPoint(x, y); var fixed = null;
+      for (var p = el; p && p !== document.body && p !== document.documentElement; p = p.parentElement) {
+        var pos = getComputedStyle(p).position; if (pos === 'fixed' || pos === 'sticky') { fixed = p; break; }
+      }
+      if (!fixed) { if (y > bottom + 12) break; continue; }
+      bottom = Math.max(bottom, Math.round(fixed.getBoundingClientRect().bottom));
+    }
+    return Math.min(bottom, 240);
   }
   function closeTab() {
     V.on = false;
