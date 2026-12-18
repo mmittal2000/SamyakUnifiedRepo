@@ -1236,3 +1236,12 @@
 | **Words HO-only** | `maskForNonHoV12173R` | Partner / franchise / JV / branch viewer | No tab, count or note; label "On hold — royalty payment pending" (never "Partner" / "Royalty Hold") | — |
 | **Auto-release** | `releasePaidRoyaltyHoldsV12173R` in `runGovernanceTickV12166` (15-min, heal only) | Centre's unpaid royalty in `partner_royalty_ledger_v12130` = ₹0 | Back to `BRANCH_QUEUE` via `upsertCanonicalCertificateV1218` (PG + Sheet write-through); old reason kept in `row_json`; max 200 / tick; no ledger rows or `fileName` set → not released | `SAMYAK_ROYALTY_HOLD_AUTO_RELEASE=0` |
 | **No rule change** | — | — | Certificate 5 gates, money rules and the v12.1.66 royalty guard unchanged | — |
+
+### 55.2 Attendance selfie "look good" touch-up (display only) — rides with v12.1.77 (built as v12.1.73p on `feat/attendance-photo-beautify`, CMD-approved 18-Dec-2026; **IN BUILD**, not deployed)
+
+| Rule | Where | Trigger | Outcome | Override |
+|---|---|---|---|---|
+| **Look is display only** | `.s173-look` CSS, `lookTouchUpPixels` / `lookSnapshot` (`samyak-v12173-release.js`) | Pulse punch sheet opened / punch accepted | Preview styled by CSS; 160 px touched-up thumbnail in the confirmation and today's row | — |
+| **Original never altered** | `runLiveness(fa, video…)`, `POST /api/v12173/pulse/punch`, `/enroll` | Any punch / enrollment | Face engine reads raw `[data-v]` frames; requests carry no image (descriptor only) | None |
+| **Display copy never leaves the device** | `localStorage` `s173LookV1` (last 8) | Accepted punch | Never uploaded, never used for face matching or audits | — |
+| **No geometry / no choices** | same | — | Colour, light, skin smoothing, mild sharpening only; no filter buttons | — |
