@@ -855,7 +855,12 @@ async function reconcileUnsyncedPortalFormsNow(pool, callUpstreamGasRpc, optLimi
     for (const row of q.rows) {
       const outcome = resMap.get(Number(row.celeb_id));
       if (!outcome) continue;
-      const realId = cleanStr(outcome.officialEnrolId || row.enrol_id).toUpperCase();
+      let realId = cleanStr(outcome.officialEnrolId || row.enrol_id).toUpperCase();
+      // v12.1.75: a Sheet ID that already belongs to a different student is never taken over (logged once).
+      if (row.enrol_id && realId !== cleanStr(row.enrol_id).toUpperCase() &&
+          await require('./samyak_v12175_student_id_range_guard').ackIdCollidesV12175(pool, row.enrol_id, realId, { source: 'GAS_OFFICIAL_ID_ACK_V44', formId: row.receipt_no })) {
+        realId = cleanStr(row.enrol_id).toUpperCase();
+      }
       const isAdm = String(row.entry_kind || '').toUpperCase() === 'ADMISSION';
 
       if (outcome.status === 'ALREADY_IN_FEES_SHEET' || outcome.status === 'RECOVERED_AND_SAVED' || outcome.status === 'SKIPPED_EMPTY_PAYLOAD') {

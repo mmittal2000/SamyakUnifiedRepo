@@ -891,7 +891,8 @@ async function runLiveFeeAndSubmittedFormsParityHealV913(pool, deps = {}, opts =
       const pgTempRes = await pool.query(
         `SELECT enrollment_id, student_name, branch_code, course_name, COALESCE(total_paid, 0) AS total_paid
            FROM admissions
-          WHERE enrollment_id ~ '^2612-(2[3-9][0-9]{3}|[3-9][0-9]{4})$'`
+          WHERE enrollment_id ~ '^2612-(2[3-9][0-9]{3}|[3-9][0-9]{4})$'
+            AND enrollment_id !~ '^2612-5[0-9]{4}$'` // v12.1.75: 5xxxx = permanent portal IDs, never swept as temp
       ).catch(() => ({ rows: [] }));
       for (const r of (pgTempRes.rows || [])) {
         const oldEid = cleanStr(r.enrollment_id).toUpperCase();

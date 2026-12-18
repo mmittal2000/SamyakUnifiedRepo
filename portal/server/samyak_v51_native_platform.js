@@ -879,7 +879,9 @@ async function executeSingleFormSheetSyncV532({ pool, callUpstreamGasRpc, subId,
     const gasMirrorRes = await callGasBoundedV541(rpcFn, fnName, [sendCreds, mirrorPayload], 28000);
     const officialSheetEid = cleanStr(gasMirrorRes && (gasMirrorRes.enrolId || gasMirrorRes.studentId || gasMirrorRes.officialEnrolId)).toUpperCase();
     const curTempEid = cleanStr(enrolId || mirrorPayload.enrolId).toUpperCase();
-    if (formTag === 'NEW' && officialSheetEid && /^\d{4}-\d{4,6}[A-Z]?$/.test(officialSheetEid) && curTempEid && officialSheetEid !== curTempEid) {
+    // v12.1.75: never move this form onto a Sheet ID that already belongs to a different student (logged once).
+    if (formTag === 'NEW' && officialSheetEid && /^\d{4}-\d{4,6}[A-Z]?$/.test(officialSheetEid) && curTempEid && officialSheetEid !== curTempEid &&
+        !(await require('./samyak_v12175_student_id_range_guard').ackIdCollidesV12175(pool, curTempEid, officialSheetEid, { source: 'GAS_OFFICIAL_ID_ACK_V51', formId: subId }))) {
       if (typeof global.__SAMYAK_V860_ATOMIC_REMAP_ENROL_ID === 'function') {
         await global.__SAMYAK_V860_ATOMIC_REMAP_ENROL_ID(pool, curTempEid, officialSheetEid, subId).catch(() => {});
       }

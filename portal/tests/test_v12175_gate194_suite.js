@@ -261,6 +261,114 @@ const idxSrc = read(path.join(SERVER, 'index.js'));
   }
   check('G7 client Pulse ESS button opens a fixed path only', /window\.open\('\/pulse\/ess', '_blank', 'noopener'\)/.test(cliSrc));
 
+  // ------------------------------------------------------------------ H
+  console.log('H. Student ID range (CMD 18-Dec-2026 "Yes, 2612-5xxxx") + Sheet-ID collision guard');
+  {
+    const R = require(path.join(SERVER, 'samyak_v12175_student_id_range_guard.js'));
+    const G74 = require(path.join(SERVER, 'samyak_v12174g_sheet_alias_guard.js'));
+    const rSrc = read(path.join(SERVER, 'samyak_v12175_student_id_range_guard.js'));
+    const v735Src = read(path.join(SERVER, 'samyak_v735_forms_certs_phones_engine.js'));
+    const v830Src = read(path.join(SERVER, 'samyak_v830_saturday_8capabilities_and_eod_engine.js'));
+    const seqRnd = (vals) => { let i = 0; return () => vals[Math.min(i++, vals.length - 1)]; };
+    // fake pool: admissions + alias ghosts in memory, connect() → client, every statement recorded
+    const mkPool = (opts = {}) => {
+      const adm = new Map(Object.entries(opts.adm || {}));
+      const ghosts = new Map(Object.entries(opts.ghosts || {}));
+      const log = []; let released = 0;
+      const query = async (sql, params) => {
+        const s = String(sql).replace(/\s+/g, ' ').trim(); log.push(s);
+        if (opts.failOn && opts.failOn.test(s)) throw new Error('fake db error');
+        if (/unnest\(\$1::text\[\]\)/.test(s)) return { rows: params[0].filter((e) => !adm.has(e) && !ghosts.has(e)).map((eid) => ({ eid })) };
+        if (/AS taken/.test(s)) return { rows: [{ taken: adm.has(params[0]) || ghosts.has(params[0]) }] };
+        if (/FROM admissions WHERE enrollment_id = \$1 LIMIT 1/.test(s)) { const a = adm.get(params[0]); return { rows: a ? [Object.assign({ enrollment_id: params[0] }, a)] : [] }; }
+        if (/SELECT m\.keeper_enrollment_id AS keeper FROM samyak_admission_merges_v12173 m WHERE m\.ghost_enrollment_id = \$1 LIMIT 1$/.test(s)) { const k = ghosts.get(params[0]); return { rows: k ? [{ keeper: k }] : [] }; }
+        return { rows: [], rowCount: 0 };
+      };
+      const pool = { query, log, adm, ghosts, released: () => released };
+      if (!opts.noConnect) pool.connect = async () => ({ query, release: () => { released++; } });
+      return pool;
+    };
+    const quiet = async (fn) => { const oe = console.error; const ow = console.warn; const errs = []; console.error = (...a) => errs.push(a.join(' ')); console.warn = (...a) => errs.push(a.join(' ')); try { return { out: await fn(), errs }; } finally { console.error = oe; console.warn = ow; } };
+
+    // H1 new IDs are <YYMM>-5xxxx, minted under an advisory lock in the same transaction as the admission insert
+    const p1 = mkPool();
+    let insertedWith = null;
+    const m1 = await R.mintPortalEnrolIdV12175(p1, { ymPrefix: '2612', rnd: seqRnd([0.12345]), isTakenInMemory: () => false, insertAdmission: async (q, eid) => { insertedWith = { q, eid }; p1.adm.set(eid, {}); return true; } });
+    const order = p1.log.map((s) => s.split(' ').slice(0, 2).join(' '));
+    const iBegin = order.indexOf('BEGIN'); const iLock = p1.log.findIndex((s) => /pg_advisory_xact_lock\(hashtext\(\$1\)\)/.test(s)); const iSp = order.indexOf('SAVEPOINT v12175_mint'); const iCommit = order.indexOf('COMMIT');
+    check('H1 new portal ID = <YYMM>-5xxxx, minted under pg_advisory_xact_lock inside BEGIN … COMMIT with the insert (savepoint), client released',
+      m1.enrolmentId === '2612-51234' && /^2612-5\d{4}$/.test(m1.enrolmentId) && m1.inserted && m1.locked && insertedWith && insertedWith.eid === m1.enrolmentId && insertedWith.q !== p1 &&
+      iBegin === 0 && iLock > iBegin && p1.log.some((s) => /SET LOCAL lock_timeout/.test(s)) && iSp > iLock && iCommit > iSp && p1.released() === 1, JSON.stringify({ m1, order }));
+    // H2 IDs taken in PG admissions, as an alias ghost, or in memory are skipped; insert conflict → retry with the next one
+    const p2 = mkPool({ adm: { '2612-50000': { n: 'A' } }, ghosts: { '2612-50001': '2612-21005' } });
+    const m2 = await R.mintPortalEnrolIdV12175(p2, { ymPrefix: '2612', rnd: seqRnd([0.00005, 0.00015, 0.00025, 0.00035, 0.00045]), isTakenInMemory: (e) => e === '2612-50002',
+      insertAdmission: async (q, eid) => { if (eid === '2612-50003') { p2.adm.set(eid, { n: 'raced' }); return false; } p2.adm.set(eid, {}); return true; } });
+    check('H2 skips IDs used in admissions / alias ghosts / memory; an insert conflict rolls back to the savepoint and retries',
+      m2.enrolmentId === '2612-50004' && m2.inserted && m2.conflicts === 1 && p2.log.some((s) => s === 'ROLLBACK TO SAVEPOINT v12175_mint'), JSON.stringify(m2));
+    // H3 DB trouble → still a 5xxxx ID (memory-checked), rollback + release, one structured error; never the Sheet range
+    const p3 = mkPool({ failOn: /pg_advisory_xact_lock/ });
+    const h3 = await quiet(() => R.mintPortalEnrolIdV12175(p3, { ymPrefix: '2701', rnd: seqRnd([0.5]), isTakenInMemory: () => false, insertAdmission: async () => true }));
+    check('H3 lock / DB error → fallback ID still <YYMM>-5xxxx, ROLLBACK + release, PORTAL_ID_MINT_FALLBACK logged; caller does its own insert',
+      h3.out.fallback && !h3.out.inserted && /^2701-5\d{4}$/.test(h3.out.enrolmentId) && p3.log.includes('ROLLBACK') && p3.released() === 1 && h3.errs.some((e) => /PORTAL_ID_MINT_FALLBACK/.test(e)), JSON.stringify(h3.out));
+    const h3b = await quiet(() => R.mintPortalEnrolIdV12175(null, { ymPrefix: '2612', rnd: seqRnd([0.99999]) }));
+    const p3c = mkPool({ noConnect: true });
+    const m3c = await R.mintPortalEnrolIdV12175(p3c, { ymPrefix: '2612', rnd: seqRnd([0.25]), insertAdmission: async (q, eid) => { p3c.adm.set(eid, {}); return true; } });
+    check('H4 no DB → memory-checked 5xxxx (no error); pool without connect() still checks PG before inserting',
+      h3b.out.enrolmentId === '2612-59999' && h3b.errs.length === 0 && m3c.enrolmentId === '2612-52500' && m3c.inserted && p3c.log.some((s) => /unnest/.test(s)));
+    let allIn = true; for (let i = 0; i < 2000; i++) { const e = R.randomPortalEidV12175('2612'); const n = Number(e.slice(5)); if (n < 50000 || n > 59999) allIn = false; }
+    check('H5 range bounds 50000–59999 (2000 random draws) and ymPrefix from the IST date', allIn && R.ymPrefixV12175('2026-12-18') === '2612' && R.ymPrefixV12175('2027-01-02') === '2701');
+    check('H6 v735 New Admission mints via v12.1.75 (old random 21160…28960 gone), insert = v913 safe upsert with portalOrigin inside the lock',
+      !/21160 \+ Math\.random\(\) \* 7800/.test(v735Src) && /studentIdRangeV12175\.mintPortalEnrolIdV12175\(pool, \{/.test(v735Src) && /insertAdmission: \(typeof global\.__SAMYAK_V913_SAFE_UPSERT_PG_ADMISSION === 'function'\)/.test(v735Src) && /\}, v700Api, \{ portalOrigin: true \}\)/.test(v735Src));
+    // H7 validators keep accepting old and new IDs (same 4+5 digit shape); hint example still valid
+    const okIds = ['2612-21005', '2612-25126', '2612-50001', '2701-59999'];
+    const validators = [/^\d{4}-\d{4,6}[A-Z]?$/, /^\d{4}-\d{4,6}$/, /^\d{4}-\d{4,6}[A-Za-z]?$/];
+    const srcHas = [read(path.join(SERVER, 'samyak_v12174g_sheet_alias_guard.js')).includes('/^\\d{4}-\\d{4,6}[A-Z]?$/'), read(path.join(SERVER, 'samyak_v12137_zero_hold_form_lock_engine.js')).includes('/^\\d{4}-\\d{4,6}$/'), read(path.join(PORTAL, 'client-src', 'v700-apple-os', '01-core-dock-os-v700.js')).includes('/^\\d{4}-\\d{4,6}[A-Za-z]?$/')];
+    check('H7 Student ID validators (v12.1.74g alias, v12.1.37 ID↔name gate, client form) accept old and new IDs; hint "2612-21005 or 10-digit Mobile" unchanged',
+      srcHas.every(Boolean) && validators.every((re) => okIds.every((id) => re.test(id))) && read(path.join(PORTAL, 'client-src', 'v700-apple-os', '01-core-dock-os-v700.js')).includes("placeholder: '2612-21005 or 10-digit Mobile'"), JSON.stringify(srcHas));
+    const v891Src = read(path.join(SERVER, 'samyak_v891_live_split_healer.js'));
+    const v913Src = read(path.join(SERVER, 'samyak_v913_fee_and_submitted_forms_parity_engine.js'));
+    check('H8 5xxxx is never a "temporary split ID": v891 healer returns false first and prefers it as keeper; v913 sweep excludes it; legacy 2[2-9]xxx detectors do not match it',
+      /if \(\/\^\\d\{4\}-5\\d\{4\}\$\/\.test\(u\)\) return false;/.test(v891Src) && /if \(pa5 !== pb5\) return pb5 - pa5;/.test(v891Src) && /AND enrollment_id !~ '\^2612-5\[0-9\]\{4\}\$'/.test(v913Src) &&
+      !/^26\d{2}-2[2-9]\d{3}$/.test('2612-50001') && !/^2612-(?:21\d{3}|22[0-4]\d{2})$/.test('2612-50001'));
+    // H9 who is a different student: two of mobile / name / course differ
+    const D = (a, b) => R.differentStudentV12175(a, b).different;
+    const base = { n: 'Unnayan Katara', m: '9000000001', c: 'Tally Prime with GST' };
+    check('H9 different student only when ≥ 2 of mobile / name / course differ (mobile fix, spelling, course change, surname-only match handled)',
+      D(base, { n: 'Priya Sharma', m: '9000000002', c: 'Tally Prime with GST' }) && D(base, { n: 'Rahul Katara', m: '9000000001', c: 'Spoken English' }) &&
+      !D(base, { n: 'UNNAYAN  katara', m: '+91 90000 00001', c: 'Tally Prime with GST' }) && !D(base, { n: 'Unnayan Katara', m: '9000000009', c: 'Tally Prime with GST' }) &&
+      !D(base, { n: 'Unnayan K', m: '9000000001', c: 'Spoken English' }) && !D(base, { n: 'Mohd Arif', m: '', c: '' }) && D({ n: 'Rahul Sharma', m: '9000000003', c: 'X' }, { n: 'Amit Sharma', m: '9000000004', c: 'X' }) &&
+      !D({ n: 'Arif Khan', m: '9000000005' }, { n: 'Mohd Arif', m: '9000000006' }));
+    // H10 inbound Sheet row over a different student → skipped, one structured log, no name / mobile in it
+    R._resetLogForTestV12175();
+    const memRec = { id: '2612-25126', n: 'Portal Student', m: '9000000011', c: 'DCA' };
+    const sheetRow = { id: '2612-25126', n: 'Sheet Student', m: '9000000012', c: 'Spoken English' };
+    const h10 = await quiet(async () => [await R.sheetRowCollidesV12175(null, sheetRow, memRec), await R.sheetRowCollidesV12175(null, sheetRow, memRec), await R.sheetRowCollidesV12175(null, Object.assign({}, sheetRow, { n: 'Portal Student', m: '9000000011' }), memRec)]);
+    const logs10 = h10.errs.filter((e) => /SHEET_ID_COLLISION/.test(e));
+    check('H10 Sheet row whose ID a different student holds → skipped; SHEET_ID_COLLISION logged once (no name / mobile); same student → not a collision',
+      h10.out[0] === true && h10.out[1] === true && h10.out[2] === false && logs10.length === 1 && /"code":"SHEET_ID_COLLISION"/.test(logs10[0]) && /"severity":"ERROR"/.test(logs10[0]) && !/Student|9000000/.test(logs10[0]), JSON.stringify(h10));
+    const p10 = mkPool({ adm: { '2612-25127': { n: 'Portal Two', m: '9000000021', c: 'DCA' } } });
+    const h10b = await quiet(() => R.sheetRowCollidesV12175(p10, { id: '2612-25127', n: 'Someone Else', m: '9000000022', c: 'DCA' }, null));
+    check('H11 not in memory → the PG admission under that ID is compared (read-only)', h10b.out === true && p10.log.every((s) => /^SELECT/.test(s)));
+    // H12 GAS officialEnrolId answer that names another student's ID → no alias row, nothing renamed; v12.1.74g twin unchanged
+    const p12 = mkPool({ adm: { '2612-27770': { n: 'Unnayan Katara', m: '9000000001', c: 'DCA' }, '2612-25126': { n: 'Other Person', m: '9000000099', c: 'Tally' } } });
+    const h12 = await quiet(() => G74.pinPortalIdOnOfficialAckV12174g(p12, '2612-27770', '2612-25126', 'NEW_-1'));
+    check('H12 ACK collision: pin answers "keep the portal ID" (callers skip rename / form move) and writes NO alias row',
+      h12.out === true && !p12.log.some((s) => /INSERT INTO samyak_admission_merges_v12173/.test(s)) && h12.errs.some((e) => /SHEET_ID_COLLISION/.test(e) && /GAS_OFFICIAL_ID_ACK/.test(e)));
+    const p12b = mkPool({ adm: { '2612-27771': { n: 'Amol Kulshrestha', m: '9000000004', c: 'DCA' }, '2612-24998': { n: 'Amol  KULSHRESTHA', m: '+91 90000 00004', c: 'DCA' } } });
+    const twinCollide = await R.ackIdCollidesV12175(p12b, '2612-27771', '2612-24998', {});
+    const p12c = mkPool({ adm: { '2612-27772': { n: 'Amol K', m: '9000000004', c: 'DCA' }, '2612-21005': { n: 'Zed Q', m: '9000000077', c: 'Tally' } }, ghosts: { '2612-24990': '2612-21005' } });
+    const h12c = await quiet(() => R.ackIdCollidesV12175(p12c, '2612-27772', '2612-24990', {}));
+    check('H13 same student (v12.1.74g twin) is not a collision; a Sheet ID that is another student\'s alias is; unknown Sheet ID is not',
+      twinCollide === false && h12c.out === true && (await R.ackIdCollidesV12175(mkPool({ adm: { '2612-27773': { n: 'A B', m: '9000000004' } } }), '2612-27773', '2612-25555', {})) === false);
+    check('H14 wiring: v830 inbound pull checks the collision before the memory merge / insert; v1044 + v860 via the v12.1.74g pin; v51 + v44 ACK paths guarded',
+      /let sheetIdCollisionV12175 = false;[\s\S]{0,600}sheetRowCollidesV12175\(pool, \{ id: eid, n: d\.studentName, c: d\.course, m: d\.mobile \}, memRecV12175\)[\s\S]{0,200}if \(sheetIdCollisionV12175\) \{[\s\S]{0,120}\} else if \(eidLow && samyakV700/.test(v830Src) &&
+      /ackIdCollidesV12175\(pool, pid, sid, \{ source: 'GAS_OFFICIAL_ID_ACK', formId \}\)\) return true;/.test(read(path.join(SERVER, 'samyak_v12174g_sheet_alias_guard.js'))) &&
+      /ackIdCollidesV12175\(pool, curTempEid, officialSheetEid/.test(read(path.join(SERVER, 'samyak_v51_native_platform.js'))) && /ackIdCollidesV12175\(pool, row\.enrol_id, realId/.test(read(path.join(SERVER, 'unified_master_v44.js'))));
+    const sqlR = rSrc.match(/`[^`]*`/g) || [];
+    check('H15 existing IDs never change: the v12.1.75 range guard has no INSERT / UPDATE / DELETE / DDL (only SELECT + lock + transaction control)',
+      !/\b(INSERT\s+INTO|UPDATE\s+\w+\s+SET|DELETE\s+FROM|ALTER\s+TABLE|CREATE\s+TABLE|DROP\s+)/i.test(rSrc) && sqlR.filter((s) => /\b(FROM|SELECT)\b/.test(s)).every((s) => /^`\s*SELECT\b/i.test(s) || /^`SET LOCAL lock_timeout/.test(s)));
+  }
+
   console.log(`\nGate 194: ${pass}/${pass + fail} passed`);
   if (fail) { console.log('FAILED: ' + failures.join(' | ')); process.exit(1); }
   process.exit(0);
