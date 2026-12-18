@@ -7,9 +7,9 @@
     "bytes": 371923
   },
   "boot": {
-    "file": "samyak-boot-v12154.808e2a8e99.js",
-    "hash": "808e2a8e99",
-    "bytes": 2468701,
+    "file": "samyak-boot-v12154.39b0b67e66.js",
+    "hash": "39b0b67e66",
+    "bytes": 2468953,
     "files": [
       "samyak-v12154-lazy-boot.js",
       "samyak-v1137-instant-nav-perf.js",
@@ -91,7 +91,7 @@
   },
   "sourceBytes": {
     "css": 480392,
-    "js": 3994196
+    "js": 3994974
   },
   "sources": {
     "samyak-v1099-hygiene-boot.js": "41c834ac95a39587",
@@ -121,7 +121,7 @@
     "samyak-v12149-bolna-desks.js": "51989f4de80b2a2c",
     "samyak-v12150-pro-ui.js": "3a6c9dfc3fdc07f9",
     "samyak-v12153-ui-clean.js": "a2925be0f8873804",
-    "samyak-v12156-inline-rows.js": "40183f806cafe155",
+    "samyak-v12156-inline-rows.js": "cd803cc886d89832",
     "samyak-v12157-approvals.js": "06ffbc8a4e2ea6f3",
     "samyak-v12158-ux.js": "6f0e9efc5be2c1c1",
     "samyak-v12159-ux.js": "8f15f37222c430f9",
