@@ -706,6 +706,26 @@
       || ctl.find((b) => new RegExp('^(' + X + '\\s*)?(cancel|रद्द करें)(\\s*' + X + ')?$', 'i').test(txt(b)))
       || null;
   }
+  // A pop-up with anything typed or changed is "dirty": the first Esc only warns, a second Esc within 3 s closes it,
+  // so a stray Esc never throws away a half-filled form (New Admission, Log Hisab, Raise Ticket …).
+  function isDirty(root) {
+    for (const el of root.querySelectorAll('input, textarea, select')) {
+      if (el.disabled || el.type === 'hidden') continue;
+      if (el.tagName === 'SELECT') { for (const o of el.options) if (o.selected !== o.defaultSelected) return true; continue; }
+      if (el.type === 'checkbox' || el.type === 'radio') { if (el.checked !== el.defaultChecked) return true; continue; }
+      if (el.type === 'file') { if (el.files && el.files.length) return true; continue; }
+      if ((el.value || '') !== (el.defaultValue || '')) return true;
+    }
+    return false;
+  }
+  let armed = null; let armedAt = 0;
+  function warn() {
+    let t = document.getElementById('smyk12174EscWarn');
+    if (!t) { t = document.createElement('div'); t.id = 'smyk12174EscWarn'; t.setAttribute('role', 'status'); t.className = 'smyk12174-esc-warn'; document.body.appendChild(t); }
+    t.textContent = 'Press Esc again to close without saving';
+    t.style.cssText = 'position:fixed;left:50%;bottom:96px;transform:translateX(-50%);z-index:2147483646;background:#0f172a;color:#fff;font:600 13px/1.3 system-ui,sans-serif;padding:9px 14px;border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.25);pointer-events:none;max-width:90vw;text-align:center;';
+    clearTimeout(warn._t); warn._t = setTimeout(() => { if (t) t.remove(); }, 3000);
+  }
   window.escCloseTopPopupV12174 = () => { const p = topPopup(); const c = p && closeCtl(p); if (c) { c.click(); return true; } return false; };
   document.addEventListener('keydown', (ev) => {
     if (ev.key !== 'Escape' || ev.isComposing) return;
@@ -714,7 +734,11 @@
     setTimeout(() => {
       if (!vis(before)) return; // its own handler closed it
       const c = closeCtl(before);
-      if (c) c.click();
+      if (!c) return;
+      if (isDirty(before) && !(armed === before && Date.now() - armedAt < 3000)) { armed = before; armedAt = Date.now(); warn(); return; }
+      armed = null;
+      const w = document.getElementById('smyk12174EscWarn'); if (w) w.remove();
+      c.click();
     }, 0);
   });
 })();

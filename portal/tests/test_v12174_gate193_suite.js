@@ -164,9 +164,82 @@ function fakeRes() {
   check('Z8 no secret-looking literal added', !/(sk-[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{30,}|-----BEGIN [A-Z ]*PRIVATE KEY-----)/.test(diffAdded));
   check('Z9 no hard delete / truncate / drop added', !/\b(DELETE\s+FROM|TRUNCATE|DROP\s+(TABLE|VIEW|INDEX))\b/i.test(diffAdded));
   const moneyFiles = /portal\/server\/(samyak_v800_|samyak_v12119_|samyak_v12143b_|samyak_v12163_|samyak_v12164_|samyak_v12157_approvals_parity_engine|samyak_v1218_canonical_ssot_sync)/;
-  check('Z10 no money / ledger / approval-decision / Sheet-sync engine changed', !diffNames.split('\n').some((f) => moneyFiles.test(f)), diffNames.split('\n').filter((f) => moneyFiles.test(f)).join(', '));
+  // v12.1.74 privacy lock (CMD 18-Dec-2026): the v12.1.43b engine also holds the custodian READ filter; only that filter may change.
+  const PRIVACY_READ_FILTER_FILE = 'portal/server/samyak_v12143b_data_integrity_lock_engine.js';
+  check('Z10 no money / ledger / approval-decision / Sheet-sync engine changed', !diffNames.split('\n').some((f) => moneyFiles.test(f) && f !== PRIVACY_READ_FILTER_FILE), diffNames.split('\n').filter((f) => moneyFiles.test(f) && f !== PRIVACY_READ_FILTER_FILE).join(', '));
+  const v43bAdded = (() => { try { return execFileSync('git', ['diff', '-U0', BASE, '--', PRIVACY_READ_FILTER_FILE], { cwd: REPO, encoding: 'utf8' }).split('\n').filter((l) => /^[+-]/.test(l) && !/^(\+\+\+|---)/.test(l)); } catch (_e) { return []; } })();
+  const okLineZ10b = (l) => /V12174/.test(l) || /Boolean\(v && !isPartner/.test(l) || /^[+-]\s*\/\^/.test(l) || /^[+-]\s*\/\//.test(l) || /^[+-]\s*\];?\s*$/.test(l) || /^[+-]\s*const full = /.test(l) || /^-\s*const cust = CUSTODIAN_BY_EMAIL_V12143B\.get\(email\);$/.test(l);
+  check('Z10b v12.1.43b change limited to the custodian read filter (who sees all custodians + route list), no SQL', v43bAdded.length > 0 && v43bAdded.every(okLineZ10b) && !v43bAdded.some((l) => /\b(INSERT|UPDATE|DELETE|SELECT)\b/.test(l)), v43bAdded.filter((l) => !okLineZ10b(l)).slice(0, 2).join(' | '));
   check('Z11 the only DB write added is the CMD switch upsert', (diffAdded.match(/\b(INSERT INTO|UPDATE\s+[a-z_]+\s+SET)\b/gi) || []).length <= 1);
   check('Z12 every [skip ci]-free hook id kept: smyk1130MobileBottomNav, smyk1214MobileDock, smyk710MenuBtn still built by their modules', read(path.join(V260, 'samyak-v700-apple-os.js')).includes("bar.id = 'smyk1130MobileBottomNav'") && read(path.join(V260, 'samyak-v700-apple-os.js')).includes('id="smyk710MenuBtn"'));
+
+
+  {
+    const js = read(path.join(V260, 'samyak-v12174-ui-fix.js'));
+    check('D5 Esc never loses a half-filled form: dirty pop-up needs a second Esc within 3 s', /function isDirty\(root\)/.test(js) && /Press Esc again to close without saving/.test(js) && /Date\.now\(\) - armedAt < 3000/.test(js));
+  }
+  // ---- P. Privacy lock (CMD 18-Dec-2026): custodian cash, View-As CMD-only ----
+  {
+    const lock = require(path.join(SERVER, 'samyak_v12174_privacy_lock_engine.js'));
+    const v700p = require(path.join(SERVER, 'samyak_v700_apple_os_engine.js'));
+    const v43b = require(path.join(SERVER, 'samyak_v12143b_data_integrity_lock_engine.js'));
+    const seed = JSON.parse(read(path.join(SERVER, 'seed_portal_access_and_staff_v445.json')));
+    const users = (seed.users || []).filter((u) => u && u.email);
+    const low = (x) => String(x || '').toLowerCase();
+    const cmdEm = require(path.join(SERVER, 'samyak_v12163_branch_master.js')).cmdEmailV12163();
+    const H = v700p.HISAB_CUSTODIAN_IDENTITY_MAP_V700 || [];
+    const custEm = (name) => { const h = H.find((x) => low(x.custodian) === name); return h ? low(h.emails[0]) : ''; };
+    const cls = (em) => v700p.classifyViewerAccessV700(em, '', em);
+    const byRole = (re, not) => { const u = users.find((x) => re.test(String(x.role || '')) && (!not || !not(x))); return u ? low(u.email) : ''; };
+    const subAdmins = users.filter((u) => /sub-admin/i.test(String(u.role || ''))).map((u) => low(u.email));
+    const shankar = custEm('shankar'); const ajit = custEm('ajit'); const zahid = custEm('zahid');
+    const otherAccounts = users.map((u) => low(u.email)).find((em) => em !== shankar && cls(em).isAccounts);
+    const counselor = byRole(/^counselor$/i, (x) => H.some((h) => h.emails.some((e) => low(e) === low(x.email))));
+    check('P1 every custodian: CMD, Sub-Admins and Shankar only', lock.isAllCustodianViewerV12174(cls(cmdEm)) && subAdmins.length >= 2 && subAdmins.every((em) => lock.isAllCustodianViewerV12174(cls(em))) && lock.isAllCustodianViewerV12174(cls(shankar)));
+    check('P2 other Accounts, Audit custodian, plain custodian and counselor are NOT all-custodian viewers', Boolean(otherAccounts && ajit && zahid && counselor) && ![otherAccounts, ajit, zahid, counselor].some((em) => lock.isAllCustodianViewerV12174(cls(em))));
+    const mkReq = (em, path0) => ({ samyakVerifiedEmail: em, path: path0 || '/api/v12132/cash/ssot', method: 'GET', headers: {}, query: {} });
+    check('P3 shared custodian filter: Shankar & Sub-Admin FULL, Ajit / Zahid own-only, other Accounts NONE',
+      v43b.classifyCustodianViewerV12143b(mkReq(shankar), v700p).cls === 'FULL' && v43b.classifyCustodianViewerV12143b(mkReq(subAdmins[0]), v700p).cls === 'FULL' &&
+      v43b.classifyCustodianViewerV12143b(mkReq(ajit), v700p).cls === 'CUSTODIAN' && v43b.classifyCustodianViewerV12143b(mkReq(zahid), v700p).cls === 'CUSTODIAN' &&
+      v43b.classifyCustodianViewerV12143b(mkReq(otherAccounts), v700p).cls === 'NONE');
+    // the custodian-only routes now include the v12.1.63 / v12.1.64 balances and the passbook (403 for NONE)
+    {
+      const mw = v43b.createCustodianRbacMiddlewareV12143b({ samyakV700: v700p });
+      const run = (em, p0) => { const req = mkReq(em, p0); const res = fakeRes(); res.statusCode = 200; mw(req, res, () => {}); res.json({ ok: true, custodians: [{ key: 'ZAHID', name: 'Zahid', cashInHandRs: 100 }, { key: 'ANAND', name: 'Anand', cashInHandRs: 200 }] }); return res; };
+      const r1 = run(otherAccounts, '/api/v12163/custodians/balances');
+      const r2 = run(otherAccounts, '/api/v12164/custodians/status');
+      const r3 = run(zahid, '/api/v12163/custodians/balances');
+      const r4 = run(shankar, '/api/v12163/custodians/balances');
+      check('P4 v12.1.63/64 custodian balances: other Accounts 403, custodian own row only, Shankar all', r1.statusCode === 403 && r2.statusCode === 403 && r3.statusCode === 200 && r3.body.custodians.length === 1 && r3.body.custodians[0].key === 'ZAHID' && r4.body.custodians.length === 2);
+      const r5 = run(counselor, '/api/v12174/one-numbers'); 
+      check('P5 one-numbers: custodian figures stripped for a counselor', r5.statusCode === 200 && !('custodians' in r5.body));
+    }
+    const nonCmdViewAs = users.map((u) => low(u.email)).filter((em) => em !== low(cmdEm) && cls(em).canUseViewAs);
+    check('P6 View-As: only the CMD login(s) keep it (Sub-Admins, Franchise desk lose it)', cls(cmdEm).canUseViewAs === true && nonCmdViewAs.every((em) => cls(em).isRealAuthCmd) && subAdmins.every((em) => !cls(em).canUseViewAs && !cls(em).canUseViewAsV1218 && cls(em).viewAsAllowedRoles.length === 0));
+    check('P7 a Sub-Admin asking to see the Portal as someone else is kept as herself', low(v700p.classifyViewerAccessV700(counselor, '', subAdmins[0]).email) === subAdmins[0] && low(v700p.classifyViewerAccessV700(cmdEm, '', subAdmins[0]).email) === subAdmins[0]);
+    {
+      const mw = lock.createViewAsLockMiddlewareV12174();
+      const req = { samyakVerifiedEmail: shankar, path: '/api/v34/rpc', method: 'POST', query: { previewEmail: cmdEm, viewAsEmail: cmdEm }, headers: { 'x-samyak-user': cmdEm, 'x-samyak-view-as-role': 'CMD', 'x-samyak-view-as': 'CMD' }, body: { impersonateEmail: cmdEm, creds: { impersonateEmail: cmdEm, sessionToken: 'x' }, args: [{ viewAsEmail: cmdEm, sessionToken: 'x' }] } };
+      let nexted = false; mw(req, fakeRes(), () => { nexted = true; });
+      const clean = nexted && !req.query.previewEmail && !req.query.viewAsEmail && !req.body.impersonateEmail && !req.body.creds.impersonateEmail && !req.body.args[0].viewAsEmail && low(req.headers['x-samyak-user']) === shankar && !req.headers['x-samyak-view-as-role'] && !req.headers['x-samyak-view-as'];
+      const reqC = { samyakVerifiedEmail: cmdEm, path: '/api/x', method: 'GET', query: { previewEmail: counselor }, headers: {}, body: {} };
+      mw(reqC, fakeRes(), () => {});
+      check('P8 non-CMD: every act-as field removed (query, body, creds, RPC args, headers); CMD untouched', clean && reqC.query.previewEmail === counselor);
+    }
+    {
+      const lock38 = require(path.join(SERVER, 'samyak_v12138_post_auth_lock_middleware.js')).createPostAuthIdentityLockMiddlewareV12138();
+      const req = { samyakVerifiedEmail: shankar, path: '/api/v1215/hisab-kitab/spend', method: 'POST', query: {}, headers: {}, body: { actorEmail: cmdEm, amountRs: 1 } };
+      const res = fakeRes(); let nexted = false; lock38(req, res, () => { nexted = true; });
+      check('P9 save requests: Accounts / Sub-Admins can no longer name another acting user (only CMD can)', !nexted && res.statusCode === 403);
+    }
+    check('P10 classic-screen impersonation CMD-only', lock.legacyImpersonationAllowedV12174(shankar, true) === false && lock.legacyImpersonationAllowedV12174(subAdmins[0], true) === false && lock.legacyImpersonationAllowedV12174(cmdEm, false) === true);
+    process.env.SAMYAK_V12174_PRIVACY_LOCK = '0';
+    const restored = cls(subAdmins[0]).canUseViewAs === true && v43b.classifyCustodianViewerV12143b(mkReq(otherAccounts), v700p).cls === 'FULL' && lock.legacyImpersonationAllowedV12174(shankar, true) === true;
+    delete process.env.SAMYAK_V12174_PRIVACY_LOCK;
+    check('P11 CMD kill switch SAMYAK_V12174_PRIVACY_LOCK=0 restores the v12.1.73 rules; default is ON', restored && lock.privacyLockOnV12174() === true);
+    check('P12 View-As lock mounted before the save lock, right after the JSON body parser', /express\.json\([\s\S]{0,200}\)\);\s*\napp\.use\(require\('\.\/samyak_v12174_privacy_lock_engine'\)\.createViewAsLockMiddlewareV12174\(\)\);[^\n]*\napp\.use\(samyakV12138PostAuthLock/.test(read(path.join(SERVER, 'index.js'))));
+    check('P13 every-role privacy leak scanner shipped', fs.existsSync(path.join(PORTAL, 'tests', 'samyak_v12174_privacy_leak_scanner.js')));
+  }
 
   console.log(`\nGate 193: ${pass} passed, ${fail} failed`);
   if (fail) { console.log('FAILED: ' + failures.join(' | ')); process.exitCode = 1; }

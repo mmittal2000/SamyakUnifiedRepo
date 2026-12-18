@@ -303,6 +303,7 @@ app.use(cors({
   allowedHeaders: ['Content-Type', 'Authorization', 'X-Samyak-Origin-Key', 'X-Samyak-Sync-Key', 'X-Samyak-User', 'X-Samyak-Real-User', 'X-Samyak-Auth-Email', 'X-Samyak-Session', 'X-Samyak-Session-Token', 'X-Samyak-Sanity-Token', 'X-Samyak-Form-Origin-Token', 'X-Requested-With']
 }));
 app.use(express.json({ limit: '45mb', verify: (req, _res, buf) => { if (buf && buf.length) req.rawBody = Buffer.from(buf); } }));
+app.use(require('./samyak_v12174_privacy_lock_engine').createViewAsLockMiddlewareV12174()); // v12.1.74 Privacy lock: View-As / impersonation CMD-only (SAMYAK_V12174_PRIVACY_LOCK=0 to restore)
 app.use(samyakV12138PostAuthLock.createPostAuthIdentityLockMiddlewareV12138());
 // v12.1.52b: session lock for /api/v53/* reads (dedicated server keys only) and the private MM vault routes
 app.use(require('./samyak_v12152b_security_lock_engine').createV53GetAuthLockV12152b());

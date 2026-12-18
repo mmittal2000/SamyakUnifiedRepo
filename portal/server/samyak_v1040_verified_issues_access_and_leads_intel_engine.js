@@ -1239,6 +1239,10 @@ function synthesizeGuaranteedDistinctVoiceTurnV1043(rawTurn, payload) {
     if (!viewer.isRealCmd && !SUBADMIN_EMAILS_V1040.has(viewer.realEmail)) {
       return res.status(403).json({ ok: false, error: 'Restricted: Only CMD and Sub-Admins can preview Student Course View.' });
     }
+    // v12.1.74 Privacy lock: View-As (including the student preview) is CMD-only.
+    if (process.env.SAMYAK_V12174_PRIVACY_LOCK !== '0' && !require('./samyak_v12174_privacy_lock_engine').isRealCmdEmailV12174(req.samyakVerifiedEmail)) {
+      return res.status(403).json({ ok: false, code: 'VIEW_AS_CMD_ONLY_V12174', error: 'View-As is CMD-only.' });
+    }
     const requestedCourse = cleanStr(req.query.course || 'APDS — Advanced Programme in Data Science & AI');
     const allCourses = (seedOfficialCoursesV940.officialCourseNames || []);
     const matchedCourse = allCourses.find(c => cleanLow(c) === cleanLow(requestedCourse))

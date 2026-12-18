@@ -358,7 +358,12 @@ function classifyViewerAccessV700(rawEmail, overrideRole, rawRealEmail) {
   const isRealAuthCmd = CMD_EMAILS_V700.has(realEmail);
   const isRealAuthSubAdmin = !isRealAuthCmd && (SUBADMIN_EMAILS_V700.has(realEmail) || (realMatched && cleanLow(realMatched.role).includes('sub-admin')));
   const isRealBranchViewAsOfficial = !isRealAuthCmd && samyakV890.BRANCH_ONLY_VIEW_AS_EMAILS_V890.has(realEmail);
-  const canUseViewAs = Boolean(isRealAuthCmd || isRealAuthSubAdmin || isRealBranchViewAsOfficial);
+  // v12.1.74 Privacy lock (CMD 18-Dec-2026): View-As is CMD-only. Sub-Admins and the branch-level / partner-desk
+  // officials lose it while SAMYAK_V12174_PRIVACY_LOCK is on (default). =0 restores the v8.9.0 rule below.
+  const viewAsCmdOnlyV12174 = process.env.SAMYAK_V12174_PRIVACY_LOCK !== '0';
+  const canUseViewAs = viewAsCmdOnlyV12174
+    ? Boolean(isRealAuthCmd)
+    : Boolean(isRealAuthCmd || isRealAuthSubAdmin || isRealBranchViewAsOfficial);
   const viewAsScope = isRealAuthCmd ? 'CMD_ANYONE' : (canUseViewAs ? 'BRANCH_LEVEL_ONLY' : 'NONE');
 
   // STRICT VIEW-AS GUARD (v8.9.0):
@@ -535,11 +540,11 @@ function classifyViewerAccessV700(rawEmail, overrideRole, rawRealEmail) {
     isRealAuthSubAdmin,
     canUseCmdViewAsV1133: Boolean(isRealAuthCmd),
     canUseViewAs,
-    canUseViewAsV1218: Boolean(isRealAuthCmd || isRealAuthSubAdmin),
+    canUseViewAsV1218: Boolean(isRealAuthCmd || (!viewAsCmdOnlyV12174 && isRealAuthSubAdmin)),
     canBulkGridEdit: Boolean(isEffectiveCmd || isSubAdmin),
     viewAsAllowedRoles: isRealAuthCmd
       ? v760Engine.CANONICAL_14_ROLES_V760.map(r => r.code)
-      : (isRealAuthSubAdmin ? v760Engine.CANONICAL_14_ROLES_V760.filter(r => !r.cmdOnlyAssign).map(r => r.code) : []),
+      : ((isRealAuthSubAdmin && !viewAsCmdOnlyV12174) ? v760Engine.CANONICAL_14_ROLES_V760.filter(r => !r.cmdOnlyAssign).map(r => r.code) : []),
     isEffectiveCmd,
     isPreviewingRole: Boolean(safeOverrideRole || (canUseViewAs && realEmail && realEmail !== email)),
     canSeeSalaryFigures,
@@ -3841,6 +3846,10 @@ function mountV700Routes(app, getPool) {
         /\b(sub-?admin|admin)\b/i.test(matchedRoleLow)
       )
     );
+    // v12.1.74 Privacy lock: View-As directory / preview are CMD-only (SAMYAK_V12174_PRIVACY_LOCK=0 restores v12.1.37).
+    if (process.env.SAMYAK_V12174_PRIVACY_LOCK !== '0' && !isStrictCmd) {
+      return { realEmail: realEm, isStrictCmd: false, isRealAdmin: false, isPartnerBranchViewAsOnly: false, canUseViewAs: false };
+    }
     return {
       realEmail: realEm,
       isStrictCmd,

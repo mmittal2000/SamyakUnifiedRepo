@@ -1355,7 +1355,10 @@ module.exports = function createMumbaiV34Engine({ pool }) {
     if (!verifiedEmail) return null;
 
     const rawEmail = verifiedEmail;
-    const imp = canonFn(creds.impersonateEmail || creds.viewAsEmail || '');
+    // v12.1.74 Privacy lock: classic-screen impersonation is CMD-only (a non-CMD request is resolved as the login itself).
+    const imp = require('./samyak_v12174_privacy_lock_engine').legacyImpersonationAllowedV12174(rawEmail, true)
+      ? canonFn(creds.impersonateEmail || creds.viewAsEmail || '')
+      : '';
     const key = String(creds.sessionToken) + '::' + rawEmail + '::' + imp;
     const hit = sessionRam.get(key);
     if (hit && hit.exp > Date.now()) return hit.profile;
