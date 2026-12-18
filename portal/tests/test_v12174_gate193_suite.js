@@ -287,6 +287,14 @@ function fakeRes() {
       check('P25 /portal-cdn "not found" is sent no-store (Cache-Control + CDN + Cloudflare), after express.static',
         /express\.static\(path\.join\(__dirname, '\.\.', 'public', 'portal-cdn'\)\), \(req, res, next\) => \{[\s\S]{0,400}?'Cache-Control', 'no-store'[\s\S]{0,120}?'CDN-Cache-Control', 'no-store'[\s\S]{0,120}?'Cloudflare-CDN-Cache-Control', 'no-store'/.test(v3src));
     }
+    {
+      // v12.1.74d (TKT-2026-1190, 18-Dec-2026): a stale Meritto pull must never reset a franchise lead's owner to Unassigned.
+      const fsrc = read(path.join(SERVER, 'samyak_v854_franchise_meritto_b2b_crm_engine.js'));
+      const guardCount = (fsrc.match(/CASE WHEN \$50::boolean AND COALESCE\(TRIM\(EXCLUDED\.owner_email\), ''\) = ''/g) || []).length;
+      check('P26 franchise leads: Meritto pull re-reads PG first (skips the tick if it cannot), and background writes keep a real owner (owner_name/email/active guarded)',
+        /v12174d-meritto-refresh[\s\S]{0,900}?syncLeadFromPgRowV12158\(row\)[\s\S]{0,400}?skipped: true/.test(fsrc) &&
+        guardCount === 3 && /Boolean\(touchActivity\),\s*Boolean\(keepOwner\)\s*\]/.test(fsrc) && (fsrc.match(/keepOwner: true/g) || []).length >= 2);
+    }
     check('P13 every-role privacy leak scanner shipped', fs.existsSync(path.join(PORTAL, 'tests', 'samyak_v12174_privacy_leak_scanner.js')));
   }
 

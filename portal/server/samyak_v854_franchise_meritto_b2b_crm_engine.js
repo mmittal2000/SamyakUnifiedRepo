@@ -1271,7 +1271,7 @@ async function persistLeadToPgV854(pool, lead, dry, opts = {}) {
   if (touchActivity) intakeGuardV12143.touchLeadActivityV12143(lead);
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      await persistLeadToPgOnceV854(pool, lead, touchActivity);
+      await persistLeadToPgOnceV854(pool, lead, touchActivity, opts.keepOwner === true);
       return { ok: true, leadId: lead.leadId, retried: attempt > 0 };
     } catch (e) {
       if (attempt === 0 && intakeGuardV12143.isLeadIdPkCollisionV12143(e) && /^FB2B-\d+$/i.test(cleanStr(lead.leadId))) {
@@ -1303,7 +1303,9 @@ async function persistLeadToPgV854(pool, lead, dry, opts = {}) {
   return { ok: false, error: 'PG persist retry exhausted', leadId: lead.leadId };
 }
 
-async function persistLeadToPgOnceV854(pool, lead, touchActivity) {
+// v12.1.74d: keepOwner (background Meritto paths only) — an incoming "Unassigned"/empty owner never replaces a real
+// owner already in PostgreSQL. A person unassigning a lead (bulk-action / reroute) does not pass keepOwner.
+async function persistLeadToPgOnceV854(pool, lead, touchActivity, keepOwner) {
   {
     await pool.query(
       `INSERT INTO franchise_b2b_leads_v854 (
@@ -1340,9 +1342,15 @@ async function persistLeadToPgOnceV854(pool, lead, touchActivity) {
         source = EXCLUDED.source,
         medium = EXCLUDED.medium,
         campaign = EXCLUDED.campaign,
-        owner_name = EXCLUDED.owner_name,
-        owner_email = EXCLUDED.owner_email,
-        owner_active = EXCLUDED.owner_active,
+        owner_name = CASE WHEN $50::boolean AND COALESCE(TRIM(EXCLUDED.owner_email), '') = ''
+                            AND LOWER(COALESCE(NULLIF(TRIM(EXCLUDED.owner_name), ''), 'unassigned')) = 'unassigned'
+                          THEN franchise_b2b_leads_v854.owner_name ELSE EXCLUDED.owner_name END,
+        owner_email = CASE WHEN $50::boolean AND COALESCE(TRIM(EXCLUDED.owner_email), '') = ''
+                            AND LOWER(COALESCE(NULLIF(TRIM(EXCLUDED.owner_name), ''), 'unassigned')) = 'unassigned'
+                          THEN franchise_b2b_leads_v854.owner_email ELSE EXCLUDED.owner_email END,
+        owner_active = CASE WHEN $50::boolean AND COALESCE(TRIM(EXCLUDED.owner_email), '') = ''
+                            AND LOWER(COALESCE(NULLIF(TRIM(EXCLUDED.owner_name), ''), 'unassigned')) = 'unassigned'
+                          THEN franchise_b2b_leads_v854.owner_active ELSE EXCLUDED.owner_active END,
         assigned_at = CASE
           WHEN COALESCE(LOWER(TRIM(EXCLUDED.owner_email)), '') <> ''
                AND COALESCE(LOWER(TRIM(EXCLUDED.owner_email)), '') <> COALESCE(LOWER(TRIM(franchise_b2b_leads_v854.owner_email)), '')
@@ -1398,7 +1406,8 @@ async function persistLeadToPgOnceV854(pool, lead, touchActivity) {
         lead.createdBy || '', lead.pinCode || '', lead.occupation || '', lead.howSoon || '',
         Number(lead.outboundCalls || 0), Number(lead.inboundCalls || 0), lead.followUpStatus || '',
         JSON.stringify(lead.customFields || {}),
-        Boolean(touchActivity)
+        Boolean(touchActivity),
+        Boolean(keepOwner)
       ]
     );
   }
@@ -2450,7 +2459,7 @@ async function syncSingleLeadTimelineFromMerittoV9995(pool, lead, { force = fals
   }
 
   if (detailObj || addedEvents > 0) {
-    await persistLeadToPgV854(pool, lead, false, { activity: false, path: 'meritto-live-detail' });
+    await persistLeadToPgV854(pool, lead, false, { activity: false, path: 'meritto-live-detail', keepOwner: true });
   }
   return {
     synced: Boolean(detailObj || parsedEvents.length > 0),
@@ -2476,6 +2485,25 @@ async function runMerittoWindowPullV9995(pool, { lookbackDays = 2, maxLeadPages 
   let leadsTouched = new Set();
   let lastHttpStatus = 200;
   let apiError = '';
+
+  // v12.1.74d (TKT-2026-1190, 18-Dec-2026): this timer runs on EVERY Cloud Run copy, and each copy merged Meritto
+  // data into its own in-memory leads, then wrote whole rows back. A copy that had not seen the BDM assignment made on
+  // another copy wrote today's leads back as "Unassigned" (all 12 at 16:05:35 IST). Refresh this copy's memory from
+  // PostgreSQL for every lead in the pull window first, so the merge starts from the database truth.
+  try {
+    const fresh = await pool.query(
+      `/*q:v12174d-meritto-refresh*/ SELECT * FROM franchise_b2b_leads_v854
+        WHERE updated_at > NOW() - ($1::int * INTERVAL '1 day') - INTERVAL '1 day'
+           OR created_at > NOW() - ($1::int * INTERVAL '1 day') - INTERVAL '1 day'
+        ORDER BY updated_at DESC LIMIT 2000`,
+      [Math.min(29, Math.max(1, Number(lookbackDays || 2)))]
+    );
+    for (const row of (fresh && fresh.rows) || []) syncLeadFromPgRowV12158(row);
+  } catch (eFresh) {
+    // Without a fresh copy the merge could overwrite newer edits: skip this tick rather than risk it.
+    console.warn('[v12174d] Meritto pull skipped — PG refresh failed:', (eFresh && eFresh.code) || 'n/a');
+    return { ok: false, skipped: true, error: 'PG refresh failed; Meritto pull skipped this tick' };
+  }
 
   // 1. Pull Leads via Meritto v1 schema (page_size + page_token + fields + filter.date_range)
   let leadToken = '';
@@ -2563,7 +2591,7 @@ async function runMerittoWindowPullV9995(pool, { lookbackDays = 2, maxLeadPages 
 
   for (const lid of leadsTouched) {
     const ld = STATE_V854.leadsById.get(lid);
-    if (ld) await persistLeadToPgV854(pool, ld, false, { activity: false, path: 'meritto-window-pull' });
+    if (ld) await persistLeadToPgV854(pool, ld, false, { activity: false, path: 'meritto-window-pull', keepOwner: true });
   }
 
   cfg.lastSyncIst = nowIstStrV854();
@@ -5233,5 +5261,7 @@ module.exports = {
   ROUND_ROBIN_BDMS_V854,
   evaluateTerritoryForCityV854,
   ingestExternalFranchiseLeadV854,
-  mountV854FranchiseB2bRoutes
+  mountV854FranchiseB2bRoutes,
+  // v12.1.74d: test hook only (Gate 193 P26) — the upsert with the keepOwner guard.
+  __persistLeadToPgOnceForTestV854: persistLeadToPgOnceV854
 };
