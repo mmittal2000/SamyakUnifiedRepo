@@ -1209,4 +1209,4 @@
 | **Language** | `wantsEnglishV12175` | `language: en` or "in English" | Plain English; else Hinglish | — |
 | **Receipt pause / GAS freeze (kept)** | `/api/v12132/receipts/*`, `gas/` | — | Untouched (Gate 193 F1–F2); Kanha explains the pause (`DIGITAL_RECEIPT_PAUSED`, `WHY_DIGITAL_RECEIPT`) | CMD only |
 
-Release gate: **R-REL-01** (§52) — `portal/tests/samyak_release_full_coverage_robot.js` GREEN as every role at 1440×900 and 390×844 before any traffic moves to v12.1.75.
+Release gate: **R-REL-01** (§52) — `portal/tests/samyak_release_full_coverage_robot.js` GREEN as every role at 1440×900 and 390×844 before any traffic moves to v12.1.75. Early run on the local test copy of commit 817e308 (read-only DB, 18-Dec 06:05–07:32 IST): 26 role·view runs, 520 screens, 5,917 buttons, 440 forms (319 submitted and blocked), 2 failures — both `503 /api/v12164/parity` on ADMIN › System & Parity (CMD and Monika desktop), the same load-only 503 v12.1.73's own runs saw; the parity check run alone passes at ₹0 on every line. Targeted re-check (`--roles cmd,monika --modules ADMIN`, both views) 🟢 GREEN, 0 failures. Must be re-run after the v12.1.74 rebase.
