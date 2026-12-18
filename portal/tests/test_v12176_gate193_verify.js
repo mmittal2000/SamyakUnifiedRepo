@@ -52,6 +52,7 @@ const ITEMS = [
   const pool = {
     query: async (sql, params) => {
       const s = String(sql); sqlLog.push(s);
+      if (/to_regclass\('public\.samyak_verify_items_v12176'\)/.test(s)) return { rows: [{ i: true, a: true, t: true }] };
       if (/FROM samyak_verify_items_v12176 i/.test(s)) {
         let rows = ITEMS;
         if (/WHERE i\.item_id = \$1/.test(s)) rows = rows.filter((r) => r.item_id === params[0]);
@@ -97,6 +98,13 @@ const ITEMS = [
     check('A6 CMD pending list is only CMD-stage items (none yet) — CMD does not get Accounts / branch work', ids(await list('cmd.t@example.com')) === '');
     const fac = await list('faculty.t@example.com'); const hr = await list('hr.t@example.com');
     check('A7 Faculty / HR: empty list with a plain note (tab still opens)', ids(fac) === '' && /Nothing to verify/.test(fac.note) && ids(hr) === '');
+    const failPool = { query: async () => { throw new Error('timeout exceeded when trying to connect'); } };
+    const app2 = express(); app2.use((req, _res, next) => { req.samyakVerifiedEmail = req.headers['x-test-email'] || ''; next(); });
+    E.mountV12176Routes(app2, { getPool: () => failPool, samyakV700 });
+    E.clearAllCacheV12176(); const srv2 = http.createServer(app2); await new Promise((r) => srv2.listen(0, '127.0.0.1', r));
+    const st2 = await new Promise((resolve) => { http.get({ host: '127.0.0.1', port: srv2.address().port, path: '/api/v12176/verify/count', headers: { 'x-test-email': 'jaipur.t@example.com' } }, (r) => { let b = ''; r.on('data', (c) => { b += c; }); r.on('end', () => resolve([r.statusCode, JSON.parse(b)])); }); });
+    srv2.close();
+    check('A9 busy database: the pending badge answers 200 ok:false (no 5xx on every screen)', st2[0] === 200 && st2[1].ok === false && st2[1].degraded === true, JSON.stringify(st2));
     check('A8 count endpoint: Jaipur 2, Shankar 1', (await call('GET', '/api/v12176/verify/count', null, 'jaipur.t@example.com')).body.pending === 2 && (await call('GET', '/api/v12176/verify/count', null, 'shankar.t@example.com')).body.pending === 1);
 
     console.log('B. Answers are only recorded');

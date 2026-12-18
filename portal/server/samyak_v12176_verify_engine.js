@@ -84,17 +84,24 @@ const SCHEMA_SQL_V12176 = [
      END IF; END $d$`
 ];
 let schemaPromiseV12176 = null;
+let schemaReadyV12176 = false;
 async function ensureSchemaV12176(pool) {
   if (!hasPool(pool)) return { ok: false };
+  if (schemaReadyV12176) return { ok: true, existed: true };
+  if (schemaPromiseV12176) return schemaPromiseV12176;
+  // Already there (live after the release migration; read-only test copies): no DDL at all. A failed check (busy pool)
+  // is not remembered — the next request simply checks again.
+  let present = false;
+  try {
+    const r = await pool.query(`/*q:v12176 samyak:heavy-read*/ SELECT to_regclass('public.samyak_verify_items_v12176') IS NOT NULL AS i, to_regclass('public.samyak_verify_answers_v12176') IS NOT NULL AS a,
+        EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'samyak_verify_answers_append_only_v12176') AS t`);
+    const x = r && r.rows && r.rows[0];
+    if (!x) return { ok: false };
+    present = Boolean(x.i && x.a && x.t);
+  } catch (_e) { return { ok: false }; }
+  if (present) { schemaReadyV12176 = true; return { ok: true, existed: true }; }
   if (schemaPromiseV12176) return schemaPromiseV12176;
   schemaPromiseV12176 = (async () => {
-    // Already there (live after the release migration; read-only test copies): no DDL at all.
-    try {
-      const r = await pool.query(`SELECT to_regclass('public.samyak_verify_items_v12176') IS NOT NULL AS i, to_regclass('public.samyak_verify_answers_v12176') IS NOT NULL AS a,
-          EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'samyak_verify_answers_append_only_v12176') AS t`);
-      const x = r && r.rows && r.rows[0];
-      if (x && x.i && x.a && x.t) return { ok: true, existed: true };
-    } catch (_e) { /* fall through to the DDL path */ }
     let client = null;
     try {
       // one instance at a time (several Cloud Run instances boot together): advisory lock inside one transaction
@@ -314,20 +321,22 @@ function summaryV12176(items) {
 // ============================================================================
 function mountV12176Routes(app, deps = {}) {
   const getPool = typeof deps.getPool === 'function' ? deps.getPool : () => null;
-  const guard = (fn) => async (req, res) => {
+  // soft: the pending badge is polled on every screen — a busy database keeps the last badge (200 ok:false), never a 5xx.
+  const guard = (fn, soft) => async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     const v = viewerV12176(req, deps);
     if (!v) return res.status(401).json({ ok: false, code: 'AUTH_REQUIRED_V12176', error: 'Sign in required.' });
     const pool = getPool();
-    if (!hasPool(pool)) return res.status(503).json({ ok: false, error: 'Database unavailable.' });
+    const fail = (status, error) => (soft ? res.json({ ok: false, degraded: true, pending: null, error }) : res.status(status).json({ ok: false, error }));
+    if (!hasPool(pool)) return fail(503, 'Database unavailable.');
     try {
       const sch = await ensureSchemaV12176(pool);
-      if (!sch.ok) return res.status(503).json({ ok: false, error: 'Verify list is starting — try again in a minute.' });
+      if (!sch.ok) return fail(503, 'Verify list is starting — try again in a minute.');
       return await fn(req, res, v, pool);
     } catch (e) {
       if (e && e.http) return res.status(e.http).json({ ok: false, code: e.code, error: cleanStr(e.message) });
       console.error('[V12176_ROUTE_ERR]', req.method, req.path, cleanStr(e && e.message).slice(0, 160));
-      return res.status(500).json({ ok: false, error: 'Verify: could not load — try again.' });
+      return fail(500, 'Verify: could not load — try again.');
     }
   };
   const visibleItems = async (pool, v) => {
@@ -339,7 +348,7 @@ function mountV12176Routes(app, deps = {}) {
     const items = await visibleItems(pool, v);
     const pending = items.filter((it) => { const st = myStageV12176(it, v); return st && !it.answers[st]; }).length;
     return res.json({ ok: true, version: VER_V12176, pending, role: roleLabelV12176(v), isCmd: v.isCmd });
-  }));
+  }, true));
 
   app.get('/api/v12176/verify/list', guard(async (req, res, v, pool) => {
     const view = cleanStr(req.query.view) === 'answered' ? 'answered' : 'pending';
