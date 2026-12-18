@@ -21,7 +21,13 @@
  *  N. Branch label 'RJ - Alwar (Mamta JV)' → 'RJ - Alwar' (CMD yes): snapshot + migration 002 (not applied), old/new name same centre.
  *  O. Royalty on Mamta's franchise centres behind SAMYAK_V12177_MAMTA_ROYALTY (off default | preview | on): nothing saved
  *     until on, CMD-only read-only preview (count + ₹ per centre per month, undo), every other partner's bill unchanged.
- *  F2c: the R38/R39 money-path files may change only inside their v12177-R38/R39 marked regions. */
+ *  P. New custodian ledger rows reach the custodian's Hisab tab (Sheets API v4): claim in the push log shared with the R38
+ *     gate, idempotent by id (whole token + same ₹), new rows only, backlog behind a switch + CMD-only read-only list.
+ *  Q. Branch-cash submit saves the form row in PostgreSQL first; one idempotency key per form fill → a retry after a
+ *     timeout returns the saved form instead of a second one.
+ *  R. Parity watchdog "duplicate live receipts" leaves out ADM lumps the canonical ledger already drops.
+ *  F2c: the R38/R39 money-path files may change only inside their v12177-R38/R39 marked regions; the branch-cash route,
+ *       its duplicate guard (v12177-BCS) and the watchdog metric (v12177-DUP) likewise. */
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
@@ -760,6 +766,320 @@ function check(name, cond, detail) {
       idxO.indexOf('mountMamtaRoyaltyRoutesV12177') < idxO.indexOf('samyakV12130Engine.mountSamyakV12130Partner360MeetingsRoyaltyEngine'));
   }
 
+  console.log('P. Custodian ledger → Hisab tab push (new rows only; claim shared with the R38 gate; idempotent by id; backlog gated)');
+  {
+    const HP = require(path.join(SERVER, 'samyak_v12177_hisab_push.js'));
+    const CLp = require(path.join(SERVER, 'samyak_v12163_custodian_ledger.js'));
+    const V800p = require(path.join(SERVER, 'samyak_v800_clean_students_classic_forms_desks_and_factual_sync_engine.js'));
+    const hpSrc = read(path.join(SERVER, 'samyak_v12177_hisab_push.js'));
+    const v800p = read(path.join(SERVER, 'samyak_v800_clean_students_classic_forms_desks_and_factual_sync_engine.js'));
+    const idxP = read(path.join(SERVER, 'index.js'));
+    const HKID = CLp.HISAB_KITAB_SHEET_ID_V12163;
+    check('P1 switches: push on by default (dryrun / off parsed); backlog replay OFF by default; back-off 2,4,8… min, max 6 h',
+      HP.hisabPushModeV12177({}) === 'on' && HP.hisabPushModeV12177({ SAMYAK_V12177_HISAB_PUSH: 'off' }) === 'off' && HP.hisabPushModeV12177({ SAMYAK_V12177_HISAB_PUSH: 'dryrun' }) === 'dryrun' &&
+      HP.hisabBacklogReplayV12177({}) === false && HP.hisabBacklogReplayV12177({ SAMYAK_V12177_HISAB_BACKLOG_REPLAY: 'on' }) === true &&
+      HP.backoffMsV12177Hp(1) === 120000 && HP.backoffMsV12177Hp(3) === 480000 && HP.backoffMsV12177Hp(30) === 6 * 3600000);
+    const cq = HP.CANDIDATES_SQL_V12177_HP;
+    check('P2 candidate SQL: portal rows with no Sheet row, active custodian, after the 16-Dec cutover, ≥ 15 min old, NEW unless replay; Cash to HO rows left to their writer; push-log claim joined by hk_ref or form id',
+      /l\.source IN \('PORTAL_SETTLEMENT', 'PORTAL_HISAB'\)/.test(cq) && /COALESCE\(l\.sheet_row, 0\) <= 1/.test(cq) && /COALESCE\(c\.is_active, TRUE\)/.test(cq) &&
+      /l\.created_at > COALESCE\(NULLIF\(to_jsonb\(c\) ->> 'cutover_at'/.test(cq) && /NOW\(\) - INTERVAL '15 minutes'/.test(cq) &&
+      /\(l\.created_at >= \$1::timestamptz OR \$2::boolean\)/.test(cq) && /l\.hk_ref !~\* '\^\(DR-HO-12116-\|SHANKAR-AUTO-CR-\)'/.test(cq) &&
+      /x\.hk_ref = l\.hk_ref OR \(l\.source_form_id IS NOT NULL AND \(x\.hk_ref = l\.source_form_id OR x\.source_form_id = l\.source_form_id\)\)/.test(cq) && /reverses_ledger_id IS NULL/.test(cq));
+    check('P3 same claim rule as the R38 gate: re-claims only a clean GAS refusal (same marker) or its own retry / stale claim; GAS never called; same advisory lock as the Cash to HO writer; leader-only worker, CMD-only routes',
+      /HISAB_CLAIM_REFUSED_V12177 = 'V12177_GAS_REFUSED_NOT_WRITTEN'/.test(v800p) && HP.GATE_REFUSED_V12177_HP === 'V12177_GAS_REFUSED_NOT_WRITTEN' &&
+      /ON CONFLICT \(hk_ref\) DO NOTHING/.test(HP.CLAIM_INSERT_SQL_V12177_HP) && /status = 'FAILED_CHECK_SHEET' AND last_error = 'V12177_GAS_REFUSED_NOT_WRITTEN'/.test(HP.CLAIM_EXISTING_SQL_V12177_HP) &&
+      !/callSubRpc|__SAMYAK_CALL_GAS|script\.google/.test(hpSrc) && HP.ADVISORY_LOCK_KEY_V12177_HP === 1217701 && /ADVISORY_LOCK_KEY_V12177 = 1217701/.test(read(path.join(SERVER, 'samyak_v12177_cash_to_ho_sheet_sync.js'))) &&
+      /startHisabPushV12177\(\{[\s\S]{0,200}isActiveRevisionWorkerLeaderV12136\(pool\)/.test(idxP) && /mountHisabPushRoutesV12177\(app, \{ getPool: \(\) => pool \}\)/.test(idxP) &&
+      (hpSrc.match(/if \(!isCmdV12177Hp\(req\)\) return res\.status\(403\)/g) || []).length === 2);
+    // ---- fakes: Hisab Kitab workbook (real header shape: two "Purpose" columns, line breaks, Ankit's "TXN\nDate") ----
+    const hdr = (first, who) => [first, 'From / To\nPerson', 'For Branch', 'Purpose', 'Purpose', `Amount Recd\nTo ${who}`, `Amount Spent\nBy ${who}`, 'Balance\nAmount', 'Checked ?'];
+    const mkTabsP = () => ({
+      Krishna: [['', '', '', '', '', 100, 0, 16780], hdr('Date', 'Krishna'),
+        ['2026-12-16', 'Branch cash · KT', 'KT-Station', 'RecdfromBranch', '1500 handover [HK-261216-8675] [PSET-442405-220]', 1500, '', 1781, ''],
+        ['2026-12-19', 'KT - X', 'RJ - Kota - Gumanpura', 'RecdfromBranch', 'Cash received [Ref: 1] [PSET-200000-002]', 14000, '', 15781, ''],
+        ['2026-12-19', 'x', 'y', 'RecdfromBranch', 'typed [HKF-261219-55555-555]', 999, '', 16780, '']],
+      Ankit: [['', '', '', '', '', 1, 0, 48367.5], hdr('TXN\nDate', 'Ankit'),
+        ['2026-12-19', 'JP - K', 'RJ - Jaipur - Hathoj', 'RecdfromBranch', 'Cash received [PSET-300000-003]', 4000, '', 48367.5, '']]
+    });
+    const mkSheetsP = (tabs) => { const s = { tabs, appends: [], failAppend: 0,
+      async listTabs(id) { return id === HKID ? { ok: true, titles: Object.keys(tabs) } : { ok: false, status: 404 }; },
+      async readValues(id, tab) { const v = tabs[tab]; return v ? { ok: true, values: v.map((r) => r.slice()) } : { ok: false, status: 404 }; },
+      async append(id, tab, cols, row) { if (s.failAppend > 0) { s.failAppend -= 1; return { ok: false, status: 503 }; } s.appends.push({ tab, row }); tabs[tab].push(row); return { ok: true, row: tabs[tab].length }; } };
+      return s; };
+    const SINCE = '2026-12-19T00:00:00.000Z';
+    const L = (id, cust, dir, amt, hk, form, created, extra) => Object.assign({ ledger_id: id, custodian_key: cust, ymd: created.slice(0, 10), direction: dir, amount_rs: String(amt), from_to: '', for_branch: 'RJ - Kota - Borkheda',
+      category: 'Branch cash settlement', narration: 'Partial Settlement', hk_ref: hk, source_form_id: form, source: form ? 'PORTAL_SETTLEMENT' : 'PORTAL_HISAB', created_at: created, sheet_row: null }, extra || {});
+    const mkLedgerP = () => [
+      L(1001, 'Krishna', 'CREDIT', 19700, 'HK-261219-1111', 'PSET-100000-001', '2026-12-19T05:00:00.000Z'),            // A: new, not in tab → append
+      L(1002, 'Krishna', 'CREDIT', 14000, 'HK-261219-2222', 'PSET-200000-002', '2026-12-19T05:10:00.000Z'),            // B: GAS already wrote it → stamp only
+      L(1003, 'Krishna', 'CREDIT', 5000, 'HK-261219-3333', 'PSET-300000-009', '2026-12-19T05:20:00.000Z'),             // C: gate claim in flight → hold
+      L(1004, 'Ankit', 'CREDIT', 4000, 'HK-261219-4444', 'PSET-300000-003', '2026-12-19T05:30:00.000Z'),               // D: gate PUSHED, row not reported → stamp
+      L(1005, 'Krishna', 'DEBIT', 999, 'HKF-261219-55555-555', null, '2026-12-19T05:40:00.000Z'),                     // E: id on Sheet, other side → hold
+      L(1006, 'Krishna', 'CREDIT', 700, 'HK-261218-6666', 'PSET-600000-006', '2026-12-18T09:00:00.000Z'),              // F: backlog
+      L(1007, 'Krishna', 'CREDIT', 800, 'HK-261219-7777', 'PSET-700000-007', '2026-12-19T05:50:00.000Z')               // G: gate refusal released → claim
+    ];
+    const mkDbP = (ledger, opt = {}) => {
+      const db = { ledger, push: new Map(), seq: 0, since: opt.since === undefined ? SINCE : opt.since, sinceWrites: 0, stamps: [], writes: [], candParams: [] };
+      const addPush = (p) => { db.seq += 1; const r = Object.assign({ push_id: db.seq, attempts: 1, last_error: null, sheet_row: null, planned_at: new Date('2026-12-19T06:00:00Z') }, p); db.push.set(r.hk_ref, r); return r; };
+      db.addPush = addPush;
+      const pushFor = (l) => Array.from(db.push.values()).find((x) => x.hk_ref === l.hk_ref) || Array.from(db.push.values()).find((x) => l.source_form_id && (x.hk_ref === l.source_form_id || x.source_form_id === l.source_form_id));
+      const ro = (t) => { if (opt.readOnly) throw new Error('write attempted: ' + t.slice(0, 60)); };
+      db.pool = {
+        async connect() { return { query: async (t) => (/pg_try_advisory_lock/.test(t) ? { rows: [{ ok: !opt.locked }] } : { rows: [] }), release() {} }; },
+        async query(text, params = []) {
+          const t = String(text);
+          if (/\/\*q:v12177-hisab-push\*\//.test(t)) {
+            const backlogQ = /\$1::timestamptz IS NULL OR l\.created_at < \$1/.test(t);
+            db.candParams.push(params);
+            return { rows: db.ledger.filter((l) => !(l.sheet_row > 1)).filter((l) => (backlogQ ? (!params[0] || l.created_at < params[0])
+              : (opt.ignoreSqlFilter || l.created_at >= params[0] || params[1]) && !/^(DR-HO-12116-|SHANKAR-AUTO-CR-)/.test(l.hk_ref)))
+              .map((l) => { const p = pushFor(l); return Object.assign({}, l, p ? { push_id: p.push_id, push_hk_ref: p.hk_ref, push_status: p.status, push_by: p.planned_by, push_error: p.last_error || '', push_attempts: p.attempts, push_at: p.planned_at } : {}); }) };
+          }
+          if (/SELECT value FROM samyak_v12163_settings/.test(t)) return { rows: db.since ? [{ value: db.since }] : [] };
+          if (/INSERT INTO samyak_v12163_settings/.test(t)) { ro(t); db.sinceWrites += 1; if (!db.since) db.since = new Date(Date.parse('2026-12-19T00:00:00Z')).toISOString(); return { rows: [], rowCount: 1 }; }
+          // R38 gate queries (samyak_v800_…): same in-memory push log
+          if (/UNION ALL/.test(t)) {
+            const l = db.ledger.find((x) => x.source_form_id === params[0] && Number(x.sheet_row || 0) > 1);
+            if (l) return { rows: [{ sr: l.sheet_row }] };
+            const p = Array.from(db.push.values()).find((x) => (x.source_form_id === params[0] || x.hk_ref === params[0]) && x.status === 'PUSHED');
+            return { rows: p ? [{ sr: p.sheet_row }] : [] };
+          }
+          if (/SELECT hk_ref, custodian_key, amount_rs/.test(t)) return { rows: db.ledger.filter((x) => x.source_form_id === params[0]).map((x) => ({ hk_ref: x.hk_ref, custodian_key: x.custodian_key, amount_rs: x.amount_rs, ymd: x.ymd, for_branch: x.for_branch })) };
+          if (/INSERT INTO samyak_v12164_hisab_push_log AS p/.test(t)) {
+            ro(t); const ex = db.push.get(params[0]);
+            if (!ex) { const r = addPush({ hk_ref: params[0], source_form_id: params[1], custodian_key: params[2], direction: 'CREDIT', status: 'CLAIMED', planned_by: params[7] }); return { rows: [{ push_id: r.push_id }] }; }
+            if (ex.status === 'FAILED_CHECK_SHEET' && ex.last_error === params[8]) { ex.status = 'CLAIMED'; ex.attempts += 1; ex.last_error = null; return { rows: [{ push_id: ex.push_id }] }; }
+            return { rows: [] };
+          }
+          if (/SELECT status, sheet_row FROM samyak_v12164_hisab_push_log/.test(t)) { const ex = db.push.get(params[0]); return { rows: ex ? [{ status: ex.status, sheet_row: ex.sheet_row }] : [] }; }
+          // this worker
+          if (/INSERT INTO samyak_v12164_hisab_push_log\s*\n?\s*\(hk_ref/.test(t)) {
+            ro(t); db.writes.push('claim-insert:' + params[0]);
+            if (db.push.has(params[0])) return { rows: [] };
+            const r = addPush({ hk_ref: params[0], source_form_id: params[1], custodian_key: params[2], direction: params[3], amount_rs: params[4], status: 'CLAIMED', planned_by: HP.PUSHED_BY_V12177_HP, planned_at: new Date() });
+            return { rows: [{ push_id: r.push_id, attempts: 1 }] };
+          }
+          if (/SET status = 'CLAIMED', attempts = attempts \+ 1/.test(t)) {
+            ro(t); db.writes.push('claim-existing:' + params[0]);
+            const r = Array.from(db.push.values()).find((x) => x.push_id === params[0]);
+            const mine = r && r.planned_by === HP.PUSHED_BY_V12177_HP;
+            const ok = r && ((r.status === 'FAILED_CHECK_SHEET' && r.last_error === HP.GATE_REFUSED_V12177_HP) || (mine && r.status === 'FAILED_CHECK_SHEET' && String(r.last_error).startsWith(HP.RETRY_MARK_V12177_HP) && r.attempts < HP.MAX_ATTEMPTS_V12177_HP) || (mine && r.status === 'CLAIMED' && Date.now() - new Date(r.planned_at).getTime() > 15 * 60000));
+            if (!ok) return { rows: [] };
+            Object.assign(r, { status: 'CLAIMED', attempts: r.attempts + 1, last_error: null, planned_by: HP.PUSHED_BY_V12177_HP, planned_at: new Date() });
+            return { rows: [{ push_id: r.push_id, attempts: r.attempts }] };
+          }
+          if (/UPDATE custodian_ledger_v12163 SET sheet_tab/.test(t)) { ro(t); const l = db.ledger.find((x) => x.ledger_id === params[0]); if (l && !(l.sheet_row > 1)) { l.sheet_tab = params[1]; l.sheet_row = params[2]; } db.stamps.push([params[0], params[1], params[2]]); return { rows: [], rowCount: 1 }; }
+          if (/UPDATE samyak_v12164_hisab_push_log SET status = 'PUSHED'/.test(t)) { ro(t); const r = Array.from(db.push.values()).find((x) => x.push_id === params[0]); if (r) { r.status = 'PUSHED'; r.sheet_row = params[1]; r.last_error = null; } return { rows: [], rowCount: 1 }; }
+          if (/UPDATE samyak_v12164_hisab_push_log SET status = 'FAILED_CHECK_SHEET'/.test(t)) { ro(t); const r = Array.from(db.push.values()).find((x) => x.push_id === params[0] && x.status === 'CLAIMED'); if (r) { r.status = 'FAILED_CHECK_SHEET'; r.last_error = params[1]; } return { rows: [], rowCount: r ? 1 : 0 }; }
+          throw new Error('unexpected SQL: ' + t.slice(0, 80));
+        }
+      };
+      return db;
+    };
+    const seedGate = (db) => {
+      db.addPush({ hk_ref: 'HK-261219-3333', source_form_id: 'PSET-300000-009', custodian_key: 'Krishna', direction: 'CREDIT', status: 'CLAIMED', planned_by: 'v12177-outbox-hisab-claim' });
+      db.addPush({ hk_ref: 'HK-261219-4444', source_form_id: 'PSET-300000-003', custodian_key: 'Ankit', direction: 'CREDIT', status: 'PUSHED', planned_by: 'v12177-outbox-hisab-claim', last_error: 'V12177_GAS_OK_HISAB_ROW_NOT_REPORTED' });
+      db.addPush({ hk_ref: 'HK-261219-7777', source_form_id: 'PSET-700000-007', custodian_key: 'Krishna', direction: 'CREDIT', status: 'FAILED_CHECK_SHEET', planned_by: 'v12177-outbox-hisab-claim', last_error: 'V12177_GAS_REFUSED_NOT_WRITTEN' });
+    };
+    const NOWP = Date.parse('2026-12-19T08:00:00Z');
+    HP.STATE_V12177_HP.heldUntil.clear();
+    const tabsP = mkTabsP(); const shP = mkSheetsP(tabsP); const dbP = mkDbP(mkLedgerP()); seedGate(dbP);
+    const p1 = await HP.runHisabPushTickV12177(dbP.pool, { env: {}, sheets: shP, now: NOWP });
+    const byId = (id) => dbP.ledger.find((x) => x.ledger_id === id);
+    check('P4 live pass: new row not in the tab → appended once (A, and G after the gate\'s clean refusal); GAS-written rows → found by id and stamped, no append (B, D in Ankit\'s "TXN Date" tab)',
+      p1.appended === 2 && p1.stamped === 2 && shP.appends.length === 2 && shP.appends.every((a) => a.tab === 'Krishna') &&
+      byId(1001).sheet_row === 6 && byId(1007).sheet_row === 7 && byId(1002).sheet_row === 4 && byId(1004).sheet_row === 3 && byId(1004).sheet_tab === 'Ankit', JSON.stringify([p1.errors, p1.held, p1.skipped]));
+    const rowA = shP.appends[0].row;
+    check('P5 the appended row carries the ids in the free-text column (2nd "Purpose"), the ₹ on the Recd side, the date and the running balance (last row ± amount)',
+      /\[HK-261219-1111\] \[PSET-100000-001\]/.test(rowA[4]) && rowA[5] === 19700 && rowA[6] === '' && rowA[0] === '2026-12-19' && rowA[7] === 16780 + 19700 && rowA[3] === 'RecdfromBranch' &&
+      dbP.push.get('HK-261219-1111').status === 'PUSHED' && dbP.push.get('HK-261219-1111').sheet_row === 6 && dbP.push.get('HK-261219-1111').planned_by === HP.PUSHED_BY_V12177_HP);
+    check('P6 never appended: a claim held by the R38 gate (C stays CLAIMED, untouched), and an id already on the Sheet with another amount / side (E); backlog row F not even selected',
+      byId(1003).sheet_row == null && dbP.push.get('HK-261219-3333').status === 'CLAIMED' && dbP.push.get('HK-261219-3333').planned_by === 'v12177-outbox-hisab-claim' &&
+      byId(1005).sheet_row == null && p1.held === 2 && p1.errors.CLAIMED_ELSEWHERE_NOT_ON_SHEET === 1 && p1.errors.ID_ON_SHEET_AMOUNT_DIFFERS === 1 &&
+      byId(1006).sheet_row == null && !dbP.writes.some((w) => /HK-261218-6666/.test(w)) && dbP.candParams[0][1] === false && dbP.candParams[0][0] === SINCE);
+    // R38 cross-check: once this worker holds / pushed the claim, the outbox gate sends the neutral givenTo (Exp row only).
+    const itemA = { formId: 'PSET-100000-001', amountRs: 19700, normalizedPayload: { submittedDate: '2026-12-19' } };
+    const gA = await V800p.hisabCreditGateV12177(dbP.pool, itemA, { amount: 19700, forBranch: 'RJ - Kota - Borkheda', givenTo: 'Krishna' });
+    const dbQ = mkDbP([L(2001, 'Zahid', 'CREDIT', 4000, 'HK-261219-9001', 'PSET-900000-001', '2026-12-19T05:00:00.000Z')]);
+    dbQ.addPush({ hk_ref: 'HK-261219-9001', source_form_id: 'PSET-900000-001', custodian_key: 'Zahid', direction: 'CREDIT', status: 'CLAIMED', planned_by: HP.PUSHED_BY_V12177_HP, planned_at: new Date() });
+    const gQ = await V800p.hisabCreditGateV12177(dbQ.pool, { formId: 'PSET-900000-001', amountRs: 4000, normalizedPayload: {} }, { amount: 4000, givenTo: 'Zahid' });
+    check('P7 one credit per settlement with the R38 gate: after this worker pushed → gate sees PUSHED (neutral); while this worker holds the claim → gate cannot claim (neutral)',
+      gA.claimed === false && gA.posted === true && gQ.claimed === false && dbQ.push.get('HK-261219-9001').status === 'CLAIMED' && dbQ.push.get('HK-261219-9001').planned_by === HP.PUSHED_BY_V12177_HP);
+    // Same entries again: stamped rows are no longer candidates; a lost stamp (PG write lost after the append) is found by id.
+    const p2 = await HP.runHisabPushTickV12177(dbP.pool, { env: {}, sheets: shP, now: NOWP + 5 * 60000 });
+    byId(1001).sheet_row = null; dbP.push.delete('HK-261219-1111');
+    const p3 = await HP.runHisabPushTickV12177(dbP.pool, { env: {}, sheets: shP, now: NOWP + 10 * 60000 });
+    check('P8 idempotent: a second pass appends nothing; a row whose stamp was lost is found by its id (whole token) and re-stamped, never appended twice',
+      p2.appended === 0 && p3.appended === 0 && shP.appends.length === 2 && byId(1001).sheet_row === 6 && tabsP.Krishna.filter((r) => (r || []).some((c) => /\[PSET-100000-001\]/.test(String(c)))).length === 1 &&
+      HP.findEntryInTabV12177([['x [HK-261219-11110]'], ['y HK-261219-1111x']], [], { ids: ['HK-261219-1111'], direction: 'CREDIT', amountRs: 1 }).how === 'NONE');
+    // Failure → retry with back-off → give up after 10.
+    HP.STATE_V12177_HP.heldUntil.clear();
+    const tabsF = mkTabsP(); const shF = mkSheetsP(tabsF); shF.failAppend = 1;
+    const dbF = mkDbP([L(3001, 'Krishna', 'CREDIT', 2500, 'HK-261219-3001', 'PSET-300100-001', '2026-12-19T05:00:00.000Z')]);
+    const f1 = await HP.runHisabPushTickV12177(dbF.pool, { env: {}, sheets: shF, now: NOWP });
+    const pf = dbF.push.get('HK-261219-3001');
+    const eF = HP.entryFromLedgerRowV12177({ hk_ref: 'X', push_id: 1, push_status: 'FAILED_CHECK_SHEET', push_by: HP.PUSHED_BY_V12177_HP, push_error: HP.RETRY_MARK_V12177_HP + ': x', push_attempts: 1, push_at: new Date(NOWP).toISOString() });
+    const eG = HP.entryFromLedgerRowV12177({ hk_ref: 'X', push_id: 1, push_status: 'FAILED_CHECK_SHEET', push_by: HP.PUSHED_BY_V12177_HP, push_error: HP.RETRY_MARK_V12177_HP + ': x', push_attempts: 10, push_at: new Date(NOWP).toISOString() });
+    check('P9 a failed append releases the claim as RETRY (not re-claimable by the gate), backs off (2 min after 1 failure), re-claims, then gives up after 10 attempts',
+      f1.failed === 1 && pf.status === 'FAILED_CHECK_SHEET' && pf.last_error.startsWith(HP.RETRY_MARK_V12177_HP) && pf.last_error !== HP.GATE_REFUSED_V12177_HP &&
+      HP.decideV12177Hp(eF, NOWP + 60000) === 'BACKING_OFF' && HP.decideV12177Hp(eF, NOWP + 121000) === 'CLAIM_EXISTING' && HP.decideV12177Hp(eG, NOWP + 99e6) === 'GAVE_UP' &&
+      HP.decideV12177Hp(HP.entryFromLedgerRowV12177({ hk_ref: 'X' }), NOWP) === 'CLAIM_NEW' &&
+      HP.decideV12177Hp(HP.entryFromLedgerRowV12177({ hk_ref: 'X', push_id: 1, push_status: 'PLANNED', push_by: 'release' }), NOWP) === 'STAMP_ONLY');
+    pf.planned_at = new Date(NOWP - 3 * 60000);
+    const f2 = await HP.runHisabPushTickV12177(dbF.pool, { env: {}, sheets: shF, now: NOWP + 3 * 60000 });
+    check('P10 the retry re-claims and appends exactly once', f2.appended === 1 && shF.appends.length === 1 && dbF.push.get('HK-261219-3001').status === 'PUSHED' && dbF.ledger[0].sheet_row === tabsF.Krishna.length);
+    // dryrun / off / lock / no since marker
+    HP.STATE_V12177_HP.heldUntil.clear();
+    const shD = mkSheetsP(mkTabsP()); const dbD = mkDbP(mkLedgerP(), { readOnly: true }); seedGate(dbD);
+    const d1 = await HP.runHisabPushTickV12177(dbD.pool, { env: { SAMYAK_V12177_HISAB_PUSH: 'dryrun' }, sheets: shD, now: NOWP });
+    const dbO = mkDbP(mkLedgerP(), { readOnly: true });
+    const o1 = await HP.runHisabPushTickV12177(dbO.pool, { env: { SAMYAK_V12177_HISAB_PUSH: 'off' }, sheets: shD, now: NOWP });
+    const dbK = mkDbP(mkLedgerP(), { locked: true });
+    const k1 = await HP.runHisabPushTickV12177(dbK.pool, { env: {}, sheets: shD, now: NOWP });
+    check('P11 dryrun writes nothing (no claim, no stamp, no append) but plans; off does nothing; another writer holding the lock → pass skipped',
+      shD.appends.length === 0 && d1.planned.some((p) => p.ledgerId === 1001 && p.how === 'WOULD_APPEND') && d1.planned.some((p) => p.ledgerId === 1002 && p.how === 'ALREADY_ON_SHEET') &&
+      o1.skippedPass === true && o1.why === 'SWITCH_OFF' && dbO.candParams.length === 0 && k1.skippedPass === true && k1.why === 'LOCKED_BY_OTHER_WRITER' && dbK.candParams.length === 0);
+    const dbS = mkDbP(mkLedgerP(), { since: null });
+    await HP.runHisabPushTickV12177(dbS.pool, { env: {}, sheets: mkSheetsP(mkTabsP()), now: NOWP });
+    const dbS2 = mkDbP(mkLedgerP(), { since: null, readOnly: true });
+    const s2 = await HP.runHisabPushTickV12177(dbS2.pool, { env: { SAMYAK_V12177_HISAB_PUSH: 'dryrun' }, sheets: mkSheetsP(mkTabsP()), now: NOWP });
+    check('P12 go-live moment stored once by the first live pass (INSERT … ON CONFLICT DO NOTHING); a dry run never writes it and treats every existing row as backlog',
+      dbS.sinceWrites === 1 && /ON CONFLICT \(key\) DO NOTHING/.test(hpSrc) && s2.candidates === 0 && Date.parse(dbS2.candParams[0][0]) === NOWP && s2.since === '');
+    // Backlog: in-code guard + replay holds a hand-typed twin.
+    HP.STATE_V12177_HP.heldUntil.clear();
+    const tabsB = mkTabsP(); tabsB.Krishna.push(['2026-12-18', 'Branch', 'Borkheda', 'RecdfromBranch', 'cash typed by hand', 700, '', 17480, '']);
+    const shB = mkSheetsP(tabsB);
+    const dbB = mkDbP([mkLedgerP()[5]], { ignoreSqlFilter: true });
+    const b1 = await HP.runHisabPushTickV12177(dbB.pool, { env: {}, sheets: shB, now: NOWP });
+    const dbB2 = mkDbP([mkLedgerP()[5]]);
+    const b2 = await HP.runHisabPushTickV12177(dbB2.pool, { env: { SAMYAK_V12177_HISAB_BACKLOG_REPLAY: 'on' }, sheets: shB, now: NOWP });
+    check('P13 backlog never flows with replay off (even if the SQL returned it); with replay on a hand-typed twin (same side + ₹ within ±2 days, no id) holds it — nothing appended',
+      b1.errors.BACKLOG_NOT_REPLAYED === 1 && dbB.writes.length === 0 && b2.held === 1 && b2.errors.POSSIBLE_MANUAL_TWIN === 1 && shB.appends.length === 0 &&
+      /V12177_HISAB_PUSH_HELD: possible hand-typed twin Krishna row 6/.test(dbB2.push.get('HK-261218-6666').last_error));
+    // Backlog report: CMD-only, read-only, per custodian count / ₹ / already in the tab.
+    HP.STATE_V12177_HP.heldUntil.clear();
+    const dbR = mkDbP(mkLedgerP().concat([L(1008, 'Krishna', 'DEBIT', 35200, 'DR-HO-12116-KTEST1', null, '2026-12-18T08:00:00.000Z')]), { readOnly: true, since: '2026-12-20T00:00:00.000Z' });
+    const rep = await HP.hisabBacklogReportV12177(dbR.pool, { env: {}, sheets: mkSheetsP(mkTabsP()) });
+    const kr = rep.custodians.find((c) => c.custodian === 'Krishna'); const an = rep.custodians.find((c) => c.custodian === 'Ankit');
+    check('P14 backlog report (read-only): per custodian count, ₹, already-in-tab vs not, Cash to HO rows marked as owned by their writer; nothing written',
+      rep.readOnly === true && rep.entries === 8 && kr.count === 7 && kr.totalRs === 19700 + 14000 + 5000 + 999 + 700 + 800 + 35200 && kr.alreadyInTab.count === 1 && kr.alreadyInTab.rs === 14000 &&
+      kr.cashToHoOwned.count === 1 && kr.cashToHoOwned.rs === 35200 && kr.idAmountDiffers === 1 && an.alreadyInTab.count === 1 && an.alreadyInTab.rs === 4000 && rep.sheetChecked === true &&
+      rep.items.find((i) => i.ledgerId === 1008).ids.includes('HO-12116-KTEST1'));
+    const routes = {}; const fakeApp = { get: (p, h) => { routes[p] = h; } };
+    HP.mountHisabPushRoutesV12177(fakeApp, { getPool: () => dbR.pool });
+    const mkRes = () => { const r = { code: 200, body: null, set() { return r; }, status(c) { r.code = c; return r; }, json(b) { r.body = b; return r; } }; return r; };
+    const r403 = mkRes(); await routes['/api/v12177/hisab-push/backlog']({ samyakVerifiedEmail: 'someone@example.com', query: {} }, r403);
+    const r403b = mkRes(); await routes['/api/v12177/hisab-push/status']({ query: {} }, r403b);
+    check('P15 GET /api/v12177/hisab-push/backlog and /status are CMD-only (verified cookie identity, same check as the Cash-to-HO backlog report)',
+      r403.code === 403 && r403b.code === 403 && /isCmdRequestV12177\(req\)/.test(hpSrc) && Object.keys(routes).length === 2);
+    const TWp = require(path.join(SERVER, 'samyak_v12177_sheet_truth_watch.js'));
+    check('P16 status on /api/health/parity (sheetTruthWatchV12177.hisabPush) and log line [v12.1.77 HISAB_PUSH]; Cash to HO writer maps the same free-text column (ids findable)',
+      Boolean(TWp.paritySummaryV12177().hisabPush) && TWp.paritySummaryV12177().hisabPush.mode === 'on' && /\[v12\.1\.77 HISAB_PUSH\]/.test(hpSrc) &&
+      /completeHisabMapV12177Hp\(custodianLedger\.mapHisabHeaderV12163\(values\)\)/.test(read(path.join(SERVER, 'samyak_v12177_cash_to_ho_sheet_sync.js'))) &&
+      HP.completeHisabMapV12177Hp(CLp.mapHisabHeaderV12163(HP.normalizeHeaderRowsV12177Hp([hdr('TXN\nDate', 'Ankit')]))).map.narration === 4);
+  }
+
+  console.log('Q. Branch-cash submit: form saved in PostgreSQL first; one idempotency key per form fill (no lost / double forms)');
+  {
+    const BCS = require(path.join(SERVER, 'samyak_v12177_branch_cash_idem.js'));
+    const V790 = require(path.join(SERVER, 'samyak_v790_branch_cash_forms_and_accounts_resolution_engine.js'));
+    const v790Src = read(path.join(SERVER, 'samyak_v790_branch_cash_forms_and_accounts_resolution_engine.js'));
+    const today = new Date(Date.now() + 19800000).toISOString().slice(0, 10);
+    const k1 = BCS.idsForKeyV12177('PARTIAL', 'BCStest-key-0001', today);
+    check('Q1 ids come from the key (same key → same form id + HK ref, same shapes as before); junk keys ignored',
+      /^PSET-\d{6}-\d{3}$/.test(k1.formId) && /^HK-\d{6}-\d{4}$/.test(k1.hkRef) && BCS.idsForKeyV12177('PARTIAL', 'BCStest-key-0001', today).formId === k1.formId &&
+      BCS.idsForKeyV12177('PARTIAL', 'BCStest-key-0002', today).formId !== k1.formId && /^EXP-/.test(BCS.idsForKeyV12177('EXPENSE', 'BCStest-key-0001', today).formId) &&
+      BCS.cleanIdemKeyV12177('x') === '' && BCS.cleanIdemKeyV12177("a'; DROP TABLE x;--") === '' && BCS.cleanIdemKeyV12177('BCSabc-12345') === 'BCSabc-12345');
+    // Functional: the real route on a fake app, fake pool, and a proof upload that never finishes (the 16-Dec hang).
+    BCS.PROOF_TIMEOUT_MS_V12177 = 30; BCS.SAVE_TIMEOUT_MS_V12177 = 60;
+    const seq = []; const forms = new Map(); const mode = { insertFails: false, insertHangs: false };
+    const pool = { async query(text, params = []) {
+      const t = String(text);
+      if (/ON CONFLICT \(form_id\) DO NOTHING/.test(t)) {
+        seq.push('SAVE_FIRST:' + params[0]);
+        if (mode.insertFails) throw new Error('connection terminated');
+        if (mode.insertHangs) return new Promise(() => {});
+        if (forms.has(params[0])) return { rows: [] };
+        forms.set(params[0], { form_id: params[0], submitted_date: params[1], form_type: params[2], form_type_label: params[3], student_or_title: params[5], branch: params[6], amount_rs: params[7], mode: params[8], submitted_by: params[9], settled: params[10], settlement_status: params[11], remarks: params[14] });
+        return { rows: [{ form_id: params[0] }] };
+      }
+      if (/FROM samyak_submitted_forms_v751 WHERE form_id = \$1/.test(t)) { seq.push('LOOKUP:' + params[0]); const r = forms.get(params[0]); return { rows: r ? [r] : [] }; }
+      if (/INSERT INTO samyak_submitted_forms_v751/.test(t)) { seq.push('UPSERT:' + params[0]); if (!forms.has(params[0])) forms.set(params[0], { form_id: params[0], branch: params[6], amount_rs: params[7], remarks: params[14] }); return { rows: [] }; }
+      return { rows: [], rowCount: 0 };
+    } };
+    const posts = {}; const fakeApp = { get() {}, post(p, ...h) { posts[p] = h[h.length - 1]; } };
+    const live = { submittedFormsById: new Map() };
+    V790.mountV790Routes(fakeApp, {
+      getPool: () => pool,
+      samyakV700: { classifyViewerAccessV700: () => ({ isPartner: false, canViewAllBranches: true, allowedBranches: [], email: 'staff.t@example.com', displayName: 'Staff T' }), branchMatchesAllowedV733: () => true },
+      samyakV735: { LIVE_STATE_V735: live },
+      v760Engine: { saveAttachmentDataUrlV760: () => { seq.push('PROOF'); return new Promise(() => {}); } }
+    });
+    const submit = async (body) => { const res = { code: 200, body: null, status(c) { res.code = c; return res; }, json(b) { res.body = b; return res; }, set() { return res; } };
+      await posts['/api/v79/branch-cash/submit-smart']({ body, query: {}, headers: {}, get: () => '' }, res); return res; };
+    const base = { branch: 'RJ - Kota - Borkheda', settlementMode: 'PARTIAL', methodOrCategory: 'CASH TO HEAD OFFICE', custodianOrBank: 'Krishna', amountRs: 19700, billOrSlipDataUrl: 'data:image/jpeg;base64,AAAA', enforceUiAttachments: true };
+    const t0 = Date.now();
+    const s1 = await submit(Object.assign({ idempotencyKeyV12177: 'BCStest-key-0001' }, base));
+    const ms1 = Date.now() - t0;
+    check('Q2 the form row is saved FIRST (before the proof upload); a proof upload that hangs no longer holds the answer (time-limited) — ok with the key-derived form id',
+      s1.code === 200 && s1.body.ok === true && s1.body.formId === k1.formId && seq.indexOf('SAVE_FIRST:' + k1.formId) >= 0 && seq.indexOf('SAVE_FIRST:' + k1.formId) < seq.indexOf('PROOF') && forms.has(k1.formId) && ms1 < 5000, JSON.stringify(seq));
+    global.__SAMYAK_V860_BRANCH_CASH_IDEMP && global.__SAMYAK_V860_BRANCH_CASH_IDEMP.clear(); // the retry lands on another instance
+    const n0 = seq.filter((x) => /^SAVE_FIRST/.test(x)).length; const p0 = seq.filter((x) => x === 'PROOF').length;
+    const s2 = await submit(Object.assign({ idempotencyKeyV12177: 'BCStest-key-0001' }, base));
+    check('Q3 retry with the same key (after a timeout, any instance) → the saved form comes back (idempotentReplayV12177), nothing saved or uploaded again',
+      s2.body.ok === true && s2.body.idempotentReplayV12177 === true && s2.body.formId === k1.formId && s2.body.hkRef === k1.hkRef && forms.size === 1 &&
+      seq.filter((x) => /^SAVE_FIRST/.test(x)).length === n0 && seq.filter((x) => x === 'PROOF').length === p0);
+    mode.insertFails = true;
+    const p1 = seq.filter((x) => x === 'PROOF').length;
+    const s3 = await submit(Object.assign({ idempotencyKeyV12177: 'BCStest-key-0003' }, base, { amountRs: 501 }));
+    mode.insertFails = false; mode.insertHangs = true;
+    const s3b = await submit(Object.assign({ idempotencyKeyV12177: 'BCStest-key-0004' }, base, { amountRs: 502 }));
+    mode.insertHangs = false;
+    check('Q4 save fails or hangs → 503 FORM_NOT_SAVED_V12177 before any other work (no proof upload, never "ok" for an unsaved form)',
+      s3.code === 503 && s3.body.code === 'FORM_NOT_SAVED_V12177' && s3b.code === 503 && s3b.body.code === 'FORM_NOT_SAVED_V12177' && seq.filter((x) => x === 'PROOF').length === p1 && forms.size === 1);
+    const s4 = await submit(Object.assign({}, base, { amountRs: 503 }));
+    check('Q5 an old client without a key still saves first (random id as before)', s4.body.ok === true && forms.has(s4.body.formId) && s4.body.formId !== k1.formId && !s4.body.idempotentReplayV12177);
+    // Duplicate-expense guard lets a same-key retry through to the replay instead of asking "is this a duplicate?".
+    const DG = require(path.join(SERVER, 'samyak_v12142_duplicate_expense_guard_engine.js'));
+    const kE = BCS.idsForKeyV12177('EXPENSE', 'BCStest-key-0005', today);
+    forms.set(kE.formId, { form_id: kE.formId, branch: 'RJ - Kota - Borkheda', amount_rs: 580, remarks: '[HK-261219-1234]' });
+    const dgPool = { async query(text, params) { const t = String(text); if (/WHERE form_id = \$1/.test(t)) { const r = forms.get(params[0]); return { rows: r ? [r] : [] }; } if (/form_type IN \('CENTER_EXPENSE', 'EXPENSE'\)/.test(t)) return { rows: [{ form_id: kE.formId, submitted_ymd: today }] }; return { rows: [] }; } };
+    const mw = DG.createDuplicateExpenseGuardMiddlewareV12142(() => dgPool);
+    const runMw = async (body) => { let nexted = false; const res = { statusCode: 200, status(c) { res.statusCode = c; return res; }, json(b) { res.body = b; return res; }, on() {} };
+      await mw({ method: 'POST', path: '/api/v79/branch-cash/submit-smart', body, get: () => '' }, res, () => { nexted = true; }); return { nexted, res }; };
+    const eBody = { branch: 'RJ - Kota - Borkheda', settlementMode: 'EXPENSE', methodOrCategory: 'Utility Items', amountRs: 580 };
+    const g1 = await runMw(Object.assign({ idempotencyKeyV12177: 'BCStest-key-0005' }, eBody));
+    DG._LOCKS_V12142.clear();
+    const g2 = await runMw(Object.assign({ idempotencyKeyV12177: 'BCStest-key-0006' }, eBody));
+    check('Q6 duplicate-expense guard: a retry whose key already saved the row passes through (route replays it); a different key still gets the 409 question',
+      g1.nexted === true && g2.nexted === false && g2.res.statusCode === 409 && g2.res.body.code === 'DUPLICATE_EXPENSE_V12142');
+    const cliSrc = read(path.join(PORTAL, 'client-src', 'v700-apple-os', '02-restoration-passbook-v790.js'));
+    const seg = (s) => (s.match(/window\.submitSmartBranchCashOrExpenseV790 = async function[\s\S]*?window\.stampZeroBranchCashV790/) || [''])[0];
+    check('Q7 client: one key per form fill, re-used for the same form after a timeout / error, cleared after success; built v700 copy matches the source',
+      /idempotencyKeyV12177: idemKeyV12177/.test(seg(cliSrc)) && /pendV12177\.sig === sigV12177/.test(seg(cliSrc)) && /window\.__smyk790IdemV12177 = null;/.test(seg(cliSrc)) &&
+      /catch \(eV12177\)/.test(seg(cliSrc)) && seg(cliSrc).length > 0 && seg(cliSrc) === seg(v700Src));
+    check('Q8 route changes sit in v12177-BCS regions; kill switch SAMYAK_V12177_BRANCH_CASH_SAVE_FIRST=0; save-first uses the route\'s own columns (ON CONFLICT DO NOTHING)',
+      (v790Src.match(/\/\* v12177-BCS:begin \*\//g) || []).length === 2 && BCS.saveFirstOnV12177({ SAMYAK_V12177_BRANCH_CASH_SAVE_FIRST: '0' }) === false && BCS.saveFirstOnV12177({}) === true &&
+      /ON CONFLICT \(form_id\) DO NOTHING/.test(read(path.join(SERVER, 'samyak_v12177_branch_cash_idem.js'))));
+  }
+
+  console.log('R. Parity watchdog "duplicate live receipts" mirrors the canonical ledger\'s ADM rule');
+  {
+    const IE = require(path.join(SERVER, 'samyak_v12144b_integrity_tasks_engine.js'));
+    const ieSrc = read(path.join(SERVER, 'samyak_v12144b_integrity_tasks_engine.js'));
+    let sql = ''; const qs = [];
+    await IE.runIntegrityWatchdogV12144b({ query: async (t) => { qs.push(String(t)); sql = String(t); return { rows: [{ placeholder_hash_rows: 0, duplicate_live_receipts: 2, paid_gt_net_rows: 0, paid_gt_net_rs: 0 }] }; } }, 'gate195');
+    const dupPart = (sql.match(/\(SELECT COALESCE\(SUM\(n - 1\), 0\) FROM \([\s\S]*?AS duplicate_live_receipts/) || [''])[0];
+    check('R1 an ADM-… lump is left out when the same student (normalised id, as in v_canonical_student_fee_ledger) has a live native receipt; grouping / other filters unchanged',
+      /AND NOT \(COALESCE\(receipt_no, ''\) ~\* '\^ADM-'/.test(dupPart) &&
+      dupPart.includes("UPPER(BTRIM(REGEXP_REPLACE(REGEXP_REPLACE(COALESCE(fee_receipts.enrollment_id, ''), '^ID\\s*[:\\-]?\\s*', '', 'i'), '\\s+', '', 'g'))) IN (") &&
+      /COALESCE\(t\.receipt_no, ''\) !~\* '\^ADM-' AND COALESCE\(t\.enrollment_id, ''\) <> ''/.test(dupPart) &&
+      /GROUP BY enrollment_id,[\s\S]*ROUND\(amount\)\s*HAVING COUNT\(\*\) > 1/.test(dupPart) && /audit_status <> 'REJECTED' AND COALESCE\(amount, 0\) > 0/.test(dupPart));
+    check('R2 read-only (one SELECT), metric still drives the RED verdict at > 0; ledger view and receipts untouched (change inside v12177-DUP regions)',
+      qs.length === 1 && /^\s*SELECT/.test(qs[0]) && IE.watchdogVerdictV12144b({ placeholderHashRows: 0, duplicateLiveReceipts: 2, paidGtNetRows: 0, paidGtNetRs: 0, sheetsDeltaRs: 0 }).status === 'RED' &&
+      (ieSrc.match(/\/\* v12177-DUP:begin \*\//g) || []).length === 2 && !/CREATE (OR REPLACE )?VIEW|UPDATE fee_receipts|DELETE FROM fee_receipts/.test(ieSrc.split('v12177-DUP:begin').slice(1).map((x) => x.split('v12177-DUP:end')[0]).join('')));
+  }
+
   console.log('F. Invariants');
   let diffNames = '';
   try { diffNames = execFileSync('git', ['diff', '--name-only', 'origin/main', '--', '.'], { cwd: REPO, encoding: 'utf8' }); } catch (_e) { diffNames = ''; }
@@ -775,10 +1095,17 @@ function check(name, cond, detail) {
     'portal/server/samyak_v12132_cash_ssot_forms_audit_engine.js',
     'portal/server/samyak_v12116_capstone_os_engine.js',
     'portal/server/samyak_v800_clean_students_classic_forms_desks_and_factual_sync_engine.js',
-    'portal/server/samyak_v12133_p0_emergency_engine.js'
+    'portal/server/samyak_v12133_p0_emergency_engine.js',
+    // v12.1.77 (branch-cash save-first + watchdog metric): same hunk-by-hunk rule, own markers v12177-BCS / v12177-DUP.
+    'portal/server/samyak_v790_branch_cash_forms_and_accounts_resolution_engine.js',
+    'portal/server/samyak_v12142_duplicate_expense_guard_engine.js',
+    'portal/server/samyak_v12144b_integrity_tasks_engine.js'
   ];
+  // v12.1.77 (Hisab push stalled since 16-Dec, Registry §55): one NEW file whose name contains "hisab" — the push worker
+  // itself (no existing hisab / custodian engine is edited for it; checked functionally in section P). Exact name only.
+  const NEW_FILES_V12177 = ['portal/server/samyak_v12177_hisab_push.js'];
   check('F2 no fee / cash / ledger / hisab / settlement / receipt engine changed (except the approved Sheets-token fallback, F2b)',
-    !changed.filter((f) => f !== CL_FILE_V12177 && !R38R39_FILES_V12177.includes(f)).some((f) => /(fee_ledger|cash_ssot|hisab|settlement|custodian|receipt|sheet_outbox|v12119_canonical|v12132_cash)/i.test(f)), changed.join(','));
+    !changed.filter((f) => f !== CL_FILE_V12177 && !R38R39_FILES_V12177.includes(f) && !NEW_FILES_V12177.includes(f)).some((f) => /(fee_ledger|cash_ssot|hisab|settlement|custodian|receipt|sheet_outbox|v12119_canonical|v12132_cash)/i.test(f)), changed.join(','));
   {
     let clDiff = '';
     try { clDiff = execFileSync('git', ['diff', '-U0', 'origin/main', '--', CL_FILE_V12177], { cwd: REPO, encoding: 'utf8' }); } catch (_e) { clDiff = ''; }
@@ -795,7 +1122,7 @@ function check(name, cond, detail) {
       try { d = execFileSync('git', ['diff', '-U0', 'origin/main', '--', f], { cwd: REPO, encoding: 'utf8' }); } catch (_e) { d = ''; }
       const cur = read(path.join(REPO, f)).split('\n');
       const regions = []; let open = 0;
-      cur.forEach((l, i) => { if (/\/\* v12177-R3[89]:begin \*\//.test(l)) open = i + 1; else if (/\/\* v12177-R3[89]:end \*\//.test(l) && open) { regions.push([open, i + 1]); open = 0; } });
+      cur.forEach((l, i) => { if (/\/\* v12177-(R3[89]|BCS|DUP):begin \*\//.test(l)) open = i + 1; else if (/\/\* v12177-(R3[89]|BCS|DUP):end \*\//.test(l) && open) { regions.push([open, i + 1]); open = 0; } });
       const inRegion = (a, b) => regions.some(([s0, e0]) => a >= s0 && b <= e0);
       const hunks = d.split(/\n(?=@@ )/).filter((h) => h.startsWith('@@ '));
       for (const h of hunks) {

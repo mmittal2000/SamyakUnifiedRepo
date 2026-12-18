@@ -15546,6 +15546,13 @@ async function renderInfraStage(stage) {
     // v12.1.42 (TKT-2026-1033): `r` hoisted out of try{} (v12.1.38 wrapper made the success toast throw a ReferenceError,
     // so the list never refreshed and staff re-submitted). Server 409 DUPLICATE_EXPENSE_V12142 -> explicit confirm -> resubmit.
     let r = null;
+    // v12.1.77: one idempotency key per form fill. Submitting the SAME form again (after a timeout / error) re-uses it,
+    // so the server answers with the entry it already saved instead of saving a second one. Cleared after a success.
+    const sigV12177 = JSON.stringify([br, mode, methodOrCat, mode === 'EXPENSE' ? '' : custOrBank, paidVia, amt, ref, details, isTickMode ? calc.tickedIds.slice().sort() : [], att && att.dataUrl ? att.dataUrl.length : 0]);
+    const pendV12177 = window.__smyk790IdemV12177;
+    const idemKeyV12177 = (pendV12177 && pendV12177.sig === sigV12177 && pendV12177.key)
+      || ('BCS' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12));
+    window.__smyk790IdemV12177 = { sig: sigV12177, key: idemKeyV12177 };
     try {
       const body790 = {
         branch: br,
@@ -15559,7 +15566,8 @@ async function renderInfraStage(stage) {
         noteCounterSummary: S.v790.lastNoteSummary || '',
         tickedFormIds: isTickMode ? calc.tickedIds : [],
         billOrSlipDataUrl: att ? att.dataUrl : '',
-        enforceUiAttachments: true
+        enforceUiAttachments: true,
+        idempotencyKeyV12177: idemKeyV12177
       };
       r = await post790('/api/v79/branch-cash/submit-smart', body790);
       if (r && !r.ok && r.code === 'DUPLICATE_EXPENSE_V12142' && Array.isArray(r.existingFormIds) && r.existingFormIds.length
@@ -15567,14 +15575,18 @@ async function renderInfraStage(stage) {
         r = await post790('/api/v79/branch-cash/submit-smart', Object.assign({}, body790, { confirmDuplicateExpenseV12142: true }));
       }
       if (!r || !r.ok) return setFb((r && r.error) || 'Submission failed — check required fields and proof photo.', true);
+      window.__smyk790IdemV12177 = null;
       if (S.v760 && S.v760.attachments) delete S.v760.attachments.cashSettleSlipDataUrl;
       S.v790.noteCounts = {};
       S.v790.userToggledTicks = false;
-      setFb(`✅ Saved! Ref: ${r.formId || r.settlementId || 'OK'}`, false);
+      setFb(r.idempotentReplayV12177 ? `✅ Already saved earlier — Ref: ${r.formId}. Not saved again.` : `✅ Saved! Ref: ${r.formId || r.settlementId || 'OK'}`, false);
+    } catch (eV12177) {
+      // Timeout / network error / non-JSON reply: the entry may or may not be saved — the same key makes a retry safe.
+      return setFb('The server did not answer in time. Please press Submit again — the same entry will not be saved twice.', true);
     } finally {
       if (subBtn) { subBtn.disabled = false; subBtn.innerHTML = origBtnHtml; }
     }
-    toast790(isTickMode
+    if (!r.idempotentReplayV12177) toast790(isTickMode
       ? `✅ Settlement ${r.formId} saved & ${r.stampedSettledCount} ticked NEW/DUE/Exp row(s) stamped Settled!`
       : `✅ ${mode === 'PARTIAL' ? 'Partial Settlement' : 'Branch Expense'} ${r.formId} (${r.hkRef}) recorded!`);
     window.rerenderActiveCashSurfaceV790(true);

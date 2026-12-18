@@ -252,7 +252,8 @@ async function tabValuesV12177(sheets, cache, sheetId, tab, cols) {
   if (cache.values.has(k)) return cache.values.get(k);
   const v = await sheets.readValues(sheetId, tab, cols);
   if (!v || !v.ok) throw codedError('SHEET_READ_FAILED', `${tab} HTTP ${(v && v.status) || 0}`);
-  cache.values.set(k, v.values || []);
+  // v12.1.77 (hisab push): header cells can hold line breaks ("TXN\nDate" in Ankit's tab) — normalise the header rows.
+  cache.values.set(k, (v.values || []).map((r, i) => (i < 15 && Array.isArray(r) ? r.map((c) => (typeof c === 'string' ? c.replace(/\s+/g, ' ').trim() : c)) : r)));
   return cache.values.get(k);
 }
 async function tabTitlesV12177(sheets, cache, sheetId) {
@@ -286,7 +287,9 @@ async function processTargetV12177(ctx, e, t) {
     if (!(map.timestamp >= 0 && map.amount >= 0 && map.branch >= 0)) throw codedError('EXP_HEADER_NOT_MAPPED');
     row = buildExpRowV12177(map, header.length, e);
   } else {
-    const h = custodianLedger.mapHisabHeaderV12163(values);
+    // v12.1.77 (hisab push): the free-text column is the second "Purpose" header, which mapHisabHeaderV12163 leaves
+    // unmapped — without it the row carried no "[HO-12116-…]" id and a retry could not find it. Map it (or refuse).
+    const h = require('./samyak_v12177_hisab_push').completeHisabMapV12177Hp(custodianLedger.mapHisabHeaderV12163(values));
     if (!h) throw codedError('HISAB_HEADER_NOT_FOUND', tab);
     if ((t.direction === 'CREDIT' ? h.map.received : h.map.spent) == null) throw codedError('HISAB_AMOUNT_COLUMN_NOT_FOUND', tab);
     const parsed = custodianLedger.parseHisabTabV12163(tab, values);

@@ -329,7 +329,9 @@ function mismatchSummaryV12177() {
 function paritySummaryV12177() {
   let cashToHo = null;
   try { cashToHo = require('./samyak_v12177_cash_to_ho_sheet_sync').publicStatusV12177(); } catch (_e) { cashToHo = null; }
-  return { version: VER_V12177_STW, inboundSheetPull: inboundPullStatusV12177(), sheetMismatch: mismatchSummaryV12177(), cashToHoSheetSync: cashToHo };
+  let hisabPush = null;
+  try { hisabPush = require('./samyak_v12177_hisab_push').publicStatusV12177Hp(); } catch (_e) { hisabPush = null; }
+  return { version: VER_V12177_STW, inboundSheetPull: inboundPullStatusV12177(), sheetMismatch: mismatchSummaryV12177(), cashToHoSheetSync: cashToHo, hisabPush };
 }
 
 function mountSheetTruthWatchRoutesV12177(app, deps = {}) {
