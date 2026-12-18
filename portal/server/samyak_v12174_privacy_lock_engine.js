@@ -246,7 +246,8 @@ const LEAD_ID_KEY_RE_V12174 = /^(lead_?id|leadId|lead_uid|leadUid)$/i;
 const B2B_KEY_RE_V12174 = /(franchise_?lead|b2b|investor|franchiseLead|partner_?lead|fr_lead|franchise_?enquiry|franchiseEnquiry)/i;
 const B2B_PATH_RE_V12174 = /(franchise|partner|b2b|investor)/i;
 const BRANCH_KEYS_V12174 = ['branch', 'branchName', 'branch_name', 'branchLabel', 'center', 'centre', 'centerName', 'branch_code', 'branchCode'];
-const WORD_SKIP_KEY_RE_V12174 = /^(email|realEmail|branch|branchCode|branch_code|enrolmentId|enrollmentId|url|href|src|link|id|key|code|slug|role|roles|tab|subTab|model|type|kind|cls|status|state|ownership|ownershipType|ownership_type|category|mode|scope|segment|tier|class|group|source|version|route|path|endpoint|action|jumpTab|jumpSubTab|value|token|icon|color|accent)$/i;
+const WORD_ROLE_KEY_RE_V12174 = /^(role|roles)$/i; // role names: rewritten only for non-partner viewers (a partner's own role names stay, so its screens still match)
+const WORD_SKIP_KEY_RE_V12174 = /^(email|realEmail|branch|branchCode|branch_code|enrolmentId|enrollmentId|url|href|src|link|id|key|code|slug|tab|subTab|model|type|kind|cls|state|ownership|ownershipType|ownership_type|category|mode|scope|segment|tier|class|group|source|version|route|path|endpoint|action|jumpTab|jumpSubTab|value|token|icon|color|accent)$/i;
 const WORD_RE_V12174 = /\b(brand[\s-]+owned|joint\s+ventures?|JV|partners?|equal[\s-]+partner)\b/i;
 
 let v12115Ref = null;
@@ -289,7 +290,8 @@ function roleScopeForViewerV12174(v) {
     branchScoped: Boolean(branchScoped && !franchiseTeam && allowed.length > 0),
     allowed,
     allowedTails: allowed.map(lastSegV12174),
-    words: !isHoWordingViewerV12174(v)
+    words: !isHoWordingViewerV12174(v),
+    partnerViewer: Boolean(v.isPartner || /partner/.test(roleStr))
   };
 }
 
@@ -333,9 +335,9 @@ function scrubRoleDataV12174(payload, scope, routePath) {
   const walk = (node, depth, key, keyPath) => {
     if (budget-- <= 0 || depth > 16 || node == null) return node;
     if (typeof node === 'string') {
-      if (!scope.words || !redact || WORD_SKIP_KEY_RE_V12174.test(key || '') || node.indexOf(' ') < 0 || node.length > 4000 || !WORD_RE_V12174.test(node)) return node;
+      if (!scope.words || !redact || WORD_SKIP_KEY_RE_V12174.test(key || '') || (scope.partnerViewer && WORD_ROLE_KEY_RE_V12174.test(key || '')) || node.indexOf(' ') < 0 || node.length > 4000 || !WORD_RE_V12174.test(node)) return node;
       if (/^(https?:|\/)/.test(node)) return node;
-      const r = redact(node);
+      const r = String(redact(node)).replace(/\b(Center|Centre|Network)(?=[A-Z][a-z])/g, '$1 ');
       if (r !== node) changed++;
       return r;
     }
