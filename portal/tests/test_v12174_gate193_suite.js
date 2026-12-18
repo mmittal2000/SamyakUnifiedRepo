@@ -297,6 +297,17 @@ function fakeRes() {
         /v12174d-meritto-refresh[\s\S]{0,900}?syncLeadFromPgRowV12158\(row\)[\s\S]{0,400}?skipped: true/.test(fsrc) &&
         guardCount === 3 && /Boolean\(touchActivity\),\s*Boolean\(keepOwner\)\s*\]/.test(fsrc) && (fsrc.match(/keepOwner: true/g) || []).length >= 2);
     }
+    {
+      // v12.1.74e (TKT-2026-1189): transfer form drawn before the server catalogue arrived could never submit.
+      const v735src = read(path.join(SERVER, 'samyak_v735_forms_certs_phones_engine.js'));
+      const xfer = (v735src.match(/id: 'BRANCH_BATCH_TRANSFER'[\s\S]{0,1800}?\]\s*\n\s*\}/) || [''])[0];
+      const csrc = read(path.join(PORTAL, 'client-src', 'v700-apple-os', '01-core-dock-os-v700.js'));
+      const psrc = read(path.join(V260, 'samyak-v700-apple-os.js'));
+      check('P27 transfer form: target course optional on the server; submit never blocks on a required field that is not on screen (client-src + public)',
+        /key: 'course', label: 'Target Course \/ New Batch Slot', type: 'text', required: false/.test(xfer) &&
+        /if \(fld\.required && el && !val\)/.test(csrc) && /if \(fld\.required && el && !val\)/.test(psrc) &&
+        !/if \(fld\.required && !val\) \{\s*\n\s*if \(el && el\.focus\) el\.focus\(\);\s*\n\s*return toast\(`Please fill required field/.test(psrc));
+    }
     check('P13 every-role privacy leak scanner shipped', fs.existsSync(path.join(PORTAL, 'tests', 'samyak_v12174_privacy_leak_scanner.js')));
   }
 
