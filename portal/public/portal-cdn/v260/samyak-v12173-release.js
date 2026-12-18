@@ -532,16 +532,69 @@
     var bar = document.getElementById('s173Quick');
     var show = signedIn() && me && me.ok && me.linked && me.today && Array.isArray(me.today.punches) && !(window.STATE && window.STATE.bootstrap && window.STATE.bootstrap.viewer && window.STATE.bootstrap.viewer.isPartner);
     if (!show) { if (bar) bar.remove(); document.documentElement.classList.remove('s173-has-quick'); return; }
-    if (!bar) { bar = document.createElement('div'); bar.id = 's173Quick'; bar.className = 's173-quick'; document.body.appendChild(bar); }
+    if (!bar) { bar = document.createElement('div'); bar.id = 's173Quick'; bar.className = 's173-quick'; document.body.appendChild(bar); placeBarV12177(bar); }
     var next = me.today.next; var q = queue().length;
     var last = me.today.punches.length ? me.today.punches[me.today.punches.length - 1] : null;
-    bar.innerHTML = '<button type="button" class="s173-qbtn s173-qbtn--' + (next === 'IN' ? 'in' : 'out') + '" data-q="punch">' + (next === 'IN' ? '🟢 Punch In' : '🔴 Punch Out') + '</button>' +
+    // v12.1.77 (TKT-2026-1172): the bar sat on top of screen buttons. It can now be dragged anywhere (⠿) and
+    // folded to a small round button (–); both are remembered on this device.
+    var mini = lsGetV12177(QMIN_V12177) === '1';
+    bar.classList.toggle('s173-quick--min', mini);
+    if (mini) {
+      bar.innerHTML = '<button type="button" class="s173-qbtn s173-qbtn--' + (next === 'IN' ? 'in' : 'out') + ' s173-qbtn--round" data-q="expand" title="Show Punch bar (drag to move)" aria-label="Show Punch bar">' + (next === 'IN' ? '🟢' : '🔴') + (q ? '⏳' : '') + '</button>';
+      wireDragV12177(bar, bar.querySelector('[data-q="expand"]'), function () { lsSetV12177(QMIN_V12177, '0'); paintBar(); });
+      document.documentElement.classList.add('s173-has-quick');
+      return;
+    }
+    bar.innerHTML = '<span class="s173-qdrag" data-q="drag" title="Drag to move" aria-label="Drag to move">⠿</span>' +
+      '<button type="button" class="s173-qbtn s173-qbtn--' + (next === 'IN' ? 'in' : 'out') + '" data-q="punch">' + (next === 'IN' ? '🟢 Punch In' : '🔴 Punch Out') + '</button>' +
       '<span class="s173-qinfo">' + (last ? esc(last.type + ' ' + last.at) : 'Aaj koi punch nahi') + (q ? ' · ⏳ ' + q + ' queued' : '') + '</span>' +
-      (PULSE.travel ? '<span class="s173-badge-travel">🚗 Travel</span>' : '') + '<button type="button" class="s173-qbtn s173-qbtn--ghost" data-q="travel" title="Travel / Field mode">🚗</button>';
+      (PULSE.travel ? '<span class="s173-badge-travel">🚗 Travel</span>' : '') + '<button type="button" class="s173-qbtn s173-qbtn--ghost" data-q="travel" title="Travel / Field mode">🚗</button>' +
+      '<button type="button" class="s173-qbtn s173-qbtn--ghost" data-q="min" title="Make small" aria-label="Make the Punch bar small">–</button>';
     bar.querySelector('[data-q="punch"]').onclick = function () { openPulse({ autoStart: false }); };
     bar.querySelector('[data-q="travel"]').onclick = function () { PULSE.travel = !PULSE.travel; paintBar(); if (PULSE.travel) toast('🚗 Travel mode ON — punch karte waqt purpose chuniye.', 'ok'); };
+    bar.querySelector('[data-q="min"]').onclick = function () { lsSetV12177(QMIN_V12177, '1'); paintBar(); };
+    wireDragV12177(bar, bar.querySelector('[data-q="drag"]'), null);
     document.documentElement.classList.add('s173-has-quick');
   }
+  var QPOS_V12177 = 's173_quick_pos_v12177'; var QMIN_V12177 = 's173_quick_min_v12177';
+  function lsGetV12177(k) { try { return localStorage.getItem(k); } catch (_e) { return null; } }
+  function lsSetV12177(k, v) { try { localStorage.setItem(k, v); } catch (_e) { /* private mode */ } }
+  function clampBarV12177(bar, x, y) {
+    var w = bar.offsetWidth || 60; var h = bar.offsetHeight || 48;
+    return { x: Math.max(4, Math.min(window.innerWidth - w - 4, x)), y: Math.max(4, Math.min(window.innerHeight - h - 4, y)) };
+  }
+  function placeBarV12177(bar) {
+    var p = null; try { p = JSON.parse(lsGetV12177(QPOS_V12177) || 'null'); } catch (_e) { p = null; }
+    if (!p || typeof p.x !== 'number' || typeof p.y !== 'number') return;
+    requestAnimationFrame(function () {
+      var c = clampBarV12177(bar, p.x, p.y);
+      bar.style.left = c.x + 'px'; bar.style.top = c.y + 'px'; bar.style.right = 'auto'; bar.style.bottom = 'auto';
+    });
+  }
+  // Pointer drag on the handle. A press that moves < 6 px is a click (onTap), so the folded button still opens.
+  function wireDragV12177(bar, handle, onTap) {
+    if (!handle) return;
+    handle.style.touchAction = 'none';
+    handle.addEventListener('pointerdown', function (ev) {
+      if (ev.button != null && ev.button !== 0) return;
+      var r = bar.getBoundingClientRect(); var sx = ev.clientX; var sy = ev.clientY; var moved = false;
+      try { handle.setPointerCapture(ev.pointerId); } catch (_e) { /* old browser */ }
+      function mv(e) {
+        if (!moved && Math.abs(e.clientX - sx) + Math.abs(e.clientY - sy) < 6) return;
+        moved = true;
+        var c = clampBarV12177(bar, r.left + e.clientX - sx, r.top + e.clientY - sy);
+        bar.style.left = c.x + 'px'; bar.style.top = c.y + 'px'; bar.style.right = 'auto'; bar.style.bottom = 'auto';
+      }
+      function up() {
+        handle.removeEventListener('pointermove', mv); handle.removeEventListener('pointerup', up); handle.removeEventListener('pointercancel', up);
+        if (moved) { var b = bar.getBoundingClientRect(); lsSetV12177(QPOS_V12177, JSON.stringify({ x: Math.round(b.left), y: Math.round(b.top) })); }
+        else if (typeof onTap === 'function') onTap();
+      }
+      handle.addEventListener('pointermove', mv); handle.addEventListener('pointerup', up); handle.addEventListener('pointercancel', up);
+      ev.preventDefault();
+    });
+  }
+  window.addEventListener('resize', function () { var b = document.getElementById('s173Quick'); if (b && b.style.left) { var c = clampBarV12177(b, parseFloat(b.style.left) || 0, parseFloat(b.style.top) || 0); b.style.left = c.x + 'px'; b.style.top = c.y + 'px'; } });
   // ---- HR / Admin policy panel (HR & Payroll tab)
   var POL = { on: false, denied: false };
   function hrPolicyTab() {

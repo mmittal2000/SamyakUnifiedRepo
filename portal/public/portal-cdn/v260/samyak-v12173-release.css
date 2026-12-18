@@ -108,6 +108,10 @@
 .s173-qbtn--in { background: #059669; color: #fff; }
 .s173-qbtn--out { background: #e11d48; color: #fff; }
 .s173-qbtn--ghost { background: #f1f5f9; color: #0f172a; padding: 6px 10px; }
+.s173-qdrag { cursor: grab; user-select: none; -webkit-user-select: none; color: #94a3b8; font-size: 18px; line-height: 1; padding: 10px 4px 10px 8px; min-height: 44px; display: inline-flex; align-items: center; touch-action: none; }
+.s173-qdrag:active { cursor: grabbing; }
+.s173-quick.s173-quick--min { padding: 4px; border-radius: 999px; left: auto; max-width: none; }
+.s173-qbtn--round { width: 48px; height: 48px; padding: 0; font-size: 20px; cursor: grab; touch-action: none; }
 .s173-qinfo { font-size: 12px; color: #475569; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .s173-badge-travel { font-size: 11px; font-weight: 800; background: #fef3c7; color: #92400e; border-radius: 999px; padding: 3px 8px; white-space: nowrap; }
 @media (min-width: 821px) {

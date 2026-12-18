@@ -160,6 +160,22 @@ function isInCurfewWindowV12137(cfg, hour) {
   return s > e ? (h >= s || h < e) : (h >= s && h < e);
 }
 
+/**
+ * v12.1.77: samyak_user_sessions.last_seen was only ever the sign-in time (column default), so "who is online"
+ * read 0 for people working all day. Touch it at most once per 5 minutes per session per instance (fire-and-forget,
+ * never blocks the request, never changes status).
+ */
+const LAST_SEEN_TOUCH_V12177 = new Map();
+function touchSessionLastSeenV12177(pool, tokenHash) {
+  if (!pool || !tokenHash || process.env.SAMYAK_V12177_LAST_SEEN === '0') return;
+  const now = Date.now();
+  const prev = LAST_SEEN_TOUCH_V12177.get(tokenHash) || 0;
+  if (now - prev < 300000) return;
+  if (LAST_SEEN_TOUCH_V12177.size > 5000) LAST_SEEN_TOUCH_V12177.clear();
+  LAST_SEEN_TOUCH_V12177.set(tokenHash, now);
+  pool.query(`UPDATE samyak_user_sessions SET last_seen = NOW() WHERE token_hash = $1 AND status = 'ACTIVE'`, [tokenHash]).catch(() => {});
+}
+
 /** Middleware: device session cap + night curfew (after v12133 cookie verification). */
 function createSessionAndCurfewMiddlewareV12137(deps = {}) {
   const getPool = typeof deps.getPool === 'function' ? deps.getPool : () => null;
@@ -224,6 +240,7 @@ function createSessionAndCurfewMiddlewareV12137(deps = {}) {
           res.setHeader('Set-Cookie', 'samyak_sid=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax');
           return res.status(401).json({ ok: false, authenticated: false, code: 'SESSION_REPLACED', error: 'You signed in on another device of the same type (1 PC + 1 Mobile allowed). This session was closed — please sign in again here if needed.' });
         }
+        touchSessionLastSeenV12177(pool, th);
       }
     } catch (_e) {}
     return next();

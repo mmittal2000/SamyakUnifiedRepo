@@ -12778,6 +12778,7 @@ async function renderInfraStage(stage) {
       if (!remarks) return;
     }
     const r = await apiPost('/api/v76/corrections/act', { requestId, action, remarks }, 'CORR_ACT_' + requestId);
+    if (r && r.alreadyDecided) { try { __smykShortTtlCacheV1064.clear(); const nv = window.SamyakInstantNavV1137; if (nv && typeof nv.swrInvalidate === 'function') nv.swrInvalidate('STUDENTS'); } catch (_eC) {} return renderActiveStage(); } // v12.1.77: decided elsewhere — apiPost already toasted why
     if (!r || !r.ok) return toast((r && r.error) || 'Could not update correction request', 'warn');
     toast(`✅ Correction ${requestId} updated (${r.item.status})!`);
     renderActiveStage();

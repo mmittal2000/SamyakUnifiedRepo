@@ -1003,6 +1003,55 @@ async function repair46kAndMdrFeesInPgOnBootV760(pool) {
   return;
 }
 
+/**
+ * v12.1.77 (TKT-2026-1146/1148/1119): the corrections queue was read from PostgreSQL only once per Cloud Run
+ * instance (ensureV760Tables at boot). With minScale 2+, a correction approved on instance A stayed "Pending" on
+ * instance B, and a correction raised on A was invisible (or 404 on approve) on B. Re-read the queue's status
+ * columns from PostgreSQL (the truth) at most every 15 s for the list, and always before an approve / verify /
+ * reject. Read-only: it never writes, never auto-approves, and never touches fee amounts.
+ */
+const CORR_REFRESH_STATE_V12177 = { lastAt: 0, inFlight: null };
+async function refreshCorrectionsFromPgV12177(pool, { force = false, requestId = '' } = {}) {
+  if (!pool || process.env.SAMYAK_V12177_CORR_REFRESH === '0') return false;
+  const now = Date.now();
+  if (!force && now - CORR_REFRESH_STATE_V12177.lastAt < 15000) return false;
+  if (!force && CORR_REFRESH_STATE_V12177.inFlight) return CORR_REFRESH_STATE_V12177.inFlight;
+  const run = (async () => {
+    const sql = requestId
+      ? { text: 'SELECT * FROM samyak_corrections_queue_v760 WHERE request_id = $1', values: [requestId] }
+      : { text: 'SELECT * FROM samyak_corrections_queue_v760', values: [] };
+    const r = await pool.query(sql.text, sql.values);
+    for (const row of (r.rows || [])) {
+      const id = row.request_id;
+      if (!id) continue;
+      const hit = STATE_V760.correctionsById.get(id);
+      if (hit) {
+        if (row.status) hit.status = row.status;
+        if (row.reviewed_by != null) hit.reviewedBy = row.reviewed_by;
+        if (row.review_remarks != null) hit.reviewRemarks = row.review_remarks;
+        continue;
+      }
+      const rowObj = {
+        requestId: id, timestampIst: row.timestamp_ist, requesterEmail: row.requester_email, requesterName: row.requester_name,
+        branch: row.branch, enrolmentId: row.enrolment_id, studentName: row.student_name, category: row.category,
+        riskTier: row.risk_tier, isMoneyMutation: Boolean(row.is_money_mutation), approvalGate: row.approval_gate,
+        fieldLabel: row.field_label, oldValue: row.old_value, newValue: row.new_value, reason: row.reason,
+        proofUrl: row.proof_url, proofAttached: Boolean(row.proof_url), status: row.status || 'PENDING',
+        reviewedBy: row.reviewed_by || '', reviewRemarks: row.review_remarks || ''
+      };
+      const cls = classifyCorrectionAutoApproveV793(rowObj);
+      rowObj.isMoneyMutation = cls.isMoneyMutation;
+      rowObj.riskTier = cls.isMoneyMutation ? 'HIGH' : 'SAFE';
+      STATE_V760.correctionsById.set(id, rowObj);
+    }
+    if (!requestId) CORR_REFRESH_STATE_V12177.lastAt = Date.now();
+    return true;
+  })().catch(() => false).finally(() => { if (!requestId) CORR_REFRESH_STATE_V12177.inFlight = null; });
+  if (!requestId) CORR_REFRESH_STATE_V12177.inFlight = run;
+  return run;
+}
+const CORR_FINAL_STATUSES_V12177 = new Set(['APPROVED', 'APPLIED', 'REJECTED', 'APPLIED_BY_OWNER_V12163', 'AUTO_APPROVED']);
+
 /** v12.1.57: may this Sub-Admin give the final approval on a money correction? */
 function subAdminMoneyFinalV12157(viewer, c) {
   if (!viewer || !viewer.isSubAdmin || viewer.isEffectiveCmd || process.env.SAMYAK_V12157_SUBADMIN_FINAL === '0') return false;
@@ -1101,6 +1150,11 @@ function mountV760Routes(app, getPool, deps = {}) {
     const categoryFilter = cleanStr(req.query.type || 'ALL').toUpperCase();
     const branchFilter = cleanStr(req.query.branch || 'ALL');
     const q = cleanLow(req.query.q || '');
+
+    try {
+      const poolCorrV12177 = typeof getPool === 'function' ? getPool() : null;
+      if (STATE_V760.tablesReady) await refreshCorrectionsFromPgV12177(poolCorrV12177);
+    } catch (_) { /* fall back to the in-memory queue */ }
 
     let all = Array.from(STATE_V760.correctionsById.values());
     // Also merge MEM_STORE_V700.modifications so money/hisab escalations appear in one unified place
@@ -1261,7 +1315,15 @@ function mountV760Routes(app, getPool, deps = {}) {
       return res.json({ ok: true, item });
     }
 
+    // v12.1.77: read this request's live status from PostgreSQL first, so a stale instance can neither 404 a
+    // correction raised elsewhere nor apply one that another approver has already decided.
+    if (pool && reqId && STATE_V760.tablesReady) {
+      try { await refreshCorrectionsFromPgV12177(pool, { force: true, requestId: reqId }); } catch (_) { /* keep memory */ }
+    }
     let hit = STATE_V760.correctionsById.get(reqId);
+    if (hit && /^(APPROVE_APPLY|ACCOUNTS_VERIFY|REJECT)$/.test(action) && CORR_FINAL_STATUSES_V12177.has(String(hit.status || '').toUpperCase())) {
+      return res.status(409).json({ ok: false, alreadyDecided: true, item: hit, error: `Correction ${reqId} is already ${hit.status}${hit.reviewedBy ? ' by ' + hit.reviewedBy : ''}. Refreshing the list.` });
+    }
     if (!hit) {
       const m7 = ((v700Api.MEM_STORE_V700 && v700Api.MEM_STORE_V700.modifications) || []).find(x => x.id === reqId);
       if (m7) {
@@ -1999,6 +2061,8 @@ module.exports = {
   validateSaturdayFormChecksV760,
   saveAttachmentDataUrlV760,
   ensureV760Tables,
+  refreshCorrectionsFromPgV12177,
+  CORR_FINAL_STATUSES_V12177,
   repair46kAndMdrFeesInPgOnBootV760,
   isBrandOwnedBranchStrictV997,
   isSingleBranchBrandOwnedOrHqV998,

@@ -1180,3 +1180,15 @@
 | **Every form submits** | same | Each operational form filled with test data (proof file ≥ 8 KB) and submitted | Submit that does nothing = **release blocked**; stopped by the form's own validation = warning | None |
 | **Never touches live data** | same (Gate 192 F2–F3) | Whole run | Local test copy only (refuses any other base); read-only DB transaction; every non-GET answered in the browser; other origins aborted; sign-out / print / download / call / WhatsApp / tel / mailto never clicked | None |
 | **Staged go-live + rollback** | Cloud Run traffic | GREEN robot | Small share first, then 100 % at zero 5xx; `<10 s` rollback tags kept (≤ 6 tags; always `v1057-fallback` and the previous release) | Roll back on any 5xx |
+
+## 53. v12.1.77 Portal Issues Sweep (Gate 193) — **BUILT on `fix/v12.1.77-portal-issues`, NOT DEPLOYED** (after v12.1.74 → v12.1.76 → v12.1.75)
+
+| Rule | Where | Trigger | Outcome | Override |
+|---|---|---|---|---|
+| **Correction status comes from PostgreSQL** | `GET /api/v76/corrections` (`refreshCorrectionsFromPgV12177`, v760 engine) | List / Tasks hub / search | Status, reviewer, remarks re-read from `samyak_corrections_queue_v760` at most every 15 s per instance; rows raised on another instance appear. SELECT only | `SAMYAK_V12177_CORR_REFRESH=0` |
+| **A decided correction cannot be decided again** | `POST /api/v76/corrections/act` | APPROVE_APPLY / ACCOUNTS_VERIFY / REJECT on a request already APPROVED / APPLIED / REJECTED / APPLIED_BY_OWNER_V12163 / AUTO_APPROVED (re-read from PG first) | **409** `alreadyDecided` with who decided it; screen reloads | None |
+| **Approve only on open corrections** | Tasks hub → ✏️ Corrections | Row status not PENDING / ACCOUNTS_VERIFIED | No Approve button; open rows listed first | None |
+| **Empty onboarding queue shows recent decisions** | Tasks hub → 🧑‍💼 Onboarding Approvals | 0 pending | Last 14 days' decided joiners, read-only, same redacted API (no salary for HR / Sub-Admin) | None |
+| **Pulse punch bar never blocks the screen** | `samyak-v12173-release.js` / `.css` | Bar on screen | Drag (⠿) anywhere inside the window, fold (–) to a 48 px round button; saved per device | Clear site data resets |
+| **"Student ID or mobile" boxes accept either** | `samyak-v12165-release.js` live hints | Box whose name / placeholder mentions both an ID and a mobile | Student ID (e.g. `2604-21015`) or a 10-digit mobile passes; the hint sits under the row. Hint only, never blocks | None |
+| **Session last-seen is real** | `samyak_v12137_platform_engine.js` session middleware | Signed-in API request on an ACTIVE session | `samyak_user_sessions.last_seen = NOW()` at most every 5 min per session per instance; fire-and-forget | `SAMYAK_V12177_LAST_SEEN=0` |
