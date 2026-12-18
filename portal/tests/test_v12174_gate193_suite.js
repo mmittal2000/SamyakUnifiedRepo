@@ -310,6 +310,13 @@ function fakeRes() {
         /if \(fld\.required && el && !val\)/.test(csrc) && /if \(fld\.required && el && !val\)/.test(psrc) &&
         !/if \(fld\.required && !val\) \{\s*\n\s*if \(el && el\.focus\) el\.focus\(\);\s*\n\s*return toast\(`Please fill required field/.test(psrc));
     }
+    {
+      // v12.1.74f (18-Dec-2026): AI support tickets were filed from Bolna's early "call-disconnected" callback as "(0s)" with no summary.
+      const bsrc = read(path.join(SERVER, 'samyak_v12149_bolna_desks_engine.js'));
+      check('P28 AI calls: the early "call-disconnected" callback (no length, no summary) never files the ticket; the full "completed" callback does',
+        /const earlyDisconnectV12174f = \/\^\(CALL_DISCONNECTED\|DISCONNECTED\)\$\/\.test\(status\) && durationSec === 0 && !cleanStr\(b\.summary \|\| out\.summary\);/.test(bsrc) &&
+        /const connected = !earlyDisconnectV12174f && isCompletedStatusV12149\(status\)/.test(bsrc));
+    }
     check('P13 every-role privacy leak scanner shipped', fs.existsSync(path.join(PORTAL, 'tests', 'samyak_v12174_privacy_leak_scanner.js')));
   }
 
