@@ -697,12 +697,13 @@
       const r = b.getBoundingClientRect(); if (r.width <= 0 || r.height <= 0) return false;
       const cs = getComputedStyle(b); return cs.display !== 'none' && cs.visibility !== 'hidden';
     });
-    const lab = (b) => ((b.getAttribute('aria-label') || '') + ' ' + (b.title || '') + ' ' + (typeof b.className === 'string' ? b.className : '') + ' ' + (b.getAttribute('data-dclose') != null ? 'close' : '')).toLowerCase();
+    const lab = (b) => ((b.getAttribute('aria-label') || '') + ' ' + (b.title || '') + ' ' + (typeof b.className === 'string' ? b.className : '') + ' ' + (b.id || '') + ' ' + (b.getAttribute('data-dclose') != null ? 'close' : ''));
     const txt = (b) => (b.textContent || '').trim();
-    return ctl.find((b) => /\b(close|dismiss)\b|data-close|-close\b|close-btn|btn-close|\bx\b/.test(lab(b)) && !/save|submit|confirm|approve/i.test(txt(b)))
-      || ctl.find((b) => /^(✕|×|✖|✖️|❌|x|X)$/.test(txt(b)))
-      || ctl.find((b) => /^(✕\s*)?(close|बंद करें)$/i.test(txt(b)))
-      || ctl.find((b) => /^(✕\s*)?(cancel|रद्द करें)$/i.test(txt(b)))
+    const X = '(?:✕|×|✖️?|❌)';
+    return ctl.find((b) => /close(?!d)|dismiss|\bx\b/i.test(lab(b)) && !/save|submit|confirm|approve|send|pay/i.test(txt(b)))
+      || ctl.find((b) => new RegExp('^(' + X + '|x|X)$').test(txt(b)))
+      || ctl.find((b) => new RegExp('^(' + X + '\\s*)?(close|बंद करें)(\\s*' + X + ')?$', 'i').test(txt(b)))
+      || ctl.find((b) => new RegExp('^(' + X + '\\s*)?(cancel|रद्द करें)(\\s*' + X + ')?$', 'i').test(txt(b)))
       || null;
   }
   window.escCloseTopPopupV12174 = () => { const p = topPopup(); const c = p && closeCtl(p); if (c) { c.click(); return true; } return false; };
