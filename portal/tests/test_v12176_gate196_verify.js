@@ -237,7 +237,9 @@ const HELD = 'VOID_DUPLICATE';
     'shankar.t@example.com': { role: 'Accounts', displayName: 'Shankar Test', isAccounts: true },
     'palak.t@example.com': { role: 'Accounts', displayName: 'Other Accounts', isAccounts: true },
     'arpita.t@example.com': { role: 'Partner', displayName: 'Arpita', isArpita: true, isPartner: true },
-    'counselor.t@example.com': { role: 'Counselor', displayName: 'Counselor Test' }
+    'counselor.t@example.com': { role: 'Counselor', displayName: 'Counselor Test' },
+    'monika.t@example.com': { role: 'Sub-Admin', displayName: 'Monika Test', isSubAdmin: true },
+    'subprev.t@example.com': { role: 'Sub-Admin', displayName: 'Previewing', isSubAdmin: true, isPreviewingRole: true }
   };
   const shots = new Map([['P-1', 'h1'], ['P-2', 'h1']]);
   const FORMS = [form('P-1'), form('P-2', { submitted_by: 'Z' }), form('R-1', { submitted_by: 'X' }), form('R-2', { submitted_by: 'Y' }), form('U-1', { submitted_by: 'X', amount_rs: 700 }), form('U-2', { submitted_by: 'Y', amount_rs: 700 }), form('Q-1', { amount_rs: 1000, settlement_status: HELD }), form('Q-2')];
@@ -294,6 +296,10 @@ const HELD = 'VOID_DUPLICATE';
     check('D3 Shankar: has:true, badge = items waiting for a Yes / No (3: two real conflicts + one held entry whose amount differs from its live twin)', sc.body.has === true && sc.body.pending === 3, JSON.stringify(sc.body));
     const forb = await Promise.all(['counselor.t@example.com', 'arpita.t@example.com', 'palak.t@example.com'].map((e) => call('GET', '/api/v12176/verify/categories', null, e)));
     check('D4 categories / list are 403 for everyone but Shankar and CMD (Partner words stay with Head Office)', forb.every((r) => r.status === 403 && r.body.code === 'VERIFY_SHANKAR_CMD_ONLY_V12176'));
+    const mcat = await call('GET', '/api/v12176/verify/categories', null, 'monika.t@example.com');
+    const mcnt = await call('GET', '/api/v12176/verify/count', null, 'monika.t@example.com');
+    const pcat = await call('GET', '/api/v12176/verify/categories', null, 'subprev.t@example.com');
+    check('D4b Sub-Admins (Monika / Meghna) see Verify (CMD 19-Dec "Shankar and admins"); a Sub-Admin previewing another role does not', mcat.status === 200 && mcnt.status === 200 && mcnt.body.has === true && mcnt.body.role === 'Sub-Admin' && pcat.status === 403, JSON.stringify({ m: mcat.status, c: mcnt.body, p: pcat.status }));
     const scat = await call('GET', '/api/v12176/verify/categories', null, 'shankar.t@example.com');
     const ccat = await call('GET', '/api/v12176/verify/categories', null, 'cmd.t@example.com');
     const sk = Object.fromEntries(((scat.body && scat.body.categories) || []).map((c) => [c.key, c]));

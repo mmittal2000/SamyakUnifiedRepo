@@ -131,13 +131,16 @@ function viewerV12176(req, deps) {
   const email = cleanLow(v.email || real);
   const isCmd = Boolean(v.isEffectiveCmd);
   const isShankar = !isCmd && !v.isPartner && isShankarV12176(email, deps);
+  // v12.1.76 (CMD 19-Dec-2026: "Shankar and admins should get full insight and simple yes/no"): the Sub-Admins
+  // (Monika, Meghna) see and answer Verify too; their answer is recorded at the ACCOUNTS stage with their own name/role.
+  const isAdmin = !isCmd && !isShankar && !v.isPartner && Boolean(v.isSubAdmin) && !v.isPreviewingRole;
   return {
-    email, realEmail: real, viewAs: email !== real, isCmd, isShankar, role: cleanStr(v.role),
+    email, realEmail: real, viewAs: email !== real, isCmd, isShankar, isAdmin, role: cleanStr(v.role),
     name: cleanStr(v.displayName) || email.split('@')[0],
-    answers: isCmd || isShankar, stage: isCmd ? 'CMD' : (isShankar ? 'ACCOUNTS' : '')
+    answers: isCmd || isShankar || isAdmin, stage: isCmd ? 'CMD' : ((isShankar || isAdmin) ? 'ACCOUNTS' : '')
   };
 }
-function roleLabelV12176(v) { return v.isCmd ? 'CMD' : (v.isShankar ? 'Accounts (Shankar)' : (v.role || 'Staff')); }
+function roleLabelV12176(v) { return v.isCmd ? 'CMD' : (v.isShankar ? 'Accounts (Shankar)' : (v.isAdmin ? 'Sub-Admin' : (v.role || 'Staff'))); }
 
 // ============================================================================
 // Items + answers (latest answer by Shankar or CMD wins)
@@ -309,7 +312,7 @@ function mountV12176Routes(app, deps = {}) {
     res.setHeader('Cache-Control', 'no-store');
     const v = viewerV12176(req, deps);
     if (!v) return res.status(401).json({ ok: false, code: 'AUTH_REQUIRED_V12176', error: 'Sign in required.' });
-    if (opts.verifier && !v.answers) return res.status(403).json({ ok: false, code: 'VERIFY_SHANKAR_CMD_ONLY_V12176', error: 'Verify is answered by Shankar (Accounts) and the CMD only.' });
+    if (opts.verifier && !v.answers) return res.status(403).json({ ok: false, code: 'VERIFY_SHANKAR_CMD_ONLY_V12176', error: 'Verify is answered by Shankar (Accounts), the Sub-Admins and the CMD only.' });
     if (opts.cmd && !v.isCmd) return res.status(403).json({ ok: false, code: 'CMD_ONLY_V12176', error: 'This is for the CMD only.' });
     const pool = getPool();
     const fail = (status, error) => (opts.soft ? res.json({ ok: false, degraded: true, pending: null, error }) : res.status(status).json({ ok: false, error }));
