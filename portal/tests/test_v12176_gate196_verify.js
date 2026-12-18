@@ -1,5 +1,5 @@
 'use strict';
-/* Gate 193 — v12.1.76: "✅ Verify" tab.
+/* Gate 196 — v12.1.76: "✅ Verify" tab.
  *  A. Audience: one tab for everyone, filtered server-side to the viewer's role and branch (Accounts → Suspense,
  *     counselor → own branch, Arpita after the counselor, CMD only for suspicious items after Arpita).
  *  B. Answers are only recorded (append-only insert); View-As read-only; turn order + lock after the next stage.
@@ -179,7 +179,7 @@ const ITEMS = [
   check('D12 client: Mobile App Mode → full-screen sheet; summary tab only when server says isCmd', /smyk1214-mobile-mode/.test(cliSrc) && /s176-tab--sheet/.test(cliSrc) && /if \(V\.isCmd \|\| \(r && r\.isCmd\)\) tabs\.push\(\['summary'/.test(cliSrc));
   check('D13 duplicate-admission warning never blocks the submit (no preventDefault / disabled submit)', /only a warning; you can still submit/.test(cliSrc) && !/preventDefault|submit[^\n]{0,40}disabled\s*=\s*true/.test(cliSrc));
 
-  console.log(`\nGate 193: ${pass}/${pass + fail} passed`);
+  console.log(`\nGate 196: ${pass}/${pass + fail} passed`);
   if (fail) { console.log('FAILED: ' + failures.join(' | ')); process.exit(1); }
   process.exit(0);
-})().catch((e) => { console.error('Gate 193 crashed:', e && e.stack); process.exit(1); });
+})().catch((e) => { console.error('Gate 196 crashed:', e && e.stack); process.exit(1); });

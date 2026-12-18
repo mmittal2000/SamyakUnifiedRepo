@@ -303,6 +303,7 @@ app.use(cors({
   allowedHeaders: ['Content-Type', 'Authorization', 'X-Samyak-Origin-Key', 'X-Samyak-Sync-Key', 'X-Samyak-User', 'X-Samyak-Real-User', 'X-Samyak-Auth-Email', 'X-Samyak-Session', 'X-Samyak-Session-Token', 'X-Samyak-Sanity-Token', 'X-Samyak-Form-Origin-Token', 'X-Requested-With']
 }));
 app.use(express.json({ limit: '45mb', verify: (req, _res, buf) => { if (buf && buf.length) req.rawBody = Buffer.from(buf); } }));
+app.use(require('./samyak_v12174_privacy_lock_engine').createViewAsLockMiddlewareV12174()); // v12.1.74 Privacy lock: View-As / impersonation CMD-only (SAMYAK_V12174_PRIVACY_LOCK=0 to restore)
 app.use(samyakV12138PostAuthLock.createPostAuthIdentityLockMiddlewareV12138());
 // v12.1.52b: session lock for /api/v53/* reads (dedicated server keys only) and the private MM vault routes
 app.use(require('./samyak_v12152b_security_lock_engine').createV53GetAuthLockV12152b());
@@ -317,6 +318,8 @@ app.use(samyakV12157Approvals.createSalaryRouteLockMiddlewareV12157()); // v12.1
 // v12.1.43b (mount order = res.json wrap order: overlay runs first, then custodian strip, then salary strip)
 app.use(samyakV12143bIntegrity.createAdmissionWriteGateMiddlewareV12143b(() => pool));
 app.use(samyakV12143bIntegrity.createCustodianRbacMiddlewareV12143b({ samyakV700 }));
+app.use(require('./samyak_v12174_privacy_lock_engine').createCustodianFigureScrubMiddlewareV12174({ samyakV700 })); // v12.1.74 Privacy lock: no custodian money figure in any /api/ answer outside CMD / Sub-Admins / Shankar (own rows for a custodian)
+app.use(require('./samyak_v12174_privacy_lock_engine').createRoleDataScrubMiddlewareV12174({ samyakV700 })); // v12.1.74 Privacy lock: records by role (Franchise team / branch scope / franchise leads) + HO-only wording
 app.use(samyakV12143bIntegrity.createParityInvariantsMiddlewareV12143b(() => pool));
 app.use(samyakV12144bTasks.createParityAugmentMiddlewareV12144b()); // v12.1.44b cached watchdog + Sheets-diff totals on /api/health/parity
 app.use(samyakV12143bIntegrity.createCanonicalOverlayMiddlewareV12143b(() => pool));
@@ -420,6 +423,7 @@ samyakV12147Partner.startV12147BackgroundWorkers({
 });
 samyakV12148DeskIntel.mountV12148DeskIntelRoutes(app, { getPool: () => pool, samyakV700 });
 require('./samyak_v12154_layout_pref_engine').mountV12154LayoutPrefRoutes(app, { getPool: () => pool }); // v12.1.54 Pro Sidebar / Classic Top-Bar per-user layout preference (Gate 173)
+require('./samyak_v12174_ui_fix_engine').mountV12174UiFixRoutes(app, { getPool: () => pool, samyakV700 }); // v12.1.74 UI fix release: phone layout switch (Gate 193)
 require('./samyak_v12155_desks_engine').mountV12155DesksRoutes(app, { getPool: () => pool, samyakV700 }); // v12.1.55 live Cert/Placement phases, Courses Sheet resync, WhatsApp access matrix (Gate 174)
 samyakV12148DeskIntel.startV12148BackgroundWorkers({
   getPool: () => pool,

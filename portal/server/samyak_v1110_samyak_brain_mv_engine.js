@@ -1345,6 +1345,13 @@ async function buildRolePulseV12118(pool, actor, deps = {}, privacyFlags = {}) {
       { id: 'acc_uns', label: 'Unsettled Receipts Queue', value: String(unsettledCnt), sub: `${fmtInr(unsettledRs)} awaiting settlement`, accent: '#D97706' },
       { id: 'acc_hisab', label: 'Custodian Cash in Hand (SSOT)', value: accCash12140 ? accCash12140.display : fmtInr(hisabNet), sub: accCash12140 ? '= Network Cash · ₹0.00 variance' : 'Closed-loop Hisab ledger', accent: '#10B981' }
     ];
+    // v12.1.74 Privacy lock: the all-custodian cash card only for CMD, Sub-Admins and Shankar.
+    try {
+      const lockV12174 = require('./samyak_v12174_privacy_lock_engine');
+      const v7 = deps.samyakV700 || require('./samyak_v700_apple_os_engine');
+      const vv = v7.classifyViewerAccessV700(actor.email, '', cleanLow(actor.realEmail) || actor.email);
+      if (lockV12174.privacyLockOnV12174() && !lockV12174.isAllCustodianViewerV12174(vv)) numbers = numbers.filter((n) => n.id !== 'acc_hisab');
+    } catch (_eLockV12174) { numbers = numbers.filter((n) => n.id !== 'acc_hisab'); }
     actions = [
       { id: 'act_acc_settle', label: '💵 Cash Settlement Desk', detail: 'Verify & clear unsettled receipts', tab: 'STUDENTS', subTab: 'CASH_HISAB' },
       { id: 'act_acc_forms', label: '📋 Submitted Forms (30d)', detail: 'Audit receipts & colored copies', tab: 'STUDENTS', subTab: 'SUBMITTED_FORMS' },
