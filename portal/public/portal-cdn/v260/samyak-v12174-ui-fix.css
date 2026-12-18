@@ -212,3 +212,13 @@ tr.smyk910-stu-compact-row { cursor: pointer; }
   /* the ↑ back-to-top button (right 194px, bottom 18px) sat inside the strip pill: lift it above, left of Kanha */
   html[data-smyk12174-quick="1"] body #smyk12114BackToTopBtn, html[data-smyk12174-quick="1"] body .smyk12114-back-to-top { right: 98px !important; bottom: calc(26px + var(--smyk12174-quick-h, 0px)) !important; }
 }
+
+/* ===== B8. Partners directory fits the page on desktop (v12.1.73 carry-over: table 1269 px in a 1140 px box at 1440 Pro;
+ * the Actions column sat behind a hidden sideways scroll). Text columns wrap; status, royalty, 360 and actions stay on one line. */
+@media (min-width: 769px) {
+  html body table.smyk12128-tbl { width: 100% !important; min-width: 0 !important; }
+  html body table.smyk12128-tbl th:nth-child(-n+2), html body table.smyk12128-tbl td:nth-child(-n+2),
+  html body table.smyk12128-tbl th:nth-child(4), html body table.smyk12128-tbl td:nth-child(4),
+  html body table.smyk12128-tbl th:nth-child(5), html body table.smyk12128-tbl td:nth-child(5) { white-space: normal !important; overflow-wrap: break-word; }
+  html body table.smyk12128-tbl td:nth-child(3), html body table.smyk12128-tbl td:nth-child(6), html body table.smyk12128-tbl td:nth-child(7), html body table.smyk12128-tbl td:last-child { white-space: nowrap !important; }
+}
