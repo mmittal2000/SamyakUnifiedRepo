@@ -1401,11 +1401,13 @@ async function resolveUserFastV450(creds, resolveVerifiedUser, pool) {
   if (verifiedEm && portalUsersByEmail.has(verifiedEm)) {
     const realUser = portalUsersByEmail.get(verifiedEm);
     const imp = resolveCanonicalLoginEmail(creds && (creds.impersonateEmail || creds.viewAsEmail));
-    const canImp = Boolean(
+    const canImpV1 = Boolean(
       realUser.canViewAllBranches ||
       ['mmittal2000@gmail.com', 'smilewithmahak@gmail.com', 'monikasain223@gmail.com'].includes(verifiedEm) ||
       /\b(SUPERADMIN|ADMIN|SUB-ADMIN|HR-HEAD|PLACEMENTS)\b/i.test(cleanStr(realUser.role))
     );
+    // v12.1.74 Privacy lock: classic-screen impersonation is CMD-only.
+    const canImp = require('./samyak_v12174_privacy_lock_engine').legacyImpersonationAllowedV12174(verifiedEm, canImpV1);
     if (imp && canImp && imp !== 'mmittal2000@gmail.com' && portalUsersByEmail.has(imp)) {
       return { ...portalUsersByEmail.get(imp), isImpersonating: true, realEmail: verifiedEm };
     }

@@ -1,5 +1,5 @@
 'use strict';
-/* Gate 193 — v12.1.77: Portal Issues sweep (18-Dec-2026, CMD: "look into all the issues that are logged ... fix them").
+/* Gate 195 — v12.1.77: Portal Issues sweep (18-Dec-2026, CMD: "look into all the issues that are logged ... fix them").
  *  A. Corrections queue reads its status from PostgreSQL (truth) — every Cloud Run instance, not just the one that
  *     booted with it (TKT-2026-1146 / 1148 / 1119) — and an already-decided correction can never be applied twice.
  *  B. Tasks hub: decided corrections carry no Approve button and sit below open ones (TKT-2026-1115 / 1116); an empty
@@ -77,6 +77,18 @@ function check(name, cond, detail) {
   check('C2 drag clamps inside the window and a tap (< 6 px) still opens', /function clampBarV12177/.test(pulseSrc) && /< 6\) return;/.test(pulseSrc) && /else if \(typeof onTap === 'function'\) onTap\(\)/.test(pulseSrc));
   check('C3 handle is a 44 px touch target; folded button is 48 px round', /\.s173-qdrag \{[^}]*min-height: 44px/.test(pulseCss) && /\.s173-qbtn--round \{ width: 48px; height: 48px/.test(pulseCss));
   check('C4 punch still opens the Pulse screen (no punch logic changed)', /bar\.querySelector\('\[data-q="punch"\]'\)\.onclick = function \(\) \{ openPulse\(\{ autoStart: false \}\); \};/.test(pulseSrc));
+  // Merged after v12.1.73a (Kanha launcher fix) and v12.1.74 (C3b punch-strip stacking).
+  const deskRule = (pulseCss.match(/@media \(min-width: 821px\) \{\s*\.s173-quick \{([^}]*)\}/) || [])[1] || '';
+  const phoneRule = (pulseCss.match(/@media \(max-width: 820px\) \{\s*\.s173-quick \{([^}]*)\}/) || [])[1] || '';
+  const minRule = (pulseCss.match(/\.s173-quick\.s173-quick--min \{([^}]*)\}/) || [])[1] || '';
+  check('C5 default (not dragged) place is still v12.1.73a: desktop right 196 px, phone right 140 px; the fold keeps that right edge',
+    /right: 196px/.test(deskRule) && /right: 140px/.test(phoneRule) && !/right:/.test(minRule) && !/(^|[^-])(left|top):\s*\d/.test(minRule), `desk=${deskRule} phone=${phoneRule} min=${minRule}`);
+  check('C6 bar is placed from the saved spot only when one was saved (no saved spot → CSS default place)',
+    /if \(!p \|\| typeof p\.x !== 'number' \|\| typeof p\.y !== 'number'\) return;/.test(pulseSrc));
+  const fixJs = read(path.join(V260, 'samyak-v12174-ui-fix.js'));
+  check('C7 v12.1.74 C3b stacks Kanha / page room above the strip only while it is docked (a dragged strip does not lift Kanha)',
+    /const docked = Boolean\(q && !q\.style\.left && !q\.style\.top\);/.test(fixJs) && /const shown = Boolean\(docked && /.test(fixJs) &&
+    /window\.measureQuickStripV12174\(\)/.test(pulseSrc));
 
   console.log('D. Student ID or mobile hint');
   const m = hintSrc.match(/var ID_OR_MOBILE_V12177 = (\{ test: function \(v\) \{[\s\S]*?\} \});/);
@@ -108,7 +120,7 @@ function check(name, cond, detail) {
   try { execFileSync(process.execPath, [path.join(PORTAL, 'scripts', 'build_boot_bundles_v12154.js'), '--check'], { cwd: PORTAL, encoding: 'utf8', stdio: 'pipe' }); bundlesOk = true; } catch (_e) { bundlesOk = false; }
   check('F4 boot bundles fresh', bundlesOk);
 
-  console.log(`\nGate 193: ${pass}/${pass + fail} passed`);
+  console.log(`\nGate 195: ${pass}/${pass + fail} passed`);
   if (fail) { console.log('FAILED: ' + failures.join(' | ')); process.exit(1); }
   process.exit(0);
-})().catch((e) => { console.error('Gate 193 crashed:', e && e.stack); process.exit(1); });
+})().catch((e) => { console.error('Gate 195 crashed:', e && e.stack); process.exit(1); });

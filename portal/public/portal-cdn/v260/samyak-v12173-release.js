@@ -587,7 +587,11 @@
       }
       function up() {
         handle.removeEventListener('pointermove', mv); handle.removeEventListener('pointerup', up); handle.removeEventListener('pointercancel', up);
-        if (moved) { var b = bar.getBoundingClientRect(); lsSetV12177(QPOS_V12177, JSON.stringify({ x: Math.round(b.left), y: Math.round(b.top) })); }
+        if (moved) {
+          var b = bar.getBoundingClientRect(); lsSetV12177(QPOS_V12177, JSON.stringify({ x: Math.round(b.left), y: Math.round(b.top) }));
+          // v12.1.74 C3b stacks Kanha / page room above the strip only while it sits in its own bottom place.
+          if (typeof window.measureQuickStripV12174 === 'function') { try { window.measureQuickStripV12174(); } catch (_e) { /* layer absent */ } }
+        }
         else if (typeof onTap === 'function') onTap();
       }
       handle.addEventListener('pointermove', mv); handle.addEventListener('pointerup', up); handle.addEventListener('pointercancel', up);
