@@ -1182,7 +1182,7 @@
 | **Never touches live data** | same (Gate 192 F2–F3) | Whole run | Local test copy only (refuses any other base); read-only DB transaction; every non-GET answered in the browser; other origins aborted; sign-out / print / download / call / WhatsApp / tel / mailto never clicked | None |
 | **Staged go-live + rollback** | Cloud Run traffic | GREEN robot | Small share first, then 100 % at zero 5xx; `<10 s` rollback tags kept (≤ 6 tags; always `v1057-fallback` and the previous release) | Roll back on any 5xx |
 
-## 53. v12.1.74 UI Fix Release (Gate 193) — **IN BUILD** (branch `release/v12.1.74`)
+## 53. v12.1.74 UI Fix Release (Gate 193) — **LIVE 100 % since 19-Dec-2026 03:43 IST** on `samyak-portal-v3-00872-naw` (tag `v12174`, build `590f1e8`; one step 0 → 100 %; R-REL-01 GREEN: full run 22/26 roles clean, CMD + Sub-Admin re-run alone 4/4 clean, 0 failures — first-run CMD/Monika failures were test-copy DB-pool starvation from two robots at once; CMD MacBook sanity 12/12; post-live 0 × 5xx, `/api/health/parity` ok; rollback `v12173h` = `00854-wej`, `v1057-fallback` = `00670-moj`)
 | Rule | Where | Trigger | Behaviour | Notes |
 |---|---|---|---|---|
 | **Phone layout switch** | `GET/PUT /api/v12174/ui-flags` · `portal_settings.ui_mobile_shell_v12174` | page load (GET) · CMD tap in Admin (PUT) | GET any signed-in user; PUT CMD only (`403 CMD_ONLY` otherwise, `400` unless `mobileShell` is boolean); no row = ON; 30 s server cache | The release writes no row; only the CMD's own tap does |
