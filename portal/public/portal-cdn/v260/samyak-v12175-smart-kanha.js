@@ -1,5 +1,5 @@
 /* ============================================================================
- * SAMYAK ONE PORTAL v12.1.75 (Gate 193) — Smart Kanha Ji (client)
+ * SAMYAK ONE PORTAL v12.1.75 (Gate 194) — Smart Kanha Ji (client)
  *  1. Remembers the signed-in person's LAST FAILED portal call (status, code, message, which action — never the
  *     request body, never query strings) for 20 minutes, so "yeh error kyun aaya?" explains that exact failure.
  *  2. Adds { lastFailureV12175, screenV12175 } to the person's own Ask Kanha questions (same-origin only).

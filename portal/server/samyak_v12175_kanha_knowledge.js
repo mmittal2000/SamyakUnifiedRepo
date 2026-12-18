@@ -1,7 +1,7 @@
 'use strict';
 /**
  * ============================================================================
- * SAMYAK ONE PORTAL v12.1.75 (Gate 193) — "Smart Kanha Ji" knowledge tables
+ * SAMYAK ONE PORTAL v12.1.75 (Gate 194) — "Smart Kanha Ji" knowledge tables
  * ============================================================================
  * Pure data + pure functions (no DB, no network). Read by samyak_v12175_smart_kanha_engine.js.
  *

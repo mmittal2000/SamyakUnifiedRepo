@@ -1,5 +1,5 @@
 /* ============================================================================
- * SAMYAK ONE PORTAL v12.1.75 (Gate 193) — Student Ask Kanha (standalone student portal, /?student=1)
+ * SAMYAK ONE PORTAL v12.1.75 (Gate 194) — Student Ask Kanha (standalone student portal, /?student=1)
  * Student ID + last 4 mobile digits → 2-hour signed token (kept in sessionStorage only) → questions about the
  * student's OWN fees, receipts, course, batch, exam and certificate. Read-only. Hinglish by default.
  * ============================================================================ */

@@ -1,5 +1,5 @@
 'use strict';
-/* Gate 193 — v12.1.75 "Smart Kanha Ji": Ask Kanha explains errors, "why can't I", "where is", hands how-to to the
+/* Gate 194 — v12.1.75 "Smart Kanha Ji": Ask Kanha explains errors, "why can't I", "where is", hands how-to to the
  * v12.1.73 SOPs, answers students about their own record only, and says "not sure" + Report-to-team instead of guessing.
  *  A. Error catalog built from the code (fresh, every entry mapped to a plain reason + fix + who).
  *  B. 150+ question evaluation (≥ 40 error, ≥ 30 why-can't, 5 roles + students): ≥ 95 %, 0 leaks, 0 made-up.
@@ -158,7 +158,7 @@ const idxSrc = read(path.join(SERVER, 'index.js'));
     // Students
     delete process.env.SAMYAK_SESSION_HMAC_SECRET; delete process.env.SAMYAK_FACE_EMBED_KEY;
     check('D13 student session → 503 when no signing key is configured (fail closed)', (await call('POST', '/api/public/v12175/student-kanha/session', { enrolmentId: STU.eid, mobileLast4: '4321' })).status === 503);
-    process.env.SAMYAK_SESSION_HMAC_SECRET = 'gate193-test-only-not-a-secret';
+    process.env.SAMYAK_SESSION_HMAC_SECRET = 'gate194-test-only-not-a-secret';
     check('D14 bad input → 400', (await call('POST', '/api/public/v12175/student-kanha/session', { enrolmentId: 'abc', mobileLast4: '12' })).status === 400);
     const wrong = await call('POST', '/api/public/v12175/student-kanha/session', { enrolmentId: STU.eid, mobileLast4: '0000' }, null, { 'x-forwarded-for': '10.0.0.2' });
     const nomob = await call('POST', '/api/public/v12175/student-kanha/session', { enrolmentId: '2609-40404', mobileLast4: '0000' }, null, { 'x-forwarded-for': '10.0.0.2' });
@@ -198,7 +198,7 @@ const idxSrc = read(path.join(SERVER, 'index.js'));
   const boot = require(path.join(SERVER, 'samyak_v12154_boot_assets.js'));
   const bundles = JSON.parse(read(path.join(V260, 'samyak-bundles-v12154.json')));
   check('E5 assets wired: boot DEFER + classic tag + student page + rebuilt boot bundle', JSON.stringify(boot).includes('samyak-v12175-smart-kanha.js') &&
-    /samyak-v12175-smart-kanha\.js\?v=12175&g=193/.test(read(path.join(SERVER, 'mumbai_v34_hybrid_engine.js'))) &&
+    /samyak-v12175-smart-kanha\.js\?v=12175&g=194/.test(read(path.join(SERVER, 'mumbai_v34_hybrid_engine.js'))) &&
     /samyak-v12175-student-kanha\.js/.test(read(path.join(SERVER, 'samyak_v840_ecosystem_lms_roi_student_engine.js'))) &&
     (bundles.boot.files || []).includes('samyak-v12175-smart-kanha.js') && fs.existsSync(path.join(V260, bundles.boot.file)));
 
@@ -261,7 +261,7 @@ const idxSrc = read(path.join(SERVER, 'index.js'));
   }
   check('G7 client Pulse ESS button opens a fixed path only', /window\.open\('\/pulse\/ess', '_blank', 'noopener'\)/.test(cliSrc));
 
-  console.log(`\nGate 193: ${pass}/${pass + fail} passed`);
+  console.log(`\nGate 194: ${pass}/${pass + fail} passed`);
   if (fail) { console.log('FAILED: ' + failures.join(' | ')); process.exit(1); }
   process.exit(0);
-})().catch((e) => { console.error('Gate 193 crashed:', e && e.stack); process.exit(1); });
+})().catch((e) => { console.error('Gate 194 crashed:', e && e.stack); process.exit(1); });

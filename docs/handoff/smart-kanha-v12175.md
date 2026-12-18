@@ -1,6 +1,14 @@
-# Handoff — Smart Kanha Ji v12.1.75 (Gate 193)
+# Handoff — Smart Kanha Ji v12.1.75 (Gate 194; was Gate 193 before the v12.1.74 merge)
 
 Written 18-Dec-2026 ~11:55 IST by the MacBook Air session, which is stopping (CMD travelling). The iMac session takes over from here.
+
+## Update 18-Dec-2026 (iMac session): merged with v12.1.74
+
+- `origin/release/v12.1.74` (`c43c109`) merged in (merge commit, no rebase). v12.1.75 is now **Gate 194, Bible §2.49, Registry §54**, marked IN BUILD.
+- Boot bundles rebuilt; error catalog rebuilt (2,215 / 197 files); Gate 173 classic count 45 / 27.
+- Merge checks: Gate 194 66/66, eval 280/281 (Y09), Gate 193 97/97, Gate 192 100/100, Gate 173 158/158, bundles `--check` OK.
+- Step 2 below (rebase) is replaced by this merge. Still to do: Verify landing on main (merge main again if it moves), the full R-REL-01 robot on the merged build, deploy, traffic, LIVE docs, email.
+- Go-live order now: v12.1.74 → v12.1.75 → v12.1.77 → v12.1.76.
 
 ## Where the code is
 
@@ -30,7 +38,7 @@ Written 18-Dec-2026 ~11:55 IST by the MacBook Air session, which is stopping (CM
 | Error catalog `node portal/scripts/build_v12175_error_catalog.js --check` | OK (2,208 / 194 files) |
 | Eval `node portal/tests/run_v12175_kanha_eval.js` | 280 / 281 (99.6 %), 0 leaks (incl. HO words), 0 made-up. Only miss: Y09, which is v12.1.73's SOP matcher |
 | Held-out first run (honest unseen score) | 57 / 65 = 87.7 % |
-| Gate 193 `node portal/tests/test_v12175_gate193_suite.js` | 66 / 66 |
+| Gate 194 (was 193) `node portal/tests/test_v12175_gate194_suite.js` | 66 / 66 |
 | Gate 192, Gate 192 data-trust, Gate 184, Gate 177, Gate 176 | 99 / 99 · pass · 68 / 68 · 50 / 50 · 119 / 119 |
 | Gate 173 (boot bundles + browser) | 158 / 158 (on c36042c; client unchanged since) |
 | Gate 160 | 82 / 84. The 2 failures (5h, 5i approvals queues) fail the same way on unchanged main |

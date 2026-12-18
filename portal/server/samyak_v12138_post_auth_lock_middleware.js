@@ -109,6 +109,8 @@ function canClassifyViewAsV12138(targetEmail, vaRole, verifiedReal) {
       return Boolean(v && cleanLow(v.email) === cleanLow(targetEmail));
     }
   } catch (_eV7) {}
+  // v12.1.74 Privacy lock: if the classifier cannot load, View-As falls back to CMD-only (never the admin list).
+  if (process.env.SAMYAK_V12174_PRIVACY_LOCK !== '0') return cleanLow(verifiedReal) === CMD_EMAIL_V12138;
   return VIEW_AS_ADMIN_EMAILS_V12138.has(cleanLow(verifiedReal)) && (cleanLow(targetEmail) !== CMD_EMAIL_V12138 || cleanLow(verifiedReal) === CMD_EMAIL_V12138);
 }
 
@@ -170,7 +172,10 @@ function createPostAuthIdentityLockMiddlewareV12138() {
 
     const bodyActor = cleanLow((req.body && req.body.actorEmail) || '');
     const bodyReal = cleanLow((req.body && req.body.realEmail) || '');
-    const isPrivAdmin = VIEW_AS_ADMIN_EMAILS_V12138.has(verifiedReal);
+    // v12.1.74 Privacy lock: only the real CMD may set a different acting / real identity on a save.
+    const isPrivAdmin = process.env.SAMYAK_V12174_PRIVACY_LOCK !== '0'
+      ? verifiedReal === CMD_EMAIL_V12138
+      : VIEW_AS_ADMIN_EMAILS_V12138.has(verifiedReal);
     if (!isPrivAdmin) {
       if (bodyReal && bodyReal !== verifiedReal) {
         return res.status(403).json({ ok: false, error: 'Spoofed realEmail blocked (403).' });

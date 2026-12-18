@@ -1,7 +1,7 @@
 'use strict';
 /**
  * ============================================================================
- * SAMYAK ONE PORTAL v12.1.75 (Gate 193) — "Smart Kanha Ji"
+ * SAMYAK ONE PORTAL v12.1.75 (Gate 194) — "Smart Kanha Ji"
  * ============================================================================
  * Ask Kanha becomes a real helper, not just navigation. Mounted IN FRONT of the v12.1.73 SOP pre-route and the
  * v12115 brain on /api/kanha/chat + /api/v12115/kanha/ask (same verified identity; the v12.1.65 Partner lock and
@@ -31,7 +31,7 @@ const crypto = require('crypto');
 const K = require('./samyak_v12175_kanha_knowledge');
 
 const VER_V12175 = 'v12.1.75';
-const GATE_V12175 = 'Gate 193';
+const GATE_V12175 = 'Gate 194';
 let CATALOG_V12175 = { count: 0, entries: [] };
 try { CATALOG_V12175 = require('./samyak_v12175_error_catalog.json'); } catch (_e) { /* built by portal/scripts/build_v12175_error_catalog.js */ }
 

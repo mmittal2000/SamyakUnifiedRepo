@@ -47,7 +47,15 @@ module.exports = function createSamyakV3Router({ pool, storageBucket = null }) {
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
     next();
-  }, express.static(path.join(__dirname, '..', 'public', 'portal-cdn')));
+  }, express.static(path.join(__dirname, '..', 'public', 'portal-cdn')), (req, res, next) => {
+    // v12.1.74c (P0 18-Dec-2026): the file is NOT in this build. Never let a "not found" for a versioned file be cached.
+    // During a staged rollout a new page's new bundle name reached the old revision, its 404 went out as
+    // "public, max-age=31536000, immutable", Cloudflare kept it, and at 100% everyone got an unstyled page.
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('CDN-Cache-Control', 'no-store');
+    res.setHeader('Cloudflare-CDN-Cache-Control', 'no-store');
+    next();
+  });
 
   // 2. Fixed Delta Export Endpoint (Strictly PORTAL_LIVE — prevents 356-row CLOUD_SYNC echo!)
   router.get('/api/admin/export-delta', async (req, res) => {

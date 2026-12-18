@@ -38,7 +38,8 @@ const CSS = [
   '/portal-cdn/v260/samyak-v12162-ux.css',
   '/portal-cdn/v260/samyak-v12163-truth-ops.css',
   '/portal-cdn/v260/samyak-v12169-release.css',
-  '/portal-cdn/v260/samyak-v12173-release.css'
+  '/portal-cdn/v260/samyak-v12173-release.css',
+  '/portal-cdn/v260/samyak-v12174-ui-fix.css'
 ];
 
 // Render-blocking synchronous script in <head> (inlined in bundle mode).
@@ -88,7 +89,8 @@ const DEFER = [
   '/portal-cdn/v260/samyak-v12173-release.js',
   '/portal-cdn/v260/samyak-v12175-smart-kanha.js',
   '/portal-cdn/v260/samyak-v1214-mobile-app-camera-attendance.min.js',
-  '/portal-cdn/v260/samyak-v1215-cert-forms-settlement-hisab.min.js'
+  '/portal-cdn/v260/samyak-v1215-cert-forms-settlement-hisab.min.js',
+  '/portal-cdn/v260/samyak-v12174-ui-fix.js'
 ];
 
 // The 7 stage-2 "core" bundles v860 (CORE_BOOT_BUNDLES_V1064) injects at boot, in that order: [meta name, url].

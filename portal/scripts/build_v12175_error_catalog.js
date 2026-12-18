@@ -10,7 +10,7 @@
  * Email addresses and phone-like secrets in messages are redacted. Test / cert-suite files are skipped.
  *
  * Usage: node portal/scripts/build_v12175_error_catalog.js [--check]
- *   --check  exits 1 if the committed catalog is stale (used by the Gate 193 suite; line numbers are ignored).
+ *   --check  exits 1 if the committed catalog is stale (used by the Gate 194 suite; line numbers are ignored).
  */
 const fs = require('fs');
 const path = require('path');
