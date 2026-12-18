@@ -121,7 +121,8 @@
   // Multi-Course / Secondary Mobile Sibling Banner on Student Lookup (e.g., 8290602473 -> 2611-21379 & 2611-21178!)
   const _prevLookupV800 = window.lookupStudentForFormV751;
   window.lookupStudentForFormV751 = async function (optEid) {
-    const qVal = (optEid || ((document.getElementById('smyk751Field_enrolmentId') || {}).value) || '').trim();
+    const qRawV12174g = (optEid || ((document.getElementById('smyk751Field_enrolmentId') || {}).value) || '').trim();
+    const qVal = typeof window.normalizeStudentIdBoxV12174g === 'function' ? window.normalizeStudentIdBoxV12174g(qRawV12174g) : qRawV12174g; // v12.1.74g
     if (!qVal) return _prevLookupV800 ? _prevLookupV800(optEid) : null;
 
     const r = await get800(`/api/v735/forms/prefill-student?enrolmentId=${encodeURIComponent(qVal)}`).catch(() => null);

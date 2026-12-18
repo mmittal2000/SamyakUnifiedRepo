@@ -10926,9 +10926,23 @@ async function renderInfraStage(stage) {
     if (disp) disp.textContent = inr(sum);
   };
 
+  // v12.1.74g P0 (18-Dec-2026): the Student ID box sometimes held the same ID several times ("2612-21056" x4,
+  // phone keyboard suggestions) and the form saved it like that - no receipt could ever be written. A repeated ID
+  // becomes one ID; anything else stays as typed (the server resolves a mobile or refuses an unknown ID).
+  window.normalizeStudentIdBoxV12174g = function (raw) {
+    const s = String(raw == null ? '' : raw).trim();
+    const parts = s.split(/[\s,;|/\u00b7\u2022]+/).filter(Boolean);
+    if (parts.length > 1 && parts.every((p) => /^\d{4}-\d{4,6}[A-Za-z]?$/.test(p))) {
+      const uniq = Array.from(new Set(parts.map((p) => p.toUpperCase())));
+      if (uniq.length === 1) return uniq[0];
+    }
+    return s;
+  };
+
   window.lookupStudentForFormV751 = async function (optEid) {
     const input = document.getElementById('smyk751Field_enrolmentId');
-    const eid = (optEid || (input && input.value) || '').trim();
+    const eid = window.normalizeStudentIdBoxV12174g((optEid || (input && input.value) || '').trim());
+    if (input && !optEid && eid && input.value !== eid) input.value = eid;
     if (!eid) return toast('Enter a Student Enrolment ID (e.g. 2610-21878) to auto-fill.', 'warn');
     const r = await apiGet(`/api/v735/forms/prefill-student?enrolmentId=${encodeURIComponent(eid)}`, 'prefill_' + eid);
     if (!r || !r.ok || !r.student) {
@@ -11223,7 +11237,7 @@ async function renderInfraStage(stage) {
         <div data-field-wrap="${esc(fld.key)}" style="display:flex;flex-direction:column;gap:4px;min-width:0;max-width:100%;box-sizing:border-box;">
           <label for="${fid}" style="font-size:12px;font-weight:800;color:var(--text-primary,#334155);">${esc(fld.label)} ${reqStar}</label>
           <div class="smyk1218-enrol-fetch-wrap" style="display:flex;gap:8px;width:100%;min-width:0;align-items:center;">
-            <input id="${fid}" class="filter700-input" style="flex:1;min-width:0;width:100%;box-sizing:border-box;" value="${esc(STATE.v751.prefillStudentId)}" placeholder="${esc(fld.placeholder || '2612-21005')}" oninput="${certResetHook}" onkeydown="if(event.key==='Enter'){event.preventDefault();window.lookupStudentForFormV751();}" onblur="if(this.value&&this.value.trim().length>=5&&('${esc(activeDef.id)}'==='STUDENT_LOAN_NBFC'||'${esc(activeDef.id)}'==='CERTIFICATE_CCF')){window.lookupStudentForFormV751(this.value.trim());}"/>
+            <input id="${fid}" class="filter700-input" style="flex:1;min-width:0;width:100%;box-sizing:border-box;" value="${esc(STATE.v751.prefillStudentId)}" placeholder="${esc(fld.placeholder || '2612-21005')}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" oninput="${certResetHook}" onkeydown="if(event.key==='Enter'){event.preventDefault();window.lookupStudentForFormV751();}" onblur="if(window.normalizeStudentIdBoxV12174g)this.value=window.normalizeStudentIdBoxV12174g(this.value);if(this.value&&this.value.trim().length>=5&&('${esc(activeDef.id)}'==='STUDENT_LOAN_NBFC'||'${esc(activeDef.id)}'==='CERTIFICATE_CCF')){window.lookupStudentForFormV751(this.value.trim());}"/>
             <button type="button" id="smyk1218AutoFetchBtn" class="btn700 btn700-blue" style="flex-shrink:0;white-space:nowrap;padding:7px 11px;font-size:12px;" onclick="window.lookupStudentForFormV751()">🔍 Auto Fetch</button>
           </div>
         </div>`;
@@ -11960,7 +11974,12 @@ async function renderInfraStage(stage) {
       const payload = { enforceUiAttachments: false, creditFullGross: true, allowCourseUpgradeOverpay: true };
       for (const fld of (def.fields || [])) {
         const el = formScope.querySelector('#smyk751Field_' + fld.key) || document.getElementById('smyk751Field_' + fld.key);
-        const val = el ? String(el.value || '').trim() : '';
+        let val = el ? String(el.value || '').trim() : '';
+        // v12.1.74g P0: one Student ID only (a repeated ID collapses to one before it is saved).
+        if (fld.type === 'enrolment_lookup' && val && typeof window.normalizeStudentIdBoxV12174g === 'function') {
+          const oneIdV12174g = window.normalizeStudentIdBoxV12174g(val);
+          if (oneIdV12174g !== val) { val = oneIdV12174g; if (el) el.value = oneIdV12174g; }
+        }
         // v12.1.74e (TKT-2026-1189): a required field that is not on screen (form drawn before the
         // server catalogue arrived) cannot be filled - don't block the submit on it; the server checks.
         if (fld.required && el && !val) {

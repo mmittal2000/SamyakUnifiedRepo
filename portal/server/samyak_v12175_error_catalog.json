@@ -1,7 +1,7 @@
 {
  "version": "v12.1.75",
  "generatedFrom": "portal/server/*.js (error: literals + code: constants)",
- "files": 197,
+ "files": 198,
  "count": 2216,
  "entries": [
   {
@@ -91,7 +91,7 @@
    "message": "\"…\" is not in the official Samyak Courses list. Please pick the course from the searchable dropdown.",
    "status": 400,
    "file": "portal/server/samyak_v12137_zero_hold_form_lock_engine.js",
-   "line": 354,
+   "line": 440,
    "id": "E0010"
   },
   {
@@ -1351,7 +1351,7 @@
    "message": "BOLNA_SUPPORT_MANAGER_MOBILE_NOT_CONFIGURED",
    "status": 0,
    "file": "portal/server/samyak_v12149_bolna_desks_engine.js",
-   "line": 1051,
+   "line": 1055,
    "id": "E0150"
   },
   {
@@ -1486,7 +1486,7 @@
    "message": "Branch isolation: Unauthorized receipt view.",
    "status": 0,
    "file": "portal/server/samyak_v830_saturday_8capabilities_and_eod_engine.js",
-   "line": 864,
+   "line": 872,
    "id": "E0165"
   },
   {
@@ -1495,7 +1495,7 @@
    "message": "Branch isolation: You do not have access to this student record.",
    "status": 0,
    "file": "portal/server/samyak_v830_saturday_8capabilities_and_eod_engine.js",
-   "line": 683,
+   "line": 691,
    "id": "E0166"
   },
   {
@@ -1648,7 +1648,7 @@
    "message": "Brand-Owned Branch Cash Passbook is restricted from Partner accounts.",
    "status": 403,
    "file": "portal/server/samyak_v830_saturday_8capabilities_and_eod_engine.js",
-   "line": 1916,
+   "line": 1924,
    "id": "E0183"
   },
   {
@@ -2008,7 +2008,7 @@
    "message": "checklistId is required.",
    "status": 400,
    "file": "portal/server/samyak_v830_saturday_8capabilities_and_eod_engine.js",
-   "line": 1504,
+   "line": 1512,
    "id": "E0223"
   },
   {
@@ -2035,7 +2035,7 @@
    "message": "Click-to-call is not configured.",
    "status": 503,
    "file": "portal/server/samyak_v12149_bolna_desks_engine.js",
-   "line": 1347,
+   "line": 1351,
    "id": "E0226"
   },
   {
@@ -2215,7 +2215,7 @@
    "message": "Corporate Bookings & Dropout Waterfall is restricted to internal Samyak leadership & operations.",
    "status": 403,
    "file": "portal/server/samyak_v830_saturday_8capabilities_and_eod_engine.js",
-   "line": 1360,
+   "line": 1368,
    "id": "E0246"
   },
   {
@@ -2233,7 +2233,7 @@
    "message": "Corporate Sheets Parity Audit is restricted.",
    "status": 403,
    "file": "portal/server/samyak_v830_saturday_8capabilities_and_eod_engine.js",
-   "line": 1533,
+   "line": 1541,
    "id": "E0248"
   },
   {
@@ -2251,7 +2251,7 @@
    "message": "Corporate waterfall export restricted from Partner logins.",
    "status": 0,
    "file": "portal/server/samyak_v830_saturday_8capabilities_and_eod_engine.js",
-   "line": 1064,
+   "line": 1072,
    "id": "E0250"
   },
   {
@@ -3097,7 +3097,7 @@
    "message": "Enrolment ID is required.",
    "status": 0,
    "file": "portal/server/samyak_v830_saturday_8capabilities_and_eod_engine.js",
-   "line": 668,
+   "line": 676,
    "id": "E0344"
   },
   {
@@ -3880,7 +3880,7 @@
    "message": "Hard Financial Firewall: Financial field \"…\" cannot be edited in Quick-Edit Grid. Submit a Fee Receipt or Correction Request.",
    "status": 403,
    "file": "portal/server/samyak_v830_saturday_8capabilities_and_eod_engine.js",
-   "line": 2074,
+   "line": 2082,
    "id": "E0431"
   },
   {
@@ -4240,7 +4240,7 @@
    "message": "Internal Accounts/Hisab export restricted.",
    "status": 0,
    "file": "portal/server/samyak_v830_saturday_8capabilities_and_eod_engine.js",
-   "line": 1070,
+   "line": 1078,
    "id": "E0471"
   },
   {
@@ -4312,7 +4312,7 @@
    "message": "Invalid callback token.",
    "status": 401,
    "file": "portal/server/samyak_v12149_bolna_desks_engine.js",
-   "line": 1348,
+   "line": 1352,
    "id": "E0479"
   },
   {
@@ -5833,7 +5833,7 @@
    "message": "no pool",
    "status": 0,
    "file": "portal/server/samyak_v12141_revenue_parity_engine.js",
-   "line": 161,
+   "line": 175,
    "id": "E0648"
   },
   {
@@ -5932,7 +5932,7 @@
    "message": "No student quick-edits supplied.",
    "status": 400,
    "file": "portal/server/samyak_v830_saturday_8capabilities_and_eod_engine.js",
-   "line": 2064,
+   "line": 2072,
    "id": "E0659"
   },
   {
@@ -6976,7 +6976,7 @@
    "message": "Partner accounts cannot trigger corporate SQL sync.",
    "status": 403,
    "file": "portal/server/samyak_v830_saturday_8capabilities_and_eod_engine.js",
-   "line": 1138,
+   "line": 1146,
    "id": "E0775"
   },
   {
@@ -7066,7 +7066,7 @@
    "message": "Partner self-revocation must go through Due Fee Receipt or Correction Queue.",
    "status": 403,
    "file": "portal/server/samyak_v830_saturday_8capabilities_and_eod_engine.js",
-   "line": 1397,
+   "line": 1405,
    "id": "E0785"
   },
   {
@@ -7219,7 +7219,7 @@
    "message": "Payment record not found.",
    "status": 0,
    "file": "portal/server/samyak_v830_saturday_8capabilities_and_eod_engine.js",
-   "line": 897,
+   "line": 905,
    "id": "E0802"
   },
   {
@@ -8614,7 +8614,7 @@
    "message": "Restricted strictly to CMD (<email>).",
    "status": 403,
    "file": "portal/server/samyak_v1044_zero_scatter_hisab_and_permanent_parity_engine.js",
-   "line": 591,
+   "line": 597,
    "id": "E0957"
   },
   {
@@ -8695,7 +8695,7 @@
    "message": "Restricted to CMD & Accounts Audit Authority.",
    "status": 403,
    "file": "portal/server/samyak_v1044_zero_scatter_hisab_and_permanent_parity_engine.js",
-   "line": 541,
+   "line": 547,
    "id": "E0966"
   },
   {
@@ -9001,7 +9001,7 @@
    "message": "RETAIL_WA_NOT_CONFIGURED (WA_RETAIL_PHONE_ID / WA_RETAIL_ACCESS_TOKEN)",
    "status": 0,
    "file": "portal/server/samyak_v12149_bolna_desks_engine.js",
-   "line": 1052,
+   "line": 1056,
    "id": "E1000"
   },
   {
@@ -9028,7 +9028,7 @@
    "message": "Revival policy requires payment >= ₹1 with a valid Receipt/UTR (unless Direct Admin Revoke by CMD / Sub-Admin).",
    "status": 400,
    "file": "portal/server/samyak_v830_saturday_8capabilities_and_eod_engine.js",
-   "line": 1414,
+   "line": 1422,
    "id": "E1003"
   },
   {
@@ -9955,7 +9955,7 @@
    "message": "Student ID … belongs to \"…\", not \"…\". Please click Find Student and select the right student.",
    "status": 400,
    "file": "portal/server/samyak_v12137_zero_hold_form_lock_engine.js",
-   "line": 368,
+   "line": 475,
    "id": "E1106"
   },
   {
@@ -10360,7 +10360,7 @@
    "message": "The attached file looks blank or corrupt (${tiny.map(t =>",
    "status": 400,
    "file": "portal/server/samyak_v12137_zero_hold_form_lock_engine.js",
-   "line": 344,
+   "line": 430,
    "id": "E1151"
   },
   {
@@ -10873,7 +10873,7 @@
    "message": "Unknown call.",
    "status": 404,
    "file": "portal/server/samyak_v12149_bolna_desks_engine.js",
-   "line": 1355,
+   "line": 1359,
    "id": "E1208"
   },
   {
@@ -13294,7 +13294,7 @@
    "message": "",
    "status": 403,
    "file": "portal/server/samyak_v830_saturday_8capabilities_and_eod_engine.js",
-   "line": 2059,
+   "line": 2067,
    "id": "E1477"
   },
   {
@@ -13303,7 +13303,7 @@
    "message": "Forbidden: Bulk Grid Edit is restricted to CMD and Admin roles only.",
    "status": 403,
    "file": "portal/server/samyak_v830_saturday_8capabilities_and_eod_engine.js",
-   "line": 2060,
+   "line": 2068,
    "id": "E1478"
   },
   {
@@ -13519,7 +13519,7 @@
    "message": "",
    "status": 409,
    "file": "portal/server/samyak_v12149_bolna_desks_engine.js",
-   "line": 1320,
+   "line": 1324,
    "id": "E1502"
   },
   {
@@ -14698,7 +14698,7 @@
    "message": "Desk webhook failed; Bolna will retry.",
    "status": 500,
    "file": "portal/server/samyak_v12149_bolna_desks_engine.js",
-   "line": 987,
+   "line": 991,
    "id": "E1633"
   },
   {
@@ -17056,7 +17056,7 @@
    "message": "",
    "status": 403,
    "file": "portal/server/samyak_v830_saturday_8capabilities_and_eod_engine.js",
-   "line": 1311,
+   "line": 1319,
    "id": "E1895"
   },
   {
@@ -17218,7 +17218,7 @@
    "message": "No callable records after the Brand-Owned firewall, de-duplication and 24h skip.",
    "status": 400,
    "file": "portal/server/samyak_v12149_bolna_desks_engine.js",
-   "line": 1174,
+   "line": 1178,
    "id": "E1913"
   },
   {
@@ -19180,7 +19180,7 @@
    "message": "",
    "status": 400,
    "file": "portal/server/samyak_v12137_zero_hold_form_lock_engine.js",
-   "line": 367,
+   "line": 474,
    "id": "E2131"
   },
   {
@@ -19414,7 +19414,7 @@
    "message": "",
    "status": 400,
    "file": "portal/server/samyak_v12137_zero_hold_form_lock_engine.js",
-   "line": 353,
+   "line": 439,
    "id": "E2157"
   },
   {
@@ -19513,7 +19513,7 @@
    "message": "",
    "status": 400,
    "file": "portal/server/samyak_v12137_zero_hold_form_lock_engine.js",
-   "line": 343,
+   "line": 429,
    "id": "E2168"
   },
   {

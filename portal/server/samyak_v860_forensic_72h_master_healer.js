@@ -122,6 +122,13 @@ function mountV860Forensic72hMasterHealer(app, deps = {}) {
     const oldUp = cleanStr(oldEidRaw).toUpperCase();
     const newUp = cleanStr(newEidRaw).toUpperCase();
     if (!oldUp || !newUp || oldUp === newUp) return false;
+    // v12.1.74g P0: a portal admission that already holds receipts / certificates / files cannot be renamed
+    // (fee_receipts FK, no ON UPDATE CASCADE) — the old half-rename moved forms + memory to the Sheet ID and left
+    // the admission behind, so the Sheet pull created a second Student ID. Keep the portal ID; link the Sheet ID.
+    if (pool && typeof global.__SAMYAK_V12174G_PIN_PORTAL_ID_ON_ACK === 'function') {
+      const keptV12174g = await global.__SAMYAK_V12174G_PIN_PORTAL_ID_ON_ACK(pool, oldUp, newUp, optFormId).catch(() => false);
+      if (keptV12174g) return false;
+    }
     const oldLow = oldUp.toLowerCase();
     const newLow = newUp.toLowerCase();
 
