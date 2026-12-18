@@ -1180,3 +1180,14 @@
 | **Every form submits** | same | Each operational form filled with test data (proof file ≥ 8 KB) and submitted | Submit that does nothing = **release blocked**; stopped by the form's own validation = warning | None |
 | **Never touches live data** | same (Gate 192 F2–F3) | Whole run | Local test copy only (refuses any other base); read-only DB transaction; every non-GET answered in the browser; other origins aborted; sign-out / print / download / call / WhatsApp / tel / mailto never clicked | None |
 | **Staged go-live + rollback** | Cloud Run traffic | GREEN robot | Small share first, then 100 % at zero 5xx; `<10 s` rollback tags kept (≤ 6 tags; always `v1057-fallback` and the previous release) | Roll back on any 5xx |
+
+## 53. v12.1.73r Certificates "Royalty Hold" tab (CMD-approved 18-Dec-2026) — **branch `feat/royalty-hold-tab`, not deployed**
+
+| Rule | Where | Trigger | Outcome | Override |
+|---|---|---|---|---|
+| **Royalty Hold = hold for royalty only** | `isRoyaltyHoldRowV12173R` (`samyak_royalty_hold_v12173r.js`) | `queue_stage = 'HOLD'` + hold text contains "royalt" + not Brand-Owned | Certificate classed Royalty Hold; any other hold reason stays in the main list | — |
+| **HO-only tab** | `isHoCertViewerV12173R`; `GET /api/v735/certificates?tab=ROYALTY_HOLD` | Viewer CMD / Sub-Admin / Accounts / Audit / HQ with all-branch scope, not partner-side | `kpis.royaltyHoldCount` + `royaltyHold` (grouped by branch: count, ₹ royalty due); main "Held / Discrepancy" excludes them | — |
+| **Approvals hub** | `samyak_v12163_approvals_hub.js` | Royalty Hold certificate | Not listed as an approval item | — |
+| **Words HO-only** | `maskForNonHoV12173R` | Partner / franchise / JV / branch viewer | No tab, count or note; label "On hold — royalty payment pending" (never "Partner" / "Royalty Hold") | — |
+| **Auto-release** | `releasePaidRoyaltyHoldsV12173R` in `runGovernanceTickV12166` (15-min, heal only) | Centre's unpaid royalty in `partner_royalty_ledger_v12130` = ₹0 | Back to `BRANCH_QUEUE` via `upsertCanonicalCertificateV1218` (PG + Sheet write-through); old reason kept in `row_json`; max 200 / tick; no ledger rows or `fileName` set → not released | `SAMYAK_ROYALTY_HOLD_AUTO_RELEASE=0` |
+| **No rule change** | — | — | Certificate 5 gates, money rules and the v12.1.66 royalty guard unchanged | — |

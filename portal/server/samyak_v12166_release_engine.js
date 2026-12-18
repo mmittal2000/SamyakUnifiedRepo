@@ -700,6 +700,10 @@ async function runGovernanceTickV12166(pool, opts = {}) {
     HELD_CACHE_V12166.at = 0;
     out.royalty = Object.assign(res, { bills: bills.length });
   }
+  // v12.1.73r: certificates held only for unpaid royalty go back to the branch check queue once the centre's royalty is received.
+  if (opts.heal !== false) {
+    try { out.royaltyCertRelease = await require('./samyak_royalty_hold_v12173r').releasePaidRoyaltyHoldsV12173R(pool); } catch (e) { out.royaltyCertRelease = { error: cleanStr(e && e.message) }; }
+  }
   // Outbox: send when a mail gateway is configured; otherwise mark NO_GATEWAY (shown in Settings, nothing lost).
   const pending = await q(`SELECT id, to_emails, subject, body FROM samyak_v12166_email_outbox WHERE status IN ('QUEUED','FAILED') AND attempts < 5 ORDER BY id LIMIT 20`) || [];
   const res2 = { sent: 0, noGateway: 0, failed: 0 };

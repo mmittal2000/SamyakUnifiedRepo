@@ -21,6 +21,7 @@
 
 const truthHelperV1212 = require('./samyak_v1212_brand_owned_truth_helper');
 const studentLedgerV12119 = require('./samyak_v12119_canonical_student_fee_ledger_engine');
+const royaltyHoldV12173r = require('./samyak_royalty_hold_v12173r');
 const dueDedupV12143 = require('./samyak_v12143_due_payment_dedup_guard'); // v12.1.43 one payment = one VERIFIED receipt
 const integrityV12143b = require('./samyak_v12143b_data_integrity_lock_engine'); // v12.1.43b PG→Sheets 1-way: no Sheet→PG overwrites
 const salesCockpitV12172 = require('./samyak_v12146_sales_cockpit_engine'); // v12.1.72 cold-start retry helper (pure)
@@ -253,7 +254,17 @@ async function queryCanonicalCertificatesV1218(pool, opts = {}) {
   }
   const rows = (queryRes && queryRes.rows) || [];
 
-  let certs = rows.map(projectCanonicalCertRowV1218);
+  // v12.1.73r Royalty Hold: holds whose only reason is unpaid royalty (non-Brand-Owned centre). HO viewers see them in their
+  // own tab (grouped by branch); every other viewer keeps them in place with a neutral label (no "Partner" / "Royalty Hold").
+  const hoView = Boolean(opts.hoView);
+  const royaltyUids = new Set();
+  for (const r of rows) {
+    if (royaltyHoldV12173r.isRoyaltyHoldRowV12173R(r, (b) => truthHelperV1212.isCanonicalBrandOwnedBranchV1212(b))) royaltyUids.add(cleanStr(r.cert_uid));
+  }
+  let certs = rows.map((r) => {
+    const c = projectCanonicalCertRowV1218(r);
+    return (!hoView && royaltyUids.has(c.certUid)) ? royaltyHoldV12173r.maskForNonHoV12173R(c) : c;
+  });
 
   if (allowedBranches && allowedBranches.length > 0) {
     const allowedNorm = new Set(allowedBranches.map(normBranchCanonV1218));
@@ -272,7 +283,8 @@ async function queryCanonicalCertificatesV1218(pool, opts = {}) {
   const issuedAwaitingMailCerts = certs.filter((c) => c.isIssued && !c.isMailed);
   const pendingVerifyCerts = certs.filter((c) => c.queueStage === 'BRANCH_QUEUE');
   const branchApprovedHqReadyCerts = certs.filter((c) => c.queueStage === 'ADMIN_QUEUE');
-  const heldCerts = certs.filter((c) => c.queueStage === 'HOLD');
+  const royaltyHeldCerts = hoView ? certs.filter((c) => c.queueStage === 'HOLD' && royaltyUids.has(c.certUid)) : [];
+  const heldCerts = certs.filter((c) => c.queueStage === 'HOLD' && !(hoView && royaltyUids.has(c.certUid)));
 
   const kpis = {
     totalCertificates: certs.length,
@@ -285,6 +297,7 @@ async function queryCanonicalCertificatesV1218(pool, opts = {}) {
     branchApprovedHqReadyCount: branchApprovedHqReadyCerts.length,
     heldDiscrepancyCount: heldCerts.length
   };
+  if (hoView) kpis.royaltyHoldCount = royaltyHeldCerts.length;
 
   let poolItems = certs;
   if (tab === 'APPLIED') poolItems = appliedCerts;
@@ -294,6 +307,7 @@ async function queryCanonicalCertificatesV1218(pool, opts = {}) {
   else if (tab === 'PENDING' || tab === 'BRANCH_QUEUE') poolItems = pendingVerifyCerts;
   else if (tab === 'ADMIN_QUEUE' || tab === 'BRANCH_APPROVED' || tab === 'READY_TO_ISSUE') poolItems = branchApprovedHqReadyCerts;
   else if (tab === 'HELD' || tab === 'HOLD') poolItems = heldCerts;
+  else if (tab === 'ROYALTY_HOLD' && hoView) poolItems = royaltyHeldCerts;
 
   const isExplicitEnrolSearch12119 = /^\d{4}\s*-\s*\d{4,6}$/.test(qRaw);
   if (branchFilter && branchFilter !== 'ALL' && !isExplicitEnrolSearch12119) {
@@ -324,6 +338,11 @@ async function queryCanonicalCertificatesV1218(pool, opts = {}) {
 
   const totalMatched = poolItems.length;
   const items = poolItems.slice((page - 1) * pageSize, page * pageSize);
+  let royaltyHold = null;
+  if (hoView && tab === 'ROYALTY_HOLD') {
+    const ledger = await royaltyHoldV12173r.loadRoyaltyLedgerV12173R(pool, normBranchCanonV1218);
+    royaltyHold = royaltyHoldV12173r.groupRoyaltyHoldsV12173R(poolItems, ledger, normBranchCanonV1218);
+  }
 
   return {
     ok: true,
@@ -333,7 +352,8 @@ async function queryCanonicalCertificatesV1218(pool, opts = {}) {
     page,
     pageSize,
     totalPages: Math.max(1, Math.ceil(totalMatched / pageSize)),
-    items
+    items,
+    ...(royaltyHold ? { royaltyHold } : {})
   };
 }
 
