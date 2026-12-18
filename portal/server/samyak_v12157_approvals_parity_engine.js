@@ -499,7 +499,7 @@ async function runDigestTickV12157(pool, opts = {}, deps = {}) {
   const dryRun = opts.dryRun !== false;
   const report = { version: VER_V12157, dryRun, ymdIst: istYmd(nowMs), atIst: istLabel(nowMs), approvers: {} };
   if (!pool) { report.skipped = 'NO_POOL'; return report; }
-  const items = await loadQueueV12157(pool, nowMs, deps);
+  const items = require('./samyak_v12176_partner_scope').hoQueueItemsV12176(await loadQueueV12157(pool, nowMs, deps)); // v12.1.76: Partner / JV off HO digests
   const auto = await loadAutoApprovedV12157(pool, nowMs - 7 * 86400000, deps);
   const sendEmail = process.env.SAMYAK_V12157_DIGEST_EMAIL === '1' && !dryRun;
   if (!dryRun) await ensureDigestTableV12157(pool);
@@ -624,7 +624,8 @@ function mountV12157ApprovalsParityRoutes(app, deps = {}) {
     const pool = getPool();
     if (!pool) return res.status(503).json({ ok: false, error: 'DB unavailable' });
     const nowMs = Date.now();
-    const items = (await loadQueueV12157(pool, nowMs, deps)).filter((i) => scope.queues.includes(i.queue) && itemVisibleV12157(i, v));
+    const pscope = require('./samyak_v12176_partner_scope'); // v12.1.76: Partner / JV money items are off every HO queue
+    const items = (await loadQueueV12157(pool, nowMs, deps)).filter((i) => scope.queues.includes(i.queue) && itemVisibleV12157(i, v) && !pscope.isOffHoQueueItemV12176(i));
     const auto = (await loadAutoApprovedV12157(pool, nowMs - 7 * 86400000, deps)).filter((a) => scope.queues.includes(a.queue) && itemVisibleV12157(a, v));
     const strip = (i) => { const o = redactForViewerV12157(Object.assign({}, i), v); delete o.createdMs; return o; };
     return res.json({

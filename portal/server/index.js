@@ -372,7 +372,7 @@ const samyakV12173 = require('./samyak_v12173_release_engine');
 samyakV12173.mountV12173PreRoutes(app, { getPool: () => pool, samyakV700 });
 samyakV12173.mountV12173Routes(app, { getPool: () => pool, samyakV700 });
 samyakV12173.startV12173BootJobs({ getPool: () => pool });
-// v12.1.76 (Gate 193): "✅ Verify" tab — one yes/no list per person (role + branch), answers only recorded (append-only),
+// v12.1.76 (Gate 196): "✅ Verify" — evidence closes most items; Shankar + CMD answer the rest (categories, one approve-all), answers only recorded (append-only),
 // CMD summary, same-day duplicate-admission warning. Every /api/v12176/* route is 401 signed out.
 const samyakV12176 = require('./samyak_v12176_verify_engine');
 samyakV12176.mountV12176Routes(app, { getPool: () => pool, samyakV700 });

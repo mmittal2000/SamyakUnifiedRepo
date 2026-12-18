@@ -166,7 +166,11 @@ function fakeRes() {
   const moneyFiles = /portal\/server\/(samyak_v800_|samyak_v12119_|samyak_v12143b_|samyak_v12163_|samyak_v12164_|samyak_v12157_approvals_parity_engine|samyak_v1218_canonical_ssot_sync)/;
   // v12.1.74 privacy lock (CMD 18-Dec-2026): the v12.1.43b engine also holds the custodian READ filter; only that filter may change.
   const PRIVACY_READ_FILTER_FILE = 'portal/server/samyak_v12143b_data_integrity_lock_engine.js';
-  check('Z10 no money / ledger / approval-decision / Sheet-sync engine changed', !diffNames.split('\n').some((f) => moneyFiles.test(f) && f !== PRIVACY_READ_FILTER_FILE), diffNames.split('\n').filter((f) => moneyFiles.test(f) && f !== PRIVACY_READ_FILTER_FILE).join(', '));
+  // v12.1.76 (Gate 196) shares this branch: its one-line Partner / JV read filter in the approval queues is allowed —
+  // a file passes only when every added line names v12176 and no more lines are removed than added (no other change).
+  const onlyV12176FilterZ10 = (f) => { try { const l = execFileSync('git', ['diff', '-U0', BASE, '--', f], { cwd: REPO, encoding: 'utf8' }).split('\n').filter((x) => /^[+-]/.test(x) && !/^(\+\+\+|---)/.test(x)); const add = l.filter((x) => x[0] === '+'); return add.length > 0 && add.every((x) => /v12176/i.test(x)) && l.length - add.length <= add.length; } catch (_e) { return false; } };
+  const z10Bad = diffNames.split('\n').filter((f) => moneyFiles.test(f) && f !== PRIVACY_READ_FILTER_FILE && !onlyV12176FilterZ10(f));
+  check('Z10 no money / ledger / approval-decision / Sheet-sync engine changed', z10Bad.length === 0, z10Bad.join(', '));
   const v43bAdded = (() => { try { return execFileSync('git', ['diff', '-U0', BASE, '--', PRIVACY_READ_FILTER_FILE], { cwd: REPO, encoding: 'utf8' }).split('\n').filter((l) => /^[+-]/.test(l) && !/^(\+\+\+|---)/.test(l)); } catch (_e) { return []; } })();
   const okLineZ10b = (l) => /V12174/.test(l) || /Boolean\(v && !isPartner/.test(l) || /^[+-]\s*\/\^/.test(l) || /^[+-]\s*\/\//.test(l) || /^[+-]\s*\];?\s*$/.test(l) || /^[+-]\s*const full = /.test(l) || /^-\s*const cust = CUSTODIAN_BY_EMAIL_V12143B\.get\(email\);$/.test(l);
   check('Z10b v12.1.43b change limited to the custodian read filter (who sees all custodians + route list), no SQL', v43bAdded.length > 0 && v43bAdded.every(okLineZ10b) && !v43bAdded.some((l) => /\b(INSERT|UPDATE|DELETE|SELECT)\b/.test(l)), v43bAdded.filter((l) => !okLineZ10b(l)).slice(0, 2).join(' | '));

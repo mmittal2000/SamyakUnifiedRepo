@@ -1,9 +1,10 @@
 /* ============================================================================
- * SAMYAK ONE PORTAL v12.1.76 (Gate 193) — client: "✅ Verify" tab
- *  One tab for everyone, filtered by the server to the viewer's own role and branch. Each row: one exact yes / no
- *  question, a one-line explanation on click ("Kyun?"), and — for a suspected duplicate — "Duplicate of" with an
- *  inline side-by-side compare. Answers are only recorded; nothing in the data changes on Yes / No.
- *  CMD also gets the Summary (answered / pending by branch, role and person + answers that disagree).
+ * SAMYAK ONE PORTAL v12.1.76 (Gate 196) — client: "✅ Verify" (CMD rules 18-Dec-2026)
+ *  Only Shankar (Accounts) and the CMD see Verify. A few categories, each with a one-line summary, count, ₹ and ONE
+ *  approve-all: Same entry twice — proven · Partner / JV branches · Held, nothing wrong found (closed by us; their
+ *  money changes stay switched off until the CMD says yes) · Needs Shankar (tabs New · Due · Expense · Hisab ·
+ *  Custodian · Bank; plain cards: issue, why it matters, ₹ impact, our recommendation, Yes / No). Answers are only
+ *  recorded. Opens by itself once per session while answers are waiting.
  *  Also: a same-day duplicate-admission warning on the NEW admission form (warns, never blocks).
  * ============================================================================ */
 (function () {
@@ -35,6 +36,9 @@
     '.s176-sum { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; margin-bottom:10px; } .s176-kpi { background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:10px; } .s176-kpi b { display:block; font-size:20px; }',
     '.s176-tbl { width:100%; border-collapse:collapse; background:#fff; border:1px solid #e2e8f0; border-radius:12px; margin-bottom:12px; font-size:12px; } .s176-tbl th, .s176-tbl td { text-align:left; padding:6px 8px; border-top:1px solid #e2e8f0; } .s176-tbl th { background:#f8fafc; }',
     '.s176-warn { background:#fff7ed; border:1px solid #fdba74; color:#7c2d12; border-radius:10px; padding:8px 10px; margin:8px 0; font-size:13px; }',
+    '.s176-cat { background:#fff; border:1px solid #e2e8f0; border-radius:14px; padding:12px; margin-bottom:10px; } .s176-cat-h { display:flex; align-items:center; gap:8px; font-size:15px; } .s176-amt { margin-left:auto; font-weight:800; }',
+    '.s176-grp { background:#f8fafc; border:1px dashed #cbd5e1; border-radius:12px; padding:8px 10px; margin:6px 0; display:flex; flex-wrap:wrap; gap:6px; align-items:center; } .s176-grp > div { flex:1 1 260px; }',
+    '.s176-lead { font-size:14px; margin:4px 0 2px; } .s176-small { font-size:12px; margin-bottom:8px; }',
     '@media (max-width: 820px) { .s176-cmp { grid-template-columns:1fr; } .s176-sum { grid-template-columns:repeat(2,minmax(0,1fr)); } .s176-q { font-size:14px; } }'
   ].join('\n');
 
@@ -49,17 +53,23 @@
   }
   function injectCss() { if (document.getElementById('s176Css')) return; var st = document.createElement('style'); st.id = 's176Css'; st.textContent = CSS; document.head.appendChild(st); }
 
-  var V = { on: false, known: false, pending: null, isCmd: false, tried: 0, view: 'pending', q: '', offset: 0, items: [], counts: {}, data: null };
+  var V = { on: false, known: false, has: false, pending: null, isCmd: false, tried: 0, cat: 'REAL_CONFLICT', tab: '', group: '', offset: 0, data: null, autoOpened: false };
 
   // ------------------------------------------------------------------ pin
   function refreshCount() {
     if (!signedIn() || Date.now() - V.tried < 60000) return;
     V.tried = Date.now();
-    api('GET', '/api/v12176/verify/count').then(function (r) { if (r.ok) { V.known = true; V.pending = r.pending; V.isCmd = Boolean(r.isCmd); pin(); } });
+    api('GET', '/api/v12176/verify/count').then(function (r) {
+      if (!r.ok) return;
+      V.known = true; V.has = Boolean(r.has); V.pending = r.pending; V.isCmd = Boolean(r.isCmd); pin();
+      // open by itself once per browser session while answers are waiting (Shankar / CMD only)
+      var k = 's176AutoOpened';
+      if (V.has && V.pending > 0 && !V.on && !V.autoOpened) { V.autoOpened = true; try { if (!sessionStorage.getItem(k)) { sessionStorage.setItem(k, '1'); openTab(); } } catch (_e) { /* storage blocked */ } }
+    });
   }
   function pin() {
     var existing = document.getElementById('s176Pin');
-    if (!signedIn()) { if (existing) existing.remove(); return; }
+    if (!signedIn() || !V.has) { if (existing) existing.remove(); return; }
     var nav = document.getElementById('smyk700TopNavBar');
     var label = '<span>✅</span><span>Verify</span>' + (V.pending ? '<b data-s176-badge>' + V.pending + '</b>' : '');
     if (existing && (isMobile() ? existing.parentNode === document.body : existing.parentNode === nav)) {
@@ -91,7 +101,7 @@
       stage.setAttribute('data-s176-hidden', '1'); stage.parentNode.insertBefore(box, stage);
       window.scrollTo(0, 0);
     }
-    V.offset = 0; paint(box);
+    V.offset = 0; V.cat = V.cat || 'REAL_CONFLICT'; paint(box);
     var unhook = function (ev) {
       if (ev.target.closest('#s176Tab') || ev.target.closest('#s176Pin')) return;
       if (ev.target.closest('#smyk700TopNavBar button, .smyk700-sidebar button, nav button, [onclick*="navV700"]')) closeTab();
@@ -118,85 +128,117 @@
     if (V.unhook) document.removeEventListener('click', V.unhook, true);
     pin();
   }
-  function header(box, r) {
-    var tabs = [['pending', '🕒 To answer', r && r.counts ? r.counts.pending : null], ['answered', '✔️ Answered', r && r.counts ? r.counts.answered : null]];
-    if (V.isCmd || (r && r.isCmd)) tabs.push(['summary', '📊 Summary', null]);
-    return '<div class="s176-h"><b>✅ Verify</b><span class="s176-muted">' + esc(r && r.role ? r.role + (r.name ? ' · ' + r.name : '') : '') + ' · answers are only recorded — nothing changes in the data</span><span class="s176-grow"></span>' +
+  // ------------------------------------------------------------------ screen: a few categories, one approve-all each
+  var TABS = [['NEW', 'New'], ['DUE', 'Due'], ['EXPENSE', 'Expense'], ['HISAB', 'Hisab'], ['CUSTODIAN', 'Custodian'], ['BANK', 'Bank']];
+  function header(r) {
+    return '<div class="s176-h"><b>✅ Verify</b><span class="s176-muted">' + esc(r && r.role ? r.role + (r.name ? ' · ' + r.name : '') : '') + '</span><span class="s176-grow"></span>' +
       '<button type="button" class="s176-btn s176-ghost" data-s176-close>✕ Close</button></div>' +
-      (r && r.viewAs ? '<div class="s176-warn">👀 View-As: you are seeing this person\'s list. Answers are disabled here.</div>' : '') +
-      '<div class="s176-tabs" role="tablist">' + tabs.map(function (t) { return '<button type="button" role="tab" data-s176-view="' + t[0] + '" class="' + (V.view === t[0] ? 'is-on' : '') + '">' + t[1] + (t[2] != null ? ' (' + t[2] + ')' : '') + '</button>'; }).join('') +
-      (V.view !== 'summary' ? '<input class="s176-in" type="search" placeholder="Search ID, student, branch…" data-s176-q value="' + esc(V.q) + '">' : '') + '</div>';
+      (r && r.viewAs ? '<div class="s176-warn">👀 View-As: read-only. Sign in as yourself to answer.</div>' : '');
   }
-  function wireHeader(box) {
-    var c = box.querySelector('[data-s176-close]'); if (c) c.onclick = closeTab;
-    box.querySelectorAll('[data-s176-view]').forEach(function (b) { b.onclick = function () { V.view = b.getAttribute('data-s176-view'); V.offset = 0; paint(box); }; });
-    var q = box.querySelector('[data-s176-q]');
-    if (q) { var t = null; q.oninput = function () { clearTimeout(t); t = setTimeout(function () { V.q = q.value; V.offset = 0; paint(box, true); }, 350); }; }
+  function catCard(c, r) {
+    var btn;
+    if (c.weCloseIt) {
+      var off = r.settleSwitch !== 'ON';
+      btn = r.isCmd && !off ? '<button type="button" class="s176-btn s176-yes" data-s176-settle="' + esc(c.key) + '">✓ ' + esc(c.approveLabel) + '</button>'
+        : '<button type="button" class="s176-btn" disabled title="Money changes need the CMD\'s yes">✓ ' + esc(c.approveLabel) + '</button><span class="s176-muted">' + (off ? 'Switched off — needs the CMD\'s yes' : 'CMD decides') + '</span>';
+    } else {
+      btn = r.viewAs ? '' : '<button type="button" class="s176-btn s176-yes" data-s176-all="" ' + (c.pending ? '' : 'disabled') + '>✓ ' + esc(c.approveLabel) + '</button>';
+    }
+    var plan = c.changes ? Object.keys(c.changes).map(function (k) { var x = c.changes[k]; return esc(PLAN[k] || k) + ': ' + x.count + ' · ' + rs(x.amountRs); }).join(' · ') : '';
+    return '<div class="s176-cat" data-s176-cat="' + esc(c.key) + '">' +
+      '<div class="s176-cat-h"><b>' + esc(c.title) + '</b><span class="s176-chip">' + c.count + '</span><span class="s176-amt">' + rs(c.amountRs) + '</span></div>' +
+      '<div class="s176-muted">' + esc(c.line) + '</div>' +
+      (c.weCloseIt ? '<div class="s176-muted">' + c.settledAlready + ' already in the right state' + (plan ? ' · would change — ' + plan : '') + '</div>' : '<div class="s176-muted">' + c.pending + ' waiting · ' + c.answered + ' answered</div>') +
+      '<div class="s176-act">' + btn + '<button type="button" class="s176-btn s176-ghost" data-s176-open="' + esc(c.key) + '">' + (V.cat === c.key ? '▲ Hide' : '▼ Show') + '</button></div>' +
+      (V.cat === c.key ? '<div data-s176-body></div>' : '') + '</div>';
   }
-  function paint(box, keepFocus) {
-    if (V.view === 'summary') return paintSummary(box);
-    if (!keepFocus) box.innerHTML = header(box, V.data) + '<div class="s176-muted s176-pad">Loading your list…</div>';
-    api('GET', '/api/v12176/verify/list?view=' + V.view + '&offset=' + V.offset + '&limit=100&q=' + encodeURIComponent(V.q || '')).then(function (r) {
+  var PLAN = { VOID_COPY: 'cancel the copy', RESTORE_HELD: 'show live', RESTORE_KEEPER: 'show the kept one live', MOVE_PAYMENTS_TO_KEEPER: 'move payments to the kept ID', CANCEL_STUDENT_COPY: 'cancel the extra ID' };
+  function paint(box) {
+    box.innerHTML = header(V.data) + '<div class="s176-muted s176-pad">Loading…</div>'; wire(box);
+    api('GET', '/api/v12176/verify/categories').then(function (r) {
       if (!document.body.contains(box)) return;
-      if (!r.ok) { box.innerHTML = header(box, V.data) + '<div class="s176-err s176-pad">' + esc(r.error || 'Verify could not load — try again.') + '</div>'; wireHeader(box); return; }
-      V.data = r; V.isCmd = Boolean(r.isCmd); V.pending = r.counts.pending; pin();
-      var list = r.items || [];
-      var hadFocus = keepFocus && document.activeElement && document.activeElement.hasAttribute('data-s176-q');
-      box.innerHTML = header(box, r) +
-        (r.note ? '<div class="s176-muted s176-pad">' + esc(r.note) + '</div>' : '') +
-        (!list.length && !r.note ? '<div class="s176-pad">' + (V.view === 'pending' ? '🎉 Nothing left to answer. Thank you!' : 'No answers yet.') + '</div>' : '') +
-        '<div data-s176-list>' + list.map(rowHtml).join('') + '</div>' +
-        (r.counts.matched > V.offset + list.length ? '<button type="button" class="s176-btn s176-ghost" data-s176-more>Show more (' + (r.counts.matched - V.offset - list.length) + ' more)</button>' : '');
-      wireHeader(box);
-      if (hadFocus) { var q = box.querySelector('[data-s176-q]'); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }
-      var byId = {}; list.forEach(function (it) { byId[it.id] = it; });
-      wireRows(box, byId);
-      var more = box.querySelector('[data-s176-more]');
-      if (more) more.onclick = function () {
-        more.disabled = true; more.textContent = 'Loading…';
-        api('GET', '/api/v12176/verify/list?view=' + V.view + '&offset=' + (V.offset + list.length) + '&limit=100&q=' + encodeURIComponent(V.q || '')).then(function (x) {
-          if (!x.ok) { more.disabled = false; more.textContent = 'Show more'; return; }
-          V.offset += list.length; list = x.items || [];
-          var host = box.querySelector('[data-s176-list]');
-          var tmp = document.createElement('div'); tmp.innerHTML = list.map(rowHtml).join('');
-          var m2 = {}; list.forEach(function (it) { m2[it.id] = it; });
-          while (tmp.firstChild) host.appendChild(tmp.firstChild);
-          wireRows(box, m2);
-          if (x.counts.matched > V.offset + list.length) { more.disabled = false; more.textContent = 'Show more (' + (x.counts.matched - V.offset - list.length) + ' more)'; } else more.remove();
-        });
-      };
+      if (!r.ok) { box.innerHTML = header(V.data) + '<div class="s176-err s176-pad">' + esc(r.error || 'Verify could not load — try again.') + '</div>'; wire(box); return; }
+      V.data = r; V.isCmd = Boolean(r.isCmd);
+      var conflict = (r.categories || []).filter(function (c) { return c.key === 'REAL_CONFLICT'; })[0] || { pending: 0 };
+      V.pending = conflict.pending; pin();
+      box.innerHTML = header(r) +
+        '<div class="s176-lead"><b>' + r.total + '</b> items checked. We close <b>' + (r.total - r.forAPerson) + '</b> from evidence; <b>' + conflict.pending + '</b> wait for your Yes / No.</div>' +
+        '<div class="s176-muted s176-small">' + esc(r.note || '') + '</div>' +
+        (r.categories || []).map(function (c) { return catCard(c, r); }).join('');
+      wire(box);
+      var body = box.querySelector('[data-s176-body]'); if (body) paintList(body);
     });
   }
-  var STAGE = { ACCOUNTS: 'Accounts', BRANCH: 'Counselor', ARPITA: 'Arpita', CMD: 'CMD' };
-  function rowHtml(it) {
-    var meta = '<span class="s176-chip">' + esc(it.kind) + '</span>' + (it.yours ? '<span class="s176-chip s176-chip--you">Entered by you</span>' : '') + (it.suspicious ? '<span class="s176-chip s176-chip--sus">Suspicious</span>' : '') +
-      '<span class="s176-muted">' + esc([it.branch, it.studentId ? it.studentId + (it.student ? ' · ' + it.student : '') : it.student, it.amountRs ? rs(it.amountRs) : '', it.date, it.enteredBy ? 'by ' + it.enteredBy : ''].filter(Boolean).join(' · ')) + '</span>';
-    var refLine = '<div class="s176-muted">' + esc(it.refType === 'STUDENT' ? 'Student ID ' : 'Entry ') + '<b>' + esc(it.refId) + '</b>' +
-      (it.dupOf ? ' · Duplicate of <b>' + esc(it.dupOf) + '</b> <button type="button" class="s176-btn s176-ghost" data-s176-cmp="' + esc(it.id) + '">🔍 Compare</button>' : '') + '</div>';
-    var prior = Object.keys(it.prior || {}).map(function (s) { var p = it.prior[s]; return STAGE[s] + ' said <b>' + (p.answer === 'YES' ? 'Yes' : 'No') + '</b>' + (p.by ? ' (' + esc(p.by) + ')' : '') + (p.note ? ' — “' + esc(p.note) + '”' : ''); }).join(' · ');
-    var rec = it.recommendation && it.recommendation !== 'UNSURE' ? '<span class="s176-muted">Claude suggests: <b>' + (it.recommendation === 'YES' ? 'Yes' : 'No') + '</b>' + (it.confidence ? ' (' + esc(it.confidence) + ')' : '') + '</span>' : '';
-    var done = it.myAnswer ? '<div class="s176-done" data-s176-done>✓ You answered ' + (it.myAnswer.answer === 'YES' ? 'Yes' : 'No') + (it.myAnswer.note ? ' — “' + esc(it.myAnswer.note) + '”' : '') + (it.locked ? ' · 🔒 locked (the next person has answered)' : (it.canAnswer ? ' · you can still change it' : '')) + '</div>' : '<div class="s176-done" data-s176-done hidden></div>';
-    var acts = it.canAnswer ? '<div class="s176-act"><button type="button" class="s176-btn s176-yes" data-s176-ans="YES">✓ Yes</button><button type="button" class="s176-btn s176-no" data-s176-ans="NO">✕ No</button>' +
-      '<input class="s176-in" maxlength="500" placeholder="Note (optional)" data-s176-note value="' + esc(it.myAnswer ? it.myAnswer.note : '') + '">' + rec + '</div><div class="s176-err" data-s176-msg hidden></div>' : (rec ? '<div class="s176-act">' + rec + '</div>' : '');
-    return '<div class="s176-row' + (it.yours ? ' is-yours' : '') + (it.myAnswer ? ' is-done' : '') + '" data-s176-item="' + esc(it.id) + '">' +
-      '<div class="s176-meta">' + meta + '</div>' +
-      '<div class="s176-q">' + esc(it.question) + '</div>' + (it.questionHi && it.myStage === 'BRANCH' ? '<div class="s176-qhi">' + esc(it.questionHi) + '</div>' : '') +
-      refLine + (prior ? '<div class="s176-prior">' + prior + '</div>' : '') +
-      '<button type="button" class="s176-btn s176-ghost" data-s176-why>❓ Why / Kyun?</button><div class="s176-why" data-s176-whytext hidden>' + esc(it.explain || '—') + '</div>' +
-      '<div data-s176-cmpbox hidden></div>' + done + acts + '</div>';
+  function wire(box) {
+    var c = box.querySelector('[data-s176-close]'); if (c) c.onclick = closeTab;
+    box.querySelectorAll('[data-s176-open]').forEach(function (b) { b.onclick = function () { var k = b.getAttribute('data-s176-open'); V.cat = V.cat === k ? '' : k; V.tab = ''; V.group = ''; V.offset = 0; paint(box); }; });
+    box.querySelectorAll('[data-s176-all]').forEach(function (b) { b.onclick = function () { approveAll(box, b, '', ''); }; });
+    box.querySelectorAll('[data-s176-settle]').forEach(function (b) { b.onclick = function () { settle(box, b, b.getAttribute('data-s176-settle')); }; });
   }
-  function wireRows(box, byId) {
-    box.querySelectorAll('[data-s176-item]').forEach(function (row) {
-      if (row._wired) return; row._wired = true;
-      var id = row.getAttribute('data-s176-item'); var it = byId[id];
-      var why = row.querySelector('[data-s176-why]'); if (why) why.onclick = function () { var t = row.querySelector('[data-s176-whytext]'); t.hidden = !t.hidden; };
-      var cmp = row.querySelector('[data-s176-cmp]'); if (cmp) cmp.onclick = function () { toggleCompare(row, id, cmp); };
-      row.querySelectorAll('[data-s176-ans]').forEach(function (b) { b.onclick = function () { answer(row, it, b); }; });
+  function paintList(host) {
+    var cat = V.cat; var r = V.data || {}; var c = (r.categories || []).filter(function (x) { return x.key === cat; })[0] || {};
+    var tabs = cat === 'REAL_CONFLICT' ? '<div class="s176-tabs">' + TABS.map(function (t) {
+      var n = ((c.tabs || []).filter(function (x) { return x.tab === t[0]; })[0] || {}).count || 0;
+      return '<button type="button" data-s176-tab="' + t[0] + '" class="' + (V.tab === t[0] ? 'is-on' : '') + '"' + (n ? '' : ' disabled') + '>' + t[1] + ' (' + n + ')</button>';
+    }).join('') + (V.tab ? '<button type="button" data-s176-tab="">All</button>' : '') + '</div>' : '';
+    var groups = cat === 'REAL_CONFLICT' ? (c.groups || []).map(function (g) {
+      return '<div class="s176-grp"><div><b>' + esc(g.title) + '</b> · ' + g.count + ' · ' + rs(g.amountRs) + '</div><div class="s176-muted">' + esc(g.line) + '</div>' +
+        (g.recommend && !r.viewAs ? '<button type="button" class="s176-btn s176-yes" data-s176-grp="' + esc(g.group) + '">✓ Accept these</button>' : '') +
+        '<button type="button" class="s176-btn s176-ghost" data-s176-grpshow="' + esc(g.group) + '">' + (V.group === g.group ? 'All groups' : 'Only these') + '</button></div>';
+    }).join('') : '';
+    host.innerHTML = tabs + groups + '<div class="s176-muted s176-pad">Loading…</div>';
+    var url = '/api/v12176/verify/list?category=' + cat + '&tab=' + (V.tab || '') + '&group=' + (V.group || '') + '&view=' + (cat === 'REAL_CONFLICT' ? 'pending' : 'all') + '&offset=' + V.offset + '&limit=100';
+    api('GET', url).then(function (x) {
+      if (!x.ok) { host.innerHTML = tabs + groups + '<div class="s176-err s176-pad">' + esc(x.error || 'Could not load.') + '</div>'; return; }
+      var list = x.items || [];
+      host.innerHTML = tabs + groups + (list.length ? '' : '<div class="s176-pad">🎉 Nothing left here.</div>') + list.map(cardHtml).join('') +
+        (x.counts.matched > V.offset + list.length ? '<div class="s176-muted s176-pad">Showing ' + (V.offset + list.length) + ' of ' + x.counts.matched + ' (largest ₹ first)</div>' : '');
+      host.querySelectorAll('[data-s176-tab]').forEach(function (b) { b.onclick = function () { V.tab = b.getAttribute('data-s176-tab'); V.offset = 0; paintList(host); }; });
+      host.querySelectorAll('[data-s176-grpshow]').forEach(function (b) { b.onclick = function () { var g = b.getAttribute('data-s176-grpshow'); V.group = V.group === g ? '' : g; paintList(host); }; });
+      host.querySelectorAll('[data-s176-grp]').forEach(function (b) { b.onclick = function () { approveAll(host.closest('#s176Tab'), b, V.tab, b.getAttribute('data-s176-grp')); }; });
+      var byId = {}; list.forEach(function (it) { byId[it.id] = it; });
+      host.querySelectorAll('[data-s176-item]').forEach(function (row) {
+        var it = byId[row.getAttribute('data-s176-item')];
+        row.querySelectorAll('[data-s176-ans]').forEach(function (b) { b.onclick = function () { answer(row, it, b); }; });
+        var cmp = row.querySelector('[data-s176-cmp]'); if (cmp) cmp.onclick = function () { toggleCompare(row, it.id, cmp); };
+      });
+    });
+  }
+  function cardHtml(it) {
+    var yn = function (v) { return v === 'YES' ? 'Yes' : (v === 'NO' ? 'No' : ''); };
+    var done = it.answer ? '<div class="s176-done" data-s176-done>✓ Answered ' + yn(it.answer.answer) + (it.answer.by ? ' by ' + esc(it.answer.by) : '') + (it.answer.note ? ' — “' + esc(it.answer.note) + '”' : '') + '</div>' : '<div class="s176-done" data-s176-done hidden></div>';
+    var acts = it.canAnswer ? '<div class="s176-act"><button type="button" class="s176-btn s176-yes" data-s176-ans="YES">✓ Yes</button><button type="button" class="s176-btn s176-no" data-s176-ans="NO">✕ No</button>' +
+      '<input class="s176-in" maxlength="500" placeholder="Note (optional)" data-s176-note></div><div class="s176-err" data-s176-msg hidden></div>' : '';
+    return '<div class="s176-row' + (it.answer ? ' is-done' : '') + '" data-s176-item="' + esc(it.id) + '">' +
+      '<div class="s176-meta">' + (it.tabLabel && it.category === 'REAL_CONFLICT' ? '<span class="s176-chip">' + esc(it.tabLabel) + '</span>' : '') + '<span class="s176-muted">' + esc([it.branch, it.student, it.date].filter(Boolean).join(' · ')) + '</span><span class="s176-grow"></span><b>' + rs(it.amountRs) + '</b></div>' +
+      '<div class="s176-q">' + esc(it.issue) + '</div>' +
+      '<div class="s176-why"><b>Why it matters:</b> ' + esc(it.why) + '<br><b>Impact:</b> ' + esc(it.impact) + '<br><b>We recommend:</b> ' + esc(it.recommendation) + '</div>' +
+      (it.hasTwin ? '<button type="button" class="s176-btn s176-ghost" data-s176-cmp>🔍 See both entries</button><div data-s176-cmpbox hidden></div>' : '') +
+      done + acts + '</div>';
+  }
+  function approveAll(box, btn, tab, group) {
+    var c = (V.data && V.data.categories || []).filter(function (x) { return x.key === 'REAL_CONFLICT'; })[0] || {};
+    if (!window.confirm('Record our recommended answer for ' + (group ? 'this group' : 'all ' + (c.pending || 0) + ' waiting items') + '? Answers are only recorded; no money changes.')) return;
+    btn.disabled = true; var old = btn.textContent; btn.textContent = 'Saving…';
+    api('POST', '/api/v12176/verify/approve-all', { category: 'REAL_CONFLICT', tab: tab || '', group: group || '' }).then(function (r) {
+      btn.disabled = false; btn.textContent = old;
+      if (!r.ok) { window.alert(r.error || 'Could not save — try again.'); return; }
+      paint(box);
+    });
+  }
+  function settle(box, btn, cat) {
+    if (!window.confirm('Check (dry run) what this would change? Nothing is saved in a dry run.')) return;
+    btn.disabled = true;
+    api('POST', '/api/v12176/verify/settle', { category: cat, confirm: 'SETTLE VERIFY v12176', dryRun: true }).then(function (r) {
+      btn.disabled = false;
+      if (!r.ok) { window.alert(r.error || 'Not possible right now.'); return; }
+      var n = (r.results || []).filter(function (x) { return x.result === 'WOULD_CHANGE'; }).length;
+      window.alert('Dry run: ' + n + ' entries would change. Nothing was saved.');
     });
   }
   function toggleCompare(row, id, btn) {
     var host = row.querySelector('[data-s176-cmpbox]');
-    if (!host.hidden) { host.hidden = true; btn.textContent = '🔍 Compare'; return; }
+    if (!host.hidden) { host.hidden = true; btn.textContent = '🔍 See both entries'; return; }
     host.hidden = false; host.innerHTML = '<div class="s176-muted">Loading both entries…</div>'; btn.textContent = '▲ Hide';
     api('GET', '/api/v12176/verify/compare?id=' + encodeURIComponent(id)).then(function (r) {
       if (!r.ok) { host.innerHTML = '<div class="s176-err">' + esc(r.error || 'Could not load.') + '</div>'; return; }
@@ -210,7 +252,7 @@
           return '<tr class="' + (diff ? 's176-diff' : '') + '"><td>' + esc(x[0]) + '</td><td>' + fmt(x[0], x[1]) + '</td></tr>';
         }).join('') + '</table></div>';
       };
-      host.innerHTML = '<div class="s176-cmp">' + tbl(a, bmap, 'This entry') + tbl(b, amap, 'Duplicate of') + '</div><div class="s176-muted">Yellow = different between the two.</div>';
+      host.innerHTML = '<div class="s176-cmp">' + tbl(a, bmap, 'This entry') + tbl(b, amap, 'The other entry') + '</div><div class="s176-muted">Yellow = different between the two.</div>';
     });
   }
   function answer(row, it, btn) {
@@ -222,26 +264,8 @@
       if (!r.ok) { if (msg) { msg.hidden = false; msg.textContent = r.error || 'Could not save — try again.'; } return; }
       var d = row.querySelector('[data-s176-done]'); d.hidden = false; d.textContent = '✓ Saved: ' + (ans === 'YES' ? 'Yes' : 'No') + (note ? ' — “' + note + '”' : '') + ' (recorded only)';
       row.classList.add('is-done');
-      if (V.view === 'pending' && !it.myAnswer) { V.pending = Math.max(0, (V.pending || 1) - 1); pin(); }
-      it.myAnswer = { answer: ans, note: note };
-    });
-  }
-  function paintSummary(box) {
-    box.innerHTML = header(box, V.data) + '<div class="s176-muted s176-pad">Loading summary…</div>'; wireHeader(box);
-    api('GET', '/api/v12176/verify/summary').then(function (r) {
-      if (!document.body.contains(box)) return;
-      if (!r.ok) { box.innerHTML = header(box, V.data) + '<div class="s176-err s176-pad">' + esc(r.error || 'Summary could not load.') + '</div>'; wireHeader(box); return; }
-      var t = r.totals || {};
-      var tbl = function (head, rows) { return '<table class="s176-tbl"><tr>' + head.map(function (h) { return '<th>' + esc(h) + '</th>'; }).join('') + '</tr>' + (rows.length ? rows.join('') : '<tr><td colspan="' + head.length + '" class="s176-muted">Nothing yet.</td></tr>') + '</table>'; };
-      var wait = function (w) { return Object.keys(w || {}).map(function (k) { return STAGE[k] + ' ' + w[k]; }).join(', '); };
-      box.innerHTML = header(box, V.data) +
-        '<div class="s176-sum"><div class="s176-kpi"><b>' + t.items + '</b>items</div><div class="s176-kpi"><b>' + t.complete + '</b>fully answered</div><div class="s176-kpi"><b>' + t.waiting + '</b>waiting for an answer</div><div class="s176-kpi"><b>' + t.disagreements + '</b>answers disagree with Claude</div></div>' +
-        '<h3>By branch</h3>' + tbl(['Branch', 'Group', 'Items', 'Done', 'Pending', 'Waiting on'], (r.byBranch || []).map(function (b) { return '<tr><td>' + esc(b.branch) + '</td><td>' + esc(b.group) + '</td><td>' + b.items + '</td><td>' + b.complete + '</td><td>' + b.pending + '</td><td>' + esc(wait(b.waitingOn)) + '</td></tr>'; })) +
-        '<h3>By role</h3>' + tbl(['Role', 'Answered', 'Waiting'], (r.byRole || []).map(function (x) { return '<tr><td>' + esc(x.label) + '</td><td>' + x.answered + '</td><td>' + x.pending + '</td></tr>'; })) +
-        '<h3>Answered by person</h3>' + tbl(['Person', 'Role', 'Answered', 'Yes', 'No', 'Disagree with Claude'], (r.byPerson || []).map(function (x) { return '<tr><td>' + esc(x.person) + '</td><td>' + esc(x.role) + '</td><td>' + x.answered + '</td><td>' + x.yes + '</td><td>' + x.no + '</td><td>' + x.disagree + '</td></tr>'; })) +
-        '<h3>Still pending by the person who made the entry</h3>' + tbl(['Person', 'Branch', 'Pending'], (r.pendingByPerson || []).map(function (x) { return '<tr><td>' + esc(x.person) + '</td><td>' + esc(x.branch) + '</td><td>' + x.pending + '</td></tr>'; })) +
-        '<h3>Answers that disagree with Claude</h3>' + tbl(['Item', 'Branch', 'Question', 'Claude', 'Answer', 'By', 'Note'], (r.disagreements || []).map(function (x) { return '<tr><td>' + esc(x.id) + '</td><td>' + esc(x.branch) + '</td><td>' + esc(x.question) + '</td><td>' + (x.recommendation === 'YES' ? 'Yes' : 'No') + '</td><td><b>' + (x.answer === 'YES' ? 'Yes' : 'No') + '</b></td><td>' + esc(x.by) + '</td><td>' + esc(x.note) + '</td></tr>'; }));
-      wireHeader(box);
+      if (!it.answer) { V.pending = Math.max(0, (V.pending || 1) - 1); pin(); }
+      it.answer = { answer: ans, note: note };
     });
   }
 

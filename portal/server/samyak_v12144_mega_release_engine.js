@@ -878,7 +878,7 @@ function mountV12144MegaReleaseRoutes(app, deps) {
     const pool = getPool();
     if (!pool) return res.status(503).json({ ok: false, error: 'DB unavailable' });
     const nowMs = Date.now();
-    const items = (await loadPendingApprovalsV12144(pool, nowMs)).filter(i => queues.includes(i.queue));
+    const items = require('./samyak_v12176_partner_scope').hoQueueItemsV12176((await loadPendingApprovalsV12144(pool, nowMs)).filter(i => queues.includes(i.queue))); // v12.1.76: Partner / JV off HO queues
     return res.json({
       ok: true, version: VER_V12144, runnerMode: RUNTIME_V12144.runnerMode, queues, nowIst: nowIstLabel(nowMs),
       tiers: {

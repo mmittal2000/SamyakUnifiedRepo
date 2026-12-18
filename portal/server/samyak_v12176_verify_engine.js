@@ -1,31 +1,24 @@
 'use strict';
 /**
  * ============================================================================
- * SAMYAK ONE PORTAL v12.1.76 (Gate 193) — "✅ Verify" tab
+ * SAMYAK ONE PORTAL v12.1.76 (Gate 196) — "✅ Verify" (rebuilt to the CMD rules of 18-Dec-2026)
  * ============================================================================
- * One tab for every signed-in person. Each row is one item that person can confirm: one exact yes / no question,
- * a one-line plain explanation (Hinglish for branch staff), and — for a suspected duplicate — a "duplicate of"
- * entry that opens inline for comparison.
- *
- * ANSWERS ARE ONLY RECORDED. This engine writes only samyak_verify_items_v12176 (loaded by a release data step)
- * and samyak_verify_answers_v12176 (append-only). It never writes a student, form, fee, receipt, cash, custodian,
- * ledger or settlement table. CMD decides what to do with the compiled answers.
- *
- * Who sees what (server-side, from the verified cookie identity; View-As shows the target's list read-only):
- *   ACCOUNTS stage → Accounts team (Shankar's Suspense list)
- *   BRANCH stage   → counselors / branch managers / partners whose allowed branches include the item's branch
- *   ARPITA stage   → Arpita (JV partner), after the counselor has answered
- *   CMD stage      → CMD (only items marked suspicious, after Arpita)
- * CMD also gets the Summary: answered / pending by branch, role and person, and answers that disagree with
- * the recommendation.
+ * The 999 loaded items (samyak_verify_items_v12176) are no longer sent to people one by one. The evidence engine
+ * (samyak_v12176_verify_evidence_engine.js) closes most of them from evidence and leaves a small remainder:
+ *   PROVEN_DUPLICATE · PARTNER_JV · RELEASE  — closed by us (one line, count, ₹; their money changes are prepared but
+ *                                              switched OFF until the CMD says yes: POST /api/v12176/verify/settle)
+ *   REAL_CONFLICT                            — Shankar (and the CMD) answer: tabs New · Due · Expense · Hisab ·
+ *                                              Custodian · Bank, a few groups, ONE approve-all, plain Yes / No cards.
+ * Only Shankar (Accounts head, found through his Hisab identity) and the CMD see and answer Verify; everyone else gets
+ * has:false and no database read. Answers are only recorded (append-only samyak_verify_answers_v12176).
  * Also: GET /api/v12176/admission-dup-check — read-only same-day duplicate-admission warning for the NEW form.
  * ============================================================================
  */
 
 const VER_V12176 = 'v12.1.76';
-const GATE_V12176 = 193;
-const STAGES_V12176 = Object.freeze(['ACCOUNTS', 'BRANCH', 'ARPITA', 'CMD']);
-const STAGE_LABEL_V12176 = Object.freeze({ ACCOUNTS: 'Accounts', BRANCH: 'Branch counselor', ARPITA: 'Arpita (JV partner)', CMD: 'CMD' });
+const GATE_V12176 = 196;
+const STAGES_V12176 = Object.freeze(['ACCOUNTS', 'BRANCH', 'ARPITA', 'CMD']);   // table check values; only ACCOUNTS + CMD answer now
+const EV = require('./samyak_v12176_verify_evidence_engine');
 
 function cleanStr(v) { return v == null ? '' : String(v).replace(/\u0000/g, '').trim(); }
 function cleanLow(v) { return cleanStr(v).toLowerCase(); }
@@ -122,8 +115,12 @@ async function ensureSchemaV12176(pool) {
 }
 
 // ============================================================================
-// Viewer → audience
+// Viewer: only Shankar (Accounts head) and the CMD answer Verify (CMD 18-Dec-2026)
 // ============================================================================
+function isShankarV12176(email, deps) {
+  if (deps && typeof deps.isShankar === 'function') return Boolean(deps.isShankar(email));
+  try { return Boolean(require('./samyak_v12174_privacy_lock_engine').isAccountsHeadShankarV12174(email)); } catch (_e) { return false; }
+}
 function viewerV12176(req, deps) {
   const real = cleanLow(req && req.samyakVerifiedEmail);
   if (!real || !real.includes('@')) return null;
@@ -132,36 +129,21 @@ function viewerV12176(req, deps) {
   try { v = deps.samyakV700.classifyViewerAccessV700(asEmail, '', real); } catch (_e) { v = null; }
   if (!v) return null;
   const email = cleanLow(v.email || real);
-  const role = cleanStr(v.role);
   const isCmd = Boolean(v.isEffectiveCmd);
-  const isArpita = Boolean(v.isArpita);
-  const isAccounts = Boolean(v.isAccounts) && !isCmd;
-  const branchRole = /counsel|branch|partner|manager/i.test(role) && !/sub-admin|superadmin|franchise team|equal-partner/i.test(role);
-  const isBranch = !isCmd && !isArpita && !isAccounts && !v.isAudit && branchRole;
-  const branches = (Array.isArray(v.allowedBranches) ? v.allowedBranches : []).map(cleanStr).filter(Boolean);
-  const stages = [];
-  if (isCmd) stages.push('CMD');
-  if (isAccounts) stages.push('ACCOUNTS');
-  if (isArpita) stages.push('ARPITA');
-  if (isBranch && branches.length) stages.push('BRANCH');
+  const isShankar = !isCmd && !v.isPartner && isShankarV12176(email, deps);
   return {
-    email, realEmail: real, viewAs: email !== real, isCmd, isArpita, isAccounts, isBranch, role,
-    name: cleanStr(v.displayName) || email.split('@')[0], branches, branchKeys: branches.map(brKey), stages
+    email, realEmail: real, viewAs: email !== real, isCmd, isShankar, role: cleanStr(v.role),
+    name: cleanStr(v.displayName) || email.split('@')[0],
+    answers: isCmd || isShankar, stage: isCmd ? 'CMD' : (isShankar ? 'ACCOUNTS' : '')
   };
 }
-function roleLabelV12176(v) {
-  if (v.isCmd) return 'CMD';
-  if (v.isAccounts) return 'Accounts';
-  if (v.isArpita) return 'Arpita (JV partner)';
-  if (v.isBranch) return v.role || 'Branch';
-  return v.role || 'Staff';
-}
+function roleLabelV12176(v) { return v.isCmd ? 'CMD' : (v.isShankar ? 'Accounts (Shankar)' : (v.role || 'Staff')); }
 
 // ============================================================================
-// Item state: answers per stage (latest wins) → current stage
+// Items + answers (latest answer by Shankar or CMD wins)
 // ============================================================================
 async function loadItemsWithStateV12176(pool, where, params) {
-  const r = await pool.query(`/*q:v12176 samyak:heavy-read*/ 
+  const r = await pool.query(`/*q:v12176 samyak:heavy-read*/
     SELECT i.*, COALESCE(a.ans, '{}'::jsonb) AS answers
       FROM samyak_verify_items_v12176 i
       LEFT JOIN LATERAL (
@@ -173,8 +155,17 @@ async function loadItemsWithStateV12176(pool, where, params) {
      ORDER BY i.branch, i.entry_date, i.item_id`, params || []);
   return (r.rows || []).map(withStateV12176);
 }
-// One shared read of all items per instance for 15 s (count / list / summary are polled by every signed-in person);
-// an answer clears it, and the answer route itself always reads fresh.
+/** The answer that counts: the latest of Shankar's (ACCOUNTS) and the CMD's. */
+function withStateV12176(row) {
+  const answers = row.answers || {};
+  let latest = null;
+  for (const st of ['ACCOUNTS', 'CMD']) {
+    const a = answers[st];
+    if (a && (!latest || String(a.at) > String(latest.at))) latest = Object.assign({ stage: st }, a);
+  }
+  return Object.assign(row, { answers, answer: latest });
+}
+// One shared read of the items + answers per instance for 15 s; an answer clears it.
 const ALL_TTL_MS_V12176 = 15000;
 let allCacheV12176 = { at: 0, p: null };
 function loadAllCachedV12176(pool) {
@@ -186,59 +177,63 @@ function loadAllCachedV12176(pool) {
   return p.then((rows) => rows.map((r) => Object.assign({}, r)));
 }
 function clearAllCacheV12176() { allCacheV12176 = { at: 0, p: null }; }
-function withStateV12176(row) {
-  const answers = row.answers || {};
-  const stages = Array.isArray(row.stages) ? row.stages : [];
-  let current = '';
-  for (const s of stages) { if (!answers[s]) { current = s; break; } }
-  return Object.assign(row, { answers, currentStage: current, complete: !current });
+
+// The evidence classification reads the live forms / screenshots / admissions behind each item: heavier, so one
+// shared result per instance for 10 minutes (served stale while a refresh runs). Answers never change it.
+const CLASS_TTL_MS_V12176 = 10 * 60 * 1000;
+let classCacheV12176 = { at: 0, data: null, p: null };
+async function classifyFreshV12176(pool) {
+  const items = (await pool.query(`/*q:v12176-cls samyak:heavy-read*/ SELECT * FROM samyak_verify_items_v12176 ORDER BY item_id`)).rows || [];
+  const ctx = await EV.loadEvidenceContextV12176(pool, items);
+  const classified = EV.classifyAllV12176(items, ctx);
+  const byId = new Map(classified.map((c) => [c.id, c]));
+  return { at: Date.now(), byId, classified, summary: EV.summarizeV12176(classified), plan: EV.settlePlanV12176(classified) };
 }
-function visibleToV12176(item, v) {
-  if (v.isCmd) return true;
-  if (v.isAccounts && item.stages.includes('ACCOUNTS')) return true;
-  if (v.isArpita && item.stages.includes('ARPITA')) return true;
-  if (v.isBranch && item.stages.includes('BRANCH') && v.branchKeys.includes(brKey(item.branch))) return true;
-  return false;
-}
-function stageMatchV12176(st, item, v) {
-  if (!item.stages.includes(st)) return false;
-  if (st === 'CMD') return v.isCmd;
-  if (st === 'ACCOUNTS') return v.isAccounts;
-  if (st === 'ARPITA') return v.isArpita;
-  return st === 'BRANCH' && v.isBranch && v.branchKeys.includes(brKey(item.branch));
-}
-/** The stage this viewer answers for this item: the one they already answered (they may change it until the next
- *  stage answers), else the current stage when it is theirs, else '' (waiting on someone else). */
-function myStageV12176(item, v) {
-  for (const st of v.stages) if (item.answers[st] && stageMatchV12176(st, item, v)) return st;
-  const s = item.currentStage;
-  return s && stageMatchV12176(s, item, v) ? s : '';
-}
-function lockedV12176(item, st) {
-  const idx = item.stages.indexOf(st);
-  return idx >= 0 && item.stages.slice(idx + 1).some((x) => item.answers[x]);
-}
-function publicItemV12176(item, v) {
-  const st = myStageV12176(item, v);
-  const mine = Boolean(st);
-  const answered = st ? item.answers[st] : null;
-  const showRec = v.isCmd || v.isAccounts || v.isArpita;   // branch staff answer from memory, without a hint
-  const prior = {};
-  for (const s of item.stages) {
-    if (s === st) break;
-    if (item.answers[s] && (v.isCmd || v.isArpita || v.isAccounts)) prior[s] = { answer: item.answers[s].answer, by: item.answers[s].by, note: item.answers[s].note };
+function classifiedCachedV12176(pool) {
+  const now = Date.now();
+  const fresh = classCacheV12176.data && now - classCacheV12176.at < CLASS_TTL_MS_V12176;
+  if (fresh) return Promise.resolve(classCacheV12176.data);
+  if (!classCacheV12176.p) {
+    classCacheV12176.p = classifyFreshV12176(pool)
+      .then((d) => { classCacheV12176 = { at: Date.now(), data: d, p: null }; return d; })
+      .catch((e) => { classCacheV12176.p = null; throw e; });
   }
+  return classCacheV12176.data ? Promise.resolve(classCacheV12176.data) : classCacheV12176.p;
+}
+function clearClassCacheV12176() { classCacheV12176 = { at: 0, data: null, p: null }; }
+
+/** Plain card for the screen. Names / IDs only where the person needs them to look the entry up. */
+function publicItemV12176(item, cls, v) {
+  const a = item.answer;
+  const card = (cls && cls.card) || {};
   return {
-    id: item.item_id, source: item.source, kind: item.kind, branch: item.branch, group: item.branch_group,
-    enteredBy: item.entered_by, studentId: item.student_id, student: item.student_name, amountRs: Number(item.amount_rs) || 0,
-    date: item.entry_date, refType: item.ref_type, refId: item.ref_id, dupOf: item.dup_of,
-    question: item.question_en, questionHi: item.question_hi, explain: item.explain,
-    recommendation: showRec ? item.recommendation : undefined, confidence: showRec ? item.confidence : undefined,
-    suspicious: v.isCmd || v.isArpita ? Boolean(item.suspicious) : undefined,
-    inTotals: item.in_totals, stages: item.stages, currentStage: item.currentStage, complete: item.complete,
-    myStage: st, locked: Boolean(st && lockedV12176(item, st)), canAnswer: mine && !v.viewAs && !(st && lockedV12176(item, st)), myAnswer: answered ? { answer: answered.answer, note: answered.note, at: answered.at } : null,
-    yours: Boolean(item.entered_by && personKey(item.entered_by) === personKey(v.name)), prior
+    id: item.item_id, category: cls ? cls.category : '', tab: cls ? cls.tab : '', tabLabel: cls ? EV.TAB_LABEL_V12176[cls.tab] : '', group: cls ? cls.group : '',
+    branch: item.branch, student: item.student_name, amountRs: Number(item.amount_rs) || 0, date: item.entry_date,
+    issue: card.issue || item.question_en, why: card.why || item.explain, impact: card.impact || '', recommendation: card.recommendation || '', recommend: card.recommend || '',
+    proof: cls ? cls.proof.map((p) => EV.PROOF_TEXT_V12176[p]).filter(Boolean) : [],
+    hasTwin: Boolean(item.dup_of), refType: item.ref_type,
+    settled: Boolean(cls && cls.settled), canAnswer: Boolean(v.answers && !v.viewAs && cls && cls.category === 'REAL_CONFLICT'),
+    answer: a ? { answer: a.answer, note: a.note, by: a.by, at: a.at } : null
   };
+}
+
+function categoriesForViewerV12176(data, items, v) {
+  const answered = new Set(items.filter((i) => i.answer).map((i) => i.item_id));
+  const cats = data.summary.categories.map((c) => {
+    const out = {
+      key: c.key, title: c.title, line: c.line, approveLabel: c.approve, count: c.count, amountRs: c.amountRs,
+      settledAlready: c.settledAlready, weCloseIt: c.key !== 'REAL_CONFLICT',
+      tabs: Object.values(c.tabs), groups: Object.values(c.groups)
+    };
+    if (c.key === 'REAL_CONFLICT') {
+      out.answered = data.classified.filter((r) => r.category === 'REAL_CONFLICT' && answered.has(r.id)).length;
+      out.pending = c.count - out.answered;
+    } else {
+      out.changes = v.isCmd ? c.changes : undefined;   // what settling would change (CMD)
+    }
+    return out;
+  });
+  return cats;
 }
 
 // ============================================================================
@@ -277,57 +272,19 @@ async function compareV12176(pool, item) {
 }
 
 // ============================================================================
-// Summary (CMD)
-// ============================================================================
-function summaryV12176(items) {
-  const byBranch = new Map(); const byStage = new Map(); const byPerson = new Map(); const pendingByEntered = new Map();
-  const disagree = []; let answered = 0; let pending = 0; let complete = 0;
-  const bump = (m, k, f) => { if (!m.has(k)) m.set(k, f()); return m.get(k); };
-  for (const it of items) {
-    if (it.complete) complete += 1;
-    const b = bump(byBranch, it.branch || '(no branch)', () => ({ branch: it.branch || '(no branch)', group: it.branch_group, items: 0, complete: 0, waitingOn: {} }));
-    b.items += 1; if (it.complete) b.complete += 1; else b.waitingOn[it.currentStage] = (b.waitingOn[it.currentStage] || 0) + 1;
-    for (const s of it.stages) {
-      const g = bump(byStage, s, () => ({ stage: s, label: STAGE_LABEL_V12176[s], answered: 0, pending: 0 }));
-      const a = it.answers[s];
-      if (a) { g.answered += 1; answered += 1; } else if (it.currentStage === s) { g.pending += 1; pending += 1; }
-      if (a) {
-        const p = bump(byPerson, cleanLow(a.byEmail), () => ({ person: a.by, role: a.role, answered: 0, yes: 0, no: 0, disagree: 0 }));
-        p.answered += 1; if (a.answer === 'YES') p.yes += 1; else p.no += 1;
-        if (it.recommendation !== 'UNSURE' && a.answer !== it.recommendation) {
-          p.disagree += 1;
-          disagree.push({ id: it.item_id, source: it.source, branch: it.branch, stage: s, question: it.question_en, recommendation: it.recommendation, answer: a.answer, by: a.by, note: a.note, amountRs: Number(it.amount_rs) || 0, at: a.at });
-        }
-      }
-    }
-    if (!it.complete && it.currentStage === 'BRANCH' && it.entered_by) {
-      const e = bump(pendingByEntered, `${it.branch}|${personKey(it.entered_by)}`, () => ({ person: it.entered_by, branch: it.branch, pending: 0 }));
-      e.pending += 1;
-    }
-  }
-  const srt = (a, k) => a.sort((x, y) => (y[k] || 0) - (x[k] || 0));
-  return {
-    totals: { items: items.length, complete, answersRecorded: answered, waiting: pending, disagreements: disagree.length },
-    byBranch: Array.from(byBranch.values()).map((b) => Object.assign(b, { pending: b.items - b.complete })).sort((a, b) => b.pending - a.pending || a.branch.localeCompare(b.branch)),
-    byRole: Array.from(byStage.values()),
-    byPerson: srt(Array.from(byPerson.values()), 'answered'),
-    pendingByPerson: srt(Array.from(pendingByEntered.values()), 'pending').slice(0, 300),
-    disagreements: disagree.sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 500)
-  };
-}
-
-// ============================================================================
 // Routes
 // ============================================================================
 function mountV12176Routes(app, deps = {}) {
   const getPool = typeof deps.getPool === 'function' ? deps.getPool : () => null;
   // soft: the pending badge is polled on every screen — a busy database keeps the last badge (200 ok:false), never a 5xx.
-  const guard = (fn, soft) => async (req, res) => {
+  const guard = (fn, opts = {}) => async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     const v = viewerV12176(req, deps);
     if (!v) return res.status(401).json({ ok: false, code: 'AUTH_REQUIRED_V12176', error: 'Sign in required.' });
+    if (opts.verifier && !v.answers) return res.status(403).json({ ok: false, code: 'VERIFY_SHANKAR_CMD_ONLY_V12176', error: 'Verify is answered by Shankar (Accounts) and the CMD only.' });
+    if (opts.cmd && !v.isCmd) return res.status(403).json({ ok: false, code: 'CMD_ONLY_V12176', error: 'This is for the CMD only.' });
     const pool = getPool();
-    const fail = (status, error) => (soft ? res.json({ ok: false, degraded: true, pending: null, error }) : res.status(status).json({ ok: false, error }));
+    const fail = (status, error) => (opts.soft ? res.json({ ok: false, degraded: true, pending: null, error }) : res.status(status).json({ ok: false, error }));
     if (!hasPool(pool)) return fail(503, 'Database unavailable.');
     try {
       const sch = await ensureSchemaV12176(pool);
@@ -339,45 +296,63 @@ function mountV12176Routes(app, deps = {}) {
       return fail(500, 'Verify: could not load — try again.');
     }
   };
-  const visibleItems = async (pool, v) => {
-    if (!v.stages.length) return [];
-    return (await loadAllCachedV12176(pool)).filter((it) => visibleToV12176(it, v));
-  };
 
-  app.get('/api/v12176/verify/count', guard(async (req, res, v, pool) => {
-    const items = await visibleItems(pool, v);
-    const pending = items.filter((it) => { const st = myStageV12176(it, v); return st && !it.answers[st]; }).length;
-    return res.json({ ok: true, version: VER_V12176, pending, role: roleLabelV12176(v), isCmd: v.isCmd });
-  }, true));
+  // Badge. Everyone but Shankar / CMD: has:false, no database read at all.
+  app.get('/api/v12176/verify/count', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const v = viewerV12176(req, deps);
+    if (!v) return res.status(401).json({ ok: false, code: 'AUTH_REQUIRED_V12176', error: 'Sign in required.' });
+    if (!v.answers) return res.json({ ok: true, version: VER_V12176, has: false, pending: 0, role: roleLabelV12176(v) });
+    return guard(async (_q, r2, vv, pool) => {
+      const [data, items] = await Promise.all([classifiedCachedV12176(pool), loadAllCachedV12176(pool)]);
+      const pending = items.filter((it) => !it.answer && (data.byId.get(it.item_id) || {}).category === 'REAL_CONFLICT').length;
+      return r2.json({ ok: true, version: VER_V12176, has: true, pending, role: roleLabelV12176(vv), isCmd: vv.isCmd });
+    }, { soft: true })(req, res);
+  });
+
+  app.get('/api/v12176/verify/categories', guard(async (req, res, v, pool) => {
+    const [data, items] = await Promise.all([classifiedCachedV12176(pool), loadAllCachedV12176(pool)]);
+    return res.json({
+      ok: true, version: VER_V12176, role: roleLabelV12176(v), name: v.name, viewAs: v.viewAs, isCmd: v.isCmd,
+      total: data.summary.total, forAPerson: data.summary.forAPerson, classifiedAt: new Date(data.at).toISOString(),
+      categories: categoriesForViewerV12176(data, items, v),
+      settleSwitch: EV.settleSwitchOnV12176() ? 'ON' : 'OFF',
+      note: 'We close the first three groups ourselves from evidence. Money changes stay switched off until the CMD says yes.'
+    });
+  }, { verifier: true }));
 
   app.get('/api/v12176/verify/list', guard(async (req, res, v, pool) => {
-    const view = cleanStr(req.query.view) === 'answered' ? 'answered' : 'pending';
+    const category = cleanStr(req.query.category).toUpperCase() || 'REAL_CONFLICT';
+    const tab = cleanStr(req.query.tab).toUpperCase();
+    const group = cleanStr(req.query.group).toUpperCase();
+    const view = cleanStr(req.query.view) === 'answered' ? 'answered' : (cleanStr(req.query.view) === 'all' ? 'all' : 'pending');
     const q = cleanLow(req.query.q).slice(0, 60);
     const limit = Math.min(200, Math.max(10, parseInt(req.query.limit, 10) || 100));
     const offset = Math.max(0, parseInt(req.query.offset, 10) || 0);
-    const items = await visibleItems(pool, v);
-    const mineAll = items.map((it) => publicItemV12176(it, v)).filter((p) => p.myStage);
-    const pendingAll = mineAll.filter((p) => !p.myAnswer);
-    const answeredAll = mineAll.filter((p) => p.myAnswer);
-    let list = view === 'answered' ? answeredAll : pendingAll;
-    if (q) list = list.filter((p) => [p.id, p.refId, p.dupOf, p.student, p.studentId, p.branch, p.enteredBy, p.kind].some((x) => cleanLow(x).includes(q)));
-    list.sort((a, b) => (Number(b.yours) - Number(a.yours)) || a.branch.localeCompare(b.branch) || String(a.date).localeCompare(String(b.date)));
+    if (!EV.CATEGORIES_V12176.includes(category)) return res.status(400).json({ ok: false, error: 'Unknown category.' });
+    const [data, items] = await Promise.all([classifiedCachedV12176(pool), loadAllCachedV12176(pool)]);
+    let list = items.map((it) => ({ it, cls: data.byId.get(it.item_id) })).filter((x) => x.cls && x.cls.category === category);
+    if (tab) list = list.filter((x) => x.cls.tab === tab);
+    if (group) list = list.filter((x) => x.cls.group === group);
+    const counts = { all: list.length, pending: list.filter((x) => !x.it.answer).length, answered: list.filter((x) => x.it.answer).length };
+    if (category === 'REAL_CONFLICT' && view !== 'all') list = list.filter((x) => (view === 'answered' ? x.it.answer : !x.it.answer));
+    if (q) list = list.filter((x) => [x.it.item_id, x.it.ref_id, x.it.dup_of, x.it.student_name, x.it.student_id, x.it.branch].some((s) => cleanLow(s).includes(q)));
+    list.sort((a, b) => (Number(b.it.amount_rs) || 0) - (Number(a.it.amount_rs) || 0) || cleanStr(a.it.branch).localeCompare(cleanStr(b.it.branch)));
+    counts.matched = list.length;
     return res.json({
-      ok: true, version: VER_V12176, role: roleLabelV12176(v), name: v.name, viewAs: v.viewAs, isCmd: v.isCmd, stages: v.stages,
-      counts: { pending: pendingAll.length, answered: answeredAll.length, matched: list.length },
-      view, offset, limit, items: list.slice(offset, offset + limit),
-      note: v.stages.length ? '' : 'Nothing to verify for your role.'
+      ok: true, version: VER_V12176, category, tab, group, view, counts, offset, limit, isCmd: v.isCmd, viewAs: v.viewAs,
+      items: list.slice(offset, offset + limit).map((x) => publicItemV12176(x.it, x.cls, v))
     });
-  }));
+  }, { verifier: true }));
 
   app.get('/api/v12176/verify/compare', guard(async (req, res, v, pool) => {
     const id = cleanStr(req.query.id).slice(0, 120);
-    const items = await loadItemsWithStateV12176(pool, 'WHERE i.item_id = $1', [id]);
-    const it = items[0];
-    if (!it || !visibleToV12176(it, v)) return res.status(404).json({ ok: false, error: 'Item not found in your list.' });
+    const it = (await loadItemsWithStateV12176(pool, 'WHERE i.item_id = $1', [id]))[0];
+    if (!it) return res.status(404).json({ ok: false, error: 'Item not found.' });
     return res.json(Object.assign({ ok: true, id }, await compareV12176(pool, it)));
-  }));
+  }, { verifier: true }));
 
+  // One Yes / No on a real conflict. Recorded only (append-only); nothing in the money data changes.
   app.post('/api/v12176/verify/answer', guard(async (req, res, v, pool) => {
     if (v.viewAs) return res.status(403).json({ ok: false, code: 'VIEW_AS_READ_ONLY_V12176', error: 'View-As is read-only. Sign in as yourself to answer.' });
     const body = req.body || {};
@@ -385,25 +360,63 @@ function mountV12176Routes(app, deps = {}) {
     const answer = cleanStr(body.answer).toUpperCase();
     const note = cleanStr(body.note).slice(0, 500);
     if (!['YES', 'NO'].includes(answer)) return res.status(400).json({ ok: false, error: 'Answer must be Yes or No.' });
-    const items = await loadItemsWithStateV12176(pool, 'WHERE i.item_id = $1', [id]);
-    const it = items[0];
-    if (!it || !visibleToV12176(it, v)) return res.status(404).json({ ok: false, error: 'Item not found in your list.' });
-    const st = myStageV12176(it, v);
-    if (!st) return res.status(409).json({ ok: false, code: 'NOT_YOUR_TURN_V12176', error: 'This item is waiting on someone else right now.' });
-    // a branch answer can still be changed until the next stage has answered
-    if (lockedV12176(it, st)) return res.status(409).json({ ok: false, code: 'LOCKED_V12176', error: 'The next person has already answered — this answer is locked.' });
+    const data = await classifiedCachedV12176(pool);
+    const cls = data.byId.get(id);
+    if (!cls) return res.status(404).json({ ok: false, error: 'Item not found.' });
+    if (cls.category !== 'REAL_CONFLICT') return res.status(409).json({ ok: false, code: 'WE_CLOSE_IT_V12176', error: 'This one is closed from evidence — nothing to answer.' });
     await pool.query(`INSERT INTO samyak_verify_answers_v12176 (item_id, stage, answer, note, answered_by_email, answered_by_name, answered_by_role) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-      [id, st, answer, note, v.realEmail, v.name, roleLabelV12176(v)]);
+      [id, v.stage, answer, note, v.realEmail, v.name, roleLabelV12176(v)]);
     clearAllCacheV12176();
-    const after = (await loadItemsWithStateV12176(pool, 'WHERE i.item_id = $1', [id]))[0];
-    return res.json({ ok: true, id, stage: st, answer, recordedOnly: true, item: after ? publicItemV12176(after, v) : null });
-  }));
+    return res.json({ ok: true, id, answer, recordedOnly: true });
+  }, { verifier: true }));
 
+  // ONE approve-all for the real conflicts (optionally one tab / group): records our recommended answer for every
+  // unanswered item that has one. Answers only — no money change.
+  app.post('/api/v12176/verify/approve-all', guard(async (req, res, v, pool) => {
+    if (v.viewAs) return res.status(403).json({ ok: false, code: 'VIEW_AS_READ_ONLY_V12176', error: 'View-As is read-only.' });
+    const body = req.body || {};
+    const category = cleanStr(body.category).toUpperCase();
+    if (category !== 'REAL_CONFLICT') return res.status(409).json({ ok: false, code: 'USE_SETTLE_V12176', error: 'This group is closed from evidence; its money changes need the CMD (settle).' });
+    const tab = cleanStr(body.tab).toUpperCase(); const group = cleanStr(body.group).toUpperCase();
+    const [data, items] = await Promise.all([classifiedCachedV12176(pool), loadItemsWithStateV12176(pool)]);
+    const rows = items.map((it) => ({ it, cls: data.byId.get(it.item_id) }))
+      .filter((x) => x.cls && x.cls.category === 'REAL_CONFLICT' && !x.it.answer && (!tab || x.cls.tab === tab) && (!group || x.cls.group === group) && x.cls.card && ['YES', 'NO'].includes(x.cls.card.recommend));
+    if (!rows.length) return res.json({ ok: true, recorded: 0, recordedOnly: true });
+    await pool.query(`INSERT INTO samyak_verify_answers_v12176 (item_id, stage, answer, note, answered_by_email, answered_by_name, answered_by_role)
+      SELECT x.id, $2, x.ans, $3, $4, $5, $6 FROM unnest($1::text[], $7::text[]) AS x(id, ans)`,
+      [rows.map((x) => x.it.item_id), v.stage, 'Approve-all (our recommendation)', v.realEmail, v.name, roleLabelV12176(v), rows.map((x) => x.cls.card.recommend)]);
+    clearAllCacheV12176();
+    return res.json({ ok: true, recorded: rows.length, amountRs: rows.reduce((s, x) => s + (Number(x.it.amount_rs) || 0), 0), recordedOnly: true });
+  }, { verifier: true }));
+
+  // What settling the evidence groups WOULD change (CMD; read-only).
+  app.get('/api/v12176/verify/settle/plan', guard(async (req, res, v, pool) => {
+    const data = await classifiedCachedV12176(pool);
+    return res.json({ ok: true, version: VER_V12176, switch: EV.settleSwitchOnV12176() ? 'ON' : 'OFF', switchEnv: EV.SETTLE_SWITCH_ENV_V12176, byAction: data.plan.byAction, changes: data.plan.changes.length });
+  }, { cmd: true }));
+
+  // Money changes (cancel proven copies, show held entries live). CMD only, switch OFF by default, confirm phrase,
+  // dry run (BEGIN … ROLLBACK) unless dryRun:false. Full-row backup + audit row per change.
+  app.post('/api/v12176/verify/settle', guard(async (req, res, v, pool) => {
+    if (!EV.settleSwitchOnV12176()) return res.status(423).json({ ok: false, code: 'SETTLE_SWITCH_OFF_V12176', error: 'Money changes are switched off. They need the CMD\'s explicit yes (server switch).' });
+    const body = req.body || {};
+    const cats = (Array.isArray(body.categories) ? body.categories : [body.category]).map((c) => cleanStr(c).toUpperCase()).filter((c) => ['PROVEN_DUPLICATE', 'RELEASE', 'PARTNER_JV'].includes(c));
+    if (!cats.length) return res.status(400).json({ ok: false, error: 'Choose PROVEN_DUPLICATE, RELEASE or PARTNER_JV.' });
+    const data = await classifyFreshV12176(pool);
+    const plan = EV.settlePlanV12176(data.classified, cats);
+    const r = await EV.applySettlementV12176(pool, plan, { viewer: v, confirm: body.confirm, dryRun: body.dryRun !== false });
+    if (r.ok && !r.dryRun) { clearClassCacheV12176(); clearAllCacheV12176(); }
+    return res.status(r.ok ? 200 : (r.code === 'CMD_ONLY_V12176' ? 403 : 409)).json(r);
+  }, { cmd: true }));
+
+  // CMD summary: the categories plus who answered what.
   app.get('/api/v12176/verify/summary', guard(async (req, res, v, pool) => {
-    if (!v.isCmd) return res.status(403).json({ ok: false, code: 'CMD_ONLY_V12176', error: 'The Verify summary is for CMD only.' });
-    const items = await loadAllCachedV12176(pool);
-    return res.json(Object.assign({ ok: true, version: VER_V12176, at: new Date().toISOString() }, summaryV12176(items)));
-  }));
+    const [data, items] = await Promise.all([classifiedCachedV12176(pool), loadAllCachedV12176(pool)]);
+    const answered = items.filter((it) => it.answer);
+    const byPerson = {};
+    for (const it of answered) { const k = it.answer.by || it.answer.stage; const p = byPerson[k] || (byPerson[k] = { person: k, answered: 0, yes: 0, no: 0 }); p.answered += 1; if (it.answer.answer === 'YES') p.yes += 1; else p.no += 1; }
+    return res.json({ ok: true, version: VER_V12176, at: new Date().toISOString(), categories: categoriesForViewerV12176(data, items, v), answeredTotal: answered.length, byPerson: Object.values(byPerson), plan: data.plan.byAction, settleSwitch: EV.settleSwitchOnV12176() ? 'ON' : 'OFF' });
+  }, { cmd: true }));
 
   // Same-day duplicate-admission warning for the NEW admission form (read-only; never blocks the submit).
   app.get('/api/v12176/admission-dup-check', guard(async (req, res, v, pool) => {
@@ -433,5 +446,5 @@ function startV12176BootJobs(deps = {}) {
 module.exports = {
   VER_V12176, GATE_V12176, STAGES_V12176, SCHEMA_SQL_V12176,
   mountV12176Routes, startV12176BootJobs, ensureSchemaV12176,
-  viewerV12176, withStateV12176, clearAllCacheV12176, visibleToV12176, myStageV12176, publicItemV12176, summaryV12176, brKey, personKey
+  viewerV12176, withStateV12176, clearAllCacheV12176, clearClassCacheV12176, publicItemV12176, categoriesForViewerV12176, brKey, personKey
 };
