@@ -91,6 +91,7 @@ function resolveViewerV12144(req, deps) {
     isHr: Boolean(v.isHr),
     isPartner: Boolean(v.isPartner),
     isFranchiseTeam: Boolean(v.isFranchiseTeam),
+    canSeeFranchiseB2bLeads: Boolean(v.canSeeFranchiseB2bLeads), // v12.1.75: Franchise Leads guide audience (v700 flag, read-only)
     allowedBranches: Array.isArray(v.allowedBranches) ? v.allowedBranches : [],
     named: namedKeyForEmailV12144(email, named)
   };

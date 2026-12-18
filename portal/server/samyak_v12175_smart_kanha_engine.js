@@ -514,12 +514,13 @@ function outOfRoleSopV12175(q, v, en) {
   let m = null;
   try { m = require('./samyak_v12173_kanha_sops').matchSopV12173(q, { isSubAdmin: true }); } catch (_e) { m = null; } // all-audience lookup, only to name the owner role
   const sop = m && (m.sop || m);
-  if (!sop || !sop.id || sop.audience !== 'ADMIN') return null;
+  if (!sop || !sop.id || (sop.audience !== 'ADMIN' && sop.audience !== 'FRANCHISE')) return null;
   // Same confidence bar as v12.1.73's own sopDecisionV12173 (how-to ≥ 3, anything else ≥ 8).
   let howTo = false;
   try { howTo = require('./samyak_v12173_kanha_sops').isHowToV12173(q); } catch (_e) { howTo = false; }
   if (!((howTo && num(m.score) >= 3) || num(m.score) >= 8)) return null;
   const tab = sop.screen ? cleanStr(sop.screen.tab) : '';
+  if (sop.audience === 'FRANCHISE') return roleScopeTabAnswerV12175('FRANCHISE', 'FRANCHISE_LEADS_CRM', v, en, sop.title);
   const who = tab === 'HR' ? ['HR'] : tab === 'ACCOUNTS' ? ['ACCOUNTS'] : ['ADMIN'];
   const rg = roleGroupV12175(v);
   return {

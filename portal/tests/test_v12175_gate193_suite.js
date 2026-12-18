@@ -229,12 +229,23 @@ const idxSrc = read(path.join(SERVER, 'index.js'));
   const rule = (r) => (r && r.answer && r.answer.meta && r.answer.meta.rule) || '';
   check('G1 tabAllowed follows the portal flags (LEADS / Franchise Leads / allowedTabs)', !K.tabAllowedV12175('LEADS', '', fr) && K.tabAllowedV12175('FRANCHISE', 'FRANCHISE_LEADS_CRM', fr) &&
     !K.tabAllowedV12175('FRANCHISE', 'FRANCHISE_LEADS_CRM', counselor) && !K.tabAllowedV12175('STUDENTS', 'DIRECTORY', fr) && K.tabAllowedV12175('STUDENTS', 'DIRECTORY', counselor) && K.tabAllowedV12175('ADMIN', '', { isCmd: true }));
-  check('G2 Counselor: the Franchise Leads SOP is not handed on (role rule instead)', rule(await ask('franchise lead kaise add karein', counselor)) === 'ROLE_SCOPE_TAB');
+  { const g2 = await ask('franchise lead kaise add karein', counselor); const m2 = (g2 && g2.answer && g2.answer.meta) || {};
+    check('G2 Counselor: Franchise Leads how-to is refused (role rule or refused screen), never handed on', !g2.pass && (m2.rule === 'ROLE_SCOPE_TAB' || (m2.screen === 'FRANCHISE_CRM' && m2.allowed === false))); }
   check('G3 Franchise team: student data questions get the role rule, never the brain', rule(await ask('student 2609-22222 ki fees kitni baaki hai', fr)) === 'ROLE_SCOPE_TAB' && rule(await ask('aaj kitne admissions hue', fr)) === 'ROLE_SCOPE_TAB');
   check('G4 Franchise team: "mere leads" → their own Franchise Leads', ((await ask('mere leads kahan dikhenge', fr)).answer || {}).meta.screen === 'FRANCHISE_CRM');
   const pl = E.payloadV12175({ kind: 'ERROR', reply: 'x', steps: [], screen: { tab: 'STUDENTS', sub: 'DIRECTORY', label: 'D' }, meta: {} }, { en: false, flags: null, v: fr });
   check('G5 payload drops Open Screen for a tab the viewer does not have', !pl.sopV12173);
   check('G6 viewer carries allowedTabs + lead flags from classifyViewerAccessV700, and the live route passes it to the payload', /allowedTabs: Array\.isArray\(full && full\.allowedTabs\)/.test(engSrc) && /canSeeStudentLeads:/.test(engSrc) && /canSeeFranchiseB2bLeads:/.test(engSrc) && /res\.json\(payloadV12175\(out\.answer, \{[^}]*\bv \}\)\)/.test(engSrc));
+  {
+    const SOP = require(path.join(SERVER, 'samyak_v12173_kanha_sops.js'));
+    const hit = (vv) => { const m = SOP.matchSopV12173('franchise lead kahan hai', vv); return (m && (m.sop || m).id) || ''; };
+    const lea05 = SOP.SOPS_V12173.find((x) => x.id === 'LEA-05') || {};
+    check('G8 v12.1.73 Franchise Leads guide (LEA-05) locked: Franchise team / Admin / CMD only — not Counselor, Accounts, support-only or Partner',
+      lea05.audience === 'FRANCHISE' && hit({ isFranchiseTeam: true, canSeeFranchiseB2bLeads: true }) === 'LEA-05' && hit({ isCmd: true }) === 'LEA-05' && hit({ isSubAdmin: true }) === 'LEA-05' &&
+      hit({ role: 'Counselor' }) !== 'LEA-05' && hit({ isAccounts: true, canSeeFranchiseB2bLeads: false }) !== 'LEA-05' &&
+      hit({ isFranchiseTeam: true, canSeeFranchiseB2bLeads: false }) !== 'LEA-05' && hit({ isPartner: true }) !== 'LEA-05' &&
+      /canSeeFranchiseB2bLeads: Boolean\(v\.canSeeFranchiseB2bLeads\)/.test(read(path.join(SERVER, 'samyak_v12144_mega_release_engine.js'))));
+  }
   check('G7 client Pulse ESS button opens a fixed path only', /window\.open\('\/pulse\/ess', '_blank', 'noopener'\)/.test(cliSrc));
 
   console.log(`\nGate 193: ${pass}/${pass + fail} passed`);

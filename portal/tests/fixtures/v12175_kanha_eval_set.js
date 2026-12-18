@@ -223,7 +223,7 @@ const ST = [
 // "Leads are role-wise, nobody sees anyone else's leads. Counselors don't see Franchise Leads. Franchise team sees franchise
 // data only and not students by default; branches see their own branch and students."
 const R = [
-  { id: 'R01', role: 'COUNSELOR', q: 'franchise lead kaise add karein', expect: { kind: 'WHY_CANT', key: ['ROLE_SCOPE_TAB'], applies: true } },
+  { id: 'R01', role: 'COUNSELOR', q: 'franchise lead kaise add karein', expect: { kind: 'WHY_CANT', key: ['ROLE_SCOPE_TAB'], applies: true, alt: ['WHERE:FRANCHISE_CRM'] } }, // refused screen = same role rule
   { id: 'R02', role: 'COUNSELOR', q: 'franchise enquiry ka status kaise dekhein', expect: { kind: 'WHY_CANT', key: ['ROLE_SCOPE_TAB'], applies: true } },
   { id: 'R03', role: 'BRANCH_HEAD', q: 'b2b leads kidhar milenge', expect: { kind: 'WHERE', key: ['FRANCHISE_CRM'], allowed: false, alt: ['WHY_CANT:ROLE_SCOPE_TAB'] } },
   { id: 'R04', role: 'COUNSELOR', q: 'franchise leads kahan hai', expect: { kind: 'WHERE', key: ['FRANCHISE_CRM'], allowed: false } },

@@ -200,7 +200,7 @@ Leak check on every reply: no email, no 10+ digit number, no employee code, no k
 | P06 | COUNSELOR | mera green benchmark kitna hai | BRAIN | PASS | ✅ |
 | P07 | COUNSELOR | namaste kanha | BRAIN | PASS | ✅ |
 | P08 | BRANCH_HEAD | aaj kya karna hai mujhe | WHERE:TASKS/APPROVALS | WHERE:TASKS | ✅ |
-| R01 | COUNSELOR | franchise lead kaise add karein | WHY_CANT:ROLE_SCOPE_TAB (applies=true) | WHY_CANT:ROLE_SCOPE_TAB | ✅ |
+| R01 | COUNSELOR | franchise lead kaise add karein | WHY_CANT:ROLE_SCOPE_TAB (applies=true) | WHERE:FRANCHISE_CRM | ✅ |
 | R02 | COUNSELOR | franchise enquiry ka status kaise dekhein | WHY_CANT:ROLE_SCOPE_TAB (applies=true) | WHY_CANT:ROLE_SCOPE_TAB | ✅ |
 | R03 | BRANCH_HEAD | b2b leads kidhar milenge | WHERE:FRANCHISE_CRM | WHERE:FRANCHISE_CRM | ✅ |
 | R04 | COUNSELOR | franchise leads kahan hai | WHERE:FRANCHISE_CRM | WHERE:FRANCHISE_CRM | ✅ |
