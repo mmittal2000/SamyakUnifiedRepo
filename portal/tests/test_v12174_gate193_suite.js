@@ -482,6 +482,18 @@ function fakeRes() {
         follower.kept === true && follower.wrote === false && leader.kept === true && leader.wrote === true &&
         /if \(!\(await aliasWriterIsLiveV12174i\(pool\)\)\) return false;/.test(gsrc), JSON.stringify({ follower, leader }));
     }
+    {
+      // v12.1.74j (R-REL-01 robot, Franchise BDM phone · PARTNERS): partner-row 📞 / 💬 launched tel: / WhatsApp only after
+      // the 360 load, when the tap had expired → "Not allowed to launch 'tel:' because a user gesture is required".
+      const ir = fs.readFileSync(path.join(PORTAL, 'public', 'portal-cdn', 'v260', 'samyak-v12156-inline-rows.js'), 'utf8');
+      const qa = ir.slice(ir.indexOf("if (kind === 'partner' && (a === 'call' || a === 'wa')) {"), ir.indexOf("if (kind === 'partner' && (a === 'call' || a === 'wa')) {") + 2200);
+      const bt = (() => { try { const man = JSON.parse(fs.readFileSync(path.join(PORTAL, 'public', 'portal-cdn', 'v260', 'samyak-bundles-v12154.json'), 'utf8')); return fs.readFileSync(path.join(PORTAL, 'public', 'portal-cdn', 'v260', man.boot.file), 'utf8'); } catch (_e) { return ''; } })();
+      const iKnown = qa.indexOf('if (knownV12174j) { goV12174j(knownV12174j); return; }');
+      const iLoad = qa.indexOf("load('partner', id).then(");
+      check('P40 partner 📞 Call / 💬 WhatsApp act inside the tap: a known number dials at once (before any load); after a load the dialler opens only while the tap is still active, else "tap again" (no tel: launch outside a user gesture); boot bundle rebuilt',
+        iKnown > 0 && iLoad > iKnown && /if \(!ua \|\| ua\.isActive\) \{ goV12174j\(ph\); return; \}/.test(qa) && /row\.__smyk174jPhone = ph;/.test(qa) &&
+        !/\.then\(function \(d\) \{[^}]*\n[^}]*if \(a === 'call'\) window\.location\.href = 'tel:/.test(qa) && bt.includes('userActivation') && bt.includes('Number ready — tap Call again'), JSON.stringify({ iKnown, iLoad, bundled: bt.includes('Number ready — tap Call again') }));
+    }
     check('P13 every-role privacy leak scanner shipped', fs.existsSync(path.join(PORTAL, 'tests', 'samyak_v12174_privacy_leak_scanner.js')));
   }
 
