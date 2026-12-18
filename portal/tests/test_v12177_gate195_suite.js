@@ -7,7 +7,9 @@
  *  C. Samyak Pulse punch bar can be dragged and folded, remembered per device (TKT-2026-1172).
  *  D. "Student ID or mobile" boxes accept either; the hint sits under the row, never squeezing the input (TKT-2026-1104).
  *  E. samyak_user_sessions.last_seen is touched (throttled) so "who is online" is real.
- *  F. Invariants: no fee / cash / ledger code touched, GAS frozen, receipt pause untouched, bundles fresh. */
+ *  F. Invariants: no fee / cash / ledger code touched, GAS frozen, receipt pause untouched, bundles fresh.
+ *  G. Certificate applications filed in the 'Smyk Certificate' Sheet reach mumbai_certificates_v34 again
+ *     (TKT-2026-1182 / 1186): direct Sheets v4 read, insert-only, same cert_uid key, dry-run default. */
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
@@ -106,6 +108,108 @@ function check(name, cond, detail) {
   check('E1 last_seen touched at most every 5 min per session, fire-and-forget, ACTIVE only',
     /function touchSessionLastSeenV12177\(pool, tokenHash\)/.test(platSrc) && /now - prev < 300000/.test(platSrc) && /UPDATE samyak_user_sessions SET last_seen = NOW\(\) WHERE token_hash = \$1 AND status = 'ACTIVE'/.test(platSrc) && /\.catch\(\(\) => \{\}\);\n\}/.test(platSrc));
   check('E2 touched only after the REPLACED check (a closed session is never revived)', /code: 'SESSION_REPLACED'[\s\S]{0,260}\}\n\s+touchSessionLastSeenV12177\(pool, th\);/.test(platSrc));
+
+  console.log('G. Certificate Sheet → PostgreSQL direct import (TKT-2026-1182 / 1186)');
+  process.env.DISABLE_BG_WORKERS = '1';
+  const CI = require(path.join(SERVER, 'samyak_v12177_cert_sheet_import.js'));
+  const ssot = require(path.join(SERVER, 'samyak_v1218_canonical_ssot_sync_engine.js'));
+  const ssotSrc = read(path.join(SERVER, 'samyak_v1218_canonical_ssot_sync_engine.js'));
+  const gasSrc = read(path.join(REPO, 'gas', 'SamyakV335CanonicalSync.js'));
+  check('G1 switch: default dryrun; on / off parsed; window clamped',
+    CI.importModeV12177({}) === 'dryrun' && CI.importModeV12177({ SAMYAK_CERT_SHEET_IMPORT_V12177: 'on' }) === 'on' &&
+    CI.importModeV12177({ SAMYAK_CERT_SHEET_IMPORT_V12177: 'off' }) === 'off' && CI.importModeV12177({ SAMYAK_CERT_SHEET_IMPORT_V12177: 'yes please' }) === 'dryrun' &&
+    CI.importWindowV12177({}) === 300 && CI.importWindowV12177({ SAMYAK_CERT_SHEET_IMPORT_WINDOW: '5' }) === 20 && CI.importWindowV12177({ SAMYAK_CERT_SHEET_IMPORT_WINDOW: '99999' }) === 2000);
+  const row = (eid, name, extra) => { const c = new Array(31).fill(''); c[1] = '16/12/2026 11:05:00'; c[3] = eid; c[4] = 'Advanced Excel'; c[5] = name; c[17] = 'RJ - Jaipur - Hathoj'; Object.assign(c, extra || {}); return c; };
+  const m1 = CI.mapSheetRowV12177(row('2611-28001', 'Student A'), 970);
+  check('G2 cert_uid = SMYK_<row>_<enrolment> — the same key GAS getLiveCanonicalSyncDeltaV335 / the legacy pull use',
+    m1.cert && m1.cert.certUid === 'SMYK_970_2611-28001' && m1.cert.sheetKey === 'SMYK' && m1.cert.rowNumber === 970 &&
+    gasSrc.includes("certUid: 'SMYK_' + rn + '_' + (eid ||") && m1.cert.importedBy === 'SHEET_DIRECT_V12177');
+  check('G3 no-ID rows and the portal\'s own write-through rows are never imported; blank rows ignored',
+    CI.mapSheetRowV12177(row('', 'Only Name'), 971).skip === 'NO_ENROLMENT_ID' &&
+    CI.mapSheetRowV12177(row('2611-28002', 'B', { 30: 'Submitted (PORTAL_V1218)' }), 972).skip === 'PORTAL_WRITE_THROUGH_ROW' &&
+    CI.mapSheetRowV12177(new Array(31).fill(''), 973).skip === 'BLANK');
+  const t1 = CI.parseSheetTimestampMsV12177('16/12/2026 11:05:00');
+  const t2 = CI.parseSheetTimestampMsV12177('15-Dec-2026');
+  check('G4 Sheet timestamps (dd/MM/yyyy HH:mm:ss, dd-MMM-yyyy) read as IST; junk → 0',
+    new Date(t1 + 19800000).toISOString() === '2026-12-16T11:05:00.000Z' && new Date(t2 + 19800000).toISOString() === '2026-12-15T00:00:00.000Z' &&
+    CI.parseSheetTimestampMsV12177('soon') === 0);
+  // Mock PG: rows already present for several guards.
+  const pgRows = [
+    { cert_uid: 'SMYK_960_2608-11111', sheet_key: 'SMYK', row_number: 960, eid: '2608-11111', course: 'advanced excel', queue_stage: 'ADMIN_QUEUE', ts: '15-Dec-2026' },
+    { cert_uid: 'SMYK_961_2608-99999', sheet_key: 'SMYK', row_number: 961, eid: '2608-99999', course: 'tally', queue_stage: 'ISSUED', ts: '' },
+    { cert_uid: 'SMYK_940_2608-22222', sheet_key: 'SMYK', row_number: 940, eid: '2608-22222', course: 'advanced excel', queue_stage: 'ISSUED', ts: '16/12/2026 11:05:00' },
+    { cert_uid: 'SMYK-CERT-LIVE-123456', sheet_key: 'SMYK', row_number: 0, eid: '2608-33333', course: 'advanced excel', queue_stage: 'BRANCH_QUEUE', ts: '' }
+  ];
+  const gq = [];
+  const gPool = { query: async (text) => { gq.push(String(text)); if (!/^\s*(\/\*[^*]*\*\/\s*)?SELECT/i.test(text)) throw new Error('write attempted'); return { rows: pgRows }; } };
+  const sheetRows = [
+    { rowNumber: 960, cells: row('2608-11111', 'Already') },          // same uid → skip
+    { rowNumber: 961, cells: row('2608-11112', 'Edited ID') },        // row number held by another SMYK row → skip
+    { rowNumber: 975, cells: row('2608-22222', 'Shifted row') },      // same enrolment+course+timestamp → skip
+    { rowNumber: 976, cells: row('2608-33333', 'Filed in portal') },  // open portal application same course → skip
+    { rowNumber: 977, cells: row('2611-28001', 'New A') },            // new
+    { rowNumber: 978, cells: row('2611-28001', 'New A again') },      // same application twice in the Sheet → skip
+    { rowNumber: 979, cells: row('2611-28003', 'New B', { 4: 'Tally Prime' }) } // new
+  ];
+  sheetRows[5].cells[1] = sheetRows[4].cells[1];
+  const plan = await CI.planCertSheetImportV12177(gPool, sheetRows);
+  check('G5 plan inserts only the 2 genuinely new applications; every duplicate guard fires',
+    plan.toInsert.map((c) => c.rowNumber).join(',') === '977,979' && plan.skipped.ALREADY_IN_PG === 1 && plan.skipped.ROW_NUMBER_ALREADY_IN_PG === 1 &&
+    plan.skipped.SAME_APPLICATION_IN_PG === 1 && plan.skipped.OPEN_APPLICATION_IN_PG === 1 && plan.skipped.DUPLICATE_IN_SHEET === 1, JSON.stringify(plan.skipped));
+  check('G6 plan is one read-only SELECT on mumbai_certificates_v34', gq.length === 1 && /FROM mumbai_certificates_v34/.test(gq[0]));
+  const upserts = [];
+  const fakeUpsert = async (pool, c, o) => { upserts.push({ c, o }); return { ok: true, certUid: c.certUid }; };
+  const dry = await CI.runCertSheetImportV12177(gPool, { sheetRows, upsertCert: fakeUpsert, dryRun: false, env: {} });
+  check('G7 default (dryrun) mode never writes, even when a real run is asked for', dry.ok && dry.dryRun === true && dry.wouldImport === 2 && dry.imported === 0 && upserts.length === 0);
+  const off = await CI.runCertSheetImportV12177(gPool, { sheetRows, upsertCert: fakeUpsert, env: { SAMYAK_CERT_SHEET_IMPORT_V12177: 'off' } });
+  check('G8 off mode does nothing', off.skipped === true && off.reason === 'SWITCH_OFF' && upserts.length === 0);
+  const live = await CI.runCertSheetImportV12177(gPool, { sheetRows, upsertCert: fakeUpsert, dryRun: false, env: { SAMYAK_CERT_SHEET_IMPORT_V12177: 'on' } });
+  check('G9 on mode inserts through the existing upsert with fromSheet:true + skipWriteThrough:true (no Sheet write-back)',
+    live.ok && live.dryRun === false && live.imported === 2 && upserts.length === 2 && upserts.every((u) => u.o.fromSheet === true && u.o.skipWriteThrough === true));
+  check('G10 summary carries counts and row numbers only (no names / phones / e-mails)', !/New A|New B|Hathoj|@/.test(JSON.stringify(live)));
+  // Real upsert, Sheet-sourced: SAMYAK_SHEET_TO_PG_NEW_ROWS=0 blocks the insert; an existing uid is never rewritten.
+  const realQ = [];
+  const realPool = { query: async (text) => { realQ.push(String(text)); return { rows: [] }; } };
+  const blockPool = { query: async (text) => { if (/^\s*(INSERT|UPDATE|DELETE)/i.test(text)) throw new Error('write attempted'); return { rows: [] }; } };
+  const prevNew = process.env.SAMYAK_SHEET_TO_PG_NEW_ROWS; const prevRev = process.env.SAMYAK_SHEET_TO_PG_REVERSE_SYNC;
+  process.env.SAMYAK_SHEET_TO_PG_NEW_ROWS = '0'; delete process.env.SAMYAK_SHEET_TO_PG_REVERSE_SYNC;
+  const blocked = await CI.runCertSheetImportV12177(blockPool, { sheetRows, upsertCert: ssot.upsertCanonicalCertificateV1218, dryRun: false, env: { SAMYAK_CERT_SHEET_IMPORT_V12177: 'on' } });
+  check('G11 SAMYAK_SHEET_TO_PG_NEW_ROWS=0 still blocks the insert (existing integrity switch respected)',
+    blocked.ok && blocked.wouldImport > 0 && blocked.blockedBySwitch === blocked.wouldImport && blocked.imported === 0 && blocked.failed === 0, JSON.stringify(blocked));
+  if (prevNew === undefined) delete process.env.SAMYAK_SHEET_TO_PG_NEW_ROWS; else process.env.SAMYAK_SHEET_TO_PG_NEW_ROWS = prevNew;
+  if (prevRev !== undefined) process.env.SAMYAK_SHEET_TO_PG_REVERSE_SYNC = prevRev;
+  const ins = await ssot.upsertCanonicalCertificateV1218(realPool, CI.mapSheetRowV12177(row('2611-28009', 'C'), 990).cert, { skipWriteThrough: true, fromSheet: true });
+  check('G12 a new Sheet row goes in via INSERT … ON CONFLICT (cert_uid) with key SMYK_990_2611-28009',
+    ins.ok && ins.certUid === 'SMYK_990_2611-28009' && realQ.some((q) => /INSERT INTO mumbai_certificates_v34/.test(q) && /ON CONFLICT \(cert_uid\)/.test(q)));
+  // Sheet read: ranges, read-only GET, 403 → needsShare.
+  const urls = [];
+  const helper = { getGoogleSaTokenDirectV12138: async () => ({ ok: true, token: 'tkn' }) };
+  const okFetch = async (url, o) => { urls.push({ url, method: (o && o.method) || 'GET' }); const isIds = /D1%3AF/.test(url);
+    return { ok: true, status: 200, json: async () => ({ values: isIds ? new Array(1000).fill(['x']) : [row('2611-28001', 'A')] }) }; };
+  const tail = await CI.readCertSheetTailV12177({ env: {}, fetchImpl: okFetch, googleHelper: helper });
+  check('G13 reads D:F to find the last row, then only the bottom window A:AE (GET only)',
+    tail.ok && tail.lastRow === 1000 && tail.startRow === 701 && urls.length === 2 && urls.every((u) => u.method === 'GET') &&
+    decodeURIComponent(urls[1].url).includes("'Smyk Certificate'!A701:AE1000") && urls[0].url.includes(CI.CERT_SHEET_ID_DEFAULT_V12177));
+  const denied = await CI.readCertSheetTailV12177({ env: {}, fetchImpl: async () => ({ ok: false, status: 403 }), googleHelper: helper });
+  check('G14 workbook not shared with the service account → needsShare (no crash)', !denied.ok && denied.needsShare === true && denied.error === 'SHEET_HTTP_403');
+  // Routes: CMD only; a real run needs the switch at on.
+  const handlers = {};
+  const fakeApp = { get: (p, h) => { handlers['GET ' + p] = h; }, post: (p, h) => { handlers['POST ' + p] = h; } };
+  CI.mountCertSheetImportRoutesV12177(fakeApp, { getPool: () => gPool, upsertCert: fakeUpsert });
+  const mkRes = () => { const r = { code: 200, body: null, set() { return r; }, status(c) { r.code = c; return r; }, json(b) { r.body = b; return r; } }; return r; };
+  const r1 = mkRes(); await handlers['GET /api/v12177/cert-sheet-import/status']({ samyakVerifiedEmail: 'someone@example.com' }, r1);
+  const prevCmd = process.env.CMD_EMAIL; process.env.CMD_EMAIL = 'cmd.test@example.com';
+  const r2 = mkRes(); await handlers['POST /api/v12177/cert-sheet-import/run']({ samyakVerifiedEmail: 'cmd.test@example.com', body: { dryRun: false } }, r2);
+  if (prevCmd === undefined) delete process.env.CMD_EMAIL; else process.env.CMD_EMAIL = prevCmd;
+  check('G15 routes are CMD-only (verified cookie identity) and a real run is refused (409) unless the switch is on',
+    r1.code === 403 && r2.code === 409 && r2.body && r2.body.code === 'CERT_SHEET_IMPORT_NOT_ON');
+  check('G16 v1218 engine mounts the importer with the canonical upsert and shows its status on /api/health/parity',
+    /certSheetImportV12177\.mountCertSheetImportRoutesV12177\(app, \{ getPool, upsertCert: upsertCanonicalCertificateV1218 \}\)/.test(ssotSrc) &&
+    /certSheetImportV12177: certSheetImportV12177\.publicStatusV12177\(\)/.test(ssotSrc));
+  check('G17 the GAS delta rejection (success:false) is no longer reported as "0 certificates, ok"',
+    /body\.success === false \|\| body\.ok === false\) && !Array\.isArray\(delta\.certificates\)/.test(ssotSrc) && /throw new Error\(`GAS bridge rejected:/.test(ssotSrc));
+  check('G18 background pass: every 5 min, active-revision leader only, skipped when off / tests / DISABLE_BG_WORKERS',
+    /isActiveRevisionWorkerLeaderV12136\(pool\)/.test(read(path.join(SERVER, 'samyak_v12177_cert_sheet_import.js'))) && /INTERVAL_MS_V12177 = 5 \* 60 \* 1000/.test(read(path.join(SERVER, 'samyak_v12177_cert_sheet_import.js'))));
 
   console.log('F. Invariants');
   let diffNames = '';

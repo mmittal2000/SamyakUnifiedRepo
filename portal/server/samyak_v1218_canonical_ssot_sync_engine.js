@@ -25,6 +25,7 @@ const royaltyHoldV12173r = require('./samyak_royalty_hold_v12173r');
 const dueDedupV12143 = require('./samyak_v12143_due_payment_dedup_guard'); // v12.1.43 one payment = one VERIFIED receipt
 const integrityV12143b = require('./samyak_v12143b_data_integrity_lock_engine'); // v12.1.43b PG→Sheets 1-way: no Sheet→PG overwrites
 const salesCockpitV12172 = require('./samyak_v12146_sales_cockpit_engine'); // v12.1.72 cold-start retry helper (pure)
+const certSheetImportV12177 = require('./samyak_v12177_cert_sheet_import'); // v12.1.77 direct Sheet → PG certificate import
 
 const CANONICAL_TABLES_V1218 = Object.freeze({
   students: 'admissions',
@@ -770,6 +771,12 @@ async function runIncrementalCanonicalSheetSyncV1218(pool, reason = 'SCHEDULED_4
     if (!resp.ok) throw new Error(`GAS HTTP ${resp.status}`);
     const body = await resp.json().catch(() => ({}));
     const delta = (body && (body.result || body.data || body)) || {};
+    // v12.1.77: GAS @352 answers this call with { success:false, error:'Unauthorized: Invalid token' } (HTTP 200).
+    // It used to be read as "0 rows, ok". Report the rejection honestly; certificates now come from the direct
+    // Sheet import (samyak_v12177_cert_sheet_import.js).
+    if (body && (body.success === false || body.ok === false) && !Array.isArray(delta.certificates)) {
+      throw new Error(`GAS bridge rejected: ${String(body.error || 'unknown').slice(0, 120)}`);
+    }
     let certsApplied = 0;
     let feesApplied = 0;
     let leadsApplied = 0;
@@ -901,7 +908,7 @@ async function computeLiveParityWatchdogV1218(pool) {
       poojaLeuvaReadyInApi: Boolean(poojaInApi && poojaInApi.whatToDo === 'BranchApproved' && poojaInApi.readyForHqIssue),
       zeroSplitBrain: true
     },
-    syncWorker: Object.assign({}, SYNC_RUNTIME_STATE_V1218, { outbox }),
+    syncWorker: Object.assign({}, SYNC_RUNTIME_STATE_V1218, { outbox, certSheetImportV12177: certSheetImportV12177.publicStatusV12177() }),
     checkedAt: new Date().toISOString()
   };
 }
@@ -981,6 +988,10 @@ function mountV1218CanonicalSsotSyncRoutes(app, deps = {}) {
     const out = await runIncrementalCanonicalSheetSyncV1218(pool, 'CMD_MANUAL_TRIGGER');
     return res.json(out);
   });
+
+  // 3b. v12.1.77: direct 'Smyk Certificate' Sheet → mumbai_certificates_v34 import (insert-only, same cert_uid key,
+  //     SAMYAK_CERT_SHEET_IMPORT_V12177 = off | dryrun (default) | on). Replaces the GAS delta that @352 rejects.
+  certSheetImportV12177.mountCertSheetImportRoutesV12177(app, { getPool, upsertCert: upsertCanonicalCertificateV1218 });
 
   // 4. Start 4-Minute Incremental Background Sync Worker (non-blocking, unref'd)
   if (!bgSyncIntervalV1218 && process.env.DISABLE_BG_WORKERS !== '1' && process.env.NODE_ENV !== 'test') {
