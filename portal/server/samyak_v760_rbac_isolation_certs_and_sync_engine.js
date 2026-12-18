@@ -164,7 +164,7 @@ function isBrandOwnedBranchStrictV997(branchName) {
   const s = cleanStr(branchName);
   if (!s) return false;
   const low = cleanLow(s);
-  // v12.1.2: Strict fail-closed rejection of Arpita 4 NCR JV, Mamta 5 JV, and Delhi/Indore Franchise centers
+  // v12.1.2: Strict fail-closed rejection of Arpita 4 NCR JV, Mamta's 5 franchise, and Delhi/Indore Franchise centers
   if (/^(hr - gurugram - (sector-14|badshahpur)|dl - delhi - (dwarka|rohini|uttam|badarpur|gtb|nangal|krishan)|dl - new delhi - shakarpur|uk - dehradun - dharampur|rj - sikar - piprali|rj - alwar - (manu marg|scheme 3)|rj - udaipur - (university road|hm sec 4)|mp - indore - bhanwarkua)/i.test(low)) {
     return false;
   }

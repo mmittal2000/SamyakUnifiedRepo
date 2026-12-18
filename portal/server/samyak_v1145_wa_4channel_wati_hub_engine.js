@@ -13,7 +13,7 @@
  * Compliance & Guardrails:
  *   - Enforces v11.4.0 assertBrandOwnedEntityCommsAllowed() on ALL student &
  *     academic lines (hard-blocks Partners, Arpita's 4 NCR JV centers, Mamta's
- *     5 JV centers & Franchisees with HTTP 403).
+ *     5 franchise centres & all other Franchisees with HTTP 403).
  *   - Direct Meta Cloud API (0% markup) + optional WATI webhook adapter.
  *   - Strict NO-DEMO policy on all replies, quick templates & drip sequences.
  *   - STOP opt-out honored immediately; Day 0 -> Day 2 -> Day 5 drip sequences

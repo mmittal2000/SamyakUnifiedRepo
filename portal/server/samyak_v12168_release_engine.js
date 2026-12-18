@@ -396,8 +396,9 @@ async function runRoyaltyBillingV12168(pool, opts = {}) {
   if (!ym) { out.skipped = `Billing starts with ${start} (first due 3-${start === '2026-12' ? 'Jan-2027' : 'next month'}).`; return out; }
   const ry = require('./samyak_v12164_royalty_engine');
   const truthH = require('./samyak_v1212_brand_owned_truth_helper');
+  // v12.1.77: only Arpita's JV centres are skipped (no royalty); Mamta's centres are franchise (royalty on all money received).
   const partners = await safeRows(pool, `SELECT branch_code, branch_name, current_status, center_class FROM samyak_partner_master_ssot_v12135
-     WHERE current_status ~* '^active' AND COALESCE(center_class, '') !~* 'JV'`);
+     WHERE current_status ~* '^active' AND NOT ${ry.noRoyaltyJvSqlV12177('center_class')}`);
   for (const p of partners) {
     const key = `${p.branch_code}::${ym}`;
     const ex = await safeRows(pool, `SELECT 1 FROM partner_royalty_ledger_v12130 WHERE ledger_key = $1`, [key]);

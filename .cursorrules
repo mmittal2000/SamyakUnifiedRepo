@@ -17,6 +17,6 @@ ALWAYS obey every rule below before planning, editing, or shipping code in `Samy
 
 4. **PORTAL INVARIANTS & SECURITY:**
    - Maintain 0-drift PostgreSQL SSOT across `admissions`, `fee_receipts`, `mumbai_leados_leads_v530`, `mumbai_certificates_v34`, `v_canonical_student_fee_ledger`, `financial_ledger_immutable`, and `samyak_global_mutation_epoch`.
-   - Never break `req.samyakVerifiedEmail` post-auth lock, Night Curfew (9 PM–7 AM IST + exempt roles), 1-Desktop+1-Mobile cap (`PROBE` exempt), Zero-Hold 399-course / >=8 KB proof gates, Brand-Owned (27) / Arpita (4 JV) / Mamta (5 JV) / Partner isolation, or `👑 MM` fail-closed `403`.
+   - Never break `req.samyakVerifiedEmail` post-auth lock, Night Curfew (9 PM–7 AM IST + exempt roles), 1-Desktop+1-Mobile cap (`PROBE` exempt), Zero-Hold 399-course / >=8 KB proof gates, Brand-Owned (27) / Arpita (4 JV) / Mamta (5 Franchise, own owner-group wall — not JV, no 50/50; CMD 18-Dec-2026) / Partner isolation, or `👑 MM` fail-closed `403`.
    - Enforce Strict No-Demo Policy (1-on-1 Expert Consultation only) and phone separation (Retail `9.105.106.105` vs Franchise `74138.50777` & `74138.10777`).
    - NEVER record or print secret values — document env var NAMES ONLY.

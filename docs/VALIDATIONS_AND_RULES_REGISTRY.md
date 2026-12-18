@@ -817,7 +817,7 @@
 
 | Rule / Lock | Exact Source (`file`, symbol) | Trigger Condition | HTTP / UI Code | Bypass / Override Policy |
 |---|---|---|---|---|
-| **Brand-Owned = Branch Master only** | `samyak_v12163_branch_master.js` `buildViewsV12163`, `LIVE_V12163`; `branches.ownership_type` + `status` CHECKs | Every Brand-Owned decision (KPIs, RBAC, comms gate, cash, benchmarks) | Brand-Owned = (`BRAND_OWNED` or `FOCO`) and `ACTIVE`; JV (Arpita / Mamta), Franchise, HOLD / CLOSED outside; unclassified never guessed | CMD edits the master (below) |
+| **Brand-Owned = Branch Master only** | `samyak_v12163_branch_master.js` `buildViewsV12163`, `LIVE_V12163`; `branches.ownership_type` + `status` CHECKs | Every Brand-Owned decision (KPIs, RBAC, comms gate, cash, benchmarks) | Brand-Owned = (`BRAND_OWNED` or `FOCO`) and `ACTIVE`; JV (Arpita), Franchise (incl. Mamta's, v12.1.77), HOLD / CLOSED outside; unclassified never guessed | CMD edits the master (below) |
 | **No fixed lists or "(NN)" labels** | `samyak_sanity_test.py` G1 "Branch Master is the only Brand-Owned source"; Gate 182 A12–A14 | Any `.js` array with ≥ 6 Brand-Owned centre names, any "Brand-Owned (NN)" label, `hubs27` in the benchmark seed | Build fails | Allow-list only for data that is not a Brand-Owned definition (staff seeds, leases, tasks, dated fallbacks) |
 | **Branch Master edits = CMD only** | `PATCH /api/v12163/branches/master/:canonical` | Type / status change | Non-CMD `403 BRANCH_MASTER_CMD_ONLY_V12163`; columns missing `409`; bad value `400`; audit row in `samyak_v12163_branch_master_audit` | None |
 | **Cold-start snapshot** | `applySnapshotV12163`, generated `branch_master_snapshot_v12163.json` | Server start before the first live load | Views filled from the snapshot; `loadedAt` stays 0 so `/api` requests still wait ≤ 4 s for the live master | Regenerate with `scripts/snapshot_branch_master_v12163.js` (`SAMYAK_SNAPSHOT_PG_URL`) |
@@ -1001,7 +1001,7 @@
 | Rule / Lock | Exact Source (`file`, symbol) | Trigger Condition | HTTP / UI Code | Bypass / Override Policy |
 |---|---|---|---|---|
 | **v12.1.69 routes** | `samyak_v12169_release_engine.js` `mountV12169Routes` (`need` / `guard`), `jvOrPartnerV12169` | Any `/api/v12169/*` | Signed out `401 AUTH_REQUIRED_V12169`; Partners **and JV accounts** `403 PARTNER_ZERO_PAID_V12169` (except own follow-ups / status; Partner Support queue decided by its allow-list) | None |
-| **Partner / JV firewall** | `jvOrPartnerV12169`; `ARPITA_JV_LOGIN_V1040`; Branch Master `isArpitaJvV12163` / `isMamtaJvV12163` | Partner flags, a JV login (effective or real identity), or all allowed branches JV centres | Studio APIs `403`, no desks, no sync; fail closed (no identity → blocked); CMD on own identity never | None |
+| **Partner / JV firewall** | `jvOrPartnerV12169`; `ARPITA_JV_LOGIN_V1040`; Branch Master `isArpitaJvV12163` / `isMamtaGroupV12177` (v12.1.77: Mamta = franchise group, same wall) | Partner flags, a JV login (effective or real identity), or all allowed branches Arpita JV / Mamta-group centres | Studio APIs `403`, no desks, no sync; fail closed (no identity → blocked); CMD on own identity never | None |
 | **Dock AI Agent hidden for Partner / JV** | `samyak-v12169-release.js` `refreshGate` / `isPartner`, `html.s169-dock-off` (CSS); `/api/v12169/status` `studioBlocked` | Before status answers, or `studioBlocked`, or status `401` / `403` / error | Dock button hidden (fail closed), also when the dock re-creates it | None |
 | **Studio on phones** | `samyak-v12169-release.js` `addStudioToMoreSheet` | ≤ 768 px (Right-Edge Dock hidden) | `⋯ More` → `🎙️ AI Agent — Voice AI Studio` (≥ 44 px), never for Partner / JV | None |
 | **Studio desk scope** | `studioDesksForV12169` (v12.1.62 `practiceDesksForV12162`; none for Partner / JV) | Studio agents / practice / feedback / taught | Desk outside the viewer's scope → `403`; CMD all four | None |
@@ -1251,3 +1251,13 @@
 | **Original never altered** | `runLiveness(fa, video…)`, `POST /api/v12173/pulse/punch`, `/enroll` | Any punch / enrollment | Face engine reads raw `[data-v]` frames; requests carry no image (descriptor only) | None |
 | **Display copy never leaves the device** | `localStorage` `s173LookV1` (last 8) | Accepted punch | Never uploaded, never used for face matching or audits | — |
 | **No geometry / no choices** | same | — | Colour, light, skin smoothing, mild sharpening only; no filter buttons | — |
+
+### 55.3 Mamta's branches = pure franchise, not JV — everywhere (CMD 18-Dec-2026, "Yes, everywhere"; rides with v12.1.77, **IN BUILD**, not deployed)
+
+| Rule | Where | Trigger | Outcome | Override |
+|---|---|---|---|---|
+| **Mamta's centres classify Franchise** | `samyak_v12163_branch_master.js` `ownershipTypeOfV12177`, `buildViewsV12163` | Stored `JV_MAMTA` or `ownership_group = 'Mamta Owned'` | `ownershipType = FRANCHISE`, `ownerGroup = MAMTA`; in `franchiseSetLow`, never `jvSetLow` / `jvNames` | CMD (Branch Master) |
+| **JV_MAMTA cannot be set** | `OWNERSHIP_TYPES_V12163`; `PATCH /api/v12163/branches/master/:canonical`; `POST /api/v12166/branches/:code/classify` | Type `JV_MAMTA` sent | `400` | None |
+| **Mamta's wall kept** | `mamtaGroupSetLow`, `isMamtaGroupV12177`; `partnerGroupWallSetLow` (Arpita JV + Mamta group) in `isBrandOwnedBranchV871` and the fee-ack / comms gate; `jvBranchScopedV12169` | Any Brand-Owned / comms / Studio decision | Same centres blocked as before; Mamta's login keeps her 5 centres (`MAMTA_BRANCH_BENCHMARKS_V700`); Arpita's keeps her 4; Brand-Owned staff gain none | None |
+| **Royalty, no JV split** | `isNoRoyaltyJvClassV12177`, `noRoyaltyJvSqlV12177` (`samyak_v12164_royalty_engine.js`); `GET /api/v12164/royalty/:branch`; `runRoyaltyBillingV12168` | Partner Master `center_class` `MAMTA_JV` / `FRANCHISE` | Royalty computed like any franchise; monthly bill only when Partner Master status is Active (today 3 Hold, 2 Closed → no bill). Only Arpita's JV has no royalty | CMD per-partner rate (`samyak_v12164_royalty_overrides`) |
+| **Stored classification** | `portal/migrations/v12177/001_mamta_branches_franchise.sql` | — | **NOT APPLIED** (CMD yes needed): `branches`, `samyak_center_class_v12140`, `samyak_partner_master_ssot_v12135` classification only + audit rows; no money table | — |

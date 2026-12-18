@@ -9,7 +9,9 @@
  *  E. samyak_user_sessions.last_seen is touched (throttled) so "who is online" is real.
  *  F. Invariants: no fee / cash / ledger code touched, GAS frozen, receipt pause untouched, bundles fresh.
  *  G. Certificate applications filed in the 'Smyk Certificate' Sheet reach mumbai_certificates_v34 again
- *     (TKT-2026-1182 / 1186): direct Sheets v4 read, insert-only, same cert_uid key, dry-run default. */
+ *     (TKT-2026-1182 / 1186): direct Sheets v4 read, insert-only, same cert_uid key, dry-run default.
+ *  H. Mamta's branches are pure franchise, not JV (CMD 18-Dec-2026, "Yes, everywhere"): classify Franchise, her login
+ *     keeps exactly her 5 centres, no Brand-Owned / Arpita crossover, royalty applies (no JV split). */
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
@@ -210,6 +212,71 @@ function check(name, cond, detail) {
     /body\.success === false \|\| body\.ok === false\) && !Array\.isArray\(delta\.certificates\)/.test(ssotSrc) && /throw new Error\(`GAS bridge rejected:/.test(ssotSrc));
   check('G18 background pass: every 5 min, active-revision leader only, skipped when off / tests / DISABLE_BG_WORKERS',
     /isActiveRevisionWorkerLeaderV12136\(pool\)/.test(read(path.join(SERVER, 'samyak_v12177_cert_sheet_import.js'))) && /INTERVAL_MS_V12177 = 5 \* 60 \* 1000/.test(read(path.join(SERVER, 'samyak_v12177_cert_sheet_import.js'))));
+
+  console.log('H. Mamta\'s branches are pure franchise, not JV (CMD 18-Dec-2026: "Yes, everywhere")');
+  const BM = require(path.join(SERVER, 'samyak_v12163_branch_master.js'));
+  const RY = require(path.join(SERVER, 'samyak_v12164_royalty_engine.js'));
+  check('H1 branch types: JV_MAMTA is no longer a type anyone can set; a stored JV_MAMTA reads as FRANCHISE',
+    !BM.OWNERSHIP_TYPES_V12163.includes('JV_MAMTA') && BM.OWNERSHIP_TYPES_V12163.includes('JV_ARPITA') && BM.ownershipTypeOfV12177('JV_MAMTA') === 'FRANCHISE' &&
+    BM.ownershipTypeOfV12177('JV_ARPITA') === 'JV_ARPITA');
+  const hv = BM.buildViewsV12163([
+    { branch_code: 'MA1', branch_name: 'RJ - Test - Mamta Pre', ownership_type: 'JV_MAMTA', status: 'ACTIVE' },
+    { branch_code: 'MA2', branch_name: 'RJ - Test - Mamta Post', ownership_type: 'FRANCHISE', ownership_group: 'Mamta Owned', status: 'ACTIVE' },
+    { branch_code: 'AR1', branch_name: 'HR - Test - Arpita', ownership_type: 'JV_ARPITA', status: 'ACTIVE' },
+    { branch_code: 'FR1', branch_name: 'UP - Test - Franchise', ownership_type: 'FRANCHISE', ownership_group: 'Partner', status: 'ACTIVE' },
+    { branch_code: 'BO1', branch_name: 'RJ - Test - Brand', ownership_type: 'BRAND_OWNED', status: 'ACTIVE' }
+  ]);
+  const hRow = (n) => hv.canonicalRows.find((c) => c.canonical === n) || {};
+  check('H2 Mamta\'s centre classifies Franchise before and after the migration (own group, never JV)',
+    ['RJ - Test - Mamta Pre', 'RJ - Test - Mamta Post'].every((n) => hRow(n).ownershipType === 'FRANCHISE' && hRow(n).ownerGroup === 'MAMTA' &&
+      hv.franchiseSetLow.includes(n.toLowerCase()) && hv.mamtaGroupSetLow.includes(n.toLowerCase()) && !hv.jvSetLow.includes(n.toLowerCase()) &&
+      !hv.jvNames.includes(n) && !hv.boSetLow.includes(n.toLowerCase()) && !hv.jvArpitaSetLow.includes(n.toLowerCase())) &&
+    hRow('HR - Test - Arpita').ownershipType === 'JV_ARPITA' && hv.jvNames.includes('HR - Test - Arpita') && !hv.mamtaGroupSetLow.includes('up - test - franchise'));
+  const snap = JSON.parse(read(path.join(SERVER, 'branch_master_snapshot_v12163.json')));
+  BM.applyViewsV12163(BM.buildViewsV12163(snap.rows), 'SNAPSHOT');
+  const storedMamta = snap.rows.filter((r) => r.ownership_type === 'JV_MAMTA');
+  check('H3 every stored Mamta row (cold-start snapshot of PostgreSQL branches) classifies Franchise',
+    storedMamta.length >= 5 && storedMamta.every((r) => BM.ownershipTypeForV12177(r.branch_name) === 'FRANCHISE' && BM.isMamtaGroupV12177(r.branch_code) && !BM.isArpitaJvV12163(r.branch_name)) &&
+    !BM.LIVE_V12163.jvNames.some((n) => storedMamta.some((r) => BM.keyOfV12163(r.canonical_branch) === BM.keyOfV12163(n))), storedMamta.length);
+  const v700Eng = require(path.join(SERVER, 'samyak_v700_apple_os_engine.js'));
+  const v700SrvSrc = read(path.join(SERVER, 'samyak_v700_apple_os_engine.js'));
+  const loginOf = (re) => { const m = v700SrvSrc.match(re); return m ? m[1] : ''; };
+  const mamtaLogin = loginOf(/const isMamta = !safeOverrideRole && \(email === '([^']+)'/);
+  const arpitaLogin = loginOf(/const isArpita = !safeOverrideRole && email === '([^']+)'/);
+  const mamtaFive = v700Eng.MAMTA_BRANCH_BENCHMARKS_V700.map((x) => x.branch);
+  const mv = mamtaLogin ? v700Eng.classifyViewerAccessV700(mamtaLogin, '', mamtaLogin) : {};
+  const groupNorm = new Set(BM.LIVE_V12163.canonicalRows.filter((c) => c.ownerGroup === 'MAMTA').map((c) => BM.normKeyV12163(c.canonical)));
+  check('H4 Mamta\'s login keeps exactly her 5 centres (same list, same Audit role, not re-flagged), all of them her Franchise group',
+    mamtaFive.length === 5 && JSON.stringify(mv.allowedBranches) === JSON.stringify(mamtaFive) && mv.isMamta === true && mv.isAudit === true && mv.isPartner === false &&
+    mamtaFive.every((b) => groupNorm.has(BM.normKeyV12163(b))) &&
+    // the group may also hold the legacy bare 'ALWAR' code row (canonical 'RJ - Alwar (…)'), nothing else
+    Array.from(groupNorm).every((k) => mamtaFive.some((b) => BM.normKeyV12163(b) === k) || k === 'rjalwar'), JSON.stringify({ n: (mv.allowedBranches || []).length, group: groupNorm.size }));
+  const av = arpitaLogin ? v700Eng.classifyViewerAccessV700(arpitaLogin, '', arpitaLogin) : {};
+  const fee = require(path.join(SERVER, 'samyak_fee_ack_compliance_gate.js'));
+  check('H5 no crossover: none of Mamta\'s centres is Brand-Owned / HO / Arpita; Arpita\'s login gets none of them',
+    mamtaFive.every((b) => !BM.isBrandOwnedOrHoV12163(b) && !BM.isArpitaJvV12163(b) && !v700Eng.isBrandOwnedBranchV871(b) && !fee.isStrictBrandOwnedFeeEntity(b)) &&
+    Array.isArray(av.allowedBranches) && av.allowedBranches.length === 4 && !av.allowedBranches.some((b) => groupNorm.has(BM.normKeyV12163(b))) &&
+    !BM.LIVE_V12163.boNames.some((b) => groupNorm.has(BM.normKeyV12163(b))));
+  const R169 = require(path.join(SERVER, 'samyak_v12169_release_engine.js'));
+  const mamtaResolvable = mamtaFive.filter((b) => BM.isMamtaGroupV12177(b));
+  check('H6 the partner wall stays: staff scoped to Mamta\'s centres are walled off HO tools; Brand-Owned staff are not',
+    mamtaResolvable.length >= 4 && R169.jvOrPartnerV12169({ email: 'mamta.staff@example.test', realEmail: 'mamta.staff@example.test', raw: { allowedBranches: mamtaResolvable } }) === true &&
+    R169.jvOrPartnerV12169({ email: 'bo.staff@example.test', realEmail: 'bo.staff@example.test', raw: { allowedBranches: BM.LIVE_V12163.boNames.slice(0, 2) } }) === false &&
+    mamtaResolvable.every((b) => BM.LIVE_V12163.partnerGroupWallSetLow.has(BM.keyOfV12163(b))));
+  const v168Src = read(path.join(SERVER, 'samyak_v12168_release_engine.js'));
+  const serverJs = fs.readdirSync(SERVER).filter((f) => f.endsWith('.js'));
+  const splitHits = serverJs.filter((f) => /mamta[^\n]{0,60}(50:50|50\/50|profit share)|(50:50|50\/50|profit share)[^\n]{0,60}mamta/i.test(read(path.join(SERVER, f))));
+  check('H7 no JV split for Mamta: royalty applies to her centres (franchise), only Arpita\'s JV is exempt; monthly bills use the same rule',
+    RY.isNoRoyaltyJvClassV12177('MAMTA_JV') === false && RY.isNoRoyaltyJvClassV12177('FRANCHISE') === false && RY.isNoRoyaltyJvClassV12177('ARPITA_JV') === true &&
+    /NOT \$\{ry\.noRoyaltyJvSqlV12177\('center_class'\)\}/.test(v168Src) && !/center_class, ''\) !~\* 'JV'`/.test(v168Src) && splitHits.length === 0, splitHits.join(','));
+  const truthOps = read(path.join(V260, 'samyak-v12163-truth-ops.js'));
+  const agentsMd = read(path.join(REPO, 'AGENTS.md'));
+  check('H8 labels: no "Mamta’s JV" type in the Branch Master screen; AGENTS.md says Mamta = Franchise',
+    !/JV_MAMTA|Mamta’s JV/.test(truthOps) && /Mamta \(5 Franchise/.test(agentsMd) && !/Mamta \(5 JV\)/.test(agentsMd));
+  const migSql = read(path.join(PORTAL, 'migrations', 'v12177', '001_mamta_branches_franchise.sql'));
+  check('H9 stored classification change is a migration file only (NOT applied by any code path); no money table in it',
+    /NOT APPLIED/.test(migSql) && !serverJs.some((f) => /migrations['"], ['"]v12177|migrations\/v12177/.test(read(path.join(SERVER, f)))) &&
+    !/fee_receipts|cash|royalty_ledger|settlement|hisab|financial_ledger/i.test(migSql.split('\n').filter((l) => !l.startsWith('--')).join('\n')));
 
   console.log('F. Invariants');
   let diffNames = '';

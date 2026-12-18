@@ -10,7 +10,7 @@
  *   3. Automated Gate 120 Regression & Live Parity Suite
  *
  * Guarantees:
- *   - Strict Brand-Owned vs Non-Brand-Owned (Arpita 4 NCR JV, Mamta 5 JV,
+ *   - Strict Brand-Owned vs Non-Brand-Owned (Arpita 4 NCR JV, Mamta 5 franchise,
  *     and all Franchise centers incl. Delhi Rohini/Uttam/Badarpur/GTB &
  *     MP Indore Bhanwarkua strictly EXCLUDED from Brand-Owned totals).
  *   - IST (Asia/Kolkata) calendar-month boundary (zero UTC date shift).
@@ -54,7 +54,7 @@ function normalizeBrandOwnedBranchNameV12115(branchName) {
 const CANONICAL_HUB27_MAP_V1212 = branchMasterV12163.LIVE_V12163.hubMapLow;
 // Brand-Owned / FOCO centres on Hold or Closed + Head Office (old records keep their tag; never counted as active hubs).
 const EXTRA_BRAND_OWNED_HQ_AND_XFER_SET_V1212 = branchMasterV12163.LIVE_V12163.boHistoricOrHoSetLow;
-// Arpita's and Mamta's JV centres + every Franchise (branches.ownership_type).
+// Arpita's JV centres + every Franchise, incl. Mamta's (branches.ownership_type).
 const EXPLICIT_NON_BO_FRANCHISE_SET_V1212 = branchMasterV12163.LIVE_V12163.nonBoSetLow;
 
 function isActive27BrandOwnedHubV12115(branchName) {
