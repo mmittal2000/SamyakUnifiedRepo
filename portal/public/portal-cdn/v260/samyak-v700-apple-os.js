@@ -4510,6 +4510,15 @@ function renderMineActionBannerV733() {
     const sub = STATE.subTab.HIRING || 'DASHBOARD';
     const recQ = STATE.hiringRecruiter || '';
     const stQ = STATE.hiringStatusFilter || '';
+    // v12.1.74h: renderStatusCell below reads `viewer` — it was never declared here, so every viewer without the full board
+    // or assign authority (partners, franchise, branch roles) hit "ReferenceError: viewer is not defined" → blank Openings.
+    const viewer = (STATE.bootstrap && STATE.bootstrap.viewer) || {};
+    // v12.1.74h: a fresh sub-tab panel stayed EMPTY while /api/v71/hiring-cockpit loaded (seconds), and stayed blank for good
+    // if that call failed. Paint a loading card only into an empty panel (a cached panel being refreshed keeps its content);
+    // its "Loading unified workspace" marker lets the Stage Guard swap it for a Retry card on error and the panel cache re-render it.
+    if (stage && !String(stage.innerHTML || '').trim()) {
+      stage.innerHTML = '<div class="card700" data-v1137-loading="1" data-v12174h-hiring-loading="1" style="min-height:220px;padding:22px;color:#475569;font-weight:700;">⏳ Loading unified workspace… Hiring openings, positions &amp; dashboards are on their way.</div>';
+    }
     const rq = `lens=${encodeURIComponent(STATE.lens)}&recruiter=${encodeURIComponent(recQ)}&status=${encodeURIComponent(stQ)}`;
     const hw = await apiGet(`/api/v71/hiring-cockpit?${rq}&_ts=${Date.now()}`, '');
     const k = hw.kpis || {};
