@@ -662,3 +662,58 @@
   setInterval(measureQuick, 1000);
   setTimeout(measureQuick, 300);
 })();
+
+/* ===== D2. Esc closes the top pop-up (v12.1.73 carry-over: Log Hisab, + Create Batch, Branch Review QR, DUE Logs, Raise Ticket) =====
+ * Runs after the pop-up's own Esc handler (next tick). If the top open pop-up is still on screen, the layer presses its own
+ * visible close control (✕ / × / Close / Cancel / aria-label "close") — the same thing a user's click does. Never a save button. */
+(function () {
+  'use strict';
+  if (window.__SAMYAK_V12174_D2__) return;
+  window.__SAMYAK_V12174_D2__ = true;
+  const SKIP = '#smyk12174MobileBar, #smyk12174MoreSheet, #smyk700AppleHeader, #s137KanhaStage, #s173Quick, #smyk700Toast, .smyk12174-view-note, #smyk12174NavMore';
+  const POP = /(modal|overlay|popup|pop-up|dialog|drawer|sheet|lightbox|backdrop)/i;
+  const vis = (el) => { if (!el || !el.isConnected) return false; const cs = getComputedStyle(el); if (cs.display === 'none' || cs.visibility === 'hidden' || Number(cs.opacity) === 0) return false; const r = el.getBoundingClientRect(); return r.width > 40 && r.height > 40 && r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth; };
+  const zOf = (el) => { let z = 0; for (let n = el; n && n !== document.body; n = n.parentElement) { const v = parseInt(getComputedStyle(n).zIndex, 10); if (Number.isFinite(v)) z = Math.max(z, v); } return z; };
+  function topPopup() {
+    const cands = [];
+    document.querySelectorAll('body *').forEach((el) => {
+      if (el.closest(SKIP)) return;
+      const cs = getComputedStyle(el);
+      if (cs.position !== 'fixed' && !(el.getAttribute('role') === 'dialog' || el.getAttribute('aria-modal') === 'true' || el.tagName === 'DIALOG')) return;
+      const tag = (el.id + ' ' + (typeof el.className === 'string' ? el.className : '') + ' ' + (el.getAttribute('role') || '')).trim();
+      const r = el.getBoundingClientRect();
+      const big = r.width * r.height >= innerWidth * innerHeight * 0.18;
+      if (!(POP.test(tag) || el.getAttribute('role') === 'dialog' || el.getAttribute('aria-modal') === 'true' || el.tagName === 'DIALOG' || big)) return;
+      if (!vis(el)) return;
+      if (cands.some((c) => c.contains(el))) return; // keep outermost
+      for (let i = cands.length - 1; i >= 0; i--) if (el.contains(cands[i])) cands.splice(i, 1);
+      cands.push(el);
+    });
+    cands.sort((a, b) => zOf(b) - zOf(a));
+    return cands.find((c) => closeCtl(c)) || null;
+  }
+  function closeCtl(root) {
+    const ctl = [...root.querySelectorAll('button, [role="button"], a, span[onclick], div[onclick]')].filter((b) => {
+      const r = b.getBoundingClientRect(); if (r.width <= 0 || r.height <= 0) return false;
+      const cs = getComputedStyle(b); return cs.display !== 'none' && cs.visibility !== 'hidden';
+    });
+    const lab = (b) => ((b.getAttribute('aria-label') || '') + ' ' + (b.title || '') + ' ' + (typeof b.className === 'string' ? b.className : '') + ' ' + (b.getAttribute('data-dclose') != null ? 'close' : '')).toLowerCase();
+    const txt = (b) => (b.textContent || '').trim();
+    return ctl.find((b) => /\b(close|dismiss)\b|data-close|-close\b|close-btn|btn-close|\bx\b/.test(lab(b)) && !/save|submit|confirm|approve/i.test(txt(b)))
+      || ctl.find((b) => /^(✕|×|✖|✖️|❌|x|X)$/.test(txt(b)))
+      || ctl.find((b) => /^(✕\s*)?(close|बंद करें)$/i.test(txt(b)))
+      || ctl.find((b) => /^(✕\s*)?(cancel|रद्द करें)$/i.test(txt(b)))
+      || null;
+  }
+  window.escCloseTopPopupV12174 = () => { const p = topPopup(); const c = p && closeCtl(p); if (c) { c.click(); return true; } return false; };
+  document.addEventListener('keydown', (ev) => {
+    if (ev.key !== 'Escape' || ev.isComposing) return;
+    const before = topPopup();
+    if (!before) return;
+    setTimeout(() => {
+      if (!vis(before)) return; // its own handler closed it
+      const c = closeCtl(before);
+      if (c) c.click();
+    }, 0);
+  });
+})();
