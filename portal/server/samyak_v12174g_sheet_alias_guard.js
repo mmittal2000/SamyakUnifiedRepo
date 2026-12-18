@@ -72,10 +72,27 @@ function branchCodeFor(stu, v700Ref) {
   return cleanStr(code).toUpperCase();
 }
 
+/**
+ * v12.1.74i — only the live (traffic-serving) revision writes alias rows. A --no-traffic preview revision runs the
+ * same boot healers (v8.6.0 forensic 72 h heal at +350 ms / +4.5 s) against the live DB; on 18-Dec 20:54 IST the
+ * quiet v12174 preview (00869-fug) wrote 5 alias rows that way. A follower still keeps the portal ID (no rename),
+ * it just leaves the alias row to the live revision. Local / non-Cloud-Run runs are the leader (helper returns true).
+ */
+async function aliasWriterIsLiveV12174i(pool) {
+  try {
+    const lock = require('./samyak_v12136_global_truth_lock_engine');
+    if (!lock || typeof lock.isActiveRevisionWorkerLeaderV12136 !== 'function') return false;
+    return Boolean(await lock.isActiveRevisionWorkerLeaderV12136(pool));
+  } catch (_e) {
+    return false;
+  }
+}
+
 async function recordAliasV12174g(pool, ghostId, keeperId, reason) {
   const ghost = normEid(ghostId);
   const keeper = normEid(keeperId);
   if (!pool || !ghost || !keeper || ghost === keeper) return false;
+  if (!(await aliasWriterIsLiveV12174i(pool))) return false;
   try {
     const r = await pool.query(
       `INSERT INTO samyak_admission_merges_v12173 (ghost_enrollment_id, keeper_enrollment_id, reason, fix_batch)

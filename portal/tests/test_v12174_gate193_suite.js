@@ -458,6 +458,30 @@ function fakeRes() {
         /Loading unified workspace/.test(hp1.htmlDuringLoad) && /data-v1137-loading="1"/.test(hp1.htmlDuringLoad) && hp4.ok && hp4.htmlDuringLoad === '<div>cached panel</div>' &&
         bootTxt.includes('data-v12174h-hiring-loading'), JSON.stringify({ hC: Boolean(hC), same: hC === hP, e1: hp1 && hp1.err, e3: hp3 && hp3.err, e4: hp4 && hp4.err }));
     }
+    {
+      // v12.1.74i (18-Dec-2026): the quiet v12174 preview (00869-fug, no traffic) wrote 5 alias rows to the live DB from
+      // the v8.6.0 boot heal. Only the live (worker-lease) revision may write alias rows; a follower still keeps the portal ID.
+      const G = require(path.join(SERVER, 'samyak_v12174g_sheet_alias_guard.js'));
+      const runAs = async (rev, activeSeq) => {
+        const prev = process.env.K_REVISION; process.env.K_REVISION = rev;
+        const pool = fakePool((sql, params) => {
+          if (/AS pinned/.test(sql)) return { rows: [{ pinned: true }] };
+          if (/SELECT epoch FROM samyak_global_mutation_epoch/.test(sql)) return { rows: [{ epoch: activeSeq }] };
+          if (/INSERT INTO samyak_admission_merges_v12173/.test(sql)) return { rowCount: 1, rows: [] };
+          return { rows: [], rowCount: 0 };
+        });
+        const w = console.warn; console.warn = () => {};
+        let kept;
+        try { kept = await G.pinPortalIdOnOfficialAckV12174g(pool, '2612-28292', '2612-21808', ''); } finally { console.warn = w; if (prev === undefined) delete process.env.K_REVISION; else process.env.K_REVISION = prev; }
+        return { kept, wrote: pool.calls.some((c) => /INSERT INTO samyak_admission_merges_v12173/.test(c.sql)) };
+      };
+      const follower = await runAs('samyak-portal-v3-00869-fug', 854);
+      const leader = await runAs('samyak-portal-v3-00854-wej', 854);
+      const gsrc = fs.readFileSync(path.join(SERVER, 'samyak_v12174g_sheet_alias_guard.js'), 'utf8');
+      check('P39 alias rows are written only by the live revision: a --no-traffic preview keeps the portal ID but writes no alias row; the live (lease) revision writes it',
+        follower.kept === true && follower.wrote === false && leader.kept === true && leader.wrote === true &&
+        /if \(!\(await aliasWriterIsLiveV12174i\(pool\)\)\) return false;/.test(gsrc), JSON.stringify({ follower, leader }));
+    }
     check('P13 every-role privacy leak scanner shipped', fs.existsSync(path.join(PORTAL, 'tests', 'samyak_v12174_privacy_leak_scanner.js')));
   }
 
