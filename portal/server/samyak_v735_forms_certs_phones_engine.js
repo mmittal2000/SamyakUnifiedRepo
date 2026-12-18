@@ -448,7 +448,7 @@ const OPERATIONAL_FORMS_CATALOG_V735 = [
       { key: 'branch', label: 'Current Home Branch', type: 'branch', required: true },
       { key: 'targetBranch', label: 'Destination Branch (if Branch Transfer)', type: 'branch', required: true },
       { key: 'transferType', label: 'Transfer Type', type: 'select', required: true, options: ['Inter-Branch Transfer', 'Batch Timing / Faculty Change', 'Course Upgrade (PLUS / Career Diploma)', 'Online <-> Offline Mode Switch'] },
-      { key: 'course', label: 'Target Course / New Batch Slot', type: 'text', required: true },
+      { key: 'course', label: 'Target Course / New Batch Slot', type: 'text', required: false }, // v12.1.74e (TKT-2026-1189): only for batch / course changes
       { key: 'remarks', label: 'Reason for Transfer & Consent Note', type: 'text', required: true, placeholder: 'Relocation / college shift timing change' }
     ]
   },
@@ -1577,7 +1577,7 @@ function mountV735Routes(app, getPool, v700Api) {
 
       if (pool && !isSanityDryRun) {
         if (typeof global.__SAMYAK_V913_SAFE_UPSERT_PG_ADMISSION === 'function') {
-          await global.__SAMYAK_V913_SAFE_UPSERT_PG_ADMISSION(pool, newTruthObj, v700Api).catch(() => {});
+          await global.__SAMYAK_V913_SAFE_UPSERT_PG_ADMISSION(pool, newTruthObj, v700Api, { portalOrigin: true }).catch(() => {});
         }
         // v12.1.19 + v12.1.31 P0 SSOT Atomic Write-Through: atomically updates admissions + fee_receipts + payment_audit_log + mumbai_certificates_v34 + Admissions-2026 outbox
         await studentLedgerV12119.reconcileAndWriteThroughStudentFeeV12119(pool, {

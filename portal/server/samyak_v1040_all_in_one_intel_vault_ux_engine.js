@@ -682,6 +682,10 @@ function mountSamyakV1040AllInOneEngine(app, deps) {
     if (!id.isAdmin) {
       return res.status(403).json({ ok: false, error: 'View-As preview is restricted to Admins.' });
     }
+    // v12.1.74 Privacy lock: View-As is CMD-only.
+    if (process.env.SAMYAK_V12174_PRIVACY_LOCK !== '0' && !require('./samyak_v12174_privacy_lock_engine').isRealCmdEmailV12174(req.samyakVerifiedEmail)) {
+      return res.status(403).json({ ok: false, code: 'VIEW_AS_CMD_ONLY_V12174', error: 'View-As is CMD-only.' });
+    }
     const b = (req && req.body && typeof req.body === 'object') ? req.body : {};
     const targetRole = cleanStr(b.targetRole || '').toUpperCase();
     if (['SUPERADMIN', 'SUPER_ADMIN', 'CMD', 'FOUNDER', 'SUBADMIN', 'SUB_ADMIN'].includes(targetRole)) {

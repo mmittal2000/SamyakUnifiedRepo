@@ -4510,6 +4510,15 @@ function renderMineActionBannerV733() {
     const sub = STATE.subTab.HIRING || 'DASHBOARD';
     const recQ = STATE.hiringRecruiter || '';
     const stQ = STATE.hiringStatusFilter || '';
+    // v12.1.74h: renderStatusCell below reads `viewer` — it was never declared here, so every viewer without the full board
+    // or assign authority (partners, franchise, branch roles) hit "ReferenceError: viewer is not defined" → blank Openings.
+    const viewer = (STATE.bootstrap && STATE.bootstrap.viewer) || {};
+    // v12.1.74h: a fresh sub-tab panel stayed EMPTY while /api/v71/hiring-cockpit loaded (seconds), and stayed blank for good
+    // if that call failed. Paint a loading card only into an empty panel (a cached panel being refreshed keeps its content);
+    // its "Loading unified workspace" marker lets the Stage Guard swap it for a Retry card on error and the panel cache re-render it.
+    if (stage && !String(stage.innerHTML || '').trim()) {
+      stage.innerHTML = '<div class="card700" data-v1137-loading="1" data-v12174h-hiring-loading="1" style="min-height:220px;padding:22px;color:#475569;font-weight:700;">⏳ Loading unified workspace… Hiring openings, positions &amp; dashboards are on their way.</div>';
+    }
     const rq = `lens=${encodeURIComponent(STATE.lens)}&recruiter=${encodeURIComponent(recQ)}&status=${encodeURIComponent(stQ)}`;
     const hw = await apiGet(`/api/v71/hiring-cockpit?${rq}&_ts=${Date.now()}`, '');
     const k = hw.kpis || {};
@@ -9674,6 +9683,9 @@ async function renderInfraStage(stage) {
         }
         return;
       }
+      // v12.1.74 (Gate 193): a tab id with no renderer above never silently becomes the Executive Home — Branch Cash, Pulse,
+      // legacy aliases and unknown ids get their real screen or a clear "couldn't load / not found" card (samyak-v12174-ui-fix.js).
+      if (typeof window.renderRouteV12174 === 'function') { const routedV12174 = await window.renderRouteV12174(t, targetEl); if (routedV12174) return routedV12174; }
       return await renderHomeStage(targetEl);
     };
 
@@ -10924,9 +10936,23 @@ async function renderInfraStage(stage) {
     if (disp) disp.textContent = inr(sum);
   };
 
+  // v12.1.74g P0 (18-Dec-2026): the Student ID box sometimes held the same ID several times ("2612-21056" x4,
+  // phone keyboard suggestions) and the form saved it like that - no receipt could ever be written. A repeated ID
+  // becomes one ID; anything else stays as typed (the server resolves a mobile or refuses an unknown ID).
+  window.normalizeStudentIdBoxV12174g = function (raw) {
+    const s = String(raw == null ? '' : raw).trim();
+    const parts = s.split(/[\s,;|/\u00b7\u2022]+/).filter(Boolean);
+    if (parts.length > 1 && parts.every((p) => /^\d{4}-\d{4,6}[A-Za-z]?$/.test(p))) {
+      const uniq = Array.from(new Set(parts.map((p) => p.toUpperCase())));
+      if (uniq.length === 1) return uniq[0];
+    }
+    return s;
+  };
+
   window.lookupStudentForFormV751 = async function (optEid) {
     const input = document.getElementById('smyk751Field_enrolmentId');
-    const eid = (optEid || (input && input.value) || '').trim();
+    const eid = window.normalizeStudentIdBoxV12174g((optEid || (input && input.value) || '').trim());
+    if (input && !optEid && eid && input.value !== eid) input.value = eid;
     if (!eid) return toast('Enter a Student Enrolment ID (e.g. 2610-21878) to auto-fill.', 'warn');
     const r = await apiGet(`/api/v735/forms/prefill-student?enrolmentId=${encodeURIComponent(eid)}`, 'prefill_' + eid);
     if (!r || !r.ok || !r.student) {
@@ -11221,7 +11247,7 @@ async function renderInfraStage(stage) {
         <div data-field-wrap="${esc(fld.key)}" style="display:flex;flex-direction:column;gap:4px;min-width:0;max-width:100%;box-sizing:border-box;">
           <label for="${fid}" style="font-size:12px;font-weight:800;color:var(--text-primary,#334155);">${esc(fld.label)} ${reqStar}</label>
           <div class="smyk1218-enrol-fetch-wrap" style="display:flex;gap:8px;width:100%;min-width:0;align-items:center;">
-            <input id="${fid}" class="filter700-input" style="flex:1;min-width:0;width:100%;box-sizing:border-box;" value="${esc(STATE.v751.prefillStudentId)}" placeholder="${esc(fld.placeholder || '2612-21005')}" oninput="${certResetHook}" onkeydown="if(event.key==='Enter'){event.preventDefault();window.lookupStudentForFormV751();}" onblur="if(this.value&&this.value.trim().length>=5&&('${esc(activeDef.id)}'==='STUDENT_LOAN_NBFC'||'${esc(activeDef.id)}'==='CERTIFICATE_CCF')){window.lookupStudentForFormV751(this.value.trim());}"/>
+            <input id="${fid}" class="filter700-input" style="flex:1;min-width:0;width:100%;box-sizing:border-box;" value="${esc(STATE.v751.prefillStudentId)}" placeholder="${esc(fld.placeholder || '2612-21005')}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" oninput="${certResetHook}" onkeydown="if(event.key==='Enter'){event.preventDefault();window.lookupStudentForFormV751();}" onblur="if(window.normalizeStudentIdBoxV12174g)this.value=window.normalizeStudentIdBoxV12174g(this.value);if(this.value&&this.value.trim().length>=5&&('${esc(activeDef.id)}'==='STUDENT_LOAN_NBFC'||'${esc(activeDef.id)}'==='CERTIFICATE_CCF')){window.lookupStudentForFormV751(this.value.trim());}"/>
             <button type="button" id="smyk1218AutoFetchBtn" class="btn700 btn700-blue" style="flex-shrink:0;white-space:nowrap;padding:7px 11px;font-size:12px;" onclick="window.lookupStudentForFormV751()">🔍 Auto Fetch</button>
           </div>
         </div>`;
@@ -11964,8 +11990,15 @@ async function renderInfraStage(stage) {
       const payload = { enforceUiAttachments: false, creditFullGross: true, allowCourseUpgradeOverpay: true };
       for (const fld of (def.fields || [])) {
         const el = formScope.querySelector('#smyk751Field_' + fld.key) || document.getElementById('smyk751Field_' + fld.key);
-        const val = el ? String(el.value || '').trim() : '';
-        if (fld.required && !val) {
+        let val = el ? String(el.value || '').trim() : '';
+        // v12.1.74g P0: one Student ID only (a repeated ID collapses to one before it is saved).
+        if (fld.type === 'enrolment_lookup' && val && typeof window.normalizeStudentIdBoxV12174g === 'function') {
+          const oneIdV12174g = window.normalizeStudentIdBoxV12174g(val);
+          if (oneIdV12174g !== val) { val = oneIdV12174g; if (el) el.value = oneIdV12174g; }
+        }
+        // v12.1.74e (TKT-2026-1189): a required field that is not on screen (form drawn before the
+        // server catalogue arrived) cannot be filled - don't block the submit on it; the server checks.
+        if (fld.required && el && !val) {
           if (el && el.focus) el.focus();
           return toast(`Please fill required field: ${fld.label}`, 'warn');
         }
@@ -16685,7 +16718,8 @@ async function renderInfraStage(stage) {
   // Multi-Course / Secondary Mobile Sibling Banner on Student Lookup (e.g., 8290602473 -> 2611-21379 & 2611-21178!)
   const _prevLookupV800 = window.lookupStudentForFormV751;
   window.lookupStudentForFormV751 = async function (optEid) {
-    const qVal = (optEid || ((document.getElementById('smyk751Field_enrolmentId') || {}).value) || '').trim();
+    const qRawV12174g = (optEid || ((document.getElementById('smyk751Field_enrolmentId') || {}).value) || '').trim();
+    const qVal = typeof window.normalizeStudentIdBoxV12174g === 'function' ? window.normalizeStudentIdBoxV12174g(qRawV12174g) : qRawV12174g; // v12.1.74g
     if (!qVal) return _prevLookupV800 ? _prevLookupV800(optEid) : null;
 
     const r = await get800(`/api/v735/forms/prefill-student?enrolmentId=${encodeURIComponent(qVal)}`).catch(() => null);

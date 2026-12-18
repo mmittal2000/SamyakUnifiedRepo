@@ -476,9 +476,15 @@ function classifyCustodianViewerV12143b(req, samyakV700) {
   try { v = samyakV700 && typeof samyakV700.classifyViewerAccessV700 === 'function' ? samyakV700.classifyViewerAccessV700(asEmail, viewAsRole, real) : null; } catch (_e) { v = null; }
   const email = cleanLow((v && v.email) || asEmail);
   const isPartner = Boolean(v && (v.isPartner || v.isPartnerOrFranchise || v.isFranchise));
-  const full = Boolean(v && !isPartner && (v.isEffectiveCmd || v.isAdmin || v.isSubAdmin || v.isAccounts || v.isAudit));
+  // v12.1.74 Privacy lock (CMD 18-Dec-2026): every custodian's cash only for CMD, Sub-Admins (Monika, Meghna)
+  // and Accounts head Shankar. Other Accounts / Audit staff no longer see custodian figures; a custodian sees
+  // only their own. SAMYAK_V12174_PRIVACY_LOCK=0 restores the v12.1.43b list below.
+  const lockV12174 = require('./samyak_v12174_privacy_lock_engine');
+  const full = lockV12174.privacyLockOnV12174()
+    ? Boolean(v && !isPartner && lockV12174.isAllCustodianViewerV12174(v))
+    : Boolean(v && !isPartner && (v.isEffectiveCmd || v.isAdmin || v.isSubAdmin || v.isAccounts || v.isAudit));
   if (full) return { cls: 'FULL', email };
-  const cust = CUSTODIAN_BY_EMAIL_V12143B.get(email);
+  const cust = CUSTODIAN_BY_EMAIL_V12143B.get(email) || (lockV12174.privacyLockOnV12174() ? lockV12174.custodianIdentityForEmailV12174(email) : null); // v12.1.74: Hisab-map custodians (Ajit, Ranjeet) too
   if (cust && !isPartner) return { cls: 'CUSTODIAN', email, custodianKey: cust.key, custodianName: cust.name };
   return { cls: 'NONE', email };
 }
@@ -489,7 +495,11 @@ const CUSTODIAN_ONLY_PATHS_V12143B = [
   /^\/api\/v1047\/hisab-kitab\/custodian-ledger-30d$/,
   /^\/api\/v1049\/parity\/custodian-verification-queue$/,
   /^\/api\/v12132\/cash\/custodian/,
-  /^\/api\/v12116\/forms\/custodian-/
+  /^\/api\/v12116\/forms\/custodian-/,
+  // v12.1.74 Privacy lock: custodian routes added after v12.1.43b
+  /^\/api\/v12163\/custodians\//,
+  /^\/api\/v12164\/custodians\//,
+  /^\/api\/v1215\/hisab-kitab\/passbook/
 ];
 // Cash / accounts read surfaces whose custodian amounts are stripped for NONE and filtered for CUSTODIAN.
 const CUSTODIAN_STRIP_PATHS_V12143B = [
@@ -503,7 +513,17 @@ const CUSTODIAN_STRIP_PATHS_V12143B = [
   /^\/api\/v1215\/hisab-kitab\//,
   /^\/api\/v1049\/parity\//,
   /^\/api\/v12140\/(home\/cash-dues-ssot|cross-view\/ssot)$/,
-  /^\/api\/v12116\/forms\//
+  /^\/api\/v12116\/forms\//,
+  // v12.1.74 Privacy lock: cash / settlement / Hisab read surfaces added after v12.1.43b
+  /^\/api\/accounts\/branch-settlements/,
+  /^\/api\/v950\/ho-settlements/,
+  /^\/api\/v1215\/finance\/settlement/,
+  /^\/api\/v12144b\/outbox\/hisab/,
+  /^\/api\/v1032\/hisab-baseline/,
+  /^\/api\/v12116\/cmd\//,
+  /^\/api\/v12163\//,
+  /^\/api\/v12164\//,
+  /^\/api\/v12174\/one-numbers/
 ];
 // Paths whose own handler already scopes custodians correctly for a designated custodian (pass-through).
 const CUSTODIAN_NATIVE_ACL_PATHS_V12143B = [

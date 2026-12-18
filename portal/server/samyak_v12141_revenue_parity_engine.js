@@ -89,8 +89,22 @@ function recordReceiptOutcomeV12141(outcome, ctx = {}) {
   console.error('[v12.1.41 FEE_RECEIPT_INSERT_FAILED]', JSON.stringify(entry));
 }
 
+// v12.1.74g: forms that need a human to fix the Student ID (no admission matches) — logged once, never retried blind.
+const MANUAL_REPAIR_V12174G = new Map();
+function noteNeedsManualRepairV12174g(r) {
+  const fid = cleanStr(r && r.form_id);
+  if (!fid || MANUAL_REPAIR_V12174G.has(fid)) return false;
+  if (MANUAL_REPAIR_V12174G.size > 500) MANUAL_REPAIR_V12174G.clear();
+  const entry = { atIst: nowIst(), formId: fid, amountRs: num(r.amt), ymd: cleanStr(r.ymd), branch: cleanStr(r.branch), reason: 'STUDENT_ID_NOT_IN_ADMISSIONS', action: 'manual repair: set the form to the student\'s real ID' };
+  MANUAL_REPAIR_V12174G.set(fid, entry);
+  // Form ID + amount only — the Student ID box may hold a phone number, so it is never logged.
+  console.warn('[v12.1.74g FEE_RECEIPT_NEEDS_MANUAL_REPAIR]', JSON.stringify(entry));
+  return true;
+}
+
 function getReceiptWriteHealthV12141() {
   return {
+    needsManualRepair: Array.from(MANUAL_REPAIR_V12174G.values()).slice(0, 20),
     attempted: RECEIPT_HEALTH_V12141.attempted,
     inserted: RECEIPT_HEALTH_V12141.inserted,
     conflictSkipped: RECEIPT_HEALTH_V12141.conflictSkipped,
@@ -157,7 +171,7 @@ function sinceYmdDefaultV12141() {
 async function reconcileV751GapToFeeReceiptsV12141(pool, opts = {}) {
   const dryRun = Boolean(opts.dryRun);
   const sinceYmd = cleanStr(opts.sinceYmd) || sinceYmdDefaultV12141();
-  const report = { ok: true, version: VER_V12141, dryRun, sinceYmd, ranAtIst: nowIst(), gapRows: 0, inserted: 0, conflictSkipped: 0, failed: 0, insertedRs: 0, failures: [] };
+  const report = { ok: true, version: VER_V12141, dryRun, sinceYmd, ranAtIst: nowIst(), gapRows: 0, inserted: 0, conflictSkipped: 0, failed: 0, insertedRs: 0, failures: [], needsManualRepair: 0, manualRepair: [] };
   if (!hasPool(pool)) return Object.assign(report, { ok: false, error: 'no pool' });
   const truth = require('./samyak_v1212_brand_owned_truth_helper');
   const v1218 = require('./samyak_v1218_canonical_ssot_sync_engine'); // lazy: avoids v1218 → v12119 → v12141 cycle at load
@@ -187,6 +201,15 @@ async function reconcileV751GapToFeeReceiptsV12141(pool, opts = {}) {
          LIMIT 2000`, [sinceYmd]);
       report.gapRows = gap.rows.length;
       for (const r of gap.rows) {
+        // v12.1.74g P0: a form whose Student ID matches no admission can never be written (fee_receipts.enrollment_id
+        // is NOT NULL + FK) — it was retried and logged as FEE_RECEIPT_INSERT_FAILED ~950× a day. Mark it for manual
+        // repair (once per form per instance) and move on; it is picked up again by itself once its ID is corrected.
+        if (!cleanStr(r.canon_eid)) {
+          report.needsManualRepair++;
+          report.manualRepair.push({ formId: r.form_id, ymd: r.ymd, amt: num(r.amt), branch: cleanStr(r.branch), reason: 'STUDENT_ID_NOT_IN_ADMISSIONS' });
+          if (!dryRun) noteNeedsManualRepairV12174g(r);
+          continue;
+        }
         const br = v1218.normalizeBranchSpellingV1218(r.branch) || r.branch;
         const own = truth.isCanonicalBrandOwnedBranchV1212(br) ? 'Brand Owned' : 'Franchise';
         const pJson = Object.assign({}, r.p_json && typeof r.p_json === 'object' ? r.p_json : {}, {
@@ -251,6 +274,7 @@ async function reconcileV751GapToFeeReceiptsV12141(pool, opts = {}) {
     report.error = err && err.message;
   }
   report.failures = report.failures.slice(0, 40);
+  report.manualRepair = report.manualRepair.slice(0, 40);
   return report;
 }
 

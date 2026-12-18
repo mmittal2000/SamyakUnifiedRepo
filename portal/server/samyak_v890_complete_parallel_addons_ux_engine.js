@@ -1499,6 +1499,13 @@ function registerSamyakV890Routes(app, deps = {}) {
     const targetEmail = cleanLow(body.targetEmail || '');
     const targetRole = cleanLow(body.targetRole || '');
 
+    // v12.1.74 Privacy lock: the real identity is the verified login only, and View-As is CMD-only.
+    const verifiedV12174 = cleanLow(req.samyakVerifiedEmail || '');
+    const lockV12174 = process.env.SAMYAK_V12174_PRIVACY_LOCK !== '0';
+    if (lockV12174) {
+      if (verifiedV12174 && CMD_EMAILS_V890.has(verifiedV12174)) return res.json({ ok: true, allowed: true, scope: 'CMD_ANYONE', targetEmail, targetRole });
+      return res.status(403).json({ ok: false, allowed: false, code: 'VIEW_AS_CMD_ONLY_V12174', error: 'View-As is CMD-only.' });
+    }
     if (CMD_EMAILS_V890.has(realEmail)) {
       return res.json({ ok: true, allowed: true, scope: 'CMD_ANYONE', targetEmail, targetRole });
     }

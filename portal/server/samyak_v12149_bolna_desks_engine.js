@@ -713,7 +713,11 @@ function mountSamyakV12149BolnaDeskRoutes(app, deps = {}) {
     }
 
     const result = { ok: true, desk, persona, callId, status, durationSec, tag: out.tag, mood: out.mood, recordingStored: Boolean(recordingUrl), transcriptStored: Boolean(transcript), linkedEntityType: '', linkedEntityId: '', result: 'LOGGED' };
-    const connected = isCompletedStatusV12149(status) && (durationSec >= 5 || Boolean(transcript) || Boolean(out.summary));
+    // v12.1.74f (18-Dec-2026): Bolna sends "call-disconnected" first (no length, no summary yet) and "completed"
+    // a few seconds later with both. Acting on the early event filed every support ticket as "(0s)" with no summary.
+    // Wait for the full callback; an early event that already carries a length or a summary still counts.
+    const earlyDisconnectV12174f = /^(CALL_DISCONNECTED|DISCONNECTED)$/.test(status) && durationSec === 0 && !cleanStr(b.summary || out.summary);
+    const connected = !earlyDisconnectV12174f && isCompletedStatusV12149(status) && (durationSec >= 5 || Boolean(transcript) || Boolean(out.summary));
     if (!connected) { result.result = 'NOT_COMPLETED_YET'; return result; }
     // One delivery wins the side effects (Bolna retries / multiple status webhooks).
     const claim = await pool.query(`/*q:v12149-claim*/ UPDATE samyak_v12138_bolna_calls SET followup_ref = 'CLAIMED' WHERE call_id = $1 AND followup_ref = '' RETURNING call_id`, [callId.slice(0, 80)]);
