@@ -1166,6 +1166,7 @@
 | **Cloud Auto-Fixer switch** | `autofix_control` + v12168 batch worker (15-min tick, leader only) | `enabled = false` or cadence not elapsed | Batch skipped | CMD tab |
 | **Practice punch without face** | `samyak-v12173-release.js` punch sheet; `POST /api/v12173/pulse/punch` | Policy mode `PRACTICE` and no face result | Punch accepted with the GPS / IP / double-tap checks, flag `FACE_MISSING` recorded (Gate 192 C27b) | Hidden in `STRICT` (CMD 1-click) |
 | **Form prefill takes an ID only** | `openOperationalFormV751(formId, opt)` | `opt` is an options object (Certificates button) | Only the certificate type is taken from it; the Student ID box never shows "[object Object]" (Gate 192 F5) | — |
+| **Kanha corner stays clear (v12.1.73a — LIVE `00862-dut`, 18-Dec-2026)** | `samyak-v12173-release.css` `.s173-quick` (boot CSS bundle) | Quick Punch pill shown (any linked staff role, desktop or phone) | Desktop pill sits at `right: 196px` (left of the 170 px Kanha launcher); phone bar spans `left: 8px` → `right: 140px` (Kanha keeps its 116 px column). Punch In / Out itself unchanged (Gate 192 F6) | — |
 | **Schema retry cool-down** | `ensureSchemaV12173` | Boot DDL fails | 60 s wait before the next attempt; requests never re-run DDL (Gate 192 D19) | `SAMYAK_V12173_SCHEMA=OFF` |
 | **Receipt pause / GAS freeze / MM Vault (kept)** | `/api/v12132/receipts/*`, `/verify-receipt/*`, `gas/`, `/api/v1040/cmd/mm-and-samyak-vaults` | — | `403` paused; no GAS change (Gate 192 E4–E5) | CMD only |
 
