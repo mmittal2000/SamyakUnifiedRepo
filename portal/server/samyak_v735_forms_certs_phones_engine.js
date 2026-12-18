@@ -449,7 +449,7 @@ const OPERATIONAL_FORMS_CATALOG_V735 = [
       { key: 'branch', label: 'Current Home Branch', type: 'branch', required: true },
       { key: 'targetBranch', label: 'Destination Branch (if Branch Transfer)', type: 'branch', required: true },
       { key: 'transferType', label: 'Transfer Type', type: 'select', required: true, options: ['Inter-Branch Transfer', 'Batch Timing / Faculty Change', 'Course Upgrade (PLUS / Career Diploma)', 'Online <-> Offline Mode Switch'] },
-      { key: 'course', label: 'Target Course / New Batch Slot', type: 'text', required: true },
+      { key: 'course', label: 'Target Course / New Batch Slot', type: 'text', required: false }, // v12.1.74e (TKT-2026-1189): only for batch / course changes
       { key: 'remarks', label: 'Reason for Transfer & Consent Note', type: 'text', required: true, placeholder: 'Relocation / college shift timing change' }
     ]
   },
