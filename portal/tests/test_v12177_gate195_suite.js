@@ -510,13 +510,36 @@ function check(name, cond, detail) {
   try { diffNames = execFileSync('git', ['diff', '--name-only', 'origin/main', '--', '.'], { cwd: REPO, encoding: 'utf8' }); } catch (_e) { diffNames = ''; }
   const changed = diffNames.split('\n').filter(Boolean);
   check('F1 no GAS file changed', !changed.some((f) => f.startsWith('gas/')));
-  check('F2 no fee / cash / ledger / hisab / settlement / receipt engine changed',
-    !changed.some((f) => /(fee_ledger|cash_ssot|hisab|settlement|custodian|receipt|sheet_outbox|v12119_canonical|v12132_cash)/i.test(f)), changed.join(','));
+  // v12.1.77 (CMD 18-Dec "make arrangements"): the one allowed money-file change is the Sheets token fallback in
+  // samyak_v12163_custodian_ledger.js — checked line by line in F2b.
+  const CL_FILE_V12177 = 'portal/server/samyak_v12163_custodian_ledger.js';
+  check('F2 no fee / cash / ledger / hisab / settlement / receipt engine changed (except the approved Sheets-token fallback, F2b)',
+    !changed.filter((f) => f !== CL_FILE_V12177).some((f) => /(fee_ledger|cash_ssot|hisab|settlement|custodian|receipt|sheet_outbox|v12119_canonical|v12132_cash)/i.test(f)), changed.join(','));
+  {
+    let clDiff = '';
+    try { clDiff = execFileSync('git', ['diff', '-U0', 'origin/main', '--', CL_FILE_V12177], { cwd: REPO, encoding: 'utf8' }); } catch (_e) { clDiff = ''; }
+    const body = clDiff.split('\n').filter((l) => /^[+-]/.test(l) && !/^(\+\+\+|---)/.test(l));
+    const allowed = /(sheetsComputeSaTokenV12177|computeSaTokCacheV12177|SAMYAK_V12177_SHEETS_VIA_COMPUTE_SA|sheetsReadTokenV12164|let tok = ''|if \(tok\) return tok;|metadata\.google\.internal|Metadata-Flavor|auth\/spreadsheets|access_token|expires_in|const now = Date\.now\(\);|const f = fetchImpl \|\| fetch;|if \(!r \|\| !r\.ok\) return '';|const j = await r\.json\(\);|return tok;|catch \(_e\) \{ return ''; \}|^\+\s*try \{\s*$|^\+\s*\}\s*$|^[+-]\s*\/\/|^\+\s*$|^\+\s*if \(tok\) computeSaTok|^-  try \{ return await require\('\.\/samyak_v12164_custodian_cutover'\)\.sheetsReadTokenV12164\(\); \} catch \(_e\) \{ return ''; \}$)/;
+    const stray = body.filter((l) => !allowed.test(l));
+    check('F2b custodian ledger: only the Sheets-token fallback lines changed (no money logic)', stray.length === 0, stray.slice(0, 4).join(' || '));
+  }
   const idx = read(path.join(SERVER, 'index.js'));
   check('F3 digital fee receipt pause untouched', !/SAMYAK_DIGITAL_FEE_RECEIPT_ENABLED\s*=\s*['"]?1/.test(idx));
   let bundlesOk = false;
   try { execFileSync(process.execPath, [path.join(PORTAL, 'scripts', 'build_boot_bundles_v12154.js'), '--check'], { cwd: PORTAL, encoding: 'utf8', stdio: 'pipe' }); bundlesOk = true; } catch (_e) { bundlesOk = false; }
   check('F4 boot bundles fresh', bundlesOk);
+
+  {
+    // v12.1.77 (CMD 18-Dec "make arrangements"): Sheets token falls back to the Cloud Run service account, Sheets scope only.
+    const cl = require(path.join(SERVER, 'samyak_v12163_custodian_ledger.js'));
+    let askedUrl = ''; let askedHdr = null;
+    const tok = await cl.sheetsComputeSaTokenV12177(async (u, o) => { askedUrl = u; askedHdr = o && o.headers; return { ok: true, json: async () => ({ access_token: 'tok-test', expires_in: 3599 }) }; });
+    const clSrc = read(path.join(SERVER, 'samyak_v12163_custodian_ledger.js'));
+    check('S1 Sheets token falls back to the service account with the spreadsheets scope only (metadata server), cached; kill switch SAMYAK_V12177_SHEETS_VIA_COMPUTE_SA=0',
+      tok === 'tok-test' && /service-accounts\/default\/token\?scopes=/.test(askedUrl) && decodeURIComponent(askedUrl.split('scopes=')[1]) === 'https://www.googleapis.com/auth/spreadsheets' &&
+      askedHdr && askedHdr['Metadata-Flavor'] === 'Google' && /SAMYAK_V12177_SHEETS_VIA_COMPUTE_SA \|\| '1'\) === '0'\) return ''/.test(clSrc));
+    check('S2 OAuth key (if ever set) still wins over the service account', /if \(tok\) return tok;\s*\n[\s\S]{0,700}?return sheetsComputeSaTokenV12177\(\);/.test(clSrc));
+  }
 
   console.log(`\nGate 195: ${pass}/${pass + fail} passed`);
   if (fail) { console.log('FAILED: ' + failures.join(' | ')); process.exit(1); }
