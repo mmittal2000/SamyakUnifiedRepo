@@ -23,6 +23,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const sheetAliasGuardV12174g = require('./samyak_v12174g_sheet_alias_guard');
 
 function cleanStr(v) {
   return String(v == null ? '' : v).trim();
@@ -287,10 +288,17 @@ const STATE_V913 = {
  * Always ensures `branches(branch_code)` exists with `normBranchCode48V734(branch)`
  * BEFORE inserting/updating `admissions`, preventing `admissions_branch_code_fkey` failures!
  */
-async function upsertStudentIntoPgAdmissionsSafeV913(pool, stu, v700Ref) {
+async function upsertStudentIntoPgAdmissionsSafeV913(pool, stu, v700Ref, opts = {}) {
   if (!pool || !stu || !stu.id) return false;
   try {
     const eid = cleanStr(stu.id).toUpperCase();
+    // v12.1.74g P0: only the portal's own new-admission path may create an admission freely. Every other caller
+    // (Sheet inbound pull, boot heal from memory) first checks that the ID is not just the Sheet's copy of a
+    // portal admission (alias, or same branch + mobile + course + name within 48 h) — then nothing is inserted.
+    if (!(opts && opts.portalOrigin)) {
+      const keeperV12174g = await sheetAliasGuardV12174g.resolveSheetAliasV12174g(pool, stu, v700Ref).catch(() => '');
+      if (keeperV12174g) return false;
+    }
     const humanBr = (v700Ref && typeof v700Ref.humanizeBranchV734 === 'function')
       ? v700Ref.humanizeBranchV734(stu.b || 'RJ - Jaipur - Corporate Office')
       : cleanStr(stu.b || 'RJ - Jaipur - Corporate Office');

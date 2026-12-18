@@ -313,6 +313,121 @@ function fakeRes() {
         /const earlyDisconnectV12174f = \/\^\(CALL_DISCONNECTED\|DISCONNECTED\)\$\/\.test\(status\) && durationSec === 0 && !cleanStr\(b\.summary \|\| out\.summary\);/.test(bsrc) &&
         /const connected = !earlyDisconnectV12174f && isCompletedStatusV12149\(status\)/.test(bsrc));
     }
+    {
+      // v12.1.74g P0 (18-Dec-2026): every portal admission got a SECOND Student ID (Sheet copy), and due payments with a
+      // mobile / repeated ID in the Student ID box never reached fee_receipts (FEE_RECEIPT_INSERT_FAILED 950×).
+      const G = require(path.join(SERVER, 'samyak_v12174g_sheet_alias_guard.js'));
+      const zh = require(path.join(SERVER, 'samyak_v12137_zero_hold_form_lock_engine.js'));
+      const v913 = require(path.join(SERVER, 'samyak_v913_fee_and_submitted_forms_parity_engine.js'));
+      const quiet = async (fn) => { const w = console.warn; const logs = []; console.warn = (...a) => logs.push(a.join(' ')); try { return { out: await fn(), logs }; } finally { console.warn = w; } };
+      // fake admissions world: portal 2612-27770 (receipt) / Sheet copy 2612-25006; Sakri students; shared mobile pair
+      const ADM = [
+        { enrollment_id: '2612-27770', student_name: 'Unnayan Katara', branch_code: 'RJ_JAIPUR_GOPALPURA', course_name: 'DCA — Diploma in Computer Applications (6 Months)', mobile: '9000000001', has_receipts: true, status: 'ACTIVE' },
+        { enrollment_id: '2610-21959', student_name: 'Vaishnavi Dattatray Jadhav', branch_code: 'MH_DHULE_SAKRI', course_name: 'English Speaking / Spoken English', mobile: '9000000002', status: 'ACTIVE' },
+        { enrollment_id: '2610-30001', student_name: 'Ravi Patil', branch_code: 'MH_DHULE_SAKRI', course_name: 'Basic Computers', mobile: '9000000009', status: 'ACTIVE' },
+        { enrollment_id: '2610-30002', student_name: 'Sita Deshmukh', branch_code: 'MH_DHULE_SAKRI', course_name: 'Tally', mobile: '9000000009', status: 'ACTIVE' }
+      ];
+      const aliases = new Map();
+      const world = (opts = {}) => fakePool((sql, params) => {
+        if (opts.fail) throw new Error('db down');
+        if (/AS pinned/.test(sql)) return { rows: [{ pinned: ADM.some((a) => a.enrollment_id === params[0] && a.has_receipts) }] };
+        if (/INSERT INTO samyak_admission_merges_v12173/.test(sql)) { if (aliases.has(params[0])) return { rowCount: 0, rows: [] }; aliases.set(params[0], params[1]); return { rowCount: 1, rows: [] }; }
+        if (/FROM samyak_admission_merges_v12173 m/.test(sql)) return { rows: aliases.has(params[0]) ? [{ keeper: aliases.get(params[0]) }] : [] };
+        if (/^SELECT 1 FROM admissions WHERE enrollment_id = \$1/.test(sql.trim()) || /^SELECT enrollment_id FROM admissions WHERE enrollment_id = \$1/.test(sql.trim())) {
+          const hit = ADM.find((a) => a.enrollment_id === params[0]); return { rows: hit ? [{ enrollment_id: hit.enrollment_id }] : [] };
+        }
+        if (/has_receipts/.test(sql) && /RIGHT\(REGEXP_REPLACE/.test(sql)) return { rows: ADM.filter((a) => a.branch_code === params[0] && a.mobile === params[1] && a.enrollment_id !== params[2] && a.has_receipts) };
+        if (/RIGHT\(REGEXP_REPLACE/.test(sql)) return { rows: ADM.filter((a) => a.branch_code === params[0] && a.mobile === params[1]) };
+        if (/FROM admissions WHERE enrollment_id = \$1 LIMIT 1/.test(sql)) { const hit = ADM.find((a) => a.enrollment_id === params[0]); return { rows: hit ? [hit] : [] }; }
+        if (/INSERT INTO admissions/.test(sql)) return { rowCount: 1, rows: [] };
+        return { rows: [], rowCount: 0 };
+      });
+      // root cause wiring: the two places that renamed a portal admission to the Sheet's ID ask the pin first
+      const v860src = read(path.join(SERVER, 'samyak_v860_forensic_72h_master_healer.js'));
+      const v1044src = read(path.join(SERVER, 'samyak_v1044_zero_scatter_hisab_and_permanent_parity_engine.js'));
+      check('P29 root cause wired: atomic remap and the official-ID ACK keep a portal ID that holds receipts (no half rename)',
+        /oldUp === newUp\) return false;\s*\n[\s\S]{0,700}?__SAMYAK_V12174G_PIN_PORTAL_ID_ON_ACK\(pool, oldUp, newUp, optFormId\)[\s\S]{0,80}?if \(keptV12174g\) return false;\s*\n\s*\}\s*\n\s*const oldLow/.test(v860src) &&
+        /if \(!fid \|\| !off\) return;\s*\n[\s\S]{0,400}?__SAMYAK_V12174G_PIN_PORTAL_ID_ON_ACK\(pool, prev, off, fid\)[\s\S]{0,60}?return;\s*\n\s*\}\s*\n\s*const live735/.test(v1044src));
+      let q = await quiet(() => G.pinPortalIdOnOfficialAckV12174g(world(), '2612-27770', '2612-25006', 'NEW_-847886-5294'));
+      const q2 = await quiet(() => G.pinPortalIdOnOfficialAckV12174g(world(), '2610-21959', '2610-29999', 'NEW_-x'));
+      const q3 = await quiet(() => G.pinPortalIdOnOfficialAckV12174g(world({ fail: true }), '2612-27770', '2612-25006', 'x'));
+      check('P30 pin: receipts on the portal ID → kept + Sheet ID stored as alias (logged once, IDs only); no receipt → old rename; DB error → old rename',
+        q.out === true && aliases.get('2612-25006') === '2612-27770' && q.logs.length === 1 && /PORTAL_ID_KEPT/.test(q.logs[0]) && q2.out === false && q3.out === false);
+      aliases.delete('2612-25006');
+      const sheetRow = { id: '2612-25006', n: 'Unnayan  KATARA', branchCode: 'RJ_JAIPUR_GOPALPURA', c: 'DCA — Diploma in Computer Applications (6 Months)', m: '+91 90000 00001' };
+      q = await quiet(() => G.resolveSheetAliasV12174g(world(), sheetRow, null));
+      const kSib = await quiet(() => G.resolveSheetAliasV12174g(world(), Object.assign({}, sheetRow, { id: '2612-25007', n: 'Priya Sharma' }), null));
+      const kCrs = await quiet(() => G.resolveSheetAliasV12174g(world(), Object.assign({}, sheetRow, { id: '2612-25008', c: 'Tally Prime with GST' }), null));
+      const kOwn = await quiet(() => G.resolveSheetAliasV12174g(world(), Object.assign({}, sheetRow, { id: '2612-27770' }), null));
+      const kErr = await quiet(() => G.resolveSheetAliasV12174g(world({ fail: true }), sheetRow, null));
+      check('P31 inbound Sheet row: same branch + mobile + course + name (48 h, portal origin) → linked to the portal ID; sibling / other course / own ID / DB error → not linked',
+        q.out === '2612-27770' && aliases.get('2612-25006') === '2612-27770' && /SHEET_ROW_LINKED_NOT_INSERTED/.test(q.logs.join(' ')) && !/9000000001/.test(q.logs.join(' ')) &&
+        kSib.out === '' && kCrs.out === '' && kOwn.out === '' && kErr.out === '' && G.TWIN_WINDOW_HOURS_V12174G === 48);
+      const pAlias = world(); const pPortal = world();
+      const r1 = await quiet(() => v913.upsertStudentIntoPgAdmissionsSafeV913(pAlias, { id: '2612-25006', n: 'Unnayan Katara', b: 'RJ - Jaipur - Gopalpura', c: 'DCA', m: '9000000001', t: 2000, p: 2000 }, null));
+      const r2 = await quiet(() => v913.upsertStudentIntoPgAdmissionsSafeV913(pPortal, { id: '2612-26000', n: 'New Student', b: 'RJ - Jaipur - Gopalpura', c: 'DCA', m: '9000000001', t: 1, p: 1 }, null, { portalOrigin: true }));
+      const v735src = read(path.join(SERVER, 'samyak_v735_forms_certs_phones_engine.js'));
+      const v830src = read(path.join(SERVER, 'samyak_v830_saturday_8capabilities_and_eod_engine.js'));
+      check('P32 safe upsert: an alias Sheet ID inserts no admission; the portal\'s own new admission (portalOrigin) is never blocked; v830 inbound skips linked rows',
+        r1.out === false && !pAlias.calls.some((c) => /INSERT INTO admissions/.test(c.sql)) && r2.out === true && pPortal.calls.some((c) => /INSERT INTO admissions/.test(c.sql)) &&
+        /__SAMYAK_V913_SAFE_UPSERT_PG_ADMISSION\(pool, newTruthObj, v700Api, \{ portalOrigin: true \}\)/.test(v735src) &&
+        /sheetAliasKeeperV12174g = await global\.__SAMYAK_V12174G_RESOLVE_SHEET_ALIAS\(/.test(v830src) && /\} else if \(\s*\n\s*!sheetAliasKeeperV12174g &&/.test(v830src));
+      const P = zh.parseStudentIdInputV12174g;
+      check('P33 Student ID box parse: ID ×4 → one ID; mobile (+91 / spaces) → MOBILE; two IDs → UNCLEAR; phone+ID run together → not an ID; hyphen-less 9 digits → ID',
+        P('2612-21056 2612-21056 2612-21056 2612-21056').eid === '2612-21056' && P('+91 90000 00002').kind === 'MOBILE' && P('2612-21056, 2612-21057').kind === 'UNCLEAR' &&
+        P('90000000022611-21497-21497').kind === 'OTHER' && P('261223090').eid === '2612-23090' && P('2611-21531a').eid === '2611-21531A' && P('').kind === 'EMPTY');
+      const N = (raw, branch, name, strict = true, pool0) => zh.normalizeStudentIdInputV12174g(pool0 || world(), raw, { branch, studentName: name, strict });
+      const n1 = await N('9000000002', 'MH - Dhule - Sakri', 'Vaishnavi');
+      const n2 = await N('9000000009', 'MH - Dhule - Sakri', '');
+      const n3 = await N('9000000009', 'MH - Dhule - Sakri', 'Sita Deshmukh');
+      const n4 = await N('9111111111', 'MH - Dhule - Sakri', 'X');
+      const n5 = await N('2612-25006', 'RJ - Jaipur - Gopalpura', 'Unnayan');
+      const n6 = await N('2612-99999', 'RJ - Jaipur - Gopalpura', 'X');
+      const n7 = await N('2612-99999', 'RJ - Jaipur - Gopalpura', 'X', false);
+      check('P34 due payment Student ID: mobile → the one student in the branch; 2 students → 400 (pick, mobile masked); none → 400; Sheet alias → portal ID; unknown ID → 400 (non-money forms unchanged)',
+        n1.ok && n1.eid === '2610-21959' && !n2.ok && n2.status === 400 && n2.code === 'STUDENT_MOBILE_MANY_V12174G' && !/9000000009/.test(n2.error) && n3.ok && n3.eid === '2610-30002' &&
+        !n4.ok && n4.code === 'STUDENT_MOBILE_NOT_FOUND_V12174G' && n5.ok && n5.eid === '2612-27770' && !n6.ok && n6.code === 'STUDENT_ID_NOT_FOUND_V12174G' && n7.ok && n7.eid === '2612-99999');
+      const mw = zh.createZeroHoldSubmitGuardMiddlewareV12137(() => world());
+      const runMw = async (payload, pool0) => { const res = fakeRes(); let nexted = false; const m0 = pool0 ? zh.createZeroHoldSubmitGuardMiddlewareV12137(() => pool0) : mw;
+        await m0({ method: 'POST', path: '/api/v735/forms/submit', headers: {}, body: { formType: 'DUE_RECEIPT', payload } }, res, () => { nexted = true; }); return { res, nexted, payload }; };
+      const m1 = await runMw({ enrolmentId: '9000000002', branch: 'MH - Dhule - Sakri', studentName: 'Vaishnavi Dattatray Jadhav' });
+      const m2 = await runMw({ enrolmentId: '9000000002', branch: 'MH - Dhule - Sakri', studentName: 'Totally Different Person' });
+      const m3 = await runMw({ enrolmentId: '2612-99999', branch: 'MH - Dhule - Sakri', studentName: 'X' });
+      const m4 = await runMw({ enrolmentId: '2612-99999', branch: 'MH - Dhule - Sakri', studentName: 'X' }, world({ fail: true }));
+      const m5 = await runMw({ enrolmentId: '2612-99999', branch: 'MH - Dhule - Sakri', studentName: 'X', sanityDryRun: true });
+      check('P35 submit gate: mobile rewritten to the Student ID and passed on; Student ID <-> Name 400 gate kept; unknown ID 400; DB error / sanity dry-run → old pass-through',
+        m1.nexted && m1.payload.enrolmentId === '2610-21959' && !m2.nexted && m2.res.statusCode === 400 && m2.res.body.code === 'STUDENT_ID_NAME_MISMATCH_V12137' &&
+        !m3.nexted && m3.res.statusCode === 400 && m3.res.body.code === 'STUDENT_ID_NOT_FOUND_V12174G' && m4.nexted && m5.nexted);
+      // retry storm: a v751 row with no admission behind its Student ID is never sent to fee_receipts again
+      const rp = require(path.join(SERVER, 'samyak_v12141_revenue_parity_engine.js'));
+      const gapRow = (id, eid) => ({ form_id: id, ymd: '2026-12-18', ft: 'DUE_RECEIPT', branch: 'MH - Dhule - Sakri', eid_raw: 'x', title: 'S', amt: 1000, mode: 'Cash', submitted_by: '', settled: false, p_json: {}, created_at: null, canon_eid: eid, adm_branch_code: eid ? 'MH_DHULE_SAKRI' : null });
+      const rpPool = fakePool((sql) => {
+        if (/pg_try_advisory_xact_lock/.test(sql)) return { rows: [{ ok: true }] };
+        if (/FROM samyak_submitted_forms_v751 f/.test(sql)) return { rows: [gapRow('DUE_-872312-5152', null), gapRow('DUE_-171869-3717', null), gapRow('DUE_-000000-0001', '2610-21959')] };
+        if (/INSERT INTO fee_receipts/.test(sql)) return { rowCount: 1, rows: [] };
+        return { rows: [], rowCount: 0 };
+      });
+      const errs = []; const ce = console.error; console.error = (...a) => errs.push(a.join(' '));
+      const rq1 = await quiet(() => rp.reconcileV751GapToFeeReceiptsV12141(rpPool, {}));
+      const rq2 = await quiet(() => rp.reconcileV751GapToFeeReceiptsV12141(rpPool, {}));
+      console.error = ce;
+      const feeIns = rpPool.calls.filter((c) => /INSERT INTO fee_receipts/.test(c.sql));
+      check('P36 receipt reconcile: rows whose Student ID matches no admission are marked for manual repair (logged once per form), not retried into fee_receipts; good rows still insert',
+        rq1.out.needsManualRepair === 2 && rq1.out.failed === 0 && rq1.out.inserted === 1 && feeIns.length === 2 && feeIns.every((c) => c.params[2] === '2610-21959') &&
+        !errs.some((e) => /FEE_RECEIPT_INSERT_FAILED/.test(e)) && rq1.logs.filter((l) => /FEE_RECEIPT_NEEDS_MANUAL_REPAIR/.test(l)).length === 2 && rq2.logs.filter((l) => /NEEDS_MANUAL_REPAIR/.test(l)).length === 0 &&
+        rp.getReceiptWriteHealthV12141().needsManualRepair.length >= 2);
+      const csrc = read(path.join(PORTAL, 'client-src', 'v700-apple-os', '01-core-dock-os-v700.js'));
+      const dsrc = read(path.join(PORTAL, 'client-src', 'v700-apple-os', '03-workspace-desks-v800.js'));
+      const psrc = read(path.join(V260, 'samyak-v700-apple-os.js'));
+      const normFn = (src) => { const m = src.match(/window\.normalizeStudentIdBoxV12174g = (function \(raw\) \{[\s\S]*?\n  \});/); return m ? eval('(' + m[1] + ')') : null; }; // eslint-disable-line no-eval
+      const fC = normFn(csrc); const fP = normFn(psrc);
+      const clientOk = (src) => /autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" oninput="\$\{certResetHook\}"/.test(src) &&
+        /if \(fld\.type === 'enrolment_lookup' && val && typeof window\.normalizeStudentIdBoxV12174g === 'function'\)/.test(src) &&
+        /const eid = window\.normalizeStudentIdBoxV12174g\(\(optEid \|\| \(input && input\.value\) \|\| ''\)\.trim\(\)\);/.test(src) && !/\(\?<!/.test((src.match(/normalizeStudentIdBoxV12174g = function[\s\S]{0,600}/) || [''])[0]);
+      check('P37 client (client-src + public): repeated ID collapses to one on blur / Auto Fetch / submit, phone-keyboard suggestions off, no look-behind regex (old Safari); boot bundle rebuilt',
+        fC && fP && fC('2612-21056 2612-21056 2612-21056 2612-21056') === '2612-21056' && fP('2612-21056 2612-21056') === '2612-21056' && fP('2612-21056 2612-21057') === '2612-21056 2612-21057' && fP('9000000002') === '9000000002' &&
+        clientOk(csrc) && clientOk(psrc) && /normalizeStudentIdBoxV12174g\(qRawV12174g\)/.test(dsrc) && /normalizeStudentIdBoxV12174g\(qRawV12174g\)/.test(psrc) && bootTxt.includes('normalizeStudentIdBoxV12174g'));
+    }
     check('P13 every-role privacy leak scanner shipped', fs.existsSync(path.join(PORTAL, 'tests', 'samyak_v12174_privacy_leak_scanner.js')));
   }
 

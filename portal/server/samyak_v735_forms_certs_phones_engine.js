@@ -1577,7 +1577,7 @@ function mountV735Routes(app, getPool, v700Api) {
 
       if (pool && !isSanityDryRun) {
         if (typeof global.__SAMYAK_V913_SAFE_UPSERT_PG_ADMISSION === 'function') {
-          await global.__SAMYAK_V913_SAFE_UPSERT_PG_ADMISSION(pool, newTruthObj, v700Api).catch(() => {});
+          await global.__SAMYAK_V913_SAFE_UPSERT_PG_ADMISSION(pool, newTruthObj, v700Api, { portalOrigin: true }).catch(() => {});
         }
         // v12.1.19 + v12.1.31 P0 SSOT Atomic Write-Through: atomically updates admissions + fee_receipts + payment_audit_log + mumbai_certificates_v34 + Admissions-2026 outbox
         await studentLedgerV12119.reconcileAndWriteThroughStudentFeeV12119(pool, {

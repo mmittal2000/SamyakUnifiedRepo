@@ -412,6 +412,12 @@ global.__SAMYAK_V1044_ON_OFFICIAL_ENROL_ID_ACK = async function (pool, formId, p
   const off = cleanStr(officialEid).toUpperCase();
   const prev = cleanStr(prevEid).toUpperCase();
   if (!fid || !off) return;
+  // v12.1.74g P0: the portal admission already holds receipts → it keeps the portal ID (Sheet ID = alias). Moving only
+  // the form to the Sheet ID (the admission cannot move: fee_receipts FK) is what let the Sheet pull add a 2nd Student ID.
+  if (pool && prev && prev !== off && typeof global.__SAMYAK_V12174G_PIN_PORTAL_ID_ON_ACK === 'function' &&
+      await global.__SAMYAK_V12174G_PIN_PORTAL_ID_ON_ACK(pool, prev, off, fid).catch(() => false)) {
+    return;
+  }
   const live735 = resolveLiveStateV1045(null);
   if (live735 && live735.submittedFormsById) {
     const rec = live735.submittedFormsById.get(fid);
