@@ -763,6 +763,9 @@ function mountV12116CapstoneOsRoutes(app, deps = {}) {
           );
         }
         // Enqueue 1-way Hisab-Kitab Google Sheet sync
+        // v12.1.77: drained by samyak_v12177_cash_to_ho_sheet_sync.js (Exp tab + custodian Hisab tab, Sheets API v4).
+        // The autoSheetSyncV12177 tag marks rows created by this release; untagged (older) rows are backlog and are
+        // only sent when SAMYAK_V12177_CASH_TO_HO_BACKLOG_REPLAY=on.
         await qExec.query(
           `INSERT INTO financial_ledger_outbox (outbox_id, ledger_txn_id, target_sheet, payload_json, sync_status, created_at)
            VALUES ($1, $2, 'HISAB_KITAB', $3::jsonb, 'PENDING', NOW())
@@ -777,9 +780,11 @@ function mountV12116CapstoneOsRoutes(app, deps = {}) {
               destination,
               amountRs,
               utrOrSlipRef,
+              remarks,
               shankarAutoCredited: destination === 'SHANKAR_HANDOVER',
               actorEmail: actor.email,
-              createdAt: new Date().toISOString()
+              createdAt: new Date().toISOString(),
+              autoSheetSyncV12177: 'v12.1.77'
             })
           ]
         ).catch(() => {});
@@ -790,6 +795,8 @@ function mountV12116CapstoneOsRoutes(app, deps = {}) {
       } finally {
         if (client && typeof client.release === 'function') client.release();
       }
+      // v12.1.77: ask the (leader-only, advisory-locked) Exp/Hisab sync to run in a few seconds.
+      try { require('./samyak_v12177_cash_to_ho_sheet_sync').nudgeCashToHoSheetSyncV12177(); } catch (_eNudge) {}
     }
 
     const record = {

@@ -11,7 +11,11 @@
  *  G. Certificate applications filed in the 'Smyk Certificate' Sheet reach mumbai_certificates_v34 again
  *     (TKT-2026-1182 / 1186): direct Sheets v4 read, insert-only, same cert_uid key, dry-run default.
  *  H. Mamta's branches are pure franchise, not JV (CMD 18-Dec-2026, "Yes, everywhere"): classify Franchise, her login
- *     keeps exactly her 5 centres, no Brand-Owned / Arpita crossover, royalty applies (no JV split). */
+ *     keeps exactly her 5 centres, no Brand-Owned / Arpita crossover, royalty applies (no JV split).
+ *  I. Cash to HO / Bank Deposit reach the Exp tab + custodian Hisab tab (Sheets API v4): new entries only, backlog gated,
+ *     idempotent by id, row numbers stamped, retry with back-off, dry-run backlog report.
+ *  J. Inbound Sheet → PG pull: a refused / unauthorized / success:false reply is an ERROR; the cursor is not advanced.
+ *  K. Daily read-only portal ↔ Sheet ↔ Hisab mismatch check (count + ₹ per day per type) + CMD alert once a day. */
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
@@ -208,8 +212,10 @@ function check(name, cond, detail) {
   check('G16 v1218 engine mounts the importer with the canonical upsert and shows its status on /api/health/parity',
     /certSheetImportV12177\.mountCertSheetImportRoutesV12177\(app, \{ getPool, upsertCert: upsertCanonicalCertificateV1218 \}\)/.test(ssotSrc) &&
     /certSheetImportV12177: certSheetImportV12177\.publicStatusV12177\(\)/.test(ssotSrc));
-  check('G17 the GAS delta rejection (success:false) is no longer reported as "0 certificates, ok"',
-    /body\.success === false \|\| body\.ok === false\) && !Array\.isArray\(delta\.certificates\)/.test(ssotSrc) && /throw new Error\(`GAS bridge rejected:/.test(ssotSrc));
+  check('G17 the GAS delta rejection (success:false) is no longer reported as "0 certificates, ok" (v12.1.77 J: classified, cursor held)',
+    /sheetTruthWatchV12177\.classifyGasDeltaReplyV12177\(\{ httpOk: resp\.ok, httpStatus: resp\.status, parsedOk, body \}\)/.test(ssotSrc) &&
+    /if \(!verdict\.ok\) throw Object\.assign\(new Error\(verdict\.error\)/.test(ssotSrc) &&
+    /GAS bridge rejected:/.test(read(path.join(SERVER, 'samyak_v12177_sheet_truth_watch.js'))));
   check('G18 background pass: every 5 min, active-revision leader only, skipped when off / tests / DISABLE_BG_WORKERS',
     /isActiveRevisionWorkerLeaderV12136\(pool\)/.test(read(path.join(SERVER, 'samyak_v12177_cert_sheet_import.js'))) && /INTERVAL_MS_V12177 = 5 \* 60 \* 1000/.test(read(path.join(SERVER, 'samyak_v12177_cert_sheet_import.js'))));
 
@@ -277,6 +283,227 @@ function check(name, cond, detail) {
   check('H9 stored classification change is a migration file only (NOT applied by any code path); no money table in it',
     /NOT APPLIED/.test(migSql) && !serverJs.some((f) => /migrations['"], ['"]v12177|migrations\/v12177/.test(read(path.join(SERVER, f)))) &&
     !/fee_receipts|cash|royalty_ledger|settlement|hisab|financial_ledger/i.test(migSql.split('\n').filter((l) => !l.startsWith('--')).join('\n')));
+
+  console.log('I. Cash to HO / Bank Deposit → Exp + custodian Hisab tab (financial_ledger_outbox worker)');
+  const C2 = require(path.join(SERVER, 'samyak_v12177_cash_to_ho_sheet_sync.js'));
+  const CL = require(path.join(SERVER, 'samyak_v12163_custodian_ledger.js'));
+  const c2Src = read(path.join(SERVER, 'samyak_v12177_cash_to_ho_sheet_sync.js'));
+  const capSrc = read(path.join(SERVER, 'samyak_v12116_capstone_os_engine.js'));
+  const idxSrc = read(path.join(SERVER, 'index.js'));
+  const FEES = CL.FEES_FORM_SHEET_ID_V12163; const HK = CL.HISAB_KITAB_SHEET_ID_V12163;
+  check('I1 switches: worker on by default (off / dryrun parsed); backlog replay OFF by default; back-off 2,4,8… min capped at 6 h',
+    C2.syncModeV12177({}) === 'on' && C2.syncModeV12177({ SAMYAK_V12177_CASH_TO_HO_SHEET_SYNC: 'off' }) === 'off' && C2.syncModeV12177({ SAMYAK_V12177_CASH_TO_HO_SHEET_SYNC: 'dryrun' }) === 'dryrun' &&
+    C2.backlogReplayV12177({}) === false && C2.backlogReplayV12177({ SAMYAK_V12177_CASH_TO_HO_BACKLOG_REPLAY: 'on' }) === true &&
+    C2.backoffMsV12177(1) === 120000 && C2.backoffMsV12177(2) === 240000 && C2.backoffMsV12177(3) === 480000 && C2.backoffMsV12177(20) === 6 * 3600000);
+  check('I2 the Cash to HO route tags only NEW outbox rows (autoSheetSyncV12177) and nudges the worker after COMMIT; GAS never called',
+    /entryKind: 'DEBIT_CASH_TO_HO',[\s\S]{0,400}autoSheetSyncV12177: 'v12\.1\.77'/.test(capSrc) &&
+    /if \(client\) await client\.query\('COMMIT'\);[\s\S]{0,400}nudgeCashToHoSheetSyncV12177\(\)/.test(capSrc) &&
+    !/callSubRpc|__SAMYAK_CALL_GAS|script\.google/.test(c2Src));
+  check('I3 runs only on the active revision (ACTIVE_REVISION_SEQ lease) under a PG advisory lock; CMD-only routes',
+    /startCashToHoSheetSyncV12177\(\{[\s\S]{0,200}isActiveRevisionWorkerLeaderV12136\(pool\)/.test(idxSrc) && /pg_try_advisory_lock\(\$1\)/.test(c2Src) &&
+    /mountCashToHoSheetSyncRoutesV12177\(app, \{ getPool: \(\) => pool \}\)/.test(idxSrc) && /\(\$1::boolean OR \(o\.payload_json \? 'autoSheetSyncV12177'\)\)/.test(C2.CANDIDATES_SQL_V12177));
+  const expHeader = ['Timestamp', 'Branch', 'Amount', 'Expense Head', 'Narration', 'Mode', 'Submitted By', 'Form ID', 'Paid To'];
+  const hkHeader = ['Date', 'From / To', 'For Branch', 'Purpose Category', 'Narration', 'Amount Recd', 'Amount Spent', 'Balance', 'Checked'];
+  const mkTabs = () => ({
+    [`${FEES}|Exp`]: [expHeader.slice(), ['2026-12-17', 'RJ - Kota - Talwandi', 500, 'Utility', 'Bill [EXP-111111-001]', 'Cash', 'x', 'EXP-111111-001', 'Exp.']],
+    [`${HK}|Krishna`]: [hkHeader.slice(), ['2026-12-11', 'Krishna', '', 'Fees to HO', 'Deposit in IDFC bank', 0, 30920, 281, ''], ['2026-12-18', 'Krishna', '', 'Fees to HO', 'cash deposit typed by hand', 0, 283, -2, '']],
+    [`${HK}|Zahid`]: [hkHeader.slice(), ['2026-12-10', 'Branch', 'CO', 'RecdfromBranch', 'x', 5000, 0, 5000, 'YES']],
+    [`${HK}|Shankar`]: [hkHeader.slice(), ['2026-12-10', 'Branch', 'CO', 'RecdfromBranch', 'x', 1000, 0, 1000, 'YES']],
+    [`${HK}|Anand`]: [hkHeader.slice(), ['2026-12-10', 'Branch', 'CO', 'RecdfromBranch', 'x', 2000, 0, 2000, 'YES']]
+  });
+  const mkSheets = (tabs) => {
+    const s = { tabs, appends: [], reads: 0, failAppend: false,
+      async listTabs(id) { return { ok: true, titles: Object.keys(tabs).filter((k) => k.startsWith(id + '|')).map((k) => k.split('|')[1]) }; },
+      async readValues(id, tab) { s.reads++; const v = tabs[id + '|' + tab]; return v ? { ok: true, values: v.map((r) => r.slice()) } : { ok: false, status: 404 }; },
+      async append(id, tab, cols, row) { if (s.failAppend) return { ok: false, status: 503 }; s.appends.push({ id, tab, row }); tabs[id + '|' + tab].push(row); return { ok: true, row: tabs[id + '|' + tab].length }; } };
+    return s;
+  };
+  const obx = (txn, cust, dest, amt, tagged, ymd) => ({ outbox_id: 'OBX-' + txn, ledger_txn_id: txn, sync_status: 'PENDING', created_at: `${ymd || '2026-12-18'}T06:00:00.000Z`,
+    payload_json: Object.assign({ txnId: txn, entryKind: 'DEBIT_CASH_TO_HO', custodianKey: cust, destination: dest, amountRs: amt, utrOrSlipRef: 'UTR77', remarks: 'IDFC', createdAt: `${ymd || '2026-12-18'}T06:00:00.000Z` }, tagged ? { autoSheetSyncV12177: 'v12.1.77' } : {}) });
+  const mkDb = (rows, opt = {}) => {
+    const db = { outbox: new Map(rows.map((r) => [r.outbox_id, JSON.parse(JSON.stringify(r))])), stamps: [], writes: [], candParams: [], claims: 0 };
+    db.pool = {
+      async connect() { return { query: async (t) => (/pg_try_advisory_lock/.test(t) ? { rows: [{ ok: true }] } : { rows: [] }), release() {} }; },
+      async query(text, params) {
+        const t = String(text);
+        if (/v12177-c2ho-candidates/.test(t)) { db.candParams.push(params);
+          return { rows: Array.from(db.outbox.values()).filter((r) => ['PENDING', 'RETRY_V12177'].includes(r.sync_status) && (opt.ignoreSqlFilter || params[0] || r.payload_json.autoSheetSyncV12177)).map((r) => JSON.parse(JSON.stringify(r))) }; }
+        if (/v12177-c2ho-backlog/.test(t)) return { rows: Array.from(db.outbox.values()).filter((r) => !r.payload_json.autoSheetSyncV12177 && r.sync_status !== 'SYNCED').map((r) => JSON.parse(JSON.stringify(r))) };
+        if (opt.readOnly) throw new Error('write attempted: ' + t.slice(0, 60));
+        if (/SET sync_status = 'CLAIMED_V12177'/.test(t)) { const r = db.outbox.get(params[0]); if (r && r.sync_status === params[1]) { r.sync_status = 'CLAIMED_V12177'; db.claims++; return { rows: [{ outbox_id: params[0] }] }; } return { rows: [] }; }
+        if (/^UPDATE financial_ledger_outbox\s+SET payload_json = jsonb_set/.test(t.trim())) { const r = db.outbox.get(params[0]); r.payload_json.v12177 = Object.assign({}, r.payload_json.v12177 || {}, JSON.parse(params[1])); if (params[2]) r.sync_status = params[2]; db.writes.push(params[0]); return { rows: [], rowCount: 1 }; }
+        if (/UPDATE custodian_ledger_v12163/.test(t)) { db.stamps.push(params); return { rows: [], rowCount: 1 }; }
+        throw new Error('unexpected SQL: ' + t.slice(0, 80));
+      }
+    };
+    return db;
+  };
+  const idRows = (vals, id) => vals.filter((r) => (r || []).some((c) => String(c).includes(id))).length;
+  // I4–I6: new entries go, backlog stays; rows / columns / stamps.
+  const tabsA = mkTabs(); const shA = mkSheets(tabsA);
+  const dbA = mkDb([obx('HO-12116-NEWK1', 'KRISHNA', 'BANK_DEPOSIT', 35200, true), obx('HO-12116-NEWZ1', 'ZAHID', 'SHANKAR_HANDOVER', 1500, true), obx('HO-12116-OLDK1', 'KRISHNA', 'BANK_DEPOSIT', 283, false)]);
+  const NOW = Date.parse('2026-12-18T10:00:00Z');
+  const tA = await C2.runCashToHoSheetSyncTickV12177(dbA.pool, { env: {}, sheets: shA, now: NOW });
+  const oldRow = dbA.outbox.get('OBX-HO-12116-OLDK1');
+  check('I4 backlog NOT auto-sent: the pre-release (untagged) row is not selected, not claimed, not written; new rows are',
+    dbA.candParams[0] && dbA.candParams[0][0] === false && oldRow.sync_status === 'PENDING' && !oldRow.payload_json.v12177 &&
+    !shA.appends.some((a) => a.row.join('|').includes('HO-12116-OLDK1')) && tA.synced === 2 && tA.appended === 5, JSON.stringify(tA));
+  const dbA2 = mkDb([obx('HO-12116-OLDK9', 'ANAND', 'BANK_DEPOSIT', 999, false)], { ignoreSqlFilter: true }); const shA2 = mkSheets(mkTabs());
+  const tA2 = await C2.runCashToHoSheetSyncTickV12177(dbA2.pool, { env: {}, sheets: shA2, now: NOW });
+  check('I5 belt and braces: even if the SQL returned a backlog row, the worker skips it while replay is off',
+    shA2.appends.length === 0 && dbA2.claims === 0 && tA2.errors.BACKLOG_NOT_REPLAYED === 1);
+  const k1 = dbA.outbox.get('OBX-HO-12116-NEWK1'); const z1 = dbA.outbox.get('OBX-HO-12116-NEWZ1');
+  const kRow = tabsA[`${HK}|Krishna`][k1.payload_json.v12177.done.hisab.row - 1];
+  const zCr = tabsA[`${HK}|Shankar`][z1.payload_json.v12177.done.shankar.row - 1];
+  const eRow = tabsA[`${FEES}|Exp`][k1.payload_json.v12177.done.exp.row - 1];
+  check('I6 same columns as the Sheet: Exp (date, CO, ₹, head, narration [id], Cash, Form ID); Hisab debit in Spent, Shankar credit in Recd, running balance',
+    eRow[0] === '2026-12-18' && eRow[1] === 'CO' && eRow[2] === 35200 && /^Cash to HO – Bank Deposit$/.test(eRow[3]) && /\[HO-12116-NEWK1\]$/.test(eRow[4]) && eRow[5] === 'Cash' && eRow[7] === 'HO-12116-NEWK1' &&
+    kRow[6] === 35200 && kRow[5] === '' && kRow[7] === -2 - 35200 && kRow[3] === 'Fees to HO' && /\[HO-12116-NEWK1\]$/.test(kRow[4]) &&
+    zCr[5] === 1500 && zCr[6] === '' && zCr[7] === 2500 && /Zahid \(Cash to HO\)/.test(zCr[1]), JSON.stringify({ eRow, kRow, zCr }));
+  check('I7 Sheet row numbers stamped back: outbox SYNCED with done.exp / done.hisab / done.shankar rows; custodian ledger DR-<id> + Shankar auto-credit',
+    k1.sync_status === 'SYNCED' && z1.sync_status === 'SYNCED' && k1.payload_json.v12177.done.exp.row > 1 && k1.payload_json.v12177.done.hisab.tab === 'Krishna' &&
+    dbA.stamps.some((p) => p[0] === 'DR-HO-12116-NEWK1' && p[1] === 'Krishna' && p[2] === k1.payload_json.v12177.done.hisab.row) &&
+    dbA.stamps.some((p) => p[0] === 'SHANKAR-AUTO-CR-HO-12116-NEWZ1' && p[1] === 'Shankar' && p[2] === z1.payload_json.v12177.done.shankar.row));
+  // I8 idempotent: the same id delivered again (lost stamp / re-queued) → no second row anywhere; existing rows stamped.
+  const firstRows = JSON.stringify(k1.payload_json.v12177.done);
+  k1.sync_status = 'PENDING'; delete k1.payload_json.v12177;
+  const appendsBefore = shA.appends.length;
+  const tA3 = await C2.runCashToHoSheetSyncTickV12177(dbA.pool, { env: {}, sheets: shA, now: NOW + 60000 });
+  const k1b = dbA.outbox.get('OBX-HO-12116-NEWK1');
+  check('I8 idempotent append: same id twice → exactly one row per tab; the second pass only finds and stamps it',
+    shA.appends.length === appendsBefore && tA3.alreadyOnSheet === 2 && k1b.sync_status === 'SYNCED' &&
+    k1b.payload_json.v12177.done.exp.row === JSON.parse(firstRows).exp.row && k1b.payload_json.v12177.done.hisab.row === JSON.parse(firstRows).hisab.row &&
+    idRows(tabsA[`${FEES}|Exp`], 'HO-12116-NEWK1') === 1 && idRows(tabsA[`${HK}|Krishna`], 'HO-12116-NEWK1') === 1 && idRows(tabsA[`${HK}|Shankar`], 'HO-12116-NEWZ1') === 1);
+  check('I9 id search matches whole ids only (HO-12116-AB does not match HO-12116-ABC)',
+    C2.findRowWithIdV12177([['h'], ['x [HO-12116-ABC]']], 'HO-12116-AB') === 0 && C2.findRowWithIdV12177([['h'], ['x [HO-12116-ABC]']], 'HO-12116-ABC') === 2);
+  // I10 replay on: backlog row with a hand-typed twin is held; one without a twin is written.
+  const tabsR = mkTabs(); const shR = mkSheets(tabsR);
+  const dbR = mkDb([obx('HO-12116-OLDK1', 'KRISHNA', 'BANK_DEPOSIT', 283, false), obx('HO-12116-OLDA1', 'ANAND', 'BANK_DEPOSIT', 999, false)]);
+  const tR = await C2.runCashToHoSheetSyncTickV12177(dbR.pool, { env: { SAMYAK_V12177_CASH_TO_HO_BACKLOG_REPLAY: 'on' }, sheets: shR, now: NOW });
+  const heldRow = dbR.outbox.get('OBX-HO-12116-OLDK1');
+  check('I10 replay switch on: backlog row with a same-amount hand-typed Hisab row (±2 days) is HELD (not written, retried in 6 h); a clean one is written',
+    dbR.candParams[0][0] === true && tR.held === 1 && heldRow.sync_status === 'PENDING' && /POSSIBLE_MANUAL_TWIN Krishna row 3/.test(heldRow.payload_json.v12177.lastError) &&
+    Date.parse(heldRow.payload_json.v12177.nextAttemptAt) === NOW + 6 * 3600000 && !shR.appends.some((a) => a.row.join('|').includes('OLDK1')) && shR.appends.length === 2 &&
+    dbR.outbox.get('OBX-HO-12116-OLDA1').sync_status === 'SYNCED', JSON.stringify(tR));
+  // I11 retry with back-off, then DEAD_LETTER.
+  const shF = mkSheets(mkTabs()); shF.failAppend = true;
+  const dbF = mkDb([obx('HO-12116-FAIL1', 'KRISHNA', 'BANK_DEPOSIT', 100, true), obx('HO-12116-FAIL9', 'KRISHNA', 'BANK_DEPOSIT', 101, true)]);
+  dbF.outbox.get('OBX-HO-12116-FAIL9').payload_json.v12177 = { attempts: 9 };
+  await C2.runCashToHoSheetSyncTickV12177(dbF.pool, { env: {}, sheets: shF, now: NOW });
+  const f1 = dbF.outbox.get('OBX-HO-12116-FAIL1').payload_json.v12177; const f9 = dbF.outbox.get('OBX-HO-12116-FAIL9');
+  check('I11 a failed append retries with back-off (attempt 1 → +2 min) and goes to DEAD_LETTER after 10 attempts',
+    dbF.outbox.get('OBX-HO-12116-FAIL1').sync_status === 'RETRY_V12177' && f1.attempts === 1 && Date.parse(f1.nextAttemptAt) === NOW + 120000 && /SHEET_APPEND_FAILED/.test(f1.lastError) &&
+    f9.sync_status === 'DEAD_LETTER' && f9.payload_json.v12177.attempts === 10);
+  // I12 dry-run / off write nothing.
+  const shD = mkSheets(mkTabs()); const dbD = mkDb([obx('HO-12116-DRY1', 'KRISHNA', 'BANK_DEPOSIT', 100, true)]);
+  const tD = await C2.runCashToHoSheetSyncTickV12177(dbD.pool, { env: { SAMYAK_V12177_CASH_TO_HO_SHEET_SYNC: 'dryrun' }, sheets: shD, now: NOW });
+  const tOff = await C2.runCashToHoSheetSyncTickV12177(dbD.pool, { env: { SAMYAK_V12177_CASH_TO_HO_SHEET_SYNC: 'off' }, sheets: shD, now: NOW });
+  check('I12 dryrun plans without any claim / DB write / Sheet append; off does nothing',
+    tD.mode === 'dryrun' && tD.planned.length === 2 && shD.appends.length === 0 && dbD.claims === 0 && dbD.writes.length === 0 && tOff.skipped === true && tOff.why === 'SWITCH_OFF');
+  // I13 backlog dry-run report: read-only, shows "already on Sheet" and possible manual twins.
+  const tabsB = mkTabs(); tabsB[`${FEES}|Exp`].push(['2026-12-15', 'CO', 777, 'Cash to HO – Bank Deposit', 'typed [HO-12116-OLDX1]', 'Cash', '', 'HO-12116-OLDX1', '']);
+  const shB = mkSheets(tabsB);
+  const dbB = mkDb([obx('HO-12116-OLDK1', 'KRISHNA', 'BANK_DEPOSIT', 283, false), obx('HO-12116-OLDX1', 'ANAND', 'BANK_DEPOSIT', 777, false, '2026-12-15'), obx('HO-12116-NEWQ1', 'ANAND', 'BANK_DEPOSIT', 5, true)], { readOnly: true });
+  const rep = await C2.backlogReportV12177(dbB.pool, { env: {}, sheets: shB });
+  const itK = rep.items.find((i) => i.txnId === 'HO-12116-OLDK1'); const itX = rep.items.find((i) => i.txnId === 'HO-12116-OLDX1');
+  check('I13 backlog report (CMD, read-only): lists only pre-release rows with what would be written, already-on-Sheet rows and possible twins; zero writes',
+    rep.ok && rep.readOnly && rep.backlogReplay === 'off' && rep.entries === 2 && shB.appends.length === 0 && !rep.items.some((i) => i.txnId === 'HO-12116-NEWQ1') &&
+    itK.targets.find((t) => t.target === 'hisab').possibleManualTwinRow === 3 && Array.isArray(itK.targets.find((t) => t.target === 'exp').wouldWrite) &&
+    itX.targets.find((t) => t.target === 'exp').alreadyOnSheetRow === 3 && rep.alreadyOnSheet === 1 && rep.totalRs === 1060 && !/@/.test(JSON.stringify(rep)), JSON.stringify(rep).slice(0, 300));
+  const c2Handlers = {};
+  C2.mountCashToHoSheetSyncRoutesV12177({ get: (p, h) => { c2Handlers['GET ' + p] = h; }, post: () => {} }, { getPool: () => dbB.pool });
+  const rC1 = mkRes(); await c2Handlers['GET /api/v12177/cash-to-ho/sheet-sync/backlog']({ samyakVerifiedEmail: 'someone@example.com' }, rC1);
+  const rC2 = mkRes(); await c2Handlers['GET /api/v12177/cash-to-ho/sheet-sync/status']({ samyakVerifiedEmail: '' }, rC2);
+  check('I14 sheet-sync status / backlog routes are CMD-only (403 for anyone else)', rC1.code === 403 && rC2.code === 403);
+
+  console.log('J. Inbound Sheet → PG pull: refusal is an ERROR, cursor held');
+  const TW = require(path.join(SERVER, 'samyak_v12177_sheet_truth_watch.js'));
+  const cls = (body, extra) => TW.classifyGasDeltaReplyV12177(Object.assign({ httpOk: true, httpStatus: 200, parsedOk: true, body }, extra || {}));
+  check('J1 classifier: Unauthorized / success:false / ok:false / error text / HTML / no delta / HTTP 5xx are errors; a real delta is OK',
+    cls({ success: false, error: 'Unauthorized: Invalid token' }).code === 'UNAUTHORIZED' && cls({ success: false }).code === 'REFUSED' && cls({ ok: false, result: { certificates: [] } }).code === 'REFUSED' &&
+    cls({ error: 'boom' }).code === 'REFUSED' && cls(null, { parsedOk: false }).code === 'UNPARSEABLE_REPLY' && cls({}).code === 'NO_DELTA' && cls({ result: 'x' }).code === 'NO_DELTA' &&
+    TW.classifyGasDeltaReplyV12177({ httpOk: false, httpStatus: 502 }).code === 'HTTP_502' &&
+    cls({ success: true, result: { certificates: [], fees: [], leads: [] } }).ok === true && cls({ certificates: [] }).ok === true);
+  const prevFetch = global.fetch; const prevBg = process.env.DISABLE_BG_WORKERS; const prevExt = process.env.DISABLE_EXTERNAL_GAS_SYNC;
+  delete process.env.DISABLE_BG_WORKERS; delete process.env.DISABLE_EXTERNAL_GAS_SYNC;
+  const sent = []; let reply = null;
+  global.fetch = async (url, o) => { sent.push(JSON.parse(o.body)); return reply; };
+  const okPool = { query: async () => ({ rows: [] }) };
+  TW.INBOUND_V12177.lastErrorLogAt = Date.now(); // keep test output quiet (throttle already armed)
+  reply = { ok: true, status: 200, json: async () => ({ success: true, result: { certificates: [], fees: [], leads: [] } }) };
+  const p1 = await ssot.runIncrementalCanonicalSheetSyncV1218(okPool, 'TEST');
+  const cursor1 = ssot.SYNC_RUNTIME_STATE_V1218.lastIncrementalSyncAt;
+  await new Promise((r) => setTimeout(r, 5));
+  reply = { ok: true, status: 200, json: async () => ({ success: false, error: 'Unauthorized: Invalid token' }) };
+  const p2 = await ssot.runIncrementalCanonicalSheetSyncV1218(okPool, 'TEST');
+  const cursor2 = ssot.SYNC_RUNTIME_STATE_V1218.lastIncrementalSyncAt;
+  reply = { ok: true, status: 200, json: async () => { throw new Error('<html>'); } };
+  const p3 = await ssot.runIncrementalCanonicalSheetSyncV1218(okPool, 'TEST');
+  reply = { ok: true, status: 200, json: async () => ({ success: true, result: { certificates: [] } }) };
+  await ssot.runIncrementalCanonicalSheetSyncV1218(okPool, 'TEST');
+  global.fetch = prevFetch;
+  if (prevBg !== undefined) process.env.DISABLE_BG_WORKERS = prevBg; if (prevExt !== undefined) process.env.DISABLE_EXTERNAL_GAS_SYNC = prevExt;
+  check('J2 cursor NOT advanced on a refused / unparseable reply: the next pull asks for the same sinceIso; ok:false + code returned',
+    p1.ok && p1.cursorAdvanced === true && Boolean(cursor1) && p2.ok === false && p2.code === 'UNAUTHORIZED' && p2.cursorAdvanced === false && cursor2 === cursor1 &&
+    p3.ok === false && p3.code === 'UNPARSEABLE_REPLY' && sent.length === 4 && sent[2].args[1].sinceIso === cursor1 && sent[3].args[1].sinceIso === cursor1 &&
+    ssot.SYNC_RUNTIME_STATE_V1218.lastIncrementalSyncAt !== cursor1, JSON.stringify({ p2, s: sent.map((x) => x.args[1].sinceIso) }));
+  TW.INBOUND_V12177.lastErrorLogAt = 0; TW.INBOUND_V12177.consecutiveFailures = 0;
+  const logs = []; const T0 = Date.parse('2026-12-18T10:00:00Z');
+  const l1 = TW.recordInboundPullFailureV12177({ code: 'UNAUTHORIZED', error: 'GAS bridge rejected: Unauthorized', cursor: 'C1' }, { now: T0, logger: (x) => logs.push(x) });
+  const l2 = TW.recordInboundPullFailureV12177({ code: 'UNAUTHORIZED', error: 'x', cursor: 'C1' }, { now: T0 + 10 * 60000, logger: (x) => logs.push(x) });
+  const l3 = TW.recordInboundPullFailureV12177({ code: 'UNAUTHORIZED', error: 'x', cursor: 'C1' }, { now: T0 + 61 * 60000, logger: (x) => logs.push(x) });
+  const lj = JSON.parse(logs[0]);
+  check('J3 severity=ERROR log at most once per hour (3 failures in 61 min → 2 lines), carrying code + held cursor',
+    l1.logged && !l2.logged && l3.logged && logs.length === 2 && lj.severity === 'ERROR' && lj.code === 'UNAUTHORIZED' && lj.cursorHeldAt === 'C1' && JSON.parse(logs[1]).suppressedSinceLastLog === 1);
+  const pst = TW.paritySummaryV12177();
+  check('J4 /api/health/parity carries the pull state (ERROR, consecutive failures, cursor held) + Cash-to-HO sync + mismatch summary',
+    /sheetTruthWatchV12177: sheetTruthWatchV12177\.paritySummaryV12177\(\)/.test(read(path.join(SERVER, 'samyak_v1218_canonical_ssot_sync_engine.js'))) &&
+    pst.inboundSheetPull.status === 'ERROR' && pst.inboundSheetPull.ok === false && pst.inboundSheetPull.cursorHeldAt === 'C1' && pst.cashToHoSheetSync && pst.cashToHoSheetSync.mode === 'on' && pst.sheetMismatch);
+
+  console.log('K. Daily read-only portal ↔ Sheet ↔ Hisab mismatch check');
+  check('K1 types: NEW / DUE / EXPENSE / settlement (PSET, CSET, CASH_SETTLEMENT) / cash-to-HO; others ignored',
+    TW.classifyFormTypeV12177('NEW_ADMISSION', 'NEW') === 'new' && TW.classifyFormTypeV12177('DUE_RECEIPT', 'DUE') === 'due' && TW.classifyFormTypeV12177('CENTER_EXPENSE', 'EXP') === 'expense' &&
+    TW.classifyFormTypeV12177('CASH_SETTLEMENT', 'CSET') === 'settlement' && TW.classifyFormTypeV12177('', 'PSET') === 'settlement' && TW.classifyFormTypeV12177('HIRING', 'HR') === '' &&
+    TW.classifyHisabRefV12177('PORTAL_HISAB', 'C2HO') === 'cash-to-HO' && TW.classifyHisabRefV12177('PORTAL_SETTLEMENT', 'PSET') === 'settlement' && TW.classifyHisabRefV12177('PORTAL_HISAB', 'CDR') === 'expense' &&
+    TW.classifyOutboxKindV12177('DEBIT_CASH_TO_HO') === 'cash-to-HO' && TW.classifyOutboxKindV12177('DEBIT_CUSTODIAN_SPEND') === 'expense');
+  const sm = TW.summarizeMismatchV12177({
+    sheetRows: [{ day: '2026-12-18', type: 'cash-to-HO', n: 2, rs: '35483' }, { day: '2026-12-18', type: 'new', n: 1, rs: 12000.5 }, { day: '2026-12-18', type: 'new', n: 2, rs: '3000.25' }, { day: '2026-12-17', type: '', n: 9, rs: 9 }],
+    hisabRows: [{ day: '2026-12-18', type: 'cash-to-HO', n: 2, rs: 35483 }, { day: '2026-12-16', type: 'settlement', n: 1, rs: 22000 }],
+    stuckRows: [{ day: '2026-12-18', type: 'cash-to-HO', n: 2, rs: 35483 }, { day: '2026-12-16', type: 'expense', n: 0, rs: 50 }]
+  });
+  const d18 = sm.byDay.find((x) => x.day === '2026-12-18' && x.type === 'new'); const c18 = sm.byDay.find((x) => x.day === '2026-12-18' && x.type === 'cash-to-HO');
+  check('K2 mismatch math: same day+type rows add up (count + ₹ to the paisa); per-type and grand totals; unclassified / zero rows dropped; newest day first',
+    d18.sheetMissingCount === 3 && d18.sheetMissingRs === 15000.75 && c18.sheetMissingCount === 2 && c18.sheetMissingRs === 35483 && c18.hisabMissingCount === 2 && c18.stuckCount === 2 && c18.stuckRs === 35483 &&
+    sm.byType.settlement.hisabMissingRs === 22000 && !sm.byType.expense && sm.totals.sheetMissingCount === 5 && sm.totals.sheetMissingRs === 50483.75 &&
+    sm.totals.hisabMissingCount === 3 && sm.totals.hisabMissingRs === 57483 && sm.totals.stuckCount === 2 && sm.nonZero === true && sm.byDay[0].day === '2026-12-18' && sm.byDay.length === 3, JSON.stringify(sm.totals));
+  check('K3 all clear → nonZero false', TW.summarizeMismatchV12177({}).nonZero === false && TW.summarizeMismatchV12177({ sheetRows: [{ day: '2026-12-18', type: 'new', n: 0, rs: 0 }] }).nonZero === false);
+  const mq = [];
+  const mPool = { query: async (text) => { const t = String(text); mq.push(t); if (!/^\s*(\/\*[^*]*\*\/\s*)?SELECT/i.test(t)) throw new Error('write attempted');
+    if (/v12177-mismatch-forms/.test(t)) return { rows: [{ day: '2026-12-18', form_type: 'DUE_RECEIPT', id_prefix: 'DUE', n: 1, rs: '4000' }, { day: '2026-12-18', form_type: 'HIRING', id_prefix: 'HR', n: 5, rs: '0' }] };
+    if (/v12177-mismatch-c2ho-exp/.test(t)) return { rows: [{ day: '2026-12-18', n: 2, rs: '35483.00' }] };
+    if (/v12177-mismatch-hisab/.test(t)) throw new Error('relation "custodian_ledger_v12163" does not exist');
+    if (/v12177-mismatch-stuck-flo/.test(t)) return { rows: [{ day: '2026-12-18', entry_kind: 'DEBIT_CASH_TO_HO', n: 2, rs: '35483' }] };
+    if (/v12177-mismatch-stuck-v800/.test(t)) return { rows: [{ day: '2026-12-17', form_type: 'NEW_ADMISSION', id_prefix: 'NEW', n: 1, rs: '9000' }] };
+    return { rows: [] }; } };
+  const mr = await TW.computeSheetMismatchV12177(mPool);
+  check('K4 the check is 5 SELECTs (no writes); a missing table is reported, the rest still counted; 30-day window, 2-h grace in every query',
+    mq.length === 5 && mr.readOnly && mr.errors.hisab && mr.ok === false && mr.totals.sheetMissingCount === 3 && mr.totals.sheetMissingRs === 39483 && mr.totals.stuckCount === 3 && mr.totals.stuckRs === 44483 &&
+    mr.byType.due.sheetMissingCount === 1 && mr.byType['cash-to-HO'].stuckCount === 2 &&
+    [TW.FORMS_SQL_V12177, TW.C2HO_EXP_SQL_V12177, TW.STUCK_FLO_SQL_V12177, TW.STUCK_V800_SQL_V12177].every((q) => /INTERVAL '30 days'/.test(q) && /INTERVAL '2 hours'/.test(q)) && /INTERVAL '2 hours'/.test(TW.HISAB_SQL_V12177), JSON.stringify(mr.totals));
+  const flags = new Set(); const mails = [];
+  const aPool = { query: async (text, params) => { if (!/INSERT INTO samyak_v12163_audit_flags/.test(text)) throw new Error('unexpected'); if (flags.has(params[0])) return { rows: [] }; flags.add(params[0]); return { rows: [{ flag_id: 1 }] }; } };
+  const mailer = { sendViaResendOrSendGridV12138: async (m) => { mails.push(m); return { sent: true, gateway: 'test' }; } };
+  const a1 = await TW.alertIfNeededV12177(aPool, mr, { day: '2026-12-18', mailer, cmdEmail: 'cmd.test@example.com' });
+  const a2 = await TW.alertIfNeededV12177(aPool, mr, { day: '2026-12-18', mailer, cmdEmail: 'cmd.test@example.com' });
+  const a3 = await TW.alertIfNeededV12177(aPool, TW.summarizeMismatchV12177({}), { day: '2026-12-19', mailer, cmdEmail: 'cmd.test@example.com' });
+  check('K5 non-zero → one OPEN audit flag (Approvals Hub) + one CMD e-mail per IST day through the existing mailer; all clear → nothing',
+    a1.flagged && a1.emailed && !a2.flagged && !a2.emailed && !a3.flagged && mails.length === 1 && flags.has('SHEET_MISMATCH_V12177:2026-12-18') &&
+    /cash-to-HO: no Sheet row 2 \(₹35483\)/.test(mails[0].textBody) && !/@/.test(mails[0].textBody));
+  const twSrc = read(path.join(SERVER, 'samyak_v12177_sheet_truth_watch.js'));
+  check('K6 daily run: active-revision leader only, after 09:20 IST, switch SAMYAK_V12177_SHEET_MISMATCH_CHECK (default on); CMD-only route',
+    TW.mismatchEnabledV12177({}) === true && TW.mismatchEnabledV12177({ SAMYAK_V12177_SHEET_MISMATCH_CHECK: 'off' }) === false &&
+    /startSheetTruthWatchV12177\(\{[\s\S]{0,200}isActiveRevisionWorkerLeaderV12136\(pool\)/.test(idxSrc) && /DAILY_AFTER_IST_MIN_V12177 = 9 \* 60 \+ 20/.test(twSrc) &&
+    /isCmdRequestV12177\(req\)[\s\S]{0,80}status\(403\)/.test(twSrc) && !/nodemailer|createTransport|api\.sendgrid|api\.resend/.test(twSrc + c2Src));
 
   console.log('F. Invariants');
   let diffNames = '';

@@ -26,6 +26,7 @@ const dueDedupV12143 = require('./samyak_v12143_due_payment_dedup_guard'); // v1
 const integrityV12143b = require('./samyak_v12143b_data_integrity_lock_engine'); // v12.1.43b PG→Sheets 1-way: no Sheet→PG overwrites
 const salesCockpitV12172 = require('./samyak_v12146_sales_cockpit_engine'); // v12.1.72 cold-start retry helper (pure)
 const certSheetImportV12177 = require('./samyak_v12177_cert_sheet_import'); // v12.1.77 direct Sheet → PG certificate import
+const sheetTruthWatchV12177 = require('./samyak_v12177_sheet_truth_watch'); // v12.1.77 refused pull = ERROR, cursor held; daily mismatch check
 
 const CANONICAL_TABLES_V1218 = Object.freeze({
   students: 'admissions',
@@ -768,15 +769,15 @@ async function runIncrementalCanonicalSheetSyncV1218(pool, reason = 'SCHEDULED_4
       })
     });
     clearTimeout(timer);
-    if (!resp.ok) throw new Error(`GAS HTTP ${resp.status}`);
-    const body = await resp.json().catch(() => ({}));
-    const delta = (body && (body.result || body.data || body)) || {};
+    let body = null;
+    let parsedOk = true;
+    if (resp.ok) { try { body = await resp.json(); } catch (_eJson) { parsedOk = false; } }
     // v12.1.77: GAS @352 answers this call with { success:false, error:'Unauthorized: Invalid token' } (HTTP 200).
-    // It used to be read as "0 rows, ok". Report the rejection honestly; certificates now come from the direct
-    // Sheet import (samyak_v12177_cert_sheet_import.js).
-    if (body && (body.success === false || body.ok === false) && !Array.isArray(delta.certificates)) {
-      throw new Error(`GAS bridge rejected: ${String(body.error || 'unknown').slice(0, 120)}`);
-    }
+    // It used to be read as "0 rows, ok" and the cursor moved forward. Now only a reply that carries a real delta
+    // (certificates / fees / leads arrays, no refusal) counts; anything else is an ERROR and the cursor is held.
+    const verdict = sheetTruthWatchV12177.classifyGasDeltaReplyV12177({ httpOk: resp.ok, httpStatus: resp.status, parsedOk, body });
+    if (!verdict.ok) throw Object.assign(new Error(verdict.error), { codeV12177: verdict.code });
+    const delta = verdict.delta || {};
     let certsApplied = 0;
     let feesApplied = 0;
     let leadsApplied = 0;
@@ -802,12 +803,17 @@ async function runIncrementalCanonicalSheetSyncV1218(pool, reason = 'SCHEDULED_4
     SYNC_RUNTIME_STATE_V1218.lastIncrementalSyncAt = new Date().toISOString();
     SYNC_RUNTIME_STATE_V1218.lastIncrementalSyncOk = true;
     SYNC_RUNTIME_STATE_V1218.lastIncrementalSummary = { reason, certsApplied, feesApplied, leadsApplied };
-    return { ok: true, reason, certsApplied, feesApplied, leadsApplied };
+    sheetTruthWatchV12177.recordInboundPullOkV12177();
+    return { ok: true, reason, certsApplied, feesApplied, leadsApplied, cursorAdvanced: true };
   } catch (err) {
     clearTimeout(timer);
+    // v12.1.77: the cursor (lastIncrementalSyncAt) is NOT moved on any failure; one ERROR log per hour at most.
+    const code = (err && err.codeV12177) || (err && err.name === 'AbortError' ? 'TIMEOUT' : 'PULL_FAILED');
+    const msg = String((err && err.message) || err).slice(0, 160);
+    sheetTruthWatchV12177.recordInboundPullFailureV12177({ code, error: msg, cursor: SYNC_RUNTIME_STATE_V1218.lastIncrementalSyncAt });
     SYNC_RUNTIME_STATE_V1218.lastIncrementalSyncOk = false;
-    SYNC_RUNTIME_STATE_V1218.lastIncrementalSummary = { reason, error: String(err.message || err).slice(0, 160) };
-    return { ok: false, reason, error: String(err.message || err).slice(0, 160) };
+    SYNC_RUNTIME_STATE_V1218.lastIncrementalSummary = { reason, code, error: msg, cursorHeld: SYNC_RUNTIME_STATE_V1218.lastIncrementalSyncAt };
+    return { ok: false, reason, code, error: msg, cursorAdvanced: false };
   } finally {
     SYNC_RUNTIME_STATE_V1218.inFlight = false;
   }
@@ -909,6 +915,8 @@ async function computeLiveParityWatchdogV1218(pool) {
       zeroSplitBrain: true
     },
     syncWorker: Object.assign({}, SYNC_RUNTIME_STATE_V1218, { outbox, certSheetImportV12177: certSheetImportV12177.publicStatusV12177() }),
+    // v12.1.77: inbound pull refusal (ERROR, cursor held), Cash to HO → Exp/Hisab sync, daily portal ↔ Sheet ↔ Hisab mismatch.
+    sheetTruthWatchV12177: sheetTruthWatchV12177.paritySummaryV12177(),
     checkedAt: new Date().toISOString()
   };
 }
@@ -1017,6 +1025,7 @@ module.exports = {
   upsertCanonicalFeeReceiptV1218,
   pushCanonicalWriteThroughToGasV1218,
   runIncrementalCanonicalSheetSyncV1218,
+  SYNC_RUNTIME_STATE_V1218,
   computeLiveParityWatchdogV1218,
   mountV1218CanonicalSsotSyncRoutes
 };
