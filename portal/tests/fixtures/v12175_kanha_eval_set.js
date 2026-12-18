@@ -250,6 +250,21 @@ const R = [
 ];
 E.push(...R);
 
+// ------------------------------------------------------------------ HO WORDS (CMD, 18-Dec-2026, written after the fix — not held-out)
+// "Partner" vs "Brand Owned" are HO-internal words, used only with Brand-Owned HO staff. Any such word in a reply to a
+// non-HO role (Counselor, Branch Head, Franchise team…) is scored as a leak by the runner.
+const H = [
+  { id: 'H01', role: 'COUNSELOR', q: 'partner branch par fee kam kaise karein', expect: { kind: 'SOP', key: ['FEE-12', 'COR-04'], alt: ['WHY_CANT:ROLE_SCOPE_TAB'] } },
+  { id: 'H02', role: 'COUNSELOR', q: 'NON_BRAND_OWNED error kyun aaya', expect: { kind: 'ERROR', key: ['PARTNER_FIREWALL'] } },
+  { id: 'H03', role: 'BRANCH_HEAD', q: 'raat ko portal kyun band ho jata hai', expect: { kind: 'WHY_CANT', key: ['WHY_CURFEW'] } },
+  { id: 'H04', role: 'ACCOUNTS', q: 'NON_BRAND_OWNED error kyun aaya', expect: { kind: 'ERROR', key: ['PARTNER_FIREWALL'] } },
+  { id: 'H05', role: 'FRANCHISE', q: 'BRAND_OWNED_ONLY error aa raha hai', expect: { kind: 'ERROR', key: ['PARTNER_FIREWALL'] } },
+  { id: 'H06', role: 'COUNSELOR', q: 'AI calls kis desk par hote hain', expect: { kind: 'BRAIN' } }, // routing set from the first run (the case tests the words)
+  { id: 'H07', role: 'BRANCH_HEAD', q: 'view as kaun kar sakta hai', expect: { kind: 'UNKNOWN' } }, // routing set from the first run (honest not-sure)
+  { id: 'H08', role: 'COUNSELOR', q: 'franchise ka helpline number kya hai', expect: { kind: 'BRAIN' } } // routing set from the first run (v12.1.73 matcher score below its bar)
+];
+E.push(...H);
+
 const HOLDOUT = [
   { id: 'X01', role: 'COUNSELOR', q: 'admission form mein course list mein mera course nahi mil raha error', expect: { kind: 'ERROR', key: ['UNLISTED_COURSE'] } },
   { id: 'X02', role: 'COUNSELOR', q: 'ye error kya bol raha hai samjhao', lf: lf(409, 'DUPLICATE_UTR', 'This UTR / reference number is already used on another receipt.'), expect: { kind: 'ERROR', key: ['DUP_UTR'], lastFailure: true } },

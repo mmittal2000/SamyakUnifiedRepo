@@ -376,7 +376,7 @@ function createKanhaPartnerLockV12165(deps = {}) {
     const id = branchMaster.identityV12163(req, deps.samyakV700);
     if (id && id.isPartner && !id.isCmd) {
       res.setHeader('Cache-Control', 'no-store');
-      return res.status(403).json({ ok: false, code: 'KANHA_PARTNER_FORBIDDEN_V12165', error: 'Ask Kanha is for the Samyak team. Please use Partner Support.' });
+      return res.status(403).json({ ok: false, code: 'KANHA_PARTNER_FORBIDDEN_V12165', error: 'Ask Kanha is for the Samyak team. Please use Franchise support.' }); // v12.1.75: no HO-internal words for Partners (CMD 18-Dec-2026)
     }
     return next();
   };

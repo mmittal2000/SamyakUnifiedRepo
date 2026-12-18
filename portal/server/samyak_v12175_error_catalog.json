@@ -235,7 +235,7 @@
    "message": "A reason is required to confirm.",
    "status": 400,
    "file": "portal/server/samyak_v12144_mega_release_engine.js",
-   "line": 951,
+   "line": 952,
    "id": "E0026"
   },
   {
@@ -1189,7 +1189,7 @@
    "message": "Batch approval failed; nothing was changed.",
    "status": 500,
    "file": "portal/server/samyak_v12144_mega_release_engine.js",
-   "line": 923,
+   "line": 924,
    "id": "E0132"
   },
   {
@@ -2404,7 +2404,7 @@
    "message": "Could not update the request.",
    "status": 500,
    "file": "portal/server/samyak_v12144_mega_release_engine.js",
-   "line": 865,
+   "line": 866,
    "id": "E0267"
   },
   {
@@ -4537,7 +4537,7 @@
    "message": "Item not found.",
    "status": 404,
    "file": "portal/server/samyak_v12144_mega_release_engine.js",
-   "line": 943,
+   "line": 944,
    "id": "E0504"
   },
   {
@@ -8425,7 +8425,7 @@
    "message": "Reconsider failed; nothing was changed.",
    "status": 500,
    "file": "portal/server/samyak_v12144_mega_release_engine.js",
-   "line": 961,
+   "line": 962,
    "id": "E0936"
   },
   {
@@ -8506,7 +8506,7 @@
    "message": "Request not found.",
    "status": 0,
    "file": "portal/server/samyak_v12144_mega_release_engine.js",
-   "line": 838,
+   "line": 839,
    "id": "E0945"
   },
   {
@@ -9055,7 +9055,7 @@
    "message": "runnerMode must be DRY_RUN or LIVE.",
    "status": 400,
    "file": "portal/server/samyak_v12144_mega_release_engine.js",
-   "line": 989,
+   "line": 990,
    "id": "E1006"
   },
   {
@@ -10000,7 +10000,7 @@
    "message": "Student not found.",
    "status": 404,
    "file": "portal/server/samyak_v12144_mega_release_engine.js",
-   "line": 1011,
+   "line": 1012,
    "id": "E1111"
   },
   {
@@ -12277,7 +12277,7 @@
    "message": "You do not own an approval queue.",
    "status": 403,
    "file": "portal/server/samyak_v12144_mega_release_engine.js",
-   "line": 877,
+   "line": 878,
    "id": "E1364"
   },
   {
@@ -12430,7 +12430,7 @@
    "message": "Sign in required.",
    "status": 401,
    "file": "portal/server/samyak_v12144_mega_release_engine.js",
-   "line": 101,
+   "line": 102,
    "id": "E1381"
   },
   {
@@ -12574,7 +12574,7 @@
    "message": "Only CMD can change the auto-approver mode.",
    "status": 403,
    "file": "portal/server/samyak_v12144_mega_release_engine.js",
-   "line": 987,
+   "line": 988,
    "id": "E1397"
   },
   {
@@ -12817,7 +12817,7 @@
    "message": "Branch benchmarks are for CMD and Admins.",
    "status": 403,
    "file": "portal/server/samyak_v12144_mega_release_engine.js",
-   "line": 752,
+   "line": 753,
    "id": "E1424"
   },
   {
@@ -13402,7 +13402,7 @@
    "message": "No branch access.",
    "status": 403,
    "file": "portal/server/samyak_v12144_mega_release_engine.js",
-   "line": 692,
+   "line": 693,
    "id": "E1489"
   },
   {
@@ -16180,7 +16180,7 @@
   {
    "seen": 1,
    "code": "KANHA_PARTNER_FORBIDDEN_V12165",
-   "message": "Ask Kanha is for the Samyak team. Please use Partner Support.",
+   "message": "Ask Kanha is for the Samyak team. Please use Franchise support.",
    "status": 403,
    "file": "portal/server/samyak_v12165_release_engine.js",
    "line": 379,
@@ -16687,7 +16687,7 @@
    "message": "Rent / EMI / yield / valuation fields are not editable for your role.",
    "status": 403,
    "file": "portal/server/samyak_v12144_mega_release_engine.js",
-   "line": 532,
+   "line": 533,
    "id": "E1854"
   },
   {
@@ -16714,7 +16714,7 @@
    "message": "MM / Properties is restricted to CMD, Shankar, Rakesh and Zahid.",
    "status": 0,
    "file": "portal/server/samyak_v12144_mega_release_engine.js",
-   "line": 522,
+   "line": 523,
    "id": "E1857"
   },
   {
@@ -17137,7 +17137,7 @@
    "message": "Not your queue.",
    "status": 403,
    "file": "portal/server/samyak_v12144_mega_release_engine.js",
-   "line": 945,
+   "line": 946,
    "id": "E1904"
   },
   {
@@ -18613,7 +18613,7 @@
    "message": "Forbidden.",
    "status": 403,
    "file": "portal/server/samyak_v12144_mega_release_engine.js",
-   "line": 980,
+   "line": 981,
    "id": "E2068"
   },
   {
@@ -18622,7 +18622,7 @@
    "message": "Settings & Config is for CMD and Admins.",
    "status": 403,
    "file": "portal/server/samyak_v12144_mega_release_engine.js",
-   "line": 726,
+   "line": 727,
    "id": "E2069"
   },
   {
@@ -18793,7 +18793,7 @@
    "message": "Forbidden.",
    "status": 0,
    "file": "portal/server/samyak_v12144_mega_release_engine.js",
-   "line": 839,
+   "line": 840,
    "id": "E2088"
   },
   {
@@ -18802,7 +18802,7 @@
    "message": "",
    "status": 400,
    "file": "portal/server/samyak_v12144_mega_release_engine.js",
-   "line": 788,
+   "line": 789,
    "id": "E2089"
   },
   {
@@ -18811,7 +18811,7 @@
    "message": "The payment queue is for Shankar and CMD.",
    "status": 403,
    "file": "portal/server/samyak_v12144_mega_release_engine.js",
-   "line": 815,
+   "line": 816,
    "id": "E2090"
   },
   {
@@ -18820,7 +18820,7 @@
    "message": "Staff payment requests are for Samyak staff.",
    "status": 403,
    "file": "portal/server/samyak_v12144_mega_release_engine.js",
-   "line": 785,
+   "line": 786,
    "id": "E2091"
   },
   {
@@ -19045,7 +19045,7 @@
    "message": "Student is outside your branch scope.",
    "status": 403,
    "file": "portal/server/samyak_v12144_mega_release_engine.js",
-   "line": 1012,
+   "line": 1013,
    "id": "E2116"
   },
   {
@@ -19180,7 +19180,7 @@
    "message": "Team / All Pending is for CMD and Admins.",
    "status": 403,
    "file": "portal/server/samyak_v12144_mega_release_engine.js",
-   "line": 630,
+   "line": 631,
    "id": "E2131"
   },
   {

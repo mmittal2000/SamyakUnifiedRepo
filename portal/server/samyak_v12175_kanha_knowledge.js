@@ -27,7 +27,7 @@ const WHO_V12175 = Object.freeze({
   ACCOUNTS: { hi: 'Accounts (Shankar)', en: 'Accounts (Shankar)' },
   HR: { hi: 'HR (Rakesh)', en: 'HR (Rakesh)' },
   AUDIT: { hi: 'Audit team', en: 'the Audit team' },
-  PARTNER_SUPPORT: { hi: 'Partner Support (Girish / Priyanka)', en: 'Partner Support (Girish / Priyanka)' },
+  PARTNER_SUPPORT: { hi: 'Franchise support (Girish / Priyanka)', en: 'Franchise support (Girish / Priyanka)' }, // neutral words (CMD 18-Dec-2026)
   FRANCHISE: { hi: 'Franchise team', en: 'the Franchise team' },
   BRANCH_HEAD: { hi: 'aapke Branch Head', en: 'your Branch Head' },
   APPROVER: { hi: 'jis person ke "Act Now" mein item hai', en: 'the person whose "Act Now" list has the item' },
@@ -153,15 +153,15 @@ fam('MM_HUB', '§4 / AGENTS 👑 MM Hub fail-closed', /MM_HUB|MM_TAB|MM tab|MM -
   { hi: '👑 MM hub sirf CMD ke liye hai.', en: 'The 👑 MM hub is for CMD only.' },
   { hi: ['Is hub ki koi cheez chahiye to seedha CMD se kahiye.'], en: ['Ask CMD directly for anything from this hub.'] }, ['CMD']);
 fam('PARTNER_FIREWALL', '§4 Brand-Owned vs Partner firewall', /PARTNER_|Partner accounts?|Partner logins?|Isolated from Partner|Partners cannot|not available for partner|NON_BRAND_OWNED|BRAND_OWNED_ONLY|Brand-Owned (staff |centers |& HQ )?only|exclusively for Samyak Brand-Owned|strictly for Brand-Owned|isolated from external Franchise/i, /partner.{0,30}(nahi|block|access|kyun)|brand[- ]?owned (only|hi)/i,
-  { hi: 'Yeh feature sirf Samyak ke apne (Brand-Owned) centers / team ke liye hai; Partner (franchise) logins ke liye band hai.', en: 'This feature is only for Samyak\'s own (Brand-Owned) centres and team; it is closed for Partner (franchise) logins.' },
-  { hi: ['Partner ke kaam ke liye Partner Support (Girish / Priyanka) se baat kariye.'], en: ['For partner work, talk to Partner Support (Girish / Priyanka).'] },
+  { hi: 'Yeh feature sirf Samyak ke apne centres / team ke liye hai; franchise logins ke liye band hai.', en: 'This feature is only for Samyak\'s own centres and team; it is closed for franchise logins.' },
+  { hi: ['Franchise ke kaam ke liye Franchise support (Girish / Priyanka) se baat kariye.'], en: ['For franchise work, talk to Franchise support (Girish / Priyanka).'] },
   ['PARTNER_SUPPORT']);
 fam('BRANCH_SCOPE', '§4 RBAC branch scope', /BRANCH_FORBIDDEN|outside your branch|Unauthorized branch scope|another branch|OWN_BRANCH_ONLY|own branch|Cannot settle another branch|OWNER_SCOPE|belongs to another franchise BDM/i, /(dusri|doosri|other|another) branch|branch.{0,20}(scope|access).{0,15}(nahi|bahar)|apni branch ke bahar/i,
   { hi: 'Yeh record aapki branch / scope ke bahar ka hai. Har login sirf apni branch ka data dekh aur badal sakta hai.', en: 'This record is outside your branch / scope. Each login sees and changes only its own branch\'s data.' },
   { hi: ['Us branch ke staff ya Branch Head se kahiye.', 'Aapko sach mein us branch ka access chahiye to Admin se role badalwaiye.'], en: ['Ask that branch\'s staff or Branch Head.', 'If you really need that branch, ask Admin to change your access.'] },
   ['BRANCH_HEAD', 'ADMIN']);
 fam('IDENTITY_LOCK', '§1 Header Identity Spoof / Anti-CMD Lock', /SPOOF|Anti-CMD|IMPERSONATION|VIEW_AS|View-As|act as CMD/i, /view[- ]?as|kisi aur ki (tarah|jagah)|as someone else|impersonat/i,
-  { hi: 'Portal sirf aapki apni sign-in identity maanta hai. View-As sirf CMD / Admin (aur Partner Support sirf Partner branches ke liye) kar sakte hain.', en: 'The portal trusts only your own sign-in. View-As is only for CMD / Admin (and Partner Support, for Partner branches only).' },
+  { hi: 'Portal sirf aapki apni sign-in identity maanta hai. View-As sirf CMD / Admin (aur Franchise support sirf franchise branches ke liye) kar sakte hain.', en: 'The portal trusts only your own sign-in. View-As is only for CMD / Admin (and Franchise support, for franchise branches only).' },
   { hi: ['Apne login se hi kaam kariye.', 'Kisi aur ki screen dekhni ho to Admin se kahiye.'], en: ['Work from your own login.', 'Ask Admin if someone else\'s screen must be checked.'] }, ['ADMIN']);
 fam('ORIGIN_LOCK', '§1 Cloud Run Origin Lock / Form Origin HMAC', /ORIGIN_LOCK|Origin-Key|EXTERNAL_FORM_BYPASS|origin HMAC|Valid sanity HMAC/i, /origin|direct link|purana link/i,
   { hi: 'Yeh page / form sirf portal.samyakinfotech.com ke andar se chalta hai; seedhe link ya purane bookmark se nahi.', en: 'This page or form works only from inside portal.samyakinfotech.com, not from a direct link or old bookmark.' },
@@ -306,7 +306,7 @@ const no = (hi, en) => ({ applies: false, note: { hi, en } });
 const unsure = (hi, en) => ({ applies: null, note: { hi, en } });
 
 rule('WHY_CURFEW', '§6 Night Curfew', /(login|sign ?in|portal|khul|open|chal).{0,40}(nahi|na hi|not|can'?t|cannot|band)|curfew|raat ko|night/i, { hi: 'Night Curfew (raat 9 – subah 7 IST)', en: 'Night Curfew (9 PM – 7 AM IST)' },
-  { hi: 'Portal raat 9 se subah 7 baje tak sirf exempt roles (CMD, Admin, multi-branch leaders, HR, Accounts, Audit, Franchise team, Partners) ke liye khula rehta hai.', en: 'From 9 PM to 7 AM the portal is open only to exempt roles (CMD, Admin, multi-branch leaders, HR, Accounts, Audit, Franchise team, Partners).' },
+  { hi: 'Portal raat 9 se subah 7 baje tak sirf exempt roles (CMD, Admin, multi-branch leaders, HR, Accounts, Audit, Franchise team, franchise centres) ke liye khula rehta hai.', en: 'From 9 PM to 7 AM the portal is open only to exempt roles (CMD, Admin, multi-branch leaders, HR, Accounts, Audit, Franchise team, franchise centres).' },
   (c) => {
     if (!c.curfew) return unsure('Curfew status abhi check nahi ho paaya.', 'Could not check the curfew status right now.');
     if (!c.curfew.inWindow) return no(`Abhi (${c.istHourLabel}) curfew ka samay nahi hai, to yeh wajah nahi hai.`, `It is not curfew time now (${c.istHourLabel}), so this is not the reason.`);
@@ -337,9 +337,9 @@ rule('WHY_OTHER_BRANCH', '§4 RBAC branch scope', /(dusri|doosri|other|another|s
     const n = Array.isArray(v.allowedBranches) ? v.allowedBranches.length : 0;
     return yes(n ? `Aapke login mein ${n === 1 ? '1 branch' : `${n} branches`} hain; uske bahar ka data nahi dikhega.` : 'Aapke login par abhi koi branch assign nahi hai — isliye data nahi dikh raha.', n ? `Your login has ${n === 1 ? '1 branch' : `${n} branches`}; data outside it will not show.` : 'No branch is assigned to your login yet — that is why data is missing.');
   }, ['BRANCH_HEAD', 'ADMIN']);
-rule('WHY_PARTNER', '§4 Brand-Owned vs Partner firewall', /(partner|franchise) (login|account).{0,40}(nahi|not|can'?t)|(hr|pulse|payroll|salary|expense|razorpay|ai call|whatsapp).{0,40}(nahi|not|can'?t).{0,20}(partner)?/i, { hi: 'Partner (franchise) firewall', en: 'Partner (franchise) firewall' },
-  { hi: 'Samyak ke apne (Brand-Owned) team ke features — HR / Pulse, recurring expenses, paid AI / WhatsApp features — Partner logins ke liye band hain.', en: 'Samyak\'s own team features — HR / Pulse, recurring expenses, paid AI / WhatsApp features — are closed for Partner logins.' },
-  (c) => (c.v && c.v.isPartner) ? yes('Aap Partner login par hain, isliye yeh band hai.', 'You are on a Partner login, so this is closed.') : no('Aap Partner login par nahi hain, to yeh wajah nahi hai.', 'You are not on a Partner login, so this is not the reason.'),
+rule('WHY_PARTNER', '§4 Brand-Owned vs Partner firewall', /(partner|franchise) (login|account).{0,40}(nahi|not|can'?t)|(hr|pulse|payroll|salary|expense|razorpay|ai call|whatsapp).{0,40}(nahi|not|can'?t).{0,20}(partner)?/i, { hi: 'Franchise login firewall', en: 'Franchise login firewall' },
+  { hi: 'Samyak ki apni team ke features — HR / Pulse, recurring expenses, paid AI / WhatsApp features — franchise logins ke liye band hain.', en: 'Samyak\'s own team features — HR / Pulse, recurring expenses, paid AI / WhatsApp features — are closed for franchise logins.' },
+  (c) => (c.v && c.v.isPartner) ? yes('Aap franchise login par hain, isliye yeh band hai.', 'You are on a franchise login, so this is closed.') : no('Aap franchise login par nahi hain, to yeh wajah nahi hai.', 'You are not on a franchise login, so this is not the reason.'),
   ['PARTNER_SUPPORT'], null, { onlyIf: (c) => Boolean(c.v && c.v.isPartner) });
 rule('WHY_MM', 'AGENTS 👑 MM Hub', /\bmm\b.{0,20}(tab|hub|vault)|👑/i, { hi: '👑 MM hub sirf CMD', en: '👑 MM hub is CMD only' },
   { hi: '👑 MM hub sirf CMD ke liye hai; baaki sab ko 403 milta hai.', en: 'The 👑 MM hub is for CMD only; everyone else gets a 403.' },
@@ -353,7 +353,7 @@ rule('WHY_SALARY', 'salary / payroll privacy', /salary|payroll|tankhwah|ctc|net 
 rule('WHY_PUNCH', '§21 Pulse HRMS / v12.1.73 Pulse', /(punch|attendance|hajri|pulse).{0,40}(nahi|not|can'?t|fail|error|ho nahi)|(nahi|can'?t).{0,20}punch/i, { hi: 'Samyak Pulse punch rules', en: 'Samyak Pulse punch rules' },
   { hi: 'Punch ke liye: aapka email Pulse mein linked ho, face consent + enrolment ho, aur location / office network sahi ho.', en: 'A punch needs: your email linked in Pulse, face consent + enrolment, and the right location / office network.' },
   (c) => {
-    if (c.v && c.v.isPartner) return yes('Partner logins ke liye Samyak Pulse band hai.', 'Samyak Pulse is closed for Partner logins.');
+    if (c.v && c.v.isPartner) return yes('Franchise logins ke liye Samyak Pulse band hai.', 'Samyak Pulse is closed for franchise logins.');
     if (!c.pulse) return unsure('Aapka Pulse status abhi check nahi ho paaya.', 'Could not check your Pulse status right now.');
     if (!c.pulse.linked) return yes('Aapka email Samyak Pulse mein linked nahi hai — isliye punch nahi hoga. HR (Rakesh) se link karwaiye.', 'Your email is not linked in Samyak Pulse — that is why punch fails. Ask HR (Rakesh) to link it.');
     if (c.pulse.consent === false) return yes('Aapne abhi face consent / enrolment nahi kiya hai — pehle Samyak Pulse kholkar consent dijiye aur 3-second face scan kariye.', 'You have not given face consent / enrolled yet — open Samyak Pulse, accept consent and do the 3-second face scan first.');
@@ -380,7 +380,7 @@ rule('WHY_SUBMIT', '§2 Zero-Hold Binary Rule', /(form|submit).{0,40}(nahi ho|no
   () => unsure('Jo error dikha uska message bataiye — ya wahi form dobara submit karke turant mujhse poochiye, main exact wajah bataunga.', 'Tell me the error you saw — or submit again and ask me right after, and I will give the exact reason.'), ['BRANCH_HEAD', 'KANHA_TEAM']);
 rule('WHY_CASH_HO', '§5 Cash-to-HO Whitelist', /(cash|custodian|hisab|settlement).{0,40}(nahi|not|can'?t|reject|fail)/i, { hi: 'Cash-to-HO / settlement rules', en: 'Cash-to-HO / settlement rules' },
   { hi: 'Cash sirf Bank deposit, CMD office ya Shankar (Accounts) handover mein ja sakta hai; balance minus mein nahi ja sakta; slip ki 8 KB+ photo zaroori.', en: 'Cash may go only to a bank deposit, the CMD office or a handover to Shankar (Accounts); balance cannot go negative; an 8 KB+ slip photo is required.' },
-  (c) => (c.v && c.v.isPartner) ? yes('Partner logins ke liye Cash-to-HO / custodian forms band hain.', 'Cash-to-HO / custodian forms are closed for Partner logins.') : unsure('Error ka message bataiye — main exact wajah bataunga.', 'Tell me the error message — I will give the exact reason.'), ['ACCOUNTS'], SCR('STUDENTS', 'CASH_HISAB', 'Fees & Receipts'));
+  (c) => (c.v && c.v.isPartner) ? yes('Franchise logins ke liye Cash-to-HO / custodian forms band hain.', 'Cash-to-HO / custodian forms are closed for franchise logins.') : unsure('Error ka message bataiye — main exact wajah bataunga.', 'Tell me the error message — I will give the exact reason.'), ['ACCOUNTS'], SCR('STUDENTS', 'CASH_HISAB', 'Fees & Receipts'));
 rule('WHY_EXPORT', '§4 Zero Bulk Export', /(export|download|excel|csv).{0,40}(nahi|not|can'?t|band|blocked|restricted|disabled)|(poori|full|all) list/i, { hi: 'Bulk export sirf CMD', en: 'Bulk export is CMD only' },
   { hi: 'Bulk export aur 50 se zyada rows ek saath sirf CMD ke liye hain.', en: 'Bulk export and more than 50 rows at once are CMD only.' },
   (c) => (c.v && c.v.isCmd) ? no('Aap CMD hain — export aapke liye khula hai.', 'You are CMD — export is open to you.') : yes('Aapka role CMD nahi hai.', 'Your role is not CMD.'), ['CMD']);

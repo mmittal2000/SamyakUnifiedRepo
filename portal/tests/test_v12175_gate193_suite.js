@@ -246,6 +246,19 @@ const idxSrc = read(path.join(SERVER, 'index.js'));
       hit({ isFranchiseTeam: true, canSeeFranchiseB2bLeads: false }) !== 'LEA-05' && hit({ isPartner: true }) !== 'LEA-05' &&
       /canSeeFranchiseB2bLeads: Boolean\(v\.canSeeFranchiseB2bLeads\)/.test(read(path.join(SERVER, 'samyak_v12144_mega_release_engine.js'))));
   }
+  {
+    const HW = /brand[\s-]*owned|\bpartners?\b|\bjoint\s+ventures?\b|\bjv\b/i;
+    const R173 = require(path.join(SERVER, 'samyak_v12173_release_engine.js'));
+    const SOPS = require(path.join(SERVER, 'samyak_v12173_kanha_sops.js')).SOPS_V12173;
+    const left = SOPS.filter((sop) => { const sp = E.hoWordsPayloadV12175(R173.sopPayloadV12173({ sop, score: 5 }, ''), false); return HW.test([sp.reply, sp.sopV12173.title].concat(sp.sopV12173.steps || []).join(' ')); });
+    check('G9 HO-internal words ("Partner" / "Brand Owned" / JV): swapped out of all 173 v12.1.73 SOP answers for non-HO askers', left.length === 0, left.map((x) => x.id).join(','));
+    check('G10 only HO staff may see them (portal flag; unknown → not allowed)', E.hoTermsAllowedV12175({ isHoTerminologyAllowed: true }) && E.hoTermsAllowedV12175({ isRealCmdNotViewAs: true }) && !E.hoTermsAllowedV12175({ isHoTerminologyAllowed: false }) && !E.hoTermsAllowedV12175(null));
+    const plHo = E.payloadV12175({ kind: 'ERROR', reply: 'Partner logins band; Brand-Owned only.', steps: [], screen: null, meta: { reg: '§4 Brand-Owned vs Partner firewall' } }, { en: false, flags: { isHoTerminologyAllowed: false }, v: counselor });
+    check('G11 Kanha payload for a non-HO asker: no HO word in reply, no internal registry label in meta', !HW.test(plHo.reply) && !('reg' in (plHo.smartV12175 || {})));
+    check('G12 live route swaps the words in whatever answers next (v12.1.73 SOP route, v12115 brain) for non-HO askers', /if \(!hoTermsAllowedV12175\(flags\) && !res\.__hoWordsV12175\)/.test(engSrc) && /res\.json = \(body\) => \{ try \{ return origJson\(hoWordsPayloadV12175\(body, enAsk\)\)/.test(engSrc));
+    const userText = JSON.stringify([K.ERROR_FAMILIES_V12175.map((f) => [f.reason, f.fix]), K.WHO_V12175, K.WHY_RULES_V12175 ? K.WHY_RULES_V12175.map((r) => [r.title, r.explain]) : []]);
+    check('G13 Kanha\'s own texts use neutral words; Partner lock says "Franchise support"', !HW.test(userText) && /Please use Franchise support\./.test(read(path.join(SERVER, 'samyak_v12165_release_engine.js'))));
+  }
   check('G7 client Pulse ESS button opens a fixed path only', /window\.open\('\/pulse\/ess', '_blank', 'noopener'\)/.test(cliSrc));
 
   console.log(`\nGate 193: ${pass}/${pass + fail} passed`);

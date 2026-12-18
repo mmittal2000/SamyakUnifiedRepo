@@ -534,6 +534,50 @@ function outOfRoleSopV12175(q, v, en) {
 }
 
 // ---------------------------------------------------------------------------------------------------------
+// HO-internal words (CMD, 18-Dec-2026): "Partner" vs "Brand Owned" (and JV) are used only internally with Brand-Owned HO
+// staff. Who may see them = the portal's own v12115 flag (isHoTerminologyAllowed: real CMD, Sub-Admin, HR, Accounts,
+// Audit, non-frontline HO; never Counselor / Faculty / branch / Franchise team / Partner). Unknown flags → not allowed.
+// Meaning-preserving swap (the v12115 display redactor turns "Brand-Owned heads" into "Branch heads" and "Payroll" into
+// "restricted metric", which would mislead inside step-by-step answers).
+// ---------------------------------------------------------------------------------------------------------
+const HO_WORDS_RE_V12175 = /brand[\s-]*owned|\bpartners?\b|\bjoint\s+ventures?\b|\bjv\b/i;
+function hoTermsAllowedV12175(flags) { return Boolean(flags && (flags.isRealCmdNotViewAs || flags.isHoTerminologyAllowed)); }
+function hoWordsV12175(text, en) {
+  if (typeof text !== 'string' || !text || !HO_WORDS_RE_V12175.test(text)) return text;
+  const cap = (m, w) => (m[0] === m[0].toUpperCase() ? w[0].toUpperCase() + w.slice(1) : w);
+  return text
+    .replace(/\b(franchise)\s*(?:\/|&|and|aur)\s*partners?\b/gi, '$1')
+    .replace(/\bpartners?\s*(?:\/|&|and|aur)\s*(franchise)\b/gi, '$1')
+    .replace(/\(\s*brand[\s-]*owned\s*\)\s*/gi, '')
+    .replace(/\bbrand[\s-]*owned\b/gi, (m) => cap(m, en ? 'Samyak-run' : 'Samyak ke apne'))
+    .replace(/\bjoint\s+ventures?\b|\bJV\b/gi, (m) => cap(m, 'franchise'))
+    .replace(/\bpartners\b/gi, (m) => cap(m, en ? 'franchise centres' : 'franchise centres'))
+    .replace(/\bpartner\b/gi, (m) => cap(m, 'franchise'))
+    .replace(/\b(franchise)\s+\1\b/gi, '$1');
+}
+/** Same swap over the text fields of any Kanha JSON answer (v12175, the v12.1.73 SOP route, the v12115 brain). */
+function hoWordsPayloadV12175(body, en) {
+  if (!body || typeof body !== 'object') return body;
+  const t = (x) => hoWordsV12175(x, en);
+  const out = Object.assign({}, body);
+  for (const k of ['reply', 'answer', 'message', 'text', 'title', 'hinglishReply', 'englishReply']) if (typeof out[k] === 'string') out[k] = t(out[k]);
+  const labels = (a) => (Array.isArray(a) ? a.map((x) => (x && typeof x === 'object' && typeof x.label === 'string' ? Object.assign({}, x, { label: t(x.label) }) : x)) : a);
+  out.actions = labels(out.actions); out.uiActions = labels(out.uiActions);
+  if (out.action && typeof out.action === 'object' && typeof out.action.label === 'string') out.action = Object.assign({}, out.action, { label: t(out.action.label) });
+  if (out.directAction && typeof out.directAction === 'object' && typeof out.directAction.label === 'string') out.directAction = Object.assign({}, out.directAction, { label: t(out.directAction.label) });
+  if (out.sopV12173 && typeof out.sopV12173 === 'object') {
+    const sp = Object.assign({}, out.sopV12173);
+    sp.title = t(sp.title); sp.grounding = t(sp.grounding);
+    if (Array.isArray(sp.steps)) sp.steps = sp.steps.map(t);
+    if (Array.isArray(sp.alsoAsked)) sp.alsoAsked = sp.alsoAsked.map((x) => (typeof x === 'string' ? t(x) : (x && typeof x.title === 'string' ? Object.assign({}, x, { title: t(x.title) }) : x)));
+    if (sp.screen && typeof sp.screen.label === 'string') sp.screen = Object.assign({}, sp.screen, { label: t(sp.screen.label) });
+    out.sopV12173 = sp;
+  }
+  if (out.smartV12175 && typeof out.smartV12175 === 'object') { const m = Object.assign({}, out.smartV12175); delete m.reg; out.smartV12175 = m; } // internal registry labels never leave
+  return out;
+}
+
+// ---------------------------------------------------------------------------------------------------------
 // Payload
 // ---------------------------------------------------------------------------------------------------------
 function payloadV12175(ans, ctx) {
@@ -564,9 +608,12 @@ function payloadV12175(ans, ctx) {
   }
   try {
     const live = require('./samyak_v12121_kanha_live_ws_engine');
-    if (ctx.flags && typeof live.sanitizeKanhaPayloadV12121 === 'function') return Object.assign(live.sanitizeKanhaPayloadV12121(p, ctx.flags), { smartV12175: p.smartV12175, sopV12173: p.sopV12173 });
+    if (ctx.flags && typeof live.sanitizeKanhaPayloadV12121 === 'function') {
+      const out = Object.assign(live.sanitizeKanhaPayloadV12121(p, ctx.flags), { smartV12175: p.smartV12175, sopV12173: p.sopV12173 });
+      return hoTermsAllowedV12175(ctx.flags) ? out : hoWordsPayloadV12175(out, ctx.en);
+    }
   } catch (_e) { /* optional */ }
-  return p;
+  return hoTermsAllowedV12175(ctx.flags) ? p : hoWordsPayloadV12175(p, ctx.en);
 }
 
 // Data-domain words → the tab the portal keeps that data on (CMD, 18-Dec-2026: leads are role-wise; Counselors do not
@@ -887,6 +934,13 @@ function mountV12175PreRoutes(app, deps = {}) {
         const pf = require('./samyak_v12115_privacy_firewall_and_kanha_engine');
         flags = pf.resolvePrivacyViewerFlagsV12115(req, deps.samyakV700);
       } catch (_e) { flags = null; }
+      if (!hoTermsAllowedV12175(flags) && !res.__hoWordsV12175) {
+        // Whatever answers next (v12.1.73 SOP route, v12115 brain) — no HO-internal words for this asker.
+        const enAsk = wantsEnglishV12175(question, b);
+        const origJson = res.json.bind(res);
+        res.json = (body) => { try { return origJson(hoWordsPayloadV12175(body, enAsk)); } catch (_e) { return origJson(body); } };
+        res.__hoWordsV12175 = true;
+      }
       const out = await answerStaffQuestionV12175({ question, body: b, v, flags, pool: getPool(), deps });
       if (!out || out.pass || !out.answer) return next();
       res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
@@ -962,6 +1016,9 @@ module.exports = {
   answerWhereV12175,
   answerStaffQuestionV12175,
   payloadV12175,
+  hoWordsV12175,
+  hoWordsPayloadV12175,
+  hoTermsAllowedV12175,
   roleGroupV12175,
   viewerOfV12175,
   signStudentTokenV12175,
