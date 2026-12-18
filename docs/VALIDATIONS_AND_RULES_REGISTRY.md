@@ -1121,7 +1121,7 @@
 | **Restore batch c** | `samyak_data_fix_audit_v12173` actions `RESTORE_FORM`, `RESTORE_RECEIPT`, `UNDO_MERGE`, `UNDO_MOVE`, `UNDO_RECEIPT_MOVE`, `UNDO_PAID` (batch `v12173c-2026-12-17`) | Batch-a correction without exact proof (merge kept only with same mobile, name, branch, course, admission date and paid; move kept only when the `ADM-<eid>` form number names the student) | Row back to its pre-fix state from the backup before-image; restored echo copies carry `possibleDuplicateOfV12173` | CMD |
 | **Admission merges** | `samyak_admission_merges_v12173` (ghost → keeper), `samyak_data_fix_audit_v12173` (before-image per change; actions VOID_DUPLICATE, MOVE_TO_STUDENT, FLAG_HANDOVER, MERGE_ADMISSION, PAID_CORRECTION, RECEIPT_REJECT, RECEIPT_MOVE) | Data-fix batch | Ghost `CANCELLED`, keeper holds the forms; rollback from before-images | — |
 
-## 51. v12.1.73 Zero-Wait Approvals · Ask Kanha SOP Brain · Samyak Pulse · 👑 CMD Tab (Gate 192) — **LIVE 100 % since 18-Dec-2026 01:24 IST** on `samyak-portal-v3-00849-miw` (tag `v12173g`; rollback `v12173` = `00843-cel`, `v12172` = `00414-9x5`)
+## 51. v12.1.73 Zero-Wait Approvals · Ask Kanha SOP Brain · Samyak Pulse · 👑 CMD Tab (Gate 192) — **LIVE 100 % since 18-Dec-2026 05:40 IST** on `samyak-portal-v3-00854-wej` (tag `v12173h`; before: `00849-miw` from 01:24 IST; rollback `v12173g` = `00849-miw`, `v12173` = `00843-cel`, `v12172` = `00414-9x5`)
 
 | Rule | Where | Trigger | Result | Override |
 |---|---|---|---|---|
@@ -1165,5 +1165,18 @@
 | **CMD tab** | `/api/v12173/cmd/*`, `POST /api/v12173/pulse/mode` | Not CMD | `403 CMD_ONLY_V12173`; signed out `401` | — |
 | **Cloud Auto-Fixer switch** | `autofix_control` + v12168 batch worker (15-min tick, leader only) | `enabled = false` or cadence not elapsed | Batch skipped | CMD tab |
 | **Practice punch without face** | `samyak-v12173-release.js` punch sheet; `POST /api/v12173/pulse/punch` | Policy mode `PRACTICE` and no face result | Punch accepted with the GPS / IP / double-tap checks, flag `FACE_MISSING` recorded (Gate 192 C27b) | Hidden in `STRICT` (CMD 1-click) |
+| **Form prefill takes an ID only** | `openOperationalFormV751(formId, opt)` | `opt` is an options object (Certificates button) | Only the certificate type is taken from it; the Student ID box never shows "[object Object]" (Gate 192 F5) | — |
 | **Schema retry cool-down** | `ensureSchemaV12173` | Boot DDL fails | 60 s wait before the next attempt; requests never re-run DDL (Gate 192 D19) | `SAMYAK_V12173_SCHEMA=OFF` |
 | **Receipt pause / GAS freeze / MM Vault (kept)** | `/api/v12132/receipts/*`, `/verify-receipt/*`, `gas/`, `/api/v1040/cmd/mm-and-samyak-vaults` | — | `403` paused; no GAS change (Gate 192 E4–E5) | CMD only |
+
+## 52. Release Rule R-REL-01 — Every Button, Every Role, Before Go-Live (standing; CMD approved 18-Dec-2026, first applied to v12.1.73)
+
+| Rule | Where | Trigger | Outcome | Override |
+|---|---|---|---|---|
+| **Every role signed in** | `portal/tests/samyak_release_full_coverage_robot.js` (Gate 192 F1) | Release candidate | CMD, Sub-Admin, Accounts, HR, Manager / branch head, Branch login, Counselor, Faculty, Audit, HQ, Franchise BDM, Partner Support, Partner; desktop 1440×900 + phone 390×844 | None |
+| **Every screen opens** | same | Each module and sub-tab | Blank screen = **release blocked** | None |
+| **Every button works** | same | Each visible enabled control (up to 18 distinct per screen; repeated row buttons once) | No effect, empty window, uncaught / console error or 5xx = **release blocked** | None |
+| **Every link answers** | same | Same-origin links | 4xx / 5xx = **release blocked** | None |
+| **Every form submits** | same | Each operational form filled with test data (proof file ≥ 8 KB) and submitted | Submit that does nothing = **release blocked**; stopped by the form's own validation = warning | None |
+| **Never touches live data** | same (Gate 192 F2–F3) | Whole run | Local test copy only (refuses any other base); read-only DB transaction; every non-GET answered in the browser; other origins aborted; sign-out / print / download / call / WhatsApp / tel / mailto never clicked | None |
+| **Staged go-live + rollback** | Cloud Run traffic | GREEN robot | Small share first, then 100 % at zero 5xx; `<10 s` rollback tags kept (≤ 6 tags; always `v1057-fallback` and the previous release) | Roll back on any 5xx |

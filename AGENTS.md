@@ -17,6 +17,7 @@
 - **Triage Before Feature Work:** Check live Portal Issues (`/api/v71/portal-wishes`), Cloud Run `severity>=ERROR` / 5xx logs, and the `Portal Issues` Google Sheet (`1ahvcCT6NjRD7BaB62vVNth0r5RzAc1RdVrbmfe5EEsk`) before starting new work; resolve open P0/P1 blockers first.
 - **Minimal Direct Edits:** Never generate `.bash` bundles or upload files to Google Drive. Edit minimal target files directly in `portal/`.
 - **Verify Locally First:** Run `node --check <file.js>` on every modified JS file and run `python3 portal/samyak_sanity_test.py --local --dir ./portal` plus relevant targeted checks before any push.
+- **Release Rule R-REL-01 (CMD, 18-Dec-2026):** No release goes live unless `portal/tests/samyak_release_full_coverage_robot.js` is GREEN on the local test copy (read-only DB, writes blocked). It must sign in as every role at 1440×900 and 390×844, click every button, open every screen and submit every form. Any dead button, blank screen, error or failed submit blocks the release. Then roll out traffic in steps, keeping the `<10s` rollback tags. See Registry §52.
 - **Keep Fallbacks Safe:** Respect `SAMYAK_V1057_MODULES_ENABLED` on `v1057`/`v10777` engines, maintain `v1057-fallback` `<10s` rollback compatibility, and lock background workers to active revision (`ACTIVE_REVISION_SEQ`).
 
 ## 4. Non-Negotiable Architecture, Data & Security Invariants

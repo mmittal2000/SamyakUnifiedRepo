@@ -10858,7 +10858,11 @@ async function renderInfraStage(stage) {
     window.closeRightFormsFlyoutV751();
     const targetId = (formId === 'STUDENT_BRANCH_TRANSFER' ? 'BRANCH_BATCH_TRANSFER' : (formId || 'NEW_ADMISSION'));
     STATE.v751.activeFormId = targetId;
-    STATE.v751.prefillStudentId = optEnrolmentId || '';
+    // v12.1.73 (R-REL-01 robot): the Certificates "Open / Submit Certificate Form" button passes an options object
+    // ({ certFormType, certFormLabel }); it used to land in the Student ID box as "[object Object]" and crash the lookup.
+    const optsV12173 = (optEnrolmentId && typeof optEnrolmentId === 'object') ? optEnrolmentId : null;
+    STATE.v751.prefillStudentId = optsV12173 ? String(optsV12173.enrolmentId || optsV12173.studentId || '') : String(optEnrolmentId || '');
+    if (optsV12173 && optsV12173.certFormType) STATE.v751.selectedCertFormType = optsV12173.certFormType;
     STATE.v751.prefilledStudent = null;
     STATE.v751.formResetNonce = Date.now();
     // v12.1.20 Single-Owner Switcher: If the active visible panel already mounts [data-smyk-forms-layout="1"], switch synchronously in-place!

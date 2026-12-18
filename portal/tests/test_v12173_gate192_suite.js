@@ -312,6 +312,22 @@ function desc(seed) { const d = []; for (let i = 0; i < 128; i += 1) d.push(Math
   check('E10 boot bundle rebuilt with the v12173 client', (bundles.boot.files || []).includes('samyak-v12173-release.js') && fs.existsSync(path.join(V260, bundles.boot.file)));
   check('E11 money SOPs never promise a direct edit of paid / dues', !/(direct|seedha)\s+(paid|dues)\s+(edit|badal)/i.test(sopSrc));
 
+  // F. Release Rule R-REL-01 (CMD 18-Dec-2026): every role, every button, every form — on the test copy, never live data.
+  const covPath = path.join(__dirname, 'samyak_release_full_coverage_robot.js');
+  const covSrc = fs.existsSync(covPath) ? read(covPath) : '';
+  const cov = covSrc ? require(covPath) : { ROLES: [], DENY: /$^/ };
+  const roleKeys = (cov.ROLES || []).map((r) => r.key);
+  check('F1 R-REL-01 robot covers every role (CMD, Sub-Admin, Accounts, HR, Manager, Branch, Counselor, Faculty, Audit, HQ, Franchise, Partner Support, Partner)',
+    ['cmd', 'monika', 'shankar', 'rakesh', 'manager', 'branch', 'counselor', 'faculty', 'audit', 'hq', 'dev', 'priyanka', 'arpita'].every((k) => roleKeys.includes(k)), roleKeys.join(','));
+  check('F2 R-REL-01 robot is test-copy only: refuses a non-local base, answers every non-GET in the browser, aborts other origins',
+    /runs against the local test copy only/.test(covSrc) && /req\.method\(\) !== 'GET' && req\.method\(\) !== 'HEAD'[^\n]*\n[^\n]*__writes\.push[^\n]*\n[^\n]*route\.fulfill/.test(covSrc) && /u\.origin !== ORIGIN\) return route\.abort\(\)/.test(covSrc));
+  check('F3 R-REL-01 robot never clicks sign-out / print / download / call / WhatsApp / tel / mailto', ['Sign out', 'Logout', 'Print', 'Download', 'Export CSV', 'Call', 'WhatsApp', 'tel:98', 'mailto:x'].every((t) => cov.DENY.test(t)) && !cov.DENY.test('Approve'));
+  check('F4 R-REL-01 robot desktop 1440×900 + phone 390×844, dead button / blank screen / empty window / dead submit all FAIL',
+    /width: 1440, height: 900/.test(covSrc) && /width: 390, height: 844/.test(covSrc) && /did nothing \(no screen change/.test(covSrc) && /'blank screen'/.test(covSrc) && /opened an empty window/.test(covSrc) && /submit "\$\{sub\.label\}" did nothing/.test(covSrc));
+  const v700Src = read(path.join(V260, 'samyak-v700-apple-os.js'));
+  check('F5 Certificates "Open / Submit Certificate Form" options object never lands in the Student ID box (robot finding)',
+    /const optsV12173 = \(optEnrolmentId && typeof optEnrolmentId === 'object'\)/.test(v700Src) && !/STATE\.v751\.prefillStudentId = optEnrolmentId \|\| '';/.test(v700Src));
+
   console.log(`\nGate 192: ${pass}/${pass + fail} passed`);
   if (fail) { console.log('FAILED: ' + failures.join(' | ')); process.exit(1); }
   process.exit(0);
