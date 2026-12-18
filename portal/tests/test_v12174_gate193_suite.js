@@ -238,6 +238,35 @@ function fakeRes() {
     delete process.env.SAMYAK_V12174_PRIVACY_LOCK;
     check('P11 CMD kill switch SAMYAK_V12174_PRIVACY_LOCK=0 restores the v12.1.73 rules; default is ON', restored && lock.privacyLockOnV12174() === true);
     check('P12 View-As lock mounted before the save lock, right after the JSON body parser', /express\.json\([\s\S]{0,200}\)\);\s*\napp\.use\(require\('\.\/samyak_v12174_privacy_lock_engine'\)\.createViewAsLockMiddlewareV12174\(\)\);[^\n]*\napp\.use\(samyakV12138PostAuthLock/.test(read(path.join(SERVER, 'index.js'))));
+    {
+      const mk = () => ({ liveHisabKitabCustodianTotalRs: 350335, metrics: { total10CustodiansCashInHandRs: 9, custodianCount: 6 }, custodianOptions: [{ key: 'ZAHID', name: 'Zahid' }, { key: 'ANAND', name: 'Anand' }],
+        ledger: [{ custodian: 'Zahid (HQ Cash Custodian)', amountRs: 500 }, { custodian: 'Anand', amountRs: 300 }], custodianBalances: { Zahid: 100, Anand: 200 },
+        custodians: [{ key: 'ZAHID', name: 'Zahid', cashInHandRs: 9 }, { key: 'ANAND', name: 'Anand', cashInHandRs: 8 }], branches: [{ branch: 'RJ - Jaipur - Sodala', cashInHandRs: 5 }] });
+      const none = lock.scrubCustodianFiguresV12174(mk(), null).out;
+      const zah = lock.scrubCustodianFiguresV12174(mk(), { key: 'ZAHID', name: 'Zahid', email: zahid }).out;
+      check('P14 server-wide scrub: no custodian total / row / map for a non-custodian; name-only lists and branch cash kept',
+        !('liveHisabKitabCustodianTotalRs' in none) && !('total10CustodiansCashInHandRs' in none.metrics) && none.metrics.custodianCount === 6 && none.ledger.length === 0 && Object.keys(none.custodianBalances).length === 0 && none.custodians.length === 0 && none.custodianOptions.length === 2 && none.branches.length === 1);
+      check('P15 server-wide scrub: a custodian keeps only their own rows', zah.ledger.length === 1 && /zahid/i.test(zah.ledger[0].custodian) && Object.keys(zah.custodianBalances).join() === 'Zahid' && zah.custodians.length === 1 && zah.custodians[0].key === 'ZAHID');
+      check('P16 scrub mounted on every /api/ answer next to the v12.1.43b custodian filter', /createCustodianRbacMiddlewareV12143b\(\{ samyakV700 \}\)\);\napp\.use\(require\('\.\/samyak_v12174_privacy_lock_engine'\)\.createCustodianFigureScrubMiddlewareV12174\(\{ samyakV700 \}\)\);/.test(read(path.join(SERVER, 'index.js'))));
+    }
+    {
+      const fr = users.map((u) => low(u.email)).find((em) => { const v = cls(em); return v.isFranchiseTeam && !v.isSubAdmin && !v.isEffectiveCmd; });
+      const partner = users.map((u) => low(u.email)).find((em) => { const v = cls(em); return v.isPartner && !v.canViewAllBranches && (v.allowedBranches || []).length === 1; });
+      const scFr = lock.roleScopeForViewerV12174(cls(fr));
+      const scP = lock.roleScopeForViewerV12174(cls(partner));
+      const own = cls(partner).allowedBranches[0];
+      const sample = () => ({ items: [{ enrolmentId: 'E1', studentName: 'A', branch: own }, { enrolmentId: 'E2', studentName: 'B', branch: 'ZZ - Nowhere - Elsewhere' }],
+        leads: [{ leadId: 'L1', name: 'S', phone: '1', branch: own }], franchiseLeads: [{ leadId: 'F1', name: 'Investor', phone: '2', franchiseLeadStage: 'NEW' }],
+        title: 'Brand-Owned Centers & Partner Network', type: 'Partner', ownershipType: 'Brand-Owned', url: 'https://x/partner-reviews' });
+      const outFr = lock.scrubRoleDataV12174(sample(), scFr, '/api/x').out;
+      const outP = lock.scrubRoleDataV12174(sample(), scP, '/api/x').out;
+      check('P17 Franchise team: no student / student-lead records; franchise leads kept', Boolean(fr) && outFr.items.length === 0 && outFr.leads.length === 0 && outFr.franchiseLeads.length === 1);
+      check('P18 branch-scoped login (partner centre): only own-branch records; no franchise leads', Boolean(partner) && outP.items.length === 1 && outP.items[0].enrolmentId === 'E1' && outP.leads.length === 1 && outP.franchiseLeads.length === 0);
+      check('P19 HO wording: sentences rewritten for non-HO; code values, ownership type and links untouched; CMD / Sub-Admin / Accounts unchanged',
+        !/brand[\s-]+owned|partner/i.test(outP.title) && outP.type === 'Partner' && outP.ownershipType === 'Brand-Owned' && outP.url === 'https://x/partner-reviews' &&
+        lock.roleScopeForViewerV12174(cls(cmdEm)) === null && lock.roleScopeForViewerV12174(cls(subAdmins[0])) === null && lock.roleScopeForViewerV12174(cls(shankar)).words === false);
+      check('P20 records-by-role + wording scrub mounted on every /api/ answer', /createRoleDataScrubMiddlewareV12174\(\{ samyakV700 \}\)\);/.test(read(path.join(SERVER, 'index.js'))));
+    }
     check('P13 every-role privacy leak scanner shipped', fs.existsSync(path.join(PORTAL, 'tests', 'samyak_v12174_privacy_leak_scanner.js')));
   }
 

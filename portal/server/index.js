@@ -318,6 +318,8 @@ app.use(samyakV12157Approvals.createSalaryRouteLockMiddlewareV12157()); // v12.1
 // v12.1.43b (mount order = res.json wrap order: overlay runs first, then custodian strip, then salary strip)
 app.use(samyakV12143bIntegrity.createAdmissionWriteGateMiddlewareV12143b(() => pool));
 app.use(samyakV12143bIntegrity.createCustodianRbacMiddlewareV12143b({ samyakV700 }));
+app.use(require('./samyak_v12174_privacy_lock_engine').createCustodianFigureScrubMiddlewareV12174({ samyakV700 })); // v12.1.74 Privacy lock: no custodian money figure in any /api/ answer outside CMD / Sub-Admins / Shankar (own rows for a custodian)
+app.use(require('./samyak_v12174_privacy_lock_engine').createRoleDataScrubMiddlewareV12174({ samyakV700 })); // v12.1.74 Privacy lock: records by role (Franchise team / branch scope / franchise leads) + HO-only wording
 app.use(samyakV12143bIntegrity.createParityInvariantsMiddlewareV12143b(() => pool));
 app.use(samyakV12144bTasks.createParityAugmentMiddlewareV12144b()); // v12.1.44b cached watchdog + Sheets-diff totals on /api/health/parity
 app.use(samyakV12143bIntegrity.createCanonicalOverlayMiddlewareV12143b(() => pool));

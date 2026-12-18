@@ -14,7 +14,7 @@
  *   VIEWAS     any non-CMD login able to act as CMD or anyone else (headers / query / body).
  *
  * Usage: node tests/samyak_v12174_privacy_leak_scanner.js --base http://127.0.0.1:8090 --out <dir>
- *        [--roles cmd,counselor,...] [--concurrency 4] [--timeout 15000] [--no-prune]
+ *        [--roles cmd,counselor,...] [--concurrency 4] [--timeout 15000] [--no-prune] [--routes-file sensitive_routes.txt]
  * Needs SAMYAK_UX_ROBOT_DATABASE_URL (read-only) for the DB-picked role logins, like the R-REL-01 robot.
  * Prints names and routes only; e-mail addresses are always redacted.
  * ============================================================================ */
@@ -71,7 +71,14 @@ async function identities() {
 }
 
 // ------------------------------------------------------------------ http
-async function http(method, p, { cookie, headers, body } = {}) {
+async function http(method, p, opts = {}) {
+  // rate-limit (429) → pause and retry up to 3 times; a timeout is retried once
+  let r = await http1(method, p, opts);
+  for (let i = 0; i < 3 && r.status === 429; i++) { await new Promise((ok) => setTimeout(ok, 2500 * (i + 1))); r = await http1(method, p, opts); }
+  if (r.status === 0 && r.err === 'timeout') r = await http1(method, p, opts);
+  return r;
+}
+async function http1(method, p, { cookie, headers, body } = {}) {
   const ctl = new AbortController();
   const t = setTimeout(() => ctl.abort(), TIMEOUT);
   try {
@@ -263,7 +270,9 @@ async function main() {
   const WORST = { role: 'probe', isCmd: false, isSubAdmin: false, isPartner: false, isFranchiseTeam: true, canViewAllBranches: false,
     branches: new Set(['__none__']), allowedTabs: [], ownCustodian: '', allCustodians: false, hoWords: false };
   let sensitive = routes;
-  if (ids.cmd && !NO_PRUNE) {
+  const ROUTES_FILE = arg('routes-file', '');
+  if (ROUTES_FILE) { sensitive = fs.readFileSync(ROUTES_FILE, 'utf8').split('\n').map((x) => x.trim()).filter(Boolean); report.pass1 = { reused: ROUTES_FILE, sensitiveRoutes: sensitive.length }; }
+  else if (ids.cmd && !NO_PRUNE) {
     const cookie = await signIn(ids.cmd);
     const marked = new Set(); const t0 = Date.now(); const st = {};
     await pool(routes, CONC, async (rt) => {

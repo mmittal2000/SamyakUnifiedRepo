@@ -9,6 +9,12 @@
  * 2. View-As / "log in as": CMD only. Nobody else can act as, preview, or impersonate any person,
  *    CMD included, by header, query, request body, RPC credentials or the older classic-screen
  *    impersonation. Logins are still issued only after Google / OTP sign-in.
+ * 3. Records by role (every /api/ answer): the Franchise team gets no student / student-lead records (its
+ *    franchise leads stay); branch-scoped staff get only their own branches' student / lead records; counselors
+ *    and branch staff get no franchise (B2B) leads.
+ * 4. Wording: "Brand-Owned / Partner / JV" is HO-internal. For anyone who is not brand-owned HO staff, display
+ *    sentences are rewritten with the v12.1.15 firewall wording (redactOwnershipTerminologyV12115); one-word
+ *    values that screens use as codes, and id / type / status style keys, are never changed.
  *
  * Kill switch (CMD only, instant): SAMYAK_V12174_PRIVACY_LOCK=0 restores the v12.1.73 behaviour.
  * Names only in this file — identities come from the existing rosters (v700 classifier, Hisab map).
@@ -134,6 +140,248 @@ function createViewAsLockMiddlewareV12174() {
   };
 }
 
+// ---------------------------------------------------------------------------------------------------------------
+// Server-wide custodian-figure scrub. The v12.1.43b filter covers the cash / Hisab route families; custodian
+// totals also travel inside status, parity, telemetry and dashboard answers (e.g. liveHisabKitabCustodianTotalRs,
+// total10CustodiansCashInHandRs). For anyone who is not an all-custodian viewer, every /api/ JSON answer loses:
+//   • numeric fields whose key names a custodian figure (unless the key says own / self / my),
+//   • custodian rows that carry money (array items with a custodian identity + a non-zero amount) unless they are
+//     the viewer's own custodian rows,
+//   • custodian-keyed money maps ({ Zahid: 1234, … }) except the viewer's own entry.
+// Name-only custodian lists (e.g. "cash handed to" dropdowns) are kept. Never touches requests without a verified login
+// (those routes answer 401 themselves) or trusted machine calls.
+// ---------------------------------------------------------------------------------------------------------------
+const CUST_ID_KEYS_V12174 = ['custodian', 'custodianName', 'custodian_name', 'custodianKey', 'custodian_key', 'custodianId', 'custodian_id', 'custodianEmail', 'custodian_email', 'activeCustodian', 'hisabCustodian', 'toCustodian', 'to_custodian', 'cashCustodian', 'cash_custodian'];
+const MONEY_KEY_RE_V12174 = /(cash|balance|amount|amt|rs$|_rs$|inhand|in_hand|debit|credit|total|opening|closing)/i;
+const CUST_FIGURE_KEY_RE_V12174 = /custodian/i;
+const CUST_KEEP_KEY_RE_V12174 = /(own|self|my|label|source|formula|note|names?$|list$|count$|exclud|requires|rule|policy|enabled|view|key$|id$|email|split|form|active$|designated$|select|default)/i;
+const isNumLikeV12174 = (v) => typeof v === 'number' || (typeof v === 'string' && /^-?₹?\s*[\d,]+(\.\d+)?$/.test(v.trim()));
+const nonZeroV12174 = (v) => isNumLikeV12174(v) && Number(String(v).replace(/[₹,\s]/g, '')) !== 0;
+
+function custodianNamesV12174() {
+  const out = new Set();
+  for (const h of ((v700() && v700().HISAB_CUSTODIAN_IDENTITY_MAP_V700) || [])) if (h && h.custodian) out.add(cleanLow(h.custodian));
+  try { for (const c of Object.values(require('./samyak_v12116_capstone_os_engine').DESIGNATED_CUSTODIANS_V12116 || {})) { if (c && c.key) out.add(cleanLow(c.key)); if (c && c.name) out.add(cleanLow(String(c.name).split(/[\s(]/)[0])); } } catch (_e) { /* ignore */ }
+  return out;
+}
+
+function scrubCustodianFiguresV12174(payload, own) {
+  // own: { key, name, email } of the viewer's custodian identity, or null
+  const ownKeys = own ? [cleanLow(own.key), cleanLow(own.name), cleanLow(String(own.name || '').split(/[\s(]/)[0]), cleanLow(own.email)].filter(Boolean) : [];
+  const isOwnLabel = (s) => { const x = cleanLow(s); if (!x || !ownKeys.length) return false; const first = x.split(/[\s(/_-]+/)[0]; return ownKeys.includes(x) || ownKeys.includes(first); };
+  const names = custodianNamesV12174();
+  let budget = 300000; let changed = 0;
+  const seen = new WeakSet();
+  const rowIsForeignMoney = (it, underCust) => {
+    if (!it || typeof it !== 'object' || Array.isArray(it)) return false;
+    // inside a custodian list ({ custodians: [{ key, name, cashInHandRs }] }) the row's key / name is the identity
+    const idKey = CUST_ID_KEYS_V12174.find((k) => typeof it[k] === 'string' && it[k].trim()) ||
+      (underCust ? ['key', 'name', 'label'].find((k) => typeof it[k] === 'string' && it[k].trim()) : undefined);
+    const ems = Array.isArray(it.emails) ? it.emails.map(cleanLow) : [];
+    if (!idKey && !ems.length) return false;
+    const hasMoney = Object.keys(it).some((k) => MONEY_KEY_RE_V12174.test(k) && nonZeroV12174(it[k]));
+    if (!hasMoney) return false;
+    const mine = Boolean((idKey && isOwnLabel(it[idKey])) || (own && own.email && ems.includes(cleanLow(own.email))));
+    return !mine;
+  };
+  const walk = (node, depth, underCust) => {
+    if (budget-- <= 0 || depth > 16 || node == null || typeof node !== 'object') return node;
+    if (seen.has(node)) return node;
+    seen.add(node);
+    if (Array.isArray(node)) {
+      let out = node;
+      if (node.some((it) => rowIsForeignMoney(it, underCust))) { out = node.filter((it) => !rowIsForeignMoney(it, underCust)); changed += node.length - out.length; }
+      for (let i = 0; i < out.length; i++) out[i] = walk(out[i], depth + 1, false);
+      return out;
+    }
+    for (const k of Object.keys(node)) {
+      const v = node[k];
+      if (CUST_FIGURE_KEY_RE_V12174.test(k) && !CUST_KEEP_KEY_RE_V12174.test(k) && isNumLikeV12174(v)) { delete node[k]; changed++; continue; }
+      if ((underCust || CUST_FIGURE_KEY_RE_V12174.test(k)) && v && typeof v === 'object' && !Array.isArray(v)) {
+        // custodian-keyed money map / summary
+        for (const ck of Object.keys(v)) {
+          const cv = v[ck];
+          const isName = names.has(cleanLow(ck)) || names.has(cleanLow(ck).split(/[\s(_-]+/)[0]);
+          if (isName && !isOwnLabel(ck) && (nonZeroV12174(cv) || (cv && typeof cv === 'object'))) { delete v[ck]; changed++; continue; }
+          if (!isName && CUST_FIGURE_KEY_RE_V12174.test(k) && MONEY_KEY_RE_V12174.test(ck) && !CUST_KEEP_KEY_RE_V12174.test(ck) && nonZeroV12174(cv)) { delete v[ck]; changed++; }
+        }
+      }
+      node[k] = walk(v, depth + 1, CUST_FIGURE_KEY_RE_V12174.test(k));
+    }
+    return node;
+  };
+  try { const out = walk(payload, 0, false); return { out, changed }; } catch (_e) { return { out: payload, changed: 0 }; }
+}
+
+function createCustodianFigureScrubMiddlewareV12174(deps = {}) {
+  const samyakV700 = deps.samyakV700 || null;
+  return function custodianFigureScrubV12174(req, res, next) {
+    if (!privacyLockOnV12174()) return next();
+    if (!cleanStr(req.path).startsWith('/api/')) return next();
+    const origJson = res.json.bind(res);
+    res.json = function (payload) {
+      try {
+        const real = cleanLow(req.samyakVerifiedEmail);
+        if (!real || !real.includes('@') || !payload || typeof payload !== 'object') return origJson(payload);
+        const asEmail = cleanLow(req.headers && req.headers['x-samyak-user']) || real;
+        const v7 = samyakV700 || v700();
+        const v = v7 && typeof v7.classifyViewerAccessV700 === 'function' ? v7.classifyViewerAccessV700(asEmail, '', real) : null;
+        if (isAllCustodianViewerV12174(v)) return origJson(payload);
+        const ident = custodianIdentityForEmailV12174((v && v.email) || real);
+        const own = ident ? Object.assign({ email: cleanLow((v && v.email) || real) }, ident) : null;
+        const r = scrubCustodianFiguresV12174(payload, own);
+        if (r.changed) STATS_V12174P.custodianFiguresScrubbed = (STATS_V12174P.custodianFiguresScrubbed || 0) + 1;
+        return origJson(r.out);
+      } catch (_e) { return origJson(payload); }
+    };
+    return next();
+  };
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// 3 + 4. Records by role and HO wording — one walk over every /api/ JSON answer for non-HO viewers.
+// ---------------------------------------------------------------------------------------------------------------
+const STUDENT_ID_KEY_RE_V12174 = /^(enrol(l)?ment_?id|enrol(l)?mentId|enrolmentId|enrolId|enrol_id|student_?id|studentId|enrollment_no|enrolment_no)$/i;
+const LEAD_ID_KEY_RE_V12174 = /^(lead_?id|leadId|lead_uid|leadUid)$/i;
+const B2B_KEY_RE_V12174 = /(franchise_?lead|b2b|investor|franchiseLead|partner_?lead|fr_lead|franchise_?enquiry|franchiseEnquiry)/i;
+const B2B_PATH_RE_V12174 = /(franchise|partner|b2b|investor)/i;
+const BRANCH_KEYS_V12174 = ['branch', 'branchName', 'branch_name', 'branchLabel', 'center', 'centre', 'centerName', 'branch_code', 'branchCode'];
+const WORD_SKIP_KEY_RE_V12174 = /^(email|realEmail|branch|branchCode|branch_code|enrolmentId|enrollmentId|url|href|src|link|id|key|code|slug|role|roles|tab|subTab|model|type|kind|cls|status|state|ownership|ownershipType|ownership_type|category|mode|scope|segment|tier|class|group|source|version|route|path|endpoint|action|jumpTab|jumpSubTab|value|token|icon|color|accent)$/i;
+const WORD_RE_V12174 = /\b(brand[\s-]+owned|joint\s+ventures?|JV|partners?|equal[\s-]+partner)\b/i;
+
+let v12115Ref = null;
+function v12115() { if (!v12115Ref) { try { v12115Ref = require('./samyak_v12115_privacy_firewall_and_kanha_engine'); } catch (_e) { v12115Ref = null; } } return v12115Ref; }
+let truthRef = null;
+function branchKeyV12174(b) {
+  if (!truthRef) { try { truthRef = require('./samyak_v12136_global_truth_lock_engine'); } catch (_e) { truthRef = {}; } }
+  const raw = cleanStr(b);
+  if (!raw) return '';
+  try { if (truthRef.normalizeCanonicalBranchKeyV12136) return truthRef.normalizeCanonicalBranchKeyV12136(raw); } catch (_e) { /* fall back */ }
+  return cleanLow(raw).replace(/[^a-z0-9]+/g, '_');
+}
+const lastSegV12174 = (k) => { const parts = String(k || '').split(/[-_]+/).filter(Boolean); return parts.slice(-2).join('_'); };
+
+/** Same "HO terminology allowed" rule as v12.1.15 (resolvePrivacyViewerFlagsV12115), from a classifier result. */
+function isHoWordingViewerV12174(v) {
+  if (!v) return false;
+  if (v.isEffectiveCmd) return true;
+  if (v.isPreviewingRole) return false;
+  const roleStr = cleanLow(v.role);
+  if (/\b(counselor|counsellor|faculty|teacher|partner|franchise)\b/.test(roleStr) || v.isPartner || v.isFranchiseTeam) return false;
+  return Boolean(v.isSubAdmin || v.isHr || v.isHrHead || v.isAccounts || v.isAudit ||
+    /\b(sub[\s-]?admin|admin|hr|head\s*office|corporate\s*office)\b/.test(roleStr) ||
+    (v.allowedBranches || []).some((b) => /corporate\s*office|head\s*office|\bho\b/i.test(String(b || ''))));
+}
+
+function roleScopeForViewerV12174(v) {
+  if (!v || v.isEffectiveCmd || (v.isSubAdmin && !v.isPreviewingRole)) return null; // full view
+  const franchiseTeam = Boolean(v.isFranchiseTeam && !v.isSubAdmin);
+  const roleStr = cleanLow(v.role);
+  const branchScoped = Boolean(!v.canViewAllBranches);
+  const frontline = /\b(counselor|counsellor|branch|branch-manager|manager|faculty|teacher)\b/.test(roleStr) || v.isPartner;
+  const allowed = (v.allowedBranches || []).map(branchKeyV12174).filter(Boolean);
+  // No branch on the roster (filled later from staff_users): leave branch scoping to the route itself rather than blank
+  // everything. Franchise-team and franchise-lead rules still apply.
+  return {
+    dropStudents: franchiseTeam,
+    dropStudentLeads: franchiseTeam,
+    dropB2bLeads: Boolean(!franchiseTeam && (branchScoped || frontline) && !v.isAccounts && !v.isAudit),
+    branchScoped: Boolean(branchScoped && !franchiseTeam && allowed.length > 0),
+    allowed,
+    allowedTails: allowed.map(lastSegV12174),
+    words: !isHoWordingViewerV12174(v)
+  };
+}
+
+function scrubRoleDataV12174(payload, scope, routePath) {
+  if (!scope || payload == null || typeof payload !== 'object') return { out: payload, changed: 0 };
+  const routeIsB2b = B2B_PATH_RE_V12174.test(String(routePath || ''));
+  const redact = (v12115() && v12115().redactOwnershipTerminologyV12115) || null;
+  let budget = 400000; let changed = 0;
+  const seen = new WeakSet();
+  const inScope = (branch) => {
+    if (!scope.branchScoped) return true;
+    const k = branchKeyV12174(branch);
+    if (!k || /head_?office|corporate/.test(k)) return true;
+    if (!scope.allowed.length) return false;
+    if (scope.allowed.some((a) => a === k || a.endsWith(k) || k.endsWith(a))) return true;
+    const tail = lastSegV12174(k);
+    return scope.allowedTails.includes(tail);
+  };
+  const recordKind = (it, keyPath) => {
+    if (!it || typeof it !== 'object' || Array.isArray(it)) return '';
+    const keys = Object.keys(it);
+    const hasName = keys.some((k) => /name/i.test(k));
+    if (keys.some((k) => STUDENT_ID_KEY_RE_V12174.test(k)) && hasName) return 'STUDENT';
+    if (keys.some((k) => LEAD_ID_KEY_RE_V12174.test(k)) && (hasName || keys.some((k) => /(phone|mobile)/i.test(k)))) {
+      return (keys.some((k) => B2B_KEY_RE_V12174.test(k)) || routeIsB2b || B2B_PATH_RE_V12174.test(keyPath)) ? 'B2B' : 'LEAD';
+    }
+    return '';
+  };
+  const dropRecord = (it, keyPath) => {
+    const kind = recordKind(it, keyPath);
+    if (!kind) return false;
+    if (kind === 'STUDENT' && scope.dropStudents) return true;
+    if (kind === 'LEAD' && scope.dropStudentLeads) return true;
+    if (kind === 'B2B' && scope.dropB2bLeads) return true;
+    if ((kind === 'STUDENT' || kind === 'LEAD') && scope.branchScoped) {
+      const bk = BRANCH_KEYS_V12174.find((k) => typeof it[k] === 'string' && it[k].trim());
+      if (bk && !inScope(it[bk])) return true;
+    }
+    return false;
+  };
+  const walk = (node, depth, key, keyPath) => {
+    if (budget-- <= 0 || depth > 16 || node == null) return node;
+    if (typeof node === 'string') {
+      if (!scope.words || !redact || WORD_SKIP_KEY_RE_V12174.test(key || '') || node.indexOf(' ') < 0 || node.length > 4000 || !WORD_RE_V12174.test(node)) return node;
+      if (/^(https?:|\/)/.test(node)) return node;
+      const r = redact(node);
+      if (r !== node) changed++;
+      return r;
+    }
+    if (typeof node !== 'object') return node;
+    if (seen.has(node)) return node;
+    seen.add(node);
+    if (Array.isArray(node)) {
+      let out = node;
+      if (scope.dropStudents || scope.dropStudentLeads || scope.dropB2bLeads || scope.branchScoped) {
+        const keep = node.filter((it) => !dropRecord(it, keyPath));
+        if (keep.length !== node.length) { changed += node.length - keep.length; out = keep; }
+      }
+      for (let i = 0; i < out.length; i++) out[i] = walk(out[i], depth + 1, key, keyPath);
+      return out;
+    }
+    for (const k of Object.keys(node)) node[k] = walk(node[k], depth + 1, k, keyPath ? keyPath + '.' + k : k);
+    return node;
+  };
+  try { return { out: walk(payload, 0, '', ''), changed }; } catch (_e) { return { out: payload, changed: 0 }; }
+}
+
+function createRoleDataScrubMiddlewareV12174(deps = {}) {
+  const samyakV700 = deps.samyakV700 || null;
+  return function roleDataScrubV12174(req, res, next) {
+    if (!privacyLockOnV12174()) return next();
+    const p = cleanStr(req.path);
+    if (!p.startsWith('/api/') || /^\/api\/(auth|health|v12174\/ui-flags)/.test(p)) return next();
+    const origJson = res.json.bind(res);
+    res.json = function (payload) {
+      try {
+        const real = cleanLow(req.samyakVerifiedEmail);
+        if (!real || !real.includes('@') || !payload || typeof payload !== 'object') return origJson(payload);
+        const asEmail = cleanLow(req.headers && req.headers['x-samyak-user']) || real;
+        const v7 = samyakV700 || v700();
+        const v = v7 && typeof v7.classifyViewerAccessV700 === 'function' ? v7.classifyViewerAccessV700(asEmail, '', real) : null;
+        const scope = roleScopeForViewerV12174(v);
+        if (!scope) return origJson(payload);
+        const r = scrubRoleDataV12174(payload, scope, p);
+        if (r.changed) STATS_V12174P.roleDataScrubbed = (STATS_V12174P.roleDataScrubbed || 0) + 1;
+        return origJson(r.out);
+      } catch (_e) { return origJson(payload); }
+    };
+    return next();
+  };
+}
+
 function privacyLockStatusV12174() {
   return { version: VER_V12174P, on: privacyLockOnV12174(), stats: Object.assign({}, STATS_V12174P) };
 }
@@ -147,6 +395,12 @@ module.exports = {
   isAllCustodianViewerV12174,
   legacyImpersonationAllowedV12174,
   createViewAsLockMiddlewareV12174,
+  createCustodianFigureScrubMiddlewareV12174,
+  createRoleDataScrubMiddlewareV12174,
+  scrubRoleDataV12174,
+  roleScopeForViewerV12174,
+  isHoWordingViewerV12174,
+  scrubCustodianFiguresV12174,
   privacyLockStatusV12174,
   IMPERSONATION_FIELDS_V12174
 };
