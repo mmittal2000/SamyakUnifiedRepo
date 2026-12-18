@@ -1254,8 +1254,19 @@ function check(name, cond, detail) {
   // v12.1.77 (Hisab push stalled since 16-Dec, Registry §55): one NEW file whose name contains "hisab" — the push worker
   // itself (no existing hisab / custodian engine is edited for it; checked functionally in section P). Exact name only.
   const NEW_FILES_V12177 = ['portal/server/samyak_v12177_hisab_push.js'];
+  // Inherited from release/v12.1.74 (v12.1.74g P0, merged into v12.1.77 via v12.1.75): the official-ID ACK hook in the
+  // v1044 engine asks the Sheet-ID alias guard first. Not a money change; checked line by line in F2d (additions only).
+  const V1044_FILE_V12174G = 'portal/server/samyak_v1044_zero_scatter_hisab_and_permanent_parity_engine.js';
   check('F2 no fee / cash / ledger / hisab / settlement / receipt engine changed (except the approved Sheets-token fallback, F2b)',
-    !changed.filter((f) => f !== CL_FILE_V12177 && !R38R39_FILES_V12177.includes(f) && !NEW_FILES_V12177.includes(f)).some((f) => /(fee_ledger|cash_ssot|hisab|settlement|custodian|receipt|sheet_outbox|v12119_canonical|v12132_cash)/i.test(f)), changed.join(','));
+    !changed.filter((f) => f !== CL_FILE_V12177 && f !== V1044_FILE_V12174G && !R38R39_FILES_V12177.includes(f) && !NEW_FILES_V12177.includes(f)).some((f) => /(fee_ledger|cash_ssot|hisab|settlement|custodian|receipt|sheet_outbox|v12119_canonical|v12132_cash)/i.test(f)), changed.join(','));
+  {
+    let d = '';
+    try { d = execFileSync('git', ['diff', '-U0', 'origin/main', '--', V1044_FILE_V12174G], { cwd: REPO, encoding: 'utf8' }); } catch (_e) { d = ''; }
+    const body = d.split('\n').filter((l) => /^[+-]/.test(l) && !/^(\+\+\+|---)/.test(l));
+    const allowed = /^(\+\s*\/\/ .*|\+\s*if \(pool && prev && prev !== off && typeof global\.__SAMYAK_V12174G_PIN_PORTAL_ID_ON_ACK === 'function' &&|\+\s*await global\.__SAMYAK_V12174G_PIN_PORTAL_ID_ON_ACK\(pool, prev, off, fid\)\.catch\(\(\) => false\)\) \{|\+\s*return;|\+\s*\})$/;
+    const stray = body.filter((l) => !allowed.test(l));
+    check('F2d v1044 hisab engine: only the inherited v12.1.74g official-ID ACK pin lines added (no money logic, nothing removed)', stray.length === 0, stray.slice(0, 4).join(' || '));
+  }
   {
     let clDiff = '';
     try { clDiff = execFileSync('git', ['diff', '-U0', 'origin/main', '--', CL_FILE_V12177], { cwd: REPO, encoding: 'utf8' }); } catch (_e) { clDiff = ''; }

@@ -7,7 +7,9 @@
  * Each SOP: id · domain · title · keys (comma-separated phrases a person may type, Hinglish + English) ·
  * steps[] · screen { tab, sub, label } (Open Screen / Show Me How) · optional form · audience.
  *   audience: 'ALL' (every signed-in staff, Partners included) · 'INTERNAL' (Samyak team only, never Partners)
- *             · 'ADMIN' (CMD / Sub-Admins / HR / Accounts leads).
+ *             · 'ADMIN' (CMD / Sub-Admins / HR / Accounts leads)
+ *             · 'FRANCHISE' (v12.1.75: CMD / Sub-Admins / Franchise team members who see Franchise Leads — the portal's
+ *               canSeeFranchiseB2bLeads; CMD 18-Dec-2026: Counselors do not see Franchise Leads).
  * Rules baked in: No-Demo policy (1-on-1 Expert Career Consultation only); Retail phone 9.105.106.105 vs
  * Franchise 74138.50777 & 74138.10777 (never mixed); >= 8 KB genuine upload; Student ID <-> Name match; digital
  * fee receipt paused (colored physical receipt); maker-checker (nobody approves their own request); salary is
@@ -283,7 +285,7 @@ S('LEA-04', 'Leads', 'Lead ka stage kaise badlein', 'lead stage, stage change, h
   SC('LEADS', 'QUEUE', 'Leads Queue'), { audience: 'ALL' });
 S('LEA-05', 'Leads', 'Franchise lead kahan hai', 'franchise lead, franchise enquiry, b2b lead, partner lead, franchise crm',
   ['Franchise tab → "Franchise Leads CRM" kholiye.', 'Franchise enquiry ke liye number: 74138.50777 / 74138.10777 (student number mix mat kariye).'],
-  SC('FRANCHISE', 'FRANCHISE_LEADS_CRM', 'Franchise Leads'));
+  SC('FRANCHISE', 'FRANCHISE_LEADS_CRM', 'Franchise Leads'), { audience: 'FRANCHISE' }); // v12.1.75: CMD 18-Dec-2026 — Counselors do not see Franchise Leads
 S('LEA-06', 'Leads', 'Lead kisi aur ko assign kaise karein', 'assign lead, lead transfer, lead handover, lead dusre ko, reassign',
   ['Lead kholiye → "Assign / Hand over" → staff chuniye.', 'Daytime mein ruke hue leads apne aap team ko hand over ho sakte hain (SLA board).'],
   SC('LEADS', 'QUEUE', 'Leads Queue'));
@@ -591,6 +593,7 @@ function audienceOkV12173(sop, viewer) {
   const v = viewer || {};
   if (v.isPartner) return sop.audience === 'ALL';
   if (sop.audience === 'ADMIN') return Boolean(v.isCmd || v.isSubAdmin || v.isHr || v.isAccounts || v.isAudit);
+  if (sop.audience === 'FRANCHISE') return Boolean(v.isCmd || v.isSubAdmin || (typeof v.canSeeFranchiseB2bLeads === 'boolean' ? v.canSeeFranchiseB2bLeads : v.isFranchiseTeam));
   return true;
 }
 

@@ -379,6 +379,13 @@ samyakV12168.startV12168Workers({ getPool: () => pool });
 // routing, Kanha follow-ups, Partner Support L1/L2 queue, release run. Every /api/v12169/* route is 401 signed out.
 require('./samyak_v12169_release_engine').mountV12169Routes(app, { getPool: () => pool, samyakV700 });
 require('./samyak_v12169_release_engine').startV12169Workers({ getPool: () => pool, samyakV700 });
+// v12.1.75 (Gate 194): Smart Kanha Ji — "why this error" (every server error string, + the asker's last failed call),
+// "why can't I" (role / branch / time / Pulse / approvals rules), "where is", honest "not sure" + 📸 Report, safety
+// refusals; mounted IN FRONT of the v12.1.73 SOP pre-route (how-to questions fall through to it). Read-only (SELECT
+// only), no new tables. Student self-service on /api/public/v12175/student-kanha/* (signed 2-hour token, own record only).
+const samyakV12175 = require('./samyak_v12175_smart_kanha_engine');
+samyakV12175.mountV12175PreRoutes(app, { getPool: () => pool, samyakV700 });
+samyakV12175.mountV12175Routes(app, { getPool: () => pool, samyakV700 });
 // v12.1.73 (Gate 192): 3-tab Approvals hub + structured correction form (queue only), Ask Kanha SOP brain (pre-routes
 // in front of the v12115 brain), Samyak Pulse on the portal login (policy, face + liveness, retires the ESS code/DOB
 // login for linked staff — pre-routes in front of v12145), CMD-only tab. Every /api/v12173/* route is 401 signed out.

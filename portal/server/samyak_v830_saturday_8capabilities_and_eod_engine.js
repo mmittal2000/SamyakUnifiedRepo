@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const feeAckComplianceGate = require('./samyak_fee_ack_compliance_gate');
 const samyakV1057 = require('./samyak_v1057_hisab_reconcile_settlement_batchc_engine');
+const studentIdRangeV12175 = require('./samyak_v12175_student_id_range_guard');
 
 function loadJsonSafeV830(fn, fallback) {
   try {
@@ -468,7 +469,23 @@ async function runInboundSheetsToSqlDeltaPullV830(pool, { samyakV700, dryRun = f
       if (/^\d+$/.test(cleanStr(d.studentName))) continue;
       const eid = rawEidUp;
       const eidLow = cleanLow(eid);
-      if (eidLow && samyakV700 && samyakV700.ACTIVE_TRUTH_BY_ID_V734 && samyakV700.ACTIVE_TRUTH_BY_ID_V734.has(eidLow)) {
+      // v12.1.74g P0: a Sheet row that is only the Sheet's copy of a portal admission (alias, or same branch +
+      // mobile + course + name within 48 h) is linked to that admission — never a second Student ID.
+      let sheetAliasKeeperV12174g = '';
+      if (pool && eidLow && !d.cancelled && typeof global.__SAMYAK_V12174G_RESOLVE_SHEET_ALIAS === 'function' &&
+          !(samyakV700 && samyakV700.ACTIVE_TRUTH_BY_ID_V734 && samyakV700.ACTIVE_TRUTH_BY_ID_V734.has(eidLow))) {
+        sheetAliasKeeperV12174g = await global.__SAMYAK_V12174G_RESOLVE_SHEET_ALIAS(pool, { id: eid, n: d.studentName, b: d.branch, c: d.course, m: d.mobile }, samyakV700).catch(() => '');
+      }
+      // v12.1.75: a Sheet row whose ID already belongs to a DIFFERENT student (two of mobile / name / course differ —
+      // e.g. a Sheet number the portal had already minted) never overwrites or inserts over that student; logged once.
+      let sheetIdCollisionV12175 = false;
+      if (eidLow && !sheetAliasKeeperV12174g) {
+        const memRecV12175 = (samyakV700 && samyakV700.ACTIVE_TRUTH_BY_ID_V734) ? (samyakV700.ACTIVE_TRUTH_BY_ID_V734.get(eidLow) || null) : null;
+        sheetIdCollisionV12175 = await studentIdRangeV12175.sheetRowCollidesV12175(pool, { id: eid, n: d.studentName, c: d.course, m: d.mobile }, memRecV12175).catch(() => false);
+      }
+      if (sheetIdCollisionV12175) {
+        // skipped: the student who holds this ID keeps their record
+      } else if (eidLow && samyakV700 && samyakV700.ACTIVE_TRUTH_BY_ID_V734 && samyakV700.ACTIVE_TRUTH_BY_ID_V734.has(eidLow)) {
         const cur = samyakV700.ACTIVE_TRUTH_BY_ID_V734.get(eidLow);
         const prot = PROTECTED_FEES_850[eidLow] || null;
         if (prot) {
@@ -521,6 +538,7 @@ async function runInboundSheetsToSqlDeltaPullV830(pool, { samyakV700, dryRun = f
         if (samyakV700 && typeof samyakV700.invalidateStudentSeedCacheV735 === 'function') samyakV700.invalidateStudentSeedCacheV735();
         mergedCount++;
       } else if (
+        !sheetAliasKeeperV12174g &&
         eidLow &&
         !d.cancelled &&
         cleanStr(d.studentName) &&
