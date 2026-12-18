@@ -1121,7 +1121,7 @@
 | **Restore batch c** | `samyak_data_fix_audit_v12173` actions `RESTORE_FORM`, `RESTORE_RECEIPT`, `UNDO_MERGE`, `UNDO_MOVE`, `UNDO_RECEIPT_MOVE`, `UNDO_PAID` (batch `v12173c-2026-12-17`) | Batch-a correction without exact proof (merge kept only with same mobile, name, branch, course, admission date and paid; move kept only when the `ADM-<eid>` form number names the student) | Row back to its pre-fix state from the backup before-image; restored echo copies carry `possibleDuplicateOfV12173` | CMD |
 | **Admission merges** | `samyak_admission_merges_v12173` (ghost → keeper), `samyak_data_fix_audit_v12173` (before-image per change; actions VOID_DUPLICATE, MOVE_TO_STUDENT, FLAG_HANDOVER, MERGE_ADMISSION, PAID_CORRECTION, RECEIPT_REJECT, RECEIPT_MOVE) | Data-fix batch | Ghost `CANCELLED`, keeper holds the forms; rollback from before-images | — |
 
-## 51. v12.1.73 Zero-Wait Approvals · Ask Kanha SOP Brain · Samyak Pulse · 👑 CMD Tab (Gate 192) — **LIVE 100 % since 18-Dec-2026 01:24 IST** on `samyak-portal-v3-00849-miw` (tag `v12173g`; rollback `v12173` = `00843-cel`, `v12172` = `00414-9x5`)
+## 51. v12.1.73 Zero-Wait Approvals · Ask Kanha SOP Brain · Samyak Pulse · 👑 CMD Tab (Gate 192) — **LIVE 100 % since 18-Dec-2026 05:40 IST** on `samyak-portal-v3-00854-wej` (tag `v12173h`; before: `00849-miw` from 01:24 IST; rollback `v12173g` = `00849-miw`, `v12173` = `00843-cel`, `v12172` = `00414-9x5`)
 
 | Rule | Where | Trigger | Result | Override |
 |---|---|---|---|---|
