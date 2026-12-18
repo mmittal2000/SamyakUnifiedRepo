@@ -160,6 +160,92 @@ async function validateStudentIdNameV12137(pool, enrolId, studentName) {
   return { ok: false, verified: true, admission: adm, reason: 'ID_NAME_MISMATCH' };
 }
 
+// ---------------------------------------------------------------------------
+// 2b. v12.1.74g P0 — what was typed in the Student ID box (18-Dec-2026: FEE_RECEIPT_INSERT_FAILED 950× — 3 due
+//     forms carried a 10-digit mobile or "2612-21056" typed 4 times; the old gate passed IDs it could not find).
+//     A mobile resolves to the one student with that mobile in the form's branch (0 or 2+ → 400, pick the student);
+//     a repeated ID collapses to one; a Sheet alias ID reaches its portal admission; a due payment whose ID is not
+//     a known student is refused (400) instead of being saved where no receipt can ever be written.
+// ---------------------------------------------------------------------------
+const STRICT_ID_FORMS_V12174G = new Set(['DUE_RECEIPT']);
+const ID_TOKEN_RE_V12174G = /(?<!\d)\d{4}-\d{4,6}[A-Z]?(?![\dA-Z])/gi;
+
+function maskMobileV12174g(m) { const d = String(m || '').replace(/\D/g, ''); return d.length >= 4 ? '******' + d.slice(-4) : ''; }
+
+/** Pure parse: { kind: 'EMPTY' | 'ID' | 'MOBILE' | 'UNCLEAR' | 'OTHER', eid?, mobile? }. */
+function parseStudentIdInputV12174g(raw) {
+  const s = cleanStr(raw).replace(/^ID\s*[:\-]?\s*/i, '');
+  if (!s) return { kind: 'EMPTY' };
+  const toks = (s.match(ID_TOKEN_RE_V12174G) || []).map((t) => t.toUpperCase());
+  if (toks.length) {
+    const uniq = Array.from(new Set(toks));
+    const rest = s.replace(ID_TOKEN_RE_V12174G, ' ').replace(/[\s,;|/·•]+/g, '');
+    if (uniq.length === 1 && !rest) return { kind: 'ID', eid: uniq[0], collapsed: toks.length > 1 };
+    return { kind: 'UNCLEAR', tokens: uniq };
+  }
+  if (/^[+\d\s()-]+$/.test(s)) {
+    const d = s.replace(/\D/g, '');
+    if (/^\d{9}$/.test(d) && /^\d+$/.test(s)) return { kind: 'ID', eid: `${d.slice(0, 4)}-${d.slice(4)}`, hyphenAdded: true };
+    const m = d.length === 12 && d.startsWith('91') ? d.slice(2) : (d.length === 11 && d.startsWith('0') ? d.slice(1) : d);
+    if (/^[6-9]\d{9}$/.test(m)) return { kind: 'MOBILE', mobile: m };
+  }
+  return { kind: 'OTHER' };
+}
+
+/**
+ * Turns the Student ID box into one real Student ID. Returns { ok: true, eid, changed } or
+ * { ok: false, status: 400, code, error }. Throws on a DB error (the middleware then fails open as before).
+ * strict (due payment): an ID that is not a known student (and not a Sheet alias) is refused.
+ */
+async function normalizeStudentIdInputV12174g(pool, raw, { branch = '', studentName = '', strict = false } = {}) {
+  const parsed = parseStudentIdInputV12174g(raw);
+  const rawClean = cleanStr(raw);
+  const refuse = (code, error, extra = {}) => Object.assign({ ok: false, status: 400, code, error }, extra);
+  if (parsed.kind === 'EMPTY') return { ok: true, eid: '', changed: false };
+  if (!pool) return { ok: true, eid: rawClean, changed: false };
+  if (parsed.kind === 'UNCLEAR') {
+    if (!strict) return { ok: true, eid: rawClean, changed: false };
+    return refuse('STUDENT_ID_UNCLEAR_V12174G', `The Student ID box has more than one value (${parsed.tokens.slice(0, 3).join(', ')}${parsed.tokens.length > 3 ? ' …' : ''} or extra digits). Please clear it, type ONE Student ID or the student's 10-digit mobile, and click Auto Fetch.`);
+  }
+  if (parsed.kind === 'MOBILE') {
+    const brKey = truthLockV12136.normalizeCanonicalBranchKeyV12136(branch).toUpperCase();
+    if (!brKey) return refuse('STUDENT_MOBILE_NEEDS_BRANCH_V12174G', 'A mobile number was typed in the Student ID box. Please select the Branch first, or type the Student ID, then click Auto Fetch.');
+    const r = await pool.query(
+      `SELECT enrollment_id, student_name, course_name FROM admissions
+        WHERE UPPER(branch_code) = $1 AND RIGHT(REGEXP_REPLACE(COALESCE(mobile_raw, ''), '\\D', '', 'g'), 10) = $2
+          AND UPPER(COALESCE(status, '')) NOT LIKE 'CANCEL%'
+        ORDER BY enrollment_id LIMIT 20`,
+      [brKey, parsed.mobile]
+    );
+    let rows = (r && r.rows) || [];
+    if (rows.length > 1 && cleanStr(studentName)) {
+      const byName = rows.filter((x) => namesCompatibleV12137(x.student_name, studentName));
+      if (byName.length) rows = byName;
+    }
+    if (rows.length === 1) return { ok: true, eid: cleanStr(rows[0].enrollment_id).toUpperCase(), changed: true, resolvedFrom: 'MOBILE' };
+    if (!rows.length) {
+      return refuse('STUDENT_MOBILE_NOT_FOUND_V12174G', `No active student in ${cleanStr(branch)} has the mobile ${maskMobileV12174g(parsed.mobile)}. Please type the Student ID (e.g. 2612-21005), or click Auto Fetch and pick the student.`);
+    }
+    return refuse('STUDENT_MOBILE_MANY_V12174G', `The mobile ${maskMobileV12174g(parsed.mobile)} belongs to ${rows.length} students in ${cleanStr(branch)}: ${rows.slice(0, 6).map((x) => `${x.enrollment_id} (${cleanStr(x.course_name) || 'course'})`).join(', ')}. Please pick the right student's ID.`,
+      { candidates: rows.slice(0, 6).map((x) => ({ enrolmentId: x.enrollment_id, course: x.course_name })) });
+  }
+  if (parsed.kind === 'ID') {
+    const hit = await pool.query(`SELECT enrollment_id FROM admissions WHERE enrollment_id = $1 LIMIT 1`, [parsed.eid]);
+    if (hit && hit.rows && hit.rows.length) return { ok: true, eid: parsed.eid, changed: parsed.eid !== rawClean };
+    const aliasMod = require('./samyak_v12174g_sheet_alias_guard');
+    const keeper = await aliasMod.resolveAliasKeeperV12174g(pool, parsed.eid, { strict: true });
+    if (keeper) return { ok: true, eid: keeper, changed: true, resolvedFrom: 'ALIAS' };
+    if (strict) {
+      return refuse('STUDENT_ID_NOT_FOUND_V12174G', `Student ID ${parsed.eid} is not a student in the portal. Please click Auto Fetch / Find Student and pick the student, or type the student's 10-digit mobile.`);
+    }
+    return { ok: true, eid: parsed.collapsed ? parsed.eid : rawClean, changed: Boolean(parsed.collapsed) };
+  }
+  if (strict) {
+    return refuse('STUDENT_ID_INVALID_V12174G', 'The Student ID box must hold one Student ID (e.g. 2612-21005) or the student\'s 10-digit mobile. Please click Auto Fetch and pick the student.');
+  }
+  return { ok: true, eid: rawClean, changed: false };
+}
+
 /** Deterministic unique PG match by branch + mobile/name (+ balance >= amount). Returns admission or null. */
 async function autoResolveStudentIdV12137(pool, { branch, studentName, mobile, amountRs }) {
   if (!pool) return null;
@@ -358,8 +444,29 @@ function createZeroHoldSubmitGuardMiddlewareV12137(getPoolFn) {
         }
       }
       if (STUDENT_LINKED_FORMS_V12137.has(formType)) {
-        const eid = cleanStr(payload.enrolmentId || payload.studentId || payload.enrolId);
+        let eid = cleanStr(payload.enrolmentId || payload.studentId || payload.enrolId);
         const nm = cleanStr(payload.studentName || cleanStr(payload.studentOrTitle).split('\u00b7')[0]);
+        if (eid && pool) {
+          // v12.1.74g P0: mobile → the student's ID, repeated ID → one ID, alias → portal ID, unknown ID on a due payment → 400.
+          let norm = null;
+          try {
+            const dryRunV12174g = Boolean(payload.sanityDryRun || body.sanityDryRun || String((req.headers && req.headers['x-samyak-sanity-dryrun']) || '') === '1');
+            norm = await normalizeStudentIdInputV12174g(pool, eid, { branch: payload.branch, studentName: nm, strict: STRICT_ID_FORMS_V12174G.has(formType) && !dryRunV12174g });
+          } catch (_eNorm) {
+            norm = null; // DB error → old behaviour (never a new outage path)
+          }
+          if (norm && !norm.ok) {
+            return res.status(norm.status || 400).json(Object.assign({ ok: false, code: norm.code, error: norm.error }, norm.candidates ? { candidates: norm.candidates } : {}));
+          }
+          if (norm && norm.ok && norm.eid && norm.eid !== eid) {
+            for (const k of ['enrolmentId', 'studentId', 'enrolId']) {
+              if (k === 'enrolmentId' || cleanStr(payload[k])) payload[k] = norm.eid;
+              if (body !== payload && cleanStr(body[k])) body[k] = norm.eid;
+            }
+            payload.studentIdResolvedV12174g = norm.resolvedFrom || 'NORMALIZED';
+            eid = norm.eid;
+          }
+        }
         if (eid) {
           const chk = await validateStudentIdNameV12137(pool, eid, nm);
           if (!chk.ok) {
@@ -407,6 +514,8 @@ module.exports = {
   isOfficialCourseV12137,
   namesCompatibleV12137,
   validateStudentIdNameV12137,
+  parseStudentIdInputV12174g,
+  normalizeStudentIdInputV12174g,
   autoResolveStudentIdV12137,
   dataUrlBytesV12137,
   findUndersizedUploadsV12137,
