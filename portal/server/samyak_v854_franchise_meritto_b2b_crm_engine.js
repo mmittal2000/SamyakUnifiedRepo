@@ -1262,6 +1262,12 @@ async function ensureV854FranchiseB2bTables(pool) {
   return v854EnsureInFlightPromise;
 }
 
+/** v12.1.77: pool guard / pool connect timeouts (no SQLSTATE) — the database was busy, the row itself is fine. Pure. */
+const PERSIST_RETRY_DELAY_MS_V12177 = 600;
+function isTransientPoolTimeoutV12177(e) {
+  return Boolean(e) && !e.code && /PG_POOL_FAST_GUARD_V983_\d+MS|timeout exceeded when trying to connect/i.test(String(e.message));
+}
+
 // v12.1.43 P0-1: was `try { ... } catch (_e) {}` -> lead_id PK collisions silently lost every new Franchise lead.
 // Now: returns { ok, error }, retries once with a PG-safe id on PK collision, dead-letters any other failure.
 // P0-2: opts.activity (default true) stamps last_activity_at = NOW() atomically; background syncs pass false.
@@ -1288,6 +1294,15 @@ async function persistLeadToPgV854(pool, lead, dry, opts = {}) {
         } catch (eMx) {
           e.message = `${e.message} | id-reassign failed: ${eMx && eMx.message}`;
         }
+      }
+      // v12.1.77 (Gate 195 W): 18-Dec 05:45Z an FB lead was dead-lettered on PG_POOL_FAST_GUARD_V983_5000MS (busy pool,
+      // not a bad row). One retry after 600 ms for pool / connect timeouts only. Safe: the write is a single
+      // INSERT … ON CONFLICT (mobile_10) DO UPDATE with the same values, so a first attempt that still lands can never
+      // make a second lead — the retry updates the same row (existing dedupe kept).
+      if (attempt === 0 && isTransientPoolTimeoutV12177(e)) {
+        console.warn('[v12.1.77] franchise lead persist retry after pool timeout'); // kind only — never values
+        await new Promise((r) => setTimeout(r, PERSIST_RETRY_DELAY_MS_V12177));
+        continue;
       }
       await intakeGuardV12143.recordIntakeDeadLetterV12143(pool, {
         path: cleanStr(opts.path || 'persistLeadToPgV854'),
@@ -5263,5 +5278,8 @@ module.exports = {
   ingestExternalFranchiseLeadV854,
   mountV854FranchiseB2bRoutes,
   // v12.1.74d: test hook only (Gate 193 P26) — the upsert with the keepOwner guard.
-  __persistLeadToPgOnceForTestV854: persistLeadToPgOnceV854
+  __persistLeadToPgOnceForTestV854: persistLeadToPgOnceV854,
+  // v12.1.77 (Gate 195 W): one retry on a pool timeout before the dead-letter.
+  isTransientPoolTimeoutV12177,
+  persistLeadToPgV854
 };
