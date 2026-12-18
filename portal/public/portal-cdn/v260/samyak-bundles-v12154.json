@@ -2,9 +2,9 @@
   "version": "v12.1.54",
   "generatedBy": "scripts/build_boot_bundles_v12154.js",
   "css": {
-    "file": "samyak-boot-v12154.177856dab5.css",
-    "hash": "177856dab5",
-    "bytes": 370030
+    "file": "samyak-boot-v12154.853942531b.css",
+    "hash": "853942531b",
+    "bytes": 370756
   },
   "boot": {
     "file": "samyak-boot-v12154.f44ec049dd.js",
@@ -89,7 +89,7 @@
     "helpdesk": "/portal-cdn/v260/samyak-v1219-helpdesk-tickets.js"
   },
   "sourceBytes": {
-    "css": 477645,
+    "css": 478710,
     "js": 3964258
   },
   "sources": {
@@ -171,6 +171,6 @@
     "samyak-v12163-truth-ops.css": "217602fae2d20b69",
     "samyak-v12169-release.css": "b222c0200a027c26",
     "samyak-v12173-release.css": "c9230ed8edc3b600",
-    "samyak-v12174-ui-fix.css": "26184c43a603bc57"
+    "samyak-v12174-ui-fix.css": "e32eab5b0ba44599"
   }
 }

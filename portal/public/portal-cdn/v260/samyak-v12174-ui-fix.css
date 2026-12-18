@@ -147,6 +147,11 @@ html[data-smyk12174-mshell="on"] #smyk12174MobileBar {
   html[data-smyk12174-mshell="on"] body .smyk12128-tbl tr[data-open-p360] { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 10px 6px; border-bottom: 1px solid #e2e8f0; }
   html[data-smyk12174-mshell="on"] body .smyk12128-tbl tr[data-open-p360] > td { display: block; border: 0 !important; padding: 2px 4px !important; min-width: 0; max-width: 100%; overflow-wrap: anywhere; font-size: 12.5px; }
   html[data-smyk12174-mshell="on"] body .smyk12128-tbl tr[data-open-p360] > td:first-child { flex: 1 1 100%; font-size: 14px; }
+  /* the Actions cell is 150 px wide + right-aligned (v12.1.56 / v12.1.60): on a card its 5 buttons spilled LEFT over the 360°
+     button and past the screen edge (📞 at −56 px). In cards: Actions gets its own full line, buttons start left and wrap. */
+  html[data-smyk12174-mshell="on"] body .smyk12128-tbl tr[data-open-p360] > td.smyk156-acttd, html[data-smyk12174-mshell="on"] body .smyk12128-tbl tr[data-open-p360] > td:last-child { flex: 1 1 100% !important; width: auto !important; text-align: left !important; white-space: normal !important; overflow: visible !important; }
+  html[data-smyk12174-mshell="on"] body .smyk12128-tbl tr[data-open-p360] > td.smyk156-acttd > *, html[data-smyk12174-mshell="on"] body .smyk12128-tbl tr[data-open-p360] > td:last-child > * { display: flex !important; flex-wrap: wrap !important; justify-content: flex-start !important; gap: 6px !important; }
+  html[data-smyk12174-mshell="on"] body .smyk12128-tbl tr[data-open-p360] > td { overflow: visible !important; text-overflow: clip !important; width: auto !important; }
   html[data-smyk12174-mshell="on"] body .smyk12128-tbl tr[data-open-p360] button, html[data-smyk12174-mshell="on"] body .smyk12128-tbl tr[data-open-p360] a { min-height: 40px; min-width: 44px; }
 
   /* B7. Approvals: the queue / view-as bars wrap so every queue and toggle is visible. */
