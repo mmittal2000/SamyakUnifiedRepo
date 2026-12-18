@@ -435,7 +435,9 @@ scr('APPROVALS', 'TASKS', 'DEFAULT', 'Approvals', '✅ Tasks → Approvals (Act 
 scr('ONBOARDING', 'TASKS', 'ADMIN_PENDING', 'Onboarding', '✅ Tasks → Onboarding', 'onboarding, gate 1, gate-1, new staff approve', 'ADMIN');
 scr('PULSE', 'HR', '', 'Samyak Pulse', '🟢 Samyak Pulse (top bar / Quick Punch bar)', 'pulse, samyak pulse, punch, attendance punch, face consent, face scan, hajri', 'INTERNAL');
 scr('HR_ATTENDANCE', 'HR', 'ATTENDANCE', 'Attendance', 'HR & Payroll → Attendance', 'my attendance, attendance calendar, regularization, missed punch', 'INTERNAL');
+S[S.length - 1].ess = { hi: 'Samyak Pulse ESS (/pulse/ess) → 🗓 History · 📅 Calendar · ✏️ Regularize', en: 'Samyak Pulse ESS (/pulse/ess) → 🗓 History · 📅 Calendar · ✏️ Regularize' };
 scr('HR_LEAVE', 'HR', 'LEAVE_SHIFT_DESK', 'Leave & Shift', 'HR & Payroll → Leave & Shift', 'leave, chutti, leave apply, shift, holiday', 'INTERNAL');
+S[S.length - 1].ess = { hi: 'Samyak Pulse ESS (/pulse/ess) → 🌴 Leave', en: 'Samyak Pulse ESS (/pulse/ess) → 🌴 Leave' };
 scr('HR_PAYROLL', 'HR', 'PAYROLL', 'Payroll', 'HR & Payroll → Payroll', 'payroll, salary sheet, salary', 'HR');
 scr('PULSE_POLICY', 'HR', 'ATTENDANCE', 'Pulse Policy', 'HR & Payroll → 🟢 Pulse Policy (sub-tab button)', 'pulse policy, geofence radius, gps radius, office ip, ip allowlist, strict mode, practice mode, punch policy', 'HR');
 scr('ACCOUNTS', 'ACCOUNTS', '', 'Accounts', '🏦 Accounts', 'accounts, accounts tab', 'ACCOUNTS');
@@ -452,7 +454,7 @@ scr('MM', 'MM', '', '👑 MM', '👑 MM', 'mm hub, mm tab, mm vault', 'CMD');
 
 const SCREENS_V12175 = Object.freeze(S);
 
-function screenAudienceOkV12175(screen, v) {
+function audienceOkV12175(screen, v) {
   const a = screen.audience || 'ALL';
   const x = v || {};
   if (x.isCmd) return true;
@@ -466,6 +468,29 @@ function screenAudienceOkV12175(screen, v) {
   return false;
 }
 
+/**
+ * The portal's own tab rule (classifyViewerAccessV700 → allowedTabs, canSeeStudentLeads, canSeeFranchiseB2bLeads),
+ * so Kanha never points anyone at a screen the portal hides from them (CMD, 18-Dec-2026): leads are role-wise;
+ * Counselors do not see Franchise Leads; the Franchise team sees franchise data only (no Students / Leads tab);
+ * branches see their own branch and students. No allowedTabs on the viewer (tests) → only the lead flags apply.
+ */
+function tabAllowedV12175(tab, sub, v) {
+  const x = v || {};
+  if (x.isCmd) return true;
+  const T = String(tab || '').toUpperCase();
+  const U = String(sub || '').toUpperCase();
+  if (T === 'LEADS' && x.canSeeStudentLeads === false) return false;
+  if (T === 'FRANCHISE' && U === 'FRANCHISE_LEADS_CRM' && x.canSeeFranchiseB2bLeads !== true && !x.isSubAdmin) return false;
+  if (T && Array.isArray(x.allowedTabs) && x.allowedTabs.length && !x.allowedTabs.map((t) => String(t).toUpperCase()).includes(T)) return false;
+  return true;
+}
+
+function screenAudienceOkV12175(screen, v) {
+  if (!audienceOkV12175(screen, v)) return false;
+  if (screen.id === 'PULSE') return true; // the top-bar Pulse button is on every staff login, whatever tab it files under
+  return tabAllowedV12175(screen.tab, screen.sub, v);
+}
+
 module.exports = {
   WHO_V12175,
   whoFromMessageV12175,
@@ -477,5 +502,6 @@ module.exports = {
   WHY_RULES_V12175,
   WHY_RULE_BY_ID_V12175,
   SCREENS_V12175,
-  screenAudienceOkV12175
+  screenAudienceOkV12175,
+  tabAllowedV12175
 };

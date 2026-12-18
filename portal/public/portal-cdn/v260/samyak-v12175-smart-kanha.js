@@ -100,6 +100,13 @@
   function decorate(msgEl, data, question) {
     var s = data && data.smartV12175;
     if (!msgEl || !s || msgEl.querySelector('.s175-rep')) return;
+    if (s.via === 'PULSE_ESS' && !msgEl.querySelector('.s175-ess')) {
+      // Leave / attendance self-service lives in Samyak Pulse ESS (fixed path; never a link from the answer text).
+      var er = document.createElement('div'); er.className = 's175-rep s175-ess';
+      er.innerHTML = '<button type="button" class="s175-btn">🌴 Open Samyak Pulse ESS</button>';
+      er.querySelector('button').onclick = function () { window.open('/pulse/ess', '_blank', 'noopener'); };
+      msgEl.appendChild(er);
+    }
     if (!(s.canReport || s.reportable)) return;
     var row = document.createElement('div'); row.className = 's175-rep';
     row.innerHTML = '<button type="button" class="s175-btn">📸 Report to team</button><span class="s175-note"></span>';

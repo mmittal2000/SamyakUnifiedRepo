@@ -87,6 +87,11 @@ function viewerOfV12175(req, deps) {
       isRealAuthSubAdmin: Boolean(full && full.isRealAuthSubAdmin),
       isAdmin: Boolean(full && full.isAdmin),
       isDueTeam: Boolean(full && full.isDueTeam),
+      isFranchiseTeam: Boolean(v.isFranchiseTeam || (full && (full.isFranchiseTeam || full.isFranchiseTeamMember))),
+      // The portal's own tab rule (v700): Kanha never points at a screen, SOP or data domain the portal hides.
+      allowedTabs: Array.isArray(full && full.allowedTabs) ? full.allowedTabs.slice() : (Array.isArray(v.allowedTabs) ? v.allowedTabs.slice() : undefined),
+      canSeeStudentLeads: full && typeof full.canSeeStudentLeads === 'boolean' ? full.canSeeStudentLeads : v.canSeeStudentLeads,
+      canSeeFranchiseB2bLeads: full && typeof full.canSeeFranchiseB2bLeads === 'boolean' ? full.canSeeFranchiseB2bLeads : v.canSeeFranchiseB2bLeads,
       _full: full
     });
   } catch (_e) { return null; }
@@ -422,9 +427,10 @@ function matchScreenV12175(question) {
   let best = null;
   for (const s of K.SCREENS_V12175) {
     let score = 0; let phrase = false;
+    const seen = new Set(); // "certificate" and "certificates" are one word, counted once
     for (const k of s.keys) {
       if (k.includes(' ')) { if (nq.includes(` ${k} `) || (/s$/.test(k) && nq.includes(` ${k.slice(0, -1)} `))) { score += 3 + k.split(' ').length - 2; phrase = true; } }
-      else if (words.has(k) || words.has(k.replace(/s$/, '')) || words.has(`${k}s`)) score += 2;
+      else if (!seen.has(k.replace(/s$/, '')) && (words.has(k) || words.has(k.replace(/s$/, '')) || words.has(`${k}s`))) { score += 2; seen.add(k.replace(/s$/, '')); }
     }
     if (score > 0 && (!best || score > best.score)) best = { s, score, phrase };
   }
@@ -433,10 +439,27 @@ function matchScreenV12175(question) {
 function answerWhereV12175(question, ctx) {
   const m = matchScreenV12175(question);
   if (!m) return null;
-  const s = m.s;
+  let s = m.s;
+  // The Franchise team's own leads are Franchise Leads (the portal hides student leads from them).
+  if (s.tab === 'LEADS' && !K.tabAllowedV12175('LEADS', '', ctx.v) && K.tabAllowedV12175('FRANCHISE', 'FRANCHISE_LEADS_CRM', ctx.v)) {
+    s = K.SCREENS_V12175.find((x) => x.id === 'FRANCHISE_CRM') || s;
+  }
   const en = ctx.en;
+  if (!K.screenAudienceOkV12175(s, ctx.v) && s.ess && !K.tabAllowedV12175(s.tab, s.sub, ctx.v)) {
+    // HR & Payroll is an HR-only tab; every staff login does its own leave / attendance in Samyak Pulse ESS.
+    const path = en ? s.ess.en : s.ess.hi;
+    return {
+      kind: 'WHERE',
+      reply: en ? `Your own ${s.label.toLowerCase()} is in ${path}. Open /pulse/ess and sign in with your Pulse login.` : `Aapka apna ${s.label} yahan hai: ${path}. /pulse/ess kholiye aur apne Pulse login se sign in kariye.`,
+      title: s.label,
+      steps: [en ? `Open /pulse/ess (Samyak Pulse ESS).` : `/pulse/ess (Samyak Pulse ESS) kholiye.`, path],
+      screen: null,
+      meta: { screen: s.id, allowed: true, via: 'PULSE_ESS' }
+    };
+  }
   if (!K.screenAudienceOkV12175(s, ctx.v)) {
-    const who = s.audience === 'CMD' ? ['CMD'] : s.audience === 'HR' ? ['HR'] : s.audience === 'ACCOUNTS' ? ['ACCOUNTS'] : s.audience === 'FRANCHISE' ? ['FRANCHISE'] : ['ADMIN'];
+    const who = s.audience === 'CMD' ? ['CMD'] : s.audience === 'HR' ? ['HR'] : s.audience === 'ACCOUNTS' ? ['ACCOUNTS'] : s.audience === 'FRANCHISE' ? ['FRANCHISE']
+      : (TAB_WHO_V12175[cleanStr(s.tab).toUpperCase()] || ['ADMIN']); // audience fine, tab hidden by the portal → whoever owns that tab
     return {
       kind: 'WHERE',
       reply: en ? `"${s.label}" is not part of your role's screens, so it will not show for you.\nWho can help: ${whoTextV12175(who, true)}` : `"${s.label}" aapke role ki screens mein nahi hai, isliye aapko nahi dikhegi.\nKaun madad karega: ${whoTextV12175(who, false)}`,
@@ -534,6 +557,7 @@ function payloadV12175(ans, ctx) {
     smartV12175: Object.assign({ kind: ans.kind, readOnly: true, lastFailureUsed: Boolean(ans.meta && ans.meta.source === 'LAST_FAILURE') }, ans.meta || {})
   };
   // The v12.1.73 answer bar renders 📂 Open Screen · 👀 Show Me How · 👍 / 🤷 from this shape.
+  if (ans.screen && ans.screen.tab && ctx.v && !K.tabAllowedV12175(ans.screen.tab, ans.screen.sub, ctx.v)) ans = Object.assign({}, ans, { screen: null });
   if (ans.screen && ans.screen.tab) {
     p.sopV12173 = { id: `K175-${ans.kind}`, domain: ans.screen.tab === 'HR' && !ans.screen.sub ? 'Pulse' : 'Kanha', title: scrubV12175(ans.title || ans.screen.label), steps: steps.length ? steps : [ans.screen.label], screen: ans.screen, form: '', grounding: '', score: 0, alsoAsked: null };
   }
@@ -544,8 +568,89 @@ function payloadV12175(ans, ctx) {
   return p;
 }
 
-/** Core (exported for the eval harness): returns { pass: true } or { answer } for one staff question. */
-async function answerStaffQuestionV12175({ question, body, v, flags, pool, deps }) {
+// Data-domain words → the tab the portal keeps that data on (CMD, 18-Dec-2026: leads are role-wise; Counselors do not
+// see Franchise Leads; the Franchise team sees franchise data only, not students; branches see their own branch).
+const STUDENT_DOMAIN_RE_V12175 = /\b(students?|admissions?|enrol+ments?|receipts?|fees?|dues?|defaulters?)\b|\b\d{4}\s*-\s*\d{4,6}\b/i;
+const LEAD_DOMAIN_RE_V12175 = /\b(leads?|enquir(y|ies)|follow[\s-]?ups?|pipeline|walk[\s-]?ins?|callbacks?)\b/i;
+const FRANCHISE_LEAD_RE_V12175 = /\b(franchise|b2b)\s+(leads?|enquir(y|ies)|crm)\b/i;
+const FRANCHISE_CTX_RE_V12175 = /\b(franchise|partners?|b2b|royalty|jv)\b/i;
+const TAB_WHO_V12175 = { FRANCHISE: ['FRANCHISE'], LEADS: ['BRANCH_HEAD'], STUDENTS: ['BRANCH_HEAD', 'ADMIN'], HR: ['HR'], ACCOUNTS: ['ACCOUNTS'], MM: ['CMD'] };
+
+/** "Not your role's data" answer for a tab / sub-screen the portal hides from this asker. */
+function roleScopeTabAnswerV12175(tab, sub, v, en, title) {
+  const rg = roleGroupV12175(v);
+  const label = (rg === 'STAFF' && cleanStr(v && v.role) ? cleanStr(v.role).slice(0, 40) : ROLE_LABEL_V12175[rg]) || 'Staff'; // the asker's own role name
+  const fl = tab === 'FRANCHISE' && sub === 'FRANCHISE_LEADS_CRM';
+  const who = fl ? ['FRANCHISE'] : (TAB_WHO_V12175[tab] || ['ADMIN']);
+  const fr = rg === 'FRANCHISE';
+  let hi; let enT;
+  if (fl) {
+    hi = `Franchise Leads sirf Franchise team (aur Admin / CMD) dekhti hai — aapke role (${label}) mein yeh screen nahi hai.`;
+    enT = `Franchise Leads are seen only by the Franchise team (and Admin / CMD) — they are not part of your role (${label}).`;
+  } else if (tab === 'LEADS') {
+    hi = `Leads role-wise hain — har koi sirf apne role ke leads dekhta hai. Students ke leads (🔥 Leads) aapke role (${label}) mein nahi hain${fr ? '; Franchise team sirf franchise ka data dekhti hai' : ''}.`;
+    enT = `Leads are role-wise — each person sees only their own role's leads. Student leads (🔥 Leads) are not part of your role (${label})${fr ? '; the Franchise team sees franchise data only' : ''}.`;
+  } else if (tab === 'STUDENTS') {
+    hi = `Students ka data aapke role (${label}) mein nahi hai, isliye main yeh nahi bata sakta${fr ? ' — Franchise team sirf franchise ka data dekhti hai; har branch apni branch aur apne students dekhti hai' : ''}.`;
+    enT = `Student data is not part of your role (${label}), so I cannot share it${fr ? ' — the Franchise team sees franchise data only; each branch sees its own branch and students' : ''}.`;
+  } else {
+    hi = `"${title || tab}" aapke role (${label}) ki screens mein nahi hai, isliye aapko nahi dikhegi.`;
+    enT = `"${title || tab}" is not part of your role's (${label}) screens, so it will not show for you.`;
+  }
+  let screen = null;
+  if (tab === 'LEADS' && K.tabAllowedV12175('FRANCHISE', 'FRANCHISE_LEADS_CRM', v)) {
+    hi += ' Aapke apne leads 🏢 Franchise → Franchise Leads mein hain.';
+    enT += ' Your own leads are in 🏢 Franchise → Franchise Leads.';
+    screen = { tab: 'FRANCHISE', sub: 'FRANCHISE_LEADS_CRM', label: 'Franchise Leads' };
+  }
+  return {
+    kind: 'WHY_CANT',
+    reply: en ? `${enT}\nWho can help: ${whoTextV12175(who, true)}` : `${hi}\nKaun madad karega: ${whoTextV12175(who, false)}`,
+    title: title || '', steps: [], screen,
+    meta: { rule: 'ROLE_SCOPE_TAB', tab, sub: sub || '', applies: true, who, roleGroup: rg }
+  };
+}
+/** The question is about a data domain (students / student leads / Franchise Leads) the asker's role cannot see. */
+function domainGateV12175(q, v, en) {
+  if (!v || v.isCmd) return null;
+  const t = cleanStr(q).replace(/\bteam\s+leads?\b/ig, ' ');
+  if (FRANCHISE_LEAD_RE_V12175.test(t)) return K.tabAllowedV12175('FRANCHISE', 'FRANCHISE_LEADS_CRM', v) ? null : roleScopeTabAnswerV12175('FRANCHISE', 'FRANCHISE_LEADS_CRM', v, en);
+  if (FRANCHISE_CTX_RE_V12175.test(t)) return null;
+  const hits = [];
+  if (LEAD_DOMAIN_RE_V12175.test(t)) hits.push('LEADS');
+  if (STUDENT_DOMAIN_RE_V12175.test(t)) hits.push('STUDENTS');
+  if (!hits.length || hits.some((tab) => K.tabAllowedV12175(tab, '', v))) return null; // refuse only when every domain asked about is hidden
+  return roleScopeTabAnswerV12175(hits[0], '', v, en);
+}
+/** A v12.1.73 SOP whose screen the portal hides from this asker (Pulse SOPs work from the Pulse button for everyone). */
+function sopBlockedV12175(sopHit, v) {
+  const sop = sopHit && (sopHit.sop || sopHit);
+  const sc = sop && sop.screen;
+  if (!sc || !sc.tab || sop.domain === 'Pulse') return null;
+  return K.tabAllowedV12175(sc.tab, sc.sub, v) ? null : { tab: cleanStr(sc.tab).toUpperCase(), sub: cleanStr(sc.sub).toUpperCase(), sop };
+}
+
+/**
+ * Core (exported for the eval harness): returns { pass: true } or { answer } for one staff question.
+ * Every hand-off goes next to the v12.1.73 SOP route and then the brain, so a hand-off is checked against the
+ * portal's tab rule first: an SOP for a hidden screen, or a data domain the role cannot see, is answered here
+ * with the role rule instead.
+ */
+async function answerStaffQuestionV12175(args) {
+  const r = await answerStaffCoreV12175(args);
+  if (!r || !r.pass) return r;
+  const q = cleanStr(args.question);
+  const v = args.v;
+  const en = wantsEnglishV12175(q, args.body || {});
+  let sopHit = null;
+  try { sopHit = require('./samyak_v12173_release_engine').sopDecisionV12173(q, v); } catch (_e) { sopHit = null; }
+  const blocked = sopBlockedV12175(sopHit, v);
+  if (blocked) return { kind: 'WHY_CANT', answer: roleScopeTabAnswerV12175(blocked.tab, blocked.sub, v, en, blocked.sop.title) };
+  const gate = domainGateV12175(q, v, en);
+  if (gate) return { kind: 'WHY_CANT', answer: gate };
+  return r;
+}
+async function answerStaffCoreV12175({ question, body, v, flags, pool, deps }) {
   const q = cleanStr(question);
   const en = wantsEnglishV12175(q, body || {});
   const lastFailure = sanitizeLastFailureV12175(body && body.lastFailureV12175);
@@ -784,7 +889,7 @@ function mountV12175PreRoutes(app, deps = {}) {
       const out = await answerStaffQuestionV12175({ question, body: b, v, flags, pool: getPool(), deps });
       if (!out || out.pass || !out.answer) return next();
       res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
-      return res.json(payloadV12175(out.answer, { en: wantsEnglishV12175(question, b), flags }));
+      return res.json(payloadV12175(out.answer, { en: wantsEnglishV12175(question, b), flags, v }));
     } catch (_e) { return next(); }
   };
   app.post(['/api/kanha/chat', '/api/v12115/kanha/ask'], smart);

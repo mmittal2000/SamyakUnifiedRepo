@@ -219,6 +219,24 @@ const idxSrc = read(path.join(SERVER, 'index.js'));
   check('F6 student endpoints sit under /api/public (staff mutation lock + curfew skip by design; own guard)', /\/api\/public\/v12175\/student-kanha\/session/.test(engSrc));
   check('F7 never says "demo" as an offer (No-Demo policy)', !/free demo (class|de sakte|available)/i.test(knSrc.replace(/WHY_DEMO[\s\S]{0,600}/, '')));
 
+  // ------------------------------------------------------------------ G
+  console.log('G. Role rule (CMD, 18-Dec-2026: leads role-wise; no Franchise Leads for Counselors; Franchise team = franchise data only)');
+  const pool0 = { query: async () => ({ rows: [] }) };
+  const ask = async (q, v) => E.answerStaffQuestionV12175({ question: q, body: {}, v, flags: null, pool: pool0, deps: {} });
+  const base = { email: 'g@samyak.test', realEmail: 'g@samyak.test', isCmd: false, isSubAdmin: false, isAccounts: false, isHr: false, isAudit: false, isPartner: false, allowedBranches: [] };
+  const counselor = Object.assign({}, base, { role: 'Counselor', isFranchiseTeam: false, allowedTabs: ['HOME', 'LEADS', 'STUDENTS', 'TASKS'], canSeeStudentLeads: true, canSeeFranchiseB2bLeads: false });
+  const fr = Object.assign({}, base, { role: 'Franchise BDM', isFranchiseTeam: true, allowedTabs: ['HOME', 'FRANCHISE', 'TASKS'], canSeeStudentLeads: false, canSeeFranchiseB2bLeads: true });
+  const rule = (r) => (r && r.answer && r.answer.meta && r.answer.meta.rule) || '';
+  check('G1 tabAllowed follows the portal flags (LEADS / Franchise Leads / allowedTabs)', !K.tabAllowedV12175('LEADS', '', fr) && K.tabAllowedV12175('FRANCHISE', 'FRANCHISE_LEADS_CRM', fr) &&
+    !K.tabAllowedV12175('FRANCHISE', 'FRANCHISE_LEADS_CRM', counselor) && !K.tabAllowedV12175('STUDENTS', 'DIRECTORY', fr) && K.tabAllowedV12175('STUDENTS', 'DIRECTORY', counselor) && K.tabAllowedV12175('ADMIN', '', { isCmd: true }));
+  check('G2 Counselor: the Franchise Leads SOP is not handed on (role rule instead)', rule(await ask('franchise lead kaise add karein', counselor)) === 'ROLE_SCOPE_TAB');
+  check('G3 Franchise team: student data questions get the role rule, never the brain', rule(await ask('student 2609-22222 ki fees kitni baaki hai', fr)) === 'ROLE_SCOPE_TAB' && rule(await ask('aaj kitne admissions hue', fr)) === 'ROLE_SCOPE_TAB');
+  check('G4 Franchise team: "mere leads" → their own Franchise Leads', ((await ask('mere leads kahan dikhenge', fr)).answer || {}).meta.screen === 'FRANCHISE_CRM');
+  const pl = E.payloadV12175({ kind: 'ERROR', reply: 'x', steps: [], screen: { tab: 'STUDENTS', sub: 'DIRECTORY', label: 'D' }, meta: {} }, { en: false, flags: null, v: fr });
+  check('G5 payload drops Open Screen for a tab the viewer does not have', !pl.sopV12173);
+  check('G6 viewer carries allowedTabs + lead flags from classifyViewerAccessV700, and the live route passes it to the payload', /allowedTabs: Array\.isArray\(full && full\.allowedTabs\)/.test(engSrc) && /canSeeStudentLeads:/.test(engSrc) && /canSeeFranchiseB2bLeads:/.test(engSrc) && /res\.json\(payloadV12175\(out\.answer, \{[^}]*\bv \}\)\)/.test(engSrc));
+  check('G7 client Pulse ESS button opens a fixed path only', /window\.open\('\/pulse\/ess', '_blank', 'noopener'\)/.test(cliSrc));
+
   console.log(`\nGate 193: ${pass}/${pass + fail} passed`);
   if (fail) { console.log('FAILED: ' + failures.join(' | ')); process.exit(1); }
   process.exit(0);

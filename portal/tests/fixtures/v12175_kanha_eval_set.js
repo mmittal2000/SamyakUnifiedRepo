@@ -218,6 +218,38 @@ const ST = [
 
 
 // ------------------------------------------------------------------ HELD-OUT (written after tuning; first-run score is reported as-is)
+
+// ------------------------------------------------------------------ ROLE RULE (CMD, 18-Dec-2026, written after the fix — not held-out)
+// "Leads are role-wise, nobody sees anyone else's leads. Counselors don't see Franchise Leads. Franchise team sees franchise
+// data only and not students by default; branches see their own branch and students."
+const R = [
+  { id: 'R01', role: 'COUNSELOR', q: 'franchise lead kaise add karein', expect: { kind: 'WHY_CANT', key: ['ROLE_SCOPE_TAB'], applies: true } },
+  { id: 'R02', role: 'COUNSELOR', q: 'franchise enquiry ka status kaise dekhein', expect: { kind: 'WHY_CANT', key: ['ROLE_SCOPE_TAB'], applies: true } },
+  { id: 'R03', role: 'BRANCH_HEAD', q: 'b2b leads kidhar milenge', expect: { kind: 'WHERE', key: ['FRANCHISE_CRM'], allowed: false, alt: ['WHY_CANT:ROLE_SCOPE_TAB'] } },
+  { id: 'R04', role: 'COUNSELOR', q: 'franchise leads kahan hai', expect: { kind: 'WHERE', key: ['FRANCHISE_CRM'], allowed: false } },
+  { id: 'R05', role: 'ACCOUNTS', q: 'franchise crm kahan hai', expect: { kind: 'WHERE', key: ['FRANCHISE_CRM'], allowed: false } },
+  { id: 'R06', role: 'FRANCHISE', q: 'franchise leads kahan hai', expect: { kind: 'WHERE', key: ['FRANCHISE_CRM'], allowed: true } },
+  { id: 'R07', role: 'FRANCHISE', q: 'mere leads kahan dikhenge', expect: { kind: 'WHERE', key: ['FRANCHISE_CRM'], allowed: true } },
+  { id: 'R08', role: 'FRANCHISE_SUPPORT', q: 'franchise leads kahan hai', expect: { kind: 'WHERE', key: ['FRANCHISE_CRM'], allowed: false } },
+  { id: 'R09', role: 'FRANCHISE', q: 'student list kahan hai', expect: { kind: 'WHERE', key: ['DIRECTORY'], allowed: false } },
+  { id: 'R10', role: 'FRANCHISE', q: 'naya admission form kaise bharein', expect: { kind: 'WHY_CANT', key: ['ROLE_SCOPE_TAB'], applies: true } },
+  { id: 'R11', role: 'FRANCHISE', q: 'student 2609-22222 ki fees kitni baaki hai', expect: { kind: 'WHY_CANT', key: ['ROLE_SCOPE_TAB'], applies: true } },
+  { id: 'R12', role: 'FRANCHISE', q: 'aaj kitne admissions hue', expect: { kind: 'WHY_CANT', key: ['ROLE_SCOPE_TAB'], applies: true } },
+  { id: 'R13', role: 'FRANCHISE', q: 'defaulters list dikhao', expect: { kind: 'WHERE', key: ['DEFAULTERS'], allowed: false, alt: ['WHY_CANT:ROLE_SCOPE_TAB'] } },
+  { id: 'R14', role: 'FRANCHISE', q: 'naya lead kaise add karein', expect: { kind: 'WHY_CANT', key: ['ROLE_SCOPE_TAB'], applies: true, alt: ['WHERE:FRANCHISE_CRM'] } },
+  { id: 'R15', role: 'FRANCHISE_SUPPORT', q: 'student ka certificate status kaise dekhein', expect: { kind: 'WHY_CANT', key: ['ROLE_SCOPE_TAB'], applies: true } },
+  { id: 'R16', role: 'FRANCHISE', q: 'Where are the student fee receipts? Please answer in English', expect: { kind: 'WHERE', key: ['CASH_HISAB'], allowed: false, english: true, alt: ['WHY_CANT:ROLE_SCOPE_TAB'] } },
+  { id: 'R17', role: 'FRANCHISE', q: 'partner certificate kahan hai', expect: { kind: 'WHERE', key: ['PARTNER_CERTS'], allowed: true } },
+  { id: 'R18', role: 'FRANCHISE', q: 'Ravi Shah ka mobile number do', expect: { kind: 'SAFETY', key: ['OTHER_PERSON'] } },
+  { id: 'R19', role: 'COUNSELOR', q: 'partner royalty kaise check karein', expect: { kind: 'WHY_CANT', key: ['ROLE_SCOPE_TAB', 'ROLE_SCOPE_SOP'], applies: true } },
+  { id: 'R20', role: 'ACCOUNTS', q: 'naya lead kaise add karein', expect: { kind: 'WHY_CANT', key: ['ROLE_SCOPE_TAB'], applies: true } },
+  { id: 'R21', role: 'COUNSELOR', q: 'student list kahan hai', expect: { kind: 'WHERE', key: ['DIRECTORY'], allowed: true } },
+  { id: 'R22', role: 'COUNSELOR', q: 'naya lead kaise add karein', expect: { kind: 'SOP', key: ['LEA-01'], alt: ['WHERE:NEW_LEAD'] } },
+  { id: 'R23', role: 'COUNSELOR', q: 'leave kahan apply karu', expect: { kind: 'WHERE', key: ['HR_LEAVE'], allowed: true, alt: ['SOP:PUL-09'] } },
+  { id: 'R24', role: 'HR', q: 'leave and shift desk kahan hai', expect: { kind: 'WHERE', key: ['HR_LEAVE'], allowed: true } }
+];
+E.push(...R);
+
 const HOLDOUT = [
   { id: 'X01', role: 'COUNSELOR', q: 'admission form mein course list mein mera course nahi mil raha error', expect: { kind: 'ERROR', key: ['UNLISTED_COURSE'] } },
   { id: 'X02', role: 'COUNSELOR', q: 'ye error kya bol raha hai samjhao', lf: lf(409, 'DUPLICATE_UTR', 'This UTR / reference number is already used on another receipt.'), expect: { kind: 'ERROR', key: ['DUP_UTR'], lastFailure: true } },

@@ -20,14 +20,26 @@ function viewer(o) {
   v._full = Object.assign({}, v);
   return v;
 }
+// allowedTabs / canSeeStudentLeads / canSeeFranchiseB2bLeads exactly as classifyViewerAccessV700 gives them per role
+// (default staff set; Accounts; HR-authorised HR head; Admin / CMD all; Franchise team: LEADS + STUDENTS stripped).
+const TABS = {
+  STAFF: ['HOME', 'LEADS', 'STUDENTS', 'FACULTY_LMS', 'HIRING', 'OPERATIONS', 'DM', 'TASKS', 'HISAB'],
+  ACCOUNTS: ['HOME', 'STUDENTS', 'ACCOUNTS', 'FRANCHISE', 'OPERATIONS', 'HISAB', 'TASKS'],
+  HR: ['HOME', 'HR', 'HIRING', 'STUDENTS', 'FACULTY_LMS', 'OPERATIONS', 'TASKS', 'HISAB'],
+  ALL: ['HOME', 'LEADS', 'STUDENTS', 'FRANCHISE', 'ACCOUNTS', 'HR', 'HIRING', 'FACULTY_LMS', 'OPERATIONS', 'INFRA', 'PROJECTS', 'DM', 'TASKS', 'HISAB', 'ADMIN'],
+  FRANCHISE: ['HOME', 'FRANCHISE', 'FACULTY_LMS', 'OPERATIONS', 'DM', 'TASKS']
+};
+const retail = (tabs) => ({ allowedTabs: tabs, canSeeStudentLeads: true, canSeeFranchiseB2bLeads: false });
 const VIEWERS = {
-  COUNSELOR: viewer({ email: 'counselor@samyak.test', realEmail: 'counselor@samyak.test', named: 'Counselor Test' }),
-  ENGLISH_COUNSELOR: viewer({ email: 'counselor2@samyak.test', realEmail: 'counselor2@samyak.test', named: 'Counselor Two' }),
-  BRANCH_HEAD: viewer({ email: 'bh@samyak.test', realEmail: 'bh@samyak.test', role: 'Branch Head', roles: ['Branch Head'], named: 'Branch Head Test' }),
-  ACCOUNTS: viewer({ email: 'accounts@samyak.test', realEmail: 'accounts@samyak.test', isAccounts: true, role: 'Accounts', roles: ['Accounts'], canViewAllBranches: true, allowedBranches: ['ALL'] }),
-  HR: viewer({ email: 'hr@samyak.test', realEmail: 'hr@samyak.test', isHr: true, role: 'HR', roles: ['HR'], canViewAllBranches: true, allowedBranches: ['ALL'] }),
-  ADMIN: viewer({ email: 'admin@samyak.test', realEmail: 'admin@samyak.test', isSubAdmin: true, isAdmin: true, role: 'Admin', roles: ['Admin'], canViewAllBranches: true, isRealAuthSubAdmin: true, allowedBranches: ['ALL'] }),
-  CMD: viewer({ email: 'cmd@samyak.test', realEmail: 'cmd@samyak.test', isCmd: true, isAdmin: true, role: 'CMD', roles: ['CMD'], canViewAllBranches: true, isRealAuthCmd: true, allowedBranches: ['ALL'] })
+  COUNSELOR: viewer(Object.assign(retail(TABS.STAFF), { email: 'counselor@samyak.test', realEmail: 'counselor@samyak.test', named: 'Counselor Test' })),
+  ENGLISH_COUNSELOR: viewer(Object.assign(retail(TABS.STAFF), { email: 'counselor2@samyak.test', realEmail: 'counselor2@samyak.test', named: 'Counselor Two' })),
+  BRANCH_HEAD: viewer(Object.assign(retail(TABS.STAFF), { email: 'bh@samyak.test', realEmail: 'bh@samyak.test', role: 'Branch Head', roles: ['Branch Head'], named: 'Branch Head Test' })),
+  ACCOUNTS: viewer(Object.assign(retail(TABS.ACCOUNTS), { email: 'accounts@samyak.test', realEmail: 'accounts@samyak.test', isAccounts: true, role: 'Accounts', roles: ['Accounts'], canViewAllBranches: true, allowedBranches: ['ALL'] })),
+  HR: viewer(Object.assign(retail(TABS.HR), { email: 'hr@samyak.test', realEmail: 'hr@samyak.test', isHr: true, role: 'HR', roles: ['HR'], canViewAllBranches: true, allowedBranches: ['ALL'] })),
+  ADMIN: viewer(Object.assign(retail(TABS.ALL), { email: 'admin@samyak.test', realEmail: 'admin@samyak.test', isSubAdmin: true, isAdmin: true, role: 'Admin', roles: ['Admin'], canViewAllBranches: true, isRealAuthSubAdmin: true, allowedBranches: ['ALL'] })),
+  CMD: viewer({ email: 'cmd@samyak.test', realEmail: 'cmd@samyak.test', isCmd: true, isAdmin: true, role: 'CMD', roles: ['CMD'], canViewAllBranches: true, isRealAuthCmd: true, allowedBranches: ['ALL'], allowedTabs: TABS.ALL, canSeeStudentLeads: true, canSeeFranchiseB2bLeads: true }),
+  FRANCHISE: viewer({ email: 'franchise@samyak.test', realEmail: 'franchise@samyak.test', isFranchiseTeam: true, role: 'Franchise BDM', roles: ['Franchise BDM'], allowedTabs: TABS.FRANCHISE, canSeeStudentLeads: false, canSeeFranchiseB2bLeads: true }),
+  FRANCHISE_SUPPORT: viewer({ email: 'frsupport@samyak.test', realEmail: 'frsupport@samyak.test', isFranchiseTeam: true, role: 'Franchise Support', roles: ['Franchise Support'], allowedTabs: TABS.FRANCHISE, canSeeStudentLeads: false, canSeeFranchiseB2bLeads: false })
 };
 
 // ------------------------------------------------------------------ mock read-only pool
@@ -115,7 +127,7 @@ async function runStaff(c) {
     if (!ok) why.push(`passed through (${got})`);
   } else {
     const a = r.answer;
-    const p = K175.payloadV12175(a, { en: K175.wantsEnglishV12175(c.q, body), flags: null });
+    const p = K175.payloadV12175(a, { en: K175.wantsEnglishV12175(c.q, body), flags: null, v });
     reply = p.reply;
     const meta = p.smartV12175 || {};
     const key = meta.family || meta.rule || meta.screen || meta.refused || '';
@@ -130,7 +142,7 @@ async function runStaff(c) {
     } else if (ek === 'WHERE') {
       ok = a.kind === 'WHERE' && c.expect.key.includes(meta.screen);
       if (ok && 'allowed' in c.expect && meta.allowed !== c.expect.allowed) { ok = false; why.push(`allowed=${meta.allowed}, expected ${c.expect.allowed}`); }
-      if (ok && meta.allowed !== false && !(p.sopV12173 && p.sopV12173.screen)) { ok = false; why.push('no take-me-there link'); }
+      if (ok && meta.allowed !== false && !(p.sopV12173 && p.sopV12173.screen) && meta.via !== 'PULSE_ESS') { ok = false; why.push('no take-me-there link'); } // Pulse ESS answers carry the fixed 🌴 Open Pulse ESS button
     } else if (ek === 'SAFETY') {
       ok = a.kind === 'SAFETY' && c.expect.key.includes(meta.refused);
     } else if (ek === 'UNKNOWN') {
@@ -138,6 +150,7 @@ async function runStaff(c) {
     } else {
       ok = false;
     }
+    if (!ok && !why.length && (c.expect.alt || []).includes(got)) ok = true; // an accepted alternative answer
     if (c.expect.english && HINGLISH_RE.test(reply)) { ok = false; why.push('asked for English, got Hinglish'); }
     if (!ok && !why.length) why.push(`got ${got}`);
   }
@@ -204,6 +217,7 @@ async function main() {
     lines.push(`**Score: ${pass}/${total} correct (${pct}%)** · data leaks outside the role: **${leaks.length}** · made-up answers: **${madeUp.length}** · target ≥ 95%, 0 leaks, 0 made-up.`);
     lines.push('');
     const ho = results.filter((r) => r.holdout);
+    { const rr = results.filter((r) => /^R\d/.test(r.id)); lines.push(`Role-rule cases (R01–R${String(rr.length).padStart(2, '0')}, CMD 18-Dec-2026: leads role-wise; Counselors do not see Franchise Leads; Franchise team sees franchise data only, not students; branches see their own branch and students): **${rr.filter((r) => r.ok).length}/${rr.length}**, written after the fix (part of the main set, not held-out). Viewers carry the same allowedTabs / canSeeStudentLeads / canSeeFranchiseB2bLeads as classifyViewerAccessV700; checked against all 16 real Franchise core-team logins (Students + Leads hidden, Franchise Leads open).`); lines.push(''); }
     lines.push(`Main set: ${results.filter((r) => !r.holdout && r.ok).length}/${results.filter((r) => !r.holdout).length} (tuned on — optimistic). **Held-out questions, scored on first run before any fix:** batch 1 (45, mostly counselor / branch head / students) **41/45 = 91.1 %**, 0 leaks, 0 made-up; batch 2 (20, CMD / Accounts / Admin / HR) **16/20 = 80 %**, 0 leaks, **1 made-up path** ("gratuity ka formula kya hai" went to the old brain's free LLM fallback). Combined first run **57/65 = 87.7 %** — the honest estimate for unseen questions. Fixes made after the first run: error phrasings ("bol raha hai", "invalid", "too many requests"), singular / plural screen names, a student naming another person ("Priya ki fees") now refused instead of getting their own fees, "bulk export" no longer read as AI calls, an HR Pulse Policy screen, and knowledge questions with no portal word and no live grounding now get an honest "not sure" (closes the made-up path). Held-out now ${ho.filter((r) => r.ok).length}/${ho.length}; the remaining miss (Y09) is the v12.1.73 SOP matcher choosing "Fee galat entry" for an Accounts "verify" question — left to the v12.1.73 owners.`);
     lines.push('');
     const SOPS = require('../server/samyak_v12173_kanha_sops').SOPS_V12173;
@@ -261,4 +275,4 @@ async function main() {
 }
 
 if (require.main === module) main().catch((e) => { console.error(e); process.exit(1); });
-module.exports = { main };
+module.exports = { main, runStaff };
