@@ -21,6 +21,11 @@
  *  N. Branch label 'RJ - Alwar (Mamta JV)' → 'RJ - Alwar' (CMD yes): snapshot + migration 002 (not applied), old/new name same centre.
  *  O. Royalty on Mamta's franchise centres behind SAMYAK_V12177_MAMTA_ROYALTY (off default | preview | on): nothing saved
  *     until on, CMD-only read-only preview (count + ₹ per centre per month, undo), every other partner's bill unchanged.
+ *  W. S-perf (18-Dec 500s on /api/v12146/leads/franchise/page and /api/v12166/sales/conversion): identical reads shared,
+ *     badge counts cached 15 s / conversion 60 s, last good answer (stale: true) on a busy-database timeout instead of a
+ *     500, READ ONLY transaction with SET LOCAL statement_timeout 6 s; franchise lead upsert retries once on a pool timeout.
+ *     Files: v12146 sales cockpit, v12166 release, v854 franchise engines — none matches the F2 money-file pattern, so
+ *     F2 / F2b / F2c / O10 need no change; W19 pins "no DDL / no index migration" for this fix.
  *  F2c: the R38/R39 money-path files may change only inside their v12177-R38/R39 marked regions. */
 const fs = require('fs');
 const path = require('path');
@@ -758,6 +763,151 @@ function check(name, cond, detail) {
     check('O11 guard + preview mounted before the v12130 / v12131 royalty routes',
       idxO.indexOf('mountMamtaRoyaltyRoutesV12177') > 0 && idxO.indexOf('mountMamtaRoyaltyRoutesV12177') < idxO.indexOf('samyakV12131Hotfix.mountSamyakV12131HotfixRoutes') &&
       idxO.indexOf('mountMamtaRoyaltyRoutesV12177') < idxO.indexOf('samyakV12130Engine.mountSamyakV12130Partner360MeetingsRoyaltyEngine'));
+  }
+
+  console.log('W. S-perf — CRM list + conversion reads stay up when the database is busy (18-Dec 500s)');
+  {
+    const SC = require(path.join(SERVER, 'samyak_v12146_sales_cockpit_engine.js'));
+    const RE = require(path.join(SERVER, 'samyak_v12166_release_engine.js'));
+    const V854 = require(path.join(SERVER, 'samyak_v854_franchise_meritto_b2b_crm_engine.js'));
+    const scSrcW = read(path.join(SERVER, 'samyak_v12146_sales_cockpit_engine.js'));
+    const reSrcW = read(path.join(SERVER, 'samyak_v12166_release_engine.js'));
+    const v854SrcW = read(path.join(SERVER, 'samyak_v854_franchise_meritto_b2b_crm_engine.js'));
+    const busy = () => new Error('PG_POOL_FAST_GUARD_V983_6500MS');
+    const tagOf = (sql) => (String(sql).match(/\/\*q:([a-z0-9_-]+)\*\//) || [])[1] || String(sql).trim().split(/\s+/).slice(0, 2).join(' ');
+    // Fake pool with connect(): every statement logged per client; a mode flag makes the list / counts / conversion slow.
+    const mkPoolW = (st) => {
+      const log = [];
+      const answer = async (sql, params) => {
+        const t = tagOf(sql); log.push({ t, sql: String(sql), params: params || [] });
+        if (/^(BEGIN|SET|COMMIT|ROLLBACK)/.test(t)) return { rows: [] };
+        if (st.fail && st.fail.test(t)) throw st.failWith ? st.failWith() : busy();
+        if (t === 'identity') return { rows: [] };
+        if (t === 'list-count') { st.counts = (st.counts || 0) + 1; return { rows: [{ n: st.total }] }; }
+        if (t === 'list-rows') { await new Promise((r) => setTimeout(r, st.delayMs || 0)); return { rows: st.rows }; }
+        if (t === 'view-counts') { st.views = (st.views || 0) + 1; return { rows: [{ MY_FOCUS: 3, LAST_7_DAYS: 2, RECENTLY_TALKED: 1, HOT_AI: 1, UNASSIGNED: 0, ALL: st.total, MINE: 1 }] }; }
+        if (t === 'v12166-conv') { st.conv = (st.conv || 0) + 1; return { rows: [{ leads: st.total, visits: 40, admissions: 10, visit_admissions: 8 }] }; }
+        return { rows: [] };
+      };
+      return { log, released: [], query: answer, connect: async function () { const self = this; return { query: answer, release(d) { self.released.push(d === true ? 'discard' : 'ok'); } }; } };
+    };
+    const viewer = { email: 'w-cmd@example.com', isEffectiveCmd: true, isCmd: true, canViewAllBranches: true, allowedBranches: ['ALL'] };
+    const depsW = (pool, nowRef) => ({ getPool: () => pool, skipWarmV12172: true, now: () => nowRef.t,
+      samyakV700: { classifyViewerAccessV700: () => viewer },
+      v854: { resolveFranchiseB2bAclV854: () => ({ allowed: true, canViewAllOwners: true, canBulkManage: true, mode: 'ADMIN' }), resolveStrictFiveRosterMemberV12126: () => null } });
+    const mkApp = () => { const h = {}; return { h, get: (p, fn) => { h['GET ' + p] = fn; }, post: (p, fn) => { h['POST ' + p] = fn; }, put() {}, patch() {}, delete() {}, use() {} }; };
+    const callW = async (fn, query, params) => {
+      const r = { code: 200, body: null, headers: {}, setHeader(k, v) { r.headers[k] = v; }, set() { return r; }, status(c) { r.code = c; return r; }, json(b) { r.body = b; return r; } };
+      await fn({ samyakVerifiedEmail: viewer.email, headers: {}, query: Object.assign({}, query), params: Object.assign({}, params), body: {} }, r);
+      return r;
+    };
+    const rowsW = [{ lead_id: 'FB2B-1', investor_name: 'Test Investor', mobile_10: '9000000001', city: 'Kota', state: 'Rajasthan', stage: 'Interested', owner_name: 'Unassigned', owner_email: '', call_count: 0, created_at: new Date(Date.UTC(2026, 11, 10)), is_mine: false, smart_tier: 5 }];
+    const nowRef = { t: Date.UTC(2026, 11, 18, 8, 19) };
+    const st = { total: 8329, rows: rowsW };
+    const poolW = mkPoolW(st);
+    const app = mkApp(); SC.mountV12146SalesCockpitRoutes(app, depsW(poolW, nowRef));
+    const page = app.h['GET /api/v12146/leads/:kind/page'];
+    const q = { view: 'MY_FOCUS', sort: 'NAME_AZ', pageSize: '200', page: '1', onlyMe: '0' };
+    const r1 = await callW(page, q, { kind: 'franchise' });
+    const pm = SC.pageMathV12146(8329, 1, 200, 1);
+    const keysBefore = ['ok', 'version', 'kind', 'view', 'requestedView', 'sort', 'onlyMe', 'sourceBucket', 'stages', 'createdFrom', 'createdTo', 'filtersV12160', 'mobileOverride', 'identity', 'rbac']
+      .concat(Object.keys(pm)).concat(['items', 'views', 'mineCount', 'queryMs']);
+    check('W1 same output shape: franchise page answers the same fields as before (no extra field when fresh), same rows, counts and paging',
+      r1.code === 200 && JSON.stringify(Object.keys(r1.body).sort()) === JSON.stringify(Array.from(new Set(keysBefore)).sort()) && r1.body.totalMatched === 8329 &&
+      r1.body.items.length === 1 && r1.body.items[0].leadId === 'FB2B-1' && r1.body.views.length === SC.SMART_VIEWS_V12146.length && r1.body.mineCount === 1, Object.keys(r1.body || {}).join(','));
+    const txLog = poolW.log.map((l) => l.t);
+    check('W2 count + rows run in one READ ONLY transaction with a 6 s server-side statement timeout (connection released, not discarded)',
+      txLog.filter((t) => t === 'BEGIN READ').length === 2 && poolW.log.some((l) => /^SET LOCAL statement_timeout = 6000$/.test(l.sql)) &&
+      txLog.indexOf('list-count') < txLog.indexOf('list-rows') && poolW.released.length === 2 && poolW.released.every((x) => x === 'ok') && SC.READ_TX_TIMEOUT_MS_V12177 < 6500);
+    // Burst: 4 identical page loads inside 2 s (08:19:08Z pattern) → one list read, one counts read.
+    const c0 = st.counts; const v0 = st.views; st.delayMs = 30;
+    nowRef.t += 20 * 1000;
+    const burst = await Promise.all([1, 2, 3, 4].map(() => callW(page, q, { kind: 'franchise' })));
+    check('W3 four identical page loads at once share one list read and one counts read (same answer to each)',
+      burst.every((r) => r.code === 200 && r.body.totalMatched === 8329) && st.counts - c0 === 1 && st.views - v0 === 1, `count reads ${st.counts - c0}, view reads ${st.views - v0}`);
+    const c1 = st.counts; const v1 = st.views;
+    nowRef.t += 5 * 1000; st.delayMs = 0;
+    const r2 = await callW(page, q, { kind: 'franchise' });
+    check('W4 the list is re-read every time (never served from cache while the database answers); badge counts cached 15 s',
+      r2.code === 200 && st.counts - c1 === 1 && st.views - v1 === 0 && SC.LIST_CACHE_V12177.freshMs === 0 && SC.VIEWS_CACHE_V12177.freshMs === 15000);
+    // Busy database: list + counts time out → last good answer (stale) instead of a 500.
+    nowRef.t += 60 * 1000; st.fail = /^(list-count|list-rows|view-counts)$/;
+    const r3 = await callW(page, q, { kind: 'franchise' });
+    check('W5 busy database (pool guard timeout) → 200 with the last good list + counts for this scope, stale: true + staleAgeS + countsStale — not a 500',
+      r3.code === 200 && r3.body.stale === true && r3.body.staleAgeS >= 60 && r3.body.countsStale === true && r3.body.totalMatched === 8329 && r3.body.items[0].leadId === 'FB2B-1' && r3.body.views.length === SC.SMART_VIEWS_V12146.length);
+    const r4 = await callW(page, Object.assign({}, q, { view: 'HOT_AI', sort: 'OLDEST', onlyMe: '1' }), { kind: 'franchise' });
+    check('W6 no last good answer for that scope → still a 500 (nothing invented, nothing from another scope)', r4.code === 500 && r4.body.ok === false);
+    st.fail = /^view-counts$/; nowRef.t += 30 * 1000;
+    const r5 = await callW(page, Object.assign({}, q, { view: 'LAST_7_DAYS', onlyMe: '1' }), { kind: 'franchise' });
+    check('W7 counts alone time out with no last good answer → the list still answers (views null, countsStale) — badges never fail the page',
+      r5.code === 200 && r5.body.views === null && r5.body.mineCount === null && r5.body.countsStale === true && r5.body.items.length === 1 && r5.body.stale === undefined);
+    st.fail = /^list-count$/; st.failWith = () => Object.assign(new Error('column x does not exist'), { code: '42703' });
+    const r6 = await callW(page, q, { kind: 'franchise' });
+    check('W8 SQL errors are never hidden behind the last good answer (42703 → 503 NOT_PROVISIONED as before)', r6.code === 503 && r6.body.code === 'SALES_COCKPIT_NOT_PROVISIONED');
+    st.fail = null; st.failWith = null;
+    nowRef.t += 11 * 60 * 1000; st.fail = /^(list-count|list-rows)$/;
+    const r7 = await callW(page, q, { kind: 'franchise' });
+    check('W9 last good answer kept 10 min only — older → 500 (no ancient lists)', r7.code === 500);
+    st.fail = null;
+    check('W10 busy / timeout classifier: guard, pool connect, pg query_timeout, statement timeout 57014 → busy; SQL errors → not busy',
+      SC.isDbBusyErrorV12177(busy()) && SC.isDbBusyErrorV12177(new Error('timeout exceeded when trying to connect')) && SC.isDbBusyErrorV12177(new Error('Query read timeout')) &&
+      SC.isDbBusyErrorV12177(Object.assign(new Error('canceling statement due to statement timeout'), { code: '57014' })) &&
+      !SC.isDbBusyErrorV12177(Object.assign(new Error('x'), { code: '42703' })) && !SC.isDbBusyErrorV12177(Object.assign(new Error('timeout'), { code: '23505' })) && !SC.isDbBusyErrorV12177(null));
+    // A statement cancelled inside the read transaction rolls back; a broken ROLLBACK discards the connection.
+    const relW = []; let qn = 0;
+    const brokenPool = { query: async () => ({ rows: [] }), connect: async () => ({ query: async (s) => { qn++; if (/^SELECT/.test(s)) throw Object.assign(new Error('canceling statement due to statement timeout'), { code: '57014' }); if (/^ROLLBACK/.test(s)) throw new Error('Connection terminated'); return { rows: [] }; }, release: (d) => relW.push(d) }) };
+    let txErr = null; try { await SC.withReadTxV12177(brokenPool, 6000, (db) => db.query('SELECT 1')); } catch (e) { txErr = e; }
+    const prevTx = process.env.SAMYAK_V12177_READ_TX; process.env.SAMYAK_V12177_READ_TX = '0';
+    let plainUsed = false; await SC.withReadTxV12177({ query: async () => ({ rows: [] }), connect: async () => { throw new Error('must not connect'); } }, 6000, async (db) => { plainUsed = typeof db.query === 'function'; });
+    if (prevTx === undefined) delete process.env.SAMYAK_V12177_READ_TX; else process.env.SAMYAK_V12177_READ_TX = prevTx;
+    check('W11 cancelled read → error surfaces (57014), broken connection discarded; kill switch SAMYAK_V12177_READ_TX=0 → plain pool.query',
+      txErr && txErr.code === '57014' && relW.length === 1 && relW[0] === true && plainUsed && /SAMYAK_V12177_READ_TX/.test(scSrcW));
+    // /api/v12166/sales/conversion — same fields, cached 60 s, last good count when busy.
+    const stC = { total: 200 }; const poolC = mkPoolW(stC); const nowC = { t: Date.UTC(2026, 11, 18, 9, 27) };
+    const appC = mkApp(); RE.mountV12166Routes(appC, depsW(poolC, nowC));
+    const conv = appC.h['GET /api/v12166/sales/conversion'];
+    const k1 = await callW(conv, { kind: 'franchise', days: '30' });
+    const keysConv = ['ok', 'kind', 'days', 'ms', 'leads', 'visits', 'admissions', 'leadToVisitPct', 'visitToAdmissionPct', 'leadToAdmissionPct'];
+    check('W12 conversion: same fields and numbers as before (Lead → Visit 20 %, Visit → Admission 20 %)',
+      k1.code === 200 && JSON.stringify(Object.keys(k1.body).sort()) === JSON.stringify(keysConv.slice().sort()) && k1.body.leads === 200 && k1.body.leadToVisitPct === 20 && k1.body.visitToAdmissionPct === 20 && k1.body.leadToAdmissionPct === 5,
+      JSON.stringify(k1.body));
+    const convSql = (poolC.log.find((l) => l.t === 'v12166-conv') || {}).sql || '';
+    const kb = await Promise.all([1, 2, 3].map(() => callW(conv, { kind: 'franchise', days: '30' })));
+    check('W13 conversion count cached 60 s per scope; heavy-read tagged; runs in the read transaction',
+      kb.every((r) => r.code === 200 && r.body.leads === 200) && stC.conv === 1 && /\/\*q:v12166-conv\*\/ \/\* samyak:heavy-read \*\//.test(convSql) &&
+      poolC.log.some((l) => /^SET LOCAL statement_timeout/.test(l.sql)) && RE.mountV12166Routes && SC.CONV_CACHE_V12177.freshMs === 60000);
+    nowC.t += 2 * 60 * 1000; stC.fail = /^v12166-conv$/;
+    const k2 = await callW(conv, { kind: 'franchise', days: '30' });
+    check('W14 slow 30-day count (timeout) → last good count, 200 + stale: true — not "Could not count right now"', k2.code === 200 && k2.body.stale === true && k2.body.staleAgeS >= 120 && k2.body.leads === 200 && k2.body.leadToVisitPct === 20);
+    const k3 = await callW(conv, { kind: 'franchise', days: '7' });
+    check('W15 no last good count for that window → the same 500 as before ({ ok: false, error: "Could not count right now." })',
+      k3.code === 500 && JSON.stringify(k3.body) === JSON.stringify({ ok: false, error: 'Could not count right now.' }));
+    stC.fail = null;
+    check('W16 conversion route can no longer hang on a scope error (buildScope rejection → 500 answer)', /buildScopeV12146\([^\n]*\)\.catch\(\(\) => null\)/.test(reSrcW));
+    // Lead intake: one retry on a pool timeout before the dead-letter; the write stays the single mobile_10 upsert.
+    const ingestLog = []; let calls = 0;
+    const ingPool = { query: async (sql) => { const s = String(sql); ingestLog.push(s.trim().split(/\s+/).slice(0, 3).join(' ')); if (/^\s*INSERT INTO franchise_b2b_leads_v854/.test(s)) { calls++; if (calls === 1) throw busy(); } return { rows: [] }; } };
+    const lead = { leadId: 'FB2B-99001', mobile10: '9000000099', investorName: 'W Test', stage: 'New', source: 'Facebook' };
+    const pr = await V854.persistLeadToPgV854(ingPool, lead, false, { path: 'w-test', source: 'Facebook' });
+    const dl = ingestLog.filter((s) => /deadletter/i.test(s)).length;
+    const ingPool2 = { query: async (sql) => { const s = String(sql); ingestLog.push(s.trim().split(/\s+/).slice(0, 3).join(' ')); if (/^\s*INSERT INTO franchise_b2b_leads_v854/.test(s)) throw busy(); return { rows: [] }; } };
+    const pr2 = await V854.persistLeadToPgV854(ingPool2, Object.assign({}, lead, { leadId: 'FB2B-99002' }), false, { path: 'w-test', source: 'Facebook' });
+    const ingPool3 = { query: async (sql) => { if (/^\s*INSERT INTO franchise_b2b_leads_v854/.test(String(sql))) throw Object.assign(new Error('bad value'), { code: '22P02' }); return { rows: [] }; } };
+    let ins3 = 0; const ingPool3c = { query: async (sql, p) => { if (/^\s*INSERT INTO franchise_b2b_leads_v854/.test(String(sql))) ins3++; return ingPool3.query(sql, p); } };
+    const pr3 = await V854.persistLeadToPgV854(ingPool3c, Object.assign({}, lead, { leadId: 'FB2B-99003' }), false, { path: 'w-test' });
+    check('W17 franchise lead persist: pool timeout → one retry (saved, no dead-letter); twice → dead-letter; SQL error → dead-letter at once (no retry)',
+      pr.ok === true && pr.retried === true && calls === 2 && dl === 0 && pr2.ok === false && /PG_POOL_FAST_GUARD/.test(pr2.error) && pr3.ok === false && ins3 === 1 &&
+      V854.isTransientPoolTimeoutV12177(busy()) && !V854.isTransientPoolTimeoutV12177(Object.assign(new Error('timeout'), { code: '57014' })));
+    check('W18 no duplicate lead on retry: the write is still the single INSERT … ON CONFLICT (mobile_10) DO UPDATE (dedupe kept)',
+      /INSERT INTO franchise_b2b_leads_v854 \([\s\S]{0,2000}?ON CONFLICT \(mobile_10\) DO UPDATE SET/.test(v854SrcW) && /isTransientPoolTimeoutV12177\(e\)\) \{[\s\S]{0,300}continue;/.test(v854SrcW));
+    // Scope: no index is created for this fix (EXPLAIN: base filter keeps 99 % of rows, the 30-day window 82 % → Seq Scan
+    // stays the right plan); the new code issues SELECTs + BEGIN READ ONLY / SET LOCAL / COMMIT / ROLLBACK only.
+    const perfRegion = scSrcW.slice(scSrcW.indexOf('v12.1.77 S-perf (Gate 195 W)'), scSrcW.indexOf('// Core list query'));
+    const migDir = path.join(PORTAL, 'migrations', 'v12177');
+    const migs = fs.existsSync(migDir) ? fs.readdirSync(migDir).map((f) => read(path.join(migDir, f))).join('\n') : '';
+    check('W19 no DDL / write in the S-perf code and no index migration on franchise_b2b_leads_v854 for this fix',
+      perfRegion.length > 500 && !/\b(CREATE|ALTER|DROP|INSERT|UPDATE|DELETE)\b/.test(perfRegion.replace(/\/\/[^\n]*/g, '')) &&
+      /BEGIN READ ONLY/.test(perfRegion) && /SET LOCAL statement_timeout/.test(perfRegion) && !/CREATE INDEX[^;]*franchise_b2b_leads_v854/i.test(migs));
   }
 
   console.log('F. Invariants');

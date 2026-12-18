@@ -884,18 +884,33 @@ function mountV12166Routes(app, deps = {}) {
     const pool = db(res); if (!pool) return;
     const kind = cleanLow(req.query.kind) === 'retail' ? 'retail' : 'franchise';
     const s146 = require('./samyak_v12146_sales_cockpit_engine');
-    const S = await s146.buildScopeV12146(kind, Object.assign({}, req, { query: {} }), Object.assign({ samyakV700: deps.samyakV700 }, deps), pool);
+    // v12.1.77 (Gate 195 W): an exception here used to leave the request hanging (async handler, no catch).
+    const S = await s146.buildScopeV12146(kind, Object.assign({}, req, { query: {} }), Object.assign({ samyakV700: deps.samyakV700 }, deps), pool).catch(() => null);
+    if (!S) return res.status(500).json({ ok: false, error: 'Could not count right now.' });
     if (S.deny) return res.status(S.deny.status).json({ ok: false, code: S.deny.code, error: S.deny.error });
     const days = Math.max(1, Math.min(365, parseInt(req.query.days || '30', 10) || 30));
     const conds = S.conds.slice(); const params = S.params.slice();
     params.push(days); conds.push(`${S.K.created} >= NOW() - ($${params.length}::int * INTERVAL '1 day')`);
     const t0 = Date.now();
-    const r = await pool.query(`/*q:v12166-conv*/ SELECT COUNT(*)::int AS leads, COUNT(*) FILTER (WHERE ${S.K.visited})::int AS visits,
+    // v12.1.77: 18-Dec 500 ×5 (9–22 s) — the 30-day count is one Seq Scan (cost ~3.2k, 82 % of rows in the window, so no
+    // index helps); it timed out waiting behind a busy pool. Now: cached 60 s per scope, identical counts in flight shared,
+    // run in a READ ONLY transaction with a 6 s server-side statement timeout, and a busy database answers with the
+    // last good count for this scope (≤ 30 min, stale: true). Same fields as before.
+    const sql = `/*q:v12166-conv*/ /* samyak:heavy-read */ SELECT COUNT(*)::int AS leads, COUNT(*) FILTER (WHERE ${S.K.visited})::int AS visits,
         COUNT(*) FILTER (WHERE ${S.K.converted})::int AS admissions, COUNT(*) FILTER (WHERE ${S.K.visited} AND ${S.K.converted})::int AS visit_admissions
-      FROM ${S.K.table} WHERE ${conds.join(' AND ')}`, params).catch((e) => ({ rows: [], err: e }));
-    if (!r.rows.length) return res.status(500).json({ ok: false, error: 'Could not count right now.' });
-    const m = conversionMetricsV12166({ leads: r.rows[0].leads, visits: r.rows[0].visits, admissions: r.rows[0].admissions, visitAdmissions: r.rows[0].visit_admissions });
-    return res.json(Object.assign({ ok: true, kind, days, ms: Date.now() - t0 }, m));
+      FROM ${S.K.table} WHERE ${conds.join(' AND ')}`;
+    const nowFn = typeof deps.now === 'function' ? deps.now : Date.now;
+    const got = await s146.cachedReadV12177(pool, s146.cacheKeyV12177(['v12166-conv', kind, days, conds, params]),
+      () => s146.withReadTxV12177(pool, s146.READ_TX_TIMEOUT_MS_V12177, (q) => q.query(sql, params)).then((r) => {
+        const row = r && r.rows && r.rows[0];
+        if (!row) throw new Error('no count row');
+        return row;
+      }), Object.assign({ tag: 'v12166-conv', now: nowFn }, s146.CONV_CACHE_V12177))
+      .catch((e) => { console.warn('[v12.1.77] conversion count failed', (e && e.code) || (s146.isDbBusyErrorV12177(e) ? 'DB_BUSY' : 'n/a')); return null; }); // kind only
+    if (!got || !got.value) return res.status(500).json({ ok: false, error: 'Could not count right now.' });
+    const row = got.value;
+    const m = conversionMetricsV12166({ leads: row.leads, visits: row.visits, admissions: row.admissions, visitAdmissions: row.visit_admissions });
+    return res.json(Object.assign({ ok: true, kind, days, ms: Date.now() - t0 }, m, got.stale ? { stale: true, staleAgeS: Math.round(got.ageMs / 1000) } : {}));
   });
   app.get('/api/v12166/sales/sla-board', async (req, res) => {
     const v = gate(req, res, (x) => x.isCmd || x.isSubAdmin || x.isFranchiseTeam || /counsel|manager/i.test(cleanStr(x.role))); if (!v) return;
