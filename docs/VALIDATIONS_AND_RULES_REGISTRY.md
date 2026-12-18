@@ -1180,3 +1180,12 @@
 | **Every form submits** | same | Each operational form filled with test data (proof file ≥ 8 KB) and submitted | Submit that does nothing = **release blocked**; stopped by the form's own validation = warning | None |
 | **Never touches live data** | same (Gate 192 F2–F3) | Whole run | Local test copy only (refuses any other base); read-only DB transaction; every non-GET answered in the browser; other origins aborted; sign-out / print / download / call / WhatsApp / tel / mailto never clicked | None |
 | **Staged go-live + rollback** | Cloud Run traffic | GREEN robot | Small share first, then 100 % at zero 5xx; `<10 s` rollback tags kept (≤ 6 tags; always `v1057-fallback` and the previous release) | Roll back on any 5xx |
+
+## 53p. v12.1.73p Attendance selfie "look good" touch-up (display only; CMD-approved 18-Dec-2026) — **branch `feat/attendance-photo-beautify`, not deployed**
+
+| Rule | Where | Trigger | Outcome | Override |
+|---|---|---|---|---|
+| **Look is display only** | `.s173-look` CSS, `lookTouchUpPixels` / `lookSnapshot` (`samyak-v12173-release.js`) | Pulse punch sheet opened / punch accepted | Preview styled by CSS; 160 px touched-up thumbnail in the confirmation and today's row | — |
+| **Original never altered** | `runLiveness(fa, video…)`, `POST /api/v12173/pulse/punch`, `/enroll` | Any punch / enrollment | Face engine reads raw `[data-v]` frames; requests carry no image (descriptor only) | None |
+| **Display copy never leaves the device** | `localStorage` `s173LookV1` (last 8) | Accepted punch | Never uploaded, never used for face matching or audits | — |
+| **No geometry / no choices** | same | — | Colour, light, skin smoothing, mild sharpening only; no filter buttons | — |

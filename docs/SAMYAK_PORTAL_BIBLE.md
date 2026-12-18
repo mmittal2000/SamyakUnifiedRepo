@@ -1293,6 +1293,13 @@ Interactive time is now bound by the API chain, not by assets: `/api/auth/me` th
 - **Partners 1440 Classic overflow — not reproduced.** The UX robot (1440×900, 1280, 390×844 Mobile App Mode) measured 0 geometry failures (504/0) on the local harness, which lacks live Partner permissions. The v12.1.72 finding ("Partner 360°" sub-tab ending at 1719 px in Classic CMD) is carried to v12.1.74 for a live re-check.
 - **Gate 192** (`portal/tests/test_v12173_gate192_suite.js`): 99 checks (F1–F5: release rule R-REL-01 robot + certificate prefill fix; plus the data-trust suite `test_v12173_gate192_data_trust_suite.js`, 60 checks) — routing, savepoint fix, form validation + classifier, SOP corpus / audience / intercept, policy evaluator, crypto, challenge, routes on a real Express app (401 signed out on 15 routes, 403 CMD-only for Sub-Admin / staff / Partner / HR, ESS 410, Kanha intercept vs live brain), invariants (no money writes, GAS frozen, receipt pause, no secrets, assets + bundles).
 
+### 2.48p `v12.1.73p` Attendance selfie "look good" touch-up — display only (CMD-approved 18-Dec-2026) — **BRANCH `feat/attendance-photo-beautify`, NOT DEPLOYED**
+
+- **What staff see.** In the Samyak Pulse punch sheet (`samyak-v12173-release.js` / `.css`, desktop + phone) the live camera preview has a fixed natural look: brightness 1.06, contrast 0.97, saturation 1.06, slight warmth (`sepia .06`) plus a soft-focus twin video (`.s173-look-soft`, blur 1.6 px, 28 %). No filter buttons. After the server accepts a punch, a 160 px touched-up thumbnail (`lookTouchUpPixels`: YCbCr skin-only smoothing, mild unsharp mask elsewhere, gamma lift only on dim selfies, +3 % red / −3 % blue) shows in the confirmation and in today's row of the punch sheet.
+- **Original stays untouched.** Face matching, liveness and enrollment read the raw `[data-v]` video frames (CSS never alters them — verified in Chrome: 0-pixel difference). The punch and enroll requests carry no image (only the face descriptor, as before; Pulse stores no photo). The display copy lives only in this browser (`localStorage` `s173LookV1`, last 8), is never uploaded, and never feeds face matching or audits. No geometry changes (face shape never altered).
+- **Not changed.** The older v12.1.27 cockpit selfie upload (`/api/v12127/pulse/punch`, proof stored as uploaded) and the retired v12.1.45 ESS page are untouched.
+- **Tests.** `portal/tests/test_v12173p_photo_lookgood_suite.js` 16/16; Gate 192 99/99.
+
 ---
 
 ## 3. Canonical Routes & Canonical PostgreSQL Tables Registry
