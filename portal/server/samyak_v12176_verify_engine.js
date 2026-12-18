@@ -187,7 +187,8 @@ async function classifyFreshV12176(pool) {
   const ctx = await EV.loadEvidenceContextV12176(pool, items);
   const classified = EV.classifyAllV12176(items, ctx);
   const byId = new Map(classified.map((c) => [c.id, c]));
-  return { at: Date.now(), byId, classified, summary: EV.summarizeV12176(classified), plan: EV.settlePlanV12176(classified) };
+  const itemById = new Map(items.map((i) => [i.item_id, i]));
+  return { at: Date.now(), byId, classified, ctx, itemById, summary: EV.summarizeV12176(classified), plan: EV.settlePlanV12176(classified), autoPlan: EV.autoVerifyPlanV12176(classified) };
 }
 function classifiedCachedV12176(pool) {
   const now = Date.now();
@@ -234,6 +235,33 @@ function categoriesForViewerV12176(data, items, v) {
     return out;
   });
   return cats;
+}
+
+// ============================================================================
+// Decisions (CMD 19-Dec-2026): one card per item a person decides, Yes (count it) / No (it's a duplicate);
+// the system's own settlements listed under "Auto-verified / Action taken".
+// ============================================================================
+const DECIDE_TAG_V12176 = Object.freeze({ COUNT: 'COUNT', DUPLICATE: 'DUPLICATE' });
+/** The decision behind a stored answer: a decide-route answer carries "COUNT:" / "DUPLICATE:" in its note. */
+function decisionOfAnswerV12176(a) {
+  if (!a) return null;
+  const m = /^(COUNT|DUPLICATE):\s?/.exec(cleanStr(a.note));
+  return { decision: m ? m[1] : '', legacy: !m, answer: a.answer, note: m ? cleanStr(a.note).slice(m[0].length) : cleanStr(a.note), by: a.by, at: a.at };
+}
+function writesStateV12176() {
+  return { settleWrites: EV.settleSwitchOnV12176() ? 'ON' : 'OFF', autoVerify: EV.autoVerifyModeV12176(), settleEnv: EV.SETTLE_SWITCH_ENV_V12176, autoEnv: EV.AUTO_VERIFY_ENV_V12176 };
+}
+function decisionItemV12176(it, cls, data, v) {
+  const card = EV.decisionCardV12176(it, cls, data.ctx);
+  return Object.assign({ id: it.item_id, kind: cls.decision.kind, state: cls.decision.state, category: cls.category, partnerJv: Boolean(cls.partner), canDecide: Boolean(v.answers && !v.viewAs && cls.decision.kind === 'ASK'), answer: decisionOfAnswerV12176(it.answer) }, card);
+}
+async function auditRowsV12176(pool) {
+  const r = await pool.query(`/*q:v12176-audit samyak:heavy-read*/ SELECT fix_batch, table_name, record_id, action, change_json, reason, created_at
+      FROM samyak_data_fix_audit_v12173 WHERE fix_batch LIKE 'v12176%' ORDER BY created_at DESC, audit_id DESC LIMIT 500`).catch(() => ({ rows: [] }));
+  return (r.rows || []).map((x) => {
+    const c = x.change_json && typeof x.change_json === 'object' ? x.change_json : {};
+    return { batch: cleanStr(x.fix_batch), formId: cleanStr(x.record_id), action: cleanStr(x.action), to: cleanStr(c.settlement_status), twin: cleanStr(c.keptFormId || c.keepId || c.twin || ''), proof: cleanStr(c.proof).slice(0, 80), item: cleanStr(c.item), amountRs: Number(c.amountRs) || 0, reason: cleanStr(x.reason).slice(0, 160), at: x.created_at };
+  });
 }
 
 // ============================================================================
@@ -305,7 +333,8 @@ function mountV12176Routes(app, deps = {}) {
     if (!v.answers) return res.json({ ok: true, version: VER_V12176, has: false, pending: 0, role: roleLabelV12176(v) });
     return guard(async (_q, r2, vv, pool) => {
       const [data, items] = await Promise.all([classifiedCachedV12176(pool), loadAllCachedV12176(pool)]);
-      const pending = items.filter((it) => !it.answer && (data.byId.get(it.item_id) || {}).category === 'REAL_CONFLICT').length;
+      // waiting = every item a person decides (Yes / No) that nobody has answered yet
+      const pending = items.filter((it) => !it.answer && ((data.byId.get(it.item_id) || {}).decision || {}).kind === 'ASK').length;
       return r2.json({ ok: true, version: VER_V12176, has: true, pending, role: roleLabelV12176(vv), isCmd: vv.isCmd });
     }, { soft: true })(req, res);
   });
@@ -389,6 +418,67 @@ function mountV12176Routes(app, deps = {}) {
     return res.json({ ok: true, recorded: rows.length, amountRs: rows.reduce((s, x) => s + (Number(x.it.amount_rs) || 0), 0), recordedOnly: true });
   }, { verifier: true }));
 
+  // Full insight: one card per item a person decides + what the system settled itself (read-only).
+  app.get('/api/v12176/verify/decisions', guard(async (req, res, v, pool) => {
+    const [data, items, audit] = await Promise.all([classifiedCachedV12176(pool), loadAllCachedV12176(pool), auditRowsV12176(pool)]);
+    const rows = items.map((it) => ({ it, cls: data.byId.get(it.item_id) })).filter((x) => x.cls && x.cls.decision);
+    const pick = (k) => rows.filter((x) => x.cls.decision.kind === k).map((x) => decisionItemV12176(x.it, x.cls, data, v));
+    const ask = pick('ASK').sort((a, b) => Number(Boolean(a.answer)) - Number(Boolean(b.answer)) || b.what.amountRs - a.what.amountRs);
+    const auto = pick('AUTO_TWIN').sort((a, b) => b.what.amountRs - a.what.amountRs);
+    const info = pick('INFO').filter((x) => x.state === 'THIRD_LIVE_COPY').sort((a, b) => b.what.amountRs - a.what.amountRs);
+    // settled by an approved clean-up (keptFormId / voidedBy v12176-verify-cmd-yes-…): reason, twin and proof from its audit row
+    const auditBy = new Map(); for (const x of audit) if (!auditBy.has(x.formId)) auditBy.set(x.formId, x);
+    const byAction = pick('INFO').filter((x) => x.state === 'SETTLED_BY_ACTION').map((x) => {
+      const au = auditBy.get(x.what.formId) || null;
+      return Object.assign(x, { audit: au ? { batch: au.batch, reason: au.reason, twin: au.twin, proof: au.proof, at: au.at } : null });
+    }).sort((a, b) => b.what.amountRs - a.what.amountRs);
+    const already = rows.filter((x) => x.cls.decision.kind === 'INFO' && !['THIRD_LIVE_COPY', 'SETTLED_BY_ACTION'].includes(x.cls.decision.state)).length;
+    return res.json({
+      ok: true, version: VER_V12176, isCmd: v.isCmd, viewAs: v.viewAs, writes: writesStateV12176(),
+      counts: { ask: ask.length, waiting: ask.filter((x) => !x.answer).length, autoTwins: auto.length, thirdCopy: info.length, settledByAction: byAction.length, provenAlready: already, actionsTaken: audit.length },
+      ask, autoVerified: auto, thirdCopy: info, settledByAction: byAction, actionsTaken: audit,
+      note: EV.settleSwitchOnV12176() ? 'Writes are ON: the CMD can apply recorded decisions.' : 'Your Yes / No is saved as your decision. Money changes happen only when the CMD turns writes on.'
+    });
+  }, { verifier: true }));
+
+  // Yes (count it) / No (it's a duplicate) on one item that needs a person. Recorded only (append-only answers);
+  // money changes need the CMD's writes switch. A read-only database (test copy) answers 200 saved:false, never 5xx.
+  app.post('/api/v12176/verify/decide', guard(async (req, res, v, pool) => {
+    if (v.viewAs) return res.status(403).json({ ok: false, code: 'VIEW_AS_READ_ONLY_V12176', error: 'View-As is read-only. Sign in as yourself to answer.' });
+    const body = req.body || {};
+    const id = cleanStr(body.id).slice(0, 120);
+    const decision = cleanStr(body.decision).toUpperCase();
+    const note = cleanStr(body.note).slice(0, 480);
+    if (!DECIDE_TAG_V12176[decision]) return res.status(400).json({ ok: false, error: 'Choose Yes (count it) or No (it is a duplicate).' });
+    const data = await classifiedCachedV12176(pool);
+    const cls = data.byId.get(id);
+    if (!cls) return res.status(404).json({ ok: false, error: 'Item not found.' });
+    if (!cls.decision || cls.decision.kind !== 'ASK') return res.status(409).json({ ok: false, code: 'SYSTEM_SETTLED_V12176', error: 'The system settles this one — nothing to answer.' });
+    try {
+      await pool.query(`INSERT INTO samyak_verify_answers_v12176 (item_id, stage, answer, note, answered_by_email, answered_by_name, answered_by_role) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+        [id, v.stage, decision === 'COUNT' ? 'YES' : 'NO', `${decision}: ${note}`.trim(), v.realEmail, v.name, roleLabelV12176(v)]);
+    } catch (e) {
+      if (e && (e.code === '25006' || /read-only transaction/i.test(cleanStr(e.message)))) return res.json({ ok: true, saved: false, readOnly: true, id, decision, message: 'Not saved: this copy of the database is read-only.' });
+      throw e;
+    }
+    clearAllCacheV12176();
+    return res.json({ ok: true, saved: true, id, decision, recordedOnly: true, moneyApplied: false,
+      message: EV.settleSwitchOnV12176() ? 'Saved. The CMD applies it with the writes switch on.' : 'Saved as your decision. Money changes happen only when the CMD turns writes on.' });
+  }, { verifier: true }));
+
+  // The system's own twin settle (CMD; status only, ₹0). Needs SAMYAK_V12176_AUTO_VERIFY_TWINS=on AND every settle lock
+  // (SAMYAK_V12176_SETTLE_WRITES=1, the CMD himself, confirm phrase, backup table); dry run unless dryRun:false.
+  app.post('/api/v12176/verify/auto-verify', guard(async (req, res, v, pool) => {
+    const mode = EV.autoVerifyModeV12176();
+    if (mode !== 'on') return res.status(423).json({ ok: false, code: 'AUTO_VERIFY_NOT_ON_V12176', mode, error: `Automatic twin settle is "${mode}" — it lists what it would settle; the CMD turns it on.` });
+    if (!EV.settleSwitchOnV12176()) return res.status(423).json({ ok: false, code: 'SETTLE_SWITCH_OFF_V12176', error: 'Money changes are switched off. They need the CMD\'s explicit yes (server switch).' });
+    const body = req.body || {};
+    const data = await classifyFreshV12176(pool);
+    const r = await EV.applySettlementV12176(pool, data.autoPlan, { viewer: v, confirm: body.confirm, dryRun: body.dryRun !== false, batch: `v12176-autotwin-${new Date().toISOString().slice(0, 10)}` });
+    if (r.ok && !r.dryRun) { clearClassCacheV12176(); clearAllCacheV12176(); }
+    return res.status(r.ok ? 200 : (r.code === 'CMD_ONLY_V12176' ? 403 : 409)).json(r);
+  }, { cmd: true }));
+
   // What settling the evidence groups WOULD change (CMD; read-only).
   app.get('/api/v12176/verify/settle/plan', guard(async (req, res, v, pool) => {
     const data = await classifiedCachedV12176(pool);
@@ -446,5 +536,5 @@ function startV12176BootJobs(deps = {}) {
 module.exports = {
   VER_V12176, GATE_V12176, STAGES_V12176, SCHEMA_SQL_V12176,
   mountV12176Routes, startV12176BootJobs, ensureSchemaV12176,
-  viewerV12176, withStateV12176, clearAllCacheV12176, clearClassCacheV12176, publicItemV12176, categoriesForViewerV12176, brKey, personKey
+  viewerV12176, withStateV12176, clearAllCacheV12176, decisionOfAnswerV12176, writesStateV12176, clearClassCacheV12176, publicItemV12176, categoriesForViewerV12176, brKey, personKey
 };

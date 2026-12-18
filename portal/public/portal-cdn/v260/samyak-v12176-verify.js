@@ -5,6 +5,10 @@
  *  money changes stay switched off until the CMD says yes) · Needs Shankar (tabs New · Due · Expense · Hisab ·
  *  Custodian · Bank; plain cards: issue, why it matters, ₹ impact, our recommendation, Yes / No). Answers are only
  *  recorded. Opens by itself once per session while answers are waiting.
+ *  v12.1.76 (CMD 19-Dec-2026): "Needs your Yes / No" — one card per held / doubtful item (what it is, why doubtful,
+ *  what it clashes with and how, ₹ of Yes and of No, our recommendation; Yes — count it / No — it's a duplicate,
+ *  recorded only) — and "✅ Auto-verified / Action taken" (twins of a live entry the system settles, third live
+ *  copies, the settle audit log; read-only).
  *  Also: a same-day duplicate-admission warning on the NEW admission form (warns, never blocks).
  * ============================================================================ */
 (function () {
@@ -39,7 +43,11 @@
     '.s176-cat { background:#fff; border:1px solid #e2e8f0; border-radius:14px; padding:12px; margin-bottom:10px; } .s176-cat-h { display:flex; align-items:center; gap:8px; font-size:15px; } .s176-amt { margin-left:auto; font-weight:800; }',
     '.s176-grp { background:#f8fafc; border:1px dashed #cbd5e1; border-radius:12px; padding:8px 10px; margin:6px 0; display:flex; flex-wrap:wrap; gap:6px; align-items:center; } .s176-grp > div { flex:1 1 260px; }',
     '.s176-lead { font-size:14px; margin:4px 0 2px; } .s176-small { font-size:12px; margin-bottom:8px; }',
-    '@media (max-width: 820px) { .s176-cmp { grid-template-columns:1fr; } .s176-sum { grid-template-columns:repeat(2,minmax(0,1fr)); } .s176-q { font-size:14px; } }'
+    '.s176-sec { font-size:15px; margin:14px 0 6px; } .s176-dcard { background:#fff; border:1px solid #fde68a; border-left:4px solid #f59e0b; border-radius:14px; padding:12px; margin-bottom:10px; } .s176-dcard.is-done { border-color:#86efac; border-left-color:#16a34a; background:#f8fafc; }',
+    '.s176-kv { display:grid; grid-template-columns:120px minmax(0,1fr); gap:2px 8px; font-size:12.5px; margin:6px 0; } .s176-kv span:nth-child(odd) { color:#64748b; }',
+    '.s176-ch { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin:8px 0; } .s176-ch > div { border-radius:10px; padding:8px 10px; font-size:12.5px; } .s176-ch .y { background:#f0fdf4; border:1px solid #bbf7d0; } .s176-ch .n { background:#fef2f2; border:1px solid #fecaca; }',
+    '.s176-auto { width:100%; border-collapse:collapse; background:#fff; border:1px solid #e2e8f0; font-size:12px; margin-bottom:10px; } .s176-auto th, .s176-auto td { text-align:left; padding:6px 8px; border-top:1px solid #e2e8f0; vertical-align:top; } .s176-auto th { background:#f0fdf4; }',
+    '@media (max-width: 820px) { .s176-cmp, .s176-ch { grid-template-columns:1fr; } .s176-kv { grid-template-columns:96px minmax(0,1fr); } .s176-auto { display:block; overflow-x:auto; } .s176-sum { grid-template-columns:repeat(2,minmax(0,1fr)); } .s176-q { font-size:14px; } }'
   ].join('\n');
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -164,8 +172,11 @@
       box.innerHTML = header(r) +
         '<div class="s176-lead"><b>' + r.total + '</b> items checked. We close <b>' + (r.total - r.forAPerson) + '</b> from evidence; <b>' + conflict.pending + '</b> wait for your Yes / No.</div>' +
         '<div class="s176-muted s176-small">' + esc(r.note || '') + '</div>' +
+        '<div data-s176-dec><div class="s176-muted s176-pad">Loading the items that need you…</div></div>' +
+        '<h3 class="s176-sec">All checked items by group</h3>' +
         (r.categories || []).map(function (c) { return catCard(c, r); }).join('');
       wire(box);
+      var dec = box.querySelector('[data-s176-dec]'); if (dec) paintDecisions(dec);
       var body = box.querySelector('[data-s176-body]'); if (body) paintList(body);
     });
   }
@@ -234,6 +245,75 @@
       if (!r.ok) { window.alert(r.error || 'Not possible right now.'); return; }
       var n = (r.results || []).filter(function (x) { return x.result === 'WOULD_CHANGE'; }).length;
       window.alert('Dry run: ' + n + ' entries would change. Nothing was saved.');
+    });
+  }
+  // ------------------------------------------------------------------ decisions: one card per item a person decides (CMD 19-Dec)
+  var KIND_STATE = { ALREADY: 'Already settled', PREVIEW: 'Would settle (preview)', READY: 'Ready — CMD applies', THIRD_LIVE_COPY: 'Already counted by a third live copy', PLANNED: 'Planned' };
+  function paintDecisions(host) {
+    api('GET', '/api/v12176/verify/decisions').then(function (r) {
+      if (!document.body.contains(host)) return;
+      if (!r.ok) { host.innerHTML = '<div class="s176-err s176-pad">' + esc(r.error || 'Could not load the decisions — try again.') + '</div>'; return; }
+      var w = r.writes || {};
+      V.pending = r.counts.waiting; pin();
+      var head = '<h3 class="s176-sec">❓ Needs your Yes / No <span class="s176-chip">' + r.counts.waiting + ' waiting</span></h3>' +
+        '<div class="s176-muted s176-small">' + esc(r.note || '') + ' Writes: <b>' + esc(w.settleWrites || 'OFF') + '</b> · automatic twin settle: <b>' + esc(w.autoVerify || 'preview') + '</b></div>';
+      var ask = (r.ask || []).map(decisionCard).join('') || '<div class="s176-pad">🎉 Nothing needs your decision.</div>';
+      host.innerHTML = head + ask + autoSection(r);
+      var byId = {}; (r.ask || []).forEach(function (it) { byId[it.id] = it; });
+      host.querySelectorAll('[data-s176-ditem]').forEach(function (row) {
+        var it = byId[row.getAttribute('data-s176-ditem')];
+        row.querySelectorAll('[data-s176-dec-btn]').forEach(function (b) { b.onclick = function () { decide(row, it, b); }; });
+      });
+    });
+  }
+  function kv(rows) { return '<div class="s176-kv">' + rows.filter(function (x) { return x[1] !== '' && x[1] != null; }).map(function (x) { return '<span>' + esc(x[0]) + '</span><span>' + x[1] + '</span>'; }).join('') + '</div>'; }
+  function decLabel(d) { return d === 'COUNT' ? 'Yes — count it' : (d === 'DUPLICATE' ? 'No — duplicate' : ''); }
+  function decisionCard(it) {
+    var w = it.what || {}; var c = it.clash;
+    var a = it.answer;
+    var done = a ? '<div class="s176-done" data-s176-ddone>✓ ' + (a.legacy ? 'Answered ' + (a.answer === 'YES' ? 'Yes' : 'No') + ' (earlier question)' : esc(decLabel(a.decision))) + (a.by ? ' by ' + esc(a.by) : '') + (a.note ? ' — “' + esc(a.note) + '”' : '') + '</div>' : '<div class="s176-done" data-s176-ddone hidden></div>';
+    var acts = it.canDecide ? '<div class="s176-act"><button type="button" class="s176-btn s176-yes" data-s176-dec-btn="COUNT">✓ Yes — count it</button><button type="button" class="s176-btn s176-no" data-s176-dec-btn="DUPLICATE">✕ No — it\'s a duplicate</button>' +
+      '<input class="s176-in" maxlength="400" placeholder="Note (optional)" data-s176-dnote></div><div class="s176-muted" data-s176-dmsg hidden></div>' : '';
+    return '<div class="s176-dcard' + (a ? ' is-done' : '') + '" data-s176-ditem="' + esc(it.id) + '">' +
+      '<div class="s176-meta"><b>' + esc(w.type || 'entry') + ' · ' + esc(w.formId) + '</b><span class="s176-grow"></span><b>' + rs(w.amountRs) + '</b></div>' +
+      kv([['Branch', esc(w.branch)], ['Student / expense', esc(w.who)], ['Date', esc(w.date)], ['Now', esc(w.state)], ['Partner / JV', it.partnerJv ? 'Yes (Head Office view)' : '']]) +
+      '<div class="s176-why"><b>Why it is doubtful:</b> ' + esc((it.why || []).join('; ') || 'nothing proves it either way') + '.' +
+      (c ? '<br><b>Clashes with:</b> ' + esc(c.formId) + ' (' + esc(c.state) + (c.date ? ', ' + esc(c.date) : '') + ', ' + rs(c.amountRs) + ')' + (c.how && c.how.length ? ' — ' + esc(c.how.join('; ')) : '') : '<br><b>Clashes with:</b> no live entry found') + '</div>' +
+      '<div class="s176-ch"><div class="y"><b>Yes (count it):</b> ' + esc(it.yes) + '</div><div class="n"><b>No (duplicate):</b> ' + esc(it.no) + '</div></div>' +
+      '<div><b>We recommend:</b> ' + esc(it.recommendText) + '</div>' + done + acts + '</div>';
+  }
+  function autoSection(r) {
+    var rows = (r.autoVerified || []).map(function (it) {
+      var c = it.clash || {};
+      return '<tr><td>' + esc(it.what.formId) + '<br><span class="s176-muted">' + esc(it.what.type) + ' · ' + esc(it.what.branch) + '</span></td><td>' + rs(it.what.amountRs) + '<br><span class="s176-muted">' + esc(it.what.date) + '</span></td><td>' + esc(c.formId || '') + ' (' + esc(c.state || '') + ')</td><td>' + esc((c.how || []).join('; ')) + '</td><td>' + esc(KIND_STATE[it.state] || it.state) + '</td></tr>';
+    }).concat((r.thirdCopy || []).map(function (it) {
+      var c = it.clash || {};
+      return '<tr><td>' + esc(it.what.formId) + '<br><span class="s176-muted">' + esc(it.what.type) + ' · ' + esc(it.what.branch) + '</span></td><td>' + rs(it.what.amountRs) + '<br><span class="s176-muted">' + esc(it.what.date) + '</span></td><td>' + esc(c.formId || '') + ' (' + esc(c.state || '') + ')</td><td>' + esc((c.how || []).join('; ')) + '</td><td>' + esc(KIND_STATE[it.state] || it.state) + ' — stays held</td></tr>';
+    })).concat((r.settledByAction || []).map(function (it) {
+      var au = it.audit || {}; var c = it.clash || {};
+      return '<tr><td>' + esc(it.what.formId) + '<br><span class="s176-muted">' + esc(it.what.type) + ' · ' + esc(it.what.branch) + '</span></td><td>' + rs(it.what.amountRs) + '<br><span class="s176-muted">' + esc(it.what.date) + '</span></td><td>' + esc(au.twin || c.formId || '') + '</td><td>' + esc(au.proof || (c.how || []).join('; ')) + '</td><td>Settled — ' + esc(au.reason || 'approved clean-up') + '</td></tr>';
+    }));
+    var acts = (r.actionsTaken || []).map(function (x) {
+      return '<tr><td>' + esc(x.formId) + '</td><td>' + (x.amountRs ? rs(x.amountRs) : '—') + '</td><td>' + esc(x.twin || '—') + '</td><td>' + esc(x.action + (x.to ? ' → ' + x.to : '')) + '<br><span class="s176-muted">' + esc(x.reason) + '</span></td><td>' + esc(String(x.at || '').slice(0, 16).replace('T', ' ')) + '</td></tr>';
+    });
+    var th = function (last) { return '<tr><th>Entry</th><th>₹ / date</th><th>Twin it matched</th><th>Proof</th><th>' + last + '</th></tr>'; };
+    return '<h3 class="s176-sec">✅ Auto-verified / Action taken <span class="s176-chip">' + (r.counts.autoTwins + r.counts.thirdCopy + (r.counts.settledByAction || 0)) + ' + ' + r.counts.actionsTaken + '</span></h3>' +
+      '<div class="s176-muted s176-small">Settled by the system from proof (a held copy of a live entry stays out of totals, status only, ₹0 moves). ' + r.counts.provenAlready + ' other proven copies were already out of totals. Read-only here.</div>' +
+      (rows.length ? '<table class="s176-auto">' + th('Status') + rows.join('') + '</table>' : '<div class="s176-muted s176-pad">No twins to settle.</div>') +
+      (acts.length ? '<div class="s176-muted s176-small"><b>Action taken (audit log):</b></div><table class="s176-auto">' + th('When') + acts.join('') + '</table>' : '<div class="s176-muted s176-small">No settle actions recorded yet.</div>');
+  }
+  function decide(row, it, btn) {
+    var dec = btn.getAttribute('data-s176-dec-btn'); var note = (row.querySelector('[data-s176-dnote]') || {}).value || '';
+    var msg = row.querySelector('[data-s176-dmsg]'); if (msg) msg.hidden = true;
+    row.querySelectorAll('[data-s176-dec-btn]').forEach(function (b) { b.disabled = true; }); var old = btn.textContent; btn.textContent = 'Saving…';
+    api('POST', '/api/v12176/verify/decide', { id: it.id, decision: dec, note: note }).then(function (r) {
+      row.querySelectorAll('[data-s176-dec-btn]').forEach(function (b) { b.disabled = false; }); btn.textContent = old;
+      if (msg) { msg.hidden = false; msg.className = r.ok ? 's176-muted' : 's176-err'; msg.textContent = r.ok ? (r.message || 'Saved.') : (r.error || 'Could not save — try again.'); }
+      if (!r.ok || !r.saved) return;
+      var d = row.querySelector('[data-s176-ddone]'); d.hidden = false; d.textContent = '✓ Saved: ' + decLabel(dec) + (note ? ' — “' + note + '”' : '');
+      row.classList.add('is-done');
+      if (!it.answer) { V.pending = Math.max(0, (V.pending || 1) - 1); pin(); }
+      it.answer = { decision: dec, note: note };
     });
   }
   function toggleCompare(row, id, btn) {

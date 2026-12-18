@@ -173,6 +173,14 @@ function formFactsV12176(row, ctx) {
     requestKey: cleanStr(row.idempotency_key || p.idempotencyKey),
     shots: (c.shotsByForm && c.shotsByForm.get(id)) || new Set(),
     proofIds,
+    title: cleanStr(p.studentName || row.student_or_title).slice(0, 80),
+    branchName: cleanStr(row.branch || p.branch).slice(0, 80),
+    payloadVoided: p.voided === true || cleanLow(p.voided) === 'true',
+    hasReceipt: Boolean(receipt || (c.receiptNos && c.receiptNos.has(id)) || normReceiptV12176(p.receiptNo)),
+    keptFormId: cleanStr(p.keptFormId).slice(0, 120),
+    voidedBy: cleanStr(p.voidedBy).slice(0, 120),
+    // settled by an approved clean-up (CMD batch v12176-verify-cmd-yes-…) or the echo guard: dead, with the kept twin named
+    actionSettled: isDeadStatus(row.settlement_status) && (Boolean(cleanStr(p.keptFormId)) || /^v12176-verify-cmd-yes-/i.test(cleanStr(p.voidedBy))),
     live: !isDeadStatus(row.settlement_status),
     status: cleanStr(row.settlement_status),
     sheetImport: isSheetImportIdV12176(id),
@@ -368,7 +376,182 @@ function classifyItemV12176(item, ctx) {
   }
   out.settled = out.changes.length === 0 && out.category !== 'REAL_CONFLICT';
   out.card = cardV12176(item, out, a, b);
+  out.decision = decisionV12176(item, out, a, b, c);
   return out;
+}
+
+// ---------------------------------------------------------------------------
+// Decision layer (CMD 19-Dec-2026): "full insight and a simple Yes / No" for every item that still needs a person;
+// proven twins of a LIVE entry are settled by the system and listed under "Auto-verified / Action taken".
+//   AUTO_TWIN — a held entry whose twin is live and matches it: same payment screenshot + same student + same amount,
+//               or same kind + student + amount + date; expenses: same branch + amount + date (+ same Hisab no. when
+//               both carry one). Settling = the held copy stays out of totals, marked duplicate (status only; ₹0 moves).
+//   INFO      — already settled, shown for insight, never asked: a held pair whose money is already counted by a
+//               THIRD live copy (restoring would count it twice), or a proven copy already out of totals.
+//   ASK       — a person decides: Yes (count it) / No (it's a duplicate). Refusals that always ask: amounts differ,
+//               only the screenshot matches but the student differs, contradicting UTR / receipt / Hisab numbers,
+//               an admissions-sheet lump, a release that would create a fee receipt, both entries live.
+//   NONE      — nothing to decide (live entry, nothing held).
+// Switch SAMYAK_V12176_AUTO_VERIFY_TWINS = off | preview (default) | on. off → twins are asked like the rest;
+// preview → listed as "would settle"; on → the CMD-only auto-verify route may settle them (still behind
+// SAMYAK_V12176_SETTLE_WRITES=1, the backup table and the confirm phrase).
+// ---------------------------------------------------------------------------
+const AUTO_VERIFY_ENV_V12176 = 'SAMYAK_V12176_AUTO_VERIFY_TWINS';
+function autoVerifyModeV12176() {
+  const v = cleanLow(process.env[AUTO_VERIFY_ENV_V12176]);
+  return v === 'off' || v === 'on' ? v : 'preview';
+}
+const MATCH_TEXT_V12176 = Object.freeze({
+  SAME_SCREENSHOT_STUDENT_AMOUNT: 'same payment screenshot, same student, same amount',
+  SAME_KIND_STUDENT_AMOUNT_DATE: 'same kind of entry, same student, same amount, same date',
+  SAME_BRANCH_AMOUNT_DATE: 'same branch, same amount, same date',
+  SAME_HISAB_NO: 'same Hisab entry number',
+  SETTLED_BY_ACTION: 'settled by an approved clean-up (kept twin named on the entry; see the audit log)',
+  HANDOVER_LIVE: 'the same branch, amount and date is already live as a cash handover',
+  OTHER_STUDENT_ID: 'they sit on two different student IDs',
+  SAME_MOBILE_NAME: 'same mobile and name',
+  OTHER_COURSE: 'different courses',
+  THIRD_LIVE_COPY: 'a third copy with the same details is already live and counted',
+  SAME_SCREENSHOT_OTHER_STUDENT: 'same payment screenshot, but a different student',
+  DIFF_AMOUNT: 'the amounts are different',
+  CONTRADICTION: 'their UTR / receipt / Hisab numbers or dates disagree',
+  SHEET_LUMP: 'one is an admissions-sheet total (never cancelled automatically)',
+  CREATES_RECEIPT: 'counting it would also create a fee receipt',
+  BOTH_LIVE: 'both entries are counted right now',
+  TWIN_MISSING: 'the other entry no longer exists',
+  NO_PROOF: 'nothing proves it either way'
+});
+function sameStudentV12176(a, b) { return Boolean((a.eid && a.eid === b.eid) || (!(a.eid && b.eid) && a.who && a.who === b.who && a.branch === b.branch)); }
+/** Proof that held entry h is a twin of live entry l (pure). Returns { twin, match[], refuse[] }. */
+function twinProofV12176(h, l) {
+  const match = []; const refuse = []; const hints = [];   // hints: shown on the card, never decide anything
+  if (!h || !l) return { twin: false, match, refuse: ['TWIN_MISSING'], hints };
+  const sameAmount = h.amountRs > 0 && h.amountRs === l.amountRs;
+  const sameDate = Boolean(h.payDate && h.payDate === l.payDate);
+  const shot = sharesAny(h.shots, l.shots) || sharesAny(h.proofIds, l.proofIds);
+  const fee = ['NEW', 'DUE'].includes(h.kind) && ['NEW', 'DUE'].includes(l.kind);
+  if (!sameAmount) refuse.push('DIFF_AMOUNT');
+  if (h.admLump || l.admLump) refuse.push('SHEET_LUMP');
+  if ((h.utr && l.utr && h.utr !== l.utr) || (h.receiptNo && l.receiptNo && h.receiptNo !== l.receiptNo && h.receiptNo !== alnumUp(l.id) && l.receiptNo !== alnumUp(h.id)) || (h.hisabRef && l.hisabRef && h.hisabRef !== l.hisabRef)) refuse.push('CONTRADICTION');
+  if (fee) {
+    const student = sameStudentV12176(h, l);
+    if (h.eid && l.eid && h.eid !== l.eid) hints.push('OTHER_STUDENT_ID');
+    if (h.mobile && h.mobile === l.mobile && h.who && h.who === l.who) hints.push('SAME_MOBILE_NAME');
+    if (h.course && l.course && h.course !== l.course) hints.push('OTHER_COURSE');
+    if (shot && !student) refuse.push('SAME_SCREENSHOT_OTHER_STUDENT');
+    if (shot && student && sameAmount) match.push('SAME_SCREENSHOT_STUDENT_AMOUNT');
+    if (h.kind === l.kind && student && sameAmount && sameDate) match.push('SAME_KIND_STUDENT_AMOUNT_DATE');
+  } else if (h.kind === 'EXPENSE' && l.kind === 'EXPENSE') {
+    if (h.branch && h.branch === l.branch && sameAmount && sameDate) {
+      match.push('SAME_BRANCH_AMOUNT_DATE');
+      if (h.hisabRef && h.hisabRef === l.hisabRef) match.push('SAME_HISAB_NO');
+    }
+  }
+  return { twin: match.length > 0 && refuse.length === 0, match, refuse, hints };
+}
+/** A live form (not the pair) with the same kind, person / branch, amount and date as held entry h. */
+function thirdLiveCopyV12176(h, pairIds, c, kindOverride) {
+  if (!h || !c || !c.liveCandidates) return null;
+  const kind = kindOverride || h.kind;
+  for (const row of c.liveCandidates) {
+    if (pairIds.includes(cleanStr(row.form_id))) continue;
+    const f = formFactsV12176(row, c);
+    if (!f || !f.live || f.kind !== kind || f.amountRs !== h.amountRs || !h.payDate || f.payDate !== h.payDate) continue;
+    if (kindOverride) { if (f.branch === h.branch) return f; continue; }
+    if (h.kind === 'EXPENSE' || h.kind === 'CUSTODIAN') {
+      if (f.branch === h.branch && (!h.hisabRef || !f.hisabRef || f.hisabRef === h.hisabRef)) return f;
+    } else if (sameStudentV12176(h, f)) return f;
+  }
+  return null;
+}
+function decisionV12176(item, r, a, b, c) {
+  const d = { kind: 'NONE', state: '', match: [], refuse: [], held: null, twin: null, third: null, createsReceipt: false, recommend: '', change: null };
+  if (item.ref_type === 'STUDENT') {
+    if (r.category === 'REAL_CONFLICT') { d.kind = 'ASK'; d.refuse = ['NO_PROOF']; d.recommend = r.card && r.card.recommend === 'NO' ? 'COUNT' : 'DUPLICATE'; }
+    else if (r.category === 'PROVEN_DUPLICATE') { d.kind = 'INFO'; d.state = r.settled ? 'ALREADY' : 'PLANNED'; d.match = r.proof.slice(); }
+    return d;
+  }
+  if (!a) { d.kind = r.category === 'REAL_CONFLICT' ? 'ASK' : 'NONE'; return d; }
+  const held = !a.live ? a : (b && !b.live ? b : null);
+  const live = held === a ? (b && b.live ? b : null) : (a.live ? a : null);
+  d.held = held ? held.id : null; d.twin = held === a ? (b ? b.id : null) : (b ? a.id : null);
+  d.noRevive = [a, b].filter((x) => x && x.actionSettled).map((x) => x.id);   // never shown live again by any settle
+  if (held && held.actionSettled) {
+    d.kind = 'INFO'; d.state = 'SETTLED_BY_ACTION'; d.match = ['SETTLED_BY_ACTION']; d.voidedBy = held.voidedBy;
+    if (held.keptFormId) d.twin = held.keptFormId;
+    return d;
+  }
+  if (held && ['NEW', 'DUE'].includes(held.kind) && !held.payloadVoided && !held.hasReceipt) d.createsReceipt = true;
+  if (r.category === 'PROVEN_DUPLICATE') {
+    // proven pair: copy already out of totals → settled by the system (shown, not asked)
+    if (r.changes.some((x) => x.action === 'RESTORE_KEEPER')) {
+      const keep = r.changes.find((x) => x.action === 'RESTORE_KEEPER');
+      const kf = keep.id === a.id ? a : b;
+      const third = thirdLiveCopyV12176(kf, [a.id, b && b.id].filter(Boolean), c);
+      if (third) { d.kind = 'INFO'; d.state = 'THIRD_LIVE_COPY'; d.third = third.id; d.match = ['THIRD_LIVE_COPY']; return d; }
+      return d;
+    }
+    if (r.settled) { d.kind = 'INFO'; d.state = 'ALREADY'; d.match = r.proof.slice(); }
+    return d;
+  }
+  if (held && live) {
+    const tp = twinProofV12176(held, live);
+    d.match = tp.match; d.refuse = tp.refuse; d.hints = tp.hints; d.twin = live.id;
+    if (tp.twin && autoVerifyModeV12176() !== 'off') {
+      d.kind = 'AUTO_TWIN'; d.state = held.status.toUpperCase() === 'VOID_DUPLICATE' ? 'ALREADY' : (autoVerifyModeV12176() === 'on' ? 'READY' : 'PREVIEW');
+      if (d.state !== 'ALREADY') d.change = { action: 'MARK_TWIN_DUPLICATE', table: 'samyak_submitted_forms_v751', id: held.id, keepId: live.id, amountRs: 0 };
+      return d;
+    }
+    d.kind = 'ASK';
+    if (tp.twin) d.recommend = 'DUPLICATE';
+    else if (tp.refuse.includes('DIFF_AMOUNT') || tp.refuse.includes('CONTRADICTION')) d.recommend = 'COUNT';
+    else if (tp.refuse.includes('SAME_SCREENSHOT_OTHER_STUDENT')) d.recommend = 'DUPLICATE';   // one screenshot = one payment
+    if (!tp.match.length && !tp.refuse.length) d.refuse = ['NO_PROOF'];
+    if (d.createsReceipt) d.refuse = d.refuse.concat('CREATES_RECEIPT');
+    return d;
+  }
+  if (held && !live) {
+    const third = thirdLiveCopyV12176(held, [a.id, b && b.id].filter(Boolean), c);
+    if (third) { d.kind = 'INFO'; d.state = 'THIRD_LIVE_COPY'; d.third = third.id; d.twin = third.id; d.match = ['THIRD_LIVE_COPY']; return d; }
+    d.kind = 'ASK'; d.refuse = [b ? 'NO_PROOF' : 'TWIN_MISSING'].concat(d.createsReceipt ? ['CREATES_RECEIPT'] : []);
+    d.recommend = r.distinct.length && !d.createsReceipt ? 'COUNT' : '';
+    // an expense whose branch / amount / date is already live as a cash handover: the money is on the books once
+    const ho = held.kind === 'EXPENSE' ? thirdLiveCopyV12176(held, [a.id, b && b.id].filter(Boolean), c, 'CUSTODIAN') : null;
+    if (ho) { d.refuse = ['HANDOVER_LIVE']; d.twin = ho.id; d.third = ho.id; d.recommend = 'DUPLICATE'; }
+    return d;
+  }
+  if (r.category === 'REAL_CONFLICT') {
+    d.kind = 'ASK'; d.refuse = ['BOTH_LIVE']; d.twin = b ? b.id : null;
+    const rec = r.card && r.card.recommend;
+    d.recommend = rec === 'YES' ? 'DUPLICATE' : (rec === 'NO' ? 'COUNT' : '');
+  }
+  return d;
+}
+
+/** One plain card for a person: what it is, why doubtful, what it clashes with, ₹ of each choice, our advice. */
+function decisionCardV12176(item, r, ctx) {
+  const d = r.decision || {}; const c = ctx || {};
+  const fa = (id) => (id && c.forms && c.forms.get(id)) ? formFactsV12176(c.forms.get(id), c) : null;
+  const subj = fa(d.held || item.ref_id) || fa(item.ref_id);
+  const twin = fa(d.twin) || (d.third && c.liveById && c.liveById.get(d.third) ? formFactsV12176(c.liveById.get(d.third), c) : null);
+  const rsAmt = inr(subj ? subj.amountRs : r.amountRs);
+  const what = {
+    formId: subj ? subj.id : cleanStr(item.ref_id), type: kindWordV12176(subj && subj.kind), branch: (subj && subj.branchName) || item.branch,
+    who: (subj && subj.title) || item.student_name, amountRs: subj ? subj.amountRs : r.amountRs, date: (subj && subj.payDate) || item.entry_date,
+    state: subj ? (subj.live ? 'Counted now' : 'Held — not counted now') : ''
+  };
+  const clash = !twin && d.twin ? { formId: d.twin, state: '', date: '', amountRs: 0, how: (d.match || []).map((m) => MATCH_TEXT_V12176[m]).filter(Boolean) } : twin ? { formId: twin.id, state: twin.live ? 'Counted now' : 'Held — not counted now', date: twin.payDate, amountRs: twin.amountRs, how: (d.match || []).map((m) => MATCH_TEXT_V12176[m]).filter(Boolean) } : null;
+  const why = (d.refuse || []).concat(d.hints || []).map((m) => MATCH_TEXT_V12176[m]).filter(Boolean);
+  const exp = subj && subj.kind === 'EXPENSE';
+  const heldNow = subj && !subj.live;
+  const yes = heldNow
+    ? `Counts ${rsAmt} once more in ${what.branch || 'the branch'} ${exp ? 'expenses' : 'revenue'}${d.createsReceipt ? ' and creates a fee receipt' : ''}.`
+    : `Nothing changes: both entries stay counted (${inr(2 * (subj ? subj.amountRs : 0))} in total).`;
+  const no = heldNow
+    ? 'Nothing changes in money: it stays out of totals, marked duplicate.'
+    : `${exp ? 'Expenses' : 'Revenue'} drop by ${rsAmt}: this copy is marked duplicate.`;
+  const recText = d.recommend === 'DUPLICATE' ? 'No — it is a duplicate.' : (d.recommend === 'COUNT' ? 'Yes — count it.' : 'We cannot tell — please check both entries.');
+  return { what, why, clash, yes, no, recommend: d.recommend, recommendText: recText + (d.createsReceipt ? ' Counting it would also create a fee receipt.' : '') };
 }
 
 /** Plain-English card: issue · why it matters · ₹ impact · our recommendation (Yes / No). No codes or IDs. */
@@ -402,7 +585,14 @@ function summarizeV12176(classified) {
   for (const r of classified || []) {
     const c = cats[r.category]; if (!c) continue;
     c.count += 1; c.amountRs += r.amountRs; if (r.settled) c.settledAlready += 1;
-    for (const ch of r.changes) { const x = c.changes[ch.action] || (c.changes[ch.action] = { count: 0, amountRs: 0 }); x.count += 1; x.amountRs += ch.amountRs; }
+    const dk = r.decision && r.decision.kind;
+    const noRestore = dk === 'ASK' || dk === 'AUTO_TWIN' || (dk === 'INFO' && ['THIRD_LIVE_COPY', 'SETTLED_BY_ACTION'].includes(r.decision.state));
+    const keepDead = (r.decision && r.decision.noRevive) || [];
+    for (const ch of r.changes) {
+      if ((noRestore || keepDead.includes(ch.id)) && /^RESTORE_/.test(ch.action)) continue;   // same rule as settlePlanV12176
+      const x = c.changes[ch.action] || (c.changes[ch.action] = { count: 0, amountRs: 0 }); x.count += 1; x.amountRs += ch.amountRs;
+    }
+    if (dk === 'ASK') c.askCount = (c.askCount || 0) + 1;
     if (r.category === 'REAL_CONFLICT') {
       const t = c.tabs[r.tab] || (c.tabs[r.tab] = { tab: r.tab, label: TAB_LABEL_V12176[r.tab], count: 0, amountRs: 0 }); t.count += 1; t.amountRs += r.amountRs;
       const g = c.groups[r.group] || (c.groups[r.group] = Object.assign({ group: r.group, count: 0, amountRs: 0 }, GROUP_TEXT_V12176[r.group])); g.count += 1; g.amountRs += r.amountRs;
@@ -437,6 +627,24 @@ async function loadEvidenceContextV12176(pool, items) {
     }
     const rc = await pool.query(`/*q:v12176-ev-rcpt samyak:heavy-read*/ SELECT receipt_no, utr_number FROM fee_receipts WHERE receipt_no = ANY($1::text[]) AND COALESCE(utr_number, '') <> ''`, [ids]);
     for (const r of rc.rows || []) ctx.receiptsByForm.set(cleanStr(r.receipt_no), r);
+    // any receipt already on file for a form (a release must never create a second one)
+    const rn = await pool.query(`/*q:v12176-ev-rcptall samyak:heavy-read*/ SELECT receipt_no FROM fee_receipts WHERE receipt_no = ANY($1::text[])`, [ids]).catch(() => ({ rows: [] }));
+    ctx.receiptNos = new Set((rn.rows || []).map((r) => cleanStr(r.receipt_no)));
+    // live forms with the same amount + date as a HELD form behind an item: finds a third live copy
+    const heldIds = Array.from(ctx.forms.values()).filter((r) => isDeadStatus(r.settlement_status)).map((r) => cleanStr(r.form_id));
+    if (heldIds.length) {
+      const lc = await pool.query(`/*q:v12176-ev-third samyak:heavy-read*/ SELECT f.form_id, f.form_type, f.enrolment_id, f.student_or_title, f.branch, f.amount_rs, f.mode, f.submitted_by,
+          f.submitted_date, f.settlement_status, f.proof_url, f.remarks, f.created_at, f.idempotency_key,
+          jsonb_build_object('studentName', f.payload_json->>'studentName', 'branch', f.payload_json->>'branch', 'enrolmentId', f.payload_json->>'enrolmentId',
+            'paymentAtIst', f.payload_json->>'paymentAtIst', 'feeReceivingDate', f.payload_json->>'feeReceivingDate', 'date', f.payload_json->>'date', 'remarks', f.payload_json->>'remarks') AS payload_json
+          FROM samyak_submitted_forms_v751 f
+          JOIN (SELECT DISTINCT round(amount_rs) AS a, substring(coalesce(submitted_date, ''), 1, 10) AS d FROM samyak_submitted_forms_v751 WHERE form_id = ANY($1::text[]) AND amount_rs > 0) h
+            ON round(f.amount_rs) = h.a AND substring(coalesce(f.submitted_date, ''), 1, 10) = h.d
+         WHERE NOT samyak_v751_is_dead_v12173(f.settlement_status, f.payload_json)
+         LIMIT 5000`, [heldIds]).catch(() => ({ rows: [] }));
+      ctx.liveCandidates = lc.rows || [];
+      ctx.liveById = new Map(ctx.liveCandidates.map((r) => [cleanStr(r.form_id), r]));
+    }
   }
   if (sids.length) {
     const a = await pool.query(`/*q:v12176-ev-adm samyak:heavy-read*/ SELECT enrollment_id, student_name, mobile_raw, course_name, branch_code, status, total_paid, created_at, created_by
@@ -464,7 +672,13 @@ function settlePlanV12176(classified, categories) {
   const changes = []; const seen = new Set();
   for (const r of classified || []) {
     if (!want.has(r.category)) continue;
+    // CMD 19-Dec: a held entry is never shown live by a group settle when a person decides it (ASK), when it is the
+    // twin of a live entry (AUTO_TWIN), or when a third live copy already counts the money (INFO).
+    const dk = r.decision && r.decision.kind;
+    const noRestore = dk === 'ASK' || dk === 'AUTO_TWIN' || (dk === 'INFO' && ['THIRD_LIVE_COPY', 'SETTLED_BY_ACTION'].includes(r.decision.state));
+    const keepDead = (r.decision && r.decision.noRevive) || [];
     for (const ch of r.changes) {
+      if ((noRestore || keepDead.includes(ch.id)) && /^RESTORE_/.test(ch.action)) continue;
       const key = `${ch.action}|${ch.table}|${ch.id}`;
       if (seen.has(key)) continue;
       seen.add(key);
@@ -480,6 +694,17 @@ function settlePlanV12176(classified, categories) {
   const byAction = {};
   for (const c of final) { const x = byAction[c.action] || (byAction[c.action] = { count: 0, amountRs: 0 }); x.count += 1; x.amountRs += c.amountRs; }
   return { changes: final, byAction, dropped: changes.length - final.length };
+}
+
+/** Twins the system settles itself (AUTO_TWIN with a status still to change): held copy → VOID_DUPLICATE, ₹0 moves. */
+function autoVerifyPlanV12176(classified) {
+  const changes = []; const seen = new Set();
+  for (const r of classified || []) {
+    const ch = r.decision && r.decision.kind === 'AUTO_TWIN' && r.decision.change;
+    if (!ch || seen.has(ch.id)) continue;
+    seen.add(ch.id); changes.push(Object.assign({ itemId: r.id, category: 'AUTO_TWIN' }, ch));
+  }
+  return { changes, count: changes.length };
 }
 
 const SETTLE_BACKUP_TABLE_V12176 = 'samyak_verify_settle_backup_v12176';
@@ -511,13 +736,22 @@ async function applySettlementV12176(pool, plan, opts = {}) {
       const dead = isDeadStatus(row.settlement_status);
       let next = null; let audit = '';
       if (ch.action === 'VOID_COPY' && !dead) { next = 'VOID_DUPLICATE'; audit = 'VOID_DUPLICATE'; }
+      const rp = (row.payload_json && typeof row.payload_json === 'object') ? row.payload_json : {};
+      if ((ch.action === 'RESTORE_HELD' || ch.action === 'RESTORE_KEEPER') && dead && (cleanStr(rp.keptFormId) || /^v12176-verify-cmd-yes-/i.test(cleanStr(rp.voidedBy)))) { done.push(Object.assign({ result: 'SETTLED_KEEP_DEAD' }, ch)); continue; }
       if ((ch.action === 'RESTORE_HELD' || ch.action === 'RESTORE_KEEPER') && dead) {
         const before = cleanStr(row.payload_json && row.payload_json.statusBeforeV12173);
         next = before && !isDeadStatus(before) ? before : 'UNSETTLED'; audit = 'RESTORE_FORM';
       }
+      if (ch.action === 'MARK_TWIN_DUPLICATE' && dead && cleanStr(row.settlement_status).toUpperCase() !== 'VOID_DUPLICATE') {
+        // status only, and only while its twin is still live (re-checked inside this transaction)
+        const tw = await client.query(`SELECT settlement_status FROM samyak_submitted_forms_v751 WHERE form_id = $1`, [ch.keepId]);
+        const t0 = tw.rows && tw.rows[0];
+        if (!t0 || isDeadStatus(t0.settlement_status)) { done.push(Object.assign({ result: 'TWIN_NOT_LIVE' }, ch)); continue; }
+        next = 'VOID_DUPLICATE'; audit = 'VOID_DUPLICATE';
+      }
       if (!next) { done.push(Object.assign({ result: 'ALREADY_SO' }, ch)); continue; }
       await client.query(`INSERT INTO ${SETTLE_BACKUP_TABLE_V12176} (batch, table_name, record_id, action, row_json, decided_by) VALUES ($1, $2, $3, $4, $5::jsonb, $6)`,
-        [batch, ch.table, ch.id, ch.action, JSON.stringify(row), cleanLow(v.realEmail)]);
+        [batch, ch.table, ch.id, ch.action === 'MARK_TWIN_DUPLICATE' ? 'VOID_COPY' : ch.action, JSON.stringify(row), cleanLow(v.realEmail)]);
       await client.query(`INSERT INTO samyak_data_fix_audit_v12173 (fix_batch, table_name, record_id, action, before_json, change_json, reason, decided_by) VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb, $7, $8)`,
         [batch, ch.table, ch.id, audit, JSON.stringify({ settlement_status: row.settlement_status, settled: row.settled }), JSON.stringify({ settlement_status: next, keepId: ch.keepId || null, category: ch.category, item: ch.itemId }), `v12.1.76 Verify ${ch.category}: ${ch.action}`, cleanLow(v.realEmail)]);
       await client.query(`UPDATE samyak_submitted_forms_v751 SET settlement_status = $2, payload_json = COALESCE(payload_json, '{}'::jsonb) || jsonb_build_object('verifyV12176', $3::text), updated_at = NOW() WHERE form_id = $1`,
@@ -538,5 +772,6 @@ module.exports = {
   normUtrV12176, normReceiptV12176, hisabRefV12176, mobile10V12176, kindOfFormV12176, isSheetImportIdV12176, isAdmLumpIdV12176,
   formFactsV12176, studentFactsV12176, formPairEvidenceV12176, studentPairEvidenceV12176,
   ownershipV12176, isPartnerJvOwnershipV12176, keeperOfV12176, classifyItemV12176, classifyAllV12176, summarizeV12176, cardV12176,
-  loadEvidenceContextV12176, settleSwitchOnV12176, settlePlanV12176, applySettlementV12176
+  loadEvidenceContextV12176, settleSwitchOnV12176, settlePlanV12176, applySettlementV12176,
+  AUTO_VERIFY_ENV_V12176, MATCH_TEXT_V12176, autoVerifyModeV12176, twinProofV12176, thirdLiveCopyV12176, decisionV12176, decisionCardV12176, autoVerifyPlanV12176
 };
