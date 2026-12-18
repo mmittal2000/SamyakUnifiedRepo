@@ -281,6 +281,12 @@ function fakeRes() {
       const outC = lock.scrubCustodianFiguresV12174(cash, null).out;
       check('P24 custodian figure filter works on a copy: cached cash figures stay whole for the next viewer', JSON.stringify(cash) === cashBefore && !('liveHisabKitabCustodianTotalRs' in outC) && Object.keys(outC.custodianBalances).length === 0);
     }
+    {
+      // v12.1.74c P0 (18-Dec-2026): a 404 under /portal-cdn must never be cacheable (staged-rollout unstyled page).
+      const v3src = read(path.join(SERVER, 'samyak_cloud_v3_routes.js'));
+      check('P25 /portal-cdn "not found" is sent no-store (Cache-Control + CDN + Cloudflare), after express.static',
+        /express\.static\(path\.join\(__dirname, '\.\.', 'public', 'portal-cdn'\)\), \(req, res, next\) => \{[\s\S]{0,400}?'Cache-Control', 'no-store'[\s\S]{0,120}?'CDN-Cache-Control', 'no-store'[\s\S]{0,120}?'Cloudflare-CDN-Cache-Control', 'no-store'/.test(v3src));
+    }
     check('P13 every-role privacy leak scanner shipped', fs.existsSync(path.join(PORTAL, 'tests', 'samyak_v12174_privacy_leak_scanner.js')));
   }
 
