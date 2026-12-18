@@ -369,6 +369,11 @@ const samyakV12173 = require('./samyak_v12173_release_engine');
 samyakV12173.mountV12173PreRoutes(app, { getPool: () => pool, samyakV700 });
 samyakV12173.mountV12173Routes(app, { getPool: () => pool, samyakV700 });
 samyakV12173.startV12173BootJobs({ getPool: () => pool });
+// v12.1.76 (Gate 193): "✅ Verify" tab — one yes/no list per person (role + branch), answers only recorded (append-only),
+// CMD summary, same-day duplicate-admission warning. Every /api/v12176/* route is 401 signed out.
+const samyakV12176 = require('./samyak_v12176_verify_engine');
+samyakV12176.mountV12176Routes(app, { getPool: () => pool, samyakV700 });
+samyakV12176.startV12176BootJobs({ getPool: () => pool });
 // v12.1.61 (Gate 180): Partner / non-Brand-Owned zero-paid-features firewall (Bolna, Voice AI, WA Cloud API sends, SMS,
 // Public Enrichment) + retired Old-Lead AI Caller (Row 11) — mounted before every paid route below.
 const samyakV12161 = require('./samyak_v12161_release_engine');
