@@ -266,6 +266,20 @@ function fakeRes() {
         !/brand[\s-]+owned|partner/i.test(outP.title) && outP.type === 'Partner' && outP.ownershipType === 'Brand-Owned' && outP.url === 'https://x/partner-reviews' &&
         lock.roleScopeForViewerV12174(cls(cmdEm)) === null && lock.roleScopeForViewerV12174(cls(subAdmins[0])) === null && lock.roleScopeForViewerV12174(cls(shankar)).words === false);
       check('P20 records-by-role + wording scrub mounted on every /api/ answer', /createRoleDataScrubMiddlewareV12174\(\{ samyakV700 \}\)\);/.test(read(path.join(SERVER, 'index.js'))));
+      // v12.1.74b: frozen / shared answers, plural "partners", typed log lines.
+      const frozenGuides = Object.freeze({ A: { dontText: 'Never onboard a Brand-Owned trainer with a blank branch.' }, B: Object.freeze({ dontText: 'Never send receipts for Franchise/Partner/JV branches.' }) });
+      const shared = { label: 'Live centres (active partners + Branch)', tasks: [{ timelineLogs: [{ action: 'Prioritize Delhi brand-owned vacancies first' }, { action: 'STATUS_CHANGE' }] }], ownershipType: 'Arpita JV' };
+      const sharedBefore = JSON.stringify(shared); const frozenBefore = JSON.stringify(frozenGuides);
+      const outG = lock.scrubRoleDataV12174({ ok: true, guides: frozenGuides }, scP, '/api/v1063/guides').out;
+      const outS = lock.scrubRoleDataV12174(shared, scP, '/api/x').out;
+      check('P21 frozen answer (guides) is still filtered for non-HO, not left raw', !/brand[\s-]+owned|partner|\bJV\b/i.test(JSON.stringify(outG.guides)));
+      check('P22 copy-on-write: the route\'s own (shared / frozen) object is never changed', JSON.stringify(shared) === sharedBefore && JSON.stringify(frozenGuides) === frozenBefore && outS !== shared);
+      const outN = lock.scrubRoleDataV12174({ f: '108 Partners (50 Active) + 33 Samyak Branches', g: 'Meet our placement partners today' }, scP, '/api/x').out;
+      check('P23 centre counts in the plural ("108 Partners", "active partners") rewritten, generic "placement partners" kept; typed timeline lines rewritten; code actions and ownership type untouched',
+        !/partner/i.test(outS.label) && outN.f.startsWith('108 Centers') && outN.g === 'Meet our placement partners today' &&!/brand[\s-]+owned/i.test(outS.tasks[0].timelineLogs[0].action) && outS.tasks[0].timelineLogs[1].action === 'STATUS_CHANGE' && outS.ownershipType === 'Arpita JV');
+      const cash = { custodianBalances: { Zahid: 100, Anand: 200 }, liveHisabKitabCustodianTotalRs: 300 }; const cashBefore = JSON.stringify(cash);
+      const outC = lock.scrubCustodianFiguresV12174(cash, null).out;
+      check('P24 custodian figure filter works on a copy: cached cash figures stay whole for the next viewer', JSON.stringify(cash) === cashBefore && !('liveHisabKitabCustodianTotalRs' in outC) && Object.keys(outC.custodianBalances).length === 0);
     }
     check('P13 every-role privacy leak scanner shipped', fs.existsSync(path.join(PORTAL, 'tests', 'samyak_v12174_privacy_leak_scanner.js')));
   }

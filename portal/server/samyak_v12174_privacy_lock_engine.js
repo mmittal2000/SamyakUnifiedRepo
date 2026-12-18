@@ -171,7 +171,7 @@ function scrubCustodianFiguresV12174(payload, own) {
   const isOwnLabel = (s) => { const x = cleanLow(s); if (!x || !ownKeys.length) return false; const first = x.split(/[\s(/_-]+/)[0]; return ownKeys.includes(x) || ownKeys.includes(first); };
   const names = custodianNamesV12174();
   let budget = 300000; let changed = 0;
-  const seen = new WeakSet();
+  const seen = new WeakMap();
   const rowIsForeignMoney = (it, underCust) => {
     if (!it || typeof it !== 'object' || Array.isArray(it)) return false;
     // inside a custodian list ({ custodians: [{ key, name, cashInHandRs }] }) the row's key / name is the identity
@@ -186,29 +186,44 @@ function scrubCustodianFiguresV12174(payload, own) {
   };
   const walk = (node, depth, underCust) => {
     if (budget-- <= 0 || depth > 16 || node == null || typeof node !== 'object') return node;
-    if (seen.has(node)) return node;
-    seen.add(node);
+    // v12.1.74b copy-on-write: figures are removed from a copy, never from the route's own (often cached) object —
+    // deleting in place took them out of the cash cache for every later viewer, HO included.
+    if (seen.has(node)) return seen.get(node);
+    seen.set(node, node);
+    let result = node;
     if (Array.isArray(node)) {
-      let out = node;
-      if (node.some((it) => rowIsForeignMoney(it, underCust))) { out = node.filter((it) => !rowIsForeignMoney(it, underCust)); changed += node.length - out.length; }
-      for (let i = 0; i < out.length; i++) out[i] = walk(out[i], depth + 1, false);
-      return out;
-    }
-    for (const k of Object.keys(node)) {
-      const v = node[k];
-      if (CUST_FIGURE_KEY_RE_V12174.test(k) && !CUST_KEEP_KEY_RE_V12174.test(k) && isNumLikeV12174(v)) { delete node[k]; changed++; continue; }
-      if ((underCust || CUST_FIGURE_KEY_RE_V12174.test(k)) && v && typeof v === 'object' && !Array.isArray(v)) {
-        // custodian-keyed money map / summary
-        for (const ck of Object.keys(v)) {
-          const cv = v[ck];
-          const isName = names.has(cleanLow(ck)) || names.has(cleanLow(ck).split(/[\s(_-]+/)[0]);
-          if (isName && !isOwnLabel(ck) && (nonZeroV12174(cv) || (cv && typeof cv === 'object'))) { delete v[ck]; changed++; continue; }
-          if (!isName && CUST_FIGURE_KEY_RE_V12174.test(k) && MONEY_KEY_RE_V12174.test(ck) && !CUST_KEEP_KEY_RE_V12174.test(ck) && nonZeroV12174(cv)) { delete v[ck]; changed++; }
-        }
+      let out = node; let own = false;
+      if (node.some((it) => rowIsForeignMoney(it, underCust))) { out = node.filter((it) => !rowIsForeignMoney(it, underCust)); changed += node.length - out.length; own = true; }
+      for (let i = 0; i < out.length; i++) {
+        const nv = walk(out[i], depth + 1, false);
+        if (nv !== out[i]) { if (!own) { out = out.slice(); own = true; } out[i] = nv; }
       }
-      node[k] = walk(v, depth + 1, CUST_FIGURE_KEY_RE_V12174.test(k));
+      result = out;
+    } else {
+      let copy = null;
+      const mine = () => copy || (copy = Object.assign({}, node));
+      for (const k of Object.keys(node)) {
+        const v = node[k];
+        if (CUST_FIGURE_KEY_RE_V12174.test(k) && !CUST_KEEP_KEY_RE_V12174.test(k) && isNumLikeV12174(v)) { delete mine()[k]; changed++; continue; }
+        let vv = v;
+        if ((underCust || CUST_FIGURE_KEY_RE_V12174.test(k)) && v && typeof v === 'object' && !Array.isArray(v)) {
+          // custodian-keyed money map / summary
+          let vcopy = null;
+          for (const ck of Object.keys(v)) {
+            const cv = v[ck];
+            const isName = names.has(cleanLow(ck)) || names.has(cleanLow(ck).split(/[\s(_-]+/)[0]);
+            if (isName && !isOwnLabel(ck) && (nonZeroV12174(cv) || (cv && typeof cv === 'object'))) { if (!vcopy) vcopy = Object.assign({}, v); delete vcopy[ck]; changed++; continue; }
+            if (!isName && CUST_FIGURE_KEY_RE_V12174.test(k) && MONEY_KEY_RE_V12174.test(ck) && !CUST_KEEP_KEY_RE_V12174.test(ck) && nonZeroV12174(cv)) { if (!vcopy) vcopy = Object.assign({}, v); delete vcopy[ck]; changed++; }
+          }
+          if (vcopy) vv = vcopy;
+        }
+        const nv = walk(vv, depth + 1, CUST_FIGURE_KEY_RE_V12174.test(k));
+        if (nv !== v) mine()[k] = nv;
+      }
+      if (copy) result = copy;
     }
-    return node;
+    seen.set(node, result);
+    return result;
   };
   try { const out = walk(payload, 0, false); return { out, changed }; } catch (_e) { return { out: payload, changed: 0 }; }
 }
@@ -249,6 +264,14 @@ const BRANCH_KEYS_V12174 = ['branch', 'branchName', 'branch_name', 'branchLabel'
 const WORD_ROLE_KEY_RE_V12174 = /^(role|roles)$/i; // role names: rewritten only for non-partner viewers (a partner's own role names stay, so its screens still match)
 const WORD_SKIP_KEY_RE_V12174 = /^(email|realEmail|branch|branchCode|branch_code|enrolmentId|enrollmentId|url|href|src|link|id|key|code|slug|tab|subTab|model|type|kind|cls|state|ownership|ownershipType|ownership_type|category|mode|scope|segment|tier|class|group|source|version|route|path|endpoint|action|jumpTab|jumpSubTab|value|token|icon|color|accent)$/i;
 const WORD_RE_V12174 = /\b(brand[\s-]+owned|joint\s+ventures?|JV|partners?|equal[\s-]+partner)\b/i;
+// v12.1.74b: an `action` inside a timeline / log / history list is free text a person typed, not a code — rewrite it.
+const WORD_LOG_PATH_RE_V12174 = /(timeline|logs?\b|log[A-Z_.]|history|activity|comments?|notes?)/i;
+// v12.1.74b: the shared rewrite only knows "Partner"; centre counts in the plural slipped through ("108 Partners",
+// "active partners"). Only a count or status word before "partners" is rewritten — generic plurals such as
+// "placement partners" / "hiring partners" keep their meaning.
+function pluralPartnerWordsV12174(s) {
+  return s.replace(/\b(\d[\d,]*|active|live|inactive|closed|all|our|franchise)(\s+)partners\b/gi, (m, a, sp) => a + sp + (/^PARTNERS$/.test(m.slice(-8)) ? 'CENTERS' : /^P/.test(m.slice(-8)) ? 'Centers' : 'centers'));
+}
 
 let v12115Ref = null;
 function v12115() { if (!v12115Ref) { try { v12115Ref = require('./samyak_v12115_privacy_firewall_and_kanha_engine'); } catch (_e) { v12115Ref = null; } } return v12115Ref; }
@@ -300,7 +323,7 @@ function scrubRoleDataV12174(payload, scope, routePath) {
   const routeIsB2b = B2B_PATH_RE_V12174.test(String(routePath || ''));
   const redact = (v12115() && v12115().redactOwnershipTerminologyV12115) || null;
   let budget = 400000; let changed = 0;
-  const seen = new WeakSet();
+  const seen = new WeakMap();
   const inScope = (branch) => {
     if (!scope.branchScoped) return true;
     const k = branchKeyV12174(branch);
@@ -335,26 +358,42 @@ function scrubRoleDataV12174(payload, scope, routePath) {
   const walk = (node, depth, key, keyPath) => {
     if (budget-- <= 0 || depth > 16 || node == null) return node;
     if (typeof node === 'string') {
-      if (!scope.words || !redact || WORD_SKIP_KEY_RE_V12174.test(key || '') || (scope.partnerViewer && WORD_ROLE_KEY_RE_V12174.test(key || '')) || node.indexOf(' ') < 0 || node.length > 4000 || !WORD_RE_V12174.test(node)) return node;
+      const skipKey = WORD_SKIP_KEY_RE_V12174.test(key || '') && !(/^action$/i.test(key || '') && WORD_LOG_PATH_RE_V12174.test(keyPath || ''));
+      if (!scope.words || !redact || skipKey || (scope.partnerViewer && WORD_ROLE_KEY_RE_V12174.test(key || '')) || node.indexOf(' ') < 0 || node.length > 4000 || !WORD_RE_V12174.test(node)) return node;
       if (/^(https?:|\/)/.test(node)) return node;
-      const r = String(redact(node)).replace(/\b(Center|Centre|Network)(?=[A-Z][a-z])/g, '$1 ');
+      const r = pluralPartnerWordsV12174(String(redact(node))).replace(/\b(Center|Centre|Network)(?=[A-Z][a-z])/g, '$1 ');
       if (r !== node) changed++;
       return r;
     }
     if (typeof node !== 'object') return node;
-    if (seen.has(node)) return node;
-    seen.add(node);
+    // v12.1.74b copy-on-write: never change the object a route handed us. Routes often answer with shared caches or
+    // frozen constants (e.g. the v10.6.3 guides); writing into them threw (frozen → whole answer left unfiltered) or
+    // changed what every later viewer, HO included, was shown.
+    if (seen.has(node)) return seen.get(node);
+    seen.set(node, node);
+    let result = node;
     if (Array.isArray(node)) {
-      let out = node;
+      let out = node; let own = false;
       if (scope.dropStudents || scope.dropStudentLeads || scope.dropB2bLeads || scope.branchScoped) {
         const keep = node.filter((it) => !dropRecord(it, keyPath));
-        if (keep.length !== node.length) { changed += node.length - keep.length; out = keep; }
+        if (keep.length !== node.length) { changed += node.length - keep.length; out = keep; own = true; }
       }
-      for (let i = 0; i < out.length; i++) out[i] = walk(out[i], depth + 1, key, keyPath);
-      return out;
+      for (let i = 0; i < out.length; i++) {
+        const nv = walk(out[i], depth + 1, key, keyPath);
+        if (nv !== out[i]) { if (!own) { out = out.slice(); own = true; } out[i] = nv; }
+      }
+      result = out;
+    } else {
+      let copy = null;
+      for (const k of Object.keys(node)) {
+        const cur = node[k];
+        const nv = walk(cur, depth + 1, k, keyPath ? keyPath + '.' + k : k);
+        if (nv !== cur) { if (!copy) copy = Object.assign({}, node); copy[k] = nv; }
+      }
+      if (copy) result = copy;
     }
-    for (const k of Object.keys(node)) node[k] = walk(node[k], depth + 1, k, keyPath ? keyPath + '.' + k : k);
-    return node;
+    seen.set(node, result);
+    return result;
   };
   try { return { out: walk(payload, 0, '', ''), changed }; } catch (_e) { return { out: payload, changed: 0 }; }
 }
