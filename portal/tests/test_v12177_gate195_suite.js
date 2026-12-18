@@ -18,6 +18,9 @@
  *  K. Daily read-only portal ↔ Sheet ↔ Hisab mismatch check (count + ₹ per day per type) + CMD alert once a day.
  *  L. R38: a settlement is credited to the custodian's Hisab tab once, ever (PG claim keyed by form id, fail closed).
  *  M. R39: custodian balance cards read the live PG ledger; Custodian Spend is saved in PG before the Sheet.
+ *  N. Branch label 'RJ - Alwar (Mamta JV)' → 'RJ - Alwar' (CMD yes): snapshot + migration 002 (not applied), old/new name same centre.
+ *  O. Royalty on Mamta's franchise centres behind SAMYAK_V12177_MAMTA_ROYALTY (off default | preview | on): nothing saved
+ *     until on, CMD-only read-only preview (count + ₹ per centre per month, undo), every other partner's bill unchanged.
  *  F2c: the R38/R39 money-path files may change only inside their v12177-R38/R39 marked regions. */
 const fs = require('fs');
 const path = require('path');
@@ -610,6 +613,151 @@ function check(name, cond, detail) {
       /commitV12177\.command[\s\S]{0,60}=== 'ROLLBACK'\) \{\s*throw new Error\('CUSTODIAN_DEBIT_NOT_SAVED_V12177/.test(dSrc) &&
       dSrc.indexOf('CUSTODIAN_DEBIT_NOT_SAVED_V12177') < dSrc.indexOf('appendValidatedHisabKitabEntryV329') &&
       !/VALUES \(\$1, \$2, 'HO_EXPENSE_PAID'[^)]*'', \$1, 'PENDING'/.test(capSrc));
+  }
+
+  console.log('N. Branch label "RJ - Alwar (Mamta JV)" → "RJ - Alwar" (CMD yes, 18-Dec-2026; name only)');
+  {
+    const BMn = require(path.join(SERVER, 'samyak_v12163_branch_master.js'));
+    const snapN = JSON.parse(read(path.join(SERVER, 'branch_master_snapshot_v12163.json')));
+    const alwar = snapN.rows.filter((r) => r.branch_code === 'ALWAR');
+    const sameKey = snapN.rows.filter((r) => BMn.keyOfV12163(r.canonical_branch || r.branch_name) === 'rj - alwar');
+    check('N1 code snapshot carries the new label (ALWAR → "RJ - Alwar"), no "(Mamta JV)" label left, and no other centre already uses that name',
+      alwar.length === 1 && alwar[0].canonical_branch === 'RJ - Alwar' && !/Mamta JV\)/.test(JSON.stringify(snapN)) && sameKey.length === 1 && sameKey[0].branch_code === 'ALWAR');
+    const pre = snapN.rows.map((r) => (r.branch_code === 'ALWAR' ? Object.assign({}, r, { canonical_branch: 'RJ - Alwar (Mamta JV)' }) : r));
+    const vPre = BMn.buildViewsV12163(pre); const vPost = BMn.buildViewsV12163(snapN.rows);
+    const cPre = vPre.canonicalRows.find((c) => c.code === 'ALWAR') || {}; const cPost = vPost.canonicalRows.find((c) => c.code === 'ALWAR') || {};
+    // A lookup = Branch Master key of the asked name against every name / code of a centre (canonical + aliases).
+    const centreOf = (v, k) => v.canonicalRows.filter((c) => [c.canonical, c.code].concat(c.aliases.map((x) => x.name), c.aliases.map((x) => x.code)).some((n) => BMn.keyOfV12163(n) === BMn.keyOfV12163(k)));
+    const asks = ['RJ - Alwar', 'RJ - Alwar (Mamta JV)', 'ALWAR', 'Alwar', 'rj - alwar'];
+    BMn.applyViewsV12163(vPost, 'SNAPSHOT');
+    const postOk = asks.every((k) => BMn.isMamtaGroupV12177(k) && BMn.ownershipTypeForV12177(k) === 'FRANCHISE' && centreOf(vPost, k).length === 1 && centreOf(vPost, k)[0].code === 'ALWAR');
+    BMn.applyViewsV12163(vPre, 'SNAPSHOT');
+    const preOk = asks.every((k) => BMn.isMamtaGroupV12177(k) && BMn.ownershipTypeForV12177(k) === 'FRANCHISE' && centreOf(vPre, k).length === 1 && centreOf(vPre, k)[0].code === 'ALWAR');
+    BMn.applyViewsV12163(vPost, 'SNAPSHOT');
+    check('N2 lookups by the old or the new name resolve to the same centre, before and after the rename (Branch Master key drops the trailing bracket); same type, group, centre count',
+      BMn.keyOfV12163('RJ - Alwar (Mamta JV)') === BMn.keyOfV12163('RJ - Alwar') && postOk && preOk &&
+      cPre.ownershipType === cPost.ownershipType && cPre.ownerGroup === 'MAMTA' && cPost.ownerGroup === 'MAMTA' && cPost.canonical === 'RJ - Alwar' &&
+      vPre.canonicalRows.length === vPost.canonicalRows.length && vPre.boNames.length === vPost.boNames.length && vPre.jvNames.join('|') === vPost.jvNames.join('|'));
+    const m2 = read(path.join(PORTAL, 'migrations', 'v12177', '002_rename_rj_alwar_label.sql'));
+    const m2Sql = m2.split('\n').filter((l) => !l.trim().startsWith('--')).join('\n');
+    const m1 = read(path.join(PORTAL, 'migrations', 'v12177', '001_mamta_branches_franchise.sql'));
+    check('N3 migration 002 (NOT APPLIED): advisory lock, stops if another centre is already "RJ - Alwar", one audit row only when something changes, idempotent WHERE on the old label, label columns only',
+      /NOT APPLIED/.test(m2) && /pg_advisory_xact_lock\(1217702\)/.test(m2Sql) && /RAISE EXCEPTION/.test(m2Sql) && /INSERT INTO samyak_v12163_branch_master_audit[\s\S]+WHERE EXISTS \(SELECT 1 FROM branches WHERE canonical_branch = 'RJ - Alwar \(Mamta JV\)'\)/.test(m2Sql) &&
+      (m2Sql.match(/^UPDATE /gm) || []).length === 2 && (m2Sql.match(/WHERE canonical_branch = 'RJ - Alwar \(Mamta JV\)';/g) || []).length === 2 &&
+      !/ownership_type|ownership_group|center_class\s*=|status\s*=|is_active|fee_receipts|cash|royalty|settlement|hisab|financial_ledger|admissions/i.test(m2Sql.replace(/samyak_center_class_v12140/g, '')) &&
+      /002_rename_rj_alwar_label\.sql/.test(m1) && !serverJs.some((f) => /002_rename_rj_alwar_label/.test(read(path.join(SERVER, f)))));
+  }
+
+  console.log('O. Royalty on Mamta\'s franchise centres behind SAMYAK_V12177_MAMTA_ROYALTY (off | preview | on)');
+  {
+    const MR = require(path.join(SERVER, 'samyak_v12177_mamta_royalty.js'));
+    const V168 = require(path.join(SERVER, 'samyak_v12168_release_engine.js'));
+    check('O1 switch: default off; preview / on parsed (any case); anything else is off; only on may save',
+      MR.mamtaRoyaltyModeV12177({}) === 'off' && MR.mamtaRoyaltyModeV12177({ SAMYAK_V12177_MAMTA_ROYALTY: 'Preview' }) === 'preview' && MR.mamtaRoyaltyModeV12177({ SAMYAK_V12177_MAMTA_ROYALTY: ' ON ' }) === 'on' &&
+      MR.mamtaRoyaltyModeV12177({ SAMYAK_V12177_MAMTA_ROYALTY: '1' }) === 'off' && MR.mamtaRoyaltyModeV12177({ SAMYAK_V12177_MAMTA_ROYALTY: 'yes' }) === 'off' &&
+      !MR.mamtaRoyaltySaveAllowedV12177({}) && !MR.mamtaRoyaltySaveAllowedV12177({ SAMYAK_V12177_MAMTA_ROYALTY: 'preview' }) && MR.mamtaRoyaltySaveAllowedV12177({ SAMYAK_V12177_MAMTA_ROYALTY: 'on' }));
+    check('O2 Mamta\'s centres recognised before and after migration 001 (MAMTA_JV, "Franchise (Mamta group)", Branch Master group); other franchise and Arpita\'s JV are not',
+      MR.isMamtaRoyaltyBranchV12177({ branch_code: 'X', center_class: 'MAMTA_JV' }) && MR.isMamtaRoyaltyBranchV12177({ branch_code: 'X', center_class: 'FRANCHISE', center_type: 'Franchise (Mamta group)' }) &&
+      MR.isMamtaRoyaltyBranchV12177({ branch_code: 'RJ - Sikar - Piprali Road', center_class: 'FRANCHISE', center_type: '' }) && MR.isMamtaRoyaltyBranchV12177('RJ - Alwar (Mamta JV)') &&
+      !MR.isMamtaRoyaltyBranchV12177({ branch_code: 'DL - Delhi - Badarpur', center_class: 'FRANCHISE', center_type: 'Franchise' }) && !MR.isMamtaRoyaltyBranchV12177({ branch_code: 'HR - Gurugram - Sector-14', center_class: 'ARPITA_JV' }) &&
+      MR.billingDecisionV12177({ branch_code: 'DL - Delhi - Badarpur', center_class: 'FRANCHISE' }, {}) === 'BILL' && MR.billingDecisionV12177({ branch_code: 'DL - Delhi - Badarpur', center_class: 'FRANCHISE' }, { SAMYAK_V12177_MAMTA_ROYALTY: 'preview' }) === 'BILL');
+    // Monthly auto-bill with a fake pool: one other franchise + two Mamta rows (pre- and post-migration shape), all Active.
+    const partnersO = [
+      { branch_code: 'DL - Delhi - Badarpur', branch_name: 'Badarpur', current_status: 'Active 15%', center_class: 'FRANCHISE', center_type: 'Franchise' },
+      { branch_code: 'RJ - Alwar - Manu Marg', branch_name: 'Manu Marg', current_status: 'Active 15%', center_class: 'MAMTA_JV', center_type: 'Mamta JV (Franchise-Run)' },
+      { branch_code: 'RJ - Sikar - Piprali Road', branch_name: 'Sikar', current_status: 'Active 7.5%', center_class: 'FRANCHISE', center_type: 'Franchise (Mamta group)' }
+    ];
+    const runBill = async (mode) => {
+      const prev = process.env.SAMYAK_V12177_MAMTA_ROYALTY;
+      if (mode == null) delete process.env.SAMYAK_V12177_MAMTA_ROYALTY; else process.env.SAMYAK_V12177_MAMTA_ROYALTY = mode;
+      const ins = []; const qs = [];
+      const pool = { query: async (sql, params) => {
+        qs.push(sql);
+        if (/FROM samyak_partner_master_ssot_v12135/.test(sql)) return { rows: partnersO };
+        if (/SELECT 1 FROM partner_royalty_ledger_v12130/.test(sql)) return { rows: [] };
+        if (/canonical_dedup/.test(sql)) return { rows: [{ rs: 100000 }] };
+        if (/samyak_v12164_royalty_overrides/.test(sql)) return { rows: [] };
+        if (/^\s*INSERT INTO partner_royalty_ledger_v12130/.test(sql)) { ins.push(params); return { rows: [{ ledger_key: params[0] }] }; }
+        return { rows: [] };
+      } };
+      const out = await V168.runRoyaltyBillingV12168(pool, { billingYm: '2026-12', startYm: '2026-12', nowMs: Date.UTC(2027, 0, 1, 6, 0, 0) });
+      if (prev === undefined) delete process.env.SAMYAK_V12177_MAMTA_ROYALTY; else process.env.SAMYAK_V12177_MAMTA_ROYALTY = prev;
+      return { out, ins, qs };
+    };
+    const bOff = await runBill(null); const bPrev = await runBill('preview'); const bOn = await runBill('on');
+    const other = (b) => JSON.stringify(b.ins.filter((p) => p[1] === 'DL - Delhi - Badarpur'));
+    check('O3 off (default): no royalty row saved for Mamta\'s centres (not even looked at); the other franchise is billed as before',
+      bOff.ins.length === 1 && bOff.ins[0][1] === 'DL - Delhi - Badarpur' && bOff.out.billed === 1 && bOff.out.mamtaHeld === 2 && bOff.out.mamtaPreview.bills === 0 &&
+      bOff.qs.filter((s) => /canonical_dedup/.test(s)).length === 1);
+    check('O4 preview: Mamta\'s bills computed and counted (count + ₹), never saved; other franchise unchanged',
+      bPrev.ins.length === 1 && bPrev.ins[0][1] === 'DL - Delhi - Badarpur' && bPrev.out.mamtaPreview.bills === 2 && bPrev.out.mamtaPreview.totalRs > 0 && bPrev.out.billed === 1 && other(bPrev) === other(bOff));
+    check('O5 on: Mamta\'s Active centres billed exactly like any franchise (same slab rule: 15% / 7.5% category); the other franchise\'s bill is byte-identical in every mode',
+      bOn.ins.length === 3 && bOn.out.billed === 3 && bOn.out.mamtaHeld === 0 && other(bOn) === other(bOff) &&
+      (bOn.ins.find((p) => p[1] === 'RJ - Sikar - Piprali Road') || [])[6] === 7.5 && (bOn.ins.find((p) => p[1] === 'RJ - Alwar - Manu Marg') || [])[6] === 11 &&
+      (bOn.ins.find((p) => p[1] === 'RJ - Alwar - Manu Marg') || [])[10] + (bOn.ins.find((p) => p[1] === 'RJ - Sikar - Piprali Road') || [])[10] === bPrev.out.mamtaPreview.totalRs &&
+      /current_status ~\* '\^active'/.test(bOn.qs.find((s) => /FROM samyak_partner_master_ssot_v12135/.test(s)) || ''));
+    // Manual royalty records (v12130 mark-paid, v12131 pay-with-proof) refused for her centres until on.
+    const guardOff = MR.createMamtaRoyaltyWriteGuardV12177({ env: {} });
+    const guardOn = MR.createMamtaRoyaltyWriteGuardV12177({ env: { SAMYAK_V12177_MAMTA_ROYALTY: 'on' } });
+    const guardPrev = MR.createMamtaRoyaltyWriteGuardV12177({ env: { SAMYAK_V12177_MAMTA_ROYALTY: 'preview' } });
+    const callG = (g, req) => { let nexted = false; const r = { code: 200, body: null, setHeader() {}, status(c) { r.code = c; return r; }, json(b) { r.body = b; return r; } }; g(req, r, () => { nexted = true; }); return { nexted, r }; };
+    const mp = (k) => ({ method: 'POST', path: `/api/v12130/partners/${encodeURIComponent(k)}/royalty/mark-paid`, body: {} });
+    const pp = (b) => ({ method: 'POST', path: '/api/v12131/partners/royalty/pay-with-proof', body: b });
+    const g1 = callG(guardOff, mp('RJ - Alwar - Manu Marg')); const g2 = callG(guardOff, pp({ branchCode: 'RJ_ALWAR_SCHEME_3' })); const g3 = callG(guardPrev, mp('Manu Marg'));
+    const g4 = callG(guardOn, mp('RJ - Alwar - Manu Marg')); const g5 = callG(guardOff, mp('DL - Delhi - Badarpur')); const g6 = callG(guardOff, pp({ branchCode: 'DL - Delhi - Badarpur' }));
+    const g7 = callG(guardOff, { method: 'GET', path: '/api/v12130/partners/RJ%20-%20Alwar%20-%20Manu%20Marg/royalty', body: {} });
+    check('O6 manual royalty records for Mamta\'s centres are refused (409) while off / preview — exact name, code or a partial name; on → allowed; other centres and reads untouched; neutral wording',
+      !g1.nexted && g1.r.code === 409 && !g2.nexted && g2.r.code === 409 && !g3.nexted && g3.r.code === 409 && g4.nexted && g5.nexted && g6.nexted && g7.nexted &&
+      g1.r.body.code === 'ROYALTY_NOT_STARTED_V12177' && !/partner|\bjv\b|mamta|arpita/i.test(JSON.stringify(g1.r.body)));
+    // CMD-only read-only preview endpoint.
+    const handlersO = {}; const usesO = [];
+    const qsO = [];
+    const prevPool = { query: async (sql, params) => {
+      qsO.push(String(sql));
+      if (/samyak_v12168_settings/.test(sql)) return { rows: [{ value_json: { ym: '2026-12' } }] };
+      if (/FROM samyak_partner_master_ssot_v12135/.test(sql)) return { rows: partnersO.concat([{ branch_code: 'RJ - Udaipur -HM Sec 4', current_status: 'Closed', center_class: 'MAMTA_JV', center_type: 'Mamta JV (Franchise-Run)' }]) };
+      if (/samyak_v12164_royalty_overrides/.test(sql)) return { rows: [] };
+      if (/FROM partner_royalty_ledger_v12130/.test(sql)) return { rows: [] };
+      if (/canonical_dedup/.test(sql)) return { rows: [{ k: 'rj - alwar - manu marg', n: 3, rs: 20000 }, { k: 'rj_alwar_manu_marg', n: 1, rs: 5000 }, { k: 'rj - udaipur -hm sec 4', n: 2, rs: 8000 }] };
+      return { rows: [] };
+    } };
+    MR.mountMamtaRoyaltyRoutesV12177({ use: (fn) => usesO.push(fn), get: (p, h) => { handlersO['GET ' + p] = h; } }, { getPool: () => prevPool });
+    const mkResO = () => { const r = { code: 200, body: null, set() { return r; }, setHeader() {}, status(c) { r.code = c; return r; }, json(b) { r.body = b; return r; } }; return r; };
+    const o1 = mkResO(); await handlersO['GET /api/v12177/mamta-royalty/preview']({ samyakVerifiedEmail: 'someone@example.com', query: {} }, o1);
+    const prevCmdO = process.env.CMD_EMAIL; process.env.CMD_EMAIL = 'cmd.test@example.com';
+    const o2 = mkResO(); await handlersO['GET /api/v12177/mamta-royalty/preview']({ samyakVerifiedEmail: 'cmd.test@example.com', query: { month: '2026-11' } }, o2);
+    if (prevCmdO === undefined) delete process.env.CMD_EMAIL; else process.env.CMD_EMAIL = prevCmdO;
+    check('O7 preview route is CMD-only (403 for anyone else) and mounts the write guard', o1.code === 403 && usesO.length === 1);
+    const pv = o2.body || {}; const mm = (pv.rows || []).find((r) => r.branch === 'RJ - Alwar - Manu Marg') || {}; const hm = (pv.rows || []).find((r) => r.branch === 'RJ - Udaipur -HM Sec 4') || {};
+    check('O8 preview is read-only (SELECT / WITH only) and shows per centre, per month: receipts + ₹, the bill the run would save, why not saved, how to undo',
+      o2.code === 200 && pv.readOnly === true && pv.mode === 'off' && qsO.length > 0 && qsO.every((s) => /^\s*(SELECT|WITH|\/\*q:)/i.test(s) && !/\b(INSERT|UPDATE|DELETE)\b/i.test(s.replace(/payment_status|updated_/g, ''))) &&
+      pv.rows.length === 3 && pv.months.join() === '2026-11' && mm.receipts === 3 && mm.grossRs === 20000 && mm.billTotalRs === 2200 + 396 + 354 && mm.billTotalFrom4thRs === 3000 + 540 + 354 &&
+      mm.otherNameRs === 5000 && mm.blockedBy.some((t) => /before royalty billing starts/.test(t)) && mm.blockedBy.some((t) => /Switch is off/.test(t)) &&
+      hm.partnerActive === false && hm.blockedBy.some((t) => /Closed, not Active/.test(t)) && pv.totals.receipts === 5 && pv.totals.grossRs === 28000 && pv.totals.billsNow === 0 &&
+      pv.undo && /SAMYAK_V12177_MAMTA_ROYALTY/.test(pv.undo.stopNewBills) && !(pv.rows || []).some((r) => r.branch === 'DL - Delhi - Badarpur'));
+    const pv2 = await MR.previewMamtaRoyaltyV12177(prevPool, { months: ['2026-12'], env: { SAMYAK_V12177_MAMTA_ROYALTY: 'on' }, nowMs: Date.UTC(2026, 11, 18) });
+    const mm2 = pv2.rows.find((r) => r.branch === 'RJ - Alwar - Manu Marg') || {};
+    check('O9 on + Active + money received → the preview says it would be saved; undo only waives UNPAID auto-bills by exact key (PAID never touched)',
+      mm2.wouldSaveNow === true && pv2.totals.billsNow === 1 && pv2.totals.billsIfActive === 2 && /'RJ - Alwar - Manu Marg::2026-12'/.test(pv2.undo.removeUnpaidBills) &&
+      /payment_status = 'UNPAID' AND updated_by = 'v12168-auto-billing'/.test(pv2.undo.removeUnpaidBills) && /SET payment_status = 'WAIVED'/.test(pv2.undo.removeUnpaidBills) && /Month still running/.test(mm2.note));
+    // Only the marked regions (+ the earlier v12.1.77 JV-rule lines) changed in the billing engine; the v12130 / v12131
+    // royalty route files are untouched (the guard is a middleware in front of them).
+    const stripMR = (s) => s.replace(/^[ \t]*\/\* v12177-MR:begin \*\/[\s\S]*?\/\* v12177-MR:end \*\/\n/gm, '');
+    let base168 = '';
+    try { base168 = execFileSync('git', ['show', 'origin/main:portal/server/samyak_v12168_release_engine.js'], { cwd: REPO, encoding: 'utf8', maxBuffer: 1 << 26 }); } catch (_e) { base168 = ''; }
+    const oldSql = "  const partners = await safeRows(pool, `SELECT branch_code, branch_name, current_status, center_class FROM samyak_partner_master_ssot_v12135\n     WHERE current_status ~* '^active' AND COALESCE(center_class, '') !~* 'JV'`);";
+    const newSql = "  // v12.1.77: only Arpita's JV centres are skipped (no royalty); Mamta's centres are franchise (royalty on all money received).\n  const partners = await safeRows(pool, `SELECT branch_code, branch_name, current_status, center_class, center_type FROM samyak_partner_master_ssot_v12135\n     WHERE current_status ~* '^active' AND NOT ${ry.noRoyaltyJvSqlV12177('center_class')}`);";
+    const base168x = stripMR(base168.includes(oldSql) ? base168.replace(oldSql, newSql) : base168);
+    let routeDiff = 'x';
+    try { routeDiff = execFileSync('git', ['diff', 'origin/main', '--', 'portal/server/samyak_v12130_partner360_meetings_royalty_engine.js', 'portal/server/samyak_v12131_hotfix_rollup_kuchaman_targets_engine.js', 'portal/server/samyak_v12164_royalty_engine.js'], { cwd: REPO, encoding: 'utf8' }); } catch (_e) { routeDiff = 'x'; }
+    check('O10 money-path scope: billing engine changed only inside v12177-MR regions (+ the JV-rule / center_type lines); v12130 / v12131 routes untouched; v12164 only the earlier JV-rule change',
+      base168.length > 0 && stripMR(read(path.join(SERVER, 'samyak_v12168_release_engine.js'))) === base168x &&
+      routeDiff.split('\n').filter((l) => /^diff --git/.test(l)).every((l) => /samyak_v12164_royalty_engine\.js/.test(l)) &&
+      !/^[+-](?![+-])/m.test(routeDiff.split(/^diff --git/m).filter((h) => /v12130|v12131/.test(h)).join('')));
+    const idxO = read(path.join(SERVER, 'index.js'));
+    check('O11 guard + preview mounted before the v12130 / v12131 royalty routes',
+      idxO.indexOf('mountMamtaRoyaltyRoutesV12177') > 0 && idxO.indexOf('mountMamtaRoyaltyRoutesV12177') < idxO.indexOf('samyakV12131Hotfix.mountSamyakV12131HotfixRoutes') &&
+      idxO.indexOf('mountMamtaRoyaltyRoutesV12177') < idxO.indexOf('samyakV12130Engine.mountSamyakV12130Partner360MeetingsRoyaltyEngine'));
   }
 
   console.log('F. Invariants');

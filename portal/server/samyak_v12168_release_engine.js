@@ -397,9 +397,19 @@ async function runRoyaltyBillingV12168(pool, opts = {}) {
   const ry = require('./samyak_v12164_royalty_engine');
   const truthH = require('./samyak_v1212_brand_owned_truth_helper');
   // v12.1.77: only Arpita's JV centres are skipped (no royalty); Mamta's centres are franchise (royalty on all money received).
-  const partners = await safeRows(pool, `SELECT branch_code, branch_name, current_status, center_class FROM samyak_partner_master_ssot_v12135
+  const partners = await safeRows(pool, `SELECT branch_code, branch_name, current_status, center_class, center_type FROM samyak_partner_master_ssot_v12135
      WHERE current_status ~* '^active' AND NOT ${ry.noRoyaltyJvSqlV12177('center_class')}`);
+  /* v12177-MR:begin */
+  // v12.1.77 (CMD 18-Dec-2026): Mamta's centres are billed only when SAMYAK_V12177_MAMTA_ROYALTY=on. off (default) →
+  // not looked at; preview → computed and counted, never saved. Every other partner: decision is always BILL.
+  const mr = require('./samyak_v12177_mamta_royalty');
+  out.mamtaHeld = 0; out.mamtaPreview = { bills: 0, totalRs: 0 };
+  /* v12177-MR:end */
   for (const p of partners) {
+    /* v12177-MR:begin */
+    const decisionV12177 = mr.billingDecisionV12177(p);
+    if (decisionV12177 === 'SKIP') { out.mamtaHeld += 1; continue; }
+    /* v12177-MR:end */
     const key = `${p.branch_code}::${ym}`;
     const ex = await safeRows(pool, `SELECT 1 FROM partner_royalty_ledger_v12130 WHERE ledger_key = $1`, [key]);
     if (ex[0]) { out.existing += 1; continue; }
@@ -408,6 +418,9 @@ async function runRoyaltyBillingV12168(pool, opts = {}) {
     const c = ry.computeRoyaltyV12164({ month: ym, grossCollectionsRs: g[0] ? g[0].rs : 0, partnerStatus: p.current_status, override: ov, nowMs });
     if (!c.ok) continue;
     if (num(c.grossCollectionsRs) <= 0) { out.zero += 1; continue; }
+    /* v12177-MR:begin */
+    if (decisionV12177 === 'PREVIEW') { out.mamtaPreview.bills += 1; out.mamtaPreview.totalRs += num(c.totalPayableRs); continue; }
+    /* v12177-MR:end */
     if (opts.dryRun) { out.billed += 1; continue; }
     const r = await pool.query(`INSERT INTO partner_royalty_ledger_v12130 (ledger_key, branch_code, branch_name, billing_ym, gross_revenue_rs, net_royalty_base_rs, rate_pct, royalty_amount_rs, gst_rs, sim_charges_rs, total_payable_rs, payment_status, updated_by, updated_at)
         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'UNPAID', 'v12168-auto-billing', NOW()) ON CONFLICT (ledger_key) DO NOTHING RETURNING ledger_key`,

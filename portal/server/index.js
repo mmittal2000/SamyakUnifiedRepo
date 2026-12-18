@@ -345,6 +345,10 @@ const samyakV12177CashToHo = require('./samyak_v12177_cash_to_ho_sheet_sync');
 const samyakV12177TruthWatch = require('./samyak_v12177_sheet_truth_watch');
 samyakV12177CashToHo.mountCashToHoSheetSyncRoutesV12177(app, { getPool: () => pool });
 samyakV12177TruthWatch.mountSheetTruthWatchRoutesV12177(app, { getPool: () => pool });
+// v12.1.77: royalty on Mamta's franchise centres sits behind SAMYAK_V12177_MAMTA_ROYALTY (off default | preview | on).
+// Guard (before the v12130 / v12131 royalty routes) refuses a manual royalty record for her centres until it is on;
+// GET /api/v12177/mamta-royalty/preview is CMD-only and read-only.
+require('./samyak_v12177_mamta_royalty').mountMamtaRoyaltyRoutesV12177(app, { getPool: () => pool });
 // v12.1.64 (Gate 183): same-instant cross-screen check, custodian cutover status + Sheet push, royalty engine, masters
 // review, flags, Student Pulse, lead follow-up preview. Every /api/v12164/* route is 401 signed out; release run is CMD only.
 const samyakV12164 = require('./samyak_v12164_release_engine');

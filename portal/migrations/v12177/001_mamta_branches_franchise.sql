@@ -13,8 +13,9 @@
 --   3. samyak_partner_master_ssot_v12135.center_class MAMTA_JV -> FRANCHISE (5 rows) and center_type text
 --      'Mamta JV (Franchise-Run)' -> 'Franchise (Mamta group)'.
 --   4. One audit row per changed canonical centre in samyak_v12163_branch_master_audit.
--- Not changed: canonical label 'RJ - Alwar (Mamta JV)' of the legacy ALWAR code (lookups ignore the bracket; a rename
--- is left for CMD because stored rows may carry that label), the branches CHECK constraint (still accepts the legacy
+-- Not changed here: the canonical label 'RJ - Alwar (Mamta JV)' of the legacy ALWAR code — its rename to 'RJ - Alwar'
+-- (CMD yes, 18-Dec-2026) is migration 002_rename_rj_alwar_label.sql, kept separate so this file's live dry run stays as
+-- checked (lookups ignore the bracket, so either order works); the branches CHECK constraint (still accepts the legacy
 -- value; the portal no longer offers it).
 --
 -- Run: BEGIN … ROLLBACK first (dry-run), then BEGIN … COMMIT (apply). Idempotent.
