@@ -11961,7 +11961,9 @@ async function renderInfraStage(stage) {
       for (const fld of (def.fields || [])) {
         const el = formScope.querySelector('#smyk751Field_' + fld.key) || document.getElementById('smyk751Field_' + fld.key);
         const val = el ? String(el.value || '').trim() : '';
-        if (fld.required && !val) {
+        // v12.1.74e (TKT-2026-1189): a required field that is not on screen (form drawn before the
+        // server catalogue arrived) cannot be filled - don't block the submit on it; the server checks.
+        if (fld.required && el && !val) {
           if (el && el.focus) el.focus();
           return toast(`Please fill required field: ${fld.label}`, 'warn');
         }
