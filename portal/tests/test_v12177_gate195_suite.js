@@ -15,7 +15,10 @@
  *  I. Cash to HO / Bank Deposit reach the Exp tab + custodian Hisab tab (Sheets API v4): new entries only, backlog gated,
  *     idempotent by id, row numbers stamped, retry with back-off, dry-run backlog report.
  *  J. Inbound Sheet → PG pull: a refused / unauthorized / success:false reply is an ERROR; the cursor is not advanced.
- *  K. Daily read-only portal ↔ Sheet ↔ Hisab mismatch check (count + ₹ per day per type) + CMD alert once a day. */
+ *  K. Daily read-only portal ↔ Sheet ↔ Hisab mismatch check (count + ₹ per day per type) + CMD alert once a day.
+ *  L. R38: a settlement is credited to the custodian's Hisab tab once, ever (PG claim keyed by form id, fail closed).
+ *  M. R39: custodian balance cards read the live PG ledger; Custodian Spend is saved in PG before the Sheet.
+ *  F2c: the R38/R39 money-path files may change only inside their v12177-R38/R39 marked regions. */
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
@@ -505,6 +508,110 @@ function check(name, cond, detail) {
     /startSheetTruthWatchV12177\(\{[\s\S]{0,200}isActiveRevisionWorkerLeaderV12136\(pool\)/.test(idxSrc) && /DAILY_AFTER_IST_MIN_V12177 = 9 \* 60 \+ 20/.test(twSrc) &&
     /isCmdRequestV12177\(req\)[\s\S]{0,80}status\(403\)/.test(twSrc) && !/nodemailer|createTransport|api\.sendgrid|api\.resend/.test(twSrc + c2Src));
 
+  console.log('L. R38 — one Hisab credit per settlement, ever (idempotency key = form id; PG claim before the custodian send)');
+  {
+    const V800 = require(path.join(SERVER, 'samyak_v800_clean_students_classic_forms_desks_and_factual_sync_engine.js'));
+    const v800src = read(path.join(SERVER, 'samyak_v800_clean_students_classic_forms_desks_and_factual_sync_engine.js'));
+    // In-memory stand-in for custodian_ledger_v12163 (credit rows) + samyak_v12164_hisab_push_log (hk_ref UNIQUE).
+    const mkPool = (ledger, opts = {}) => {
+      const log = new Map(); let seq = 0; const calls = [];
+      return { log, calls, query: async (text, params = []) => {
+        const t = String(text); calls.push(t);
+        if (opts.fail && opts.fail.test(t)) throw new Error('pool guard: QUERY_TIMEOUT_5000MS');
+        if (/UNION ALL/.test(t)) {
+          const l = ledger.find((x) => x.source_form_id === params[0] && Number(x.sheet_row || 0) > 1);
+          if (l) return { rows: [{ sr: l.sheet_row }] };
+          const p = Array.from(log.values()).find((x) => (x.source_form_id === params[0] || x.hk_ref === params[0]) && x.status === 'PUSHED');
+          return { rows: p ? [{ sr: p.sheet_row }] : [] };
+        }
+        if (/SELECT hk_ref, custodian_key, amount_rs/.test(t)) return { rows: ledger.filter((x) => x.source_form_id === params[0]).map((x) => ({ hk_ref: x.hk_ref, custodian_key: x.custodian_key, amount_rs: x.amount_rs, ymd: x.ymd, for_branch: x.for_branch })) };
+        if (/INSERT INTO samyak_v12164_hisab_push_log/.test(t)) {
+          const ex = log.get(params[0]);
+          if (!ex) { seq += 1; log.set(params[0], { push_id: seq, hk_ref: params[0], source_form_id: params[1], custodian_key: params[2], amount_rs: params[3], status: 'CLAIMED', attempts: 1, last_error: null, sheet_row: null }); return { rows: [{ push_id: seq }] }; }
+          if (ex.status === 'FAILED_CHECK_SHEET' && ex.last_error === params[8]) { ex.status = 'CLAIMED'; ex.attempts += 1; ex.last_error = null; return { rows: [{ push_id: ex.push_id }] }; }
+          return { rows: [] };
+        }
+        if (/SELECT status, sheet_row FROM samyak_v12164_hisab_push_log/.test(t)) { const ex = log.get(params[0]); return { rows: ex ? [{ status: ex.status, sheet_row: ex.sheet_row }] : [] }; }
+        if (/UPDATE samyak_v12164_hisab_push_log SET status = 'FAILED_CHECK_SHEET'/.test(t)) { const ex = Array.from(log.values()).find((x) => x.push_id === params[0] && x.status === 'CLAIMED'); if (ex) { ex.status = 'FAILED_CHECK_SHEET'; ex.last_error = params[1]; } return { rowCount: ex ? 1 : 0 }; }
+        if (/UPDATE samyak_v12164_hisab_push_log SET status = 'PUSHED'/.test(t)) { const ex = Array.from(log.values()).find((x) => x.push_id === params[0]); if (ex) { ex.status = 'PUSHED'; ex.sheet_row = params[1]; ex.last_error = params[2]; } return { rowCount: ex ? 1 : 0 }; }
+        throw new Error('unexpected SQL: ' + t.slice(0, 80));
+      } };
+    };
+    const item = { formId: 'PSET-T-0001', amountRs: 1500, normalizedPayload: { submittedDate: '2026-12-15' } };
+    const expPay = { amount: 1500, forBranch: 'RJ - Jaipur - Sanganer', givenTo: 'CASH TO HEAD OFFICE — Partial Settlement to Shankar' };
+    // R38 replay: the cutover push already put the credit in Shankar's tab (ledger sheet_row 2261).
+    const posted = mkPool([{ source_form_id: 'PSET-T-0001', hk_ref: 'HK-T-1', custodian_key: 'Shankar', amount_rs: '1500.00', ymd: '2026-12-15', sheet_row: 2261 }]);
+    const g0 = await V800.hisabCreditGateV12177(posted, item, expPay);
+    check('L1 R38 replay: credit already in the Sheet (R2261) → not claimed, neutral givenTo names that row; no claim row written',
+      g0.claimed === false && g0.row === 2261 && posted.log.size === 0 && !V800.GAS_CUSTODIAN_SUBSTR_V12172.test(V800.hisabNeutralGivenToV12172({ row: g0.row })));
+    let threw = '';
+    try { await V800.hisabCreditGateV12177(null, item, expPay); } catch (e) { threw = e.message; }
+    let threw2 = '';
+    try { await V800.hisabCreditGateV12177(mkPool([], { fail: /UNION ALL/ }), item, expPay); } catch (e) { threw2 = e.message; }
+    check('L2 fail closed: no pool, or the already-posted lookup errors → throws (outbox retries later, GAS never called with a custodian)',
+      /HISAB_GATE_NO_PG_V12177/.test(threw) && /QUERY_TIMEOUT/.test(threw2));
+    const fresh = mkPool([{ source_form_id: 'PSET-T-0001', hk_ref: 'HK-T-1', custodian_key: 'Shankar', amount_rs: '1500.00', ymd: '2026-12-15', sheet_row: null }]);
+    const a1 = await V800.hisabCreditGateV12177(fresh, item, expPay);
+    const a2 = await V800.hisabCreditGateV12177(fresh, item, expPay); // retry / second instance / after a timeout
+    check('L3 first send claims (push log CLAIMED, hk_ref = ledger HK ref, custodian + ₹ from the ledger); every later pass is refused the claim → neutral',
+      a1.claimed === true && a1.hkRef === 'HK-T-1' && fresh.log.get('HK-T-1').status === 'CLAIMED' && fresh.log.get('HK-T-1').custodian_key === 'Shankar' && Number(fresh.log.get('HK-T-1').amount_rs) === 1500 &&
+      a2.claimed === false && a2.status === 'CLAIMED');
+    const r1 = mkPool([]);
+    const b1 = await V800.hisabCreditGateV12177(r1, item, expPay);
+    await V800.settleHisabClaimV12177(r1, b1, { ok: false, error: 'Photo of Bill is mandatory' }, false);
+    const b2 = await V800.hisabCreditGateV12177(r1, item, expPay);
+    await V800.settleHisabClaimV12177(r1, b2, { ok: true, expRow: 499, hkSynced: 'Shankar Credit Row 2266' }, true);
+    const b3 = await V800.hisabCreditGateV12177(r1, item, expPay);
+    check('L4 clean GAS refusal (nothing written) releases the claim → next pass may send; GAS success → PUSHED with the Hisab row → already posted',
+      b1.claimed && r1.log.get('PSET-T-0001').custodian_key === 'Shankar' && b2.claimed === true && b2.pushId === b1.pushId &&
+      r1.log.get('PSET-T-0001').status === 'PUSHED' && r1.log.get('PSET-T-0001').sheet_row === 2266 && b3.claimed === false && b3.posted === true && b3.row === 2266);
+    check('L5 timeouts / transport errors / "already" answers never release a claim; validation refusals do',
+      !V800.gasRefusedNothingWrittenV12177(new Error('EXP_SHEETS_TIMEOUT_65S')) && !V800.gasRefusedNothingWrittenV12177(new Error('socket hang up')) &&
+      !V800.gasRefusedNothingWrittenV12177(new Error('Entry already saved at row 499')) && V800.gasRefusedNothingWrittenV12177(new Error('Photo of Bill / Signed Voucher is mandatory')) &&
+      V800.custodianFromGivenToV12177('CASH TO HEAD OFFICE — Partial Settlement to Shankar') === 'Shankar');
+    const iGate = v800src.indexOf('hisabGateV12177 = await hisabCreditGateV12177(pool, item, expPay)');
+    const iRpc = v800src.indexOf("rpcFn('submitSmartExpenseEntryV8', [realCreds, expPay])");
+    const iOk = v800src.indexOf('if (hisabGateV12177) await settleHisabClaimV12177(pool, hisabGateV12177, expRes, true);');
+    const iMark = v800src.indexOf("const expSyncedV12172 = await markItemSynced(item, 'Synced to Exp & Hisab Kitab'");
+    check('L6 sweep order: gate (custodian givenTo only, settlements only) → GAS call → claim settled before the row is marked; a thrown gate is a retry, not a send',
+      iGate > 0 && iGate < iRpc && iRpc < iOk && iOk < iMark &&
+      /!hisabPostedV12172 && expPay\.settlementMode !== 'EXPENSE' && GAS_CUSTODIAN_SUBSTR_V12172\.test\(cleanStr\(expPay\.givenTo\)\)/.test(v800src) &&
+      /if \(!hisabGateV12177\.claimed\) expPay\.givenTo = hisabNeutralGivenToV12172/.test(v800src) &&
+      /catch \(eRpcV12177\) \{[\s\S]{0,200}gasRefusedNothingWrittenV12177\(eRpcV12177\)[\s\S]{0,120}throw eRpcV12177;/.test(v800src));
+    const v12133src = read(path.join(SERVER, 'samyak_v12133_p0_emergency_engine.js'));
+    check('L7 the v12.1.33 Exp reconciler no longer sends settlements (its givenTo defaulted to "Anand", no posted check) — the v8.0.0 outbox is the one Hisab writer',
+      /if \(isSettlement\) \{\s*summary\.pendingSheetSync\.push\(\{ formId: fid, branch, amountRs, reason: 'SETTLEMENT_LEFT_TO_V800_OUTBOX_V12177' \}\);\s*continue;/.test(v12133src) &&
+      v12133src.indexOf("'SETTLEMENT_LEFT_TO_V800_OUTBOX_V12177'") < v12133src.indexOf("rpcFn('submitSmartExpenseEntryV8', [realCreds, expPay])"));
+  }
+
+  console.log('M. R39 — custodian balances update live');
+  {
+    const CS = require(path.join(SERVER, 'samyak_v12132_cash_ssot_forms_audit_engine.js'));
+    const csSrc = read(path.join(SERVER, 'samyak_v12132_cash_ssot_forms_audit_engine.js'));
+    const ssot = { custodianSummary: { source: 'LIVE_LEDGER' }, custodiansByKey: { SHANKAR: { liveCashInHandRs: 48115 }, KRISHNA: { liveCashInHandRs: -2 }, ZAHID: { liveCashInHandRs: 192677 } } };
+    const body = { kpis: { liveDec07CustodianPassbookTotalRs: 349154.5 }, custodiansPassbook: [
+      { custodian: 'Shankar', liveCashInHandRs: 43823, balanceRs: 43823 }, { custodian: 'Krishna', liveCashInHandRs: 1781 }, { custodian: 'Zahid', liveCashInHandRs: 155890 }, { custodian: 'Dev', liveCashInHandRs: 0 }] };
+    const n = CS.applyLiveCustodianCardsV12177(body, ssot);
+    const own = { kpis: { liveDec07CustodianPassbookTotalRs: 43823 }, custodiansPassbook: [{ custodian: 'Shankar (Accounts)', liveCashInHandRs: 43823 }] };
+    CS.applyLiveCustodianCardsV12177(own, ssot);
+    const stale = { kpis: { liveDec07CustodianPassbookTotalRs: 1 }, custodiansPassbook: [{ custodian: 'Shankar', liveCashInHandRs: 43823 }] };
+    CS.applyLiveCustodianCardsV12177(stale, { custodianSummary: { source: 'BASELINE_PLUS_DELTAS' }, custodiansByKey: { SHANKAR: { liveCashInHandRs: 9 } } });
+    check('M1 workspace custodian cards + KPI = live PostgreSQL ledger (not the in-memory Sheet copy); below ₹0 shows ₹0; own-card viewers get their own total; untouched before the ledger is live',
+      n === 3 && body.custodiansPassbook[0].liveCashInHandRs === 48115 && body.custodiansPassbook[0].balanceRs === 48115 && body.custodiansPassbook[1].liveCashInHandRs === 0 &&
+      body.custodiansPassbook[3].liveCashInHandRs === 0 && body.custodiansPassbook[0].source === 'LIVE_LEDGER' && body.kpis.liveDec07CustodianPassbookTotalRs === 240792 &&
+      own.kpis.liveDec07CustodianPassbookTotalRs === 48115 && stale.custodiansPassbook[0].liveCashInHandRs === 43823 && stale.kpis.liveDec07CustodianPassbookTotalRs === 1);
+    check('M2 applied inside the v12.1.32 cash interceptor for both workspaces (mounted before v10.4.6 / v10.4.9 → its write is the last one)',
+      /p === '\/api\/v76\/cash-settlement\/workspace' \|\| p === '\/api\/v79\/branch-cash\/workspace'[\s\S]{0,6000}applyLiveCustodianCardsV12177\(body, ssot\);/.test(csSrc));
+    const capSrc = read(path.join(SERVER, 'samyak_v12116_capstone_os_engine.js'));
+    const dIdx = capSrc.indexOf("app.post('/api/v12116/forms/custodian-debit'");
+    const dSrc = capSrc.slice(dIdx, capSrc.indexOf('appendValidatedHisabKitabEntryV329', dIdx) + 40);
+    check('M3 custodian spend reaches PostgreSQL: $1 typed once (::text) in the v1047 mirror, best-effort inserts behind SAVEPOINTs, and a COMMIT that rolled back stops the Sheet push',
+      dIdx > 0 && /VALUES \(\$1::text, \$2, 'HO_EXPENSE_PAID'[^)]*'', \$1::text, 'PENDING'/.test(dSrc) && /SAVEPOINT v12177_cdr_mirror/.test(dSrc) && /SAVEPOINT v12177_cdr_outbox/.test(dSrc) &&
+      /commitV12177\.command[\s\S]{0,60}=== 'ROLLBACK'\) \{\s*throw new Error\('CUSTODIAN_DEBIT_NOT_SAVED_V12177/.test(dSrc) &&
+      dSrc.indexOf('CUSTODIAN_DEBIT_NOT_SAVED_V12177') < dSrc.indexOf('appendValidatedHisabKitabEntryV329') &&
+      !/VALUES \(\$1, \$2, 'HO_EXPENSE_PAID'[^)]*'', \$1, 'PENDING'/.test(capSrc));
+  }
+
   console.log('F. Invariants');
   let diffNames = '';
   try { diffNames = execFileSync('git', ['diff', '--name-only', 'origin/main', '--', '.'], { cwd: REPO, encoding: 'utf8' }); } catch (_e) { diffNames = ''; }
@@ -513,8 +620,17 @@ function check(name, cond, detail) {
   // v12.1.77 (CMD 18-Dec "make arrangements"): the one allowed money-file change is the Sheets token fallback in
   // samyak_v12163_custodian_ledger.js — checked line by line in F2b.
   const CL_FILE_V12177 = 'portal/server/samyak_v12163_custodian_ledger.js';
+  // v12.1.77 R38/R39 (Accounts tickets, 18-Dec): the four money-path files below may change ONLY inside
+  // /* v12177-R38|R39:begin */ … /* …:end */ regions (checked hunk by hunk in F2c). v12116 also carries the earlier
+  // v12.1.77 cash-to-HO tag/nudge lines, allowed line by line.
+  const R38R39_FILES_V12177 = [
+    'portal/server/samyak_v12132_cash_ssot_forms_audit_engine.js',
+    'portal/server/samyak_v12116_capstone_os_engine.js',
+    'portal/server/samyak_v800_clean_students_classic_forms_desks_and_factual_sync_engine.js',
+    'portal/server/samyak_v12133_p0_emergency_engine.js'
+  ];
   check('F2 no fee / cash / ledger / hisab / settlement / receipt engine changed (except the approved Sheets-token fallback, F2b)',
-    !changed.filter((f) => f !== CL_FILE_V12177).some((f) => /(fee_ledger|cash_ssot|hisab|settlement|custodian|receipt|sheet_outbox|v12119_canonical|v12132_cash)/i.test(f)), changed.join(','));
+    !changed.filter((f) => f !== CL_FILE_V12177 && !R38R39_FILES_V12177.includes(f)).some((f) => /(fee_ledger|cash_ssot|hisab|settlement|custodian|receipt|sheet_outbox|v12119_canonical|v12132_cash)/i.test(f)), changed.join(','));
   {
     let clDiff = '';
     try { clDiff = execFileSync('git', ['diff', '-U0', 'origin/main', '--', CL_FILE_V12177], { cwd: REPO, encoding: 'utf8' }); } catch (_e) { clDiff = ''; }
@@ -522,6 +638,32 @@ function check(name, cond, detail) {
     const allowed = /(sheetsComputeSaTokenV12177|computeSaTokCacheV12177|SAMYAK_V12177_SHEETS_VIA_COMPUTE_SA|sheetsReadTokenV12164|let tok = ''|if \(tok\) return tok;|metadata\.google\.internal|Metadata-Flavor|auth\/spreadsheets|access_token|expires_in|const now = Date\.now\(\);|const f = fetchImpl \|\| fetch;|if \(!r \|\| !r\.ok\) return '';|const j = await r\.json\(\);|return tok;|catch \(_e\) \{ return ''; \}|^\+\s*try \{\s*$|^\+\s*\}\s*$|^[+-]\s*\/\/|^\+\s*$|^\+\s*if \(tok\) computeSaTok|^-  try \{ return await require\('\.\/samyak_v12164_custodian_cutover'\)\.sheetsReadTokenV12164\(\); \} catch \(_e\) \{ return ''; \}$)/;
     const stray = body.filter((l) => !allowed.test(l));
     check('F2b custodian ledger: only the Sheets-token fallback lines changed (no money logic)', stray.length === 0, stray.slice(0, 4).join(' || '));
+  }
+  {
+    const cashToHoLine = /^[+-]\s*\/\/|^\+\s*remarks,$|^[+-]\s*createdAt: new Date\(\)\.toISOString\(\),?$|^\+\s*autoSheetSyncV12177: 'v12\.1\.77'$|^\+\s*try \{ require\('\.\/samyak_v12177_cash_to_ho_sheet_sync'\)\.nudgeCashToHoSheetSyncV12177\(\); \} catch \(_eNudge\) \{\}$/;
+    const stray = [];
+    for (const f of R38R39_FILES_V12177) {
+      let d = '';
+      try { d = execFileSync('git', ['diff', '-U0', 'origin/main', '--', f], { cwd: REPO, encoding: 'utf8' }); } catch (_e) { d = ''; }
+      const cur = read(path.join(REPO, f)).split('\n');
+      const regions = []; let open = 0;
+      cur.forEach((l, i) => { if (/\/\* v12177-R3[89]:begin \*\//.test(l)) open = i + 1; else if (/\/\* v12177-R3[89]:end \*\//.test(l) && open) { regions.push([open, i + 1]); open = 0; } });
+      const inRegion = (a, b) => regions.some(([s0, e0]) => a >= s0 && b <= e0);
+      const hunks = d.split(/\n(?=@@ )/).filter((h) => h.startsWith('@@ '));
+      for (const h of hunks) {
+        const m = h.match(/^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/);
+        if (!m) continue;
+        const start = Number(m[1]); const cnt = m[2] === undefined ? 1 : Number(m[2]);
+        const lines = h.split('\n').slice(1).filter((l) => /^[+-]/.test(l));
+        // Added lines: each must sit in a region (a blank separator line next to a region is fine). Pure deletions: inside one.
+        let n0 = start;
+        const ok = cnt > 0
+          ? lines.filter((l) => l.startsWith('+')).every((l) => { const ln = n0++; return inRegion(ln, ln) || (/^\+\s*$/.test(l) && (inRegion(ln - 1, ln - 1) || inRegion(ln + 1, ln + 1))); })
+          : regions.some(([s0, e0]) => start >= s0 - 1 && start <= e0);
+        if (!ok && !(f.includes('v12116') && lines.every((l) => cashToHoLine.test(l)))) stray.push(f.split('/').pop() + ' +' + start);
+      }
+    }
+    check('F2c R38/R39 money-path changes stay inside their marked regions (no other fee / cash / Hisab logic touched)', stray.length === 0, stray.slice(0, 4).join(' || '));
   }
   const idx = read(path.join(SERVER, 'index.js'));
   check('F3 digital fee receipt pause untouched', !/SAMYAK_DIGITAL_FEE_RECEIPT_ENABLED\s*=\s*['"]?1/.test(idx));

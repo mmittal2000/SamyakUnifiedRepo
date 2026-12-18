@@ -903,13 +903,20 @@ function mountV12116CapstoneOsRoutes(app, deps = {}) {
           [txnId, custDisplayDeb, effectiveCustodianKey, amountRs, proofUrl.slice(0, 240), narration, actor.email]
         );
         // Mirror into canonical `samyak_hisab_kitab_entries_v1047` with same entry_id so all 4 Cash Surfaces agree to ₹0
+        /* v12177-R39:begin */
+        // v12.1.77 R39: `$1` fed both entry_id (varchar) and proof_key (text) → "inconsistent types deduced for parameter $1";
+        // the swallowed error aborted the transaction, COMMIT silently rolled back, and only the Sheet got the spend.
+        if (client) await client.query('SAVEPOINT v12177_cdr_mirror');
         await qExec.query(
           `INSERT INTO samyak_hisab_kitab_entries_v1047
            (entry_id, custodian, entry_type, date_ymd, from_to_person, for_branch, purpose_category, narration, amount_received_rs, amount_spent_rs, balance_after_rs, utr_or_slip_ref, proof_key, checked_status, submitted_by_email, payload_json)
-           VALUES ($1, $2, 'HO_EXPENSE_PAID', $3, $4, 'CO', $5, $6, 0, $7, 0, '', $1, 'PENDING', $8, $9::jsonb)
+           VALUES ($1::text, $2, 'HO_EXPENSE_PAID', $3, $4, 'CO', $5, $6, 0, $7, 0, '', $1::text, 'PENDING', $8, $9::jsonb)
            ON CONFLICT (entry_id) DO NOTHING`,
           [txnId, custDisplayDeb, istDateYmd, custDisplayDeb, category, narration, amountRs, actor.email, JSON.stringify({ txnId, custodianKey: effectiveCustodianKey, category, amountRs, whatAndWhy, source: 'V12116_CUSTODIAN_DEBIT' })]
-        ).catch(() => {});
+        ).then(() => (client ? client.query('RELEASE SAVEPOINT v12177_cdr_mirror') : null))
+          .catch(() => (client ? client.query('ROLLBACK TO SAVEPOINT v12177_cdr_mirror').catch(() => {}) : null));
+        if (client) await client.query('SAVEPOINT v12177_cdr_outbox');
+        /* v12177-R39:end */
         // Enqueue durable 1-way Hisab-Kitab outbox row (drained immediately below + retried by v12.1.36 reconciler)
         await qExec.query(
           `INSERT INTO financial_ledger_outbox (outbox_id, ledger_txn_id, target_sheet, payload_json, sync_status, created_at)
@@ -933,8 +940,15 @@ function mountV12116CapstoneOsRoutes(app, deps = {}) {
               createdAt: new Date().toISOString()
             })
           ]
-        ).catch(() => {});
-        if (client) await client.query('COMMIT');
+        /* v12177-R39:begin */
+        ).then(() => (client ? client.query('RELEASE SAVEPOINT v12177_cdr_outbox') : null))
+          .catch(() => (client ? client.query('ROLLBACK TO SAVEPOINT v12177_cdr_outbox').catch(() => {}) : null));
+        // An aborted transaction answers COMMIT with ROLLBACK (no error): never send a spend to the Sheet that PostgreSQL lost.
+        const commitV12177 = client ? await client.query('COMMIT') : null;
+        if (commitV12177 && String(commitV12177.command || '').toUpperCase() === 'ROLLBACK') {
+          throw new Error('CUSTODIAN_DEBIT_NOT_SAVED_V12177: the spend was not saved — nothing was sent to the Hisab Sheet. Please submit again.');
+        }
+        /* v12177-R39:end */
       } catch (eTx) {
         if (client) await client.query('ROLLBACK').catch(() => {});
         throw eTx;
