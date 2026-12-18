@@ -272,7 +272,7 @@ function ownershipV12176(branch, groupHint, bm) {
   if (o !== 'UNKNOWN') return o;
   const g = cleanLow(groupHint);
   if (/arpita/.test(g)) return 'ARPITA_JV';
-  if (/mamta/.test(g)) return 'MAMTA_JV';
+  if (/mamta/.test(g)) return 'FRANCHISE'; // CMD 18-Dec: Mamta = pure franchise, not JV
   if (/franchise|partner/.test(g)) return 'FRANCHISE';
   if (/company|brand/.test(g)) return 'BRAND_OWNED';
   return 'UNKNOWN';

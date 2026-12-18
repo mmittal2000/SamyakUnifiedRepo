@@ -24,7 +24,7 @@ const STATS_V12176P = { checked: 0, offQueue: 0 };
 function cleanStr(v) { return v == null ? '' : String(v).replace(/\u0000/g, '').trim(); }
 function partnerOffHoQueuesOnV12176() { return process.env.SAMYAK_V12176_PARTNER_OFF_HO_QUEUES !== '0'; }
 
-/** FRANCHISE | ARPITA_JV | MAMTA_JV | BRAND_OWNED | HO | UNKNOWN — canonical branch master only. */
+/** FRANCHISE | ARPITA_JV | BRAND_OWNED | HO | UNKNOWN — canonical branch master only (Mamta's branches → FRANCHISE). */
 function branchOwnershipV12176(branch, bm) {
   const b = cleanStr(branch);
   if (!b) return 'UNKNOWN';
@@ -32,7 +32,8 @@ function branchOwnershipV12176(branch, bm) {
   if (!m) return 'UNKNOWN';
   try {
     if (m.isArpitaJvV12163(b)) return 'ARPITA_JV';
-    if (m.isMamtaJvV12163(b)) return 'MAMTA_JV';
+    // CMD 18-Dec-2026: Mamta's branches are pure franchise (partner), not JV - no 50/50 settlement.
+    if (m.isMamtaJvV12163(b)) return 'FRANCHISE';
     if (m.isHeadOfficeV12163(b)) return 'HO';
     if (m.isBrandOwnedOrHoV12163(b)) return 'BRAND_OWNED';
     if (m.isNonBrandOwnedV12163(b)) return 'FRANCHISE';

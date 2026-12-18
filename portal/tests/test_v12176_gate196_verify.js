@@ -61,7 +61,7 @@ const HELD = 'VOID_DUPLICATE';
 
 (async () => {
   console.log('[A] Evidence rules');
-  check('A0 fixture branches resolved from the canonical branch master', BO && ARP && MAM && FRA && PS.branchOwnershipV12176(BO) === 'BRAND_OWNED' && PS.branchOwnershipV12176(ARP) === 'ARPITA_JV' && PS.branchOwnershipV12176(MAM) === 'MAMTA_JV' && PS.branchOwnershipV12176(FRA) === 'FRANCHISE', JSON.stringify({ BO, ARP, MAM, FRA }));
+  check('A0 fixture branches resolved from the canonical branch master (Mamta = Franchise, CMD 18-Dec)', BO && ARP && MAM && FRA && PS.branchOwnershipV12176(BO) === 'BRAND_OWNED' && PS.branchOwnershipV12176(ARP) === 'ARPITA_JV' && PS.branchOwnershipV12176(MAM) === 'FRANCHISE' && PS.branchOwnershipV12176(FRA) === 'FRANCHISE', JSON.stringify({ BO, ARP, MAM, FRA }));
   {
     const shots = new Map([['P-1', new Set(['h1'])], ['P-2', new Set(['h1'])]]);
     const r = classify(item('I1', 'P-2', 'P-1'), [form('P-1', { created_at: new Date(T0).toISOString() }), form('P-2', { settlement_status: HELD, created_at: new Date(T0 + 3 * 3600000).toISOString(), submitted_by: 'Other' })], { shotsByForm: shots });
