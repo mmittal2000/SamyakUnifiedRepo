@@ -21,7 +21,7 @@ Written 18-Dec-2026 ~12:35 IST, when the work moved from the MacBook Air to the 
 - The Portal Issues sheet (read-only, 10 rows).
 - Cloud Run 5xx / ERROR logs, last 24 h. Live `00854-wej` had only a handful: 2 × 503 practice turn, 2 × 503 branch benchmarks, 1 × 500 each on saved-views, pulse pills and pulse batch. Not chased.
 
-## Fixed on this branch (Gate 193, 28/28)
+## Fixed on this branch (Gate 195, was Gate 193 before the v12.1.74 merge; 31/31)
 | Ticket(s) | Problem | Fix |
 |---|---|---|
 | TKT-2026-1146, 1148, 1119 | Correction approved but still shows "Pending"; corrections raised by counselors not visible to the approver | The corrections queue was loaded into memory once per server copy. With 2+ copies, an approval on one copy was invisible on the others. Example: `CR-261207-5739` was approved in the database at 16:21; the ticket came at 16:22. The list now re-reads status from PostgreSQL (≤ every 15 s), and approve / reject re-reads that one request first. |
@@ -38,9 +38,9 @@ Files changed:
 - `public/portal-cdn/v260/samyak-v12144b-tasks-hub.js`, `samyak-v12173-release.js/.css`, `samyak-v12165-release.js`
 - `samyak-v700-apple-os.js` and `client-src/v700-apple-os/01-core-dock-os-v700.js`: always patch both, and never rebuild v700 from sources.
 - Boot bundles rebuilt.
-- `tests/test_v12177_gate193_suite.js`
+- `tests/test_v12177_gate195_suite.js` (renamed from `test_v12177_gate193_suite.js`: v12.1.74 owns Gate 193)
 - `tests/robot-tools/` (local read-only test server + robot launcher)
-- Bible §2.48, Registry §53.
+- Bible §2.50, Registry §55 (v12.1.74 owns §2.48 / §53; §2.49 / §54 are left for v12.1.75 / v12.1.76).
 
 ## Found, no code change needed
 - **Custodian "Cash to HO / Bank Deposit" blocked** (TKT-2026-1150 + the Accounts row on the Issues sheet, "Direct/external form submission blocked"). Logs show 17 POSTs on 17-Dec between 16:18 and 17:09 IST, all 403, each right after a 200 token fetch. v12.1.70 fixed the token field name and went live at 18:13 IST that day. No Cash to HO has been tried since. A local browser run as custodian ZAHID now sends a valid token that verifies. **Staff should simply retry.** Watch the first live attempts: `httpRequest.requestUrl:"forms/cash-to-ho"`.
@@ -98,4 +98,11 @@ Files changed:
    - `--no-traffic --tag v12177`, from a `git archive` copy of `portal/`.
    - Stage 10 → 50 → 100, watching 5xx.
    - Keep ≤ 6 tags, including `v1057-fallback` and the previous release.
-5. Update Bible §2.48 / Registry §53 to LIVE with the revision id, merge to main `[skip ci]`, and send CMD the plain-English summary.
+5. Update Bible §2.50 / Registry §55 to LIVE with the revision id, merge to main `[skip ci]`, and send CMD the plain-English summary.
+
+## Update 18-Dec-2026 evening — merged for go-live after v12.1.74
+- Merged (not rebased) `origin/release/v12.1.74` (head `c43c109`), `origin/feat/royalty-hold-tab` and `origin/feat/attendance-photo-beautify` into this branch. Royalty Hold and the selfie touch-up ride with v12.1.77 (Bible §2.50 sub-bullets, Registry §55.1 / §55.2).
+- Punch bar: the default (not dragged) place stays v12.1.73a (desktop `right: 196px`, phone `right: 140px`). v12.1.74 C3b now stacks Kanha / page room above the strip only while it is docked; a dragged strip leaves them in place (Gate 195 C5–C7).
+- Results: Gate 195 31/31, Gate 192 100/100, Gate 173 158/0, Royalty Hold 19/19, selfie 16/16, bundles `--check` OK. Gate 193 95/97 (Z10 / Z11 are branch-scope checks that also see this build's and Royalty Hold's changes; not a v12.1.74 regression).
+- `samyak_v735_forms_certs_phones_engine.js` (Royalty Hold change) could not be `node --check`ed by the agent (privacy hook); CMD can run it with `!`. Sanity suite still not run.
+- Rollout: v12.1.74c's rule applies. Until the live revision has v12.1.74c, a build with new bundle names goes 0 → 100 in one step after tag-URL testing.
