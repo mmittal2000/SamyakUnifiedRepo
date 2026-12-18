@@ -434,6 +434,57 @@ function fakeRes() {
       check('P37 client (client-src + public): repeated ID collapses to one on blur / Auto Fetch / submit, phone-keyboard suggestions off, no look-behind regex (old Safari); boot bundle rebuilt',
         fC && fP && fC('2612-21056 2612-21056 2612-21056 2612-21056') === '2612-21056' && fP('2612-21056 2612-21056') === '2612-21056' && fP('2612-21056 2612-21057') === '2612-21056 2612-21057' && fP('9000000002') === '9000000002' &&
         clientOk(csrc) && clientOk(psrc) && /normalizeStudentIdBoxV12174g\(qRawV12174g\)/.test(dsrc) && /normalizeStudentIdBoxV12174g\(qRawV12174g\)/.test(psrc) && bootTxt.includes('normalizeStudentIdBoxV12174g'));
+      // v12.1.74h: HIRING sub-tabs never blank — `viewer` declared for the status cell (partner / franchise / branch viewers with
+      // openings threw ReferenceError), and an empty panel shows a loading card (Stage Guard → Retry on error) while the cockpit loads.
+      const hirFn = (src) => { const m = src.match(/\n {2}async function renderHiringStage\(stage\) \{[\s\S]*?\n {2}\}\n(?=\n {2}window\.loadHiringArchive2026V1060)/); return m ? m[0] : ''; };
+      const hC = hirFn(csrc); const hP = hirFn(psrc);
+      const runHiring = async (fnSrc, sub, hw, viewer, preHtml) => {
+        const seen = {}; const stage = { innerHTML: preHtml || '' };
+        const STATE = { subTab: { HIRING: sub }, lens: 'WE', bootstrap: { viewer }, selectedStudentIds: [] };
+        const apiGet = async () => { seen.htmlDuringLoad = stage.innerHTML; return hw; };
+        const esc = (s) => String(s == null ? '' : s); const inr = (n) => 'Rs' + n; const inrCompact = inr;
+        const renderAdminBranchScopeBarV733 = () => ''; const HIRING_CANONICAL_STATUSES_V873 = ['Open', 'Hired', 'Closed', 'Hold by Operations', 'Hold by Accounts', 'Wrong form', 'Duplicate'];
+        const hiringStatusPillStyleV873 = () => ''; const window = {};
+        // eslint-disable-next-line no-new-func
+        const fn = new Function('STATE', 'apiGet', 'esc', 'inr', 'inrCompact', 'renderAdminBranchScopeBarV733', 'HIRING_CANONICAL_STATUSES_V873', 'hiringStatusPillStyleV873', 'window', fnSrc + '\nreturn renderHiringStage;')(STATE, apiGet, esc, inr, inrCompact, renderAdminBranchScopeBarV733, HIRING_CANONICAL_STATUSES_V873, hiringStatusPillStyleV873, window);
+        try { await fn(stage); seen.ok = true; } catch (e) { seen.err = e && e.message; }
+        seen.html = stage.innerHTML; return seen;
+      };
+      const reqs2 = [{ reqId: 'HR-1', reqDate: '2026-12-01', ageDays: 3, branch: 'MH - Dhule - Sakri', courseOrRole: 'Tally', hiringMode: 'Form', shiftTiming: 'Morning', status: 'Open', assignee: '' },
+        { reqId: 'HR-2', reqDate: '2026-12-02', ageDays: 2, branch: 'MH - Dhule - Sakri', courseOrRole: 'Python', hiringMode: 'Form', shiftTiming: 'Evening', status: 'Hired', assignee: 'A' }];
+      const hwPartner = { kpis: {}, canonicalStatuses: ['Open', 'Hired', 'Closed', 'Hold by Operations', 'Hold by Accounts', 'Wrong form', 'Duplicate'], canSeeFullHiringBoard: false, canAssignOpenings: false, openRequisitions: reqs2 };
+      const hp1 = hC && await runHiring(hC, 'OPEN_REQS', hwPartner, { isPartner: true });
+      const hp2 = hP && await runHiring(hP, 'OPEN_REQS', hwPartner, { isPartner: true });
+      const hp3 = hC && await runHiring(hC, 'OPEN_REQS', hwPartner, { role: 'Branch' });
+      const hp4 = hC && await runHiring(hC, 'DASHBOARD', Object.assign({}, hwPartner, { canSeeFullHiringBoard: true }), { isHiringTeam: true }, '<div>cached panel</div>');
+      check('P38 HIRING sub-tabs never blank: Openings renders for partner / branch viewers without the full board (no "viewer is not defined"), an empty panel shows a "Loading unified workspace" card while the cockpit loads, a cached panel keeps its content; client-src + public identical; boot bundle rebuilt',
+        Boolean(hC) && hC === hP && hp1.ok && hp2.ok && hp3.ok && /HR-1/.test(hp1.html) && /HR-2/.test(hp1.html) && /<select[^>]*data-v12131-hiring-status-sel/.test(hp1.html) && !/<select[^>]*data-v12131-hiring-status-sel/.test(hp3.html) && /HR-1/.test(hp3.html) &&
+        /Loading unified workspace/.test(hp1.htmlDuringLoad) && /data-v1137-loading="1"/.test(hp1.htmlDuringLoad) && hp4.ok && hp4.htmlDuringLoad === '<div>cached panel</div>' &&
+        bootTxt.includes('data-v12174h-hiring-loading'), JSON.stringify({ hC: Boolean(hC), same: hC === hP, e1: hp1 && hp1.err, e3: hp3 && hp3.err, e4: hp4 && hp4.err }));
+    }
+    {
+      // v12.1.74i (18-Dec-2026): the quiet v12174 preview (00869-fug, no traffic) wrote 5 alias rows to the live DB from
+      // the v8.6.0 boot heal. Only the live (worker-lease) revision may write alias rows; a follower still keeps the portal ID.
+      const G = require(path.join(SERVER, 'samyak_v12174g_sheet_alias_guard.js'));
+      const runAs = async (rev, activeSeq) => {
+        const prev = process.env.K_REVISION; process.env.K_REVISION = rev;
+        const pool = fakePool((sql, params) => {
+          if (/AS pinned/.test(sql)) return { rows: [{ pinned: true }] };
+          if (/SELECT epoch FROM samyak_global_mutation_epoch/.test(sql)) return { rows: [{ epoch: activeSeq }] };
+          if (/INSERT INTO samyak_admission_merges_v12173/.test(sql)) return { rowCount: 1, rows: [] };
+          return { rows: [], rowCount: 0 };
+        });
+        const w = console.warn; console.warn = () => {};
+        let kept;
+        try { kept = await G.pinPortalIdOnOfficialAckV12174g(pool, '2612-28292', '2612-21808', ''); } finally { console.warn = w; if (prev === undefined) delete process.env.K_REVISION; else process.env.K_REVISION = prev; }
+        return { kept, wrote: pool.calls.some((c) => /INSERT INTO samyak_admission_merges_v12173/.test(c.sql)) };
+      };
+      const follower = await runAs('samyak-portal-v3-00869-fug', 854);
+      const leader = await runAs('samyak-portal-v3-00854-wej', 854);
+      const gsrc = fs.readFileSync(path.join(SERVER, 'samyak_v12174g_sheet_alias_guard.js'), 'utf8');
+      check('P39 alias rows are written only by the live revision: a --no-traffic preview keeps the portal ID but writes no alias row; the live (lease) revision writes it',
+        follower.kept === true && follower.wrote === false && leader.kept === true && leader.wrote === true &&
+        /if \(!\(await aliasWriterIsLiveV12174i\(pool\)\)\) return false;/.test(gsrc), JSON.stringify({ follower, leader }));
     }
     check('P13 every-role privacy leak scanner shipped', fs.existsSync(path.join(PORTAL, 'tests', 'samyak_v12174_privacy_leak_scanner.js')));
   }
