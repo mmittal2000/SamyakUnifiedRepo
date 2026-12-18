@@ -1225,3 +1225,14 @@
 | **Pulse punch bar never blocks the screen** | `samyak-v12173-release.js` / `.css` | Bar on screen | Drag (⠿) anywhere inside the window, fold (–) to a 48 px round button; saved per device. Not dragged → v12.1.73a place (desktop `right: 196px`, phone `right: 140px`; Kanha corner clear). v12.1.74 C3b stacking counts only a docked strip (a dragged one leaves Kanha / page padding in place) (Gate 195 C5–C7, Gate 192 F6) | Clear site data resets |
 | **"Student ID or mobile" boxes accept either** | `samyak-v12165-release.js` live hints | Box whose name / placeholder mentions both an ID and a mobile | Student ID (e.g. `2604-21015`) or a 10-digit mobile passes; the hint sits under the row. Hint only, never blocks | None |
 | **Session last-seen is real** | `samyak_v12137_platform_engine.js` session middleware | Signed-in API request on an ACTIVE session | `samyak_user_sessions.last_seen = NOW()` at most every 5 min per session per instance; fire-and-forget | `SAMYAK_V12177_LAST_SEEN=0` |
+
+### 55.1 Certificates "Royalty Hold" tab — rides with v12.1.77 (built as v12.1.73r on `feat/royalty-hold-tab`, CMD-approved 18-Dec-2026; **IN BUILD**, not deployed)
+
+| Rule | Where | Trigger | Outcome | Override |
+|---|---|---|---|---|
+| **Royalty Hold = hold for royalty only** | `isRoyaltyHoldRowV12173R` (`samyak_royalty_hold_v12173r.js`) | `queue_stage = 'HOLD'` + hold text contains "royalt" + not Brand-Owned | Certificate classed Royalty Hold; any other hold reason stays in the main list | — |
+| **HO-only tab** | `isHoCertViewerV12173R`; `GET /api/v735/certificates?tab=ROYALTY_HOLD` | Viewer CMD / Sub-Admin / Accounts / Audit / HQ with all-branch scope, not partner-side | `kpis.royaltyHoldCount` + `royaltyHold` (grouped by branch: count, ₹ royalty due); main "Held / Discrepancy" excludes them | — |
+| **Approvals hub** | `samyak_v12163_approvals_hub.js` | Royalty Hold certificate | Not listed as an approval item | — |
+| **Words HO-only** | `maskForNonHoV12173R` | Partner / franchise / JV / branch viewer | No tab, count or note; label "On hold — royalty payment pending" (never "Partner" / "Royalty Hold") | — |
+| **Auto-release** | `releasePaidRoyaltyHoldsV12173R` in `runGovernanceTickV12166` (15-min, heal only) | Centre's unpaid royalty in `partner_royalty_ledger_v12130` = ₹0 | Back to `BRANCH_QUEUE` via `upsertCanonicalCertificateV1218` (PG + Sheet write-through); old reason kept in `row_json`; max 200 / tick; no ledger rows or `fileName` set → not released | `SAMYAK_ROYALTY_HOLD_AUTO_RELEASE=0` |
+| **No rule change** | — | — | Certificate 5 gates, money rules and the v12.1.66 royalty guard unchanged | — |

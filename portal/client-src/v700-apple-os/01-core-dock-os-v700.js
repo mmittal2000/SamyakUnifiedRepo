@@ -12309,6 +12309,8 @@ async function renderInfraStage(stage) {
             ['MAILED', `📧 Mailed (${k.mailedCount || 0})`],
             ['ZERO_DUE_READY', `✨ ₹0-Due Students — Needs CCF (${k.zeroDueEligibleStudentsCount || 0})`],
             ['HELD', `⏸️ Held / Discrepancy (${k.heldDiscrepancyCount || 0})`],
+            // v12.1.73r: Head-Office only — the server sends royaltyHoldCount only to HO admins.
+            ...(k.royaltyHoldCount != null ? [['ROYALTY_HOLD', `💰 Royalty Hold (${k.royaltyHoldCount || 0})`]] : []),
             ['BRAND_EXAMS', `🏛️ Brand & Govt Exams (${k.brandExamsCount || 0})`]
           ].map(([tid, tlbl]) => `
             <button type="button" data-cert-tab="${tid}" class="preset700-pill ${cf.tab === tid ? 'active' : ''}" onclick="window.setCertTabV751('${tid}')">${tlbl}</button>
@@ -12326,7 +12328,26 @@ async function renderInfraStage(stage) {
         </div>
       </div>
 
-      ${cf.tab === 'BRAND_EXAMS' ? `
+      ${cf.tab === 'ROYALTY_HOLD' && data && data.royaltyHold ? `
+        <div class="card700" data-v12173r-royalty-hold="1" style="padding:12px 14px;margin-bottom:12px;border-left:4px solid #d97706;">
+          <div style="font-size:13px;font-weight:800;color:#92400e;margin-bottom:8px;">${esc(data.royaltyHold.note)}</div>
+          <div style="font-size:12px;color:#475569;margin-bottom:10px;">${(data.royaltyHold.totalCount || 0).toLocaleString('en-IN')} certificates · ${(data.royaltyHold.branchCount || 0).toLocaleString('en-IN')} branches · ${inr(data.royaltyHold.totalRoyaltyDueRs || 0)} royalty due</div>
+          <div class="tbl700-wrap">
+            <table class="tbl700">
+              <thead><tr><th>Branch</th><th style="text-align:right;">Certificates</th><th style="text-align:right;">Royalty due</th></tr></thead>
+              <tbody>
+                ${(data.royaltyHold.branches || []).map(g => `
+                  <tr>
+                    <td><strong>${esc(g.branch)}</strong></td>
+                    <td style="text-align:right;font-weight:800;">${(g.count || 0).toLocaleString('en-IN')}</td>
+                    <td style="text-align:right;font-weight:800;">${g.royaltyDueRs == null ? '—' : inr(g.royaltyDueRs)}</td>
+                  </tr>
+                `).join('') || '<tr><td colspan="3" style="padding:18px;text-align:center;color:#64748b;">No certificates are on Royalty Hold.</td></tr>'}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ` : cf.tab === 'BRAND_EXAMS' ? `
         <div class="tbl700-wrap">
           <table class="tbl700">
             <thead><tr><th>Application ID</th><th>Student &amp; Enrolment ID</th><th>Branch</th><th>Course &amp; Exam Body</th><th>Exam Fee</th><th>Status</th></tr></thead>
