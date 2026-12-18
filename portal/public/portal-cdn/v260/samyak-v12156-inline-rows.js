@@ -731,10 +731,19 @@
   function quickAct(row, kind, id, a, btn) {
     var opts = { item: rowItem(row), ctx: row.getAttribute('data-smyk156-ctx') || '', focus: a };
     if (kind === 'partner' && (a === 'call' || a === 'wa')) {
+      // v12.1.74j: a browser only opens the dialler / WhatsApp from inside the tap. After the 360 load (a network wait)
+      // the tap has expired and tel: is refused ("user gesture is required"), so a known number is used at once and a
+      // number that needed the load asks for one more tap (that tap then has the number and acts immediately).
+      var goV12174j = function (ph) { if (a === 'call') window.location.href = 'tel:+91' + ph.slice(-10); else openWa(ph, 'Namaste! Samyak Partner Support here regarding ' + id + '.'); };
+      var knownV12174j = row.__smyk174jPhone || partnerPhone(null, opts.item);
+      if (knownV12174j) { goV12174j(knownV12174j); return; }
       load('partner', id).then(function (d) {
         var ph = partnerPhone(d, opts.item);
         if (!ph) { toggle(row, kind, id, { item: opts.item, focus: 'mom' }); return toast('No branch number on file — open the row for details'); }
-        if (a === 'call') window.location.href = 'tel:+91' + ph.slice(-10); else openWa(ph, 'Namaste! Samyak Partner Support here regarding ' + id + '.');
+        row.__smyk174jPhone = ph;
+        var ua = navigator.userActivation;
+        if (!ua || ua.isActive) { goV12174j(ph); return; }
+        toast((a === 'call' ? '📞 Number ready — tap Call again' : '💬 Number ready — tap WhatsApp again'));
       });
       return;
     }

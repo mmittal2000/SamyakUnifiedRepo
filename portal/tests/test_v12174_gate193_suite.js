@@ -156,8 +156,8 @@ function fakeRes() {
   check('Z4 ui-fix routes mounted in index.js', /samyak_v12174_ui_fix_engine'\)\.mountV12174UiFixRoutes\(app/.test(idx));
   // Compare with where this branch left main (origin/main when fetched — the local main ref can be stale).
   const BASE = (() => { for (const ref of ['origin/main', 'main']) { try { return execFileSync('git', ['merge-base', 'HEAD', ref], { cwd: REPO, encoding: 'utf8' }).trim(); } catch (_e) { /* next */ } } return 'main'; })();
-  const diffNames = (() => { try { return execFileSync('git', ['diff', '--name-only', BASE, '--'], { cwd: REPO, encoding: 'utf8' }); } catch (_e) { return ''; } })();
-  const diffAdded = (() => { try { return execFileSync('git', ['diff', BASE, '--', 'portal/server', 'portal/public/portal-cdn/v260/samyak-v12174-ui-fix.js'], { cwd: REPO, encoding: 'utf8' }).split('\n').filter((l) => l.startsWith('+') && !l.startsWith('+++')).join('\n'); } catch (_e) { return ''; } })();
+  const diffNames = (() => { try { return execFileSync('git', ['diff', '--name-only', BASE, '--'], { cwd: REPO, encoding: 'utf8', maxBuffer: 1 << 26 }); } catch (_e) { return ''; } })();
+  const diffAdded = (() => { try { return execFileSync('git', ['diff', BASE, '--', 'portal/server', 'portal/public/portal-cdn/v260/samyak-v12174-ui-fix.js'], { cwd: REPO, encoding: 'utf8', maxBuffer: 1 << 26 }).split('\n').filter((l) => l.startsWith('+') && !l.startsWith('+++')).join('\n'); } catch (_e) { return ''; } })();
   check('Z5 GAS @352 frozen: no gas/ file changed on this branch', !/^gas\//m.test(diffNames) && !/^portal\/gas\//m.test(diffNames));
   check('Z6 digital fee receipt pause untouched', !/SAMYAK_DIGITAL_FEE_RECEIPT_ENABLED/.test(diffAdded));
   check('Z7 no CMD address literal added', !diffAdded.includes(CMD_LOCAL + AT));
@@ -483,6 +483,18 @@ function fakeRes() {
       check('P39 alias rows are written only by the live revision: a --no-traffic preview keeps the portal ID but writes no alias row; the live (lease) revision writes it',
         follower.kept === true && follower.wrote === false && leader.kept === true && leader.wrote === true &&
         /if \(!\(await aliasWriterIsLiveV12174i\(pool\)\)\) return false;/.test(gsrc), JSON.stringify({ follower, leader }));
+    }
+    {
+      // v12.1.74j (R-REL-01 robot, Franchise BDM phone · PARTNERS): partner-row 📞 / 💬 launched tel: / WhatsApp only after
+      // the 360 load, when the tap had expired → "Not allowed to launch 'tel:' because a user gesture is required".
+      const ir = fs.readFileSync(path.join(PORTAL, 'public', 'portal-cdn', 'v260', 'samyak-v12156-inline-rows.js'), 'utf8');
+      const qa = ir.slice(ir.indexOf("if (kind === 'partner' && (a === 'call' || a === 'wa')) {"), ir.indexOf("if (kind === 'partner' && (a === 'call' || a === 'wa')) {") + 2200);
+      const bt = (() => { try { const man = JSON.parse(fs.readFileSync(path.join(PORTAL, 'public', 'portal-cdn', 'v260', 'samyak-bundles-v12154.json'), 'utf8')); return fs.readFileSync(path.join(PORTAL, 'public', 'portal-cdn', 'v260', man.boot.file), 'utf8'); } catch (_e) { return ''; } })();
+      const iKnown = qa.indexOf('if (knownV12174j) { goV12174j(knownV12174j); return; }');
+      const iLoad = qa.indexOf("load('partner', id).then(");
+      check('P40 partner 📞 Call / 💬 WhatsApp act inside the tap: a known number dials at once (before any load); after a load the dialler opens only while the tap is still active, else "tap again" (no tel: launch outside a user gesture); boot bundle rebuilt',
+        iKnown > 0 && iLoad > iKnown && /if \(!ua \|\| ua\.isActive\) \{ goV12174j\(ph\); return; \}/.test(qa) && /row\.__smyk174jPhone = ph;/.test(qa) &&
+        !/\.then\(function \(d\) \{[^}]*\n[^}]*if \(a === 'call'\) window\.location\.href = 'tel:/.test(qa) && bt.includes('userActivation') && bt.includes('Number ready — tap Call again'), JSON.stringify({ iKnown, iLoad, bundled: bt.includes('Number ready — tap Call again') }));
     }
     check('P13 every-role privacy leak scanner shipped', fs.existsSync(path.join(PORTAL, 'tests', 'samyak_v12174_privacy_leak_scanner.js')));
   }
