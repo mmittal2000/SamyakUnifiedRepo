@@ -137,6 +137,8 @@ async function waitStage(page, maxMs) {
   return last;
 }
 async function nav(page, tab) {
+  // v12.1.78: a real menu click closes the ✅ Verify panel (samyak-v12176-verify.js); navV700() alone does not, so do the same here.
+  await page.evaluate(() => { if (document.getElementById('s176Tab') && window.SamyakV12176) window.SamyakV12176.closeTab(); }).catch(() => {});
   await page.evaluate((t) => window.navV700(t), tab).catch(() => {});
   await page.waitForFunction((t) => window.STATE && String(window.STATE.activeTab).toUpperCase() === t, tab, { timeout: 12000 }).catch(() => {});
   await waitStage(page, 8000);
@@ -393,6 +395,8 @@ async function runJob(browser, R, email, view) {
       const where = `${job} · ${id}`;
       await nav(page, id);
       S.screens++;
+      // v12.1.78: the screen itself must be on view — a panel that hides the stage (display:none) is not a pass.
+      if (await page.evaluate(() => { const st = document.querySelector('#smyk700AppleOsStage'); return Boolean(st && !st.offsetParent && getComputedStyle(st).position !== 'fixed'); }).catch(() => false)) { fail(job, where, 'screen hidden behind another panel'); continue; }
       const ov0 = await overlayInfo(page);
       if ((await stageText(page)) <= 40 && !ov0.length) { await page.waitForTimeout(6000); if ((await stageText(page)) <= 40 && !(await overlayInfo(page)).length) fail(job, where, 'blank screen'); }
       if (ov0.length) { await closeOverlays(page, 0); }

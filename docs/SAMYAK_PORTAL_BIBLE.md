@@ -1526,6 +1526,40 @@ Display-only release from the read-only 12-screen visual audit of v12.1.72 (`~/D
   - Certificate sync read filter: the 2 tagged lines in `samyak_v1218_canonical_ssot_sync_engine.js` (certificate read scope and branch filter). "CMD 19-Dec-2026 09:13 IST: Yes, approve", to "2 lines in certificate sync so Ajmer staff stop seeing Jaipur Vaishali Nagar's 355 older certificates". Recorded in Gate 193 Z10.
 - **No data change.** No migration, no DB write, no env flag. GAS `@352` untouched; the digital fee receipt pause is untouched. Exports added for tests only: `routeLeadBranchV530`, `getNearbySisterBranchesV750`. The Kanha error catalog was rebuilt (`samyak_v12175_error_catalog.json`, 2,250 entries). No client file changed, so the boot bundle is unchanged.
 
+### 2.53 `v12.1.79` Sheet presence check — the portal looks on the Sheets before calling an entry "missing" (Gate 198) — **IN BUILD** (branch `fix/v12.1.79-sheet-presence` off `ef52aa9` = v12.1.78; NOT DEPLOYED; goes live after v12.1.78)
+
+**CMD (19-Dec-2026):** "Fix the Sheets" → "Yes, read and list" → "Yes, do 79". The v12.1.77 daily mismatch check (§2.50) counts a money form or Hisab entry as "missing on the Sheet" whenever the Sheet writer handed back no row number. A read-only dry run against the NEW tab found 268 of the 271 admissions it called missing are on the Sheet (2 need a look, 1 not found). So the count was mostly a missing row number, not a missing row.
+
+- **New module (read-only towards every Sheet):** `portal/server/samyak_v12179_sheet_presence.js`.
+  - It reads the "2026 Fees Received Form" tabs `NEW`, `DUE` and `Exp`, and the Hisab Kitab custodian tabs.
+  - It uses the portal's own Google access: the compute service account token (`sheetsComputeSaTokenV12177`), which the CMD already shared both workbooks with. All calls are `GET` (`values` / `values:batchGet`). There is no append, update or clear, and no GAS call.
+  - It checks the same entries the v12.1.77 check calls missing: last 30 days, older than 2 h, same filters.
+- **Statuses** (one Sheet row can vouch for one portal entry only):
+  - `FOUND`
+    - New admission or due fee: same Student ID or same name (8-letter key), date within ±3 days, and same amount when the tab has an amount column.
+    - Expense: the portal form ID is on the row. Or the amount matches, the date is within ±3 days and it is the same branch by area + city (`sameBranchV12178`).
+    - Hisab: the portal reference is on the row. Or the same direction and amount, with the date within ±2 days.
+  - `NEEDS_LOOK`: the student or amount is there, but the date, amount or branch differs. A person decides.
+  - `NOT_FOUND`: nothing like it on the tab.
+  - `LAYOUT`: the tab's header could not be read. Nothing is guessed.
+- **Its only write:** table `samyak_sheet_presence_v12179`.
+  - Columns: `item_key` PK (form ID, or `LEDGER-<ledger_id>`), `kind` FORM | HISAB, `item_type`, `tab`, `status`, `sheet_row`, `how`, `amount_rs`, `item_day`, `checked_at`.
+  - The module creates it on first run (`CREATE TABLE IF NOT EXISTS`) and upserts one row per checked entry.
+  - It never changes a fee, receipt, cash, custodian or outbox record.
+- **Alarm change (`samyak_v12177_sheet_truth_watch.js`, `computeSheetMismatchV12177`):** when the switch is on and the table exists, the forms and Hisab counts skip entries whose latest status is `FOUND`. `NEEDS_LOOK`, `NOT_FOUND` and `LAYOUT` still count. The answer adds `sheetPresenceV12179: true|false`. If the table is missing or the switch is off, the old counts are used unchanged.
+- **Route:** `GET /api/v12179/sheet-presence`, CMD only (`isCmdRequestV12177`, otherwise `403`).
+  - It returns the last result: counts and ₹ per status and per type, plus the `NEEDS_LOOK` / `NOT_FOUND` list.
+  - `?run=1` runs a fresh read-only check.
+- **Worker:** runs on the active revision only. First run about 4 min after boot, then every 30 min. Not started when `DISABLE_BG_WORKERS=1` or `NODE_ENV=test`.
+- **Switch:** `SAMYAK_SHEET_PRESENCE_V12179` = `on` (default) | `off`.
+- **Sending the `NOT_FOUND` entries to the Sheets is not part of this release.** It needs the CMD's yes after he has seen the list.
+- **Robot fix (R-REL-01, `portal/tests/samyak_release_full_coverage_robot.js`):**
+  - On desktop, the v12.1.76 ✅ Verify panel opens by itself for CMD, Shankar and sub-admins. It hides the screen stage, and only a real top-menu click closes it.
+  - The robot's `nav()` now closes it the same way.
+  - A screen whose stage is hidden behind another panel is now a failure, not a pass. Before this, the robot clicked 0 buttons on those desktop screens and still showed ✅.
+- Gate 195 K4 now allows one extra read-only `SELECT` (does `samyak_sheet_presence_v12179` exist?). The mismatch check itself is still 5 `SELECT`s. The Kanha error catalog was rebuilt (`samyak_v12175_error_catalog.json`, 2,251 entries).
+- No change to GAS `@352` or the digital fee receipt pause. No client file changed, so the boot bundle is unchanged.
+
 ## 3. Canonical Routes & Canonical PostgreSQL Tables Registry
 
 > **Automated Drift-Check Contract:** All route paths and table/view names below match `portal/server/*.js` verbatim. Any PR adding, renaming, pausing, or removing a canonical route or table MUST update this section in the same commit.
