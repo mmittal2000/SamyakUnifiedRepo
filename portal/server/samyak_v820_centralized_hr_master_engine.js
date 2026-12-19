@@ -385,7 +385,8 @@ function buildDynamicDec26PayrollFromMasterV820() {
 }
 
 function enrichOnboardingItemAgainstMasterV820(rawItem) {
-  const homeBr = cleanStr(rawItem.homeBranch || rawItem.Home_Branch || 'RJ - Jaipur - Corporate Office');
+  // v12.1.79b: v710 rows arrive with snake_case home_branch; without it every request showed (and was approved into) Corporate Office.
+  const homeBr = cleanStr(rawItem.homeBranch || rawItem.home_branch || rawItem.Home_Branch || 'RJ - Jaipur - Corporate Office');
   const fullNm = enforceCityStaffNameV772(
     cleanStr(rawItem.fullName || rawItem.Full_Name || [rawItem.firstName, rawItem.lastName].filter(Boolean).join(' ')),
     homeBr

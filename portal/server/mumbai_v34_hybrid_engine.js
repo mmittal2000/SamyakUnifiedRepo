@@ -2099,7 +2099,7 @@ module.exports = function createMumbaiV34Engine({ pool }) {
       const mintOnbTok = (em) => {
         const exp = Date.now() + 3600000;
         const payload = Buffer.from(JSON.stringify({ em, exp, k: 'ONB710' })).toString('base64url');
-        const sig = crypto.createHmac('sha256', process.env.PORTAL_JWT_SECRET || 'smyk-onb-710-secret').update(payload).digest('base64url');
+        const sig = crypto.createHmac('sha256', process.env.PORTAL_JWT_SECRET || process.env.JWT_SECRET || 'smyk-onb-710-secret').update(payload).digest('base64url');
         return 'ONB710.' + payload + '.' + sig;
       };
       const verifyOnbTok = (tok, fallbackEmail) => {
@@ -2107,7 +2107,7 @@ module.exports = function createMumbaiV34Engine({ pool }) {
         if (s.startsWith('ONB710.')) {
           const parts = s.split('.');
           if (parts.length === 3) {
-            const expected = crypto.createHmac('sha256', process.env.PORTAL_JWT_SECRET || 'smyk-onb-710-secret').update(parts[1]).digest('base64url');
+            const expected = crypto.createHmac('sha256', process.env.PORTAL_JWT_SECRET || process.env.JWT_SECRET || 'smyk-onb-710-secret').update(parts[1]).digest('base64url');
             if (parts[2] === expected) {
               const p = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'));
               if (p && p.em && p.exp > Date.now()) return String(p.em).toLowerCase();
@@ -3273,6 +3273,7 @@ module.exports = function createMumbaiV34Engine({ pool }) {
       reqMode,
       initialPurpose,
       execUrl: origin + '/api/v34/v205-bridge',
+      publicRpcUrl: origin + '/api/public/v34/onboarding-rpc', // v12.1.79b: sign-in-free route for the 4 onboarding RPCs
       ssoBridgeUrl,
       directGoogleOauthUrl,
       allBranchesV232: (pa445TopV710.allNetworkBranches && pa445TopV710.allNetworkBranches.length) ? pa445TopV710.allNetworkBranches : (onbMetaRam.data.allBranchesV232 || []),
@@ -3887,6 +3888,36 @@ ${HEAD_ANTI_FLICKER_V532}
   }
   router.post('/', express.text({ type: '*/*', limit: '20mb' }), handleV205PostBridge);
   router.post('/api/v34/v205-bridge', express.text({ type: '*/*', limit: '20mb' }), handleV205PostBridge);
+
+  // v12.1.79b: public staff-onboarding link (/?form=onboarding) — the v12.1.38 sign-in guard blocks anonymous
+  // POSTs to /api/v34/v205-bridge, so the public form could never send its OTP or submit. This route sits under the
+  // already-exempt /api/public/ prefix and allows ONLY the four public onboarding RPCs (the submit still needs a
+  // verified email OTP/SSO token and lands as PENDING_HR_APPROVAL). submitInPortalOnboardingV231 is never allowed here.
+  const onbPublic = require('./samyak_v12179b_onboarding_bridge');
+  router.post('/api/public/v34/onboarding-rpc', express.text({ type: '*/*', limit: '2mb' }), async (req, res) => {
+    let body = {};
+    try { body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {}); } catch (_eJ) { body = {}; }
+    const fnName = String((body && body.fnName) || '').trim();
+    if (!onbPublic.isPublicOnboardingRpcV12179B(fnName)) {
+      return res.status(403).json({ ok: false, code: 'ONB_PUBLIC_RPC_NOT_ALLOWED_V12179B', rpcError: 'This action is not allowed on the public onboarding form.' });
+    }
+    const ip = String((req.headers['x-forwarded-for'] || '').split(',')[0] || req.ip || '').trim() || 'unknown';
+    const gate = onbPublic.publicOnboardingRateCheckV12179B(ip, fnName);
+    if (!gate.ok) {
+      res.set('Retry-After', String(gate.retryAfterSec));
+      return res.status(429).json({ ok: false, code: 'ONB_PUBLIC_RATE_LIMIT_V12179B', rpcError: 'Too many tries. Please wait a few minutes and try again.' });
+    }
+    try {
+      const args = Array.isArray(body.args) ? body.args : [];
+      if (!onbPublic.publicSubmitHasRealTokenV12179B(fnName, args)) {
+        return res.status(200).json({ ok: false, rpcError: 'Your email verification expired. Please verify your email (OTP or Google) once more.' });
+      }
+      const rpcResult = await executeHybridRpc(fnName, args);
+      return res.json({ ok: true, rpcResult });
+    } catch (err) {
+      return res.status(200).json({ ok: false, rpcError: (err && err.message) || 'Onboarding request failed' });
+    }
+  });
 
   return { router, initV34TablesAndSeed, loadFeesCatalogFromMumbaiSql };
 };

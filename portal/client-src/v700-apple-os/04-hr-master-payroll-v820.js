@@ -425,7 +425,7 @@
           </div>
 
           <div style="display:grid;grid-template-columns:minmax(220px,2fr) minmax(200px,1fr);gap:8px;margin-bottom:12px;">
-            <input class="filter700-input" placeholder="🔍 Search any employee name, SMYK code, @gmail.com, role, branch, or mismatch code..." value="${esc(HR820.masterQ)}" oninput="window.handleMin3SearchV793(this,(v)=>{HR820.masterQ=v;return window.setHrFilterV820('masterQ',v);},'hr_m_q',false)" />
+            <input class="filter700-input" placeholder="🔍 Search any employee name, SMYK code, @gmail.com, role, branch, or mismatch code..." value="${esc(HR820.masterQ)}" oninput="window.handleMin3SearchV793(this,(v)=>{return window.setHrFilterV820('masterQ',v);},'hr_m_q',false)" />
             <select class="filter700-select" onchange="window.setHrFilterV820('masterBranch',this.value)">
               <option value="ALL">All Corporate &amp; NCR Branches (${allBranches.length})</option>
               ${allBranches.map(b => `<option value="${esc(b)}" ${HR820.masterBranch === b ? 'selected' : ''}>${esc(b)}</option>`).join('')}
@@ -518,7 +518,7 @@
           </div>
 
           <div style="display:grid;grid-template-columns:minmax(220px,2fr) minmax(180px,1fr);gap:8px;margin-bottom:12px;">
-            <input class="filter700-input" placeholder="🔍 Filter employee attendance by Name, SMYK code, Branch, Role, or Shift timing..." value="${esc(HR820.attQ)}" oninput="window.handleMin3SearchV793(this,(v)=>{HR820.attQ=v;return window.setHrFilterV820('attQ',v);},'hr_a_q',false)" />
+            <input class="filter700-input" placeholder="🔍 Filter employee attendance by Name, SMYK code, Branch, Role, or Shift timing..." value="${esc(HR820.attQ)}" oninput="window.handleMin3SearchV793(this,(v)=>{return window.setHrFilterV820('attQ',v);},'hr_a_q',false)" />
             <select class="filter700-select" onchange="window.setHrFilterV820('attPool',this.value)">
               <option value="ALL" ${HR820.attPool === 'ALL' ? 'selected' : ''}>All Corporate &amp; NCR Pools (${rows.length})</option>
               <option value="SAMYAK_MAIN" ${HR820.attPool === 'SAMYAK_MAIN' ? 'selected' : ''}>Samyak Main Pool Only</option>
@@ -611,7 +611,7 @@
           </div>
 
           <div style="margin-bottom:12px;">
-            <input class="filter700-input" style="width:100%;" placeholder="🔍 Search payroll by Employee Name, SMYK Code, Branch, Role, or Mismatch Code..." value="${esc(HR820.payQ)}" oninput="window.handleMin3SearchV793(this,(v)=>{HR820.payQ=v;return window.setHrFilterV820('payQ',v);},'hr_p_q',false)" />
+            <input class="filter700-input" style="width:100%;" placeholder="🔍 Search payroll by Employee Name, SMYK Code, Branch, Role, or Mismatch Code..." value="${esc(HR820.payQ)}" oninput="window.handleMin3SearchV793(this,(v)=>{return window.setHrFilterV820('payQ',v);},'hr_p_q',false)" />
           </div>
 
           <div class="tbl700-wrap" style="max-height:640px;overflow:auto;">
@@ -718,7 +718,7 @@
               <button class="btn700 ${HR820.onbFilter === 'DISCREPANCY' ? 'btn700-blue' : 'btn700-soft'}" style="padding:5px 11px;font-size:11.5px;" onclick="window.setHrFilterV820('onbFilter','DISCREPANCY')">⚠️ Sheet Discrepancy Flagged</button>
               <button class="btn700 ${HR820.onbFilter === 'APPROVED' ? 'btn700-blue' : 'btn700-soft'}" style="padding:5px 11px;font-size:11.5px;" onclick="window.setHrFilterV820('onbFilter','APPROVED')">✅ Approved</button>
             </div>
-            <input class="filter700-input" style="min-width:260px;" placeholder="🔍 Search onboarding by name, email, branch, ID..." value="${esc(HR820.onbQ)}" oninput="window.handleMin3SearchV793(this,(v)=>{HR820.onbQ=v;return window.setHrFilterV820('onbQ',v);},'hr_o_q',false)" />
+            <input class="filter700-input" style="min-width:260px;" placeholder="🔍 Search onboarding by name, email, branch, ID..." value="${esc(HR820.onbQ)}" oninput="window.handleMin3SearchV793(this,(v)=>{return window.setHrFilterV820('onbQ',v);},'hr_o_q',false)" />
           </div>
 
           <div class="tbl700-wrap" style="max-height:580px;overflow:auto;">
@@ -797,7 +797,7 @@
               <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-bottom:10px;">
                 <div>
                   <label style="font-size:11px;font-weight:800;color:#334155;">1. Update Type *</label>
-                  <select id="hr820ChgType" class="filter700-select" style="width:100%;" onchange="HR820.chgType=this.value;window.setHrFilterV820('chgType',this.value)">
+                  <select id="hr820ChgType" class="filter700-select" style="width:100%;" onchange="window.setHrFilterV820('chgType',this.value)">
                     ${allowedTypes.includes('SHIFT_TIMING_CHANGE') ? `<option value="SHIFT_TIMING_CHANGE" ${HR820.chgType === 'SHIFT_TIMING_CHANGE' ? 'selected' : ''}>⏱️ Shift Timing Change (In-Time &amp; Out-Time)</option>` : ''}
                     ${allowedTypes.includes('WORKING_HOURS_CHANGE') ? `<option value="WORKING_HOURS_CHANGE" ${HR820.chgType === 'WORKING_HOURS_CHANGE' ? 'selected' : ''}>⌛ Working Hours Change</option>` : ''}
                     ${allowedTypes.includes('SALARY_REVISION') ? `<option value="SALARY_REVISION" ${HR820.chgType === 'SALARY_REVISION' ? 'selected' : ''}>💰 Salary Increase / Decrease (CMD Final Sign-Off)</option>` : ''}
@@ -808,7 +808,7 @@
                 ${!isNewJoin ? `
                   <div style="grid-column:span 2;">
                     <label style="font-size:11px;font-weight:800;color:#334155;">2. Select Employee from Master Data *</label>
-                    <select id="hr820ChgEmp" class="filter700-select" style="width:100%;" onchange="HR820.chgSelectedMasterKey=this.value;window.setHrFilterV820('chgSelectedMasterKey',this.value)">
+                    <select id="hr820ChgEmp" class="filter700-select" style="width:100%;" onchange="window.setHrFilterV820('chgSelectedMasterKey',this.value)">
                       ${(d.masterEmployees || []).map(e => `<option value="${esc(e.masterKey)}" ${(selectedEmp && selectedEmp.masterKey === e.masterKey) ? 'selected' : ''}>${esc(e.displayEmpCode)} — ${esc(e.fullName)} (${esc(e.homeBranch)} · ${esc(e.workTiming || e.dailyHours + 'h')}${showSal && e.monthlyBaseSalaryRs ? ' · ' + fmtInr(e.monthlyBaseSalaryRs) : ''})</option>`).join('')}
                     </select>
                   </div>
@@ -959,7 +959,7 @@
           </div>
 
           <div style="margin-bottom:12px;">
-            <input class="filter700-input" style="width:100%;" placeholder="🔍 Search approved records by Employee Name, SMYK Code, Branch, Category, or Approver..." value="${esc(HR820.aprQ)}" oninput="window.handleMin3SearchV793(this,(v)=>{HR820.aprQ=v;return window.setHrFilterV820('aprQ',v);},'hr_ap_q',false)" />
+            <input class="filter700-input" style="width:100%;" placeholder="🔍 Search approved records by Employee Name, SMYK Code, Branch, Category, or Approver..." value="${esc(HR820.aprQ)}" oninput="window.handleMin3SearchV793(this,(v)=>{return window.setHrFilterV820('aprQ',v);},'hr_ap_q',false)" />
           </div>
 
           <div class="tbl700-wrap" style="max-height:600px;overflow:auto;">

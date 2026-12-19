@@ -192,8 +192,13 @@ function fakeRes() {
   const v12180Added = (() => { try { return execFileSync('git', ['diff', BASE, '--', 'portal/server/samyak_v12180_batch_management.js'], { cwd: REPO, encoding: 'utf8', maxBuffer: 1 << 26 }); } catch (_e) { return ''; } })();
   const v12180Writes = (v12180Added.match(/\b(INSERT INTO\s+[a-z_0-9]+|UPDATE\s+[a-z_]+\s+SET)\b/gi) || []).filter((w) => V12180_WRITES_Z11.test(w.trim()));
   const z11Base = z11Writes.filter((w) => { const i = v12180Writes.findIndex((x) => x.toLowerCase() === w.toLowerCase()); if (i < 0) return true; v12180Writes.splice(i, 1); return false; });
-  const z11Other = z11Base.filter((w) => !/^INSERT INTO\s+(portal_settings|samyak_admission_merges_v12173)$/i.test(w.trim()));
-  check('Z11 the only DB writes added are the CMD switch upsert, the v12.1.74g Sheet-ID alias row and the v12.1.80 batch writes (own file)', z11Base.length <= 2 && z11Other.length === 0, z11Base.join(', '));
+  // v12.1.79b onboarding bridge (P1, CMD 19-Dec-2026): its one write — a PENDING_HR_APPROVAL row in samyak_staff_onboarding_v710
+  // (ON CONFLICT DO NOTHING) — is allowed only from samyak_v12179b_onboarding_bridge.js.
+  const v12179bAdded = (() => { try { return execFileSync('git', ['diff', BASE, '--', 'portal/server/samyak_v12179b_onboarding_bridge.js'], { cwd: REPO, encoding: 'utf8', maxBuffer: 1 << 26 }); } catch (_e) { return ''; } })();
+  const v12179bWrites = (v12179bAdded.match(/\b(INSERT INTO\s+[a-z_0-9]+|UPDATE\s+[a-z_]+\s+SET)\b/gi) || []).filter((w) => /^INSERT INTO\s+samyak_staff_onboarding_v710$/i.test(w.trim()));
+  const z11Base179b = z11Base.filter((w) => { const i = v12179bWrites.findIndex((x) => x.toLowerCase() === w.toLowerCase()); if (i < 0) return true; v12179bWrites.splice(i, 1); return false; });
+  const z11Other = z11Base179b.filter((w) => !/^INSERT INTO\s+(portal_settings|samyak_admission_merges_v12173)$/i.test(w.trim()));
+  check('Z11 the only DB writes added are the CMD switch upsert, the v12.1.74g Sheet-ID alias row, the v12.1.80 batch writes and the v12.1.79b pending-onboarding row (own files)', z11Base179b.length <= 2 && z11Other.length === 0, z11Base179b.join(', '));
   check('Z12 every [skip ci]-free hook id kept: smyk1130MobileBottomNav, smyk1214MobileDock, smyk710MenuBtn still built by their modules', read(path.join(V260, 'samyak-v700-apple-os.js')).includes("bar.id = 'smyk1130MobileBottomNav'") && read(path.join(V260, 'samyak-v700-apple-os.js')).includes('id="smyk710MenuBtn"'));
 
 
