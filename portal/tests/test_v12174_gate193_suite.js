@@ -197,8 +197,14 @@ function fakeRes() {
   const v12179bAdded = (() => { try { return execFileSync('git', ['diff', BASE, '--', 'portal/server/samyak_v12179b_onboarding_bridge.js'], { cwd: REPO, encoding: 'utf8', maxBuffer: 1 << 26 }); } catch (_e) { return ''; } })();
   const v12179bWrites = (v12179bAdded.match(/\b(INSERT INTO\s+[a-z_0-9]+|UPDATE\s+[a-z_]+\s+SET)\b/gi) || []).filter((w) => /^INSERT INTO\s+samyak_staff_onboarding_v710$/i.test(w.trim()));
   const z11Base179b = z11Base.filter((w) => { const i = v12179bWrites.findIndex((x) => x.toLowerCase() === w.toLowerCase()); if (i < 0) return true; v12179bWrites.splice(i, 1); return false; });
-  const z11Other = z11Base179b.filter((w) => !/^INSERT INTO\s+(portal_settings|samyak_admission_merges_v12173)$/i.test(w.trim()));
-  check('Z11 the only DB writes added are the CMD switch upsert, the v12.1.74g Sheet-ID alias row, the v12.1.80 batch writes and the v12.1.79b pending-onboarding row (own files)', z11Base179b.length <= 2 && z11Other.length === 0, z11Base179b.join(', '));
+  // v12.1.83d 👑 CMD Decisions (CMD 19-Dec-2026): its only write targets its own record table samyak_cmd_decisions_v12183
+  // (seed INSERT … ON CONFLICT DO NOTHING behind SAMYAK_CMD_DECISIONS_SEED_V12183, and the decision UPDATE) — allowed only
+  // from samyak_v12183d_cmd_decisions.js. Gate 206 proves no fee / receipt / cash / admission / ledger table is written.
+  const v12183dAdded = (() => { try { return execFileSync('git', ['diff', BASE, '--', 'portal/server/samyak_v12183d_cmd_decisions.js'], { cwd: REPO, encoding: 'utf8', maxBuffer: 1 << 26 }); } catch (_e) { return ''; } })();
+  const v12183dWrites = (v12183dAdded.match(/\b(INSERT INTO\s+[a-z_0-9]+|UPDATE\s+[a-z_]+\s+SET)\b/gi) || []).filter((w) => /^(INSERT INTO\s+samyak_cmd_decisions_v12183|UPDATE\s+samyak_cmd_decisions_v12183\s+SET)$/i.test(w.trim()));
+  const z11Base183d = z11Base179b.filter((w) => { const i = v12183dWrites.findIndex((x) => x.toLowerCase() === w.toLowerCase()); if (i < 0) return true; v12183dWrites.splice(i, 1); return false; });
+  const z11Other = z11Base183d.filter((w) => !/^INSERT INTO\s+(portal_settings|samyak_admission_merges_v12173)$/i.test(w.trim()));
+  check('Z11 the only DB writes added are the CMD switch upsert, the v12.1.74g Sheet-ID alias row, the v12.1.80 batch writes, the v12.1.79b pending-onboarding row and the v12.1.83d CMD decision record (own files)', z11Base183d.length <= 2 && z11Other.length === 0, z11Base183d.join(', '));
   check('Z12 every [skip ci]-free hook id kept: smyk1130MobileBottomNav, smyk1214MobileDock, smyk710MenuBtn still built by their modules', read(path.join(V260, 'samyak-v700-apple-os.js')).includes("bar.id = 'smyk1130MobileBottomNav'") && read(path.join(V260, 'samyak-v700-apple-os.js')).includes('id="smyk710MenuBtn"'));
 
 

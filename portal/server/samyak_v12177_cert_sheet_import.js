@@ -292,7 +292,9 @@ function isCmdRequestV12177(req) {
   const email = cleanLow(req && req.samyakVerifiedEmail);
   if (!email) return false;
   let cmd = cleanLow(process.env.CMD_EMAIL);
-  if (!cmd.includes('@')) { try { cmd = cleanLow(require('./samyak_v12162_release_engine').cmdEmailV12162()); } catch (_e) { cmd = ''; } }
+  // v12.1.83: cmdEmailV12162 is not exported by the v12162 engine, so this fallback always threw and every
+  // CMD-only v12.1.77 / v12.1.79 route answered 403 to CMD on live (no CMD_EMAIL there). Use the exported v12163 helper.
+  if (!cmd.includes('@')) { try { cmd = cleanLow(require('./samyak_v12163_branch_master').cmdEmailV12163()); } catch (_e) { cmd = ''; } }
   return Boolean(cmd) && email === cmd;
 }
 

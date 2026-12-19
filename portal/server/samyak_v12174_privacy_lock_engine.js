@@ -309,8 +309,17 @@ function roleScopeForViewerV12174(v) {
   const allowed = (v.allowedBranches || []).map(branchKeyV12174).filter(Boolean);
   // No branch on the roster (filled later from staff_users): leave branch scoping to the route itself rather than blank
   // everything. Franchise-team and franchise-lead rules still apply.
+  // v12.1.83a (CMD 19-Dec-2026 "Yes, partner branches"): Partner Support (Franchise support-only) gets student records of
+  // its partner branches only (v700 partnerStudentBranchesV12183: Branch Master FRANCHISE, never Brand-Owned / HO /
+  // Arpita JV / Mamta's group). Other Franchise-team logins keep the 18-Dec lock. Empty list → students still dropped.
+  const partnerStudentsRaw = (franchiseTeam && v.canSeePartnerStudentsV12183 && Array.isArray(v.partnerStudentBranchesV12183))
+    ? v.partnerStudentBranchesV12183.map(cleanStr).filter(Boolean) : [];
+  const studentScoped = partnerStudentsRaw.length > 0;
   return {
-    dropStudents: franchiseTeam,
+    dropStudents: Boolean(franchiseTeam && !studentScoped),
+    studentScoped,
+    studentAllowed: partnerStudentsRaw.map(branchKeyV12174).filter(Boolean),
+    studentAllowedRaw: partnerStudentsRaw,
     dropStudentLeads: franchiseTeam,
     dropB2bLeads: Boolean(!franchiseTeam && (branchScoped || frontline) && !v.isAccounts && !v.isAudit),
     branchScoped: Boolean(branchScoped && !franchiseTeam && allowed.length > 0),
@@ -326,7 +335,7 @@ function scrubRoleDataV12174(payload, scope, routePath) {
   const routeIsB2b = B2B_PATH_RE_V12174.test(String(routePath || ''));
   const redact = (v12115() && v12115().redactOwnershipTerminologyV12115) || null;
   let budget = 400000; let changed = 0;
-  const seen = new WeakMap();
+  let seen = new WeakMap();
   const inScope = (branch) => {
     if (!scope.branchScoped) return true;
     const k = branchKeyV12174(branch);
@@ -336,6 +345,17 @@ function scrubRoleDataV12174(payload, scope, routePath) {
     const id = branchIdV12178();
     return Boolean(id.branchInScopeV12178 && id.branchInScopeV12178(branch, scope.allowedRaw || []));
   };
+  // v12.1.83a: Partner Support student scope — exact key or the same Branch Master centre (area + city), never area alone.
+  const inStudentScope = (branch) => {
+    const k = branchKeyV12174(branch);
+    if (!k) return false;
+    if (scope.studentAllowed.includes(k)) return true;
+    const id = branchIdV12178();
+    return Boolean(id.branchInScopeV12178 && id.branchInScopeV12178(branch, scope.studentAllowedRaw || []));
+  };
+  let outOfScopeStudentSeen = false;
+  let branchlessStudentKept = 0;
+  let dropBranchlessStudents = false;
   const recordKind = (it, keyPath) => {
     if (!it || typeof it !== 'object' || Array.isArray(it)) return '';
     const keys = Object.keys(it);
@@ -350,6 +370,18 @@ function scrubRoleDataV12174(payload, scope, routePath) {
     const kind = recordKind(it, keyPath);
     if (!kind) return false;
     if (kind === 'STUDENT' && scope.dropStudents) return true;
+    if (kind === 'STUDENT' && scope.studentScoped) {
+      const sbk = BRANCH_KEYS_V12174.find((k) => typeof it[k] === 'string' && it[k].trim());
+      if (!sbk) {
+        // A branch-less student piece (e.g. a fee row inside a 360) is kept unless the same answer also carried an
+        // out-of-scope student — then every branch-less piece goes too (second pass, fail-closed).
+        if (dropBranchlessStudents) return true;
+        branchlessStudentKept++;
+        return false;
+      }
+      if (!inStudentScope(it[sbk])) { outOfScopeStudentSeen = true; return true; }
+      return false;
+    }
     if (kind === 'LEAD' && scope.dropStudentLeads) return true;
     if (kind === 'B2B' && scope.dropB2bLeads) return true;
     if ((kind === 'STUDENT' || kind === 'LEAD') && scope.branchScoped) {
@@ -377,7 +409,7 @@ function scrubRoleDataV12174(payload, scope, routePath) {
     let result = node;
     if (Array.isArray(node)) {
       let out = node; let own = false;
-      if (scope.dropStudents || scope.dropStudentLeads || scope.dropB2bLeads || scope.branchScoped) {
+      if (scope.dropStudents || scope.studentScoped || scope.dropStudentLeads || scope.dropB2bLeads || scope.branchScoped) {
         const keep = node.filter((it) => !dropRecord(it, keyPath));
         if (keep.length !== node.length) { changed += node.length - keep.length; out = keep; own = true; }
       }
@@ -398,7 +430,30 @@ function scrubRoleDataV12174(payload, scope, routePath) {
     seen.set(node, result);
     return result;
   };
-  try { return { out: walk(payload, 0, '', ''), changed }; } catch (_e) { return { out: payload, changed: 0 }; }
+  // v12.1.83a: a student record that is not inside an array (e.g. { student: {...} } from a 360 route) is checked as well.
+  const topLevelStudentOut = (node) => {
+    if (!scope.studentScoped || !node || typeof node !== 'object' || Array.isArray(node)) return false;
+    const pieces = [[node, '']].concat(Object.keys(node).map((k) => [node[k], k]));
+    for (const [it, k] of pieces) {
+      if (it && typeof it === 'object' && !Array.isArray(it) && recordKind(it, k) === 'STUDENT') {
+        const sbk = BRANCH_KEYS_V12174.find((bk) => typeof it[bk] === 'string' && it[bk].trim());
+        if (sbk && !inStudentScope(it[sbk])) return true;
+      }
+    }
+    return false;
+  };
+  try {
+    if (topLevelStudentOut(payload)) outOfScopeStudentSeen = true;
+    let out = walk(payload, 0, '', '');
+    if (scope.studentScoped && outOfScopeStudentSeen) {
+      if (topLevelStudentOut(payload)) return { out: { ok: false, code: 'PARTNER_STUDENT_SCOPE_V12183', error: 'This student is not in your partner branches.' }, changed: changed + 1 };
+      if (branchlessStudentKept) {
+        dropBranchlessStudents = true; budget = 400000; changed = 0; seen = new WeakMap();
+        out = walk(payload, 0, '', '');
+      }
+    }
+    return { out, changed };
+  } catch (_e) { return { out: payload, changed: 0 }; }
 }
 
 function createRoleDataScrubMiddlewareV12174(deps = {}) {

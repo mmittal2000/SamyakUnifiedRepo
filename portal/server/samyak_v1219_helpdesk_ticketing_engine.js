@@ -497,6 +497,45 @@ async function syncTaskUpdateToTicketV1219({ pool, taskId, linkedTicketId, nextS
 }
 
 /**
+ * v12.1.83c (Gate 205): a reopened ticket reopens its linked task(s). Before this, reopen only touched
+ * samyak_v1213_tasks WHERE task_id = linked_task_id, so a ticket whose linked task is the Tasks-hub row
+ * (portal_tasks 'PT-TKT…', source_type 'TICKET' / source_ref = ticket id) stayed DONE and vanished from the
+ * assignee's list. Linked = portal_tasks by task_id = linked_task_id or (source_type 'TICKET' AND source_ref =
+ * ticket id); samyak_v1213_tasks by linked_ticket_id = ticket id or task_id = linked_task_id. Only DONE / COMPLETED
+ * rows move back to 'OPEN' (CANCELLED and already-open rows are left alone), so a second call changes nothing.
+ * `db` is the same client as the ticket UPDATE so both commit or roll back together.
+ */
+async function reopenLinkedTasksForTicketV12183c(db, { ticketId, linkedTaskId, reopenedBy = '' } = {}) {
+  const tid = cleanStr(ticketId);
+  const lid = cleanStr(linkedTaskId);
+  const out = { portalTasks: [], v1213Tasks: [] };
+  if (!tid || !db || typeof db.query !== 'function') return out;
+  const reg = await db.query(`SELECT to_regclass('public.portal_tasks') IS NOT NULL AS has_portal, to_regclass('public.samyak_v1213_tasks') IS NOT NULL AS has_v1213`);
+  const has = (reg && reg.rows && reg.rows[0]) || {};
+  if (has.has_portal) {
+    const note = JSON.stringify([{ at: new Date().toISOString(), by: 'system:v12183c-ticket-reopen', action: 'REOPENED', note: `Linked ticket ${tid} was reopened`, reopenedBy: cleanLow(reopenedBy) }]);
+    const a = await db.query(
+      `UPDATE portal_tasks
+          SET status = 'OPEN', completed_at = NULL, completed_by = NULL,
+              audit_log = COALESCE(audit_log, '[]'::jsonb) || $3::jsonb, updated_at = NOW()
+        WHERE UPPER(COALESCE(status, '')) IN ('DONE', 'COMPLETED')
+          AND ((source_type = 'TICKET' AND source_ref = $1) OR ($2::text <> '' AND task_id = $2))
+        RETURNING task_id`, [tid, lid, note]);
+    for (const x of (a && a.rows) || []) out.portalTasks.push(x.task_id);
+  }
+  if (has.has_v1213) {
+    const b = await db.query(
+      `UPDATE samyak_v1213_tasks
+          SET status = 'OPEN', completed_at = NULL, updated_at = NOW()
+        WHERE UPPER(COALESCE(status, '')) IN ('DONE', 'COMPLETED')
+          AND (linked_ticket_id = $1 OR ($2::text <> '' AND task_id = $2))
+        RETURNING task_id`, [tid, lid]);
+    for (const x of (b && b.rows) || []) out.v1213Tasks.push(x.task_id);
+  }
+  return out;
+}
+
+/**
  * 2-Way Sync Hook: Ticket -> Task (updates `samyak_v1213_tasks` whenever Ticket status changes or is Re-opened).
  */
 async function syncTicketUpdateToTaskV1219({ pool, samyakV1213, ticket }) {
@@ -830,8 +869,12 @@ function mountV1219HelpdeskTicketingRoutes(app, deps = {}) {
       }
 
       let updatedTicket = null;
+      let reopenedTasks = null;
+      // v12.1.83c (Gate 205): reopen = REOPENED, or a RESOLVED / CLOSED ticket set back to OPEN / IN_PROGRESS.
+      const reopening = nextStatus === 'REOPENED'
+        || (['RESOLVED', 'CLOSED'].includes(cleanStr(existing.status).toUpperCase()) && ['OPEN', 'IN_PROGRESS'].includes(nextStatus));
       if (pool && typeof pool.query === 'function') {
-        const upd = await pool.query(
+        const writeTicket = (db) => db.query(
           `UPDATE samyak_v1219_tickets
               SET status = $2,
                   urgency = $3,
@@ -845,7 +888,26 @@ function mountV1219HelpdeskTicketingRoutes(app, deps = {}) {
             RETURNING *`,
           [ticketId, nextStatus, nextUrgency, nextSlaDueAt, nextResolutionNote, nextResolutionPhoto, nextResolvedAt, nextClosedAt]
         );
-        updatedTicket = formatTicketRowV1219(upd.rows[0]);
+        if (reopening) {
+          // Ticket + linked tasks in one transaction: both reopen or neither does.
+          const client = typeof pool.connect === 'function' ? await pool.connect() : null;
+          const db = client || pool;
+          try {
+            if (client) await db.query('BEGIN');
+            const upd = await writeTicket(db);
+            updatedTicket = formatTicketRowV1219(upd.rows[0]);
+            reopenedTasks = await reopenLinkedTasksForTicketV12183c(db, { ticketId, linkedTaskId: existing.linkedTaskId, reopenedBy: em });
+            if (client) await db.query('COMMIT');
+          } catch (txErr) {
+            if (client) await db.query('ROLLBACK').catch(() => {});
+            throw txErr;
+          } finally {
+            if (client && typeof client.release === 'function') client.release();
+          }
+        } else {
+          const upd = await writeTicket(pool);
+          updatedTicket = formatTicketRowV1219(upd.rows[0]);
+        }
       } else {
         const cur = MEM_TICKETS_V1219.get(ticketId);
         cur.status = nextStatus;
@@ -866,6 +928,7 @@ function mountV1219HelpdeskTicketingRoutes(app, deps = {}) {
         ok: true,
         ticket: updatedTicket,
         syncedTask,
+        reopenedTasks,
         storageEngine: 'POSTGRESQL_ONLY_ZERO_SHEETS',
         message: `Ticket ${ticketId} updated to ${updatedTicket.status}.`
       });
@@ -998,5 +1061,6 @@ module.exports = {
   createTicketWithLinkedTaskV1219,
   syncTaskUpdateToTicketV1219,
   syncTicketUpdateToTaskV1219,
+  reopenLinkedTasksForTicketV12183c,
   mountV1219HelpdeskTicketingRoutes
 };

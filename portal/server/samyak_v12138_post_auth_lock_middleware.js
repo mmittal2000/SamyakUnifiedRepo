@@ -7,6 +7,7 @@
 'use strict';
 
 const crypto = require('crypto');
+const publicCcfV12183C = require('./samyak_v12183c_public_ccf_gate');
 
 const CMD_EMAIL_V12138 = 'mmittal2000@gmail.com';
 const VIEW_AS_ADMIN_EMAILS_V12138 = new Set([
@@ -133,6 +134,11 @@ function createPostAuthIdentityLockMiddlewareV12138() {
     if (isTrustedInternalSyncOrSanityTokenV12138(req)) return next();
 
     const verifiedReal = cleanLow(req.samyakVerifiedEmail || '');
+    // v12.1.83c (Gate 205): the external Student CCF page posts without a staff cookie. Only this exact route may pass
+    // anonymously — rate-limited per IP, shape-checked, identity fields stripped (always an anonymous student, never staff).
+    if ((!verifiedReal || !/@/.test(verifiedReal)) && publicCcfV12183C.isPublicCcfSubmitPathV12183C(p)) {
+      return publicCcfV12183C.handlePublicCcfSubmitV12183C(req, res, next);
+    }
     if (!verifiedReal || !/@/.test(verifiedReal)) {
       return res.status(401).json({ ok: false, error: 'Authentication required for Portal mutations (v12.1.38).' });
     }

@@ -327,6 +327,9 @@ samyakV12143bIntegrity.mountV12143bDataIntegrityLockRoutes(app, { getPool: () =>
 // v12.1.67 (Gate 186): ONE snapshot for Pulse / Kanha / Tasks / bell / Partner 360 / Audit Workbench / My Progress.
 // Mounted here so its res.json wrapper runs AFTER v1020 & every later overlay and BEFORE the salary / custodian strips.
 const samyakV12167 = require('./samyak_v12167_release_engine');
+// v12.1.83d: mounted just BEFORE the v12.1.67 overlay so its res.json wrap runs after that overlay's tab filter —
+// adds 👑 CMD Decisions to the Tasks hub summary for the real CMD only.
+app.use(require('./samyak_v12183d_cmd_decisions').createHubSummaryTabMiddlewareV12183({ getPool: () => pool }));
 app.use(samyakV12167.createParityOverlayV12167({ getPool: () => pool, samyakV700 }));
 // v12.1.66 (Gate 185): two worlds (no Brand-Owned / FOCO / HO row in any Partner screen), strict expense heads + bank
 // accounts + proof from ₹1 on submit, royalty hold (billed + unpaid past the 15th) — mounted before every Partner route.
@@ -437,6 +440,7 @@ samyakV12158.startV12158BackgroundWorkers(Object.assign({}, v12158Deps, {
 }));
 samyakV12144Enrich.mountV12144PublicEnrichmentRoutes(app, { getPool: () => pool, samyakV700 });
 samyakV12144bTasks.mountV12144bIntegrityTasksRoutes(app, { getPool: () => pool, samyakV700 });
+require('./samyak_v12183d_cmd_decisions').mountCmdDecisionsRoutesV12183(app, { getPool: () => pool }); // v12.1.83d: 👑 CMD Decisions tab (CMD only; records decisions, never money)
 samyakV12145Pulse.mountV12145PulseRoutes(app, { getPool: () => pool, samyakV700, getBucket: () => storageBucket }); // storageBucket is assigned below at boot; read lazily per request
 require('./samyak_v12171_pulse_duty_slots_engine').mountV12171PulseDutyRoutes(app, { getPool: () => pool, samyakV700 }); // v12.1.71 Gate 190: multi-branch duty slots (additive; no slots → legacy path)
 samyakV12146Sales.mountV12146SalesCockpitRoutes(app, { getPool: () => pool, samyakV700 });

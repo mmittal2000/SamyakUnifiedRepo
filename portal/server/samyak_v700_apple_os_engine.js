@@ -317,6 +317,32 @@ const IVR_TEAM_EMAILS_V997 = new Set([
   'aliza747188@gmail.com'
 ]);
 
+// v12.1.83a (TKT-2026-1246 / 1222; CMD 19-Dec-2026 "Yes, partner branches"): the branches whose STUDENT records a
+// Partner Support login (Franchise support-only) may see. Fail-closed: only centres the Branch Master positively
+// classes FRANCHISE, never Brand-Owned (active or Hold / Closed), Head Office, Arpita's JV or Mamta's owner group.
+// Unknown / unloaded Branch Master → empty list → no student records (the 18-Dec lock stays in force).
+function partnerSupportStudentBranchesV12183(branches) {
+  const bm = require('./samyak_v12163_branch_master');
+  const L = bm.LIVE_V12163 || {};
+  const mamtaNames = new Set(MAMTA_BRANCH_BENCHMARKS_V700.map((x) => cleanLow(x.branch)));
+  const arpitaNames = new Set(ARPITA_BRANCH_BENCHMARKS_V700.map((x) => cleanLow(x.branch)));
+  const out = [];
+  const seen = new Set();
+  for (const raw of (Array.isArray(branches) ? branches : [])) {
+    const b = cleanStr(raw);
+    const low = cleanLow(b);
+    if (!b || seen.has(low)) continue;
+    if (bm.ownershipTypeForV12177(b) !== 'FRANCHISE') continue;
+    const k = bm.keyOfV12163(b);
+    if (bm.isBrandOwnedOrHoV12163(b) || (L.boAllSetLow && L.boAllSetLow.has(k)) || samyakV890.isBrandOwnedBranchV890(b)) continue;
+    if (bm.isArpitaJvV12163(b) || arpitaNames.has(low) || /gurugram.*(sector[\s-]*14|badshahpur)|delhi.*dwarka|dehradun.*dharampur/i.test(low)) continue;
+    if (bm.isMamtaGroupV12177(b) || mamtaNames.has(low)) continue;
+    seen.add(low);
+    out.push(b);
+  }
+  return out;
+}
+
 function classifyViewerAccessV700(rawEmail, overrideRole, rawRealEmail) {
   const userList = Array.isArray(seedAccessV445.users) ? seedAccessV445.users : [];
   const requestedEmail = cleanLow(rawEmail || '');
@@ -471,6 +497,7 @@ function classifyViewerAccessV700(rawEmail, overrideRole, rawRealEmail) {
     );
     const _arpitaExcl = new Set(ARPITA_BRANCH_BENCHMARKS_V700.map(x => cleanLow(humanizeBranchV734(x.branch))));
     const _allNet = Array.isArray(seedAccessV445.allNetworkBranches) ? seedAccessV445.allNetworkBranches : [];
+    const _bmV12183 = require('./samyak_v12163_branch_master');
     const _seenP = new Set();
     const _partnerOnly = [];
     for (const _bRaw of _allNet) {
@@ -479,6 +506,8 @@ function classifyViewerAccessV700(rawEmail, overrideRole, rawRealEmail) {
       if (!_bLow || _bLow.includes('head office') || _bLow.includes('corporate office')) continue;
       if (_boExcl.has(_bLow) || _arpitaExcl.has(_bLow)) continue;
       if (/gurugram.*(sector[\s-]*14|badshahpur)|delhi.*dwarka|dehradun.*dharampur/i.test(_bLow)) continue;
+      // v12.1.83a: the seed names missed 4 live Brand-Owned centres (e.g. RJ - Jaipur - C Scheme) — also test the live lists.
+      if (samyakV890.isBrandOwnedBranchV890(_bCan) || _bmV12183.isBrandOwnedOrHoV12163(_bCan) || _bmV12183.isArpitaJvV12163(_bCan)) continue;
       if (!_seenP.has(_bLow)) {
         _seenP.add(_bLow);
         _partnerOnly.push(_bCan);
@@ -486,6 +515,11 @@ function classifyViewerAccessV700(rawEmail, overrideRole, rawRealEmail) {
     }
     allowedBranches = _partnerOnly;
   }
+
+  // v12.1.83a: Partner Support (Franchise support-only, partner-scoped) sees students of partner branches only.
+  const partnerStudentBranchesV12183 = (isFranchiseSupportOnly && isFranchisePartnerScoped && !safeOverrideRole && !isCmd && !isSubAdmin)
+    ? partnerSupportStudentBranchesV12183(allowedBranches) : [];
+  const canSeePartnerStudentsV12183 = partnerStudentBranchesV12183.length > 0;
 
   const hasExplicitBranchScopeV1218 = Boolean(matched && matched.canViewAllBranches === false && allowedBranches.length > 0);
   const canViewAllBranches = isFranchisePartnerScoped
@@ -596,6 +630,8 @@ function classifyViewerAccessV700(rawEmail, overrideRole, rawRealEmail) {
     allowedTabs
   }, CANONICAL_TOP_TABS_V700);
   _outViewer880.viewAsScope = viewAsScope;
+  _outViewer880.canSeePartnerStudentsV12183 = canSeePartnerStudentsV12183;
+  _outViewer880.partnerStudentBranchesV12183 = partnerStudentBranchesV12183;
   _outViewer880.canAccessDmBrandExcellenceV890 = Boolean(isRealAuthCmd || samyakV890.AFROZ_DM_HEAD_EMAILS_V890.has(realEmail));
   _outViewer880.isGodownVerifierV890 = Boolean(isRealAuthCmd || isSubAdmin || samyakV890.GODOWN_VERIFIER_EMAILS_V890.has(email));
   if (_outViewer880.isFranchisePartnerScoped && !_outViewer880.isCmd && !_outViewer880.isSubAdmin) {
@@ -606,7 +642,9 @@ function classifyViewerAccessV700(rawEmail, overrideRole, rawRealEmail) {
   if (!_outViewer880.allowedTabs.includes('TASKS')) _outViewer880.allowedTabs.push('TASKS');
   const _isStrictFranchiseIsolatedV1056 = Boolean(!isEffectiveCmd && (isFranchiseTeam || v760Engine.FRANCHISE_TEAM_CORE_5_EMAILS_V1056.has(email)));
   if (_isStrictFranchiseIsolatedV1056) {
-    _outViewer880.allowedTabs = _outViewer880.allowedTabs.filter(t => t !== 'LEADS' && t !== 'STUDENTS');
+    // v12.1.83a: Partner Support keeps Students (partner branches only — the privacy lock scopes the records); Leads stay off.
+    _outViewer880.allowedTabs = _outViewer880.allowedTabs.filter(t => t !== 'LEADS' && (t !== 'STUDENTS' || canSeePartnerStudentsV12183));
+    if (canSeePartnerStudentsV12183 && !_outViewer880.allowedTabs.includes('STUDENTS')) _outViewer880.allowedTabs.push('STUDENTS');
   } else if ((isPartner || isNewLeadsIvr || /counselor|counsellor|branch|center\s*head|centre\s*head|manager|telecaller|ivr/i.test(cleanStr(rawRole) + ' ' + cleanStr(rawRoleFromRecord))) && !_outViewer880.allowedTabs.includes('LEADS')) {
     _outViewer880.allowedTabs.push('LEADS');
   }
@@ -955,7 +993,66 @@ function extractStatePrefixFromBranchV999(canonBr) {
 let branchIdRefV12178 = null;
 function branchIdV12178() { if (!branchIdRefV12178) branchIdRefV12178 = require('./samyak_v12178_branch_identity'); return branchIdRefV12178; }
 
+// v12.1.83b (19-Dec-2026 incident): one branch check costs ~10 string normalisations per allowed branch, and the RAM
+// fallbacks (Students page, Student Desks, cohort rebuild) ask it once per ROW — ~7,700 rows but only ~124 distinct
+// labels. With PostgreSQL slow, a scoped Student Desks call burned 5.3 s of synchronous CPU locally (≈18 s on Cloud Run)
+// and a Brand-Owned / scoped Students fallback 1.2–4.4 s, freezing every request on the instance (/health 15–31 s).
+// The answer is a pure function of (row label, allowed-list CONTENTS, Branch Master state), so it is memoised per
+// allowed-list contents; the memo is dropped on every Branch Master load (in-place refresh) and after 30 s, holds at most
+// 300 lists × 20,000 labels, and only all-string inputs are memoised. Same answers, same rows, same order — it stores booleans per
+// label, never rows, so nothing of one viewer's data can reach another. SAMYAK_V12183B_FAST_FALLBACK=0 turns it off
+// (and the keyed NEWEST sort below).
+let branchMatchVerV12183b = 0;
+try { require('./samyak_v12163_branch_master').onBranchMasterLoadV12163(() => { branchMatchVerV12183b += 1; }); } catch (_eBmV12183b) { /* TTL still bounds it */ }
+const BRANCH_MATCH_MEMO_V12183B = new Map(); // list signature -> { ver, at, byRow: Map(label -> boolean) }
+const BRANCH_MATCH_MEMO_TTL_MS_V12183B = 30000;
+const BRANCH_MATCH_MEMO_MAX_LISTS_V12183B = 300;
+const BRANCH_MATCH_STATS_V12183B = { hits: 0, misses: 0, fills: 0 };
+const branchListSigV12183b = new WeakMap(); // list array -> { items (copy), sig } — re-verified element by element on every use
+function branchListSignatureV12183b(list) {
+  const c = branchListSigV12183b.get(list);
+  if (c && c.items.length === list.length) {
+    let same = true;
+    for (let i = 0; i < list.length; i++) { if (c.items[i] !== list[i]) { same = false; break; } }
+    if (same) return c.sig;
+  }
+  let sig = '';
+  for (let i = 0; i < list.length; i++) {
+    if (typeof list[i] !== 'string' || list[i].indexOf('\u0001') !== -1) return null;
+    sig += (i ? '\u0001' : '') + list[i];
+  }
+  branchListSigV12183b.set(list, { items: list.slice(), sig });
+  return sig;
+}
+function branchMatchMemoForV12183b(allowedList) {
+  if (process.env.SAMYAK_V12183B_FAST_FALLBACK === '0') return null;
+  const sig = branchListSignatureV12183b(allowedList);
+  if (sig === null) return null;
+  const now = Date.now();
+  let e = BRANCH_MATCH_MEMO_V12183B.get(sig);
+  if (!e || e.ver !== branchMatchVerV12183b || (now - e.at) > BRANCH_MATCH_MEMO_TTL_MS_V12183B || now < e.at) {
+    if (!e && BRANCH_MATCH_MEMO_V12183B.size >= BRANCH_MATCH_MEMO_MAX_LISTS_V12183B) BRANCH_MATCH_MEMO_V12183B.clear();
+    e = { ver: branchMatchVerV12183b, at: now, byRow: new Map() };
+    BRANCH_MATCH_MEMO_V12183B.set(sig, e);
+    BRANCH_MATCH_STATS_V12183B.fills += 1;
+  }
+  return e.byRow;
+}
+
 function branchMatchesAllowedV733(rowBranch, allowedList) {
+  if (!Array.isArray(allowedList) || allowedList.length === 0) return false;
+  const byRow = typeof rowBranch === 'string' ? branchMatchMemoForV12183b(allowedList) : null;
+  if (!byRow) return branchMatchesAllowedUncachedV733(rowBranch, allowedList);
+  let hit = byRow.get(rowBranch);
+  if (hit === undefined) {
+    hit = branchMatchesAllowedUncachedV733(rowBranch, allowedList);
+    if (byRow.size < 20000) byRow.set(rowBranch, hit); // bounded even if a caller streams unique free-text labels
+    BRANCH_MATCH_STATS_V12183B.misses += 1;
+  } else BRANCH_MATCH_STATS_V12183B.hits += 1;
+  return hit;
+}
+
+function branchMatchesAllowedUncachedV733(rowBranch, allowedList) {
   if (!Array.isArray(allowedList) || allowedList.length === 0) return false;
   const _canonKcm = (x) => {
     const s = String(x || '').replace(/\s*-\s*/g, ' - ').trim();
@@ -2144,7 +2241,28 @@ async function queryStudentsDirectoryV700(pool, viewer, params = {}) {
     // Default NEWEST sort: newest admissionDate (YYYY-MM-DD) & newest YYMM-XXXXX enrolmentId at Row 1 of Page 1!
     // Also prioritize exact phone/name/ID query match when q is provided!
     const qlSort = cleanLow(q);
-    all.sort((a, b) => {
+    if (process.env.SAMYAK_V12183B_FAST_FALLBACK !== '0') {
+      // v12.1.83b: identical comparator, but each row's sort key (exact-match flag, normalised date, ID) is computed once
+      // per row instead of twice per comparison (~200K regex date normalisations per request on 7,700 rows).
+      const normDtFnV12183b = global.__SAMYAK_V913_NORMALIZE_ISO_DATE;
+      const sortKeysV12183b = new Map();
+      const keyOfV12183b = (r) => {
+        let k = sortKeysV12183b.get(r);
+        if (k) return k;
+        const ex = qlSort ? ((cleanLow(r.enrolmentId) === qlSort || cleanLow(r.mobileFull || '') === qlSort || cleanLow(r.studentName).startsWith(qlSort)) ? 1 : 0) : 0;
+        const hasRealMask = !String(r.mobileMasked || '').endsWith('0000') ? 1 : 0;
+        const d = (typeof normDtFnV12183b === 'function' ? normDtFnV12183b(r.admissionDate, r.enrolmentId) : cleanStr(r.admissionDate)).slice(0, 10);
+        k = { ex, v: (/^\d{4}-\d{2}-\d{2}$/.test(d) && hasRealMask) ? d : '0000-00-00', id: cleanStr(r.enrolmentId) };
+        sortKeysV12183b.set(r, k);
+        return k;
+      };
+      all.sort((a, b) => {
+        const ka = keyOfV12183b(a); const kb = keyOfV12183b(b);
+        if (qlSort && kb.ex !== ka.ex) return kb.ex - ka.ex;
+        if (kb.v !== ka.v) return kb.v.localeCompare(ka.v);
+        return kb.id.localeCompare(ka.id);
+      });
+    } else all.sort((a, b) => {
       if (qlSort) {
         const aExact = (cleanLow(a.enrolmentId) === qlSort || cleanLow(a.mobileFull || '') === qlSort || cleanLow(a.studentName).startsWith(qlSort)) ? 1 : 0;
         const bExact = (cleanLow(b.enrolmentId) === qlSort || cleanLow(b.mobileFull || '') === qlSort || cleanLow(b.studentName).startsWith(qlSort)) ? 1 : 0;
@@ -4263,6 +4381,7 @@ function mountV700Routes(app, getPool) {
   }
 
   const __v1211StudentsDirCache = new Map();
+  const __v12183bStudentsInflight = new Map();
   app.get('/api/v70/students', async (req, res) => {
     const email = req.query.email || req.headers['x-samyak-user'];
     const realEmail = req.query.realEmail || req.headers['x-samyak-real-user'] || email;
@@ -4277,7 +4396,17 @@ function mountV700Routes(app, getPool) {
     if (cached1211 && (Date.now() - cached1211.ts) < 45000 && Array.isArray(cached1211.data.items)) {
       return res.json(cached1211.data);
     }
-    const data = await queryStudentsDirectoryV700(pool, viewer, normQuery860);
+    // v12.1.83b: identical concurrent requests (same key as the 45 s cache above: write epoch + viewer email + role +
+    // View-As + query) share ONE in-flight computation instead of each re-running the PG page (or its RAM fallback).
+    // Different viewers never share: the key carries the viewer's email and role.
+    let flightV12183b = __v12183bStudentsInflight.get(cacheKey1211);
+    if (!flightV12183b) {
+      flightV12183b = queryStudentsDirectoryV700(pool, viewer, normQuery860);
+      __v12183bStudentsInflight.set(cacheKey1211, flightV12183b);
+      const clearFlightV12183b = () => { if (__v12183bStudentsInflight.get(cacheKey1211) === flightV12183b) __v12183bStudentsInflight.delete(cacheKey1211); };
+      flightV12183b.then(clearFlightV12183b, clearFlightV12183b);
+    }
+    const data = await flightV12183b;
     if (data && Array.isArray(data.items) && data.items.length > 0) {
       if (__v1211StudentsDirCache.size > 60) {
         const firstK = __v1211StudentsDirCache.keys().next().value;
@@ -5775,9 +5904,12 @@ module.exports = {
   MEM_STORE_V700,
   invalidateStudentSeedCacheV735,
   buildFallbackSeedStudentsV700,
+  branchMatchesAllowedUncachedV733,
+  BRANCH_MATCH_STATS_V12183B,
   resolveAuthoritativeCourseV734,
   normBranchCode48V734,
   classifyViewerAccessV700,
+  partnerSupportStudentBranchesV12183,
   queryStudentsDirectoryV700,
   buildColorCodedFeesCatalogV700,
   buildYoYAndBenchmarksV700,

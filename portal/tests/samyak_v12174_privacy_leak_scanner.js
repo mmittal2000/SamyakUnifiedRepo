@@ -122,6 +122,8 @@ function profile(email) {
   return {
     role: v.role, isCmd: Boolean(v.isEffectiveCmd), isSubAdmin: Boolean(v.isSubAdmin), isPartner: Boolean(v.isPartner),
     isFranchiseTeam: Boolean(v.isFranchiseTeam && !v.isSubAdmin && !v.isEffectiveCmd),
+    // v12.1.83a: Partner Support may see students of its partner branches only (CMD 19-Dec-2026).
+    partnerStudentBranches: v.canSeePartnerStudentsV12183 ? (v.partnerStudentBranchesV12183 || []) : null,
     canViewAllBranches: Boolean(v.canViewAllBranches),
     branches: new Set((v.allowedBranches || []).map(canon)),
     allowedTabs: v.allowedTabs || [],
@@ -189,7 +191,11 @@ function scanRecords(json, prof, route, hits) {
         const isStudent = keys.some((k) => STUDENT_ID.test(k)) && keys.some((k) => /name/i.test(k));
         const isLead = keys.some((k) => LEAD_ID.test(k)) && keys.some((k) => /(phone|mobile|name)/i.test(k));
         const isB2b = isLead && (keys.some((k) => B2B_HINT.test(k)) || /franchise|b2b/i.test(keyPath + ' ' + route));
-        if ((isStudent || isLead) && prof.isFranchiseTeam && !isB2b) fr++;
+        if (isStudent && prof.isFranchiseTeam && prof.partnerStudentBranches) {
+          const sbk = BRANCH_KEYS.find((k) => typeof it[k] === 'string' && it[k].trim());
+          let ok = false; try { ok = Boolean(sbk) && require(path.join(SERVER, 'samyak_v12178_branch_identity.js')).branchInScopeV12178(it[sbk], prof.partnerStudentBranches); } catch (_e) { ok = false; }
+          if (sbk && !ok) fr++;
+        } else if ((isStudent || isLead) && prof.isFranchiseTeam && !isB2b) fr++;
         if (isB2b && !prof.canViewAllBranches && !prof.isFranchiseTeam && !prof.isCmd && !prof.isSubAdmin) b2b++;
         if ((isStudent || isLead) && !prof.canViewAllBranches && !prof.isCmd) {
           const bk = BRANCH_KEYS.find((k) => typeof it[k] === 'string' && it[k].trim());

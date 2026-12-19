@@ -602,6 +602,8 @@
       stage.querySelector(':scope > .smyk1137-view-panel[data-v12111-active="1"]')
     );
     if (!activePanel) return;
+    // v12.1.83a: a "not part of your role" notice (v700 tab guard) gets no sub-tab bar.
+    if (activePanel.querySelector('[data-v12183-tab-guard]')) return;
 
     const actTab = cleanStr((window.STATE && window.STATE.activeTab) || activePanel.getAttribute('data-v1137-tab') || 'HOME').toUpperCase();
     if (actTab === 'HOME') applyHomeSubTabsV12111(activePanel);

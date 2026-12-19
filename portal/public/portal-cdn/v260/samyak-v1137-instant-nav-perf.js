@@ -722,6 +722,9 @@
     if (t === 'FRANCHISE') return Boolean(isRealCmdNotViewAs || isSub || isPartner || isFranTeam);
     if (t === 'ADMIN' || t === 'DM') return Boolean(isRealCmdNotViewAs || isSub);
     if (t === 'LEADS') return !Boolean(v.isAccounts || v.isAudit || /ACCOUNTS|FACULTY/i.test(viewAs));
+    // v12.1.83a (TKT-2026-1246): no idle Students prewarm for a role whose bootstrap allowedTabs leaves Students out
+    // (e.g. the Franchise team); empty / missing allowedTabs and CMD keep the old behaviour.
+    if (t === 'STUDENTS' && !isRealCmdNotViewAs && Array.isArray(v.allowedTabs) && v.allowedTabs.length && v.allowedTabs.indexOf('STUDENTS') < 0) return false;
     if (t === 'STUDENTS' || t === 'COURSES') return true;
     return false;
   }

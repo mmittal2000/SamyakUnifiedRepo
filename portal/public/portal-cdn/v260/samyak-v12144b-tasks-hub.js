@@ -23,7 +23,8 @@
     ONBOARDING: '🧑‍💼 Onboarding Approvals',
     APPROVALS: '🛎 Approvals & Flags',
     DISCREPANCIES: '⚖️ Discrepancies',
-    TICKETS: '🎫 Tickets'
+    TICKETS: '🎫 Tickets',
+    CMD_DECISIONS: '👑 CMD Decisions' // v12.1.83d: offered by the server to the real CMD only
   };
   const TAB_LABELS_V12153 = TAB_LABELS;
   const FILTERS = [
@@ -121,7 +122,7 @@
       Promise.resolve(typeof window.renderActiveStage === 'function' ? window.renderActiveStage() : null).finally(() => setTimeout(done, 300));
     });
     const body = stage.querySelector('#smyk12144bBody');
-    const r = { MY_TASKS: renderMyTasks, CORRECTIONS: renderCorrections, ONBOARDING: renderOnboarding, APPROVALS: renderApprovals, DISCREPANCIES: renderDiscrepancies, TICKETS: renderTickets }[S.tab];
+    const r = { MY_TASKS: renderMyTasks, CORRECTIONS: renderCorrections, ONBOARDING: renderOnboarding, APPROVALS: renderApprovals, DISCREPANCIES: renderDiscrepancies, TICKETS: renderTickets, CMD_DECISIONS: renderCmdDecisions }[S.tab];
     await (r || renderMyTasks)(body, stage, scope, sum);
     return true;
   };
@@ -591,9 +592,124 @@
           <span>${R ? R.actionsHtml('ticket', t.ticketId) : ''}</span></div>`).join('') : '<div style="padding:14px;color:#64748b;font-size:12.5px;">No tickets here ✨</div>'}
       </div>`;
     if (R) list.forEach((t) => R.setItem('ticket', t.ticketId, t));
+    // v12.1.83d: a link to one ticket (CMD Decisions, My Tasks "Open ticket") opens that exact ticket expanded.
+    if (S.openTicketId) {
+      const want = S.openTicketId;
+      if (S.ticketFilter === 'OPEN' && !list.some((t) => t.ticketId === want) && all.some((t) => t.ticketId === want)) { S.ticketFilter = 'ALL'; return renderTickets(el, stage); }
+      S.openTicketId = '';
+      const row = el.querySelector(`[data-smyk156-row][data-smyk156-id="${CSS.escape(want)}"]`);
+      if (row && R) { R.expand(row, 'ticket', want, {}); try { row.style.scrollMarginTop = '96px'; row.scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch (_e) { /* ignore */ } } else if (!row) toast(`Ticket ${want} is not in your list.`);
+    }
     el.querySelectorAll('[data-tkf]').forEach((b) => b.addEventListener('click', () => { S.ticketFilter = b.getAttribute('data-tkf'); renderTickets(el, stage); }));
     const raise = el.querySelector('[data-tk-raise]');
     if (raise) raise.addEventListener('click', () => window.openHelpdeskTicketsDrawerV1219('raise'));
+  }
+
+  // ==========================================================================
+  // v12.1.83d 👑 CMD Decisions (CMD only — the server offers the tab and answers 403 to everyone else).
+  // Deciding only RECORDS the decision; money changes only after the team applies it with proof.
+  // ==========================================================================
+  const CD_CHIP = { PENDING: ['⏳ Waiting', '#92400e', '#fef3c7'], ON_HOLD: ['⏸ On hold', '#475569', '#e2e8f0'], APPROVED: ['✅ Approved', '#166534', '#dcfce7'], REJECTED: ['✖ Rejected', '#991b1b', '#fee2e2'], DONE: ['🏁 Applied', '#1e3a8a', '#dbeafe'] };
+  function cdCanOpen(l) {
+    if (!l) return false;
+    if (l.kind === 'TICKET') return true; // opens inside this hub (🎫 Tickets tab)
+    if (l.kind === 'STUDENT') return typeof window.openStudent360ModalV12144 === 'function' || typeof window.jumpAndResolveV760 === 'function';
+    if (l.kind === 'PAGE' || l.kind === 'WISH') return typeof window.jumpAndResolveV760 === 'function' || typeof window.navV700 === 'function';
+    return false;
+  }
+  function cdOpen(l, stage) {
+    if (l.kind === 'TICKET') { S.tab = 'TICKETS'; S.openTicketId = l.id; S.ticketFilter = 'OPEN'; return refresh(stage); }
+    if (l.kind === 'STUDENT') {
+      if (typeof window.openStudent360ModalV12144 === 'function') return window.openStudent360ModalV12144(l.id);
+      return window.jumpAndResolveV760('STUDENTS', 'DIRECTORY', l.id);
+    }
+    if (l.kind === 'PAGE' || l.kind === 'WISH') {
+      if (typeof window.jumpAndResolveV760 === 'function') return window.jumpAndResolveV760(l.module, l.sub || undefined, l.id || '');
+      return window.navV700(l.module, l.sub || undefined);
+    }
+    return null;
+  }
+  function cdChip(st) { const c = CD_CHIP[st] || CD_CHIP.PENDING; return `<span style="background:${c[2]};color:${c[1]};border-radius:999px;padding:2px 9px;font-size:11.5px;font-weight:800;white-space:nowrap;">${c[0]}</span>`; }
+  function cdRupee(x) { const a = String(x.amountRs || '').trim(); return a ? (/^\d+$/.test(a) ? inr(a) : (/^\d/.test(a) ? '₹' : '') + esc(a.replace(/\b(\d{4,})\b/g, (m) => Number(m).toLocaleString('en-IN')))) : '—'; }
+  function cdItemHtml(x, g) {
+    const s = x.source || {};
+    const who = [s.reporterName ? `Raised by ${esc(s.reporterName)}` : '', ...(x.students || []).map((st) => st.notFound ? `${esc(st.studentId)} (not found)` : `${esc(st.studentId)} ${esc(st.name)}${st.course ? ' · ' + esc(st.course) : ''}${st.branch ? ' · ' + esc(st.branch) : ''} · fee ${inr(st.totalRs)} · paid ${inr(st.paidRs)} · due ${inr(st.dueRs)}${st.status && !/^active$/i.test(st.status) ? ' · ' + esc(st.status) : ''}`)].filter(Boolean);
+    const wrong = [s.title, s.description && s.description !== s.title ? s.description : ''].filter(Boolean).join(' — ');
+    const links = (x.links || []).filter(cdCanOpen);
+    const btn = (d, label, cls) => (x.status === d || x.status === 'DONE') ? '' : `<button type="button" class="smyk156-btn ${cls || ''}" data-cd-decide="${d}" data-cd-id="${esc(x.itemId)}" style="min-height:36px;">${label}</button>`;
+    return `<div class="card700" data-cd-item="${esc(x.itemId)}" style="padding:10px 12px;margin-top:8px;border-left:4px solid ${x.status === 'PENDING' ? '#f59e0b' : x.status === 'APPROVED' ? '#16a34a' : x.status === 'REJECTED' ? '#dc2626' : '#94a3b8'};">
+      <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center;">
+        <div style="font-weight:900;font-size:13.5px;">${esc(x.ref)} <span style="font-weight:700;color:#475569;">· ${esc(x.subtype || '')}</span></div>
+        <div style="display:flex;gap:6px;align-items:center;"><span style="font-weight:900;">${cdRupee(x)}</span>${cdChip(x.status)}</div>
+      </div>
+      <div style="font-size:12px;color:#475569;margin-top:3px;">🏢 ${esc(s.branch || '—')}${s.createdAt ? ' · ' + esc(String(s.createdAt).slice(0, 10)) : ''}${s.status ? ' · ticket ' + esc(s.status) : ''}</div>
+      ${who.length ? `<div style="font-size:12.5px;margin-top:4px;">👤 ${who.join('<br>👤 ')}</div>` : ''}
+      <div style="font-size:12.5px;margin-top:6px;"><b>What's wrong:</b> ${wrong ? esc(wrong.slice(0, 600)) : '<span style="color:#64748b;">Ticket text not found.</span>'}</div>
+      ${x.nextStep ? `<div style="font-size:12.5px;margin-top:4px;"><b>Next step:</b> ${esc(x.nextStep)}</div>` : ''}
+      <div style="font-size:12px;margin-top:4px;color:#334155;"><b>If you approve:</b> ${esc(g.approveDoes)} <span style="color:#64748b;">${esc(g.rupeeEffect)}</span></div>
+      ${x.decidedAt ? `<div style="font-size:11.5px;color:#64748b;margin-top:4px;">Decided ${esc(String(x.decidedAt).slice(0, 16).replace('T', ' '))}${x.decisionNote ? ' — “' + esc(x.decisionNote) + '”' : ''}</div>` : ''}
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center;">
+        ${links.map((l, i) => `<button type="button" class="smyk156-btn" data-cd-link="${i}" data-cd-id="${esc(x.itemId)}" style="min-height:36px;">${esc(l.label)}</button>`).join('')}
+        <span style="flex:1"></span>
+        ${btn('APPROVED', '✅ Approve', 'go')}${btn('ON_HOLD', '⏸ Hold')}${btn('REJECTED', '✖ Reject')}
+      </div>
+    </div>`;
+  }
+  async function renderCmdDecisions(el, stage) {
+    el.innerHTML = '<div class="card700" style="padding:14px;color:#64748b;">Loading CMD decisions…</div>';
+    const r = await api('GET', '/api/v12183/cmd-decisions');
+    if (!r.ok) { el.innerHTML = `<div class="card700" style="padding:14px;color:#b91c1c;">${esc(r.error || 'Not available.')}</div>`; return; }
+    S.cdFilter = S.cdFilter || 'WAITING';
+    const groups = (r.groups || []).map((g) => Object.assign({}, g, { shown: (g.items || []).filter((x) => S.cdFilter === 'ALL' || x.status === 'PENDING' || x.status === 'ON_HOLD') })).filter((g) => g.shown.length);
+    const byId = new Map(); (r.groups || []).forEach((g) => (g.items || []).forEach((x) => byId.set(x.itemId, { x, g })));
+    const fp = (k, label, n) => `<button type="button" data-cdf="${k}" style="padding:6px 12px;border-radius:999px;font-size:12.5px;font-weight:800;cursor:pointer;border:1px solid #cbd5e1;background:${S.cdFilter === k ? '#0f172a' : '#fff'};color:${S.cdFilter === k ? '#fff' : '#0f172a'};min-height:34px;">${label} <span style="opacity:.75">${n}</span></button>`;
+    el.innerHTML = `
+      <div class="card700" style="padding:12px 14px;margin-bottom:10px;">
+        <div style="font-weight:900;font-size:15px;">👑 Waiting for your decision — ${Number(r.waiting || 0)}</div>
+        <div style="font-size:12.5px;color:#334155;margin-top:4px;">${esc(r.applyNote || '')}</div>
+        <div style="font-size:12px;color:#64748b;margin-top:2px;">${esc(r.applyNoteHi || '')}</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">${fp('WAITING', '⏳ Waiting / on hold', Number(r.waiting || 0))}${fp('ALL', '📋 All', Number(r.total || 0))}</div>
+        ${r.tableOk === false ? '<div style="font-size:11.5px;color:#b45309;margin-top:6px;">The decisions list is not set up on this copy yet.</div>' : ''}
+      </div>
+      ${groups.length ? groups.map((g) => `<div class="card700" data-cd-group="${g.groupNo}" style="padding:12px 14px;margin-bottom:10px;">
+        <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center;">
+          <div style="font-weight:900;font-size:14px;">${g.groupNo}. ${esc(g.name)} <span style="color:#64748b;font-weight:700;">(${g.shown.length})</span></div>
+          ${g.waiting ? `<button type="button" class="smyk156-btn go" data-cd-group-approve="${g.groupNo}" data-cd-n="${g.waiting}" style="min-height:36px;">✅ Approve all in this group (${g.waiting})</button>` : ''}
+        </div>
+        <div style="font-size:12px;color:#334155;margin-top:4px;"><b>What approving does:</b> ${esc(g.approveDoes)}</div>
+        <div style="font-size:12px;color:#64748b;">₹ effect: ${esc(g.rupeeEffect)}</div>
+        <div data-cd-ask-host></div>
+        ${g.shown.map((x) => cdItemHtml(x, g)).join('')}
+      </div>`).join('') : `<div class="card700" style="padding:18px;text-align:center;color:#64748b;">${S.cdFilter === 'ALL' ? 'No decisions on the list yet.' : 'Nothing waiting for you ✨'}</div>`}`;
+    el.querySelectorAll('[data-cdf]').forEach((b) => b.addEventListener('click', () => { S.cdFilter = b.getAttribute('data-cdf'); renderCmdDecisions(el, stage); }));
+    el.querySelectorAll('[data-cd-link]').forEach((b) => b.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      const hit = byId.get(b.getAttribute('data-cd-id')); if (!hit) return;
+      const l = (hit.x.links || []).filter(cdCanOpen)[Number(b.getAttribute('data-cd-link'))];
+      if (l) { try { Promise.resolve(cdOpen(l, stage)).catch(() => toast('Could not open that screen.')); } catch (_e) { toast('Could not open that screen.'); } }
+    }));
+    const decide = async (btn, body, okMsg) => {
+      btn.disabled = true;
+      const out = await api('POST', '/api/v12183/cmd-decisions/decide', body);
+      if (!out.ok) { btn.disabled = false; return toast(`⛔ ${out.error || 'Could not record the decision'}`); }
+      toast(`${okMsg} (${Number(out.count || 0)}) — recorded. Money changes only after the team applies it; you'll get a report.`);
+      refresh(stage);
+    };
+    el.querySelectorAll('[data-cd-decide]').forEach((b) => b.addEventListener('click', async (ev) => {
+      ev.stopPropagation();
+      const d = b.getAttribute('data-cd-decide'); const id = b.getAttribute('data-cd-id');
+      let note = '';
+      if (d !== 'APPROVED') { note = await inlineAsk(b, d === 'ON_HOLD' ? 'Why on hold? (optional)' : 'Why reject? (optional)', { okLabel: d === 'ON_HOLD' ? '⏸ Hold' : '✖ Reject' }); if (note === null) return; }
+      decide(b, { itemIds: [id], decision: d, note }, d === 'APPROVED' ? '✅ Approved' : d === 'ON_HOLD' ? '⏸ On hold' : '✖ Rejected');
+    }));
+    el.querySelectorAll('[data-cd-group-approve]').forEach((b) => b.addEventListener('click', async (ev) => {
+      ev.stopPropagation();
+      const g = Number(b.getAttribute('data-cd-group-approve')); const n = b.getAttribute('data-cd-n');
+      const host = b.closest('[data-cd-group]').querySelector('[data-cd-ask-host]');
+      const note = await inlineAsk(host, `Confirm: approve all ${n} waiting items in group ${g}? Add a note (optional)`, { okLabel: `Yes, approve all ${n}` });
+      if (note === null) return;
+      decide(b, { groupNo: g, decision: 'APPROVED', note }, '✅ Group approved');
+    }));
   }
 
   // ==========================================================================

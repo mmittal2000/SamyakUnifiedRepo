@@ -774,6 +774,10 @@ function mountSamyakV1048Routes(app, deps = {}) {
     if (!eid) return res.status(400).json({ ok: false, error: 'Student Enrolment ID is required.' });
     const stu = findAnyStudentRecordV1048(eid);
     if (!stu) return res.status(404).json({ ok: false, error: `Student ID ${eid} not found.` });
+    // v12.1.83c (Gate 205): an anonymous (no staff cookie) submit must carry the mobile registered to this Student ID.
+    if (req.samyakPublicCcfStudentV12183C && !require('./samyak_v12183c_public_ccf_gate').publicCcfMobileMatchesV12183C(stu, b.mobileDigits)) {
+      return res.status(403).json({ ok: false, code: 'STUDENT_MOBILE_MISMATCH', error: 'Mobile number last 4 digits do not match registered Student ID.' });
+    }
 
     const stage = cleanStr(b.stage || '100%_COMPLETION_CCF').toUpperCase();
     if (stage === '100%_COMPLETION_CCF') {

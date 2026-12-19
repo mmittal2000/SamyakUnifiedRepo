@@ -9591,6 +9591,64 @@ async function renderInfraStage(stage) {
     return window.exitViewAsV1133();
   };
 
+  // ==== v12.1.83a TAB_GUARD_V12183 BEGIN (pure functions; Gate 203 evaluates this block) ====
+  // TKT-2026-1246: a top-level tab that is not in the bootstrap's viewer.allowedTabs (old / direct #/ URL, Kanha or
+  // in-page deep link) shows a "not part of your role" notice instead of drawing the screen and firing its data calls.
+  // Fail-open (current behaviour): no viewer, no / empty allowedTabs, or the role's Menu list not computed yet.
+  // Never guarded: CMD (real or effective, View-As preview included), Home, ids that are not canonical top tabs.
+  // Still reachable without the tab: the catalog-only Students pages (All Forms, Courses & Fees) and every page the
+  // role's own Menu ▾ / sidebar list (__SMYK_MENU_ITEMS_V12153) opens. Display only — the server still enforces RBAC.
+  function tabGuardDecisionV12183(viewer, tab, sub, opts) {
+    const CANON = ['HOME', 'LEADS', 'STUDENTS', 'FRANCHISE', 'ACCOUNTS', 'HR', 'HIRING', 'FACULTY_LMS', 'OPERATIONS', 'INFRA', 'PROJECTS', 'DM', 'TASKS', 'HISAB', 'ADMIN'];
+    const CATALOG = { STUDENTS: ['ALL_FORMS', 'FEES', 'COURSES_FEES'] };
+    const MENU = {
+      RECURRING_EXPENSES: ['ACCOUNTS', 'RECURRING_EXPENSES'], COURSES_FEES: ['STUDENTS', 'COURSES_FEES'],
+      ACADEMIC_QA: ['STUDENTS', 'ACADEMIC_QA'], ALUMNI_PLACEMENTS: ['STUDENTS', 'ALUMNI'], STAFF_ONB: ['HR', 'ONBOARDING'],
+      STUDENT_PORTAL_PREVIEW: ['FACULTY_LMS', 'STUDENT_CAREER_PORTAL'], HR_UNIFIED_SUITE: ['HR', '*'], MY_TASKS_STREAK: ['TASKS', '*'],
+      CMD_ACCOUNTABILITY_TRENDS: ['ADMIN', 'ACCOUNTABILITY_HR'], CMD_DUAL_PNL: ['ADMIN', 'CMD_DUAL_PNL'], RULES_CONTROL: ['ADMIN', 'RULES_AUDIT'],
+      DR_SECURITY_STATUS: ['ADMIN', 'SYSTEM_DR_COMMS'], AUTOMATION: ['ADMIN', 'SYSTEM_DR_COMMS'], FRANCHISE_ONB: ['FRANCHISE', 'ONBOARDING_EXCEL_30']
+    };
+    const o = opts || {};
+    const up = (x) => String(x == null ? '' : x).trim().toUpperCase();
+    const T = up(tab);
+    const S = up(sub) === 'DEFAULT' ? '' : up(sub);
+    const v = viewer && typeof viewer === 'object' ? viewer : null;
+    if (!v || !Array.isArray(v.allowedTabs) || v.allowedTabs.length === 0) return { blocked: false, why: 'NO_ALLOWED_TABS' };
+    if (v.isEffectiveCmd || v.isRealAuthCmd || v.isCmd) return { blocked: false, why: 'CMD' };
+    const canon = (Array.isArray(o.canonicalTabIds) && o.canonicalTabIds.length ? o.canonicalTabIds : CANON).map(up);
+    if (!T || T === 'HOME' || canon.indexOf(T) < 0) return { blocked: false, why: 'NOT_GUARDED' };
+    if (v.allowedTabs.map(up).indexOf(T) >= 0) return { blocked: false, why: 'ALLOWED' };
+    if (CATALOG[T] && CATALOG[T].indexOf(S) >= 0) return { blocked: false, why: 'CATALOG' };
+    if (!Array.isArray(o.menuIds)) return { blocked: false, why: 'MENU_UNKNOWN' };
+    const menu = o.menuIds.map(up);
+    if (menu.indexOf(T) >= 0) return { blocked: false, why: 'MENU' };
+    for (const id of menu) {
+      const m = MENU[id];
+      if (m && m[0] === T && (m[1] === '*' || m[1] === S)) return { blocked: false, why: 'MENU' };
+    }
+    return { blocked: true, why: 'NOT_IN_ROLE' };
+  }
+  function tabGuardNoticeHtmlV12183(tab) {
+    const label = String(tab == null ? '' : tab).replace(/[^A-Za-z0-9_ -]/g, '').replace(/_/g, ' ').toLowerCase();
+    return '<div class="card700" data-v12183-tab-guard="1" role="status" style="max-width:640px;margin:24px auto;padding:20px 22px;border-left:5px solid #f59e0b;">' +
+      '<div style="font-size:17px;font-weight:900;margin-bottom:6px;">🔒 Yeh screen aapke role mein nahi hai</div>' +
+      '<div style="font-size:13.5px;color:var(--text-secondary,#475569);margin-bottom:6px;">This screen (' + label + ') is not part of your role.</div>' +
+      '<div style="font-size:13px;color:var(--text-secondary,#475569);margin-bottom:14px;">Need it? Ask HO / CMD.</div>' +
+      '<button type="button" class="btn700 btn700-blue" data-v12183-tab-guard-home="1" onclick="window.navV700(\'HOME\')">🏠 Back to Home</button>' +
+      '</div>';
+  }
+  // ==== v12.1.83a TAB_GUARD_V12183 END ====
+  function tabGuardForStateV12183(tab, sub) {
+    try {
+      const bs = STATE.bootstrap || {};
+      return tabGuardDecisionV12183(bs.viewer, tab, sub, {
+        canonicalTabIds: bs.allCanonicalTabIds,
+        menuIds: Array.isArray(window.__SMYK_MENU_ITEMS_V12153) ? window.__SMYK_MENU_ITEMS_V12153.map((m) => m && m.id) : undefined
+      });
+    } catch (_eGuard) { return { blocked: false, why: 'ERROR' }; }
+  }
+  window.SamyakTabGuardV12183 = { decide: tabGuardDecisionV12183, noticeHtml: tabGuardNoticeHtmlV12183, forState: tabGuardForStateV12183 };
+
   async function renderActiveStage(opts) {
     const stage = document.getElementById('smyk700AppleOsStage');
     if (!stage) return;
@@ -9603,6 +9661,11 @@ async function renderInfraStage(stage) {
     const navGen = (opts && opts.navToken && opts.navToken.navGen) || (navEngine ? navEngine.getActiveNavGen() : 0);
 
     const runStageRendererInto = async (targetEl) => {
+      // v12.1.83a (TKT-2026-1246): a tab outside the role's allowedTabs gets the notice; its renderer (and data calls) never runs.
+      if (tabGuardForStateV12183(t, curSub).blocked) {
+        targetEl.innerHTML = tabGuardNoticeHtmlV12183(t);
+        return;
+      }
       if (t === 'HOME') return await renderHomeStage(targetEl);
       if (t === 'STUDENTS') return await renderStudentsStage(targetEl);
       if (t === 'LEADS') return await renderLeadsStage(targetEl);
@@ -10450,7 +10513,9 @@ async function renderInfraStage(stage) {
         if (STATE.subTab) STATE.subTab.FRANCHISE = 'FRANCHISE_LEADS_CRM';
       }
       // Eagerly prefetch /api/v70/students ONLY after verified authentication!
-      void apiGet(
+      // v12.1.83a: not for a role whose bootstrap allowedTabs leaves Students out (empty / missing list → unchanged).
+      const bootTabsV12183 = Array.isArray(bootV1058.allowedTabs) ? bootV1058.allowedTabs : [];
+      if (!(bootTabsV12183.length && bootTabsV12183.indexOf('STUDENTS') < 0 && !bootV1058.isEffectiveCmd && !bootV1058.isRealAuthCmd)) void apiGet(
         '/api/v70/students?q=&branch=ALL&course=ALL&status=ALL&preset=ALL&cohort=ACTIVE_7180&sortBy=NEWEST&lens=WE&fromDate=&toDate=&includeXfer=&page=1&pageSize=50',
         'students_last',
         { keepAlive: true }
