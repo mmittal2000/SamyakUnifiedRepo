@@ -142,6 +142,8 @@ async function nav(page, tab) {
   await page.evaluate((t) => window.navV700(t), tab).catch(() => {});
   await page.waitForFunction((t) => window.STATE && String(window.STATE.activeTab).toUpperCase() === t, tab, { timeout: 12000 }).catch(() => {});
   await waitStage(page, 8000);
+  // v12.1.78: the Verify panel auto-opens once per session when its count arrives, which can be after the first screen; close it again as a user's next menu tap would.
+  if (await page.evaluate(() => { if (document.getElementById('s176Tab') && window.SamyakV12176) { window.SamyakV12176.closeTab(); return true; } return false; }).catch(() => false)) await waitStage(page, 8000);
 }
 async function overlayInfo(page) {
   return page.evaluate(() => {
