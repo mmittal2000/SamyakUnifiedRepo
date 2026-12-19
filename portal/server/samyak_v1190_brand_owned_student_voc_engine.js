@@ -9,7 +9,7 @@
  *    pulse, email, WhatsApp trigger & response: ONLY 100% Brand-Owned centers
  *    owned by Samyak IT Solutions Pvt Ltd may dispatch/process pulses.
  *  - Strictly HTTP 403 / skipped for ALL Franchisees, Partners, Arpita's 4 NCR
- *    JV centers & Mamta's 5 JV centers.
+ *    JV centers & Mamta's 5 franchise centres.
  *  - 4 Automated 1-Tap Milestone Pulses (1–10 scale) on RETAIL_ADMISSIONS /
  *    ACADEMIC_PLACEMENT channels:
  *      1. DAY3_COUNSELOR_CHECKIN    (RETAIL_ADMISSIONS)

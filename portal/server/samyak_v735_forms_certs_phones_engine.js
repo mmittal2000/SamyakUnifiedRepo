@@ -13,6 +13,8 @@ const v770Engine = require('./samyak_v770_automations_variables_recon_and_approv
 const ssotV1218 = require('./samyak_v1218_canonical_ssot_sync_engine');
 const studentLedgerV12119 = require('./samyak_v12119_canonical_student_fee_ledger_engine');
 const truthLockV12136 = require('./samyak_v12136_global_truth_lock_engine');
+const royaltyHoldV12173r = require('./samyak_royalty_hold_v12173r'); // v12.1.73r Certificates Royalty Hold tab (HO only)
+const studentIdRangeV12175 = require('./samyak_v12175_student_id_range_guard');
 const crypto = require('crypto');
 
 function safeLoadJson(fileName, fallback) {
@@ -1534,13 +1536,21 @@ function mountV735Routes(app, getPool, v700Api) {
       if (isSanityDryRun) {
         enrolmentId = `PROBE-DRY-${rand4}`;
       } else if (!enrolmentId || /^PROBE-DRY-/i.test(enrolmentId)) {
+        // v12.1.75 (CMD "2612-5xxxx"): new portal IDs are <YYMM>-5xxxx — a range the Admissions-2026 Sheet's own
+        // sequential numbers (≈2612-25006, +30/day) never reach. Unique vs PG admissions + alias ghosts + memory,
+        // checked under an advisory lock in the same transaction as this admission's insert (retry on conflict).
         const ymPrefix = todayStr.slice(2, 4) + todayStr.slice(5, 7);
-        let candEid = `${ymPrefix}-${Math.floor(21160 + Math.random() * 7800)}`;
-        for (let _try = 0; _try < 25; _try++) {
-          if (!ACTIVE_TRUTH_BY_ID_V734.has(cleanLow(candEid))) break;
-          candEid = `${ymPrefix}-${Math.floor(21160 + Math.random() * 7800)}`;
-        }
-        enrolmentId = candEid;
+        const mintV12175 = await studentIdRangeV12175.mintPortalEnrolIdV12175(pool, {
+          ymPrefix,
+          isTakenInMemory: (eid) => ACTIVE_TRUTH_BY_ID_V734.has(cleanLow(eid)) || LIVE_STATE_V735.newStudentsById.has(cleanLow(eid)),
+          insertAdmission: (typeof global.__SAMYAK_V913_SAFE_UPSERT_PG_ADMISSION === 'function')
+            ? (q, eid) => global.__SAMYAK_V913_SAFE_UPSERT_PG_ADMISSION(q, {
+              id: eid, n: studentName, b: branch, c: course || 'Basic Computers', t: netTot, p: amountRs, m: mob10,
+              f: cleanStr(payload.assignedFaculty || payload.faculty || '') || 'UNASSIGNED'
+            }, v700Api, { portalOrigin: true })
+            : null
+        });
+        enrolmentId = mintV12175.enrolmentId;
       }
       if (pool && !isSanityDryRun && savedAttachments.length > 0) {
         pool.query(`UPDATE samyak_form_attachments_v760 SET enrolment_id = $2 WHERE form_id = $1 AND COALESCE(enrolment_id, '') = ''`, [formId, enrolmentId]).catch(() => {});
@@ -2827,7 +2837,8 @@ function mountV735Routes(app, getPool, v700Api) {
           allowedBranches: scopedBranches,
           q: req.query.q || '',
           page,
-          pageSize
+          pageSize,
+          hoView: royaltyHoldV12173r.isHoCertViewerV12173R(viewer) // v12.1.73r: Royalty Hold tab is Head-Office only
         });
         if (canonRes && canonRes.ok) {
           // v12.1.19 P0 SSOT: Enrich current page items directly from canonical `v_canonical_student_fee_ledger` (normalized enrollment_id!)
@@ -2883,7 +2894,8 @@ function mountV735Routes(app, getPool, v700Api) {
             page: canonRes.page,
             pageSize: canonRes.pageSize,
             totalPages: canonRes.totalPages,
-            items: enrichedItems
+            items: enrichedItems,
+            ...(canonRes.royaltyHold ? { royaltyHold: canonRes.royaltyHold } : {})
           });
         }
       } catch (_eCanonCert) {}

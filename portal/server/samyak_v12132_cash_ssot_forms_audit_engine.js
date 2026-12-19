@@ -693,6 +693,39 @@ async function computeCanonicalCashSsotV12132(pool, opts = {}) {
   return ssot;
 }
 
+/* v12177-R39:begin */
+/**
+ * v12.1.77 R39 (Accounts, 18-Dec-2026: "live entries not updating in the Branch Cash Settlement Custodian Balances").
+ * The "Hisab Kitab Custodian Balances (Live Sync)" cards (custodiansPassbook) and their KPI on
+ * /api/v76/cash-settlement/workspace + /api/v79/branch-cash/workspace were still filled from the v10.4.6 in-memory
+ * copy of the Hisab Kitab Sheet (Dashboard / Individual_Cash_In_Hand, refreshed only when the GAS pull runs, per
+ * instance) — this interceptor replaced the branch rows but never these cards. Since the 16-Dec cutover PostgreSQL
+ * (custodian_ledger_v12163) is the custodian master: once the live ledger is on, every card = that custodian's ledger
+ * balance (same SQL as the drawer and /api/v12116/forms/custodian-balances; ≤ 15 s cache). UI rule: below ₹0 shows ₹0.
+ */
+function applyLiveCustodianCardsV12177(body, ssot) {
+  if (!body || !ssot || !ssot.custodianSummary || ssot.custodianSummary.source !== 'LIVE_LEDGER' || !Array.isArray(body.custodiansPassbook)) return 0;
+  let n = 0;
+  let visibleRs = 0;
+  for (const row of body.custodiansPassbook) {
+    const ck = cleanStr(row && (row.custodian || row.custodianName || row.name || row.sheetTab)).split('(')[0].trim().toUpperCase();
+    const sc = ssot.custodiansByKey[ck];
+    if (!row || typeof row !== 'object' || !sc) continue;
+    const shown = Math.max(0, round2(sc.liveCashInHandRs));
+    row.liveCashInHandRs = shown;
+    if (row.balanceRs !== undefined) row.balanceRs = shown;
+    row.source = 'LIVE_LEDGER';
+    visibleRs = round2(visibleRs + shown);
+    n += 1;
+  }
+  if (n && body.kpis && typeof body.kpis === 'object' && body.kpis.liveDec07CustodianPassbookTotalRs != null) {
+    body.kpis.liveDec07CustodianPassbookTotalRs = visibleRs;
+  }
+  body.custodianCardsSourceV12177 = n ? 'LIVE_LEDGER' : 'UNCHANGED';
+  return n;
+}
+/* v12177-R39:end */
+
 function mountSamyakV12132CashSsotAndFormsRoutes(app, deps = {}) {
   const getPool = typeof deps.getPool === 'function' ? deps.getPool : () => null;
   const samyakV700 = deps.samyakV700 || null;
@@ -871,6 +904,9 @@ function mountSamyakV12132CashSsotAndFormsRoutes(app, deps = {}) {
                   }
                 }
               }
+              /* v12177-R39:begin */
+              applyLiveCustodianCardsV12177(body, ssot);
+              /* v12177-R39:end */
             }
 
             // 2. Custodian Debit & Cash to HO Balances (`/api/v12116/forms/custodian-balances`)
@@ -1525,6 +1561,9 @@ document.getElementById('f').addEventListener('submit', async (e) => {
 }
 
 module.exports = {
+  /* v12177-R39:begin */
+  applyLiveCustodianCardsV12177,
+  /* v12177-R39:end */
   mountSamyakV12132CashSsotAndFormsRoutes,
   ensureV12132TablesAndSchemaAudit,
   computeCanonicalCashSsotV12132,

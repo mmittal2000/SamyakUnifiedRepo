@@ -836,22 +836,26 @@ function mountV790Routes(app, { getPool, samyakV700, samyakV710, samyakV735, v76
     const pool = typeof getPool === 'function' ? getPool() : null;
     const todayStr = new Date(Date.now() + 19800000).toISOString().slice(0, 10);
     const hkDateTag = todayStr.slice(2, 10).replace(/-/g, '');
-    const hkRef = `HK-${hkDateTag}-${Math.floor(1000 + Math.random() * 8999)}`;
+    /* v12177-BCS:begin */
+    // v12.1.77 (16-Dec: two submits hit the 300 s timeout with no form saved): the client sends one idempotency key per
+    // form fill; the form id + HK ref come from it, so a retry after a timeout finds the form it already saved.
+    const bcsV12177 = require('./samyak_v12177_branch_cash_idem');
+    const saveFirstV12177 = bcsV12177.saveFirstOnV12177() && !body.sanityDryRun && Boolean(pool);
+    const idemKeyV12177 = saveFirstV12177 ? bcsV12177.idemKeyFromRequestV12177(req) : '';
+    let hkRef = `HK-${hkDateTag}-${Math.floor(1000 + Math.random() * 8999)}`;
     const prefix = mode === 'EXPENSE' ? 'EXP' : (mode === 'PARTIAL' ? 'PSET' : 'CSET');
-    const formId = `${prefix}-${Date.now().toString().slice(-6)}-${Math.floor(100 + Math.random() * 899)}`;
-
-    let savedProofUrl = cleanStr(body.proofUrl || '');
-    if (body.billOrSlipDataUrl && !body.sanityDryRun && v760Engine && typeof v760Engine.saveAttachmentDataUrlV760 === 'function') {
-      savedProofUrl = await v760Engine.saveAttachmentDataUrlV760(pool, {
-        formId,
-        formType: mode === 'EXPENSE' ? 'CENTER_EXPENSE' : 'CASH_SETTLEMENT',
-        enrolmentId: '',
-        branch,
-        fileLabel: mode === 'EXPENSE' ? 'EXPENSE_BILL' : 'SETTLEMENT_SLIP',
-        dataUrl: body.billOrSlipDataUrl,
-        uploadedBy: viewer.email
-      }) || '';
+    let formId = `${prefix}-${Date.now().toString().slice(-6)}-${Math.floor(100 + Math.random() * 899)}`;
+    if (idemKeyV12177) {
+      const k = bcsV12177.idsForKeyV12177(mode, idemKeyV12177, todayStr);
+      let prev = null;
+      try { prev = await bcsV12177.savedFormV12177(pool, k.formId); } catch (_eIdem) {
+        return res.status(503).json({ ok: false, code: 'FORM_NOT_SAVED_V12177', error: 'Could not check whether this entry is already saved. Nothing was saved — please press Submit again.' });
+      }
+      if (prev && bcsV12177.sameSubmissionV12177(prev, branch, amountRs)) return res.json(bcsV12177.replayPayloadV12177(prev, mode));
+      if (!prev) { formId = k.formId; hkRef = k.hkRef; } // else: an unrelated form holds that id (collision) → keep the random id
     }
+    let savedProofUrl = cleanStr(body.proofUrl || '');
+    /* v12177-BCS:end */
 
     const isFullOrSelective = (mode === 'FULL' || mode === 'SELECTIVE');
     const paidFromBranchCash = mode === 'PARTIAL' || (mode === 'EXPENSE' && !/online|upi|ho\s*accounts/i.test(cleanStr(body.paidVia || 'Branch Cash')));
@@ -891,6 +895,37 @@ function mountV790Routes(app, { getPool, samyakV700, samyakV710, samyakV735, v76
       proofAttached: Boolean(savedProofUrl || body.billOrSlipDataUrl || allowZeroClosure),
       remarks: [details, custodianOrBank ? `To/Channel: ${custodianOrBank}` : '', noteSummary ? `Notes: ${noteSummary}` : '', `[${hkRef}]`].filter(Boolean).join(' | ')
     };
+
+    /* v12177-BCS:begin */
+    // Save the form row in PostgreSQL FIRST (before the proof upload and any other slow work). If it cannot be saved,
+    // answer now so the user retries with the same key — never "ok" for a form PostgreSQL does not have.
+    if (saveFirstV12177) {
+      let firstV12177 = null;
+      try { firstV12177 = await bcsV12177.saveFormFirstV12177(pool, newRecord); } catch (_eSave) { firstV12177 = null; }
+      if (!firstV12177) {
+        return res.status(503).json({ ok: false, code: 'FORM_NOT_SAVED_V12177', formId, error: 'The server could not save this entry right now. Nothing was saved — please press Submit again (it will not be saved twice).' });
+      }
+      if (firstV12177.conflict && idemKeyV12177) {
+        // A second click / retry with the same key raced this one: answer with the form the first request saved.
+        const prevV12177 = await bcsV12177.savedFormV12177(pool, formId).catch(() => null);
+        if (prevV12177) return res.json(bcsV12177.replayPayloadV12177(prevV12177, mode));
+      }
+    }
+    if (body.billOrSlipDataUrl && !body.sanityDryRun && v760Engine && typeof v760Engine.saveAttachmentDataUrlV760 === 'function') {
+      const proofCallV12177 = v760Engine.saveAttachmentDataUrlV760(pool, {
+        formId,
+        formType: mode === 'EXPENSE' ? 'CENTER_EXPENSE' : 'CASH_SETTLEMENT',
+        enrolmentId: '',
+        branch,
+        fileLabel: mode === 'EXPENSE' ? 'EXPENSE_BILL' : 'SETTLEMENT_SLIP',
+        dataUrl: body.billOrSlipDataUrl,
+        uploadedBy: viewer.email
+      });
+      // Time-limited once the form is saved (the Sheet outbox reads the proof from the vault by form id).
+      savedProofUrl = (saveFirstV12177 ? await bcsV12177.withTimeoutV12177(proofCallV12177, bcsV12177.PROOF_TIMEOUT_MS_V12177, '') : await proofCallV12177) || '';
+      newRecord.proofUrl = savedProofUrl;
+    }
+    /* v12177-BCS:end */
 
     if (!body.sanityDryRun && custodianOrBank && methodOrCat === 'CASH TO HEAD OFFICE') {
       const hitCust = HISAB_CUSTODIAN_ACTIVITY_LEDGER_V790.find(c => cleanLow(c.name) === cleanLow(custodianOrBank));

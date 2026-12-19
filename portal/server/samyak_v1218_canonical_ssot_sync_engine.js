@@ -21,9 +21,12 @@
 
 const truthHelperV1212 = require('./samyak_v1212_brand_owned_truth_helper');
 const studentLedgerV12119 = require('./samyak_v12119_canonical_student_fee_ledger_engine');
+const royaltyHoldV12173r = require('./samyak_royalty_hold_v12173r');
 const dueDedupV12143 = require('./samyak_v12143_due_payment_dedup_guard'); // v12.1.43 one payment = one VERIFIED receipt
 const integrityV12143b = require('./samyak_v12143b_data_integrity_lock_engine'); // v12.1.43b PG→Sheets 1-way: no Sheet→PG overwrites
 const salesCockpitV12172 = require('./samyak_v12146_sales_cockpit_engine'); // v12.1.72 cold-start retry helper (pure)
+const certSheetImportV12177 = require('./samyak_v12177_cert_sheet_import'); // v12.1.77 direct Sheet → PG certificate import
+const sheetTruthWatchV12177 = require('./samyak_v12177_sheet_truth_watch'); // v12.1.77 refused pull = ERROR, cursor held; daily mismatch check
 
 const CANONICAL_TABLES_V1218 = Object.freeze({
   students: 'admissions',
@@ -253,7 +256,17 @@ async function queryCanonicalCertificatesV1218(pool, opts = {}) {
   }
   const rows = (queryRes && queryRes.rows) || [];
 
-  let certs = rows.map(projectCanonicalCertRowV1218);
+  // v12.1.73r Royalty Hold: holds whose only reason is unpaid royalty (non-Brand-Owned centre). HO viewers see them in their
+  // own tab (grouped by branch); every other viewer keeps them in place with a neutral label (no "Partner" / "Royalty Hold").
+  const hoView = Boolean(opts.hoView);
+  const royaltyUids = new Set();
+  for (const r of rows) {
+    if (royaltyHoldV12173r.isRoyaltyHoldRowV12173R(r, (b) => truthHelperV1212.isCanonicalBrandOwnedBranchV1212(b))) royaltyUids.add(cleanStr(r.cert_uid));
+  }
+  let certs = rows.map((r) => {
+    const c = projectCanonicalCertRowV1218(r);
+    return (!hoView && royaltyUids.has(c.certUid)) ? royaltyHoldV12173r.maskForNonHoV12173R(c) : c;
+  });
 
   if (allowedBranches && allowedBranches.length > 0) {
     const allowedNorm = new Set(allowedBranches.map(normBranchCanonV1218));
@@ -272,7 +285,8 @@ async function queryCanonicalCertificatesV1218(pool, opts = {}) {
   const issuedAwaitingMailCerts = certs.filter((c) => c.isIssued && !c.isMailed);
   const pendingVerifyCerts = certs.filter((c) => c.queueStage === 'BRANCH_QUEUE');
   const branchApprovedHqReadyCerts = certs.filter((c) => c.queueStage === 'ADMIN_QUEUE');
-  const heldCerts = certs.filter((c) => c.queueStage === 'HOLD');
+  const royaltyHeldCerts = hoView ? certs.filter((c) => c.queueStage === 'HOLD' && royaltyUids.has(c.certUid)) : [];
+  const heldCerts = certs.filter((c) => c.queueStage === 'HOLD' && !(hoView && royaltyUids.has(c.certUid)));
 
   const kpis = {
     totalCertificates: certs.length,
@@ -285,6 +299,7 @@ async function queryCanonicalCertificatesV1218(pool, opts = {}) {
     branchApprovedHqReadyCount: branchApprovedHqReadyCerts.length,
     heldDiscrepancyCount: heldCerts.length
   };
+  if (hoView) kpis.royaltyHoldCount = royaltyHeldCerts.length;
 
   let poolItems = certs;
   if (tab === 'APPLIED') poolItems = appliedCerts;
@@ -294,6 +309,7 @@ async function queryCanonicalCertificatesV1218(pool, opts = {}) {
   else if (tab === 'PENDING' || tab === 'BRANCH_QUEUE') poolItems = pendingVerifyCerts;
   else if (tab === 'ADMIN_QUEUE' || tab === 'BRANCH_APPROVED' || tab === 'READY_TO_ISSUE') poolItems = branchApprovedHqReadyCerts;
   else if (tab === 'HELD' || tab === 'HOLD') poolItems = heldCerts;
+  else if (tab === 'ROYALTY_HOLD' && hoView) poolItems = royaltyHeldCerts;
 
   const isExplicitEnrolSearch12119 = /^\d{4}\s*-\s*\d{4,6}$/.test(qRaw);
   if (branchFilter && branchFilter !== 'ALL' && !isExplicitEnrolSearch12119) {
@@ -324,6 +340,11 @@ async function queryCanonicalCertificatesV1218(pool, opts = {}) {
 
   const totalMatched = poolItems.length;
   const items = poolItems.slice((page - 1) * pageSize, page * pageSize);
+  let royaltyHold = null;
+  if (hoView && tab === 'ROYALTY_HOLD') {
+    const ledger = await royaltyHoldV12173r.loadRoyaltyLedgerV12173R(pool, normBranchCanonV1218);
+    royaltyHold = royaltyHoldV12173r.groupRoyaltyHoldsV12173R(poolItems, ledger, normBranchCanonV1218);
+  }
 
   return {
     ok: true,
@@ -333,7 +354,8 @@ async function queryCanonicalCertificatesV1218(pool, opts = {}) {
     page,
     pageSize,
     totalPages: Math.max(1, Math.ceil(totalMatched / pageSize)),
-    items
+    items,
+    ...(royaltyHold ? { royaltyHold } : {})
   };
 }
 
@@ -747,9 +769,15 @@ async function runIncrementalCanonicalSheetSyncV1218(pool, reason = 'SCHEDULED_4
       })
     });
     clearTimeout(timer);
-    if (!resp.ok) throw new Error(`GAS HTTP ${resp.status}`);
-    const body = await resp.json().catch(() => ({}));
-    const delta = (body && (body.result || body.data || body)) || {};
+    let body = null;
+    let parsedOk = true;
+    if (resp.ok) { try { body = await resp.json(); } catch (_eJson) { parsedOk = false; } }
+    // v12.1.77: GAS @352 answers this call with { success:false, error:'Unauthorized: Invalid token' } (HTTP 200).
+    // It used to be read as "0 rows, ok" and the cursor moved forward. Now only a reply that carries a real delta
+    // (certificates / fees / leads arrays, no refusal) counts; anything else is an ERROR and the cursor is held.
+    const verdict = sheetTruthWatchV12177.classifyGasDeltaReplyV12177({ httpOk: resp.ok, httpStatus: resp.status, parsedOk, body });
+    if (!verdict.ok) throw Object.assign(new Error(verdict.error), { codeV12177: verdict.code });
+    const delta = verdict.delta || {};
     let certsApplied = 0;
     let feesApplied = 0;
     let leadsApplied = 0;
@@ -775,12 +803,17 @@ async function runIncrementalCanonicalSheetSyncV1218(pool, reason = 'SCHEDULED_4
     SYNC_RUNTIME_STATE_V1218.lastIncrementalSyncAt = new Date().toISOString();
     SYNC_RUNTIME_STATE_V1218.lastIncrementalSyncOk = true;
     SYNC_RUNTIME_STATE_V1218.lastIncrementalSummary = { reason, certsApplied, feesApplied, leadsApplied };
-    return { ok: true, reason, certsApplied, feesApplied, leadsApplied };
+    sheetTruthWatchV12177.recordInboundPullOkV12177();
+    return { ok: true, reason, certsApplied, feesApplied, leadsApplied, cursorAdvanced: true };
   } catch (err) {
     clearTimeout(timer);
+    // v12.1.77: the cursor (lastIncrementalSyncAt) is NOT moved on any failure; one ERROR log per hour at most.
+    const code = (err && err.codeV12177) || (err && err.name === 'AbortError' ? 'TIMEOUT' : 'PULL_FAILED');
+    const msg = String((err && err.message) || err).slice(0, 160);
+    sheetTruthWatchV12177.recordInboundPullFailureV12177({ code, error: msg, cursor: SYNC_RUNTIME_STATE_V1218.lastIncrementalSyncAt });
     SYNC_RUNTIME_STATE_V1218.lastIncrementalSyncOk = false;
-    SYNC_RUNTIME_STATE_V1218.lastIncrementalSummary = { reason, error: String(err.message || err).slice(0, 160) };
-    return { ok: false, reason, error: String(err.message || err).slice(0, 160) };
+    SYNC_RUNTIME_STATE_V1218.lastIncrementalSummary = { reason, code, error: msg, cursorHeld: SYNC_RUNTIME_STATE_V1218.lastIncrementalSyncAt };
+    return { ok: false, reason, code, error: msg, cursorAdvanced: false };
   } finally {
     SYNC_RUNTIME_STATE_V1218.inFlight = false;
   }
@@ -881,7 +914,9 @@ async function computeLiveParityWatchdogV1218(pool) {
       poojaLeuvaReadyInApi: Boolean(poojaInApi && poojaInApi.whatToDo === 'BranchApproved' && poojaInApi.readyForHqIssue),
       zeroSplitBrain: true
     },
-    syncWorker: Object.assign({}, SYNC_RUNTIME_STATE_V1218, { outbox }),
+    syncWorker: Object.assign({}, SYNC_RUNTIME_STATE_V1218, { outbox, certSheetImportV12177: certSheetImportV12177.publicStatusV12177() }),
+    // v12.1.77: inbound pull refusal (ERROR, cursor held), Cash to HO → Exp/Hisab sync, daily portal ↔ Sheet ↔ Hisab mismatch.
+    sheetTruthWatchV12177: sheetTruthWatchV12177.paritySummaryV12177(),
     checkedAt: new Date().toISOString()
   };
 }
@@ -962,6 +997,10 @@ function mountV1218CanonicalSsotSyncRoutes(app, deps = {}) {
     return res.json(out);
   });
 
+  // 3b. v12.1.77: direct 'Smyk Certificate' Sheet → mumbai_certificates_v34 import (insert-only, same cert_uid key,
+  //     SAMYAK_CERT_SHEET_IMPORT_V12177 = off | dryrun (default) | on). Replaces the GAS delta that @352 rejects.
+  certSheetImportV12177.mountCertSheetImportRoutesV12177(app, { getPool, upsertCert: upsertCanonicalCertificateV1218 });
+
   // 4. Start 4-Minute Incremental Background Sync Worker (non-blocking, unref'd)
   if (!bgSyncIntervalV1218 && process.env.DISABLE_BG_WORKERS !== '1' && process.env.NODE_ENV !== 'test') {
     bgSyncIntervalV1218 = setInterval(() => {
@@ -986,6 +1025,7 @@ module.exports = {
   upsertCanonicalFeeReceiptV1218,
   pushCanonicalWriteThroughToGasV1218,
   runIncrementalCanonicalSheetSyncV1218,
+  SYNC_RUNTIME_STATE_V1218,
   computeLiveParityWatchdogV1218,
   mountV1218CanonicalSsotSyncRoutes
 };

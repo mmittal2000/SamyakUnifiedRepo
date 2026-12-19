@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const feeAckComplianceGate = require('./samyak_fee_ack_compliance_gate');
 const samyakV1057 = require('./samyak_v1057_hisab_reconcile_settlement_batchc_engine');
+const studentIdRangeV12175 = require('./samyak_v12175_student_id_range_guard');
 
 function loadJsonSafeV830(fn, fallback) {
   try {
@@ -475,7 +476,16 @@ async function runInboundSheetsToSqlDeltaPullV830(pool, { samyakV700, dryRun = f
           !(samyakV700 && samyakV700.ACTIVE_TRUTH_BY_ID_V734 && samyakV700.ACTIVE_TRUTH_BY_ID_V734.has(eidLow))) {
         sheetAliasKeeperV12174g = await global.__SAMYAK_V12174G_RESOLVE_SHEET_ALIAS(pool, { id: eid, n: d.studentName, b: d.branch, c: d.course, m: d.mobile }, samyakV700).catch(() => '');
       }
-      if (eidLow && samyakV700 && samyakV700.ACTIVE_TRUTH_BY_ID_V734 && samyakV700.ACTIVE_TRUTH_BY_ID_V734.has(eidLow)) {
+      // v12.1.75: a Sheet row whose ID already belongs to a DIFFERENT student (two of mobile / name / course differ —
+      // e.g. a Sheet number the portal had already minted) never overwrites or inserts over that student; logged once.
+      let sheetIdCollisionV12175 = false;
+      if (eidLow && !sheetAliasKeeperV12174g) {
+        const memRecV12175 = (samyakV700 && samyakV700.ACTIVE_TRUTH_BY_ID_V734) ? (samyakV700.ACTIVE_TRUTH_BY_ID_V734.get(eidLow) || null) : null;
+        sheetIdCollisionV12175 = await studentIdRangeV12175.sheetRowCollidesV12175(pool, { id: eid, n: d.studentName, c: d.course, m: d.mobile }, memRecV12175).catch(() => false);
+      }
+      if (sheetIdCollisionV12175) {
+        // skipped: the student who holds this ID keeps their record
+      } else if (eidLow && samyakV700 && samyakV700.ACTIVE_TRUTH_BY_ID_V734 && samyakV700.ACTIVE_TRUTH_BY_ID_V734.has(eidLow)) {
         const cur = samyakV700.ACTIVE_TRUTH_BY_ID_V734.get(eidLow);
         const prot = PROTECTED_FEES_850[eidLow] || null;
         if (prot) {

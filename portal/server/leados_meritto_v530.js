@@ -35,7 +35,7 @@ const https = require('https');
 const http = require('http');
 
 const BRAND_OWNED_DEFAULT_QR = 'paytm.s253u3b@pty';
-const OFFICIAL_BRAND_OWNED_35 = require('./samyak_v12163_branch_master').LIVE_V12163.boPlusHoSetLow /* v12.1.63: Brand-Owned + FOCO ACTIVE + Head Office from PostgreSQL branches (Arpita / Mamta JV and Franchise excluded) */;
+const OFFICIAL_BRAND_OWNED_35 = require('./samyak_v12163_branch_master').LIVE_V12163.boPlusHoSetLow /* v12.1.63: Brand-Owned + FOCO ACTIVE + Head Office from PostgreSQL branches (Arpita JV and Franchise, incl. Mamta, excluded) */;
 
 function normKey(s) {
   return String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '');

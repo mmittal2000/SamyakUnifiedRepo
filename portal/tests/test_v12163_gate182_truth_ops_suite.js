@@ -122,7 +122,9 @@ const MIG = path.join(PORTAL, 'migrations', 'v12163');
   check('B2 aliases fold into their canonical centre', v.canonicalRows.filter((c) => c.canonical === 'RJ - Jaipur - Alpha').length === 1 && v.boSetLow.includes('jaipur alpha'));
   check('B3 HOLD Brand-Owned and JV / Franchise stay outside; Head Office only in BO+HO',
     !v.boSetLow.includes('rj - jaipur - beta') && !v.boSetLow.includes('rj - udaipur - delta') && v.boPlusHoSetLow.includes('rj - jaipur - corporate office') && !v.boSetLow.includes('rj - jaipur - corporate office'));
-  check('B4 Arpita + Mamta JV sets', v.jvArpitaSetLow.includes('rj - udaipur - delta') && v.jvMamtaSetLow.includes('rj - ajmer - eps'));
+  // v12.1.77 (CMD 18-Dec-2026): a stored JV_MAMTA centre is FRANCHISE with Mamta's own owner-group wall — never JV.
+  check('B4 Arpita JV set; Mamta = Franchise (own group wall, not JV)', v.jvArpitaSetLow.includes('rj - udaipur - delta') && v.mamtaGroupSetLow.includes('rj - ajmer - eps') &&
+    v.franchiseSetLow.includes('rj - ajmer - eps') && !v.jvSetLow.includes('rj - ajmer - eps') && v.partnerGroupWallSetLow.includes('rj - ajmer - eps'));
   check('B5 unclassified centres are listed (never guessed)', v.unclassified.some((c) => c.canonical === 'UP - Noida - Unset'));
   check('B6 derive SQL uses the PostgreSQL word boundary (\\y), not \\b', /\\\\y/.test(BM.DERIVE_SQL_V12163) || /\\y/.test(BM.DERIVE_SQL_V12163));
   BM.applyViewsV12163(v, 'TEST');

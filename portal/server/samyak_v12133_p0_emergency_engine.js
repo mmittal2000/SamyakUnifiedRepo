@@ -919,6 +919,15 @@ async function runAdvisoryLockedExpenseOutboxReconcilerV12133(pool, deps = {}, o
         if (!details.includes(fidTag)) details = `${details} ${fidTag}`;
         const rawExpType = cleanStr(pObj.expenseCategory || pObj.expenseType || (r.form_type_label || '').replace(/^Expense\s*\(([^)]+)\)$/i, '$1') || 'Utility Items');
         const isSettlement = /^(PSET|CSET|SETTLE)-/i.test(fid) || /cash\s*settlement|partial\s*settlement|cash\s*to\s*head\s*office/i.test(details + ' ' + rawExpType);
+        /* v12177-R38:begin */
+        // v12.1.77 R38: a settlement also credits a custodian's Hisab tab. Its only Sheet writer is the v8.0.0 outbox
+        // (already-posted check + one-time claim + inline proof). This reconciler sent givenTo from the form payload or
+        // 'Anand' by default, with no such check — never a second, unguarded Hisab writer.
+        if (isSettlement) {
+          summary.pendingSheetSync.push({ formId: fid, branch, amountRs, reason: 'SETTLEMENT_LEFT_TO_V800_OUTBOX_V12177' });
+          continue;
+        }
+        /* v12177-R38:end */
 
         const expPay = {
           submissionId: fid,

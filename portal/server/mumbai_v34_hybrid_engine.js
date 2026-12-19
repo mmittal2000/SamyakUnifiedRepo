@@ -3759,6 +3759,7 @@ ${HEAD_ANTI_FLICKER_V532}
 <script defer src="/portal-cdn/v260/samyak-v12168-release.js?v=12168&g=187"></script>
 <script defer src="/portal-cdn/v260/samyak-v12169-release.js?v=12169&g=188"></script>
 <script defer src="/portal-cdn/v260/samyak-v12173-release.js?v=12173&g=192"></script>
+<script defer src="/portal-cdn/v260/samyak-v12175-smart-kanha.js?v=12175&g=194"></script>
 <script defer src="/portal-cdn/v260/samyak-v12176-verify.js?v=12176&g=196"></script>
 <script defer src="/portal-cdn/v260/samyak-v1214-mobile-app-camera-attendance.min.js?v=12127&b=12127"></script>
 <script defer src="/portal-cdn/v260/samyak-v1215-cert-forms-settlement-hisab.min.js?v=12150&b=9998"></script>

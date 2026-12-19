@@ -5,13 +5,16 @@
  * ============================================================================
  * PostgreSQL `branches` is the ONLY place that says which centre is Brand-Owned.
  *
- *   branches.ownership_type  BRAND_OWNED | FOCO | JV_ARPITA | JV_MAMTA | FRANCHISE | HO   (NULL = unclassified → flagged)
+ *   branches.ownership_type  BRAND_OWNED | FOCO | JV_ARPITA | FRANCHISE | HO   (NULL = unclassified → flagged)
+ *       v12.1.77 (CMD 18-Dec-2026: "Mamta's is not JV, pure franchise" — "Yes, everywhere"): a stored legacy
+ *       JV_MAMTA is read as FRANCHISE. Mamta's centres keep their own owner-group wall (mamtaGroupSetLow: stored
+ *       JV_MAMTA or ownership_group 'Mamta Owned'), so her login keeps exactly her 5 centres and nobody else gains them.
  *   branches.status          ACTIVE | HOLD | CLOSED
  *   branches.canonical_branch  the canonical centre name an alias row (GPL, PN, KT-Tlwndi …) belongs to
  *
  *   Brand-Owned scope (every KPI, revenue, dues, P&L, benchmark, HR / expense gate, Bolna / WA firewall):
  *       ownership_type IN ('BRAND_OWNED','FOCO') AND status = 'ACTIVE'   — on the canonical row.
- *   Arpita's 4 JV centres, Mamta's 5 JV centres and every Franchise are always outside it.
+ *   Arpita's 4 JV centres and every Franchise (incl. Mamta's 5 franchise centres) are always outside it.
  *
  * Every legacy constant that used to hold a hand-typed list now points at one of the LIVE collections below. They are
  * refreshed IN PLACE (same Array / Set / Map objects) from PostgreSQL, so every existing reference follows the table
@@ -27,7 +30,21 @@
  */
 
 const VER_V12163_BM = 'v12.1.63-branch-master';
-const OWNERSHIP_TYPES_V12163 = Object.freeze(['BRAND_OWNED', 'FOCO', 'JV_ARPITA', 'JV_MAMTA', 'FRANCHISE', 'HO']);
+const OWNERSHIP_TYPES_V12163 = Object.freeze(['BRAND_OWNED', 'FOCO', 'JV_ARPITA', 'FRANCHISE', 'HO']);
+/** v12.1.77: stored legacy values read as a current type (Mamta's centres are pure franchise, not JV — CMD 18-Dec-2026). */
+const LEGACY_OWNERSHIP_TYPES_V12177 = Object.freeze({ JV_MAMTA: 'FRANCHISE' });
+/** v12.1.77: franchise-owner groups with their own branch wall (never JV, never a money split). */
+const MAMTA_OWNERSHIP_GROUP_V12177 = 'Mamta Owned';
+function ownershipTypeOfV12177(raw) {
+  const t = cleanStr(raw).toUpperCase();
+  const m = LEGACY_OWNERSHIP_TYPES_V12177[t] || t;
+  return OWNERSHIP_TYPES_V12163.includes(m) ? m : null;
+}
+function ownerGroupOfV12177(rawType, rawGroup) {
+  if (cleanStr(rawType).toUpperCase() === 'JV_MAMTA' || cleanStr(rawGroup).toLowerCase() === MAMTA_OWNERSHIP_GROUP_V12177.toLowerCase()) return 'MAMTA';
+  if (cleanStr(rawType).toUpperCase() === 'JV_ARPITA') return 'ARPITA';
+  return '';
+}
 const BRANCH_STATUSES_V12163 = Object.freeze(['ACTIVE', 'HOLD', 'CLOSED', 'ALIAS_MERGED']); // v12.1.66: ALIAS_MERGED = duplicate code folded into its main centre
 const BRAND_OWNED_TYPES_V12163 = Object.freeze(['BRAND_OWNED', 'FOCO']);
 const REFRESH_MS_V12163 = 30 * 1000;
@@ -90,15 +107,20 @@ const LIVE_V12163 = {
   boInactiveNames: [],
   /** Brand-Owned / FOCO centres on HOLD or CLOSED + Head Office (lower-case key) — old records keep their Brand-Owned tag */
   boHistoricOrHoSetLow: new Set(),
-  /** JV (Arpita + Mamta) + Franchise canonical + aliases (lower-case key) */
+  /** JV (Arpita) + Franchise (incl. Mamta's) canonical + aliases (lower-case key) */
   nonBoSetLow: new Set(),
   /** display-case version of nonBoSetLow */
   nonBoSetRaw: new Set(),
   jvArpitaSetLow: new Set(),
-  jvMamtaSetLow: new Set(),
-  /** Arpita + Mamta JV (lower-case key, incl. aliases) and canonical display names */
+  /** v12.1.77: Mamta's franchise-owner group (a FRANCHISE subset with its own wall) — lower-case key, incl. aliases */
+  mamtaGroupSetLow: new Set(),
+  /** Arpita JV only (lower-case key, incl. aliases) and canonical display names — v12.1.77: Mamta is franchise, not JV */
   jvSetLow: new Set(),
   jvNames: [],
+  /** v12.1.77: the two named partner groups with their own wall (Arpita JV + Mamta franchise group) — same membership
+   *  the old jvSetLow had, so every Brand-Owned / comms firewall that used it keeps blocking exactly the same centres. */
+  partnerGroupWallSetLow: new Set(),
+  partnerGroupWallNames: [],
   franchiseSetLow: new Set(),
   /** every branches row with its classification */
   rows: [],
@@ -124,7 +146,7 @@ const DERIVE_SQL_V12163 = `
          COALESCE(NULLIF(TRIM(c.canonical_branch), ''), b.branch_name) AS canonical_branch,
          CASE
            WHEN c.center_class = 'ARPITA_JV' OR b.ownership_group = 'Arpita Owned' THEN 'JV_ARPITA'
-           WHEN c.center_class = 'MAMTA_JV' OR b.ownership_group = 'Mamta Owned' THEN 'JV_MAMTA'
+           WHEN c.center_class = 'MAMTA_JV' OR b.ownership_group = 'Mamta Owned' THEN 'FRANCHISE' -- v12.1.77: Mamta = franchise
            WHEN c.center_class = 'FRANCHISE' OR b.ownership_group = 'Partner' THEN 'FRANCHISE'
            WHEN c.center_class = 'BRAND_OWNED' AND COALESCE(NULLIF(TRIM(c.canonical_branch), ''), b.branch_name) ~* '(head office|corporate office|^hq\\y)' THEN 'HO'
            WHEN c.center_class = 'BRAND_OWNED' AND h.model ~* 'FOCO' THEN 'FOCO'
@@ -138,7 +160,7 @@ const DERIVE_SQL_V12163 = `
            WHEN b.is_active IS FALSE THEN 'CLOSED'
            ELSE 'ACTIVE'
          END AS status,
-         h.model, h.monthly_benchmark_rs, h.hub_seq
+         h.model, h.monthly_benchmark_rs, h.hub_seq, b.ownership_group
     FROM branches b
     LEFT JOIN samyak_center_class_v12140 c ON c.branch_code = b.branch_code
     LEFT JOIN samyak_brand_owned_hubs_v12140 h
@@ -147,7 +169,7 @@ const DERIVE_SQL_V12163 = `
 const LIVE_SQL_V12163 = `
   SELECT b.branch_code, b.branch_name, b.is_active,
          COALESCE(NULLIF(TRIM(b.canonical_branch), ''), b.branch_name) AS canonical_branch,
-         b.ownership_type, b.status, h.model, h.monthly_benchmark_rs, h.hub_seq
+         b.ownership_type, b.status, h.model, h.monthly_benchmark_rs, h.hub_seq, b.ownership_group
     FROM branches b
     LEFT JOIN samyak_brand_owned_hubs_v12140 h
            ON LOWER(h.branch_name) = LOWER(COALESCE(NULLIF(TRIM(b.canonical_branch), ''), b.branch_name))`;
@@ -158,7 +180,8 @@ function buildViewsV12163(rawRows) {
     code: cleanStr(r.branch_code),
     name: cleanStr(r.branch_name),
     canonical: cleanStr(r.canonical_branch) || cleanStr(r.branch_name),
-    ownershipType: OWNERSHIP_TYPES_V12163.includes(cleanStr(r.ownership_type).toUpperCase()) ? cleanStr(r.ownership_type).toUpperCase() : null,
+    ownershipType: ownershipTypeOfV12177(r.ownership_type),
+    ownerGroup: ownerGroupOfV12177(r.ownership_type, r.ownership_group),
     status: BRANCH_STATUSES_V12163.includes(cleanStr(r.status).toUpperCase()) ? cleanStr(r.status).toUpperCase() : null,
     model: cleanStr(r.model),
     monthlyBenchmarkRs: num(r.monthly_benchmark_rs),
@@ -178,7 +201,7 @@ function buildViewsV12163(rawRows) {
   for (const g of byCanon.values()) {
     const head = g.canonRow || g.members[0];
     const centre = {
-      canonical: g.canonical, code: head.code, ownershipType: head.ownershipType, status: head.status,
+      canonical: g.canonical, code: head.code, ownershipType: head.ownershipType, ownerGroup: head.ownerGroup || '', status: head.status,
       model: head.model, monthlyBenchmarkRs: head.monthlyBenchmarkRs, hubSeq: head.hubSeq,
       aliases: g.members.filter((m) => m !== head).map((m) => ({ code: m.code, name: m.name }))
     };
@@ -192,7 +215,7 @@ function buildViewsV12163(rawRows) {
   const v = {
     rows, canonicalRows, unclassified,
     hubs: [], hubMapLow: [], boNames: [], boSetLow: [], boSetRaw: [], boNormSet: [], boPlusHoNormSet: [], boKeywordsLow: [], focoSetLow: [], hoSetLow: [], boPlusHoNames: [], boPlusHoSetLow: [], boHistoricOrHoSetLow: [], boInactiveNames: [], boAllSetLow: [],
-    nonBoSetLow: [], nonBoSetRaw: [], jvArpitaSetLow: [], jvMamtaSetLow: [], jvSetLow: [], jvNames: [], franchiseSetLow: []
+    nonBoSetLow: [], nonBoSetRaw: [], jvArpitaSetLow: [], mamtaGroupSetLow: [], jvSetLow: [], jvNames: [], partnerGroupWallSetLow: [], partnerGroupWallNames: [], franchiseSetLow: []
   };
   for (const c of canonicalRows) {
     const active = c.status === 'ACTIVE';
@@ -221,11 +244,15 @@ function buildViewsV12163(rawRows) {
     if (!active && BRAND_OWNED_TYPES_V12163.includes(c.ownershipType)) v.boInactiveNames.push(c.canonical);
     if (isHo || BRAND_OWNED_TYPES_V12163.includes(c.ownershipType)) for (const k of keys) for (const lk of lowForms(k)) v.boAllSetLow.push(lk);
     if (isHo || (!active && BRAND_OWNED_TYPES_V12163.includes(c.ownershipType))) for (const k of keys) for (const lk of lowForms(k)) v.boHistoricOrHoSetLow.push(lk);
-    if (['JV_ARPITA', 'JV_MAMTA', 'FRANCHISE'].includes(c.ownershipType)) {
+    if (['JV_ARPITA', 'FRANCHISE'].includes(c.ownershipType)) {
       for (const k of keys) { for (const lk of lowForms(k)) v.nonBoSetLow.push(lk); v.nonBoSetRaw.push(cleanStr(k)); }
-      const target = c.ownershipType === 'JV_ARPITA' ? v.jvArpitaSetLow : (c.ownershipType === 'JV_MAMTA' ? v.jvMamtaSetLow : v.franchiseSetLow);
+      const target = c.ownershipType === 'JV_ARPITA' ? v.jvArpitaSetLow : v.franchiseSetLow;
       for (const k of keys) for (const lk of lowForms(k)) target.push(lk);
-      if (c.ownershipType !== 'FRANCHISE') { v.jvNames.push(c.canonical); for (const k of keys) for (const lk of lowForms(k)) v.jvSetLow.push(lk); }
+      if (c.ownershipType === 'JV_ARPITA') { v.jvNames.push(c.canonical); for (const k of keys) for (const lk of lowForms(k)) v.jvSetLow.push(lk); }
+      // v12.1.77: Mamta's centres are FRANCHISE (above) and keep their own owner-group wall here.
+      const mamta = c.ownershipType === 'FRANCHISE' && c.ownerGroup === 'MAMTA';
+      if (mamta) for (const k of keys) for (const lk of lowForms(k)) v.mamtaGroupSetLow.push(lk);
+      if (c.ownershipType === 'JV_ARPITA' || mamta) { v.partnerGroupWallNames.push(c.canonical); for (const k of keys) for (const lk of lowForms(k)) v.partnerGroupWallSetLow.push(lk); }
     }
   }
   return v;
@@ -250,9 +277,11 @@ function applyViewsV12163(v, source) {
   replaceSet(LIVE_V12163.nonBoSetLow, v.nonBoSetLow);
   replaceSet(LIVE_V12163.nonBoSetRaw, v.nonBoSetRaw);
   replaceSet(LIVE_V12163.jvArpitaSetLow, v.jvArpitaSetLow);
-  replaceSet(LIVE_V12163.jvMamtaSetLow, v.jvMamtaSetLow);
+  replaceSet(LIVE_V12163.mamtaGroupSetLow, v.mamtaGroupSetLow);
   replaceSet(LIVE_V12163.jvSetLow, v.jvSetLow);
   replaceArray(LIVE_V12163.jvNames, v.jvNames);
+  replaceSet(LIVE_V12163.partnerGroupWallSetLow, v.partnerGroupWallSetLow);
+  replaceArray(LIVE_V12163.partnerGroupWallNames, v.partnerGroupWallNames);
   replaceSet(LIVE_V12163.franchiseSetLow, v.franchiseSetLow);
   replaceArray(LIVE_V12163.rows, v.rows);
   replaceArray(LIVE_V12163.canonicalRows, v.canonicalRows);
@@ -356,7 +385,21 @@ function isHeadOfficeV12163(nameOrCode) { const k = keyOf(nameOrCode); return Bo
 function isBrandOwnedOrHoV12163(nameOrCode) { const k = keyOf(nameOrCode); return Boolean(k) && LIVE_V12163.boPlusHoSetLow.has(k); }
 function isNonBrandOwnedV12163(nameOrCode) { const k = keyOf(nameOrCode); return Boolean(k) && LIVE_V12163.nonBoSetLow.has(k); }
 function isArpitaJvV12163(nameOrCode) { return LIVE_V12163.jvArpitaSetLow.has(keyOf(nameOrCode)); }
-function isMamtaJvV12163(nameOrCode) { return LIVE_V12163.jvMamtaSetLow.has(keyOf(nameOrCode)); }
+/** v12.1.77: one of Mamta's franchise centres (her owner-group wall). Classification = FRANCHISE, never JV. */
+function isMamtaGroupV12177(nameOrCode) { return LIVE_V12163.mamtaGroupSetLow.has(keyOf(nameOrCode)); }
+/** Deprecated name kept for callers on other branches (v12.1.76 maps it to FRANCHISE). Same as isMamtaGroupV12177. */
+function isMamtaJvV12163(nameOrCode) { return isMamtaGroupV12177(nameOrCode); }
+/** v12.1.77: FRANCHISE | JV_ARPITA | BRAND_OWNED | FOCO | HO | '' (unknown) — Mamta's centres answer FRANCHISE. */
+function ownershipTypeForV12177(nameOrCode) {
+  const k = keyOf(nameOrCode);
+  if (!k) return '';
+  if (LIVE_V12163.hoSetLow.has(k)) return 'HO';
+  if (LIVE_V12163.focoSetLow.has(k)) return 'FOCO';
+  if (LIVE_V12163.boSetLow.has(k)) return 'BRAND_OWNED';
+  if (LIVE_V12163.jvArpitaSetLow.has(k)) return 'JV_ARPITA';
+  if (LIVE_V12163.franchiseSetLow.has(k)) return 'FRANCHISE';
+  return '';
+}
 function hubForV12163(nameOrCode) { return LIVE_V12163.hubMapLow.get(keyOf(nameOrCode)) || null; }
 function canonicalOfV12163(nameOrCode) {
   const k = keyOf(nameOrCode);
@@ -374,7 +417,7 @@ function snapshotV12163(opts = {}) {
   const out = {
     ok: true, version: VER_V12163_BM, source: LIVE_V12163.source, loadedAtIso: LIVE_V12163.loadedAtIso,
     editable: LIVE_V12163.columnsPresent,
-    rule: "Brand-Owned = ownership type Brand-Owned or FOCO, status Active (Arpita's and Mamta's JV centres and all Franchises are outside)",
+    rule: "Brand-Owned = ownership type Brand-Owned or FOCO, status Active (Arpita's JV centres and all Franchises, incl. Mamta's, are outside)",
     brandOwnedCount: LIVE_V12163.boNames.length,
     brandOwned: LIVE_V12163.hubs.map((h) => ({ branch: h.branch, type: h.ownershipType, model: h.model, monthlyBenchmarkRs: h.monthlyBenchmarkRs })),
     counts: LIVE_V12163.canonicalRows.reduce((m, c) => { const k = `${c.ownershipType || 'UNCLASSIFIED'}:${c.status || '—'}`; m[k] = (m[k] || 0) + 1; return m; }, {}),
@@ -492,6 +535,10 @@ module.exports = {
   SNAPSHOT_FILE_V12163,
   VER_V12163_BM,
   OWNERSHIP_TYPES_V12163,
+  LEGACY_OWNERSHIP_TYPES_V12177,
+  MAMTA_OWNERSHIP_GROUP_V12177,
+  ownershipTypeOfV12177,
+  ownerGroupOfV12177,
   BRANCH_STATUSES_V12163,
   BRAND_OWNED_TYPES_V12163,
   DERIVE_SQL_V12163,
@@ -511,6 +558,8 @@ module.exports = {
   isNonBrandOwnedV12163,
   isArpitaJvV12163,
   isMamtaJvV12163,
+  isMamtaGroupV12177,
+  ownershipTypeForV12177,
   hubForV12163,
   canonicalOfV12163,
   brandOwnedCountV12163,

@@ -26,6 +26,7 @@
  *   never see Brand-Owned or other branches. No bulk-assign / round-robin endpoints here.
  * Env names (values never logged): SAMYAK_V12146_SALES_COCKPIT (0 = off), SAMYAK_V12146_ENRICH_WORKER (0 = off).
  * ============================================================================ */
+const crypto = require('crypto');
 const dns = require('dns');
 const net = require('net');
 const path = require('path');
@@ -141,23 +142,25 @@ async function resolveOwnerIdentityV12146(pool, email, deps = {}) {
   const em = cleanLow(email);
   if (!em) return { email: '', aliases: [], displayName: '' };
   const hit = IDENTITY_CACHE_V12146.get(em);
-  if (hit && Date.now() - hit.at < 10 * 60 * 1000) return hit.v;
+  if (hit && Date.now() - hit.at < (hit.ttl || 10 * 60 * 1000)) return hit.v;
   let roster = null;
   try {
     const v854 = deps.v854 || require('./samyak_v854_franchise_meritto_b2b_crm_engine');
     if (v854 && typeof v854.resolveStrictFiveRosterMemberV12126 === 'function') roster = v854.resolveStrictFiveRosterMemberV12126(em);
   } catch (_e) { roster = null; }
   let staffRow = null;
+  let staffErrV12177 = false;
   if (hasPool(pool)) {
     try {
       const r = await pool.query(`/*q:identity*/ SELECT staff_id::text AS staff_id, emp_code, LOWER(email) AS email, full_name FROM staff_users WHERE LOWER(TRIM(email)) = $1 ORDER BY COALESCE(is_active, TRUE) DESC LIMIT 1`, [em]);
       staffRow = (r.rows && r.rows[0]) || null;
-    } catch (_e) { staffRow = null; }
+    } catch (_e) { staffRow = null; staffErrV12177 = true; }
   }
   const aliases = buildOwnerAliasesV12146({ email: em, rosterMember: roster, staffRow });
   const displayName = stripPrefix((roster && roster.name) || (staffRow && staffRow.full_name) || em.split('@')[0]);
   const v = { email: em, aliases, displayName, firstName: cleanStr(displayName).split(/\s+/)[0] || displayName };
-  IDENTITY_CACHE_V12146.set(em, { at: Date.now(), v });
+  // v12.1.77: a staff lookup that failed under load is retried after 30 s, not pinned for 10 min (aliases stay complete).
+  IDENTITY_CACHE_V12146.set(em, { at: Date.now(), ttl: staffErrV12177 ? 30 * 1000 : 10 * 60 * 1000, v });
   return v;
 }
 
@@ -513,9 +516,116 @@ async function warmSalesCockpitPoolV12172(p, opts = {}) {
 }
 
 // ============================================================================
+// v12.1.77 S-perf (Gate 195 W): CRM list + conversion reads stay up when the database is busy.
+// 18-Dec-2026: /api/v12146/leads/franchise/page answered 500 ×9 (QUERY_TIMEOUT / POOL_CONNECT_TIMEOUT /
+// PG_POOL_FAST_GUARD) and /api/v12166/sales/conversion 500 ×5 (9–22 s). EXPLAIN (plans only): every one of these
+// reads is a single Seq Scan of franchise_b2b_leads_v854 (2 840 pages, 8.3k rows; the base filter keeps 99 % of rows,
+// the 30-day window 82 %), cost 3.0k–4.7k — tens of ms when the database is free. No index changes that plan. The time
+// went on waiting: four identical page loads inside 2 s each ran count + rows + view counts (3 full scans on 2 pooled
+// connections), and a read the pool guard had given up on (6.5 s) kept running on the server until statement_timeout
+// (10 s), holding its connection while the next requests queued for one (POOL_CONNECT_TIMEOUT).
+//  1. Identical reads already in flight are shared (same SQL scope + params → same rows; RBAC is inside the key).
+//  2. Badge counts (6 smart views + mine) are cached 15 s; conversion counts 60 s. Lists are never served from cache
+//     while the database answers — only…
+//  3. …when a read fails with a busy / timeout error: the last good answer for exactly that key (≤ 10 min list /
+//     counts, ≤ 30 min conversion) is returned with stale: true instead of a 500. SQL errors still surface.
+//  4. Each read runs in a READ ONLY transaction with SET LOCAL statement_timeout 6 s (under the 6.5 s guard), so the
+//     server cancels a slow read and frees the connection. Kill switch SAMYAK_V12177_READ_TX=0 → plain pool.query.
+// ============================================================================
+const READ_TX_TIMEOUT_MS_V12177 = 6000;
+const LIST_CACHE_V12177 = Object.freeze({ freshMs: 0, joinMs: 2500, staleMs: 10 * 60 * 1000, max: 40 });
+const VIEWS_CACHE_V12177 = Object.freeze({ freshMs: 15 * 1000, joinMs: 2500, staleMs: 10 * 60 * 1000, max: 200 });
+const CONV_CACHE_V12177 = Object.freeze({ freshMs: 60 * 1000, joinMs: 2500, staleMs: 30 * 60 * 1000, max: 100 });
+function readTxEnabledV12177(env = process.env) { return cleanStr(env.SAMYAK_V12177_READ_TX) !== '0'; }
+/** Pure — busy / timeout errors only (pool guard, pool connect, pg query_timeout, statement timeout 57014). Never SQL errors. */
+function isDbBusyErrorV12177(e) {
+  if (!e) return false;
+  if (e.code === '57014') return true;
+  if (e.code) return false;
+  return /PG_POOL_FAST_GUARD_V983_\d+MS|timeout exceeded when trying to connect|Query read timeout|statement timeout|Connection terminated due to connection timeout/i.test(String(e.message));
+}
+/** Runs fn(db) on one pooled client inside BEGIN READ ONLY + SET LOCAL statement_timeout; plain pool when no connect(). */
+async function withReadTxV12177(pool, timeoutMs, fn) {
+  if (!hasPool(pool) || typeof pool.connect !== 'function' || !readTxEnabledV12177()) return fn(pool);
+  const ms = Math.max(500, Math.min(20000, Math.round(Number(timeoutMs) || READ_TX_TIMEOUT_MS_V12177)));
+  const client = await pool.connect();
+  let discard = false;
+  try {
+    await client.query('BEGIN READ ONLY');
+    await client.query(`SET LOCAL statement_timeout = ${ms}`);
+    const out = await fn({ query: (text, values) => client.query(text, values) });
+    await client.query('COMMIT');
+    return out;
+  } catch (e) {
+    try { await client.query('ROLLBACK'); } catch (_e) { discard = true; }
+    throw e;
+  } finally {
+    try { client.release(discard ? true : undefined); } catch (_e) { /* already released */ }
+  }
+}
+const READ_CACHE_V12177 = new WeakMap(); // pool → tag → { inflight, good } (one pool in production; tests get their own)
+const READ_CACHE_NOPOOL_V12177 = new Map();
+function readCacheOfV12177(pool, tag) {
+  let byTag = READ_CACHE_NOPOOL_V12177;
+  if (pool && typeof pool === 'object') {
+    byTag = READ_CACHE_V12177.get(pool);
+    if (!byTag) { byTag = new Map(); READ_CACHE_V12177.set(pool, byTag); }
+  }
+  const ns = cleanStr(tag) || 'read';
+  let c = byTag.get(ns);
+  if (!c) { c = { inflight: new Map(), good: new Map() }; byTag.set(ns, c); } // each tag keeps its own size cap
+  return c;
+}
+/** Stable key for a read: the SQL scope + bound params (+ options) — so two viewers share only identical answers. */
+function cacheKeyV12177(parts) { return crypto.createHash('sha1').update(JSON.stringify(parts)).digest('hex'); }
+/**
+ * Shared read: fresh cache (freshMs) → join an identical in-flight read (≤ joinMs old) → run fn().
+ * Busy / timeout failure → last good answer for the same key (≤ staleMs) as { stale: true, ageMs }. Otherwise throws.
+ */
+async function cachedReadV12177(pool, key, fn, opts = {}) {
+  const now = typeof opts.now === 'function' ? opts.now : Date.now;
+  const C = readCacheOfV12177(pool, opts.tag);
+  const freshMs = Number(opts.freshMs) || 0;
+  const joinMs = opts.joinMs == null ? 2500 : Number(opts.joinMs);
+  const staleMs = opts.staleMs == null ? 10 * 60 * 1000 : Number(opts.staleMs);
+  const max = Math.max(1, Number(opts.max) || 50);
+  const t = now();
+  const good = C.good.get(key);
+  if (freshMs > 0 && good && t - good.at >= 0 && t - good.at < freshMs) return { value: good.value, stale: false, cached: true, ageMs: t - good.at };
+  const fl = C.inflight.get(key);
+  let rec = fl && t - fl.at >= 0 && t - fl.at < joinMs ? fl : null;
+  const shared = Boolean(rec);
+  if (!rec) {
+    rec = { at: t, p: Promise.resolve().then(fn) };
+    const mine = rec;
+    C.inflight.set(key, rec);
+    rec.p.then((value) => {
+      C.good.delete(key);
+      C.good.set(key, { at: now(), value });
+      while (C.good.size > max) C.good.delete(C.good.keys().next().value);
+    }, () => {}).then(() => { if (C.inflight.get(key) === mine) C.inflight.delete(key); });
+  }
+  try {
+    return { value: await rec.p, stale: false, shared };
+  } catch (e) {
+    const g = C.good.get(key);
+    const age = g ? now() - g.at : Infinity;
+    if (isDbBusyErrorV12177(e) && g && age >= 0 && age <= staleMs) {
+      console.warn('[v12.1.77] busy database — served the last good answer', opts.tag || 'read', Math.round(age / 1000) + 's'); // kind only — never values
+      return { value: g.value, stale: true, shared, ageMs: age };
+    }
+    throw e;
+  }
+}
+
+// ============================================================================
 // Core list query (shared by franchise + retail)
 // ============================================================================
+/** v12.1.77: count + rows share one READ ONLY transaction (one pooled connection, server-side 6 s statement timeout). */
 async function listLeadsV12146(pool, kindKey, S, opts) {
+  return withReadTxV12177(pool, READ_TX_TIMEOUT_MS_V12177, (db) => listLeadsOnceV12146(db, kindKey, S, opts));
+}
+async function listLeadsOnceV12146(pool, kindKey, S, opts) {
   const { K } = S;
   const conds = S.conds.slice();
   const params = S.params.slice();
@@ -564,6 +674,9 @@ async function listLeadsV12146(pool, kindKey, S, opts) {
 }
 
 async function viewCountsV12146(pool, S, opts) {
+  return withReadTxV12177(pool, READ_TX_TIMEOUT_MS_V12177, (db) => viewCountsOnceV12146(db, S, opts));
+}
+async function viewCountsOnceV12146(pool, S, opts) {
   const { K } = S;
   const conds = S.conds.slice();
   const params = S.params.slice();
@@ -881,17 +994,27 @@ function mountV12146SalesCockpitRoutes(app, deps = {}) {
     const createdFrom = ymdOk(req.query.createdFrom); const createdTo = ymdOk(req.query.createdTo);
     let v60 = null; try { v60 = kindKey === 'franchise' ? require('./samyak_v12160_release_engine').parseFranchiseFiltersV12160(req.query) : null; } catch (_e) { v60 = null; }
     // v12.1.72: each read retries once inside the cold-start window (idempotent SELECTs only).
-    const [list, counts] = await Promise.all([
-      readWithColdStartRetryV12172(() => listLeadsV12146(p, kindKey, S, { view, sort, onlyMe, pageSize, page, sourceBucket, stages, createdFrom, createdTo, v60, nowMs: nowMs(), revealMobile: kindKey === 'retail' && S.scope && S.scope.isCmd }), { tag: 'leads-page' }),
-      String(req.query.counts || '1') === '0' ? Promise.resolve(null) : readWithColdStartRetryV12172(() => viewCountsV12146(p, S, { onlyMe, nowMs: nowMs() }), { tag: 'view-counts' })
+    // v12.1.77 (Gate 195 W): identical reads in flight are shared; badge counts cached 15 s; a busy database answers
+    // with the last good list / counts for exactly this scope (stale: true) instead of a 500.
+    const listOpts = { view, sort, onlyMe, pageSize, page, sourceBucket, stages, createdFrom, createdTo, v60, nowMs: nowMs(), revealMobile: kindKey === 'retail' && S.scope && S.scope.isCmd };
+    const ymdV12177 = istYmd(listOpts.nowMs);
+    const listKeyV12177 = cacheKeyV12177(['leads-page', kindKey, S.conds, S.params, S.qRaw, S.qDig, S.mobileOverride, Object.assign({}, listOpts, { nowMs: ymdV12177 })]);
+    const [listR, countsR] = await Promise.all([
+      cachedReadV12177(p, listKeyV12177, () => readWithColdStartRetryV12172(() => listLeadsV12146(p, kindKey, S, listOpts), { tag: 'leads-page' }), Object.assign({ tag: 'leads-page', now: nowMs }, LIST_CACHE_V12177)),
+      String(req.query.counts || '1') === '0' ? Promise.resolve(null)
+        : cachedReadV12177(p, cacheKeyV12177(['view-counts', kindKey, S.conds, S.params, onlyMe, ymdV12177]), () => readWithColdStartRetryV12172(() => viewCountsV12146(p, S, { onlyMe, nowMs: nowMs() }), { tag: 'view-counts' }), Object.assign({ tag: 'view-counts', now: nowMs }, VIEWS_CACHE_V12177))
+          .catch((e) => { if (!isDbBusyErrorV12177(e)) throw e; console.warn('[v12.1.77] view counts skipped — busy database'); return { value: null, unavailable: true }; })
     ]);
+    const list = listR.value; const counts = countsR ? countsR.value : null;
     return res.json({
       ok: true, version: VER_V12146, kind: kindKey, view: list.view, requestedView: view, sort, onlyMe, sourceBucket, stages: kindKey === 'franchise' ? stages : [], createdFrom, createdTo,
       filtersV12160: v60 && v60.active ? v60 : null,
       mobileOverride: S.mobileOverride, identity: { displayName: S.identity.displayName, aliasCount: S.identity.aliases.length },
       rbac: kindKey === 'franchise' ? { mode: S.acl.mode, canViewAllOwners: Boolean(S.acl.canViewAllOwners), canBulkManage: Boolean(S.acl.canBulkManage) } : { canSeeAll: S.scope.canSeeAll, isPartner: S.scope.isPartner },
       ...list.pagination, items: list.items, views: counts ? counts.views : null, mineCount: counts ? counts.mineCount : null,
-      queryMs: Date.now() - t0
+      queryMs: Date.now() - t0,
+      ...(listR.stale ? { stale: true, staleAgeS: Math.round(listR.ageMs / 1000) } : {}),
+      ...(countsR && (countsR.stale || countsR.unavailable) ? { countsStale: true } : {})
     });
   }));
 
@@ -924,8 +1047,10 @@ function mountV12146SalesCockpitRoutes(app, deps = {}) {
     if (S.deny) return deny(res, S.deny);
     const onlyMe = ['1', 'true', 'yes'].includes(cleanLow(req.query.onlyMe));
     const t0 = Date.now();
-    const c = await viewCountsV12146(p, S, { onlyMe, nowMs: nowMs() });
-    return res.json({ ok: true, version: VER_V12146, onlyMe, ...c, queryMs: Date.now() - t0 });
+    // v12.1.77: same 15 s badge cache + last-good fallback as the page route (same key → shared).
+    const cR = await cachedReadV12177(p, cacheKeyV12177(['view-counts', cleanLow(req.params.kind), S.conds, S.params, onlyMe, istYmd(nowMs())]), () => viewCountsV12146(p, S, { onlyMe, nowMs: nowMs() }), Object.assign({ tag: 'view-counts', now: nowMs }, VIEWS_CACHE_V12177));
+    const c = cR.value;
+    return res.json({ ok: true, version: VER_V12146, onlyMe, ...c, queryMs: Date.now() - t0, ...(cR.stale ? { stale: true, staleAgeS: Math.round(cR.ageMs / 1000) } : {}) });
   }));
 
   // ---- Track C: Source-to-Revenue ----
@@ -1338,5 +1463,15 @@ module.exports = {
   COLD_START_WINDOW_S_V12172,
   isColdStartTimeoutV12172,
   readWithColdStartRetryV12172,
-  warmSalesCockpitPoolV12172
+  warmSalesCockpitPoolV12172,
+  // v12.1.77 S-perf (Gate 195 W)
+  READ_TX_TIMEOUT_MS_V12177,
+  LIST_CACHE_V12177,
+  VIEWS_CACHE_V12177,
+  CONV_CACHE_V12177,
+  isDbBusyErrorV12177,
+  withReadTxV12177,
+  cacheKeyV12177,
+  cachedReadV12177,
+  viewCountsV12146
 };

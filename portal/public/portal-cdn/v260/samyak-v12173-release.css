@@ -99,6 +99,15 @@
 .s173-modal--pulse { width: min(460px, 100%); }
 .s173-cam { position: relative; width: 100%; aspect-ratio: 1 / 1; max-height: 52vh; background: #0f172a; border-radius: 14px; overflow: hidden; }
 .s173-cam video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+/* v12.1.73p "look good" — display only. CSS never changes the frames the face engine reads from [data-v]. */
+.s173-look video[data-v] { filter: brightness(1.06) contrast(.97) saturate(1.06) sepia(.06); }
+.s173-look .s173-look-soft { position: absolute; inset: 0; pointer-events: none; opacity: .28; filter: blur(1.6px) brightness(1.08) saturate(1.04); }
+.s173-look-thumb { width: 56px; height: 56px; border-radius: 12px; object-fit: cover; float: left; margin: 0 10px 0 0; box-shadow: 0 2px 8px rgba(15,23,42,.18); }
+.s173-look-hist { display: flex; gap: 8px; margin: 6px 0 2px; overflow-x: auto; }
+.s173-look-hist figure { margin: 0; text-align: center; flex: 0 0 auto; }
+.s173-look-hist img { width: 48px; height: 48px; border-radius: 10px; object-fit: cover; display: block; }
+.s173-look-hist figcaption { font-size: 10.5px; color: #475569; margin-top: 2px; }
+@media (prefers-reduced-motion: reduce) { .s173-look .s173-look-soft { display: none; } }
 .s173-cam-status { position: absolute; left: 8px; right: 8px; bottom: 8px; background: rgba(15,23,42,.72); color: #fff; border-radius: 10px; padding: 8px 10px; font-size: 14px; font-weight: 700; text-align: center; }
 .s173-consent { font-size: 14px; line-height: 1.5; margin: 0; }
 .s173-wrap { flex-wrap: wrap; }
@@ -108,6 +117,10 @@
 .s173-qbtn--in { background: #059669; color: #fff; }
 .s173-qbtn--out { background: #e11d48; color: #fff; }
 .s173-qbtn--ghost { background: #f1f5f9; color: #0f172a; padding: 6px 10px; }
+.s173-qdrag { cursor: grab; user-select: none; -webkit-user-select: none; color: #94a3b8; font-size: 18px; line-height: 1; padding: 10px 4px 10px 8px; min-height: 44px; display: inline-flex; align-items: center; touch-action: none; }
+.s173-qdrag:active { cursor: grabbing; }
+.s173-quick.s173-quick--min { padding: 4px; border-radius: 999px; left: auto; max-width: none; }
+.s173-qbtn--round { width: 48px; height: 48px; padding: 0; font-size: 20px; cursor: grab; touch-action: none; }
 .s173-qinfo { font-size: 12px; color: #475569; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .s173-badge-travel { font-size: 11px; font-weight: 800; background: #fef3c7; color: #92400e; border-radius: 999px; padding: 3px 8px; white-space: nowrap; }
 /* v12.1.73a: the bottom-right corner belongs to the Ask Kanha launcher (#s137KanhaStage: 170 px desktop / 116 px phone,

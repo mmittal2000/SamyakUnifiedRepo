@@ -32,7 +32,7 @@ function branchOwnershipV12176(branch, bm) {
   if (!m) return 'UNKNOWN';
   try {
     if (m.isArpitaJvV12163(b)) return 'ARPITA_JV';
-    // CMD 18-Dec-2026: Mamta's branches are pure franchise (partner), not JV - no 50/50 settlement.
+    // CMD 18-Dec-2026: Mamta's branches are pure franchise (partner), not JV - no JV settlement split.
     if (m.isMamtaJvV12163(b)) return 'FRANCHISE';
     if (m.isHeadOfficeV12163(b)) return 'HO';
     if (m.isBrandOwnedOrHoV12163(b)) return 'BRAND_OWNED';

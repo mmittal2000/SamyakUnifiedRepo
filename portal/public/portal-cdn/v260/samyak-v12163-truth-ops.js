@@ -12,7 +12,8 @@
   if (window.SamyakV12163) return;
 
   var ST = { master: null, appr: { scope: 'mine', cat: '' }, batches: { status: 'ACTIVE', q: '', branch: '' } };
-  var TYPE_LABEL = { BRAND_OWNED: 'Brand-Owned', FOCO: 'FOCO (franchise-operated, company-owned)', JV_ARPITA: 'Arpita’s JV', JV_MAMTA: 'Mamta’s JV', FRANCHISE: 'Franchise', HO: 'Head Office' };
+  // v12.1.77 (CMD 18-Dec-2026): Mamta's centres are pure franchise, not JV — shown under Franchise.
+  var TYPE_LABEL = { BRAND_OWNED: 'Brand-Owned', FOCO: 'FOCO (franchise-operated, company-owned)', JV_ARPITA: 'Arpita’s JV', FRANCHISE: 'Franchise', HO: 'Head Office' };
   var STATUS_LABEL = { ACTIVE: 'Active', HOLD: 'On hold', CLOSED: 'Closed', ALIAS_MERGED: 'Merged into main centre' };
 
   function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }

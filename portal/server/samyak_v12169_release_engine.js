@@ -199,13 +199,14 @@ function jvLoginsV12169() {
   try { const e = cleanLow(require('./samyak_v1040_verified_issues_access_and_leads_intel_engine').ARPITA_JV_LOGIN_V1040); if (e) out.add(e); } catch (_e) { /* none */ }
   return out;
 }
-/** True when every branch this identity may see is an Arpita / Mamta JV centre in the Branch Master. */
+/** True when every branch this identity may see is an Arpita JV centre or one of Mamta's franchise centres (her
+ *  owner-group wall; v12.1.77: Mamta = franchise, not JV) in the Branch Master. */
 function jvBranchScopedV12169(id) {
   const list = (id && id.raw && Array.isArray(id.raw.allowedBranches)) ? id.raw.allowedBranches.map(cleanStr).filter(Boolean) : [];
   if (!list.length || (id.raw && id.raw.canViewAllBranches)) return false;
   try {
     const bm = require('./samyak_v12163_branch_master');
-    return list.every((b) => bm.isArpitaJvV12163(b) || bm.isMamtaJvV12163(b));
+    return list.every((b) => bm.isArpitaJvV12163(b) || bm.isMamtaGroupV12177(b));
   } catch (_e) { return false; }
 }
 /**

@@ -739,6 +739,7 @@ function renderStandaloneStudentPortalHtmlV840() {
 <script>
   if (window.bootStandaloneStudentPortalV840) window.bootStandaloneStudentPortalV840();
 </script>
+<script src="/portal-cdn/v260/samyak-v12175-student-kanha.js?v=12175" defer></script>
 </body>
 </html>`;
 }

@@ -268,8 +268,15 @@ async function loadPendingV12163(pool, deps) {
         old_value, new_value, reason, status, is_money_mutation, updated_at
       FROM samyak_corrections_queue_v760 WHERE UPPER(status) IN ('PENDING', 'REOPENED_V12163') ORDER BY updated_at DESC LIMIT 500`)) out.push(fromCorrectionV12163(r));
   for (const f of await safeRows(pool, `/*q:v12163-ah-flags*/ SELECT * FROM samyak_v12163_audit_flags WHERE status = 'OPEN' ORDER BY created_at DESC LIMIT 500`)) out.push(fromFlagV12163(f));
-  for (const c of await safeRows(pool, `SELECT /* samyak:heavy-read */ cert_uid, queue_stage, age_bucket, enrollment_id, full_name, cert_course, branch, branch_canon, submit_ms
-      FROM mumbai_certificates_v34 WHERE queue_stage IN ('ADMIN_QUEUE', 'BRANCH_QUEUE', 'HOLD') ORDER BY submit_ms ASC NULLS LAST LIMIT 800`)) out.push(fromCertificateV12163(c));
+  // v12.1.73r: a certificate held only for unpaid royalty lives in Certificates → Royalty Hold (grouped by branch), not here.
+  const royaltyHoldV12173r = require('./samyak_royalty_hold_v12173r');
+  const boV12173r = (() => { try { const t = require('./samyak_v1212_brand_owned_truth_helper'); return (b) => t.isCanonicalBrandOwnedBranchV1212(b); } catch (_e) { return null; } })();
+  for (const c of await safeRows(pool, `SELECT /* samyak:heavy-read */ cert_uid, queue_stage, age_bucket, enrollment_id, full_name, cert_course, branch, branch_canon, submit_ms,
+        CASE WHEN queue_stage = 'HOLD' THEN row_json END AS row_json
+      FROM mumbai_certificates_v34 WHERE queue_stage IN ('ADMIN_QUEUE', 'BRANCH_QUEUE', 'HOLD') ORDER BY submit_ms ASC NULLS LAST LIMIT 800`)) {
+    if (royaltyHoldV12173r.isRoyaltyHoldRowV12173R(c, boV12173r)) continue;
+    out.push(fromCertificateV12163(c));
+  }
   for (const o of await safeRows(pool, `/*q:v12165-ah-onb*/ SELECT o.onboarding_id, o.full_name, o.role_name, o.home_branch, o.created_at,
         COALESCE((SELECT json_agg(json_build_object('gate', g.gate, 'decision', g.decision)) FROM samyak_onboarding_gates_v12143 g WHERE g.onboarding_id = o.onboarding_id), '[]'::json) AS gates
       FROM samyak_staff_onboarding_v710 o WHERE o.approval_status ~* '^PENDING' AND COALESCE(o.full_name, '') !~* '(probe|sanity|dryrun)' ORDER BY o.created_at ASC LIMIT 200`)) out.push(fromOnboardingV12163(o, deps));

@@ -145,6 +145,10 @@ async function pinPortalIdOnOfficialAckV12174g(pool, portalId, sheetId, formId) 
   const pid = normEid(portalId);
   const sid = normEid(sheetId);
   if (!pool || !pid || !sid || pid === sid) return false;
+  // v12.1.75: the Sheet's ID already belongs to a DIFFERENT student → never alias / rename / merge (logged once).
+  try {
+    if (await require('./samyak_v12175_student_id_range_guard').ackIdCollidesV12175(pool, pid, sid, { source: 'GAS_OFFICIAL_ID_ACK', formId })) return true;
+  } catch (_eV12175) { /* fail open to the v12.1.74g behaviour */ }
   let pinned = false;
   try { pinned = await portalIdIsPinnedV12174g(pool, pid); } catch (_e) { return false; }
   if (!pinned) return false;

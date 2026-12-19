@@ -41,7 +41,8 @@ const drySrc = read(path.join(PORTAL, 'scripts', 'v12176_verify_dry_run.js'));
 const BM = require(path.join(SERVER, 'samyak_v12163_branch_master.js')).LIVE_V12163;
 const BO = BM.boNames[0];
 const ARP = (BM.canonicalRows.find((r) => r.ownershipType === 'JV_ARPITA') || {}).canonical;
-const MAM = (BM.canonicalRows.find((r) => r.ownershipType === 'JV_MAMTA') || {}).canonical;
+// v12.1.77 (merged): Mamta's centres read as FRANCHISE with owner group MAMTA (a stored legacy JV_MAMTA still matches).
+const MAM = (BM.canonicalRows.find((r) => r.ownershipType === 'JV_MAMTA' || r.ownerGroup === 'MAMTA') || {}).canonical;
 const FRA = (BM.canonicalRows.find((r) => r.ownershipType === 'FRANCHISE' && r.status === 'ACTIVE') || {}).canonical;
 
 const T0 = Date.parse('2026-12-10T05:00:00Z');

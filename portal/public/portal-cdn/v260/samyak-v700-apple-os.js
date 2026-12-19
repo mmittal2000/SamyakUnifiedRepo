@@ -12346,6 +12346,8 @@ async function renderInfraStage(stage) {
             ['MAILED', `📧 Mailed (${k.mailedCount || 0})`],
             ['ZERO_DUE_READY', `✨ ₹0-Due Students — Needs CCF (${k.zeroDueEligibleStudentsCount || 0})`],
             ['HELD', `⏸️ Held / Discrepancy (${k.heldDiscrepancyCount || 0})`],
+            // v12.1.73r: Head-Office only — the server sends royaltyHoldCount only to HO admins.
+            ...(k.royaltyHoldCount != null ? [['ROYALTY_HOLD', `💰 Royalty Hold (${k.royaltyHoldCount || 0})`]] : []),
             ['BRAND_EXAMS', `🏛️ Brand & Govt Exams (${k.brandExamsCount || 0})`]
           ].map(([tid, tlbl]) => `
             <button type="button" data-cert-tab="${tid}" class="preset700-pill ${cf.tab === tid ? 'active' : ''}" onclick="window.setCertTabV751('${tid}')">${tlbl}</button>
@@ -12363,7 +12365,26 @@ async function renderInfraStage(stage) {
         </div>
       </div>
 
-      ${cf.tab === 'BRAND_EXAMS' ? `
+      ${cf.tab === 'ROYALTY_HOLD' && data && data.royaltyHold ? `
+        <div class="card700" data-v12173r-royalty-hold="1" style="padding:12px 14px;margin-bottom:12px;border-left:4px solid #d97706;">
+          <div style="font-size:13px;font-weight:800;color:#92400e;margin-bottom:8px;">${esc(data.royaltyHold.note)}</div>
+          <div style="font-size:12px;color:#475569;margin-bottom:10px;">${(data.royaltyHold.totalCount || 0).toLocaleString('en-IN')} certificates · ${(data.royaltyHold.branchCount || 0).toLocaleString('en-IN')} branches · ${inr(data.royaltyHold.totalRoyaltyDueRs || 0)} royalty due</div>
+          <div class="tbl700-wrap">
+            <table class="tbl700">
+              <thead><tr><th>Branch</th><th style="text-align:right;">Certificates</th><th style="text-align:right;">Royalty due</th></tr></thead>
+              <tbody>
+                ${(data.royaltyHold.branches || []).map(g => `
+                  <tr>
+                    <td><strong>${esc(g.branch)}</strong></td>
+                    <td style="text-align:right;font-weight:800;">${(g.count || 0).toLocaleString('en-IN')}</td>
+                    <td style="text-align:right;font-weight:800;">${g.royaltyDueRs == null ? '—' : inr(g.royaltyDueRs)}</td>
+                  </tr>
+                `).join('') || '<tr><td colspan="3" style="padding:18px;text-align:center;color:#64748b;">No certificates are on Royalty Hold.</td></tr>'}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ` : cf.tab === 'BRAND_EXAMS' ? `
         <div class="tbl700-wrap">
           <table class="tbl700">
             <thead><tr><th>Application ID</th><th>Student &amp; Enrolment ID</th><th>Branch</th><th>Course &amp; Exam Body</th><th>Exam Fee</th><th>Status</th></tr></thead>
@@ -12818,6 +12839,7 @@ async function renderInfraStage(stage) {
       if (!remarks) return;
     }
     const r = await apiPost('/api/v76/corrections/act', { requestId, action, remarks }, 'CORR_ACT_' + requestId);
+    if (r && r.alreadyDecided) { try { __smykShortTtlCacheV1064.clear(); const nv = window.SamyakInstantNavV1137; if (nv && typeof nv.swrInvalidate === 'function') nv.swrInvalidate('STUDENTS'); } catch (_eC) {} return renderActiveStage(); } // v12.1.77: decided elsewhere — apiPost already toasted why
     if (!r || !r.ok) return toast((r && r.error) || 'Could not update correction request', 'warn');
     toast(`✅ Correction ${requestId} updated (${r.item.status})!`);
     renderActiveStage();
@@ -15552,6 +15574,13 @@ async function renderInfraStage(stage) {
     // v12.1.42 (TKT-2026-1033): `r` hoisted out of try{} (v12.1.38 wrapper made the success toast throw a ReferenceError,
     // so the list never refreshed and staff re-submitted). Server 409 DUPLICATE_EXPENSE_V12142 -> explicit confirm -> resubmit.
     let r = null;
+    // v12.1.77: one idempotency key per form fill. Submitting the SAME form again (after a timeout / error) re-uses it,
+    // so the server answers with the entry it already saved instead of saving a second one. Cleared after a success.
+    const sigV12177 = JSON.stringify([br, mode, methodOrCat, mode === 'EXPENSE' ? '' : custOrBank, paidVia, amt, ref, details, isTickMode ? calc.tickedIds.slice().sort() : [], att && att.dataUrl ? att.dataUrl.length : 0]);
+    const pendV12177 = window.__smyk790IdemV12177;
+    const idemKeyV12177 = (pendV12177 && pendV12177.sig === sigV12177 && pendV12177.key)
+      || ('BCS' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12));
+    window.__smyk790IdemV12177 = { sig: sigV12177, key: idemKeyV12177 };
     try {
       const body790 = {
         branch: br,
@@ -15565,7 +15594,8 @@ async function renderInfraStage(stage) {
         noteCounterSummary: S.v790.lastNoteSummary || '',
         tickedFormIds: isTickMode ? calc.tickedIds : [],
         billOrSlipDataUrl: att ? att.dataUrl : '',
-        enforceUiAttachments: true
+        enforceUiAttachments: true,
+        idempotencyKeyV12177: idemKeyV12177
       };
       r = await post790('/api/v79/branch-cash/submit-smart', body790);
       if (r && !r.ok && r.code === 'DUPLICATE_EXPENSE_V12142' && Array.isArray(r.existingFormIds) && r.existingFormIds.length
@@ -15573,14 +15603,18 @@ async function renderInfraStage(stage) {
         r = await post790('/api/v79/branch-cash/submit-smart', Object.assign({}, body790, { confirmDuplicateExpenseV12142: true }));
       }
       if (!r || !r.ok) return setFb((r && r.error) || 'Submission failed — check required fields and proof photo.', true);
+      window.__smyk790IdemV12177 = null;
       if (S.v760 && S.v760.attachments) delete S.v760.attachments.cashSettleSlipDataUrl;
       S.v790.noteCounts = {};
       S.v790.userToggledTicks = false;
-      setFb(`✅ Saved! Ref: ${r.formId || r.settlementId || 'OK'}`, false);
+      setFb(r.idempotentReplayV12177 ? `✅ Already saved earlier — Ref: ${r.formId}. Not saved again.` : `✅ Saved! Ref: ${r.formId || r.settlementId || 'OK'}`, false);
+    } catch (eV12177) {
+      // Timeout / network error / non-JSON reply: the entry may or may not be saved — the same key makes a retry safe.
+      return setFb('The server did not answer in time. Please press Submit again — the same entry will not be saved twice.', true);
     } finally {
       if (subBtn) { subBtn.disabled = false; subBtn.innerHTML = origBtnHtml; }
     }
-    toast790(isTickMode
+    if (!r.idempotentReplayV12177) toast790(isTickMode
       ? `✅ Settlement ${r.formId} saved & ${r.stampedSettledCount} ticked NEW/DUE/Exp row(s) stamped Settled!`
       : `✅ ${mode === 'PARTIAL' ? 'Partial Settlement' : 'Branch Expense'} ${r.formId} (${r.hkRef}) recorded!`);
     window.rerenderActiveCashSurfaceV790(true);

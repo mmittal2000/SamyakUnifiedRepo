@@ -31,6 +31,18 @@ function cleanStr(v) { return v == null ? '' : String(v).replace(/\u0000/g, '').
 function num(v) { const n = Number(String(v == null ? '' : v).replace(/[₹,\s]/g, '')); return Number.isFinite(n) ? n : 0; }
 function rs(n) { return Math.round(num(n)); }
 
+/**
+ * v12.1.77 (CMD 18-Dec-2026: "Mamta's is not JV, pure franchise" — "Yes, everywhere"): only Arpita's JV centres
+ * (profit-sharing partner) have no royalty. Mamta's centres (Partner Master center_class still MAMTA_JV until the v12177 migration is applied)
+ * are franchise: royalty applies on all money received, no JV split.
+ */
+function isNoRoyaltyJvClassV12177(centerClass) {
+  const c = cleanStr(centerClass).toUpperCase();
+  return /JV/.test(c) && !/MAMTA/.test(c);
+}
+/** SQL twin of isNoRoyaltyJvClassV12177 (for a Partner Master `center_class` column reference). */
+function noRoyaltyJvSqlV12177(col) { return `(COALESCE(${col}, '') ~* 'JV' AND COALESCE(${col}, '') !~* 'MAMTA')`; }
+
 /** Pure — category from Partner Master status (+ CMD override). */
 function slabCategoryV12164(partnerStatus, override) {
   if (override && SLABS_V12164[override.slab_category || override.slabCategory]) return override.slab_category || override.slabCategory;
@@ -136,7 +148,7 @@ function mountV12164RoyaltyRoutes(app, deps = {}) {
     const month = cleanStr(req.query.month) || new Date(Date.now() + 19800000 - 30 * 86400000).toISOString().slice(0, 7);
     const pm = (await pool.query(`SELECT current_status, center_class, last_royalty_paid_date FROM samyak_partner_master_ssot_v12135 WHERE LOWER(branch_code) = LOWER($1) LIMIT 1`, [branch]).catch(() => ({ rows: [] }))).rows[0];
     if (!pm) return res.status(404).json({ ok: false, error: 'Partner not found in the Partner Master.' });
-    if (/JV/i.test(cleanStr(pm.center_class))) return res.status(403).json({ ok: false, error: 'Joint-venture centres have no royalty.' });
+    if (isNoRoyaltyJvClassV12177(pm.center_class)) return res.status(403).json({ ok: false, error: 'Joint-venture centres have no royalty.' });
     const ov = (await pool.query(`SELECT * FROM samyak_v12164_royalty_overrides WHERE LOWER(branch_code) = LOWER($1)`, [branch]).catch(() => ({ rows: [] }))).rows[0] || null;
     // Gross collections = the same canonical receipts definition as Home / Performance / P&L, for this one branch.
     const truthH = require('./samyak_v1212_brand_owned_truth_helper');
@@ -187,5 +199,7 @@ module.exports = {
   completedMonthsLateV12164,
   computeRoyaltyV12164,
   partnerFeeChangeRiskV12164,
+  isNoRoyaltyJvClassV12177,
+  noRoyaltyJvSqlV12177,
   mountV12164RoyaltyRoutes
 };

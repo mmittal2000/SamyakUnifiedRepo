@@ -140,6 +140,7 @@ function isTempRandomSplitId(eid, seedSet) {
   const u = String(eid || '').trim().toUpperCase();
   if (!u || seedSet.has(u) || PROTECTED_CANONICAL_OWNERS_V891[u]) return false;
   if (HARVESTED_SPLIT_MAP_V891[u]) return true;
+  if (/^\d{4}-5\d{4}$/.test(u)) return false; // v12.1.75: <YYMM>-5xxxx is the portal's permanent Student ID range, never a temp split ID
   return /^26(11|12)-(?:2[3-9]\d{3}|[3-9]\d{4})$/.test(u);
 }
 
@@ -440,6 +441,9 @@ async function runLiveSplitIdHealV891(opts = {}) {
           const ap = PROTECTED_CANONICAL_OWNERS_V891[a.eid] ? 1 : 0;
           const bp = PROTECTED_CANONICAL_OWNERS_V891[b.eid] ? 1 : 0;
           if (ap !== bp) return bp - ap;
+          const pa5 = /^\d{4}-5\d{4}$/.test(a.eid) ? 1 : 0; // v12.1.75: the portal's 5xxxx ID is the keeper (v12.1.74g)
+          const pb5 = /^\d{4}-5\d{4}$/.test(b.eid) ? 1 : 0;
+          if (pa5 !== pb5) return pb5 - pa5;
           const as = seedSet.has(a.eid) ? 1 : 0;
           const bs = seedSet.has(b.eid) ? 1 : 0;
           if (as !== bs) return bs - as;

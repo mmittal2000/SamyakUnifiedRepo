@@ -335,6 +335,57 @@
     });
   }
   function stopCamera(cam) { try { cam && cam.stream && cam.stream.getTracks().forEach(function (t) { t.stop(); }); } catch (_e) { /* ignore */ } }
+  // ---- "Look good" touch-up (v12.1.73p) — DISPLAY ONLY, on the device.
+  // The live preview gets a CSS look (.s173-look) plus a soft-focus twin video; CSS never changes the frames the face
+  // engine reads from [data-v]. The confirmation / own-history thumbnail is a small canvas copy, touched up here, kept
+  // only in this browser (localStorage 's173LookV1'), never uploaded, never used for face matching or audits.
+  // No geometry: colour, light, gentle skin smoothing and mild sharpening only — face shape never changes.
+  function lookTouchUpPixels(img) {
+    var w = img.width, h = img.height, d = img.data, n = w * h, i, x, y;
+    var r = 2, tmp = new Float32Array(n * 3), blur = new Float32Array(n * 3);
+    for (y = 0; y < h; y++) for (x = 0; x < w; x++) { // horizontal box blur
+      var s0 = 0, s1 = 0, s2 = 0, c = 0;
+      for (var k = -r; k <= r; k++) { var xx = Math.min(w - 1, Math.max(0, x + k)), p = (y * w + xx) * 4; s0 += d[p]; s1 += d[p + 1]; s2 += d[p + 2]; c++; }
+      i = (y * w + x) * 3; tmp[i] = s0 / c; tmp[i + 1] = s1 / c; tmp[i + 2] = s2 / c;
+    }
+    for (y = 0; y < h; y++) for (x = 0; x < w; x++) { // vertical box blur
+      var t0 = 0, t1 = 0, t2 = 0, cc = 0;
+      for (var kk = -r; kk <= r; kk++) { var yy = Math.min(h - 1, Math.max(0, y + kk)), q = (yy * w + x) * 3; t0 += tmp[q]; t1 += tmp[q + 1]; t2 += tmp[q + 2]; cc++; }
+      i = (y * w + x) * 3; blur[i] = t0 / cc; blur[i + 1] = t1 / cc; blur[i + 2] = t2 / cc;
+    }
+    var mean = 0; for (i = 0; i < n; i++) mean += 0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2]; mean /= (n || 1);
+    var gamma = mean < 110 ? 0.88 : (mean > 170 ? 1 : 0.94); // even out a dim selfie, leave a bright one alone
+    var lut = new Uint8ClampedArray(256); for (i = 0; i < 256; i++) lut[i] = Math.round(255 * Math.pow(i / 255, gamma));
+    for (i = 0; i < n; i++) {
+      var p4 = i * 4, p3 = i * 3, R = d[p4], G = d[p4 + 1], B = d[p4 + 2];
+      var cb = 128 - 0.168736 * R - 0.331264 * G + 0.5 * B, cr = 128 + 0.5 * R - 0.418688 * G - 0.081312 * B;
+      var skin = (cb >= 77 && cb <= 127 && cr >= 133 && cr <= 173) ? 1 : 0; // classic YCbCr skin range
+      var amt = skin ? -0.45 : 0.22; // skin: soften toward the blur; elsewhere: mild unsharp mask
+      var o = [R + (R - blur[p3]) * amt, G + (G - blur[p3 + 1]) * amt, B + (B - blur[p3 + 2]) * amt];
+      o[0] = lut[Math.max(0, Math.min(255, Math.round(o[0])))] * 1.03; // slight warmth
+      o[1] = lut[Math.max(0, Math.min(255, Math.round(o[1])))];
+      o[2] = lut[Math.max(0, Math.min(255, Math.round(o[2])))] * 0.97;
+      d[p4] = Math.max(0, Math.min(255, Math.round(o[0]))); d[p4 + 1] = Math.max(0, Math.min(255, Math.round(o[1]))); d[p4 + 2] = Math.max(0, Math.min(255, Math.round(o[2])));
+    }
+    return img;
+  }
+  /** Small touched-up display copy of the current camera frame (≤ 160 px, mirrored like the preview). Never sent anywhere. */
+  function lookSnapshot(video) {
+    try {
+      var vw = video.videoWidth, vh = video.videoHeight; if (!vw || !vh) return '';
+      var side = Math.min(vw, vh), out = 160, cv = document.createElement('canvas'); cv.width = out; cv.height = out;
+      var cx = cv.getContext('2d', { willReadFrequently: true });
+      cx.translate(out, 0); cx.scale(-1, 1);
+      cx.drawImage(video, (vw - side) / 2, (vh - side) / 2, side, side, 0, 0, out, out);
+      cx.setTransform(1, 0, 0, 1, 0, 0);
+      cx.putImageData(lookTouchUpPixels(cx.getImageData(0, 0, out, out)), 0, 0);
+      return cv.toDataURL('image/jpeg', 0.8);
+    } catch (_e) { return ''; }
+  }
+  var LOOK_KEY = 's173LookV1';
+  function lookHistory() { try { var a = JSON.parse(localStorage.getItem(LOOK_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (_e) { return []; } }
+  function lookRemember(entry) { try { var a = lookHistory(); a.push(entry); localStorage.setItem(LOOK_KEY, JSON.stringify(a.slice(-8))); } catch (_e) { /* storage full / private mode: display only */ } }
+  function lookToday() { var t = new Date().toDateString(); return lookHistory().filter(function (e) { return e && e.day === t && /^data:image\/jpeg;base64,/.test(String(e.img || '')); }); }
   /** Runs the server-issued challenge on live frames. Resolves { passed, challenge, staticFrames, descriptors[] }. */
   function runLiveness(fa, video, challenge, wantDescriptors, onStatus) {
     var opts = new fa.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.45 });
@@ -426,11 +477,12 @@
   function pulseSheet(me, opts) {
     var next = me.today.next;
     var m = modal('<div class="s173-mh"><b>🟢 Samyak Pulse · ' + esc(me.employee.name) + '</b><span class="s173-pill s173-pill--' + (me.policy.mode === 'STRICT' ? 'strict' : 'practice') + '">' + (me.policy.mode === 'STRICT' ? 'Strict' : 'Practice') + ' mode</span><button type="button" class="s173-x" data-s173-close>×</button></div>' +
-      '<div class="s173-mb"><div class="s173-cam"><video data-v autoplay muted playsinline></video><div class="s173-cam-status" data-st>Camera khul raha hai…</div></div>' +
+      '<div class="s173-mb"><div class="s173-cam s173-look"><video data-v autoplay muted playsinline></video><video class="s173-look-soft" data-look-soft autoplay muted playsinline aria-hidden="true"></video><div class="s173-cam-status" data-st>Camera khul raha hai…</div></div>' +
       '<div class="s173-row s173-wrap"><button type="button" class="s173-btn ' + (PULSE.travel ? 's173-btn--warn' : 's173-btn--ghost') + '" data-travel>🚗 Travel ' + (PULSE.travel ? 'ON' : 'OFF') + '</button>' +
       '<select class="s173-in" data-purpose ' + (PULSE.travel ? '' : 'hidden') + '><option value="">Purpose…</option>' + me.policy.travelPurposes.map(function (p) { return '<option' + (PULSE.purpose === p ? ' selected' : '') + '>' + esc(p) + '</option>'; }).join('') + '</select>' +
       '<span class="s173-grow"></span><span class="s173-muted">Server time · ' + esc(me.serverTimeIst) + '</span></div>' +
       '<div class="s173-muted">Aaj: ' + (me.today.punches.length ? me.today.punches.map(function (p) { return p.type + ' ' + p.at + (p.travel ? ' 🚗' : ''); }).join(' · ') : 'koi punch nahi') + '</div>' +
+      (lookToday().length ? '<div class="s173-look-hist" data-look-hist>' + lookToday().map(function (e) { return '<figure><img alt="" src="' + esc(e.img) + '"><figcaption>' + esc(e.type + ' ' + e.at) + '</figcaption></figure>'; }).join('') + '</div>' : '') +
       '<div class="s173-msg" data-msg hidden></div></div>' +
       '<div class="s173-mf"><button type="button" class="s173-btn s173-btn--ghost" data-s173-close>Close</button>' + (me.policy.mode !== 'STRICT' ? '<button type="button" class="s173-btn s173-btn--ghost" data-noface title="Practice mode: punch records, HR sees a face-scan flag">⏩ Punch without face scan</button>' : '') + '<button type="button" class="s173-btn s173-btn--go s173-btn--big" data-go disabled>' + (me.face.enrolled ? (next === 'IN' ? '🟢 Punch In' : '🔴 Punch Out') : '📸 Enroll face (3 sec)') + '</button></div>', 's173-modal--pulse');
     var video = m.querySelector('[data-v]'); var st = function (t) { var s = m.querySelector('[data-st]'); if (s) s.textContent = t; };
@@ -444,6 +496,7 @@
     var goBtn = m.querySelector('[data-go]');
     Promise.all([loadFace(), startCamera(video)]).then(function (r) {
       fa = r[0]; cam = r[1];
+      var soft = m.querySelector('[data-look-soft]'); if (soft) { try { soft.srcObject = cam.stream; soft.play().catch(function () { /* preview only */ }); } catch (_e) { /* preview only */ } }
       if (cam.virtual) { st('⚠️ Virtual / software camera — asli camera use kariye.'); }
       else st('✓ Camera ready'); goBtn.disabled = false;
       if (opts.autoStart) goBtn.click();
@@ -464,7 +517,9 @@
         if (r.queued) { goBtn.textContent = '⏳ Queued'; msg('warn', '📶 Network weak — punch phone mein queue hai, network aate hi apne aap bhej diya jaayega.'); return; }
         if (!r.ok) { if (r.next) next = r.next; goBtn.disabled = false; goBtn.textContent = goLabel(); if (nf) nf.disabled = false; msg(r.alreadyRecorded ? 'ok' : 'err', esc(r.error || 'Punch failed.')); return; }
         goBtn.textContent = 'Done ✓'; goBtn.disabled = true; if (nf) nf.disabled = true;
-        msg('ok', '✓ Punched ' + esc(r.type) + ' · ' + esc(r.serverTimeIst) + (r.travel ? ' · 🚗 ' + esc(r.travel) : '') + (r.practiceNotes && r.practiceNotes.length ? '<div class="s173-muted">Practice mode note (HR ko dikhega): ' + esc(r.practiceNotes.join(' ')) + '</div>' : ''));
+        var look = lookSnapshot(video); // display-only copy, taken after the server accepted the punch
+        if (look) lookRemember({ day: new Date().toDateString(), type: String(r.type || ''), at: String(r.serverTimeIst || '').slice(-8), img: look });
+        msg('ok', (look ? '<img class="s173-look-thumb" alt="" src="' + look + '">' : '') + '✓ Punched ' + esc(r.type) + ' · ' + esc(r.serverTimeIst) + (r.travel ? ' · 🚗 ' + esc(r.travel) : '') + (r.practiceNotes && r.practiceNotes.length ? '<div class="s173-muted">Practice mode note (HR ko dikhega): ' + esc(r.practiceNotes.join(' ')) + '</div>' : ''));
         PULSE.at = 0; loadMe(true).then(paintBar);
         setTimeout(closeModal, r.practiceNotes && r.practiceNotes.length ? 4500 : 1800);
       });
@@ -532,16 +587,73 @@
     var bar = document.getElementById('s173Quick');
     var show = signedIn() && me && me.ok && me.linked && me.today && Array.isArray(me.today.punches) && !(window.STATE && window.STATE.bootstrap && window.STATE.bootstrap.viewer && window.STATE.bootstrap.viewer.isPartner);
     if (!show) { if (bar) bar.remove(); document.documentElement.classList.remove('s173-has-quick'); return; }
-    if (!bar) { bar = document.createElement('div'); bar.id = 's173Quick'; bar.className = 's173-quick'; document.body.appendChild(bar); }
+    if (!bar) { bar = document.createElement('div'); bar.id = 's173Quick'; bar.className = 's173-quick'; document.body.appendChild(bar); placeBarV12177(bar); }
     var next = me.today.next; var q = queue().length;
     var last = me.today.punches.length ? me.today.punches[me.today.punches.length - 1] : null;
-    bar.innerHTML = '<button type="button" class="s173-qbtn s173-qbtn--' + (next === 'IN' ? 'in' : 'out') + '" data-q="punch">' + (next === 'IN' ? '🟢 Punch In' : '🔴 Punch Out') + '</button>' +
+    // v12.1.77 (TKT-2026-1172): the bar sat on top of screen buttons. It can now be dragged anywhere (⠿) and
+    // folded to a small round button (–); both are remembered on this device.
+    var mini = lsGetV12177(QMIN_V12177) === '1';
+    bar.classList.toggle('s173-quick--min', mini);
+    if (mini) {
+      bar.innerHTML = '<button type="button" class="s173-qbtn s173-qbtn--' + (next === 'IN' ? 'in' : 'out') + ' s173-qbtn--round" data-q="expand" title="Show Punch bar (drag to move)" aria-label="Show Punch bar">' + (next === 'IN' ? '🟢' : '🔴') + (q ? '⏳' : '') + '</button>';
+      wireDragV12177(bar, bar.querySelector('[data-q="expand"]'), function () { lsSetV12177(QMIN_V12177, '0'); paintBar(); });
+      document.documentElement.classList.add('s173-has-quick');
+      return;
+    }
+    bar.innerHTML = '<span class="s173-qdrag" data-q="drag" title="Drag to move" aria-label="Drag to move">⠿</span>' +
+      '<button type="button" class="s173-qbtn s173-qbtn--' + (next === 'IN' ? 'in' : 'out') + '" data-q="punch">' + (next === 'IN' ? '🟢 Punch In' : '🔴 Punch Out') + '</button>' +
       '<span class="s173-qinfo">' + (last ? esc(last.type + ' ' + last.at) : 'Aaj koi punch nahi') + (q ? ' · ⏳ ' + q + ' queued' : '') + '</span>' +
-      (PULSE.travel ? '<span class="s173-badge-travel">🚗 Travel</span>' : '') + '<button type="button" class="s173-qbtn s173-qbtn--ghost" data-q="travel" title="Travel / Field mode">🚗</button>';
+      (PULSE.travel ? '<span class="s173-badge-travel">🚗 Travel</span>' : '') + '<button type="button" class="s173-qbtn s173-qbtn--ghost" data-q="travel" title="Travel / Field mode">🚗</button>' +
+      '<button type="button" class="s173-qbtn s173-qbtn--ghost" data-q="min" title="Make small" aria-label="Make the Punch bar small">–</button>';
     bar.querySelector('[data-q="punch"]').onclick = function () { openPulse({ autoStart: false }); };
     bar.querySelector('[data-q="travel"]').onclick = function () { PULSE.travel = !PULSE.travel; paintBar(); if (PULSE.travel) toast('🚗 Travel mode ON — punch karte waqt purpose chuniye.', 'ok'); };
+    bar.querySelector('[data-q="min"]').onclick = function () { lsSetV12177(QMIN_V12177, '1'); paintBar(); };
+    wireDragV12177(bar, bar.querySelector('[data-q="drag"]'), null);
     document.documentElement.classList.add('s173-has-quick');
   }
+  var QPOS_V12177 = 's173_quick_pos_v12177'; var QMIN_V12177 = 's173_quick_min_v12177';
+  function lsGetV12177(k) { try { return localStorage.getItem(k); } catch (_e) { return null; } }
+  function lsSetV12177(k, v) { try { localStorage.setItem(k, v); } catch (_e) { /* private mode */ } }
+  function clampBarV12177(bar, x, y) {
+    var w = bar.offsetWidth || 60; var h = bar.offsetHeight || 48;
+    return { x: Math.max(4, Math.min(window.innerWidth - w - 4, x)), y: Math.max(4, Math.min(window.innerHeight - h - 4, y)) };
+  }
+  function placeBarV12177(bar) {
+    var p = null; try { p = JSON.parse(lsGetV12177(QPOS_V12177) || 'null'); } catch (_e) { p = null; }
+    if (!p || typeof p.x !== 'number' || typeof p.y !== 'number') return;
+    requestAnimationFrame(function () {
+      var c = clampBarV12177(bar, p.x, p.y);
+      bar.style.left = c.x + 'px'; bar.style.top = c.y + 'px'; bar.style.right = 'auto'; bar.style.bottom = 'auto';
+    });
+  }
+  // Pointer drag on the handle. A press that moves < 6 px is a click (onTap), so the folded button still opens.
+  function wireDragV12177(bar, handle, onTap) {
+    if (!handle) return;
+    handle.style.touchAction = 'none';
+    handle.addEventListener('pointerdown', function (ev) {
+      if (ev.button != null && ev.button !== 0) return;
+      var r = bar.getBoundingClientRect(); var sx = ev.clientX; var sy = ev.clientY; var moved = false;
+      try { handle.setPointerCapture(ev.pointerId); } catch (_e) { /* old browser */ }
+      function mv(e) {
+        if (!moved && Math.abs(e.clientX - sx) + Math.abs(e.clientY - sy) < 6) return;
+        moved = true;
+        var c = clampBarV12177(bar, r.left + e.clientX - sx, r.top + e.clientY - sy);
+        bar.style.left = c.x + 'px'; bar.style.top = c.y + 'px'; bar.style.right = 'auto'; bar.style.bottom = 'auto';
+      }
+      function up() {
+        handle.removeEventListener('pointermove', mv); handle.removeEventListener('pointerup', up); handle.removeEventListener('pointercancel', up);
+        if (moved) {
+          var b = bar.getBoundingClientRect(); lsSetV12177(QPOS_V12177, JSON.stringify({ x: Math.round(b.left), y: Math.round(b.top) }));
+          // v12.1.74 C3b stacks Kanha / page room above the strip only while it sits in its own bottom place.
+          if (typeof window.measureQuickStripV12174 === 'function') { try { window.measureQuickStripV12174(); } catch (_e) { /* layer absent */ } }
+        }
+        else if (typeof onTap === 'function') onTap();
+      }
+      handle.addEventListener('pointermove', mv); handle.addEventListener('pointerup', up); handle.addEventListener('pointercancel', up);
+      ev.preventDefault();
+    });
+  }
+  window.addEventListener('resize', function () { var b = document.getElementById('s173Quick'); if (b && b.style.left) { var c = clampBarV12177(b, parseFloat(b.style.left) || 0, parseFloat(b.style.top) || 0); b.style.left = c.x + 'px'; b.style.top = c.y + 'px'; } });
   // ---- HR / Admin policy panel (HR & Payroll tab)
   var POL = { on: false, denied: false };
   function hrPolicyTab() {
