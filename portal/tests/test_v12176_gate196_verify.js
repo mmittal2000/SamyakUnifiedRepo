@@ -447,7 +447,9 @@ const HELD = 'VOID_DUPLICATE';
   const boot = JSON.parse(read(path.join(V260, 'samyak-bundles-v12154.json')));
   check('E4 assets wired: boot bundle lists the client; classic tag ?v=12176&g=196; index mounts the routes', JSON.stringify(boot).includes('samyak-v12176-verify.js') && /samyak-v12176-verify\.js\?v=12176&g=196/.test(read(path.join(SERVER, 'mumbai_v34_hybrid_engine.js'))) && /mountV12176Routes\(app/.test(idxSrc));
   const bundled = read(path.join(V260, boot.boot.file));
-  check('E5 the built boot bundle carries this client (rebuilt after the change)', bundled.includes('s176AutoOpened') && bundled.includes('/api/v12176/verify/categories'));
+  // v12.1.81 (Gate 200, TKT-2026-1218): the panel no longer opens by itself, so its 's176AutoOpened' session key is gone;
+  // the bundle is checked for the v12.1.81 route-close hook instead (proves it was rebuilt after the latest client change).
+  check('E5 the built boot bundle carries this client (rebuilt after the change)', bundled.includes('__s181CloseVerify') && bundled.includes('/api/v12176/verify/categories'));
   const norm = (x) => x.replace(/\s+/g, ' ').trim();
   check('E6 migration 001 = engine DDL (items + append-only answers)', E.SCHEMA_SQL_V12176.every((stmt) => norm(mig1).includes(norm(stmt).slice(0, 60))));
   check('E7 dry-run script: read-only connection (refuses otherwise), one connection, --out outside the repo, stdout has no names / phones / e-mails', /default_transaction_read_only=on/.test(drySrc) && /refusing/.test(drySrc) && /max: 1/.test(drySrc) && /must be outside the repository/.test(drySrc) && !/console\.log\([^)]*(student|name|mobile|phone|email)/i.test(drySrc) && !/console\.log\([^)]*(DATABASE_URL|dbUrl|raw)/.test(drySrc));
