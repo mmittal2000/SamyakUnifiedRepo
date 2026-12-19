@@ -1659,6 +1659,7 @@ Display-only release from the read-only 12-screen visual audit of v12.1.72 (`~/D
   - **27 Active Brand-Owned Hubs (`samyak_v1212_brand_owned_truth_helper.js`):** 24 COCO centers + 3 Jaipur FOCO centers (`RJ - Jaipur - Jhotwara`, `RJ - Jaipur - Mansarovar`, `RJ - Jaipur - Bhankrota`; December benchmark `₹82,20,000`).
   - **Arpita Johary 4 Equal-Partner (50:50 JV) Firewall (`ARPITA_BRANCH_BENCHMARKS_V700`):** `HR - Gurugram - Sector-14`, `DL - Delhi - Dwarka`, `HR - Gurugram - Badshahpur`, `UK - Dehradun - Dharampur Chowk`.
   - **Mamta 5 Franchise-group wall (`MAMTA_BRANCH_BENCHMARKS_V700`; v12.1.77: pure franchise, not JV):** `RJ - Sikar - Piprali Road`, `RJ - Alwar - Manu Marg`, `RJ - Alwar - Scheme 3`, `RJ - Udaipur - University Road`, `RJ - Udaipur - HM Sec 4`.
+    - 19-Dec-2026 12:26 IST (CMD yes, after v12.1.78 went live): `RJ - Ajmer - Vaishali Nagar` (code `RJ_AJMER_VAISHALI_NAGAR`, by exact code only) moved into the `Mamta Owned` owner group: `branches` rows in the group 8 → 9, 1 audit row, receipts / paid totals unchanged; old closed code `AJMER` untouched. Migration `portal/migrations/v12177/003_ajmer_mamta_group.sql` (applied; undo in the file). The fixed fallback list above is only used when Mamta's access record is empty; her access records say `ALL` (she is also on the audit team).
   - **Franchise Partner Network:** Scoped individually to own branch(es); royalty rules enforce `+18% GST` mandatory, `15%`/`11%` 3rd-of-month cutoff + `10%` MoM (`7.5%` weekly/MoM tier where applicable).
 
 ### 5.2 Hard Platform Locks & Policy Enforcement

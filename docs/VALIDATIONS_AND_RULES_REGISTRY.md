@@ -1413,7 +1413,7 @@ Rebuilt to the CMD rules of 18-Dec-2026 (the first build's per-person lists, tur
 
 ## 57. v12.1.78 Branch identity = area + city (Gate 197) — **LIVE since 19-Dec-2026 12:13 IST (`00890-fub`, build `ef52aa9`; rollback `v12176b` 00882-det)**
 
-CMD rule, 19-Dec-2026: area names repeat across cities. `RJ - Ajmer - Vaishali Nagar` (Franchise, joining Mamta's owner group) and `RJ - Jaipur - Vaishali Nagar` (Brand-Owned; legacy alias code `VAISHALI` → Jaipur) are different centres. `RJ - Jaipur - DCM Ajmer RD` is Jaipur, not Ajmer. Shared helper: `portal/server/samyak_v12178_branch_identity.js`, on the Branch Master. Bible §2.52.
+CMD rule, 19-Dec-2026: area names repeat across cities. `RJ - Ajmer - Vaishali Nagar` (Franchise; in Mamta's owner group since 19-Dec-2026 12:26 IST, migration v12177/003) and `RJ - Jaipur - Vaishali Nagar` (Brand-Owned; legacy alias code `VAISHALI` → Jaipur) are different centres. `RJ - Jaipur - DCM Ajmer RD` is Jaipur, not Ajmer. Shared helper: `portal/server/samyak_v12178_branch_identity.js`, on the Branch Master. Bible §2.52.
 
 | Rule | Where | Trigger | Outcome | Override |
 |---|---|---|---|---|
