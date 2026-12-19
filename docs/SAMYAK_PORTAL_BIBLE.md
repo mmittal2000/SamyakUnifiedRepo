@@ -1636,6 +1636,46 @@ Display-only release from the read-only 12-screen visual audit of v12.1.72 (`~/D
 - **Left for later (not in this release):** `/api/v950/batches` (in-memory, no sign-in check; the sanity suite still expects its POST `200`); `/api/v1214/mobile/batches` (reads the empty `batches` table, else groups recent admissions) and `/api/v109/academics/batches` (seeded in-memory list) to read `student_batches_v12163`; the optional Sheet outbox mirror; `samyak_v12164_release_engine.js` filters `status <> 'CLOSED'` (not a valid status).
 - No change to GAS `@352` or the digital fee receipt pause.
 
+### 2.55 `v12.1.81` Verify cards say what differs + open the entry (Gate 200) — **IN BUILD** (branch `fix/v12.1.81-verify-cards` off `6f51f2b` = v12.1.79; NOT DEPLOYED; goes live after v12.1.79)
+
+**Staff, forwarded by the CMD (19-Dec-2026):** "in the Verify tab, it is not clearly mentioned what the actual discrepancy is. Additionally, when clicking on a displayed discrepancy, the corresponding entry should open directly so that it can be reviewed and corrected. However, this option is currently not available."
+
+- **New module (pure, no database access, no writes):** `portal/server/samyak_v12181_verify_cards.js` (`VER_V12181 = 'v12.1.81'`, `GATE_V12181 = 200`).
+  - `verifyCompareV12181(item, ctx, {aId, bId})` uses the rows the Verify evidence read already loaded (`ctx.forms`, `ctx.liveById`, `ctx.students`, `ctx.receiptNos`). It never runs a query of its own.
+  - **Both entries, field by field:** amount, payment date, student / title, student ID, receipt no., UTR, Hisab no., branch, entered by. For two student IDs: student, mobile, course, branch, paid on this ID, ID created on, created by.
+  - Each row has both values side by side and `same: true | false | null`. `null` means one side is blank, so it cannot be compared. A field neither entry carries is left out.
+  - `summaryEn` says it in one line, with both values: "What differs: receipt no. (RB-12 vs RB-11) and entered by (Meena vs Rita). Same: amount, payment date, student / title, student id and branch." `summaryHi` gives the short Hindi ("अलग: रसीद नं., किसने भरा · एक जैसा: राशि, तारीख, …").
+  - **₹ effect** (`moneyEffectV12181`), worked out from what is counted now:
+    - held vs live: same money → nothing changes; two payments → ₹X more is counted;
+    - both live: same money → totals drop by ₹X; two payments → nothing changes;
+    - two student IDs: same student → the extra ID's payments belong on the kept ID, no new money.
+    - Decision cards keep their existing "Yes (count it)" / "No (duplicate)" ₹ lines.
+  - **No email or phone leaves the server.** An email becomes its name part. A mobile number in free text becomes `••••` + last 4. An admission's mobile is only compared (same / different) and sent as `hidden`.
+- **Engine wiring (`samyak_v12176_verify_engine.js`).** Who sees Verify and every write are unchanged.
+  - `GET /api/v12176/verify/decisions`: every card a person decides (`kind: 'ASK'`) gets `compare`. "This entry" is the card's subject (the held entry). The other entry is what it clashes with (`compareIdsV12181`).
+  - `GET /api/v12176/verify/list`: every card gets `compare` (`ref_id` vs `dup_of`) and its `effect`.
+- **Open the entry (client `samyak-v12176-verify.js`).** Each entry ID on a card is a button. It uses screens that already exist, with the person's usual access. No new data route is added.
+  - `FORM`: a counted (live) form opens Students → Submitted Forms (`GET /api/v735/submitted-forms`). The search is set to that ID, all dates, all branches, page 1, and the row is expanded. It goes through the existing `window.jumpAndResolveV760('STUDENTS', 'SUBMITTED_FORMS', id)`.
+  - `RECEIPT`: a fee form with a receipt opens the same Submitted Forms row, where its 🧾 Receipt button is. The paused digital fee receipt routes (`/api/v12132/receipts/*`, `/verify-receipt/:receiptNo`, HTTP 403) are never called.
+  - `STUDENT`: a student ID opens Student 360 (`window.openStudent360ModalV12144` → `GET /api/v83/student-360/:id`). If that function is missing, it falls back to the Students → Directory search.
+  - `DETAILS`: a held entry is not listed in Submitted Forms, which shows counted entries only. An entry that no longer exists has no screen either. For these, the card shows the full entry read-only and says why.
+  - Opening a screen closes the Verify panel. A note says "Tap ✅ Verify to come back".
+- **Busy database = 503, not 500.** Two `500`s were seen when a fresh instance's first Verify load hit the 6.5 s pool guard (`PG_POOL_FAST_GUARD_V983_6500MS`).
+  - The guard now answers a pool-guard, connect or statement timeout with `503` + `busy: true`, `code: 'VERIFY_BUSY_V12181'`, "Verify is busy — try again in a few seconds." and `Retry-After: 5` (`isPoolBusyErrorV12181`).
+  - The badge (`/count`, soft) still answers `200 ok:false`. Any other error is still `500`.
+  - `loadAllCachedV12176` now serves the last good rows while a refresh runs, as the classification cache already did.
+  - After an answer (`clearAllCacheV12176`), the next load waits for fresh rows, so the person sees their own answer.
+  - A failed background refresh is handled, never left as an unhandled rejection. This also applies to `classifiedCachedV12176`.
+- **Unchanged:** who sees Verify (Shankar, the Sub-Admins Monika / Meghna, the CMD), the answer / decide writes (append-only `samyak_verify_answers_v12176`), `SAMYAK_V12176_SETTLE_WRITES` (OFF) and `SAMYAK_V12176_AUTO_VERIFY_TWINS` (preview). No new table or DB write. GAS `@352` and the digital fee receipt pause are untouched.
+- **P1 staff blockers fixed in the same client file** (TKT-2026-1218, Head Office: "can't click any button" on `/#/students/submitted_forms`; TKT-2026-1216, Head Office Sub-Admin: "not able to verify, don't show what I can't verify").
+  - Root cause: the panel opened by itself once per session when its count arrived. That was often after the person had already opened another screen. On desktop it hid the stage; on a phone it is a full-screen sheet. It closed only on top-menu / sidebar clicks. So the URL said Submitted Forms while the screen showed Verify, with disabled "CMD decides" buttons and disabled 0-item tabs.
+  - **Verify never opens by itself now.** The ✅ Verify pin and its badge stay; the panel opens only when the pin is tapped. The `s176AutoOpened` session key is gone.
+  - **Any route change closes it:** `hashchange`, `popstate`, and every `window.navV700` call (`hookRouteClose`). The hook keeps other modules' markers on the function (`__s167`, `__v890Wrapped`, …), so a module that re-hooks on a timer does not wrap again in a loop.
+  - **Non-CMD viewers no longer see what they cannot act on.** Shankar and the Sub-Admins see only the "Needs Shankar" group (the groups we close from evidence need the CMD's settle, which is switched off). Tabs with 0 items are not shown. The CMD still sees all four groups.
+  - Who sees and answers Verify is unchanged. The release robot's `nav()` still closes the panel itself, and its hidden-stage check stays.
+- Gate 196 E5 now looks for the v12.1.81 route-close hook (`__s181CloseVerify`) in the boot bundle instead of the removed `s176AutoOpened` key. The Kanha error catalog was rebuilt (`samyak_v12175_error_catalog.json`, 2,252 entries; adds the "Verify is busy" message).
+- Boot bundle rebuilt: `samyak-boot-v12154.359b2e9fc7.js`. Tests: `portal/tests/test_v12181_gate200_verify_cards_suite.js`.
+
 ### 2.56 v12.1.82 Staff ticket bug batch (Gate 202) — **IN BUILD**
 
 Branch `fix/v12.1.82-ticket-bugs` off `f4fed89` (= v12.1.80 build). NOT DEPLOYED. Three staff tickets from the in-portal ticket system (`samyak_v1219_tickets`).

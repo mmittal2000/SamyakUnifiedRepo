@@ -1,8 +1,8 @@
 {
  "version": "v12.1.75",
  "generatedFrom": "portal/server/*.js (error: literals + code: constants)",
- "files": 213,
- "count": 2285,
+ "files": 214,
+ "count": 2286,
  "entries": [
   {
    "seen": 1,
@@ -793,7 +793,7 @@
    "message": "Answer must be Yes or No.",
    "status": 400,
    "file": "portal/server/samyak_v12176_verify_engine.js",
-   "line": 394,
+   "line": 433,
    "id": "E0088"
   },
   {
@@ -2071,7 +2071,7 @@
    "message": "Choose PROVEN_DUPLICATE, RELEASE or PARTNER_JV.",
    "status": 400,
    "file": "portal/server/samyak_v12176_verify_engine.js",
-   "line": 497,
+   "line": 536,
    "id": "E0230"
   },
   {
@@ -2125,7 +2125,7 @@
    "message": "Choose Yes (count it) or No (it is a duplicate).",
    "status": 400,
    "file": "portal/server/samyak_v12176_verify_engine.js",
-   "line": 455,
+   "line": 494,
    "id": "E0236"
   },
   {
@@ -11134,7 +11134,7 @@
    "message": "Unknown category.",
    "status": 400,
    "file": "portal/server/samyak_v12176_verify_engine.js",
-   "line": 364,
+   "line": 403,
    "id": "E1237"
   },
   {
@@ -12880,7 +12880,7 @@
    "message": "Sign in required.",
    "status": 401,
    "file": "portal/server/samyak_v12176_verify_engine.js",
-   "line": 314,
+   "line": 346,
    "id": "E1431"
   },
   {
@@ -12934,7 +12934,7 @@
    "message": "Automatic twin settle is \"…\" — it lists what it would settle; the CMD turns it on.",
    "status": 423,
    "file": "portal/server/samyak_v12176_verify_engine.js",
-   "line": 476,
+   "line": 515,
    "id": "E1437"
   },
   {
@@ -14464,7 +14464,7 @@
    "message": "This is for the CMD only.",
    "status": 403,
    "file": "portal/server/samyak_v12176_verify_engine.js",
-   "line": 316,
+   "line": 348,
    "id": "E1607"
   },
   {
@@ -19234,7 +19234,7 @@
    "message": "Money changes are switched off. They need the CMD's explicit yes (server switch).",
    "status": 423,
    "file": "portal/server/samyak_v12176_verify_engine.js",
-   "line": 477,
+   "line": 516,
    "id": "E2137"
   },
   {
@@ -19756,7 +19756,7 @@
    "message": "The system settles this one — nothing to answer.",
    "status": 409,
    "file": "portal/server/samyak_v12176_verify_engine.js",
-   "line": 459,
+   "line": 498,
    "id": "E2195"
   },
   {
@@ -20107,7 +20107,7 @@
    "message": "This group is closed from evidence; its money changes need the CMD (settle).",
    "status": 409,
    "file": "portal/server/samyak_v12176_verify_engine.js",
-   "line": 411,
+   "line": 450,
    "id": "E2234"
   },
   {
@@ -20283,12 +20283,21 @@
   },
   {
    "seen": 1,
+   "code": "VERIFY_BUSY_V12181",
+   "message": "Verify is busy — try again in a few seconds.",
+   "status": 503,
+   "file": "portal/server/samyak_v12176_verify_engine.js",
+   "line": 363,
+   "id": "E2254"
+  },
+  {
+   "seen": 1,
    "code": "VERIFY_SHANKAR_CMD_ONLY_V12176",
    "message": "Verify is answered by Shankar (Accounts), the Sub-Admins and the CMD only.",
    "status": 403,
    "file": "portal/server/samyak_v12176_verify_engine.js",
-   "line": 315,
-   "id": "E2254"
+   "line": 347,
+   "id": "E2255"
   },
   {
    "seen": 2,
@@ -20297,7 +20306,7 @@
    "status": 403,
    "file": "portal/server/samyak_v700_apple_os_engine.js",
    "line": 3907,
-   "id": "E2255"
+   "id": "E2256"
   },
   {
    "seen": 1,
@@ -20306,7 +20315,7 @@
    "status": 403,
    "file": "portal/server/samyak_v700_apple_os_engine.js",
    "line": 4006,
-   "id": "E2256"
+   "id": "E2257"
   },
   {
    "seen": 1,
@@ -20315,7 +20324,7 @@
    "status": 403,
    "file": "portal/server/samyak_v700_apple_os_engine.js",
    "line": 3908,
-   "id": "E2257"
+   "id": "E2258"
   },
   {
    "seen": 3,
@@ -20324,7 +20333,7 @@
    "status": 403,
    "file": "portal/server/samyak_v1040_all_in_one_intel_vault_ux_engine.js",
    "line": 687,
-   "id": "E2258"
+   "id": "E2259"
   },
   {
    "seen": 1,
@@ -20333,7 +20342,7 @@
    "status": 403,
    "file": "portal/server/samyak_v700_apple_os_engine.js",
    "line": 4026,
-   "id": "E2259"
+   "id": "E2260"
   },
   {
    "seen": 1,
@@ -20342,7 +20351,7 @@
    "status": 403,
    "file": "portal/server/samyak_v700_apple_os_engine.js",
    "line": 4027,
-   "id": "E2260"
+   "id": "E2261"
   },
   {
    "seen": 1,
@@ -20351,7 +20360,7 @@
    "status": 403,
    "file": "portal/server/samyak_v1040_all_in_one_intel_vault_ux_engine.js",
    "line": 694,
-   "id": "E2261"
+   "id": "E2262"
   },
   {
    "seen": 1,
@@ -20360,7 +20369,7 @@
    "status": 403,
    "file": "portal/server/samyak_v1040_all_in_one_intel_vault_ux_engine.js",
    "line": 695,
-   "id": "E2262"
+   "id": "E2263"
   },
   {
    "seen": 1,
@@ -20368,8 +20377,8 @@
    "message": "View-As is read-only.",
    "status": 403,
    "file": "portal/server/samyak_v12176_verify_engine.js",
-   "line": 408,
-   "id": "E2263"
+   "line": 447,
+   "id": "E2264"
   },
   {
    "seen": 2,
@@ -20377,8 +20386,8 @@
    "message": "View-As is read-only. Sign in as yourself to answer.",
    "status": 403,
    "file": "portal/server/samyak_v12176_verify_engine.js",
-   "line": 389,
-   "id": "E2264"
+   "line": 428,
+   "id": "E2265"
   },
   {
    "seen": 1,
@@ -20387,7 +20396,7 @@
    "status": 422,
    "file": "portal/server/samyak_v12173_release_engine.js",
    "line": 761,
-   "id": "E2265"
+   "id": "E2266"
   },
   {
    "seen": 1,
@@ -20396,7 +20405,7 @@
    "status": 403,
    "file": "portal/server/samyak_v1190_brand_owned_student_voc_engine.js",
    "line": 886,
-   "id": "E2266"
+   "id": "E2267"
   },
   {
    "seen": 1,
@@ -20405,7 +20414,7 @@
    "status": 403,
    "file": "portal/server/samyak_v1190_brand_owned_student_voc_engine.js",
    "line": 887,
-   "id": "E2267"
+   "id": "E2268"
   },
   {
    "seen": 1,
@@ -20414,7 +20423,7 @@
    "status": 403,
    "file": "portal/server/samyak_v1145_wa_4channel_wati_hub_engine.js",
    "line": 347,
-   "id": "E2268"
+   "id": "E2269"
   },
   {
    "seen": 1,
@@ -20423,7 +20432,7 @@
    "status": 403,
    "file": "portal/server/samyak_v1145_wa_4channel_wati_hub_engine.js",
    "line": 384,
-   "id": "E2269"
+   "id": "E2270"
   },
   {
    "seen": 1,
@@ -20432,7 +20441,7 @@
    "status": 403,
    "file": "portal/server/samyak_v1145_wa_4channel_wati_hub_engine.js",
    "line": 504,
-   "id": "E2270"
+   "id": "E2271"
   },
   {
    "seen": 2,
@@ -20441,7 +20450,7 @@
    "status": 403,
    "file": "portal/server/samyak_v1145_wa_4channel_wati_hub_engine.js",
    "line": 423,
-   "id": "E2271"
+   "id": "E2272"
   },
   {
    "seen": 1,
@@ -20450,7 +20459,7 @@
    "status": 403,
    "file": "portal/server/samyak_v1145_wa_4channel_wati_hub_engine.js",
    "line": 354,
-   "id": "E2272"
+   "id": "E2273"
   },
   {
    "seen": 1,
@@ -20459,7 +20468,7 @@
    "status": 403,
    "file": "portal/server/samyak_v1145_wa_4channel_wati_hub_engine.js",
    "line": 355,
-   "id": "E2273"
+   "id": "E2274"
   },
   {
    "seen": 1,
@@ -20468,7 +20477,7 @@
    "status": 403,
    "file": "portal/server/samyak_v12135_night_build_master_engine.js",
    "line": 1231,
-   "id": "E2274"
+   "id": "E2275"
   },
   {
    "seen": 1,
@@ -20477,7 +20486,7 @@
    "status": 403,
    "file": "portal/server/samyak_v12135_night_build_master_engine.js",
    "line": 1191,
-   "id": "E2275"
+   "id": "E2276"
   },
   {
    "seen": 1,
@@ -20486,7 +20495,7 @@
    "status": 403,
    "file": "portal/server/samyak_v12135_night_build_master_engine.js",
    "line": 1204,
-   "id": "E2276"
+   "id": "E2277"
   },
   {
    "seen": 1,
@@ -20495,7 +20504,7 @@
    "status": 403,
    "file": "portal/server/samyak_v1013_zero_drift_sheet_lock_and_rupee_watchdog.js",
    "line": 244,
-   "id": "E2277"
+   "id": "E2278"
   },
   {
    "seen": 1,
@@ -20504,7 +20513,7 @@
    "status": 403,
    "file": "portal/server/samyak_v1013_zero_drift_sheet_lock_and_rupee_watchdog.js",
    "line": 245,
-   "id": "E2278"
+   "id": "E2279"
   },
   {
    "seen": 1,
@@ -20512,8 +20521,8 @@
    "message": "This one is closed from evidence — nothing to answer.",
    "status": 409,
    "file": "portal/server/samyak_v12176_verify_engine.js",
-   "line": 398,
-   "id": "E2279"
+   "line": 437,
+   "id": "E2280"
   },
   {
    "seen": 1,
@@ -20522,7 +20531,7 @@
    "status": 400,
    "file": "portal/server/samyak_v12145_pulse_hrms_engine.js",
    "line": 998,
-   "id": "E2280"
+   "id": "E2281"
   },
   {
    "seen": 1,
@@ -20531,7 +20540,7 @@
    "status": 400,
    "file": "portal/server/samyak_v12145_pulse_hrms_engine.js",
    "line": 999,
-   "id": "E2281"
+   "id": "E2282"
   },
   {
    "seen": 1,
@@ -20540,7 +20549,7 @@
    "status": 403,
    "file": "portal/server/samyak_v1219_helpdesk_ticketing_engine.js",
    "line": 897,
-   "id": "E2282"
+   "id": "E2283"
   },
   {
    "seen": 1,
@@ -20549,7 +20558,7 @@
    "status": 403,
    "file": "portal/server/samyak_v1219_helpdesk_ticketing_engine.js",
    "line": 898,
-   "id": "E2283"
+   "id": "E2284"
   },
   {
    "seen": 1,
@@ -20558,7 +20567,7 @@
    "status": 403,
    "file": "portal/server/samyak_v12145_pulse_hrms_engine.js",
    "line": 1523,
-   "id": "E2284"
+   "id": "E2285"
   },
   {
    "seen": 1,
@@ -20567,7 +20576,7 @@
    "status": 400,
    "file": "portal/server/samyak_v1047_locked_hisab_form_rbac_ux_engine.js",
    "line": 1155,
-   "id": "E2285"
+   "id": "E2286"
   }
  ]
 }
