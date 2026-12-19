@@ -78,6 +78,9 @@ const JAIPUR_NEARBY_CLUSTERS_V750 = {
 
 function getNearbySisterBranchesV750(branchCanon) {
   const low = String(branchCanon || '').toLowerCase();
+  // v12.1.78: these clusters are Jaipur's. "RJ - Ajmer - Vaishali Nagar" contains "vaishali nagar" but is another city.
+  const cityPartV12178 = low.split(/\s+-\s+/);
+  if (cityPartV12178.length >= 3 && cityPartV12178[1].trim() !== 'jaipur') return branchCanon ? [branchCanon] : [];
   for (const [areaKey, cluster] of Object.entries(JAIPUR_NEARBY_CLUSTERS_V750)) {
     if (low.includes(areaKey)) return cluster;
   }
@@ -1570,6 +1573,26 @@ const PAN_INDIA_BILINGUAL_ALIASES_V750 = [
 
 const CLOSED_CITY_HYBRID_REDIRECT_RE_V750 = /\b(udaipur|sambalpur|hyderabad|kothapet|bengaluru|bangalore|kengeri|chennai|t[-\s]*nagar|srinagar|mandi|anantapur|anantpur|beawar|behror|neem\s*ka\s*thana|nagpur|wardha)\b|उदयपुर|संबलपुर|हैदराबाद|बेंगलुरु|चेन्नई|श्रीनगर|नागपुर|ब्यावर|नीम\s*का\s*थाना/i;
 
+// v12.1.78 (CMD 19-Dec-2026, area + city): an area alias such as /\bvaishali\b/ belongs to ONE city. When the caller
+// names another city ("Vaishali Nagar, Ajmer") the alias is skipped; the same area in the named city is used only when
+// that exact centre exists. "Ajmer Road" / "DCM Ajmer RD" is a Jaipur road, not the city of Ajmer.
+const CITY_WORDS_V12178 = { ajmer: /\bajmer\b|अजमेर/i, jaipur: /\bjaipur\b|जयपुर/i, kota: /\bkota\b|कोटा/i, jodhpur: /\bjodhpur\b|जोधपुर/i, alwar: /\balwar\b|अलवर/i, sikar: /\bsikar\b|सीकर/i, udaipur: /\budaipur\b|उदयपुर/i, delhi: /\bdelhi\b|दिल्ली/i, indore: /\bindore\b|इंदौर/i, bhilwara: /\bbhilwara\b|भीलवाड़ा/i };
+function otherCityNamedV12178(text, aliasCity) {
+  const t = String(text || '').replace(/\b(dcm\s+)?ajmer\s*(road|rd)\b|अजमेर\s*रोड/gi, ' ');
+  const own = String(aliasCity || '').toLowerCase();
+  for (const [city, rx] of Object.entries(CITY_WORDS_V12178)) {
+    if (city === own || (own === 'new delhi' && city === 'delhi')) continue;
+    if (rx.test(t)) return city;
+  }
+  return '';
+}
+function sameAreaInCityV12178(activeList, al, city) {
+  return (activeList || []).find((b) => {
+    const pts = String(b).split(/\s+-\s+/);
+    return pts.length >= 3 && pts[1].trim().toLowerCase() === city && al.rx.test(pts.slice(2).join(' - '));
+  }) || '';
+}
+
 function resolveActiveBranchFromConversationV750({ branchHint = '', city = '', state = '', utterance = '', history = [] } = {}) {
   const activeList = loadActivePanIndiaBranchesV750();
   const convoText = `${utterance || ''} ${(history || []).slice(-4).map(h => h.text || '').join(' ')}`;
@@ -1587,6 +1610,12 @@ function resolveActiveBranchFromConversationV750({ branchHint = '', city = '', s
 
   for (const al of PAN_INDIA_BILINGUAL_ALIASES_V750) {
     if (al.rx.test(convoText)) {
+      const otherCity = al.exactArea ? otherCityNamedV12178(convoText, al.city) : '';
+      if (otherCity) {
+        const there = sameAreaInCityV12178(activeList, al, otherCity);
+        if (there) return { branchCanon: there, matchedCity: otherCity, cityBranches: cachedActiveBranchesByCityV750[otherCity] || [there], needsAreaDisambiguation: false, closedOrUnservedCityRedirect: false };
+        continue;
+      }
       const cityBrs = cachedActiveBranchesByCityV750[al.city] || [al.branch];
       return {
         branchCanon: al.branch,
@@ -1614,6 +1643,12 @@ function resolveActiveBranchFromConversationV750({ branchHint = '', city = '', s
     }
     for (const al of PAN_INDIA_BILINGUAL_ALIASES_V750) {
       if (al.rx.test(hintRaw)) {
+        const otherCity = al.exactArea ? otherCityNamedV12178(hintRaw, al.city) : '';
+        if (otherCity) {
+          const there = sameAreaInCityV12178(activeList, al, otherCity);
+          if (there) return { branchCanon: there, matchedCity: otherCity, cityBranches: cachedActiveBranchesByCityV750[otherCity] || [there], needsAreaDisambiguation: false, closedOrUnservedCityRedirect: false };
+          continue;
+        }
         const cityBrs = cachedActiveBranchesByCityV750[al.city] || [al.branch];
         return {
           branchCanon: al.branch,
@@ -4703,6 +4738,7 @@ module.exports = {
   generateHumanVoiceTurnV510,
   loadActivePanIndiaBranchesV750,
   resolveActiveBranchFromConversationV750,
+  getNearbySisterBranchesV750, // v12.1.78: exported for Gate 197
   extractCallerIdentityAcrossTurnsV750,
   autoRecordVoiceLeadToLeadOsV750,
   SAMYAK_BRAND_AND_PLACEMENT_PACK_V750,

@@ -2595,10 +2595,10 @@ async function tryHandleV44Rpc(ctx) {
           `;
           const params = [];
           if (selectedBranch !== 'ALL_PARTNERS' && selectedBranch) {
-            const locParts = selectedBranch.split('-').map(s => s.trim()).filter(Boolean);
-            const locKw = (locParts[locParts.length - 1] || selectedBranch).toLowerCase();
-            params.push(selectedBranch.toLowerCase(), `%${locKw}%`);
-            sql += ` WHERE (LOWER(TRIM(${cBr})) = $1 OR LOWER(${cBr}) LIKE $2)`;
+            // v12.1.78: exact branch identity (code / name / Branch Master aliases) — was LIKE '%<area>%'.
+            const idV12178 = require('./samyak_v12178_branch_identity');
+            params.push(idV12178.branchKeysV12178(selectedBranch), idV12178.branchNormKeysV12178(selectedBranch));
+            sql += ` WHERE (LOWER(TRIM(COALESCE(${cBr}::text, ''))) = ANY($1::text[]) OR REGEXP_REPLACE(LOWER(COALESCE(${cBr}::text, '')), '[^a-z0-9]+', '', 'g') = ANY($2::text[]))`;
           }
           sql += ` ORDER BY enrollment_id DESC LIMIT 350`;
           const sr = await pool.query(sql, params);
@@ -2625,7 +2625,7 @@ async function tryHandleV44Rpc(ctx) {
               const bLow = cleanStr(r.branch).toLowerCase();
               if (!bLow || boSetLow.has(bLow) || /corporate office|head office/i.test(bLow)) return false;
               if (selectedBranch === 'ALL_PARTNERS') return true;
-              return bLow === selLow || bLow.includes(selLow) || selLow.includes(bLow);
+              return bLow === selLow || require('./samyak_v12178_branch_identity').scopeMatchV12178(bLow, selLow, () => bLow.includes(selLow) || selLow.includes(bLow)); // v12.1.78
             });
           for (const st of students) {
             totalDueRs += st.due;
@@ -2639,10 +2639,10 @@ async function tryHandleV44Rpc(ctx) {
         let cSql = `SELECT cert_uid, enrollment_id, full_name, cert_course, branch, queue_stage, row_json FROM mumbai_certificates_v34 WHERE is_brand_owned = FALSE`;
         const cParams = [];
         if (selectedBranch !== 'ALL_PARTNERS' && selectedBranch) {
-          const locParts = selectedBranch.split('-').map(s => s.trim()).filter(Boolean);
-          const locKw = (locParts[locParts.length - 1] || selectedBranch).toLowerCase();
-          cParams.push(`%${locKw}%`);
-          cSql += ` AND LOWER(COALESCE(branch, '')) LIKE $1`;
+          // v12.1.78: exact branch identity (was LIKE '%<area>%' — Ajmer's and Jaipur's Vaishali Nagar).
+          const idV12178c = require('./samyak_v12178_branch_identity');
+          cParams.push(idV12178c.branchKeysV12178(selectedBranch), idV12178c.branchNormKeysV12178(selectedBranch));
+          cSql += ` AND (LOWER(TRIM(COALESCE(branch, ''))) = ANY($1::text[]) OR LOWER(TRIM(COALESCE(branch_canon, ''))) = ANY($1::text[]) OR REGEXP_REPLACE(LOWER(COALESCE(branch, '')), '[^a-z0-9]+', '', 'g') = ANY($2::text[]))`;
         }
         cSql += ` ORDER BY submit_ms DESC LIMIT 100`;
         const cRes = await pool.query(cSql, cParams);
@@ -2998,7 +2998,7 @@ async function tryHandleV44Rpc(ctx) {
             const owners = Array.isArray(r.owner_emails) ? r.owner_emails : [];
             if (owners.some(oe => resolveCanonicalLoginEmail(oe) === em)) return true;
             const br = cleanStr(r.branch).toLowerCase();
-            return br && allowedBrs.length <= 3 && allowedBrs.some(ab => br === ab || br.includes(ab) || ab.includes(br));
+            return br && allowedBrs.length <= 3 && allowedBrs.some(ab => br === ab || require('./samyak_v12178_branch_identity').scopeMatchV12178(br, ab, () => br.includes(ab) || ab.includes(br)));
           });
           myOpenFlags = matched.slice(0, 6).map(r => ({
             id: r.flag_id,
@@ -4045,7 +4045,7 @@ async function tryHandleV44Rpc(ctx) {
       if (canAll) return true;
       if (resolveCanonicalLoginEmail(r.submitted_by_email) === viewerEm) return true;
       const br = cleanStr(r.branch).toLowerCase();
-      return br && allowedBrs.some(ab => br === ab || br.includes(ab) || ab.includes(br));
+      return br && allowedBrs.some(ab => br === ab || require('./samyak_v12178_branch_identity').scopeMatchV12178(br, ab, () => br.includes(ab) || ab.includes(br)));
     });
 
     if (fnName === 'getAuthorizedSubmittedFormsReadOnlyV450') {
@@ -4213,7 +4213,7 @@ async function tryHandleV44Rpc(ctx) {
     const filtered = rows.filter(r => {
       if (canAll) return true;
       const br = cleanStr(r.branch).toLowerCase();
-      if (br && allowedBrs.some(ab => br === ab || br.includes(ab) || ab.includes(br))) return true;
+      if (br && allowedBrs.some(ab => br === ab || require('./samyak_v12178_branch_identity').scopeMatchV12178(br, ab, () => br.includes(ab) || ab.includes(br)))) return true;
       const owners = Array.isArray(r.owner_emails) ? r.owner_emails : [];
       return owners.some(oe => resolveCanonicalLoginEmail(oe) === viewerEm);
     });
@@ -4270,7 +4270,7 @@ async function tryHandleV44Rpc(ctx) {
       if (reviewer || (user && user.canViewAllBranches)) return true;
       if (subEm === viewerEm) return true;
       const br = cleanStr(r.branch).toLowerCase();
-      return br && allowedBrs.some(ab => br === ab || br.includes(ab) || ab.includes(br));
+      return br && allowedBrs.some(ab => br === ab || require('./samyak_v12178_branch_identity').scopeMatchV12178(br, ab, () => br.includes(ab) || ab.includes(br)));
     });
 
     const pendingOnlyCount = scoped.filter(r => !/APPROV|RESOLV|DONE|REJECT/i.test(cleanStr(r.status))).length;

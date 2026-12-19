@@ -450,11 +450,11 @@ async function queryScopedMvRows(pool, mvName, actor) {
     if (!allowedLow.length) {
       const pLow = cleanLow(actor.primaryBranch);
       if (!pLow) return [];
-      return rows.filter((r) => cleanLow(r.branch_code).includes(pLow) || pLow.includes(cleanLow(r.branch_code)));
+      return rows.filter((r) => require('./samyak_v12178_branch_identity').scopeMatchV12178(r.branch_code, pLow, () => cleanLow(r.branch_code).includes(pLow) || pLow.includes(cleanLow(r.branch_code)))); // v12.1.78
     }
     return rows.filter((r) => {
       const bLow = cleanLow(r.branch_code);
-      return allowedLow.some((a) => bLow === a || bLow.includes(a) || a.includes(bLow));
+      return allowedLow.some((a) => bLow === a || require('./samyak_v12178_branch_identity').scopeMatchV12178(bLow, a, () => bLow.includes(a) || a.includes(bLow))); // v12.1.78
     });
   };
 

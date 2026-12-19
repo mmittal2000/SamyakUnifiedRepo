@@ -91,7 +91,7 @@ function branchAllowedV12155(scope, branch) {
   if (scope.seeAll) return true;
   const k = compact(branch);
   if (!k) return false;
-  return scope.branchKeys.some((b) => b === k || k.includes(b) || b.includes(k));
+  return scope.branchKeys.some((b) => b === k || require('./samyak_v12178_branch_identity').scopeMatchV12178(k, b, () => k.includes(b) || b.includes(k))); // v12.1.78: area + city
 }
 
 async function safeRows(pool, sql, params) {

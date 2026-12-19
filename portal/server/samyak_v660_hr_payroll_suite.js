@@ -384,10 +384,10 @@ async function tryHandleV660SuiteRpc({ fnName, args, pool, resolveVerifiedUser, 
       const n = cleanStr(br).toLowerCase().replace(/[^a-z0-9]/g, '');
       if (!n) return false;
       if (allowedNorm.has(n)) return true;
-      for (const a of allowedNorm) {
-        if (a && (n.includes(a) || a.includes(n))) return true;
-      }
-      return false;
+      // v12.1.78: exact branch identity only — the old two-way substring test let "vaishali" (Jaipur legacy code) match
+      // an "RJ - Ajmer - Vaishali Nagar" viewer.
+      const idV12178 = require('./samyak_v12178_branch_identity');
+      return idV12178.branchInScopeV12178(br, allowedBranches.concat(Array.isArray(user.allowedBranches) ? user.allowedBranches : []));
     };
 
     const studentsMap = new Map();
@@ -466,8 +466,13 @@ async function tryHandleV660SuiteRpc({ fnName, args, pool, resolveVerifiedUser, 
           whereClauses.push(`(${subOr.join(' OR ')})`);
         }
         if (brFilter && brFilter !== 'ALL') {
-          params.push(`%${brFilter.split(' - ').pop().trim()}%`);
-          whereClauses.push(`${cBr} ILIKE $${params.length}`);
+          // v12.1.78: exact branch identity (full name / code / Branch Master aliases) — never ILIKE '%<area>%'
+          // (Ajmer's and Jaipur's Vaishali Nagar share the area name).
+          const idV12178 = require('./samyak_v12178_branch_identity');
+          params.push(idV12178.branchKeysV12178(brFilter));
+          const pKeys = `$${params.length}`;
+          params.push(idV12178.branchNormKeysV12178(brFilter));
+          whereClauses.push(`(LOWER(TRIM(COALESCE(${cBr}::text, ''))) = ANY(${pKeys}::text[]) OR REGEXP_REPLACE(LOWER(COALESCE(${cBr}::text, '')), '[^a-z0-9]+', '', 'g') = ANY($${params.length}::text[]))`);
         }
 
         const sqlAdm = `
@@ -524,7 +529,8 @@ async function tryHandleV660SuiteRpc({ fnName, args, pool, resolveVerifiedUser, 
     }
     if (brFilter && brFilter !== 'ALL') {
       const bfLow = brFilter.toLowerCase();
-      list = list.filter(s => s.branch.toLowerCase() === bfLow || s.branch.toLowerCase().includes(bfLow));
+      const idV12178 = require('./samyak_v12178_branch_identity');
+      list = list.filter(s => s.branch.toLowerCase() === bfLow || idV12178.sameBranchV12178(s.branch, brFilter)); // v12.1.78: exact identity
     }
 
     const totalBeforeDueFilter = list.length;
@@ -996,7 +1002,7 @@ async function tryHandleV660SuiteRpc({ fnName, args, pool, resolveVerifiedUser, 
     if (!canAll) {
       reqs = reqs.filter(r => {
         const bLow = cleanStr(r.branch_name).toLowerCase();
-        return cleanStr(r.requested_by).toLowerCase() === auth.email || allowedLow.some(ab => bLow.includes(ab) || ab.includes(bLow));
+        return cleanStr(r.requested_by).toLowerCase() === auth.email || allowedLow.some(ab => require('./samyak_v12178_branch_identity').scopeMatchV12178(bLow, ab, () => bLow.includes(ab) || ab.includes(bLow))); // v12.1.78
       });
     }
 
@@ -1076,7 +1082,7 @@ async function tryHandleV660SuiteRpc({ fnName, args, pool, resolveVerifiedUser, 
 
     // Partners see ONLY their own onboarding center; Franchise/PM/CMD/Accounts see all 18 launch centers
     const visibleDeals = auth.isPartner
-      ? allDeals.filter(dl => allowedLow.some(ab => cleanStr(dl.branchCode).toLowerCase().includes(ab) || ab.includes(cleanStr(dl.branchCode).toLowerCase())))
+      ? allDeals.filter(dl => allowedLow.some(ab => require('./samyak_v12178_branch_identity').scopeMatchV12178(dl.branchCode, ab, () => cleanStr(dl.branchCode).toLowerCase().includes(ab) || ab.includes(cleanStr(dl.branchCode).toLowerCase())))) // v12.1.78
       : allDeals;
 
     const reqDealId = cleanStr((args && args[1] && args[1].dealId) || '');
@@ -1196,7 +1202,7 @@ async function tryHandleV660SuiteRpc({ fnName, args, pool, resolveVerifiedUser, 
 
     const allowedLow = (user.allowedBranches || []).map(b => cleanStr(b).toLowerCase());
     if (auth.isPartner) {
-      alumniRows = alumniRows.filter(a => allowedLow.some(ab => cleanStr(a.branch).toLowerCase().includes(ab) || ab.includes(cleanStr(a.branch).toLowerCase())));
+      alumniRows = alumniRows.filter(a => allowedLow.some(ab => require('./samyak_v12178_branch_identity').scopeMatchV12178(a.branch, ab, () => cleanStr(a.branch).toLowerCase().includes(ab) || ab.includes(cleanStr(a.branch).toLowerCase())))); // v12.1.78
     }
 
     const activeDrives = [

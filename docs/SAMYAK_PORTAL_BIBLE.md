@@ -1472,6 +1472,49 @@ Display-only release from the read-only 12-screen visual audit of v12.1.72 (`~/D
 - **Same-day duplicate admission warning.** On the NEW admission form, a 10-digit mobile that already has an active admission created today (same course when chosen) shows an orange warning with the existing ID and a Hinglish line to use a DUE form instead. Never blocks.
 - **Merged with v12.1.77 (19-Dec-2026).** `fix/v12.1.77-portal-issues` `ec0e67d` (incl. v12.1.75 `98a63da`, v12.1.74j `590f1e8`) merged into this branch, so v12.1.76 carries Smart Kanha Ji (§2.49) and the Portal Issues Sweep (§2.50). Boot bundle rebuilt: `samyak-boot-v12154.bd3e205cab.js` (both `samyak-v12175-smart-kanha.js` and `samyak-v12176-verify.js` in the boot list and the classic tags: 46 scripts); Kanha error catalog rebuilt (2,249 entries, adds the Verify errors). Mamta = Franchise: v12.1.77's branch master reads Mamta's centres as `FRANCHISE` with owner group `MAMTA`; the Verify partner scope already maps them to FRANCHISE (no change in behaviour), the Gate 196 fixture now finds her centre by owner group. Tests on the merge: Gate 196 86 / 86 · Gate 195 156 / 156 · Gate 194 81 / 81 · Gate 193 109 / 112 (Z10, Z10b, Z11 — same three fail on `ec0e67d` alone against today's `origin/main`) · Gate 192 100 / 100 + data-trust 60 / 60 · Gate 173 158 / 158.
 
+### 2.52 `v12.1.78` Branch identity = area + city — no area-only / city-only branch match (Gate 197) — **IN BUILD** (branch `fix/v12.1.78-branch-identity` off `1fedc04` = v12.1.76 incl. v12.1.77 / v12.1.75 / v12.1.74; NOT DEPLOYED)
+
+**CMD rule (19-Dec-2026).** Area names repeat across cities. `RJ - Ajmer - Vaishali Nagar` (code `RJ_AJMER_VAISHALI_NAGAR`, Franchise, joining Mamta's owner group) and `RJ - Jaipur - Vaishali Nagar` (code `RJ_JAIPUR_VAISHALI_NAGAR`, Brand-Owned; legacy alias code `VAISHALI` → Jaipur) are different centres. `RJ - Jaipur - DCM Ajmer RD` is a Jaipur Brand-Owned centre, not Ajmer. A branch is matched only by its exact branch code, canonical name or a Branch Master alias. Never by area alone or city alone.
+
+- **Shared helper (new, read-only).** `portal/server/samyak_v12178_branch_identity.js` sits on the Branch Master (`samyak_v12163_branch_master.js`, `LIVE_V12163.rows`). It rebuilds its index on every master load.
+  - `resolveCanonicalV12178`: resolves a code, name or canonical (case and separators ignored), or a `City - Area` label with no state, to the canonical. Returns `''` when the label cannot be resolved. A key that two centres share is dropped.
+  - `sameBranchV12178`: true for an identical label, or when both sides resolve to the same canonical. An unresolved label never matches.
+  - `branchInScopeV12178`: the same test against a list of allowed branches.
+  - `branchKeysV12178`, `branchNormKeysV12178`, `branchCodesV12178`: every exact key of a centre, for SQL `= ANY($n)`.
+  - `scopeMatchV12178`: drop-in for the old two-way substring scope checks. When both sides are known, the canonical decides. A shared area or a bare city never matches. Old full names the master does not know keep their old rule.
+  - `canonicalOfUniqueAreaV12178`: used only for Sheet short labels and the Mamta royalty write guard. It resolves an area that exactly one centre has.
+- **Fixes (file → rule).**
+  1. Privacy scrubber for every `/api` answer (`samyak_v12174_privacy_lock_engine.js`, `roleScopeForViewerV12174` / `scrubRoleDataV12174`). The "last two tokens" fallback (`lastSegV12174` / `allowedTails`) and the `endsWith` test are gone. A record stays only on an exact key or the same Branch Master centre. Legacy `VAISHALI` rows now show for Jaipur viewers and never for Ajmer.
+  2. Muse cross-branch firewall (`samyak_v12113_muse_diagnose_engine.js`, `isBranchAllowedForViewer`). `normBranchKey` is removed (it stripped state codes and "jaipur", then tested substrings). The firewall now uses `sameBranchV12178`.
+  3. Student Directory SQL scope (`samyak_v700_apple_os_engine.js`, `queryStudentsDirectoryV700`). The area-only `LIKE ANY('%vaishalinagar%')` patterns are dropped. Every exact code, name and alias of the viewer's centre is bound instead, so `VAISHALI` still shows for Jaipur.
+  4. Hiring requisitions (`samyak_v710_spatial_gamified_engine.js`, `branchMatchesLocalV710`). The last-segment and two-way substring rules are replaced by `sameBranchV12178`.
+  5. HR student list (`samyak_v660_hr_payroll_suite.js`, `queryStudentsMasterPageV660`). `ILIKE '%<last segment>%'` is replaced by exact keys. The `checkBr` two-way substring and the branch post-filter now use exact identity.
+  6. **Money:** Partner 360 and royalty gross (`samyak_v12130_partner360_meetings_royalty_engine.js`). `computeLiveBranchPgActuals` feeds the gross on `GET /royalty` and `POST /royalty/mark-paid`. The `/360` reads (admissions, leads, certificates, onboarding, tickets, welcome kits, meetings, receipts) used `LIKE '%<city>%'`, so `%ajmer%` also hit DCM Ajmer RD. They now use `= ANY(exact keys)`. `resolvePartnerMeta` resolves an exact code, name or alias only (no `LIKE '%key%' LIMIT 1`). An unknown key answers `404 PARTNER_BRANCH_NOT_FOUND_V12178` on `/360`, `/royalty` and `/royalty/mark-paid`.
+  7. Mamta royalty write guard (`samyak_v12177_mamta_royalty.js`, `isMamtaRoyaltyKeyV12177`). The `mamtaGroupSetLow.some(m => m.includes(key))` substring test is replaced by Branch Master identity: exact, `City - Area`, or an area that exactly one centre has. `Vaishali Nagar` (shared) and bare city names never count as hers.
+  8. Sheet-echo expense twin (`samyak_v12143_ticket_sweep_helpers.js`, `sameBranchV12143`). Both sides must resolve to the same centre. A Sheet short label pairs only when exactly one centre has that area (`Gopalpura` still pairs; `Vaishali Nagar` never does).
+  9. Closed-transfer guard (`samyak_v700_apple_os_engine.js`, `isClosedXferBranchV835`). The guard `/vaishali nagar/ && (/jaipur|^rj/)` also caught Ajmer. Now Jaipur's Vaishali Nagar (name, code, `VAISHALI`) is never closed. Any other Vaishali Nagar follows its own Branch Master status, so Ajmer is not closed while ACTIVE, even though the old v7.80 seed row says "Closed".
+  10. Voice AI (`voice_ai_engine_v510.js`, `resolveActiveBranchFromConversationV750`). An exact-area alias (`/\bvaishali\b/` → Jaipur) is skipped when the caller names another city. "Ajmer Road" and "DCM Ajmer RD" do not count as Ajmer. The same area in the named city is used only if that exact centre is active. The Jaipur sister-branch clusters (`getNearbySisterBranchesV750`) are no longer used for a non-Jaipur centre.
+  11. LeadOS routing (`leados_meritto_v530.js`, `routeLeadBranchV530`, used on ingest and import). Routing is an exact name, or the Branch Master canonical. Otherwise the lead goes to `RJ - Jaipur - Corporate Office (Sodala)`. The old fallback was the first seed centre, `AP - Anantpur - Ashok Nagar`. The Meritto `lead/v1/list` branch filter uses exact keys (no `LIKE '%x%'`).
+  12. `branchMatchesAllowedV733` (`samyak_v700_apple_os_engine.js`). It checks exact Branch Master identity first. The city comes from the Branch Master. An unknown city never matches (before: "same or unknown").
+- **Legacy two-way substring scopes routed through `scopeMatchV12178` (data-dependent; `VAISHALI` = 355 admissions and 355 certificates live):**
+  - `samyak_royalty_hold_v12173r.js` (`ledgerForBranchV12173R`)
+  - `samyak_v1020_zero_static_dynamic_truth_engine.js` (viewer branch filter and the tail lookup in `findBranchInMap`)
+  - `samyak_v1110_samyak_brain_mv_engine.js`
+  - `samyak_v1180_alumni_placements_career_buddy_engine.js` (×2)
+  - `samyak_v1190_brand_owned_student_voc_engine.js`
+  - `samyak_v1200_joyful_os_branch_audit_engine.js`
+  - `samyak_v12155_desks_engine.js`
+  - `samyak_v51_native_platform.js`
+  - `samyak_v640_auto_approver.js`
+  - `samyak_v660_hr_payroll_suite.js` (hiring list, onboarding deals, alumni)
+  - `samyak_v770_automations_variables_recon_and_approvals_engine.js`
+  - `samyak_v780_restored_franchise_hr_faculty_lms_engine.js`
+  - `student_360_ocr_ecosystem_v610.js` (×2)
+  - `samyak_v1218_canonical_ssot_sync_engine.js` (certificate read scope and branch filter, read only)
+  - `unified_master_v44.js` (×4 scopes, plus the partner-view admissions and certificates `LIKE '%<area>%'` → exact keys)
+- **Left as is (data-dependent, listed in Registry §57):** KPI counts `LIKE ('%'||$n||'%')` on a viewer's own full branch name (`samyak_v1110_samyak_brain_mv_engine.js` ~1295–1300, 1417, 1424, 1470; `samyak_v1150_dual_pnl_coach_engine.js` ~1460–1483); `samyak_v1210_risk_shield_brief_hardening_engine.js` branch filter `LIKE %filter%`; free-text search boxes; the dead hard-coded list `samyak_v880_unified_portal_issues_sims_care_hisab_engine.js` 82–88.
+- **No data change.** No migration, no DB write, no env flag. GAS `@352` untouched; the digital fee receipt pause is untouched. Exports added for tests only: `routeLeadBranchV530`, `getNearbySisterBranchesV750`. The Kanha error catalog was rebuilt (`samyak_v12175_error_catalog.json`, 2,250 entries). No client file changed, so the boot bundle is unchanged.
+
 ## 3. Canonical Routes & Canonical PostgreSQL Tables Registry
 
 > **Automated Drift-Check Contract:** All route paths and table/view names below match `portal/server/*.js` verbatim. Any PR adding, renaming, pausing, or removing a canonical route or table MUST update this section in the same commit.

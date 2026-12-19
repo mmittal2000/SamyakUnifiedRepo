@@ -347,7 +347,7 @@ function mountV1200JoyfulOsRoutes(app, deps = {}) {
         for (const row of (rStu && rStu.rows) || []) {
           if (!actor.isCmd && !actor.isSubAdmin) {
             const bLow = cleanLow(row.branch);
-            if (!allowedLow.some((a) => bLow === a || bLow.includes(a) || a.includes(bLow))) continue;
+            if (!allowedLow.some((a) => bLow === a || require('./samyak_v12178_branch_identity').scopeMatchV12178(bLow, a, () => bLow.includes(a) || a.includes(bLow)))) continue; // v12.1.78
           }
           entityMatches.push({
             kind: 'STUDENT',

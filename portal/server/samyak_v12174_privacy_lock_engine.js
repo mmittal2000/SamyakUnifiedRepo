@@ -283,7 +283,10 @@ function branchKeyV12174(b) {
   try { if (truthRef.normalizeCanonicalBranchKeyV12136) return truthRef.normalizeCanonicalBranchKeyV12136(raw); } catch (_e) { /* fall back */ }
   return cleanLow(raw).replace(/[^a-z0-9]+/g, '_');
 }
-const lastSegV12174 = (k) => { const parts = String(k || '').split(/[-_]+/).filter(Boolean); return parts.slice(-2).join('_'); };
+// v12.1.78: the "last two tokens" fallback (lastSegV12174) is gone — "vaishali_nagar" is both the Ajmer and the Jaipur centre.
+// A record is in scope only on an exact key or the same Branch Master centre (code / canonical / alias; area + city).
+let branchIdRefV12178 = null;
+function branchIdV12178() { if (!branchIdRefV12178) { try { branchIdRefV12178 = require('./samyak_v12178_branch_identity'); } catch (_e) { branchIdRefV12178 = {}; } } return branchIdRefV12178; }
 
 /** Same "HO terminology allowed" rule as v12.1.15 (resolvePrivacyViewerFlagsV12115), from a classifier result. */
 function isHoWordingViewerV12174(v) {
@@ -312,7 +315,7 @@ function roleScopeForViewerV12174(v) {
     dropB2bLeads: Boolean(!franchiseTeam && (branchScoped || frontline) && !v.isAccounts && !v.isAudit),
     branchScoped: Boolean(branchScoped && !franchiseTeam && allowed.length > 0),
     allowed,
-    allowedTails: allowed.map(lastSegV12174),
+    allowedRaw: (v.allowedBranches || []).map(cleanStr).filter(Boolean),
     words: !isHoWordingViewerV12174(v),
     partnerViewer: Boolean(v.isPartner || /partner/.test(roleStr))
   };
@@ -329,9 +332,9 @@ function scrubRoleDataV12174(payload, scope, routePath) {
     const k = branchKeyV12174(branch);
     if (!k || /head_?office|corporate/.test(k)) return true;
     if (!scope.allowed.length) return false;
-    if (scope.allowed.some((a) => a === k || a.endsWith(k) || k.endsWith(a))) return true;
-    const tail = lastSegV12174(k);
-    return scope.allowedTails.includes(tail);
+    if (scope.allowed.includes(k)) return true;
+    const id = branchIdV12178();
+    return Boolean(id.branchInScopeV12178 && id.branchInScopeV12178(branch, scope.allowedRaw || []));
   };
   const recordKind = (it, keyPath) => {
     if (!it || typeof it !== 'object' || Array.isArray(it)) return '';

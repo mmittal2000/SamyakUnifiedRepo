@@ -271,7 +271,7 @@ function filterIssueForViewerV770(iss, viewer, perms) {
   const branchMatch = allowedBrs.some(ab => {
     const a = cleanLow(ab).replace(/^[a-z]{2,3}\s*-\s*/i, '');
     const b = cleanLow(iss.branch).replace(/^[a-z]{2,3}\s*-\s*/i, '');
-    return a && b && (b.includes(a) || a.includes(b));
+    return Boolean(a && b && require('./samyak_v12178_branch_identity').scopeMatchV12178(iss.branch, ab, () => b.includes(a) || a.includes(b))); // v12.1.78: area + city
   });
   if (perms.isPartner) {
     return branchMatch && iss.department !== 'CMD';

@@ -852,16 +852,16 @@ function buildCompleteHiringCockpitV710(viewer, query = {}, allStudentsSample = 
   }
 
   const lens = cleanStr(query.lens || 'WE').toUpperCase();
+  // v12.1.78: exact branch identity only (code / canonical / Branch Master alias). The old last-segment ("vaishali nagar")
+  // and two-way substring rules matched Ajmer's and Jaipur's Vaishali Nagar to each other.
   const branchMatchesLocalV710 = (br, allowedList) => {
     const bLow = cleanLow(br);
     if (!bLow || !Array.isArray(allowedList) || !allowedList.length) return false;
-    const bTail = bLow.split('-').pop().trim();
     return allowedList.some(ab => {
       const al = cleanLow(ab);
       if (!al) return false;
-      if (al === 'all' || al === bLow || bLow.includes(al) || al.includes(bLow)) return true;
-      const aTail = al.split('-').pop().trim();
-      return bTail.length >= 4 && aTail.length >= 4 && bTail === aTail;
+      if (al === 'all' || al === bLow) return true;
+      return require('./samyak_v12178_branch_identity').sameBranchV12178(br, ab);
     });
   };
   let visibleReqs = canSeeFull
