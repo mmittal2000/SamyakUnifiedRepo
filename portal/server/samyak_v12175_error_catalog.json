@@ -1,7 +1,7 @@
 {
  "version": "v12.1.75",
  "generatedFrom": "portal/server/*.js (error: literals + code: constants)",
- "files": 212,
+ "files": 213,
  "count": 2285,
  "entries": [
   {
@@ -1756,7 +1756,7 @@
    "message": "Brochure unavailable",
    "status": 404,
    "file": "portal/server/samyak_v700_apple_os_engine.js",
-   "line": 4453,
+   "line": 4457,
    "id": "E0195"
   },
   {
@@ -3268,7 +3268,7 @@
    "message": "enrolmentId required",
    "status": 400,
    "file": "portal/server/samyak_v700_apple_os_engine.js",
-   "line": 4319,
+   "line": 4323,
    "id": "E0363"
   },
   {
@@ -4789,7 +4789,7 @@
    "message": "Lead ID and note summary required",
    "status": 400,
    "file": "portal/server/samyak_v700_apple_os_engine.js",
-   "line": 5520,
+   "line": 5524,
    "id": "E0532"
   },
   {
@@ -4843,7 +4843,7 @@
    "message": "leadId is required",
    "status": 400,
    "file": "portal/server/samyak_v700_apple_os_engine.js",
-   "line": 5383,
+   "line": 5387,
    "id": "E0538"
   },
   {
@@ -5338,7 +5338,7 @@
    "message": "Missing branch or stepId",
    "status": 400,
    "file": "portal/server/samyak_v700_apple_os_engine.js",
-   "line": 4648,
+   "line": 4652,
    "id": "E0593"
   },
   {
@@ -5743,7 +5743,7 @@
    "message": "Modification ID not found",
    "status": 404,
    "file": "portal/server/samyak_v700_apple_os_engine.js",
-   "line": 4512,
+   "line": 4516,
    "id": "E0638"
   },
   {
@@ -6679,7 +6679,7 @@
    "message": "Only CMD or Sub-Admin can approve modifications into main data.",
    "status": 403,
    "file": "portal/server/samyak_v700_apple_os_engine.js",
-   "line": 4509,
+   "line": 4513,
    "id": "E0742"
   },
   {
@@ -8200,7 +8200,7 @@
    "message": "Proposed payout (₹…) exceeds the 50% Hard Cap (₹…) of selected students' fee pool.",
    "status": 400,
    "file": "portal/server/samyak_v700_apple_os_engine.js",
-   "line": 4556,
+   "line": 4560,
    "id": "E0911"
   },
   {
@@ -11017,7 +11017,7 @@
    "message": "Unauthorized user session",
    "status": 0,
    "file": "portal/server/samyak_v700_apple_os_engine.js",
-   "line": 4091,
+   "line": 4095,
    "id": "E1224"
   },
   {
@@ -11350,7 +11350,7 @@
    "message": "Unmask not permitted for role",
    "status": 403,
    "file": "portal/server/samyak_v700_apple_os_engine.js",
-   "line": 4291,
+   "line": 4295,
    "id": "E1261"
   },
   {
@@ -12097,7 +12097,7 @@
    "message": "You can only update DM steps for your own assigned branch.",
    "status": 403,
    "file": "portal/server/samyak_v700_apple_os_engine.js",
-   "line": 4650,
+   "line": 4654,
    "id": "E1344"
   },
   {
@@ -12466,7 +12466,7 @@
    "message": "Amount must equal sessions × rate (₹…).",
    "status": 0,
    "file": "portal/server/samyak_v12148_desk_intel_engine.js",
-   "line": 473,
+   "line": 474,
    "id": "E1385"
   },
   {
@@ -12475,7 +12475,7 @@
    "message": "Enter the receipt amount.",
    "status": 0,
    "file": "portal/server/samyak_v12148_desk_intel_engine.js",
-   "line": 455,
+   "line": 456,
    "id": "E1386"
   },
   {
@@ -12484,7 +12484,7 @@
    "message": "",
    "status": 403,
    "file": "portal/server/samyak_v700_apple_os_engine.js",
-   "line": 4012,
+   "line": 4016,
    "id": "E1387"
   },
   {
@@ -12493,7 +12493,7 @@
    "message": "Forbidden: Nobody (including Admins and HQ) is permitted to View As CMD.",
    "status": 403,
    "file": "portal/server/samyak_v700_apple_os_engine.js",
-   "line": 4013,
+   "line": 4017,
    "id": "E1388"
   },
   {
@@ -12502,7 +12502,7 @@
    "message": "Forbidden: Target resolves to CMD authority and is strictly blocked.",
    "status": 403,
    "file": "portal/server/samyak_v700_apple_os_engine.js",
-   "line": 4036,
+   "line": 4040,
    "id": "E1389"
   },
   {
@@ -13294,7 +13294,7 @@
    "message": "Enter the billing name for the GST invoice.",
    "status": 0,
    "file": "portal/server/samyak_v12148_desk_intel_engine.js",
-   "line": 451,
+   "line": 452,
    "id": "E1477"
   },
   {
@@ -13879,7 +13879,7 @@
    "message": "Only the HQ certificate team can approve, hold, reject or issue.",
    "status": 0,
    "file": "portal/server/samyak_v12148_desk_intel_engine.js",
-   "line": 508,
+   "line": 509,
    "id": "E1542"
   },
   {
@@ -13888,7 +13888,7 @@
    "message": "… → … is not allowed.",
    "status": 0,
    "file": "portal/server/samyak_v12148_desk_intel_engine.js",
-   "line": 504,
+   "line": 505,
    "id": "E1543"
   },
   {
@@ -14689,7 +14689,7 @@
    "message": "Completion date cannot be in the future.",
    "status": 0,
    "file": "portal/server/samyak_v12148_desk_intel_engine.js",
-   "line": 520,
+   "line": 521,
    "id": "E1632"
   },
   {
@@ -14842,7 +14842,7 @@
    "message": "Enter the course / batch.",
    "status": 0,
    "file": "portal/server/samyak_v12148_desk_intel_engine.js",
-   "line": 467,
+   "line": 468,
    "id": "E1649"
   },
   {
@@ -15031,7 +15031,7 @@
    "message": "Completion date must be on or after the start date.",
    "status": 0,
    "file": "portal/server/samyak_v12148_desk_intel_engine.js",
-   "line": 519,
+   "line": 520,
    "id": "E1670"
   },
   {
@@ -15040,7 +15040,7 @@
    "message": "Enter course start and completion dates.",
    "status": 0,
    "file": "portal/server/samyak_v12148_desk_intel_engine.js",
-   "line": 518,
+   "line": 519,
    "id": "E1671"
   },
   {
@@ -15130,7 +15130,7 @@
    "message": "Fill at least one incentive detail.",
    "status": 0,
    "file": "portal/server/samyak_v12148_desk_intel_engine.js",
-   "line": 489,
+   "line": 490,
    "id": "E1681"
   },
   {
@@ -15355,7 +15355,7 @@
    "message": "Enter a valid email or leave it blank.",
    "status": 0,
    "file": "portal/server/samyak_v12148_desk_intel_engine.js",
-   "line": 459,
+   "line": 460,
    "id": "E1706"
   },
   {
@@ -15517,7 +15517,7 @@
    "message": "Enter a valid Enrollment ID.",
    "status": 0,
    "file": "portal/server/samyak_v12148_desk_intel_engine.js",
-   "line": 449,
+   "line": 450,
    "id": "E1724"
   },
   {
@@ -15580,7 +15580,7 @@
    "message": "Enter the faculty name.",
    "status": 0,
    "file": "portal/server/samyak_v12148_desk_intel_engine.js",
-   "line": 465,
+   "line": 466,
    "id": "E1731"
   },
   {
@@ -15805,7 +15805,7 @@
    "message": "",
    "status": 403,
    "file": "portal/server/samyak_v700_apple_os_engine.js",
-   "line": 4787,
+   "line": 4791,
    "id": "E1756"
   },
   {
@@ -15814,7 +15814,7 @@
    "message": "Two-Way Hard Isolation: Franchise Team accounts cannot access Student Leads or Student Inquiries.",
    "status": 403,
    "file": "portal/server/samyak_v700_apple_os_engine.js",
-   "line": 4788,
+   "line": 4792,
    "id": "E1757"
   },
   {
@@ -15841,7 +15841,7 @@
    "message": "Two-Way Hard Isolation: Franchise Team accounts cannot modify Student Leads.",
    "status": 403,
    "file": "portal/server/samyak_v700_apple_os_engine.js",
-   "line": 5379,
+   "line": 5383,
    "id": "E1760"
   },
   {
@@ -15850,7 +15850,7 @@
    "message": "Two-Way Hard Isolation: Franchise Team accounts cannot post to Student Lead timelines.",
    "status": 403,
    "file": "portal/server/samyak_v700_apple_os_engine.js",
-   "line": 5514,
+   "line": 5518,
    "id": "E1761"
   },
   {
@@ -15859,7 +15859,7 @@
    "message": "Two-Way Hard Isolation: Franchise Team accounts cannot view Student Lead timelines.",
    "status": 403,
    "file": "portal/server/samyak_v700_apple_os_engine.js",
-   "line": 5461,
+   "line": 5465,
    "id": "E1762"
   },
   {
@@ -15922,7 +15922,7 @@
    "message": "GSTIN must be 15 characters (e.g. 08ABCDE1234F1Z5).",
    "status": 0,
    "file": "portal/server/samyak_v12148_desk_intel_engine.js",
-   "line": 453,
+   "line": 454,
    "id": "E1769"
   },
   {
@@ -16660,7 +16660,7 @@
    "message": "Choose what the invoice is for.",
    "status": 0,
    "file": "portal/server/samyak_v12148_desk_intel_engine.js",
-   "line": 457,
+   "line": 458,
    "id": "E1851"
   },
   {
@@ -16921,7 +16921,7 @@
    "message": "",
    "status": 400,
    "file": "portal/server/samyak_v700_apple_os_engine.js",
-   "line": 4555,
+   "line": 4559,
    "id": "E1880"
   },
   {
@@ -17272,7 +17272,7 @@
    "message": "Choose the incentive month (YYYY-MM).",
    "status": 0,
    "file": "portal/server/samyak_v12148_desk_intel_engine.js",
-   "line": 483,
+   "line": 484,
    "id": "E1919"
   },
   {
@@ -18046,7 +18046,7 @@
    "message": "Choose Bank Transfer, UPI or Cash (HQ approved).",
    "status": 0,
    "file": "portal/server/samyak_v12148_desk_intel_engine.js",
-   "line": 477,
+   "line": 478,
    "id": "E2005"
   },
   {
@@ -18127,7 +18127,7 @@
    "message": "Enter a valid period (from ≤ to).",
    "status": 0,
    "file": "portal/server/samyak_v12148_desk_intel_engine.js",
-   "line": 475,
+   "line": 476,
    "id": "E2014"
   },
   {
@@ -18280,7 +18280,7 @@
    "message": "Attach the bill / invoice / screenshot.",
    "status": 0,
    "file": "portal/server/samyak_v12148_desk_intel_engine.js",
-   "line": 426,
+   "line": 427,
    "id": "E2031"
   },
   {
@@ -18289,7 +18289,7 @@
    "message": "Proof is larger than 6 MB.",
    "status": 0,
    "file": "portal/server/samyak_v12148_desk_intel_engine.js",
-   "line": 430,
+   "line": 431,
    "id": "E2032"
   },
   {
@@ -18298,7 +18298,7 @@
    "message": "Proof is smaller than 8 KB — attach a clear, full image.",
    "status": 0,
    "file": "portal/server/samyak_v12148_desk_intel_engine.js",
-   "line": 429,
+   "line": 430,
    "id": "E2033"
   },
   {
@@ -18307,7 +18307,7 @@
    "message": "Attach a PNG / JPG / WEBP image or a PDF.",
    "status": 0,
    "file": "portal/server/samyak_v12148_desk_intel_engine.js",
-   "line": 427,
+   "line": 428,
    "id": "E2034"
   },
   {
@@ -18469,7 +18469,7 @@
    "message": "Enter a rate per session (₹1–₹50,000).",
    "status": 0,
    "file": "portal/server/samyak_v12148_desk_intel_engine.js",
-   "line": 471,
+   "line": 472,
    "id": "E2052"
   },
   {
@@ -18487,7 +18487,7 @@
    "message": "Choose the student's course feedback (1–5★).",
    "status": 0,
    "file": "portal/server/samyak_v12148_desk_intel_engine.js",
-   "line": 522,
+   "line": 523,
    "id": "E2054"
   },
   {
@@ -19189,7 +19189,7 @@
    "message": "Sessions must be 1–200.",
    "status": 0,
    "file": "portal/server/samyak_v12148_desk_intel_engine.js",
-   "line": 470,
+   "line": 471,
    "id": "E2132"
   },
   {
@@ -19711,7 +19711,7 @@
    "message": "",
    "status": 400,
    "file": "portal/server/samyak_v700_apple_os_engine.js",
-   "line": 4547,
+   "line": 4551,
    "id": "E2190"
   },
   {
@@ -19720,7 +19720,7 @@
    "message": "Hiring Requisition Blocked: You must select at least 1 enrolled Student Enrolment ID to initiate faculty hiring.",
    "status": 400,
    "file": "portal/server/samyak_v700_apple_os_engine.js",
-   "line": 4548,
+   "line": 4552,
    "id": "E2191"
   },
   {
@@ -19873,7 +19873,7 @@
    "message": "Enter the total incentive (₹0–₹10,00,000).",
    "status": 0,
    "file": "portal/server/samyak_v12148_desk_intel_engine.js",
-   "line": 485,
+   "line": 486,
    "id": "E2208"
   },
   {
@@ -20251,7 +20251,7 @@
    "message": "",
    "status": 0,
    "file": "portal/server/samyak_v12148_desk_intel_engine.js",
-   "line": 792,
+   "line": 793,
    "id": "E2250"
   },
   {
@@ -20296,7 +20296,7 @@
    "message": "",
    "status": 403,
    "file": "portal/server/samyak_v700_apple_os_engine.js",
-   "line": 3903,
+   "line": 3907,
    "id": "E2255"
   },
   {
@@ -20305,7 +20305,7 @@
    "message": "Forbidden: Only CMD and Admin roles may invoke View As preview.",
    "status": 403,
    "file": "portal/server/samyak_v700_apple_os_engine.js",
-   "line": 4002,
+   "line": 4006,
    "id": "E2256"
   },
   {
@@ -20314,7 +20314,7 @@
    "message": "Forbidden: View As is strictly restricted to CMD and Admin roles only.",
    "status": 403,
    "file": "portal/server/samyak_v700_apple_os_engine.js",
-   "line": 3904,
+   "line": 3908,
    "id": "E2257"
   },
   {
@@ -20332,7 +20332,7 @@
    "message": "",
    "status": 403,
    "file": "portal/server/samyak_v700_apple_os_engine.js",
-   "line": 4022,
+   "line": 4026,
    "id": "E2259"
   },
   {
@@ -20341,7 +20341,7 @@
    "message": "Forbidden: you may View As Partner-branch logins only (not CMD, Admins, HR, Accounts or Brand-Owned branches).",
    "status": 403,
    "file": "portal/server/samyak_v700_apple_os_engine.js",
-   "line": 4023,
+   "line": 4027,
    "id": "E2260"
   },
   {

@@ -2755,10 +2755,14 @@ function buildColorCodedFeesCatalogV700(sqlMap = null, liveTrendingStats = null)
       Math.round(nonMetroFeeRs * 1.25);
 
     const domain = cleanStr((sqlHit && sqlHit.domain_track) || c.domain || c.category || 'Career Track');
-    const isGovt = isGovtRkclCourseV12117(c, domain, courseName);
     const isUniversity12143 = isUniversityDistanceCourseV12143(c, courseName);
+    // v12.1.82 (TKT-2026-1121): MS Office 365 / Basic Computer get their own field group (their master domain
+    // "Govt Exams & Degrees" filed them under Govt, or "Excel" in the name under Accounts & Tally).
+    const helpers12182 = require('./samyak_v12182_ticket_bug_helpers');
+    const isBasicIt12182 = !isUniversity12143 && helpers12182.isBasicItOfficeCourseV12182(courseName);
+    const isGovt = !isBasicIt12182 && isGovtRkclCourseV12117(c, domain, courseName);
     const notGovt12143 = require('./samyak_v12143_ticket_sweep_helpers').isForcedNotGovtCourseV12143(c);
-    const fieldGroup = isUniversity12143 ? 'University & Distance' : (isGovt ? 'Govt / RS-CIT' : (notGovt12143
+    const fieldGroup = isUniversity12143 ? 'University & Distance' : isBasicIt12182 ? helpers12182.BASIC_IT_OFFICE_GROUP_V12182 : (isGovt ? 'Govt / RS-CIT' : (notGovt12143
       // v12.1.43 (TKT-2026-1037): classify by name only (ignore the "Govt Exams & Degrees" domain and the DCA / basic-computer keywords)
       ? ((g) => (g === 'Govt / RS-CIT' ? 'IT & Coding' : g))(classifyCourseFieldGroupV12114('', cleanStr(courseName).replace(/\b(dca|adca|basic computers?|computer application)\b/gi, ' ').replace(/prototyping/gi, 'prototype')))
       : classifyCourseFieldGroupV12114(domain, courseName)));

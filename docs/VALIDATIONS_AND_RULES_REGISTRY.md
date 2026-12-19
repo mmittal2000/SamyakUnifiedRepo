@@ -1525,3 +1525,21 @@ CMD, 19-Dec-2026 11:34–11:51 IST: a separate, fully working Batch Management t
 | Robot (R-REL-01) | `samyak_release_full_coverage_robot.js` `nav()` | Batch sheet open | Closed the way a menu tap closes it | — |
 
 GAS `@352` frozen; the digital fee receipt pause is untouched.
+
+## 61. v12.1.82 Staff ticket bug batch (Gate 202) — **IN BUILD**
+
+Branch `fix/v12.1.82-ticket-bugs` off `f4fed89` (v12.1.80 build); NOT DEPLOYED.
+
+| Rule | Where | Trigger | Behaviour | Owner |
+|---|---|---|---|---|
+| Ticket closed → linked task closed (unchanged, now tested) | `samyak_v1219_helpdesk_ticketing_engine.js` `syncTicketUpdateToTaskV1219` + `closeZombieTasksV12158` | `PATCH /api/v1219/tickets/:ticketId` to RESOLVED / CLOSED / REOPENED | Same request: `TSK-<ticket>` → `DONE` (reopen → `OPEN`), Tasks-hub mirrors closed; a task error never fails the ticket update | — |
+| **Certificate application live status** | `samyak_v12148_desk_intel_engine.js` `GET /api/v12148/certificates/intake`, `CERT_LIVE_STATUS_SQL_V12182` | application `APPLIED` / `BRANCH_VERIFICATION` / `APPROVED` whose `cert_uid` is `ISSUED` in `mumbai_certificates_v34` | Listed, filtered and counted as `ISSUED`; `stored_status` = the row's own status; nothing rewritten | — |
+| **No move after issue** | `POST /api/v12148/certificates/intake/:id/transition`, `certIssuedInQueueBlocksMoveV12182` | linked certificate `ISSUED`, application not `ISSUED` / `DELIVERED` | `409 CERT_ISSUED_IN_QUEUE_V12182`; no update, no queue mirror (issued certificate never pulled back). `ISSUED → DELIVERED` still allowed | — |
+| Catch-up of stored statuses | — | already-affected `samyak_v12148_cert_intake` rows | Not done (would need two audited trigger-legal steps per row) | CMD decision |
+| **Basic IT & MS Office pill** | `samyak_v700_apple_os_engine.js` (`/api/v70/fees` items `fieldGroup`), `isBasicItOfficeCourseV12182`; client pill in v700 module 01 | course name MS Office / Microsoft Office / Office 365 / Basic Computer(s) / Computer Fundamentals, not RS-CIT / CCC / NIELIT / O-Level / DCA / ADCA / diploma / Tally | `fieldGroup = 'Basic IT & MS Office'`, not Govt; own pill in Students → Courses & Fees | — |
+
+- Cause notes: TKT-2026-1105 — no code cause found (sync already in place; needs the live ticket / task rows). TKT-2026-1114 — the v12148 → v34 mirror is one way; the Brand-Owned auto-issue moves v34 to `ISSUED` without the application. TKT-2026-1121 — master domain "Govt Exams & Degrees" / "Excel" in the name; no pill existed.
+- Not changed: website certificate intake `samyak_cert_intake_v12143` (`PENDING_BRANCH_VERIFICATION`, no link to the issued certificate); `portal_tasks` mirror not reopened on ticket reopen; v670 auto-issue; the v12148 DB lifecycle trigger.
+- Tests: Gate 202 `portal/tests/test_v12182_gate202_ticket_bugs_suite.js` 25/25; Gates 166, 199, 201, 194, 173, 155, 195 green; 193 only the pre-existing Z10b.
+
+GAS `@352` frozen; no money / fee / receipt / cash table or engine touched; no new DB write; the digital fee receipt pause is untouched.

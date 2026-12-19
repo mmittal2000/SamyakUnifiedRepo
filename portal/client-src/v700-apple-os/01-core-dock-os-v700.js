@@ -3726,6 +3726,8 @@ function renderMineActionBannerV733() {
       const FIELD_TABS_V12114 = [
         { id: 'ALL_TRENDING', label: isGlobalSearch12143 ? '🔎 All Courses (search)' : '🔥 Trending (6m Top-Sold)', accent: '#6D5DFB', count: isGlobalSearch12143 ? activeCatalogItems.length : nonGovtActiveItems.length },
         { id: 'IT & Coding', label: '💻 IT & Coding', accent: '#2563EB', count: nonGovtActiveItems.filter(x => x.fieldGroup === 'IT & Coding').length },
+        // v12.1.82 (TKT-2026-1121): MS Office 365 / Basic Computer have their own pill.
+        { id: 'Basic IT & MS Office', label: '🖥️ Basic IT & MS Office', accent: '#0891B2', count: nonGovtActiveItems.filter(x => x.fieldGroup === 'Basic IT & MS Office').length },
         { id: 'Data & AI', label: '🤖 Data & AI', accent: '#7C3AED', count: nonGovtActiveItems.filter(x => x.fieldGroup === 'Data & AI').length },
         { id: 'Accounts & Tally', label: '📊 Accounts & Tally', accent: '#059669', count: nonGovtActiveItems.filter(x => x.fieldGroup === 'Accounts & Tally').length },
         { id: 'CAD & Design', label: '📐 CAD & Design', accent: '#D97706', count: nonGovtActiveItems.filter(x => x.fieldGroup === 'CAD & Design').length },

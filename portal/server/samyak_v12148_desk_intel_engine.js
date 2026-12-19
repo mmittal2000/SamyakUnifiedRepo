@@ -16,6 +16,7 @@
  * Every rule is enforced here on the server; the client only renders.
  */
 const crypto = require('crypto');
+const helpersV12182 = require('./samyak_v12182_ticket_bug_helpers'); // v12.1.82 (TKT-2026-1114): live certificate status
 
 const VER_V12148 = 'v12.1.48-DESK-INTEL';
 
@@ -1305,12 +1306,15 @@ function mountV12148DeskIntelRoutes(app, deps) {
     }
     const page = Math.max(1, Math.floor(num(req.query.page) || 1));
     const scopeWhere = conds.join(' AND ');
+    // v12.1.82 (TKT-2026-1114): status = the live status — an application whose linked certificate is already ISSUED in
+    // the certificate queue reads ISSUED (stored_status keeps what the row holds; nothing is rewritten).
+    const liveStatusV12182 = helpersV12182.CERT_LIVE_STATUS_SQL_V12182;
     const listParams = params.slice(); let listWhere = scopeWhere;
-    if (status && status !== 'ALL') { listParams.push(status); listWhere += ` AND status = $${listParams.length}`; }
+    if (status && status !== 'ALL') { listParams.push(status); listWhere += ` AND ${liveStatusV12182} = $${listParams.length}`; }
     const [rows, counts] = await Promise.all([
-      ctx.pool.query(`/*q:v12148-cert-list*/ SELECT intake_id, enrollment_id, student_name, course, branch, status, hold_reason, balance_due_rs, cert_uid, created_at, updated_at, submitted_by
-        FROM samyak_v12148_cert_intake WHERE ${listWhere} ORDER BY created_at DESC LIMIT 50 OFFSET ${(page - 1) * 50}`, listParams),
-      ctx.pool.query(`/*q:v12148-cert-counts*/ SELECT status, COUNT(*)::int AS n FROM samyak_v12148_cert_intake WHERE ${scopeWhere} GROUP BY status`, params)
+      ctx.pool.query(`/*q:v12148-cert-list*/ SELECT intake_id, enrollment_id, student_name, course, branch, ${liveStatusV12182} AS status, i.status AS stored_status, hold_reason, balance_due_rs, cert_uid, created_at, updated_at, submitted_by
+        FROM samyak_v12148_cert_intake i WHERE ${listWhere} ORDER BY created_at DESC LIMIT 50 OFFSET ${(page - 1) * 50}`, listParams),
+      ctx.pool.query(`/*q:v12148-cert-counts*/ SELECT ${liveStatusV12182} AS status, COUNT(*)::int AS n FROM samyak_v12148_cert_intake i WHERE ${scopeWhere} GROUP BY 1`, params)
     ]);
     ctx.send({ ok: true, page, statuses: CERT_STATUSES_V12148, counts: Object.fromEntries(counts.rows.map(r => [r.status, r.n])), items: rows.rows, canHq: ctx.roles.canCertHq });
   }));
@@ -1368,6 +1372,12 @@ function mountV12148DeskIntelRoutes(app, deps) {
       if (!row) { await client.query('ROLLBACK'); return deny(res, 404, 'CERT_INTAKE_NOT_FOUND_V12148', 'Application not found.'); }
       const branchOk = branchVisibleV12148(ctx.roles, row.branch, row.is_brand_owned ? 'Brand Owned' : '');
       if (!branchOk && !ctx.roles.canCertHq) { await client.query('ROLLBACK'); return deny(res, 403, 'CERT_INTAKE_BRANCH_403_V12148', 'This application belongs to another branch.'); }
+      // v12.1.82 (TKT-2026-1114): already issued from the certificate queue → no lifecycle move (the mirror would pull the issued certificate back).
+      const v34V12182 = await client.query(`/*q:v12148-cert-v34-stage*/ SELECT queue_stage FROM mumbai_certificates_v34 WHERE cert_uid = $1 LIMIT 1`, [row.cert_uid]);
+      if (helpersV12182.certIssuedInQueueBlocksMoveV12182(row.status, v34V12182.rows[0] && v34V12182.rows[0].queue_stage)) {
+        await client.query('ROLLBACK');
+        return deny(res, 409, 'CERT_ISSUED_IN_QUEUE_V12182', 'This certificate is already issued from the certificate queue, so this application is done. Nothing to change here.');
+      }
       const allowed = certTransitionAllowedV12148(row.status, to, { isCertHq: ctx.roles.canCertHq, branchOk });
       if (!allowed.ok) { await client.query('ROLLBACK'); return deny(res, allowed.http, allowed.code, allowed.error); }
       if (to === 'BRANCH_VERIFICATION' && row.status === 'ON_HOLD' && /pending fee/i.test(row.hold_reason)) {
