@@ -1584,7 +1584,7 @@ async function getSolutionWorkbenchV532(pool, user) {
     if (canSeeAll) return true;
     if (rowEmail && cleanStr(rowEmail).toLowerCase() === em) return true;
     const bLow = cleanStr(rowBranch).toLowerCase();
-    return Boolean(bLow && allowedLow.some(ab => bLow === ab || bLow.includes(ab) || ab.includes(bLow)));
+    return Boolean(bLow && allowedLow.some(ab => bLow === ab || require('./samyak_v12178_branch_identity').scopeMatchV12178(bLow, ab, () => bLow.includes(ab) || ab.includes(bLow)))); // v12.1.78
   };
 
   const qRace51 = (p, fb = [], ms = 5000) => Promise.race([p.catch(() => fb), new Promise(r => setTimeout(() => r(fb), ms))]);

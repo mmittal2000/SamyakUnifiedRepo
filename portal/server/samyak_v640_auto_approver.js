@@ -649,7 +649,7 @@ async function getAutoApprovalAuditAndAnalysedQueueV640(pool, user, canonicalize
   const branchMatchesUser = (br) => {
     if (isReviewer || user?.canViewAllBranches) return true;
     const bLow = cleanStr(br).toLowerCase();
-    return Boolean(bLow && allowedLow.some(ab => bLow === ab || bLow.includes(ab) || ab.includes(bLow)));
+    return Boolean(bLow && allowedLow.some(ab => bLow === ab || require('./samyak_v12178_branch_identity').scopeMatchV12178(bLow, ab, () => bLow.includes(ab) || ab.includes(bLow)))); // v12.1.78
   };
 
   // Build Personal Plain-English User Accountability Notices (shown directly to the user so they know we see it & can fix it!)

@@ -371,7 +371,7 @@ async function lookupStudent360ProfileV610({ pool, user, query, unifiedMasterV44
     if (!bc) return false;
     if (allowedNorm.has(bc)) return true;
     for (const a of allowedNorm) {
-      if (a && (bc.includes(a) || a.includes(bc))) return true;
+      if (a && require('./samyak_v12178_branch_identity').scopeMatchV12178(bc, a, () => bc.includes(a) || a.includes(bc))) return true; // v12.1.78
     }
     return false;
   };
@@ -1225,7 +1225,7 @@ async function getEcosystemOperationsHubV610({ pool, user, filterModule = '' }) 
       const bc = normBrCanon(r.branch);
       if (!bc) return !isPartner;
       for (const a of allowedNorm) {
-        if (a && (bc.includes(a) || a.includes(bc))) return true;
+        if (a && require('./samyak_v12178_branch_identity').scopeMatchV12178(bc, a, () => bc.includes(a) || a.includes(bc))) return true; // v12.1.78
       }
       return false;
     });

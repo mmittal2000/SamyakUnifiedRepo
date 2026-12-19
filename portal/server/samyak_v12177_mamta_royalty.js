@@ -62,22 +62,22 @@ function isMamtaRoyaltyBranchV12177(rowOrName) {
 }
 
 /**
- * Key from a royalty write request → is it Mamta's centre? Exact Branch Master key first. A key that names no known
- * centre is also treated as hers when it is part of one of her centre names (the v12130 route resolves a partial name
- * with LIKE '%key%'), so a partial name can never slip a row past the switch. A key that exactly names another centre
- * is never blocked.
+ * Key from a royalty write request → is it Mamta's centre? v12.1.78 (area + city): Branch Master identity only — exact
+ * code / name / canonical / alias / "City - Area", or a short area label that exactly ONE centre has ("Manu Marg").
+ * The old substring fallback (`mamtaGroupSetLow.some(m => m.includes(key))`) is gone: an area several centres share
+ * ("Vaishali Nagar" — Ajmer franchise and Jaipur Brand-Owned) or a bare city never names her centre. The v12130 route
+ * itself no longer resolves a partial name (exact code / name / alias, else 404).
  */
 function isMamtaRoyaltyKeyV12177(key) {
   const k = cleanStr(key);
   if (!k) return false;
   if (isMamtaRoyaltyBranchV12177(k)) return true;
-  let B;
-  try { B = bm(); } catch (_e) { return false; }
-  const kk = B.keyOfV12163(k);
-  const L = B.LIVE_V12163;
-  const known = [L.nonBoSetLow, L.boAllSetLow, L.hoSetLow].some((s) => s && s.has(kk));
-  if (known || kk.length < 3) return false;
-  return Array.from(L.mamtaGroupSetLow || []).some((m) => m.includes(kk));
+  let canon = '';
+  try {
+    const id = require('./samyak_v12178_branch_identity');
+    canon = id.resolveCanonicalV12178(k) || (k.split(/\s+-\s+/).length < 2 ? id.canonicalOfUniqueAreaV12178(k) : '');
+  } catch (_e) { canon = ''; }
+  return Boolean(canon) && isMamtaRoyaltyBranchV12177(canon);
 }
 
 /**

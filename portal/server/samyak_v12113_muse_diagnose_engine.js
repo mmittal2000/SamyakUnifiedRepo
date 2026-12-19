@@ -14,9 +14,7 @@ function cleanLow(v) { return cleanStr(v).toLowerCase(); }
 function num(v) { const n = Number(v); return Number.isFinite(n) ? n : 0; }
 function fmtInr(v) { return '₹' + Math.round(num(v)).toLocaleString('en-IN'); }
 
-function normBranchKey(b) {
-  return cleanLow(b).replace(/[^a-z0-9]+/g, ' ').replace(/\b(rj|mh|gj|mp|up|dl|hr|pb|uk|wb|ka|tn|ap|ts|jaipur|branch|center|centre|samyak)\b/g, ' ').replace(/\s+/g, ' ').trim();
-}
+const { sameBranchV12178 } = require('./samyak_v12178_branch_identity');
 
 function isBranchAllowedForViewer(viewer, targetBranch) {
   if (!viewer) return false;
@@ -26,13 +24,13 @@ function isBranchAllowedForViewer(viewer, targetBranch) {
   const allowed = Array.isArray(viewer.allowedBranches) ? viewer.allowedBranches : [];
   if (!allowed.length) return false;
   const tFull = cleanLow(targetBranch);
-  const tKey = normBranchKey(targetBranch);
+  // v12.1.78: exact identity only (code / canonical / Branch Master alias). The old key dropped state codes AND "jaipur"
+  // and then tested substrings, so "RJ - Jaipur - Vaishali Nagar" matched an "RJ - Ajmer - Vaishali Nagar" viewer.
   return allowed.some((ab) => {
     const aFull = cleanLow(ab);
     if (!aFull) return false;
     if (aFull === 'all' || aFull === '*' || aFull === tFull) return true;
-    const aKey = normBranchKey(ab);
-    return Boolean(aKey && tKey && (aKey === tKey || aFull.includes(tKey) || tFull.includes(aKey)));
+    return sameBranchV12178(ab, targetBranch);
   });
 }
 

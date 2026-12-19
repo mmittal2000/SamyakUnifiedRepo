@@ -1054,7 +1054,8 @@ function harmonizePayloadV1020(p, req, body, snap, deps = {}) {
         return bList.some(br => {
           const bl = cleanLow(br);
           if (!bl) return false;
-          return allowedBranchNorms.some(ab => bl === ab || bl.includes(ab) || ab.includes(bl) || bl.split('-').pop().trim() === ab.split('-').pop().trim());
+          // v12.1.78: no last-segment rule; containment only for labels the Branch Master does not know.
+          return allowedBranchNorms.some(ab => bl === ab || require('./samyak_v12178_branch_identity').scopeMatchV12178(bl, ab, () => bl.includes(ab) || ab.includes(bl)));
         });
       };
       const redactMoney = Boolean(body.moneyRedacted || (viewerRk && !viewerRk.isEffectiveCmd && !viewerRk.isSubAdmin));
@@ -1144,7 +1145,7 @@ function harmonizePayloadV1020(p, req, body, snap, deps = {}) {
       const tail = low.split('-').pop().trim();
       for (const [k, v] of m.entries()) {
         const kl = cleanLow(k);
-        if (tail.length >= 4 && kl.split('-').pop().trim() === tail) return v;
+        if (tail.length >= 4 && require('./samyak_v12178_branch_identity').scopeMatchV12178(k, brName, () => kl.split('-').pop().trim() === tail)) return v; // v12.1.78: area + city
       }
       return null;
     };

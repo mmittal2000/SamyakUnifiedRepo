@@ -51,19 +51,24 @@ function normBranchV12143(b) {
   return cleanLow(b).replace(/^[a-z]{2}\s*-\s*/, '').replace(/[^a-z0-9]+/g, '');
 }
 
-/** Same branch: full canonical match, or same locality ("RJ - Jaipur - Gopalpura" vs Sheet's short "Gopalpura"). */
+/**
+ * Same branch (v12.1.78 — area + city): identical label, or both resolve to the same Branch Master centre (code /
+ * canonical / alias). The Sheet's short label ("Gopalpura") counts only when exactly ONE centre has that area and the
+ * other side is that centre — "Vaishali Nagar" (Ajmer + Jaipur) never pairs. Unresolved labels never match.
+ */
 function sameBranchV12143(a, b) {
   const na = normBranchV12143(a);
   const nb = normBranchV12143(b);
   if (!na || !nb) return false;
   if (na === nb) return true;
+  const id = require('./samyak_v12178_branch_identity');
+  if (id.sameBranchV12178(a, b)) return true;
   // both fully qualified ("ST - City - Locality") but different -> different branches (Jaipur vs Ajmer Vaishali Nagar)
   const full = (x) => String(x).split(/\s+-\s+/).length >= 3;
   if (full(a) && full(b)) return false;
-  const loc = (x) => cleanLow(String(x).split(/\s+-\s+/).pop()).replace(/[^a-z0-9]+/g, '');
-  const la = loc(a);
-  const lb = loc(b);
-  return Boolean(la && lb && la.length >= 4 && la === lb);
+  const ca = id.resolveCanonicalV12178(a) || (!full(a) ? id.canonicalOfUniqueAreaV12178(a) : '');
+  const cb = id.resolveCanonicalV12178(b) || (!full(b) ? id.canonicalOfUniqueAreaV12178(b) : '');
+  return Boolean(ca && cb && ca === cb);
 }
 
 /**

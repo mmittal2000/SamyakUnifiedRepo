@@ -1049,7 +1049,7 @@ function mountV1180AlumniPlacementsRoutes(app, deps = {}) {
       const filtered = rows.filter((x) => {
         if (x.ownership_scope !== 'PARTNER') return false;
         const bLow = cleanLow(x.branch_code);
-        return allowedLow.some((a) => bLow === a || bLow.includes(a) || a.includes(bLow));
+        return allowedLow.some((a) => bLow === a || require('./samyak_v12178_branch_identity').scopeMatchV12178(bLow, a, () => bLow.includes(a) || a.includes(bLow))); // v12.1.78
       });
       return res.status(200).json({ ok: true, scope: 'PARTNER_OWN_CENTER_ONLY', applications: filtered });
     }
@@ -1058,7 +1058,7 @@ function mountV1180AlumniPlacementsRoutes(app, deps = {}) {
       const allowedLow = actor.allowedBranches.map(cleanLow).filter(Boolean);
       const filtered = rows.filter((x) => {
         const bLow = cleanLow(x.branch_code);
-        return allowedLow.length ? allowedLow.some((a) => bLow === a || bLow.includes(a) || a.includes(bLow)) : false;
+        return allowedLow.length ? allowedLow.some((a) => bLow === a || require('./samyak_v12178_branch_identity').scopeMatchV12178(bLow, a, () => bLow.includes(a) || a.includes(bLow))) : false; // v12.1.78
       });
       return res.status(200).json({ ok: true, scope: 'BRANCH_SCOPED', applications: filtered });
     }

@@ -48,6 +48,19 @@ const MIN_UPLOAD_ERR_MSG_V12130 = 'Please attach a clear photo/scan (>= 8 KB)';
 
 function cleanStr(v) { return String(v == null ? '' : v).trim(); }
 function cleanLow(v) { return cleanStr(v).toLowerCase(); }
+/** v12.1.78: every exact key of a partner centre (its code, name, canonical + Branch Master aliases) — lower-case and
+ *  alphanumeric-only — so Partner 360 / royalty gross never match by area or city alone. */
+function branchScopeKeysV12178(meta) {
+  const id = require('./samyak_v12178_branch_identity');
+  const keys = new Set();
+  for (const v of [meta && meta.branchName, meta && meta.branchCode]) {
+    const low = cleanLow(v);
+    if (low) keys.add(low);
+    for (const k of id.branchKeysV12178(v)) keys.add(k);
+  }
+  const list = Array.from(keys).filter(Boolean);
+  return { keys: list, normKeys: Array.from(new Set(list.map((k) => k.replace(/[^a-z0-9]+/g, '')).filter(Boolean))) };
+}
 function numVal(v) { const n = Number(v); return Number.isFinite(n) ? n : 0; }
 function escHtml(s) {
   return String(s == null ? '' : s)
@@ -483,23 +496,26 @@ function mountSamyakV12130Partner360MeetingsRoyaltyEngine(app, deps = {}) {
       status: 'Active',
       supportOfficial: 'Priyanka Joshi',
       royaltyRule: '11% (<= Day 3 Midnight IST) / 15% (Day 4+) + 18% GST + ₹354 SIM',
-      isTier7Partner: false
+      isTier7Partner: false,
+      found: false
     };
 
     if (pool && typeof pool.query === 'function') {
       try {
+        // v12.1.78: exact branch code / full name / Branch Master alias only (was also LIKE '%key%' LIMIT 1 — "vaishali nagar"
+        // could open either city's centre). An unknown key is a 404 in the routes, never a near match.
         const bRes = await pool.query(
           `SELECT branch_code, branch_name, city, state, ownership_group, status
              FROM branches
-            WHERE LOWER(TRIM(COALESCE(branch_code,''))) = $1
-               OR LOWER(TRIM(COALESCE(branch_name,''))) = $1
-               OR LOWER(COALESCE(branch_name,'')) LIKE $2
-            ORDER BY CASE WHEN LOWER(TRIM(COALESCE(branch_code,''))) = $1 THEN 0 ELSE 1 END
+            WHERE LOWER(TRIM(COALESCE(branch_code,''))) = ANY($2::text[])
+               OR LOWER(TRIM(COALESCE(branch_name,''))) = ANY($2::text[])
+            ORDER BY CASE WHEN LOWER(TRIM(COALESCE(branch_code,''))) = $1 THEN 0 WHEN LOWER(TRIM(COALESCE(branch_name,''))) = $1 THEN 1 ELSE 2 END
             LIMIT 1`,
-          [keyLow, `%${keyLow}%`]
+          [keyLow, Array.from(new Set([keyLow].concat(require('./samyak_v12178_branch_identity').branchKeysV12178(keyClean)))).filter(Boolean)]
         ).catch(() => ({ rows: [] }));
         if (bRes.rows && bRes.rows[0]) {
           const r = bRes.rows[0];
+          meta.found = true;
           meta.branchCode = r.branch_code || meta.branchCode;
           meta.branchName = r.branch_name || meta.branchName;
           meta.city = r.city || '';
@@ -540,9 +556,9 @@ function mountSamyakV12130Partner360MeetingsRoyaltyEngine(app, deps = {}) {
       pendingDuesRs: 0
     };
     if (!pool || typeof pool.query !== 'function') return out;
-    const brLow = cleanLow(partnerMeta.branchName);
-    const codeLow = cleanLow(partnerMeta.branchCode);
-    const cityLow = cleanLow(partnerMeta.city || partnerMeta.branchName);
+    // v12.1.78: exact branch identity (code / canonical / Branch Master aliases) — never LIKE '%<city>%'. "%ajmer%" also
+    // matched "RJ - Jaipur - DCM Ajmer RD", and this feeds the royalty gross on GET /royalty and POST /royalty/mark-paid.
+    const scopeV12178 = branchScopeKeysV12178(partnerMeta);
     try {
       const [leadRes, admRes, rcptRes] = await Promise.all([
         pool.query(
@@ -552,9 +568,9 @@ function mountSamyakV12130Partner360MeetingsRoyaltyEngine(app, deps = {}) {
              COUNT(*) FILTER (WHERE LOWER(COALESCE(primary_source,'')) ~ 'meta|fb|facebook|insta|google|ad|digital')::INT AS dm_leads,
              COUNT(*) FILTER (WHERE LOWER(COALESCE(stage,'')) ~ 'visit|counsel|1-on-1|convert')::INT AS visited
             FROM mumbai_leados_leads_v530
-           WHERE (LOWER(TRIM(COALESCE(branch_canon,''))) IN ($1,$2) OR LOWER(COALESCE(branch_canon,'')) LIKE $3)
-             AND TO_CHAR((created_at AT TIME ZONE 'Asia/Kolkata'), 'YYYY-MM') = $4`,
-          [brLow, codeLow, `%${cityLow}%`, ym]
+           WHERE (LOWER(TRIM(COALESCE(branch_canon,''))) = ANY($1::text[]) OR REGEXP_REPLACE(LOWER(COALESCE(branch_canon,'')), '[^a-z0-9]+', '', 'g') = ANY($2::text[]))
+             AND TO_CHAR((created_at AT TIME ZONE 'Asia/Kolkata'), 'YYYY-MM') = $3`,
+          [scopeV12178.keys, scopeV12178.normKeys, ym]
         ).catch(() => ({ rows: [{}] })),
         pool.query(
           `SELECT
@@ -564,25 +580,25 @@ function mountSamyakV12130Partner360MeetingsRoyaltyEngine(app, deps = {}) {
              COALESCE(SUM(GREATEST(0, COALESCE(a.net_payable_fee, a.gross_booked_fee, 0) - COALESCE(a.total_paid, 0))), 0)::BIGINT AS due_rs
             FROM admissions a
             LEFT JOIN branches b ON b.branch_code = a.branch_code
-           WHERE (LOWER(TRIM(COALESCE(a.branch_code,''))) IN ($1,$2)
-               OR LOWER(TRIM(COALESCE(b.branch_name,''))) IN ($1,$2)
-               OR LOWER(COALESCE(b.branch_name,'')) LIKE $3)
+           WHERE (LOWER(TRIM(COALESCE(a.branch_code,''))) = ANY($1::text[])
+               OR LOWER(TRIM(COALESCE(b.branch_name,''))) = ANY($1::text[])
+               OR REGEXP_REPLACE(LOWER(COALESCE(b.branch_name,'')), '[^a-z0-9]+', '', 'g') = ANY($2::text[]))
              AND UPPER(COALESCE(a.status,'ACTIVE')) NOT IN ('CANCELLED','VOID','DROPPED')
-             AND TO_CHAR(a.admission_date, 'YYYY-MM') = $4`,
-          [brLow, codeLow, `%${cityLow}%`, ym]
+             AND TO_CHAR(a.admission_date, 'YYYY-MM') = $3`,
+          [scopeV12178.keys, scopeV12178.normKeys, ym]
         ).catch(() => ({ rows: [{}] })),
         pool.query(
           `SELECT
              COALESCE(SUM(GREATEST(0, COALESCE(amount, 0))), 0)::BIGINT AS gross_rs,
              COALESCE(SUM(GREATEST(0, COALESCE(amount, 0))) FILTER (WHERE UPPER(COALESCE(receipt_type,'')) IN ('DUE','DUE_RECEIPT','DUE_FEE') OR receipt_no ~* '^DUE[-_]'), 0)::BIGINT AS due_coll_rs
             FROM fee_receipts
-           WHERE (LOWER(TRIM(COALESCE(branch_label,''))) IN ($1,$2) OR LOWER(COALESCE(branch_label,'')) LIKE $3)
+           WHERE (LOWER(TRIM(COALESCE(branch_label,''))) = ANY($1::text[]) OR REGEXP_REPLACE(LOWER(COALESCE(branch_label,'')), '[^a-z0-9]+', '', 'g') = ANY($2::text[]))
              AND COALESCE(payload_json->>'voided','false') <> 'true'
              AND (
-               SUBSTRING(COALESCE(submitted_date_ist,''), 1, 7) = $4
-               OR TO_CHAR(receipt_date, 'YYYY-MM') = $4
+               SUBSTRING(COALESCE(submitted_date_ist,''), 1, 7) = $3
+               OR TO_CHAR(receipt_date, 'YYYY-MM') = $3
              )`,
-          [brLow, codeLow, `%${cityLow}%`, ym]
+          [scopeV12178.keys, scopeV12178.normKeys, ym]
         ).catch(() => ({ rows: [{}] }))
       ]);
       const lr = (leadRes.rows && leadRes.rows[0]) || {};
@@ -745,9 +761,9 @@ function mountSamyakV12130Partner360MeetingsRoyaltyEngine(app, deps = {}) {
       ? cleanStr(req.query.period).toUpperCase()
       : 'ALL_TIME';
     const partner = await resolvePartnerMeta(pool, req.params.branchKey);
-    const brLow = cleanLow(partner.branchName);
-    const codeLow = cleanLow(partner.branchCode);
-    const likePat = `%${cleanLow(partner.city || partner.branchName)}%`;
+    if (pool && typeof pool.query === 'function' && !partner.found) return res.status(404).json({ ok: false, code: 'PARTNER_BRANCH_NOT_FOUND_V12178', error: 'Branch not found — use its exact branch code or full name.' });
+    // v12.1.78: exact branch identity only (was LIKE '%<city>%' — every Ajmer row incl. "RJ - Jaipur - DCM Ajmer RD").
+    const scopeV12178 = branchScopeKeysV12178(partner);
 
     let staffRoster = [
       { name: partner.contactPerson || 'Center Director', role: 'Owner / Partner', phone: partner.branchNumber || '74138.10777', email: partner.email || 'partner@samyakinfotech.com', onboardingStatus: 'Approved' }
@@ -814,75 +830,75 @@ function mountSamyakV12130Partner360MeetingsRoyaltyEngine(app, deps = {}) {
                COALESCE(a.total_paid, 0)::NUMERIC AS total_paid
               FROM admissions a
               LEFT JOIN branches b ON b.branch_code = a.branch_code
-             WHERE (LOWER(TRIM(COALESCE(a.branch_code,''))) IN ($1,$2)
-                 OR LOWER(TRIM(COALESCE(b.branch_name,''))) IN ($1,$2)
-                 OR LOWER(COALESCE(b.branch_name,'')) LIKE $3)
+             WHERE (LOWER(TRIM(COALESCE(a.branch_code,''))) = ANY($1::text[])
+                 OR LOWER(TRIM(COALESCE(b.branch_name,''))) = ANY($1::text[])
+                 OR REGEXP_REPLACE(LOWER(COALESCE(b.branch_name,'')), '[^a-z0-9]+', '', 'g') = ANY($2::text[]))
              ORDER BY a.admission_date DESC NULLS LAST
              LIMIT 2500`,
-            [brLow, codeLow, likePat]
+            [scopeV12178.keys, scopeV12178.normKeys]
           ).catch(() => ({ rows: [] })),
           pool.query(
             `SELECT lead_id, primary_source, primary_course, stage, bucket, counselor_name, batch_mode, created_at
                FROM mumbai_leados_leads_v530
-              WHERE (LOWER(TRIM(COALESCE(branch_canon,''))) IN ($1,$2) OR LOWER(COALESCE(branch_canon,'')) LIKE $3)
+              WHERE (LOWER(TRIM(COALESCE(branch_canon,''))) = ANY($1::text[]) OR REGEXP_REPLACE(LOWER(COALESCE(branch_canon,'')), '[^a-z0-9]+', '', 'g') = ANY($2::text[]))
                 AND COALESCE(department,'COURSE_B2C') <> 'FRANCHISE_B2B'
                 ${periodDateClauseLead}
               ORDER BY created_at DESC
               LIMIT 2500`,
-            [brLow, codeLow, likePat]
+            [scopeV12178.keys, scopeV12178.normKeys]
           ).catch(() => ({ rows: [] })),
           pool.query(
             `SELECT
                COUNT(*) FILTER (WHERE UPPER(COALESCE(queue_stage,'')) IN ('ISSUED','DISPATCHED','DELIVERED','ARCHIVED'))::INT AS issued,
                COUNT(*) FILTER (WHERE UPPER(COALESCE(queue_stage,'')) NOT IN ('ISSUED','DISPATCHED','DELIVERED','ARCHIVED'))::INT AS pending
               FROM mumbai_certificates_v34
-             WHERE LOWER(TRIM(COALESCE(branch,''))) IN ($1,$2)
-                OR LOWER(TRIM(COALESCE(branch_canon,''))) IN ($1,$2)
-                OR LOWER(COALESCE(branch,'')) LIKE $3`,
-            [brLow, codeLow, likePat]
+             WHERE LOWER(TRIM(COALESCE(branch,''))) = ANY($1::text[])
+                OR LOWER(TRIM(COALESCE(branch_canon,''))) = ANY($1::text[])
+                OR REGEXP_REPLACE(LOWER(COALESCE(branch,'')), '[^a-z0-9]+', '', 'g') = ANY($2::text[])`,
+            [scopeV12178.keys, scopeV12178.normKeys]
           ).catch(() => ({ rows: [{}] })),
           pool.query(
             `SELECT employee_name, role, mobile, email, status, portal_access_approved, hr_payroll_approved
                FROM samyak_v12127_onboarding_submissions
-              WHERE LOWER(TRIM(COALESCE(branch,''))) IN ($1,$2) OR LOWER(COALESCE(branch,'')) LIKE $3
+              WHERE LOWER(TRIM(COALESCE(branch,''))) = ANY($1::text[]) OR REGEXP_REPLACE(LOWER(COALESCE(branch,'')), '[^a-z0-9]+', '', 'g') = ANY($2::text[])
               ORDER BY updated_at DESC LIMIT 40`,
-            [brLow, codeLow, likePat]
+            [scopeV12178.keys, scopeV12178.normKeys]
           ).catch(() => ({ rows: [] })),
           pool.query(
             `SELECT * FROM samyak_v12128_partner_tickets
-              WHERE LOWER(TRIM(COALESCE(branch,''))) IN ($1,$2) OR LOWER(COALESCE(branch,'')) LIKE $3
+              WHERE LOWER(TRIM(COALESCE(branch,''))) = ANY($1::text[]) OR REGEXP_REPLACE(LOWER(COALESCE(branch,'')), '[^a-z0-9]+', '', 'g') = ANY($2::text[])
               ORDER BY created_at DESC LIMIT 50`,
-            [brLow, codeLow, likePat]
+            [scopeV12178.keys, scopeV12178.normKeys]
           ).catch(() => ({ rows: [] })),
           pool.query(
             `SELECT * FROM samyak_v12128_partner_welcome_kits
-              WHERE LOWER(TRIM(COALESCE(branch,''))) IN ($1,$2) OR LOWER(COALESCE(branch,'')) LIKE $3
+              WHERE LOWER(TRIM(COALESCE(branch,''))) = ANY($1::text[]) OR REGEXP_REPLACE(LOWER(COALESCE(branch,'')), '[^a-z0-9]+', '', 'g') = ANY($2::text[])
               ORDER BY updated_at DESC LIMIT 20`,
-            [brLow, codeLow, likePat]
+            [scopeV12178.keys, scopeV12178.normKeys]
           ).catch(() => ({ rows: [] })),
           pool.query(
             `SELECT * FROM partner_meetings
-              WHERE LOWER(TRIM(branch_code)) IN ($1,$2) OR LOWER(TRIM(branch_name)) IN ($1,$2) OR LOWER(branch_name) LIKE $3
+              WHERE LOWER(TRIM(branch_code)) = ANY($1::text[]) OR LOWER(TRIM(branch_name)) = ANY($1::text[]) OR REGEXP_REPLACE(LOWER(COALESCE(branch_name,'')), '[^a-z0-9]+', '', 'g') = ANY($2::text[])
               ORDER BY scheduled_at DESC LIMIT 50`,
-            [brLow, codeLow, likePat]
+            [scopeV12178.keys, scopeV12178.normKeys]
           ).catch(() => ({ rows: [] })),
           pool.query(
             `SELECT * FROM partner_meeting_precheck
-              WHERE LOWER(TRIM(branch_code)) IN ($1,$2)
+              WHERE LOWER(TRIM(branch_code)) = ANY($1::text[])
               ORDER BY submitted_at DESC LIMIT 50`,
-            [brLow, codeLow]
+            [scopeV12178.keys]
           ).catch(() => ({ rows: [] })),
           pool.query(
             `SELECT * FROM partner_meeting_moms
-              WHERE LOWER(TRIM(branch_code)) IN ($1,$2)
+              WHERE LOWER(TRIM(branch_code)) = ANY($1::text[])
               ORDER BY updated_at DESC LIMIT 50`,
-            [brLow, codeLow]
+            [scopeV12178.keys]
           ).catch(() => ({ rows: [] })),
           pool.query(
             `SELECT * FROM partner_royalty_ledger_v12130
-              WHERE LOWER(TRIM(branch_code)) IN ($1,$2) OR LOWER(TRIM(branch_name)) IN ($1,$2)
+              WHERE LOWER(TRIM(branch_code)) = ANY($1::text[]) OR LOWER(TRIM(branch_name)) = ANY($1::text[])
               ORDER BY billing_ym DESC LIMIT 24`,
-            [brLow, codeLow]
+            [scopeV12178.keys]
           ).catch(() => ({ rows: [] })),
           pool.query(
             `SELECT
@@ -890,11 +906,11 @@ function mountSamyakV12130Partner360MeetingsRoyaltyEngine(app, deps = {}) {
                COALESCE(SUM(GREATEST(0, COALESCE(amount, 0))), 0)::BIGINT AS gross_rs,
                COALESCE(SUM(GREATEST(0, COALESCE(amount, 0))) FILTER (WHERE UPPER(COALESCE(receipt_type,'')) IN ('DUE','DUE_RECEIPT','DUE_FEE') OR receipt_no ~* '^DUE[-_]'), 0)::BIGINT AS due_coll_rs
               FROM fee_receipts
-             WHERE (LOWER(TRIM(COALESCE(branch_label,''))) IN ($1,$2) OR LOWER(COALESCE(branch_label,'')) LIKE $3)
+             WHERE (LOWER(TRIM(COALESCE(branch_label,''))) = ANY($1::text[]) OR REGEXP_REPLACE(LOWER(COALESCE(branch_label,'')), '[^a-z0-9]+', '', 'g') = ANY($2::text[]))
                AND COALESCE(payload_json->>'voided','false') <> 'true'
              GROUP BY 1
              ORDER BY 1 DESC LIMIT 24`,
-            [brLow, codeLow, likePat]
+            [scopeV12178.keys, scopeV12178.normKeys]
           ).catch(() => ({ rows: [] }))
         ]);
 
@@ -1924,6 +1940,7 @@ function mountSamyakV12130Partner360MeetingsRoyaltyEngine(app, deps = {}) {
     await ensureTablesV12130(pool);
 
     const partner = await resolvePartnerMeta(pool, req.params.branchKey);
+    if (pool && typeof pool.query === 'function' && !partner.found) return res.status(404).json({ ok: false, code: 'PARTNER_BRANCH_NOT_FOUND_V12178', error: 'Branch not found — use its exact branch code or full name.' });
     const billingYm = /^\d{4}-\d{2}$/.test(cleanStr(req.query.monthYm)) ? cleanStr(req.query.monthYm) : prevMonthYmIst();
     const r9Ded = Math.max(0, numVal(req.query.r9ExamDeductionsRs));
     const simulateIso = cleanStr(req.query.simulateIso || '');
@@ -1967,6 +1984,7 @@ function mountSamyakV12130Partner360MeetingsRoyaltyEngine(app, deps = {}) {
     await ensureTablesV12130(pool);
 
     const partner = await resolvePartnerMeta(pool, req.params.branchKey);
+    if (pool && typeof pool.query === 'function' && !partner.found) return res.status(404).json({ ok: false, code: 'PARTNER_BRANCH_NOT_FOUND_V12178', error: 'Branch not found — use its exact branch code or full name.' });
     const b = req.body || {};
     const billingYm = /^\d{4}-\d{2}$/.test(cleanStr(b.billingYm)) ? cleanStr(b.billingYm) : prevMonthYmIst();
     const paidAtIso = cleanStr(b.paidAtIso) || new Date().toISOString();

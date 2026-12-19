@@ -952,6 +952,9 @@ function extractStatePrefixFromBranchV999(canonBr) {
   return '';
 }
 
+let branchIdRefV12178 = null;
+function branchIdV12178() { if (!branchIdRefV12178) branchIdRefV12178 = require('./samyak_v12178_branch_identity'); return branchIdRefV12178; }
+
 function branchMatchesAllowedV733(rowBranch, allowedList) {
   if (!Array.isArray(allowedList) || allowedList.length === 0) return false;
   const _canonKcm = (x) => {
@@ -963,17 +966,21 @@ function branchMatchesAllowedV733(rowBranch, allowedList) {
   const rCode48 = normBranchCode48V734(rCanon).toLowerCase().replace(/[^a-z0-9]+/g, '');
   const rLoc = extractBranchLocalityKeyV733(rCanon);
   const rState = extractStatePrefixFromBranchV999(rCanon);
-  const rCity = extractCityKeyFromBranchV835(rCanon);
+  // v12.1.78: exact Branch Master identity first (code / canonical / alias — e.g. VAISHALI → RJ - Jaipur - Vaishali Nagar);
+  // the city is taken from the Branch Master when it knows the centre. An unknown city never matches (was: "same or unknown").
+  const idV12178 = branchIdV12178();
+  const rCity = idV12178.cityOfV12178(rowBranch) || extractCityKeyFromBranchV835(rCanon);
   return allowedList.some(ab => {
+    if (idV12178.sameBranchV12178(rowBranch, ab)) return true;
     const aCanon = humanizeBranchV734(_canonKcm(ab));
     const aSlug = normBranchSlugV734(aCanon);
     const aCode48 = normBranchCode48V734(aCanon).toLowerCase().replace(/[^a-z0-9]+/g, '');
     const aLoc = extractBranchLocalityKeyV733(aCanon);
     if (rSlug && aSlug && (rSlug === aSlug || rCode48 === aCode48)) return true;
     const aState = extractStatePrefixFromBranchV999(aCanon);
-    const aCity = extractCityKeyFromBranchV835(aCanon);
+    const aCity = idV12178.cityOfV12178(ab) || extractCityKeyFromBranchV835(aCanon);
     const sameOrUnknownState = (!rState || !aState || rState === aState);
-    const sameOrUnknownCity = (!rCity || !aCity || rCity === aCity);
+    const sameOrUnknownCity = Boolean(rCity && aCity && rCity === aCity); // v12.1.78: city must be known on both sides
     if (sameOrUnknownState && sameOrUnknownCity && aLoc && aLoc.length >= 4 && (rLoc === aLoc || rSlug.endsWith(aLoc))) return true;
     const al = cleanLow(aCanon);
     const rb = cleanLow(rCanon);
@@ -1123,7 +1130,18 @@ function lookupLiveBranchStatusOverrideV999(branchName) {
 }
 
 function isClosedXferBranchV835(branchName) {
-  if (/vaishali\s*nagar/i.test(String(branchName || '')) && (/jaipur|^rj/i.test(String(branchName || '')) || !/ajmer|alwar|delhi|indore/i.test(String(branchName || '')))) return false;
+  // v12.1.78: the old guard (/vaishali nagar/ && /jaipur|^rj/) also caught "RJ - Ajmer - Vaishali Nagar" by area alone.
+  // Jaipur's Vaishali Nagar (incl. legacy code VAISHALI) is never a closed transfer centre. Any other Vaishali Nagar is
+  // decided by its own Branch Master status (Ajmer – Vaishali Nagar is an ACTIVE franchise; the old v7.80 seed row that
+  // still says "Closed" must not turn its students into transfer orphans).
+  {
+    const vnRaw = cleanStr(branchName);
+    const vnCentre = branchIdV12178().centreOfV12178(vnRaw);
+    if (/^rj\s*-\s*jaipur\s*-\s*vaishali\s*nagar$/i.test(vnRaw) || (vnCentre && vnCentre.canonical === 'RJ - Jaipur - Vaishali Nagar')) return false;
+    const vnIsVaishali = /vaishali[\s_-]*nagar/i.test(vnRaw) || Boolean(vnCentre && /vaishali\s*nagar/i.test(vnCentre.canonical));
+    if (vnIsVaishali && vnCentre && vnCentre.status === 'ACTIVE') return false; // by its code too (RJ_AJMER_VAISHALI_NAGAR)
+    if (vnIsVaishali && !vnCentre && !/ajmer|alwar|delhi|indore/i.test(vnRaw)) return false; // bare area label: unchanged
+  }
   if (/shakar?pur/i.test(String(branchName || ''))) return false;
   const raw = cleanStr(branchName);
   if (!raw) return false;
@@ -1701,12 +1719,20 @@ async function queryStudentsDirectoryV700(pool, viewer, params = {}) {
 
         const slugSet = new Set();
         const codeSet = new Set();
-        const locPatterns = new Set();
+        // v12.1.78: no area-only LIKE '%vaishalinagar%' patterns any more (Ajmer and Jaipur both have a Vaishali Nagar).
+        // Every exact code / name / alias of the viewer's Branch Master centre is added instead, so own rows still show
+        // (e.g. legacy code VAISHALI for "RJ - Jaipur - Vaishali Nagar").
+        const idV12178 = branchIdV12178();
 
         cleanBrs.forEach(b => {
           const canon = humanizeBranchV734(b);
           codeSet.add( canon );
           codeSet.add( normBranchCode48V734(canon) );
+          for (const src of [b, canon]) {
+            for (const c of idV12178.branchCodesV12178(src)) codeSet.add(c);
+            for (const k of idV12178.branchKeysV12178(src)) codeSet.add(k.toUpperCase());
+            for (const k of idV12178.branchNormKeysV12178(src)) slugSet.add(k);
+          }
           const rawAlnum = canon.toLowerCase().replace(/[^a-z0-9]+/g, '');
           const noParenAlnum = canon.toLowerCase().replace(/\([^)]*\)/g, '').replace(/[^a-z0-9]+/g, '');
           if (rawAlnum) slugSet.add(rawAlnum);
@@ -1723,17 +1749,6 @@ async function queryStudentsDirectoryV700(pool, viewer, params = {}) {
             slugSet.add('rjkuchamancitymirdhanagar');
             codeSet.add('RJ_KUCHAMANCITY_MIRDHA_NAGAR');
             codeSet.add('RJ_KUCHAMAN_CITY_MIRDHA_NAGAR');
-            locPatterns.add('%kuchaman%');
-            locPatterns.add('%mirdhanagar%');
-          }
-          const loc = extractBranchLocalityKeyV733(canon);
-          if (loc && loc.length >= 4) {
-            locPatterns.add(`%${loc}%`);
-          }
-          // Also raw locality without sec normalization (e.g. 'sector14' AND 'sec14')
-          if (canon.includes(' - ')) {
-            const pLast = canon.split(/\s+-\s+/).pop().toLowerCase().replace(/\([^)]*\)/g, '').replace(/[^a-z0-9]+/g, '');
-            if (pLast && pLast.length >= 4) locPatterns.add(`%${pLast}%`);
           }
         });
 
@@ -1745,10 +1760,6 @@ async function queryStudentsDirectoryV700(pool, viewer, params = {}) {
         if (slugSet.size > 0) {
           valsArr.push(Array.from(slugSet));
           partsOr.push(`${normSqlBrAlnum} = ANY($${valsArr.length})`);
-        }
-        if (locPatterns.size > 0) {
-          valsArr.push(Array.from(locPatterns));
-          partsOr.push(`${normSqlBrAlnum} LIKE ANY($${valsArr.length})`);
         }
         const sub = partsOr.length ? `(${partsOr.join(' OR ')})` : '1=1';
         return negate ? `NOT ${sub}` : sub;

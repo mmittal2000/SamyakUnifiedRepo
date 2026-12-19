@@ -171,7 +171,15 @@ function fakeRes() {
   // v12.1.76 (Gate 196) shares this branch: its one-line Partner / JV read filter in the approval queues is allowed —
   // a file passes only when every added line names v12176 and no more lines are removed than added (no other change).
   const onlyV12176FilterZ10 = (f) => { try { const l = execFileSync('git', ['diff', '-U0', BASE, '--', f], { cwd: REPO, encoding: 'utf8' }).split('\n').filter((x) => /^[+-]/.test(x) && !/^(\+\+\+|---)/.test(x)); const add = l.filter((x) => x[0] === '+'); return add.length > 0 && add.every((x) => /v12176/i.test(x)) && l.length - add.length <= add.length; } catch (_e) { return false; } };
-  const z10Bad = diffNames.split('\n').filter((f) => moneyFiles.test(f) && f !== PRIVACY_READ_FILTER_FILE && !onlyV12176FilterZ10(f));
+  // v12.1.78 (Gate 197) — CMD approval recorded for exactly one change to this money file: "CMD 19-Dec-2026 09:13 IST:
+  // Yes, approve" to "2 lines in certificate sync so Ajmer staff stop seeing Jaipur Vaishali Nagar's 355 older
+  // certificates". The two v12.1.78-tagged certificate READ-filter lines in samyak_v1218_canonical_ssot_sync_engine.js
+  // (scopeMatchV12178 instead of a two-way substring) are pinned by the SHA-256 of the file's changed lines against BASE.
+  // Any other change to that file — or to any other money file — still fails Z10.
+  const APPROVED_V1218_FILE_Z10_V12178 = 'portal/server/samyak_v1218_canonical_ssot_sync_engine.js';
+  const APPROVED_V1218_DIFF_SHA256_V12178 = 'aa533ecd5c593378c0b11058d6ea9cd73a559abe5c76461fe245e6e5829d5915';
+  const approvedV1218Z10 = (f) => { if (f !== APPROVED_V1218_FILE_Z10_V12178) return false; try { const l = execFileSync('git', ['diff', '-U0', BASE, '--', f], { cwd: REPO, encoding: 'utf8' }).split('\n').filter((x) => /^[+-]/.test(x) && !/^(\+\+\+|---)/.test(x)); return l.length === 4 && require('crypto').createHash('sha256').update(l.join('\n') + '\n').digest('hex') === APPROVED_V1218_DIFF_SHA256_V12178; } catch (_e) { return false; } };
+  const z10Bad = diffNames.split('\n').filter((f) => moneyFiles.test(f) && f !== PRIVACY_READ_FILTER_FILE && !onlyV12176FilterZ10(f) && !approvedV1218Z10(f));
   check('Z10 no money / ledger / approval-decision / Sheet-sync engine changed', z10Bad.length === 0, z10Bad.join(', '));
   const v43bAdded = (() => { try { return execFileSync('git', ['diff', '-U0', BASE, '--', PRIVACY_READ_FILTER_FILE], { cwd: REPO, encoding: 'utf8' }).split('\n').filter((l) => /^[+-]/.test(l) && !/^(\+\+\+|---)/.test(l)); } catch (_e) { return []; } })();
   const okLineZ10b = (l) => /V12174/.test(l) || /Boolean\(v && !isPartner/.test(l) || /^[+-]\s*\/\^/.test(l) || /^[+-]\s*\/\//.test(l) || /^[+-]\s*\];?\s*$/.test(l) || /^[+-]\s*const full = /.test(l) || /^-\s*const cust = CUSTODIAN_BY_EMAIL_V12143B\.get\(email\);$/.test(l);

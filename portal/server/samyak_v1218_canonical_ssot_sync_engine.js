@@ -273,7 +273,7 @@ async function queryCanonicalCertificatesV1218(pool, opts = {}) {
     certs = certs.filter((c) => {
       const bc = normBranchCanonV1218(c.branch);
       for (const a of allowedNorm) {
-        if (bc === a || bc.includes(a) || a.includes(bc)) return true;
+        if (bc === a || require('./samyak_v12178_branch_identity').scopeMatchV12178(bc, a, () => bc.includes(a) || a.includes(bc))) return true; // v12.1.78: "vaishali" (Jaipur) never an Ajmer cert
       }
       return false;
     });
@@ -322,7 +322,7 @@ async function queryCanonicalCertificatesV1218(pool, opts = {}) {
       const bfNorm = normBranchCanonV1218(branchFilter);
       poolItems = poolItems.filter((c) => {
         const bc = normBranchCanonV1218(c.branch);
-        return bc === bfNorm || bc.includes(bfNorm) || bfNorm.includes(bc);
+        return bc === bfNorm || require('./samyak_v12178_branch_identity').scopeMatchV12178(bc, bfNorm, () => bc.includes(bfNorm) || bfNorm.includes(bc)); // v12.1.78
       });
     }
   }

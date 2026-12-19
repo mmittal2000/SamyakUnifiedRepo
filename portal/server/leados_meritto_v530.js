@@ -173,15 +173,19 @@ function routeLeadBranchV530({ branchHint = '', cityOrPin = '', course = '', dep
   if (q) {
     const exact = cachedBranchesV530.find(b => b.toLowerCase() === q);
     if (exact) return exact;
-    const sub = cachedBranchesV530.find(b => b.toLowerCase().includes(q));
-    if (sub) return sub;
-    const toks = q.split(/[^a-z0-9]+/).filter(t => t.length >= 3);
-    for (const t of toks) {
-      const hit = cachedBranchesV530.find(b => b.toLowerCase().includes(t));
-      if (hit) return hit;
-    }
+    // v12.1.78 (area + city; CMD 19-Dec-2026 09:11 IST "Jaipur vaishali nagar unless its ajmer mentioned"): the old
+    // "first name containing the hint / any 3+ letter token" rule sent "Vaishali Nagar" (Ajmer) leads to whichever
+    // Vaishali Nagar came first, and "Ajmer" to "RJ - Jaipur - DCM Ajmer RD". Now (routeAreaHintV12178):
+    // exact with city → city + area (hint or lead city) → Vaishali (Jaipur unless Ajmer mentioned) → exact alias →
+    // an area only one centre has → else Corporate Office (an area several cities share, a bare city, unknown).
+    const idV12178 = require('./samyak_v12178_branch_identity');
+    const hintV12178 = String(branchHint || cityOrPin || '').trim();
+    const ctxV12178 = branchHint ? String(cityOrPin || '').trim() : '';
+    const canon = idV12178.routeAreaHintV12178(hintV12178, ctxV12178).canonical;
+    if (canon) return cachedBranchesV530.find(b => idV12178.sameBranchV12178(b, canon)) || canon;
   }
-  return cachedBranchesV530[0] || 'RJ - Jaipur - Corporate Office (Sodala)';
+  // Unmatched → Corporate Office (never the first centre of the seed list, which is a partner centre).
+  return 'RJ - Jaipur - Corporate Office (Sodala)';
 }
 
 function computeDynamicLeadScoreV530({ stage = 'New', quotedFee = 0, followupCount = 0, verified = true, brochureOpens = 0, callDurationSec = 0 }) {
@@ -2054,7 +2058,12 @@ function mountLeadOsRoutesV530(router, pool, voiceAiV510) {
     const conds = [];
     const params = [];
     if (b.stage || b.lead_stage) { params.push(String(b.stage || b.lead_stage)); conds.push(`LOWER(stage) = LOWER($${params.length})`); }
-    if (b.branch || b.campus) { params.push(`%${String(b.branch || b.campus).toLowerCase()}%`); conds.push(`LOWER(branch_canon) LIKE $${params.length}`); }
+    if (b.branch || b.campus) {
+      // v12.1.78: exact branch identity (code / canonical / alias) — was LIKE '%x%' ("ajmer" also hit "RJ - Jaipur - DCM Ajmer RD").
+      const idV12178 = require('./samyak_v12178_branch_identity');
+      params.push(idV12178.branchKeysV12178(String(b.branch || b.campus)));
+      conds.push(`LOWER(TRIM(COALESCE(branch_canon, ''))) = ANY($${params.length}::text[])`);
+    }
     if (b.course) { params.push(`%${String(b.course).toLowerCase()}%`); conds.push(`LOWER(primary_course) LIKE $${params.length}`); }
     params.push(limit, offset);
     const whereSql = conds.length ? `WHERE ${conds.join(' AND ')}` : '';
@@ -2325,6 +2334,7 @@ function mountLeadOsRoutesV530(router, pool, voiceAiV510) {
 }
 
 module.exports = {
+  routeLeadBranchV530, // v12.1.78: exported for Gate 197 (branch identity = area + city)
   initLeadOsTablesV530,
   mountLeadOsRoutesV530,
   tryHandleLeadOsRpcV530,

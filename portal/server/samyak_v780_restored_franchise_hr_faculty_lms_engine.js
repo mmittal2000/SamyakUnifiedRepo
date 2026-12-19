@@ -911,7 +911,7 @@ function branchAllowedForViewer(branchName, viewer, samyakV700) {
   const bLow = cleanLow(branchName);
   return allowed.some(a => {
     const aLow = cleanLow(a);
-    return aLow && bLow && (bLow.includes(aLow) || aLow.includes(bLow));
+    return Boolean(aLow && bLow && require('./samyak_v12178_branch_identity').scopeMatchV12178(bLow, aLow, () => bLow.includes(aLow) || aLow.includes(bLow))); // v12.1.78
   });
 }
 

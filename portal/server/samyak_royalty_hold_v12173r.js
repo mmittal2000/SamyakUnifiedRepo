@@ -83,7 +83,8 @@ function ledgerForBranchV12173R(ledger, branch, normBranch) {
   if (!b || !Array.isArray(ledger)) return null;
   const exact = ledger.find((e) => e.names.includes(b));
   if (exact) return exact;
-  return ledger.find((e) => e.names.some((n) => n.length >= 4 && (b.includes(n) || n.includes(b)))) || null;
+  // v12.1.78: containment only when the Branch Master cannot tell the centres apart ("vaishali" = Jaipur, never Ajmer).
+  return ledger.find((e) => e.names.some((n) => n.length >= 4 && require('./samyak_v12178_branch_identity').scopeMatchV12178(n, b, () => b.includes(n) || n.includes(b)))) || null;
 }
 
 /** Royalty Hold tab payload: grouped by branch (count + ₹ royalty due), biggest first. HO only. */

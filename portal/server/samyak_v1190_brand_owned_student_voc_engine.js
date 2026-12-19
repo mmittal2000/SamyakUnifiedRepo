@@ -907,7 +907,7 @@ function mountV1190StudentVocRoutes(app, deps = {}) {
     tickets = tickets.filter((t) => feeAckGate.isStrictBrandOwnedFeeEntity(t.branch_code));
     if (!actor.canViewNetworkVoc) {
       const allowedLow = actor.allowedBranches.map(cleanLow).filter(Boolean);
-      const matchB = (b) => allowedLow.some((a) => cleanLow(b) === a || cleanLow(b).includes(a) || a.includes(cleanLow(b)));
+      const matchB = (b) => allowedLow.some((a) => cleanLow(b) === a || require('./samyak_v12178_branch_identity').scopeMatchV12178(b, a, () => cleanLow(b).includes(a) || a.includes(cleanLow(b)))); // v12.1.78
       responses = responses.filter((r) => matchB(r.branch_code));
       tickets = tickets.filter((t) => matchB(t.branch_code));
     }
