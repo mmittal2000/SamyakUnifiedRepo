@@ -1478,3 +1478,11 @@ GAS `@352` frozen; the digital fee receipt pause is untouched.
 | One-time catch-up | `backfillStrandedV12179B` (applied 19-Dec-2026, dry run first) | `STAFF_ONBOARDING` forms since 01-Dec with no `ONB-F-` row | 8 forms → 5 pending rows; undo by setting them `REJECTED` (no delete) | CMD P1 |
 
 GAS `@352` frozen; no money table touched; the digital fee receipt pause is untouched.
+
+| Rule | What it enforces | Where |
+| :--- | :--- | :--- |
+| R-79B-PUB-01 | Public onboarding link posts to `POST /api/public/v34/onboarding-rpc` (sign-in-free via the `/api/public/` exemption); the old `/api/v34/v205-bridge` and `/api/v34/rpc` stay behind the v12.1.38 guard | `mumbai_v34_hybrid_engine.js`, `onboarding_v344.html` (`publicRpcUrl`) |
+| R-79B-PUB-02 | Allowlist: only `sendPortalOnboardingGmailOtpV85`, `verifyPortalOnboardingGmailOtpV85`, `verifyOnboardingGoogleSsoV232`, `submitPublicPortalOnboardingV84`; else `403 ONB_PUBLIC_RPC_NOT_ALLOWED_V12179B` | `isPublicOnboardingRpcV12179B` |
+| R-79B-PUB-03 | Per-IP (per instance) 40 calls / 6 OTP sends / 5 submits per 10 min → `429 ONB_PUBLIC_RATE_LIMIT_V12179B` + `Retry-After` | `publicOnboardingRateCheckV12179B` |
+| R-79B-PUB-04 | Public submit needs a real signed `ONB710.*` email token (test token refused); lands `PENDING_HR_APPROVAL`; duplicate check `checkStaffOnboardingAlreadySubmittedV998` unchanged; route never sets a sign-in cookie | `publicSubmitHasRealTokenV12179B`, `submitPublicPortalOnboardingV84` |
+| R-79B-PUB-05 | `ONB710` token HMAC key = `PORTAL_JWT_SECRET` → `JWT_SECRET` → fixed fallback | `mumbai_v34_hybrid_engine.js` |

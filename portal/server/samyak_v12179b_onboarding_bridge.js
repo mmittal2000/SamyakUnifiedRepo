@@ -100,7 +100,50 @@ async function backfillStrandedV12179B(pool, deps = {}, sinceYmd = '2026-12-01')
   return results;
 }
 
+// v12.1.79b: public onboarding link — only these four RPCs may run without a sign-in (via /api/public/v34/onboarding-rpc).
+const PUBLIC_ONBOARDING_RPCS_V12179B = Object.freeze([
+  'sendPortalOnboardingGmailOtpV85',
+  'verifyPortalOnboardingGmailOtpV85',
+  'verifyOnboardingGoogleSsoV232',
+  'submitPublicPortalOnboardingV84'
+]);
+function isPublicOnboardingRpcV12179B(fnName) {
+  return PUBLIC_ONBOARDING_RPCS_V12179B.indexOf(String(fnName || '')) !== -1;
+}
+
+// In-memory per-IP limits (per instance): 40 calls / 10 min overall, 6 OTP sends and 5 submits / 10 min.
+const RATE_WINDOW_MS_V12179B = 10 * 60 * 1000;
+const RATE_LIMITS_V12179B = { all: 40, sendPortalOnboardingGmailOtpV85: 6, submitPublicPortalOnboardingV84: 5 };
+const rateHitsV12179B = new Map();
+function publicOnboardingRateCheckV12179B(ip, fnName, nowMs) {
+  const now = Number.isFinite(nowMs) ? nowMs : Date.now();
+  const key = String(ip || 'unknown');
+  const hits = (rateHitsV12179B.get(key) || []).filter((h) => now - h.t < RATE_WINDOW_MS_V12179B);
+  const allCount = hits.length;
+  const fnCount = hits.filter((h) => h.fn === fnName).length;
+  const fnCap = RATE_LIMITS_V12179B[fnName];
+  if (allCount >= RATE_LIMITS_V12179B.all || (fnCap && fnCount >= fnCap)) {
+    const oldest = hits[0] ? hits[0].t : now;
+    rateHitsV12179B.set(key, hits);
+    return { ok: false, retryAfterSec: Math.max(1, Math.ceil((RATE_WINDOW_MS_V12179B - (now - oldest)) / 1000)) };
+  }
+  hits.push({ t: now, fn: fnName });
+  rateHitsV12179B.set(key, hits);
+  if (rateHitsV12179B.size > 5000) {
+    for (const [k, v] of rateHitsV12179B) { if (!v.length || now - v[v.length - 1].t >= RATE_WINDOW_MS_V12179B) rateHitsV12179B.delete(k); }
+  }
+  return { ok: true };
+}
+// The public submit must carry a real signed email-verification token (ONB710.*): the old test token is refused here.
+function publicSubmitHasRealTokenV12179B(fnName, args) {
+  if (fnName !== 'submitPublicPortalOnboardingV84') return true;
+  const pl = (Array.isArray(args) && args[0] && typeof args[0] === 'object') ? args[0] : {};
+  return /^ONB710\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(String(pl.otpSessionToken || '').trim());
+}
+function resetPublicOnboardingRateV12179B() { rateHitsV12179B.clear(); }
+
 module.exports = {
   VER_V12179B, CHANNEL_V12179B, INSERT_SQL_V12179B, STRANDED_SQL_V12179B,
-  onboardingRowFromFormV12179B, bridgeStaffOnboardingV12179B, backfillStrandedV12179B
+  onboardingRowFromFormV12179B, bridgeStaffOnboardingV12179B, backfillStrandedV12179B,
+  PUBLIC_ONBOARDING_RPCS_V12179B, isPublicOnboardingRpcV12179B, publicOnboardingRateCheckV12179B, resetPublicOnboardingRateV12179B, publicSubmitHasRealTokenV12179B
 };

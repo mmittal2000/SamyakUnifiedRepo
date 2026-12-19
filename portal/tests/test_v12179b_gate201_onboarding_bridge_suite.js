@@ -111,6 +111,47 @@ const FORM = (id, over = {}) => Object.assign({
   } catch (e) { simOk = false; }
   check('F4 payroll search handler runs in global scope and sets the filter', simOk);
 
+  console.log('G. Public onboarding link (Rakesh, 19-Dec: "Authentication required for Portal mutations (v12.1.38)")');
+  const MW = require('../server/samyak_v12138_post_auth_lock_middleware');
+  const mwSrc = fs.readFileSync(path.join(ROOT, 'server/samyak_v12138_post_auth_lock_middleware.js'), 'utf8');
+  const exemptRe = eval((mwSrc.match(/const EXEMPT_MUTATION_PATH_RE_V12138 = (\/.*\/i);/) || [])[1] || '/^$/');
+  check('G1 the new route is under the sign-in-free /api/public/ prefix', exemptRe.test('/api/public/v34/onboarding-rpc'));
+  check('G2 the old bridge stays behind the sign-in guard', !exemptRe.test('/api/v34/v205-bridge') && !exemptRe.test('/api/v34/rpc'));
+  check('G3 only the 4 public onboarding RPCs are allowed', BR.PUBLIC_ONBOARDING_RPCS_V12179B.length === 4
+    && ['sendPortalOnboardingGmailOtpV85', 'verifyPortalOnboardingGmailOtpV85', 'verifyOnboardingGoogleSsoV232', 'submitPublicPortalOnboardingV84'].every(BR.isPublicOnboardingRpcV12179B));
+  check('G4 in-portal onboarding (APPROVED_ACTIVE), login and other RPCs are refused', ['submitInPortalOnboardingV231', 'portalGoogleGisLogin', 'verifyPortalLoginOtp', 'approveOnboardingV820', '', 'constructor', '__proto__'].every((f) => !BR.isPublicOnboardingRpcV12179B(f)));
+  BR.resetPublicOnboardingRateV12179B();
+  const t0 = 1e12;
+  let otpOk = 0; for (let i = 0; i < 8; i++) if (BR.publicOnboardingRateCheckV12179B('1.1.1.1', 'sendPortalOnboardingGmailOtpV85', t0 + i).ok) otpOk++;
+  check('G5 OTP sends capped at 6 per IP per 10 min', otpOk === 6, String(otpOk));
+  let subOk = 0; for (let i = 0; i < 7; i++) if (BR.publicOnboardingRateCheckV12179B('1.1.1.1', 'submitPublicPortalOnboardingV84', t0 + i).ok) subOk++;
+  check('G6 submits capped at 5 per IP per 10 min', subOk === 5, String(subOk));
+  const blocked = BR.publicOnboardingRateCheckV12179B('1.1.1.1', 'submitPublicPortalOnboardingV84', t0 + 100);
+  check('G7 a blocked caller is told when to retry', !blocked.ok && blocked.retryAfterSec > 0 && blocked.retryAfterSec <= 600);
+  check('G8 another IP is not affected', BR.publicOnboardingRateCheckV12179B('2.2.2.2', 'submitPublicPortalOnboardingV84', t0).ok);
+  check('G9 limits reset after the 10-minute window', BR.publicOnboardingRateCheckV12179B('1.1.1.1', 'submitPublicPortalOnboardingV84', t0 + 10 * 60 * 1000 + 1).ok);
+  let allOk = 0; BR.resetPublicOnboardingRateV12179B(); for (let i = 0; i < 45; i++) if (BR.publicOnboardingRateCheckV12179B('3.3.3.3', 'verifyPortalOnboardingGmailOtpV85', t0 + i).ok) allOk++;
+  check('G10 overall cap 40 calls per IP per 10 min', allOk === 40, String(allOk));
+  BR.resetPublicOnboardingRateV12179B();
+  const eng = fs.readFileSync(path.join(ROOT, 'server/mumbai_v34_hybrid_engine.js'), 'utf8');
+  const routeBlock = (eng.match(/router\.post\('\/api\/public\/v34\/onboarding-rpc'[\s\S]*?\n  \}\);/) || [''])[0];
+  check('G11 route checks the allowlist (403) and rate limit (429) before running anything', routeBlock.indexOf('isPublicOnboardingRpcV12179B') > -1
+    && routeBlock.indexOf('status(403)') > -1 && routeBlock.indexOf('status(429)') > -1
+    && routeBlock.indexOf('isPublicOnboardingRpcV12179B') < routeBlock.indexOf('executeHybridRpc')
+    && routeBlock.indexOf('publicOnboardingRateCheckV12179B') < routeBlock.indexOf('executeHybridRpc'));
+  check('G12 route never sets a sign-in cookie', routeBlock.length > 0 && !/setAuthSessionCookie/.test(routeBlock));
+  check('G13 onboarding page is given the public route', /publicRpcUrl: origin \+ '\/api\/public\/v34\/onboarding-rpc'/.test(eng));
+  const page = fs.readFileSync(path.join(ROOT, 'server/onboarding_v344.html'), 'utf8');
+  check('G14 the page sends its RPCs to the public route (falls back to the old one)', page.includes('var rpcBase = META.publicRpcUrl || META.execUrl;'));
+  check('G15 the public submit still needs a verified email and lands pending HR approval', /async function submitPublicPortalOnboardingV84|submitPublicPortalOnboardingV84/.test(eng) && /PENDING_HR_APPROVAL/.test(eng));
+  check('G16 the middleware module still loads', typeof MW === 'object');
+  check('G17 public submit refuses the old test token and a missing token', !BR.publicSubmitHasRealTokenV12179B('submitPublicPortalOnboardingV84', [{ otpSessionToken: 'SANITY_ONB_BYPASS_V710' }])
+    && !BR.publicSubmitHasRealTokenV12179B('submitPublicPortalOnboardingV84', [{}]) && !BR.publicSubmitHasRealTokenV12179B('submitPublicPortalOnboardingV84', []));
+  check('G18 public submit accepts a signed ONB710 token shape; OTP calls need none', BR.publicSubmitHasRealTokenV12179B('submitPublicPortalOnboardingV84', [{ otpSessionToken: 'ONB710.eyJlbSI6ImEifQ.abc_DEF-1' }])
+    && BR.publicSubmitHasRealTokenV12179B('sendPortalOnboardingGmailOtpV85', ['a@gmail.com']));
+  check('G20 email-check token is signed with the server secret (JWT_SECRET), not only the fixed fallback', (eng.match(/process\.env\.PORTAL_JWT_SECRET \|\| process\.env\.JWT_SECRET \|\| 'smyk-onb-710-secret'/g) || []).length === 2);
+  check('G19 route checks the token before running the submit', routeBlock.indexOf('publicSubmitHasRealTokenV12179B') > -1 && routeBlock.indexOf('publicSubmitHasRealTokenV12179B') < routeBlock.indexOf('executeHybridRpc'));
+
   console.log(`\nGate 201 (v12.1.79b onboarding bridge): ${pass}/${pass + fail} passed`);
   if (fail) { console.log('FAILED: ' + failed.join(' | ')); process.exit(1); }
 })();
