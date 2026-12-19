@@ -4,12 +4,21 @@
  *  approve-all: Same entry twice — proven · Partner / JV branches · Held, nothing wrong found (closed by us; their
  *  money changes stay switched off until the CMD says yes) · Needs Shankar (tabs New · Due · Expense · Hisab ·
  *  Custodian · Bank; plain cards: issue, why it matters, ₹ impact, our recommendation, Yes / No). Answers are only
- *  recorded. Opens by itself once per session while answers are waiting.
+ *  recorded. (Opened by itself once per session until v12.1.81; now only from the pin.)
  *  v12.1.76 (CMD 19-Dec-2026): "Needs your Yes / No" — one card per held / doubtful item (what it is, why doubtful,
  *  what it clashes with and how, ₹ of Yes and of No, our recommendation; Yes — count it / No — it's a duplicate,
  *  recorded only) — and "✅ Auto-verified / Action taken" (twins of a live entry the system settles, third live
  *  copies, the settle audit log; read-only).
  *  Also: a same-day duplicate-admission warning on the NEW admission form (warns, never blocks).
+ *  v12.1.81 (Gate 200, staff via CMD 19-Dec-2026): every card says what the discrepancy is — both entry IDs, a two-column
+ *  table of amount / date / student / receipt no. / UTR / Hisab no. / branch / entered by (yellow = differs), one line in
+ *  English + short Hindi, and the ₹ effect of each answer. Tapping an entry ID opens it on an EXISTING screen with the
+ *  person's usual access: a live form or its receipt → Students → Submitted Forms (searched + expanded, via
+ *  jumpAndResolveV760); a student ID → Student 360 (openStudent360ModalV12144). A held entry (not listed there) shows its
+ *  full details in the card, read-only. No new data route; the paused digital receipt routes are never called.
+ *  v12.1.81 (TKT-2026-1218 / 1216): Verify never opens by itself (pin + badge stay); any route change (hashchange,
+ *  popstate, window.navV700) closes it; non-CMD viewers no longer see the evidence groups only the CMD can act on, and
+ *  empty tabs are not shown.
  * ============================================================================ */
 (function () {
   'use strict';
@@ -47,6 +56,11 @@
     '.s176-kv { display:grid; grid-template-columns:120px minmax(0,1fr); gap:2px 8px; font-size:12.5px; margin:6px 0; } .s176-kv span:nth-child(odd) { color:#64748b; }',
     '.s176-ch { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin:8px 0; } .s176-ch > div { border-radius:10px; padding:8px 10px; font-size:12.5px; } .s176-ch .y { background:#f0fdf4; border:1px solid #bbf7d0; } .s176-ch .n { background:#fef2f2; border:1px solid #fecaca; }',
     '.s176-auto { width:100%; border-collapse:collapse; background:#fff; border:1px solid #e2e8f0; font-size:12px; margin-bottom:10px; } .s176-auto th, .s176-auto td { text-align:left; padding:6px 8px; border-top:1px solid #e2e8f0; vertical-align:top; } .s176-auto th { background:#f0fdf4; }',
+    '.s176-vs { border:1px solid #e2e8f0; border-radius:12px; padding:8px 10px; margin:8px 0; background:#fcfcfd; } .s176-vs-sum { margin-bottom:6px; font-size:13px; } .s176-vs-wrap { overflow-x:auto; -webkit-overflow-scrolling:touch; }',
+    '.s176-vst { width:100%; border-collapse:collapse; font-size:12.5px; table-layout:fixed; } .s176-vst th, .s176-vst td { text-align:left; padding:5px 6px; border-top:1px solid #e2e8f0; vertical-align:top; overflow-wrap:anywhere; } .s176-vst th { background:#f8fafc; font-weight:700; }',
+    '.s176-vst th:first-child, .s176-vst td:first-child { width:30%; color:#475569; } .s176-vst tr.is-diff td { background:#fef9c3; } .s176-vst tr.is-diff td:not(:first-child) { font-weight:700; } .s176-vst small { font-weight:700; } .s176-vst tr.is-same small { color:#15803d; } .s176-vst tr.is-diff small { color:#b45309; }',
+    '.s176-hi { color:#64748b; font-size:11px; font-weight:400; } .s176-idlink { min-height:36px; min-width:44px; border:1px solid #93c5fd; background:#eff6ff; color:#1d4ed8; border-radius:8px; padding:2px 8px; font-weight:700; cursor:pointer; font-size:12px; margin:3px 0; overflow-wrap:anywhere; text-align:left; } .s176-open { font-size:12px; }',
+    '.s176-det { margin-top:6px; } .s176-det table { width:100%; border-collapse:collapse; font-size:12px; background:#fff; } .s176-det td { border-top:1px solid #e2e8f0; padding:4px 6px; vertical-align:top; overflow-wrap:anywhere; } .s176-det td:first-child { color:#64748b; width:38%; }',
     '@media (max-width: 820px) { .s176-cmp, .s176-ch { grid-template-columns:1fr; } .s176-kv { grid-template-columns:96px minmax(0,1fr); } .s176-auto { display:block; overflow-x:auto; } .s176-sum { grid-template-columns:repeat(2,minmax(0,1fr)); } .s176-q { font-size:14px; } }'
   ].join('\n');
 
@@ -61,7 +75,7 @@
   }
   function injectCss() { if (document.getElementById('s176Css')) return; var st = document.createElement('style'); st.id = 's176Css'; st.textContent = CSS; document.head.appendChild(st); }
 
-  var V = { on: false, known: false, has: false, pending: null, isCmd: false, tried: 0, cat: 'REAL_CONFLICT', tab: '', group: '', offset: 0, data: null, autoOpened: false };
+  var V = { on: false, known: false, has: false, pending: null, isCmd: false, tried: 0, cat: 'REAL_CONFLICT', tab: '', group: '', offset: 0, data: null, cmp: {} };
 
   // ------------------------------------------------------------------ pin
   function refreshCount() {
@@ -70,9 +84,9 @@
     api('GET', '/api/v12176/verify/count').then(function (r) {
       if (!r.ok) return;
       V.known = true; V.has = Boolean(r.has); V.pending = r.pending; V.isCmd = Boolean(r.isCmd); pin();
-      // open by itself once per browser session while answers are waiting (Shankar / CMD only)
-      var k = 's176AutoOpened';
-      if (V.has && V.pending > 0 && !V.on && !V.autoOpened) { V.autoOpened = true; try { if (!sessionStorage.getItem(k)) { sessionStorage.setItem(k, '1'); openTab(); } } catch (_e) { /* storage blocked */ } }
+      // v12.1.81 (TKT-2026-1218 / TKT-2026-1216): Verify no longer opens by itself. The count often arrived after the
+      // person had already opened another screen, and the panel covered it (URL submitted_forms, screen = Verify, "can't
+      // click any button"). The pin and its badge stay; Verify opens only when the pin is tapped.
     });
   }
   function pin() {
@@ -109,7 +123,9 @@
       stage.setAttribute('data-s176-hidden', '1'); stage.parentNode.insertBefore(box, stage);
       window.scrollTo(0, 0);
     }
-    V.offset = 0; V.cat = V.cat || 'REAL_CONFLICT'; paint(box);
+    V.offset = 0; V.cat = V.cat || 'REAL_CONFLICT'; V.cmp = {};
+    box.addEventListener('click', onEntryClick);   // v12.1.81: entry IDs on the cards (delegated; cards re-render)
+    paint(box);
     var unhook = function (ev) {
       if (ev.target.closest('#s176Tab') || ev.target.closest('#s176Pin')) return;
       if (ev.target.closest('#smyk700TopNavBar button, .smyk700-sidebar button, nav button, [onclick*="navV700"]')) closeTab();
@@ -160,6 +176,16 @@
       '<div class="s176-act">' + btn + '<button type="button" class="s176-btn s176-ghost" data-s176-open="' + esc(c.key) + '">' + (V.cat === c.key ? '▲ Hide' : '▼ Show') + '</button></div>' +
       (V.cat === c.key ? '<div data-s176-body></div>' : '') + '</div>';
   }
+  // v12.1.81 (TKT-2026-1216 "don't show what I can't verify"): the groups we close from evidence can only be acted on by
+  // the CMD (settle, switched off) — Shankar and the Sub-Admins no longer see those cards with disabled buttons.
+  function visibleCats(r) { return ((r && r.categories) || []).filter(function (c) { return (r && r.isCmd) || !c.weCloseIt; }); }
+  /** The New · Due · Expense · Hisab · Custodian · Bank tabs that have items (an empty tab is not shown). */
+  function tabsHtml(c) {
+    var on = TABS.map(function (t) { return [t[0], t[1], ((((c && c.tabs) || []).filter(function (x) { return x.tab === t[0]; })[0]) || {}).count || 0]; }).filter(function (t) { return t[2] > 0; });
+    return '<div class="s176-tabs">' + on.map(function (t) {
+      return '<button type="button" data-s176-tab="' + t[0] + '" class="' + (V.tab === t[0] ? 'is-on' : '') + '">' + t[1] + ' (' + t[2] + ')</button>';
+    }).join('') + (V.tab ? '<button type="button" data-s176-tab="">All</button>' : '') + '</div>';
+  }
   var PLAN = { VOID_COPY: 'cancel the copy', RESTORE_HELD: 'show live', RESTORE_KEEPER: 'show the kept one live', MOVE_PAYMENTS_TO_KEEPER: 'move payments to the kept ID', CANCEL_STUDENT_COPY: 'cancel the extra ID' };
   function paint(box) {
     box.innerHTML = header(V.data) + '<div class="s176-muted s176-pad">Loading…</div>'; wire(box);
@@ -173,8 +199,8 @@
         '<div class="s176-lead"><b>' + r.total + '</b> items checked. We close <b>' + (r.total - r.forAPerson) + '</b> from evidence; <b>' + conflict.pending + '</b> wait for your Yes / No.</div>' +
         '<div class="s176-muted s176-small">' + esc(r.note || '') + '</div>' +
         '<div data-s176-dec><div class="s176-muted s176-pad">Loading the items that need you…</div></div>' +
-        '<h3 class="s176-sec">All checked items by group</h3>' +
-        (r.categories || []).map(function (c) { return catCard(c, r); }).join('');
+        '<h3 class="s176-sec">' + (r.isCmd ? 'All checked items by group' : 'Items for your Yes / No, by tab') + '</h3>' +
+        visibleCats(r).map(function (c) { return catCard(c, r); }).join('');
       wire(box);
       var dec = box.querySelector('[data-s176-dec]'); if (dec) paintDecisions(dec);
       var body = box.querySelector('[data-s176-body]'); if (body) paintList(body);
@@ -188,10 +214,7 @@
   }
   function paintList(host) {
     var cat = V.cat; var r = V.data || {}; var c = (r.categories || []).filter(function (x) { return x.key === cat; })[0] || {};
-    var tabs = cat === 'REAL_CONFLICT' ? '<div class="s176-tabs">' + TABS.map(function (t) {
-      var n = ((c.tabs || []).filter(function (x) { return x.tab === t[0]; })[0] || {}).count || 0;
-      return '<button type="button" data-s176-tab="' + t[0] + '" class="' + (V.tab === t[0] ? 'is-on' : '') + '"' + (n ? '' : ' disabled') + '>' + t[1] + ' (' + n + ')</button>';
-    }).join('') + (V.tab ? '<button type="button" data-s176-tab="">All</button>' : '') + '</div>' : '';
+    var tabs = cat === 'REAL_CONFLICT' ? tabsHtml(c) : '';
     var groups = cat === 'REAL_CONFLICT' ? (c.groups || []).map(function (g) {
       return '<div class="s176-grp"><div><b>' + esc(g.title) + '</b> · ' + g.count + ' · ' + rs(g.amountRs) + '</div><div class="s176-muted">' + esc(g.line) + '</div>' +
         (g.recommend && !r.viewAs ? '<button type="button" class="s176-btn s176-yes" data-s176-grp="' + esc(g.group) + '">✓ Accept these</button>' : '') +
@@ -224,6 +247,7 @@
       '<div class="s176-meta">' + (it.tabLabel && it.category === 'REAL_CONFLICT' ? '<span class="s176-chip">' + esc(it.tabLabel) + '</span>' : '') + '<span class="s176-muted">' + esc([it.branch, it.student, it.date].filter(Boolean).join(' · ')) + '</span><span class="s176-grow"></span><b>' + rs(it.amountRs) + '</b></div>' +
       '<div class="s176-q">' + esc(it.issue) + '</div>' +
       '<div class="s176-why"><b>Why it matters:</b> ' + esc(it.why) + '<br><b>Impact:</b> ' + esc(it.impact) + '<br><b>We recommend:</b> ' + esc(it.recommendation) + '</div>' +
+      compareHtml(it.compare, 'l:' + it.id, 'list') +
       (it.hasTwin ? '<button type="button" class="s176-btn s176-ghost" data-s176-cmp>🔍 See both entries</button><div data-s176-cmpbox hidden></div>' : '') +
       done + acts + '</div>';
   }
@@ -279,6 +303,7 @@
       kv([['Branch', esc(w.branch)], ['Student / expense', esc(w.who)], ['Date', esc(w.date)], ['Now', esc(w.state)], ['Partner / JV', it.partnerJv ? 'Yes (Head Office view)' : '']]) +
       '<div class="s176-why"><b>Why it is doubtful:</b> ' + esc((it.why || []).join('; ') || 'nothing proves it either way') + '.' +
       (c ? '<br><b>Clashes with:</b> ' + esc(c.formId) + ' (' + esc(c.state) + (c.date ? ', ' + esc(c.date) : '') + ', ' + rs(c.amountRs) + ')' + (c.how && c.how.length ? ' — ' + esc(c.how.join('; ')) : '') : '<br><b>Clashes with:</b> no live entry found') + '</div>' +
+      compareHtml(it.compare, 'd:' + it.id, 'decide') +
       '<div class="s176-ch"><div class="y"><b>Yes (count it):</b> ' + esc(it.yes) + '</div><div class="n"><b>No (duplicate):</b> ' + esc(it.no) + '</div></div>' +
       '<div><b>We recommend:</b> ' + esc(it.recommendText) + '</div>' + done + acts + '</div>';
   }
@@ -315,6 +340,84 @@
       if (!it.answer) { V.pending = Math.max(0, (V.pending || 1) - 1); pin(); }
       it.answer = { decision: dec, note: note };
     });
+  }
+  // ------------------------------------------------------------------ v12.1.81: what differs + open the entry
+  function idButton(e) {
+    if (!e || !e.id) return '';
+    var p = (e.open && e.open.primary) || { kind: 'DETAILS', id: e.id, label: 'Full details (read-only)' };
+    return '<button type="button" class="s176-idlink" data-s181-open="' + esc(p.kind) + '" data-s181-id="' + esc(p.id) + '" title="' + esc(p.label) + '" aria-label="' + esc(e.id + ': ' + p.label) + '">' + esc(e.id) + (p.kind === 'DETAILS' ? ' ▾' : ' ↗') + '</button>';
+  }
+  function entryHead(e, title) {
+    if (!e) return esc(title) + '<br><span class="s176-muted">none named</span>';
+    return esc(title) + '<br>' + idButton(e) + '<br><span class="s176-muted">' + esc(e.type || '') + (e.found === false ? ' · not found' : (e.status ? ' · ' + esc(e.status) : '')) + '</span>';
+  }
+  function compareHtml(cmp, key, mode) {
+    if (!cmp || !cmp.a) return '';
+    V.cmp[key] = cmp;
+    var a = cmp.a; var b = cmp.b;
+    var rows = (cmp.rows || []).map(function (r) {
+      var mark = r.same === false ? '✕ differs' : (r.same === true ? '✓ same' : '');
+      return '<tr class="' + (r.same === false ? 'is-diff' : (r.same === true ? 'is-same' : '')) + '"><td>' + esc(r.label) + ' <span class="s176-hi">' + esc(r.labelHi || '') + '</span>' + (mark ? '<br><small>' + mark + '</small>' : '') + '</td><td>' + esc(r.a) + '</td><td>' + esc(r.b) + '</td></tr>';
+    }).join('');
+    var seen = {}; var more = [];
+    [a, b].forEach(function (e) {
+      ((e && e.open && e.open.more) || []).forEach(function (m) {
+        var k = m.kind + '|' + m.id; if (seen[k]) return; seen[k] = 1;
+        more.push('<button type="button" class="s176-btn s176-ghost s176-open" data-s181-open="' + esc(m.kind) + '" data-s181-id="' + esc(m.id) + '">' + (m.kind === 'STUDENT' ? '👤 ' : '🧾 ') + esc(m.label) + ' · ' + esc(m.id) + '</button>');
+      });
+    });
+    var eff = mode === 'list' && cmp.effect ? '<div class="s176-ch"><div class="n"><b>If they are the same money:</b> ' + esc(cmp.effect.sameMoney) + '</div><div class="y"><b>If they are two real payments:</b> ' + esc(cmp.effect.twoPayments) + '</div></div>' : '';
+    return '<div class="s176-vs" data-s181-cmp="' + esc(key) + '">' +
+      '<div class="s176-vs-sum"><b>' + esc(cmp.summaryEn) + '</b>' + (cmp.summaryHi ? '<div class="s176-qhi">' + esc(cmp.summaryHi) + '</div>' : '') + '</div>' +
+      '<div class="s176-vs-wrap"><table class="s176-vst"><tr><th>Field</th><th>' + entryHead(a, 'This entry') + '</th><th>' + entryHead(b, 'Other entry') + '</th></tr>' + rows + '</table></div>' +
+      eff + (more.length ? '<div class="s176-act">' + more.join('') + '</div>' : '') +
+      '<div class="s176-muted s176-small">Tap an entry ID to open it: ↗ opens the portal screen (your usual access), ▾ shows the full entry here, read-only. Yellow = different.</div>' +
+      '<div class="s176-det" data-s181-det hidden></div></div>';
+  }
+  function entryOf(wrap, id) {
+    var cmp = wrap && V.cmp[wrap.getAttribute('data-s181-cmp')];
+    return cmp ? [cmp.a, cmp.b].filter(function (e) { return e && e.id === id; })[0] : null;
+  }
+  function showDetails(wrap, id, why) {
+    var host = wrap && wrap.querySelector('[data-s181-det]'); if (!host) return;
+    if (!host.hidden && host.getAttribute('data-id') === id && !why) { host.hidden = true; return; }
+    var e = entryOf(wrap, id);
+    var note = why || (e && e.open && e.open.primary && e.open.primary.note) || 'The full entry, read-only.';
+    host.innerHTML = '<div class="s176-warn">' + esc(note) + '</div>' + (e ? '<table>' + (e.details || []).map(function (d) { return '<tr><td>' + esc(d[0]) + '</td><td>' + esc(d[1]) + '</td></tr>'; }).join('') + '</table>' : '');
+    host.hidden = false; host.setAttribute('data-id', id);
+  }
+  function toast(msg) {
+    try { if (typeof window.showToastV700 === 'function') return window.showToastV700(msg, 'ok'); } catch (_e) { /* fall through */ }
+    var t = document.createElement('div'); t.className = 's176 s176-warn'; t.setAttribute('role', 'status'); t.textContent = msg;
+    t.style.cssText = 'position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:2147482300;max-width:92vw;';
+    document.body.appendChild(t); setTimeout(function () { t.remove(); }, 4000);
+  }
+  /** Opens an entry on an existing screen; the screen applies the person's own access. Nothing new is fetched here. */
+  function openEntry(kind, id, wrap) {
+    var S = window.STATE; var go = null;
+    if (kind === 'FORM' || kind === 'RECEIPT') {
+      if (typeof window.jumpAndResolveV760 === 'function' || typeof window.navV700 === 'function') {
+        go = function () {
+          if (S && S.v751) { S.v751.subFormsFilter = Object.assign({}, S.v751.subFormsFilter || {}, { window: 'ALL', formType: 'ALL', branch: 'ALL', q: id, page: 1, mineOnly: false, fromDate: '', toDate: '' }); S.v751.expandedFormId = id; }
+          if (S && S.v760) S.v760.subFormsSubTag = 'ALL';
+          return typeof window.jumpAndResolveV760 === 'function' ? window.jumpAndResolveV760('STUDENTS', 'SUBMITTED_FORMS', id) : window.navV700('STUDENTS', 'SUBMITTED_FORMS');
+        };
+      }
+    } else if (kind === 'STUDENT') {
+      if (typeof window.openStudent360ModalV12144 === 'function') go = function () { return window.openStudent360ModalV12144(id); };
+      else if (typeof window.jumpAndResolveV760 === 'function') go = function () { return window.jumpAndResolveV760('STUDENTS', 'DIRECTORY', id); };
+    }
+    if (!go) return showDetails(wrap, id, 'This screen is not available here, so the entry is shown below, read-only.');
+    closeTab();
+    try { Promise.resolve(go()).catch(function () { /* the screen shows its own error */ }); } catch (_e) { /* ignore */ }
+    toast('Opened ' + id + (kind === 'RECEIPT' ? ' (its 🧾 Receipt button is on the row)' : '') + '. Tap ✅ Verify to come back.');
+  }
+  function onEntryClick(ev) {
+    var b = ev.target && ev.target.closest ? ev.target.closest('[data-s181-open]') : null; if (!b) return;
+    ev.preventDefault();
+    var kind = b.getAttribute('data-s181-open'); var id = b.getAttribute('data-s181-id'); var wrap = b.closest('[data-s181-cmp]');
+    if (kind === 'DETAILS') return showDetails(wrap, id);
+    openEntry(kind, id, wrap);
   }
   function toggleCompare(row, id, btn) {
     var host = row.querySelector('[data-s176-cmpbox]');
@@ -373,6 +476,22 @@
     });
   }
 
+  // ------------------------------------------------------------------ v12.1.81: any route change closes the panel
+  // (TKT-2026-1218: it used to close only on top-menu / sidebar clicks, so a route change elsewhere left it covering the
+  // new screen). hashchange / popstate, and every window.navV700 call (re-wrapped if another module replaces it).
+  function closeOnRoute() { if (V.on) closeTab(); }
+  function hookRouteClose() {
+    var nav = window.navV700;
+    if (typeof nav !== 'function' || nav.__s181CloseVerify) return;
+    var wrapped = function () { closeOnRoute(); return nav.apply(this, arguments); };
+    // keep the other wrappers' markers (__s167, __v890Wrapped, …) so a module that re-hooks on a timer sees itself and
+    // does not wrap again — no endless wrap ping-pong
+    try { Object.keys(nav).forEach(function (k) { wrapped[k] = nav[k]; }); } catch (_e) { /* ignore */ }
+    wrapped.__s181CloseVerify = true;
+    window.navV700 = wrapped;
+  }
+  if (window.addEventListener) { window.addEventListener('hashchange', closeOnRoute); window.addEventListener('popstate', closeOnRoute); }
+
   // ------------------------------------------------------------------ loop
   var lastTick = 0;
   function tick() {
@@ -380,9 +499,10 @@
     var now = Date.now(); if (now - lastTick < 900) return; lastTick = now;
     injectCss(); refreshCount();
     try { pin(); } catch (_e) { /* ignore */ }
+    hookRouteClose();
     if (V.on && !document.getElementById('s176Tab')) { V.on = false; document.querySelectorAll('[data-s176-hidden]').forEach(function (c) { c.removeAttribute('data-s176-hidden'); }); pin(); }
     try { dupWatch(); } catch (_e) { /* ignore */ }
   }
   setInterval(tick, 1000);
-  window.SamyakV12176 = { VER: VER, openTab: openTab, closeTab: closeTab, _state: V };
+  window.SamyakV12176 = { VER: VER, VER181: 'v12.1.81', openTab: openTab, closeTab: closeTab, _state: V, _compareHtml: compareHtml, _onEntryClick: onEntryClick, _visibleCats: visibleCats, _tabsHtml: tabsHtml };
 })();
