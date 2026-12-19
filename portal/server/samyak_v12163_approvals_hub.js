@@ -241,7 +241,9 @@ function salaryVisibleV12163(v) { return Boolean(v && (v.isCmd || cleanStr(v.nam
 
 function filterForViewerV12163(items, v, scope) {
   const mine = new Set(ownerKeysForViewerV12163(v));
+  const pscope = require('./samyak_v12176_partner_scope');
   return (items || []).filter((i) => {
+    if (pscope.isOffHoQueueItemV12176(i)) return false; // v12.1.76: Partner / JV money items are off every HO queue
     if (i.salary && !salaryVisibleV12163(v)) return false;
     if (cleanStr(v && v.named).toUpperCase() === 'PRIYANKA' && !v.isCmd && i.ownership && i.ownership !== 'PARTNER') return false;
     if (scope === 'team') return canSeeTeamV12163(v) || mine.has(i.owner);

@@ -154,6 +154,7 @@ function canActOnV12173(item, v) {
 function routeItemV12173(item, v) {
   const h = require('./samyak_v12163_approvals_hub');
   if (!item || !v) return null;
+  if (require('./samyak_v12176_partner_scope').isOffHoQueueItemV12176(item)) return null; // v12.1.76: Partner / JV off HO queues
   const named = cleanStr(v.named).toUpperCase();
   const salaryOk = v.isCmd || named === 'RAKESH';
   if (item.salary && !salaryOk) return null;
